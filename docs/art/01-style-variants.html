@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘도 물렸다 — 그림체 시안</title>
+<style>
+  :root { --bg:#f4f1ec; --card:#ffffff; --text:#26221f; --sub:#6b635c; --line:#e2dcd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; line-height:1.6; }
+  main { max-width:1080px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lead { color:var(--sub); margin:0 0 28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:24px; }
+  .card h2 { font-size:20px; margin:0 0 4px; }
+  .card p { margin:0 0 14px; color:var(--sub); }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .pair figure { margin:0; }
+  .pair svg, .pair canvas { width:100%; height:auto; display:block; border-radius:10px; border:1px solid var(--line); }
+  .pair canvas { image-rendering:pixelated; aspect-ratio:4/3; }
+  figcaption { font-size:13px; color:var(--sub); margin-top:6px; }
+  .tags { font-size:13px; color:var(--text); margin-top:12px; }
+  @media (max-width:680px) { .pair { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>그림체 시안 2차</h1>
+  <p class="lead">A는 보관 중인 시안이고, E~J는 전혀 다른 느낌의 새 시안 6종입니다. 같은 두 장면(밤의 방 안 책상 배경, "신약 개발 성공" 이벤트 그림)을 그렸습니다.</p>
+  <div id="cards"></div>
+</main>
+
+<script>
+const PAL = {
+  A: { wall:'#e8d9c3', floor:'#b98f6c', frame:'#f4ecdf', sky:'#3b4a73', moon:'#f6e7a8', bldg:'#27314f', bwin:'#f3cf7a',
+       curtain:'#c98b7a', pot:'#b5654a', leaf:'#7fa37a', paper:'#fbf6ea', accent:'#d9614e', ink:'#4a3b34', rug:'#9db7b0',
+       desk:'#a8744f', deskD:'#8a5b3c', monitor:'#5a5560', screen:'#1f2740', down:'#6fa8e8', lamp:'#e2a93b', light:'#ffe9a6',
+       mug:'#f4ecdf', steam:'#ffffff', hoodie:'#7f9cc0', hoodieD:'#6784a8', chair:'#5b6470', chairD:'#454c56',
+       hair:'#3d2f2a', skin:'#f2c9a5', cat:'#e6a65e', bg:'#f6ead6', burst:'#fbe3a4', burst2:'#f4cf86', up:'#d9614e',
+       coat:'#fdfaf3', glass:'#d8ecf0', liquid:'#7fd0b4', spark:'#f2b53c', pillA:'#e9806f', pillB:'#fbf6ea' },
+  B: { wall:'#ffd9a0', floor:'#c7773f', frame:'#ffffff', sky:'#2b3a8c', moon:'#fff27a', bldg:'#151a45', bwin:'#ffd23f',
+       curtain:'#ff6b5e', pot:'#e2583e', leaf:'#3fb86b', paper:'#ffffff', accent:'#ff3b30', ink:'#1d1a1a', rug:'#5ec4c9',
+       desk:'#b8662f', deskD:'#8f4b1f', monitor:'#3a3a44', screen:'#101633', down:'#3fa2ff', lamp:'#ffc21a', light:'#fff3a0',
+       mug:'#ffffff', steam:'#ffffff', hoodie:'#4b7bec', hoodieD:'#3660c4', chair:'#555b66', chairD:'#33373f',
+       hair:'#2a1d18', skin:'#ffcf9f', cat:'#ff9f2e', bg:'#fff1c9', burst:'#ffe066', burst2:'#ffc93c', up:'#ff3b30',
+       coat:'#ffffff', glass:'#cdefff', liquid:'#37e0a0', spark:'#ffd400', pillA:'#ff5d5d', pillB:'#ffffff' },
+  C: { wall:'#e7c9a9', floor:'#8c5a3c', frame:'#f7efe2', sky:'#2f3e5c', moon:'#f5d76e', bldg:'#1f2a44', bwin:'#f0b94d',
+       curtain:'#b5533c', pot:'#a24b32', leaf:'#5d8a5a', paper:'#f7efe2', accent:'#c8442f', ink:'#3a2a22', rug:'#5f8f8a',
+       desk:'#a0693f', deskD:'#74482a', monitor:'#4a4650', screen:'#1c2238', down:'#5d9be0', lamp:'#dba02c', light:'#ffe08a',
+       mug:'#f7efe2', steam:'#f7efe2', hoodie:'#4f7a9e', hoodieD:'#3d6384', chair:'#5a6068', chairD:'#3d4248',
+       hair:'#33241d', skin:'#e8b88f', cat:'#d98a3a', bg:'#efe0c8', burst:'#f2c868', burst2:'#e5b04a', up:'#c8442f',
+       coat:'#f7efe2', glass:'#cfe3e4', liquid:'#58b89a', spark:'#e8a92c', pillA:'#c8442f', pillB:'#f7efe2' },
+  D: { wall:'#f3ead7', floor:'#e3a236', frame:'#24305e', sky:'#24305e', moon:'#f0b03f', bldg:'#161d42', bwin:'#f0b03f',
+       curtain:'#f0b03f', pot:'#f2665a', leaf:'#2f9c8f', paper:'#fffaf0', accent:'#f2665a', ink:'#24305e', rug:'#2f9c8f',
+       desk:'#24305e', deskD:'#161d42', monitor:'#3a4780', screen:'#161d42', down:'#7fd6cc', lamp:'#f0b03f', light:'#f0b03f',
+       mug:'#f2665a', steam:'#24305e', hoodie:'#2f9c8f', hoodieD:'#24786e', chair:'#24305e', chairD:'#161d42',
+       hair:'#f2665a', skin:'#f6b9a5', cat:'#fffaf0', bg:'#f3ead7', burst:'#f0b03f', burst2:'#f6c56b', up:'#f2665a',
+       coat:'#fffaf0', glass:'#cfe9e5', liquid:'#2f9c8f', spark:'#f2665a', pillA:'#f2665a', pillB:'#fffaf0' },
+  E: { wall:'#7468a8', floor:'#7a5a4a', frame:'#e8e0d0', sky:'#1a1c3a', moon:'#fff1a8', bldg:'#0f1024', bwin:'#ffcf5a',
+       curtain:'#c8506a', pot:'#c8643c', leaf:'#5ac878', paper:'#f4ecd8', accent:'#e84a5a', ink:'#1a1428', rug:'#3c8c9c',
+       desk:'#a8683c', deskD:'#7a4828', monitor:'#2a2a3c', screen:'#0c1030', down:'#4aa8ff', lamp:'#ffc83c', light:'#ffe89a',
+       mug:'#f4ecd8', steam:'#f4ecd8', hoodie:'#4a78e0', hoodieD:'#3458b0', chair:'#6a6a80', chairD:'#44445a',
+       hair:'#2a1c1c', skin:'#f8c8a0', cat:'#f09838', bg:'#2a2450', burst:'#4a3c8c', burst2:'#6a58b8', up:'#ff5a6a',
+       coat:'#f4ecd8', glass:'#b8e8f8', liquid:'#5af0b0', spark:'#ffe05a', pillA:'#ff5a6a', pillB:'#f4ecd8' },
+  F: { wall:'#fbf7ea', floor:'#d98c4a', frame:'#8a5a34', sky:'#2f3fa0', moon:'#ffd92e', bldg:'#1a1f55', bwin:'#ffd92e',
+       curtain:'#e8413c', pot:'#d9632b', leaf:'#3aa655', paper:'#ffffff', accent:'#e8413c', ink:'#3b2f2a', rug:'#46b5c9',
+       desk:'#a9672f', deskD:'#8a5124', monitor:'#555555', screen:'#1c2550', down:'#4aa3ff', lamp:'#f6b921', light:'#ffe46b',
+       mug:'#ffffff', steam:'#99aaaa', hoodie:'#3f7fe0', hoodieD:'#2e63b8', chair:'#6b6f7a', chairD:'#474a52',
+       hair:'#4a2f20', skin:'#ffc79a', cat:'#f58a1f', bg:'#fbf7ea', burst:'#ffe46b', burst2:'#ffc93c', up:'#e8413c',
+       coat:'#ffffff', glass:'#cfeeff', liquid:'#4bd68f', spark:'#ffb400', pillA:'#e8413c', pillB:'#ffffff' },
+  G: { wall:'#0e0b22', floor:'#5b4bd6', frame:'#6ee7ff', sky:'#0e0b22', moon:'#fff48a', bldg:'#7a5cff', bwin:'#ffd84a',
+       curtain:'#ff4fa3', pot:'#ff7a3d', leaf:'#49ffa1', paper:'#e8e6ff', accent:'#ff4f6d', ink:'#e8e6ff', rug:'#36e0d0',
+       desk:'#ff9a3d', deskD:'#c26a1e', monitor:'#b9a7ff', screen:'#0e0b22', down:'#3fa2ff', lamp:'#ffd84a', light:'#ffd84a',
+       mug:'#ffffff', steam:'#ffffff', hoodie:'#5aa2ff', hoodieD:'#3d7fe0', chair:'#9aa3b5', chairD:'#6b7385',
+       hair:'#ff8ad1', skin:'#ffc9a3', cat:'#ffb347', bg:'#0e0b22', burst:'#7a5cff', burst2:'#3a2b8a', up:'#ff4f6d',
+       coat:'#e8e6ff', glass:'#9defff', liquid:'#49ffa1', spark:'#fff48a', pillA:'#ff4f6d', pillB:'#ffffff' },
+  H: { wall:'#f2ead8', floor:'url(#H-h1)', frame:'#f2ead8', sky:'#1c1a17', moon:'#f2ead8', bldg:'url(#H-h2)', bwin:'#f2ead8',
+       curtain:'url(#H-v)', pot:'#1c1a17', leaf:'url(#H-h2)', paper:'#f2ead8', accent:'#d43c2c', ink:'#1c1a17', rug:'url(#H-d)',
+       desk:'url(#H-h3)', deskD:'#1c1a17', monitor:'url(#H-h2)', screen:'#1c1a17', down:'#4f93f0', lamp:'#f2ead8', light:'url(#H-d)',
+       mug:'#f2ead8', steam:'#1c1a17', hoodie:'url(#H-h1)', hoodieD:'#1c1a17', chair:'url(#H-h2)', chairD:'#1c1a17',
+       hair:'url(#H-v)', skin:'#f2ead8', cat:'#f2ead8', bg:'#f2ead8', burst:'#f2ead8', burst2:'url(#H-h1)', up:'#d43c2c',
+       coat:'#f2ead8', glass:'#f2ead8', liquid:'url(#H-h2)', spark:'#1c1a17', pillA:'#1c1a17', pillB:'#f2ead8' },
+  I: { wall:'#f6e3d7', floor:'#e8b59a', frame:'#ffffff', sky:'#5568b8', moon:'#ffe58a', bldg:'#3d4a8f', bwin:'#ffd77a',
+       curtain:'#ff9aa8', pot:'#ff9f7a', leaf:'#7fd6a0', paper:'#ffffff', accent:'#ff6f7d', ink:'#5a4a6a', rug:'#a3e0e0',
+       desk:'#f0b27a', deskD:'#d9925a', monitor:'#8f8aa8', screen:'#2c3260', down:'#7ab8ff', lamp:'#ffd05a', light:'#fff0a8',
+       mug:'#ffffff', steam:'#ffffff', hoodie:'#8fb4ff', hoodieD:'#7098e8', chair:'#a9a6c9', chairD:'#8683a8',
+       hair:'#6a4a3c', skin:'#ffd5b8', cat:'#ffbe6a', bg:'#fde9d6', burst:'#ffe9a0', burst2:'#ffd980', up:'#ff6f7d',
+       coat:'#ffffff', glass:'#d5f3ff', liquid:'#7fe6c0', spark:'#ffd05a', pillA:'#ff8f9c', pillB:'#ffffff' },
+  J: { wall:'#efe6d0', floor:'#dccba4', frame:'#7a5a3a', sky:'#2b3a5c', moon:'#f1e3a8', bldg:'#1f2740', bwin:'#d9a441',
+       curtain:'#b8432f', pot:'#9a5a3a', leaf:'#5c7f5a', paper:'#f7f1e0', accent:'#b8432f', ink:'#1f1b18', rug:'#6f8f8a',
+       desk:'#8a5f3c', deskD:'#6e482b', monitor:'#3a3632', screen:'#1f2433', down:'#6f9fd0', lamp:'#d9a441', light:'#f1e3a8',
+       mug:'#f7f1e0', steam:'#6b6259', hoodie:'#2f4f7a', hoodieD:'#263f63', chair:'#4a4640', chairD:'#2f2c28',
+       hair:'#1f1b18', skin:'#ecc9a4', cat:'#d9a441', bg:'#efe6d0', burst:'#ead9a6', burst2:'#e0c98a', up:'#b8432f',
+       coat:'#f7f1e0', glass:'#d7e3df', liquid:'#5c9f8a', spark:'#d9a441', pillA:'#b8432f', pillB:'#f7f1e0' }
+};
+
+const STYLES = [
+  { id:'A', name:'A. 수채화 그림책 (보관)', desc:'윤곽선 없이 번지는 색과 종이 질감. 차분하고 따뜻한 동화책 느낌.',
+    tags:'잘 맞는 점: 슬로우 라이프, 밤·비 같은 날씨 표현 · 약한 점: 풍자와 과장된 웃음은 덜 드러남',
+    o:'', line:false, gf:'url(#A-wob)',
+    defs:`<filter id="A-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7"/><feGaussianBlur stdDeviation="0.5"/></filter>
+          <filter id="A-paper"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .22  0 0 0 .55 0"/></filter>`,
+    overlay:`<rect width="400" height="300" filter="url(#A-paper)" opacity=".4" style="mix-blend-mode:multiply"/>` },
+  { id:'B', name:'B. 만화 잉크선', desc:'굵은 검은 선과 선명한 단색, 망점. 신문 만평이나 명랑만화 느낌.',
+    tags:'잘 맞는 점: 풍자·코믹, 표정과 과장 연출, 작은 화면에서도 또렷함 · 약한 점: 동화 같은 포근함은 덜함',
+    o:'stroke="#1d1a1a" stroke-width="2.6" stroke-linejoin="round"', line:true, gf:'url(#B-wob)',
+    defs:`<filter id="B-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+          <pattern id="B-dots" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3" cy="3" r="1.15" fill="#000"/></pattern>`,
+    overlay:`<rect width="400" height="300" fill="url(#B-dots)" opacity=".09"/>` },
+  { id:'C', name:'C. 종이 오려 붙이기', desc:'색종이를 오려 겹친 듯한 그림자와 두께감. 입체 그림책이나 인형극 무대 느낌.',
+    tags:'잘 맞는 점: 장면이 무대처럼 보여 장소 전환 연출이 예쁨, 개성이 강함 · 약한 점: 세밀한 표정 묘사는 어려움',
+    o:'filter="url(#C-sh)"', line:false, gf:'',
+    defs:`<filter id="C-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="1.2" dy="2.4" stdDeviation="1.5" flood-color="#2b1d0e" flood-opacity=".42"/></filter>
+          <filter id="C-paper"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .22  0 0 0 0 .15  0 0 0 .5 0"/></filter>`,
+    overlay:`<rect width="400" height="300" filter="url(#C-paper)" opacity=".3" style="mix-blend-mode:multiply"/>` },
+  { id:'D', name:'D. 레트로 인쇄 포스터', desc:'네댓 가지 색만 쓰는 옛날 인쇄물 느낌. 거친 입자와 과감한 색면.',
+    tags:'잘 맞는 점: 뉴스 속보·이벤트 카드가 포스터처럼 강렬함, 통일감이 높음 · 약한 점: 색이 적어 날씨·시간대 변화 표현이 제한적',
+    o:'', line:false, gf:'',
+    defs:`<filter id="D-grain"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="1" seed="11"/><feColorMatrix values="0 0 0 0 .14  0 0 0 0 .19  0 0 0 0 .37  0 0 0 .9 -.15"/></filter>`,
+    overlay:`<rect width="400" height="300" filter="url(#D-grain)" opacity=".45" style="mix-blend-mode:multiply"/>` },
+  { id:'E', name:'E. 픽셀아트', desc:'옛날 게임기 같은 도트 그림. 방 전체가 게임 화면처럼 보임.',
+    tags:'잘 맞는 점: 가장 게임다운 인상, 깜빡이는 모니터나 꼬리 흔드는 고양이 같은 작은 움직임을 넣기 쉬움 · 약한 점: 동화책보다는 레트로 게임 느낌',
+    o:'', line:false, gf:'', defs:'', overlay:'', pixel:true, extra:['#a999a3', '#4e6494', '#f29c88', '#ffffff'] },
+  { id:'F', name:'F. 크레파스 그림일기', desc:'아이가 크레파스로 꾹꾹 눌러 그린 듯한 거친 질감. 초등학교 그림일기 느낌.',
+    tags:'잘 맞는 점: "매매 일기"라는 설정과 딱 맞음, 손실 장면도 귀엽고 웃기게 보임 · 약한 점: 진지한 뉴스 장면에는 가벼워 보일 수 있음',
+    o:'stroke="#4a3528" stroke-width="2.4" stroke-linejoin="round"', line:true, lineColor:'#4a3528', gf:'url(#F-cr)',
+    defs:`<filter id="F-cr" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" result="w"/>
+            <feDisplacementMap in="SourceGraphic" in2="w" scale="5" result="d"/>
+            <feTurbulence type="fractalNoise" baseFrequency="0.16 0.8" numOctaves="2" seed="21" result="t"/>
+            <feColorMatrix in="t" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 3.6 -1.0" result="m"/>
+            <feComposite in="d" in2="m" operator="in"/></filter>
+          <filter id="F-paper"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .45  0 0 0 0 .35  0 0 0 .4 0"/></filter>`,
+    overlay:`<rect width="400" height="300" filter="url(#F-paper)" opacity=".3" style="mix-blend-mode:multiply"/>` },
+  { id:'G', name:'G. 네온 사인', desc:'어두운 밤에 빛나는 선만으로 그린 그림. 도시의 밤, 야간 매매의 분위기.',
+    tags:'잘 맞는 점: 차트와 숫자가 가장 돋보임, 세련되고 어른스러움 · 약한 점: 동화 느낌과는 가장 멂, 낮 장면(회사, 지하철) 표현이 어색할 수 있음',
+    o:'', line:false, neon:true, gf:'url(#G-glow)',
+    post: b => b.replace(/fill="(#[0-9a-fA-F]{3,6})"/g, 'fill="#0e0b22" stroke="$1" stroke-width="1.8" stroke-linejoin="round"'),
+    defs:`<filter id="G-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`,
+    overlay:'' },
+  { id:'H', name:'H. 판화 · 신문 삽화', desc:'흑백 빗금으로 명암을 내고 빨강·파랑만 포인트로 쓰는 옛 신문 삽화 느낌.',
+    tags:'잘 맞는 점: 뉴스와 풍자에 가장 어울림, 상승(빨강)·하락(파랑)이 유일한 색이라 강하게 읽힘 · 약한 점: 색이 거의 없어 포근함은 적음',
+    o:'stroke="#1c1a17" stroke-width="2.2" stroke-linejoin="round"', line:true, lineColor:'#1c1a17', gf:'url(#H-wob)',
+    defs:`<filter id="H-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="1" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2"/></filter>
+          <pattern id="H-h1" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#f2ead8"/><rect width="1.1" height="5" fill="#1c1a17"/></pattern>
+          <pattern id="H-h2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f2ead8"/><rect width="1.3" height="4" fill="#1c1a17"/><rect width="4" height="1.3" fill="#1c1a17"/></pattern>
+          <pattern id="H-h3" width="8" height="4" patternUnits="userSpaceOnUse"><rect width="8" height="4" fill="#f2ead8"/><rect width="8" height="1" fill="#1c1a17"/></pattern>
+          <pattern id="H-v" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#f2ead8"/><rect width="1.4" height="4" fill="#1c1a17"/></pattern>
+          <pattern id="H-d" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#f2ead8"/><circle cx="2.5" cy="2.5" r="1" fill="#1c1a17"/></pattern>
+          <filter id="H-paper"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="5"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .25  0 0 0 0 .15  0 0 0 .5 0"/></filter>`,
+    overlay:`<rect width="400" height="300" filter="url(#H-paper)" opacity=".35" style="mix-blend-mode:multiply"/>` },
+  { id:'I', name:'I. 말랑한 클레이', desc:'찰흙이나 장난감처럼 통통하게 부푼 입체감과 파스텔 색. 요즘 모바일 게임 느낌.',
+    tags:'잘 맞는 점: 귀엽고 만지고 싶은 느낌, 친구에게 보여 줄 때 첫인상이 좋음 · 약한 점: 풍자의 날카로움은 줄어듦',
+    o:'filter="url(#I-clay)"', line:false, gf:'',
+    defs:`<filter id="I-clay" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="2.6" result="bl"/>
+            <feDiffuseLighting in="bl" surfaceScale="5" diffuseConstant="1.05" lighting-color="#ffffff" result="df"><feDistantLight azimuth="225" elevation="62"/></feDiffuseLighting>
+            <feComposite in="SourceGraphic" in2="df" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="lit"/>
+            <feComposite in="lit" in2="SourceAlpha" operator="in" result="litc"/>
+            <feSpecularLighting in="bl" surfaceScale="5" specularConstant="0.55" specularExponent="22" lighting-color="#ffffff" result="sp"><feDistantLight azimuth="225" elevation="50"/></feSpecularLighting>
+            <feComposite in="sp" in2="SourceAlpha" operator="in" result="spc"/>
+            <feGaussianBlur in="SourceAlpha" stdDeviation="2.5" result="sb"/><feOffset in="sb" dx="1.5" dy="3" result="so"/>
+            <feComponentTransfer in="so" result="sh"><feFuncA type="linear" slope="0.28"/></feComponentTransfer>
+            <feMerge><feMergeNode in="sh"/><feMergeNode in="litc"/><feMergeNode in="spc"/></feMerge></filter>`,
+    overlay:'' },
+  { id:'J', name:'J. 민화 · 수묵담채', desc:'한지 위에 먹선과 옅은 채색. 옛 민화로 그린 현대 직장인이라는 어긋남이 웃음 포인트.',
+    tags:'잘 맞는 점: 다른 게임과 확실히 구별됨, "국장" 풍자와 잘 어울림, 낙관(도장) 같은 소품 연출 · 약한 점: 호불호가 갈릴 수 있음',
+    o:'stroke="#1f1b18" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"', line:true, lineColor:'#1f1b18', gf:'url(#J-ink)',
+    post: b => b.replace(/fill="(#[0-9a-fA-F]{3,6})"/g, 'fill="$1" fill-opacity="0.8"'),
+    defs:`<filter id="J-ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="2" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="6" result="d1"/><feTurbulence type="fractalNoise" baseFrequency="0.4" numOctaves="1" seed="6" result="b"/><feDisplacementMap in="d1" in2="b" scale="2.2"/></filter>
+          <filter id="J-hanji"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.5" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .28  0 0 0 0 .18  0 0 0 .8 -.12"/></filter>`,
+    overlay:`<rect width="400" height="300" filter="url(#J-hanji)" opacity=".4" style="mix-blend-mode:multiply"/>
+             <rect x="358" y="250" width="28" height="36" rx="3" fill="#b8432f" opacity=".92"/>
+             <text x="372" y="266" text-anchor="middle" font-size="13" font-weight="700" font-family="serif" fill="#efe6d0">물</text>
+             <text x="372" y="281" text-anchor="middle" font-size="13" font-weight="700" font-family="serif" fill="#efe6d0">림</text>` }
+];
+const SHOW = ['A', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+function limb(st, d, w, color) {
+  if (st.neon) return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w + 2}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#0e0b22" stroke-width="${w - 2}" stroke-linecap="round"/>`;
+  const under = st.line ? `<path d="${d}" fill="none" stroke="${st.lineColor || '#1d1a1a'}" stroke-width="${w + 5}" stroke-linecap="round"/>` : '';
+  return under + `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+}
+function star(x, y, s, fill, o) {
+  const q = s * 0.26;
+  return `<path d="M${x} ${y - s}L${x + q} ${y - q}L${x + s} ${y}L${x + q} ${y + q}L${x} ${y + s}L${x - q} ${y + q}L${x - s} ${y}L${x - q} ${y - q}Z" fill="${fill}" ${o}/>`;
+}
+
+function room(st) {
+  const c = PAL[st.id], o = st.o;
+  return `
+  <rect width="400" height="222" fill="${c.wall}"/>
+  <rect y="222" width="400" height="78" fill="${c.floor}"/>
+  <rect x="36" y="26" width="138" height="118" rx="4" fill="${c.frame}" ${o}/>
+  <rect x="44" y="34" width="122" height="102" fill="${c.sky}"/>
+  <circle cx="140" cy="58" r="13" fill="${c.moon}"/>
+  <circle cx="62" cy="50" r="1.6" fill="${c.moon}"/><circle cx="88" cy="66" r="1.3" fill="${c.moon}"/><circle cx="118" cy="44" r="1.4" fill="${c.moon}"/><circle cx="76" cy="42" r="1.1" fill="${c.moon}"/>
+  <rect x="48" y="98" width="24" height="38" fill="${c.bldg}"/><rect x="74" y="82" width="26" height="54" fill="${c.bldg}"/>
+  <rect x="110" y="104" width="20" height="32" fill="${c.bldg}"/><rect x="132" y="90" width="30" height="46" fill="${c.bldg}"/>
+  <rect x="53" y="104" width="5" height="5" fill="${c.bwin}"/><rect x="62" y="116" width="5" height="5" fill="${c.bwin}"/>
+  <rect x="80" y="90" width="5" height="5" fill="${c.bwin}"/><rect x="89" y="102" width="5" height="5" fill="${c.bwin}"/><rect x="80" y="116" width="5" height="5" fill="${c.bwin}"/>
+  <rect x="138" y="98" width="5" height="5" fill="${c.bwin}"/><rect x="150" y="110" width="5" height="5" fill="${c.bwin}"/><rect x="115" y="112" width="5" height="5" fill="${c.bwin}"/>
+  <path d="M105 34V136M44 85H166" stroke="${c.frame}" stroke-width="5"/>
+  <path d="M28 20H64Q52 70 61 110Q65 135 54 152H28Z" fill="${c.curtain}" ${o}/>
+  <rect x="30" y="142" width="150" height="8" rx="2" fill="${c.frame}" ${o}/>
+  <ellipse cx="158" cy="110" rx="5" ry="14" fill="${c.leaf}" ${o}/>
+  <ellipse cx="148" cy="115" rx="5" ry="12" transform="rotate(-32 148 115)" fill="${c.leaf}" ${o}/>
+  <ellipse cx="168" cy="115" rx="5" ry="12" transform="rotate(32 168 115)" fill="${c.leaf}" ${o}/>
+  <path d="M148 142L145 124H171L168 142Z" fill="${c.pot}" ${o}/>
+  <rect x="205" y="36" width="52" height="62" rx="3" fill="${c.paper}" ${o}/>
+  <path d="M205 39a3 3 0 0 1 3-3h46a3 3 0 0 1 3 3v11h-52z" fill="${c.accent}"/>
+  <text x="231" y="84" text-anchor="middle" font-size="24" font-weight="700" font-family="Georgia,serif" fill="${c.ink}">25</text>
+  <circle cx="231" cy="76" r="17" fill="none" stroke="${c.accent}" stroke-width="2.5"/>
+  <ellipse cx="270" cy="274" rx="112" ry="19" fill="${c.rug}" ${o}/>
+  <rect x="184" y="196" width="9" height="74" fill="${c.deskD}" ${o}/><rect x="372" y="196" width="9" height="74" fill="${c.deskD}" ${o}/>
+  <ellipse cx="330" cy="136" rx="84" ry="56" fill="${c.down}" opacity=".12"/>
+  <rect x="325" y="172" width="10" height="12" fill="${c.monitor}" ${o}/><rect x="308" y="182" width="44" height="5" rx="2" fill="${c.monitor}" ${o}/>
+  <rect x="272" y="98" width="116" height="76" rx="6" fill="${c.monitor}" ${o}/>
+  <rect x="279" y="105" width="102" height="62" rx="2" fill="${c.screen}"/>
+  <polyline points="284,118 296,114 306,124 318,120 330,136 342,131 354,148 366,146 376,160" fill="none" stroke="${c.down}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="376" y="120" text-anchor="end" font-size="11" font-weight="700" font-family="Arial,sans-serif" fill="${c.down}">-12.4%</text>
+  <path d="M203 136L217 143L262 186H176Z" fill="${c.light}" opacity=".38"/>
+  <rect x="172" y="186" width="216" height="12" rx="3" fill="${c.desk}" ${o}/>
+  <ellipse cx="200" cy="186" rx="13" ry="4" fill="${c.lamp}" ${o}/>
+  <path d="M200 185L196 150L214 128" fill="none" stroke="${c.lamp}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M206 120L226 128L218 144L200 134Z" fill="${c.lamp}" ${o}/>
+  <rect x="234" y="172" width="15" height="14" rx="2" fill="${c.mug}" ${o}/>
+  <path d="M249 175q7 4 0 9" fill="none" stroke="${c.mug}" stroke-width="2.5"/>
+  <path d="M238 166q-4-6 0-11M245 166q4-6 0-11" fill="none" stroke="${c.steam}" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>
+  <path d="M256 236Q254 198 291 196Q328 198 326 236Z" fill="${c.hoodie}" ${o}/>
+  <path d="M271 201Q291 216 311 201Q301 193 291 193Q281 193 271 201Z" fill="${c.hoodieD}"/>
+  <circle cx="272" cy="181" r="4.5" fill="${c.skin}" ${o}/><circle cx="310" cy="181" r="4.5" fill="${c.skin}" ${o}/>
+  <circle cx="291" cy="178" r="19" fill="${c.hair}" ${o}/>
+  <path d="M287 160q4-10 10-1" fill="none" stroke="${c.hair}" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M266 152l-6-8M291 146v-10M316 152l6-8" stroke="${c.ink}" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="288" y="266" width="6" height="13" fill="${c.chairD}"/><rect x="268" y="277" width="46" height="6" rx="3" fill="${c.chairD}" ${o}/>
+  <rect x="258" y="210" width="66" height="60" rx="14" fill="${c.chair}" ${o}/>
+  <path d="M127 258q15-4 10-19" fill="none" stroke="${c.cat}" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="96" cy="258" rx="34" ry="16" fill="${c.cat}" ${o}/>
+  <path d="M55 245l2-12 9 7zM70 240l9-7 1 12z" fill="${c.cat}" ${o}/>
+  <circle cx="66" cy="252" r="13" fill="${c.cat}" ${o}/>
+  <path d="M58 252q3 3 6 0M68 252q3 3 6 0" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="80" y="230" font-size="12" font-weight="700" font-family="Georgia,serif" fill="${c.ink}" opacity=".65">z z</text>`;
+}
+
+function pharma(st) {
+  const c = PAL[st.id], o = st.o;
+  let rays = '';
+  for (let i = 0; i < 12; i++) {
+    const a1 = (i * 30 - 6) * Math.PI / 180, a2 = (i * 30 + 6) * Math.PI / 180;
+    rays += `<path d="M200 140L${(200 + 260 * Math.cos(a1)).toFixed(1)} ${(140 + 260 * Math.sin(a1)).toFixed(1)}L${(200 + 260 * Math.cos(a2)).toFixed(1)} ${(140 + 260 * Math.sin(a2)).toFixed(1)}Z" fill="${c.burst2}" opacity=".55"/>`;
+  }
+  const tubes = [[264, c.liquid], [284, c.pillA], [304, c.spark]].map(([x, col]) =>
+    `<rect x="${x}" y="172" width="12" height="54" rx="6" fill="${c.glass}" ${o}/><path d="M${x} 198h12v22a6 6 0 0 1-12 0z" fill="${col}"/>`).join('');
+  return `
+  <rect width="400" height="300" fill="${c.bg}"/>
+  ${rays}
+  <circle cx="200" cy="140" r="122" fill="${c.burst}"/>
+  <polyline points="240,152 262,140 280,148 306,114 326,122 356,74" fill="none" stroke="${c.up}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M368 56L366 84L344 68Z" fill="${c.up}" ${o}/>
+  <circle cx="223" cy="76" r="48" fill="${c.liquid}" opacity=".22"/>
+  <path d="M102 232Q98 150 150 146Q202 150 198 232Z" fill="${c.coat}" ${o}/>
+  <path d="M137 148L150 174L163 148Z" fill="${c.hoodie}"/>
+  ${limb(st, 'M118 176Q98 196 112 222', 18, c.coat)}
+  <circle cx="113" cy="224" r="9" fill="${c.skin}" ${o}/>
+  ${limb(st, 'M182 172Q216 156 222 120', 19, c.coat)}
+  <path d="M214 38h18v24l20 36q3 9-6 9h-46q-9 0-6-9l20-36z" fill="${c.glass}" ${o}/>
+  <path d="M204 82h38l10 17q3 8-6 8h-46q-9 0-6-8z" fill="${c.liquid}"/>
+  <circle cx="215" cy="94" r="3" fill="#fff" opacity=".75"/><circle cx="231" cy="88" r="2.2" fill="#fff" opacity=".75"/><circle cx="224" cy="70" r="2.6" fill="${c.liquid}"/><circle cx="220" cy="56" r="1.8" fill="${c.liquid}"/>
+  <circle cx="223" cy="113" r="10" fill="${c.skin}" ${o}/>
+  <circle cx="150" cy="112" r="30" fill="${c.skin}" ${o}/>
+  <path d="M120 108Q117 76 150 75Q185 76 180 110Q170 91 150 93Q130 91 120 108Z" fill="${c.hair}" ${o}/>
+  <circle cx="128" cy="127" r="5.5" fill="${c.accent}" opacity=".35"/><circle cx="174" cy="127" r="5.5" fill="${c.accent}" opacity=".35"/>
+  <circle cx="139" cy="114" r="9" fill="${c.glass}" stroke="${c.ink}" stroke-width="2.4"/><circle cx="163" cy="114" r="9" fill="${c.glass}" stroke="${c.ink}" stroke-width="2.4"/>
+  <path d="M148 114h6" stroke="${c.ink}" stroke-width="2.4"/>
+  <circle cx="140" cy="115" r="2" fill="${c.ink}"/><circle cx="164" cy="115" r="2" fill="${c.ink}"/>
+  <path d="M139 130Q151 142 163 130" fill="none" stroke="${c.ink}" stroke-width="2.6" stroke-linecap="round"/>
+  ${tubes}
+  <rect x="254" y="204" width="74" height="9" rx="2" fill="${c.deskD}" ${o}/>
+  <g transform="rotate(-24 76 208)"><rect x="46" y="195" width="60" height="26" rx="13" fill="${c.pillA}" ${o}/><path d="M76 195h17a13 13 0 0 1 0 26h-17z" fill="${c.pillB}"/></g>
+  <rect x="30" y="226" width="340" height="16" rx="4" fill="${c.desk}" ${o}/>
+  <rect x="46" y="242" width="308" height="58" fill="${c.deskD}" ${o}/>
+  ${star(270, 50, 11, c.spark, o)}${star(180, 38, 7, c.spark, o)}${star(264, 98, 6, c.spark, o)}${star(84, 72, 9, c.spark, o)}${star(336, 176, 8, c.spark, o)}${star(60, 150, 5, c.spark, o)}`;
+}
+
+function svg(st, scene) {
+  if (st.pixel) return `<canvas width="160" height="120" data-scene="${scene}"></canvas>`;
+  let body = scene === 'room' ? room(st) : pharma(st);
+  if (st.post) body = st.post(body);
+  return `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img">
+    <defs>${st.defs}<clipPath id="${st.id}-${scene}-clip"><rect width="400" height="300"/></clipPath></defs>
+    <g clip-path="url(#${st.id}-${scene}-clip)">
+      <rect width="400" height="300" fill="${scene === 'room' ? PAL[st.id].wall : PAL[st.id].bg}"/>
+      <g ${st.gf ? `filter="${st.gf}"` : ''}>${body}</g>
+      ${st.overlay}
+    </g></svg>`;
+}
+
+document.getElementById('cards').innerHTML = STYLES.filter(s => SHOW.includes(s.id)).map(st => `
+  <section class="card">
+    <h2>${st.name}</h2>
+    <p>${st.desc}</p>
+    <div class="pair">
+      <figure>${svg(st, 'room')}<figcaption>배경: 밤, 방 안 책상 (파란 하락 차트, 달력의 월급날 25일)</figcaption></figure>
+      <figure>${svg(st, 'pharma')}<figcaption>이벤트: 신약 개발 성공</figcaption></figure>
+    </div>
+    <div class="tags">${st.tags}</div>
+  </section>`).join('');
+
+function hexToRgb(h) {
+  h = h.slice(1);
+  if (h.length === 3) h = [...h].map(x => x + x).join('');
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+}
+function pixelate(cv, st, scene) {
+  const W = cv.width, H = cv.height;
+  const body = scene === 'room' ? room(st) : pharma(st);
+  const src = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 400 300" shape-rendering="crispEdges">${body}</svg>`;
+  const pal = [...new Set(Object.values(PAL[st.id]).concat(st.extra || []))].map(hexToRgb);
+  const img = new Image();
+  img.onload = () => {
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, W, H);
+    try {
+      const d = ctx.getImageData(0, 0, W, H), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        let best = 0, bd = Infinity;
+        for (let k = 0; k < pal.length; k++) {
+          const q = pal[k], dist = (p[i] - q[0]) ** 2 + (p[i + 1] - q[1]) ** 2 + (p[i + 2] - q[2]) ** 2;
+          if (dist < bd) { bd = dist; best = k; }
+        }
+        p[i] = pal[best][0]; p[i + 1] = pal[best][1]; p[i + 2] = pal[best][2]; p[i + 3] = 255;
+      }
+      ctx.putImageData(d, 0, 0);
+    } catch (e) { /* 색 정리 실패 시 원본 그대로 표시 */ }
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src);
+}
+const pixelStyle = STYLES.find(s => s.pixel);
+document.querySelectorAll('canvas[data-scene]').forEach(cv => pixelate(cv, pixelStyle, cv.dataset.scene));
+</script>
+</body>
+</html>

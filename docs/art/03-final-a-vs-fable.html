@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘도 물렸다 — A 대 ④ 비교</title>
+<style>
+  :root { --bg:#f4f1ec; --card:#ffffff; --text:#26221f; --sub:#6b635c; --line:#e2dcd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; line-height:1.6; }
+  main { max-width:1120px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lead { color:var(--sub); margin:0 0 20px; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px; }
+  .legend div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; font-size:14px; }
+  .legend b { display:block; font-size:16px; margin-bottom:2px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:24px; }
+  .card h2 { font-size:18px; margin:0 0 12px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .pair figure { margin:0; }
+  .pair svg { width:100%; height:auto; display:block; border-radius:10px; border:1px solid var(--line); }
+  figcaption { font-size:13px; color:var(--sub); margin-top:6px; }
+  figcaption b { color:var(--text); }
+  svg text { font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+  @media (max-width:720px) { .pair, .legend { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="A-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7"/><feGaussianBlur stdDeviation="0.5"/></filter>
+    <filter id="A-paper"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .22  0 0 0 .55 0"/></filter>
+    <filter id="D-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="4"/></filter>
+    <filter id="D-grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .18  0 0 0 0 .25  0 0 0 .6 0"/></filter>
+    <radialGradient id="gWarm"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb74a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gBlue"><stop offset="0" stop-color="#9fd0ff" stop-opacity=".75"/><stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gGreen"><stop offset="0" stop-color="#eaff9a" stop-opacity=".9"/><stop offset="1" stop-color="#c8f06a" stop-opacity="0"/></radialGradient>
+  </defs>
+</svg>
+<main>
+  <h1>A 대 ④, 같은 네 장면 비교</h1>
+  <p class="lead">배경 두 장면과 이벤트 두 장면을 두 방향으로 각각 그렸습니다. 왼쪽이 A, 오른쪽이 ④입니다.</p>
+  <div class="legend">
+    <div><b>A. 수채화 그림책</b>사람 주인공의 현실을 있는 그대로, 밝고 부드러운 수채화로 그립니다.</div>
+    <div><b>④ 은유 동화</b>주인공이 빨간 목도리를 한 개미입니다. 현실의 장면과 사건을 곤충 세계의 동화로 바꿔 그리고, 그림마다 동화책 문구가 붙습니다.</div>
+  </div>
+  <div id="rows"></div>
+</main>
+
+<script>
+function rng(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
+let uid = 0;
+
+function frameA(inner, bg) {
+  const id = 'ca' + (uid++);
+  return `<svg viewBox="0 0 600 400" role="img"><defs><clipPath id="${id}"><rect width="600" height="400" rx="10"/></clipPath></defs>
+    <g clip-path="url(#${id})"><rect width="600" height="400" fill="${bg}"/><g filter="url(#A-wob)">${inner}</g>
+    <rect width="600" height="400" filter="url(#A-paper)" opacity=".4" style="mix-blend-mode:multiply"/></g></svg>`;
+}
+function frameD(inner, caption, bg) {
+  const id = 'cd' + (uid++);
+  return `<svg viewBox="0 0 600 400" role="img"><defs><clipPath id="${id}"><rect width="600" height="400" rx="10"/></clipPath></defs>
+    <g clip-path="url(#${id})"><rect width="600" height="400" fill="${bg}"/><g filter="url(#D-wob)">${inner}</g>
+    <rect width="600" height="400" filter="url(#D-grain)" opacity=".5" style="mix-blend-mode:multiply"/>
+    <rect x="8" y="8" width="584" height="384" rx="8" fill="none" stroke="#f6efe0" stroke-width="2.5" opacity=".55"/>
+    <rect x="50" y="346" width="500" height="36" rx="4" fill="#f6efe0" opacity=".96"/>
+    <text x="300" y="369" text-anchor="middle" font-size="15" fill="#2a2030" style="font-family:'Nanum Myeongjo','Batang',serif;font-style:italic">${caption}</text></g></svg>`;
+}
+
+/* ───────── 공용 캐릭터 ───────── */
+function ant(x, y, s, o = {}) {
+  const col = o.col || '#3a2a2a';
+  const scarf = o.scarf === false ? '' : `<path d="M-8 -12h16l-2 5h-12z" fill="#d9534a"/><path d="M6 -10l9 6-5 2z" fill="#d9534a"/>`;
+  const face = o.back ? '' : `<circle cx="-3.5" cy="-21" r="2.6" fill="#fff"/><circle cx="4" cy="-21" r="2.6" fill="#fff"/><circle cx="-3" cy="-20.4" r="1.1" fill="#111"/><circle cx="4.5" cy="-20.4" r="1.1" fill="#111"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${o.flip ? -s : s} ${s})">
+    <path d="M-6 6l-5 9M6 6l5 9" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>
+    <ellipse cx="0" cy="0" rx="8" ry="10" fill="${col}"/><circle cx="0" cy="-19" r="9.5" fill="${col}"/>${face}
+    <path d="M-4 -27q-4-10-10-9M4 -27q4-10 10-9" stroke="${col}" stroke-width="2" fill="none" stroke-linecap="round"/>${scarf}${o.extra || ''}</g>`;
+}
+function bust(x, y, s, o) {
+  const face = o.mood === 'sleep'
+    ? `<path d="M-9 -12q3 3 6 0M3 -12q3 3 6 0" stroke="#4a3b34" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
+    : `<circle cx="-6" cy="-12" r="1.9" fill="#4a3b34"/><circle cx="6" cy="-12" r="1.9" fill="#4a3b34"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-26 62 Q-28 10 0 8 Q28 10 26 62Z" fill="${o.top}"/><circle cx="0" cy="-12" r="18" fill="${o.skin || '#f2c9a5'}"/>
+    <path d="M-18 -14 Q-19 -32 0 -32 Q19 -32 18 -14 Q10 -24 0 -23 Q-10 -24 -18 -14Z" fill="${o.hair}"/>${face}${o.extra || ''}</g>`;
+}
+
+/* ───────── 장면 1: 출근길 지하철 ───────── */
+function a1() {
+  let straps = '';
+  [80, 170, 260, 411, 530].forEach(x => { straps += `<rect x="${x - 2}" y="39" width="4" height="26" fill="#8a8377"/><circle cx="${x}" cy="75" r="9" fill="none" stroke="#fbf6ea" stroke-width="4.5"/>`; });
+  return frameA(`
+    <rect x="40" y="58" width="520" height="150" rx="14" fill="#cfe0e6"/>
+    <circle cx="470" cy="112" r="27" fill="#f7e4ad"/>
+    <rect x="60" y="150" width="50" height="58" fill="#b7c4cf"/><rect x="118" y="128" width="40" height="80" fill="#c5cfd8"/><rect x="170" y="160" width="60" height="48" fill="#b7c4cf"/><rect x="330" y="140" width="46" height="68" fill="#c5cfd8"/><rect x="384" y="166" width="58" height="42" fill="#b7c4cf"/><rect x="500" y="150" width="50" height="58" fill="#c5cfd8"/>
+    <rect x="236" y="116" width="52" height="92" fill="#a6a0b8"/><rect x="448" y="134" width="44" height="74" fill="#a6a0b8"/>
+    <polygon points="70,58 130,58 60,208 0,208" fill="#fff" opacity=".25"/><polygon points="340,58 380,58 310,208 270,208" fill="#fff" opacity=".25"/>
+    <path d="M40 58h520v150H40z" fill="none" stroke="#9a8f80" stroke-width="7"/><rect x="297" y="58" width="7" height="150" fill="#9a8f80"/>
+    <rect x="0" y="208" width="600" height="90" fill="#dccdb4"/>
+    <rect x="0" y="34" width="600" height="5" fill="#b9b2a6"/>${straps}
+    <rect x="30" y="214" width="540" height="58" rx="12" fill="#86aaa0"/><rect x="20" y="266" width="560" height="28" rx="8" fill="#6f958b"/>
+    <rect x="0" y="292" width="600" height="108" fill="#b99f86"/>
+    ${bust(110, 216, 1.05, { top: '#c98b7a', hair: '#5a4034', mood: 'sleep', extra: '<text x="20" y="-30" font-size="12" font-weight="700" fill="#4a3b34" opacity=".6">z z</text>' })}
+    ${bust(205, 216, 1.05, { top: '#9db7b0', hair: '#3d2f2a', extra: '<rect x="-8" y="26" width="16" height="24" rx="3" fill="#4a4650"/><rect x="-6" y="28" width="12" height="20" rx="2" fill="#cfe0f6"/>' })}
+    ${bust(510, 216, 1.05, { top: '#8a8377', hair: '#b9b2a6', extra: '<rect x="-34" y="18" width="68" height="44" rx="2" fill="#fbf6ea"/><path d="M-26 30h52M-26 38h52M-26 46h36" stroke="#b9b2a6" stroke-width="3"/>' })}
+    <path d="M412 252 Q426 190 412 104" fill="none" stroke="#6784a8" stroke-width="24" stroke-linecap="round"/><circle cx="411" cy="88" r="10" fill="#f2c9a5"/>
+    <path d="M298 400 Q294 250 352 238 Q380 232 410 240 Q448 256 442 400Z" fill="#7f9cc0"/>
+    <path d="M334 246 Q368 270 402 246 Q392 224 368 224 Q344 224 334 246Z" fill="#6784a8"/>
+    <rect x="326" y="272" width="86" height="104" rx="22" fill="#e2a93b"/><rect x="339" y="326" width="60" height="40" rx="9" fill="#c98f2c"/>
+    <circle cx="338" cy="210" r="6" fill="#f2c9a5"/><circle cx="398" cy="210" r="6" fill="#f2c9a5"/><circle cx="368" cy="204" r="31" fill="#3d2f2a"/>
+    <path d="M320 272 Q288 292 296 250" fill="none" stroke="#6784a8" stroke-width="21" stroke-linecap="round"/>
+    <g transform="rotate(-10 289 226)"><rect x="272" y="196" width="34" height="60" rx="5" fill="#4a4650"/><rect x="275" y="200" width="28" height="52" rx="3" fill="#1f2740"/>
+      <polyline points="278,208 284,206 289,216 294,214 299,230" fill="none" stroke="#6fa8e8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <circle cx="297" cy="250" r="9" fill="#f2c9a5"/>
+    <path d="M404 176q7 10 0 16q-7-6 0-16z" fill="#cfe6f6"/>`, '#eadfcb');
+}
+function d1() {
+  const r = rng(5);
+  let grass = 'M0 72';
+  for (let x = 0; x <= 600; x += 9) grass += `L${x} 64L${x + 4.5} ${(64 - 8 - r() * 16).toFixed(0)}`;
+  grass += 'L600 72Z';
+  let pebbles = '';
+  for (let i = 0; i < 14; i++) pebbles += `<ellipse cx="${(r() * 600).toFixed(0)}" cy="${(80 + r() * 60).toFixed(0)}" rx="${(4 + r() * 8).toFixed(0)}" ry="${(3 + r() * 4).toFixed(0)}" fill="${i % 2 ? '#5d4233' : '#2c1e16'}"/>`;
+  const miniAnt = (x, y, scarf) => `<circle cx="${x}" cy="${y}" r="8" fill="#3a2a2a"/><path d="M${x - 3} ${y - 7}q-3-8-8-7M${x + 3} ${y - 7}q3-8 8-7" stroke="#3a2a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <circle cx="${x - 3}" cy="${y - 1}" r="2" fill="#fff"/><circle cx="${x + 3}" cy="${y - 1}" r="2" fill="#fff"/><circle cx="${x - 2.6}" cy="${y - 0.6}" r=".9" fill="#111"/><circle cx="${x + 3.4}" cy="${y - 0.6}" r=".9" fill="#111"/>
+    ${scarf ? `<path d="M${x - 7} ${y + 6}h14l-2 5h-10z" fill="#d9534a"/>` : ''}`;
+  let cat = '';
+  for (let i = 0; i < 5; i++) {
+    const cx = 112 + i * 78, cy = 250 + (i % 2 ? 4 : -2);
+    cat += `<rect x="${cx - 22}" y="${cy + 34}" width="11" height="18" rx="5" fill="#3f6b3a"/><rect x="${cx + 10}" y="${cy + 34}" width="11" height="18" rx="5" fill="#3f6b3a"/>
+      <circle cx="${cx}" cy="${cy}" r="44" fill="${i % 2 ? '#6aa056' : '#7fb069'}"/><ellipse cx="${cx}" cy="${cy + 26}" rx="34" ry="12" fill="#5a8f48" opacity=".5"/>
+      <circle cx="${cx}" cy="${cy - 4}" r="24" fill="#ffe9a8" stroke="#3f6b3a" stroke-width="4"/>`;
+    if (i === 2) cat += miniAnt(cx - 3, cy - 4, true) + `<rect x="${cx + 7}" y="${cy + 2}" width="11" height="14" rx="2" fill="#4a6b3c"/><polyline points="${cx + 9},${cy + 5} ${cx + 12},${cy + 9} ${cx + 14},${cy + 7} ${cx + 16},${cy + 13}" fill="none" stroke="#9fd0ff" stroke-width="1.5"/>`;
+    else cat += miniAnt(cx - 9, cy, false) + miniAnt(cx + 9, cy - 6, false);
+    cat += `<path d="M${cx - 16} ${cy - 16}q8-10 20-8" fill="none" stroke="#fff" stroke-width="2.5" opacity=".6" stroke-linecap="round"/>`;
+  }
+  return frameD(`
+    <defs><linearGradient id="t1sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f29a7a"/><stop offset="1" stop-color="#ffdca8"/></linearGradient>
+      <linearGradient id="t1soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f3628"/><stop offset="1" stop-color="#1c120d"/></linearGradient></defs>
+    <rect width="600" height="400" fill="url(#t1soil)"/><rect width="600" height="66" fill="url(#t1sky)"/><circle cx="470" cy="56" r="26" fill="#fff1c4"/>
+    <path d="${grass}" fill="#3f6b3a"/><path d="M118 64V34" stroke="#3f6b3a" stroke-width="3"/><circle cx="118" cy="30" r="9" fill="#f6efe0"/><circle cx="118" cy="30" r="4" fill="#f0b03f"/>
+    ${pebbles}
+    <path d="M-20 164 Q300 132 620 164 V326 Q300 342 -20 326Z" fill="#6b4c3a"/><path d="M-20 300 Q300 318 620 300 V326 Q300 342 -20 326Z" fill="#7d5a45"/>
+    <path d="M90 66q12 52-6 96M250 66q-10 40 6 82M400 66q14 44-4 86M540 66q-8 50 8 92" stroke="#2a1c14" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M86 150q-10 16-4 30M256 144q8 14 2 30M398 148q-8 16 0 32" stroke="#2a1c14" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="44" cy="282" r="64" fill="url(#gWarm)" opacity=".7"/><rect x="40" y="286" width="8" height="22" fill="#f1e3c9"/><path d="M26 288q18-26 36 0z" fill="#ffd66b"/>
+    <path d="M556 250L640 214V296Z" fill="#ffe08a" opacity=".22"/>
+    ${cat}
+    <circle cx="512" cy="246" r="50" fill="#8fc47a"/><circle cx="492" cy="262" r="9" fill="#f2a0a0" opacity=".6"/>
+    <circle cx="530" cy="238" r="8" fill="#fff"/><circle cx="532" cy="240" r="4" fill="#222"/><path d="M521 232q9-6 18 0" stroke="#3f6b3a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M520 266q14 9 28-2" stroke="#2f5a2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M476 212 Q510 172 550 210Z" fill="#3b5a9a"/><rect x="474" y="208" width="84" height="8" rx="4" fill="#2a437a"/><circle cx="512" cy="196" r="5" fill="#f0b03f"/>
+    <path d="M496 184q-6-18-18-16M528 182q8-16 20-12" stroke="#5a8f48" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="478" cy="168" r="4" fill="#5a8f48"/><circle cx="548" cy="170" r="4" fill="#5a8f48"/>
+    <rect x="20" y="214" width="6" height="92" fill="#3a2a22"/><rect x="2" y="196" width="78" height="28" rx="4" fill="#a9744f"/><text x="41" y="215" text-anchor="middle" font-size="14" font-weight="700" fill="#f6efe0">출근행</text>
+    <g fill="#f6efe0" opacity=".5"><circle cx="150" cy="188" r="1.6"/><circle cx="330" cy="176" r="1.4"/><circle cx="450" cy="190" r="1.8"/><circle cx="240" cy="310" r="1.4"/></g>`,
+    '애벌레 열차는 오늘도 만원이었다.', '#1c120d');
+}
+
+/* ───────── 장면 2: 회사 화장실 몰래 매매 ───────── */
+function a2() {
+  let tiles = '';
+  for (let x = 110; x < 530; x += 42) tiles += `<path d="M${x} 0V320" stroke="#c7d6d6" stroke-width="2"/>`;
+  for (let y = 40; y < 320; y += 42) tiles += `<path d="M70 ${y}H530" stroke="#c7d6d6" stroke-width="2"/>`;
+  return frameA(`
+    ${tiles}
+    <rect x="0" y="320" width="600" height="80" fill="#c9bfb0"/>
+    <rect x="0" y="0" width="72" height="400" fill="#b3c2be"/><rect x="528" y="0" width="72" height="400" fill="#b3c2be"/>
+    <rect x="8" y="110" width="56" height="46" rx="3" fill="#fbf6ea"/><text x="36" y="130" text-anchor="middle" font-size="10" font-weight="700" fill="#4a3b34">화장실은</text><text x="36" y="146" text-anchor="middle" font-size="10" font-weight="700" fill="#d9614e">10분 이내</text>
+    <circle cx="468" cy="64" r="26" fill="#fbf6ea"/><circle cx="468" cy="64" r="26" fill="none" stroke="#8a8377" stroke-width="4"/><path d="M468 64V46M468 64l12 7" stroke="#4a3b34" stroke-width="3" stroke-linecap="round"/>
+    <rect x="536" y="214" width="34" height="8" rx="3" fill="#8a8377"/><circle cx="552" cy="236" r="20" fill="#fbf6ea"/><circle cx="552" cy="236" r="6" fill="#d8cfc0"/><rect x="558" y="236" width="14" height="50" fill="#fbf6ea"/>
+    <rect x="236" y="140" width="128" height="78" rx="9" fill="#f6f2ea"/><rect x="286" y="150" width="28" height="9" rx="4" fill="#cfc8ba"/>
+    <path d="M262 300h76l-10 74h-56z" fill="#e6dfd2"/><ellipse cx="300" cy="300" rx="66" ry="26" fill="#f6f2ea"/>
+    <rect x="258" y="292" width="30" height="74" rx="10" fill="#5b6470"/><rect x="312" y="292" width="30" height="74" rx="10" fill="#5b6470"/>
+    <ellipse cx="270" cy="372" rx="21" ry="9" fill="#3d2f2a"/><ellipse cx="330" cy="372" rx="21" ry="9" fill="#3d2f2a"/>
+    <rect x="250" y="262" width="100" height="38" rx="15" fill="#5b6470"/>
+    <path d="M254 276 Q248 190 300 184 Q352 190 346 276Z" fill="#fbf6ea"/>
+    <path d="M293 188h14l-3 10 4 40-8 10-8-10 4-40z" fill="#c98b7a"/>
+    <path d="M282 190 Q300 250 330 246" fill="none" stroke="#7f9cc0" stroke-width="2.5"/><rect x="322" y="240" width="20" height="26" rx="3" fill="#7f9cc0"/><rect x="326" y="246" width="12" height="8" fill="#fbf6ea"/>
+    <path d="M258 216 Q240 250 284 258" fill="none" stroke="#f4ecdf" stroke-width="20" stroke-linecap="round"/><path d="M342 216 Q360 250 316 258" fill="none" stroke="#f4ecdf" stroke-width="20" stroke-linecap="round"/>
+    <rect x="283" y="230" width="34" height="54" rx="6" fill="#4a4650"/><circle cx="292" cy="240" r="3.5" fill="#2e2b33"/>
+    <circle cx="283" cy="262" r="9" fill="#f2c9a5"/><circle cx="317" cy="262" r="9" fill="#f2c9a5"/>
+    <circle cx="264" cy="152" r="7" fill="#f2c9a5"/><circle cx="336" cy="152" r="7" fill="#f2c9a5"/>
+    <circle cx="300" cy="148" r="36" fill="#f2c9a5"/><ellipse cx="300" cy="166" rx="30" ry="18" fill="#6fa8e8" opacity=".28"/>
+    <path d="M264 146 Q262 108 300 108 Q338 108 336 146 Q322 124 300 126 Q278 124 264 146Z" fill="#3d2f2a"/>
+    <circle cx="287" cy="150" r="5.5" fill="#fff"/><circle cx="313" cy="150" r="5.5" fill="#fff"/><circle cx="287" cy="152" r="2.4" fill="#4a3b34"/><circle cx="313" cy="152" r="2.4" fill="#4a3b34"/>
+    <ellipse cx="300" cy="170" rx="5" ry="4" fill="#4a3b34"/>
+    <path d="M344 120q8 12 0 19q-8-7 0-19z" fill="#bfe0f6"/><path d="M250 132q6 9 0 14q-6-5 0-14z" fill="#bfe0f6"/>`, '#dfeaea');
+}
+function d2() {
+  return frameD(`
+    <defs><linearGradient id="t2night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141d42"/><stop offset="1" stop-color="#3a568c"/></linearGradient>
+      <radialGradient id="t2orb"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#bfe0ff"/><stop offset="1" stop-color="#7fb4f0"/></radialGradient>
+      <clipPath id="t2door"><path d="M440 332V190Q440 112 500 112Q560 112 560 190V332Z"/></clipPath></defs>
+    <rect width="600" height="400" fill="#24170f"/>
+    <path d="M-20 70 Q300 -6 620 70M-20 110 Q300 30 620 110" stroke="#3b271b" stroke-width="11" fill="none"/>
+    <path d="M40 120q-12 100 4 200M150 96q-10 110 6 220M340 90q10 110-4 226M400 100q-8 100 6 220" stroke="#301f15" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M0 330 Q300 302 600 330V400H0Z" fill="#3b271b"/>
+    <path d="M0 0L70 0M0 0L48 34M0 0L20 62M0 0L0 70M12 20q10 2 14-8M22 40q14 0 24-16M10 54q22 0 40-28" stroke="#cdbfae" stroke-width="1.3" fill="none" opacity=".45"/>
+    <g clip-path="url(#t2door)">
+      <rect x="430" y="100" width="140" height="240" fill="url(#t2night)"/>
+      <circle cx="532" cy="150" r="13" fill="#fdf3c8"/><circle cx="526" cy="146" r="12" fill="#1d2a55"/>
+      <g fill="#fdf3c8"><circle cx="470" cy="140" r="1.6"/><circle cx="490" cy="170" r="1.3"/><circle cx="546" cy="190" r="1.4"/></g>
+      <circle cx="462" cy="286" r="46" fill="url(#gWarm)"/>
+      <path d="M494 196q-20-24-6-46q4 18 16 24zM516 196q20-24 6-46q-4 18-16 24z" fill="#0a0d18"/>
+      <circle cx="505" cy="210" r="21" fill="#0a0d18"/><ellipse cx="507" cy="274" rx="40" ry="52" fill="#0a0d18"/>
+      <path d="M480 254l-18 22M534 254l20 26M488 318l-8 22M526 318l8 22" stroke="#0a0d18" stroke-width="6" stroke-linecap="round"/>
+      <path d="M499 232h12l-3 30-3 6-3-6z" fill="#d9534a"/>
+      <path d="M494 208q5-4 9 0M507 208q5-4 9 0" stroke="#cfe0ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <rect x="455" y="276" width="13" height="18" rx="3" fill="#ffd66b"/><path d="M461 276v-8" stroke="#0a0d18" stroke-width="2.5"/>
+    </g>
+    <path d="M440 332V190Q440 112 500 112Q560 112 560 190V332" fill="none" stroke="#5a3d2b" stroke-width="9"/>
+    <polygon points="440,332 560,332 520,400 320,400" fill="#ffd66b" opacity=".1"/>
+    <path d="M56 200h56" stroke="#5a3d2b" stroke-width="6" stroke-linecap="round"/><path d="M116 214V262q-7 7-14 0V214z" fill="#9fd08a"/><circle cx="96" cy="214" r="22" fill="#7fb069"/><circle cx="96" cy="214" r="8" fill="#4a6b3c"/>
+    <circle cx="286" cy="262" r="92" fill="url(#gBlue)"/>
+    <rect x="213" y="318" width="14" height="24" fill="#6e482b"/><path d="M176 320 Q220 284 264 320Z" fill="#8a5f3c"/><path d="M186 314q34-20 68 0" stroke="#6e482b" stroke-width="2" fill="none"/>
+    ${ant(220, 282, 2.2)}
+    <path d="M232 276L262 266M230 290L264 278" stroke="#3a2a2a" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="288" cy="262" r="27" fill="url(#t2orb)" stroke="#e6f3ff" stroke-width="2"/>
+    <polyline points="271,252 279,250 285,260 292,257 298,268 305,273" fill="none" stroke="#2f6fd0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M272 246q8-10 20-8" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+    <path d="M250 214q7 11 0 17q-7-6 0-17z" fill="#bfe0f6"/>
+    <rect x="352" y="316" width="6" height="16" fill="#f1e3c9"/><path d="M342 318q13-18 26 0z" fill="#c8442f"/>`,
+    '사슴벌레 부장님 몰래, 개미는 이슬 구슬을 들여다보았다.', '#24170f');
+}
+
+/* ───────── 장면 3: 유가 급등 ───────── */
+function a3() {
+  return frameA(`
+    <circle cx="70" cy="52" r="28" fill="#f6e7a8"/><ellipse cx="200" cy="44" rx="46" ry="14" fill="#fff" opacity=".7"/><ellipse cx="330" cy="30" rx="34" ry="10" fill="#fff" opacity=".7"/>
+    <rect x="0" y="300" width="600" height="100" fill="#cdbfa9"/><path d="M20 352h60M130 352h60M240 352h60M350 352h60M460 352h60" stroke="#fbf6ea" stroke-width="5" opacity=".7"/>
+    <rect x="70" y="108" width="14" height="196" fill="#f4ecdf"/><rect x="336" y="108" width="14" height="196" fill="#f4ecdf"/>
+    <rect x="40" y="78" width="340" height="30" rx="4" fill="#d9614e"/><rect x="40" y="98" width="340" height="7" fill="#fbf6ea"/>
+    <rect x="236" y="196" width="58" height="108" rx="6" fill="#f4ecdf"/><rect x="244" y="206" width="42" height="24" rx="3" fill="#3b4a73"/><rect x="236" y="240" width="58" height="10" fill="#d9614e"/>
+    <path d="M238 232q-30 6-22 30" stroke="#4a3b34" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    <path d="M92 296V268Q92 256 106 254L124 228Q130 220 142 220H186Q198 220 204 230L216 254Q230 256 230 270V296Z" fill="#7f9cc0"/>
+    <path d="M130 252L142 232H166V252Z" fill="#d8ecf0"/><path d="M172 252V232H186L200 252Z" fill="#d8ecf0"/>
+    <circle cx="186" cy="246" r="8" fill="#f2c9a5"/><path d="M178 244q0-9 8-9t8 9q-4-4-8-4t-8 4z" fill="#3d2f2a"/><ellipse cx="186" cy="250" rx="2" ry="2.6" fill="#4a3b34"/>
+    <circle cx="124" cy="298" r="15" fill="#4a3b34"/><circle cx="124" cy="298" r="6" fill="#cfc8ba"/><circle cx="198" cy="298" r="15" fill="#4a3b34"/><circle cx="198" cy="298" r="6" fill="#cfc8ba"/>
+    <path d="M150 204l-8-12M170 200v-14M190 204l8-12" stroke="#4a3b34" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#9db7b0"><rect x="252" y="150" width="30" height="16" rx="2" transform="rotate(-18 267 158)"/><rect x="292" y="124" width="30" height="16" rx="2" transform="rotate(12 307 132)"/><rect x="330" y="150" width="30" height="16" rx="2" transform="rotate(-8 345 158)"/></g>
+    <path d="M244 176q6-6 12 0M286 150q6-6 12 0M324 176q6-6 12 0" stroke="#8a8377" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <rect x="478" y="150" width="12" height="156" fill="#8a7f73"/>
+    <rect x="408" y="36" width="154" height="120" rx="10" fill="#fbf6ea"/><path d="M408 46a10 10 0 0 1 10-10h134a10 10 0 0 1 10 10v20H408z" fill="#d9614e"/>
+    <text x="485" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#fbf6ea">오늘의 기름값</text>
+    <text x="485" y="112" text-anchor="middle" font-size="36" font-weight="900" fill="#d9614e">2,190</text>
+    <text x="485" y="140" text-anchor="middle" font-size="15" font-weight="700" fill="#d9614e">▲ 320원</text>
+    <path d="M300 196 Q340 110 396 92" fill="none" stroke="#d9614e" stroke-width="7" stroke-linecap="round"/><path d="M408 86L384 78L392 106Z" fill="#d9614e"/>
+    <rect x="540" y="262" width="42" height="52" rx="6" fill="#5b6470"/><path d="M540 278h42M540 298h42" stroke="#454c56" stroke-width="3"/><rect x="498" y="276" width="42" height="40" rx="6" fill="#6b7480"/><path d="M498 290h42" stroke="#454c56" stroke-width="3"/>`, '#e3ecec');
+}
+function d3() {
+  const r = rng(13);
+  let jars = '';
+  [[96, 326], [146, 326], [196, 326], [246, 326], [296, 326], [121, 290], [171, 290], [221, 290], [271, 290], [196, 256]].forEach(([x, y]) => {
+    jars += `<ellipse cx="${x}" cy="${y}" rx="24" ry="27" fill="#4a2a2e"/><rect x="${x - 11}" y="${y - 32}" width="22" height="9" rx="3" fill="#3a2024"/><path d="M${x - 22} ${y - 6}q22 8 44 0" stroke="#d9a441" stroke-width="2.5" fill="none"/><path d="M${x} ${y + 2}q6 9 0 14q-6-5 0-14z" fill="#d9a441" opacity=".8"/>`;
+  });
+  let embers = '';
+  for (let i = 0; i < 26; i++) embers += `<circle cx="${(380 + r() * 210).toFixed(0)}" cy="${(30 + r() * 200).toFixed(0)}" r="${(1 + r() * 2.2).toFixed(1)}" fill="${i % 2 ? '#ffb74a' : '#fff3b0'}" opacity="${(0.4 + r() * 0.6).toFixed(2)}"/>`;
+  const body = 'M70 310 Q40 240 110 226 Q190 214 230 256 Q262 286 300 250 Q326 222 306 180';
+  const fire = '382,162 430,150 456,172 508,112 528,130 572,66';
+  return frameD(`
+    <defs><linearGradient id="t3sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0d2c"/><stop offset=".6" stop-color="#5c1f35"/><stop offset="1" stop-color="#e2703a"/></linearGradient></defs>
+    <rect width="600" height="400" fill="url(#t3sky)"/>
+    <g fill="#fdf3c8" opacity=".6"><circle cx="60" cy="50" r="1.5"/><circle cx="150" cy="90" r="1.2"/><circle cx="240" cy="40" r="1.6"/><circle cx="330" cy="70" r="1.2"/><circle cx="110" cy="130" r="1.3"/></g>
+    <path d="M0 300L80 210L150 270L240 184L330 280L420 222L520 292L600 244V400H0Z" fill="#2a1228"/>
+    <ellipse cx="480" cy="116" rx="190" ry="130" fill="url(#gWarm)" opacity=".75"/>
+    <path d="M0 344 Q300 314 600 344V400H0Z" fill="#190b17"/>
+    ${jars}
+    <path d="M52 300L90 322L60 342Z" fill="#2f7a5f"/>
+    <path d="${body}" fill="none" stroke="#1f5a45" stroke-width="44" stroke-linecap="round" transform="translate(0 6)"/>
+    <path d="${body}" fill="none" stroke="#2f7a5f" stroke-width="42" stroke-linecap="round"/>
+    <path d="${body}" fill="none" stroke="#5aa888" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 16" transform="translate(0 4)"/>
+    <g fill="#d9a441"><path d="M101 209L110 190L119 209Z"/><path d="M136 205L145 186L154 205Z"/><path d="M171 208L180 189L189 208Z"/><path d="M204 224L215 206L222 228Z"/></g>
+    <g transform="translate(312 160) rotate(-20)">
+      <path d="M-12-22q-16-18-6-38q6 18 18 24zM8-24q-8-20 6-36q2 18 10 26z" fill="#d9a441"/>
+      <path d="M6 16L64 34L60 48L0 34Z" fill="#1f5a45"/>
+      <rect x="-22" y="-24" width="92" height="46" rx="22" fill="#2f7a5f"/>
+      <path d="M30 20l5 10 5-9 5 10 5-9 5 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="8" cy="-7" r="9" fill="#ffd66b"/><ellipse cx="9" cy="-7" rx="2.4" ry="7.5" fill="#190b17"/>
+      <path d="M-6-20q12-7 26 2" stroke="#190b17" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <circle cx="60" cy="-10" r="3" fill="#190b17"/><path d="M52-4q16 14 34 6" stroke="#5aa888" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    </g>
+    <polyline points="${fire}" fill="none" stroke="#e2573a" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M596 34L590 86L550 56Z" fill="#e2573a" stroke="#e2573a" stroke-width="8" stroke-linejoin="round"/>
+    <polyline points="${fire}" fill="none" stroke="#ffb74a" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M590 44L586 78L560 58Z" fill="#ffb74a"/>
+    <polyline points="${fire}" fill="none" stroke="#fff3b0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <g fill="#ffb74a"><path d="M436 128q10-16 4-30q14 12 8 32z"/><path d="M486 150q14-10 14-26q10 16-2 30z"/><path d="M540 98q-12-12-8-28q-14 12-4 30z"/></g>
+    ${embers}
+    <rect x="496" y="312" width="48" height="20" rx="3" fill="#6e482b"/><circle cx="508" cy="336" r="8" fill="#3a261b"/><circle cx="534" cy="336" r="8" fill="#3a261b"/>
+    <rect x="504" y="298" width="11" height="15" rx="2" fill="#8a8a8a"/><rect x="522" y="298" width="11" height="15" rx="2" fill="#8a8a8a"/><path d="M496 320L478 316" stroke="#6e482b" stroke-width="3.5" stroke-linecap="round"/>
+    ${ant(462, 312, 1.8, { flip: true })}
+    <path d="M440 266q7 11 0 17q-7-6 0-17z" fill="#bfe0f6"/>
+    <path d="M472 274 A18 18 0 0 0 456 262" fill="none" stroke="#ffb74a" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>`,
+    '기름 항아리를 지키는 용이 다시 눈을 떴다.', '#1a0d2c');
+}
+
+/* ───────── 장면 4: 아이돌 데뷔 대박 ───────── */
+function a4() {
+  const r = rng(17);
+  const idol = (x, hair, top, pose, long) => {
+    const arms = pose === 0 ? `<path d="M${x + 14} 206L${x + 32} 174" stroke="#f2c9a5" stroke-width="7" stroke-linecap="round"/><circle cx="${x + 35}" cy="168" r="5.5" fill="#5b6470"/><path d="M${x - 14} 206L${x - 26} 236" stroke="#f2c9a5" stroke-width="7" stroke-linecap="round"/>`
+      : pose === 1 ? `<path d="M${x - 14} 206L${x - 34} 172M${x + 14} 206L${x + 34} 172" stroke="#f2c9a5" stroke-width="7" stroke-linecap="round"/>`
+      : `<path d="M${x - 14} 206L${x - 38} 196" stroke="#f2c9a5" stroke-width="7" stroke-linecap="round"/><path d="M${x + 14} 206L${x + 22} 238" stroke="#f2c9a5" stroke-width="7" stroke-linecap="round"/>`;
+    return `<rect x="${x - 13}" y="250" width="10" height="50" rx="4" fill="#5b6470"/><rect x="${x + 3}" y="250" width="10" height="50" rx="4" fill="#5b6470"/>
+      <ellipse cx="${x - 9}" cy="302" rx="9" ry="4.5" fill="#3d2f2a"/><ellipse cx="${x + 9}" cy="302" rx="9" ry="4.5" fill="#3d2f2a"/>
+      ${long ? `<rect x="${x - 21}" y="168" width="42" height="44" rx="14" fill="${hair}"/>` : ''}
+      ${arms}<rect x="${x - 17}" y="196" width="34" height="60" rx="12" fill="${top}"/>
+      <circle cx="${x}" cy="176" r="18" fill="#f2c9a5"/><path d="M${x - 19} 178Q${x - 20} 152 ${x} 152Q${x + 20} 152 ${x + 19} 178Q${x + 10} 165 ${x} 166Q${x - 10} 165 ${x - 19} 178Z" fill="${hair}"/>
+      <circle cx="${x - 6}" cy="178" r="1.9" fill="#4a3b34"/><circle cx="${x + 6}" cy="178" r="1.9" fill="#4a3b34"/><path d="M${x - 4} 185q4 4 8 0" stroke="#4a3b34" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <circle cx="${x - 11}" cy="183" r="3" fill="#e9806f" opacity=".5"/><circle cx="${x + 11}" cy="183" r="3" fill="#e9806f" opacity=".5"/>`;
+  };
+  let crowd = '', conf = '';
+  for (let i = 0; i < 10; i++) {
+    const x = 30 + i * 60, y = 368 + (i % 2) * 8;
+    crowd += `<circle cx="${x + 22}" cy="${y - 54}" r="17" fill="#f6e7a8" opacity=".4"/><path d="M${x + 14} ${y - 14}L${x + 22} ${y - 50}" stroke="#fbf6ea" stroke-width="4.5" stroke-linecap="round"/><circle cx="${x + 22}" cy="${y - 54}" r="9" fill="#f6e7a8"/>
+      <circle cx="${x}" cy="${y}" r="22" fill="${['#5a4f58', '#4a3b34', '#6b5a52'][i % 3]}"/>`;
+  }
+  const cc = ['#d9614e', '#f6e7a8', '#7f9cc0', '#9db7b0', '#e9a0b8'];
+  for (let i = 0; i < 40; i++) conf += `<rect x="${(r() * 600).toFixed(0)}" y="${(r() * 250).toFixed(0)}" width="6" height="9" rx="1" fill="${cc[i % 5]}" transform="rotate(${(r() * 90).toFixed(0)} ${(r() * 600).toFixed(0)} ${(r() * 250).toFixed(0)})" opacity=".85"/>`;
+  return frameA(`
+    <rect x="0" y="0" width="600" height="270" fill="#e6cfe2"/>
+    <rect x="110" y="36" width="380" height="170" rx="10" fill="#3b4a73"/>
+    <text x="300" y="108" text-anchor="middle" font-size="50" font-weight="900" fill="#fbf6ea">DEBUT</text>
+    <text x="300" y="146" text-anchor="middle" font-size="19" font-weight="700" fill="#f6e7a8">음원 차트 1위</text>
+    <polyline points="356,186 384,176 404,182 432,160 462,150" fill="none" stroke="#e9806f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M472 144L456 142L464 158Z" fill="#e9806f"/>
+    <path d="M150 178q8-12 16 0q8 12-8 22q-16-10-8-22z" fill="#e9a0b8"/>
+    <polygon points="170,0 210,0 270,300 110,300" fill="#fff3c4" opacity=".35"/><polygon points="280,0 320,0 380,300 220,300" fill="#fff3c4" opacity=".35"/><polygon points="390,0 430,0 490,300 330,300" fill="#fff3c4" opacity=".35"/>
+    <rect x="0" y="270" width="600" height="72" fill="#c9a6c4"/><rect x="0" y="332" width="600" height="68" fill="#a888a6"/>
+    ${idol(200, '#e9a0b8', '#fbf6ea', 2, true)}${idol(300, '#7f9cc0', '#d9614e', 0, false)}${idol(400, '#f2d16b', '#9db7b0', 1, true)}
+    ${conf}${crowd}`, '#e6cfe2');
+}
+function d4() {
+  const r = rng(23);
+  const cicada = (x, y, s, col, dark, pose) => {
+    const arms = pose === 0 ? `<path d="M14-8L32-32" stroke="${dark}" stroke-width="4.5" stroke-linecap="round"/><path d="M34-34v-9" stroke="#cfcfcf" stroke-width="3"/><circle cx="34" cy="-46" r="5.5" fill="#e6e6e6"/><path d="M-14-6L-24 12" stroke="${dark}" stroke-width="4.5" stroke-linecap="round"/>`
+      : pose === 1 ? `<path d="M-14-8L-32-34M14-8L32-34" stroke="${dark}" stroke-width="4.5" stroke-linecap="round"/>`
+      : `<path d="M-14-8L-38-14" stroke="${dark}" stroke-width="4.5" stroke-linecap="round"/><path d="M14-6L24 12" stroke="${dark}" stroke-width="4.5" stroke-linecap="round"/>`;
+    return `<g transform="translate(${x} ${y}) scale(${s})">
+      <ellipse cx="-17" cy="10" rx="13" ry="36" transform="rotate(20 -17 10)" fill="#cfeaf5" opacity=".5" stroke="#e6f6fb" stroke-width="1.2"/>
+      <ellipse cx="17" cy="10" rx="13" ry="36" transform="rotate(-20 17 10)" fill="#cfeaf5" opacity=".5" stroke="#e6f6fb" stroke-width="1.2"/>
+      <path d="M-8 34L-12 48M8 34L12 48" stroke="${dark}" stroke-width="4" stroke-linecap="round"/>
+      ${arms}<path d="M-16-20Q-21 20 0 42Q21 20 16-20Z" fill="${col}"/><path d="M-13 4h26M-10 16h20M-6 27h12" stroke="${dark}" stroke-width="2" opacity=".7"/>
+      <ellipse cx="0" cy="-28" rx="23" ry="14" fill="${dark}"/>
+      <circle cx="-20" cy="-30" r="7" fill="#ffb74a"/><circle cx="20" cy="-30" r="7" fill="#ffb74a"/><circle cx="-19" cy="-30" r="3" fill="#1a1208"/><circle cx="21" cy="-30" r="3" fill="#1a1208"/>
+      <path d="M-7-23q7 6 14 0" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></g>`;
+  };
+  let stars = '', crowd = '', flags = '';
+  for (let i = 0; i < 40; i++) stars += `<circle cx="${(r() * 600).toFixed(0)}" cy="${(r() * 200).toFixed(0)}" r="${(0.6 + r() * 1.3).toFixed(1)}" fill="#fdf3c8" opacity="${(0.3 + r() * 0.5).toFixed(2)}"/>`;
+  for (let i = 0; i < 11; i++) {
+    const x = 30 + i * 54, y = 328 + (i % 2) * 7, me = i === 5;
+    crowd += `<circle cx="${x + 20}" cy="${y - 44}" r="15" fill="url(#gGreen)"/><path d="M${x + 10} ${y - 8}L${x + 20} ${y - 42}" stroke="#3a2a2a" stroke-width="3.5" stroke-linecap="round"/><circle cx="${x + 20}" cy="${y - 44}" r="4.5" fill="#f2ffb0"/>
+      <path d="M${x - 5} ${y - 12}q-5-12-13-10M${x + 5} ${y - 12}q5-12 13-10" stroke="#241a1a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="15" fill="#241a1a"/>
+      ${me ? `<path d="M${x - 14} ${y + 12}h28l-3 8h-22z" fill="#d9534a"/>` : ''}`;
+  }
+  const fc = ['#d9534a', '#f0b03f', '#7fb069', '#7fa6cc'];
+  for (let i = 0; i < 12; i++) { const x = 90 + i * 38, y = 56 + Math.sin((i + 0.5) / 12 * Math.PI) * 20; if (i < 4 || i > 7) flags += `<path d="M${x - 9} ${y.toFixed(0)}h18l-9 20z" fill="${fc[i % 4]}"/>`; }
+  const ff = [[432, 124], [456, 110], [476, 120], [502, 92], [522, 102], [548, 68]];
+  return frameD(`
+    <defs><linearGradient id="t4bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a2c"/><stop offset="1" stop-color="#184441"/></linearGradient>
+      <radialGradient id="t4halo"><stop offset="0" stop-color="#fdf3c8" stop-opacity=".5"/><stop offset="1" stop-color="#fdf3c8" stop-opacity="0"/></radialGradient></defs>
+    <rect width="600" height="400" fill="url(#t4bg)"/>${stars}
+    <circle cx="300" cy="140" r="170" fill="url(#t4halo)"/><circle cx="300" cy="140" r="88" fill="#fdf3c8"/><circle cx="270" cy="116" r="12" fill="#efe2ac"/><circle cx="332" cy="170" r="8" fill="#efe2ac"/>
+    <path d="M-10 400V0H52Q70 120 44 220Q30 320 60 400Z" fill="#08121c"/><path d="M610 400V0H548Q530 120 556 220Q570 320 540 400Z" fill="#08121c"/>
+    <path d="M-10 0H260Q200 40 120 34Q60 60-10 48Z" fill="#0d2a26"/><path d="M610 0H340Q400 40 480 34Q540 60 610 48Z" fill="#0d2a26"/>
+    <path d="M48 44 Q300 96 552 44" fill="none" stroke="#cdbfae" stroke-width="2"/>${flags}
+    <rect x="236" y="62" width="128" height="34" rx="5" fill="#a9744f"/><text x="300" y="85" text-anchor="middle" font-size="17" font-weight="900" fill="#f6efe0">데뷔 무대</text>
+    <polygon points="190,0 230,0 280,290 150,290" fill="#fff3b0" opacity=".12"/><polygon points="280,0 320,0 372,290 228,290" fill="#fff3b0" opacity=".14"/><polygon points="370,0 410,0 450,290 320,290" fill="#fff3b0" opacity=".12"/>
+    <path d="M252 300Q244 350 234 400H366Q356 350 348 300Z" fill="#f1e3c9"/>
+    <ellipse cx="300" cy="292" rx="204" ry="44" fill="#a83426"/><ellipse cx="300" cy="280" rx="200" ry="34" fill="#d9534a"/>
+    <g fill="#f6efe0"><ellipse cx="150" cy="308" rx="15" ry="8"/><ellipse cx="230" cy="322" rx="17" ry="8"/><ellipse cx="330" cy="326" rx="19" ry="8"/><ellipse cx="430" cy="314" rx="16" ry="8"/><ellipse cx="482" cy="298" rx="11" ry="6"/></g>
+    ${cicada(208, 222, 1.0, '#3f8f7c', '#27594d', 2)}${cicada(392, 222, 1.0, '#c9833a', '#7a4d1c', 1)}${cicada(300, 208, 1.22, '#8a68c0', '#4f3a78', 0)}
+    <g fill="#fff3b0"><path d="M250 150l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/><path d="M360 132l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/><path d="M168 176l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></g>
+    <polyline points="${ff.map(p => p.join(',')).join(' ')}" fill="none" stroke="#eaff9a" stroke-width="1.5" stroke-dasharray="3 5" opacity=".7"/>
+    ${ff.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="url(#gGreen)"/><circle cx="${x}" cy="${y}" r="3.2" fill="#f6ffc8"/>`).join('')}
+    <path d="M562 50L544 58L554 74Z" fill="#eaff9a"/>
+    ${crowd}`,
+    '칠 년을 땅속에서 연습한 매미들이 마침내 무대에 올랐다.', '#0b1a2c');
+}
+
+const ROWS = [
+  ['장면 1 · 배경: 출근길 지하철', a1, d1, '만원 지하철에서 한 손으로 차트를 보는 주인공', '땅속 터널을 달리는 애벌레 열차와 창가의 개미'],
+  ['장면 2 · 배경: 회사 화장실에서 몰래 매매', a2, d2, '화장실 칸에 숨어 휴대폰을 보는 주인공', '그루터기 속에 숨어 이슬 구슬을 보는 개미, 문밖의 사슴벌레 부장'],
+  ['장면 3 · 이벤트: 유가 급등', a3, d3, '치솟은 기름값 간판과 날아가는 지폐', '기름 항아리를 지키는 용, 화살표 모양의 불길'],
+  ['장면 4 · 이벤트: 신인 아이돌 데뷔 대박 (엔터주 급등)', a4, d4, '데뷔 무대와 응원봉을 든 관객', '버섯 무대에 오른 매미 아이돌, 반딧불이 응원봉']
+];
+document.getElementById('rows').innerHTML = ROWS.map(([title, fa, fd, ca, cd]) => `
+  <section class="card"><h2>${title}</h2>
+    <div class="pair">
+      <figure>${fa()}<figcaption><b>A</b> · ${ca}</figcaption></figure>
+      <figure>${fd()}<figcaption><b>④</b> · ${cd}</figcaption></figure>
+    </div></section>`).join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘도 물렸다 — 표현 방식 시안</title>
+<style>
+  :root { --bg:#f4f1ec; --card:#ffffff; --text:#26221f; --sub:#6b635c; --line:#e2dcd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; line-height:1.6; }
+  main { max-width:960px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lead { color:var(--sub); margin:0 0 28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:28px; }
+  .card h2 { font-size:20px; margin:0 0 4px; }
+  .card p { margin:0 0 14px; color:var(--sub); }
+  .card svg { width:100%; height:auto; display:block; border-radius:12px; }
+  .note { font-size:13px; margin-top:12px; color:var(--text); }
+  .note b { font-weight:700; }
+  svg text { font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+
+  /* 2번: 지하철 */
+  @keyframes scrollX { to { transform:translateX(-800px); } }
+  #s2 .slow { animation:scrollX 70s linear infinite; }
+  #s2 .mid  { animation:scrollX 24s linear infinite; }
+  #s2 .fast { animation:scrollX 1.8s linear infinite; }
+  @keyframes sway { 0%,100% { transform:rotate(-3deg); } 50% { transform:rotate(3deg); } }
+  #s2 .sway { animation:sway 2.6s ease-in-out infinite; }
+  @keyframes rumble { 0%,100% { transform:translateY(0); } 50% { transform:translateY(1.4px); } }
+  #s2 .rumble { animation:rumble .35s linear infinite; }
+  #s2 .plx { transition:transform .25s ease-out; }
+
+  /* 3번: 비 오는 밤 */
+  @keyframes rain { to { transform:translate(-125px,500px); } }
+  #s3 .rain { animation:rain .75s linear infinite; }
+  @keyframes neon { 0%,100% { opacity:1; } 46% { opacity:1; } 48% { opacity:.35; } 50% { opacity:1; } 53% { opacity:.5; } 55% { opacity:1; } }
+  #s3 .neon { animation:neon 4.5s linear infinite; }
+
+  /* 4번: 동화 */
+  @keyframes drift { to { transform:translateX(var(--l)); } }
+  #s4 .wave { animation:drift 7s linear infinite; }
+  @keyframes rock { 0%,100% { transform:rotate(-5deg) translateY(0); } 50% { transform:rotate(5deg) translateY(4px); } }
+  #s4 .rock { animation:rock 4s ease-in-out infinite; }
+
+  @media (prefers-reduced-motion: reduce) { svg * { animation:none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>표현 방식 시안 5종</h1>
+  <p class="lead">이번에는 선과 색만 바꾼 것이 아니라, 시점·깊이감·분위기·연출 방식 자체가 다른 다섯 방향입니다. 2~4번은 그림이 움직입니다.</p>
+
+  <!-- ① 아이소메트릭 -->
+  <section class="card">
+    <h2>① 2.5D 미니어처 방 (아이소메트릭)</h2>
+    <p>방 전체를 위에서 비스듬히 내려다보는 디오라마. 내 방이 하나의 작은 세계처럼 보입니다.</p>
+    <svg id="s1" viewBox="0 0 800 520" role="img"></svg>
+    <div class="note"><b>잘 맞는 점</b> 재산이 늘면 가구가 바뀌고 방이 넓어지는 식으로 "성장"을 눈으로 보여 줄 수 있음. 장소(회사, 지하철)도 같은 방식의 작은 무대로 통일 가능.<br><b>약한 점</b> 인물이 작아 표정 연출이 어려움. 이벤트 그림은 따로 그려야 함.</div>
+  </section>
+
+  <!-- ② 레이어 패럴랙스 -->
+  <section class="card">
+    <h2>② 깊이감 있는 움직이는 배경 (출근길 지하철)</h2>
+    <p>그림을 앞·중간·뒤 여러 겹으로 나눠 깊이를 만든 2.5D. 창밖 풍경이 흐르고 손잡이가 흔들립니다. <b>그림 위에서 마우스를 움직여 보세요.</b></p>
+    <svg id="s2" viewBox="0 0 800 500" role="img">
+      <defs>
+        <linearGradient id="s2sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f8fd8"/><stop offset=".55" stop-color="#f7b58f"/><stop offset="1" stop-color="#ffdca8"/></linearGradient>
+        <radialGradient id="s2sun"><stop offset="0" stop-color="#fff6d8"/><stop offset=".4" stop-color="#ffe7a8" stop-opacity=".8"/><stop offset="1" stop-color="#ffd08a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="s2floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a7a2b3"/><stop offset="1" stop-color="#6a6678"/></linearGradient>
+        <linearGradient id="s2pole" x1="0" x2="1"><stop offset="0" stop-color="#8d939d"/><stop offset=".5" stop-color="#f6f8fa"/><stop offset="1" stop-color="#7a808a"/></linearGradient>
+        <radialGradient id="s2phone"><stop offset="0" stop-color="#8fc2ff" stop-opacity=".7"/><stop offset="1" stop-color="#8fc2ff" stop-opacity="0"/></radialGradient>
+        <filter id="s2blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+        <clipPath id="s2win"><rect x="20" y="65" width="370" height="260"/><rect x="410" y="65" width="370" height="260"/></clipPath>
+      </defs>
+      <rect width="800" height="500" fill="#ece6da"/>
+      <g clip-path="url(#s2win)">
+        <rect width="800" height="500" fill="url(#s2sky)"/>
+        <g class="plx" data-d="3"><circle cx="600" cy="215" r="120" fill="url(#s2sun)"/><circle cx="600" cy="215" r="30" fill="#fff6d8"/></g>
+        <g class="plx" data-d="6"><g class="slow" id="s2far" opacity=".75"></g></g>
+        <g class="plx" data-d="10"><g class="mid" id="s2near"></g></g>
+        <g class="fast" id="s2poles"></g>
+        <polygon points="60,65 150,65 40,325 -50,325" fill="#fff" opacity=".12"/><polygon points="470,65 540,65 430,325 360,325" fill="#fff" opacity=".12"/>
+      </g>
+      <g class="rumble">
+        <g class="plx" data-d="14">
+          <path fill="#ece6da" fill-rule="evenodd" d="M-60-60H860V560H-60Z M68 95H342a18 18 0 0 1 18 18V277a18 18 0 0 1-18 18H68a18 18 0 0 1-18-18V113a18 18 0 0 1 18-18Z M458 95H732a18 18 0 0 1 18 18V277a18 18 0 0 1-18 18H458a18 18 0 0 1-18-18V113a18 18 0 0 1 18-18Z"/>
+          <rect x="50" y="95" width="310" height="200" rx="18" fill="none" stroke="#5c6470" stroke-width="7"/>
+          <rect x="440" y="95" width="310" height="200" rx="18" fill="none" stroke="#5c6470" stroke-width="7"/>
+          <rect x="-60" y="300" width="920" height="100" fill="#d8d0c1"/>
+          <rect x="60" y="22" width="200" height="44" rx="4" fill="#ffe9a8"/><text x="160" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#4a3a1a">지금이 저점! 믿고 맡기세요</text>
+          <rect x="300" y="22" width="200" height="44" rx="4" fill="#cfe6ff"/><text x="400" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#1f3a5c">개미대학 주식 특강</text>
+          <rect x="540" y="22" width="200" height="44" rx="4" fill="#ffd1d1"/><text x="640" y="50" text-anchor="middle" font-size="15" font-weight="700" fill="#5c1f1f">마이너스통장 한도 UP</text>
+          <rect x="40" y="298" width="330" height="76" rx="14" fill="#3f8f8f"/><rect x="30" y="360" width="350" height="36" rx="10" fill="#357b7b"/>
+          <rect x="430" y="298" width="330" height="76" rx="14" fill="#3f8f8f"/><rect x="420" y="360" width="350" height="36" rx="10" fill="#357b7b"/>
+          <rect x="-60" y="394" width="920" height="170" fill="url(#s2floor)"/>
+          <rect x="-60" y="394" width="920" height="5" fill="#57536a" opacity=".5"/>
+          <!-- 앉은 승객들 -->
+          <rect x="92" y="286" width="62" height="90" rx="22" fill="#c7b299"/><circle cx="123" cy="262" r="23" fill="#f0c9a8"/><path d="M100 262q0-26 23-26t23 26q-10-12-23-12t-23 12z" fill="#3a2f2f"/>
+          <rect x="112" y="318" width="20" height="30" rx="3" fill="#20222c"/><rect x="114" y="320" width="16" height="26" rx="2" fill="#9fd0ff"/>
+          <rect x="222" y="290" width="62" height="86" rx="22" fill="#7d86b8"/><g transform="rotate(18 255 270)"><circle cx="255" cy="266" r="23" fill="#eebf9c"/><path d="M232 266q0-26 23-26t23 26q-10-10-23-10t-23 10z" fill="#5a3d2b"/><path d="M244 270q4 3 8 0M260 270q4 3 8 0" stroke="#3a2a22" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+          <text x="286" y="232" font-size="16" font-weight="700" fill="#4b4f63" opacity=".8">z</text><text x="298" y="216" font-size="12" font-weight="700" fill="#4b4f63" opacity=".6">z</text>
+          <circle cx="690" cy="262" r="23" fill="#f0c9a8"/><path d="M667 262q0-26 23-26t23 26q-8-8-23-8t-23 8z" fill="#8a8a8a"/>
+          <rect x="655" y="292" width="72" height="84" rx="20" fill="#5c5a66"/>
+          <rect x="640" y="286" width="100" height="72" rx="3" fill="#f4f1e8" stroke="#cfcab8" stroke-width="1.5"/>
+          <text x="690" y="308" text-anchor="middle" font-size="15" font-weight="900" fill="#222">관세 폭탄 예고</text>
+          <path d="M650 318h80M650 328h80M650 338h56M650 348h70" stroke="#b9b4a4" stroke-width="3"/>
+          <polygon points="50,95 360,95 230,560 -110,560" fill="#fff0c0" opacity=".13"/><polygon points="440,95 750,95 620,560 280,560" fill="#fff0c0" opacity=".13"/>
+          <rect x="-60" y="76" width="920" height="7" rx="3" fill="#c3c8d0"/>
+          <g id="s2straps"></g>
+          <rect x="392" y="-20" width="16" height="420" fill="url(#s2pole)"/>
+        </g>
+        <!-- 주인공 -->
+        <g class="plx" data-d="24">
+          <rect x="587" y="83" width="6" height="44" fill="#555b66"/><path d="M576 127h28l-6 28h-16z" fill="none" stroke="#eeeef2" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M592 300 Q612 230 592 162" fill="none" stroke="#4a70bd" stroke-width="34" stroke-linecap="round"/>
+          <circle cx="591" cy="152" r="13" fill="#f0c9a8"/>
+          <path d="M452 560 Q446 300 520 280 Q560 272 602 286 Q652 310 644 560Z" fill="#5b84d6"/>
+          <path d="M490 294 Q530 326 574 292 Q562 262 530 262 Q500 262 490 294Z" fill="#4a70bd"/>
+          <rect x="488" y="322" width="112" height="150" rx="28" fill="#e8a33d"/><rect x="504" y="396" width="80" height="58" rx="12" fill="#cf8c2c"/><path d="M544 322v20" stroke="#cf8c2c" stroke-width="10" stroke-linecap="round"/>
+          <circle cx="491" cy="236" r="8" fill="#f0c9a8"/><circle cx="573" cy="236" r="8" fill="#f0c9a8"/>
+          <circle cx="532" cy="228" r="41" fill="#3a2a26"/><path d="M526 190q6-16 16-2" fill="none" stroke="#3a2a26" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="574" cy="243" r="3.5" fill="#fff"/>
+          <path d="M590 196q8 12 0 18q-8-6 0-18z" fill="#bfe3ff"/>
+          <circle cx="428" cy="272" r="80" fill="url(#s2phone)"/>
+          <path d="M474 336 Q432 366 440 304" fill="none" stroke="#4a70bd" stroke-width="30" stroke-linecap="round"/>
+          <g transform="rotate(-12 427 272)"><rect x="405" y="234" width="44" height="78" rx="7" fill="#1c1f2b"/><rect x="409" y="239" width="36" height="68" rx="4" fill="#0f1638"/>
+            <polyline points="412,250 419,248 425,260 431,257 437,274 442,286" fill="none" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="427" y="301" text-anchor="middle" font-size="9" font-weight="700" fill="#58a6ff">-7.2%</text></g>
+          <circle cx="441" cy="302" r="12" fill="#f0c9a8"/>
+        </g>
+        <!-- 흐릿한 앞사람 -->
+        <g class="plx" data-d="40" filter="url(#s2blur)">
+          <circle cx="50" cy="270" r="54" fill="#2c2a3a"/><path d="M-90 560 Q-70 340 60 330 Q170 326 200 560Z" fill="#2c2a3a"/>
+          <path d="M700 560 Q720 440 860 430V560Z" fill="#3a3040"/>
+        </g>
+      </g>
+    </svg>
+    <div class="note"><b>잘 맞는 점</b> 정지 그림인데도 살아 있는 느낌. 날씨(비, 눈)와 시간대(새벽, 노을)를 겹 하나만 바꿔서 표현 가능. 광고판·신문 같은 소품으로 풍자를 넣기 좋음.<br><b>약한 점</b> 장면 하나에 드는 품이 가장 큼.</div>
+  </section>
+
+  <!-- ③ 시네마틱 -->
+  <section class="card">
+    <h2>③ 영화 같은 진지한 톤 (비 오는 밤, 내 방 창문)</h2>
+    <p>웃기는 대신 쓸쓸하고 감성적인 방향. 빛과 어둠의 대비, 비, 네온으로 "혼자 차트 보는 밤"의 분위기를 냅니다.</p>
+    <svg id="s3" viewBox="0 0 800 500" role="img">
+      <defs>
+        <linearGradient id="c3sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1c"/><stop offset="1" stop-color="#1a2342"/></linearGradient>
+        <linearGradient id="c3wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b3254"/><stop offset="1" stop-color="#131830"/></linearGradient>
+        <pattern id="c3brick" width="36" height="18" patternUnits="userSpaceOnUse"><path d="M0 .5H36M0 9.5H36M9 0V9M27 9V18" stroke="#080b1a" stroke-width="1" opacity=".55" fill="none"/></pattern>
+        <radialGradient id="c3warm"><stop offset="0" stop-color="#ffcf8a" stop-opacity=".9"/><stop offset=".5" stop-color="#ff9d4a" stop-opacity=".3"/><stop offset="1" stop-color="#ff9d4a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="c3blue"><stop offset="0" stop-color="#8fc2ff" stop-opacity=".85"/><stop offset="1" stop-color="#3f7fe0" stop-opacity="0"/></radialGradient>
+        <radialGradient id="c3lamp"><stop offset="0" stop-color="#fff3c9"/><stop offset=".25" stop-color="#ffd27a" stop-opacity=".75"/><stop offset="1" stop-color="#ffb74a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="c3room" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a5230"/><stop offset=".5" stop-color="#3d2e36"/><stop offset="1" stop-color="#1c2646"/></linearGradient>
+        <linearGradient id="c3cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".5"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></linearGradient>
+        <radialGradient id="c3vig" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
+        <filter id="c3b3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="c3b9" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+        <clipPath id="c3clip"><rect x="300" y="170" width="250" height="220"/></clipPath>
+      </defs>
+      <rect width="800" height="500" fill="url(#c3sky)"/>
+      <g filter="url(#c3b9)"><circle cx="40" cy="330" r="16" fill="#ff7ab0" opacity=".7"/><circle cx="90" cy="380" r="12" fill="#ffd27a" opacity=".7"/><circle cx="20" cy="420" r="18" fill="#7ab8ff" opacity=".6"/><circle cx="110" cy="300" r="9" fill="#ffd27a" opacity=".6"/></g>
+      <rect x="0" y="250" width="70" height="250" fill="#0b1024"/><rect x="60" y="300" width="80" height="200" fill="#0d1329"/>
+      <rect x="130" y="0" width="670" height="500" fill="url(#c3wall)"/><rect x="130" y="0" width="670" height="500" fill="url(#c3brick)"/>
+      <rect x="130" y="0" width="3" height="500" fill="#4a5380" opacity=".6"/>
+      <rect x="150" y="0" width="11" height="500" fill="#1a2040"/><rect x="146" y="120" width="19" height="6" fill="#0e1228"/><rect x="146" y="330" width="19" height="6" fill="#0e1228"/>
+      <!-- 다른 창들 -->
+      <rect x="182" y="40" width="96" height="100" fill="#3a4064"/><rect x="187" y="45" width="86" height="90" fill="#0c1124"/><path d="M187 45h40q-10 45 0 90h-40z" fill="#161c36"/>
+      <rect x="606" y="50" width="148" height="150" fill="#3a4064"/><rect x="612" y="56" width="136" height="138" fill="#4a3520"/><circle cx="650" cy="110" r="70" fill="url(#c3warm)" opacity=".5"/>
+      <path d="M694 194v-30q-2-14 8-17l-3-12 9 7h8l9-7-3 12q10 3 8 17v30z" fill="#1a1208"/><path d="M630 194v-22h18v22zM639 172q-12-18-4-30q6 12 4 30q8-22 16-22q-2 14-16 22" fill="#1a1208"/>
+      <rect x="678" y="56" width="5" height="138" fill="#3a4064"/>
+      <rect x="626" y="216" width="92" height="50" rx="3" fill="#39405f"/><circle cx="652" cy="241" r="17" fill="#232945"/><path d="M652 226v30M637 241h30" stroke="#39405f" stroke-width="3"/><path d="M680 226h30M680 236h30M680 246h30M680 256h30" stroke="#232945" stroke-width="3"/>
+      <rect x="178" y="320" width="100" height="130" fill="#3a4064"/><rect x="183" y="325" width="90" height="120" fill="#16263f"/><rect x="183" y="325" width="90" height="120" fill="#4d86c8"><animate attributeName="opacity" values=".25;.6;.35;.7;.3;.55;.25" dur="2.7s" repeatCount="indefinite"/></rect>
+      <rect x="606" y="300" width="148" height="150" fill="#3a4064"/><rect x="612" y="306" width="136" height="138" fill="#0b1022"/><path d="M612 306h60q-14 70 0 138h-60z" fill="#141a34"/>
+      <!-- 내 방 -->
+      <ellipse cx="425" cy="285" rx="230" ry="185" fill="#ffb060" opacity=".16" filter="url(#c3b9)"/>
+      <rect x="288" y="158" width="274" height="244" fill="#c9cdd8"/>
+      <g clip-path="url(#c3clip)">
+        <rect x="300" y="170" width="250" height="220" fill="url(#c3room)"/>
+        <rect x="455" y="190" width="80" height="6" fill="#231a22"/><rect x="462" y="172" width="10" height="18" fill="#5a3d52"/><rect x="474" y="176" width="8" height="14" fill="#3d4f6a"/><rect x="484" y="170" width="12" height="20" fill="#6a4a3a"/>
+        <circle cx="362" cy="292" r="100" fill="url(#c3lamp)"/>
+        <path d="M352 340v-40l16-18" stroke="#1a1016" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M360 274l22 12-10 16-20-12z" fill="#1a1016"/>
+        <circle cx="490" cy="288" r="95" fill="url(#c3blue)" opacity=".55"/>
+        <rect x="442" y="252" width="100" height="68" rx="5" fill="#0a0d1a"/><rect x="448" y="258" width="88" height="56" rx="2" fill="#14265a"/>
+        <polyline points="452,268 462,266 470,276 480,273 490,288 500,285 510,298 520,296 531,308" fill="none" stroke="#7fc0ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="486" y="320" width="12" height="16" fill="#0a0d1a"/>
+        <rect x="300" y="336" width="250" height="60" fill="#120e16"/>
+        <path d="M380 396 Q384 338 428 332 Q474 338 478 396Z" fill="#0c0a12"/>
+        <path d="M392 356 Q376 322 408 298" fill="none" stroke="#0c0a12" stroke-width="15" stroke-linecap="round"/>
+        <circle cx="428" cy="302" r="27" fill="#0c0a12"/>
+        <path d="M446 282 A27 27 0 0 1 454 312" fill="none" stroke="#9fd0ff" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M404 290 A27 27 0 0 1 418 277" fill="none" stroke="#ffcf8a" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>
+        <path d="M458 396 Q470 360 476 350" fill="none" stroke="#9fd0ff" stroke-width="2" opacity=".6"/>
+        <path d="M300 170h58q-16 60-6 120q8 60-10 100h-42z" fill="#6a3432"/><path d="M318 170q-8 110 2 220M338 170q-10 100 0 220" stroke="#4a2222" stroke-width="3" fill="none"/>
+        <g fill="#fff" opacity=".28"><ellipse cx="380" cy="200" rx="2" ry="4"/><ellipse cx="520" cy="230" rx="2" ry="5"/><ellipse cx="470" cy="360" rx="2" ry="4"/><ellipse cx="335" cy="250" rx="1.6" ry="4"/><ellipse cx="505" cy="190" rx="1.6" ry="3.5"/><ellipse cx="410" cy="240" rx="1.5" ry="3"/></g>
+      </g>
+      <rect x="422" y="170" width="6" height="220" fill="#aab0bd"/>
+      <rect x="280" y="398" width="290" height="11" fill="#aeb3bf"/><rect x="280" y="409" width="290" height="5" fill="#0c1022" opacity=".6"/>
+      <path d="M520 398v-14h20v14zM530 384q-12-16-5-26q6 10 5 26q7-18 14-18q-1 12-14 18" fill="#0d1a14"/>
+      <!-- 네온 간판 -->
+      <g class="neon"><rect x="92" y="236" width="42" height="170" rx="5" fill="#140a1e" stroke="#ff6fb1" stroke-width="2.5"/>
+        <g font-size="24" font-weight="900" fill="#ff8cc2" text-anchor="middle"><text x="113" y="272">포</text><text x="113" y="308">장</text><text x="113" y="344">마</text><text x="113" y="380">차</text></g>
+        <ellipse cx="113" cy="320" rx="70" ry="120" fill="#ff6fb1" opacity=".16" filter="url(#c3b9)"/></g>
+      <!-- 전선, 가로등 -->
+      <path d="M0 66 Q400 130 800 44" fill="none" stroke="#04060e" stroke-width="2.5"/><path d="M0 90 Q380 150 800 78" fill="none" stroke="#04060e" stroke-width="1.8"/>
+      <polygon points="52,150 96,150 290,500 -120,500" fill="url(#c3cone)"/>
+      <rect x="56" y="150" width="11" height="350" fill="#04060e"/><path d="M61 152q0-22 30-22" fill="none" stroke="#04060e" stroke-width="7"/><rect x="74" y="124" width="34" height="13" rx="5" fill="#04060e"/>
+      <circle cx="91" cy="142" r="34" fill="url(#c3lamp)"/>
+      <g class="rain" id="s3rain" stroke="#cfe0ff" stroke-width="1.3" opacity=".3" stroke-linecap="round"></g>
+      <rect width="800" height="500" fill="url(#c3vig)"/>
+      <rect width="800" height="36" fill="#000"/><rect y="464" width="800" height="36" fill="#000"/>
+      <text x="400" y="450" text-anchor="middle" font-size="19" fill="#f2f2f2" style="paint-order:stroke" stroke="#000" stroke-width="4">…오늘도 물렸다.</text>
+    </svg>
+    <div class="note"><b>잘 맞는 점</b> 몰입감과 여운. 슬로우 인생 시뮬레이션의 "밤에 혼자 회고하는 시간"과 잘 어울림.<br><b>약한 점</b> 풍자·코믹과는 반대 방향이라 게임의 톤 자체를 다시 정해야 함. 이 수준 이상의 세밀함은 코드 그림으로는 한계.</div>
+  </section>
+
+  <!-- ④ 은유 동화 -->
+  <section class="card">
+    <h2>④ 은유로 그린 동화 (이벤트 그림: "세력 출몰")</h2>
+    <p>사건을 있는 그대로 그리지 않고 동화 속 장면으로 바꿔 그립니다. 종이배를 탄 개미, 바다 밑의 고래(세력), 물기둥에 날아가는 파란 봉.</p>
+    <svg id="s4" viewBox="0 0 800 500" role="img">
+      <defs>
+        <linearGradient id="s4sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18244a"/><stop offset=".6" stop-color="#34558a"/><stop offset="1" stop-color="#7fa6bd"/></linearGradient>
+        <radialGradient id="s4halo"><stop offset="0" stop-color="#fdf3c8" stop-opacity=".55"/><stop offset="1" stop-color="#fdf3c8" stop-opacity="0"/></radialGradient>
+        <radialGradient id="s4lantern"><stop offset="0" stop-color="#ffe08a" stop-opacity=".85"/><stop offset="1" stop-color="#ffb74a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="s4beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff6c9" stop-opacity=".45"/><stop offset="1" stop-color="#fff6c9" stop-opacity="0"/></linearGradient>
+        <linearGradient id="s4deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a5b86"/><stop offset="1" stop-color="#0c1e36"/></linearGradient>
+        <filter id="s4grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .18  0 0 0 0 .25  0 0 0 .6 0"/></filter>
+        <filter id="s4wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter>
+        <clipPath id="s4clip"><rect width="800" height="500" rx="12"/></clipPath>
+      </defs>
+      <g clip-path="url(#s4clip)">
+        <g filter="url(#s4wob)">
+          <rect width="800" height="500" fill="url(#s4sky)"/>
+          <g id="s4stars" fill="#fdf3c8"></g>
+          <circle cx="250" cy="108" r="135" fill="url(#s4halo)"/><circle cx="250" cy="108" r="52" fill="#fdf3c8"/>
+          <circle cx="232" cy="96" r="9" fill="#efe2ac"/><circle cx="268" cy="124" r="6" fill="#efe2ac"/><circle cx="262" cy="88" r="4" fill="#efe2ac"/>
+          <path d="M40 150q22-30 56-12q28-24 58 2q32-4 36 22H30q-8-10 10-12z" fill="#4a5f8c" opacity=".75"/>
+          <path d="M470 80q20-26 50-10q24-20 52 2q28-4 32 20H462q-8-8 8-12z" fill="#4a5f8c" opacity=".7"/>
+          <polygon points="689,182 0,96 0,214" fill="url(#s4beam)"/>
+          <path d="M636 304 Q658 262 700 258 Q746 262 772 304Z" fill="#17243e"/>
+          <polygon points="685,262 717,262 711,190 691,190" fill="#f4ecd8"/><polygon points="686.6,244 715.4,244 713.8,224 688.2,224" fill="#d9534a"/>
+          <rect x="689" y="174" width="24" height="16" fill="#ffe9a0"/><polygon points="685,174 717,174 701,158" fill="#d9534a"/><circle cx="701" cy="182" r="26" fill="url(#s4lantern)"/>
+          <g fill="#fdf3c8" opacity=".35"><ellipse cx="250" cy="296" rx="46" ry="3"/><ellipse cx="246" cy="308" rx="30" ry="2.5"/><ellipse cx="254" cy="319" rx="18" ry="2"/></g>
+          <g id="s4far"></g>
+          <!-- 고래 -->
+          <path d="M150 430 Q100 400 92 344 Q62 334 40 302 Q82 300 104 320 Q112 290 144 282 Q132 322 128 348 Q150 384 182 392Z" fill="#14284a"/>
+          <rect y="322" width="800" height="178" fill="url(#s4deep)"/>
+          <g fill="#bfe6f5" opacity=".1"><polygon points="300,322 340,322 260,500 200,500"/><polygon points="430,322 460,322 420,500 380,500"/><polygon points="520,322 560,322 560,500 500,500"/></g>
+          <path d="M150 430 Q160 332 330 328 Q520 320 640 362 Q702 386 690 432 Q660 510 420 510 Q200 510 150 430Z" fill="#2a528c" stroke="#8fbde8" stroke-width="2.5" stroke-opacity=".6"/>
+          <path d="M250 478 Q450 524 650 444 Q682 424 689 404 Q700 474 520 506 H300Z" fill="#7fa6cc" opacity=".9"/>
+          <path d="M330 494q160 14 300-40M380 504q130 4 240-34" stroke="#4a7099" stroke-width="2" fill="none"/>
+          <circle cx="612" cy="398" r="11" fill="#f6efe0"/><circle cx="614" cy="399" r="6" fill="#0a1220"/><circle cx="616" cy="396.5" r="2" fill="#fff"/>
+          <path d="M594 382q16-10 34 0" stroke="#0a1220" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M690 424 Q640 448 584 436" stroke="#0a1220" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <path d="M470 440q-10 40 30 50q-6-28 4-46z" fill="#0f2140"/>
+          <g fill="#6d8fb5" opacity=".7"><circle cx="300" cy="370" r="4"/><circle cx="316" cy="360" r="2.5"/><circle cx="420" cy="352" r="3"/><circle cx="240" cy="400" r="3"/></g>
+          <g fill="none" stroke="#bfe6f5" stroke-width="1.5" opacity=".6"><circle cx="706" cy="372" r="5"/><circle cx="718" cy="350" r="3.5"/><circle cx="712" cy="332" r="2.5"/></g>
+          <!-- 물기둥과 파란 봉 -->
+          <path d="M558 334 Q550 292 536 262 M566 334 Q566 286 566 254 M574 334 Q584 292 598 264" stroke="#d6eef8" stroke-width="6" stroke-linecap="round" fill="none" opacity=".9"/>
+          <g fill="#d6eef8"><circle cx="528" cy="250" r="4"/><circle cx="606" cy="252" r="4"/><circle cx="548" cy="238" r="3"/><circle cx="590" cy="236" r="3"/></g>
+          <g transform="rotate(24 566 214)"><path d="M566 180v70" stroke="#cfe0ff" stroke-width="2.5"/><rect x="557" y="194" width="18" height="38" rx="2" fill="#4f93f0"/></g>
+          <!-- 빨간 봉 부표 -->
+          <g class="rock" style="transform-origin:130px 322px;animation-delay:-1.3s"><path d="M130 276v60" stroke="#f2d9d6" stroke-width="2.5"/><rect x="121" y="288" width="18" height="36" rx="2" fill="#e2574c"/></g>
+          <!-- 종이배와 개미 -->
+          <g class="rock" style="transform-origin:420px 310px">
+            <circle cx="454" cy="230" r="50" fill="url(#s4lantern)"/>
+            <polygon points="420,284 420,212 384,284" fill="#fffaf0" stroke="#3a2a2a" stroke-width="2.5" stroke-linejoin="round"/>
+            <ellipse cx="438" cy="274" rx="8" ry="10" fill="#3a2a2a"/>
+            <path d="M444 270l10-14" stroke="#3a2a2a" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M454 256v-20" stroke="#6b4a2e" stroke-width="2.2"/><rect x="448" y="222" width="12" height="15" rx="3" fill="#ffd66b" stroke="#6b4a2e" stroke-width="1.5"/>
+            <circle cx="438" cy="255" r="9.5" fill="#3a2a2a"/>
+            <circle cx="434.5" cy="253" r="2.6" fill="#fff"/><circle cx="442" cy="253" r="2.6" fill="#fff"/><circle cx="435" cy="253.6" r="1.1" fill="#111"/><circle cx="442.5" cy="253.6" r="1.1" fill="#111"/>
+            <path d="M434 247q-4-10-10-9M442 247q4-10 10-9" stroke="#3a2a2a" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M430 263h16l-2 5h-12z" fill="#d9534a"/><path d="M444 265l9 6-5 2z" fill="#d9534a"/>
+            <polygon points="366,284 474,284 452,314 388,314" fill="#f6efe0" stroke="#3a2a2a" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M388 314L420 284L452 314" stroke="#b9ad98" stroke-width="1.5" fill="none"/>
+            <polyline points="374,291 390,297 402,289 420,301 438,293 466,288" stroke="#d9534a" stroke-width="1.6" fill="none" opacity=".75"/>
+          </g>
+          <g id="s4front"></g>
+        </g>
+        <rect width="800" height="500" filter="url(#s4grain)" opacity=".5" style="mix-blend-mode:multiply"/>
+        <rect x="10" y="10" width="780" height="480" rx="10" fill="none" stroke="#f6efe0" stroke-width="3" opacity=".55"/>
+        <rect x="120" y="438" width="560" height="40" rx="4" fill="#f6efe0" opacity=".95"/>
+        <text x="400" y="464" text-anchor="middle" font-size="17" fill="#2a2030" style="font-family:'Nanum Myeongjo','Batang',serif;font-style:italic">깊은 바다 밑에서, 무언가 거대한 것이 움직이기 시작했다.</text>
+      </g>
+    </svg>
+    <div class="note"><b>잘 맞는 점</b> "동화 속 한 장면"이라는 요청에 가장 가까움. 신약 개발은 마법사의 물약, 전쟁은 먹구름 낀 성, 유가 급등은 불 뿜는 용처럼 사건마다 기억에 남는 그림이 됨. 공유하고 싶은 그림.<br><b>약한 점</b> 사건마다 구도를 새로 짜야 해서 그림 한 장의 품이 큼. 은유가 과하면 무슨 사건인지 헷갈릴 수 있어 제목 문구가 필수.</div>
+  </section>
+
+  <!-- ⑤ 웹툰 -->
+  <section class="card">
+    <h2>⑤ 웹툰 컷 연출 (인물과 표정 중심)</h2>
+    <p>배경보다 주인공의 얼굴과 반응을 크게 보여 주는 방향. 사건이 터지면 만화 컷이 화면에 뜹니다.</p>
+    <svg id="s5" viewBox="0 0 800 500" role="img">
+      <defs>
+        <pattern id="s5dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3.5" cy="3.5" r="1.4" fill="#111"/></pattern>
+        <linearGradient id="s5bgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b4f9a"/><stop offset="1" stop-color="#9db4ef"/></linearGradient>
+        <radialGradient id="s5light" cy="1" r="1"><stop offset="0" stop-color="#9fd0ff" stop-opacity=".75"/><stop offset=".7" stop-color="#9fd0ff" stop-opacity="0"/></radialGradient>
+        <linearGradient id="s5dotfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></linearGradient>
+        <mask id="s5mask"><rect x="452" y="248" width="332" height="236" fill="url(#s5dotfade)"/></mask>
+        <clipPath id="s5pA"><rect x="16" y="16" width="424" height="468"/></clipPath>
+        <clipPath id="s5pB"><rect x="452" y="16" width="332" height="220"/></clipPath>
+        <clipPath id="s5pC"><rect x="452" y="248" width="332" height="236"/></clipPath>
+        <clipPath id="s5head"><path d="M128 230 Q128 120 228 120 Q328 120 328 230 Q328 330 228 350 Q128 330 128 230Z"/></clipPath>
+      </defs>
+      <rect width="800" height="500" fill="#fff"/>
+      <!-- 컷 A -->
+      <g clip-path="url(#s5pA)">
+        <rect x="16" y="16" width="424" height="468" fill="url(#s5bgA)"/>
+        <g id="s5lines" stroke="#101a44" stroke-linecap="round"></g>
+        <path d="M86 500 Q96 404 170 382 L286 382 Q360 404 370 500Z" fill="#5b84d6" stroke="#111" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M172 384 Q228 430 284 384" fill="none" stroke="#111" stroke-width="4"/><path d="M206 410v36M250 410v36" stroke="#f4f4f4" stroke-width="4" stroke-linecap="round"/>
+        <rect x="205" y="336" width="46" height="56" fill="#ffd9b8" stroke="#111" stroke-width="4"/>
+        <ellipse cx="126" cy="252" rx="13" ry="19" fill="#ffd9b8" stroke="#111" stroke-width="4"/><ellipse cx="330" cy="252" rx="13" ry="19" fill="#ffd9b8" stroke="#111" stroke-width="4"/>
+        <path d="M128 230 Q128 120 228 120 Q328 120 328 230 Q328 330 228 350 Q128 330 128 230Z" fill="#ffd9b8" stroke="#111" stroke-width="4"/>
+        <g clip-path="url(#s5head)">
+          <rect x="120" y="110" width="220" height="120" fill="#5d7bd0" opacity=".38"/>
+          <path d="M150 130v70M164 130v84M178 130v66M192 130v78M206 130v60M220 130v72M234 130v62M248 130v80M262 130v64M276 130v82M290 130v68M304 130v74" stroke="#2b3f8a" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+          <ellipse cx="228" cy="360" rx="130" ry="90" fill="url(#s5light)"/>
+        </g>
+        <path d="M118 238 Q102 98 228 94 Q354 98 338 238 Q324 170 282 150 Q250 176 200 160 Q150 172 118 238Z" fill="#2e2320" stroke="#111" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M222 96q4-26 26-22q-14 8-12 24" fill="#2e2320" stroke="#111" stroke-width="4" stroke-linejoin="round"/>
+        <circle cx="188" cy="252" r="30" fill="#fff" stroke="#111" stroke-width="3.5"/><circle cx="268" cy="252" r="30" fill="#fff" stroke="#111" stroke-width="3.5"/>
+        <circle cx="190" cy="254" r="5" fill="#111"/><circle cx="266" cy="254" r="5" fill="#111"/>
+        <path d="M158 214L212 198M244 198L298 214" stroke="#111" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M166 290q14 8 30 4M260 294q16 4 30-4" stroke="#111" stroke-width="2" fill="none" opacity=".6"/>
+        <path d="M196 314 Q206 302 216 314 Q226 326 236 314 Q246 302 260 314" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+        <path d="M352 150q14 22 0 32q-14-10 0-32z" fill="#cfeaff" stroke="#111" stroke-width="3"/><path d="M98 196q12 18 0 27q-12-9 0-27z" fill="#cfeaff" stroke="#111" stroke-width="3"/><path d="M372 222q8 12 0 18q-8-6 0-18z" fill="#cfeaff" stroke="#111" stroke-width="2.5"/>
+        <path d="M100 500 Q112 432 176 442" fill="none" stroke="#111" stroke-width="44" stroke-linecap="round"/><path d="M100 500 Q112 432 176 442" fill="none" stroke="#5b84d6" stroke-width="36" stroke-linecap="round"/>
+        <path d="M356 500 Q344 432 280 442" fill="none" stroke="#111" stroke-width="44" stroke-linecap="round"/><path d="M356 500 Q344 432 280 442" fill="none" stroke="#5b84d6" stroke-width="36" stroke-linecap="round"/>
+        <rect x="176" y="402" width="104" height="100" rx="12" fill="#23252e" stroke="#111" stroke-width="4"/><circle cx="200" cy="424" r="8" fill="#0d0e14"/>
+        <g fill="#ffd9b8" stroke="#111" stroke-width="3"><rect x="162" y="424" width="26" height="15" rx="7.5"/><rect x="162" y="443" width="26" height="15" rx="7.5"/><rect x="162" y="462" width="26" height="15" rx="7.5"/><rect x="268" y="424" width="26" height="15" rx="7.5"/><rect x="268" y="443" width="26" height="15" rx="7.5"/><rect x="268" y="462" width="26" height="15" rx="7.5"/></g>
+        <rect x="28" y="28" width="236" height="40" fill="#fff7c9" stroke="#111" stroke-width="2.5"/><text x="40" y="54" font-size="16" font-weight="700" fill="#111">오전 9시 3분. 장이 열렸다.</text>
+        <text x="352" y="118" text-anchor="middle" font-size="52" font-weight="900" fill="#ffe14a" stroke="#111" stroke-width="3" style="paint-order:stroke" transform="rotate(12 352 118)">두둥</text>
+      </g>
+      <!-- 컷 B -->
+      <g clip-path="url(#s5pB)">
+        <rect x="452" y="16" width="332" height="220" fill="#0f1638"/>
+        <path d="M452 70h332M452 115h332M452 160h332M452 205h332" stroke="#243067" stroke-width="1"/>
+        <g id="s5candles"></g>
+        <text x="466" y="42" font-size="16" font-weight="700" fill="#fff">개미전자</text><text x="540" y="42" font-size="14" font-weight="700" fill="#58a6ff">▼ 8,720</text>
+        <g id="s5burst"></g>
+        <text x="640" y="170" text-anchor="middle" font-size="62" font-weight="900" fill="#58a6ff" stroke="#fff" stroke-width="3" style="paint-order:stroke" transform="rotate(-6 640 170)">-12.4%</text>
+        <rect x="452" y="16" width="332" height="220" fill="url(#s5dots)" opacity=".12"/>
+        <ellipse cx="770" cy="240" rx="52" ry="30" fill="#ffd9b8" stroke="#111" stroke-width="4"/>
+      </g>
+      <!-- 컷 C -->
+      <g clip-path="url(#s5pC)">
+        <rect x="452" y="248" width="332" height="236" fill="#ffe9c9"/>
+        <rect x="452" y="248" width="332" height="236" fill="url(#s5dots)" opacity=".22" mask="url(#s5mask)"/>
+        <rect x="452" y="440" width="332" height="50" fill="#b9793f" stroke="#111" stroke-width="3.5"/>
+        <path d="M642 432 Q694 432 684 388" fill="none" stroke="#111" stroke-width="18" stroke-linecap="round"/><path d="M642 432 Q694 432 684 388" fill="none" stroke="#f09838" stroke-width="11" stroke-linecap="round"/>
+        <path d="M558 441 Q544 360 600 346 Q656 360 642 441Z" fill="#f09838" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M584 441v-24M616 441v-24" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+        <path d="M564 300L570 262L594 286ZM636 300L630 262L606 286Z" fill="#f09838" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>
+        <circle cx="600" cy="326" r="42" fill="#f09838" stroke="#111" stroke-width="3.5"/>
+        <path d="M590 288v14M600 286v16M610 288v14" stroke="#b9661c" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="583" cy="326" rx="12" ry="9" fill="#fff" stroke="#111" stroke-width="2.5"/><ellipse cx="617" cy="326" rx="12" ry="9" fill="#fff" stroke="#111" stroke-width="2.5"/>
+        <path d="M570 322h26M604 322h26" stroke="#111" stroke-width="5" stroke-linecap="round"/><circle cx="584" cy="329" r="4" fill="#111"/><circle cx="618" cy="329" r="4" fill="#111"/>
+        <path d="M596 340h8l-4 5z" fill="#ff8f9c" stroke="#111" stroke-width="1.5"/><path d="M600 345q-6 8-12 3M600 345q6 8 12 3" fill="none" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M560 338l-22-4M560 346l-22 4M640 338l22-4M640 346l22 4" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="700" y="404" width="34" height="37" rx="4" fill="#fff" stroke="#111" stroke-width="3.5"/><path d="M734 412q14 8 0 20" fill="none" stroke="#111" stroke-width="3.5"/>
+        <path d="M548 300l14 12-22 2z" fill="#fff" stroke="#111" stroke-width="3" stroke-linejoin="round"/>
+        <ellipse cx="514" cy="288" rx="50" ry="30" fill="#fff" stroke="#111" stroke-width="3"/><path d="M540 300l8 3-10 4z" fill="#fff"/>
+        <text x="514" y="295" text-anchor="middle" font-size="19" font-weight="900" fill="#111">…밥은?</text>
+        <rect x="574" y="452" width="204" height="26" fill="#fff" stroke="#111" stroke-width="2"/><text x="676" y="470" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111">고양이는 주가에 관심이 없다</text>
+      </g>
+      <g fill="none" stroke="#111" stroke-width="5"><rect x="16" y="16" width="424" height="468"/><rect x="452" y="16" width="332" height="220"/><rect x="452" y="248" width="332" height="236"/></g>
+    </svg>
+    <div class="note"><b>잘 맞는 점</b> 풍자·코믹에 가장 강함. 주인공에게 정이 들고, 컷 한 장이 그대로 "짤"이 되어 친구에게 공유하기 좋음.<br><b>약한 점</b> 주인공 얼굴이 정해지므로 "이름만 정하는 나"라는 설정과 조율이 필요. 사건마다 주인공 표정을 그려야 함.</div>
+  </section>
+</main>
+
+<script>
+function rng(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
+
+/* ① 아이소메트릭 방 */
+(function () {
+  const S = 28, OX = 400, OY = 236, C = Math.cos(Math.PI / 6);
+  const P = (x, y, z = 0) => [+(OX + (x - y) * C * S).toFixed(1), +(OY + (x + y) * 0.5 * S - z * S).toFixed(1)];
+  const poly = (pts, fill, extra = '') => `<polygon points="${pts.map(p => P(...p).join(',')).join(' ')}" fill="${fill}" ${extra}/>`;
+  const line = (a, b, stroke, w, extra = '') => { const p = P(...a), q = P(...b); return `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`; };
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.round((n >> 16 & 255) * f)},${Math.round((n >> 8 & 255) * f)},${Math.round((n & 255) * f)})`; };
+  const box = (x, y, z, w, d, h, col) =>
+    poly([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], col) +
+    poly([[x, y + d, z + h], [x + w, y + d, z + h], [x + w, y + d, z], [x, y + d, z]], shade(col, .8)) +
+    poly([[x + w, y, z + h], [x + w, y + d, z + h], [x + w, y + d, z], [x + w, y, z]], shade(col, .62));
+  const r = rng(11);
+  let o = `<defs>
+    <linearGradient id="i1bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a3a"/><stop offset="1" stop-color="#2b2f5e"/></linearGradient>
+    <linearGradient id="i1sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101838"/><stop offset="1" stop-color="#3a4f8f"/></linearGradient>
+    <radialGradient id="i1warm"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".85"/><stop offset=".4" stop-color="#ffc56a" stop-opacity=".35"/><stop offset="1" stop-color="#ffb74a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="i1blue"><stop offset="0" stop-color="#8fc2ff" stop-opacity=".6"/><stop offset="1" stop-color="#8fc2ff" stop-opacity="0"/></radialGradient>
+    <filter id="i1blur" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="9"/></filter></defs>
+    <rect width="800" height="520" fill="url(#i1bg)" rx="12"/>`;
+  for (let i = 0; i < 60; i++) o += `<circle cx="${(r() * 800).toFixed(0)}" cy="${(r() * 520).toFixed(0)}" r="${(0.5 + r() * 1.3).toFixed(1)}" fill="#fff" opacity="${(0.2 + r() * 0.5).toFixed(2)}"/>`;
+  o += `<ellipse cx="400" cy="494" rx="220" ry="20" fill="#000" opacity=".45" filter="url(#i1blur)"/>`;
+  // 바닥
+  o += box(0, 0, -0.55, 8, 8, 0.55, '#b98a62');
+  for (let i = 1; i < 8; i++) o += line([i, 0, 0], [i, 8, 0], '#7a5638', 1, 'opacity=".35"');
+  // 벽
+  o += poly([[0, 0, 0], [0, 8, 0], [0, 8, 6], [0, 0, 6]], '#7a74b0');
+  o += poly([[0, 0, 0], [8, 0, 0], [8, 0, 6], [0, 0, 6]], '#645e9a');
+  o += poly([[-0.25, -0.25, 6], [0, -0.25, 6], [0, 8, 6], [-0.25, 8, 6]], '#a7a2d6') + poly([[-0.25, 8, 0], [0, 8, 0], [0, 8, 6], [-0.25, 8, 6]], '#56518a');
+  o += poly([[0, -0.25, 6], [8, -0.25, 6], [8, 0, 6], [0, 0, 6]], '#a7a2d6') + poly([[8, -0.25, 0], [8, 0, 0], [8, 0, 6], [8, -0.25, 6]], '#4a4578');
+  o += poly([[0, 0, 0], [0, 8, 0], [0, 8, 0.3], [0, 0, 0.3]], '#efe7d8') + poly([[0, 0, 0], [8, 0, 0], [8, 0, 0.3], [0, 0, 0.3]], '#d9d0bf');
+  // 창문 (오른쪽 벽)
+  o += poly([[1.9, 0, 2.1], [5.7, 0, 2.1], [5.7, 0, 5.1], [1.9, 0, 5.1]], '#f1e9da');
+  o += poly([[2.1, 0, 2.3], [5.5, 0, 2.3], [5.5, 0, 4.9], [2.1, 0, 4.9]], 'url(#i1sky)');
+  [[2.1, 0.7, 1.0], [2.8, 0.6, 1.5], [3.4, 0.8, 0.8], [4.2, 0.6, 1.3], [4.8, 0.7, 0.9]].forEach(([x, w, h]) => {
+    o += poly([[x, 0, 2.3], [x + w, 0, 2.3], [x + w, 0, 2.3 + h], [x, 0, 2.3 + h]], '#0d1230');
+    for (let k = 0; k < 3; k++) { const wx = x + 0.12 + r() * (w - 0.3), wz = 2.45 + r() * (h - 0.35); o += poly([[wx, 0, wz], [wx + 0.1, 0, wz], [wx + 0.1, 0, wz + 0.12], [wx, 0, wz + 0.12]], '#ffd77a'); }
+  });
+  { const m = P(4.7, 0, 4.3); o += `<circle cx="${m[0]}" cy="${m[1]}" r="11" fill="#fdf3c8"/><circle cx="${m[0]}" cy="${m[1]}" r="22" fill="#fdf3c8" opacity=".18"/>`; }
+  o += line([3.8, 0, 2.3], [3.8, 0, 4.9], '#f1e9da', 3.5) + line([2.1, 0, 3.6], [5.5, 0, 3.6], '#f1e9da', 3.5);
+  o += poly([[1.8, 0, 2.0], [5.8, 0, 2.0], [5.8, 0.35, 2.0], [1.8, 0.35, 2.0]], '#f7f1e3');
+  o += poly([[2.4, 0.4, 0.01], [5.3, 0.4, 0.01], [6.6, 3.6, 0.01], [3.7, 3.6, 0.01]], '#a9c0ff', 'opacity=".13"');
+  // 왼쪽 벽: 달력, 액자
+  o += poly([[0, 4.5, 3.3], [0, 5.7, 3.3], [0, 5.7, 4.9], [0, 4.5, 4.9]], '#f7f1e3') + poly([[0, 4.5, 4.55], [0, 5.7, 4.55], [0, 5.7, 4.9], [0, 4.5, 4.9]], '#e2574c');
+  { const c = P(0, 5.1, 3.85); o += `<ellipse cx="${c[0]}" cy="${c[1]}" rx="9" ry="11" fill="none" stroke="#e2574c" stroke-width="2.5" transform="rotate(-20 ${c[0]} ${c[1]})"/>`; }
+  o += poly([[0, 6.3, 3.4], [0, 7.5, 3.4], [0, 7.5, 4.7], [0, 6.3, 4.7]], '#3a2a26') + poly([[0, 6.42, 3.52], [0, 7.38, 3.52], [0, 7.38, 4.58], [0, 6.42, 4.58]], '#f0b03f');
+  o += poly([[0, 6.42, 3.52], [0, 7.38, 3.52], [0, 7.38, 3.9], [0, 6.9, 4.2], [0, 6.42, 3.8]], '#5aa871');
+  // 책장
+  o += box(0.1, 0.4, 0, 0.9, 2.2, 4.2, '#8a5f44');
+  const bookCols = ['#e2574c', '#f0b03f', '#5aa871', '#5b84d6', '#c98bd0', '#f4ecd8'];
+  [0.2, 1.55, 2.9].forEach((z, si) => {
+    let y = 0.5;
+    for (let i = 0; i < 7; i++) {
+      const w = 0.18 + ((i * 7 + si * 3) % 4) * 0.04, h = 0.75 + ((i * 5 + si) % 3) * 0.13;
+      o += poly([[1.0, y, z], [1.0, y + w, z], [1.0, y + w, z + h], [1.0, y, z + h]], bookCols[(i + si * 2) % 6]); y += w + 0.03;
+    }
+    if (si) o += poly([[1.0, 0.4, z - 0.12], [1.0, 2.6, z - 0.12], [1.0, 2.6, z], [1.0, 0.4, z]], '#a9744f');
+  });
+  // 침대와 고양이
+  o += box(0.2, 3.4, 0, 2.7, 4.3, 0.7, '#7a5a48') + box(0.3, 3.5, 0.7, 2.5, 4.1, 0.35, '#efe7d8');
+  o += box(0.55, 3.7, 1.05, 1.9, 0.9, 0.25, '#ffffff') + box(0.3, 4.9, 0.78, 2.55, 2.75, 0.36, '#5f86c9');
+  { const c = P(1.6, 6.2, 1.25), h = P(2.0, 6.95, 1.32);
+    o += `<path d="M${c[0] - 22} ${c[1] + 2}q-16-4-10-18" fill="none" stroke="#f0a04b" stroke-width="6" stroke-linecap="round"/>
+          <ellipse cx="${c[0]}" cy="${c[1]}" rx="24" ry="12" fill="#f0a04b"/><ellipse cx="${c[0]}" cy="${c[1] + 3}" rx="24" ry="9" fill="#d98a3a" opacity=".5"/>
+          <path d="M${h[0] - 8} ${h[1] - 5}l1-9 7 5zM${h[0] + 2} ${h[1] - 8}l7-5 0 9z" fill="#f0a04b"/><circle cx="${h[0]}" cy="${h[1]}" r="9" fill="#f0a04b"/>
+          <path d="M${h[0] - 5} ${h[1]}q2 2 4 0M${h[0] + 1} ${h[1]}q2 2 4 0" fill="none" stroke="#3a2a22" stroke-width="1.3" stroke-linecap="round"/>`; }
+  // 러그
+  { const c = P(5.6, 3.3, 0); o += `<ellipse cx="${c[0]}" cy="${c[1]}" rx="76" ry="44" fill="#3f8f8a"/><ellipse cx="${c[0]}" cy="${c[1]}" rx="58" ry="33" fill="none" stroke="#7fc4bd" stroke-width="2.5" stroke-dasharray="6 6"/>`; }
+  // 책상
+  [[3.4, 0.4], [7.35, 0.4], [3.4, 1.85], [7.35, 1.85]].forEach(([x, y]) => { o += box(x, y, 0, 0.16, 0.16, 2.1, '#6b4630'); });
+  o += box(3.3, 0.3, 2.1, 4.3, 1.8, 0.16, '#b07a52');
+  o += box(5.55, 0.9, 2.26, 0.5, 0.3, 0.3, '#2f3140') + box(4.7, 0.95, 2.5, 2.1, 0.12, 1.4, '#2b2b38');
+  o += poly([[4.8, 1.07, 2.6], [6.7, 1.07, 2.6], [6.7, 1.07, 3.8], [4.8, 1.07, 3.8]], '#0f1a44');
+  { const pts = [[4.9, 3.6], [5.15, 3.64], [5.35, 3.42], [5.6, 3.47], [5.85, 3.16], [6.1, 3.2], [6.35, 2.92], [6.6, 2.76]].map(([x, z]) => P(x, 1.075, z).join(',')).join(' ');
+    o += `<polyline points="${pts}" fill="none" stroke="#6fb4ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
+  o += box(5.1, 1.5, 2.26, 1.25, 0.4, 0.05, '#dcdfe6') + box(7.0, 1.2, 2.26, 0.26, 0.26, 0.3, '#f4ecd8');
+  o += box(3.6, 0.7, 2.26, 0.42, 0.42, 0.06, '#e2a93b') + line([3.8, 0.9, 2.3], [3.8, 0.9, 3.4], '#e2a93b', 3.5) + line([3.8, 0.9, 3.4], [4.2, 1.1, 3.7], '#e2a93b', 3.5);
+  o += poly([[4.0, 0.95, 3.85], [4.5, 1.2, 3.7], [4.5, 1.4, 3.35], [3.9, 1.15, 3.4]], '#f0b94a');
+  { const g = P(4.3, 1.4, 2.8), b = P(5.75, 1.7, 3.0);
+    o += `<circle cx="${g[0]}" cy="${g[1]}" r="105" fill="url(#i1warm)" style="mix-blend-mode:screen"/><circle cx="${b[0]}" cy="${b[1]}" r="100" fill="url(#i1blue)" style="mix-blend-mode:screen"/>`; }
+  // 의자와 주인공
+  o += box(5.6, 2.75, 0, 0.2, 0.2, 1.1, '#333848') + box(5.1, 2.3, 1.1, 1.2, 1.1, 0.18, '#4b4f63');
+  o += box(5.25, 2.45, 1.28, 0.9, 0.6, 1.5, '#5b84d6');
+  o += box(5.15, 3.3, 1.3, 1.1, 0.15, 1.45, '#5a5f78');
+  { const h = P(5.7, 2.78, 3.28);
+    o += `<circle cx="${h[0]}" cy="${h[1]}" r="16" fill="#3a2a26"/><path d="M${h[0] - 3} ${h[1] - 15}q4-8 9-1" fill="none" stroke="#3a2a26" stroke-width="3" stroke-linecap="round"/>
+          <path d="M${h[0] + 10} ${h[1] - 12} A16 16 0 0 1 ${h[0] + 16} ${h[1] + 2}" fill="none" stroke="#9fd0ff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+          <path d="M${h[0] - 24} ${h[1] - 20}l-6-8M${h[0]} ${h[1] - 27}v-10M${h[0] + 24} ${h[1] - 20}l6-8" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>`; }
+  // 화분
+  o += box(6.9, 6.6, 0, 0.7, 0.7, 0.7, '#c8643c');
+  { const c = P(7.25, 6.95, 0.7);
+    o += `<ellipse cx="${c[0]}" cy="${c[1] - 26}" rx="7" ry="24" fill="#5aa871"/><ellipse cx="${c[0] - 14}" cy="${c[1] - 20}" rx="7" ry="20" fill="#4a955f" transform="rotate(-32 ${c[0] - 14} ${c[1] - 20})"/><ellipse cx="${c[0] + 14}" cy="${c[1] - 20}" rx="7" ry="20" fill="#6dbb84" transform="rotate(32 ${c[0] + 14} ${c[1] - 20})"/>`; }
+  document.getElementById('s1').innerHTML = o;
+})();
+
+/* ② 지하철 */
+(function () {
+  function skyline(id, minH, maxH, baseY, color, seed, lights) {
+    const r = rng(seed); let x = 0, half = '';
+    while (x < 800) {
+      const w = 34 + r() * 52, h = minH + r() * (maxH - minH);
+      half += `<rect x="${x.toFixed(0)}" y="${(baseY - h).toFixed(0)}" width="${(w + 1).toFixed(0)}" height="${(h + 60).toFixed(0)}" fill="${color}"/>`;
+      if (lights) for (let k = 0; k < 4; k++) half += `<rect x="${(x + 5 + r() * (w - 14)).toFixed(0)}" y="${(baseY - h + 8 + r() * (h - 14)).toFixed(0)}" width="5" height="6" fill="#ffe7a8" opacity=".8"/>`;
+      x += w;
+    }
+    document.getElementById(id).innerHTML = half + `<g transform="translate(800 0)">${half}</g>`;
+  }
+  skyline('s2far', 30, 110, 300, '#d48f9c', 5, false);
+  skyline('s2near', 60, 175, 330, '#75537f', 9, true);
+  let poles = '';
+  [120, 520, 920, 1320].forEach(x => { poles += `<rect x="${x}" y="0" width="16" height="500" fill="#3b3550" opacity=".5"/><rect x="${x - 10}" y="0" width="36" height="500" fill="#3b3550" opacity=".12"/>`; });
+  document.getElementById('s2poles').innerHTML = poles;
+  let straps = '';
+  [90, 190, 290, 490, 690].forEach((x, i) => {
+    straps += `<g class="sway" style="transform-origin:${x}px 82px;animation-delay:-${(i * 0.41).toFixed(2)}s"><rect x="${x - 3}" y="82" width="6" height="42" fill="#555b66"/><path d="M${x - 14} 124h28l-6 27h-16z" fill="none" stroke="#eeeef2" stroke-width="6" stroke-linejoin="round"/></g>`;
+  });
+  document.getElementById('s2straps').innerHTML = straps;
+  const svg = document.getElementById('s2'), layers = svg.querySelectorAll('.plx');
+  svg.addEventListener('mousemove', e => {
+    const b = svg.getBoundingClientRect(), nx = (e.clientX - b.left) / b.width * 2 - 1, ny = (e.clientY - b.top) / b.height * 2 - 1;
+    layers.forEach(l => { const d = +l.dataset.d; l.style.transform = `translate(${(-nx * d).toFixed(1)}px, ${(-ny * d * 0.35).toFixed(1)}px)`; });
+  });
+  svg.addEventListener('mouseleave', () => layers.forEach(l => { l.style.transform = ''; }));
+})();
+
+/* ③ 비 */
+(function () {
+  const r = rng(21); let rain = '';
+  for (let i = 0; i < 130; i++) { const x = r() * 960, y = r() * 500, len = 14 + r() * 18; rain += `<line x1="${x.toFixed(0)}" y1="${y.toFixed(0)}" x2="${(x - len * 0.25).toFixed(0)}" y2="${(y + len).toFixed(0)}"/>`; }
+  document.getElementById('s3rain').innerHTML = rain + `<g transform="translate(125 -500)">${rain}</g>`;
+})();
+
+/* ④ 동화 */
+(function () {
+  const r = rng(3); let stars = '';
+  for (let i = 0; i < 70; i++) stars += `<circle cx="${(r() * 800).toFixed(0)}" cy="${(r() * 270).toFixed(0)}" r="${(0.6 + r() * 1.5).toFixed(1)}" opacity="${(0.3 + r() * 0.6).toFixed(2)}"/>`;
+  document.getElementById('s4stars').innerHTML = stars;
+  function row(y, amp, len, color, op, dir, delay) {
+    let d = `M${-len * 2} ${y}`;
+    for (let x = -len * 2; x < 800 + len * 2; x += len) d += `q${len / 2} ${amp} ${len} 0`;
+    const foam = d; d += `V520H${-len * 2}Z`;
+    return `<g class="wave" style="--l:${dir * len}px;animation-delay:-${delay}s"><path d="${d}" fill="${color}" fill-opacity="${op}"/><path d="${foam}" fill="none" stroke="#cfeaf5" stroke-width="2" opacity=".45"/></g>`;
+  }
+  document.getElementById('s4far').innerHTML = row(292, 12, 56, '#3c709a', 1, 1, 0) + row(310, 13, 68, '#2f6089', 1, -1, 2);
+  document.getElementById('s4front').innerHTML = row(326, 14, 76, '#2a5b86', .3, 1, 1) + row(362, 16, 92, '#1f486f', .22, -1, 3) + row(408, 18, 110, '#163757', .25, 1, 4);
+})();
+
+/* ⑤ 웹툰 */
+(function () {
+  const r = rng(7); let lines = '';
+  for (let i = 0; i < 80; i++) {
+    const a = r() * Math.PI * 2, r1 = 190 + r() * 70, r2 = 620;
+    lines += `<line x1="${(228 + Math.cos(a) * r1).toFixed(0)}" y1="${(240 + Math.sin(a) * r1).toFixed(0)}" x2="${(228 + Math.cos(a) * r2).toFixed(0)}" y2="${(240 + Math.sin(a) * r2).toFixed(0)}" stroke-width="${(1 + r() * 3.5).toFixed(1)}" opacity="${(0.35 + r() * 0.5).toFixed(2)}"/>`;
+  }
+  document.getElementById('s5lines').innerHTML = lines;
+  let c = '', y = 62;
+  for (let i = 0; i < 12; i++) {
+    const up = (i === 2 || i === 6), h = 10 + r() * 22, x = 470 + i * 26, col = up ? '#ff5a6a' : '#58a6ff';
+    const top = up ? y - h * 0.5 : y;
+    c += `<path d="M${x + 7} ${top - 8}v${h + 16}" stroke="${col}" stroke-width="2"/><rect x="${x}" y="${top.toFixed(0)}" width="14" height="${h.toFixed(0)}" fill="${col}"/>`;
+    y += up ? -h * 0.4 : h * 0.62;
+  }
+  document.getElementById('s5candles').innerHTML = c;
+  let b = '';
+  for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, rr = i % 2 ? 78 : 118 + r() * 22; b += `${(640 + Math.cos(a) * rr * 1.25).toFixed(0)},${(150 + Math.sin(a) * rr * 0.62).toFixed(0)} `; }
+  document.getElementById('s5burst').innerHTML = `<polygon points="${b}" fill="#0a0f2a" stroke="#58a6ff" stroke-width="2.5" stroke-linejoin="round"/>`;
+})();
+</script>
+</body>
+</html>

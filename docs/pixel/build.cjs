@@ -10,8 +10,21 @@ const fonts = [['G9', 'Galmuri9'], ['G11', 'Galmuri11'], ['G11B', 'Galmuri11-Bol
   .map(([fam, file]) => `@font-face{font-family:${fam};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(dir, 'fonts', file + '.woff2')).toString('base64')}) format('woff2');font-display:block}`)
   .join('\n');
 
+const ENGINE = ['engine.js', 'glyphs.js', 'kit.js'].map(read).join('\n');
 const scenes = fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort().map(read).join('\n');
 const variants = [
+  {
+    file: 'mock-rain', scene: 'nightRain', theme: '', t0: 3000,
+    title: '오늘도 물렸다 비 오는 밤 시안', clock: '19:42', place: '6월 12일 금 · 퇴근길',
+    sleep: '',
+    aria: '비 오는 밤 퇴근길. 환하게 불 켜진 편의점 앞에 주인공이 우산을 쓰고 봉지를 들고 서 있다. 젖은 길에 가게 불빛과 네온 간판이 비치고, 왼쪽에는 택시가 깜빡이를 켜고 서 있다.',
+  },
+  {
+    file: 'mock-day', scene: 'dayAlley', theme: '', t0: 3000,
+    title: '오늘도 물렸다 낮 골목 시안', clock: '08:12', place: '6월 12일 금 · 출근길',
+    sleep: '',
+    aria: '맑은 아침 출근길 언덕 골목. 짙은 파란 하늘에 뭉게구름이 피어 있고, 나무 그늘이 드리운 동네 슈퍼 앞에서 주인공이 커피를 들고 폰을 본다. 담 위에는 고양이가 앉아 있고 멀리 도시와 전철이 보인다.',
+  },
   {
     file: 'mock', scene: 'homeNight', theme: '', t0: 1500,
     title: '오늘도 물렸다 도트 시안', clock: '20:35', place: '11월 13일 화 · 집',
@@ -30,16 +43,37 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
 { // 이벤트 모달과 그림체 비교
   const page = read('event.src.html')
     .replace('/*__FONTS__*/', () => fonts)
-    .replace('/*__ENGINE__*/', () => read('engine.js'))
+    .replace('/*__ENGINE__*/', () => ENGINE)
     .replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-event.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-event.html'), wrapDoc(page));
   console.log('만듦: mock-event', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
+{ // 이벤트 그림체 비교: 같은 사건을 도트와 수채화로
+  const wc = ['wc.js', 'scene-event-window.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
+  const page = read('event-style.src.html')
+    .replace('/*__FONTS__*/', () => fonts)
+    .replace('/*__ENGINE__*/', () => ENGINE)
+    .replace('/*__SCENE__*/', () => scenes)
+    .replace('/*__WC__*/', () => wc);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-event-style.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-event-style.html'), wrapDoc(page));
+  console.log('만듦: mock-event-style', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+}
+{ // 같은 장면의 평범한 날과 물린 날
+  const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-mood.html'), wrapDoc(page));
+}
+{ // 종목 상세와 주문
+  const page = read('stock.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-stock.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-stock.html'), wrapDoc(page));
+}
 for (const v of variants) {
   const page = read('mock.src.html')
     .replace('/*__FONTS__*/', () => fonts)
-    .replace('/*__ENGINE__*/', () => read('engine.js'))
+    .replace('/*__ENGINE__*/', () => ENGINE)
     .replace('/*__SCENE__*/', () => scenes)
     .replace('__TITLE__', v.title).replace('__THEME__', v.theme).replace('__ARIA__', v.aria)
     .replace('__CLOCK__', v.clock).replace('__PLACE__', v.place).replace('__SLEEP__', v.sleep)

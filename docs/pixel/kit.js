@@ -1,0 +1,297 @@
+// 풍부한 도트 장면을 위한 공용 부품. engine.js 위에 얹는다 (PX.kit).
+// 기준 장면: scene-day-alley.js. 규칙: ART_RULES.md "풍부한 도트".
+// 원칙: 색은 직접 고르고(팔레트로 맞추지 않음), 점무늬를 쓰지 않으며, 그늘은 한 가지 색조(SH)를 곱해 만든다.
+(function (root) {
+  'use strict';
+  const PX = root.PX;
+  const { hash2, rng, vnoise } = PX;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  const SH = [0.58, 0.62, 0.9];    // 햇빛 그늘: 어둡게 하면서 파랗게
+  const SH2 = [0.8, 0.82, 0.96];   // 옅은 그늘 (처마 밑, 맞닿는 곳)
+
+  // ───────── 하늘: 잔잔한 띠 ─────────
+  // keys = [[0..1, 색], ...]. 띠의 경계는 한 줄만 엇갈려 찍는다. 결과는 S.col에 그대로 덮어쓸 수 있는 배열.
+  function bandSky(w, h, keys, bands, bot, gamma) {
+    const T = new PX.Surface(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const f = Math.pow(Math.min(1, y / bot), gamma || 0.95) * bands + ((x + y) & 1 ? 0.04 : -0.04);
+      const p = Math.min(1, Math.floor(f) / (bands - 1));
+      let k = 0;
+      while (k < keys.length - 2 && p > keys[k + 1][0]) k++;
+      const a = keys[k], b = keys[k + 1], u = clamp((p - a[0]) / (b[0] - a[0]), 0, 1);
+      const ca = PX.rgb(a[1]), cb = PX.rgb(b[1]);
+      T.px(x, y, [ca[0] + (cb[0] - ca[0]) * u, ca[1] + (cb[1] - ca[1]) * u, ca[2] + (cb[2] - ca[2]) * u]);
+    }
+    return new Float32Array(T.col);
+  }
+
+  // ───────── 구름 ─────────
+  // 동그란 덩이를 위에서 아래로 겹쳐 쌓는다. 덩이마다 위는 밝고 아래는 어둡게 칠해 몽글몽글해진다.
+  // 결과의 칸 값은 0(가장 밝음)..5(가장 어두움). 색은 blitCloud에 넘기는 6색으로 정한다.
+  const CLOUD_DAY = ['#ffffff', '#ebf2fb', '#d0e0f5', '#b3caed', '#99b5e3', '#86a4d9'];
+  function makeCloud(seed, w, h, n, o) {
+    o = o || {};
+    const r = rng(seed), pad = 6;
+    const gw = Math.ceil(w + pad * 2), gh = Math.ceil(h + pad * 2);
+    const g = new Int8Array(gw * gh).fill(-1);
+    const ox = gw / 2, oy = gh - pad;
+    const puffs = [];
+    for (let i = 0; i < n; i++) {
+      const u = Math.pow(r(), o.tall || 1.25);
+      const rad = Math.max(2.2, w * (o.puff || 0.15) * (1 - u * 0.5) * (0.6 + r() * 0.75));
+      const half = Math.max(0, w * 0.5 * (1 - Math.pow(u, 0.8) * 0.8) - rad * 0.7);
+      puffs.push({ x: ox + (o.skew || 0) * u * w + (r() * 2 - 1) * half, y: oy - rad * 0.35 - u * Math.max(0, h - rad * 1.3), r: rad, k: r() });
+    }
+    puffs.sort((a, b) => (a.y + a.k * 7) - (b.y + b.k * 7));
+    for (const p of puffs) {
+      const x0 = Math.max(0, Math.floor(p.x - p.r - 3)), x1 = Math.min(gw - 1, Math.ceil(p.x + p.r + 3));
+      const y0 = Math.max(0, Math.floor(p.y - p.r - 3)), y1 = Math.min(oy, Math.ceil(p.y + p.r + 3));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const dx = x - p.x, dy = y - p.y;
+        const rr = p.r * (1 + (vnoise(x / 2.4, y / 2.4, seed) - 0.5) * 0.55);
+        if (dx * dx + dy * dy > rr * rr) continue;
+        const nrm = (-dx * 0.5 - dy * 0.86) / p.r + (vnoise(x / 3.1, y / 3.1, seed + 5) - 0.5) * 0.5;
+        g[y * gw + x] = nrm > 0.46 ? 0 : nrm > 0.1 ? 1 : nrm > -0.3 ? 2 : 3;
+      }
+    }
+    // 꼭대기에서 멀수록(두꺼울수록), 밑변에 가까울수록 한 단계씩 어둡게. 위 가장자리는 가장 밝게.
+    for (let x = 0; x < gw; x++) {
+      let depth = 0;
+      for (let y = 0; y < gh; y++) {
+        const i = y * gw + x;
+        if (g[i] < 0) { depth = Math.max(0, depth - 3); continue; }
+        depth++;
+        let tn = g[i];
+        if (depth <= 1) tn = 0;
+        else {
+          if (depth > h * 0.16 + 4) tn++;
+          const low = (y - (oy - h)) / h;
+          if (low > 0.74) tn++;
+          if (low > 0.92) tn++;
+        }
+        g[i] = Math.min(5, tn);
+      }
+    }
+    return { g, gw, gh, ox, oy };
+  }
+  function blitCloud(S, c, bx, by, ramp) { // (bx, by) = 구름 밑변 가운데
+    ramp = ramp || CLOUD_DAY;
+    const x0 = Math.round(bx - c.ox), y0 = Math.round(by - c.oy);
+    for (let y = 0; y < c.gh; y++) for (let x = 0; x < c.gw; x++) {
+      const tn = c.g[y * c.gw + x];
+      if (tn >= 0) S.px(x0 + x, y0 + y, ramp[tn]);
+    }
+  }
+
+  // ───────── 나뭇잎 덩이 ─────────
+  // ramp는 어두운 색부터 밝은 색 순서. 어두운 쪽은 파랑·청록으로, 밝은 쪽은 노랑으로 기운다.
+  const LEAF = ['#0f1f2a', '#152d32', '#1c3f38', '#28553e', '#3a6e44', '#56894a', '#7ea556', '#aac46a'];
+  const LEAF_FAR = ['#1d4450', '#275a56', '#35745c', '#4f9262', '#76b06e', '#a0cc7e'];
+  function drawPuff(S, p, ramp, ox) {
+    const x0 = Math.floor(p.x - p.r - 1), x1 = Math.ceil(p.x + p.r + 1);
+    const y0 = Math.floor(p.y - p.r - 1), y1 = Math.ceil(p.y + p.r + 1);
+    const base = 1 + Math.floor(p.l * (ramp.length - 2.01));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const dx = x - p.x, dy = y - p.y, d = Math.sqrt(dx * dx + dy * dy) / p.r;
+      if (d > 1 || (d > 0.72 && hash2(x * 3 + 1, y * 7 + (p.s | 0)) < 0.38)) continue;
+      const nrm = (-dx * 0.55 - dy * 0.83) / p.r;
+      const idx = base + (nrm > 0.3 ? 1 : nrm < -0.25 ? -1 : 0);
+      S.px(x + (ox || 0), y, ramp[clamp(idx, 0, ramp.length - 1)]);
+    }
+  }
+  // blobs = [[cx, cy, R, 세로비?], ...] 안에 작은 덩이를 뿌린다. light(x, y, 가장자리까지 0..1) = 밝기 0..1
+  function makePuffs(seed, blobs, dens, rMin, rMax, light) {
+    const r = rng(seed), out = [];
+    for (const b of blobs) {
+      const n = Math.round(b[2] * b[2] * dens);
+      for (let i = 0; i < n; i++) {
+        const a = r() * 6.283, q = Math.sqrt(r()) * b[2];
+        const x = b[0] + Math.cos(a) * q, y = b[1] + Math.sin(a) * q * (b[3] || 1);
+        if (vnoise(x / 8, y / 8, seed + 3) < 0.2 && q > b[2] * 0.45) continue; // 하늘이 비치는 구멍
+        out.push({ x, y, r: rMin + r() * (rMax - rMin), l: clamp(light(x, y, q / b[2]) + (r() - 0.5) * 0.22, 0, 1), s: r() * 99, ph: r() * 6.283 });
+      }
+    }
+    out.sort((a, b) => a.l - b.l); // 어두운 것부터. 밝은 잎이 앞에 온다.
+    return out;
+  }
+  // 작은 풀·화분의 잎 뭉치
+  function tuft(S, seed, cx, cy, rx, ry, ramp, n) {
+    const r = rng(seed);
+    const ps = [];
+    for (let i = 0; i < n; i++) {
+      const a = r() * 6.283, q = Math.sqrt(r());
+      const y = cy + Math.sin(a) * q * ry;
+      ps.push({ x: cx + Math.cos(a) * q * rx, y, r: 1.6 + r() * 1.8, l: clamp(0.75 - (y - cy + ry) / (ry * 2.2) + (r() - 0.5) * 0.4, 0, 1), s: r() * 99 });
+    }
+    ps.sort((a, b) => a.l - b.l);
+    for (const p of ps) drawPuff(S, p, ramp);
+  }
+
+  // ───────── 그늘 ─────────
+  // 나뭇잎 얼룩: 0..1. 값이 큰 곳이 그늘 덩어리.
+  function dapple(x, y) { return vnoise(x / 7, y / 5.5, 21) * 0.7 + vnoise(x / 2.6, y / 2.3, 22) * 0.3; }
+  // mask(칸마다 0/1)에 tint를 곱한다. 외톨이 칸은 지우고 외톨이 구멍은 메워 손으로 찍은 듯한 덩어리로 만든다.
+  function shade(S, mask, tint) {
+    const w = S.w, h = S.h, c = S.col;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, n = mask[i - 1] + mask[i + 1] + mask[i - w] + mask[i + w];
+      if (!(mask[i] ? n >= 2 : n >= 3)) continue;
+      const j = i * 3;
+      c[j] *= tint[0]; c[j + 1] *= tint[1]; c[j + 2] *= tint[2];
+    }
+  }
+
+  // ───────── 표면과 선 ─────────
+  function glassShine(S, x, y, w, h, a, c1, c2) {
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      const k = ((xx - x) + (yy - y) * 0.8 + 400) % 21;
+      if (k < 4) { S.A = a; S.px(xx, yy, c1 || '#9cc0ea'); }
+      else if (k >= 6 && k < 8) { S.A = a * 0.8; S.px(xx, yy, c2 || '#d2e4f6'); }
+    }
+    S.A = 1;
+  }
+  const BRICK = { tones: ['#b85c40', '#c66e4a', '#a9503c', '#d27e54'], mortar: '#8a4640' };
+  function brick(S, x, y, w, h, o) {
+    o = o || BRICK;
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+      const row = Math.floor(yy / 3), ox = (row & 1) ? 3 : 0;
+      if (yy % 3 === 2 || (xx + ox) % 6 === 5) { S.px(xx, yy, o.mortar); continue; }
+      const hv = hash2(Math.floor((xx + ox) / 6) * 7 + 3, row * 13 + 1);
+      S.px(xx, yy, o.tones[hv < 0.5 ? 0 : hv < 0.75 ? 1 : hv < 0.9 ? 2 : 3]);
+    }
+  }
+  // 늘어진 줄. sag = 가운데가 처지는 칸 수
+  function wire(S, x0, y0, x1, y1, sag, c) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      S.px(Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u + sag * 4 * u * (1 - u)), c);
+    }
+  }
+  function wireY(x0, y0, x1, y1, sag, x) { const u = (x - x0) / (x1 - x0); return y0 + (y1 - y0) * u + sag * 4 * u * (1 - u); }
+
+  // ───────── 간판 글자 ─────────
+  // 실제 도트 글꼴(Galmuri)에서 뽑아 둔 칸 그림(glyphs.js)으로 쓴다. font: 'b' 굵은 10칸 높이, 's' 가는 9칸 높이.
+  // 없는 글자는 glyphs.cjs의 TEXT에 더하고 다시 만든다. 가짜 글자 모양은 쓰지 않는다.
+  function text(S, x, y, str, c, font, o) {
+    const G = root.PXGlyphs[font || 'b'], gap = (o && o.gap != null) ? o.gap : 1, vert = o && o.vertical;
+    for (const ch of String(str)) {
+      if (ch === ' ') { if (vert) y += 4; else x += 4; continue; }
+      const g = G[ch];
+      if (!g) throw new Error('glyphs.js에 없는 글자: ' + ch);
+      const w = g[0].length;
+      for (let r = 0; r < g.length; r++) for (let i = 0; i < w; i++) if (g[r][i] === '#') S.px(x + i, y + r, c);
+      if (vert) y += g.length + gap; else x += w + gap;
+    }
+    return vert ? y : x;
+  }
+  function textW(str, font, gap) {
+    const G = root.PXGlyphs[font || 'b'];
+    let w = 0;
+    for (const ch of String(str)) w += (ch === ' ' ? 4 : G[ch][0].length + (gap == null ? 1 : gap));
+    return w - (gap == null ? 1 : gap);
+  }
+
+  // ───────── 한 번 그려 두는 앞 장면 ─────────
+  // 움직이지 않는 부분은 layer()에 한 번만 그리고 매 장 over()로 얹는다. lit을 덮인 정도(알파)로 쓴다.
+  // (조명을 쓰지 않는 낮 장면용. 조명을 쓰는 장면은 전체를 덮는 그림을 통째로 복사한다.)
+  function layer(w, h) {
+    const B = new PX.Surface(w, h);
+    B.col.fill(0); B.lit.fill(0);
+    return B;
+  }
+  function over(S, B) {
+    const bc = B.col, bl = B.lit, sc = S.col;
+    for (let i = 0, n = S.w * S.h; i < n; i++) {
+      const a = bl[i];
+      if (a <= 0) continue;
+      const j = i * 3;
+      if (a >= 1) { sc[j] = bc[j]; sc[j + 1] = bc[j + 1]; sc[j + 2] = bc[j + 2]; }
+      else { const b = 1 - a; sc[j] = sc[j] * b + bc[j]; sc[j + 1] = sc[j + 1] * b + bc[j + 1]; sc[j + 2] = sc[j + 2] * b + bc[j + 2]; }
+    }
+  }
+
+  // ───────── 주인공 (옆모습, 오른쪽을 봄. 26×69칸) ─────────
+  // 주황 겉옷, 빨간 헤드폰, 짧은 검은 머리, 회색 가방. 0~14줄이 머리.
+  // 오른손(21~27줄)에 폰 P·p, 왼손(33~38줄)에 커피 c·C·v. 다른 것을 들릴 때는 그 글자의 색을 지운 사본을 쓴다.
+  const HERO = [
+    '.............rr...........',
+    '..........kkkrrkkkk.......',
+    '.........kkkkrrkkkkkk.....',
+    '........kkkKKrrkkkkkkk....',
+    '........kkKKkrrkkkkkkkk...',
+    '........kkKkkrrkkkkkkkk...',
+    '........kkkrrrrrrkkkkss...',
+    '........kkkrRRRrdkkssss...',
+    '........kkkrRRrrdksssess..',
+    '........kkkrRrrrdsssssss..',
+    '.........kkrrrrddssssss...',
+    '.........kkkddddsssssS....',
+    '..........kkSssssssss.....',
+    '............SSssssss......',
+    '.............SSSss........',
+    '.........qoooOSSs.........',
+    '........qooooOOOoo........',
+    '.....gGqooooooooOOo.......',
+    '....gGGqoooooooooOOo......',
+    '...gGGGqooooooooooOo......',
+    '...gGGgqoooooqoooooo......',
+    '..gGGGgqoooooqooooOo...Pp.',
+    '..gGGggqoooooqoooooOo..Pp.',
+    '..gGGggqqqqqqqooooooO.Pp..',
+    '..gGgggqoooooqooooooOOPp..',
+    '..gGgggqoooooqooooooOsPp..',
+    '..gggggqoooooqqooooOOssp..',
+    '..gggbgqooooooqqoOOOosS...',
+    '..ggbbgqoooooooqqqOOo.....',
+    '..ggbbgqqqqqqqqqqqqoo.....',
+    '..gbbbgqoooooooooqqq......',
+    '..gbbbgqooooooooooq.......',
+    '...bbbgqoooooooooooo......',
+    '...bbbbqoooooooooooovvvv..',
+    '....bbbqoooooooooooocccc..',
+    '.....bbqqqqqqqqqqqqsCCCC..',
+    '.......qooooooooooosCCCC..',
+    '.......qoooooooooooScccc..',
+    '.......qooooooooooooccc...',
+    '.......qoooooooooooo......',
+    '.......Qqoooooooooqq......',
+    '........QQqqqqqqqqQ.......',
+    '.........nnnnnnnnnn.......',
+    '.........nnnnnnNnnn.......',
+    '.........nnnnmnNnnn.......',
+    '.........nnnnmnNnnn.......',
+    '.........nnnnmnNnnn.......',
+    '.........nnnnmnNnnnn......',
+    '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......',
+    '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......',
+    '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......',
+    '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......', '.........nnnnm.nNnnn......',
+    '.........mnnnm.mNnnn......',
+    '.........mmmmm.mmmmm......',
+    '.........wwwww.wwwww......',
+    '.........wwwwwwWwwwwww....',
+    '.........WWWWWWxWWWWWWW...',
+  ];
+  const HEROMAP = {
+    x: '#1c1a34', k: '#221e36', K: '#48426c', r: '#d83a40', R: '#f47868', d: '#8f1f30',
+    s: '#f4c49c', S: '#d89a78', e: '#2a2040',
+    o: '#ee8430', O: '#fbb058', q: '#c4601e', Q: '#93431c',
+    n: '#2f3a66', N: '#4a5a8c', m: '#1f2748', w: '#fbf7ea', W: '#bdbac8',
+    g: '#5b6a8e', G: '#8494b8', b: '#3d4868',
+    p: '#262444', P: '#a8dcf8', c: '#fbf7ea', C: '#b47c48', v: '#3a2630',
+  };
+  // 색 지도를 한꺼번에 물들인다 (밤 장면의 인물 등). drop = 지울 글자들
+  function tintMap(map, tint, drop) {
+    const out = {};
+    for (const k of Object.keys(map)) {
+      if (drop && drop.includes(k)) continue;
+      const c = PX.rgb(map[k]);
+      out[k] = [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]];
+    }
+    return out;
+  }
+
+  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, tintMap };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

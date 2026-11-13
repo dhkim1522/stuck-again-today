@@ -1,24 +1,40 @@
 // 장면을 PNG로 뽑는다. 그린 결과를 눈으로 확인하는 용도.
-// 사용: node docs/pixel/render.cjs <장면이름> [초=0] [배율=3] [출력파일] [잘라낼 영역 x,y,w,h]
+// 사용: node docs/pixel/render.cjs <장면이름[+장면이름]> [초=0] [배율=3] [출력파일] [잘라낼 영역 x,y,w,h]
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 
 const dir = __dirname;
-for (const f of fs.readdirSync(dir).filter((n) => n === 'engine.js' || n.startsWith('scene-')).sort((a, b) => (a === 'engine.js' ? -1 : b === 'engine.js' ? 1 : a.localeCompare(b)))) {
+for (const f of ['engine.js', 'glyphs.js', 'kit.js', ...fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort()]) {
   vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
 }
 
-const [name = 'homeNight', tArg = '0', scaleArg = '3', outArg, cropArg] = process.argv.slice(2);
-const scene = globalThis.PXScenes[name];
-if (!scene) { console.error('장면 없음:', name, '/', Object.keys(globalThis.PXScenes)); process.exit(1); }
+const [nameArg = 'homeNight', tArg = '0', scaleArg = '3', outArg, cropArg] = process.argv.slice(2);
+// '기준+새그림'처럼 +로 이으면 나란히 놓은 한 장으로 뽑는다 (기준 그림과 견주어 볼 때)
+const names = nameArg.split('+');
 const t = parseFloat(tArg), scale = parseInt(scaleArg, 10);
 const t0 = Date.now();
-let px;
-if (scene.frame) px = scene.frame(t); // 스스로 완성된 그림을 내는 장면 (수채화판)
-else { const S = new globalThis.PX.Surface(scene.w, scene.h); px = S.render(scene.draw(S, t)); }
+const parts = names.map((n) => {
+  const sc = globalThis.PXScenes[n];
+  if (!sc) { console.error('장면 없음:', n, '/', Object.keys(globalThis.PXScenes)); process.exit(1); }
+  let p;
+  if (sc.frame) p = sc.frame(t); // 스스로 완성된 그림을 내는 장면 (수채화판)
+  else { const S = new globalThis.PX.Surface(sc.w, sc.h); p = S.render(sc.draw(S, t)); }
+  return { w: sc.w, h: sc.h, px: p };
+});
 const ms = Date.now() - t0;
+const GAP = 4;
+const scene = { w: parts.reduce((a, p) => a + p.w, 0) + GAP * (parts.length - 1), h: Math.max(...parts.map((p) => p.h)) };
+const px = new Uint8ClampedArray(scene.w * scene.h * 4).fill(255);
+{
+  let ox = 0;
+  for (const p of parts) {
+    for (let y = 0; y < p.h; y++) px.set(p.px.subarray(y * p.w * 4, (y + 1) * p.w * 4), (y * scene.w + ox) * 4);
+    ox += p.w + GAP;
+  }
+}
+const name = names.join('+');
 
 let cx = 0, cy = 0, cw = scene.w, ch = scene.h;
 if (cropArg) [cx, cy, cw, ch] = cropArg.split(',').map(Number);

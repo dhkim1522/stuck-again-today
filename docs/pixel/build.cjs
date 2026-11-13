@@ -14,6 +14,12 @@ const ENGINE = ['engine.js', 'glyphs.js', 'kit.js'].map(read).join('\n');
 const scenes = fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort().map(read).join('\n');
 const variants = [
   {
+    file: 'mock-subway', scene: 'morningSubway', theme: '', t0: 3000,
+    title: '오늘도 물렸다 출근길 지하철 시안', clock: '08:12', place: '6월 12일 금 · 지하철',
+    sleep: '',
+    aria: '아침 출근길 지하철. 창밖으로 해가 뜬 강과 도시가 흐르고 철교가 스쳐 간다. 긴 의자에 앉은 사람들이 폰을 보거나 졸고, 주인공은 서서 폰을 본다.',
+  },
+  {
     file: 'mock-office', scene: 'dayOffice', theme: '', t0: 3000,
     title: '오늘도 물렸다 회사 책상 시안', clock: '13:20', place: '6월 12일 금 · 회사',
     sleep: '',

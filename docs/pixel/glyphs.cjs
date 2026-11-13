@@ -6,7 +6,7 @@ const path = require('path');
 const os = require('os');
 const { execFileSync } = require('child_process');
 
-const TEXT = '슈퍼편의점달빛치킨호프노래방약국세탁분식부동산마트카페미용실택시빈차주차금지오늘도물렸다은행증권커피학원식당포차김밥꽃집서점 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-:%+원';
+const TEXT = '슈퍼편의점달빛치킨호프노래방약국세탁분식부동산마트카페미용실택시빈차주차금지오늘도물렸다은행증권커피학원식당포차김밥꽃집서점한성실월급야근퇴회보고부장대리사원출입구안전제일금연화휴게층이번역강남북동대문청내쪽임산배려석약자기마오손잡세요환승선호매수도상하가종목계좌잔액 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-:%+원';
 const FONTS = [['b', 'Galmuri11-Bold', 12], ['s', 'Galmuri9', 10]];
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 

@@ -33,7 +33,8 @@
 | 회사 책상 | https://claude.ai/artifact/AwgKvkWNWdi7cRvNTeSuxS | `mock-office` / `dayOffice` |
 | 지하철 | https://claude.ai/artifact/SFMg6SKZMm9Zt3k9sTR8dP | `mock-subway` / `morningSubway` |
 | 밤의 집 책상 | https://claude.ai/artifact/YZqZsHRhdzLU2UsoT6fzLN | `mock` / `homeNight` |
-| 아침 기상 (1인칭, 사용자 확인 전) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
+| 아침 기상 (1인칭, 사용자 확정) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
+| 회사 화장실 칸 (1인칭, 사용자 확인 전) | https://claude.ai/artifact/EXtBNGvEnyr9cDqAPndk4V | `mock-stall` / `officeStall` |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
 | 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
 | 종목 상세와 주문, 상태 다섯 가지 | https://claude.ai/artifact/VvTfqQsT5QXqGq3kBKqU55 | `stock.src.html` |
@@ -75,7 +76,8 @@
 ## 다음에 할 일 (순서대로)
 
 0. **사용자 답을 기다리는 것**: 없다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
-1. **남은 장면**: 화장실. 1인칭 컷으로 그릴 만한 후보(변기에 앉아 내려다본 폰과 무릎, 칸막이 문). 불 꺼진 방은 만들지 않기로 했다. 아침 기상 1인칭 컷(`wakeMorning`)과 취침 연출은 만들어 올렸고 사용자 반응을 기다린다(취침·기상 시안: `flow.src.html`의 "취침"). 사용자는 이 세션의 설정이 높다고 했으나 세션 안에서 보이는 값은 낮았다(30). 그 상태로 그린 것이 `wakeMorning`이니, 사용자가 수준을 문제 삼으면 높은 설정에서 다시 그린다.
+1. **기본 장소의 장면은 모두 한 장씩 생겼다**: 아침 기상(1인칭), 지하철, 회사 책상, 화장실(1인칭), 퇴근길(비 오는 밤, 낮 골목), 밤의 집. 불 꺼진 방은 만들지 않기로 했다. 취침·기상 연출과 아침 컷은 사용자가 좋다고 했다. 화장실 칸(`officeStall`)은 반응을 기다린다.
+1-0. **하루 흐름 시안(사용자에게 약속함)**: 지금 있는 장면을 하루 순서대로 이어 붙여, 시계가 흐르며 배경이 바뀌는 모습을 보여 준다. 장면 사이 전환 연출도 여기서 정한다. 같은 장소 안에서 시간대에 따라 빛이 바뀌는 판(회사 창밖의 아침·낮·노을)은 아직 없다. 사용자는 이 세션의 설정이 높다고 했으나 세션 안에서 보이는 값은 낮았다(30). 그 상태로 그린 것이 `wakeMorning`이니, 사용자가 수준을 문제 삼으면 높은 설정에서 다시 그린다.
 1-1. **1인칭 컷을 더 섞는다**(사용자 방향): 회사 책상 아래로 몰래 보는 폰, 지하철 손잡이를 잡은 손과 폰, 편의점 계산대 앞의 봉지 같은 컷을 장소마다 하나씩 늘려 간다. 한 번에 한 장씩.
 2. **수채화 이벤트 넓히기**: 지금 기준 그림은 사람 사건 한 장뿐. 큰 사건(예: 유가 급등)과 물건 사건(예: 신약, 반도체)을 한 장씩 그려 사용자에게 보여 준다. 그 뒤 이벤트 모달과 "돌아왔을 때" 화면의 그림을 수채화로 바꾼다(지금은 도트가 대신 들어가 있다).
 3. ~~화면 시안의 빈 곳~~: 끝(종목 목록, 종목 화면 상태, 이벤트 등장 연출, 생활 카드). 남은 것: 주말 주마등 화면의 수채화 판(2번의 그림이 생긴 뒤).

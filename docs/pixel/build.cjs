@@ -16,6 +16,12 @@ const ENGINE = ['engine.js', 'glyphs.js', 'kit.js'].map(read).join('\n');
 const scenes = fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort().map(read).join('\n');
 const variants = [
   {
+    file: 'mock-stall', scene: 'officeStall', theme: '', t0: 10000,
+    title: '오늘도 물렸다 회사 화장실 시안', clock: '14:10', place: '6월 12일 금 · 화장실',
+    sleep: '',
+    aria: '회사 화장실 칸 안(1인칭). 변기에 앉아 무릎 사이에서 두 손으로 폰을 쥐고 증권 앱을 본다. 잠근 문에는 가방이 걸려 있고 금연 딱지와 청소 점검표, 달빛증권 광고가 붙어 있다. 문 아래 틈으로 누군가의 구두가 보인다.',
+  },
+  {
     file: 'mock-wake', scene: 'wakeMorning', theme: '', t0: 5000,
     title: '오늘도 물렸다 아침 기상 시안', clock: '07:00', place: '6월 12일 금 · 집',
     sleep: '',

@@ -13,7 +13,8 @@
 | 장면, 실내 밤 | `scene-home-night.js` | `homeNight` | 사용자 확정. 예전 방식(팔레트 맞춤)이지만 수준은 기준으로 인정 |
 | 장면, 실내 낮 | `scene-day-office.js` | `dayOffice` | 사용자가 고른 판 (2026-11-13). 더 다듬지 않는다 |
 | 장면, 탈것 | `scene-morning-subway.js` | `morningSubway` | 사용자가 고른 판 (2026-11-13). 더 다듬지 않는다 |
-| 장면, 1인칭 | `scene-wake-morning.js` | `wakeMorning` | 사용자 확인 전 (2026-11-13). 아침 기상, 이불 속에서 본 내 방 |
+| 장면, 1인칭 | `scene-wake-morning.js` | `wakeMorning` | **사용자 확정** (2026-11-13, "좋아요"). 아침 기상, 이불 속에서 본 내 방 |
+| 장면, 1인칭 | `scene-office-stall.js` | `officeStall` | 사용자 확인 전 (2026-11-13). 회사 화장실 칸, 무릎 사이의 폰 |
 | 이벤트 (수채화) | `../watercolor/scene-event-window.js` | `rumorWin` | **사용자 확정** (2026-11-13). 지금은 이 한 장뿐 |
 
 - 목표 레퍼런스: `docs/references/dot_design*`(사용자가 고름, 저장소에 올리지 않음). 낮은 1·3·5번, 밤은 4번.

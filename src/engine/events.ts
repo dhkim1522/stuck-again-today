@@ -36,13 +36,17 @@ export interface NewsItem {
   direction: number;
 }
 
-interface ActiveStory {
+export interface ActiveStory {
   id: string;
   template: string;
   stock?: string;
   stage: string;
   /** 지금까지 지난 단계 수 (난수 이름표용) */
   step: number;
+  /** 이야기가 시작된 날짜 */
+  startedOn: string;
+  /** 지금까지 나온 마지막 단계의 딱지 (아직 없으면 비어 있음) */
+  lastTag?: StageTag;
   dueDay: number;
   dueMinute: number;
 }
@@ -139,6 +143,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           direction: Math.sign(dir),
         });
 
+        story.lastTag = stage.tag;
         // 다음 단계 정하기
         const rng = Rng.of(ctx.seed, 'story', story.id, story.step);
         const roll = rng.next();
@@ -206,6 +211,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
               stock,
               stage: tpl.start,
               step: 0,
+              startedOn: date,
               dueDay: ctx.day,
               dueMinute: pickMinute(rng),
             });

@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { CHARACTERS } from '../data/characters.ts';
 import { SECTORS } from '../data/sectors.ts';
+import { SPECIAL_DAYS, WEATHER } from '../data/conditions.ts';
 import { simulateReport } from './simulate.ts';
 
 const seeds = (process.argv[2] ?? '가,나,다').split(',');
@@ -18,6 +19,8 @@ const worlds = seeds.map((s) => {
 
 const data = {
   sectors: SECTORS,
+  special: Object.fromEntries(SPECIAL_DAYS.map((r) => [r.id, r.name])),
+  weatherNames: Object.fromEntries(WEATHER.kinds.map((k) => [k.id, k.name])),
   characters: Object.fromEntries(Object.entries(CHARACTERS).map(([id, c]) => [id, { name: c.name, blurb: c.blurb }])),
   worlds,
 };

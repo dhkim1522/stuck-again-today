@@ -107,6 +107,23 @@ button.news:hover { background: var(--panel-hi); }
 .more { font: inherit; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; justify-self: start; }
 .empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
 .meter.quiet i { background: var(--muted); opacity: .45; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.month h3 { font-size: 14px; margin-bottom: 4px; }
+.mgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.mgrid .wd { font-size: 10px; color: var(--muted); text-align: center; }
+.cell { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid transparent; border-radius: 4px; min-height: 40px; padding: 2px 3px; display: grid; align-content: start; gap: 1px; text-align: left; cursor: pointer; min-width: 0; }
+.cell.off { background: transparent; color: var(--muted); border-color: var(--line); }
+.cell[aria-pressed="true"] { border-color: var(--lamp); }
+.cell .n { font-size: 10px; font-family: var(--font-num); display: flex; justify-content: space-between; gap: 2px; }
+.cell .w { font-size: 11px; line-height: 1; }
+.wx { font-style: normal; font-size: 10px; font-weight: 700; font-family: var(--font-body); }
+.wx.clear { color: var(--lamp); }
+.wx.cloudy { color: var(--muted); }
+.wx.rain { color: var(--down); }
+.wx.snow { color: var(--fg); }
+.cell .sp { font-size: 9px; line-height: 1.2; color: var(--lamp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cond-detail { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; display: grid; gap: 4px; }
+.cond-detail b { font-weight: 500; }
 .layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
 .layer b { font-size: 14px; }
@@ -200,6 +217,15 @@ th { color: var(--muted); font-weight: 500; font-family: var(--font-body); }
       <span><i style="background:rgba(141,149,163,.10)"></i>애프터장 15:30~20:00</span>
     </div>
     <div id="intraday" style="display:grid;gap:24px"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">오늘의 조건</div>
+    <h2>날씨와 특별한 날</h2>
+    <p class="muted">화면이 장면을 고를 때 쓰는 조건입니다. 날씨는 주가처럼 같은 날짜면 모든 플레이어에게 같습니다. 회색 칸은 장이 쉬는 날(주말·공휴일)이고, 날짜를 누르면 그날 점심때의 조건이 나옵니다. 월요일·금요일 같은 요일 조건은 달력에서 뺐습니다.</p>
+    <div class="cond-legend legend" id="cond-legend"></div>
+    <div class="months" id="months"></div>
+    <div class="cond-detail" id="cond-detail"></div>
   </section>
 
   <section>
@@ -361,6 +387,38 @@ function renderDetail() {
   chart.subscribeCrosshairMove((p) => show(p.time && idx.has(key(p.time)) ? idx.get(key(p.time)) : rows.length - 1));
 }
 
+const W_ICON = { clear: '<i class="wx clear">맑</i>', cloudy: '<i class="wx cloudy">흐</i>', rain: '<i class="wx rain">비</i>', snow: '<i class="wx snow">눈</i>' };
+const SP_SHORT = { payday: '월급', rentday: '월세', beforeFestival: '명절 전', afterFestival: '명절 끝', beforeLongBreak: '연휴 전', christmasEve: '이브', yearEnd: '연말', newYear: '새해', firstTradingDay: '개장', lastTradingDay: '폐장', gameFirstDay: '첫날' };
+const HIDE_SP = new Set(['monday', 'friday']);
+let condSelected = null;
+function renderConditions() {
+  const days = R.conditions;
+  document.getElementById('cond-legend').innerHTML = Object.entries(W_ICON).map(([k, v]) => `<span>${v} ${DATA.weatherNames[k]}</span>`).join('') + '<span style="color:var(--lamp)">노란 글씨: 특별한 날</span>';
+  const byMonth = new Map();
+  for (const c of days) { const k = c.d.slice(0, 7); if (!byMonth.has(k)) byMonth.set(k, []); byMonth.get(k).push(c); }
+  document.getElementById('months').innerHTML = [...byMonth].map(([k, list]) => {
+    const firstWd = new Date(list[0].d + 'T00:00:00Z').getUTCDay();
+    const pads = Array.from({ length: firstWd }, () => '<span></span>').join('');
+    const cells = list.map((c) => {
+      const sp = (c.special || []).filter((x) => !HIDE_SP.has(x)).map((x) => SP_SHORT[x] || DATA.special[x]).join('·');
+      return `<button type="button" class="cell ${c.trading ? '' : 'off'}" id="cell-${c.d}" data-d="${c.d}" aria-pressed="false" aria-label="${c.d} ${DATA.weatherNames[c.weather]}${c.closed ? ' ' + c.closed : ''}${sp ? ' ' + sp : ''}"><span class="n"><span>${Number(c.d.slice(8))}</span><span class="w">${W_ICON[c.weather]}</span></span>${sp ? `<span class="sp">${sp}</span>` : ''}${!c.trading && c.closed && !/요일/.test(c.closed) ? `<span class="sp" style="color:var(--muted)">${c.closed}</span>` : ''}</button>`;
+    }).join('');
+    return `<div class="month"><h3>${Number(k.slice(0, 4))}년 ${Number(k.slice(5))}월</h3><div class="mgrid">${WD.map((w) => `<span class="wd">${w}</span>`).join('')}${pads}${cells}</div></div>`;
+  }).join('');
+  document.querySelectorAll('#months .cell').forEach((b) => b.addEventListener('click', () => { condSelected = b.dataset.d; showCond(); }));
+  if (!condSelected || !days.some((c) => c.d === condSelected)) condSelected = (days.find((c) => (c.special || []).includes('payday')) || days[0]).d;
+  showCond();
+}
+function showCond() {
+  const c = R.conditions.find((x) => x.d === condSelected);
+  document.querySelectorAll('#months .cell').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === condSelected)));
+  const wd = WD[new Date(c.d + 'T00:00:00Z').getUTCDay()];
+  const sp = (c.special || []).map((x) => DATA.special[x]).join(', ') || '없음';
+  document.getElementById('cond-detail').innerHTML = c.trading
+    ? `<span><b>${c.d} (${wd}) 12:00</b> · 장소 회사 · 시간대 낮</span><span>날씨 <b>${DATA.weatherNames[c.weather]}</b> · 특별한 날 <b>${sp}</b></span><span>진행 중인 이야기 <b>${c.ongoing}개</b> · 시장 분위기 <b>${c.fearGreed}</b> (공포·탐욕 지수)</span><span class="muted">계좌 상태(평범/물림/대박)는 플레이어마다 달라 여기서는 뺐습니다.</span>`
+    : `<span><b>${c.d} (${wd})</b> · 장이 쉬는 날${c.closed && !/요일/.test(c.closed) ? ` (${c.closed})` : ''}</span><span>날씨 <b>${DATA.weatherNames[c.weather]}</b> · 주말·공휴일은 주마등으로 지나갑니다</span>`;
+}
+
 let newsDays = 5;
 let newsLayer = 'all';
 function renderNews() {
@@ -491,6 +549,9 @@ function render(seed) {
     show(it.prices.length - 1);
     chart.subscribeCrosshairMove((p) => show(p.time ? Math.round((p.time - t0) / 60 - 8 * 60 - 1) : it.prices.length - 1));
   }
+
+  // 오늘의 조건 달력
+  renderConditions();
 
   // 표
   const sorted = [...R.stocks].sort((a, b) => DATA.sectors.findIndex((s) => s.id === a.sector) - DATA.sectors.findIndex((s) => s.id === b.sector) || CH_ORDER.indexOf(a.character) - CH_ORDER.indexOf(b.character));

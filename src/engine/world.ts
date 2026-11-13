@@ -79,6 +79,12 @@ export class World<S = null, N = never> {
     this.starts.push({ market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
   }
 
+  /** n번째 거래일 아침의 이야기 상태 (진행 중인 이벤트 등). 복사본 */
+  storyAt(n: number): S {
+    while (this.starts.length <= n) this.runDay(this.starts.length - 1, true);
+    return structuredClone(this.starts[n]!.story);
+  }
+
   /** 그날 상장돼 있는 종목 (등장일 since가 지난 것) */
   listedOn(date: string): StockDef[] {
     return this.stocks.filter((s) => !s.since || s.since <= date);

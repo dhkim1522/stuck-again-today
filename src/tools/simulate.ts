@@ -8,6 +8,9 @@ import { STOCKS } from '../data/stocks.ts';
 import { createEventSource, type NewsItem } from '../engine/events.ts';
 import { fearGreedIndex } from '../engine/market.ts';
 import { World } from '../engine/world.ts';
+import { todayConditions, WeatherBook } from '../engine/conditions.ts';
+import { dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
+import type { EventState } from '../engine/events.ts';
 
 export interface DailyRow {
   d: string;
@@ -139,7 +142,29 @@ export function simulateReport(seed: string, days: number, events = true) {
     mood: a.mood,
     news,
     intraday,
+    conditions: events ? conditionsCalendar(world as unknown as World<EventState, NewsItem>, days) : [],
   };
+}
+
+/** 달력용: 하루하루의 날씨와 특별한 날, 점심때 진행 중인 이야기 수 (쉬는 날은 날씨만) */
+function conditionsCalendar(world: World<EventState, NewsItem>, days: number) {
+  const book = new WeatherBook(world.seed, world.calendar);
+  const first = world.calendar.epochDayOf(0);
+  const last = world.calendar.epochDayOf(days - 1);
+  const out: { d: string; trading: boolean; closed?: string; weather: string; special?: string[]; ongoing?: number; fearGreed?: number }[] = [];
+  let day = 0;
+  for (let e = first; e <= last; e++) {
+    const d = epochDayToDate(e);
+    if (world.calendar.isTradingEpochDay(e)) {
+      const c = todayConditions(world, { day, minute: 12 * 60 });
+      out.push({ d, trading: true, weather: c.weather, special: c.special, ongoing: c.events.ongoing.length, fearGreed: c.fearGreed });
+      day++;
+    } else {
+      out.push({ d, trading: false, closed: world.calendar.closedReason(e) ?? '', weather: book.on(d) });
+    }
+  }
+  void dateToEpochDay;
+  return out;
 }
 
 // 직접 실행했을 때만 화면에 요약

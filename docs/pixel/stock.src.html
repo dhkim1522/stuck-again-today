@@ -105,10 +105,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .price { padding: 6px 20px 0; display: flex; flex-direction: column; gap: 2px; }
 .chartbox { position: relative; margin: 10px 20px 0; height: 192px; background: var(--card); }
 #chart { position: absolute; left: 0; top: 0; width: 350px; height: 192px; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
-.kind { position: absolute; right: 6px; top: 6px; display: flex; gap: 4px; }
-.kind button { height: 32px; padding: 0 10px; background: var(--sheet); color: var(--sub); }
-.kind button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
-.tip { position: absolute; top: 6px; left: 8px; background: var(--sheet); padding: 2px 8px 4px; pointer-events: none; white-space: nowrap; }
+.tip { position: absolute; top: 6px; right: 8px; background: var(--sheet); padding: 2px 8px 4px; pointer-events: none; white-space: nowrap; }
 .mark { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .mark i { width: 8px; height: 8px; background: var(--sun); transform: rotate(45deg); }
 .range { margin: 8px 20px 0; display: flex; gap: 6px; }
@@ -164,10 +161,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     <div class="chartbox px6">
       <canvas id="chart" width="175" height="96" role="img" aria-label="별빛엔터 주가 차트"></canvas>
       <div class="tip t9 px6" id="tip" hidden></div>
-      <div class="kind" role="group" aria-label="차트 모양">
-        <button type="button" class="t9 px6" id="kLine" aria-pressed="true">선</button>
-        <button type="button" class="t9 px6" id="kCandle" aria-pressed="false">캔들</button>
-      </div>
       <div class="mark t9 sub" id="mark"><i></i><span>소문이 돈 때</span></div>
     </div>
     <div class="range" role="group" aria-label="기간">
@@ -274,7 +267,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     m: { s: series(13, 240, 46800, PRICE, 0.016, [0.97, 0.05]), base: 46800, mark: null, lab: '1달' },
     q: { s: series(14, 240, 39200, PRICE, 0.022), base: 39200, mark: null, lab: '3달' }
   };
-  var kind = 'line', range = 'd', cv = $('chart'), cg = cv.getContext('2d'), CW = 175, CH = 96, PT = 22, PB = 10;
+  var range = 'd', cv = $('chart'), cg = cv.getContext('2d'), CW = 175, CH = 96, PT = 22, PB = 10;
   function yOf(v, lo, hi) { return Math.round(PT + (1 - (v - lo) / (hi - lo)) * (CH - PT - PB)); }
   function drawChart(hx) {
     var D = DATA[range], s = D.s, lo = Math.min.apply(null, s), hi = Math.max.apply(null, s), x, i;
@@ -282,23 +275,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     var col = s[s.length - 1] >= D.base ? UP : DOWN;
     cg.clearRect(0, 0, CW, CH);
     cg.fillStyle = LINE; var by = yOf(D.base, lo, hi); for (x = 0; x < CW; x += 4) cg.fillRect(x, by, 2, 1);   // 시작 값 점선
-    if (kind === 'line') {
+    {
       var py = null;
       for (x = 0; x < CW; x++) {
         var y = yOf(s[Math.round(x / (CW - 1) * (s.length - 1))], lo, hi);
         cg.globalAlpha = 0.14; cg.fillStyle = col; cg.fillRect(x, y + 1, 1, CH - y - 1);
         cg.globalAlpha = 1; var a = py == null ? y : Math.min(py, y), b = py == null ? y : Math.max(py, y);
         cg.fillRect(x, a, 1, b - a + 1); cg.fillRect(x, a - 1, 1, 1); py = y;
-      }
-    } else {
-      var n = 35, per = Math.floor(s.length / n);
-      for (i = 0; i < n; i++) {
-        var seg = s.slice(i * per, Math.min(s.length, (i + 1) * per + 1)), o = seg[0], c = seg[seg.length - 1];
-        var h = Math.max.apply(null, seg), l = Math.min.apply(null, seg), cx = i * 5;
-        cg.fillStyle = c >= o ? UP : DOWN;
-        cg.fillRect(cx + 1, yOf(h, lo, hi), 1, Math.max(1, yOf(l, lo, hi) - yOf(h, lo, hi) + 1));
-        var t = yOf(Math.max(o, c), lo, hi), u = yOf(Math.min(o, c), lo, hi);
-        cg.fillRect(cx, t, 3, Math.max(1, u - t + 1));
       }
     }
     if (D.mark != null) { // 소문이 돈 때
@@ -316,15 +299,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     } else tip.hidden = true;
   }
   function press(sel, on) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (b) { b.setAttribute('aria-pressed', String(on(b))); }); }
-  function setKind(k) { kind = k; $('kLine').setAttribute('aria-pressed', String(k === 'line')); $('kCandle').setAttribute('aria-pressed', String(k === 'candle')); drawChart(); }
   function setRange(r) {
     range = r; press('.range button', function (b) { return b.getAttribute('data-r') === r; });
     var D = DATA[r], d = PRICE - D.base, p = d / D.base * 100, e = $('chg');
     e.innerHTML = (d >= 0 ? '+' : '') + won(d) + '원 (' + Math.abs(p).toFixed(1) + '%) <span class="t9 sub">' + D.lab + '</span>'; e.className = 't11 ' + (d >= 0 ? 'up' : 'down');
     drawChart();
   }
-  $('kLine').addEventListener('click', function () { setKind('line'); });
-  $('kCandle').addEventListener('click', function () { setKind('candle'); });
   Array.prototype.forEach.call(document.querySelectorAll('.range button'), function (b) { b.addEventListener('click', function () { setRange(b.getAttribute('data-r')); }); });
   function hover(ev) { var r = cv.getBoundingClientRect(); drawChart(Math.max(0, Math.min(CW - 1, Math.round((ev.clientX - r.left) / r.width * CW)))); }
   cv.addEventListener('pointerdown', hover); cv.addEventListener('pointermove', function (ev) { if (ev.buttons || ev.pointerType === 'mouse') hover(ev); });
@@ -373,8 +353,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   $('dOk').addEventListener('click', function () { $('done').hidden = true; $('order').hidden = true; });
 
   hold(); setRange('d'); icons();
-  // 주소 끝의 #candle, #buy, #done으로 그 상태에서 시작 (시안 확인용)
-  if (location.hash === '#candle') setKind('candle');
+  // 주소 끝의 #buy, #done으로 그 상태에서 시작 (시안 확인용)
   if (location.hash === '#buy' || location.hash === '#done') { openOrder('buy'); q = 3; order(); }
   if (location.hash === '#done') $('oGo').click();
 })();

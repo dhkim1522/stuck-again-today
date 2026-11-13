@@ -13,6 +13,7 @@
 
 import { MARKET } from '../data/market.ts';
 import { TIME } from '../data/time.ts';
+import { CHARACTERS } from '../data/characters.ts';
 import type { StockDef } from '../data/stocks.ts';
 import { Rng } from './rng.ts';
 import { priceLimits, roundToTick } from './ticks.ts';
@@ -104,8 +105,6 @@ export function cloneMarketState(s: MarketState): MarketState {
 export interface StockDay {
   /** 1분마다 체결가 (720칸, 08:01 ... 20:00 시점) */
   prices: Float64Array;
-  /** 속마음 가격 (검증용) */
-  latent: Float64Array;
   open: number;
   high: number;
   low: number;
@@ -177,7 +176,8 @@ function pumpDayStart(p: PumpState, def: StockDef, rng: Rng): void {
     range[0] + Math.floor(u * (range[1] - range[0] + 1));
 
   if (p.phase === 'idle') {
-    if (def.pumpable && r[0] < P.dailyChance[def.size]) {
+    const ch = CHARACTERS[def.character];
+    if (ch.pumpChance > 0 && r[0] < ch.pumpChance) {
       next('accumulate', days(P.accumulate.days, r[1]), lerp(P.accumulate.rise, r[2]));
     }
     return;
@@ -187,7 +187,7 @@ function pumpDayStart(p: PumpState, def: StockDef, rng: Rng): void {
     return;
   }
   if (p.dayInPhase < p.days) return;
-  if (p.phase === 'accumulate') next('pump', days(P.pump.days, r[1]), p.level + lerp(P.pump.rise[def.size], r[2]));
+  if (p.phase === 'accumulate') next('pump', days(P.pump.days, r[1]), p.level + lerp(CHARACTERS[def.character].pumpRise, r[2]));
   else if (p.phase === 'pump') next('dump', days(P.dump.days, r[1]), lerp(P.dump.to, r[2]));
   else if (p.phase === 'dump') next('fade', 0, 0);
 }
@@ -256,7 +256,6 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       goal: pumpDayGoal(s.pump),
       out: {
         prices: new Float64Array(MINUTES_PER_DAY),
-        latent: new Float64Array(MINUTES_PER_DAY),
         open: 0,
         high: -Infinity,
         low: Infinity,
@@ -283,6 +282,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
     }
     for (const p of per) {
       const { def, s, rng } = p;
+      const ch = CHARACTERS[def.character];
       const z1 = rng.normal();
       const z2 = rng.normal();
       const z3 = rng.normal();
@@ -290,8 +290,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       const u2 = rng.next();
 
       // 1겹. 기업 가치
-      const vsd = M.value.dailySd[def.size] * def.volatility;
-      const drift = Math.log(1 + def.growth) / 250 - (vsd * vsd) / 2;
+      const vsd = ch.valueSd;
+      const drift = Math.log(1 + ch.growth) / 250 - (vsd * vsd) / 2;
       s.value += drift * dt + vsd * Math.sqrt(dt) * z1;
       for (const pend of s.valuePending) {
         const use = Math.min(dt, pend.daysLeft);
@@ -304,7 +304,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
 
       // 2겹. 종목 분위기 (세력이 띄우고 던질 때는 더 크게 흔들림)
       const pumping = s.pump.phase === 'pump' || s.pump.phase === 'dump';
-      const msd = M.stockMood.sd[def.size] * def.volatility * (pumping ? M.pump.volBoost : 1);
+      const msd = ch.moodSd * (pumping ? M.pump.volBoost : 1);
       s.mood = ouStep(s.mood, M.stockMood.halfLife, msd, dt, z2);
 
       // 3겹. 선반영
@@ -335,7 +335,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       }
 
       // 잔물결 (분 단위)
-      const rsd = M.ripple.sd[def.size] * def.volatility;
+      const rsd = ch.rippleSd;
       if (idx >= 0) {
         const k = keep(M.ripple.halfLifeMinutes, 1);
         s.ripple = s.ripple * k + rsd * Math.sqrt(1 - k * k) * Math.sqrt(act / ACTIVITY_MEAN) * z3;
@@ -344,8 +344,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       if (idx < 0) continue; // 밤사이 걸음은 기록하지 않음
       const latent =
         s.value +
-        def.marketBeta * state.marketMood +
-        def.sectorBeta * state.sectorMood[def.sector]! +
+        ch.marketBeta * state.marketMood +
+        ch.sectorBeta * state.sectorMood[def.sector]! +
         s.mood +
         antic +
         pp.level +
@@ -353,7 +353,6 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       const raw = Math.exp(latent);
       const o = p.out;
       const price = Math.min(o.upper, Math.max(o.lower, roundToTick(raw)));
-      o.latent[idx] = raw;
       o.prices[idx] = price;
       if (idx === 0) o.open = price;
       if (price > o.high) o.high = price;
@@ -366,7 +365,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
         o.close = price;
         o.layers = {
           value: s.value,
-          mood: def.marketBeta * state.marketMood + def.sectorBeta * state.sectorMood[def.sector]! + s.mood,
+          mood: ch.marketBeta * state.marketMood + ch.sectorBeta * state.sectorMood[def.sector]! + s.mood,
           anticipation: antic,
           pump: pp.level,
         };

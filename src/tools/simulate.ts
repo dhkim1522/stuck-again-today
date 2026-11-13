@@ -6,7 +6,6 @@
 import { fileURLToPath } from 'node:url';
 import { STOCKS } from '../data/stocks.ts';
 import { fearGreedIndex, type ScheduledImpulse } from '../engine/market.ts';
-import { hashKey } from '../engine/rng.ts';
 import { World, type EventSource } from '../engine/world.ts';
 
 export interface DailyRow {
@@ -44,7 +43,7 @@ function runWorld(world: World<unknown, unknown>, n: number) {
     for (const s of world.stocks) {
       const x = day.stocks[s.id]!;
       daily[s.id]!.push({ d: day.date, o: x.open, h: x.high, l: x.low, c: x.close, rc: x.regularClose, base: x.base, up: x.hitUpper, dn: x.hitLower, pump: x.pumpPhase });
-      fingerprint = hashKey(fingerprint, ...Array.from(x.prices));
+      for (let i = 0; i < x.prices.length; i++) fingerprint = (Math.imul(fingerprint ^ x.prices[i]!, 0x01000193) + i) >>> 0;
     }
     mood.push({ d: day.date, v: fearGreedIndex(day.marketMood[day.marketMood.length - 1]!) });
   }
@@ -125,8 +124,11 @@ export function simulateReport(seed: string, days: number) {
     fingerprint2: b.fingerprint.toString(16),
     repeatSame: a.fingerprint === b.fingerprint,
     ms: Math.round(a.ms),
-    stocks: STOCKS.map((s) => ({ id: s.id, name: s.name, sector: s.sector, size: s.size, price: s.price, pumpable: s.pumpable, stats: stats(a.daily[s.id]!, s.price) })),
-    daily: a.daily,
+    stocks: STOCKS.map((s) => ({ id: s.id, name: s.name, sector: s.sector, character: s.character, note: s.note, price: s.price, stats: stats(a.daily[s.id]!, s.price) })),
+    // 종목별 하루치: [시가, 고가, 저가, 종가, 정규장 종가] 묶음과 세력 단계 글자(. 없음, a 모으기, p 띄우기, d 던지기, f 식기)
+    dates: a.daily[STOCKS[0]!.id]!.map((r) => r.d),
+    ohlc: Object.fromEntries(STOCKS.map((s) => [s.id, a.daily[s.id]!.map((r) => [r.o, r.h, r.l, r.c, r.rc])])),
+    pump: Object.fromEntries(STOCKS.map((s) => [s.id, a.daily[s.id]!.map((r) => ({ idle: '.', accumulate: 'a', pump: 'p', dump: 'd', fade: 'f' })[r.pump as 'idle'] ?? '.').join('')])),
     mood: a.mood,
     demo: { ...DEMO, withRumor: demoRows, without: a.daily[DEMO.stock]!.slice(0, demoDays).map((r) => ({ d: r.d, c: r.c })) },
     intraday,
@@ -140,10 +142,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const r = simulateReport(seed, days);
   console.log(`시드 "${seed}", 거래일 ${days}일 (${r.from} ~ ${r.to})`);
   console.log(`계산 시간 ${r.ms}ms. 재현: ${r.repeatSame ? '같음 ✓' : '다름 ✗'} (${r.fingerprint} / ${r.fingerprint2})\n`);
-  console.log('종목'.padEnd(10), '하루흔들림', '  전체', '  최고', '  최저', ' ±5%↑일', '상한', '하한', '세력');
+  console.log('종목'.padEnd(10), '성격'.padEnd(6), '하루흔들림', '  전체', '  최고', '  최저', ' ±5%↑일', '상한', '하한', '세력');
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`.padStart(7);
   for (const s of r.stocks) {
     const st = s.stats;
-    console.log(s.name.padEnd(8), pct(st.dailySd).padStart(9), pct(st.total), pct(st.max), pct(st.min), String(st.big5).padStart(6), String(st.upLimit).padStart(4), String(st.downLimit).padStart(4), String(st.pumpEpisodes).padStart(4));
+    console.log(s.name.padEnd(8), s.character.padEnd(9), pct(st.dailySd).padStart(9), pct(st.total), pct(st.max), pct(st.min), String(st.big5).padStart(6), String(st.upLimit).padStart(4), String(st.downLimit).padStart(4), String(st.pumpEpisodes).padStart(4));
   }
 }

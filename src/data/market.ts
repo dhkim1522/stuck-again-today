@@ -6,23 +6,17 @@ export const MARKET = {
   /** 하루 상·하한가 (정규장 종가 기준 ±30%) */
   priceLimit: 0.3,
 
-  /** 1겹. 기업 가치: 하루 흔들림 (회사 크기별) */
-  value: {
-    dailySd: { large: 0.006, mid: 0.009, small: 0.014 },
-  },
+  // 종목마다 다른 값(흔들림 크기, 시장·업종 민감도, 세력)은 종목 성격(characters.ts)에 있다.
 
   /** 2겹. 시장 심리 (공포와 탐욕). 모든 종목에 함께 걸린다 */
   marketMood: { halfLife: 15, sd: 0.03 },
   /** 2겹. 업종 분위기 */
   sectorMood: { halfLife: 8, sd: 0.025 },
-  /** 2겹. 종목 하나만의 분위기 (회사 크기별 흔들림) */
-  stockMood: {
-    halfLife: 4,
-    sd: { large: 0.02, mid: 0.03, small: 0.045 },
-  },
+  /** 2겹. 종목 하나만의 분위기가 되돌아오는 속도 */
+  stockMood: { halfLife: 4 },
 
   /** 하루 안의 잔물결 (몇십 분 단위로 오르내리는 출렁임) */
-  ripple: { halfLifeMinutes: 25, sd: { large: 0.003, mid: 0.005, small: 0.008 } },
+  ripple: { halfLifeMinutes: 25 },
 
   /** 밤사이(장 마감~다음 날 개장) 쌓이는 흔들림이 하루치의 몇 할인가. 주말·공휴일은 쉰 날마다 더 커진다 */
   overnight: { share: 0.22, perExtraDay: 0.25 },
@@ -36,13 +30,10 @@ export const MARKET = {
     after: 0.22,
   },
 
-  /** 4겹. 세력: 소형주(pumpable)를 조용히 모았다가 띄우고 던진다 */
+  /** 4겹. 세력: 작은 종목을 조용히 모았다가 띄우고 던진다. 붙는 확률과 띄우는 크기는 종목 성격에 있다 */
   pump: {
-    /** 하루에 세력이 붙을 확률 (평균 몇 거래일에 한 번인지의 역수). 회사가 클수록 드물다 */
-    dailyChance: { large: 0, mid: 1 / 120, small: 1 / 70 },
     accumulate: { days: [3, 7], rise: [0.03, 0.08] },
-    /** 띄우는 크기 (0.35 ≈ +42%, 1.0 ≈ +170%). 회사가 클수록 작다 */
-    pump: { days: [1, 3], rise: { large: [0, 0], mid: [0.18, 0.45], small: [0.35, 1.0] } },
+    pump: { days: [1, 3] },
     dump: { days: [1, 3], to: [-0.12, 0.0] },
     fade: { halfLife: 4 },
     /** 띄울 때·던질 때 흔들림 배수 */

@@ -1,26 +1,27 @@
-<title>주가 모델 첫 점검</title>
+<title>주가 모델 점검</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
-/* 레이아웃: 증권 앱처럼 어두운 한 줄 기둥. 위에서 요약 → 시장 분위기 → 종목별 차트 → 실험 두 가지 */
+/* 레이아웃: 증권 앱처럼 어두운 한 줄 기둥. 요약 → 성격 → 고른 종목 차트 → 업종별 100개 → 시장 분위기 → 실험 */
 :root {
   color-scheme: dark;
   --bg: #0f1217;
   --panel: #171b22;
+  --panel-hi: #1f2530;
   --line: #262c36;
   --fg: #e8ebf0;
   --muted: #8d95a3;
   --up: #f04452;      /* 상승 = 빨강 (국장 관례) */
   --down: #4b8bff;    /* 하락 = 파랑 */
-  --lamp: #f2b84b;    /* 게임 속 스탠드 불빛. 강조와 소문 표시 */
-  --violet: #a58cff;
+  --lamp: #f2b84b;    /* 게임 속 스탠드 불빛. 강조와 세력·소문 표시 */
+  --ok: #49c98a;
   --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
-.wrap { max-width: 760px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
 h1 { font-size: 28px; line-height: 1.25; margin: 0; text-wrap: balance; }
 h2 { font-size: 20px; margin: 0; text-wrap: balance; }
 h3 { font-size: 16px; margin: 0; }
@@ -33,32 +34,59 @@ section { display: grid; gap: 14px; min-width: 0; }
 .seedbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .seedbar button { font: inherit; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .seedbar button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
-.seedbar button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 
 .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
 .facts b { font-weight: 500; }
-.ok { color: #49c98a; }
+.ok { color: var(--ok); }
 .bad { color: var(--up); }
 
 .ask { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; }
 .ask ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 
-.chartbox { position: relative; min-width: 0; }
-.chart { height: 220px; }
-.chart.tall { height: 260px; }
-.readout { font-size: 12px; color: var(--muted); min-height: 1.6em; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 성격 카드: 얌전한 순서로 */
+.chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.char { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
+.char .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.char .top b { font-size: 15px; }
+.char .top span { font-size: 12px; color: var(--muted); }
+.char p { font-size: 13px; color: var(--muted); }
+.meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--lamp); border-radius: 3px; }
+.char .figs { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+.char .figs b { color: var(--fg); font-weight: 500; font-family: var(--font-num); }
 
-.stock { display: grid; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line); }
-.stockhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+/* 고른 종목 */
+.detail { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.stockhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
 .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
 .chips span b { color: var(--fg); font-weight: 500; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .chips .up b { color: var(--up); }
 .chips .down b { color: var(--down); }
 
+.chartbox { position: relative; min-width: 0; }
+.chart { height: 220px; }
+.chart.tall { height: 280px; }
+.readout { font-size: 12px; color: var(--muted); min-height: 1.6em; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
 .legend i.line { height: 3px; border-radius: 2px; vertical-align: 3px; width: 16px; }
+
+/* 업종별 작은 차트 */
+.sector { display: grid; gap: 8px; }
+.sector h3 { font-size: 15px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tile { font: inherit; color: inherit; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; cursor: pointer; min-width: 0; }
+.tile:hover { background: var(--panel-hi); }
+.tile[aria-pressed="true"] { border-color: var(--lamp); }
+.tile .nm { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .row { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); }
+.tile .row b { font-family: var(--font-num); font-weight: 500; }
+.tile canvas { width: 100%; height: 34px; display: block; }
+.up-t { color: var(--up); }
+.down-t { color: var(--down); }
 
 .layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
@@ -68,52 +96,68 @@ section { display: grid; gap: 14px; min-width: 0; }
 details { font-size: 14px; color: var(--muted); }
 summary { cursor: pointer; color: var(--fg); }
 .tablewrap { overflow-x: auto; }
-table { border-collapse: collapse; font-size: 13px; min-width: 520px; width: 100%; }
-th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; font-family: var(--font-num); }
-th:first-child, td:first-child { text-align: left; font-family: var(--font-body); }
+table { border-collapse: collapse; font-size: 13px; min-width: 760px; width: 100%; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; font-family: var(--font-num); white-space: nowrap; }
+td.t, th.t { text-align: left; font-family: var(--font-body); }
+td.note { white-space: normal; min-width: 200px; color: var(--muted); }
 th { color: var(--muted); font-weight: 500; font-family: var(--font-body); }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 
 <div class="wrap">
   <header style="display:grid;gap:12px">
-    <div class="eyebrow">오늘도 물렸다 · 엔진 점검 1</div>
-    <h1>주가 모델 첫 점검</h1>
-    <p class="muted">이벤트(뉴스)는 아직 넣지 않았습니다. 시장 분위기, 업종 분위기, 세력, 일상 잡음만으로 1년(거래일 250일)을 돌린 결과입니다. 종목 5개와 이름은 임시입니다.</p>
+    <div class="eyebrow">오늘도 물렸다 · 엔진 점검 2</div>
+    <h1>종목 100개와 성격</h1>
+    <p class="muted">업종 10개에 10개씩, 가상 회사 100개 초안입니다. 종목의 움직임은 랜덤으로 정하지 않고, 종목마다 고른 "성격"을 따릅니다. 이벤트(뉴스)는 아직 넣지 않았습니다.</p>
   </header>
 
   <section>
     <h2>어떤 세계를 볼까요</h2>
-    <p class="muted">시드는 세계의 씨앗입니다. 같은 시드면 누가 언제 돌려도 같은 주가가 나옵니다. 세 세계를 골라 볼 수 있습니다.</p>
-    <div class="seedbar" id="seedbar" role="group" aria-label="시드 고르기"></div>
+    <p class="muted">같은 시드면 누가 언제 돌려도 같은 주가가 나옵니다. 세계를 바꾸면 운(오르내림의 순서)은 달라지지만 종목의 성격은 그대로입니다.</p>
+    <div class="seedbar" id="seedbar" role="group" aria-label="세계 고르기"></div>
     <div class="facts" id="facts"></div>
   </section>
 
   <section class="ask">
     <h3>봐 주실 것</h3>
     <ol>
-      <li>주가 움직임이 그럴듯한가요? 너무 얌전하거나 너무 요동치지 않나요?</li>
-      <li>세력(노란 띠)이 붙은 소형주의 급등과 급락이 재미있어 보이나요?</li>
-      <li>아래 "선반영 실험"처럼 소문에 오르고 발표에 빠지는 흐름이 이해되나요?</li>
+      <li>성격 7가지의 차이가 마음에 드나요? 빠지거나 더 필요한 성격이 있나요?</li>
+      <li>회사 이름과 한 줄 설명 중 바꾸고 싶은 것이 있나요? (맨 아래 표에 100개 전부 있습니다)</li>
+      <li>업종마다 얌전한 종목과 요동치는 종목이 섞인 비율이 적당한가요?</li>
     </ol>
   </section>
 
   <section>
-    <h2>시장 분위기</h2>
-    <p class="muted">공포·탐욕 지수(0~100). 50이 보통, 높으면 다들 들떠 있고 낮으면 겁먹은 상태입니다. 모든 종목이 이 분위기를 함께 탑니다.</p>
-    <div class="chartbox"><div class="readout" id="mood-readout"></div><div class="chart" id="mood-chart" role="img" aria-label="공포·탐욕 지수 1년 그래프"></div></div>
+    <h2>성격 7가지</h2>
+    <p class="muted">얌전한 순서입니다. 막대는 하루에 평균 몇 % 움직였는지(이 세계에서 실제로 잰 값)입니다.</p>
+    <div class="chars" id="chars"></div>
   </section>
 
-  <section id="stocks">
-    <h2>종목별 1년</h2>
-    <p class="muted">하루 한 칸(봉). 빨강은 그날 오른 날, 파랑은 내린 날. 뒤에 깔린 띠는 세력이 움직인 기간입니다. 차트 위에 손가락이나 마우스를 올리면 그날 가격이 위에 나옵니다.</p>
-    <div class="legend">
-      <span><i style="background:rgba(242,184,75,.16)"></i>세력이 조용히 모으는 중</span>
-      <span><i style="background:rgba(242,184,75,.42)"></i>띄우는 중</span>
-      <span><i style="background:rgba(165,140,255,.35)"></i>던지는 중</span>
-      <span><i style="background:rgba(141,149,163,.16)"></i>식는 중</span>
+  <section id="detail-section">
+    <h2>종목 자세히 보기</h2>
+    <p class="muted">아래 업종별 작은 차트를 누르면 여기에 1년 일봉이 나옵니다. 빨강은 오른 날, 파랑은 내린 날, 뒤에 깔린 띠는 세력이 움직인 기간입니다.</p>
+    <div class="detail">
+      <div id="detail-head" style="display:grid;gap:6px"></div>
+      <div class="legend">
+        <span><i style="background:rgba(242,184,75,.16)"></i>세력이 조용히 모으는 중</span>
+        <span><i style="background:rgba(242,184,75,.42)"></i>띄우는 중</span>
+        <span><i style="background:rgba(165,140,255,.35)"></i>던지는 중</span>
+        <span><i style="background:rgba(141,149,163,.16)"></i>식는 중</span>
+      </div>
+      <div class="chartbox"><div class="readout" id="detail-readout"></div><div class="chart tall" id="detail-chart" role="img" aria-label="고른 종목의 1년 일봉"></div></div>
     </div>
-    <div id="stock-list" style="display:grid;gap:28px"></div>
+  </section>
+
+  <section>
+    <h2>업종별 100개</h2>
+    <p class="muted">작은 차트는 1년 동안의 종가입니다. 모두 같은 눈금이라 납작할수록 얌전한 종목입니다. 점선은 시작가, 노란 바탕은 세력이 띄우고 던진 기간, 오른쪽 숫자는 1년 뒤 수익률입니다.</p>
+    <div id="sectors" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section>
+    <h2>시장 분위기</h2>
+    <p class="muted">공포·탐욕 지수(0~100). 50이 보통, 높으면 다들 들떠 있고 낮으면 겁먹은 상태입니다. 모든 종목이 이 분위기를 함께 탑니다(방어주는 덜, 성장주는 더).</p>
+    <div class="chartbox"><div class="readout" id="mood-readout"></div><div class="chart" id="mood-chart" role="img" aria-label="공포·탐욕 지수 1년 그래프"></div></div>
   </section>
 
   <section>
@@ -124,13 +168,13 @@ th { color: var(--muted); font-weight: 500; font-family: var(--font-body); }
       <span><i class="line" style="background:var(--muted)"></i>소문이 없었을 때</span>
       <span><i class="line" style="background:var(--lamp)"></i>소문을 넣었을 때</span>
     </div>
-    <div class="chartbox"><div class="readout" id="demo-readout"></div><div class="chart tall" id="demo-chart" role="img" aria-label="소문 유무에 따른 별빛엔터 가격 비교"></div></div>
+    <div class="chartbox"><div class="readout" id="demo-readout"></div><div class="chart tall" id="demo-chart" role="img" aria-label="소문 유무에 따른 가격 비교"></div></div>
   </section>
 
   <section>
     <div class="eyebrow">하루 안</div>
     <h2>1분마다 움직이는 하루</h2>
-    <p class="muted">게임에서는 1분마다 가격이 바뀝니다(08:00~20:00). 띠는 장 구분이고, 빨간·파란 점선은 그날의 상한가·하한가입니다.</p>
+    <p class="muted">게임에서는 1분마다 가격이 바뀝니다(08:00~20:00). 띠는 장 구분이고, 빨간·파란 실선은 그날의 상한가·하한가입니다.</p>
     <div class="legend">
       <span><i style="background:rgba(141,149,163,.10)"></i>프리장 08:00~09:00</span>
       <span><i style="background:rgba(232,235,240,.03);border:1px solid var(--line)"></i>정규장 09:00~15:30</span>
@@ -145,14 +189,15 @@ th { color: var(--muted); font-weight: 500; font-family: var(--font-body); }
       <div class="layer"><b>1. 기업 가치</b><span>회사의 진짜 몸값. 천천히 움직이고, 나중에 이벤트가 실제 영향을 줍니다.</span></div>
       <div class="layer"><b>2. 시장·업종 심리</b><span>공포와 탐욕. 크게 쏠렸다가 며칠~몇 주에 걸쳐 제자리로 돌아옵니다.</span></div>
       <div class="layer"><b>3. 선반영</b><span>소문이 돌면 미리 오르고, 공식 발표 때 빠집니다.</span></div>
-      <div class="layer"><b>4. 세력</b><span>뉴스와 상관없이 소형주를 모았다가 띄우고 던집니다.</span></div>
+      <div class="layer"><b>4. 세력</b><span>뉴스와 상관없이 작은 종목을 모았다가 띄우고 던집니다.</span></div>
     </div>
-    <p class="muted">여기에 몇십 분 단위의 잔물결이 더해집니다. 하루 ±30%를 넘을 수 없고, 넘치는 힘은 다음 날로 이어져 연속 상한가가 나오기도 합니다. 플레이어의 매매는 주가를 바꾸지 않습니다.</p>
+    <p class="muted">여기에 몇십 분 단위의 잔물결이 더해집니다. 성격이 각 겹의 크기를 정합니다. 하루 ±30%를 넘을 수 없고, 넘치는 힘은 다음 날로 이어져 연속 상한가가 나오기도 합니다. 플레이어의 매매는 주가를 바꾸지 않습니다.</p>
   </section>
 
   <section>
-    <details>
-      <summary>숫자로 보기 (표)</summary>
+    <h2>100개 전체 표</h2>
+    <details open>
+      <summary>표 접기·펴기</summary>
       <div class="tablewrap" style="margin-top:10px"><table id="stat-table"></table></div>
     </details>
   </section>
@@ -166,9 +211,11 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 const C = { bg: css('--bg'), panel: css('--panel'), line: css('--line'), fg: css('--fg'), muted: css('--muted'), up: css('--up'), down: css('--down'), lamp: css('--lamp') };
 const won = (n) => Math.round(n).toLocaleString('ko-KR');
 const pct = (x, sign = true) => (sign && x > 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
-const SECTOR = { semi: '반도체·AI', defense: '방산', oil: '정유', bio: '제약·바이오', platform: '플랫폼', ent: '엔터', travel: '항공·여행', battery: '2차전지·자동차', finance: '금융', consumer: '식품·유통' };
-const SIZE = { large: '대형주', mid: '중형주', small: '소형주' };
-const PUMP_COLOR = { accumulate: 'rgba(242,184,75,.16)', pump: 'rgba(242,184,75,.42)', dump: 'rgba(165,140,255,.35)', fade: 'rgba(141,149,163,.16)' };
+const SECTOR = Object.fromEntries(DATA.sectors.map((s) => [s.id, s.name]));
+const CH = DATA.characters;
+const CH_ORDER = ['defensive', 'bluechip', 'cyclical', 'growth', 'theme', 'dream', 'penny'];
+const PUMP_COLOR = { a: 'rgba(242,184,75,.16)', p: 'rgba(242,184,75,.42)', d: 'rgba(165,140,255,.35)', f: 'rgba(141,149,163,.16)' };
+const PUMP_TEXT = { a: ' · 세력 모으는 중', p: ' · 세력 띄우는 중', d: ' · 세력 던지는 중', f: ' · 식는 중', '.': '' };
 
 // 날짜 눈금: 해가 바뀌면 "2028년", 달이 바뀌면 "3월", 그 밖에는 "15일". 1분 차트는 "09:30"
 function parts(t) {
@@ -176,24 +223,22 @@ function parts(t) {
   if (typeof t === 'string') { const [y, m, d] = t.split('-').map(Number); return { y, m, d }; }
   return { y: t.year, m: t.month, d: t.day };
 }
+const two = (n) => String(n).padStart(2, '0');
 function tickMark(t, type) {
   const p = parts(t);
   if (type === 0) return `${p.y}년`;
   if (type === 1) return `${p.m}월`;
   if (type === 2) return `${p.d}일`;
-  return `${String(p.hh).padStart(2, '0')}:${String(p.mm).padStart(2, '0')}`;
+  return `${two(p.hh)}:${two(p.mm)}`;
 }
-const key = (t) => { if (typeof t === 'string') return t; const p = parts(t); return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`; };
-function fmtTime(t) {
-  const p = parts(t);
-  return p.hh !== undefined ? `${String(p.hh).padStart(2, '0')}:${String(p.mm).padStart(2, '0')}` : `${p.y}.${p.m}.${p.d}`;
-}
+const key = (t) => { if (typeof t === 'string') return t; const p = parts(t); return `${p.y}-${two(p.m)}-${two(p.d)}`; };
+function fmtTime(t) { const p = parts(t); return p.hh !== undefined ? `${two(p.hh)}:${two(p.mm)}` : `${p.y}.${p.m}.${p.d}`; }
 
 let charts = [];
 function makeChart(el, extra = {}) {
   const chart = LW.createChart(el, {
     autoSize: true,
-    layout: { background: { type: 'solid', color: C.bg }, textColor: C.muted, fontFamily: css('--font-num'), fontSize: 11 },
+    layout: { background: { type: 'solid', color: 'rgba(0,0,0,0)' }, textColor: C.muted, fontFamily: css('--font-num'), fontSize: 11 },
     grid: { vertLines: { visible: false }, horzLines: { color: C.line } },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
@@ -213,16 +258,106 @@ function bandSeries(chart) {
   return s;
 }
 
+let R = null;
+let selected = 'hanbit-semi';
+let detailChart = null;
+
+function drawSpark(canvas, id) {
+  const rows = R.ohlc[id], pump = R.pump[id], start = R.stocks.find((s) => s.id === id).price;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 130, h = canvas.clientHeight || 34;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  // 모든 작은 차트가 같은 눈금(시작가 대비 -50% ~ +150%, 로그)을 써서 얌전한 종목은 납작하고 요동치는 종목은 크게 보인다
+  const closes = rows.map((r) => r[4]);
+  const LO = Math.log(0.5), HI = Math.log(2.5);
+  const x = (i) => (i / (closes.length - 1)) * (w - 2) + 1;
+  const y = (v) => { const r = Math.min(HI, Math.max(LO, Math.log(v / start))); return h - 2 - ((r - LO) / (HI - LO)) * (h - 4); };
+  g.fillStyle = 'rgba(242,184,75,.18)';
+  for (let i = 0; i < pump.length; i++) if (pump[i] === 'p' || pump[i] === 'd') g.fillRect(x(i) - (w / closes.length) / 2, 0, w / closes.length + 0.5, h);
+  g.strokeStyle = C.line; g.setLineDash([2, 3]); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, y(start)); g.lineTo(w, y(start)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = closes.at(-1) >= start ? C.up : C.down; g.lineWidth = 1.5; g.lineJoin = 'round';
+  g.beginPath(); closes.forEach((c, i) => (i ? g.lineTo(x(i), y(c)) : g.moveTo(x(i), y(c)))); g.stroke();
+}
+
+function renderDetail() {
+  const st = R.stocks.find((s) => s.id === selected);
+  const S = st.stats, ch = CH[st.character];
+  document.querySelectorAll('.tile').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.id === selected)));
+  document.getElementById('detail-head').innerHTML = `
+    <div class="stockhead"><h3>${st.name}</h3><span class="tag">${SECTOR[st.sector]}</span><span class="tag">${ch.name}</span><span class="muted" style="font-size:13px">${st.note}</span></div>
+    <div class="chips">
+      <span>시작 <b>${won(st.price)}원</b></span>
+      <span class="${S.total >= 0 ? 'up' : 'down'}">1년 뒤 <b>${pct(S.total)}</b></span>
+      <span class="up">최고 <b>${pct(S.max)}</b></span>
+      <span class="down">최저 <b>${pct(S.min)}</b></span>
+      <span>하루 평균 흔들림 <b>±${(S.dailySd * 100).toFixed(1)}%</b></span>
+      <span>상한가 <b>${S.upLimit}번</b> · 하한가 <b>${S.downLimit}번</b></span>
+      <span>세력 <b>${S.pumpEpisodes}번</b></span>
+    </div>`;
+  if (detailChart) { detailChart.remove(); charts = charts.filter((c) => c !== detailChart); }
+  const chart = (detailChart = makeChart(document.getElementById('detail-chart')));
+  const rows = R.ohlc[selected], pump = R.pump[selected];
+  bandSeries(chart).setData(rows.map((_, i) => ({ time: R.dates[i], value: PUMP_COLOR[pump[i]] ? 1 : 0, color: PUMP_COLOR[pump[i]] || 'rgba(0,0,0,0)' })));
+  const candle = chart.addCandlestickSeries({ upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down, priceLineVisible: false, lastValueVisible: true });
+  candle.setData(rows.map((r, i) => ({ time: R.dates[i], open: r[0], high: r[1], low: r[2], close: r[3] })));
+  chart.timeScale().fitContent();
+  const ro = document.getElementById('detail-readout');
+  const idx = new Map(R.dates.map((d, i) => [d, i]));
+  const show = (i) => { const r = rows[i], base = i ? rows[i - 1][4] : st.price; ro.textContent = `${R.dates[i]}  시 ${won(r[0])}  고 ${won(r[1])}  저 ${won(r[2])}  종 ${won(r[3])}  ${pct(r[4] / base - 1)}${PUMP_TEXT[pump[i]] || ''}`; };
+  show(rows.length - 1);
+  chart.subscribeCrosshairMove((p) => show(p.time && idx.has(key(p.time)) ? idx.get(key(p.time)) : rows.length - 1));
+}
+
 function render(seed) {
   charts.forEach((c) => c.remove());
-  charts = [];
-  const R = DATA.find((r) => r.seed === seed);
+  charts = []; detailChart = null;
+  R = DATA.worlds.find((r) => r.seed === seed);
   document.querySelectorAll('#seedbar button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.seed === seed)));
 
   document.getElementById('facts').innerHTML = `
-    <span>기간 <b class="num">${R.from} ~ ${R.to}</b></span>
-    <span>계산 시간 <b class="num">${(R.ms / 1000).toFixed(1)}초</b> (1년치, 1분 단위)</span>
-    <span>같은 시드로 두 번 돌리기: <b class="${R.repeatSame ? 'ok' : 'bad'}">${R.repeatSame ? '1분 단위까지 완전히 같음' : '다름'}</b></span>`;
+    <span>기간 <b class="num">${R.from} ~ ${R.to}</b> (거래일 ${R.days}일)</span>    <span>같은 시드로 두 번 돌리기: <b class="${R.repeatSame ? 'ok' : 'bad'}">${R.repeatSame ? '1분 단위까지 완전히 같음' : '다름'}</b></span>`;
+
+  // 성격 카드
+  const byCh = {};
+  for (const s of R.stocks) (byCh[s.character] ??= []).push(s);
+  const maxSd = Math.max(...CH_ORDER.map((c) => byCh[c].reduce((a, s) => a + s.stats.dailySd, 0) / byCh[c].length));
+  document.getElementById('chars').innerHTML = CH_ORDER.map((c) => {
+    const list = byCh[c], sd = list.reduce((a, s) => a + s.stats.dailySd, 0) / list.length;
+    const pumps = list.reduce((a, s) => a + s.stats.pumpEpisodes, 0) / list.length;
+    const ups = list.reduce((a, s) => a + s.stats.upLimit, 0) / list.length;
+    return `<div class="char"><div class="top"><b>${CH[c].name}</b><span>${list.length}종목</span></div>
+      <p>${CH[c].blurb}</p>
+      <div class="meter" role="img" aria-label="하루 평균 흔들림 ${(sd * 100).toFixed(1)}%"><i style="width:${(sd / maxSd) * 100}%"></i></div>
+      <div class="figs"><span>하루 <b>±${(sd * 100).toFixed(1)}%</b></span><span>세력 1년 <b>${pumps.toFixed(1)}번</b></span><span>상한가 1년 <b>${ups.toFixed(1)}번</b></span></div></div>`;
+  }).join('');
+
+  // 업종별 작은 차트
+  const secWrap = document.getElementById('sectors');
+  secWrap.innerHTML = '';
+  for (const sec of DATA.sectors) {
+    const list = R.stocks.filter((s) => s.sector === sec.id).sort((a, b) => CH_ORDER.indexOf(a.character) - CH_ORDER.indexOf(b.character));
+    const box = document.createElement('div');
+    box.className = 'sector';
+    box.innerHTML = `<h3>${sec.name}</h3><div class="tiles">${list.map((s) => `
+      <button type="button" class="tile" id="tile-${s.id}" data-id="${s.id}" aria-pressed="false" aria-label="${s.name} 자세히 보기">
+        <span class="nm">${s.name}</span>
+        <canvas aria-hidden="true"></canvas>
+        <span class="row"><span>${CH[s.character].name}</span><b class="${s.stats.total >= 0 ? 'up-t' : 'down-t'}">${pct(s.stats.total)}</b></span>
+      </button>`).join('')}</div>`;
+    secWrap.appendChild(box);
+  }
+  document.querySelectorAll('.tile').forEach((t) => {
+    drawSpark(t.querySelector('canvas'), t.dataset.id);
+    t.addEventListener('click', () => {
+      selected = t.dataset.id;
+      renderDetail();
+      document.getElementById('detail-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  renderDetail();
 
   // 시장 분위기
   {
@@ -236,52 +371,9 @@ function render(seed) {
     const ro = document.getElementById('mood-readout');
     const label = (v) => (v >= 70 ? '탐욕' : v >= 55 ? '들뜸' : v > 45 ? '보통' : v > 30 ? '불안' : '공포');
     const last = R.mood.at(-1);
-    ro.textContent = `${last.d}  지수 ${last.v} (${label(last.v)})`;
-    chart.subscribeCrosshairMove((p) => {
-      const v = p.time && p.seriesData.get(s);
-      ro.textContent = v ? `${key(p.time)}  지수 ${v.value} (${label(v.value)})` : `${last.d}  지수 ${last.v} (${label(last.v)})`;
-    });
-  }
-
-  // 종목별
-  const list = document.getElementById('stock-list');
-  list.innerHTML = '';
-  for (const st of R.stocks) {
-    const rows = R.daily[st.id];
-    const S = st.stats;
-    const box = document.createElement('div');
-    box.className = 'stock';
-    box.innerHTML = `
-      <div class="stockhead"><h3>${st.name}</h3><span class="tag">${SECTOR[st.sector]}</span><span class="tag">${SIZE[st.size]}</span>${st.pumpable ? '<span class="tag">세력 붙을 수 있음</span>' : ''}</div>
-      <div class="chips">
-        <span>시작 <b>${won(st.price)}원</b></span>
-        <span class="${S.total >= 0 ? 'up' : 'down'}">1년 뒤 <b>${pct(S.total)}</b></span>
-        <span class="up">최고 <b>${pct(S.max)}</b></span>
-        <span class="down">최저 <b>${pct(S.min)}</b></span>
-        <span>하루 평균 흔들림 <b>±${(S.dailySd * 100).toFixed(1)}%</b></span>
-        <span>상한가 <b>${S.upLimit}번</b> · 하한가 <b>${S.downLimit}번</b></span>
-        <span>세력 <b>${S.pumpEpisodes}번</b></span>
-      </div>
-      <div class="chartbox"><div class="readout"></div><div class="chart tall" role="img" aria-label="${st.name} 1년 일봉"></div></div>`;
-    list.appendChild(box);
-    const chart = makeChart(box.querySelector('.chart'));
-    const bands = bandSeries(chart);
-    bands.setData(rows.map((r) => ({ time: r.d, value: PUMP_COLOR[r.pump] ? 1 : 0, color: PUMP_COLOR[r.pump] || 'rgba(0,0,0,0)' })));
-    const candle = chart.addCandlestickSeries({ upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down, priceLineVisible: false, lastValueVisible: true });
-    candle.setData(rows.map((r) => ({ time: r.d, open: r.o, high: r.h, low: r.l, close: r.c })));
-    const marks = [];
-    for (const r of rows) {
-      if (r.up) marks.push({ time: r.d, position: 'aboveBar', color: C.up, shape: 'arrowDown', text: '상한' });
-      else if (r.dn) marks.push({ time: r.d, position: 'belowBar', color: C.down, shape: 'arrowUp', text: '하한' });
-    }
-    candle.setMarkers(marks);
-    chart.timeScale().fitContent();
-    const ro = box.querySelector('.readout');
-    const byDate = new Map(rows.map((r) => [r.d, r]));
-    const PH = { accumulate: ' · 세력 모으는 중', pump: ' · 세력 띄우는 중', dump: ' · 세력 던지는 중', fade: ' · 식는 중', idle: '' };
-    const show = (r) => { ro.textContent = `${r.d}  시 ${won(r.o)}  고 ${won(r.h)}  저 ${won(r.l)}  종 ${won(r.c)}  ${pct(r.rc / r.base - 1)}${PH[r.pump] || ''}`; };
-    show(rows.at(-1));
-    chart.subscribeCrosshairMove((p) => show((p.time && byDate.get(key(p.time))) || rows.at(-1)));
+    const show = (d, v) => { ro.textContent = `${d}  지수 ${v} (${label(v)})`; };
+    show(last.d, last.v);
+    chart.subscribeCrosshairMove((p) => { const v = p.time && p.seriesData.get(s); v ? show(key(p.time), v.value) : show(last.d, last.v); });
   }
 
   // 선반영 실험
@@ -321,28 +413,28 @@ function render(seed) {
     const [y, m, d] = it.date.split('-').map(Number);
     const t0 = Date.UTC(y, m - 1, d) / 1000;
     const tm = (i) => t0 + (8 * 60 + i + 1) * 60;
-    const bands = bandSeries(chart);
-    bands.setData(it.prices.map((_, i) => { const min = 8 * 60 + i; const reg = min >= 540 && min < 930; return { time: tm(i), value: 1, color: reg ? 'rgba(232,235,240,.03)' : 'rgba(141,149,163,.10)' }; }));
+    bandSeries(chart).setData(it.prices.map((_, i) => { const min = 8 * 60 + i; const reg = min >= 540 && min < 930; return { time: tm(i), value: 1, color: reg ? 'rgba(232,235,240,.03)' : 'rgba(141,149,163,.10)' }; }));
     const line = chart.addLineSeries({ color: close >= it.base ? C.up : C.down, lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
     line.setData(it.prices.map((p, i) => ({ time: tm(i), value: p })));
     line.createPriceLine({ price: it.base, color: C.muted, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '전날 종가' });
     const hi = Math.max(...it.prices), lo = Math.min(...it.prices);
-    if (hi >= it.base * 1.15) line.createPriceLine({ price: it.upper, color: C.up, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '상한가' });
-    if (lo <= it.base * 0.85) line.createPriceLine({ price: it.lower, color: C.down, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '하한가' });
+    if (hi >= it.base * 1.15) line.createPriceLine({ price: it.upper, color: C.up, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '상한가' });
+    if (lo <= it.base * 0.85) line.createPriceLine({ price: it.lower, color: C.down, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '하한가' });
     chart.timeScale().fitContent();
     const ro = box.querySelector('.readout');
-    const hm = (i) => { const mm = 8 * 60 + i + 1; return String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0'); };
-    const show = (i) => { ro.textContent = `${hm(i)}  ${won(it.prices[i])}원  전날 대비 ${pct(it.prices[i] / it.base - 1)}`; };
+    const hm = (i) => { const mm = 8 * 60 + i + 1; return `${two(Math.floor(mm / 60))}:${two(mm % 60)}`; };
+    const show = (i) => { i = Math.max(0, Math.min(it.prices.length - 1, i)); ro.textContent = `${hm(i)}  ${won(it.prices[i])}원  전날 대비 ${pct(it.prices[i] / it.base - 1)}`; };
     show(it.prices.length - 1);
     chart.subscribeCrosshairMove((p) => show(p.time ? Math.round((p.time - t0) / 60 - 8 * 60 - 1) : it.prices.length - 1));
   }
 
   // 표
-  document.getElementById('stat-table').innerHTML = `<thead><tr><th>종목</th><th>시작가</th><th>1년 뒤</th><th>최고</th><th>최저</th><th>하루 흔들림</th><th>±5% 넘은 날</th><th>상한가</th><th>하한가</th><th>세력</th></tr></thead><tbody>${R.stocks.map((s) => `<tr><td>${s.name}</td><td>${won(s.price)}</td><td>${pct(s.stats.total)}</td><td>${pct(s.stats.max)}</td><td>${pct(s.stats.min)}</td><td>±${(s.stats.dailySd * 100).toFixed(1)}%</td><td>${s.stats.big5}일</td><td>${s.stats.upLimit}</td><td>${s.stats.downLimit}</td><td>${s.stats.pumpEpisodes}번</td></tr>`).join('')}</tbody>`;
+  const sorted = [...R.stocks].sort((a, b) => DATA.sectors.findIndex((s) => s.id === a.sector) - DATA.sectors.findIndex((s) => s.id === b.sector) || CH_ORDER.indexOf(a.character) - CH_ORDER.indexOf(b.character));
+  document.getElementById('stat-table').innerHTML = `<thead><tr><th class="t">종목</th><th class="t">업종</th><th class="t">성격</th><th class="t">한 줄 설명</th><th>시작가</th><th>1년 뒤</th><th>하루 흔들림</th><th>세력</th><th>상한가</th></tr></thead><tbody>${sorted.map((s) => `<tr><td class="t">${s.name}</td><td class="t">${SECTOR[s.sector]}</td><td class="t">${CH[s.character].name}</td><td class="t note">${s.note}</td><td>${won(s.price)}</td><td class="${s.stats.total >= 0 ? 'up-t' : 'down-t'}">${pct(s.stats.total)}</td><td>±${(s.stats.dailySd * 100).toFixed(1)}%</td><td>${s.stats.pumpEpisodes}번</td><td>${s.stats.upLimit}번</td></tr>`).join('')}</tbody>`;
 }
 
 const bar = document.getElementById('seedbar');
-for (const r of DATA) {
+for (const r of DATA.worlds) {
   const b = document.createElement('button');
   b.type = 'button';
   b.id = 'seed-' + r.seed;
@@ -351,5 +443,5 @@ for (const r of DATA) {
   b.addEventListener('click', () => render(r.seed));
   bar.appendChild(b);
 }
-render(DATA[0].seed);
+render(DATA.worlds[0].seed);
 </script>

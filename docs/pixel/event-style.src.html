@@ -1,0 +1,196 @@
+<title>오늘도 물렸다 이벤트 그림체 비교</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap">
+<style>
+/*__FONTS__*/
+/* 배치: 폰 화면 하나(비 오는 밤 장면 위에 이벤트 모달)와, 그 아래 이벤트 그림의 그림체(도트/수채화)를 바꾸는 막대. */
+[hidden] { display: none !important; }
+#wc { position: absolute; inset: 0; background: #fbf8f1; }
+#wc .paper { mix-blend-mode: multiply; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.up { color: var(--up); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+
+/* 이벤트 모달 */
+.modal { position: absolute; left: 16px; right: 16px; top: 112px; background: var(--sheet); display: flex; flex-direction: column; }
+.cut { width: 358px; height: 240px; position: relative; background: #0d0b1a; }
+.cut canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
+.cut .pix { image-rendering: pixelated; image-rendering: crisp-edges; }
+.body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.meta { display: flex; align-items: center; gap: 10px; }
+.tag { background: var(--sun); color: #151228; padding: 3px 10px 5px; }
+.tag.official { background: var(--ink); }
+.title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.txt { margin: 0; line-height: 28px; word-break: keep-all; }
+.rel { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+.rel .nm { flex: 1; display: flex; flex-direction: column; }
+.down { color: var(--down); }
+.logo { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.btns { display: flex; gap: 8px; }
+.btn { flex: 1; height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); }
+.btn.main { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.btn:active { box-shadow: none; padding-bottom: 0; }
+
+/* 비교 막대 (게임 화면이 아니라 시안을 보는 도구) */
+#cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp span { margin-right: 6px; }
+#cmp button { height: 44px; padding: 0 16px; background: var(--card); color: var(--sub); }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+</style>
+
+<div id="wrap">
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+    <div class="scrim"></div>
+    <div class="modal px10" role="dialog" aria-label="소문: 별빛엔터 아이돌 열애설">
+      <div class="cut">
+        <canvas id="cut" class="pix" width="179" height="120" role="img" aria-label=""></canvas>
+        <div id="wc" hidden role="img" aria-label=""><canvas id="wcBack"></canvas><canvas id="wcClouds"></canvas><canvas id="wcFront"></canvas><canvas id="wcFx"></canvas><canvas id="wcPaper" class="paper"></canvas></div>
+      </div>
+      <div class="body">
+        <div class="meta"><span class="tag px6 t9" id="tag"></span><span class="t9 sub" id="when"></span></div>
+        <h1 class="t14 title" id="ttl"></h1>
+        <p class="t9 txt" id="txt"></p>
+        <div class="rel px6">
+          <canvas class="logo" id="logo" width="20" height="20" aria-hidden="true"></canvas>
+          <span class="nm"><span class="t11" id="stk"></span><span class="t9 sub" id="hold"></span></span>
+          <span class="t11" id="chg"></span>
+        </div>
+        <div class="btns">
+          <button type="button" class="btn px6 t11">닫기</button>
+          <button type="button" class="btn main px6 t11b">종목 보기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="이벤트 그림의 그림체 고르기">
+  <span class="t9 sub">그림체</span>
+  <button type="button" class="t11 px6" id="mA" aria-pressed="true">도트</button>
+  <button type="button" class="t11 px6" id="mB" aria-pressed="false">수채화</button>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__WC__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  function fit() {
+    var s = Math.min(window.innerWidth / 390, (window.innerHeight - 60) / 844);
+    var k = s >= 1 ? Math.floor(s * 2) / 2 : s;
+    stage.style.transform = 'scale(' + k + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function canvasOf(id, w, h) {
+    var c = document.getElementById(id), g = c.getContext('2d');
+    return { c: c, g: g, img: g.createImageData(w, h) };
+  }
+  var bg = canvasOf('scene', 195, 422), cut = canvasOf('cut', 179, 120);
+  var home = PXScenes.nightRain;
+  var S1 = new PX.Surface(home.w, home.h), S2 = new PX.Surface(179, 120);
+
+  var LOGO = {
+    star: { bg: '#84407a', c: '#fcd58e', rows: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'] },
+    plane: { bg: '#3f78e0', c: '#ece5d6', rows: ['............', '.........yy.', '.......yyyy.', '.....yyyyyy.', '...yyyyyyy..', '.yyyyyyyyy..', '...yyyyyyy..', '.....yyyyy..', '.....yyy....', '.....yy.....', '.....y......', '............'] }
+  };
+  var EVENTS = [
+    { scene: 'eventRumorWin', tag: '소문', official: false, when: '20:10 · 엔터', title: '별빛엔터 아이돌 열애설',
+      text: '새벽부터 팬 카페가 술렁였다. 심야 카페에서 찍혔다는 사진 한 장이 돌고 있다. 소속사는 아직 말이 없다.',
+      stock: '별빛엔터', hold: '보유 12주', chg: '+8.4%', up: true, logo: 'star',
+      alt: '밤 골목에서 본 카페 창. 창가에 모자와 마스크를 쓴 사람과 머리가 긴 사람이 마주 앉아 있다. 앞쪽 구석에서 누군가 사진기를 들고 플래시를 터뜨리고, 사진기 화면에 두 사람이 잡혀 있다.' }
+  ];
+  var cur = EVENTS[0];
+
+  function drawLogo(k) {
+    var L = LOGO[k], c = document.getElementById('logo'), g = c.getContext('2d');
+    g.clearRect(0, 0, 20, 20);
+    g.fillStyle = L.bg; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    g.fillStyle = L.c;
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (L.rows[y][x] === 'y') g.fillRect(4 + x, 4 + y, 1, 1);
+  }
+  function paint(ms) {
+    var t = ms / 1000;
+    bg.img.data.set(S1.render(home.draw(S1, t))); bg.g.putImageData(bg.img, 0, 0);
+    if (mode === 0) { cut.img.data.set(S2.render(PXScenes[cur.scene].draw(S2, t))); cut.g.putImageData(cut.img, 0, 0); }
+    else if (wcFrame) wcFrame(t);
+  }
+  // 수채화판은 처음 고를 때 한 번 칠해 두고, 움직이는 부분만 매 장 다시 그린다
+  var mode = 0, wcFrame = null, wcBox = document.getElementById('wc');
+  function setMode(m) {
+    mode = m;
+    if (m === 1 && !wcFrame) {
+      var c = {}; ['Back', 'Clouds', 'Front', 'Fx', 'Paper'].forEach(function (k) { c[k.toLowerCase()] = document.getElementById('wc' + k); });
+      wcFrame = WCScenes.rumorWin.setup(c, 2);
+    }
+    wcBox.hidden = m !== 1; cut.c.hidden = m === 1;
+    document.getElementById('mA').setAttribute('aria-pressed', String(m === 0));
+    document.getElementById('mB').setAttribute('aria-pressed', String(m === 1));
+    paint(performance.now());
+  }
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var last = -1e9;
+  function loop(ms) {
+    if (ms - last >= (slow ? 1000 : 83)) { last = ms; paint(ms); }
+    requestAnimationFrame(loop);
+  }
+  function setEvent(i) {
+    cur = EVENTS[i];
+    var tag = document.getElementById('tag');
+    tag.textContent = cur.tag; tag.classList.toggle('official', cur.official);
+    document.getElementById('when').textContent = cur.when;
+    document.getElementById('ttl').textContent = cur.title;
+    document.getElementById('txt').textContent = cur.text;
+    document.getElementById('stk').textContent = cur.stock;
+    document.getElementById('hold').textContent = cur.hold;
+    var chg = document.getElementById('chg');
+    chg.textContent = cur.chg; chg.className = 't11 ' + (cur.up ? 'up' : 'down');
+    cut.c.setAttribute('aria-label', cur.alt); wcBox.setAttribute('aria-label', cur.alt);
+    document.querySelector('.modal').setAttribute('aria-label', cur.tag + ': ' + cur.title);
+    drawLogo(cur.logo);
+    paint(performance.now());
+  }
+  document.getElementById('mA').addEventListener('click', function () { setMode(0); });
+  document.getElementById('mB').addEventListener('click', function () { setMode(1); });
+
+  setEvent(0);
+  if (location.hash === '#watercolor') { // 글꼴을 기다렸다가 칠한다 (유리의 글자)
+    var go = function () { setMode(1); };
+    Promise.race([document.fonts.load('700 17px Gaegu'), new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>

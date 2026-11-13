@@ -17,9 +17,13 @@
 
 ## 그림
 
-- 그림체: 감성적인 도트(픽셀 아트). 기준은 `docs/references/`(사용자가 고른 레퍼런스, 커밋하지 않음)와 `docs/pixel/`의 장면. 예전 수채화 시안(`docs/art/`)은 기록용.
-- 도트는 코드로 그린다. `docs/pixel/engine.js`가 도구, `scene-*.js`가 장면.
-  - 확인: `node docs/pixel/render.cjs homeNight 0 3` → `docs/pixel/out/`에 그림 파일. 열어서 직접 본다.
-  - 시안 페이지: `node docs/pixel/build.cjs` → `docs/pixel/out/mock.html`. Chrome 헤드리스로 캡처해 확인한다(창 너비는 500 이상).
+- 그림체: 감성적인 도트(픽셀 아트). **그리는 기준은 `docs/pixel/ART_RULES.md`**("풍부한 도트" 규칙, 기준 그림 목록, 확인 절차). 새 그림을 그리기 전에 반드시 읽고, 기준 그림(`dayAlley`, `nightRain`)을 뽑아서 본 뒤 시작한다.
+- 목표 레퍼런스는 `docs/references/dot_design*`(사용자가 고름, 커밋하지 않음). 예전 수채화 시안(`docs/art/`)과 `scene-a-*.js`는 기록용.
+- 이벤트 그림은 도트와 수채화 중 사용자가 고민 중이다. 정해지기 전에는 이벤트 한 컷을 **두 판 모두**(도트 `docs/pixel/`, 수채화 `docs/watercolor/`) 만들어 비교 시안으로 보여 준다.
+- 도트는 코드로 그린다. `docs/pixel/engine.js`(칸 찍기·조명) → `glyphs.js`(간판 글자) → `kit.js`(구름·잎·그늘·주인공 등 공용 부품) → `scene-*.js`(장면).
+  - 확인: `node docs/pixel/render.cjs dayAlley 3 3` → `docs/pixel/out/`에 그림 파일. 열어서 직접 본다.
+  - 기준 그림과 나란히: `node docs/pixel/render.cjs dayAlley+<새 장면> 3 2`.
+  - 시안 페이지: `node docs/pixel/build.cjs` → `docs/pixel/out/mock-*.html`. Chrome 헤드리스로 캡처해 확인한다(창 너비는 500 이상).
+  - 간판에 새 글자가 필요하면 `docs/pixel/glyphs.cjs`의 `TEXT`에 더하고 `node docs/pixel/glyphs.cjs`(크롬 필요).
 - 폰 화면은 도트 글꼴 Galmuri(`docs/pixel/fonts/`, OFL)를 정수배 크기(18, 22, 28px)로만 쓴다.
 - 시안 미리보기: `.claude/launch.json`의 `docs` 설정(python http.server, 포트 4173).

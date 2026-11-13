@@ -214,7 +214,7 @@
     }
 
     // 조명을 얹고 팔레트 색으로 맞춘다.
-    // opt = { ambient:[r,g,b], lights:[{x,y,r,c:[r,g,b],mask?(x,y)->0..1}], palette:[...], dither:세기 }
+    // opt = { ambient:[r,g,b], lights:[{x,y,r,c:[r,g,b],mask?(x,y)->0..1,steps?}], palette:[...]|null, dither:세기, post?(out,w,h) }
     render(opt) {
       const { w, h, col, lit, light, out } = this;
       const amb = opt.ambient;
@@ -228,8 +228,9 @@
           const dx = x - l.x, dy = y - l.y;
           const d = Math.sqrt(dx * dx + dy * dy) / l.r;
           if (d >= 1) continue;
-          let f = (1 - d) * (1 - d);
+          let f = l.pow ? Math.pow(1 - d, l.pow) : (1 - d) * (1 - d); // pow가 작을수록 빛이 멀리 간다
           if (l.mask) f *= l.mask(x, y);
+          if (l.steps) f = Math.ceil(f * l.steps - 0.35) / l.steps; // 빛을 계단으로 끊는다 (점무늬 없이 번지는 빛)
           if (f <= 0) continue;
           const j = (y * w + x) * 3;
           light[j] += l.c[0] * f; light[j + 1] += l.c[1] * f; light[j + 2] += l.c[2] * f;
@@ -244,6 +245,17 @@
           fin[j + 2] = Math.min(255, col[j + 2] * (1 - k + light[j + 2] * k));
         }
         return fin;
+      }
+      if (!opt.palette) { // 팔레트에 맞추지 않고 칠한 색 그대로 낸다 (색을 직접 고른 장면용)
+        for (let i = 0, n = w * h; i < n; i++) {
+          const j = i * 3, k = lit[i], o = i * 4;
+          out[o] = col[j] * (1 - k + light[j] * k);
+          out[o + 1] = col[j + 1] * (1 - k + light[j + 1] * k);
+          out[o + 2] = col[j + 2] * (1 - k + light[j + 2] * k);
+          out[o + 3] = 255;
+        }
+        if (opt.post) opt.post(out, w, h); // 다 칠한 그림에 덧그리기 (물에 비친 모습, 비)
+        return out;
       }
       const pal = opt.palette.map(rgb);
       const lut = this.lutFor(opt.palette);

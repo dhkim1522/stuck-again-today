@@ -103,6 +103,11 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-lines.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-lines.html'), wrapDoc(page));
 }
+{ // 하루 흐름: 시계가 흐르며 장면이 바뀐다
+  const page = read('day.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-dayflow.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-dayflow.html'), wrapDoc(page));
+}
 { // 같은 장면의 평범한 날과 물린 날
   const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);

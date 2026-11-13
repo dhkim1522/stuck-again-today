@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Calendar } from './calendar.ts';
-import { advance, gameStart, sessionAt, sleep } from './clock.ts';
+import { advance, gameStart, playerStart, sessionAt, sleep } from './clock.ts';
 import { hashKey, Rng } from './rng.ts';
 import { priceLimits, roundToTick, tickSize } from './ticks.ts';
 import { World } from './world.ts';
@@ -73,6 +73,14 @@ describe('게임 시계', () => {
   it('여러 날을 한 번에 건너뛴다', () => {
     const t = advance(gameStart(), 19 * 60 * 10 + 5);
     expect(t).toEqual({ day: 10, minute: 7 * 60 + 5 });
+  });
+  it('플레이어는 실제 오늘 날짜의 아침에 시작한다 (쉬는 날이면 다음 거래일)', () => {
+    const c = new Calendar('2026-11-13', []);
+    expect(c.dateOf(playerStart(c, '2026-11-13').day)).toBe('2026-11-13'); // 금
+    expect(c.dateOf(playerStart(c, '2026-11-14').day)).toBe('2026-11-16'); // 토 → 월
+    expect(c.dateOf(playerStart(c, '2026-12-01').day)).toBe('2026-12-01');
+    expect(playerStart(c, '2026-01-01').day).toBe(0); // 세계 첫날 전이면 첫날
+    expect(playerStart(c, '2026-12-01').minute).toBe(7 * 60);
   });
   it('잠자기', () => {
     expect(sleep({ day: 3, minute: 21 * 60 })).toEqual({ day: 4, minute: 7 * 60 });

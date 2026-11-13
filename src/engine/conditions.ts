@@ -148,7 +148,8 @@ function climateOn(date: string): Record<WeatherId, number> {
 }
 
 /** 그 거래일에 해당하는 특별한 날 id 목록 */
-export function specialDaysOf(calendar: Calendar, day: number, rules: SpecialRule[] = SPECIAL_DAYS): string[] {
+/** playerStartDay: 이 플레이어가 처음 시작한 거래일 번호 (게임 첫날 판정용) */
+export function specialDaysOf(calendar: Calendar, day: number, playerStartDay = 0, rules: SpecialRule[] = SPECIAL_DAYS): string[] {
   const ed = calendar.epochDayOf(day);
   const date = epochDayToDate(ed);
   const prevEd = day > 0 ? calendar.epochDayOf(day - 1) : ed - 1;
@@ -208,7 +209,7 @@ export function specialDaysOf(calendar: Calendar, day: number, rules: SpecialRul
         hit = epochDayToDate(nextEd).slice(0, 4) !== date.slice(0, 4);
         break;
       case 'gameFirstDay':
-        hit = day === 0;
+        hit = day === playerStartDay;
         break;
     }
     if (hit) out.push(r.id);
@@ -225,7 +226,7 @@ const weatherBooks = new WeakMap<object, WeatherBook>();
 export function todayConditions(
   world: World<EventState, NewsItem>,
   t: GameTime,
-  opts: { asleep?: boolean; account?: AccountSnapshot } = {},
+  opts: { asleep?: boolean; account?: AccountSnapshot; playerStartDay?: number } = {},
 ): TodayConditions {
   const date = world.calendar.dateOf(t.day);
   const minute = t.minute;
@@ -266,7 +267,7 @@ export function todayConditions(
     session: sessionAt(minute),
     season: seasonOf(date),
     weather: book.on(date),
-    special: specialDaysOf(world.calendar, t.day),
+    special: specialDaysOf(world.calendar, t.day, opts.playerStartDay ?? 0),
     events: { today, ongoing: [...ongoing.values()] },
     fearGreed: fearGreedIndex(day.marketMood[idx]!),
     account: accountMood(opts.account),

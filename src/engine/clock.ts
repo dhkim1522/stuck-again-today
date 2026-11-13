@@ -5,6 +5,7 @@
 // 그래서 접속하지 않은 동안에도 시간이 흐른다.
 
 import { TIME } from '../data/time.ts';
+import { dateToEpochDay, type Calendar } from './calendar.ts';
 
 export interface GameTime {
   /** 거래일 번호 (0 = 게임 첫날) */
@@ -40,6 +41,17 @@ export function isMarketOpen(minute: number): boolean {
 /** 첫날 아침 */
 export function gameStart(): GameTime {
   return { day: 0, minute: TIME.wakeMinute };
+}
+
+/**
+ * 플레이어가 처음 시작하는 게임 시각: 실제 오늘 날짜의 아침 (확정 2026-11-13).
+ * 오늘이 주말·공휴일이면 다음 거래일 아침. 세계 첫날보다 이르면 세계 첫날.
+ */
+export function playerStart(calendar: Calendar, realDate: string): GameTime {
+  const target = Math.max(dateToEpochDay(realDate), calendar.startEpochDay);
+  let day = 0;
+  while (calendar.epochDayOf(day) < target) day++;
+  return { day, minute: TIME.wakeMinute };
 }
 
 /** 잠자기: 다음 거래일 07:00 */

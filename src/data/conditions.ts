@@ -65,7 +65,7 @@ export type WeatherId = (typeof WEATHER.kinds)[number]['id'];
  * - beforeHoliday / afterHoliday: 이름에 match가 들어간 휴장일 바로 앞·뒤 거래일
  * - beforeLongBreak: 쉬는 날이 minDays일 이상 이어지기 바로 전 거래일
  * - firstTradingDayOfYear / lastTradingDayOfYear: 개장일·폐장일
- * - gameFirstDay: 게임 첫날
+ * - gameFirstDay: 이 플레이어가 게임을 처음 시작한 날
  */
 export type SpecialRule =
   | { id: string; name: string; kind: 'monthDay'; day: number; shift: 'earlier' | 'later' }

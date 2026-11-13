@@ -77,6 +77,9 @@ describe('특별한 날', () => {
     expect(specialDaysOf(cal, dayOf('2027-12-30'))).toContain('lastTradingDay');
     expect(specialDaysOf(cal, 0)).toContain('gameFirstDay');
     expect(specialDaysOf(cal, dayOf('2027-01-06'))).not.toContain('gameFirstDay');
+    // 늦게 시작한 플레이어는 자기 첫날이 게임 첫날
+    expect(specialDaysOf(cal, dayOf('2027-03-02'), dayOf('2027-03-02'))).toContain('gameFirstDay');
+    expect(specialDaysOf(cal, 0, dayOf('2027-03-02'))).not.toContain('gameFirstDay');
   });
 });
 

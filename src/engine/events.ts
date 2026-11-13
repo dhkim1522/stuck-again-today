@@ -1,0 +1,275 @@
+// 이벤트 엔진: 매일 아침 그날 일어날 이야기를 정하고, 주가 충격과 뉴스를 만든다.
+//
+// - 이야기는 단계(소문 → 공식 발표 → 전개 → 종결)를 따라 며칠에 걸쳐 진행되고, 단계마다 확률로 갈린다.
+// - 모든 무작위는 (시드, 날짜, 이야기 id, 단계 순번)으로 정해진다. 같은 시드면 모두에게 같은 사건.
+// - 주말·공휴일에도 이야기는 생긴다. 그 뉴스는 쉬는 날짜로 기록되고, 주가에는 다음 개장 때 반영된다.
+// - 장 마감(20:00) 뒤에 나온 뉴스도 다음 날 개장 때 반영된다.
+
+import { CHARACTERS } from '../data/characters.ts';
+import { EVENTS, EVENT_RATES, EVENT_STRENGTH, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
+import { SECTORS, type SectorId } from '../data/sectors.ts';
+import type { StockDef } from '../data/stocks.ts';
+import { TIME } from '../data/time.ts';
+import type { ScheduledImpulse } from './market.ts';
+import { Rng } from './rng.ts';
+import type { EventSource, PlanContext } from './world.ts';
+
+export interface NewsItem {
+  /** 이야기 id + 단계 */
+  id: string;
+  story: string;
+  template: string;
+  layer: EventLayer;
+  stage: string;
+  tag: StageTag;
+  title: string;
+  body: string;
+  /** 뉴스가 나온 날짜 (쉬는 날일 수 있음) */
+  date: string;
+  /** 그날 0시부터 센 분 */
+  minute: number;
+  /** 개별 기업 이야기의 대상 종목 */
+  stock?: string;
+  /** 영향표에 있는 업종 (크게 움직이는 순) */
+  sectors: SectorId[];
+  /** 이 단계가 영향표 방향으로 움직이나(+1), 반대로 움직이나(-1), 기대감만 걷어 내나(0) */
+  direction: number;
+}
+
+interface ActiveStory {
+  id: string;
+  template: string;
+  stock?: string;
+  stage: string;
+  /** 지금까지 지난 단계 수 (난수 이름표용) */
+  step: number;
+  dueDay: number;
+  dueMinute: number;
+}
+
+export interface EventState {
+  active: ActiveStory[];
+  /** 장 마감 뒤에 나온 뉴스의 충격. 다음 날 개장 직전에 반영 */
+  carry: Omit<ScheduledImpulse, 'minute'>[];
+  /** '종목|이벤트 묶음' → 이 거래일부터 다시 일어날 수 있음 */
+  cooldown: Record<string, number>;
+}
+
+const BY_ID = new Map(EVENTS.map((e) => [e.id, e]));
+const SECTOR_NAME = new Map(SECTORS.map((s) => [s.id, s.name]));
+const PRE_OPEN = TIME.preOpen - 1; // 개장 직전
+
+/** 평균 rate의 포아송 난수 (하루에 몇 건) */
+function poisson(rng: Rng, rate: number): number {
+  const l = Math.exp(-rate);
+  let k = 0;
+  let p = 1;
+  for (;;) {
+    p *= rng.next();
+    if (p <= l) return k;
+    k++;
+  }
+}
+
+/** 뉴스가 나오는 시각: 대부분 장중, 일부는 아침 일찍이나 밤 */
+function pickMinute(rng: Rng, after = TIME.wakeMinute): number {
+  const u = rng.next();
+  const v = rng.next();
+  let m: number;
+  if (u < 0.7) m = TIME.preOpen + v * (TIME.afterClose - TIME.preOpen); // 08:00~20:00
+  else if (u < 0.9) m = TIME.afterClose + v * (25 * 60 - TIME.afterClose); // 20:00~01:00
+  else m = TIME.wakeMinute + v * (TIME.preOpen - TIME.wakeMinute); // 07:00~08:00
+  m = Math.floor(m);
+  if (m <= after) m = Math.min(25 * 60, after + 30 + Math.floor(v * 120));
+  return m;
+}
+
+function fill(text: string, stock: StockDef | undefined): string {
+  return text.replaceAll('{stock}', stock?.name ?? '');
+}
+
+export function createEventSource(templates: EventTemplate[] = EVENTS): EventSource<EventState, NewsItem> {
+  const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
+  const byLayer: Record<EventLayer, EventTemplate[]> = { macro: [], industry: [], company: [] };
+  for (const t of templates) byLayer[t.layer].push(t);
+
+  return {
+    initial: () => ({ active: [], carry: [], cooldown: {} }),
+
+    planDay(state, ctx) {
+      const impulses: ScheduledImpulse[] = state.carry.map((i) => ({ ...i, minute: PRE_OPEN }) as ScheduledImpulse);
+      state.carry = [];
+      const news: NewsItem[] = [];
+      const stockById = new Map(ctx.stocks.map((s) => [s.id, s]));
+      for (const [k, until] of Object.entries(state.cooldown)) if (until <= ctx.day) delete state.cooldown[k];
+
+      /** 한 단계를 터뜨린다. effectMinute: 주가에 반영될 시각 */
+      const fire = (story: ActiveStory, date: string, newsMinute: number, effectMinute: number) => {
+        const tpl = byId.get(story.template)!;
+        const stage = tpl.stages[story.stage]!;
+        const target = story.stock ? stockById.get(story.stock) : undefined;
+        const out = stageImpulses(tpl, stage, story, ctx.stocks);
+        if (effectMinute >= TIME.afterClose) {
+          for (const imp of out) {
+            const { minute: _m, ...rest } = imp;
+            state.carry.push(rest);
+          }
+        } else {
+          for (const imp of out) impulses.push({ ...imp, minute: effectMinute });
+        }
+        const sectors = Object.entries(tpl.impact.sectors ?? {})
+          .sort((a, b) => Math.abs(b[1]!) - Math.abs(a[1]!))
+          .map(([k]) => k as SectorId);
+        if (target && !sectors.includes(target.sector)) sectors.unshift(target.sector);
+        const dir = stage.impact ?? stage.shock ?? stage.hype ?? 0;
+        news.push({
+          id: `${story.id}:${story.stage}`,
+          story: story.id,
+          template: tpl.id,
+          layer: tpl.layer,
+          stage: story.stage,
+          tag: stage.tag,
+          title: fill(stage.title, target),
+          body: fill(stage.body, target),
+          date,
+          minute: newsMinute,
+          stock: story.stock,
+          sectors,
+          direction: Math.sign(dir),
+        });
+
+        // 다음 단계 정하기
+        const rng = Rng.of(ctx.seed, 'story', story.id, story.step);
+        const roll = rng.next();
+        let acc = 0;
+        let nextKey: string | null = null;
+        for (const n of stage.next ?? []) {
+          acc += n.p;
+          if (roll < acc) {
+            nextKey = n.to;
+            break;
+          }
+        }
+        if (!nextKey || !tpl.stages[nextKey]) return null;
+        const next = tpl.stages[nextKey]!;
+        const [a, b] = next.after ?? [1, 1];
+        let delay = rng.int(a, b);
+        const nowMinute = date === ctx.date ? newsMinute : PRE_OPEN;
+        let minute = pickMinute(rng);
+        if (delay === 0) {
+          if (nowMinute > 23 * 60) delay = 1;
+          else minute = pickMinute(rng, nowMinute);
+        }
+        story.stage = nextKey;
+        story.step += 1;
+        story.dueDay = ctx.day + delay;
+        story.dueMinute = minute;
+        return story;
+      };
+
+      /** 새 이야기 만들기 */
+      const spawn = (date: string, off: boolean): ActiveStory[] => {
+        const created: ActiveStory[] = [];
+        for (const layer of ['macro', 'industry', 'company'] as const) {
+          const list = byLayer[layer];
+          if (!list.length) continue;
+          const rate = EVENT_RATES[layer].perDay * (off ? EVENT_RATES[layer].offDay : 1);
+          const rng = Rng.of(ctx.seed, 'spawn', date, layer);
+          const count = poisson(rng, rate);
+          for (let n = 0; n < count; n++) {
+            const tpl = rng.pick(list, (t) => t.weight);
+            const busy = [...state.active, ...created];
+            let stock: string | undefined;
+            if (layer === 'company') {
+              const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
+              const group = tpl.group ?? tpl.id;
+              const eligible = ctx.stocks.filter(
+                (s) =>
+                  !holders.has(s.id) &&
+                  !(`${s.id}|${group}` in state.cooldown) &&
+                  (!tpl.pick?.sectors || tpl.pick.sectors.includes(s.sector)) &&
+                  (!tpl.pick?.characters || tpl.pick.characters.includes(s.character)),
+              );
+              if (!eligible.length) continue;
+              stock = rng.pick(eligible).id;
+              state.cooldown[`${stock}|${group}`] = ctx.day + (tpl.cooldown ?? 20);
+            } else {
+              // 같은 시장 전체·업종 이야기는 동시에 둘 진행하지 않고, 끝난 뒤에도 한동안 쉰다
+              const key = `*|${tpl.id}`;
+              if (busy.some((s) => s.template === tpl.id) || key in state.cooldown) continue;
+              state.cooldown[key] = ctx.day + (tpl.cooldown ?? (layer === 'macro' ? 60 : 30));
+            }
+            created.push({
+              id: `${date}-${layer[0]}${n}`,
+              template: tpl.id,
+              stock,
+              stage: tpl.start,
+              step: 0,
+              dueDay: ctx.day,
+              dueMinute: pickMinute(rng),
+            });
+          }
+        }
+        return created;
+      };
+
+      // 1) 쉬는 날 생긴 이야기: 그날 날짜로 뉴스가 나오고, 주가에는 오늘 개장 직전에 반영
+      for (const date of ctx.closedDates) {
+        for (const story of spawn(date, true)) {
+          const kept = fire(story, date, story.dueMinute, PRE_OPEN);
+          if (kept) state.active.push(kept);
+        }
+      }
+
+      // 2) 오늘 새 이야기
+      state.active.push(...spawn(ctx.date, false));
+
+      // 3) 오늘 차례인 단계를 시각 순서대로 터뜨린다 (같은 날 다음 단계가 이어질 수 있음)
+      for (;;) {
+        const due = state.active
+          .filter((s) => s.dueDay <= ctx.day)
+          .sort((a, b) => a.dueMinute - b.dueMinute || (a.id < b.id ? -1 : 1))[0];
+        if (!due) break;
+        state.active = state.active.filter((s) => s !== due);
+        const minute = due.dueDay < ctx.day ? PRE_OPEN : due.dueMinute;
+        const kept = fire(due, ctx.date, minute, minute);
+        if (kept) state.active.push(kept);
+      }
+
+      news.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.minute - b.minute));
+      return { impulses, news };
+    },
+  };
+}
+
+/** 한 단계의 주가 충격. 영향표 × 단계 배수 × 종목 성격의 뉴스 반응 배수 */
+function stageImpulses(tpl: EventTemplate, stage: EventStage, story: ActiveStory, stocks: StockDef[]): ScheduledImpulse[] {
+  const out: ScheduledImpulse[] = [];
+  const imp = tpl.impact;
+  for (const s of stocks) {
+    const ch = CHARACTERS[s.character];
+    const raw = (story.stock === s.id ? (imp.target ?? 0) : 0) + (imp.sectors?.[s.sector] ?? 0) + (imp.market ?? 0) * ch.marketBeta;
+    if (raw === 0) continue;
+    const base = raw * ch.eventScale * EVENT_STRENGTH;
+    if (stage.hype) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: base * stage.hype, minute: 0 });
+    if (stage.unwind) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: 0, minute: 0 });
+    if (stage.impact) out.push({ kind: 'value', stock: s.id, size: base * stage.impact, days: tpl.days, minute: 0 });
+    if (stage.shock && story.stock === s.id && imp.target) {
+      out.push({ kind: 'mood', scope: 'stock', stock: s.id, size: imp.target * ch.eventScale * EVENT_STRENGTH * stage.shock, minute: 0 });
+    }
+  }
+  // 업종·시장 분위기는 종목마다가 아니라 한 번만 (종목은 업종·시장 민감도만큼 따라간다)
+  if (stage.shock) {
+    for (const [sector, size] of Object.entries(imp.sectors ?? {})) {
+      out.push({ kind: 'mood', scope: 'sector', sector, size: size! * EVENT_STRENGTH * stage.shock, minute: 0 });
+    }
+    if (imp.market) out.push({ kind: 'mood', scope: 'market', size: imp.market * EVENT_STRENGTH * stage.shock, minute: 0 });
+  }
+  return out;
+}
+
+export function sectorName(id: SectorId): string {
+  return SECTOR_NAME.get(id) ?? id;
+}
+
+export type { PlanContext };

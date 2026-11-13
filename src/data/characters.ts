@@ -38,7 +38,7 @@ export const CHARACTERS = {
     growth: 0.07,
     pumpChance: 0,
     pumpRise: [0, 0],
-    eventScale: 0.6,
+    eventScale: 0.5,
   },
   defensive: {
     name: '방어주',
@@ -51,7 +51,7 @@ export const CHARACTERS = {
     growth: 0.03,
     pumpChance: 0,
     pumpRise: [0, 0],
-    eventScale: 0.4,
+    eventScale: 0.35,
   },
   cyclical: {
     name: '경기민감주',
@@ -64,7 +64,7 @@ export const CHARACTERS = {
     growth: 0.03,
     pumpChance: 0,
     pumpRise: [0, 0],
-    eventScale: 1.0,
+    eventScale: 0.8,
   },
   growth: {
     name: '성장주',
@@ -77,7 +77,7 @@ export const CHARACTERS = {
     growth: 0.12,
     pumpChance: 0,
     pumpRise: [0, 0],
-    eventScale: 1.1,
+    eventScale: 0.9,
   },
   theme: {
     name: '테마주',
@@ -90,7 +90,7 @@ export const CHARACTERS = {
     growth: 0.0,
     pumpChance: 1 / 160,
     pumpRise: [0.18, 0.5],
-    eventScale: 1.6,
+    eventScale: 1.2,
   },
   dream: {
     name: '꿈주',
@@ -103,7 +103,7 @@ export const CHARACTERS = {
     growth: -0.02,
     pumpChance: 1 / 110,
     pumpRise: [0.3, 0.85],
-    eventScale: 2.0,
+    eventScale: 1.5,
   },
   penny: {
     name: '동전주',
@@ -116,7 +116,7 @@ export const CHARACTERS = {
     growth: -0.06,
     pumpChance: 1 / 60,
     pumpRise: [0.4, 1.1],
-    eventScale: 1.3,
+    eventScale: 1.0,
   },
 } as const satisfies Record<string, Character>;
 

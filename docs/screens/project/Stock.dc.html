@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>종목 상세 별빛엔터</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#3d2f2a}a:hover{color:#3d2f2a}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #f6efe0; color: #3d2f2a; font-family: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-variant-numeric: tabular-nums">
+<svg viewBox="0 0 390 160" width="390" height="160" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="3" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="7"></feDisplacementMap><feGaussianBlur stdDeviation="0.5"></feGaussianBlur></filter>
+<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="8"></feTurbulence><feColorMatrix values="0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .22  0 0 0 .55 0"></feColorMatrix></filter>
+</defs>
+<rect width="390" height="160" fill="#f6efe0"></rect>
+<g filter="url(#wob)">
+<rect x="36" y="96" width="318" height="80" fill="#bfe0f6"></rect>
+<circle cx="292" cy="150" r="38" fill="#fff3b0"></circle>
+<ellipse cx="120" cy="140" rx="46" ry="14" fill="#fbf6ea"></ellipse>
+<rect x="190" y="96" width="10" height="80" fill="#f6efe0"></rect>
+</g>
+<rect width="390" height="160" filter="url(#paper)" opacity=".4" style="mix-blend-mode: multiply"></rect>
+</svg>
+<div style="position: absolute; top: 16px; left: 16px; background: #fbf6ea; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 22px; font-weight: 600">09:14 화요일</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">맑음 · 정규장 · 회사</span>
+</div>
+<div style="position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: #fbf6ea; border-radius: 28px 28px 0 0; display: flex; flex-direction: column">
+<a href="Main.dc.html" aria-label="폰 닫기" style="height: 32px; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box"><span style="width: 44px; height: 5px; border-radius: 3px; background: #f1e3c9"></span></a>
+<a href="Phone.dc.html" style="height: 44px; padding: 0 16px; display: flex; align-items: center; text-decoration: none; color: #6e6258; font-size: 15px; line-height: 22px; font-weight: 500">‹ 증권</a>
+<div style="padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; line-height: 22px; font-weight: 500">별빛엔터 <span style="font-size: 12px; color: #6e6258">엔터</span></span>
+<span style="font-size: 30px; line-height: 36px; font-weight: 600">48,350<span style="font-size: 12px; font-weight: 500"> 원</span></span>
+<span style="font-size: 15px; line-height: 22px; font-weight: 500; color: #b5332b">▲ +3,750 (+8.41%)</span>
+</div>
+<svg viewBox="0 0 358 170" width="358" height="170" role="img" aria-label="별빛엔터 최근 1주 주가. 44,000원대에서 횡보하다 오늘 48,350원으로 급등" style="margin: 0 16px">
+<line x1="0" y1="112" x2="358" y2="112" stroke="#6e6258" stroke-width="1" stroke-dasharray="3 5"></line>
+<path d="M0,118 L18,122 36,114 54,120 72,126 90,121 108,128 126,119 144,124 162,116 180,122 198,113 216,118 234,110 252,115 270,108 288,112 300,96 312,74 324,58 336,64 346,44 358,36 L358,170 L0,170 Z" fill="#b5332b" opacity=".1"></path>
+<path d="M0,118 L18,122 36,114 54,120 72,126 90,121 108,128 126,119 144,124 162,116 180,122 198,113 216,118 234,110 252,115 270,108 288,112 300,96 312,74 324,58 336,64 346,44 358,36" fill="none" stroke="#b5332b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="358" cy="36" r="4" fill="#b5332b"></circle>
+</svg>
+<div style="margin: 4px 16px 0; display: flex; justify-content: space-between; font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">
+<span>수</span><span>목</span><span>금</span><span>월</span><span>오늘</span>
+</div>
+<div style="margin: 12px 16px 0; padding: 4px; background: #f1e3c9; border-radius: 8px; display: flex; gap: 4px">
+<button type="button" aria-pressed="false" style="flex: 1; height: 44px; border: 0; border-radius: 8px; background: #f1e3c9; color: #6e6258; font: 500 15px/22px 'IBM Plex Sans KR', sans-serif">1일</button>
+<button type="button" aria-pressed="true" style="flex: 1; height: 44px; border: 0; border-radius: 8px; background: #fbf6ea; color: #3d2f2a; font: 600 15px/22px 'IBM Plex Sans KR', sans-serif">1주</button>
+<button type="button" aria-pressed="false" style="flex: 1; height: 44px; border: 0; border-radius: 8px; background: #f1e3c9; color: #6e6258; font: 500 15px/22px 'IBM Plex Sans KR', sans-serif">1달</button>
+<button type="button" aria-pressed="false" style="flex: 1; height: 44px; border: 0; border-radius: 8px; background: #f1e3c9; color: #6e6258; font: 500 15px/22px 'IBM Plex Sans KR', sans-serif">전체</button>
+</div>
+<div style="flex: 1; margin: 16px 16px 0; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">내 보유</span>
+<div style="display: flex; justify-content: space-between; font-size: 15px; line-height: 22px; font-weight: 500"><span>12주 · 평균 44,100원</span><span style="color: #b5332b">▲ +51,000 (+9.64%)</span></div>
+<span style="margin-top: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">관련 소식</span>
+<a href="Event.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: #3d2f2a; font-size: 15px; line-height: 22px; font-weight: 500"><span style="padding: 4px 8px; border-radius: 8px; background: #ffb74a; font-size: 12px; line-height: 16px">소문</span>간판 아이돌 열애설</a>
+</div>
+<div style="padding: 12px 16px 24px; display: flex; gap: 8px">
+<button type="button" style="flex: 1; height: 52px; border: 0; border-radius: 16px; background: #35619e; color: #fbf6ea; font: 600 15px/22px 'IBM Plex Sans KR', sans-serif">매도</button>
+<button type="button" style="flex: 1; height: 52px; border: 0; border-radius: 16px; background: #b5332b; color: #fbf6ea; font: 600 15px/22px 'IBM Plex Sans KR', sans-serif">매수</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500&display=swap">
+<style>
+  html, body { margin: 0; }
+  .cover { position: relative; width: 960px; height: 288px; background: var(--paper); overflow: hidden; }
+  .cover svg { position: absolute; inset: 0; }
+  .rise { fill: var(--rise); }
+  .fall { fill: var(--fall); }
+  .sun { fill: var(--sun); }
+  .night { fill: var(--night); }
+  .tint { fill: var(--paper-deep); }
+  .ground { fill: var(--paper); }
+  .text { position: absolute; left: 24px; bottom: 24px; max-width: 440px; }
+  .name { margin: 0; font-family: var(--font-story); font-weight: 700; font-size: 64px; line-height: .95; color: var(--ink); }
+  .tag { margin: 16px 0 0; font-family: var(--font-ui); font-size: 13px; line-height: 16px; color: var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="cover">
+  <svg viewBox="0 0 960 288" width="960" height="288" aria-hidden="true">
+    <!--
+      blocks: rise 192x216, fall 144x144, night 96x288, sun 96x96, paper-deep 144x72 (space-6 = 24px의 배수)
+      arrangement: 오른쪽 가장자리로 흘러나가는 엇갈린 쌓기. 빨강이 오르고 파랑이 내려앉는 계단.
+      pattern: 원반(크고 부드러운 모서리 → 반지름 눈금의 원). 수채화 물감이 종이에 번진 자국을 원으로 줄였다.
+      steps/radii: space-6(24px) 격자, radius-md(16px) 모서리, 원반 지름 space-6 × 2
+    -->
+    <rect class="tint" x="504" y="192" width="144" height="72" rx="16"/>
+    <rect class="rise" x="552" y="24" width="192" height="216" rx="16"/>
+    <rect class="fall" x="720" y="120" width="144" height="144" rx="16"/>
+    <rect class="night" x="864" y="0" width="96" height="288"/>
+    <rect class="sun" x="768" y="24" width="96" height="96" rx="16"/>
+    <circle class="ground" cx="600" cy="192" r="24"/>
+    <circle class="ground" cx="648" cy="144" r="24"/>
+    <circle class="ground" cx="696" cy="72" r="24"/>
+    <circle class="sun" cx="912" cy="72" r="24"/>
+    <circle class="ground" cx="792" cy="216" r="24"/>
+    <circle class="rise" cx="528" cy="72" r="24"/>
+  </svg>
+  <div class="text">
+    <p class="name">오늘도 물렸다</p>
+    <p class="tag">월급 받는 직장인의 주식 인생, 수채화 그림책으로.</p>
+  </div>
+</div>
+</body>
+</html>

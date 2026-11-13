@@ -1,0 +1,280 @@
+<title>__TITLE__</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 세로 화면 390×844 하나. 도트 장면이 전체를 채우고, 그 위에 시각 표시와 아래에서 올라오는 폰 시트가 얹힌다. */
+:root {
+  --bg: #0d0b1a;        /* 화면 밖 */
+  --sheet: #151228;     /* 폰 시트 바탕 */
+  --card: #1e1a38;      /* 한 단 올라온 면 */
+  --line: #2a2550;      /* 눌린 면, 구분 */
+  --ink: #ece5d6;       /* 본문 글자 */
+  --sub: #9d97d6;       /* 보조 글자 */
+  --dim: #6258a0;       /* 꺼진 탭 */
+  --up: #ff6b6b;        /* 상승 */
+  --down: #62a2ff;      /* 하락 */
+  --sun: #fcd58e;       /* 지금 누를 것 */
+  --sun-deep: #d39858;
+  --hud: rgba(13, 11, 26, 0.8); /* 장면 위 표시의 바탕 */
+  --grip: #393268;
+  color-scheme: dark;
+}
+/* 밝은 폰 화면 (아침 승강장 시안) */
+#stage.light {
+  --sheet: #fffaf2; --card: #f3ebdc; --line: #e6ddd0;
+  --ink: #2e2a45; --sub: #6b5d92; --dim: #6b5d92;
+  --up: #cf3640; --down: #2f62c9;
+  --sun: #f6cf5a; --sun-deep: #d9a93a;
+  --hud: rgba(255, 250, 242, 0.88); --grip: #c4b5d6;
+  color: var(--ink);
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never;
+  font-variant-numeric: tabular-nums;
+}
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* 글자 크기는 도트 글꼴의 정수배만 쓴다 */
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+/* 계단 모서리 */
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+/* 장면 위 표시 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
+.speed button { width: 48px; height: 44px; color: var(--sub); }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
+.sleep:active { box-shadow: none; padding-bottom: 0; }
+
+/* 폰 시트 */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform 0.3s steps(8); }
+#stage.open #sheet { transform: translateY(0); }
+#stage.open .sleep { display: none; }
+.grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+.head { padding: 0 20px; display: flex; flex-direction: column; gap: 2px; }
+.peek-row span { white-space: nowrap; }
+.peek-row { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; text-align: left; }
+.total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
+.chips { margin: 20px 20px 4px; display: flex; gap: 8px; }
+.chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.list { flex: 1; padding: 0 20px; display: flex; flex-direction: column; min-height: 0; }
+.row { height: 68px; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.row:active { background: var(--card); }
+.logo { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row .pr { display: flex; flex-direction: column; align-items: flex-end; }
+.sect { margin-top: 12px; height: 36px; display: flex; align-items: center; }
+.tabs { height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); position: relative; }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
+#stage:not(.open) .only-open { display: none !important; }
+#stage.open .only-peek { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #sheet { transition: none; } }
+</style>
+
+<div id="stage" class="__THEME__">
+  <canvas id="scene" width="195" height="422" role="img" aria-label="__ARIA__"></canvas>
+
+  <div class="hud">
+    <div class="clock px6">
+      <span class="t14">__CLOCK__</span>
+      <span class="t9 sub">__PLACE__</span>
+    </div>
+    <div class="speed px6" role="group" aria-label="시간 빠르기">
+      <button type="button" class="t11 px6" aria-pressed="true">1x</button>
+      <button type="button" class="t11 px6" aria-pressed="false">2x</button>
+    </div>
+  </div>
+
+__SLEEP__
+
+  <div id="sheet" class="px-top">
+    <button type="button" class="grip" id="grip" aria-label="폰 열고 닫기"><i></i></button>
+    <div class="head">
+      <button type="button" class="peek-row only-peek" id="peek" aria-label="폰 열기">
+        <span style="display:flex;flex-direction:column;gap:2px">
+          <span class="t9 sub">내 투자</span>
+          <span class="t14 total">5,214,000<small>원</small></span>
+        </span>
+        <span style="display:flex;flex-direction:column;gap:2px;align-items:flex-end">
+          <span class="t9 sub">오늘</span>
+          <span class="t14 up">+0.6%</span>
+        </span>
+      </button>
+      <div class="only-open" style="display:flex;flex-direction:column;gap:2px;padding-top:4px">
+        <span class="t9 sub">내 투자</span>
+        <span class="t14 total">5,214,000<small>원</small></span>
+        <span class="t11 up">+32,400원 (0.6%) <span class="t9 sub">오늘</span></span>
+      </div>
+    </div>
+    <div class="cash px6 only-open">
+      <span class="t9 sub">주문 가능</span>
+      <span class="t11">1,384,000원</span>
+    </div>
+    <div class="chips only-open" role="group" aria-label="종목 범위">
+      <button type="button" class="t9 px6" aria-pressed="true">보유 3</button>
+      <button type="button" class="t9 px6" aria-pressed="false">관심 5</button>
+      <button type="button" class="t9 px6" aria-pressed="false">전체 14</button>
+    </div>
+    <div class="list only-open">
+      <button type="button" class="row">
+        <canvas class="logo" data-k="star" width="20" height="20"></canvas>
+        <span class="nm"><span class="t11">별빛엔터</span><span class="t9 sub">12주</span></span>
+        <span class="pr"><span class="t11">580,200원</span><span class="t9 up">+45,000 (8.4%)</span></span>
+      </button>
+      <button type="button" class="row">
+        <canvas class="logo" data-k="chip" width="20" height="20"></canvas>
+        <span class="nm"><span class="t11">한빛반도체</span><span class="t9 sub">30주</span></span>
+        <span class="pr"><span class="t11">2,136,000원</span><span class="t9 up">+48,000 (2.3%)</span></span>
+      </button>
+      <button type="button" class="row">
+        <canvas class="logo" data-k="plane" width="20" height="20"></canvas>
+        <span class="nm"><span class="t11">푸른하늘항공</span><span class="t9 sub">45주</span></span>
+        <span class="pr"><span class="t11">1,109,250원</span><span class="t9 down">-47,250 (4.1%)</span></span>
+      </button>
+      <div class="sect t9 sub">오늘 많이 움직였어요</div>
+      <button type="button" class="row">
+        <canvas class="logo" data-k="sprout" width="20" height="20"></canvas>
+        <span class="nm"><span class="t11">새봄바이오</span><span class="t9 sub">상한가</span></span>
+        <span class="pr"><span class="t11">15,860원</span><span class="t9 up">+30.0%</span></span>
+      </button>
+      <button type="button" class="row">
+        <canvas class="logo" data-k="shield" width="20" height="20"></canvas>
+        <span class="nm"><span class="t11">대한방산</span><span class="t9 sub">방산</span></span>
+        <span class="pr"><span class="t11">132,500원</span><span class="t9 down">-6.7%</span></span>
+      </button>
+    </div>
+    <nav class="tabs only-open" aria-label="폰 메뉴">
+      <button type="button" class="t9" aria-current="page"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+      <button type="button" class="t9"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
+      <button type="button" class="t9"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
+    </nav>
+  </div>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+
+  // 화면에 맞추기. 도트가 뭉개지지 않게 넉넉할 때는 0.5배 단위로만 키운다.
+  function fit() {
+    var s = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+    var k = s >= 1 ? Math.floor(s * 2) / 2 : s;
+    stage.style.transform = 'scale(' + k + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // 장면
+  var scene = PXScenes.__SCENE_NAME__;
+  var S = new PX.Surface(scene.w, scene.h);
+  var cv = document.getElementById('scene');
+  var ctx = cv.getContext('2d');
+  var img = ctx.createImageData(scene.w, scene.h);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var step = slow ? 1000 : 83; // 1초에 12장. 도트 애니메이션의 끊기는 맛.
+  var last = -1e9;
+  function paint(ms) {
+    img.data.set(S.render(scene.draw(S, ms / 1000)));
+    ctx.putImageData(img, 0, 0);
+  }
+  function loop(ms) {
+    if (ms - last >= step) { last = ms; paint(ms); }
+    requestAnimationFrame(loop);
+  }
+  paint(__T0__);
+  requestAnimationFrame(loop);
+
+  // 종목 그림과 탭 그림
+  var LOGO = {
+    star: { bg: '#84407a', map: { y: '#fcd58e' }, rows: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'] },
+    chip: { bg: '#1f4e6a', map: { b: '#96d6d8', d: '#1f4e6a', p: '#58a8bd' }, rows: ['...p.p.p.p..', '..bbbbbbbb..', '.pbbbbbbbbp.', '..bbddddbb..', '.pbbddddbbp.', '..bbddddbb..', '.pbbddddbbp.', '..bbbbbbbb..', '.pbbbbbbbbp.', '..bbbbbbbb..', '...p.p.p.p..', '............'] },
+    plane: { bg: '#3f78e0', map: { w: '#ece5d6', s: '#c3c0ea' }, rows: ['............', '.........ww.', '.......wwww.', '.....wwwwww.', '...wwwwwww..', '.wwwwsswww..', '...wwsswww..', '.....sswww..', '.....sww....', '.....sw.....', '.....s......', '............'] },
+    sprout: { bg: '#2e6b58', map: { g: '#b0d07e', b: '#e8b96e' }, rows: ['............', '..gg....gg..', '.gggg..gggg.', '.ggggggggg..', '..gggggggg..', '....gggg....', '.....gg.....', '.....gg.....', '.....gg.....', '....gggg....', '...bbbbbb...', '............'] },
+    shield: { bg: '#393268', map: { s: '#c3c0ea', w: '#6258a0' }, rows: ['............', '.ssssswssss.', '.ssssswssss.', '.ssssswssss.', '.wwwwwwwwww.', '.ssssswssss.', '..sssswsss..', '..sssswsss..', '...ssswss...', '....sswss...', '.....sw.....', '............'] }
+  };
+  var ICON = {
+    chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+    news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
+    me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............']
+  };
+  function sprite(c, rows, map, ox, oy) {
+    var g = c.getContext('2d');
+    for (var y = 0; y < rows.length; y++) for (var x = 0; x < rows[y].length; x++) {
+      var col = map[rows[y][x]];
+      if (col) { g.fillStyle = col; g.fillRect(ox + x, oy + y, 1, 1); }
+    }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.logo'), function (c) {
+    var L = LOGO[c.getAttribute('data-k')], g = c.getContext('2d');
+    g.fillStyle = L.bg;
+    g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    sprite(c, L.rows, L.map, 4, 4);
+  });
+  function drawIcons() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs canvas'), function (c) {
+      c.getContext('2d').clearRect(0, 0, 12, 12);
+      var on = c.parentNode.getAttribute('aria-current') === 'page';
+      var cs = getComputedStyle(stage);
+      sprite(c, ICON[c.getAttribute('data-i')], { c: (on ? cs.getPropertyValue('--ink') : cs.getPropertyValue('--dim')).trim() }, 0, 0);
+    });
+  }
+  drawIcons();
+
+  // 폰 열고 닫기
+  function setOpen(v) { stage.classList.toggle('open', v); }
+  document.getElementById('peek').addEventListener('click', function () { setOpen(true); });
+  document.getElementById('grip').addEventListener('click', function () { setOpen(!stage.classList.contains('open')); });
+  cv.addEventListener('click', function () { setOpen(false); });
+  if (location.hash === '#open') { // 주소 끝에 #open을 붙이면 연 상태로 바로 시작
+    var sh = document.getElementById('sheet');
+    sh.style.transition = 'none';
+    setOpen(true);
+    setTimeout(function () { sh.style.transition = ''; }, 100);
+  }
+
+  // 눌림 표시만 바꾸는 단순 토글 (시안용)
+  function group(sel, attr) {
+    var bs = document.querySelectorAll(sel);
+    Array.prototype.forEach.call(bs, function (b) {
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(bs, function (o) { if (attr === 'aria-current') o.removeAttribute(attr); else o.setAttribute(attr, 'false'); });
+        b.setAttribute(attr, attr === 'aria-current' ? 'page' : 'true');
+        drawIcons();
+      });
+    });
+  }
+  group('.speed button', 'aria-pressed');
+  group('.chips button', 'aria-pressed');
+  group('.tabs button', 'aria-current');
+})();
+</script>

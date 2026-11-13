@@ -8,3 +8,8 @@ coverage/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# 시안 작업 중 생기는 것
+docs/pixel/out/
+# 남의 앱·그림 레퍼런스는 올리지 않는다
+docs/references/

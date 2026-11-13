@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-11-13T12:30:00Z" },
+  "title": "오늘도 물렸다 화면 시안",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 390, "h": 844, "title": "1. 메인 (회사 장면)", "is_interactive": true },
+    "Phone.dc.html": { "x": 470, "y": 0, "w": 390, "h": 844, "title": "2. 폰 열기 (증권 목록)", "is_interactive": true },
+    "Stock.dc.html": { "x": 940, "y": 0, "w": 390, "h": 844, "title": "3. 종목 상세", "is_interactive": true },
+    "Event.dc.html": { "x": 1410, "y": 0, "w": 390, "h": 844, "title": "4. 이벤트 모달", "is_interactive": true },
+    "Settle.dc.html": { "x": 1880, "y": 0, "w": 390, "h": 844, "title": "5. 20시 결산", "is_interactive": true }
+  },
+  "order": ["Main.dc.html", "Phone.dc.html", "Stock.dc.html", "Event.dc.html", "Settle.dc.html"],
+  "notes": {
+    "flow": { "x": 0, "y": -300, "text": "하루의 흐름 · 첫 시안", "kind": "title1", "maxW": 2270 }
+  },
+  "designSystems": [
+    {
+      "title": "오늘도 물렸다 디자인 시스템",
+      "namespace": "mullyeotda",
+      "artifact": "https://claude.ai/artifact/WWQJDegrFxvRHq9iEC4t8q",
+      "version": "1794535579-bd00",
+      "copiedAt": "2026-11-13T12:30:00Z"
+    }
+  ]
+}

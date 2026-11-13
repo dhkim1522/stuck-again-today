@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>폰 열기 증권 목록</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#3d2f2a}a:hover{color:#3d2f2a}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #f6efe0; color: #3d2f2a; font-family: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-variant-numeric: tabular-nums">
+<svg viewBox="0 0 390 160" width="390" height="160" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<defs>
+<filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="3" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="7"></feDisplacementMap><feGaussianBlur stdDeviation="0.5"></feGaussianBlur></filter>
+<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="8"></feTurbulence><feColorMatrix values="0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .22  0 0 0 .55 0"></feColorMatrix></filter>
+</defs>
+<rect width="390" height="160" fill="#f6efe0"></rect>
+<g filter="url(#wob)">
+<rect x="36" y="96" width="318" height="80" fill="#bfe0f6"></rect>
+<circle cx="292" cy="150" r="38" fill="#fff3b0"></circle>
+<ellipse cx="120" cy="140" rx="46" ry="14" fill="#fbf6ea"></ellipse>
+<rect x="190" y="96" width="10" height="80" fill="#f6efe0"></rect>
+</g>
+<rect width="390" height="160" filter="url(#paper)" opacity=".4" style="mix-blend-mode: multiply"></rect>
+</svg>
+<div style="position: absolute; top: 16px; left: 16px; background: #fbf6ea; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 22px; font-weight: 600">09:12 화요일</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">맑음 · 정규장 · 회사</span>
+</div>
+<div style="position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: #fbf6ea; border-radius: 28px 28px 0 0; display: flex; flex-direction: column">
+<a href="Main.dc.html" aria-label="폰 닫기" style="height: 44px; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box"><span style="width: 44px; height: 5px; border-radius: 3px; background: #f1e3c9"></span></a>
+<div style="padding: 0 16px 16px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">총자산</span>
+<span style="font-size: 30px; line-height: 36px; font-weight: 600">5,214,000<span style="font-size: 12px; font-weight: 500"> 원</span></span>
+<span style="font-size: 15px; line-height: 22px; font-weight: 500; color: #b5332b">▲ +32,400 (+0.62%)</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">주문 가능 현금 1,384,000원</span>
+</div>
+<div style="margin: 0 16px; padding: 4px; background: #f1e3c9; border-radius: 8px; display: flex; gap: 4px">
+<button type="button" aria-pressed="true" style="flex: 1; height: 44px; border: 0; border-radius: 8px; background: #fbf6ea; color: #3d2f2a; font: 600 15px/22px 'IBM Plex Sans KR', sans-serif">보유 3</button>
+<button type="button" aria-pressed="false" style="flex: 1; height: 44px; border: 0; border-radius: 8px; background: #f1e3c9; color: #6e6258; font: 500 15px/22px 'IBM Plex Sans KR', sans-serif">전체 14</button>
+</div>
+<div style="flex: 1; padding: 8px 16px 0; display: flex; flex-direction: column">
+<a href="Stock.dc.html" style="min-height: 64px; display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: #3d2f2a">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 22px; font-weight: 500">별빛엔터</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">엔터 · 12주</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px; align-items: flex-end"><span style="font-size: 15px; line-height: 22px; font-weight: 500">48,350</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #b5332b">▲ +8.41%</span></span>
+</a>
+<a href="Stock.dc.html" style="min-height: 64px; display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: #3d2f2a">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 22px; font-weight: 500">한빛반도체</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">반도체·AI · 30주</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px; align-items: flex-end"><span style="font-size: 15px; line-height: 22px; font-weight: 500">71,200</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #b5332b">▲ +2.30%</span></span>
+</a>
+<a href="Stock.dc.html" style="min-height: 64px; display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: #3d2f2a">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 22px; font-weight: 500">푸른하늘항공</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">항공·여행 · 45주</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px; align-items: flex-end"><span style="font-size: 15px; line-height: 22px; font-weight: 500">24,650</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #35619e">▼ -4.09%</span></span>
+</a>
+<span style="margin-top: 16px; font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">많이 움직인 종목</span>
+<a href="Stock.dc.html" style="min-height: 64px; display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: #3d2f2a">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 22px; font-weight: 500">새봄바이오</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">제약·바이오</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px; align-items: flex-end"><span style="font-size: 15px; line-height: 22px; font-weight: 500">15,860</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #b5332b">▲ +30.00% 상한가</span></span>
+</a>
+<a href="Stock.dc.html" style="min-height: 64px; display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: #3d2f2a">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 22px; font-weight: 500">대한방산</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #6e6258">방산</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px; align-items: flex-end"><span style="font-size: 15px; line-height: 22px; font-weight: 500">132,500</span><span style="font-size: 12px; line-height: 16px; font-weight: 500; color: #35619e">▼ -6.72%</span></span>
+</a>
+</div>
+<nav aria-label="폰 메뉴" style="height: 64px; background: #f1e3c9; display: flex">
+<a href="Phone.dc.html" aria-current="page" style="flex: 1; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #3d2f2a; font-size: 15px; line-height: 22px; font-weight: 600">증권</a>
+<a href="Phone.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; color: #6e6258; font-size: 15px; line-height: 22px; font-weight: 500">뉴스<span aria-label="새 소식 있음" style="width: 8px; height: 8px; border-radius: 4px; background: #ffb74a"></span></a>
+<a href="Phone.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #6e6258; font-size: 15px; line-height: 22px; font-weight: 500">내 정보</a>
+</nav>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

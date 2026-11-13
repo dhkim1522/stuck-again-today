@@ -289,7 +289,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
       if (!hit.length) L.appendChild(empty('find', '찾는 종목이 없어요', '이름을 다시 확인해 주세요'));
       hit.forEach(function (s) { L.appendChild(row(s)); });
     } else if (view === 'hold') {
-      if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '전체에서 골라 첫 주식을 사 보세요', '전체 종목 보기'));
+      if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '전체에서 골라 첫 주식을 매수해 보세요', '전체 종목 보기'));
       me.hold.forEach(function (h) { L.appendChild(row(BY[h[0]], h)); });
       L.appendChild(sect('오늘 많이 움직였어요'));
       var held = {}; me.hold.forEach(function (h) { held[h[0]] = 1; });

@@ -1,7 +1,7 @@
 <title>오늘도 물렸다 종목 상세 시안</title>
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 종목 상세가 있다. 사기·팔기를 누르면 같은 시트 위로 주문 화면이 덮인다.
+/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 종목 상세가 있다. 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다.
    맨 아래 막대는 시안을 보는 도구로, 종목 화면의 상태(평소, 빈손, 상한가, 하한가, 장 마감)를 바꾼다. */
 :root {
   --bg: #0d0b1a;        /* 화면 밖 */
@@ -186,8 +186,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     <button type="button" class="newsrow px6" id="news"><span class="tag px6 t9" id="nTag"></span><span class="t9 tt" id="nTitle"></span><span class="t9 sub" id="nTime"></span></button>
     <div class="note t9" id="note" role="status" hidden></div>
     <div class="acts">
-      <button type="button" class="act sell px6 t11b" id="bSell">팔기</button>
-      <button type="button" class="act buy px6 t11b" id="bBuy">사기</button>
+      <button type="button" class="act sell px6 t11b" id="bSell">매도</button>
+      <button type="button" class="act buy px6 t11b" id="bBuy">매수</button>
       <button type="button" class="act px6 t9" id="bClosed" disabled hidden></button>
     </div>
 
@@ -317,7 +317,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     };
   }
 
-  // 상태별 화면 (시안용). 상한가에서는 살 수 없고 하한가에서는 팔 수 없다 (확정, 기획서 4장). 값이 한도에서 풀리면 바로 다시 된다.
+  // 상태별 화면 (시안용). 상한가에서는 매수할 수 없고 하한가에서는 매도할 수 없다 (확정, 기획서 4장). 값이 한도에서 풀리면 바로 다시 된다.
   var STATES = {
     usual: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 48350, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], data: function () { return usualData(48350, 44600); } },
@@ -325,10 +325,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], data: function () { return usualData(48350, 44600); } },
     upper: { name: '새싹바이오', sec: '제약·바이오', logo: 'plus', price: 8840, prev: 6800, qty: 50, avg: 7150, cash: 1384000, star: true, lim: '상한가',
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '신약 임상 통과', '10:40'], official: true,
-      note: '상한가라 파는 사람이 없어요.\n풀릴 때까지 살 수 없어요.', noBuy: true, data: function () { return limitData(31, 8840, 6800, 0.3, 6650, 7200, 5900); } },
+      note: '상한가라 파는 사람이 없어요.\n풀릴 때까지 매수할 수 없어요.', noBuy: true, data: function () { return limitData(31, 8840, 6800, 0.3, 6650, 7200, 5900); } },
     lower: { name: '깨비AI', sec: '반도체·AI', logo: 'chip', price: 6860, prev: 9800, qty: 120, avg: 10450, cash: 1384000, star: true, lim: '하한가',
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '대표 횡령 혐의', '09:12'], official: true,
-      note: '하한가라 사는 사람이 없어요.\n풀릴 때까지 팔 수 없어요.', noSell: true, data: function () { return limitData(41, 6860, 9800, 0.16, 10300, 9400, 11800); } },
+      note: '하한가라 사는 사람이 없어요.\n풀릴 때까지 매도할 수 없어요.', noSell: true, data: function () { return limitData(41, 6860, 9800, 0.16, 10300, 9400, 11800); } },
     closed: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 47900, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
       clock: '21:40', place: '6월 12일 금 · 집', scene: 'homeNight', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], pxNote: '마감 값',
       closed: '장 마감 · 월요일 08:00에 열려요', data: function () { return usualData(47900, 44600); } }
@@ -389,14 +389,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   function maxQ() { return side === 'buy' ? Math.floor(me.cash / PRICE) : me.qty; }
   function order() {
     var buy = side === 'buy', mx = maxQ(), over = q > mx;
-    $('oTitle').textContent = cur.name + ' ' + (buy ? '사기' : '팔기'); $('oPx').textContent = won(PRICE) + '원';
-    $('oAsk').textContent = buy ? '몇 주 살까요?' : '몇 주 팔까요?';
+    $('oTitle').textContent = cur.name + ' ' + (buy ? '매수' : '매도'); $('oPx').textContent = won(PRICE) + '원';
+    $('oAsk').textContent = buy ? '몇 주 매수할까요?' : '몇 주 매도할까요?';
     $('oQty').textContent = q + '주'; $('oAmt').textContent = q ? '약 ' + won(q * PRICE) + '원' : '아래에서 수량을 눌러 주세요';
-    $('oLimL').textContent = buy ? '살 수 있는 만큼' : '팔 수 있는 만큼'; $('oLim').textContent = '최대 ' + mx + '주';
+    $('oLimL').textContent = buy ? '매수 가능' : '매도 가능'; $('oLim').textContent = '최대 ' + mx + '주';
     $('oLeft').textContent = won(me.cash + (buy ? -1 : 1) * q * PRICE) + '원';
-    $('oWarn').textContent = over ? (buy ? '현금이 모자라요. 최대 ' + mx + '주까지 살 수 있어요.' : '가진 것보다 많아요. 최대 ' + mx + '주까지 팔 수 있어요.') : '';
+    $('oWarn').textContent = over ? (buy ? '현금이 모자라요. 최대 ' + mx + '주까지 돼요.' : '가진 것보다 많아요. 최대 ' + mx + '주까지 돼요.') : '';
     var go = $('oGo'); go.className = 'act px6 t11b ' + (buy ? 'buy' : 'sell'); go.disabled = !q || over;
-    go.textContent = q && !over ? q + '주 ' + (buy ? '사기' : '팔기') : (buy ? '사기' : '팔기');
+    go.textContent = q && !over ? q + '주 ' + (buy ? '매수' : '매도') : (buy ? '매수' : '매도');
   }
   function openOrder(s) { side = s; q = 0; $('order').hidden = false; $('done').hidden = true; order(); icons(); }
   $('bBuy').addEventListener('click', function () { openOrder('buy'); });
@@ -412,7 +412,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     var buy = side === 'buy';
     if (buy) { me.avg = (me.avg * me.qty + PRICE * q) / (me.qty + q); me.qty += q; me.cash -= q * PRICE; }
     else { me.qty -= q; me.cash += q * PRICE; }
-    $('dTitle').textContent = q + '주를 ' + (buy ? '샀어요' : '팔았어요');
+    $('dTitle').textContent = q + '주를 ' + (buy ? '매수했어요' : '매도했어요');
     $('dSub').textContent = '한 주에 ' + won(PRICE) + '원 · 모두 ' + won(q * PRICE) + '원';
     $('done').hidden = false; hold();
   });

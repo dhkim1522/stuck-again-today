@@ -76,10 +76,15 @@ export class World<S = null, N = never> {
     this.stocks = opts.stocks ?? STOCKS;
     this.calendar = opts.calendar ?? new Calendar(TIME.startDate, HOLIDAYS);
     this.events = (opts.events ?? NO_EVENTS) as EventSource<S, N>;
-    this.starts.push({ market: initialMarketState(this.stocks), story: this.events.initial() });
+    this.starts.push({ market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
   }
 
-  /** n번째 거래일 하루치 (1분 단위 주가 포함) */
+  /** 그날 상장돼 있는 종목 (등장일 since가 지난 것) */
+  listedOn(date: string): StockDef[] {
+    return this.stocks.filter((s) => !s.since || s.since <= date);
+  }
+
+  /** n번째 거래일 하루치 (1분 단위 주가 포함). 아직 상장 전인 종목은 들어 있지 않다 */
   day(n: number): WorldDay<N> {
     const hit = this.recent.get(n);
     if (hit) return hit;
@@ -97,18 +102,19 @@ export class World<S = null, N = never> {
     const story = structuredClone(start.story);
     const closed = this.calendar.closedDaysBefore(n);
     const date = this.calendar.dateOf(n);
+    const listed = this.listedOn(date);
     const plan = this.events.planDay(story, {
       seed: this.seed,
       day: n,
       date,
       closedDates: closed.map((d) => new Date(d * 86_400_000).toISOString().slice(0, 10)),
-      stocks: this.stocks,
+      stocks: listed,
     });
     const md = simulateDay(market, {
       seed: this.seed,
       day: n,
       closedDays: n === 0 ? -1 : closed.length,
-      stocks: this.stocks,
+      stocks: listed,
       impulses: plan.impulses,
     });
     if (record && this.starts.length === n + 1) this.starts.push({ market, story });

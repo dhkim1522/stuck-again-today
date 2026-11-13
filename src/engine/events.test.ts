@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVENTS } from '../data/events.ts';
+import { STOCKS } from '../data/stocks.ts';
 import { createEventSource, type NewsItem } from './events.ts';
 import { World } from './world.ts';
 
@@ -20,6 +21,22 @@ describe('이벤트 데이터', () => {
         for (const n of st.next ?? []) expect(e.stages[n.to], `${e.id}.${k} → ${n.to}`).toBeDefined();
       }
     }
+  });
+});
+
+describe('나중에 더한 종목·이벤트 (등장일)', () => {
+  it('등장일 전의 주가와 뉴스는 그대로, 등장일부터 새 종목이 거래된다', () => {
+    const base = new World({ seed: 'since', events: createEventSource() });
+    const since = base.calendar.dateOf(20);
+    const extra = { ...STOCKS[0]!, id: 'later-stock', name: '나중상장', character: 'theme' as const, since };
+    const extraEvent = { ...EVENTS.find((e) => e.id === 'earnings')!, id: 'later-event', since };
+    const updated = new World({ seed: 'since', stocks: [...STOCKS, extra], events: createEventSource([...EVENTS, extraEvent]) });
+    for (let d = 0; d < 20; d++) {
+      expect(updated.day(d).news.map((n) => n.id)).toEqual(base.day(d).news.map((n) => n.id));
+      expect(Array.from(updated.day(d).stocks['saessak-bio']!.prices)).toEqual(Array.from(base.day(d).stocks['saessak-bio']!.prices));
+      expect(updated.day(d).stocks['later-stock']).toBeUndefined();
+    }
+    expect(updated.day(20).stocks['later-stock']!.open).toBeGreaterThan(0);
   });
 });
 

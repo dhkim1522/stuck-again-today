@@ -20,6 +20,10 @@
 // - shock: 영향표의 몇 배만큼 분위기가 즉시 출렁이나 (과잉 반응. 며칠에 걸쳐 되돌아옴)
 // - next: 다음 단계 후보와 확률. 확률 합이 1보다 작으면 나머지는 여기서 끝
 //
+// ── 등장일 (since) ──
+// 게임을 공개한 뒤에 더하는 이벤트에는 since: 'YYYY-MM-DD'(게임 날짜)를 붙인다. 그날부터 일어난다.
+// 붙이지 않으면 이미 지난 날짜의 뉴스와 주가까지 바뀐다.
+//
 // ── 쉬는 기간 (cooldown) ──
 // 개별 기업 이벤트가 같은 종목에 다시 일어나기까지 쉬는 거래일 수. 실적은 분기마다, 임상은 몇 달에 한 번.
 // group이 같은 이벤트끼리는 함께 쉰다 (예: 실적 발표와 어닝 쇼크).
@@ -52,6 +56,7 @@ export interface EventTemplate {
   /** 다시 일어나기까지 쉬는 거래일 수. 개별 기업은 같은 종목 기준(기본 20), 업종은 30, 시장 전체는 60. group이 같으면 함께 쉰다 */
   cooldown?: number;
   group?: string;
+  since?: string;
   /** 개별 기업 이벤트가 고를 수 있는 종목 (비우면 아무 종목) */
   pick?: { sectors?: SectorId[]; characters?: CharacterId[] };
   impact: { target?: number; market?: number; sectors?: Partial<Record<SectorId, number>> };

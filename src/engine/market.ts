@@ -219,6 +219,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
   const M = MARKET;
 
   const marketRng = Rng.of(seed, 'market-mood', day);
+  for (const def of stocks) if (!(def.sector in state.sectorMood)) state.sectorMood[def.sector] = 0;
   const sectorIds = Object.keys(state.sectorMood).sort();
   const sectorRng: Record<string, Rng> = {};
   for (const id of sectorIds) sectorRng[id] = Rng.of(seed, 'sector-mood', id, day);
@@ -246,6 +247,12 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
     goal: number;
   }[] = [];
   for (const def of stocks) {
+    // 새로 상장한 종목은 첫날 아침에 상태를 만든다
+    if (!state.stocks[def.id]) {
+      const fresh = initialMarketState([def]);
+      state.stocks[def.id] = fresh.stocks[def.id]!;
+    }
+    if (!(def.sector in state.sectorMood)) state.sectorMood[def.sector] = 0;
     const s = state.stocks[def.id]!;
     pumpDayStart(s.pump, def, Rng.of(seed, 'pump', def.id, day));
     const { upper, lower } = priceLimits(s.base, M.priceLimit);

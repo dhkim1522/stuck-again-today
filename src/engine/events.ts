@@ -90,8 +90,6 @@ function fill(text: string, stock: StockDef | undefined): string {
 
 export function createEventSource(templates: EventTemplate[] = EVENTS): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
-  const byLayer: Record<EventLayer, EventTemplate[]> = { macro: [], industry: [], company: [] };
-  for (const t of templates) byLayer[t.layer].push(t);
 
   return {
     initial: () => ({ active: [], carry: [], cooldown: {} }),
@@ -101,6 +99,9 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
       state.carry = [];
       const news: NewsItem[] = [];
       const stockById = new Map(ctx.stocks.map((s) => [s.id, s]));
+      // 등장일이 지난 이벤트만 (나중에 더한 이벤트가 지난 날짜를 바꾸지 않게)
+      const byLayer: Record<EventLayer, EventTemplate[]> = { macro: [], industry: [], company: [] };
+      for (const t of templates) if (!t.since || t.since <= ctx.date) byLayer[t.layer].push(t);
       for (const [k, until] of Object.entries(state.cooldown)) if (until <= ctx.day) delete state.cooldown[k];
 
       /** 한 단계를 터뜨린다. effectMinute: 주가에 반영될 시각 */

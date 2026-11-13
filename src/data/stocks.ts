@@ -7,6 +7,8 @@
 // - character: 성격 (characters.ts). 움직임의 크기와 버릇을 정한다
 // - price: 게임 첫날 가격(원). 호가 단위에 맞아야 한다
 // - note: 한 줄 설명
+// - since: (선택) 게임 날짜 'YYYY-MM-DD'. 이 날부터 상장된다. 게임을 공개한 뒤에 더하는 종목에는 꼭 붙인다.
+//   붙이지 않으면 첫날부터 있던 것으로 계산되어, 이미 지난 날짜의 주가와 뉴스까지 바뀐다.
 import type { CharacterId } from './characters.ts';
 import type { SectorId } from './sectors.ts';
 
@@ -17,6 +19,7 @@ export interface StockDef {
   character: CharacterId;
   price: number;
   note: string;
+  since?: string;
 }
 
 type Row = Omit<StockDef, 'sector'>;

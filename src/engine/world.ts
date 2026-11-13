@@ -1,0 +1,139 @@
+// 세계: (시드, 게임 시각) → 주가·뉴스.
+//
+// 하루씩 차례로 계산하며, 매일 아침의 상태를 기억해 둔다. 그래서
+// - 같은 시드면 누가 언제 계산해도 같은 날 같은 주가가 나온다.
+// - 접속하지 않은 동안의 날들은 한꺼번에 빠르게 다시 계산한다.
+// - 이미 계산한 날은 그날 아침 상태에서 바로 다시 만든다.
+
+import { HOLIDAYS } from '../data/holidays.ts';
+import { STOCKS, type StockDef } from '../data/stocks.ts';
+import { TIME } from '../data/time.ts';
+import { Calendar } from './calendar.ts';
+import type { GameTime } from './clock.ts';
+import {
+  MINUTES_PER_DAY,
+  cloneMarketState,
+  initialMarketState,
+  simulateDay,
+  type MarketDay,
+  type MarketState,
+  type ScheduledImpulse,
+} from './market.ts';
+
+/** 이벤트 엔진이 지키는 약속. 매일 아침 그날 일어날 일(주가 충격과 뉴스)을 정한다 */
+export interface EventSource<S, N> {
+  initial(): S;
+  /** state를 고쳐 다음 날로 넘길 상태로 만들고, 오늘의 충격과 뉴스를 돌려준다 */
+  planDay(state: S, ctx: PlanContext): { impulses: ScheduledImpulse[]; news: N[] };
+}
+
+export interface PlanContext {
+  seed: string;
+  day: number;
+  date: string;
+  /** 직전 거래일 뒤로 쉰 날들의 날짜 (주말·공휴일). 그사이 일어난 일도 오늘 아침에 정한다 */
+  closedDates: string[];
+  stocks: StockDef[];
+}
+
+/** 아무 일도 일어나지 않는 세계 (이벤트 없이 주가 모델만 볼 때) */
+export const NO_EVENTS: EventSource<null, never> = {
+  initial: () => null,
+  planDay: () => ({ impulses: [], news: [] }),
+};
+
+interface DayStart<S> {
+  market: MarketState;
+  story: S;
+}
+
+export interface WorldDay<N> extends MarketDay {
+  day: number;
+  date: string;
+  news: N[];
+  impulses: ScheduledImpulse[];
+}
+
+export interface WorldOptions<S, N> {
+  seed: string;
+  stocks?: StockDef[];
+  calendar?: Calendar;
+  events?: EventSource<S, N>;
+}
+
+export class World<S = null, N = never> {
+  readonly seed: string;
+  readonly stocks: StockDef[];
+  readonly calendar: Calendar;
+  private readonly events: EventSource<S, N>;
+  /** n번째 거래일 아침 상태 */
+  private readonly starts: DayStart<S>[] = [];
+  /** 최근에 만든 날 몇 개 */
+  private readonly recent = new Map<number, WorldDay<N>>();
+
+  constructor(opts: WorldOptions<S, N>) {
+    this.seed = opts.seed;
+    this.stocks = opts.stocks ?? STOCKS;
+    this.calendar = opts.calendar ?? new Calendar(TIME.startDate, HOLIDAYS);
+    this.events = (opts.events ?? NO_EVENTS) as EventSource<S, N>;
+    this.starts.push({ market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
+  }
+
+  /** n번째 거래일 아침의 이야기 상태 (진행 중인 이벤트 등). 복사본 */
+  storyAt(n: number): S {
+    while (this.starts.length <= n) this.runDay(this.starts.length - 1, true);
+    return structuredClone(this.starts[n]!.story);
+  }
+
+  /** 그날 상장돼 있는 종목 (등장일 since가 지난 것) */
+  listedOn(date: string): StockDef[] {
+    return this.stocks.filter((s) => !s.since || s.since <= date);
+  }
+
+  /** n번째 거래일 하루치 (1분 단위 주가 포함). 아직 상장 전인 종목은 들어 있지 않다 */
+  day(n: number): WorldDay<N> {
+    const hit = this.recent.get(n);
+    if (hit) return hit;
+    while (this.starts.length <= n) this.runDay(this.starts.length - 1, true);
+    const result = this.runDay(n, false);
+    this.recent.set(n, result);
+    if (this.recent.size > 8) this.recent.delete(this.recent.keys().next().value!);
+    return result;
+  }
+
+  /** n번째 거래일 아침 상태에서 하루를 돌린다. record면 다음 날 아침 상태를 기억한다 */
+  private runDay(n: number, record: boolean): WorldDay<N> {
+    const start = this.starts[n]!;
+    const market = cloneMarketState(start.market);
+    const story = structuredClone(start.story);
+    const closed = this.calendar.closedDaysBefore(n);
+    const date = this.calendar.dateOf(n);
+    const listed = this.listedOn(date);
+    const plan = this.events.planDay(story, {
+      seed: this.seed,
+      day: n,
+      date,
+      closedDates: closed.map((d) => new Date(d * 86_400_000).toISOString().slice(0, 10)),
+      stocks: listed,
+    });
+    const md = simulateDay(market, {
+      seed: this.seed,
+      day: n,
+      closedDays: n === 0 ? -1 : closed.length,
+      stocks: listed,
+      impulses: plan.impulses,
+    });
+    if (record && this.starts.length === n + 1) this.starts.push({ market, story });
+    return { ...md, day: n, date, news: plan.news, impulses: plan.impulses };
+  }
+
+  /** 게임 시각의 체결가. 장이 열리기 전이면 전날 마지막 가격, 끝난 뒤면 20:00 가격 */
+  price(stockId: string, t: GameTime): number {
+    const idx = Math.floor(t.minute - TIME.preOpen) - 1;
+    if (idx < 0) {
+      if (t.day === 0) return this.stocks.find((s) => s.id === stockId)!.price;
+      return this.day(t.day - 1).stocks[stockId]!.close;
+    }
+    return this.day(t.day).stocks[stockId]!.prices[Math.min(idx, MINUTES_PER_DAY - 1)]!;
+  }
+}

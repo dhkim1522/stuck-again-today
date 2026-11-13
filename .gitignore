@@ -16,3 +16,6 @@ docs/references/
 docs/watercolor/out/
 docs/pixel3d/out/
 docs/compare/out/
+
+# 검증 도구 결과
+out/

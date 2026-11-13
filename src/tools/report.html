@@ -1,0 +1,572 @@
+<title>주가 모델 점검</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 레이아웃: 증권 앱처럼 어두운 한 줄 기둥. 요약 → 성격 → 고른 종목 차트 → 업종별 100개 → 시장 분위기 → 실험 */
+:root {
+  color-scheme: dark;
+  --bg: #0f1217;
+  --panel: #171b22;
+  --panel-hi: #1f2530;
+  --line: #262c36;
+  --fg: #e8ebf0;
+  --muted: #8d95a3;
+  --up: #f04452;      /* 상승 = 빨강 (국장 관례) */
+  --down: #4b8bff;    /* 하락 = 파랑 */
+  --lamp: #f2b84b;    /* 게임 속 스탠드 불빛. 강조와 세력·소문 표시 */
+  --ok: #49c98a;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 44px; }
+h1 { font-size: 28px; line-height: 1.25; margin: 0; text-wrap: balance; }
+h2 { font-size: 20px; margin: 0; text-wrap: balance; }
+h3 { font-size: 16px; margin: 0; }
+p { margin: 0; max-width: 65ch; }
+.muted { color: var(--muted); }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+section { display: grid; gap: 14px; min-width: 0; }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; color: var(--lamp); font-weight: 500; }
+
+.seedbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seedbar button { font: inherit; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seedbar button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+
+.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
+.facts b { font-weight: 500; }
+.ok { color: var(--ok); }
+.bad { color: var(--up); }
+
+.ask { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: grid; gap: 8px; }
+.ask ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* 성격 카드: 얌전한 순서로 */
+.chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.char { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
+.char .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.char .top b { font-size: 15px; }
+.char .top span { font-size: 12px; color: var(--muted); }
+.char p { font-size: 13px; color: var(--muted); }
+.meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--lamp); border-radius: 3px; }
+.char .figs { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--muted); }
+.char .figs b { color: var(--fg); font-weight: 500; font-family: var(--font-num); }
+
+/* 고른 종목 */
+.detail { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.stockhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.chips span b { color: var(--fg); font-weight: 500; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.chips .up b { color: var(--up); }
+.chips .down b { color: var(--down); }
+
+.chartbox { position: relative; min-width: 0; }
+.chart { height: 220px; }
+.chart.tall { height: 280px; }
+.readout { font-size: 12px; color: var(--muted); min-height: 1.6em; font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.legend i.line { height: 3px; border-radius: 2px; vertical-align: 3px; width: 16px; }
+
+/* 업종별 작은 차트 */
+.sector { display: grid; gap: 8px; }
+.sector h3 { font-size: 15px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tile { font: inherit; color: inherit; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 2px; cursor: pointer; min-width: 0; }
+.tile:hover { background: var(--panel-hi); }
+.tile[aria-pressed="true"] { border-color: var(--lamp); }
+.tile .nm { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .row { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); }
+.tile .row b { font-family: var(--font-num); font-weight: 500; }
+.tile canvas { width: 100%; height: 34px; display: block; }
+.up-t { color: var(--up); }
+.down-t { color: var(--down); }
+
+.newslist { display: grid; gap: 0; }
+#detail-news { max-height: 380px; overflow-y: auto; }
+.news { font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 2px; display: grid; grid-template-columns: 92px 1fr; gap: 2px 12px; width: 100%; }
+button.news { cursor: pointer; }
+button.news:hover { background: var(--panel-hi); }
+.news .when { font-family: var(--font-num); font-size: 12px; color: var(--muted); line-height: 1.5; }
+.news .what { min-width: 0; display: grid; gap: 2px; }
+.news .ttl { font-size: 14px; font-weight: 500; }
+.news .bdy { font-size: 13px; color: var(--muted); }
+.chip { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 5px; margin-right: 6px; vertical-align: 1px; }
+.chip.rumor { background: rgba(242,184,75,.18); color: var(--lamp); }
+.chip.official { background: var(--fg); color: var(--bg); }
+.chip.follow { background: var(--line); color: var(--fg); }
+.chip.deny { border: 1px solid var(--muted); color: var(--muted); }
+.chip.end { color: var(--muted); }
+.layer-tag { font-size: 11px; color: var(--muted); }
+.more { font: inherit; font-size: 14px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; justify-self: start; }
+.empty { font-size: 13px; color: var(--muted); padding: 8px 0; }
+.meter.quiet i { background: var(--muted); opacity: .45; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.month h3 { font-size: 14px; margin-bottom: 4px; }
+.mgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.mgrid .wd { font-size: 10px; color: var(--muted); text-align: center; }
+.cell { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid transparent; border-radius: 4px; min-height: 40px; padding: 2px 3px; display: grid; align-content: start; gap: 1px; text-align: left; cursor: pointer; min-width: 0; }
+.cell.off { background: transparent; color: var(--muted); border-color: var(--line); }
+.cell[aria-pressed="true"] { border-color: var(--lamp); }
+.cell .n { font-size: 10px; font-family: var(--font-num); display: flex; justify-content: space-between; gap: 2px; }
+.cell .w { font-size: 11px; line-height: 1; }
+.wx { font-style: normal; font-size: 10px; font-weight: 700; font-family: var(--font-body); }
+.wx.clear { color: var(--lamp); }
+.wx.cloudy { color: var(--muted); }
+.wx.rain { color: var(--down); }
+.wx.snow { color: var(--fg); }
+.cell .sp { font-size: 9px; line-height: 1.2; color: var(--lamp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cond-detail { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; display: grid; gap: 4px; }
+.cond-detail b { font-weight: 500; }
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+.layer b { font-size: 14px; }
+.layer span { font-size: 13px; color: var(--muted); }
+
+details { font-size: 14px; color: var(--muted); }
+summary { cursor: pointer; color: var(--fg); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; font-size: 13px; min-width: 760px; width: 100%; }
+th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; font-family: var(--font-num); white-space: nowrap; }
+td.t, th.t { text-align: left; font-family: var(--font-body); }
+td.note { white-space: normal; min-width: 200px; color: var(--muted); }
+th { color: var(--muted); font-weight: 500; font-family: var(--font-body); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:12px">
+    <div class="eyebrow">오늘도 물렸다 · 엔진 점검 3</div>
+    <h1>뉴스가 붙은 1년</h1>
+    <p class="muted">종목 100개에 이벤트(뉴스)를 붙여 1년을 돌렸습니다. 이야기는 며칠에 걸쳐 소문 → 공식 발표 → 후속 보도 → 종결로 흘러가고, 단계마다 확률로 갈립니다. 헛소문도 있습니다. 이벤트는 아직 임시로 24가지(시장 전체 5, 업종 11, 개별 기업 8)입니다.</p>
+  </header>
+
+  <section>
+    <h2>어떤 세계를 볼까요</h2>
+    <p class="muted">같은 시드면 누가 언제 돌려도 같은 주가가 나옵니다. 세계를 바꾸면 운(오르내림의 순서)은 달라지지만 종목의 성격은 그대로입니다.</p>
+    <div class="seedbar" id="seedbar" role="group" aria-label="세계 고르기"></div>
+    <div class="facts" id="facts"></div>
+  </section>
+
+  <section class="ask">
+    <h3>봐 주실 것</h3>
+    <ol>
+      <li>뉴스가 붙은 주가 움직임이 그럴듯한가요? 뉴스 한 번에 움직이는 크기가 너무 크거나 작지 않나요?</li>
+      <li>뉴스 양(개별 기업 하루 3~5건, 업종 주 1~2건, 시장 전체 2~4주에 한 번)이 적당한가요?</li>
+      <li>"소문에 오르고 발표에 빠지는" 흐름과 헛소문이 차트에서 느껴지나요? (종목을 누르면 그 종목 뉴스가 차트 위에 표시됩니다)</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>성격 7가지</h2>
+    <p class="muted">얌전한 순서입니다. 막대는 하루에 평균 몇 % 움직였는지(이 세계에서 실제로 잰 값), 흐린 막대는 뉴스가 없을 때입니다.</p>
+    <div class="chars" id="chars"></div>
+  </section>
+
+  <section id="detail-section">
+    <h2>종목 자세히 보기</h2>
+    <p class="muted">아래 업종별 작은 차트나 뉴스를 누르면 여기에 그 종목의 1년 일봉이 나옵니다. 빨강은 오른 날, 파랑은 내린 날, 뒤에 깔린 띠는 세력이 움직인 기간, 차트 위 글씨는 그 종목의 뉴스입니다(업종 전체 뉴스는 차트 아래 목록에).</p>
+    <div class="detail">
+      <div id="detail-head" style="display:grid;gap:6px"></div>
+      <div class="legend">
+        <span><i style="background:rgba(242,184,75,.16)"></i>세력이 조용히 모으는 중</span>
+        <span><i style="background:rgba(242,184,75,.42)"></i>띄우는 중</span>
+        <span><i style="background:rgba(165,140,255,.35)"></i>던지는 중</span>
+        <span><i style="background:rgba(141,149,163,.16)"></i>식는 중</span>
+      </div>
+      <div class="chartbox"><div class="readout" id="detail-readout"></div><div class="chart tall" id="detail-chart" role="img" aria-label="고른 종목의 1년 일봉"></div></div>
+      <h3 style="font-size:14px">이 종목 뉴스</h3>
+      <div class="newslist" id="detail-news"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>업종별 100개</h2>
+    <p class="muted">작은 차트는 1년 동안의 종가입니다. 모두 같은 눈금이라 납작할수록 얌전한 종목입니다. 점선은 시작가, 노란 바탕은 세력이 띄우고 던진 기간, 오른쪽 숫자는 1년 뒤 수익률입니다.</p>
+    <div id="sectors" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section>
+    <h2>시장 분위기</h2>
+    <p class="muted">공포·탐욕 지수(0~100). 50이 보통, 높으면 다들 들떠 있고 낮으면 겁먹은 상태입니다. 모든 종목이 이 분위기를 함께 탑니다(방어주는 덜, 성장주는 더).</p>
+    <div class="chartbox"><div class="readout" id="mood-readout"></div><div class="chart" id="mood-chart" role="img" aria-label="공포·탐욕 지수 1년 그래프"></div></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">뉴스 탭 미리보기</div>
+    <h2>지난 뉴스</h2>
+    <p class="muted">게임 속 폰의 뉴스 탭에 쌓일 목록입니다. 주말·공휴일에 생긴 뉴스는 그 날짜로 남고, 주가에는 다음 장 시작 때 반영됩니다. 종목 이름이 있는 뉴스를 누르면 위 차트로 갑니다.</p>
+    <div class="seedbar" id="newsfilter" role="group" aria-label="뉴스 종류 고르기"></div>
+    <div class="newslist" id="newsfeed"></div>
+    <button type="button" class="more" id="news-more">5일 더 보기</button>
+  </section>
+
+  <section>
+    <div class="eyebrow">하루 안</div>
+    <h2>1분마다 움직이는 하루</h2>
+    <p class="muted">게임에서는 1분마다 가격이 바뀝니다(08:00~20:00). 띠는 장 구분이고, 빨간·파란 실선은 그날의 상한가·하한가, 세로 표시는 뉴스가 나온 시각입니다.</p>
+    <div class="legend">
+      <span><i style="background:rgba(141,149,163,.10)"></i>프리장 08:00~09:00</span>
+      <span><i style="background:rgba(232,235,240,.03);border:1px solid var(--line)"></i>정규장 09:00~15:30</span>
+      <span><i style="background:rgba(141,149,163,.10)"></i>애프터장 15:30~20:00</span>
+    </div>
+    <div id="intraday" style="display:grid;gap:24px"></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">오늘의 조건</div>
+    <h2>날씨와 특별한 날</h2>
+    <p class="muted">화면이 장면을 고를 때 쓰는 조건입니다. 날씨는 주가처럼 같은 날짜면 모든 플레이어에게 같습니다. 회색 칸은 장이 쉬는 날(주말·공휴일)이고, 날짜를 누르면 그날 점심때의 조건이 나옵니다. 월요일·금요일 같은 요일 조건은 달력에서 뺐습니다.</p>
+    <div class="cond-legend legend" id="cond-legend"></div>
+    <div class="months" id="months"></div>
+    <div class="cond-detail" id="cond-detail"></div>
+  </section>
+
+  <section>
+    <h2>주가를 만드는 네 겹</h2>
+    <div class="layers">
+      <div class="layer"><b>1. 기업 가치</b><span>회사의 진짜 몸값. 천천히 움직이고, 나중에 이벤트가 실제 영향을 줍니다.</span></div>
+      <div class="layer"><b>2. 시장·업종 심리</b><span>공포와 탐욕. 크게 쏠렸다가 며칠~몇 주에 걸쳐 제자리로 돌아옵니다.</span></div>
+      <div class="layer"><b>3. 선반영</b><span>소문이 돌면 미리 오르고, 공식 발표 때 빠집니다.</span></div>
+      <div class="layer"><b>4. 세력</b><span>뉴스와 상관없이 작은 종목을 모았다가 띄우고 던집니다.</span></div>
+    </div>
+    <p class="muted">여기에 몇십 분 단위의 잔물결이 더해집니다. 성격이 각 겹의 크기를 정합니다. 하루 ±30%를 넘을 수 없고, 넘치는 힘은 다음 날로 이어져 연속 상한가가 나오기도 합니다. 플레이어의 매매는 주가를 바꾸지 않습니다.</p>
+  </section>
+
+  <section>
+    <h2>100개 전체 표</h2>
+    <details open>
+      <summary>표 접기·펴기</summary>
+      <div class="tablewrap" style="margin-top:10px"><table id="stat-table"></table></div>
+    </details>
+  </section>
+</div>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const DATA = /*DATA*/null;
+const LW = window.LightweightCharts;
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const C = { bg: css('--bg'), panel: css('--panel'), line: css('--line'), fg: css('--fg'), muted: css('--muted'), up: css('--up'), down: css('--down'), lamp: css('--lamp') };
+const won = (n) => Math.round(n).toLocaleString('ko-KR');
+const pct = (x, sign = true) => (sign && x > 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+const SECTOR = Object.fromEntries(DATA.sectors.map((s) => [s.id, s.name]));
+const CH = DATA.characters;
+const CH_ORDER = ['defensive', 'bluechip', 'cyclical', 'growth', 'theme', 'dream', 'penny'];
+const PUMP_COLOR = { a: 'rgba(242,184,75,.16)', p: 'rgba(242,184,75,.42)', d: 'rgba(165,140,255,.35)', f: 'rgba(141,149,163,.16)' };
+const PUMP_TEXT = { a: ' · 세력 모으는 중', p: ' · 세력 띄우는 중', d: ' · 세력 던지는 중', f: ' · 식는 중', '.': '' };
+const TAG_CLASS = { '소문': 'rumor', '공식 발표': 'official', '후속 보도': 'follow', '해명': 'deny', '종결': 'end' };
+const TAG_SHORT = { '소문': '소문', '공식 발표': '발표', '후속 보도': '후속', '해명': '해명', '종결': '종결' };
+const LAYER_NAME = { macro: '시장 전체', industry: '업종', company: '개별 기업' };
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const hhmm = (m) => `${two(Math.floor(m / 60) % 24)}:${two(m % 60)}`;
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function newsHtml(n, clickable) {
+  const wd = WD[new Date(n.d + 'T00:00:00Z').getUTCDay()];
+  const tag = `<span class="chip ${TAG_CLASS[n.tag] || 'end'}">${n.tag}</span>`;
+  const who = n.stock ? R.stocks.find((s) => s.id === n.stock).name : n.sectors.map((x) => SECTOR[x]).join(' · ');
+  const inner = `<span class="when">${n.d.slice(5).replace('-', '.')} (${wd})<br>${hhmm(n.m)}</span><span class="what"><span class="ttl">${tag}${esc(n.title)}</span><span class="bdy">${esc(n.body)}</span><span class="layer-tag">${LAYER_NAME[n.layer]} · ${esc(who)}</span></span>`;
+  return clickable && n.stock ? `<button type="button" class="news" data-stock="${n.stock}">${inner}</button>` : `<div class="news">${inner}</div>`;
+}
+/** 이 종목에 걸린 뉴스: 대상 종목이거나, 업종·시장 뉴스 중 이 종목 업종이 가장 크게 걸린 것 */
+function newsFor(st) {
+  return R.news.filter((n) => n.stock === st.id || (!n.stock && n.sectors[0] === st.sector));
+}
+
+// 날짜 눈금: 해가 바뀌면 "2028년", 달이 바뀌면 "3월", 그 밖에는 "15일". 1분 차트는 "09:30"
+function parts(t) {
+  if (typeof t === 'number') { const d = new Date(t * 1000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), hh: d.getUTCHours(), mm: d.getUTCMinutes() }; }
+  if (typeof t === 'string') { const [y, m, d] = t.split('-').map(Number); return { y, m, d }; }
+  return { y: t.year, m: t.month, d: t.day };
+}
+const two = (n) => String(n).padStart(2, '0');
+function tickMark(t, type) {
+  const p = parts(t);
+  if (type === 0) return `${p.y}년`;
+  if (type === 1) return `${p.m}월`;
+  if (type === 2) return `${p.d}일`;
+  return `${two(p.hh)}:${two(p.mm)}`;
+}
+const key = (t) => { if (typeof t === 'string') return t; const p = parts(t); return `${p.y}-${two(p.m)}-${two(p.d)}`; };
+function fmtTime(t) { const p = parts(t); return p.hh !== undefined ? `${two(p.hh)}:${two(p.mm)}` : `${p.y}.${p.m}.${p.d}`; }
+
+let charts = [];
+function makeChart(el, extra = {}) {
+  const chart = LW.createChart(el, {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: 'rgba(0,0,0,0)' }, textColor: C.muted, fontFamily: css('--font-num'), fontSize: 11 },
+    grid: { vertLines: { visible: false }, horzLines: { color: C.line } },
+    rightPriceScale: { borderVisible: false },
+    timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true },
+    crosshair: { mode: 0, vertLine: { color: C.muted, labelBackgroundColor: C.panel }, horzLine: { color: C.muted, labelBackgroundColor: C.panel } },
+    handleScroll: false,
+    handleScale: false,
+    localization: { priceFormatter: (p) => won(p), locale: 'ko-KR', timeFormatter: fmtTime },
+    ...extra,
+  });
+  chart.timeScale().applyOptions({ tickMarkFormatter: tickMark });
+  charts.push(chart);
+  return chart;
+}
+function bandSeries(chart) {
+  const s = chart.addHistogramSeries({ priceScaleId: 'bands', priceLineVisible: false, lastValueVisible: false, base: 0 });
+  chart.priceScale('bands').applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false });
+  return s;
+}
+
+let R = null;
+let selected = 'hanbit-semi';
+let detailChart = null;
+
+function drawSpark(canvas, id) {
+  const rows = R.ohlc[id], pump = R.pump[id], start = R.stocks.find((s) => s.id === id).price;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 130, h = canvas.clientHeight || 34;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr);
+  // 모든 작은 차트가 같은 눈금(시작가 대비 -50% ~ +150%, 로그)을 써서 얌전한 종목은 납작하고 요동치는 종목은 크게 보인다
+  const closes = rows.map((r) => r[4]);
+  const LO = Math.log(0.5), HI = Math.log(2.5);
+  const x = (i) => (i / (closes.length - 1)) * (w - 2) + 1;
+  const y = (v) => { const r = Math.min(HI, Math.max(LO, Math.log(v / start))); return h - 2 - ((r - LO) / (HI - LO)) * (h - 4); };
+  g.fillStyle = 'rgba(242,184,75,.18)';
+  for (let i = 0; i < pump.length; i++) if (pump[i] === 'p' || pump[i] === 'd') g.fillRect(x(i) - (w / closes.length) / 2, 0, w / closes.length + 0.5, h);
+  g.strokeStyle = C.line; g.setLineDash([2, 3]); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, y(start)); g.lineTo(w, y(start)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = closes.at(-1) >= start ? C.up : C.down; g.lineWidth = 1.5; g.lineJoin = 'round';
+  g.beginPath(); closes.forEach((c, i) => (i ? g.lineTo(x(i), y(c)) : g.moveTo(x(i), y(c)))); g.stroke();
+}
+
+function renderDetail() {
+  const st = R.stocks.find((s) => s.id === selected);
+  const S = st.stats, ch = CH[st.character];
+  document.querySelectorAll('.tile').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.id === selected)));
+  document.getElementById('detail-head').innerHTML = `
+    <div class="stockhead"><h3>${st.name}</h3><span class="tag">${SECTOR[st.sector]}</span><span class="tag">${ch.name}</span><span class="muted" style="font-size:13px">${st.note}</span></div>
+    <div class="chips">
+      <span>시작 <b>${won(st.price)}원</b></span>
+      <span class="${S.total >= 0 ? 'up' : 'down'}">1년 뒤 <b>${pct(S.total)}</b></span>
+      <span class="up">최고 <b>${pct(S.max)}</b></span>
+      <span class="down">최저 <b>${pct(S.min)}</b></span>
+      <span>하루 평균 흔들림 <b>±${(S.dailySd * 100).toFixed(1)}%</b></span>
+      <span>상한가 <b>${S.upLimit}번</b> · 하한가 <b>${S.downLimit}번</b></span>
+      <span>세력 <b>${S.pumpEpisodes}번</b></span>
+    </div>`;
+  if (detailChart) { detailChart.remove(); charts = charts.filter((c) => c !== detailChart); }
+  const chart = (detailChart = makeChart(document.getElementById('detail-chart')));
+  const rows = R.ohlc[selected], pump = R.pump[selected];
+  bandSeries(chart).setData(rows.map((_, i) => ({ time: R.dates[i], value: PUMP_COLOR[pump[i]] ? 1 : 0, color: PUMP_COLOR[pump[i]] || 'rgba(0,0,0,0)' })));
+  const candle = chart.addCandlestickSeries({ upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down, priceLineVisible: false, lastValueVisible: true });
+  candle.setData(rows.map((r, i) => ({ time: R.dates[i], open: r[0], high: r[1], low: r[2], close: r[3] })));
+  // 뉴스 표시: 쉬는 날 뉴스는 다음 거래일 칸에
+  const mine = newsFor(st);
+  const tradeDay = (d) => R.dates.find((x) => x >= d);
+  const marks = new Map();
+  for (const n of mine) {
+    if (!n.stock) continue; // 차트에는 이 종목 뉴스만. 업종 뉴스는 아래 목록에
+    const t = tradeDay(n.d);
+    if (!t) continue;
+    const prev = marks.get(t);
+    const text = TAG_SHORT[n.tag];
+    marks.set(t, prev ? { ...prev, text: prev.text + '·' + TAG_SHORT[n.tag] } : { time: t, position: 'aboveBar', shape: 'arrowDown', color: n.tag === '소문' ? C.lamp : n.tag === '해명' ? C.muted : C.fg, text });
+  }
+  candle.setMarkers([...marks.values()].sort((a, b) => (a.time < b.time ? -1 : 1)));
+  chart.timeScale().fitContent();
+  document.getElementById('detail-news').innerHTML = mine.length ? mine.map((n) => newsHtml(n, false)).join('') : '<div class="empty">이 종목에 걸린 뉴스가 없었습니다.</div>';
+  const ro = document.getElementById('detail-readout');
+  const idx = new Map(R.dates.map((d, i) => [d, i]));
+  const show = (i) => { const r = rows[i], base = i ? rows[i - 1][4] : st.price; ro.textContent = `${R.dates[i]}  시 ${won(r[0])}  고 ${won(r[1])}  저 ${won(r[2])}  종 ${won(r[3])}  ${pct(r[4] / base - 1)}${PUMP_TEXT[pump[i]] || ''}`; };
+  show(rows.length - 1);
+  chart.subscribeCrosshairMove((p) => show(p.time && idx.has(key(p.time)) ? idx.get(key(p.time)) : rows.length - 1));
+}
+
+const W_ICON = { clear: '<i class="wx clear">맑</i>', cloudy: '<i class="wx cloudy">흐</i>', rain: '<i class="wx rain">비</i>', snow: '<i class="wx snow">눈</i>' };
+const SP_SHORT = { payday: '월급', rentday: '월세', beforeFestival: '명절 전', afterFestival: '명절 끝', beforeLongBreak: '연휴 전', christmasEve: '이브', yearEnd: '연말', newYear: '새해', firstTradingDay: '개장', lastTradingDay: '폐장', gameFirstDay: '첫날' };
+const HIDE_SP = new Set(['monday', 'friday']);
+let condSelected = null;
+function renderConditions() {
+  const days = R.conditions;
+  document.getElementById('cond-legend').innerHTML = Object.entries(W_ICON).map(([k, v]) => `<span>${v} ${DATA.weatherNames[k]}</span>`).join('') + '<span style="color:var(--lamp)">노란 글씨: 특별한 날</span>';
+  const byMonth = new Map();
+  for (const c of days) { const k = c.d.slice(0, 7); if (!byMonth.has(k)) byMonth.set(k, []); byMonth.get(k).push(c); }
+  document.getElementById('months').innerHTML = [...byMonth].map(([k, list]) => {
+    const firstWd = new Date(list[0].d + 'T00:00:00Z').getUTCDay();
+    const pads = Array.from({ length: firstWd }, () => '<span></span>').join('');
+    const cells = list.map((c) => {
+      const sp = (c.special || []).filter((x) => !HIDE_SP.has(x)).map((x) => SP_SHORT[x] || DATA.special[x]).join('·');
+      return `<button type="button" class="cell ${c.trading ? '' : 'off'}" id="cell-${c.d}" data-d="${c.d}" aria-pressed="false" aria-label="${c.d} ${DATA.weatherNames[c.weather]}${c.closed ? ' ' + c.closed : ''}${sp ? ' ' + sp : ''}"><span class="n"><span>${Number(c.d.slice(8))}</span><span class="w">${W_ICON[c.weather]}</span></span>${sp ? `<span class="sp">${sp}</span>` : ''}${!c.trading && c.closed && !/요일/.test(c.closed) ? `<span class="sp" style="color:var(--muted)">${c.closed}</span>` : ''}</button>`;
+    }).join('');
+    return `<div class="month"><h3>${Number(k.slice(0, 4))}년 ${Number(k.slice(5))}월</h3><div class="mgrid">${WD.map((w) => `<span class="wd">${w}</span>`).join('')}${pads}${cells}</div></div>`;
+  }).join('');
+  document.querySelectorAll('#months .cell').forEach((b) => b.addEventListener('click', () => { condSelected = b.dataset.d; showCond(); }));
+  if (!condSelected || !days.some((c) => c.d === condSelected)) condSelected = (days.find((c) => (c.special || []).includes('payday')) || days[0]).d;
+  showCond();
+}
+function showCond() {
+  const c = R.conditions.find((x) => x.d === condSelected);
+  document.querySelectorAll('#months .cell').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === condSelected)));
+  const wd = WD[new Date(c.d + 'T00:00:00Z').getUTCDay()];
+  const sp = (c.special || []).map((x) => DATA.special[x]).join(', ') || '없음';
+  document.getElementById('cond-detail').innerHTML = c.trading
+    ? `<span><b>${c.d} (${wd}) 12:00</b> · 장소 회사 · 시간대 낮</span><span>날씨 <b>${DATA.weatherNames[c.weather]}</b> · 특별한 날 <b>${sp}</b></span><span>진행 중인 이야기 <b>${c.ongoing}개</b> · 시장 분위기 <b>${c.fearGreed}</b> (공포·탐욕 지수)</span><span class="muted">계좌 상태(평범/물림/대박)는 플레이어마다 달라 여기서는 뺐습니다.</span>`
+    : `<span><b>${c.d} (${wd})</b> · 장이 쉬는 날${c.closed && !/요일/.test(c.closed) ? ` (${c.closed})` : ''}</span><span>날씨 <b>${DATA.weatherNames[c.weather]}</b> · 주말·공휴일은 주마등으로 지나갑니다</span>`;
+}
+
+let newsDays = 5;
+let newsLayer = 'all';
+function renderNews() {
+  const until = R.dates[Math.min(R.dates.length - 1, newsDays - 1)];
+  const list = R.news.filter((n) => n.d <= until && (newsLayer === 'all' || n.layer === newsLayer));
+  const feed = document.getElementById('newsfeed');
+  feed.innerHTML = list.map((n) => newsHtml(n, true)).join('') || '<div class="empty">뉴스가 없습니다.</div>';
+  feed.querySelectorAll('button.news').forEach((b) => b.addEventListener('click', () => {
+    selected = b.dataset.stock;
+    renderDetail();
+    document.getElementById('detail-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  document.getElementById('news-more').hidden = newsDays >= R.dates.length;
+}
+{
+  const bar = document.getElementById('newsfilter');
+  for (const [k, label] of [['all', '전체'], ['macro', '시장 전체'], ['industry', '업종'], ['company', '개별 기업']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'news-' + k; b.textContent = label;
+    b.setAttribute('aria-pressed', String(k === 'all'));
+    b.addEventListener('click', () => { newsLayer = k; bar.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderNews(); });
+    bar.appendChild(b);
+  }
+  document.getElementById('news-more').addEventListener('click', () => { newsDays += 5; renderNews(); });
+}
+
+function render(seed) {
+  charts.forEach((c) => c.remove());
+  charts = []; detailChart = null;
+  R = DATA.worlds.find((r) => r.seed === seed);
+  document.querySelectorAll('#seedbar button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.seed === seed)));
+
+  document.getElementById('facts').innerHTML = `
+    <span>기간 <b class="num">${R.from} ~ ${R.to}</b> (거래일 ${R.days}일)</span>    <span>같은 시드로 두 번 돌리기: <b class="${R.repeatSame ? 'ok' : 'bad'}">${R.repeatSame ? '1분 단위까지 완전히 같음' : '다름'}</b></span>
+    <span>이야기 <b class="num">${['macro', 'industry', 'company'].map((l) => `${LAYER_NAME[l]} ${new Set(R.news.filter((n) => n.layer === l).map((n) => n.story)).size}개`).join(' · ')}</b> (뉴스 ${R.news.length}건)</span>`;
+  // 기본으로 보여 줄 종목: 임상 결과가 난 종목
+  const clin = R.news.find((n) => n.stock && /임상 (성공|실패)/.test(n.title));
+  selected = clin ? clin.stock : 'hanbit-semi';
+
+  // 성격 카드
+  const byCh = {};
+  for (const s of R.stocks) (byCh[s.character] ??= []).push(s);
+  const maxSd = Math.max(...CH_ORDER.map((c) => byCh[c].reduce((a, s) => a + s.stats.dailySd, 0) / byCh[c].length));
+  document.getElementById('chars').innerHTML = CH_ORDER.map((c) => {
+    const list = byCh[c], sd = list.reduce((a, s) => a + s.stats.dailySd, 0) / list.length;
+    const pumps = list.reduce((a, s) => a + s.stats.pumpEpisodes, 0) / list.length;
+    const ups = list.reduce((a, s) => a + s.stats.upLimit, 0) / list.length;
+    const qsd = list.reduce((a, s) => a + s.quiet.dailySd, 0) / list.length;
+    return `<div class="char"><div class="top"><b>${CH[c].name}</b><span>${list.length}종목</span></div>
+      <p>${CH[c].blurb}</p>
+      <div class="meter" role="img" aria-label="하루 평균 흔들림 ${(sd * 100).toFixed(1)}%"><i style="width:${(sd / maxSd) * 100}%"></i></div>
+      <div class="meter quiet" role="img" aria-label="뉴스가 없을 때 ${(qsd * 100).toFixed(1)}%"><i style="width:${(qsd / maxSd) * 100}%"></i></div>
+      <div class="figs"><span>하루 <b>±${(sd * 100).toFixed(1)}%</b> (뉴스 없이 ±${(qsd * 100).toFixed(1)}%)</span><span>세력 1년 <b>${pumps.toFixed(1)}번</b></span><span>상한가 1년 <b>${ups.toFixed(1)}번</b></span></div></div>`;
+  }).join('');
+
+  // 업종별 작은 차트
+  const secWrap = document.getElementById('sectors');
+  secWrap.innerHTML = '';
+  for (const sec of DATA.sectors) {
+    const list = R.stocks.filter((s) => s.sector === sec.id).sort((a, b) => CH_ORDER.indexOf(a.character) - CH_ORDER.indexOf(b.character));
+    const box = document.createElement('div');
+    box.className = 'sector';
+    box.innerHTML = `<h3>${sec.name}</h3><div class="tiles">${list.map((s) => `
+      <button type="button" class="tile" id="tile-${s.id}" data-id="${s.id}" aria-pressed="false" aria-label="${s.name} 자세히 보기">
+        <span class="nm">${s.name}</span>
+        <canvas aria-hidden="true"></canvas>
+        <span class="row"><span>${CH[s.character].name}</span><b class="${s.stats.total >= 0 ? 'up-t' : 'down-t'}">${pct(s.stats.total)}</b></span>
+      </button>`).join('')}</div>`;
+    secWrap.appendChild(box);
+  }
+  document.querySelectorAll('.tile').forEach((t) => {
+    drawSpark(t.querySelector('canvas'), t.dataset.id);
+    t.addEventListener('click', () => {
+      selected = t.dataset.id;
+      renderDetail();
+      document.getElementById('detail-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  renderDetail();
+
+  // 시장 분위기
+  {
+    const chart = makeChart(document.getElementById('mood-chart'));
+    const s = chart.addAreaSeries({ lineColor: C.lamp, lineWidth: 2, topColor: 'rgba(242,184,75,.22)', bottomColor: 'rgba(242,184,75,0)', priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+    s.setData(R.mood.map((m) => ({ time: m.d, value: m.v })));
+    s.createPriceLine({ price: 50, color: C.muted, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '보통' });
+    chart.applyOptions({ localization: { priceFormatter: (p) => Math.round(p), timeFormatter: fmtTime } });
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.04, bottom: 0.04 } });
+    chart.timeScale().fitContent();
+    const ro = document.getElementById('mood-readout');
+    const label = (v) => (v >= 70 ? '탐욕' : v >= 55 ? '들뜸' : v > 45 ? '보통' : v > 30 ? '불안' : '공포');
+    const last = R.mood.at(-1);
+    const show = (d, v) => { ro.textContent = `${d}  지수 ${v} (${label(v)})`; };
+    show(last.d, last.v);
+    chart.subscribeCrosshairMove((p) => { const v = p.time && p.seriesData.get(s); v ? show(key(p.time), v.value) : show(last.d, last.v); });
+  }
+
+  // 뉴스 탭
+  newsDays = 5;
+  renderNews();
+
+  // 하루 안
+  const wrap = document.getElementById('intraday');
+  wrap.innerHTML = '';
+  for (const it of R.intraday) {
+    const name = R.stocks.find((s) => s.id === it.stock).name;
+    const box = document.createElement('div');
+    box.style.cssText = 'display:grid;gap:6px;min-width:0';
+    const close = it.prices.at(-1);
+    box.innerHTML = `<h3>${it.label}: ${name} <span class="muted num" style="font-weight:400">${it.date}</span></h3>${it.mark ? `<p class="muted" style="font-size:13px">${hhmm(it.mark.m)} "${esc(it.mark.text)}". 소문 때 미리 오른 만큼 발표 뒤에 빠지는지 보세요.</p>` : ''}<div class="chartbox"><div class="readout"></div><div class="chart" role="img" aria-label="${name} ${it.date} 1분 단위 가격"></div></div>`;
+    wrap.appendChild(box);
+    const chart = makeChart(box.querySelector('.chart'), { timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, fixLeftEdge: true, fixRightEdge: true } });
+    const [y, m, d] = it.date.split('-').map(Number);
+    const t0 = Date.UTC(y, m - 1, d) / 1000;
+    const tm = (i) => t0 + (8 * 60 + i + 1) * 60;
+    bandSeries(chart).setData(it.prices.map((_, i) => { const min = 8 * 60 + i; const reg = min >= 540 && min < 930; return { time: tm(i), value: 1, color: reg ? 'rgba(232,235,240,.03)' : 'rgba(141,149,163,.10)' }; }));
+    const line = chart.addLineSeries({ color: close >= it.base ? C.up : C.down, lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
+    line.setData(it.prices.map((p, i) => ({ time: tm(i), value: p })));
+    line.createPriceLine({ price: it.base, color: C.muted, lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '전날 종가' });
+    const hi = Math.max(...it.prices), lo = Math.min(...it.prices);
+    if (hi >= it.base * 1.15) line.createPriceLine({ price: it.upper, color: C.up, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '상한가' });
+    if (lo <= it.base * 0.85) line.createPriceLine({ price: it.lower, color: C.down, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '하한가' });
+    if (it.mark) line.setMarkers([{ time: tm(Math.max(0, Math.min(it.prices.length - 1, it.mark.m - 8 * 60 - 1))), position: 'aboveBar', shape: 'arrowDown', color: C.fg, text: '공식 발표' }]);
+    chart.timeScale().fitContent();
+    const ro = box.querySelector('.readout');
+    const hm = (i) => { const mm = 8 * 60 + i + 1; return `${two(Math.floor(mm / 60))}:${two(mm % 60)}`; };
+    const show = (i) => { i = Math.max(0, Math.min(it.prices.length - 1, i)); ro.textContent = `${hm(i)}  ${won(it.prices[i])}원  전날 대비 ${pct(it.prices[i] / it.base - 1)}`; };
+    show(it.prices.length - 1);
+    chart.subscribeCrosshairMove((p) => show(p.time ? Math.round((p.time - t0) / 60 - 8 * 60 - 1) : it.prices.length - 1));
+  }
+
+  // 오늘의 조건 달력
+  renderConditions();
+
+  // 표
+  const sorted = [...R.stocks].sort((a, b) => DATA.sectors.findIndex((s) => s.id === a.sector) - DATA.sectors.findIndex((s) => s.id === b.sector) || CH_ORDER.indexOf(a.character) - CH_ORDER.indexOf(b.character));
+  document.getElementById('stat-table').innerHTML = `<thead><tr><th class="t">종목</th><th class="t">업종</th><th class="t">성격</th><th class="t">한 줄 설명</th><th>시작가</th><th>1년 뒤</th><th>하루 흔들림</th><th>세력</th><th>상한가</th></tr></thead><tbody>${sorted.map((s) => `<tr><td class="t">${s.name}</td><td class="t">${SECTOR[s.sector]}</td><td class="t">${CH[s.character].name}</td><td class="t note">${s.note}</td><td>${won(s.price)}</td><td class="${s.stats.total >= 0 ? 'up-t' : 'down-t'}">${pct(s.stats.total)}</td><td>±${(s.stats.dailySd * 100).toFixed(1)}%</td><td>${s.stats.pumpEpisodes}번</td><td>${s.stats.upLimit}번</td></tr>`).join('')}</tbody>`;
+}
+
+const bar = document.getElementById('seedbar');
+for (const r of DATA.worlds) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'seed-' + r.seed;
+  b.dataset.seed = r.seed;
+  b.textContent = `세계 "${r.seed}"`;
+  b.addEventListener('click', () => render(r.seed));
+  bar.appendChild(b);
+}
+render(DATA.worlds[0].seed);
+</script>

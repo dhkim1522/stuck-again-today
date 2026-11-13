@@ -14,6 +14,12 @@ const ENGINE = ['engine.js', 'glyphs.js', 'kit.js'].map(read).join('\n');
 const scenes = fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort().map(read).join('\n');
 const variants = [
   {
+    file: 'mock-office', scene: 'dayOffice', theme: '', t0: 3000,
+    title: '오늘도 물렸다 회사 책상 시안', clock: '13:20', place: '6월 12일 금 · 회사',
+    sleep: '',
+    aria: '낮의 회사 창가 자리. 주인공이 모니터의 엑셀 앞에 앉아 있고, 모니터 옆에 몰래 세워 둔 폰에는 주식 차트가 떠 있다. 창밖으로 빌딩과 뭉게구름이 보이고, 칸막이 너머로 부장이 지나간다.',
+  },
+  {
     file: 'mock-rain', scene: 'nightRain', theme: '', t0: 3000,
     title: '오늘도 물렸다 비 오는 밤 시안', clock: '19:42', place: '6월 12일 금 · 퇴근길',
     sleep: '',

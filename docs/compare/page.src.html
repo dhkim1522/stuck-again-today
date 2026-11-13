@@ -1,0 +1,215 @@
+<title>오늘도 물렸다 그림체 최종 비교</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/*__FONTS__*/
+/* 배치: 위에 다섯 장면 × 세 안의 표(멈춘 그림), 칸을 누르면 그 장면이 폰 화면 크기로 움직이며 열리고, 안을 바꿔 가며 같은 장면을 비교한다. */
+:root {
+  --bg: #13111f;
+  --panel: #1d1a2e;
+  --line: #2c2843;
+  --ink: #efe9f6;
+  --sub: #a49dbd;
+  --a: #f0a03c;   /* A안 표시색 */
+  --b: #6fb3d8;   /* B안 표시색 */
+  --c: #e2708a;   /* C안 표시색 */
+  color-scheme: dark;
+}
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; }
+body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 860px; margin: 0 auto; padding-block: 28px 48px; display: flex; flex-direction: column; gap: 20px; }
+h1 { margin: 0; font-size: 24px; line-height: 32px; text-wrap: balance; }
+.lead { margin: 0; color: var(--sub); font-size: 14px; line-height: 22px; max-width: 62ch; }
+.legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.legend div { background: var(--panel); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; border-top: 3px solid var(--k); min-width: 0; }
+.legend b { font-size: 15px; }
+.legend span { font-size: 12px; line-height: 18px; color: var(--sub); }
+table { width: 100%; border-collapse: separate; border-spacing: 8px 10px; table-layout: fixed; margin: -10px -8px; width: calc(100% + 16px); }
+th { font-size: 13px; font-weight: 500; color: var(--sub); text-align: left; }
+th.k { text-align: center; color: var(--ink); }
+thead th:first-child { width: 58px; }
+tbody th { font-size: 13px; line-height: 18px; vertical-align: middle; }
+tbody th small { display: block; color: var(--sub); font-weight: 400; font-size: 11px; }
+td { padding: 0; }
+.cell { display: block; width: 100%; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: #000; cursor: pointer; position: relative; aspect-ratio: 390 / 844; }
+.cell.ev { aspect-ratio: 3 / 2; }
+.cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cell .pix { image-rendering: pixelated; }
+.cell:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.cell::after { content: '움직임 보기'; position: absolute; left: 6px; bottom: 6px; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: rgba(19, 17, 31, 0.78); color: var(--ink); }
+.note { font-size: 13px; line-height: 21px; color: var(--sub); margin: 0; }
+
+/* 움직이는 화면 보기 */
+#viewer { position: fixed; inset: 0; background: rgba(10, 9, 18, 0.94); display: flex; flex-direction: column; align-items: center; z-index: 20; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+#viewer[hidden] { display: none; }
+.vbar { width: 100%; max-width: 560px; box-sizing: border-box; padding: 10px max(16px, env(safe-area-inset-left, 0px)) 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.seg { display: flex; gap: 4px; background: var(--panel); padding: 4px; border-radius: 12px; }
+.seg button, .close { font: inherit; border: 0; cursor: pointer; border-radius: 9px; height: 40px; padding: 0 14px; background: transparent; color: var(--sub); font-size: 14px; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.close { background: var(--panel); color: var(--ink); }
+.scenes { width: 100%; max-width: 560px; box-sizing: border-box; padding: 0 16px 8px; display: flex; gap: 6px; overflow-x: auto; }
+.scenes button { flex: none; font: inherit; border: 1px solid var(--line); background: transparent; color: var(--sub); border-radius: 18px; height: 34px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.scenes button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+#holder { flex: 1; min-height: 0; width: 100%; position: relative; overflow: hidden; }
+#viewer #screen { position: absolute; left: 50%; top: 50%; transform-origin: center center; background: #000; overflow: hidden; }
+#screen canvas { position: absolute; left: 0; top: 0; }
+#screen .wcpaper { mix-blend-mode: multiply; }
+.hud { position: absolute; left: 14px; top: 14px; padding: 6px 12px 7px; border-radius: 10px; background: rgba(19, 17, 31, 0.78); color: #fff; display: flex; flex-direction: column; line-height: 1.25; pointer-events: none; }
+.hud b { font-size: 20px; } .hud span { font-size: 11px; color: #cfc8e6; }
+.hud.light { background: rgba(255, 254, 251, 0.9); color: #1f1d26; } .hud.light span { color: #6f6a78; }
+.tag { position: absolute; right: 14px; top: 14px; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #13111f; pointer-events: none; }
+@media (max-width: 520px) { .legend { grid-template-columns: 1fr; } thead th:first-child { width: 44px; } tbody th small { display: none; } .cell::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<main>
+  <h1>그림체 최종 비교</h1>
+  <p class="lead">세 가지 그림체로 같은 다섯 장면을 그렸습니다. 표에서 칸을 누르면 그 장면이 폰 화면 크기로 움직이며 열리고, 위쪽 A·B·C 버튼으로 같은 장면을 다른 그림체로 바로 바꿔 볼 수 있습니다.</p>
+  <div class="legend">
+    <div style="--k: var(--a)"><b>A · 감성 도트</b><span>칸을 직접 찍어 그림. 번지는 빛과 짙은 색, 손으로 찍은 디테일.</span></div>
+    <div style="--k: var(--b)"><b>B · 수채화</b><span>흰 종이 위 펜 선과 투명한 칠. 밝고 부드러운 그림책 느낌.</span></div>
+    <div style="--k: var(--c)"><b>C · 고퀄리티 도트</b><span>3D로 지은 장면을 도트로 찍음. 원근, 그림자, 빛, 비 반사가 계산으로 나옴.</span></div>
+  </div>
+  <table>
+    <thead><tr><th scope="col">장면</th><th scope="col" class="k" style="color: var(--a)">A</th><th scope="col" class="k" style="color: var(--b)">B</th><th scope="col" class="k" style="color: var(--c)">C</th></tr></thead>
+    <tbody id="grid"></tbody>
+  </table>
+  <p class="note">움직임은 1초에 12장으로 그립니다(B안은 움직이는 부분만). 회사 장면은 12초마다 부장이 앞을 지나가고, 퇴근길은 16초마다 택시가 지나가며, 이벤트 그림은 4~5초마다 플래시가 터집니다. 회사 이름과 숫자는 모두 임시입니다.</p>
+</main>
+
+<div id="viewer" hidden role="dialog" aria-modal="true" aria-label="움직이는 화면 보기">
+  <div class="vbar">
+    <div class="seg" role="group" aria-label="그림체">
+      <button type="button" data-k="a">A 감성 도트</button>
+      <button type="button" data-k="b">B 수채화</button>
+      <button type="button" data-k="c">C 고퀄 도트</button>
+    </div>
+    <button type="button" class="close" id="close">닫기</button>
+  </div>
+  <div class="scenes" role="group" aria-label="장면" id="scenes"></div>
+  <div id="holder"><div id="screen"></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*__A__*/
+</script>
+<script>
+/*__B__*/
+</script>
+<script>
+/*__C__*/
+</script>
+<script>
+(function () {
+  var THUMBS = /*__THUMBS__*/{};
+  var ROWS = [
+    { id: 'room', name: '방안', sub: '20:35 밤', clock: '20:35', place: '11월 13일 화 · 집', a: 'homeNight', b: 'room', c: 'room' },
+    { id: 'alley', name: '출근길', sub: '08:12 아침', clock: '08:12', place: '11월 14일 수 · 출근길', a: 'aAlley', b: 'alley', c: 'alley' },
+    { id: 'office', name: '회사', sub: '13:20 낮', clock: '13:20', place: '11월 14일 수 · 회사', a: 'aOffice', b: 'office', c: 'office' },
+    { id: 'rain', name: '퇴근길', sub: '19:40 비', clock: '19:40', place: '11월 14일 수 · 퇴근길', a: 'aRain', b: 'rain', c: 'rain' },
+    { id: 'event', name: '이벤트', sub: '열애설', a: 'eventRumorClose', b: 'cafe', c: 'cafe', ev: true }
+  ];
+  var KNAME = { a: 'A 감성 도트', b: 'B 수채화', c: 'C 고퀄 도트' };
+  var KCOL = { a: '#f0a03c', b: '#6fb3d8', c: '#e2708a' };
+
+  // ── 화면 하나를 띄운다 (A: 칸 버퍼, B: 수채화 캔버스 묶음, C: 3D) ──
+  function sizeOf(row, k) {
+    if (!row.ev) return [390, 844];
+    return k === 'b' ? [358, 240] : [358, 240];
+  }
+  function mount(screen, row, k, opt) {
+    opt = opt || {};
+    screen.innerHTML = '';
+    var sz = sizeOf(row, k), W = sz[0], H = sz[1];
+    screen.style.width = W + 'px'; screen.style.height = H + 'px';
+    var stop = false, raf = 0, frame = null, cleanup = function () {};
+    if (k === 'a') {
+      var sc = PXScenes[row.a], cv = document.createElement('canvas');
+      cv.width = sc.w; cv.height = sc.h; cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.style.imageRendering = 'pixelated';
+      screen.appendChild(cv);
+      var g = cv.getContext('2d'), img = g.createImageData(sc.w, sc.h), S = new PX.Surface(sc.w, sc.h);
+      frame = function (t) { img.data.set(S.render(sc.draw(S, t))); g.putImageData(img, 0, 0); };
+    } else if (k === 'b') {
+      var c = {};
+      ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (n) { var e = document.createElement('canvas'); e.style.width = W + 'px'; e.style.height = H + 'px'; if (n === 'paper') e.className = 'wcpaper'; screen.appendChild(e); c[n] = e; });
+      frame = WCScenes[row.b].setup(c, opt.dpr || 2);
+    } else {
+      var D = PX3Scenes[row.c], cv3 = document.createElement('canvas');
+      cv3.style.width = W + 'px'; cv3.style.height = H + 'px'; cv3.style.imageRendering = 'pixelated';
+      screen.appendChild(cv3);
+      var R = new PX3.PixelRenderer(cv3, D.w || 195, D.h || 422), built = D.build();
+      frame = function (t) { built.update(t); R.render(built.scene, built.camera); };
+      cleanup = function () { try { R.r.dispose(); R.r.forceContextLoss(); } catch (e) {} };
+    }
+    if (!row.ev && !opt.bare) {
+      var hud = document.createElement('div'); hud.className = 'hud' + (k === 'b' ? ' light' : '');
+      hud.innerHTML = '<b></b><span></span>'; hud.firstChild.textContent = row.clock; hud.lastChild.textContent = row.place;
+      screen.appendChild(hud);
+    }
+    if (!opt.bare) {
+      var tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = KNAME[k]; tag.style.background = KCOL[k];
+      screen.appendChild(tag);
+    }
+    var t0 = performance.now() - (opt.t || 3) * 1000, last = -1e9;
+    var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    frame(opt.t || 3);
+    if (!opt.still) (function loop(ms) { if (stop) return; if (ms - last >= (slow ? 1000 : 83)) { last = ms; frame((ms - t0) / 1000); } raf = requestAnimationFrame(loop); })(performance.now());
+    return function () { stop = true; cancelAnimationFrame(raf); cleanup(); screen.innerHTML = ''; };
+  }
+
+  // ── 멈춘 그림 캡처용 (#solo=장면-안@초) ──
+  var m = /solo=([a-z]+)-([abc])(?:@([\d.]+))?/.exec(location.hash);
+  if (m) {
+    document.body.innerHTML = '<style>html,body{margin:0;padding:0;background:#000}#screen{position:relative;overflow:hidden}#screen canvas{position:absolute;left:0;top:0}#screen .wcpaper{mix-blend-mode:multiply}</style><div id="screen"></div>';
+    var row = ROWS.filter(function (r) { return r.id === m[1]; })[0];
+    var go = function () { mount(document.getElementById('screen'), row, m[2], { still: true, bare: true, t: parseFloat(m[3] || '3'), dpr: 1 }); };
+    Promise.race([Promise.all([document.fonts.load('700 26px Gaegu'), document.fonts.load('9px G9'), document.fonts.load('11px G11'), document.fonts.load('14px G14')]), new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+    return;
+  }
+
+  // ── 표 ──
+  var grid = document.getElementById('grid');
+  ROWS.forEach(function (row) {
+    var tr = document.createElement('tr');
+    var th = document.createElement('th'); th.scope = 'row'; th.innerHTML = row.name + '<small></small>'; th.lastChild.textContent = row.sub; tr.appendChild(th);
+    ['a', 'b', 'c'].forEach(function (k) {
+      var td = document.createElement('td'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'cell' + (row.ev ? ' ev' : '');
+      b.setAttribute('aria-label', row.name + ' ' + KNAME[k] + ' 움직임 보기');
+      var src = THUMBS[row.id + '-' + k];
+      if (src) { var im = document.createElement('img'); im.src = src; im.alt = ''; if (k !== 'b') im.className = 'pix'; b.appendChild(im); }
+      b.addEventListener('click', function () { open(row.id, k); });
+      td.appendChild(b); tr.appendChild(td);
+    });
+    grid.appendChild(tr);
+  });
+
+  // ── 보기 ──
+  var viewer = document.getElementById('viewer'), screen = document.getElementById('screen'), holder = document.getElementById('holder');
+  var scenesBar = document.getElementById('scenes');
+  ROWS.forEach(function (row) { var b = document.createElement('button'); b.type = 'button'; b.textContent = row.name; b.dataset.r = row.id; scenesBar.appendChild(b); });
+  var cur = { r: 'room', k: 'a' }, unmount = null, lastFocus = null;
+  function fit() {
+    var sz = sizeOf(ROWS.filter(function (r) { return r.id === cur.r; })[0], cur.k);
+    var s = Math.min((viewer.clientWidth - 24) / sz[0], holder.clientHeight / sz[1]);
+    screen.style.transform = 'translate(-50%, -50%) scale(' + Math.min(s * 0.98, 2) + ')';
+  }
+  function show() {
+    if (unmount) unmount();
+    var row = ROWS.filter(function (r) { return r.id === cur.r; })[0];
+    unmount = mount(screen, row, cur.k, {});
+    Array.prototype.forEach.call(viewer.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === cur.k)); });
+    Array.prototype.forEach.call(scenesBar.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.r === cur.r)); });
+    fit();
+  }
+  function open(r, k) { lastFocus = document.activeElement; cur = { r: r, k: k }; viewer.hidden = false; show(); document.getElementById('close').focus(); }
+  function closeV() { if (unmount) unmount(); unmount = null; viewer.hidden = true; if (lastFocus) lastFocus.focus(); }
+  viewer.querySelector('.seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { cur.k = b.dataset.k; show(); } });
+  scenesBar.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { cur.r = b.dataset.r; show(); } });
+  document.getElementById('close').addEventListener('click', closeV);
+  viewer.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeV(); });
+  window.addEventListener('resize', function () { if (!viewer.hidden) fit(); });
+  var mo = /#(room|alley|office|rain|event)-([abc])/.exec(location.hash);
+  if (mo) open(mo[1], mo[2]);
+})();
+</script>

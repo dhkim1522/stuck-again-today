@@ -1,0 +1,35 @@
+<title>C안 장면 확인</title>
+<style>
+/*__FONTS__*/
+html, body { height: 100%; margin: 0; background: #0d0b1a; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; }
+#stage { position: relative; width: 390px; height: 844px; flex: none; }
+#c { width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+#err { position: absolute; left: 8px; top: 8px; color: #ff6b6b; font: 12px monospace; white-space: pre-wrap; }
+</style>
+<div id="stage"><canvas id="c"></canvas><div id="err"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*__KIT__*/
+</script>
+<script>
+/*__SCENES__*/
+</script>
+<script>
+(function () {
+  window.onerror = function (m, s, l) { document.getElementById('err').textContent += m + ' @' + l + '\n'; };
+  var name = (location.hash || '#rain').slice(1).split('@')[0];
+  var tq = parseFloat((location.hash.split('@')[1]) || '3');
+  function go() {
+    var D = PX3Scenes[name], w = D.w || 195, h = D.h || 422;
+    var cv = document.getElementById('c'); cv.style.width = (w * 2) + 'px'; cv.style.height = (h * 2) + 'px'; var st = document.getElementById('stage'); st.style.width = (w * 2) + 'px'; st.style.height = (h * 2) + 'px';
+    var R = new PX3.PixelRenderer(cv, w, h);
+    var S = D.build();
+    var still = location.search.indexOf('still') >= 0;
+    function frame(t) { S.update(t); R.render(S.scene, S.camera); }
+    frame(tq);
+    if (!still) { var last = -1e9, t0 = performance.now() - tq * 1000; (function loop(ms) { if (ms - last >= 83) { last = ms; frame((ms - t0) / 1000); } requestAnimationFrame(loop); })(0); }
+  }
+  (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('9px G9'), document.fonts.load('11px G11')]) : Promise.resolve()).then(go, go);
+})();
+</script>

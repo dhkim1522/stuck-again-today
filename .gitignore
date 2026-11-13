@@ -13,3 +13,6 @@ Thumbs.db
 docs/pixel/out/
 # 남의 앱·그림 레퍼런스는 올리지 않는다
 docs/references/
+docs/watercolor/out/
+docs/pixel3d/out/
+docs/compare/out/

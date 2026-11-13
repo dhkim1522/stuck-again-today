@@ -1,0 +1,184 @@
+<title>오늘도 물렸다 수채화 시안</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 배치: 폰 세로 화면 390×844. 수채화 장면이 전체를 채우고, 아래에서 흰 종이와 이어지는 밝은 폰 시트가 올라온다. */
+:root {
+  --bg: #e9e4da;       /* 화면 밖 (책상 위 종이 느낌) */
+  --sheet: #fffefb;    /* 폰 시트: 장면의 흰 종이와 같은 결 */
+  --card: #f4f1ea;     /* 한 단 들어간 면 */
+  --ink: #1f1d26;      /* 본문 */
+  --sub: #6f6a78;      /* 보조 */
+  --line: #ebe6dc;
+  --up: #e5383b;       /* 상승 */
+  --down: #2f6fe0;     /* 하락 */
+  --accent: #2f6fe0;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.2px;
+}
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: #fbf8f1; box-shadow: 0 10px 40px rgba(60, 50, 40, 0.18); }
+#stage canvas { position: absolute; left: 0; top: 0; width: 390px; height: 844px; }
+#paper { mix-blend-mode: multiply; pointer-events: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: rgba(255, 254, 251, 0.9); border-radius: 14px; padding: 8px 14px 9px; display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(60, 50, 40, 0.1); }
+.clock b { font-size: 22px; line-height: 28px; font-weight: 700; }
+.clock span { font-size: 12px; line-height: 16px; color: var(--sub); }
+.speed { background: rgba(255, 254, 251, 0.9); border-radius: 12px; padding: 4px; display: flex; gap: 2px; box-shadow: 0 2px 10px rgba(60, 50, 40, 0.1); }
+.speed button { width: 44px; height: 36px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--sub); }
+.speed button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+#sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; box-shadow: 0 -6px 24px rgba(60, 50, 40, 0.12); transform: translateY(636px); transition: transform 0.32s cubic-bezier(.2, .8, .2, 1); }
+#stage.open #sheet { transform: translateY(0); }
+.grip { height: 24px; flex: none; display: flex; justify-content: center; align-items: center; width: 100%; }
+.grip i { width: 36px; height: 4px; border-radius: 2px; background: #d9d3c7; }
+.peek { display: flex; justify-content: space-between; align-items: flex-end; padding: 2px 22px 0; width: 100%; box-sizing: border-box; text-align: left; }
+.peek small, .label { font-size: 13px; color: var(--sub); }
+.big { font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: -0.5px; }
+.big small { font-size: 18px; font-weight: 500; color: var(--ink); margin-left: 1px; }
+.pct { font-size: 20px; font-weight: 700; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.head { padding: 4px 22px 0; display: flex; flex-direction: column; gap: 2px; }
+.today { font-size: 15px; font-weight: 500; }
+.cash { margin: 18px 22px 0; padding: 14px 16px; background: var(--card); border-radius: 14px; display: flex; justify-content: space-between; font-size: 15px; }
+.cash span:first-child { color: var(--sub); }
+.cash span:last-child { font-weight: 500; }
+.chips { margin: 22px 22px 6px; display: flex; gap: 8px; }
+.chips button { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--card); color: var(--sub); font-size: 14px; font-weight: 500; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.list { flex: 1; padding: 0 22px; display: flex; flex-direction: column; min-height: 0; }
+.row { height: 66px; flex: none; display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; }
+.logo { width: 40px; height: 40px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: Gaegu, cursive; font-weight: 700; font-size: 20px; color: #fff; }
+.nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nm b { font-size: 16px; font-weight: 500; }
+.nm span { font-size: 13px; color: var(--sub); }
+.pr { display: flex; flex-direction: column; align-items: flex-end; }
+.pr b { font-size: 16px; font-weight: 500; }
+.pr span { font-size: 13px; font-weight: 500; }
+.sect { margin-top: 10px; height: 34px; display: flex; align-items: center; font-size: 14px; color: var(--sub); font-weight: 500; }
+.tabs { height: 72px; flex: none; border-top: 1px solid var(--line); display: flex; background: var(--sheet); }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: #a7a1ae; position: relative; }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs svg { width: 24px; height: 24px; }
+.dot { position: absolute; top: 14px; left: 50%; margin-left: 10px; width: 6px; height: 6px; border-radius: 3px; background: var(--up); }
+#stage:not(.open) .only-open { display: none !important; }
+#stage.open .only-peek { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #sheet { transition: none; } }
+</style>
+
+<div id="stage">
+  <canvas id="back" aria-hidden="true"></canvas>
+  <canvas id="clouds" aria-hidden="true"></canvas>
+  <canvas id="front" role="img" aria-label="아침 출근길 골목. 파란 줄무늬 차양의 동네 슈퍼 앞 빨간 의자에 고양이가 웅크려 자고, 주황 겉옷에 빨간 헤드폰을 쓴 주인공이 커피를 들고 서 있다. 하늘에는 뭉게구름이 흐른다."></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <canvas id="paper" aria-hidden="true"></canvas>
+
+  <div class="hud">
+    <div class="clock"><b>08:12</b><span>11월 14일 수 · 출근길</span></div>
+    <div class="speed" role="group" aria-label="시간 빠르기">
+      <button type="button" aria-pressed="true">1x</button>
+      <button type="button" aria-pressed="false">2x</button>
+    </div>
+  </div>
+
+  <div id="sheet">
+    <button type="button" class="grip" id="grip" aria-label="폰 열고 닫기"><i></i></button>
+    <button type="button" class="peek only-peek" id="peek" aria-label="폰 열기">
+      <span style="display:flex;flex-direction:column"><small>내 투자</small><span class="big">5,214,000<small>원</small></span></span>
+      <span style="display:flex;flex-direction:column;align-items:flex-end;padding-bottom:3px"><small>오늘</small><span class="pct up">+0.6%</span></span>
+    </button>
+    <div class="head only-open">
+      <span class="label">내 투자</span>
+      <span class="big">5,214,000<small>원</small></span>
+      <span class="today up">+32,400원 (0.6%) <span style="color:var(--sub);font-weight:400">오늘</span></span>
+    </div>
+    <div class="cash only-open"><span>주문 가능</span><span>1,384,000원</span></div>
+    <div class="chips only-open" role="group" aria-label="종목 범위">
+      <button type="button" aria-pressed="true">보유 3</button>
+      <button type="button" aria-pressed="false">관심 5</button>
+      <button type="button" aria-pressed="false">전체 14</button>
+    </div>
+    <div class="list only-open">
+      <button type="button" class="row"><span class="logo" style="background:radial-gradient(circle at 35% 30%,#b58ad0,#7c4fa8)">별</span><span class="nm"><b>별빛엔터</b><span>12주</span></span><span class="pr"><b>580,200원</b><span class="up">+45,000 (8.4%)</span></span></button>
+      <button type="button" class="row"><span class="logo" style="background:radial-gradient(circle at 35% 30%,#6fb6c2,#2f7f8f)">한</span><span class="nm"><b>한빛반도체</b><span>30주</span></span><span class="pr"><b>2,136,000원</b><span class="up">+48,000 (2.3%)</span></span></button>
+      <button type="button" class="row"><span class="logo" style="background:radial-gradient(circle at 35% 30%,#7fa8ea,#3a6fc6)">푸</span><span class="nm"><b>푸른하늘항공</b><span>45주</span></span><span class="pr"><b>1,109,250원</b><span class="down">-47,250 (4.1%)</span></span></button>
+      <div class="sect">오늘 많이 움직였어요</div>
+      <button type="button" class="row"><span class="logo" style="background:radial-gradient(circle at 35% 30%,#9fd27a,#4f9a4a)">새</span><span class="nm"><b>새봄바이오</b><span>상한가</span></span><span class="pr"><b>15,860원</b><span class="up">+30.0%</span></span></button>
+      <button type="button" class="row"><span class="logo" style="background:radial-gradient(circle at 35% 30%,#9a92c8,#5a5296)">대</span><span class="nm"><b>대한방산</b><span>방산</span></span><span class="pr"><b>132,500원</b><span class="down">-6.7%</span></span></button>
+    </div>
+    <nav class="tabs only-open" aria-label="폰 메뉴">
+      <button type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-9"></path></svg>증권</button>
+      <button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg>뉴스<i class="dot" aria-label="새 소식"></i></button>
+      <button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>내 정보</button>
+    </nav>
+  </div>
+</div>
+
+<script>
+/*__WC__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  function fit() {
+    var s = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+    stage.style.transform = 'scale(' + Math.min(s, 1.5) + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  function setOpen(v) { stage.classList.toggle('open', v); }
+  document.getElementById('peek').addEventListener('click', function () { setOpen(true); });
+  document.getElementById('grip').addEventListener('click', function () { setOpen(!stage.classList.contains('open')); });
+  document.getElementById('fx').addEventListener('click', function () { setOpen(false); });
+  if (location.hash === '#open') {
+    var sh = document.getElementById('sheet');
+    sh.style.transition = 'none'; setOpen(true);
+    setTimeout(function () { sh.style.transition = ''; }, 100);
+  }
+  function group(sel, attr) {
+    var bs = document.querySelectorAll(sel);
+    Array.prototype.forEach.call(bs, function (b) {
+      b.addEventListener('click', function () {
+        Array.prototype.forEach.call(bs, function (o) { if (attr === 'aria-current') o.removeAttribute(attr); else o.setAttribute(attr, 'false'); });
+        b.setAttribute(attr, attr === 'aria-current' ? 'page' : 'true');
+      });
+    });
+  }
+  group('.speed button', 'aria-pressed');
+  group('.chips button', 'aria-pressed');
+  group('.tabs button', 'aria-current');
+
+  // 그림은 글꼴이 준비된 뒤 한 번 칠하고, 구름·김·신호 같은 움직임만 1초에 12장 다시 그린다.
+  var dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+  function start() {
+    var frame = WCScenes.alley.setup({
+      back: document.getElementById('back'), clouds: document.getElementById('clouds'),
+      front: document.getElementById('front'), fx: document.getElementById('fx'), paper: document.getElementById('paper')
+    }, dpr);
+    var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var last = -1e9, t0 = performance.now() - 4000;
+    function loop(ms) {
+      if (ms - last >= (slow ? 1000 : 83)) { last = ms; frame((ms - t0) / 1000); }
+      requestAnimationFrame(loop);
+    }
+    frame(4);
+    requestAnimationFrame(loop);
+  }
+  var fontsReady = document.fonts && document.fonts.load
+    ? Promise.all([document.fonts.load('700 38px Gaegu'), document.fonts.load('700 13px "Noto Sans KR"')]).catch(function () {})
+    : Promise.resolve();
+  Promise.race([fontsReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(start);
+})();
+</script>

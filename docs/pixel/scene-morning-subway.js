@@ -244,7 +244,7 @@
     S.digits(138, WB + 20, '2718', '#55597c');
     S.rect(150, BT + 4, 40, 11, '#1c1e32'); S.frame(150, BT + 4, 40, 11, '#70768e');
     S.clip(151, BT + 5, 38, 9);
-    { let tx = 190 - Math.floor(t * 9) % 96; tx = K.text(S, tx, BT + 5, '달빛', '#ffb030', 's') + 4; K.text(S, tx, BT + 5, '2호선', '#6ae090', 's'); }
+    { let tx = 190 - Math.floor(t * 9) % 96; tx = K.text(S, tx, BT + 5, '달빛선', '#ffb030', 's') + 4; K.text(S, tx, BT + 5, '급행', '#6ae090', 's'); }
     S.unclip();
     if (Math.floor(t * 1.4) & 1) S.rect(DOOR[0] + 22, BT + 3, 3, 2, '#ffd080');
   }

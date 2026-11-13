@@ -64,7 +64,7 @@
         if (hv > 0.9) { S.rect(x + 2, y + 2, 4, 5, '#e8d8a8'); S.px(x + 4, y + 3, '#8a6a58'); }                 // 불 켠 사무실
       }
     }
-    S.rect(TX + 8, TT - 15, 50, 13, '#f4f6fa'); S.frame(TX + 8, TT - 15, 50, 13, '#3c5490'); K.text(S, TX + 12, TT - 13, '오성증권', '#2a4a9c', 'b');
+    S.rect(TX + 8, TT - 15, 50, 13, '#f4f6fa'); S.frame(TX + 8, TT - 15, 50, 13, '#3c5490'); K.text(S, TX + 12, TT - 13, '달빛증권', '#2a4a9c', 'b');
     S.vline(TX + 14, TT - 2, 2, '#3c5490'); S.vline(TX + 50, TT - 2, 2, '#3c5490');
     S.vline(TX + 64, TT - 22, 22, '#5071b8'); S.px(TX + 64, TT - 23, Math.floor(t * 1.5) & 1 ? '#ff6a78' : '#b05868');
     { // 곤돌라: 천천히 오르내린다

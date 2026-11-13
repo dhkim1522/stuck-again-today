@@ -19,7 +19,7 @@
 
 - 그림체: 감성적인 도트(픽셀 아트). **그리는 기준은 `docs/pixel/ART_RULES.md`**("풍부한 도트" 규칙, 기준 그림 목록, 확인 절차). 새 그림을 그리기 전에 반드시 읽고, 기준 그림(`dayAlley`, `nightRain`)을 뽑아서 본 뒤 시작한다.
 - 목표 레퍼런스는 `docs/references/dot_design*`(사용자가 고름, 커밋하지 않음). 예전 수채화 시안(`docs/art/`)과 `scene-a-*.js`는 기록용.
-- 이벤트 그림은 도트와 수채화 중 사용자가 고민 중이다. 정해지기 전에는 이벤트 한 컷을 **두 판 모두**(도트 `docs/pixel/`, 수채화 `docs/watercolor/`) 만들어 비교 시안으로 보여 준다.
+- **장면은 도트, 이벤트 그림은 수채화 (확정, 2026-11-13).** 이벤트 한 컷은 `docs/watercolor/`의 `wc.js`로 그린다(기준 그림 `scene-event-window.js`, 규칙은 ART_RULES.md "이벤트 한 컷"). 확인은 `node docs/watercolor/build.cjs` 후 `out/test.html?still#<장면>@<초>`를 크롬으로 캡처.
 - 도트는 코드로 그린다. `docs/pixel/engine.js`(칸 찍기·조명) → `glyphs.js`(간판 글자) → `kit.js`(구름·잎·그늘·주인공 등 공용 부품) → `scene-*.js`(장면).
   - 확인: `node docs/pixel/render.cjs dayAlley 3 3` → `docs/pixel/out/`에 그림 파일. 열어서 직접 본다.
   - 기준 그림과 나란히: `node docs/pixel/render.cjs dayAlley+<새 장면> 3 2`.

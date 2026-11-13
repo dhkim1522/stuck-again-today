@@ -261,8 +261,29 @@
     S.A = 1;
   }
 
+  // 두 점을 잇는 굵은 막대 (기지개 켜는 팔)
+  function capsule(S, x0, y0, x1, y1, r, c) {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
+  }
+  // 기지개 켜는 팔. k: 0(내림) → 0.5(접어 올림) → 1(머리 위로 다 뻗음). 책상 앞에 앉은 뒷모습 기준.
+  function stretchArms(S, k, bob, hood, hoodDk, hoodHi) {
+    const mix = (a, b) => a + (b - a) * k;
+    for (const sgn of [-1, 1]) {
+      const sx0 = 110 + sgn * 22, sy0 = 274 + bob;
+      const ex = 110 + sgn * mix(25, 31), ey = mix(288, 254);
+      const wx = 110 + sgn * mix(23, 26), wy = mix(298, 231);
+      capsule(S, sx0, sy0 + 1, ex, ey + 1, 6, hoodDk); capsule(S, sx0, sy0, ex, ey, 5.2, hood);
+      capsule(S, ex, ey + 1, wx, wy + 1, 5.2, hoodDk); capsule(S, ex, ey, wx, wy, 4.5, hood);
+      S.line(ex - sgn * 4, ey - 3, wx - sgn * 4, wy + 1, hoodHi);
+      S.disc(wx, wy - 6, 4.2, '#e8b796'); S.px(wx - 2, wy - 4, '#c98e6c'); S.px(wx + 2, wy - 4, '#c98e6c'); // 쥔 주먹
+      S.rect(wx - 4, wy - 2, 9, 2, hoodDk); // 소매 끝
+    }
+  }
+
   // ───────── 전체 장면 ─────────
-  function draw(S, t) {
+  // o.stretch(0..1)를 주면 주인공이 기지개를 켠다 (잠자기를 눌렀을 때). 주지 않으면 평소 모습.
+  function draw(S, t, o) {
     S.clear();
     const lights = [];
 
@@ -591,9 +612,13 @@
     const hood = '#f0a03c', hoodDk = '#c97a2c', hoodHi = '#ffc06a';
     // 팔과 어깨 (주인공은 어둠 속에서도 조금 또렷하게)
     S.L = 0.8;
-    S.ellipse(86, 288 + bob, 6, 13, hood);
-    S.ellipse(134, 288 + bob, 6, 13, hood);
-    S.vline(81, 282 + bob, 14, hoodHi);
+    const stretch = o && o.stretch ? Math.round(o.stretch * 2) / 2 : 0;
+    if (stretch > 0) stretchArms(S, stretch, bob, hood, hoodDk, hoodHi);
+    else {
+      S.ellipse(86, 288 + bob, 6, 13, hood);
+      S.ellipse(134, 288 + bob, 6, 13, hood);
+      S.vline(81, 282 + bob, 14, hoodHi);
+    }
     S.ellipse(110, 277 + bob, 26, 13, hood);
     for (let x = 88; x < 106; x++) S.px(x, 266 + bob + Math.round(((106 - x) * (106 - x)) / 60), hoodHi);
     S.ellipse(110, 268 + bob, 13, 5, hoodDk);

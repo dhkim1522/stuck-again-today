@@ -14,6 +14,7 @@
 
 ## 확정된 것
 
+- **자는 장면은 그리지 않는다. 3인칭과 1인칭 컷을 섞는다. 같은 방은 장면이 바뀌어도 가구와 옷차림이 말이 돼야 한다** (사용자 결정, 2026-11-13 늦은 밤). 침대를 방 앞쪽에 그려 넣은 "불 꺼진 방"(3인칭)은 "없던 곳에 침대가 생긴다"는 지적으로 버렸고, 아침에 같은 책상에서 기지개 켜는 판도 "같은 자리에서 일어나는 건 말이 안 된다"는 지적으로 버렸다. 자세한 것은 기획서 7장과 ART_RULES.md "구도".
 - **장면은 "풍부한 도트"**. 기준 그림: 낮 골목(`dayAlley`), 비 오는 밤(`nightRain`), 밤의 집 책상(`homeNight`). 회사 책상(`dayOffice`)과 지하철(`morningSubway`)은 사용자가 고른 판이라 더 다듬지 않는다.
 - **이벤트 그림은 수채화**. 도트 화면 위에 수채화가 뜨면 그림체 차이만으로 "특별한 일"이 전해진다. 기준 그림은 `docs/watercolor/scene-event-window.js` 한 장(열애설).
 - **계좌 상태는 그림체가 아니라 내용으로**: 주인공의 반응, 소품, 무심한 세상, 자조적인 글. 본보기 `nightRain` / `nightRainBad`.
@@ -32,6 +33,7 @@
 | 회사 책상 | https://claude.ai/artifact/AwgKvkWNWdi7cRvNTeSuxS | `mock-office` / `dayOffice` |
 | 지하철 | https://claude.ai/artifact/SFMg6SKZMm9Zt3k9sTR8dP | `mock-subway` / `morningSubway` |
 | 밤의 집 책상 | https://claude.ai/artifact/YZqZsHRhdzLU2UsoT6fzLN | `mock` / `homeNight` |
+| 아침 기상 (1인칭, 사용자 확인 전) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
 | 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
 | 종목 상세와 주문, 상태 다섯 가지 | https://claude.ai/artifact/VvTfqQsT5QXqGq3kBKqU55 | `stock.src.html` |
@@ -44,7 +46,7 @@
 
 - 같은 주소에 다시 올리려면 다른 대화에서는 `url`을 넘겨야 한다(안 넘기면 새 주소가 생긴다).
 - 틀은 모두 `docs/pixel/`에 있고 `node docs/pixel/build.cjs`가 `docs/pixel/out/`에 만든다.
-- 시안은 주소 끝에 `#이름`을 붙이면 그 상태로 시작한다(캡처 확인용). 목록: `#all` `#sector` `#watch` `#find` `#fresh` `#fresh-watch`. 종목: `#none` `#upper` `#lower` `#closed` `#buy` `#done`. 등장: `#official`, `#rumor-600`처럼 시점(ms)을 붙이면 그 순간에 멈춘다. 생활 카드: `#카드이름`(예: `#phone`, `#tip`), `#wedding-picked`, 뒤에 `-still`을 붙이면 연출 없이 멈춘 화면. 결산: `#bad` `#lower` `#payday`.
+- 시안은 주소 끝에 `#이름`을 붙이면 그 상태로 시작한다(캡처 확인용). 목록: `#all` `#sector` `#watch` `#find` `#fresh` `#fresh-watch`. 종목: `#none` `#upper` `#lower` `#closed` `#buy` `#done`. 등장: `#official`, `#rumor-600`처럼 시점(ms)을 붙이면 그 순간에 멈춘다. 취침: `#sleep-36`처럼 붙이면 3.6초 시점에 멈춘다. 생활 카드: `#카드이름`(예: `#phone`, `#tip`), `#wedding-picked`, 뒤에 `-still`을 붙이면 연출 없이 멈춘 화면. 결산: `#bad` `#lower` `#payday`.
 
 ### 이번 세션(2026-11-13 늦은 밤)에 시안으로 정한 것 (사용자 확인 전)
 
@@ -73,7 +75,8 @@
 ## 다음에 할 일 (순서대로)
 
 0. **사용자 답을 기다리는 것**: 없다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
-1. **남은 장면**: 불 꺼진 방(취침 화면이 지금은 밤의 집을 어둡게 덮는 것으로 대신), 화장실. **설정(effort)이 높은 세션에서만** 그린다. 2026-11-13 늦은 밤 세션은 설정이 낮아 1·2번을 건너뛰고 3번을 했다.
+1. **남은 장면**: 화장실. 1인칭 컷으로 그릴 만한 후보(변기에 앉아 내려다본 폰과 무릎, 칸막이 문). 불 꺼진 방은 만들지 않기로 했다. 아침 기상 1인칭 컷(`wakeMorning`)과 취침 연출은 만들어 올렸고 사용자 반응을 기다린다(취침·기상 시안: `flow.src.html`의 "취침"). 사용자는 이 세션의 설정이 높다고 했으나 세션 안에서 보이는 값은 낮았다(30). 그 상태로 그린 것이 `wakeMorning`이니, 사용자가 수준을 문제 삼으면 높은 설정에서 다시 그린다.
+1-1. **1인칭 컷을 더 섞는다**(사용자 방향): 회사 책상 아래로 몰래 보는 폰, 지하철 손잡이를 잡은 손과 폰, 편의점 계산대 앞의 봉지 같은 컷을 장소마다 하나씩 늘려 간다. 한 번에 한 장씩.
 2. **수채화 이벤트 넓히기**: 지금 기준 그림은 사람 사건 한 장뿐. 큰 사건(예: 유가 급등)과 물건 사건(예: 신약, 반도체)을 한 장씩 그려 사용자에게 보여 준다. 그 뒤 이벤트 모달과 "돌아왔을 때" 화면의 그림을 수채화로 바꾼다(지금은 도트가 대신 들어가 있다).
 3. ~~화면 시안의 빈 곳~~: 끝(종목 목록, 종목 화면 상태, 이벤트 등장 연출, 생활 카드). 남은 것: 주말 주마등 화면의 수채화 판(2번의 그림이 생긴 뒤).
 4. ~~"오늘의 한 줄" 문구 목록~~: 끝(`src/data/dailyLines.ts`). 문구는 계속 더하면 된다.

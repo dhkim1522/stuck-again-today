@@ -1,7 +1,7 @@
 <title>오늘도 물렸다 시작·취침·복귀 시안</title>
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 아래 막대로 세 화면을 바꿔 본다: 처음 시작(이름 입력), 취침(다음 날로), 돌아왔을 때의 요약(그사이 사건이 스쳐 간 뒤 한 장). */
+/* 배치: 폰 세로 화면 390×844 하나. 아래 막대로 세 화면을 바꿔 본다: 처음 시작(이름 입력), 취침(기지개 → 어두워짐 → 1인칭 아침), 돌아왔을 때의 요약(그사이 사건이 스쳐 간 뒤 한 장). */
 :root {
   --bg: #0d0b1a;        /* 화면 밖 */
   --sheet: #151228;     /* 폰 시트 바탕 */
@@ -114,9 +114,18 @@ body { padding-bottom: 60px; box-sizing: border-box; }
 #name:focus { background: var(--line); }
 #name::placeholder { color: var(--dim); }
 /* 취침 */
-#vSleep { align-items: center; justify-content: center; gap: 10px; text-align: center; }
-#vSleep > span { position: relative; }
-#zz { letter-spacing: 6px; }
+/* 취침: 밤의 집에서 기지개 → 어두워짐 → z Z Z, 위쪽 시계가 빨리 감김 → 새벽빛이 번지며 아침. 아침은 1인칭 컷(이불 속에서 본 내 방, 손에 든 폰). 자는 모습은 그리지 않는다(건너뛰는 시간). */
+#vSleep { align-items: center; justify-content: center; }
+#night { position: absolute; inset: 0; background: #06050e; opacity: 0; }
+#vSleep .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+#vSleep .clock { background: rgba(13, 11, 26, 0.8); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+#vSleep .ff { background: rgba(13, 11, 26, 0.8); height: 44px; padding: 0 12px; display: flex; align-items: center; color: var(--sun); letter-spacing: 2px; }
+#zbox { position: relative; display: flex; align-items: flex-end; gap: 10px; height: 80px; color: var(--sub); }
+#zbox span { visibility: hidden; text-shadow: 2px 0 currentColor; }
+#zbox span.on { visibility: visible; }
+#zbox span:nth-child(1) { transform: translateY(0); }
+#zbox span:nth-child(2) { transform: translateY(-14px); color: #c3c0ea; }
+#zbox span:nth-child(3) { transform: translateY(-34px); color: var(--ink); font-size: 44px; line-height: 44px; }
 /* 돌아왔을 때 */
 #vBack { align-items: center; justify-content: center; }
 .card { position: relative; width: 358px; background: var(--sheet); display: flex; flex-direction: column; }
@@ -150,10 +159,12 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   </div>
 
   <div class="view" id="vSleep" hidden>
-    <div class="dim" style="background:rgba(8,7,18,0.9)"></div>
-    <span class="t14" id="zz">z</span>
-    <span class="t11" id="sDay"></span>
-    <span class="t9 sub" id="sSub"></span>
+    <div id="night"></div>
+    <div class="hud">
+      <div class="clock px6"><span class="t14" id="sClock"></span><span class="t9 sub" id="sDay"></span></div>
+      <div class="ff px6 t11" id="sFF" hidden>▶▶</div>
+    </div>
+    <div id="zbox" aria-label="자는 중"><span class="t11">z</span><span class="t14">Z</span><span class="t14">Z</span></div>
   </div>
 
   <div class="view" id="vBack" hidden>
@@ -193,7 +204,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   window.addEventListener('resize', fit); fit();
   var scene = PXScenes.dayAlley, S = new PX.Surface(195, 422), sg = $('scene').getContext('2d'), simg = sg.createImageData(195, 422);
   var S2 = new PX.Surface(179, 120), cg = $('cut').getContext('2d'), cimg = cg.createImageData(179, 120);
-  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9, view = 'start', t0 = 0, cutScene = null;
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9, view = 'start', t0 = 0, cutScene = null, freeze = null;
   var CARDS = [
     { scene: 'eventRumorWin', tag: '공식 발표', when: '토 10:00', title: '별빛엔터 "열애설은 사실"' },
     { scene: 'eventOil', tag: '공식 발표', when: '토 21:30', title: '국제 유가 나흘째 급등' }
@@ -207,15 +218,36 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   function summary() { cardI = 99; $('card').hidden = true; $('skip').hidden = true; $('sum').hidden = false; }
   function paint(ms) {
     var t = ms / 1000;
-    simg.data.set(S.render(scene.draw(S, t))); sg.putImageData(simg, 0, 0);
+    var opt = null;
     if (view === 'sleep') {
-      var u = (ms - t0) / 1000;
-      $('zz').textContent = ['z', 'z z', 'z z z'][Math.floor(u * 2) % 3];
-      var k = Math.min(3, Math.floor(u / 1.1));
-      $('sDay').textContent = ['6월 12일 금요일 밤', '6월 13일 토요일', '6월 14일 일요일', '6월 15일 월요일 07:00'][k];
-      $('sSub').textContent = k === 0 ? '불을 껐다' : k < 3 ? '장이 열리지 않는 날' : '알람이 울린다';
-      if (u > 5.2) show('back');
+      // 시간표(초): 0 기지개 → 1.6 어두워짐 → 2.4 z Z Z, 시계 빨리 감기 → 5.4 새벽빛 → 7 아침(1인칭, 알람) → 10.5 알람을 끈다
+      var u = freeze != null ? freeze : (ms - t0) / 1000;
+      var morning = u >= 5.4;
+      scene = morning ? PXScenes.wakeMorning : PXScenes.homeNight;
+      var k = 0;
+      if (u < 1.6) k = u < 0.4 ? u / 0.4 : u < 1.2 ? 1 : (1.6 - u) / 0.4;             // 자기 전 기지개
+      opt = morning ? { alarm: u < 10.5, clock: '07:00' } : { stretch: k };            // 아침은 1인칭: 손에 든 폰의 알람이 울린다
+      // 덮개: 까매졌다가 새벽빛(보라 → 분홍 → 노랑)을 거쳐 걷힌다. 도트 애니메이션처럼 단계로 끊는다.
+      var n = $('night'), q;
+      if (u < 1.6) { n.style.opacity = 0; }
+      else if (u < 2.4) { n.style.background = '#06050e'; n.style.opacity = Math.ceil((u - 1.6) / 0.8 * 5) / 5; }
+      else if (u < 5.4) { n.style.background = '#06050e'; n.style.opacity = 1; }
+      else if (u < 7) {
+        q = Math.floor((u - 5.4) / 1.6 * 8);
+        n.style.background = ['#06050e', '#1e1a38', '#3a2a5c', '#84407a', '#de6f84', '#f9b27c', '#fcd58e', '#fdf0b8'][q];
+        n.style.opacity = [0.92, 0.84, 0.74, 0.62, 0.5, 0.38, 0.26, 0.12][q];
+      } else n.style.opacity = 0;
+      // 위쪽 시계: 23:40에서 다음 날 07:00까지 빨리 감긴다
+      var f = u < 2.4 ? 0 : u > 6.2 ? 1 : (u - 2.4) / 3.8, m = 23 * 60 + 40 + Math.round(f * 44) * 10;
+      var hh = Math.floor(m / 60) % 24, mm = m % 60;
+      $('sClock').textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+      $('sDay').textContent = m < 24 * 60 ? '6월 11일 목 · 집' : '6월 12일 금 · 집';
+      $('sFF').hidden = !(u >= 2.4 && u <= 6.2);
+      // z Z Z: 하나씩 늘어난다
+      var zs = $('zbox').children, zn = u >= 2.4 && u < 5.6 ? 1 + Math.floor((u - 2.4) / 0.42) % 3 : 0;
+      for (var zi = 0; zi < 3; zi++) zs[zi].className = zs[zi].className.replace(' on', '') + (zi < zn ? ' on' : '');
     }
+    simg.data.set(S.render(scene.draw(S, t, opt))); sg.putImageData(simg, 0, 0);
     if (view === 'back' && cardI < 99) {
       var i = Math.max(0, Math.floor((ms - t0) / 2600));
       if (i >= CARDS.length) summary(); else { if (i !== cardI) { cardI = i; setCard(i); } cimg.data.set(S2.render(cutScene.draw(S2, t))); cg.putImageData(cimg, 0, 0); }
@@ -234,7 +266,9 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   $('sumOk').addEventListener('click', function () { show('start'); });
   $('name').addEventListener('input', function () { $('startGo').disabled = !this.value.trim(); });
   $('startForm').addEventListener('submit', function (e) { e.preventDefault(); if ($('name').value.trim()) show('sleep'); });
-  var h = location.hash;
+  // 주소 끝에 #sleep, #back, #summary 로 그 화면에서 시작. #sleep-30 처럼 숫자를 붙이면 취침 연출의 3.0초 시점에서 멈춘다(시안 확인용).
+  var h = location.hash, fm = h.match(/^#sleep-(\d+)$/);
+  if (fm) { freeze = +fm[1] / 10; h = '#sleep'; }
   show(h === '#sleep' ? 'sleep' : h === '#back' || h === '#summary' ? 'back' : 'start');
   if (h === '#summary') summary();
 })();

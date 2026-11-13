@@ -1,0 +1,219 @@
+<title>오늘도 물렸다 20시 결산 시안</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 세로 화면 390×844 하나. 밤의 집 장면이 어두워지고 그 위에 20시 결산 모달이 뜬다. 닫으면 장면에 잠자기 버튼이 생긴다. 아래 막대로 평범한 날과 물린 날을 바꿔 본다. */
+:root {
+  --bg: #0d0b1a;        /* 화면 밖 */
+  --sheet: #151228;     /* 폰 시트 바탕 */
+  --card: #1e1a38;      /* 한 단 올라온 면 */
+  --line: #2a2550;      /* 눌린 면, 구분 */
+  --ink: #ece5d6;       /* 본문 글자 */
+  --sub: #9d97d6;       /* 보조 글자 */
+  --dim: #6258a0;       /* 꺼진 탭 */
+  --up: #ff6b6b;        /* 상승 */
+  --down: #62a2ff;      /* 하락 */
+  --sun: #fcd58e;       /* 지금 누를 것 */
+  --sun-deep: #d39858;
+  --hud: rgba(13, 11, 26, 0.8); /* 장면 위 표시의 바탕 */
+  --grip: #393268;
+  color-scheme: dark;
+}
+/* 밝은 폰 화면 (아침 승강장 시안) */
+#stage.light {
+  --sheet: #fffaf2; --card: #f3ebdc; --line: #e6ddd0;
+  --ink: #2e2a45; --sub: #6b5d92; --dim: #6b5d92;
+  --up: #cf3640; --down: #2f62c9;
+  --sun: #f6cf5a; --sun-deep: #d9a93a;
+  --hud: rgba(255, 250, 242, 0.88); --grip: #c4b5d6;
+  color: var(--ink);
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never;
+  font-variant-numeric: tabular-nums;
+}
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* 글자 크기는 도트 글꼴의 정수배만 쓴다 */
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+/* 계단 모서리 */
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+/* 장면 위 표시 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
+.speed button { width: 48px; height: 44px; color: var(--sub); }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
+.sleep:active { box-shadow: none; padding-bottom: 0; }
+
+/* 폰 시트 */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform 0.3s steps(8); }
+#stage.open #sheet { transform: translateY(0); }
+#stage.open .sleep { display: none; }
+.grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+.head { padding: 0 20px; display: flex; flex-direction: column; gap: 2px; }
+.peek-row span { white-space: nowrap; }
+.peek-row { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; text-align: left; }
+.total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
+.chips { margin: 20px 20px 4px; display: flex; gap: 8px; }
+.chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.list { flex: 1; padding: 0 20px; display: flex; flex-direction: column; min-height: 0; }
+.row { height: 68px; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.row:active { background: var(--card); }
+.logo { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row .pr { display: flex; flex-direction: column; align-items: flex-end; }
+.sect { margin-top: 12px; height: 36px; display: flex; align-items: center; }
+.tabs { height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); position: relative; }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
+#stage:not(.open) .only-open { display: none !important; }
+#stage.open .only-peek { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #sheet { transition: none; } }
+
+[hidden] { display: none !important; }
+body { padding-bottom: 60px; box-sizing: border-box; }
+#cmp { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; z-index: 5; }
+#cmp button { height: 44px; padding: 0 16px; background: var(--card); color: var(--sub); }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.7); }
+.modal { position: absolute; left: 16px; right: 16px; top: 64px; background: var(--sheet); padding: 18px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.top { display: flex; align-items: center; gap: 10px; }
+.tag { background: var(--sun); color: #151228; padding: 2px 8px 4px; flex: none; }
+.tag.off { background: var(--line); color: var(--ink); }
+.pnl { display: flex; flex-direction: column; gap: 2px; }
+.pnl .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.pnl .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.say { background: var(--card); padding: 12px 14px 14px; display: flex; gap: 12px; align-items: center; }
+.say canvas { width: 44px; height: 40px; flex: none; image-rendering: pixelated; }
+.say .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; }
+.box { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.lab { margin-top: 2px; }
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.r { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.r .logo { width: 28px; height: 28px; }
+.r .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ok { height: 52px; padding-bottom: 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); margin-top: 4px; }
+.ok:active { box-shadow: none; padding-bottom: 0; }
+.sleep { bottom: 40px; }
+</style>
+
+<div id="stage">
+  <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+  <div class="hud">
+    <div class="clock px6"><span class="t14">20:00</span><span class="t9 sub">6월 12일 금 · 집</span></div>
+    <div class="speed px6" role="group" aria-label="시간 빠르기">
+      <button type="button" class="t11 px6" aria-pressed="true">1x</button>
+      <button type="button" class="t11 px6" aria-pressed="false">2x</button>
+    </div>
+  </div>
+  <button type="button" class="sleep px6 t11b" id="sleep" hidden>잠자기</button>
+  <div class="scrim" id="scrim"></div>
+  <div class="modal px6" id="modal" role="dialog" aria-label="오늘의 결산">
+    <div class="top"><span class="tag px6 t9">결산</span><span class="t9 sub">6월 12일 금요일 · 장 마감</span></div>
+    <div class="pnl"><span class="t9 sub">오늘의 손익</span><span class="t14 big" id="pnl"></span><span class="t11" id="pct"></span></div>
+    <div class="say px6"><canvas id="face" width="22" height="20" aria-hidden="true"></canvas><span class="tx"><span class="t9 sub">오늘의 한 줄</span><span class="t11" id="line"></span></span></div>
+    <div class="box px6">
+      <div class="kv"><span class="t9 sub">총자산</span><span class="t11" id="total"></span></div>
+      <div class="kv"><span class="t9 sub">그중 현금</span><span class="t9" id="cash"></span></div>
+    </div>
+    <span class="t9 sub lab">가진 종목의 하루</span>
+    <div class="rows" id="hold"></div>
+    <span class="t9 sub lab">오늘 있었던 일</span>
+    <div class="rows" id="evs"></div>
+    <button type="button" class="ok px6 t11b" id="ok">닫기</button>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="오늘의 계좌"><button type="button" class="t11 px6" id="mA">평범한 날</button><button type="button" class="t11 px6" id="mB">크게 물린 날</button></div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), $ = function (id) { return document.getElementById(id); };
+  function fit() { var s = Math.min(window.innerWidth / 390, (window.innerHeight - 60) / 844); stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')'; }
+  window.addEventListener('resize', fit); fit();
+  var scene = PXScenes.homeNight, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); } requestAnimationFrame(loop); })(1500);
+
+  var LOGO = {
+    star: { bg: '#84407a', c: '#fcd58e', rows: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'] },
+    chip: { bg: '#1f4e6a', c: '#96d6d8', rows: ['...y.y.y.y..', '..yyyyyyyy..', '.yyyyyyyyyy.', '..yy....yy..', '.yyy....yyy.', '..yy....yy..', '.yyy....yyy.', '..yyyyyyyy..', '.yyyyyyyyyy.', '..yyyyyyyy..', '...y.y.y.y..', '............'] },
+    plane: { bg: '#3f78e0', c: '#ece5d6', rows: ['............', '.........yy.', '.......yyyy.', '.....yyyyyy.', '...yyyyyyy..', '.yyyyyyyyy..', '...yyyyyyy..', '.....yyyyy..', '.....yyy....', '.....yy.....', '.....y......', '............'] }
+  };
+  function logo(k) {
+    var L = LOGO[k], c = document.createElement('canvas'); c.width = c.height = 20; c.className = 'logo';
+    var g = c.getContext('2d'); g.fillStyle = L.bg; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    g.fillStyle = L.c; for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (L.rows[y][x] === 'y') g.fillRect(4 + x, 4 + y, 1, 1);
+    return c;
+  }
+  // 주인공 얼굴 (물린 날은 고개를 떨군다)
+  function face(bad) {
+    var g = $('face').getContext('2d'), K = PX.kit, rows = K.HERO.slice(0, 15);
+    g.fillStyle = bad ? '#3c456e' : '#6258a0'; g.fillRect(1, 0, 20, 20); g.fillRect(0, 1, 22, 18);   // 바탕
+    for (var y = 0; y < 15; y++) for (var x = 0; x < rows[y].length; x++) {
+      var c = K.HEROMAP[rows[y][x]]; if (!c) continue;
+      g.fillStyle = c; g.fillRect(x - 5 + (bad ? 1 : 0), y + (bad ? 5 : 3), 1, 1);
+    }
+    g.fillStyle = '#ee8430'; g.fillRect(4, bad ? 19 : 18, 13, 2);                                      // 어깨
+    if (bad) { g.fillStyle = '#8cc4ff'; g.fillRect(17, 15, 1, 2); g.fillRect(17, 18, 1, 1); }        // 눈물 한 방울
+  }
+  var DAYS = [
+    { pnl: '+32,400', pct: '+0.6%', up: true, line: '벌긴 벌었다. 치킨 한 마리만큼.', total: '5,214,000', cash: '1,384,000',
+      hold: [['star', '별빛엔터', '+8.4%', 1], ['chip', '한빛반도체', '+2.3%', 1], ['plane', '푸른하늘항공', '-4.1%', 0]],
+      evs: [['소문', 0, '별빛엔터 아이돌 열애설'], ['공식 발표', 1, '국제 유가 사흘째 급등']] },
+    { pnl: '-841,400', pct: '-16.1%', up: false, line: '우산 살 돈으로 물을 탔다.', total: '4,372,600', cash: '1,384,000',
+      hold: [['star', '별빛엔터', '-18.2%', 0], ['chip', '한빛반도체', '-9.7%', 0], ['plane', '푸른하늘항공', '-12.4%', 0]],
+      evs: [['공식 발표', 1, '별빛엔터 "열애설은 사실"'], ['공식 발표', 1, '미국 금리 깜짝 인상']] }
+  ];
+  function el(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function setDay(i) {
+    var D = DAYS[i], c = D.up ? 'up' : 'down';
+    $('pnl').innerHTML = D.pnl + '<small>원</small>'; $('pnl').className = 't14 big ' + c;
+    $('pct').textContent = '어제보다 ' + D.pct; $('pct').className = 't11 ' + c;
+    $('line').textContent = D.line; $('total').textContent = D.total + '원'; $('cash').textContent = D.cash + '원';
+    var h = $('hold'); h.textContent = '';
+    D.hold.forEach(function (r) { var d = el('div', 'r'); d.appendChild(logo(r[0])); d.appendChild(el('span', 't11 nm', r[1])); d.appendChild(el('span', 't11 ' + (r[3] ? 'up' : 'down'), r[2])); h.appendChild(d); });
+    var e = $('evs'); e.textContent = '';
+    D.evs.forEach(function (r) { var d = el('div', 'r'); d.appendChild(el('span', 'tag px6 t9' + (r[1] ? ' off' : ''), r[0])); d.appendChild(el('span', 't9 nm', r[2])); e.appendChild(d); });
+    face(!D.up);
+    $('mA').setAttribute('aria-pressed', String(i === 0)); $('mB').setAttribute('aria-pressed', String(i === 1));
+    show(true);
+  }
+  function show(v) { $('modal').hidden = !v; $('scrim').hidden = !v; $('sleep').hidden = v; }
+  $('ok').addEventListener('click', function () { show(false); });
+  $('sleep').addEventListener('click', function () { show(true); });   // 시안에서는 결산을 다시 연다
+  $('mA').addEventListener('click', function () { setDay(0); }); $('mB').addEventListener('click', function () { setDay(1); });
+  setDay(location.hash === '#bad' ? 1 : 0);
+  if (location.hash === '#closed') show(false);
+})();
+</script>

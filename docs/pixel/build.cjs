@@ -70,6 +70,11 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-stock.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-stock.html'), wrapDoc(page));
 }
+{ // 20시 결산
+  const page = read('daily.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-daily.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-daily.html'), wrapDoc(page));
+}
 for (const v of variants) {
   const page = read('mock.src.html')
     .replace('/*__FONTS__*/', () => fonts)

@@ -228,7 +228,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   var scene = PXScenes.dayAlley, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h);
   var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
   function paintScene(ms) { simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); }
-  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(3000);
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(3000); last = -1e9; // 첫 장을 그린 뒤에는 바로 이어서 움직인다
 
   // 작은 그림
   var ICON = {

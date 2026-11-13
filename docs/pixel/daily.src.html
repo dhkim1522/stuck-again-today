@@ -163,7 +163,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   window.addEventListener('resize', fit); fit();
   var scene = PXScenes.homeNight, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h);
   var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
-  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); } requestAnimationFrame(loop); })(1500);
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); } requestAnimationFrame(loop); })(1500); last = -1e9; // 첫 장을 그린 뒤에는 바로 이어서 움직인다
 
   var LOGO = {
     star: { bg: '#84407a', c: '#fcd58e', rows: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'] },

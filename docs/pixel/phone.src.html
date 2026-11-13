@@ -1,0 +1,267 @@
+<title>오늘도 물렸다 뉴스와 내 정보 시안</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 세로 화면 390×844 하나. 열린 폰 시트 안에서 아래 탭(증권·뉴스·내 정보)으로 화면을 바꾼다. 새 이벤트는 시트 위쪽에 알림 한 줄로 뜬다. */
+:root {
+  --bg: #0d0b1a;        /* 화면 밖 */
+  --sheet: #151228;     /* 폰 시트 바탕 */
+  --card: #1e1a38;      /* 한 단 올라온 면 */
+  --line: #2a2550;      /* 눌린 면, 구분 */
+  --ink: #ece5d6;       /* 본문 글자 */
+  --sub: #9d97d6;       /* 보조 글자 */
+  --dim: #6258a0;       /* 꺼진 탭 */
+  --up: #ff6b6b;        /* 상승 */
+  --down: #62a2ff;      /* 하락 */
+  --sun: #fcd58e;       /* 지금 누를 것 */
+  --sun-deep: #d39858;
+  --hud: rgba(13, 11, 26, 0.8); /* 장면 위 표시의 바탕 */
+  --grip: #393268;
+  color-scheme: dark;
+}
+/* 밝은 폰 화면 (아침 승강장 시안) */
+#stage.light {
+  --sheet: #fffaf2; --card: #f3ebdc; --line: #e6ddd0;
+  --ink: #2e2a45; --sub: #6b5d92; --dim: #6b5d92;
+  --up: #cf3640; --down: #2f62c9;
+  --sun: #f6cf5a; --sun-deep: #d9a93a;
+  --hud: rgba(255, 250, 242, 0.88); --grip: #c4b5d6;
+  color: var(--ink);
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never;
+  font-variant-numeric: tabular-nums;
+}
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* 글자 크기는 도트 글꼴의 정수배만 쓴다 */
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+/* 계단 모서리 */
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+/* 장면 위 표시 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
+.speed button { width: 48px; height: 44px; color: var(--sub); }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
+.sleep:active { box-shadow: none; padding-bottom: 0; }
+
+/* 폰 시트 */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform 0.3s steps(8); }
+#stage.open #sheet { transform: translateY(0); }
+#stage.open .sleep { display: none; }
+.grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+.head { padding: 0 20px; display: flex; flex-direction: column; gap: 2px; }
+.peek-row span { white-space: nowrap; }
+.peek-row { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; text-align: left; }
+.total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
+.chips { margin: 20px 20px 4px; display: flex; gap: 8px; }
+.chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.list { flex: 1; padding: 0 20px; display: flex; flex-direction: column; min-height: 0; }
+.row { height: 68px; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.row:active { background: var(--card); }
+.logo { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row .pr { display: flex; flex-direction: column; align-items: flex-end; }
+.sect { margin-top: 12px; height: 36px; display: flex; align-items: center; }
+.tabs { height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); position: relative; }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
+#stage:not(.open) .only-open { display: none !important; }
+#stage.open .only-peek { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #sheet { transition: none; } }
+
+[hidden] { display: none !important; }
+#sheet { transform: none; }
+.pane { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 16px; display: flex; flex-direction: column; scrollbar-width: none; }
+.pane::-webkit-scrollbar { display: none; }
+.ttl { padding: 4px 0 10px; }
+.tag { background: var(--sun); color: #151228; padding: 2px 8px 4px; flex: none; }
+.tag.off { background: var(--line); color: var(--ink); }
+.tag.life { background: #2e6b58; color: var(--ink); }
+.day { height: 34px; display: flex; align-items: flex-end; padding-bottom: 6px; flex: none; }
+.news { flex: none; width: 100%; text-align: left; padding: 10px 12px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; position: relative; }
+.news .m { display: flex; align-items: center; gap: 8px; }
+.news .new { width: 6px; height: 6px; background: var(--up); margin-left: auto; }
+.box { background: var(--card); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: none; margin-bottom: 10px; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.past { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 2px solid var(--line); }
+.past:first-of-type { border-top: 0; padding-top: 0; }
+.dream { flex: none; height: 52px; margin-top: 6px; background: var(--line); color: var(--sub); }
+.confirm { position: absolute; inset: 28px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 28px; text-align: center; }
+.confirm .btns { display: flex; gap: 10px; align-self: stretch; margin-top: 16px; }
+.confirm .btns button { flex: 1; height: 52px; background: var(--card); }
+.confirm .btns .go { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); padding-bottom: 4px; }
+#alert { position: absolute; left: 16px; right: 16px; top: 16px; height: 64px; background: var(--ink); color: #151228; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 3; transform: translateY(-90px); opacity: 0; transition: transform 0.25s steps(5), opacity 0.25s steps(5); }
+#alert.on { transform: none; opacity: 1; }
+#alert .tag { background: #151228; color: var(--sun); }
+#alert .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { #alert { transition: none; } }
+</style>
+
+<div id="stage" class="open">
+  <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+  <div class="hud">
+    <div class="clock px6"><span class="t14">13:20</span><span class="t9 sub">6월 12일 금 · 회사</span></div>
+    <div class="speed px6" role="group" aria-label="시간 빠르기">
+      <button type="button" class="t11 px6" aria-pressed="true">1x</button>
+      <button type="button" class="t11 px6" aria-pressed="false">2x</button>
+    </div>
+  </div>
+  <button type="button" id="alert" class="px6"><span class="tag px6 t9">소문</span><span class="t9 tt">한빛반도체, 대형 수주 임박설</span><span class="t9">보기</span></button>
+
+  <div id="sheet" class="px-top">
+    <div class="grip"><i></i></div>
+
+    <div class="pane" id="pStock" hidden>
+      <div class="head" style="padding:0"><span class="t9 sub">내 투자</span><span class="t14 total">5,214,000<small>원</small></span><span class="t11 up">+32,400원 (0.6%) <span class="t9 sub">오늘</span></span></div>
+      <div class="cash px6" style="margin:16px 0 8px"><span class="t9 sub">주문 가능</span><span class="t11">1,384,000원</span></div>
+      <div id="stockRows"></div>
+    </div>
+
+    <div class="pane" id="pNews">
+      <div class="ttl"><span class="t14">뉴스</span></div>
+      <div class="chips" style="margin:0 0 4px" role="group" aria-label="소식 범위">
+        <button type="button" class="t9 px6" aria-pressed="true">전체</button>
+        <button type="button" class="t9 px6" aria-pressed="false">내 종목만</button>
+      </div>
+      <div id="newsList"></div>
+    </div>
+
+    <div class="pane" id="pMe" hidden>
+      <div class="ttl"><span class="t14">내 정보</span></div>
+      <div class="box px6">
+        <div class="kv"><span class="t9 sub">총자산</span><span class="t14 total">5,214,000<small>원</small></span></div>
+        <div class="kv"><span class="t9 sub">주식</span><span class="t11">3,830,000원</span></div>
+        <div class="kv"><span class="t9 sub">현금</span><span class="t11">1,384,000원</span></div>
+        <div class="kv"><span class="t9 sub">처음보다</span><span class="t11 up">+214,000원 (4.3%)</span></div>
+      </div>
+      <span class="t9 sub day">이번 달 살림</span>
+      <div class="box px6">
+        <div class="kv"><span class="t11">월급</span><span class="t11 up">+2,500,000원</span></div>
+        <div class="kv" style="margin-top:-6px"><span class="t9 sub">매달 25일 · 13일 남음</span><span class="t9 sub">다음 달에도</span></div>
+        <div class="kv"><span class="t11">월세</span><span class="t11 down">-600,000원</span></div>
+        <div class="kv" style="margin-top:-6px"><span class="t9 sub">매달 1일</span><span class="t9 sub">이번 달 냄</span></div>
+        <div class="kv"><span class="t11">생활비</span><span class="t11 down">-240,000원</span></div>
+        <div class="kv" style="margin-top:-6px"><span class="t9 sub">하루 20,000원 · 12일째</span><span class="t9 sub">매일 빠져요</span></div>
+      </div>
+      <span class="t9 sub day">지난 결산</span>
+      <div class="box px6" id="pastList"></div>
+      <button type="button" class="dream px6 t11" id="dream">꿈이었다</button>
+      <span class="t9 sub" style="text-align:center;margin-top:8px">내 재산만 처음으로 돌아가요</span>
+    </div>
+
+    <nav class="tabs" aria-label="폰 메뉴">
+      <button type="button" class="t9" data-p="pStock"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+      <button type="button" class="t9" data-p="pNews" aria-current="page"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
+      <button type="button" class="t9" data-p="pMe"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
+    </nav>
+
+    <div class="confirm" id="confirm" hidden>
+      <span class="t14">전부 꿈이었다면</span>
+      <span class="t9 sub">내 주식과 현금이 처음 500만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.</span>
+      <div class="btns"><button type="button" class="px6 t11" id="cNo">그만두기</button><button type="button" class="px6 t11b go" id="cYes">꿈에서 깨기</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), $ = function (id) { return document.getElementById(id); };
+  function fit() { var s = Math.min(window.innerWidth / 390, window.innerHeight / 844); stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')'; }
+  window.addEventListener('resize', fit); fit();
+  var scene = PXScenes.dayOffice, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); } requestAnimationFrame(loop); })(3000); last = -1e9; // 첫 장을 그린 뒤에는 바로 이어서 움직인다
+
+  var ICON = {
+    chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+    news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
+    me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............']
+  };
+  function icons() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs canvas'), function (c) {
+      var g = c.getContext('2d'), rows = ICON[c.getAttribute('data-i')];
+      g.clearRect(0, 0, 12, 12); g.fillStyle = getComputedStyle(c.parentNode).color;
+      for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'c') g.fillRect(x, y, 1, 1);
+    });
+  }
+  function el(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  // 뉴스: 지난 이벤트가 날짜별로 쌓인다. 누르면 그때의 모달을 다시 본다.
+  var NEWS = [
+    ['오늘', [['소문', 0, '한빛반도체, 대형 수주 임박설', '13:18', '한빛반도체 +2.3%', 1, 1], ['소문', 0, '별빛엔터 아이돌 열애설', '11:05', '별빛엔터 +8.4%', 1, 1], ['공식 발표', 1, '국제 유가 사흘째 급등', '08:40', '푸른하늘항공 -4.1%', 0, 0]]],
+    ['어제', [['생활', 2, '대학 동기 결혼식 축의금', '19:30', '현금 -100,000원', 0, 0], ['공식 발표', 1, '새봄바이오 임상 3상 통과', '14:02', '새봄바이오 +30.0%', 1, 0], ['소문', 0, '대한방산 수출 계약 무산설', '10:11', '대한방산 -6.7%', 0, 0]]],
+    ['6월 10일 수', [['공식 발표', 1, '기준금리 동결', '10:00', '시장 전체 +0.8%', 1, 0]]]
+  ];
+  NEWS.forEach(function (d) {
+    $('newsList').appendChild(el('div', 't9 sub day', d[0]));
+    d[1].forEach(function (n) {
+      var b = el('button', 'news px6'); b.type = 'button';
+      var m = el('span', 'm'); m.appendChild(el('span', 'tag px6 t9' + (n[1] === 1 ? ' off' : n[1] === 2 ? ' life' : ''), n[0])); m.appendChild(el('span', 't9 sub', n[3])); if (n[6]) m.appendChild(el('i', 'new'));
+      b.appendChild(m); b.appendChild(el('span', 't11', n[2])); b.appendChild(el('span', 't9 ' + (n[5] ? 'up' : 'down'), n[4]));
+      b.addEventListener('click', function () { var d2 = b.querySelector('.new'); if (d2) d2.remove(); });
+      $('newsList').appendChild(b);
+    });
+  });
+  [['별빛엔터', '12주', '580,200원', '+8.4%', 1], ['한빛반도체', '30주', '2,136,000원', '+2.3%', 1], ['푸른하늘항공', '45주', '1,109,250원', '-4.1%', 0]].forEach(function (r) {
+    var b = el('button', 'row'); b.type = 'button';
+    var nm = el('span', 'nm'); nm.appendChild(el('span', 't11', r[0])); nm.appendChild(el('span', 't9 sub', r[1]));
+    var pr = el('span', 'pr'); pr.appendChild(el('span', 't11', r[2])); pr.appendChild(el('span', 't9 ' + (r[4] ? 'up' : 'down'), r[3]));
+    b.appendChild(nm); b.appendChild(pr); $('stockRows').appendChild(b);
+  });
+  [['6월 11일 목', '+118,600원', 1, '오를 때 못 산 건 내 탓, 내릴 때 산 것도 내 탓.'], ['6월 10일 수', '-64,200원', 0, '금리는 동결됐고 내 계좌도 얼었다.'], ['6월 9일 화', '-203,000원', 0, '존버는 전략이 아니라 상태다.'], ['6월 8일 월', '+41,000원', 1, '월요일인데 올랐다. 수상하다.']].forEach(function (p) {
+    var d = el('div', 'past'), k = el('div', 'kv'); k.appendChild(el('span', 't9 sub', p[0])); k.appendChild(el('span', 't11 ' + (p[2] ? 'up' : 'down'), p[1]));
+    d.appendChild(k); d.appendChild(el('span', 't9', p[3])); $('pastList').appendChild(d);
+  });
+
+  function tab(id) {
+    ['pStock', 'pNews', 'pMe'].forEach(function (p) { $(p).hidden = p !== id; });
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { if (b.getAttribute('data-p') === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    if (id === 'pNews') { var d = document.querySelector('.tabs .dot'); if (d) d.hidden = true; }
+    icons();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { tab(b.getAttribute('data-p')); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(b.parentNode.children, function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
+  $('dream').addEventListener('click', function () { $('confirm').hidden = false; });
+  $('cNo').addEventListener('click', function () { $('confirm').hidden = true; });
+  $('cYes').addEventListener('click', function () { $('confirm').hidden = true; });
+  // 새 이벤트 알림: 폰이 열려 있을 때는 모달 대신 위에 한 줄. 누르면 모달이 열린다(시안에서는 뉴스 탭으로).
+  var al = $('alert');
+  function ring() { al.classList.add('on'); setTimeout(function () { al.classList.remove('on'); }, 6000); }
+  al.addEventListener('click', function () { al.classList.remove('on'); tab('pNews'); });
+  var h = location.hash;
+  tab(h === '#me' || h === '#dream' ? 'pMe' : h === '#stock' ? 'pStock' : 'pNews');
+  if (h === '#dream') $('confirm').hidden = false;
+  if (h === '#alert') { al.style.transition = 'none'; al.classList.add('on'); tab('pStock'); } else setTimeout(ring, 1800);
+})();
+</script>

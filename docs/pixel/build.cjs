@@ -81,6 +81,16 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-daily.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-daily.html'), wrapDoc(page));
 }
+{ // 폰의 뉴스 탭, 내 정보 탭, 알림 한 줄
+  const page = read('phone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-phone.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-phone.html'), wrapDoc(page));
+}
+{ // 처음 시작, 취침, 돌아왔을 때의 요약
+  const page = read('flow.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-flow.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-flow.html'), wrapDoc(page));
+}
 for (const v of variants) {
   const page = read('mock.src.html')
     .replace('/*__FONTS__*/', () => fonts)

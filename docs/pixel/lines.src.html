@@ -1,0 +1,103 @@
+<title>오늘도 물렸다 문구 모음</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONTS__*/
+/* 배치: 읽는 문서 한 장. 위에서부터 "오늘의 한 줄"(상황별 문구), "생활 카드"(카드별 글과 금액). 게임 화면이 아니라 문구를 한눈에 보고 고치기 위한 모음이다.
+   내용은 src/data/dailyLines.ts 와 src/data/lifeCards.ts 에서 그대로 온다. */
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0; --sun: #fcd58e; --life: #2e6b58;
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 24px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 30px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 36px; }
+.sub { color: var(--sub); }
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+h1, h2, h3, p { margin: 0; font-weight: normal; }
+h1 { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+h2 { margin-top: 26px; color: var(--sun); }
+.lead { word-break: keep-all; }
+.rule { background: var(--sheet); padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.rule .hd { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.rule .hd span:last-child { white-space: nowrap; color: var(--dim); }
+.rule ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.rule li { word-break: keep-all; }
+.cardx { background: var(--sheet); padding: 14px 16px 16px; display: flex; gap: 14px; align-items: flex-start; }
+.cardx canvas { width: 64px; height: 64px; flex: none; background: var(--card); image-rendering: pixelated; }
+.cardx .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; word-break: keep-all; }
+.cardx .m { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.tag { background: var(--card); color: var(--sub); padding: 1px 8px 3px; white-space: nowrap; }
+.tag.c { background: var(--life); color: var(--ink); }
+.in { color: var(--sun); }
+.ch { background: var(--card); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+</style>
+
+<main>
+  <h1 class="t14">문구 모음</h1>
+  <p class="t9 sub lead">게임에 나오는 글을 한자리에 모았습니다. 고치고 싶은 문구가 있으면 그 문구를 그대로 알려 주세요.</p>
+
+  <h2 class="t14">오늘의 한 줄</h2>
+  <p class="t9 sub lead" id="dLead"></p>
+  <div id="daily" style="display:flex;flex-direction:column;gap:10px"></div>
+
+  <h2 class="t14">생활 카드</h2>
+  <p class="t9 sub lead" id="lLead"></p>
+  <div id="life" style="display:flex;flex-direction:column;gap:10px"></div>
+</main>
+
+<script>
+/*__DATA__*/
+</script>
+<script>
+(function () {
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  var won = function (n) { return (n > 0 ? '+' : n < 0 ? '-' : '') + Math.abs(n).toLocaleString('ko-KR') + '원'; };
+
+  // 오늘의 한 줄: 먼저 보는 순서대로
+  var n = 0, D = document.getElementById('daily');
+  DAILY_LINES.slice().sort(function (a, b) { return b.priority - a.priority; }).forEach(function (r) {
+    var box = el('section', 'rule px6'), hd = el('div', 'hd');
+    hd.appendChild(el('h3', 't9 sub', r.note));
+    hd.appendChild(el('span', 't9', r.chance >= 1 ? '맞으면 반드시' : '열 번 중 ' + Math.round(r.chance * 10) + '번'));
+    box.appendChild(hd);
+    var ul = el('ul');
+    r.lines.forEach(function (l) { ul.appendChild(el('li', 't11', l)); n++; });
+    box.appendChild(ul); D.appendChild(box);
+  });
+  document.getElementById('dLead').textContent = '20시 결산에 게임이 써 주는 한 줄입니다. 상황 ' + DAILY_LINES.length + '가지, 문구 ' + n + '개. 위에 있는 상황일수록 먼저 고릅니다.';
+
+  // 생활 카드
+  var WHEN = { months: function (v) { return v.join('·') + '월'; }, season: function (v) { return v.map(function (x) { return { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' }[x]; }).join('·'); },
+    weather: function (v) { return v.map(function (x) { return { rain: '비 오는 날', snow: '눈 오는 날', clear: '맑은 날', cloudy: '흐린 날' }[x]; }).join('·'); },
+    special: function (v) { return v.map(function (x) { return { beforeFestival: '명절 전날', yearEnd: '연말', payday: '월급날' }[x] || x; }).join('·'); },
+    mood: function (v) { return v.map(function (x) { return { stuck: '물린 날', jackpot: '크게 번 날', normal: '평범한 날' }[x]; }).join('·'); },
+    event: function (v) { return v.map(function (x) { return { 'opec-cut': '유가가 오를 때', 'strait-tension': '해협 긴장', 'new-flu': '독감이 돌 때' }[x] || x; }).join('·'); } };
+  var L = document.getElementById('life');
+  LIFE_CARDS.forEach(function (c) {
+    var box = el('section', 'cardx px6'), cv = el('canvas', 'px6'); cv.width = cv.height = 32; drawLifeIcon(cv.getContext('2d'), c.pic); box.appendChild(cv);
+    var b = el('div', 'b'), m = el('div', 'm');
+    m.appendChild(el('h3', 't11', c.title));
+    if (c.when) Object.keys(c.when).forEach(function (k) { m.appendChild(el('span', 'tag px6 t9', WHEN[k](c.when[k]))); });
+    b.appendChild(m);
+    b.appendChild(el('p', 't9', c.text.replace('{stock}', '(종목 이름)')));
+    if (c.choices) c.choices.forEach(function (ch) {
+      var x = el('div', 'ch px6'), top = el('div', 'm');
+      top.appendChild(el('span', 'tag c px6 t9', ch.label));
+      top.appendChild(el('span', 't9' + (ch.cash > 0 ? ' in' : ''), ch.effect === 'watchTip' ? '관심 종목에 담음' : ch.cash ? won(ch.cash) : '돈은 그대로'));
+      x.appendChild(top); x.appendChild(el('p', 't9 sub', ch.after)); b.appendChild(x);
+    });
+    else { var k = el('div', 'm'); k.appendChild(el('span', 't9 sub', c.label)); k.appendChild(el('span', 't11' + (c.cash > 0 ? ' in' : ''), won(c.cash))); b.appendChild(k); }
+    box.appendChild(b); L.appendChild(box);
+  });
+  document.getElementById('lLead').textContent = '일주일에 한두 번 뜨는 주인공의 일상입니다. 카드 ' + LIFE_CARDS.length + '장. 금액은 임시값입니다.';
+})();
+</script>

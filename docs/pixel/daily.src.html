@@ -97,7 +97,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 [hidden] { display: none !important; }
 body { padding-bottom: 60px; box-sizing: border-box; }
 #cmp { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; z-index: 5; }
-#cmp button { height: 44px; padding: 0 16px; background: var(--card); color: var(--sub); }
+#cmp button { height: 44px; padding: 0 10px; background: var(--card); color: var(--sub); white-space: nowrap; }
 #cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
 .scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.7); }
 .modal { position: absolute; left: 16px; right: 16px; top: 64px; background: var(--sheet); padding: 18px 18px 18px; display: flex; flex-direction: column; gap: 12px; }
@@ -148,13 +148,16 @@ body { padding-bottom: 60px; box-sizing: border-box; }
     <button type="button" class="ok px6 t11b" id="ok">닫기</button>
   </div>
 </div>
-<div id="cmp" role="group" aria-label="오늘의 계좌"><button type="button" class="t11 px6" id="mA">평범한 날</button><button type="button" class="t11 px6" id="mB">크게 물린 날</button></div>
+<div id="cmp" role="group" aria-label="시안에서 볼 하루 고르기"></div>
 
 <script>
 /*__ENGINE__*/
 </script>
 <script>
 /*__SCENE__*/
+</script>
+<script>
+/*__DAILY__*/
 </script>
 <script>
 (function () {
@@ -187,33 +190,62 @@ body { padding-bottom: 60px; box-sizing: border-box; }
     g.fillStyle = '#ee8430'; g.fillRect(4, bad ? 19 : 18, 13, 2);                                      // 어깨
     if (bad) { g.fillStyle = '#8cc4ff'; g.fillRect(17, 15, 1, 2); g.fillRect(17, 18, 1, 1); }        // 눈물 한 방울
   }
+  // 하루의 예 (시안용). sit은 그날의 상황이고, "오늘의 한 줄"은 src/data/dailyLines.ts에서 고른다.
   var DAYS = [
-    { pnl: '+32,400', pct: '+0.6%', up: true, line: '벌긴 벌었다. 치킨 한 마리만큼.', total: '5,214,000', cash: '1,384,000',
+    { name: '평범한 날', sit: { pnl: 0.6, flags: [], special: [], weather: 'clear' }, pnl: '+32,400', pct: '+0.6%', up: true, total: '5,214,000', cash: '1,384,000',
       hold: [['star', '별빛엔터', '+8.4%', 1], ['chip', '한빛반도체', '+2.3%', 1], ['plane', '푸른하늘항공', '-4.1%', 0]],
       evs: [['소문', 0, '별빛엔터 아이돌 열애설'], ['공식 발표', 1, '국제 유가 사흘째 급등']] },
-    { pnl: '-841,400', pct: '-16.1%', up: false, line: '우산 살 돈으로 물을 탔다.', total: '4,372,600', cash: '1,384,000',
+    { name: '물린 날', sit: { pnl: -16.1, flags: [], special: [], weather: 'rain' }, pnl: '-841,400', pct: '-16.1%', up: false, total: '4,372,600', cash: '1,384,000',
       hold: [['star', '별빛엔터', '-18.2%', 0], ['chip', '한빛반도체', '-9.7%', 0], ['plane', '푸른하늘항공', '-12.4%', 0]],
-      evs: [['공식 발표', 1, '별빛엔터 "열애설은 사실"'], ['공식 발표', 1, '미국 금리 깜짝 인상']] }
+      evs: [['공식 발표', 1, '별빛엔터 "열애설은 사실"'], ['공식 발표', 1, '미국 금리 깜짝 인상']] },
+    { name: '하한가', sit: { pnl: -6.2, flags: ['lowerHeld'], special: [], weather: 'cloudy' }, pnl: '-323,300', pct: '-6.2%', up: false, total: '4,890,700', cash: '1,384,000',
+      hold: [['chip', '깨비AI', '-30.0%', 0], ['chip', '한빛반도체', '+0.4%', 1], ['plane', '푸른하늘항공', '-1.2%', 0]],
+      evs: [['공식 발표', 1, '깨비AI 대표 횡령 혐의']] },
+    { name: '월급날', sit: { pnl: 1.4, flags: [], special: ['payday'], weather: 'clear', force: 'payday' }, pnl: '+73,000', pct: '+1.4%', up: true, total: '7,787,000', cash: '3,884,000',
+      hold: [['star', '별빛엔터', '+2.1%', 1], ['chip', '한빛반도체', '+1.8%', 1], ['plane', '푸른하늘항공', '+0.3%', 1]],
+      evs: [['생활', 2, '월급 +2,500,000원']] }
   ];
+  // 한 줄 고르기: 맞는 묶음을 우선순위대로 보고, 확률(chance)로 그 묶음을 쓴다. 게임에서는 날짜 시드와 최근에 쓴 문구를 함께 본다.
+  function matches(r, s) {
+    var w = r.when;
+    if (w.pnlMin != null && s.pnl < w.pnlMin) return false;
+    if (w.pnlMax != null && s.pnl >= w.pnlMax) return false;
+    if (w.lossStreak != null && (s.lossStreak || 0) < w.lossStreak) return false;
+    if (w.winStreak != null && (s.winStreak || 0) < w.winStreak) return false;
+    if (w.flags && !w.flags.every(function (f) { return s.flags.indexOf(f) >= 0; })) return false;
+    if (w.special && !w.special.some(function (d) { return s.special.indexOf(d) >= 0; })) return false;
+    if (w.weather && w.weather.indexOf(s.weather) < 0) return false;
+    return true;
+  }
+  function pickRule(s, rnd) {
+    var c = DAILY_LINES.filter(function (r) { return matches(r, s); }).sort(function (a, b) { return b.priority - a.priority; });
+    for (var i = 0; i < c.length; i++) if (c[i].id === s.force || (!s.force && rnd() < c[i].chance)) return c[i];
+    return c[c.length - 1];
+  }
+  var rule = null, lineAt = 0;
   function el(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function setDay(i) {
     var D = DAYS[i], c = D.up ? 'up' : 'down';
     $('pnl').innerHTML = D.pnl + '<small>원</small>'; $('pnl').className = 't14 big ' + c;
     $('pct').textContent = '어제보다 ' + D.pct; $('pct').className = 't11 ' + c;
-    $('line').textContent = D.line; $('total').textContent = D.total + '원'; $('cash').textContent = D.cash + '원';
+    rule = pickRule(D.sit, PX.rng(612 + i)); lineAt = 0; $('line').textContent = rule.lines[0]; $('total').textContent = D.total + '원'; $('cash').textContent = D.cash + '원';
     var h = $('hold'); h.textContent = '';
     D.hold.forEach(function (r) { var d = el('div', 'r'); d.appendChild(logo(r[0])); d.appendChild(el('span', 't11 nm', r[1])); d.appendChild(el('span', 't11 ' + (r[3] ? 'up' : 'down'), r[2])); h.appendChild(d); });
     var e = $('evs'); e.textContent = '';
-    D.evs.forEach(function (r) { var d = el('div', 'r'); d.appendChild(el('span', 'tag px6 t9' + (r[1] ? ' off' : ''), r[0])); d.appendChild(el('span', 't9 nm', r[2])); e.appendChild(d); });
+    D.evs.forEach(function (r) { var d = el('div', 'r'); var tg = el('span', 'tag px6 t9' + (r[1] === 1 ? ' off' : ''), r[0]); if (r[1] === 2) { tg.style.background = '#2e6b58'; tg.style.color = 'var(--ink)'; } d.appendChild(tg); d.appendChild(el('span', 't9 nm', r[2])); e.appendChild(d); });
     face(!D.up);
-    $('mA').setAttribute('aria-pressed', String(i === 0)); $('mB').setAttribute('aria-pressed', String(i === 1));
+    Array.prototype.forEach.call($('cmp').children, function (b, j) { b.setAttribute('aria-pressed', String(j === i)); });
     show(true);
   }
   function show(v) { $('modal').hidden = !v; $('scrim').hidden = !v; $('sleep').hidden = v; }
   $('ok').addEventListener('click', function () { show(false); });
   $('sleep').addEventListener('click', function () { show(true); });   // 시안에서는 결산을 다시 연다
-  $('mA').addEventListener('click', function () { setDay(0); }); $('mB').addEventListener('click', function () { setDay(1); });
-  setDay(location.hash === '#bad' ? 1 : 0);
-  if (location.hash === '#closed') show(false);
+  DAYS.forEach(function (D, i) { var b = el('button', 't9 px6', D.name); b.type = 'button'; b.addEventListener('click', function () { setDay(i); }); $('cmp').appendChild(b); });
+  // 시안에서만: 한 줄을 누르면 같은 상황의 다른 문구로 바뀐다
+  document.querySelector('.say').addEventListener('click', function () { lineAt = (lineAt + 1) % rule.lines.length; $('line').textContent = rule.lines[lineAt]; });
+  var h = location.hash.slice(1), hm = h.match(/^line-(.+)$/);
+  setDay(h === 'bad' ? 1 : h === 'lower' ? 2 : h === 'payday' ? 3 : 0);
+  if (hm) $('line').textContent = decodeURIComponent(hm[1]);
+  if (h === 'closed') show(false);
 })();
 </script>

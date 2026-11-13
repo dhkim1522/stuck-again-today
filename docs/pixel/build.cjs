@@ -10,6 +10,8 @@ const fonts = [['G9', 'Galmuri9'], ['G11', 'Galmuri11'], ['G11B', 'Galmuri11-Bol
   .map(([fam, file]) => `@font-face{font-family:${fam};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(dir, 'fonts', file + '.woff2')).toString('base64')}) format('woff2');font-display:block}`)
   .join('\n');
 
+// 게임 자료(src/data/*.ts)를 시안에서도 그대로 읽는다 (Node가 타입 표기를 걷어 내고 읽는다)
+const data = (f) => require(path.join(dir, '..', '..', 'src', 'data', f));
 const ENGINE = ['engine.js', 'glyphs.js', 'kit.js'].map(read).join('\n');
 const scenes = fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort().map(read).join('\n');
 const variants = [
@@ -79,9 +81,15 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.html'), wrapDoc(page));
 }
 { // 생활 이벤트 카드 (선택지 두 개 / 확인만)
-  const page = read('life.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  const page = read('life.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__LIFE__*/', () => read('life-icons.js') + '\nvar LIFE_CARDS = ' + JSON.stringify(data('lifeCards.ts').LIFE_CARDS) + ';');
   fs.writeFileSync(path.join(dir, 'out', 'mock-life.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-life.html'), wrapDoc(page));
+}
+{ // 문구 모음 (오늘의 한 줄, 생활 카드): 읽고 고치기 위한 문서
+  const page = read('lines.src.html').replace('/*__FONTS__*/', () => fonts)
+    .replace('/*__DATA__*/', () => read('life-icons.js') + '\nvar LIFE_CARDS = ' + JSON.stringify(data('lifeCards.ts').LIFE_CARDS) + ';\nvar DAILY_LINES = ' + JSON.stringify(data('dailyLines.ts').DAILY_LINES) + ';');
+  fs.writeFileSync(path.join(dir, 'out', 'mock-lines.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-lines.html'), wrapDoc(page));
 }
 { // 같은 장면의 평범한 날과 물린 날
   const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
@@ -94,12 +102,12 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-stock.html'), wrapDoc(page));
 }
 { // 종목 목록 (증권 탭 첫 화면, 종목 100개)
-  const page = read('list.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__LIST_DATA__*/', () => read('list-data.js'));
+  const page = read('list.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__LIST_DATA__*/', () => { const secs = data('sectors.ts').SECTORS; return 'var MOCK_SECTORS = ' + JSON.stringify(secs.map((x) => x.name)) + ';\nvar MOCK_STOCKS = ' + JSON.stringify(data('stocks.ts').STOCKS.map((x) => [x.name, secs.findIndex((y) => y.id === x.sector), x.price, x.character])) + ';'; });
   fs.writeFileSync(path.join(dir, 'out', 'mock-list.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-list.html'), wrapDoc(page));
 }
 { // 20시 결산
-  const page = read('daily.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  const page = read('daily.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__DAILY__*/', () => 'var DAILY_LINES = ' + JSON.stringify(data('dailyLines.ts').DAILY_LINES) + ';');
   fs.writeFileSync(path.join(dir, 'out', 'mock-daily.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-daily.html'), wrapDoc(page));
 }

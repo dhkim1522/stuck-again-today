@@ -116,7 +116,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .newsrow { margin: 10px 20px 0; height: 56px; padding: 0 14px; background: var(--card); display: flex; align-items: center; gap: 10px; width: 350px; text-align: left; }
 .tag { background: var(--sun); color: #151228; padding: 2px 8px 4px; flex: none; }
 .newsrow .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.note { margin: auto 20px 0; padding-top: 10px; text-align: center; color: var(--sun); word-break: keep-all; }
+.note { white-space: pre-line; margin: auto 20px 0; padding-top: 10px; text-align: center; color: var(--sun); word-break: keep-all; }
 .note:not([hidden]) + .acts { margin-top: 0; padding-top: 10px; }
 .acts { margin-top: auto; padding: 12px 20px 20px; display: flex; gap: 10px; }
 .lim { padding: 1px 8px 3px; color: #151228; margin-left: 4px; }
@@ -317,7 +317,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     };
   }
 
-  // 상태별 화면 (시안용). 상한가에서는 살 수 없고 하한가에서는 팔 수 없다.
+  // 상태별 화면 (시안용). 상한가에서는 살 수 없고 하한가에서는 팔 수 없다 (확정, 기획서 4장). 값이 한도에서 풀리면 바로 다시 된다.
   var STATES = {
     usual: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 48350, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], data: function () { return usualData(48350, 44600); } },
@@ -325,10 +325,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], data: function () { return usualData(48350, 44600); } },
     upper: { name: '새싹바이오', sec: '제약·바이오', logo: 'plus', price: 8840, prev: 6800, qty: 50, avg: 7150, cash: 1384000, star: true, lim: '상한가',
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '신약 임상 통과', '10:40'], official: true,
-      note: '상한가예요. 오늘은 살 수 없어요.', noBuy: true, data: function () { return limitData(31, 8840, 6800, 0.3, 6650, 7200, 5900); } },
+      note: '상한가라 파는 사람이 없어요.\n풀릴 때까지 살 수 없어요.', noBuy: true, data: function () { return limitData(31, 8840, 6800, 0.3, 6650, 7200, 5900); } },
     lower: { name: '깨비AI', sec: '반도체·AI', logo: 'chip', price: 6860, prev: 9800, qty: 120, avg: 10450, cash: 1384000, star: true, lim: '하한가',
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '대표 횡령 혐의', '09:12'], official: true,
-      note: '하한가예요. 오늘은 팔 수 없어요.', noSell: true, data: function () { return limitData(41, 6860, 9800, 0.16, 10300, 9400, 11800); } },
+      note: '하한가라 사는 사람이 없어요.\n풀릴 때까지 팔 수 없어요.', noSell: true, data: function () { return limitData(41, 6860, 9800, 0.16, 10300, 9400, 11800); } },
     closed: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 47900, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
       clock: '21:40', place: '6월 12일 금 · 집', scene: 'homeNight', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], pxNote: '마감 값',
       closed: '장 마감 · 월요일 08:00에 열려요', data: function () { return usualData(47900, 44600); } }

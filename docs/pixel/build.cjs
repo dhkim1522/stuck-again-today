@@ -65,6 +65,11 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.html'), wrapDoc(page));
 }
+{ // 종목 상세와 주문
+  const page = read('stock.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-stock.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-stock.html'), wrapDoc(page));
+}
 for (const v of variants) {
   const page = read('mock.src.html')
     .replace('/*__FONTS__*/', () => fonts)

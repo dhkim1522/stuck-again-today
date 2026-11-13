@@ -1,7 +1,8 @@
 <title>오늘도 물렸다 종목 상세 시안</title>
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 종목 상세가 있다. 사기·팔기를 누르면 같은 시트 위로 주문 화면이 덮인다. */
+/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 종목 상세가 있다. 사기·팔기를 누르면 같은 시트 위로 주문 화면이 덮인다.
+   맨 아래 막대는 시안을 보는 도구로, 종목 화면의 상태(평소, 빈손, 상한가, 하한가, 장 마감)를 바꾼다. */
 :root {
   --bg: #0d0b1a;        /* 화면 밖 */
   --sheet: #151228;     /* 폰 시트 바탕 */
@@ -30,11 +31,12 @@
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; flex-direction: column;
   font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   -webkit-font-smoothing: none; font-smooth: never;
   font-variant-numeric: tabular-nums;
 }
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 #stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
 #scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
 
@@ -114,7 +116,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .newsrow { margin: 10px 20px 0; height: 56px; padding: 0 14px; background: var(--card); display: flex; align-items: center; gap: 10px; width: 350px; text-align: left; }
 .tag { background: var(--sun); color: #151228; padding: 2px 8px 4px; flex: none; }
 .newsrow .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.note { margin: auto 20px 0; padding-top: 10px; text-align: center; color: var(--sun); word-break: keep-all; }
+.note:not([hidden]) + .acts { margin-top: 0; padding-top: 10px; }
 .acts { margin-top: auto; padding: 12px 20px 20px; display: flex; gap: 10px; }
+.lim { padding: 1px 8px 3px; color: #151228; margin-left: 4px; }
+.lim.up { background: var(--up); }
+.lim.down { background: var(--down); }
 .act { flex: 1; height: 56px; padding-bottom: 4px; display: flex; align-items: center; justify-content: center; color: #fff8ee; }
 .act.buy { background: #d8454c; box-shadow: inset 0 -4px 0 #9c2a38; }
 .act.sell { background: #3f6fd8; box-shadow: inset 0 -4px 0 #2a4a9c; }
@@ -133,12 +140,17 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .warn { color: var(--sun); min-height: 22px; text-align: center; margin-top: 8px; }
 #done { align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 28px; }
 #done canvas { width: 72px; height: 72px; image-rendering: pixelated; margin-bottom: 8px; }
+/* 시안을 보는 막대 (게임 화면이 아니다) */
+#cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp button { height: 44px; padding: 0 8px; background: var(--card); color: var(--sub); white-space: nowrap; }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
 </style>
 
+<div id="wrap">
 <div id="stage" class="open">
   <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
   <div class="hud">
-    <div class="clock px6"><span class="t14">13:20</span><span class="t9 sub">6월 12일 금 · 점심</span></div>
+    <div class="clock px6"><span class="t14" id="clk"></span><span class="t9 sub" id="place"></span></div>
     <div class="speed px6" role="group" aria-label="시간 빠르기">
       <button type="button" class="t11 px6" aria-pressed="true">1x</button>
       <button type="button" class="t11 px6" aria-pressed="false">2x</button>
@@ -149,15 +161,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     <div class="grip"><i></i></div>
     <div class="bar">
       <button type="button" class="ic" aria-label="종목 목록으로"><canvas data-i="back" width="12" height="12"></canvas></button>
-      <span class="nm"><canvas class="logo" id="logo" width="20" height="20" aria-hidden="true"></canvas><span class="t11b">별빛엔터</span><span class="t9 sub">엔터</span></span>
+      <span class="nm"><canvas class="logo" id="logo" width="20" height="20" aria-hidden="true"></canvas><span class="t11b" id="sName"></span><span class="t9 sub" id="sSec"></span></span>
       <button type="button" class="ic star" id="star" aria-pressed="true" aria-label="관심 종목"><canvas data-i="star" width="12" height="12"></canvas></button>
     </div>
     <div class="price">
-      <span class="t14 total" id="px">48,350<small>원</small></span>
-      <span class="t11 up" id="chg">+3,750원 (8.4%) <span class="t9 sub">오늘</span></span>
+      <span class="t14 total"><span id="px"></span><small>원</small><small class="sub" id="pxNote"></small></span>
+      <span class="t11 up" id="chg"></span>
     </div>
     <div class="chartbox px6">
-      <canvas id="chart" width="175" height="96" role="img" aria-label="별빛엔터 주가 차트"></canvas>
+      <canvas id="chart" width="175" height="96" role="img" aria-label="주가 차트"></canvas>
       <div class="tip t9 px6" id="tip" hidden></div>
     </div>
     <div class="range" role="group" aria-label="기간">
@@ -168,13 +180,15 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     </div>
     <div class="hold px6">
       <div class="kv"><span class="t9 sub">내 보유</span><span class="t11" id="hQty"></span></div>
-      <div class="kv"><span class="t9 sub">평가 금액</span><span class="t11" id="hVal"></span></div>
-      <div class="kv"><span class="t9 sub">평가 손익</span><span class="t11" id="hPnl"></span></div>
+      <div class="kv" id="hValRow"><span class="t9 sub">평가 금액</span><span class="t11" id="hVal"></span></div>
+      <div class="kv" id="hPnlRow"><span class="t9 sub">평가 손익</span><span class="t11" id="hPnl"></span></div>
     </div>
-    <button type="button" class="newsrow px6"><span class="tag px6 t9">소문</span><span class="t9 tt">별빛엔터 아이돌 열애설</span><span class="t9 sub">11:05</span></button>
+    <button type="button" class="newsrow px6" id="news"><span class="tag px6 t9" id="nTag"></span><span class="t9 tt" id="nTitle"></span><span class="t9 sub" id="nTime"></span></button>
+    <div class="note t9" id="note" role="status" hidden></div>
     <div class="acts">
       <button type="button" class="act sell px6 t11b" id="bSell">팔기</button>
       <button type="button" class="act buy px6 t11b" id="bBuy">사기</button>
+      <button type="button" class="act px6 t9" id="bClosed" disabled hidden></button>
     </div>
 
     <div id="order" hidden>
@@ -205,6 +219,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     </div>
   </div>
 </div>
+</div>
+<div id="cmp" role="group" aria-label="시안에서 볼 종목 화면 상태 고르기">
+  <button type="button" class="t9 px6" data-s="usual" aria-pressed="true">평소</button>
+  <button type="button" class="t9 px6" data-s="none" aria-pressed="false">빈손</button>
+  <button type="button" class="t9 px6" data-s="upper" aria-pressed="false">상한가</button>
+  <button type="button" class="t9 px6" data-s="lower" aria-pressed="false">하한가</button>
+  <button type="button" class="t9 px6" data-s="closed" aria-pressed="false">장 마감</button>
+</div>
 
 <script>
 /*__ENGINE__*/
@@ -216,7 +238,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 (function () {
   var stage = document.getElementById('stage');
   function fit() {
-    var s = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+    var s = Math.min(window.innerWidth / 390, (window.innerHeight - 60) / 844);
     stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')';
   }
   window.addEventListener('resize', fit); fit();
@@ -235,6 +257,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     back: ['............', '......cc....', '.....cc.....', '....cc......', '...cc.......', '..cc........', '..cc........', '...cc.......', '....cc......', '.....cc.....', '......cc....', '............'],
     star: ['.....cc.....', '.....cc.....', '....cccc....', 'cccccccccccc', '.cccccccccc.', '..cccccccc..', '...cccccc...', '...cccccc...', '..cccccccc..', '..ccc..ccc..', '.ccc....ccc.', '.c........c.']
   };
+  var LOGO = {
+    star: { bg: '#84407a', map: { a: '#fcd58e' }, rows: ICON.star.map(function (r) { return r.replace(/c/g, 'a'); }) },
+    chip: { bg: '#1f4e6a', map: { a: '#96d6d8', b: '#1f4e6a', p: '#58a8bd' }, rows: ['...p.p.p.p..', '..aaaaaaaa..', '.paaaaaaaap.', '..aabbbbaa..', '.paabbbbaap.', '..aabbbbaa..', '.paabbbbaap.', '..aaaaaaaa..', '.paaaaaaaap.', '..aaaaaaaa..', '...p.p.p.p..', '............'] },
+    plus: { bg: '#2e6b58', map: { a: '#b0d07e' }, rows: ['............', '....aaaa....', '....aaaa....', '....aaaa....', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '....aaaa....', '....aaaa....', '....aaaa....', '............'] }
+  };
   function icons() {
     Array.prototype.forEach.call(document.querySelectorAll('canvas[data-i]'), function (c) {
       var g = c.getContext('2d'), rows = ICON[c.getAttribute('data-i')];
@@ -242,15 +269,17 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'c') g.fillRect(x, y, 1, 1);
     });
   }
-  (function () { // 종목 그림
-    var g = $('logo').getContext('2d'); g.fillStyle = '#84407a'; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
-    g.fillStyle = '#fcd58e'; for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (ICON.star[y][x] === 'c') g.fillRect(4 + x, 4 + y, 1, 1);
+  function drawLogo(k) {
+    var L = LOGO[k], g = $('logo').getContext('2d'); g.clearRect(0, 0, 20, 20);
+    g.fillStyle = L.bg; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) { var col = L.map[L.rows[y][x]]; if (col) { g.fillStyle = col; g.fillRect(4 + x, 4 + y, 1, 1); } }
+  }
+  (function () {
     var k = $('okIcon').getContext('2d'); k.fillStyle = SUN;
     ['..................', '...............cc.', '..............ccc.', '.............ccc..', '............ccc...', '...........ccc....', '..........ccc.....', '.cc......ccc......', '.ccc....ccc.......', '..ccc..ccc........', '...cccccc.........', '....cccc..........', '.....cc...........'].forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] === 'c') k.fillRect(x, y + 2, 1, 1); });
   })();
 
   // 차트 자료 (시안용: 정해진 씨앗으로 만든 값)
-  var PRICE = 48350, PREV = 44600;
   function series(seed, n, from, to, vol, jump) {
     var r = PX.rng(seed), a = [from], i;
     for (i = 1; i < n; i++) a.push(a[i - 1] * (1 + (r() - 0.5) * vol) + (jump && i === Math.floor(n * jump[0]) ? from * jump[1] : 0));
@@ -258,12 +287,54 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     for (i = 0; i < n; i++) a[i] += d * (i / (n - 1));
     return a;
   }
-  var DATA = {
-    d: { s: series(11, 256, PREV * 0.995, PRICE, 0.006, [0.56, 0.05]), base: PREV, mark: 0.56, lab: '오늘' },
-    w: { s: series(12, 240, 43100, PRICE, 0.01, [0.9, 0.06]), base: 43100, mark: 0.9, lab: '1주' },
-    m: { s: series(13, 240, 46800, PRICE, 0.016, [0.97, 0.05]), base: 46800, mark: null, lab: '1달' },
-    q: { s: series(14, 240, 39200, PRICE, 0.022), base: 39200, mark: null, lab: '3달' }
+  // 상한가·하한가에 닿은 날: 어느 시점부터 그 값에 붙어 있고, 한 번 잠깐 풀렸다가 다시 붙는다
+  function pinned(seed, n, from, limit, at) {
+    var r = PX.rng(seed), a = [], k = Math.floor(n * at), i, up = limit > from;
+    for (i = 0; i < n; i++) {
+      var v;
+      if (i < k) { var u = i / k; v = from + (limit - from) * (u * u * 0.85 + u * 0.15) + (r() - 0.5) * from * 0.02; }
+      else if (i > k + 22 && i < k + 34) v = limit - (limit - from) * (0.08 + r() * 0.08);
+      else v = limit;
+      a.push(up ? Math.min(limit, v) : Math.max(limit, v));
+    }
+    return a;
+  }
+  function usualData(PRICE, PREV) {
+    return {
+      d: { s: series(11, 256, PREV * 0.995, PRICE, 0.006, [0.56, 0.05]), base: PREV, lab: '오늘' },
+      w: { s: series(12, 240, 43100, PRICE, 0.01, [0.9, 0.06]), base: 43100, lab: '1주' },
+      m: { s: series(13, 240, 46800, PRICE, 0.016, [0.97, 0.05]), base: 46800, lab: '1달' },
+      q: { s: series(14, 240, 39200, PRICE, 0.022), base: 39200, lab: '3달' }
+    };
+  }
+  function limitData(seed, PRICE, PREV, at, w, m, q) {
+    var j = (PRICE - PREV) / PREV;
+    return {
+      d: { s: pinned(seed, 256, PREV, PRICE, at), base: PREV, lab: '오늘' },
+      w: { s: series(seed + 1, 240, w, PRICE, 0.012, [0.86, j * PREV / w]), base: w, lab: '1주' },
+      m: { s: series(seed + 2, 240, m, PRICE, 0.02, [0.96, j * PREV / m]), base: m, lab: '1달' },
+      q: { s: series(seed + 3, 240, q, PRICE, 0.028, [0.985, j * PREV / q]), base: q, lab: '3달' }
+    };
+  }
+
+  // 상태별 화면 (시안용). 상한가에서는 살 수 없고 하한가에서는 팔 수 없다.
+  var STATES = {
+    usual: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 48350, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
+      clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], data: function () { return usualData(48350, 44600); } },
+    none: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 48350, prev: 44600, qty: 0, avg: 0, cash: 1384000, star: false,
+      clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], data: function () { return usualData(48350, 44600); } },
+    upper: { name: '새싹바이오', sec: '제약·바이오', logo: 'plus', price: 8840, prev: 6800, qty: 50, avg: 7150, cash: 1384000, star: true, lim: '상한가',
+      clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '신약 임상 통과', '10:40'], official: true,
+      note: '상한가예요. 오늘은 살 수 없어요.', noBuy: true, data: function () { return limitData(31, 8840, 6800, 0.3, 6650, 7200, 5900); } },
+    lower: { name: '깨비AI', sec: '반도체·AI', logo: 'chip', price: 6860, prev: 9800, qty: 120, avg: 10450, cash: 1384000, star: true, lim: '하한가',
+      clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '대표 횡령 혐의', '09:12'], official: true,
+      note: '하한가예요. 오늘은 팔 수 없어요.', noSell: true, data: function () { return limitData(41, 6860, 9800, 0.16, 10300, 9400, 11800); } },
+    closed: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 47900, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
+      clock: '21:40', place: '6월 12일 금 · 집', scene: 'homeNight', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], pxNote: '마감 값',
+      closed: '장 마감 · 월요일 08:00에 열려요', data: function () { return usualData(47900, 44600); } }
   };
+  var cur, PRICE, DATA, me, side = 'buy', q = 0;
+
   var range = 'd', cv = $('chart'), cg = cv.getContext('2d'), CW = 175, CH = 96, PT = 22, PB = 10;
   function yOf(v, lo, hi) { return Math.round(PT + (1 - (v - lo) / (hi - lo)) * (CH - PT - PB)); }
   function drawChart(hx) {
@@ -293,8 +364,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   function press(sel, on) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (b) { b.setAttribute('aria-pressed', String(on(b))); }); }
   function setRange(r) {
     range = r; press('.range button', function (b) { return b.getAttribute('data-r') === r; });
-    var D = DATA[r], d = PRICE - D.base, p = d / D.base * 100, e = $('chg');
-    e.innerHTML = (d >= 0 ? '+' : '') + won(d) + '원 (' + Math.abs(p).toFixed(1) + '%) <span class="t9 sub">' + D.lab + '</span>'; e.className = 't11 ' + (d >= 0 ? 'up' : 'down');
+    var D = DATA[r], d = PRICE - D.base, p = d / D.base * 100, e = $('chg'), up = d >= 0;
+    e.innerHTML = (up ? '+' : '-') + won(Math.abs(d)) + '원 (' + Math.abs(p).toFixed(1) + '%) <span class="t9 sub">' + D.lab + '</span>' +
+      (cur.lim && r === 'd' ? '<span class="lim px6 t9 ' + (up ? 'up' : 'down') + '">' + cur.lim + '</span>' : '');
+    e.className = 't11 ' + (up ? 'up' : 'down');
     drawChart();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.range button'), function (b) { b.addEventListener('click', function () { setRange(b.getAttribute('data-r')); }); });
@@ -304,18 +377,19 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   $('star').addEventListener('click', function () { this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true')); icons(); });
 
   // 내 보유와 주문 (예약 주문 없음: 지금 값에 바로 체결)
-  var me = { qty: 12, avg: 41200, cash: 1384000 }, side = 'buy', q = 0;
   function hold() {
-    $('hQty').textContent = me.qty ? me.qty + '주 · 평균 ' + won(me.avg) + '원' : '없음';
+    $('hQty').textContent = me.qty ? me.qty + '주 · 평균 ' + won(me.avg) + '원' : '아직 없어요';
+    $('hQty').className = me.qty ? 't11' : 't11 sub';
+    $('hValRow').hidden = $('hPnlRow').hidden = !me.qty; // 가진 것이 없으면 한 줄로 줄인다
     $('hVal').textContent = won(me.qty * PRICE) + '원';
     var d = (PRICE - me.avg) * me.qty, p = me.qty ? (PRICE / me.avg - 1) * 100 : 0, e = $('hPnl');
-    e.textContent = me.qty ? (d >= 0 ? '+' : '') + won(d) + '원 (' + Math.abs(p).toFixed(1) + '%)' : '-'; e.className = 't11 ' + (me.qty ? (d >= 0 ? 'up' : 'down') : 'sub');
-    $('bSell').disabled = !me.qty;
+    e.textContent = (d >= 0 ? '+' : '-') + won(Math.abs(d)) + '원 (' + Math.abs(p).toFixed(1) + '%)'; e.className = 't11 ' + (d >= 0 ? 'up' : 'down');
+    $('bSell').disabled = !me.qty || !!cur.noSell; $('bBuy').disabled = !!cur.noBuy;
   }
   function maxQ() { return side === 'buy' ? Math.floor(me.cash / PRICE) : me.qty; }
   function order() {
     var buy = side === 'buy', mx = maxQ(), over = q > mx;
-    $('oTitle').textContent = '별빛엔터 ' + (buy ? '사기' : '팔기'); $('oPx').textContent = won(PRICE) + '원';
+    $('oTitle').textContent = cur.name + ' ' + (buy ? '사기' : '팔기'); $('oPx').textContent = won(PRICE) + '원';
     $('oAsk').textContent = buy ? '몇 주 살까요?' : '몇 주 팔까요?';
     $('oQty').textContent = q + '주'; $('oAmt').textContent = q ? '약 ' + won(q * PRICE) + '원' : '아래에서 수량을 눌러 주세요';
     $('oLimL').textContent = buy ? '살 수 있는 만큼' : '팔 수 있는 만큼'; $('oLim').textContent = '최대 ' + mx + '주';
@@ -344,9 +418,27 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   });
   $('dOk').addEventListener('click', function () { $('done').hidden = true; $('order').hidden = true; });
 
-  hold(); setRange('d'); icons();
-  // 주소 끝의 #buy, #done으로 그 상태에서 시작 (시안 확인용)
-  if (location.hash === '#buy' || location.hash === '#done') { openOrder('buy'); q = 3; order(); }
-  if (location.hash === '#done') $('oGo').click();
+  function setState(k) {
+    cur = STATES[k]; PRICE = cur.price; DATA = cur.data(); me = { qty: cur.qty, avg: cur.avg, cash: cur.cash };
+    press('#cmp button', function (b) { return b.getAttribute('data-s') === k; });
+    $('order').hidden = true; $('done').hidden = true;
+    $('clk').textContent = cur.clock; $('place').textContent = cur.place;
+    scene = PXScenes[cur.scene]; last = -1e9;
+    $('sName').textContent = cur.name; $('sSec').textContent = cur.sec; drawLogo(cur.logo);
+    cv.setAttribute('aria-label', cur.name + ' 주가 차트');
+    $('star').setAttribute('aria-pressed', String(cur.star));
+    $('px').textContent = won(PRICE); $('pxNote').textContent = cur.pxNote ? ' · ' + cur.pxNote : '';
+    $('nTag').textContent = cur.news[0]; $('nTag').style.background = cur.official ? 'var(--ink)' : ''; $('nTitle').textContent = cur.news[1]; $('nTime').textContent = cur.news[2];
+    $('note').hidden = !cur.note; $('note').textContent = cur.note || '';
+    $('bSell').hidden = $('bBuy').hidden = !!cur.closed; $('bClosed').hidden = !cur.closed; $('bClosed').textContent = cur.closed || '';
+    hold(); setRange('d'); icons();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#cmp button'), function (b) { b.addEventListener('click', function () { setState(b.getAttribute('data-s')); }); });
+
+  // 주소 끝의 #none, #upper, #lower, #closed로 그 상태에서, #buy, #done으로 주문 화면에서 시작 (시안 확인용)
+  var h = location.hash.slice(1);
+  setState(STATES[h] ? h : 'usual');
+  if (h === 'buy' || h === 'done') { openOrder('buy'); q = 3; order(); }
+  if (h === 'done') $('oGo').click();
 })();
 </script>

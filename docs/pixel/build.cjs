@@ -72,6 +72,12 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-style.html'), wrapDoc(page));
   console.log('만듦: mock-event-style', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
+{ // 이벤트 모달의 등장 연출 (소문은 서서히, 공식 발표는 한 번에)
+  const wc = ['wc.js', 'scene-event-window.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
+  const page = read('event-in.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => wc);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.html'), wrapDoc(page));
+}
 { // 같은 장면의 평범한 날과 물린 날
   const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);
@@ -81,6 +87,11 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   const page = read('stock.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-stock.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-stock.html'), wrapDoc(page));
+}
+{ // 종목 목록 (증권 탭 첫 화면, 종목 100개)
+  const page = read('list.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__LIST_DATA__*/', () => read('list-data.js'));
+  fs.writeFileSync(path.join(dir, 'out', 'mock-list.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-list.html'), wrapDoc(page));
 }
 { // 20시 결산
   const page = read('daily.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);

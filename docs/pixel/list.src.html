@@ -1,0 +1,345 @@
+<title>오늘도 물렸다 종목 목록 시안</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 증권 탭 첫 화면(종목 목록)이 있다.
+   내 투자와 주문 가능 금액은 목록과 함께 밀려 올라가고, 보유·관심·전체 고르기 줄은 위에 붙어 남는다. 맨 아래는 시안을 보는 막대. */
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0;
+  --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858;
+  --hud: rgba(13, 11, 26, 0.8); --grip: #393268;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never;
+  font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.up { color: var(--up); }
+.down { color: var(--down); }
+[hidden] { display: none !important; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+/* 장면 위 표시 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
+.speed button { width: 48px; height: 44px; color: var(--sub); }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+
+/* 폰 시트 */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; }
+.grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+#scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+#scroll::-webkit-scrollbar { display: none; }
+.head { padding: 4px 20px 0; display: flex; flex-direction: column; gap: 2px; }
+.total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
+
+/* 위에 붙어 남는 줄: 보유·관심·전체와 찾기, 그 아래 업종 */
+.stick { position: sticky; top: 0; z-index: 2; background: var(--sheet); padding-top: 16px; }
+.chips { margin: 0 20px; height: 44px; display: flex; gap: 8px; align-items: center; }
+.chips button.chip { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); white-space: nowrap; }
+.chips button.chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.find { margin-left: auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
+.find canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.findbar { margin: 0 20px; height: 44px; display: flex; gap: 8px; align-items: center; }
+.findbox { flex: 1; min-width: 0; height: 44px; background: var(--card); display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box; color: var(--sub); }
+.findbox canvas { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.findbox input { flex: 1; min-width: 0; height: 40px; background: none; border: 0; outline: 0; color: var(--ink); font-family: G11, sans-serif; font-size: 22px; padding: 0 0 2px; -webkit-font-smoothing: none; }
+.findbox input::placeholder { color: var(--dim); }
+.cancel { height: 44px; padding: 0 6px 0 8px; color: var(--sub); white-space: nowrap; }
+.sectors { margin-top: 8px; padding: 0 20px 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sectors::-webkit-scrollbar { display: none; }
+.sectors button { flex: none; height: 40px; padding: 0 12px 2px; color: var(--dim); white-space: nowrap; }
+.sectors button[aria-pressed="true"] { background: var(--line); color: var(--ink); }
+.stick::after { content: ''; display: block; height: 8px; }
+
+.list { padding: 0 20px 12px; display: flex; flex-direction: column; }
+.row { height: 68px; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.row:active { background: var(--card); }
+.logo { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row .nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .pr { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.sect { margin-top: 12px; height: 36px; display: flex; align-items: center; }
+.empty { word-break: keep-all; padding: 28px 8px 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.empty canvas { width: 48px; height: 48px; image-rendering: pixelated; margin-bottom: 8px; }
+.empty .go { margin-top: 14px; height: 48px; padding: 0 18px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.empty .go:active { box-shadow: none; padding-bottom: 0; }
+
+.tabs { height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); position: relative; }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
+
+/* 시안을 보는 막대 (게임 화면이 아니다) */
+#cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp span { margin-right: 6px; }
+#cmp button { height: 44px; padding: 0 16px; background: var(--card); color: var(--sub); }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+</style>
+
+<div id="wrap">
+<div id="stage">
+  <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+  <div class="hud">
+    <div class="clock px6"><span class="t14">13:20</span><span class="t9 sub">6월 12일 금 · 점심</span></div>
+    <div class="speed px6" role="group" aria-label="시간 빠르기">
+      <button type="button" class="t11 px6" aria-pressed="true">1x</button>
+      <button type="button" class="t11 px6" aria-pressed="false">2x</button>
+    </div>
+  </div>
+
+  <div id="sheet" class="px-top">
+    <div class="grip"><i></i></div>
+    <div id="scroll">
+      <div class="head">
+        <span class="t9 sub">내 투자</span>
+        <span class="t14 total"><span id="total"></span><small>원</small></span>
+        <span class="t11" id="today"></span>
+      </div>
+      <div class="cash px6">
+        <span class="t9 sub">주문 가능</span>
+        <span class="t11" id="cash"></span>
+      </div>
+      <div class="stick">
+        <div class="chips" id="chips" role="group" aria-label="종목 범위">
+          <button type="button" class="chip t9 px6" data-v="hold" aria-pressed="true"></button>
+          <button type="button" class="chip t9 px6" data-v="watch" aria-pressed="false"></button>
+          <button type="button" class="chip t9 px6" data-v="all" aria-pressed="false"></button>
+          <button type="button" class="find" id="find" aria-label="종목 찾기"><canvas data-i="find" width="12" height="12"></canvas></button>
+        </div>
+        <div class="findbar" id="findbar" hidden>
+          <label class="findbox px6"><canvas data-i="find" width="12" height="12" aria-hidden="true"></canvas><input id="q" type="search" placeholder="종목 이름" autocomplete="off" aria-label="종목 이름으로 찾기"></label>
+          <button type="button" class="cancel t9" id="cancel">닫기</button>
+        </div>
+        <div class="sectors" id="sectors" role="group" aria-label="업종" hidden></div>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+    <nav class="tabs" aria-label="폰 메뉴">
+      <button type="button" class="t9" aria-current="page"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+      <button type="button" class="t9"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
+      <button type="button" class="t9"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
+    </nav>
+  </div>
+</div>
+</div>
+<div id="cmp" role="group" aria-label="시안에서 볼 상황 고르기">
+  <span class="t9 sub">상황</span>
+  <button type="button" class="t11 px6" id="mA" aria-pressed="true">평소</button>
+  <button type="button" class="t11 px6" id="mB" aria-pressed="false">처음 시작</button>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__LIST_DATA__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  function fit() {
+    var s = Math.min(window.innerWidth / 390, (window.innerHeight - 60) / 844);
+    stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+  var $ = function (id) { return document.getElementById(id); };
+  var won = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
+
+  // 위에 조금 보이는 장면
+  var scene = PXScenes.dayAlley, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
+  function paintScene(ms) { simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); }
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(3000); last = -1e9;
+
+  // 작은 그림
+  var ICON = {
+    chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+    news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
+    me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
+    find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
+    star: ['.....cc.....', '.....cc.....', '....cccc....', 'cccccccccccc', '.cccccccccc.', '..cccccccc..', '...cccccc...', '...cccccc...', '..cccccccc..', '..ccc..ccc..', '.ccc....ccc.', '.c........c.'],
+    bag: ['............', '....cccc....', '...c....c...', '...c....c...', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '.cccc..cccc.', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............']
+  };
+  function drawIcon(c, name, col) {
+    var g = c.getContext('2d'), rows = ICON[name];
+    g.clearRect(0, 0, 12, 12); g.fillStyle = col;
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'c') g.fillRect(x, y, 1, 1);
+  }
+  function icons() {
+    Array.prototype.forEach.call(document.querySelectorAll('canvas[data-i]'), function (c) { drawIcon(c, c.getAttribute('data-i'), getComputedStyle(c.parentNode).color); });
+  }
+
+  // 종목 그림: 업종마다 그림 하나, 종목마다 바탕색을 조금씩 달리한다 (종목별 그림은 차차 따로 그려 넣는다)
+  var SECTOR_ART = [
+    { bg: [200, 54, 27], map: { a: '#96d6d8', b: '#1f4e6a', p: '#58a8bd' }, rows: ['...p.p.p.p..', '..aaaaaaaa..', '.paaaaaaaap.', '..aabbbbaa..', '.paabbbbaap.', '..aabbbbaa..', '.paabbbbaap.', '..aaaaaaaa..', '.paaaaaaaap.', '..aaaaaaaa..', '...p.p.p.p..', '............'] },
+    { bg: [248, 35, 30], map: { a: '#c3c0ea', b: '#6258a0' }, rows: ['............', '.aaaaabaaaa.', '.aaaaabaaaa.', '.aaaaabaaaa.', '.bbbbbbbbbb.', '.aaaaabaaaa.', '..aaaabaaa..', '..aaaabaaa..', '...aaabaa...', '....aabaa...', '.....ab.....', '............'] },
+    { bg: [26, 45, 24], map: { a: '#f0b060', b: '#fff0c8' }, rows: ['............', '.....aa.....', '.....aa.....', '....aaaa....', '....aaaa....', '...aaaaaa...', '..aaaaaaaa..', '..abaaaaaa..', '..abaaaaaa..', '..aabaaaaa..', '...aaaaaa...', '....aaaa....'] },
+    { bg: [161, 40, 30], map: { a: '#b0d07e' }, rows: ['............', '....aaaa....', '....aaaa....', '....aaaa....', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '....aaaa....', '....aaaa....', '....aaaa....', '............'] },
+    { bg: [216, 56, 42], map: { a: '#ece5d6', b: '#2f5fa8' }, rows: ['............', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aabaabaaba.', '.aabaabaaba.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '...aaa......', '...aa.......', '...a........', '............'] },
+    { bg: [309, 35, 38], map: { a: '#fcd58e' }, rows: ['.....aa.....', '.....aa.....', '....aaaa....', 'aaaaaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '...aaaaaa...', '...aaaaaa...', '..aaaaaaaa..', '..aaa..aaa..', '.aaa....aaa.', '.a........a.'] },
+    { bg: [219, 72, 56], map: { a: '#ece5d6', b: '#c3c0ea' }, rows: ['............', '.........aa.', '.......aaaa.', '.....aaaaaa.', '...aaaaaaa..', '.aaaabbaaa..', '...aabbaaa..', '.....bbaaa..', '.....baa....', '.....ba.....', '.....b......', '............'] },
+    { bg: [135, 43, 29], map: { a: '#fce070' }, rows: ['............', '......aaa...', '.....aaa....', '....aaa.....', '...aaa......', '..aaaaaaa...', '...aaaaaaa..', '......aaa...', '.....aaa....', '....aaa.....', '...aaa......', '............'] },
+    { bg: [45, 43, 29], map: { a: '#fcd58e', b: '#6a5a2a' }, rows: ['............', '...aaaaaa...', '..aaaaaaaa..', '.aaabbbbaaa.', '.aaabaaaaaa.', '.aaabbbaaaa.', '.aaaaaabaaa.', '.aaaaaabaaa.', '.aaabbbaaaa.', '..aaaaaaaa..', '...aaaaaa...', '............'] },
+    { bg: [0, 47, 43], map: { a: '#ece5d6', b: '#f0a0a0' }, rows: ['............', '...b..b..b..', '..b..b..b...', '...b..b..b..', '............', 'aaaaaaaaaaaa', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '..aaaaaaaa..', '...aaaaaa...', '...aaaaaa...', '............'] }
+  ];
+  function drawLogo(c, st) {
+    var A = SECTOR_ART[st.sector], g = c.getContext('2d'), k = st.rank; // rank: 업종 안에서의 순서 0~9
+    g.fillStyle = 'hsl(' + (A.bg[0] + (k % 5 - 2) * 7) + ',' + A.bg[1] + '%,' + (A.bg[2] + (k % 3 - 1) * 5) + '%)';
+    g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) { var col = A.map[A.rows[y][x]]; if (col) { g.fillStyle = col; g.fillRect(4 + x, 4 + y, 1, 1); } }
+  }
+
+  // 종목 자료 (시안용: 정해진 씨앗으로 오늘 등락을 만든다. 성격이 요동칠수록 크게 움직인다)
+  function tick(p) { return p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000; }
+  var VOL = { defensive: 1.4, bluechip: 2.1, cyclical: 3.2, growth: 3.8, theme: 5.5, dream: 6.5, penny: 7.7 };
+  var FIX = { '별빛엔터': [44600, 8.4], '한빛반도체': [69600, 2.3], '푸른하늘항공': [25700, -4.1], '새싹바이오': [6800, 30], '깨비AI': [9800, -30], '철벽방산': [142000, -6.7] };
+  var rnd = PX.rng(20261113), seen = {};
+  var STOCKS = MOCK_STOCKS.map(function (r) {
+    var rank = seen[r[1]] = (seen[r[1]] == null ? 0 : seen[r[1]] + 1);
+    var f = FIX[r[0]], prev = f ? f[0] : r[2];
+    var pct = f ? f[1] : Math.max(-22, Math.min(22, (rnd() + rnd() + rnd() - 1.5) * 1.1 * VOL[r[3]]));
+    var px = prev * (1 + pct / 100), t = tick(px); px = Math.round(px / t) * t;
+    return { name: r[0], sector: r[1], rank: rank, prev: prev, px: px, pct: (px / prev - 1) * 100, lim: pct >= 30 ? '상한가' : pct <= -30 ? '하한가' : '' };
+  });
+  var BY = {}; STOCKS.forEach(function (s) { BY[s.name] = s; });
+  var MOVERS = STOCKS.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); });
+
+  // 내 계좌 (시안용). 상황 막대로 평소와 처음 시작을 바꿔 본다.
+  var CASES = {
+    usual: { cash: 1384000, hold: [['별빛엔터', 12, 41200], ['한빛반도체', 30, 69600], ['푸른하늘항공', 45, 25700]], watch: ['별빛엔터', '새싹바이오', '철벽방산', '매일라면', '톡톡메신저'] },
+    fresh: { cash: 5000000, hold: [], watch: [] }
+  };
+  var me = CASES.usual, view = 'hold', sector = -1, finding = false;
+
+  function pctText(p) { return (p >= 0 ? '+' : '-') + Math.abs(p).toFixed(1) + '%'; }
+  function row(st, h) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'row';
+    var c = document.createElement('canvas'); c.className = 'logo'; c.width = c.height = 20; c.setAttribute('aria-hidden', 'true'); drawLogo(c, st);
+    var cls = st.pct >= 0 ? 'up' : 'down', lim = st.lim ? ' · <span class="' + cls + '">' + st.lim + '</span>' : '';
+    var held = me.hold.filter(function (x) { return x[0] === st.name; })[0];
+    var nm, pr;
+    if (h) { // 보유: 몇 주인지, 평가 금액과 오늘 번 돈
+      var d = (st.px - st.prev) * h[1];
+      nm = '<span class="t11">' + st.name + '</span><span class="t9 sub">' + h[1] + '주' + lim + '</span>';
+      pr = '<span class="t11">' + won(st.px * h[1]) + '원</span><span class="t9 ' + cls + '">' + (d >= 0 ? '+' : '-') + won(Math.abs(d)) + ' (' + Math.abs(st.pct).toFixed(1) + '%)</span>';
+    } else {
+      nm = '<span class="t11">' + st.name + '</span><span class="t9 sub">' + MOCK_SECTORS[st.sector] + (held ? ' · ' + held[1] + '주' : '') + lim + '</span>';
+      pr = '<span class="t11">' + won(st.px) + '원</span><span class="t9 ' + cls + '">' + pctText(st.pct) + '</span>';
+    }
+    b.appendChild(c);
+    var a = document.createElement('span'); a.className = 'nm'; a.innerHTML = nm; b.appendChild(a);
+    var p = document.createElement('span'); p.className = 'pr'; p.innerHTML = pr; b.appendChild(p);
+    return b;
+  }
+  function empty(icon, title, text, go) {
+    var d = document.createElement('div'); d.className = 'empty';
+    var c = document.createElement('canvas'); c.width = c.height = 12; drawIcon(c, icon, getComputedStyle(stage).getPropertyValue('--dim').trim()); d.appendChild(c);
+    d.insertAdjacentHTML('beforeend', '<span class="t11">' + title + '</span><span class="t9 sub">' + text + '</span>');
+    if (go) { var b = document.createElement('button'); b.type = 'button'; b.className = 'go px6 t11b'; b.textContent = go; b.addEventListener('click', function () { setView('all'); }); d.appendChild(b); }
+    return d;
+  }
+  function sect(t) { var d = document.createElement('div'); d.className = 'sect t9 sub'; d.textContent = t; return d; }
+
+  // 찾기: 이름의 일부나 첫소리(ㅂㅂㅇㅌ)로 찾는다
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function cho(s) { return s.replace(/[가-힣]/g, function (ch) { return CHO[Math.floor((ch.charCodeAt(0) - 0xac00) / 588)]; }); }
+  function match(name, q) { q = q.replace(/\s/g, '').toLowerCase(); var n = name.toLowerCase(); return !q || n.indexOf(q) >= 0 || (/^[ㄱ-ㅎ]+$/.test(q) && cho(n).indexOf(q) >= 0); }
+
+  function render() {
+    var L = $('list'), i; L.textContent = '';
+    var val = me.hold.reduce(function (a, h) { return a + BY[h[0]].px * h[1]; }, 0), gain = me.hold.reduce(function (a, h) { return a + (BY[h[0]].px - BY[h[0]].prev) * h[1]; }, 0);
+    var tot = val + me.cash, tp = gain / (tot - gain) * 100, t = $('today');
+    $('total').textContent = won(tot); $('cash').textContent = won(me.cash) + '원';
+    t.innerHTML = (gain >= 0 ? '+' : '-') + won(Math.abs(gain)) + '원 (' + Math.abs(tp).toFixed(1) + '%) <span class="t9 sub">오늘</span>'; t.className = 't11 ' + (gain > 0 ? 'up' : gain < 0 ? 'down' : 'sub');
+    var cs = document.querySelectorAll('#chips .chip');
+    cs[0].textContent = '보유 ' + me.hold.length; cs[1].textContent = '관심 ' + me.watch.length; cs[2].textContent = '전체 ' + STOCKS.length;
+    Array.prototype.forEach.call(cs, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === view)); });
+    $('chips').hidden = finding; $('findbar').hidden = !finding; $('sectors').hidden = finding || view !== 'all';
+
+    if (finding) {
+      var q = $('q').value, hit = MOVERS.filter(function (s) { return match(s.name, q); });
+      if (!hit.length) L.appendChild(empty('find', '찾는 종목이 없어요', '이름을 다시 확인해 주세요'));
+      hit.forEach(function (s) { L.appendChild(row(s)); });
+    } else if (view === 'hold') {
+      if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '전체에서 골라 첫 주식을 사 보세요', '전체 종목 보기'));
+      me.hold.forEach(function (h) { L.appendChild(row(BY[h[0]], h)); });
+      L.appendChild(sect('오늘 많이 움직였어요'));
+      var held = {}; me.hold.forEach(function (h) { held[h[0]] = 1; });
+      MOVERS.filter(function (s) { return !held[s.name]; }).slice(0, me.hold.length ? 3 : 5).forEach(function (s) { L.appendChild(row(s)); });
+    } else if (view === 'watch') {
+      if (!me.watch.length) L.appendChild(empty('star', '관심 종목이 없어요', '종목 화면의 별을 누르면 여기 모여요', '전체 종목 보기'));
+      me.watch.forEach(function (n) { L.appendChild(row(BY[n])); });
+    } else {
+      MOVERS.filter(function (s) { return sector < 0 || s.sector === sector; }).forEach(function (s) { L.appendChild(row(s)); });
+    }
+    icons();
+  }
+  function setView(v) { view = v; $('scroll').scrollTop = Math.min($('scroll').scrollTop, stickTop()); render(); }
+  function stickTop() { return document.querySelector('.stick').offsetTop; }
+  Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-v')); }); });
+
+  // 업종 줄 (전체에서만 보인다)
+  ['모든 업종'].concat(MOCK_SECTORS).forEach(function (n, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9 px6'; b.textContent = n; b.setAttribute('aria-pressed', String(i === 0));
+    b.addEventListener('click', function () {
+      sector = i - 1;
+      Array.prototype.forEach.call($('sectors').children, function (o, j) { o.setAttribute('aria-pressed', String(j === i)); });
+      $('sectors').scrollLeft = Math.max(0, b.offsetLeft - (390 - b.offsetWidth) / 2);
+      $('scroll').scrollTop = Math.min($('scroll').scrollTop, stickTop()); render();
+    });
+    $('sectors').appendChild(b);
+  });
+
+  // 찾기 열고 닫기
+  function setFinding(v, keep) { finding = v; if (!keep) $('q').value = ''; render(); if (v) { $('scroll').scrollTop = stickTop(); if (!keep) $('q').focus(); } }
+  $('find').addEventListener('click', function () { setFinding(true); });
+  $('cancel').addEventListener('click', function () { setFinding(false); });
+  $('q').addEventListener('input', render);
+
+  function setCase(k) {
+    me = CASES[k]; $('mA').setAttribute('aria-pressed', String(k === 'usual')); $('mB').setAttribute('aria-pressed', String(k === 'fresh'));
+    finding = false; view = 'hold'; $('scroll').scrollTop = 0; render();
+  }
+  $('mA').addEventListener('click', function () { setCase('usual'); });
+  $('mB').addEventListener('click', function () { setCase('fresh'); });
+  Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
+
+  render();
+  // 주소 끝에 붙여 그 상태로 시작 (시안 확인용): #all, #all-scrolled, #sector, #watch, #find, #fresh, #fresh-watch
+  var h = location.hash.slice(1);
+  if (h.indexOf('fresh') === 0) setCase('fresh');
+  if (h === 'watch' || h === 'fresh-watch') setView('watch');
+  if (h === 'all' || h === 'all-scrolled' || h === 'sector') setView('all');
+  if (h === 'sector') $('sectors').children[4].click();
+  if (h === 'all-scrolled') $('scroll').scrollTop = 420;
+  if (h === 'find') { $('q').value = 'ㅂㅇ'; setFinding(true, true); }
+})();
+</script>

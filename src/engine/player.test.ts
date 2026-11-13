@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest';
+import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { MONEY } from '../data/money.ts';
+import { createEventSource } from './events.ts';
+import {
+  buy,
+  chooseCard,
+  dreamReset,
+  loadAccount,
+  maxBuy,
+  newAccount,
+  pendingCards,
+  pickDailyLine,
+  portfolio,
+  saveAccount,
+  sell,
+  sync,
+  type GameWorld,
+} from './player.ts';
+import { World } from './world.ts';
+
+const mkWorld = (seed = 'player'): GameWorld => new World({ seed, events: createEventSource() });
+const world = mkWorld();
+const cal = world.calendar;
+const dayOf = (date: string) => cal.indexOf(date);
+
+describe('계좌 만들기', () => {
+  it('실제 오늘 날짜 아침에 시작금 500만 원으로', () => {
+    const a = newAccount(world, '2026-11-16');
+    expect(cal.dateOf(a.startDay)).toBe('2026-11-16');
+    expect(a.cash).toBe(MONEY.startCash);
+  });
+});
+
+describe('매수·매도', () => {
+  it('장중에 지금 가격으로 바로 체결되고 현금이 맞게 움직인다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const t = { day: a.startDay, minute: 10 * 60 };
+    const r = buy(a, world, t, 'hanbit-semi', 10);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const cashAfterBuy = a.cash;
+    expect(a.holdings['hanbit-semi']).toEqual({ qty: 10, avg: r.price });
+    const s = sell(a, world, { day: a.startDay, minute: 14 * 60 }, 'hanbit-semi', 4);
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(a.cash).toBe(cashAfterBuy + s.amount);
+    expect(a.holdings['hanbit-semi']!.qty).toBe(6);
+  });
+  it('장이 닫힌 시간, 모자란 현금, 가진 것보다 많은 매도는 안 된다', () => {
+    const a = newAccount(world, '2026-11-16');
+    expect(buy(a, world, { day: a.startDay, minute: 7 * 60 + 30 }, 'hanbit-semi', 1)).toEqual({ ok: false, reason: 'closed' });
+    expect(buy(a, world, { day: a.startDay, minute: 21 * 60 }, 'hanbit-semi', 1)).toEqual({ ok: false, reason: 'closed' });
+    expect(buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'hanbit-semi', 100000)).toEqual({ ok: false, reason: 'noCash' });
+    expect(sell(a, world, { day: a.startDay, minute: 10 * 60 }, 'hanbit-semi', 1)).toEqual({ ok: false, reason: 'notEnough' });
+    expect(buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'hanbit-semi', 1.5)).toEqual({ ok: false, reason: 'badQty' });
+  });
+  it('최대 매수 수량만큼은 살 수 있다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const t = { day: a.startDay, minute: 11 * 60 };
+    const n = maxBuy(a, world, t, 'saessak-bio');
+    expect(buy(a, world, t, 'saessak-bio', n).ok).toBe(true);
+    expect(buy(a, world, t, 'saessak-bio', 1)).toEqual({ ok: false, reason: 'noCash' });
+  });
+  it('상한가에서는 매수 못 하고, 하한가에서는 매도 못 한다', () => {
+    // 상한가·하한가에 붙은 순간을 찾는다
+    let up: { day: number; minute: number; stock: string } | null = null;
+    let down: { day: number; minute: number; stock: string } | null = null;
+    for (let d = 0; d < 200 && (!up || !down); d++) {
+      for (const [id, s] of Object.entries(world.day(d).stocks)) {
+        for (let i = 0; i < s.prices.length; i += 15) {
+          if (!up && s.prices[i]! >= s.upper) up = { day: d, minute: 8 * 60 + i + 1, stock: id };
+          if (!down && s.prices[i]! <= s.lower) down = { day: d, minute: 8 * 60 + i + 1, stock: id };
+        }
+      }
+    }
+    expect(up && down).toBeTruthy();
+    const a = newAccount(world, cal.dateOf(0));
+    expect(buy(a, world, up!, up!.stock, 1)).toEqual({ ok: false, reason: 'upperLimit' });
+    expect(maxBuy(a, world, up!, up!.stock)).toBe(0);
+    // 하한가 종목을 미리 사 둔 계좌
+    const b = newAccount(world, cal.dateOf(0));
+    const early = { day: down!.day, minute: 8 * 60 };
+    const pre = buy(b, world, early, down!.stock, 1);
+    if (pre.ok) expect(sell(b, world, down!, down!.stock, 1)).toEqual({ ok: false, reason: 'lowerLimit' });
+  });
+});
+
+describe('월급·월세·생활비', () => {
+  it('한 달을 그냥 지나면: 생활비는 매일(주말 포함), 월급·월세는 한 번씩', () => {
+    const a = newAccount(world, '2026-12-01'); // 화요일
+    const end = dayOf('2026-12-31') >= 0 ? dayOf('2026-12-30') : dayOf('2026-12-30');
+    sync(a, world, { day: end, minute: 21 * 60 });
+    const sum = (k: string) => a.ledger.filter((e) => e.kind === k).reduce((s, e) => s + e.amount, 0);
+    expect(sum('living')).toBe(-MONEY.livingPerDay * 30); // 12/1 ~ 12/30
+    expect(sum('salary')).toBe(MONEY.salary); // 12/24 (25일 성탄절 → 앞당김)
+    expect(a.ledger.find((e) => e.kind === 'salary')!.day).toBe(dayOf('2026-12-24'));
+    expect(sum('rent')).toBe(-MONEY.rent); // 12/1
+    expect(a.cash).toBe(MONEY.startCash + sum('living') + sum('salary') + sum('rent') + sum('card'));
+  });
+  it('여러 번 나눠 정산해도 한 번에 한 것과 같다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const b = newAccount(world, '2026-11-16');
+    const end = { day: a.startDay + 25, minute: 22 * 60 };
+    sync(a, world, end);
+    for (let d = b.startDay; d <= end.day; d++) {
+      sync(b, world, { day: d, minute: 9 * 60 });
+      sync(b, world, { day: d, minute: 20 * 60 + 5 });
+    }
+    sync(b, world, end);
+    expect(b).toEqual(a);
+  });
+});
+
+describe('20시 결산', () => {
+  it('날마다 기록이 남고, 월급은 손익에 들어가지 않는다', () => {
+    const a = newAccount(world, '2026-12-21');
+    sync(a, world, { day: dayOf('2026-12-24'), minute: 21 * 60 });
+    const payday = a.days.find((d) => d.date === '2026-12-24')!;
+    expect(payday.cashFlow).toBeGreaterThan(MONEY.salary - 100000);
+    expect(payday.pnl).toBe(0); // 주식이 없으니 손익 0
+    expect(payday.flags).toContain('noHoldings');
+    expect(payday.line.length).toBeGreaterThan(0);
+  });
+  it('처음 매수한 날은 firstBuy, 오늘의 한 줄도 그에 맞게', () => {
+    const a = newAccount(world, '2026-11-17');
+    buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'dundeun-bank', 5);
+    sync(a, world, { day: a.startDay, minute: 21 * 60 });
+    const rec = a.days.at(-1)!;
+    expect(rec.flags).toContain('firstBuy');
+    expect(rec.lineRule === 'first-buy' || ['lower-held', 'upper-held'].includes(rec.lineRule)).toBe(true);
+  });
+  it('오늘의 한 줄: 같은 상황·같은 날짜면 같은 문구, 최근 문구는 피한다', () => {
+    const s = { pnl: -2, lossStreak: 1, winStreak: 0, flags: [], special: [], weather: 'clear' };
+    const x = pickDailyLine('seed', '2027-01-05', s, []);
+    expect(pickDailyLine('seed', '2027-01-05', s, [])).toEqual(x);
+    const y = pickDailyLine('seed', '2027-01-05', s, [x.line]);
+    expect(y.line).not.toBe(x.line);
+  });
+});
+
+describe('생활 카드', () => {
+  it('주 1~2회 정도 뜨고, 고르는 카드는 고를 때까지 기다린다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const end = { day: a.startDay + 100, minute: 23 * 60 };
+    sync(a, world, end);
+    const perWeek = a.cards.length / (100 / 5);
+    expect(perWeek).toBeGreaterThan(0.8);
+    expect(perWeek).toBeLessThan(2.5);
+    const pend = pendingCards(a);
+    if (pend.length) {
+      const before = a.cash;
+      const card = LIFE_CARDS.find((c) => c.id === pend[0]!.card)!;
+      expect(chooseCard(a, pend[0]!.key, 1, end)).toBe(true);
+      expect(a.cash).toBe(before + card.choices![1].cash);
+      expect(chooseCard(a, pend[0]!.key, 0, end)).toBe(false); // 두 번 못 고른다
+    }
+  });
+  it('명절 전날에는 명절 카드가 반드시 뜬다', () => {
+    const a = newAccount(world, '2027-02-01');
+    sync(a, world, { day: dayOf('2027-02-05'), minute: 23 * 60 });
+    expect(a.cards.some((c) => c.card === 'festival' && c.day === dayOf('2027-02-05'))).toBe(true);
+  });
+  it('같은 날 같은 상황의 두 플레이어는 같은 카드를 본다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const b = newAccount(mkWorld(), '2026-11-16');
+    sync(a, world, { day: a.startDay + 60, minute: 23 * 60 });
+    sync(b, mkWorld(), { day: b.startDay + 60, minute: 23 * 60 });
+    expect(b.cards.map((c) => c.key)).toEqual(a.cards.map((c) => c.key));
+  });
+});
+
+describe('꿈이었다, 저장', () => {
+  it('재산만 처음으로 돌아가고 관심 종목은 남는다', () => {
+    const a = newAccount(world, '2026-11-16');
+    a.watch.push('saessak-bio');
+    buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'saessak-bio', 100);
+    dreamReset(a, world, { day: a.startDay + 3, minute: 12 * 60 });
+    expect(a.cash).toBe(MONEY.startCash);
+    expect(a.holdings).toEqual({});
+    expect(a.watch).toEqual(['saessak-bio']);
+    expect(a.resets).toBe(1);
+    expect(portfolio(a, world, { day: a.startDay + 3, minute: 12 * 60 }).total).toBe(MONEY.startCash);
+  });
+  it('저장했다 불러와도 같다', () => {
+    const a = newAccount(world, '2026-11-16');
+    buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'hanbit-semi', 3);
+    sync(a, world, { day: a.startDay + 10, minute: 21 * 60 });
+    expect(loadAccount(saveAccount(a))).toEqual(a);
+  });
+});

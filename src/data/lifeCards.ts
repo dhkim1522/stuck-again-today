@@ -10,6 +10,12 @@
 // - "~다"로 끝나는 담담한 서술에 자조적인 웃음 한 방울.
 // - {stock}은 게임이 그때 고른 종목 이름으로 바꿔 넣는다(tip 카드).
 // - 금액은 임시값이다. 시작 자금·월급 수치가 정해지면 함께 맞춘다.
+//
+// 뜨는 방식 (엔진 src/engine/player.ts)
+// - 거래일마다 정해진 시각(날짜 시드)에 카드가 뜰지 정한다. 평소에는 하루 30% (주 1~2회, src/data/money.ts).
+// - always 카드는 조건이 맞는 날 반드시 뜬다(명절 전날, 연말, 2월 환급).
+// - 조건(when)이 맞고 쉬는 기간(cooldown)이 아닌 카드 중에서 weight 비율로 고른다.
+// - 계좌 상태(mood) 조건이 있는 카드는 플레이어마다 다를 수 있다. 나머지는 같은 날 모두에게 같은 카드가 뜬다.
 
 export interface LifeChoice {
   /** 버튼에 쓰는 말 (짧게) */
@@ -47,6 +53,8 @@ export interface LifeCard {
   };
   /** 자주 나오는 정도. 1이 보통 */
   weight: number;
+  /** 조건이 맞는 날에는 (쉬는 기간이 아니면) 반드시 뜬다. 명절·연말처럼 그날만의 카드에 쓴다 */
+  always?: boolean;
   /** 한 번 뜬 뒤 다시 뜨기까지 쉬는 거래일 수 */
   cooldown: number;
 }
@@ -86,6 +94,7 @@ export const LIFE_CARDS: LifeCard[] = [
       { label: '30만 원', cash: -300000, after: '"우리 애 다 컸네." 아빠가 웃었다. 계좌는 줄었다.' },
     ],
     when: { special: ['beforeFestival'] },
+    always: true,
     weight: 5,
     cooldown: 60,
   },
@@ -129,6 +138,7 @@ export const LIFE_CARDS: LifeCard[] = [
     label: '성과급',
     cash: 500000,
     when: { special: ['yearEnd'] },
+    always: true,
     weight: 5,
     cooldown: 200,
   },
@@ -140,6 +150,7 @@ export const LIFE_CARDS: LifeCard[] = [
     label: '환급금',
     cash: 320000,
     when: { months: [2] },
+    always: true,
     weight: 5,
     cooldown: 200,
   },

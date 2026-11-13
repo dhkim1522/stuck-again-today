@@ -78,6 +78,11 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.html'), wrapDoc(page));
 }
+{ // 생활 이벤트 카드 (선택지 두 개 / 확인만)
+  const page = read('life.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-life.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-life.html'), wrapDoc(page));
+}
 { // 같은 장면의 평범한 날과 물린 날
   const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);

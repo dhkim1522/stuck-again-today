@@ -1,0 +1,202 @@
+<title>오늘도 물렸다 생활 카드 시안</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 화면 하나(밤의 집 장면 위에 생활 이벤트 카드가 뜬다)와, 그 아래 카드 종류를 바꿔 보는 막대.
+   생활 카드는 시장 이벤트와 같은 모달이지만 큰 그림 대신 작은 도트 그림 하나를 쓴다. 선택지가 있으면 버튼 두 개, 없으면 확인 하나. */
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858; --life: #2e6b58;
+  --hud: rgba(13, 11, 26, 0.8);
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--bg); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
+.speed span { width: 48px; height: 44px; color: var(--sub); display: flex; align-items: center; justify-content: center; }
+.speed span.on { background: var(--ink); color: var(--sheet); }
+
+/* 생활 카드 */
+.modal { position: absolute; left: 16px; right: 16px; top: 196px; background: var(--sheet); display: flex; flex-direction: column; padding: 20px 20px 20px; gap: 14px; }
+.top { display: flex; align-items: center; gap: 14px; }
+.pic { width: 64px; height: 64px; flex: none; background: var(--card); image-rendering: pixelated; }
+.meta { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tag { background: var(--life); color: var(--ink); padding: 3px 10px 5px; }
+.title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; word-break: keep-all; }
+.txt { margin: 0; line-height: 28px; word-break: keep-all; }
+.money { background: var(--card); padding: 10px 14px 12px; display: flex; justify-content: space-between; align-items: baseline; }
+.money .in { color: var(--sun); }
+.btns { display: flex; gap: 8px; }
+.btn { flex: 1; height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); }
+.btn.main { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.btn:active { box-shadow: none; padding-bottom: 0; }
+
+/* 등장: 소문처럼 조용히 올라온다. 고른 뒤에는 글만 바뀐다. */
+#stage.in .scrim { animation: fade 400ms steps(4) both; }
+#stage.in .modal { animation: rise 400ms steps(5) both; }
+.swap { animation: fade 300ms steps(3) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; } }
+
+/* 시안을 보는 막대 (게임 화면이 아니다) */
+#cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 4px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp button { height: 44px; padding: 0 10px; background: var(--card); color: var(--sub); white-space: nowrap; }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+</style>
+
+<div id="wrap">
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+    <div class="hud">
+      <div class="clock px6"><span class="t14" id="clk"></span><span class="t9 sub">6월 12일 금 · 집</span></div>
+      <div class="speed px6" aria-hidden="true"><span class="t11 px6 on">1x</span><span class="t11 px6">2x</span></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="modal px10" id="modal" role="dialog" aria-label="">
+      <div class="top">
+        <canvas class="pic px6" id="pic" width="32" height="32" aria-hidden="true"></canvas>
+        <div class="meta"><span class="tag px6 t9">생활</span><span class="t9 sub" id="when"></span></div>
+      </div>
+      <h1 class="t14 title" id="ttl"></h1>
+      <p class="t9 txt" id="txt"></p>
+      <div class="money px6" id="money"><span class="t9 sub" id="mLab"></span><span class="t11" id="mVal"></span></div>
+      <div class="btns" id="btns"></div>
+    </div>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="시안에서 볼 생활 카드 고르기">
+  <button type="button" class="t9 px6" data-c="wedding" aria-pressed="true">고르는 카드</button>
+  <button type="button" class="t9 px6" data-c="phone" aria-pressed="false">나가는 돈</button>
+  <button type="button" class="t9 px6" data-c="bonus" aria-pressed="false">들어오는 돈</button>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var $ = function (id) { return document.getElementById(id); };
+  function fit() {
+    var s = Math.min(window.innerWidth / 390, (window.innerHeight - 60) / 844);
+    stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+  var won = function (n) { return Math.abs(n).toLocaleString('ko-KR'); };
+
+  var home = PXScenes.homeNight, S = new PX.Surface(home.w, home.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(home.w, home.h);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
+  function paintScene(ms) { simg.data.set(S.render(home.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); }
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(1500); last = -1e9;
+
+  // 카드마다 작은 도트 그림 하나 (32×32칸). 큰 수채화는 시장 사건에만 쓴다.
+  var PIC = {
+    envelope: function (g) { // 축의금 봉투
+      g.fillStyle = '#b9ae98'; g.fillRect(4, 9, 24, 16);
+      g.fillStyle = '#f4ecdc'; g.fillRect(5, 10, 22, 14);
+      g.fillStyle = '#d9cdb6'; for (var i = 0; i < 11; i++) { g.fillRect(5 + i, 10 + Math.floor(i * 0.7), 1, 1); g.fillRect(26 - i, 10 + Math.floor(i * 0.7), 1, 1); }
+      g.fillStyle = '#e25563'; g.fillRect(13, 15, 2, 1); g.fillRect(17, 15, 2, 1); g.fillRect(12, 16, 8, 2); g.fillRect(13, 18, 6, 1); g.fillRect(14, 19, 4, 1); g.fillRect(15, 20, 2, 1);
+      g.fillStyle = '#ff9aa2'; g.fillRect(13, 16, 1, 1);
+    },
+    phone: function (g) { // 액정이 깨진 휴대폰
+      g.fillStyle = '#0d0b1a'; g.fillRect(10, 3, 12, 26); g.fillRect(9, 4, 14, 24);
+      g.fillStyle = '#3a3566'; g.fillRect(10, 4, 12, 24);
+      g.fillStyle = '#58a8bd'; g.fillRect(11, 6, 10, 19);
+      g.fillStyle = '#96d6d8'; g.fillRect(11, 6, 10, 3);
+      g.fillStyle = '#ece5d6'; // 금
+      [[15, 9], [16, 10], [16, 11], [15, 12], [14, 13], [13, 14], [12, 15], [17, 12], [18, 13], [19, 14], [20, 14], [14, 14], [15, 15], [15, 16], [16, 17], [16, 18], [17, 19], [13, 16], [12, 17], [11, 18]].forEach(function (p) { g.fillRect(p[0], p[1], 1, 1); });
+      g.fillStyle = '#9d97d6'; g.fillRect(14, 26, 4, 1);
+    },
+    coins: function (g) { // 쌓인 동전
+      function coin(x, y) {
+        g.fillStyle = '#a8742e'; g.fillRect(x + 1, y, 12, 5); g.fillRect(x, y + 1, 14, 3);
+        g.fillStyle = '#fcd58e'; g.fillRect(x + 1, y, 12, 3); g.fillRect(x, y + 1, 14, 1);
+        g.fillStyle = '#fff3c4'; g.fillRect(x + 3, y, 5, 1);
+      }
+      coin(4, 23); coin(4, 19); coin(4, 15); coin(15, 23); coin(15, 19); coin(15, 15); coin(15, 11); coin(15, 7);
+      g.fillStyle = '#fff3c4'; g.fillRect(8, 8, 1, 3); g.fillRect(7, 9, 3, 1); g.fillRect(26, 3, 1, 3); g.fillRect(25, 4, 3, 1);
+    }
+  };
+
+  // 카드 자료 (시안용). 게임에서는 데이터 파일에 둔다.
+  var CARDS = {
+    wedding: { pic: 'envelope', clock: '19:30', when: '오늘 19:30', title: '대학 동기 민수의 결혼식',
+      text: '단톡방에 청첩장이 올라왔다. 토요일 12시. 얼굴 본 지는 3년 됐다. 축의금을 얼마 넣을까?',
+      choices: [
+        { label: '5만 원', amount: -50000, after: '밥은 먹고 왔다. 민수가 봉투를 열어 보지 않기를.' },
+        { label: '10만 원', amount: -100000, after: '민수가 손을 꼭 잡아 줬다. 통장은 못 잡아 줬다.' }
+      ] },
+    phone: { pic: 'phone', clock: '20:40', when: '오늘 20:40', title: '휴대폰 액정이 깨졌다',
+      text: '퇴근길 지하철에서 졸다가 떨어뜨렸다. 차트가 금 간 것처럼 보인다. 원래도 그랬지만.', amount: -180000, label: '수리비' },
+    bonus: { pic: 'coins', clock: '19:05', when: '오늘 19:05', title: '연말 성과급이 들어왔다',
+      text: '부장님은 "다 여러분 덕"이라고 했다. 금액을 보니 정말 우리 덕만큼이다.', amount: 500000, label: '성과급' }
+  };
+  var CASH = 1384000;
+
+  function money(label, amount) {
+    $('money').hidden = false; $('mLab').textContent = label;
+    $('mVal').textContent = (amount >= 0 ? '+' : '-') + won(amount) + '원'; $('mVal').className = 't11' + (amount >= 0 ? ' in' : '');
+  }
+  function button(text, main, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn px6 ' + (main ? 'main t11b' : 't11'); b.textContent = text;
+    b.addEventListener('click', fn); $('btns').appendChild(b); return b;
+  }
+  function swap() { ['txt', 'money', 'btns'].forEach(function (id) { var e = $(id); e.classList.remove('swap'); void e.offsetWidth; e.classList.add('swap'); }); }
+  function show(k, pick) {
+    var c = CARDS[k], g = $('pic').getContext('2d');
+    Array.prototype.forEach.call(document.querySelectorAll('#cmp button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-c') === k)); });
+    g.clearRect(0, 0, 32, 32); PIC[c.pic](g);
+    $('clk').textContent = c.clock; $('when').textContent = c.when; $('ttl').textContent = c.title; $('txt').textContent = c.text;
+    $('modal').setAttribute('aria-label', '생활: ' + c.title);
+    $('btns').textContent = '';
+    if (c.choices) { // 고르는 카드: 버튼 두 개. 고르면 같은 카드 안에서 결과로 바뀐다.
+      $('money').hidden = true;
+      c.choices.forEach(function (ch) { button(ch.label, false, function () { result(c, ch); }); });
+    } else {
+      money(c.label, c.amount);
+      button('확인', true, function () { show(k); });
+    }
+    stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in');
+    if (pick != null) result(c, c.choices[pick]);
+  }
+  function result(c, ch) {
+    $('txt').textContent = ch.after; money('축의금 ' + ch.label, ch.amount);
+    $('btns').textContent = ''; button('확인', true, function () { show('wedding'); });
+    swap();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#cmp button'), function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-c')); }); });
+
+  // 주소 끝에 #phone, #bonus, #picked 로 그 상태에서 시작. 뒤에 -still 을 붙이면 등장 연출 없이 멈춘 화면 (시안 확인용)
+  var h = location.hash.slice(1), still = /-still$/.test(h); h = h.replace(/-still$/, '');
+  if (h === 'picked') show('wedding', 1); else show(CARDS[h] ? h : 'wedding');
+  if (still) { stage.classList.remove('in'); ['txt', 'money', 'btns'].forEach(function (id) { $(id).classList.remove('swap'); }); }
+})();
+</script>

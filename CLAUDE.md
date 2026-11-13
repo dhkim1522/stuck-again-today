@@ -26,5 +26,5 @@
   - 기준 그림과 나란히: `node docs/pixel/render.cjs dayAlley+<새 장면> 3 2`.
   - 시안 페이지: `node docs/pixel/build.cjs` → `docs/pixel/out/mock-*.html`. Chrome 헤드리스로 캡처해 확인한다(창 너비는 500 이상).
   - 간판에 새 글자가 필요하면 `docs/pixel/glyphs.cjs`의 `TEXT`에 더하고 `node docs/pixel/glyphs.cjs`(크롬 필요).
-- 폰 화면은 도트 글꼴 Galmuri(`docs/pixel/fonts/`, OFL)를 정수배 크기(18, 22, 28px)로만 쓴다.
+- 폰 화면은 도트 글꼴 Galmuri(`docs/pixel/fonts/`, OFL)를 정수배 크기(18, 22, 28px)로만 쓴다. **폰 화면의 색·글자·버튼·카드·딱지·움직임·말투 규칙은 `docs/pixel/UI_RULES.md`.** 새 화면을 만들기 전에 읽는다.
 - 시안 미리보기: `.claude/launch.json`의 `docs` 설정(python http.server, 포트 4173).

@@ -1,5 +1,5 @@
 <title>오늘도 물렸다 이벤트 등장 시안</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@700&display=swap">
 <style>
 /*__FONTS__*/
 /* 배치: 폰 화면 하나(회사 책상 장면 위에 이벤트 모달이 뜬다)와, 그 아래 등장 연출을 다시 보는 막대.
@@ -98,7 +98,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 /* 시안을 보는 막대 (게임 화면이 아니다) */
 #cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #cmp span { margin-right: 6px; }
-#cmp button { height: 44px; padding: 0 16px; background: var(--card); color: var(--sub); }
+#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); }
 #cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
 </style>
 
@@ -137,6 +137,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   <span class="t9 sub">등장</span>
   <button type="button" class="t11 px6" id="mA" aria-pressed="false">소문</button>
   <button type="button" class="t11 px6" id="mB" aria-pressed="false">공식 발표</button>
+  <button type="button" class="t11 px6" id="mC" aria-pressed="false">신약 소문</button>
 </div>
 
 <script>
@@ -162,21 +163,35 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   var office = PXScenes.dayOffice, S1 = new PX.Surface(office.w, office.h);
   var wcFrame = null;
 
-  var STAR = ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'];
-  (function () {
-    var g = $('logo').getContext('2d');
-    g.fillStyle = '#84407a'; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
-    g.fillStyle = '#fcd58e';
-    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (STAR[y][x] === 'y') g.fillRect(4 + x, 4 + y, 1, 1);
-  })();
-
-  var ALT = '밤 골목에서 본 카페 창. 창가에 모자와 마스크를 쓴 사람과 머리가 긴 사람이 마주 앉아 있다. 앞쪽 구석에서 누군가 사진기를 들고 플래시를 터뜨린다.';
-  var EVENTS = {
-    rumor: { tag: '소문', clock: '13:20', when: '13:20 · 엔터', title: '별빛엔터 아이돌 열애설',
-      text: '새벽부터 팬 카페가 술렁였다. 심야 카페에서 찍혔다는 사진 한 장이 돌고 있다. 소속사는 아직 말이 없다.', chg: '+8.4%', up: true },
-    official: { tag: '공식 발표', clock: '15:02', when: '15:02 · 엔터', title: '별빛엔터, 열애 인정',
-      text: '소속사가 입장문을 냈다. "서로 알아 가는 단계"라고 한다. 팬 카페 서버가 멈췄다.', chg: '-6.2%', up: false }
+  // 종목 그림: 엔터(별), 정유(기름방울), 바이오(알약)
+  var LOGOS = {
+    ent: ['#84407a', '#fcd58e', null],
+    oil: ['#3a4a8a', '#fcd58e', ['.....yy.....', '.....yy.....', '....yyyy....', '....yyyy....', '...yyyyyy...', '..yyyyyyyy..', '.yyyyyyyyyy.', '.yyyyyyyyyy.', '.yyyyyyyyyy.', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...']],
+    bio: ['#1f7a72', '#eafff4', ['............', '.......yyy..', '......yyyyy.', '.....yyyyyy.', '....yyyyyyy.', '...yyy.yyy..', '..yyyyy.y...', '.yyyyyyy....', '.yyyyyy.....', '.yyyyy......', '..yyy.......', '............']]
   };
+  var STAR = ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'];
+  function logo(kind) {
+    var g = $('logo').getContext('2d'), L = LOGOS[kind], rows = L[2] || STAR;
+    g.clearRect(0, 0, 20, 20);
+    g.fillStyle = L[0]; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    g.fillStyle = L[1];
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'y') g.fillRect(4 + x, 4 + y, 1, 1);
+  }
+
+  // 사건 세 가지. kind = 등장 연출(소문은 서서히, 공식 발표는 한 번에), scene = 수채화 그림
+  var EVENTS = {
+    rumor: { kind: 'rumor', scene: 'rumorWin', tag: '소문', clock: '13:20', when: '13:20 · 엔터', title: '별빛엔터 소속 아이돌 열애설',
+      text: '창가에서 찍힌 사진 한 장이 퍼지고 있다. 팬덤이 술렁인다.', stock: '별빛엔터', hold: '보유 12주', logo: 'ent', chg: '+8.4%', up: true,
+      alt: '밤 골목에서 본 카페 창. 창가에 모자와 마스크를 쓴 사람과 머리가 긴 사람이 마주 앉아 있다. 앞쪽 구석에서 누군가 사진기를 들고 플래시를 터뜨린다.' },
+    official: { kind: 'official', scene: 'oilSign', tag: '공식 발표', clock: '15:02', when: '15:02 · 정유', title: '산유국 감산 합의, 기름값 오른다',
+      text: '주유소 가격판 숫자가 올라간다. 항공사들은 유류할증료를 만지작거린다.', stock: '큰바다정유', hold: '보유 3주', logo: 'oil', chg: '+5.1%', up: true,
+      alt: '노을 진 주유소. 커다란 가격판의 숫자가 계속 오르고, 기름통을 든 사람이 올려다본다. 차들이 줄을 섰다.' },
+    drug: { kind: 'rumor', scene: 'drugVial', tag: '소문', clock: '10:48', when: '10:48 · 제약·바이오', title: '새싹바이오, 임상 결과 좋다는 소문',
+      text: '학회 발표를 앞두고 "결과가 좋다"는 말이 새어 나왔다.', stock: '새싹바이오', hold: '관심 종목', logo: 'bio', chg: '+12.7%', up: true,
+      alt: '실험실. 장갑 낀 손이 3상이라고 적힌 약병을 들어 올리고, 보안경을 쓴 연구원이 들여다본다. 뒤의 모니터에는 오르는 그래프.' }
+  };
+  var wcC = {}, wcNow = null;
+  function setScene(name) { if (wcNow !== name) { wcNow = name; wcFrame = WCScenes[name].setup(wcC, 2); wcFrame(3); } }
 
   function paint(ms) {
     var t = ms / 1000;
@@ -187,36 +202,38 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paint(ms); } requestAnimationFrame(loop); }
 
   // 이벤트가 뜬다. 같은 것을 다시 눌러도 처음부터 다시 보인다.
-  function show(kind, seek) {
-    var e = EVENTS[kind];
+  function show(key, seek) {
+    var e = EVENTS[key], kind = e.kind;
+    setScene(e.scene); logo(e.logo);
     $('clk').textContent = e.clock;
     $('tag').textContent = e.tag; $('tag').classList.toggle('official', kind === 'official');
     $('when').textContent = e.when; $('ttl').textContent = e.title; $('txt').textContent = e.text;
-    $('stk').textContent = '별빛엔터'; $('hold').textContent = '보유 12주';
+    $('stk').textContent = e.stock; $('hold').textContent = e.hold;
     $('chg').textContent = e.chg; $('chg').className = 't11 ' + (e.up ? 'up' : 'down');
-    $('wc').setAttribute('aria-label', ALT); $('modal').setAttribute('aria-label', e.tag + ': ' + e.title);
-    $('mA').setAttribute('aria-pressed', String(kind === 'rumor')); $('mB').setAttribute('aria-pressed', String(kind === 'official'));
+    $('wc').setAttribute('aria-label', e.alt); $('modal').setAttribute('aria-label', e.tag + ': ' + e.title);
+    $('mA').setAttribute('aria-pressed', String(key === 'rumor')); $('mB').setAttribute('aria-pressed', String(key === 'official')); $('mC').setAttribute('aria-pressed', String(key === 'drug'));
     stage.classList.remove('on', 'rumor', 'official', 'seek'); stage.style.removeProperty('--seek');
     void stage.offsetWidth; // 연출을 처음으로 되돌린다
     if (seek != null) { stage.style.setProperty('--seek', '-' + seek + 'ms'); stage.classList.add('seek'); }
     stage.classList.add('on', kind);
   }
-  function hide() { stage.classList.remove('on', 'rumor', 'official', 'seek'); $('mA').setAttribute('aria-pressed', 'false'); $('mB').setAttribute('aria-pressed', 'false'); }
+  function hide() { stage.classList.remove('on', 'rumor', 'official', 'seek'); $('mA').setAttribute('aria-pressed', 'false'); $('mB').setAttribute('aria-pressed', 'false'); $('mC').setAttribute('aria-pressed', 'false'); }
   $('mA').addEventListener('click', function () { show('rumor'); });
   $('mB').addEventListener('click', function () { show('official'); });
+  $('mC').addEventListener('click', function () { show('drug'); });
   $('close').addEventListener('click', hide);
 
   paint(3000);
   requestAnimationFrame(loop);
   // 수채화는 글꼴(유리의 글자)을 기다렸다가 한 번 칠해 두고, 그 뒤 첫 등장을 보여 준다.
-  // 주소 끝에 #official, 또는 #rumor-600 처럼 시점(ms)을 붙이면 그 장면에서 멈춰 보여 준다(시안 확인용).
+  // 주소 끝에 #official, #drug, 또는 #rumor-600 처럼 시점(ms)을 붙이면 그 장면에서 멈춰 보여 준다(시안 확인용).
   var go = function () {
-    var c = {}; ['Back', 'Clouds', 'Front', 'Fx', 'Paper'].forEach(function (k) { c[k.toLowerCase()] = $('wc' + k); });
-    wcFrame = WCScenes.rumorWin.setup(c, 2);
-    var m = location.hash.slice(1).match(/^(rumor|official)(?:-(\d+))?$/);
+    ['Back', 'Clouds', 'Front', 'Fx', 'Paper'].forEach(function (k) { wcC[k.toLowerCase()] = $('wc' + k); });
+    setScene('rumorWin');
+    var m = location.hash.slice(1).match(/^(rumor|official|drug)(?:-(\d+))?$/);
     if (m) show(m[1], m[2] != null ? +m[2] : null);
     else setTimeout(function () { show('rumor'); }, 700);
   };
-  Promise.race([document.fonts.load('700 17px Gaegu'), new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+  Promise.race([Promise.all([document.fonts.load('700 17px Gaegu'), document.fonts.load('700 15px "Noto Sans KR"')]), new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
 })();
 </script>

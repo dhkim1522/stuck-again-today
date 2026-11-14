@@ -104,8 +104,10 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-style.html'), wrapDoc(page));
   console.log('만듦: mock-event-style', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
+// 수채화 이벤트 그림 (모달과 "돌아왔을 때"에 쓴다)
+const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scene-event-drug.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
 { // 이벤트 모달의 등장 연출 (소문은 서서히, 공식 발표는 한 번에)
-  const wc = ['wc.js', 'scene-event-window.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
+  const wc = WC_EVENTS;
   const page = read('event-in.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => wc);
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.html'), wrapDoc(page));
@@ -152,7 +154,7 @@ const wrapDoc = (page) => '<!doctype html><html lang="ko"><head><meta charset="u
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.html'), wrapDoc(page));
 }
 { // 처음 시작, 취침, 돌아왔을 때의 요약
-  const page = read('flow.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  const page = read('flow.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => WC_EVENTS);
   fs.writeFileSync(path.join(dir, 'out', 'mock-flow.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-flow.html'), wrapDoc(page));
 }

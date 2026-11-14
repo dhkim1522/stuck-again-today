@@ -36,13 +36,15 @@ describe('장면 고르기', () => {
     expect(pickScene(cond(13 * 60))?.scene).toBe('dayOffice');
     expect(pickScene(cond(17 * 60))?.scene).toBe('duskOffice');
     expect(pickScene(cond(14 * 60 + 15))?.scene).toBe('officeStall');
-    expect(pickScene(cond(18 * 60 + 30))?.scene).toBe('nightRain');
+    expect(pickScene(cond(18 * 60 + 30))?.scene).toBe('nightClear');
+    expect(pickScene(cond(18 * 60 + 30, { weather: 'rain' }))?.scene).toBe('nightRain');
     expect(pickScene(cond(21 * 60))?.scene).toBe('homeNight');
     expect(pickScene(cond(25 * 60))?.scene).toBe('homeNight');
   });
   it('조건이 더 구체적으로 맞는 장면이 먼저다', () => {
-    expect(pickScene(cond(18 * 60 + 30, { account: 'stuck' }))?.scene).toBe('nightRainBad');
-    expect(pickScene(cond(18 * 60 + 30, { account: 'jackpot' }))?.scene).toBe('nightRain');
+    expect(pickScene(cond(18 * 60 + 30, { account: 'stuck' }))?.scene).toBe('nightClearBad');
+    expect(pickScene(cond(18 * 60 + 30, { account: 'jackpot' }))?.scene).toBe('nightClear');
+    expect(pickScene(cond(18 * 60 + 30, { weather: 'rain', account: 'stuck' }))?.scene).toBe('nightRainBad');
   });
   it('잠든 동안에는 장면이 없다', () => {
     expect(pickScene(cond(23 * 60, { place: 'bedroom' }))).toBeUndefined();

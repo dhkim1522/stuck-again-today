@@ -10,6 +10,7 @@
 |---|---|---|---|
 | 장면, 낮 | `scene-day-alley.js` | `dayAlley` | **사용자 확정** (2026-11-13, "이 수준의 도트 퀄리티로 유지") |
 | 장면, 밤·비 | `scene-night-rain.js` | `nightRain` | **사용자 확정** (2026-11-13) |
+| 장면, 날씨 | `scene-night-rain.js` | `nightClear`, `nightClearBad` | 같은 거리의 맑은 저녁 (2026-11-14, 사용자 반응 전). 날씨 덧입히기의 본보기 |
 | 장면, 실내 밤 | `scene-home-night.js` | `homeNight` | 사용자 확정. 예전 방식(팔레트 맞춤)이지만 수준은 기준으로 인정 |
 | 장면, 실내 낮 | `scene-day-office.js` | `dayOffice` | 사용자가 고른 판 (2026-11-13). 더 다듬지 않는다 |
 | 장면, 시간대 빛 | `scene-day-office.js` | `morningOffice`, `duskOffice` | 같은 그림에 빛만 바꿔 입힌 판 (2026-11-14, 사용자 반응 전). 시간대 덧입히기의 본보기 |

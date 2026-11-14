@@ -6,11 +6,26 @@
 // 그 밖에 발사(ROCKET), 새로운 탈것(RIDE), 바다(SEA), 금리·환율(BANK), 실적·배당(EARN), 반도체(CHIP), 방산 수출(TANK).
 // 전용 그림이 생기면 그 이벤트의 줄만 바꾼다.
 // alt는 그림을 볼 수 없는 사람에게 읽어 주는 설명.
+//
+// ── 단계별 그림 (stages, V2-7) ──
+// 같은 사건이라도 소문·발표·결말 단계마다 다른 그림을 보여 줄 수 있다. stages의 열쇠는 events.ts의 stages 열쇠(rumor, beat, deny …).
+// 적지 않은 단계는 바깥의 대표 그림(scene)을 쓴다. 대표 그림은 사건 도감의 칸에도 보인다.
+// 화면에서는 eventArtFor(template, stage)로 고른다.
 
 export interface EventArt {
   /** WCScenes 열쇠 */
   scene: string;
   alt: string;
+  /** 단계별 그림. 열쇠는 events.ts의 단계 이름 */
+  stages?: Record<string, { scene: string; alt: string }>;
+}
+
+/** 이 사건의 이 단계에 보여 줄 그림. 단계 그림이 없으면 대표 그림, 그림이 아예 없으면 undefined */
+export function eventArtFor(template: string, stage?: string): { scene: string; alt: string } | undefined {
+  const art = EVENT_ART[template];
+  if (!art) return undefined;
+  const s = stage ? art.stages?.[stage] : undefined;
+  return s ?? { scene: art.scene, alt: art.alt };
 }
 
 const ROMANCE: EventArt = {
@@ -92,6 +107,65 @@ const TANK: EventArt = {
   alt: '아침 부두. 기중기에 매달린 전차가 화물선으로 옮겨지고, 그 앞에서 양복 입은 사람과 군복 입은 사람이 악수한다.',
 };
 
+// ── 단계별·전용 그림 (V2-7, 자주 뜨는 사건부터) ──
+const EARN_RUMOR = {
+  scene: 'earningsRumor',
+  alt: '밤, 이불 속에서 본 폰. 증권가 단톡방에 "거기 이번 분기 깜짝 실적이래"라는 글이 올라오고 "출처는?" 하는 사이 사람들이 몰려든다.',
+};
+const EARN_BEAT = {
+  scene: 'earningsBeat',
+  alt: '따뜻한 스탠드 불빛 아래 책상. 계산기에서 숫자 띠가 풀려 나오고, 분기 실적 보고서의 막대가 계단처럼 올라 빨간 "흑자" 도장이 찍혔다.',
+};
+const EARN_MISS = {
+  scene: 'earningsMiss',
+  alt: '식은 푸른 불빛 아래 책상. 계산기 창은 마이너스, 띠의 숫자는 거의 다 빨갛고, 보고서의 마지막 막대가 주저앉아 파란 "적자" 도장이 찍혔다. 옆에 구겨 버린 종이.',
+};
+const EARNINGS: EventArt = { ...EARN_BEAT, stages: { rumor: EARN_RUMOR, beat: EARN_BEAT, miss: EARN_MISS } };
+const EARNINGS_SHOCK: EventArt = { ...EARN_MISS };
+const POLITICAL: EventArt = {
+  scene: 'rallyCrowd',
+  alt: '맑은 날 유세장. 유세 트럭 위에서 기호 7 후보가 두 팔을 들어 손을 흔들고, 몰려든 사람들이 "달빛고 총동문회" 현수막을 들었다. 앞사람이 치켜든 폰에는 회사와 상관없는 종목이 +29.9%로 치솟는다.',
+  stages: {
+    deny: {
+      scene: 'elevatorDown',
+      alt: '엘리베이터 안. 주황 겉옷에 빨간 헤드폰을 목에 건 주인공이 어깨를 늘어뜨리고 폰을 내려다본다. 머리 위 층 표시는 쉬지 않고 내려가고, 폰에는 하한가 -29.8%.',
+    },
+  },
+};
+const BLOCK_SALE: EventArt = {
+  scene: 'chairmanDusk',
+  alt: '장이 끝난 저녁, 노을 진 큰 창 앞에 회장이 뒷모습으로 서서 전화를 받는다. 책상에는 서명한 "주식 매매 계약서"와 도장, 옆에는 ICN 꼬리표를 단 여행 가방.',
+};
+const BUYBACK: EventArt = {
+  scene: 'burnDrum',
+  alt: '저녁 사옥 마당. "소각"이라 적힌 드럼통 속 불길에 주권 종이가 타들어 가고, 양복 소매의 손이 한 장을 더 던져 넣는다. 창 안에서 직원 둘이 내다보며 "우리 성과급은?" 하고 묻는다.',
+};
+const RIGHTS: EventArt = {
+  scene: 'printPress',
+  alt: '인쇄소의 윤전기에서 "신주" 증서가 띠처럼 줄줄이 찍혀 나와 바닥에 쌓인다. 벽의 "발행 주식 수" 계수기가 +30%를 달고 계속 오른다.',
+  stages: {
+    cancel: {
+      scene: 'emptySafe',
+      alt: '활짝 열린 회사 금고. 안은 텅 비어 거미줄과 동전 하나뿐이다. 문에 붙은 유상증자 결정 공시에 빨간 "철회" 도장이 찍힌다.',
+    },
+  },
+};
+const MA: EventArt = {
+  scene: 'handshakeDeal',
+  alt: '"인수 계약 체결식" 현수막 앞에서 두 대표가 악수한다. 왼쪽 회색 양복은 식은땀을 흘리고 오른쪽 남색 양복은 웃는다. 색종이가 날리고 플래시가 터진다.',
+  stages: {
+    rumor: {
+      scene: 'maRumor',
+      alt: '밤, 이불 속에서 본 폰. 회사 익명 단톡방에 "7층 회의실에 회계사들 또 옴", "회사 팔린다는 말 있던데" 하는 글이 올라온다.',
+    },
+  },
+};
+const CELEB: EventArt = {
+  scene: 'celebRumor',
+  alt: '밤, 이불 속에서 본 폰. 단톡방에 "그분이 담았다더라", "그분 누구" 하는 글이 오가고, 거래량이 벌써 열 배라는 말이 올라온다.',
+  stages: { filed: { scene: BOARD.scene, alt: BOARD.alt }, nope: { scene: BOARD.scene, alt: BOARD.alt } },
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -108,14 +182,18 @@ export const EVENT_ART: Record<string, EventArt> = {
   'air-taxi-flight': RIDE, 'ev-preorder': RIDE, robotaxi: RIDE,
   // 바다: 시추·뱃길
   'oil-discovery': SEA, 'cruise-reopen': SEA,
+  // 단계별·전용 그림 (V2-7): 실적(소문 단톡방 → 흑자 책상 / 적자 책상), 대선 테마주(유세장 → 내려가는 엘리베이터), 대주주 매각(노을 창의 회장),
+  // 자사주 소각(드럼통), 유상증자(윤전기 → 빈 금고), 인수합병설(익명방 → 체결식 악수), 큰손 매수설(단톡방 → 시세판)
+  earnings: EARNINGS, 'earnings-shock': EARNINGS_SHOCK, 'political-theme': POLITICAL, 'block-sale': BLOCK_SALE, buyback: BUYBACK,
+  'rights-offering': RIGHTS, 'ma-target': MA, 'celeb-buy': CELEB,
   // 시세판: 숫자가 움직인 사건
-  'global-crash': BOARD, 'trading-frenzy': BOARD, 'block-sale': BOARD,
-  delisting: BOARD, 'celeb-buy': BOARD, 'ma-target': BOARD, 'political-theme': BOARD, 'youtuber-pick': BOARD, 'patent-suit': BOARD,
+  'global-crash': BOARD, 'trading-frenzy': BOARD,
+  delisting: BOARD, 'youtuber-pick': BOARD, 'patent-suit': BOARD,
   'gas-price-up': BOARD, 'crypto-rally': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
   // 금리·환율: 중앙은행
   'rate-cut': BANK, 'rate-hike': BANK, 'fx-surge': BANK,
-  // 실적·배당: 회사가 내놓은 숫자
-  earnings: EARN, 'earnings-shock': EARN, buyback: EARN, 'rights-offering': EARN, 'dividend-up': EARN, 'stock-split': EARN,
+  // 실적·배당: 회사가 내놓은 숫자 (방향이 하나인 사건은 도장이 번갈아 찍히는 대표 책상)
+  'dividend-up': EARN, 'stock-split': EARN,
   // 반도체: 깨끗한 방
   'chip-glut': CHIP, 'memory-supply': CHIP, 'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
   // 방산 수출: 부두의 전차

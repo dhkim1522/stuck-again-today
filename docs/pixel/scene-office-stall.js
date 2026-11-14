@@ -207,6 +207,7 @@
     return { ambient: [fl, fl, fl], lights: [], palette: null, dither: 0 };
   }
 
+  K.phoneScreen = phoneScreen;   // 다른 1인칭 컷(scene-desk-sneak.js)도 같은 폰 화면을 쓴다
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.officeStall = { w: W, h: H, draw };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -33,7 +33,8 @@ export type DailyFlag =
   | 'firstBuy' // 게임에서 처음으로 주식을 샀다
   | 'noTrade' // 주식을 들고 있지만 오늘 매매하지 않았다
   | 'noHoldings' // 가진 주식이 하나도 없다
-  | 'allIn'; // 현금이 총자산의 5% 아래로 떨어졌다
+  | 'allIn' // 현금이 총자산의 5% 아래로 떨어졌다
+  | 'minusCash'; // 현금이 0원 아래 (마이너스 통장. 매수만 막히고 강제 매도는 없다)
 
 /** 결산 말고 한 줄이 나오는 요약 화면 */
 export type DailyLineScreen = 'weekend' | 'back';

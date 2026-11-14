@@ -156,7 +156,7 @@ export function StockList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen
       </div>
       <div className="cash px6">
         <span className="t9 sub">주문 가능</span>
-        <span className="t11">{won(a.cash)}원</span>
+        <span className={`t11${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
       </div>
       <div className="stick" ref={stick}>
         {finding ? (

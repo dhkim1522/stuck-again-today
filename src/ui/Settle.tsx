@@ -103,7 +103,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
           </div>
           <div className="kv">
             <span className="t9 sub">그중 현금</span>
-            <span className="t9">{won(rec.cash)}원</span>
+            <span className={`t9${rec.cash < 0 ? ' up' : ''}`}>{won(rec.cash)}원</span>
           </div>
         </div>
         <span className="t9 sub lab">가진 종목의 하루</span>

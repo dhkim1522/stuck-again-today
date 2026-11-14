@@ -227,7 +227,8 @@ export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string)
   sync(a, world, t); // 그날 아침 생활비 등이 빠진 뒤의 현금으로 센다
   const c = tradeCheck(world, stock, t, 1);
   if (typeof c === 'string' || c.price >= c.upper) return 0;
-  return Math.floor(a.cash / c.price);
+  // 현금이 마이너스면 0 (마이너스 통장: 매수만 막고 강제 매도는 하지 않는다, 기획서 6장)
+  return Math.max(0, Math.floor(a.cash / c.price));
 }
 
 export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
@@ -491,6 +492,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
   if (p.holdings.length === 0) flags.push('noHoldings');
   else if (trades.length === 0) flags.push('noTrade');
   if (p.holdings.length && p.cash < p.total * 0.05) flags.push('allIn');
+  if (p.cash < 0) flags.push('minusCash');
 
   const prev = a.days[a.days.length - 1];
   const lossStreak = pnl < 0 ? (prev?.lossStreak ?? 0) + 1 : 0;

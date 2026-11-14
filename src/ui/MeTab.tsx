@@ -156,7 +156,7 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
         </div>
         <div className="kv">
           <span className="t9 sub">현금</span>
-          <span className="t11">{won(p.cash)}원</span>
+          <span className={`t11${p.cash < 0 ? ' up' : ''}`}>{won(p.cash)}원</span>
         </div>
         <div className="kv">
           <span className="t9 sub">처음보다</span>

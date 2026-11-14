@@ -276,7 +276,9 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     track('trade', { side });
     onDone({ side, qty: r.qty, price: r.price, amount: r.amount });
   };
-  const warn = fail || (over ? (isBuy ? `현금이 모자라요. 최대 ${mx}주까지 돼요.` : `가진 것보다 많아요. 최대 ${mx}주까지 돼요.`) : '');
+  // 마이너스 통장: 매수만 막는다 (매도는 된다)
+  const minus = isBuy && a.cash < 0;
+  const warn = fail || (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') || (over ? (isBuy ? `현금이 모자라요. 최대 ${mx}주까지 돼요.` : `가진 것보다 많아요. 최대 ${mx}주까지 돼요.`) : '');
   return (
     <div className="over">
       <div className="bar">

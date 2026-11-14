@@ -794,7 +794,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'leak',
     stages: {
       leak: { tag: '소문', title: '{stock} 새 AI 칩 "전기 절반, 속도 두 배" 유출', body: '해외 기술 블로그에 벤치마크 표가 올라왔다. 진짜인지는 아무도 모른다.', hype: 0.8, next: [{ to: 'hit', p: 0.5 }, { to: 'meh', p: 0.5 }] },
-      hit: { tag: '공식 발표', title: '{stock}, AI 칩 "번개" 공개… 빅테크들 줄 서', body: '발표를 맡은 {person} 연구원의 한마디 "전기세 걱정 마세요"가 화제다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
+      hit: { tag: '공식 발표', title: '{stock}, AI 칩 "반딧불" 공개… 빅테크들 줄 서', body: '발표를 맡은 {person} 연구원의 한마디 "전기세 걱정 마세요"가 화제다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
       meh: { tag: '후속 보도', title: '{stock} AI 칩, 실제 성능은 광고의 절반', body: '{person} 연구원은 "가장 좋은 조건에서 잰 것"이라고 해명했다.', after: [2, 6], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
@@ -811,7 +811,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '먼나라 소재 수출 규제설… {stock} 국산화 기대', body: '"우리 걸 쓰면 된다"는 기대에 매수가 몰린다.', hype: 0.8, shock: 0.3, next: [{ to: 'ban', p: 0.5 }, { to: 'nothing', p: 0.5 }] },
-      ban: { tag: '공식 발표', title: '수출 규제 현실로… {stock}, 한빛반도체에 납품 두 배로', body: '어제까지 "품질이 안 된다"던 반도체 회사 구매팀이 오늘은 "언제 되냐"고 묻는다.', after: [2, 7], unwind: true, impact: 1, shock: 0.5 },
+      ban: { tag: '공식 발표', title: '수출 규제 현실로… {stock}, 대형 반도체 회사 납품 두 배로', body: '어제까지 "품질이 안 된다"던 반도체 회사 구매팀이 오늘은 "언제 되냐"고 묻는다.', after: [2, 7], unwind: true, impact: 1, shock: 0.5 },
       nothing: { tag: '해명', title: '먼나라 "수출 규제 없다"… {stock} 기대감 빠져', body: '외교부끼리 웃으며 악수했다. 테마도 같이 끝났다.', after: [2, 7], unwind: true, shock: -0.6 },
     },
   },

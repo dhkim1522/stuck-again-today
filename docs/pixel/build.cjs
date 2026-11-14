@@ -133,6 +133,12 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-winter.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-winter.html'), wrapDoc(page));
 }
+{ // 갈림길 카드와 투룸, 내 정보의 자산 단계 (V2-1)
+  const page = read('milestone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes)
+    .replace('/*__DATA__*/', () => 'var MILESTONES = ' + JSON.stringify(data('milestones.ts').MILESTONES) + ';');
+  fs.writeFileSync(path.join(dir, 'out', 'mock-milestone.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-milestone.html'), wrapDoc(page));
+}
 { // 같은 장면의 평범한 날과 물린 날
   const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);

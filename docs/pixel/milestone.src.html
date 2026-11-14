@@ -1,0 +1,231 @@
+<title>오늘도 물렸다 갈림길 시안</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 화면 하나. 아침 기상 장면 위에 갈림길 카드가 뜬다(생활 카드와 같은 틀, 딱지와 그림만 다르다).
+   "이사한다"를 고르면 뒤의 장면이 투룸으로 바뀐다. 아래 막대로 이사한 뒤의 밤과 내 정보의 단계 막대도 본다.
+   카드의 글과 금액은 src/data/milestones.ts. */
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0; --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858; --hud: rgba(13, 11, 26, 0.8); --grip: #393268;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--bg); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); }
+.dark { position: absolute; inset: 0; background: #0d0b1a; opacity: 0; pointer-events: none; }
+.dark.go { animation: blink 900ms steps(8) both; }
+@keyframes blink { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+
+/* 갈림길 카드: 생활 카드와 같은 틀. 딱지는 노랑(지금 누를 것의 색), 테두리 안쪽에 노란 줄 하나 */
+.modal { position: absolute; left: 16px; right: 16px; top: 150px; background: var(--sheet); display: flex; flex-direction: column; padding: 20px; gap: 14px; }
+.modal::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--sun); }
+.top { display: flex; align-items: center; gap: 14px; }
+.pic { width: 64px; height: 64px; flex: none; background: var(--card); image-rendering: pixelated; }
+.meta { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.tag { background: var(--sun); color: #151228; padding: 3px 10px 5px; }
+.title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; word-break: keep-all; }
+.txt { margin: 0; line-height: 28px; word-break: keep-all; }
+.money { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.money div { display: flex; justify-content: space-between; align-items: baseline; }
+.btns { display: flex; flex-direction: column; gap: 8px; }
+.btn { height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); }
+.btn.main { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.btn:active { box-shadow: none; padding-bottom: 0; }
+#stage.in .scrim { animation: fade 400ms steps(4) both; }
+#stage.in .modal { animation: rise 400ms steps(5) both; }
+.swap { animation: fade 300ms steps(3) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* 내 정보의 자산 단계 */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: var(--sheet); display: flex; flex-direction: column; }
+.grip { height: 48px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+.brand { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+.brand::before { content: ""; width: 8px; height: 8px; background: var(--sun); }
+.sec { margin: 8px 20px 0; padding: 16px; background: var(--card); display: flex; flex-direction: column; gap: 12px; }
+.rowx { display: flex; justify-content: space-between; align-items: baseline; }
+.bar { height: 16px; background: var(--line); display: flex; }
+.bar i { background: var(--sun); box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; }
+.steps .mk { width: 16px; height: 16px; flex: none; margin-top: 4px; background: var(--line); }
+.steps .done .mk { background: var(--sun); }
+.steps .now .mk { background: var(--sheet); box-shadow: inset 0 0 0 4px var(--sun); }
+.steps span.c { display: flex; flex-direction: column; gap: 2px; }
+.tabs { margin-top: auto; height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs span { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--dim); }
+.tabs span.on { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; } }
+#cmp { flex: none; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); white-space: nowrap; }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+</style>
+
+<div id="wrap">
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+    <div class="hud"><div class="clock px6"><span class="t14" id="clk"></span><span class="t9 sub" id="plc"></span></div></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="modal px10" id="modal" role="dialog" aria-label="">
+      <div class="top">
+        <canvas class="pic px6" id="pic" width="32" height="32" aria-hidden="true"></canvas>
+        <div class="meta"><span class="tag px6 t9">갈림길</span><span class="t9 sub" id="when"></span></div>
+      </div>
+      <h1 class="t14 title" id="ttl"></h1>
+      <p class="t9 txt" id="txt"></p>
+      <div class="money px6" id="money"></div>
+      <div class="btns" id="btns"></div>
+    </div>
+    <div id="sheet" class="px-top" hidden>
+      <div class="grip"><span class="brand t9">투스증권</span><i></i><span style="width:72px"></span></div>
+      <div class="sec px6">
+        <div class="rowx"><span class="t9 sub">내 자산</span><span class="t14" id="meTotal"></span></div>
+        <div class="bar" role="img" id="meBar"><i id="meFill"></i></div>
+        <div class="rowx" style="flex-wrap:wrap;gap:2px 12px"><span class="t9 sub" id="meNext" style="white-space:nowrap"></span><span class="t9" id="meLeft" style="white-space:nowrap;margin-left:auto"></span></div>
+      </div>
+      <div class="sec px6">
+        <span class="t9 sub">자산 단계</span>
+        <ul class="steps" id="meSteps"></ul>
+      </div>
+      <div class="tabs"><span class="t9">증권</span><span class="t9">시장</span><span class="t9">뉴스</span><span class="t9 on">내 정보</span></div>
+    </div>
+    <div class="dark" id="dark"></div>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="시안에서 볼 화면">
+  <button type="button" class="t9 px6" id="vCard">갈림길 카드</button>
+  <button type="button" class="t9 px6" id="vNight">이사한 뒤의 밤</button>
+  <button type="button" class="t9 px6" id="vMe">내 정보 (이사 전)</button>
+  <button type="button" class="t9 px6" id="vMe2">내 정보 (이사 뒤)</button>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__DATA__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  var $ = function (id) { return document.getElementById(id); };
+  function fit() {
+    var s = Math.min(window.innerWidth / 390, (window.innerHeight - $('cmp').offsetHeight) / 844);
+    stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+  var won = function (n) { return Math.abs(n).toLocaleString('ko-KR'); };
+  var M = MILESTONES[0];
+
+  var sceneName = 'wakeMorning', S = new PX.Surface(195, 422), sg = $('scene').getContext('2d'), simg = sg.createImageData(195, 422);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9, frozen = false;
+  function paintScene(ms) { simg.data.set(S.render(PXScenes[sceneName].draw(S, (frozen ? 5000 : ms) / 1000))); sg.putImageData(simg, 0, 0); }
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(5000); last = -1e9;
+  // 장면 바꾸기: 화면이 잠깐 어두워졌다가 새 집으로 밝아진다
+  function changeScene(name) {
+    if (slow || frozen) { sceneName = name; paintScene(5000); return; }
+    var d = $('dark'); d.classList.remove('go'); void d.offsetWidth; d.classList.add('go');
+    setTimeout(function () { sceneName = name; }, 430);
+  }
+
+  // 작은 그림: 창이 두 개인 집
+  (function () {
+    var g = $('pic').getContext('2d'), P = function (x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    P(0, 0, 32, 32, '#2a2550');
+    for (var k = 0; k < 9; k++) P(15 - k, 5 + k, 2 + k * 2, 1, '#e04855');          // 지붕
+    P(6, 14, 20, 1, '#b02f45'); P(7, 15, 18, 13, '#ece5d6'); P(7, 27, 18, 1, '#b5aba9');
+    P(9, 17, 5, 5, '#fcd58e'); P(18, 17, 5, 5, '#fcd58e'); P(11, 17, 1, 5, '#d39858'); P(20, 17, 1, 5, '#d39858');   // 창 두 개
+    P(14, 23, 4, 5, '#84407a'); P(16, 25, 1, 1, '#fcd58e');
+    P(21, 7, 3, 5, '#b5aba9'); P(3, 28, 26, 1, '#4a8d5e');
+  })();
+
+  function button(text, main, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn px6 ' + (main ? 'main t11b' : 't11'); b.textContent = text;
+    b.addEventListener('click', fn); $('btns').appendChild(b); return b;
+  }
+  function line(label, value, cls) {
+    var d = document.createElement('div'); d.innerHTML = '<span class="t9 sub"></span><span class="t11"></span>';
+    d.firstChild.textContent = label; d.lastChild.textContent = value; if (cls) d.lastChild.style.color = cls; $('money').appendChild(d);
+  }
+  function swap() { ['txt', 'money', 'btns'].forEach(function (id) { var e = $(id); e.classList.remove('swap'); void e.offsetWidth; e.classList.add('swap'); }); }
+  function card(pick) {
+    setView('vCard'); sceneName = 'wakeMorning';
+    $('clk').textContent = '07:00'; $('plc').textContent = '12월 3일 목 · 집'; $('when').textContent = '자산 ' + M.name + ' 돌파';
+    $('ttl').textContent = M.title; $('txt').textContent = M.body; $('modal').setAttribute('aria-label', '갈림길: ' + M.title);
+    $('money').textContent = ''; $('money').hidden = false; $('btns').textContent = '';
+    if (M.yes.cash) line('이사비', '-' + won(M.yes.cash) + '원');
+    if (M.yes.rent) line('월세', '달마다 +' + won(M.yes.rent) + '원');
+    button(M.yes.label, true, function () { result(M.yes, true); });
+    button(M.no.label, false, function () { result(M.no, false); });
+    stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in');
+    if (pick) result(pick === 'yes' ? M.yes : M.no, pick === 'yes');
+  }
+  function result(ch, yes) {
+    $('txt').textContent = ch.after; $('money').textContent = '';
+    if (yes) { line('나간 돈', '-' + won(ch.cash) + '원'); line('다음 달부터 월세', '+' + won(ch.rent) + '원'); changeScene('wakeMorningTwo'); }
+    else line('다시 물어보는 날', M.askAgainDays + '일 뒤 아침');
+    $('btns').textContent = ''; button('확인', true, function () { if (yes) night(); else card(); });
+    swap();
+  }
+  function setView(id) {
+    ['vCard', 'vNight', 'vMe', 'vMe2'].forEach(function (b) { $(b).setAttribute('aria-pressed', String(b === id)); });
+    var c = id === 'vCard'; $('modal').hidden = !c; $('scrim').hidden = !c; $('sheet').hidden = !(id === 'vMe' || id === 'vMe2');
+  }
+  function night() { setView('vNight'); sceneName = 'homeNightTwo'; $('clk').textContent = '21:10'; $('plc').textContent = '12월 3일 목 · 집'; paintScene(5000); }
+  function me(moved) {
+    setView(moved ? 'vMe2' : 'vMe'); sceneName = moved ? 'homeNightTwo' : 'homeNight'; $('clk').textContent = '21:10'; $('plc').textContent = (moved ? '12월 3일 목' : '11월 27일 금') + ' · 집';
+    var total = moved ? 9120000 : 8420000, next = moved ? MILESTONES[1] : M, from = 0;
+    $('meTotal').textContent = won(total) + '원';
+    var pct = Math.max(0, Math.min(1, (total - from) / (next.at - from)));
+    // 막대는 16칸으로 끊어 채운다
+    $('meFill').style.width = (Math.round(pct * 16) / 16 * 100) + '%';
+    $('meBar').setAttribute('aria-label', '다음 단계까지 ' + Math.round(pct * 100) + '%');
+    $('meNext').textContent = '다음 단계 · ' + next.name; $('meLeft').textContent = won(next.at - total) + '원 남음';
+    var ul = $('meSteps'); ul.textContent = '';
+    function li(cls, a, b) { var e = document.createElement('li'); e.className = cls; e.innerHTML = '<i class="mk"></i><span class="c"><span class="t11"></span><span class="t9 sub"></span></span>'; e.querySelector('.t11').textContent = a; e.querySelector('.t9').textContent = b; ul.appendChild(e); }
+    li('done', '시작', '원룸, 지하철 출근');
+    if (moved) { li('done', M.name, '투룸으로 이사함 · 12월 3일'); li('now', MILESTONES[1].name, '아직 모른다'); li('', '?', '그다음'); }
+    else { li('now', M.name, '넘으면 무슨 일이 생긴다'); li('', '?', '그다음'); }
+    paintScene(5000);
+  }
+  $('vCard').addEventListener('click', function () { card(); });
+  $('vNight').addEventListener('click', night);
+  $('vMe').addEventListener('click', function () { me(false); });
+  $('vMe2').addEventListener('click', function () { me(true); });
+
+  // 주소 끝: #yes #no(고른 뒤), #night, #me, #me2. 뒤에 -still을 붙이면 연출 없이 멈춘 화면
+  var h = location.hash.slice(1); frozen = /-still$/.test(h); h = h.replace(/-still$/, '');
+  if (h === 'night') night(); else if (h === 'me') me(false); else if (h === 'me2') me(true); else card(h === 'yes' || h === 'no' ? h : null);
+  if (frozen) { stage.classList.remove('in'); ['txt', 'money', 'btns'].forEach(function (id) { $(id).classList.remove('swap'); }); paintScene(5000); }
+})();
+</script>

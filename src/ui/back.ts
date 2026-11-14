@@ -1,13 +1,19 @@
 // 돌아왔을 때와 주말 주마등: 그사이 나온 큰 소식(그림으로 스쳐 감)과 요약 한 장. 시안: docs/pixel/flow.src.html "돌아왔을 때"
 // 게임을 한 시간(게임 시간) 넘게 닫아 두었다 열거나, 잠자는 사이 주말·공휴일을 건너뛰면 보여 준다.
+// 두 경우는 같은 화면이고 담는 것만 다르다.
+//   주말: 장이 쉬었으니 자산 대신 쉰 날 동안 나간 돈, 다음 장이 열리면 움직일 내 종목.
+//   돌아옴: 비운 날만큼 장이 돌았으니 자산 변화와 크게 움직인 내 종목.
 
+import type { DailyFlag } from '../data/dailyLines.ts';
 import { EVENT_ART } from '../data/eventArt.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { MONEY } from '../data/money.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
-import { dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
-import { portfolio } from '../engine/player.ts';
-import { won } from './format.ts';
+import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
+import { conditionsFor, pickScreenLine, portfolio } from '../engine/player.ts';
+import { dateLabel, won } from './format.ts';
 import { world, type Game } from './game.ts';
+import { stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
 
 /** 이만큼(게임 분) 넘게 비웠으면 요약을 보여 준다 */
@@ -49,18 +55,59 @@ export interface BackSummary {
   cards: NewsEntry[];
   /** "6월 15일 월 · 사흘 만에" 의 뒷부분 */
   gap: string;
+  /** 주말인가 (장이 쉰 날이 있다) */
+  weekend: boolean;
+  /** 딱지 옆 때: 돌아옴은 "6월 16일 화 · 나흘 만에", 주말은 쉰 날들 "6월 13일 토 ~ 14일 일" */
+  when: string;
   before: number;
   after: number;
+  /** 주말: 쉰 날 동안 나간 돈 (0 이하)과 그 내역 "생활비 이틀 · 축의금" */
+  spent: number;
+  spentDetail: string;
+  /** 돌아옴: 크게 움직인 내 종목 */
   movers: { stock: string; change: number }[];
+  /** 주말: 다음 장이 열리면 움직일 내 종목과 그 소식 (장이 쉬어 아직 값에 반영되지 않았다) */
+  watch: { stock: string; why: string }[];
   happened: { tag: string; kind: 'rumor' | 'off' | 'life'; text: string }[];
+  /** 맨 아래 한 줄 (dailyLines.ts의 on 묶음). 그 화면의 묶음이 없거나 맞는 것이 없으면 없음 */
+  line: string | null;
+  /** 깨어난 거래일의 요일 ("월") */
+  nextDay: string;
+  /** 버튼: "하루 시작하기", 주말은 그 요일로 "월요일 시작하기" */
+  ok: string;
 }
 
 const KOREAN_DAYS = ['', '하루', '이틀', '사흘', '나흘', '닷새', '엿새', '이레'];
+const daysText = (n: number) => KOREAN_DAYS[n] ?? `${n}일`;
 
 function gapText(from: GameTime, to: GameTime): string {
   const days = dateToEpochDay(world.calendar.dateOf(to.day)) - dateToEpochDay(world.calendar.dateOf(from.day));
   if (days <= 0) return `${Math.max(1, Math.round((to.minute - from.minute) / 60))}시간 만에`;
-  return `${KOREAN_DAYS[days] ?? `${days}일`} 만에`;
+  return `${daysText(days)} 만에`;
+}
+
+/** 장이 쉰 날들 (epoch day): 잠든 거래일 다음 날부터 깨어난 거래일 전날까지 */
+function closedDays(from: GameTime, to: GameTime): number[] {
+  const out: number[] = [];
+  const last = dateToEpochDay(world.calendar.dateOf(to.day));
+  for (let d = dateToEpochDay(world.calendar.dateOf(from.day)) + 1; d < last; d++) out.push(d);
+  return out;
+}
+
+/** "6월 13일 토 ~ 14일 일" (달이 바뀌면 뒤에도 달을 쓴다) */
+function rangeText(days: number[]): string {
+  const first = epochDayToDate(days[0]!);
+  const last = epochDayToDate(days[days.length - 1]!);
+  if (days.length === 1) return dateLabel(first);
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
+  return `${dateLabel(first)} ~ ${sameMonth ? dateLabel(last).replace(/^\d+월 /, '') : dateLabel(last)}`;
+}
+
+/** 소식 제목 앞에 붙은 종목 이름을 뗀다 ("별빛엔터, 열애 인정" → "열애 인정") */
+function whyText(stock: string, title: string): string {
+  const name = stockOf(stock).name;
+  if (!title.startsWith(name)) return title;
+  return title.slice(name.length).replace(/^[,\s]+/, '') || title;
 }
 
 export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
@@ -74,7 +121,8 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const picked = new Set(ranked.slice(0, 5));
   const cards = official.filter((e) => picked.has(e));
 
-  const after = portfolio(a, world, to).total;
+  const p = portfolio(a, world, to);
+  const after = p.total;
   const movers = Object.keys(a.holdings)
     .map((stock) => ({ stock, change: world.price(stock, to) / world.price(stock, away.from) - 1 }))
     .sort((x, y) => Math.abs(y.change) - Math.abs(x.change))
@@ -85,7 +133,8 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     if (e.item.tag === '공식 발표' || mine(e)) happened.push({ tag: e.item.tag, kind: e.item.tag === '소문' ? 'rumor' : 'off', text: e.item.title });
   }
   const inGap = (day: number, minute: number) => compareTime({ day, minute }, away.from) > 0 && compareTime({ day, minute }, to) <= 0;
-  for (const e of a.ledger.filter((x) => inGap(x.day, x.minute))) {
+  const ledger = a.ledger.filter((x) => inGap(x.day, x.minute));
+  for (const e of ledger) {
     if (e.kind === 'salary') happened.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
     if (e.kind === 'rent') happened.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
     if (e.kind === 'card') {
@@ -94,7 +143,82 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     }
   }
 
-  return { cards, gap: gapText(away.from, to), before: away.fromTotal, after, movers, happened: happened.slice(0, 4) };
+  // 주말: 장이 쉬었으니 자산 변화 대신 쉰 날 동안 나간 돈.
+  // 생활비는 깨어난 아침에 그날 몫까지 한꺼번에 나가므로 쉰 날 수만큼만 친다. 들어온 돈(월급)은 "있었던 일"에만 둔다
+  const closed = away.weekend ? closedDays(away.from, to) : [];
+  const weekend = closed.length > 0;
+  let spent = 0;
+  const parts: string[] = [];
+  if (weekend) {
+    let living = 0;
+    for (const e of ledger) {
+      if (e.amount >= 0) continue;
+      if (e.kind === 'living') living += Math.max(e.amount, -MONEY.livingPerDay * closed.length);
+      if (e.kind === 'rent' || e.kind === 'card') {
+        spent += e.amount;
+        // 이름: 확인만 하는 카드는 돈 한 줄의 이름표("축의금"), 고르는 카드는 카드 제목 (선택지 이름은 "10만 원"처럼 금액이라)
+        const card = LIFE_CARDS.find((c) => c.id === e.card);
+        const name = e.kind === 'rent' ? '월세' : (card?.label ?? card?.title.replaceAll('{stock}', '').trim());
+        if (name && !parts.includes(name)) parts.push(name);
+      }
+    }
+    spent += living;
+    if (living < 0) parts.unshift(`생활비 ${daysText(Math.round(-living / MONEY.livingPerDay))}`);
+  }
+
+  // 주말: 쉬는 동안 나온 소식 중 내 종목에 닿는 것, 많아야 셋.
+  // 종목마다 그 종목 소식(공식 발표 먼저) → 그 업종이 맨 앞인 시장 소식 → 그 업종이 들어 있는 시장 소식 차례로 하나. 같으면 나중 소식
+  const watch: BackSummary['watch'] = [];
+  if (weekend) {
+    const found = Object.keys(a.holdings).flatMap((stock) => {
+      const sector = stockOf(stock).sector;
+      const score = (e: NewsEntry) => {
+        if (e.item.stock) return e.item.stock === stock ? (e.item.tag === '공식 발표' ? 4 : 3) : 0;
+        return e.item.sectors[0] === sector ? 2 : e.item.sectors.includes(sector) ? 1 : 0;
+      };
+      let best: { e: NewsEntry; s: number } | null = null;
+      for (const e of news) {
+        const s = score(e);
+        if (s > 0 && (!best || s >= best.s)) best = { e, s };
+      }
+      return best ? [{ stock, why: whyText(stock, best.e.item.title), s: best.s }] : [];
+    });
+    for (const w of found.sort((x, y) => y.s - x.s).slice(0, 3)) watch.push({ stock: w.stock, why: w.why });
+  }
+
+  // 맨 아래 한 줄. 손익률 자리에: 돌아옴은 비운 동안 총자산 변화율, 주말은 나간 돈을 총자산에 견준 비율(0 이하)
+  const base = away.fromTotal;
+  const pnl = base > 0 ? ((weekend ? spent : after - base) / base) * 100 : 0;
+  const flags: DailyFlag[] = [];
+  if (p.holdings.length === 0) flags.push('noHoldings');
+  else if (p.cash < p.total * 0.05) flags.push('allIn');
+  const last = a.days[a.days.length - 1];
+  const cond = conditionsFor(a, world, to);
+  const line = pickScreenLine(
+    weekend ? 'weekend' : 'back',
+    a.seed,
+    backDate(to),
+    { pnl, lossStreak: last?.lossStreak ?? 0, winStreak: last?.winStreak ?? 0, flags, special: cond.special, weather: cond.weather },
+    a.recentLines,
+  );
+
+  const nextDay = WEEKDAY_NAMES[weekday(dateToEpochDay(world.calendar.dateOf(to.day)))]!;
+  return {
+    cards,
+    gap: gapText(away.from, to),
+    weekend,
+    when: weekend ? rangeText(closed) : `${dateLabel(backDate(to))} · ${gapText(away.from, to)}`,
+    before: base,
+    after,
+    spent,
+    spentDetail: parts.join(' · '),
+    movers,
+    watch,
+    happened: happened.slice(0, 4),
+    line: line?.line ?? null,
+    nextDay,
+    ok: weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',
+  };
 }
 
 /** 'MM월 DD일 요일' 의 날짜 (자정 넘김은 다음 날로) */
@@ -107,4 +231,3 @@ export function backDate(t: GameTime): string {
 export function totalNow(game: Game, t: GameTime): number {
   return portfolio(game.account, world, t).total;
 }
-

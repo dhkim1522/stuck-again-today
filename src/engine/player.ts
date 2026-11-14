@@ -9,7 +9,7 @@
 // - 상한가에서는 매수할 수 없고, 하한가에서는 매도할 수 없다(기획서 4장).
 // - 플레이어의 매매는 주가에 영향을 주지 않는다.
 
-import type { DailyFlag, DailyLineRule } from '../data/dailyLines.ts';
+import type { DailyFlag, DailyLineRule, DailyLineScreen } from '../data/dailyLines.ts';
 import { DAILY_LINES } from '../data/dailyLines.ts';
 import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { DAILY_LINE_MEMORY, LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES, MONEY } from '../data/money.ts';
@@ -379,7 +379,7 @@ function lineMatches(r: DailyLineRule, s: LineSituation): boolean {
 }
 
 /** 우선순위가 큰 묶음부터 보고, 확률(날짜 시드)로 쓸지 정한다. 묶음 안에서는 최근에 쓴 문구를 뺀다 */
-export function pickDailyLine(seed: string, date: string, s: LineSituation, recent: string[], rules: DailyLineRule[] = DAILY_LINES): { rule: string; line: string } {
+function pickFrom(rules: DailyLineRule[], seed: string, date: string, s: LineSituation, recent: string[]): { rule: string; line: string } {
   const cands = rules.filter((r) => lineMatches(r, s)).sort((a, b) => b.priority - a.priority);
   let rule = cands[cands.length - 1] ?? rules[rules.length - 1]!;
   for (const r of cands) {
@@ -391,6 +391,25 @@ export function pickDailyLine(seed: string, date: string, s: LineSituation, rece
   const fresh = rule.lines.filter((l) => !recent.includes(l));
   const list = fresh.length ? fresh : rule.lines;
   return { rule: rule.id, line: Rng.of(seed, 'line', date, rule.id).pick(list) };
+}
+
+/** 20시 결산의 한 줄. 요약 화면용 묶음(on)은 빼고 고른다 */
+export function pickDailyLine(seed: string, date: string, s: LineSituation, recent: string[], rules: DailyLineRule[] = DAILY_LINES): { rule: string; line: string } {
+  return pickFrom(rules.filter((r) => !r.on), seed, date, s, recent);
+}
+
+/** 요약 화면(주말, 돌아옴)의 한 줄. 그 화면의 묶음 중 맞는 것이 없으면 없음 */
+export function pickScreenLine(
+  on: DailyLineScreen,
+  seed: string,
+  date: string,
+  s: LineSituation,
+  recent: string[],
+  rules: DailyLineRule[] = DAILY_LINES,
+): { rule: string; line: string } | null {
+  const mine = rules.filter((r) => r.on === on);
+  if (!mine.some((r) => lineMatches(r, s))) return null;
+  return pickFrom(mine, seed, date, s, recent);
 }
 
 // ───────────────────────── 정산 (시간이 흐르며 일어나는 일) ─────────────────────────

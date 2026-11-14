@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { EVENT_ART } from '../data/eventArt.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { backDate, backSummary, type Away } from './back.ts';
+import { backSummary, totalNow, type Away } from './back.ts';
+import './back.css';
 import { WcCut } from './EventModal.tsx';
-import { dateLabel, pct, tone, won } from './format.ts';
+import { pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsWhen } from './news.ts';
@@ -15,9 +16,16 @@ import { newsWhen } from './news.ts';
 const CARD_MS = 2600;
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
 
+/** 화면 확인용: 주소에 -weekend를 붙이면 전 거래일 23:40에 잠든 주말 요약으로 본다 (예: #0930-d5-back-weekend-summary-still) */
+function devAway(game: Game, t: GameTime, away: Away): Away {
+  if (!devFlags.includes('weekend')) return away;
+  const from = { day: t.day - 1, minute: 23 * 60 + 40 };
+  return { from, fromTotal: totalNow(game, from), weekend: true };
+}
+
 export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; away: Away; onDone: () => void }) {
   // 들어온 순간의 요약을 그대로 둔다 (보는 동안 시계가 흘러도 바뀌지 않게)
-  const [sum] = useState(() => backSummary(game, away, t));
+  const [sum] = useState(() => backSummary(game, devAway(game, t, away), t));
   const [i, setI] = useState(() => (devFlags.includes('summary') || sum.cards.length === 0 ? sum.cards.length : 0));
   const card = sum.cards[i];
   useEffect(() => {
@@ -54,33 +62,55 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
       ) : (
         <div className="sum px6" role="dialog" aria-label="그사이 있었던 일">
           <span className="m">
-            <span className="tag px6 t9">{away.weekend ? '주말 지남' : '돌아옴'}</span>
-            <span className="t9 sub">
-              {dateLabel(backDate(t))} · {sum.gap}
-            </span>
+            <span className="tag px6 t9">{sum.weekend ? '주말' : '돌아옴'}</span>
+            <span className="t9 sub">{sum.when}</span>
           </span>
-          <div className="col">
-            <span className="t9 sub">그사이 내 자산</span>
-            <span className={`t14 big ${tone(Math.round(diff))}`}>
-              {diff > 0 ? '+' : diff < 0 ? '-' : ''}
-              {won(Math.abs(diff))}
-              <small>원</small>
-            </span>
-            <span className={`t11 ${tone(Math.round(diff))}`}>
-              {won(sum.before)}원 → {won(sum.after)}원
-            </span>
-          </div>
-          {sum.movers.length > 0 && (
-            <div className="box px6">
-              <span className="t9 sub">크게 움직인 내 종목</span>
-              {sum.movers.map((m) => (
-                <div key={m.stock} className="r">
-                  <span className="t11 nm">{stockOf(m.stock).name}</span>
-                  <span className={`t11 ${tone(m.change)}`}>{pct(m.change)}</span>
-                </div>
-              ))}
+          {sum.weekend ? (
+            <div className="col">
+              <span className="t9 sub">주말에 나간 돈</span>
+              <span className={`t14 big ${tone(sum.spent)}`}>
+                {sum.spent < 0 ? '-' : ''}
+                {won(Math.abs(sum.spent))}
+                <small>원</small>
+              </span>
+              {sum.spentDetail && <span className={`t11 ${tone(sum.spent)}`}>{sum.spentDetail}</span>}
+            </div>
+          ) : (
+            <div className="col">
+              <span className="t9 sub">그사이 내 자산</span>
+              <span className={`t14 big ${tone(Math.round(diff))}`}>
+                {diff > 0 ? '+' : diff < 0 ? '-' : ''}
+                {won(Math.abs(diff))}
+                <small>원</small>
+              </span>
+              <span className={`t11 ${tone(Math.round(diff))}`}>
+                {won(sum.before)}원 → {won(sum.after)}원
+              </span>
             </div>
           )}
+          {sum.weekend
+            ? sum.watch.length > 0 && (
+                <div className="box px6">
+                  <span className="t9 sub">{sum.nextDay}요일 장이 열리면 움직일 내 종목</span>
+                  {sum.watch.map((w) => (
+                    <div key={w.stock} className="r">
+                      <span className="t11 nm fix">{stockOf(w.stock).name}</span>
+                      <span className="t9 sub why">{w.why}</span>
+                    </div>
+                  ))}
+                </div>
+              )
+            : sum.movers.length > 0 && (
+                <div className="box px6">
+                  <span className="t9 sub">크게 움직인 내 종목</span>
+                  {sum.movers.map((m) => (
+                    <div key={m.stock} className="r">
+                      <span className="t11 nm">{stockOf(m.stock).name}</span>
+                      <span className={`t11 ${tone(m.change)}`}>{pct(m.change)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
           {sum.happened.length > 0 && (
             <div className="box px6">
               <span className="t9 sub">그사이 있었던 일</span>
@@ -94,8 +124,9 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
               ))}
             </div>
           )}
+          {sum.line && <p className="t9 line">{sum.line}</p>}
           <button type="button" className="go px6 t11b" onClick={onDone}>
-            하루 시작하기
+            {sum.ok}
           </button>
         </div>
       )}

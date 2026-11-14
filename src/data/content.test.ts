@@ -30,7 +30,8 @@ describe('오늘의 한 줄', () => {
     }
   });
   it('어떤 손익률에도 맞는 묶음이 있다', () => {
-    const base = DAILY_LINES.filter((r) => r.chance === 1 && Object.keys(r.when).every((k) => k === 'pnlMin' || k === 'pnlMax'));
+    // 20시 결산 묶음만 (주말·돌아옴 화면의 묶음 on은 빼고)
+    const base = DAILY_LINES.filter((r) => !r.on && r.chance === 1 && Object.keys(r.when).every((k) => k === 'pnlMin' || k === 'pnlMax'));
     for (let p = -30; p <= 30; p += 0.5) {
       const hit = base.some((r) => (r.when.pnlMin ?? -Infinity) <= p && p < (r.when.pnlMax ?? Infinity));
       expect(hit, `손익률 ${p}%`).toBe(true);

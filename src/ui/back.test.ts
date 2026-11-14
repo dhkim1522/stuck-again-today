@@ -4,7 +4,7 @@ vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const G = await import('./game.ts');
 const B = await import('./back.ts');
-const { sync } = await import('../engine/player.ts');
+const { buy, sync } = await import('../engine/player.ts');
 
 describe('돌아왔을 때', () => {
   vi.useFakeTimers();
@@ -43,5 +43,32 @@ describe('돌아왔을 때', () => {
     expect(s.cards.length).toBeLessThanOrEqual(5);
     for (const c of s.cards) expect(c.item.tag).toBe('공식 발표');
     expect(s.happened.length).toBeLessThanOrEqual(4);
+    expect(s.weekend).toBe(false);
+    expect(s.when.endsWith(' · 나흘 만에')).toBe(true);
+    expect(s.ok).toBe('하루 시작하기');
+    expect(s.line).toBeNull(); // 아직 돌아옴 묶음(on: 'back')이 없다
+  });
+
+  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 다음 장에 움직일 내 종목', () => {
+    // d0 = 11월 16일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
+    const fri = { day: d0 + 4, minute: 10 * 60 };
+    sync(g.account, G.world, fri);
+    const stock = Object.keys(G.world.day(fri.day).stocks)[0]!;
+    expect(buy(g.account, G.world, fri, stock, 1).ok).toBe(true);
+    const from = { day: d0 + 4, minute: 23 * 60 + 40 };
+    sync(g.account, G.world, from);
+    const to = { day: d0 + 5, minute: 7 * 60 };
+    sync(g.account, G.world, to);
+    const s = B.backSummary(g, { from, fromTotal: B.totalNow(g, from), weekend: true }, to);
+    expect(s.weekend).toBe(true);
+    expect(s.when).toBe('11월 21일 토 ~ 22일 일');
+    expect(s.nextDay).toBe('월');
+    expect(s.ok).toBe('월요일 시작하기');
+    // 월요일 아침에 사흘치 생활비가 나가지만 주말 몫은 이틀
+    expect(s.spent).toBeLessThanOrEqual(-2 * 20_000);
+    expect(s.spentDetail.startsWith('생활비 이틀')).toBe(true);
+    expect(s.watch.length).toBeLessThanOrEqual(3);
+    for (const w of s.watch) expect(Object.keys(g.account.holdings)).toContain(w.stock);
+    expect(s.line).toBeNull(); // 아직 주말 묶음(on: 'weekend')이 없다
   });
 });

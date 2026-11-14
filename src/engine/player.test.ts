@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DailyLineRule } from '../data/dailyLines.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { createEventSource } from './events.ts';
@@ -12,6 +13,7 @@ import {
   newAccount,
   pendingCards,
   pickDailyLine,
+  pickScreenLine,
   portfolio,
   saveAccount,
   sell,
@@ -138,6 +140,22 @@ describe('20시 결산', () => {
     expect(pickDailyLine('seed', '2027-01-05', s, [])).toEqual(x);
     const y = pickDailyLine('seed', '2027-01-05', s, [x.line]);
     expect(y.line).not.toBe(x.line);
+  });
+  it('요약 화면용 묶음(on)은 결산에 쓰지 않고, 그 화면에서는 그 묶음끼리만 고른다', () => {
+    const s = { pnl: -2, lossStreak: 1, winStreak: 0, flags: [], special: [], weather: 'clear' };
+    const rules: DailyLineRule[] = [
+      { id: 'settle', note: '', priority: 1, chance: 1, when: {}, lines: ['결산'] },
+      { id: 'wk', note: '', priority: 99, chance: 1, on: 'weekend', when: {}, lines: ['주말'] },
+      { id: 'back-down', note: '', priority: 50, chance: 1, on: 'back', when: { pnlMax: -1 }, lines: ['돌아옴 내림'] },
+      { id: 'back-up', note: '', priority: 50, chance: 1, on: 'back', when: { pnlMin: 1 }, lines: ['돌아옴 오름'] },
+    ];
+    for (let i = 0; i < 20; i++) expect(pickDailyLine('seed', `2027-01-${10 + i}`, s, [], rules).rule).toBe('settle');
+    expect(pickScreenLine('weekend', 'seed', '2027-01-05', s, [], rules)?.line).toBe('주말');
+    expect(pickScreenLine('back', 'seed', '2027-01-05', s, [], rules)?.line).toBe('돌아옴 내림');
+    expect(pickScreenLine('back', 'seed', '2027-01-05', { ...s, pnl: 4 }, [], rules)?.line).toBe('돌아옴 오름');
+    // 맞는 묶음이 없거나 그 화면의 묶음이 없으면 한 줄도 없다
+    expect(pickScreenLine('back', 'seed', '2027-01-05', { ...s, pnl: 0 }, [], rules)).toBeNull();
+    expect(pickScreenLine('weekend', 'seed', '2027-01-05', s, [], rules.slice(0, 1))).toBeNull();
   });
 });
 

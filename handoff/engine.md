@@ -4,37 +4,7 @@
 
 ## 받은 부탁
 
-- (기획자, 2026-11-14, 사용자 요청) **이벤트가 종목의 주력 사업 꼬리표로 종목을 고르게** `src/engine/events.ts`의 `spawn`을 고쳐 주세요. 종목에 `tags`(`stocks.ts`), 이벤트에 `pick.tags`(`events.ts`)를 넣어 두었습니다. 사용자가 "새싹바이오, 임상 결과 좋다는 소문"처럼 막연한 이벤트 대신 "세계 최초 췌장암 표적치료제 임상 3상 성공"처럼 그 회사 사업에 맞는 이벤트를 원했습니다.
-  1. 맞는 종목 고르기에 `(!t.pick?.tags || t.pick.tags.some((tag) => s.tags?.includes(tag)))`를 더한다.
-  2. 맞는 종목이 하나도 없으면(꼬리표 종목이 쉬는 중) 그날 소식을 버리지 말고 같은 층에서 이벤트를 다시 뽑는다(최대 8번). 이게 없으면 개별 기업 소식이 하루 4.0건 → 2.4건으로 줄어든다.
-  - 기획자 폴더에서 임시로 넣어 확인한 결과: 개별 기업 소식 1년 1,071건(하루 4.3건), 성격별 하루 흔들림은 전과 같음(시드 가·나·다), `npx vitest run` 104개 통과. 넣기 전까지는 꼬리표 없이 업종 안에서만 골라진다(테스트는 지금도 통과).
-  - 바꾼 코드(기획자가 확인한 그대로):
-    ```ts
-    let tpl = rng.pick(list, (t) => t.weight);
-    // ...
-    if (layer === 'company') {
-      const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
-      const eligibleFor = (t: EventTemplate) =>
-        ctx.stocks.filter(
-          (s) =>
-            !holders.has(s.id) &&
-            !(`${s.id}|${t.group ?? t.id}` in state.cooldown) &&
-            (!t.pick?.sectors || t.pick.sectors.includes(s.sector)) &&
-            (!t.pick?.characters || t.pick.characters.includes(s.character)) &&
-            (!t.pick?.tags || t.pick.tags.some((tag) => s.tags?.includes(tag))),
-        );
-      // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다
-      let eligible = eligibleFor(tpl);
-      for (let tries = 1; !eligible.length && tries < 8; tries++) {
-        tpl = rng.pick(list, (t) => t.weight);
-        eligible = eligibleFor(tpl);
-      }
-      if (!eligible.length) continue;
-      const group = tpl.group ?? tpl.id;
-      stock = rng.pick(eligible).id;
-      // (아래는 지금 그대로)
-    ```
-- (기획자, 2026-11-14) 이벤트 이름이 바뀌었다. 없어진 것: `big-order`, `hit-product`, `tech-export`, `recall`, `new-service`, `ai-partner`, `launch-test`(꼬리표 이벤트로 나눠 들어감). 남은 이름(`clinical`, `drug-approval`, `idol-dating`, `opec-cut` 등)은 그대로라 `eventArt.ts`는 깨지지 않는다.
+- (없음)
 
 ## 엔진 (2026-11-13, 브랜치 `engine`, 작업 폴더 `../stuck-again-today-engine`)
 
@@ -84,4 +54,5 @@
 - 화면 확인 주소에 더한 것: `-me`(내 정보 탭), `-dream`(꿈이었다 확인 화면), `-d8`(처음 시작한 날보다 8거래일 뒤. 그사이는 정산됨). 예: `#1230-d3-still`(고르는 생활 카드), `#2030-d1-hold-still`(결산), `#2130-d8-hold-open-me`.
 - 내 정보 탭은 서브에이전트가 만들었다(`src/ui/MeTab.tsx`, `me.css`, 이번 달 살림 계산 `monthBudget`과 시험 `me.test.ts`). "처음보다"는 총자산 − 시작 자금(월급·생활비 포함).
 - 화면 확인 주소에 더한 것: `-back`(첫날 10:30에 마지막으로 본 계좌, 예: `#0930-d4-back-still`), `-summary`(그림 카드를 건너뛰고 요약부터).
+- 이벤트가 종목의 주력 사업 꼬리표(`stocks.ts`의 `tags`, `events.ts`의 `pick.tags`)로 종목을 고른다. 맞는 종목이 모두 쉬는 중이면 같은 층에서 이벤트를 다시 뽑는다(8번까지). 기획자 부탁, 2026-11-14 끝. 시드 "가" 1년 개별 기업 이야기 1,071개, 성격별 하루 흔들림은 전과 같음.
 - **다음 엔진 일**: 위 순서의 6번(배포 준비).

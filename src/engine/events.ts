@@ -183,20 +183,29 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           const rng = Rng.of(ctx.seed, 'spawn', date, layer);
           const count = poisson(rng, rate);
           for (let n = 0; n < count; n++) {
-            const tpl = rng.pick(list, (t) => t.weight);
+            let tpl = rng.pick(list, (t) => t.weight);
             const busy = [...state.active, ...created];
             let stock: string | undefined;
             if (layer === 'company') {
               const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
-              const group = tpl.group ?? tpl.id;
-              const eligible = ctx.stocks.filter(
-                (s) =>
-                  !holders.has(s.id) &&
-                  !(`${s.id}|${group}` in state.cooldown) &&
-                  (!tpl.pick?.sectors || tpl.pick.sectors.includes(s.sector)) &&
-                  (!tpl.pick?.characters || tpl.pick.characters.includes(s.character)),
-              );
+              // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 다른 이야기 중이 아니며, 쉬는 기간이 아닌 종목
+              const eligibleFor = (t: EventTemplate) =>
+                ctx.stocks.filter(
+                  (s) =>
+                    !holders.has(s.id) &&
+                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) &&
+                    (!t.pick?.sectors || t.pick.sectors.includes(s.sector)) &&
+                    (!t.pick?.characters || t.pick.characters.includes(s.character)) &&
+                    (!t.pick?.tags || t.pick.tags.some((tag) => s.tags?.includes(tag))),
+                );
+              // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지)
+              let eligible = eligibleFor(tpl);
+              for (let tries = 1; !eligible.length && tries < 8; tries++) {
+                tpl = rng.pick(list, (t) => t.weight);
+                eligible = eligibleFor(tpl);
+              }
               if (!eligible.length) continue;
+              const group = tpl.group ?? tpl.id;
               stock = rng.pick(eligible).id;
               state.cooldown[`${stock}|${group}`] = ctx.day + (tpl.cooldown ?? 20);
             } else {

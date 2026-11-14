@@ -1,0 +1,25 @@
+// 화면에 쓰는 숫자·날짜 모양
+
+import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
+
+/** 1234567 → '1,234,567' */
+export function won(n: number): string {
+  return Math.round(n).toLocaleString('ko-KR');
+}
+
+/** 0.0123 → '+1.2%' (UI_RULES: 소수 한 자리) */
+export function pct(rate: number): string {
+  const v = Math.round(rate * 1000) / 10;
+  return `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v).toFixed(1)}%`;
+}
+
+/** 'up' | 'down' | '' : 등락 색 */
+export function tone(n: number): string {
+  return n > 0 ? 'up' : n < 0 ? 'down' : '';
+}
+
+/** '2026-11-16' → '11월 16일 월' */
+export function dateLabel(date: string): string {
+  const [, m, d] = date.split('-').map(Number) as [number, number, number];
+  return `${m}월 ${d}일 ${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]}`;
+}

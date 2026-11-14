@@ -8,6 +8,9 @@ export const TIME = {
    */
   startDate: '2026-11-13',
 
+  /** 게임의 시드. 모든 플레이어가 같은 세계를 겪는다. startDate처럼 공개 뒤에는 바꾸지 않는다 */
+  worldSeed: 'live',
+
   wakeMinute: 7 * 60, // 07:00 기상
   forcedSleepMinute: 26 * 60, // 다음 날 02:00 강제 취침
 

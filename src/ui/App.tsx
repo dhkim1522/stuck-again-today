@@ -1,0 +1,366 @@
+// 게임 화면. 처음 시작(이름) → 시계가 흐르며 시간표대로 장면이 바뀌는 하루 → 잠자기.
+// 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), mock.src.html(장면 위 표시)
+
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { STOCKS } from '../data/stocks.ts';
+import { TIME } from '../data/time.ts';
+import type { GameTime } from '../engine/clock.ts';
+import { formatMinute } from '../engine/clock.ts';
+import { accountSnapshot, conditionsFor, portfolio } from '../engine/player.ts';
+import { pickScene } from '../engine/scenes.ts';
+import { dateLabel, pct, tone, won } from './format.ts';
+import { goToSleep, load, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
+import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
+
+const slow = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+/** 1초에 12장. 도트 애니메이션의 끊기는 맛 */
+const FRAME_MS = slow ? 1000 : 83;
+
+export function App() {
+  const [game, setGame] = useState<Game | null>(() => load());
+  const [firstMorning, setFirstMorning] = useState(false);
+  return (
+    <Stage>
+      {game ? (
+        <Play game={game} firstMorning={firstMorning} />
+      ) : (
+        <StartView
+          onStart={(name) => {
+            setFirstMorning(true);
+            setGame(start(name));
+          }}
+        />
+      )}
+    </Stage>
+  );
+}
+
+/** 폰 세로 화면 390×844. 도트가 뭉개지지 않게 넉넉할 때는 0.5배 단위로만 키운다 */
+function Stage({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const s = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+      ref.current!.style.transform = `scale(${s >= 1 ? Math.floor(s * 2) / 2 : s})`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+  return (
+    <div id="stage" ref={ref}>
+      {children}
+    </div>
+  );
+}
+
+// ───────────────────────── 장면 그리기 ─────────────────────────
+
+interface Frame {
+  name: string;
+  opt?: unknown;
+}
+
+/** 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(덮개·시계 같은 장면 위 표시도 그때 함께 고친다) */
+function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  useEffect(() => {
+    const g = ref.current!.getContext('2d')!;
+    const S = newSurface(195, 422);
+    const img = g.createImageData(195, 422);
+    let last = -1e9;
+    let raf = 0;
+    const loop = (ms: number) => {
+      if (ms - last >= FRAME_MS) {
+        last = ms;
+        const f = frameRef.current(ms);
+        const sc = PXScenes[f.name];
+        if (sc) {
+          let px: Uint8ClampedArray;
+          try {
+            px = S.render(sc.draw(S, ms / 1000, f.opt));
+          } catch (e) {
+            // 넘겨준 값(글자 등) 때문에 못 그리면 장면의 기본 모습으로
+            console.error(e);
+            px = S.render(sc.draw(S, ms / 1000));
+          }
+          img.data.set(px);
+          g.putImageData(img, 0, 0);
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
+}
+
+// ───────────────────────── 처음 시작 ─────────────────────────
+
+function StartView({ onStart }: { onStart: (name: string) => void }) {
+  const [name, setName] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim()) onStart(name.trim());
+  };
+  return (
+    <>
+      <SceneCanvas frame={() => ({ name: 'dayAlley' })} label="맑은 아침 출근길 언덕 골목" />
+      <div className="view start">
+        <div className="dim" style={{ background: 'linear-gradient(rgba(13,11,26,0.2), rgba(13,11,26,0.62) 22%, rgba(13,11,26,0.62) 34%, rgba(13,11,26,0.15) 50%)' }} />
+        <span className="logo-title">오늘도 물렸다</span>
+        <span className="t9 sub2">직장인 주식 인생</span>
+        <form className="panel px-top" onSubmit={submit}>
+          <span className="t11">이름이 뭐예요?</span>
+          <input className="name" type="text" maxLength={6} placeholder="여섯 글자까지" autoComplete="off" aria-label="이름" value={name} onChange={(e) => setName(e.target.value)} />
+          <span className="t9 sub">첫날 아침. 통장에는 500만 원이 있고, 월급날은 25일이에요.</span>
+          <button type="submit" className="go px6 t11b" disabled={!name.trim()}>
+            출근하기
+          </button>
+        </form>
+      </div>
+    </>
+  );
+}
+
+// ───────────────────────── 하루 ─────────────────────────
+
+/** 취침 연출 (초): 0 기지개 → 1.6 어두워짐 → 2.4 z Z Z, 시계 빨리 감기 → 5.4 새벽빛 → 7 아침(1인칭, 알람) → 10.5 알람이 멎는다 */
+interface SleepAnim {
+  /** 연출을 시작한 performance.now() */
+  t0: number;
+  /** 몇 초 지점부터 시작하나 (강제 취침은 기지개 없이, 처음 시작은 새벽빛부터) */
+  u0: number;
+  /** 시안 확인용: 이 초에서 멈춤 */
+  freeze?: number;
+  fromMinute: number;
+  fromDate: string;
+  toDate: string;
+}
+const SLEEP_END = 10.5;
+const DAWN = ['#06050e', '#1e1a38', '#3a2a5c', '#84407a', '#de6f84', '#f9b27c', '#fcd58e', '#fdf0b8'];
+const DAWN_OPACITY = [0.92, 0.84, 0.74, 0.62, 0.5, 0.38, 0.26, 0.12];
+
+function initialAnim(game: Game, firstMorning: boolean): SleepAnim | null {
+  const date = world.calendar.dateOf(game.clock.game.day);
+  const m = location.hash.match(/^#sleep-(\d+)$/);
+  if (m) return { t0: performance.now(), u0: 0, freeze: Number(m[1]) / 10, fromMinute: 23 * 60 + 40, fromDate: date, toDate: world.calendar.dateOf(game.clock.game.day + 1) };
+  if (firstMorning) return { t0: performance.now(), u0: 5.4, fromMinute: TIME.wakeMinute, fromDate: date, toDate: date };
+  return null;
+}
+
+function stockName(id: string): string {
+  return STOCKS.find((s) => s.id === id)?.name ?? id;
+}
+
+/**
+ * 화장실 칸에서 보는 폰의 종목: 가진 것 중 가장 큰 것, 없으면 오늘 가장 많이 움직인 종목.
+ * 장면 속 작은 글자로 이름을 쓸 수 있고(glyphs.js에 글자가 있어야 한다) 폰 화면 칸에 들어가는 종목만 고른다.
+ */
+const fitsStall = (id: string) => canWrite(stockName(id)) && textWidth(stockName(id)) <= textWidth('별빛엔터');
+function stallPhone(game: Game, t: GameTime) {
+  const day = world.day(t.day);
+  const held = portfolio(game.account, world, t)
+    .holdings.filter((h) => fitsStall(h.stock))
+    .sort((a, b) => b.value - a.value)[0]?.stock;
+  let id = held;
+  if (!id) {
+    let best = -1;
+    for (const [sid, s] of Object.entries(day.stocks)) {
+      if (!fitsStall(sid)) continue;
+      const move = Math.abs(world.price(sid, t) / s.base - 1);
+      if (move > best) [best, id] = [move, sid];
+    }
+  }
+  if (!id) return undefined;
+  const price = world.price(id!, t);
+  const change = price / day.stocks[id!]!.base - 1;
+  return { name: stockName(id!), price: String(price), change: pct(change), up: change >= 0 };
+}
+
+function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
+  const [t, setT] = useState<GameTime>(() => tick(game));
+  const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
+  const [, redraw] = useState(0);
+
+  // 시계: 현실 1초마다 지금 게임 시각으로
+  useEffect(() => {
+    const id = setInterval(() => setT(tick(game)), 1000);
+    return () => clearInterval(id);
+  }, [game]);
+
+  // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 기지개 없이 바로 어두워진다
+  const prev = useRef(t);
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = t;
+    if (t.day > p.day && !anim && p.minute >= TIME.afterClose) {
+      setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
+    }
+  }, [t, anim]);
+
+  // 연출이 끝나면 걷는다
+  useEffect(() => {
+    if (!anim || anim.freeze != null) return;
+    const left = (SLEEP_END - anim.u0) * 1000 - (performance.now() - anim.t0);
+    const id = setTimeout(() => setAnim(null), Math.max(0, left));
+    return () => clearTimeout(id);
+  }, [anim]);
+
+  const cond = conditionsFor(game.account, world, t);
+  const rule = pickScene(cond);
+  const sceneName = rule?.scene ?? 'homeNight';
+  const place = rule?.label ?? cond.placeName;
+  const total = portfolio(game.account, world, t).total;
+  const today = accountSnapshot(game.account, world, t).today;
+  const canSleep = !anim && cond.place === 'home' && t.minute >= TIME.afterClose;
+
+  // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
+  const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim });
+  live.current = {
+    sceneName,
+    opt: sceneName === 'officeStall' ? stallPhone(game, t) : sceneName === 'wakeMorning' ? { alarm: false, clock: formatMinute(t.minute) } : undefined,
+    clock: formatMinute(t.minute),
+    place: `${dateLabel(cond.date)} · ${place}`,
+    anim,
+  };
+
+  const clockRef = useRef<HTMLSpanElement>(null);
+  const placeRef = useRef<HTMLSpanElement>(null);
+  const ffRef = useRef<HTMLDivElement>(null);
+  const coverRef = useRef<HTMLDivElement>(null);
+  const nightRef = useRef<HTMLDivElement>(null);
+  const zRef = useRef<HTMLDivElement>(null);
+  const cut = useRef({ name: '', at: -1e9 });
+
+  const frame = (ms: number): Frame => {
+    const L = live.current;
+    const a = L.anim;
+    let name = L.sceneName;
+    let opt = L.opt;
+    let clock = L.clock;
+    let placeText = L.place;
+    let ff = false;
+    let zn = 0;
+    const night = nightRef.current!;
+    if (a) {
+      const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
+      const morning = u >= 5.4;
+      name = morning ? 'wakeMorning' : 'homeNight';
+      const k = u < 0.4 ? u / 0.4 : u < 1.2 ? 1 : u < 1.6 ? (1.6 - u) / 0.4 : 0; // 자기 전 기지개
+      opt = morning ? { alarm: u < SLEEP_END, clock: '07:00' } : { stretch: k };
+      // 덮개: 까매졌다가 새벽빛(보라 → 분홍 → 노랑)을 거쳐 걷힌다. 단계로 끊는다
+      if (u < 1.6) night.style.opacity = '0';
+      else if (u < 2.4) {
+        night.style.background = DAWN[0]!;
+        night.style.opacity = String(Math.ceil(((u - 1.6) / 0.8) * 5) / 5);
+      } else if (u < 5.4) {
+        night.style.background = DAWN[0]!;
+        night.style.opacity = '1';
+      } else if (u < 7) {
+        const q = Math.floor(((u - 5.4) / 1.6) * 8);
+        night.style.background = DAWN[q]!;
+        night.style.opacity = String(DAWN_OPACITY[q]);
+      } else night.style.opacity = '0';
+      // 위쪽 시계: 잠든 시각에서 다음 날 07:00까지 빨리 감긴다
+      const wake = 24 * 60 + TIME.wakeMinute;
+      const f = u < 2.4 ? 0 : u > 6.2 ? 1 : (u - 2.4) / 3.8;
+      const m = Math.min(wake, a.fromMinute + Math.round((f * (wake - a.fromMinute)) / 10) * 10);
+      if (u < 7) {
+        clock = formatMinute(m);
+        placeText = `${dateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
+      }
+      ff = u >= 2.4 && u <= 6.2;
+      zn = u >= 2.4 && u < 5.6 ? 1 + (Math.floor((u - 2.4) / 0.42) % 3) : 0;
+      cut.current = { name, at: -1e9 };
+    } else {
+      night.style.opacity = '0';
+      // 장면이 바뀌는 순간: 화면이 잠깐 어두워졌다가 밝아진다 (네 단계)
+      if (cut.current.name !== name) cut.current = { name, at: cut.current.name ? ms : -1e9 };
+    }
+    const c = (ms - cut.current.at) / 420;
+    coverRef.current!.style.opacity = String(c < 1 ? (Math.ceil((1 - c) * 4) / 4) * (name === 'wakeMorning' ? 1 : 0.85) : 0);
+    clockRef.current!.textContent = clock;
+    placeRef.current!.textContent = placeText;
+    ffRef.current!.hidden = !ff;
+    Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
+    return { name, opt };
+  };
+
+  const sleepNow = () => {
+    const from = goToSleep(game);
+    setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: world.calendar.dateOf(from.day), toDate: world.calendar.dateOf(from.day + 1) });
+    prev.current = now(game);
+    setT(prev.current);
+  };
+
+  return (
+    <>
+      <SceneCanvas frame={frame} label={`${place} 장면`} />
+      <div className="cover" ref={coverRef} />
+      <div className="night" ref={nightRef} />
+      <div className="zbox" ref={zRef} aria-hidden="true">
+        <span className="t11">z</span>
+        <span className="t14">Z</span>
+        <span className="t14">Z</span>
+      </div>
+      <div className="hud">
+        <div className="clock px6">
+          <span className="t14" ref={clockRef} />
+          <span className="t9 sub" ref={placeRef} />
+        </div>
+        <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
+          ▶▶
+        </div>
+        {!anim && (
+          <div className="speed px6" role="group" aria-label="시간 빠르기">
+            {([1, 2] as Speed[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="t11 px6"
+                aria-pressed={game.clock.speed === s}
+                onClick={() => {
+                  setSpeed(game, s);
+                  redraw((n) => n + 1);
+                }}
+              >
+                {s}x
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {canSleep && (
+        <button type="button" className="sleep px6 t11b" onClick={sleepNow}>
+          잠자기
+        </button>
+      )}
+      {!anim && (
+        <div className="sheet px-top">
+          <div className="grip">
+            <i />
+          </div>
+          <div className="head">
+            <div className="peek-row">
+              <span className="col">
+                <span className="t9 sub">내 투자</span>
+                <span className="t14 total">
+                  {won(total)}
+                  <small>원</small>
+                </span>
+              </span>
+              <span className="col" style={{ alignItems: 'flex-end' }}>
+                <span className="t9 sub">오늘</span>
+                <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,39 @@
+// 장면 목록 (기획서 7장 "장면은 조건이 붙은 목록"). 그림은 docs/pixel/scene-*.js에 있고, 여기에는 이름과 조건만 적는다.
+// 게임은 오늘의 조건에 맞는 장면 중 조건이 가장 많이 붙은(더 구체적인) 것을 고른다. 같으면 위에 있는 것.
+// 장면을 더할 때는 이 목록에 한 줄 더하면 된다. 그 장소의 기본 장면(조건 없음)은 꼭 하나 있어야 한다.
+//
+// 지금 목록은 하루 흐름 시안(docs/pixel/day.src.html)의 시간표를 따른다.
+
+import type { AccountMoodId, PlaceId, SeasonId, TimeOfDayId, WeatherId } from './conditions.ts';
+
+export interface SceneRule {
+  /** 그림 이름 (docs/pixel의 PXScenes 열쇠) */
+  scene: string;
+  place: Exclude<PlaceId, 'bedroom'>;
+  /** 화면 위 시계 아래에 쓰는 장소 이름. 없으면 시간표의 장소 이름 */
+  label?: string;
+  /** 그날 시각 범위 [from, to) (0시부터 센 분). 여러 개면 그중 하나 */
+  minutes?: [number, number][];
+  timeOfDay?: TimeOfDayId[];
+  season?: SeasonId[];
+  weather?: WeatherId[];
+  account?: AccountMoodId[];
+  /** 특별한 날 id (conditions.ts의 SPECIAL_DAYS) 중 하나 */
+  special?: string[];
+}
+
+const h = (hh: number, mm = 0) => hh * 60 + mm;
+
+export const SCENES: SceneRule[] = [
+  // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
+  { scene: 'homeNight', place: 'home' },
+  { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]] },
+  // 출근길
+  { scene: 'morningSubway', place: 'commute', label: '출근길' },
+  // 회사: 책상, 가끔 화장실 칸
+  { scene: 'dayOffice', place: 'office' },
+  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]] },
+  // 퇴근길: 비 오는 밤 편의점 앞. 물린 날은 삼각김밥 하나
+  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길' },
+  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'] },
+];

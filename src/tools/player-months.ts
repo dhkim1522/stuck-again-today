@@ -31,7 +31,7 @@ console.log(`  남은 현금 ${won(quiet.cash)} (시작 5,000,000원)`);
 console.log(`  생활 카드 ${quiet.cards.length}장:`);
 for (const c of quiet.cards) {
   const card = LIFE_CARDS.find((x) => x.id === c.card)!;
-  const money = card.choices ? `${card.choices[c.choice ?? 0].label}` : won(card.cash!);
+  const money = card.choices ? `${card.choices[c.choice ?? 0]!.label}` : won(card.cash!);
   console.log(`    ${world.calendar.dateOf(c.day)} ${String(Math.floor(c.minute / 60)).padStart(2, '0')}:${String(c.minute % 60).padStart(2, '0')}  ${card.title} (${money})`);
 }
 

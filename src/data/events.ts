@@ -168,6 +168,57 @@ export const EVENTS: EventTemplate[] = [
       escalate: { tag: '후속 보도', title: '관세 전쟁 확전', body: '맞불 관세가 오갔다. 수출 기업들의 실적 전망이 내려간다.', after: [4, 12], impact: 0.6, shock: 0.6 },
     },
   },
+  {
+    id: 'fx-surge',
+    layer: 'macro',
+    weight: 0.8,
+    impact: { market: -0.015, sectors: { semi: 0.03, battery: 0.03, defense: 0.02, travel: -0.06, consumer: -0.02 } },
+    days: 15,
+    start: 'announce',
+    stages: {
+      announce: {
+        tag: '공식 발표', title: '환율 1,500원 돌파', body: '해외여행 가려던 사람들이 계산기를 두드린다. 수출 회사들은 표정 관리 중.',
+        impact: 1, shock: 0.8, next: [{ to: 'calm', p: 0.6 }, { to: 'worse', p: 0.3 }],
+      },
+      calm: { tag: '후속 보도', title: '외환 당국 개입, 환율 진정', body: '"지나친 쏠림은 막겠다." 한마디에 환율이 한풀 꺾였다.', after: [3, 10], impact: -0.6, shock: -0.5 },
+      worse: { tag: '후속 보도', title: '환율 1,600원도 뚫려', body: '해외 직구 장바구니를 비우는 사람들이 늘었다. 항공권 값도 덩달아 오른다.', after: [3, 10], impact: 0.5, shock: 0.7 },
+    },
+  },
+  {
+    id: 'value-up',
+    layer: 'macro',
+    weight: 0.7,
+    impact: { market: 0.03, sectors: { finance: 0.04 } },
+    days: 15,
+    start: 'rumor',
+    stages: {
+      rumor: {
+        tag: '소문', title: '정부, 증시 부양책 준비 중', body: '"주식시장을 살리겠다"는 말이 나왔다. 은행·증권주가 먼저 들썩인다.',
+        hype: 0.6, next: [{ to: 'announce', p: 0.6 }, { to: 'empty', p: 0.4 }],
+      },
+      announce: { tag: '공식 발표', title: '증시 부양책 발표, "배당 늘리면 세금 깎아 준다"', body: '배당을 많이 주는 회사에 혜택을 준다고 한다. 시장이 반긴다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
+      empty: { tag: '공식 발표', title: '부양책 나왔지만 "알맹이 없다"', body: '기대했던 세금 혜택이 빠졌다. 미리 올랐던 금융주가 힘이 빠진다.', after: [3, 10], unwind: true, shock: -0.5 },
+    },
+  },
+  {
+    id: 'global-crash',
+    layer: 'macro',
+    weight: 0.4,
+    impact: { market: -0.05, sectors: { semi: -0.03, platform: -0.03 } },
+    days: 10,
+    start: 'crash',
+    stages: {
+      crash: {
+        tag: '공식 발표', title: '큰나라 증시 하룻밤 새 7% 폭락', body: '자고 일어났더니 세상이 파랗다. 출근길 지하철 안이 유난히 조용하다.',
+        impact: 0.6, shock: 1.5, next: [{ to: 'rebound', p: 0.6 }, { to: 'panic', p: 0.4 }],
+      },
+      panic: {
+        tag: '후속 보도', title: '공포 확산, 이틀째 급락', body: '"바닥이 어디냐"는 질문에 아무도 답하지 못한다.',
+        after: [1, 2], impact: 0.3, shock: 0.8, next: [{ to: 'rebound', p: 0.8 }],
+      },
+      rebound: { tag: '후속 보도', title: '저가 매수세 몰리며 반등', body: '"이때 안 사면 언제 사냐"는 사람들이 돌아왔다. 판 사람만 억울하다.', after: [2, 6], impact: -0.3, shock: -0.8 },
+    },
+  },
 
   // ───────────── 산업 ─────────────
   {
@@ -316,6 +367,60 @@ export const EVENTS: EventTemplate[] = [
       rumor: { tag: '소문', title: '"물가 잡으려면 금리 올려야" 매파 발언', body: '중앙은행 위원 한 명의 발언에 성장주가 움찔했다.', hype: 0.5, next: [{ to: 'hike', p: 0.55 }, { to: 'hold', p: 0.45 }] },
       hike: { tag: '공식 발표', title: '기준금리 0.25%p 인상', body: '대출 이자가 또 오른다. 월급날이 더 기다려진다.', after: [3, 8], unwind: true, impact: 1, shock: 0.5 },
       hold: { tag: '공식 발표', title: '금리 동결, 한숨 돌린 시장', body: '걱정했던 인상은 없었다.', after: [3, 8], unwind: true, shock: -0.4 },
+    },
+  },
+  {
+    id: 'defense-export',
+    layer: 'industry',
+    weight: 0.8,
+    impact: { sectors: { defense: 0.06 } },
+    days: 10,
+    start: 'rumor',
+    stages: {
+      rumor: { tag: '소문', title: '먼나라, 전차 수백 대 구매 검토', body: '국산 전차가 최종 후보에 올랐다는 외신 보도가 나왔다.', hype: 0.6, next: [{ to: 'signed', p: 0.6 }, { to: 'lost', p: 0.4 }] },
+      signed: { tag: '공식 발표', title: '역대 최대 방산 수출 계약', body: '계약서에 도장을 찍었다. 공장은 몇 년 치 일감을 받았다.', after: [3, 10], unwind: true, impact: 1, shock: 0.6 },
+      lost: { tag: '공식 발표', title: '방산 수출, 경쟁국에 밀려 불발', body: '막판에 값을 더 깎아 준 나라가 가져갔다고 한다.', after: [3, 10], unwind: true, shock: -0.6 },
+    },
+  },
+  {
+    id: 'kfood-boom',
+    layer: 'industry',
+    weight: 0.8,
+    impact: { sectors: { consumer: 0.05 } },
+    days: 8,
+    start: 'announce',
+    stages: {
+      announce: { tag: '공식 발표', title: '해외에서 국산 라면·김밥 품절 행렬', body: '외국 마트 진열대가 비었다. 식품 회사들이 공장을 밤새 돌린다.', impact: 1, shock: 1 },
+    },
+  },
+  {
+    id: 'trading-frenzy',
+    layer: 'industry',
+    weight: 0.7,
+    impact: { sectors: { finance: 0.04 } },
+    days: 8,
+    start: 'announce',
+    stages: {
+      announce: {
+        tag: '공식 발표', title: '하루 거래 대금 역대 최고', body: '점심시간 식당에서 들리는 말의 절반이 종목 이름이다. 증권사만 웃는다.',
+        impact: 1, shock: 0.8, next: [{ to: 'overheat', p: 0.4 }],
+      },
+      overheat: { tag: '후속 보도', title: '"택시 기사님도 종목 추천" 과열 경고', body: '이럴 때가 꼭지라는 말이 돈다. 지금 사도 되는 걸까.', after: [2, 6], shock: -0.8 },
+    },
+  },
+  {
+    id: 'lithium-crash',
+    layer: 'industry',
+    weight: 0.8,
+    impact: { sectors: { battery: -0.05 } },
+    days: 10,
+    start: 'announce',
+    stages: {
+      announce: {
+        tag: '공식 발표', title: '리튬값 1년 새 반 토막', body: '배터리 재료가 너무 많이 캐졌다. 광산 회사부터 휘청인다.',
+        impact: 1, shock: 1, next: [{ to: 'bottom', p: 0.35 }],
+      },
+      bottom: { tag: '후속 보도', title: '"리튬값 바닥 찍었다" 보고서', body: '광산들이 문을 닫기 시작했다. 반등을 노리는 사람들이 슬금슬금 담는다.', after: [5, 12], impact: -0.4, shock: -0.6 },
     },
   },
 

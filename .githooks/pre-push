@@ -1,0 +1,21 @@
+#!/bin/sh
+# 올리기 전 검사 (TEAM.md "자동 장치"): 합치는 표시(<<<<<<< ======= >>>>>>>)가 남은 채로 올라가지 않게 막는다.
+# 2026-11-14 받기 도중 부딪힌 인수인계 파일에 표시가 남은 채 올라간 일이 있어서 더했다.
+
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then
+    base=$(git merge-base "$local_sha" origin/main 2>/dev/null)
+  else
+    base=$remote_sha
+  fi
+  [ -n "$base" ] || continue
+  bad=$(git diff --check "$base" "$local_sha" 2>/dev/null | grep -i "conflict marker")
+  if [ -n "$bad" ]; then
+    echo "합치는 표시가 남아 있어 올리지 않았다. 표시를 지우고 다시 커밋한 뒤 올린다:" >&2
+    echo "$bad" >&2
+    exit 1
+  fi
+done
+exit 0

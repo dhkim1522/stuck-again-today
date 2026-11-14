@@ -43,7 +43,7 @@
 ## 자동 장치
 
 - **세션 알림** (`.claude/hooks/team-notice.sh`, `.claude/settings.json`): 세션을 열 때와 사용자가 말을 걸 때마다 `main`을 살핀다. 이 문서, `CLAUDE.md`, `team/owners.txt`, 자기 인수인계 파일이 `main`에서 바뀌었으면 바뀐 내용을 세션에 넣어 준다. 알림을 받으면 하던 일을 커밋하고 받아 온 뒤 다시 읽는다. 사용자가 규칙을 전해 줄 필요가 없다.
-- **커밋 검사** (`.githooks/pre-commit`): 남의 파일이 담겼거나 `main`에서 커밋하면 막는다. 저장소마다 한 번 `git config core.hooksPath .githooks`를 해 둔다(2026-11-14에 해 둠. 세 폴더가 같은 저장소라 함께 적용된다).
+- **커밋 검사** (`.githooks/pre-commit`, `.githooks/pre-push`): 남의 파일이 담겼거나 `main`에서 커밋하면 막는다. 합치는 표시(`<<<<<<<`)가 남은 채로 담거나 올리는 것도 막는다. 저장소마다 한 번 `git config core.hooksPath .githooks`를 해 둔다(2026-11-14에 해 둠. 세 폴더가 같은 저장소라 함께 적용된다).
 
 ## 다른 세션에 부탁하기
 

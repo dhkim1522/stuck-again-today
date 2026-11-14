@@ -34,18 +34,18 @@ const h = (hh: number, mm = 0) => hh * 60 + mm;
 
 export const SCENES: SceneRule[] = [
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
-  { scene: 'homeNight', place: 'home' },
-  { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]] },
+  { scene: 'homeNight', place: 'home', focus: -456 },
+  { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
   // 출근길
-  { scene: 'morningSubway', place: 'commute', label: '출근길' },
+  { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
-  { scene: 'dayOffice', place: 'office' },
-  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]] },
-  { scene: 'morningOffice', place: 'office', minutes: [[h(8), h(11)]] },
-  { scene: 'duskOffice', place: 'office', minutes: [[h(16, 30), h(18)]] },
+  { scene: 'dayOffice', place: 'office', focus: -556 },
+  { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], focus: -306 },
+  { scene: 'morningOffice', place: 'office', minutes: [[h(8), h(11)]], focus: -556 },
+  { scene: 'duskOffice', place: 'office', minutes: [[h(16, 30), h(18)]], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
-  { scene: 'nightClear', place: 'commuteHome', label: '퇴근길' },
-  { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'] },
-  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'] },
-  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'] },
+  { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
+  { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
+  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'], focus: -452 },
+  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'], focus: -452 },
 ];

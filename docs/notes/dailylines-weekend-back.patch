@@ -1,0 +1,55 @@
+diff --git a/src/data/dailyLines.ts b/src/data/dailyLines.ts
+index 46dd333..ed62026 100644
+--- a/src/data/dailyLines.ts
++++ b/src/data/dailyLines.ts
+@@ -372,4 +372,50 @@ export const DAILY_LINES: DailyLineRule[] = [
+       '사표를 썼다. 메모장에만.',
+     ],
+   },
++  // ── 요약 화면의 한 줄 (on) ──
++  {
++    id: 'weekend-spent',
++    note: '주말 요약: 돈이 꽤 나갔다',
++    priority: 20,
++    chance: 1,
++    on: 'weekend',
++    when: { pnlMax: -1 },
++    lines: ['장은 쉬었는데 지갑은 안 쉬었다.', '주말에는 안 잃는 줄 알았다.'],
++  },
++  {
++    id: 'weekend',
++    note: '주말 요약: 평범한 주말',
++    priority: 10,
++    chance: 1,
++    on: 'weekend',
++    when: {},
++    lines: ['이틀 동안 장이 쉬었다. 뉴스는 안 쉬었다.', '주말이 끝났다. 월요일은 안 끝난다.', '쉬는 동안에도 세상은 일을 벌였다.'],
++  },
++  {
++    id: 'back-down',
++    note: '돌아옴 요약: 비운 사이 자산이 줄었다',
++    priority: 20,
++    chance: 1,
++    on: 'back',
++    when: { pnlMax: -1 },
++    lines: ['계좌는 나 없이도 잘 내려갔다.', '안 본다고 안 떨어지는 건 아니었다.'],
++  },
++  {
++    id: 'back-up',
++    note: '돌아옴 요약: 비운 사이 자산이 늘었다',
++    priority: 20,
++    chance: 1,
++    on: 'back',
++    when: { pnlMin: 1 },
++    lines: ['안 봤더니 올랐다. 계속 안 볼까.', '내가 없어야 잘되는 계좌다.'],
++  },
++  {
++    id: 'back',
++    note: '돌아옴 요약: 별일 없었다',
++    priority: 10,
++    chance: 1,
++    on: 'back',
++    when: {},
++    lines: ['오랜만이다. 세상은 그대로 시끄럽다.', '비운 사이 별일 없었다. 그게 별일이다.'],
++  },
+ ];

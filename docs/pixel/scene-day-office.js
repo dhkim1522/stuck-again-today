@@ -4,6 +4,9 @@
 // 겹: 하늘 → 구름 → 먼 도시 → 건너편 빌딩(곤돌라, 옥상의 사람) → 창틀·블라인드·창턱 → 맞은편 자리와 지나가는 부장
 //     → 칸막이와 그 위의 서류철 → 책상과 모니터 → 주인공과 의자.
 // 이 그림은 사용자가 고른 판이다(2026-11-13). 검토를 받아 여러 군데 고친 판보다 이쪽이 낫다고 해서 되돌렸다. 더 다듬지 않는다.
+// 시간대 (2026-11-14): 같은 그림에 빛만 바꿔 입힌다. morningOffice(아침), dayOffice(한낮, 고른 판 그대로), duskOffice(노을).
+//   창은 남쪽을 본다. 아침에는 낮은 해가 왼쪽(동쪽)에서 비스듬히 들고, 건너편 유리 빌딩에 해가 비친다.
+//   노을에는 해가 오른쪽 빌딩 옆에 걸려 건물이 실루엣이 되고, 칸막이와 주인공은 역광, 책상 양옆으로 주황빛이 길게 든다.
 // 움직임: 구름, 비행기, 곤돌라, 옥상의 담배 연기, 부장, 맞은편 동료, 폰 차트, 엑셀 칸, 커피 김, 타자 치는 손, 햇빛 속 먼지, 본체 불빛.
 (function (root) {
   'use strict';
@@ -19,23 +22,24 @@
 
   // ───────── 창밖 ─────────
   const SKY_KEYS = [[0, '#2458b6'], [0.35, '#3f80d4'], [0.7, '#72b0ea'], [1, '#bcdcf6']];
-  let sky = null, clouds = null, far = null;
-  function back(S, t) {
-    S.col.set(sky || (sky = K.bandSky(W, H, SKY_KEYS, 18, 188)));
+  function back(S, t, M) {
+    S.col.set(M._sky || (M._sky = K.bandSky(W, H, M.sky, 18, 188)));
+    if (M.sun) { // 해: 계단처럼 끊어 번지는 빛, 그 위에 동그란 해
+      const [sx, sy] = M.sun;
+      for (const [r, a] of [[58, 0.14], [44, 0.16], [31, 0.2], [20, 0.26], [13, 0.4]]) { S.A = a; S.disc(sx, sy, r, '#ffd27e'); }
+      S.A = 1; S.disc(sx, sy, 8, '#ffe9a6'); S.disc(sx, sy, 6, '#fff8dc');
+    }
     // 비행기 구름
     { const u = (t % 90) / 90, x = Math.round(-20 + u * 240), y = Math.round(78 - u * 30);
-      for (let k = 2; k < 30; k++) { S.A = 0.8 * (1 - k / 30); S.px(x - k, Math.round(y + k * 0.125), '#ffffff'); } S.A = 1; S.px(x, y, '#ffffff'); S.px(x - 1, y, '#dfe8f6'); }
-    if (!clouds) clouds = [
-      { c: K.makeCloud(21, 124, 96, 96, { skew: -0.05 }), x: 64, y: 172, v: 0.05 },
-      { c: K.makeCloud(22, 64, 22, 26, { puff: 0.13 }), x: 150, y: 76, v: 0.12 },
-      { c: K.makeCloud(23, 34, 9, 12, { puff: 0.13 }), x: 46, y: 62, v: 0.1 },
-      { c: K.makeCloud(24, 20, 6, 7, { puff: 0.15 }), x: 104, y: 98, v: 0.1 },
-    ];
-    for (const c of clouds) { const span = W + 220; K.blitCloud(S, c.c, ((c.x + t * c.v + 110) % span + span) % span - 110, c.y); }
+      for (let k = 2; k < 30; k++) { S.A = 0.8 * (1 - k / 30); S.px(x - k, Math.round(y + k * 0.125), M.trail); } S.A = 1; S.px(x, y, '#ffffff'); S.px(x - 1, y, M.trail === '#ffffff' ? '#dfe8f6' : M.trail); }
+    const clouds = M._clouds || (M._clouds = M.clouds());
+    for (const c of clouds) { const span = W + 220; K.blitCloud(S, c.c, ((c.x + t * c.v + 110) % span + span) % span - 110, c.y, M.cloudRamp); }
+    tone(S, M.far);
     // 먼 산과 도시 세 겹 (멀수록 하늘색에 가깝다)
     for (let x = 0; x < W; x++) { const a = 150 - 12 * PX.vnoise(x / 40, 2.2, 3) - 4 * PX.vnoise(x / 11, 1.1, 4); for (let y = Math.round(a); y < 170; y++) S.px(x, y, y - a < 2 ? '#aecaf0' : '#a2c0ec'); }
+    let far = M._far;
     if (!far) {
-      far = [];
+      far = M._far = [];
       for (const L of [{ base: 158, n: 16, h: [8, 30], c: ['#9bb9e7', '#bcd3f1', '#86a7de'], seed: 5 }, { base: 170, n: 12, h: [12, 44], c: ['#7f9fda', '#a8c3ec', '#6a8bcd'], seed: 6 }, { base: 184, n: 9, h: [14, 40], c: ['#6585c8', '#93b0e2', '#5071b8'], seed: 7 }]) {
         const r = rng(L.seed);
         far.push(['r', 0, L.base - 4, W, 60, L.c[0]]);
@@ -51,6 +55,9 @@
       far.push(['r', 96, 126, 1, 34, '#6a8bcd'], ['r', 84, 128, 30, 1, '#6a8bcd'], ['r', 108, 129, 1, 5, '#6a8bcd'], ['r', 95, 124, 3, 2, '#e8788a']);
     }
     for (const f of far) S.rect(f[1], f[2], f[3], f[4], f[5]);
+    tone(S, null);
+    if (M.mist) for (const [y, hgt, a] of M.mist.bands) { S.A = a; S.rect(0, y, W, hgt, M.mist.c); S.A = 1; }   // 아침 안개: 먼 도시의 발치를 띠로 덮는다
+    tone(S, M.near);
 
     // 건너편 유리 빌딩 (오른쪽): 하늘이 비치는 창, 옥상 간판, 창 닦는 곤돌라
     const TX = 120, TT = 74;
@@ -84,13 +91,14 @@
     { const px = 63; S.rect(px, LY - 17, 3, 8, '#f4f2ea'); S.rect(px, LY - 9, 3, 4, '#34385a'); S.rect(px, LY - 20, 3, 3, '#e0a078'); S.hline(px, LY - 21, 3, '#221e36'); S.px(px + 3, LY - 16, '#e0a078');   // 쉬러 나온 사람
       for (let k = 0; k < 4; k++) { const u = (t * 0.25 + k / 4) % 1; S.A = 0.6 * (1 - u); S.px(px + 4 + Math.round(u * 5 + Math.sin(u * 7 + k) * 1.5), LY - 18 - Math.round(u * 12), '#f4f6fa'); } S.A = 1; }
     tuft(S, 31, 78, 192, 9, 10, K.LEAF_FAR, 26); tuft(S, 32, 96, 195, 10, 8, K.LEAF_FAR, 24); tuft(S, 33, 110, 196, 7, 6, K.LEAF_FAR, 14);
+    tone(S, null);
+    if (M.outside) M.outside(S, t, TX, TT, LY);
   }
 
   // ───────── 창틀과 블라인드 (유리 자리는 비워 둔다) ─────────
-  let frame = null;
-  function getFrame() {
-    if (frame) return frame;
-    const B = frame = K.layer(W, H);
+  function getFrame(M) {
+    if (M._frame) return M._frame;
+    const B = M._frame = K.layer(W, H);
     B.L = 1;
     B.rect(0, 0, W, PY, '#e8e3da');
     for (let y = 0; y < PY; y++) for (let x = 0; x < W; x++) if (hash2(x * 3, y * 5) < 0.03) B.px(x, y, '#ddd7cd');
@@ -115,11 +123,13 @@
     B.box(cx0 + 2, sy - 19, 5, 12, '#3a7a48'); B.vline(cx0 + 3, sy - 18, 10, '#5a9a58'); B.rect(cx0 - 1, sy - 14, 3, 2, '#3a7a48'); B.vline(cx0 - 1, sy - 16, 3, '#3a7a48'); B.rect(cx0 + 7, sy - 12, 3, 2, '#3a7a48'); B.vline(cx0 + 9, sy - 15, 4, '#3a7a48'); B.px(cx0 + 4, sy - 20, '#f47a8c');
     B.rect(cx0 + 16, sy - 5, 8, 5, '#eae6dc'); B.hline(cx0 + 16, sy - 5, 8, '#ffffff'); tuft(B, 61, cx0 + 20, sy - 7, 4, 2, ['#3a7a58', '#58a070', '#8ac890', '#b8e0b0'], 7);
     B.rect(cx0 + 30, sy - 12, 6, 12, '#3f6fd8'); B.vline(cx0 + 30, sy - 12, 12, '#7aa0f0'); B.vline(cx0 + 35, sy - 11, 11, '#2a4a9c'); B.rect(cx0 + 30, sy - 14, 6, 2, '#2c2a44');
+    if (M.wall) M.wall(B, sy);
     return B;
   }
 
   // ───────── 맞은편 자리, 지나가는 부장 ─────────
-  function across(S, t) {
+  function across(S, t, M) {
+    tone(S, M.people);
     // 부장: 칸막이 뒤 통로를 지나간다. 이쪽을 흘끗 본다.
     const per = 21, u = (t % per) / per;
     if (u < 0.42) {
@@ -139,13 +149,13 @@
     S.disc(166, hy - 3, 3.4, '#5a3a30'); S.px(165, hy - 5, '#8a5a48'); S.hline(160, hy + 2, 6, '#7a5244');
     S.px(162 + (peek ? -1 : 0), hy + 10, '#2c2a44'); S.px(168 + (peek ? -1 : 0), hy + 10, '#2c2a44'); S.hline(161, hy + 8, 3, '#5a3a30'); S.hline(167, hy + 8, 3, '#5a3a30');
     S.rect(152, PY - 20, 27, 18, '#3a3c58'); S.hline(152, PY - 20, 27, '#6a6c8c'); S.vline(152, PY - 20, 18, '#55587a'); S.vline(178, PY - 19, 17, '#26283e'); S.rect(163, PY - 13, 4, 3, '#8e90a8'); S.rect(162, PY - 2, 6, 2, '#2c2e44');
+    tone(S, null);
   }
 
   // ───────── 칸막이, 책상, 모니터, 주인공 ─────────
-  let front = null;
-  function getFront() {
-    if (front) return front;
-    const B = front = K.layer(W, H);
+  function getFront(M) {
+    if (M._front) return M._front;
+    const B = M._front = K.layer(W, H);
     B.L = 1;
     // 칸막이
     B.rect(0, PY, W, DY - PY, '#6d86b2');
@@ -247,13 +257,17 @@
     // 창으로 든 햇빛: 창 모양으로 떨어지고, 블라인드 살과 창살이 그림자를 만든다
     const c = B.col;
     for (let y = PY + 3; y < DE; y++) for (let x = 0; x < W; x++) {
-      if ((x >= 51 && x < 145 && y < PY + 58) || (x >= 150 && x < 171 && y < DY + 12)) continue;   // 스스로 빛나는 화면은 그대로
+      if ((x >= 51 && x < 145 && y < PY + 58) || (x >= 150 && x < 171 && y < DY + 12 && (!M.light || y >= DY - 26))) continue;   // 스스로 빛나는 화면은 그대로
       const u = x + (y - PY) * 0.5, v = y - PY, j = (y * W + x) * 3;
+      if (M.light) { const q = M.light(x, y, u, v); c[j] = Math.min(255, c[j] * q[0] + q[3]); c[j + 1] = Math.min(255, c[j + 1] * q[1] + q[4]); c[j + 2] = Math.min(255, c[j + 2] * q[2] + q[5]); continue; }
       const inLight = u > 70 && u < 216 && ((u - 70) % 49) > 3;                                    // 창살 그림자
       const slat = v < 22 && ((v + x * 0.2) % 6) < 2.4;                                            // 블라인드 살
       if (inLight && !slat) { c[j] = Math.min(255, c[j] * 1.06 + 4); c[j + 1] = Math.min(255, c[j + 1] * 1.03 + 2); c[j + 2] *= 0.97; }
       else { c[j] *= 0.72; c[j + 1] *= 0.75; c[j + 2] *= 0.93; }
     }
+    if (M.under) B.mul(0, DE, W, H - DE, M.under);
+    if (M.top) M.top(B);
+    const bare = M.hero && new Float32Array(B.col);   // 주인공을 그리기 전 그림 (역광을 입힐 칸을 가려내려고)
 
     // 의자와 주인공 (뒷모습)
     B.rect(44, 342, 12, 6, '#2a2c46'); B.hline(44, 342, 12, '#55587e'); B.rect(140, 342, 12, 6, '#2a2c46'); B.hline(140, 342, 12, '#55587e');   // 팔걸이
@@ -283,10 +297,21 @@
     for (let a = 0; a <= 44; a++) { const q = Math.PI + a / 44 * Math.PI, hx = 98 + Math.cos(q) * 19.5, hy = 296 + Math.sin(q) * 19.5; B.rect(Math.round(hx), Math.round(hy), 2, 3, a > 24 ? '#f47868' : a < 6 ? '#8f1f30' : '#d83a40'); }
     B.box(75, 289, 8, 16, '#c8303c'); B.vline(75, 291, 12, '#8f1f30'); B.vline(82, 291, 12, '#e04a50'); B.rect(77, 293, 4, 8, '#a82634');
     B.box(113, 289, 8, 16, '#e84a4a'); B.vline(120, 291, 12, '#fbb0a0'); B.vline(113, 291, 12, '#c8303c'); B.rect(115, 293, 4, 8, '#f47868');
+    if (M.hero) { // 역광: 주인공과 의자를 어둡게 물들이고, 빛을 등진 윗가장자리에 한 줄 테두리를 준다
+      const own = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) { const j = i * 3; own[i] = (c[j] !== bare[j] || c[j + 1] !== bare[j + 1] || c[j + 2] !== bare[j + 2]) ? 1 : 0; }
+      for (let y = 270; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = y * W + x, j = i * 3;
+        if (!own[i]) continue;
+        const rim = y >= 350 ? null : !own[i - W] ? M.hero.rim : !own[i - W * 2] ? M.hero.rim2 : null;
+        if (rim) { const r = PX.rgb(rim); c[j] = r[0]; c[j + 1] = r[1]; c[j + 2] = r[2]; }
+        else { c[j] *= M.hero.tint[0]; c[j + 1] *= M.hero.tint[1]; c[j + 2] *= M.hero.tint[2]; }
+      }
+    }
     return B;
   }
 
-  function live(S, t) {
+  function live(S, t, M) {
     // 폰 화면: 오르는 빨간 선
     const px = 152, py = DY - 24, pw = 17, ph = 30;
     S.rect(px, py, pw, ph, '#151228');
@@ -303,6 +328,7 @@
     // 엑셀: 고른 칸이 옮겨 다닌다
     const cell = Math.floor(t * 0.7) % 12, cx = 57 + (cell % 3) * 13, cy = PY + 6 + Math.floor(cell / 3) * 5 + 5;
     S.frame(cx, cy, 14, 6, '#2f8a5c'); S.px(cx + 13, cy + 5, '#2f8a5c');
+    tone(S, M.small);
     // 커피 김
     for (let k = 0; k < 3; k++) { const u = (t * 0.4 + k / 3) % 1; S.A = 0.7 * (1 - u); S.px(38 + Math.round(Math.sin(u * 6 + k * 2) * 1.5), DY + 45 - Math.round(u * 12), '#ffffff'); }
     S.A = 1;
@@ -318,21 +344,138 @@
       S.A = a; S.px(Math.round(x), Math.round(y), '#fffbe6');
     }
     S.A = 1;
+    tone(S, null);
     // 화분 잎, 본체 불빛
-    if (Math.sin(t * 1.1) > 0.4) { S.px(27, DY - 12, LEAF[6]); S.px(28, DY - 13, LEAF[7]); }
+    if (Math.sin(t * 1.1) > 0.4 && !M.small) { S.px(27, DY - 12, LEAF[6]); S.px(28, DY - 13, LEAF[7]); }
     S.px(14, DE + 15, Math.floor(t * 3) % 5 ? '#6ae090' : '#2a6a48'); S.px(17, DE + 15, '#f2c230');
   }
 
+  // ───────── 시간대: 같은 그림에 빛만 바꿔 입힌다 ─────────
+  // 색 바꾸기: 밝기에 따라 색 띠(ramp)에서 고른 색을 섞는다. 어두운 쪽은 보라·남색, 밝은 쪽은 주황·노랑.
+  function grade(o) {
+    const st = (o.ramp || []).map(([p, c]) => [p, PX.rgb(c)]), mul = o.mul || [1, 1, 1], mix = o.ramp ? o.mix : 0, memo = new Map();
+    function calc(c) {
+      const v = PX.rgb(c), l = clamp((v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11) / 255 * (o.gain || 1), 0, 1);
+      const out = [v[0] * mul[0], v[1] * mul[1], v[2] * mul[2]];
+      if (!mix) return out;
+      let k = 0;
+      while (k < st.length - 2 && l > st[k + 1][0]) k++;
+      const a = st[k], b = st[k + 1], u = clamp((l - a[0]) / (b[0] - a[0]), 0, 1);
+      for (let i = 0; i < 3; i++) out[i] = out[i] * (1 - mix) + (a[1][i] + (b[1][i] - a[1][i]) * u) * mix;
+      return out;
+    }
+    return (c) => { if (typeof c !== 'string') return calc(c); let v = memo.get(c); if (!v) memo.set(c, v = calc(c)); return v; };
+  }
+  // 지금부터 S에 찍는 색을 g로 바꿔 찍는다. null이면 원래대로.
+  const rawPx = PX.Surface.prototype.px;
+  function tone(S, g) { if (g) S.px = function (x, y, c) { rawPx.call(this, x, y, g(c)); }; else delete S.px; }
+  // 한 번 그려 둔 겹(B)의 칸을 물들인다. f(x, y) = [r, g, b] 배수 또는 null
+  function wash(B, f) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (B.lit[i] <= 0) continue;
+      const m = f(x, y);
+      if (m) { B.col[i * 3] = Math.min(255, B.col[i * 3] * m[0]); B.col[i * 3 + 1] = Math.min(255, B.col[i * 3 + 1] * m[1]); B.col[i * 3 + 2] = Math.min(255, B.col[i * 3 + 2] * m[2]); }
+    }
+  }
+  const inGlass = (x, y) => x >= WX && x < WX + WW && y >= WY && y < WY + WH;
+
+  const DAY = {
+    sky: SKY_KEYS, trail: '#ffffff',
+    clouds: () => [
+      { c: K.makeCloud(21, 124, 96, 96, { skew: -0.05 }), x: 64, y: 172, v: 0.05 },
+      { c: K.makeCloud(22, 64, 22, 26, { puff: 0.13 }), x: 150, y: 76, v: 0.12 },
+      { c: K.makeCloud(23, 34, 9, 12, { puff: 0.13 }), x: 46, y: 62, v: 0.1 },
+      { c: K.makeCloud(24, 20, 6, 7, { puff: 0.15 }), x: 104, y: 98, v: 0.1 },
+    ],
+  };
+
+  // 아침 (08시대): 하늘 아래쪽이 살구빛이고 먼 도시는 안개에 잠겼다. 건너편 건물이 금빛을 받는다.
+  const MORNING = {
+    sky: [[0, '#3f7fd6'], [0.4, '#7ab2ec'], [0.75, '#c4def4'], [1, '#fbe4cc']], trail: '#fff4e0',
+    cloudRamp: ['#fffdf6', '#fdf0e2', '#f2dcdc', '#d8c8e2', '#bab4de', '#a2a4d6'],
+    clouds: () => [
+      { c: K.makeCloud(51, 70, 26, 40), x: 44, y: 124, v: 0.05 },
+      { c: K.makeCloud(52, 44, 12, 16, { puff: 0.12 }), x: 140, y: 66, v: 0.1 },
+      { c: K.makeCloud(53, 96, 8, 30, { puff: 0.07 }), x: 96, y: 152, v: 0.03 },
+      { c: K.makeCloud(54, 24, 7, 8, { puff: 0.15 }), x: 100, y: 92, v: 0.1 },
+    ],
+    far: grade({ ramp: [[0.4, '#8ea4d6'], [0.6, '#b6c4e6'], [0.8, '#e2d8e6'], [1, '#fdeadc']], mix: 0.8 }),
+    mist: { c: '#fbe6d2', bands: [[160, 8, 0.16], [168, 8, 0.32], [176, 16, 0.5]] },
+    near: grade({ ramp: [[0, '#28386e'], [0.5, '#8a8cc0'], [0.8, '#fbd9b0'], [1, '#fff6dc']], mix: 0.3, mul: [1.04, 1, 0.94] }),
+    outside(S, t, TX, TT) { // 유리 빌딩에 비친 아침 해
+      for (let y = TT + 6; y < 192; y += 9) for (let x = TX + 7; x < 190; x += 10) {
+        const hv = hash2(x + 5, y + 2);
+        if (hv < 0.2) { S.rect(x, y, 8, 6, '#ffe6ae'); S.hline(x, y, 8, '#fff8e0'); S.vline(x + 7, y + 1, 5, '#f6c88e'); }
+      }
+      S.vline(TX, TT, 134, '#fff2d4'); S.vline(TX + 1, TT, 134, '#fbdcae');
+    },
+    light(x, y, u, v) { // 해가 낮아 왼쪽(동쪽)에서 비스듬히 길게 든다. 한낮과 기울기가 반대다
+      const w = x - v * 0.7 + 60, inLight = w > 0 && w < 170 && (w % 57) > 4, slat = v < 30 && ((v - x * 0.25 + 60) % 6) < 2.4;
+      return inLight && !slat ? [1.06, 1.01, 0.93, 7, 3, 0] : [0.79, 0.8, 0.95, 0, 0, 0];
+    },
+  };
+
+  // 노을 (17시대): 해가 유리 빌딩 옆, 먼 도시 위에 걸렸다. 건물은 실루엣이 되고 불 켠 창이 늘어난다.
+  const SUN = [113, 141];
+  const DUSK = {
+    sky: [[0, '#3b4a9e'], [0.3, '#7460ae'], [0.55, '#d27a9c'], [0.78, '#f9a06c'], [1, '#ffd68c']], trail: '#ffc8a0', sun: SUN,
+    cloudRamp: ['#ffb48a', '#ee8e94', '#c070a0', '#94589c', '#744a94', '#5c4088'],
+    clouds: () => [
+      { c: K.makeCloud(41, 110, 12, 46, { puff: 0.07 }), x: 64, y: 100, v: 0.04 },
+      { c: K.makeCloud(42, 70, 9, 30, { puff: 0.08 }), x: 150, y: 72, v: 0.07 },
+      { c: K.makeCloud(43, 44, 7, 16, { puff: 0.1 }), x: 30, y: 58, v: 0.06 },
+      { c: K.makeCloud(44, 64, 30, 40), x: 14, y: 150, v: 0.03 },
+    ],
+    far: grade({ ramp: [[0.35, '#5e4484'], [0.5, '#94669a'], [0.65, '#d08a90'], [0.8, '#f6b888'], [1, '#ffdca8']], mix: 1 }),
+    near: grade({ ramp: [[0, '#1e1a3c'], [0.3, '#3a2c5c'], [0.5, '#644274'], [0.7, '#a85c7c'], [0.85, '#e8906c'], [1, '#ffcf8a']], mix: 0.85, gain: 0.75 }),
+    outside(S, t, TX, TT, LY) {
+      // 유리 빌딩: 해 쪽 모서리가 빛나고, 불 켠 사무실이 늘었다. 옥상 간판에도 불이 들어왔다.
+      S.vline(TX, TT, 134, '#ffb070'); S.vline(TX + 1, TT, 134, '#e88a6a'); S.hline(TX, TT, 70, '#f09a70');
+      const gy = Math.round(122 + Math.sin(t * 0.12) * 28), gx = TX + 26;
+      for (let y = TT + 6; y < 192; y += 9) for (let x = TX + 7; x < 190; x += 10) {
+        if (hash2(x + 3, y + 1) < 0.62 || (x + 8 > gx - 1 && x < gx + 17 && y + 7 > gy - 10 && y < gy + 6)) continue;
+        S.rect(x + 1, y + 1, 6, 5, '#ffdf9a'); S.hline(x + 1, y + 1, 6, '#fff2c8'); if (hash2(x, y + 7) < 0.4) S.rect(x + 3, y + 3, 2, 3, '#8a5a58');
+        if ((x <= gx && gx < x + 8) || (x <= gx + 15 && gx + 15 < x + 8)) { const cx = x <= gx && gx < x + 8 ? gx : gx + 15; if (y < gy) S.vline(cx, y, 7, '#2a2248'); }
+      }
+      S.rect(TX + 8, TT - 15, 50, 13, '#fff4d6'); S.frame(TX + 8, TT - 15, 50, 13, '#3a2c5c'); K.text(S, TX + 12, TT - 13, '달빛증권', '#2a4a9c', 'b');
+      // 낮은 건물: 해 쪽 옆면과 옥상 테두리, 불 켠 창 몇 개
+      S.rect(67, LY, 5, 60, '#f09a70'); S.vline(71, LY, 60, '#ffc48a'); S.hline(0, LY, 67, '#c87a84');
+      for (let y = LY + 9; y < 192; y += 12) for (let x = 5; x < 62; x += 12) if (hash2(x + 1, y + 4) > 0.6) { S.rect(x + 1, y + 1, 7, 6, '#ffd98a'); S.vline(x + 4, y + 1, 6, '#b8785a'); }
+      S.vline(58, LY - 20, 11, '#ffb070');   // 물탱크 모서리
+    },
+    wall(B, sy) { // 벽과 창틀은 역광, 블라인드는 빛이 비쳐 환하다
+      const bar = (x) => (x >= WX + 57 && x < WX + 60) || (x >= WX + 116 && x < WX + 119);
+      wash(B, (x, y) => inGlass(x, y) ? (y < WY + BL + 3 ? [1, 0.8, 0.56] : bar(x) ? (x === WX + 57 || x === WX + 116 ? [0.95, 0.66, 0.5] : [0.56, 0.44, 0.66]) : [1, 0.84, 0.6]) : y === sy ? [1, 0.78, 0.52] : [0.68, 0.56, 0.74]);
+    },
+    people: grade({ mul: [0.6, 0.48, 0.72] }),
+    small: grade({ mul: [0.72, 0.6, 0.82] }),
+    light(x, y) { // 칸막이는 등졌고, 책상에는 모니터와 폰 그림자를 뺀 양옆으로 빛이 든다
+      const d = y - DY, k = d * 0.45;
+      const lit = d >= 12 && (x < 46 - k || x > 177 - k * 0.3);
+      return lit ? [1.08, 0.88, 0.62, 18, 2, 0] : [0.6, 0.5, 0.8, 0, 0, 0];
+    },
+    top(B) { // 칸막이 위에 올린 것들도 등졌다. 칸막이 윗면에만 빛이 한 줄 걸린다
+      wash(B, (x, y) => y >= PY + 3 || (x >= 51 && x < 145 && y >= PY - 3) ? null : y === PY ? [1, 0.78, 0.5] : [0.62, 0.5, 0.74]);
+    },
+    under: [0.6, 0.5, 0.8],
+    hero: { tint: [0.6, 0.48, 0.72], rim: '#ffc880', rim2: '#f08e4c' },
+  };
+
   const OPT = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
-  function draw(S, t) {
-    S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
-    back(S, t);
-    K.over(S, getFrame());
-    across(S, t);
-    K.over(S, getFront());
-    live(S, t);
-    return OPT;
+  function scene(M) {
+    return { w: W, h: H, draw(S, t) {
+      S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
+      back(S, t, M);
+      K.over(S, getFrame(M));
+      across(S, t, M);
+      K.over(S, getFront(M));
+      live(S, t, M);
+      return OPT;
+    } };
   }
   root.PXScenes = root.PXScenes || {};
-  root.PXScenes.dayOffice = { w: W, h: H, draw };
+  root.PXScenes.dayOffice = scene(DAY);
+  root.PXScenes.morningOffice = scene(MORNING);
+  root.PXScenes.duskOffice = scene(DUSK);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

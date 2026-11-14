@@ -12,6 +12,7 @@
 | 장면, 밤·비 | `scene-night-rain.js` | `nightRain` | **사용자 확정** (2026-11-13) |
 | 장면, 실내 밤 | `scene-home-night.js` | `homeNight` | 사용자 확정. 예전 방식(팔레트 맞춤)이지만 수준은 기준으로 인정 |
 | 장면, 실내 낮 | `scene-day-office.js` | `dayOffice` | 사용자가 고른 판 (2026-11-13). 더 다듬지 않는다 |
+| 장면, 시간대 빛 | `scene-day-office.js` | `morningOffice`, `duskOffice` | 같은 그림에 빛만 바꿔 입힌 판 (2026-11-14, 사용자 반응 전). 시간대 덧입히기의 본보기 |
 | 장면, 탈것 | `scene-morning-subway.js` | `morningSubway` | 사용자가 고른 판 (2026-11-13). 더 다듬지 않는다 |
 | 장면, 1인칭 | `scene-wake-morning.js` | `wakeMorning` | **사용자 확정** (2026-11-13, "좋아요"). 아침 기상, 이불 속에서 본 내 방 |
 | 장면, 1인칭 | `scene-office-stall.js` | `officeStall` | 사용자 지적으로 구도를 다시 잡은 판 (2026-11-13). 회사 화장실 칸, 크게 잡은 폰과 두 손 |

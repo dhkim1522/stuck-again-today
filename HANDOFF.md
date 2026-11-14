@@ -1,6 +1,6 @@
 # HANDOFF — 다음 세션 인수인계
 
-마지막 갱신: 2026-11-14 (Windows PC로 옮김)
+마지막 갱신: 2026-11-14 (회사 창가의 아침·노을 빛)
 
 새 세션은 이 파일 → [CLAUDE.md](CLAUDE.md) → [GAME_DESIGN.md](GAME_DESIGN.md) 순서로 읽고 시작한다. 그림을 그릴 때는 [docs/pixel/ART_RULES.md](docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](docs/pixel/UI_RULES.md)도 읽는다.
 
@@ -40,6 +40,7 @@
 | 비 오는 밤 | https://claude.ai/artifact/8ghQNAQDmMCg46VtuUvm31 | `mock-rain` / `nightRain` |
 | 평범한 날·물린 날 | https://claude.ai/artifact/JzF3CgXKdZkrZsjkLHvrwc | `mood.src.html` |
 | 회사 책상 | https://claude.ai/artifact/AwgKvkWNWdi7cRvNTeSuxS | `mock-office` / `dayOffice` |
+| 회사 창가의 세 시간대 (아침·한낮·노을, 기준 그림과 나란히. 반응을 기다림) | https://claude.ai/artifact/A9GwbLvzU4nmtgmT3q4di3 | 캡처를 모은 쪽(`render.cjs`로 뽑은 그림). 틀은 `mock-office-morning` / `morningOffice`, `mock-office-dusk` / `duskOffice` |
 | 지하철 | https://claude.ai/artifact/SFMg6SKZMm9Zt3k9sTR8dP | `mock-subway` / `morningSubway` |
 | 밤의 집 책상 | https://claude.ai/artifact/YZqZsHRhdzLU2UsoT6fzLN | `mock` / `homeNight` |
 | 아침 기상 (1인칭, 사용자 확정) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
@@ -89,7 +90,7 @@
 
 0. **사용자 답을 기다리는 것**: 없다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
 1. **기본 장소의 장면은 모두 한 장씩 생겼다**: 아침 기상(1인칭), 지하철, 회사 책상, 화장실(1인칭), 퇴근길(비 오는 밤, 낮 골목), 밤의 집. 불 꺼진 방은 만들지 않기로 했다. 취침·기상 연출과 아침 컷은 사용자가 좋다고 했다. 화장실 칸(`officeStall`)은 반응을 기다린다.
-1-0. **하루 흐름 시안**: 만들었다(`day.src.html`, 주소 끝 `#1410`처럼 시각을 붙이면 그 시각에서 멈춤). 장면이 바뀔 때는 화면이 네 단계로 잠깐 어두워졌다가 밝아진다. **아직 없는 것**: 같은 장소 안에서 시간대에 따라 빛이 바뀌는 판(회사 창밖의 아침·낮·노을, 퇴근길의 맑은 저녁). 지금은 회사가 종일 한낮이고 퇴근길은 늘 비 오는 밤이다.
+1-0. **하루 흐름 시안**: 만들었다(`day.src.html`, 주소 끝 `#1410`처럼 시각을 붙이면 그 시각에서 멈춤). 장면이 바뀔 때는 화면이 네 단계로 잠깐 어두워졌다가 밝아진다. **회사의 빛은 생겼다(2026-11-14, 사용자 반응 전)**: `scene-day-office.js` 하나가 `morningOffice`(08:00~11:00), `dayOffice`(고른 판 그대로, 한 칸도 안 바뀜), `duskOffice`(16:30~18:00) 세 장면을 낸다. 같은 그림에 빛만 바꿔 입히는 방식이다(파일 아래쪽 `MORNING`·`DUSK` 묶음: 하늘 띠, 구름 색, 창밖 색 바꾸기 `grade`, 방 안 빛 `light`, 역광 `hero`). 창은 남쪽을 본다고 정했다(아침 해는 왼쪽, 한낮은 오른쪽 위, 노을은 오른쪽 빌딩 옆). 하루 흐름 시안과 `src/data/scenes.ts`에 시각을 넣었다. 계절에 따라 해 지는 시각을 달리하는 것은 하지 않았다. **아직 없는 것**: 퇴근길의 맑은 저녁(지금은 늘 비 오는 밤). 다음은 이것부터, 같은 방식으로 `nightRain`에 날씨·시간대를 입힐 수 있는지 먼저 본다.
 1-1. **1인칭 컷을 더 섞는다**(사용자 방향): 회사 책상 아래로 몰래 보는 폰, 지하철 손잡이를 잡은 손과 폰, 편의점 계산대 앞의 봉지 같은 컷을 장소마다 하나씩 늘려 간다. 한 번에 한 장씩.
 2. **수채화 이벤트 넓히기**: 지금 기준 그림은 사람 사건 한 장뿐. 큰 사건(예: 유가 급등)과 물건 사건(예: 신약, 반도체)을 한 장씩 그려 사용자에게 보여 준다. 그 뒤 이벤트 모달과 "돌아왔을 때" 화면의 그림을 수채화로 바꾼다(지금은 도트가 대신 들어가 있다).
 3. ~~화면 시안의 빈 곳~~: 끝(종목 목록, 종목 화면 상태, 이벤트 등장 연출, 생활 카드). 남은 것: 주말 주마등 화면의 수채화 판(2번의 그림이 생긴 뒤).

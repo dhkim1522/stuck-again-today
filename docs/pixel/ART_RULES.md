@@ -18,8 +18,9 @@
 | 장면, 1인칭 | `scene-wake-morning.js` | `wakeMorning` | **사용자 확정** (2026-11-13, "좋아요"). 아침 기상, 이불 속에서 본 내 방 |
 | 장면, 1인칭 | `scene-office-stall.js` | `officeStall` | 사용자 지적으로 구도를 다시 잡은 판 (2026-11-13). 회사 화장실 칸, 크게 잡은 폰과 두 손 |
 | 이벤트 (수채화), 사람 사건 | `../watercolor/scene-event-window.js` | `rumorWin` | **사용자 확정** (2026-11-13) |
-| 이벤트 (수채화), 큰 사건 | `../watercolor/scene-event-oil.js` | `oilSign` | 유가 급등, 주유소 가격판 (2026-11-14, 사용자 반응 전) |
-| 이벤트 (수채화), 물건 사건 | `../watercolor/scene-event-drug.js` | `drugVial` | 신약 임상, 약병과 손 (2026-11-14, 사용자 반응 전) |
+| 이벤트 (수채화), 큰 사건 | `../watercolor/scene-event-oil.js` | `oilSign` | 유가 급등, 주유소 가격판 (2026-11-14, 사용자가 수채화로 확정) |
+| 이벤트 (수채화), 물건 사건 | `../watercolor/scene-event-drug.js` | `drugVial` | 신약 임상, 약병과 손 (2026-11-14, 사용자가 수채화로 확정) |
+| 이벤트 (수채화), 대표 그림 | `../watercolor/scene-event-board.js` · `-factory.js` · `-press.js` | `marketBoard`, `factoryLine`, `pressBow` | 전용 그림이 없는 이벤트에 두루 쓴다: 시세판, 공장, 사과 기자회견 (2026-11-14, 사용자 반응 전) |
 
 - 목표 레퍼런스: `docs/references/dot_design*`(사용자가 고름, 저장소에 올리지 않음). 낮은 1·3·5번, 밤은 4번.
 - **이벤트 그림은 수채화로 그린다 (확정, 2026-11-13).** 이유: 도트 화면 위에 도트 그림이 뜨면 배경의 연장처럼 보여 사건이 도드라지지 않는다. 그림체가 다른 것이 곧 "특별한 일이 터졌다"는 신호다. 도트판 `scene-event-rumor-window.js`는 비교 기록용.

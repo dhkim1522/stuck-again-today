@@ -4,8 +4,7 @@
 
 ## 받은 부탁
 
-- (개발자) 화장실 칸 폰(`officeStall`)과 같은 장면 속 작은 글자(`glyphs.js`)에 종목 이름 글자가 거의 없다(100개 중 5개만 찍힘). `glyphs.cjs`의 `TEXT`에 `src/data/stocks.ts`의 종목 이름 글자를 더해 주면 내가 가진 종목이 그대로 뜬다(이름 너비는 "별빛엔터"보다 길면 빼고 고른다).
-- (기획자, 2026-11-14) 이벤트가 57가지로 늘었다(`src/data/events.ts`, 새 이벤트 33가지). 수채화 그림은 세 장뿐이니, 종류별 대표 그림을 정하고 차차 1컷씩 그린다. 그림을 그리면 `src/data/eventArt.ts`에 한 줄 더한다.
+- (기획자, 2026-11-14) 이벤트가 57가지로 늘었다(`src/data/events.ts`). 종류별 대표 그림 세 장을 그려 42가지에 그림이 붙었다(아래 "다음에 할 일" 0번). **아직 그림이 없는 15가지**: `new-flu` `ai-model` `ott-hit` `tourist-boom` `game-regulation` `air-incident` `factory-fire` `patent-suit` `idol-debut` `contract-renewal` `launch-test` `new-service` `ai-partner` `oil-discovery` `new-route`. 차차 1컷씩 그리고, 그릴 때마다 `src/data/eventArt.ts`에 한 줄 더한다.
 - 매수·매도 버튼 자리(왼쪽 매도, 오른쪽 매수)는 사용자가 지금대로 두기로 했다.
 
 ## 확정된 것
@@ -35,7 +34,7 @@
 | 아침 기상 (1인칭, 사용자 확정) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
 | 회사 화장실 칸 (1인칭, 구도를 다시 잡은 판) | https://claude.ai/artifact/EXtBNGvEnyr9cDqAPndk4V | `mock-stall` / `officeStall` |
 | 하루 흐름 (시계가 흐르며 장면이 바뀜) | https://claude.ai/artifact/CbHP7qRQV5Mman83bWVTrV | `day.src.html` |
-| 수채화 이벤트 그림 세 장 (열애설 기준 + 유가 급등·신약 임상 새 그림, 반응을 기다림) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
+| 수채화 이벤트 그림 여섯 장 (전용 그림 셋 + 대표 그림 셋, 대표 그림은 반응을 기다림) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
 | 이벤트 세 가지를 도트와 수채화로 나란히 (사용자가 도트판도 보고 나서 **수채화로 확정**, 2026-11-14) | https://claude.ai/artifact/KrTZx527Gqr1d9cyGhSWRb | `docs/watercolor/compare.src.html` → `out/compare.page.html`. 도트판은 `eventOilDusk`(`scene-event-oil-dusk.js`), `eventDrug`(`scene-event-drug.js`) |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
 | 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
@@ -79,7 +78,8 @@
 
 ## 다음에 할 일 (순서대로)
 
-0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② ~~수채화 이벤트 두 장~~ 그림(2026-11-14, 사용자 반응 전): 큰 사건 `oilSign`(`scene-event-oil.js`, 주유소 가격판), 물건 사건 `drugVial`(`scene-event-drug.js`, 약병과 장갑 낀 손). 사용자가 도트판과 견주어 본 뒤 수채화로 확정. 이벤트 등장 연출(`event-in.src.html`: 열애설 소문 / 유가 공식 발표 / 신약 소문, 주소 끝 `#official` `#drug`)과 "돌아왔을 때"의 스쳐 가는 카드(`flow.src.html`)를 수채화 세 장으로 바꿨다(`build.cjs`의 `WC_EVENTS`). 옛 모달 시안 `event.src.html`은 도트 그대로 둔 기록용 → ③ 주말 주마등·복귀 요약 화면(다음 할 일): 요약 한 장을 새 자료(오늘의 한 줄, 생활 카드)에 맞추기. **수채화 그림은 지금 세 장뿐**이고 이벤트는 수십 가지라, 그림이 없는 이벤트에 무엇을 보여 줄지(종류별 대표 그림 등)도 정해야 한다. 옷·손·소리·계절은 그 뒤(6-3번).
+0. **대표 그림 (2026-11-14, 사용자 반응 전)**: 전용 그림이 없는 이벤트에 쓰는 수채화 세 장. 시세판 `marketBoard`(`scene-event-board.js`, 숫자가 움직인 사건 20가지), 공장 `factoryLine`(`scene-event-factory.js`, 물건을 만들고 파는 사건 9가지), 사과 기자회견 `pressBow`(`scene-event-press.js`, 회사가 사고를 친 사건 7가지). 연결은 `src/data/eventArt.ts`. 종목 이름 글자도 모두 뽑았다(개발자 부탁, `glyphs.js` 316자). 다음 대표 그림 후보: 공항·여행(`air-incident` `tourist-boom` `new-route`), 무대(`idol-debut` `ott-hit` `contract-renewal`), 화면 속 서비스(`ai-model` `new-service` `ai-partner` `game-regulation`).
+0-0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② ~~수채화 이벤트 두 장~~ 그림(2026-11-14, 사용자 반응 전): 큰 사건 `oilSign`(`scene-event-oil.js`, 주유소 가격판), 물건 사건 `drugVial`(`scene-event-drug.js`, 약병과 장갑 낀 손). 사용자가 도트판과 견주어 본 뒤 수채화로 확정. 이벤트 등장 연출(`event-in.src.html`: 열애설 소문 / 유가 공식 발표 / 신약 소문, 주소 끝 `#official` `#drug`)과 "돌아왔을 때"의 스쳐 가는 카드(`flow.src.html`)를 수채화 세 장으로 바꿨다(`build.cjs`의 `WC_EVENTS`). 옛 모달 시안 `event.src.html`은 도트 그대로 둔 기록용 → ③ 주말 주마등·복귀 요약 화면(다음 할 일): 요약 한 장을 새 자료(오늘의 한 줄, 생활 카드)에 맞추기. **수채화 그림은 지금 세 장뿐**이고 이벤트는 수십 가지라, 그림이 없는 이벤트에 무엇을 보여 줄지(종류별 대표 그림 등)도 정해야 한다. 옷·손·소리·계절은 그 뒤(6-3번).
 0-1. **사용자 답을 기다리는 것**: 없다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
 1. **기본 장소의 장면은 모두 한 장씩 생겼다**: 아침 기상(1인칭), 지하철, 회사 책상, 화장실(1인칭), 퇴근길(비 오는 밤, 낮 골목), 밤의 집. 불 꺼진 방은 만들지 않기로 했다. 취침·기상 연출과 아침 컷은 사용자가 좋다고 했다. 화장실 칸(`officeStall`)은 반응을 기다린다.
 1-0. **하루 흐름 시안**: 만들었다(`day.src.html`, 주소 끝 `#1410`처럼 시각을 붙이면 그 시각에서 멈춤). 장면이 바뀔 때는 화면이 네 단계로 잠깐 어두워졌다가 밝아진다. **회사의 빛은 생겼다(2026-11-14, 사용자 반응 전)**: `scene-day-office.js` 하나가 `morningOffice`(08:00~11:00), `dayOffice`(고른 판 그대로, 한 칸도 안 바뀜), `duskOffice`(16:30~18:00) 세 장면을 낸다. 같은 그림에 빛만 바꿔 입히는 방식이다(파일 아래쪽 `MORNING`·`DUSK` 묶음: 하늘 띠, 구름 색, 창밖 색 바꾸기 `grade`, 방 안 빛 `light`, 역광 `hero`). 창은 남쪽을 본다고 정했다(아침 해는 왼쪽, 한낮은 오른쪽 위, 노을은 오른쪽 빌딩 옆). 하루 흐름 시안과 `src/data/scenes.ts`에 시각을 넣었다. 계절에 따라 해 지는 시각을 달리하는 것은 하지 않았다. **퇴근길의 맑은 저녁도 생겼다(2026-11-14, 사용자 반응 전)**: `scene-night-rain.js`가 `nightClear` / `nightClearBad`도 낸다(파일 안의 `wet`이 날씨를 가른다. 비 오는 판은 한 칸도 안 바뀜). 노을이 남은 하늘, 초승달과 별, 마른 길, 우산 대신 폰, 자판기 옆 고양이. 장면 목록에서는 맑은 저녁이 퇴근길 기본이고 비 오는 날(`weather: rain`)만 비 오는 밤이 나온다. 눈·흐림은 아직 맑은 저녁으로 나온다.

@@ -160,6 +160,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
         <div class="chips" id="chips" role="group" aria-label="종목 범위">
           <button type="button" class="chip t9 px6" data-v="hold" aria-pressed="true"></button>
           <button type="button" class="chip t9 px6" data-v="watch" aria-pressed="false"></button>
+          <button type="button" class="sort t9 px6" id="sortMine" aria-label="정렬 바꾸기" style="margin-left:auto"><span id="sortMineText"></span><span class="ar" id="sortMineAr" aria-hidden="true"></span></button>
         </div>
         <div class="findbar" id="findbar" hidden>
           <label class="findbox px6"><canvas data-i="find" width="12" height="12" aria-hidden="true"></canvas><input id="q" type="search" placeholder="종목 이름" autocomplete="off" aria-label="종목 이름으로 찾기"></label>
@@ -271,7 +272,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     usual: { cash: 1384000, hold: [['별빛엔터', 12, 41200], ['한빛반도체', 30, 69600], ['푸른하늘항공', 45, 25700]], watch: ['별빛엔터', '새싹바이오', '철벽방산', '매일라면', '톡톡메신저'] },
     fresh: { cash: 5000000, hold: [], watch: [] }
   };
-  var me = CASES.usual, tab = 'stock', view = 'hold', sector = -1, sortUp = true;   // sortUp: 상승률순(많이 오른 것부터) / 아니면 하락률순
+  var me = CASES.usual, tab = 'stock', view = 'hold', sector = -1, sortUp = true, mineUp = true;   // sortUp: 상승률순(많이 오른 것부터) / 아니면 하락률순. 시장 탭과 증권 탭이 따로 기억한다
 
   function pctText(p) { return (p >= 0 ? '+' : '-') + Math.abs(p).toFixed(1) + '%'; }
   function row(st, h) {
@@ -321,6 +322,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     $('tStock').toggleAttribute('aria-current', !market); $('tMarket').toggleAttribute('aria-current', market);
     if (!market) $('tStock').setAttribute('aria-current', 'page'); else $('tMarket').setAttribute('aria-current', 'page');
     $('mM').setAttribute('aria-pressed', String(market));
+    $('sortMineText').textContent = mineUp ? '상승률순' : '하락률순'; $('sortMineAr').textContent = mineUp ? '▲' : '▼'; $('sortMineAr').className = 'ar ' + (mineUp ? 'up' : 'down');
+    $('sortMine').hidden = (view === 'hold' ? me.hold.length : me.watch.length) < 2;   // 한 줄뿐이면 정렬할 것이 없다
+    var byPct = function (a, b) { return mineUp ? b.pct - a.pct : a.pct - b.pct; };
     $('sortText').textContent = sortUp ? '상승률순' : '하락률순'; $('sortAr').textContent = sortUp ? '▲' : '▼'; $('sortAr').className = 'ar ' + (sortUp ? 'up' : 'down');
 
     if (market) { // 시장: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다
@@ -331,10 +335,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
       hit.forEach(function (s) { L.appendChild(row(s)); });
     } else if (view === 'hold') {
       if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '시장에서 골라 첫 주식을 매수해 보세요', '시장 보러 가기'));
-      me.hold.forEach(function (h) { L.appendChild(row(BY[h[0]], h)); });
+      me.hold.slice().sort(function (a, b) { return byPct(BY[a[0]], BY[b[0]]); }).forEach(function (h) { L.appendChild(row(BY[h[0]], h)); });
     } else {
       if (!me.watch.length) L.appendChild(empty('star', '관심 종목이 없어요', '종목 화면의 별을 누르면 여기 모여요', '시장 보러 가기'));
-      me.watch.forEach(function (n) { L.appendChild(row(BY[n])); });
+      me.watch.map(function (n) { return BY[n]; }).sort(byPct).forEach(function (st) { L.appendChild(row(st)); });
     }
     icons();
   }
@@ -342,6 +346,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   function setTab(v) { tab = v; $('scroll').scrollTop = 0; render(); }
   $('tStock').addEventListener('click', function () { setTab('stock'); }); $('tMarket').addEventListener('click', function () { setTab('market'); });
   $('sort').addEventListener('click', function () { sortUp = !sortUp; $('scroll').scrollTop = 0; render(); });
+  $('sortMine').addEventListener('click', function () { mineUp = !mineUp; render(); });
   function stickTop() { return document.querySelector('.stick').offsetTop; }
   Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-v')); }); });
 

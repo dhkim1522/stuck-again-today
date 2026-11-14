@@ -1,0 +1,436 @@
+<title>오늘도 물렸다 사건 도감 시안</title>
+<style>
+/*__FONTS__*/
+/* 배치: 폰 세로 화면 390×844 하나. 내 정보 탭 안의 "사건 도감" 칸을 누르면 도감 화면이 시트를 채운다(뒤로 버튼으로 돌아옴).
+   칸을 누르면 자세히 보기 모달(수채화가 움직인다). 사건 이름·층·결말은 src/data/events.ts, 그림 연결은 src/data/eventArt.ts.
+   본 사건 23개는 시안용 가짜 기록(아래 SEEN). 아래 막대는 시안을 보는 막대(게임 화면이 아님). */
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0; --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858; --hud: rgba(13, 11, 26, 0.8); --grip: #393268;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--bg); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.dim { color: var(--dim); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+/* 장면 위 표시 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+
+/* 폰 시트 (열린 상태) */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: var(--sheet); display: flex; flex-direction: column; }
+.grip { height: 48px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+.brand { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+.brand::before { content: ""; width: 8px; height: 8px; background: var(--sun); box-shadow: 2px 2px 0 var(--sun-deep); }
+.pane { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 16px; display: flex; flex-direction: column; scrollbar-width: none; }
+.pane::-webkit-scrollbar { display: none; }
+.ttl { padding: 4px 0 10px; flex: none; }
+.box { background: var(--card); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: none; margin-bottom: 10px; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.kv > :first-child { white-space: nowrap; }
+.day { height: 34px; display: flex; align-items: flex-end; padding-bottom: 6px; flex: none; }
+.total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.bar { height: 16px; background: var(--line); display: flex; flex: none; }
+.bar i { background: var(--sun); box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.bar.thin { height: 8px; }
+.bar.thin i { box-shadow: inset 0 -2px 0 var(--sun-deep); }
+.tabs { height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+
+/* 내 정보 안의 도감 들머리: 카드 전체가 버튼. 오른쪽 끝에 "›" */
+.entry { width: 100%; box-sizing: border-box; }
+.entry:active { background: var(--line); }
+.entry .kv .go { display: flex; align-items: baseline; gap: 8px; }
+.entry .kv .go::after { content: ""; width: 8px; height: 8px; border-right: 4px solid var(--sub); border-bottom: 4px solid var(--sub); transform: translateY(-4px) rotate(-45deg); }
+.dream { flex: none; height: 52px; margin-top: 6px; background: var(--line); color: var(--sub); text-align: center; }
+
+/* 도감 화면 */
+.head { height: 48px; flex: none; display: flex; align-items: center; gap: 4px; margin: 0 0 6px -8px; }
+.back { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+.back canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.prog { padding: 14px 16px 16px; gap: 10px; }
+.prog .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.prog .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 8px; color: var(--sub); }
+.hint { flex: none; margin: -2px 0 10px; word-break: keep-all; }
+.chips { display: flex; gap: 8px; flex: none; margin: 0 0 4px; }
+.chips button { height: 40px; padding: 0 10px; background: var(--card); color: var(--sub); white-space: nowrap; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.sec { height: 40px; flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 8px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; margin-bottom: 6px; }
+.cell { background: var(--card); display: flex; flex-direction: column; min-width: 0; }
+.cell:active { background: var(--line); }
+.cell .pic { position: relative; height: 114px; background: #fbf8f1; overflow: hidden; flex: none; }
+.cell .pic canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.cell .pic canvas.paper { mix-blend-mode: multiply; }
+.cell .txt { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cell .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .held { position: absolute; left: 6px; top: 6px; background: var(--sun); color: var(--sheet); padding: 1px 6px 3px; }
+.stamps { display: flex; gap: 4px; }
+.stamps canvas { width: 16px; height: 16px; image-rendering: pixelated; flex: none; }
+.cell .stamps { position: absolute; right: 6px; bottom: 6px; padding: 4px; background: var(--hud); }
+.cell.no { background: var(--sheet); box-shadow: inset 0 0 0 2px var(--card); min-height: 176px; justify-content: center; align-items: center; }
+.cell.no .pic { background: none; height: auto; display: flex; }
+.cell.no .pic canvas { position: static; width: 32px; height: 32px; image-rendering: pixelated; }
+.cell.no .txt { color: var(--dim); padding: 10px 10px 0; }
+.cell .nm:first-child { white-space: normal; word-break: keep-all; }
+
+/* 자세히 보기 모달: 이벤트 모달과 같은 틀 */
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); }
+.modal { position: absolute; left: 16px; right: 16px; top: 72px; max-height: 756px; background: var(--sheet); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+.modal::-webkit-scrollbar { display: none; }
+.wcut { position: relative; width: 358px; height: 240px; background: #fbf8f1; flex: none; overflow: hidden; }
+.wcut canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
+.wcut canvas.paper { mix-blend-mode: multiply; }
+.body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.meta { display: flex; align-items: center; gap: 10px; }
+.tag { background: var(--line); color: var(--ink); padding: 3px 10px 5px; flex: none; }
+.tag.sun { background: var(--sun); color: var(--sheet); }
+.title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; word-break: keep-all; }
+.info { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.info .kv { align-items: center; }
+.ends { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.end { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.end canvas { width: 16px; height: 16px; image-rendering: pixelated; flex: none; }
+.end .tt { flex: 1; min-width: 0; word-break: keep-all; }
+.ends .dim { word-break: keep-all; }
+.btn { height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); text-align: center; flex: none; }
+.btn:active { box-shadow: none; padding-bottom: 0; }
+#stage.in .scrim { animation: fade 400ms steps(4) both; }
+#stage.in .modal { animation: rise 400ms steps(5) both; }
+.swap { animation: fade 300ms steps(3) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; } }
+
+#cmp { flex: none; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); white-space: nowrap; }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+</style>
+
+<div id="wrap">
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
+    <div class="hud"><div class="clock px6"><span class="t14">13:20</span><span class="t9 sub" id="plc">12월 11일 금 · 회사</span></div></div>
+
+    <div id="sheet" class="px-top">
+      <div class="grip"><span class="brand t9">투스증권</span><i></i><span style="width:72px"></span></div>
+
+      <!-- 내 정보 탭: 자산 단계 아래, 이번 달 살림 위에 도감 들머리 -->
+      <div class="pane" id="pMe">
+        <div class="ttl"><span class="t14">내 정보</span></div>
+        <div class="box px6">
+          <div class="kv"><span class="t9 sub">총자산</span><span class="t14 total">9,120,000<small>원</small></span></div>
+          <div class="kv"><span class="t9 sub">주식</span><span class="t11">7,736,000원</span></div>
+          <div class="kv"><span class="t9 sub">현금</span><span class="t11">1,384,000원</span></div>
+          <div class="kv"><span class="t9 sub">처음보다</span><span class="t11" style="color:var(--up)">+4,120,000원 <span class="t9">(82.4%)</span></span></div>
+        </div>
+        <div class="box px6">
+          <div class="kv"><span class="t9 sub">자산 단계</span><span class="t9">다음 단계 · 삼천만 원</span></div>
+          <div class="bar" role="img" aria-label="다음 단계까지 31%"><i style="width:31.25%"></i></div>
+        </div>
+        <button type="button" class="box px6 entry" id="entry" aria-label="사건 도감, 108 중 23">
+          <div class="kv"><span class="t11">사건 도감</span><span class="go"><span class="t11 sub" id="entryNum"></span></span></div>
+          <div class="bar thin" aria-hidden="true"><i id="entryFill"></i></div>
+          <span class="t9 sub" id="entrySub"></span>
+        </button>
+        <span class="t9 sub day">이번 달 살림</span>
+        <div class="box px6">
+          <div class="kv"><span class="t11">월급</span><span class="t11" style="color:var(--sun)">+2,500,000원</span></div>
+          <div class="kv" style="margin-top:-6px"><span class="t9 sub">매달 25일 · 14일 남음</span><span class="t9 sub">다음 달에도</span></div>
+          <div class="kv"><span class="t11">월세</span><span class="t11">-850,000원</span></div>
+          <div class="kv" style="margin-top:-6px"><span class="t9 sub">매달 1일 · 투룸</span><span class="t9 sub">이번 달 냄</span></div>
+        </div>
+        <span class="t9 sub day">지난 결산</span>
+        <div class="box px6">
+          <div class="kv"><span class="t9 sub">12월 10일 목</span><span class="t11" style="color:var(--down)">-64,200원</span></div>
+          <span class="t9">큰손이 산다는데 왜 내 건 내려가지.</span>
+        </div>
+        <button type="button" class="dream px6 t11">꿈이었다</button>
+      </div>
+
+      <!-- 도감 화면 -->
+      <div class="pane" id="pDex" hidden>
+        <div class="head">
+          <button type="button" class="back" id="back" aria-label="내 정보로 돌아가기"><canvas width="12" height="12" data-i="back"></canvas></button>
+          <span class="t14">사건 도감</span>
+        </div>
+        <div class="box px6 prog">
+          <div class="kv"><span class="t9 sub">본 사건</span><span class="t14 big" id="progNum"></span></div>
+          <div class="bar" role="img" id="progBar"><i id="progFill"></i></div>
+          <div class="kv"><span class="t9 sub" id="progStamp"></span><span class="t9 sub" id="progLeft"></span></div>
+        </div>
+        <span class="t9 sub hint" id="hint" hidden>사건 소식을 보면 칸이 열려요. 결말까지 보면 도장이 찍혀요.</span>
+        <div class="chips" role="group" aria-label="사건 묶음" id="chips">
+          <button type="button" class="t9 px6" data-l="">전체</button>
+          <button type="button" class="t9 px6" data-l="macro">시장 전체</button>
+          <button type="button" class="t9 px6" data-l="industry">업종</button>
+          <button type="button" class="t9 px6" data-l="company">개별 기업</button>
+        </div>
+        <div id="groups"></div>
+      </div>
+
+      <nav class="tabs" aria-label="폰 메뉴">
+        <button type="button" class="t9"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+        <button type="button" class="t9"><canvas data-i="find" width="12" height="12"></canvas>시장</button>
+        <button type="button" class="t9"><canvas data-i="news" width="12" height="12"></canvas>뉴스</button>
+        <button type="button" class="t9" aria-current="page"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
+      </nav>
+    </div>
+
+    <!-- 자세히 보기 -->
+    <div class="scrim" id="scrim" hidden></div>
+    <div class="modal px10" id="modal" role="dialog" aria-label="" hidden>
+      <div class="wcut" id="cut" role="img"><canvas id="wcBack"></canvas><canvas id="wcClouds"></canvas><canvas id="wcFront"></canvas><canvas id="wcFx"></canvas><canvas id="wcPaper" class="paper"></canvas></div>
+      <div class="body">
+        <div class="meta"><span class="tag px6 t9" id="dLayer"></span><span class="t9 sub" id="dFirst"></span></div>
+        <h1 class="t14 title" id="dName"></h1>
+        <div class="info px6" id="dInfo"></div>
+        <div class="ends px6" id="dEnds"></div>
+        <button type="button" class="btn px6 t11" id="close">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="시안에서 볼 화면">
+  <button type="button" class="t9 px6" id="vMe">내 정보</button>
+  <button type="button" class="t9 px6" id="vDex">도감</button>
+  <button type="button" class="t9 px6" id="vCo">개별 기업만</button>
+  <button type="button" class="t9 px6" id="vDetail">자세히 보기</button>
+  <button type="button" class="t9 px6" id="vEmpty">처음(0개)</button>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__WC__*/
+</script>
+<script>
+/*__DATA__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), $ = function (id) { return document.getElementById(id); };
+  function fit() { var s = Math.min(window.innerWidth / 390, (window.innerHeight - $('cmp').offsetHeight) / 844); stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')'; }
+  window.addEventListener('resize', fit); fit();
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var h = location.hash.slice(1), frozen = /-still$/.test(h); h = h.replace(/-still$/, '');
+  var scrollTo = /-scroll(\d+)$/.exec(h); h = h.replace(/-scroll\d+$/, '');
+
+  // 뒤의 장면 (시트 위로 96px만 보인다)
+  var scene = PXScenes.dayOffice, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h), last = -1e9;
+  function paintScene(ms) { simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); }
+  if (frozen) paintScene(3000); else (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(3000);
+
+  // 작은 그림 (12×12 한 가지 색, 글자 색을 따른다)
+  var ICON = {
+    chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+    find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
+    news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
+    me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
+    back: ['............', '.....cc.....', '....cc......', '...cc.......', '..cc........', '.cccccccccc.', '.cccccccccc.', '..cc........', '...cc.......', '....cc......', '.....cc.....', '............']
+  };
+  function icons() {
+    Array.prototype.forEach.call(document.querySelectorAll('canvas[data-i]'), function (c) {
+      var g = c.getContext('2d'), rows = ICON[c.getAttribute('data-i')];
+      g.clearRect(0, 0, 12, 12); g.fillStyle = getComputedStyle(c.parentNode).color;
+      for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'c') g.fillRect(x, y, 1, 1);
+    });
+  }
+  // 도장 (8×8을 2배로): 본 결말은 노란 도장에 어두운 체크, 못 본 결말은 빈 테두리
+  var STAMP = {
+    on: ['..cccc..', '.cccccc.', 'cccccckc', 'ckccckkc', 'ckkckkcc', 'cckkkccc', '.cckccc.', '..cccc..'],
+    off: ['..cccc..', '.c....c.', 'c......c', 'c......c', 'c......c', 'c......c', '.c....c.', '..cccc..'],
+    q: ['..cccc..', '.cc..cc.', '.....cc.', '....cc..', '...cc...', '...cc...', '........', '...cc...']
+  };
+  function stamp(kind, color) {
+    var c = document.createElement('canvas'); c.width = 8; c.height = 8; var g = c.getContext('2d'), rows = STAMP[kind];
+    for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) { var ch = rows[y][x]; if (ch === '.') continue; g.fillStyle = ch === 'k' ? '#151228' : color; g.fillRect(x, y, 1, 1); }
+    c.setAttribute('aria-hidden', 'true'); return c;
+  }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  // ── 시안용 가짜 기록: 게임에서는 dexOf(g) (src/ui/dex.ts) ──
+  // [사건 id, 처음 본 날, 종목, 그때 들고 있었나, 본 결말]
+  var SEEN = [
+    ['rate-cut', '2026-11-18', null, false, ['hold']],
+    ['global-crash', '2026-11-24', null, false, []],
+    ['tariff', '2026-12-02', null, false, ['deal']],
+    ['ai-model', '2026-11-17', null, false, ['bubble']],
+    ['kfood-boom', '2026-11-20', null, false, ['announce']],
+    ['chip-glut', '2026-11-26', null, false, []],
+    ['defense-export', '2026-12-04', null, false, []],
+    ['earnings', '2026-11-16', '별빛엔터', true, ['beat']],
+    ['idol-dating', '2026-11-19', '별빛엔터', true, ['deny']],
+    ['youtuber-pick', '2026-11-19', '매일라면', false, ['dump']],
+    ['clinical', '2026-11-23', '새싹바이오', false, []],
+    ['political-theme', '2026-11-24', '평화테크', false, ['deny']],
+    ['block-sale', '2026-11-25', '한빛반도체', true, ['announce']],
+    ['factory-fire', '2026-11-27', '다듬이장비', false, ['resume']],
+    ['buyback', '2026-11-30', '든든금융', false, ['announce']],
+    ['ma-target', '2026-12-01', '톡톡메신저', false, []],
+    ['sns-challenge', '2026-12-01', '짤방SNS', true, ['fade']],
+    ['embezzle', '2026-12-03', '모험투자', false, ['more']],
+    ['ramen-viral', '2026-12-03', '매일라면', true, ['factory']],
+    ['earnings-shock', '2026-12-04', '푸른하늘항공', true, ['announce']],
+    ['memory-supply', '2026-12-08', '한빛반도체', true, []],
+    ['ceo-gaffe', '2026-12-09', '오디션왕', false, ['sorry']],
+    ['celeb-buy', '2026-12-10', '리튬광산', false, []]
+  ];
+  var LAYER = { macro: '시장 전체', industry: '업종', company: '개별 기업' };
+  var DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  function dateKo(s) { var d = new Date(s + 'T00:00:00'); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + DAYS[d.getDay()]; }
+  function fill(t, stock) { return t.replace(/\{stock\}/g, stock || '○○').replace(/\{person\}/g, '○○'); }
+
+  var dex = {};
+  function loadSeen(list) { dex = {}; list.forEach(function (r) { dex[r[0]] = { first: r[1], stock: r[2], held: r[3], endings: r[4] }; }); }
+  function progress() {
+    var by = { macro: [0, 0], industry: [0, 0], company: [0, 0] }, seen = 0, stamps = 0;
+    DEX_EVENTS.forEach(function (e) { by[e.layer][1]++; if (dex[e.id]) { by[e.layer][0]++; seen++; stamps += dex[e.id].endings.length; } });
+    return { seen: seen, total: DEX_EVENTS.length, by: by, stamps: stamps };
+  }
+
+  // ── 내 정보의 들머리 ──
+  function drawEntry() {
+    var p = progress();
+    $('entryNum').textContent = p.total + ' 중 ' + p.seen;
+    $('entryFill').style.width = (Math.round(p.seen / p.total * 16) / 16 * 100) + '%';
+    $('entrySub').textContent = p.seen ? '결말 도장 ' + p.stamps + '개' : '아직 본 사건이 없어요';
+    $('entry').setAttribute('aria-label', '사건 도감, ' + p.total + ' 중 ' + p.seen);
+  }
+
+  // ── 도감 화면 ──
+  var filter = '', thumbs = [];
+  function drawDex() {
+    var p = progress();
+    $('progNum').innerHTML = ''; $('progNum').appendChild(document.createTextNode(String(p.seen))); var sm = el('small', '', '/ ' + p.total); $('progNum').appendChild(sm);
+    $('progFill').style.width = (Math.round(p.seen / p.total * 16) / 16 * 100) + '%';
+    $('progBar').setAttribute('aria-label', p.total + ' 중 ' + p.seen);
+    $('progStamp').textContent = '결말 도장 ' + p.stamps + '개';
+    $('progLeft').textContent = (p.total - p.seen) + '개 남음';
+    $('hint').hidden = p.seen > 0;
+    Array.prototype.forEach.call($('chips').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === filter)); });
+    var box = $('groups'); box.textContent = ''; thumbs = [];
+    ['macro', 'industry', 'company'].forEach(function (L) {
+      if (filter && filter !== L) return;
+      var sec = el('div', 'sec'); sec.appendChild(el('span', 't11', LAYER[L])); sec.appendChild(el('span', 't9 sub', p.by[L][1] + ' 중 ' + p.by[L][0])); box.appendChild(sec);
+      var grid = el('div', 'grid');
+      DEX_EVENTS.forEach(function (e) { if (e.layer === L) grid.appendChild(cell(e)); });
+      box.appendChild(grid);
+    });
+    $('pDex').scrollTop = 0;
+    paintThumbs();
+  }
+  function cell(e) {
+    var d = dex[e.id];
+    if (!d) {
+      var n = el('div', 'cell no px6'), pic = el('div', 'pic'); pic.appendChild(stamp('q', '#6258a0')); n.appendChild(pic);
+      var tx = el('div', 'txt'); tx.appendChild(el('span', 't9 nm', LAYER[e.layer])); n.appendChild(tx);
+      n.setAttribute('role', 'img'); n.setAttribute('aria-label', '아직 못 본 ' + LAYER[e.layer] + ' 사건'); return n;
+    }
+    var b = el('button', 'cell px6'); b.type = 'button';
+    var p = el('div', 'pic'), c = {};
+    ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (k) { var cv = el('canvas', k); p.appendChild(cv); c[k] = cv; });
+    if (d.held) p.appendChild(el('span', 'held t9 px6', '보유'));
+    var st = el('span', 'stamps px6'); e.endings.forEach(function (en) { st.appendChild(stamp(d.endings.indexOf(en.k) >= 0 ? 'on' : 'off', d.endings.indexOf(en.k) >= 0 ? '#fcd58e' : '#6258a0')); }); p.appendChild(st);
+    b.appendChild(p);
+    var tx = el('div', 'txt'); tx.appendChild(el('span', 't9 nm', e.name)); if (d.stock) tx.appendChild(el('span', 't9 sub nm', d.stock)); tx.appendChild(el('span', 't9 sub nm', dateKo(d.first).slice(0, -2))); b.appendChild(tx);
+    b.setAttribute('aria-label', e.name + ', ' + LAYER[e.layer] + ', 처음 본 날 ' + dateKo(d.first) + (d.stock ? ', ' + d.stock : '') + ', 결말 ' + e.endings.length + '개 중 ' + d.endings.length + '개');
+    b.addEventListener('click', function () { detail(e.id); });
+    thumbs.push({ c: c, scene: EVENT_ART[e.id] });
+    return b;
+  }
+  // 수채화 작은 그림: 한 번만 칠한다 (dpr 1 = 358×240칸을 171×114로 줄여 보인다)
+  function paintThumbs() {
+    var i = 0;
+    (function step() {
+      var n = 0;
+      while (i < thumbs.length && n < 3) { var t = thumbs[i++]; if (t.scene && WCScenes[t.scene]) WCScenes[t.scene].setup(t.c, 1)(3); n++; }
+      if (i < thumbs.length) setTimeout(step, 0);
+    })();
+  }
+
+  // ── 자세히 보기 ──
+  var cutFrame = null, cutOn = false, wcC = { back: $('wcBack'), clouds: $('wcClouds'), front: $('wcFront'), fx: $('wcFx'), paper: $('wcPaper') };
+  function detail(id) {
+    var e = DEX_EVENTS.filter(function (x) { return x.id === id; })[0], d = dex[id]; if (!e || !d) return;
+    var art = EVENT_ART[id];
+    cutFrame = art && WCScenes[art] ? WCScenes[art].setup(wcC, 2) : null; if (cutFrame) cutFrame(3);
+    $('cut').setAttribute('aria-label', EVENT_ALT[id] || '');
+    $('dLayer').textContent = LAYER[e.layer]; $('dFirst').textContent = '처음 본 날 ' + dateKo(d.first);
+    $('dName').textContent = e.name; $('modal').setAttribute('aria-label', '사건 도감: ' + e.name);
+    var info = $('dInfo'); info.textContent = '';
+    function kv(a, b, cls) { var r = el('div', 'kv'); r.appendChild(el('span', 't9 sub', a)); r.appendChild(el('span', 't11' + (cls ? ' ' + cls : ''), b)); info.appendChild(r); }
+    if (d.stock) { kv('종목', d.stock); kv('그때 나는', d.held ? '들고 있었다' : '들고 있지 않았다', d.held ? '' : 'sub'); }
+    else kv('범위', LAYER[e.layer] === '업종' ? '업종 전체' : '시장 전체');
+    var ends = $('dEnds'); ends.textContent = '';
+    var hd = el('div', 'kv'); hd.appendChild(el('span', 't9 sub', '결말 ' + e.endings.length + '개 중 ' + d.endings.length + '개')); if (d.endings.length >= e.endings.length) hd.appendChild(el('span', 't9', '다 봤어요')); ends.appendChild(hd);
+    e.endings.forEach(function (en) {
+      var seen = d.endings.indexOf(en.k) >= 0, r = el('div', 'end');
+      r.appendChild(stamp(seen ? 'on' : 'off', seen ? '#fcd58e' : '#6258a0'));
+      if (seen) { r.appendChild(el('span', 'tag px6 t9', en.tag)); r.appendChild(el('span', 't9 tt', fill(en.title, d.stock))); }
+      else r.appendChild(el('span', 't9 tt dim', '아직 못 본 결말'));
+      ends.appendChild(r);
+    });
+    if (d.endings.length < e.endings.length) ends.appendChild(el('span', 't9 dim', '같은 사건을 다시 보면 새 결말에 도장이 찍혀요'));
+    $('scrim').hidden = false; $('modal').hidden = false; $('modal').scrollTop = 0; cutOn = !frozen;
+    stage.classList.remove('in'); void stage.offsetWidth; if (!frozen) stage.classList.add('in');
+    $('close').focus({ preventScroll: true });
+  }
+  function closeDetail() { $('scrim').hidden = true; $('modal').hidden = true; cutOn = false; }
+  $('close').addEventListener('click', closeDetail); $('scrim').addEventListener('click', closeDetail);
+  var wlast = -1e9, wt0 = performance.now() - 3000;
+  (function wloop(ms) { if (cutOn && cutFrame && ms - wlast >= (slow ? 600 : 83)) { wlast = ms; cutFrame((ms - wt0) / 1000); } requestAnimationFrame(wloop); })(0);
+
+  // ── 화면 바꾸기 ──
+  function show(id) { $('pMe').hidden = id !== 'pMe'; $('pDex').hidden = id !== 'pDex'; icons(); }
+  function setView(id) { ['vMe', 'vDex', 'vCo', 'vDetail', 'vEmpty'].forEach(function (b) { $(b).setAttribute('aria-pressed', String(b === id)); }); }
+  function me() { setView('vMe'); loadSeen(SEEN); drawEntry(); closeDetail(); show('pMe'); }
+  function dexView(L, list) { loadSeen(list || SEEN); filter = L || ''; drawEntry(); closeDetail(); show('pDex'); drawDex(); }
+  $('entry').addEventListener('click', function () { setView('vDex'); dexView(''); });
+  $('back').addEventListener('click', function () { me(); });
+  Array.prototype.forEach.call($('chips').children, function (b) { b.addEventListener('click', function () { filter = b.getAttribute('data-l'); drawDex(); }); });
+  $('vMe').addEventListener('click', me);
+  $('vDex').addEventListener('click', function () { setView('vDex'); dexView(''); });
+  $('vCo').addEventListener('click', function () { setView('vCo'); dexView('company'); });
+  $('vDetail').addEventListener('click', function () { setView('vDetail'); dexView(''); detail('idol-dating'); });
+  $('vEmpty').addEventListener('click', function () { setView('vEmpty'); dexView('', []); });
+
+  // 주소 끝: #me #dex #dex-company #detail(열애설) #detail-<사건 id> #empty. 뒤에 -still을 붙이면 멈춘 화면
+  if (h === 'dex') { setView('vDex'); dexView(''); }
+  else if (h === 'dex-company') { setView('vCo'); dexView('company'); }
+  else if (h === 'empty') { setView('vEmpty'); dexView('', []); }
+  else if (h.indexOf('detail') === 0) { setView('vDetail'); dexView(''); detail(h.slice(7) || 'idol-dating'); }
+  else me();
+  if (scrollTo) setTimeout(function () { $('pDex').scrollTop = +scrollTo[1]; }, 1500);   // 캡처 확인용: #dex-scroll1200-still
+})();
+</script>

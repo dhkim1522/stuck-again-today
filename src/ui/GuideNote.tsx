@@ -1,13 +1,22 @@
-// 처음 안내 한 줄. 알림 한 줄(소식)과 헷갈리지 않게 딱지 "처음"과 다른 바탕. 누르거나 7초 뒤에 닫힌다.
-// 모양은 임시다: 디자이너 시안이 오면 그대로 옮긴다.
+// 처음 안내 한 줄. 시안: docs/pixel/flow.src.html "안내"(#guide)
+// 폰 시트 윗가장자리 바로 위(폰이 열려 있으면 아래 탭 바로 위)에 뜨는 어두운 카드, 청록 테두리와 `처음` 딱지.
+// 알림 한 줄(위쪽, 크림색, "보기")과 자리·색·딱지가 모두 다르다. 누르거나 7초 뒤에 닫힌다(아래 줄이 줄어든다).
 
+import { useEffect, useState } from 'react';
 import type { GuideLine } from '../data/guide.ts';
 
-export function GuideNote({ line, onClose }: { line: GuideLine; onClose: () => void }) {
+export function GuideNote({ line, open, lift, onClose }: { line: GuideLine; open: boolean; lift: boolean; onClose: () => void }) {
+  // 아래에서 네 단계로 올라오도록, 그린 다음 장에 켠다
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setOn(true));
+    return () => cancelAnimationFrame(id);
+  }, [line.id]);
   return (
-    <button type="button" className="guide px6" onClick={onClose} aria-label={`안내: ${line.text} (누르면 닫혀요)`}>
-      <span className="tag px6 t9">처음</span>
-      <span className="t9 tx">{line.text}</span>
+    <button type="button" className={`guide px6${on ? ' on' : ''}${open ? ' over-tabs' : lift ? ' over-sleep' : ''}`} onClick={onClose} aria-live="polite">
+      <span className="gtag px6 t9">처음</span>
+      <span className="t9 gtxt">{line.text}</span>
+      <i className="gbar" />
     </button>
   );
 }

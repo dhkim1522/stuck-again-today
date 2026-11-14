@@ -587,7 +587,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
       {alert && <TopAlert item={alert} />}
-      {guideLine && !alert && <GuideNote line={guideLine} onClose={() => setGuideLine(null)} />}
+      {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
       {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
       {settle && (
         <SettleModal

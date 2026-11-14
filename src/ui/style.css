@@ -329,11 +329,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .bar .nm > .t9 { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; }
 .bar .ic { flex: none; }
 
-/* 처음 안내 한 줄 (임시 모양, 디자이너 시안을 기다림) */
-.guide { position: absolute; left: 16px; right: 16px; top: 16px; min-height: 64px; background: #2e6b58; color: var(--ink); display: flex; align-items: center; gap: 10px; padding: 8px 12px 10px; text-align: left; z-index: 4; box-sizing: border-box; animation: drop 250ms steps(5) both; }
-.guide .tag { background: var(--sun); color: #151228; }
-.guide .tx { flex: 1; min-width: 0; word-break: keep-all; }
-@media (prefers-reduced-motion: reduce) { .guide { animation: none; } }
+/* 처음 안내 한 줄 (시안 flow.src.html #guide): 폰 시트 윗가장자리 바로 위, 폰이 열려 있으면 아래 탭 바로 위 */
+.guide { position: absolute; left: 16px; right: 16px; bottom: 128px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(16px); opacity: 0; transition: transform 0.24s steps(4), opacity 0.24s steps(4); }
+.guide.over-tabs { bottom: 88px; }
+.guide.over-sleep { bottom: 192px; } /* 잠자기 버튼 위로 */
+.guide.on { transform: none; opacity: 1; }
+.guide .gtag { flex: none; background: #96d6d8; color: #151228; padding: 1px 8px 3px; }
+.guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; }
+.guide .gbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #58a8bd; transform-origin: left; }
+.guide.on .gbar { animation: gdrain 7s steps(28) forwards; }
+@keyframes gdrain { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .guide { transition: none; } .guide.on .gbar { animation: none; } }
 
 /* 시험용 도구 (TEST_TOOLS) */
 .testbtn { height: 40px; padding: 0 12px 2px; background: var(--hud); color: var(--sun); }
@@ -346,3 +352,4 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .test-panel .grid.four { grid-template-columns: repeat(4, 1fr); }
 .test-panel > .t9 { word-break: keep-all; }
 .test-panel .wide { grid-column: 1 / -1; }
+.chips-end { margin-left: auto; }

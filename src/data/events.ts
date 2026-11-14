@@ -90,6 +90,8 @@ export const EVENTS: EventTemplate[] = [
   // ───────────── 거시 ─────────────
   {
     id: 'strait-tension',
+
+    name: '해협 긴장',
     layer: 'macro',
     weight: 1,
     impact: { market: -0.025, sectors: { oil: 0.06, defense: 0.08, travel: -0.07, consumer: -0.02 } },
@@ -121,6 +123,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'rate-cut',
+
+    name: '금리 인하설',
     layer: 'macro',
     weight: 1,
     impact: { market: 0.02, sectors: { finance: -0.03, platform: 0.03, battery: 0.03, bio: 0.03 } },
@@ -143,6 +147,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'new-flu',
+
+    name: '정체불명 폐렴',
     layer: 'macro',
     weight: 0.6,
     impact: { market: -0.04, sectors: { bio: 0.05, travel: -0.1, ent: -0.05, consumer: 0.02, platform: 0.03 } },
@@ -165,6 +171,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'tariff',
+
+    name: '관세 폭탄',
     layer: 'macro',
     weight: 0.8,
     impact: { market: -0.03, sectors: { semi: -0.06, battery: -0.05, consumer: -0.02 } },
@@ -181,6 +189,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'fx-surge',
+
+    name: '환율 1,500원',
     layer: 'macro',
     weight: 0.8,
     impact: { market: -0.015, sectors: { semi: 0.03, battery: 0.03, defense: 0.02, travel: -0.06, consumer: -0.02 } },
@@ -197,6 +207,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'value-up',
+
+    name: '증시 부양책',
     layer: 'macro',
     weight: 0.7,
     impact: { market: 0.03, sectors: { finance: 0.04 } },
@@ -213,6 +225,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'global-crash',
+
+    name: '큰나라 폭락',
     layer: 'macro',
     weight: 0.4,
     impact: { market: -0.05, sectors: { semi: -0.03, platform: -0.03 } },
@@ -234,6 +248,8 @@ export const EVENTS: EventTemplate[] = [
   // ───────────── 산업 ─────────────
   {
     id: 'ai-model',
+
+    name: '말 잘하는 AI',
     layer: 'industry',
     weight: 1,
     impact: { sectors: { semi: 0.05, platform: 0.02 } },
@@ -249,6 +265,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ott-hit',
+
+    name: '드라마 세계 1위',
     layer: 'industry',
     weight: 1,
     impact: { sectors: { ent: 0.05, platform: 0.02 } },
@@ -260,6 +278,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'drug-fasttrack',
+
+    name: '신약 허가 단축',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { bio: 0.05 } },
@@ -273,6 +293,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'opec-cut',
+
+    name: '산유국 감산',
     layer: 'industry',
     weight: 1,
     impact: { sectors: { oil: 0.04, travel: -0.04 } },
@@ -284,6 +306,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ev-subsidy',
+
+    name: '전기차 보조금',
     layer: 'industry',
     weight: 1,
     impact: { sectors: { battery: 0.05 } },
@@ -297,6 +321,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'tourist-boom',
+
+    name: '관광객 역대 최다',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { travel: 0.04, ent: 0.02, consumer: 0.02 } },
@@ -309,6 +335,8 @@ export const EVENTS: EventTemplate[] = [
 
   {
     id: 'chip-glut',
+
+    name: '반도체 창고 가득',
     layer: 'industry',
     weight: 1,
     impact: { sectors: { semi: -0.05 } },
@@ -322,6 +350,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'game-regulation',
+
+    name: '게임 규제',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { platform: -0.05, ent: -0.02 } },
@@ -334,6 +364,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'air-incident',
+
+    name: '관제 마비',
     layer: 'industry',
     weight: 0.6,
     impact: { sectors: { travel: -0.05 } },
@@ -345,6 +377,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'windfall-tax',
+
+    name: '횡재세',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { finance: -0.05, oil: -0.02 } },
@@ -358,6 +392,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'cost-spike',
+
+    name: '밀가루값 급등',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { consumer: -0.04 } },
@@ -369,6 +405,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'rate-hike',
+
+    name: '금리 인상설',
     layer: 'macro',
     weight: 0.8,
     impact: { market: -0.025, sectors: { finance: 0.03, platform: -0.03, battery: -0.03, bio: -0.03 } },
@@ -382,6 +420,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'defense-export',
+
+    name: '전차 수출',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { defense: 0.06 } },
@@ -395,6 +435,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'kfood-boom',
+
+    name: '라면·김밥 품절',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { consumer: 0.05 } },
@@ -406,6 +448,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'trading-frenzy',
+
+    name: '거래 대금 폭발',
     layer: 'industry',
     weight: 0.7,
     impact: { sectors: { finance: 0.04 } },
@@ -421,6 +465,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'lithium-crash',
+
+    name: '리튬 반 토막',
     layer: 'industry',
     weight: 0.8,
     impact: { sectors: { battery: -0.05 } },
@@ -438,6 +484,8 @@ export const EVENTS: EventTemplate[] = [
   // ───────────── 개별 기업: 회사 일반 (꼬리표 없이 성격으로 고름) ─────────────
   {
     id: 'earnings',
+
+    name: '실적 발표',
     layer: 'company',
     cooldown: 55,
     group: 'earnings',
@@ -453,6 +501,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'earnings-shock',
+
+    name: '어닝 쇼크',
     layer: 'company',
     cooldown: 55,
     group: 'earnings',
@@ -466,6 +516,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'embezzle',
+
+    name: '경영진 횡령',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -481,6 +533,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'buyback',
+
+    name: '자사주 소각',
     layer: 'company',
     cooldown: 60,
     weight: 0.8,
@@ -494,6 +548,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'rights-offering',
+
+    name: '유상증자',
     layer: 'company',
     cooldown: 90,
     weight: 0.7,
@@ -511,6 +567,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'dividend-up',
+
+    name: '배당 두 배',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -524,6 +582,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'stock-split',
+
+    name: '액면 분할',
     layer: 'company',
     cooldown: 250,
     weight: 0.3,
@@ -538,6 +598,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'block-sale',
+
+    name: '대주주 매각',
     layer: 'company',
     cooldown: 90,
     weight: 0.6,
@@ -551,6 +613,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'delisting',
+
+    name: '상장폐지 위기',
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
@@ -573,6 +637,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'celeb-buy',
+
+    name: '큰손 매수설',
     layer: 'company',
     cooldown: 90,
     weight: 0.6,
@@ -588,6 +654,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ma-target',
+
+    name: '인수합병설',
     layer: 'company',
     cooldown: 120,
     weight: 0.7,
@@ -603,6 +671,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'political-theme',
+
+    name: '대선 테마주',
     layer: 'company',
     cooldown: 60,
     weight: 0.7,
@@ -618,6 +688,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'youtuber-pick',
+
+    name: '유튜버 추천주',
     layer: 'company',
     cooldown: 60,
     weight: 0.6,
@@ -632,6 +704,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'factory-fire',
+
+    name: '공장 화재',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -649,6 +723,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ceo-gaffe',
+
+    name: '새벽 SNS 막말',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -666,6 +742,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'patent-suit',
+
+    name: '특허 소송',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -688,6 +766,8 @@ export const EVENTS: EventTemplate[] = [
   // 반도체·AI
   {
     id: 'memory-supply',
+
+    name: 'AI 메모리 공급',
     layer: 'company',
     cooldown: 120,
     weight: 0.8,
@@ -703,6 +783,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ai-chip-launch',
+
+    name: '새 AI 칩',
     layer: 'company',
     cooldown: 120,
     weight: 0.7,
@@ -718,6 +800,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'chip-localize',
+
+    name: '소재 국산화',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -733,6 +817,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ai-assistant',
+
+    name: '수학 만점 AI',
     layer: 'company',
     cooldown: 120,
     weight: 0.6,
@@ -750,6 +836,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'robot-order',
+
+    name: '물류 로봇 수주',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -765,6 +853,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'quantum-demo',
+
+    name: '상온 양자 칩',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -782,6 +872,8 @@ export const EVENTS: EventTemplate[] = [
   // 방산
   {
     id: 'tank-export',
+
+    name: '전차 400대',
     layer: 'company',
     cooldown: 150,
     weight: 0.6,
@@ -797,6 +889,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'missile-test',
+
+    name: '요격 미사일',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -812,6 +906,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'warship-order',
+
+    name: '잠수함 수주',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -827,6 +923,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ammo-order',
+
+    name: '1조 원 탄약',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -840,6 +938,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'drone-deploy',
+
+    name: '국경의 드론',
     layer: 'company',
     cooldown: 100,
     weight: 0.5,
@@ -855,6 +955,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'space-launch',
+
+    name: '위성 발사',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -870,6 +972,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'peace-hotline',
+
+    name: '남북 핫라인',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -888,6 +992,8 @@ export const EVENTS: EventTemplate[] = [
   // 정유·에너지
   {
     id: 'crude-deal',
+
+    name: '원유 할인 계약',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -901,6 +1007,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'oil-discovery',
+
+    name: '동해 가스전',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -916,6 +1024,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'solar-record',
+
+    name: '태양전지 신기록',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -933,6 +1043,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'hydrogen-plan',
+
+    name: '수소 충전소',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -948,6 +1060,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'gas-price-up',
+
+    name: '가스 요금 인상',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -961,6 +1075,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'plastic-recycle',
+
+    name: '페트병 원료',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -976,6 +1092,8 @@ export const EVENTS: EventTemplate[] = [
   // 제약·바이오
   {
     id: 'clinical',
+
+    name: '췌장암 신약',
     layer: 'company',
     cooldown: 150,
     group: 'clinical',
@@ -993,6 +1111,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'drug-approval',
+
+    name: '비만약',
     layer: 'company',
     cooldown: 150,
     group: 'clinical',
@@ -1009,6 +1129,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'hairloss-trial',
+
+    name: '탈모약',
     layer: 'company',
     cooldown: 150,
     group: 'clinical',
@@ -1025,6 +1147,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'stemcell-approval',
+
+    name: '무릎 연골 주사',
     layer: 'company',
     cooldown: 150,
     group: 'clinical',
@@ -1041,6 +1165,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'gene-export',
+
+    name: '유전자 편집 수출',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -1056,6 +1182,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'epidemic-order',
+
+    name: '독감 긴급 계약',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -1073,6 +1201,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'cdmo-order',
+
+    name: '비만약 위탁 생산',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1086,6 +1216,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'generic-first',
+
+    name: '복제약 1호',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1101,6 +1233,8 @@ export const EVENTS: EventTemplate[] = [
   // 플랫폼
   {
     id: 'game-launch',
+
+    name: '용사왕국 2',
     layer: 'company',
     cooldown: 120,
     weight: 0.6,
@@ -1116,6 +1250,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ott-original',
+
+    name: '주식왕 드라마',
     layer: 'company',
     cooldown: 120,
     weight: 0.6,
@@ -1131,6 +1267,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'sns-challenge',
+
+    name: '물렸다 챌린지',
     layer: 'company',
     cooldown: 100,
     weight: 0.5,
@@ -1148,6 +1286,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'outage',
+
+    name: '데이터센터 먹통',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -1165,6 +1305,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'fee-hike',
+
+    name: '수수료 인상',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -1182,6 +1324,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'cloud-deal',
+
+    name: '정부 클라우드',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1195,6 +1339,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'virtual-concert',
+
+    name: '가상 아이돌',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1210,6 +1356,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'crypto-rally',
+
+    name: '비트코인 1억 5천',
     layer: 'company',
     cooldown: 60,
     weight: 0.5,
@@ -1228,6 +1376,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'crypto-hack',
+
+    name: '코인 지갑 해킹',
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
@@ -1243,6 +1393,8 @@ export const EVENTS: EventTemplate[] = [
   // 엔터
   {
     id: 'idol-debut',
+
+    name: '신인 걸그룹',
     layer: 'company',
     cooldown: 120,
     weight: 0.6,
@@ -1258,6 +1410,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'comeback',
+
+    name: '간판 그룹 컴백',
     layer: 'company',
     cooldown: 90,
     weight: 0.6,
@@ -1273,6 +1427,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'idol-dating',
+
+    name: '열애설',
     layer: 'company',
     cooldown: 60,
     weight: 0.7,
@@ -1288,6 +1444,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'contract-renewal',
+
+    name: '재계약 불투명',
     layer: 'company',
     cooldown: 200,
     weight: 0.4,
@@ -1303,6 +1461,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'world-tour',
+
+    name: '월드투어 매진',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1316,6 +1476,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'movie-hit',
+
+    name: '물린 자들',
     layer: 'company',
     cooldown: 100,
     weight: 0.5,
@@ -1331,6 +1493,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'webtoon-drama',
+
+    name: '웹툰 드라마화',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1344,6 +1508,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'audition-rigging',
+
+    name: '투표 조작 의혹',
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
@@ -1359,6 +1525,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'ad-award',
+
+    name: '라면 광고 대상',
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
@@ -1374,6 +1542,8 @@ export const EVENTS: EventTemplate[] = [
   // 항공·여행
   {
     id: 'new-route',
+
+    name: '몰디브 직항',
     layer: 'company',
     cooldown: 100,
     weight: 0.5,
@@ -1387,6 +1557,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'airline-merger',
+
+    name: '항공사 합병설',
     layer: 'company',
     cooldown: 250,
     weight: 0.3,
@@ -1402,6 +1574,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'group-tour',
+
+    name: '단체 관광 재개',
     layer: 'company',
     cooldown: 150,
     weight: 0.5,
@@ -1417,6 +1591,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'air-taxi-flight',
+
+    name: '하늘 택시',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1432,6 +1608,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'cruise-reopen',
+
+    name: '크루즈 재개',
     layer: 'company',
     cooldown: 150,
     weight: 0.3,
@@ -1447,6 +1625,8 @@ export const EVENTS: EventTemplate[] = [
   // 2차전지·자동차
   {
     id: 'ev-preorder',
+
+    name: '전기차 번개',
     layer: 'company',
     cooldown: 120,
     weight: 0.6,
@@ -1462,6 +1642,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'battery-supply',
+
+    name: '배터리 공급',
     layer: 'company',
     cooldown: 150,
     weight: 0.6,
@@ -1477,6 +1659,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'battery-fire',
+
+    name: '지하 주차장 화재',
     layer: 'company',
     cooldown: 200,
     weight: 0.4,
@@ -1495,6 +1679,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'solid-state-demo',
+
+    name: '꿈의 배터리',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1510,6 +1696,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'robotaxi',
+
+    name: '무인 택시',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1527,6 +1715,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'lithium-stake',
+
+    name: '리튬 광산',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1542,6 +1732,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'charger-mandate',
+
+    name: '충전기 의무화',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1559,6 +1751,8 @@ export const EVENTS: EventTemplate[] = [
   // 금융
   {
     id: 'mis-selling',
+
+    name: '원금 보장 상품',
     layer: 'company',
     cooldown: 200,
     weight: 0.4,
@@ -1576,6 +1770,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'netbank-users',
+
+    name: '가입자 2천만',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1589,6 +1785,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'data-leak',
+
+    name: '고객 정보 유출',
     layer: 'company',
     cooldown: 200,
     weight: 0.4,
@@ -1606,6 +1804,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'vc-ipo',
+
+    name: '투자사 상장',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1623,6 +1823,8 @@ export const EVENTS: EventTemplate[] = [
   // 식품·유통
   {
     id: 'ramen-viral',
+
+    name: '불지옥면',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -1640,6 +1842,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'chicken-overseas',
+
+    name: '줄 8시간 치킨',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1654,6 +1858,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'snack-craze',
+
+    name: '구름바 대란',
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
@@ -1671,6 +1877,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'makgeolli-boom',
+
+    name: '막리 열풍',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1684,6 +1892,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'kbeauty-star',
+
+    name: '팝스타 화장대',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1699,6 +1909,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'contamination',
+
+    name: '만두 이물질',
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
@@ -1716,6 +1928,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'retail-hit',
+
+    name: '반값 도시락',
     layer: 'company',
     cooldown: 120,
     weight: 0.4,
@@ -1729,6 +1943,8 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'health-food-fine',
+
+    name: '키 크는 음료',
     layer: 'company',
     cooldown: 150,
     weight: 0.3,

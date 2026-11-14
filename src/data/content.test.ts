@@ -122,3 +122,18 @@ describe('자산 단계와 갈림길', () => {
     for (let i = 1; i < MILESTONES.length; i++) expect(MILESTONES[i]!.at).toBeGreaterThan(MILESTONES[i - 1]!.at);
   });
 });
+
+describe('사건 도감 이름', () => {
+  it('모든 사건에 짧은 이름이 있고 겹치지 않는다', () => {
+    const names = EVENTS.map((e) => e.name);
+    for (const n of names) {
+      expect(n, '이름 없음').toBeTruthy();
+      expect([...n!].length, n).toBeLessThanOrEqual(10);
+      expect(n, '이름에 종목·사람 자리를 쓰지 않는다').not.toMatch(/[{}]/);
+    }
+    expect(new Set(names).size).toBe(names.length);
+  });
+  it('종목 이름이 들어가지 않는다', () => {
+    for (const e of EVENTS) for (const s of STOCKS) expect(e.name, e.id).not.toContain(s.name);
+  });
+});

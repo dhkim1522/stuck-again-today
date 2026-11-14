@@ -15,6 +15,9 @@ vi.stubGlobal('Notification', FakeNotification);
 const G = await import('./game.ts');
 const N = await import('./notify.ts');
 const { buy, sync } = await import('../engine/player.ts');
+const { NOTICES, fillNotice } = await import('../data/notices.ts');
+/** 글이 바뀌어도 시험이 깨지지 않게: 그 글의 {…} 앞부분 */
+const head = (text: string) => text.split('{')[0]!;
 
 describe('켜 둔 동안의 알림', () => {
   vi.useFakeTimers();
@@ -39,12 +42,12 @@ describe('켜 둔 동안의 알림', () => {
     N.notifyBetween(g, before, after, false);
     expect(sent.length).toBe(0); // 보고 있으면 안 보낸다
     N.notifyBetween(g, before, after, true);
-    expect(sent.some((s) => s.includes('20:00 결산'))).toBe(true);
+    expect(sent.some((s) => s.includes(head(NOTICES.settle)))).toBe(true);
     const n = sent.length;
     N.notifyBetween(g, before, after, true);
-    expect(sent.filter((s) => s.includes('20:00 결산')).length).toBe(1);
+    expect(sent.filter((s) => s.includes(head(NOTICES.settle))).length).toBe(1);
     expect(sent.length).toBeLessThanOrEqual(Math.max(n, 4));
-    for (const s of sent) expect(s.startsWith('[투스증권] ')).toBe(true);
+    for (const s of sent) expect(s.startsWith(NOTICES.prefix)).toBe(true);
   });
 
   it('밤에는 모았다가 아침에 하나로', () => {
@@ -56,9 +59,16 @@ describe('켜 둔 동안의 알림', () => {
     const before = sent.length;
     N.notifyBetween(h, { day: t.day, minute: 19 * 60 + 59 }, t, true);
     expect(sent.length).toBe(before);
-    expect(N.notifyState(h).quiet).toBeGreaterThan(0);
+    const quiet = N.notifyState(h).quiet;
+    expect(quiet).toBeGreaterThan(0);
     vi.setSystemTime(new Date(2026, 10, 18, 7, 30));
     N.notifyBetween(h, t, t, true);
-    expect(sent[sent.length - 1]).toContain('밤사이 소식');
+    expect(sent[sent.length - 1]).toBe(NOTICES.prefix + fillNotice(NOTICES.night, { count: quiet }));
+  });
+
+  it('알림 글의 {…}는 보낼 때 모두 채워진다', () => {
+    const values = { stock: '새싹바이오', tag: '소문', title: '제목', change: '+12.0%', pnl: '+1,000원', count: 3 };
+    const texts = [NOTICES.news, NOTICES.move, NOTICES.upper, NOTICES.lower, NOTICES.settle, NOTICES.payday, NOTICES.night];
+    for (const x of texts) expect(fillNotice(x, values)).not.toMatch(/[{}]/);
   });
 });

@@ -107,7 +107,8 @@ function keepWorld(day: number): void {
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
  * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
- * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길)
+ * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
+ * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?)
  * 예: #1410-open-hold-s12
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
@@ -158,6 +159,13 @@ function devGame(): Game {
   if (devFlags.includes('rich')) g.account.cash += 10_000_000;
   // -moved: 첫날 투룸으로 이사한 계좌 (투룸 장면 확인용)
   if (devFlags.includes('moved')) g.account.forks = [{ id: 'move-tworoom', day: g.account.startDay, pending: false, choice: 'yes' }];
+  // -car: 투룸은 이미 고르고 오천만 원을 더 가진 계좌 (두 번째 갈림길 "차를 살까?" 확인용)
+  if (devFlags.includes('car')) {
+    g.account.cash += 50_000_000;
+    g.account.forks = [{ id: 'move-tworoom', day: g.account.startDay, pending: false, choice: 'no', askAfter: Infinity }];
+  }
+  // -drive: 첫날 차를 산 계좌 (차 안 출퇴근 장면 확인용. 그림이 없으면 지하철 그대로)
+  if (devFlags.includes('drive')) g.account.forks = [{ id: 'buy-car', day: g.account.startDay, pending: false, choice: 'yes' }];
   // -d3: 처음 시작한 날보다 3거래일 뒤 (그사이 생활비·카드·결산은 정산된다)
   const later = Number(devFlags.find((f) => /^d\d+$/.test(f))?.slice(1) ?? 0);
   g.clock.game = { ...g.clock.game, day: g.clock.game.day + later };

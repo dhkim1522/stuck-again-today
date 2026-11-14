@@ -459,9 +459,16 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     if (moment && rule?.moment) markMoment(game, moment, t.day);
   }, [moment, rule, game, t.day]);
-  /** 투룸으로 이사했으면 집 장면은 이름 뒤에 Two를 붙인 판 (디자이너 약속, 그림이 있을 때만) */
-  const homeScene = (n: string) => (variants.home === 'tworoom' && PXScenes[`${n}Two`] ? `${n}Two` : n);
-  const sceneName = cond.place === 'home' ? homeScene(rule?.scene ?? 'homeNight') : (rule?.scene ?? 'homeNight');
+  /**
+   * 갈림길로 바뀐 판의 그림 (디자이너 약속, 그림이 있을 때만. 없으면 지금 장면 그대로):
+   * 투룸으로 이사했으면 집 장면은 이름 뒤에 Two, 차를 샀으면 출퇴근 장면은 이름 뒤에 Car를 붙인 판
+   */
+  const variantScene = (n: string, at: string) => {
+    const tail = at === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : at === 'commute' || at === 'commuteHome' ? (variants.commute === 'car' ? 'Car' : '') : '';
+    return tail && PXScenes[`${n}${tail}`] ? `${n}${tail}` : n;
+  };
+  const homeScene = (n: string) => variantScene(n, 'home');
+  const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
 

@@ -2,8 +2,9 @@
 // 닫아 둔 동안의 알림은 서버가 필요해 V3. 사용자가 켤 때만(처음 20:00 결산을 닫은 뒤 한 번 묻는다).
 // 보내는 것과 한도: ① 보유 종목의 소문·공식 발표(하루 2개) ② 보유 종목 ±10%·상한가·하한가(종목마다 하루 한 번)
 // ③ 20:00 결산 도착(하루 1개) ④ 월급날 아침(달 1개). 하루 합쳐 4개. 현실 23:00~07:00에는 보내지 않고 아침에 하나로 모은다.
-// 글은 "[투스증권] …" 한 줄 (기획자가 글 목록을 주면 바꾼다).
+// 글은 src/data/notices.ts.
 
+import { fillNotice, NOTICES } from '../data/notices.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
@@ -62,7 +63,7 @@ function localDate(d = new Date()): string {
 
 function send(g: Game, body: string): void {
   try {
-    new Notification('오늘도 물렸다', { body: `[투스증권] ${body}`, icon: './icon-192.png', tag: body });
+    new Notification(NOTICES.title, { body: `${NOTICES.prefix}${body}`, icon: './icon-192.png', tag: body });
   } catch {
     // 막힌 곳(미리보기 틀 등)이면 조용히 넘어간다
   }
@@ -79,7 +80,7 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
   const night = hour >= 23 || hour < 7;
   // 밤이 지나면 모아 둔 것을 하나로
   if (!night && s.quiet > 0 && hidden && s.sent < LIMITS.day) {
-    send(g, `밤사이 소식 ${s.quiet}개가 있어요.`);
+    send(g, fillNotice(NOTICES.night, { count: s.quiet }));
     s.quiet = 0;
   }
   if (!hidden) return;
@@ -87,7 +88,7 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
   const held = g.account.holdings;
   for (const e of newsBetween(from, to)) {
     if (e.item.stock && held[e.item.stock] && (e.item.tag === '소문' || e.item.tag === '공식 발표')) {
-      msgs.push({ kind: 'news', body: `보유한 ${stockOf(e.item.stock).name} ${e.item.tag}: ${e.item.title}` });
+      msgs.push({ kind: 'news', body: fillNotice(NOTICES.news, { stock: stockOf(e.item.stock).name, tag: e.item.tag, title: e.item.title }) });
     }
   }
   if (isMarketOpen(to.minute)) {
@@ -95,17 +96,18 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
       if (s.moved.includes(id)) continue;
       const q = quote(id, to);
       if (q.limit || Math.abs(q.change) >= 0.1) {
-        msgs.push({ kind: 'move', key: id, body: `보유한 ${q.stock.name} ${q.limit === 'upper' ? '상한가' : q.limit === 'lower' ? '하한가' : pct(q.change)}` });
+        const text = q.limit === 'upper' ? NOTICES.upper : q.limit === 'lower' ? NOTICES.lower : NOTICES.move;
+        msgs.push({ kind: 'move', key: id, body: fillNotice(text, { stock: q.stock.name, change: pct(q.change) }) });
       }
     }
   }
   if (from.day === to.day && from.minute < 20 * 60 && to.minute >= 20 * 60 && !s.settle) {
     const rec = g.account.days.find((d) => d.day === to.day);
-    if (rec) msgs.push({ kind: 'settle', body: `20:00 결산이 도착했어요. 오늘 ${rec.pnl >= 0 ? '+' : '-'}${won(Math.abs(rec.pnl))}원` });
+    if (rec) msgs.push({ kind: 'settle', body: fillNotice(NOTICES.settle, { pnl: `${rec.pnl >= 0 ? '+' : '-'}${won(Math.abs(rec.pnl))}원` }) });
   }
   const month = world.calendar.dateOf(to.day).slice(0, 7);
   if (s.payday !== month && g.account.ledger.some((e) => e.kind === 'salary' && e.day === to.day)) {
-    msgs.push({ kind: 'payday', body: '월급이 들어왔어요.' });
+    msgs.push({ kind: 'payday', body: NOTICES.payday });
   }
   for (const m of msgs) {
     if (m.kind === 'news' && s.news >= LIMITS.news) continue;

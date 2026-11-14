@@ -35,6 +35,35 @@ function House() {
   return <canvas ref={ref} className="pic px6" width={32} height={32} aria-hidden="true" />;
 }
 
+/** 작은 그림: 앞에서 본 작은 차 (출퇴근이 바뀌는 갈림길). 디자이너 그림이 오면 바꾼다 */
+function Car() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const g = ref.current!.getContext('2d')!;
+    const P = (x: number, y: number, w: number, h: number, c: string) => {
+      g.fillStyle = c;
+      g.fillRect(x, y, w, h);
+    };
+    P(0, 0, 32, 32, '#2a2550');
+    P(3, 26, 26, 1, '#4a8d5e'); // 땅
+    P(9, 9, 14, 1, '#b02f45');
+    P(8, 10, 16, 7, '#e04855'); // 지붕과 앞유리 테
+    P(10, 11, 12, 5, '#9fd3e6'); // 앞유리
+    P(11, 12, 3, 1, '#ece5d6'); // 유리 빛
+    P(5, 17, 22, 7, '#e04855'); // 몸통
+    P(5, 22, 22, 2, '#b02f45');
+    P(6, 18, 4, 3, '#fcd58e');
+    P(22, 18, 4, 3, '#fcd58e'); // 전조등
+    P(12, 19, 8, 2, '#84407a'); // 그릴
+    P(13, 22, 6, 1, '#ece5d6'); // 번호판
+    P(6, 24, 4, 2, '#1a1530');
+    P(22, 24, 4, 2, '#1a1530'); // 바퀴
+    P(3, 15, 2, 2, '#e04855');
+    P(27, 15, 2, 2, '#e04855'); // 거울
+  }, []);
+  return <canvas ref={ref} className="pic px6" width={32} height={32} aria-hidden="true" />;
+}
+
 function Line({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -59,7 +88,7 @@ export function ForkCard({ game, t, fork, onClose, onYes }: { game: Game; t: Gam
       <div className="scrim" />
       <div className="modal card-modal fork-modal px10" role="dialog" aria-label={`갈림길: ${m.title}`}>
         <div className="top">
-          {y.scene?.home && <House />}
+          {y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null}
           <div className="meta col">
             <span className="tag px6 t9">갈림길</span>
             <span className="t9 sub">자산 {m.name} 돌파</span>

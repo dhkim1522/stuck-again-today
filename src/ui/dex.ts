@@ -42,6 +42,13 @@ export function recordDex(g: Game, e: NewsEntry): void {
   if (changed) save(g);
 }
 
+/** 도감 칸의 사건 이름: events.ts의 name, 없으면 첫 단계 제목({stock}·{person} 자리는 ○○) */
+export function dexName(id: string): string {
+  const e = EVENTS.find((x) => x.id === id);
+  if (!e) return id;
+  return e.name ?? (e.stages[e.start]?.title ?? id).replace(/\{(stock|person)\}/g, '○○');
+}
+
 /** 진행: 전체와 층별 "108 중 23" */
 export function dexProgress(g: Game): { seen: number; total: number; byLayer: Record<EventLayer, { seen: number; total: number }> } {
   const dex = dexOf(g);

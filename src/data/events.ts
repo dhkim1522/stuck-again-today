@@ -34,6 +34,9 @@
 // - sectors: 업종 / characters: 성격
 // - tags: 종목의 주력 사업 꼬리표(stocks.ts의 tags) 중 하나라도 있으면. 꼬리표를 쓰면 sectors도 함께 적는다
 //
+// ── 도감 이름 (name) ──
+// 사건 도감 칸에 보이는 짧은 이름(예: '췌장암 신약'). 비우면 첫 단계 제목이 보인다.
+//
 // ── 빈도 ──
 // 층별 빈도는 EVENT_RATES. weight는 같은 층 안에서 뽑힐 비율.
 
@@ -57,6 +60,8 @@ export interface EventStage {
 
 export interface EventTemplate {
   id: string;
+  /** 사건 도감에 보이는 짧은 이름. 없으면 첫 단계 제목 */
+  name?: string;
   layer: EventLayer;
   weight: number;
   /** 다시 일어나기까지 쉬는 거래일 수. 개별 기업은 같은 종목 기준(기본 20), 업종은 30, 시장 전체는 60. group이 같으면 함께 쉰다 */

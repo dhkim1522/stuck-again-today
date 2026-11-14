@@ -32,6 +32,15 @@ describe('사건 도감', () => {
       expect(new Set(D.dexOf(g)[ended.item.template]!.endings).size).toBe(D.dexOf(g)[ended.item.template]!.endings.length);
     }
   });
+
+  it('도감 칸의 이름: events.ts의 name, 없으면 첫 단계 제목(종목·사람 자리는 ○○)', () => {
+    for (const e of EVENTS) {
+      const n = D.dexName(e.id);
+      expect(n.length).toBeGreaterThan(0);
+      expect(n).not.toMatch(/[{}]/);
+      if (e.name) expect(n).toBe(e.name);
+    }
+  });
 });
 
 describe('특별 장면의 때', () => {

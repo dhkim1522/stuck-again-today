@@ -1,0 +1,39 @@
+// 켜 둔 동안의 알림 글 (V2-2, 기획서 7장 "알림"). 보내는 때와 한도는 src/ui/notify.ts.
+// 글의 규칙은 CONTENT_RULES.md.
+//
+// - title: 알림 맨 위 굵은 줄
+// - prefix: 모든 알림 글 앞에 붙는 말
+// - 나머지는 알림 한 줄. {…}는 보낼 때 바뀐다
+//   - {stock}: 보유 종목 이름 / {tag}: 소식 딱지('소문', '공식 발표') / {title}: 소식 제목
+//   - {change}: 등락률(예: +12.3%) / {pnl}: 오늘 손익(예: +12,000원, -3,000원) / {count}: 밤사이 못 보낸 알림 수
+// - ask: 처음 20:00 결산을 닫은 뒤 한 번 묻는 카드(제목, 본문, 두 버튼)
+
+export const NOTICES = {
+  title: '오늘도 물렸다',
+  prefix: '[투스증권] ',
+  /** 보유 종목의 소문·공식 발표 */
+  news: '보유한 {stock} {tag}: {title}',
+  /** 보유 종목이 ±10% 넘게 움직였을 때 */
+  move: '보유한 {stock} {change}',
+  /** 보유 종목이 상한가 */
+  upper: '보유한 {stock} 상한가',
+  /** 보유 종목이 하한가 */
+  lower: '보유한 {stock} 하한가',
+  /** 20:00 결산 */
+  settle: '20:00 결산이 도착했어요. 오늘 {pnl}',
+  /** 월급날 아침 */
+  payday: '월급이 들어왔어요.',
+  /** 밤(23:00~07:00)에 모아 둔 것을 아침에 하나로 */
+  night: '밤사이 소식 {count}개가 있어요.',
+  ask: {
+    title: '알림 받을까요?',
+    body: '게임을 켜 둔 채 다른 창을 보고 있을 때, 가진 종목의 소식과 20시 결산을 알려 드려요. 하루 네 개까지, 밤 11시부터 아침 7시까지는 보내지 않아요.',
+    yes: '받을래요',
+    no: '안 받을래요',
+  },
+};
+
+/** 글 속 {열쇠}를 값으로 바꾼다 */
+export function fillNotice(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));
+}

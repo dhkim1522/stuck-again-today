@@ -30,6 +30,9 @@
     '#c97a2c', '#f0a03c', '#ffc06a', '#f9d9c0', '#f4c49c', '#e8b796', '#d89a78', '#b9785c',
   ];
 
+  // 투룸의 벽지 색(옅은 쑥색)을 더한 팔레트
+  const PAL2 = PAL.concat(['#c3d0c4', '#b6c5b8', '#a2b2a6', '#8a9a90', '#6c7c78']);
+
   // ───────── 창밖 (아침) ─────────
   function windowView(S, t, gx, gy, gw, gh) {
     S.clip(gx, gy, gw, gh);
@@ -190,12 +193,32 @@
     const lights = [];
 
     // 벽
-    S.rect(0, 0, W, 300, '#d9cdbc');
-    for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, '#d0c3b0');
+    // o.room === 'two'면 이사한 투룸(wakeMorningTwo, 2026-11-14). 바뀌는 것은 scene-home-night.js의 투룸 판과 같다
+    const two = !!(o && o.room === 'two');
+    S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
+    for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
     for (let y = 0; y < 44; y += 2) S.mul(0, y, W, 2, 0.78 + (y / 44) * 0.22);
+    if (two) { S.rect(0, 0, W, 6, '#ece5d6'); S.hline(0, 6, W, '#948a94'); S.hline(0, 7, W, '#aebcb0'); }
     // 걸레받이와 바닥
-    S.rect(0, 290, W, 10, '#80573f');
-    S.hline(0, 290, W, '#a37657');
+    S.rect(0, 290, W, 10, two ? '#cfc8ba' : '#80573f');
+    S.hline(0, 290, W, two ? '#ece5d6' : '#a37657');
+    if (two) { // 옆방으로 난 문: 아침 해가 든 빈 방, 건너편 벽에 창 하나, 바닥에 상자 하나
+      const dx = 169, dy = 166, dw = W - dx, dh = 290 - dy;
+      S.rect(dx, dy, dw, dh, '#94a69c');
+      S.rect(dx, 238, dw, 52, '#8f6a48'); S.hline(dx, 238, dw, '#73553c');
+      S.rect(175, 175, 17, 30, '#ece5d6');
+      S.L = 0;
+      S.vgrad(176, 176, 15, 28, [[0, '#3f78e0'], [0.6, '#62a2ff'], [1, '#96d6d8']]);
+      S.rect(178, 181, 6, 3, '#fffbe6'); S.rect(180, 179, 3, 2, '#fffbe6');
+      S.rect(177, 197, 5, 7, '#7d74bd'); S.rect(184, 194, 6, 10, '#6258a0');
+      S.L = 1;
+      S.vline(183, 176, 28, '#ece5d6'); S.hline(176, 189, 15, '#ece5d6');
+      S.A = 0.5; S.poly([[170, 208], [184, 208], [179, 238], [169, 238]], '#ece5d6'); S.A = 1;
+      S.rect(185, 225, 10, 13, '#b98a58'); S.hline(185, 225, 10, '#dcb080'); S.vline(190, 225, 5, '#ece5d6'); S.hline(185, 230, 10, '#8a6440');
+      S.vline(182, dy, 5, '#544b5c'); S.rect(181, dy + 5, 3, 3, '#73687a');
+      S.rect(dx - 3, dy - 4, dw + 3, 4, '#ece5d6'); S.rect(dx - 3, dy - 4, 3, dh + 4, '#ece5d6');
+      S.vline(dx - 1, dy, dh, '#948a94'); S.hline(dx - 1, dy - 1, dw + 1, '#948a94');
+    }
     S.rect(0, 300, W, H - 300, '#a67649');
     for (let r = 0; r < 12; r++) {
       const y = 300 + r * 11;
@@ -305,31 +328,35 @@
     S.px(9, 71, '#fffbe6'); S.px(20, 71, '#fffbe6');
     for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) S.px(7 + c * 3, 78 + r * 3, c === 0 ? '#e04855' : '#948a94');
     S.frame(15, 86, 5, 5, '#e04855');
-    S.rect(6, 104, 18, 15, '#5c3929');
-    S.rect(8, 106, 14, 11, '#58a8bd');
-    S.poly([[8, 117], [8, 113], [13, 109], [17, 113], [22, 110], [22, 117]], '#4a8d5e');
-    S.rect(17, 107, 2, 2, '#fdf0b8');
+    if (!two) {
+      S.rect(6, 104, 18, 15, '#5c3929');
+      S.rect(8, 106, 14, 11, '#58a8bd');
+      S.poly([[8, 117], [8, 113], [13, 109], [17, 113], [22, 110], [22, 117]], '#4a8d5e');
+      S.rect(17, 107, 2, 2, '#fdf0b8');
+    }
 
     // 왼쪽 벽 아래: 고리에 건 사원증
-    S.rect(13, 132, 3, 2, woodDk);
-    S.line(14, 134, 10, 150, '#3f78e0'); S.line(15, 134, 18, 150, '#3f78e0');
-    S.line(10, 150, 14, 156, '#3f78e0'); S.line(18, 150, 14, 156, '#3f78e0');
-    S.mul(11, 158, 9, 12, 0.82);
-    S.rect(10, 156, 9, 12, '#ece5d6');
-    S.rect(10, 156, 9, 3, '#3f78e0');
-    S.rect(12, 160, 5, 4, '#e8b796'); S.hline(12, 160, 5, '#2a2233');
-    S.hline(11, 166, 7, '#948a94');
+    const bd = two ? 24 : 0;
+    S.rect(13, 132 + bd, 3, 2, woodDk);
+    S.line(14, 134 + bd, 10, 150 + bd, '#3f78e0'); S.line(15, 134 + bd, 18, 150 + bd, '#3f78e0');
+    S.line(10, 150 + bd, 14, 156 + bd, '#3f78e0'); S.line(18, 150 + bd, 14, 156 + bd, '#3f78e0');
+    S.mul(11, 158 + bd, 9, 12, 0.82);
+    S.rect(10, 156 + bd, 9, 12, '#ece5d6');
+    S.rect(10, 156 + bd, 9, 3, '#3f78e0');
+    S.rect(12, 160 + bd, 5, 4, '#e8b796'); S.hline(12, 160 + bd, 5, '#2a2233');
+    S.hline(11, 166 + bd, 7, '#948a94');
     // 오른쪽 벽 아래: 옷걸이에 건 정장과 넥타이
-    S.px(183, 170, '#b5aba9'); S.px(182, 169, '#b5aba9'); S.px(184, 169, '#b5aba9'); S.vline(183, 171, 2, '#b5aba9');
-    S.line(183, 173, 171, 179, '#b5aba9'); S.line(183, 173, 195, 179, '#b5aba9');
-    S.mul(172, 181, 23, 44, 0.84);
-    S.poly([[170, 179], [183, 174], [196, 179], [196, 222], [170, 222]], '#2d3558');
-    S.vline(170, 180, 42, '#4a5480');
-    S.poly([[179, 176], [183, 190], [187, 176]], '#ece5d6');
-    S.poly([[182, 180], [185, 180], [186, 200], [183, 204], [181, 200]], '#e04855');
-    S.line(178, 177, 182, 196, '#1c2140'); S.line(188, 177, 185, 196, '#1c2140');
-    S.px(183, 208, '#1c2140'); S.px(183, 214, '#1c2140');
-    S.hline(172, 205, 5, '#1c2140');
+    { const X = two ? -169 : 0, Y = two ? -72 : 0;
+      S.px(183 + X, 170 + Y, '#b5aba9'); S.px(182 + X, 169 + Y, '#b5aba9'); S.px(184 + X, 169 + Y, '#b5aba9'); S.vline(183 + X, 171 + Y, 2, '#b5aba9');
+      S.line(183 + X, 173 + Y, 171 + X, 179 + Y, '#b5aba9'); S.line(183 + X, 173 + Y, 195 + X, 179 + Y, '#b5aba9');
+      S.mul(172 + X, 181 + Y, 23, 44, 0.84);
+      S.poly([[170 + X, 179 + Y], [183 + X, 174 + Y], [196 + X, 179 + Y], [196 + X, 222 + Y], [170 + X, 222 + Y]], '#2d3558');
+      S.vline(170 + X, 180 + Y, 42, '#4a5480');
+      S.poly([[179 + X, 176 + Y], [183 + X, 190 + Y], [187 + X, 176 + Y]], '#ece5d6');
+      S.poly([[182 + X, 180 + Y], [185 + X, 180 + Y], [186 + X, 200 + Y], [183 + X, 204 + Y], [181 + X, 200 + Y]], '#e04855');
+      S.line(178 + X, 177 + Y, 182 + X, 196 + Y, '#1c2140'); S.line(188 + X, 177 + Y, 185 + X, 196 + Y, '#1c2140');
+      S.px(183 + X, 208 + Y, '#1c2140'); S.px(183 + X, 214 + Y, '#1c2140');
+      S.hline(172 + X, 205 + Y, 5, '#1c2140'); }
     // 오른쪽 벽: 시계, 선반
     S.mul(173, 69, 19, 19, 0.82);
     S.disc(182, 77, 9, '#544b5c');
@@ -636,9 +663,10 @@
     lights.push({ x: 90, y: 300, r: 90, c: [0.22, 0.15, 0.02] });
     lights.push({ x: 97, y: 130, r: 130, c: [0.2, 0.16, 0.06] });
 
-    return { ambient: [0.84, 0.82, 0.86], lights, palette: PAL, dither: 5 };
+    return { ambient: [0.84, 0.82, 0.86], lights, palette: two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.wakeMorning = { w: W, h: H, draw, palette: PAL };
+  root.PXScenes.wakeMorningTwo = { w: W, h: H, draw: (S, t, o) => draw(S, t, Object.assign({ room: 'two' }, o)), palette: PAL2 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

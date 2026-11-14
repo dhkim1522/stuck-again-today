@@ -260,6 +260,19 @@ export const DAILY_LINES: DailyLineRule[] = [
     lines: ['우산 살 돈으로 물을 탔다.', '비도 오고 계좌도 젖었다.'],
   },
   {
+    id: 'minus-cash',
+    note: '현금이 0원 아래로 내려갔다 (마이너스 통장)',
+    priority: 62,
+    chance: 0.7,
+    when: { flags: ['minusCash'] },
+    lines: [
+      '통장에 빨간불이 켜졌다. 신호등이길.',
+      '마이너스 통장이 생겼다. 플러스는 없나.',
+      '빚도 자산이라던데. 누가 그랬더라.',
+      '현금이 영하로 내려갔다. 겨울이 왔다.',
+    ],
+  },
+  {
     id: 'all-in',
     note: '현금이 거의 없다',
     priority: 46,

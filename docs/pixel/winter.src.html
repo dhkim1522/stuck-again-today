@@ -1,0 +1,89 @@
+<title>오늘도 물렸다 겨울 장면</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONTS__*/
+/* 계절·날씨 장면 모음: 장면 하나를 크게 보여 주고 아래 버튼으로 바꾼다. 어두운 한 가지 모습만 쓴다(게임 화면과 같은 색). */
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --ink: #ece5d6; --sub: #9d97d6; --sun: #fcd58e; --hud: rgba(13, 11, 26, 0.8);
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  padding-block: 16px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: none;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 24px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+h1 { margin: 0; font-weight: normal; text-wrap: balance; }
+main { width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 16px; }
+#stage { position: relative; width: 100%; aspect-ratio: 195 / 422; background: var(--sheet); }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.clock { position: absolute; left: 16px; top: 16px; background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+#pick { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--sub); border: 0; background: var(--card); min-height: 44px; padding: 4px 14px 6px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
+</style>
+<main>
+  <h1 class="t14">겨울 장면</h1>
+  <p class="t9 sub" style="margin:0">눈 오는 날과 겨울 옷입니다. 아래 버튼으로 장면을 바꿔 보세요. 같은 거리, 같은 전철, 같은 창가에 날씨와 옷만 달라집니다.</p>
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" role="img" aria-label=""></canvas>
+    <div class="clock"><span class="t14" id="ck"></span><span class="t9 sub" id="pl"></span></div>
+  </div>
+  <div id="pick" role="group" aria-label="장면 고르기"></div>
+  <p class="t9" id="desc" style="margin:0"></p>
+  <h2 class="t11">제가 정한 것</h2>
+  <ul class="t9 sub">
+    <li>겨울 옷은 무릎까지 오는 흰 롱패딩과 초록 목도리로 했습니다. 주인공 표시는 빨간 헤드폰 하나뿐이라 옷 색이 바뀌어도 알아볼 수 있습니다.</li>
+    <li>눈 오는 밤에는 우산 대신 폰을 봅니다. 크게 물린 날은 서 있는 동안 머리와 어깨에 눈이 쌓입니다.</li>
+    <li>편의점 앞에 누가 만들어 두고 간 눈사람, 문 옆의 눈삽, 김이 오르는 맨홀을 더했습니다. 길은 눈밭이고 바퀴 자국만 젖어 불빛이 비칩니다.</li>
+    <li>눈이 없는 겨울날은 옷만 바뀝니다(입김이 나옵니다). 회사 안에서는 옷을 그대로 두고 창밖만 바꿨습니다.</li>
+    <li>12월에서 2월 사이에 겨울 옷이 나오고, 날씨가 눈인 날에 눈 장면이 나오도록 장면 목록에 이어 두었습니다.</li>
+  </ul>
+</main>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var LIST = [
+    { id: 'snow', scene: 'nightSnow', name: '눈 오는 퇴근길', ck: '18:40', pl: '12월 18일 금 · 퇴근길', desc: '눈 오는 밤 편의점 앞. 흰 롱패딩에 초록 목도리를 두른 주인공이 봉지를 들고 폰을 본다. 지붕과 택시 위에 눈이 쌓였고 가게 앞에 눈사람이 서 있다.' },
+    { id: 'snow-bad', scene: 'nightSnowBad', name: '눈 오는 날, 크게 물림', ck: '18:40', pl: '12월 18일 금 · 퇴근길', desc: '같은 거리. 주인공이 고개를 떨군 채 폰만 보고, 머리와 어깨와 가방에 눈이 쌓였다. 전광판에는 파란 숫자만 흐른다.' },
+    { id: 'winter', scene: 'nightWinter', name: '눈 없는 겨울 저녁', ck: '18:20', pl: '1월 8일 금 · 퇴근길', desc: '맑은 겨울 저녁. 거리는 그대로이고 주인공의 옷만 겨울 옷이다. 숨을 쉴 때마다 입김이 나온다.' },
+    { id: 'subway', scene: 'morningSubwaySnow', name: '눈 오는 출근길', ck: '07:48', pl: '12월 18일 금 · 출근길', desc: '눈 오는 아침 철교 위의 전철. 하늘이 흐리고 지붕에 눈이 얹혔다. 창 안의 주인공은 겨울 옷을 입었다.' },
+    { id: 'office', scene: 'dayOfficeSnow', name: '눈 오는 회사', ck: '13:20', pl: '12월 18일 금 · 회사', desc: '회사 창가 자리. 창밖 하늘이 흐리고 건너편 옥상과 난간에 눈이 얹혔다. 눈이 천천히 내린다.' },
+    { id: 'office-dusk', scene: 'duskOfficeSnow', name: '눈 오는 회사 노을', ck: '17:10', pl: '12월 18일 금 · 회사', desc: '노을 질 무렵의 회사 창가. 흐린 보랏빛 하늘에 눈이 내린다.' }
+  ];
+  var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
+  var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');
+  var hash = location.hash.replace('#', ''), still = /-still$/.test(hash);
+  hash = hash.replace(/-still$/, '');
+  function set(L) {
+    cur = L;
+    document.getElementById('ck').textContent = L.ck; document.getElementById('pl').textContent = L.pl;
+    document.getElementById('desc').textContent = L.desc; cv.setAttribute('aria-label', L.desc);
+    Array.prototype.forEach.call(pick.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === L.id)); });
+    paint(performance.now());
+  }
+  function paint(ms) { img.data.set(S.render(PXScenes[cur.scene].draw(S, (still ? 3000 : ms) / 1000))); ctx.putImageData(img, 0, 0); }
+  LIST.forEach(function (L) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.textContent = L.name; b.dataset.id = L.id;
+    b.addEventListener('click', function () { set(L); });
+    pick.appendChild(b);
+  });
+  set(LIST.filter(function (L) { return L.id === hash; })[0] || LIST[0]);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var step = slow ? 1000 : 83, last = -1e9;   // 1초에 12장
+  function loop(ms) { if (ms - last >= step) { last = ms; paint(ms); } requestAnimationFrame(loop); }
+  if (!still) requestAnimationFrame(loop);
+})();
+</script>

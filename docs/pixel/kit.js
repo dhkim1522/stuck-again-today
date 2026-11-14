@@ -282,6 +282,23 @@
     g: '#5b6a8e', G: '#8494b8', b: '#3d4868',
     p: '#262444', P: '#a8dcf8', c: '#fbf7ea', C: '#b47c48', v: '#3a2630',
   };
+  // 겨울 옷 (2026-11-14): 무릎까지 오는 흰 롱패딩과 초록 목도리 u·U. 주인공을 알아보는 표시는 빨간 헤드폰 하나다.
+  // 여름 옷본(HERO)에서 겉옷 자락을 늘이고 목도리를 두른다. 손에 든 것(P·p, c·C·v)의 자리는 그대로.
+  const HERO_WINTER = HERO.map((row, i) => {
+    const put = (r, x, s) => r.slice(0, x) + s + r.slice(x + s.length);
+    if (i === 13) return put(row, 9, 'uuuU');
+    if (i === 14) return put(row, 8, 'uuuuUUUUuuu');
+    if (i === 15) return put(row, 8, 'uuuUUUUuuuu');
+    if (i >= 16 && i <= 22) return put(row, 13, 'uUu');
+    if (i === 23) return put(row, 13, 'uqu');
+    if (i === 40) return '.......qoooooooooooo......';
+    if (i === 41 || i === 47 || i === 53) return '.......qqqqqqqqqqqqq......';
+    if (i >= 42 && i <= 54) return '.......qooooooooooOo......';
+    if (i === 55) return '.......QQqqqqqqqqqqQ......';
+    return row;
+  });
+  const HEROMAP_WINTER = Object.assign({}, HEROMAP, { o: '#e6e2da', O: '#fbf9f2', q: '#b4b0c2', Q: '#8a879e', u: '#2f7a5c', U: '#58a880' });
+
   // 색 지도를 한꺼번에 물들인다 (밤 장면의 인물 등). drop = 지울 글자들
   function tintMap(map, tint, drop) {
     const out = {};
@@ -293,5 +310,5 @@
     return out;
   }
 
-  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, tintMap };
+  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, tintMap };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

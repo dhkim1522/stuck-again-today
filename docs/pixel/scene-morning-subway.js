@@ -194,8 +194,9 @@
     // 왼쪽 창: 서서 폰을 보는 주인공
     S.clip(WINS[0][0], WT, WINS[0][1], WB - WT);
     const hx = 30 + sway, hy = FY - 69;
-    S.sprite(hx, hy + 15, K.HERO.slice(15), K.HEROMAP);
-    S.sprite(hx, hy + (Math.sin(t * 1.4) > 0.3 ? 1 : 0), K.HERO.slice(0, 15), K.HEROMAP);
+    const HR = winter ? K.HERO_WINTER : K.HERO, HM = winter ? K.HEROMAP_WINTER : K.HEROMAP;
+    S.sprite(hx, hy + 15, HR.slice(15), HM);
+    S.sprite(hx, hy + (Math.sin(t * 1.4) > 0.3 ? 1 : 0), HR.slice(0, 15), HM);
     S.px(hx + 9, hy + 2, '#fff0c8'); S.px(hx + 8, hy + 3, '#fff0c8'); S.px(hx + 8, hy + 16, '#fcd088');                            // 해를 받은 가장자리
     if ((t % 4.2) < 0.15) S.px(hx + 21, hy + 8, '#d89a78');
     if (Math.floor(t * 1.2) % 3 === 0) S.px(hx + 21, hy + 24, '#f4c49c');
@@ -284,16 +285,46 @@
     }
   }
 
-  function draw(S, t) {
+  // 겨울 (2026-11-14): morningSubwayWinter는 겨울 옷만, morningSubwaySnow는 눈도 내린다(지붕에 눈이 얹히고 하늘이 흐리다)
+  let winter = false, snow = false;
+  function snowRoof(S) {
+    for (let x = 0; x < W; x++) {
+      const hgt = 2 + (hash2(x * 3, 5) < 0.3 ? 1 : 0) - (hash2(x * 7, 9) < 0.2 ? 1 : 0);
+      for (let j = 1; j <= hgt; j++) S.px(x, 124 - j, j === hgt ? '#ffffff' : '#dfe6f4');
+    }
+    for (const [ax, aw] of [[6, 52], [126, 60]]) for (let x = ax; x < ax + aw; x++) { S.px(x, 112, '#ffffff'); if (hash2(x, 21) < 0.6) S.px(x, 111, '#f2f6fc'); }
+  }
+  function postSnow(out, w, h) {
+    // 흐린 눈 하늘: 차체 위쪽의 하늘빛을 조금 가라앉힌다
+    for (let y = 0; y < h; y++) { const k = y < 100 ? 0.62 : y > WL ? 0.4 : 0.1; for (let x = 0; x < w; x++) { const di = (y * w + x) * 4; out[di] += (160 - out[di]) * k; out[di + 1] += (168 - out[di + 1]) * k; out[di + 2] += (192 - out[di + 2]) * k; } }
+    post(out, w, h);
+    for (let i = 0; i < 240; i++) {
+      const near = i % 4 === 0, sp = near ? 34 + hash(i * 3 + 2) * 16 : 15 + hash(i * 3 + 2) * 10;
+      const y = (hash(i * 23 + 7) * (h + 20) + T * sp) % (h + 20) - 10;
+      const span = w + 60, x = (((hash(i * 17 + 3) * span - T * (near ? 46 : 24)) % span) + span) % span - 20 + Math.sin(T * (0.6 + hash(i * 5 + 1)) + i) * 2;   // 전철이 달려서 눈이 뒤로 흐른다
+      const px = Math.round(x), py = Math.round(y);
+      for (const [dx, dy, a] of (near ? [[0, 0, 1], [1, 0, 1], [0, 1, 0.9], [1, 1, 0.9], [2, 0, 0.5]] : [[0, 0, 0.85], [1, 0, 0.4]])) {
+        const qx = px + dx, qy = py + dy;
+        if (qx < 0 || qx >= w || qy < 0 || qy >= h) continue;
+        const di = (qy * w + qx) * 4;
+        out[di] += (255 - out[di]) * a; out[di + 1] += (255 - out[di + 1]) * a; out[di + 2] += (255 - out[di + 2]) * a;
+      }
+    }
+  }
+  function draw(S, t, mode) {
+    winter = !!mode; snow = mode === 'snow';
     S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
     back(S, t);
     under(S, t);
     K.over(S, getCar());
+    if (snow) snowRoof(S);
     riders(S, t);
     wheels(S, t);
     T = t;
-    return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0, post };
+    return { ambient: snow ? [0.94, 0.96, 1.02] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : post };
   }
   root.PXScenes = root.PXScenes || {};
-  root.PXScenes.morningSubway = { w: W, h: H, draw };
+  root.PXScenes.morningSubway = { w: W, h: H, draw: (S, t) => draw(S, t) };
+  root.PXScenes.morningSubwayWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 'winter') };
+  root.PXScenes.morningSubwaySnow = { w: W, h: H, draw: (S, t) => draw(S, t, 'snow') };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

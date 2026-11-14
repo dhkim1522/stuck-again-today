@@ -39,15 +39,28 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
   // 출근길
   { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
+  { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
+  { scene: 'morningSubwayWinter', place: 'commute', label: '출근길', season: ['winter'], focus: -306 },      // 겨울 옷
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
   { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], focus: -306 },
   { scene: 'deskSneak', place: 'office', minutes: [[h(13, 30), h(13, 50)], [h(15, 40), h(16)]], focus: -400 },   // 1인칭: 책상 아래로 몰래 보는 폰
   { scene: 'morningOffice', place: 'office', minutes: [[h(8), h(11)]], focus: -556 },
   { scene: 'duskOffice', place: 'office', minutes: [[h(16, 30), h(18)]], focus: -556 },
+  // 눈 오는 날의 회사: 창밖만 바뀐다(화장실 칸·책상 아래 컷은 그대로)
+  { scene: 'dayOfficeSnow', place: 'office', weather: ['snow'], focus: -556 },
+  { scene: 'morningOfficeSnow', place: 'office', minutes: [[h(8), h(11)]], weather: ['snow'], focus: -556 },
+  { scene: 'duskOfficeSnow', place: 'office', minutes: [[h(16, 30), h(18)]], weather: ['snow'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
   { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
   { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
   { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'], focus: -452 },
   { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'], focus: -452 },
+  // 겨울: 눈 오는 밤(눈이 쌓이고 눈사람이 서 있다. 물린 날은 머리에 눈이 쌓인다), 눈이 없는 날은 겨울 옷만
+  { scene: 'nightSnow', place: 'commuteHome', label: '퇴근길', weather: ['snow'], focus: -452 },
+  { scene: 'nightSnowBad', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], focus: -452 },
+  { scene: 'nightWinter', place: 'commuteHome', label: '퇴근길', season: ['winter'], focus: -452 },
+  { scene: 'nightWinterBad', place: 'commuteHome', label: '퇴근길', season: ['winter'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainWinter', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainWinterBad', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], account: ['stuck'], focus: -452 },
 ];

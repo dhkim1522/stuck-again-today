@@ -463,10 +463,26 @@
   };
 
   const OPT = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
-  function scene(M) {
+  // 눈 오는 날 (2026-11-14): 창밖만 바뀐다. 하늘이 흐려지고, 건너편 옥상과 난간에 눈이 얹히고, 눈이 내린다
+  function snowOutside(S, t) {
+    const c = S.col;
+    for (let i = 0, n = W * PY; i < n; i++) { const j = i * 3; c[j] += (172 - c[j]) * 0.5; c[j + 1] += (180 - c[j + 1]) * 0.5; c[j + 2] += (204 - c[j + 2]) * 0.5; }
+    const cap = (x, y, w) => { for (let k = 0; k < w; k++) { S.px(x + k, y - 1, '#ffffff'); if (hash2(x + k, y) < 0.6) S.px(x + k, y - 2, '#f0f4fc'); if (hash2(x + k, y + 3) < 0.12) S.px(x + k, y, '#e6ecf8'); } };
+    cap(120, 74, 70); cap(128, 59, 50); cap(0, 127, 72); cap(44, 114, 15); cap(6, 121, 13); cap(22, 121, 13);
+    for (let i = 0; i < 150; i++) {
+      const near = i % 3 === 0, sp = near ? 26 + hash(i * 3 + 2) * 12 : 12 + hash(i * 3 + 2) * 8;
+      const y = (hash(i * 23 + 7) * (PY + 10) + t * sp) % (PY + 10) - 5;
+      const x = (((hash(i * 17 + 3) * (W + 30) - t * (near ? 6 : 3)) % (W + 30)) + W + 30) % (W + 30) - 15 + Math.sin(t * (0.5 + hash(i * 5 + 1)) + i) * (near ? 4 : 2);
+      S.A = near ? 1 : 0.75; S.px(Math.round(x), Math.round(y), '#ffffff');
+      if (near) { S.A = 0.8; S.px(Math.round(x) + 1, Math.round(y), '#ffffff'); S.px(Math.round(x), Math.round(y) + 1, '#f0f4fc'); }
+    }
+    S.A = 1;
+  }
+  function scene(M, snow) {
     return { w: W, h: H, draw(S, t) {
       S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
       back(S, t, M);
+      if (snow) snowOutside(S, t);
       K.over(S, getFrame(M));
       across(S, t, M);
       K.over(S, getFront(M));
@@ -478,4 +494,7 @@
   root.PXScenes.dayOffice = scene(DAY);
   root.PXScenes.morningOffice = scene(MORNING);
   root.PXScenes.duskOffice = scene(DUSK);
+  root.PXScenes.dayOfficeSnow = scene(DAY, true);
+  root.PXScenes.morningOfficeSnow = scene(MORNING, true);
+  root.PXScenes.duskOfficeSnow = scene(DUSK, true);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

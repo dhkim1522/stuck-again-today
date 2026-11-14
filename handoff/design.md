@@ -52,6 +52,7 @@
 | 문구 모음 (오늘의 한 줄, 생활 카드) | https://claude.ai/artifact/8TM1Bz6mfmmJuruW5nRebX | `lines.src.html` |
 | 20시 결산 | https://claude.ai/artifact/NPwhNrm7LWUuUkKD6SSw2T | `daily.src.html` |
 | 뉴스·내 정보·알림 | https://claude.ai/artifact/BdirLG2U4qkrs15Gdr1Frs | `phone.src.html` |
+| **겨울 장면 모음** (눈 오는 퇴근길·출근길·회사, 겨울 옷. 버튼으로 바꿔 봄) | https://claude.ai/artifact/1Z5jCPJqy6VYPxJ8ifKB7W | `winter.src.html` → `out/mock-winter.page.html` (주소 끝 `#snow-bad` `#winter` `#subway` `#office` `#office-dusk`, 뒤에 `-still`을 붙이면 멈춘 화면) |
 | 처음 시작·취침·주말·돌아왔을 때 | https://claude.ai/artifact/SqQqBdytVBfNJhx5M9JMUq | `flow.src.html` |
 
 - 같은 주소에 다시 올리려면 다른 대화에서는 `url`을 넘겨야 한다(안 넘기면 새 주소가 생긴다).
@@ -87,6 +88,7 @@
 ## 다음에 할 일 (순서대로)
 
 000. **지금은 V2 (사용자 결정, 2026-11-14)**. 순서: ① 겨울(눈·겨울 옷) → ② 갈림길 카드와 투룸 → ③ 특별 장면 넷 → ④ 도감 화면 → ⑤ 단계별 그림. 사이사이 **이벤트 그림(수채화)과 배경 장면(도트)을 시키지 않아도 계속 늘린다**(사용자 요청 2026-11-14: 샌드박스 게임처럼 컷이 풍부하게). 한 장 그릴 때마다 캡처 확인 → `eventArt.ts`/`scenes.ts` 연결 → 갤러리 다시 올림 → 이 문서.
+000-2. **V2-5 겨울: 눈과 겨울 옷 (2026-11-14)**. 겨울 옷본은 `kit.js`의 `HERO_WINTER` / `HEROMAP_WINTER`(무릎까지 오는 흰 롱패딩, 초록 목도리 `u`·`U`. 여름 옷본에서 자락을 늘이고 목도리를 두른다). **퇴근길**(`scene-night-rain.js`, `snow`·`winter` 두 깃발): `nightSnow` / `nightSnowBad`(쌓인 눈 `CAPS` 목록, 눈밭 길 `drawGroundSnow`, 눈사람·눈삽·맨홀 김, 내리는 눈 `snowfall`, 물린 날은 머리·어깨·가방에 눈), `nightWinter` / `nightWinterBad`(맑은 저녁 + 겨울 옷 + 입김), `nightRainWinter` / `nightRainWinterBad`. **출근길**(`scene-morning-subway.js`): `morningSubwayWinter`(옷만), `morningSubwaySnow`(흐린 하늘, 지붕의 눈, 뒤로 흐르는 눈). **회사**(`scene-day-office.js`): `dayOfficeSnow` / `morningOfficeSnow` / `duskOfficeSnow`(창밖만: 흐린 하늘, 옥상·난간의 눈, 내리는 눈. 회사 안의 옷은 그대로). 원래 장면들은 한 칸도 안 바뀜(md5 확인). `scenes.ts`에 조건을 이었다(눈 = `weather: snow`, 겨울 옷 = `season: winter`. 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다). **남은 것**: 집 장면(밤의 집·아침 기상)의 겨울(창밖 눈, 이불·난로), 회사 안 겨울 옷(의자에 건 패딩), 낮 골목 `dayAlley`의 겨울, 크리스마스·연말 장식(편의점 창의 전구, 케이크 상자), 눈 오는 날 회사 책상에 햇빛 줄기가 그대로인 것.
 000-1. **수채화 넷 더 (2026-11-14)**: 시세판·공장에 몰린 사건을 나눴다. 금리·환율 `centralBank`(`scene-event-bank.js`, 3가지), 실적·배당·자사주·증자·분할 `earningsDesk`(`scene-event-earnings.js`, 6가지), 반도체 `cleanRoom`(`scene-event-chip.js`, 5가지), 방산 수출 `tankDock`(`scene-event-tank.js`, 4가지). 시세판은 13가지, 공장은 9가지로 줄었다. 금리 판과 실적 도장은 오름·내림이 번갈아 나온다(오르는 사건과 내리는 사건에 함께 쓰려고). **다음 후보**: 해킹·정보 유출(기자회견에서 떼기), 정치 테마(유세장), 유튜버 추천(방송 화면), 인수합병(악수), 배터리(공장에서 떼기), 가상화폐.
 
 00. **지금은 V1 일만 한다 (ROADMAP.md, 사용자 결정 2026-11-14)**. 디자이너의 V1 일: ① ~~폰 모드 시안~~ 끝 → ② ~~처음 안내 한 줄 시안~~ 끝(00-1d) → 그 밖에는 사용자가 플레이하며 짚는 것 고치기. V2 일(투룸, 특별 장면, 계절, 도감, 1인칭 컷 늘리기)은 시작하지 않는다.

@@ -128,6 +128,11 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-dayflow.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-dayflow.html'), wrapDoc(page));
 }
+{ // 계절·날씨 장면 모음 (겨울: 눈과 겨울 옷)
+  const page = read('winter.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-winter.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-winter.html'), wrapDoc(page));
+}
 { // 같은 장면의 평범한 날과 물린 날
   const page = read('mood.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-mood.page.html'), page);

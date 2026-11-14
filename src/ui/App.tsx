@@ -6,10 +6,11 @@ import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { accountSnapshot, conditionsFor, portfolio } from '../engine/player.ts';
+import { conditionsFor, portfolio } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
-import { dateLabel, pct, tone, won } from './format.ts';
-import { goToSleep, load, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
+import { Phone } from './Phone.tsx';
+import { dateLabel, pct } from './format.ts';
+import { devFlags, goToSleep, load, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -219,6 +220,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   const [, redraw] = useState(0);
+  const [open, setOpen] = useState(() => devFlags.includes('open'));
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
@@ -266,9 +268,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const rule = pickScene(cond);
   const sceneName = rule?.scene ?? 'homeNight';
   const place = rule?.label ?? cond.placeName;
-  const total = portfolio(game.account, world, t).total;
-  const today = accountSnapshot(game.account, world, t).today;
-  const canSleep = !anim && cond.place === 'home' && t.minute >= TIME.afterClose;
+  const canSleep = !anim && !open && cond.place === 'home' && t.minute >= TIME.afterClose;
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
   const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim });
@@ -385,7 +385,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
                 </button>
               ))}
             </div>
-            <SoundToggle />
+            {!open && <SoundToggle />}
           </div>
         )}
       </div>
@@ -394,28 +394,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           잠자기
         </button>
       )}
-      {!anim && (
-        <div className="sheet px-top">
-          <div className="grip">
-            <i />
-          </div>
-          <div className="head">
-            <div className="peek-row">
-              <span className="col">
-                <span className="t9 sub">내 투자</span>
-                <span className="t14 total">
-                  {won(total)}
-                  <small>원</small>
-                </span>
-              </span>
-              <span className="col" style={{ alignItems: 'flex-end' }}>
-                <span className="t9 sub">오늘</span>
-                <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+      {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
+      {!anim && <Phone game={game} t={t} open={open} setOpen={setOpen} />}
     </>
   );
 }

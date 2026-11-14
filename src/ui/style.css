@@ -69,7 +69,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .sleep:active { box-shadow: none; padding-bottom: 0; }
 
 /* 폰 시트 (닫힌 모습: 내 투자 한 줄만 보인다) */
-.sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); }
+.sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform 0.3s steps(8); }
+.sheet.open { transform: translateY(0); }
+.shade { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: reduce) { .sheet { transition: none; } }
 .grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
 .grip i { width: 40px; height: 4px; background: var(--grip); }
 .head { padding: 0 20px; display: flex; flex-direction: column; gap: 2px; }
@@ -96,3 +99,85 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .name { height: 56px; background: var(--card); border: 0; color: var(--ink); padding: 0 16px; font-family: G11, sans-serif; font-size: 22px; outline: none; clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
 .name:focus { background: var(--line); }
 .name::placeholder { color: var(--dim); }
+
+/* ───────── 증권 앱 (시안 list.src.html, stock.src.html) ───────── */
+.sheet .icon { image-rendering: pixelated; flex: none; }
+.empty .icon.dimmed { color: var(--dim); margin-bottom: 8px; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.scroll::-webkit-scrollbar { display: none; }
+.open-head { padding-top: 4px; }
+.cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
+.stick { position: sticky; top: 0; z-index: 2; background: var(--sheet); padding-top: 16px; }
+.stick::after { content: ""; display: block; height: 8px; }
+.chips { margin: 0 20px; height: 44px; display: flex; gap: 8px; align-items: center; }
+.chips button.chip { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); white-space: nowrap; }
+.chips button.chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.find { margin-left: auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
+.findbar { margin: 0 20px; height: 44px; display: flex; gap: 8px; align-items: center; }
+.findbox { flex: 1; min-width: 0; height: 44px; background: var(--card); display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box; color: var(--sub); }
+.findbox input { flex: 1; min-width: 0; height: 40px; background: none; border: 0; outline: 0; color: var(--ink); font-family: G11, sans-serif; font-size: 22px; padding: 0 0 2px; -webkit-font-smoothing: none; }
+.findbox input::placeholder { color: var(--dim); }
+.cancel { height: 44px; padding: 0 6px 0 8px; color: var(--sub); white-space: nowrap; }
+.sectors { margin-top: 8px; padding: 0 20px 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sectors::-webkit-scrollbar { display: none; }
+.sectors button { flex: none; height: 40px; padding: 0 12px 2px; color: var(--dim); white-space: nowrap; }
+.sectors button[aria-pressed="true"] { background: var(--line); color: var(--ink); }
+.list { padding: 0 20px 12px; display: flex; flex-direction: column; }
+.row { height: 68px; flex: none; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.row:active { background: var(--card); }
+.logo { flex: none; image-rendering: pixelated; }
+.row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row .nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .pr { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.sect { margin-top: 12px; height: 36px; display: flex; align-items: center; }
+.empty { word-break: keep-all; padding: 28px 8px 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.empty .go { margin-top: 14px; height: 48px; padding: 0 18px 4px; }
+.tabs { height: 76px; flex: none; background: var(--card); display: flex; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); position: relative; }
+.tabs button[aria-current="page"] { color: var(--ink); }
+.tabs button:disabled { cursor: default; }
+
+/* 종목 화면 */
+.bar { height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 8px; }
+.bar .ic { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
+.bar .nm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.star[aria-pressed="true"] { color: var(--sun); }
+.price { padding: 6px 20px 0; display: flex; flex-direction: column; gap: 2px; }
+.chartbox { position: relative; margin: 10px 20px 0; height: 192px; background: var(--card); flex: none; }
+.chart { position: absolute; left: 0; top: 0; width: 350px; height: 192px; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+.tip { position: absolute; top: 6px; right: 8px; background: var(--sheet); padding: 2px 8px 4px; pointer-events: none; white-space: nowrap; }
+.range { margin: 8px 20px 0; display: flex; gap: 6px; }
+.range button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
+.range button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.hold { margin: 12px 20px 0; padding: 12px 16px 14px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; }
+.newsrow { margin: 10px 20px 0; height: 56px; padding: 0 14px; background: var(--card); display: flex; align-items: center; gap: 10px; width: 350px; box-sizing: border-box; text-align: left; flex: none; }
+.tag { background: var(--sun); color: #151228; padding: 2px 8px 4px; flex: none; }
+.tag.off { background: var(--ink); }
+.newsrow .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.note { white-space: pre-line; margin: auto 20px 0; padding-top: 10px; text-align: center; color: var(--sun); word-break: keep-all; }
+.note + .acts { margin-top: 0; padding-top: 10px; }
+.acts { margin-top: auto; padding: 12px 20px 20px; display: flex; gap: 10px; }
+.lim { padding: 1px 8px 3px; margin-left: 4px; color: #151228; }
+.lim.up { background: var(--up); color: #151228; }
+.lim.down { background: var(--down); color: #151228; }
+.act { flex: 1; height: 56px; padding-bottom: 4px; display: flex; align-items: center; justify-content: center; color: #fff8ee; }
+.act.buy { background: #d8454c; box-shadow: inset 0 -4px 0 #9c2a38; }
+.act.sell { background: #3f6fd8; box-shadow: inset 0 -4px 0 #2a4a9c; }
+.act.ok { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.act:active { box-shadow: none; padding-bottom: 0; }
+.act:disabled { background: var(--line); color: var(--dim); box-shadow: none; cursor: default; }
+
+/* 주문 화면: 종목 화면 위로 덮인다 */
+.over { position: absolute; inset: 28px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; }
+.qty { padding: 18px 20px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.qty .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.pct { margin: 14px 20px 0; display: flex; gap: 6px; }
+.pct button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
+.sum { margin: 12px 20px 0; padding: 10px 16px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
+.pad { margin: 10px 20px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pad button { height: 52px; background: var(--card); }
+.pad button:active { background: var(--line); }
+.warn { color: var(--sun); min-height: 22px; text-align: center; margin-top: 8px; }
+.over.done { align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 28px; }
+.over.done canvas { width: 72px; height: 72px; image-rendering: pixelated; margin-bottom: 8px; }

@@ -1,0 +1,355 @@
+// 종목 화면과 주문: 지금 값, 선 차트(1일·1주·1달·3달), 내 보유, 최근 소식 한 줄, 매도·매수.
+// 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
+// 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
+
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { isMarketOpen, type GameTime } from '../engine/clock.ts';
+import { buy, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT } from '../engine/player.ts';
+import { CHECK, Icon, Logo } from './art.tsx';
+import { won } from './format.ts';
+import { devFlags, save, world, type Game } from './game.ts';
+import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
+import { play } from './sound.ts';
+
+const CW = 175;
+const CH = 96;
+const PT = 22;
+const PB = 10;
+
+function cssVar(el: Element, name: string): string {
+  return getComputedStyle(el).getPropertyValue(name).trim();
+}
+
+/** 선 하나 차트. 시작 값보다 높으면 빨강, 낮으면 파랑. 시작 값은 점선 */
+function Chart({ data, name }: { data: Series; name: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [hx, setHx] = useState<number | null>(null);
+  const { s, base } = data;
+  let lo = Math.min(base, ...s);
+  let hi = Math.max(base, ...s);
+  if (hi === lo) [lo, hi] = [lo * 0.99, hi * 1.01];
+  const yOf = (v: number) => Math.round(PT + (1 - (v - lo) / (hi - lo)) * (CH - PT - PB));
+  const at = (x: number) => s[Math.round((x / (CW - 1)) * (s.length - 1))]!;
+
+  useLayoutEffect(() => {
+    const c = ref.current!;
+    const g = c.getContext('2d')!;
+    const col = cssVar(c, s[s.length - 1]! >= base ? '--up' : '--down');
+    g.clearRect(0, 0, CW, CH);
+    g.fillStyle = cssVar(c, '--line');
+    const by = yOf(base);
+    for (let x = 0; x < CW; x += 4) g.fillRect(x, by, 2, 1);
+    g.fillStyle = col;
+    let py: number | null = null;
+    for (let x = 0; x < CW; x++) {
+      const y = yOf(at(x));
+      g.globalAlpha = 0.14;
+      g.fillRect(x, y + 1, 1, CH - y - 1);
+      g.globalAlpha = 1;
+      const a = py == null ? y : Math.min(py, y);
+      const b = py == null ? y : Math.max(py, y);
+      g.fillRect(x, a, 1, b - a + 1);
+      g.fillRect(x, a - 1, 1, 1);
+      py = y;
+    }
+    if (hx != null) {
+      g.fillStyle = cssVar(c, '--sub');
+      for (let i = PT - 4; i < CH; i += 2) g.fillRect(hx, i, 1, 1);
+      g.fillStyle = cssVar(c, '--ink');
+      g.fillRect(hx - 1, yOf(at(hx)) - 1, 3, 3);
+    }
+  });
+
+  const hover = (e: PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setHx(Math.max(0, Math.min(CW - 1, Math.round(((e.clientX - r.left) / r.width) * CW))));
+  };
+  const v = hx != null ? at(hx) : 0;
+  const p = (v / base - 1) * 100;
+  return (
+    <div className="chartbox px6">
+      <canvas
+        ref={ref}
+        className="chart"
+        width={CW}
+        height={CH}
+        role="img"
+        aria-label={`${name} 주가 차트`}
+        onPointerDown={hover}
+        onPointerMove={(e) => (e.buttons || e.pointerType === 'mouse') && hover(e)}
+        onPointerLeave={() => setHx(null)}
+        onPointerUp={(e) => e.pointerType !== 'mouse' && setHx(null)}
+      />
+      {hx != null && (
+        <div className={`tip t9 px6 ${p >= 0 ? 'up' : 'down'}`}>
+          {won(v)}원 {p >= 0 ? '+' : ''}
+          {p.toFixed(1)}%
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Side = 'buy' | 'sell';
+type Done = { side: Side; qty: number; price: number; amount: number };
+
+export function StockDetail({ game, t, id, onBack, onChange }: { game: Game; t: GameTime; id: string; onBack: () => void; onChange: () => void }) {
+  const a = game.account;
+  const [range, setRange] = useState<Range>('d');
+  const [order, setOrder] = useState<Side | null>(() => (devFlags.includes('buy') ? 'buy' : null));
+  const [done, setDone] = useState<Done | null>(null);
+  const q = quote(id, t);
+  const data = series(id, range, t);
+  const h = a.holdings[id];
+  const open = isMarketOpen(t.minute);
+  const news = latestNews(id, t);
+  const watched = a.watch.includes(id);
+
+  const d = q.price - data.base;
+  const up = d >= 0;
+  const noBuy = q.limit === 'upper';
+  const noSell = q.limit === 'lower';
+
+  return (
+    <>
+      <div className="bar">
+        <button type="button" className="ic" aria-label="종목 목록으로" onClick={onBack}>
+          <Icon name="back" />
+        </button>
+        <span className="nm">
+          <Logo stock={q.stock} size={32} />
+          <span className="t11b">{q.stock.name}</span>
+          <span className="t9 sub">{sectorName(q.stock)}</span>
+        </span>
+        <button
+          type="button"
+          className="ic star"
+          aria-pressed={watched}
+          aria-label="관심 종목"
+          onClick={() => {
+            toggleWatch(a, id);
+            save(game);
+            onChange();
+          }}
+        >
+          <Icon name="star" on={watched} />
+        </button>
+      </div>
+      <div className="price">
+        <span className="t14 total">
+          {won(q.price)}
+          <small>원</small>
+          {!open && <small className="sub"> · {t.minute < 480 ? '어제 마감 값' : '마감 값'}</small>}
+        </span>
+        <span className={`t11 ${up ? 'up' : 'down'}`}>
+          {up ? '+' : '-'}
+          {won(Math.abs(d))}원 ({Math.abs((d / data.base) * 100).toFixed(1)}%) <span className="t9 sub">{data.label}</span>
+          {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
+        </span>
+      </div>
+      <Chart data={data} name={q.stock.name} />
+      <div className="range" role="group" aria-label="기간">
+        {RANGES.map((r) => (
+          <button key={r.id} type="button" className="t9 px6" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
+            {r.name}
+          </button>
+        ))}
+      </div>
+      <div className="hold px6">
+        <div className="kv">
+          <span className="t9 sub">내 보유</span>
+          <span className={h ? 't11' : 't11 sub'}>{h ? `${h.qty}주 · 평균 ${won(h.avg)}원` : '아직 없어요'}</span>
+        </div>
+        {h && (
+          <>
+            <div className="kv">
+              <span className="t9 sub">평가 금액</span>
+              <span className="t11">{won(h.qty * q.price)}원</span>
+            </div>
+            <div className="kv">
+              <span className="t9 sub">평가 손익</span>
+              {(() => {
+                const pnl = (q.price - h.avg) * h.qty;
+                return (
+                  <span className={`t11 ${pnl >= 0 ? 'up' : 'down'}`}>
+                    {pnl >= 0 ? '+' : '-'}
+                    {won(Math.abs(pnl))}원 ({Math.abs((q.price / h.avg - 1) * 100).toFixed(1)}%)
+                  </span>
+                );
+              })()}
+            </div>
+          </>
+        )}
+      </div>
+      {news && (
+        <div className="newsrow px6">
+          <span className={`tag px6 t9 ${news.item.tag === '소문' ? '' : 'off'}`}>{news.item.tag}</span>
+          <span className="t9 tt">{news.item.title}</span>
+          <span className="t9 sub">{news.when}</span>
+        </div>
+      )}
+      {open && (noBuy || noSell) && (
+        <div className="note t9" role="status">
+          {noBuy ? '상한가라 파는 사람이 없어요.\n풀릴 때까지 매수할 수 없어요.' : '하한가라 사는 사람이 없어요.\n풀릴 때까지 매도할 수 없어요.'}
+        </div>
+      )}
+      <div className="acts">
+        {open ? (
+          <>
+            <button type="button" className="act sell px6 t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
+              매도
+            </button>
+            <button type="button" className="act buy px6 t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
+              매수
+            </button>
+          </>
+        ) : (
+          <button type="button" className="act px6 t9" disabled>
+            {closedText(t)}
+          </button>
+        )}
+      </div>
+
+      {order && !done && (
+        <Order
+          game={game}
+          t={t}
+          id={id}
+          side={order}
+          onBack={() => setOrder(null)}
+          onDone={(r) => {
+            setDone(r);
+            onChange();
+          }}
+        />
+      )}
+      {done && (
+        <DoneView
+          done={done}
+          onOk={() => {
+            setDone(null);
+            setOrder(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void }) {
+  const a = game.account;
+  const [qty, setQty] = useState(0);
+  const [fail, setFail] = useState('');
+  const q = quote(id, t);
+  const isBuy = side === 'buy';
+  const mx = isBuy ? maxBuy(a, world, t, id) : (a.holdings[id]?.qty ?? 0);
+  const over = qty > mx;
+  const name = isBuy ? '매수' : '매도';
+  const press = (k: string) => {
+    setFail('');
+    setQty((v) => (k === '지움' ? Math.floor(v / 10) : k === '모두 지움' ? 0 : Math.min(99999, v * 10 + Number(k))));
+  };
+  const go = () => {
+    const r = isBuy ? buy(a, world, t, id, qty) : sell(a, world, t, id, qty);
+    if (!r.ok) {
+      setFail(TRADE_FAIL_TEXT[r.reason]);
+      return;
+    }
+    save(game);
+    play(isBuy ? 'buy' : 'sell');
+    onDone({ side, qty: r.qty, price: r.price, amount: r.amount });
+  };
+  const warn = fail || (over ? (isBuy ? `현금이 모자라요. 최대 ${mx}주까지 돼요.` : `가진 것보다 많아요. 최대 ${mx}주까지 돼요.`) : '');
+  return (
+    <div className="over">
+      <div className="bar">
+        <button type="button" className="ic" aria-label="종목 화면으로" onClick={onBack}>
+          <Icon name="back" />
+        </button>
+        <span className="nm">
+          <span className="t11b">
+            {q.stock.name} {name}
+          </span>
+        </span>
+        <span className="t9 sub" style={{ paddingRight: 8 }}>
+          지금 {won(q.price)}원
+        </span>
+      </div>
+      <div className="qty">
+        <span className="t9 sub">몇 주 {name}할까요?</span>
+        <span className="t14 big">{qty}주</span>
+        <span className="t9 sub">{qty ? `약 ${won(qty * q.price)}원` : '아래에서 수량을 눌러 주세요'}</span>
+      </div>
+      <div className="pct" role="group" aria-label="빠른 수량">
+        {[
+          [0.1, '10%'],
+          [0.25, '25%'],
+          [0.5, '50%'],
+          [1, '최대'],
+        ].map(([p, label]) => (
+          <button
+            key={label}
+            type="button"
+            className="t9 px6"
+            onClick={() => {
+              setFail('');
+              setQty(Math.max(0, Math.floor(mx * (p as number))));
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="sum px6">
+        <div className="kv">
+          <span className="t9 sub">{name} 가능</span>
+          <span className="t9">최대 {mx}주</span>
+        </div>
+        <div className="kv">
+          <span className="t9 sub">주문 뒤 남는 현금</span>
+          <span className="t9">{won(a.cash + (isBuy ? -1 : 1) * qty * q.price)}원</span>
+        </div>
+      </div>
+      <div className="pad">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '모두 지움', '0', '지움'].map((k) => (
+          <button key={k} type="button" className={`${k.length > 1 ? 't9 sub' : 't11'} px6`} onClick={() => press(k)}>
+            {k}
+          </button>
+        ))}
+      </div>
+      <div className="warn t9" role="status">
+        {warn}
+      </div>
+      <div className="acts">
+        <button type="button" className={`act px6 t11b ${side}`} disabled={!qty || over} onClick={go}>
+          {qty && !over ? `${qty}주 ${name}` : name}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current!.getContext('2d')!;
+    g.fillStyle = cssVar(ref.current!, '--sun');
+    CHECK.forEach((r, y) => [...r].forEach((ch, x) => ch === 'c' && g.fillRect(x, y + 2, 1, 1)));
+  }, []);
+  return (
+    <div className="over done">
+      <canvas ref={ref} width={18} height={18} aria-hidden="true" />
+      <span className="t14">
+        {done.qty}주를 {done.side === 'buy' ? '매수했어요' : '매도했어요'}
+      </span>
+      <span className="t9 sub">
+        한 주에 {won(done.price)}원 · 모두 {won(done.amount)}원
+      </span>
+      <div className="acts" style={{ alignSelf: 'stretch', marginTop: 24, padding: 0 }}>
+        <button type="button" className="act ok px6 t11b" onClick={onOk}>
+          확인
+        </button>
+      </div>
+    </div>
+  );
+}

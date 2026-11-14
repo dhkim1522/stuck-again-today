@@ -6,7 +6,7 @@
 import { TIME } from '../data/time.ts';
 import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
-import { loadAccount, newAccount, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { buy, loadAccount, newAccount, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { World } from '../engine/world.ts';
 
 const KEY = 'stuck-again-today';
@@ -36,13 +36,18 @@ export interface Game {
 
 export const world: GameWorld = new World({ seed: TIME.worldSeed, events: createEventSource() });
 
-/** 시안 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다 */
+/**
+ * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
+ * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문)
+ * 예: #1410-open-hold-s12
+ */
+const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
-  const m = location.hash.match(/^#(\d\d)(\d\d)$/);
-  if (!m) return null;
-  const hh = Number(m[1]);
-  return (hh < 7 ? hh + 24 : hh) * 60 + Number(m[2]);
+  if (!devHash) return null;
+  const hh = Number(devHash[1]);
+  return (hh < 7 ? hh + 24 : hh) * 60 + Number(devHash[2]);
 })();
+export const devFlags: string[] = devHash?.[3]?.split('-').filter(Boolean) ?? [];
 export const devMode = frozenAt != null || /^#(start|sleep)/.test(location.hash);
 
 function today(): string {
@@ -51,7 +56,7 @@ function today(): string {
 }
 
 export function load(): Game | null {
-  if (devMode && location.hash === '#start') return null;
+  if (devMode) return location.hash === '#start' ? null : devGame();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -61,7 +66,21 @@ export function load(): Game | null {
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
   }
-  return devMode ? start('테스트') : null;
+  return null;
+}
+
+/** 화면 확인용 계좌. hold면 첫날 10시에 오늘 많이 움직인 종목 셋을 100만 원씩 사 둔다 */
+function devGame(): Game {
+  const g = start('테스트');
+  if (devFlags.includes('hold') && (frozenAt ?? 0) >= 10 * 60) {
+    const t = { day: g.clock.game.day, minute: 10 * 60 };
+    const day = world.day(t.day);
+    const picks = Object.entries(day.stocks)
+      .sort(([, x], [, y]) => Math.abs(y.prices[119]! / y.base - 1) - Math.abs(x.prices[119]! / x.base - 1))
+      .slice(0, 3);
+    for (const [id] of picks) buy(g.account, world, t, id, Math.floor(1_000_000 / world.price(id, t)));
+  }
+  return g;
 }
 
 export function start(name: string): Game {

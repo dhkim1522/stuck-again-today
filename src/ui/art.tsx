@@ -1,0 +1,86 @@
+// 폰 화면의 작은 도트 그림: 탭·뒤로·별·찾기 같은 12×12칸 그림과 종목 그림.
+// 그림은 시안(docs/pixel/list.src.html, stock.src.html, mock.src.html)에서 옮겼다.
+
+import { useLayoutEffect, useRef } from 'react';
+import { SECTORS } from '../data/sectors.ts';
+import { STOCKS, type StockDef } from '../data/stocks.ts';
+
+/** 12×12칸, 한 가지 색(글자 색을 따라간다) */
+export const ICON = {
+  chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+  news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
+  me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
+  find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
+  star: ['.....cc.....', '.....cc.....', '....cccc....', 'cccccccccccc', '.cccccccccc.', '..cccccccc..', '...cccccc...', '...cccccc...', '..cccccccc..', '..ccc..ccc..', '.ccc....ccc.', '.c........c.'],
+  bag: ['............', '....cccc....', '...c....c...', '...c....c...', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '.cccc..cccc.', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
+  back: ['............', '......cc....', '.....cc.....', '....cc......', '...cc.......', '..cc........', '..cc........', '...cc.......', '....cc......', '.....cc.....', '......cc....', '............'],
+};
+export type IconName = keyof typeof ICON;
+
+/** 12×12칸 그림. 색은 글자 색(color)을 따른다. on이 바뀌면(눌림 등) 다시 그린다 */
+export function Icon({ name, on, size = 24, className }: { name: IconName; on?: unknown; size?: number; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const c = ref.current!;
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, 12, 12);
+    g.fillStyle = getComputedStyle(c).color;
+    ICON[name].forEach((row, y) => [...row].forEach((ch, x) => ch === 'c' && g.fillRect(x, y, 1, 1)));
+  });
+  return <canvas ref={ref} width={12} height={12} className={`icon ${className ?? ''}`} style={{ width: size, height: size }} aria-hidden="true" data-on={String(on)} />;
+}
+
+/** 업종마다 그림 하나, 종목마다 바탕색을 조금씩 달리한다 (종목별 그림은 차차 따로 그려 넣는다) */
+const SECTOR_ART: Record<string, { bg: [number, number, number]; map: Record<string, string>; rows: string[] }> = {
+  semi: { bg: [200, 54, 27], map: { a: '#96d6d8', b: '#1f4e6a', p: '#58a8bd' }, rows: ['...p.p.p.p..', '..aaaaaaaa..', '.paaaaaaaap.', '..aabbbbaa..', '.paabbbbaap.', '..aabbbbaa..', '.paabbbbaap.', '..aaaaaaaa..', '.paaaaaaaap.', '..aaaaaaaa..', '...p.p.p.p..', '............'] },
+  defense: { bg: [248, 35, 30], map: { a: '#c3c0ea', b: '#6258a0' }, rows: ['............', '.aaaaabaaaa.', '.aaaaabaaaa.', '.aaaaabaaaa.', '.bbbbbbbbbb.', '.aaaaabaaaa.', '..aaaabaaa..', '..aaaabaaa..', '...aaabaa...', '....aabaa...', '.....ab.....', '............'] },
+  oil: { bg: [26, 45, 24], map: { a: '#f0b060', b: '#fff0c8' }, rows: ['............', '.....aa.....', '.....aa.....', '....aaaa....', '....aaaa....', '...aaaaaa...', '..aaaaaaaa..', '..abaaaaaa..', '..abaaaaaa..', '..aabaaaaa..', '...aaaaaa...', '....aaaa....'] },
+  bio: { bg: [161, 40, 30], map: { a: '#b0d07e' }, rows: ['............', '....aaaa....', '....aaaa....', '....aaaa....', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '....aaaa....', '....aaaa....', '....aaaa....', '............'] },
+  platform: { bg: [216, 56, 42], map: { a: '#ece5d6', b: '#2f5fa8' }, rows: ['............', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aabaabaaba.', '.aabaabaaba.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '...aaa......', '...aa.......', '...a........', '............'] },
+  ent: { bg: [309, 35, 38], map: { a: '#fcd58e' }, rows: ['.....aa.....', '.....aa.....', '....aaaa....', 'aaaaaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '...aaaaaa...', '...aaaaaa...', '..aaaaaaaa..', '..aaa..aaa..', '.aaa....aaa.', '.a........a.'] },
+  travel: { bg: [219, 72, 56], map: { a: '#ece5d6', b: '#c3c0ea' }, rows: ['............', '.........aa.', '.......aaaa.', '.....aaaaaa.', '...aaaaaaa..', '.aaaabbaaa..', '...aabbaaa..', '.....bbaaa..', '.....baa....', '.....ba.....', '.....b......', '............'] },
+  battery: { bg: [135, 43, 29], map: { a: '#fce070' }, rows: ['............', '......aaa...', '.....aaa....', '....aaa.....', '...aaa......', '..aaaaaaa...', '...aaaaaaa..', '......aaa...', '.....aaa....', '....aaa.....', '...aaa......', '............'] },
+  finance: { bg: [45, 43, 29], map: { a: '#fcd58e', b: '#6a5a2a' }, rows: ['............', '...aaaaaa...', '..aaaaaaaa..', '.aaabbbbaaa.', '.aaabaaaaaa.', '.aaabbbaaaa.', '.aaaaaabaaa.', '.aaaaaabaaa.', '.aaabbbaaaa.', '..aaaaaaaa..', '...aaaaaa...', '............'] },
+  consumer: { bg: [0, 47, 43], map: { a: '#ece5d6', b: '#f0a0a0' }, rows: ['............', '...b..b..b..', '..b..b..b...', '...b..b..b..', '............', 'aaaaaaaaaaaa', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '..aaaaaaaa..', '...aaaaaa...', '...aaaaaa...', '............'] },
+};
+// 업종이 늘면 그림이 없는 업종은 첫 그림을 빌려 쓴다
+const artOf = (s: StockDef) => SECTOR_ART[s.sector] ?? SECTOR_ART[SECTORS[0].id]!;
+
+/** 업종 안에서의 순서 (바탕색을 조금씩 달리하는 데 쓴다) */
+const RANK = new Map<string, number>();
+{
+  const seen = new Map<string, number>();
+  for (const s of STOCKS) {
+    const k = seen.get(s.sector) ?? 0;
+    RANK.set(s.id, k);
+    seen.set(s.sector, k + 1);
+  }
+}
+
+/** 종목 그림 (20×20칸, 모서리를 한 칸씩 깎은 바탕 위에 12×12칸 그림) */
+export function Logo({ stock, size = 40 }: { stock: StockDef; size?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const A = artOf(stock);
+    const k = RANK.get(stock.id) ?? 0;
+    const g = ref.current!.getContext('2d')!;
+    g.clearRect(0, 0, 20, 20);
+    g.fillStyle = `hsl(${A.bg[0] + ((k % 5) - 2) * 7},${A.bg[1]}%,${A.bg[2] + ((k % 3) - 1) * 5}%)`;
+    g.fillRect(2, 0, 16, 20);
+    g.fillRect(0, 2, 20, 16);
+    g.fillRect(1, 1, 18, 18);
+    A.rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        const col = A.map[ch];
+        if (col) {
+          g.fillStyle = col;
+          g.fillRect(4 + x, 4 + y, 1, 1);
+        }
+      }),
+    );
+  }, [stock]);
+  return <canvas ref={ref} width={20} height={20} className="logo" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/** 주문 완료 표시 (18×18칸 체크) */
+export const CHECK = ['..................', '...............cc.', '..............ccc.', '.............ccc..', '............ccc...', '...........ccc....', '..........ccc.....', '.cc......ccc......', '.ccc....ccc.......', '..ccc..ccc........', '...cccccc.........', '....cccc..........', '.....cc...........'];

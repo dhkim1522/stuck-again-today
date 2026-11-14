@@ -135,6 +135,8 @@
 5. 돌아왔을 때 요약과 주말 주마등.
 6. 배포 준비: 저장 크기, 늦게 시작하는 사람용 날짜별 시장 상태 미리 계산, 이벤트 늘리기(거시 5, 산업 10, 개별 기업 30)와 문구 다듬기.
 
+- **플레이해 보는 곳**: https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E (비공개, `npm run build`의 `dist/`를 올림. 같은 주소에 다시 올릴 때는 `url`을 넘긴다). 주소 끝 `#1410`, `#start`, `#sleep-30`도 된다.
+- 장면 속 회사 달력처럼 그림에 박힌 "6월"은 게임 날짜와 다르다(그림 쪽 일).
 - **구조**: `src/ui/pixel.ts`가 `docs/pixel/engine.js·glyphs.js·kit.js·scene-*.js`를 글로 읽어 차례로 실행한다(시안·`render.cjs`와 같은 코드를 그대로 씀). 디자이너가 `scene-*.js`를 더하면 게임에도 바로 들어온다. `src/ui/game.ts`는 세계·계좌·시계·저장(localStorage 열쇠 `stuck-again-today`), `src/ui/App.tsx`가 화면, `src/ui/style.css`는 시안의 CSS를 옮긴 것.
 - **장면 목록** `src/data/scenes.ts`(조건이 붙은 목록, 기획서 7장), 고르는 코드 `src/engine/scenes.ts`(조건이 많이 붙은 것이 먼저). 지금은 하루 흐름 시안의 시간표 그대로: 07:00 이불 속 → 07:30 지하철 → 08:00 회사(10:40·14:10에 20분씩 화장실) → 18:00 퇴근길(물린 날은 `nightRainBad`) → 19:00 집. 장면을 더하면 이 파일에 한 줄 더한다. 시험이 목록의 장면이 `docs/pixel`에 실제로 있는지 본다.
 - 세계의 시드는 `src/data/time.ts`의 `worldSeed: 'live'`(공개 뒤에는 바꾸지 않는다).

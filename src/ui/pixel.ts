@@ -18,7 +18,12 @@ interface PxGlobal {
 const files = import.meta.glob('../../docs/pixel/*.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const file = (name: string) => files[`../../docs/pixel/${name}`]!;
 const order = ['engine.js', 'glyphs.js', 'kit.js', ...Object.keys(files).map((k) => k.split('/').pop()!).filter((n) => n.startsWith('scene-')).sort()];
-for (const name of order) new Function(file(name) + `\n//# sourceURL=pixel/${name}`)();
+for (const name of order) {
+  const s = document.createElement('script');
+  s.text = file(name) + `\n//# sourceURL=pixel/${name}`;
+  document.head.appendChild(s); // 붙이는 순간 전역에서 실행된다
+  s.remove();
+}
 
 const G = globalThis as unknown as PxGlobal;
 export const PXScenes = G.PXScenes;

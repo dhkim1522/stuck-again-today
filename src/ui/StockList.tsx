@@ -142,7 +142,9 @@ export function StockList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen
   return (
     <div className="scroll" ref={scroll}>
       <div className="head open-head">
-        <span className="t9 sub">내 투자</span>
+        <span className="t9 sub">
+          <span className="app-name">투스증권</span> · 내 투자
+        </span>
         <span className="t14 total">
           {won(p.total)}
           <small>원</small>

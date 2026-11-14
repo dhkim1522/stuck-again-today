@@ -307,3 +307,26 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .back .sum, .back .card { animation: rise 400ms steps(5) both; }
 @media (prefers-reduced-motion: reduce) { .back .sum, .back .card { animation: none; } }
 .view.back.still * { animation: none !important; }
+
+/* ───────── 폰 모드: 크게 / 작게 (시안 list.src.html #full) ───────── */
+.mode { position: absolute; right: 12px; top: 6px; z-index: 3; height: 44px; padding: 0 12px 2px; display: flex; align-items: center; gap: 6px; background: var(--card); color: var(--sub); }
+.mode canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.mode:active { background: var(--line); }
+.mini { position: absolute; left: 0; right: 0; top: 0; height: 80px; overflow: hidden; display: none; }
+.mini .now { position: absolute; left: 12px; top: 14px; height: 52px; padding: 0 12px 2px; background: var(--hud); display: flex; align-items: center; gap: 10px; }
+#stage .sheet.open { transition: transform 0.3s steps(8), top 240ms steps(4), height 240ms steps(4); }
+#scene { transition: top 240ms steps(4); }
+#stage.full .sheet { top: 80px; height: 764px; clip-path: none; }
+#stage.full .grip { height: 12px; }
+#stage.full .grip i { display: none; }
+#stage.full .hud { display: none; }
+#stage.full .mini { display: block; }
+#stage.full #scene { top: var(--focus, -540px); }
+/* 폰 모드에서는 작은 장면 창 오른쪽에 (종목 화면의 별과 겹치지 않게. 시안은 시트 안 18px) */
+#stage.full .mode { top: -62px; right: 12px; background: var(--hud); color: var(--ink); }
+#stage.full .sheet::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px; background: var(--bg); }
+@media (prefers-reduced-motion: reduce) { #stage .sheet.open, #scene { transition: none; } }
+/* 앱 이름 "투스증권" (CONTENT_RULES.md 6장) */
+.app-name { color: var(--sun); }
+.alert .app-name { color: #6b5d92; }
+.alert .ttl-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

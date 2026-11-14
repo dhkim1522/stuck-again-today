@@ -20,7 +20,15 @@ export interface SceneRule {
   account?: AccountMoodId[];
   /** 특별한 날 id (conditions.ts의 SPECIAL_DAYS) 중 하나 */
   special?: string[];
+  /**
+   * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
+   * 주인공의 머리와 어깨가 창 가운데에 오게 잡는다. 없으면 FOCUS_DEFAULT
+   */
+  focus?: number;
 }
+
+/** 폰 모드 작은 창의 기본 높이 (낮 골목 시안 값) */
+export const FOCUS_DEFAULT = -540;
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 

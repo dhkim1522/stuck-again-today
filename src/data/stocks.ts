@@ -11,6 +11,7 @@
 //   붙이지 않으면 첫날부터 있던 것으로 계산되어, 이미 지난 날짜의 주가와 뉴스까지 바뀐다.
 // - tags: (선택) 주력 사업 꼬리표. 이벤트가 이 꼬리표로 종목을 고른다(events.ts의 pick.tags).
 //   새싹바이오(cancer)에는 항암제 이야기만, 늘봄제약(obesity)에는 비만약 이야기만 뜬다. 꼬리표가 없으면 회사 일반 이벤트만 뜬다.
+//   'cameo'는 사업이 아니라 숨은 이름 회사 표시다(CONTENT_RULES.md). 종목 이름·설정을 고치기 전에 그 문서를 읽는다.
 import type { CharacterId } from './characters.ts';
 import type { SectorId } from './sectors.ts';
 
@@ -128,7 +129,7 @@ export const STOCKS: StockDef[] = [
   ...inSector('finance', [
     { id: 'dundeun-bank', name: '든든금융', character: 'defensive', price: 52000, note: '시중은행 지주. 배당이 쏠쏠', tags: ['bank'] },
     { id: 'eutteum-bank', name: '으뜸은행', character: 'bluechip', price: 63400, note: '국내 최대 은행지주', tags: ['bank'] },
-    { id: 'hanmaeum-sec', name: '한마음증권', character: 'cyclical', price: 11350, note: '증권사. 거래 많으면 웃는다', tags: ['securities'] },
+    { id: 'hanmaeum-sec', name: '동현증권', character: 'cyclical', price: 11350, note: '증권사. 거래 많으면 웃는다', tags: ['securities', 'cameo'] },
     { id: 'ansim-insure', name: '안심보험', character: 'defensive', price: 87600, note: '생명보험', tags: ['insurance'] },
     { id: 'miso-card', name: '미소카드', character: 'defensive', price: 34250, note: '신용카드사', tags: ['card'] },
     { id: 'geumgo-savings', name: '금고저축은행', character: 'cyclical', price: 6780, note: '저축은행. 금리에 민감', tags: ['bank'] },
@@ -142,8 +143,8 @@ export const STOCKS: StockDef[] = [
     { id: 'hankki-food', name: '한끼식품', character: 'defensive', price: 78900, note: '즉석밥·냉동만두', tags: ['food'] },
     { id: 'keun-mart', name: '큰마트', character: 'cyclical', price: 69200, note: '대형마트 체인', tags: ['retail'] },
     { id: 'pyeonuijeom-24', name: '편의점24', character: 'bluechip', price: 98700, note: '편의점 1위', tags: ['retail'] },
-    { id: 'basak-chicken', name: '바삭치킨', character: 'growth', price: 15860, note: '치킨 프랜차이즈. 해외 진출 중', tags: ['chicken'] },
-    { id: 'dalkom-confect', name: '달콤제과', character: 'defensive', price: 124500, note: '과자·아이스크림', tags: ['snack'] },
+    { id: 'basak-chicken', name: '건우치킨', character: 'growth', price: 15860, note: '치킨 프랜차이즈. 해외 진출 중', tags: ['chicken'] },
+    { id: 'dalkom-confect', name: '은빈제과', character: 'defensive', price: 124500, note: '과자·아이스크림', tags: ['snack', 'cameo'] },
     { id: 'saebyeok-delivery', name: '새벽배송', character: 'growth', price: 21450, note: '새벽 신선식품 배송', tags: ['retail'] },
     { id: 'mulgwang-cosmetic', name: '물광코스메틱', character: 'theme', price: 38200, note: 'K-뷰티. 수출 뉴스에 출렁', tags: ['cosmetic'] },
     { id: 'makgeolli-myeongga', name: '막걸리명가', character: 'theme', price: 7640, note: '막걸리. 유행 타면 품절 대란', tags: ['liquor'] },

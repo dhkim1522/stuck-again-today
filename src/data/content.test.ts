@@ -86,6 +86,11 @@ describe('이벤트와 종목 꼬리표', () => {
   });
 
   it('종목에 단 꼬리표마다 그 사업 이야기가 하나 이상 있다', () => {
-    for (const t of stockTags) expect(eventTags.has(t), t).toBe(true);
+    // cameo는 사업이 아니라 숨은 이름 표시(부끄러운 사건을 피하는 데만 쓴다)
+    for (const t of stockTags) if (t !== 'cameo') expect(eventTags.has(t), t).toBe(true);
+  });
+
+  it('피하는 꼬리표(avoidTags)는 실제로 종목에 달려 있다', () => {
+    for (const e of EVENTS) for (const t of e.pick?.avoidTags ?? []) expect(stockTags.has(t), `${e.id}: ${t}`).toBe(true);
   });
 });

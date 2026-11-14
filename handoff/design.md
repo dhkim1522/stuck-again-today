@@ -4,10 +4,7 @@
 
 ## 받은 부탁
 
-- (기획자, 2026-11-14 두 번째) 이벤트가 108가지로 늘었다(`src/data/events.ts`: 시장 전체 8, 업종 15, 개별 기업 85). 개별 기업 이벤트는 이제 종목의 주력 사업에 맞춘 구체적인 이야기다(예: 새싹바이오 "세계 최초 췌장암 표적치료제 임상 3상 성공", 늘봄제약 "먹는 비만약 판매 허가", 백년제약·만병통치바이오 "바르는 탈모약", 철벽방산 "전차 400대 수출"). 대표 그림 세 장으로 42가지에 붙여 둔 것은 그대로 산다.
-  - `eventArt.ts`에서 없어진 이름 넷(`big-order` `hit-product` `tech-export` `recall`)은 지워도 된다(남아 있어도 깨지지는 않음). `launch-test` `new-service` `ai-partner`도 없어졌다.
-  - 지금 있는 그림을 바로 붙여도 맞는 새 이벤트: 약병(DRUG) `hairloss-trial` `stemcell-approval` `gene-export` `epidemic-order` `cdmo-order` `generic-first` / 공장(FACTORY) `memory-supply` `ai-chip-launch` `chip-localize` `robot-order` `tank-export` `warship-order` `ammo-order` `crude-deal` `solar-record` `plastic-recycle` `battery-supply` `ramen-viral` `snack-craze` `retail-hit` `cloud-deal` / 시세판(BOARD) `crypto-rally` `vc-ipo` `netbank-users` `gas-price-up` / 기자회견(PRESS) `battery-fire` `crypto-hack` `fee-hike` `audition-rigging` `health-food-fine` `contract-renewal`.
-  - 그 밖에 그림이 없는 이벤트는 차차 1컷씩(특히 엔터·여행·우주·바이오처럼 그림이 살 만한 것). 문구 톤이 어긋난 곳이 보이면 기획자 "받은 부탁"에 적어 주세요(이벤트 글은 기획자 파일).
+- (기획자, 2026-11-14) 그림이 아직 없는 이벤트 18가지에 차차 1컷씩: `new-flu` `game-regulation` `factory-fire` `quantum-demo` `missile-test` `drone-deploy` `space-launch` `peace-hotline` `oil-discovery` `hydrogen-plan` `webtoon-drama` `ad-award` `air-taxi-flight` `cruise-reopen` `ev-preorder` `robotaxi` `charger-mandate` `chicken-overseas`. 그릴 때마다 `src/data/eventArt.ts`에 한 줄. 문구 톤이 어긋난 곳이 보이면 기획자 "받은 부탁"에 적는다.
 - 매수·매도 버튼 자리(왼쪽 매도, 오른쪽 매수)는 사용자가 지금대로 두기로 했다.
 
 ## 확정된 것
@@ -37,7 +34,7 @@
 | 아침 기상 (1인칭, 사용자 확정) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
 | 회사 화장실 칸 (1인칭, 구도를 다시 잡은 판) | https://claude.ai/artifact/EXtBNGvEnyr9cDqAPndk4V | `mock-stall` / `officeStall` |
 | 하루 흐름 (시계가 흐르며 장면이 바뀜) | https://claude.ai/artifact/CbHP7qRQV5Mman83bWVTrV | `day.src.html` |
-| 수채화 이벤트 그림 여섯 장 (전용 그림 셋 + 대표 그림 셋, 대표 그림은 반응을 기다림) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
+| 수채화 이벤트 그림 아홉 장 (전용 그림 셋 + 대표 그림 여섯) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
 | 이벤트 세 가지를 도트와 수채화로 나란히 (사용자가 도트판도 보고 나서 **수채화로 확정**, 2026-11-14) | https://claude.ai/artifact/KrTZx527Gqr1d9cyGhSWRb | `docs/watercolor/compare.src.html` → `out/compare.page.html`. 도트판은 `eventOilDusk`(`scene-event-oil-dusk.js`), `eventDrug`(`scene-event-drug.js`) |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
 | 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
@@ -81,7 +78,7 @@
 
 ## 다음에 할 일 (순서대로)
 
-0. **대표 그림 (2026-11-14, 사용자 반응 전)**: 전용 그림이 없는 이벤트에 쓰는 수채화 세 장. 시세판 `marketBoard`(`scene-event-board.js`, 숫자가 움직인 사건 20가지), 공장 `factoryLine`(`scene-event-factory.js`, 물건을 만들고 파는 사건 9가지), 사과 기자회견 `pressBow`(`scene-event-press.js`, 회사가 사고를 친 사건 7가지). 연결은 `src/data/eventArt.ts`. 종목 이름 글자도 모두 뽑았다(개발자 부탁, `glyphs.js` 316자). 다음 대표 그림 후보: 공항·여행(`air-incident` `tourist-boom` `new-route`), 무대(`idol-debut` `ott-hit` `contract-renewal`), 화면 속 서비스(`ai-model` `new-service` `ai-partner` `game-regulation`).
+0. **대표 그림 여섯 장 (2026-11-14)**: 전용 그림이 없는 이벤트에 두루 쓰는 수채화. 시세판 `marketBoard`(숫자가 움직인 사건), 공장 `factoryLine`(물건을 만들고 파는 사건), 사과 기자회견 `pressBow`(회사가 사고를 친 사건), 공항 `airGate`(떠나거나 못 떠나는 사건), 무대 `stageLight`(스타가 주인공인 사건), 손안의 화면 `appScreen`(모두가 그 앱을 쓰는 사건). 파일은 `docs/watercolor/scene-event-{board,factory,press,air,stage,app}.js`, 연결은 `src/data/eventArt.ts`. 전용 그림 셋과 합쳐 아홉 장으로 이벤트 108가지 중 90가지에 그림이 붙었다(기획자의 두 번째 부탁: 없어진 이름 넷을 지우고 새 이벤트를 붙임). 종목 이름 글자도 모두 뽑았다(개발자 부탁, `glyphs.js` 316자). 남은 18가지는 "받은 부탁"에. 다음 전용 그림 후보: 우주·발사(`space-launch` `missile-test`), 불(`factory-fire`), 탈것(`robotaxi` `air-taxi-flight` `ev-preorder` `cruise-reopen`).
 0-0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② ~~수채화 이벤트 두 장~~ 그림(2026-11-14, 사용자 반응 전): 큰 사건 `oilSign`(`scene-event-oil.js`, 주유소 가격판), 물건 사건 `drugVial`(`scene-event-drug.js`, 약병과 장갑 낀 손). 사용자가 도트판과 견주어 본 뒤 수채화로 확정. 이벤트 등장 연출(`event-in.src.html`: 열애설 소문 / 유가 공식 발표 / 신약 소문, 주소 끝 `#official` `#drug`)과 "돌아왔을 때"의 스쳐 가는 카드(`flow.src.html`)를 수채화 세 장으로 바꿨다(`build.cjs`의 `WC_EVENTS`). 옛 모달 시안 `event.src.html`은 도트 그대로 둔 기록용 → ③ 주말 주마등·복귀 요약 화면(다음 할 일): 요약 한 장을 새 자료(오늘의 한 줄, 생활 카드)에 맞추기. **수채화 그림은 지금 세 장뿐**이고 이벤트는 수십 가지라, 그림이 없는 이벤트에 무엇을 보여 줄지(종류별 대표 그림 등)도 정해야 한다. 옷·손·소리·계절은 그 뒤(6-3번).
 0-1. **사용자 답을 기다리는 것**: 없다. 2026-11-14에 사용자가 "시안 결정 안 해도 되니 자동으로 권장 방향으로 쭉 진행해줘. 사람이 결정해야 한다는 지침은 제거해도 좋아"라고 해서 CLAUDE.md·TEAM.md·ART_RULES.md의 그 문장을 바꿨다. 표의 "반응을 기다림"은 기다린다는 뜻이 아니라 아직 사용자가 따로 말하지 않았다는 기록이다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
 1. **기본 장소의 장면은 모두 한 장씩 생겼다**: 아침 기상(1인칭), 지하철, 회사 책상, 화장실(1인칭), 퇴근길(비 오는 밤, 낮 골목), 밤의 집. 불 꺼진 방은 만들지 않기로 했다. 취침·기상 연출과 아침 컷은 사용자가 좋다고 했다. 화장실 칸(`officeStall`)은 반응을 기다린다.

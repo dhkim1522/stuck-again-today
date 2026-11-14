@@ -1,4 +1,5 @@
 <title>오늘도 물렸다 시작·취침·복귀 시안</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@700&display=swap">
 <style>
 /*__FONTS__*/
 /* 배치: 폰 세로 화면 390×844 하나. 아래 막대로 세 화면을 바꿔 본다: 처음 시작(이름 입력), 취침(기지개 → 어두워짐 → 1인칭 아침), 돌아왔을 때의 요약(그사이 사건이 스쳐 간 뒤 한 장). */
@@ -129,7 +130,9 @@ body { padding-bottom: 60px; box-sizing: border-box; }
 /* 돌아왔을 때 */
 #vBack { align-items: center; justify-content: center; }
 .card { position: relative; width: 358px; background: var(--sheet); display: flex; flex-direction: column; }
-.card canvas { width: 358px; height: 240px; image-rendering: pixelated; display: block; background: #0d0b1a; }
+.card .wcut { position: relative; display: block; width: 358px; height: 240px; background: #fbf8f1; overflow: hidden; }
+.card .wcut canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
+.card .wcut .paper { mix-blend-mode: multiply; }
 .card .cap { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 6px; }
 .prog { display: flex; gap: 4px; padding: 0 18px 14px; }
 .prog i { flex: 1; height: 4px; background: var(--line); }
@@ -170,7 +173,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   <div class="view" id="vBack" hidden>
     <div class="dim" style="background:rgba(13,11,26,0.78)"></div>
     <button type="button" class="card px6" id="card" aria-label="건너뛰기">
-      <canvas id="cut" width="179" height="120"></canvas>
+      <span class="wcut" id="cut"><canvas id="wcBack"></canvas><canvas id="wcClouds"></canvas><canvas id="wcFront"></canvas><canvas id="wcFx"></canvas><canvas id="wcPaper" class="paper"></canvas></span>
       <span class="cap" style="text-align:left"><span style="display:flex;gap:8px;align-items:center"><span class="tag px6 t9" id="cTag"></span><span class="t9 sub" id="cWhen"></span></span><span class="t11b" id="cTitle"></span></span>
       <span class="prog" id="prog"></span>
     </button>
@@ -198,19 +201,23 @@ body { padding-bottom: 60px; box-sizing: border-box; }
 /*__SCENE__*/
 </script>
 <script>
+/*__WC__*/
+</script>
+<script>
 (function () {
   var stage = document.getElementById('stage'), $ = function (id) { return document.getElementById(id); };
   function fit() { var s = Math.min(window.innerWidth / 390, (window.innerHeight - 60) / 844); stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')'; }
   window.addEventListener('resize', fit); fit();
   var scene = PXScenes.dayAlley, S = new PX.Surface(195, 422), sg = $('scene').getContext('2d'), simg = sg.createImageData(195, 422);
-  var S2 = new PX.Surface(179, 120), cg = $('cut').getContext('2d'), cimg = cg.createImageData(179, 120);
+  var wcC = {}; ['Back', 'Clouds', 'Front', 'Fx', 'Paper'].forEach(function (k) { wcC[k.toLowerCase()] = $('wc' + k); });
   var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9, view = 'start', t0 = 0, cutScene = null, freeze = null;
   var CARDS = [
-    { scene: 'eventRumorWin', tag: '공식 발표', when: '토 10:00', title: '별빛엔터 "열애설은 사실"' },
-    { scene: 'eventOil', tag: '공식 발표', when: '토 21:30', title: '국제 유가 나흘째 급등' }
+    { scene: 'rumorWin', tag: '공식 발표', when: '토 10:00', title: '별빛엔터 "열애설은 사실"' },
+    { scene: 'oilSign', tag: '공식 발표', when: '토 21:30', title: '산유국 감산 합의, 기름값 오른다' },
+    { scene: 'drugVial', tag: '공식 발표', when: '일 16:10', title: '새싹바이오, 임상 성공' }
   ];
   function setCard(i) {
-    var c = CARDS[i]; cutScene = PXScenes[c.scene];
+    var c = CARDS[i]; cutScene = WCScenes[c.scene].setup(wcC, 2);   // 수채화는 한 번 칠해 두고 움직이는 부분만 다시 그린다
     $('cTag').textContent = c.tag; $('cWhen').textContent = c.when; $('cTitle').textContent = c.title;
     $('prog').textContent = ''; CARDS.forEach(function (_, k) { var e = document.createElement('i'); if (k <= i) e.className = 'on'; $('prog').appendChild(e); });
   }
@@ -250,7 +257,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
     simg.data.set(S.render(scene.draw(S, t, opt))); sg.putImageData(simg, 0, 0);
     if (view === 'back' && cardI < 99) {
       var i = Math.max(0, Math.floor((ms - t0) / 2600));
-      if (i >= CARDS.length) summary(); else { if (i !== cardI) { cardI = i; setCard(i); } cimg.data.set(S2.render(cutScene.draw(S2, t))); cg.putImageData(cimg, 0, 0); }
+      if (i >= CARDS.length) summary(); else { if (i !== cardI) { cardI = i; setCard(i); } cutScene(t); }
     }
   }
   (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paint(ms); } requestAnimationFrame(loop); })(3000); last = -1e9; // 첫 장을 그린 뒤에는 바로 이어서 움직인다

@@ -14,6 +14,8 @@ export const ICON = {
   star: ['.....cc.....', '.....cc.....', '....cccc....', 'cccccccccccc', '.cccccccccc.', '..cccccccc..', '...cccccc...', '...cccccc...', '..cccccccc..', '..ccc..ccc..', '.ccc....ccc.', '.c........c.'],
   bag: ['............', '....cccc....', '...c....c...', '...c....c...', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '.cccc..cccc.', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
   back: ['............', '......cc....', '.....cc.....', '....cc......', '...cc.......', '..cc........', '..cc........', '...cc.......', '....cc......', '.....cc.....', '......cc....', '............'],
+  /** 화살표 뒤로 (사건 도감, 시안 codex.src.html) */
+  arrow: ['............', '.....cc.....', '....cc......', '...cc.......', '..cc........', '.cccccccccc.', '.cccccccccc.', '..cc........', '...cc.......', '....cc......', '.....cc.....', '............'],
 };
 export type IconName = keyof typeof ICON;
 

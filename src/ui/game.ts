@@ -112,8 +112,10 @@ function keepWorld(day: number): void {
  * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
  * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
  * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
- * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다)
- * 예: #1410-open-hold-s12, #1830-moment-upper-still
+ * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다),
+ * seen(지난 8거래일의 소식을 본 것으로 사건 도감 칸을 연 계좌), dex(폰을 열어 사건 도감 화면, seen 포함. 뒤에 empty면 0개,
+ * macro·industry·company면 그 층만, detail이면 자세히 보기), entry(내 정보를 사건 도감 들머리가 보이게 내려서)
+ * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #1410-seen-me-open-entry-still
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
@@ -170,8 +172,9 @@ function devGame(): Game {
   }
   // -drive: 첫날 차를 산 계좌 (차 안 출퇴근 장면 확인용. 그림이 없으면 지하철 그대로)
   if (devFlags.includes('drive')) g.account.forks = [{ id: 'buy-car', day: g.account.startDay, pending: false, choice: 'yes' }];
-  // -d3: 처음 시작한 날보다 3거래일 뒤 (그사이 생활비·카드·결산은 정산된다)
-  const later = Number(devFlags.find((f) => /^d\d+$/.test(f))?.slice(1) ?? 0);
+  // -d3: 처음 시작한 날보다 3거래일 뒤 (그사이 생활비·카드·결산은 정산된다). 사건 도감(-seen, -dex)은 따로 없으면 10거래일 뒤
+  const dex = devFlags.includes('seen') || devFlags.includes('dex');
+  const later = Number(devFlags.find((f) => /^d\d+$/.test(f))?.slice(1) ?? (dex ? 10 : 0));
   g.clock.game = { ...g.clock.game, day: g.clock.game.day + later };
   // -back: 첫날 10시에 종목 셋을 사 두고 10:30에 마지막으로 본 계좌 (돌아왔을 때 요약)
   if (devFlags.includes('back')) {
@@ -184,8 +187,8 @@ function devGame(): Game {
     buyMovers(g, { day: g.clock.game.day, minute: 10 * 60 });
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
-  if (devFlags.includes('moment')) {
-    devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
+  if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
+  if (devFlags.includes('moment') || dex) {
     // 장면이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {

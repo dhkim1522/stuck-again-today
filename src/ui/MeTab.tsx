@@ -1,4 +1,4 @@
-// 내 정보 탭: 총자산, 이번 달 살림(월급·월세·생활비·생활 카드), 지난 결산, 꿈이었다. 시안: docs/pixel/phone.src.html
+// 내 정보 탭: 총자산, 사건 도감 들머리, 이번 달 살림(월급·월세·생활비·생활 카드), 지난 결산, 꿈이었다. 시안: docs/pixel/phone.src.html, codex.src.html
 // 돈이 들고 나는 것은 등락 색을 쓰지 않는다(들어오는 돈은 --sun에 +, 나가는 돈은 본문 색에 -). 빨강·파랑은 투자 결과에만.
 
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { dateLabel, tone, won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
+import { DexEntryCard, DexView } from './DexView.tsx';
 import './me.css';
 
 /** 214000 → '+214,000원', -64200 → '-64,200원' (부호는 금액 쪽에만) */
@@ -119,6 +120,8 @@ const flowTone = (n: number) => (n > 0 ? 'in' : '');
 
 export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange: () => void }) {
   const [asking, setAsking] = useState(() => devFlags.includes('dream'));
+  // 사건 도감: 탭 안을 채운다. 내 정보는 숨겨 두기만 해서 돌아오면 보던 자리 그대로
+  const [dex, setDex] = useState(() => devFlags.includes('dex'));
   const a = game.account;
   const p = portfolio(a, world, t);
   const diff = p.total - MONEY.startCash;
@@ -140,136 +143,140 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
   const rentNote = b.rent.paid ? '이번 달 냄' : b.rent.nextMonth ? '다음 달부터' : '아직이에요';
 
   return (
-    <div className="pane me">
-      <div className="ttl">
-        <span className="t14">내 정보</span>
-      </div>
-      <StageBox game={game} total={p.total} />
-      <div className="box px6">
-        <div className="kv">
-          <span className="t9 sub">총자산</span>
-          <span className="t14 total">
-            {won(p.total)}
-            <small>원</small>
-          </span>
+    <>
+      {dex && <DexView game={game} onBack={() => setDex(false)} />}
+      <div className="pane me" hidden={dex}>
+        <div className="ttl">
+          <span className="t14">내 정보</span>
         </div>
-        <div className="kv">
-          <span className="t9 sub">주식</span>
-          <span className="t11">{won(p.stocks)}원</span>
+        <StageBox game={game} total={p.total} />
+        <div className="box px6">
+          <div className="kv">
+            <span className="t9 sub">총자산</span>
+            <span className="t14 total">
+              {won(p.total)}
+              <small>원</small>
+            </span>
+          </div>
+          <div className="kv">
+            <span className="t9 sub">주식</span>
+            <span className="t11">{won(p.stocks)}원</span>
+          </div>
+          <div className="kv">
+            <span className="t9 sub">현금</span>
+            <span className={`t11${p.cash < 0 ? ' up' : ''}`}>{won(p.cash)}원</span>
+          </div>
+          <div className="kv">
+            <span className="t9 sub">처음보다</span>
+            <span className={`t11 ${tone(Math.round(diff))}`}>
+              {signedWon(diff)} ({plainPct(diff / MONEY.startCash)})
+            </span>
+          </div>
         </div>
-        <div className="kv">
-          <span className="t9 sub">현금</span>
-          <span className={`t11${p.cash < 0 ? ' up' : ''}`}>{won(p.cash)}원</span>
-        </div>
-        <div className="kv">
-          <span className="t9 sub">처음보다</span>
-          <span className={`t11 ${tone(Math.round(diff))}`}>
-            {signedWon(diff)} ({plainPct(diff / MONEY.startCash)})
-          </span>
-        </div>
-      </div>
+        <DexEntryCard game={game} onOpen={() => setDex(true)} />
 
-      <span className="t9 sub day">이번 달 살림</span>
-      <div className="box px6">
-        <div className="kv">
-          <span className="t11">월급</span>
-          <span className={`t11 ${b.salary.received ? flowTone(b.salary.amount) : 'sub'}`}>
-            {signedWon(b.salary.received ? b.salary.amount : MONEY.salary)}
-          </span>
+        <span className="t9 sub day">이번 달 살림</span>
+        <div className="box px6">
+          <div className="kv">
+            <span className="t11">월급</span>
+            <span className={`t11 ${b.salary.received ? flowTone(b.salary.amount) : 'sub'}`}>
+              {signedWon(b.salary.received ? b.salary.amount : MONEY.salary)}
+            </span>
+          </div>
+          <div className="kv sub-kv">
+            <span className="t9 sub">{b.salary.received ? '매달 25일' : `매달 25일 · ${salaryLeft}`}</span>
+            <span className="t9 sub">{salaryNote}</span>
+          </div>
+          <div className="kv">
+            <span className="t11">월세</span>
+            <span className={`t11${b.rent.paid ? '' : ' sub'}`}>{signedWon(b.rent.paid ? b.rent.amount : -livingCosts(a).rent)}</span>
+          </div>
+          <div className="kv sub-kv">
+            <span className="t9 sub">매달 1일</span>
+            <span className="t9 sub">{rentNote}</span>
+          </div>
+          <div className="kv">
+            <span className="t11">생활비</span>
+            <span className="t11">{signedWon(b.living.amount)}</span>
+          </div>
+          <div className="kv sub-kv">
+            <span className="t9 sub">
+              하루 {won(livingCosts(a).livingPerDay)}원 · {b.living.days}일째
+            </span>
+            <span className="t9 sub">매일 빠져요</span>
+          </div>
+          {b.card.count > 0 && (
+            <>
+              <div className="kv">
+                <span className="t11">생활 카드</span>
+                <span className={`t11 ${flowTone(b.card.amount)}`}>{signedWon(b.card.amount)}</span>
+              </div>
+              <div className="kv sub-kv">
+                <span className="t9 sub">이번 달 {b.card.count}번</span>
+              </div>
+            </>
+          )}
         </div>
-        <div className="kv sub-kv">
-          <span className="t9 sub">{b.salary.received ? '매달 25일' : `매달 25일 · ${salaryLeft}`}</span>
-          <span className="t9 sub">{salaryNote}</span>
-        </div>
-        <div className="kv">
-          <span className="t11">월세</span>
-          <span className={`t11${b.rent.paid ? '' : ' sub'}`}>{signedWon(b.rent.paid ? b.rent.amount : -livingCosts(a).rent)}</span>
-        </div>
-        <div className="kv sub-kv">
-          <span className="t9 sub">매달 1일</span>
-          <span className="t9 sub">{rentNote}</span>
-        </div>
-        <div className="kv">
-          <span className="t11">생활비</span>
-          <span className="t11">{signedWon(b.living.amount)}</span>
-        </div>
-        <div className="kv sub-kv">
-          <span className="t9 sub">
-            하루 {won(livingCosts(a).livingPerDay)}원 · {b.living.days}일째
-          </span>
-          <span className="t9 sub">매일 빠져요</span>
-        </div>
-        {b.card.count > 0 && (
-          <>
-            <div className="kv">
-              <span className="t11">생활 카드</span>
-              <span className={`t11 ${flowTone(b.card.amount)}`}>{signedWon(b.card.amount)}</span>
+
+        <span className="t9 sub day">지난 결산</span>
+        <div className="box px6">
+          {past.length === 0 && <span className="t9 sub">아직 결산이 없어요. 20시에 첫 결산이 나와요</span>}
+          {past.map((d) => (
+            <div key={d.day} className="past">
+              <div className="kv">
+                <span className="t9 sub">{dateLabel(d.date)}</span>
+                <span className={`t11 ${tone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</span>
+              </div>
+              <span className="t9 line">{d.line}</span>
             </div>
-            <div className="kv sub-kv">
-              <span className="t9 sub">이번 달 {b.card.count}번</span>
+          ))}
+        </div>
+
+        {canNotify() && (
+          <div className="box px6 kv notify-row">
+            <span className="col">
+              <span className="t11">알림</span>
+              <span className="t9 sub">켜 둔 채 다른 창을 볼 때만</span>
+            </span>
+            <button
+              type="button"
+              className={`btn px6 t9${notifyState(game).on ? ' main' : ''}`}
+              onClick={() => {
+                if (notifyState(game).on) {
+                  declineNotify(game);
+                  onChange();
+                } else void askNotify(game).then(onChange);
+              }}
+            >
+              {notifyState(game).on ? '켜짐' : '꺼짐'}
+            </button>
+          </div>
+        )}
+        <button type="button" className="dream px6 t11" onClick={() => setAsking(true)}>
+          꿈이었다
+        </button>
+        <span className="t9 sub dream-note">내 재산만 처음으로 돌아가요</span>
+
+        {asking && (
+          <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
+            <span className="t14" id="dream-ttl">
+              전부 꿈이었다면
+            </span>
+            <span className="t9 sub txt">
+              내 주식과 현금이 처음 {startMan}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.
+            </span>
+            <div className="btns">
+              <button type="button" className="btn px6 t11" onClick={() => setAsking(false)}>
+                그만두기
+              </button>
+              <button type="button" className="btn main px6 t11b" onClick={wake}>
+                꿈에서 깨기
+              </button>
             </div>
-          </>
+          </div>
         )}
       </div>
-
-      <span className="t9 sub day">지난 결산</span>
-      <div className="box px6">
-        {past.length === 0 && <span className="t9 sub">아직 결산이 없어요. 20시에 첫 결산이 나와요</span>}
-        {past.map((d) => (
-          <div key={d.day} className="past">
-            <div className="kv">
-              <span className="t9 sub">{dateLabel(d.date)}</span>
-              <span className={`t11 ${tone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</span>
-            </div>
-            <span className="t9 line">{d.line}</span>
-          </div>
-        ))}
-      </div>
-
-      {canNotify() && (
-        <div className="box px6 kv notify-row">
-          <span className="col">
-            <span className="t11">알림</span>
-            <span className="t9 sub">켜 둔 채 다른 창을 볼 때만</span>
-          </span>
-          <button
-            type="button"
-            className={`btn px6 t9${notifyState(game).on ? ' main' : ''}`}
-            onClick={() => {
-              if (notifyState(game).on) {
-                declineNotify(game);
-                onChange();
-              } else void askNotify(game).then(onChange);
-            }}
-          >
-            {notifyState(game).on ? '켜짐' : '꺼짐'}
-          </button>
-        </div>
-      )}
-      <button type="button" className="dream px6 t11" onClick={() => setAsking(true)}>
-        꿈이었다
-      </button>
-      <span className="t9 sub dream-note">내 재산만 처음으로 돌아가요</span>
-
-      {asking && (
-        <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
-          <span className="t14" id="dream-ttl">
-            전부 꿈이었다면
-          </span>
-          <span className="t9 sub txt">
-            내 주식과 현금이 처음 {startMan}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.
-          </span>
-          <div className="btns">
-            <button type="button" className="btn px6 t11" onClick={() => setAsking(false)}>
-              그만두기
-            </button>
-            <button type="button" className="btn main px6 t11b" onClick={wake}>
-              꿈에서 깨기
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 

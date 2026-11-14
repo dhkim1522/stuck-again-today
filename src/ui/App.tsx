@@ -12,7 +12,7 @@ import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
-import { recordDex } from './dex.ts';
+import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
 import { TestButton } from './TestPanel.tsx';
 import { checkGuides, nextGuide } from './guide.ts';
@@ -273,6 +273,8 @@ function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null 
 function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
+  // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
+  useState(() => (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
   // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
   useEffect(() => {
@@ -310,12 +312,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [game]);
   const [, redraw] = useState(0);
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => devFlags.includes('open') || (!devMode && loadOpen()));
+  const [open, setOpenState] = useState(() => devFlags.includes('open') || devFlags.includes('dex') || (!devMode && loadOpen()));
   const setOpen = (v: boolean) => {
     setOpenState(v);
     if (!devMode) saveOpen(v);
   };
-  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') ? 'me' : devFlags.includes('market') ? 'market' : 'stock'));
+  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') || devFlags.includes('dex') ? 'me' : devFlags.includes('market') ? 'market' : 'stock'));
   const [view, setView] = useState<PhoneView>(() => {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };

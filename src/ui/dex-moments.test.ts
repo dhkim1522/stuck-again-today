@@ -33,6 +33,19 @@ describe('사건 도감', () => {
     }
   });
 
+  it('결말 도장 수는 사건마다 본 결말의 합, 결말 목록은 단계 순서대로 마지막 단계만', () => {
+    const dex = D.dexOf(g);
+    expect(D.dexProgress(g).stamps).toBe(Object.values(dex).reduce((n, d) => n + d.endings.length, 0));
+    for (const e of EVENTS) {
+      const list = D.dexEndingList(e.id);
+      expect(list.length).toBe(D.dexEndings(g, e.id).total);
+      expect(list.length).toBeGreaterThan(0);
+      const order = Object.keys(e.stages);
+      expect(list.map((x) => order.indexOf(x.k))).toEqual([...list.map((x) => order.indexOf(x.k))].sort((a, b) => a - b));
+      for (const x of list) expect(e.stages[x.k]!.next?.length ?? 0).toBe(0);
+    }
+  });
+
   it('도감 칸의 이름: events.ts의 name, 없으면 첫 단계 제목(종목·사람 자리는 ○○)', () => {
     for (const e of EVENTS) {
       const n = D.dexName(e.id);

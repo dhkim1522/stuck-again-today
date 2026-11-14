@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
-/* 구성: 게임의 어두운 화면 위에 이벤트 모달 세 장을 나란히. 그림은 실제로 움직인다 */
+/* 구성: 게임의 어두운 화면 위에 이벤트 모달을 나란히. 그림은 실제로 움직인다 (화면에 보이는 것만) */
 :root { --bg: #151228; --card: #221d40; --line: #3a3466; --fg: #ece5d6; --dim: #a39fc0; --warm: #fcd58e; --rumor: #c3c0ea; --official: #ff8a7a; color-scheme: dark;
   --body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.6;
@@ -19,64 +19,25 @@ header p { margin: 0; color: var(--dim); max-width: 60ch; }
 .kind { font-size: 13px; color: var(--dim); }
 .tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 8px; border: 2px solid currentColor; color: var(--rumor); width: fit-content; }
 .tag.official { color: var(--official); }
-h2 { font-size: 18px; line-height: 1.4; margin: 0; }
-.txt p { margin: 0; color: var(--dim); font-size: 15px; }
+h2 { font-size: 17px; line-height: 1.4; margin: 0; text-wrap: balance; }
 .note { color: var(--dim); max-width: 66ch; margin: 0; padding-left: 20px; }
 .note li + li { margin-top: 4px; }
 h3 { font-size: 17px; margin: 0 0 6px; color: var(--warm); }
 </style>
 <main>
 <header>
-<h1>수채화 이벤트 그림 아홉 장</h1>
-<p>첫 줄은 사건 하나에 맞춘 그림이고, 나머지 두 줄은 전용 그림이 없는 사건에 두루 쓰는 대표 그림입니다. 이벤트 108가지 가운데 90가지가 이 아홉 장으로 채워집니다.</p>
+<h1>수채화 이벤트 그림 열다섯 장</h1>
+<p>이벤트 108가지 모두에 그림이 붙었습니다. 사건 하나에 맞춘 전용 그림이 셋, 비슷한 사건에 두루 쓰는 대표 그림이 열둘입니다. 카드의 제목은 그 그림이 쓰이는 사건 가운데 하나입니다.</p>
 </header>
-<div class="row">
-  <article class="card" data-scene="rumorWin">
-    <div class="pic" role="img" aria-label="밤의 카페 창 너머 두 사람과, 어둠 속에서 몰래 사진을 찍는 사람"></div>
-    <div class="txt"><span class="kind">사람 사건 · 기준 그림</span><span class="tag">소문</span><h2>별빛엔터 소속 아이돌 열애설</h2><p>창가에서 찍힌 사진 한 장이 퍼지고 있다. 팬덤이 술렁인다.</p></div>
-  </article>
-  <article class="card" data-scene="oilSign">
-    <div class="pic" role="img" aria-label="노을 진 주유소. 커다란 가격판의 숫자가 계속 오르고, 기름통을 든 사람이 올려다본다. 차들이 줄을 섰다"></div>
-    <div class="txt"><span class="kind">큰 사건 · 새 그림</span><span class="tag official">공식 발표</span><h2>산유국 감산 합의, 기름값 오른다</h2><p>주유소 가격판 숫자가 올라간다. 항공사들은 유류할증료를 만지작거린다.</p></div>
-  </article>
-  <article class="card" data-scene="drugVial">
-    <div class="pic" role="img" aria-label="실험실. 장갑 낀 손이 3상이라고 적힌 약병을 들어 올리고, 보안경을 쓴 연구원이 들여다본다. 뒤의 모니터에는 오르는 그래프"></div>
-    <div class="txt"><span class="kind">물건 사건 · 새 그림</span><span class="tag">소문</span><h2>새싹바이오, 임상 결과 좋다는 소문</h2><p>학회 발표를 앞두고 "결과가 좋다"는 말이 새어 나왔다.</p></div>
-  </article>
-  <article class="card" data-scene="marketBoard">
-    <div class="pic" role="img" aria-label="증권사 시세판 앞에 선 네 사람. 머리를 감싸 쥔 사람과 만세를 부르는 사람이 나란히 있다"></div>
-    <div class="txt"><span class="kind">대표 그림 · 숫자가 움직인 사건</span><span class="tag official">공식 발표</span><h2>환율 1,500원 돌파</h2><p>해외여행 가려던 사람들이 계산기를 두드린다. 수출 회사들은 표정 관리 중.</p></div>
-  </article>
-  <article class="card" data-scene="factoryLine">
-    <div class="pic" role="img" aria-label="공장 컨베이어를 따라 나오는 상자들. 맨 앞 상자에 출하 도장이 찍힌다"></div>
-    <div class="txt"><span class="kind">대표 그림 · 물건을 만들고 파는 사건</span><span class="tag official">공식 발표</span><h2>매일라면 "불지옥면", 해외 먹방 타고 품절</h2><p>공장을 밤새 돌린다고 한다.</p></div>
-  </article>
-  <article class="card" data-scene="pressBow">
-    <div class="pic" role="img" aria-label="기자회견장에서 마이크 다발 앞에 고개를 깊이 숙인 대표와 플래시를 터뜨리는 기자들"></div>
-    <div class="txt"><span class="kind">대표 그림 · 회사가 사고를 친 사건</span><span class="tag official">공식 발표</span><h2>톡톡메신저, 서비스 반나절 먹통</h2><p>대표가 고개를 숙였다. 보상안은 "검토 중"이라고 한다.</p></div>
-  </article>
-  <article class="card" data-scene="airGate">
-    <div class="pic" role="img" aria-label="공항 출발 대합실. 안내판에 탑승 중, 지연, 결항이 섞여 있고 여행 가방을 든 사람이 올려다본다"></div>
-    <div class="txt"><span class="kind">대표 그림 · 떠나거나 못 떠나는 사건</span><span class="tag official">공식 발표</span><h2>공항 관제 시스템 마비, 항공편 무더기 결항</h2><p>여행객들이 공항에서 밤을 새웠다. 보상 문제로 항공사가 골치다.</p></div>
-  </article>
-  <article class="card" data-scene="stageLight">
-    <div class="pic" role="img" aria-label="공연장 무대 위의 세 사람과 객석의 응원봉"></div>
-    <div class="txt"><span class="kind">대표 그림 · 스타가 주인공인 사건</span><span class="tag">소문</span><h2>별빛엔터 신인 걸그룹, 데뷔 앞두고 연습 영상 천만 뷰</h2><p>아직 이름도 안 정해졌는데 팬 카페부터 생겼다.</p></div>
-  </article>
-  <article class="card" data-scene="appScreen">
-    <div class="pic" role="img" aria-label="지하철에서 손에 든 폰 화면 속 도우미와 치솟는 사용자 수. 뒤의 승객들도 모두 폰을 본다"></div>
-    <div class="txt"><span class="kind">대표 그림 · 모두가 그 앱을 쓰는 사건</span><span class="tag official">공식 발표</span><h2>말 잘하는 새 AI 공개, 칩 수요 폭발 전망</h2><p>전 세계가 새 AI에 말을 걸고 있다. 서버용 칩이 모자란다고 한다.</p></div>
-  </article>
-</div>
+<div class="row" id="row"></div>
 <section>
 <h3>제가 정한 것</h3>
 <ul class="note">
-<li>큰 사건은 멀리서 잡되 사람 대신 물건(가격판)을 주인공으로 크게 세웠습니다. 숫자가 쉬지 않고 올라갑니다.</li>
-<li>물건 사건은 약병을 화면 가운데에 크게 두고, 사람은 화면 밖으로 잘리게 그렸습니다.</li>
-<li>그림마다 색을 일부러 다르게 잡았습니다. 열애설은 밤의 남색과 주황, 유가는 노을의 보라와 주황, 신약은 청록, 시세판은 짙은 남색에 빨강과 파랑, 공장은 노랑과 회색, 기자회견은 파랑과 흰 플래시입니다.</li>
-<li>시세판 그림은 오르는 사건과 내리는 사건에 모두 쓰려고, 머리를 감싸 쥔 사람과 만세를 부르는 사람을 함께 세웠습니다.</li>
-<li>폰 화면 속 도우미의 대답("그걸 알면 제가 여기 있겠어요?")은 제가 지은 농담입니다.</li>
-<li>사건 글 가운데 먹통, 품절, 데뷔 사건의 설명 한 줄은 시안용으로 제가 적은 것입니다. 실제 글은 기획자 세션의 이벤트 자료를 따릅니다.</li>
+<li>어느 사건에 어느 그림을 쓸지 나눴습니다. 규제·대책·방역은 정부 발표, 품절과 유행은 줄 선 가게, 사고는 사과 기자회견으로 보냈습니다.</li>
+<li>그림마다 색을 다르게 잡아, 그림만 봐도 어떤 종류의 사건인지 짐작되게 했습니다.</li>
+<li>시세판은 오르는 사건과 내리는 사건에 모두 쓰려고, 머리를 감싸 쥔 사람과 만세를 부르는 사람을 함께 세웠습니다.</li>
+<li>폰 화면 속 대화("내일 뭐 오를까?" / "그걸 알면 제가 여기 있겠어요?")는 제가 지은 농담입니다.</li>
+<li>정부 발표 그림에는 수어 통역사를 넣었습니다. 손 모양이 계속 바뀝니다.</li>
 </ul>
 </section>
 </main>
@@ -88,19 +49,45 @@ h3 { font-size: 17px; margin: 0 0 6px; color: var(--warm); }
 </script>
 <script>
 (function () {
+  // [그림, 종류, 딱지(소문이면 0), 그 그림이 쓰이는 사건의 제목 하나, 쓰이는 사건 수, 그림 설명]
+  var CARDS = [
+    ['rumorWin', '전용 그림', 0, '별빛엔터 소속 아이돌 열애설', 1, '밤의 카페 창 너머 두 사람과, 어둠 속에서 몰래 사진을 찍는 사람'],
+    ['oilSign', '전용 그림 · 유가', 1, '산유국 감산 합의, 기름값 오른다', 2, '노을 진 주유소의 가격판 숫자가 계속 오르고, 차들이 줄을 섰다'],
+    ['factoryFire', '전용 그림', 1, '다듬이장비 공장에 불, 생산 멈춰', 1, '밤의 공장 지붕에서 솟는 불길과 물을 쏘는 소방차'],
+    ['drugVial', '신약·바이오', 1, '새싹바이오, 세계 최초 췌장암 표적치료제 임상 3상 성공', 9, '장갑 낀 손이 약병을 들어 올리고 연구원이 들여다본다'],
+    ['rocketLaunch', '우주·시험 발사', 0, '별똥위성 위성, 내일 새벽 발사', 3, '새벽 바닷가 발사대에서 떠오르는 로켓과 지켜보는 사람들'],
+    ['futureRide', '새로운 탈것', 1, '자율주행랩, 서울 도심 운전자 없는 택시 시범 운행 허가', 3, '운전석이 빈 택시와 두리번거리는 손님, 하늘 택시'],
+    ['seaRig', '바다', 0, '심해시추, 동해 가스전 시추 결과 발표 임박', 2, '먼바다의 시추선과 지나가는 여객선'],
+    ['marketBoard', '숫자가 움직인 사건', 1, '환율 1,500원 돌파', 22, '시세판 앞에서 머리를 감싸 쥔 사람과 만세를 부르는 사람'],
+    ['factoryLine', '물건을 만들고 파는 사건', 0, '먼나라, 철벽방산 전차 400대 도입 검토', 18, '컨베이어를 따라 나오는 상자와 출하 도장'],
+    ['queueShop', '품절·유행', 1, '바삭치킨 큰나라 1호점, 개업 첫날 줄 8시간', 7, '가게 앞에서 화면 앞까지 이어진 줄과 품절 쪽지'],
+    ['pressBow', '회사가 사고를 친 사건', 1, '톡톡메신저, 서비스 반나절 먹통', 12, '마이크 다발 앞에 고개를 숙인 대표와 터지는 플래시'],
+    ['govBrief', '규제·대책·방역', 1, '정부, 확률형 아이템·플랫폼 수수료 규제', 9, '연단에서 발표하는 관료와 수어 통역사'],
+    ['airGate', '떠나거나 못 떠나는 사건', 1, '공항 관제 시스템 마비, 항공편 무더기 결항', 5, '공항 출발 안내판을 올려다보는 여행객'],
+    ['stageLight', '스타가 주인공인 사건', 0, '별빛엔터 신인 걸그룹, 데뷔 앞두고 연습 영상 천만 뷰', 9, '조명이 꽂힌 무대 위 세 사람과 객석의 응원봉'],
+    ['appScreen', '모두가 그 앱을 쓰는 사건', 1, '말 잘하는 새 AI 공개, 칩 수요 폭발 전망', 5, '지하철에서 든 폰 속 도우미와 치솟는 사용자 수']
+  ];
   var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var still = location.hash === '#still';
+  var still = location.hash === '#still', row = document.getElementById('row'), items = [];
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function go() {
-    var frames = [];
-    document.querySelectorAll('.card').forEach(function (card) {
-      var pic = card.querySelector('.pic'), c = {};
-      ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (k) { var cv = document.createElement('canvas'); cv.className = k; pic.appendChild(cv); c[k] = cv; });
-      frames.push(WCScenes[card.getAttribute('data-scene')].setup(c, 2));
+    CARDS.forEach(function (d) {
+      var card = el('article', 'card'), pic = el('div', 'pic'), txt = el('div', 'txt'), c = {};
+      pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', d[5]);
+      ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (k) { var cv = el('canvas', k); pic.appendChild(cv); c[k] = cv; });
+      txt.appendChild(el('span', 'kind', d[1] + ' · 사건 ' + d[4] + '가지'));
+      txt.appendChild(el('span', 'tag' + (d[2] ? ' official' : ''), d[2] ? '공식 발표' : '소문'));
+      txt.appendChild(el('h2', '', d[3]));
+      card.appendChild(pic); card.appendChild(txt); row.appendChild(card);
+      var frame = WCScenes[d[0]].setup(c, 2); frame(3);
+      items.push({ el: pic, frame: frame, on: false });
     });
-    frames.forEach(function (f) { f(3); });
     if (still) return;
+    // 화면에 보이는 그림만 움직인다
+    if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (es) { es.forEach(function (e) { items.forEach(function (it) { if (it.el === e.target) it.on = e.isIntersecting; }); }); }); items.forEach(function (it) { io.observe(it.el); }); }
+    else items.forEach(function (it) { it.on = true; });
     var last = -1e9, t0 = performance.now() - 3000;
-    (function loop(ms) { if (ms - last >= (slow ? 600 : 83)) { last = ms; frames.forEach(function (f) { f((ms - t0) / 1000); }); } requestAnimationFrame(loop); })(0);
+    (function loop(ms) { if (ms - last >= (slow ? 600 : 83)) { last = ms; items.forEach(function (it) { if (it.on) it.frame((ms - t0) / 1000); }); } requestAnimationFrame(loop); })(0);
   }
   var fonts = document.fonts ? Promise.all([document.fonts.load('700 20px Gaegu'), document.fonts.load('700 15px "Noto Sans KR"')]) : Promise.resolve();
   Promise.race([fonts, new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);

@@ -2,7 +2,8 @@
 // 그림을 새로 그리면 여기에 한 줄 더한다. 그림이 없는 이벤트는 그림 없이 글만 뜬다.
 // 전용 그림이 없는 이벤트는 종류별 대표 그림을 쓴다: 숫자가 움직인 사건은 시세판(BOARD), 물건을 만들고 파는 사건은 공장(FACTORY),
 // 회사가 사고를 친 사건은 사과 기자회견(PRESS), 떠나거나 못 떠나는 사건은 공항(AIR), 스타가 주인공인 사건은 무대(STAGE),
-// 모두가 그 앱을 쓰는 사건은 손안의 화면(APP). 전용 그림이 생기면 그 이벤트의 줄만 바꾼다.
+// 모두가 그 앱을 쓰는 사건은 손안의 화면(APP), 정부가 무언가를 내놓은 사건은 정부 발표(GOV), 사람들이 사려고 줄을 서는 사건은 줄 선 가게(QUEUE),
+// 그 밖에 발사(ROCKET), 새로운 탈것(RIDE), 바다(SEA). 전용 그림이 생기면 그 이벤트의 줄만 바꾼다.
 // alt는 그림을 볼 수 없는 사람에게 읽어 주는 설명.
 
 export interface EventArt {
@@ -49,31 +50,70 @@ const APP: EventArt = {
   alt: '지하철에서 손에 든 폰. 화면 속 도우미가 "그걸 알면 제가 여기 있겠어요?"라고 대답하고, 쓰는 사람 수가 치솟는다. 뒤의 승객들도 모두 폰을 보고 있다.',
 };
 
+const ROCKET: EventArt = {
+  scene: 'rocketLaunch',
+  alt: '새벽 바닷가 발사대에서 로켓이 불기둥을 뿜으며 막 떠오른다. 언덕 위에서 사람들이 숨죽이고 지켜본다.',
+};
+const FIRE: EventArt = {
+  scene: 'factoryFire',
+  alt: '밤, 공장 지붕에서 불길과 검은 연기가 솟는다. 소방차가 사다리를 뻗고 두 사람이 호스로 물을 쏜다.',
+};
+const RIDE: EventArt = {
+  scene: 'futureRide',
+  alt: '운전석이 빈 무인 택시가 도심을 달린다. 뒷자리 손님은 창에 손을 붙이고 두리번거린다. 빌딩 사이로 하늘 택시가 날아간다.',
+};
+const SEA: EventArt = {
+  scene: 'seaRig',
+  alt: '먼바다의 시추선에서 불꽃이 오르고, 큰 여객선이 그 옆을 지나간다. 갈매기가 날고 물결이 반짝인다.',
+};
+const GOV: EventArt = {
+  scene: 'govBrief',
+  alt: '정부 브리핑실. 연단의 관료가 지시봉으로 발표 판의 막대 그림을 가리키고, 옆에서 수어 통역사가 손으로 옮긴다. 기자들이 노트북으로 받아 적는다.',
+};
+const QUEUE: EventArt = {
+  scene: 'queueShop',
+  alt: '가게 앞에서 시작한 줄이 화면 앞까지 구불구불 이어진다. 유리문에는 품절 쪽지가 붙었고, 줄 끝 팻말에는 3시간이라고 적혀 있다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
+  // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
-  'opec-cut': OIL,
-  'strait-tension': OIL,
-  clinical: DRUG,
-  'drug-approval': DRUG,
-  'drug-fasttrack': DRUG,
-  'hairloss-trial': DRUG, 'stemcell-approval': DRUG, 'gene-export': DRUG, 'epidemic-order': DRUG, 'cdmo-order': DRUG, 'generic-first': DRUG,
-  // 숫자가 움직인 사건
-  'rate-cut': BOARD, 'rate-hike': BOARD, 'fx-surge': BOARD, 'value-up': BOARD, 'global-crash': BOARD, 'trading-frenzy': BOARD, tariff: BOARD, 'windfall-tax': BOARD,
-  earnings: BOARD, 'earnings-shock': BOARD, buyback: BOARD, 'rights-offering': BOARD, 'dividend-up': BOARD, 'stock-split': BOARD, 'block-sale': BOARD,
-  delisting: BOARD, 'celeb-buy': BOARD, 'ma-target': BOARD, 'political-theme': BOARD, 'youtuber-pick': BOARD,
-  'crypto-rally': BOARD, 'vc-ipo': BOARD, 'gas-price-up': BOARD, 'lithium-stake': BOARD, 'patent-suit': BOARD,
-  // 물건을 만들고 파는 사건
-  'cost-spike': FACTORY, 'kfood-boom': FACTORY, 'chip-glut': FACTORY, 'lithium-crash': FACTORY, 'defense-export': FACTORY, 'ev-subsidy': FACTORY,
-  'memory-supply': FACTORY, 'ai-chip-launch': FACTORY, 'chip-localize': FACTORY, 'robot-order': FACTORY, 'tank-export': FACTORY, 'warship-order': FACTORY,
-  'ammo-order': FACTORY, 'crude-deal': FACTORY, 'solar-record': FACTORY, 'plastic-recycle': FACTORY, 'battery-supply': FACTORY, 'ramen-viral': FACTORY,
-  'snack-craze': FACTORY, 'retail-hit': FACTORY, 'cloud-deal': FACTORY, 'makgeolli-boom': FACTORY, 'kbeauty-star': FACTORY, 'solid-state-demo': FACTORY,
-  // 회사가 사고를 친 사건
-  embezzle: PRESS, 'ceo-gaffe': PRESS, 'data-leak': PRESS, outage: PRESS, 'mis-selling': PRESS, contamination: PRESS,
-  'battery-fire': PRESS, 'crypto-hack': PRESS, 'fee-hike': PRESS, 'audition-rigging': PRESS, 'health-food-fine': PRESS, 'contract-renewal': PRESS,
-  // 떠나거나 못 떠나는 사건
-  'air-incident': AIR, 'tourist-boom': AIR, 'new-route': AIR, 'group-tour': AIR, 'airline-merger': AIR,
-  // 스타가 주인공인 사건
-  'idol-debut': STAGE, comeback: STAGE, 'world-tour': STAGE, 'virtual-concert': STAGE, 'ott-hit': STAGE, 'ott-original': STAGE, 'movie-hit': STAGE,
-  // 모두가 그 앱을 쓰는 사건
-  'ai-model': APP, 'ai-assistant': APP, 'sns-challenge': APP, 'game-launch': APP, 'netbank-users': APP,
+  // 유가 (전용 그림)
+  'strait-tension': OIL, 'opec-cut': OIL,
+  // 약병: 신약·바이오
+  'drug-fasttrack': DRUG, clinical: DRUG, 'drug-approval': DRUG, 'hairloss-trial': DRUG, 'stemcell-approval': DRUG, 'gene-export': DRUG,
+  'epidemic-order': DRUG, 'cdmo-order': DRUG, 'generic-first': DRUG,
+  // 발사: 우주·시험 발사
+  'missile-test': ROCKET, 'drone-deploy': ROCKET, 'space-launch': ROCKET,
+  // 공장 화재 (전용 그림)
+  'factory-fire': FIRE,
+  // 새로운 탈것
+  'air-taxi-flight': RIDE, 'ev-preorder': RIDE, robotaxi: RIDE,
+  // 바다: 시추·뱃길
+  'oil-discovery': SEA, 'cruise-reopen': SEA,
+  // 시세판: 숫자가 움직인 사건
+  'rate-cut': BOARD, 'fx-surge': BOARD, 'global-crash': BOARD, 'rate-hike': BOARD, 'trading-frenzy': BOARD, earnings: BOARD,
+  'earnings-shock': BOARD, buyback: BOARD, 'rights-offering': BOARD, 'dividend-up': BOARD, 'stock-split': BOARD, 'block-sale': BOARD,
+  delisting: BOARD, 'celeb-buy': BOARD, 'ma-target': BOARD, 'political-theme': BOARD, 'youtuber-pick': BOARD, 'patent-suit': BOARD,
+  'gas-price-up': BOARD, 'crypto-rally': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
+  // 공장: 물건을 만들고 파는 사건
+  'chip-glut': FACTORY, 'cost-spike': FACTORY, 'defense-export': FACTORY, 'lithium-crash': FACTORY, 'memory-supply': FACTORY, 'ai-chip-launch': FACTORY,
+  'chip-localize': FACTORY, 'robot-order': FACTORY, 'quantum-demo': FACTORY, 'tank-export': FACTORY, 'warship-order': FACTORY, 'ammo-order': FACTORY,
+  'crude-deal': FACTORY, 'solar-record': FACTORY, 'plastic-recycle': FACTORY, 'cloud-deal': FACTORY, 'battery-supply': FACTORY, 'solid-state-demo': FACTORY,
+  // 줄 선 가게: 품절·유행
+  'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
+  'retail-hit': QUEUE,
+  // 사과 기자회견: 회사가 사고를 친 사건
+  embezzle: PRESS, 'ceo-gaffe': PRESS, outage: PRESS, 'fee-hike': PRESS, 'crypto-hack': PRESS, 'contract-renewal': PRESS,
+  'audition-rigging': PRESS, 'battery-fire': PRESS, 'mis-selling': PRESS, 'data-leak': PRESS, contamination: PRESS, 'health-food-fine': PRESS,
+  // 정부 발표: 규제·대책·방역
+  'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,
+  'peace-hotline': GOV, 'hydrogen-plan': GOV, 'charger-mandate': GOV,
+  // 공항: 떠나거나 못 떠나는 사건
+  'tourist-boom': AIR, 'air-incident': AIR, 'new-route': AIR, 'airline-merger': AIR, 'group-tour': AIR,
+  // 무대: 스타가 주인공인 사건
+  'ott-hit': STAGE, 'ott-original': STAGE, 'virtual-concert': STAGE, 'idol-debut': STAGE, comeback: STAGE, 'world-tour': STAGE,
+  'movie-hit': STAGE, 'webtoon-drama': STAGE, 'ad-award': STAGE,
+  // 손안의 화면: 모두가 그 앱을 쓰는 사건
+  'ai-model': APP, 'ai-assistant': APP, 'game-launch': APP, 'sns-challenge': APP, 'netbank-users': APP,
 };

@@ -3,7 +3,8 @@
 // 전용 그림이 없는 이벤트는 종류별 대표 그림을 쓴다: 숫자가 움직인 사건은 시세판(BOARD), 물건을 만들고 파는 사건은 공장(FACTORY),
 // 회사가 사고를 친 사건은 사과 기자회견(PRESS), 떠나거나 못 떠나는 사건은 공항(AIR), 스타가 주인공인 사건은 무대(STAGE),
 // 모두가 그 앱을 쓰는 사건은 손안의 화면(APP), 정부가 무언가를 내놓은 사건은 정부 발표(GOV), 사람들이 사려고 줄을 서는 사건은 줄 선 가게(QUEUE),
-// 그 밖에 발사(ROCKET), 새로운 탈것(RIDE), 바다(SEA). 전용 그림이 생기면 그 이벤트의 줄만 바꾼다.
+// 그 밖에 발사(ROCKET), 새로운 탈것(RIDE), 바다(SEA), 금리·환율(BANK), 실적·배당(EARN), 반도체(CHIP), 방산 수출(TANK).
+// 전용 그림이 생기면 그 이벤트의 줄만 바꾼다.
 // alt는 그림을 볼 수 없는 사람에게 읽어 주는 설명.
 
 export interface EventArt {
@@ -74,6 +75,22 @@ const QUEUE: EventArt = {
   scene: 'queueShop',
   alt: '가게 앞에서 시작한 줄이 화면 앞까지 구불구불 이어진다. 유리문에는 품절 쪽지가 붙었고, 줄 끝 팻말에는 3시간이라고 적혀 있다.',
 };
+const BANK: EventArt = {
+  scene: 'centralBank',
+  alt: '중앙은행 회의장. 총재가 의사봉을 치켜들었고, 뒤의 판에서 기준금리 숫자 옆 화살표가 위아래로 깜빡인다. 기자들이 숨죽이고 지켜본다.',
+};
+const EARN: EventArt = {
+  scene: 'earningsDesk',
+  alt: '밤의 책상. 계산기에서 숫자가 찍힌 종이 띠가 끝없이 풀려 나오고, 분기 실적 보고서에 도장이 찍힌다. 옆에는 식어 가는 커피.',
+};
+const CHIP: EventArt = {
+  scene: 'cleanRoom',
+  alt: '반도체 공장의 깨끗한 방. 온몸을 감싼 흰 옷을 입은 사람이 무지갯빛으로 반짝이는 둥근 판을 들어 살펴본다.',
+};
+const TANK: EventArt = {
+  scene: 'tankDock',
+  alt: '아침 부두. 기중기에 매달린 전차가 화물선으로 옮겨지고, 그 앞에서 양복 입은 사람과 군복 입은 사람이 악수한다.',
+};
 
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
@@ -92,13 +109,19 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 바다: 시추·뱃길
   'oil-discovery': SEA, 'cruise-reopen': SEA,
   // 시세판: 숫자가 움직인 사건
-  'rate-cut': BOARD, 'fx-surge': BOARD, 'global-crash': BOARD, 'rate-hike': BOARD, 'trading-frenzy': BOARD, earnings: BOARD,
-  'earnings-shock': BOARD, buyback: BOARD, 'rights-offering': BOARD, 'dividend-up': BOARD, 'stock-split': BOARD, 'block-sale': BOARD,
+  'global-crash': BOARD, 'trading-frenzy': BOARD, 'block-sale': BOARD,
   delisting: BOARD, 'celeb-buy': BOARD, 'ma-target': BOARD, 'political-theme': BOARD, 'youtuber-pick': BOARD, 'patent-suit': BOARD,
   'gas-price-up': BOARD, 'crypto-rally': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
+  // 금리·환율: 중앙은행
+  'rate-cut': BANK, 'rate-hike': BANK, 'fx-surge': BANK,
+  // 실적·배당: 회사가 내놓은 숫자
+  earnings: EARN, 'earnings-shock': EARN, buyback: EARN, 'rights-offering': EARN, 'dividend-up': EARN, 'stock-split': EARN,
+  // 반도체: 깨끗한 방
+  'chip-glut': CHIP, 'memory-supply': CHIP, 'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
+  // 방산 수출: 부두의 전차
+  'defense-export': TANK, 'tank-export': TANK, 'warship-order': TANK, 'ammo-order': TANK,
   // 공장: 물건을 만들고 파는 사건
-  'chip-glut': FACTORY, 'cost-spike': FACTORY, 'defense-export': FACTORY, 'lithium-crash': FACTORY, 'memory-supply': FACTORY, 'ai-chip-launch': FACTORY,
-  'chip-localize': FACTORY, 'robot-order': FACTORY, 'quantum-demo': FACTORY, 'tank-export': FACTORY, 'warship-order': FACTORY, 'ammo-order': FACTORY,
+  'cost-spike': FACTORY, 'lithium-crash': FACTORY, 'robot-order': FACTORY,
   'crude-deal': FACTORY, 'solar-record': FACTORY, 'plastic-recycle': FACTORY, 'cloud-deal': FACTORY, 'battery-supply': FACTORY, 'solid-state-demo': FACTORY,
   // 줄 선 가게: 품절·유행
   'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,

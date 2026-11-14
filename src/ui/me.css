@@ -15,3 +15,4 @@
 .me .confirm .btns { align-self: stretch; gap: 10px; margin-top: 16px; }
 /* 이름표와 값은 한 줄로 (값이 길면 이름표가 접히지 않게) */
 .me .kv > span { white-space: nowrap; }
+.notify-row .btn { flex: none; height: 40px; padding: 0 14px 4px; }

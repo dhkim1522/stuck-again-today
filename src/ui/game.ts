@@ -10,6 +10,7 @@ import { buy, loadAccount, newAccount, portfolio, sync, type Account, type GameW
 import { World, type Checkpoint } from '../engine/world.ts';
 import { CHECKPOINT_EVERY, dataFingerprint } from '../engine/checkpoints.ts';
 import type { EventState } from '../engine/events.ts';
+import type { NotifyState } from './notify.ts';
 
 const KEY = 'stuck-again-today';
 
@@ -37,6 +38,8 @@ interface Save {
   lastSeen?: { at: GameTime; total: number };
   /** 처음 안내(src/data/guide.ts): 본 안내, 폰을 연 횟수, 폰 모드를 써 봤나 */
   guide?: GuideState;
+  /** 켜 둔 동안의 알림 (src/ui/notify.ts) */
+  notify?: NotifyState;
 }
 
 export interface GuideState {
@@ -53,6 +56,7 @@ export interface Game {
   seen: string[];
   lastSeen?: { at: GameTime; total: number };
   guide: GuideState;
+  notify?: NotifyState;
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
 }
@@ -121,7 +125,7 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), guidePending: [] };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -169,7 +173,7 @@ export function start(name: string): Game {
 
 export function save(g: Game): void {
   if (devMode) return;
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide };
+  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify };
   keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, JSON.stringify(s));

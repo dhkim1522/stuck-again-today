@@ -9,6 +9,7 @@ import { dreamReset, livingCosts, portfolio, stageName, type Account } from '../
 import { dateLabel, tone, won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
+import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import './me.css';
 
 /** 214000 → '+214,000원', -64200 → '-64,200원' (부호는 금액 쪽에만) */
@@ -225,6 +226,26 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
         ))}
       </div>
 
+      {canNotify() && (
+        <div className="box px6 kv notify-row">
+          <span className="col">
+            <span className="t11">알림</span>
+            <span className="t9 sub">켜 둔 채 다른 창을 볼 때만</span>
+          </span>
+          <button
+            type="button"
+            className={`btn px6 t9${notifyState(game).on ? ' main' : ''}`}
+            onClick={() => {
+              if (notifyState(game).on) {
+                declineNotify(game);
+                onChange();
+              } else void askNotify(game).then(onChange);
+            }}
+          >
+            {notifyState(game).on ? '켜짐' : '꺼짐'}
+          </button>
+        </div>
+      )}
       <button type="button" className="dream px6 t11" onClick={() => setAsking(true)}>
         꿈이었다
       </button>

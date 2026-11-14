@@ -20,6 +20,8 @@ import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
+import { canNotify, notifyBetween, notifyState } from './notify.ts';
+import { NotifyAsk } from './NotifyAsk.tsx';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { stockOf } from './market.ts';
@@ -300,6 +302,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
   const [card, setCard] = useState<CardShown | null>(null);
   const [fork, setFork] = useState<ForkShown | null>(null);
+  const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const [settle, setSettle] = useState<DayRecord | null>(null);
   const alerted = useRef(new Set<string>());
   const [guideLine, setGuideLine] = useState<GuideLine | null>(null);
@@ -325,10 +328,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     if (t.day !== p.day || t.minute - p.minute > 10) return;
     const fresh = newsBetween(p, t);
     if (fresh.length) setQueue((q) => [...q, ...fresh]);
+    notifyBetween(game, p, t, document.hidden);
   }, [t]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (anim || away || shown || alert || card || settle || fork) return;
+    if (anim || away || shown || alert || card || settle || fork || askNotify) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
     if (f) {
@@ -597,6 +601,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
       {alert && <TopAlert item={alert} />}
       {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
+      {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && <ForkCard game={game} t={t} fork={fork} onClose={() => setFork(null)} />}
       {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
       {settle && (
@@ -608,6 +613,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
             markSeen(game, `settle:${settle.day}`);
             track('settle');
             fireGuide(game, 'first-close');
+            // 처음 결산을 닫은 뒤 한 번 "알림 받을까요?"
+            if (!notifyState(game).asked && canNotify()) setAskNotify(true);
             setSettle(null);
           }}
         />

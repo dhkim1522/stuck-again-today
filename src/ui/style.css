@@ -357,3 +357,4 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .fork-modal .meta { gap: 6px; }
 .me .stage, .pane .ttl .stage { margin-left: 10px; }
 .fork-modal .btns { flex-direction: column; }
+.fork-modal .btns .btn { flex: none; height: 52px; }

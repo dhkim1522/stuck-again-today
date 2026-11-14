@@ -1,8 +1,10 @@
 <title>오늘도 물렸다 종목 목록 시안</title>
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 증권 탭 첫 화면(종목 목록)이 있다.
-   내 투자와 주문 가능 금액은 목록과 함께 밀려 올라가고, 보유·관심·전체 고르기 줄은 위에 붙어 남는다. 맨 아래는 시안을 보는 막대.
+/* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 증권 앱이 있다.
+   아래 탭은 넷: 증권(내 것: 보유·관심) / 시장(모든 종목: 찾기, 업종, 정렬) / 뉴스 / 내 정보. (사용자 결정, 2026-11-14: 전체 종목은 따로 탭으로)
+   증권 탭: 내 투자와 주문 가능 금액은 목록과 함께 밀려 올라가고, 보유·관심 고르기 줄은 위에 붙어 남는다.
+   시장 탭: 찾기 칸과 정렬 버튼, 업종 줄이 위에 붙어 남는다. 정렬은 버튼 하나를 누를 때마다 상승률순 ↔ 하락률순. 맨 아래는 시안을 보는 막대.
    폰 모드(기획서 7장 "입구 둘"): 시트 위 오른쪽의 `크게`를 누르면 증권 앱이 화면을 꽉 채우고, 맨 위에 작은 장면 창(시각·장소)만 남는다. `작게`를 누르면 돌아온다. */
 :root {
   --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
@@ -48,20 +50,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 
 /* 폰 시트 */
 #sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; }
-.grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box; }
+.grip { height: 48px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box; }
 .grip i { width: 40px; height: 4px; background: var(--grip); }
 #scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 #scroll::-webkit-scrollbar { display: none; }
-.head { padding: 4px 20px 0; display: flex; flex-direction: column; gap: 2px; }
+.head { padding: 0 20px 0; display: flex; flex-direction: column; gap: 2px; }
 .total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
 .total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
 .cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
 
 /* 앱 이름 (사용자 결정, 2026-11-14): 시트 왼쪽 위에 작게 */
-.brand { position: absolute; left: 20px; top: 4px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.brand { position: absolute; left: 20px; top: 15px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .brand i { width: 8px; height: 8px; background: var(--sun); box-shadow: 2px 2px 0 var(--sun-deep); }
 /* 폰 모드: 크게 / 작게 */
-.mode { position: absolute; right: 12px; top: 6px; z-index: 3; height: 44px; padding: 0 12px 2px; display: flex; align-items: center; gap: 6px; background: var(--card); color: var(--sub); }
+.mode { position: absolute; right: 12px; top: 6px; z-index: 3; height: 40px; padding: 0 12px 2px; display: flex; align-items: center; gap: 6px; background: var(--card); color: var(--sub); }
 .mode canvas { width: 24px; height: 24px; image-rendering: pixelated; }
 .mode:active { background: var(--line); }
 #mini { position: absolute; left: 0; right: 0; top: 0; height: 80px; overflow: hidden; display: none; }
@@ -74,12 +76,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 #stage.full .hud { display: none; }
 #stage.full #mini { display: block; }
 #stage.full #scene { top: var(--focus, -540px); }
-#stage.full .mode { top: 18px; right: 12px; background: var(--hud); color: var(--ink); }
+#stage.full .mode { color: var(--ink); }
 #stage.full #sheet::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px; background: var(--bg); }
 @media (prefers-reduced-motion: reduce) { #sheet, #scene { transition: none; } }
 
 /* 위에 붙어 남는 줄: 보유·관심·전체와 찾기, 그 아래 업종 */
 .stick { position: sticky; top: 0; z-index: 2; background: var(--sheet); padding-top: 16px; }
+#stage .stick.flat { padding-top: 0; }
 .chips { margin: 0 20px; height: 44px; display: flex; gap: 8px; align-items: center; }
 .chips button.chip { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); white-space: nowrap; }
 .chips button.chip[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
@@ -90,7 +93,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .findbox canvas { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
 .findbox input { flex: 1; min-width: 0; height: 40px; background: none; border: 0; outline: 0; color: var(--ink); font-family: G11, sans-serif; font-size: 22px; padding: 0 0 2px; -webkit-font-smoothing: none; }
 .findbox input::placeholder { color: var(--dim); }
-.cancel { height: 44px; padding: 0 6px 0 8px; color: var(--sub); white-space: nowrap; }
+.sort { flex: none; height: 44px; padding: 0 12px 2px; background: var(--card); color: var(--ink); white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.sort:active { background: var(--line); }
+.sort .ar { font-size: 14px; line-height: 14px; }
+.count { margin: 8px 20px 0; height: 22px; }
 .sectors { margin-top: 8px; padding: 0 20px 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .sectors::-webkit-scrollbar { display: none; }
 .sectors button { flex: none; height: 40px; padding: 0 12px 2px; color: var(--dim); white-space: nowrap; }
@@ -118,8 +124,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 
 /* 시안을 보는 막대 (게임 화면이 아니다) */
 #cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-#cmp span { margin-right: 6px; }
-#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); }
+#cmp span { margin-right: 2px; }
+#cmp button { height: 44px; padding: 0 8px; background: var(--card); color: var(--sub); }
 #cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
 </style>
 
@@ -141,12 +147,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     <span class="brand t9" aria-label="증권 앱 이름"><i></i>투스증권</span>
     <div class="grip"><i></i></div>
     <div id="scroll">
-      <div class="head">
+      <div class="head" id="head">
         <span class="t9 sub">내 투자</span>
         <span class="t14 total"><span id="total"></span><small>원</small></span>
         <span class="t11" id="today"></span>
       </div>
-      <div class="cash px6">
+      <div class="cash px6" id="cashBox">
         <span class="t9 sub">주문 가능</span>
         <span class="t11" id="cash"></span>
       </div>
@@ -154,19 +160,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
         <div class="chips" id="chips" role="group" aria-label="종목 범위">
           <button type="button" class="chip t9 px6" data-v="hold" aria-pressed="true"></button>
           <button type="button" class="chip t9 px6" data-v="watch" aria-pressed="false"></button>
-          <button type="button" class="chip t9 px6" data-v="all" aria-pressed="false"></button>
-          <button type="button" class="find" id="find" aria-label="종목 찾기"><canvas data-i="find" width="12" height="12"></canvas></button>
         </div>
         <div class="findbar" id="findbar" hidden>
           <label class="findbox px6"><canvas data-i="find" width="12" height="12" aria-hidden="true"></canvas><input id="q" type="search" placeholder="종목 이름" autocomplete="off" aria-label="종목 이름으로 찾기"></label>
-          <button type="button" class="cancel t9" id="cancel">닫기</button>
+          <button type="button" class="sort t9 px6" id="sort" aria-label="정렬 바꾸기"><span id="sortText"></span><span class="ar" id="sortAr" aria-hidden="true"></span></button>
         </div>
         <div class="sectors" id="sectors" role="group" aria-label="업종" hidden></div>
+        <div class="count t9 sub" id="count" hidden></div>
       </div>
       <div class="list" id="list"></div>
     </div>
     <nav class="tabs" aria-label="폰 메뉴">
-      <button type="button" class="t9" aria-current="page"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+      <button type="button" class="t9" id="tStock" aria-current="page"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+      <button type="button" class="t9" id="tMarket"><canvas data-i="find" width="12" height="12"></canvas>시장</button>
       <button type="button" class="t9"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
       <button type="button" class="t9"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
     </nav>
@@ -177,6 +183,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   <span class="t9 sub">상황</span>
   <button type="button" class="t11 px6" id="mA" aria-pressed="true">평소</button>
   <button type="button" class="t11 px6" id="mB" aria-pressed="false">처음 시작</button>
+  <button type="button" class="t11 px6" id="mM" aria-pressed="false">시장</button>
   <button type="button" class="t11 px6" id="mF" aria-pressed="false">폰 모드</button>
 </div>
 
@@ -264,7 +271,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     usual: { cash: 1384000, hold: [['별빛엔터', 12, 41200], ['한빛반도체', 30, 69600], ['푸른하늘항공', 45, 25700]], watch: ['별빛엔터', '새싹바이오', '철벽방산', '매일라면', '톡톡메신저'] },
     fresh: { cash: 5000000, hold: [], watch: [] }
   };
-  var me = CASES.usual, view = 'hold', sector = -1, finding = false;
+  var me = CASES.usual, tab = 'stock', view = 'hold', sector = -1, sortUp = true;   // sortUp: 상승률순(많이 오른 것부터) / 아니면 하락률순
 
   function pctText(p) { return (p >= 0 ? '+' : '-') + Math.abs(p).toFixed(1) + '%'; }
   function row(st, h) {
@@ -290,7 +297,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     var d = document.createElement('div'); d.className = 'empty';
     var c = document.createElement('canvas'); c.width = c.height = 12; drawIcon(c, icon, getComputedStyle(stage).getPropertyValue('--dim').trim()); d.appendChild(c);
     d.insertAdjacentHTML('beforeend', '<span class="t11">' + title + '</span><span class="t9 sub">' + text + '</span>');
-    if (go) { var b = document.createElement('button'); b.type = 'button'; b.className = 'go px6 t11b'; b.textContent = go; b.addEventListener('click', function () { setView('all'); }); d.appendChild(b); }
+    if (go) { var b = document.createElement('button'); b.type = 'button'; b.className = 'go px6 t11b'; b.textContent = go; b.addEventListener('click', function () { setTab('market'); }); d.appendChild(b); }
     return d;
   }
   function sect(t) { var d = document.createElement('div'); d.className = 'sect t9 sub'; d.textContent = t; return d; }
@@ -306,34 +313,39 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     var tot = val + me.cash, tp = gain / (tot - gain) * 100, t = $('today');
     $('total').textContent = won(tot); $('cash').textContent = won(me.cash) + '원';
     t.innerHTML = (gain >= 0 ? '+' : '-') + won(Math.abs(gain)) + '원 (' + Math.abs(tp).toFixed(1) + '%) <span class="t9 sub">오늘</span>'; t.className = 't11 ' + (gain > 0 ? 'up' : gain < 0 ? 'down' : 'sub');
-    var cs = document.querySelectorAll('#chips .chip');
-    cs[0].textContent = '보유 ' + me.hold.length; cs[1].textContent = '관심 ' + me.watch.length; cs[2].textContent = '전체 ' + STOCKS.length;
+    var cs = document.querySelectorAll('#chips .chip'), market = tab === 'market';
+    cs[0].textContent = '보유 ' + me.hold.length; cs[1].textContent = '관심 ' + me.watch.length;
     Array.prototype.forEach.call(cs, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === view)); });
-    $('chips').hidden = finding; $('findbar').hidden = !finding; $('sectors').hidden = finding || view !== 'all';
+    $('head').hidden = market; $('cashBox').hidden = market; $('chips').hidden = market;
+    document.querySelector('.stick').classList.toggle('flat', market); $('findbar').hidden = !market; $('sectors').hidden = !market; $('count').hidden = !market;
+    $('tStock').toggleAttribute('aria-current', !market); $('tMarket').toggleAttribute('aria-current', market);
+    if (!market) $('tStock').setAttribute('aria-current', 'page'); else $('tMarket').setAttribute('aria-current', 'page');
+    $('mM').setAttribute('aria-pressed', String(market));
+    $('sortText').textContent = sortUp ? '상승률순' : '하락률순'; $('sortAr').textContent = sortUp ? '▲' : '▼'; $('sortAr').className = 'ar ' + (sortUp ? 'up' : 'down');
 
-    if (finding) {
-      var q = $('q').value, hit = MOVERS.filter(function (s) { return match(s.name, q); });
+    if (market) { // 시장: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다
+      var q = $('q').value, hit = STOCKS.filter(function (s) { return (sector < 0 || s.sector === sector) && match(s.name, q); });
+      hit.sort(function (a, b) { return sortUp ? b.pct - a.pct : a.pct - b.pct; });
+      $('count').textContent = (sector < 0 && !q ? '모든 종목 ' : '찾은 종목 ') + hit.length + '개';
       if (!hit.length) L.appendChild(empty('find', '찾는 종목이 없어요', '이름을 다시 확인해 주세요'));
       hit.forEach(function (s) { L.appendChild(row(s)); });
     } else if (view === 'hold') {
-      if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '전체에서 골라 첫 주식을 매수해 보세요', '전체 종목 보기'));
+      if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '시장에서 골라 첫 주식을 매수해 보세요', '시장 보러 가기'));
       me.hold.forEach(function (h) { L.appendChild(row(BY[h[0]], h)); });
-      L.appendChild(sect('오늘 많이 움직였어요'));
-      var held = {}; me.hold.forEach(function (h) { held[h[0]] = 1; });
-      MOVERS.filter(function (s) { return !held[s.name]; }).slice(0, me.hold.length ? 3 : 5).forEach(function (s) { L.appendChild(row(s)); });
-    } else if (view === 'watch') {
-      if (!me.watch.length) L.appendChild(empty('star', '관심 종목이 없어요', '종목 화면의 별을 누르면 여기 모여요', '전체 종목 보기'));
-      me.watch.forEach(function (n) { L.appendChild(row(BY[n])); });
     } else {
-      MOVERS.filter(function (s) { return sector < 0 || s.sector === sector; }).forEach(function (s) { L.appendChild(row(s)); });
+      if (!me.watch.length) L.appendChild(empty('star', '관심 종목이 없어요', '종목 화면의 별을 누르면 여기 모여요', '시장 보러 가기'));
+      me.watch.forEach(function (n) { L.appendChild(row(BY[n])); });
     }
     icons();
   }
   function setView(v) { view = v; $('scroll').scrollTop = Math.min($('scroll').scrollTop, stickTop()); render(); }
+  function setTab(v) { tab = v; $('scroll').scrollTop = 0; render(); }
+  $('tStock').addEventListener('click', function () { setTab('stock'); }); $('tMarket').addEventListener('click', function () { setTab('market'); });
+  $('sort').addEventListener('click', function () { sortUp = !sortUp; $('scroll').scrollTop = 0; render(); });
   function stickTop() { return document.querySelector('.stick').offsetTop; }
   Array.prototype.forEach.call(document.querySelectorAll('#chips .chip'), function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-v')); }); });
 
-  // 업종 줄 (전체에서만 보인다)
+  // 업종 줄 (시장 탭에서만 보인다)
   ['모든 업종'].concat(MOCK_SECTORS).forEach(function (n, i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 't9 px6'; b.textContent = n; b.setAttribute('aria-pressed', String(i === 0));
     b.addEventListener('click', function () {
@@ -345,18 +357,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     $('sectors').appendChild(b);
   });
 
-  // 찾기 열고 닫기
-  function setFinding(v, keep) { finding = v; if (!keep) $('q').value = ''; render(); if (v) { $('scroll').scrollTop = stickTop(); if (!keep) $('q').focus(); } }
-  $('find').addEventListener('click', function () { setFinding(true); });
-  $('cancel').addEventListener('click', function () { setFinding(false); });
   $('q').addEventListener('input', render);
 
   function setCase(k) {
     me = CASES[k]; $('mA').setAttribute('aria-pressed', String(k === 'usual')); $('mB').setAttribute('aria-pressed', String(k === 'fresh'));
-    finding = false; view = 'hold'; $('scroll').scrollTop = 0; render();
+    tab = 'stock'; view = 'hold'; $('q').value = ''; $('scroll').scrollTop = 0; render();
   }
   $('mA').addEventListener('click', function () { setCase('usual'); });
   $('mB').addEventListener('click', function () { setCase('fresh'); });
+  $('mM').addEventListener('click', function () { setTab(tab === 'market' ? 'stock' : 'market'); });
   Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
 
   // 폰 모드: 크게 / 작게. 게임에서는 마지막에 쓴 모드로 다시 열린다(기획서 7장).
@@ -375,14 +384,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   setFull(false);
 
   render();
-  // 주소 끝에 붙여 그 상태로 시작 (시안 확인용): #all, #all-scrolled, #sector, #watch, #find, #fresh, #fresh-watch, #full, #full-all
+  // 주소 끝에 붙여 그 상태로 시작 (시안 확인용): #market(=#all), #market-down, #all-scrolled, #sector, #watch, #find, #fresh, #fresh-watch, #full, #full-all
   var h = location.hash.slice(1);
   if (h.indexOf('full') === 0) { setFull(true); if (h === 'full-all') h = 'all'; }
   if (h.indexOf('fresh') === 0) setCase('fresh');
   if (h === 'watch' || h === 'fresh-watch') setView('watch');
-  if (h === 'all' || h === 'all-scrolled' || h === 'sector') setView('all');
+  if (h === 'all' || h === 'market' || h === 'market-down' || h === 'all-scrolled' || h === 'sector' || h === 'find') setTab('market');
+  if (h === 'market-down') $('sort').click();
   if (h === 'sector') $('sectors').children[4].click();
   if (h === 'all-scrolled') $('scroll').scrollTop = 420;
-  if (h === 'find') { $('q').value = 'ㅂㅇ'; setFinding(true, true); }
+  if (h === 'find') { $('q').value = 'ㅂㅇ'; render(); }
 })();
 </script>

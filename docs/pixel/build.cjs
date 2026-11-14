@@ -154,7 +154,8 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.html'), wrapDoc(page));
 }
 { // 처음 시작, 취침, 돌아왔을 때의 요약
-  const page = read('flow.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => WC_EVENTS);
+  const page = read('flow.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => WC_EVENTS)
+    .replace('/*__GUIDE__*/', () => 'var START_NOTE = ' + JSON.stringify(data('guide.ts').START_NOTE) + ';\nvar GUIDE = ' + JSON.stringify(data('guide.ts').GUIDE) + ';');
   fs.writeFileSync(path.join(dir, 'out', 'mock-flow.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-flow.html'), wrapDoc(page));
 }

@@ -1,6 +1,6 @@
 # 디자이너 인수인계
 
-폴더 `stuck-again-today-design`(2026-11-14에 옮김), 브랜치 `design`. 공통 규칙은 [TEAM.md](../TEAM.md). 그림을 그릴 때는 [docs/pixel/ART_RULES.md](../docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](../docs/pixel/UI_RULES.md)도 읽는다. `src/data/`의 글을 고치면 올리기 전에 `npx vitest run src/data/content.test.ts`.
+디자인 일꾼이 읽는 인수인계. 일꾼은 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md). 그림을 그릴 때는 [docs/pixel/ART_RULES.md](../docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](../docs/pixel/UI_RULES.md)도 읽는다. `src/data/`의 글을 고치면 올리기 전에 `npx vitest run src/data/content.test.ts`.
 
 ## 받은 부탁
 

@@ -3,19 +3,26 @@
 //   specialBigLoss  크게 물린 날 (밤의 집): 바닥에 누워 천장을 본다. 고양이가 내려다본다. 가끔 폰을 얼굴에 떨어뜨린다.
 //   specialJackpot  대박 날 (밤의 집): 책상 위에 치킨과 피자를 다 시켰다. 고양이 발이 슬쩍 들어온다.
 //   specialPayday   월급날 (퇴근길): 월급이 들어오자마자 줄줄이 빠져나가는 알림.
+//   *Winter         퇴근길 둘의 겨울 판: 소매가 흰 롱패딩(kit.js HEROMAP_WINTER와 같은 색)과 초록 니트 소맷단. 집 안 둘은 옷이 같다.
 // 구도 (ART_RULES.md "구도"): 중요한 것 하나(폰 또는 음식)를 화면 가운데에 크게, 배경은 흐린 불빛이나 단색으로 뺀다.
 // 조명을 쓰지 않는다: 색을 그 자리의 빛에 맞춰 직접 고른다(스스로 빛나는 것처럼 L=0으로 찍는다).
-// 손은 손가락이 보이게 그린다(scene-desk-sneak.js의 finger와 같은 방식).
+// 손은 손가락이 보이게 그린다(scene-desk-sneak.js의 finger와 같은 방식). 엄지는 화면을 가리지 않게 폰 아래 테두리를 받친다.
+// draw(S, t, o): o.name·o.price·o.change(종목 화면), o.amount(물린 날의 손익 금액), o.winter(겨울 옷).
 (function (root) {
   'use strict';
   const PX = root.PX, K = PX.kit;
   const { hash, hash2, rng } = PX;
   const W = 195, H = 422;
   const OR = '#ee8430', OR_HI = '#fbb058', OR_DK = '#c4601e', OR_LN = '#93431c';
+  void OR_HI;
   // 살색: 그 자리의 빛에 맞춘 세 벌
   const SKIN_NIGHT = { b: '#e0b090', hi: '#f4cfb0', dk: '#bf8a6c', ln: '#8e5c50', nail: '#f6dccc' };
   const SKIN_BLUE = { b: '#b49ab0', hi: '#cfbad0', dk: '#8c7896', ln: '#5a4c72', nail: '#d8cce0' };
   const SKIN_WARM = { b: '#f4c49c', hi: '#fbdcc0', dk: '#dfa27e', ln: '#b9785c', nail: '#fbe6d2' };
+  // 옷: 소매 색 [바탕, 그늘, 윤곽], 소맷단 [윤곽, 바탕], 주름 색(후드), 누빔 솔기(패딩)
+  const HOOD = { c: [OR, OR_DK, OR_LN], cuff: [OR_LN, OR_DK], crease: '#d9722a' };
+  const HOOD_DIM = { c: [OR_DK, OR_LN, '#5e2c18'], cuff: ['#5e2c18', OR_LN], crease: '#7a3a1c' };          // 어두운 방
+  const PUFF = { c: ['#d8d4d0', '#a6a2b6', '#7a7790'], hi: '#f2efe8', cuff: ['#1f5a44', '#2f7a5c'], rib: '#58a880', quilt: true };
 
   function capsule(S, x0, y0, x1, y1, r, c) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
@@ -28,9 +35,26 @@
     for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
     if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
   }
-  function sleeve(S, x0, y0, x1, y1, r, tint) {
-    const c = tint || [OR, OR_DK, OR_LN];
+  // 소매: (x0,y0)이 화면 밖의 팔꿈치 쪽, (x1,y1)이 손목 쪽. 패딩이면 가로지르는 누빔 솔기와 빛 받는 가장자리
+  function sleeve(S, x0, y0, x1, y1, r, wear) {
+    const w = wear || HOOD, c = w.c;
     capsule(S, x0, y0 + 1, x1, y1 + 1, r + 1.5, c[2]); capsule(S, x0, y0, x1, y1, r, c[0]);
+    if (!w.quilt) return;
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    for (let d = 7; d < len - 2; d += 14) {
+      const mx = x0 + ux * d, my = y0 + uy * d;
+      for (let s = -r + 1; s <= r - 1; s++) {
+        const bulge = (1 - (s / r) * (s / r)) * 3, px = mx + nx * s - ux * bulge, py = my + ny * s - uy * bulge;
+        S.px(Math.round(px), Math.round(py), c[1]); S.px(Math.round(px + ux * 1.5), Math.round(py + uy * 1.5), w.hi);
+      }
+    }
+    capsule(S, x0 + nx * r * 0.62, y0 + ny * r * 0.62, x1 + nx * r * 0.62, y1 + ny * r * 0.62, 1.3, w.hi);
+  }
+  // 소맷단: 손목을 감싼 고리. 니트 소맷단이면 골이 보인다
+  function cuff(S, x, y, r, wear) {
+    const w = wear || HOOD;
+    capsule(S, x, y, x + 6, y + 8, r, w.cuff[0]); capsule(S, x, y - 1, x + 6, y + 7, r - 1.5, w.cuff[1]);
+    if (w.rib) for (let k = -3; k <= 3; k++) { const ox = k * 5; S.line(x + ox, y - r + 5 + Math.abs(k) * 0.6, x + 6 + ox * 0.6, y + 8 - r + 5 + Math.abs(k) * 0.6, w.rib); }
   }
   // 흐린 불빛 (초점이 나간 밤거리)
   function bokeh(B, seed, colors, y0, y1, n) {
@@ -40,6 +64,11 @@
       B.A = 0.16 + r() * 0.14; B.disc(x, y, rad, c);
       B.A = 0.2; for (let a = 0; a < 6.283; a += 0.9 / rad) B.px(Math.round(x + Math.cos(a) * rad), Math.round(y + Math.sin(a) * rad), c);
     }
+    B.A = 1;
+  }
+  // 초점이 나간 밝은 네모 (광고판, 간판): 가장자리로 갈수록 옅어진다
+  function softRect(B, x, y, w, h, c, a) {
+    for (let i = 3; i >= 0; i--) { B.A = a * (0.35 + 0.22 * (3 - i)); B.rect(x - i * 3, y - i * 3, w + i * 6, h + i * 6, c); }
     B.A = 1;
   }
   // 네 갈래 반짝임
@@ -53,16 +82,17 @@
     S.box(x, y, w, h, '#0d0b1a'); S.box(x + 1, y + 1, w - 2, h - 2, '#2a2233');
     S.vline(x + 1, y + 4, h - 8, '#5c5470'); S.hline(x + 4, y + 1, w - 8, '#5c5470'); S.rect(x + w / 2 - 8, y + 4, 16, 2, '#0d0b1a');
   }
-  // 왼손으로 쥔 폰: 소매(왼쪽 아래) → 손바닥 → 폰 → 감아 쥔 손가락 넷과 엄지. screen(sx, sy, sw, sh)이 화면을 그린다
-  function holdPhone(S, t, px0, py0, pw, ph, P, screen, tap) {
-    sleeve(S, px0 - 22, py0 + 204, px0 - 60, py0 + 274, 23.5);
-    capsule(S, px0 - 19, py0 + 188, px0 - 23, py0 + 196, 22, OR_LN); capsule(S, px0 - 19, py0 + 187, px0 - 23, py0 + 195, 20.5, OR_DK);
+  // 왼손으로 쥔 폰: 소매(왼쪽 아래) → 손바닥 → 폰 → 감아 쥔 손가락 넷 → 엄지. screen(sx, sy, sw, sh)이 화면을 그린다
+  // 엄지는 화면 위가 아니라 폰 아래 테두리를 받친다(매도 버튼·잔액 글자를 가리지 않게).
+  function holdPhone(S, t, px0, py0, pw, ph, P, screen, wear) {
+    sleeve(S, px0 - 60, py0 + 274, px0 - 22, py0 + 204, 23.5, wear);
+    cuff(S, px0 - 19, py0 + 188, 22, wear);
     S.ellipse(px0 - 8, py0 + 142, 22, 43, P.ln); S.ellipse(px0 - 8, py0 + 141, 20.8, 41.8, P.b); S.ellipse(px0 - 18, py0 + 154, 9, 26, P.dk);
     phoneBody(S, px0, py0, pw, ph);
     screen(px0 + 5, py0 + 9, pw - 10, ph - 22);
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
     for (let k = 0; k < 4; k++) { const fy = py0 + 62 + k * 21; finger(S, px0 + pw + 9, fy + 3, px0 + pw - 3, fy, 5.2 - (k === 3 ? 0.8 : 0), true, P); }
-    finger(S, px0 - 8, py0 + 176, px0 + 15, py0 + 155 + (tap || 0), 9.2, true, P);
+    finger(S, px0 - 22, py0 + ph - 8, px0 + 12, py0 + ph + 1, 8.2, true, P);
   }
 
   // ═════════ 1. 상한가 날 ═════════
@@ -114,16 +144,16 @@
   function limitUp(S, t, o) {
     const B = getStreet();
     S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
-    const P = SKIN_NIGHT, px0 = 30, py0 = 168, pw = 90, ph = 186;
+    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, px0 = 30, py0 = 168, pw = 90, ph = 186;
     // 폰의 붉은 빛이 번진다
     for (const [r, a] of [[120, 0.07], [84, 0.08], [56, 0.1]]) { S.A = a * (0.8 + 0.2 * Math.sin(t * 6)); S.disc(px0 + pw / 2, py0 + 80, r, '#ff5a5a'); }
     S.A = 1;
     // 오른손: 불끈 쥔 주먹. 4초마다 세 번 흔든다
     const cyc = t % 4, burst = cyc < 1.2, pump = burst ? Math.round(-Math.abs(Math.sin(cyc * Math.PI * 2.5)) * 10) : Math.round(Math.sin(t * 9) * 0.6);
     const fx = 156, fy = 112 + pump;
-    sleeve(S, 206, 330 + pump * 0.3, fx + 6, fy + 62, 20);
-    for (let k = 0; k < 5; k++) S.line(fx - 6 + k * 7, fy + 86 + k * 12, fx + 22 + k * 7, fy + 74 + k * 12, '#d9722a');
-    capsule(S, fx + 2, fy + 50, fx + 8, fy + 58, 21, OR_LN); capsule(S, fx + 2, fy + 49, fx + 8, fy + 57, 19.5, OR_DK);
+    sleeve(S, 206, 330 + pump * 0.3, fx + 6, fy + 62, 20, wear);
+    if (wear.crease) for (let k = 0; k < 5; k++) S.line(fx - 6 + k * 7, fy + 86 + k * 12, fx + 22 + k * 7, fy + 74 + k * 12, wear.crease);
+    cuff(S, fx + 2, fy + 50, 21, wear);
     S.ellipse(fx, fy + 24, 22, 22, P.ln); S.ellipse(fx, fy + 24, 20.8, 20.8, P.b); S.ellipse(fx + 8, fy + 30, 10, 12, P.dk);
     for (let k = 0; k < 4; k++) finger(S, fx - 15 + k * 10, fy + 12, fx - 15 + k * 10, fy + 1 - (k === 1 || k === 2 ? 2 : 0), 5.2, false, P);
     for (let k = 0; k < 4; k++) S.hline(fx - 18 + k * 10, fy + 13, 7, P.dk);
@@ -134,7 +164,7 @@
     }
     // 왼손과 폰 (살짝 떨린다)
     const sh = burst ? Math.round(Math.sin(t * 40) * 1) : 0;
-    holdPhone(S, t, px0 + sh, py0, pw, ph, P, (sx, sy, sw, shh) => limitScreen(S, t, sx, sy, sw, shh, o));
+    holdPhone(S, t, px0 + sh, py0, pw, ph, P, (sx, sy, sw, shh) => limitScreen(S, t, sx, sy, sw, shh, o), wear);
     // 반짝임
     for (const [x, y, ph0] of [[22, 150, 0], [134, 250, 1.3], [18, 262, 2.1], [128, 330, 3.2], [78, 150, 4.4], [150, 214, 5.1]]) {
       const b = Math.sin(t * 3 + ph0 * 2);
@@ -152,6 +182,16 @@
     B.vgrad(0, 0, W, H, [[0, '#262a6e'], [0.3, '#5c4488'], [0.5, '#c0648a'], [0.62, '#f49c6e'], [0.68, '#3a2c58'], [1, '#16152e']]);
     for (const [rx, ry, a] of [[120, 40, 0.16], [90, 28, 0.2]]) { B.A = a; B.ellipse(110, 262, rx, ry, '#ffd27a'); }
     B.A = 1;
+    // 가로등: 화면 위 오른쪽의 큰 불빛
+    for (const [r, a] of [[26, 0.12], [17, 0.2], [10, 0.5]]) { B.A = a; B.disc(160, 52, r, '#ffe6a0'); }
+    B.A = 0.45; B.rect(171, 62, 3, 120, '#1a1a36'); B.A = 1;
+    // 왼쪽: 버스 정류장. 불 켜진 광고판과 도착 안내 전광판, 지붕
+    B.A = 0.55; B.rect(0, 150, 50, 7, '#1a1a36'); B.rect(44, 157, 3, 110, '#1a1a36'); B.A = 1;
+    softRect(B, 4, 162, 32, 84, '#fff0c0', 0.5);
+    B.A = 0.35; B.rect(10, 176, 20, 6, '#ff9a6a'); B.rect(10, 192, 20, 18, '#6ad8ff'); B.rect(10, 222, 20, 4, '#ff9a6a'); B.A = 1;
+    B.A = 0.6; B.rect(6, 136, 30, 12, '#2a1a30'); B.A = 1;
+    // 오른쪽: 신호등 기둥 (불은 draw가 켠다)
+    B.A = 0.5; B.rect(176, 128, 4, 170, '#1a1a36'); B.rect(168, 128, 20, 52, '#201c36'); B.A = 1;
     bokeh(B, 47, ['#ffd27a', '#ffb060', '#ff6b5e', '#fff0c0', '#6ad8ff', '#ff8ab0'], 150, 310, 30);
     const r = rng(12);
     for (let i = 0; i < 18; i++) { const x = r() * W | 0; B.A = 0.1 + r() * 0.12; B.rect(x, 304 + (r() * 16 | 0), 2 + (r() * 4 | 0), 50 + (r() * 60 | 0), ['#ffd27a', '#ff6b5e', '#ffb060'][(r() * 3) | 0]); }
@@ -192,18 +232,35 @@
     K.text(S, sx + sw - 16 - K.textW(str, 'b'), fy + 17, str, falling ? '#ff8f8f' : cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.6 ? '#79d0a0' : '#ece5d6', 'b');
     K.text(S, sx + sw - 14, fy + 19, '원', '#9d97d6', 's');
   }
-  function payday(S, t) {
+  function payday(S, t, o) {
     const B = getDusk();
     S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
-    const P = SKIN_NIGHT, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186;
+    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186;
     const hit = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.14), got = cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.5;
+    // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다
+    const green = cyc > 5.5 && cyc < 12, blinkG = cyc > 10.5 && (Math.floor(t * 4) & 1);
+    for (const [r, a] of [[11, 0.14], [7, 0.4], [4, 1]]) { S.A = a; S.disc(178, 142, r, green ? '#4a2030' : '#ff4a4a'); S.disc(178, 164, r, green && !blinkG ? '#49e08c' : '#1e3a30'); }
+    S.A = 1;
+    // 전광판: 흐린 주황 글자가 왼쪽으로 흐른다
+    S.clip(8, 137, 26, 10);
+    for (let i = 0; i < 5; i++) { const x = 34 - ((t * 9 + i * 11) % 44); S.A = 0.5; S.rect(Math.round(x), 139, 6, 6, '#ff9a3c'); S.A = 0.9; S.rect(Math.round(x) + 1, 140, 4, 4, '#ffc080'); }
+    S.A = 1; S.unclip();
+    // 가끔 버스가 지나간다: 노란 창 불빛이 뒤로 흐른다
+    const bus = cyc > 8.6 && cyc < 11.2;
+    if (bus) {
+      const u = (cyc - 8.6) / 2.6, bx = Math.round(W + 60 - u * (W + 150));
+      S.A = 0.28; S.rect(bx, 238, 80, 30, '#2a2048'); S.A = 1;
+      for (let i = 0; i < 5; i++) { for (const [r, a] of [[9, 0.18], [5, 0.5]]) { S.A = a; S.disc(bx + 8 + i * 16, 252, r, '#ffd27a'); } }
+      for (const [r, a] of [[12, 0.2], [7, 0.6]]) { S.A = a; S.disc(bx - 4, 266, r, '#fff6d8'); }
+      S.A = 1;
+    }
     for (const [r, a] of [[110, 0.06], [70, 0.08]]) { S.A = a; S.disc(px0 + pw / 2, py0 + 80, r, got ? '#79d0a0' : '#c3c0ea'); }
     S.A = 1;
-    holdPhone(S, t, px0 + (hit ? 1 : 0), py0 + (hit ? 1 : 0), pw, ph, P, (sx, sy, sw, sh) => payScreen(S, t, sx, sy, sw, sh));
+    holdPhone(S, t, px0 + (hit ? 1 : 0), py0 + (hit ? 1 : 0), pw, ph, P, (sx, sy, sw, sh) => payScreen(S, t, sx, sy, sw, sh), wear);
     // 오른손: 집게손가락이 화면 앞에서 멈칫한다. 돈이 빠질 때마다 움찔
     const fl = hit ? 3 : 0, bx = 176 + fl, by = 330 + fl;
-    sleeve(S, 215, 440, bx + 6, by + 44, 22);
-    capsule(S, bx + 2, by + 34, bx + 8, by + 42, 21, OR_LN); capsule(S, bx + 2, by + 33, bx + 8, by + 41, 19.5, OR_DK);
+    sleeve(S, 215, 440, bx + 6, by + 44, 22, wear);
+    cuff(S, bx + 2, by + 34, 21, wear);
     S.ellipse(bx, by + 10, 19, 21, P.ln); S.ellipse(bx, by + 10, 17.8, 19.8, P.b); S.ellipse(bx + 7, by + 16, 8, 11, P.dk);
     for (let k = 1; k < 4; k++) finger(S, bx - 12 + k * 9, by + 2, bx - 14 + k * 9, by - 7, 4.6, false, P);       // 접은 세 손가락
     finger(S, bx - 16, by + 12, bx - 24, by + 22, 5.4, true, P);                                                  // 엄지
@@ -220,21 +277,69 @@
     if (ceilBase) return ceilBase;
     const B = ceilBase = new PX.Surface(W, H);
     B.L = 0;
-    // 천장과, 가장자리로 모여드는 네 벽의 윗부분
-    B.rect(0, 0, W, H, '#2c2c52');
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const hv = hash2(x * 3 + 1, y * 5 + 2); if (hv < 0.05) B.px(x, y, '#28284c'); else if (hv > 0.97) B.px(x, y, '#313158'); }
-    B.poly([[0, 0], [W, 0], [W - 22, 52], [22, 52]], '#222244'); B.poly([[0, 0], [22, 52], [14, H], [0, H]], '#1e1e3e'); B.poly([[W, 0], [W - 22, 52], [W - 14, H], [W, H]], '#1c1c3a');
-    B.line(22, 52, W - 22, 52, '#3a3a66'); B.line(22, 52, 14, H, '#34345c'); B.line(W - 22, 52, W - 14, H, '#34345c');
-    // 창 위쪽과 커튼 봉 (머리맡 벽)
-    B.rect(52, 0, 92, 30, '#3a2c68'); B.vgrad(56, 0, 84, 26, [[0, '#63377a'], [1, '#2f2560']]); B.rect(97, 0, 2, 26, '#3a2c50'); B.rect(46, 30, 104, 3, '#3a2c50');
+    const CEIL = '#2e2e56', WALL = '#262448', WALL_D = '#1e1c3e', WALL_R = '#1b1a38', MOLD = '#4c4c7c', MOLD_HI = '#62628f', MOLD_SH = '#1e1e3c';
+    // 천장: 넓은 면에 옅은 결
+    B.rect(0, 0, W, H, CEIL);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const hv = hash2(x * 3 + 1, y * 5 + 2); if (hv < 0.05) B.px(x, y, '#2a2a50'); else if (hv > 0.97) B.px(x, y, '#33335e'); }
+    // 머리맡 벽 (위): 줄무늬 벽지. 옆 벽 둘은 발치로 갈수록 좁아진다
+    B.poly([[0, 0], [W, 0], [W - 26, 58], [26, 58]], WALL);
+    for (let x = 2; x < W; x += 7) B.vline(x, 0, 58, WALL_D);
+    B.poly([[0, 0], [26, 58], [16, H], [0, H]], WALL_D); B.poly([[W, 0], [W - 26, 58], [W - 16, H], [W, H]], WALL_R);
+    for (let y = 60; y < H; y += 9) { B.hline(0, y, 16 - Math.round((y - 58) / (H - 58) * 0) , WALL_R); B.hline(W - 16, y, 16, '#17162f'); }
+    // 몰딩: 벽과 천장 사이의 밝은 띠와 그 아래 그늘 (방으로 읽히는 선)
+    B.line(26, 58, W - 26, 58, MOLD); B.line(26, 57, W - 26, 57, MOLD_HI); B.line(26, 59, W - 26, 59, MOLD_SH);
+    B.line(26, 58, 16, H, MOLD); B.line(27, 58, 17, H, MOLD_SH); B.line(25, 58, 15, H, MOLD_HI);
+    B.line(W - 26, 58, W - 16, H, MOLD); B.line(W - 27, 58, W - 17, H, MOLD_SH); B.line(W - 25, 58, W - 15, H, MOLD_HI);
+    // 창 위쪽과 커튼 봉 (머리맡 벽). 커튼 봉의 작은 그림자
+    B.rect(52, 0, 92, 30, '#3a2c68'); B.vgrad(56, 0, 84, 26, [[0, '#63377a'], [1, '#2f2560']]); B.rect(97, 0, 2, 26, '#3a2c50'); B.rect(46, 30, 104, 3, '#3a2c50'); B.hline(46, 33, 104, '#1c1a38');
     B.rect(40, 0, 14, 40, '#3c4a72'); B.rect(142, 0, 14, 40, '#3c4a72'); for (let x = 42; x < 54; x += 4) { B.vline(x, 0, 40, '#56668f'); B.vline(x + 102, 0, 40, '#56668f'); }
-    // 꺼진 천장 등
-    B.disc(97, 168, 34, '#24244a'); B.disc(97, 166, 32, '#3a3a64'); B.disc(97, 166, 29, '#33335c'); B.disc(97, 166, 6, '#2a2a50');
-    for (let a = 3.4; a < 5.2; a += 0.04) B.px(97 + Math.cos(a) * 30, 166 + Math.sin(a) * 30, '#50507c');
-    // 모니터에서 올라온 푸른 빛 (오른쪽 벽)
-    for (const [w, a] of [[40, 0.1], [26, 0.12], [14, 0.14]]) { B.A = a; B.rect(W - w, 60, w, 220, '#62a2ff'); }
+    // 꺼진 사각 LED 방등 (원룸 천장의 그것): 테두리, 뿌연 판, 모니터 빛이 닿은 오른쪽 가장자리
+    const lx = 97, ly = 176, hs = 31;
+    B.A = 0.35; B.rect(lx - hs - 3, ly - hs + 3, hs * 2 + 6, hs * 2 + 6, '#1c1c3a'); B.A = 1;
+    B.box(lx - hs, ly - hs, hs * 2, hs * 2, '#48487a'); B.box(lx - hs + 1, ly - hs + 1, hs * 2 - 2, hs * 2 - 2, '#5a5a8c');
+    B.rect(lx - hs + 4, ly - hs + 4, hs * 2 - 8, hs * 2 - 8, '#3a3a66'); B.vgrad(lx - hs + 5, ly - hs + 5, hs * 2 - 10, hs * 2 - 10, [[0, '#3c3c6a'], [1, '#30305a']]);
+    for (let y = ly - hs + 6; y < ly + hs - 5; y += 4) for (let x = lx - hs + 6; x < lx + hs - 5; x += 4) B.px(x, y, '#44447a');
+    B.vline(lx + hs - 5, ly - hs + 5, hs * 2 - 10, '#5868a0'); B.hline(lx - hs + 5, ly + hs - 6, hs * 2 - 10, '#2a2a52');
+    // 화재감지기 (오른쪽 위)와 스프링클러 (왼쪽 아래)
+    B.disc(152, 112, 6, '#22223f'); B.disc(152, 111, 5.4, '#4a4a72'); B.disc(152, 111, 3, '#3a3a60');
+    B.disc(44, 300, 3.4, '#22223f'); B.disc(44, 299, 2.6, '#6a6a90'); B.px(44, 299, '#c0c0d8');
+    // 모니터에서 올라온 푸른 빛 (오른쪽 벽과 천장 모서리)
+    for (const [w, a] of [[46, 0.1], [30, 0.12], [16, 0.14]]) { B.A = a; B.rect(W - w, 60, w, 220, '#62a2ff'); }
     B.A = 1;
     return B;
+  }
+  // 물린 날의 폰 화면: 내 투자. 오늘 손익이 크게 파랗고, 들고 있는 것이 모두 파랗다
+  function lossScreen(S, t, sx, sy, sw, sh, o) {
+    S.rect(sx, sy, sw, sh, '#151228');
+    K.text(S, sx + 5, sy + 5, '내 투자', '#ece5d6', 's');
+    S.rect(sx + sw - 9, sy + 6, 3, 7, '#fcd58e'); S.rect(sx + sw - 11, sy + 8, 7, 3, '#fcd58e');
+    K.text(S, sx + 5, sy + 19, '오늘', '#9d97d6', 's');
+    K.text(S, sx + 5, sy + 30, (o && o.change) || '-8.2%', '#62a2ff', 'b');
+    const xe = K.text(S, sx + 5, sy + 44, (o && o.amount) || '-412,000', '#62a2ff', 's'); K.text(S, xe + 1, sy + 44, '원', '#9d97d6', 's');
+    // 오늘 하루 선: 아침에 잠깐 올랐다가 쭉 내려왔다
+    const cx = sx + 4, cy = sy + 58, cw = sw - 8, ch = 40;
+    S.rect(cx, cy, cw, ch, '#1e1a38');
+    for (let x = 0; x < cw; x += 4) S.rect(cx + x, cy + 8, 2, 1, '#2a2550');
+    let py = null;
+    for (let x = 0; x < cw; x++) {
+      const u = x / (cw - 1);
+      let v = u < 0.15 ? 0.78 + u * 0.8 : u < 0.5 ? 0.9 - (u - 0.15) * 1.9 : 0.24 - (u - 0.5) * 0.3;
+      v += (PX.vnoise(x / 2.7, 6, 3) - 0.5) * 0.08;
+      if (x >= cw - 3) v += Math.sin(t * 2.3 + x) * 0.03;
+      const y = Math.round(cy + ch - 4 - Math.max(0, Math.min(1, v)) * (ch - 8));
+      S.A = 0.16; S.rect(cx + x, y + 2, 1, cy + ch - y - 2, '#62a2ff'); S.A = 1;
+      const a = py == null ? y : Math.min(py, y), b = py == null ? y : Math.max(py, y);
+      S.rect(cx + x, a, 1, b - a + 2, '#62a2ff'); py = y;
+    }
+    if (Math.floor(t * 2) & 1) S.rect(cx + cw - 3, py - 1, 4, 4, '#fbf7ea');
+    // 들고 있는 것 셋
+    const rows = [[(o && o.name) || '별빛엔터', '-12%'], ['동현증권', '-6%'], ['은빈제과', '-10%']];
+    rows.forEach((r, i) => {
+      const y = sy + 104 + i * 16;
+      S.box(sx + 3, y, sw - 6, 14, '#1e1a38'); S.rect(sx + 3, y + 2, 2, 10, '#62a2ff');
+      K.text(S, sx + 8, y + 2, r[0], '#ece5d6', 's');
+      K.text(S, sx + sw - 6 - K.textW(r[1], 's'), y + 2, r[1], '#62a2ff', 's');
+    });
   }
   function cat(S, t, scared) {
     const cx = 58, cy = 62 + (scared ? -6 : Math.round(Math.sin(t * 0.8) * 1)), G = '#77748e', GD = '#565470', GW = '#c8c6d8';
@@ -276,6 +381,8 @@
     // 11초에 한 번 폰을 얼굴에 떨어뜨린다: 8.0 떨어짐 → 8.35 퍽 → 9.0 다시 든다
     const cyc = t % 11, fall = cyc > 8 && cyc < 8.35 ? (cyc - 8) / 0.35 : 0, dark = cyc >= 8.35 && cyc < 9, lift = cyc >= 9 && cyc < 9.6 ? 1 - (cyc - 9) / 0.6 : 0;
     const k = 1 + (fall * fall + lift) * 1.7;
+    // 화재감지기의 빨간 점: 느리게 깜빡인다
+    if ((t % 3) < 0.25) { S.px(152, 111, '#ff5a5a'); S.A = 0.3; S.disc(152, 111, 3, '#ff5a5a'); S.A = 1; } else S.px(152, 111, '#5a2a3a');
     // 꼬마전구: 머리맡 벽에 그대로 걸려 있다
     const cols = ['#fcd58e', '#f28f80', '#96d6d8', '#fdf0b8'];
     for (let i = 0; i < 12; i++) {
@@ -290,15 +397,14 @@
     // 팔: 오른쪽 아래에서 올라와 폰을 얼굴 위로 들고 있다
     const sway = Math.round(Math.sin(t * 0.7) * 2), cx = 116 + sway, cy = 252 + Math.round(Math.sin(t * 0.9) * 1.5);
     const pw = Math.round(86 * k), ph = Math.round(176 * k), px0 = Math.round(cx - pw / 2 - (k - 1) * 10), py0 = Math.round(cy - ph / 2 - (k - 1) * 8);
-    const BL = ['#566086', '#3c4468', '#22284a'];
     if (k === 1) {
-      sleeve(S, 214, 452, cx + 44, cy + 96, 24, [OR_DK, OR_LN, '#5e2c18']);
-      for (let i = 0; i < 4; i++) S.line(cx + 40 + i * 10, cy + 112 + i * 16, cx + 74 + i * 10, cy + 98 + i * 16, '#7a3a1c');
-      capsule(S, cx + 40, cy + 86, cx + 46, cy + 94, 24, '#5e2c18'); capsule(S, cx + 40, cy + 85, cx + 46, cy + 93, 22.5, OR_LN);
-      S.ellipse(cx + 26, cy + 62, 26, 30, P.ln); S.ellipse(cx + 26, cy + 62, 24.8, 28.8, P.dk);                  // 폰 뒤로 보이는 손바닥 아래쪽
+      sleeve(S, 214, 452, cx + 44, cy + 96, 24, HOOD_DIM);
+      for (let i = 0; i < 4; i++) S.line(cx + 40 + i * 10, cy + 112 + i * 16, cx + 74 + i * 10, cy + 98 + i * 16, HOOD_DIM.crease);
+      cuff(S, cx + 40, cy + 86, 24, HOOD_DIM);
+      S.ellipse(cx + 26, cy + 62, 26, 30, P.ln); S.ellipse(cx + 26, cy + 62, 24.8, 28.8, P.dk); S.ellipse(cx + 30, cy + 66, 16, 20, P.b);   // 폰 뒤로 보이는 손바닥 아래쪽
     }
     phoneBody(S, px0, py0, pw, ph);
-    if (k === 1) K.phoneScreen(S, t, px0 + 5, py0 + 9, pw - 10, ph - 22, Object.assign({ up: false, change: '-8.2%', price: '39850' }, o));
+    if (k === 1) lossScreen(S, t, px0 + 5, py0 + 9, pw - 10, ph - 22, o);
     else { // 떨어지는 동안: 화면이 커지며 다가온다
       S.rect(px0 + 5, py0 + 9, pw - 10, ph - 22, '#151228');
       S.A = 0.5; S.rect(px0 + 5, py0 + Math.round(ph * 0.3), pw - 10, Math.round(ph * 0.34), '#2b4fb0'); S.A = 1;
@@ -309,7 +415,6 @@
       for (let i = 0; i < 4; i++) { const fy = py0 + 70 + i * 20; finger(S, px0 + pw + 8, fy + 2, px0 + pw - 4, fy, 5 - (i === 3 ? 0.8 : 0), true, P); }
       finger(S, px0 - 7, py0 + 128, px0 + 5, py0 + 108, 6, true, P);
     }
-    void BL;
     if (dark) { // 퍽
       const u = (cyc - 8.35) / 0.65;
       S.A = 0.94 - u * 0.3; S.rect(0, 0, W, H, '#0d0b1a'); S.A = 1;
@@ -379,8 +484,8 @@
     B.A = 0.25; B.rect(72, 232, 34, 3, '#5e3c24'); B.A = 1;
     B.poly([[66, 196], [100, 192], [104, 230], [70, 234]], '#fbf8ee'); for (let k = 0; k < 4; k++) B.hline(72 + (k >> 1), 201 + k * 5, 22 - (k % 2) * 6, '#b8b4c0');
     K.text(B, 71, 221, '52,000', '#3a3348', 's');
-    // 젓가락과 물티슈
-    B.line(6, 260, 60, 246, '#e8d8b0'); B.line(6, 264, 60, 250, '#d8c498'); B.rect(8, 270, 30, 18, '#e8f0f4'); B.frame(8, 270, 30, 18, '#a8b8c8'); B.rect(14, 275, 18, 3, '#58a8bd');
+    // 젓가락과 물티슈 (피자 상자 아래, 오른쪽)
+    B.line(114, 266, 170, 254, '#e8d8b0'); B.line(114, 270, 170, 258, '#d8c498'); B.rect(150, 272, 30, 18, '#e8f0f4'); B.frame(150, 272, 30, 18, '#a8b8c8'); B.rect(156, 277, 18, 3, '#58a8bd');
     return B;
   }
   function jackpot(S, t, o) {
@@ -392,8 +497,8 @@
     for (let i = 0; i < 10; i++) { const hgt = 2 + (hash(i * 5 + Math.floor(t * 2 + i * 0.3)) * 6 | 0); S.rect(30 + i * 14, 9 - hgt, 9, hgt, i % 4 === 3 ? '#b02f45' : '#ff6b6b'); }
     S.A = 0.14 + 0.05 * Math.sin(t * 3); S.rect(0, 0, W, 40, '#ff5a5a'); S.A = 1;
     S.px(97, 11, '#6ae090');
-    // 책상 위 폰: 빨간 숫자
-    const fx = 68, fy = 256;
+    // 책상 위 폰 (왼쪽, 닭다리에 가리지 않는 자리): 빨간 숫자
+    const fx = 12, fy = 250;
     S.A = 0.18 + 0.06 * Math.sin(t * 4); S.disc(fx + 17, fy + 30, 34, '#ff5a5a'); S.A = 1;
     S.A = 0.3; S.rect(fx + 3, fy + 62, 32, 4, '#5e3c24'); S.A = 1;
     S.box(fx, fy, 35, 62, '#0d0b1a'); S.rect(fx + 2, fy + 4, 31, 53, '#151228');
@@ -415,7 +520,7 @@
     // 왼손: 닭다리를 들었다 (가끔 입으로 가져간다)
     const bite = (t % 5) < 1.1 ? Math.sin((t % 5) / 1.1 * Math.PI) : 0, hx = 54 + Math.round(bite * 10), hy = 340 + Math.round(bite * 40) + Math.round(Math.sin(t * 1.6) * 1);
     sleeve(S, -14, 450 + bite * 20, hx - 14, hy + 40, 23);
-    capsule(S, hx - 18, hy + 30, hx - 12, hy + 38, 22, OR_LN); capsule(S, hx - 18, hy + 29, hx - 12, hy + 37, 20.5, OR_DK);
+    cuff(S, hx - 18, hy + 30, 22);
     // 닭다리: 뼈 끝은 손 안에, 살은 위로
     S.ellipse(hx + 22, hy - 38, 20, 24, '#7a3c18'); S.ellipse(hx + 22, hy - 39, 18.6, 22.6, '#c8782c');
     { const r = rng(77); for (let i = 0; i < 150; i++) { const a = r() * 6.283, d = Math.sqrt(r()), q = r(); S.px(Math.round(hx + 22 + Math.cos(a) * d * 17), Math.round(hy - 39 + Math.sin(a) * d * 21), q < 0.4 ? '#e8a850' : q < 0.7 ? '#a85c20' : '#f4c878'); } }
@@ -426,7 +531,7 @@
     // 오른손: 맥주 캔을 들었다 (건배하듯 까딱)
     const ch = Math.round(Math.sin(t * 1.3) * 2 + (bite ? -bite * 6 : 0)), bx = 146, by = 318 + ch;
     sleeve(S, 214, 452, bx + 22, by + 78, 23);
-    capsule(S, bx + 16, by + 66, bx + 22, by + 74, 22, OR_LN); capsule(S, bx + 16, by + 65, bx + 22, by + 73, 20.5, OR_DK);
+    cuff(S, bx + 16, by + 66, 22);
     S.ellipse(bx + 16, by + 34, 20, 26, P.ln); S.ellipse(bx + 16, by + 34, 18.8, 24.8, P.b);
     S.box(bx - 14, by - 6, 32, 62, '#1f7468'); S.rect(bx - 13, by - 4, 30, 58, '#2f9a8c'); S.rect(bx - 13, by - 4, 5, 58, '#62c4b4'); S.rect(bx + 12, by - 4, 5, 58, '#1f7468');
     S.rect(bx - 13, by + 12, 30, 20, '#f4f6f0'); K.text(S, bx - 9, by + 17, '달빛', '#1f7468', 's');
@@ -436,9 +541,12 @@
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   }
 
+  const winter = (fn) => (S, t, o) => fn(S, t, Object.assign({}, o, { winter: true }));
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.specialLimitUp = { w: W, h: H, draw: limitUp };
+  root.PXScenes.specialLimitUpWinter = { w: W, h: H, draw: winter(limitUp) };
   root.PXScenes.specialPayday = { w: W, h: H, draw: payday };
+  root.PXScenes.specialPaydayWinter = { w: W, h: H, draw: winter(payday) };
   root.PXScenes.specialBigLoss = { w: W, h: H, draw: bigLoss };
   root.PXScenes.specialJackpot = { w: W, h: H, draw: jackpot };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

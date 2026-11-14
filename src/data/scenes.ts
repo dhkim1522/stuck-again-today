@@ -44,6 +44,14 @@ export const FOCUS_DEFAULT = -540;
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
 export const SCENES: SceneRule[] = [
+  // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
+  // 조건 수가 같으면 먼저 나온 줄이 이기므로 맨 위에 둔다. 퇴근길 둘은 겨울 옷 판이 따로 있어 계절로 가른다
+  { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'] },
+  { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'] },
+  { scene: 'specialPayday', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['spring', 'summer', 'autumn'] },
+  { scene: 'specialPaydayWinter', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['winter'] },
+  { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'] },
+  { scene: 'specialJackpot', place: 'home', moment: ['bigWin'] },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },

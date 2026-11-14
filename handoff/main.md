@@ -1,6 +1,6 @@
 # 메인 세션 인수인계
 
-폴더 `stuck-again-today`, 브랜치 `lead`. 메인 세션은 사용자와 논의·결정·기획을 하고, 개발·디자인·테스트는 일꾼(서브에이전트)에게 맡긴다. 규칙은 [TEAM.md](../TEAM.md), 지금 버전은 [ROADMAP.md](../ROADMAP.md), 기획 기록은 [handoff/plan.md](plan.md).
+폴더 `stuck-again-today`, 브랜치 `main`. 메인 세션은 사용자와 논의·결정·기획을 하고, 개발·디자인·테스트는 일꾼(서브에이전트)에게 맡긴다. 규칙은 [TEAM.md](../TEAM.md), 지금 버전은 [ROADMAP.md](../ROADMAP.md), 기획 기록은 [handoff/plan.md](plan.md).
 
 - 일꾼 인수인계: 개발 [engine.md](engine.md), 디자인 [design.md](design.md), 테스트 [test.md](test.md). 일꾼은 그 파일의 "받은 부탁"과 "지금 할 일"을 보고 일한다. 메인이 일꾼에게 넘길 일은 그 파일의 "받은 부탁"에 적거나 맡기는 글에 바로 쓴다.
 - 게임 플레이 주소(비공개 아티팩트, 개발 일꾼이 최신 빌드로 올림): https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E
@@ -24,5 +24,7 @@
 확인 도구: `npx tsx src/tools/event-count.ts 가 250`(이벤트 빈도), `npx tsx src/tools/player-months.ts 2026-11-16 250`(가계부), `npx tsx src/tools/by-character.ts 가`(성격별 흔들림), `npx vitest run`.
 
 ## 진행 기록
+
+- (2026-11-14) 사용자 결정: 브랜치는 `main` 하나. 메인 세션도 `main`에서 바로 커밋한다. `lead`·`engine` 브랜치를 지우고, "main 직접 커밋 금지" 검사를 없앴다(합치는 표시 검사는 남김). 일꾼 정의(`.claude/agents/`)는 설명 줄 따옴표 때문에 등록이 안 되던 것을 고쳤다. 문서에 남은 옛 역할 이름(기획자·디자이너 세션 등)을 지금 구조로 바꿨고, 일꾼 인수인계(`engine.md`·`design.md`·`test.md`)의 옛 지시는 각 일꾼이 맡은 일을 끝낼 때 정리했다.
 
 - (2026-11-14) 사용자 결정: 세션 여럿(리더·기획자·디자이너·개발자·테스터)을 그만두고 메인 세션 하나 + 늘 새로 부르는 일꾼으로. 서브에이전트에게 그림·큰 판단을 맡기지 않던 지침과 기억은 사용자 요청으로 지웠다. 따로 쓰던 폴더(`-plan`, `-design`, `-engine`, `-test`)와 브랜치는 모두 main에 합쳐진 것을 확인하고 지웠다. 일꾼은 `isolation: "worktree"`로 최신 main의 임시 폴더에서 일한다(`node_modules`는 본 폴더 것을 이어 씀).

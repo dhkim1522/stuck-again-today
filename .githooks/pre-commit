@@ -1,21 +1,11 @@
 #!/bin/sh
-# 커밋 전 검사 (TEAM.md "자동 장치"): main에서 직접 커밋하는 것과, 합치는 표시가 남은 파일을 담는 것을 막는다.
+# 커밋 전 검사 (TEAM.md "자동 장치"): 합치는 표시가 남은 파일을 담는 것을 막는다.
 
 # 합치는 표시(<<<<<<< ======= >>>>>>>)가 남은 파일은 받기 도중이라도 담지 않는다
 markers=$(git diff --cached --check 2>/dev/null | grep -i "conflict marker")
 if [ -n "$markers" ]; then
   echo "합치는 표시가 남아 있다. 지우고 다시 담는다:" >&2
   echo "$markers" >&2
-  exit 1
-fi
-
-# 받기 도중(합치기·되돌리기·다시 얹기)의 커밋은 그대로 둔다
-for f in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
-  [ -e "$(git rev-parse --git-path "$f")" ] && exit 0
-done
-
-if [ "$(git rev-parse --abbrev-ref HEAD)" = main ]; then
-  echo "main에 직접 커밋하지 않는다 (TEAM.md). 메인 세션은 lead 브랜치, 일꾼은 자기 임시 폴더의 브랜치에서 커밋하고 git push origin HEAD:main으로 올린다." >&2
   exit 1
 fi
 exit 0

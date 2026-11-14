@@ -20,7 +20,7 @@
 
 이 폴더(`stuck-again-today`)에서 열린 세션이 메인 세션이다. 설명을 기다리지 않는다.
 
-1. `git fetch` 후 `origin/main`을 받아 온다.
+1. `git pull --rebase`로 `main`을 받아 온다(브랜치는 `main` 하나).
 2. TEAM.md → ROADMAP.md(지금 버전) → [handoff/main.md](handoff/main.md)("지금 할 일") → 필요하면 기획 기록 [handoff/plan.md](handoff/plan.md)를 읽는다.
 3. 사용자에게 지금 어디까지 왔는지 짧게 보고하고, "지금 할 일" 맨 위부터 진행한다. 개발·디자인·테스트 일은 일꾼에게 맡긴다(TEAM.md "메인 세션이 일을 맡기는 법"). 사용자에게 "무엇을 할까요?"라고 묻지 않는다.
 4. 마칠 때: 커밋하지 않은 파일이 없게 올리고, `handoff/main.md`의 "지금 할 일"을 다음 메인 세션이 바로 이어 할 수 있게 고쳐 둔다.

@@ -1,7 +1,7 @@
 // 폰 시트: 닫혀 있으면 아래에 "내 투자" 한 줄만 보이고, 누르면 올라와 증권 앱이 된다.
 // 아래 탭은 증권 / 뉴스 / 내 정보. 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
@@ -31,35 +31,10 @@ export interface PhoneNav {
   setTab: (v: PhoneTab) => void;
   view: PhoneView;
   setView: (v: PhoneView) => void;
-  /** 폰 모드 (증권 앱이 화면을 꽉 채움) */
-  full: boolean;
-  setFull: (v: boolean) => void;
-}
-
-/** 크게 / 작게 그림 (시안 list.src.html) */
-const MODE_ICON = {
-  big: ['............', '.#####......', '.##.........', '.#.#........', '.#..#.......', '.#...#......', '......#...#.', '.......#..#.', '........#.#.', '.........##.', '......#####.', '............'],
-  small: ['............', '.#..........', '..#...#.....', '...#..#.....', '....#.#.....', '..#####.....', '.....#####..', '.....#.#....', '.....#..#...', '.....#...#..', '..........#.', '............'],
-};
-
-function ModeButton({ full, onClick }: { full: boolean; onClick: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const g = ref.current!.getContext('2d')!;
-    g.clearRect(0, 0, 12, 12);
-    g.fillStyle = getComputedStyle(ref.current!).color;
-    MODE_ICON[full ? 'small' : 'big'].forEach((row, y) => [...row].forEach((ch, x) => ch === '#' && g.fillRect(x, y, 1, 1)));
-  }, [full]);
-  return (
-    <button type="button" className="mode t9 px6" aria-pressed={full} aria-label={full ? '장면으로 돌아가기' : '증권 앱을 크게 보기'} onClick={onClick}>
-      <canvas ref={ref} width={12} height={12} aria-hidden="true" />
-      {full ? '작게' : '크게'}
-    </button>
-  );
 }
 
 export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: PhoneNav; onNews: (e: NewsEntry) => void }) {
-  const { open, setOpen, tab, setTab, view, setView, full, setFull } = nav;
+  const { open, setOpen, tab, setTab, view, setView } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
   const total = portfolio(game.account, world, t).total;
@@ -68,8 +43,7 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
 
   return (
     <div className={`sheet px-top${open ? ' open' : ''}`}>
-      {/* 맨 윗줄(48px)은 앱 이름·손잡이·크게/작게 전용. 아래 내용과 겹치지 않는다 */}
-      {open && <ModeButton full={full} onClick={() => setFull(!full)} />}
+      {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
         <span className="brand t9" aria-label="증권 앱 이름">
           <i />

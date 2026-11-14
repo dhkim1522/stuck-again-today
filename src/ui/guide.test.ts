@@ -30,12 +30,12 @@ describe('처음 안내', () => {
     checkGuides(h, { day: h.clock.game.day + 1, minute: 7 * 60 + 5 }, { open: false, anim: false });
     expect(nextGuide(h)).toBeUndefined();
   });
-  it('자정 넘김, 폰 세 번(폰 모드를 안 써 봤으면), 순간 안내', () => {
+  it('자정 넘김, 크게 안내는 띄우지 않음, 순간 안내', () => {
     checkGuides(g, { day: d0, minute: 24 * 60 + 10 }, { open: false, anim: false });
     expect(g.guidePending).toContain('first-late');
     g.guide.opens = 3;
     checkGuides(g, { day: d0, minute: 24 * 60 + 10 }, { open: false, anim: false });
-    expect(g.guidePending).toContain('first-bigmode');
+    expect(g.guidePending).not.toContain('first-bigmode');
     G.fireGuide(g, 'first-buy');
     G.fireGuide(g, 'first-buy');
     expect(g.guidePending.filter((x) => x === 'first-buy').length).toBe(1);
@@ -51,6 +51,6 @@ describe('처음 안내', () => {
   });
   it('안내 이름표는 모두 GUIDE에 있다', () => {
     const ids = GUIDE.map((x) => x.id);
-    for (const id of ['first-morning', 'first-phone', 'first-rumor', 'first-buy', 'first-official', 'first-limit', 'first-life', 'first-close', 'first-late', 'first-back', 'first-payday', 'first-minus', 'first-bigmode']) expect(ids).toContain(id);
+    for (const id of ['first-morning', 'first-phone', 'first-rumor', 'first-buy', 'first-official', 'first-limit', 'first-life', 'first-close', 'first-late', 'first-back', 'first-payday', 'first-minus']) expect(ids).toContain(id);
   });
 });

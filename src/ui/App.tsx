@@ -3,7 +3,6 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EVENT_ART } from '../data/eventArt.ts';
-import { FOCUS_DEFAULT } from '../data/scenes.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -16,7 +15,7 @@ import { track } from './metrics.ts';
 import { checkGuides, nextGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
 import { START_NOTE, type GuideLine } from '../data/guide.ts';
-import { loadFull, saveFull } from './phoneMode.ts';
+import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
@@ -25,7 +24,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devFlags, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
+import { devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -280,25 +279,18 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     };
   }, [game]);
   const [, redraw] = useState(0);
-  // 폰 모드: 증권 앱이 화면을 꽉 채우고 맨 위에 작은 장면 창만 남는다. 마지막에 쓴 모드로 다시 열린다
-  const [full, setFullState] = useState(() => devFlags.includes('full') || loadFull());
-  const [open, setOpenState] = useState(() => devFlags.includes('open') || full);
-  const setFull = (v: boolean) => {
-    if (v) game.guide.usedFull = true;
-    setFullState(v);
-    if (v) setOpenState(true);
-    saveFull(v);
-  };
+  // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
+  const [open, setOpenState] = useState(() => devFlags.includes('open') || (!devMode && loadOpen()));
   const setOpen = (v: boolean) => {
     setOpenState(v);
-    if (!v && full) setFull(false);
+    if (!devMode) saveOpen(v);
   };
   const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') ? 'me' : devFlags.includes('market') ? 'market' : 'stock'));
   const [view, setView] = useState<PhoneView>(() => {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
   });
-  const nav = { open, setOpen, tab, setTab, view, setView, full, setFull };
+  const nav = { open, setOpen, tab, setTab, view, setView };
 
   // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
   const [queue, setQueue] = useState<NewsEntry[]>([]);
@@ -438,11 +430,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   const cond = conditionsFor(game.account, world, t);
   const rule = pickScene(cond);
-  useLayoutEffect(() => {
-    const stage = document.getElementById('stage')!;
-    stage.classList.toggle('full', full && !anim);
-    stage.style.setProperty('--focus', `${rule?.focus ?? FOCUS_DEFAULT}px`);
-  }, [full, anim, rule?.focus]);
   const sceneName = rule?.scene ?? 'homeNight';
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
@@ -459,8 +446,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   const clockRef = useRef<HTMLSpanElement>(null);
   const placeRef = useRef<HTMLSpanElement>(null);
-  const miniClockRef = useRef<HTMLSpanElement>(null);
-  const miniPlaceRef = useRef<HTMLSpanElement>(null);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const nightRef = useRef<HTMLDivElement>(null);
@@ -516,8 +501,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     coverRef.current!.style.opacity = String(c < 1 ? (Math.ceil((1 - c) * 4) / 4) * (name === 'wakeMorning' ? 1 : 0.85) : 0);
     clockRef.current!.textContent = clock;
     placeRef.current!.textContent = placeText;
-    miniClockRef.current!.textContent = clock;
-    miniPlaceRef.current!.textContent = placeText.split(' · ').pop() ?? '';
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
     return { name, opt };
@@ -541,12 +524,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         <span className="t11">z</span>
         <span className="t14">Z</span>
         <span className="t14">Z</span>
-      </div>
-      <div className="mini" aria-hidden="true">
-        <div className="now px6">
-          <span className="t14" ref={miniClockRef} />
-          <span className="t9 sub" ref={miniPlaceRef} />
-        </div>
       </div>
       <div className="hud">
         <div className="clock px6">

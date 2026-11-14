@@ -1,8 +1,9 @@
-// 폰 모드를 이 브라우저에 기억한다 (마지막에 쓴 모드로 다시 열린다, 기획서 7장 "입구 둘")
+// 폰을 열어 둔 채로 나갔는지 이 브라우저에 기억한다 (다음에도 열린 채로 시작, 사용자 결정 2026-11-14)
+// 예전의 폰 모드(크게/작게) 버튼은 열린 폰과 차이가 작아 없앴다.
 
-const KEY = 'stuck-again-today:full';
+const KEY = 'stuck-again-today:open';
 
-export function loadFull(): boolean {
+export function loadOpen(): boolean {
   try {
     return localStorage.getItem(KEY) === '1';
   } catch {
@@ -10,7 +11,7 @@ export function loadFull(): boolean {
   }
 }
 
-export function saveFull(v: boolean): void {
+export function saveOpen(v: boolean): void {
   try {
     localStorage.setItem(KEY, v ? '1' : '0');
   } catch {

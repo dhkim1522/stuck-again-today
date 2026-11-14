@@ -21,6 +21,7 @@ export interface SceneRule {
   /** 특별한 날 id (conditions.ts의 SPECIAL_DAYS) 중 하나 */
   special?: string[];
   /**
+   * (지금은 쓰지 않음: 폰 모드 버튼을 2026-11-14에 없앴다. 다시 쓸 때를 위해 값은 둔다)
    * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
    * 주인공의 머리와 어깨가 창 가운데에 오게 잡는다. 없으면 FOCUS_DEFAULT
    */

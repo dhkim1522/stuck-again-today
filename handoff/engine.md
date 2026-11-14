@@ -8,16 +8,16 @@
 
 ## 지금 할 일 (새 세션이 바로 이어서)
 
-**시작할 때**: `TEAM.md`(특히 "리더, 지시와 보고") → `ROADMAP.md`(지금 V2) → 이 파일. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `git fetch && git merge origin/main`, `npm test`(2026-11-14 마지막 145개 통과). 커밋은 내 파일만 이름으로, 올리기는 `git push origin HEAD:main` 후 `git push origin engine`.
+**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V2) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npm test`(2026-11-14 마지막 145개 통과). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
 
-1. **리더 세션의 `[리더 지시]`가 오면 그것부터**(TEAM.md). 끝나면 보고 양식으로 리더에게 보고. 리더가 없으면 아래 순서.
-2. **오는 대로 붙일 것 (V2, 다른 세션 몫을 기다리는 중)**
-   - 사건 도감 화면: 디자이너 시안이 오면. 기록은 끝났다(`src/ui/dex.ts`: `dexOf`, `dexProgress`, `dexEndings`, 저장의 `dex`). 짧은 이름은 기획자가 `events.ts`에 칸을 더하면 그것을 쓴다(없으면 첫 단계 제목).
-   - 특별 장면 그림: 디자이너가 `scenes.ts`에 `moment` 줄을 더하면 저절로 나온다(`src/ui/moments.ts`). 캡처로 확인만.
-   - 두 번째 갈림길(차): 기획자가 `milestones.ts`의 `on`을 켜고 디자이너가 차 안 출퇴근 장면을 그리면, 집의 `Two`처럼 출퇴근 장면 이름 규칙을 디자이너와 맞춰 `App.tsx`의 `homeScene`과 같은 방식으로 잇는다(지금은 `scenes.ts`의 `variant: 'car'` 줄로도 된다).
-   - 앱 아이콘: 디자이너가 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`를 바꾸면 끝(임시 아이콘 만든 도구 `src/tools/app-icons.ts`).
-   - 알림 문구: 기획자가 글 목록을 데이터로 주면 `src/ui/notify.ts`의 임시 글("[투스증권] 보유한 OO 소문: 제목")을 바꾼다.
-3. **배포 (사용자가 하자고 할 때)**: Cloudflare Pages(사용자 결정). 사용자가 이 세션에서 `! npx wrangler@4.156.0 login` 한 번 → `npm run build` → `npx wrangler@4.156.0 pages project create stuck-again-today --production-branch main`(처음 한 번) → `npx wrangler@4.156.0 pages deploy dist --project-name stuck-again-today`. 배포 전에 `src/ui/game.ts`의 `TEST_TOOLS`(시험 버튼)를 끌지 리더(또는 사용자)에게 확인. 지표는 PostHog 열쇠 `VITE_POSTHOG_KEY`(사용자가 가입 후 줌, Cloudflare 환경 변수나 `.env.local`).
+1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
+2. **오는 대로 붙일 것 (V2, 디자인·메인 몫을 기다리는 중)**
+   - 사건 도감 화면: 디자인 시안이 오면. 기록은 끝났다(`src/ui/dex.ts`: `dexOf`, `dexProgress`, `dexEndings`, 저장의 `dex`). 짧은 이름은 메인 세션이 `events.ts`의 `name` 칸에 채우면 그것을 쓴다(없으면 첫 단계 제목).
+   - 특별 장면 그림: 디자인 일꾼이 `scenes.ts`에 `moment` 줄을 더하면 저절로 나온다(`src/ui/moments.ts`). 캡처로 확인만.
+   - 두 번째 갈림길(차): `milestones.ts`의 `on`을 켜고, 디자인 일꾼이 차 안 출퇴근 장면을 그리면 집의 `Two`처럼 출퇴근 장면 이름 규칙을 맞춰 `App.tsx`의 `homeScene`과 같은 방식으로 잇는다(지금은 `scenes.ts`의 `variant: 'car'` 줄로도 된다).
+   - 앱 아이콘: 디자인 일꾼이 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`를 바꾸면 끝(임시 아이콘 만든 도구 `src/tools/app-icons.ts`).
+   - 알림 문구: 글을 데이터 파일로 빼 두면 메인 세션이 말투를 다듬는다(`src/ui/notify.ts`의 임시 글 "[투스증권] 보유한 OO 소문: 제목").
+3. **배포 (사용자가 하자고 할 때)**: Cloudflare Pages(사용자 결정). 사용자가 `! npx wrangler@4.156.0 login` 한 번 → `npm run build` → `npx wrangler@4.156.0 pages project create stuck-again-today --production-branch main`(처음 한 번) → `npx wrangler@4.156.0 pages deploy dist --project-name stuck-again-today`. 배포 전에 `src/ui/game.ts`의 `TEST_TOOLS`(시험 버튼)를 끌지 메인 세션이 사용자에게 확인한다. 지표는 PostHog 열쇠 `VITE_POSTHOG_KEY`(사용자가 가입 후 줌, Cloudflare 환경 변수나 `.env.local`).
 4. **플레이 주소 갱신 (일이 끝날 때마다)**: https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E . `npm run build` 후 `dist/assets`를 scratchpad 폴더에 복사하고, 한 장짜리 html(제목 `오늘도 물렸다`, Gaegu·Noto Sans KR 구글 글꼴 링크, `./assets/index-*.css`, `<div id="root">`, `./assets/index-*.js` 모듈)을 써서 Artifact로 올린다. 새 세션이면 `url`에 위 주소를 넘기고(먼저 `action: read`), `files`로 assets를 함께, 옛 index 파일은 `null`로 지운다.
 5. **확인 방법**: `npm run build` 후 `npx vite preview --port 4180`, 크롬 헤드리스 캡처(창 500×900, `--virtual-time-budget=6000`). 주소 끝 시험 꼬리표는 `src/ui/game.ts` 머리말(예: `#1410-d1-hold-open-s0`, `#0805-d1-rich-still` 갈림길, `#2130-d1-moved` 투룸, `#1100-d1-tools-still` 시험 도구, `-still`은 연출 없이). 연출(CSS 움직임)은 헤드리스가 첫 장에서 멈춰 찍으니 `-still`을 붙인다.
 

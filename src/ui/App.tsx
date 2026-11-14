@@ -304,6 +304,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
   const [card, setCard] = useState<CardShown | null>(null);
   const [fork, setFork] = useState<ForkShown | null>(null);
+  const [blink, setBlink] = useState(0);
+  const swapAfter = useRef(0);
+  const shownVariants = useRef(sceneVariants(game.account));
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const [settle, setSettle] = useState<DayRecord | null>(null);
   const alerted = useRef(new Set<string>());
@@ -448,20 +451,26 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   const cond = conditionsFor(game.account, world, t);
   const moment = specialMoment(game, t);
-  const rule = pickScene(cond, undefined, sceneVariants(game.account), moment);
+  // 갈림길로 바뀐 판. "이사한다"를 고른 순간에는 화면이 어두워진 뒤(0.43초)에 바꾼다
+  const variants = performance.now() < swapAfter.current ? shownVariants.current : sceneVariants(game.account);
+  shownVariants.current = variants;
+  const rule = pickScene(cond, undefined, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   useEffect(() => {
     if (moment && rule?.moment) markMoment(game, moment, t.day);
   }, [moment, rule, game, t.day]);
-  const sceneName = rule?.scene ?? 'homeNight';
+  /** 투룸으로 이사했으면 집 장면은 이름 뒤에 Two를 붙인 판 (디자이너 약속, 그림이 있을 때만) */
+  const homeScene = (n: string) => (variants.home === 'tworoom' && PXScenes[`${n}Two`] ? `${n}Two` : n);
+  const sceneName = cond.place === 'home' ? homeScene(rule?.scene ?? 'homeNight') : (rule?.scene ?? 'homeNight');
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
-  const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim });
+  const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim, homeScene });
   live.current = {
     sceneName,
-    opt: sceneName === 'officeStall' ? stallPhone(game, t) : sceneName === 'wakeMorning' ? { alarm: false, clock: formatMinute(t.minute) } : undefined,
+    opt: sceneName === 'officeStall' ? stallPhone(game, t) : sceneName.startsWith('wakeMorning') ? { alarm: false, clock: formatMinute(t.minute) } : undefined,
+    homeScene,
     clock: formatMinute(t.minute),
     place: `${dateLabel(cond.date)} · ${place}`,
     anim,
@@ -488,7 +497,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     if (a) {
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       const morning = u >= 5.4;
-      name = morning ? 'wakeMorning' : 'homeNight';
+      name = L.homeScene(morning ? 'wakeMorning' : 'homeNight');
       const k = u < 0.4 ? u / 0.4 : u < 1.2 ? 1 : u < 1.6 ? (1.6 - u) / 0.4 : 0; // 자기 전 기지개
       opt = morning ? { alarm: u < SLEEP_END, clock: '07:00' } : { stretch: k };
       // 덮개: 까매졌다가 새벽빛(보라 → 분홍 → 노랑)을 거쳐 걷힌다. 단계로 끊는다
@@ -521,7 +530,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       if (cut.current.name !== name) cut.current = { name, at: cut.current.name ? ms : -1e9 };
     }
     const c = (ms - cut.current.at) / 420;
-    coverRef.current!.style.opacity = String(c < 1 ? (Math.ceil((1 - c) * 4) / 4) * (name === 'wakeMorning' ? 1 : 0.85) : 0);
+    coverRef.current!.style.opacity = String(c < 1 ? (Math.ceil((1 - c) * 4) / 4) * (name.startsWith('wakeMorning') ? 1 : 0.85) : 0);
     clockRef.current!.textContent = clock;
     placeRef.current!.textContent = placeText;
     ffRef.current!.hidden = !ff;
@@ -611,7 +620,20 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {alert && <TopAlert item={alert} />}
       {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
-      {fork && <ForkCard game={game} t={t} fork={fork} onClose={() => setFork(null)} />}
+      {fork && (
+        <ForkCard
+          game={game}
+          t={t}
+          fork={fork}
+          onClose={() => setFork(null)}
+          onYes={() => {
+            swapAfter.current = performance.now() + 430;
+            setBlink((n) => n + 1);
+            setTimeout(() => redraw((n) => n + 1), 450);
+          }}
+        />
+      )}
+      {blink > 0 && <div key={blink} className="blink-dark" />}
       {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
       {settle && (
         <SettleModal

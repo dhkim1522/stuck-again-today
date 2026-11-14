@@ -156,6 +156,8 @@ function devGame(): Game {
   const g = start('테스트');
   // -rich: 처음부터 천만 원을 더 가진 계좌 (갈림길 확인용)
   if (devFlags.includes('rich')) g.account.cash += 10_000_000;
+  // -moved: 첫날 투룸으로 이사한 계좌 (투룸 장면 확인용)
+  if (devFlags.includes('moved')) g.account.forks = [{ id: 'move-tworoom', day: g.account.startDay, pending: false, choice: 'yes' }];
   // -d3: 처음 시작한 날보다 3거래일 뒤 (그사이 생활비·카드·결산은 정산된다)
   const later = Number(devFlags.find((f) => /^d\d+$/.test(f))?.slice(1) ?? 0);
   g.clock.game = { ...g.clock.game, day: g.clock.game.day + later };

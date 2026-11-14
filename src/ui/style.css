@@ -358,3 +358,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .me .stage, .pane .ttl .stage { margin-left: 10px; }
 .fork-modal .btns { flex-direction: column; }
 .fork-modal .btns .btn { flex: none; height: 52px; }
+/* 갈림길 카드 (시안 milestone.src.html): 노란 윗줄, 돈 줄 여럿 */
+.fork-modal::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--sun); }
+.fork-money { flex-direction: column; gap: 6px; align-items: stretch; }
+.fork-money > div { display: flex; justify-content: space-between; align-items: baseline; }
+/* 장면이 바뀌는 순간: 0.9초 동안 여덟 단계로 어두워졌다 밝아진다 */
+.blink-dark { position: absolute; inset: 0; background: #0d0b1a; opacity: 0; pointer-events: none; z-index: 6; animation: blinkdark 900ms steps(8) both; }
+@keyframes blinkdark { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .blink-dark { animation: none; } }

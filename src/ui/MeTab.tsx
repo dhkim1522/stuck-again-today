@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { MONEY } from '../data/money.ts';
 import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { dreamReset, livingCosts, portfolio, stageName, type Account } from '../engine/player.ts';
+import { dreamReset, livingCosts, portfolio, type Account } from '../engine/player.ts';
+import { MILESTONES } from '../data/milestones.ts';
 import { dateLabel, tone, won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
@@ -120,7 +121,6 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
   const [asking, setAsking] = useState(() => devFlags.includes('dream'));
   const a = game.account;
   const p = portfolio(a, world, t);
-  const stage = stageName(a, world, t);
   const diff = p.total - MONEY.startCash;
   const b = monthBudget(a, world.calendar, t);
   const past = a.days.slice(-7).reverse();
@@ -143,8 +143,8 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
     <div className="pane me">
       <div className="ttl">
         <span className="t14">내 정보</span>
-        {stage && <span className="t9 sub stage">단계 · {stage}</span>}
       </div>
+      <StageBox game={game} total={p.total} />
       <div className="box px6">
         <div className="kv">
           <span className="t9 sub">총자산</span>
@@ -269,6 +269,67 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * 자산 단계 (V2-1, 시안 docs/pixel/milestone.src.html "내 정보"): 다음 단계까지의 막대(16칸으로 끊어 채움)와 단계 목록.
+ * 아직 안 넘은 단계는 내용을 숨긴다("넘으면 무슨 일이 생긴다", 그다음은 ?).
+ */
+function StageBox({ game, total }: { game: Game; total: number }) {
+  // 아직 켜지지 않은 단계(그림이 없는 갈림길)도 "다음 단계"로는 보인다(내용은 "아직 모른다")
+  const steps = [...MILESTONES].sort((x, y) => x.at - y.at);
+  const forks = game.account.forks ?? [];
+  const passed = (id: string) => forks.find((f) => f.id === id && !f.pending);
+  const next = steps.find((m) => !passed(m.id));
+  const fill = next ? Math.round(Math.max(0, Math.min(1, total / next.at)) * 16) / 16 : 1;
+  return (
+    <div className="box px6 stage-box">
+      <div className="kv">
+        <span className="t9 sub">내 자산</span>
+        <span className="t14">{won(total)}원</span>
+      </div>
+      <div className="stage-bar" role="img" aria-label={next ? `다음 단계까지 ${Math.round(fill * 100)}%` : '모든 단계를 넘었어요'}>
+        <i style={{ width: `${fill * 100}%` }} />
+      </div>
+      {next && (
+        <div className="kv wrap">
+          <span className="t9 sub">다음 단계 · {next.name}</span>
+          <span className="t9">{total >= next.at ? '넘었어요' : `${won(next.at - total)}원 남음`}</span>
+        </div>
+      )}
+      <span className="t9 sub">자산 단계</span>
+      <ul className="steps">
+        <li className="done">
+          <i className="mk" />
+          <span className="c">
+            <span className="t11">시작</span>
+            <span className="t9 sub">원룸, 지하철 출근</span>
+          </span>
+        </li>
+        {steps.map((m) => {
+          const f = passed(m.id);
+          const isNext = m === next;
+          if (!f && !isNext && next && m.at > next.at) return null;
+          return (
+            <li key={m.id} className={f ? 'done' : isNext ? 'now' : ''}>
+              <i className="mk" />
+              <span className="c">
+                <span className="t11">{m.name}</span>
+                <span className="t9 sub">{f ? `${f.choice === 'yes' ? m.yes.label : m.no.label} · ${dateLabel(world.calendar.dateOf(f.day))}` : m.on ? '넘으면 무슨 일이 생긴다' : '아직 모른다'}</span>
+              </span>
+            </li>
+          );
+        })}
+        <li>
+          <i className="mk" />
+          <span className="c">
+            <span className="t11">?</span>
+            <span className="t9 sub">그다음</span>
+          </span>
+        </li>
+      </ul>
     </div>
   );
 }

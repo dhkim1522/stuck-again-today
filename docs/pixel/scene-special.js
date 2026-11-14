@@ -8,7 +8,7 @@
 // 조명을 쓰지 않는다: 색을 그 자리의 빛에 맞춰 직접 고른다(스스로 빛나는 것처럼 L=0으로 찍는다).
 // 손은 손가락이 보이게 그린다(scene-desk-sneak.js의 finger와 같은 방식). 엄지는 화면을 가리지 않게 폰 아래 테두리를 받친다.
 // draw(S, t, o): o.name·o.price·o.change(종목 화면), o.amount(물린 날의 손익 금액), o.rows(물린 날의 가진 종목 [[이름, 등락], …]),
-//   o.pay(월급날 알림 [[뜨는 초, 이름, 만 원], …])·o.start(월급 전 잔액), o.winter(겨울 옷). 없는 값은 예시로 그린다 (src/ui/App.tsx specialPhone이 넘긴다).
+//   o.pay(월급날 알림 [[뜨는 초, 이름, 만 원], …])·o.start(월급 전 잔액)·o.rent(월세 만 원: 있으면 "다음 달 1일 월세" 예고 줄), o.winter(겨울 옷). 없는 값은 예시로 그린다 (src/ui/App.tsx specialPhone이 넘긴다).
 (function (root) {
   'use strict';
   const PX = root.PX, K = PX.kit;
@@ -204,8 +204,11 @@
   const PAY_START = 312400, PAY_LEN = 13;
   const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   // 게임이 넘겨 주는 값(o.pay: PAY와 같은 모양, o.start: 월급 들어오기 전 잔액)이 있으면 그것을, 없으면 예시를 쓴다
+  // 게임은 월급 한 줄만 넘긴다(잔액을 실제 현금과 맞추려고). 허전하지 않게 o.rent(만 원)가 있으면 2.4초에 "다음 달 1일 월세" 예고 줄을 흐리게 덧붙인다(값이 없으면 없다)
   const payOf = (o) => (o && o.pay && o.pay.length ? o.pay : PAY);
   const startOf = (o) => (o && o.start != null ? o.start : PAY_START);
+  const NEXT_AT = 2.4;
+  const nextOf = (o) => (o && o.rent != null && o.rent > 0 ? [[NEXT_AT, '1일 월세', -o.rent]] : []);   // 달력 그림 + "1일 월세" (칸이 63칸이라 "다음 달"까지 쓰면 금액과 겹친다)
   function payScreen(S, t, sx, sy, sw, sh, o) {
     const PAY = payOf(o), PAY_START = startOf(o);
     const cyc = t % PAY_LEN;
@@ -215,12 +218,25 @@
     K.text(S, sx + 16, sy + 5, '알림', '#ece5d6', 's');
     const shown = PAY.filter((p) => cyc >= p[0]);
     if (shown.length) { S.rect(sx + sw - 11, sy + 6, 7, 7, '#e04855'); S.digits(sx + sw - 9, sy + 7, String(shown.length), '#fffbe6'); }
-    // 줄: 새 알림이 위에서 밀고 내려온다
+    // 줄: 새 알림이 위에서 밀고 내려온다. 예고 줄(월세)은 맨 아래에 흐리게
+    const next = nextOf(o).filter((p) => cyc >= p[0]);
+    const rows = shown.slice().reverse().concat(next);
+    const lastAt = Math.max(shown.length ? shown[shown.length - 1][0] : -9, next.length ? next[0][0] : -9), age = cyc - lastAt;
     S.clip(sx, sy + 20, sw, sh - 56);
-    for (let i = 0; i < shown.length; i++) {
-      const p = shown[shown.length - 1 - i], age = cyc - shown[shown.length - 1][0];
+    for (let i = 0; i < rows.length; i++) {
+      const p = rows[i], soon = i >= shown.length;
       const y = sy + 22 + i * 18 - (age < 0.24 ? Math.round((1 - age / 0.24) * 3) * 6 : 0), plus = p[2] > 0;
-      S.box(sx + 3, y, sw - 6, 16, i === 0 && age < 0.5 ? '#2a2550' : '#1e1a38');
+      if (soon) {   // 예고: 점선 테두리 상자, 흐린 글자, 작은 달력
+        S.box(sx + 3, y, sw - 6, 16, '#19152e');
+        for (let k = sx + 3; k < sx + sw - 3; k += 3) { S.px(k, y, '#4a4478'); S.px(k, y + 15, '#4a4478'); }
+        for (let k = y + 1; k < y + 15; k += 3) { S.px(sx + 3, k, '#4a4478'); S.px(sx + sw - 4, k, '#4a4478'); }
+        S.rect(sx + 7, y + 4, 7, 8, '#9d97d6'); S.rect(sx + 8, y + 6, 5, 5, '#19152e'); S.px(sx + 8, y + 3, '#9d97d6'); S.px(sx + 12, y + 3, '#9d97d6'); S.px(sx + 10, y + 8, '#9d97d6');
+        K.text(S, sx + 17, y + 3, p[1], '#9d97d6', 's');
+        const amt = p[2] + '만';
+        K.text(S, sx + sw - 6 - K.textW(amt, 's'), y + 3, amt, '#9d97d6', 's');
+        continue;
+      }
+      S.box(sx + 3, y, sw - 6, 16, i === 0 && age < 0.5 && !next.length ? '#2a2550' : '#1e1a38');
       S.rect(sx + 3, y + 2, 2, 12, plus ? '#79d0a0' : '#ff8f8f');
       K.text(S, sx + 8, y + 3, p[1], '#ece5d6', 's');
       const amt = (plus ? '+' : '') + p[2] + '만';

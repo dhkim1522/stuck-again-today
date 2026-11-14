@@ -59,7 +59,8 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
 (function () {
   var LIST = [
     { id: 'limit', scene: 'specialLimitUp', name: '상한가 날', ck: '18:40', pl: '11월 20일 금 · 퇴근길', desc: '퇴근길, 손에 든 폰에 상한가가 떴다. 붉은 상한가 딱지가 깜빡이고 차트는 천장에 붙었다. 다른 손은 불끈 쥔 주먹. 뒤로 편의점 불빛이 흐리게 번진다.' },
-    { id: 'payday', scene: 'specialPayday', name: '월급날', ck: '18:20', pl: '11월 25일 수 · 퇴근길', desc: '해 지는 퇴근길. 폰의 알림 화면에 월급이 들어오고 곧바로 월세, 카드값, 통신비, 보험, 적금, 관리비가 줄줄이 빠진다. 잔액이 따라 움직이고 집게손가락이 화면 앞에서 멈칫한다.' },
+    { id: 'payday', scene: 'specialPayday', name: '월급날', ck: '18:20', pl: '11월 25일 수 · 퇴근길', desc: '해 지는 퇴근길. 폰의 알림 화면에 월급이 들어오고 곧바로 월세, 카드값, 통신비, 보험, 적금, 관리비가 줄줄이 빠진다. 잔액이 따라 움직이고 집게손가락이 화면 앞에서 멈칫한다. (값을 안 넘긴 예시)' },
+    { id: 'payday-game', scene: 'specialPayday', name: '월급날 (게임 값)', ck: '18:20', pl: '11월 25일 수 · 퇴근길', o: { pay: [[0.6, '월급', 250]], start: 4738000, rent: 65 }, desc: '게임이 넘기는 값으로 그린 월급날. 알림은 월급 한 줄뿐이고(잔액이 실제 현금과 같다), 2.4초에 달력 그림과 "1일 월세 -65만" 예고 줄이 점선 상자로 흐리게 붙는다(값이 없으면 안 붙는다).' },
     { id: 'loss', scene: 'specialBigLoss', name: '크게 물린 날', ck: '21:10', pl: '11월 27일 금 · 집', desc: '방바닥에 누워 올려다본 천장. 꺼진 방등과 몰딩, 머리맡 벽의 꼬마전구. 고양이가 얼굴 위에서 내려다본다. 들어 올린 폰에는 오늘 -8.2%와 파란 종목 셋. 가끔 폰이 얼굴로 떨어진다.' },
     { id: 'jackpot', scene: 'specialJackpot', name: '대박 날', ck: '20:30', pl: '12월 4일 금 · 집', desc: '위에서 내려다본 책상. 치킨 한 상자, 피자 한 판, 맥주 둘, 영수증. 왼손에 닭다리, 오른손에 맥주 캔. 모니터와 폰은 온통 빨갛고 고양이 앞발이 치킨 쪽으로 슬금슬금 들어온다.' },
     { id: 'limit-winter', scene: 'specialLimitUpWinter', name: '상한가 날 (겨울)', ck: '18:40', pl: '1월 15일 금 · 퇴근길', desc: '같은 상한가 날의 겨울. 소매가 흰 롱패딩이고 소맷단은 초록 니트다.' },
@@ -78,7 +79,7 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     Array.prototype.forEach.call(pick.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === L.id)); });
     paint(performance.now());
   }
-  function paint(ms) { img.data.set(S.render(PXScenes[cur.scene].draw(S, (still ? fixed : ms) / 1000))); ctx.putImageData(img, 0, 0); }
+  function paint(ms) { img.data.set(S.render(PXScenes[cur.scene].draw(S, (still ? fixed : ms) / 1000, cur.o))); ctx.putImageData(img, 0, 0); }
   LIST.forEach(function (L) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.textContent = L.name; b.dataset.id = L.id;
     b.addEventListener('click', function () { set(L); });

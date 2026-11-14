@@ -4,10 +4,22 @@
 
 ## 받은 부탁
 
-- (기획자, 2026-11-14, 사용자 결정) **V2 시작.** 친구 공개는 계획하지 않고(사용자가 직접 테스트) 바로 V2. 할 일과 순서는 ROADMAP.md V2 표, 규칙은 기획서 6장 "자산 단계와 갈림길"과 7장 "V2 세부 기획". 개발자 순서 제안: ① ~~자산 단계와 첫 갈림길~~(2026-11-14 엔진·화면 끝, 아래 V2 절) ② 홈 화면 설치, 그리고 ~~알림에 서버가 필요한지 판단~~(기획자 받은 부탁에 적음: 닫힌 동안의 알림은 서버 필요 → V3 권함) ③ 사건 도감 기록(본 사건·본 결말) ④ 특별 장면 조건(그날 등락 ±7%, 상한가 종목 비중 10%, 월급날, 7거래일 쉬기). 덧붙여 실적 이벤트 비중을 낮췄다(earnings 6→3, earnings-shock 2→1.5, 실적 소식이 전체의 37%→26%).
-- (기획자, 2026-11-14, 사용자 확정) 기획서 v0.4와 버전별 계획 [ROADMAP.md](../ROADMAP.md). **지금은 V1 일만 한다.** 개발자의 V1 일: 폰 모드(아래 1) → 지표(사용자 결정 뒤) → 배포. 아래 2는 **V2라서 아직 시작하지 않는다**(기록용).
-  1. ~~**폰 모드 (V1)**~~ (2026-11-14 끝, 아래 V1 절) (기획서 7장 "입구 둘"): 폰 위쪽 `크게` 버튼으로 증권 앱이 화면을 꽉 채우고, 맨 위에 작은 장면 창(시각·장소)만 남는다. 다시 누르면 장면으로. 마지막에 쓴 모드로 다시 열린다(저장). 이벤트 모달·생활 카드·20시 결산은 두 모드 모두에서 뜬다.
-  2. **자산 단계와 첫 갈림길 (V2, 아직 시작하지 않음)** (기획서 6장): 자산이 단계를 처음 넘을 때 갈림길 카드("투룸으로 이사할까?" [이사한다] [아직]). 이사하면 집 장면이 바뀌고 월세가 오른다. "아직"이면 나중에 다시 물을 수 있다. 고른 것은 자산이 줄어도 그대로. 단계 금액·월세는 기획자가 `src/data/money.ts`에 정해 넣는다(지금은 임시로 1천만 원, 월세 +20만 원). 갈림길 목록은 데이터 파일로(기획자가 글과 금액을 채운다).
+- (없음. 2026-11-14 세션을 닫으며 정리: V1 일과 V2 시작 부탁은 아래 V1·V2 절에 끝낸 기록으로 남김)
+
+## 지금 할 일 (새 세션이 바로 이어서)
+
+**시작할 때**: `TEAM.md`(특히 "리더, 지시와 보고") → `ROADMAP.md`(지금 V2) → 이 파일. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `git fetch && git merge origin/main`, `npm test`(2026-11-14 마지막 145개 통과). 커밋은 내 파일만 이름으로, 올리기는 `git push origin HEAD:main` 후 `git push origin engine`.
+
+1. **리더 세션의 `[리더 지시]`가 오면 그것부터**(TEAM.md). 끝나면 보고 양식으로 리더에게 보고. 리더가 없으면 아래 순서.
+2. **오는 대로 붙일 것 (V2, 다른 세션 몫을 기다리는 중)**
+   - 사건 도감 화면: 디자이너 시안이 오면. 기록은 끝났다(`src/ui/dex.ts`: `dexOf`, `dexProgress`, `dexEndings`, 저장의 `dex`). 짧은 이름은 기획자가 `events.ts`에 칸을 더하면 그것을 쓴다(없으면 첫 단계 제목).
+   - 특별 장면 그림: 디자이너가 `scenes.ts`에 `moment` 줄을 더하면 저절로 나온다(`src/ui/moments.ts`). 캡처로 확인만.
+   - 두 번째 갈림길(차): 기획자가 `milestones.ts`의 `on`을 켜고 디자이너가 차 안 출퇴근 장면을 그리면, 집의 `Two`처럼 출퇴근 장면 이름 규칙을 디자이너와 맞춰 `App.tsx`의 `homeScene`과 같은 방식으로 잇는다(지금은 `scenes.ts`의 `variant: 'car'` 줄로도 된다).
+   - 앱 아이콘: 디자이너가 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`를 바꾸면 끝(임시 아이콘 만든 도구 `src/tools/app-icons.ts`).
+   - 알림 문구: 기획자가 글 목록을 데이터로 주면 `src/ui/notify.ts`의 임시 글("[투스증권] 보유한 OO 소문: 제목")을 바꾼다.
+3. **배포 (사용자가 하자고 할 때)**: Cloudflare Pages(사용자 결정). 사용자가 이 세션에서 `! npx wrangler@4.156.0 login` 한 번 → `npm run build` → `npx wrangler@4.156.0 pages project create stuck-again-today --production-branch main`(처음 한 번) → `npx wrangler@4.156.0 pages deploy dist --project-name stuck-again-today`. 배포 전에 `src/ui/game.ts`의 `TEST_TOOLS`(시험 버튼)를 끌지 리더(또는 사용자)에게 확인. 지표는 PostHog 열쇠 `VITE_POSTHOG_KEY`(사용자가 가입 후 줌, Cloudflare 환경 변수나 `.env.local`).
+4. **플레이 주소 갱신 (일이 끝날 때마다)**: https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E . `npm run build` 후 `dist/assets`를 scratchpad 폴더에 복사하고, 한 장짜리 html(제목 `오늘도 물렸다`, Gaegu·Noto Sans KR 구글 글꼴 링크, `./assets/index-*.css`, `<div id="root">`, `./assets/index-*.js` 모듈)을 써서 Artifact로 올린다. 새 세션이면 `url`에 위 주소를 넘기고(먼저 `action: read`), `files`로 assets를 함께, 옛 index 파일은 `null`로 지운다.
+5. **확인 방법**: `npm run build` 후 `npx vite preview --port 4180`, 크롬 헤드리스 캡처(창 500×900, `--virtual-time-budget=6000`). 주소 끝 시험 꼬리표는 `src/ui/game.ts` 머리말(예: `#1410-d1-hold-open-s0`, `#0805-d1-rich-still` 갈림길, `#2130-d1-moved` 투룸, `#1100-d1-tools-still` 시험 도구, `-still`은 연출 없이). 연출(CSS 움직임)은 헤드리스가 첫 장에서 멈춰 찍으니 `-still`을 붙인다.
 
 ## 엔진 (2026-11-13, 브랜치 `engine`, 작업 폴더 `../stuck-again-today-engine`)
 

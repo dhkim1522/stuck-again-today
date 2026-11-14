@@ -47,6 +47,11 @@ interface DayStart<S> {
   story: S;
 }
 
+/** 거래일 아침 상태 하나 (미리 계산해 두는 것) */
+export interface Checkpoint<S> extends DayStart<S> {
+  day: number;
+}
+
 export interface WorldDay<N> extends MarketDay {
   day: number;
   date: string;
@@ -66,8 +71,8 @@ export class World<S = null, N = never> {
   readonly stocks: StockDef[];
   readonly calendar: Calendar;
   private readonly events: EventSource<S, N>;
-  /** n번째 거래일 아침 상태 */
-  private readonly starts: DayStart<S>[] = [];
+  /** n번째 거래일 아침 상태 (계산했거나 미리 받아 둔 날만) */
+  private readonly starts = new Map<number, DayStart<S>>();
   /** 최근에 만든 날 몇 개 */
   private readonly recent = new Map<number, WorldDay<N>>();
 
@@ -76,13 +81,34 @@ export class World<S = null, N = never> {
     this.stocks = opts.stocks ?? STOCKS;
     this.calendar = opts.calendar ?? new Calendar(TIME.startDate, HOLIDAYS);
     this.events = (opts.events ?? NO_EVENTS) as EventSource<S, N>;
-    this.starts.push({ market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
+    this.starts.set(0, { market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
+  }
+
+  /** n번째 거래일 아침 상태를 알 때까지, 아는 가장 가까운 앞날부터 하루씩 돌린다 */
+  private reach(n: number): DayStart<S> {
+    let k = n;
+    while (!this.starts.has(k)) k--;
+    for (; k < n; k++) this.runDay(k, true);
+    return this.starts.get(n)!;
+  }
+
+  /**
+   * 미리 계산해 둔 아침 상태 (배포할 때 만든 것이나 브라우저에 남겨 둔 것). 늦게 시작한 플레이어가
+   * 세계 첫날부터 다시 계산하지 않게 한다. 같은 시드·같은 자료로 만든 것만 넣어야 한다.
+   */
+  addCheckpoints(list: Checkpoint<S>[]): void {
+    for (const c of list) if (!this.starts.has(c.day)) this.starts.set(c.day, structuredClone({ market: c.market, story: c.story }));
+  }
+
+  /** n번째 거래일 아침 상태 (JSON으로 저장할 수 있다) */
+  checkpoint(n: number): Checkpoint<S> {
+    const s = this.reach(n);
+    return structuredClone({ day: n, market: s.market, story: s.story });
   }
 
   /** n번째 거래일 아침의 이야기 상태 (진행 중인 이벤트 등). 복사본 */
   storyAt(n: number): S {
-    while (this.starts.length <= n) this.runDay(this.starts.length - 1, true);
-    return structuredClone(this.starts[n]!.story);
+    return structuredClone(this.reach(n).story);
   }
 
   /** 그날 상장돼 있는 종목 (등장일 since가 지난 것) */
@@ -94,7 +120,7 @@ export class World<S = null, N = never> {
   day(n: number): WorldDay<N> {
     const hit = this.recent.get(n);
     if (hit) return hit;
-    while (this.starts.length <= n) this.runDay(this.starts.length - 1, true);
+    this.reach(n);
     const result = this.runDay(n, false);
     this.recent.set(n, result);
     if (this.recent.size > 8) this.recent.delete(this.recent.keys().next().value!);
@@ -103,7 +129,7 @@ export class World<S = null, N = never> {
 
   /** n번째 거래일 아침 상태에서 하루를 돌린다. record면 다음 날 아침 상태를 기억한다 */
   private runDay(n: number, record: boolean): WorldDay<N> {
-    const start = this.starts[n]!;
+    const start = this.starts.get(n)!;
     const market = cloneMarketState(start.market);
     const story = structuredClone(start.story);
     const closed = this.calendar.closedDaysBefore(n);
@@ -123,7 +149,7 @@ export class World<S = null, N = never> {
       stocks: listed,
       impulses: plan.impulses,
     });
-    if (record && this.starts.length === n + 1) this.starts.push({ market, story });
+    if (record && !this.starts.has(n + 1)) this.starts.set(n + 1, { market, story });
     return { ...md, day: n, date, news: plan.news, impulses: plan.impulses };
   }
 

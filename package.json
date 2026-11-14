@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsx src/tools/checkpoints.ts && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sim": "tsx src/tools/simulate.ts"
+    "sim": "tsx src/tools/simulate.ts",
+    "checkpoints": "tsx src/tools/checkpoints.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

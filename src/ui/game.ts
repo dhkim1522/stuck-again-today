@@ -7,7 +7,9 @@ import { TIME } from '../data/time.ts';
 import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { buy, loadAccount, newAccount, portfolio, sync, type Account, type GameWorld } from '../engine/player.ts';
-import { World } from '../engine/world.ts';
+import { World, type Checkpoint } from '../engine/world.ts';
+import { CHECKPOINT_EVERY, dataFingerprint } from '../engine/checkpoints.ts';
+import type { EventState } from '../engine/events.ts';
 
 const KEY = 'stuck-again-today';
 
@@ -41,6 +43,38 @@ export interface Game {
 }
 
 export const world: GameWorld = new World({ seed: TIME.worldSeed, events: createEventSource() });
+
+// 미리 계산해 둔 아침 시장 상태: 배포할 때 만든 것(src/tools/checkpoints.ts)과 이 브라우저에 남겨 둔 것.
+// 자료가 바뀌면 꼬리표가 달라져 쓰지 않는다. 없어도 세계 첫날부터 계산할 뿐 결과는 같다.
+const WORLD_KEY = 'stuck-again-today:world';
+const FINGERPRINT = dataFingerprint(TIME.worldSeed);
+let cachedDay = 0;
+{
+  type CheckpointFile = { fingerprint: string; list: Checkpoint<EventState>[] };
+  const built = import.meta.glob('../generated/checkpoints.json', { eager: true, import: 'default' }) as Record<string, CheckpointFile>;
+  for (const f of Object.values(built)) if (f.fingerprint === FINGERPRINT) world.addCheckpoints(f.list);
+  try {
+    const c = JSON.parse(localStorage.getItem(WORLD_KEY) ?? 'null') as CheckpointFile | null;
+    if (c?.fingerprint === FINGERPRINT) {
+      world.addCheckpoints(c.list);
+      cachedDay = Math.max(0, ...c.list.map((x) => x.day));
+    }
+  } catch {
+    // 남겨 둔 것이 없거나 깨졌으면 그냥 계산한다
+  }
+}
+
+/** 지금 날짜보다 한 달쯤 앞선 아침 상태를 브라우저에 남겨 둔다 (다음에 열 때 거기서부터 계산) */
+function keepWorld(day: number): void {
+  const n = Math.floor(Math.max(0, day - 25) / CHECKPOINT_EVERY) * CHECKPOINT_EVERY;
+  if (n <= cachedDay) return;
+  try {
+    localStorage.setItem(WORLD_KEY, JSON.stringify({ fingerprint: FINGERPRINT, list: [world.checkpoint(n)] }));
+    cachedDay = n;
+  } catch {
+    // 저장 공간이 없으면 다음에 다시 계산한다
+  }
+}
 
 /**
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
@@ -119,6 +153,7 @@ export function start(name: string): Game {
 export function save(g: Game): void {
   if (devMode) return;
   const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen };
+  keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {

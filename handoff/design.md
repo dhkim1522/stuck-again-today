@@ -44,7 +44,7 @@
 | 문구 모음 (오늘의 한 줄, 생활 카드) | https://claude.ai/artifact/8TM1Bz6mfmmJuruW5nRebX | `lines.src.html` |
 | 20시 결산 | https://claude.ai/artifact/NPwhNrm7LWUuUkKD6SSw2T | `daily.src.html` |
 | 뉴스·내 정보·알림 | https://claude.ai/artifact/BdirLG2U4qkrs15Gdr1Frs | `phone.src.html` |
-| 처음 시작·취침·돌아왔을 때 | https://claude.ai/artifact/SqQqBdytVBfNJhx5M9JMUq | `flow.src.html` |
+| 처음 시작·취침·주말·돌아왔을 때 | https://claude.ai/artifact/SqQqBdytVBfNJhx5M9JMUq | `flow.src.html` |
 
 - 같은 주소에 다시 올리려면 다른 대화에서는 `url`을 넘겨야 한다(안 넘기면 새 주소가 생긴다).
 - 틀은 모두 `docs/pixel/`에 있고 `node docs/pixel/build.cjs`가 `docs/pixel/out/`에 만든다.
@@ -79,6 +79,7 @@
 ## 다음에 할 일 (순서대로)
 
 0. **대표 그림 여섯 장 (2026-11-14)**: 전용 그림이 없는 이벤트에 두루 쓰는 수채화. 시세판 `marketBoard`(숫자가 움직인 사건), 공장 `factoryLine`(물건을 만들고 파는 사건), 사과 기자회견 `pressBow`(회사가 사고를 친 사건), 공항 `airGate`(떠나거나 못 떠나는 사건), 무대 `stageLight`(스타가 주인공인 사건), 손안의 화면 `appScreen`(모두가 그 앱을 쓰는 사건). 파일은 `docs/watercolor/scene-event-{board,factory,press,air,stage,app}.js`, 연결은 `src/data/eventArt.ts`. 전용 그림 셋과 합쳐 아홉 장으로 이벤트 108가지 중 90가지에 그림이 붙었다(기획자의 두 번째 부탁: 없어진 이름 넷을 지우고 새 이벤트를 붙임). 종목 이름 글자도 모두 뽑았다(개발자 부탁, `glyphs.js` 316자). 남은 18가지는 "받은 부탁"에. 다음 전용 그림 후보: 우주·발사(`space-launch` `missile-test`), 불(`factory-fire`), 탈것(`robotaxi` `air-taxi-flight` `ev-preorder` `cruise-reopen`).
+0-00. **주말 주마등·복귀 요약 (2026-11-14)**: `flow.src.html`에 "주말" 버튼을 더했다(주소 끝 `#weekend`, `#weekend-summary`). 주말과 "돌아왔을 때"는 같은 화면이고 자료만 다르다(파일 안의 `RUN`): 주말은 장이 쉬어 자산 대신 "주말에 나간 돈"과 "월요일 장이 열리면 움직일 내 종목"을 보여 주고, 돌아왔을 때는 "그사이 내 자산"과 "크게 움직인 내 종목"을 보여 준다. 둘 다 맨 아래에 자조적인 한 줄이 붙는다(시안의 두 줄은 디자이너가 지은 것. 게임에서는 `dailyLines.ts`에 "주말"·"복귀" 상황을 더해 써야 한다: 개발자와 맞출 일). 스쳐 가는 그림은 수채화.
 0-0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② ~~수채화 이벤트 두 장~~ 그림(2026-11-14, 사용자 반응 전): 큰 사건 `oilSign`(`scene-event-oil.js`, 주유소 가격판), 물건 사건 `drugVial`(`scene-event-drug.js`, 약병과 장갑 낀 손). 사용자가 도트판과 견주어 본 뒤 수채화로 확정. 이벤트 등장 연출(`event-in.src.html`: 열애설 소문 / 유가 공식 발표 / 신약 소문, 주소 끝 `#official` `#drug`)과 "돌아왔을 때"의 스쳐 가는 카드(`flow.src.html`)를 수채화 세 장으로 바꿨다(`build.cjs`의 `WC_EVENTS`). 옛 모달 시안 `event.src.html`은 도트 그대로 둔 기록용 → ③ 주말 주마등·복귀 요약 화면(다음 할 일): 요약 한 장을 새 자료(오늘의 한 줄, 생활 카드)에 맞추기. **수채화 그림은 지금 세 장뿐**이고 이벤트는 수십 가지라, 그림이 없는 이벤트에 무엇을 보여 줄지(종류별 대표 그림 등)도 정해야 한다. 옷·손·소리·계절은 그 뒤(6-3번).
 0-1. **사용자 답을 기다리는 것**: 없다. 2026-11-14에 사용자가 "시안 결정 안 해도 되니 자동으로 권장 방향으로 쭉 진행해줘. 사람이 결정해야 한다는 지침은 제거해도 좋아"라고 해서 CLAUDE.md·TEAM.md·ART_RULES.md의 그 문장을 바꿨다. 표의 "반응을 기다림"은 기다린다는 뜻이 아니라 아직 사용자가 따로 말하지 않았다는 기록이다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
 1. **기본 장소의 장면은 모두 한 장씩 생겼다**: 아침 기상(1인칭), 지하철, 회사 책상, 화장실(1인칭), 퇴근길(비 오는 밤, 낮 골목), 밤의 집. 불 꺼진 방은 만들지 않기로 했다. 취침·기상 연출과 아침 컷은 사용자가 좋다고 했다. 화장실 칸(`officeStall`)은 반응을 기다린다.

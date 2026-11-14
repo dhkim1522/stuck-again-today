@@ -138,6 +138,11 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-special.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-special.html'), wrapDoc(page));
 }
+{ // 차 안 출퇴근 장면 모음 (V2-6: 차를 산 사람의 출근길·퇴근길, 날씨·겨울·물린 날 판)과 갈림길 카드의 작은 차 그림
+  const page = read('drive.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__LIFE__*/', () => read('life-icons.js')).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-drive.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-drive.html'), wrapDoc(page));
+}
 { // 갈림길 카드와 투룸, 내 정보의 자산 단계 (V2-1)
   const page = read('milestone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes)
     .replace('/*__DATA__*/', () => 'var MILESTONES = ' + JSON.stringify(data('milestones.ts').MILESTONES) + ';');

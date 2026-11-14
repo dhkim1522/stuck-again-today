@@ -1,0 +1,109 @@
+<title>오늘도 물렸다 차 안 출퇴근</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONTS__*/
+/* 차 안 출퇴근 장면 모음 (V2-6): 장면 하나를 크게 보여 주고 아래 버튼으로 바꾼다. 어두운 한 가지 모습만 쓴다(게임 화면과 같은 색). */
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --ink: #ece5d6; --sub: #9d97d6; --sun: #fcd58e; --hud: rgba(13, 11, 26, 0.8);
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  padding-block: 16px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: none;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 24px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+h1 { margin: 0; font-weight: normal; text-wrap: balance; }
+main { width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 16px; }
+#stage { position: relative; width: 100%; aspect-ratio: 195 / 422; background: var(--sheet); overflow: hidden; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.clock { position: absolute; left: 16px; top: 16px; background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 110px; background: var(--sheet); border-top: 2px solid var(--card); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-sizing: border-box; }
+.sheet .big { font-family: G14, sans-serif; font-size: 34px; line-height: 40px; }
+#pick { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--sub); border: 0; background: var(--card); min-height: 44px; padding: 4px 14px 6px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
+.icon { display: flex; align-items: center; gap: 12px; }
+.icon canvas { width: 64px; height: 64px; image-rendering: pixelated; background: var(--card); }
+</style>
+<main>
+  <h1 class="t14">차 안 출퇴근</h1>
+  <p class="t9 sub" style="margin:0">두 번째 갈림길 "차를 살까?"에서 차를 산 사람의 출근길과 퇴근길입니다. 운전석에서 본 1인칭 컷. 아래 버튼으로 바꿔 보세요. 게임에서는 아래 폰 시트가 운전대 아랫부분을 가립니다(여기서도 같은 높이로 가려 두었습니다).</p>
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" role="img" aria-label=""></canvas>
+    <div class="clock"><span class="t14" id="ck"></span><span class="t9 sub" id="pl"></span></div>
+    <div class="sheet"><div><div class="t9 sub">내 투자</div><div class="big">52,340,000<span class="t9 sub">원</span></div></div><div style="text-align:right"><div class="t9 sub">오늘</div><div class="big" id="pnl">+2.4%</div></div></div>
+  </div>
+  <div id="pick" role="group" aria-label="장면 고르기"></div>
+  <p class="t9" id="desc" style="margin:0"></p>
+  <div class="icon"><canvas id="icon" width="32" height="32" aria-label="갈림길 카드의 작은 차 그림"></canvas><span class="t9 sub">갈림길 카드에 들어갈 작은 차 그림(32×32칸, <code>life-icons.js</code>의 <code>car</code>)</span></div>
+  <h2 class="t11">제가 정한 것</h2>
+  <ul class="t9 sub">
+    <li>운전석 1인칭입니다. 가장 중요한 것은 대시보드 거치대에 꽂힌 폰(내비 대신 증권 앱, 글자가 읽힙니다), 그다음은 앞차의 브레이크등과 빨간불(막혀서 서 있다). 손과 운전대는 거듭니다.</li>
+    <li>룸미러에 빨간 헤드폰을 걸어 두었습니다. 운전 중에는 쓸 수 없으니 거기 걸려 있는 것이 주인공 표시입니다.</li>
+    <li>출근길은 강을 건너는 다리 위 정체입니다. 왼쪽 철교로 달빛선 전철이 지나갑니다(지하철 장면에서 타던 그 노선, 같은 강). 오른쪽 버스가 천천히 앞질러 가고, 배달 오토바이가 차 사이로 빠져나갑니다.</li>
+    <li>퇴근길은 큰길의 빨간불 앞입니다. 신호가 초록으로 바뀌어도 앞차는 안 갑니다. 마주 오는 차의 전조등, 횡단보도를 건너는 사람, 편의점 불빛, 치킨·노래방 네온.</li>
+    <li>비 오는 날은 유리에 빗방울이 맺히고 4초마다 와이퍼가 지나갑니다. 눈 오는 날은 하늘이 흐리고 눈이 내리며 유리 아래와 보닛, 앞차 지붕에 눈이 쌓입니다. 겨울은 소매가 흰 패딩이고 앞차 배기관에서 김이 납니다.</li>
+    <li>크게 물린 날(Bad)은 폰이 파랗고, 오른손이 운전대를 놓고 매수 버튼 위를 콕콕 누릅니다(새로고침해도 파랗습니다).</li>
+    <li>장면 이름은 개발자가 정한 규칙대로 지하철·퇴근길 장면 이름 뒤에 Car를 붙였습니다(13개). 장면 목록(scenes.ts)은 고치지 않아도 차를 산 사람에게 저절로 나옵니다.</li>
+    <li>게임 HUD가 덮는 자리(위 왼쪽 시계, 위 오른쪽 배속·시험 버튼, 아래 폰 시트)에는 중요한 것을 두지 않았습니다.</li>
+  </ul>
+</main>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__LIFE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var LIST = [
+    { id: 'morning', scene: 'morningSubwayCar', name: '출근길', ck: '07:45', pl: '11월 17일 화 · 출근길', pnl: '+2.4%', desc: '맑은 아침, 강을 건너는 다리 위 정체. 거치대의 폰에 별빛엔터 +2.4%. 앞차는 브레이크등을 켠 채 서 있고 왼쪽 철교로 달빛선 전철이 지나간다. 룸미러에 빨간 헤드폰이 걸려 있다.' },
+    { id: 'evening', scene: 'nightClearCar', name: '퇴근길', ck: '18:30', pl: '11월 17일 화 · 퇴근길', pnl: '+2.4%', desc: '맑은 저녁, 빨간불 앞. 노을이 남은 하늘 아래 끝없는 브레이크등. 왼쪽에서 마주 오는 전조등, 오른쪽에 버스, 횡단보도를 건너는 사람. 신호가 초록으로 바뀌어도 앞차는 안 간다.' },
+    { id: 'evening-bad', scene: 'nightClearBadCar', name: '퇴근길, 크게 물림', ck: '18:30', pl: '11월 19일 목 · 퇴근길', pnl: '-6.8%', desc: '같은 빨간불 앞. 폰은 파랗고(-6.8%), 오른손이 운전대를 놓고 매수 버튼 위를 콕콕 누른다.' },
+    { id: 'rain', scene: 'nightRainCar', name: '비 오는 퇴근길', ck: '19:10', pl: '11월 20일 금 · 퇴근길', pnl: '+1.1%', desc: '비 오는 밤. 유리에 빗방울이 맺히고 와이퍼가 4초마다 지나간다. 젖은 길에 후미등이 번진다.' },
+    { id: 'rain-bad', scene: 'nightRainBadCar', name: '비, 크게 물림', ck: '19:10', pl: '11월 20일 금 · 퇴근길', pnl: '-7.3%', desc: '비 오는 밤의 물린 날. 파란 폰과 콕콕 누르는 손가락.' },
+    { id: 'snow', scene: 'nightSnowCar', name: '눈 오는 퇴근길', ck: '18:40', pl: '12월 18일 금 · 퇴근길', pnl: '+0.6%', desc: '눈 오는 밤. 흐린 하늘에서 눈이 내리고 유리 아래와 보닛, 앞차 지붕에 눈이 쌓였다. 소매는 흰 패딩.' },
+    { id: 'winter', scene: 'nightWinterCar', name: '겨울 저녁', ck: '18:30', pl: '1월 8일 금 · 퇴근길', pnl: '+3.0%', desc: '눈 없는 겨울 저녁. 소매만 흰 패딩이고 앞차 배기관에서 김이 난다.' },
+    { id: 'rain-winter', scene: 'nightRainWinterCar', name: '겨울 비', ck: '19:10', pl: '1월 12일 화 · 퇴근길', pnl: '-1.2%', desc: '겨울의 비 오는 밤. 패딩 소매와 와이퍼.' },
+    { id: 'morning-snow', scene: 'morningSubwaySnowCar', name: '눈 오는 출근길', ck: '07:48', pl: '12월 18일 금 · 출근길', pnl: '0.0%', desc: '눈 오는 아침의 다리. 하늘이 흐리고 강이 잿빛이다. 길에는 바퀴 자국만 검다.' },
+    { id: 'morning-winter', scene: 'morningSubwayWinterCar', name: '겨울 출근길', ck: '07:45', pl: '1월 8일 금 · 출근길', pnl: '0.0%', desc: '맑은 겨울 아침. 소매가 흰 패딩이고 앞차와 택시의 배기관에서 김이 난다.' }
+  ];
+  var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
+  var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');
+  var hash = location.hash.replace('#', ''), still = /-still$/.test(hash), at = /-\d+$/.exec(hash);
+  hash = hash.replace(/-still$/, '');
+  var fixed = at ? parseInt(at[0].slice(1), 10) * 100 : 3000;   // #rain-3처럼 붙이면 0.3초에서 멈춘다
+  if (at) { still = true; hash = hash.replace(/-\d+$/, ''); }
+  function set(L) {
+    cur = L;
+    document.getElementById('ck').textContent = L.ck; document.getElementById('pl').textContent = L.pl;
+    var pn = document.getElementById('pnl'); pn.textContent = L.pnl; pn.style.color = L.pnl.charAt(0) === '-' ? '#62a2ff' : L.pnl === '0.0%' ? '#9d97d6' : '#ff6b6b';
+    document.getElementById('desc').textContent = L.desc; cv.setAttribute('aria-label', L.desc);
+    Array.prototype.forEach.call(pick.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === L.id)); });
+    paint(performance.now());
+  }
+  function paint(ms) { img.data.set(S.render(PXScenes[cur.scene].draw(S, (still ? fixed : ms) / 1000))); ctx.putImageData(img, 0, 0); }
+  LIST.forEach(function (L) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.textContent = L.name; b.dataset.id = L.id;
+    b.addEventListener('click', function () { set(L); });
+    pick.appendChild(b);
+  });
+  set(LIST.filter(function (L) { return L.id === hash; })[0] || LIST[0]);
+  drawLifeIcon(document.getElementById('icon').getContext('2d'), 'car');
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var step = slow ? 1000 : 83, last = -1e9;   // 1초에 12장
+  function loop(ms) { if (ms - last >= step) { last = ms; paint(ms); } requestAnimationFrame(loop); }
+  if (!still) requestAnimationFrame(loop);
+})();
+</script>

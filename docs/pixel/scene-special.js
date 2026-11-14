@@ -7,7 +7,8 @@
 // 구도 (ART_RULES.md "구도"): 중요한 것 하나(폰 또는 음식)를 화면 가운데에 크게, 배경은 흐린 불빛이나 단색으로 뺀다.
 // 조명을 쓰지 않는다: 색을 그 자리의 빛에 맞춰 직접 고른다(스스로 빛나는 것처럼 L=0으로 찍는다).
 // 손은 손가락이 보이게 그린다(scene-desk-sneak.js의 finger와 같은 방식). 엄지는 화면을 가리지 않게 폰 아래 테두리를 받친다.
-// draw(S, t, o): o.name·o.price·o.change(종목 화면), o.amount(물린 날의 손익 금액), o.winter(겨울 옷).
+// draw(S, t, o): o.name·o.price·o.change(종목 화면), o.amount(물린 날의 손익 금액), o.rows(물린 날의 가진 종목 [[이름, 등락], …]),
+//   o.pay(월급날 알림 [[뜨는 초, 이름, 만 원], …])·o.start(월급 전 잔액), o.winter(겨울 옷). 없는 값은 예시로 그린다 (src/ui/App.tsx specialPhone이 넘긴다).
 (function (root) {
   'use strict';
   const PX = root.PX, K = PX.kit;
@@ -202,7 +203,11 @@
   const PAY = [[0.6, '월급', 250], [2.4, '월세', -50], [3.2, '카드값', -128], [4.0, '통신비', -7], [4.8, '보험', -11], [5.6, '적금', -30], [6.4, '관리비', -15]];
   const PAY_START = 312400, PAY_LEN = 13;
   const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-  function payScreen(S, t, sx, sy, sw, sh) {
+  // 게임이 넘겨 주는 값(o.pay: PAY와 같은 모양, o.start: 월급 들어오기 전 잔액)이 있으면 그것을, 없으면 예시를 쓴다
+  const payOf = (o) => (o && o.pay && o.pay.length ? o.pay : PAY);
+  const startOf = (o) => (o && o.start != null ? o.start : PAY_START);
+  function payScreen(S, t, sx, sy, sw, sh, o) {
+    const PAY = payOf(o), PAY_START = startOf(o);
     const cyc = t % PAY_LEN;
     S.rect(sx, sy, sw, sh, '#151228');
     // 머리: 종 그림과 "알림"
@@ -235,7 +240,7 @@
   function payday(S, t, o) {
     const B = getDusk();
     S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
-    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186;
+    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186, PAY = payOf(o);
     const hit = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.14), got = cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.5;
     // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다
     const green = cyc > 5.5 && cyc < 12, blinkG = cyc > 10.5 && (Math.floor(t * 4) & 1);
@@ -256,7 +261,7 @@
     }
     for (const [r, a] of [[110, 0.06], [70, 0.08]]) { S.A = a; S.disc(px0 + pw / 2, py0 + 80, r, got ? '#79d0a0' : '#c3c0ea'); }
     S.A = 1;
-    holdPhone(S, t, px0 + (hit ? 1 : 0), py0 + (hit ? 1 : 0), pw, ph, P, (sx, sy, sw, sh) => payScreen(S, t, sx, sy, sw, sh), wear);
+    holdPhone(S, t, px0 + (hit ? 1 : 0), py0 + (hit ? 1 : 0), pw, ph, P, (sx, sy, sw, sh) => payScreen(S, t, sx, sy, sw, sh, o), wear);
     // 오른손: 집게손가락이 화면 앞에서 멈칫한다. 돈이 빠질 때마다 움찔
     const fl = hit ? 3 : 0, bx = 176 + fl, by = 330 + fl;
     sleeve(S, 215, 440, bx + 6, by + 44, 22, wear);
@@ -332,8 +337,8 @@
       S.rect(cx + x, a, 1, b - a + 2, '#62a2ff'); py = y;
     }
     if (Math.floor(t * 2) & 1) S.rect(cx + cw - 3, py - 1, 4, 4, '#fbf7ea');
-    // 들고 있는 것 셋
-    const rows = [[(o && o.name) || '별빛엔터', '-12%'], ['동현증권', '-6%'], ['은빈제과', '-10%']];
+    // 들고 있는 것 셋 (게임이 o.rows = [[이름, 등락 글자], …]로 넘겨 주면 그것을 쓴다)
+    const rows = (o && o.rows && o.rows.length ? o.rows : [[(o && o.name) || '별빛엔터', '-12%'], ['동현증권', '-6%'], ['은빈제과', '-10%']]).slice(0, 3);
     rows.forEach((r, i) => {
       const y = sy + 104 + i * 16;
       S.box(sx + 3, y, sw - 6, 14, '#1e1a38'); S.rect(sx + 3, y + 2, 2, 10, '#62a2ff');

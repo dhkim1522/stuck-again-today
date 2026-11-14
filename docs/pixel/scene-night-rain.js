@@ -300,9 +300,9 @@
     for (let x = x0 + 8; x < W; x += 12) B.vline(x, top, 126, '#6f6d92');
     B.rect(x0, top, 2, GY - top, '#8e8cae');
     B.rect(x0 - 1, top - 6, W - x0 + 1, 6, '#8a88a8'); B.hline(x0 - 1, top - 6, W - x0 + 1, '#b0aec8'); B.hline(x0 - 1, top - 1, W - x0 + 1, '#56547a');
-    nwin(B, 166, 106, 24, 22, 'warm', (gx, gy, gw, gh) => { B.rect(gx, gy, gw, gh, '#f4c070'); for (let k = 0; k < gh; k += 2) B.hline(gx, gy + k, gw, '#d89850'); });
-    // 옥상 전광판 틀
-    B.rect(164, top - 26, 31, 18, '#2c2e4c'); B.vline(170, top - 8, 2, '#3c3e60'); B.vline(188, top - 8, 2, '#3c3e60');
+    nwin(B, 166, 112, 24, 20, 'warm', (gx, gy, gw, gh) => { B.rect(gx, gy, gw, gh, '#f4c070'); for (let k = 0; k < gh; k += 2) B.hline(gx, gy + k, gw, '#d89850'); });
+    // 주가 전광판 틀: 옥상 난간에 걸어 둔 판 (2026-11-14 테스트 지적: 옥상 위(y 71)에 두면 게임의 시험 버튼에 가려서 난간 높이로 내렸다. 창은 그만큼 아래로)
+    B.rect(164, top - 4, 31, 18, '#2c2e4c'); B.hline(164, top - 5, 31, '#3c3e60'); B.vline(168, top + 14, 3, '#3c3e60'); B.vline(190, top + 14, 3, '#3c3e60');
     nwin(B, 178, 186, 14, 20, 'dark');
     // 약국: 셔터를 내렸다 (십자등은 draw에서)
     B.rect(x0 + 18, 238, W - x0 - 18, GY - 238, '#8e90a8');
@@ -633,11 +633,11 @@
     const g = Math.floor(t * 1.2) & 1;
     S.rect(182, 222, 11, 11, '#0e3a2c'); S.rect(186, 223, 3, 9, g ? '#5af0a0' : '#2a9a68'); S.rect(183, 226, 9, 3, g ? '#5af0a0' : '#2a9a68');
     // 옥상의 주가 전광판 (글자가 흐른다)
-    S.rect(165, 71, 30, 16, '#0c0e22');
-    S.clip(165, 71, 30, 16);
+    S.rect(165, 93, 30, 16, '#0c0e22');
+    S.clip(165, 93, 30, 16);
     const msg = bad ? [['-18.2%', '#5a9aff'], ['-9.7%', '#5a9aff'], ['-30.0%', '#5a9aff'], ['-12.4%', '#5a9aff']] : [['+8.4%', '#ff5a5a'], ['-4.1%', '#5a9aff'], ['+30.0%', '#ff5a5a'], ['-6.7%', '#5a9aff']];
     let tx = 196 - Math.floor(t * 9) % 170;
-    for (const [m, c] of msg) { K.text(S, tx, 75, m, c, 's'); tx += K.textW(m, 's') + 8; }
+    for (const [m, c] of msg) { K.text(S, tx, 97, m, c, 's'); tx += K.textW(m, 's') + 8; }
     S.unclip();
     // 노래방 창: 색이 바뀐다
     const kc = ['#c84fd8', '#4f8ae8', '#e84f8a', '#4fd8c0'][Math.floor(t * 0.8) % 4];

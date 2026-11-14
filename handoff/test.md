@@ -1,6 +1,6 @@
 # 테스터 인수인계
 
-테스트 일꾼이 읽는 인수인계. 일꾼은 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"과 진행 기록을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md), 기획은 [GAME_DESIGN.md](../GAME_DESIGN.md)와 [ROADMAP.md](../ROADMAP.md).
+테스트 서브에이전트가 읽는 인수인계. 서브에이전트는 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"과 진행 기록을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md), 기획은 [GAME_DESIGN.md](../GAME_DESIGN.md)와 [ROADMAP.md](../ROADMAP.md).
 
 ## 테스터가 하는 일
 

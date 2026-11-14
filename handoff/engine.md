@@ -1,6 +1,6 @@
 # 개발자 인수인계
 
-개발 일꾼이 읽는 인수인계. 일꾼은 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md).
+개발 서브에이전트가 읽는 인수인계. 서브에이전트는 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md).
 
 ## 받은 부탁
 
@@ -13,13 +13,13 @@
 1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
 2. **오는 대로 붙일 것 (V2, 디자인·메인 몫을 기다리는 중)**
    - 사건 도감 화면: 디자인 시안이 오면. 기록은 끝났다(`src/ui/dex.ts`: `dexOf`, `dexProgress`, `dexEndings`, `dexName`, 저장의 `dex`). 짧은 이름 칸 `name`은 `events.ts`에 열어 두었다. 메인 세션이 채우면 `dexName`이 그것을, 없으면 첫 단계 제목을 준다.
-   - 특별 장면 그림: 디자인 일꾼이 `scenes.ts`에 `moment` 줄을 더하면 저절로 나온다(`src/ui/moments.ts`). 캡처로 확인만.
-   - 차 안 출퇴근 그림: 두 번째 갈림길은 켜 두었다(아래 V2 기록). 디자인 일꾼이 출퇴근 장면 이름 뒤에 `Car`를 붙인 그림(예: `morningSubwayCar`, `nightClearCar`)을 그리면 저절로 나오고, 다른 이름이면 `scenes.ts`에 `variant: 'car'` 줄을 더하면 된다. 캡처(`-drive`)로 확인만. 갈림길 카드의 작은 차 그림(`ForkCard.tsx`의 `Car`)은 임시라 디자인 일꾼 그림이 오면 바꾼다.
-   - 앱 아이콘: 디자인 일꾼이 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`를 바꾸면 끝(임시 아이콘 만든 도구 `src/tools/app-icons.ts`).
+   - 특별 장면 그림: 디자인 서브에이전트가 `scenes.ts`에 `moment` 줄을 더하면 저절로 나온다(`src/ui/moments.ts`). 캡처로 확인만.
+   - 차 안 출퇴근 그림: 두 번째 갈림길은 켜 두었다(아래 V2 기록). 디자인 서브에이전트가 출퇴근 장면 이름 뒤에 `Car`를 붙인 그림(예: `morningSubwayCar`, `nightClearCar`)을 그리면 저절로 나오고, 다른 이름이면 `scenes.ts`에 `variant: 'car'` 줄을 더하면 된다. 캡처(`-drive`)로 확인만. 갈림길 카드의 작은 차 그림(`ForkCard.tsx`의 `Car`)은 임시라 디자인 서브에이전트 그림이 오면 바꾼다.
+   - 앱 아이콘: 디자인 서브에이전트가 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`를 바꾸면 끝(임시 아이콘 만든 도구 `src/tools/app-icons.ts`).
    - 알림 문구: `src/data/notices.ts`로 빼 두었다. 메인 세션이 말투를 다듬으면 코드는 고칠 것이 없다(시험은 글이 바뀌어도 깨지지 않게 해 둠).
 3. **배포 (사용자가 하자고 할 때)**: Cloudflare Pages(사용자 결정). 사용자가 `! npx wrangler@4.156.0 login` 한 번 → `npm run build` → `npx wrangler@4.156.0 pages project create stuck-again-today --production-branch main`(처음 한 번) → `npx wrangler@4.156.0 pages deploy dist --project-name stuck-again-today`. 배포 전에 `src/ui/game.ts`의 `TEST_TOOLS`(시험 버튼)를 끌지 메인 세션이 사용자에게 확인한다. 지표는 PostHog 열쇠 `VITE_POSTHOG_KEY`(사용자가 가입 후 줌, Cloudflare 환경 변수나 `.env.local`).
 4. **플레이 주소 갱신 (일이 끝날 때마다)**: https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E . `npm run build` 후 `dist/assets`를 scratchpad 폴더에 복사하고, 한 장짜리 html(제목 `오늘도 물렸다`, Gaegu·Noto Sans KR 구글 글꼴 링크, `./assets/index-*.css`, `<div id="root">`, `./assets/index-*.js` 모듈)을 써서 Artifact로 올린다. 새 세션이면 `url`에 위 주소를 넘기고(먼저 `action: read`), `files`로 assets를 함께, 옛 index 파일은 `null`로 지운다.
-5. **확인 방법**: `npm run build` 후 `npx vite preview --port 4180`(다른 일꾼이 쓰고 있으면 4181 등으로 넘어가니 출력의 주소를 본다), 크롬 헤드리스 캡처(창 500×900, `--virtual-time-budget=6000`). 주소 끝 시험 꼬리표는 `src/ui/game.ts` 머리말(예: `#1410-d1-hold-open-s0`, `#0805-d1-rich-still` 첫 갈림길, `#0805-d1-car-still` 차 갈림길, `#2130-d1-moved` 투룸, `#0745-drive-still` 차를 산 출근길, `#2030-notify-still` 알림 묻기, `#1100-d1-tools-still` 시험 도구, `-still`은 연출 없이). 연출(CSS 움직임)은 헤드리스가 첫 장에서 멈춰 찍으니 `-still`을 붙인다.
+5. **확인 방법**: `npm run build` 후 `npx vite preview --port 4180`(다른 서브에이전트가 쓰고 있으면 4181 등으로 넘어가니 출력의 주소를 본다), 크롬 헤드리스 캡처(창 500×900, `--virtual-time-budget=6000`). 주소 끝 시험 꼬리표는 `src/ui/game.ts` 머리말(예: `#1410-d1-hold-open-s0`, `#0805-d1-rich-still` 첫 갈림길, `#0805-d1-car-still` 차 갈림길, `#2130-d1-moved` 투룸, `#0745-drive-still` 차를 산 출근길, `#2030-notify-still` 알림 묻기, `#1100-d1-tools-still` 시험 도구, `-still`은 연출 없이). 연출(CSS 움직임)은 헤드리스가 첫 장에서 멈춰 찍으니 `-still`을 붙인다.
 
 ## 엔진 (2026-11-13, 브랜치 `engine`, 작업 폴더 `../stuck-again-today-engine`)
 
@@ -96,7 +96,7 @@
 - **V2-3 사건 도감 기록 (2026-11-14, 기록 끝·화면은 디자이너 시안을 기다림)**: `src/ui/dex.ts`. 소식이 모달로 떴거나 뉴스 탭·종목 화면에서 열면 그 사건 칸이 열리고(처음 본 날, 종목, 그때 들고 있었나), 결말(다음 단계가 없는 단계)을 보면 도장(`endings`). 진행 `dexProgress`(108 중 몇, 층별), 결말 `dexEndings`. 저장의 `dex`. 사건 짧은 이름은 기획자가 `events.ts`에 채우면 화면에서 쓴다.
 - **V2-4 특별 장면의 때 (2026-11-14 끝, 그림은 디자이너)**: `src/ui/moments.ts`. 상한가 날(보유 종목이 상한가이고 평가 금액의 10% 이상) > 크게 물린 날(-7%) > 대박 날(+7%) > 월급날. 실제로 나오면 그날부터 7거래일 쉰다(그날은 계속). 장면 목록 `scenes.ts`의 `moment` 칸과 견준다(그림이 없으면 평소 장면, 쉬는 날도 안 셈).
 - **투룸·갈림길 카드·자산 단계 (2026-11-14, 디자이너 시안 `milestone.src.html`)**: 투룸을 고르면 집 장면은 이름 뒤에 `Two`를 붙인 판(`homeNightTwo`, `wakeMorningTwo`, 취침·기상 연출 포함. 그림이 없는 장면은 그대로). 갈림길 카드는 시안대로(노란 윗줄, 집 그림, 이사비·월세 줄, 세로 버튼, 고른 뒤 "나간 돈·다음 달부터 월세" 또는 "다시 물어보는 날"). "이사한다"를 고르면 0.9초 동안 여덟 단계로 어두워졌다 밝아지며 장면이 바뀐다. 내 정보 맨 위에 자산 단계(내 자산, 다음 단계까지 16칸 막대, 단계 목록: 지난 단계는 고른 것과 날짜, 다음 단계는 "넘으면 무슨 일이 생긴다"(꺼진 갈림길은 "아직 모른다"), 그다음 ?). 겨울 장면(눈·겨울)은 디자이너가 `scenes.ts`에 이어 둔 대로 나온다(장면 이름이 실제로 있는지는 `scenes.test.ts`가 본다). 화면 확인 `-moved`(첫날 투룸으로 이사한 계좌).
-- **두 번째 갈림길 "차를 살까?" 켬 (2026-11-14, 개발 일꾼)**: `milestones.ts`의 `buy-car`를 `on: true`. 오천만 원을 처음 넘은 날 아침에 카드가 뜬다(천만 원과 한꺼번에 넘으면 투룸부터 하나씩). "차를 산다"면 2,000만 원이 나가고 하루 생활비 +5,000원, 출퇴근 판이 `car`. 그림은 이름 뒤에 `Car`를 붙인 판이 있을 때만(`App.tsx`의 `variantScene`, 집의 `Two`와 같은 방식), 없으면 지금 지하철·퇴근길 장면 그대로. 갈림길 카드에는 작은 차 그림(임시, 코드로 32×32). 화면 확인 `-car`(투룸은 "아직"으로 고르고 오천만 원 더), `-drive`(첫날 차를 산 계좌). 시험 `forks.test.ts`.
-- **알림 글을 데이터로 (2026-11-14, 개발 일꾼)**: `src/data/notices.ts`(알림 제목·앞말 "[투스증권] "·소식·등락·상한가·하한가·결산·월급날·밤사이, "알림 받을까요?" 카드 글). `{stock}` 같은 자리는 `fillNotice`가 채운다. 글은 예전 그대로 옮겼다.
-- **사건 도감 짧은 이름 칸 (2026-11-14, 개발 일꾼)**: `events.ts`의 `EventTemplate`에 선택 칸 `name`. 화면은 `dex.ts`의 `dexName(id)`을 쓰면 된다(없으면 첫 단계 제목, `{stock}`·`{person}` 자리는 ○○).
-- **다음 엔진 일**: 도감 화면(디자인 시안 뒤), 차 안 출퇴근·특별 장면 그림이 오면 캡처로 확인, 날씨·계절 덧입히기는 장면 목록에 조건만(디자인 일꾼).
+- **두 번째 갈림길 "차를 살까?" 켬 (2026-11-14, 개발 서브에이전트)**: `milestones.ts`의 `buy-car`를 `on: true`. 오천만 원을 처음 넘은 날 아침에 카드가 뜬다(천만 원과 한꺼번에 넘으면 투룸부터 하나씩). "차를 산다"면 2,000만 원이 나가고 하루 생활비 +5,000원, 출퇴근 판이 `car`. 그림은 이름 뒤에 `Car`를 붙인 판이 있을 때만(`App.tsx`의 `variantScene`, 집의 `Two`와 같은 방식), 없으면 지금 지하철·퇴근길 장면 그대로. 갈림길 카드에는 작은 차 그림(임시, 코드로 32×32). 화면 확인 `-car`(투룸은 "아직"으로 고르고 오천만 원 더), `-drive`(첫날 차를 산 계좌). 시험 `forks.test.ts`.
+- **알림 글을 데이터로 (2026-11-14, 개발 서브에이전트)**: `src/data/notices.ts`(알림 제목·앞말 "[투스증권] "·소식·등락·상한가·하한가·결산·월급날·밤사이, "알림 받을까요?" 카드 글). `{stock}` 같은 자리는 `fillNotice`가 채운다. 글은 예전 그대로 옮겼다.
+- **사건 도감 짧은 이름 칸 (2026-11-14, 개발 서브에이전트)**: `events.ts`의 `EventTemplate`에 선택 칸 `name`. 화면은 `dex.ts`의 `dexName(id)`을 쓰면 된다(없으면 첫 단계 제목, `{stock}`·`{person}` 자리는 ○○).
+- **다음 엔진 일**: 도감 화면(디자인 시안 뒤), 차 안 출퇴근·특별 장면 그림이 오면 캡처로 확인, 날씨·계절 덧입히기는 장면 목록에 조건만(디자인 서브에이전트).

@@ -30,10 +30,14 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]] },
   // 출근길
   { scene: 'morningSubway', place: 'commute', label: '출근길' },
-  // 회사: 책상, 가끔 화장실 칸
+  // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office' },
   { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]] },
-  // 퇴근길: 비 오는 밤 편의점 앞. 물린 날은 삼각김밥 하나
-  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길' },
-  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'] },
+  { scene: 'morningOffice', place: 'office', minutes: [[h(8), h(11)]] },
+  { scene: 'duskOffice', place: 'office', minutes: [[h(16, 30), h(18)]] },
+  // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
+  { scene: 'nightClear', place: 'commuteHome', label: '퇴근길' },
+  { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'] },
+  { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'] },
+  { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'] },
 ];

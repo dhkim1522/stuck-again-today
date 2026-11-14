@@ -3,6 +3,8 @@
 // 그리는 방식 (ART_RULES.md "풍부한 도트"의 밤 장면)
 //   바탕: 하늘·먼 빌딩·건물·길을 한 번 그려 둔다. 스스로 빛나는 것(창, 간판, 가게 안)은 L=0, 나머지는 L=1.
 //   매 장: 바탕을 복사 → 깜빡이는 것과 주인공 → 조명(계단으로 끊은 빛) → 덧그리기(길에 비친 모습, 비).
+// 날씨 (2026-11-14): 같은 거리의 맑은 저녁 판 nightClear / nightClearBad. 비 대신 노을이 남은 하늘과 초승달, 마른 길.
+//   비 오는 판(nightRain / nightRainBad)의 그림은 그대로다. 아래에서 wet이 날씨를 가른다.
 (function (root) {
   'use strict';
   const PX = root.PX, K = PX.kit;
@@ -14,10 +16,40 @@
   const RY = 304;     // 찻길이 시작하는 줄 (이 아래가 물에 비친다)
   const AMB = [0.36, 0.4, 0.66];
   const E = (B, f) => { B.L = 0; f(); B.L = 1; };   // 스스로 빛나는 것을 그린다
+  let wet = true;     // 지금 그리는 판의 날씨 (비 / 맑음)
+  const AMB_CLEAR = [0.47, 0.47, 0.72];
 
   // ───────── 하늘과 먼 빌딩 ─────────
   const SKYK = [[0, '#0c0f2e'], [0.4, '#181b46'], [0.75, '#2e2a60'], [1, '#5a3f78']];
   const NCLOUD = ['#36366c', '#2d2d60', '#262654', '#232150', '#2b2457', '#35295d'];
+  // 맑은 저녁: 해가 막 넘어가 지평선에 노을이 남았다. 구름은 아래쪽만 물들고, 별과 초승달이 떴다.
+  const SKYC = [[0, '#121848'], [0.34, '#262a6e'], [0.6, '#5c4488'], [0.82, '#c0648a'], [1, '#f49c6e']];
+  const CCLOUD = ['#f0908a', '#c06c9a', '#84528e', '#5e4484', '#4a3c7a', '#3e3672'];
+  const stars = [];
+  const MOON = [124, 52];
+  function drawSkyClear(B) {
+    B.col.set(K.bandSky(W, H, SKYC, 16, 122));
+    B.lit.fill(0);
+    B.L = 0;
+    const r = rng(91);
+    for (let i = 0; i < 46; i++) {
+      const x = r() * W | 0, y = Math.pow(r(), 1.5) * 96 | 0, q = r();
+      B.px(x, y, q < 0.2 ? '#ffffff' : q < 0.6 ? '#b8c0f0' : '#7c84c8');
+      if (q < 0.2) stars.push([x, y, r() * 6]);
+    }
+    // 초승달
+    for (const [rad, a] of [[19, 0.07], [13, 0.1], [9, 0.14]]) { B.A = a; B.disc(MOON[0], MOON[1], rad, '#c8ccff'); }
+    B.A = 1;
+    for (let yy = -7; yy <= 7; yy++) for (let xx = -7; xx <= 7; xx++) {
+      if (xx * xx + yy * yy > 46) continue;
+      const ex = xx - 3.6, ey = yy + 1.8;
+      if (ex * ex + ey * ey <= 36) continue;
+      B.px(MOON[0] + xx, MOON[1] + yy, xx < -4 ? '#fffbe0' : '#ffe9a0');
+    }
+    for (const [x, y, w, h, n, seed] of [[40, 80, 96, 10, 34, 21], [168, 62, 90, 9, 30, 22], [96, 104, 70, 8, 24, 23]]) {
+      K.blitCloud(B, K.makeCloud(seed, w, h, n, { puff: 0.08 }), x, y, CCLOUD);
+    }
+  }
   function drawSky(B) {
     B.col.set(K.bandSky(W, H, SKYK, 14, 156));
     B.lit.fill(0);
@@ -31,10 +63,14 @@
     { base: 158, n: 12, h: [26, 72], w: [9, 17], seed: 52, body: '#232758', edge: '#2e336a', lit: 0.26, warm: '#f0c468', cool: '#a8d2f0' },
     { base: 166, n: 9, h: [16, 48], w: [10, 20], seed: 53, body: '#181b46', edge: '#222656', lit: 0.3, warm: '#f6cc70', cool: '#b6dcf4' },
   ];
+  // 맑은 저녁의 먼 빌딩: 노을 앞의 실루엣. 멀수록 노을에 물든 보라
+  const SKYLINE_CLEAR = [
+    { body: '#5a4a8c', edge: '#7a5c98' }, { body: '#3a3874', edge: '#4c4684' }, { body: '#222558', edge: '#2e3068' },
+  ].map((c, i) => Object.assign({}, SKYLINE[i], c));
   const beacons = [];
   function drawSkyline(B) {
     B.L = 0;
-    for (const L of SKYLINE) {
+    for (const L of (wet ? SKYLINE : SKYLINE_CLEAR)) {
       const r = rng(L.seed);
       B.rect(0, L.base - 8, W, 150, L.body);
       for (let i = 0; i < L.n; i++) {
@@ -49,8 +85,8 @@
         }
         const top = r();
         if (top < 0.3) { B.rect(x + 2, y - 3, w - 4, 3, L.body); B.hline(x + 2, y - 3, w - 4, L.edge); }
-        else if (top < 0.5) { B.vline(x + (w >> 1), y - 8, 8, L.edge); if (h > 50) beacons.push([x + (w >> 1), y - 9, r() * 6]); }
-        else if (top < 0.62 && w > 10) { B.rect(x + 2, y - 5, w - 4, 4, '#3a2a5e'); B.hline(x + 3, y - 4, w - 6, L === SKYLINE[0] ? '#c070a0' : '#ff8ac0'); }
+        else if (top < 0.5) { B.vline(x + (w >> 1), y - 8, 8, L.edge); if (h > 50) { const ph = r() * 6; if (!beacons.done) beacons.push([x + (w >> 1), y - 9, ph]); } }
+        else if (top < 0.62 && w > 10) { B.rect(x + 2, y - 5, w - 4, 4, '#3a2a5e'); B.hline(x + 3, y - 4, w - 6, L.base === SKYLINE[0].base ? '#c070a0' : '#ff8ac0'); }
       }
     }
   }
@@ -241,7 +277,8 @@
       B.rect(cx, 275, 8, 8, '#3a6ac8'); B.hline(cx, 275, 8, '#6a94e8'); B.vline(cx, 275, 8, '#6a94e8'); B.rect(cx, 283, 8, 2, '#2a4e9c');
       B.vline(cx, 285, 7, '#2a4e9c'); B.vline(cx + 7, 285, 7, '#2a4e9c');
     }
-    // 미끄럼 주의 표지와 우산 통
+    // 미끄럼 주의 표지와 우산 통 (비 오는 날만)
+    if (!wet) return;
     B.poly([[60, 292], [63, 279], [66, 292]], '#f2c230'); B.vline(63, 282, 5, '#2c2a44'); B.px(63, 289, '#2c2a44');
     B.rect(122, 281, 7, 11, '#6a6c8a'); B.vline(122, 281, 11, '#8e90aa'); B.hline(122, 281, 7, '#9a9cb4');
     B.vline(123, 272, 9, '#d84848'); B.vline(125, 270, 11, '#f2f2ec'); B.vline(127, 273, 8, '#3f78d0'); B.px(124, 272, '#d84848'); B.px(126, 270, '#f2f2ec');
@@ -356,10 +393,10 @@
     // 앞 등
     E(B, () => { B.rect(x + 93, y - 21, 4, 4, '#fffbe0'); B.rect(x + 94, y - 17, 3, 2, '#ffd060'); B.px(x + 92, y - 20, '#fff0a0'); });
     // 지붕에 맺힌 빗물
-    for (let k = 0; k < 9; k++) B.px(x + 34 + k * 4 - (k & 1), y - 45, '#9fb4e8');
+    if (wet) for (let k = 0; k < 9; k++) B.px(x + 34 + k * 4 - (k & 1), y - 45, '#9fb4e8');
     for (let yy = y - 52; yy <= y; yy++) for (let xx = Math.max(0, x + 4); xx < x + 99; xx++) road[yy * W + xx] = 0;
     // 길에 비친 차 (직접 그린다)
-    E(B, () => {
+    if (wet) E(B, () => {
       for (let k = 0; k < 20; k++) {
         if (k % 4 === 3) continue;
         const yy = y + 1 + k, a = 0.62 * (1 - k / 20), sh = Math.round(Math.sin(k * 0.9) * 1.2);
@@ -373,11 +410,13 @@
   }
 
   // ───────── 바탕 ─────────
-  let base = null;
+  const bases = {};
   function getBase() {
-    if (base) return base;
-    const B = base = new PX.Surface(W, H);
-    drawSky(B); drawSkyline(B);
+    const key = wet ? 'wet' : 'clear';
+    if (bases[key]) return bases[key];
+    const B = bases[key] = new PX.Surface(W, H);
+    if (wet) drawSky(B); else drawSkyClear(B);
+    drawSkyline(B); beacons.done = true;
     B.L = 1;
     drawLeft(B); drawRight(B); drawStore(B); drawGround(B); drawPole(B); drawTaxi(B);
     return B;
@@ -388,10 +427,10 @@
   // mood: 'ok' 평범한 날(우산, 두둑한 봉지) / 'bad' 크게 물린 날(우산 없이 비를 맞으며 폰만 본다, 삼각김밥 하나)
   const heroCache = {};
   function heroArt(bad) {
-    const key = bad ? 'bad' : 'ok';
+    const key = (bad ? 'bad' : 'ok') + (wet ? '' : 'Clear');
     if (heroCache[key]) return heroCache[key];
-    const map = K.tintMap(K.HEROMAP, bad ? [0.48, 0.5, 0.78] : NIGHT, bad ? 'cCv' : 'PpcCv');
-    if (!bad) { map.r = '#b8323c'; map.R = '#e06058'; map.o = '#c0682c'; map.O = '#e89048'; }
+    const map = K.tintMap(K.HEROMAP, bad ? [0.48, 0.5, 0.78] : NIGHT, bad || !wet ? 'cCv' : 'PpcCv');   // 맑은 날은 우산 대신 폰을 든다
+    if (!bad) { map.r = '#b8323c'; map.R = '#e06058'; map.o = '#c0682c'; map.O = '#e89048'; if (!wet) { map.P = '#a8dcf8'; map.p = '#1c2040'; } }
     else { map.P = '#8cc4ff'; map.p = '#1c2040'; map.K = '#5a6aa0'; }
     // 가게 불빛을 등진 쪽(왼쪽 가장자리)에 따뜻한 테두리 빛
     const rows = K.HERO.map((row) => { const i = row.search(/[^.]/); return i < 0 ? row : row.slice(0, i) + '!' + row.slice(i + 1); });
@@ -406,7 +445,7 @@
     const ux = x + 16, uy = y - 3;
     if (!bad) {
       // 우산
-      for (let yy = -12; yy <= 0; yy++) for (let xx = -20; xx <= 20; xx++) {
+      if (wet) for (let yy = -12; yy <= 0; yy++) for (let xx = -20; xx <= 20; xx++) {
         const d = (xx * xx) / 420 + (yy * yy) / 150;
         if (d > 1) continue;
         if (yy === 0 && ((xx + 20) % 8 === 0)) continue;
@@ -416,18 +455,21 @@
         if (yy > -3 && xx < -2) c = '#6a5a6e';        // 가게 불빛을 받는 안쪽
         S.px(ux + xx, uy + yy, c);
       }
-      S.vline(ux, uy - 14, 3, '#c9cbd8');
-      S.vline(x + 22, uy + 1, y + 26 - uy, '#9a9cb4');
+      if (wet) { S.vline(ux, uy - 14, 3, '#c9cbd8'); S.vline(x + 22, uy + 1, y + 26 - uy, '#9a9cb4'); }
       S.sprite(x, y + 15, rows.slice(15), map);
       S.sprite(x, y + breath, rows.slice(0, 15), map);
       if ((t % 4.6) < 0.15) S.px(x + 21, y + 8 + breath, '#8a6a70');
+      if (!wet) { // 폰 불빛이 얼굴에 옅게 어리고, 화면의 빨간 숫자가 깜빡인다
+        S.px(x + 22, y + 9 + breath, '#e8c4b0'); S.px(x + 22, y + 11 + breath, '#e8c4b0');
+        if (Math.floor(t * 2) & 1) S.px(x + 23, y + 22, '#ff6b6b');
+      }
       // 두둑한 봉지: 맥주와 치킨 상자
       const sw = Math.round(Math.sin(t * 1.1) * 0.6);
       S.vline(x + 20, y + 37, 3, '#c8ccd8');
       S.rect(x + 15 + sw, y + 40, 11, 11, '#c4c8dc'); S.vline(x + 15 + sw, y + 40, 11, '#eef0f8'); S.hline(x + 16 + sw, y + 50, 9, '#8e92ac');
       S.rect(x + 17 + sw, y + 44, 6, 5, '#d8a038'); S.hline(x + 17 + sw, y + 44, 6, '#f0c860'); S.rect(x + 23 + sw, y + 42, 2, 7, '#4f9a70'); S.px(x + 23 + sw, y + 41, '#c8ccd8');
       // 우산 끝에서 떨어지는 물방울
-      for (let k = 0; k < 6; k++) {
+      if (wet) for (let k = 0; k < 6; k++) {
         const u = (t * 1.3 + k * 0.37) % 1, dx = ux - 20 + k * 8;
         if (u < 0.75) S.px(dx, uy + 1 + Math.round(u * u * 26), '#9fb4e8');
       }
@@ -445,13 +487,13 @@
       // 폰 화면의 파란 숫자가 깜빡인다
       if (Math.floor(t * 3) & 1) { S.px(x + 23, y + 24, '#5a9aff'); S.px(x + 22, y + 27, '#5a9aff'); }
       // 머리와 어깨에 튀는 비
-      for (let k = 0; k < 7; k++) {
+      if (wet) for (let k = 0; k < 7; k++) {
         const cyc = Math.floor(t * 6 + k * 0.4), px = x + 9 + Math.floor(hash(k * 31 + cyc * 7) * 16);
         const py = px < x + 13 || px > x + 23 ? y + 31 : y + 3 + Math.round(Math.abs(px - x - 18) * 0.4);
         S.px(px, py, '#b8c8f0'); S.px(px + (k & 1 ? 1 : -1), py - 1, '#8098d0');
       }
       // 젖은 머리 끝에서 떨어지는 물
-      const u = (t * 0.8) % 1; if (u < 0.6) S.px(x + 11, y + 14 + Math.round(u * 20), '#9fb4e8');
+      const u = (t * 0.8) % 1; if (wet && u < 0.6) S.px(x + 11, y + 14 + Math.round(u * 20), '#9fb4e8');
       // 한숨
       const sg = (t % 5.5);
       if (sg < 1.2) for (let k = 0; k < 3; k++) { S.A = 0.5 * (1 - sg / 1.2); S.px(x + 26 + Math.round(sg * 5) + k, y + 17 - Math.round(sg * 2) + (k & 1), '#c8d4f0'); }
@@ -494,7 +536,27 @@
     for (const b of beacons) if (Math.sin(t * 2.2 + b[2]) > 0.2) { S.px(b[0], b[1], '#ff5a5a'); }
     // 택시 깜빡이
     if (Math.floor(t * 2.4) & 1) { S.rect(TX + 93, TYW - 16, 4, 2, '#ffb030'); S.rect(TX + 78, TYW - 21, 2, 2, '#ffb030'); }
+    if (!wet) clearNight(S, t);
     S.L = 1;
+  }
+
+  // 맑은 저녁에만 움직이는 것: 반짝이는 별, 지나가는 비행기, 가로등에 모인 날벌레, 자판기 옆 고양이
+  function clearNight(S, t) {
+    S.L = 0;
+    for (const st of stars) if (Math.sin(t * 1.7 + st[2]) < -0.55) S.px(st[0], st[1], '#5a62a8');
+    { const u = (t % 70) / 70, x = Math.round(210 - u * 240), y = Math.round(30 + u * 16);
+      S.px(x, y, '#d8dcf4'); S.px(x + 1, y, '#9aa0d0'); if (Math.floor(t * 1.6) & 1) S.px(x - 1, y, '#ff5a5a'); }
+    for (let i = 0; i < 5; i++) {
+      const a = t * (1.6 + i * 0.37) + i * 2.1, x = 65 + Math.cos(a) * (4 + i) + Math.sin(a * 2.3) * 2, y = 158 + Math.sin(a * 1.3) * (3 + (i & 1) * 2) + i;
+      S.px(Math.round(x), Math.round(y), i & 1 ? '#fff4c0' : '#e8c890');
+    }
+    // 고양이: 자판기 옆 보도에 앉아 꼬리만 까딱인다
+    const cx = 181, cy = GY;
+    S.rect(cx, cy - 7, 7, 7, '#2a2848'); S.rect(cx + 1, cy - 12, 5, 5, '#2a2848'); S.px(cx + 1, cy - 13, '#2a2848'); S.px(cx + 5, cy - 13, '#2a2848');
+    S.vline(cx, cy - 6, 6, '#5a6aa8'); S.px(cx + 1, cy - 11, '#5a6aa8');
+    if ((t % 5.2) > 0.2) { S.px(cx + 2, cy - 10, '#e8e06a'); S.px(cx + 4, cy - 10, '#e8e06a'); }
+    const tl = Math.floor(t * 1.5) % 4;
+    S.hline(cx + 7, cy - 1, 3, '#2a2848'); S.px(cx + 10, cy - 1 - (tl === 1 ? 1 : 0), '#2a2848'); S.px(cx + 11, cy - 2 - (tl === 1 || tl === 2 ? 1 : 0), '#2a2848');
   }
 
   // ───────── 조명 ─────────
@@ -527,7 +589,7 @@
       if (sy < 1) break;
       const wob = Math.round(Math.sin(y * 0.55 + T * 2.4) * (0.4 + d * 0.02) + Math.sin(y * 0.21 - T * 1.1) * 0.9);
       const gap = hash(y * 13 + 5) < 0.14 ? 0.45 : 1;              // 군데군데 끊기는 줄
-      const rowK = gap * Math.max(0.4, 1 - d / 170);
+      const rowK = gap * Math.max(0.4, 1 - d / 170) * (wet ? 1 : 0.2);   // 마른 길에는 불빛만 옅게 어린다
       for (let x = 0; x < w; x++) {
         const m = road[y * w + x];
         if (!m) continue;
@@ -539,6 +601,7 @@
         out[di] += (r - out[di]) * k; out[di + 1] += (g - out[di + 1]) * k; out[di + 2] += (b - out[di + 2]) * k;
       }
     }
+    if (!wet) return;
     // 빗방울이 만든 동그라미
     for (let i = 0; i < 26; i++) {
       const life = (T * 2.2 + hash(i * 13 + 1) * 5) % 1.6;
@@ -576,17 +639,20 @@
     }
   }
 
-  function draw(S, t, mood) {
+  function draw(S, t, mood, clear) {
     const bad = mood === 'bad';
+    wet = !clear;
     const B = getBase();
     S.col.set(B.col); S.lit.set(B.lit); S.L = 1; S.A = 1; S.unclip();
     flicker(S, t, B, bad);
     hero(S, t, bad);
     T = t;
-    return { ambient: AMB, lights: lights(t), palette: null, dither: 0, post };
+    return { ambient: wet ? AMB : AMB_CLEAR, lights: lights(t), palette: null, dither: 0, post };
   }
 
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.nightRain = { w: W, h: H, draw };
   root.PXScenes.nightRainBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad') };
+  root.PXScenes.nightClear = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', true) };
+  root.PXScenes.nightClearBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', true) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

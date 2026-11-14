@@ -73,12 +73,13 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   var DAY = [
     { from: 7 * 60, scene: 'wakeMorning', place: '집', col: '#fcd58e' },
     { from: 7 * 60 + 30, scene: 'morningSubway', place: '출근길', col: '#62a2ff' },
-    { from: 8 * 60, scene: 'dayOffice', place: '회사', col: '#96d6d8' },
+    { from: 8 * 60, scene: 'morningOffice', place: '회사', col: '#c4def4' },
     { from: 10 * 60 + 40, scene: 'officeStall', place: '화장실', col: '#c3c0ea' },
     { from: 11 * 60, scene: 'dayOffice', place: '회사', col: '#96d6d8' },
     { from: 14 * 60 + 10, scene: 'officeStall', place: '화장실', col: '#c3c0ea' },
     { from: 14 * 60 + 30, scene: 'dayOffice', place: '회사', col: '#96d6d8' },
-    { from: 18 * 60, scene: 'nightRain', place: '퇴근길', col: '#84407a' },
+    { from: 16 * 60 + 30, scene: 'duskOffice', place: '회사', col: '#f9a06c' },
+    { from: 18 * 60, scene: 'nightClear', place: '퇴근길', col: '#84407a' },
     { from: 19 * 60, scene: 'homeNight', place: '집', col: '#6258a0' },
     { from: 23 * 60 + 40, scene: null, place: '잠', col: '#1e1a38' },   // 기지개 → 어두워짐 → z Z Z
     { from: 24 * 60 + 60, scene: null, place: '', col: '#1e1a38' }

@@ -8,18 +8,18 @@
 
 ## 지금 할 일 (새 세션이 바로 이어서)
 
-**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V2) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npm test`(2026-11-14 마지막 145개 통과). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
+**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V2) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-14 마지막 148개 통과). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
 
 1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
 2. **오는 대로 붙일 것 (V2, 디자인·메인 몫을 기다리는 중)**
-   - 사건 도감 화면: 디자인 시안이 오면. 기록은 끝났다(`src/ui/dex.ts`: `dexOf`, `dexProgress`, `dexEndings`, 저장의 `dex`). 짧은 이름은 메인 세션이 `events.ts`의 `name` 칸에 채우면 그것을 쓴다(없으면 첫 단계 제목).
+   - 사건 도감 화면: 디자인 시안이 오면. 기록은 끝났다(`src/ui/dex.ts`: `dexOf`, `dexProgress`, `dexEndings`, `dexName`, 저장의 `dex`). 짧은 이름 칸 `name`은 `events.ts`에 열어 두었다. 메인 세션이 채우면 `dexName`이 그것을, 없으면 첫 단계 제목을 준다.
    - 특별 장면 그림: 디자인 일꾼이 `scenes.ts`에 `moment` 줄을 더하면 저절로 나온다(`src/ui/moments.ts`). 캡처로 확인만.
-   - 두 번째 갈림길(차): `milestones.ts`의 `on`을 켜고, 디자인 일꾼이 차 안 출퇴근 장면을 그리면 집의 `Two`처럼 출퇴근 장면 이름 규칙을 맞춰 `App.tsx`의 `homeScene`과 같은 방식으로 잇는다(지금은 `scenes.ts`의 `variant: 'car'` 줄로도 된다).
+   - 차 안 출퇴근 그림: 두 번째 갈림길은 켜 두었다(아래 V2 기록). 디자인 일꾼이 출퇴근 장면 이름 뒤에 `Car`를 붙인 그림(예: `morningSubwayCar`, `nightClearCar`)을 그리면 저절로 나오고, 다른 이름이면 `scenes.ts`에 `variant: 'car'` 줄을 더하면 된다. 캡처(`-drive`)로 확인만. 갈림길 카드의 작은 차 그림(`ForkCard.tsx`의 `Car`)은 임시라 디자인 일꾼 그림이 오면 바꾼다.
    - 앱 아이콘: 디자인 일꾼이 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`를 바꾸면 끝(임시 아이콘 만든 도구 `src/tools/app-icons.ts`).
-   - 알림 문구: 글을 데이터 파일로 빼 두면 메인 세션이 말투를 다듬는다(`src/ui/notify.ts`의 임시 글 "[투스증권] 보유한 OO 소문: 제목").
+   - 알림 문구: `src/data/notices.ts`로 빼 두었다. 메인 세션이 말투를 다듬으면 코드는 고칠 것이 없다(시험은 글이 바뀌어도 깨지지 않게 해 둠).
 3. **배포 (사용자가 하자고 할 때)**: Cloudflare Pages(사용자 결정). 사용자가 `! npx wrangler@4.156.0 login` 한 번 → `npm run build` → `npx wrangler@4.156.0 pages project create stuck-again-today --production-branch main`(처음 한 번) → `npx wrangler@4.156.0 pages deploy dist --project-name stuck-again-today`. 배포 전에 `src/ui/game.ts`의 `TEST_TOOLS`(시험 버튼)를 끌지 메인 세션이 사용자에게 확인한다. 지표는 PostHog 열쇠 `VITE_POSTHOG_KEY`(사용자가 가입 후 줌, Cloudflare 환경 변수나 `.env.local`).
 4. **플레이 주소 갱신 (일이 끝날 때마다)**: https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E . `npm run build` 후 `dist/assets`를 scratchpad 폴더에 복사하고, 한 장짜리 html(제목 `오늘도 물렸다`, Gaegu·Noto Sans KR 구글 글꼴 링크, `./assets/index-*.css`, `<div id="root">`, `./assets/index-*.js` 모듈)을 써서 Artifact로 올린다. 새 세션이면 `url`에 위 주소를 넘기고(먼저 `action: read`), `files`로 assets를 함께, 옛 index 파일은 `null`로 지운다.
-5. **확인 방법**: `npm run build` 후 `npx vite preview --port 4180`, 크롬 헤드리스 캡처(창 500×900, `--virtual-time-budget=6000`). 주소 끝 시험 꼬리표는 `src/ui/game.ts` 머리말(예: `#1410-d1-hold-open-s0`, `#0805-d1-rich-still` 갈림길, `#2130-d1-moved` 투룸, `#1100-d1-tools-still` 시험 도구, `-still`은 연출 없이). 연출(CSS 움직임)은 헤드리스가 첫 장에서 멈춰 찍으니 `-still`을 붙인다.
+5. **확인 방법**: `npm run build` 후 `npx vite preview --port 4180`(다른 일꾼이 쓰고 있으면 4181 등으로 넘어가니 출력의 주소를 본다), 크롬 헤드리스 캡처(창 500×900, `--virtual-time-budget=6000`). 주소 끝 시험 꼬리표는 `src/ui/game.ts` 머리말(예: `#1410-d1-hold-open-s0`, `#0805-d1-rich-still` 첫 갈림길, `#0805-d1-car-still` 차 갈림길, `#2130-d1-moved` 투룸, `#0745-drive-still` 차를 산 출근길, `#2030-notify-still` 알림 묻기, `#1100-d1-tools-still` 시험 도구, `-still`은 연출 없이). 연출(CSS 움직임)은 헤드리스가 첫 장에서 멈춰 찍으니 `-still`을 붙인다.
 
 ## 엔진 (2026-11-13, 브랜치 `engine`, 작업 폴더 `../stuck-again-today-engine`)
 
@@ -92,8 +92,11 @@
 
 - **V2-1 자산 단계와 첫 갈림길 (엔진·화면 끝)**: 아침(생활비·월급 뒤)에 총자산이 `milestones.ts`의 켠 단계(`on`)를 처음 넘었으면 갈림길이 뜬다(`player.ts`의 `forkStep`, 계좌의 `forks`). 고를 때까지 카드가 닫히지 않는다(폰이 열려 있어도). "예"면 한 번 나가는 돈(`fork` 장부), 달마다 월세·하루 생활비가 바뀌고(`livingCosts`), 장면 판이 바뀐다(`sceneVariants`: 집 `home`, 출퇴근 `commute`). "아직"이면 `askAgainDays`일 뒤 아침에 다시 묻는다(그날 자산이 단계 아래면 넘었을 때). 자산이 줄어도 고른 것은 그대로. 꿈이었다면 모두 처음으로. 내 정보 머리에 "단계 · 천만 원". 장면 목록 `scenes.ts`에 `variant: 'tworoom'`을 단 줄이 있으면 투룸을 고른 사람에게 그 장면이 먼저 나온다(같은 구체성이면 목록에서 먼저 나온 것). 카드 모양은 생활 카드를 빌린 임시(`ForkCard.tsx`). 화면 확인 `-rich`(천만 원 더, 예: `#0805-d1-rich-still`). 시험 `src/engine/forks.test.ts`.
 - **V2-2 홈 화면 설치 (2026-11-14 끝)**: `public/manifest.webmanifest`(이름, 세로, 어두운 바탕), `public/sw.js`(받은 게임 파일을 기억: 네트워크 먼저, 안 되면 기억한 것), 아이콘 `public/icon-192.png`·`icon-512.png`·`apple-touch-icon.png`(임시: 노란 판에 간판 글자 "물", `npx tsx src/tools/app-icons.ts`로 만듦). 배포판에서만 서비스 워커를 켠다(claude.ai 플레이 주소에서는 설치되지 않는다. 배포 주소에서 폰 브라우저의 "홈 화면에 추가"). 알림은 서버가 필요해 V3 권함(기획자에게 적음).
-- **V2-2 켜 둔 동안의 알림 (2026-11-14 끝)**: `src/ui/notify.ts`. 처음 20:00 결산을 닫은 뒤 한 번 "알림 받을까요?"(`NotifyAsk.tsx`, 받으면 브라우저 허락을 묻는다), 내 정보에 켜짐/꺼짐. 창이 숨겨져 있을 때만: 보유 종목 소문·공식 발표(하루 2), 보유 종목 ±10%·상·하한가(종목마다 하루 한 번), 20:00 결산(하루 1), 월급날(달 1), 하루 합쳐 4. 현실 23:00~07:00에는 모았다가 아침에 "밤사이 소식 N개" 하나. 글은 임시("[투스증권] 보유한 OO 소문: 제목")라 기획자가 글 목록을 주면 바꾼다. claude.ai 플레이 주소에서는 브라우저가 알림을 막아 배포 주소에서만 된다. 화면 확인 `-notify`.
+- **V2-2 켜 둔 동안의 알림 (2026-11-14 끝)**: `src/ui/notify.ts`. 처음 20:00 결산을 닫은 뒤 한 번 "알림 받을까요?"(`NotifyAsk.tsx`, 받으면 브라우저 허락을 묻는다), 내 정보에 켜짐/꺼짐. 창이 숨겨져 있을 때만: 보유 종목 소문·공식 발표(하루 2), 보유 종목 ±10%·상·하한가(종목마다 하루 한 번), 20:00 결산(하루 1), 월급날(달 1), 하루 합쳐 4. 현실 23:00~07:00에는 모았다가 아침에 "밤사이 소식 N개" 하나. 글은 `src/data/notices.ts`(메인 세션이 다듬는다). claude.ai 플레이 주소에서는 브라우저가 알림을 막아 배포 주소에서만 된다. 화면 확인 `-notify`.
 - **V2-3 사건 도감 기록 (2026-11-14, 기록 끝·화면은 디자이너 시안을 기다림)**: `src/ui/dex.ts`. 소식이 모달로 떴거나 뉴스 탭·종목 화면에서 열면 그 사건 칸이 열리고(처음 본 날, 종목, 그때 들고 있었나), 결말(다음 단계가 없는 단계)을 보면 도장(`endings`). 진행 `dexProgress`(108 중 몇, 층별), 결말 `dexEndings`. 저장의 `dex`. 사건 짧은 이름은 기획자가 `events.ts`에 채우면 화면에서 쓴다.
 - **V2-4 특별 장면의 때 (2026-11-14 끝, 그림은 디자이너)**: `src/ui/moments.ts`. 상한가 날(보유 종목이 상한가이고 평가 금액의 10% 이상) > 크게 물린 날(-7%) > 대박 날(+7%) > 월급날. 실제로 나오면 그날부터 7거래일 쉰다(그날은 계속). 장면 목록 `scenes.ts`의 `moment` 칸과 견준다(그림이 없으면 평소 장면, 쉬는 날도 안 셈).
 - **투룸·갈림길 카드·자산 단계 (2026-11-14, 디자이너 시안 `milestone.src.html`)**: 투룸을 고르면 집 장면은 이름 뒤에 `Two`를 붙인 판(`homeNightTwo`, `wakeMorningTwo`, 취침·기상 연출 포함. 그림이 없는 장면은 그대로). 갈림길 카드는 시안대로(노란 윗줄, 집 그림, 이사비·월세 줄, 세로 버튼, 고른 뒤 "나간 돈·다음 달부터 월세" 또는 "다시 물어보는 날"). "이사한다"를 고르면 0.9초 동안 여덟 단계로 어두워졌다 밝아지며 장면이 바뀐다. 내 정보 맨 위에 자산 단계(내 자산, 다음 단계까지 16칸 막대, 단계 목록: 지난 단계는 고른 것과 날짜, 다음 단계는 "넘으면 무슨 일이 생긴다"(꺼진 갈림길은 "아직 모른다"), 그다음 ?). 겨울 장면(눈·겨울)은 디자이너가 `scenes.ts`에 이어 둔 대로 나온다(장면 이름이 실제로 있는지는 `scenes.test.ts`가 본다). 화면 확인 `-moved`(첫날 투룸으로 이사한 계좌).
-- **다음 엔진 일**: V2 ⑥ 두 번째 갈림길(차, 디자이너의 차 안 출퇴근 장면이 오면 `milestones.ts`의 `on`만 켜기, 기획자 파일), 도감 화면(디자이너 시안 뒤), 날씨·계절 덧입히기는 장면 목록에 조건만. 예전 메모: V1에서 내 몫은
+- **두 번째 갈림길 "차를 살까?" 켬 (2026-11-14, 개발 일꾼)**: `milestones.ts`의 `buy-car`를 `on: true`. 오천만 원을 처음 넘은 날 아침에 카드가 뜬다(천만 원과 한꺼번에 넘으면 투룸부터 하나씩). "차를 산다"면 2,000만 원이 나가고 하루 생활비 +5,000원, 출퇴근 판이 `car`. 그림은 이름 뒤에 `Car`를 붙인 판이 있을 때만(`App.tsx`의 `variantScene`, 집의 `Two`와 같은 방식), 없으면 지금 지하철·퇴근길 장면 그대로. 갈림길 카드에는 작은 차 그림(임시, 코드로 32×32). 화면 확인 `-car`(투룸은 "아직"으로 고르고 오천만 원 더), `-drive`(첫날 차를 산 계좌). 시험 `forks.test.ts`.
+- **알림 글을 데이터로 (2026-11-14, 개발 일꾼)**: `src/data/notices.ts`(알림 제목·앞말 "[투스증권] "·소식·등락·상한가·하한가·결산·월급날·밤사이, "알림 받을까요?" 카드 글). `{stock}` 같은 자리는 `fillNotice`가 채운다. 글은 예전 그대로 옮겼다.
+- **사건 도감 짧은 이름 칸 (2026-11-14, 개발 일꾼)**: `events.ts`의 `EventTemplate`에 선택 칸 `name`. 화면은 `dex.ts`의 `dexName(id)`을 쓰면 된다(없으면 첫 단계 제목, `{stock}`·`{person}` 자리는 ○○).
+- **다음 엔진 일**: 도감 화면(디자인 시안 뒤), 차 안 출퇴근·특별 장면 그림이 오면 캡처로 확인, 날씨·계절 덧입히기는 장면 목록에 조건만(디자인 일꾼).

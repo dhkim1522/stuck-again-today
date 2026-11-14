@@ -31,6 +31,14 @@ interface Save {
   seen?: string[];
   /** 마지막으로 화면을 본 때와 그때 총자산 (돌아왔을 때 요약) */
   lastSeen?: { at: GameTime; total: number };
+  /** 처음 안내(src/data/guide.ts): 본 안내, 폰을 연 횟수, 폰 모드를 써 봤나 */
+  guide?: GuideState;
+}
+
+export interface GuideState {
+  seen: string[];
+  opens: number;
+  usedFull: boolean;
 }
 
 export interface Game {
@@ -40,6 +48,9 @@ export interface Game {
   clock: Clock;
   seen: string[];
   lastSeen?: { at: GameTime; total: number };
+  guide: GuideState;
+  /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
+  guidePending: string[];
 }
 
 export const world: GameWorld = new World({ seed: TIME.worldSeed, events: createEventSource() });
@@ -106,7 +117,7 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -145,14 +156,14 @@ function devGame(): Game {
 
 export function start(name: string): Game {
   const account = newAccount(world, today());
-  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [] };
+  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide(), guidePending: [] };
   save(g);
   return g;
 }
 
 export function save(g: Game): void {
   if (devMode) return;
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen };
+  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide };
   keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
@@ -164,6 +175,23 @@ export function save(g: Game): void {
 /** 지금 화면을 보고 있다 (돌아왔을 때 요약의 기준). save는 부르는 쪽이 가끔 */
 export function touch(g: Game, t: GameTime): void {
   g.lastSeen = { at: t, total: portfolio(g.account, world, t).total };
+}
+
+function newGuide(): GuideState {
+  return { seen: [], opens: 0, usedFull: false };
+}
+
+/** 처음 안내를 띄울 차례에 넣는다 (이미 봤거나 기다리는 중이면 그대로). 꿈이었다 뒤에도 다시 보이지 않는다 */
+export function fireGuide(g: Game, id: string): void {
+  if (g.guide.seen.includes(id) || g.guidePending.includes(id)) return;
+  g.guidePending.push(id);
+}
+
+/** 안내를 보여 줬다 */
+export function seeGuide(g: Game, id: string): void {
+  g.guidePending = g.guidePending.filter((x) => x !== id);
+  if (!g.guide.seen.includes(id)) g.guide.seen.push(id);
+  save(g);
 }
 
 /** 소식을 열어 봤다 (최근 300개만 기억) */

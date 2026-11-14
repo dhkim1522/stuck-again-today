@@ -13,6 +13,9 @@ import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
+import { checkGuides, nextGuide } from './guide.ts';
+import { GuideNote } from './GuideNote.tsx';
+import { START_NOTE, type GuideLine } from '../data/guide.ts';
 import { loadFull, saveFull } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
@@ -22,7 +25,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devFlags, goToSleep, load, markSeen, now, save, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
+import { devFlags, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -164,7 +167,7 @@ function StartView({ onStart }: { onStart: (name: string) => void }) {
         <form className="panel px-top" onSubmit={submit}>
           <span className="t11">이름이 뭐예요?</span>
           <input className="name" type="text" maxLength={6} placeholder="여섯 글자까지" autoComplete="off" aria-label="이름" value={name} onChange={(e) => setName(e.target.value)} />
-          <span className="t9 sub">첫날 아침. 통장에는 500만 원이 있고, 월급날은 25일이에요.</span>
+          <span className="t9 sub">{START_NOTE}</span>
           <button type="submit" className="go px6 t11b" disabled={!name.trim()}>
             출근하기
           </button>
@@ -281,6 +284,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [full, setFullState] = useState(() => devFlags.includes('full') || loadFull());
   const [open, setOpenState] = useState(() => devFlags.includes('open') || full);
   const setFull = (v: boolean) => {
+    if (v) game.guide.usedFull = true;
     setFullState(v);
     if (v) setOpenState(true);
     saveFull(v);
@@ -303,6 +307,21 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [card, setCard] = useState<CardShown | null>(null);
   const [settle, setSettle] = useState<DayRecord | null>(null);
   const alerted = useRef(new Set<string>());
+  const [guideLine, setGuideLine] = useState<GuideLine | null>(null);
+  useEffect(() => {
+    checkGuides(game, t, { open, anim: !!anim });
+  });
+  // 폰을 연 횟수 (세 번째에 폰 모드 안내)
+  useEffect(() => {
+    if (!open) return;
+    game.guide.opens += 1;
+    save(game);
+  }, [open, game]);
+  useEffect(() => {
+    if (!guideLine) return;
+    const id = setTimeout(() => setGuideLine(null), 7000);
+    return () => clearTimeout(id);
+  }, [guideLine]);
   const watched = useRef(t);
   useEffect(() => {
     const p = watched.current;
@@ -315,12 +334,22 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
     if (anim || away || shown || alert || card || settle) return;
+    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩
+    if (!guideLine) {
+      const gl = nextGuide(game);
+      if (gl) {
+        seeGuide(game, gl.id);
+        setGuideLine(gl);
+        return;
+      }
+    }
     const c = nextCard(game, t);
     if (c && (!open || !alerted.current.has(c.key))) {
       const openCard = () => {
         markSeen(game, `card:${c.key}`);
         setAlert(null);
         setCard(c);
+        fireGuide(game, 'first-life');
       };
       play('life');
       if (open) {
@@ -333,6 +362,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       const [e, ...rest] = queue;
       setQueue(rest);
       play(entranceOf(e!) === 'official' ? 'official' : 'rumor');
+      if (e!.item.tag === '소문') fireGuide(game, 'first-rumor');
+      if (e!.item.tag === '공식 발표') fireGuide(game, 'first-official');
       if (open) setAlert({ tag: e!.item.tag, title: e!.item.title, open: () => openNews(e!) });
       else {
         markSeen(game, e!.item.id);
@@ -559,6 +590,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           away={away}
           onDone={() => {
             setAway(null);
+            fireGuide(game, 'first-back');
             touch(game, t);
             save(game);
           }}
@@ -567,6 +599,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
       {alert && <TopAlert item={alert} />}
+      {guideLine && !alert && <GuideNote line={guideLine} onClose={() => setGuideLine(null)} />}
       {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
       {settle && (
         <SettleModal
@@ -576,6 +609,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           onClose={() => {
             markSeen(game, `settle:${settle.day}`);
             track('settle');
+            fireGuide(game, 'first-close');
             setSettle(null);
           }}
         />

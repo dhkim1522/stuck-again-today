@@ -343,3 +343,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .bar .nm > .t11b { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .bar .nm > .t9 { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; }
 .bar .ic { flex: none; }
+
+/* 처음 안내 한 줄 (임시 모양, 디자이너 시안을 기다림) */
+.guide { position: absolute; left: 16px; right: 16px; top: 16px; min-height: 64px; background: #2e6b58; color: var(--ink); display: flex; align-items: center; gap: 10px; padding: 8px 12px 10px; text-align: left; z-index: 4; box-sizing: border-box; animation: drop 250ms steps(5) both; }
+.guide .tag { background: var(--sun); color: #151228; }
+.guide .tx { flex: 1; min-width: 0; word-break: keep-all; }
+@media (prefers-reduced-motion: reduce) { .guide { animation: none; } }

@@ -7,7 +7,7 @@ import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT } from '../engine/player.ts';
 import { CHECK, Icon, Logo } from './art.tsx';
 import { won } from './format.ts';
-import { devFlags, save, world, type Game } from './game.ts';
+import { devFlags, fireGuide, save, world, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
@@ -243,6 +243,7 @@ export function StockDetail({
         <DoneView
           done={done}
           onOk={() => {
+            if (done.side === 'buy') fireGuide(game, 'first-buy');
             setDone(null);
             setOrder(null);
           }}

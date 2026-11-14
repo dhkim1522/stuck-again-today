@@ -4,6 +4,7 @@ import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
 import { GUIDE } from './guide.ts';
+import { MILESTONES } from './milestones.ts';
 import { PEOPLE } from './people.ts';
 import { STOCKS } from './stocks.ts';
 
@@ -112,5 +113,12 @@ describe('처음 안내', () => {
   it('이름표가 겹치지 않고, 한 줄은 폭 44 이하', () => {
     expect(new Set(GUIDE.map((g) => g.id)).size).toBe(GUIDE.length);
     for (const g of GUIDE) expect(width(g.text), g.id).toBeLessThanOrEqual(44);
+  });
+});
+
+describe('자산 단계와 갈림길', () => {
+  it('이름표가 겹치지 않고, 금액이 커지는 순서다', () => {
+    expect(new Set(MILESTONES.map((m) => m.id)).size).toBe(MILESTONES.length);
+    for (let i = 1; i < MILESTONES.length; i++) expect(MILESTONES[i]!.at).toBeGreaterThan(MILESTONES[i - 1]!.at);
   });
 });

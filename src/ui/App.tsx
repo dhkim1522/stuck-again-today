@@ -7,9 +7,13 @@ import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { conditionsFor, portfolio } from '../engine/player.ts';
+import { cardText, conditionsFor, portfolio, type CardShown, type DayRecord } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
-import { EventModal, entranceOf, NewsAlert, type Entrance } from './EventModal.tsx';
+import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
+import { LifeCardModal } from './LifeCard.tsx';
+import { nextCard, settleSeen, unseenSettle } from './popups.ts';
+import { SettleModal } from './Settle.tsx';
+import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
@@ -233,7 +237,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   const [, redraw] = useState(0);
   const [open, setOpen] = useState(() => devFlags.includes('open'));
-  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : 'stock'));
+  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') ? 'me' : 'stock'));
   const [view, setView] = useState<PhoneView>(() => {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
@@ -243,7 +247,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
   const [queue, setQueue] = useState<NewsEntry[]>([]);
   const [shown, setShown] = useState<{ entry: NewsEntry; entrance: Entrance } | null>(() => devEvent(t));
-  const [alert, setAlert] = useState<NewsEntry | null>(() => (devFlags.includes('alert') ? (recentNews(t, 1)[0]?.items[0] ?? null) : null));
+  const [alert, setAlert] = useState<TopAlertItem | null>(null);
+  const [card, setCard] = useState<CardShown | null>(null);
+  const [settle, setSettle] = useState<DayRecord | null>(null);
+  const alerted = useRef(new Set<string>());
   const watched = useRef(t);
   useEffect(() => {
     const p = watched.current;
@@ -253,17 +260,40 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     const fresh = newsBetween(p, t);
     if (fresh.length) setQueue((q) => [...q, ...fresh]);
   }, [t]);
+  // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (shown || alert || anim || !queue.length) return;
-    const [e, ...rest] = queue;
-    setQueue(rest);
-    play(entranceOf(e!) === 'official' ? 'official' : 'rumor');
-    if (open) setAlert(e!);
-    else {
-      markSeen(game, e!.item.id);
-      setShown({ entry: e!, entrance: entranceOf(e!) });
+    if (anim || shown || alert || card || settle) return;
+    const c = nextCard(game, t);
+    if (c && (!open || !alerted.current.has(c.key))) {
+      const openCard = () => {
+        markSeen(game, `card:${c.key}`);
+        setAlert(null);
+        setCard(c);
+      };
+      play('life');
+      if (open) {
+        alerted.current.add(c.key); // 알림을 놓치면 폰을 닫을 때 모달로 뜬다
+        setAlert({ tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
+      } else openCard();
+      return;
     }
-  }, [queue, shown, alert, anim, open, game]);
+    if (queue.length) {
+      const [e, ...rest] = queue;
+      setQueue(rest);
+      play(entranceOf(e!) === 'official' ? 'official' : 'rumor');
+      if (open) setAlert({ tag: e!.item.tag, title: e!.item.title, open: () => openNews(e!) });
+      else {
+        markSeen(game, e!.item.id);
+        setShown({ entry: e!, entrance: entranceOf(e!) });
+      }
+      return;
+    }
+    const rec = unseenSettle(game, t);
+    if (rec && t.minute >= TIME.afterClose) {
+      play('settle');
+      setSettle(rec);
+    }
+  });
   useEffect(() => {
     if (!alert || devFlags.includes('alert')) return;
     const id = setTimeout(() => setAlert(null), 6000);
@@ -322,7 +352,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const rule = pickScene(cond);
   const sceneName = rule?.scene ?? 'homeNight';
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && cond.place === 'home' && t.minute >= TIME.afterClose;
+  const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
   const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim });
@@ -450,7 +480,19 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
-      {alert && <NewsAlert entry={alert} onOpen={() => openNews(alert)} />}
+      {alert && <TopAlert item={alert} />}
+      {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
+      {settle && (
+        <SettleModal
+          game={game}
+          t={t}
+          rec={settle}
+          onClose={() => {
+            markSeen(game, `settle:${settle.day}`);
+            setSettle(null);
+          }}
+        />
+      )}
       {shown && (
         <EventModal
           game={game}

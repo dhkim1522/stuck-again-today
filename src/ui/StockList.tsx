@@ -8,7 +8,7 @@ import { portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
 import { pct, tone, won } from './format.ts';
 import { world, type Game } from './game.ts';
-import { LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
+import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
 
 type Filter = 'hold' | 'watch' | 'all';
 
@@ -94,8 +94,7 @@ export function StockList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen
   const stick = useRef<HTMLDivElement>(null);
 
   const p = portfolio(a, world, t);
-  const pnl = p.total - a.base - a.flow;
-  const rate = a.base > 0 ? pnl / a.base : 0;
+  const { pnl, rate } = todayPnl(a, t);
   const all = movers(t);
   const holds = p.holdings.sort((x, y) => y.value - x.value);
   const heldQty = new Map(holds.map((h) => [h.stock, h.qty]));

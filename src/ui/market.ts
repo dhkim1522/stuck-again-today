@@ -8,6 +8,7 @@ import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
+import { portfolio, type Account } from '../engine/player.ts';
 import { world } from './game.ts';
 
 export const STOCK_BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
@@ -156,4 +157,13 @@ export function closedText(t: GameTime): string {
   const next = world.calendar.epochDayOf(t.day + 1);
   const when = next - today === 1 ? '내일' : `${WEEKDAY_NAMES[weekday(next)]}요일`;
   return `장 마감 · ${when} 08:00에 열려요`;
+}
+
+/** 오늘 손익 (원, 손익률). 20시 결산 뒤에는 결산의 값 (엔진은 결산 때 다음 날 기준을 새로 잡는다) */
+export function todayPnl(a: Account, t: GameTime): { pnl: number; rate: number } {
+  const rec = a.days.find((d) => d.day === t.day);
+  if (rec) return { pnl: rec.pnl, rate: rec.pnlRate };
+  const total = portfolio(a, world, t).total;
+  const pnl = total - a.base - a.flow;
+  return { pnl, rate: a.base > 0 ? pnl / a.base : 0 };
 }

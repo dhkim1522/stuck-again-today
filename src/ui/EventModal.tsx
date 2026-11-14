@@ -129,12 +129,19 @@ export function EventModal({
   );
 }
 
-/** 폰이 열려 있을 때: 모달 대신 위에 한 줄. 누르면 모달이 열린다 */
-export function NewsAlert({ entry, onOpen }: { entry: NewsEntry; onOpen: () => void }) {
+/** 폰이 열려 있을 때: 모달 대신 위에 한 줄. 누르면 모달이 열린다 (소식, 생활 카드) */
+export interface TopAlertItem {
+  tag: string;
+  title: string;
+  life?: boolean;
+  open: () => void;
+}
+
+export function TopAlert({ item }: { item: TopAlertItem }) {
   return (
-    <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} onClick={onOpen}>
-      <span className="tag px6 t9">{entry.item.tag}</span>
-      <span className="t9 tt">{entry.item.title}</span>
+    <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} onClick={item.open}>
+      <span className={`tag px6 t9${item.life ? ' life' : ''}`}>{item.tag}</span>
+      <span className="t9 tt">{item.title}</span>
       <span className="t9">보기</span>
     </button>
   );

@@ -1,0 +1,83 @@
+// 생활 카드 모달. 시안: docs/pixel/life.src.html
+// 큰 그림 없이 작은 도트 그림 하나와 `생활` 딱지, 제목, 설명, 돈 한 줄. 선택지가 있으면 버튼 두 개,
+// 고르면 같은 카드 안에서 결과 한 줄과 돈, `확인`으로 바뀐다. 확인만 하는 카드의 돈은 뜰 때 이미 오갔다.
+
+import { useLayoutEffect, useRef, useState } from 'react';
+import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { formatMinute, type GameTime } from '../engine/clock.ts';
+import { cardText, chooseCard, type CardShown } from '../engine/player.ts';
+import { won } from './format.ts';
+import { devFlags, save, type Game } from './game.ts';
+import { stockOf } from './market.ts';
+import { drawLifeIcon } from './pixel.ts';
+
+function Money({ label, cash }: { label: string; cash: number }) {
+  return (
+    <div className="money px6">
+      <span className="t9 sub">{label}</span>
+      <span className={`t11${cash >= 0 ? ' in' : ''}`}>
+        {cash >= 0 ? '+' : '-'}
+        {won(Math.abs(cash))}원
+      </span>
+    </div>
+  );
+}
+
+export function LifeCardModal({ game, t, shown, onClose }: { game: Game; t: GameTime; shown: CardShown; onClose: () => void }) {
+  const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
+  const { title, text } = cardText(shown, (id) => stockOf(id).name);
+  // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
+  const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
+  const pic = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => drawLifeIcon(pic.current!.getContext('2d')!, card.pic), [card.pic]);
+
+  const choose = (i: 0 | 1) => {
+    chooseCard(game.account, shown.key, i, t);
+    save(game);
+    setPicked(i);
+  };
+  const ch = picked != null ? card.choices?.[picked] : undefined;
+  const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
+
+  return (
+    <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
+      <div className="scrim" />
+      <div className="modal card-modal px10" role="dialog" aria-label={`생활: ${title}`}>
+        <div className="top">
+          <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
+          <div className="meta col">
+            <span className="tag life px6 t9">생활</span>
+            <span className="t9 sub">
+              {shown.day === t.day ? '오늘' : '그날'} {formatMinute(shown.minute)}
+            </span>
+          </div>
+        </div>
+        <h1 className="t14 title">{title}</h1>
+        <p className={`t9 txt${ch ? ' swap' : ''}`} key={ch ? 'after' : 'text'}>
+          {ch ? fill(ch.after) : text}
+        </p>
+        {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
+        {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
+        {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (
+          <div className="money px6">
+            <span className="t9 sub">관심 종목에 담음</span>
+            <span className="t11">{stockOf(shown.stock).name}</span>
+          </div>
+        )}
+        <div className="btns">
+          {card.choices && picked == null ? (
+            card.choices.map((c, i) => (
+              <button key={c.label} type="button" className="btn px6 t11" onClick={() => choose(i as 0 | 1)}>
+                {c.label}
+              </button>
+            ))
+          ) : (
+            <button type="button" className="btn main px6 t11b" onClick={onClose}>
+              확인
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -17,7 +17,7 @@ interface PxGlobal {
 
 const files = import.meta.glob('../../docs/pixel/*.js', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const file = (name: string) => files[`../../docs/pixel/${name}`]!;
-const order = ['engine.js', 'glyphs.js', 'kit.js', ...Object.keys(files).map((k) => k.split('/').pop()!).filter((n) => n.startsWith('scene-')).sort()];
+const order = ['engine.js', 'glyphs.js', 'kit.js', 'life-icons.js', ...Object.keys(files).map((k) => k.split('/').pop()!).filter((n) => n.startsWith('scene-')).sort()];
 for (const name of order) {
   const s = document.createElement('script');
   s.text = file(name) + `\n//# sourceURL=pixel/${name}`;
@@ -41,4 +41,15 @@ export function canWrite(text: string, font: 'b' | 's' = 's'): boolean {
 /** 장면 속 작은 글자로 쓴 글의 너비 (칸) */
 export function textWidth(text: string, font: 'b' | 's' = 's'): number {
   return (globalThis as unknown as { PX: { kit: { textW(s: string, f: string): number } } }).PX.kit.textW(text, font);
+}
+
+/** 생활 카드의 작은 그림 (32×32칸, docs/pixel/life-icons.js) */
+export function drawLifeIcon(g: CanvasRenderingContext2D, name: string): void {
+  (globalThis as unknown as { drawLifeIcon(g: CanvasRenderingContext2D, n: string): void }).drawLifeIcon(g, name);
+}
+
+/** 주인공 옆모습 (docs/pixel/kit.js의 HERO, 결산의 얼굴에 쓴다) */
+export function heroSprite(): { rows: string[]; map: Record<string, string> } {
+  const k = (globalThis as unknown as { PX: { kit: { HERO: string[]; HEROMAP: Record<string, string> } } }).PX.kit;
+  return { rows: k.HERO, map: k.HEROMAP };
 }

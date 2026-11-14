@@ -3,10 +3,12 @@
 
 import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { accountSnapshot, portfolio } from '../engine/player.ts';
+import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
 import { pct, tone, won } from './format.ts';
 import { world, type Game } from './game.ts';
+import { todayPnl } from './market.ts';
+import { MeTab } from './MeTab.tsx';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
@@ -35,7 +37,7 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
   const total = portfolio(game.account, world, t).total;
-  const today = accountSnapshot(game.account, world, t).today;
+  const today = todayPnl(game.account, t).rate;
   const detail = tab === 'stock' && view.kind === 'stock';
 
   return (
@@ -65,11 +67,10 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
         <>
           {tab === 'stock' && <StockList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
-          {tab === 'me' && <div className="pane" />}
+          {tab === 'me' && <MeTab game={game} t={t} onChange={changed} />}
           <nav className="tabs" aria-label="폰 메뉴">
             {TABS.map((b) => (
-              // 내 정보는 다음 단계에서 붙인다
-              <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} disabled={b.id === 'me'} onClick={() => setTab(b.id)}>
+              <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>
                 <Icon name={b.icon} on={tab === b.id} />
                 {b.name}
                 {b.id === 'news' && tab !== 'news' && hasUnseen(game, t) && <i className="dot" aria-label="새 소식" />}

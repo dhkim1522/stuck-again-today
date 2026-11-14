@@ -1,0 +1,249 @@
+// 내 정보 탭: 총자산, 이번 달 살림(월급·월세·생활비·생활 카드), 지난 결산, 꿈이었다. 시안: docs/pixel/phone.src.html
+// 돈이 들고 나는 것은 등락 색을 쓰지 않는다(들어오는 돈은 --sun에 +, 나가는 돈은 본문 색에 -). 빨강·파랑은 투자 결과에만.
+
+import { useState } from 'react';
+import { MONEY } from '../data/money.ts';
+import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
+import type { GameTime } from '../engine/clock.ts';
+import { dreamReset, portfolio, type Account } from '../engine/player.ts';
+import { dateLabel, tone, won } from './format.ts';
+import { devFlags, save, world, type Game } from './game.ts';
+import './me.css';
+
+/** 214000 → '+214,000원', -64200 → '-64,200원' (부호는 금액 쪽에만) */
+export function signedWon(n: number): string {
+  const r = Math.round(n);
+  return `${r > 0 ? '+' : r < 0 ? '-' : ''}${won(Math.abs(r))}원`;
+}
+
+/** 0.043 → '4.3%' (부호 없이. 금액 옆 괄호 안에 쓴다) */
+export function plainPct(rate: number): string {
+  return `${(Math.abs(Math.round(rate * 1000)) / 10).toFixed(1)}%`;
+}
+
+/** 그달의 n일. 쉬는 날이면 앞당기거나(earlier) 미룬다(later). conditions.ts의 월급날·월세 내는 날과 같은 규칙 */
+function monthDay(calendar: Calendar, month: string, day: number, shift: 'earlier' | 'later'): number {
+  let ed = dateToEpochDay(`${month}-${String(day).padStart(2, '0')}`);
+  while (!calendar.isTradingEpochDay(ed)) ed += shift === 'earlier' ? -1 : 1;
+  return ed;
+}
+
+/** '2026-11' → '2026-12' */
+function nextMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+export interface MonthBudget {
+  /** 'YYYY-MM' */
+  month: string;
+  salary: {
+    /** 이번 달 받은 월급 (원). 아직이면 0 */
+    amount: number;
+    received: boolean;
+    /** 이번 달 월급날이 이미 지났는데 받지 않았다 (월급날 뒤에 시작) */
+    nextMonth: boolean;
+    /** 다음 월급날까지 남은 날 (받았으면 다음 달 월급날까지) */
+    daysLeft: number;
+  };
+  rent: {
+    /** 이번 달 낸 월세 (음수). 아직이면 0 */
+    amount: number;
+    paid: boolean;
+    /** 이번 달 월세 내는 날이 지난 뒤에 시작해서 다음 달부터 낸다 */
+    nextMonth: boolean;
+  };
+  living: {
+    /** 이번 달 생활비 합 (음수) */
+    amount: number;
+    /** 이번 달 생활비를 낸 날 수 (주말에 몰아 낸 것도 날짜별로 센다) */
+    days: number;
+  };
+  card: {
+    /** 이번 달 생활 카드로 들고 난 돈의 합 */
+    amount: number;
+    count: number;
+  };
+}
+
+/** 지금 게임 날짜가 속한 달의 살림: 장부(ledger)에서 그달의 월급·월세·생활비·생활 카드를 모은다 */
+export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthBudget {
+  const today = calendar.epochDayOf(t.day);
+  const month = epochDayToDate(today).slice(0, 7);
+  const inMonth = (ed: number) => epochDayToDate(ed).slice(0, 7) === month;
+  const b: MonthBudget = {
+    month,
+    salary: { amount: 0, received: false, nextMonth: false, daysLeft: 0 },
+    rent: { amount: 0, paid: false, nextMonth: false },
+    living: { amount: 0, days: 0 },
+    card: { amount: 0, count: 0 },
+  };
+  for (const e of a.ledger) {
+    const ed = calendar.epochDayOf(e.day);
+    if (e.kind === 'living') {
+      // 월요일 아침에는 주말치까지 한꺼번에 나간다: 지난달 날짜에 해당하는 몫은 뺀다
+      const n = Math.max(1, Math.round(-e.amount / MONEY.livingPerDay));
+      let k = 0;
+      for (let d = ed - n + 1; d <= ed; d++) if (inMonth(d)) k++;
+      b.living.amount += (e.amount * k) / n;
+      b.living.days += k;
+      continue;
+    }
+    if (!inMonth(ed)) continue;
+    if (e.kind === 'salary') b.salary.amount += e.amount;
+    else if (e.kind === 'rent') b.rent.amount += e.amount;
+    else if (e.kind === 'card') {
+      b.card.amount += e.amount;
+      b.card.count++;
+    }
+  }
+  b.living.amount = Math.round(b.living.amount);
+
+  const payday = monthDay(calendar, month, 25, 'earlier');
+  b.salary.received = b.salary.amount !== 0;
+  b.salary.nextMonth = !b.salary.received && today > payday;
+  const nextPayday = b.salary.received || today > payday ? monthDay(calendar, nextMonth(month), 25, 'earlier') : payday;
+  b.salary.daysLeft = nextPayday - today;
+
+  const rentday = monthDay(calendar, month, 1, 'later');
+  b.rent.paid = b.rent.amount !== 0;
+  b.rent.nextMonth = !b.rent.paid && today > rentday;
+  return b;
+}
+
+/** 돈 한 줄의 색: 들어오는 돈은 --sun, 나가는 돈은 본문 색 */
+const flowTone = (n: number) => (n > 0 ? 'in' : '');
+
+export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange: () => void }) {
+  const [asking, setAsking] = useState(() => devFlags.includes('dream'));
+  const a = game.account;
+  const p = portfolio(a, world, t);
+  const diff = p.total - MONEY.startCash;
+  const b = monthBudget(a, world.calendar, t);
+  const past = a.days.slice(-7).reverse();
+  const startMan = MONEY.startCash / 10_000;
+
+  const wake = () => {
+    dreamReset(a, world, t);
+    save(game);
+    setAsking(false);
+    onChange();
+  };
+
+  // 월급: 받았으면 받은 돈, 아직이면 들어올 돈을 흐리게
+  const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
+  const salaryNote = b.salary.received ? '이번 달 받음' : b.salary.nextMonth ? '다음 달부터' : '아직이에요';
+  const rentNote = b.rent.paid ? '이번 달 냄' : b.rent.nextMonth ? '다음 달부터' : '아직이에요';
+
+  return (
+    <div className="pane me">
+      <div className="ttl">
+        <span className="t14">내 정보</span>
+      </div>
+      <div className="box px6">
+        <div className="kv">
+          <span className="t9 sub">총자산</span>
+          <span className="t14 total">
+            {won(p.total)}
+            <small>원</small>
+          </span>
+        </div>
+        <div className="kv">
+          <span className="t9 sub">주식</span>
+          <span className="t11">{won(p.stocks)}원</span>
+        </div>
+        <div className="kv">
+          <span className="t9 sub">현금</span>
+          <span className="t11">{won(p.cash)}원</span>
+        </div>
+        <div className="kv">
+          <span className="t9 sub">처음보다</span>
+          <span className={`t11 ${tone(Math.round(diff))}`}>
+            {signedWon(diff)} ({plainPct(diff / MONEY.startCash)})
+          </span>
+        </div>
+      </div>
+
+      <span className="t9 sub day">이번 달 살림</span>
+      <div className="box px6">
+        <div className="kv">
+          <span className="t11">월급</span>
+          <span className={`t11 ${b.salary.received ? flowTone(b.salary.amount) : 'sub'}`}>
+            {signedWon(b.salary.received ? b.salary.amount : MONEY.salary)}
+          </span>
+        </div>
+        <div className="kv sub-kv">
+          <span className="t9 sub">{b.salary.received ? '매달 25일' : `매달 25일 · ${salaryLeft}`}</span>
+          <span className="t9 sub">{salaryNote}</span>
+        </div>
+        <div className="kv">
+          <span className="t11">월세</span>
+          <span className={`t11${b.rent.paid ? '' : ' sub'}`}>{signedWon(b.rent.paid ? b.rent.amount : -MONEY.rent)}</span>
+        </div>
+        <div className="kv sub-kv">
+          <span className="t9 sub">매달 1일</span>
+          <span className="t9 sub">{rentNote}</span>
+        </div>
+        <div className="kv">
+          <span className="t11">생활비</span>
+          <span className="t11">{signedWon(b.living.amount)}</span>
+        </div>
+        <div className="kv sub-kv">
+          <span className="t9 sub">
+            하루 {won(MONEY.livingPerDay)}원 · {b.living.days}일째
+          </span>
+          <span className="t9 sub">매일 빠져요</span>
+        </div>
+        {b.card.count > 0 && (
+          <>
+            <div className="kv">
+              <span className="t11">생활 카드</span>
+              <span className={`t11 ${flowTone(b.card.amount)}`}>{signedWon(b.card.amount)}</span>
+            </div>
+            <div className="kv sub-kv">
+              <span className="t9 sub">이번 달 {b.card.count}번</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <span className="t9 sub day">지난 결산</span>
+      <div className="box px6">
+        {past.length === 0 && <span className="t9 sub">아직 결산이 없어요. 20시에 첫 결산이 나와요</span>}
+        {past.map((d) => (
+          <div key={d.day} className="past">
+            <div className="kv">
+              <span className="t9 sub">{dateLabel(d.date)}</span>
+              <span className={`t11 ${tone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</span>
+            </div>
+            <span className="t9 line">{d.line}</span>
+          </div>
+        ))}
+      </div>
+
+      <button type="button" className="dream px6 t11" onClick={() => setAsking(true)}>
+        꿈이었다
+      </button>
+      <span className="t9 sub dream-note">내 재산만 처음으로 돌아가요</span>
+
+      {asking && (
+        <div className="confirm" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
+          <span className="t14" id="dream-ttl">
+            전부 꿈이었다면
+          </span>
+          <span className="t9 sub txt">
+            내 주식과 현금이 처음 {startMan}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.
+          </span>
+          <div className="btns">
+            <button type="button" className="btn px6 t11" onClick={() => setAsking(false)}>
+              그만두기
+            </button>
+            <button type="button" className="btn main px6 t11b" onClick={wake}>
+              꿈에서 깨기
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

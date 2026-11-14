@@ -132,6 +132,8 @@ export function series(id: string, range: Range, t: GameTime): Series {
 
 export interface StockNews {
   item: NewsItem;
+  /** 이 소식이 딸린 거래일 */
+  day: number;
   when: string;
 }
 
@@ -142,7 +144,7 @@ export function latestNews(id: string, t: GameTime): StockNews | undefined {
     if (n < 0) continue;
     const list = world.day(n).news.filter((x) => x.stock === id && (n < t.day || x.date < date || x.minute <= t.minute));
     const item = list[list.length - 1];
-    if (item) return { item, when: n === t.day && item.date === date ? formatMinute(item.minute) : '어제' };
+    if (item) return { item, day: n, when: n === t.day && item.date === date ? formatMinute(item.minute) : '어제' };
   }
   return undefined;
 }

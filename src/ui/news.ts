@@ -1,0 +1,99 @@
+// 뉴스: 지금까지 나온 소식, 지켜보는 동안 새로 나온 소식, 소식마다 함께 보여 줄 움직임 한 줄.
+
+import { SECTORS } from '../data/sectors.ts';
+import { compareTime, type GameTime } from '../engine/clock.ts';
+import type { NewsItem } from '../engine/events.ts';
+import { epochDayToDate, dateToEpochDay } from '../engine/calendar.ts';
+import { dateLabel, pct } from './format.ts';
+import { world } from './game.ts';
+import { quote, stockOf } from './market.ts';
+
+/** 소식과, 그 소식이 주가에 반영된 거래일 (주말 소식은 다음 개장일) */
+export interface NewsEntry {
+  item: NewsItem;
+  day: number;
+}
+
+/** 거래일 n에 딸린 소식 중 t 시각까지 나온 것 */
+function shownOn(n: number, t: GameTime): NewsEntry[] {
+  const date = world.calendar.dateOf(n);
+  return world
+    .day(n)
+    .news.filter((x) => n < t.day || x.date < date || x.minute <= t.minute)
+    .map((item) => ({ item, day: n }));
+}
+
+/** from 뒤로 to까지 나온 그날의 새 소식 (지켜보는 동안 뜬 것). 날이 바뀌었으면 없음 */
+export function newsBetween(from: GameTime, to: GameTime): NewsEntry[] {
+  if (from.day !== to.day || compareTime(to, from) <= 0) return [];
+  const date = world.calendar.dateOf(to.day);
+  return world
+    .day(to.day)
+    .news.filter((x) => x.date === date && x.minute > from.minute && x.minute <= to.minute)
+    .sort((a, b) => a.minute - b.minute)
+    .map((item) => ({ item, day: to.day }));
+}
+
+/** 최근 거래일 days일치 소식을 날짜별로 (새것이 위) */
+export function recentNews(t: GameTime, days = 5): { label: string; date: string; items: NewsEntry[] }[] {
+  const all: NewsEntry[] = [];
+  for (let n = t.day; n >= Math.max(0, t.day - days + 1); n--) all.push(...shownOn(n, t));
+  const today = world.calendar.dateOf(t.day);
+  // 26:00 같은 자정 넘김은 다음 날짜로 친다
+  const realDate = (e: NewsEntry) => (e.item.minute >= 1440 ? epochDayToDate(dateToEpochDay(e.item.date) + 1) : e.item.date);
+  const nowDate = t.minute >= 1440 ? epochDayToDate(dateToEpochDay(today) + 1) : today;
+  const yesterday = epochDayToDate(dateToEpochDay(nowDate) - 1);
+  const groups = new Map<string, NewsEntry[]>();
+  for (const e of all) {
+    const d = realDate(e);
+    groups.set(d, [...(groups.get(d) ?? []), e]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a < b ? 1 : -1))
+    .map(([date, items]) => ({
+      date,
+      label: date === nowDate ? '오늘' : date === yesterday ? '어제' : dateLabel(date),
+      items: items.sort((a, b) => (a.item.date === b.item.date ? b.item.minute - a.item.minute : a.item.date < b.item.date ? 1 : -1)),
+    }));
+}
+
+/** 그 거래일의 등락률 (오늘이면 지금까지) */
+function changeOn(id: string, n: number, t: GameTime): number | undefined {
+  if (n === t.day) return quote(id, t).change;
+  const s = world.day(n).stocks[id];
+  return s ? s.close / s.base - 1 : undefined;
+}
+
+function average(ids: string[], n: number, t: GameTime): number {
+  const v = ids.map((id) => changeOn(id, n, t)).filter((x): x is number => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+}
+
+/** 소식과 함께 보여 줄 움직임 한 줄: 대상 종목, 업종, 시장 전체 */
+export function newsMove(e: NewsEntry, t: GameTime): { label: string; change: number } {
+  const { item, day } = e;
+  if (item.stock) return { label: stockOf(item.stock).name, change: changeOn(item.stock, day, t) ?? 0 };
+  const listed = world.listedOn(world.calendar.dateOf(day));
+  if (item.layer === 'industry' && item.sectors[0]) {
+    const sec = item.sectors[0];
+    return { label: SECTORS.find((s) => s.id === sec)!.name, change: average(listed.filter((s) => s.sector === sec).map((s) => s.id), day, t) };
+  }
+  return { label: '시장 전체', change: average(listed.map((s) => s.id), day, t) };
+}
+
+export function moveText(m: { label: string; change: number }): string {
+  return `${m.label} ${pct(m.change)}`;
+}
+
+/** 소식의 시각 표시 ('13:20', 주말 소식은 '토 10:00') */
+export function newsWhen(e: NewsEntry): string {
+  const m = Math.floor(e.item.minute) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** 관련 업종 이름 (모달의 시각 옆) */
+export function newsSector(item: NewsItem): string {
+  if (item.stock) return SECTORS.find((s) => s.id === stockOf(item.stock!).sector)!.name;
+  if (item.layer === 'macro') return '시장 전체';
+  return item.sectors[0] ? SECTORS.find((s) => s.id === item.sectors[0])!.name : '';
+}

@@ -181,3 +181,75 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .warn { color: var(--sun); min-height: 22px; text-align: center; margin-top: 8px; }
 .over.done { align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 28px; }
 .over.done canvas { width: 72px; height: 72px; image-rendering: pixelated; margin-bottom: 8px; }
+
+/* ───────── 이벤트 모달과 등장 연출 (시안 event-in.src.html) ───────── */
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+.event-layer { position: absolute; inset: 0; z-index: 5; }
+.event-layer .scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); }
+.event-layer .flash { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; }
+.modal { position: absolute; left: 16px; right: 16px; top: 112px; background: var(--sheet); display: flex; flex-direction: column; }
+.modal.no-art { top: 200px; }
+.cut { width: 358px; height: 240px; position: relative; background: #fbf8f1; overflow: hidden; flex: none; }
+.wc { position: absolute; inset: 0; background: #fbf8f1; }
+.wc canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
+.wc .paper { mix-blend-mode: multiply; }
+.veil { position: absolute; inset: 0; background: #fbf8f1; opacity: 0; pointer-events: none; }
+.modal .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.meta { display: flex; align-items: center; gap: 10px; }
+.modal .tag { padding: 3px 10px 5px; }
+.tag.official { background: var(--ink); }
+.modal .title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; word-break: keep-all; }
+.modal .txt { margin: 0; line-height: 28px; word-break: keep-all; }
+.rel { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+.rel .nm { flex: 1; display: flex; flex-direction: column; }
+.btns { display: flex; gap: 8px; }
+.btn { flex: 1; height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); }
+.btn.main { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.btn:active { box-shadow: none; padding-bottom: 0; }
+
+/* 모든 움직임은 도트 애니메이션처럼 몇 단계로 끊는다 */
+.event-layer.rumor .scrim, .event-layer.quiet .scrim { animation: fade 500ms steps(5) both; }
+.event-layer.rumor .modal, .event-layer.quiet .modal { animation: rise 500ms steps(6) both; }
+.event-layer.rumor .wc { animation: soak 1900ms steps(14) 200ms both; }
+.event-layer.rumor .veil { animation: veil 1900ms steps(14) 200ms both; }
+.event-layer.rumor .tag { animation: blink 900ms steps(1) 500ms both; }
+.event-layer.rumor .title { animation: fade 400ms steps(4) 600ms both; }
+.event-layer.rumor .txt, .event-layer.rumor .rel, .event-layer.rumor .btns { animation: fade 400ms steps(4) 1000ms both; }
+.event-layer.official .flash { animation: flash 280ms steps(4) both; }
+.event-layer.official .modal { animation: slam 200ms steps(3) both, shake 420ms steps(1) 200ms both; }
+#stage:has(.event-layer.official) #scene { animation: shakebg 420ms steps(1) 200ms both; }
+.event-layer.official .tag { animation: stamp 240ms steps(3) 160ms both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes soak { from { filter: blur(9px) saturate(0.35); } 60% { filter: blur(3px) saturate(0.8); } to { filter: blur(0) saturate(1); } }
+@keyframes veil { from { opacity: 0.8; } 60% { opacity: 0.25; } to { opacity: 0; } }
+@keyframes blink { 0%, 40%, 80% { opacity: 1; } 20%, 60% { opacity: 0.25; } 100% { opacity: 1; } }
+@keyframes flash { from { opacity: 0.75; } to { opacity: 0; } }
+@keyframes slam { from { transform: scale(1.12); } to { transform: none; } }
+@keyframes shake { 0% { transform: translate(-8px, 4px); } 14% { transform: translate(7px, -4px); } 28% { transform: translate(-6px, 2px); } 42% { transform: translate(4px, -2px); } 57% { transform: translate(-2px, 2px); } 71% { transform: translate(2px, 0); } 85%, 100% { transform: none; } }
+@keyframes shakebg { 0% { transform: scale(1.04) translate(6px, -4px); } 14% { transform: scale(1.04) translate(-6px, 4px); } 28% { transform: scale(1.04) translate(4px, -2px); } 42% { transform: scale(1.04) translate(-4px, 2px); } 57% { transform: scale(1.04) translate(2px, -2px); } 71% { transform: scale(1.02); } 85%, 100% { transform: none; } }
+@keyframes stamp { from { transform: scale(1.8); opacity: 0; } 34% { opacity: 1; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .event-layer *, #stage #scene { animation: none !important; } }
+
+/* 폰이 열려 있을 때 뜨는 알림 한 줄 */
+.alert { position: absolute; left: 16px; right: 16px; top: 16px; height: 64px; background: var(--ink); color: #151228; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 250ms steps(5) both; }
+.alert .tag { background: #151228; color: var(--sun); }
+.alert .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@keyframes drop { from { transform: translateY(-90px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .alert { animation: none; } }
+
+/* 뉴스 탭 (시안 phone.src.html) */
+.pane { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 16px; display: flex; flex-direction: column; scrollbar-width: none; }
+.pane::-webkit-scrollbar { display: none; }
+.ttl { padding: 4px 0 10px; }
+.pane-chips { margin: 0 0 4px; }
+.day { height: 34px; display: flex; align-items: flex-end; padding-bottom: 6px; flex: none; }
+.news { flex: none; width: 100%; text-align: left; padding: 10px 12px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; position: relative; }
+.news .m { display: flex; align-items: center; gap: 8px; }
+.news .new { width: 6px; height: 6px; background: var(--up); margin-left: auto; }
+.dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
+.news .tag.off { background: var(--line); color: var(--ink); }
+/* 화면 확인용(주소에 -still): 연출 없이 다 뜬 모습 */
+.event-layer.still *, #stage:has(.event-layer.still) #scene { animation: none !important; }
+.alert.still { animation: none; }
+.news .t11 { word-break: keep-all; }

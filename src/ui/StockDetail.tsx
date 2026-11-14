@@ -9,6 +9,7 @@ import { CHECK, Icon, Logo } from './art.tsx';
 import { won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
+import type { NewsEntry } from './news.ts';
 import { play } from './sound.ts';
 
 const CW = 175;
@@ -93,7 +94,21 @@ function Chart({ data, name }: { data: Series; name: string }) {
 type Side = 'buy' | 'sell';
 type Done = { side: Side; qty: number; price: number; amount: number };
 
-export function StockDetail({ game, t, id, onBack, onChange }: { game: Game; t: GameTime; id: string; onBack: () => void; onChange: () => void }) {
+export function StockDetail({
+  game,
+  t,
+  id,
+  onBack,
+  onChange,
+  onNews,
+}: {
+  game: Game;
+  t: GameTime;
+  id: string;
+  onBack: () => void;
+  onChange: () => void;
+  onNews: (e: NewsEntry) => void;
+}) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
   const [order, setOrder] = useState<Side | null>(() => (devFlags.includes('buy') ? 'buy' : null));
@@ -182,11 +197,11 @@ export function StockDetail({ game, t, id, onBack, onChange }: { game: Game; t: 
         )}
       </div>
       {news && (
-        <div className="newsrow px6">
+        <button type="button" className="newsrow px6" onClick={() => onNews({ item: news.item, day: news.day })}>
           <span className={`tag px6 t9 ${news.item.tag === '소문' ? '' : 'off'}`}>{news.item.tag}</span>
           <span className="t9 tt">{news.item.title}</span>
           <span className="t9 sub">{news.when}</span>
-        </div>
+        </button>
       )}
       {open && (noBuy || noSell) && (
         <div className="note t9" role="status">

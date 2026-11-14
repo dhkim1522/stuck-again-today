@@ -25,6 +25,8 @@ interface Save {
   name: string;
   clock: Clock;
   account: Account;
+  /** 열어 본 소식 (뉴스 탭의 새 소식 점) */
+  seen?: string[];
 }
 
 export interface Game {
@@ -32,13 +34,15 @@ export interface Game {
   name: string;
   account: Account;
   clock: Clock;
+  seen: string[];
 }
 
 export const world: GameWorld = new World({ seed: TIME.worldSeed, events: createEventSource() });
 
 /**
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
- * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문)
+ * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
+ * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름)
  * 예: #1410-open-hold-s12
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
@@ -48,6 +52,9 @@ const frozenAt = (() => {
   return (hh < 7 ? hh + 24 : hh) * 60 + Number(devHash[2]);
 })();
 export const devFlags: string[] = devHash?.[3]?.split('-').filter(Boolean) ?? [];
+/** 화면 확인용: -x60 처럼 붙이면 세운 시각에서 60배로 흐른다 */
+const devSpeed = Number(devFlags.find((f) => /^x\d+$/.test(f))?.slice(1) ?? 0);
+const devStart = Date.now();
 export const devMode = frozenAt != null || /^#(start|sleep)/.test(location.hash);
 
 function today(): string {
@@ -61,7 +68,7 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)) };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -85,14 +92,14 @@ function devGame(): Game {
 
 export function start(name: string): Game {
   const account = newAccount(world, today());
-  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 } };
+  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [] };
   save(g);
   return g;
 }
 
 export function save(g: Game): void {
   if (devMode) return;
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account };
+  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen };
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
@@ -100,9 +107,19 @@ export function save(g: Game): void {
   }
 }
 
+/** 소식을 열어 봤다 (최근 300개만 기억) */
+export function markSeen(g: Game, id: string): void {
+  if (g.seen.includes(id)) return;
+  g.seen = [...g.seen, id].slice(-300);
+  save(g);
+}
+
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
-  if (frozenAt != null) return { day: g.clock.game.day, minute: frozenAt };
+  if (frozenAt != null) {
+    const at = { day: g.clock.game.day, minute: frozenAt };
+    return devSpeed ? advance(at, realMsToGameMinutes(Math.max(0, realMs - devStart), devSpeed)) : at;
+  }
   return advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed));
 }
 

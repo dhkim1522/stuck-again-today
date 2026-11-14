@@ -2,15 +2,18 @@
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), mock.src.html(장면 위 표시)
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { EVENT_ART } from '../data/eventArt.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
 import { conditionsFor, portfolio } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
-import { Phone } from './Phone.tsx';
+import { EventModal, entranceOf, NewsAlert, type Entrance } from './EventModal.tsx';
+import { newsBetween, recentNews, type NewsEntry } from './news.ts';
+import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devFlags, goToSleep, load, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
+import { devFlags, goToSleep, load, markSeen, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -216,11 +219,62 @@ function stallPhone(game: Game, t: GameTime) {
   return { name: stockName(id!), price: String(price), change: pct(change), up: change >= 0 };
 }
 
+/** 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저) */
+function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null {
+  const want = devFlags.includes('official') ? '공식 발표' : devFlags.includes('rumor') ? '소문' : null;
+  if (!want) return null;
+  const all = recentNews(t, 5).flatMap((g) => g.items).filter((e) => e.item.tag === want);
+  const entry = all.find((e) => EVENT_ART[e.item.template]) ?? all[0];
+  return entry ? { entry, entrance: devFlags.includes('quiet') ? 'quiet' : entranceOf(entry) } : null;
+}
+
 function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   const [, redraw] = useState(0);
   const [open, setOpen] = useState(() => devFlags.includes('open'));
+  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : 'stock'));
+  const [view, setView] = useState<PhoneView>(() => {
+    const n = devFlags.find((f) => /^s\d+$/.test(f));
+    return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
+  });
+  const nav = { open, setOpen, tab, setTab, view, setView };
+
+  // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
+  const [queue, setQueue] = useState<NewsEntry[]>([]);
+  const [shown, setShown] = useState<{ entry: NewsEntry; entrance: Entrance } | null>(() => devEvent(t));
+  const [alert, setAlert] = useState<NewsEntry | null>(() => (devFlags.includes('alert') ? (recentNews(t, 1)[0]?.items[0] ?? null) : null));
+  const watched = useRef(t);
+  useEffect(() => {
+    const p = watched.current;
+    watched.current = t;
+    // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
+    if (t.day !== p.day || t.minute - p.minute > 10) return;
+    const fresh = newsBetween(p, t);
+    if (fresh.length) setQueue((q) => [...q, ...fresh]);
+  }, [t]);
+  useEffect(() => {
+    if (shown || alert || anim || !queue.length) return;
+    const [e, ...rest] = queue;
+    setQueue(rest);
+    play(entranceOf(e!) === 'official' ? 'official' : 'rumor');
+    if (open) setAlert(e!);
+    else {
+      markSeen(game, e!.item.id);
+      setShown({ entry: e!, entrance: entranceOf(e!) });
+    }
+  }, [queue, shown, alert, anim, open, game]);
+  useEffect(() => {
+    if (!alert || devFlags.includes('alert')) return;
+    const id = setTimeout(() => setAlert(null), 6000);
+    return () => clearTimeout(id);
+  }, [alert]);
+  /** 지난 소식을 다시 본다 (뉴스 탭, 종목 화면, 알림에서) */
+  const openNews = (e: NewsEntry) => {
+    markSeen(game, e.item.id);
+    setAlert(null);
+    setShown({ entry: e, entrance: 'quiet' });
+  };
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
@@ -395,7 +449,23 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         </button>
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
-      {!anim && <Phone game={game} t={t} open={open} setOpen={setOpen} />}
+      {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
+      {alert && <NewsAlert entry={alert} onOpen={() => openNews(alert)} />}
+      {shown && (
+        <EventModal
+          game={game}
+          t={t}
+          entry={shown.entry}
+          entrance={shown.entrance}
+          onClose={() => setShown(null)}
+          onStock={(id) => {
+            setShown(null);
+            setOpen(true);
+            setTab('stock');
+            setView({ kind: 'stock', id });
+          }}
+        />
+      )}
     </>
   );
 }

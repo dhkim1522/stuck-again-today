@@ -1,33 +1,42 @@
 // 폰 시트: 닫혀 있으면 아래에 "내 투자" 한 줄만 보이고, 누르면 올라와 증권 앱이 된다.
-// 아래 탭은 증권 / 뉴스 / 내 정보. 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html
+// 아래 탭은 증권 / 뉴스 / 내 정보. 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useState } from 'react';
-import { STOCKS } from '../data/stocks.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { accountSnapshot, portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
 import { pct, tone, won } from './format.ts';
-import { devFlags, world, type Game } from './game.ts';
+import { world, type Game } from './game.ts';
+import type { NewsEntry } from './news.ts';
+import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { StockList } from './StockList.tsx';
 
-type View = { kind: 'list' } | { kind: 'stock'; id: string };
+export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string };
+export type PhoneTab = 'stock' | 'news' | 'me';
 
-const TABS: { id: string; name: string; icon: IconName }[] = [
+const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
   { id: 'stock', name: '증권', icon: 'chart' },
   { id: 'news', name: '뉴스', icon: 'news' },
   { id: 'me', name: '내 정보', icon: 'me' },
 ];
 
-export function Phone({ game, t, open, setOpen }: { game: Game; t: GameTime; open: boolean; setOpen: (v: boolean) => void }) {
-  const [view, setView] = useState<View>(() => {
-    const n = devFlags.find((f) => /^s\d+$/.test(f));
-    return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
-  });
+export interface PhoneNav {
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  tab: PhoneTab;
+  setTab: (v: PhoneTab) => void;
+  view: PhoneView;
+  setView: (v: PhoneView) => void;
+}
+
+export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: PhoneNav; onNews: (e: NewsEntry) => void }) {
+  const { open, setOpen, tab, setTab, view, setView } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
   const total = portfolio(game.account, world, t).total;
   const today = accountSnapshot(game.account, world, t).today;
+  const detail = tab === 'stock' && view.kind === 'stock';
 
   return (
     <div className={`sheet px-top${open ? ' open' : ''}`}>
@@ -51,21 +60,24 @@ export function Phone({ game, t, open, setOpen }: { game: Game; t: GameTime; ope
           </button>
         </div>
       )}
-      {open && view.kind === 'list' && (
+      {open && detail && <StockDetail game={game} t={t} id={view.id} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} />}
+      {open && !detail && (
         <>
-          <StockList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />
+          {tab === 'stock' && <StockList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
+          {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
+          {tab === 'me' && <div className="pane" />}
           <nav className="tabs" aria-label="폰 메뉴">
-            {TABS.map((tab) => (
-              // 뉴스와 내 정보는 다음 단계에서 붙인다
-              <button key={tab.id} type="button" className="t9" aria-current={tab.id === 'stock' ? 'page' : undefined} disabled={tab.id !== 'stock'}>
-                <Icon name={tab.icon} on={tab.id === 'stock'} />
-                {tab.name}
+            {TABS.map((b) => (
+              // 내 정보는 다음 단계에서 붙인다
+              <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} disabled={b.id === 'me'} onClick={() => setTab(b.id)}>
+                <Icon name={b.icon} on={tab === b.id} />
+                {b.name}
+                {b.id === 'news' && tab !== 'news' && hasUnseen(game, t) && <i className="dot" aria-label="새 소식" />}
               </button>
             ))}
           </nav>
         </>
       )}
-      {open && view.kind === 'stock' && <StockDetail game={game} t={t} id={view.id} onBack={() => setView({ kind: 'list' })} onChange={changed} />}
     </div>
   );
 }

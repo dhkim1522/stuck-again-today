@@ -26,12 +26,13 @@ function matches(r: SceneRule, c: TodayConditions, v: SceneVariants, moment?: st
   return true;
 }
 
-/** 조건이 몇 개 붙었나 (많을수록 구체적) */
+/** 조건이 몇 개 붙었나 (많을수록 구체적). 특별 장면(moment) 줄은 조건 수와 상관없이 늘 먼저다 */
 function detail(r: SceneRule): number {
-  return (['minutes', 'timeOfDay', 'season', 'weather', 'account', 'special', 'variant', 'moment'] as const).filter((k) => r[k]).length;
+  const n = (['minutes', 'timeOfDay', 'season', 'weather', 'account', 'special', 'variant'] as const).filter((k) => r[k]).length;
+  return r.moment ? 100 + n : n;
 }
 
-/** 맞는 장면 중 가장 구체적인 것. 같으면 목록에서 먼저 나온 것. 잠든 동안(bedroom)은 장면이 없다 */
+/** 맞는 장면 중 가장 구체적인 것(특별 장면이 맞으면 그것). 같으면 목록에서 먼저 나온 것. 잠든 동안(bedroom)은 장면이 없다 */
 /** moment: 지금 보여 줄 수 있는 특별한 때 (특별 장면은 이것과 맞을 때만) */
 export function pickScene(c: TodayConditions, rules: SceneRule[] = SCENES, variants: SceneVariants = {}, moment?: string): SceneRule | undefined {
   let best: SceneRule | undefined;

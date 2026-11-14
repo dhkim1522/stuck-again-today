@@ -5,7 +5,9 @@
 // 장면 목록(src/data/scenes.ts)의 moment 칸과 견준다. 그 그림이 아직 없으면 평소 장면이 나오고 쉬는 날도 세지 않는다.
 
 import type { GameTime } from '../engine/clock.ts';
-import { portfolio } from '../engine/player.ts';
+import { MONEY } from '../data/money.ts';
+import { livingCosts, portfolio } from '../engine/player.ts';
+import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
 import { quote, todayPnl } from './market.ts';
 
@@ -33,6 +35,73 @@ export function specialMoment(g: Game, t: GameTime): Moment | undefined {
   return todayMoments(g, t)
     .sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y))
     .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS);
+}
+
+/**
+ * 특별 장면 속 폰 화면에 쓸 게임 값. 장면 그림(docs/pixel/scene-special.js)의 draw(S, t, o)에 넘기는 o의 바탕이다.
+ * 종목은 id로 준다(이름과 칸에 맞게 줄이기는 화면 쪽에서). 금액은 장면에 쓰는 모양 그대로의 글자.
+ * - upperDay: stock(상한가인 내 종목 중 가장 큰 것), price(숫자만), change(+30.0%)
+ * - bigLoss·bigWin: change(오늘 계좌 등락), amount(오늘 손익 '-412,000'), rows(가진 종목 셋 [id, 오늘 등락 '-12%'], 그날 많이 움직인 쪽부터)
+ * - payday: salary·rent·living(만 원: 월급, 이번 월세, 이번 달 생활비), start(월급 들어오기 전 현금, 원), pay(장면의 알림 줄과 같은 모양 [뜨는 초, 이름, 만 원])
+ */
+export interface MomentPhone {
+  stock?: string;
+  price?: string;
+  change?: string;
+  amount?: string;
+  rows?: [string, string][];
+  salary?: number;
+  rent?: number;
+  living?: number;
+  start?: number;
+  pay?: [number, string, number][];
+}
+
+const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '-' : '') + won(Math.abs(n));
+const wholePct = (r: number) => {
+  const v = Math.round(r * 100);
+  return `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)}%`;
+};
+const man = (n: number) => Math.round(n / 10_000);
+
+export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
+  const a = g.account;
+  const p = portfolio(a, world, t);
+  if (m === 'upperDay') {
+    const h = p.holdings.filter((x) => quote(x.stock, t).limit === 'upper').sort((x, y) => y.value - x.value)[0];
+    if (!h) return {};
+    const q = quote(h.stock, t);
+    return { stock: h.stock, price: String(q.price), change: pct(q.change) };
+  }
+  if (m === 'bigLoss' || m === 'bigWin') {
+    const { pnl, rate } = todayPnl(a, t);
+    const dir = m === 'bigLoss' ? 1 : -1;
+    const rows = p.holdings
+      .map((h) => [h.stock, quote(h.stock, t).change] as const)
+      .sort((x, y) => dir * (x[1] - y[1]))
+      .slice(0, 3)
+      .map(([id, c]): [string, string] => [id, wholePct(c)]);
+    return { change: pct(rate), amount: signed(pnl), rows };
+  }
+  const life = livingCosts(a);
+  const date = world.calendar.dateOf(t.day);
+  const [y, mo] = date.split('-').map(Number) as [number, number];
+  const days = new Date(y, mo, 0).getDate();
+  const paid = a.ledger.filter((e) => e.kind === 'salary' && e.day === t.day).reduce((s, e) => s + e.amount, 0);
+  const salary = man(paid || MONEY.salary);
+  const rent = man(life.rent);
+  const living = man(life.livingPerDay * days);
+  return {
+    salary,
+    rent,
+    living,
+    start: a.cash - paid,
+    pay: [
+      [0.6, '월급', salary],
+      [2.4, '월세', -rent],
+      [3.2, '생활비', -living],
+    ],
+  };
 }
 
 /** 특별 장면이 실제로 나왔다 (그날부터 7거래일 쉰다) */

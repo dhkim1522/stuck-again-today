@@ -45,7 +45,7 @@ const h = (hh: number, mm = 0) => hh * 60 + mm;
 
 export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
-  // 조건 수가 같으면 먼저 나온 줄이 이기므로 맨 위에 둔다. 퇴근길 둘은 겨울 옷 판이 따로 있어 계절로 가른다
+  // moment가 붙은 줄은 조건 수와 상관없이 그날 늘 먼저 고른다(src/engine/scenes.ts). 퇴근길 둘은 겨울 옷 판이 따로 있어 계절로 가른다
   { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'] },
   { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'] },
   { scene: 'specialPayday', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['spring', 'summer', 'autumn'] },

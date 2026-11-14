@@ -6,7 +6,9 @@
 import { TIME } from '../data/time.ts';
 import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
-import { buy, loadAccount, newAccount, portfolio, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { accountSnapshot, buy, loadAccount, newAccount, portfolio, saveAccount, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { specialDaysOf } from '../engine/conditions.ts';
+import { GUIDE } from '../data/guide.ts';
 import { World, type Checkpoint } from '../engine/world.ts';
 import { CHECKPOINT_EVERY, dataFingerprint } from '../engine/checkpoints.ts';
 import type { EventState } from '../engine/events.ts';
@@ -108,8 +110,10 @@ function keepWorld(day: number): void {
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
  * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
  * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
- * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?)
- * 예: #1410-open-hold-s12
+ * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
+ * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
+ * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다)
+ * 예: #1410-open-hold-s12, #1830-moment-upper-still
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
@@ -179,7 +183,60 @@ function devGame(): Game {
   if (devFlags.includes('hold') && (frozenAt ?? 0) >= 10 * 60) {
     buyMovers(g, { day: g.clock.game.day, minute: 10 * 60 });
   }
+  // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
+  if (devFlags.includes('moment')) {
+    devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
+    // 장면이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
+    sync(g.account, world, now(g));
+    for (const c of g.account.cards) {
+      c.pending = false;
+      g.seen.push(`card:${c.key}`);
+    }
+    g.guide.seen.push(...GUIDE.map((x) => x.id));
+  }
   return g;
+}
+
+/**
+ * 화면 확인용 특별한 때: 지금 날부터 60거래일 안에서 그때가 오는 날을 찾아 시계를 옮긴다.
+ * 상한가·크게 물린 날·대박 날은 그날 09:01에 현금을 모두 한 종목에 넣어 실제 계좌로 그때를 만든다(장면 속 숫자도 그 계좌의 값).
+ */
+function devMoment(g: Game, kind: string): void {
+  const from = g.clock.game.day;
+  const end = Math.max(frozenAt ?? 0, TIME.regularClose);
+  for (let d = from; d < from + 60; d++) {
+    if (kind === 'payday') {
+      if (specialDaysOf(world.calendar, d, g.account.startDay).includes('payday')) {
+        g.clock.game = { ...g.clock.game, day: d };
+        return;
+      }
+      continue;
+    }
+    const buyAt = { day: d, minute: TIME.regularOpen + 1 };
+    const at = { day: d, minute: end };
+    const picks = Object.entries(world.day(d).stocks)
+      .map(([id, s]) => {
+        const p0 = world.price(id, buyAt);
+        const p1 = world.price(id, at);
+        const up = p1 >= s.upper;
+        const r = p1 / p0 - 1;
+        const score = p0 >= s.upper ? -1 : kind === 'upper' ? (up ? 1 : -1) : kind === 'bigwin' ? (up ? -1 : r) : kind === 'bigloss' ? -r : -1;
+        return { id, p0, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((x, y) => y.score - x.score)
+      .slice(0, 3);
+    for (const x of picks) {
+      const a = loadAccount(saveAccount(g.account));
+      sync(a, world, buyAt);
+      if (!buy(a, world, buyAt, x.id, Math.floor(a.cash / x.p0)).ok) continue;
+      const rate = accountSnapshot(a, world, at).today;
+      if (kind === 'bigloss' ? rate > -0.07 : kind === 'bigwin' ? rate < 0.07 : false) continue;
+      g.account = a;
+      g.clock.game = { ...g.clock.game, day: d };
+      return;
+    }
+  }
 }
 
 export function start(name: string): Game {

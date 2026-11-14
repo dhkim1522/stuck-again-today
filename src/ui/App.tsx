@@ -13,7 +13,7 @@ import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } fr
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex } from './dex.ts';
-import { markMoment, specialMoment } from './moments.ts';
+import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
 import { TestButton } from './TestPanel.tsx';
 import { checkGuides, nextGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
@@ -235,6 +235,30 @@ function stallPhone(game: Game, t: GameTime) {
   const price = world.price(id!, t);
   const change = price / day.stocks[id!]!.base - 1;
   return { name: stockName(id!), price: String(price), change: pct(change), up: change >= 0 };
+}
+
+/** 장면 속 작은 글자로 max칸 안에 들어가게 (쓸 수 없는 글자가 있으면 빈칸, 길면 뒤를 자른다) */
+function fitText(text: string, max: number): string {
+  if (!canWrite(text)) return ' ';
+  let s = text;
+  while (s.length > 1 && textWidth(s) > max) s = s.slice(0, -1);
+  return s;
+}
+
+/**
+ * 특별 장면 속 폰 화면 (docs/pixel/scene-special.js의 o). 값은 moments.ts의 momentPhone.
+ * 칸 너비: 상한가 날 종목 이름 72칸, 물린 날 첫 줄 이름 38칸(오른쪽에 등락), 대박 날 작은 폰의 등락 29칸.
+ */
+function specialPhone(game: Game, t: GameTime, m: Moment) {
+  const v = momentPhone(game, t, m);
+  if (m === 'upperDay') return v.stock ? { name: fitText(stockName(v.stock), 72), price: v.price, change: v.change } : undefined;
+  if (m === 'bigLoss' || m === 'bigWin') {
+    const rows = v.rows!.map(([id, c]) => [fitText(stockName(id), 38), c]);
+    // 대박 날의 폰은 작아서 두 자리 등락은 소수점을 뗀다
+    const change = m === 'bigWin' && textWidth(v.change!) > 29 ? v.change!.replace(/(\d+)\.(\d)/, (_, i: string, d: string) => String(Number(i) + (Number(d) >= 5 ? 1 : 0))) : v.change;
+    return { name: rows[0]?.[0] ?? ' ', rows, change, amount: v.amount };
+  }
+  return { salary: v.salary, rent: v.rent, living: v.living, start: v.start, pay: v.pay };
 }
 
 /** 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저) */
@@ -476,7 +500,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim, homeScene });
   live.current = {
     sceneName,
-    opt: sceneName === 'officeStall' ? stallPhone(game, t) : sceneName.startsWith('wakeMorning') ? { alarm: false, clock: formatMinute(t.minute) } : undefined,
+    opt:
+      sceneName === 'officeStall'
+        ? stallPhone(game, t)
+        : sceneName.startsWith('wakeMorning')
+          ? { alarm: false, clock: formatMinute(t.minute) }
+          : moment && rule?.moment
+            ? specialPhone(game, t, moment)
+            : undefined,
     homeScene,
     clock: formatMinute(t.minute),
     place: `${dateLabel(cond.date)} · ${place}`,

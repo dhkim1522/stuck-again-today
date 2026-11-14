@@ -74,6 +74,28 @@ describe('특별 장면의 때', () => {
     expect(pickScene(cond(pay + 1), rules, {}, undefined)?.scene).toBe('homeNight');
   });
 
+  it('월급날 장면의 폰 값은 실제 월급·월세·생활비 (이사했으면 월세 85만)', () => {
+    let pay = -1;
+    for (let n = d0; n < d0 + 40 && pay < 0; n++) if (g.account.ledger.some((e) => e.kind === 'salary' && e.day === n)) pay = n;
+    const t = { day: pay, minute: 18 * 60 + 30 };
+    const v = M.momentPhone(g, t, 'payday');
+    expect(v.salary).toBe(250);
+    expect(v.rent).toBe(65);
+    expect(v.living).toBeGreaterThanOrEqual(70);
+    expect(v.start).toBe(g.account.cash - 2_500_000);
+    expect(v.pay?.map((p) => p[2])).toEqual([250, -65, -v.living!]);
+    const moved = { ...g, account: { ...g.account, forks: [{ id: 'move-tworoom', day: d0, pending: false, choice: 'yes' as const }] } };
+    expect(M.momentPhone(moved, t, 'payday').rent).toBe(85);
+  });
+
+  it('물린 날 장면의 폰 값은 오늘 계좌 등락과 손익', () => {
+    const t = { day: d0, minute: 19 * 60 };
+    const v = M.momentPhone(g, t, 'bigLoss');
+    expect(v.change).toMatch(/^[+-]?\d+\.\d%$/);
+    expect(v.amount).toMatch(/^[+-]?[\d,]+$/);
+    expect(v.rows).toEqual([]);
+  });
+
   it('최근 7거래일 안에 나왔으면 쉬고, 7거래일이 지나면 다시', () => {
     let pay = -1;
     for (let n = d0; n < d0 + 40 && pay < 0; n++) if (g.account.ledger.some((e) => e.kind === 'salary' && e.day === n)) pay = n;

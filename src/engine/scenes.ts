@@ -3,8 +3,19 @@
 import { SCENES, type SceneRule } from '../data/scenes.ts';
 import type { TodayConditions } from './conditions.ts';
 
-function matches(r: SceneRule, c: TodayConditions): boolean {
+/** 고른 갈림길이 바꾼 판 (집, 출퇴근) */
+export interface SceneVariants {
+  home?: string;
+  commute?: string;
+}
+
+function variantOf(place: string, v: SceneVariants): string | undefined {
+  return place === 'home' ? v.home : place === 'commute' || place === 'commuteHome' ? v.commute : undefined;
+}
+
+function matches(r: SceneRule, c: TodayConditions, v: SceneVariants): boolean {
   if (r.place !== c.place) return false;
+  if (r.variant && r.variant !== variantOf(c.place, v)) return false;
   if (r.minutes && !r.minutes.some(([from, to]) => c.minute >= from && c.minute < to)) return false;
   if (r.timeOfDay && !r.timeOfDay.includes(c.timeOfDay)) return false;
   if (r.season && !r.season.includes(c.season)) return false;
@@ -16,12 +27,12 @@ function matches(r: SceneRule, c: TodayConditions): boolean {
 
 /** 조건이 몇 개 붙었나 (많을수록 구체적) */
 function detail(r: SceneRule): number {
-  return (['minutes', 'timeOfDay', 'season', 'weather', 'account', 'special'] as const).filter((k) => r[k]).length;
+  return (['minutes', 'timeOfDay', 'season', 'weather', 'account', 'special', 'variant'] as const).filter((k) => r[k]).length;
 }
 
 /** 맞는 장면 중 가장 구체적인 것. 같으면 목록에서 먼저 나온 것. 잠든 동안(bedroom)은 장면이 없다 */
-export function pickScene(c: TodayConditions, rules: SceneRule[] = SCENES): SceneRule | undefined {
+export function pickScene(c: TodayConditions, rules: SceneRule[] = SCENES, variants: SceneVariants = {}): SceneRule | undefined {
   let best: SceneRule | undefined;
-  for (const r of rules) if (matches(r, c) && (!best || detail(r) > detail(best))) best = r;
+  for (const r of rules) if (matches(r, c, variants) && (!best || detail(r) > detail(best))) best = r;
   return best;
 }

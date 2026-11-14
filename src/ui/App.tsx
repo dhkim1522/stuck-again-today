@@ -7,7 +7,7 @@ import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { cardText, conditionsFor, portfolio, type CardShown, type DayRecord } from '../engine/player.ts';
+import { cardText, conditionsFor, pendingFork, portfolio, sceneVariants, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
@@ -19,6 +19,7 @@ import { START_NOTE, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
+import { ForkCard } from './ForkCard.tsx';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { stockOf } from './market.ts';
@@ -298,6 +299,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [shown, setShown] = useState<{ entry: NewsEntry; entrance: Entrance } | null>(() => devEvent(t));
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
   const [card, setCard] = useState<CardShown | null>(null);
+  const [fork, setFork] = useState<ForkShown | null>(null);
   const [settle, setSettle] = useState<DayRecord | null>(null);
   const alerted = useRef(new Set<string>());
   const [guideLine, setGuideLine] = useState<GuideLine | null>(null);
@@ -326,7 +328,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [t]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (anim || away || shown || alert || card || settle) return;
+    if (anim || away || shown || alert || card || settle || fork) return;
+    // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
+    const f = pendingFork(game.account);
+    if (f) {
+      play('life');
+      setFork(f);
+      return;
+    }
     // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩
     if (!guideLine) {
       const gl = nextGuide(game);
@@ -430,7 +439,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [anim]);
 
   const cond = conditionsFor(game.account, world, t);
-  const rule = pickScene(cond);
+  const rule = pickScene(cond, undefined, sceneVariants(game.account));
   const sceneName = rule?.scene ?? 'homeNight';
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
@@ -588,6 +597,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
       {alert && <TopAlert item={alert} />}
       {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
+      {fork && <ForkCard game={game} t={t} fork={fork} onClose={() => setFork(null)} />}
       {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
       {settle && (
         <SettleModal

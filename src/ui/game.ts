@@ -95,7 +95,7 @@ function keepWorld(day: number): void {
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
  * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
- * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약)
+ * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길)
  * 예: #1410-open-hold-s12
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
@@ -142,6 +142,8 @@ function buyMovers(g: Game, t: GameTime): void {
 /** 화면 확인용 계좌. hold면 첫날 10시에 오늘 많이 움직인 종목 셋을 100만 원씩 사 둔다 */
 function devGame(): Game {
   const g = start('테스트');
+  // -rich: 처음부터 천만 원을 더 가진 계좌 (갈림길 확인용)
+  if (devFlags.includes('rich')) g.account.cash += 10_000_000;
   // -d3: 처음 시작한 날보다 3거래일 뒤 (그사이 생활비·카드·결산은 정산된다)
   const later = Number(devFlags.find((f) => /^d\d+$/.test(f))?.slice(1) ?? 0);
   g.clock.game = { ...g.clock.game, day: g.clock.game.day + later };

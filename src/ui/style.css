@@ -353,3 +353,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .test-panel > .t9 { word-break: keep-all; }
 .test-panel .wide { grid-column: 1 / -1; }
 .chips-end { margin-left: auto; }
+/* 갈림길 카드 (생활 카드 모양을 빌림) */
+.fork-modal .meta { gap: 6px; }
+.me .stage, .pane .ttl .stage { margin-left: 10px; }
+.fork-modal .btns { flex-direction: column; }

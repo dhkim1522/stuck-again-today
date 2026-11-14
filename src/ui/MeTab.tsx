@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { MONEY } from '../data/money.ts';
 import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { dreamReset, portfolio, type Account } from '../engine/player.ts';
+import { dreamReset, livingCosts, portfolio, stageName, type Account } from '../engine/player.ts';
 import { dateLabel, tone, won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
@@ -119,6 +119,7 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
   const [asking, setAsking] = useState(() => devFlags.includes('dream'));
   const a = game.account;
   const p = portfolio(a, world, t);
+  const stage = stageName(a, world, t);
   const diff = p.total - MONEY.startCash;
   const b = monthBudget(a, world.calendar, t);
   const past = a.days.slice(-7).reverse();
@@ -141,6 +142,7 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
     <div className="pane me">
       <div className="ttl">
         <span className="t14">내 정보</span>
+        {stage && <span className="t9 sub stage">단계 · {stage}</span>}
       </div>
       <div className="box px6">
         <div className="kv">
@@ -180,7 +182,7 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
         </div>
         <div className="kv">
           <span className="t11">월세</span>
-          <span className={`t11${b.rent.paid ? '' : ' sub'}`}>{signedWon(b.rent.paid ? b.rent.amount : -MONEY.rent)}</span>
+          <span className={`t11${b.rent.paid ? '' : ' sub'}`}>{signedWon(b.rent.paid ? b.rent.amount : -livingCosts(a).rent)}</span>
         </div>
         <div className="kv sub-kv">
           <span className="t9 sub">매달 1일</span>
@@ -192,7 +194,7 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
         </div>
         <div className="kv sub-kv">
           <span className="t9 sub">
-            하루 {won(MONEY.livingPerDay)}원 · {b.living.days}일째
+            하루 {won(livingCosts(a).livingPerDay)}원 · {b.living.days}일째
           </span>
           <span className="t9 sub">매일 빠져요</span>
         </div>

@@ -12,6 +12,7 @@
 import type { DailyFlag, DailyLineRule, DailyLineScreen } from '../data/dailyLines.ts';
 import { DAILY_LINES } from '../data/dailyLines.ts';
 import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
+import { MILESTONES, type MilestoneChoice } from '../data/milestones.ts';
 import { DAILY_LINE_MEMORY, LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES, MONEY } from '../data/money.ts';
 import { ACCOUNT_MOOD } from '../data/conditions.ts';
 import { TIME } from '../data/time.ts';
@@ -42,7 +43,19 @@ export interface Holding {
   avg: number;
 }
 
-export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'reset';
+/** 뜬 갈림길 하나 */
+export interface ForkShown {
+  id: string;
+  /** 뜬 거래일 */
+  day: number;
+  /** 아직 고르지 않았다 */
+  pending: boolean;
+  choice?: 'yes' | 'no';
+  /** "아직"을 골랐으면 이 날(epoch day) 아침부터 다시 물을 수 있다 */
+  askAfter?: number;
+}
+
+export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset';
 
 export interface LedgerEntry {
   day: number;
@@ -119,6 +132,8 @@ export interface Account {
   /** 처음 매수한 거래일 (오늘의 한 줄 firstBuy. 장부를 덜어 내도 남는다). 산 적 없으면 없음 */
   firstBuyDay?: number;
   resets: number;
+  /** 갈림길(src/data/milestones.ts): 뜬 것과 고른 것. 꿈이었다 리셋이면 비운다 */
+  forks?: ForkShown[];
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────
@@ -448,13 +463,72 @@ function morning(a: Account, world: GameWorld, day: number): void {
   const m = MONEY.morningMinute;
   const today = world.calendar.epochDayOf(day);
   const days = today - a.livingPaidThrough;
+  const life = livingCosts(a);
   if (days > 0) {
-    addFlow(a, { day, minute: m, kind: 'living', amount: -MONEY.livingPerDay * days, note: `${days}일치` });
+    addFlow(a, { day, minute: m, kind: 'living', amount: -life.livingPerDay * days, note: `${days}일치` });
     a.livingPaidThrough = today;
   }
   const special = specialDaysOf(world.calendar, day, a.startDay);
   if (special.includes('payday')) addFlow(a, { day, minute: m, kind: 'salary', amount: MONEY.salary });
-  if (special.includes('rentday')) addFlow(a, { day, minute: m, kind: 'rent', amount: -MONEY.rent });
+  if (special.includes('rentday')) addFlow(a, { day, minute: m, kind: 'rent', amount: -life.rent });
+  forkStep(a, world, day, today);
+}
+
+// ───────────────────────── 자산 단계와 갈림길 (기획서 6장) ─────────────────────────
+
+/** 고른 갈림길("예")들 */
+function chosen(a: Account): MilestoneChoice[] {
+  return (a.forks ?? []).filter((f) => f.choice === 'yes').map((f) => MILESTONES.find((m) => m.id === f.id)?.yes).filter((c): c is MilestoneChoice => !!c);
+}
+
+/** 지금의 월세·하루 생활비 (고른 갈림길만큼 바뀐다) */
+export function livingCosts(a: Account): { rent: number; livingPerDay: number } {
+  const c = chosen(a);
+  return {
+    rent: MONEY.rent + c.reduce((s, x) => s + (x.rent ?? 0), 0),
+    livingPerDay: MONEY.livingPerDay + c.reduce((s, x) => s + (x.livingPerDay ?? 0), 0),
+  };
+}
+
+/** 고른 갈림길이 바꾼 장면 판 (집·출퇴근). 화면이 장면을 고를 때 쓴다 */
+export function sceneVariants(a: Account): { home?: string; commute?: string } {
+  return Object.assign({}, ...chosen(a).map((c) => c.scene ?? {}));
+}
+
+/** 지금 단계 이름 (넘어선 가장 큰 단계. 아직 없으면 undefined) */
+export function stageName(a: Account, world: GameWorld, t: GameTime): string | undefined {
+  const total = portfolio(a, world, t).total;
+  return [...MILESTONES].filter((m) => m.on && total >= m.at).sort((x, y) => y.at - x.at)[0]?.name;
+}
+
+/** 아침: 총자산이 처음 단계를 넘었으면(또는 "아직" 뒤 다시 물을 때가 되면) 갈림길 카드를 띄운다 */
+function forkStep(a: Account, world: GameWorld, day: number, today: number): void {
+  const total = portfolio(a, world, { day, minute: MONEY.morningMinute }).total;
+  a.forks ??= [];
+  for (const m of MILESTONES) {
+    if (!m.on || total < m.at) continue;
+    const prev = [...a.forks].reverse().find((f) => f.id === m.id);
+    if (prev && (prev.pending || prev.choice === 'yes' || (prev.askAfter ?? Infinity) > today)) continue;
+    a.forks.push({ id: m.id, day, pending: true });
+  }
+}
+
+/** 갈림길에서 고른다 */
+export function chooseFork(a: Account, world: GameWorld, id: string, choice: 'yes' | 'no', t: GameTime): boolean {
+  const f = a.forks?.find((x) => x.id === id && x.pending);
+  const m = MILESTONES.find((x) => x.id === id);
+  if (!f || !m) return false;
+  f.pending = false;
+  f.choice = choice;
+  const c = m[choice];
+  if (c.cash) addFlow(a, { day: t.day, minute: t.minute, kind: 'fork', amount: c.cash, note: `${m.name} ${c.label}` });
+  if (choice === 'no') f.askAfter = world.calendar.epochDayOf(t.day) + m.askAgainDays;
+  return true;
+}
+
+/** 아직 고르지 않은 갈림길 */
+export function pendingFork(a: Account): ForkShown | undefined {
+  return a.forks?.find((f) => f.pending);
 }
 
 function cardStep(a: Account, world: GameWorld, day: number): void {
@@ -559,6 +633,8 @@ export function dreamReset(a: Account, world: GameWorld, t: GameTime): void {
   a.base = MONEY.startCash;
   a.flow = 0;
   a.resets += 1;
+  // 고른 갈림길도 처음으로 (원룸, 지하철)
+  a.forks = [];
 }
 
 /** 계좌 상태 이름 (평범/물림/대박) */

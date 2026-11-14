@@ -21,6 +21,11 @@ export interface SceneRule {
   /** 특별한 날 id (conditions.ts의 SPECIAL_DAYS) 중 하나 */
   special?: string[];
   /**
+   * 갈림길로 바뀐 판 (src/data/milestones.ts의 scene). 집 장면은 home 판(예: 'tworoom'), 출퇴근은 commute 판(예: 'car')과 견준다.
+   * 판을 고른 사람에게는 이 줄이 붙은 장면이 먼저 나온다. 그 판의 그림이 아직 없으면 기본 장면이 나온다
+   */
+  variant?: string;
+  /**
    * (지금은 쓰지 않음: 폰 모드 버튼을 2026-11-14에 없앴다. 다시 쓸 때를 위해 값은 둔다)
    * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
    * 주인공의 머리와 어깨가 창 가운데에 오게 잡는다. 없으면 FOCUS_DEFAULT

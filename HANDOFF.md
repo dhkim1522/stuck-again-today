@@ -82,8 +82,7 @@
 - 수채화: `docs/watercolor/wc.js`와 `scene-*.js`. `node docs/watercolor/build.cjs` 후 `out/test.html?still#<장면>@<초>`를 크롬으로 캡처.
 - 크롬 캡처(맥): `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars --window-size=500,900 --virtual-time-budget=5000 --screenshot=<파일> file://<경로>`
 - 크롬 캡처(Windows): `"/c/Program Files/Google/Chrome/Application/chrome.exe"`에 같은 인자. 주소는 `file:///C:/Users/...`. 하루 흐름 시안의 파일 이름은 `out/mock-dayflow.html`.
-- Windows에서는 Node가 `C:\Program Files
-odejs`에 있다. 셸에서 `node`를 못 찾으면 `export PATH="/c/Program Files/nodejs:$PATH"`.
+- Windows에서는 Node가 `C:\Program Files\nodejs`에 있다. 셸에서 `node`를 못 찾으면 `export PATH="/c/Program Files/nodejs:$PATH"`.
 - 그리며 배운 것: 객실 안을 정면으로 그리면 실제 비율로는 화면 높이의 4분의 1뿐이다(주인공 69칸 기준). 장면을 잡기 전에 실제 크기를 셈해 본다.
 
 ## 다음에 할 일 (순서대로)

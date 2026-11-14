@@ -1,0 +1,12 @@
+# 파일 주인 (TEAM.md "파일 주인"). .githooks/pre-commit이 커밋할 때 읽는다.
+# 한 줄: 주인(쉼표로 여럿, all은 모두)  경로 여러 개
+# 위에서부터 처음 맞는 줄이 그 파일의 주인이다. 경로가 /로 끝나면 그 폴더 전체. 어느 줄에도 없으면 모두.
+all                 TEAM.md HANDOFF.md CLAUDE.md README.md .gitignore .gitattributes team/ .githooks/ .claude/
+plan                handoff/plan.md GAME_DESIGN.md src/tools/event-count.ts
+design              handoff/design.md
+engine              handoff/engine.md docs/ENGINE_PLAN.md
+design              docs/
+plan,engine         src/data/events.ts src/data/stocks.ts src/data/sectors.ts src/data/money.ts src/data/market.ts src/data/characters.ts
+design,plan,engine  src/data/lifeCards.ts src/data/dailyLines.ts src/data/content.test.ts
+design,engine       src/data/scenes.ts src/data/eventArt.ts src/engine/scenes.test.ts
+engine              src/ index.html package.json package-lock.json tsconfig.json vite.config.ts

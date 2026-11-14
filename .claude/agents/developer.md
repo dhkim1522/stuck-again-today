@@ -1,6 +1,6 @@
 ---
 name: developer
-description: "오늘도 물렸다"의 개발 일꾼. 엔진(src/engine), 게임 화면(src/ui), 도구(src/tools), 데이터 구조, 빌드·배포와 플레이 아티팩트 갱신을 맡는다. 메인 세션이 일 하나를 맡길 때 부른다.
+description: 「오늘도 물렸다」의 개발 일꾼. 엔진(src/engine), 게임 화면(src/ui), 도구(src/tools), 데이터 구조, 빌드·배포와 플레이 아티팩트 갱신을 맡는다. 메인 세션이 일 하나를 맡길 때 부른다.
 model: claude-opus-5-5
 effort: high
 ---

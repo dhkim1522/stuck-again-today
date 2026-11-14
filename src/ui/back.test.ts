@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.stubGlobal('location', { hash: '' });
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+const G = await import('./game.ts');
+const B = await import('./back.ts');
+const { sync } = await import('../engine/player.ts');
+
+describe('돌아왔을 때', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 10, 14, 10, 0));
+  const g = G.start('물개');
+  const d0 = g.clock.game.day;
+
+  it('한 시간 넘게 비웠거나 날이 바뀌었으면 요약', () => {
+    expect(B.isAway({ day: d0, minute: 600 }, { day: d0, minute: 650 })).toBe(false);
+    expect(B.isAway({ day: d0, minute: 600 }, { day: d0, minute: 700 })).toBe(true);
+    expect(B.isAway({ day: d0, minute: 1500 }, { day: d0 + 1, minute: 430 })).toBe(true);
+  });
+
+  it('그사이 소식만, 시간 순으로', () => {
+    const from = { day: d0, minute: 12 * 60 };
+    const to = { day: d0 + 2, minute: 9 * 60 };
+    const news = B.newsSince(from, to);
+    expect(news.length).toBeGreaterThan(0);
+    const real = (e: { item: { date: string; minute: number } }) => Date.parse(e.item.date) / 60_000 + e.item.minute;
+    for (let i = 1; i < news.length; i++) expect(real(news[i]!)).toBeGreaterThanOrEqual(real(news[i - 1]!));
+    // 경계에 걸친 두 구간을 이으면 한 구간과 같다
+    const mid = { day: d0 + 1, minute: 15 * 60 };
+    expect([...B.newsSince(from, mid), ...B.newsSince(mid, to)].map((e) => e.item.id)).toEqual(news.map((e) => e.item.id));
+  });
+
+  it('요약: 비운 기간, 자산 변화, 그림 카드는 다섯 장까지', () => {
+    const from = { day: d0, minute: 10 * 60 + 30 };
+    sync(g.account, G.world, from);
+    const fromTotal = B.totalNow(g, from);
+    const to = { day: d0 + 4, minute: 9 * 60 + 30 };
+    sync(g.account, G.world, to);
+    const s = B.backSummary(g, { from, fromTotal }, to);
+    expect(s.gap).toBe('나흘 만에');
+    expect(s.before).toBe(fromTotal);
+    expect(s.after).toBe(B.totalNow(g, to));
+    expect(s.cards.length).toBeLessThanOrEqual(5);
+    for (const c of s.cards) expect(c.item.tag).toBe('공식 발표');
+    expect(s.happened.length).toBeLessThanOrEqual(4);
+  });
+});

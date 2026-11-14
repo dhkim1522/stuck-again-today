@@ -10,6 +10,8 @@ import { formatMinute } from '../engine/clock.ts';
 import { cardText, conditionsFor, portfolio, type CardShown, type DayRecord } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
+import { isAway, totalNow, type Away } from './back.ts';
+import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
@@ -17,7 +19,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devFlags, goToSleep, load, markSeen, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
+import { devFlags, goToSleep, load, markSeen, now, save, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -235,6 +237,29 @@ function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null 
 function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
+  // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
+  const [away, setAway] = useState<Away | null>(() =>
+    game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null,
+  );
+  /** 잠자는 사이 주말·공휴일을 건너뛰면 아침에 주마등 */
+  const weekendAway = useRef<Away | null>(null);
+  const sleepAway = (from: GameTime) => {
+    const gap = world.calendar.epochDayOf(from.day + 1) - world.calendar.epochDayOf(from.day);
+    weekendAway.current = gap > 1 ? { from, fromTotal: totalNow(game, from), weekend: true } : null;
+  };
+  // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
+  useEffect(() => {
+    if (!away && !anim) touch(game, t);
+  }, [t, away, anim, game]);
+  useEffect(() => {
+    const keep = () => save(game);
+    const id = setInterval(keep, 15_000);
+    window.addEventListener('pagehide', keep);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pagehide', keep);
+    };
+  }, [game]);
   const [, redraw] = useState(0);
   const [open, setOpen] = useState(() => devFlags.includes('open'));
   const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') ? 'me' : 'stock'));
@@ -262,7 +287,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [t]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (anim || shown || alert || card || settle) return;
+    if (anim || away || shown || alert || card || settle) return;
     const c = nextCard(game, t);
     if (c && (!open || !alerted.current.has(c.key))) {
       const openCard = () => {
@@ -318,6 +343,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     const p = prev.current;
     prev.current = t;
     if (t.day > p.day && !anim && p.minute >= TIME.afterClose) {
+      sleepAway(p);
       setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
     }
   }, [t, anim]);
@@ -326,7 +352,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     if (!anim || anim.freeze != null) return;
     const left = (SLEEP_END - anim.u0) * 1000 - (performance.now() - anim.t0);
-    const id = setTimeout(() => setAnim(null), Math.max(0, left));
+    const id = setTimeout(() => {
+      setAnim(null);
+      if (weekendAway.current) setAway(weekendAway.current);
+      weekendAway.current = null;
+    }, Math.max(0, left));
     return () => clearTimeout(id);
   }, [anim]);
 
@@ -428,6 +458,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   const sleepNow = () => {
     const from = goToSleep(game);
+    sleepAway(from);
     setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: world.calendar.dateOf(from.day), toDate: world.calendar.dateOf(from.day + 1) });
     prev.current = now(game);
     setT(prev.current);
@@ -477,6 +508,18 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         <button type="button" className="sleep px6 t11b" onClick={sleepNow}>
           잠자기
         </button>
+      )}
+      {away && !anim && (
+        <BackView
+          game={game}
+          t={t}
+          away={away}
+          onDone={() => {
+            setAway(null);
+            touch(game, t);
+            save(game);
+          }}
+        />
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}

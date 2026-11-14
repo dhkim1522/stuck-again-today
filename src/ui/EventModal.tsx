@@ -21,7 +21,7 @@ export function entranceOf(e: NewsEntry): Entrance {
 const slow = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** 수채화 한 컷 (358×240). 글꼴이 온 뒤에 칠하고 1초에 12장으로 움직인다 */
-function WcCut({ scene, alt }: { scene: string; alt: string }) {
+export function WcCut({ scene, alt }: { scene: string; alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0;

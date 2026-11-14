@@ -188,7 +188,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
             let stock: string | undefined;
             if (layer === 'company') {
               const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
-              // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 다른 이야기 중이 아니며, 쉬는 기간이 아닌 종목
+              // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 피하는 꼬리표(avoidTags)가 없으며, 다른 이야기 중이 아니고, 쉬는 기간이 아닌 종목
               const eligibleFor = (t: EventTemplate) =>
                 ctx.stocks.filter(
                   (s) =>
@@ -196,7 +196,8 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
                     !(`${s.id}|${t.group ?? t.id}` in state.cooldown) &&
                     (!t.pick?.sectors || t.pick.sectors.includes(s.sector)) &&
                     (!t.pick?.characters || t.pick.characters.includes(s.character)) &&
-                    (!t.pick?.tags || t.pick.tags.some((tag) => s.tags?.includes(tag))),
+                    (!t.pick?.tags || t.pick.tags.some((tag) => s.tags?.includes(tag))) &&
+                    (!t.pick?.avoidTags || !t.pick.avoidTags.some((tag) => s.tags?.includes(tag))),
                 );
               // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지)
               let eligible = eligibleFor(tpl);

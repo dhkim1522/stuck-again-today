@@ -15,7 +15,7 @@ console.log('만듦:', (page.length / 1024).toFixed(0) + 'KB');
 
 // 이벤트 그림 모아 보기 (아티팩트로 올리는 본문): out/gallery.page.html
 {
-  const ev = ['scene-event-window.js', 'scene-event-oil.js', 'scene-event-drug.js'].map(read).join('\n');
+  const ev = fs.readdirSync(dir).filter((n) => n.startsWith('scene-event-')).sort().map(read).join('\n');
   const g = read('gallery.src.html').replace('/*__WC__*/', () => read('wc.js')).replace('/*__SCENE__*/', () => ev);
   fs.writeFileSync(path.join(dir, 'out', 'gallery.page.html'), g);
   // 같은 사건의 도트판과 나란히: out/compare.page.html

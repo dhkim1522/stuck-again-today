@@ -115,6 +115,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .confirm .btns { display: flex; gap: 10px; align-self: stretch; margin-top: 16px; }
 .confirm .btns button { flex: 1; height: 52px; background: var(--card); }
 .confirm .btns .go { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); padding-bottom: 4px; }
+.brand { position: absolute; left: 20px; top: 4px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.brand i { width: 8px; height: 8px; background: var(--sun); box-shadow: 2px 2px 0 var(--sun-deep); }
+#alert .app { position: absolute; left: 12px; top: 4px; font-size: 14px; line-height: 16px; font-family: G9, sans-serif; color: #6b5d92; }
+#alert { padding-top: 14px !important; box-sizing: border-box; }
 #alert { position: absolute; left: 16px; right: 16px; top: 16px; height: 64px; background: var(--ink); color: #151228; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 3; transform: translateY(-90px); opacity: 0; transition: transform 0.25s steps(5), opacity 0.25s steps(5); }
 #alert.on { transform: none; opacity: 1; }
 #alert .tag { background: #151228; color: var(--sun); }
@@ -131,9 +135,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       <button type="button" class="t11 px6" aria-pressed="false">2x</button>
     </div>
   </div>
-  <button type="button" id="alert" class="px6"><span class="tag px6 t9">소문</span><span class="t9 tt">한빛반도체, 대형 수주 임박설</span><span class="t9">보기</span></button>
+  <button type="button" id="alert" class="px6"><span class="app">투스증권 알림</span><span class="tag px6 t9">소문</span><span class="t9 tt">한빛반도체, 대형 수주 임박설</span><span class="t9">보기</span></button>
 
   <div id="sheet" class="px-top">
+    <span class="brand t9" aria-label="증권 앱 이름"><i></i>투스증권</span>
     <div class="grip"><i></i></div>
 
     <div class="pane" id="pStock" hidden>

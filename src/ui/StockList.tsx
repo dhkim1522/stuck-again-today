@@ -7,10 +7,10 @@ import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
 import { pct, tone, won } from './format.ts';
-import { world, type Game } from './game.ts';
+import { devFlags, world, type Game } from './game.ts';
 import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
 
-type Filter = 'hold' | 'watch' | 'all';
+type Filter = 'hold' | 'watch';
 
 // 찾기: 이름의 일부나 첫소리(ㅂㅇ)로 찾는다
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
@@ -84,67 +84,41 @@ function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string;
   );
 }
 
-export function StockList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (id: string) => void }) {
+/** 증권 탭: 내 것만 (내 투자, 주문 가능, 보유·관심). 모든 종목은 시장 탭 */
+export function StockList({ game, t, onOpen, onMarket }: { game: Game; t: GameTime; onOpen: (id: string) => void; onMarket: () => void }) {
   const a = game.account;
   const [filter, setFilter] = useState<Filter>('hold');
-  const [sector, setSector] = useState(-1);
-  const [finding, setFinding] = useState(false);
-  const [query, setQuery] = useState('');
   const scroll = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
 
   const p = portfolio(a, world, t);
   const { pnl, rate } = todayPnl(a, t);
-  const all = movers(t);
   const holds = p.holdings.sort((x, y) => y.value - x.value);
   const heldQty = new Map(holds.map((h) => [h.stock, h.qty]));
-
-  // 고르기를 바꾸면 목록 머리로 (내 투자는 밀려 올라간 채로 둔다)
-  const toTop = () => {
-    if (scroll.current && stick.current) scroll.current.scrollTop = Math.min(scroll.current.scrollTop, stick.current.offsetTop);
-  };
   const pick = (f: Filter) => {
     setFilter(f);
-    toTop();
+    if (scroll.current && stick.current) scroll.current.scrollTop = Math.min(scroll.current.scrollTop, stick.current.offsetTop);
   };
 
   let body: ReactNode;
-  if (finding) {
-    const hit = all.filter((q) => match(q.stock.name, query));
-    body = hit.length ? hit.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />) : <Empty icon="find" title="찾는 종목이 없어요" text="이름을 다시 확인해 주세요" />;
-  } else if (filter === 'hold') {
-    const others = all.filter((q) => !heldQty.has(q.stock.id)).slice(0, holds.length ? 3 : 5);
-    body = (
-      <>
-        {holds.length ? (
-          holds.map((h) => <Row key={h.stock} q={quote(h.stock, t)} qty={h.qty} onOpen={() => onOpen(h.stock)} />)
-        ) : (
-          <Empty icon="bag" title="아직 가진 종목이 없어요" text="전체에서 골라 첫 주식을 매수해 보세요" go="전체 종목 보기" onGo={() => pick('all')} />
-        )}
-        <div className="sect t9 sub">오늘 많이 움직였어요</div>
-        {others.map((q) => (
-          <Row key={q.stock.id} q={q} onOpen={() => onOpen(q.stock.id)} />
-        ))}
-      </>
+  if (filter === 'hold') {
+    body = holds.length ? (
+      holds.map((h) => <Row key={h.stock} q={quote(h.stock, t)} qty={h.qty} onOpen={() => onOpen(h.stock)} />)
+    ) : (
+      <Empty icon="bag" title="아직 가진 종목이 없어요" text="시장에서 골라 첫 주식을 매수해 보세요" go="시장 보러 가기" onGo={onMarket} />
     );
-  } else if (filter === 'watch') {
+  } else {
     body = a.watch.length ? (
       a.watch.map((id) => <Row key={id} q={quote(id, t)} held={heldQty.get(id)} onOpen={() => onOpen(id)} />)
     ) : (
-      <Empty icon="star" title="관심 종목이 없어요" text="종목 화면의 별을 누르면 여기 모여요" go="전체 종목 보기" onGo={() => pick('all')} />
+      <Empty icon="star" title="관심 종목이 없어요" text="종목 화면의 별을 누르면 여기 모여요" go="시장 보러 가기" onGo={onMarket} />
     );
-  } else {
-    body = all
-      .filter((q) => sector < 0 || q.stock.sector === SECTORS[sector]!.id)
-      .map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />);
   }
 
   return (
     <div className="scroll" ref={scroll}>
-      <div className="head open-head">
-        <span className="t9 sub">
-          <span className="app-name">투스증권</span> · 내 투자
-        </span>
+      <div className="head">
+        <span className="t9 sub">내 투자</span>
         <span className="t14 total">
           {won(p.total)}
           <small>원</small>
@@ -159,79 +133,90 @@ export function StockList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen
         <span className={`t11${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
       </div>
       <div className="stick" ref={stick}>
-        {finding ? (
-          <div className="findbar">
-            <label className="findbox px6">
-              <Icon name="find" />
-              <input
-                type="search"
-                placeholder="종목 이름"
-                autoComplete="off"
-                aria-label="종목 이름으로 찾기"
-                autoFocus
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="cancel t9"
-              onClick={() => {
-                setFinding(false);
-                setQuery('');
-              }}
-            >
-              닫기
+        <div className="chips" role="group" aria-label="종목 범위">
+          {(
+            [
+              ['hold', `보유 ${holds.length}`],
+              ['watch', `관심 ${a.watch.length}`],
+            ] as [Filter, string][]
+          ).map(([f, label]) => (
+            <button key={f} type="button" className="chip t9 px6" aria-pressed={filter === f} onClick={() => pick(f)}>
+              {label}
             </button>
-          </div>
-        ) : (
-          <div className="chips" role="group" aria-label="종목 범위">
-            {(
-              [
-                ['hold', `보유 ${holds.length}`],
-                ['watch', `관심 ${a.watch.length}`],
-                ['all', `전체 ${all.length}`],
-              ] as [Filter, string][]
-            ).map(([f, label]) => (
-              <button key={f} type="button" className="chip t9 px6" aria-pressed={filter === f} onClick={() => pick(f)}>
-                {label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="find"
-              aria-label="종목 찾기"
-              onClick={() => {
-                setFinding(true);
-                if (scroll.current && stick.current) scroll.current.scrollTop = stick.current.offsetTop;
-              }}
-            >
-              <Icon name="find" />
-            </button>
-          </div>
-        )}
-        {!finding && filter === 'all' && (
-          <div className="sectors" role="group" aria-label="업종">
-            {['모든 업종', ...SECTORS.map((s) => s.name)].map((n, i) => (
-              <button
-                key={n}
-                type="button"
-                className="t9 px6"
-                aria-pressed={sector === i - 1}
-                onClick={(e) => {
-                  setSector(i - 1);
-                  const b = e.currentTarget;
-                  b.parentElement!.scrollLeft = Math.max(0, b.offsetLeft - (390 - b.offsetWidth) / 2);
-                  toTop();
-                }}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-        )}
+          ))}
+        </div>
       </div>
       <div className="list">{body}</div>
+    </div>
+  );
+}
+
+/** 시장 탭: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다(버튼 하나로 상승률순 ↔ 하락률순) */
+export function MarketList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (id: string) => void }) {
+  const [sector, setSector] = useState(-1);
+  const [query, setQuery] = useState('');
+  const [up, setUp] = useState(() => !devFlags.includes('down'));
+  const scroll = useRef<HTMLDivElement>(null);
+  const heldQty = new Map(Object.entries(game.account.holdings).map(([id, h]) => [id, h.qty]));
+  const toTop = () => {
+    if (scroll.current) scroll.current.scrollTop = 0;
+  };
+  const hit = movers(t)
+    .filter((q) => (sector < 0 || q.stock.sector === SECTORS[sector]!.id) && match(q.stock.name, query))
+    .sort((x, y) => (up ? y.change - x.change : x.change - y.change));
+
+  return (
+    <div className="scroll" ref={scroll}>
+      <div className="stick flat">
+        <div className="findbar">
+          <label className="findbox px6">
+            <Icon name="find" />
+            <input type="search" placeholder="종목 이름" autoComplete="off" aria-label="종목 이름으로 찾기" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            className="sort t9 px6"
+            aria-label="정렬 바꾸기"
+            onClick={() => {
+              setUp(!up);
+              toTop();
+            }}
+          >
+            {up ? '상승률순' : '하락률순'}
+            <span className={`ar ${up ? 'up' : 'down'}`} aria-hidden="true">
+              {up ? '▲' : '▼'}
+            </span>
+          </button>
+        </div>
+        <div className="sectors" role="group" aria-label="업종">
+          {['모든 업종', ...SECTORS.map((s) => s.name)].map((n, i) => (
+            <button
+              key={n}
+              type="button"
+              className="t9 px6"
+              aria-pressed={sector === i - 1}
+              onClick={(e) => {
+                setSector(i - 1);
+                const b = e.currentTarget;
+                b.parentElement!.scrollLeft = Math.max(0, b.offsetLeft - (390 - b.offsetWidth) / 2);
+                toTop();
+              }}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="count t9 sub">
+          {sector < 0 && !query ? '모든 종목' : '찾은 종목'} {hit.length}개
+        </div>
+      </div>
+      <div className="list">
+        {hit.length ? (
+          hit.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
+        ) : (
+          <Empty icon="find" title="찾는 종목이 없어요" text="이름을 다시 확인해 주세요" />
+        )}
+      </div>
     </div>
   );
 }

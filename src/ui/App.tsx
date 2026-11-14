@@ -289,7 +289,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     setOpenState(v);
     if (!v && full) setFull(false);
   };
-  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') ? 'me' : 'stock'));
+  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') ? 'me' : devFlags.includes('market') ? 'market' : 'stock'));
   const [view, setView] = useState<PhoneView>(() => {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };

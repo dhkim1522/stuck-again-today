@@ -12,13 +12,14 @@ import { MeTab } from './MeTab.tsx';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
-import { StockList } from './StockList.tsx';
+import { MarketList, StockList } from './StockList.tsx';
 
 export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string };
-export type PhoneTab = 'stock' | 'news' | 'me';
+export type PhoneTab = 'stock' | 'market' | 'news' | 'me';
 
 const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
   { id: 'stock', name: '증권', icon: 'chart' },
+  { id: 'market', name: '시장', icon: 'find' },
   { id: 'news', name: '뉴스', icon: 'news' },
   { id: 'me', name: '내 정보', icon: 'me' },
 ];
@@ -63,12 +64,18 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
   const changed = () => redraw((n) => n + 1);
   const total = portfolio(game.account, world, t).total;
   const today = todayPnl(game.account, t).rate;
-  const detail = tab === 'stock' && view.kind === 'stock';
+  const detail = (tab === 'stock' || tab === 'market') && view.kind === 'stock';
 
   return (
     <div className={`sheet px-top${open ? ' open' : ''}`}>
-      {/* 종목 화면에서는 위쪽 별과 겹쳐서 폰 모드일 때만 (작은 장면 창 오른쪽) */}
-      {open && (full || !detail) && <ModeButton full={full} onClick={() => setFull(!full)} />}
+      {/* 맨 윗줄(48px)은 앱 이름·손잡이·크게/작게 전용. 아래 내용과 겹치지 않는다 */}
+      {open && <ModeButton full={full} onClick={() => setFull(!full)} />}
+      {open && (
+        <span className="brand t9" aria-label="증권 앱 이름">
+          <i />
+          투스증권
+        </span>
+      )}
       <button type="button" className="grip" aria-label={open ? '폰 닫기' : '폰 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
@@ -92,7 +99,8 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
       {open && detail && <StockDetail game={game} t={t} id={view.id} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} />}
       {open && !detail && (
         <>
-          {tab === 'stock' && <StockList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
+          {tab === 'stock' && <StockList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onMarket={() => setTab('market')} />}
+          {tab === 'market' && <MarketList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {tab === 'me' && <MeTab game={game} t={t} onChange={changed} />}
           <nav className="tabs" aria-label="폰 메뉴">

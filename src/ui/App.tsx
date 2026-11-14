@@ -12,6 +12,8 @@ import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
+import { recordDex } from './dex.ts';
+import { markMoment, specialMoment } from './moments.ts';
 import { TestButton } from './TestPanel.tsx';
 import { checkGuides, nextGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
@@ -373,6 +375,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       if (open) setAlert({ tag: e!.item.tag, title: e!.item.title, open: () => openNews(e!) });
       else {
         markSeen(game, e!.item.id);
+        recordDex(game, e!);
         setShown({ entry: e!, entrance: entranceOf(e!) });
       }
       return;
@@ -390,6 +393,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [alert]);
   /** 지난 소식을 다시 본다 (뉴스 탭, 종목 화면, 알림에서) */
   const openNews = (e: NewsEntry) => {
+    recordDex(game, e);
     markSeen(game, e.item.id);
     setAlert(null);
     setShown({ entry: e, entrance: 'quiet' });
@@ -443,7 +447,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [anim]);
 
   const cond = conditionsFor(game.account, world, t);
-  const rule = pickScene(cond, undefined, sceneVariants(game.account));
+  const moment = specialMoment(game, t);
+  const rule = pickScene(cond, undefined, sceneVariants(game.account), moment);
+  // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
+  useEffect(() => {
+    if (moment && rule?.moment) markMoment(game, moment, t.day);
+  }, [moment, rule, game, t.day]);
   const sceneName = rule?.scene ?? 'homeNight';
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);

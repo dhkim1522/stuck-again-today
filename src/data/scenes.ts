@@ -26,6 +26,11 @@ export interface SceneRule {
    */
   variant?: string;
   /**
+   * 가까이 잡은 특별 장면의 때 (src/ui/moments.ts): 'upperDay' 상한가 날, 'bigLoss' 크게 물린 날(-7%), 'bigWin' 대박 날(+7%), 'payday' 월급날.
+   * 겹치면 그 순서가 먼저이고, 같은 특별 장면은 7거래일 안에 다시 나오지 않는다. 장소는 퇴근길·밤의 집을 권한다
+   */
+  moment?: ('upperDay' | 'bigLoss' | 'bigWin' | 'payday')[];
+  /**
    * (지금은 쓰지 않음: 폰 모드 버튼을 2026-11-14에 없앴다. 다시 쓸 때를 위해 값은 둔다)
    * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
    * 주인공의 머리와 어깨가 창 가운데에 오게 잡는다. 없으면 FOCUS_DEFAULT

@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.stubGlobal('location', { hash: '' });
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+const G = await import('./game.ts');
+const D = await import('./dex.ts');
+const M = await import('./moments.ts');
+const { pickScene } = await import('../engine/scenes.ts');
+const { placeAt } = await import('../engine/conditions.ts');
+const { EVENTS } = await import('../data/events.ts');
+const { recentNews } = await import('./news.ts');
+const { sync } = await import('../engine/player.ts');
+
+describe('사건 도감', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 10, 14, 10, 0));
+  const g = G.start('물개');
+  const t = { day: g.clock.game.day + 10, minute: 23 * 60 };
+
+  it('처음 본 소식으로 칸이 열리고, 결말을 보면 도장이 찍힌다(같은 결말은 한 번)', () => {
+    const all = recentNews(t, 10).flatMap((x) => x.items);
+    expect(all.length).toBeGreaterThan(0);
+    for (const e of all) D.recordDex(g, e);
+    for (const e of all) D.recordDex(g, e);
+    const p = D.dexProgress(g);
+    expect(p.seen).toBe(new Set(all.map((e) => e.item.template)).size);
+    expect(p.total).toBe(EVENTS.length);
+    const ended = all.find((e) => D.dexEndings(g, e.item.template).seen > 0);
+    if (ended) {
+      const r = D.dexEndings(g, ended.item.template);
+      expect(r.seen).toBeLessThanOrEqual(r.total);
+      expect(new Set(D.dexOf(g)[ended.item.template]!.endings).size).toBe(D.dexOf(g)[ended.item.template]!.endings.length);
+    }
+  });
+});
+
+describe('특별 장면의 때', () => {
+  const g = G.start('둘');
+  const d0 = g.clock.game.day;
+  const cond = (day: number) => ({ ...placeHome(day) });
+  function placeHome(day: number) {
+    const p = placeAt(21 * 60);
+    return { date: '', day, minute: 21 * 60, weekday: 1, place: p.id, placeName: p.name, timeOfDay: 'night' as const, session: 'closed' as const, season: 'autumn' as const, weather: 'clear' as const, special: [], events: { today: [], ongoing: [] }, fearGreed: 50, account: 'normal' as const };
+  }
+  const rules = [
+    { scene: 'homeNight', place: 'home' as const },
+    { scene: 'paydayHome', place: 'home' as const, moment: ['payday' as const] },
+  ];
+
+  it('월급날이면 특별 장면, 7거래일 쉰다(나온 그날은 계속)', () => {
+    // 월급날 찾기
+    let pay = -1;
+    for (let n = d0; n < d0 + 40 && pay < 0; n++) {
+      sync(g.account, G.world, { day: n, minute: 21 * 60 });
+      if (g.account.ledger.some((e) => e.kind === 'salary' && e.day === n)) pay = n;
+    }
+    expect(pay).toBeGreaterThan(0);
+    const t = { day: pay, minute: 21 * 60 };
+    const m = M.specialMoment(g, t);
+    expect(m).toBe('payday');
+    expect(pickScene(cond(pay), rules, {}, m)?.scene).toBe('paydayHome');
+    M.markMoment(g, 'payday', pay);
+    expect(M.specialMoment(g, t)).toBe('payday'); // 그날은 계속
+    // 평소 날에는 특별 장면이 아니다
+    expect(pickScene(cond(pay + 1), rules, {}, undefined)?.scene).toBe('homeNight');
+  });
+
+  it('최근 7거래일 안에 나왔으면 쉬고, 7거래일이 지나면 다시', () => {
+    let pay = -1;
+    for (let n = d0; n < d0 + 40 && pay < 0; n++) if (g.account.ledger.some((e) => e.kind === 'salary' && e.day === n)) pay = n;
+    const t = { day: pay, minute: 21 * 60 };
+    g.moments = { payday: pay - 3 };
+    expect(M.specialMoment(g, t)).toBeUndefined();
+    g.moments = { payday: pay - 7 };
+    expect(M.specialMoment(g, t)).toBe('payday');
+  });
+});

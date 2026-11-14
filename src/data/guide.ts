@@ -33,5 +33,4 @@ export const GUIDE: GuideLine[] = [
   { id: 'first-back', order: 16, when: '처음으로 창을 닫았다가 돌아온 요약 화면을 닫았을 때', text: '창을 닫아 둔 사이에도 세상은 흘렀어요. 지난 소식은 뉴스 탭에 있어요.' },
   { id: 'first-payday', order: 17, when: '처음 월급이 들어온 날 아침', text: '월급날이에요. 무엇을 살지, 아껴 둘지는 내 몫이에요.' },
   { id: 'first-minus', order: 18, when: '현금이 처음 0원 아래로 내려갔을 때', text: '현금이 마이너스예요. 팔거나 월급을 기다리는 동안은 매수할 수 없어요.' },
-  { id: 'first-bigmode', order: 19, when: '폰을 세 번째로 열었을 때(폰 모드를 아직 안 써 봤다면)', text: '크게를 누르면 투스증권만 화면 가득 볼 수 있어요.' },
 ];

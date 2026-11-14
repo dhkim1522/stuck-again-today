@@ -2,7 +2,7 @@
 //
 // 계좌는 "어디까지 정산했나(at)"를 기억한다. 화면은 지금 게임 시각까지 sync()를 부른 뒤 보여 주면 된다.
 // sync는 그사이 지나간 아침(생활비·월급·월세), 생활 카드, 20시 결산을 차례로 처리한다. 접속하지 않은 날도 같다.
-// 계좌는 그대로 JSON으로 저장할 수 있다(브라우저 저장은 화면 단계에서).
+// 계좌는 그대로 JSON으로 저장할 수 있다(브라우저 저장은 화면 단계에서). 오래된 장부·결산·카드는 덜어 내 저장이 커지지 않게 한다.
 //
 // 정해진 규칙
 // - 매수·매도는 장이 열린 08:00~20:00에만, 그 순간 가격으로 바로 체결. 수수료·세금 없음.
@@ -22,6 +22,19 @@ import { Rng } from './rng.ts';
 import type { World } from './world.ts';
 
 export type GameWorld = World<EventState, NewsItem>;
+
+// 지난 기록 덜어 내기. 매일 사고파는 사람이면 3년에 1.5MB까지 커지므로(src/tools/save-size.ts) 오래된 것은 버린다.
+// 덜어 내도 계좌는 똑같이 움직인다: 결산은 그날 장부만, 계좌 상태는 최근 며칠 결산만, 생활 카드는 쉬는 기간만큼만 본다.
+// 화면도 이 안에서 본다: 내 정보 탭은 이번 달 장부와 최근 7일, 돌아왔을 때 요약은 최근 20거래일.
+// (시험에서 덜어 내지 않은 계좌와 견주려고 바꿀 수 있는 객체로 둔다)
+export const HISTORY = {
+  /** 장부(ledger)와 결산(days)은 최근 이만큼의 거래일을 남긴다 (석 달 남짓) */
+  keepDays: 70,
+  /** 날마다 덜지 않고 이만큼 더 쌓이면 한꺼번에 덜어 낸다 (화면은 기록 길이가 바뀌면 저장한다) */
+  trimEvery: 20,
+};
+/** 생활 카드는 가장 긴 쉬는 기간(cooldown)만큼 남긴다. 아직 고르지 않은 카드는 늘 남긴다 */
+const CARD_KEEP_DAYS = Math.max(...LIFE_CARDS.map((c) => c.cooldown));
 
 export interface Holding {
   qty: number;
@@ -103,6 +116,8 @@ export interface Account {
   cards: CardShown[];
   recentLines: string[];
   everBought: boolean;
+  /** 처음 매수한 거래일 (오늘의 한 줄 firstBuy. 장부를 덜어 내도 남는다). 산 적 없으면 없음 */
+  firstBuyDay?: number;
   resets: number;
 }
 
@@ -138,6 +153,11 @@ export function saveAccount(a: Account): string {
 export function loadAccount(json: string): Account {
   const a = JSON.parse(json) as Account;
   if (a.version !== 1) throw new Error(`알 수 없는 저장 형식: ${String(a.version)}`);
+  // firstBuyDay가 생기기 전 저장: 그때는 장부를 덜어 내지 않았으니 장부에서 찾는다
+  if (a.firstBuyDay === undefined) {
+    const days = a.ledger.filter((e) => e.kind === 'buy').map((e) => e.day);
+    if (days.length) a.firstBuyDay = Math.min(...days);
+  }
   return a;
 }
 
@@ -224,6 +244,7 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
   a.cash -= amount;
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'buy', amount: -amount, stock, qty, price: c.price });
   a.everBought = true;
+  if (a.firstBuyDay === undefined || t.day < a.firstBuyDay) a.firstBuyDay = t.day;
   return { ok: true, price: c.price, qty, amount };
 }
 
@@ -377,7 +398,9 @@ export function pickDailyLine(seed: string, date: string, s: LineSituation, rece
 /** 지금(to)까지 지나간 일을 차례로 처리한다. 접속하지 않은 날들도 같다. 여러 번 불러도 같은 결과 */
 export function sync(a: Account, world: GameWorld, to: GameTime): void {
   if (compareTime(to, a.at) <= 0) return;
-  for (let day = a.at.day; day <= to.day; day++) {
+  // 이번에 처리할 것은 from 뒤부터. (생활 카드가 20:00 정각에 뜨는 날 결산이 함께 건너뛰어지지 않게, 움직이는 a.at이 아니라 처음 시각과 견준다)
+  const from = a.at;
+  for (let day = from.day; day <= to.day; day++) {
     const date = world.calendar.dateOf(day);
     const steps: { minute: number; run: () => void }[] = [
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
@@ -387,7 +410,7 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
     steps.sort((x, y) => x.minute - y.minute);
     for (const s of steps) {
       const at = { day, minute: s.minute };
-      if (compareTime(at, a.at) <= 0 || compareTime(at, to) > 0) continue;
+      if (compareTime(at, from) <= 0 || compareTime(at, to) > 0) continue;
       a.at = at;
       s.run();
     }
@@ -444,7 +467,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
     if (e.kind === 'sell' && close > e.price! * 1.03 && !flags.includes('soldThenRose')) flags.push('soldThenRose');
     if (e.kind === 'buy' && close < e.price! * 0.97 && !flags.includes('boughtThenFell')) flags.push('boughtThenFell');
   }
-  const firstBuyToday = trades.some((e) => e.kind === 'buy') && !a.ledger.some((e) => e.kind === 'buy' && e.day < day);
+  const firstBuyToday = trades.some((e) => e.kind === 'buy') && !(a.firstBuyDay !== undefined && a.firstBuyDay < day);
   if (firstBuyToday) flags.push('firstBuy');
   if (p.holdings.length === 0) flags.push('noHoldings');
   else if (trades.length === 0) flags.push('noTrade');
@@ -485,6 +508,16 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
   });
   a.base = p.total;
   a.flow = 0;
+  trimHistory(a, day);
+}
+
+/** 그날 결산 뒤 오래된 기록을 덜어 낸다 (HISTORY). 기록이 trimEvery만큼 더 쌓였을 때만 */
+function trimHistory(a: Account, day: number): void {
+  if (a.days.length <= HISTORY.keepDays + HISTORY.trimEvery) return;
+  const from = day - HISTORY.keepDays + 1;
+  a.days = a.days.filter((d) => d.day >= from);
+  a.ledger = a.ledger.filter((e) => e.day >= from);
+  a.cards = a.cards.filter((c) => c.pending || c.day > day - CARD_KEEP_DAYS);
 }
 
 /** 20시 결산 (그날 기록). 아직 결산 전이면 없음 */

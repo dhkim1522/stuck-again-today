@@ -3,6 +3,7 @@ import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { createEventSource } from './events.ts';
 import {
+  HISTORY,
   buy,
   chooseCard,
   dreamReset,
@@ -15,6 +16,7 @@ import {
   saveAccount,
   sell,
   sync,
+  type Account,
   type GameWorld,
 } from './player.ts';
 import { World } from './world.ts';
@@ -187,5 +189,69 @@ describe('꿈이었다, 저장', () => {
     buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'hanbit-semi', 3);
     sync(a, world, { day: a.startDay + 10, minute: 21 * 60 });
     expect(loadAccount(saveAccount(a))).toEqual(a);
+  });
+});
+
+describe('지난 기록 덜어 내기', () => {
+  it('오래된 장부·결산·카드를 덜어 낸 계좌도 덜어 내지 않은 계좌와 똑같이 움직인다', () => {
+    // 첫날 한 번 사고 100거래일을 들고만 있다가(그사이 첫 매수 장부가 덜려 나간다), 그 뒤로는 매일 사고판다.
+    // 생활 카드의 가장 긴 쉬는 기간보다 길게 돌려 카드도 덜려 나가게 한다.
+    const maxCooldown = Math.max(...LIFE_CARDS.map((c) => c.cooldown));
+    const n = maxCooldown + 60;
+    const a = newAccount(world, '2026-11-16');
+    const ref = newAccount(world, '2026-11-16');
+    const untrimmed = (run: () => void) => {
+      const keep = HISTORY.keepDays;
+      HISTORY.keepDays = Infinity;
+      try {
+        run();
+      } finally {
+        HISTORY.keepDays = keep;
+      }
+    };
+    const day = (acc: Account, d: number) => {
+      const t = { day: d, minute: 10 * 60 };
+      const listed = world.listedOn(cal.dateOf(d));
+      if (d === acc.startDay || d >= acc.startDay + 100) {
+        const stock = listed[(d * 7) % listed.length]!.id;
+        const qty = Math.floor(maxBuy(acc, world, t, stock) * 0.3);
+        if (qty > 0) buy(acc, world, t, stock, qty);
+      }
+      const held = Object.keys(acc.holdings);
+      if (d >= acc.startDay + 100 && held.length > 5) sell(acc, world, { day: d, minute: 14 * 60 }, held[0]!, acc.holdings[held[0]!]!.qty);
+      const night = { day: d, minute: 23 * 60 };
+      sync(acc, world, night);
+      for (const p of pendingCards(acc)) chooseCard(acc, p.key, (d % 2) as 0 | 1, night);
+    };
+    for (let d = a.startDay; d < a.startDay + n; d++) {
+      day(a, d);
+      untrimmed(() => day(ref, d));
+      expect(a.days.at(-1)).toEqual(ref.days.at(-1));
+    }
+    // 덜어 냈다
+    expect(ref.days.length).toBe(n); // 날마다 결산이 남는다 (생활 카드가 20:00 정각에 뜬 2027-05-17도)
+    expect(a.days.length).toBeLessThanOrEqual(HISTORY.keepDays + HISTORY.trimEvery);
+    expect(a.ledger.length).toBeLessThan(ref.ledger.length);
+    expect(a.cards.length).toBeLessThan(ref.cards.length);
+    expect(saveAccount(a).length).toBeLessThan(saveAccount(ref).length / 2);
+    // 남은 것은 같고, 계좌는 똑같다
+    const from = a.days[0]!.day;
+    expect(a.days).toEqual(ref.days.slice(-a.days.length));
+    expect(a.ledger).toEqual(ref.ledger.filter((e) => e.day >= from));
+    expect(a.cards).toEqual(ref.cards.slice(-a.cards.length));
+    const { days: _d, ledger: _l, cards: _c, ...rest } = a;
+    const { days: _rd, ledger: _rl, cards: _rc, ...refRest } = ref;
+    expect(rest).toEqual(refRest);
+    // 첫 매수 장부가 덜려 나간 뒤 다시 사도 firstBuy가 아니다
+    expect(ref.days.filter((r) => r.flags.includes('firstBuy')).map((r) => r.day)).toEqual([a.startDay]);
+  });
+  it('첫 매수일이 없던 예전 저장은 장부에서 찾아 넣는다', () => {
+    const a = newAccount(world, '2026-11-16');
+    buy(a, world, { day: a.startDay + 2, minute: 10 * 60 }, 'hanbit-semi', 3);
+    buy(a, world, { day: a.startDay + 3, minute: 10 * 60 }, 'hanbit-semi', 3);
+    expect(a.firstBuyDay).toBe(a.startDay + 2);
+    const old = JSON.parse(saveAccount(a)) as Account;
+    delete old.firstBuyDay;
+    expect(loadAccount(JSON.stringify(old))).toEqual(a);
   });
 });

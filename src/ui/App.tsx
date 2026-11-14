@@ -11,6 +11,7 @@ import { pickScene } from '../engine/scenes.ts';
 import { dateLabel, pct, tone, won } from './format.ts';
 import { goToSleep, load, now, setSpeed, start, tick, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
+import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
 const slow = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 */
@@ -19,6 +20,15 @@ const FRAME_MS = slow ? 1000 : 83;
 export function App() {
   const [game, setGame] = useState<Game | null>(() => load());
   const [firstMorning, setFirstMorning] = useState(false);
+  // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다
+  useEffect(() => {
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
   return (
     <Stage>
       {game ? (
@@ -96,6 +106,30 @@ function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: st
     return () => cancelAnimationFrame(raf);
   }, []);
   return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
+}
+
+// ───────────────────────── 소리 끄고 켜기 ─────────────────────────
+
+const SPEAKER = ['............', '....c.......', '...cc.......', '..ccc.......', 'cccccc......', 'cccccc......', 'cccccc......', 'cccccc......', '..ccc.......', '...cc.......', '....c.......', '............'];
+const WAVES = ['............', '............', '.........c..', '.......c..c.', '........c.c.', '........c.c.', '........c.c.', '........c.c.', '.......c..c.', '.........c..', '............', '............'];
+const CROSS = ['............', '............', '............', '............', '.......c...c', '........c.c.', '.........c..', '........c.c.', '.......c...c', '............', '............', '............'];
+
+function SoundToggle() {
+  const [muted, setM] = useState(isMuted);
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => onMuteChange(() => setM(isMuted())), []);
+  useEffect(() => {
+    const g = ref.current!.getContext('2d')!;
+    g.clearRect(0, 0, 12, 12);
+    g.fillStyle = getComputedStyle(ref.current!).color;
+    for (const rows of [SPEAKER, muted ? CROSS : WAVES])
+      rows.forEach((row, y) => [...row].forEach((ch, x) => ch === 'c' && g.fillRect(x, y, 1, 1)));
+  }, [muted]);
+  return (
+    <button type="button" className="sound px6" aria-label={muted ? '소리 켜기' : '소리 끄기'} onClick={() => setMuted(!muted)}>
+      <canvas ref={ref} width={12} height={12} className={muted ? 'off' : ''} />
+    </button>
+  );
 }
 
 // ───────────────────────── 처음 시작 ─────────────────────────
@@ -210,6 +244,24 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     return () => clearTimeout(id);
   }, [anim]);
 
+  // 연출의 소리: 어두워질 때 잠드는 소리, 새벽빛에 올라가는 소리, 덮개가 걷히면 알람
+  useEffect(() => {
+    if (!anim || anim.freeze != null) return;
+    const u = anim.u0 + (performance.now() - anim.t0) / 1000;
+    const timers: number[] = [];
+    let stopAlarm = () => {};
+    const at = (sec: number, f: () => void) => {
+      if (sec >= u - 0.05) timers.push(window.setTimeout(f, Math.max(0, (sec - u) * 1000)));
+    };
+    at(1.6, () => play('sleep'));
+    at(5.4, () => play('dawn'));
+    at(7, () => (stopAlarm = playFor('alarm', SLEEP_END - 7)));
+    return () => {
+      timers.forEach(clearTimeout);
+      stopAlarm();
+    };
+  }, [anim]);
+
   const cond = conditionsFor(game.account, world, t);
   const rule = pickScene(cond);
   const sceneName = rule?.scene ?? 'homeNight';
@@ -316,21 +368,24 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           ▶▶
         </div>
         {!anim && (
-          <div className="speed px6" role="group" aria-label="시간 빠르기">
-            {([1, 2] as Speed[]).map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="t11 px6"
-                aria-pressed={game.clock.speed === s}
-                onClick={() => {
-                  setSpeed(game, s);
-                  redraw((n) => n + 1);
-                }}
-              >
-                {s}x
-              </button>
-            ))}
+          <div className="hud-right">
+            <div className="speed px6" role="group" aria-label="시간 빠르기">
+              {([1, 2] as Speed[]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="t11 px6"
+                  aria-pressed={game.clock.speed === s}
+                  onClick={() => {
+                    setSpeed(game, s);
+                    redraw((n) => n + 1);
+                  }}
+                >
+                  {s}x
+                </button>
+              ))}
+            </div>
+            <SoundToggle />
           </div>
         )}
       </div>

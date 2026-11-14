@@ -1,0 +1,137 @@
+// 효과음 내기 (Web Audio). 소리 모양은 src/data/sounds.ts.
+// 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다. 그래서 처음 누를 때 unlock()으로 연다.
+// 끄고 켜기는 이 브라우저에만 기억한다.
+
+import { MASTER_VOLUME, SOUNDS, type SoundDef, type SoundId } from '../data/sounds.ts';
+
+const KEY = 'stuck-again-today:sound';
+let ctx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+let muted = (() => {
+  try {
+    return localStorage.getItem(KEY) === 'off';
+  } catch {
+    return false;
+  }
+})();
+const listeners = new Set<() => void>();
+
+export function isMuted(): boolean {
+  return muted;
+}
+
+export function setMuted(v: boolean): void {
+  muted = v;
+  try {
+    localStorage.setItem(KEY, v ? 'off' : 'on');
+  } catch {
+    // 기억하지 못해도 이번 판에는 적용된다
+  }
+  if (v) stopAll();
+  listeners.forEach((f) => f());
+}
+
+export function onMuteChange(f: () => void): () => void {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+
+/** 화면을 처음 누를 때 부른다 */
+export function unlock(): void {
+  if (!ctx) {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+  }
+  if (ctx.state === 'suspended') void ctx.resume();
+}
+
+function noiseBuffer(c: BaseAudioContext): AudioBuffer {
+  const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
+  const d = b.getChannelData(0);
+  // 8비트 느낌: 몇 샘플씩 같은 값을 유지하는 거친 쉬익
+  for (let i = 0; i < d.length; i += 4) d.fill(Math.random() * 2 - 1, i, i + 4);
+  return b;
+}
+
+/** 한 소리를 t0(초, 그 컨텍스트 시각)에 시작하도록 걸어 둔다. 미리 듣기·검사에서도 쓴다 */
+export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0: number): AudioScheduledSourceNode[] {
+  const nodes: AudioScheduledSourceNode[] = [];
+  for (const tone of def.tones) {
+    const start = t0 + tone.at;
+    const end = start + tone.dur;
+    const g = c.createGain();
+    const peak = tone.vol * MASTER_VOLUME;
+    // 딸깍 소리가 나지 않게 아주 짧게 올렸다가, 끝까지 줄인다
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(peak, start + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    g.connect(out);
+    let src: AudioScheduledSourceNode;
+    if (tone.wave === 'noise') {
+      const s = c.createBufferSource();
+      if (c === ctx) s.buffer = noise ??= noiseBuffer(c);
+      else s.buffer = noiseBuffer(c);
+      s.loop = true;
+      src = s;
+    } else {
+      const o = c.createOscillator();
+      o.type = tone.wave;
+      o.frequency.setValueAtTime(tone.freq, start);
+      if (tone.to) o.frequency.linearRampToValueAtTime(tone.to, end);
+      src = o;
+    }
+    src.connect(g);
+    src.start(start);
+    src.stop(end + 0.02);
+    nodes.push(src);
+  }
+  return nodes;
+}
+
+const playing = new Set<AudioScheduledSourceNode>();
+
+function stopAll(): void {
+  for (const n of playing) {
+    try {
+      n.stop();
+    } catch {
+      // 이미 멈춘 소리
+    }
+  }
+  playing.clear();
+}
+
+/** 한 번 낸다. 꺼져 있거나 아직 화면을 누르지 않았으면 조용히 넘어간다 */
+export function play(id: SoundId): void {
+  if (muted || !ctx || ctx.state !== 'running') return;
+  for (const n of schedule(ctx, ctx.destination, SOUNDS[id], ctx.currentTime + 0.01)) {
+    playing.add(n);
+    n.onended = () => playing.delete(n);
+  }
+}
+
+/** 되풀이하는 소리(알람)를 seconds초 동안. 멈추는 함수를 돌려준다 */
+export function playFor(id: SoundId, seconds: number): () => void {
+  if (muted || !ctx || ctx.state !== 'running' || seconds <= 0) return () => {};
+  const def: SoundDef = SOUNDS[id];
+  const period = def.period ?? seconds;
+  const mine: AudioScheduledSourceNode[] = [];
+  for (let at = 0; at < seconds; at += period) {
+    for (const n of schedule(ctx, ctx.destination, def, ctx.currentTime + 0.01 + at)) {
+      mine.push(n);
+      playing.add(n);
+      n.onended = () => playing.delete(n);
+    }
+  }
+  return () => {
+    for (const n of mine) {
+      try {
+        n.stop();
+      } catch {
+        // 이미 멈춘 소리
+      }
+      playing.delete(n);
+    }
+  };
+}

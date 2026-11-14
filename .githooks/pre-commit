@@ -19,7 +19,7 @@ done
 
 branch=$(git rev-parse --abbrev-ref HEAD)
 case "$branch" in
-  design|engine|plan) role=$branch ;;
+  design|engine|plan|lead|test) role=$branch ;;
   main)
     echo "main에 직접 커밋하지 않는다 (TEAM.md). 자기 브랜치로 옮긴 뒤 커밋한다." >&2
     echo "  디자이너: git switch design 2>/dev/null || git switch -c design   (고치던 파일은 그대로 따라온다)" >&2

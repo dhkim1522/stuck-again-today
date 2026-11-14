@@ -12,14 +12,16 @@ case "$branch" in
   design) role=design; name=디자이너 ;;
   engine) role=engine; name=개발자 ;;
   plan) role=plan; name=기획자 ;;
+  lead) role=lead; name=리더 ;;
+  test) role=test; name=테스터 ;;
   *) role= ;;
 esac
 
 if [ "$mode" = start ]; then
   if [ -n "$role" ]; then
-    echo "[팀 알림] 이 세션은 ${name} 세션이다(브랜치 $branch). TEAM.md와 handoff/$role.md를 먼저 읽고, 맨 위 \"받은 부탁\"부터 본다."
+    echo "[팀 알림] 이 세션은 ${name} 세션이다(브랜치 $branch). TEAM.md, ROADMAP.md, handoff/$role.md를 먼저 읽고, 맨 위 \"받은 부탁\"부터 본다."
   else
-    echo "[팀 알림] 이 폴더는 '$branch' 브랜치에 있다. TEAM.md를 읽고 자기 역할의 브랜치(design·engine·plan)로 옮겨서 일한다. main에서는 직접 커밋하지 않는다."
+    echo "[팀 알림] 이 폴더는 '$branch' 브랜치에 있다. TEAM.md를 읽고 자기 역할의 브랜치(lead·plan·design·engine·test)로 옮겨서 일한다. main에서는 직접 커밋하지 않는다."
   fi
 fi
 
@@ -28,7 +30,7 @@ remote=$(git rev-parse -q --verify origin/main 2>/dev/null) || exit 0
 behind=$(git rev-list --count HEAD..origin/main 2>/dev/null)
 [ "${behind:-0}" -gt 0 ] || exit 0
 
-watch="TEAM.md CLAUDE.md team/owners.txt"
+watch="TEAM.md CLAUDE.md ROADMAP.md team/owners.txt"
 [ -n "$role" ] && watch="$watch handoff/$role.md"
 changed=$(git -c core.quotepath=false diff --name-only HEAD...origin/main -- $watch 2>/dev/null)
 state=$(git rev-parse --git-path team-notice-seen)

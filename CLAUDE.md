@@ -14,7 +14,7 @@
 
 ## 현재 상태
 
-이 게임은 디자이너·개발자·기획자 세션 셋이 폴더와 브랜치를 나눠 만든다. **먼저 [TEAM.md](TEAM.md)를 읽고**, 지금 버전의 할 일을 [ROADMAP.md](ROADMAP.md)에서 확인한 뒤, 자기 인수인계 파일(`handoff/design.md`, `handoff/engine.md`, `handoff/plan.md`)에서 진행 상황과 다음 할 일, "받은 부탁"을 본다. 세션을 마칠 때마다 자기 인수인계 파일을 갱신한다. `main`에서 직접 일하지 않고, 커밋은 자기 파일만 이름으로 담는다.
+이 게임은 리더·기획자·디자이너·개발자·테스터 세션 다섯이 폴더와 브랜치를 나눠 만든다. 사용자는 주로 리더와 이야기하고, 리더의 지시(`[리더 지시]`)는 사용자의 지시와 같다. **먼저 [TEAM.md](TEAM.md)를 읽고**, 지금 버전의 할 일을 [ROADMAP.md](ROADMAP.md)에서 확인한 뒤, 자기 인수인계 파일(`handoff/lead.md`, `handoff/plan.md`, `handoff/design.md`, `handoff/engine.md`, `handoff/test.md`)에서 진행 상황과 다음 할 일, "받은 부탁"을 본다. 세션을 마칠 때마다 자기 인수인계 파일을 갱신한다. `main`에서 직접 일하지 않고, 커밋은 자기 파일만 이름으로 담는다.
 
 ## 그림
 

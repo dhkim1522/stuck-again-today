@@ -10,3 +10,4 @@ plan,engine         src/data/people.ts src/data/events.ts src/data/stocks.ts src
 design,plan,engine  src/data/lifeCards.ts src/data/dailyLines.ts src/data/guide.ts src/data/milestones.ts src/data/content.test.ts
 design,engine       src/data/scenes.ts src/data/eventArt.ts src/engine/scenes.test.ts
 engine              src/ index.html package.json package-lock.json tsconfig.json vite.config.ts
+test                tests/

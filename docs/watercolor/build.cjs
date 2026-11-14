@@ -18,6 +18,11 @@ console.log('만듦:', (page.length / 1024).toFixed(0) + 'KB');
   const ev = ['scene-event-window.js', 'scene-event-oil.js', 'scene-event-drug.js'].map(read).join('\n');
   const g = read('gallery.src.html').replace('/*__WC__*/', () => read('wc.js')).replace('/*__SCENE__*/', () => ev);
   fs.writeFileSync(path.join(dir, 'out', 'gallery.page.html'), g);
+  // 같은 사건의 도트판과 나란히: out/compare.page.html
+  const px = ['engine.js', 'glyphs.js', 'kit.js', 'scene-event-rumor-window.js', 'scene-event-oil-dusk.js', 'scene-event-drug.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'pixel', f), 'utf8')).join('\n');
+  const cmp = read('compare.src.html').replace('/*__PIXEL__*/', () => px).replace('/*__WC__*/', () => read('wc.js')).replace('/*__SCENE__*/', () => ev);
+  fs.writeFileSync(path.join(dir, 'out', 'compare.page.html'), cmp);
+  fs.writeFileSync(path.join(dir, 'out', 'compare.html'), '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + cmp + '</body></html>');
   fs.writeFileSync(path.join(dir, 'out', 'gallery.html'), '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>' + g + '</body></html>');
 }
 

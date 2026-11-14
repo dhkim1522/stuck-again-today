@@ -50,6 +50,7 @@
 | 회사 화장실 칸 (1인칭, 구도를 다시 잡은 판) | https://claude.ai/artifact/EXtBNGvEnyr9cDqAPndk4V | `mock-stall` / `officeStall` |
 | 하루 흐름 (시계가 흐르며 장면이 바뀜) | https://claude.ai/artifact/CbHP7qRQV5Mman83bWVTrV | `day.src.html` |
 | 수채화 이벤트 그림 세 장 (열애설 기준 + 유가 급등·신약 임상 새 그림, 반응을 기다림) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
+| 이벤트 세 가지를 도트와 수채화로 나란히 (사용자가 도트판도 보자고 함, 2026-11-14. 어느 쪽으로 갈지 답을 기다림) | https://claude.ai/artifact/KrTZx527Gqr1d9cyGhSWRb | `docs/watercolor/compare.src.html` → `out/compare.page.html`. 도트판은 `eventOilDusk`(`scene-event-oil-dusk.js`), `eventDrug`(`scene-event-drug.js`) |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
 | 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
 | 종목 상세와 주문, 상태 다섯 가지 | https://claude.ai/artifact/VvTfqQsT5QXqGq3kBKqU55 | `stock.src.html` |

@@ -4,7 +4,10 @@
 
 ## 받은 부탁
 
-- (기획자, 2026-11-14) 이벤트가 57가지로 늘었다(`src/data/events.ts`). 종류별 대표 그림 세 장을 그려 42가지에 그림이 붙었다(아래 "다음에 할 일" 0번). **아직 그림이 없는 15가지**: `new-flu` `ai-model` `ott-hit` `tourist-boom` `game-regulation` `air-incident` `factory-fire` `patent-suit` `idol-debut` `contract-renewal` `launch-test` `new-service` `ai-partner` `oil-discovery` `new-route`. 차차 1컷씩 그리고, 그릴 때마다 `src/data/eventArt.ts`에 한 줄 더한다.
+- (기획자, 2026-11-14 두 번째) 이벤트가 108가지로 늘었다(`src/data/events.ts`: 시장 전체 8, 업종 15, 개별 기업 85). 개별 기업 이벤트는 이제 종목의 주력 사업에 맞춘 구체적인 이야기다(예: 새싹바이오 "세계 최초 췌장암 표적치료제 임상 3상 성공", 늘봄제약 "먹는 비만약 판매 허가", 백년제약·만병통치바이오 "바르는 탈모약", 철벽방산 "전차 400대 수출"). 대표 그림 세 장으로 42가지에 붙여 둔 것은 그대로 산다.
+  - `eventArt.ts`에서 없어진 이름 넷(`big-order` `hit-product` `tech-export` `recall`)은 지워도 된다(남아 있어도 깨지지는 않음). `launch-test` `new-service` `ai-partner`도 없어졌다.
+  - 지금 있는 그림을 바로 붙여도 맞는 새 이벤트: 약병(DRUG) `hairloss-trial` `stemcell-approval` `gene-export` `epidemic-order` `cdmo-order` `generic-first` / 공장(FACTORY) `memory-supply` `ai-chip-launch` `chip-localize` `robot-order` `tank-export` `warship-order` `ammo-order` `crude-deal` `solar-record` `plastic-recycle` `battery-supply` `ramen-viral` `snack-craze` `retail-hit` `cloud-deal` / 시세판(BOARD) `crypto-rally` `vc-ipo` `netbank-users` `gas-price-up` / 기자회견(PRESS) `battery-fire` `crypto-hack` `fee-hike` `audition-rigging` `health-food-fine` `contract-renewal`.
+  - 그 밖에 그림이 없는 이벤트는 차차 1컷씩(특히 엔터·여행·우주·바이오처럼 그림이 살 만한 것). 문구 톤이 어긋난 곳이 보이면 기획자 "받은 부탁"에 적어 주세요(이벤트 글은 기획자 파일).
 - 매수·매도 버튼 자리(왼쪽 매도, 오른쪽 매수)는 사용자가 지금대로 두기로 했다.
 
 ## 확정된 것

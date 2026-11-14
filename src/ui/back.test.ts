@@ -5,6 +5,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const G = await import('./game.ts');
 const B = await import('./back.ts');
 const { buy, sync } = await import('../engine/player.ts');
+const { DAILY_LINES } = await import('../data/dailyLines.ts');
 
 describe('돌아왔을 때', () => {
   vi.useFakeTimers();
@@ -46,7 +47,8 @@ describe('돌아왔을 때', () => {
     expect(s.weekend).toBe(false);
     expect(s.when.endsWith(' · 나흘 만에')).toBe(true);
     expect(s.ok).toBe('하루 시작하기');
-    expect(s.line).toBeNull(); // 아직 돌아옴 묶음(on: 'back')이 없다
+    // 돌아옴 묶음(on: 'back')에서 한 줄
+    expect(DAILY_LINES.filter((r) => r.on === 'back').some((r) => r.lines.includes(s.line!))).toBe(true);
   });
 
   it('주말: 쉰 날들, 쉰 날 몫의 생활비, 다음 장에 움직일 내 종목', () => {
@@ -69,6 +71,7 @@ describe('돌아왔을 때', () => {
     expect(s.spentDetail.startsWith('생활비 이틀')).toBe(true);
     expect(s.watch.length).toBeLessThanOrEqual(3);
     for (const w of s.watch) expect(Object.keys(g.account.holdings)).toContain(w.stock);
-    expect(s.line).toBeNull(); // 아직 주말 묶음(on: 'weekend')이 없다
+    // 주말 묶음(on: 'weekend')에서 한 줄
+    expect(DAILY_LINES.filter((r) => r.on === 'weekend').some((r) => r.lines.includes(s.line!))).toBe(true);
   });
 });

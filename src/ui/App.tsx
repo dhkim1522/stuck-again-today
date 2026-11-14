@@ -12,6 +12,7 @@ import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
+import { TestButton } from './TestPanel.tsx';
 import { checkGuides, nextGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
 import { START_NOTE, type GuideLine } from '../data/guide.ts';
@@ -24,7 +25,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
+import { TEST_TOOLS, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -552,6 +553,16 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
               ))}
             </div>
             {!open && <SoundToggle />}
+            {!open && TEST_TOOLS && (
+              <TestButton
+                game={game}
+                onChange={() => {
+                  watched.current = now(game); // 넘긴 사이의 소식은 창으로 쏟아지지 않게(뉴스 탭에는 쌓인다)
+                  prev.current = now(game);
+                  setT(tick(game));
+                }}
+              />
+            )}
           </div>
         )}
       </div>

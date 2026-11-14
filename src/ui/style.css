@@ -334,3 +334,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .guide .tag { background: var(--sun); color: #151228; }
 .guide .tx { flex: 1; min-width: 0; word-break: keep-all; }
 @media (prefers-reduced-motion: reduce) { .guide { animation: none; } }
+
+/* 시험용 도구 (TEST_TOOLS) */
+.testbtn { height: 40px; padding: 0 12px 2px; background: var(--hud); color: var(--sun); }
+.testbtn.on { background: var(--sun); color: #151228; }
+.modal.test-panel { top: 120px; padding: 18px; gap: 10px; }
+.test-panel .top { display: flex; align-items: center; gap: 10px; }
+.test-panel .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.test-panel .btn { height: 44px; padding: 0 4px 4px; }
+.test-panel .btn[aria-pressed="true"] { background: var(--ink); color: var(--sheet); box-shadow: none; }
+.test-panel .grid.four { grid-template-columns: repeat(4, 1fr); }
+.test-panel > .t9 { word-break: keep-all; }
+.test-panel .wide { grid-column: 1 / -1; }

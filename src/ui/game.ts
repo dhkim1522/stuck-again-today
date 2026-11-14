@@ -15,11 +15,15 @@ const KEY = 'stuck-again-today';
 
 export type Speed = 1 | 2;
 
+/** 시험용 도구(시간 넘기기, 빠르게 감기)를 보인다. 친구에게 공개하기(배포) 전에 false로 끈다 */
+export const TEST_TOOLS = true;
+
 interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  speed: Speed;
+  /** 배속 (화면의 1x·2x, 시험용 도구는 더 빠르게도) */
+  speed: number;
 }
 
 interface Save {
@@ -219,9 +223,28 @@ export function tick(g: Game): GameTime {
   return t;
 }
 
-export function setSpeed(g: Game, speed: Speed): void {
+export function setSpeed(g: Game, speed: number): void {
   const t = now(g);
   g.clock = { game: t, real: Date.now(), speed };
+  save(g);
+}
+
+/** 시험용: 게임 시계를 minutes분 앞으로 (02:00을 넘으면 다음 거래일 아침으로 이어진다) */
+export function skipMinutes(g: Game, minutes: number): void {
+  const t = now(g);
+  g.clock = { ...g.clock, game: advance(t, minutes), real: Date.now() };
+  save(g);
+}
+
+/** 시험용: 그 시각(0시부터 센 분)으로. 이미 지났으면 다음 거래일의 그 시각 */
+export function skipTo(g: Game, minute: number): void {
+  const t = now(g);
+  skipMinutes(g, minute > t.minute ? minute - t.minute : TIME.forcedSleepMinute - t.minute + (minute - TIME.wakeMinute));
+}
+
+/** 시험용: 잠자기 연출 없이 다음 거래일 07:00으로 */
+export function skipToMorning(g: Game): void {
+  g.clock = { ...g.clock, game: sleep(now(g)), real: Date.now() };
   save(g);
 }
 

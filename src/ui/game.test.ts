@@ -50,4 +50,20 @@ describe('게임 시계와 저장', () => {
     expect(g.account.days.some((d) => d.day === day)).toBe(true);
     expect(G.load()!.clock.game).toEqual({ day: day + 1, minute: 7 * 60 });
   });
+
+  it('시험용: 시간 넘기기와 바로 가기 (지난 시각이면 다음 날)', () => {
+    const g = G.load()!;
+    const d = G.now(g).day;
+    G.skipTo(g, 20 * 60);
+    expect(G.now(g)).toEqual({ day: d, minute: 20 * 60 });
+    G.skipTo(g, 8 * 60);
+    expect(G.now(g)).toEqual({ day: d + 1, minute: 8 * 60 });
+    G.skipMinutes(g, 90);
+    expect(G.now(g)).toEqual({ day: d + 1, minute: 9 * 60 + 30 });
+    G.skipToMorning(g);
+    expect(G.now(g)).toEqual({ day: d + 2, minute: 7 * 60 });
+    G.setSpeed(g, 60);
+    vi.advanceTimersByTime(60_000);
+    expect(G.now(g).minute).toBeCloseTo(8 * 60);
+  });
 });

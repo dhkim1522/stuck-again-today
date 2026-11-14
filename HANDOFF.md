@@ -1,8 +1,16 @@
 # HANDOFF — 다음 세션 인수인계
 
-마지막 갱신: 2026-11-13 늦은 밤
+마지막 갱신: 2026-11-14 (Windows PC로 옮김)
 
 새 세션은 이 파일 → [CLAUDE.md](CLAUDE.md) → [GAME_DESIGN.md](GAME_DESIGN.md) 순서로 읽고 시작한다. 그림을 그릴 때는 [docs/pixel/ART_RULES.md](docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](docs/pixel/UI_RULES.md)도 읽는다.
+
+## 세션 나누기 (2026-11-14, 사용자 결정)
+
+- **디자이너 세션**: 이 폴더(`stuck-again-today`), 브랜치 `main`에서 바로 작업. 장면 그림, 화면 시안, 문구. `src/data/`의 글을 고치면 올리기 전에 `npx vitest run src/data/content.test.ts`.
+- **개발자 세션**: `../stuck-again-today-engine`, 브랜치 `engine`(2026-11-14 `main`에서 새로 만듦). 엔진과, 시안을 실제 게임 화면으로 옮기는 일. 한 단계를 끝내면 `main`에 합치고, `main`의 새 시안·문구를 자주 받아 간다.
+- `src/data/`는 글은 디자이너, 구조(조건·효과 칸)는 개발자. HANDOFF.md는 각자 자기 절만 고친다.
+- 서브에이전트에게 그림이나 큰 판단을 맡기지 않는다. 게임을 배포하면 디자이너 세션도 브랜치를 쓰는 방식으로 바꾼다.
+- 매수·매도 버튼 자리(왼쪽 매도, 오른쪽 매수)는 사용자가 지금대로 두기로 했다.
 
 ## 이 사용자와 일하는 방식 (꼭 지킬 것)
 
@@ -72,7 +80,10 @@
 - 도트: `docs/pixel/engine.js`(칸 찍기, 조명, `palette: null`, 빛의 `steps`·`pow`, `post`) → `glyphs.js`(간판 글자, `glyphs.cjs`로 뽑음) → `kit.js`(하늘 띠, 구름, 나뭇잎 덩이, 그늘, 유리, 벽돌, 전깃줄, 글자, 한 번 그려 두는 앞 장면, 주인공 옆모습 69칸) → `scene-*.js`.
 - 뽑아 보기: `node docs/pixel/render.cjs <장면> 3 3`. 나란히: `dayAlley+<장면>`. 확대: 마지막 인자 `x,y,w,h`.
 - 수채화: `docs/watercolor/wc.js`와 `scene-*.js`. `node docs/watercolor/build.cjs` 후 `out/test.html?still#<장면>@<초>`를 크롬으로 캡처.
-- 크롬 캡처: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars --window-size=500,900 --virtual-time-budget=5000 --screenshot=<파일> file://<경로>`
+- 크롬 캡처(맥): `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars --window-size=500,900 --virtual-time-budget=5000 --screenshot=<파일> file://<경로>`
+- 크롬 캡처(Windows): `"/c/Program Files/Google/Chrome/Application/chrome.exe"`에 같은 인자. 주소는 `file:///C:/Users/...`. 하루 흐름 시안의 파일 이름은 `out/mock-dayflow.html`.
+- Windows에서는 Node가 `C:\Program Files
+odejs`에 있다. 셸에서 `node`를 못 찾으면 `export PATH="/c/Program Files/nodejs:$PATH"`.
 - 그리며 배운 것: 객실 안을 정면으로 그리면 실제 비율로는 화면 높이의 4분의 1뿐이다(주인공 69칸 기준). 장면을 잡기 전에 실제 크기를 셈해 본다.
 
 ## 다음에 할 일 (순서대로)

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const OUT = join(import.meta.dirname, 'out');
-const parts = [['baseline', '바탕 점검 (주요 화면)'], ['v2', 'V2 검수 (갈림길·특별 장면·겨울·설치)'], ['notify', '알림 검수']];
+const parts = [['baseline', '바탕 점검 (주요 화면)'], ['v2', 'V2 검수 (갈림길·특별 장면·겨울·설치)'], ['notify', '알림 검수'], ['v2b', 'V2-3 사건 도감·특별 장면·차 (클릭 검수 포함)'], ['moments', '특별 장면 시간별'], ['car', '차 안 출퇴근 날별'], ['dex', '도감 스크롤·0개']];
 let head = '';
 let body = '';
 for (const [dir, title] of parts) {

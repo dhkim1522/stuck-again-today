@@ -2,33 +2,160 @@
 <html lang="ko">
 <head><meta charset="utf-8"><title>소리 검사</title></head>
 <body>
-<!-- 귀로 듣지 않고 소리를 검사한다: 효과음마다 소리를 실제로 만들어(OfflineAudioContext) 크기와 길이를 잰다.
-     npm run dev 후 /src/tools/soundcheck.html 을 열거나, 크롬 헤드리스 --dump-dom 으로 결과 표를 읽는다. -->
+<!-- 귀로 듣지 않고 소리를 검사한다: 효과음마다 소리를 실제로 만들어(OfflineAudioContext, 게임과 같은 schedule) 숫자로 잰다.
+     보통은 npx tsx src/tools/soundcheck.ts 로 돌린다(이 페이지를 화면 없는 크롬으로 열어 결과를 받아 찍는다).
+     npm run dev 후 브라우저로 /src/tools/soundcheck.html 을 직접 열어도 같은 표가 나온다.
+
+     재는 것
+       최대   가장 큰 샘플. 0.9를 넘으면 찢어질 수 있다. 여러 소리가 겹쳐도 괜찮게 0.3 아래로 둔다.
+       크기   귀에 들리는 크기(dB). 사람 귀의 높낮이별 감도(A 가중)를 씌운 뒤 0.1초 창으로 잰 가장 큰 값.
+              사각파가 삼각파보다 세게 들리는 것, 높은 음이 더 잘 들리는 것이 여기 들어간다. 소리끼리 가운데값 ±2dB 안으로 맞춘다.
+       길이   들리는 처음부터 끝까지(초). 알람은 한 바퀴.
+       딸깍   음이 시작하거나 끝날 때 1ms 안에 크게 튀는 곳의 수. 0이어야 한다. -->
 <pre id="out">검사 중</pre>
 <script type="module">
 import { SOUNDS } from '../data/sounds.ts';
 import { schedule } from '../ui/sound.ts';
 
 const rate = 44100;
-const rows = [];
-for (const [id, def] of Object.entries(SOUNDS)) {
-  const len = Math.max(...def.tones.map((t) => t.at + t.dur)) + 0.1;
-  const c = new OfflineAudioContext(1, Math.ceil(len * rate), rate);
-  schedule(c, c.destination, def, 0);
+const ms = (n) => Math.round((n * rate) / 1000);
+
+// 고속 푸리에 변환 (제자리, 길이는 2의 거듭제곱)
+function fft(re, im, inverse) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = ((inverse ? 2 : -2) * Math.PI) / len;
+    const wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2;
+        const tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti;
+        re[p] += tr; im[p] += ti;
+        [cr, ci] = [cr * wr - ci * wi, cr * wi + ci * wr];
+      }
+    }
+  }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+
+// 귀의 감도 (A 가중, 1kHz에서 1배)
+function aWeight(f) {
+  const f2 = f * f;
+  const r = (12194 ** 2 * f2 * f2) / ((f2 + 20.6 ** 2) * Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2));
+  return r * 10 ** (2 / 20);
+}
+
+function weighted(d) {
+  let n = 1;
+  while (n < d.length) n <<= 1;
+  const re = new Float64Array(n), im = new Float64Array(n);
+  re.set(d);
+  fft(re, im, false);
+  for (let k = 0; k <= n / 2; k++) {
+    const w = aWeight((k * rate) / n);
+    re[k] *= w; im[k] *= w;
+    if (k > 0 && k < n / 2) { re[n - k] *= w; im[n - k] *= w; }
+  }
+  fft(re, im, true);
+  return re.subarray(0, d.length);
+}
+
+const maxAbs = (d, a, b) => {
+  let m = 0;
+  for (let i = Math.max(0, a); i < Math.min(d.length, b); i++) m = Math.max(m, Math.abs(d[i]));
+  return m;
+};
+
+// 딸깍: 바로 앞 10ms보다 다음 1ms가 갑자기 커지거나, 바로 앞 1ms보다 다음 10ms가 갑자기 작아지는 곳
+function countClicks(d, peak) {
+  let clicks = 0;
+  const step = ms(1);
+  for (let i = step; i < d.length - step; i += step) {
+    const before10 = maxAbs(d, i - ms(10), i), after1 = maxAbs(d, i, i + step);
+    const before1 = maxAbs(d, i - step, i), after10 = maxAbs(d, i, i + ms(10));
+    if (after1 - before10 > 0.3 * peak || before1 - after10 > 0.3 * peak) clicks++;
+  }
+  return clicks;
+}
+
+async function measure(id, def) {
+  const end = Math.max(...def.tones.map((t) => t.at + t.dur));
+  const len = Math.max(end, def.period ?? 0) + 0.15;
+  // 앞에 0.05초 조용한 틈을 두어 첫 음의 시작도 잰다
+  const lead = 0.05;
+  const c = new OfflineAudioContext(1, Math.ceil((len + lead) * rate), rate);
+  schedule(c, c.destination, def, lead);
   const d = (await c.startRendering()).getChannelData(0);
-  let peak = 0, sum = 0, first = -1, last = -1, clicks = 0;
+
+  let peak = 0, first = -1, last = -1;
   for (let i = 0; i < d.length; i++) {
     const v = Math.abs(d[i]);
     peak = Math.max(peak, v);
-    sum += d[i] * d[i];
     if (v > 0.001) { if (first < 0) first = i; last = i; }
-    // 한 샘플 사이에 크게 튀면 딸깍 소리
-    if (i > 0 && Math.abs(d[i] - d[i - 1]) > 0.35) clicks++;
   }
-  const rms = Math.sqrt(sum / d.length);
-  rows.push(`${id.padEnd(9)} 최대 ${peak.toFixed(3)}  평균 ${rms.toFixed(3)}  소리 ${((last - first) / rate).toFixed(2)}초  튐 ${clicks}  ${peak >= 1 ? '찢어짐!' : peak < 0.02 ? '너무 작음!' : '좋음'}`);
+
+  const clicks = countClicks(d, peak);
+
+  // 들리는 크기: A 가중 후 0.1초 창의 가장 큰 평균
+  const w = weighted(d);
+  const win = ms(100);
+  let loud = 0;
+  for (let i = 0; i + win <= w.length; i += ms(10)) {
+    let s = 0;
+    for (let j = i; j < i + win; j++) s += w[j] * w[j];
+    loud = Math.max(loud, Math.sqrt(s / win));
+  }
+  return { id, peak, loudDb: 20 * Math.log10(loud), length: (last - first) / rate, clicks, period: def.period ?? null };
 }
+
+// 검사기 자체 확인: 일부러 갑자기 켜고 끈 음에서 딸깍을 잡아야 한다
+async function selfCheck() {
+  const c = new OfflineAudioContext(1, rate * 0.3, rate);
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'triangle';
+  o.frequency.value = 440;
+  g.gain.value = 0.1;
+  o.connect(g).connect(c.destination);
+  o.start(0.05);
+  o.stop(0.2);
+  return countClicks((await c.startRendering()).getChannelData(0), 0.1);
+}
+const probe = await selfCheck();
+
+const results = [];
+for (const [id, def] of Object.entries(SOUNDS)) results.push(await measure(id, def));
+
+// 판정
+const dbs = results.map((r) => r.loudDb).sort((a, b) => a - b);
+const mid = dbs[Math.floor(dbs.length / 2)];
+for (const r of results) {
+  const bad = [];
+  if (r.peak >= 0.9) bad.push('찢어짐');
+  else if (r.peak > 0.3) bad.push('너무 셈');
+  if (r.peak < 0.02) bad.push('너무 작음');
+  if (Math.abs(r.loudDb - mid) > 2) bad.push(r.loudDb > mid ? '혼자 큼' : '혼자 작음');
+  if (r.clicks > 0) bad.push('딸깍');
+  if (r.period ? r.length >= r.period - 0.2 || Math.abs(r.period - 1) > 0.3 : r.length > 1.5) bad.push('길이');
+  r.ok = bad.length === 0;
+  r.bad = bad;
+}
+
+const rows = results.map((r) =>
+  `${r.id.padEnd(9)} 최대 ${r.peak.toFixed(3)}  크기 ${r.loudDb.toFixed(1).padStart(6)}dB  길이 ${r.length.toFixed(2)}초${r.period ? ` (한 바퀴 ${r.period}초)` : ''}  딸깍 ${r.clicks}  ${r.ok ? '좋음' : r.bad.join(', ') + '!'}`,
+);
+rows.push('', `검사기 확인: 일부러 딸깍 낸 음에서 딸깍 ${probe} ${probe > 0 ? '(잘 잡음)' : '(못 잡음! 검사기 고장)'}`);
+if (probe === 0) results.push({ id: '검사기', ok: false });
+rows.push(`크기 가운데값 ${mid.toFixed(1)}dB, 가장 큰 것과 작은 것 차이 ${(dbs[dbs.length - 1] - dbs[0]).toFixed(1)}dB`);
 document.getElementById('out').textContent = rows.join('\n');
+window.soundcheck = { results, text: rows.join('\n') };
 </script>
 </body>
 </html>

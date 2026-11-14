@@ -62,9 +62,10 @@ export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0:
     const end = start + tone.dur;
     const g = c.createGain();
     const peak = tone.vol * MASTER_VOLUME;
-    // 딸깍 소리가 나지 않게 아주 짧게 올렸다가, 끝까지 줄인다
+    // 딸깍 소리가 나지 않게 짧게(음 길이의 1/10, 4~15ms) 올렸다가, 끝까지 줄인다
+    const attack = Math.min(0.015, Math.max(0.004, tone.dur / 10));
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(peak, start + 0.005);
+    g.gain.linearRampToValueAtTime(peak, start + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, end);
     g.connect(out);
     let src: AudioScheduledSourceNode;

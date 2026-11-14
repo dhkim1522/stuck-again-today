@@ -5,7 +5,7 @@
 ## 받은 부탁
 
 - (기획자, 2026-11-14, 사용자 확정) 기획서 v0.4와 버전별 계획 [ROADMAP.md](../ROADMAP.md). **지금은 V1 일만 한다.** 디자이너의 V1 일: 폰 모드 시안(아래 1) → 처음 30초 안내 화면(기획자가 글을 주면). 아래 2와 특별 장면·계절 덧입히기는 **V2라서 아직 시작하지 않는다**(기록용).
-  1. **폰 모드 (V1)** (기획서 7장 "입구 둘"): 증권 앱이 화면을 꽉 채우고 맨 위에 작은 장면 창(시각·장소)만 남는 화면. 폰 시트 위쪽의 `크게` 버튼 자리와 돌아가는 동작까지.
+  1. ~~**폰 모드 (V1)**~~ 시안 끝(2026-11-14, 아래 "다음에 할 일" 맨 위). 개발자에게 넘김.
   2. **자산 단계와 첫 갈림길 (V2, 아직 시작하지 않음)** (기획서 6장): 자산 단계를 넘었을 때 뜨는 갈림길 카드("투룸으로 이사할까?" [이사한다] [아직])와 **이사한 투룸 집 장면**(밤의 집 책상·아침 기상과 가구·옷이 말이 되게). 내 정보 탭에 지금 단계가 보이는 자리.
 - 매수·매도 버튼 자리(왼쪽 매도, 오른쪽 매수)는 사용자가 지금대로 두기로 했다.
 
@@ -39,7 +39,8 @@
 | 수채화 이벤트 그림 열다섯 장 (이벤트 108가지 모두) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
 | 이벤트 세 가지를 도트와 수채화로 나란히 (사용자가 도트판도 보고 나서 **수채화로 확정**, 2026-11-14) | https://claude.ai/artifact/KrTZx527Gqr1d9cyGhSWRb | `docs/watercolor/compare.src.html` → `out/compare.page.html`. 도트판은 `eventOilDusk`(`scene-event-oil-dusk.js`), `eventDrug`(`scene-event-drug.js`) |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
-| 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
+| 종목 목록과 **폰 모드** (증권 탭 첫 화면, 아래 "폰 모드" 버튼 또는 시트 오른쪽 위 `크게`) | https://claude.ai/artifact/EpdygjqvXEUeUmjcXipCvc | `list.src.html` (주소 끝 `#full`, `#full-all`) |
+| 종목 목록 (폰 모드가 생기기 전 판, 기록용) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html`의 옛 판 |
 | 종목 상세와 주문, 상태 다섯 가지 | https://claude.ai/artifact/VvTfqQsT5QXqGq3kBKqU55 | `stock.src.html` |
 | 이벤트 모달 등장 연출 | https://claude.ai/artifact/2kmFpum8A2RMv7Ysis87MG | `event-in.src.html` |
 | 생활 이벤트 카드 (19장 넘겨 보기) | https://claude.ai/artifact/KzzFzdLzpSj5yKCJ9v6wg5 | `life.src.html` |
@@ -80,6 +81,9 @@
 
 ## 다음에 할 일 (순서대로)
 
+00. **지금은 V1 일만 한다 (ROADMAP.md, 사용자 결정 2026-11-14)**. 디자이너의 V1 일: ① ~~폰 모드 시안~~ 끝 → ② 처음 30초 안내 화면(기획자가 글을 주면 시작. 아직 글이 없다) → 그 밖에는 사용자가 플레이하며 짚는 것 고치기. V2 일(투룸, 특별 장면, 계절, 도감, 1인칭 컷 늘리기)은 시작하지 않는다.
+00-1. **폰 모드 시안 (V1, 2026-11-14)**: `list.src.html`. 시트 오른쪽 위(찾기 버튼 위)의 `크게`를 누르면 시트가 화면 위 80px까지 올라와 증권 앱이 화면을 채우고, 맨 위 80px에 작은 장면 창이 남는다(장면의 한 부분 + 시각·장소 칩). 같은 자리의 버튼이 `작게`로 바뀌고 누르면 돌아온다. 움직임은 네 단계(240ms, `steps(4)`), 움직임 줄이기 설정이면 바로 바뀐다. 배속 버튼은 폰 모드에서 숨는다(장면으로 돌아가서 쓴다). **개발자에게**: 작은 창에 장면의 어느 높이를 보일지는 장면마다 다르다(주인공 머리와 어깨가 창 가운데에 오게). 시안은 `--focus: -540px`(낮 골목) 하나만 잡았다. `scenes.ts`에 장면별 값을 두는 칸이 필요하면 만들어 주면 내가 값을 채운다. 이벤트 모달·생활 카드·결산은 폰 모드에서도 지금 모달 그대로 뜬다(따로 그리지 않음).
+00-2. **1인칭 컷 초안 `deskSneak`** (`scene-desk-sneak.js`, 회사 책상 아래로 몰래 보는 폰): ROADMAP이 오기 전에 그리던 것을 초안으로 올려 두었다. 장면 목록(`scenes.ts`)에는 넣지 않았다. 손가락이 보이는 손(`finger()`)을 처음 써 봤다. 책상 밑 손의 색이 탁해서 더 다듬어야 한다. V2에서 이어서.
 0. **수채화 이벤트 그림 열다섯 장 (2026-11-14)**: 이벤트 108가지 모두에 그림이 붙었다(연결은 `src/data/eventArt.ts`, 묶음별로 정리해 둠). 파일은 `docs/watercolor/scene-event-*.js`. 전용 그림: 열애설 `rumorWin`, 유가 `oilSign`, 공장 화재 `factoryFire`. 대표 그림(비슷한 사건에 두루): 약병 `drugVial`, 발사 `rocketLaunch`, 새로운 탈것 `futureRide`, 바다 `seaRig`, 시세판 `marketBoard`(22가지), 공장 `factoryLine`(18가지), 줄 선 가게 `queueShop`, 사과 기자회견 `pressBow`(12가지), 정부 발표 `govBrief`, 공항 `airGate`, 무대 `stageLight`, 손안의 화면 `appScreen`. 새 이벤트가 생기면 맞는 묶음에 이름만 더하면 된다. **다음에 그림을 더 그린다면**: 한 그림에 사건이 몰린 시세판·공장·기자회견을 쪼갠다(예: 실적 발표, 금리, 군수 공장, 반도체 공장, 해킹). 종목 이름 글자도 모두 뽑았다(개발자 부탁, `glyphs.js` 316자).
 0-00. **주말 주마등·복귀 요약 (2026-11-14)**: `flow.src.html`에 "주말" 버튼을 더했다(주소 끝 `#weekend`, `#weekend-summary`). 주말과 "돌아왔을 때"는 같은 화면이고 자료만 다르다(파일 안의 `RUN`): 주말은 장이 쉬어 자산 대신 "주말에 나간 돈"과 "월요일 장이 열리면 움직일 내 종목"을 보여 주고, 돌아왔을 때는 "그사이 내 자산"과 "크게 움직인 내 종목"을 보여 준다. 둘 다 맨 아래에 자조적인 한 줄이 붙는다(시안의 두 줄은 디자이너가 지은 것. 게임에서는 `dailyLines.ts`에 "주말"·"복귀" 상황을 더해 써야 한다: 개발자와 맞출 일). 스쳐 가는 그림은 수채화.
 0-0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② ~~수채화 이벤트 두 장~~ 그림(2026-11-14, 사용자 반응 전): 큰 사건 `oilSign`(`scene-event-oil.js`, 주유소 가격판), 물건 사건 `drugVial`(`scene-event-drug.js`, 약병과 장갑 낀 손). 사용자가 도트판과 견주어 본 뒤 수채화로 확정. 이벤트 등장 연출(`event-in.src.html`: 열애설 소문 / 유가 공식 발표 / 신약 소문, 주소 끝 `#official` `#drug`)과 "돌아왔을 때"의 스쳐 가는 카드(`flow.src.html`)를 수채화 세 장으로 바꿨다(`build.cjs`의 `WC_EVENTS`). 옛 모달 시안 `event.src.html`은 도트 그대로 둔 기록용 → ③ 주말 주마등·복귀 요약 화면(다음 할 일): 요약 한 장을 새 자료(오늘의 한 줄, 생활 카드)에 맞추기. **수채화 그림은 지금 세 장뿐**이고 이벤트는 수십 가지라, 그림이 없는 이벤트에 무엇을 보여 줄지(종류별 대표 그림 등)도 정해야 한다. 옷·손·소리·계절은 그 뒤(6-3번).

@@ -2,7 +2,8 @@
 <style>
 /*__FONTS__*/
 /* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 증권 탭 첫 화면(종목 목록)이 있다.
-   내 투자와 주문 가능 금액은 목록과 함께 밀려 올라가고, 보유·관심·전체 고르기 줄은 위에 붙어 남는다. 맨 아래는 시안을 보는 막대. */
+   내 투자와 주문 가능 금액은 목록과 함께 밀려 올라가고, 보유·관심·전체 고르기 줄은 위에 붙어 남는다. 맨 아래는 시안을 보는 막대.
+   폰 모드(기획서 7장 "입구 둘"): 시트 위 오른쪽의 `크게`를 누르면 증권 앱이 화면을 꽉 채우고, 맨 위에 작은 장면 창(시각·장소)만 남는다. `작게`를 누르면 돌아온다. */
 :root {
   --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
   --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0;
@@ -56,6 +57,24 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
 .cash { margin: 16px 20px 0; padding: 12px 16px; background: var(--card); display: flex; justify-content: space-between; align-items: center; }
 
+/* 폰 모드: 크게 / 작게 */
+.mode { position: absolute; right: 12px; top: 6px; z-index: 3; height: 44px; padding: 0 12px 2px; display: flex; align-items: center; gap: 6px; background: var(--card); color: var(--sub); }
+.mode canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.mode:active { background: var(--line); }
+#mini { position: absolute; left: 0; right: 0; top: 0; height: 80px; overflow: hidden; display: none; }
+#mini .now { position: absolute; left: 12px; top: 14px; height: 52px; padding: 0 12px 2px; background: var(--hud); display: flex; align-items: center; gap: 10px; }
+#stage, #sheet, #scene { transition: none; }
+#sheet { transition: top 240ms steps(4), height 240ms steps(4); }
+#scene { transition: top 240ms steps(4); }
+#stage.full #sheet { top: 80px; height: 764px; clip-path: none; }
+#stage.full .grip { height: 12px; } #stage.full .grip i { display: none; }
+#stage.full .hud { display: none; }
+#stage.full #mini { display: block; }
+#stage.full #scene { top: var(--focus, -540px); }
+#stage.full .mode { top: 18px; right: 12px; background: var(--hud); color: var(--ink); }
+#stage.full #sheet::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; height: 4px; background: var(--bg); }
+@media (prefers-reduced-motion: reduce) { #sheet, #scene { transition: none; } }
+
 /* 위에 붙어 남는 줄: 보유·관심·전체와 찾기, 그 아래 업종 */
 .stick { position: sticky; top: 0; z-index: 2; background: var(--sheet); padding-top: 16px; }
 .chips { margin: 0 20px; height: 44px; display: flex; gap: 8px; align-items: center; }
@@ -97,7 +116,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 /* 시안을 보는 막대 (게임 화면이 아니다) */
 #cmp { flex: none; height: 60px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 #cmp span { margin-right: 6px; }
-#cmp button { height: 44px; padding: 0 16px; background: var(--card); color: var(--sub); }
+#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); }
 #cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
 </style>
 
@@ -112,7 +131,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
     </div>
   </div>
 
+  <div id="mini" aria-hidden="true"><div class="now px6"><span class="t14" id="miniClock">13:20</span><span class="t9 sub" id="miniPlace">점심 · 골목</span></div></div>
+
   <div id="sheet" class="px-top">
+    <button type="button" class="mode t9 px6" id="mode" aria-pressed="false"><canvas id="modeIcon" width="12" height="12" aria-hidden="true"></canvas><span id="modeText">크게</span></button>
     <div class="grip"><i></i></div>
     <div id="scroll">
       <div class="head">
@@ -151,6 +173,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   <span class="t9 sub">상황</span>
   <button type="button" class="t11 px6" id="mA" aria-pressed="true">평소</button>
   <button type="button" class="t11 px6" id="mB" aria-pressed="false">처음 시작</button>
+  <button type="button" class="t11 px6" id="mF" aria-pressed="false">폰 모드</button>
 </div>
 
 <script>
@@ -332,9 +355,25 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   $('mB').addEventListener('click', function () { setCase('fresh'); });
   Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
 
+  // 폰 모드: 크게 / 작게. 게임에서는 마지막에 쓴 모드로 다시 열린다(기획서 7장).
+  //   작은 장면 창에는 장면의 한 부분만 보인다. 장면마다 보여 줄 높이(--focus)가 다르다: 주인공의 머리와 어깨가 창 가운데에 오게 잡는다.
+  var MODE_ICON = { big: ['............', '.#####......', '.##.........', '.#.#........', '.#..#.......', '.#...#......', '......#...#.', '.......#..#.', '........#.#.', '.........##.', '......#####.', '............'],
+               small: ['............', '.#..........', '..#...#.....', '...#..#.....', '....#.#.....', '..#####.....', '.....#####..', '.....#.#....', '.....#..#...', '.....#...#..', '..........#.', '............'] };
+  function modeIcon(k) { var g = $('modeIcon').getContext('2d'); g.clearRect(0, 0, 12, 12); g.fillStyle = k === 'small' ? '#ece5d6' : '#9d97d6'; MODE_ICON[k].forEach(function (r, y) { for (var x = 0; x < 12; x++) if (r[x] === '#') g.fillRect(x, y, 1, 1); }); }
+  function setFull(v) {
+    stage.classList.toggle('full', v); stage.style.setProperty('--focus', '-540px');
+    $('mode').setAttribute('aria-pressed', String(v)); $('mode').setAttribute('aria-label', v ? '장면으로 돌아가기' : '증권 앱을 크게 보기');
+    $('modeText').textContent = v ? '작게' : '크게'; modeIcon(v ? 'small' : 'big');
+    $('mF').setAttribute('aria-pressed', String(v));
+  }
+  $('mode').addEventListener('click', function () { setFull(!stage.classList.contains('full')); });
+  $('mF').addEventListener('click', function () { setFull(!stage.classList.contains('full')); });
+  setFull(false);
+
   render();
-  // 주소 끝에 붙여 그 상태로 시작 (시안 확인용): #all, #all-scrolled, #sector, #watch, #find, #fresh, #fresh-watch
+  // 주소 끝에 붙여 그 상태로 시작 (시안 확인용): #all, #all-scrolled, #sector, #watch, #find, #fresh, #fresh-watch, #full, #full-all
   var h = location.hash.slice(1);
+  if (h.indexOf('full') === 0) { setFull(true); if (h === 'full-all') h = 'all'; }
   if (h.indexOf('fresh') === 0) setCase('fresh');
   if (h === 'watch' || h === 'fresh-watch') setView('watch');
   if (h === 'all' || h === 'all-scrolled' || h === 'sector') setView('all');

@@ -5,7 +5,7 @@
 //   돌아옴: 비운 날만큼 장이 돌았으니 자산 변화와 크게 움직인 내 종목.
 
 import type { DailyFlag } from '../data/dailyLines.ts';
-import { EVENT_ART } from '../data/eventArt.ts';
+import { eventArtFor } from '../data/eventArt.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -116,7 +116,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const held = new Set(Object.keys(a.holdings));
   const mine = (e: NewsEntry) => !!e.item.stock && held.has(e.item.stock);
   // 그림 카드: 공식 발표 중에서 내 종목 → 시장 전체 → 그림이 있는 것 차례로, 다섯 개까지. 본래 시간 순으로 보여 준다
-  const official = news.filter((e) => e.item.tag === '공식 발표' && EVENT_ART[e.item.template]);
+  const official = news.filter((e) => e.item.tag === '공식 발표' && eventArtFor(e.item.template, e.item.stage));
   const ranked = [...official.filter(mine), ...official.filter((e) => !mine(e) && e.item.layer === 'macro'), ...official.filter((e) => !mine(e) && e.item.layer !== 'macro')];
   const picked = new Set(ranked.slice(0, 5));
   const cards = official.filter((e) => picked.has(e));

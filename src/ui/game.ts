@@ -108,7 +108,7 @@ function keepWorld(day: number): void {
 /**
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
- * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
+ * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), art.earnings.miss(지난 40거래일의 그 사건·그 단계 소식 모달: 단계별 그림), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
  * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
  * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
  * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
@@ -230,9 +230,20 @@ function devMoment(g: Game, kind: string): void {
       .sort((x, y) => y.score - x.score)
       .slice(0, 3);
     for (const x of picks) {
-      const a = loadAccount(saveAccount(g.account));
-      sync(a, world, buyAt);
-      if (!buy(a, world, buyAt, x.id, Math.floor(a.cash / x.p0)).ok) continue;
+      // 그날 저녁까지 나갈 돈(생활 카드 등)은 남겨 둔다. 다 넣으면 장면을 볼 때 현금이 마이너스가 된다
+      const tryBuy = (keep: number) => {
+        const a = loadAccount(saveAccount(g.account));
+        sync(a, world, buyAt);
+        const qty = Math.floor((a.cash - keep) / x.p0);
+        if (qty <= 0 || !buy(a, world, buyAt, x.id, qty).ok) return null;
+        const later = loadAccount(saveAccount(a));
+        sync(later, world, at);
+        return { a, short: Math.max(0, -later.cash) };
+      };
+      let r = tryBuy(0);
+      if (r && r.short > 0) r = tryBuy(r.short);
+      if (!r || r.short > 0) continue;
+      const a = r.a;
       const rate = accountSnapshot(a, world, at).today;
       if (kind === 'bigloss' ? rate > -0.07 : kind === 'bigwin' ? rate < 0.07 : false) continue;
       g.account = a;

@@ -181,6 +181,16 @@ describe('생활 카드', () => {
     sync(a, world, { day: dayOf('2027-02-05'), minute: 23 * 60 });
     expect(a.cards.some((c) => c.card === 'festival' && c.day === dayOf('2027-02-05'))).toBe(true);
   });
+  it('요일 조건이 있는 카드는 그 요일에만 뜬다 (대학 친구 모임은 금요일)', () => {
+    const a = newAccount(world, '2026-11-16');
+    for (let d = a.startDay; d < a.startDay + 250; d++) {
+      sync(a, world, { day: d, minute: 23 * 60 });
+      for (const p of pendingCards(a)) chooseCard(a, p.key, 1, { day: d, minute: 23 * 60 });
+    }
+    const meetups = a.cards.filter((c) => c.card === 'meetup');
+    expect(meetups.length).toBeGreaterThan(0);
+    for (const c of meetups) expect(new Date(`${cal.dateOf(c.day)}T00:00:00Z`).getUTCDay()).toBe(5);
+  });
   it('같은 날 같은 상황의 두 플레이어는 같은 카드를 본다', () => {
     const a = newAccount(world, '2026-11-16');
     const b = newAccount(mkWorld(), '2026-11-16');

@@ -2,7 +2,7 @@
 // 그사이 큰 소식의 수채화가 제목과 함께 2.6초씩 스쳐 가고(누르면 건너뜀), 마지막에 요약 한 장.
 
 import { useEffect, useState } from 'react';
-import { EVENT_ART } from '../data/eventArt.ts';
+import { eventArtFor } from '../data/eventArt.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { backSummary, totalNow, type Away } from './back.ts';
@@ -41,7 +41,7 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
       {card ? (
         <>
           <button type="button" className="card px6" aria-label="건너뛰기" onClick={() => setI(sum.cards.length)}>
-            <WcCut key={card.item.id} scene={EVENT_ART[card.item.template]!.scene} alt={EVENT_ART[card.item.template]!.alt} />
+            <WcCut key={card.item.id} scene={eventArtFor(card.item.template, card.item.stage)!.scene} alt={eventArtFor(card.item.template, card.item.stage)!.alt} />
             <span className="cap">
               <span className="m">
                 <span className="tag px6 t9 off">{card.item.tag}</span>

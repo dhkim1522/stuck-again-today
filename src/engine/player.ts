@@ -289,6 +289,7 @@ function cardMatches(card: LifeCard, c: TodayConditions): boolean {
   const w = card.when;
   if (!w) return true;
   if (w.months && !w.months.includes(Number(c.date.slice(5, 7)))) return false;
+  if (w.weekdays && !w.weekdays.includes(c.weekday)) return false;
   if (w.season && !w.season.includes(c.season)) return false;
   if (w.weather && !w.weather.includes(c.weather)) return false;
   if (w.special && !w.special.some((s) => c.special.includes(s))) return false;

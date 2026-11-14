@@ -42,7 +42,8 @@ export function specialMoment(g: Game, t: GameTime): Moment | undefined {
  * 종목은 id로 준다(이름과 칸에 맞게 줄이기는 화면 쪽에서). 금액은 장면에 쓰는 모양 그대로의 글자.
  * - upperDay: stock(상한가인 내 종목 중 가장 큰 것), price(숫자만), change(+30.0%)
  * - bigLoss·bigWin: change(오늘 계좌 등락), amount(오늘 손익 '-412,000'), rows(가진 종목 셋 [id, 오늘 등락 '-12%'], 그날 많이 움직인 쪽부터)
- * - payday: salary·rent·living(만 원: 월급, 이번 월세, 이번 달 생활비), start(월급 들어오기 전 현금, 원), pay(장면의 알림 줄과 같은 모양 [뜨는 초, 이름, 만 원])
+ * - payday: salary·rent·living(만 원: 월급, 이번 월세, 이번 달 생활비), start(지금 현금 − 월급, 원),
+ *   pay(장면의 알림 줄과 같은 모양 [뜨는 초, 이름, 만 원]. 그날 실제로 들어오는 월급 한 줄뿐이라 마지막 잔액 = 지금 현금)
  */
 export interface MomentPhone {
   stock?: string;
@@ -91,16 +92,14 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
   const salary = man(paid || MONEY.salary);
   const rent = man(life.rent);
   const living = man(life.livingPerDay * days);
+  // 폰의 잔액은 실제 현금과 같아야 하므로 그날 실제로 움직이는 돈(월급)만 줄에 넣는다.
+  // 월세(매달 1일)·생활비(매일 아침)는 월급날 한꺼번에 빠지지 않는다. salary·rent·living은 이번 달 살림 값으로 따로 둔다.
   return {
     salary,
     rent,
     living,
-    start: a.cash - paid,
-    pay: [
-      [0.6, '월급', salary],
-      [2.4, '월세', -rent],
-      [3.2, '생활비', -living],
-    ],
+    start: a.cash - salary * 10_000,
+    pay: [[0.6, '월급', salary]],
   };
 }
 

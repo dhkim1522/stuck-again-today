@@ -42,6 +42,8 @@ export interface LifeCard {
   /** 이 카드가 뜰 수 있는 때. 없으면 언제나. 적은 항목이 모두 맞아야 하고, 항목 안에서는 하나만 맞으면 된다 */
   when?: {
     months?: number[];
+    /** 요일 (0 = 일요일 ... 5 = 금요일, 6 = 토요일) */
+    weekdays?: number[];
     season?: string[];
     weather?: string[];
     /** 특별한 날 (conditions.ts의 SPECIAL_DAYS 이름표) */
@@ -81,6 +83,7 @@ export const LIFE_CARDS: LifeCard[] = [
       { label: '나간다', cash: -45000, after: '한 명은 벌었고 셋은 물렸다. 번 친구는 계산을 안 했다.' },
       { label: '집에 있는다', cash: 0, after: '단톡방에 고기 사진이 올라왔다. 라면 물을 올렸다.' },
     ],
+    when: { weekdays: [5] },
     weight: 1.2,
     cooldown: 15,
   },

@@ -2,7 +2,7 @@
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), mock.src.html(장면 위 표시)
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { EVENT_ART } from '../data/eventArt.ts';
+import { eventArtFor } from '../data/eventArt.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -213,7 +213,7 @@ function stockName(id: string): string {
 }
 
 /**
- * 화장실 칸에서 보는 폰의 종목: 가진 것 중 가장 큰 것, 없으면 오늘 가장 많이 움직인 종목.
+ * 화장실 칸과 차 안(이름 끝 Car)에서 보는 폰의 종목: 가진 것 중 가장 큰 것, 없으면 오늘 가장 많이 움직인 종목.
  * 장면 속 작은 글자로 이름을 쓸 수 있고(glyphs.js에 글자가 있어야 한다) 폰 화면 칸에 들어가는 종목만 고른다.
  */
 const fitsStall = (id: string) => canWrite(stockName(id)) && textWidth(stockName(id)) <= textWidth('별빛엔터');
@@ -263,10 +263,19 @@ function specialPhone(game: Game, t: GameTime, m: Moment) {
 
 /** 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저) */
 function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null {
+  // -art.earnings.miss: 지난 40거래일에서 그 사건의 그 단계 소식을 띄운다 (단계별 그림 확인용, 단계는 빼도 된다)
+  const art = devFlags.find((f) => f.startsWith('art.'))?.split('.');
+  if (art) {
+    const [, tpl, stage] = art;
+    const hit = recentNews(t, 40)
+      .flatMap((g) => g.items)
+      .find((e) => e.item.template === tpl && (!stage || e.item.stage === stage));
+    return hit ? { entry: hit, entrance: devFlags.includes('quiet') ? 'quiet' : entranceOf(hit) } : null;
+  }
   const want = devFlags.includes('official') ? '공식 발표' : devFlags.includes('rumor') ? '소문' : null;
   if (!want) return null;
   const all = recentNews(t, 5).flatMap((g) => g.items).filter((e) => e.item.tag === want);
-  const entry = all.find((e) => EVENT_ART[e.item.template]) ?? all[0];
+  const entry = all.find((e) => eventArtFor(e.item.template, e.item.stage)) ?? all[0];
   return entry ? { entry, entrance: devFlags.includes('quiet') ? 'quiet' : entranceOf(entry) } : null;
 }
 
@@ -509,7 +518,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           ? { alarm: false, clock: formatMinute(t.minute) }
           : moment && rule?.moment
             ? specialPhone(game, t, moment)
-            : undefined,
+            : sceneName.endsWith('Car')
+              ? stallPhone(game, t) // 차 안 거치대의 폰도 화장실 칸과 같은 값(docs/pixel/scene-drive.js가 name·price·change를 읽는다)
+              : undefined,
     homeScene,
     clock: formatMinute(t.minute),
     place: `${dateLabel(cond.date)} · ${place}`,

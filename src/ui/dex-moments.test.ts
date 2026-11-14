@@ -87,7 +87,7 @@ describe('특별 장면의 때', () => {
     expect(pickScene(cond(pay + 1), rules, {}, undefined)?.scene).toBe('homeNight');
   });
 
-  it('월급날 장면의 폰 값은 실제 월급·월세·생활비 (이사했으면 월세 85만)', () => {
+  it('월급날 장면의 폰 값은 실제 월급·월세·생활비, 잔액은 실제 현금 (이사했으면 월세 85만)', () => {
     let pay = -1;
     for (let n = d0; n < d0 + 40 && pay < 0; n++) if (g.account.ledger.some((e) => e.kind === 'salary' && e.day === n)) pay = n;
     const t = { day: pay, minute: 18 * 60 + 30 };
@@ -96,7 +96,9 @@ describe('특별 장면의 때', () => {
     expect(v.rent).toBe(65);
     expect(v.living).toBeGreaterThanOrEqual(70);
     expect(v.start).toBe(g.account.cash - 2_500_000);
-    expect(v.pay?.map((p) => p[2])).toEqual([250, -65, -v.living!]);
+    // 폰에는 그날 실제로 움직이는 월급 한 줄만: 마지막 잔액 = 실제 현금
+    expect(v.pay?.map((p) => p[2])).toEqual([250]);
+    expect(v.start! + v.pay!.reduce((s, p) => s + p[2] * 10_000, 0)).toBe(g.account.cash);
     const moved = { ...g, account: { ...g.account, forks: [{ id: 'move-tworoom', day: d0, pending: false, choice: 'yes' as const }] } };
     expect(M.momentPhone(moved, t, 'payday').rent).toBe(85);
   });

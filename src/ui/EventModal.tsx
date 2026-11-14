@@ -3,7 +3,7 @@
 // 공식 발표는 번쩍하고 한 번에 뜨며 화면이 흔들린다. 뉴스 탭에서 다시 볼 때는 연출 없이 조용히.
 
 import { useEffect, useRef } from 'react';
-import { EVENT_ART } from '../data/eventArt.ts';
+import { eventArtFor } from '../data/eventArt.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { Logo } from './art.tsx';
 import { tone } from './format.ts';
@@ -77,7 +77,7 @@ export function EventModal({
   onStock: (id: string) => void;
 }) {
   const { item } = entry;
-  const art = EVENT_ART[item.template];
+  const art = eventArtFor(item.template, item.stage);
   const move = newsMove(entry, t);
   const held = item.stock ? game.account.holdings[item.stock]?.qty : undefined;
   const official = item.tag === '공식 발표';

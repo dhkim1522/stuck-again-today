@@ -8,6 +8,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { dreamReset, portfolio, type Account } from '../engine/player.ts';
 import { dateLabel, tone, won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
+import { track } from './metrics.ts';
 import './me.css';
 
 /** 214000 → '+214,000원', -64200 → '-64,200원' (부호는 금액 쪽에만) */
@@ -125,6 +126,7 @@ export function MeTab({ game, t, onChange }: { game: Game; t: GameTime; onChange
 
   const wake = () => {
     dreamReset(a, world, t);
+    track('reset');
     save(game);
     setAsking(false);
     onChange();

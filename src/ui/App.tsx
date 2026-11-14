@@ -11,6 +11,7 @@ import { cardText, conditionsFor, portfolio, type CardShown, type DayRecord } fr
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
+import { track } from './metrics.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
@@ -47,6 +48,7 @@ export function App() {
         <StartView
           onStart={(name) => {
             setFirstMorning(true);
+            track('start');
             setGame(start(name));
           }}
         />
@@ -238,6 +240,18 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
+  // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
+  useEffect(() => {
+    const opened = () => track('open', { gameDate: world.calendar.dateOf(now(game).day), playDays: now(game).day - game.account.startDay });
+    opened();
+    let hiddenAt = 0;
+    const vis = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60 * 60_000) opened();
+    };
+    document.addEventListener('visibilitychange', vis);
+    return () => document.removeEventListener('visibilitychange', vis);
+  }, [game]);
   const [away, setAway] = useState<Away | null>(() =>
     game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null,
   );
@@ -457,6 +471,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   };
 
   const sleepNow = () => {
+    track('sleep');
     const from = goToSleep(game);
     sleepAway(from);
     setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: world.calendar.dateOf(from.day), toDate: world.calendar.dateOf(from.day + 1) });
@@ -532,6 +547,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           rec={settle}
           onClose={() => {
             markSeen(game, `settle:${settle.day}`);
+            track('settle');
             setSettle(null);
           }}
         />

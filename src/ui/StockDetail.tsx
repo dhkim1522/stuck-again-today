@@ -10,6 +10,7 @@ import { won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
+import { track } from './metrics.ts';
 import { play } from './sound.ts';
 
 const CW = 175;
@@ -272,6 +273,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     }
     save(game);
     play(isBuy ? 'buy' : 'sell');
+    track('trade', { side });
     onDone({ side, qty: r.qty, price: r.price, amount: r.amount });
   };
   const warn = fail || (over ? (isBuy ? `현금이 모자라요. 최대 ${mx}주까지 돼요.` : `가진 것보다 많아요. 최대 ${mx}주까지 돼요.`) : '');

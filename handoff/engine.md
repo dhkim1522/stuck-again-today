@@ -61,4 +61,9 @@
 - 내 정보 탭은 서브에이전트가 만들었다(`src/ui/MeTab.tsx`, `me.css`, 이번 달 살림 계산 `monthBudget`과 시험 `me.test.ts`). "처음보다"는 총자산 − 시작 자금(월급·생활비 포함).
 - 화면 확인 주소에 더한 것: `-back`(첫날 10:30에 마지막으로 본 계좌, 예: `#0930-d4-back-still`), `-summary`(그림 카드를 건너뛰고 요약부터).
 - 이벤트가 종목의 주력 사업 꼬리표(`stocks.ts`의 `tags`, `events.ts`의 `pick.tags`)로 종목을 고른다. 맞는 종목이 모두 쉬는 중이면 같은 층에서 이벤트를 다시 뽑는다(8번까지). 기획자 부탁, 2026-11-14 끝. 시드 "가" 1년 개별 기업 이야기 1,071개, 성격별 하루 흔들림은 전과 같음.
-- **다음 엔진 일**: 화면 1~6단계는 끝났다. 남은 것: 배포(사용자 계정이 생기면), 디자이너 세션의 새 장면·그림을 목록에 잇기, 사용자가 플레이해 보고 짚는 것 고치기.
+### V1 (ROADMAP.md, 2026-11-14~)
+
+- **사용자 결정 (2026-11-14)**: 지표는 PostHog 무료, 배포는 Cloudflare Pages. **실제 배포는 V1 개발이 모두 끝난 뒤에 한다. 그전까지는 로컬 시험(`npm run dev` / `npm run build` 후 `npx vite preview`)과 claude.ai 플레이 주소.**
+- **V1-4 지표 (2026-11-14, 코드 끝)**: `src/ui/metrics.ts`. 보내는 일: `open`(게임을 연 때, 한 시간 넘게 숨겼다 다시 볼 때도. 게임 날짜와 며칠째인지), `start`, `trade`(매수/매도만), `settle`, `sleep`, `reset`. 이름·돈·종목은 보내지 않는다. 열쇠 `VITE_POSTHOG_KEY`(필요하면 `VITE_POSTHOG_HOST`, 기본 미국 서버)를 `.env.local`이나 Cloudflare Pages 환경 변수에 넣으면 켜진다. 열쇠가 없거나 화면 확인 주소면 보내지 않고, 빌드에도 PostHog 코드가 빠진다. `posthog-js`는 2주 넘게 지난 1.444.0으로 고정. PostHog에서 볼 것: Retention(시작 `start`, 돌아옴 `open`, 1일·7일).
+- **V1-6 배포 준비 메모 (Cloudflare Pages)**: 빌드 명령 `npm run build`, 결과 폴더 `dist`, 환경 변수 `NODE_VERSION`(로컬은 Node 26), `VITE_POSTHOG_KEY`. 계정은 사용자가 만든다.
+- **다음 엔진 일**: V1-1 폰 모드(디자이너 시안이 오면, 위 "받은 부탁"). 시안을 기다리는 동안 새 기능은 만들지 않는다(TEAM.md "지금 버전의 일만").

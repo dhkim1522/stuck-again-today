@@ -3,6 +3,7 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
+import { GUIDE } from './guide.ts';
 import { PEOPLE } from './people.ts';
 import { STOCKS } from './stocks.ts';
 
@@ -104,5 +105,12 @@ describe('숨은 이름', () => {
     for (const e of EVENTS) for (const st of Object.values(e.stages)) for (const n of PEOPLE) {
       expect(`${st.title} ${st.body}`.includes(`${n} `) || `${st.title} ${st.body}`.includes(`${n}의`), `${e.id}: ${n}`).toBe(false);
     }
+  });
+});
+
+describe('처음 안내', () => {
+  it('이름표가 겹치지 않고, 한 줄은 폭 44 이하', () => {
+    expect(new Set(GUIDE.map((g) => g.id)).size).toBe(GUIDE.length);
+    for (const g of GUIDE) expect(width(g.text), g.id).toBeLessThanOrEqual(44);
   });
 });

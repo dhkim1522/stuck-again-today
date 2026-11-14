@@ -115,7 +115,7 @@ export const EVENTS: EventTemplate[] = [
         after: [3, 8], impact: 0.6, shock: 0.6, next: [{ to: 'end', p: 1 }],
       },
       truce: {
-        tag: '후속 보도', title: '극적인 휴전 합의', body: '양측이 휴전에 합의했다. 시장은 한숨 돌렸다.',
+        tag: '후속 보도', title: '극적인 휴전 합의', body: '양측이 악수하는 사진 한 장에 유가가 주저앉았다. 방산주에 늦게 올라탄 사람만 남았다.',
         after: [3, 8], impact: -0.6, shock: -0.5, next: [{ to: 'end', p: 1 }],
       },
       end: { tag: '종결', title: '해협 뱃길 다시 열려', body: '유조선이 다시 다니기 시작했다. 뉴스에서도 점점 사라진다.', after: [5, 12], impact: -0.2 },
@@ -165,7 +165,7 @@ export const EVENTS: EventTemplate[] = [
       },
       fizzle: { tag: '해명', title: '"계절 독감 수준" 보건당국 발표', body: '걱정할 수준은 아니라고 한다. 반짝 올랐던 바이오 테마주가 식는다.', after: [2, 6], unwind: true, shock: -0.2 },
       spread: { tag: '후속 보도', title: '확진자 급증, 모임 자제 권고', body: '회식이 줄줄이 취소됐다. 지갑은 조금 덜 얇아진다.', after: [4, 10], impact: 0.8, shock: 0.8, next: [{ to: 'end', p: 1 }] },
-      contain: { tag: '후속 보도', title: '확산세 꺾여', body: '방역이 효과를 봤다. 여행주가 조심스럽게 반등한다.', after: [4, 10], impact: -0.5, shock: -0.6, next: [{ to: 'end', p: 1 }] },
+      contain: { tag: '후속 보도', title: '확산세 꺾여', body: '확진자 수가 사흘째 줄었다. 미뤄 뒀던 여행 앱 알림이 다시 울린다.', after: [4, 10], impact: -0.5, shock: -0.6, next: [{ to: 'end', p: 1 }] },
       end: { tag: '종결', title: '거리 두기 해제', body: '일상이 돌아왔다. 공항이 다시 붐빈다.', after: [10, 20], impact: -0.4, shock: -0.3 },
     },
   },
@@ -183,8 +183,8 @@ export const EVENTS: EventTemplate[] = [
         tag: '공식 발표', title: '큰나라, 수입품에 관세 25% 예고', body: '새벽에 올라온 대통령의 글 하나에 반도체·자동차주가 일제히 파랗게 질렸다.',
         impact: 1, shock: 1.2, next: [{ to: 'deal', p: 0.55 }, { to: 'escalate', p: 0.45 }],
       },
-      deal: { tag: '후속 보도', title: '관세 협상 극적 타결', body: '관세율을 절반으로 낮추기로 했다. 시장이 안도한다.', after: [4, 12], impact: -0.6, shock: -0.8 },
-      escalate: { tag: '후속 보도', title: '관세 전쟁 확전', body: '맞불 관세가 오갔다. 수출 기업들의 실적 전망이 내려간다.', after: [4, 12], impact: 0.6, shock: 0.6 },
+      deal: { tag: '후속 보도', title: '관세 협상 극적 타결', body: '관세율을 절반으로 낮추기로 했다. 그날 새벽에 던진 사람만 두 번 물렸다.', after: [4, 12], impact: -0.6, shock: -0.8 },
+      escalate: { tag: '후속 보도', title: '관세 전쟁 확전', body: '맞불 관세가 오갔다. 수출 회사 실적 전망표에 빨간 줄이 늘어난다.', after: [4, 12], impact: 0.6, shock: 0.6 },
     },
   },
   {
@@ -219,7 +219,7 @@ export const EVENTS: EventTemplate[] = [
         tag: '소문', title: '정부, 증시 부양책 준비 중', body: '"주식시장을 살리겠다"는 말이 나왔다. 은행·증권주가 먼저 들썩인다.',
         hype: 0.6, next: [{ to: 'announce', p: 0.6 }, { to: 'empty', p: 0.4 }],
       },
-      announce: { tag: '공식 발표', title: '증시 부양책 발표, "배당 늘리면 세금 깎아 준다"', body: '배당을 많이 주는 회사에 혜택을 준다고 한다. 시장이 반긴다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
+      announce: { tag: '공식 발표', title: '증시 부양책 발표, "배당 늘리면 세금 깎아 준다"', body: '배당 많이 주는 회사는 세금을 깎아 준다. 미리 오른 금융주는 "알던 얘기"라며 숨을 고른다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
       empty: { tag: '공식 발표', title: '부양책 나왔지만 "알맹이 없다"', body: '기대했던 세금 혜택이 빠졌다. 미리 올랐던 금융주가 힘이 빠진다.', after: [3, 10], unwind: true, shock: -0.5 },
     },
   },
@@ -286,7 +286,7 @@ export const EVENTS: EventTemplate[] = [
     days: 10,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '신약 허가 기간 절반으로 줄인다는 말', body: '정부가 바이오 규제를 푼다는 이야기가 돈다.', hype: 0.6, next: [{ to: 'pass', p: 0.55 }, { to: 'drop', p: 0.45 }] },
+      rumor: { tag: '소문', title: '신약 허가 기간 절반으로 줄인다는 말', body: '보건 당국 간담회에 바이오 회사 대표들이 줄줄이 불려 갔다고 한다. 규제를 푼다는 이야기가 돈다.', hype: 0.6, next: [{ to: 'pass', p: 0.55 }, { to: 'drop', p: 0.45 }] },
       pass: { tag: '공식 발표', title: '신약 빠른 허가 제도 확정', body: '임상 중인 회사들에 희소식. 다만 이미 오른 종목은 숨 고르기.', after: [2, 6], unwind: true, impact: 1, shock: 0.4 },
       drop: { tag: '해명', title: '"검토한 적 없다" 정부 해명', body: '소문은 소문이었다. 바이오 테마주가 하루 만에 원위치.', after: [1, 4], unwind: true, shock: -0.4 },
     },
@@ -314,8 +314,8 @@ export const EVENTS: EventTemplate[] = [
     days: 10,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '전기차 보조금 개편설', body: '보조금이 늘어난다는 말과 줄어든다는 말이 동시에 돈다. 일단 기대가 앞선다.', hype: 0.5, next: [{ to: 'up', p: 0.5 }, { to: 'down', p: 0.5 }] },
-      up: { tag: '공식 발표', title: '전기차 보조금 확대', body: '내년부터 보조금이 늘어난다. 충전기·배터리주가 반긴다.', after: [2, 6], unwind: true, impact: 1, shock: 0.5 },
+      rumor: { tag: '소문', title: '전기차 보조금 개편설', body: '예산안 초안이 새 나왔는데, 전기차 줄이 늘었다는 사람과 줄었다는 사람이 다 있다. 일단 기대가 앞선다.', hype: 0.5, next: [{ to: 'up', p: 0.5 }, { to: 'down', p: 0.5 }] },
+      up: { tag: '공식 발표', title: '전기차 보조금 확대', body: '내년부터 보조금이 늘어난다. 소문 때 올라탄 사람들은 오늘 조용히 내린다.', after: [2, 6], unwind: true, impact: 1, shock: 0.5 },
       down: { tag: '공식 발표', title: '전기차 보조금 축소', body: '기대와 정반대였다. 2차전지주가 크게 밀린다.', after: [2, 6], unwind: true, impact: -0.8, shock: -1 },
     },
   },
@@ -343,9 +343,9 @@ export const EVENTS: EventTemplate[] = [
     days: 10,
     start: 'report',
     stages: {
-      report: { tag: '소문', title: '"반도체 창고가 꽉 찼다" 보고서', body: '재고가 쌓이고 있다는 증권가 보고서가 돈다.', hype: 0.5, next: [{ to: 'confirm', p: 0.6 }, { to: 'deny', p: 0.4 }] },
+      report: { tag: '소문', title: '"반도체 창고가 꽉 찼다" 보고서', body: '창고 사진까지 붙은 증권가 보고서가 돈다. 상자가 천장까지 쌓여 있다.', hype: 0.5, next: [{ to: 'confirm', p: 0.6 }, { to: 'deny', p: 0.4 }] },
       confirm: { tag: '공식 발표', title: '반도체 가격 석 달째 하락', body: '메모리 값이 계속 내려간다. 업황 바닥이 어디냐는 말이 나온다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
-      deny: { tag: '해명', title: '"재고 걱정은 과장" 업계 반박', body: '주문이 다시 늘고 있다고 한다.', after: [2, 6], unwind: true, shock: 0.3 },
+      deny: { tag: '해명', title: '"재고 걱정은 과장" 업계 반박', body: '창고 사진은 작년 것이었다고 한다. 주문이 다시 늘고 있다는 말도 함께 나왔다.', after: [2, 6], unwind: true, shock: 0.3 },
     },
   },
   {
@@ -358,8 +358,8 @@ export const EVENTS: EventTemplate[] = [
     days: 8,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '정부, 확률형 아이템·플랫폼 수수료 규제', body: '앱 회사들이 줄줄이 파랗게 질렸다.', impact: 1, shock: 1, next: [{ to: 'soften', p: 0.5 }] },
-      soften: { tag: '후속 보도', title: '규제안 한발 물러서', body: '업계 반발에 시행을 늦추기로 했다.', after: [3, 8], impact: -0.5, shock: -0.6 },
+      announce: { tag: '공식 발표', title: '정부, 확률형 아이템·플랫폼 수수료 규제', body: '뽑기 확률 공개와 수수료 인하가 한꺼번에 왔다. 앱 회사 주가가 뽑기보다 먼저 떨어졌다.', impact: 1, shock: 1, next: [{ to: 'soften', p: 0.5 }] },
+      soften: { tag: '후속 보도', title: '규제안 한발 물러서', body: '업계 반발에 시행을 1년 늦추기로 했다. 1년 뒤에 또 미뤄질 거라는 말이 벌써 돈다.', after: [3, 8], impact: -0.5, shock: -0.6 },
     },
   },
   {
@@ -386,7 +386,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '은행·정유사 "횡재세" 검토설', body: '많이 번 회사에 세금을 더 걷는다는 이야기가 국회에서 나왔다.', shock: 0.5, next: [{ to: 'pass', p: 0.4 }, { to: 'drop', p: 0.6 }] },
-      pass: { tag: '공식 발표', title: '횡재세 법안 통과', body: '배당이 줄어들까 걱정이다.', after: [3, 10], impact: 1, shock: 0.6 },
+      pass: { tag: '공식 발표', title: '횡재세 법안 통과', body: '은행이 번 돈의 일부를 나라가 가져간다. 배당 보고 산 은퇴 큰손들이 입을 다문다.', after: [3, 10], impact: 1, shock: 0.6 },
       drop: { tag: '해명', title: '횡재세 논의 없던 일로', body: '여야 합의가 무산됐다. 금융주가 한숨 돌린다.', after: [3, 10], shock: -0.5 },
     },
   },
@@ -415,7 +415,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '"물가 잡으려면 금리 올려야" 매파 발언', body: '중앙은행 위원 한 명의 발언에 성장주가 움찔했다.', hype: 0.5, next: [{ to: 'hike', p: 0.55 }, { to: 'hold', p: 0.45 }] },
       hike: { tag: '공식 발표', title: '기준금리 0.25%p 인상', body: '대출 이자가 또 오른다. 월급날이 더 기다려진다.', after: [3, 8], unwind: true, impact: 1, shock: 0.5 },
-      hold: { tag: '공식 발표', title: '금리 동결, 한숨 돌린 시장', body: '걱정했던 인상은 없었다.', after: [3, 8], unwind: true, shock: -0.4 },
+      hold: { tag: '공식 발표', title: '금리 동결, 한숨 돌린 시장', body: '걱정했던 인상은 없었다. 어제 던진 성장주가 오늘 오른다.', after: [3, 8], unwind: true, shock: -0.4 },
     },
   },
   {
@@ -460,7 +460,7 @@ export const EVENTS: EventTemplate[] = [
         tag: '공식 발표', title: '하루 거래 대금 역대 최고', body: '점심시간 식당에서 들리는 말의 절반이 종목 이름이다. 옆자리 {person} 대리는 국밥을 먹다 상한가를 맞았다.',
         impact: 1, shock: 0.8, next: [{ to: 'overheat', p: 0.4 }],
       },
-      overheat: { tag: '후속 보도', title: '"택시 기사님도 종목 추천" 과열 경고', body: '이럴 때가 꼭지라는 말이 돈다. 지금 사도 되는 걸까.', after: [2, 6], shock: -0.8 },
+      overheat: { tag: '후속 보도', title: '"택시 기사님도 종목 추천" 과열 경고', body: '이럴 때가 꼭지라는 말이 돈다. 택시 기사님은 "지금이라도 타라"고 했다.', after: [2, 6], shock: -0.8 },
     },
   },
   {
@@ -527,7 +527,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'announce',
     stages: {
       announce: { tag: '공식 발표', title: '{stock}, 경영진 횡령 혐의', body: '회삿돈 수백억 원이 사라졌다. 개미들의 비명이 들린다.', impact: 1, shock: 1, next: [{ to: 'more', p: 0.4 }, { to: 'clear', p: 0.3 }] },
-      more: { tag: '후속 보도', title: '{stock}, 추가 횡령 정황', body: '파면 팔수록 나온다.', after: [2, 6], impact: 0.5, shock: 0.6 },
+      more: { tag: '후속 보도', title: '{stock}, 추가 횡령 정황', body: '파면 팔수록 나온다. 회장님 집 주차장에서 차가 세 대 더 나왔다.', after: [2, 6], impact: 0.5, shock: 0.6 },
       clear: { tag: '해명', title: '{stock}, "일부 오해" 해명', body: '회사가 해명 자료를 냈다. 믿는 사람은 반쯤.', after: [2, 6], impact: -0.3, shock: -0.3 },
     },
   },
@@ -664,9 +664,9 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock}, 대기업에 팔린다는 소문', body: '"인수 실사가 끝났다"는 이야기가 돈다. 비싸게 사 줄 거라는 기대가 붙는다.', hype: 0.8, shock: 0.3, next: [{ to: 'deal', p: 0.3 }, { to: 'deny', p: 0.7 }] },
+      rumor: { tag: '소문', title: '{stock}, 대기업에 팔린다는 소문', body: '대기업 회계사들이 사옥에 한 달째 드나든다고 한다. 비싸게 사 줄 거라는 기대가 붙는다.', hype: 0.8, shock: 0.3, next: [{ to: 'deal', p: 0.3 }, { to: 'deny', p: 0.7 }] },
       deal: { tag: '공식 발표', title: '{stock}, 대기업에 인수 확정… 웃돈 40%', body: '웃돈을 얹어 사 가기로 했다. 끝까지 버틴 주주들의 승리.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
-      deny: { tag: '해명', title: '{stock}, "매각 검토한 적 없다"', body: '회사가 공시로 못을 박았다. 기대감이 하루 만에 빠진다.', after: [1, 5], unwind: true, shock: -0.4 },
+      deny: { tag: '해명', title: '{stock}, "매각 검토한 적 없다"', body: '회사가 공시로 못을 박았다. 한 달째 드나들던 회계사들은 세무 조사 때문이었다.', after: [1, 5], unwind: true, shock: -0.4 },
     },
   },
   {
@@ -757,7 +757,7 @@ export const EVENTS: EventTemplate[] = [
         impact: 0.5, shock: 0.8, next: [{ to: 'win', p: 0.5 }, { to: 'lose', p: 0.5 }],
       },
       win: { tag: '후속 보도', title: '{stock}, 특허 소송 승소', body: '법원이 손을 들어 줬다. 걱정에 팔았던 사람들이 다시 산다.', after: [5, 15], impact: -0.5, shock: -0.8 },
-      lose: { tag: '후속 보도', title: '{stock}, 특허 소송 패소… 배상금 4천억 원', body: '1년 치 이익이 배상금으로 나간다.', after: [5, 15], impact: 1, shock: 1 },
+      lose: { tag: '후속 보도', title: '{stock}, 특허 소송 패소… 배상금 4천억 원', body: '1년 치 이익이 배상금으로 나간다. 회사는 항소하겠다지만 주가는 기다려 주지 않는다.', after: [5, 15], impact: 1, shock: 1 },
     },
   },
 
@@ -776,8 +776,8 @@ export const EVENTS: EventTemplate[] = [
     days: 5,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock}, 큰나라 AI 회사와 차세대 메모리 공급 협상', body: '"품질 시험 마지막 단계"라는 업계 이야기가 돈다.', hype: 0.7, next: [{ to: 'signed', p: 0.55 }, { to: 'lost', p: 0.45 }] },
-      signed: { tag: '공식 발표', title: '{stock}, 큰나라 AI 회사에 차세대 메모리 5년 독점 공급', body: '계약 규모만 20조 원. {person} 연구원은 목표가를 두 배로 올렸다.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
+      rumor: { tag: '소문', title: '{stock}, 큰나라 AI 회사와 차세대 메모리 공급 협상', body: '큰나라로 출장 간 임원들이 돌아오지 않는다. "품질 시험 마지막 단계"라는 업계 이야기가 돈다.', hype: 0.7, next: [{ to: 'signed', p: 0.55 }, { to: 'lost', p: 0.45 }] },
+      signed: { tag: '공식 발표', title: '{stock}, 큰나라 AI 회사에 메모리 5년 독점 공급', body: '계약 규모만 20조 원. {person} 연구원은 목표가를 두 배로 올렸다.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
       lost: { tag: '공식 발표', title: '{stock} 차세대 메모리, 품질 시험 탈락', body: '열이 너무 난다는 판정. 물량은 경쟁사가 가져갔다.', after: [2, 8], unwind: true, impact: -0.4, shock: -0.9 },
     },
   },
@@ -793,7 +793,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'leak',
     stages: {
-      leak: { tag: '소문', title: '{stock} 새 AI 칩, "전기 절반 먹고 두 배 빠르다" 시험 결과 유출', body: '해외 기술 블로그에 벤치마크 표가 올라왔다. 진짜인지는 아무도 모른다.', hype: 0.8, next: [{ to: 'hit', p: 0.5 }, { to: 'meh', p: 0.5 }] },
+      leak: { tag: '소문', title: '{stock} 새 AI 칩 "전기 절반, 속도 두 배" 유출', body: '해외 기술 블로그에 벤치마크 표가 올라왔다. 진짜인지는 아무도 모른다.', hype: 0.8, next: [{ to: 'hit', p: 0.5 }, { to: 'meh', p: 0.5 }] },
       hit: { tag: '공식 발표', title: '{stock}, AI 칩 "번개" 공개… 빅테크들 줄 서', body: '발표를 맡은 {person} 연구원의 한마디 "전기세 걱정 마세요"가 화제다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
       meh: { tag: '후속 보도', title: '{stock} AI 칩, 실제 성능은 광고의 절반', body: '{person} 연구원은 "가장 좋은 조건에서 잰 것"이라고 해명했다.', after: [2, 6], unwind: true, impact: -0.3, shock: -0.8 },
     },
@@ -810,8 +810,8 @@ export const EVENTS: EventTemplate[] = [
     days: 5,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '먼나라, 반도체 소재 수출 막는다는 말… {stock} 국산화 기대', body: '"우리 걸 쓰면 된다"는 기대에 매수가 몰린다.', hype: 0.8, shock: 0.3, next: [{ to: 'ban', p: 0.5 }, { to: 'nothing', p: 0.5 }] },
-      ban: { tag: '공식 발표', title: '수출 규제 현실로… {stock}, 한빛반도체에 납품 두 배로', body: '급해진 반도체 회사들이 국산 소재·장비를 찾는다.', after: [2, 7], unwind: true, impact: 1, shock: 0.5 },
+      rumor: { tag: '소문', title: '먼나라 소재 수출 규제설… {stock} 국산화 기대', body: '"우리 걸 쓰면 된다"는 기대에 매수가 몰린다.', hype: 0.8, shock: 0.3, next: [{ to: 'ban', p: 0.5 }, { to: 'nothing', p: 0.5 }] },
+      ban: { tag: '공식 발표', title: '수출 규제 현실로… {stock}, 한빛반도체에 납품 두 배로', body: '어제까지 "품질이 안 된다"던 반도체 회사 구매팀이 오늘은 "언제 되냐"고 묻는다.', after: [2, 7], unwind: true, impact: 1, shock: 0.5 },
       nothing: { tag: '해명', title: '먼나라 "수출 규제 없다"… {stock} 기대감 빠져', body: '외교부끼리 웃으며 악수했다. 테마도 같이 끝났다.', after: [2, 7], unwind: true, shock: -0.6 },
     },
   },
@@ -884,7 +884,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '먼나라, {stock} 전차 400대 도입 검토', body: '시험장에서 진흙탕을 달리는 영상이 먼나라 뉴스에 나왔다.', hype: 0.7, next: [{ to: 'signed', p: 0.6 }, { to: 'lost', p: 0.4 }] },
       signed: { tag: '공식 발표', title: '{stock}, 전차 400대 9조 원 수출 계약', body: '역대 최대다. 협상을 이끈 {person} 상무는 먼나라에서 석 달을 지냈다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
-      lost: { tag: '공식 발표', title: '{stock} 전차 수출, 막판에 경쟁국이 가져가', body: '값을 더 깎아 준 나라가 이겼다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.8 },
+      lost: { tag: '공식 발표', title: '{stock} 전차 수출, 막판에 경쟁국이 가져가', body: '값을 더 깎아 준 나라가 이겼다. 진흙탕 영상은 조회수만 남았다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
   {
@@ -901,7 +901,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       set: { tag: '소문', title: '{stock} 요격 미사일, 이번 주 시험 발사', body: '발사대 사진이 공개됐다. 성공하면 수출 길이 열린다.', hype: 0.6, next: [{ to: 'hit', p: 0.65 }, { to: 'miss', p: 0.35 }] },
       hit: { tag: '공식 발표', title: '{stock} 요격 미사일, 표적 정확히 맞혀', body: '관제실에서 박수가 터졌다. 중동에서 문의 전화가 온다.', after: [2, 6], unwind: true, impact: 1, shock: 0.5 },
-      miss: { tag: '공식 발표', title: '{stock} 요격 미사일, 표적 빗나가 바다에 풍덩', body: '다음 시험은 몇 달 뒤.', after: [2, 6], unwind: true, impact: -0.5, shock: -1 },
+      miss: { tag: '공식 발표', title: '{stock} 요격 미사일, 표적 빗나가 바다에 풍덩', body: '다음 시험은 몇 달 뒤. 바다에 빠진 건 미사일만이 아니다.', after: [2, 6], unwind: true, impact: -0.5, shock: -1 },
     },
   },
   {
@@ -918,7 +918,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '{stock}, 먼나라 잠수함 3척 최종 후보', body: '먼나라 해군 대표단이 조선소를 둘러봤다고 한다.', hype: 0.7, next: [{ to: 'signed', p: 0.5 }, { to: 'lost', p: 0.5 }] },
       signed: { tag: '공식 발표', title: '{stock}, 잠수함 3척 4조 원 수주', body: '용접 불꽃이 밤새 꺼지지 않을 것 같다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
-      lost: { tag: '공식 발표', title: '{stock} 잠수함 수주 불발', body: '먼나라는 다른 나라 잠수함을 골랐다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.8 },
+      lost: { tag: '공식 발표', title: '{stock} 잠수함 수주 불발', body: '먼나라는 다른 나라 잠수함을 골랐다. 조선소 구내식당 메뉴가 조용히 바뀌었다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
   {
@@ -949,7 +949,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'clip',
     stages: {
       clip: { tag: '소문', title: '먼나라 국경 영상에 {stock} 드론이 찍혔다?', body: '날개 모양이 똑같다는 분석 글이 퍼진다.', hype: 0.8, shock: 0.4, next: [{ to: 'confirm', p: 0.4 }, { to: 'other', p: 0.6 }] },
-      confirm: { tag: '공식 발표', title: '{stock}, 정찰 드론 2천 대 추가 주문 받아', body: '실전에서 잘 버텼다고 한다.', after: [1, 5], unwind: true, impact: 1, shock: 0.5 },
+      confirm: { tag: '공식 발표', title: '{stock}, 정찰 드론 2천 대 추가 주문 받아', body: '날개 모양 분석 글이 맞았다. 실전에서 잘 버텼다고 한다.', after: [1, 5], unwind: true, impact: 1, shock: 0.5 },
       other: { tag: '해명', title: '{stock}, "영상 속 드론은 우리 것 아님"', body: '모양만 비슷한 장난감이었다.', after: [1, 4], unwind: true, shock: -0.6 },
     },
   },
@@ -1038,7 +1038,7 @@ export const EVENTS: EventTemplate[] = [
         tag: '공식 발표', title: '{stock}, 효율 세계 최고 태양전지 개발', body: '같은 지붕에서 전기가 30% 더 나온다. 큰나라 발전소들이 관심을 보인다.',
         impact: 1, shock: 0.6, next: [{ to: 'order', p: 0.4 }],
       },
-      order: { tag: '후속 보도', title: '{stock}, 큰나라 사막 태양광 단지 수주', body: '축구장 3천 개 넓이다.', after: [5, 15], impact: 0.6, shock: 0.4 },
+      order: { tag: '후속 보도', title: '{stock}, 큰나라 사막 태양광 단지 수주', body: '축구장 3천 개 넓이다. 모래 위에 유리판을 까는 데만 3년이 걸린다.', after: [5, 15], impact: 0.6, shock: 0.4 },
     },
   },
   {
@@ -1106,7 +1106,7 @@ export const EVENTS: EventTemplate[] = [
       leak: { tag: '소문', title: '{stock} 췌장암 신약, "종양이 줄었다" 학회 초록 유출', body: '학회 발표를 사흘 앞두고 요약본이 먼저 돌았다.', hype: 0.8, next: [{ to: 'success', p: 0.35 }, { to: 'fail', p: 0.45 }, { to: 'delay', p: 0.2 }] },
       success: { tag: '공식 발표', title: '{stock}, 세계 최초 췌장암 표적치료제 임상 3상 성공', body: '생존 기간이 두 배로 늘었다. 연구를 이끈 {person} 박사는 "10년 걸렸다"며 울었다.', after: [2, 6], unwind: true, impact: 1.5, shock: 0.6 },
       fail: { tag: '공식 발표', title: '{stock} 항암제, 생존 기간 늘리지 못해', body: '주요 지표를 달성하지 못했다. 하한가 직행.', after: [2, 6], unwind: true, impact: -1.6, shock: -1.2 },
-      delay: { tag: '후속 보도', title: '{stock}, 항암제 임상 결과 발표 연기', body: '"추가 분석이 필요하다"고 한다. 불안한 기다림.', after: [2, 6], unwind: true, shock: -0.4, next: [{ to: 'success', p: 0.4 }, { to: 'fail', p: 0.6 }] },
+      delay: { tag: '후속 보도', title: '{stock}, 항암제 임상 결과 발표 연기', body: '"추가 분석이 필요하다"고 한다. 토론방은 좋은 뜻이라는 쪽과 나쁜 뜻이라는 쪽으로 반반 갈렸다.', after: [2, 6], unwind: true, shock: -0.4, next: [{ to: 'success', p: 0.4 }, { to: 'fail', p: 0.6 }] },
     },
   },
   {
@@ -1140,8 +1140,8 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock} 탈모약 써 본 {person} 상무, 주주총회에 모자 벗고 등장', body: '정수리 사진이 확대돼 돈다. 개미들이 돋보기를 꺼냈다.', hype: 0.9, shock: 0.3, next: [{ to: 'success', p: 0.3 }, { to: 'fail', p: 0.7 }] },
-      success: { tag: '공식 발표', title: '{stock}, 바르는 탈모약 임상 3상 성공… "머리카락 30% 늘어"', body: '전 세계 탈모인이 기다리던 소식. 주문 문의에 회사 전화가 먹통이다.', after: [2, 6], unwind: true, impact: 1, shock: 0.7 },
+      rumor: { tag: '소문', title: '{stock} 탈모약 쓴 {person} 상무, 주총에 모자 벗고 등장', body: '정수리 사진이 확대돼 돈다. 개미들이 돋보기를 꺼냈다.', hype: 0.9, shock: 0.3, next: [{ to: 'success', p: 0.3 }, { to: 'fail', p: 0.7 }] },
+      success: { tag: '공식 발표', title: '{stock} 탈모약 3상 성공, "머리카락 30% 늘어"', body: '전 세계 탈모인이 기다리던 소식. 주문 문의에 회사 전화가 먹통이다.', after: [2, 6], unwind: true, impact: 1, shock: 0.7 },
       fail: { tag: '공식 발표', title: '{stock} 탈모약, 가짜 약 바른 쪽이 더 났다', body: '{person} 상무의 머리는 가발이었다는 말까지 나온다.', after: [2, 6], unwind: true, impact: -0.4, shock: -1 },
     },
   },
@@ -1177,7 +1177,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '{stock}, 큰나라 제약사와 유전자 편집 기술 수출 협상', body: '외신 단신 한 줄에 거래량이 스무 배로 뛰었다.', hype: 0.7, next: [{ to: 'deal', p: 0.45 }, { to: 'off', p: 0.55 }] },
       deal: { tag: '공식 발표', title: '{stock}, 유전자 편집 기술 3조 원 수출', body: '계약금만 2천억. 다만 나머지는 "성공하면 받는 돈"이다.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
-      off: { tag: '해명', title: '{stock}, 기술 수출 협상 결렬', body: '조건이 맞지 않았다고 한다.', after: [2, 8], unwind: true, impact: -0.3, shock: -0.8 },
+      off: { tag: '해명', title: '{stock}, 기술 수출 협상 결렬', body: '조건이 맞지 않았다고 한다. 외신 한 줄에 샀던 사람들이 외신 한 줄에 판다.', after: [2, 8], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
   {
@@ -1211,7 +1211,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock}, 큰나라 제약사 비만약 위탁 생산 2조 원 수주', body: '남의 약을 대신 만들어 주는 회사다. 남의 약이 잘 팔릴수록 웃는다.', impact: 1, shock: 0.5 },
+      announce: { tag: '공식 발표', title: '{stock}, 큰나라 비만약 위탁 생산 2조 원 수주', body: '남의 약을 대신 만들어 주는 회사다. 남의 약이 잘 팔릴수록 웃는다.', impact: 1, shock: 0.5 },
     },
   },
   {
@@ -1260,7 +1260,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'release',
     stages: {
-      release: { tag: '소문', title: '{stock} 새 드라마 "재벌집 막내는 주식왕", 첫 화 반응 폭발', body: '첫 화가 공개되자마자 회사 탕비실마다 그 이야기다.', hype: 0.6, next: [{ to: 'hit', p: 0.5 }, { to: 'drop', p: 0.5 }] },
+      release: { tag: '소문', title: '{stock} "재벌집 막내는 주식왕" 첫 화 반응 폭발', body: '첫 화가 공개되자마자 회사 탕비실마다 그 이야기다.', hype: 0.6, next: [{ to: 'hit', p: 0.5 }, { to: 'drop', p: 0.5 }] },
       hit: { tag: '공식 발표', title: '{stock} "주식왕", 190개국 시청 1위', body: '주인공의 대사 "물리면 버틴다"가 유행어가 됐다.', after: [3, 8], unwind: true, impact: 1, shock: 0.6 },
       drop: { tag: '후속 보도', title: '{stock} "주식왕", 3화부터 시청자 반 토막', body: '"주인공이 주식을 안 한다"는 혹평이 나왔다.', after: [3, 8], unwind: true, impact: -0.3, shock: -0.6 },
     },
@@ -1278,7 +1278,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'announce',
     stages: {
       announce: {
-        tag: '공식 발표', title: '{stock} "물렸다 챌린지" 전 세계 유행, 하루 가입 천만', body: '파란 화면 앞에서 웃는 영상을 찍어 올리는 놀이다. 처음 올린 사람은 출근길의 직장인 {person} 씨.',
+        tag: '공식 발표', title: '{stock} "물렸다 챌린지" 유행, 하루 가입 천만', body: '파란 화면 앞에서 웃는 영상을 찍어 올리는 놀이다. 처음 올린 사람은 출근길의 직장인 {person} 씨.',
         impact: 1, shock: 1, next: [{ to: 'fade', p: 0.6 }],
       },
       fade: { tag: '후속 보도', title: '{stock} 챌린지 유행 2주 만에 시들', body: '새 유행은 경쟁 앱에서 시작됐다.', after: [5, 10], impact: -0.5, shock: -0.6 },
@@ -1300,7 +1300,7 @@ export const EVENTS: EventTemplate[] = [
         tag: '공식 발표', title: '{stock}, 데이터센터 화재로 하루 종일 먹통', body: '점심값도 못 보내고 단톡방도 멈췄다. 사과문 아래 댓글이 만 개.',
         impact: 1, shock: 1, next: [{ to: 'compensate', p: 0.5 }],
       },
-      compensate: { tag: '후속 보도', title: '{stock}, 이용자 전원에게 보상… 1인당 커피 쿠폰 한 장', body: '보상금 총액이 분기 이익의 4분의 1이다.', after: [2, 6], impact: 0.3, shock: 0.3 },
+      compensate: { tag: '후속 보도', title: '{stock} 전원 보상… 1인당 커피 쿠폰 한 장', body: '보상금 총액이 분기 이익의 4분의 1이다.', after: [2, 6], impact: 0.3, shock: 0.3 },
     },
   },
   {
@@ -1403,7 +1403,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock} 신인 걸그룹, 데뷔 앞두고 연습 영상 천만 뷰', body: '연습실 거울 앞에서 찍은 영상 하나가 해외에서 터졌다.', hype: 0.7, next: [{ to: 'hit', p: 0.45 }, { to: 'flop', p: 0.55 }] },
+      rumor: { tag: '소문', title: '{stock} 신인 걸그룹, 데뷔 전 연습 영상 천만 뷰', body: '연습실 거울 앞에서 찍은 영상 하나가 해외에서 터졌다.', hype: 0.7, next: [{ to: 'hit', p: 0.45 }, { to: 'flop', p: 0.55 }] },
       hit: { tag: '공식 발표', title: '{stock} 신인, 데뷔 앨범 첫 주 50만 장… 음원 1위', body: '"괴물 신인"이라는 말이 붙었다. 소속사 주가도 같이 춤춘다.', after: [3, 10], unwind: true, impact: 1, shock: 0.6 },
       flop: { tag: '후속 보도', title: '{stock} 신인, 데뷔 성적 "아쉽다"', body: '음원 차트 100위 밖. 기대가 컸던 만큼 실망도 크다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.5 },
     },
@@ -1438,8 +1438,8 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '{stock} 간판 그룹 멤버 열애설', body: '창가에서 찍힌 사진 한 장이 퍼지고 있다. 팬덤이 술렁인다.', shock: 0.6, next: [{ to: 'admit', p: 0.5 }, { to: 'deny', p: 0.5 }] },
-      admit: { tag: '공식 발표', title: '{stock}, "좋은 감정으로 만나는 중"', body: '소속사가 인정했다. 앨범 선주문이 줄어들까 걱정이다.', after: [0, 2], impact: 1, shock: 0.6 },
-      deny: { tag: '해명', title: '{stock}, "친한 동료일 뿐"', body: '소속사가 부인했다. 주가는 금방 제자리.', after: [0, 2], shock: -0.4 },
+      admit: { tag: '공식 발표', title: '{stock}, "좋은 감정으로 만나는 중"', body: '소속사가 인정했다. 팬 카페 탈퇴 버튼과 앨범 환불 버튼이 같이 눌린다.', after: [0, 2], impact: 1, shock: 0.6 },
+      deny: { tag: '해명', title: '{stock}, "친한 동료일 뿐"', body: '"친한 동료"가 같은 창가에 서 있었을 뿐이라고 한다. 주가는 금방 제자리.', after: [0, 2], shock: -0.4 },
     },
   },
   {
@@ -1486,7 +1486,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'open',
     stages: {
-      open: { tag: '소문', title: '{stock} 여름 대작 "물린 자들", 시사회 반응 "인생 영화"', body: '평론가들이 별 다섯 개를 줬다. 개봉은 다음 주.', hype: 0.6, next: [{ to: 'hit', p: 0.45 }, { to: 'flop', p: 0.55 }] },
+      open: { tag: '소문', title: '{stock} "물린 자들" 시사회, 평론가 "인생 영화"', body: '평론가들이 별 다섯 개를 줬다. 개봉은 다음 주.', hype: 0.6, next: [{ to: 'hit', p: 0.45 }, { to: 'flop', p: 0.55 }] },
       hit: { tag: '공식 발표', title: '{stock} "물린 자들", 개봉 12일 만에 천만 관객', body: '주연 배우 {person}의 마지막 장면에서 극장마다 훌쩍이는 소리가 났다.', after: [5, 12], unwind: true, impact: 1, shock: 0.6 },
       flop: { tag: '후속 보도', title: '{stock} 여름 대작, 손익분기점 못 넘어', body: '같은 주에 개봉한 해외 영웅 영화에 밀렸다.', after: [5, 12], unwind: true, impact: -0.4, shock: -0.7 },
     },
@@ -1519,7 +1519,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '{stock} 오디션 프로, 문자 투표 조작 의혹', body: '득표수가 모두 7의 배수였다는 분석 글이 돈다.', shock: 0.5, next: [{ to: 'rigged', p: 0.5 }, { to: 'cleared', p: 0.5 }] },
-      rigged: { tag: '공식 발표', title: '{stock} PD, 투표 조작 시인', body: '방송사가 다음 시즌을 취소했다.', after: [3, 10], impact: 1, shock: 1 },
+      rigged: { tag: '공식 발표', title: '{stock} PD, 투표 조작 시인', body: '방송사가 다음 시즌을 취소했다. 7의 배수를 찾아낸 시청자는 수학과에 특채됐다는 농담이 돈다.', after: [3, 10], impact: 1, shock: 1 },
       cleared: { tag: '해명', title: '{stock}, "7의 배수는 우연"… 경찰도 무혐의', body: '수학과 교수들이 확률을 계산해 줬다.', after: [3, 10], shock: -0.5 },
     },
   },
@@ -1569,7 +1569,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '{stock}, 경쟁 항공사와 합병설', body: '두 회사 사장이 같은 골프장에서 목격됐다.', hype: 0.7, next: [{ to: 'ok', p: 0.4 }, { to: 'block', p: 0.6 }] },
       ok: { tag: '공식 발표', title: '{stock} 합병 승인… 국내 최대 항공사 탄생', body: '비행기 200대, 마일리지는 어떻게 되냐는 문의가 폭주한다.', after: [5, 15], unwind: true, impact: 1, shock: 0.5 },
-      block: { tag: '공식 발표', title: '공정위, {stock} 합병 불허', body: '"항공권 값이 오를 수 있다"는 이유다.', after: [5, 15], unwind: true, shock: -0.6 },
+      block: { tag: '공식 발표', title: '공정위, {stock} 합병 불허', body: '"항공권 값이 오를 수 있다"는 이유다. 골프장 목격담은 그냥 골프였다.', after: [5, 15], unwind: true, shock: -0.6 },
     },
   },
   {
@@ -1585,7 +1585,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '먼나라 단체 관광 7년 만에 풀린다?… {stock} 들썩', body: '먼나라 여행사 홈페이지에 "한국" 상품이 올라왔다가 내려갔다.', hype: 0.8, next: [{ to: 'yes', p: 0.5 }, { to: 'no', p: 0.5 }] },
-      yes: { tag: '공식 발표', title: '먼나라 단체 관광 재개, 첫 배에 3천 명… {stock} 웃음', body: '관광버스 50대가 항구에 줄을 섰다.', after: [3, 10], unwind: true, impact: 1, shock: 0.6 },
+      yes: { tag: '공식 발표', title: '먼나라 단체 관광 재개… {stock} 첫 배에 3천 명', body: '관광버스 50대가 항구에 줄을 섰다.', after: [3, 10], unwind: true, impact: 1, shock: 0.6 },
       no: { tag: '해명', title: '먼나라 "단체 관광 재개 계획 없다"', body: '홈페이지 상품은 직원의 실수였다고 한다.', after: [2, 6], unwind: true, shock: -0.7 },
     },
   },
@@ -1653,7 +1653,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '{stock}, 큰나라 완성차와 배터리 대형 공급 협상', body: '큰나라 공장 부지에 {stock} 깃발이 꽂혔다는 사진이 돈다.', hype: 0.7, next: [{ to: 'signed', p: 0.55 }, { to: 'lost', p: 0.45 }] },
-      signed: { tag: '공식 발표', title: '{stock}, 큰나라 완성차에 배터리 30조 원 공급', body: '10년짜리 계약이다. 큰나라에 공장 두 곳을 더 짓는다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
+      signed: { tag: '공식 발표', title: '{stock}, 큰나라 완성차에 배터리 30조 원 공급', body: '10년짜리 계약이다. 다만 깃발 사진 보고 미리 산 사람들이 오늘 판다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
       lost: { tag: '공식 발표', title: '{stock} 배터리 공급, 경쟁사가 더 싸게 써내 불발', body: '값싼 배터리를 앞세운 먼나라 회사가 가져갔다.', after: [3, 10], unwind: true, impact: -0.4, shock: -0.8 },
     },
   },
@@ -1707,7 +1707,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'permit',
     stages: {
       permit: {
-        tag: '공식 발표', title: '{stock}, 서울 도심 운전자 없는 택시 시범 운행 허가', body: '첫 손님은 회사원 {person} 씨. "기사님이 말을 안 걸어서 좋다"고 했다.',
+        tag: '공식 발표', title: '{stock} 무인 택시, 서울 도심 시범 운행 허가', body: '첫 손님은 회사원 {person} 씨. "기사님이 말을 안 걸어서 좋다"고 했다.',
         impact: 1, shock: 0.8, next: [{ to: 'crash', p: 0.35 }],
       },
       crash: { tag: '후속 보도', title: '{stock} 무인 택시, 운행 첫 주에 화단 돌진', body: '다친 사람은 없다. 화단의 국화가 다쳤다.', after: [2, 6], impact: -0.7, shock: -1 },
@@ -1744,7 +1744,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '정부, 모든 아파트에 전기차 충전기 의무화 검토', body: '{stock} 공장에 야간 조가 생겼다는 말이 돈다.', hype: 0.8, next: [{ to: 'yes', p: 0.5 }, { to: 'later', p: 0.5 }] },
       yes: { tag: '공식 발표', title: '아파트 충전기 의무화 확정, {stock} 최대 수혜', body: '전국 아파트 2만 단지가 충전기를 달아야 한다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
-      later: { tag: '공식 발표', title: '충전기 의무화 3년 뒤로 미뤄져', body: '"주민 부담이 크다"는 반대가 이겼다.', after: [3, 10], unwind: true, shock: -0.6 },
+      later: { tag: '공식 발표', title: '충전기 의무화 3년 뒤로 미뤄져', body: '"주민 부담이 크다"는 반대가 이겼다. 야간 조는 다시 낮에 출근한다.', after: [3, 10], unwind: true, shock: -0.6 },
     },
   },
 
@@ -1814,9 +1814,9 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock}가 투자한 AI 회사, 큰나라 증시 상장 추진', body: '투자금이 100배가 된다는 계산이 돈다.', hype: 0.9, next: [{ to: 'ipo', p: 0.4 }, { to: 'delay', p: 0.6 }] },
+      rumor: { tag: '소문', title: '{stock}가 투자한 AI 회사, 큰나라 증시 상장 추진', body: '큰나라 증권 당국에 서류가 들어갔다는 외신이 떴다. 투자금이 100배가 된다는 계산이 돈다.', hype: 0.9, next: [{ to: 'ipo', p: 0.4 }, { to: 'delay', p: 0.6 }] },
       ipo: { tag: '공식 발표', title: '{stock} 투자사, 큰나라 상장 첫날 두 배', body: '10억 원 넣은 지분이 1,200억 원이 됐다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
-      delay: { tag: '해명', title: '{stock} 투자사, 상장 무기한 연기', body: '"시장 상황이 좋지 않다"고 한다.', after: [3, 10], unwind: true, shock: -0.7 },
+      delay: { tag: '해명', title: '{stock} 투자사, 상장 무기한 연기', body: '"시장 상황이 좋지 않다"고 한다. 100배 계산기는 서랍에 들어갔다.', after: [3, 10], unwind: true, shock: -0.7 },
     },
   },
 
@@ -1837,7 +1837,7 @@ export const EVENTS: EventTemplate[] = [
         tag: '공식 발표', title: '{stock} "불지옥면", 해외 먹방 타고 품절', body: '매운맛에 우는 영상이 1억 뷰. 큰나라 마트 진열대가 비었다.',
         impact: 1, shock: 1, next: [{ to: 'factory', p: 0.4 }],
       },
-      factory: { tag: '후속 보도', title: '{stock}, "불지옥면" 해외 공장 짓는다', body: '하루 300만 봉지를 만든다.', after: [5, 15], impact: 0.5, shock: 0.3 },
+      factory: { tag: '후속 보도', title: '{stock}, "불지옥면" 해외 공장 짓는다', body: '하루 300만 봉지를 만든다. 공장이 다 지어질 때까지 유행이 남아 있을지는 모른다.', after: [5, 15], impact: 0.5, shock: 0.3 },
     },
   },
   {

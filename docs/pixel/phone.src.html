@@ -67,7 +67,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 #sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform 0.3s steps(8); }
 #stage.open #sheet { transform: translateY(0); }
 #stage.open .sleep { display: none; }
-.grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
+.mode { position: absolute; right: 12px; top: 6px; z-index: 3; height: 40px; padding: 0 12px 2px; display: flex; align-items: center; background: var(--card); color: var(--sub); }
+.grip { height: 48px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
 .grip i { width: 40px; height: 4px; background: var(--grip); }
 .head { padding: 0 20px; display: flex; flex-direction: column; gap: 2px; }
 .peek-row span { white-space: nowrap; }
@@ -115,7 +116,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .confirm .btns { display: flex; gap: 10px; align-self: stretch; margin-top: 16px; }
 .confirm .btns button { flex: 1; height: 52px; background: var(--card); }
 .confirm .btns .go { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); padding-bottom: 4px; }
-.brand { position: absolute; left: 20px; top: 4px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.brand { position: absolute; left: 20px; top: 15px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .brand i { width: 8px; height: 8px; background: var(--sun); box-shadow: 2px 2px 0 var(--sun-deep); }
 #alert .app { position: absolute; left: 12px; top: 4px; font-size: 14px; line-height: 16px; font-family: G9, sans-serif; color: #6b5d92; }
 #alert { padding-top: 14px !important; box-sizing: border-box; }
@@ -139,6 +140,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 
   <div id="sheet" class="px-top">
     <span class="brand t9" aria-label="증권 앱 이름"><i></i>투스증권</span>
+    <span class="mode t9 px6" aria-hidden="true">크게</span>
     <div class="grip"><i></i></div>
 
     <div class="pane" id="pStock" hidden>
@@ -181,6 +183,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 
     <nav class="tabs" aria-label="폰 메뉴">
       <button type="button" class="t9" data-p="pStock"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
+      <button type="button" class="t9" data-p=""><canvas data-i="find" width="12" height="12"></canvas>시장</button>
       <button type="button" class="t9" data-p="pNews" aria-current="page"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
       <button type="button" class="t9" data-p="pMe"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
     </nav>
@@ -210,6 +213,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 
   var ICON = {
     chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+    find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
     news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
     me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............']
   };
@@ -255,7 +259,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     if (id === 'pNews') { var d = document.querySelector('.tabs .dot'); if (d) d.hidden = true; }
     icons();
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { tab(b.getAttribute('data-p')); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { if (b.getAttribute('data-p')) tab(b.getAttribute('data-p')); }); });   // 시장 탭은 list.src.html에 있다
   Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(b.parentNode.children, function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
   $('dream').addEventListener('click', function () { $('confirm').hidden = false; });
   $('cNo').addEventListener('click', function () { $('confirm').hidden = true; });

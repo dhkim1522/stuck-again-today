@@ -150,7 +150,7 @@
 
     // ── 폰과 왼손 (책상 밑) ──
     const dy = Math.round(hide * 26), px0 = 52, py0 = 196 + dy, pw = 90, ph = 186;
-    S.L = 1;
+    S.L = 0.55;   // 폰 불빛을 받는 손과 소매는 그늘에 반쯤만 잠기게 (살색이 탁해지지 않게)
     // 왼팔 소매 (왼쪽 아래 구석에서 올라온다)
     capsule(S, 30, 400 + dy, -8, 470 + dy, 25, OR_LN); capsule(S, 30, 399 + dy, -8, 469 + dy, 23.5, OR);
     capsule(S, 33, 384 + dy, 29, 392 + dy, 22, OR_LN); capsule(S, 33, 383 + dy, 29, 391 + dy, 20.5, OR_DK);
@@ -166,12 +166,13 @@
     S.unclip();
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
     if (hide > 0.5) { S.A = 0.55; S.rect(px0 + 5, py0 + 9, pw - 10, ph - 22, '#0d0b1a'); S.A = 1; }      // 내릴 때는 화면도 어둑하게
-    S.L = 1;
+    S.L = 0.4;
     // 폰 뒤로 감아 오른쪽 가장자리에 걸친 손가락 넷
     for (let k = 0; k < 4; k++) { const fy = py0 + 62 + k * 21; finger(S, px0 + pw + 9, fy + 3, px0 + pw - 3, fy, 5.2 - (k === 3 ? 0.8 : 0), true); }
     // 엄지: 화면 왼쪽 아래의 매도 위에서 망설인다
     const tap = ((t + 1) % 3.6) < 0.3 && !call ? 2 : 0;
     finger(S, 44, 372 + dy, 67, 351 + dy + tap, 9.2, true);
+    S.L = 1;
 
     return { ambient: [0.5, 0.52, 0.76], lights: [{ x: px0 + pw / 2, y: py0 + 70, r: 120, c: [0.72 * (1 - hide * 0.6), 0.66 * (1 - hide * 0.6), 0.7 * (1 - hide * 0.6)], steps: 5, pow: 1.3, mask: (x, y) => (y > UY ? 1 : 0) }], palette: null, dither: 0 };
   }

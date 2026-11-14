@@ -260,5 +260,20 @@
     g.putImageData(img, 0, 0);
   }
 
-  root.WC = { Painter, rng, vn1, paperTexture };
+  // 점들을 부드러운 곡선으로 잇는다 (사람의 머리·팔, 구름, 칠의 가장자리)
+  function smooth(pts, closed, k) {
+    k = k || 6;
+    const n = pts.length, out = [], at = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+      const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+      for (let j = 0; j < k; j++) {
+        const t = j / k, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((c) => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+      }
+    }
+    if (!closed) out.push(pts[n - 1]);
+    return out;
+  }
+
+  root.WC = { Painter, rng, vn1, paperTexture, smooth };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

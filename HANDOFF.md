@@ -49,6 +49,7 @@
 | 아침 기상 (1인칭, 사용자 확정) | https://claude.ai/artifact/ExC5de1uCUTGFL86VLA6NU | `mock-wake` / `wakeMorning` |
 | 회사 화장실 칸 (1인칭, 구도를 다시 잡은 판) | https://claude.ai/artifact/EXtBNGvEnyr9cDqAPndk4V | `mock-stall` / `officeStall` |
 | 하루 흐름 (시계가 흐르며 장면이 바뀜) | https://claude.ai/artifact/CbHP7qRQV5Mman83bWVTrV | `day.src.html` |
+| 수채화 이벤트 그림 세 장 (열애설 기준 + 유가 급등·신약 임상 새 그림, 반응을 기다림) | https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG | `docs/watercolor/gallery.src.html` → `node docs/watercolor/build.cjs` → `out/gallery.page.html` |
 | 이벤트 도트·수채화 비교 | https://claude.ai/artifact/G8Vxdj7KLwBfVSNKVHmxCH | `event-style.src.html` |
 | 종목 목록 (증권 탭 첫 화면) | https://claude.ai/artifact/8gLgpGnWqAskMajxtrVPsG | `list.src.html` |
 | 종목 상세와 주문, 상태 다섯 가지 | https://claude.ai/artifact/VvTfqQsT5QXqGq3kBKqU55 | `stock.src.html` |
@@ -91,7 +92,7 @@
 
 ## 다음에 할 일 (순서대로)
 
-0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② 수채화 이벤트 두 장(아래 2번) → ③ 주말 주마등·복귀 요약 화면. 옷·손·소리·계절은 그 뒤(6-3번).
+0. **지금 순서 (사용자 결정, 2026-11-14)**: 큰 작업부터. ① ~~퇴근길 맑은 저녁~~ 끝 → ② ~~수채화 이벤트 두 장~~ 그림(2026-11-14, 사용자 반응 전): 큰 사건 `oilSign`(`scene-event-oil.js`, 주유소 가격판), 물건 사건 `drugVial`(`scene-event-drug.js`, 약병과 장갑 낀 손). 반응이 좋으면 이벤트 모달(`event-in.src.html`, `event.src.html`)과 "돌아왔을 때" 화면의 도트 그림을 수채화로 바꾼다 → ③ 주말 주마등·복귀 요약 화면. 옷·손·소리·계절은 그 뒤(6-3번).
 0-1. **사용자 답을 기다리는 것**: 없다. 사용자가 "스스로 정한 판단도 잘 정했어. 이대로 쭉 알아서 판단해서 진행해봐"라고 했다. 작은 디자인·문구 판단은 스스로 정하고 결과 보고에 "제가 정한 것"으로 알린다. 문구는 문구 모음 아티팩트를 보고 사용자가 짚는 것만 고친다.
 1. **기본 장소의 장면은 모두 한 장씩 생겼다**: 아침 기상(1인칭), 지하철, 회사 책상, 화장실(1인칭), 퇴근길(비 오는 밤, 낮 골목), 밤의 집. 불 꺼진 방은 만들지 않기로 했다. 취침·기상 연출과 아침 컷은 사용자가 좋다고 했다. 화장실 칸(`officeStall`)은 반응을 기다린다.
 1-0. **하루 흐름 시안**: 만들었다(`day.src.html`, 주소 끝 `#1410`처럼 시각을 붙이면 그 시각에서 멈춤). 장면이 바뀔 때는 화면이 네 단계로 잠깐 어두워졌다가 밝아진다. **회사의 빛은 생겼다(2026-11-14, 사용자 반응 전)**: `scene-day-office.js` 하나가 `morningOffice`(08:00~11:00), `dayOffice`(고른 판 그대로, 한 칸도 안 바뀜), `duskOffice`(16:30~18:00) 세 장면을 낸다. 같은 그림에 빛만 바꿔 입히는 방식이다(파일 아래쪽 `MORNING`·`DUSK` 묶음: 하늘 띠, 구름 색, 창밖 색 바꾸기 `grade`, 방 안 빛 `light`, 역광 `hero`). 창은 남쪽을 본다고 정했다(아침 해는 왼쪽, 한낮은 오른쪽 위, 노을은 오른쪽 빌딩 옆). 하루 흐름 시안과 `src/data/scenes.ts`에 시각을 넣었다. 계절에 따라 해 지는 시각을 달리하는 것은 하지 않았다. **퇴근길의 맑은 저녁도 생겼다(2026-11-14, 사용자 반응 전)**: `scene-night-rain.js`가 `nightClear` / `nightClearBad`도 낸다(파일 안의 `wet`이 날씨를 가른다. 비 오는 판은 한 칸도 안 바뀜). 노을이 남은 하늘, 초승달과 별, 마른 길, 우산 대신 폰, 자판기 옆 고양이. 장면 목록에서는 맑은 저녁이 퇴근길 기본이고 비 오는 날(`weather: rain`)만 비 오는 밤이 나온다. 눈·흐림은 아직 맑은 저녁으로 나온다.

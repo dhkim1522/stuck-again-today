@@ -1,0 +1,81 @@
+<title>수채화 이벤트 그림 세 장</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 구성: 게임의 어두운 화면 위에 이벤트 모달 세 장을 나란히. 그림은 실제로 움직인다 */
+:root { --bg: #151228; --card: #221d40; --line: #3a3466; --fg: #ece5d6; --dim: #a39fc0; --warm: #fcd58e; --rumor: #c3c0ea; --official: #ff8a7a; color-scheme: dark;
+  --body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.6;
+  padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1180px; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; }
+header p { margin: 0; color: var(--dim); max-width: 60ch; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.card { background: var(--card); border: 2px solid var(--line); min-width: 0; max-width: 362px; width: 100%; justify-self: center; }
+.pic { position: relative; width: 100%; aspect-ratio: 358 / 240; background: #fbf8f1; }
+.pic canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.pic canvas.paper { mix-blend-mode: multiply; }
+.txt { padding: 12px 14px 16px; display: grid; gap: 6px; }
+.kind { font-size: 13px; color: var(--dim); }
+.tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 1px 8px; border: 2px solid currentColor; color: var(--rumor); width: fit-content; }
+.tag.official { color: var(--official); }
+h2 { font-size: 18px; line-height: 1.4; margin: 0; }
+.txt p { margin: 0; color: var(--dim); font-size: 15px; }
+.note { color: var(--dim); max-width: 66ch; margin: 0; padding-left: 20px; }
+.note li + li { margin-top: 4px; }
+h3 { font-size: 17px; margin: 0 0 6px; color: var(--warm); }
+</style>
+<main>
+<header>
+<h1>수채화 이벤트 그림 세 장</h1>
+<p>열애설은 이미 확정하신 기준 그림이고, 유가 급등과 신약 임상이 새로 그린 그림입니다. 사건 종류마다 구도를 달리했습니다.</p>
+</header>
+<div class="row">
+  <article class="card" data-scene="rumorWin">
+    <div class="pic" role="img" aria-label="밤의 카페 창 너머 두 사람과, 어둠 속에서 몰래 사진을 찍는 사람"></div>
+    <div class="txt"><span class="kind">사람 사건 · 기준 그림</span><span class="tag">소문</span><h2>별빛엔터 소속 아이돌 열애설</h2><p>창가에서 찍힌 사진 한 장이 퍼지고 있다. 팬덤이 술렁인다.</p></div>
+  </article>
+  <article class="card" data-scene="oilSign">
+    <div class="pic" role="img" aria-label="노을 진 주유소. 커다란 가격판의 숫자가 계속 오르고, 기름통을 든 사람이 올려다본다. 차들이 줄을 섰다"></div>
+    <div class="txt"><span class="kind">큰 사건 · 새 그림</span><span class="tag official">공식 발표</span><h2>산유국 감산 합의, 기름값 오른다</h2><p>주유소 가격판 숫자가 올라간다. 항공사들은 유류할증료를 만지작거린다.</p></div>
+  </article>
+  <article class="card" data-scene="drugVial">
+    <div class="pic" role="img" aria-label="실험실. 장갑 낀 손이 3상이라고 적힌 약병을 들어 올리고, 보안경을 쓴 연구원이 들여다본다. 뒤의 모니터에는 오르는 그래프"></div>
+    <div class="txt"><span class="kind">물건 사건 · 새 그림</span><span class="tag">소문</span><h2>새싹바이오, 임상 결과 좋다는 소문</h2><p>학회 발표를 앞두고 "결과가 좋다"는 말이 새어 나왔다.</p></div>
+  </article>
+</div>
+<section>
+<h3>제가 정한 것</h3>
+<ul class="note">
+<li>큰 사건은 멀리서 잡되 사람 대신 물건(가격판)을 주인공으로 크게 세웠습니다. 숫자가 쉬지 않고 올라갑니다.</li>
+<li>물건 사건은 약병을 화면 가운데에 크게 두고, 사람은 화면 밖으로 잘리게 그렸습니다.</li>
+<li>세 장의 색을 일부러 다르게 잡았습니다. 열애설은 밤의 남색과 주황, 유가는 노을의 보라와 주황, 신약은 실험실의 청록입니다.</li>
+</ul>
+</section>
+</main>
+<script>
+/*__WC__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var still = location.hash === '#still';
+  function go() {
+    var frames = [];
+    document.querySelectorAll('.card').forEach(function (card) {
+      var pic = card.querySelector('.pic'), c = {};
+      ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (k) { var cv = document.createElement('canvas'); cv.className = k; pic.appendChild(cv); c[k] = cv; });
+      frames.push(WCScenes[card.getAttribute('data-scene')].setup(c, 2));
+    });
+    frames.forEach(function (f) { f(3); });
+    if (still) return;
+    var last = -1e9, t0 = performance.now() - 3000;
+    (function loop(ms) { if (ms - last >= (slow ? 600 : 83)) { last = ms; frames.forEach(function (f) { f((ms - t0) / 1000); }); } requestAnimationFrame(loop); })(0);
+  }
+  var fonts = document.fonts ? Promise.all([document.fonts.load('700 20px Gaegu'), document.fonts.load('700 15px "Noto Sans KR"')]) : Promise.resolve();
+  Promise.race([fonts, new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+})();
+</script>

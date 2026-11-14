@@ -19,7 +19,7 @@ esac
 
 if [ "$mode" = start ]; then
   if [ -n "$role" ]; then
-    echo "[팀 알림] 이 세션은 ${name} 세션이다(브랜치 $branch). TEAM.md, ROADMAP.md, handoff/$role.md를 먼저 읽고, 맨 위 \"받은 부탁\"부터 본다."
+    echo "[팀 알림] 이 세션은 ${name} 세션이다(브랜치 $branch). CLAUDE.md \"새 세션 시작\"대로: 받아 오고, TEAM.md·ROADMAP.md·handoff/$role.md를 읽고, 리더가 아니면 리더에게 출근 알림, 그리고 묻지 말고 \"받은 부탁\"이나 \"지금 할 일\" 맨 위부터 바로 시작한다."
   else
     echo "[팀 알림] 이 폴더는 '$branch' 브랜치에 있다. TEAM.md를 읽고 자기 역할의 브랜치(lead·plan·design·engine·test)로 옮겨서 일한다. main에서는 직접 커밋하지 않는다."
   fi

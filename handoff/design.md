@@ -20,6 +20,21 @@
   2. **자산 단계와 첫 갈림길 (V2, 아직 시작하지 않음)** (기획서 6장): 자산 단계를 넘었을 때 뜨는 갈림길 카드("투룸으로 이사할까?" [이사한다] [아직])와 **이사한 투룸 집 장면**(밤의 집 책상·아침 기상과 가구·옷이 말이 되게). 내 정보 탭에 지금 단계가 보이는 자리.
 - 매수·매도 버튼 자리(왼쪽 매도, 오른쪽 매수)는 사용자가 지금대로 두기로 했다.
 
+## 지금 할 일 (새 세션이 바로 이어서)
+
+main 8b35431까지 올라가 있다. 지금은 V2. 시안은 사용자 결정을 기다리지 않고 권장 방향으로 정해 진행하고, 보고에 "제가 정한 것"으로 알린다. 그릴 때마다: 캡처로 직접 확인 → 데이터 연결 → 시안 올림 → 이 문서 갱신 → 자기 파일만 이름으로 커밋 → `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`. Windows에서는 `export PATH="/c/Program Files/nodejs:$PATH"`, 크롬은 `/c/Program Files/Google/Chrome/Application/chrome.exe`. 파일이 CRLF라 여러 줄 고칠 때는 줄바꿈을 맞춘 node 스크립트로 고친다.
+
+1. **V2-4 특별 장면 넷 다듬기** (`docs/pixel/scene-special.js`, 초안까지 그림. `scenes.ts`에 아직 안 넣었고 시안도 안 올림)
+   - 뽑아 보기: `node docs/pixel/render.cjs specialLimitUp+specialPayday 5 3`, `node docs/pixel/render.cjs specialBigLoss+specialJackpot 4 3` → `docs/pixel/out/`의 그림을 열어 본다. 움직임은 초(둘째 인자)를 바꿔 본다(월급날 13초 한 바퀴, 물린 날 8~9.6초에 폰이 얼굴로 떨어짐, 대박 날 7초마다 고양이 발).
+   - 고칠 것: ① `specialLimitUp`·`specialPayday`: 엄지가 `매도` 버튼과 `잔액` 글자를 가린다(`holdPhone`의 엄지 끝을 내리거나 화면 글자 자리를 옮김) ② `specialBigLoss`: 천장이 방으로 덜 읽힌다(`getCeil`의 벽 모서리 선과 천장 등을 또렷하게) ③ `specialPayday`: 배경이 심심하다(`getDusk`에 현금인출기나 버스 정류장 불빛) ④ `specialJackpot`: 닭다리가 책상 위 폰을 가린다(폰 `fx`를 왼쪽으로) ⑤ 겨울 옷 소매 판(흰 롱패딩 색, `kit.js`의 `HEROMAP_WINTER` 참고).
+   - 다듬은 뒤: `winter.src.html`을 본떠 버튼으로 넷을 바꿔 보는 시안(`special.src.html` + `build.cjs`에 한 묶음) → 캡처 확인 → 아티팩트로 올림 → `src/data/scenes.ts`에 `special` 조건으로 잇기(조건 이름은 개발자와 맞춘다. `handoff/engine.md` 받은 부탁에 적는다. 장소는 퇴근길 `commuteHome`: 상한가·월급날, 집 `home`: 크게 물린 날·대박 날).
+2. **겨울 남은 것 (V2-5)**: 집 장면의 겨울(`scene-home-night.js`·`scene-wake-morning.js` 창밖에 눈, 투룸 판 포함), 회사 안 겨울 옷(`scene-day-office.js`, 의자에 건 패딩), 눈 오는 회사에 햇빛 줄기가 그대로인 것, 그다음 크리스마스·연말 장식(편의점 창의 전구 등). 확인: 원래 장면이 한 칸도 안 바뀌었는지 고치기 전후 md5를 견준다(`node docs/pixel/render.cjs <장면> 3 1` 뒤 `md5sum`). 시안은 `winter.src.html`의 `LIST`에 줄을 더해 같은 주소(https://claude.ai/artifact/1Z5jCPJqy6VYPxJ8ifKB7W)에 `url`을 넘겨 다시 올린다.
+3. **V2-3 도감 화면**: 새 시안 `docs/pixel/codex.src.html`. 먼저 `docs/pixel/UI_RULES.md`와 기획서 7장 "사건 도감"을 읽는다. 칸(수채화 그림, 짧은 이름, 처음 본 날짜와 종목), 못 본 칸은 물음표와 층 이름, 결말 도장("결말 3개 중 1개"), 진행 "108 중 23", 시장 전체·업종·개별 기업 묶음. 그림은 `src/data/eventArt.ts`의 연결을 쓴다(수채화 묶는 법은 `docs/watercolor/gallery.src.html`과 `docs/pixel/build.cjs`의 `WC_EVENTS`).
+4. **V2-7 이벤트 단계별 그림**: 자주 뜨는 순서(실적 → 정치 테마 → 대주주 매각 → 자사주 → 유상증자 → 인수합병설 → 유튜버 → 막말 → 횡령 → 큰손 → 공장 화재). 수채화는 `docs/watercolor/scene-event-*.js`(본보기 `scene-event-earnings.js`), 확인은 `node docs/watercolor/build.cjs` 뒤 `out/test.html?still#<장면>@4`를 크롬으로 캡처. 연결은 `eventArt.ts`(단계 칸은 개발자가 만든다), 갤러리 `gallery.src.html`의 `CARDS`에 더하고 https://claude.ai/artifact/91vJJ21XAh4NAx7Pv6odpG 에 다시 올린다.
+5. **정해진 일 사이사이 (사용자 요청, 시키지 않아도 계속)**: 이벤트 그림(수채화)과 배경 장면(도트)을 늘린다. 다음 후보: 해킹·정보 유출(기자회견에서 떼기), 정치 테마(유세장), 유튜버 추천(방송 화면), 인수합병(악수), 배터리(공장에서 떼기), 가상화폐. 도트는 1인칭 컷(지하철 손잡이와 폰, 편의점 계산대)과 낮 골목 `dayAlley`의 겨울.
+
+개발자에게 넘긴 것(답을 기다리지 않는다): 투룸 장면 이름 규칙(`homeNight` → `homeNightTwo`, `wakeMorning` → `wakeMorningTwo`)과 갈림길 카드·자산 단계 시안 치수는 `handoff/engine.md` 받은 부탁에 있다. 게임에서 겨울·투룸 장면이 실제로 그려지는지는 아직 확인되지 않았다.
+
 ## 확정된 것
 
 - **자는 장면은 그리지 않는다. 3인칭과 1인칭 컷을 섞는다. 같은 방은 장면이 바뀌어도 가구와 옷차림이 말이 돼야 한다** (사용자 결정, 2026-11-13 늦은 밤). 침대를 방 앞쪽에 그려 넣은 "불 꺼진 방"(3인칭)은 "없던 곳에 침대가 생긴다"는 지적으로 버렸고, 아침에 같은 책상에서 기지개 켜는 판도 "같은 자리에서 일어나는 건 말이 안 된다"는 지적으로 버렸다. 자세한 것은 기획서 7장과 ART_RULES.md "구도".

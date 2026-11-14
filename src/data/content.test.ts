@@ -3,6 +3,7 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
+import { STOCKS } from './stocks.ts';
 
 /** 화면에서 차지하는 폭: 한글 한 자를 1, 그 밖(띄어쓰기, 숫자, 문장부호)을 0.5로 센다 */
 const width = (s: string) => [...s].reduce((a, ch) => a + (/[가-힣]/.test(ch) ? 1 : 0.5), 0);
@@ -64,5 +65,27 @@ describe('생활 카드', () => {
       for (const m of c.when?.mood ?? []) expect(moods.has(m), `${c.id}: ${m}`).toBe(true);
       for (const e of c.when?.event ?? []) expect(events.has(e), `${c.id}: ${e}`).toBe(true);
     }
+  });
+});
+
+describe('이벤트와 종목 꼬리표', () => {
+  const stockTags = new Set(STOCKS.flatMap((s) => s.tags ?? []));
+  const eventTags = new Set(EVENTS.flatMap((e) => e.pick?.tags ?? []));
+
+  it('이벤트 이름표가 겹치지 않는다', () => {
+    expect(new Set(EVENTS.map((e) => e.id)).size).toBe(EVENTS.length);
+  });
+
+  it('이벤트가 쓰는 꼬리표마다 그 꼬리표를 단 종목이 업종 안에 있다', () => {
+    for (const e of EVENTS) {
+      if (!e.pick?.tags) continue;
+      expect(e.pick.sectors, `${e.id}: 꼬리표 이벤트는 업종도 적는다`).toBeDefined();
+      const n = STOCKS.filter((s) => s.tags?.some((t) => e.pick!.tags!.includes(t)) && e.pick!.sectors!.includes(s.sector)).length;
+      expect(n, `${e.id}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('종목에 단 꼬리표마다 그 사업 이야기가 하나 이상 있다', () => {
+    for (const t of stockTags) expect(eventTags.has(t), t).toBe(true);
   });
 });

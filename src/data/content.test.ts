@@ -3,6 +3,7 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
+import { PEOPLE } from './people.ts';
 import { STOCKS } from './stocks.ts';
 
 /** 화면에서 차지하는 폭: 한글 한 자를 1, 그 밖(띄어쓰기, 숫자, 문장부호)을 0.5로 센다 */
@@ -86,11 +87,21 @@ describe('이벤트와 종목 꼬리표', () => {
   });
 
   it('종목에 단 꼬리표마다 그 사업 이야기가 하나 이상 있다', () => {
-    // cameo는 사업이 아니라 숨은 이름 표시(부끄러운 사건을 피하는 데만 쓴다)
-    for (const t of stockTags) if (t !== 'cameo') expect(eventTags.has(t), t).toBe(true);
+    for (const t of stockTags) expect(eventTags.has(t), t).toBe(true);
+  });
+});
+
+describe('숨은 이름', () => {
+  it('이름이 겹치지 않고, 이벤트 글에 이름 자리({person})가 있다', () => {
+    expect(PEOPLE.length).toBeGreaterThan(0);
+    expect(new Set(PEOPLE).size).toBe(PEOPLE.length);
+    const texts = EVENTS.flatMap((e) => Object.values(e.stages).flatMap((st) => [st.title, st.body]));
+    expect(texts.some((t) => t.includes('{person}'))).toBe(true);
   });
 
-  it('피하는 꼬리표(avoidTags)는 실제로 종목에 달려 있다', () => {
-    for (const e of EVENTS) for (const t of e.pick?.avoidTags ?? []) expect(stockTags.has(t), `${e.id}: ${t}`).toBe(true);
+  it('이벤트 글에 이름을 직접 적지 않는다(이름은 {person} 자리로만)', () => {
+    for (const e of EVENTS) for (const st of Object.values(e.stages)) for (const n of PEOPLE) {
+      expect(`${st.title} ${st.body}`.includes(`${n} `) || `${st.title} ${st.body}`.includes(`${n}의`), `${e.id}: ${n}`).toBe(false);
+    }
   });
 });

@@ -13,7 +13,7 @@
 //
 // ── 단계 (stages) ──
 // - tag: 화면 딱지 ('소문', '공식 발표', '후속 보도', '해명', '종결')
-// - title, body: {stock} 은 대상 종목 이름, {sector} 는 대상 업종 이름으로 바뀐다
+// - title, body: {stock}은 대상 종목 이름, {person}은 숨은 이름(people.ts) 중 한 명으로 바뀐다
 // - after: 앞 단계 뒤 며칠(거래일) 뒤에 일어나나 [최소, 최대]. 첫 단계는 무시
 // - hype: 영향표의 몇 배를 "기대감"으로 미리 반영 (선반영). 소문 단계에서 쓴다
 // - unwind: 그동안 쌓인 기대감을 걷어 낸다 (발표·해명 때)
@@ -33,7 +33,6 @@
 // 개별 기업 이벤트가 고를 수 있는 종목. 적힌 조건을 모두 맞는 종목 중에서 고른다.
 // - sectors: 업종 / characters: 성격
 // - tags: 종목의 주력 사업 꼬리표(stocks.ts의 tags) 중 하나라도 있으면. 꼬리표를 쓰면 sectors도 함께 적는다
-// - avoidTags: 이 꼬리표를 단 종목은 고르지 않는다(예: 'cameo', CONTENT_RULES.md "숨은 이름")
 //
 // ── 빈도 ──
 // 층별 빈도는 EVENT_RATES. weight는 같은 층 안에서 뽑힐 비율.
@@ -65,7 +64,7 @@ export interface EventTemplate {
   group?: string;
   since?: string;
   /** 개별 기업 이벤트가 고를 수 있는 종목 (비우면 아무 종목) */
-  pick?: { sectors?: SectorId[]; characters?: CharacterId[]; tags?: string[]; avoidTags?: string[] };
+  pick?: { sectors?: SectorId[]; characters?: CharacterId[]; tags?: string[] };
   impact: { target?: number; market?: number; sectors?: Partial<Record<SectorId, number>> };
   days: number;
   start: string;
@@ -409,7 +408,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'announce',
     stages: {
       announce: {
-        tag: '공식 발표', title: '하루 거래 대금 역대 최고', body: '점심시간 식당에서 들리는 말의 절반이 종목 이름이다. 옆자리 경환 대리는 국밥을 먹다 상한가를 맞았다.',
+        tag: '공식 발표', title: '하루 거래 대금 역대 최고', body: '점심시간 식당에서 들리는 말의 절반이 종목 이름이다. 옆자리 {person} 대리는 국밥을 먹다 상한가를 맞았다.',
         impact: 1, shock: 0.8, next: [{ to: 'overheat', p: 0.4 }],
       },
       overheat: { tag: '후속 보도', title: '"택시 기사님도 종목 추천" 과열 경고', body: '이럴 때가 꼭지라는 말이 돈다. 지금 사도 되는 걸까.', after: [2, 6], shock: -0.8 },
@@ -465,7 +464,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
-    pick: { characters: ['theme', 'dream', 'penny', 'cyclical'], avoidTags: ['cameo'] },
+    pick: { characters: ['theme', 'dream', 'penny', 'cyclical'] },
     impact: { target: -0.2 },
     days: 5,
     start: 'announce',
@@ -493,7 +492,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 90,
     weight: 0.7,
-    pick: { characters: ['dream', 'penny', 'theme', 'growth'], avoidTags: ['cameo'] },
+    pick: { characters: ['dream', 'penny', 'theme', 'growth'] },
     impact: { target: -0.1 },
     days: 3,
     start: 'announce',
@@ -537,7 +536,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 90,
     weight: 0.6,
-    pick: { characters: ['growth', 'theme', 'dream'], avoidTags: ['cameo'] },
+    pick: { characters: ['growth', 'theme', 'dream'] },
     impact: { target: -0.06 },
     days: 2,
     start: 'announce',
@@ -550,7 +549,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
-    pick: { characters: ['penny', 'dream'], avoidTags: ['cameo'] },
+    pick: { characters: ['penny', 'dream'] },
     impact: { target: -0.3 },
     days: 5,
     start: 'late',
@@ -578,8 +577,8 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '{stock}, 유명 큰손이 샀다는 소문', body: '"그분이 담았다더라"는 한마디에 거래량이 열 배로 뛰었다.', hype: 0.8, shock: 0.3, next: [{ to: 'filed', p: 0.4 }, { to: 'nope', p: 0.6 }] },
-      filed: { tag: '공식 발표', title: '{stock}, 큰손 지분 5% 공시', body: '진짜였다. 주인공은 "슈퍼개미" 종민 씨. 그가 언제 팔지는 아무도 모른다.', after: [1, 4], unwind: true, impact: 1, shock: 0.3 },
-      nope: { tag: '해명', title: '{stock}, "그런 투자자 모른다"', body: '회사도 처음 듣는 이야기라고 한다. 소문만 믿고 산 종민 씨가 제일 먼저 물렸다.', after: [1, 4], unwind: true, shock: -0.5 },
+      filed: { tag: '공식 발표', title: '{stock}, 큰손 지분 5% 공시', body: '진짜였다. 주인공은 "슈퍼개미" {person} 씨. 그가 언제 팔지는 아무도 모른다.', after: [1, 4], unwind: true, impact: 1, shock: 0.3 },
+      nope: { tag: '해명', title: '{stock}, "그런 투자자 모른다"', body: '회사도 처음 듣는 이야기라고 한다. 소문만 믿고 산 {person} 씨가 제일 먼저 물렸다.', after: [1, 4], unwind: true, shock: -0.5 },
     },
   },
   {
@@ -602,7 +601,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 60,
     weight: 0.7,
-    pick: { characters: ['theme', 'penny'], avoidTags: ['cameo'] },
+    pick: { characters: ['theme', 'penny'] },
     impact: { target: 0.15 },
     days: 3,
     start: 'rumor',
@@ -617,13 +616,13 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 60,
     weight: 0.6,
-    pick: { characters: ['penny', 'theme', 'dream'], avoidTags: ['cameo'] },
+    pick: { characters: ['penny', 'theme', 'dream'] },
     impact: { target: 0.12 },
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '주식 유튜버 "용관TV", "{stock} 무조건 간다"', body: '구독자 백만 유튜버의 영상이 올라오고 5분 만에 매수 주문이 쏟아졌다.', hype: 0.9, shock: 0.5, next: [{ to: 'dump', p: 1 }] },
-      dump: { tag: '후속 보도', title: '{stock} 추천한 "용관TV", 미리 사 두고 팔았다', body: '영상 올리기 전에 사서, 오르자마자 팔았다고 한다. 구독 취소 버튼이 바쁘다.', after: [1, 3], unwind: true, shock: -0.8 },
+      rumor: { tag: '소문', title: '주식 유튜버 "{person}TV", "{stock} 무조건 간다"', body: '구독자 백만 유튜버의 영상이 올라오고 5분 만에 매수 주문이 쏟아졌다.', hype: 0.9, shock: 0.5, next: [{ to: 'dump', p: 1 }] },
+      dump: { tag: '후속 보도', title: '{stock} 추천한 "{person}TV", 미리 사 두고 팔았다', body: '영상 올리기 전에 사서, 오르자마자 팔았다고 한다. 구독 취소 버튼이 바쁘다.', after: [1, 3], unwind: true, shock: -0.8 },
     },
   },
   {
@@ -648,7 +647,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 120,
     weight: 0.5,
-    pick: { characters: ['bluechip', 'growth', 'cyclical', 'defensive'], avoidTags: ['cameo'] },
+    pick: { characters: ['bluechip', 'growth', 'cyclical', 'defensive'] },
     impact: { target: -0.03 },
     days: 2,
     start: 'announce',
@@ -693,7 +692,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '{stock}, 큰나라 AI 회사와 차세대 메모리 공급 협상', body: '"품질 시험 마지막 단계"라는 업계 이야기가 돈다.', hype: 0.7, next: [{ to: 'signed', p: 0.55 }, { to: 'lost', p: 0.45 }] },
-      signed: { tag: '공식 발표', title: '{stock}, 큰나라 AI 회사에 차세대 메모리 5년 독점 공급', body: '계약 규모만 20조 원. 경태 연구원은 목표가를 두 배로 올렸다.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
+      signed: { tag: '공식 발표', title: '{stock}, 큰나라 AI 회사에 차세대 메모리 5년 독점 공급', body: '계약 규모만 20조 원. {person} 연구원은 목표가를 두 배로 올렸다.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
       lost: { tag: '공식 발표', title: '{stock} 차세대 메모리, 품질 시험 탈락', body: '열이 너무 난다는 판정. 물량은 경쟁사가 가져갔다.', after: [2, 8], unwind: true, impact: -0.4, shock: -0.9 },
     },
   },
@@ -708,8 +707,8 @@ export const EVENTS: EventTemplate[] = [
     start: 'leak',
     stages: {
       leak: { tag: '소문', title: '{stock} 새 AI 칩, "전기 절반 먹고 두 배 빠르다" 시험 결과 유출', body: '해외 기술 블로그에 벤치마크 표가 올라왔다. 진짜인지는 아무도 모른다.', hype: 0.8, next: [{ to: 'hit', p: 0.5 }, { to: 'meh', p: 0.5 }] },
-      hit: { tag: '공식 발표', title: '{stock}, AI 칩 "번개" 공개… 빅테크들 줄 서', body: '발표를 맡은 윤재 연구원의 한마디 "전기세 걱정 마세요"가 화제다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
-      meh: { tag: '후속 보도', title: '{stock} AI 칩, 실제 성능은 광고의 절반', body: '윤재 연구원은 "가장 좋은 조건에서 잰 것"이라고 해명했다.', after: [2, 6], unwind: true, impact: -0.3, shock: -0.8 },
+      hit: { tag: '공식 발표', title: '{stock}, AI 칩 "번개" 공개… 빅테크들 줄 서', body: '발표를 맡은 {person} 연구원의 한마디 "전기세 걱정 마세요"가 화제다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
+      meh: { tag: '후속 보도', title: '{stock} AI 칩, 실제 성능은 광고의 절반', body: '{person} 연구원은 "가장 좋은 조건에서 잰 것"이라고 해명했다.', after: [2, 6], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
   {
@@ -771,7 +770,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       teaser: { tag: '소문', title: '{stock}, "상온 양자 칩" 시연회 연다', body: '세계 최초라는 말에 매수 주문이 쏟아진다. 매출은 여전히 0원.', hype: 1, shock: 0.3, next: [{ to: 'success', p: 0.2 }, { to: 'fail', p: 0.8 }] },
       success: { tag: '공식 발표', title: '{stock}, 상온 양자 칩 시연 성공', body: '해외 학계도 놀랐다. 정말로 돌아갔다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
-      fail: { tag: '후속 보도', title: '{stock} 양자 칩 시연회, 화면에 "로딩 중"만 30분', body: '정호 대표는 "환경 문제"라고 했다. 객석의 절반이 먼저 나갔다.', after: [2, 6], unwind: true, impact: -0.2, shock: -0.9 },
+      fail: { tag: '후속 보도', title: '{stock} 양자 칩 시연회, 화면에 "로딩 중"만 30분', body: '{person} 대표는 "환경 문제"라고 했다. 객석의 절반이 먼저 나갔다.', after: [2, 6], unwind: true, impact: -0.2, shock: -0.9 },
     },
   },
 
@@ -787,7 +786,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '먼나라, {stock} 전차 400대 도입 검토', body: '시험장에서 진흙탕을 달리는 영상이 먼나라 뉴스에 나왔다.', hype: 0.7, next: [{ to: 'signed', p: 0.6 }, { to: 'lost', p: 0.4 }] },
-      signed: { tag: '공식 발표', title: '{stock}, 전차 400대 9조 원 수출 계약', body: '역대 최대다. 협상을 이끈 태현 상무는 먼나라에서 석 달을 지냈다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
+      signed: { tag: '공식 발표', title: '{stock}, 전차 400대 9조 원 수출 계약', body: '역대 최대다. 협상을 이끈 {person} 상무는 먼나라에서 석 달을 지냈다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
       lost: { tag: '공식 발표', title: '{stock} 전차 수출, 막판에 경쟁국이 가져가', body: '값을 더 깎아 준 나라가 이겼다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
@@ -817,7 +816,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'rumor',
     stages: {
       rumor: { tag: '소문', title: '{stock}, 먼나라 잠수함 3척 최종 후보', body: '먼나라 해군 대표단이 조선소를 둘러봤다고 한다.', hype: 0.7, next: [{ to: 'signed', p: 0.5 }, { to: 'lost', p: 0.5 }] },
-      signed: { tag: '공식 발표', title: '{stock}, 잠수함 3척 4조 원 수주', body: '1번 함의 이름은 "이겸함"으로 정해졌다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
+      signed: { tag: '공식 발표', title: '{stock}, 잠수함 3척 4조 원 수주', body: '용접 불꽃이 밤새 꺼지지 않을 것 같다.', after: [3, 10], unwind: true, impact: 1, shock: 0.5 },
       lost: { tag: '공식 발표', title: '{stock} 잠수함 수주 불발', body: '먼나라는 다른 나라 잠수함을 골랐다.', after: [3, 10], unwind: true, impact: -0.3, shock: -0.8 },
     },
   },
@@ -860,7 +859,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'countdown',
     stages: {
       countdown: { tag: '소문', title: '{stock} 위성, 내일 새벽 발사', body: '발사 생중계 예약자가 50만 명을 넘었다.', hype: 0.7, next: [{ to: 'orbit', p: 0.65 }, { to: 'lost', p: 0.35 }] },
-      orbit: { tag: '공식 발표', title: '{stock} 초소형 위성 "이설 1호", 궤도 진입 성공', body: '첫 사진이 내려왔다. 한반도가 또렷하다.', after: [1, 2], unwind: true, impact: 1, shock: 0.6 },
+      orbit: { tag: '공식 발표', title: '{stock} 초소형 위성, 궤도 진입 성공', body: '첫 사진이 내려왔다. 한반도가 또렷하다.', after: [1, 2], unwind: true, impact: 1, shock: 0.6 },
       lost: { tag: '공식 발표', title: '{stock} 위성, 발사 73초 만에 교신 끊겨', body: '로켓은 날았는데 위성이 대답이 없다.', after: [1, 2], unwind: true, impact: -0.6, shock: -1 },
     },
   },
@@ -982,7 +981,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'leak',
     stages: {
       leak: { tag: '소문', title: '{stock} 췌장암 신약, "종양이 줄었다" 학회 초록 유출', body: '학회 발표를 사흘 앞두고 요약본이 먼저 돌았다.', hype: 0.8, next: [{ to: 'success', p: 0.35 }, { to: 'fail', p: 0.45 }, { to: 'delay', p: 0.2 }] },
-      success: { tag: '공식 발표', title: '{stock}, 세계 최초 췌장암 표적치료제 임상 3상 성공', body: '생존 기간이 두 배로 늘었다. 연구를 이끈 정환 박사는 "10년 걸렸다"며 울었다.', after: [2, 6], unwind: true, impact: 1.5, shock: 0.6 },
+      success: { tag: '공식 발표', title: '{stock}, 세계 최초 췌장암 표적치료제 임상 3상 성공', body: '생존 기간이 두 배로 늘었다. 연구를 이끈 {person} 박사는 "10년 걸렸다"며 울었다.', after: [2, 6], unwind: true, impact: 1.5, shock: 0.6 },
       fail: { tag: '공식 발표', title: '{stock} 항암제, 생존 기간 늘리지 못해', body: '주요 지표를 달성하지 못했다. 하한가 직행.', after: [2, 6], unwind: true, impact: -1.6, shock: -1.2 },
       delay: { tag: '후속 보도', title: '{stock}, 항암제 임상 결과 발표 연기', body: '"추가 분석이 필요하다"고 한다. 불안한 기다림.', after: [2, 6], unwind: true, shock: -0.4, next: [{ to: 'success', p: 0.4 }, { to: 'fail', p: 0.6 }] },
     },
@@ -1014,9 +1013,9 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock} 탈모약 써 본 정환 상무, 주주총회에 모자 벗고 등장', body: '정수리 사진이 확대돼 돈다. 개미들이 돋보기를 꺼냈다.', hype: 0.9, shock: 0.3, next: [{ to: 'success', p: 0.3 }, { to: 'fail', p: 0.7 }] },
+      rumor: { tag: '소문', title: '{stock} 탈모약 써 본 {person} 상무, 주주총회에 모자 벗고 등장', body: '정수리 사진이 확대돼 돈다. 개미들이 돋보기를 꺼냈다.', hype: 0.9, shock: 0.3, next: [{ to: 'success', p: 0.3 }, { to: 'fail', p: 0.7 }] },
       success: { tag: '공식 발표', title: '{stock}, 바르는 탈모약 임상 3상 성공… "머리카락 30% 늘어"', body: '전 세계 탈모인이 기다리던 소식. 주문 문의에 회사 전화가 먹통이다.', after: [2, 6], unwind: true, impact: 1, shock: 0.7 },
-      fail: { tag: '공식 발표', title: '{stock} 탈모약, 가짜 약 바른 쪽이 더 났다', body: '정환 상무의 머리는 가발이었다는 말까지 나온다.', after: [2, 6], unwind: true, impact: -0.4, shock: -1 },
+      fail: { tag: '공식 발표', title: '{stock} 탈모약, 가짜 약 바른 쪽이 더 났다', body: '{person} 상무의 머리는 가발이었다는 말까지 나온다.', after: [2, 6], unwind: true, impact: -0.4, shock: -1 },
     },
   },
   {
@@ -1106,7 +1105,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'preorder',
     stages: {
       preorder: { tag: '소문', title: '{stock} 신작 "용사왕국 2", 사전 예약 500만', body: '출시 전부터 난리다. 회사는 서버를 세 배로 늘렸다고 한다.', hype: 0.7, next: [{ to: 'hit', p: 0.45 }, { to: 'flop', p: 0.55 }] },
-      hit: { tag: '공식 발표', title: '{stock} "용사왕국 2", 출시 첫날 매출 1위', body: '출근길 지하철 화면 절반이 같은 게임이다. 주인공 용사의 이름은 "이훤".', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
+      hit: { tag: '공식 발표', title: '{stock} "용사왕국 2", 출시 첫날 매출 1위', body: '출근길 지하철 화면 절반이 같은 게임이다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
       flop: { tag: '후속 보도', title: '{stock} 신작, "과금 지옥" 혹평에 평점 1.2', body: '칼 한 자루가 30만 원이다. 리뷰창이 불탔다.', after: [2, 6], unwind: true, impact: -0.5, shock: -0.9 },
     },
   },
@@ -1136,7 +1135,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'announce',
     stages: {
       announce: {
-        tag: '공식 발표', title: '{stock} "물렸다 챌린지" 전 세계 유행, 하루 가입 천만', body: '파란 화면 앞에서 웃는 영상을 찍어 올리는 놀이다. 처음 올린 사람은 출근길의 직장인 용관 씨.',
+        tag: '공식 발표', title: '{stock} "물렸다 챌린지" 전 세계 유행, 하루 가입 천만', body: '파란 화면 앞에서 웃는 영상을 찍어 올리는 놀이다. 처음 올린 사람은 출근길의 직장인 {person} 씨.',
         impact: 1, shock: 1, next: [{ to: 'fade', p: 0.6 }],
       },
       fade: { tag: '후속 보도', title: '{stock} 챌린지 유행 2주 만에 시들', body: '새 유행은 경쟁 앱에서 시작됐다.', after: [5, 10], impact: -0.5, shock: -0.6 },
@@ -1227,7 +1226,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
-    pick: { sectors: ['platform', 'finance'], tags: ['crypto'], avoidTags: ['cameo'] },
+    pick: { sectors: ['platform', 'finance'], tags: ['crypto'] },
     impact: { target: -0.15 },
     days: 4,
     start: 'announce',
@@ -1321,7 +1320,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'open',
     stages: {
       open: { tag: '소문', title: '{stock} 여름 대작 "물린 자들", 시사회 반응 "인생 영화"', body: '평론가들이 별 다섯 개를 줬다. 개봉은 다음 주.', hype: 0.6, next: [{ to: 'hit', p: 0.45 }, { to: 'flop', p: 0.55 }] },
-      hit: { tag: '공식 발표', title: '{stock} "물린 자들", 개봉 12일 만에 천만 관객', body: '주연 배우 은지의 마지막 장면에서 극장마다 훌쩍이는 소리가 났다.', after: [5, 12], unwind: true, impact: 1, shock: 0.6 },
+      hit: { tag: '공식 발표', title: '{stock} "물린 자들", 개봉 12일 만에 천만 관객', body: '주연 배우 {person}의 마지막 장면에서 극장마다 훌쩍이는 소리가 났다.', after: [5, 12], unwind: true, impact: 1, shock: 0.6 },
       flop: { tag: '후속 보도', title: '{stock} 여름 대작, 손익분기점 못 넘어', body: '같은 주에 개봉한 해외 영웅 영화에 밀렸다.', after: [5, 12], unwind: true, impact: -0.4, shock: -0.7 },
     },
   },
@@ -1335,7 +1334,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock} 인기 웹툰, 큰나라 OTT 드라마로 만든다', body: '판권료만 300억 원. 원작자 정호 작가는 퇴근길 지하철에서 소식을 들었다고 한다.', impact: 1, shock: 0.6 },
+      announce: { tag: '공식 발표', title: '{stock} 인기 웹툰, 큰나라 OTT 드라마로 만든다', body: '판권료만 300억 원. 원작자 {person} 작가는 퇴근길 지하철에서 소식을 들었다고 한다.', impact: 1, shock: 0.6 },
     },
   },
   {
@@ -1343,7 +1342,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 200,
     weight: 0.3,
-    pick: { sectors: ['ent'], tags: ['audition'], avoidTags: ['cameo'] },
+    pick: { sectors: ['ent'], tags: ['audition'] },
     impact: { target: -0.12 },
     days: 4,
     start: 'rumor',
@@ -1421,8 +1420,8 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'set',
     stages: {
-      set: { tag: '소문', title: '{stock} 하늘 택시, 한강 위 첫 유인 비행 예고', body: '여의도에서 잠실까지 8분. 조종석에는 시험 비행 조종사 창준 기장이 앉는다.', hype: 0.8, next: [{ to: 'ok', p: 0.6 }, { to: 'bad', p: 0.4 }] },
-      ok: { tag: '공식 발표', title: '{stock} 하늘 택시, 첫 유인 비행 성공', body: '내린 창준 기장의 첫마디는 "출퇴근이 바뀝니다"였다.', after: [1, 3], unwind: true, impact: 1, shock: 0.6 },
+      set: { tag: '소문', title: '{stock} 하늘 택시, 한강 위 첫 유인 비행 예고', body: '여의도에서 잠실까지 8분. 조종석에는 시험 비행 조종사 {person} 기장이 앉는다.', hype: 0.8, next: [{ to: 'ok', p: 0.6 }, { to: 'bad', p: 0.4 }] },
+      ok: { tag: '공식 발표', title: '{stock} 하늘 택시, 첫 유인 비행 성공', body: '내린 {person} 기장의 첫마디는 "출퇴근이 바뀝니다"였다.', after: [1, 3], unwind: true, impact: 1, shock: 0.6 },
       bad: { tag: '공식 발표', title: '{stock} 하늘 택시, 이륙 3분 만에 비상 착륙', body: '조종사는 무사하다. 시험 일정은 무기한 연기.', after: [1, 3], unwind: true, impact: -0.5, shock: -1 },
     },
   },
@@ -1436,7 +1435,7 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock}, 부산–먼나라 크루즈 노선 다시 연다', body: '새 배의 이름은 "이윤호". 첫 출항 표는 이미 매진.', impact: 1, shock: 0.8 },
+      announce: { tag: '공식 발표', title: '{stock}, 부산–먼나라 크루즈 노선 다시 연다', body: '배 안에 수영장과 카지노가 있다. 첫 출항 표는 이미 매진.', impact: 1, shock: 0.8 },
     },
   },
 
@@ -1501,7 +1500,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: { tag: '소문', title: '{stock}, "꿈의 배터리" 시제품 완성설', body: '연구소 불이 사흘째 꺼지지 않는다는 목격담이 돈다.', hype: 0.9, shock: 0.3, next: [{ to: 'ok', p: 0.3 }, { to: 'smoke', p: 0.7 }] },
       ok: { tag: '공식 발표', title: '{stock}, 10분 충전에 800km 전고체 배터리 시연', body: '불에 넣어도 안 터졌다. 완성차 회사들이 연구소로 몰려간다.', after: [2, 6], unwind: true, impact: 1, shock: 0.6 },
-      smoke: { tag: '후속 보도', title: '{stock} 전고체 시제품, 시연 중 연기', body: '건우 연구소장은 "연기가 아니라 수증기"라고 했다.', after: [2, 6], unwind: true, impact: -0.3, shock: -1 },
+      smoke: { tag: '후속 보도', title: '{stock} 전고체 시제품, 시연 중 연기', body: '{person} 연구소장은 "연기가 아니라 수증기"라고 했다.', after: [2, 6], unwind: true, impact: -0.3, shock: -1 },
     },
   },
   {
@@ -1515,7 +1514,7 @@ export const EVENTS: EventTemplate[] = [
     start: 'permit',
     stages: {
       permit: {
-        tag: '공식 발표', title: '{stock}, 서울 도심 운전자 없는 택시 시범 운행 허가', body: '첫 손님은 회사원 진혁 씨. "기사님이 말을 안 걸어서 좋다"고 했다.',
+        tag: '공식 발표', title: '{stock}, 서울 도심 운전자 없는 택시 시범 운행 허가', body: '첫 손님은 회사원 {person} 씨. "기사님이 말을 안 걸어서 좋다"고 했다.',
         impact: 1, shock: 0.8, next: [{ to: 'crash', p: 0.35 }],
       },
       crash: { tag: '후속 보도', title: '{stock} 무인 택시, 운행 첫 주에 화단 돌진', body: '다친 사람은 없다. 화단의 국화가 다쳤다.', after: [2, 6], impact: -0.7, shock: -1 },
@@ -1558,7 +1557,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 200,
     weight: 0.4,
-    pick: { sectors: ['finance'], tags: ['bank', 'insurance', 'securities'], avoidTags: ['cameo'] },
+    pick: { sectors: ['finance'], tags: ['bank', 'insurance', 'securities'] },
     impact: { target: -0.06 },
     days: 4,
     start: 'announce',
@@ -1588,7 +1587,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 200,
     weight: 0.4,
-    pick: { sectors: ['finance', 'platform', 'consumer'], tags: ['card', 'messenger', 'portal', 'retail'], avoidTags: ['cameo'] },
+    pick: { sectors: ['finance', 'platform', 'consumer'], tags: ['card', 'messenger', 'portal', 'retail'] },
     impact: { target: -0.06 },
     days: 4,
     start: 'announce',
@@ -1698,7 +1697,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 150,
     weight: 0.4,
-    pick: { sectors: ['consumer'], tags: ['ramen', 'food', 'snack', 'chicken'], avoidTags: ['cameo'] },
+    pick: { sectors: ['consumer'], tags: ['ramen', 'food', 'snack', 'chicken'] },
     impact: { target: -0.06 },
     days: 3,
     start: 'announce',
@@ -1728,7 +1727,7 @@ export const EVENTS: EventTemplate[] = [
     layer: 'company',
     cooldown: 150,
     weight: 0.3,
-    pick: { sectors: ['consumer'], tags: ['health-food'], avoidTags: ['cameo'] },
+    pick: { sectors: ['consumer'], tags: ['health-food'] },
     impact: { target: -0.1 },
     days: 3,
     start: 'announce',

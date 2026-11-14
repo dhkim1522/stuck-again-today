@@ -6,7 +6,7 @@ all                 TEAM.md HANDOFF.md CLAUDE.md README.md .gitignore .gitattrib
 plan                GAME_DESIGN.md ROADMAP.md CONTENT_RULES.md src/tools/event-count.ts
 engine              docs/ENGINE_PLAN.md
 design              docs/
-plan,engine         src/data/events.ts src/data/stocks.ts src/data/sectors.ts src/data/money.ts src/data/market.ts src/data/characters.ts
+plan,engine         src/data/people.ts src/data/events.ts src/data/stocks.ts src/data/sectors.ts src/data/money.ts src/data/market.ts src/data/characters.ts
 design,plan,engine  src/data/lifeCards.ts src/data/dailyLines.ts src/data/content.test.ts
 design,engine       src/data/scenes.ts src/data/eventArt.ts src/engine/scenes.test.ts
 engine              src/ index.html package.json package-lock.json tsconfig.json vite.config.ts

@@ -6,6 +6,7 @@
 // - 장 마감(20:00) 뒤에 나온 뉴스도 다음 날 개장 때 반영된다.
 
 import { CHARACTERS } from '../data/characters.ts';
+import { PEOPLE } from '../data/people.ts';
 import { EVENTS, EVENT_RATES, EVENT_STRENGTH, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { StockDef } from '../data/stocks.ts';
@@ -88,8 +89,9 @@ function pickMinute(rng: Rng, after = TIME.wakeMinute): number {
   return m;
 }
 
-function fill(text: string, stock: StockDef | undefined): string {
-  return text.replaceAll('{stock}', stock?.name ?? '');
+/** {stock}은 대상 종목 이름, {person}은 숨은 이름(PEOPLE) 중 하나. 한 이야기 안에서는 같은 사람이다 */
+function fill(text: string, stock: StockDef | undefined, person: string): string {
+  return text.replaceAll('{stock}', stock?.name ?? '').replaceAll('{person}', person);
 }
 
 export function createEventSource(templates: EventTemplate[] = EVENTS): EventSource<EventState, NewsItem> {
@@ -127,6 +129,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           .map(([k]) => k as SectorId);
         if (target && !sectors.includes(target.sector)) sectors.unshift(target.sector);
         const dir = stage.impact ?? stage.shock ?? stage.hype ?? 0;
+        const person = Rng.of(ctx.seed, 'person', story.id).pick(PEOPLE);
         news.push({
           id: `${story.id}:${story.stage}`,
           story: story.id,
@@ -134,8 +137,8 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           layer: tpl.layer,
           stage: story.stage,
           tag: stage.tag,
-          title: fill(stage.title, target),
-          body: fill(stage.body, target),
+          title: fill(stage.title, target, person),
+          body: fill(stage.body, target, person),
           date,
           minute: newsMinute,
           stock: story.stock,

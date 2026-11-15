@@ -24,6 +24,35 @@
   let winter = false; // 겨울 옷
   let xmas = false;   // 연말 장식 (2026-11-15): 편의점 벽의 꼬마전구, 문의 리스, 창 안의 작은 트리, 눈사람의 산타 모자
   const AMB_SNOW = [0.5, 0.52, 0.76];
+  let spring = false; // 봄 (2026-11-15): 왼쪽 위를 덮는 벚나무 가지(가로등 불빛에 비친 밤벚꽃), 길에 떨어진 꽃잎, 날리는 꽃잎
+  const BLOSSOM_NIGHT = ['#3e2440', '#5e3458', '#7e4a70', '#a0648a', '#bc82a2', '#d49eb6', '#e8bcca'];
+  let blossoms = null;
+  function springDeco(B) {
+    // 가지: 화면 왼쪽 위 모서리에서 들어와 오른쪽으로 뻗는다 (어둡게, 조명을 받는다)
+    B.L = 1;
+    const br = (pts, wd) => { for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < wd; k++) B.line(pts[i][0], pts[i][1] + k, pts[i + 1][0], pts[i + 1][1] + k, k === 0 ? '#5a4050' : '#2a1c2c'); };
+    br([[-2, 14], [20, 18], [46, 16], [72, 22], [96, 20]], 3); br([[20, 18], [30, 36], [26, 56]], 2); br([[46, 16], [58, 4], [70, -2]], 2); br([[72, 22], [84, 34], [100, 40]], 1); br([[30, 36], [44, 44]], 1);
+    // 꽃: 스스로 조금 빛나는 색으로(L=0). 가로등과 가게 불빛이 닿는 아래쪽이 밝다
+    if (!blossoms) blossoms = K.makePuffs(73, [[-6, 2, 30, 0.8], [26, 10, 22], [52, 4, 18], [30, 40, 15], [76, 18, 14], [94, 34, 10]], 0.13, 1.8, 4.0, (x, y, q) => 0.08 + vnoise(x / 15, y / 12, 43) * 0.75 + y / 160 + (q > 0.8 ? 0.1 : 0));
+    B.L = 0;
+    for (const p of blossoms) K.drawPuff(B, p, BLOSSOM_NIGHT);
+    // 길에 떨어진 꽃잎: 가게 불빛 앞 보도와 찻길 가장자리 (조명을 받는 밝은 분홍)
+    B.L = 1;
+    const r = rng(31);
+    for (let i = 0; i < 34; i++) { const x = 10 + (r() * 180 | 0), y = GY - 2 + (r() * 26 | 0); B.px(x, y, r() < 0.5 ? '#f2bccc' : '#fbd6e0'); }
+    for (let i = 0; i < 18; i++) { const x = (r() * 60 | 0), y = 6 + (r() * 60 | 0); if (vnoise(x / 9, y / 9, 44) > 0.5) B.px(x, y + 60, '#d4a0b4'); }   // 가지 아래 담벼락에 붙은 꽃잎
+  }
+  function petalsNight(S, t) {
+    S.L = 0;
+    for (let i = 0; i < 8; i++) {
+      const per = 8 + (i % 3) * 2.1, u = ((t + i * 3.3) % per) / per;
+      const x = 10 + (i * 23) % 90 + u * 80 + Math.sin(u * 8 + i) * 6, y = 20 + (i % 4) * 12 + u * 300 + Math.sin(u * 13 + i) * 3;
+      if (y > 330) continue;
+      const lit = y > 200 ? '#f0b8ca' : '#b07a94';   // 아래로 내려오면 가게 불빛에 밝아진다
+      S.px(Math.round(x), Math.round(y), lit); if ((i + Math.floor(u * 5)) & 1) S.px(Math.round(x) + 1, Math.round(y), lit);
+    }
+    S.L = 1;
+  }
 
   // ───────── 하늘과 먼 빌딩 ─────────
   const SKYK = [[0, '#0c0f2e'], [0.4, '#181b46'], [0.75, '#2e2a60'], [1, '#5a3f78']];
@@ -538,7 +567,7 @@
   // ───────── 바탕 ─────────
   const bases = {};
   function getBase() {
-    const key = (wet ? 'wet' : snow ? 'snow' : 'clear') + (xmas ? 'X' : '');
+    const key = (wet ? 'wet' : snow ? 'snow' : 'clear') + (xmas ? 'X' : '') + (spring ? 'S' : '');
     if (bases[key]) return bases[key];
     const B = bases[key] = new PX.Surface(W, H);
     if (wet || snow) drawSky(B); else drawSkyClear(B);
@@ -547,6 +576,7 @@
     drawLeft(B); drawRight(B); drawStore(B); if (snow) drawGroundSnow(B); else drawGround(B); drawPole(B); drawTaxi(B);
     if (snow) snowCaps(B);
     if (xmas) xmasDeco(B);
+    if (spring) springDeco(B);
     return B;
   }
 
@@ -691,6 +721,7 @@
     if (Math.floor(t * 2.4) & 1) { S.rect(TX + 93, TYW - 16, 4, 2, '#ffb030'); S.rect(TX + 78, TYW - 21, 2, 2, '#ffb030'); }
     if (snow) snowNight(S, t); else if (!wet) clearNight(S, t);
     if (xmas) twinkle(S, t);
+    if (spring) petalsNight(S, t);
     S.L = 1;
   }
 
@@ -814,7 +845,7 @@
 
   function draw(S, t, mood, weather, cold, deco) {
     const bad = mood === 'bad';
-    snow = weather === 'snow'; wet = !weather; winter = snow || !!cold; xmas = deco === 'xmas';
+    snow = weather === 'snow'; wet = !weather; winter = snow || !!cold; xmas = deco === 'xmas'; spring = deco === 'spring';
     const B = getBase();
     S.col.set(B.col); S.lit.set(B.lit); S.L = 1; S.A = 1; S.unclip();
     flicker(S, t, B, bad);
@@ -844,5 +875,13 @@
   // 차를 산 사람은 연말에도 차 안 컷(scene-drive.js의 …Car)을 그대로 본다. 게임이 이름 뒤에 Car를 붙여 찾으므로 여기서 이어 준다
   for (const n of ['nightWinter', 'nightWinterBad', 'nightSnow', 'nightSnowBad', 'nightRainWinter', 'nightRainWinterBad']) {
     root.PXScenes[n + 'XmasCar'] = { w: W, h: H, draw: (S, t, o) => root.PXScenes[n + 'Car'].draw(S, t, o) };
+  }
+  // 봄 (2026-11-15): 맑은 저녁과 비 오는 밤의 벚꽃 판. 차 안 컷은 봄 판이 없어 기본 차 안 컷으로 잇는다
+  root.PXScenes.nightSpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', 'clear', false, 'spring') };
+  root.PXScenes.nightSpringBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', 'clear', false, 'spring') };
+  root.PXScenes.nightRainSpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', undefined, false, 'spring') };
+  root.PXScenes.nightRainSpringBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', undefined, false, 'spring') };
+  for (const [n, base] of [['nightSpring', 'nightClear'], ['nightSpringBad', 'nightClearBad'], ['nightRainSpring', 'nightRain'], ['nightRainSpringBad', 'nightRainBad']]) {
+    root.PXScenes[n + 'Car'] = { w: W, h: H, draw: (S, t, o) => root.PXScenes[base + 'Car'].draw(S, t, o) };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

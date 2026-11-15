@@ -147,6 +147,11 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-winter.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-winter.html'), wrapDoc(page));
 }
+{ // 계절 장면 모음 (봄: 벚꽃, 2026-11-15)
+  const page = read('spring.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-spring.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-spring.html'), wrapDoc(page));
+}
 { // 가까이 잡은 특별 장면 넷 (V2-4: 상한가 날, 월급날, 크게 물린 날, 대박 날)
   const page = read('special.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-special.page.html'), page);

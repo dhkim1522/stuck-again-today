@@ -81,7 +81,7 @@
     P.base(phone, '#1c1e34', 0.5);
     const sx = px - 33, sy = py - 20, sw = 66, sh = 80;
     P.base(R(sx, sy, sw, sh), '#eef4ff', 0.3);
-    P.text('달빛고무', sx + 5, sy + 12, '700 8px "Noto Sans KR", sans-serif', INK, { a: 0.95 });
+    P.base(R(sx + 5, sy + 5, 30, 8), '#9aa4c4', 0.3);   // 종목 이름 자리 (흐린 띠)
     P.text('-29.8%', sx + 5, sy + 26, '700 12px "Noto Sans KR", sans-serif', '#2f5fb8', { a: 0.98 });
     P.text('하한가', sx + 44, sy + 12, '700 7px "Noto Sans KR", sans-serif', '#ffffff', { mode: 'source-over', a: 0.98 });
     P.base(R(sx + 41, sy + 5, 22, 9), '#2f5fb8', 0.2); P.text('하한가', sx + 52, sy + 12, '700 7px "Noto Sans KR", sans-serif', '#ffffff', { mode: 'source-over', a: 0.98, align: 'center' });

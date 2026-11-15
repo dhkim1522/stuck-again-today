@@ -50,7 +50,7 @@
     const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([cx + 6 + u * (cw - 30), cy + ch - 10 - Math.pow(u, 1.8) * (ch - 24) - (i % 3 === 1 ? 6 : 0)]); }
     P.ink(pts, { c: '#ff5a4a', w: 2.4, gap: 0, a: 1, wob: 0.3 });
     P.wash(pts.concat([[cx + cw - 24, cy + ch - 4], [cx + 6, cy + ch - 4]]), '#ff5a4a', { a: 0.3, mode: 'screen', amp: 0.5, edge: 0, gran: 0 });
-    P.text('달빛고무', cx + 6, cy + 14, NOTO(700, 8), '#dfe4ff', { mode: 'source-over', a: 0.9 });
+    P.base(R(cx + 6, cy + 7, 34, 8), '#6a7098', 0.25);   // 종목 이름 자리 (흐린 띠)
     P.base(R(cx + cw - 34, cy + 5, 30, 12), '#d8403c', 0.2); P.text('+29.9%', cx + cw - 19, cy + 14, NOTO(700, 7.5), '#ffffff', { mode: 'source-over', a: 0.98, align: 'center' });
     // 큰 빨간 화살표 (유튜버가 그린 것)
     const ar = smooth([[cx + 30, cy + 78], [cx + 96, cy + 36], [cx + 90, cy + 30], [cx + 116, cy + 24], [cx + 108, cy + 50], [cx + 102, cy + 44], [cx + 36, cy + 86]], true, 2);
@@ -90,11 +90,11 @@
     line([[vx, vy + vh - 2], [vx + vw, vy + vh - 2]], { c: '#5a5a80', w: 1.4, gap: 0 }); line([[vx, vy + vh - 2], [vx + vw * 0.8, vy + vh - 2]], { c: '#ff3a3a', w: 1.6, gap: 0 });
     P.inkRect(vx, vy, vw, vh, { c: '#05061a', w: 1 });
     // 영상 아래: 채널 줄 (제목, 동그란 얼굴, 구독 버튼)
-    P.text('달빛고무 지금 안 사면 평생 후회 (긴급)', vx, vy + vh + 20, NOTO(700, 9.5), '#ece5d6', { mode: 'source-over', a: 0.95 });
-    P.base(El(vx + 10, vy + vh + 36, 8, 8, 14), '#f2c230', 0.2); P.text('급등이TV · 구독자 100만명', vx + 24, vy + vh + 39, NOTO(500, 7.5), '#b8b4d0', { mode: 'source-over', a: 0.9 });
+    P.base(R(vx, vy + vh + 12, 40, 9), '#6a6a90', 0.3); P.text('지금 안 사면 평생 후회 (긴급)', vx + 46, vy + vh + 20, NOTO(700, 9.5), '#ece5d6', { mode: 'source-over', a: 0.95 });   // 종목 이름 자리는 흐린 띠
+    P.base(El(vx + 10, vy + vh + 36, 8, 8, 14), '#f2c230', 0.2); P.base(R(vx + 24, vy + vh + 33, 34, 7), '#6a6a90', 0.3); P.text('· 구독자 100만명', vx + 62, vy + vh + 39, NOTO(500, 7.5), '#b8b4d0', { mode: 'source-over', a: 0.9 });   // 채널 이름 자리도
     P.base(R(vx + vw - 54, vy + vh + 28, 54, 16), '#ffffff', 0.2); P.text('구독', vx + vw - 27, vy + vh + 39.5, NOTO(700, 8), '#0a0a18', { mode: 'source-over', a: 0.98, align: 'center' });
     // 채팅 글 (움직인다)
-    const CHAT = [['물린개미', '풀매수 갑니다'], ['잠만보', 'ㄹㅇ 가는 거죠?'], ['급등이', '형만 믿어'], ['개미1', '가즈아아아'], ['익명', '출처는요'], ['불개미', '대출 땡겼다'], ['귀동냥', '지금 들어가도 됨?']];
+    const CHAT = [['물린개미', '풀매수 갑니다'], ['잠만보', 'ㄹㅇ 가는 거죠?'], ['방장', '형만 믿어'], ['개미1', '가즈아아아'], ['익명', '출처는요'], ['불개미', '대출 땡겼다'], ['귀동냥', '지금 들어가도 됨?']];
     const chatColors = ['#ffd860', '#8ad0ff', '#ff8aa8', '#a0f0b0', '#ffb070'];
     return function frame(t) {
       fg.clearRect(0, 0, W, H);
@@ -136,12 +136,12 @@
     P.wash(R(sx, sy, sw, 50), '#2a1e4a', { a: 0.35, amp: 0.5, gran: 0.04 });
     P.text('이 영상은 삭제되었습니다', sx + sw / 2, sy + 36, NOTO(500, 8.5), '#8a8aa8', { mode: 'source-over', a: 0.9, align: 'center' });
     P.ink(El(sx + sw / 2, sy + 18, 7, 7, 14), { c: '#8a8aa8', w: 1, closed: true }); line([[sx + sw / 2 - 5, sy + 13], [sx + sw / 2 + 5, sy + 23]], { c: '#8a8aa8', w: 1, gap: 0 });
-    P.text('달빛고무 지금 안 사면 평생 후회 (긴급)', sx + 6, sy + 64, NOTO(700, 8.5), '#ece5d6', { mode: 'source-over', a: 0.95 });
+    P.base(R(sx + 6, sy + 57, 36, 8), '#6a6a90', 0.3); P.text('지금 안 사면 평생 후회 (긴급)', sx + 46, sy + 64, NOTO(700, 8.5), '#ece5d6', { mode: 'source-over', a: 0.95 });
     P.text('조회수 412만회 · 3일 전', sx + 6, sy + 76, NOTO(500, 7), '#8a8aa8', { mode: 'source-over', a: 0.9 });
     // 채널 줄: 얼굴, 이름, 구독자 수(움직임), "구독중" 버튼
     const chY = sy + 94;
     P.base(El(sx + 16, chY, 10, 10, 16), '#f2c230', 0.2); P.base(El(sx + 16, chY, 5, 5, 10), '#b8781a', 0.2);
-    P.text('급등이TV', sx + 32, chY - 2, NOTO(700, 8.5), '#ece5d6', { mode: 'source-over', a: 0.95 });
+    P.base(R(sx + 32, chY - 9, 40, 8), '#6a6a90', 0.3);   // 채널 이름 자리 (흐린 띠)
     P.base(R(sx + sw - 56, chY - 10, 50, 16), '#2a2a44', 0.2); P.text('구독중 ▾', sx + sw - 31, chY + 1.5, NOTO(700, 7.5), '#c8c8dc', { mode: 'source-over', a: 0.98, align: 'center' });
     // 댓글 (싸늘하다)
     const CM = [['물린개미', '영상 올리기 전에 샀다며', '2.1만'], ['잠만보', '구독 취소하고 갑니다', '1.8만'], ['불개미', '내 대출 돌려줘', '9천'], ['귀동냥', '형만 믿으랬잖아', '7천']];
@@ -151,7 +151,7 @@
     const dx = sx + 18, dy = sy + 146, dw = sw - 36, dh = 66;
     P.wash(R(dx - 6, dy - 2, dw + 12, dh + 14), '#000010', { a: 0.5, amp: 1, edge: 0 });
     P.base(R(dx, dy, dw, dh), '#f4f2f8', 0.4); P.inkRect(dx, dy, dw, dh, { c: '#8a8aa8', w: 0.8, a: 0.7 });
-    P.text('급등이TV 구독을 취소할까요?', dx + dw / 2, dy + 24, NOTO(700, 9), '#1a1a2c', { mode: 'source-over', a: 0.98, align: 'center' });
+    P.text('이 채널 구독을 취소할까요?', dx + dw / 2, dy + 24, NOTO(700, 9), '#1a1a2c', { mode: 'source-over', a: 0.98, align: 'center' });
     P.text('취소', dx + dw * 0.3, dy + 50, NOTO(700, 8.5), '#6a6a88', { mode: 'source-over', a: 0.95, align: 'center' });
     P.base(R(dx + dw * 0.56, dy + 38, dw * 0.38, 18), '#d8282c', 0.3);
     P.text('구독 취소', dx + dw * 0.73, dy + 50, NOTO(700, 8.5), '#ffffff', { mode: 'source-over', a: 0.98, align: 'center' });

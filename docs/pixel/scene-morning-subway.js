@@ -55,6 +55,15 @@
       if (b[4] > 0.8) S.vline(x + (b[1] >> 1), y - 5, 5, '#8ea4dc');
       if (b[4] < 0.15 && b[1] > 8) { S.rect(x + 2, y - 3, b[1] - 4, 3, body); S.hline(x + 2, y - 3, b[1] - 4, '#f8dcc0'); }
     }
+    // 봄 (2026-11-15): 강 건너 둑길의 벚나무 줄. 도시 발치에 분홍 띠가 도시와 같은 빠르기로 흐른다
+    if (spring) {
+      for (const rep of [0, 420]) for (let k = 0; k < 36; k++) {
+        const cx = Math.round(k * 12 + (hash(k * 7 + 1) * 6 | 0) - off + rep);
+        if (cx < -12 || cx > W + 12) continue;
+        K.tuft(S, 300 + k, cx, HZ - 3, 6 + (hash(k * 3 + 2) * 3 | 0), 3 + (hash(k * 5 + 4) * 2 | 0), BLOSSOM_FAR, 9);
+      }
+      for (let x = 0; x < W; x++) if (hash2(x + Math.round(off), 77) < 0.35) S.px(x, HZ - 1, '#9a6a80');   // 둑길의 나무 밑동
+    }
     // 먼 강물과 먼 다리
     S.rect(0, HZ, W, 30, '#8ab8e6'); S.rect(0, HZ, W, 2, '#d4e2f4'); S.rect(0, HZ + 10, W, 20, '#7cace0');
     const bo2 = (t * 6) % 30;
@@ -289,6 +298,25 @@
 
   // 겨울 (2026-11-14): morningSubwayWinter는 겨울 옷만, morningSubwaySnow는 눈도 내린다(지붕에 눈이 얹히고 하늘이 흐리다)
   let winter = false, snow = false;
+  // 봄 (2026-11-15): morningSubwaySpring은 강 건너 둑길에 벚나무 줄, 전철 곁으로 꽃잎이 뒤로 날린다. 옷은 기본
+  let spring = false;
+  const BLOSSOM_FAR = ['#b07090', '#cc8aa6', '#e2a6bc', '#f2c4d2', '#fbe0e8', '#fff2f6'];
+  function postSpring(out, w, h) {
+    post(out, w, h);
+    for (let i = 0; i < 70; i++) {
+      const near = i % 5 === 0, sp = near ? 22 + hash(i * 3 + 2) * 10 : 9 + hash(i * 3 + 2) * 7;
+      const y = (hash(i * 23 + 7) * (h + 20) + T * sp + Math.sin(T * 2 + i) * 3) % (h + 20) - 10;
+      const span = w + 60, x = (((hash(i * 17 + 3) * span - T * (near ? 52 : 30)) % span) + span) % span - 20;
+      const px = Math.round(x), py = Math.round(y);
+      const c = hash(i * 11 + 5) < 0.5 ? [250, 190, 206] : [252, 214, 224];
+      for (const [dx, dy, a] of (near ? [[0, 0, 1], [1, 0, 0.9], [0, 1, 0.6]] : [[0, 0, 0.8]])) {
+        const qx = px + dx, qy = py + dy;
+        if (qx < 0 || qx >= w || qy < 0 || qy >= h) continue;
+        const di = (qy * w + qx) * 4;
+        out[di] += (c[0] - out[di]) * a; out[di + 1] += (c[1] - out[di + 1]) * a; out[di + 2] += (c[2] - out[di + 2]) * a;
+      }
+    }
+  }
   function snowRoof(S) {
     for (let x = 0; x < W; x++) {
       const hgt = 2 + (hash2(x * 3, 5) < 0.3 ? 1 : 0) - (hash2(x * 7, 9) < 0.2 ? 1 : 0);
@@ -314,7 +342,7 @@
     }
   }
   function draw(S, t, mode) {
-    winter = !!mode; snow = mode === 'snow';
+    spring = mode === 'spring'; winter = !!mode && !spring; snow = mode === 'snow';
     S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
     back(S, t);
     under(S, t);
@@ -323,10 +351,11 @@
     riders(S, t);
     wheels(S, t);
     T = t;
-    return { ambient: snow ? [0.94, 0.96, 1.02] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : post };
+    return { ambient: snow ? [0.94, 0.96, 1.02] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : spring ? postSpring : post };
   }
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.morningSubway = { w: W, h: H, draw: (S, t) => draw(S, t) };
   root.PXScenes.morningSubwayWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 'winter') };
   root.PXScenes.morningSubwaySnow = { w: W, h: H, draw: (S, t) => draw(S, t, 'snow') };
+  root.PXScenes.morningSubwaySpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'spring') };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

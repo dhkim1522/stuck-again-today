@@ -32,9 +32,9 @@
     o = o || {};
     P.base(R(x, y, w, o.h || 52), o.bg || '#ffffff', 0.3);
     P.base(El(x + 14, y + 14, 9, 9, 16), '#2a2a44', 0.2); P.base(El(x + 14, y + 11, 4, 4, 10), '#f2c4a0', 0.2); P.base(El(x + 14, y + 20, 6, 4, 10), '#f2c4a0', 0.2);
-    P.text('달빛그룹 회장', x + 28, y + 12, NOTO(700, 8), '#1a1a2c', { mode: 'source-over', a: 0.98 });
+    P.text('○○그룹 회장', x + 28, y + 12, NOTO(700, 8), '#1a1a2c', { mode: 'source-over', a: 0.98 });
     P.base(El(x + 28 + 52, y + 9.5, 4, 4, 10), '#3f8fe8', 0.2); P.text('✓', x + 28 + 52, y + 11.5, NOTO(700, 5), '#ffffff', { mode: 'source-over', a: 1, align: 'center' });
-    P.text('@moonlight_chair · ' + (o.when || '04:12'), x + 28, y + 21, NOTO(500, 6.5), '#6a6a88', { mode: 'source-over', a: 0.9 });
+    P.base(R(x + 28, y + 16, 44, 6), '#c8cad8', 0.3); P.text('· ' + (o.when || '04:12'), x + 75, y + 21, NOTO(500, 6.5), '#6a6a88', { mode: 'source-over', a: 0.9 });   // 계정 이름 자리는 흐린 띠
     body.forEach((s, i) => P.text(s, x + 10, y + 36 + i * 11, NOTO(o.bold ? 700 : 500, 8.5), '#1a1a2c', { mode: 'source-over', a: 0.98 }));
   }
 
@@ -115,7 +115,7 @@
     // 지워진 자리
     P.base(R(sx + 6, sy + 10, sw - 12, 34), '#e4e6ee', 0.3); P.ink(R(sx + 6, sy + 10, sw - 12, 34), { c: '#9a9ab4', w: 0.7, closed: true, a: 0.8, gap: 0.3 });
     P.text('이 게시물은 삭제되었습니다.', sx + sw / 2, sy + 25, NOTO(700, 8), '#6a6a88', { mode: 'source-over', a: 0.95, align: 'center' });
-    P.text('@moonlight_chair · 삭제됨', sx + sw / 2, sy + 37, NOTO(500, 6.5), '#9a9ab4', { mode: 'source-over', a: 0.9, align: 'center' });
+    P.base(R(sx + sw / 2 - 32, sy + 32, 36, 6), '#c8cad8', 0.35); P.text('· 삭제됨', sx + sw / 2 + 7, sy + 37, NOTO(500, 6.5), '#9a9ab4', { mode: 'source-over', a: 0.9 });
     // 사과문 한 줄 (회장 계정)
     P.base(R(sx + 6, sy + 50, sw - 12, 22), '#ffffff', 0.2); P.text('새벽 감성이었습니다. 사과드립니다.', sx + 12, sy + 64, NOTO(500, 7.5), '#1a1a2c', { mode: 'source-over', a: 0.95 });
     // 답글: 저마다 캡처를 들고 있다 (세 장 보이고, 아래로 더)
@@ -126,7 +126,7 @@
       // 캡처 그림: 작은 글 카드가 살짝 기울어 붙어 있다
       const cx = x + 18, cy = y + 22, cw = sw - 36, ch = 24;
       P.base([[cx, cy], [cx + cw, cy - 1], [cx + cw, cy + ch], [cx, cy + ch + 1]], '#fbfbfe', 0.2); P.ink([[cx, cy], [cx + cw, cy - 1], [cx + cw, cy + ch], [cx, cy + ch + 1], [cx, cy]], { c: '#9a9ab4', w: 0.7 });
-      P.base(El(cx + 6, cy + 6, 3, 3, 8), '#2a2a44', 0.2); P.text('달빛그룹 회장 ✓', cx + 11, cy + 8, NOTO(700, 5), '#1a1a2c', { mode: 'source-over', a: 0.95 });
+      P.base(El(cx + 6, cy + 6, 3, 3, 8), '#2a2a44', 0.2); P.text('○○그룹 회장 ✓', cx + 11, cy + 8, NOTO(700, 5), '#1a1a2c', { mode: 'source-over', a: 0.95 });
       P.text('요즘 직원들은 너무 편하다.', cx + 4, cy + 18, NOTO(700, 6.5), '#1a1a2c', { mode: 'source-over', a: 0.98 });
     });
     P.inkRect(sx, sy, sw, sh, { c: '#05061a', w: 1 }); P.inkRect(sx - 6, sy - 6, sw + 12, sh + 12, { c: '#05061a', w: 1.2 });

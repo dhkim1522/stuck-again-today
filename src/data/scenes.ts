@@ -79,6 +79,7 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
   { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
   { scene: 'morningSubwayWinter', place: 'commute', label: '출근길', season: ['winter'], focus: -306 },      // 겨울 옷
+  { scene: 'morningSubwaySpring', place: 'commute', label: '출근길', season: ['spring'], focus: -306 },      // 봄 (2026-11-15): 강 건너 둑길의 벚나무, 날리는 꽃잎
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
   { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], focus: -306 },
@@ -98,6 +99,11 @@ export const SCENES: SceneRule[] = [
   { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
   { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'], focus: -452 },
   { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'], focus: -452 },
+  // 봄 (2026-11-15): 왼쪽 위를 덮는 벚나무 가지(밤벚꽃), 길의 꽃잎, 날리는 꽃잎. 비 오는 봄밤도 같은 가지. 차를 산 사람은 기본 차 안 컷(그림 쪽에서 이어 둠)
+  { scene: 'nightSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], focus: -452 },
+  { scene: 'nightSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 겨울: 눈 오는 밤(눈이 쌓이고 눈사람이 서 있다. 물린 날은 머리에 눈이 쌓인다), 눈이 없는 날은 겨울 옷만
   { scene: 'nightSnow', place: 'commuteHome', label: '퇴근길', weather: ['snow'], focus: -452 },
   { scene: 'nightSnowBad', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], focus: -452 },

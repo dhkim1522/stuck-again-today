@@ -100,7 +100,7 @@
     P.base(phone, '#1c1e34', 0.5);
     const sx = phx - 19, sy = phy + 3, sw = 38, sh = 60;
     P.base(R(sx, sy, sw, sh), '#fbf8f1', 0.3);
-    P.text('달빛고무', sx + 3, sy + 9, '700 7px "Noto Sans KR", sans-serif', INK, { a: 0.95 });
+    P.base(R(sx + 3, sy + 3, 22, 7), '#b0b6cc', 0.3);   // 종목 이름 자리 (흐린 띠)
     P.text('+29.9%', sx + 3, sy + 20, '700 9px "Noto Sans KR", sans-serif', '#d8403c', { a: 0.98 });
     P.text('거래량 ×50', sx + 3, sy + 56, '700 6.5px "Noto Sans KR", sans-serif', '#5a6a90', { a: 0.95 });
     P.inkRect(sx, sy, sw, sh, { c: '#05061a', w: 0.8 }); P.ink(phone, { c: '#05061a', w: 1.3, closed: true });

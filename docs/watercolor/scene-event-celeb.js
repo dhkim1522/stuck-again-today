@@ -40,15 +40,16 @@
     P.base(R(mx, my, mw, mh), '#f4f6fa', 0.3);
     // 공시 사이트 머리
     P.base(R(mx, my, mw, 18), '#1c3a7a', 0.2); P.text('달빛 전자공시', mx + 8, my + 12.5, NOTO(700, 8.5), '#ffffff', { mode: 'source-over', a: 0.98 });
-    P.text('달빛고무 | 공시 제출: 오늘 16:02', mx + mw - 8, my + 12.5, NOTO(500, 7), '#cfe0ff', { mode: 'source-over', a: 0.95, align: 'right' });
+    P.text('공시 제출: 오늘 16:02', mx + mw - 8, my + 12.5, NOTO(500, 7), '#cfe0ff', { mode: 'source-over', a: 0.95, align: 'right' });
     // 문서
     const dx = mx + 16, dy = my + 28, dw = mw - 32, dh = mh - 40;
     P.wash(R(dx + 3, dy + 3, dw, dh), '#1c1e34', { a: 0.2, amp: 0.5, edge: 0 }); P.base(R(dx, dy, dw, dh), '#ffffff', 0.3); P.inkRect(dx, dy, dw, dh, { c: '#9a9ab4', w: 0.7 });
     P.text('주식등의 대량보유상황보고서', dx + dw / 2, dy + 20, NOTO(700, 12), '#1a1a2c', { mode: 'source-over', a: 0.98, align: 'center' });
     P.text('(일반서식)', dx + dw / 2, dy + 32, NOTO(500, 7), '#6a6a88', { mode: 'source-over', a: 0.9, align: 'center' });
     line([[dx + 12, dy + 40], [dx + dw - 12, dy + 40]], { c: '#9a9ab4', w: 0.8, gap: 0 });
-    const rows = [['발행회사', '달빛고무(주)'], ['보고자', '김슈퍼 (개인)'], ['보고 사유', '신규 보고 (5% 이상 보유)'], ['보유 비율', '5.02%'], ['보유 목적', '단순 투자… 라고 함']];
-    rows.forEach(([k, v], i) => { const y = dy + 56 + i * 19; P.base(R(dx + 12, y - 10, 62, 15), '#eef0f6', 0.2); P.text(k, dx + 18, y, NOTO(700, 7.5), '#3c4868', { mode: 'source-over', a: 0.95 }); if (i !== 3) P.text(v, dx + 84, y, NOTO(500, 8), '#1a1a2c', { mode: 'source-over', a: 0.98 }); /* 보유 비율은 돋보기 안에서만 (겹쳐 보이지 않게) */ line([[dx + 12, y + 5], [dx + dw - 12, y + 5]], { c: '#d8dae4', w: 0.6, gap: 0 }); });
+    // 회사 이름과 보고자 이름 자리는 흐린 띠로 비워 둔다 (2026-11-15 규칙: 그림 속 고정 이름 없음)
+    const rows = [['발행회사', ''], ['보고자', '(개인)'], ['보고 사유', '신규 보고 (5% 이상 보유)'], ['보유 비율', '5.02%'], ['보유 목적', '단순 투자… 라고 함']];
+    rows.forEach(([k, v], i) => { const y = dy + 56 + i * 19; P.base(R(dx + 12, y - 10, 62, 15), '#eef0f6', 0.2); P.text(k, dx + 18, y, NOTO(700, 7.5), '#3c4868', { mode: 'source-over', a: 0.95 }); if (i < 2) P.base(R(dx + 84, y - 7.5, i ? 26 : 44, 8), '#c4c8d8', 0.3); if (i !== 3 && v) P.text(v, dx + 84 + (i === 1 ? 30 : 0), y, NOTO(500, 8), '#1a1a2c', { mode: 'source-over', a: 0.98 }); /* 보유 비율은 돋보기 안에서만 (겹쳐 보이지 않게) */ line([[dx + 12, y + 5], [dx + dw - 12, y + 5]], { c: '#d8dae4', w: 0.6, gap: 0 }); });
     P.base(R(dx + dw - 40, dy + 6, 30, 11), '#d8282c', 0.2); P.text('NEW', dx + dw - 25, dy + 14.5, NOTO(700, 7), '#ffffff', { mode: 'source-over', a: 1, align: 'center' });
     P.inkRect(mx, my, mw, mh, { c: '#05061a', w: 1 });
     // 돋보기를 든 손 (오른쪽 아래에서): 렌즈가 5.02% 위에 있다
@@ -82,7 +83,7 @@
     const { W, H, P, fill, line, fg } = common(canvases, dpr, 541);
     // 밝은 로비: 크림색 벽, 회사 간판
     P.wash(blobPts(), null, { a: 0.88, amp: 3, seg: 9, blooms: 2, gran: 0.1, edge: 0.3, grad: (t) => { const g = t.createLinearGradient(0, 6, 0, 236); g.addColorStop(0, '#e8e2d4'); g.addColorStop(1, '#b8b0a4'); return g; } });
-    P.base(R(14, 18, 130, 26), '#2a2a44', 0.3); P.text('달빛고무', 79, 37, NOTO(700, 15), '#d8c890', { mode: 'source-over', a: 0.95, align: 'center' });   // 간판은 왼쪽 (머리에 가리지 않게)
+    P.base(R(14, 18, 130, 26), '#2a2a44', 0.3); for (let k = 0; k < 4; k++) P.base(R(36 + k * 24, 25, 16, 12), '#3c3c5c', 0.2);   // 간판은 왼쪽 (머리에 가리지 않게). 이름 자리는 빈 판 (글자 자리만 어둡게)
     P.text('안내', 79, 56, NOTO(500, 8), '#6a6a78', { mode: 'source-over', a: 0.8, align: 'center' });
     // 데스크 (앞쪽, 흰 상판)
     fill(R(4, 176, 350, 60), '#f4f0e6', { a: 0.95 }); P.wash(R(4, 186, 350, 50), '#c8c0b0', { a: 0.4, amp: 0.8 }); line([[6, 176], [352, 176]], { w: 1 });

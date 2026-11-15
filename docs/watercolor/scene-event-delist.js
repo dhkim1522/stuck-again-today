@@ -130,7 +130,90 @@
     };
   }
 
+  // ── 소문 단계: 마감일이 지난 달력 (deadlineCalendar, 2026-11-15) ──
+  // 읽혀야 하는 것: ① 벽걸이 달력의 빨간 동그라미 "제출 마감" ② 그 뒤로 날마다 그어 온 X와, 오늘 칸에 X를 긋는 손 ③ 귀퉁이의 "아직 소식 없음" 쪽지.
+  // 저녁 스탠드 불빛 아래. 회사 이름은 어디에도 없다.
+  function deadlineCalendar(canvases, dpr) {
+    const { W, H, P, fill, line, fg } = common(canvases, dpr, 531);
+    const RED = '#d8282c';
+    const blob = smooth([[8, 12], [100, 6], [220, 10], [340, 6], [352, 14], [354, 120], [350, 230], [220, 236], [100, 232], [10, 234], [4, 120]], true, 8);
+    // 벽: 저녁의 푸른 그늘, 왼쪽 위에서 스탠드의 따뜻한 빛
+    P.wash(blob, null, { a: 0.8, amp: 3, seg: 9, blooms: 1, gran: 0.08, edge: 0.3, grad: (t) => { const g = t.createRadialGradient(60, 30, 10, 60, 30, 380); g.addColorStop(0, '#f2dcb0'); g.addColorStop(0.45, '#b8a8a8'); g.addColorStop(1, '#4a4a6a'); return g; } });
+    // 달력 판: 흰 종이, 위에 걸이와 집게
+    const cx0 = 92, cy0 = 16, cw = 212, chh = 206;
+    P.wash(R(cx0 + 5, cy0 + 6, cw, chh), '#1c1e34', { a: 0.3, amp: 1.5, edge: 0.2 });   // 벽에 진 그림자
+    P.base(R(cx0, cy0, cw, chh), '#fbf9f2', 0.8); P.inkRect(cx0, cy0, cw, chh, { c: '#8a8aa8', w: 0.9, a: 0.9 });
+    P.base(R(cx0, cy0, cw, 9), '#2a2a44', 0.4);   // 위쪽 검은 철 띠
+    for (let k = 0; k < 7; k++) { const hx = cx0 + 14 + k * 31; P.base(El(hx, cy0 + 4.5, 2.2, 2.2, 8), '#f4f0e0', 0.2); }   // 구멍
+    line(smooth([[cx0 + cw / 2 - 12, cy0], [cx0 + cw / 2, cy0 - 12], [cx0 + cw / 2 + 12, cy0]], false, 4), { c: '#5a5a70', w: 1.4, gap: 0 });   // 걸이 끈
+    // 머리: 큰 "3"과 "월", 오른쪽에 조그만 그림(연한 분홍 꽃가지)
+    P.text('3', cx0 + 14, cy0 + 50, NOTO(900, 34), '#1a1a2c', { mode: 'source-over', a: 0.95 });
+    P.text('월', cx0 + 38, cy0 + 48, NOTO(700, 12), '#1a1a2c', { mode: 'source-over', a: 0.95 });
+    P.text('MARCH', cx0 + 38, cy0 + 34, NOTO(500, 6.5), '#8a8aa8', { mode: 'source-over', a: 0.9 });
+    line(smooth([[cx0 + 150, cy0 + 48], [cx0 + 170, cy0 + 32], [cx0 + 198, cy0 + 24]], false, 5), { c: '#7a6a5a', w: 1.1, gap: 0.05 });
+    for (const [bx, by] of [[cx0 + 158, cy0 + 40], [cx0 + 168, cy0 + 31], [cx0 + 180, cy0 + 29], [cx0 + 190, cy0 + 24], [cx0 + 174, cy0 + 38]]) P.dab(bx, by, 3.4, 3, '#f4a8c0', 0.6);
+    line([[cx0 + 10, cy0 + 56], [cx0 + cw - 10, cy0 + 56]], { c: '#1a1a2c', w: 1, gap: 0 });
+    // 요일 줄과 날짜 칸 (3월 1일이 일요일인 달)
+    const gx = cx0 + 10, gy = cy0 + 60, colW = (cw - 20) / 7, rowH = 27;
+    ['일', '월', '화', '수', '목', '금', '토'].forEach((d, i) => P.text(d, gx + colW * i + colW / 2, gy + 7, NOTO(700, 6.5), i === 0 ? RED : i === 6 ? '#2f5fb8' : '#4a4a66', { mode: 'source-over', a: 0.95, align: 'center' }));
+    const cellXY = (day) => { const idx = day - 1, c = idx % 7, r = Math.floor(idx / 7); return [gx + colW * c, gy + 11 + rowH * r, c]; };
+    for (let r = 0; r <= 5; r++) line([[gx, gy + 11 + rowH * r], [gx + colW * 7, gy + 11 + rowH * r]], { c: '#c8c8d8', w: 0.6, gap: 0.05, a: 0.8 });
+    for (let day = 1; day <= 31; day++) { const [x, y, c] = cellXY(day); P.text(String(day), x + 3, y + 9, NOTO(day === 13 ? 700 : 500, 7.5), c === 0 ? RED : c === 6 ? '#2f5fb8' : '#2a2a3c', { mode: 'source-over', a: 0.95 }); }
+    // 마감일 13일: 빨간 펜으로 두 번 두른 동그라미와 "제출 마감" 메모
+    const [dx13, dy13] = cellXY(13);
+    P.ink(El(dx13 + colW / 2, dy13 + rowH / 2, colW * 0.46, rowH * 0.44, 22), { c: RED, w: 1.5, closed: true, wob: 0.7, gap: 0, a: 0.9 });
+    P.ink(El(dx13 + colW / 2 + 1, dy13 + rowH / 2 - 0.5, colW * 0.42, rowH * 0.4, 22), { c: RED, w: 1.1, closed: true, wob: 0.8, gap: 0.05, a: 0.8 });
+    P.text('제출', dx13 + colW / 2 + 3, dy13 + 16.5, NOTO(700, 5), RED, { mode: 'source-over', a: 0.95, align: 'center' });
+    P.text('마감', dx13 + colW / 2 + 3, dy13 + 22.5, NOTO(700, 5), RED, { mode: 'source-over', a: 0.95, align: 'center' });
+    // 지나간 날 14·15·16에는 X. 오늘 17일의 X는 frame이 긋는다
+    const xmark = (g, day, p) => { // p 0..1: 첫 획 → 둘째 획
+      const [x, y] = cellXY(day), m = 5;
+      const a = [[x + m, y + m], [x + colW - m, y + rowH - m]], b = [[x + colW - m, y + m], [x + m, y + rowH - m]];
+      const seg = (s, q) => { if (q <= 0) return; const x1 = s[0][0] + (s[1][0] - s[0][0]) * Math.min(1, q), y1 = s[0][1] + (s[1][1] - s[0][1]) * Math.min(1, q); g.beginPath(); g.moveTo(s[0][0], s[0][1]); g.lineTo(x1, y1); g.stroke(); };
+      g.strokeStyle = RED; g.lineWidth = 1.7; g.globalAlpha = 0.9; g.lineCap = 'round';
+      seg(a, p * 2); seg(b, p * 2 - 1); g.globalAlpha = 1;
+    };
+    for (const day of [14, 15, 16]) { const [x, y] = cellXY(day), m = 5; line([[x + m, y + m], [x + colW - m, y + rowH - m]], { c: RED, w: 1.7, gap: 0, wob: 0.6 }); line([[x + colW - m, y + m], [x + m, y + rowH - m]], { c: RED, w: 1.7, gap: 0, wob: 0.6 }); }
+    // 달력 옆 벽의 쪽지: 노란 포스트잇 "아직 소식 없음…" (손에 가리지 않게 왼쪽 벽에)
+    const nx = 22, ny = 150;
+    P.wash(R(nx + 2, ny + 3, 54, 32), '#1c1e34', { a: 0.25, amp: 1, edge: 0.2 });
+    P.base([[nx, ny], [nx + 54, ny - 2], [nx + 55, ny + 30], [nx + 2, ny + 33]], '#fff0a0', 0.6); P.ink([[nx, ny], [nx + 54, ny - 2], [nx + 55, ny + 30], [nx + 2, ny + 33]], { c: '#b8a040', w: 0.7, closed: true, a: 0.8 });
+    P.text('아직 소식', nx + 27, ny + 13, '700 8px Gaegu, cursive', '#4a3a2a', { mode: 'source-over', a: 0.95, align: 'center' });
+    P.text('없음…', nx + 27, ny + 25, '700 8px Gaegu, cursive', '#4a3a2a', { mode: 'source-over', a: 0.95, align: 'center' });
+    // 오늘 칸(17일)에 X를 긋는 주인공의 손과 빨간 펜 (오른쪽 아래에서 들어온다)
+    const [tx, ty] = cellXY(17); const tipX = tx + colW - 5, tipY = ty + rowH - 5;   // 둘째 획이 끝나는 자리 = 펜 끝
+    const hx = 258, hy = 206;   // 주먹 가운데
+    const ang = Math.atan2(hy - tipY, hx - tipX), ux = Math.cos(ang), uy = Math.sin(ang), nxp = -uy, nyp = ux;
+    const penPts = (l0, l1, hw) => [[tipX + ux * l0 + nxp * hw, tipY + uy * l0 + nyp * hw], [tipX + ux * l1 + nxp * hw, tipY + uy * l1 + nyp * hw], [tipX + ux * l1 - nxp * hw, tipY + uy * l1 - nyp * hw], [tipX + ux * l0 - nxp * hw, tipY + uy * l0 - nyp * hw]];
+    // 소매(주황 겉옷)는 맨 뒤 → 펜의 뒷부분 → 주먹 → 펜의 앞부분(손가락 사이로 나온 쪽)
+    const sleeve = smooth([[hx + 10, hy + 26], [hx + 60, hy - 4], [hx + 96, hy + 10], [hx + 100, hy + 40], [hx + 20, hy + 40]], true, 4);
+    P.base(sleeve, '#ee8430', 0.6); P.wash(sleeve, '#b85a1c', { a: 0.35, amp: 0.6 }); line(sleeve, { w: 1, closed: true });
+    line(smooth([[hx + 22, hy + 14], [hx + 28, hy + 28], [hx + 30, hy + 40]], false, 4), { c: '#8a4a18', w: 1.2, gap: 0.1, a: 0.6 });   // 소매 끝 주름
+    const pen = (l0, l1) => { P.base(penPts(l0, l1, 3.6), RED, 0.5); P.wash(penPts(l0, l1, 3.6), '#8a1818', { a: 0.4, amp: 0.4, grad: (t) => { const g = t.createLinearGradient(tipX + nxp * 4, tipY + nyp * 4, tipX - nxp * 4, tipY - nyp * 4); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#6a1010'); return g; } }); line(penPts(l0, l1, 3.6), { w: 0.9, closed: true }); };
+    pen(80, 122); P.base(penPts(110, 122, 4.4), '#1a1a2c', 0.3);   // 주먹 뒤로 나온 펜 끝과 뚜껑
+    const fist = smooth([[hx - 22, hy - 4], [hx - 10, hy - 18], [hx + 14, hy - 20], [hx + 30, hy - 6], [hx + 30, hy + 18], [hx + 12, hy + 30], [hx - 12, hy + 26], [hx - 24, hy + 12]], true, 4);
+    P.base(fist, '#f2c4a0', 0.7); P.wash(fist, '#d89a78', { a: 0.3, amp: 0.6, grad: (t) => { const g = t.createLinearGradient(hx - 24, hy - 20, hx + 30, hy + 30); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#c8886a'); return g; } }); line(fist, { w: 1, closed: true });
+    for (let k = 0; k < 3; k++) { const fy = hy - 8 + k * 11; line(smooth([[hx - 22, fy + 2], [hx - 12, fy - 3], [hx + 2, fy]], false, 4), { w: 0.9, gap: 0.1, a: 0.8 }); line(smooth([[hx + 2, fy], [hx + 14, fy - 2], [hx + 28, fy + 2]], false, 4), { w: 0.7, gap: 0.15, a: 0.5 }); }   // 접힌 손가락 마디 넷
+    const thumb = smooth([[hx - 14, hy - 10], [hx - 26, hy - 22], [hx - 20, hy - 34], [hx - 6, hy - 32], [hx, hy - 18]], true, 4);
+    P.base(thumb, '#f2c4a0', 0.6); line(thumb, { w: 1, closed: true });
+    P.base(penPts(0, 14, 1.3), '#2a2a44', 0.3);   // 펜촉
+    pen(14, 72);   // 손가락 사이로 나온 펜 앞부분
+    // 스탠드 빛이 달력 왼쪽 위에 가장 세게
+    P.wash(El(cx0 + 40, cy0 + 40, 120, 110, 30), '#ffe6a0', { a: 0.22, mode: 'screen', amp: 4, edge: 0, gran: 0 });
+    return function frame(t) {
+      fg.clearRect(0, 0, W, H);
+      // 오늘 칸의 X가 그어진다 (처음 2초), 그 뒤로는 그대로. 7초마다 손이 살짝 떨리듯 빛이 지나간다
+      const p = Math.min(1, t / 1.8);
+      xmark(fg, 17, p);
+      // 스탠드 불빛이 숨 쉬듯 일렁이고, 포스트잇 귀퉁이가 들린다
+      fg.globalAlpha = 0.05 + 0.04 * Math.sin(t * 1.1); fg.fillStyle = '#ffe6a0'; fg.beginPath(); fg.ellipse(cx0 + 40, cy0 + 40, 130, 120, 0, 0, 7); fg.fill(); fg.globalAlpha = 1;
+      const lift = Math.max(0, Math.sin(t * 0.9)) * 3;
+      if (lift > 0.3) { fg.fillStyle = '#fff6c0'; fg.beginPath(); fg.moveTo(nx + 55, ny + 30); fg.lineTo(nx + 55 - 8 - lift, ny + 30 - lift * 0.6); fg.lineTo(nx + 55, ny + 30 - 8 - lift); fg.closePath(); fg.fill(); }
+    };
+  }
+
   root.WCScenes = root.WCScenes || {};
+  root.WCScenes.deadlineCalendar = { w: 358, h: 240, setup: deadlineCalendar };
   root.WCScenes.shutterNotice = { w: 358, h: 240, setup: (c, d) => storefront(c, d, true) };
   root.WCScenes.shutterOpen = { w: 358, h: 240, setup: (c, d) => storefront(c, d, false) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

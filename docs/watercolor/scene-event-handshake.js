@@ -25,7 +25,7 @@
     P.wash(R(34, 26, 298, 46), '#0e1030', { a: 0.3, amp: 1, edge: 0.1 });
     P.base(bn, '#2a4aa8', 0.6); P.wash(bn, '#1c3488', { a: 0.4, amp: 0.8 }); P.inkRect(30, 22, 298, 46, { w: 1 });
     P.text('인수 계약 체결식', 179, 52, '700 19px "Noto Sans KR", sans-serif', '#ffffff', { mode: 'source-over', a: 0.97, align: 'center' });
-    P.text('달빛그룹  ×  새싹', 179, 64, '500 7.5px "Noto Sans KR", sans-serif', '#ffe070', { mode: 'source-over', a: 0.95, align: 'center' });
+    P.base(R(179 - 44, 58, 32, 7), '#ffe070', 0.22); P.text('×', 179, 64, '500 7.5px "Noto Sans KR", sans-serif', '#ffe070', { mode: 'source-over', a: 0.95, align: 'center' }); P.base(R(179 + 12, 58, 32, 7), '#ffe070', 0.22);   // 두 회사 이름 자리는 흐린 띠
     // 탁자와 꽃
     fill(R(6, 176, 346, 34), '#f4f2ee', { a: 0.5 }); line([[6, 176], [352, 176]], { w: 1 });
     P.foliage(179, 176, 26, 10, { greens: ['#bcd47c', '#72ae5c', '#2f7a52', '#1e5648'], n: 14, inkC: '#35543f', opaque: true });

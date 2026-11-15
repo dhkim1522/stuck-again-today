@@ -21,8 +21,14 @@
   const INK = '#1c1a34';
 
   let M = 0;                 // 0 기본(여름), 1 겨울, 2 눈
+  let SP = false;            // 봄 (2026-11-15): M은 0 그대로 두고(겨울 갈림은 모두 M으로), 벚꽃만 바꾼다. 바탕 캐시는 CACHE[3]
   let T = 0;                 // post(내리는 눈)가 읽는 시각
-  const CACHE = [{}, {}, {}];
+  const CACHE = [{}, {}, {}, {}];
+  const CK = () => CACHE[SP ? 3 : M];
+  // 벚꽃 색: 그늘진 꽃은 자줏빛, 햇빛 받은 꽃은 거의 흰 분홍 (잎 LEAF와 같은 8단계)
+  const BLOSSOM = ['#4a2c48', '#6e3a5e', '#9a4e78', '#c46a92', '#de8aaa', '#f0a8bf', '#f9c6d3', '#fee6ec'];
+  const BLOSSOM_FAR = ['#8a5878', '#b07090', '#cc8aa6', '#e2a6bc', '#f2c4d2', '#fbe0e8'];
+  const PETAL = ['#f4b4c6', '#fad0dc', '#e894ae'];
   // 눈 색: 햇빛 아래의 흰 눈 (위가 가장 밝고 아래 그늘은 푸르다)
   const SNOW = ['#f8faff', '#e6ebf7', '#bcc6de'];
   const SNOW_FAR = ['#e4eaf6', '#ccd6ec'];
@@ -31,16 +37,17 @@
   const SKY_KEYS = [[0, '#1e4ca6'], [0.3, '#2f68c6'], [0.55, '#4a8cdc'], [0.78, '#74b0ea'], [1, '#b6d9f5']];
   const SKY_WINTER = [[0, '#2a5cb0'], [0.3, '#4a84cc'], [0.55, '#7eb0de'], [0.78, '#b4cee8'], [1, '#e6e9f0']];   // 더 희고 찬 하늘, 지평선은 흰 회색
   const SKY_SNOW = [[0, '#6c7898'], [0.4, '#8c96b2'], [0.75, '#aab2c6'], [1, '#c4c9d6']];                       // 눈구름이 덮인 하늘
+  const SKY_SPRING = [[0, '#3a70c0'], [0.3, '#5a92d2'], [0.55, '#86b6e2'], [0.78, '#b6d2ea'], [1, '#e4e2e8']];   // 봄: 옅은 안개(황사)에 지평선이 뿌옇다
   function skyGrad() {
-    const c = CACHE[M];
-    return c.sky || (c.sky = K.bandSky(W, H, M === 2 ? SKY_SNOW : M === 1 ? SKY_WINTER : SKY_KEYS, 20, 236));
+    const c = CK();
+    return c.sky || (c.sky = K.bandSky(W, H, SP ? SKY_SPRING : M === 2 ? SKY_SNOW : M === 1 ? SKY_WINTER : SKY_KEYS, 20, 236));
   }
 
   // ───────── 구름 ─────────
   const COLD = ['#ffffff', '#f4f6fa', '#e0e6f0', '#c4cce0', '#a8b0cc', '#949cc0'];
   function drawClouds(S, t) {
     if (M === 2) return;   // 눈 오는 날은 하늘 전체가 구름
-    const c = CACHE[M];
+    const c = CK();
     if (!c.clouds) {
       c.clouds = M === 0 ? [
         { c: K.makeCloud(202, 96, 84, 70), x: 70, y: 206, v: 0.035 },
@@ -233,10 +240,11 @@
       const tw = (x, y, h, seed) => { for (let k = 0; k < 5; k++) { const dx = ((hash(seed + k) * 7) | 0) - 3, hh = h - (k & 1) * 2; B.vline(x + dx, y - hh, hh, k % 2 ? '#6a6484' : '#524c6c'); if (M === 2) B.px(x + dx, y - hh - 1, '#e6ebf7'); } };
       tw(134, 290, 9, 1); tw(157, 289, 11, 7); tw(170, 290, 7, 13); tw(193, 288, 10, 19);
     } else {
+      // 봄에는 담 너머 나무 둘이 벚나무 (이웃집 마당의 것)
       tuft(B, 12, 128, 284, 12, 6, LEAF_FAR, 26);
-      tuft(B, 13, 152, 281, 10, 8, LEAF_FAR, 30);
+      tuft(B, 13, 152, 281, 10, 8, SP ? BLOSSOM_FAR : LEAF_FAR, 30);
       tuft(B, 14, 166, 285, 7, 5, LEAF_FAR, 14);
-      tuft(B, 15, 193, 280, 6, 7, LEAF_FAR, 14);
+      tuft(B, 15, 193, 280, 6, 7, SP ? BLOSSOM_FAR : LEAF_FAR, 14);
     }
   }
 
@@ -514,6 +522,15 @@
     if (M === 2) { cap(B, 10, 294, 15, 2, 61); cap(B, 27, 302, 15, 1, 62); cap(B, 28, 287, 12, 2, 63); cap(B, -1, 300, 9, 2, 64); cap(B, 166, 303, 14, 2, 65); cap(B, 182, 303, 13, 2, 66); }   // 상자·화분·텃밭 위의 눈
     // 길에 떨어진 잎 (겨울에는 마른 갈색 잎 몇 장, 눈 오는 날은 없다)
     if (M === 2) return;
+    if (SP) { // 봄: 길과 턱에 떨어진 꽃잎. 나무 아래(왼쪽)에 많고 담 밑에 쓸려 모였다
+      const r = rng(29);
+      for (let i = 0; i < 70; i++) {
+        const x = Math.pow(r(), 1.4) * 150 | 0, y = 312 + (r() * 56 | 0);
+        B.px(x, y, PETAL[r() < 0.6 ? 0 : 1]); if (r() < 0.4) B.px(x + 1, y, PETAL[2]);
+      }
+      for (let i = 0; i < 14; i++) { const x = 4 + (r() * 60 | 0); B.px(x, 311 + (r() < 0.5 ? 0 : 1), PETAL[1]); }   // 갓돌 아래 모인 꽃잎
+      return;
+    }
     const r = rng(23);
     for (let i = 0; i < 16; i++) {
       const x = 2 + (r() * 150 | 0), y = 319 + (r() * 44 | 0);
@@ -665,7 +682,7 @@
     br([[22, 58], [28, 84], [24, 112], [18, 138]], 3);
     br([[50, 50], [56, 66], [52, 78]], 2);
     br([[74, 44], [86, 52]], 1); br([[60, 46], [70, 26], [84, 14]], 2); br([[28, 84], [42, 92]], 1);
-    if (!M) { for (const p of getCanopy()) drawPuff(B, p, LEAF); return; }
+    if (!M) { for (const p of getCanopy()) drawPuff(B, p, SP ? BLOSSOM : LEAF); return; }   // 봄: 같은 나무가 벚나무로 핀다
     // 겨울: 잎이 다 졌다. 굵은 가지에서 잔가지가 하늘로 갈라져 나간다. 눈 오는 날은 가지 위에 눈이 얹혔다
     const twig = (x0, y0, x1, y1, d) => {
       B.line(x0, y0, x1, y1, d > 1 ? '#5a4a60' : '#3e3048');
@@ -695,7 +712,7 @@
 
   // ───────── 앞 장면 3장 (그림자 흔들림) ─────────
   function getFront(ph) {
-    const c = CACHE[M];
+    const c = CK();
     if (!c.fronts) c.fronts = [null, null, null];
     if (c.fronts[ph]) return c.fronts[ph];
     if (!c.base) {
@@ -735,7 +752,7 @@
       const p = ps[i];
       if (p.l < 0.45) break;
       const k = Math.sin(t * 1.3 + p.ph);
-      if (k > 0.55) drawPuff(S, p, LEAF, 1);
+      if (k > 0.55) drawPuff(S, p, SP ? BLOSSOM : LEAF, 1);
     }
   }
   function birds(S, t) {
@@ -813,6 +830,16 @@
   }
   function fallingLeaves(S, t) {
     if (M) return;
+    if (SP) { // 봄: 꽃잎이 날린다. 잎보다 많고, 바람에 오른쪽으로 흘러가며 흔들린다
+      for (let i = 0; i < 11; i++) {
+        const per = 7 + (i % 4) * 1.7, u = ((t + i * 2.9) % per) / per;
+        const x = 6 + (i * 17) % 90 + u * 70 + Math.sin(u * 9 + i) * 7, y = 40 + (i % 3) * 30 + u * 300 + Math.sin(u * 14 + i * 2) * 3;
+        if (y > 404) continue;
+        S.px(Math.round(x), Math.round(y), PETAL[i % 2]);
+        if ((i + Math.floor(u * 6)) & 1) S.px(Math.round(x) + 1, Math.round(y), PETAL[2]);
+      }
+      return;
+    }
     for (let i = 0; i < 4; i++) {
       const per = 9 + i * 2.3, u = ((t + i * 3.7) % per) / per;
       const x = 20 + i * 24 + u * 46 + Math.sin(u * 11 + i) * 6, y = 120 + u * 230;
@@ -863,7 +890,7 @@
   const OPT = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   const OPT_SNOW = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0, post: snowfall };
   function draw(S, t, mode) {
-    M = mode || 0; T = t;
+    SP = mode === 3; M = SP ? 0 : (mode || 0); T = t;
     S.col.set(skyGrad()); S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
     if (M !== 2) plane(S, t);
     drawClouds(S, t);
@@ -884,4 +911,5 @@
   root.PXScenes.dayAlley = { w: W, h: H, draw: (S, t) => draw(S, t, 0) };
   root.PXScenes.dayAlleyWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 1) };
   root.PXScenes.dayAlleySnow = { w: W, h: H, draw: (S, t) => draw(S, t, 2) };
+  root.PXScenes.dayAlleySpring = { w: W, h: H, draw: (S, t) => draw(S, t, 3) };   // 봄: 벚나무, 날리는 꽃잎, 뿌연 하늘 (2026-11-15)
 })(typeof globalThis !== 'undefined' ? globalThis : this);

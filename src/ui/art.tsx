@@ -9,14 +9,30 @@ import { STOCKS, type StockDef } from '../data/stocks.ts';
 export const ICON = {
   chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
   news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
-  me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
   find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
   star: ['.....cc.....', '.....cc.....', '....cccc....', 'cccccccccccc', '.cccccccccc.', '..cccccccc..', '...cccccc...', '...cccccc...', '..cccccccc..', '..ccc..ccc..', '.ccc....ccc.', '.c........c.'],
   bag: ['............', '....cccc....', '...c....c...', '...c....c...', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '.cccc..cccc.', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............'],
   back: ['............', '......cc....', '.....cc.....', '....cc......', '...cc.......', '..cc........', '..cc........', '...cc.......', '....cc......', '.....cc.....', '......cc....', '............'],
   /** 화살표 뒤로 (사건 도감, 시안 codex.src.html) */
   arrow: ['............', '.....cc.....', '....cc......', '...cc.......', '..cc........', '.cccccccccc.', '.cccccccccc.', '..cc........', '...cc.......', '....cc......', '.....cc.....', '............'],
+  /** 닫기 (수첩, 시안 notebook.src.html) */
+  x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............'],
 };
+
+/** 여러 색 그림 (글자 한 자 = 한 칸, pal에 없는 글자는 비운다) */
+export function paintRows(c: HTMLCanvasElement, rows: string[], pal: Record<string, string>): void {
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, c.width, c.height);
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      const col = pal[ch];
+      if (col) {
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      }
+    }),
+  );
+}
 export type IconName = keyof typeof ICON;
 
 /** 12×12칸 그림. 색은 글자 색(color)을 따른다. on이 바뀌면(눌림 등) 다시 그린다 */

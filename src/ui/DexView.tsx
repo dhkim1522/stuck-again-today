@@ -1,12 +1,11 @@
-// 사건 도감 화면 (V2-3, 기획서 7장 "사건 도감"). 시안: docs/pixel/codex.src.html
-// 내 정보 탭의 들머리 카드(DexEntry) → 도감(층 고르기, 두 줄 격자) → 칸을 누르면 자세히 보기(수채화가 움직인다, 결말 도장).
-// 못 본 칸은 물음표와 층 이름만, 못 본 결말은 "아직 못 본 결말"로 숨긴다. 기록은 dex.ts.
+// 사건 도감 (V2-3, 기획서 7장 "사건 도감"). 시안: docs/pixel/notebook.src.html의 도감 칸(내용은 codex.src.html)
+// 수첩의 도감 칸(층 고르기, 두 줄 격자: 종이에 붙인 사진) → 칸을 누르면 자세히 보기(수채화가 움직인다, 결말 도장. 폰 모달과 같은 틀로 수첩 위에 뜬다).
+// 못 본 칸은 점선 상자에 물음표와 층 이름만, 못 본 결말은 "아직 못 본 결말"로 숨긴다. 기록은 dex.ts.
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { EVENT_ART } from '../data/eventArt.ts';
 import { EVENTS, type EventLayer, type EventTemplate } from '../data/events.ts';
-import { Icon } from './art.tsx';
 import { dexEndingList, dexName, dexOf, dexProgress, type DexEntry } from './dex.ts';
 import { WcCut } from './EventModal.tsx';
 import { dateLabel } from './format.ts';
@@ -21,19 +20,19 @@ const LAYER: Record<EventLayer, string> = { macro: '시장 전체', industry: '�
 /** 막대는 16칸으로 끊어 채운다 */
 const fill16 = (seen: number, total: number) => `${(Math.round((seen / Math.max(1, total)) * 16) / 16) * 100}%`;
 
-/** 도장 (8×8을 2배로): 본 결말은 노란 도장에 어두운 체크, 못 본 결말은 빈 테두리, 못 본 칸은 물음표 */
+/** 도장 (8×8을 2배로): 본 결말은 노란 도장에 어두운 체크, 못 본 결말은 빈 테두리, 못 본 칸은 물음표(종이 위라 흐린 잉크) */
 const STAMP = {
   on: ['..cccc..', '.cccccc.', 'cccccckc', 'ckccckkc', 'ckkckkcc', 'cckkkccc', '.cckccc.', '..cccc..'],
   off: ['..cccc..', '.c....c.', 'c......c', 'c......c', 'c......c', 'c......c', '.c....c.', '..cccc..'],
   q: ['..cccc..', '.cc..cc.', '.....cc.', '....cc..', '...cc...', '...cc...', '........', '...cc...'],
 };
 
-function Stamp({ kind }: { kind: keyof typeof STAMP }) {
+function Stamp({ kind, color: ink }: { kind: keyof typeof STAMP; color?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
     g.clearRect(0, 0, 8, 8);
-    const color = kind === 'on' ? '#fcd58e' : '#6258a0';
+    const color = ink ?? (kind === 'on' ? '#fcd58e' : '#6258a0');
     STAMP[kind].forEach((row, y) =>
       [...row].forEach((ch, x) => {
         if (ch === '.') return;
@@ -41,7 +40,7 @@ function Stamp({ kind }: { kind: keyof typeof STAMP }) {
         g.fillRect(x, y, 1, 1);
       }),
     );
-  }, [kind]);
+  }, [kind, ink]);
   return <canvas ref={ref} width={8} height={8} aria-hidden="true" />;
 }
 
@@ -92,34 +91,7 @@ function Thumb({ scene }: { scene: string }) {
   return src ? <img src={src} alt="" /> : null;
 }
 
-// ───────── 내 정보의 들머리 ─────────
-
-export function DexEntryCard({ game, onOpen }: { game: Game; onOpen: () => void }) {
-  const p = dexProgress(game);
-  // 화면 확인용(-entry): 내 정보를 이 카드가 보이게 내려서 연다
-  const ref = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (devFlags.includes('entry')) ref.current!.scrollIntoView({ block: 'center' });
-  }, []);
-  return (
-    <button type="button" ref={ref} className="box px6 dex-entry" aria-label={`사건 도감, ${p.total} 중 ${p.seen}`} onClick={onOpen}>
-      <div className="kv">
-        <span className="t11">사건 도감</span>
-        <span className="dex-go">
-          <span className="t11 sub">
-            {p.total} 중 {p.seen}
-          </span>
-        </span>
-      </div>
-      <div className="dex-bar thin" aria-hidden="true">
-        <i style={{ width: fill16(p.seen, p.total) }} />
-      </div>
-      <span className="t9 sub">{p.seen ? `결말 도장 ${p.stamps}개` : '아직 본 사건이 없어요'}</span>
-    </button>
-  );
-}
-
-// ───────── 도감 화면 ─────────
+// ───────── 도감 칸 (수첩 종이 위) ─────────
 
 /** 화면 확인용(-detail): 결말을 하나라도 봤고 아직 남은 사건(없으면 처음 본 사건)을 연다 */
 function devDetail(game: Game): string | null {
@@ -128,41 +100,38 @@ function devDetail(game: Game): string | null {
   return ids.find((id) => dex[id]!.endings.length > 0 && dex[id]!.endings.length < dexEndingList(id).length) ?? ids[0] ?? null;
 }
 
-export function DexView({ game, onBack }: { game: Game; onBack: () => void }) {
+export function DexView({ game }: { game: Game }) {
   const [filter, setFilter] = useState<EventLayer | ''>(() => LAYERS.find((L) => devFlags.includes(L)) ?? '');
   const [detail, setDetail] = useState<string | null>(() => (devFlags.includes('detail') ? devDetail(game) : null));
-  const pane = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    pane.current!.scrollTop = 0;
-  }, [filter]);
   const p = dexProgress(game);
   const dex = dexOf(game);
   const stage = document.getElementById('stage');
   return (
-    <div className="pane dex" ref={pane}>
-      <div className="dex-head">
-        <button type="button" className="dex-back" aria-label="내 정보로 돌아가기" onClick={onBack}>
-          <Icon name="arrow" />
-        </button>
-        <span className="t14">사건 도감</span>
+    <div className="dex">
+      <div className="nb-ph">
+        <span className="t14">
+          <span className="hl" style={{ '--hl': '#c4e8c6' } as CSSProperties}>
+            사건 도감
+          </span>
+        </span>
       </div>
-      <div className="box px6 dex-prog">
+      <div className="dex-prog">
         <div className="kv">
-          <span className="t9 sub">본 사건</span>
-          <span className="t14 big">
+          <span className="t9 ps">본 사건</span>
+          <span className="t14 bign">
             {p.seen}
             <small>/ {p.total}</small>
           </span>
         </div>
-        <div className="dex-bar" role="img" aria-label={`${p.total} 중 ${p.seen}`}>
+        <div className="nb-bar" role="img" aria-label={`${p.total} 중 ${p.seen}`}>
           <i style={{ width: fill16(p.seen, p.total) }} />
         </div>
         <div className="kv">
-          <span className="t9 sub">결말 도장 {p.stamps}개</span>
-          <span className="t9 sub">{p.total - p.seen}개 남음</span>
+          <span className="t9 ps">결말 도장 {p.stamps}개</span>
+          <span className="t9 ps">{p.total - p.seen}개 남음</span>
         </div>
       </div>
-      {p.seen === 0 && <span className="t9 sub dex-hint">사건 소식을 보면 칸이 열려요. 결말까지 보면 도장이 찍혀요.</span>}
+      {p.seen === 0 && <span className="t9 dex-hint">사건 소식을 보면 칸이 열려요. 결말까지 보면 도장이 찍혀요.</span>}
       <div className="dex-chips" role="group" aria-label="사건 묶음">
         {(['', ...LAYERS] as const).map((L) => (
           <button key={L} type="button" className="t9 px6" aria-pressed={filter === L} onClick={() => setFilter(L)}>
@@ -174,7 +143,7 @@ export function DexView({ game, onBack }: { game: Game; onBack: () => void }) {
         <Fragment key={L}>
           <div className="dex-sec">
             <span className="t11">{LAYER[L]}</span>
-            <span className="t9 sub">
+            <span className="t9 ps">
               {p.byLayer[L].total} 중 {p.byLayer[L].seen}
             </span>
           </div>
@@ -192,9 +161,9 @@ export function DexView({ game, onBack }: { game: Game; onBack: () => void }) {
 
 function HiddenCell({ layer }: { layer: EventLayer }) {
   return (
-    <div className="dex-cell no px6" role="img" aria-label={`아직 못 본 ${LAYER[layer]} 사건`}>
+    <div className="dex-cell no" role="img" aria-label={`아직 못 본 ${LAYER[layer]} 사건`}>
       <div className="pic">
-        <Stamp kind="q" />
+        <Stamp kind="q" color="#a49cbf" />
       </div>
       <div className="txt">
         <span className="t9 nm">{LAYER[layer]}</span>
@@ -211,10 +180,11 @@ function SeenCell({ e, d, onOpen }: { e: EventTemplate; d: DexEntry; onOpen: () 
   return (
     <button
       type="button"
-      className="dex-cell px6"
+      className="dex-cell"
       aria-label={`${name}, ${LAYER[e.layer]}, 처음 본 날 ${dateLabel(d.first)}${stock ? `, ${stock}` : ''}, 결말 ${ends.length}개 중 ${d.endings.length}개`}
       onClick={onOpen}
     >
+      <i className="tape" />
       <div className="pic">
         {art && <Thumb scene={art.scene} />}
         {d.held && <span className="held t9 px6">보유</span>}
@@ -226,8 +196,8 @@ function SeenCell({ e, d, onOpen }: { e: EventTemplate; d: DexEntry; onOpen: () 
       </div>
       <div className="txt">
         <span className="t9 nm">{name}</span>
-        {stock && <span className="t9 sub nm">{stock}</span>}
-        <span className="t9 sub nm">{dateLabel(d.first).slice(0, -2)}</span>
+        {stock && <span className="t9 ps nm">{stock}</span>}
+        <span className="t9 ps nm">{dateLabel(d.first).slice(0, -2)}</span>
       </div>
     </button>
   );

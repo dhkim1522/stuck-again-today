@@ -1,5 +1,5 @@
 // 게임 화면. 처음 시작(이름) → 시계가 흐르며 시간표대로 장면이 바뀌는 하루 → 잠자기.
-// 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), mock.src.html(장면 위 표시)
+// 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), mock.src.html(장면 위 표시), notebook.src.html(수첩)
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
@@ -33,10 +33,12 @@ import { dateLabel, pct } from './format.ts';
 import { TEST_TOOLS, devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
+import { reducedMotion } from './motion.ts';
+import { NoteButton, Notebook } from './Notebook.tsx';
+import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 
-const slow = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-/** 1초에 12장. 도트 애니메이션의 끊기는 맛 */
-const FRAME_MS = slow ? 1000 : 83;
+/** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
+const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
   const [game, setGame] = useState<Game | null>(() => load());
@@ -105,7 +107,7 @@ function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: st
     let last = -1e9;
     let raf = 0;
     const loop = (ms: number) => {
-      if (ms - last >= FRAME_MS) {
+      if (ms - last >= frameMs()) {
         last = ms;
         const f = frameRef.current(ms);
         const sc = PXScenes[f.name];
@@ -148,7 +150,7 @@ function SoundToggle() {
       rows.forEach((row, y) => [...row].forEach((ch, x) => ch === 'c' && g.fillRect(x, y, 1, 1)));
   }, [muted]);
   return (
-    <button type="button" className="sound px6" aria-label={muted ? '소리 켜기' : '소리 끄기'} onClick={() => setMuted(!muted)}>
+    <button type="button" className="hbtn px6" aria-label={muted ? '소리 켜기' : '소리 끄기'} onClick={() => setMuted(!muted)}>
       <canvas ref={ref} width={12} height={12} className={muted ? 'off' : ''} />
     </button>
   );
@@ -319,13 +321,24 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     };
   }, [game]);
   const [, redraw] = useState(0);
+  // 수첩: 열린 칸 (닫혀 있으면 null). 폰과 동시에 열리지 않는다.
+  // 화면 확인용 -note-home·-note-diary·-note-dex·-note-set, -dex(도감 칸), -dream(설정 칸의 꿈이었다 확인)
+  const [note, setNote] = useState<NoteTab | null>(() =>
+    devFlags.includes('dream') ? 'set' : devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
+  );
+  const [noteIn, setNoteIn] = useState(false);
+  const openNote = () => {
+    setNoteIn(!devFlags.includes('still'));
+    setNote(openingTab(game));
+  };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => devFlags.includes('open') || devFlags.includes('dex') || (!devMode && loadOpen()));
+  const [open, setOpenState] = useState(() => !note && (devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
+    if (v) setNote(null);
     if (!devMode) saveOpen(v);
   };
-  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') || devFlags.includes('dex') ? 'me' : devFlags.includes('discover') ? 'discover' : 'mine'));
+  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('discover') ? 'discover' : 'mine'));
   const [view, setView] = useState<PhoneView>(() => {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
@@ -379,8 +392,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       setFork(f);
       return;
     }
-    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩
-    if (!guideLine) {
+    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩을 보는 동안은 기다린다)
+    if (!guideLine && !note) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -453,6 +466,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     }
   }, [t, anim]);
 
+  // 잠드는 연출이 시작되면 수첩은 닫힌다
+  useEffect(() => {
+    if (anim) setNote(null);
+  }, [anim]);
+
   // 연출이 끝나면 걷는다
   useEffect(() => {
     if (!anim || anim.freeze != null) return;
@@ -504,7 +522,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
   const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim, homeScene });
@@ -633,8 +651,13 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
                 </button>
               ))}
             </div>
-            {!open && <SoundToggle />}
-            {!open && TEST_TOOLS && (
+            {!open && !note && (
+              <div className="row2">
+                <NoteButton game={game} onOpen={openNote} />
+                <SoundToggle />
+              </div>
+            )}
+            {!open && !note && TEST_TOOLS && (
               <TestButton
                 game={game}
                 onChange={() => {
@@ -667,6 +690,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
+      {!anim && note && <Notebook game={game} t={t} tab={note} enter={noteIn} onTab={setNote} onClose={() => setNote(null)} />}
       {alert && <TopAlert item={alert} />}
       {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}

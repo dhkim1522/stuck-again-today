@@ -34,10 +34,10 @@ try {
     await snap(`${t} ${h}`, squash(await c.text()).slice(0, 120));
   }
 
-  // 2. 도감: 들머리 → 도감 → 층 → 칸 → 자세히 → 닫기 → 뒤로
-  await open('#1410-seen-me-open-entry-still');
-  await snap('내 정보 들머리 카드(-seen-me-open-entry)', squash(await c.text()).slice(0, 200));
-  check(await c.clickText('사건 도감'), '들머리 카드 누르기');
+  // 2. 도감: 수첩 살림 칸 → 도감 칸 → 층 → 칸 → 자세히 → 닫기 → 살림 칸
+  await open('#1410-seen-note-home-still');
+  await snap('수첩 살림 칸(-seen-note-home)', squash(await c.text()).slice(0, 200));
+  check(await c.clickExact('도감'), '수첩 도감 칸 누르기');
   await snap('도감 열림(클릭)');
   let t = squash(await c.text());
   check(/본 사건/.test(t), '도감 화면이 열림');
@@ -66,11 +66,11 @@ try {
   check(await c.clickExact('닫기'), '닫기 누르기');
   check(!(await dom(`!!document.querySelector('.dex-modal')`)), '닫으면 자세히 보기가 사라짐');
   check(/본 사건/.test(squash(await c.text())), '닫으면 도감으로 돌아옴');
-  check(await dom(`(()=>{const b=document.querySelector('.dex-back');if(!b)return false;b.click();return true})()`), '뒤로 누르기');
+  check(await c.clickExact('살림'), '수첩 살림 칸 누르기');
   await sleep(500);
-  await snap('뒤로(내 정보)');
+  await snap('살림 칸으로');
   t = squash(await c.text());
-  check(/사건 도감/.test(t) && /이번 달/.test(t), '뒤로 가면 내 정보(들머리 카드·살림)');
+  check(/자산 단계/.test(t) && /이번 달/.test(t), '살림 칸(자산 단계·이번 달 살림)');
 
   // 3. 0개
   await open('#1410-dex-empty-still');
@@ -78,8 +78,8 @@ try {
   t = squash(await c.text());
   check(/사건 소식을 보면 칸이 열려요/.test(t), '0개: 안내 한 줄');
   check(/108/.test(t), '0개: 108 표기', t.slice(0, 100));
-  await open('#1410-empty-me-open-entry-still');
-  await snap('0개 들머리(-empty-me-open-entry)', squash(await c.text()).slice(0, 200));
+  await open('#1410-empty-note-dex-still');
+  await snap('0개 수첩 도감 칸(-empty-note-dex)', squash(await c.text()).slice(0, 200));
 
   // 4. 상세 주소들
   for (const h of ['#1410-dex-still', '#1410-dex-company-still', '#1410-dex-detail-still']) {

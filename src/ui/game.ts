@@ -16,6 +16,7 @@ import type { EventState } from '../engine/events.ts';
 import type { NotifyState } from './notify.ts';
 import type { DexEntry } from './dex.ts';
 import type { Moment } from './moments.ts';
+import type { NoteState } from './note.ts';
 
 const KEY = 'stuck-again-today';
 
@@ -49,6 +50,8 @@ interface Save {
   dex?: Record<string, DexEntry>;
   /** 특별 장면이 마지막으로 나온 거래일 (src/ui/moments.ts) */
   moments?: Partial<Record<Moment, number>>;
+  /** 수첩 (src/ui/note.ts): 마지막에 본 칸, 일기에서 본 마지막 결산 */
+  note?: NoteState;
 }
 
 export interface GuideState {
@@ -68,6 +71,7 @@ export interface Game {
   notify?: NotifyState;
   dex?: Record<string, DexEntry>;
   moments?: Partial<Record<Moment, number>>;
+  note?: NoteState;
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
 }
@@ -110,13 +114,13 @@ function keepWorld(day: number): void {
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
  * discover(발견 탭, 뒤에 down이면 하락률순), news(뉴스 탭), rumor·official(그 딱지의 소식 모달), art.earnings.miss·art.political-theme.deny(지난 40거래일의 그 사건·그 단계 소식 모달: 단계별 그림. 하이픈 든 사건 id도 그대로), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
- * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
+ * note-home·note-diary·note-dex·note-set(수첩을 그 칸으로 연다), dream(수첩 설정 칸의 꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
  * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
  * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
  * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다),
- * seen(지난 8거래일의 소식을 본 것으로 사건 도감 칸을 연 계좌), dex(폰을 열어 사건 도감 화면, seen 포함. 뒤에 empty면 0개,
- * macro·industry·company면 그 층만, detail이면 자세히 보기), entry(내 정보를 사건 도감 들머리가 보이게 내려서)
- * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #1410-seen-me-open-entry-still
+ * seen(지난 8거래일의 소식을 본 것으로 사건 도감 칸을 연 계좌), dex(수첩의 도감 칸, seen 포함. -note-dex와 같다. 뒤에 empty면 0개,
+ * macro·industry·company면 그 층만, detail이면 자세히 보기)
+ * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
@@ -169,7 +173,7 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, guidePending: [] };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, note: s.note, guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -217,14 +221,16 @@ function devGame(): Game {
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
-  if (devFlags.includes('moment') || dex || devArt) {
-    // 장면(·소식 모달)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
+  if (devFlags.includes('moment') || dex || devArt || devFlags.includes('note') || devFlags.includes('dream')) {
+    // 장면(·소식 모달·수첩)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {
       c.pending = false;
       g.seen.push(`card:${c.key}`);
     }
     g.guide.seen.push(...GUIDE.map((x) => x.id));
+    // 수첩은 결산도 본 것으로 (일기 칸을 20시 뒤에 보려고)
+    if (devFlags.includes('note') || devFlags.includes('dream')) g.seen.push(...g.account.days.map((d) => `settle:${d.day}`));
   }
   return g;
 }
@@ -291,7 +297,7 @@ export function start(name: string): Game {
 
 export function save(g: Game): void {
   if (devMode) return;
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments };
+  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, note: g.note };
   keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, JSON.stringify(s));

@@ -4,7 +4,8 @@ import { newAccount, sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { world } = await import('./game.ts');
-const { monthBudget, plainPct, signedWon } = await import('./MeTab.tsx');
+const { monthBudget } = await import('./budget.ts');
+const { plainPct, signedWon } = await import('./format.ts');
 
 const at = (date: string, minute = 10 * 60) => ({ day: world.calendar.indexOf(date), minute });
 

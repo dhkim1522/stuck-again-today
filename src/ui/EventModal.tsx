@@ -11,14 +11,13 @@ import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { moveText, newsMove, newsSector, newsWhen, type NewsEntry } from './news.ts';
 import { fontsReady, WCScenes } from './watercolor.ts';
+import { reducedMotion } from './motion.ts';
 
 export type Entrance = 'rumor' | 'official' | 'quiet';
 
 export function entranceOf(e: NewsEntry): Entrance {
   return e.item.tag === '공식 발표' ? 'official' : 'rumor';
 }
-
-const slow = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** 수채화 한 컷 (358×240). 글꼴이 온 뒤에 칠하고 1초에 12장으로 움직인다 */
 export function WcCut({ scene, alt }: { scene: string; alt: string }) {
@@ -40,7 +39,7 @@ export function WcCut({ scene, alt }: { scene: string; alt: string }) {
       const t0 = performance.now();
       let last = -1e9;
       const loop = (ms: number) => {
-        if (ms - last >= (slow ? 600 : 83)) {
+        if (ms - last >= (reducedMotion() ? 600 : 83)) {
           last = ms;
           frame((ms - t0) / 1000 + 3);
         }

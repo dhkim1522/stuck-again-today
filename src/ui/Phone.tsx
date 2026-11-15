@@ -1,5 +1,5 @@
 // 폰 시트: 닫혀 있으면 아래에 "내 투자" 한 줄만 보이고, 누르면 올라와 증권 앱이 된다.
-// 아래 탭은 내 주식 / 발견 / 뉴스 / 내 정보(토스증권처럼, 2026-11-15. 내 정보는 수첩이 나오면 앱 밖으로). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
+// 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(살림·일기·도감·설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
@@ -8,20 +8,18 @@ import { Icon, type IconName } from './art.tsx';
 import { pct, tone, won } from './format.ts';
 import { world, type Game } from './game.ts';
 import { todayPnl } from './market.ts';
-import { MeTab } from './MeTab.tsx';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList } from './StockList.tsx';
 
 export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string };
-export type PhoneTab = 'mine' | 'discover' | 'news' | 'me';
+export type PhoneTab = 'mine' | 'discover' | 'news';
 
 const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
   { id: 'mine', name: '내 주식', icon: 'chart' },
   { id: 'discover', name: '발견', icon: 'find' },
   { id: 'news', name: '뉴스', icon: 'news' },
-  { id: 'me', name: '내 정보', icon: 'me' },
 ];
 
 export interface PhoneNav {
@@ -76,7 +74,6 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
           {tab === 'mine' && <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} />}
           {tab === 'discover' && <DiscoverList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
-          {tab === 'me' && <MeTab game={game} t={t} onChange={changed} />}
           <nav className="tabs" aria-label="폰 메뉴">
             {TABS.map((b) => (
               <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>

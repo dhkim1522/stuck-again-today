@@ -1,0 +1,96 @@
+// 이번 달 살림(수첩의 살림 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
+
+import { MONEY } from '../data/money.ts';
+import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
+import type { GameTime } from '../engine/clock.ts';
+import type { Account } from '../engine/player.ts';
+
+/** 그달의 n일. 쉬는 날이면 앞당기거나(earlier) 미룬다(later). conditions.ts의 월급날·월세 내는 날과 같은 규칙 */
+function monthDay(calendar: Calendar, month: string, day: number, shift: 'earlier' | 'later'): number {
+  let ed = dateToEpochDay(`${month}-${String(day).padStart(2, '0')}`);
+  while (!calendar.isTradingEpochDay(ed)) ed += shift === 'earlier' ? -1 : 1;
+  return ed;
+}
+
+/** '2026-11' → '2026-12' */
+function nextMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+export interface MonthBudget {
+  /** 'YYYY-MM' */
+  month: string;
+  salary: {
+    /** 이번 달 받은 월급 (원). 아직이면 0 */
+    amount: number;
+    received: boolean;
+    /** 이번 달 월급날이 이미 지났는데 받지 않았다 (월급날 뒤에 시작) */
+    nextMonth: boolean;
+    /** 다음 월급날까지 남은 날 (받았으면 다음 달 월급날까지) */
+    daysLeft: number;
+  };
+  rent: {
+    /** 이번 달 낸 월세 (음수). 아직이면 0 */
+    amount: number;
+    paid: boolean;
+    /** 이번 달 월세 내는 날이 지난 뒤에 시작해서 다음 달부터 낸다 */
+    nextMonth: boolean;
+  };
+  living: {
+    /** 이번 달 생활비 합 (음수) */
+    amount: number;
+    /** 이번 달 생활비를 낸 날 수 (주말에 몰아 낸 것도 날짜별로 센다) */
+    days: number;
+  };
+  card: {
+    /** 이번 달 생활 카드로 들고 난 돈의 합 */
+    amount: number;
+    count: number;
+  };
+}
+
+/** 지금 게임 날짜가 속한 달의 살림: 장부(ledger)에서 그달의 월급·월세·생활비·생활 카드를 모은다 */
+export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthBudget {
+  const today = calendar.epochDayOf(t.day);
+  const month = epochDayToDate(today).slice(0, 7);
+  const inMonth = (ed: number) => epochDayToDate(ed).slice(0, 7) === month;
+  const b: MonthBudget = {
+    month,
+    salary: { amount: 0, received: false, nextMonth: false, daysLeft: 0 },
+    rent: { amount: 0, paid: false, nextMonth: false },
+    living: { amount: 0, days: 0 },
+    card: { amount: 0, count: 0 },
+  };
+  for (const e of a.ledger) {
+    const ed = calendar.epochDayOf(e.day);
+    if (e.kind === 'living') {
+      // 월요일 아침에는 주말치까지 한꺼번에 나간다: 지난달 날짜에 해당하는 몫은 뺀다
+      const n = Math.max(1, Math.round(-e.amount / MONEY.livingPerDay));
+      let k = 0;
+      for (let d = ed - n + 1; d <= ed; d++) if (inMonth(d)) k++;
+      b.living.amount += (e.amount * k) / n;
+      b.living.days += k;
+      continue;
+    }
+    if (!inMonth(ed)) continue;
+    if (e.kind === 'salary') b.salary.amount += e.amount;
+    else if (e.kind === 'rent') b.rent.amount += e.amount;
+    else if (e.kind === 'card') {
+      b.card.amount += e.amount;
+      b.card.count++;
+    }
+  }
+  b.living.amount = Math.round(b.living.amount);
+
+  const payday = monthDay(calendar, month, 25, 'earlier');
+  b.salary.received = b.salary.amount !== 0;
+  b.salary.nextMonth = !b.salary.received && today > payday;
+  const nextPayday = b.salary.received || today > payday ? monthDay(calendar, nextMonth(month), 25, 'earlier') : payday;
+  b.salary.daysLeft = nextPayday - today;
+
+  const rentday = monthDay(calendar, month, 1, 'later');
+  b.rent.paid = b.rent.amount !== 0;
+  b.rent.nextMonth = !b.rent.paid && today > rentday;
+  return b;
+}

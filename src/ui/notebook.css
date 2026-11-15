@@ -1,0 +1,96 @@
+/* 수첩 (Notebook.tsx). 시안: docs/pixel/notebook.src.html
+   폰 화면이 아니라 종이라서 밝은 종이 바탕에 짙은 잉크 글자, 칸은 점선 줄로 나눈다. 글꼴·크기·계단 모서리·움직임 규칙은 폰과 같다. */
+.nb {
+  --paper: #f3ead6; --paper-2: #e9dec5; --rule: #ddcfb0;
+  --pen: #2a2550; --pen-sub: #6b6394; --pen-dim: #a49cbf;
+  --pen-up: #d8454c; --pen-down: #3f6fd8; --pen-in: #b0641c; --hl: #fcd58e;
+}
+.px-tab { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% 100%, 0 100%); }
+
+/* 덮개는 장면·폰 시트 위, 위쪽 시계·배속 아래(z 4). 누르면 닫힌다 */
+.nb-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
+.nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
+.nb-cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
+
+/* 칸 딱지 넷과 닫기 */
+.nb-tabs { position: absolute; left: 0; top: 0; right: 0; height: 44px; z-index: 1; }
+.nb-tab { position: absolute; top: 0; width: 64px; height: 44px; display: flex; align-items: flex-end; }
+.nb-tab span { display: flex; width: 100%; height: 36px; align-items: flex-start; justify-content: center; padding-top: 6px; box-sizing: border-box; background: var(--tc2); color: var(--pen-sub); }
+.nb-tab[aria-selected="true"] span { height: 44px; padding-top: 9px; background: var(--tc); color: var(--pen); }
+.nb-tab:active span { padding-top: 8px; }
+.nb-tab .new { position: absolute; right: 8px; top: 12px; width: 6px; height: 6px; background: var(--pen-up); }
+.nb-close { position: absolute; right: 4px; top: 0; width: 44px; height: 44px; display: flex; align-items: flex-end; }
+.nb-close span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #2a2550; color: var(--paper); }
+
+/* 글 칸: 칸마다 따로 스크롤 */
+.nb-page { position: absolute; left: 42px; top: 64px; width: 304px; height: 530px; z-index: 3; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.nb-page::-webkit-scrollbar { display: none; }
+.nb-sec { display: flex; flex-direction: column; padding-bottom: 20px; }
+.nb-sec > .dex { display: flex; flex-direction: column; }
+.nb-ph { display: flex; justify-content: space-between; align-items: flex-end; height: 40px; flex: none; margin-bottom: 6px; }
+.nb .hl { box-shadow: inset 0 -10px 0 var(--hl); padding: 0 2px; margin-left: -2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.nb .ps { color: var(--pen-sub); }
+.nb .pd { color: var(--pen-dim); }
+.nb .pu { color: var(--pen-up); }
+.nb .pn { color: var(--pen-down); }
+.nb .pi { color: var(--pen-in); }
+.nb .kv { gap: 8px; }
+.nb-lab { height: 34px; display: flex; align-items: flex-end; padding-bottom: 6px; flex: none; color: var(--pen-sub); }
+.nb .kv > :first-child { white-space: nowrap; }
+
+/* 장부 줄: 아래에 점선 한 줄 */
+.nb-led { padding: 6px 0 8px; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) left bottom / 100% 2px no-repeat; }
+.nb-led.tight { padding-top: 0; }
+.nb-led .kv + .kv { margin-top: 2px; flex-wrap: wrap; row-gap: 0; }
+.nb-led .kv > :last-child { white-space: nowrap; margin-left: auto; }
+.nb .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.nb .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.nb-bar { height: 16px; background: var(--paper-2); display: flex; flex: none; box-shadow: inset 0 0 0 2px var(--rule); }
+.nb-bar i { background: var(--sun); box-shadow: inset 0 -4px 0 var(--sun-deep); }
+
+/* 자산 단계 */
+.nb-steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
+.nb-steps li { display: flex; gap: 12px; align-items: flex-start; position: relative; padding-bottom: 10px; }
+.nb-steps li:not(:last-child)::before { content: ""; position: absolute; left: 7px; top: 18px; bottom: 0; width: 2px; background: repeating-linear-gradient(to bottom, var(--rule) 0 4px, transparent 4px 8px); }
+.nb-steps .mk { width: 16px; height: 16px; flex: none; margin-top: 6px; box-shadow: inset 0 0 0 2px var(--pen-dim); }
+.nb-steps .done .mk { background: var(--pen); box-shadow: none; }
+.nb-steps .now .mk { background: var(--hl); box-shadow: inset 0 0 0 2px var(--pen); }
+.nb-steps .c { display: flex; flex-direction: column; }
+.nb-steps li:not(.done):not(.now) .c > .t11 { color: var(--pen-dim); }
+
+/* 일기: 한 줄마다 밑줄(줄 높이 28px에 맞춘 공책 줄) */
+.nb-entry { padding: 10px 0 6px; }
+.nb-entry + .nb-entry { margin-top: 4px; }
+.nb-entry .dh { display: flex; align-items: center; gap: 8px; }
+.nb-entry .dh canvas { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+.nb-entry .dh .d { flex: 1; white-space: nowrap; }
+.nb-entry .dh > .t11 { white-space: nowrap; }
+.nb-entry .today { background: var(--pen); color: var(--paper); padding: 1px 8px 3px; }
+.nb-entry .dline { margin-top: 4px; word-break: keep-all; background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--rule) 26px 28px); }
+.nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--pen-sub); line-height: 28px; }
+
+/* 설정 */
+.nb-set { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0 12px; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) left bottom / 100% 2px no-repeat; }
+.nb-set .col { min-width: 0; }
+.nb-set .t9 { word-break: keep-all; }
+.nb-tg { flex: none; width: 76px; height: 40px; background: var(--paper-2); color: var(--pen-sub); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--rule); text-align: center; }
+.nb-tg[aria-pressed="true"] { background: var(--sun); color: var(--pen); box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.nb-tg:active { box-shadow: none; padding-bottom: 0; }
+.nb-dream { flex: none; height: 52px; margin-top: 24px; background: var(--paper-2); color: var(--pen-sub); text-align: center; padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--rule); }
+.nb-dream:active { box-shadow: none; padding-bottom: 0; }
+.nb-dream-note { text-align: center; margin-top: 8px; color: var(--pen-sub); }
+
+/* 꿈이었다 확인: 폰 모달과 같은 틀로 수첩 위에 */
+.modal.nb-confirm { top: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
+.nb-confirm .txt { line-height: 28px; word-break: keep-all; }
+.nb-confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
+.event-layer.nb-layer .scrim { animation: fade 400ms steps(4) both; }
+.event-layer.nb-layer .modal { animation: rise 400ms steps(5) both; }
+
+/* 움직임: 수첩은 위에서 네 단계로 내려앉고, 칸을 바꾸면 종이가 세 단계로 넘어간다 */
+.nb-shade.in { animation: fade 240ms steps(4) both; }
+.nb.in { animation: nbdrop 240ms steps(4) both; }
+.nb-sec.flip { animation: nbflip 180ms steps(3) both; }
+@keyframes nbdrop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+@keyframes nbflip { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.reduce-motion .nb-shade, .reduce-motion .nb, .reduce-motion .nb * { animation: none !important; }

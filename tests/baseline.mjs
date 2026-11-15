@@ -45,7 +45,7 @@ export const SCREENS = [
   ['07-order', '#1410-open-hold-s0-buy-still', '매수 주문'],
   ['08-discover', '#1410-open-hold-discover-still', '발견 탭'],
   ['09-news', '#1410-open-hold-news-still', '뉴스 탭'],
-  ['10-me', '#1410-d3-open-hold-me-still', '내 정보 탭 (3거래일 뒤)'],
+  ['10-note', '#1410-d3-hold-note-home-still', '수첩 살림 칸 (3거래일 뒤)'],
   ['11-settle', '#2030-d1-hold-still', '20시 결산'],
   ['12-night-home', '#2130-d1-still', '밤의 집'],
   ['13-fork', '#0805-d1-rich-still', '갈림길 카드: 투룸으로 이사할까?'],

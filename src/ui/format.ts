@@ -13,6 +13,17 @@ export function pct(rate: number): string {
   return `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v).toFixed(1)}%`;
 }
 
+/** 214000 → '+214,000원', -64200 → '-64,200원' (부호는 금액 쪽에만) */
+export function signedWon(n: number): string {
+  const r = Math.round(n);
+  return `${r > 0 ? '+' : r < 0 ? '-' : ''}${won(Math.abs(r))}원`;
+}
+
+/** 0.043 → '4.3%' (부호 없이. 금액 옆 괄호 안에 쓴다) */
+export function plainPct(rate: number): string {
+  return `${(Math.abs(Math.round(rate * 1000)) / 10).toFixed(1)}%`;
+}
+
 /** 'up' | 'down' | '' : 등락 색 */
 export function tone(n: number): string {
   return n > 0 ? 'up' : n < 0 ? 'down' : '';

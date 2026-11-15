@@ -1,0 +1,17 @@
+{
+  "name": "stuck-again-today-server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply stuck-again-today --local",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --config vitest.config.ts",
+    "flow": "tsx test/flow.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261028.1",
+    "wrangler": "4.156.0"
+  }
+}

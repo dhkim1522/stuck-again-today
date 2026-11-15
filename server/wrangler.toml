@@ -1,0 +1,21 @@
+# 오늘도 물렸다 서버 (Cloudflare Workers + D1, 무료 범위). 게임(Cloudflare Pages)과 따로 올린다.
+# 로컬: npm run db:local (처음 한 번) → npm run dev  → http://localhost:8787
+# 로컬에서는 .dev.vars가 아래 [vars]를 덮는다 (RP_ID=localhost, DEV_CLOCK=1).
+
+name = "stuck-again-today-api"
+main = "src/index.ts"
+compatibility_date = "2026-10-20"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stuck-again-today"
+# 올릴 때: npx wrangler d1 create stuck-again-today 가 알려 주는 id로 바꾼다 (로컬은 아무 값이나 된다)
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+# 패스키의 RP ID = 게임 주소의 도메인 (Cloudflare Pages 주소)
+RP_ID = "stuck-again-today.pages.dev"
+RP_NAME = "오늘도 물렸다"
+# 결과 올리기 빠르기 검사(시간, rules.ts). 설정의 테스트 탭(TEST_TOOLS)으로 빨리 감는 동안은 "0"으로
+PACE_HOURS = "6.5"

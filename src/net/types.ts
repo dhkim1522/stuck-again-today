@@ -1,0 +1,168 @@
+// 게임과 서버(server/)가 주고받는 모양. 서버도 이 파일을 그대로 읽는다(한 곳에서만 고친다).
+
+/** 친구에게 보이는 나 */
+export interface Profile {
+  id: number;
+  /** 닉네임 (친구에게 보이는 이름, 겹쳐도 됨). 초대 링크로 들어온 손님이 이름을 안 줬으면 null. 아이디는 남에게 보이지 않는다 */
+  nickname: string | null;
+  /** 친구 코드 6자 (0·O·1·I 없음) */
+  code: string;
+  /** 아바타 색 번호 (0~7) */
+  color: number;
+}
+
+export interface Me extends Profile {
+  /** 아이디 (로그인용, 나에게만). 간단 가입 전(초대 링크로 들어온 손님)이면 null */
+  loginId: string | null;
+  /** 간단 가입을 했다 (아니면 초대 링크로 들어온 손님) */
+  member: boolean;
+  /** 이 계정에 패스키가 몇 개 */
+  passkeys: number;
+}
+
+export interface Session {
+  token: string;
+  me: Me;
+}
+
+export interface SignupResult extends Session {
+  /** 복구 코드 12자 ("K7QM2X9PW4TB"). 이때 한 번만 보여 준다. 보여 줄 때는 4자씩 띄운다 */
+  recoveryCode: string;
+}
+
+/** 서버 시각 */
+export interface ServerTime {
+  /** 서버의 지금 (ms) */
+  now: number;
+  /** 한국 날짜 'YYYY-MM-DD' */
+  kstDate: string;
+  /** 한국 시각, 그날 0시부터 센 분 */
+  kstMinute: number;
+}
+
+export interface SaveBlob {
+  /** 게임 저장(localStorage의 글 그대로) */
+  data: string;
+  /** 올릴 때마다 1씩 는다 */
+  rev: number;
+  /** 서버가 받은 때 (ms) */
+  savedAt: number;
+}
+
+/** 보유 종목 하나 (수량·평단은 올리지 않는다) */
+export interface SnapshotHolding {
+  /** 종목 id (이름은 게임이 stocks.ts에서 찾는다) */
+  stock: string;
+  /** 그 종목의 수익률 (평가 금액 ÷ 산 금액 - 1, 0.12 = +12%) */
+  rate: number;
+}
+
+/**
+ * 내 지금 상태 한 장. 게임이 열려 있을 때 올리고, 친구는 사람마다 최신 한 장을 받는다(사용자 결정, 2026-11-15).
+ * 현금·총자산은 넣지 않는다.
+ */
+export interface Snapshot {
+  /** 보유 금액: 주식 평가 금액 (원) */
+  held: number;
+  /** 누적 수익률 (투자로 번 돈 ÷ 처음 현금) */
+  totalRate: number;
+  /** 보유 종목 (평가 금액이 큰 순) */
+  holdings: SnapshotHolding[];
+  /** 기준 게임 날짜 'YYYY-MM-DD' */
+  date: string;
+  /** 기준 게임 시각 (그날 0시부터 센 분) */
+  minute: number;
+}
+
+/** 서버에 있는 한 장 (서버가 받은 때와 함께) */
+export interface StoredSnapshot extends Snapshot {
+  /** 서버가 받은 때 (ms, 서버 시각) */
+  savedAt: number;
+}
+
+export interface Friend extends Profile {
+  /** 친구가 된 때 (ms) */
+  since: number;
+  /** 이 친구의 최신 한 장 (아직 올린 적이 없으면 null) */
+  snapshot: StoredSnapshot | null;
+}
+
+export interface FriendList {
+  /** 추가한 순서 */
+  friends: Friend[];
+}
+
+/** 즉석 복권 한 장. 결과는 서버가 뽑는다 */
+export interface Ticket {
+  id: number;
+  /** 0이면 꽝 */
+  prize: number;
+  /** 한국 날짜 */
+  date: string;
+  /** 오늘 몇 장째 (1~5) */
+  nth: number;
+}
+
+export interface LotteryState {
+  /** 오늘 받은 장 수 */
+  used: number;
+  /** 오늘 남은 장 수 */
+  left: number;
+  /** 하루 몇 장까지 */
+  perDay: number;
+  /** 받았지만 아직 가계부에 넣지 않은 복권 */
+  unclaimed: Ticket[];
+}
+
+export interface ShareResult {
+  /** 오늘 남은 장이 없으면 null (공유만 됨) */
+  ticket: Ticket | null;
+  left: number;
+}
+
+/** 친구가 초대 링크로 시작해서 받은 주식 1주 */
+export interface Reward {
+  id: number;
+  kind: 'join';
+  /** 초대한 쪽이면 'inviter', 초대받은 쪽이면 'invitee' */
+  role: 'inviter' | 'invitee';
+  /** 받은 종목 id (둘이 같은 종목을 받는다) */
+  stock: string;
+  qty: number;
+  /** 상대 */
+  other: Profile;
+  /** 서버가 정한 때 (ms) */
+  at: number;
+}
+
+export interface JoinResult {
+  inviter: Profile;
+  reward: Reward;
+}
+
+/** 서버의 오류 이름표 */
+export type ErrorCode =
+  | 'offline'
+  | 'network'
+  | 'bad-request'
+  | 'bad-login-id'
+  | 'login-id-taken'
+  | 'bad-nickname'
+  | 'bad-password'
+  | 'password-same-as-id'
+  | 'wrong-login'
+  | 'wrong-code'
+  | 'too-many-tries'
+  | 'need-login'
+  | 'need-signup'
+  | 'not-found'
+  | 'self'
+  | 'already-friends'
+  | 'conflict'
+  | 'too-big'
+  | 'too-fast'
+  | 'not-trading-day'
+  | 'already-joined'
+  | 'too-late'
+  | 'passkey-failed'
+  | 'server';

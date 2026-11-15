@@ -103,10 +103,28 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
   };
 }
 
-/** 특별 장면이 실제로 나왔다 (그날부터 7거래일 쉰다) */
-export function markMoment(g: Game, m: Moment, day: number): void {
+/** 그날 나온 특별 장면: 그림 이름(Two·Car 판이면 붙인 이름)과 그때 넘긴 폰 화면 값. 결산 카드의 사진으로 다시 그린다 */
+export interface MomentShot {
+  scene: string;
+  opt?: unknown;
+}
+
+/** 결산 카드에 쓰려고 남겨 두는 특별 장면 수 (결산 일기 7일보다 넉넉히) */
+const SHOTS_KEEP = 30;
+
+/** 특별 장면이 실제로 나왔다 (그날부터 7거래일 쉰다). shot은 그날 처음 나온 그림 (결산 카드 사진) */
+export function markMoment(g: Game, m: Moment, day: number, shot?: MomentShot): void {
   g.moments ??= {};
-  if (g.moments[m] === day) return;
+  const fresh = shot && !g.momentShots?.[day];
+  if (fresh) {
+    const shots = { ...g.momentShots, [day]: shot };
+    g.momentShots = Object.fromEntries(
+      Object.entries(shots)
+        .sort(([a], [b]) => Number(b) - Number(a))
+        .slice(0, SHOTS_KEEP),
+    );
+  }
+  if (g.moments[m] === day && !fresh) return;
   g.moments[m] = day;
   save(g);
 }

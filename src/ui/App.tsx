@@ -25,6 +25,7 @@ import { canNotify, notifyBetween, notifyState } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
+import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
@@ -390,6 +391,19 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const shownVariants = useRef(sceneVariants(game.account));
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const [settle, setSettle] = useState<DayRecord | null>(null);
+  // 결산 카드 미리보기 (V3-1): 결산이나 수첩 일기에서 연다. 닫으면 연 곳이 그대로 남아 있다.
+  // 화면 확인용 -card(-share도): 결산 위에 미리보기, -note-diary-card: 일기에서 연 미리보기(맨 위 하루)
+  const devCard = devFlags.includes('card') || devFlags.includes('share');
+  const [cardPv, setCardPv] = useState<{ rec: DayRecord; from: 'settle' | 'diary' } | null>(() => {
+    const last = game.account.days[game.account.days.length - 1];
+    return devCard && note === 'diary' && last ? { rec: last, from: 'diary' } : null;
+  });
+  const devCardShown = useRef(false);
+  useEffect(() => {
+    if (!devCard || devCardShown.current || !settle) return;
+    devCardShown.current = true;
+    setCardPv({ rec: settle, from: 'settle' });
+  }, [devCard, settle]);
   const alerted = useRef(new Set<string>());
   const [guideLine, setGuideLine] = useState<GuideLine | null>(null);
   useEffect(() => {
@@ -418,7 +432,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [t]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (anim || away || shown || alert || card || settle || fork || askNotify) return;
+    if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
     if (f) {
@@ -500,11 +514,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     }
   }, [t, anim]);
 
-  // 잠드는 연출이 시작되면 수첩·설정은 닫힌다
+  // 잠드는 연출이 시작되면 수첩·설정(과 그 위의 카드 미리보기)은 닫힌다
   useEffect(() => {
     if (anim) {
       setNote(null);
       setSettings(null);
+      setCardPv(null);
     }
   }, [anim]);
 
@@ -545,8 +560,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   shownVariants.current = variants;
   const rule = pickScene(cond, undefined, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
+  // 그날 처음 나온 특별 장면의 그림과 폰 값은 결산 카드의 사진으로 남겨 둔다
   useEffect(() => {
-    if (moment && rule?.moment) markMoment(game, moment, t.day);
+    if (moment && rule?.moment) markMoment(game, moment, t.day, { scene: live.current.sceneName, opt: live.current.opt });
   }, [moment, rule, game, t.day]);
   /**
    * 갈림길로 바뀐 판의 그림 (디자이너 약속, 그림이 있을 때만. 없으면 지금 장면 그대로):
@@ -730,7 +746,19 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
-      {!anim && note && <Notebook game={game} t={t} tab={note} enter={noteIn} swap={swapIn} closer={noteCloser} onTab={setNote} onClose={() => setNote(null)} />}
+      {!anim && note && (
+        <Notebook
+          game={game}
+          t={t}
+          tab={note}
+          enter={noteIn}
+          swap={swapIn}
+          closer={noteCloser}
+          onTab={setNote}
+          onCard={(rec) => setCardPv({ rec, from: 'diary' })}
+          onClose={() => setNote(null)}
+        />
+      )}
       {!anim && settings && (
         <Settings
           game={game}
@@ -772,6 +800,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           game={game}
           t={t}
           rec={settle}
+          onCard={() => setCardPv({ rec: settle, from: 'settle' })}
           onClose={() => {
             markSeen(game, `settle:${settle.day}`);
             track('settle');
@@ -782,6 +811,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           }}
         />
       )}
+      {cardPv && <CardPreview game={game} rec={cardPv.rec} from={cardPv.from} onClose={() => setCardPv(null)} />}
       {shown && (
         <EventModal
           game={game}

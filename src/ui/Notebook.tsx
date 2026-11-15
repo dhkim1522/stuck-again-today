@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, livingCosts, portfolio } from '../engine/player.ts';
+import { investProfit, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
@@ -16,6 +16,7 @@ import { dateLabel, pct, signedWon, won } from './format.ts';
 import { world, type Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
+import { canShareFiles } from './shareCard.ts';
 import './notebook.css';
 
 const TAB: Record<NoteTab, { name: string; x: number; tc: string; tc2: string }> = {
@@ -141,6 +142,7 @@ export function Notebook({
   swap = false,
   closer,
   onTab,
+  onCard,
   onClose,
 }: {
   game: Game;
@@ -153,6 +155,8 @@ export function Notebook({
   /** 위쪽 아이콘이 부드럽게 닫을 수 있게 닫기를 건네 둔다 */
   closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: NoteTab) => void;
+  /** 일기의 보내기 단추: 그날의 결산 카드 미리보기를 연다 (수첩은 그 아래 그대로) */
+  onCard: (rec: DayRecord) => void;
   onClose: () => void;
 }) {
   const cover = useRef<HTMLCanvasElement>(null);
@@ -206,7 +210,7 @@ export function Notebook({
           <section key={`${tab}-${flip}`} className={`nb-sec${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab].name}>
             {tab === 'home' && <HomePage game={game} t={t} />}
             {tab === 'goal' && <GoalPage game={game} t={t} />}
-            {tab === 'diary' && <DiaryPage game={game} t={t} />}
+            {tab === 'diary' && <DiaryPage game={game} t={t} onCard={onCard} />}
             {tab === 'dex' && <DexView game={game} />}
           </section>
         </div>
@@ -383,7 +387,7 @@ function StepRow({ name, note, day }: { name: string; note: string; day: number 
   );
 }
 
-// ───────── 일기: 지난 결산 7일 (최신이 위), 날마다 얼굴·날짜·손익·오늘의 한 줄(공책 줄 위에) ─────────
+// ───────── 일기: 지난 결산 7일 (최신이 위), 날마다 얼굴·날짜·손익·보내기 단추·오늘의 한 줄(공책 줄 위에) ─────────
 
 const FACE = {
   up: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c........c.', '.c.c....c.c.', '.c..cccc..c.', '..c......c..', '...cccccc...', '............', '............'],
@@ -400,23 +404,30 @@ function Face({ pnl }: { pnl: number }) {
   return <canvas ref={ref} width={12} height={12} aria-hidden="true" />;
 }
 
-function DiaryPage({ game, t }: { game: Game; t: GameTime }) {
+function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec: DayRecord) => void }) {
   const past = game.account.days.slice(-7).reverse();
   const today = world.calendar.dateOf(t.day);
+  const verb = canShareFiles() ? '보내기' : '저장';
   return (
     <>
       <PageHead title="일기" hl="#f6c4be" side="지난 결산 7일" />
       {past.length === 0 && <div className="t9 nb-empty">결산 없음</div>}
-      {past.map((d, i) => (
-        <div key={d.day} className="nb-entry">
-          <div className="dh">
-            <Face pnl={d.pnl} />
-            <span className="d">{i === 0 && d.date === today ? <span className="t9 today px6">오늘</span> : <span className="t9 ps">{dateLabel(d.date)}</span>}</span>
-            <span className={`t11 ${penTone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</span>
+      {past.map((d, i) => {
+        const isToday = i === 0 && d.date === today;
+        return (
+          <div key={d.day} className="nb-entry">
+            <div className="dh">
+              <Face pnl={d.pnl} />
+              <span className="d">{isToday ? <span className="t9 today px6">오늘</span> : <span className="t9 ps">{dateLabel(d.date)}</span>}</span>
+              <span className={`t11 ${penTone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</span>
+              <button type="button" className={`nb-share px6${isToday ? ' now' : ''}`} aria-label={`${isToday ? '오늘' : dateLabel(d.date)} 카드 ${verb}`} onClick={() => onCard(d)}>
+                <Icon name="share" />
+              </button>
+            </div>
+            <div className="t11 dline">{d.line}</div>
           </div>
-          <div className="t11 dline">{d.line}</div>
-        </div>
-      ))}
+        );
+      })}
     </>
   );
 }

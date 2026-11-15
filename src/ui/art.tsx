@@ -18,6 +18,8 @@ export const ICON = {
   /** 닫기 (수첩, 시안 notebook.src.html) */
   x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............'],
   /** 톱니 (설정 머리줄, 시안 settings.src.html) */
+  /** 보내기 (결산 카드, 시안 share.src.html) */
+  share: ['.....c......', '....ccc.....', '...c.c.c....', '.....c......', '.....c......', '.....c......', '.cc..c..cc..', '.c...c...c..', '.c.......c..', '.c.......c..', '.ccccccccc..', '............'],
   gear: ['....cccc....', '.cc.cccc.cc.', '.cccccccccc.', '..cccccccc..', 'ccccc..ccccc', 'cccc....cccc', 'cccc....cccc', 'ccccc..ccccc', '..cccccccc..', '.cccccccccc.', '.cc.cccc.cc.', '....cccc....'],
 };
 

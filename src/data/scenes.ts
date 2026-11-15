@@ -36,22 +36,32 @@ export interface SceneRule {
    * 주인공의 머리와 어깨가 창 가운데에 오게 잡는다. 없으면 FOCUS_DEFAULT
    */
   focus?: number;
+  /**
+   * 결산 카드(V3-1)의 붙인 사진으로 쓸 때 잘라 낼 자리 [x, y] (칸). 장면(195×422)에서 168×108칸을 잘라 6배로 붙인다.
+   * 없으면 CARD_DEFAULT. 이름 뒤에 Two·Car를 붙인 판은 붙이기 전 이름의 줄을 따른다
+   */
+  card?: [number, number];
+  /** 결산 카드 사진 아래에 날짜 뒤로 쓰는 말. 없으면 날씨에 따라 "비 오는 퇴근길 / 눈 오는 퇴근길 / 퇴근길" */
+  cardCap?: string;
 }
 
 /** 폰 모드 작은 창의 기본 높이 (낮 골목 시안 값) */
 export const FOCUS_DEFAULT = -540;
+
+/** 결산 카드 사진의 기본 자르는 자리 (퇴근길 거리) */
+export const CARD_DEFAULT: [number, number] = [14, 198];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
 export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
   // moment가 붙은 줄은 조건 수와 상관없이 그날 늘 먼저 고른다(src/engine/scenes.ts). 퇴근길 둘은 겨울 옷 판이 따로 있어 계절로 가른다
-  { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'] },
-  { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'] },
+  { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'], card: [14, 106] },
+  { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'], card: [14, 106] },
   { scene: 'specialPayday', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['spring', 'summer', 'autumn'] },
   { scene: 'specialPaydayWinter', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['winter'] },
-  { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'] },
-  { scene: 'specialJackpot', place: 'home', moment: ['bigWin'] },
+  { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'], card: [27, 162], cardCap: '밤, 천장' },
+  { scene: 'specialJackpot', place: 'home', moment: ['bigWin'], cardCap: '치킨 시킨 밤' },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },

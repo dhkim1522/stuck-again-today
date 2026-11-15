@@ -15,7 +15,7 @@ import { CHECKPOINT_EVERY, dataFingerprint } from '../engine/checkpoints.ts';
 import type { EventState } from '../engine/events.ts';
 import type { NotifyState } from './notify.ts';
 import type { DexEntry } from './dex.ts';
-import type { Moment } from './moments.ts';
+import type { Moment, MomentShot } from './moments.ts';
 import type { NoteState } from './note.ts';
 
 const KEY = 'stuck-again-today';
@@ -50,6 +50,8 @@ interface Save {
   dex?: Record<string, DexEntry>;
   /** 특별 장면이 마지막으로 나온 거래일 (src/ui/moments.ts) */
   moments?: Partial<Record<Moment, number>>;
+  /** 특별 장면이 나온 날의 그림 이름과 폰 화면 값 (결산 카드의 사진, src/ui/cardPhoto.ts) */
+  momentShots?: Record<number, MomentShot>;
   /** 수첩 (src/ui/note.ts): 마지막에 본 칸, 일기에서 본 마지막 결산 */
   note?: NoteState;
 }
@@ -71,6 +73,7 @@ export interface Game {
   notify?: NotifyState;
   dex?: Record<string, DexEntry>;
   moments?: Partial<Record<Moment, number>>;
+  momentShots?: Record<number, MomentShot>;
   note?: NoteState;
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
@@ -121,6 +124,7 @@ function keepWorld(day: number): void {
  * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다),
  * seen(지난 8거래일의 소식을 본 것으로 사건 도감 칸을 연 계좌), dex(수첩의 도감 칸, seen 포함. -note-dex와 같다. 뒤에 empty면 0개,
  * macro·industry·company면 그 층만, detail이면 자세히 보기)
+ * card(share도 같다: 결산이 뜨면 그 위에 결산 카드 미리보기. note-diary-card면 일기에서 연 미리보기, 맨 위 하루. 예: #2030-moment-bigloss-card-still)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
@@ -189,7 +193,7 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, note: s.note, guidePending: [] };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -316,7 +320,7 @@ export function start(name: string): Game {
 
 export function save(g: Game): void {
   if (devMode) return;
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, note: g.note };
+  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note };
   keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, JSON.stringify(s));

@@ -1,52 +1,35 @@
 // 20시 결산 모달. 시안: docs/pixel/daily.src.html
 // 오늘의 손익, 게임이 써 주는 "오늘의 한 줄"(주인공 얼굴과 함께), 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
+// 맨 아래 [카드 보내기][닫기]: 카드 보내기는 결산 카드 미리보기(CardPreview.tsx, 시안 share.src.html)를 연다.
 
 import { useLayoutEffect, useRef } from 'react';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
-import { Logo } from './art.tsx';
+import { Icon, Logo } from './art.tsx';
 import { pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { recentNews } from './news.ts';
-import { heroSprite } from './pixel.ts';
 import { useLeave } from './motion.ts';
+import { canShareFiles, drawFace } from './shareCard.ts';
 
 /** 주인공 얼굴 (물린 날은 고개를 떨구고 눈물 한 방울) */
 function Face({ bad }: { bad: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
-    const { rows, map } = heroSprite();
     g.clearRect(0, 0, 22, 20);
-    g.fillStyle = bad ? '#3c456e' : '#6258a0';
-    g.fillRect(1, 0, 20, 20);
-    g.fillRect(0, 1, 22, 18);
-    rows.slice(0, 15).forEach((row, y) =>
-      [...row].forEach((ch, x) => {
-        const c = map[ch];
-        if (!c) return;
-        g.fillStyle = c;
-        g.fillRect(x - 5 + (bad ? 1 : 0), y + (bad ? 5 : 3), 1, 1);
-      }),
-    );
-    g.fillStyle = '#ee8430';
-    g.fillRect(4, bad ? 19 : 18, 13, 2);
-    if (bad) {
-      g.fillStyle = '#8cc4ff';
-      g.fillRect(17, 15, 1, 2);
-      g.fillRect(17, 18, 1, 1);
-    }
+    drawFace(g, bad, 0, 0, 1);
   }, [bad]);
   return <canvas ref={ref} width={22} height={20} aria-hidden="true" />;
 }
 
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
 
-export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime; rec: DayRecord; onClose: () => void }) {
+export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: GameTime; rec: DayRecord; onCard: () => void; onClose: () => void }) {
   const ed = dateToEpochDay(rec.date);
   const [, m, d] = rec.date.split('-').map(Number);
   const up = rec.pnl >= 0;
@@ -139,9 +122,15 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
             </div>
           </>
         )}
-        <button type="button" className="ok px6 t11b" onClick={() => close()}>
-          닫기
-        </button>
+        <div className="btns ic settle-btns">
+          <button type="button" className="btn px6 t11" onClick={onCard}>
+            <Icon name="share" />
+            {canShareFiles() ? '카드 보내기' : '카드 저장'}
+          </button>
+          <button type="button" className="btn main px6 t11b" onClick={() => close()}>
+            닫기
+          </button>
+        </div>
       </div>
     </div>
   );

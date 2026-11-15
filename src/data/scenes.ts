@@ -38,7 +38,8 @@ export interface SceneRule {
   focus?: number;
   /**
    * 결산 카드(V3-1)의 붙인 사진으로 쓸 때 잘라 낼 자리 [x, y] (칸). 장면(195×422)에서 168×108칸을 잘라 6배로 붙인다.
-   * 없으면 CARD_DEFAULT. 이름 뒤에 Two·Car를 붙인 판은 붙이기 전 이름의 줄을 따른다
+   * 없으면 CARD_DEFAULT. 이름 뒤에 Two·Car를 붙인 판은 붙이기 전 이름의 줄을 따르고,
+   * 차 안(이름 끝 Car)인데 그 줄에 card가 없으면 CARD_CAR
    */
   card?: [number, number];
   /** 결산 카드 사진 아래에 날짜 뒤로 쓰는 말. 없으면 날씨에 따라 "비 오는 퇴근길 / 눈 오는 퇴근길 / 퇴근길" */
@@ -50,6 +51,9 @@ export const FOCUS_DEFAULT = -540;
 
 /** 결산 카드 사진의 기본 자르는 자리 (퇴근길 거리) */
 export const CARD_DEFAULT: [number, number] = [14, 198];
+
+/** 차 안 장면의 자르는 자리 (앞차·네온 간판·폰의 종목과 등락. 기본 자리는 계기판이라 어둡다) */
+export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 

@@ -48,6 +48,12 @@ export interface MonthBudget {
     amount: number;
     count: number;
   };
+  /** 이번 달 초대 복권 당첨금 (V3-3) */
+  lottery: {
+    amount: number;
+    /** 당첨된 장 수 */
+    count: number;
+  };
 }
 
 /** 지금 게임 날짜가 속한 달의 살림: 장부(ledger)에서 그달의 월급·월세·생활비·생활 카드를 모은다 */
@@ -61,6 +67,7 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     rent: { amount: 0, paid: false, nextMonth: false },
     living: { amount: 0, days: 0 },
     card: { amount: 0, count: 0 },
+    lottery: { amount: 0, count: 0 },
   };
   for (const e of a.ledger) {
     const ed = calendar.epochDayOf(e.day);
@@ -79,6 +86,9 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     else if (e.kind === 'card') {
       b.card.amount += e.amount;
       b.card.count++;
+    } else if (e.kind === 'lottery') {
+      b.lottery.amount += e.amount;
+      b.lottery.count++;
     }
   }
   b.living.amount = Math.round(b.living.amount);

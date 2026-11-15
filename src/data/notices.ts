@@ -33,6 +33,25 @@ export const NOTICES = {
   },
 };
 
+// 친구 (V3-3, 기획서 7장 "친구", "초대"). 화면은 src/ui/Friends.tsx, src/ui/JoinCard.tsx.
+//
+// - invite: 초대장을 보낼 때 기기 공유 시트에 넘기는 글. {name}: 내 아이디, {code}: 내 친구 코드. 주소(?invite=코드)는 뒤에 따로 붙는다
+// - join: 초대한 친구가 실제로 시작했을 때(둘 다 주식 1주)
+//   - alert: 폰이 열려 있을 때 위쪽 알림 한 줄. {name}: 친구 이름
+//   - inviter: 초대한 쪽 카드 제목·본문. {name}{i}: 친구 이름과 이/가
+//   - invitee: 초대받아 시작한 쪽 카드 제목·본문. {name}: 초대한 사람 이름
+export const FRIEND_NOTICES = {
+  invite: {
+    title: '오늘도 물렸다',
+    text: '[개미증권] {name}님이 같이 물리자고 한다. 친구 코드 {code}',
+  },
+  join: {
+    alert: '{name} 님 시작 · 1주 받았어요',
+    inviter: { title: '{name}{i} 시작했다', body: '초대장을 받고 첫 출근을 했다. 둘 다 주식 1주를 받았다.' },
+    invitee: { title: '{name}의 초대장', body: '첫 출근 선물로 주식 1주가 들어왔다. {name}도 1주를 받았다.' },
+  },
+};
+
 /** 글 속 {열쇠}를 값으로 바꾼다 */
 export function fillNotice(text: string, values: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m));

@@ -125,6 +125,12 @@ function keepWorld(day: number): void {
  * seen(지난 8거래일의 소식을 본 것으로 사건 도감 칸을 연 계좌), dex(수첩의 도감 칸, seen 포함. -note-dex와 같다. 뒤에 empty면 0개,
  * macro·industry·company면 그 층만, detail이면 자세히 보기)
  * card(share도 같다: 결산이 뜨면 그 위에 결산 카드 미리보기. note-diary-card면 일기에서 연 미리보기, 맨 위 하루. 예: #2030-moment-bigloss-card-still)
+ * shot(moment와 함께: 그날 특별 장면이 나온 것으로 남긴다 → 결산 카드에 특별 장면 사진. 예: #2030-moment-payday-shot-card-still)
+ * 친구(V3-3, 가짜 자료로. 나는 "동현", 친구 넷): note-friend(수첩 친구 칸), 뒤에 past(사흘 전), fresh(친구 없음), added(다섯째 친구를 막 추가),
+ * add(친구 추가 창), sent(오늘 복권을 다 받음, 친구 추가 창), code·wrong(코드를 넣어 찾은 모습·없는 코드),
+ * lottery(남은 장으로 복권 창. lottery-50000·lottery-0이면 그 금액으로 긁힌 채, 뒤에 scratch면 반쯤 긁힌 채),
+ * friend-join(친구가 시작함: 둘 다 주식 1주 카드. friend-join-new면 초대받아 시작한 쪽, open과 함께면 위쪽 알림 한 줄),
+ * signup·recovery·passkey·login·reset(계정 창. signup-taken은 이미 있는 아이디, login-wrong은 틀린 비밀번호)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
@@ -243,8 +249,10 @@ function devGame(): Game {
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
-  const panel = devFlags.includes('note') || devFlags.includes('set') || devFlags.includes('tools') || devFlags.includes('dream');
-  if (devFlags.includes('moment') || dex || devArt || panel) {
+  const panel = ['note', 'set', 'tools', 'dream', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset'].some((f) => devFlags.includes(f));
+  // -shot: 결산 전(그날 아침 매수 뒤)의 계좌를 남겨 두어 특별 장면이 나온 때의 폰 값을 다시 만든다(App.tsx devShot)
+  if (devFlags.includes('shot')) devShotAccount = loadAccount(saveAccount(g.account));
+  if (devFlags.includes('moment') || dex || devArt || panel || devFlags.includes('join')) {
     // 장면(·소식 모달·수첩·설정)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {
@@ -257,6 +265,9 @@ function devGame(): Game {
   }
   return g;
 }
+
+/** 화면 확인용 -shot: 결산 전 계좌 (App.tsx가 특별 장면이 나온 때까지 정산해 그 장면을 남긴다) */
+export let devShotAccount: Account | null = null;
 
 /**
  * 화면 확인용 특별한 때: 지금 날부터 60거래일 안에서 그때가 오는 날을 찾아 시계를 옮긴다.

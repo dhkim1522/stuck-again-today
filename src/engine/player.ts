@@ -55,7 +55,8 @@ export interface ForkShown {
   askAfter?: number;
 }
 
-export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset';
+/** gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3) */
+export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery';
 
 export interface LedgerEntry {
   day: number;
@@ -193,7 +194,7 @@ export function realizedFromLedger(a: Account): number {
   for (const e of a.ledger.slice(reset + 1)) {
     if (!e.stock || !e.qty || e.price === undefined) continue;
     const h = pos.get(e.stock) ?? { qty: 0, avg: 0 };
-    if (e.kind === 'buy') {
+    if (e.kind === 'buy' || e.kind === 'gift') {
       h.avg = (h.avg * h.qty + e.price * e.qty) / (h.qty + e.qty);
       h.qty += e.qty;
     } else if (e.kind === 'sell') {
@@ -320,6 +321,32 @@ export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, q
   a.cash += amount;
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'sell', amount, stock, qty, price: c.price });
   return { ok: true, price: c.price, qty, amount };
+}
+
+// ───────────────────────── 친구 (V3-3): 받은 주식, 복권 당첨금 ─────────────────────────
+
+/**
+ * 받은 주식 (친구가 시작했을 때 둘 다 1주, 기획서 7장 "초대"): 받은 때의 값으로 산 것으로 친다.
+ * 현금은 나가지 않고, 받은 값만큼은 매매가 아닌 드나듦(flow)이라 그날 손익에 들지 않는다. 그 뒤 오르내림만 누적 수익에 든다.
+ * 돌려주는 값은 받은 때의 1주 값. 상장 전 종목이면 받지 않고 0
+ */
+export function receiveStock(a: Account, world: GameWorld, t: GameTime, stock: string, qty = 1): number {
+  sync(a, world, t);
+  if (!world.day(t.day).stocks[stock]) return 0;
+  const price = priceOf(world, stock, t);
+  const h = a.holdings[stock] ?? { qty: 0, avg: 0 };
+  h.avg = (h.avg * h.qty + price * qty) / (h.qty + qty);
+  h.qty += qty;
+  a.holdings[stock] = h;
+  a.flow += price * qty;
+  a.ledger.push({ day: t.day, minute: t.minute, kind: 'gift', amount: 0, stock, qty, price });
+  return price;
+}
+
+/** 초대 복권 당첨금: 가계부 수입("복권"), 그날 손익에는 들지 않는다 */
+export function receiveLottery(a: Account, world: GameWorld, t: GameTime, amount: number): void {
+  sync(a, world, t);
+  if (amount > 0) addFlow(a, { day: t.day, minute: t.minute, kind: 'lottery', amount });
 }
 
 export function toggleWatch(a: Account, stock: string): void {

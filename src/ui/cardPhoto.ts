@@ -5,7 +5,7 @@
 
 import { ACCOUNT_MOOD } from '../data/conditions.ts';
 import { eventArtFor } from '../data/eventArt.ts';
-import { CARD_DEFAULT, SCENES, type SceneRule } from '../data/scenes.ts';
+import { CARD_CAR, CARD_DEFAULT, SCENES, type SceneRule } from '../data/scenes.ts';
 import { TIME } from '../data/time.ts';
 import { todayConditions } from '../engine/conditions.ts';
 import type { NewsItem } from '../engine/events.ts';
@@ -29,9 +29,9 @@ function ruleOf(scene: string): SceneRule | undefined {
   return SCENES.find((r) => r.scene === scene) ?? SCENES.find((r) => r.scene === scene.replace(/(Two|Car)$/, ''));
 }
 
-/** 결산 카드 사진으로 잘라 낼 자리 (장면 목록의 card, 없으면 기본) */
+/** 결산 카드 사진으로 잘라 낼 자리 (장면 목록의 card, 없으면 차 안은 CARD_CAR, 그 밖은 기본) */
 export function cardCrop(scene: string): [number, number] {
-  return ruleOf(scene)?.card ?? CARD_DEFAULT;
+  return ruleOf(scene)?.card ?? (scene.endsWith('Car') ? CARD_CAR : CARD_DEFAULT);
 }
 
 /** 그날 가진 종목의 소문·공식 발표 중 그림이 있는 것 하나: 등락이 큰 종목 → 공식 발표 → 늦게 나온 것 */

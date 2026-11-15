@@ -12,13 +12,13 @@
 .nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
 .nb-cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
 
-/* 칸 딱지 넷과 닫기 */
+/* 칸 딱지 다섯과 닫기 (가계부만 너비 60, 나머지 48) */
 .nb-tabs { position: absolute; left: 0; top: 0; right: 0; height: 44px; z-index: 1; }
-.nb-tab { position: absolute; top: 0; width: 64px; height: 44px; display: flex; align-items: flex-end; }
+.nb-tab { position: absolute; top: 0; width: 48px; height: 44px; display: flex; align-items: flex-end; }
 .nb-tab span { display: flex; width: 100%; height: 36px; align-items: flex-start; justify-content: center; padding-top: 6px; box-sizing: border-box; background: var(--tc2); color: var(--pen-sub); }
 .nb-tab[aria-selected="true"] span { height: 44px; padding-top: 9px; background: var(--tc); color: var(--pen); }
 .nb-tab:active span { padding-top: 8px; }
-.nb-tab .new { position: absolute; right: 8px; top: 12px; width: 6px; height: 6px; background: var(--pen-up); }
+.nb-tab .new { position: absolute; right: 2px; top: 10px; width: 6px; height: 6px; background: var(--pen-up); }
 .nb-close { position: absolute; right: 4px; top: 0; width: 44px; height: 44px; display: flex; align-items: flex-end; }
 .nb-close span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #2a2550; color: var(--paper); }
 

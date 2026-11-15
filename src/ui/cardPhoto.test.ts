@@ -6,7 +6,7 @@ const G = await import('./game.ts');
 const P = await import('./cardPhoto.ts');
 const M = await import('./moments.ts');
 const { eventArtFor } = await import('../data/eventArt.ts');
-const { CARD_DEFAULT } = await import('../data/scenes.ts');
+const { CARD_CAR, CARD_DEFAULT } = await import('../data/scenes.ts');
 const { sync } = await import('../engine/player.ts');
 const { stockOf } = await import('./market.ts');
 
@@ -23,6 +23,12 @@ describe('결산 카드의 붙인 사진', () => {
     expect(P.cardCrop('specialLimitUpWinterCar')).toEqual([14, 106]);
     expect(P.cardCrop('nightRainWinterBad')).toEqual(CARD_DEFAULT);
     expect(P.cardCrop('없는장면')).toEqual(CARD_DEFAULT);
+  });
+
+  it('차 안 퇴근길(이름 끝 Car)은 붙이기 전 줄에 card가 없으면 CARD_CAR, 있으면 그 값', () => {
+    expect(P.cardCrop('nightClearCar')).toEqual(CARD_CAR);
+    expect(P.cardCrop('nightRainWinterBadCar')).toEqual(CARD_CAR);
+    expect(P.cardCrop('specialPaydayWinterCar')).toEqual([27, 146]);
   });
 
   it('가진 종목도 특별 장면도 없으면 그날 저녁의 퇴근길 장면', () => {

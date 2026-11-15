@@ -113,7 +113,9 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
   };
   const holds = p.holdings;
   const heldQty = new Map(holds.map((h) => [h.stock, h.qty]));
-  const shown = byChange(filter === 'hold' ? holds.map((h) => h.stock) : a.watch);
+  // 오늘 받은 주식(친구가 시작했을 때 1주, V3-3)은 보유 목록 맨 위에
+  const gifted = new Set(a.ledger.filter((e) => e.kind === 'gift' && e.day === t.day).map((e) => e.stock!));
+  const shown = byChange(filter === 'hold' ? holds.map((h) => h.stock) : a.watch).sort((x, y) => (filter === 'hold' ? Number(gifted.has(y.stock.id)) - Number(gifted.has(x.stock.id)) : 0));
   const pick = (f: Filter) => {
     setFilter(f);
     if (scroll.current && stick.current) scroll.current.scrollTop = Math.min(scroll.current.scrollTop, stick.current.offsetTop);

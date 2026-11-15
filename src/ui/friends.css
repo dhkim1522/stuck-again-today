@@ -1,0 +1,117 @@
+/* 친구 칸·친구 추가·즉석 복권·간단 가입·친구 시작 카드 (V3-3). 시안: docs/pixel/notebook.src.html #friend, lottery.src.html
+   친구 칸은 수첩 종이 위(색 이름은 notebook.css의 종이 잉크), 창들은 폰 모달과 같은 틀로 수첩 위에 뜬다. */
+
+/* ───────── 친구 칸 (종이) ───────── */
+.fr { display: flex; flex-direction: column; }
+.fr-ava { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--pen, #2a2550); padding-bottom: 2px; box-sizing: border-box; }
+.fr-ava.me { background: var(--pen); color: var(--paper); }
+.fr-ava.sm { width: 24px; height: 24px; }
+/* 사람마다 카드 하나 (사이에 점선): 머리줄(아바타·이름·기준 시각), 보유 금액, 누적 수익률, 보유 종목과 종목별 수익률 */
+.fr-fe { padding: 10px 0 6px; display: flex; flex-direction: column; gap: 6px; }
+.fr-fe + .fr-fe { margin-top: 6px; padding-top: 14px; background: repeating-linear-gradient(to right, var(--pen-dim) 0 4px, transparent 4px 8px) left top / 100% 2px no-repeat; }
+.fr-fe .fh { display: flex; align-items: center; gap: 10px; }
+.fr-fe .nmc { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-fe .when { white-space: nowrap; }
+.fr-fe .nw { padding: 1px 6px 3px; background: var(--pen-up); color: var(--paper); margin-left: 6px; }
+.fr-kv { align-items: baseline; }
+.fr-kv > :last-child { white-space: nowrap; margin-left: auto; }
+.fr-hold { list-style: none; margin: 2px 0 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 2px; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) left top / 100% 2px no-repeat; }
+.fr-hold li { min-height: 26px; align-items: center; }
+.fr-hold li > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.fr-fe.none .fh .nmc { color: var(--pen-dim); }
+/* 종이 단추 (친구 추가, 친구 코드 넣기)와 종이 위 주 단추 (초대장 보내기) */
+.fr-pbtn { height: 48px; background: var(--paper-2); color: var(--pen); box-shadow: inset 0 -4px 0 var(--rule); padding-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; flex: none; transition: box-shadow 70ms, padding 70ms; }
+.fr-pbtn:active { box-shadow: none; padding-bottom: 0; }
+.fr-pbtn .icon { image-rendering: pixelated; }
+.fr-pbtn.main { background: var(--sun); color: var(--sheet); box-shadow: inset 0 -4px 0 var(--sun-deep); gap: 2px; white-space: nowrap; padding-left: 0; padding-right: 0; }
+.fr-pbtn.main .fr-tk { margin-left: 2px; }
+.fr-add { margin-top: 16px; }
+/* 친구 없음: 흐린 실 전화기, 이름 한 줄, 단추 둘 */
+.fr-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 0 8px; }
+.fr-empty canvas { width: 96px; height: 64px; image-rendering: pixelated; }
+.fr-empty .fr-pbtn.main { margin-top: 8px; }
+/* 복권 딱지 (초대장 보내기 단추 안) */
+.fr-tk { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 3px; background: var(--sheet); color: var(--sun); margin-left: 4px; }
+.fr-tk canvas { width: 24px; height: 16px; image-rendering: pixelated; }
+.fr-tk.off { color: var(--dim); }
+
+/* ───────── 친구 추가 창 (수첩 위 모달) ───────── */
+.event-layer.fr-layer, .event-layer.lot-layer, .event-layer.ac-layer { z-index: 6; }
+.event-layer.fr-layer .scrim, .event-layer.lot-layer .scrim, .event-layer.ac-layer .scrim { animation: fade 400ms var(--ease-out) both; }
+.event-layer.fr-layer .modal, .event-layer.lot-layer .modal, .event-layer.ac-layer .modal { animation: rise 400ms var(--ease-out) both; }
+.modal.fr-addm { top: 120px; padding: 20px; gap: 12px; }
+.fr-codebox { background: var(--card); padding: 10px 14px 12px; display: flex; align-items: center; gap: 10px; }
+.fr-codebox .col { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.fr-codebox .code { letter-spacing: 4px; text-shadow: 2px 0 currentColor; }
+.fr-copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; }
+.fr-copy:active { background: var(--card); }
+.btn.fr-inv { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.fr-lab { margin-top: 8px; }
+.fr-inrow { display: flex; gap: 8px; }
+.fr-field { flex: 1; min-width: 0; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; letter-spacing: 4px; outline: none; font-family: G11, sans-serif; }
+.fr-field::placeholder { color: var(--dim); letter-spacing: 4px; }
+.fr-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
+.btn.fr-addbtn { flex: none; width: 88px; }
+.fr-addm .btn:disabled, .ac-modal .btn:disabled { background: var(--line); color: var(--dim); box-shadow: none; padding-bottom: 0; cursor: default; }
+.fr-warn { color: var(--sun); margin-top: -4px; }
+.fr-found { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+.fr-found .fr-ava { color: var(--sheet); }
+.fr-addm > .btn { flex: none; }
+
+/* ───────── 즉석 복권 ───────── */
+.modal.lot-modal { top: 104px; padding: 20px; gap: 14px; }
+.lot-modal .meta { display: flex; align-items: center; gap: 10px; }
+.lot-tag { background: var(--sun); color: #151228; padding: 3px 10px 5px; }
+.lot-ticket { position: relative; width: 322px; height: 212px; align-self: center; touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
+.lot-cv { position: absolute; left: 0; top: 0; width: 322px; height: 212px; image-rendering: pixelated; }
+.lot-ticket .tname { position: absolute; left: 80px; top: 12px; color: #2a2550; text-shadow: 2px 0 currentColor; letter-spacing: 1px; white-space: nowrap; }
+.lot-ticket .tmax { position: absolute; left: 80px; top: 50px; background: #2a2550; color: var(--sun); padding: 1px 8px 3px; white-space: nowrap; }
+.lot-ticket .tno { position: absolute; left: 26px; top: 178px; color: #9a6a2e; white-space: nowrap; }
+/* 은박 아래의 결과 (긁으면 드러난다) */
+.lot-ticket .under { position: absolute; left: 26px; top: 86px; width: 268px; height: 86px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #2a2550; }
+.lot-ticket .under canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+.lot-ticket .amt { text-shadow: 2px 0 currentColor; letter-spacing: 2px; white-space: nowrap; }
+.lot-ticket .amt small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.lot-ticket .amt.lose { font-family: G14, sans-serif; font-size: 56px; line-height: 64px; letter-spacing: 0; text-shadow: 4px 0 currentColor; color: #6b6394; }
+.lot-ticket .foil { position: absolute; left: 26px; top: 86px; width: 268px; height: 86px; image-rendering: pixelated; cursor: grab; touch-action: none; transition: opacity 450ms var(--ease-out); }
+.lot-ticket .foil.gone { opacity: 0; pointer-events: none; }
+.lot-ticket .under.pop .amt { animation: pop 420ms var(--ease-out) both; }
+@keyframes pop { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
+.lot-res { display: flex; flex-direction: column; gap: 12px; }
+.lot-res.show { animation: rise 320ms var(--ease-out) both; }
+.lot-res .line { margin: 0; word-break: keep-all; text-align: center; }
+.lot-res .btn { flex: none; }
+
+/* ───────── 간단 가입·복구 코드·지문·이어 하기·새 비밀번호 ───────── */
+.modal.ac-modal { top: 112px; padding: 20px; gap: 12px; }
+.modal.ac-modal.passkey { top: 248px; text-align: center; align-items: stretch; }
+.ac-form { display: flex; flex-direction: column; gap: 12px; }
+.ac-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -6px -8px -4px 0; }
+.ac-x { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); flex: none; }
+.ac-x .icon { image-rendering: pixelated; }
+.ac-lab { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 -4px; }
+.ac-lab .ac-note { color: var(--dim); }
+.ac-field { width: 100%; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; font-family: G11, sans-serif; }
+.ac-field::placeholder { color: var(--dim); }
+.ac-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
+.ac-field.code { letter-spacing: 4px; }
+.ac-warn { color: var(--sun); margin-top: -4px; }
+.btn.ac-go { flex: none; margin-top: 8px; }
+.btn.ac-fpbtn { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ac-lnk { align-self: center; height: 40px; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.ac-rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 14px; background: var(--card); }
+.ac-rec .code { letter-spacing: 3px; white-space: nowrap; text-shadow: 2px 0 currentColor; }
+.ac-center { text-align: center; }
+.ac-modal > .btn { flex: none; }
+.ac-fp { image-rendering: pixelated; align-self: center; }
+.passkey .ac-fp { margin-top: 4px; }
+.passkey .title { font-size: 22px; line-height: 30px; text-shadow: none; }
+.ac-btns { margin-top: 8px; }
+
+/* ───────── 친구가 시작했을 때 (생활 카드 틀) ───────── */
+.tag.friend { background: #cdbcf0; color: #151228; }
+.alert .tag.friend { background: #151228; color: #cdbcf0; }
+.join-stock { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
+.join-stock .nm { flex: 1; display: flex; flex-direction: column; }
+
+.reduce-motion .lot-ticket .foil { transition: none; }

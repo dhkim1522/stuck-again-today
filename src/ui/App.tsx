@@ -7,7 +7,7 @@ import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { cardText, conditionsFor, pendingFork, portfolio, sceneVariants, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { cardText, conditionsFor, pendingFork, portfolio, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
 import { isAway, totalNow, type Away } from './back.ts';
@@ -30,7 +30,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
+import { devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -39,6 +39,10 @@ import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, type SetTab } from './settings.ts';
 import { setMusic } from './music.ts';
+import { useSocial } from './Friends.tsx';
+import { mySnapshot } from './friends.ts';
+import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
+import { social } from './social.ts';
 import { songAt } from './score.ts';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
@@ -66,6 +70,9 @@ export function App() {
             setFirstMorning(true);
             track('start');
             setGame(start(name));
+            // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주 (V3-3)
+            const code = new URLSearchParams(location.search).get('invite');
+            if (code) void social.acceptInvite(code.toUpperCase());
           }}
         />
       )}
@@ -275,11 +282,39 @@ function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null 
   return entry ? { entry, entrance: devFlags.includes('quiet') ? 'quiet' : entranceOf(entry) } : null;
 }
 
+/**
+ * 화면 확인용 -shot (moment와 함께): 그날 특별 장면이 나온 것으로 남긴다(결산 카드의 사진).
+ * 20:30으로 바로 가면 퇴근길에 특별 장면이 한 번도 안 떠 남지 않으므로, 결산 전 계좌(game.ts devShotAccount)로 18:30·19:30을 다시 본다
+ */
+function devShot(game: Game): void {
+  const a = devShotAccount;
+  if (!a) return;
+  const day = game.clock.game.day;
+  for (const minute of [18 * 60 + 30, 19 * 60 + 30]) {
+    const tt = { day, minute };
+    sync(a, world, tt);
+    const g = { ...game, account: a };
+    const m = specialMoment(g, tt);
+    if (!m) continue;
+    const variants = sceneVariants(a);
+    const cond = conditionsFor(a, world, tt);
+    const rule = pickScene(cond, undefined, variants, m);
+    if (!rule?.moment) continue;
+    const tail = cond.place === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : variants.commute === 'car' ? 'Car' : '';
+    const scene = tail && PXScenes[`${rule.scene}${tail}`] ? `${rule.scene}${tail}` : rule.scene;
+    markMoment(game, m, day, { scene, opt: specialPhone(g, tt, m) });
+    return;
+  }
+}
+
 function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
   useState(() => (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
+  useState(() => devFlags.includes('shot') && devShot(game));
+  // 친구·계정·보상(social.ts)이 바뀌면 다시 그린다
+  useSocial();
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
   // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
   useEffect(() => {
@@ -309,17 +344,36 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     const keep = () => save(game);
     const id = setInterval(keep, 15_000);
+    // 친구에게 보이는 내 모습을 가끔 올리고, 친구들의 새 모습(수첩 친구 칸의 새 점)을 받아 둔다 (V3-3)
+    const share = () => {
+      if (!social.me()) return;
+      const at = now(game);
+      void social.postSnapshot(mySnapshot(game, at));
+      if (social.friends().length) void social.friendSnapshots(at);
+    };
+    share();
+    const sid = setInterval(share, 60_000);
     window.addEventListener('pagehide', keep);
     return () => {
       clearInterval(id);
+      clearInterval(sid);
       window.removeEventListener('pagehide', keep);
     };
   }, [game]);
   const [, redraw] = useState(0);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
   // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
+  // 친구(V3-3): -lottery는 친구 칸, -signup·-recovery·-passkey·-login·-reset은 가계부 위에 그 계정 창
   const [note, setNote] = useState<NoteTab | null>(() =>
-    devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
+    devFlags.includes('dex')
+      ? 'dex'
+      : devFlags.includes('note')
+        ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home')
+        : devFlags.includes('lottery')
+          ? 'friend'
+          : ['signup', 'recovery', 'passkey', 'login', 'reset'].some((f) => devFlags.includes(f))
+            ? 'home'
+            : null,
   );
   const [noteIn, setNoteIn] = useState(false);
   // 수첩 ↔ 설정을 아이콘으로 바로 바꿨다: 덮개는 이미 덮여 있어 다시 어두워지지 않고 창만 들어온다
@@ -385,6 +439,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [shown, setShown] = useState<{ entry: NewsEntry; entrance: Entrance } | null>(() => devEvent(t));
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
   const [card, setCard] = useState<CardShown | null>(null);
+  // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
+  const [join, setJoin] = useState<JoinShown | null>(null);
+  const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
   const [fork, setFork] = useState<ForkShown | null>(null);
   const [blink, setBlink] = useState(0);
   const swapAfter = useRef(0);
@@ -432,12 +489,42 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [t]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv) return;
+    if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
     if (f) {
       play('life');
       setFork(f);
+      return;
+    }
+    // 친구가 시작했다: 받은 날 값으로 1주가 바로 계좌에 들어오고(서버에는 받았다고 알린다), 카드로 알린다.
+    // 폰이 열려 있으면 위쪽 알림 한 줄(받은 종목은 보유 목록 맨 위에), 알림을 놓치면 폰을 닫을 때 카드로
+    for (const j of social.joins()) {
+      if (joinQ.current.some((q) => q.j.id === j.id)) continue;
+      const price = receiveStock(game.account, world, t, j.stock);
+      save(game);
+      joinQ.current.push({ j, price, day: t.day, minute: t.minute });
+      void social.claimJoin(j.id);
+    }
+    const jq = joinQ.current[0];
+    if (jq && (!open || !jq.alerted)) {
+      play('life');
+      if (open) {
+        jq.alerted = true;
+        setAlert({
+          tag: '친구',
+          friend: true,
+          title: joinText(jq.j).alert,
+          open: () => {
+            joinQ.current = joinQ.current.filter((x) => x !== jq);
+            setAlert(null);
+            setJoin(jq);
+          },
+        });
+      } else {
+        joinQ.current.shift();
+        setJoin(jq);
+      }
       return;
     }
     // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정을 보는 동안은 기다린다)
@@ -581,7 +668,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const special = !anim && moment && rule?.moment ? moment : undefined;
   setMusic({
     song: anim ? null : away ? 'home' : songAt(t.minute),
-    duck: !!(shown || card || settle || fork),
+    duck: !!(shown || card || settle || fork || join),
     ctx: {
       day: t.day,
       minute: t.minute,
@@ -795,6 +882,19 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       )}
       {blink > 0 && <div key={blink} className="blink-dark" />}
       {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
+      {join && (
+        <JoinCard
+          shown={join}
+          t={t}
+          onClose={() => setJoin(null)}
+          onStock={(id) => {
+            setJoin(null);
+            setOpen(true);
+            setTab('mine');
+            setView({ kind: 'stock', id });
+          }}
+        />
+      )}
       {settle && (
         <SettleModal
           game={game}

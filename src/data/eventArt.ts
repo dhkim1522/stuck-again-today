@@ -41,7 +41,8 @@ const DRUG: EventArt = {
   alt: '장갑 낀 손이 작은 약병을 빛에 비춰 든다. 뒤에서 보안경을 쓴 연구원이 들여다보고, 모니터에는 오르는 그래프가 떠 있다.',
 };
 
-const BOARD: EventArt = {
+// 시세판 대표 그림: 2026-11-16부터 쓰는 사건이 없다(모두 전용 그림). 새 사건이 생기면 다시 쓴다
+export const BOARD: EventArt = {
   scene: 'marketBoard',
   alt: '증권사 시세판. 빨간 숫자와 파란 숫자가 섞여 흔들린다. 그 앞에 뒷짐 진 어르신, 머리를 감싸 쥔 사람, 전화를 거는 사람, 만세를 부르는 사람이 나란히 서 있다.',
 };
@@ -282,6 +283,53 @@ const MIS_SELLING: EventArt = {
   alt: '흐린 아침, 은행 본사 유리 로비 앞. 흰머리와 모자의 뒷모습 수십이 모였고 손글씨 피켓이 올라왔다. "원금 보장이라더니", "내 퇴직금 돌려줘!", "은행 말 믿었다". 회전문에는 "영업 중단" 종이가 붙었고 유리 안에서 정장 셋이 팔짱을 낀 채 블라인드 틈으로 내다본다. 왼쪽 가장자리에서 기자의 플래시가 터지고 가는 비가 내린다.',
 };
 
+// ── 전용 그림 아홉 (2026-11-16). 모두 회사·사람 이름 없음, 단계가 여럿인 사건도 한 그림 ──
+// 재계약 불투명: 밤의 빈 연습실 (소문·재계약·탈퇴)
+const CONTRACT: EventArt = {
+  scene: 'emptyPractice',
+  alt: '밤, 불 꺼진 기획사 연습실. 거울 앞 바닥에 이름표를 단 물병 다섯이 줄지어 있고 의자에는 반짝이는 무대 재킷이 걸려 있다. 왼쪽 화이트보드의 "우리는 가족"은 뒷글자가 반쯤 지워졌다. 오른쪽 앞에 "재계약" 서류철을 옆구리에 낀 매니저의 뒷모습. 거울에는 창의 도시 불빛과 복도의 따뜻한 빛이 비친다.',
+};
+// 원유 할인 계약: 사막의 드럼통 책상
+const CRUDE: EventArt = {
+  scene: 'desertSign',
+  alt: '노을 진 사막의 유전. 드럼통을 책상 삼아 놓인 계약서 "원유 공급 계약 / 10년 / 할인"에 양복 차림의 회사원이 땀을 흘리며 서명하고, 맞은편에 흰 옷과 두건 차림의 사람이 두 손을 모으고 서 있다. 지평선에 펌프잭 셋과 커다란 해, 플레어 불꽃, 낙타 한 마리.',
+};
+// 밀가루·설탕값 급등: 마트 진열대의 새 가격표
+const COST: EventArt = {
+  scene: 'priceTagSwap',
+  alt: '마트 라면 진열대. 초록 조끼의 직원 손이 라벨기로 새 가격표 1,650원을 옛 가격표 1,250원 위에 붙이고 있다. 위 선반은 과자, 아래 선반은 밀가루·설탕 포대이고 가격표마다 옛값에 빨간 줄. 선반 위 종이 "가격 인상 안내", 왼쪽 아래 손님 카트에는 라면 묶음.',
+};
+// 리튬값 반 토막: 팔리지 않은 포대 창고 (발표·바닥)
+const LITHIUM_CRASH: EventArt = {
+  scene: 'lithiumStock',
+  alt: '어둑한 창고. 흰 톤백 포대 "탄산리튬 1,000kg"이 천장까지 쌓였고 지게차는 "휴업" 종이를 단 채 멈춰 있다. 오른쪽 앞 포대에 걸터앉은 작업자가 안전모를 무릎에 두고 폰의 -52%와 주저앉은 선을 본다. 반쯤 내린 셔터 틈으로 잿빛 낮과 빈 덤프트럭.',
+};
+// 배터리 공급 협상: 부지에 꽂힌 깃발 사진 (소문·계약·불발)
+const BATTERY_SUPPLY: EventArt = {
+  scene: 'flagSite',
+  alt: '큰나라의 붉은 흙 공장 부지. 파란 띠 두 줄의 흰 깃발(이름 자리는 흐린 띠)이 바람에 펄럭이고, 멀리 완성차 공장의 상자 건물과 굴뚝, 가운데 노란 불도저와 빨간 리본을 단 측량 말뚝. 오른쪽 앞에서 안전모 쓴 사람이 그 깃발을 폰으로 찍는다. 네 귀퉁이에 카메라 초점 틀.',
+};
+// 도시가스 요금 인상: 보일러 온도를 한 칸 내리는 손
+const GAS: EventArt = {
+  scene: 'boilerDial',
+  alt: '겨울 저녁의 집 벽. 보일러 조절기 화면에 설정 21.0도, 실내 18.5도. 주황 후드 소매의 손가락이 ▼ 단추를 누른다. 왼쪽 창에는 성에와 눈, 맞은편 동의 불 켜진 창들, 창턱에 "도시가스 요금 고지서 148,300원, 지난달보다 ▲19,800". 벽의 포스트잇 "외출 모드 꼭!!".',
+};
+// 투자사 상장: 서랍의 100배 계산기 (소문·상장·연기)
+const VC_IPO: EventArt = {
+  scene: 'calc100x',
+  alt: '밤 사무실 책상을 위에서 본 그림. 반쯤 열린 서랍에서 주황 후드 소매의 손이 계산기를 쥐었고 화면에는 "1,200억". 책상 위 메모지에 손글씨 "10억 × 100 = 1,000억?! 우리 회사 지분 10억… 내 주식은 얼마?", 옆의 폰에는 외신 기사(제목은 흐린 띠) "큰나라 증시 상장 추진". 커피 머그와 연필.',
+};
+// 오디션 투표 조작: TV 순위판과 7의 배수 (소문·시인·해명)
+const AUDITION: EventArt = {
+  scene: 'voteBoard',
+  alt: '불 끈 거실의 TV. 오디션 최종 순위 발표 화면에 조명 다섯 줄기와 실루엣 다섯, 순위판에 1위 175,490부터 5위 120,071까지 득표수(이름 자리는 흐린 띠). 오른쪽 아래 주인공의 폰에는 게시판 글 "득표수 전부 7의 배수인 거 눈치챈 사람?"과 ÷7 계산 다섯 줄이 모두 나누어떨어진다. "우연일 확률 0.006%".',
+};
+// 키 크는 음료 과장 광고: 홈쇼핑 화면 위의 제재 도장
+const HEIGHT_AD: EventArt = {
+  scene: 'heightAd',
+  alt: '홈쇼핑 방송 화면. 200cm까지 그려진 키 눈금판 앞에 아주 키 큰 모델이 활짝 웃으며 노란 음료병을 내밀고, 분홍 옷의 쇼호스트가 옆에서 가리킨다. 노란 자막 "마시면 키가 쑥쑥!", 가격 "3박스 + 1박스 99,000", 아래 띠 "매진 임박". 화면 위로 비스듬히 찍힌 빨간 도장 "과장 광고 제재", 구석의 작은 글 "※ 모델은 원래 컸습니다".',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -310,7 +358,8 @@ export const EVENT_ART: Record<string, EventArt> = {
   'global-crash': CRASH, 'data-leak': DATA_LEAK, 'battery-fire': BATTERY,
   // 전용 그림 (2026-11-16): 특허 소송(소장과 똑같은 칩 둘), 리튬 광산 인수설(소금 호수 단체 사진)
   'patent-suit': PATENT, 'lithium-stake': LITHIUM,
-  'gas-price-up': BOARD, 'vc-ipo': BOARD,
+  // 전용 그림 (2026-11-16): 가스 요금(보일러 조절기), 투자사 상장(서랍의 계산기)
+  'gas-price-up': GAS, 'vc-ipo': VC_IPO,
   // 전용 그림 (2026-11-15): 상장폐지, 가상화폐
   delisting: DELIST, 'crypto-rally': CRYPTO,
   // 금리·환율: 중앙은행
@@ -322,20 +371,22 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 방산 수출: 부두의 전차
   'defense-export': TANK, 'tank-export': TANK, 'warship-order': TANK, 'ammo-order': TANK,
   // 공장: 물건을 만들고 파는 사건
-  'cost-spike': FACTORY, 'lithium-crash': FACTORY, 'robot-order': FACTORY,
-  'crude-deal': FACTORY, 'solar-record': FACTORY, 'plastic-recycle': FACTORY, 'cloud-deal': FACTORY, 'battery-supply': FACTORY, 'solid-state-demo': FACTORY,
+  'robot-order': FACTORY, 'solar-record': FACTORY, 'plastic-recycle': FACTORY, 'cloud-deal': FACTORY, 'solid-state-demo': FACTORY,
+  // 전용 그림 (2026-11-16): 밀가루값(마트 가격표), 리튬 반 토막(포대 창고), 원유 할인(사막의 드럼통), 배터리 공급(부지의 깃발)
+  'cost-spike': COST, 'lithium-crash': LITHIUM_CRASH, 'crude-deal': CRUDE, 'battery-supply': BATTERY_SUPPLY,
   // 줄 선 가게: 품절·유행
   'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
   'retail-hit': QUEUE,
-  // 사과 기자회견: 회사가 사고를 친 사건
-  'contract-renewal': PRESS,
+  // 전용 그림 (2026-11-16): 재계약 불투명(빈 연습실). 사과 기자회견(PRESS)은 이제 횡령의 해명 단계에만 쓴다
+  'contract-renewal': CONTRACT,
   // 전용 그림 (2026-11-16): 수수료 인상(가게 유리문의 쪽지)
   'fee-hike': FEE,
   // 전용 그림 (2026-11-15): 먹통, 해킹
   outage: OUTAGE, 'crypto-hack': HACK,
   // 전용 그림 (2026-11-16): 만두 이물질(식탁의 폰과 손 안 댄 만두), 원금 보장 상품(본사 앞 피켓)
   contamination: CONTAMINATION, 'mis-selling': MIS_SELLING,
-  'audition-rigging': PRESS, 'health-food-fine': PRESS,
+  // 전용 그림 (2026-11-16): 투표 조작(TV 순위판과 7의 배수), 키 크는 음료(홈쇼핑 화면의 제재 도장)
+  'audition-rigging': AUDITION, 'health-food-fine': HEIGHT_AD,
   // 정부 발표: 규제·대책·방역
   'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,
   'peace-hotline': GOV, 'hydrogen-plan': GOV, 'charger-mandate': GOV,

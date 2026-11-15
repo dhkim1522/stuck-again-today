@@ -17,7 +17,7 @@
 
 ## 메인 세션이 일을 맡기는 법
 
-- Agent 도구로 부른다. 서브에이전트 종류는 `.claude/agents/`에 정의되어 있다(사용자 결정, 2026-11-14): **디자인 `designer`**(Fable 5.2, 추론 높음), **개발 `developer`**(Opus 5.5, 추론 높음), **테스트 `tester`**(Sonnet 5.5, 추론 보통). 부를 때 `subagent_type`으로 이 이름을 쓰면 모델과 추론 깊이가 자동으로 적용된다. 서브에이전트는 `isolation: "worktree"`로 최신 `main`에서 만든 자기 임시 폴더에서 일한다(같은 폴더를 둘이 쓰지 않는다). `node_modules`는 본 폴더 것을 이어 쓴다(`.claude/settings.json`의 `worktree.symlinkDirectories`).
+- Agent 도구로 부른다. 서브에이전트 종류는 `.claude/agents/`에 정의되어 있다(사용자 결정, 2026-11-14): **디자인 `designer`**(Fable, 추론 높음. 화면 시안·아이콘·작은 고치기 같은 간단한 일은 `model: "opus"`로 부르고, Fable은 배경 장면·이벤트 그림처럼 품질이 중요한 그림에만 쓴다. 사용자 결정, 2026-11-15), **개발 `developer`**(Opus 5.5, 추론 높음), **테스트 `tester`**(Sonnet 5.5, 추론 보통). 부를 때 `subagent_type`으로 이 이름을 쓰면 모델과 추론 깊이가 자동으로 적용된다. 서브에이전트는 `isolation: "worktree"`로 최신 `main`에서 만든 자기 임시 폴더에서 일한다(같은 폴더를 둘이 쓰지 않는다). `node_modules`는 본 폴더 것을 이어 쓴다(`.claude/settings.json`의 `worktree.symlinkDirectories`).
 - **맡기는 글**에 꼭 넣는 것:
   1. 역할(개발 / 디자인 / 테스트)과 먼저 읽을 것: `CLAUDE.md`, 이 문서, `ROADMAP.md`(지금 버전), `handoff/<역할>.md`, 역할 규칙(디자인은 `docs/pixel/ART_RULES.md`·`UI_RULES.md`, 글을 쓰면 `CONTENT_RULES.md`), 관련 기획서 장
   2. 할 일, 끝 기준, 확인 방법

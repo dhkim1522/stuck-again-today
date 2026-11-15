@@ -31,7 +31,7 @@
   }
   function finger(S, x0, y0, x1, y1, r, nail, P) {
     capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up; // 빛 받는 줄은 늘 위쪽
     capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
     for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
     if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
@@ -166,7 +166,7 @@
     S.ellipse(fx, fy + 24, 22, 22, P.ln); S.ellipse(fx, fy + 24, 20.8, 20.8, P.b); S.ellipse(fx + 8, fy + 30, 10, 12, P.dk);
     for (let k = 0; k < 4; k++) finger(S, fx - 15 + k * 10, fy + 12, fx - 15 + k * 10, fy + 1 - (k === 1 || k === 2 ? 2 : 0), 5.2, false, P);
     for (let k = 0; k < 4; k++) S.hline(fx - 18 + k * 10, fy + 13, 7, P.dk);
-    finger(S, fx - 20, fy + 30, fx + 4, fy + 20, 6.2, true, P);
+    finger(S, fx - 21, fy + 24, fx + 5, fy + 15, 6.2, true, P);   // 엄지: 접은 손가락 아랫마디 위를 가로지른다 (2026-11-15: 손가락과 떨어져 있던 것을 붙였다)
     if (burst) { // 흔들 때 튀는 선
       const c = '#fcd58e';
       S.line(fx - 22, fy - 14, fx - 28, fy - 24, c); S.line(fx, fy - 18, fx, fy - 30, c); S.line(fx + 22, fy - 14, fx + 28, fy - 24, c);
@@ -293,7 +293,7 @@
     cuff(S, bx + 2, by + 34, 21, wear);
     S.ellipse(bx, by + 10, 19, 21, P.ln); S.ellipse(bx, by + 10, 17.8, 19.8, P.b); S.ellipse(bx + 7, by + 16, 8, 11, P.dk);
     for (let k = 1; k < 4; k++) finger(S, bx - 12 + k * 9, by + 2, bx - 14 + k * 9, by - 7, 4.6, false, P);       // 접은 세 손가락
-    finger(S, bx - 16, by + 12, bx - 24, by + 22, 5.4, true, P);                                                  // 엄지
+    finger(S, bx - 14, by + 8, bx - 26, by - 4, 5.2, true, P);                                                    // 엄지: 집게손가락 옆에 붙여 세웠다 (2026-11-15: 전에는 아래로 늘어져 다섯째 손가락처럼 보였다)
     const hov = got ? -6 : Math.round(Math.sin(t * 2.2) * 2);
     finger(S, bx - 12, by - 2, bx - 34 + fl, by - 40 + hov + fl, 5.6, true, P);                                   // 집게손가락
     // 월급이 들어온 순간: 반짝
@@ -441,9 +441,10 @@
       for (let i = 0; i < 5; i++) S.rect(px0 + 12, py0 + Math.round(ph * (0.12 + i * 0.045)), Math.round((pw - 24) * (0.4 + (i % 3) * 0.2)), Math.max(2, Math.round(2 * k)), i === 2 ? '#62a2ff' : '#393268');
     }
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    if (k === 1) { // 폰 가장자리를 감싼 손가락
-      for (let i = 0; i < 4; i++) { const fy = py0 + 70 + i * 20; finger(S, px0 + pw + 8, fy + 2, px0 + pw - 4, fy, 5 - (i === 3 ? 0.8 : 0), true, P); }
-      finger(S, px0 - 7, py0 + 128, px0 + 5, py0 + 108, 6, true, P);
+    if (k === 1) { // 오른손 한 손 쥐기: 손바닥은 폰 뒤(오른쪽 아래), 네 손가락 끝은 폰 왼쪽 테두리로 넘어오고, 엄지는 오른쪽 테두리를 따라 위로
+      // (2026-11-15 고침: 전에는 손가락이 오른쪽, 엄지가 왼쪽에 있어 오른팔에 왼손이 붙은 모양이었다)
+      for (let i = 0; i < 4; i++) { const fy = py0 + 66 + i * 21; finger(S, px0 - 9 + (i === 3 ? 2 : 0), fy + 2, px0 + 4, fy, 5 - (i === 3 ? 0.8 : 0), true, P); }
+      finger(S, px0 + pw + 9, py0 + 126, px0 + pw + 1, py0 + 76, 6.2, true, P);
     }
     if (dark) { // 퍽
       const u = (cyc - 8.35) / 0.65;
@@ -557,7 +558,7 @@
     capsule(S, hx + 14, hy - 16, hx + 6, hy + 2, 5.4, '#7a3c18'); capsule(S, hx + 14, hy - 16, hx + 6, hy + 2, 4.2, '#f4ecd8');
     S.ellipse(hx - 2, hy + 8, 19, 20, P.ln); S.ellipse(hx - 2, hy + 8, 17.8, 18.8, P.b); S.ellipse(hx - 9, hy + 14, 8, 11, P.dk);
     for (let k = 0; k < 4; k++) finger(S, hx - 14 + k * 8, hy + 12 - k * 2, hx - 4 + k * 7, hy - 6 - k * 2, 4.6, k > 0, P);
-    finger(S, hx - 16, hy + 20, hx + 4, hy + 16, 5.4, true, P);
+    finger(S, hx - 15, hy + 3, hx + 7, hy - 8, 5.4, true, P);   // 엄지: 주먹 위를 가로질러 뼈를 누른다 (2026-11-15: 전에는 주먹 아래에 있어 뼈 반대쪽이었다)
     // 오른손: 맥주 캔을 들었다 (건배하듯 까딱)
     const ch = Math.round(Math.sin(t * 1.3) * 2 + (bite ? -bite * 6 : 0)), bx = 146, by = 318 + ch;
     sleeve(S, 214, 452, bx + 22, by + 78, 23);

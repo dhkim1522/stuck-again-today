@@ -24,10 +24,19 @@
   const NAVY = '#2b3560', NAVY_HI = '#3f4d7c', NAVY_DK = '#1f2748';
   const OR = '#ee8430', OR_HI = '#fbb058', OR_DK = '#c4601e', OR_LN = '#93431c';
   const SKIN = '#f4c49c', SKIN_HI = '#fbdcc0', SKIN_DK = '#dfa27e', SKIN_LN = '#b9785c';
+  const P = { b: SKIN, hi: SKIN_HI, dk: SKIN_DK, ln: SKIN_LN, nail: '#fbe6d2' };
 
   function capsule(S, x0, y0, x1, y1, r, c) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
     for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
+  }
+  // 손가락 한 마디: 윤곽 → 살 → 빛 받는 줄(늘 위쪽) → 마디 주름 둘 → (끝이면) 손톱. (x1,y1)이 손끝. scene-special.js와 같은 방식
+  function finger(S, x0, y0, x1, y1, r, nail, P) {
+    capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up;
+    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
+    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
+    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
   }
 
   // ───────── 폰 화면: 증권 앱 (글자가 읽히는 크기) ─────────
@@ -173,13 +182,16 @@
       for (let k = 1; k < 5; k++) { const cx = 30 - k * 9, cy = 359 + k * 17; S.line(X(cx - 22), cy - 10, X(cx + 24), cy + 12, '#d9722a'); }
       capsule(S, X(46), 346, X(22), 388, 4, OR_HI);
       capsule(S, X(33), 344, X(29), 352, 22, OR_LN); capsule(S, X(33), 343, X(29), 351, 20.5, OR_DK); // 소매 끝단
-      // 손바닥과 손등 (폰 옆을 감싼다)
-      S.ellipse(X(44), 298, 22, 43, SKIN_LN);
-      S.ellipse(X(44), 297, 20.8, 41.8, SKIN);
-      S.ellipse(X(34), 310, 9, 26, SKIN_DK);
-      S.ellipse(X(30), 318, 4, 16, '#cf9272');
-      for (let i = 0; i < 3; i++) S.line(X(27), 268 + i * 13, X(36), 264 + i * 13, SKIN_DK); // 손가락 마디
-      S.vline(X(49), 262, 22, SKIN_HI);
+      // 손: 아래는 손바닥 날(새끼손가락 쪽), 위는 폰 옆을 감아 쥔 네 손가락. 검지가 위, 바깥쪽이 불룩한 마디이고 손끝은 폰 뒤로 숨는다
+      // (2026-11-15: 전에는 손가락 없는 둥근 덩어리에 금 세 줄뿐이었다)
+      S.ellipse(X(40), 319, 19, 27, SKIN_LN);
+      S.ellipse(X(40), 318, 17.8, 25.8, SKIN);
+      S.ellipse(X(31), 326, 8, 17, SKIN_DK);
+      S.ellipse(X(28), 332, 3.5, 11, '#cf9272');
+      for (let i = 0; i < 4; i++) {
+        const fy = 263 + i * 13, r = [6, 6, 5.6, 5][i];
+        finger(S, X(27 + (i === 3 ? 4 : 0)), fy + 1, X(58), fy - 2, r, false, P);
+      }
     }
     // 폰
     S.mul(px0 + 3, py0 + ph, pw - 4, 4, 0.75);

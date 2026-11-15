@@ -34,7 +34,7 @@
   }
   function finger(S, x0, y0, x1, y1, r, nail, P) {
     capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up; // 빛 받는 줄은 늘 위쪽
     capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
     for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
     if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
@@ -530,7 +530,7 @@
   function handOnWheel(S, deg, P, wear, side, t) {
     const a = deg * Math.PI / 180, br = Math.sin(t * 1.1) * 0.6;
     const ox = Math.cos(a), oy = -Math.sin(a);                 // 고리 바깥쪽 방향
-    const tx = -side * -Math.sin(a), ty = -side * -Math.cos(a); // 고리를 따라 12시 쪽으로 가는 방향
+    const tx = -side * -Math.sin(a), ty = -side * -Math.cos(a); // 고리를 따라 6시 쪽으로 가는 방향 (새끼손가락 쪽. 12시 쪽은 -tx, -ty)
     const px0 = WC[0] + ox * (WR - 7), py0 = WC[1] + oy * (WR - 7) + br;   // 손바닥이 닿는 고리 위의 점
     // 소매: 화면 밖 아래에서 손목으로. 손목은 손바닥 아래
     const wx = px0 - ox * 6 + side * 3, wy = py0 + 22;
@@ -546,8 +546,8 @@
       finger(S, bx - ox * 2, by - oy * 2, bx + ox * 12, by + oy * 12 - 1, 4.3 - (k === 3 ? 0.5 : 0), false, P);
       S.px(Math.round(bx + ox * 6 - tx * 1), Math.round(by + oy * 6 - ty * 1), P.hi);
     }
-    // 엄지: 고리 안쪽을 따라 위로
-    finger(S, cx - ox * 8 - tx * 6, cy - oy * 8 - ty * 6, cx - ox * 13 + tx * 10, cy - oy * 13 + ty * 10, 4.8, true, P);
+    // 엄지: 검지 옆 밑동에서 고리 안쪽을 따라 12시 쪽으로 (2026-11-15: 전에는 6시 쪽으로 늘어져 있었다)
+    finger(S, cx - ox * 7 - tx * 3, cy - oy * 7 - ty * 3, cx - ox * 12 - tx * 17, cy - oy * 12 - ty * 17, 4.8, true, P);
   }
   // 물린 날의 오른손: 핸들을 놓고 폰을 콕콕 누른다
   function handPoke(S, t, P, wear) {
@@ -556,7 +556,7 @@
     cuff(S, hx + 18, hy + 34, 15, wear, -0.42, -0.9);
     S.ellipse(hx + 4, hy + 12, 14, 17, P.ln); S.ellipse(hx + 4, hy + 12, 12.8, 15.8, P.b); S.ellipse(hx + 10, hy + 18, 7, 11, P.dk);
     for (let k = 1; k < 4; k++) finger(S, hx - 6 + k * 8, hy + 2, hx - 10 + k * 8, hy - 7, 4.4, false, P);
-    finger(S, hx - 10, hy + 14, hx - 20, hy + 20, 5, true, P);
+    finger(S, hx - 8, hy + 10, hx - 20, hy - 2, 5, true, P);   // 엄지: 집게손가락 옆에 붙여 세웠다 (2026-11-15: 전에는 아래로 늘어져 있었다)
     finger(S, hx - 6, hy - 2, hx - 24 + Math.round(tap * 2), hy - 34 - Math.round(tap * 3), 5, true, P);
   }
 

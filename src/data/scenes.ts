@@ -55,6 +55,12 @@ export const SCENES: SceneRule[] = [
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
+  // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
+  // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
+  { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },
+  { scene: 'homeNightWinter', place: 'home', season: ['winter'], focus: -456 },
+  { scene: 'wakeMorningSnow', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['snow'], focus: -536 },
+  { scene: 'wakeMorningWinter', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['winter'], focus: -536 },
   // 출근길
   { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
   { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
@@ -69,6 +75,10 @@ export const SCENES: SceneRule[] = [
   { scene: 'dayOfficeSnow', place: 'office', weather: ['snow'], focus: -556 },
   { scene: 'morningOfficeSnow', place: 'office', minutes: [[h(8), h(11)]], weather: ['snow'], focus: -556 },
   { scene: 'duskOfficeSnow', place: 'office', minutes: [[h(16, 30), h(18)]], weather: ['snow'], focus: -556 },
+  // 겨울의 회사 (2026-11-15): 의자에 건 흰 롱패딩과 초록 목도리, 유리 아랫단의 김 서림(눈 오는 날도 같다). 눈 줄이 위에 있어 눈 오는 날은 눈 판이 이긴다
+  { scene: 'dayOfficeWinter', place: 'office', season: ['winter'], focus: -556 },
+  { scene: 'morningOfficeWinter', place: 'office', minutes: [[h(8), h(11)]], season: ['winter'], focus: -556 },
+  { scene: 'duskOfficeWinter', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['winter'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
   { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
   { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
@@ -81,4 +91,12 @@ export const SCENES: SceneRule[] = [
   { scene: 'nightWinterBad', place: 'commuteHome', label: '퇴근길', season: ['winter'], account: ['stuck'], focus: -452 },
   { scene: 'nightRainWinter', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], focus: -452 },
   { scene: 'nightRainWinterBad', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  // 연말 (2026-11-15, special yearEnd = 12월 20일~31일): 편의점에 꼬마전구·리스·작은 트리, 눈사람에 산타 모자. 눈 줄을 위에 둬서 같은 점수면 눈이 이긴다.
+  // 차를 산 사람은 게임이 이름 뒤에 Car를 붙이는데, 그 이름도 그려 두었다(차 안 컷 그대로)
+  { scene: 'nightSnowXmas', place: 'commuteHome', label: '퇴근길', weather: ['snow'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightSnowBadXmas', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightWinterXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightWinterBadXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightRainWinterXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], special: ['yearEnd'], focus: -452 },
+  { scene: 'nightRainWinterBadXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
 ];

@@ -274,6 +274,18 @@
     B.rect(58, 356, 80, 66, '#2a2c46'); B.poly([[58, 358], [62, 346], [134, 346], [138, 358]], '#34365a'); B.hline(63, 346, 70, '#6a6c94'); B.hline(62, 347, 72, '#484a72');
     for (let y = 352; y < H; y += 2) for (let x = 61; x < 136; x += 2) if (((x + y) >> 1) & 1) B.px(x, y, '#33355a');
     B.vline(58, 358, 64, '#44466a'); B.vline(137, 358, 64, '#1c1e34');
+    if (M.winter) { // 겨울 (2026-11-15): 등받이에 걸어 둔 흰 롱패딩(접힌 모자가 등받이 위로 넘어와 있다)과 왼쪽 팔걸이에 늘어뜨린 초록 목도리. 안은 난방이라 주인공은 후드 차림 그대로
+      const P = '#eeeef4', PS = '#cfd0dc', PD = '#b4b6c6', PH = '#fbfbfe';
+      B.poly([[56, 362], [60, 350], [136, 350], [140, 362], [140, H], [56, H]], P);
+      B.vline(56, 362, H - 362, PD); B.vline(57, 360, H - 360, PS); B.vline(139, 362, H - 362, PS); B.vline(140, 362, H - 362, PD);
+      for (let y = 368; y < H; y += 9) { B.hline(58, y, 81, PS); B.hline(58, y + 1, 81, PH); }                                   // 누빔 솔기
+      for (let y = 362; y < H; y += 9) for (let x = 60; x < 137; x += 2) if (hash2(x, y) < 0.1) B.px(x, y + 4, PH);
+      B.ellipse(98, 353, 38, 7, PD); B.ellipse(98, 351, 36, 6, P); B.ellipse(98, 349, 30, 3, PH);                                  // 접힌 모자
+      B.vline(98, 360, H - 360, PD); for (let y = 362; y < H; y += 4) B.px(99, y, '#8e90a4');                                       // 지퍼
+      B.rect(45, 338, 10, 50, '#2f7a5c'); B.vline(45, 338, 50, '#58a880'); B.vline(54, 338, 50, '#1f5a44'); B.hline(45, 338, 10, '#58a880');
+      for (let y = 343, k = 0; y < 386; y += 6, k++) B.hline(46, y, 8, k & 1 ? '#3b8e6a' : '#27694f');                           // 목도리 짜임
+      B.rect(44, 388, 12, 2, '#2f7a5c'); for (let x = 44; x < 56; x += 2) B.vline(x, 390, 4, '#58a880');                            // 술
+    }
     // 팔 (자판 쪽으로 뻗었다)
     B.poly([[56, 350], [54, 332], [58, 318], [68, 314], [72, 330], [70, 350]], '#c4601e'); B.line(54, 332, 58, 318, '#93431c'); B.hline(57, 316, 9, '#93431c');
     B.poly([[140, 350], [142, 332], [138, 318], [128, 314], [124, 330], [126, 350]], '#f9a850'); B.line(142, 332, 138, 318, '#fcc878'); B.hline(129, 316, 9, '#d87226');
@@ -336,8 +348,8 @@
     const tap = Math.floor(t * 7) % 4;
     S.rect(60, DY + 45 - (tap === 0 ? 1 : 0), 9, 5, '#e0a078'); S.hline(60, DY + 45 - (tap === 0 ? 1 : 0), 9, '#c88a68'); S.px(61, DY + 44 - (tap === 1 ? 1 : 0), '#e0a078'); S.px(65, DY + 44 - (tap === 3 ? 1 : 0), '#e0a078');
     S.rect(125, DY + 45 - (tap === 2 ? 1 : 0), 9, 5, '#f4c49c'); S.hline(125, DY + 49, 9, '#e0a078'); S.px(127, DY + 44 - (tap === 0 ? 1 : 0), '#f4c49c'); S.px(131, DY + 44 - (tap === 1 ? 1 : 0), '#f4c49c');
-    // 햇빛 속에 떠다니는 먼지
-    for (let i = 0; i < 16; i++) {
+    // 햇빛 속에 떠다니는 먼지 (눈 오는 날은 햇빛이 없어 보이지 않는다)
+    for (let i = 0; i < (M.flat ? 0 : 16); i++) {
       const u = ((t * 0.05 + hash(i * 7)) % 1), x = 96 + hash(i * 3 + 1) * 96 - u * 14 + Math.sin(t * 0.6 + i) * 3, y = PY + 6 + ((hash(i * 5 + 2) * 70 + u * 60) % 70);
       const a = 0.35 + 0.35 * Math.sin(t * 1.4 + i * 2.1);
       if (a < 0.15 || (x >= 51 && x < 147 && y < PY + 62)) continue;
@@ -478,11 +490,25 @@
     }
     S.A = 1;
   }
+  // 겨울 (2026-11-15): 유리 아랫단에 서린 김. 몇 줄기는 물방울이 흘러내려 맑다
+  function winterGlass(S) {
+    const y0 = WY + WH - 24, c = S.col;
+    for (let y = y0; y < WY + WH; y++) {
+      const k = (y - y0) / 24;
+      for (let x = WX; x < WX + WW; x++) {
+        const drip = hash(x * 3 + 1) < 0.08 && y > y0 + 4 + hash(x * 5 + 2) * 16;
+        if (drip) { if (y === Math.floor(y0 + 5 + hash(x * 5 + 2) * 16)) { const j = (y * W + x) * 3; c[j] = Math.min(255, c[j] + 40); c[j + 1] = Math.min(255, c[j + 1] + 40); c[j + 2] = 255; } continue; }
+        const a = Math.min(0.8, k * k * 0.95 + hash2(x, y) * 0.08), j = (y * W + x) * 3;
+        c[j] += (226 - c[j]) * a; c[j + 1] += (231 - c[j + 1]) * a; c[j + 2] += (240 - c[j + 2]) * a;
+      }
+    }
+  }
   function scene(M, snow) {
     return { w: W, h: H, draw(S, t) {
       S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
       back(S, t, M);
       if (snow) snowOutside(S, t);
+      if (M.winter) winterGlass(S);
       K.over(S, getFrame(M));
       across(S, t, M);
       K.over(S, getFront(M));
@@ -490,11 +516,22 @@
       return OPT;
     } };
   }
+  // 겨울 판 (2026-11-15): 같은 시간대 묶음에 겨울 표시(의자의 패딩·목도리, 김 서림)를 더한 복사본. 원래 묶음은 그대로라 원래 장면은 한 칸도 바뀌지 않는다.
+  //   눈 오는 날(FLAT_*)은 해가 없다: 창 모양 햇빛과 블라인드 줄무늬, 먼지, 역광 테두리를 모두 빼고 방 안을 고르게 흐린 푸른빛으로 둔다.
+  const variant = (M, ...extra) => Object.assign({}, M, ...extra);
+  const WINTER = { winter: true };
+  const FLAT_DAY = { flat: true, light: () => [0.84, 0.86, 0.96, 10, 10, 14], hero: null, top: null, wall: null, under: null, sun: null };
+  const FLAT_DUSK = { flat: true, light: () => [0.64, 0.6, 0.82, 0, 2, 12], under: [0.64, 0.6, 0.82], hero: null, sun: null,
+    top(B) { wash(B, (x, y) => y >= PY + 3 || (x >= 51 && x < 145 && y >= PY - 3) ? null : [0.72, 0.68, 0.86]); },
+    wall(B, sy) { wash(B, (x, y) => inGlass(x, y) ? [0.78, 0.76, 0.88] : y === sy ? [0.8, 0.78, 0.9] : [0.72, 0.68, 0.86]); } };
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.dayOffice = scene(DAY);
   root.PXScenes.morningOffice = scene(MORNING);
   root.PXScenes.duskOffice = scene(DUSK);
-  root.PXScenes.dayOfficeSnow = scene(DAY, true);
-  root.PXScenes.morningOfficeSnow = scene(MORNING, true);
-  root.PXScenes.duskOfficeSnow = scene(DUSK, true);
+  root.PXScenes.dayOfficeWinter = scene(variant(DAY, WINTER));
+  root.PXScenes.morningOfficeWinter = scene(variant(MORNING, WINTER));
+  root.PXScenes.duskOfficeWinter = scene(variant(DUSK, WINTER));
+  root.PXScenes.dayOfficeSnow = scene(variant(DAY, WINTER, FLAT_DAY), true);
+  root.PXScenes.morningOfficeSnow = scene(variant(MORNING, WINTER, FLAT_DAY, { outside: null }), true);
+  root.PXScenes.duskOfficeSnow = scene(variant(DUSK, WINTER, FLAT_DUSK), true);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -22,6 +22,7 @@
   const AMB_CLEAR = [0.47, 0.47, 0.72];
   let snow = false;   // 눈 오는 밤
   let winter = false; // 겨울 옷
+  let xmas = false;   // 연말 장식 (2026-11-15): 편의점 벽의 꼬마전구, 문의 리스, 창 안의 작은 트리, 눈사람의 산타 모자
   const AMB_SNOW = [0.5, 0.52, 0.76];
 
   // ───────── 하늘과 먼 빌딩 ─────────
@@ -499,10 +500,45 @@
     for (let yy = y + 1; yy < y + 21; yy++) for (let xx = 0; xx < x + 100; xx++) road[yy * W + xx] = 70;
   }
 
+  // ───────── 연말 장식 (2026-11-15) ─────────
+  // 편의점 2층 벽돌 벽에 늘어뜨린 꼬마전구 세 줄(깜빡임은 flicker에서), 문에 건 리스, 담배 진열장 위 작은 트리, 눈 오는 날은 눈사람에 산타 모자
+  const BULBS = [];
+  const BULB_C = ['#ff5a5a', '#5af0a0', '#ffd040', '#5a9aff'];
+  function xmasDeco(B) {
+    BULBS.length = 0;
+    E(B, () => {
+      for (let x = SX0 + 1; x < SX1 - 1; x++) {
+        const u = (x - SX0 - 1) / (SX1 - SX0 - 2), y = 202 + Math.round(Math.abs(Math.sin(u * Math.PI * 3)) * 6);
+        B.L = 1; B.px(x, y, '#2a2c48'); B.L = 0;
+        if ((x - SX0) % 6 === 3) { BULBS.push([x, y + 1, BULB_C[BULBS.length % 4]]); B.rect(x, y + 1, 2, 2, BULBS[BULBS.length - 1][2]); }
+      }
+      // 문의 리스: 왼쪽 유리 가운데. 초록 고리에 빨간 열매, 아래에 리본
+      const wx = 104, wy = 252;
+      for (let a = 0; a < 24; a++) { const q = a / 24 * Math.PI * 2, px = Math.round(wx + Math.cos(q) * 4.5), py = Math.round(wy + Math.sin(q) * 4.5); B.px(px, py, a % 3 ? '#2f8a5c' : '#1f5a44'); B.px(Math.round(wx + Math.cos(q) * 3.2), Math.round(wy + Math.sin(q) * 3.2), '#3b9a68'); }
+      B.px(wx - 3, wy - 2, '#ff5a5a'); B.px(wx + 3, wy - 1, '#ff5a5a'); B.px(wx, wy - 4, '#ffd040'); B.px(wx - 2, wy + 3, '#ff5a5a');
+      B.rect(wx - 2, wy + 4, 5, 2, '#d83a40'); B.px(wx, wy + 5, '#8f1f30'); B.px(wx - 3, wy + 6, '#d83a40'); B.px(wx + 3, wy + 6, '#d83a40');
+      // 담배 진열장 앞 작은 트리 (계산기 위)
+      const tx = 90, ty = 256;
+      for (let r = 0; r < 11; r++) { const hw = Math.min(4, Math.floor(r / 2.4)); B.hline(tx - hw, ty - r, hw * 2 + 1, r % 3 === 2 ? '#1f5a44' : '#2f8a5c'); }
+      B.px(tx - 1, ty - 2, '#ff5a5a'); B.px(tx + 2, ty - 5, '#ffd040'); B.px(tx - 2, ty - 7, '#5a9aff'); B.px(tx + 1, ty - 9, '#ff5a5a'); B.px(tx, ty - 11, '#ffe070'); B.px(tx, ty - 12, '#fff8d0');
+      B.L = 1; B.rect(tx - 1, ty + 1, 3, 2, '#8a5a40'); B.L = 0;
+    });
+    if (snow) { // 눈사람의 산타 모자
+      const sx = 126, sy = GY - 16;
+      B.poly([[sx - 4, sy], [sx + 4, sy], [sx + 1, sy - 6]], '#d83a40'); B.hline(sx - 4, sy, 9, '#f4f6ff'); B.px(sx + 2, sy - 6, '#f4f6ff'); B.px(sx + 3, sy - 6, '#f4f6ff'); B.px(sx - 1, sy - 3, '#f06060');
+    }
+  }
+  function twinkle(S, t) {
+    const k = Math.floor(t * 2.5);
+    S.L = 0;
+    BULBS.forEach((b, i) => { const on = (i + k) % 3 !== 0; S.rect(b[0], b[1], 2, 2, on ? b[2] : '#4a4868'); if (on && (i + k) % 3 === 1) S.px(b[0], b[1], '#ffffff'); });
+    S.L = 1;
+  }
+
   // ───────── 바탕 ─────────
   const bases = {};
   function getBase() {
-    const key = wet ? 'wet' : snow ? 'snow' : 'clear';
+    const key = (wet ? 'wet' : snow ? 'snow' : 'clear') + (xmas ? 'X' : '');
     if (bases[key]) return bases[key];
     const B = bases[key] = new PX.Surface(W, H);
     if (wet || snow) drawSky(B); else drawSkyClear(B);
@@ -510,6 +546,7 @@
     B.L = 1;
     drawLeft(B); drawRight(B); drawStore(B); if (snow) drawGroundSnow(B); else drawGround(B); drawPole(B); drawTaxi(B);
     if (snow) snowCaps(B);
+    if (xmas) xmasDeco(B);
     return B;
   }
 
@@ -653,6 +690,7 @@
     // 택시 깜빡이
     if (Math.floor(t * 2.4) & 1) { S.rect(TX + 93, TYW - 16, 4, 2, '#ffb030'); S.rect(TX + 78, TYW - 21, 2, 2, '#ffb030'); }
     if (snow) snowNight(S, t); else if (!wet) clearNight(S, t);
+    if (xmas) twinkle(S, t);
     S.L = 1;
   }
 
@@ -774,9 +812,9 @@
     }
   }
 
-  function draw(S, t, mood, weather, cold) {
+  function draw(S, t, mood, weather, cold, deco) {
     const bad = mood === 'bad';
-    snow = weather === 'snow'; wet = !weather; winter = snow || !!cold;
+    snow = weather === 'snow'; wet = !weather; winter = snow || !!cold; xmas = deco === 'xmas';
     const B = getBase();
     S.col.set(B.col); S.lit.set(B.lit); S.L = 1; S.A = 1; S.unclip();
     flicker(S, t, B, bad);
@@ -796,4 +834,15 @@
   root.PXScenes.nightWinterBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', 'clear', true) };
   root.PXScenes.nightRainWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', undefined, true) };
   root.PXScenes.nightRainWinterBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', undefined, true) };
+  // 연말 (2026-11-15, 12월 20일~31일 special yearEnd): 겨울 판 여섯에 장식을 더한 판. 이름 뒤에 Xmas
+  root.PXScenes.nightWinterXmas = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', 'clear', true, 'xmas') };
+  root.PXScenes.nightWinterBadXmas = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', 'clear', true, 'xmas') };
+  root.PXScenes.nightSnowXmas = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', 'snow', false, 'xmas') };
+  root.PXScenes.nightSnowBadXmas = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', 'snow', false, 'xmas') };
+  root.PXScenes.nightRainWinterXmas = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', undefined, true, 'xmas') };
+  root.PXScenes.nightRainWinterBadXmas = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', undefined, true, 'xmas') };
+  // 차를 산 사람은 연말에도 차 안 컷(scene-drive.js의 …Car)을 그대로 본다. 게임이 이름 뒤에 Car를 붙여 찾으므로 여기서 이어 준다
+  for (const n of ['nightWinter', 'nightWinterBad', 'nightSnow', 'nightSnowBad', 'nightRainWinter', 'nightRainWinterBad']) {
+    root.PXScenes[n + 'XmasCar'] = { w: W, h: H, draw: (S, t, o) => root.PXScenes[n + 'Car'].draw(S, t, o) };
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

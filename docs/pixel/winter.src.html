@@ -46,6 +46,13 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     <li>눈이 없는 겨울날은 옷만 바뀝니다(입김이 나옵니다). 회사 안에서는 옷을 그대로 두고 창밖만 바꿨습니다.</li>
     <li>12월에서 2월 사이에 겨울 옷이 나오고, 날씨가 눈인 날에 눈 장면이 나오도록 장면 목록에 이어 두었습니다.</li>
   </ul>
+  <h2 class="t11">둘째 묶음에서 정한 것 (집·회사 안·연말)</h2>
+  <ul class="t9 sub">
+    <li>집 안은 난방이라 옷은 그대로 두고, 겨울은 창밖(지붕·선로의 눈, 유리 귀퉁이의 성에)과 살림으로 보여 줍니다: 밤에는 바닥의 전기난로가 주황으로 달아오르고, 아침에는 이불이 두꺼운 초록 극세사로 바뀌고, 책상에 귤 그릇이 놓입니다. 투룸 판도 같이 그렸습니다.</li>
+    <li>눈 오는 밤과 아침은 별·달·해를 빼고 도시 불빛에 물든 흐린 하늘에 눈이 내립니다. 눈 오는 아침에는 햇빛 줄기 속 먼지도 없습니다.</li>
+    <li>회사 안에서도 주인공은 후드 차림 그대로(난방)이고, 의자 등받이에 걸어 둔 흰 롱패딩과 왼쪽 팔걸이의 초록 목도리, 유리 아랫단의 김 서림으로 겨울을 보여 줍니다. 눈 오는 날은 해가 없으니 책상의 햇빛 줄기·블라인드 줄무늬·먼지·노을 역광을 모두 뺐습니다.</li>
+    <li>연말 장식은 12월 20일~31일(특별한 날 yearEnd) 퇴근길에만 붙습니다: 편의점 2층 벽돌 벽의 꼬마전구 세 줄(세 개 중 하나씩 번갈아 꺼짐), 문의 리스, 창 안 작은 트리, 눈 오는 날 눈사람의 산타 모자. 차 안 출퇴근 컷에는 장식을 넣지 않았습니다(차 안에서는 가게가 안 보입니다).</li>
+  </ul>
 </main>
 <script>
 /*__ENGINE__*/
@@ -61,7 +68,18 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     { id: 'winter', scene: 'nightWinter', name: '눈 없는 겨울 저녁', ck: '18:20', pl: '1월 8일 금 · 퇴근길', desc: '맑은 겨울 저녁. 거리는 그대로이고 주인공의 옷만 겨울 옷이다. 숨을 쉴 때마다 입김이 나온다.' },
     { id: 'subway', scene: 'morningSubwaySnow', name: '눈 오는 출근길', ck: '07:48', pl: '12월 18일 금 · 출근길', desc: '눈 오는 아침 철교 위의 전철. 하늘이 흐리고 지붕에 눈이 얹혔다. 창 안의 주인공은 겨울 옷을 입었다.' },
     { id: 'office', scene: 'dayOfficeSnow', name: '눈 오는 회사', ck: '13:20', pl: '12월 18일 금 · 회사', desc: '회사 창가 자리. 창밖 하늘이 흐리고 건너편 옥상과 난간에 눈이 얹혔다. 눈이 천천히 내린다.' },
-    { id: 'office-dusk', scene: 'duskOfficeSnow', name: '눈 오는 회사 노을', ck: '17:10', pl: '12월 18일 금 · 회사', desc: '노을 질 무렵의 회사 창가. 흐린 보랏빛 하늘에 눈이 내린다.' }
+    { id: 'office-dusk', scene: 'duskOfficeSnow', name: '눈 오는 회사 노을', ck: '17:10', pl: '12월 18일 금 · 회사', desc: '노을 질 무렵의 회사 창가. 흐린 보랏빛 하늘에 눈이 내린다. 해가 없어 책상에 햇빛 줄기가 지지 않는다.' },
+    { id: 'office-winter', scene: 'dayOfficeWinter', name: '겨울의 회사', ck: '13:20', pl: '1월 8일 금 · 회사', desc: '맑은 겨울 한낮의 회사. 의자 등받이에 흰 롱패딩을 걸어 두었고 왼쪽 팔걸이에 초록 목도리가 늘어져 있다. 유리 아랫단에 김이 서렸다.' },
+    { id: 'office-dusk-winter', scene: 'duskOfficeWinter', name: '겨울 회사 노을', ck: '17:10', pl: '1월 8일 금 · 회사', desc: '겨울 노을의 회사. 패딩과 목도리, 김 서린 유리는 그대로이고 역광이 든다.' },
+    { id: 'home-winter', scene: 'homeNightWinter', name: '겨울밤의 집', ck: '21:10', pl: '1월 8일 금 · 집', desc: '겨울밤의 집 책상. 창밖 지붕과 선로에 눈이 얹혔고 유리 귀퉁이에 성에가 꼈다. 바닥에 전기난로가 주황으로 달아올라 고양이 방석까지 비추고, 책상에 귤 그릇이 있다.' },
+    { id: 'home-snow', scene: 'homeNightSnow', name: '눈 오는 밤의 집', ck: '21:10', pl: '12월 18일 금 · 집', desc: '눈 오는 밤. 창밖은 도시 불빛에 물든 흐린 하늘(별도 달도 없다)에 눈이 내린다. 방 안은 겨울밤과 같다.' },
+    { id: 'home-snow-two', scene: 'homeNightSnowTwo', name: '눈 오는 밤, 투룸', ck: '21:10', pl: '12월 18일 금 · 집', desc: '투룸으로 이사한 뒤의 눈 오는 밤. 옆방 창의 지붕에도 눈이 얹혔다.' },
+    { id: 'wake-winter', scene: 'wakeMorningWinter', name: '겨울 아침', ck: '07:00', pl: '1월 8일 금 · 집', desc: '겨울 아침, 이불 속. 아침 해를 받은 지붕의 눈이 분홍빛이고 유리 귀퉁이에 성에가 꼈다. 이불은 두꺼운 초록 극세사, 책상에 귤 그릇.' },
+    { id: 'wake-snow', scene: 'wakeMorningSnow', name: '눈 오는 아침', ck: '07:00', pl: '12월 18일 금 · 집', desc: '눈 오는 아침. 해도 새도 없는 잿빛 하늘에 눈이 내리고 햇빛 줄기 속 먼지도 없다.' },
+    { id: 'wake-snow-two', scene: 'wakeMorningSnowTwo', name: '눈 오는 아침, 투룸', ck: '07:00', pl: '12월 18일 금 · 집', desc: '투룸의 눈 오는 아침.' },
+    { id: 'xmas', scene: 'nightWinterXmas', name: '연말 퇴근길', ck: '18:30', pl: '12월 23일 화 · 퇴근길', desc: '연말(12월 20일~31일)의 맑은 겨울 저녁. 편의점 2층 벽에 꼬마전구 세 줄이 깜빡이고, 문에 리스, 창 안 담배 진열장 앞에 작은 트리가 섰다.' },
+    { id: 'xmas-snow', scene: 'nightSnowXmas', name: '연말, 눈 오는 퇴근길', ck: '18:40', pl: '12월 24일 수 · 퇴근길', desc: '연말의 눈 오는 밤. 같은 장식에 눈사람이 산타 모자를 썼다.' },
+    { id: 'xmas-rain-bad', scene: 'nightRainWinterBadXmas', name: '연말, 비 오는 날 크게 물림', ck: '18:40', pl: '12월 26일 금 · 퇴근길', desc: '연말에 비까지 오고 크게 물린 날. 장식은 반짝이는데 주인공은 폰만 본다.' }
   ];
   var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
   var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');

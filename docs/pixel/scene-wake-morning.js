@@ -34,18 +34,24 @@
   const PAL2 = PAL.concat(['#c3d0c4', '#b6c5b8', '#a2b2a6', '#8a9a90', '#6c7c78']);
 
   // ───────── 창밖 (아침) ─────────
-  function windowView(S, t, gx, gy, gw, gh) {
+  // wx(겨울, 2026-11-15): { winter, snow }. 겨울이면 지붕·물탱크·선로에 눈이 얹히고(아침 해를 받아 분홍빛 흰색) 유리 귀퉁이에 성에가 낀다.
+  //   눈 오는 아침은 해도 새도 없는 잿빛 하늘에 눈이 내린다. 값이 없으면 한 칸도 바뀌지 않는다.
+  function windowView(S, t, gx, gy, gw, gh, wx) {
+    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow);
+    const snowTop = snow ? '#ece5d6' : '#fffbe6', snowSide = snow ? '#d4cbbf' : '#fdf0b8';
     S.clip(gx, gy, gw, gh);
     S.L = 0;
-    S.vgrad(gx, gy, gw, gh, [
+    S.vgrad(gx, gy, gw, gh, snow ? [
+      [0, '#7484b0'], [0.4, '#98a8cc'], [0.75, '#c3c0ea'], [1, '#d4cbbf'],
+    ] : [
       [0, '#3f78e0'], [0.3, '#62a2ff'], [0.55, '#96d6d8'], [0.74, '#fdf0b8'], [0.86, '#fcd58e'], [1, '#f9b27c'],
     ]);
     const horizon = gy + gh - 20;
 
     // 막 떠오른 해 (빌딩 사이에 걸린다)
     const sx = gx + 80, sy = horizon - 10;
-    S.A = 0.22; S.disc(sx, sy, 22, '#fffbe6'); S.A = 0.3; S.disc(sx, sy, 14, '#fffbe6'); S.A = 1;
-    S.disc(sx, sy, 7, '#fffbe6');
+    if (!snow) { S.A = 0.22; S.disc(sx, sy, 22, '#fffbe6'); S.A = 0.3; S.disc(sx, sy, 14, '#fffbe6'); S.A = 1; }
+    if (!snow) S.disc(sx, sy, 7, '#fffbe6');
 
     // 구름 (아래가 해에 물든다. 천천히 흐른다)
     const clouds = [
@@ -53,7 +59,7 @@
       { x: 62, y: 18, s: 0.6, parts: [[0, 0, 4], [6, -2, 5], [13, 0, 4]] },
       { x: 96, y: 40, s: 1.2, parts: [[0, 0, 5], [8, -2, 7], [17, 0, 6], [25, 1, 4]] },
     ];
-    for (const c of clouds) {
+    if (!snow) for (const c of clouds) {
       const span = gw + 70;
       const ox = gx + (((c.x + t * c.s) % span) + span) % span - 35;
       const base = gy + c.y + 5;
@@ -73,7 +79,7 @@
       }
     }
     // 새 두 마리
-    for (let i = 0; i < 2; i++) {
+    if (!snow) for (let i = 0; i < 2; i++) {
       const bx = gx + ((t * (7 + i * 2) + i * 47) % (gw + 30)) - 12, by2 = gy + 14 + i * 9 + Math.round(Math.sin(t * 1.3 + i * 2) * 2);
       const up = Math.sin(t * 9 + i * 3) > 0;
       S.px(bx, by2, '#2a2550'); S.px(bx - 1, by2 + (up ? -1 : 1), '#2a2550'); S.px(bx + 1, by2 + (up ? -1 : 1), '#2a2550'); S.px(bx - 2, by2 + (up ? -1 : 0), '#2a2550'); S.px(bx + 2, by2 + (up ? -1 : 0), '#2a2550');
@@ -105,7 +111,8 @@
       const top = horizon + 4 - bh;
       S.rect(x, top, bw, bh + 30, '#6258a0');
       S.vline(x + bw - 1, top, bh + 30, '#9d97d6');
-      S.hline(x, top, bw, '#f9b27c');
+      S.hline(x, top, bw, winter ? snowSide : '#f9b27c');
+      if (winter) S.hline(x, top - 1, bw, snowTop);   // 옥상에 얹힌 눈
       if (rm() < 0.4) S.vline(x + (bw >> 1), top - 6, 6, '#4b4384');
       else if (rm() < 0.5) S.rect(x + 2, top - 3, 4, 3, '#4b4384');
       for (let wy = top + 2; wy < horizon + 6; wy += 4) for (let wx = x + 2; wx < x + bw - 1; wx += 3) {
@@ -134,6 +141,7 @@
     }
     S.rect(gx, ry, gw, 3, '#4b4384');
     S.hline(gx, ry, gw, '#7d74bd');
+    if (winter) S.hline(gx, ry - 1, gw, snowTop);   // 선로 위의 눈
     for (let x = gx + 9; x < gx + gw; x += 27) S.rect(x, ry + 3, 3, 40, '#4b4384');
 
     // 가까운 지붕들 (해를 등져 어둡고, 윗선만 빛난다)
@@ -149,6 +157,11 @@
     S.rect(gx + 42, by - 15, 5, 4, '#4b4384');
     S.rect(gx + 64, by - 25, 44, 25, '#393268');
     S.hline(gx + 63, by - 26, 46, '#f9b27c');
+    if (winter) { // 지붕과 물탱크, 안테나 받침에 쌓인 눈
+      S.hline(gx, by - 19, 36, snowSide); S.hline(gx, by - 20, 36, snowTop); S.hline(gx + 4, by - 28, 12, snowSide); S.hline(gx + 4, by - 29, 12, snowTop);
+      S.hline(gx + 36, by - 11, 28, snowSide); S.hline(gx + 36, by - 12, 28, snowTop); S.hline(gx + 42, by - 16, 5, snowTop);
+      S.hline(gx + 63, by - 26, 46, snowSide); S.hline(gx + 63, by - 27, 46, snowTop); S.hline(gx + 22, by - 37, 7, snowTop);
+    }
     // 맞은편 집 창문 (하늘이 비친다. 한 집은 벌써 불을 켰다)
     const wins = [[68, 21], [77, 21], [86, 21], [95, 21], [68, 11], [77, 11], [86, 11], [95, 11]];
     wins.forEach((w, i) => {
@@ -157,11 +170,31 @@
       else { S.rect(x, y, 6, 6, '#58a8bd'); S.rect(x, y, 6, 2, '#96d6d8'); }
       S.vline(x + 3, y, 6, '#2a2550');
     });
+    if (winter) wins.forEach((w) => S.hline(gx + w[0], by - w[1] + 6, 6, snowTop));   // 창턱의 눈
     // 전깃줄
     for (let x = gx + 25; x < gx + gw; x++) {
       const u = (x - gx - 25) / (gw - 25);
       S.px(x, by - 37 + Math.round(Math.sin(u * Math.PI) * 5 - u * 6), '#2a2550');
       S.px(x, by - 33 + Math.round(Math.sin(u * Math.PI) * 6 - u * 5), '#2a2550');
+    }
+    if (snow) { // 창밖에 내리는 눈
+      for (let i = 0; i < 70; i++) {
+        const sp = 9 + hash(i * 3 + 2) * 9, span = gh + 8, spx = gw + 10;
+        const y = gy - 4 + ((hash(i * 23 + 7) * span + t * sp) % span);
+        const x = gx - 5 + ((((hash(i * 17 + 3) * spx - t * 2 + Math.sin(t * (0.6 + hash(i * 5 + 1)) + i) * 2) % spx) + spx) % spx);
+        S.px(Math.round(x), Math.round(y), i % 3 ? '#ece5d6' : '#fffbe6');
+      }
+    }
+    if (winter) { // 유리 귀퉁이에 낀 성에
+      for (const [cx, cy] of [[gx, gy], [gx + gw - 1, gy], [gx, gy + gh - 1], [gx + gw - 1, gy + gh - 1]]) {
+        for (let y = -19; y <= 19; y++) for (let x = -25; x <= 25; x++) {
+          const d = Math.hypot(x / 25, y / 19); if (d >= 1) continue;
+          const n = hash2(cx + x, cy + y), a = Math.pow(1 - d, 1.6) * 1.15 - n * 0.3;
+          if (a <= 0.05) continue;
+          S.A = Math.min(0.9, a); S.px(cx + x, cy + y, n < 0.5 ? '#ece5d6' : '#fffbe6');
+        }
+      }
+      S.A = 1;
     }
 
     // 유리에 비친 빛
@@ -171,6 +204,14 @@
     S.A = 1;
     S.L = 1;
     S.unclip();
+  }
+
+  // 겨울 (2026-11-15): 책상 위 귤 그릇 (밤의 집과 같은 자리)
+  function tangerines(S, x, y) {
+    S.ellipse(x + 6, y + 6, 7, 3, '#2f7896'); S.hline(x + 1, y + 4, 11, '#58a8bd');
+    S.disc(x + 3, y + 3, 2.4, '#f28f80'); S.disc(x + 9, y + 3, 2.4, '#f28f80'); S.disc(x + 6, y + 1, 2.4, '#f9b27c');
+    S.px(x + 2, y + 2, '#f9b27c'); S.px(x + 8, y + 2, '#f9b27c'); S.px(x + 6, y - 1, '#4a8d5e'); S.px(x + 5, y, '#fcd58e');
+    S.mul(x, y + 9, 13, 1, 0.8);
   }
 
   // 두 점을 잇는 굵은 막대 (엄지, 손목, 소매)
@@ -195,6 +236,8 @@
     // 벽
     // o.room === 'two'면 이사한 투룸(wakeMorningTwo, 2026-11-14). 바뀌는 것은 scene-home-night.js의 투룸 판과 같다
     const two = !!(o && o.room === 'two');
+    // 겨울(o.winter)·눈 오는 아침(o.snow, 겨울을 포함): 창밖 눈과 성에, 초록 겨울 이불, 책상 위 귤. 가구는 그대로
+    const snow = !!(o && o.snow), winter = snow || !!(o && o.winter);
     S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
     for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
     for (let y = 0; y < 44; y += 2) S.mul(0, y, W, 2, 0.78 + (y / 44) * 0.22);
@@ -211,6 +254,7 @@
       S.vgrad(176, 176, 15, 28, [[0, '#3f78e0'], [0.6, '#62a2ff'], [1, '#96d6d8']]);
       S.rect(178, 181, 6, 3, '#fffbe6'); S.rect(180, 179, 3, 2, '#fffbe6');
       S.rect(177, 197, 5, 7, '#7d74bd'); S.rect(184, 194, 6, 10, '#6258a0');
+      if (winter) { S.hline(177, 196, 5, '#ece5d6'); S.hline(184, 193, 6, '#ece5d6'); }
       S.L = 1;
       S.vline(183, 176, 28, '#ece5d6'); S.hline(176, 189, 15, '#ece5d6');
       S.A = 0.5; S.poly([[170, 208], [184, 208], [179, 238], [169, 238]], '#ece5d6'); S.A = 1;
@@ -237,7 +281,7 @@
     // 창문
     const WX = 40, WY = 54, WW = 114, WH = 118;
     const gx = WX + 4, gy = WY + 4, gw = WW - 8, gh = WH - 8;
-    windowView(S, t, gx, gy, gw, gh);
+    windowView(S, t, gx, gy, gw, gh, { winter, snow });
     const wood = '#8c5b3c', woodHi = '#b07c56', woodDk = '#5c3929';
     S.rect(WX, WY, WW, 4, wood); S.rect(WX, WY + WH - 4, WW, 4, wood);
     S.rect(WX, WY, 4, WH, wood); S.rect(WX + WW - 4, WY, 4, WH, wood);
@@ -480,6 +524,7 @@
     S.box(100, 254, 6, 10, '#e04855'); S.vline(100, 256, 6, '#ff8f8f');
     S.box(118, 254, 6, 10, '#e04855'); S.vline(123, 256, 6, '#b02f45');
     S.mul(100, 264, 24, 2, 0.75);
+    if (winter) tangerines(S, 125, 258);
 
     // 바닥: 러그
     S.rect(58, 326, 112, 96, '#2f7896');
@@ -530,7 +575,7 @@
 
     // 햇빛 속 먼지
     S.L = 0;
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < (snow ? 0 : 18); i++) {   // 눈 오는 아침에는 햇빛 줄기가 없다
       const y = 182 + ((t * 1.3 + hash(i * 7) * 170) % 170);
       const x = 40 + hash(i * 3 + 1) * 112 + Math.sin(t * 0.35 + i * 1.3) * 4;
       const a = 0.3 + 0.25 * Math.sin(t * 1.9 + i * 2.3);
@@ -542,7 +587,7 @@
 
     // ───────── 1인칭: 이불, 고양이, 폰을 든 손 ─────────
     // 이불 (윗선을 따라 줄무늬가 무릎의 굴곡을 드러낸다)
-    const quilt = ['#c3c0ea', '#98a8cc', '#7484b0', '#56628f'];
+    const quilt = winter ? ['#b0d07e', '#79b06a', '#4a8d5e', '#2e6b58'] : ['#c3c0ea', '#98a8cc', '#7484b0', '#56628f'];   // 겨울에는 두꺼운 초록 극세사 이불
     for (let x = 0; x < W; x++) {
       const top = Math.round(quiltTop(x));
       for (let y = top; y < H; y++) {
@@ -660,13 +705,19 @@
     }
 
     // 조명: 방 전체가 밝다. 창 둘레와 이불 위쪽에 아침 햇빛이 따뜻하게 얹힌다.
-    lights.push({ x: 90, y: 300, r: 90, c: [0.22, 0.15, 0.02] });
-    lights.push({ x: 97, y: 130, r: 130, c: [0.2, 0.16, 0.06] });
+    lights.push({ x: 90, y: 300, r: 90, c: snow ? [0.06, 0.08, 0.14] : [0.22, 0.15, 0.02] });
+    lights.push({ x: 97, y: 130, r: 130, c: snow ? [0.08, 0.1, 0.16] : [0.2, 0.16, 0.06] });
 
-    return { ambient: [0.84, 0.82, 0.86], lights, palette: two ? PAL2 : PAL, dither: 5 };
+    return { ambient: snow ? [0.8, 0.81, 0.9] : [0.84, 0.82, 0.86], lights, palette: two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.wakeMorning = { w: W, h: H, draw, palette: PAL };
   root.PXScenes.wakeMorningTwo = { w: W, h: H, draw: (S, t, o) => draw(S, t, Object.assign({ room: 'two' }, o)), palette: PAL2 };
+  // 겨울 (2026-11-15): 이름 뒤에 Winter(겨울, 눈 없음)·Snow(눈 오는 아침). 투룸은 그 뒤에 Two(게임이 집 장면 이름 뒤에 Two를 붙인다)
+  const withOpts = (opts, pal) => ({ w: W, h: H, draw: (S, t, o) => draw(S, t, Object.assign({}, opts, o)), palette: pal });
+  root.PXScenes.wakeMorningWinter = withOpts({ winter: true }, PAL);
+  root.PXScenes.wakeMorningSnow = withOpts({ snow: true }, PAL);
+  root.PXScenes.wakeMorningWinterTwo = withOpts({ winter: true, room: 'two' }, PAL2);
+  root.PXScenes.wakeMorningSnowTwo = withOpts({ snow: true, room: 'two' }, PAL2);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

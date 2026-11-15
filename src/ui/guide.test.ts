@@ -20,13 +20,18 @@ describe('처음 안내', () => {
     G.seeGuide(g, 'first-morning');
     expect(nextGuide(g)?.id).toBe('first-phone');
     G.seeGuide(g, 'first-phone');
+    expect(nextGuide(g)?.id).toBe('first-icons');
+    G.seeGuide(g, 'first-icons');
     checkGuides(g, t, { open: true, anim: false });
     expect(nextGuide(g)).toBeUndefined();
   });
-  it('기상 연출 중에는 아침 안내를 미룬다, 첫날이 아니면 뜨지 않는다', () => {
+  it('기상 연출 중에는 아침 안내를 미룬다, 첫날이 아니면 뜨지 않는다(아이콘 안내는 예전부터 하던 사람에게도 한 번)', () => {
     const h = G.start('둘');
     checkGuides(h, { day: h.clock.game.day, minute: 7 * 60 }, { open: false, anim: true });
     expect(nextGuide(h)).toBeUndefined();
+    checkGuides(h, { day: h.clock.game.day + 1, minute: 7 * 60 + 5 }, { open: false, anim: false });
+    expect(nextGuide(h)?.id).toBe('first-icons');
+    G.seeGuide(h, 'first-icons');
     checkGuides(h, { day: h.clock.game.day + 1, minute: 7 * 60 + 5 }, { open: false, anim: false });
     expect(nextGuide(h)).toBeUndefined();
   });
@@ -51,6 +56,6 @@ describe('처음 안내', () => {
   });
   it('안내 이름표는 모두 GUIDE에 있다', () => {
     const ids = GUIDE.map((x) => x.id);
-    for (const id of ['first-morning', 'first-phone', 'first-rumor', 'first-buy', 'first-official', 'first-limit', 'first-life', 'first-close', 'first-late', 'first-back', 'first-payday', 'first-minus']) expect(ids).toContain(id);
+    for (const id of ['first-morning', 'first-phone', 'first-icons', 'first-rumor', 'first-buy', 'first-official', 'first-limit', 'first-life', 'first-close', 'first-late', 'first-back', 'first-payday', 'first-minus']) expect(ids).toContain(id);
   });
 });

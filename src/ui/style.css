@@ -54,20 +54,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .go:active { box-shadow: none; padding-bottom: 0; }
 .go:disabled { background: var(--line); color: var(--dim); box-shadow: none; }
 
-/* 장면 위 표시. 수첩이 열리면 덮개(z 3) 위에 시계·배속이 남는다 */
+/* 장면 위 표시: 왼쪽 시계, 오른쪽 아이콘 둘 [수첩][설정] (시안 settings.src.html). 수첩·설정이 열리면 덮개(z 3) 위에 시계가 남는다 */
 .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
-.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
-.speed button { width: 48px; height: 44px; color: var(--sub); }
-.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-/* 배속 아래 줄: [수첩][소리] (52×52 둘, 사이 4px = 배속 묶음 너비). 시안 notebook.src.html */
+/* 아이콘 둘: 52×52, 사이 4px, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }
 .hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); display: flex; align-items: center; justify-content: center; }
 .hbtn:active { background: var(--line); }
-.hbtn canvas { width: 24px; height: 24px; image-rendering: pixelated; color: var(--sub); }
-.hbtn canvas.off { color: var(--dim); }
-.hbtn .new { position: absolute; right: 8px; top: 8px; width: 6px; height: 6px; background: var(--up); }
+.hbtn canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+/* 새 일기 점: 빨간 수첩 위에서도 보이게 어두운 테 2px */
+.hbtn .new { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; background: var(--up); box-shadow: 0 0 0 2px var(--bg); }
+/* 테스트로 빠르게 감는 중(예전 "시험 60x" 버튼이 하던 표시). 누르면 설정의 테스트 탭 */
+.ffchip { height: 32px; padding: 0 10px 2px; background: var(--sun); color: #151228; display: flex; align-items: center; }
 .ff { background: var(--hud); height: 44px; padding: 0 12px; display: flex; align-items: center; color: var(--sun); letter-spacing: 2px; }
 .sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
 .sleep:active { box-shadow: none; padding-bottom: 0; }
@@ -302,7 +301,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .back .prog { display: flex; gap: 4px; padding: 0 18px 14px; }
 .back .prog i { flex: 1; height: 4px; background: var(--line); }
 .back .prog i.on { background: var(--sun); }
-.back .skip { position: relative; margin-top: 12px; color: var(--sub); }
 .back .tag.off { background: var(--line); color: var(--ink); }
 .back .sum { position: relative; width: 358px; background: var(--sheet); padding: 18px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
 .back .box { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -347,17 +345,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .reduce-motion .guide { transition: none; }
 .reduce-motion .guide.on .gbar { animation: none; }
 
-/* 시험용 도구 (TEST_TOOLS) */
-.testbtn { height: 40px; padding: 0 12px 2px; background: var(--hud); color: var(--sun); }
-.testbtn.on { background: var(--sun); color: #151228; }
-.modal.test-panel { top: 120px; padding: 18px; gap: 10px; }
-.test-panel .top { display: flex; align-items: center; gap: 10px; }
-.test-panel .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.test-panel .btn { height: 44px; padding: 0 4px 4px; }
-.test-panel .btn[aria-pressed="true"] { background: var(--ink); color: var(--sheet); box-shadow: none; }
-.test-panel .grid.four { grid-template-columns: repeat(4, 1fr); }
-.test-panel > .t9 { word-break: keep-all; }
-.test-panel .wide { grid-column: 1 / -1; }
 .chips-end { margin-left: auto; }
 /* 갈림길 카드 (생활 카드 모양을 빌림) */
 .fork-modal .meta { gap: 6px; }

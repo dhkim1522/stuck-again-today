@@ -57,7 +57,6 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
               ))}
             </span>
           </button>
-          <span className="t9 skip">누르면 건너뛰어요</span>
         </>
       ) : (
         <div className="sum px6" role="dialog" aria-label="그사이 있었던 일">

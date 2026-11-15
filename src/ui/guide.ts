@@ -12,6 +12,8 @@ export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boo
   const a = g.account;
   // 처음 시작한 날, 기상 연출(알람)이 끝난 뒤
   if (!ui.anim && t.day === a.startDay) fireGuide(g, 'first-morning');
+  // 오른쪽 위 아이콘 둘(수첩·설정): 처음 장면을 볼 때. 예전부터 하던 사람도 한 번
+  if (!ui.anim) fireGuide(g, 'first-icons');
   if (ui.open) fireGuide(g, 'first-phone');
   if (t.minute >= 24 * 60) fireGuide(g, 'first-late');
   if (a.ledger.some((e) => e.kind === 'salary' && e.day === t.day)) fireGuide(g, 'first-payday');

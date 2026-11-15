@@ -17,6 +17,8 @@ export const ICON = {
   arrow: ['............', '.....cc.....', '....cc......', '...cc.......', '..cc........', '.cccccccccc.', '.cccccccccc.', '..cc........', '...cc.......', '....cc......', '.....cc.....', '............'],
   /** 닫기 (수첩, 시안 notebook.src.html) */
   x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............'],
+  /** 톱니 (설정 머리줄, 시안 settings.src.html) */
+  gear: ['....cccc....', '.cc.cccc.cc.', '.cccccccccc.', '..cccccccc..', 'ccccc..ccccc', 'cccc....cccc', 'cccc....cccc', 'ccccc..ccccc', '..cccccccc..', '.cccccccccc.', '.cc.cccc.cc.', '....cccc....'],
 };
 
 /** 여러 색 그림 (글자 한 자 = 한 칸, pal에 없는 글자는 비운다) */

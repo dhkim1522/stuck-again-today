@@ -11,11 +11,18 @@
        크기   귀에 들리는 크기(dB). 사람 귀의 높낮이별 감도(A 가중)를 씌운 뒤 0.1초 창으로 잰 가장 큰 값.
               사각파가 삼각파보다 세게 들리는 것, 높은 음이 더 잘 들리는 것이 여기 들어간다. 소리끼리 가운데값 ±2dB 안으로 맞춘다.
        길이   들리는 처음부터 끝까지(초). 알람은 한 바퀴.
-       딸깍   음이 시작하거나 끝날 때 1ms 안에 크게 튀는 곳의 수. 0이어야 한다. -->
+       딸깍   음이 시작하거나 끝날 때 1ms 안에 크게 튀는 곳의 수. 0이어야 한다.
+
+     배경음(src/data/music.ts): 곡마다 한 바퀴(멜로디를 늘 넣은 판과 비·눈·차 판)와 특별 장면의 한 소절을 게임과 같은 사슬(MUSIC_VOLUME)로 만들어 잰다.
+       크기   효과음 가운데값보다 12dB 작게(±3dB). 소리끼리 섞여도 효과음이 또렷하게.
+       최대   0.15 아래.
+       딸깍   0. -->
 <pre id="out">검사 중</pre>
 <script type="module">
 import { SOUNDS } from '../data/sounds.ts';
+import { MUSIC_VOLUME, SONGS, STINGERS } from '../data/music.ts';
 import { schedule } from '../ui/sound.ts';
+import { barSec, barTones, loopBars, stinger } from '../ui/score.ts';
 
 const rate = 44100;
 const ms = (n) => Math.round((n * rate) / 1000);
@@ -54,6 +61,13 @@ function aWeight(f) {
 }
 
 function weighted(d) {
+  // 긴 소리(배경음)는 6초쯤씩 나눠 거른다
+  const CH = 1 << 18;
+  if (d.length > CH) {
+    const out = new Float64Array(d.length);
+    for (let i = 0; i < d.length; i += CH) out.set(weighted(d.subarray(i, i + CH)), i);
+    return out;
+  }
   let n = 1;
   while (n < d.length) n <<= 1;
   const re = new Float64Array(n), im = new Float64Array(n);
@@ -74,13 +88,14 @@ const maxAbs = (d, a, b) => {
   return m;
 };
 
-// 딸깍: 바로 앞 10ms보다 다음 1ms가 갑자기 커지거나, 바로 앞 1ms보다 다음 10ms가 갑자기 작아지는 곳
-function countClicks(d, peak) {
+// 딸깍: 바로 앞 10ms보다 다음 1ms가 갑자기 커지거나, 바로 앞 1ms보다 다음 10ms가 갑자기 작아지는 곳.
+// 배경음은 낮은 베이스(E♭2는 한 번 떠는 데 13ms)가 10ms 창보다 길어 매끈한 물결도 튄 것으로 보이므로 25ms 창으로 본다(span).
+function countClicks(d, peak, span = 10) {
   let clicks = 0;
   const step = ms(1);
   for (let i = step; i < d.length - step; i += step) {
-    const before10 = maxAbs(d, i - ms(10), i), after1 = maxAbs(d, i, i + step);
-    const before1 = maxAbs(d, i - step, i), after10 = maxAbs(d, i, i + ms(10));
+    const before10 = maxAbs(d, i - ms(span), i), after1 = maxAbs(d, i, i + step);
+    const before1 = maxAbs(d, i - step, i), after10 = maxAbs(d, i, i + ms(span));
     if (after1 - before10 > 0.3 * peak || before1 - after10 > 0.3 * peak) clicks++;
   }
   return clicks;
@@ -93,8 +108,34 @@ async function measure(id, def) {
   const lead = 0.05;
   const c = new OfflineAudioContext(1, Math.ceil((len + lead) * rate), rate);
   schedule(c, c.destination, def, lead);
-  const d = (await c.startRendering()).getChannelData(0);
+  return analyse(id, (await c.startRendering()).getChannelData(0), def.period ?? null);
+}
 
+/** 배경음 한 바퀴(또는 한 소절)를 게임과 같은 크기 사슬로 만든다. bars: [곡, 마디, 바퀴, 모습] 목록 */
+async function renderMusic(id, len, put) {
+  const lead = 0.05;
+  const c = new OfflineAudioContext(1, Math.ceil((len + lead + 0.5) * rate), rate);
+  const g = c.createGain();
+  g.gain.value = MUSIC_VOLUME;
+  g.connect(c.destination);
+  put(c, g, lead);
+  return analyse(id, (await c.startRendering()).getChannelData(0), null, 25);
+}
+
+async function measureSong(id, label, ctx) {
+  const s = SONGS[id];
+  const n = loopBars(s);
+  return renderMusic(label, n * barSec(s), (c, g, lead) => {
+    for (let b = 0; b < n; b++) schedule(c, g, { tones: barTones(id, b, 0, ctx) }, lead + b * barSec(s));
+  });
+}
+
+async function measureStinger(id) {
+  const { tones, length } = stinger(id);
+  return renderMusic(`한소절 ${id}`, length, (c, g, lead) => schedule(c, g, { tones }, lead));
+}
+
+function analyse(id, d, period, span = 10) {
   let peak = 0, first = -1, last = -1;
   for (let i = 0; i < d.length; i++) {
     const v = Math.abs(d[i]);
@@ -102,7 +143,7 @@ async function measure(id, def) {
     if (v > 0.001) { if (first < 0) first = i; last = i; }
   }
 
-  const clicks = countClicks(d, peak);
+  const clicks = countClicks(d, peak, span);
 
   // 들리는 크기: A 가중 후 0.1초 창의 가장 큰 평균
   const w = weighted(d);
@@ -113,7 +154,7 @@ async function measure(id, def) {
     for (let j = i; j < i + win; j++) s += w[j] * w[j];
     loud = Math.max(loud, Math.sqrt(s / win));
   }
-  return { id, peak, loudDb: 20 * Math.log10(loud), length: (last - first) / rate, clicks, period: def.period ?? null };
+  return { id, peak, loudDb: 20 * Math.log10(loud), length: (last - first) / rate, clicks, period };
 }
 
 // 검사기 자체 확인: 일부러 갑자기 켜고 끈 음에서 딸깍을 잡아야 한다
@@ -133,6 +174,18 @@ const probe = await selfCheck();
 const results = [];
 for (const [id, def] of Object.entries(SOUNDS)) results.push(await measure(id, def));
 
+// 배경음: 곡마다 한 바퀴(멜로디를 늘 넣은 판), 비·눈·차 판, 그리고 한 소절 넷
+const music = [];
+const base = { day: 3, minute: 15 * 60, melody: 'on' };
+music.push(await measureSong('morning', '곡 morning', { ...base, minute: 7 * 60 + 30 }));
+music.push(await measureSong('morning', '곡 morning 차', { ...base, minute: 7 * 60 + 30, car: true }));
+music.push(await measureSong('office', '곡 office', base));
+music.push(await measureSong('evening', '곡 evening', { ...base, minute: 18 * 60 + 20 }));
+music.push(await measureSong('evening', '곡 evening 비', { ...base, minute: 18 * 60 + 20, rain: true }));
+music.push(await measureSong('evening', '곡 evening 눈', { ...base, minute: 18 * 60 + 20, snow: true }));
+music.push(await measureSong('home', '곡 home', { ...base, minute: 20 * 60 }));
+for (const id of Object.keys(STINGERS)) music.push(await measureStinger(id));
+
 // 판정
 const dbs = results.map((r) => r.loudDb).sort((a, b) => a - b);
 const mid = dbs[Math.floor(dbs.length / 2)];
@@ -148,9 +201,21 @@ for (const r of results) {
   r.bad = bad;
 }
 
-const rows = results.map((r) =>
-  `${r.id.padEnd(9)} 최대 ${r.peak.toFixed(3)}  크기 ${r.loudDb.toFixed(1).padStart(6)}dB  길이 ${r.length.toFixed(2)}초${r.period ? ` (한 바퀴 ${r.period}초)` : ''}  딸깍 ${r.clicks}  ${r.ok ? '좋음' : r.bad.join(', ') + '!'}`,
-);
+const musicTarget = mid - 12;
+for (const r of music) {
+  const bad = [];
+  if (r.peak >= 0.15) bad.push('너무 셈');
+  if (Math.abs(r.loudDb - musicTarget) > 3) bad.push(r.loudDb > musicTarget ? '효과음에 비해 큼' : '너무 작음');
+  if (r.clicks > 0) bad.push('딸깍');
+  r.ok = bad.length === 0;
+  r.bad = bad;
+}
+
+const line = (r) =>
+  `${r.id.padEnd(9)} 최대 ${r.peak.toFixed(3)}  크기 ${r.loudDb.toFixed(1).padStart(6)}dB  길이 ${r.length.toFixed(2)}초${r.period ? ` (한 바퀴 ${r.period}초)` : ''}  딸깍 ${r.clicks}  ${r.ok ? '좋음' : r.bad.join(', ') + '!'}`;
+const rows = results.map(line);
+rows.push('', `배경음 (기준: 효과음 가운데값 - 12dB = ${musicTarget.toFixed(1)}dB ±3, 최대 0.15 아래, 딸깍 0)`, ...music.map(line));
+results.push(...music);
 rows.push('', `검사기 확인: 일부러 딸깍 낸 음에서 딸깍 ${probe} ${probe > 0 ? '(잘 잡음)' : '(못 잡음! 검사기 고장)'}`);
 if (probe === 0) results.push({ id: '검사기', ok: false });
 rows.push(`크기 가운데값 ${mid.toFixed(1)}dB, 가장 큰 것과 작은 것 차이 ${(dbs[dbs.length - 1] - dbs[0]).toFixed(1)}dB`);

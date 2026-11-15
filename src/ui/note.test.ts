@@ -39,6 +39,22 @@ describe('수첩: 칸과 일기 빨간 점', () => {
   });
 });
 
+describe('설정이 수첩 밖으로 (2026-11-15)', () => {
+  it('예전 저장의 마지막 칸이 설정이면 살림으로 연다', () => {
+    const h = G.start('둘');
+    h.note = { tab: 'set' as never, diary: -1 };
+    expect(openingTab(h)).toBe('home');
+  });
+
+  it('설정은 마지막에 본 탭으로 연다 (처음은 게임)', async () => {
+    const { keepSetTab, lastSetTab, SET_TABS } = await import('./settings.ts');
+    expect(lastSetTab()).toBe('game');
+    keepSetTab('sound');
+    expect(lastSetTab()).toBe('sound');
+    expect(SET_TABS.includes('test')).toBe(G.TEST_TOOLS);
+  });
+});
+
 describe('움직임 줄이기', () => {
   it('고른 적이 없으면 기기 설정을 따르고, 고르면 그 값 (이 브라우저에 기억)', () => {
     expect(reducedMotion()).toBe(true); // 기기가 줄이기

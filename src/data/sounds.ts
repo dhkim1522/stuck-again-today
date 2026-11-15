@@ -13,6 +13,8 @@ export interface Tone {
   at: number;
   dur: number;
   vol: number;
+  /** 올리는 시간(초). 없으면 길이의 1/10(4~15ms). 배경음의 음은 더 부드럽게 올린다 */
+  attack?: number;
 }
 
 export interface SoundDef {

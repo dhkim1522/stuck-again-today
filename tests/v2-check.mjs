@@ -123,9 +123,12 @@ try {
     await putSave((s) => { s.account.cash += 10_000_000; });
     await c.goto(`${srv.base}`);
     await snap('11-real-rich', '천만 원 더 얹고 다시 열기', '');
-    // 시험 도구로 다음 날 아침
-    await c.clickText('시험');
+    // 설정의 테스트 탭으로 다음 날 아침
+    await c.eval(`document.querySelector('button[aria-label="설정"]').click()`);
+    await sleep(400);
+    await c.clickExact('테스트');
     await c.clickText('다음 날 아침');
+    await c.eval(`document.querySelector('button[aria-label="설정 닫기"]')?.click()`);
     await sleep(2500);
     await c.eval(`void 0`);
     const t2 = await c.text();
@@ -144,8 +147,6 @@ try {
     await c.goto(`${srv.base}`);
     const a2 = (await save()).account;
     check((a2.forks ?? []).some((f) => f.choice === 'yes'), '새로고침해도 고른 것이 남는다');
-    // 내 정보 탭
-    await c.clickText('시험'); // 패널 닫기 시도
     await c.eval(`void 0`);
   }
 } catch (e) {

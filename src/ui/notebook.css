@@ -7,12 +7,12 @@
 }
 .px-tab { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% 100%, 0 100%); }
 
-/* 덮개는 장면·폰 시트 위, 위쪽 시계·배속 아래(z 4). 누르면 닫힌다 */
+/* 덮개는 장면·폰 시트 위, 위쪽 시계 아래(z 4). 누르면 닫힌다 */
 .nb-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
 .nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
 .nb-cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
 
-/* 칸 딱지 넷과 닫기 */
+/* 칸 딱지 셋과 닫기 */
 .nb-tabs { position: absolute; left: 0; top: 0; right: 0; height: 44px; z-index: 1; }
 .nb-tab { position: absolute; top: 0; width: 64px; height: 44px; display: flex; align-items: flex-end; }
 .nb-tab span { display: flex; width: 100%; height: 36px; align-items: flex-start; justify-content: center; padding-top: 6px; box-sizing: border-box; background: var(--tc2); color: var(--pen-sub); }
@@ -68,24 +68,6 @@
 .nb-entry .today { background: var(--pen); color: var(--paper); padding: 1px 8px 3px; }
 .nb-entry .dline { margin-top: 4px; word-break: keep-all; background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--rule) 26px 28px); }
 .nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--pen-sub); line-height: 28px; }
-
-/* 설정 */
-.nb-set { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0 12px; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) left bottom / 100% 2px no-repeat; }
-.nb-set .col { min-width: 0; }
-.nb-set .t9 { word-break: keep-all; }
-.nb-tg { flex: none; width: 76px; height: 40px; background: var(--paper-2); color: var(--pen-sub); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--rule); text-align: center; }
-.nb-tg[aria-pressed="true"] { background: var(--sun); color: var(--pen); box-shadow: inset 0 -4px 0 var(--sun-deep); }
-.nb-tg:active { box-shadow: none; padding-bottom: 0; }
-.nb-dream { flex: none; height: 52px; margin-top: 24px; background: var(--paper-2); color: var(--pen-sub); text-align: center; padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--rule); }
-.nb-dream:active { box-shadow: none; padding-bottom: 0; }
-.nb-dream-note { text-align: center; margin-top: 8px; color: var(--pen-sub); }
-
-/* 꿈이었다 확인: 폰 모달과 같은 틀로 수첩 위에 */
-.modal.nb-confirm { top: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
-.nb-confirm .txt { line-height: 28px; word-break: keep-all; }
-.nb-confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
-.event-layer.nb-layer .scrim { animation: fade 400ms steps(4) both; }
-.event-layer.nb-layer .modal { animation: rise 400ms steps(5) both; }
 
 /* 움직임: 수첩은 위에서 네 단계로 내려앉고, 칸을 바꾸면 종이가 세 단계로 넘어간다 */
 .nb-shade.in { animation: fade 240ms steps(4) both; }

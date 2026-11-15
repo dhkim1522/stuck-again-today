@@ -22,14 +22,14 @@ const KEY = 'stuck-again-today';
 
 export type Speed = 1 | 2;
 
-/** 시험용 도구(시간 넘기기, 빠르게 감기)를 보인다. 친구에게 공개하기(배포) 전에 false로 끈다 */
+/** 설정의 테스트 탭(시간 넘기기, 빠르게 감기)을 둔다. 친구에게 공개하기(배포) 전에 false로 끄면 탭이 통째로 빠진다 */
 export const TEST_TOOLS = true;
 
 interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  /** 배속 (화면의 1x·2x, 시험용 도구는 더 빠르게도) */
+  /** 배속 (설정의 1배·2배, 테스트 탭은 더 빠르게도) */
   speed: number;
 }
 
@@ -114,13 +114,15 @@ function keepWorld(day: number): void {
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
  * discover(발견 탭, 뒤에 down이면 하락률순), news(뉴스 탭), rumor·official(그 딱지의 소식 모달), art.earnings.miss·art.political-theme.deny(지난 40거래일의 그 사건·그 단계 소식 모달: 단계별 그림. 하이픈 든 사건 id도 그대로), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
- * note-home·note-diary·note-dex·note-set(수첩을 그 칸으로 연다), dream(수첩 설정 칸의 꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
+ * note-home·note-diary·note-dex(수첩을 그 칸으로 연다), set-game·set-sound·set-record·set-test(설정을 그 탭으로 연다. tools는 set-test와 같다),
+ * dream(설정 기록 탭의 꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
  * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
  * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
  * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다),
  * seen(지난 8거래일의 소식을 본 것으로 사건 도감 칸을 연 계좌), dex(수첩의 도감 칸, seen 포함. -note-dex와 같다. 뒤에 empty면 0개,
  * macro·industry·company면 그 층만, detail이면 자세히 보기)
- * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still
+ * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
+ * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
 const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
@@ -194,6 +196,8 @@ function buyMovers(g: Game, t: GameTime): void {
 /** 화면 확인용 계좌. hold면 첫날 10시에 오늘 많이 움직인 종목 셋을 100만 원씩 사 둔다 */
 function devGame(): Game {
   const g = start('테스트');
+  // -x60: 위쪽 "테스트 60x" 딱지와 설정의 배속도 그 빠르기로 (시계는 now()가 devSpeed로 따로 흐른다)
+  if (devSpeed) g.clock.speed = devSpeed;
   // -rich: 처음부터 천만 원을 더 가진 계좌 (갈림길 확인용)
   if (devFlags.includes('rich')) g.account.cash += 10_000_000;
   // -moved: 첫날 투룸으로 이사한 계좌 (투룸 장면 확인용)
@@ -221,16 +225,17 @@ function devGame(): Game {
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
-  if (devFlags.includes('moment') || dex || devArt || devFlags.includes('note') || devFlags.includes('dream')) {
-    // 장면(·소식 모달·수첩)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
+  const panel = devFlags.includes('note') || devFlags.includes('set') || devFlags.includes('tools') || devFlags.includes('dream');
+  if (devFlags.includes('moment') || dex || devArt || panel) {
+    // 장면(·소식 모달·수첩·설정)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {
       c.pending = false;
       g.seen.push(`card:${c.key}`);
     }
     g.guide.seen.push(...GUIDE.map((x) => x.id));
-    // 수첩은 결산도 본 것으로 (일기 칸을 20시 뒤에 보려고)
-    if (devFlags.includes('note') || devFlags.includes('dream')) g.seen.push(...g.account.days.map((d) => `settle:${d.day}`));
+    // 수첩·설정은 결산도 본 것으로 (일기 칸을 20시 뒤에 보려고)
+    if (panel) g.seen.push(...g.account.days.map((d) => `settle:${d.day}`));
   }
   return g;
 }

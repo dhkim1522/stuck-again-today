@@ -1,0 +1,291 @@
+// 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
+// 화면 오른쪽 위 톱니 아이콘으로 연다. 탭 넷: 게임(배속·움직임 줄이기·알림) / 소리(배경음·효과음) / 기록(꿈이었다) / 테스트(TEST_TOOLS일 때만).
+// 수첩(밝은 종이)과 달리 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사. 덮개·자리·겹침 규칙은 수첩과 같다.
+// 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
+
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { MONEY } from '../data/money.ts';
+import type { GameTime } from '../engine/clock.ts';
+import { dreamReset } from '../engine/player.ts';
+import { Icon, paintRows } from './art.tsx';
+import { TEST_TOOLS, devFlags, save, setSpeed, world, type Game } from './game.ts';
+import { track } from './metrics.ts';
+import { onMotionChange, reducedMotion, setReducedMotion } from './motion.ts';
+import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
+import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
+import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
+import { isMuted, onMuteChange, setMuted } from './sound.ts';
+import { TestPane } from './TestPanel.tsx';
+import './settings.css';
+
+const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '기록', test: '테스트' };
+
+// ───────── 위쪽 아이콘 (16×16칸을 2배로, 색을 그대로) ─────────
+
+/** 톱니 여덟 개, 가운데 구멍. 빛은 왼쪽 위 */
+const GEAR = ['......lllg......', '..lg..lggh..lg..', '..hgllggggllgh..', '...lggggggggh...', '...lggggggggh...', '..lgggghhggggg..', 'llggggh..hgggglg', 'lggggh....lggggh', 'lggggh....lggggh', 'hhggggh..lgggghh', '..hggggllggggh..', '...lggggggggh...', '...lggggggggh...', '..lghhgggghhgl..', '..hh..lggh..hh..', '......hhhh......'];
+const GEAR_PAL = { l: '#e2def8', g: '#a8a2dc', h: '#6258a0' };
+
+export function SettingsButton({ onOpen }: { onOpen: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => paintRows(ref.current!, GEAR, GEAR_PAL), []);
+  return (
+    <button type="button" className="hbtn px6" aria-label="설정" onClick={onOpen}>
+      <canvas ref={ref} width={16} height={16} />
+    </button>
+  );
+}
+
+/** 테스트로 빠르게 감는 중(10x 이상)이면 아이콘 아래에 딱지. 누르면 설정의 테스트 탭 */
+export function FastChip({ game, onOpen }: { game: Game; onOpen: () => void }) {
+  if (!TEST_TOOLS || game.clock.speed <= 2) return null;
+  return (
+    <button type="button" className="ffchip px6 t9" aria-label={`테스트 빠르게 감기 ${game.clock.speed}배, 누르면 설정`} onClick={onOpen}>
+      테스트 {game.clock.speed}x
+    </button>
+  );
+}
+
+// ───────── 쇠테 (183×308칸을 2배로) ─────────
+
+/** 어두운 겉선, 연보라 쇠테 2칸(위·왼쪽 밝게, 아래·오른쪽 어둡게), 안쪽 어두운 홈, 머리줄, 귀퉁이 나사 넷 */
+function drawFrame(c: HTMLCanvasElement): void {
+  const g = c.getContext('2d')!;
+  const W = 183;
+  const H = 308;
+  const r = (x: number, y: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  };
+  const box = (i: number, col: string) => {
+    r(i + 2, i, W - 2 * i - 4, H - 2 * i, col);
+    r(i + 1, i + 1, W - 2 * i - 2, H - 2 * i - 2, col);
+    r(i, i + 2, W - 2 * i, H - 2 * i - 4, col);
+  };
+  g.clearRect(0, 0, W, H);
+  box(0, '#0d0b1a');
+  box(1, '#a29cd0');
+  r(3, 1, W - 6, 1, '#e2def8'); // 쇠테 위·왼쪽 밝게
+  r(1, 3, 1, H - 6, '#e2def8');
+  r(2, 2, 1, 1, '#e2def8');
+  r(3, H - 2, W - 6, 1, '#7c75b8');
+  r(W - 2, 3, 1, H - 6, '#7c75b8');
+  r(W - 3, H - 3, 1, 1, '#7c75b8');
+  box(3, '#0d0b1a'); // 안쪽 홈
+  box(4, '#151228');
+  r(5, 4, W - 10, 24, '#1e1a38'); // 머리줄
+  r(4, 6, W - 8, 22, '#1e1a38');
+  r(4, 28, W - 8, 1, '#0d0b1a');
+  r(4, 29, W - 8, 1, '#2a2550');
+  for (const [x, y] of [
+    [30, 1],
+    [74, 2],
+    [120, 1],
+    [160, 2],
+  ] as const)
+    r(x, y, 3, 1, '#c2bcf0'); // 쇠테 결
+  const screw = (x: number, y: number) => {
+    r(x, y, 3, 3, '#7c75b8');
+    r(x, y, 2, 1, '#c2bcf0');
+    r(x, y + 1, 1, 1, '#c2bcf0');
+    r(x + 1, y + 1, 1, 1, '#2a2550');
+    r(x + 2, y + 2, 1, 1, '#4a4478');
+  };
+  screw(7, 7);
+  screw(W - 10, 7);
+  screw(7, H - 10);
+  screw(W - 10, H - 10);
+}
+
+// ───────── 설정 창 ─────────
+
+export function Settings({
+  game,
+  t,
+  tab,
+  enter,
+  onTab,
+  onClose,
+  onChange,
+}: {
+  game: Game;
+  t: GameTime;
+  tab: SetTab;
+  /** 위에서 아래로 펼쳐지는 움직임 (화면 확인용 -still이면 없이) */
+  enter: boolean;
+  onTab: (tab: SetTab) => void;
+  onClose: () => void;
+  /** 배속·시간을 바꿨다 (위쪽 딱지와 시계를 다시 그린다) */
+  onChange: () => void;
+}) {
+  const frame = useRef<HTMLCanvasElement>(null);
+  const sc = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => drawFrame(frame.current!), []);
+  // 탭을 바꾸면 맨 위, 본 탭을 기억
+  useLayoutEffect(() => {
+    sc.current!.scrollTop = 0;
+    keepSetTab(tab);
+  }, [tab]);
+  const [, redraw] = useState(0);
+  const changed = () => redraw((n) => n + 1);
+  useEffect(() => onMuteChange(changed), []);
+  useEffect(() => onMotionChange(changed), []);
+  useEffect(() => onBgmChange(changed), []);
+  const touched = () => {
+    changed();
+    onChange();
+  };
+
+  return (
+    <>
+      <div className={`set-shade${enter ? ' in' : ''}`} onClick={onClose} />
+      <div className={`set-win${enter ? ' in' : ''}`} role="dialog" aria-modal="true" aria-label="설정">
+        <canvas className="set-frame" ref={frame} width={183} height={308} aria-hidden="true" />
+        <div className="wtitle">
+          <Icon name="gear" />
+          <span className="t11b">설정</span>
+        </div>
+        <button type="button" className="wclose px6" aria-label="설정 닫기" onClick={onClose}>
+          <Icon name="x" />
+        </button>
+        <div className={`stabs${SET_TABS.length === 3 ? ' three' : ''}`} role="tablist" aria-label="설정 탭">
+          {SET_TABS.map((k) => (
+            <button key={k} type="button" className={`stab px6 t9${k === 'test' ? ' test' : ''}`} role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>
+              {TAB_NAME[k]}
+            </button>
+          ))}
+        </div>
+        <div className="set-sc" ref={sc}>
+          {tab === 'game' && <GamePane game={game} onChange={touched} />}
+          {tab === 'sound' && <SoundPane />}
+          {tab === 'record' && <RecordPane game={game} t={t} />}
+          {tab === 'test' && TEST_TOOLS && <TestPane game={game} t={t} onChange={touched} />}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** 한 줄: 왼쪽 이름, 오른쪽 고르기 */
+function Row({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="srow">
+      <span className="t11">{name}</span>
+      {children}
+    </div>
+  );
+}
+
+/** 둘 중 하나 고르기. value가 null이면 둘 다 안 고른 모양 */
+function Seg({ label, names, value, onPick }: { label: string; names: [string, string]; value: 0 | 1 | null; onPick: (v: 0 | 1) => void }) {
+  return (
+    <span className="seg px6" role="group" aria-label={label}>
+      {names.map((n, i) => (
+        <button key={n} type="button" className="px6 t9" aria-pressed={value === i} onClick={() => onPick(i as 0 | 1)}>
+          {n}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+const OFF_ON: [string, string] = ['끔', '켬'];
+
+function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
+  const speed = game.clock.speed;
+  const notifyOn = !!notifyState(game).on;
+  return (
+    <section className="set-pane" role="tabpanel" aria-label="게임">
+      <Row name="배속">
+        <Seg
+          label="배속"
+          names={['1배', '2배']}
+          value={speed === 1 ? 0 : speed === 2 ? 1 : null}
+          onPick={(v) => {
+            setSpeed(game, v + 1);
+            onChange();
+          }}
+        />
+      </Row>
+      <Row name="움직임 줄이기">
+        <Seg label="움직임 줄이기" names={OFF_ON} value={reducedMotion() ? 1 : 0} onPick={(v) => setReducedMotion(v === 1)} />
+      </Row>
+      {canNotify() && (
+        <Row name="알림">
+          <Seg
+            label="알림"
+            names={OFF_ON}
+            value={notifyOn ? 1 : 0}
+            onPick={(v) => {
+              if (v === 0) {
+                declineNotify(game);
+                onChange();
+              } else if (!notifyOn) void askNotify(game).then(onChange);
+            }}
+          />
+        </Row>
+      )}
+    </section>
+  );
+}
+
+function SoundPane() {
+  return (
+    <section className="set-pane" role="tabpanel" aria-label="소리">
+      <Row name="배경음">
+        <Seg label="배경음" names={OFF_ON} value={isBgmOn() ? 1 : 0} onPick={(v) => setBgmOn(v === 1)} />
+      </Row>
+      <Row name="효과음">
+        <Seg label="효과음" names={OFF_ON} value={isMuted() ? 0 : 1} onPick={(v) => setMuted(v === 0)} />
+      </Row>
+    </section>
+  );
+}
+
+function RecordPane({ game, t }: { game: Game; t: GameTime }) {
+  const [asking, setAsking] = useState(() => devFlags.includes('dream'));
+  const stage = document.getElementById('stage');
+  const wake = () => {
+    dreamReset(game.account, world, t);
+    track('reset');
+    save(game);
+    setAsking(false);
+  };
+  return (
+    <section className="set-pane" role="tabpanel" aria-label="기록">
+      <div className="rec">
+        <span className="t11">처음부터 다시</span>
+        <button type="button" className="btn px6 t11" onClick={() => setAsking(true)}>
+          꿈이었다
+        </button>
+      </div>
+      {asking && stage && createPortal(<DreamConfirm onNo={() => setAsking(false)} onYes={wake} />, stage)}
+    </section>
+  );
+}
+
+/** 꿈이었다 확인: 폰 모달과 같은 틀로 설정 위에 뜬다. 되돌릴 수 없는 일이라 무엇이 돌아가는지 적어 둔다 */
+function DreamConfirm({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {
+  const no = useRef<HTMLButtonElement>(null);
+  useEffect(() => no.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className={`event-layer set-layer${devFlags.includes('still') ? ' still' : ''}`}>
+      <div className="scrim" onClick={onNo} />
+      <div className="modal set-confirm px10" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
+        <span className="t14 title" id="dream-ttl">
+          전부 꿈이었다면
+        </span>
+        <span className="t9 sub txt">내 주식과 현금이 처음 {MONEY.startCash / 10_000}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.</span>
+        <div className="btns">
+          <button type="button" className="btn px6 t11" ref={no} onClick={onNo}>
+            그만두기
+          </button>
+          <button type="button" className="btn main px6 t11b" onClick={onYes}>
+            꿈에서 깨기
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

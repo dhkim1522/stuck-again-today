@@ -1,5 +1,5 @@
 // 게임 화면. 처음 시작(이름) → 시계가 흐르며 시간표대로 장면이 바뀌는 하루 → 잠자기.
-// 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), mock.src.html(장면 위 표시), notebook.src.html(수첩)
+// 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
@@ -14,10 +14,9 @@ import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
-import { TestButton } from './TestPanel.tsx';
 import { checkGuides, nextGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
-import { START_NOTE, type GuideLine } from '../data/guide.ts';
+import type { GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
@@ -30,12 +29,16 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { TEST_TOOLS, devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
+import { devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, start, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
-import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
+import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
+import { FastChip, Settings, SettingsButton } from './Settings.tsx';
+import { SET_TABS, lastSetTab, type SetTab } from './settings.ts';
+import { setMusic } from './music.ts';
+import { songAt } from './score.ts';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
@@ -132,30 +135,6 @@ function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: st
   return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
 }
 
-// ───────────────────────── 소리 끄고 켜기 ─────────────────────────
-
-const SPEAKER = ['............', '....c.......', '...cc.......', '..ccc.......', 'cccccc......', 'cccccc......', 'cccccc......', 'cccccc......', '..ccc.......', '...cc.......', '....c.......', '............'];
-const WAVES = ['............', '............', '.........c..', '.......c..c.', '........c.c.', '........c.c.', '........c.c.', '........c.c.', '.......c..c.', '.........c..', '............', '............'];
-const CROSS = ['............', '............', '............', '............', '.......c...c', '........c.c.', '.........c..', '........c.c.', '.......c...c', '............', '............', '............'];
-
-function SoundToggle() {
-  const [muted, setM] = useState(isMuted);
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => onMuteChange(() => setM(isMuted())), []);
-  useEffect(() => {
-    const g = ref.current!.getContext('2d')!;
-    g.clearRect(0, 0, 12, 12);
-    g.fillStyle = getComputedStyle(ref.current!).color;
-    for (const rows of [SPEAKER, muted ? CROSS : WAVES])
-      rows.forEach((row, y) => [...row].forEach((ch, x) => ch === 'c' && g.fillRect(x, y, 1, 1)));
-  }, [muted]);
-  return (
-    <button type="button" className="hbtn px6" aria-label={muted ? '소리 켜기' : '소리 끄기'} onClick={() => setMuted(!muted)}>
-      <canvas ref={ref} width={12} height={12} className={muted ? 'off' : ''} />
-    </button>
-  );
-}
-
 // ───────────────────────── 처음 시작 ─────────────────────────
 
 function StartView({ onStart }: { onStart: (name: string) => void }) {
@@ -174,7 +153,6 @@ function StartView({ onStart }: { onStart: (name: string) => void }) {
         <form className="panel px-top" onSubmit={submit}>
           <span className="t11">이름이 뭐예요?</span>
           <input className="name" type="text" maxLength={6} placeholder="여섯 글자까지" autoComplete="off" aria-label="이름" value={name} onChange={(e) => setName(e.target.value)} />
-          <span className="t9 sub">{START_NOTE}</span>
           <button type="submit" className="go px6 t11b" disabled={!name.trim()}>
             출근하기
           </button>
@@ -321,21 +299,39 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     };
   }, [game]);
   const [, redraw] = useState(0);
-  // 수첩: 열린 칸 (닫혀 있으면 null). 폰과 동시에 열리지 않는다.
-  // 화면 확인용 -note-home·-note-diary·-note-dex·-note-set, -dex(도감 칸), -dream(설정 칸의 꿈이었다 확인)
+  // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
+  // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
   const [note, setNote] = useState<NoteTab | null>(() =>
-    devFlags.includes('dream') ? 'set' : devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
+    devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
   );
   const [noteIn, setNoteIn] = useState(false);
   const openNote = () => {
     setNoteIn(!devFlags.includes('still'));
     setNote(openingTab(game));
   };
+  // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도), -dream(기록 탭의 꿈이었다 확인)
+  const [settings, setSettings] = useState<SetTab | null>(() =>
+    devFlags.includes('dream')
+      ? 'record'
+      : devFlags.includes('tools') && SET_TABS.includes('test')
+        ? 'test'
+        : devFlags.includes('set')
+          ? (SET_TABS.find((k) => devFlags.includes(k)) ?? lastSetTab())
+          : null,
+  );
+  const [setIn, setSetIn] = useState(false);
+  const openSettings = (tab?: SetTab) => {
+    setSetIn(!devFlags.includes('still'));
+    setSettings(tab ?? lastSetTab());
+  };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => !note && (devFlags.includes('open') || (!devMode && loadOpen())));
+  const [open, setOpenState] = useState(() => !note && !settings && (devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
-    if (v) setNote(null);
+    if (v) {
+      setNote(null);
+      setSettings(null);
+    }
     if (!devMode) saveOpen(v);
   };
   const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('discover') ? 'discover' : 'mine'));
@@ -392,8 +388,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       setFork(f);
       return;
     }
-    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩을 보는 동안은 기다린다)
-    if (!guideLine && !note) {
+    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정을 보는 동안은 기다린다)
+    if (!guideLine && !note && !settings) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -466,9 +462,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     }
   }, [t, anim]);
 
-  // 잠드는 연출이 시작되면 수첩은 닫힌다
+  // 잠드는 연출이 시작되면 수첩·설정은 닫힌다
   useEffect(() => {
-    if (anim) setNote(null);
+    if (anim) {
+      setNote(null);
+      setSettings(null);
+    }
   }, [anim]);
 
   // 연출이 끝나면 걷는다
@@ -522,7 +521,23 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !note && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settings && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+
+  // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
+  const special = !anim && moment && rule?.moment ? moment : undefined;
+  setMusic({
+    song: anim ? null : away ? 'home' : songAt(t.minute),
+    duck: !!(shown || card || settle || fork),
+    ctx: {
+      day: t.day,
+      minute: t.minute,
+      car: sceneName.endsWith('Car'),
+      rain: cond.weather === 'rain',
+      snow: cond.weather === 'snow',
+      bad: sceneName.endsWith('Bad') || moment === 'bigLoss',
+    },
+    stinger: special ? { id: special, key: `${special}:${t.day}` } : undefined,
+  });
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
   const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim, homeScene });
@@ -633,40 +648,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
         </div>
-        {!anim && (
+        {/* 오른쪽 위에는 아이콘 둘만 (배속·소리·테스트는 설정 안). 폰·수첩·설정 중 하나가 열려 있거나 잠드는 연출 중이면 숨는다 */}
+        {!anim && !open && !note && !settings && (
           <div className="hud-right">
-            <div className="speed px6" role="group" aria-label="시간 빠르기">
-              {([1, 2] as Speed[]).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="t11 px6"
-                  aria-pressed={game.clock.speed === s}
-                  onClick={() => {
-                    setSpeed(game, s);
-                    redraw((n) => n + 1);
-                  }}
-                >
-                  {s}x
-                </button>
-              ))}
+            <div className="row2">
+              <NoteButton game={game} onOpen={openNote} />
+              <SettingsButton onOpen={() => openSettings()} />
             </div>
-            {!open && !note && (
-              <div className="row2">
-                <NoteButton game={game} onOpen={openNote} />
-                <SoundToggle />
-              </div>
-            )}
-            {!open && !note && TEST_TOOLS && (
-              <TestButton
-                game={game}
-                onChange={() => {
-                  watched.current = now(game); // 넘긴 사이의 소식은 창으로 쏟아지지 않게(뉴스 탭에는 쌓인다)
-                  prev.current = now(game);
-                  setT(tick(game));
-                }}
-              />
-            )}
+            <FastChip game={game} onOpen={() => openSettings('test')} />
           </div>
         )}
       </div>
@@ -691,6 +680,22 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
       {!anim && note && <Notebook game={game} t={t} tab={note} enter={noteIn} onTab={setNote} onClose={() => setNote(null)} />}
+      {!anim && settings && (
+        <Settings
+          game={game}
+          t={t}
+          tab={settings}
+          enter={setIn}
+          onTab={setSettings}
+          onClose={() => setSettings(null)}
+          onChange={() => {
+            watched.current = now(game); // 테스트로 넘긴 사이의 소식은 창으로 쏟아지지 않게(뉴스 탭에는 쌓인다)
+            prev.current = now(game);
+            setT(tick(game));
+            redraw((n) => n + 1);
+          }}
+        />
+      )}
       {alert && <TopAlert item={alert} />}
       {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}

@@ -69,12 +69,12 @@ function Row({ q, qty, held, onOpen }: { q: Quote; qty?: number; held?: number; 
   );
 }
 
-function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string; text: string; go?: string; onGo?: () => void }) {
+function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string; text?: string; go?: string; onGo?: () => void }) {
   return (
     <div className="empty">
       <Icon name={icon} size={48} className="dimmed" />
       <span className="t11">{title}</span>
-      <span className="t9 sub">{text}</span>
+      {text && <span className="t9 sub">{text}</span>}
       {go && (
         <button type="button" className="go px6 t11b" onClick={onGo}>
           {go}
@@ -124,13 +124,13 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
     body = holds.length ? (
       shown.map((q) => <Row key={q.stock.id} q={q} qty={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
     ) : (
-      <Empty icon="bag" title="아직 가진 종목이 없어요" text="발견에서 골라 첫 주식을 매수해 보세요" go="발견 탭으로 가기" onGo={onDiscover} />
+      <Empty icon="bag" title="보유 종목 없음" go="발견으로" onGo={onDiscover} />
     );
   } else {
     body = a.watch.length ? (
       shown.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
     ) : (
-      <Empty icon="star" title="관심 종목이 없어요" text="종목 화면의 별을 누르면 여기 모여요" go="발견 탭으로 가기" onGo={onDiscover} />
+      <Empty icon="star" title="관심 종목 없음" go="발견으로" onGo={onDiscover} />
     );
   }
 
@@ -232,7 +232,7 @@ export function DiscoverList({ game, t, onOpen }: { game: Game; t: GameTime; onO
         {hit.length ? (
           hit.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
         ) : (
-          <Empty icon="find" title="찾는 종목이 없어요" text="이름을 다시 확인해 주세요" />
+          <Empty icon="find" title="검색 결과 없음" text="이름을 다시 확인해 주세요" />
         )}
       </div>
     </div>

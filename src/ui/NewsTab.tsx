@@ -33,8 +33,7 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
       </div>
       {groups.length === 0 && (
         <div className="empty">
-          <span className="t11">{mine ? '내 종목 소식이 아직 없어요' : '아직 소식이 없어요'}</span>
-          <span className="t9 sub">{mine ? '가진 종목과 그 업종의 소식이 여기 모여요' : '새 소식이 나오면 여기 쌓여요'}</span>
+          <span className="t11">소식 없음</span>
         </div>
       )}
       {groups.map((g) => (

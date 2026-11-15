@@ -131,7 +131,6 @@ export function DexView({ game }: { game: Game }) {
           <span className="t9 ps">{p.total - p.seen}개 남음</span>
         </div>
       </div>
-      {p.seen === 0 && <span className="t9 dex-hint">사건 소식을 보면 칸이 열려요. 결말까지 보면 도장이 찍혀요.</span>}
       <div className="dex-chips" role="group" aria-label="사건 묶음">
         {(['', ...LAYERS] as const).map((L) => (
           <button key={L} type="button" className="t9 px6" aria-pressed={filter === L} onClick={() => setFilter(L)}>
@@ -268,7 +267,6 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
                 </div>
               );
             })}
-            {!all && <span className="t9 dim-t">같은 사건을 다시 보면 새 결말에 도장이 찍혀요</span>}
           </div>
           <button type="button" className="btn px6 t11" ref={close} onClick={onClose}>
             닫기

@@ -1,31 +1,25 @@
 // 수첩 (기획서 7장 "수첩", 사용자 결정 2026-11-15). 시안: docs/pixel/notebook.src.html
-// 생활·게임 기능은 증권 앱 밖, 화면 위쪽 [수첩] 버튼으로 연다. 칸 넷: 살림 / 일기 / 도감 / 설정.
-// 덮개가 장면과 폰을 덮어 폰과 동시에 열리지 않는다. 이벤트 모달·결산·도감 자세히 보기·꿈이었다 확인은 수첩 위에 뜨고, 닫으면 수첩으로 돌아온다.
+// 생활 기능은 증권 앱 밖, 화면 오른쪽 위 [수첩] 아이콘으로 연다. 칸 셋: 살림 / 일기 / 도감. 설정은 따로(Settings.tsx).
+// 덮개가 장면과 폰을 덮어 폰·설정과 동시에 열리지 않는다. 이벤트 모달·결산·도감 자세히 보기는 수첩 위에 뜨고, 닫으면 수첩으로 돌아온다.
 // 돈이 들고 나는 것은 등락 색을 쓰지 않는다(들어오는 돈은 --pen-in에 +, 나가는 돈은 잉크 색에 -). 빨강·파랑은 투자 결과에만.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { dreamReset, livingCosts, portfolio } from '../engine/player.ts';
+import { livingCosts, portfolio } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView } from './DexView.tsx';
 import { dateLabel, plainPct, signedWon, won } from './format.ts';
-import { devFlags, save, world, type Game } from './game.ts';
-import { track } from './metrics.ts';
-import { onMotionChange, reducedMotion, setReducedMotion } from './motion.ts';
+import { world, type Game } from './game.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
-import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
-import { isMuted, onMuteChange, setMuted } from './sound.ts';
 import './notebook.css';
 
 const TAB: Record<NoteTab, { name: string; x: number; tc: string; tc2: string }> = {
   home: { name: '살림', x: 44, tc: '#fcd58e', tc2: '#d8b77e' },
   diary: { name: '일기', x: 112, tc: '#f6aaa2', tc2: '#d39490' },
   dex: { name: '도감', x: 180, tc: '#a8dcae', tc2: '#8fbc98' },
-  set: { name: '설정', x: 248, tc: '#c2bcf0', tc2: '#a29cd0' },
 };
 
 /** 종이 위의 등락 색 (폰의 --up/--down보다 한 단 짙다) */
@@ -33,11 +27,28 @@ const penTone = (n: number) => (n > 0 ? 'pu' : n < 0 ? 'pn' : '');
 /** 돈 한 줄의 색: 들어오는 돈은 --pen-in, 나가는 돈은 잉크 색 */
 const flowTone = (n: number) => (n > 0 ? 'pi' : '');
 
-// ───────── 수첩 버튼 (배속 아래 줄, 소리 버튼 옆) ─────────
+// ───────── 수첩 아이콘 (오른쪽 위, 설정 아이콘 옆) ─────────
 
-/** 스프링 달린 빨간 수첩(이름표, 고무줄, 리본). 12×12칸을 2배로, 색을 그대로 쓴다 */
-const NB = ['............', '.wkkkkkkkkk.', '.kllllllbck.', '.wcccccccbk.', '.kcppppccbk.', '.wcppppccbk.', '.kcccccccbk.', '.wcccccccbk.', '.kcccccccbk.', '.wddddddbdk.', '.kkkkkrkkkk.', '......r.....'];
-const NB_PAL = { k: '#3a1e2a', w: '#e8e6f0', l: '#d8745a', c: '#b4523f', d: '#8a3a36', p: '#f3ead6', b: '#2a2550', r: '#ff6b6b' };
+/** 빨간 가죽, 왼쪽 스프링 넷, 크림색 이름표, 오른쪽 고무줄, 아래로 늘어진 리본. 16×16칸을 2배로, 색을 그대로 (시안 settings.src.html) */
+const NB = [
+  '................',
+  '...kkkkkkkkbkkk.',
+  '...klllllllbllk.',
+  '.wwwwccccccbcck.',
+  '..ssccpppppbcck.',
+  '...kccpqqqpbcck.',
+  '.wwwwcpppppbcck.',
+  '..sscccccccbcck.',
+  '...kcccccccbcck.',
+  '.wwwwccccccbcck.',
+  '..sscccccccbcck.',
+  '...kcccccccbcck.',
+  '.wwwwccccccbcck.',
+  '..ssdddddddbddk.',
+  '...kkkkkrkkbkkk.',
+  '........r.......',
+];
+const NB_PAL = { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' };
 
 export function NoteButton({ game, onOpen }: { game: Game; onOpen: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -45,7 +56,7 @@ export function NoteButton({ game, onOpen }: { game: Game; onOpen: () => void })
   const fresh = hasNewDiary(game);
   return (
     <button type="button" className="hbtn px6" aria-label={fresh ? '수첩 열기, 새 일기 있음' : '수첩 열기'} onClick={onOpen}>
-      <canvas ref={ref} width={12} height={12} />
+      <canvas ref={ref} width={16} height={16} />
       {fresh && <i className="new" />}
     </button>
   );
@@ -181,7 +192,6 @@ export function Notebook({
             {tab === 'home' && <HomePage game={game} t={t} />}
             {tab === 'diary' && <DiaryPage game={game} t={t} />}
             {tab === 'dex' && <DexView game={game} />}
-            {tab === 'set' && <SettingsPage game={game} t={t} />}
           </section>
         </div>
       </div>
@@ -356,7 +366,7 @@ function DiaryPage({ game, t }: { game: Game; t: GameTime }) {
   return (
     <>
       <PageHead title="일기" hl="#f6c4be" side="지난 결산 7일" />
-      {past.length === 0 && <div className="t9 nb-empty">아직 결산이 없어요. 20시에 첫 결산이 나와요</div>}
+      {past.length === 0 && <div className="t9 nb-empty">결산 없음</div>}
       {past.map((d, i) => (
         <div key={d.day} className="nb-entry">
           <div className="dh">
@@ -368,99 +378,5 @@ function DiaryPage({ game, t }: { game: Game; t: GameTime }) {
         </div>
       ))}
     </>
-  );
-}
-
-// ───────── 설정: 알림, 소리(위쪽 버튼과 같은 값), 움직임 줄이기, 꿈이었다 ─────────
-
-function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return (
-    <button type="button" className="nb-tg px6 t9" aria-pressed={on} onClick={onClick}>
-      {on ? '켜짐' : '꺼짐'}
-    </button>
-  );
-}
-
-function SettingsPage({ game, t }: { game: Game; t: GameTime }) {
-  const [, redraw] = useState(0);
-  const changed = () => redraw((n) => n + 1);
-  useEffect(() => onMuteChange(changed), []);
-  useEffect(() => onMotionChange(changed), []);
-  const [asking, setAsking] = useState(() => devFlags.includes('dream'));
-  const stage = document.getElementById('stage');
-  const notifyOn = !!notifyState(game).on;
-
-  const wake = () => {
-    dreamReset(game.account, world, t);
-    track('reset');
-    save(game);
-    setAsking(false);
-  };
-
-  return (
-    <>
-      <PageHead title="설정" hl="#d6d2f6" />
-      {canNotify() && (
-        <div className="nb-set">
-          <span className="col">
-            <span className="t11">알림</span>
-            <span className="t9 ps">켜 둔 채 다른 창을 볼 때만</span>
-          </span>
-          <Toggle
-            on={notifyOn}
-            onClick={() => {
-              if (notifyOn) {
-                declineNotify(game);
-                changed();
-              } else void askNotify(game).then(changed);
-            }}
-          />
-        </div>
-      )}
-      <div className="nb-set">
-        <span className="col">
-          <span className="t11">소리</span>
-          <span className="t9 ps">위쪽 소리 버튼과 같아요</span>
-        </span>
-        <Toggle on={!isMuted()} onClick={() => setMuted(!isMuted())} />
-      </div>
-      <div className="nb-set">
-        <span className="col">
-          <span className="t11">움직임 줄이기</span>
-          <span className="t9 ps">화면 흔들림·번짐 없이 바로 떠요</span>
-        </span>
-        <Toggle on={reducedMotion()} onClick={() => setReducedMotion(!reducedMotion())} />
-      </div>
-      <button type="button" className="nb-dream px6 t11" onClick={() => setAsking(true)}>
-        꿈이었다
-      </button>
-      <span className="t9 nb-dream-note">내 재산만 처음으로 돌아가요</span>
-      {asking && stage && createPortal(<DreamConfirm onNo={() => setAsking(false)} onYes={wake} />, stage)}
-    </>
-  );
-}
-
-/** 꿈이었다 확인: 폰 모달과 같은 틀로 수첩 위에 뜬다 */
-function DreamConfirm({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {
-  const no = useRef<HTMLButtonElement>(null);
-  useEffect(() => no.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className={`event-layer nb-layer${devFlags.includes('still') ? ' still' : ''}`}>
-      <div className="scrim" onClick={onNo} />
-      <div className="modal nb-confirm px10" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
-        <span className="t14 title" id="dream-ttl">
-          전부 꿈이었다면
-        </span>
-        <span className="t9 sub txt">내 주식과 현금이 처음 {MONEY.startCash / 10_000}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.</span>
-        <div className="btns">
-          <button type="button" className="btn px6 t11" ref={no} onClick={onNo}>
-            그만두기
-          </button>
-          <button type="button" className="btn main px6 t11b" onClick={onYes}>
-            꿈에서 깨기
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

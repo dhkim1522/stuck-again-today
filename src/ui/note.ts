@@ -3,8 +3,8 @@
 
 import { save, type Game } from './game.ts';
 
-export type NoteTab = 'home' | 'diary' | 'dex' | 'set';
-export const NOTE_TABS: NoteTab[] = ['home', 'diary', 'dex', 'set'];
+export type NoteTab = 'home' | 'diary' | 'dex';
+export const NOTE_TABS: NoteTab[] = ['home', 'diary', 'dex'];
 
 export interface NoteState {
   /** 마지막에 본 칸 */
@@ -15,6 +15,8 @@ export interface NoteState {
 
 export function noteOf(g: Game): NoteState {
   g.note ??= { tab: 'home', diary: -1 };
+  // 예전 저장의 설정 칸(2026-11-15 설정이 수첩 밖으로 나감)은 살림으로
+  if (!NOTE_TABS.includes(g.note.tab)) g.note.tab = 'home';
   return g.note;
 }
 

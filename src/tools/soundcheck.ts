@@ -66,7 +66,7 @@ try {
   await send('Page.navigate', { url: new URL('src/tools/soundcheck.html', base).href }, sessionId);
   await loaded;
 
-  // 결과가 나올 때까지 (길어야 30초)
+  // 결과가 나올 때까지 (배경음까지 길어야 3분)
   const res = await send<{ result: { value?: { text: string; results: { ok: boolean }[] } } }>(
     'Runtime.evaluate',
     {
@@ -74,7 +74,7 @@ try {
         const t0 = Date.now();
         const t = setInterval(() => {
           if (window.soundcheck) { clearInterval(t); ok(window.soundcheck); }
-          else if (Date.now() - t0 > 30000) { clearInterval(t); no(new Error('30초 안에 끝나지 않음')); }
+          else if (Date.now() - t0 > 180000) { clearInterval(t); no(new Error("3분 안에 끝나지 않음")); }
         }, 100);
       })`,
       awaitPromise: true,

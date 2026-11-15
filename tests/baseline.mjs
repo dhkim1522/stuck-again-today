@@ -51,7 +51,11 @@ export const SCREENS = [
   ['13-fork', '#0805-d1-rich-still', '갈림길 카드: 투룸으로 이사할까?'],
   ['14-tworoom-night', '#2130-d1-moved-still', '투룸 집 (밤)'],
   ['15-back', '#0930-d4-back-still', '돌아왔을 때 요약'],
-  ['16-tools', '#1100-d1-tools-still', '시험 도구 패널'],
+  ['16-set-test', '#1100-d1-set-test-still', '설정: 테스트 탭'],
+  ['17-set-game', '#1100-d1-set-game-still', '설정: 게임 탭'],
+  ['18-set-sound', '#1100-d1-set-sound-still', '설정: 소리 탭'],
+  ['19-dream', '#1100-d1-dream-still', '설정: 기록 탭의 꿈이었다 확인'],
+  ['20-fast', '#1100-d1-x60-still', '테스트로 60x 감는 중 딱지'],
 ];
 
 if (!noShots) {

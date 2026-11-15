@@ -1,12 +1,13 @@
-// 효과음 내기 (Web Audio). 소리 모양은 src/data/sounds.ts.
+// 효과음 내기 (Web Audio). 소리 모양은 src/data/sounds.ts. 배경음(music.ts)도 같은 컨텍스트를 쓴다.
 // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다. 그래서 처음 누를 때 unlock()으로 연다.
-// 끄고 켜기는 이 브라우저에만 기억한다.
+// 끄고 켜기(설정의 효과음)는 이 브라우저에만 기억한다. 배경음은 따로 끄고 켠다.
 
 import { MASTER_VOLUME, SOUNDS, type SoundDef, type SoundId } from '../data/sounds.ts';
 
 const KEY = 'stuck-again-today:sound';
 let ctx: AudioContext | null = null;
-let noise: AudioBuffer | null = null;
+/** 컨텍스트마다 쉬익 소리 한 벌 (검사용 OfflineAudioContext도 소리마다 새로 만들지 않게) */
+const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
 let muted = (() => {
   try {
     return localStorage.getItem(KEY) === 'off';
@@ -36,6 +37,11 @@ export function onMuteChange(f: () => void): () => void {
   return () => listeners.delete(f);
 }
 
+/** 소리를 낼 수 있는 컨텍스트 (아직 화면을 누르지 않았으면 null) */
+export function audio(): AudioContext | null {
+  return ctx && ctx.state === 'running' ? ctx : null;
+}
+
 /** 화면을 처음 누를 때 부른다 */
 export function unlock(): void {
   if (!ctx) {
@@ -61,9 +67,11 @@ export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0:
     const start = t0 + tone.at;
     const end = start + tone.dur;
     const g = c.createGain();
+    // 처음 값이 1이면 음이 칸 사이에서 시작할 때 한 칸이 튄다(배경음에서 잰 것). 0에서 시작한다
+    g.gain.value = 0;
     const peak = tone.vol * MASTER_VOLUME;
     // 딸깍 소리가 나지 않게 짧게(음 길이의 1/10, 4~15ms) 올렸다가, 끝까지 줄인다
-    const attack = Math.min(0.015, Math.max(0.004, tone.dur / 10));
+    const attack = tone.attack ?? Math.min(0.015, Math.max(0.004, tone.dur / 10));
     g.gain.setValueAtTime(0.0001, start);
     g.gain.linearRampToValueAtTime(peak, start + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, end);
@@ -71,8 +79,9 @@ export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0:
     let src: AudioScheduledSourceNode;
     if (tone.wave === 'noise') {
       const s = c.createBufferSource();
-      if (c === ctx) s.buffer = noise ??= noiseBuffer(c);
-      else s.buffer = noiseBuffer(c);
+      let buf = noises.get(c);
+      if (!buf) noises.set(c, (buf = noiseBuffer(c)));
+      s.buffer = buf;
       s.loop = true;
       src = s;
     } else {

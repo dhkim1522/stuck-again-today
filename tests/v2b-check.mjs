@@ -76,7 +76,7 @@ try {
   await open('#1410-dex-empty-still');
   await snap('도감 0개(-dex-empty)');
   t = squash(await c.text());
-  check(/사건 소식을 보면 칸이 열려요/.test(t), '0개: 안내 한 줄');
+  check(!/사건 소식을 보면 칸이 열려요/.test(t), '0개: 설명 줄 없음(설명하는 말은 두지 않는다)');
   check(/108/.test(t), '0개: 108 표기', t.slice(0, 100));
   await open('#1410-empty-note-dex-still');
   await snap('0개 수첩 도감 칸(-empty-note-dex)', squash(await c.text()).slice(0, 200));

@@ -4,7 +4,6 @@
 .dex-prog { padding: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .dex-prog .bign { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
 .dex-prog .bign small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 8px; color: var(--pen-sub); }
-.dex-hint { margin: 4px 0 6px; word-break: keep-all; color: var(--pen-sub); }
 .dex-chips { display: flex; gap: 4px; flex: none; margin: 8px 0 2px; }
 .dex-chips button { height: 40px; padding: 0 6px; background: var(--paper-2); color: var(--pen-sub); white-space: nowrap; }
 .dex-chips button[aria-pressed="true"] { background: var(--pen); color: var(--paper); }

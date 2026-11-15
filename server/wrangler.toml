@@ -19,6 +19,14 @@ RP_ID = "stuck-again-today.dhplay.workers.dev"
 RP_NAME = "오늘도 물렸다"
 # 결과 올리기 빠르기 검사(시간, rules.ts). 테스트 판은 아래 [env.test]에서 "0"
 PACE_HOURS = "6.5"
+# 닫아 둔 동안의 알림(src/push.ts): VAPID 공개 열쇠와 연락처. 비밀 열쇠는 저장소에 두지 않고
+# npx wrangler secret put VAPID_PRIVATE 로 넣는다(만드는 법 scripts/vapid.ts). 판마다 열쇠가 따로다
+VAPID_PUBLIC = "BGassRyXEuYGVMzcReQcuHjAfDLteBbRJpbJcuCE5fTsso-KcLPuNhIivUDb0WUmxyiSNM0pXJdnpK2_MV9oryY"
+VAPID_SUBJECT = "https://stuck-again-today.dhplay.workers.dev"
+
+# 1분마다 때가 된 알림을 보낸다 (무료판: 계정마다 Cron Trigger 5개까지, 여기서 판마다 하나)
+[triggers]
+crons = ["* * * * *"]
 
 # ── 사용자 테스트 판의 서버 (npx wrangler deploy --env test) ──
 # 설정의 테스트 탭(시간 넘기기·빠르게 감기)이 있는 판은 게임 날짜가 현실보다 빨리 가서 빠르기 검사(시계 조작 막기)에 걸린다.
@@ -38,3 +46,8 @@ migrations_dir = "migrations"
 RP_ID = "stuck-again-today-test.dhplay.workers.dev"
 RP_NAME = "오늘도 물렸다"
 PACE_HOURS = "0"
+VAPID_PUBLIC = "BBME19TBAjKy9wqS3ebuDxNH1oFQkrUuSYmNI9Yfa_g6B3i19rCZue1uDaCld3D3eZF1W0E4ZhjelsKuOnNohyM"
+VAPID_SUBJECT = "https://stuck-again-today-test.dhplay.workers.dev"
+
+[env.test.triggers]
+crons = ["* * * * *"]

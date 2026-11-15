@@ -7,7 +7,11 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fillNotice, NOTICES } from '../../src/data/notices.ts';
 import * as net from '../../src/net/index.ts';
+import { checkVapid, fakeBrowser, vapidPair } from './pushKit.ts';
 import { SoftAuthenticator } from './softAuthenticator.ts';
 
 const SERVER_DIR = resolve(import.meta.dirname, '..');
@@ -44,11 +48,46 @@ const at = (ms: number) => {
 const device = () => net.memoryStore();
 const use = (d: net.TokenStore) => net.setTokenStore(d);
 
+/** 이번 시험의 VAPID 열쇠 (서버에 --var로 준다. 저장소의 열쇠와 상관없음) */
+const VAPID = await vapidPair();
+
+/** 가짜 푸시 서비스: 서버가 보낸 것을 모은다. /push/gone은 410(브라우저가 구독을 버림) */
+async function fakePushService() {
+  const inbox: { url: string; auth: string; encoding: string; ttl: string; body: Uint8Array }[] = [];
+  const srv = createServer((req, res) => {
+    const parts: Buffer[] = [];
+    req.on('data', (b: Buffer) => parts.push(b));
+    req.on('end', () => {
+      inbox.push({
+        url: `${base}${req.url}`,
+        auth: String(req.headers.authorization),
+        encoding: String(req.headers['content-encoding']),
+        ttl: String(req.headers.ttl),
+        body: new Uint8Array(Buffer.concat(parts)),
+      });
+      res.statusCode = req.url?.endsWith('/gone') ? 410 : 201;
+      res.end();
+    });
+  });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+  return {
+    base,
+    inbox,
+    /** 서버의 1분마다 일을 그 시각으로 한 번 */
+    run: async (ms: number) =>
+      (await (await fetch(`${BASE}/api/push/run`, { method: 'POST', headers: { 'X-Dev-Now': String(ms) } })).json()) as { users: number; sent: number; gone: number },
+    close: () => srv.close(),
+  };
+}
+const push = await fakePushService();
+
 function startServer(persist: string): ChildProcess {
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
   const m = spawnSync(`npx wrangler d1 migrations apply stuck-again-today --local --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, encoding: 'utf8', env });
   if (m.status !== 0) throw new Error(`migrations 실패\n${m.stdout}\n${m.stderr}`);
-  const child = spawn(`npx wrangler dev --port ${PORT} --ip 127.0.0.1 --persist-to "${persist}"`, {
+  const vars = `--var "VAPID_PUBLIC:${VAPID.publicKey}" --var "VAPID_PRIVATE:${VAPID.privateKey}"`;
+  const child = spawn(`npx wrangler dev --port ${PORT} --ip 127.0.0.1 --persist-to "${persist}" ${vars}`, {
     cwd: SERVER_DIR,
     shell: true,
     env,
@@ -250,11 +289,77 @@ async function main(): Promise<void> {
     at(T0 + 5 * DAY);
     check('오래 한 사람은 남의 링크로 못 받는다', (await code(net.joinByInvite(A.me.code))) === 'too-late');
 
+    console.log('닫아 둔 동안의 알림 (웹 푸시: 가짜 푸시 서비스로 받아 풀어 본다)');
+    use(a2);
+    check('VAPID 공개 열쇠', (await net.pushKey()) === VAPID.publicKey);
+    const pa = await fakeBrowser();
+    const sub = (name: string, b: { p256dh: string; auth: string }) => ({ endpoint: `${push.base}/push/${name}`, keys: { p256dh: b.p256dh, auth: b.auth } });
+    await net.pushSubscribe(sub('a', pa));
+    check('구독 열쇠가 이상하면 거절', (await code(net.pushSubscribe({ ...sub('x', pa), keys: { p256dh: 'abc', auth: pa.auth } }))) === 'bad-request');
+    use(device());
+    check('로그인 없이는 구독 못 함', (await code(net.pushSubscribe(sub('y', pa)))) === 'need-login');
+    use(a2);
+    const p0 = now;
+    const it = (key: string, min: number, kind: net.PushKind, body: string): net.PushItem => ({ key, at: p0 + min * 60_000, kind, body });
+    await net.pushPlan([
+      it('s:1', 1, 'settle', '20:00 결산 도착. 오늘 +12,000원'),
+      it('n:1', 2, 'news', '보유한 별빛엔터 소문: 하나'),
+      it('n:2', 3, 'news', '보유한 별빛엔터 공식 발표: 둘'),
+      it('n:3', 4, 'news', '보유한 별빛엔터 소문: 셋'),
+      it('m:a', 5, 'move', '보유한 별빛엔터 +12.0%. 일하던 손이 멈춥니다.'),
+      it('p:1', 6, 'payday', '월급이 들어왔어요.'),
+      it('s:2', 30, 'settle', '나중 것'),
+    ]);
+    check('때가 안 됐으면 보내지 않는다', (await push.run(p0)).sent === 0 && push.inbox.length === 0);
+    const q1 = await push.run(p0 + 7 * 60_000);
+    const msgs = await Promise.all(push.inbox.map(async (m) => JSON.parse(await pa.open(m.body)) as { title: string; body: string; tag: string }));
+    check(
+      '소문·공식 발표는 둘, 모두 합쳐 넷 (앞말 붙여)',
+      q1.sent === 4 && msgs.map((m) => m.tag).join() === 's:1,n:1,n:2,m:a' && msgs.every((m) => m.body.startsWith(NOTICES.prefix) && m.title === NOTICES.title),
+      { q1, msgs },
+    );
+    check('VAPID 서명과 머리말', (await Promise.all(push.inbox.map((m) => checkVapid(m.auth, m.url, VAPID.publicKey, now)))).every(Boolean) && push.inbox.every((m) => m.encoding === 'aes128gcm' && Number(m.ttl) > 0));
+    push.inbox.length = 0;
+    await net.pushPlan([it('s:1', 1, 'settle', '같은 이름표'), it('s:3', 8, 'settle', '새 줄')]);
+    const q2 = await push.run(p0 + 9 * 60_000);
+    check('계획을 다시 올려도 보낸 것은 다시 안 보낸다, 오늘 넷을 다 써서 새 줄도 넘긴다', q2.sent === 0 && push.inbox.length === 0, q2);
+
+    use(b1);
+    const pb = await fakeBrowser();
+    await net.pushSubscribe(sub('gone', pb));
+    await net.pushPlan([it('s:1', 10, 'settle', '은빈 결산')]);
+    const q3 = await push.run(p0 + 11 * 60_000);
+    await net.pushPlan([it('s:2', 12, 'settle', '은빈 결산 둘')]);
+    const q4 = await push.run(p0 + 13 * 60_000);
+    check('브라우저가 버린 구독(410)은 지우고 다시 보내지 않는다', q3.gone === 1 && q4.users === 0 && push.inbox.filter((m) => m.url.endsWith('/gone')).length === 1, { q3, q4 });
+    push.inbox.length = 0;
+
+    use(a2);
+    // 한국 시각 다음 날 23:30 (오늘은 넷을 다 써서)
+    const night = Date.UTC(2026, 10, 22, 14, 30);
+    at(night);
+    await net.pushPlan([it('s:9', 0, 'settle', '밤 결산'), it('m:b', 0, 'move', '밤 움직임')].map((x, i) => ({ ...x, at: night + (i + 1) * 60_000 })));
+    const q5 = await push.run(night + 3 * 60_000);
+    const q6 = await push.run(Date.UTC(2026, 10, 22, 22, 0));
+    const morning = await Promise.all(push.inbox.map(async (m) => JSON.parse(await pa.open(m.body)) as { body: string }));
+    check(
+      '밤에는 모았다가 아침 7시에 "밤사이 소식 2개" 하나',
+      q5.sent === 0 && q6.sent === 1 && morning[0]?.body === NOTICES.prefix + fillNotice(NOTICES.night, { count: 2 }),
+      { q5, q6, morning },
+    );
+    push.inbox.length = 0;
+    at(T0 + 5 * DAY);
+
     console.log('로그아웃');
     use(a2);
     await net.logout();
     check('토큰을 지운다', !net.loggedIn() && (await code(net.me())) === 'need-login');
+    use(p1);
+    await net.pushPlan([{ key: 's:after', at: now + 60_000, kind: 'settle', body: '로그아웃 뒤' }]);
+    const q7 = await push.run(now + 2 * 60_000);
+    check('로그아웃한 기기에는 알림이 가지 않는다 (구독이 세션과 함께 지워짐)', q7.sent === 0 && push.inbox.length === 0, q7);
   } finally {
+    push.close();
     stopServer(server);
     try {
       rmSync(persist, { recursive: true, force: true });

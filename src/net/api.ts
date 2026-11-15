@@ -9,6 +9,8 @@ import type {
   LotteryState,
   Me,
   Profile,
+  PushItem,
+  PushSubscriptionJson,
   Reward,
   SaveBlob,
   Session,
@@ -170,3 +172,17 @@ export const rewards = async (): Promise<Reward[]> => (await request<{ rewards: 
 
 /** 선물을 계좌에 넣었다. 한 번만 된다 */
 export const claimReward = (id: number): Promise<{ ok: true }> => request('POST', `/api/rewards/${id}/claim`, {});
+
+// ───────────── 닫아 둔 동안의 알림 (V3-5) ─────────────
+
+/** 서버의 VAPID 공개 열쇠 (브라우저 푸시 구독에 넣는다). 서버에 열쇠가 없으면 '' */
+export const pushKey = async (): Promise<string> => (await request<{ key: string }>('GET', '/api/push/key')).key;
+
+/** 이 기기의 푸시 구독을 이 로그인에 붙인다 (로그아웃하면 서버가 함께 지운다) */
+export const pushSubscribe = async (sub: PushSubscriptionJson): Promise<void> => void (await request('PUT', '/api/push/sub', sub));
+
+/** 이 기기의 푸시 구독을 뗀다 (알림 끔) */
+export const pushUnsubscribe = async (endpoint: string): Promise<void> => void (await request('DELETE', '/api/push/sub', { endpoint }));
+
+/** 앞으로 보낼 알림 계획을 통째로 바꾼다 (이미 보낸 이름표는 서버가 기억해 다시 보내지 않는다) */
+export const pushPlan = async (items: PushItem[]): Promise<void> => void (await request('PUT', '/api/push/plan', { items }));

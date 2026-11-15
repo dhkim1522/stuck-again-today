@@ -20,8 +20,36 @@ for (const name of browser ? ['wc.js', ...names.filter((n) => n.startsWith('scen
 
 export const WCScenes = (globalThis as unknown as { WCScenes?: Record<string, WcScene> }).WCScenes ?? {};
 
-/** 그림 속 글꼴이 올 때까지 (오래 걸리면 2.5초에서 그냥 칠한다) */
-export const fontsReady: Promise<unknown> = Promise.race([
-  browser && document.fonts ? Promise.all([document.fonts.load('700 20px Gaegu'), document.fonts.load('700 15px "Noto Sans KR"')]) : Promise.resolve(),
-  new Promise((r) => setTimeout(r, 2500)),
-]).catch(() => undefined);
+/**
+ * 그림 속 글꼴. 한글 글꼴은 글자 묶음마다 따로 받아서, 글꼴 이름만으로 기다리면 그 그림의 글자가 든 묶음이
+ * 오기 전에 칠해져 손글씨 크기가 섞인다. 그래서 그 그림 파일의 글(따옴표 안 글자)을 넘겨 그 묶음까지 기다린다.
+ */
+const FONTS = ['700 20px Gaegu', '700 15px "Noto Sans KR"', '500 15px "Noto Sans KR"'];
+const WAIT_MS = 4000;
+
+const wait = (p: Promise<unknown>): Promise<unknown> => Promise.race([p, new Promise((r) => setTimeout(r, WAIT_MS))]).catch(() => undefined);
+
+/** 그 파일의 따옴표 안 글자 */
+function textOf(file: string): string {
+  const set = new Set<string>();
+  for (const m of files[`../../docs/watercolor/${file}`]!.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) for (const ch of m[2]!) set.add(ch);
+  return [...set].join('');
+}
+
+/** 글꼴 기본 (글자 묶음 없이). 그림마다는 fontsFor */
+export const fontsReady: Promise<unknown> = wait(browser && document.fonts ? Promise.all(FONTS.map((f) => document.fonts.load(f))) : Promise.resolve());
+
+const byFile = new Map<string, Promise<unknown>>();
+/** 그 그림(WCScenes 이름)의 글자까지 글꼴이 올 때까지 (오래 걸리면 4초에서 그냥 칠한다) */
+export function fontsFor(scene: string): Promise<unknown> {
+  if (!browser || !document.fonts) return Promise.resolve();
+  const file = names.find((n) => n.startsWith('scene-event-') && new RegExp(`WCScenes\\.${scene}\\s*=|['"]${scene}['"]`).test(files[`../../docs/watercolor/${n}`]!));
+  if (!file) return fontsReady;
+  let p = byFile.get(file);
+  if (!p) {
+    const text = textOf(file);
+    p = wait(Promise.all(FONTS.map((f) => document.fonts.load(f, text))));
+    byFile.set(file, p);
+  }
+  return p;
+}

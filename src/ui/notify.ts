@@ -1,5 +1,6 @@
 // 켜 둔 동안의 알림 (V2-2, 기획서 7장 "알림"): 게임을 켜 둔 채 다른 창을 보고 있을 때만 브라우저 알림을 띄운다.
-// 닫아 둔 동안의 알림은 서버가 필요해 V3. 사용자가 켤 때만(처음 20:00 결산을 닫은 뒤 한 번 묻는다).
+// 닫아 둔 동안의 알림(V3-5)은 push.ts: 로그인해 웹 푸시를 구독한 기기에서는 서버가 같은 규칙으로 보내고 여기는 쉰다(두 번 오지 않게).
+// 사용자가 켤 때만(처음 20:00 결산을 닫은 뒤 한 번 묻는다).
 // 보내는 것과 한도: ① 보유 종목의 소문·공식 발표(하루 2개) ② 보유 종목 ±10%·상한가·하한가(종목마다 하루 한 번)
 // ③ 20:00 결산 도착(하루 1개) ④ 월급날 아침(달 1개). 하루 합쳐 4개. 현실 23:00~07:00에는 보내지 않고 아침에 하나로 모은다.
 // 글은 src/data/notices.ts.
@@ -30,6 +31,22 @@ export interface NotifyState {
 
 const LIMITS = { day: 4, news: 2 };
 
+/** 이 기기에 웹 푸시 구독이 있어 서버가 보낸다 (push.ts가 정한다) */
+let pushOn = false;
+export function setPushOn(on: boolean): void {
+  pushOn = on;
+}
+
+/** 알림을 켜거나 껐을 때 (push.ts가 구독을 맞춘다) */
+const listeners = new Set<() => void>();
+export function onNotifyChange(f: () => void): () => void {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+const changed = () => {
+  for (const f of listeners) f();
+};
+
 export function notifyState(g: Game): NotifyState {
   g.notify ??= { on: false, asked: false, date: '', sent: 0, news: 0, settle: false, moved: [], payday: '', quiet: 0 };
   return g.notify;
@@ -47,6 +64,7 @@ export async function askNotify(g: Game): Promise<boolean> {
   const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
   s.on = p === 'granted';
   save(g);
+  changed();
   return s.on;
 }
 
@@ -55,6 +73,7 @@ export function declineNotify(g: Game): void {
   s.asked = true;
   s.on = false;
   save(g);
+  changed();
 }
 
 function localDate(d = new Date()): string {
@@ -73,7 +92,7 @@ function send(g: Game, body: string): void {
 /** 지켜보는 동안 from → to 사이에 일어난 일을 (창이 숨겨져 있을 때만) 알린다 */
 export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boolean): void {
   const s = notifyState(g);
-  if (!s.on || !canNotify() || Notification.permission !== 'granted') return;
+  if (!s.on || pushOn || !canNotify() || Notification.permission !== 'granted') return;
   const today = localDate();
   if (s.date !== today) Object.assign(s, { date: today, sent: 0, news: 0, settle: false, moved: [] });
   const hour = new Date().getHours();

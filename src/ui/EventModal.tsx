@@ -10,7 +10,7 @@ import { tone } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { moveText, newsMove, newsSector, newsWhen, type NewsEntry } from './news.ts';
-import { fontsReady, WCScenes } from './watercolor.ts';
+import { fontsFor, WCScenes } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 
 export type Entrance = 'rumor' | 'official' | 'quiet';
@@ -25,7 +25,7 @@ export function WcCut({ scene, alt }: { scene: string; alt: string }) {
   useEffect(() => {
     let raf = 0;
     let alive = true;
-    void fontsReady.then(() => {
+    void fontsFor(scene).then(() => {
       const sc = WCScenes[scene];
       if (!alive || !sc || !ref.current) return;
       const c: Record<string, HTMLCanvasElement> = {};

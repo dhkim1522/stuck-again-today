@@ -11,7 +11,7 @@ import { WcCut } from './EventModal.tsx';
 import { dateLabel } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
-import { fontsReady, WCScenes } from './watercolor.ts';
+import { fontsFor, fontsReady, WCScenes } from './watercolor.ts';
 import './dex.css';
 import { useLeave } from './motion.ts';
 
@@ -73,7 +73,7 @@ function paintThumb(scene: string): string {
 function thumbOf(scene: string): Promise<string> {
   let p = thumbs.get(scene);
   if (!p) {
-    p = thumbChain.then(() => new Promise<string>((res) => setTimeout(() => res(paintThumb(scene)), 0)));
+    p = thumbChain.then(() => fontsFor(scene)).then(() => new Promise<string>((res) => setTimeout(() => res(paintThumb(scene)), 0)));
     thumbChain = p.catch(() => '');
     thumbs.set(scene, p);
   }

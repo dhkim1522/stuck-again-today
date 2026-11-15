@@ -11,6 +11,10 @@ export interface Env {
   PACE_HOURS?: string;
   /** '1'이면 X-Dev-Now 머리말로 서버 시각을 바꿀 수 있다 (로컬 시험 전용, .dev.vars에만 둔다) */
   DEV_CLOCK?: string;
+  /** 닫아 둔 동안의 알림(push.ts): VAPID 공개 열쇠(wrangler.toml), 비밀 열쇠(wrangler secret, 저장소에 없음), 연락처(게임 주소) */
+  VAPID_PUBLIC?: string;
+  VAPID_PRIVATE?: string;
+  VAPID_SUBJECT?: string;
 }
 
 export class HttpError extends Error {

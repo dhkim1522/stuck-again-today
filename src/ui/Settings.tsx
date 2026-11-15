@@ -14,6 +14,7 @@ import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
+import { iosTab } from './push.ts';
 import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
 import { isMuted, onMuteChange, setMuted } from './sound.ts';
 import { social } from './social.ts';
@@ -222,7 +223,13 @@ function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
           }}
         />
       </Row>
-      {canNotify() && (
+      {/* 아이폰은 홈 화면에 추가한 앱에서만 알림이 된다 (사파리 탭에는 알림이 없다). 화면 확인 -ios */}
+      {(devFlags.includes('ios') || (!canNotify() && iosTab())) && (
+        <Row name="알림">
+          <span className="t9 set-result">홈 화면 앱에서만 돼요</span>
+        </Row>
+      )}
+      {canNotify() && !devFlags.includes('ios') && (
         <Row name="알림">
           <Seg
             label="알림"

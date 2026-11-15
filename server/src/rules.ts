@@ -60,3 +60,28 @@ export const SAVE_MAX_BYTES = 1_500_000;
 export const PACE_HOURS = 6.5;
 /** 빠르기 검사의 여유 (거래일) */
 export const PACE_SLACK_DAYS = 2;
+
+/**
+ * 닫아 둔 동안의 알림 (V3-5, 기획서 7장 "알림"). 보내는 것과 한도는 켜 둔 동안의 알림(src/ui/notify.ts)과 같다.
+ * - day: 하루(한국 날짜) 합쳐 / news: 그중 보유 종목 소문·공식 발표
+ * - nightFrom·nightTo: 이 사이(한국 시각, 분)에는 보내지 않고 모았다가 아침에 "밤사이 소식 N개" 하나
+ * - staleMs: 보낼 때가 이만큼 지났으면(서버가 멈췄던 동안 등) 보내지 않고 넘긴다
+ * - ttlSec: 폰이 꺼져 있으면 푸시 서비스가 이만큼 들고 있다가 켜질 때 준다
+ * - items·body·aheadMs: 계획 한 번에 올리는 줄 수, 한 줄 글자 수, 얼마나 먼 앞까지
+ * - perRun·fetches: 한 번 돌 때(1분마다) 볼 사람 수와 보내는 요청 수 (무료판은 한 번에 바깥 요청 50개)
+ * - subsPerUser: 한 사람의 기기 수
+ */
+export const PUSH = {
+  day: 4,
+  news: 2,
+  nightFrom: 23 * 60,
+  nightTo: 7 * 60,
+  staleMs: 30 * 60_000,
+  ttlSec: 4 * 3600,
+  items: 80,
+  body: 160,
+  aheadMs: 9 * 86_400_000,
+  perRun: 20,
+  fetches: 40,
+  subsPerUser: 5,
+};

@@ -9,7 +9,7 @@ import { cardPhoto, type CardPhoto } from './cardPhoto.ts';
 import { dateLabel, pct, won } from './format.ts';
 import type { Game } from './game.ts';
 import { heroSprite, newSurface, PXScenes } from './pixel.ts';
-import { fontsReady, WCScenes } from './watercolor.ts';
+import { fontsFor, WCScenes } from './watercolor.ts';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -101,7 +101,7 @@ function dotPhoto(scene: string, opt?: unknown): HTMLCanvasElement {
 
 /** 수채화 다섯 겹(back·clouds·front·fx·paper)을 3배로 칠해 한 장(1074×720)으로 합친다. 종이 겹은 multiply */
 async function wcPhoto(scene: string): Promise<HTMLCanvasElement> {
-  await fontsReady; // 그림 속 글자(Gaegu·Noto Sans KR)
+  await fontsFor(scene); // 그림 속 글자(Gaegu·Noto Sans KR), 그 그림의 글자까지
   const cv: Record<string, HTMLCanvasElement> = {};
   for (const k of ['back', 'clouds', 'front', 'fx', 'paper']) cv[k] = document.createElement('canvas');
   WCScenes[scene]!.setup(cv, 3)(4);

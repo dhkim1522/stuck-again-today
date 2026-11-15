@@ -166,3 +166,26 @@ export type ErrorCode =
   | 'too-late'
   | 'passkey-failed'
   | 'server';
+
+/**
+ * 닫아 둔 동안의 알림 한 줄 (V3-5, 기획서 7장 "알림"). 게임 세상은 시드로 정해지고 창을 닫아 둔 동안에는 매매가 없어서,
+ * 게임이 앞으로 며칠 동안 올 알림을 미리 계산해 올리고(src/ui/pushPlan.ts) 서버는 그때가 되면 한도·밤 규칙대로 보낸다.
+ */
+export interface PushItem {
+  /** 같은 알림을 두 번 보내지 않는 이름표 ('n:<소식 id>', 'm:<종목>:<거래일>', 's:<거래일>', 'p:<YYYY-MM>') */
+  key: string;
+  /** 보낼 현실 시각 (서버 시계 ms) */
+  at: number;
+  kind: PushKind;
+  /** 알림 한 줄 (앞말 "[개미증권] "은 서버가 붙인다) */
+  body: string;
+}
+
+/** 보유 종목 소문·공식 발표 / ±10%·상하한가 / 20:00 결산 / 월급날 */
+export type PushKind = 'news' | 'move' | 'settle' | 'payday';
+
+/** 브라우저 푸시 구독 (PushSubscription.toJSON()에서 쓰는 것만) */
+export interface PushSubscriptionJson {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}

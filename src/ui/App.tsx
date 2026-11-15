@@ -23,6 +23,7 @@ import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
 import { canNotify, notifyBetween, notifyState } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
+import { pushTick, startPush } from './push.ts';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
@@ -549,6 +550,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     if (fresh.length) setQueue((q) => [...q, ...fresh]);
     notifyBetween(game, p, t, document.hidden);
   }, [t]);
+  // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
+  useEffect(() => startPush(game), [game]);
+  useEffect(() => pushTick(game), [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
     if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
@@ -747,7 +751,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   live.current = {
     sceneName,
     opt:
-      sceneName === 'officeStall'
+      // 폰을 든 1인칭 컷: 화장실 칸·출근길 손잡이·편의점 계산대 (그림이 o.name·price·change·up을 읽는다)
+      sceneName === 'officeStall' || sceneName.startsWith('subwayGrip') || sceneName.startsWith('storeCounter')
         ? stallPhone(game, t)
         : sceneName.startsWith('wakeMorning')
           ? { alarm: false, clock: formatMinute(t.minute) }

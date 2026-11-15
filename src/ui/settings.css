@@ -26,6 +26,8 @@
 
 /* 한 줄: 왼쪽 이름, 오른쪽 둘 중 하나 고르기 */
 .srow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 70px; box-sizing: border-box; padding: 12px 0 14px; box-shadow: inset 0 -2px 0 var(--line); }
+/* 고르기 대신 결과 한 줄 (아이폰 사파리 탭의 알림) */
+.set-result { color: var(--sub); text-align: right; }
 .seg { flex: none; display: flex; gap: 4px; padding: 4px; background: var(--bg); }
 .seg button { width: 52px; height: 36px; color: var(--dim); text-align: center; padding-bottom: 2px; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }

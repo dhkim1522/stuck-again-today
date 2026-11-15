@@ -11,6 +11,8 @@
 // draw(S, t, o): 폰 화면 값은 게임이 넘겨 주면 쓰고(특별 장면과 같은 칸: o.name 종목 이름 38칸 안, o.price 숫자만 '62850', o.change '+2.4%'),
 //   없으면 예시(별빛엔터 +2.4% 62850원 / 물린 날 -6.8% 41200원)를 그린다. 색과 차트 방향은 o.change의 부호를 따른다(없으면 물린 날 여부).
 // 겨울(winter, 눈 오는 날 포함): 소매가 흰 패딩, 앞차·택시의 배기 김, 유리 네 귀퉁이의 성에. 맑은 겨울 아침은 하늘이 더 희고 차갑고, 먼 산과 강 건너 지붕에 잔설, 강가에 살얼음.
+// 가을(autumn, 2026-11-16, 특별일 ginkgo): 봄 벚나무 자리가 은행나무다. 아침은 강 건너 둑길의 노란 은행나무 줄, 저녁은 보도의 은행나무 넷(가로등 불빛에 아래쪽이 밝음)과
+//   찻길 가장자리·보도에 쓸려 모인 은행잎. 앞유리 앞으로 은행잎이 좌우로 크게 팔랑이며 떨어지고(꽃잎보다 느리다) 보닛에 몇 장 앉는다. 비 오는 가을밤은 젖은 잎이 곧게 떨어지고 보닛에 들러붙는다.
 (function (root) {
   'use strict';
   const PX = root.PX, K = PX.kit;
@@ -163,7 +165,48 @@
       S.px(px, py, c); if (big || ((i + Math.floor(u * 5)) & 1)) S.px(px + 1, py, c); if (big) S.px(px, py + 1, c2);
     }
   }
-  function viewMorning(B, snow, winter, spring, rain) {
+  // 가을 (2026-11-16): 은행나무. 색 띠는 걷는 가을 판(scene-night-rain.js, scene-morning-subway.js)과 같다
+  const GINKGO_FAR = ['#9a8040', '#b89848', '#d0b050', '#e4c860', '#f0dc80', '#f8eca8'];
+  const GINKGO_NIGHT = ['#3a2c1c', '#5a4424', '#7c5c2c', '#9e7a34', '#c09840', '#dcb650', '#f0d070'];
+  const GINKGO_WET = ['#2e2414', '#48381c', '#645024', '#82682c', '#a08438', '#b89c48', '#ccb45c'];
+  // 저녁 보도의 은행나무 넷 (벚나무와 같은 자리). 은행나무는 위로 길쭉한 꼴이라 덩이를 세로로 쌓고, 가로등·가게 불빛을 받아 아래쪽이 밝다
+  function ginkgoEvening(B, wet) {
+    const ramp = wet ? GINKGO_WET : GINKGO_NIGHT;
+    const trees = [[1.7, -2.1, 81], [2.9, -2.0, 82], [2.3, 2.0, 83], [4.2, 2.0, 84]];
+    for (const [z, u, seed] of trees) {
+      const x = gx(z, u), y = gy(z), r = 24 / z, cy = y - 70 / z;
+      B.rect(Math.round(x) - (z < 2 ? 1 : 0), Math.round(cy + r * 0.6), z < 2 ? 3 : 2, Math.round(y - cy - r * 0.6), '#1a1424');
+      B.line(x, cy + r * 0.5, x - r * 0.45, cy - r * 0.5, '#1a1424'); B.line(x, cy + r * 0.5, x + r * 0.4, cy - r * 0.7, '#1a1424');
+      const ps = K.makePuffs(seed, [[x, cy, r * 0.8, 1.25], [x, cy - r * 0.55, r * 0.5], [x - r * 0.45, cy + r * 0.35, r * 0.42], [x + r * 0.45, cy + r * 0.3, r * 0.42]], 0.32, Math.max(1.3, 1.5 / z * 2), Math.max(2, 3.4 / z * 2),
+        (px, py, q) => 0.1 + Math.max(0, (py - (cy - r)) / (r * 2.2)) * 0.55 + (q > 0.8 ? 0.12 : 0) + vnoise(px / 7, py / 6, seed) * 0.2 - (wet ? 0.1 : 0));
+      for (const p of ps) K.drawPuff(B, p, ramp);
+    }
+    // 쓸려 모인 은행잎: 찻길 가장자리(u ±1.45~1.6)와 가까운 보도(건물 앞까지). 멀수록 점 하나, 가까우면 부채꼴
+    const lf = wet ? ['#a08438', '#7c6428'] : ['#e0b848', '#b08c30'];
+    for (let i = 0; i < 150; i++) {
+      const side = i & 1 ? 1 : -1, z = 0.65 + Math.pow(hash(i * 7 + 3), 1.6) * 8, onWalk = z < (side < 0 ? 1.22 : 1.45) && hash(i * 5 + 1) < 0.6;
+      const u = side * (onWalk ? 1.62 + hash(i * 11 + 2) * 1.1 : 1.4 + hash(i * 11 + 2) * 0.22 + (hash(i * 3) < 0.3 ? -0.2 : 0));
+      const x = Math.round(gx(z, u)), y = Math.round(gy(z) - (onWalk ? 2 : 0)) + (hash(i * 13) < 0.5 ? 1 : 0);
+      if (x < 0 || x >= W || y >= DASH - 30) continue;
+      const c = hash(i * 17 + 5) < 0.55 ? lf[0] : lf[1];
+      B.px(x, y, c); if (z < 3) B.px(x + 1, y, c); if (z < 1.6) B.px(x, y + 1, lf[1]);
+    }
+  }
+  // 앞유리 앞으로 지는 은행잎: 꽃잎보다 느리고 좌우로 크게 흔들린다(부채꼴 = 가로 두 칸 + 세로 한 칸). 비에는 곧게, 적게
+  function leaves(S, t, night, wet) {
+    const c1 = wet ? '#c8a838' : night ? '#f0d070' : '#f6d85a', c2 = wet ? '#967a1c' : night ? '#c09840' : '#d8a828';
+    const n = wet ? 7 : 12;
+    for (let i = 0; i < n; i++) {
+      const per = (wet ? 4 : 6.5) + (i % 4) * 1.1, u = ((t + i * 2.3) % per) / per;
+      const sway = wet ? 2 : 11 + (i % 3) * 3;
+      const x = 10 + (i * 53) % 176 + Math.sin(u * 7 + i) * sway - u * (wet ? 6 : 14), y = -6 + (i % 4) * 10 + u * (DASH + 20) + (wet ? 0 : Math.cos(u * 14 + i) * 2);
+      const px = Math.round(x), py = Math.round(y); if (px < 1 || px >= W - 1 || py < 0 || py >= DASH - 1) continue;
+      const flat = !wet && (Math.floor(u * 7 + i) & 1);   // 뒤집히며 떨어져 어떤 때는 납작하게 보인다
+      if (flat) { S.px(px - 1, py, c2); S.px(px, py, c1); S.px(px + 1, py, c2); }
+      else { S.px(px, py, c1); S.px(px + 1, py, c1); S.px(px, py + 1, c2); }
+    }
+  }
+  function viewMorning(B, snow, winter, spring, rain, autumn) {
     const dull = snow || rain;   // 해 없는 아침 (눈·장마)
     B.col.set(K.bandSky(W, H, rain ? SKY_MR : snow ? SKY_MS : winter ? SKY_MW : SKY_M, 16, VY - 8, 1.25));
     B.lit.fill(0); B.L = 0;
@@ -205,7 +248,8 @@
       B.line(gx(0.9, u), gy(0.9) - 12, gx(20, u), gy(20) - 0.5, '#a8acc0');
     }
     // 봄 (2026-11-15): 강 건너 둑길의 벚나무 줄 (출근길 전철 봄 판과 같은 둑길). 도시 발치에 분홍 띠로 흐른다
-    if (spring) for (let k = 0; k < 30; k++) { const cx = -4 + k * 6.8 + (hash(k * 7 + 1) * 3 | 0); if (Math.abs(cx - VX) < 20) continue; K.tuft(B, 400 + k, cx, VY - 8, 4 + (hash(k * 3 + 2) * 2 | 0), 2.5, BLOSSOM_FAR, 7); }
+    // 가을 (2026-11-16): 같은 둑길이 노란 은행나무 줄. 은행나무는 조금 더 높다
+    if (spring || autumn) for (let k = 0; k < 30; k++) { const cx = -4 + k * 6.8 + (hash(k * 7 + 1) * 3 | 0); if (Math.abs(cx - VX) < 20) continue; K.tuft(B, 400 + k, cx, VY - 8 - (autumn ? 1 : 0), 4 + (hash(k * 3 + 2) * 2 | 0), autumn ? 3.2 : 2.5, autumn ? GINKGO_FAR : BLOSSOM_FAR, autumn ? 8 : 7); }
     // 멀리 늘어선 차들 (소실점 근처의 빨간 점들)
     for (const [z, u] of [[9, -0.1], [11, 0.05], [14, -0.05], [18, 0.1], [8, 1.05], [12, 0.95], [10, -1.05], [16, -0.95]]) carRear(B, gx(z, u) - 36 / z, gy(z) - 62 / z, 72 / z, 62 / z, { body: dull ? '#a8aab8' : '#c8cad8', dark: '#4a4a60', hi: '#f0f0f4' }, { brake: 1 });
     // 겨울 아침: 멀리 선 차들의 배기 김이 한 덩이로 뿌옇게 깔린다
@@ -230,7 +274,7 @@
     }
     return [lo, hi, Math.min(ta, tb), Math.max(ya, yb)];
   }
-  function viewEvening(B, weather, spring) {
+  function viewEvening(B, weather, spring, autumn) {
     const wet = weather === 'rain', snow = weather === 'snow';
     B.col.set(K.bandSky(W, H, wet ? SKY_ER : snow ? SKY_ES : SKY_E, 14, VY, 1));
     B.lit.fill(0); B.L = 0;
@@ -277,6 +321,7 @@
       B.A = 0.22; B.poly([[lx - 2, ly], [lx + 2, ly], [lx + side * 6 + 20 / z, y + 8], [lx + side * 6 - 20 / z, y + 8]], '#ffe6a0'); B.A = 1;
     }
     if (spring) cherryEvening(B);   // 봄: 보도의 벚나무 (가로등 앞)
+    else if (autumn) ginkgoEvening(B, wet);   // 가을: 같은 자리의 은행나무와 쓸려 모인 잎
     // 차선: 가운데 노란 두 줄(왼쪽은 마주 오는 차로), 오른쪽 버스 차로의 파란 줄
     for (const u of [-0.56, -0.48]) B.line(gx(0.6, u), gy(0.6), gx(40, u), gy(40), '#a88a30');
     B.line(gx(0.6, 0.5), gy(0.6), gx(40, 0.5), gy(40), '#3f6fd8');
@@ -296,10 +341,10 @@
   }
 
   const bases = new Map();
-  function getView(night, weather, winter, spring) {
-    const key = night + ':' + weather + ':' + (!night && winter) + ':' + !!spring;   // 겨울 판은 아침에만 따로 그린다 (저녁 밖은 그대로, 성에만 유리에서)
+  function getView(night, weather, winter, spring, autumn) {
+    const key = night + ':' + weather + ':' + (!night && winter) + ':' + !!spring + ':' + !!autumn;   // 겨울 판은 아침에만 따로 그린다 (저녁 밖은 그대로, 성에만 유리에서)
     let B = bases.get(key);
-    if (!B) { B = new PX.Surface(W, H); if (night) viewEvening(B, weather, spring); else viewMorning(B, weather === 'snow', winter, spring, weather === 'rain'); bases.set(key, B); }
+    if (!B) { B = new PX.Surface(W, H); if (night) viewEvening(B, weather, spring, autumn); else viewMorning(B, weather === 'snow', winter, spring, weather === 'rain', autumn); bases.set(key, B); }
     return B;
   }
 
@@ -591,18 +636,25 @@
 
   function draw(S, t, o) {
     o = o || {};
-    const night = !!o.night, weather = o.weather || 'clear', bad = !!o.bad, winter = !!o.winter || weather === 'snow', spring = !!o.spring;
-    const B = getView(night, weather, winter, spring);
+    const night = !!o.night, weather = o.weather || 'clear', bad = !!o.bad, winter = !!o.winter || weather === 'snow', spring = !!o.spring, autumn = !!o.autumn && !spring;
+    const B = getView(night, weather, winter, spring, autumn);
     S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
     const ctx = { night, weather, bad, winter, name: o.name, price: o.price, change: o.change };
     outside(S, t, ctx);
     if (spring) petals(S, t, night);
+    else if (autumn) leaves(S, t, night, weather === 'rain');
     // 우리 차의 보닛 (빨간 새 차)
     S.poly([[0, DASH - 24], [40, DASH - 30], [97, DASH - 32], [154, DASH - 30], [W, DASH - 24], [W, DASH], [0, DASH]], night ? '#5a1a22' : '#b8323c');
     S.poly([[2, DASH - 22], [40, DASH - 28], [97, DASH - 30], [154, DASH - 28], [W - 2, DASH - 22], [W - 8, DASH - 18], [97, DASH - 26], [8, DASH - 18]], night ? '#7a2a34' : '#e05060');
     if (!night && weather === 'clear') { S.A = 0.35; S.poly([[20, DASH - 24], [97, DASH - 28], [120, DASH - 22], [40, DASH - 19]], '#ffe8d0'); S.A = 1; }
     if (weather === 'snow') { for (let x = 0; x < W; x += 3) S.rect(x, DASH - 27 + Math.round(Math.abs(x - 97) / 40) + (hash(x) < 0.4 ? 1 : 0), 3, 2, '#eef0fa'); }
     if (spring) for (const [x, y, w] of [[14, DASH - 14, 2], [31, DASH - 20, 2], [58, DASH - 9, 1], [96, DASH - 23, 2], [121, DASH - 12, 2], [150, DASH - 19, 1], [176, DASH - 8, 2], [188, DASH - 16, 2]]) { S.rect(x, y, w, 1, night ? '#d49eb6' : '#fbd6e0'); if (w > 1) S.px(x + 1, y + 1, night ? '#a0648a' : '#f2bccc'); }   // 보닛에 앉은 꽃잎
+    if (autumn) { // 보닛에 앉은 은행잎 (부채꼴: 가로 셋 + 꼭지 하나). 비에는 젖은 잎이 더 많이 들러붙는다
+      const wet = weather === 'rain', c1 = wet ? '#a88c30' : night ? '#e8c858' : '#f6d85a', c2 = wet ? '#7a6420' : night ? '#b08c30' : '#d8a828';
+      const spots = [[18, DASH - 13], [47, DASH - 21], [72, DASH - 9], [108, DASH - 24], [133, DASH - 11], [162, DASH - 20], [183, DASH - 7]];
+      if (wet) spots.push([34, DASH - 8], [90, DASH - 15], [148, DASH - 26], [172, DASH - 13]);
+      spots.forEach(([x, y], i) => { S.px(x - 1, y, c2); S.px(x, y, c1); S.px(x + 1, y, c1); if (i % 3 !== 1) S.px(x, y + 1, c2); else S.px(x + 1, y - 1, c2); });
+    }
     glass(S, t, ctx);
     K.over(S, getInterior(night));
     mirrorView(S, t, night, weather); headphones(S, t);
@@ -645,10 +697,10 @@
   root.PXScenes.morningSubwaySummerCar = mk({});
   root.PXScenes.nightSummerCar = mk({ night: true });
   root.PXScenes.nightSummerBadCar = mk({ night: true, bad: true });
-  // 가을 (2026-11-16): 차 안은 기본 판 그대로 (은행나무는 거리·전철 판에만)
-  root.PXScenes.morningSubwayAutumnCar = mk({});
-  root.PXScenes.nightAutumnCar = mk({ night: true });
-  root.PXScenes.nightAutumnBadCar = mk({ night: true, bad: true });
-  root.PXScenes.nightRainAutumnCar = mk({ night: true, weather: 'rain' });
-  root.PXScenes.nightRainAutumnBadCar = mk({ night: true, weather: 'rain', bad: true });
+  // 가을 (2026-11-16, 특별일 ginkgo): 출근길 하나(둑길 은행나무 줄), 퇴근길 넷(보도 은행나무·쓸려 모인 잎·지는 잎). 걷는 가을 판과 같은 이름 뒤에 Car
+  root.PXScenes.morningSubwayAutumnCar = mk({ autumn: true });
+  root.PXScenes.nightAutumnCar = mk({ night: true, autumn: true });
+  root.PXScenes.nightAutumnBadCar = mk({ night: true, autumn: true, bad: true });
+  root.PXScenes.nightRainAutumnCar = mk({ night: true, weather: 'rain', autumn: true });
+  root.PXScenes.nightRainAutumnBadCar = mk({ night: true, weather: 'rain', autumn: true, bad: true });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

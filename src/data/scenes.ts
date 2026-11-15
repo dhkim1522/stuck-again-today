@@ -100,7 +100,7 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningSubwaySpring', place: 'commute', label: '출근길', season: ['spring'], focus: -306 },      // 봄 (2026-11-15): 강 건너 둑길의 벚나무, 날리는 꽃잎
   { scene: 'morningSubwayRainSummer', place: 'commute', label: '출근길', season: ['summer'], weather: ['rain'], focus: -306 },   // 장마 (2026-11-16): 잿빛 하늘, 불어난 강, 뒤로 흐르는 비, 김 서린 창, 접은 우산. 차를 산 사람은 비 오는 아침의 차 안(…Car)
   { scene: 'morningSubwaySummer', place: 'commute', label: '출근길', season: ['summer'], focus: -306 },
-  // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 둑길 은행나무 줄
+  // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 둑길 은행나무 줄. 차를 산 사람은 같은 둑길이 보이는 차 안 가을 판(이름 뒤 Car, 2026-11-16)
   { scene: 'morningSubwayAutumn', place: 'commute', label: '출근길', special: ['ginkgo'], focus: -306 },
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
@@ -150,7 +150,7 @@ export const SCENES: SceneRule[] = [
   // 맑은 여름 (2026-11-16, 비 아닌 여름 저녁): 해가 길어 아직 밝은 노을 하늘, 펼친 파라솔, 아이스크림 냉동고와 수박, 치킨집의 선풍기, 해충 퇴치등, 반팔 행인, 반팔 티의 주인공. 차를 산 사람은 맑은 저녁의 차 안(…Car)
   { scene: 'nightSummer', place: 'commuteHome', label: '퇴근길', season: ['summer'], focus: -452 },
   { scene: 'nightSummerBad', place: 'commuteHome', label: '퇴근길', season: ['summer'], account: ['stuck'], focus: -452 },
-  // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 봄 벚나무 자리의 은행나무 가지, 쌓인 잎
+  // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 봄 벚나무 자리의 은행나무 가지, 쌓인 잎. 차를 산 사람은 보도의 은행나무와 쓸려 모인 잎이 보이는 차 안 가을 판(이름 뒤 Car, 비 오는 밤 포함, 2026-11-16)
   { scene: 'nightAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], focus: -452 },
   { scene: 'nightAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], account: ['stuck'], focus: -452 },
   { scene: 'nightRainAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], focus: -452 },

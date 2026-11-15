@@ -31,7 +31,7 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
 </style>
 <main>
   <h1 class="t14">가을 장면 · 은행나무</h1>
-  <p class="t9 sub" style="margin:0">은행잎 철(10월 20일~11월 10일, 특별일 ginkgo)의 출근길·퇴근길·낮 골목·집·회사입니다. 봄에 벚나무가 섰던 자리에 같은 나무가 노란 은행나무로 서고, 길에 은행잎이 쌓입니다. 아래 버튼으로 장면을 바꿔 보세요.</p>
+  <p class="t9 sub" style="margin:0">은행잎 철(10월 20일~11월 10일, 특별일 ginkgo)의 출근길·퇴근길·낮 골목·집·회사·차 안입니다. 봄에 벚나무가 섰던 자리에 같은 나무가 노란 은행나무로 서고, 길에 은행잎이 쌓입니다. 아래 버튼으로 장면을 바꿔 보세요.</p>
   <div id="stage">
     <canvas id="scene" width="195" height="422" role="img" aria-label=""></canvas>
     <div class="clock"><span class="t14" id="ck"></span><span class="t9 sub" id="pl"></span></div>
@@ -46,7 +46,7 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     <li>퇴근길: 봄 벚나무 가지와 같은 자리의 은행나무 가지(가로등과 가게 불빛을 받아 아래쪽이 밝음), 보도와 찻길 가장자리에 쌓인 은행잎, 좌우로 크게 팔랑이며 지는 잎. 비 오는 가을밤도 같은 가지입니다. 주인공 옷은 기본(얇은 주황 후드).</li>
     <li>출근길: 강 건너 둑길의 벚나무 줄이 노란 은행나무 줄로. 전철이 달려 은행잎이 뒤로 날립니다.</li>
     <li>낮 골목(기준 그림): 같은 나무가 노란 은행나무, 담 너머 나무 둘도 물들고, 길에는 은행잎이 두껍게 쌓였습니다(나무 아래와 갓돌 밑에 많이). 하늘은 높고 맑게. 게임 장면표에는 아직 없는 장면이라 시안에만 있습니다.</li>
-    <li>차를 산 사람은 기본 차 안 컷을 봅니다(차 안 가을 판은 다음).</li>
+    <li>차 안(2026-11-16): 아침은 강 건너 둑길의 은행나무 줄(봄 벚나무 줄과 같은 자리, 조금 더 높게), 저녁은 보도의 은행나무 넷(봄 벚나무와 같은 자리. 은행나무는 위로 길쭉해 덩이를 세로로 쌓았고 가로등·가게 불빛에 아래쪽이 밝음)과 찻길 가장자리·가까운 보도에 쓸려 모인 은행잎. 앞유리 앞의 은행잎은 꽃잎보다 느리고 좌우로 크게 흔들리며 뒤집히고, 보닛에 몇 장 앉습니다. 비 오는 밤은 젖은 색으로 곧게 떨어지고 보닛에 더 많이 들러붙습니다. 걷는 가을 판 이름 뒤에 Car를 붙인 다섯(출근 1, 퇴근 4).</li>
     <li>원본 장면은 한 칸도 바뀌지 않았습니다(고치기 전후 md5 같음).</li>
   </ul>
 </main>
@@ -72,7 +72,12 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     { id: 'wake-two', scene: 'wakeMorningAutumnTwo', name: '가을 아침, 투룸', ck: '07:00', pl: '10월 22일 목 · 집', desc: '이사한 투룸의 가을 아침. 같은 가지.' },
     { id: 'office', scene: 'dayOfficeAutumn', name: '가을 회사, 한낮', ck: '13:20', pl: '10월 22일 목 · 회사', desc: '한낮의 회사 창가. 봄에 벚나무가 섰던 길가의 가로수 셋이 노란 은행나무가 되고, 유리 앞으로 은행잎이 팔랑이며 떨어진다. 달력은 10월. 방 안은 그대로.' },
     { id: 'office-morning', scene: 'morningOfficeAutumn', name: '가을 회사, 아침', ck: '08:40', pl: '10월 22일 목 · 회사', desc: '아침 빛을 받은 은행나무. 금빛이 더 짙다.' },
-    { id: 'office-dusk', scene: 'duskOfficeAutumn', name: '가을 회사, 노을', ck: '17:30', pl: '10월 22일 목 · 회사', desc: '노을에 역광이 된 은행나무.' }
+    { id: 'office-dusk', scene: 'duskOfficeAutumn', name: '가을 회사, 노을', ck: '17:30', pl: '10월 22일 목 · 회사', desc: '노을에 역광이 된 은행나무.' },
+    { id: 'car-morning', scene: 'morningSubwayAutumnCar', name: '차 안, 가을 출근길', ck: '07:45', pl: '10월 22일 목 · 출근길', desc: '차를 산 사람의 가을 출근길. 다리 위 정체, 강 건너 둑길이 노란 은행나무 줄이다. 앞유리 앞으로 은행잎이 팔랑이며 지나가고 보닛에 몇 장 앉았다.' },
+    { id: 'car-evening', scene: 'nightAutumnCar', name: '차 안, 가을 퇴근길', ck: '18:30', pl: '10월 22일 목 · 퇴근길', desc: '빨간불 앞. 봄에 벚나무가 섰던 보도 자리에 은행나무가 서서 가로등 불빛에 아래쪽이 노랗고, 찻길 가장자리와 보도에 은행잎이 쓸려 모였다. 잎이 좌우로 크게 팔랑이며 떨어진다.' },
+    { id: 'car-evening-bad', scene: 'nightAutumnBadCar', name: '차 안, 가을 퇴근길, 크게 물림', ck: '18:30', pl: '10월 22일 목 · 퇴근길', desc: '같은 빨간불 앞. 폰은 파랗고 오른손이 운전대를 놓고 매수 버튼을 콕콕 누른다.' },
+    { id: 'car-rain', scene: 'nightRainAutumnCar', name: '차 안, 비 오는 가을밤', ck: '19:10', pl: '10월 23일 금 · 퇴근길', desc: '비 오는 가을밤의 차 안. 젖어 짙어진 은행나무, 곧게 떨어지는 잎, 보닛에 들러붙은 젖은 잎. 와이퍼가 4초마다 지나간다.' },
+    { id: 'car-rain-bad', scene: 'nightRainAutumnBadCar', name: '차 안, 비 오는 가을밤, 크게 물림', ck: '19:10', pl: '10월 23일 금 · 퇴근길', desc: '비 오는 가을밤의 물린 날. 파란 폰과 콕콕 누르는 손가락.' }
   ];
   var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
   var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');

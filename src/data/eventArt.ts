@@ -46,11 +46,13 @@ export const BOARD: EventArt = {
   scene: 'marketBoard',
   alt: '증권사 시세판. 빨간 숫자와 파란 숫자가 섞여 흔들린다. 그 앞에 뒷짐 진 어르신, 머리를 감싸 쥔 사람, 전화를 거는 사람, 만세를 부르는 사람이 나란히 서 있다.',
 };
-const FACTORY: EventArt = {
+// 공장 대표 그림: 2026-11-16부터 쓰는 사건이 없다(모두 전용 그림). 새 사건이 생기면 다시 쓴다
+export const FACTORY: EventArt = {
   scene: 'factoryLine',
   alt: '공장 안. 컨베이어를 따라 상자가 줄줄이 나오고 맨 앞 상자에 출하 도장이 찍힌다. 노란 로봇 팔이 상자를 집고, 안전모를 쓴 사람이 점검판을 본다.',
 };
-const PRESS: EventArt = {
+// 사과 기자회견 대표 그림: 2026-11-16부터 쓰는 사건이 없다(횡령 해명도 전용 그림). 새 사건이 생기면 다시 쓴다
+export const PRESS: EventArt = {
   scene: 'pressBow',
   alt: '기자회견장. 회사 이름이 줄줄이 찍힌 벽 앞에서 대표가 마이크 다발을 앞에 두고 고개를 깊이 숙였다. 기자들이 사진기를 치켜들고 플래시를 터뜨린다.',
 };
@@ -192,14 +194,41 @@ const GAFFE: EventArt = {
     sorry: { scene: 'deletedPost', alt: '아침, 폰 화면. 그 자리에는 "이 게시물은 삭제되었습니다"와 사과 한 줄뿐인데, 아래 답글마다 그 글의 캡처가 붙어 있다. "캡처는 영원하다."' },
   },
 };
-// 경영진 횡령: 압수 상자 행렬 → 주차장의 차 세 대 → 해명은 기자회견
+// 경영진 횡령: 압수 상자 행렬 → 주차장의 차 세 대 → 해명은 "일부 오해" 기자회견 (전용, 2026-11-16)
 const EMBEZZLE: EventArt = {
   scene: 'seizedBoxes',
   alt: '아침 사옥 로비. "압수"라 적힌 상자를 안은 수사관들이 줄지어 회전문으로 나가고, 유리 밖에서 기자들의 플래시가 터진다. 안내 데스크 직원은 입을 가렸다.',
   stages: {
     more: { scene: 'garageCars', alt: '회장 집 지하 주차장. 덮개를 씌운 차 세 대. 수사관이 덮개 하나를 들추고 손전등을 비추자 반짝이는 검은 보닛이 드러난다. "3대째".' },
-    clear: { scene: 'pressBow', alt: PRESS.alt },
+    clear: { scene: 'halfBelieved', alt: '해명 기자회견. 큰 화면에 "해명 자료"와 거의 다 파란 원그래프 "오해 92%". 대표는 고개를 숙이지 않고 연단에 서서 손바닥을 펴 보이는데 눈은 옆을 본다. 앞줄 기자들은 왼쪽 둘이 받아 적고, 가운데는 폰을 치켜들었고, 오른쪽 둘은 고개를 갸웃하거나 팔짱을 꼈다.' },
   },
+};
+
+// ── 공장 대표 그림을 쓰던 다섯 사건의 전용 그림 (2026-11-16). 모두 회사·사람 이름 없음, 단계가 여럿이어도 한 그림 ──
+// 물류 로봇 수주: 새벽 물류센터의 로봇 영상 (소문·계약·해명)
+const ROBOT: EventArt = {
+  scene: 'robotNight',
+  alt: '새벽 물류센터 통로를 찍은 영상 한 장면(모서리 틀, ● REC, 03:42:17). 사람은 없고 납작한 주황 로봇들이 상자를 이고 다닌다. 맨 앞 로봇이 크고 파란 불빛이 바닥에 깔렸으며, 뒤로 작은 로봇들이 선반 사이로 멀어진다. 통로 끝 벽시계는 3시 40분, 기둥의 안내판 "로봇 구역 / 사람 출입 금지".',
+};
+// 태양전지 신기록: 등불 아래 든 전지 판과 33.1% (발표·사막 단지 수주)
+const SOLAR: EventArt = {
+  scene: 'solarCell',
+  alt: '연구실 측정대. 장갑 낀 손이 짙은 남색 태양전지 판을 인공 태양등 아래 들어 올렸다. 옆 측정기 화면에 "변환 효율 33.1%"와 이전 25.4보다 쑥 올라간 막대, "세계 최고". 아래 핀으로 꽂은 종이는 "사막 단지 배치도 / 축구장 3,000개".',
+};
+// 페트병 원료 공장 착공: 기울인 페트병에서 손바닥으로 쏟아지는 흰 알갱이
+const RECYCLE: EventArt = {
+  scene: 'bottlePellets',
+  alt: '맑은 날 공사장. 뒤에는 압축한 페트병 덩어리가 벽처럼 쌓였고 크레인과 현수막 "착공 / 재생 원료 공장"(이름 자리는 흐린 띠). 앞에서 초록 고무장갑 낀 손이 찌그러진 투명 페트병을 기울이자 병 입에서 흰 알갱이가 쏟아져 맨손 손바닥에 쌓인다.',
+};
+// 정부 클라우드 수주: 문서고의 서류철이 구름 표시 서버로 날아간다
+const CLOUD: EventArt = {
+  scene: 'cloudMove',
+  alt: '밤의 관공서 문서고. 천장까지 닿는 회색 캐비닛의 서랍이 열렸고, "대외비" 띠를 두른 누런 서류철이 줄지어 날아올라 오른쪽 서버 랙(문에 구름 표시, "공공 클라우드 / 문서 1,000,000건", 파란 불)의 투입구로 빨려 들어간다. 빈 캐비닛 앞에서 팔토시를 낀 공무원이 뒤통수를 긁고, 옆 손수레에 "문서" 상자 둘.',
+};
+// 꿈의 배터리 시연: 불꽃 위의 전고체 배터리와 지켜보는 보안경들 (소문·성공·연기)
+const SOLID: EventArt = {
+  scene: 'torchCell',
+  alt: '어두운 시연실. 집게에 물린 은빛 파우치 배터리("전고체") 아래에서 토치의 파란 불꽃이 올라오고, 유리 보호벽("화기 시험 중") 너머로 보안경을 쓴 세 사람이 숨죽이고 본다. 보안경에 불꽃이 비친다. 오른쪽 전압계는 "3.7 V 정상 / 불 넣고 00:03:12". 배터리 귀퉁이에서 가는 흰 김 한 줄이 오른다.',
 };
 
 // 상장폐지 위기: 셔터 앞의 밤(발표) → 같은 자리의 아침(기사회생). 그림 속 회사 이름 자리는 비워 두었다(2026-11-15)
@@ -370,8 +399,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'chip-glut': CHIP, 'memory-supply': CHIP, 'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
   // 방산 수출: 부두의 전차
   'defense-export': TANK, 'tank-export': TANK, 'warship-order': TANK, 'ammo-order': TANK,
-  // 공장: 물건을 만들고 파는 사건
-  'robot-order': FACTORY, 'solar-record': FACTORY, 'plastic-recycle': FACTORY, 'cloud-deal': FACTORY, 'solid-state-demo': FACTORY,
+  // 전용 그림 (2026-11-16, 공장 대표 그림을 쓰던 다섯): 물류 로봇(새벽 물류센터 영상), 태양전지(등불 아래 전지 판과 33.1%), 페트병 원료(병에서 쏟아지는 알갱이),
+  // 정부 클라우드(문서고에서 날아가는 서류철), 꿈의 배터리(불꽃 위의 배터리). 공장 대표 그림(FACTORY)은 이제 쓰는 사건이 없다
+  'robot-order': ROBOT, 'solar-record': SOLAR, 'plastic-recycle': RECYCLE, 'cloud-deal': CLOUD, 'solid-state-demo': SOLID,
   // 전용 그림 (2026-11-16): 밀가루값(마트 가격표), 리튬 반 토막(포대 창고), 원유 할인(사막의 드럼통), 배터리 공급(부지의 깃발)
   'cost-spike': COST, 'lithium-crash': LITHIUM_CRASH, 'crude-deal': CRUDE, 'battery-supply': BATTERY_SUPPLY,
   // 줄 선 가게: 품절·유행

@@ -298,6 +298,25 @@
     return row;
   });
   const HEROMAP_WINTER = Object.assign({}, HEROMAP, { o: '#e6e2da', O: '#fbf9f2', q: '#b4b0c2', Q: '#8a879e', u: '#2f7a5c', U: '#58a880' });
+  // 여름 옷 (2026-11-16, 맑은 여름 6~8월): 후드 없는 주황 반팔 티. 목이 드러나고, 폰을 든 오른팔과 커피를 든 왼팔은 팔꿈치 아래가 맨팔(살색 s·S, 윤곽 T).
+  // 소매 끝은 23번째 줄의 q 선. 손에 든 것(P·p, c·C·v)의 자리는 그대로라 장면마다 지우는 글자도 같다.
+  const HERO_SUMMER = HERO.map((row, i) => {
+    const put = (r, x, s) => r.slice(0, x) + s + r.slice(x + s.length);
+    if (i === 15) return '.............SSSs.........';
+    if (i === 16) return '........qooooOSSsoo.......';
+    if (i === 23) return put(row, 14, 'qqqqqqq');
+    if (i === 24 || i === 25) return put(row, 13, 'TssssssSs');
+    if (i === 26) return put(row, 13, 'TTssssSSss');
+    if (i === 27) return put(row, 14, 'TTssssSsS');
+    if (i === 28) return put(row, 15, 'TTTssS');
+    if (i === 29) return put(row, 14, 'TTTTT');
+    if (i === 35) return put(row, 14, 'TTTTT');
+    if (i === 36) return put(row, 14, 'Tsssss');
+    if (i === 37) return put(row, 14, 'TssssS');
+    if (i === 38) return put(row, 14, 'TssssT');
+    return row;
+  });
+  const HEROMAP_SUMMER = Object.assign({}, HEROMAP, { T: '#b9785c' });
 
   // 색 지도를 한꺼번에 물들인다 (밤 장면의 인물 등). drop = 지울 글자들
   function tintMap(map, tint, drop) {
@@ -360,5 +379,5 @@
   }
   const fp = { SKIN_WARM, SKIN_NIGHT, SKIN_BLUE, HOOD, HOOD_DIM, PUFF, capsule, finger, sleeve, cuff, phoneBody };
 
-  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, tintMap, fp };
+  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, HERO_SUMMER, HEROMAP_SUMMER, tintMap, fp };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

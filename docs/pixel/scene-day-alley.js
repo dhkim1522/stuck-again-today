@@ -23,8 +23,12 @@
   let M = 0;                 // 0 기본(여름), 1 겨울, 2 눈
   let SP = false;            // 봄 (2026-11-15): M은 0 그대로 두고(겨울 갈림은 모두 M으로), 벚꽃만 바꾼다. 바탕 캐시는 CACHE[3]
   let T = 0;                 // post(내리는 눈)가 읽는 시각
-  const CACHE = [{}, {}, {}, {}];
-  const CK = () => CACHE[SP ? 3 : M];
+  let SU = false;            // 맑은 여름 (2026-11-16): M은 0, 하늘이 더 짙고 지평선은 뿌옇다. 소나기구름처럼 높이 솟은 뭉게구름, 상자의 수박, 전봇대의 매미, 열린 창의 선풍기, 주인공은 반팔 티에 아이스커피. 바탕 캐시는 CACHE[4]
+  let AU = false;            // 가을 (2026-11-16): 같은 나무가 노란 은행나무. 담 너머 나무도 물들고, 길에 은행잎이 쌓이고 팔랑이며 떨어진다. 하늘은 높고 맑다. 바탕 캐시는 CACHE[5]
+  const GINKGO = ['#4a3a14', '#6e5418', '#92701c', '#b88c20', '#d8a828', '#ecc23a', '#f6d85a', '#fbe98a'];
+  const GINKGO_FAR = ['#9a8040', '#b89848', '#d0b050', '#e4c860', '#f0dc80', '#f8eca8'];
+  const CACHE = [{}, {}, {}, {}, {}, {}];
+  const CK = () => CACHE[SP ? 3 : SU ? 4 : AU ? 5 : M];
   // 벚꽃 색: 그늘진 꽃은 자줏빛, 햇빛 받은 꽃은 거의 흰 분홍 (잎 LEAF와 같은 8단계)
   const BLOSSOM = ['#4a2c48', '#6e3a5e', '#9a4e78', '#c46a92', '#de8aaa', '#f0a8bf', '#f9c6d3', '#fee6ec'];
   const BLOSSOM_FAR = ['#8a5878', '#b07090', '#cc8aa6', '#e2a6bc', '#f2c4d2', '#fbe0e8'];
@@ -38,9 +42,11 @@
   const SKY_WINTER = [[0, '#2a5cb0'], [0.3, '#4a84cc'], [0.55, '#7eb0de'], [0.78, '#b4cee8'], [1, '#e6e9f0']];   // 더 희고 찬 하늘, 지평선은 흰 회색
   const SKY_SNOW = [[0, '#6c7898'], [0.4, '#8c96b2'], [0.75, '#aab2c6'], [1, '#c4c9d6']];                       // 눈구름이 덮인 하늘
   const SKY_SPRING = [[0, '#3a70c0'], [0.3, '#5a92d2'], [0.55, '#86b6e2'], [0.78, '#b6d2ea'], [1, '#e4e2e8']];   // 봄: 옅은 안개(황사)에 지평선이 뿌옇다
+  const SKY_SUMMER = [[0, '#123c9c'], [0.3, '#2058bc'], [0.55, '#3c86d8'], [0.78, '#80b8ea'], [1, '#dcebf2']];   // 여름: 머리 위는 더 짙은 파랑, 지평선은 더위에 뿌옇게 희다
+  const SKY_AUTUMN = [[0, '#2458b4'], [0.3, '#3c78cc'], [0.55, '#64a0dc'], [0.78, '#9cc4e8'], [1, '#d4e4f0']];   // 가을: 높고 맑은 하늘, 여름보다 옅고 겨울보다 푸르다
   function skyGrad() {
     const c = CK();
-    return c.sky || (c.sky = K.bandSky(W, H, SP ? SKY_SPRING : M === 2 ? SKY_SNOW : M === 1 ? SKY_WINTER : SKY_KEYS, 20, 236));
+    return c.sky || (c.sky = K.bandSky(W, H, SP ? SKY_SPRING : SU ? SKY_SUMMER : AU ? SKY_AUTUMN : M === 2 ? SKY_SNOW : M === 1 ? SKY_WINTER : SKY_KEYS, 20, 236));
   }
 
   // ───────── 구름 ─────────
@@ -49,7 +55,13 @@
     if (M === 2) return;   // 눈 오는 날은 하늘 전체가 구름
     const c = CK();
     if (!c.clouds) {
-      c.clouds = M === 0 ? [
+      c.clouds = SU ? [ // 여름: 큰 뭉게구름 둘이 소나기구름으로 높이 솟는다. 작은 구름은 같다
+        { c: K.makeCloud(202, 96, 118, 96, { tall: 1.6 }), x: 70, y: 206, v: 0.035 },
+        { c: K.makeCloud(101, 128, 150, 140, { skew: 0.08, tall: 1.5 }), x: 164, y: 244, v: 0.03 },
+        { c: K.makeCloud(303, 46, 12, 16, { puff: 0.11 }), x: 146, y: 66, v: 0.1 },
+        { c: K.makeCloud(404, 30, 8, 10, { puff: 0.12 }), x: 100, y: 122, v: 0.08 },
+        { c: K.makeCloud(505, 24, 7, 8, { puff: 0.13 }), x: 186, y: 100, v: 0.08 },
+      ] : M === 0 ? [
         { c: K.makeCloud(202, 96, 84, 70), x: 70, y: 206, v: 0.035 },
         { c: K.makeCloud(101, 128, 112, 110, { skew: 0.08 }), x: 164, y: 244, v: 0.03 },
         { c: K.makeCloud(303, 46, 12, 16, { puff: 0.11 }), x: 146, y: 66, v: 0.1 },
@@ -242,9 +254,9 @@
     } else {
       // 봄에는 담 너머 나무 둘이 벚나무 (이웃집 마당의 것)
       tuft(B, 12, 128, 284, 12, 6, LEAF_FAR, 26);
-      tuft(B, 13, 152, 281, 10, 8, SP ? BLOSSOM_FAR : LEAF_FAR, 30);
+      tuft(B, 13, 152, 281, 10, 8, SP ? BLOSSOM_FAR : AU ? GINKGO_FAR : LEAF_FAR, 30);
       tuft(B, 14, 166, 285, 7, 5, LEAF_FAR, 14);
-      tuft(B, 15, 193, 280, 6, 7, SP ? BLOSSOM_FAR : LEAF_FAR, 14);
+      tuft(B, 15, 193, 280, 6, 7, SP ? BLOSSOM_FAR : AU ? GINKGO_FAR : LEAF_FAR, 14);
     }
   }
 
@@ -489,6 +501,12 @@
       for (const [bx, by] of [[10, 302], [10, 294]]) { B.rect(bx, by, 15, 8, '#c69a62'); B.hline(bx, by, 15, '#e2bc84'); B.vline(bx + 14, by + 1, 7, '#9a7044'); B.hline(bx, by + 7, 15, '#9a7044'); B.hline(bx + 2, by + 3, 11, '#9a7044'); }
       for (let k = 0; k < 6; k++) { B.px(11 + k * 2, 293, '#f6a030'); B.px(12 + k * 2, 292, '#fbc050'); if (k & 1) B.px(12 + k * 2, 291, '#6a9a4c'); }
       B.rect(16, 296, 5, 3, '#d23240'); B.px(17, 297, '#fbf7ea');   // 산지 딱지
+    } else if (SU) { // 여름: 노란 상자에 수박 셋 (짙은 초록에 검은 줄), 맨 위는 반으로 잘라 빨간 속이 보인다. 상자 옆에 "수박" 손글씨 값표
+      B.rect(10, 300, 15, 10, '#edb632'); B.frame(10, 300, 15, 10, '#b27e1c'); B.hline(11, 301, 13, '#fbd65c');
+      for (let k = 0; k < 4; k++) B.vline(12 + k * 3, 303, 6, '#c08e22');
+      for (const [cx, cy] of [[14, 296.5], [21, 296.5]]) { B.disc(cx, cy, 3.6, '#2e7a48'); B.disc(cx - 1.2, cy - 1.2, 1.6, '#5aa468'); B.px(cx + 1, cy - 3, '#1e5030'); B.px(cx + 2, cy - 1, '#1e5030'); B.px(cx + 3, cy + 1, '#1e5030'); B.px(cx, cy + 2, '#1e5030'); B.px(cx - 2, cy + 1, '#1e5030'); }
+      B.disc(17.5, 291, 3.2, '#2e7a48'); B.ellipse(17.5, 291, 2.4, 1.8, '#e8485a'); B.hline(16, 290, 3, '#f8788a'); B.px(18, 292, '#2a1a30'); B.px(16, 291, '#2a1a30');
+      B.rect(4, 296, 6, 4, '#fbf7ea'); B.hline(5, 297, 4, '#d83a40'); B.hline(5, 298, 3, '#1c1a34');
     } else {
       // 노란 상자의 대파와 배추
       B.rect(10, 300, 15, 10, '#edb632'); B.frame(10, 300, 15, 10, '#b27e1c'); B.hline(11, 301, 13, '#fbd65c');
@@ -529,6 +547,15 @@
         B.px(x, y, PETAL[r() < 0.6 ? 0 : 1]); if (r() < 0.4) B.px(x + 1, y, PETAL[2]);
       }
       for (let i = 0; i < 14; i++) { const x = 4 + (r() * 60 | 0); B.px(x, 311 + (r() < 0.5 ? 0 : 1), PETAL[1]); }   // 갓돌 아래 모인 꽃잎
+      return;
+    }
+    if (AU) { // 가을: 길에 쌓인 은행잎. 나무 아래(왼쪽)에 두껍고 갓돌 밑에 쓸려 모였다. 부채꼴은 두 칸 가로 + 한 칸 세로
+      const r = rng(37);
+      for (let i = 0; i < 110; i++) {
+        const x = Math.pow(r(), 1.3) * 160 | 0, y = 312 + (r() * 58 | 0), c = r();
+        B.px(x, y, c < 0.45 ? '#ecc23a' : c < 0.8 ? '#f6d85a' : '#c89a2c'); if (r() < 0.6) B.px(x + 1, y, '#d8a828'); if (r() < 0.3) B.px(x, y + 1, '#b88c20');
+      }
+      for (let i = 0; i < 24; i++) { const x = 2 + (r() * 80 | 0); B.px(x, 311 + (r() < 0.5 ? 0 : 1), '#f6d85a'); B.px(x + 1, 311, '#d8a828'); }
       return;
     }
     const r = rng(23);
@@ -671,6 +698,12 @@
     for (let y = 286; y < 306; y++) for (let k = 0; k < 5; k++) B.px(x + k, y, ((y + k) >> 2) & 1 ? '#f2c230' : '#2c2a44');
     B.vline(x, 286, 20, '#fbe27a'); B.px(x, 290, '#55526a'); B.px(x, 294, '#fbe27a');
     B.rect(x - 1, GY, 7, 2, '#8f8c9e');
+    if (SU) { // 여름: 기둥에 붙은 매미 (갈색 몸통, 비치는 날개 한 쌍) 와 그 아래 매달린 매미 허물
+      B.rect(x + 1, 238, 3, 7, '#4a3a28'); B.rect(x, 237, 5, 3, '#5e4a30'); B.hline(x + 1, 238, 3, '#7a6240'); B.px(x, 238, '#1c1a20'); B.px(x + 4, 238, '#1c1a20');
+      B.A = 0.55; B.poly([[x + 1, 240], [x - 1, 243], [x, 248], [x + 2, 246]], '#eef4f8'); B.poly([[x + 3, 240], [x + 5, 243], [x + 4, 248], [x + 2, 246]], '#eef4f8'); B.A = 1;
+      B.px(x, 244, '#9aa4b0'); B.px(x + 4, 244, '#9aa4b0');
+      B.rect(x + 2, 262, 2, 4, '#c8a878'); B.px(x + 1, 262, '#a88858'); B.px(x + 4, 263, '#a88858');
+    }
     if (M === 2) { cap(B, 102, 68, 27, 2, 71); cap(B, 105, 76, 21, 1, 72); cap(B, 119, 84, 10, 2, 73); cap(B, 118, 160, 12, 2, 74); cap(B, 110, 190, 11, 2, 75); cap(B, x, 60, 5, 2, 76); }   // 가로대·변압기·가로등·표지판·기둥 꼭대기의 눈
   }
 
@@ -682,7 +715,7 @@
     br([[22, 58], [28, 84], [24, 112], [18, 138]], 3);
     br([[50, 50], [56, 66], [52, 78]], 2);
     br([[74, 44], [86, 52]], 1); br([[60, 46], [70, 26], [84, 14]], 2); br([[28, 84], [42, 92]], 1);
-    if (!M) { for (const p of getCanopy()) drawPuff(B, p, SP ? BLOSSOM : LEAF); return; }   // 봄: 같은 나무가 벚나무로 핀다
+    if (!M) { for (const p of getCanopy()) drawPuff(B, p, SP ? BLOSSOM : AU ? GINKGO : LEAF); return; }   // 봄: 같은 나무가 벚나무로 핀다. 가을: 노란 은행나무
     // 겨울: 잎이 다 졌다. 굵은 가지에서 잔가지가 하늘로 갈라져 나간다. 눈 오는 날은 가지 위에 눈이 얹혔다
     const twig = (x0, y0, x1, y1, d) => {
       B.line(x0, y0, x1, y1, d > 1 ? '#5a4a60' : '#3e3048');
@@ -752,7 +785,7 @@
       const p = ps[i];
       if (p.l < 0.45) break;
       const k = Math.sin(t * 1.3 + p.ph);
-      if (k > 0.55) drawPuff(S, p, SP ? BLOSSOM : LEAF, 1);
+      if (k > 0.55) drawPuff(S, p, SP ? BLOSSOM : AU ? GINKGO : LEAF, 1);
     }
   }
   function birds(S, t) {
@@ -803,7 +836,8 @@
   }
   function hero(S, t) {
     const x = 138, y = 277;
-    const HR = M ? K.HERO_WINTER : HERO, HM = M ? K.HEROMAP_WINTER : HEROMAP;
+    // 여름: 반팔 티, 손의 커피는 얼음 든 아이스커피(투명 컵, 갈색, 빨대)라 김이 없다
+    const HR = M ? K.HERO_WINTER : SU ? K.HERO_SUMMER : HERO, HM = M ? K.HEROMAP_WINTER : SU ? Object.assign({}, K.HEROMAP_SUMMER, { c: '#8a5a38', C: '#6a3e22', v: '#dcecf4' }) : HEROMAP;
     // 바닥 그림자 (눈 오는 날은 해가 없다)
     if (M !== 2) for (let yy = -3; yy <= 3; yy++) for (let xx = -16; xx <= 16; xx++) {
       if ((xx * xx) / 256 + (yy * yy) / 9 > 1) continue;
@@ -816,6 +850,7 @@
     if ((t % 4.2) < 0.15) S.px(x + 21, y + 8 + breath, '#d89a78'); // 눈 깜빡임
     // 화면을 넘기는 엄지
     if (Math.floor(t * 1.2) % 3 === 0) S.px(x + 21, y + 24, '#f4c49c');
+    if (SU) { S.px(x + 21, y + 35, '#f4f8fb'); S.px(x + 23, y + 36, '#f4f8fb'); S.vline(x + 22, y + 30, 4, '#f06a8a'); return; }   // 얼음과 빨대
     // 커피 김
     for (let k = 0; k < 3; k++) {
       const u = ((t * 0.5 + k / 3) % 1);
@@ -840,6 +875,16 @@
       }
       return;
     }
+    if (AU) { // 가을: 은행잎이 팔랑이며 많이 떨어진다. 좌우로 크게 흔들리고 느리다
+      for (let i = 0; i < 12; i++) {
+        const per = 8 + (i % 4) * 1.9, u = ((t + i * 2.6) % per) / per;
+        const x = 4 + (i * 19) % 110 + u * 40 + Math.sin(u * 7 + i) * 9, y = 50 + (i % 3) * 28 + u * 280 + Math.sin(u * 15 + i * 2) * 3;
+        if (y > 404) continue;
+        const px = Math.round(x), py = Math.round(y), c = i & 1 ? '#f6d85a' : '#ecc23a';
+        S.px(px, py, c); S.px(px + 1, py, c); if (Math.sin(u * 7 + i) > 0) S.px(px, py + 1, '#c89a2c'); else S.px(px + 1, py + 1, '#c89a2c');
+      }
+      return;
+    }
     for (let i = 0; i < 4; i++) {
       const per = 9 + i * 2.3, u = ((t + i * 3.7) % per) / per;
       const x = 20 + i * 24 + u * 46 + Math.sin(u * 11 + i) * 6, y = 120 + u * 230;
@@ -847,6 +892,13 @@
       S.px(Math.round(x), Math.round(y), c);
       S.px(Math.round(x) + (Math.sin(u * 20 + i) > 0 ? 1 : -1), Math.round(y) + 1, '#72a652');
     }
+  }
+  // 여름: 2층 열린 창 안의 선풍기. 고개를 저어 날개가 보이는 폭이 바뀐다
+  function windowFan(S, t) {
+    const sw = Math.sin(t * 0.8), fx = 74 + Math.round(sw * 1.5), rx = 2 + Math.abs(sw) * 2;
+    S.vline(74, 210, 9, '#9a9cb0'); S.hline(72, 219, 5, '#9a9cb0');
+    S.ellipse(fx, 207, rx, 4, '#d8dce6'); S.ellipse(fx, 207, Math.max(0.8, rx - 1.4), 2.6, '#f4f6fa'); S.px(fx, 207, '#5a5e78');
+    if (Math.floor(t * 12) & 1) S.px(fx + (sw > 0 ? 1 : -1), 206, '#a8acbc');
   }
   function pinwheel(S, t) {
     const x = 36, y = 280, f = Math.floor(t * 6) & 3;
@@ -890,13 +942,14 @@
   const OPT = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   const OPT_SNOW = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0, post: snowfall };
   function draw(S, t, mode) {
-    SP = mode === 3; M = SP ? 0 : (mode || 0); T = t;
+    SP = mode === 3; SU = mode === 4; AU = mode === 5; M = SP || SU || AU ? 0 : (mode || 0); T = t;
     S.col.set(skyGrad()); S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
     if (M !== 2) plane(S, t);
     drawClouds(S, t);
     drawFar(S, t);
     const ph = clamp(Math.round(Math.sin(t * 0.8) * 1.3 + Math.sin(t * 2.1) * 0.3), -1, 1) + 1;
     K.over(S, getFront(ph));
+    if (SU) windowFan(S, t);
     laundry(S, t);
     shimmer(S, t);
     birds(S, t);
@@ -912,4 +965,6 @@
   root.PXScenes.dayAlleyWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 1) };
   root.PXScenes.dayAlleySnow = { w: W, h: H, draw: (S, t) => draw(S, t, 2) };
   root.PXScenes.dayAlleySpring = { w: W, h: H, draw: (S, t) => draw(S, t, 3) };   // 봄: 벚나무, 날리는 꽃잎, 뿌연 하늘 (2026-11-15)
+  root.PXScenes.dayAlleySummer = { w: W, h: H, draw: (S, t) => draw(S, t, 4) };   // 맑은 여름: 짙은 하늘과 소나기구름, 수박, 매미, 창의 선풍기, 반팔과 아이스커피 (2026-11-16)
+  root.PXScenes.dayAlleyAutumn = { w: W, h: H, draw: (S, t) => draw(S, t, 5) };   // 가을: 노란 은행나무, 길에 쌓인 은행잎, 팔랑이며 지는 잎, 높은 하늘 (2026-11-16)
 })(typeof globalThis !== 'undefined' ? globalThis : this);

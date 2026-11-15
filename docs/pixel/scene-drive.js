@@ -641,4 +641,14 @@
   root.PXScenes.nightRainSpringBadCar = mk({ night: true, weather: 'rain', spring: true, bad: true });
   // 장마 (2026-11-16): 비 오는 아침 출근길의 차 안. 걷는 장마 판(scene-morning-subway.js의 morningSubwayRainSummer)과 같은 이름 뒤에 Car. 퇴근길 장마 판의 Car는 scene-night-rain.js가 비 오는 차 안 컷으로 잇는다
   root.PXScenes.morningSubwayRainSummerCar = mk({ weather: 'rain' });
+  // 맑은 여름 (2026-11-16): 차 안은 맑은 판 그대로 (여름 소품은 거리 판에만)
+  root.PXScenes.morningSubwaySummerCar = mk({});
+  root.PXScenes.nightSummerCar = mk({ night: true });
+  root.PXScenes.nightSummerBadCar = mk({ night: true, bad: true });
+  // 가을 (2026-11-16): 차 안은 기본 판 그대로 (은행나무는 거리·전철 판에만)
+  root.PXScenes.morningSubwayAutumnCar = mk({});
+  root.PXScenes.nightAutumnCar = mk({ night: true });
+  root.PXScenes.nightAutumnBadCar = mk({ night: true, bad: true });
+  root.PXScenes.nightRainAutumnCar = mk({ night: true, weather: 'rain' });
+  root.PXScenes.nightRainAutumnBadCar = mk({ night: true, weather: 'rain', bad: true });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

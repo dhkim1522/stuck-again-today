@@ -35,13 +35,20 @@
   const PAL_DAY = { mtnEdge: '#d2d6ee', mtn: '#bcc6e8', cityA: '#8ea4dc', cityB: '#a0b4e4', cityTop: '#f8dcc0', cityL: '#f0d0c0', cityRA: '#7c94d0', winLit: '#fff4d0', winDk: '#7c94d0', farWater: ['#8ab8e6', '#d4e2f4', '#7cace0'], farBridge: ['#93a8d8', '#e4e8f4', '#8098d0', '#a4b6e2'], nearWater: ['#6e9ed6', '#6292cc', '#5886c2'], rip: ['#9cc4ec', '#7eaee0'], streak: ['#4f7ebc', '#a8ccf0'] };
   const PAL_RAIN = { mtnEdge: '#aeb6c8', mtn: '#9ea8bc', cityA: '#76829c', cityB: '#8692ac', cityTop: '#a0aabc', cityL: '#96a0b4', cityRA: '#66728c', winLit: '#f4dc98', winDk: '#5a6680', farWater: ['#78848e', '#98a2aa', '#6a7680'], farBridge: ['#848e9e', '#b0b8c2', '#727c8e', '#929cac'], nearWater: ['#66727a', '#5c6870', '#545e66'], rip: ['#8a949c', '#78828a'], streak: ['#4a545c', '#949ea4'] };
   let C = PAL_DAY;
+  // 맑은 여름 (2026-11-16): morningSubwaySummer. 짙은 파랑에서 지평선의 흰 아지랑이로 떨어지는 하늘, 더 센 해무리, 큰 뭉게구름이 소나기구름으로 솟는다.
+  //   주인공은 반팔 티(kit.HERO_SUMMER)에 땀 한 방울, 손잡이 잡은 사람은 부채질, 오른쪽 창 바깥 유리에 매미 한 마리가 붙어 있다. 색은 맑은 아침 판(PAL_DAY) 그대로
+  let summer = false, skyU = null, clU = null;
+  const SKYU = [[0, '#2558c0'], [0.4, '#5a98dc'], [0.72, '#b8d8ee'], [0.9, '#f4ead8'], [1, '#fdf4de']];
   function back(S, t) {
-    S.col.set(monsoon ? (skyM || (skyM = K.bandSky(W, H, SKYM, 16, HZ, 1.25))) : sky || (sky = K.bandSky(W, H, SKYK, 16, HZ, 1.25)));
+    S.col.set(monsoon ? (skyM || (skyM = K.bandSky(W, H, SKYM, 16, HZ, 1.25))) : summer ? (skyU || (skyU = K.bandSky(W, H, SKYU, 16, HZ, 1.25))) : sky || (sky = K.bandSky(W, H, SKYK, 16, HZ, 1.25)));
+    if (summer) { S.A = 0.18; S.disc(SUN[0], SUN[1], 44, '#fff4d8'); S.A = 0.22; S.disc(SUN[0], SUN[1], 32, '#fff0c8'); }
     if (!monsoon) { S.A = 0.2; S.disc(SUN[0], SUN[1], 30, '#fff0c8'); S.A = 0.35; S.disc(SUN[0], SUN[1], 19, '#fff4d0'); S.A = 1; S.disc(SUN[0], SUN[1], 10, '#fffbe8'); }
     if (!cl) cl = [[K.makeCloud(41, 118, 62, 84, { skew: 0.06 }), 150, 96, 0.8], [K.makeCloud(42, 60, 20, 28, { puff: 0.12 }), 300, 64, 1.1], [K.makeCloud(43, 34, 9, 12, { puff: 0.13 }), 60, 52, 1.0], [K.makeCloud(44, 22, 6, 8, { puff: 0.15 }), 232, 30, 1.2], [K.makeCloud(45, 54, 8, 14, { puff: 0.1 }), 130, 22, 1.3], [K.makeCloud(46, 40, 7, 11, { puff: 0.11 }), 330, 86, 0.9], [K.makeCloud(47, 28, 6, 8, { puff: 0.13 }), 20, 78, 0.9], [K.makeCloud(48, 96, 40, 52, { skew: -0.05 }), 356, 98, 0.8]];
     // 겨울에는 큰 뭉게구름 둘을 낮고 납작한 겨울 구름으로 바꾼다 (2026-11-15)
     if (winter && !clW) clW = cl.map((c, i) => i === 0 ? [K.makeCloud(41, 140, 13, 50, { puff: 0.07 }), 150, 96, 0.8] : i === 7 ? [K.makeCloud(48, 104, 10, 36, { puff: 0.08 }), 356, 98, 0.8] : c);
-    for (const c of (winter ? clW : cl)) K.blitCloud(S, c[0], ((c[1] - t * c[3]) % 400 + 400) % 400 - 90, c[2], monsoon ? GREYCLOUD : WARM);
+    // 여름에는 큰 뭉게구름이 소나기구름으로 높이 솟는다 (2026-11-16)
+    if (summer && !clU) clU = cl.map((c, i) => i === 0 ? [K.makeCloud(41, 118, 96, 112, { skew: 0.05, tall: 1.6 }), 150, 96, 0.8] : i === 7 ? [K.makeCloud(48, 96, 60, 70, { skew: -0.05, tall: 1.5 }), 356, 98, 0.8] : c);
+    for (const c of (winter ? clW : summer ? clU : cl)) K.blitCloud(S, c[0], ((c[1] - t * c[3]) % 400 + 400) % 400 - 90, c[2], monsoon ? GREYCLOUD : WARM);
     // 높은 하늘의 새털구름과 비행기 구름 (장마에는 없다)
     if (!monsoon) for (let i = 0; i < 16; i++) {
       const len = 14 + Math.floor(hash(i * 5 + 1) * 34), x = Math.round(((hash(i * 9 + 2) * 300 - t * 0.6) % 300 + 300) % 300 - 50), y = 6 + Math.floor(hash(i * 7 + 3) * 34);
@@ -64,11 +71,11 @@
       if (b[4] < 0.15 && b[1] > 8) { S.rect(x + 2, y - 3, b[1] - 4, 3, body); S.hline(x + 2, y - 3, b[1] - 4, C.cityTop); }
     }
     // 봄 (2026-11-15): 강 건너 둑길의 벚나무 줄. 도시 발치에 분홍 띠가 도시와 같은 빠르기로 흐른다
-    if (spring) {
+    if (spring || autumn) { // 가을(2026-11-16)에는 같은 둑길이 노란 은행나무 줄
       for (const rep of [0, 420]) for (let k = 0; k < 36; k++) {
         const cx = Math.round(k * 12 + (hash(k * 7 + 1) * 6 | 0) - off + rep);
         if (cx < -12 || cx > W + 12) continue;
-        K.tuft(S, 300 + k, cx, HZ - 3, 6 + (hash(k * 3 + 2) * 3 | 0), 3 + (hash(k * 5 + 4) * 2 | 0), BLOSSOM_FAR, 9);
+        K.tuft(S, 300 + k, cx, HZ - 3, 6 + (hash(k * 3 + 2) * 3 | 0), 3 + (hash(k * 5 + 4) * 2 | 0), autumn ? GINKGO_FAR : BLOSSOM_FAR, 9);
       }
       for (let x = 0; x < W; x++) if (hash2(x + Math.round(off), 77) < 0.35) S.px(x, HZ - 1, '#9a6a80');   // 둑길의 나무 밑동
     }
@@ -213,12 +220,13 @@
     // 왼쪽 창: 서서 폰을 보는 주인공
     S.clip(WINS[0][0], WT, WINS[0][1], WB - WT);
     const hx = 30 + sway, hy = FY - 69;
-    const HR = winter ? K.HERO_WINTER : K.HERO, HM = winter ? K.HEROMAP_WINTER : K.HEROMAP;
+    const HR = winter ? K.HERO_WINTER : summer ? K.HERO_SUMMER : K.HERO, HM = winter ? K.HEROMAP_WINTER : summer ? K.HEROMAP_SUMMER : K.HEROMAP;
     S.sprite(hx, hy + 15, HR.slice(15), HM);
     S.sprite(hx, hy + (Math.sin(t * 1.4) > 0.3 ? 1 : 0), HR.slice(0, 15), HM);
     S.px(hx + 9, hy + 2, '#fff0c8'); S.px(hx + 8, hy + 3, '#fff0c8'); S.px(hx + 8, hy + 16, '#fcd088');                            // 해를 받은 가장자리
     if ((t % 4.2) < 0.15) S.px(hx + 21, hy + 8, '#d89a78');
     if (Math.floor(t * 1.2) % 3 === 0) S.px(hx + 21, hy + 24, '#f4c49c');
+    if (summer) { const su = (t % 6) / 6; if (su < 0.5) { S.px(hx + 20, hy + 7 + Math.round(su * 8), '#9ad4ff'); S.px(hx + 20, hy + 6 + Math.round(su * 8), '#d8f0ff'); } }   // 여름: 관자놀이의 땀 한 방울
     if (monsoon) { S.vline(hx + 1, hy + 18, WB - hy - 18, '#1e2040'); S.vline(hx + 2, hy + 18, WB - hy - 18, '#363a68'); S.hline(hx, hy + 17, 3, '#8a6a40'); S.px(hx, hy + 18, '#8a6a40'); S.px(hx + 1, hy + 26, '#9fb4e8'); }   // 장마: 옆에 세운 접은 우산
     S.unclip();
     // 오른쪽 창: 손잡이를 잡고 선 사람 (이쪽을 봄), 그 옆에 신문 든 사람의 등
@@ -230,7 +238,12 @@
       S.rect(x - 1, top + 11, 3, 2, '#d8a078'); S.ellipse(x, top + 6, 4.6, 5.4, '#f0c098');
       S.ellipse(x, top + 3, 5.2, 3.6, '#3a2a30'); S.rect(x - 6, top + 3, 2, 8, '#3a2a30'); S.rect(x + 5, top + 3, 2, 8, '#3a2a30'); S.hline(x - 4, top + 5, 9, '#3a2a30');
       S.hline(x - 3, top + 8, 2, '#2a2040'); S.hline(x + 2, top + 8, 2, '#2a2040'); S.rect(x - 3, top + 9, 7, 4, '#f4f4ee'); S.hline(x - 3, top + 12, 7, '#c8cad8');
-      if (monsoon) { S.vline(x + 13, top + 9, yb - top - 9, '#1e2040'); S.vline(x + 14, top + 9, yb - top - 9, '#363a68'); S.hline(x + 12, top + 8, 3, '#8a6a40'); S.px(x + 14, top + 16, '#9fb4e8'); } }   // 장마: 접은 우산
+      if (monsoon) { S.vline(x + 13, top + 9, yb - top - 9, '#1e2040'); S.vline(x + 14, top + 9, yb - top - 9, '#363a68'); S.hline(x + 12, top + 8, 3, '#8a6a40'); S.px(x + 14, top + 16, '#9fb4e8'); }   // 장마: 접은 우산
+      if (summer) { // 여름: 다른 손의 부채질 (턱 옆에서 위아래로)
+        const fw = Math.sin(t * 7) > 0 ? 0 : 2, fx = x - 12, fy = top + 8 + fw;
+        S.rect(x - 6, top + 14, 3, 4, '#f0c098'); S.line(x - 6, top + 15, fx + 3, fy + 5, '#d8a078');
+        S.poly([[fx, fy], [fx + 7, fy], [fx + 5, fy + 5], [fx + 2, fy + 5]], '#f6d24c'); S.hline(fx + 1, fy + 1, 5, '#fff4b0'); S.px(fx + 3, fy + 3, '#e8b030');
+      } }
     { const x = 184, top = FY - 71;
       S.poly([[x - 9, yb], [x - 9, top + 18], [x - 6, top + 13], [x + 6, top + 13], [x + 9, top + 18], [x + 9, yb]], '#3c4878'); S.vline(x - 9, top + 18, 20, '#7f8cc0'); S.line(x - 6, top + 13, x - 9, top + 18, '#7f8cc0');
       S.rect(x - 1, top + 11, 3, 3, '#d8a078'); S.ellipse(x, top + 6, 5, 6, '#221e30'); S.px(x - 3, top + 1, '#fff0c8'); S.px(x - 4, top + 2, '#55506a'); S.rect(x + 5, top + 6, 1, 3, '#e0a078'); }
@@ -262,6 +275,13 @@
     for (const [wx, ww] of WINS) glass(B, wx, WT, ww, WB - WT);
     glass(B, l1, WT + 2, 19, WB - WT + 7); glass(B, l2, WT + 2, 19, WB - WT + 7);
     for (const [wx, ww] of WINS) { S.rect(wx, WT + 11, Math.min(ww, W - wx), 2, '#aab0bc'); S.hline(wx, WT + 11, Math.min(ww, W - wx), '#f2f4f6'); }
+    if (summer) { // 여름: 오른쪽 창 바깥 유리에 붙은 매미 (갈색 몸통, 비치는 날개 한 쌍, 가끔 날개가 떨린다)
+      const cx = WINS[1][0] + 26, cy = WT + 25, tr = (t % 2.6) < 0.2 ? 1 : 0;
+      S.A = 0.5; S.poly([[cx - 1, cy + 2], [cx - 4 - tr, cy + 6], [cx - 3, cy + 12], [cx, cy + 9]], '#e8f0f4'); S.poly([[cx + 1, cy + 2], [cx + 4 + tr, cy + 6], [cx + 3, cy + 12], [cx, cy + 9]], '#e8f0f4'); S.A = 1;
+      S.line(cx - 3 - tr, cy + 6, cx - 1, cy + 10, '#8a9aa4'); S.line(cx + 3 + tr, cy + 6, cx + 1, cy + 10, '#8a9aa4');
+      S.rect(cx - 1, cy + 1, 3, 9, '#4a3a28'); S.rect(cx - 2, cy, 5, 4, '#5e4a30'); S.hline(cx - 1, cy + 1, 3, '#7a6240'); S.px(cx - 2, cy + 1, '#1c1a20'); S.px(cx + 2, cy + 1, '#1c1a20');
+      S.px(cx - 2, cy + 5, '#2a2420'); S.px(cx + 2, cy + 5, '#2a2420'); S.px(cx - 2, cy + 7, '#2a2420'); S.px(cx + 2, cy + 7, '#2a2420');
+    }
     // 배려석 표시, 차 번호, 행선 안내판
     S.rect(74, WB - 9, 7, 7, '#f08cac'); S.sprite(75, WB - 8, ['w.w.w', 'wwwww', '.www.', '..w..'], { w: '#fff0f4' });
     S.digits(138, WB + 20, '2718', '#55597c');
@@ -348,14 +368,17 @@
   // 봄 (2026-11-15): morningSubwaySpring은 강 건너 둑길에 벚나무 줄, 전철 곁으로 꽃잎이 뒤로 날린다. 옷은 기본
   let spring = false;
   const BLOSSOM_FAR = ['#b07090', '#cc8aa6', '#e2a6bc', '#f2c4d2', '#fbe0e8', '#fff2f6'];
+  // 가을 (2026-11-16): morningSubwayAutumn은 둑길의 은행나무 줄, 전철 곁으로 은행잎이 뒤로 날린다. 옷은 기본
+  let autumn = false;
+  const GINKGO_FAR = ['#9a8040', '#b89848', '#d0b050', '#e4c860', '#f0dc80', '#f8eca8'];
   function postSpring(out, w, h) {
     post(out, w, h);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < (autumn ? 44 : 70); i++) {
       const near = i % 5 === 0, sp = near ? 22 + hash(i * 3 + 2) * 10 : 9 + hash(i * 3 + 2) * 7;
       const y = (hash(i * 23 + 7) * (h + 20) + T * sp + Math.sin(T * 2 + i) * 3) % (h + 20) - 10;
       const span = w + 60, x = (((hash(i * 17 + 3) * span - T * (near ? 52 : 30)) % span) + span) % span - 20;
       const px = Math.round(x), py = Math.round(y);
-      const c = hash(i * 11 + 5) < 0.5 ? [250, 190, 206] : [252, 214, 224];
+      const c = autumn ? (hash(i * 11 + 5) < 0.5 ? [236, 196, 70] : [248, 224, 120]) : hash(i * 11 + 5) < 0.5 ? [250, 190, 206] : [252, 214, 224];
       for (const [dx, dy, a] of (near ? [[0, 0, 1], [1, 0, 0.9], [0, 1, 0.6]] : [[0, 0, 0.8]])) {
         const qx = px + dx, qy = py + dy;
         if (qx < 0 || qx >= w || qy < 0 || qy >= h) continue;
@@ -389,7 +412,7 @@
     }
   }
   function draw(S, t, mode) {
-    spring = mode === 'spring'; monsoon = mode === 'monsoon'; winter = !!mode && !spring && !monsoon; snow = mode === 'snow';
+    spring = mode === 'spring'; monsoon = mode === 'monsoon'; summer = mode === 'summer'; autumn = mode === 'autumn'; winter = !!mode && !spring && !monsoon && !summer && !autumn; snow = mode === 'snow';
     C = monsoon ? PAL_RAIN : PAL_DAY;
     S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
     back(S, t);
@@ -399,8 +422,11 @@
     riders(S, t);
     wheels(S, t);
     T = t;
-    return { ambient: snow ? [0.94, 0.96, 1.02] : monsoon ? [0.9, 0.92, 0.98] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : spring ? postSpring : monsoon ? postRain : post };
+    return { ambient: snow ? [0.94, 0.96, 1.02] : monsoon ? [0.9, 0.92, 0.98] : summer ? [1.03, 1.01, 0.96] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : spring || autumn ? postSpring : monsoon ? postRain : post };
   }
+  root.PXScenes = root.PXScenes || {};
+  root.PXScenes.morningSubwaySummer = { w: W, h: H, draw: (S, t) => draw(S, t, 'summer') };   // 맑은 여름 (2026-11-16). 차 안 판은 scene-drive.js
+  root.PXScenes.morningSubwayAutumn = { w: W, h: H, draw: (S, t) => draw(S, t, 'autumn') };   // 가을 (2026-11-16): 둑길의 은행나무, 날리는 은행잎
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.morningSubway = { w: W, h: H, draw: (S, t) => draw(S, t) };
   root.PXScenes.morningSubwayWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 'winter') };

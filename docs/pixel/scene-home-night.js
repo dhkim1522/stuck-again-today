@@ -356,6 +356,27 @@
     S.px(x + 15, by - 4, '#e04855'); S.px(x + 2, by - 4, '#79b06a');                            // 손잡이 쪽 전원등
     lights.push({ x: x + 9, y: by - 14, r: 58, c: [0.95 * glow, 0.4 * glow, 0.08], mask: (px, py) => (py > by - 26 ? 1 : 0.3) });
   }
+  // 맑은 여름 (2026-11-16): 전기난로 자리의 선풍기. 고개를 저어 날개 둘레가 보이는 폭이 바뀌고, 날개는 돌아서 흐릿하다. by = 바닥에 닿는 줄
+  function fan(S, t, x, by) {
+    const sw = Math.sin(t * 0.7), cx = x + 9 + Math.round(sw * 2), rx = 4 + Math.abs(sw) * 5, cy = by - 30;
+    S.ellipse(x + 9, by - 1, 9, 2.2, '#2a2233'); S.ellipse(x + 9, by - 2, 8, 1.8, '#9a9cb0');            // 받침
+    S.rect(x + 8, by - 20, 3, 18, '#9a9cb0'); S.vline(x + 8, by - 20, 18, '#dcdfe8'); S.vline(x + 10, by - 20, 18, '#5a5e78');   // 기둥
+    S.rect(x + 6, by - 12, 7, 3, '#dcdfe8'); S.px(x + 7, by - 11, '#e8485a'); S.px(x + 10, by - 11, '#4f9a60');                   // 단추
+    S.ellipse(cx, cy, rx, 9, '#5a5e78'); S.ellipse(cx, cy, Math.max(0.8, rx - 1.2), 7.8, '#dcdfe8');                            // 그물망 테
+    S.ellipse(cx, cy, Math.max(0.6, rx - 2.4), 6.4, Math.floor(t * 12) & 1 ? '#c8c8d0' : '#b5aba9');                           // 도는 날개 (흐릿)
+    for (let k = -6; k <= 6; k += 3) S.hline(Math.round(cx - rx * 0.8), cy + k, Math.round(rx * 1.6), '#9a9cb0');              // 그물 살
+    S.disc(cx, cy, 1.4, '#5a5e78');
+  }
+  // 맑은 여름 (2026-11-16): 선풍기 옆 바닥의 모기향. 초록 소용돌이에 불씨 하나, 가는 연기가 올라간다
+  function coil(S, t, x, y) {
+    S.ellipse(x, y, 6, 1.6, '#2a2233'); S.ellipse(x, y - 1, 5, 1.3, '#9a9cb0');
+    S.ellipse(x, y - 3, 5.5, 2.4, '#2e6a48'); S.ellipse(x, y - 3, 3.6, 1.5, '#4f9a60'); S.ellipse(x, y - 3, 1.8, 0.8, '#2e6a48');
+    S.L = 0; S.px(x + 5, y - 4, Math.floor(t * 3) & 1 ? '#fcd58e' : '#e8485a');
+    for (let k = 0; k < 6; k++) { const u = (t * 0.25 + k / 6) % 1; S.A = 0.35 * (1 - u); S.px(Math.round(x + 5 + Math.sin(u * 7 + t * 0.4) * (1 + u * 3)), Math.round(y - 5 - u * 34), '#c8c8d0'); }
+    S.A = 1; S.L = 1;
+  }
+  const HOT = ['#dcdfe8', '#9a9cb0', '#5a5e78', '#2e6a48', '#4f9a60', '#c8c8d0', '#e8485a'];
+  const PAL_HOT = PAL.concat(HOT), PAL2_HOT = PAL2.concat(HOT);
   // 겨울 (2026-11-15): 책상 위 귤 그릇
   function tangerines(S, x, y) {
     S.ellipse(x + 6, y + 6, 7, 3, '#2f7896'); S.hline(x + 1, y + 4, 11, '#58a8bd');
@@ -396,6 +417,7 @@
     const two = !!(o && o.room === 'two');
     // 겨울(o.winter)·눈 오는 밤(o.snow, 겨울을 포함): 창밖 눈과 성에, 바닥의 전기난로, 책상 위 귤. 가구와 옷은 그대로(난방)
     const snow = !!(o && o.snow), winter = snow || !!(o && o.winter), spring = !!(o && o.spring), rain = !!(o && o.rain);   // rain: 장마(2026-11-16), 창밖만 바뀐다
+    const hot = !!(o && o.hot);   // 맑은 여름(2026-11-16): 난로 자리의 선풍기와 모기향. 창밖은 그대로(노을이 늦게까지 남는 여름 저녁)
     S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
     for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
     for (let y = 0; y < 44; y += 2) S.mul(0, y, W, 2, 0.78 + (y / 44) * 0.22);
@@ -707,6 +729,7 @@
     }
     S.mul(0, 300, W, 3, 0.7); S.mul(0, 303, W, 3, 0.85);
     if (winter) heater(S, t, lights, 58, 328);
+    if (hot) { fan(S, t, 58, 328); coil(S, t, 84, 332); }
 
     // 휴지통
     S.poly([[167, 318], [185, 318], [183, 342], [169, 342]], '#544b5c');
@@ -823,7 +846,7 @@
     lights.push({ x: 83, y: 222, r: 112, c: [0.34, 0.44, 0.8], mask: (x, y) => (y > 200 ? 1 : y < 150 ? 0.25 : 0.25 + ((y - 150) / 50) * 0.75) });
     lights.push({ x: 97, y: 150, r: 120, c: rain ? [0.18, 0.16, 0.3] : [0.34, 0.16, 0.28] });   // 장마에는 노을 대신 흐린 도시 불빛
 
-    return { ambient: [0.36, 0.36, 0.58], lights, palette: rain ? (two ? PAL2_RN : PAL_RN) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
+    return { ambient: [0.36, 0.36, 0.58], lights, palette: hot ? (two ? PAL2_HOT : PAL_HOT) : rain ? (two ? PAL2_RN : PAL_RN) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
@@ -841,4 +864,7 @@
   // 장마 (2026-11-16, 여름의 비 오는 밤): 창밖의 비와 물안개, 유리의 물방울과 김
   root.PXScenes.homeNightRainSummer = withOpts({ rain: true }, PAL_RN);
   root.PXScenes.homeNightRainSummerTwo = withOpts({ rain: true, room: 'two' }, PAL2_RN);
+  // 맑은 여름 (2026-11-16): 바닥의 선풍기(고개를 젓는다)와 모기향. 창밖은 그대로
+  root.PXScenes.homeNightSummer = withOpts({ hot: true }, PAL_HOT);
+  root.PXScenes.homeNightSummerTwo = withOpts({ hot: true, room: 'two' }, PAL2_HOT);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

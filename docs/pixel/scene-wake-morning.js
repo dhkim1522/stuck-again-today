@@ -44,6 +44,16 @@
   // wx.summer(장마, 2026-11-16): wakeMorningRainSummer. 봄비 아침과 같은 비 오는 창인데 벚나무 가지가 없고, 비가 더 굵고 많으며, 유리 아랫단에 김이 서린다
   const RAIN_SUMMER = ['#56628f', '#7484b0', '#98a8cc', '#b5aba9', '#393268', '#c3c0ea', '#fffbe6', '#a8b0c4'];
   const PAL_SU = PAL.concat(RAIN_SUMMER), PAL2_SU = PAL2.concat(RAIN_SUMMER);
+  // wx.hot(맑은 여름, 2026-11-16): wakeMorningSummer. 얇은 베이지 홑이불, 일찍 뜬 해가 더 세게 들어온 방, 창 바깥 유리에 붙은 매미 한 마리(날개가 가끔 떨린다). 창밖은 그대로
+  const HOT = ['#f2ead8', '#dcd2bc', '#c0b49c', '#9a8e78', '#4a3a28', '#5e4a30', '#7a6240', '#1c1a20', '#eef4f8', '#9aa4b0'];
+  const PAL_HOT = PAL.concat(HOT), PAL2_HOT = PAL2.concat(HOT);
+  function cicada(S, t, cx, cy) {
+    const tr = (t % 2.6) < 0.2 ? 1 : 0;
+    S.A = 0.55; S.poly([[cx - 1, cy + 2], [cx - 4 - tr, cy + 6], [cx - 3, cy + 12], [cx, cy + 9]], '#eef4f8'); S.poly([[cx + 1, cy + 2], [cx + 4 + tr, cy + 6], [cx + 3, cy + 12], [cx, cy + 9]], '#eef4f8'); S.A = 1;
+    S.line(cx - 3 - tr, cy + 6, cx - 1, cy + 10, '#9aa4b0'); S.line(cx + 3 + tr, cy + 6, cx + 1, cy + 10, '#9aa4b0');
+    S.rect(cx - 1, cy + 1, 3, 9, '#4a3a28'); S.rect(cx - 2, cy, 5, 4, '#5e4a30'); S.hline(cx - 1, cy + 1, 3, '#7a6240'); S.px(cx - 2, cy + 1, '#1c1a20'); S.px(cx + 2, cy + 1, '#1c1a20');
+    S.px(cx - 2, cy + 5, '#1c1a20'); S.px(cx + 2, cy + 5, '#1c1a20'); S.px(cx - 2, cy + 7, '#1c1a20'); S.px(cx + 2, cy + 7, '#1c1a20');
+  }
   let blossoms = null;
   function cherryDay(S, t, gx, gy, rain) {
     const K = PX.kit;
@@ -298,6 +308,7 @@
     // 봄(o.spring)·봄비 아침(o.rain, 봄을 포함): 창밖 벚나무 가지와 꽃잎, 비 오는 아침은 흐린 빛에 햇빛 줄기가 없다. 가구와 이불은 그대로
     // 장마(o.summer, 2026-11-16): 비 오는 창에 벚나무가 없다
     const summer = !!(o && o.summer), spring = !!(o && (o.spring || (o.rain && !summer))), rain = !!(o && o.rain);
+    const hot = !!(o && o.hot);   // 맑은 여름(2026-11-16): 홑이불, 센 아침 해, 유리의 매미
     S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
     for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
     for (let y = 0; y < 44; y += 2) S.mul(0, y, W, 2, 0.78 + (y / 44) * 0.22);
@@ -342,6 +353,7 @@
     const WX = 40, WY = 54, WW = 114, WH = 118;
     const gx = WX + 4, gy = WY + 4, gw = WW - 8, gh = WH - 8;
     windowView(S, t, gx, gy, gw, gh, { winter, snow, spring, rain, summer });
+    if (hot) { S.L = 0; cicada(S, t, gx + gw - 14, gy + 9); S.L = 1; }
     const wood = '#8c5b3c', woodHi = '#b07c56', woodDk = '#5c3929';
     S.rect(WX, WY, WW, 4, wood); S.rect(WX, WY + WH - 4, WW, 4, wood);
     S.rect(WX, WY, 4, WH, wood); S.rect(WX + WW - 4, WY, 4, WH, wood);
@@ -682,7 +694,7 @@
     }
 
     // 이불 (윗선을 따라 줄무늬가 무릎의 굴곡을 드러낸다)
-    const quilt = winter ? ['#b0d07e', '#79b06a', '#4a8d5e', '#2e6b58'] : ['#c3c0ea', '#98a8cc', '#7484b0', '#56628f'];   // 겨울에는 두꺼운 초록 극세사 이불
+    const quilt = winter ? ['#b0d07e', '#79b06a', '#4a8d5e', '#2e6b58'] : hot ? ['#f2ead8', '#dcd2bc', '#c0b49c', '#9a8e78'] : ['#c3c0ea', '#98a8cc', '#7484b0', '#56628f'];   // 겨울에는 두꺼운 초록 극세사 이불, 맑은 여름에는 얇은 베이지 홑이불
     for (let x = 0; x < W; x++) {
       const top = Math.round(quiltTop(x));
       for (let y = top; y < H; y++) {
@@ -765,10 +777,10 @@
 
     // 조명: 방 전체가 밝다. 창 둘레와 이불 위쪽에 아침 햇빛이 따뜻하게 얹힌다.
     const dim = snow || rain;   // 해 없는 아침의 방 안 빛 (눈·비 같음)
-    lights.push({ x: 90, y: 300, r: 90, c: dim ? [0.06, 0.08, 0.14] : [0.22, 0.15, 0.02] });
-    lights.push({ x: 97, y: 130, r: 130, c: dim ? [0.08, 0.1, 0.16] : [0.2, 0.16, 0.06] });
+    lights.push({ x: 90, y: 300, r: 90, c: dim ? [0.06, 0.08, 0.14] : hot ? [0.3, 0.22, 0.06] : [0.22, 0.15, 0.02] });
+    lights.push({ x: 97, y: 130, r: 130, c: dim ? [0.08, 0.1, 0.16] : hot ? [0.28, 0.24, 0.12] : [0.2, 0.16, 0.06] });   // 여름 아침은 해가 일찍 떠 더 세게 든다
 
-    return { ambient: dim ? [0.8, 0.81, 0.9] : [0.84, 0.82, 0.86], lights, palette: summer ? (two ? PAL2_SU : PAL_SU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
+    return { ambient: dim ? [0.8, 0.81, 0.9] : hot ? [0.9, 0.88, 0.9] : [0.84, 0.82, 0.86], lights, palette: hot ? (two ? PAL2_HOT : PAL_HOT) : summer ? (two ? PAL2_SU : PAL_SU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
@@ -788,4 +800,7 @@
   // 장마 (2026-11-16, 여름의 비 오는 아침): 벚나무 없는 비 오는 창, 굵은 비, 유리 아랫단의 김
   root.PXScenes.wakeMorningRainSummer = withOpts({ rain: true, summer: true }, PAL_SU);
   root.PXScenes.wakeMorningRainSummerTwo = withOpts({ rain: true, summer: true, room: 'two' }, PAL2_SU);
+  // 맑은 여름 (2026-11-16): 얇은 홑이불, 센 아침 해, 유리의 매미
+  root.PXScenes.wakeMorningSummer = withOpts({ hot: true }, PAL_HOT);
+  root.PXScenes.wakeMorningSummerTwo = withOpts({ hot: true, room: 'two' }, PAL2_HOT);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

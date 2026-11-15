@@ -4,10 +4,10 @@
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
 import { TIME } from '../data/time.ts';
-import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
+import { advance, playerStart, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, loadAccount, newAccount, portfolio, saveAccount, sync, type Account, type GameWorld } from '../engine/player.ts';
-import { specialDaysOf } from '../engine/conditions.ts';
+import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { GUIDE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
 import { World, type Checkpoint } from '../engine/world.ts';
@@ -169,8 +169,22 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 아니면 그대로 */
+export function alleyScene(season: string, weather: string): string {
+  return weather === 'snow' ? 'dayAlleySnow' : season === 'winter' ? 'dayAlleyWinter' : 'dayAlley';
+}
+
+/** 처음 시작 화면의 장면: 이 사람이 들어올 첫날(오늘, 주말·휴장일이면 다음 거래일)의 계절·날씨로.
+ *  화면 확인용 #start-winter·#start-snow는 그 판으로 */
+export function startScene(): string {
+  const force = location.hash.match(/^#start-(winter|snow)$/)?.[1];
+  if (force) return alleyScene(force === 'winter' ? 'winter' : '', force === 'snow' ? 'snow' : '');
+  const date = world.calendar.dateOf(playerStart(world.calendar, today()).day);
+  return alleyScene(seasonOf(date), new WeatherBook(world.seed, world.calendar).on(date));
+}
+
 export function load(): Game | null {
-  if (devMode) return location.hash === '#start' ? null : devGame();
+  if (devMode) return /^#start(-|$)/.test(location.hash) ? null : devGame();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {

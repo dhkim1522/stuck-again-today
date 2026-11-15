@@ -1,7 +1,7 @@
 // 움직임 줄이기 (2026-11-15, 사용자 결정: 설정 항목 없이 기기 설정만). 기기 설정(prefers-reduced-motion)을 따라
 // 등장 연출 없이 바로 뜨고, 장면은 1초에 한 장. CSS는 <html>의 reduce-motion 꼬리표로 줄인다(style.css 등).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 
 const media = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -46,4 +46,15 @@ export function useLeave(onClose: () => void, reset?: unknown): [boolean, () => 
     timer.current = setTimeout(() => done.current(), SHEET_MS);
   };
   return [leaving, close];
+}
+
+/** 바깥(위쪽 아이콘)에서 같은 길로 닫을 수 있게 닫기를 ref에 건네 둔다. 사라지면 비운다 */
+export function useCloser(ref: MutableRefObject<(() => void) | null> | undefined, close: () => void): void {
+  useLayoutEffect(() => {
+    if (!ref) return;
+    ref.current = close;
+    return () => {
+      if (ref.current === close) ref.current = null;
+    };
+  });
 }

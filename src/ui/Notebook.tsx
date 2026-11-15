@@ -3,7 +3,7 @@
 // 덮개가 장면과 폰을 덮어 폰·설정과 동시에 열리지 않는다. 이벤트 모달·결산·도감 자세히 보기는 수첩 위에 뜨고, 닫으면 수첩으로 돌아온다.
 // 돈이 들고 나는 것은 등락 색을 쓰지 않는다(들어오는 돈은 --pen-in에 +, 나가는 돈은 잉크 색에 -). 빨강·파랑은 투자 결과에만.
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject } from 'react';
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -13,7 +13,7 @@ import { monthBudget } from './budget.ts';
 import { DexView } from './DexView.tsx';
 import { dateLabel, plainPct, signedWon, won } from './format.ts';
 import { world, type Game } from './game.ts';
-import { useLeave } from './motion.ts';
+import { useCloser, useLeave } from './motion.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import './notebook.css';
 
@@ -51,12 +51,13 @@ const NB = [
 ];
 const NB_PAL = { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' };
 
-export function NoteButton({ game, onOpen }: { game: Game; onOpen: () => void }) {
+/** 수첩이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressNote) */
+export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: boolean; onPress: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => paintRows(ref.current!, NB, NB_PAL), []);
   const fresh = hasNewDiary(game);
   return (
-    <button type="button" className="hbtn px6" aria-label={fresh ? '수첩 열기, 새 일기 있음' : '수첩 열기'} onClick={onOpen}>
+    <button type="button" className="hbtn px6" aria-label={fresh ? '수첩, 새 일기 있음' : '수첩'} aria-pressed={pressed} onClick={onPress}>
       <canvas ref={ref} width={16} height={16} />
       {fresh && <i className="new" />}
     </button>
@@ -135,6 +136,8 @@ export function Notebook({
   t,
   tab,
   enter,
+  swap = false,
+  closer,
   onTab,
   onClose,
 }: {
@@ -143,6 +146,10 @@ export function Notebook({
   tab: NoteTab;
   /** 위에서 내려앉는 움직임 (화면 확인용 -still이면 없이) */
   enter: boolean;
+  /** 설정에서 바로 바꿔 열었다: 덮개는 이미 덮여 있어 다시 어두워지지 않는다 */
+  swap?: boolean;
+  /** 위쪽 아이콘이 부드럽게 닫을 수 있게 닫기를 건네 둔다 */
+  closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: NoteTab) => void;
   onClose: () => void;
 }) {
@@ -160,10 +167,12 @@ export function Notebook({
   const fresh = hasNewDiary(game);
   // 닫을 때도 폰 시트처럼 부드럽게 올라가 사라진 뒤 닫힌다
   const [leaving, close] = useLeave(onClose);
+  useCloser(closer, close);
   const move = leaving ? ' out' : enter ? ' in' : '';
+  const shadeMove = leaving ? ' out' : enter && !swap ? ' in' : '';
   return (
     <>
-      <div className={`nb-shade${move}`} onClick={close} />
+      <div className={`nb-shade${shadeMove}`} onClick={close} />
       <div className={`nb${move}`} role="dialog" aria-modal="true" aria-label="수첩">
         <div className="nb-tabs" role="tablist" aria-label="수첩 칸">
           {NOTE_TABS.map((k) => (

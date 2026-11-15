@@ -20,3 +20,20 @@ describe('화면 확인 주소 꼬리표', () => {
     expect(await read('#1410-open-hold-s0')).toEqual({ art: null, flags: ['open', 'hold', 's0'] });
   });
 });
+
+describe('처음 시작 화면의 골목', () => {
+  it('눈 오는 날이면 눈 판, 겨울이면 겨울 판, 아니면 그대로', async () => {
+    vi.stubGlobal('location', { hash: '' });
+    vi.resetModules();
+    const G = await import('./game.ts');
+    expect(G.alleyScene('autumn', 'clear')).toBe('dayAlley');
+    expect(G.alleyScene('winter', 'clear')).toBe('dayAlleyWinter');
+    expect(G.alleyScene('winter', 'snow')).toBe('dayAlleySnow');
+    expect(G.alleyScene('autumn', 'snow')).toBe('dayAlleySnow');
+    expect(['dayAlley', 'dayAlleyWinter', 'dayAlleySnow']).toContain(G.startScene());
+    vi.stubGlobal('location', { hash: '#start-snow' });
+    expect(G.startScene()).toBe('dayAlleySnow');
+    vi.stubGlobal('location', { hash: '#start-winter' });
+    expect(G.startScene()).toBe('dayAlleyWinter');
+  });
+});

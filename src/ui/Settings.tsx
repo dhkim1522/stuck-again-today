@@ -3,7 +3,7 @@
 // 수첩(밝은 종이)과 달리 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사. 덮개·자리·겹침 규칙은 수첩과 같다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -11,7 +11,7 @@ import { dreamReset } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { TEST_TOOLS, devFlags, save, setSpeed, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
-import { useLeave } from './motion.ts';
+import { useCloser, useLeave } from './motion.ts';
 import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
@@ -27,11 +27,12 @@ const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', reco
 const GEAR = ['......lllg......', '..lg..lggh..lg..', '..hgllggggllgh..', '...lggggggggh...', '...lggggggggh...', '..lgggghhggggg..', 'llggggh..hgggglg', 'lggggh....lggggh', 'lggggh....lggggh', 'hhggggh..lgggghh', '..hggggllggggh..', '...lggggggggh...', '...lggggggggh...', '..lghhgggghhgl..', '..hh..lggh..hh..', '......hhhh......'];
 const GEAR_PAL = { l: '#e2def8', g: '#a8a2dc', h: '#6258a0' };
 
-export function SettingsButton({ onOpen }: { onOpen: () => void }) {
+/** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
+export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => paintRows(ref.current!, GEAR, GEAR_PAL), []);
   return (
-    <button type="button" className="hbtn px6" aria-label="설정" onClick={onOpen}>
+    <button type="button" className="hbtn px6" aria-label="설정" aria-pressed={pressed} onClick={onPress}>
       <canvas ref={ref} width={16} height={16} />
     </button>
   );
@@ -105,6 +106,8 @@ export function Settings({
   t,
   tab,
   enter,
+  swap = false,
+  closer,
   onTab,
   onClose,
   onChange,
@@ -114,6 +117,10 @@ export function Settings({
   tab: SetTab;
   /** 위에서 아래로 펼쳐지는 움직임 (화면 확인용 -still이면 없이) */
   enter: boolean;
+  /** 수첩에서 바로 바꿔 열었다: 덮개는 이미 덮여 있어 다시 어두워지지 않는다 */
+  swap?: boolean;
+  /** 위쪽 아이콘이 부드럽게 닫을 수 있게 닫기를 건네 둔다 */
+  closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: SetTab) => void;
   onClose: () => void;
   /** 배속·시간을 바꿨다 (위쪽 딱지와 시계를 다시 그린다) */
@@ -138,11 +145,13 @@ export function Settings({
 
   // 닫을 때도 폰 시트처럼 부드럽게 말려 올라간 뒤 닫힌다
   const [leaving, close] = useLeave(onClose);
+  useCloser(closer, close);
   const move = leaving ? ' out' : enter ? ' in' : '';
+  const shadeMove = leaving ? ' out' : enter && !swap ? ' in' : '';
 
   return (
     <>
-      <div className={`set-shade${move}`} onClick={close} />
+      <div className={`set-shade${shadeMove}`} onClick={close} />
       <div className={`set-win${move}`} role="dialog" aria-modal="true" aria-label="설정">
         <canvas className="set-frame" ref={frame} width={183} height={308} aria-hidden="true" />
         <div className="wtitle">

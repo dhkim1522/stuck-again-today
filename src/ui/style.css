@@ -59,14 +59,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .go:disabled { background: var(--line); color: var(--dim); box-shadow: none; }
 
 /* 장면 위 표시: 왼쪽 시계, 오른쪽 아이콘 둘 [수첩][설정] (시안 settings.src.html). 수첩·설정이 열리면 덮개(z 3) 위에 시계가 남는다 */
-.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; }
+/* 시계와 빈 자리는 누름을 그대로 아래(장면·덮개)로 넘긴다: 폰·수첩·설정이 열려 있을 때 그 자리를 눌러도 닫힌다. 단추만 누름을 받는다 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; pointer-events: none; }
+.hud button { pointer-events: auto; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 /* 아이콘 둘: 52×52, 사이 4px, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }
 .hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); display: flex; align-items: center; justify-content: center; }
 .hbtn:active { background: var(--line); }
-.hbtn canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.hbtn canvas { width: 32px; height: 32px; image-rendering: pixelated; transition: transform 70ms var(--ease-out); }
+/* 열린 쪽은 눌린 채: 눌린 면(--line)에 위쪽 4px 그늘, 그림이 2px 내려앉는다 */
+.hbtn[aria-pressed="true"] { background: var(--line); box-shadow: inset 0 4px 0 var(--bg); }
+.hbtn[aria-pressed="true"] canvas { transform: translateY(2px); }
+.reduce-motion .hbtn canvas { transition: none; }
 /* 새 일기 점: 빨간 수첩 위에서도 보이게 어두운 테 2px */
 .hbtn .new { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; background: var(--up); box-shadow: 0 0 0 2px var(--bg); }
 /* 테스트로 빠르게 감는 중(예전 "시험 60x" 버튼이 하던 표시). 누르면 설정의 테스트 탭 */

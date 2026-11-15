@@ -29,7 +29,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, start, tick, touch, world, type Game } from './game.ts';
+import { devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -145,6 +145,8 @@ function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; 
 
 function StartView({ onStart }: { onStart: (name: string) => void }) {
   const [name, setName] = useState('');
+  // 골목은 첫날의 계절·날씨로 (겨울이면 겨울 판, 눈 오는 날이면 눈 판)
+  const [scene] = useState(startScene);
   // 배경음: 처음 시작 화면 전용 곡(첫 누름부터. 이름 칸을 누르는 것도 첫 누름)
   setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
   const submit = (e: FormEvent) => {
@@ -153,7 +155,7 @@ function StartView({ onStart }: { onStart: (name: string) => void }) {
   };
   return (
     <>
-      <SceneCanvas frame={() => ({ name: 'dayAlley' })} label="맑은 아침 출근길 언덕 골목" />
+      <SceneCanvas frame={() => ({ name: scene })} label={scene === 'dayAlleySnow' ? '눈 오는 아침 출근길 언덕 골목' : scene === 'dayAlleyWinter' ? '맑은 겨울 아침 출근길 언덕 골목' : '맑은 아침 출근길 언덕 골목'} />
       <div className="view start">
         <div className="dim" style={{ background: 'linear-gradient(rgba(13,11,26,0.2), rgba(13,11,26,0.62) 22%, rgba(13,11,26,0.62) 34%, rgba(13,11,26,0.15) 50%)' }} />
         <span className="logo-title">오늘도 물렸다</span>
@@ -319,8 +321,13 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
   );
   const [noteIn, setNoteIn] = useState(false);
-  const openNote = () => {
+  // 수첩 ↔ 설정을 아이콘으로 바로 바꿨다: 덮개는 이미 덮여 있어 다시 어두워지지 않고 창만 들어온다
+  const [swapIn, setSwapIn] = useState(false);
+  const noteCloser = useRef<(() => void) | null>(null);
+  const setCloser = useRef<(() => void) | null>(null);
+  const openNote = (swap = false) => {
     setNoteIn(!devFlags.includes('still'));
+    setSwapIn(swap);
     setNote(openingTab(game));
   };
   // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도), -dream(기록 탭의 꿈이었다 확인)
@@ -334,8 +341,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           : null,
   );
   const [setIn, setSetIn] = useState(false);
-  const openSettings = (tab?: SetTab) => {
+  const openSettings = (tab?: SetTab, swap = false) => {
     setSetIn(!devFlags.includes('still'));
+    setSwapIn(swap);
     setSettings(tab ?? lastSetTab());
   };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
@@ -354,6 +362,22 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
   });
   const nav = { open, setOpen, tab, setTab, view, setView };
+  // 오른쪽 위 아이콘 둘은 늘 보인다(사용자 결정 2026-11-15). 열린 쪽을 다시 누르면 닫히고(열 때 들어온 길로),
+  // 다른 쪽을 누르면 그쪽으로 바로 바뀐다(수첩 ↔ 설정). 폰이 열려 있으면 폰은 내려가고 누른 쪽이 열린다.
+  const pressNote = () => {
+    if (note) return noteCloser.current?.();
+    const swap = settings != null;
+    if (open) setOpen(false);
+    setSettings(null);
+    openNote(swap);
+  };
+  const pressSettings = () => {
+    if (settings) return setCloser.current?.();
+    const swap = note != null;
+    if (open) setOpen(false);
+    setNote(null);
+    openSettings(undefined, swap);
+  };
 
   // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
   const [queue, setQueue] = useState<NewsEntry[]>([]);
@@ -674,14 +698,15 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
         </div>
-        {/* 오른쪽 위에는 아이콘 둘만 (배속·소리·테스트는 설정 안). 폰·수첩·설정 중 하나가 열려 있거나 잠드는 연출 중이면 숨는다 */}
-        {!anim && !open && !note && !settings && (
+        {/* 오른쪽 위에는 아이콘 둘만 (배속·소리·테스트는 설정 안). 늘 보이고 열린 쪽은 눌린 모양. 잠드는 연출 중에만 숨는다.
+            테스트 딱지는 폰·수첩·설정이 열리면 숨는다(창과 시트 머리에 겹친다) */}
+        {!anim && (
           <div className="hud-right">
             <div className="row2">
-              <NoteButton game={game} onOpen={openNote} />
-              <SettingsButton onOpen={() => openSettings()} />
+              <NoteButton game={game} pressed={note != null} onPress={pressNote} />
+              <SettingsButton pressed={settings != null} onPress={pressSettings} />
             </div>
-            <FastChip game={game} onOpen={() => openSettings('test')} />
+            {!open && !note && !settings && <FastChip game={game} onOpen={() => openSettings('test')} />}
           </div>
         )}
       </div>
@@ -705,13 +730,15 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
-      {!anim && note && <Notebook game={game} t={t} tab={note} enter={noteIn} onTab={setNote} onClose={() => setNote(null)} />}
+      {!anim && note && <Notebook game={game} t={t} tab={note} enter={noteIn} swap={swapIn} closer={noteCloser} onTab={setNote} onClose={() => setNote(null)} />}
       {!anim && settings && (
         <Settings
           game={game}
           t={t}
           tab={settings}
           enter={setIn}
+          swap={swapIn}
+          closer={setCloser}
           onTab={setSettings}
           onClose={() => setSettings(null)}
           onChange={() => {

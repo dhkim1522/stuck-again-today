@@ -3,7 +3,12 @@
 //   동현(A) 가입 → 은빈(B) 가입 → B가 A의 코드로 친구 추가 → 서로의 카드
 //   → 지수(C)가 A의 초대 링크로 시작(손님) → 둘 다 같은 종목 1주, C가 가입하면 친구 칸에 A
 //   → A가 초대장 다섯 번(복권 5장 긁고 받기) → 여섯 번째는 "복권 다 받음"
+//   → 이미 하던 B가 C의 초대 링크를 열면 선물 없이 서로 친구 → B 로그아웃("이 기기의 기록은 남아요") → 이어 하기로 다시 → 친구 그대로
 //   → 폰(D)에서 A로 이어 하기 → "어느 기록으로 할까요?" → 다른 기기 → A의 게임으로 다시 열림
+//
+// 배포한 주소로: PLAY_BASE=https://stuck-again-today.dhplay.workers.dev/ node tests/server-play.mjs
+//   (로컬 서버를 띄우지 않고 그 주소의 게임·서버로. 아이디는 qa로 시작하는 새 것. 끝나면 그 서버 D1에서 qa 계정을 지운다:
+//    server 폴더에서 npx wrangler d1 execute <D1 이름> --remote [--env test] --command "DELETE FROM users WHERE id IN (SELECT id FROM users WHERE login_id LIKE 'qa%')" )
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; (처음 한 번) npm --prefix server install
 //   node tests/server-play.mjs
@@ -32,21 +37,25 @@ const stopAll = () => {
 };
 process.on('exit', stopAll);
 
+const REMOTE = process.env.PLAY_BASE;
+/** 아이디: 배포한 주소면 qa + 이번 판 꼬리표 (실제 자료에 남지 않게 끝나고 지운다) */
+const TAG = REMOTE ? Date.now().toString(36).slice(-6) : '';
+const ID = (n) => (REMOTE ? `qa${TAG}${n[0]}` : n);
 // ── 로컬 서버 (새 자료) ──
 const SERVER_DIR = resolve(import.meta.dirname, '..', 'server');
-const persist = mkdtempSync(join(tmpdir(), 'sat-d1-'));
+const persist = REMOTE ? '' : mkdtempSync(join(tmpdir(), 'sat-d1-'));
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
-const m = spawnSync(`npx wrangler d1 migrations apply stuck-again-today --local --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, encoding: 'utf8', env });
+const m = REMOTE ? { status: 0 } : spawnSync(`npx wrangler d1 migrations apply stuck-again-today --local --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, encoding: 'utf8', env });
 if (m.status !== 0) throw new Error(`migrations 실패\n${m.stdout}\n${m.stderr}`);
 const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });
-const API_PORT = await freePort();
+const API_PORT = REMOTE ? 0 : await freePort();
 const API = `http://127.0.0.1:${API_PORT}`;
-procs.push(spawn(`npx wrangler dev --port ${API_PORT} --ip 127.0.0.1 --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, env, stdio: 'ignore', detached: !isWin }));
+if (!REMOTE) procs.push(spawn(`npx wrangler dev --port ${API_PORT} --ip 127.0.0.1 --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, env, stdio: 'ignore', detached: !isWin }));
 // ── 게임 개발 서버 ──
-const GAME_PORT = await freePort();
-procs.push(spawn(isWin ? 'npx.cmd' : 'npx', ['vite', '--port', String(GAME_PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', shell: isWin, detached: !isWin, env: { ...process.env, VITE_SERVER_URL: API } }));
-const BASE = `http://127.0.0.1:${GAME_PORT}/`;
-for (let i = 0; i < 120; i++) {
+const GAME_PORT = REMOTE ? 0 : await freePort();
+if (!REMOTE) procs.push(spawn(isWin ? 'npx.cmd' : 'npx', ['vite', '--port', String(GAME_PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', shell: isWin, detached: !isWin, env: { ...process.env, VITE_SERVER_URL: API } }));
+const BASE = REMOTE ?? `http://127.0.0.1:${GAME_PORT}/`;
+for (let i = 0; i < 120 && !REMOTE; i++) {
   await sleep(500);
   try {
     if ((await fetch(`${API}/api/time`)).ok && (await fetch(BASE)).ok) break;
@@ -166,7 +175,7 @@ const D = await player(9344, '폰(D)');
 try {
   // ── 가입 ──
   await A.start(BASE, '동현');
-  check(await A.signup('donghyun', '동현', 'mulyeotda1'), 'A 가입 → 복구 코드 12자 → 친구 칸');
+  check(await A.signup(ID('donghyun'), '동현', 'mulyeotda1'), 'A 가입 → 복구 코드 12자 → 친구 칸');
   check(await A.has('.fr-empty'), 'A 친구 칸: 친구 없음');
   const codeA = await A.myCode();
   check(/^[A-HJ-NP-Z2-9]{6}$/.test(codeA), 'A의 친구 코드 6자 (서버가 만든 것)', codeA);
@@ -177,14 +186,14 @@ try {
   await B.start(BASE, '은빈');
   // 겹치는 아이디는 가입 창이 입력하는 동안 서버에 물어 막는다
   await B.friendTab();
-  await B.type('input[aria-label="아이디"]', 'DongHyun');
+  await B.type('input[aria-label="아이디"]', ID('donghyun').replace(/^./, (x) => x.toUpperCase()));
   await sleep(900);
   check((await B.txt('.ac-warn')).includes('이미 있는 아이디'), 'B: 겹치는 아이디(대소문자만 다름)는 "이미 있는 아이디"');
   await B.snap('b-taken', '가입: 이미 있는 아이디 (서버가 판단)');
   await B.c.eval(`document.querySelector('.ac-x').click()`);
   await sleep(800);
   await B.closeNote();
-  check(await B.signup('eunbin', '은빈', 'pass5678a'), 'B 가입');
+  check(await B.signup(ID('eunbin'), '은빈', 'pass5678a'), 'B 가입');
 
   // ── 친구 추가 → 서로의 카드 ──
   await B.myCode();
@@ -210,9 +219,54 @@ try {
   await C.c.clickExact('확인');
   await sleep(1000);
   // 손님은 친구 칸을 누르면 가입부터 (가입하면 같은 계정에 아이디가 붙어 A와 친구 그대로)
-  check(await C.signup('jisu', '지수', 'jisu1234a'), 'C: 손님에서 가입');
+  check(await C.signup(ID('jisu'), '지수', 'jisu1234a'), 'C: 손님에서 가입');
   check(await C.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('동현'))`, 8000), 'C 친구 칸에 A (초대로 서로 친구)');
   await C.snap('c-friends', '가입 뒤 친구 칸: A');
+
+  // ── 이미 하던 사람이 초대 링크를 열면: 선물 없이 서로 친구 (메인 결정) ──
+  const codeC = await C.myCode();
+  await C.closeDialog();
+  await C.closeNote();
+  await B.c.send('Page.navigate', { url: `${BASE}?invite=${codeC}` });
+  await B.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 20_000);
+  await sleep(2500);
+  check(!(await B.c.eval('location.search')), 'B(하던 사람): 초대 링크를 열면 주소에서 ?invite= 를 지움');
+  await B.friendTab();
+  check(await B.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('지수'))`, 10_000), 'B 친구 칸에 C (초대 링크로 바로 친구)');
+  check(!(await B.c.eval(`document.body.innerText.includes('초대장')&&!!document.querySelector('.join-stock')`)), 'B: 선물 카드는 없음 (선물은 처음 시작한 사람만)');
+  await B.snap('b-invite-friend', '하던 사람이 초대 링크를 열면 서로 친구');
+  await B.closeNote();
+  await C.friendTab();
+  check(await C.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('은빈'))`, 10_000), 'C 친구 칸에도 B (서로 친구)');
+  await C.closeNote();
+
+  // ── 로그아웃 → 다시 이어 하기 ──
+  await B.c.eval(`document.querySelector('button.hbtn[aria-label="설정"]').click()`);
+  await sleep(900);
+  await B.c.clickText('기록', '.stab');
+  check(await B.c.clickExact('로그아웃'), 'B: 설정 기록 탭에 로그아웃 단추');
+  await sleep(800);
+  check((await B.txt('.set-confirm')).includes('이 기기의 기록은 남아요'), 'B: 로그아웃 확인 "이 기기의 기록은 남아요"');
+  await B.snap('b-logout', '로그아웃 확인');
+  await B.c.eval(`[...document.querySelectorAll('.set-confirm button')].find(b=>b.textContent.trim()==='로그아웃').click()`);
+  await sleep(1500);
+  check(!(await B.has('.rec.acct')), 'B: 로그아웃하면 계정 줄이 사라짐');
+  const afterOut = await B.c.eval(`(()=>{const s=JSON.parse(localStorage.getItem('stuck-again-today'));return s&&s.name})()`);
+  check(afterOut === '은빈', 'B: 이 기기의 게임 기록은 그대로', afterOut);
+  await B.c.eval(`document.querySelector('.wclose').click()`);
+  await sleep(900);
+  await B.friendTab();
+  check(await B.has('input[aria-label="아이디"]'), 'B: 로그아웃 뒤 친구 칸은 가입부터');
+  await B.c.clickExact('이어 하기');
+  await sleep(800);
+  await B.type('input[aria-label="아이디"]', ID('eunbin'));
+  await B.type('input[aria-label="비밀번호"]', 'pass5678a');
+  await B.c.clickExact('로그인');
+  await sleep(2500);
+  check(!(await B.c.eval(`document.body.innerText.includes('어느 기록으로 할까요?')`)), 'B: 같은 기기에서 다시 로그인하면 기록 고르기 없이');
+  await B.friendTab();
+  check(await B.until(`(()=>{const t=[...document.querySelectorAll('.fr-fe')].map(e=>e.innerText).join(' ');return t.includes('동현')&&t.includes('지수')})()`, 10_000), 'B: 다시 로그인하면 친구 그대로 (동현·지수)');
+  await B.closeNote();
 
   // A는 1분마다(또는 다시 볼 때) 선물을 받아 온다
   check(await A.until(`document.body.innerText.includes('지수가 시작했다')`, 80_000), 'A: "지수가 시작했다" 카드');
@@ -258,7 +312,7 @@ try {
   await D.friendTab();
   await D.c.clickExact('이어 하기');
   await sleep(800);
-  await D.type('input[aria-label="아이디"]', 'DONGHYUN');
+  await D.type('input[aria-label="아이디"]', ID('donghyun').toUpperCase());
   await D.type('input[aria-label="비밀번호"]', 'wrong1234');
   await D.c.clickExact('로그인');
   await sleep(1200);
@@ -288,7 +342,7 @@ try {
   for (const p of [A, B, C, D]) p.c.close();
   stopAll();
   try {
-    rmSync(persist, { recursive: true, force: true });
+    if (persist) rmSync(persist, { recursive: true, force: true });
   } catch {}
 }
 console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');

@@ -1,0 +1,13 @@
+// 게임 화면 공개 판 (npm run deploy:public). 서버(server/wrangler.toml)와 따로 올린다.
+// Cloudflare Pages가 Workers에 합쳐져(2026), 게임 화면은 코드 없는 Worker의 정적 파일로 올린다.
+// 주소: https://stuck-again-today.dhplay.workers.dev
+{
+  "name": "stuck-again-today",
+  "compatibility_date": "2026-10-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist/public",
+    "not_found_handling": "single-page-application"
+  }
+}

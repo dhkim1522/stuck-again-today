@@ -1,0 +1,12 @@
+// 게임 화면 사용자 테스트 판 (npm run deploy:test, 설정에 테스트 탭). 서버는 server/wrangler.toml [env.test].
+// 주소: https://stuck-again-today-test.dhplay.workers.dev
+{
+  "name": "stuck-again-today-test",
+  "compatibility_date": "2026-10-20",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist/test",
+    "not_found_handling": "single-page-application"
+  }
+}

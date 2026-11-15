@@ -263,6 +263,16 @@ export const serverSocial: SocialApi = {
       return c === 'wrong-code' || c.startsWith('bad-') || c === 'password-same-as-id' ? 'wrong' : trouble(e);
     }
   },
+  async logout() {
+    try {
+      await net.logout();
+    } catch {
+      // 서버에 닿지 않아도 토큰은 이미 지웠다 (src/net logout)
+    }
+    cache = { ...empty(), passkey: cache.passkey };
+    changed();
+    for (const f of sessionSubs) f();
+  },
 
   friends(): Friend[] {
     if (!cache.me?.member) return [];

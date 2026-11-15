@@ -94,6 +94,8 @@ export interface SocialApi {
   loginPasskey(): Promise<boolean>;
   /** 비밀번호를 잊었을 때: 복구 코드로 새 비밀번호 ('wrong'은 아이디나 복구 코드가 다름) */
   resetPassword(id: string, recovery: string, password: string): Promise<LoginResult>;
+  /** 로그아웃 (설정의 기록 탭). 이 기기의 게임 기록과 지문 로그인은 남는다. 서버에 닿지 않아도 이 기기에서는 나간다 */
+  logout(): Promise<void>;
 
   /** 친구 목록 (추가한 차례) */
   friends(): Friend[];

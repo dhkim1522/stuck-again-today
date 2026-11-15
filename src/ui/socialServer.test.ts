@@ -218,3 +218,36 @@ describe('이어 하기 (cloud.ts)', () => {
     expect(JSON.parse(store.get(KEY)!).name).toBe('폰');
   });
 });
+
+describe('socialServer: 로그아웃·초대 링크로 친구', () => {
+  it('하던 사람이 초대 링크를 열면 그 코드로 친구 추가(선물 없음). 이미 친구여도 그 사람', async () => {
+    const I = await import('./invite.ts');
+    routes['POST /api/login'] = () => ok({ token: 'T'.repeat(43), me });
+    expect(await social.login('donghyun', 'abcd1234')).toBe('ok');
+    routes['POST /api/friends'] = () => ({ status: 409, body: { error: 'already-friends' } });
+    routes['GET /api/friends'] = () => ok({ friends: [{ ...eunbin, since: 1, snapshot: null }] });
+    I.rememberInvite('E8BN4K');
+    expect(await I.followInvite(social)).toMatchObject({ name: '은빈', code: 'E8BN4K' });
+    expect(I.pendingInvite()).toBeNull();
+    expect(calls).toContain('POST /api/friends');
+    expect(calls.some((c) => c.includes('/api/invite/join'))).toBe(false);
+  });
+
+  it('로그아웃: 서버에 알리고 토큰·사본을 지운다(지문 로그인 아이디는 남김). 서버에 닿지 않아도 이 기기에서는 나간다', async () => {
+    routes['POST /api/login'] = () => ok({ token: 'T'.repeat(43), me });
+    expect(await social.login('donghyun', 'abcd1234')).toBe('ok');
+    await S.refresh();
+    const seen = vi.fn();
+    const off = S.onSession(seen);
+    routes['POST /api/logout'] = () => ({ status: 0, body: null });
+    expect(social.me()).not.toBeNull();
+    await social.logout();
+    expect(social.me()).toBeNull();
+    expect(net.loggedIn()).toBe(false);
+    expect(S.memberId()).toBeNull();
+    expect(social.friends()).toEqual([]);
+    expect(calls).toContain('POST /api/logout');
+    expect(seen).toHaveBeenCalledTimes(1);
+    off();
+  });
+});

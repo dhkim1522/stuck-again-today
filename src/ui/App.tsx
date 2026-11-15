@@ -47,13 +47,23 @@ import { onSession } from './socialServer.ts';
 import { cloudCheck, cloudPush, type CloudConflict } from './cloud.ts';
 import { CloudChoice } from './CloudChoice.tsx';
 import { inviteCodeFrom } from '../net/api.ts';
+import { followInvite, pendingInvite, rememberInvite } from './invite.ts';
 import { songAt } from './score.ts';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
-  const [game, setGame] = useState<Game | null>(() => load());
+  const [game, setGame] = useState<Game | null>(() => {
+    const g = load();
+    // 이미 하던 사람이 초대 링크를 열었다: 선물 없이 서로 친구만 (가입 전이면 가입한 뒤에, invite.ts)
+    const code = g ? inviteCodeFrom() : null;
+    if (code) {
+      rememberInvite(code);
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+    return g;
+  });
   const [firstMorning, setFirstMorning] = useState(false);
   // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다.
   // 손가락 누름은 pointerdown 때는 아직 "누름"으로 쳐 주지 않아(크롬은 손을 뗄 때 쳐 준다) 떼는 때와 click에서도 연다
@@ -333,7 +343,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useState(() => (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
   useState(() => devFlags.includes('shot') && devShot(game));
   // 친구·계정·보상(social.ts)이 바뀌면 다시 그린다
-  useSocial();
+  const socialVer = useSocial();
+  // 적어 둔 초대 코드가 있고 계정이 있으면(가입·로그인 직후 포함) 그 사람과 서로 친구 (invite.ts)
+  useEffect(() => {
+    if (pendingInvite() && social.me()) void followInvite(social);
+  }, [socialVer]);
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
   // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
   useEffect(() => {
@@ -433,9 +447,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     setSwapIn(swap);
     setNote(openingTab(game));
   };
-  // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도), -dream(기록 탭의 꿈이었다 확인)
+  // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도), -dream(기록 탭의 꿈이었다 확인)·-logout(로그아웃 확인)
   const [settings, setSettings] = useState<SetTab | null>(() =>
-    devFlags.includes('dream')
+    devFlags.includes('dream') || devFlags.includes('logout')
       ? 'record'
       : devFlags.includes('tools') && SET_TABS.includes('test')
         ? 'test'

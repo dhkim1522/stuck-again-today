@@ -33,6 +33,8 @@
 /* 기록 */
 .rec { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 0; }
 .rec .btn { flex: none; margin-top: 8px; }
+/* 계정(로그인했을 때만): 꿈이었다 아래 곧은 줄로 나눈다 */
+.rec.acct { margin-top: 20px; padding-top: 18px; box-shadow: inset 0 2px 0 var(--line); }
 
 /* 테스트 (TEST_TOOLS) */
 .tnow { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 12px; box-shadow: inset 0 -2px 0 var(--line); }

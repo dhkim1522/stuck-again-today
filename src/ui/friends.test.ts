@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // 브라우저 대신: 주소와 저장소만 흉내 낸다
 const store = new Map<string, string>();
 vi.stubGlobal('location', { hash: '', origin: 'https://example.test', pathname: '/', search: '' });
-vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
 const G = await import('./game.ts');
 const { social } = await import('./social.ts');
 const { FAKE } = await import('./socialLocal.ts');
@@ -146,6 +146,43 @@ describe('친구·계정·복권 (가짜 서버 socialLocal)', () => {
     expect(j).toMatchObject({ side: 'invitee', friend: { name: '정환' } });
     await social.claimJoin(j.id);
     expect(social.joins()).toEqual([]);
+  });
+
+  it('하던 사람이 초대 링크를 열면 선물 없이 서로 친구. 가입 전이면 가입·로그인한 뒤에, 내 코드는 버린다', async () => {
+    const I = await import('./invite.ts');
+    // 로그인해 있으면 바로
+    I.rememberInvite(FAKE[3]!.code);
+    expect(await I.followInvite(social)).toMatchObject({ name: '윤재' });
+    expect(I.pendingInvite()).toBeNull();
+    expect(social.friends().map((f) => f.name)).toContain('윤재');
+    expect(social.joins()).toEqual([]); // 선물은 없다
+    // 로그아웃해 있으면 적어 두었다가 로그인한 뒤에
+    await social.logout();
+    expect(social.me()).toBeNull();
+    I.rememberInvite(FAKE[4]!.code);
+    expect(await I.followInvite(social)).toBeNull();
+    expect(I.pendingInvite()).toBe(FAKE[4]!.code);
+    expect(await social.login('mulgae', 'mulyeotda1')).toBe('ok');
+    expect(await I.followInvite(social)).toMatchObject({ name: '용관' });
+    expect(I.pendingInvite()).toBeNull();
+    // 내 코드면 그냥 버린다, 없는 코드는 세 번 해 보고 버린다
+    I.rememberInvite(social.me()!.code);
+    expect(await I.followInvite(social)).toBeNull();
+    expect(I.pendingInvite()).toBeNull();
+    I.rememberInvite('ZZZZZZ');
+    for (let i = 0; i < 2; i++) await I.followInvite(social);
+    expect(I.pendingInvite()).toBe('ZZZZZZ');
+    await I.followInvite(social);
+    expect(I.pendingInvite()).toBeNull();
+  });
+
+  it('로그아웃: 계정만 나가고 친구 목록은 다시 로그인하면 그대로', async () => {
+    const n = social.friends().length;
+    await social.logout();
+    expect(social.me()).toBeNull();
+    expect(social.friends()).toEqual([]);
+    expect(await social.login('mulgae', 'mulyeotda1')).toBe('ok');
+    expect(social.friends()).toHaveLength(n);
   });
 });
 

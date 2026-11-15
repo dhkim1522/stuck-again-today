@@ -16,6 +16,8 @@ import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
 import { isMuted, onMuteChange, setMuted } from './sound.ts';
+import { social } from './social.ts';
+import { useSocial } from './Friends.tsx';
 import { TestPane } from './TestPanel.tsx';
 import './settings.css';
 
@@ -253,46 +255,79 @@ function SoundPane() {
 }
 
 function RecordPane({ game, t }: { game: Game; t: GameTime }) {
-  const [asking, setAsking] = useState(() => devFlags.includes('dream'));
+  // 화면 확인용 -dream(꿈이었다 확인), -logout(로그아웃 확인)
+  const [asking, setAsking] = useState<'dream' | 'logout' | null>(() => (devFlags.includes('dream') ? 'dream' : devFlags.includes('logout') ? 'logout' : null));
+  useSocial();
+  const me = social.me();
   const stage = document.getElementById('stage');
   const wake = () => {
     dreamReset(game.account, world, t);
     track('reset');
     save(game);
-    setAsking(false);
+    setAsking(null);
   };
+  const leave = () => {
+    save(game);
+    track('logout');
+    setAsking(null);
+    void social.logout();
+  };
+  const no = () => setAsking(null);
   return (
     <section className="set-pane" role="tabpanel" aria-label="기록">
       <div className="rec">
         <span className="t11">처음부터 다시</span>
-        <button type="button" className="btn px6 t11" onClick={() => setAsking(true)}>
+        <button type="button" className="btn px6 t11" onClick={() => setAsking('dream')}>
           꿈이었다
         </button>
       </div>
-      {asking && stage && createPortal(<DreamConfirm onNo={() => setAsking(false)} onYes={wake} />, stage)}
+      {me && (
+        <div className="rec acct">
+          <span className="t11">계정 · {me.name}</span>
+          <button type="button" className="btn px6 t11" onClick={() => setAsking('logout')}>
+            로그아웃
+          </button>
+        </div>
+      )}
+      {asking === 'dream' &&
+        stage &&
+        createPortal(
+          <Confirm id="dream-ttl" title="전부 꿈이었다면" yes="꿈에서 깨기" onNo={no} onYes={wake}>
+            내 주식과 현금이 처음 {MONEY.startCash / 10_000}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.
+          </Confirm>,
+          stage,
+        )}
+      {asking === 'logout' &&
+        stage &&
+        createPortal(
+          <Confirm id="logout-ttl" title="로그아웃할까요?" yes="로그아웃" onNo={no} onYes={leave}>
+            이 기기의 기록은 남아요.
+          </Confirm>,
+          stage,
+        )}
     </section>
   );
 }
 
-/** 꿈이었다 확인: 폰 모달과 같은 틀로 설정 위에 뜬다. 되돌릴 수 없는 일이라 무엇이 돌아가는지 적어 둔다 */
-function DreamConfirm({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {
+/** 확인 창(꿈이었다·로그아웃): 폰 모달과 같은 틀로 설정 위에 뜬다. 무엇이 어떻게 되는지 한두 줄 적어 둔다 */
+function Confirm({ id, title, yes, children, onNo, onYes }: { id: string; title: string; yes: string; children: ReactNode; onNo: () => void; onYes: () => void }) {
   const no = useRef<HTMLButtonElement>(null);
   useEffect(() => no.current?.focus({ preventScroll: true }), []);
   const [leaving, close] = useLeave(onNo);
   return (
     <div className={`event-layer set-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={() => close()} />
-      <div className="modal set-confirm px10" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
-        <span className="t14 title" id="dream-ttl">
-          전부 꿈이었다면
+      <div className="modal set-confirm px10" role="dialog" aria-modal="true" aria-labelledby={id}>
+        <span className="t14 title" id={id}>
+          {title}
         </span>
-        <span className="t9 sub txt">내 주식과 현금이 처음 {MONEY.startCash / 10_000}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.</span>
+        <span className="t9 sub txt">{children}</span>
         <div className="btns">
           <button type="button" className="btn px6 t11" ref={no} onClick={() => close()}>
             그만두기
           </button>
           <button type="button" className="btn main px6 t11b" onClick={onYes}>
-            꿈에서 깨기
+            {yes}
           </button>
         </div>
       </div>

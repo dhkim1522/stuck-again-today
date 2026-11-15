@@ -9,13 +9,13 @@ compatibility_date = "2026-10-20"
 [[d1_databases]]
 binding = "DB"
 database_name = "stuck-again-today"
-# 올릴 때: npx wrangler d1 create stuck-again-today 가 알려 주는 id로 바꾼다 (로컬은 아무 값이나 된다)
-database_id = "00000000-0000-0000-0000-000000000000"
+# npx wrangler d1 create stuck-again-today 가 알려 준 id (2026-11-15, APAC. 로컬은 이 값과 상관없이 .wrangler/에)
+database_id = "941d7918-eeb9-425f-8f8e-d30d78952259"
 migrations_dir = "migrations"
 
 [vars]
-# 패스키의 RP ID = 게임 주소의 도메인 (Cloudflare Pages 주소)
-RP_ID = "stuck-again-today.pages.dev"
+# 패스키의 RP ID = 게임 주소의 도메인 (게임 화면 공개 판, wrangler.public.jsonc)
+RP_ID = "stuck-again-today.dhplay.workers.dev"
 RP_NAME = "오늘도 물렸다"
 # 결과 올리기 빠르기 검사(시간, rules.ts). 테스트 판은 아래 [env.test]에서 "0"
 PACE_HOURS = "6.5"
@@ -30,11 +30,11 @@ name = "stuck-again-today-api-test"
 [[env.test.d1_databases]]
 binding = "DB"
 database_name = "stuck-again-today-test"
-# 올릴 때: npx wrangler d1 create stuck-again-today-test 가 알려 주는 id로 바꾼다
-database_id = "00000000-0000-0000-0000-000000000000"
+# npx wrangler d1 create stuck-again-today-test 가 알려 준 id (2026-11-15, APAC)
+database_id = "c1fa8901-4972-4451-880d-fcb521d598d9"
 migrations_dir = "migrations"
 
 [env.test.vars]
-RP_ID = "stuck-again-today-test.pages.dev"
+RP_ID = "stuck-again-today-test.dhplay.workers.dev"
 RP_NAME = "오늘도 물렸다"
 PACE_HOURS = "0"

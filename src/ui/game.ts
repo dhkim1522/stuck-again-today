@@ -127,7 +127,7 @@ function keepWorld(day: number): void {
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
  * discover(발견 탭, 뒤에 down이면 하락률순), news(뉴스 탭), rumor·official(그 딱지의 소식 모달), art.earnings.miss·art.political-theme.deny(지난 40거래일의 그 사건·그 단계 소식 모달: 단계별 그림. 하이픈 든 사건 id도 그대로), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
  * note-home·note-diary·note-dex(수첩을 그 칸으로 연다), set-game·set-sound·set-record·set-test(설정을 그 탭으로 연다. tools는 set-test와 같다),
- * dream(설정 기록 탭의 꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
+ * dream(설정 기록 탭의 꿈이었다 확인), logout(설정 기록 탭의 로그아웃 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
  * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
  * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
  * 월급날은 사지 않고 날짜만. 퇴근길 둘은 #1830, 집 둘은 결산 전 #1930으로 본다),

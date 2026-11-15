@@ -239,6 +239,11 @@ export const localSocial: SocialApi = {
     changed();
     return later('ok' as const);
   },
+  logout() {
+    store.me = null;
+    changed();
+    return later(undefined);
+  },
 
   friends() {
     if (!store.me) return [];

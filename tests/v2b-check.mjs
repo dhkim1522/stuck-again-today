@@ -34,9 +34,9 @@ try {
     await snap(`${t} ${h}`, squash(await c.text()).slice(0, 120));
   }
 
-  // 2. 도감: 수첩 살림 칸 → 도감 칸 → 층 → 칸 → 자세히 → 닫기 → 살림 칸
+  // 2. 도감: 수첩 가계부 칸 → 도감 칸 → 층 → 칸 → 자세히 → 닫기 → 목표 칸 → 가계부 칸
   await open('#1410-seen-note-home-still');
-  await snap('수첩 살림 칸(-seen-note-home)', squash(await c.text()).slice(0, 200));
+  await snap('수첩 가계부 칸(-seen-note-home)', squash(await c.text()).slice(0, 200));
   check(await c.clickExact('도감'), '수첩 도감 칸 누르기');
   await snap('도감 열림(클릭)');
   let t = squash(await c.text());
@@ -66,11 +66,16 @@ try {
   check(await c.clickExact('닫기'), '닫기 누르기');
   check(!(await dom(`!!document.querySelector('.dex-modal')`)), '닫으면 자세히 보기가 사라짐');
   check(/본 사건/.test(squash(await c.text())), '닫으면 도감으로 돌아옴');
-  check(await c.clickExact('살림'), '수첩 살림 칸 누르기');
+  check(await c.clickExact('목표'), '수첩 목표 칸 누르기');
   await sleep(500);
-  await snap('살림 칸으로');
+  await snap('목표 칸으로');
   t = squash(await c.text());
-  check(/자산 단계/.test(t) && /이번 달/.test(t), '살림 칸(자산 단계·이번 달 살림)');
+  check(/총자산/.test(t) && /누적 수익/.test(t) && /다음 목표/.test(t) && /지난 목표/.test(t), '목표 칸(총자산·누적 수익·다음 목표·지난 목표)');
+  check(await c.clickExact('가계부'), '수첩 가계부 칸 누르기');
+  await sleep(500);
+  await snap('가계부 칸으로');
+  t = squash(await c.text());
+  check(/가계부/.test(t) && /수입/.test(t) && /지출/.test(t) && /현금/.test(t) && !/총자산/.test(t), '가계부 칸(현금·수입·지출, 총자산 없음)');
 
   // 3. 0개
   await open('#1410-dex-empty-still');

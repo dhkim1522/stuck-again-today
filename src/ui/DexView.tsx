@@ -28,7 +28,7 @@ const STAMP = {
   q: ['..cccc..', '.cc..cc.', '.....cc.', '....cc..', '...cc...', '...cc...', '........', '...cc...'],
 };
 
-function Stamp({ kind, color: ink }: { kind: keyof typeof STAMP; color?: string }) {
+export function Stamp({ kind, color: ink }: { kind: keyof typeof STAMP; color?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;

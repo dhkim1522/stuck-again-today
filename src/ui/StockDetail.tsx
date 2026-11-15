@@ -155,7 +155,7 @@ export function StockDetail({
         <span className="t14 total">
           {won(q.price)}
           <small>원</small>
-          {!open && <small className="sub"> · {t.minute < 480 ? '어제 마감 값' : '마감 값'}</small>}
+          {!open && <small className="sub"> · {t.minute < 480 ? '어제 종가' : '종가'}</small>}
         </span>
         <span className={`t11 ${up ? 'up' : 'down'}`}>
           {up ? '+' : '-'}
@@ -326,7 +326,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           <span className="t9">최대 {mx}주</span>
         </div>
         <div className="kv">
-          <span className="t9 sub">주문 뒤 남는 현금</span>
+          <span className="t9 sub">주문 후 잔액</span>
           <span className="t9">{won(a.cash + (isBuy ? -1 : 1) * qty * q.price)}원</span>
         </div>
       </div>

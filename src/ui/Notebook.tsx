@@ -1,5 +1,6 @@
 // 수첩 (기획서 7장 "수첩", 사용자 결정 2026-11-15). 시안: docs/pixel/notebook.src.html
-// 생활 기능은 증권 앱 밖, 화면 오른쪽 위 [수첩] 아이콘으로 연다. 칸 셋: 살림 / 일기 / 도감. 설정은 따로(Settings.tsx).
+// 생활 기능은 증권 앱 밖, 화면 오른쪽 위 [수첩] 아이콘으로 연다. 칸 넷: 가계부 / 목표 / 일기 / 도감. 설정은 따로(Settings.tsx).
+// 가계부는 현금과 이번 달 수입·지출만, 목표는 총자산·누적 수익(투자로 번 돈만)·다음 목표·지난 목표.
 // 덮개가 장면과 폰을 덮어 폰·설정과 동시에 열리지 않는다. 이벤트 모달·결산·도감 자세히 보기는 수첩 위에 뜨고, 닫으면 수첩으로 돌아온다.
 // 돈이 들고 나는 것은 등락 색을 쓰지 않는다(들어오는 돈은 --pen-in에 +, 나가는 돈은 잉크 색에 -). 빨강·파랑은 투자 결과에만.
 
@@ -7,20 +8,21 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { livingCosts, portfolio } from '../engine/player.ts';
+import { investProfit, livingCosts, portfolio } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
-import { DexView } from './DexView.tsx';
-import { dateLabel, plainPct, signedWon, won } from './format.ts';
+import { DexView, Stamp } from './DexView.tsx';
+import { dateLabel, pct, signedWon, won } from './format.ts';
 import { world, type Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import './notebook.css';
 
 const TAB: Record<NoteTab, { name: string; x: number; tc: string; tc2: string }> = {
-  home: { name: '살림', x: 44, tc: '#fcd58e', tc2: '#d8b77e' },
-  diary: { name: '일기', x: 112, tc: '#f6aaa2', tc2: '#d39490' },
-  dex: { name: '도감', x: 180, tc: '#a8dcae', tc2: '#8fbc98' },
+  home: { name: '가계부', x: 44, tc: '#fcd58e', tc2: '#d8b77e' },
+  goal: { name: '목표', x: 112, tc: '#9ccbec', tc2: '#82aecb' },
+  diary: { name: '일기', x: 180, tc: '#f6aaa2', tc2: '#d39490' },
+  dex: { name: '도감', x: 248, tc: '#a8dcae', tc2: '#8fbc98' },
 };
 
 /** 종이 위의 등락 색 (폰의 --up/--down보다 한 단 짙다) */
@@ -203,6 +205,7 @@ export function Notebook({
         <div className="nb-page" ref={page}>
           <section key={`${tab}-${flip}`} className={`nb-sec${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab].name}>
             {tab === 'home' && <HomePage game={game} t={t} />}
+            {tab === 'goal' && <GoalPage game={game} t={t} />}
             {tab === 'diary' && <DiaryPage game={game} t={t} />}
             {tab === 'dex' && <DexView game={game} />}
           </section>
@@ -225,66 +228,62 @@ function PageHead({ title, hl, side }: { title: string; hl?: string; side?: stri
   );
 }
 
-// ───────── 살림: 총자산, 자산 단계, 이번 달 살림 ─────────
+// ───────── 가계부: 현금, 이번 달 수입·지출 (시안 notebook.src.html #home) ─────────
+// 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 그달 합이 +면 수입, −면 지출.
 
 function HomePage({ game, t }: { game: Game; t: GameTime }) {
   const a = game.account;
-  const p = portfolio(a, world, t);
-  const diff = p.total - MONEY.startCash;
   const b = monthBudget(a, world.calendar, t);
   const date = world.calendar.dateOf(t.day);
-
-  // 월급: 받았으면 받은 돈, 아직이면 들어올 돈을 흐리게
+  const costs = livingCosts(a);
+  const got = b.salary.received;
+  const paid = b.rent.paid;
+  const cardIn = b.card.count > 0 && b.card.amount > 0;
+  const cardOut = b.card.count > 0 && b.card.amount < 0;
+  const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0);
+  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0);
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
-  const salaryNote = b.salary.received ? '이번 달 받음' : b.salary.nextMonth ? '다음 달부터' : '아직이에요';
-  const rentNote = b.rent.paid ? '이번 달 냄' : b.rent.nextMonth ? '다음 달부터' : '아직이에요';
 
   return (
     <>
-      <PageHead title={`${Number(b.month.slice(5))}월 살림`} side={dateLabel(date)} />
+      <PageHead title={`${Number(b.month.slice(5))}월 가계부`} side={dateLabel(date)} />
       <div className="nb-led tight">
         <div className="kv">
-          <span className="t9 ps">총자산</span>
-          <span className="t14 big">
-            {won(p.total)}
+          <span className="t9 ps">현금</span>
+          <span className={`t14 big${a.cash < 0 ? ' pu' : ''}`}>
+            {won(a.cash)}
             <small>원</small>
           </span>
         </div>
-        <div className="kv">
-          <span className="t9 ps">주식</span>
-          <span className="t11">{won(p.stocks)}원</span>
-        </div>
-        <div className="kv">
-          <span className="t9 ps">현금</span>
-          <span className={`t11${p.cash < 0 ? ' pu' : ''}`}>{won(p.cash)}원</span>
-        </div>
-        <div className="kv">
-          <span className="t9 ps">처음보다</span>
-          <span className={penTone(Math.round(diff))}>
-            <span className="t11">{signedWon(diff)} </span>
-            <span className="t9">({plainPct(diff / MONEY.startCash)})</span>
-          </span>
-        </div>
       </div>
-      <StageBox game={game} total={p.total} />
-      <span className="t9 nb-lab">이번 달 살림</span>
+      <div className="nb-sum">
+        <span className="t9 ps">수입</span>
+        <span className={`t9 ${Math.round(inSum) > 0 ? 'pi' : 'ps'}`}>{signedWon(inSum)}</span>
+      </div>
       <Ledger
         name="월급"
-        amount={signedWon(b.salary.received ? b.salary.amount : MONEY.salary)}
-        tone={b.salary.received ? flowTone(b.salary.amount) : 'ps'}
-        left={b.salary.received ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
-        right={salaryNote}
+        amount={signedWon(got ? b.salary.amount : MONEY.salary)}
+        tone={got ? flowTone(b.salary.amount) : ''}
+        soon={!got}
+        left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
+        right={got ? undefined : '예정'}
       />
-      <Ledger name="월세" amount={signedWon(b.rent.paid ? b.rent.amount : -livingCosts(a).rent)} tone={b.rent.paid ? '' : 'ps'} left="매달 1일" right={rentNote} />
-      <Ledger name="생활비" amount={signedWon(b.living.amount)} tone="" left={`하루 ${won(livingCosts(a).livingPerDay)}원 · ${b.living.days}일째`} right="매일 빠져요" />
-      {b.card.count > 0 && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone={flowTone(b.card.amount)} left={`이번 달 ${b.card.count}번`} />}
+      {cardIn && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="pi" left={`${b.card.count}번`} />}
+      <div className="nb-sum">
+        <span className="t9 ps">지출</span>
+        <span className={`t9${Math.round(outSum) < 0 ? '' : ' ps'}`}>{signedWon(outSum)}</span>
+      </div>
+      <Ledger name="월세" amount={signedWon(paid ? b.rent.amount : -costs.rent)} tone="" soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />
+      <Ledger name="생활비" amount={signedWon(b.living.amount)} tone="" left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />
+      {cardOut && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="" left={`${b.card.count}번`} />}
     </>
   );
 }
 
-function Ledger({ name, amount, tone, left, right }: { name: string; amount: string; tone: string; left: string; right?: string }) {
+/** 장부 한 줄: 이름과 금액, 아랫줄 왼쪽 설명(줄이 하나뿐이면 왼쪽에), 오른쪽 "예정" 같은 딱지. soon이면 아직 오지 않은 돈이라 흐리게 */
+function Ledger({ name, amount, tone, left, right, soon }: { name: string; amount: string; tone: string; left: string; right?: string; soon?: boolean }) {
   return (
-    <div className="nb-led">
+    <div className={`nb-led${soon ? ' soon' : ''}`}>
       <div className="kv">
         <span className="t11">{name}</span>
         <span className={`t11 ${tone}`}>{amount}</span>
@@ -297,62 +296,90 @@ function Ledger({ name, amount, tone, left, right }: { name: string; amount: str
   );
 }
 
-/**
- * 자산 단계 (V2-1, 시안 docs/pixel/milestone.src.html): 다음 단계까지의 막대(16칸으로 끊어 채움)와 단계 목록.
- * 아직 안 넘은 단계는 내용을 숨긴다("넘으면 무슨 일이 생긴다", 그다음은 ?). 총자산은 바로 위 장부에 있어 다시 쓰지 않는다.
- */
-function StageBox({ game, total }: { game: Game; total: number }) {
-  // 아직 켜지지 않은 단계(그림이 없는 갈림길)도 "다음 단계"로는 보인다(내용은 "아직 모른다")
+// ───────── 목표: 총자산, 누적 수익, 다음 목표까지, 지난 목표 (시안 notebook.src.html #goal) ─────────
+
+function GoalPage({ game, t }: { game: Game; t: GameTime }) {
+  const a = game.account;
+  const total = portfolio(a, world, t).total;
+  // 누적 수익은 투자로 번 돈만(평가 손익 + 판 손익). 월급·생활비가 섞인 "총자산 − 처음 현금"이 아니다(메인 결정 2026-11-15)
+  const gain = investProfit(a, world, t);
+  const g = Math.round(gain.amount);
   const steps = [...MILESTONES].sort((x, y) => x.at - y.at);
-  const forks = game.account.forks ?? [];
+  const forks = a.forks ?? [];
   const passed = (id: string) => forks.find((f) => f.id === id && !f.pending);
   const next = steps.find((m) => !passed(m.id));
   const fill = next ? Math.round(Math.max(0, Math.min(1, total / next.at)) * 16) / 16 : 1;
+  // 지난 목표: 고른 갈림길, 최신이 위
+  const done = forks
+    .filter((f) => !f.pending && f.choice)
+    .sort((x, y) => y.day - x.day)
+    .map((f) => ({ f, m: steps.find((s) => s.id === f.id) }))
+    .filter((x) => x.m);
+
   return (
     <>
-      <span className="t9 nb-lab">자산 단계</span>
-      <div className="nb-bar" role="img" aria-label={next ? `다음 단계까지 ${Math.round(fill * 100)}%` : '모든 단계를 넘었어요'}>
-        <i style={{ width: `${fill * 100}%` }} />
-      </div>
-      <div className="kv" style={{ marginTop: 6, flexWrap: 'wrap', rowGap: 0 }}>
-        <span className="t9 ps">{next ? `다음 단계 · ${next.name}` : '모든 단계를 넘었어요'}</span>
-        {next && (
-          <span className="t9" style={{ whiteSpace: 'nowrap', marginLeft: 'auto' }}>
-            {total >= next.at ? '넘었어요' : `${won(next.at - total)}원 남음`}
+      <PageHead title="목표" hl="#bfdcf2" side={dateLabel(world.calendar.dateOf(t.day))} />
+      <div className="nb-led tight">
+        <div className="kv">
+          <span className="t9 ps">총자산</span>
+          <span className="t14 big">
+            {won(total)}
+            <small>원</small>
           </span>
+        </div>
+        <div className="kv">
+          <span className="t9 ps">누적 수익</span>
+          <span className={`t11 ${penTone(g)}`}>{signedWon(g)}</span>
+        </div>
+        <div className="kv">
+          <span />
+          <span className={`t9 ${penTone(g)}`}>{pct(gain.rate)}</span>
+        </div>
+      </div>
+      <span className="t9 nb-lab">다음 목표</span>
+      <div className="nb-next">
+        <span className="t14">{next ? next.name : '?'}</span>
+        {next && (
+          <>
+            <div className="nb-bar" role="img" aria-label={`${next.name}까지 ${Math.round(fill * 100)}%`}>
+              <i style={{ width: `${fill * 100}%` }} />
+            </div>
+            <div className="kv">
+              <span className="t9 ps">남은 금액</span>
+              <span className="t11">{won(Math.max(0, next.at - total))}원</span>
+            </div>
+            <div className="kv nb-then">
+              <span className="t9 pd">그다음</span>
+              <span role="img" aria-label="아직 모름">
+                <Stamp kind="q" color="#a49cbf" />
+              </span>
+            </div>
+          </>
         )}
       </div>
+      <span className="t9 nb-lab">지난 목표</span>
       <ul className="nb-steps">
-        <li className="done">
-          <i className="mk" />
-          <span className="c">
-            <span className="t11">시작</span>
-            <span className="t9 ps">원룸, 지하철 출근</span>
-          </span>
-        </li>
-        {steps.map((m) => {
-          const f = passed(m.id);
-          const isNext = m === next;
-          if (!f && !isNext && next && m.at > next.at) return null;
-          return (
-            <li key={m.id} className={f ? 'done' : isNext ? 'now' : ''}>
-              <i className="mk" />
-              <span className="c">
-                <span className="t11">{m.name}</span>
-                <span className="t9 ps">{f ? `${f.choice === 'yes' ? m.yes.label : m.no.label} · ${dateLabel(world.calendar.dateOf(f.day))}` : m.on ? '넘으면 무슨 일이 생긴다' : '아직 모른다'}</span>
-              </span>
-            </li>
-          );
-        })}
-        <li>
-          <i className="mk" />
-          <span className="c">
-            <span className="t11">?</span>
-            <span className="t9 ps">그다음</span>
-          </span>
-        </li>
+        {done.map(({ f, m }) => (
+          <StepRow key={f.id} name={m!.name} note={f.choice === 'yes' ? m!.yes.label : m!.no.label} day={f.day} />
+        ))}
+        <StepRow name="시작" note="원룸, 지하철 출근" day={a.startDay} />
       </ul>
     </>
+  );
+}
+
+function StepRow({ name, note, day }: { name: string; note: string; day: number }) {
+  return (
+    <li className="done">
+      <i className="mk" />
+      <span className="c">
+        <span className="kv">
+          <span className="t11">{name}</span>
+          <span className="t9 ps">{dateLabel(world.calendar.dateOf(day))}</span>
+        </span>
+        <span className="t9 ps">{note}</span>
+      </span>
+    </li>
   );
 }
 

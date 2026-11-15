@@ -6,7 +6,7 @@ vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
 vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {} }));
 const G = await import('./game.ts');
-const { hasNewDiary, openingTab, seeNoteTab } = await import('./note.ts');
+const { hasNewDiary, NOTE_TABS, openingTab, seeNoteTab } = await import('./note.ts');
 const { reducedMotion } = await import('./motion.ts');
 const { sync } = await import('../engine/player.ts');
 
@@ -40,10 +40,17 @@ describe('수첩: 칸과 일기 빨간 점', () => {
 });
 
 describe('설정이 수첩 밖으로 (2026-11-15)', () => {
-  it('예전 저장의 마지막 칸이 설정이면 살림으로 연다', () => {
+  it('예전 저장의 마지막 칸이 설정이면 가계부로 연다', () => {
     const h = G.start('둘');
     h.note = { tab: 'set' as never, diary: -1 };
     expect(openingTab(h)).toBe('home');
+  });
+
+  it('칸 넷: 가계부·목표·일기·도감. 목표 칸을 보고 닫으면 다음에도 목표', () => {
+    expect(NOTE_TABS).toEqual(['home', 'goal', 'diary', 'dex']);
+    const h = G.start('셋');
+    seeNoteTab(h, 'goal');
+    expect(openingTab(h)).toBe('goal');
   });
 
   it('설정은 마지막에 본 탭으로 연다 (처음은 게임)', async () => {

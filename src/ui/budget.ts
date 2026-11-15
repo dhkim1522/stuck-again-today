@@ -1,4 +1,4 @@
-// 이번 달 살림(수첩의 살림 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
+// 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
 
 import { MONEY } from '../data/money.ts';
 import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';

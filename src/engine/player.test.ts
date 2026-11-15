@@ -8,6 +8,7 @@ import {
   buy,
   chooseCard,
   dreamReset,
+  investProfit,
   loadAccount,
   maxBuy,
   newAccount,
@@ -15,6 +16,7 @@ import {
   pickDailyLine,
   pickScreenLine,
   portfolio,
+  realizedFromLedger,
   saveAccount,
   sell,
   sync,
@@ -87,6 +89,51 @@ describe('매수·매도', () => {
     const early = { day: down!.day, minute: 8 * 60 };
     const pre = buy(b, world, early, down!.stock, 1);
     if (pre.ok) expect(sell(b, world, down!, down!.stock, 1)).toEqual({ ok: false, reason: 'lowerLimit' });
+  });
+});
+
+describe('누적 수익 (투자로 번 돈만)', () => {
+  it('지금 보유의 평가 손익 + 판 손익. 월급·생활비는 섞이지 않는다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const t1 = { day: a.startDay, minute: 10 * 60 };
+    const b = buy(a, world, t1, 'hanbit-semi', 10);
+    expect(b.ok).toBe(true);
+    if (!b.ok) return;
+    const t2 = { day: a.startDay, minute: 14 * 60 };
+    const s = sell(a, world, t2, 'hanbit-semi', 4);
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(a.realized).toBeCloseTo((s.price - b.price) * 4, 6);
+    const now = investProfit(a, world, t2);
+    expect(now.held).toBeCloseTo((s.price - b.price) * 6, 6);
+    expect(now.amount).toBeCloseTo((s.price - b.price) * 10, 6);
+    expect(now.rate).toBeCloseTo(now.amount / MONEY.startCash, 9);
+
+    // 한 달 지나 월급·월세·생활비가 드나들어도, 다 판 뒤의 누적 수익은 판 손익 그대로
+    const later = { day: a.startDay + 25, minute: 10 * 60 };
+    const s2 = sell(a, world, later, 'hanbit-semi', 6);
+    expect(s2.ok).toBe(true);
+    if (!s2.ok) return;
+    const p = investProfit(a, world, later);
+    expect(p.held).toBe(0);
+    expect(p.amount).toBeCloseTo((s.price - b.price) * 4 + (s2.price - b.price) * 6, 6);
+    // 총자산 − 500만은 월급·생활비가 섞여 다르다
+    expect(Math.abs(portfolio(a, world, later).total - MONEY.startCash - p.amount)).toBeGreaterThan(100_000);
+  });
+  it('꿈이었다면 0, 예전 저장은 장부에서 다시 센다', () => {
+    const a = newAccount(world, '2026-11-16');
+    const t = { day: a.startDay, minute: 10 * 60 };
+    buy(a, world, t, 'hanbit-semi', 10);
+    sell(a, world, { day: a.startDay, minute: 14 * 60 }, 'hanbit-semi', 3);
+    const want = a.realized!;
+    const old = JSON.parse(saveAccount(a)) as Account;
+    delete old.realized;
+    expect(loadAccount(JSON.stringify(old)).realized).toBeCloseTo(want, 6);
+    expect(realizedFromLedger(a)).toBeCloseTo(want, 6);
+    dreamReset(a, world, { day: a.startDay, minute: 15 * 60 });
+    expect(a.realized).toBe(0);
+    expect(investProfit(a, world, { day: a.startDay, minute: 15 * 60 }).amount).toBe(0);
+    expect(realizedFromLedger(a)).toBe(0);
   });
 });
 

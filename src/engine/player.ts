@@ -136,6 +136,8 @@ export interface Account {
   resets: number;
   /** 갈림길(src/data/milestones.ts): 뜬 것과 고른 것. 꿈이었다 리셋이면 비운다 */
   forks?: ForkShown[];
+  /** 지금까지 판 손익 합 (매도 값 − 평균 매수 단가 × 수량). 장부를 덜어 내도 남는다. 꿈이었다 리셋이면 0 */
+  realized?: number;
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────
@@ -160,6 +162,7 @@ export function newAccount(world: GameWorld, realDate: string): Account {
     recentLines: [],
     everBought: false,
     resets: 0,
+    realized: 0,
   };
 }
 
@@ -175,7 +178,44 @@ export function loadAccount(json: string): Account {
     const days = a.ledger.filter((e) => e.kind === 'buy').map((e) => e.day);
     if (days.length) a.firstBuyDay = Math.min(...days);
   }
+  if (a.realized === undefined) a.realized = realizedFromLedger(a);
   return a;
+}
+
+/**
+ * realized가 생기기 전 저장: 마지막 꿈이었다 뒤의 장부를 처음부터 다시 따라가며 판 손익을 센다.
+ * 덜어 낸 장부라 산 기록이 없는 종목은 지금 가진 평균 단가로(그것도 없으면 판 값으로, 손익 0) 본다.
+ */
+export function realizedFromLedger(a: Account): number {
+  const reset = a.ledger.map((e) => e.kind).lastIndexOf('reset');
+  const pos = new Map<string, Holding>();
+  let sum = 0;
+  for (const e of a.ledger.slice(reset + 1)) {
+    if (!e.stock || !e.qty || e.price === undefined) continue;
+    const h = pos.get(e.stock) ?? { qty: 0, avg: 0 };
+    if (e.kind === 'buy') {
+      h.avg = (h.avg * h.qty + e.price * e.qty) / (h.qty + e.qty);
+      h.qty += e.qty;
+    } else if (e.kind === 'sell') {
+      const avg = h.qty > 0 ? h.avg : (a.holdings[e.stock]?.avg ?? e.price);
+      sum += (e.price - avg) * e.qty;
+      h.qty = Math.max(0, h.qty - e.qty);
+    }
+    pos.set(e.stock, h);
+  }
+  return sum;
+}
+
+/**
+ * 누적 수익: 투자로 번 돈만 (수첩 목표 칸, 메인 결정 2026-11-15).
+ * 지금 가진 종목의 평가 손익 + 지금까지 판 손익. 월급·생활비·월세·생활 카드는 섞이지 않는다.
+ * rate는 처음 현금(MONEY.startCash)에 견준 비율.
+ */
+export function investProfit(a: Account, world: GameWorld, t: GameTime): { amount: number; held: number; realized: number; rate: number } {
+  const held = portfolio(a, world, t).holdings.reduce((s, h) => s + h.pnl, 0);
+  const realized = a.realized ?? 0;
+  const amount = held + realized;
+  return { amount, held, realized, rate: amount / MONEY.startCash };
 }
 
 // ───────────────────────── 값 계산 ─────────────────────────
@@ -274,6 +314,7 @@ export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, q
   const h = a.holdings[stock];
   if (!h || h.qty < qty) return { ok: false, reason: 'notEnough' };
   const amount = c.price * qty;
+  a.realized = (a.realized ?? 0) + (c.price - h.avg) * qty;
   h.qty -= qty;
   if (h.qty === 0) delete a.holdings[stock];
   a.cash += amount;
@@ -655,6 +696,7 @@ export function dreamReset(a: Account, world: GameWorld, t: GameTime): void {
   a.holdings = {};
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'reset', amount: MONEY.startCash - a.cash, note: `리셋 전 총자산 ${Math.round(total)}원` });
   a.cash = MONEY.startCash;
+  a.realized = 0;
   // 리셋은 손익이 아니다: 오늘 기준을 새로 잡는다
   a.base = MONEY.startCash;
   a.flow = 0;

@@ -1,4 +1,4 @@
-// 특별 장면의 폰 숫자를 같은 날 같은 순간 폰(내 주식 탭)·수첩(살림 칸)의 실제 값과 견준다.
+// 특별 장면의 폰 숫자를 같은 날 같은 순간 폰(내 주식 탭)·수첩(가계부 칸)의 실제 값과 견준다.
 //   node tests/moment-phone-cross.mjs
 import { join } from 'node:path';
 import { launch, startPreview } from './lib/chrome.mjs';

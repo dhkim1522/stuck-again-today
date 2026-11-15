@@ -59,9 +59,9 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
           </button>
         </>
       ) : (
-        <div className="sum px6" role="dialog" aria-label="그사이 있었던 일">
+        <div className="sum px6" role="dialog" aria-label="그동안 있었던 일">
           <span className="m">
-            <span className="tag px6 t9">{sum.weekend ? '주말' : '돌아옴'}</span>
+            <span className="tag px6 t9">{sum.weekend ? '주말' : '그동안'}</span>
             <span className="t9 sub">{sum.when}</span>
           </span>
           {sum.weekend ? (
@@ -76,7 +76,7 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
             </div>
           ) : (
             <div className="col">
-              <span className="t9 sub">그사이 내 자산</span>
+              <span className="t9 sub">내 자산</span>
               <span className={`t14 big ${tone(Math.round(diff))}`}>
                 {diff > 0 ? '+' : diff < 0 ? '-' : ''}
                 {won(Math.abs(diff))}
@@ -112,7 +112,7 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
               )}
           {sum.happened.length > 0 && (
             <div className="box px6">
-              <span className="t9 sub">그사이 있었던 일</span>
+              <span className="t9 sub">그동안 있었던 일</span>
               {sum.happened.map((h, k) => (
                 <div key={k} className="r">
                   <span className={`tag px6 t9${h.kind === 'off' ? ' off' : ''}`} style={h.kind === 'life' ? LIFE_TAG : undefined}>

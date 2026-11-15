@@ -23,17 +23,20 @@ describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
     expect(nextCard(g, t)).toBeUndefined();
   });
 
-  it('고르는 카드는 고를 때까지 날이 지나도 뜬다', () => {
+  it('고르는 카드는 그날 고를 때까지 뜨고, 날이 지나면 다른 날 화면에 나오지 않는다', () => {
     const t = { day: d0 + 3, minute: 13 * 60 };
     sync(g.account, G.world, t);
     const c = nextCard(g, t)!;
     expect(c.pending).toBe(true);
+    const evening = { day: d0 + 3, minute: 23 * 60 };
+    sync(g.account, G.world, evening);
+    expect(nextCard(g, evening)?.key).toBe(c.key);
     const later = { day: d0 + 4, minute: 9 * 60 };
     sync(g.account, G.world, later);
-    expect(nextCard(g, later)?.key).toBe(c.key);
-    chooseCard(g.account, c.key, 1, later);
-    G.markSeen(g, `card:${c.key}`);
     expect(nextCard(g, later)?.key).not.toBe(c.key);
+    expect(c.pending).toBe(false);
+    expect(c.missed).toBe(true);
+    expect(chooseCard(g.account, c.key, 1, later)).toBe(false);
   });
 
   it('결산은 20시 뒤에 한 번, 본 뒤에 잠잘 수 있다', () => {

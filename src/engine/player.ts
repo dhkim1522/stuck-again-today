@@ -82,6 +82,8 @@ export interface CardShown {
   choice?: number;
   /** 아직 고르지 않았다 */
   pending: boolean;
+  /** 그날 고르지 못하고 지나가 저절로 정해졌다 (missCards) */
+  missed?: boolean;
 }
 
 export interface DayRecord {
@@ -367,6 +369,28 @@ export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime):
   return true;
 }
 
+/**
+ * 지난 날의 고르는 카드는 그날로 끝난다: 다음 날 아침까지 고르지 않았으면 돈이 덜 드는 쪽(같으면 덤이 없는 쪽)으로 저절로 정한다.
+ * 창을 닫아 둔 사이의 카드가 다른 날 화면에 몰려 나오지 않게(금요일 모임 카드가 목요일에 뜨지 않게). 돈은 정한 때(그날 아침)에 나간다.
+ */
+function missCards(a: Account, day: number, minute: number): void {
+  for (const shown of a.cards) {
+    if (!shown.pending || shown.day >= day) continue;
+    const card = LIFE_CARDS.find((c) => c.id === shown.card);
+    if (!card?.choices) {
+      shown.pending = false;
+      continue;
+    }
+    const [x, y] = card.choices;
+    const pick = x.cash !== y.cash ? (x.cash > y.cash ? 0 : 1) : x.effect && !y.effect ? 1 : 0;
+    const ch = card.choices[pick];
+    shown.pending = false;
+    shown.choice = pick;
+    shown.missed = true;
+    if (ch.cash) addFlow(a, { day, minute, kind: 'card', amount: ch.cash, card: card.id, note: ch.label });
+  }
+}
+
 export function pendingCards(a: Account): CardShown[] {
   return a.cards.filter((c) => c.pending);
 }
@@ -465,6 +489,7 @@ function morning(a: Account, world: GameWorld, day: number): void {
   const today = world.calendar.epochDayOf(day);
   const days = today - a.livingPaidThrough;
   const life = livingCosts(a);
+  missCards(a, day, m);
   if (days > 0) {
     addFlow(a, { day, minute: m, kind: 'living', amount: -life.livingPerDay * days, note: `${days}일치` });
     a.livingPaidThrough = today;

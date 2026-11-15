@@ -9,6 +9,7 @@ import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, loadAccount, newAccount, portfolio, saveAccount, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { specialDaysOf } from '../engine/conditions.ts';
 import { GUIDE } from '../data/guide.ts';
+import { EVENTS } from '../data/events.ts';
 import { World, type Checkpoint } from '../engine/world.ts';
 import { CHECKPOINT_EVERY, dataFingerprint } from '../engine/checkpoints.ts';
 import type { EventState } from '../engine/events.ts';
@@ -108,7 +109,7 @@ function keepWorld(day: number): void {
 /**
  * 화면 확인용: 주소 끝 #1410 이면 그 시각에 시계를 세우고, 아무것도 저장하지 않는다(시험용 계좌 "테스트").
  * 뒤에 -로 이어 붙이는 것: open(폰을 연 채), hold(10시에 종목 셋을 사 둔 계좌), s12(12번째 종목 화면), buy(그 종목 매수 주문),
- * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), art.earnings.miss(지난 40거래일의 그 사건·그 단계 소식 모달: 단계별 그림), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
+ * news(뉴스 탭), rumor·official(그 딱지의 소식 모달), art.earnings.miss·art.political-theme.deny(지난 40거래일의 그 사건·그 단계 소식 모달: 단계별 그림. 하이픈 든 사건 id도 그대로), alert(알림 한 줄), still(연출 없이 다 뜬 모습), x60(60배로 흐름), d3(3거래일 뒤),
  * me(내 정보 탭), dream(꿈이었다 확인), back(첫날 10:30에 마지막으로 본 계좌: 돌아왔을 때 요약), rich(천만 원 더: 갈림길,
  * moved(첫날 투룸으로 이사), car(오천만 원 더: 두 번째 갈림길 "차를 살까?"), drive(첫날 차를 삼), notify(알림 받을까요?),
  * moment-upper·moment-bigloss·moment-bigwin·moment-payday(특별 장면: 그날부터 그때가 오는 거래일로 가서, 09:01에 현금을 모두 그날 그렇게 움직이는 종목에 넣는다.
@@ -123,7 +124,35 @@ const frozenAt = (() => {
   const hh = Number(devHash[1]);
   return (hh < 7 ? hh + 24 : hh) * 60 + Number(devHash[2]);
 })();
-export const devFlags: string[] = devHash?.[3]?.split('-').filter(Boolean) ?? [];
+/**
+ * 화면 확인용 -art.<사건 id>.<단계>: 사건 id에 하이픈이 들어 있어도(political-theme) 되게, 꼬리표를 -로 쪼개기 전에
+ * 아는 사건 이름(events.ts) 중 가장 긴 것으로 먼저 떼어 낸다. 모르는 이름이면 다음 - 까지를 이름으로 본다(소식을 못 찾아 아무것도 뜨지 않음).
+ */
+function takeArt(tail: string): { rest: string; art: { tpl: string; stage?: string } | null } {
+  const at = tail.indexOf('-art.');
+  if (at < 0) return { rest: tail, art: null };
+  const s = tail.slice(at + 5);
+  /** from부터 stops 중 한 글자가 나오기 전까지 */
+  const until = (from: number, stops: RegExp) => {
+    const k = s.slice(from).search(stops);
+    return s.slice(from, k < 0 ? s.length : from + k);
+  };
+  /** from에서 시작하는 이름 중 가장 긴 것 (이름 뒤는 끝이거나 stops 중 한 글자) */
+  const longest = (names: string[], from: number, stops: RegExp) =>
+    names.filter((x) => s.startsWith(x, from) && (from + x.length === s.length || stops.test(s[from + x.length]!))).sort((x, y) => y.length - x.length)[0];
+  const tpl = longest(EVENTS.map((e) => e.id), 0, /[-.]/) ?? until(0, /[-.]/);
+  let n = tpl.length;
+  let stage: string | undefined;
+  if (s[n] === '.') {
+    stage = longest(Object.keys(EVENTS.find((e) => e.id === tpl)?.stages ?? {}), n + 1, /-/) ?? until(n + 1, /-/);
+    n += 1 + stage.length;
+  }
+  return { rest: tail.slice(0, at) + s.slice(n), art: { tpl, stage: stage || undefined } };
+}
+const devTail = takeArt(devHash?.[3] ?? '');
+/** 화면 확인용 -art.<사건 id>.<단계> (App.tsx devEvent) */
+export const devArt = devTail.art;
+export const devFlags: string[] = devTail.rest.split('-').filter(Boolean);
 /** 화면 확인용: -x60 처럼 붙이면 세운 시각에서 60배로 흐른다 */
 const devSpeed = Number(devFlags.find((f) => /^x\d+$/.test(f))?.slice(1) ?? 0);
 const devStart = Date.now();
@@ -188,8 +217,8 @@ function devGame(): Game {
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
-  if (devFlags.includes('moment') || dex) {
-    // 장면이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
+  if (devFlags.includes('moment') || dex || devArt) {
+    // 장면(·소식 모달)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {
       c.pending = false;

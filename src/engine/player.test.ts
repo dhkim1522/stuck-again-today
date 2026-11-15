@@ -176,6 +176,24 @@ describe('생활 카드', () => {
       expect(chooseCard(a, pend[0]!.key, 0, end)).toBe(false); // 두 번 못 고른다
     }
   });
+  it('고르지 못한 카드는 다음 날 아침 돈이 덜 드는 쪽으로 저절로 정해지고, 지난 날의 카드는 기다리지 않는다', () => {
+    const a = newAccount(world, '2026-11-16');
+    let missed = 0;
+    for (let d = a.startDay; d < a.startDay + 80; d++) {
+      sync(a, world, { day: d, minute: 23 * 60 });
+      for (const p of pendingCards(a)) expect(p.day).toBe(d);
+    }
+    for (const c of a.cards.filter((x) => x.missed)) {
+      const card = LIFE_CARDS.find((x) => x.id === c.card)!;
+      const ch = card.choices![c.choice!]!;
+      const other = card.choices![1 - c.choice!]!;
+      expect(ch.cash).toBeGreaterThanOrEqual(other.cash);
+      if (ch.cash === other.cash) expect(ch.effect).toBeUndefined();
+      if (ch.cash) expect(a.ledger.some((e) => e.kind === 'card' && e.card === c.card && e.day === c.day + 1 && e.amount === ch.cash)).toBe(true);
+      missed++;
+    }
+    expect(missed).toBeGreaterThan(0);
+  });
   it('명절 전날에는 명절 카드가 반드시 뜬다', () => {
     const a = newAccount(world, '2027-02-01');
     sync(a, world, { day: dayOf('2027-02-05'), minute: 23 * 60 });

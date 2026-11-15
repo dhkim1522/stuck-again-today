@@ -30,7 +30,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { TEST_TOOLS, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
+import { TEST_TOOLS, devArt, devFlags, devMode, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, setSpeed, start, tick, touch, world, type Game, type Speed } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { isMuted, onMuteChange, play, playFor, setMuted, unlock } from './sound.ts';
 
@@ -263,10 +263,9 @@ function specialPhone(game: Game, t: GameTime, m: Moment) {
 
 /** 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저) */
 function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null {
-  // -art.earnings.miss: 지난 40거래일에서 그 사건의 그 단계 소식을 띄운다 (단계별 그림 확인용, 단계는 빼도 된다)
-  const art = devFlags.find((f) => f.startsWith('art.'))?.split('.');
-  if (art) {
-    const [, tpl, stage] = art;
+  // -art.earnings.miss, -art.political-theme.deny: 지난 40거래일에서 그 사건의 그 단계 소식을 띄운다 (단계별 그림 확인용, 단계는 빼도 된다)
+  if (devArt) {
+    const { tpl, stage } = devArt;
     const hit = recentNews(t, 40)
       .flatMap((g) => g.items)
       .find((e) => e.item.template === tpl && (!stage || e.item.stage === stage));

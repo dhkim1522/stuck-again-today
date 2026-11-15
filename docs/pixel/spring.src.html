@@ -31,7 +31,7 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
 </style>
 <main>
   <h1 class="t14">봄 장면</h1>
-  <p class="t9 sub" style="margin:0">벚꽃이 핀 봄입니다. 아래 버튼으로 장면을 바꿔 보세요. 같은 골목, 같은 전철, 같은 거리에 꽃만 달라집니다.</p>
+  <p class="t9 sub" style="margin:0">벚꽃이 핀 봄입니다. 아래 버튼으로 장면을 바꿔 보세요. 같은 골목, 같은 전철, 같은 거리, 같은 집과 회사에 꽃만 달라집니다.</p>
   <div id="stage">
     <canvas id="scene" width="195" height="422" role="img" aria-label=""></canvas>
     <div class="clock"><span class="t14" id="ck"></span><span class="t9 sub" id="pl"></span></div>
@@ -43,8 +43,11 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     <li>낮 골목의 큰 나무가 그대로 벚나무로 핍니다(잎 자리에 꽃, 그늘진 꽃은 자줏빛, 햇빛 받은 꽃은 거의 흰 분홍). 담 너머 이웃집 나무 둘도 벚나무이고, 길과 담 밑에 떨어진 꽃잎이 모였고 꽃잎이 날립니다. 하늘은 봄 안개로 지평선이 조금 뿌옇습니다.</li>
     <li>출근길 전철에서는 강 건너 둑길의 벚나무 줄이 도시 발치에 분홍 띠로 흐르고, 전철 곁으로 꽃잎이 뒤로 날립니다. 옷은 기본 옷입니다.</li>
     <li>퇴근길은 화면 왼쪽 위를 벚나무 가지가 덮습니다(앞을 덮는 것 하나). 밤벚꽃은 가로등·가게 불빛에 아래쪽이 밝고, 보도에 꽃잎이 떨어져 있습니다. 비 오는 봄밤과 크게 물린 날도 같은 가지입니다.</li>
-    <li>장면 목록에는 3월에서 5월(봄) 조건으로 이었습니다. 낮 골목은 시작 화면에만 나오므로 목록에는 없습니다(개발이 시작 화면에서 계절로 고르면 됩니다). 차를 산 사람의 봄 퇴근길은 기본 차 안 컷을 그대로 봅니다.</li>
-    <li>원본 장면(낮 골목·출근길·퇴근길)은 한 칸도 바뀌지 않았습니다(고치기 전후 md5 같음).</li>
+    <li>집(밤·아침, 투룸 포함)은 마당 벚나무 가지 하나가 창 왼쪽 위로 들어옵니다. 밤과 아침이 같은 가지라 같은 집으로 읽힙니다. 밤벚꽃은 위쪽(달빛·방 안 불빛)이 밝고, 아침 꽃은 거의 흰 분홍입니다. 봄비 아침은 해 없는 뿌연 하늘에 젖은 꽃, 유리를 타고 흐르는 빗줄기이고 방 안은 눈 오는 아침과 같은 흐린 빛입니다.</li>
+    <li>회사는 창밖만 바뀝니다. 낮은 건물과 유리 빌딩 사이 길가에 벚나무 셋(먼 도시 앞이라 분홍이 읽힘), 유리 앞을 지나는 꽃잎, 달력 4월. 벚꽃은 시간대의 색조를 그대로 받아 아침엔 금빛, 노을엔 역광의 자줏빛입니다.</li>
+    <li>차 안은 아침엔 강 건너 둑길의 벚나무 줄(전철 봄 판과 같은 둑길), 저녁엔 보도의 벚나무(가로등 불빛에 아래쪽이 밝음). 둘 다 꽃잎이 앞유리 앞으로 날리고 보닛에 몇 장 앉습니다.</li>
+    <li>장면 목록에는 3월에서 5월(봄) 조건으로 이었습니다. 낮 골목은 시작 화면에만 나오므로 목록에는 없습니다(개발이 시작 화면에서 계절로 고르면 됩니다).</li>
+    <li>원본 장면(낮 골목·출근길·퇴근길·집·회사·차 안)은 한 칸도 바뀌지 않았습니다(고치기 전후 md5 같음).</li>
   </ul>
 </main>
 <script>
@@ -61,7 +64,18 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     { id: 'evening', scene: 'nightSpring', name: '봄의 퇴근길', ck: '18:40', pl: '4월 3일 금 · 퇴근길', desc: '맑은 봄 저녁 편의점 앞. 화면 왼쪽 위를 벚나무 가지가 덮고, 가로등 불빛에 밤벚꽃이 비친다. 보도에 꽃잎이 떨어져 있고 꽃잎이 날린다.' },
     { id: 'evening-bad', scene: 'nightSpringBad', name: '봄 저녁, 크게 물림', ck: '18:40', pl: '4월 3일 금 · 퇴근길', desc: '같은 봄 저녁. 벚꽃은 피었는데 주인공은 고개를 떨군 채 폰만 보고, 전광판에는 파란 숫자.' },
     { id: 'rain', scene: 'nightRainSpring', name: '비 오는 봄밤', ck: '18:40', pl: '4월 7일 화 · 퇴근길', desc: '비 오는 봄밤. 젖은 가지에 꽃이 매달려 있고 우산을 쓴 주인공이 봉지를 들었다.' },
-    { id: 'rain-bad', scene: 'nightRainSpringBad', name: '비 오는 봄밤, 크게 물림', ck: '18:40', pl: '4월 7일 화 · 퇴근길', desc: '비 오는 봄밤에 크게 물린 날. 우산 없이 비를 맞으며 폰만 본다.' }
+    { id: 'rain-bad', scene: 'nightRainSpringBad', name: '비 오는 봄밤, 크게 물림', ck: '18:40', pl: '4월 7일 화 · 퇴근길', desc: '비 오는 봄밤에 크게 물린 날. 우산 없이 비를 맞으며 폰만 본다.' },
+    { id: 'wake', scene: 'wakeMorningSpring', name: '봄 아침, 집', ck: '07:00', pl: '4월 3일 금 · 집', desc: '이불 속에서 본 봄 아침. 창 왼쪽 위로 마당 벚나무 가지가 들어와 아침 해를 받아 거의 흰 분홍으로 피었고, 꽃잎이 창을 가로질러 날린다.' },
+    { id: 'wake-rain', scene: 'wakeMorningRainSpring', name: '봄비 아침', ck: '07:00', pl: '4월 7일 화 · 집', desc: '봄비 내리는 아침. 해도 새도 없는 뿌연 하늘 아래 젖어 짙어진 벚꽃, 유리를 타고 흐르는 빗줄기. 방 안은 흐린 빛이고 햇빛 줄기가 없다.' },
+    { id: 'wake-two', scene: 'wakeMorningSpringTwo', name: '봄 아침, 투룸', ck: '07:00', pl: '4월 3일 금 · 집', desc: '이사한 투룸의 봄 아침. 같은 가지, 같은 꽃잎.' },
+    { id: 'home', scene: 'homeNightSpring', name: '봄밤, 집', ck: '20:35', pl: '4월 3일 금 · 집', desc: '밤의 집 책상. 창밖 같은 가지의 밤벚꽃이 달빛과 방 안 불빛을 받아 위쪽이 밝고, 꽃잎이 창을 가로질러 날린다. 방 안은 그대로.' },
+    { id: 'home-two', scene: 'homeNightSpringTwo', name: '봄밤, 투룸', ck: '20:35', pl: '4월 3일 금 · 집', desc: '이사한 투룸의 봄밤. 같은 가지.' },
+    { id: 'office', scene: 'dayOfficeSpring', name: '봄의 회사', ck: '13:20', pl: '4월 3일 금 · 회사', desc: '한낮의 회사 창가. 낮은 건물과 유리 빌딩 사이 길가에 벚나무 셋이 먼 도시 앞에 서 있고, 유리 앞으로 꽃잎이 지나간다. 달력은 4월.' },
+    { id: 'office-morning', scene: 'morningOfficeSpring', name: '봄 아침, 회사', ck: '08:40', pl: '4월 3일 금 · 회사', desc: '아침 해에 금빛을 받은 벚나무. 먼 도시는 안개에 잠겼다.' },
+    { id: 'office-dusk', scene: 'duskOfficeSpring', name: '봄 노을, 회사', ck: '17:20', pl: '4월 3일 금 · 회사', desc: '노을을 등진 벚나무는 자줏빛 실루엣이고 꽃잎만 주황빛을 받는다.' },
+    { id: 'car-morning', scene: 'morningSubwaySpringCar', name: '봄 출근길, 차 안', ck: '07:48', pl: '4월 3일 금 · 출근길', desc: '차를 산 사람의 봄 출근길. 다리 위에서 본 강 건너 둑길에 벚나무가 분홍 띠로 이어지고, 꽃잎이 앞유리 앞으로 날려 보닛에 몇 장 앉았다.' },
+    { id: 'car-evening', scene: 'nightSpringCar', name: '봄 퇴근길, 차 안', ck: '18:40', pl: '4월 3일 금 · 퇴근길', desc: '빨간불 앞. 보도의 벚나무가 가로등 불빛에 아래쪽부터 밝고, 꽃잎이 날려 보닛에 앉는다.' },
+    { id: 'car-rain-bad', scene: 'nightRainSpringBadCar', name: '비 오는 봄 퇴근길, 차 안, 크게 물림', ck: '18:40', pl: '4월 7일 화 · 퇴근길', desc: '비 오는 봄밤의 차 안에서 크게 물린 날. 와이퍼 너머 젖은 벚나무, 폰을 찌르는 손가락.' }
   ];
   var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
   var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');

@@ -93,6 +93,7 @@
     tuft(S, 31, 78, 192, 9, 10, K.LEAF_FAR, 26); tuft(S, 32, 96, 195, 10, 8, K.LEAF_FAR, 24); tuft(S, 33, 110, 196, 7, 6, K.LEAF_FAR, 14);
     tone(S, null);
     if (M.outside) M.outside(S, t, TX, TT, LY);
+    if (M.season) M.season(S, t, M);   // 계절 덧입히기 (봄: 건물 사이 길가의 벚나무, 유리 앞을 지나는 꽃잎)
   }
 
   // ───────── 창틀과 블라인드 (유리 자리는 비워 둔다) ─────────
@@ -171,7 +172,7 @@
     // 칸막이에 꽂은 것: 달력(월급날), 내려가는 실적 그래프, 쪽지, 사진, 사원증
     B.mul(9, PY + 10, 31, 37, SH2);
     B.rect(8, PY + 7, 30, 38, '#fbf8f0'); B.rect(8, PY + 7, 30, 13, '#d8454c');
-    if (M.winter) K.text(B, 8 + Math.floor((30 - K.textW('12월', 's')) / 2), PY + 9, '12월', '#fffaea', 's');   // 겨울 판은 12월
+    if (M.winter || M.month) { const mon = M.winter ? '12월' : M.month; K.text(B, 8 + Math.floor((30 - K.textW(mon, 's')) / 2), PY + 9, mon, '#fffaea', 's'); }   // 겨울 판은 12월, 봄 판은 4월
     else { K.text(B, 13, PY + 9, '6', '#fffaea', 's'); K.text(B, 20, PY + 9, '월', '#fffaea', 's'); }
     for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) B.px(11 + c * 5, PY + 24 + r * 5, c === 5 ? '#d8454c' : '#9a98a8');
     B.frame(24, PY + 32, 5, 5, '#d8454c'); B.px(26, PY + 34, '#d8454c'); B.px(22, PY + 6, '#e8b830'); B.px(23, PY + 6, '#b88a1c');
@@ -543,4 +544,28 @@
   root.PXScenes.dayOfficeSnow = scene(variant(DAY, WINTER, WINTER_SKY, FLAT_DAY), true);
   root.PXScenes.morningOfficeSnow = scene(variant(MORNING, WINTER, FLAT_DAY, { outside: null }), true);
   root.PXScenes.duskOfficeSnow = scene(variant(DUSK, WINTER, FLAT_DUSK), true);
+  // 봄 (2026-11-15): 창밖만 바뀐다. 낮은 건물과 유리 빌딩 사이 길가에 벚나무 세 그루가 먼 도시 앞에 서고, 유리 앞으로 꽃잎이 지나간다. 달력은 4월.
+  //   벚꽃은 그 시간대의 가까운 것 색조(near)를 받아 아침엔 금빛, 노을엔 역광의 자줏빛이 된다. 방 안은 그대로
+  const BLOSSOM = ['#4a2c48', '#6e3a5e', '#9a4e78', '#c46a92', '#de8aaa', '#f0a8bf', '#f9c6d3', '#fee6ec'];
+  let cherries = null;
+  const SPRING = { month: '4월', season(S, t, M) {
+    tone(S, M.near);
+    // 줄기: 보도에서 올라온다 (아래는 창턱에 가린다)
+    for (const [x, y, h] of [[86, 170, 14], [108, 176, 10], [120, 180, 6]]) { S.rect(x - 1, y, 3, h, '#4a3a48'); S.vline(x + 1, y, h, '#6a5a60'); S.line(x, y, x - 5, y - 8, '#4a3a48'); S.line(x + 1, y, x + 6, y - 7, '#4a3a48'); }
+    if (!cherries) cherries = K.makePuffs(93, [[86, 158, 16, 0.85], [78, 166, 9], [96, 164, 8], [108, 168, 11, 0.85], [120, 174, 8, 0.9]], 0.17, 1.5, 3.2,
+      (x, y, q) => 0.28 + Math.max(0, 1 - (y - 142) / 32) * 0.32 + (q > 0.8 ? 0.14 : 0) + PX.vnoise(x / 8, y / 6, 94) * 0.22);
+    for (const p of cherries) K.drawPuff(S, p, BLOSSOM);
+    // 유리 앞을 지나는 꽃잎 (블라인드 아래, 창틀 안에서만)
+    for (let i = 0; i < 14; i++) {
+      const per = 6 + (i % 4) * 1.3, u = ((t + i * 2.3) % per) / per;
+      const x = WX + WW - 4 - (i * 37) % 120 - u * 90 + Math.sin(u * 8 + i) * 5, y = WY + BL + 6 + (i % 5) * 11 + u * 110 + Math.sin(u * 11 + i) * 3;
+      if (x < WX || x >= WX + WW || y >= WY + WH) continue;
+      const c = u > 0.5 ? '#f9c6d3' : '#f0a8bf';
+      S.px(Math.round(x), Math.round(y), c); if ((i + Math.floor(u * 5)) & 1) S.px(Math.round(x) + 1, Math.round(y), c);
+    }
+    tone(S, null);
+  } };
+  root.PXScenes.dayOfficeSpring = scene(variant(DAY, SPRING));
+  root.PXScenes.morningOfficeSpring = scene(variant(MORNING, SPRING));
+  root.PXScenes.duskOfficeSpring = scene(variant(DUSK, SPRING));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -233,6 +233,22 @@ const OUTAGE: EventArt = {
   },
 };
 
+// 고객 정보 유출: 새벽 협탁 위에서 멈추지 않고 울리는 폰 (2026-11-15). 보낸 쪽은 모르는 번호뿐, 회사 이름 없음
+const DATA_LEAK: EventArt = {
+  scene: 'spamFlood',
+  alt: '새벽 2시 13분, 어두운 방의 협탁 위에 놓인 폰이 혼자 환하다. 잠금 화면에 모르는 번호의 문자가 쌓인다. 대출 광고, 레플리카 할인, 시키지 않은 인증번호, 택배 주소 확인 링크. 오른쪽에서 들어온 손가락이 폰을 집을까 말까 멈춰 있다.',
+};
+// 전기차 배터리 화재: 지하 주차장 (2026-11-15)
+const BATTERY: EventArt = {
+  scene: 'garageSmoke',
+  alt: '아파트 지하 주차장. 충전기에 꽂힌 흰 전기차 밑에서 주황 불빛과 함께 흰 연기가 쏟아져 낮은 천장을 타고 번진다. 앞의 기둥에는 테이프로 붙인 종이 "전기차 지하 주차 금지". 멀리 출구 경사로로 사람 둘이 뛰고, 천장의 빨간 경보등이 돈다.',
+};
+// 글로벌 증시 폭락: 조용한 출근길 전철 (2026-11-15)
+const CRASH: EventArt = {
+  scene: 'quietSubway',
+  alt: '아침 출근길 전철 안. 맞은편 자리에 앉은 여섯 사람이 하나같이 고개를 숙여 폰을 보고, 폰은 전부 파랗다. 파란 빛이 턱에 어린다. 왼쪽 앞에 손잡이를 잡고 선 주인공의 폰에도 -8.7%와 떨어지는 선. 아무도 말이 없고 창밖은 터널의 어둠이다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -255,7 +271,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   earnings: EARNINGS, 'earnings-shock': EARNINGS_SHOCK, 'political-theme': POLITICAL, 'block-sale': BLOCK_SALE, buyback: BUYBACK,
   'rights-offering': RIGHTS, 'ma-target': MA, 'celeb-buy': CELEB, 'youtuber-pick': YOUTUBER, 'ceo-gaffe': GAFFE, embezzle: EMBEZZLE,
   // 시세판: 숫자가 움직인 사건
-  'global-crash': BOARD, 'trading-frenzy': BOARD,
+  'trading-frenzy': BOARD,
+  // 전용 그림 (2026-11-15): 폭락(조용한 전철), 정보 유출(스팸 문자), 배터리 화재(지하 주차장)
+  'global-crash': CRASH, 'data-leak': DATA_LEAK, 'battery-fire': BATTERY,
   'patent-suit': BOARD,
   'gas-price-up': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
   // 전용 그림 (2026-11-15): 상장폐지, 가상화폐
@@ -278,7 +296,7 @@ export const EVENT_ART: Record<string, EventArt> = {
   'fee-hike': PRESS, 'contract-renewal': PRESS,
   // 전용 그림 (2026-11-15): 먹통, 해킹
   outage: OUTAGE, 'crypto-hack': HACK,
-  'audition-rigging': PRESS, 'battery-fire': PRESS, 'mis-selling': PRESS, 'data-leak': PRESS, contamination: PRESS, 'health-food-fine': PRESS,
+  'audition-rigging': PRESS, 'mis-selling': PRESS, contamination: PRESS, 'health-food-fine': PRESS,
   // 정부 발표: 규제·대책·방역
   'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,
   'peace-hotline': GOV, 'hydrogen-plan': GOV, 'charger-mandate': GOV,

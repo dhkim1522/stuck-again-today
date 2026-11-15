@@ -30,8 +30,31 @@
   // ───────── 창밖 ─────────
   // wx(겨울, 2026-11-15): { winter, snow }. 겨울이면 지붕·물탱크·선로에 눈이 얹히고 유리 귀퉁이에 성에가 낀다.
   //   눈 오는 밤은 구름이 낮게 깔려 도시 불빛에 물든 흐린 하늘(별·달·구름 없음)에 눈이 내린다. 값이 없으면 한 칸도 바뀌지 않는다.
+  // wx.spring(봄, 2026-11-15): 마당의 벚나무 가지가 창 왼쪽 위 모서리에서 유리 바로 앞으로 들어와 하늘과 먼 도시를 덮는다(퇴근길 봄 판과 같은 "앞을 덮는 것").
+  //   밤벚꽃은 달빛과 방 안 불빛을 받아 위쪽이 밝고, 꽃잎이 창을 가로질러 날린다. 아침 기상 판(scene-wake-morning.js)도 같은 가지다.
+  const BLOSSOM_NIGHT = ['#3e2440', '#5e3458', '#7e4a70', '#a0648a', '#bc82a2', '#d49eb6', '#e8bcca', '#f6d8e0'];
+  const PAL_SP = PAL.concat(BLOSSOM_NIGHT, ['#2a1c2c', '#5a4050']), PAL2_SP = PAL2.concat(BLOSSOM_NIGHT, ['#2a1c2c', '#5a4050']);
+  let blossoms = null;
+  function cherryNight(S, t, gx, gy) {
+    const K = PX.kit;
+    const br = (pts, wd) => { for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < wd; k++) S.line(gx + pts[i][0], gy + pts[i][1] + k, gx + pts[i + 1][0], gy + pts[i + 1][1] + k, k === 0 ? '#5a4050' : '#2a1c2c'); };
+    br([[-2, 4], [16, 9], [38, 7], [58, 13], [74, 17]], 3); br([[16, 9], [24, 26], [20, 42]], 2); br([[38, 7], [48, 24], [46, 34]], 1); br([[58, 13], [66, 28]], 1); br([[24, 26], [34, 32]], 1);
+    if (!blossoms) blossoms = K.makePuffs(91, [[gx + 6, gy + 7, 13, 0.8], [gx + 26, gy + 16, 12], [gx + 44, gy + 9, 10], [gx + 22, gy + 38, 8], [gx + 62, gy + 15, 8], [gx + 50, gy + 28, 7], [gx + 34, gy + 30, 6]], 0.15, 1.6, 3.6,
+      (x, y, q) => 0.12 + Math.max(0, 1 - (y - gy) / 46) * 0.42 + (q > 0.78 ? 0.16 : 0) + PX.vnoise(x / 9, y / 7, 92) * 0.22);
+    for (const p of blossoms) K.drawPuff(S, p, BLOSSOM_NIGHT);
+  }
+  function petalsNight(S, t, gx, gy, gw, gh) {
+    // 날리는 꽃잎: 가지에서 떨어져 오른쪽 아래로 비스듬히 (지붕·전깃줄 앞)
+    for (let i = 0; i < 9; i++) {
+      const per = 7 + (i % 3) * 1.7, u = ((t + i * 2.9) % per) / per;
+      const x = gx + 4 + (i * 29) % 60 + u * 70 + Math.sin(u * 9 + i) * 4, y = gy + 14 + (i % 4) * 9 + u * (gh - 20) + Math.sin(u * 13 + i) * 2;
+      if (x > gx + gw - 1) continue;
+      const c = u > 0.55 ? '#d49eb6' : '#bc82a2';
+      S.px(Math.round(x), Math.round(y), c); if ((i + Math.floor(u * 6)) & 1) S.px(Math.round(x) + 1, Math.round(y), c);
+    }
+  }
   function windowView(S, t, gx, gy, gw, gh, wx) {
-    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow);
+    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow), spring = !!(wx && wx.spring);
     S.clip(gx, gy, gw, gh);
     S.L = 0;
     S.vgrad(gx, gy, gw, gh, snow ? [
@@ -195,6 +218,7 @@
       S.px(x, by - 37 + Math.round(Math.sin(u * Math.PI) * 5 - u * 6), '#0d0b1a');
       S.px(x, by - 33 + Math.round(Math.sin(u * Math.PI) * 6 - u * 5), '#0d0b1a');
     }
+    if (spring) { cherryNight(S, t, gx, gy); petalsNight(S, t, gx, gy, gw, gh); }   // 봄: 유리 앞의 벚나무 가지와 꽃잎 (지붕·전깃줄 앞)
     if (snow) { // 창밖에 내리는 눈: 먼 것은 흐리고 가까운 것은 희다
       for (let i = 0; i < 70; i++) {
         const sp = 9 + hash(i * 3 + 2) * 9, span = gh + 8, spx = gw + 10;
@@ -350,7 +374,7 @@
     // 벽
     const two = !!(o && o.room === 'two');
     // 겨울(o.winter)·눈 오는 밤(o.snow, 겨울을 포함): 창밖 눈과 성에, 바닥의 전기난로, 책상 위 귤. 가구와 옷은 그대로(난방)
-    const snow = !!(o && o.snow), winter = snow || !!(o && o.winter);
+    const snow = !!(o && o.snow), winter = snow || !!(o && o.winter), spring = !!(o && o.spring);
     S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
     for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
     for (let y = 0; y < 44; y += 2) S.mul(0, y, W, 2, 0.78 + (y / 44) * 0.22);
@@ -395,7 +419,7 @@
     // 창문
     const WX = 40, WY = 54, WW = 114, WH = 118;
     const gx = WX + 4, gy = WY + 4, gw = WW - 8, gh = WH - 8;
-    windowView(S, t, gx, gy, gw, gh, { winter, snow });
+    windowView(S, t, gx, gy, gw, gh, { winter, snow, spring });
     const wood = '#8c5b3c', woodHi = '#b07c56', woodDk = '#5c3929';
     S.rect(WX, WY, WW, 4, wood); S.rect(WX, WY + WH - 4, WW, 4, wood);
     S.rect(WX, WY, 4, WH, wood); S.rect(WX + WW - 4, WY, 4, WH, wood);
@@ -778,7 +802,7 @@
     lights.push({ x: 83, y: 222, r: 112, c: [0.34, 0.44, 0.8], mask: (x, y) => (y > 200 ? 1 : y < 150 ? 0.25 : 0.25 + ((y - 150) / 50) * 0.75) });
     lights.push({ x: 97, y: 150, r: 120, c: [0.34, 0.16, 0.28] });
 
-    return { ambient: [0.36, 0.36, 0.58], lights, palette: two ? PAL2 : PAL, dither: 5 };
+    return { ambient: [0.36, 0.36, 0.58], lights, palette: spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
@@ -790,4 +814,7 @@
   root.PXScenes.homeNightSnow = withOpts({ snow: true }, PAL);
   root.PXScenes.homeNightWinterTwo = withOpts({ winter: true, room: 'two' }, PAL2);
   root.PXScenes.homeNightSnowTwo = withOpts({ snow: true, room: 'two' }, PAL2);
+  // 봄 (2026-11-15): 창밖 지붕 뒤의 밤벚꽃과 날리는 꽃잎. 방 안은 그대로
+  root.PXScenes.homeNightSpring = withOpts({ spring: true }, PAL);
+  root.PXScenes.homeNightSpringTwo = withOpts({ spring: true, room: 'two' }, PAL2);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

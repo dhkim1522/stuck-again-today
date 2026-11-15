@@ -876,12 +876,9 @@
   for (const n of ['nightWinter', 'nightWinterBad', 'nightSnow', 'nightSnowBad', 'nightRainWinter', 'nightRainWinterBad']) {
     root.PXScenes[n + 'XmasCar'] = { w: W, h: H, draw: (S, t, o) => root.PXScenes[n + 'Car'].draw(S, t, o) };
   }
-  // 봄 (2026-11-15): 맑은 저녁과 비 오는 밤의 벚꽃 판. 차 안 컷은 봄 판이 없어 기본 차 안 컷으로 잇는다
+  // 봄 (2026-11-15): 맑은 저녁과 비 오는 밤의 벚꽃 판. 차 안 봄 판(…SpringCar)은 scene-drive.js에 있다
   root.PXScenes.nightSpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', 'clear', false, 'spring') };
   root.PXScenes.nightSpringBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', 'clear', false, 'spring') };
   root.PXScenes.nightRainSpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', undefined, false, 'spring') };
   root.PXScenes.nightRainSpringBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', undefined, false, 'spring') };
-  for (const [n, base] of [['nightSpring', 'nightClear'], ['nightSpringBad', 'nightClearBad'], ['nightRainSpring', 'nightRain'], ['nightRainSpringBad', 'nightRainBad']]) {
-    root.PXScenes[n + 'Car'] = { w: W, h: H, draw: (S, t, o) => root.PXScenes[base + 'Car'].draw(S, t, o) };
-  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

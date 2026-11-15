@@ -138,7 +138,30 @@
   // 소실점을 향한 길 위의 점: z = 거리 (1이 바로 앞), u = 옆으로 벗어난 정도 (차로 폭 단위)
   const gy = (z) => VY + 112 / z;
   const gx = (z, u) => VX + (u * 68) / z;
-  function viewMorning(B, snow, winter) {
+  // 봄 (2026-11-15): 아침은 강 건너 둑길의 벚나무 줄, 저녁은 보도의 벚나무(가로등 불빛에 아래쪽이 밝은 밤벚꽃). 둘 다 꽃잎이 앞유리 앞으로 날리고 보닛에 몇 장 앉는다
+  const BLOSSOM_FAR = ['#8a5878', '#b07090', '#cc8aa6', '#e2a6bc', '#f2c4d2', '#fbe0e8'];
+  const BLOSSOM_NIGHT = ['#3e2440', '#5e3458', '#7e4a70', '#a0648a', '#bc82a2', '#d49eb6', '#e8bcca'];
+  function cherryEvening(B) {
+    const trees = [[1.7, -2.1, 71], [2.9, -2.0, 72], [2.3, 2.0, 73], [4.2, 2.0, 74]];
+    for (const [z, u, seed] of trees) {
+      const x = gx(z, u), y = gy(z), cy = y - 60 / z, r = 26 / z;
+      B.rect(Math.round(x) - (z < 2 ? 1 : 0), Math.round(cy), z < 2 ? 3 : 2, Math.round(y - cy), '#1a1424'); B.line(x, cy + r * 0.4, x - r * 0.6, cy - r * 0.2, '#1a1424'); B.line(x, cy + r * 0.4, x + r * 0.5, cy - r * 0.3, '#1a1424');
+      const ps = K.makePuffs(seed, [[x, cy, r, 0.9], [x - r * 0.6, cy + r * 0.3, r * 0.5], [x + r * 0.6, cy + r * 0.25, r * 0.5]], 0.2, Math.max(1.2, 1.3 / z * 2), Math.max(1.8, 3.4 / z * 2),
+        (px, py, q) => 0.12 + Math.max(0, (py - (cy - r)) / (r * 2)) * 0.5 + (q > 0.8 ? 0.14 : 0) + vnoise(px / 7, py / 6, seed) * 0.2);
+      for (const p of ps) K.drawPuff(B, p, BLOSSOM_NIGHT);
+    }
+  }
+  function petals(S, t, night) {
+    const c1 = night ? '#e8bcca' : '#fbe0e8', c2 = night ? '#bc82a2' : '#f2bccc';
+    for (let i = 0; i < 14; i++) {
+      const per = 4.5 + (i % 4) * 0.9, u = ((t + i * 1.7) % per) / per;
+      const x = W + 10 - (i * 41) % 170 - u * 120 + Math.sin(u * 9 + i) * 6, y = -6 + (i % 5) * 14 + u * (DASH + 20) + Math.sin(u * 12 + i) * 3;
+      const px = Math.round(x), py = Math.round(y); if (px < 0 || px >= W - 1 || py < 0 || py >= DASH) continue;
+      const big = i % 3 === 0, c = u > 0.5 ? c1 : c2;
+      S.px(px, py, c); if (big || ((i + Math.floor(u * 5)) & 1)) S.px(px + 1, py, c); if (big) S.px(px, py + 1, c2);
+    }
+  }
+  function viewMorning(B, snow, winter, spring) {
     B.col.set(K.bandSky(W, H, snow ? SKY_MS : winter ? SKY_MW : SKY_M, 16, VY - 8, 1.25));
     B.lit.fill(0); B.L = 0;
     if (!snow) { B.A = 0.2; B.disc(SUN[0], SUN[1], 32, winter ? '#fff8f0' : '#fff0c8'); B.A = 0.35; B.disc(SUN[0], SUN[1], 20, winter ? '#fffaf4' : '#fff4d0'); B.A = 1; B.disc(SUN[0], SUN[1], 10, winter ? '#fffefa' : '#fffbe8'); }
@@ -178,6 +201,8 @@
       B.line(gx(0.9, u), gy(0.9) - 24, gx(20, u), gy(20) - 1, '#d8dcea'); B.line(gx(0.9, u), gy(0.9) - 23, gx(20, u), gy(20), '#8c90a8');
       B.line(gx(0.9, u), gy(0.9) - 12, gx(20, u), gy(20) - 0.5, '#a8acc0');
     }
+    // 봄 (2026-11-15): 강 건너 둑길의 벚나무 줄 (출근길 전철 봄 판과 같은 둑길). 도시 발치에 분홍 띠로 흐른다
+    if (spring) for (let k = 0; k < 30; k++) { const cx = -4 + k * 6.8 + (hash(k * 7 + 1) * 3 | 0); if (Math.abs(cx - VX) < 20) continue; K.tuft(B, 400 + k, cx, VY - 8, 4 + (hash(k * 3 + 2) * 2 | 0), 2.5, BLOSSOM_FAR, 7); }
     // 멀리 늘어선 차들 (소실점 근처의 빨간 점들)
     for (const [z, u] of [[9, -0.1], [11, 0.05], [14, -0.05], [18, 0.1], [8, 1.05], [12, 0.95], [10, -1.05], [16, -0.95]]) carRear(B, gx(z, u) - 36 / z, gy(z) - 62 / z, 72 / z, 62 / z, { body: snow ? '#a8aab8' : '#c8cad8', dark: '#4a4a60', hi: '#f0f0f4' }, { brake: 1 });
     // 겨울 아침: 멀리 선 차들의 배기 김이 한 덩이로 뿌옇게 깔린다
@@ -202,7 +227,7 @@
     }
     return [lo, hi, Math.min(ta, tb), Math.max(ya, yb)];
   }
-  function viewEvening(B, weather) {
+  function viewEvening(B, weather, spring) {
     const wet = weather === 'rain', snow = weather === 'snow';
     B.col.set(K.bandSky(W, H, wet ? SKY_ER : snow ? SKY_ES : SKY_E, 14, VY, 1));
     B.lit.fill(0); B.L = 0;
@@ -248,6 +273,7 @@
       B.A = 1;
       B.A = 0.22; B.poly([[lx - 2, ly], [lx + 2, ly], [lx + side * 6 + 20 / z, y + 8], [lx + side * 6 - 20 / z, y + 8]], '#ffe6a0'); B.A = 1;
     }
+    if (spring) cherryEvening(B);   // 봄: 보도의 벚나무 (가로등 앞)
     // 차선: 가운데 노란 두 줄(왼쪽은 마주 오는 차로), 오른쪽 버스 차로의 파란 줄
     for (const u of [-0.56, -0.48]) B.line(gx(0.6, u), gy(0.6), gx(40, u), gy(40), '#a88a30');
     B.line(gx(0.6, 0.5), gy(0.6), gx(40, 0.5), gy(40), '#3f6fd8');
@@ -267,10 +293,10 @@
   }
 
   const bases = new Map();
-  function getView(night, weather, winter) {
-    const key = night + ':' + weather + ':' + (!night && winter);   // 겨울 판은 아침에만 따로 그린다 (저녁 밖은 그대로, 성에만 유리에서)
+  function getView(night, weather, winter, spring) {
+    const key = night + ':' + weather + ':' + (!night && winter) + ':' + !!spring;   // 겨울 판은 아침에만 따로 그린다 (저녁 밖은 그대로, 성에만 유리에서)
     let B = bases.get(key);
-    if (!B) { B = new PX.Surface(W, H); if (night) viewEvening(B, weather); else viewMorning(B, weather === 'snow', winter); bases.set(key, B); }
+    if (!B) { B = new PX.Surface(W, H); if (night) viewEvening(B, weather, spring); else viewMorning(B, weather === 'snow', winter, spring); bases.set(key, B); }
     return B;
   }
 
@@ -562,16 +588,18 @@
 
   function draw(S, t, o) {
     o = o || {};
-    const night = !!o.night, weather = o.weather || 'clear', bad = !!o.bad, winter = !!o.winter || weather === 'snow';
-    const B = getView(night, weather, winter);
+    const night = !!o.night, weather = o.weather || 'clear', bad = !!o.bad, winter = !!o.winter || weather === 'snow', spring = !!o.spring;
+    const B = getView(night, weather, winter, spring);
     S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
     const ctx = { night, weather, bad, winter, name: o.name, price: o.price, change: o.change };
     outside(S, t, ctx);
+    if (spring) petals(S, t, night);
     // 우리 차의 보닛 (빨간 새 차)
     S.poly([[0, DASH - 24], [40, DASH - 30], [97, DASH - 32], [154, DASH - 30], [W, DASH - 24], [W, DASH], [0, DASH]], night ? '#5a1a22' : '#b8323c');
     S.poly([[2, DASH - 22], [40, DASH - 28], [97, DASH - 30], [154, DASH - 28], [W - 2, DASH - 22], [W - 8, DASH - 18], [97, DASH - 26], [8, DASH - 18]], night ? '#7a2a34' : '#e05060');
     if (!night && weather === 'clear') { S.A = 0.35; S.poly([[20, DASH - 24], [97, DASH - 28], [120, DASH - 22], [40, DASH - 19]], '#ffe8d0'); S.A = 1; }
     if (weather === 'snow') { for (let x = 0; x < W; x += 3) S.rect(x, DASH - 27 + Math.round(Math.abs(x - 97) / 40) + (hash(x) < 0.4 ? 1 : 0), 3, 2, '#eef0fa'); }
+    if (spring) for (const [x, y, w] of [[14, DASH - 14, 2], [31, DASH - 20, 2], [58, DASH - 9, 1], [96, DASH - 23, 2], [121, DASH - 12, 2], [150, DASH - 19, 1], [176, DASH - 8, 2], [188, DASH - 16, 2]]) { S.rect(x, y, w, 1, night ? '#d49eb6' : '#fbd6e0'); if (w > 1) S.px(x + 1, y + 1, night ? '#a0648a' : '#f2bccc'); }   // 보닛에 앉은 꽃잎
     glass(S, t, ctx);
     K.over(S, getInterior(night));
     mirrorView(S, t, night, weather); headphones(S, t);
@@ -602,4 +630,10 @@
   root.PXScenes.nightWinterBadCar = mk({ night: true, winter: true, bad: true });
   root.PXScenes.nightRainWinterCar = mk({ night: true, weather: 'rain', winter: true });
   root.PXScenes.nightRainWinterBadCar = mk({ night: true, weather: 'rain', winter: true, bad: true });
+  // 봄 (2026-11-15): 출근길 하나, 퇴근길 넷 (맑음·물림·비·비+물림). 걷는 봄 판(scene-morning-subway.js, scene-night-rain.js)과 같은 이름 뒤에 Car
+  root.PXScenes.morningSubwaySpringCar = mk({ spring: true });
+  root.PXScenes.nightSpringCar = mk({ night: true, spring: true });
+  root.PXScenes.nightSpringBadCar = mk({ night: true, spring: true, bad: true });
+  root.PXScenes.nightRainSpringCar = mk({ night: true, weather: 'rain', spring: true });
+  root.PXScenes.nightRainSpringBadCar = mk({ night: true, weather: 'rain', spring: true, bad: true });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -75,6 +75,10 @@ export const SCENES: SceneRule[] = [
   { scene: 'homeNightWinter', place: 'home', season: ['winter'], focus: -456 },
   { scene: 'wakeMorningSnow', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['snow'], focus: -536 },
   { scene: 'wakeMorningWinter', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['winter'], focus: -536 },
+  // 집의 봄 (2026-11-15): 창 왼쪽 위로 들어온 마당 벚나무 가지와 날리는 꽃잎(밤·아침 같은 가지), 봄비 아침은 흐린 빛에 유리를 타고 흐르는 빗줄기. 투룸 판(…Two)도 그려 두었다
+  { scene: 'homeNightSpring', place: 'home', season: ['spring'], focus: -456 },
+  { scene: 'wakeMorningRainSpring', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['spring'], weather: ['rain'], focus: -536 },
+  { scene: 'wakeMorningSpring', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['spring'], focus: -536 },
   // 출근길
   { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
   { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
@@ -94,12 +98,16 @@ export const SCENES: SceneRule[] = [
   { scene: 'dayOfficeWinter', place: 'office', season: ['winter'], focus: -556 },
   { scene: 'morningOfficeWinter', place: 'office', minutes: [[h(8), h(11)]], season: ['winter'], focus: -556 },
   { scene: 'duskOfficeWinter', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['winter'], focus: -556 },
+  // 봄의 회사 (2026-11-15): 창밖 건물 사이 길가의 벚나무 셋과 유리 앞을 지나는 꽃잎, 달력은 4월. 방 안은 그대로
+  { scene: 'dayOfficeSpring', place: 'office', season: ['spring'], focus: -556 },
+  { scene: 'morningOfficeSpring', place: 'office', minutes: [[h(8), h(11)]], season: ['spring'], focus: -556 },
+  { scene: 'duskOfficeSpring', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['spring'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
   { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
   { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
   { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'], focus: -452 },
   { scene: 'nightRainBad', place: 'commuteHome', label: '퇴근길', weather: ['rain'], account: ['stuck'], focus: -452 },
-  // 봄 (2026-11-15): 왼쪽 위를 덮는 벚나무 가지(밤벚꽃), 길의 꽃잎, 날리는 꽃잎. 비 오는 봄밤도 같은 가지. 차를 산 사람은 기본 차 안 컷(그림 쪽에서 이어 둠)
+  // 봄 (2026-11-15): 왼쪽 위를 덮는 벚나무 가지(밤벚꽃), 길의 꽃잎, 날리는 꽃잎. 비 오는 봄밤도 같은 가지. 차를 산 사람은 보도의 벚나무와 보닛의 꽃잎이 보이는 차 안 봄 판(이름 뒤 Car, 그려 둠)
   { scene: 'nightSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], focus: -452 },
   { scene: 'nightSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], account: ['stuck'], focus: -452 },
   { scene: 'nightRainSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], focus: -452 },

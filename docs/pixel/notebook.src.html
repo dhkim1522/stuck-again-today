@@ -4,7 +4,7 @@
 /* 배치: 폰 세로 화면 390×844 하나. 장면 오른쪽 위에는 도트 아이콘 둘만: [수첩][설정] (52×52 둘, 사이 4px, 시계와 윗줄을 맞춤. 설정 창은 settings.src.html).
    수첩을 누르면 덮개가 장면을 덮고 종이 수첩이 위에서 내려앉는다(x 12, y 100, 366×616). 아래 폰 시트의 "내 투자" 한 줄(y 728~)과는 12px 띄운다.
    수첩이 열린 동안 폰은 덮개 밑에 있어 열 수 없고, 폰이 열린 동안에는 위쪽 아이콘 둘이 숨는다. 수첩·설정·폰은 동시에 열리지 않는다.
-   칸 셋: 살림 / 일기 / 도감 (설정은 2026-11-15 사용자 결정으로 따로 뺐다). 지금 게임의 내 정보 탭(src/ui/MeTab.tsx)과 도감 시안(codex.src.html)의 내용을 옮겼다.
+   칸 넷: 가계부 / 목표 / 일기 / 도감 (사용자 결정 2026-11-15. 설정은 따로 뺐다). 가계부는 현금과 이번 달 수입·지출만, 목표는 총자산·누적 수익·다음 목표·지난 목표. 도감은 codex.src.html의 내용을 종이 위로.
    수첩은 폰 화면이 아니라 종이라서 밝은 종이 바탕에 짙은 잉크 글자, 칸은 점선 줄로 나눈다. 글꼴·크기·계단 모서리·움직임 규칙은 폰과 같다.
    아래 막대는 시안을 보는 막대(게임 화면이 아님). */
 [hidden] { display: none !important; }
@@ -16,6 +16,7 @@
   --paper: #f3ead6; --paper-2: #e9dec5; --rule: #ddcfb0;
   --pen: #2a2550; --pen-sub: #6b6394; --pen-dim: #a49cbf;
   --pen-up: #d8454c; --pen-down: #3f6fd8; --pen-in: #b0641c; --hl: #fcd58e;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
 html, body { height: 100%; }
@@ -132,8 +133,18 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .steps .mk { width: 16px; height: 16px; flex: none; margin-top: 6px; box-shadow: inset 0 0 0 2px var(--pen-dim); }
 .steps .done .mk { background: var(--pen); box-shadow: none; }
 .steps .now .mk { background: var(--hl); box-shadow: inset 0 0 0 2px var(--pen); }
-.steps .c { display: flex; flex-direction: column; }
+.steps .c { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.steps .c .kv > :last-child { white-space: nowrap; }
 .steps li:not(.done):not(.now) .c > .t11 { color: var(--pen-dim); }
+/* 가계부: 수입·지출 머리줄(이름 + 합) */
+.sum { height: 34px; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 6px; flex: none; margin-top: 8px; }
+.led.soon .t11 { color: var(--pen-dim); }
+/* 목표: 다음 목표 이름·남은 금액, 막대, 그다음(?) */
+.next { display: flex; flex-direction: column; gap: 8px; }
+.next > .kv:first-child { align-items: baseline; flex-wrap: wrap; row-gap: 0; }
+.next > .kv:first-child > :last-child { white-space: nowrap; margin-left: auto; }
+.then { align-items: center; padding: 2px 0 4px; }
+.then canvas { width: 16px; height: 16px; image-rendering: pixelated; }
 
 /* 일기: 한 줄마다 밑줄(줄 높이 28px에 맞춘 공책 줄) */
 .entry { padding: 10px 0 6px; }
@@ -194,12 +205,12 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .confirm .txt { line-height: 28px; word-break: keep-all; }
 .confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
 
-/* 움직임: 수첩은 위에서 네 단계로 내려앉고, 칸을 바꾸면 종이가 세 단계로 넘어간다 */
-#stage.in .shade { animation: fade 240ms steps(4) both; }
-#stage.in #nb { animation: drop 240ms steps(4) both; }
-.flip { animation: flip 180ms steps(3) both; }
-#stage.min .modal { animation: rise 400ms steps(5) both; }
-#stage.min .scrim { animation: fade 400ms steps(4) both; }
+/* 움직임 (UI_RULES: steps() 없이 부드럽게): 수첩은 0.28초에 위에서 내려앉고, 칸을 바꾸면 종이가 살짝 넘어간다 */
+#stage.in .shade { animation: fade 280ms var(--ease-out) both; }
+#stage.in #nb { animation: drop 280ms var(--ease-out) both; }
+.flip { animation: flip 180ms var(--ease-out) both; }
+#stage.min .modal { animation: rise 400ms var(--ease-out) both; }
+#stage.min .scrim { animation: fade 400ms var(--ease-out) both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes drop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
 @keyframes flip { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
@@ -216,7 +227,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <canvas id="scene" width="195" height="422" role="img" aria-label="겨울밤의 자취방. 창밖으로 눈 쌓인 지붕과 전철이 보이고, 주인공이 책상에서 차트를 본다. 바닥의 전기난로가 주황빛을 낸다."></canvas>
 
     <div class="hud">
-      <div class="clock px6"><span class="t14">20:35</span><span class="t9 sub">12월 11일 금 · 집</span></div>
+      <div class="clock px6"><span class="t14">20:35</span><span class="t9 sub" id="clockDay">12월 11일 금 · 집</span></div>
       <div class="hud-right">
         <div class="row2">
           <button type="button" class="hbtn px6" id="nbBtn" aria-label="수첩 열기, 새 일기 있음"><canvas width="16" height="16" id="nbIcon"></canvas><i class="new" id="nbNew"></i></button>
@@ -252,28 +263,43 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <div class="shade" id="shade" hidden></div>
     <div id="nb" role="dialog" aria-modal="true" aria-label="수첩" hidden>
       <div class="ntabs" role="tablist" aria-label="수첩 칸">
-        <button type="button" class="ntab" role="tab" data-s="home" style="left:44px;--tc:#fcd58e;--tc2:#d8b77e"><span class="t9 px-tab">살림</span></button>
-        <button type="button" class="ntab" role="tab" data-s="diary" style="left:112px;--tc:#f6aaa2;--tc2:#d39490"><span class="t9 px-tab">일기</span><i class="new" id="diaryNew"></i></button>
-        <button type="button" class="ntab" role="tab" data-s="dex" style="left:180px;--tc:#a8dcae;--tc2:#8fbc98"><span class="t9 px-tab">도감</span></button>
+        <button type="button" class="ntab" role="tab" data-s="home" style="left:44px;--tc:#fcd58e;--tc2:#d8b77e"><span class="t9 px-tab">가계부</span></button>
+        <button type="button" class="ntab" role="tab" data-s="goal" style="left:112px;--tc:#9ccbec;--tc2:#82aecb"><span class="t9 px-tab">목표</span></button>
+        <button type="button" class="ntab" role="tab" data-s="diary" style="left:180px;--tc:#f6aaa2;--tc2:#d39490"><span class="t9 px-tab">일기</span><i class="new" id="diaryNew"></i></button>
+        <button type="button" class="ntab" role="tab" data-s="dex" style="left:248px;--tc:#a8dcae;--tc2:#8fbc98"><span class="t9 px-tab">도감</span></button>
         <button type="button" class="nclose" id="nbClose" aria-label="수첩 닫기"><span class="px-tab"><canvas width="12" height="12" data-i="x"></canvas></span></button>
       </div>
       <canvas id="cover" width="183" height="288" aria-hidden="true"></canvas>
       <div id="pg">
-        <!-- 살림: 총자산, 자산 단계, 이번 달 살림 -->
-        <section class="sec" id="sHome" role="tabpanel" aria-label="살림">
-          <div class="ph"><span class="t14"><span class="hl" id="hMonth">12월 살림</span></span><span class="t9 ps" id="hDate">12월 11일 금</span></div>
+        <!-- 가계부: 현금, 이번 달 수입·지출 (총자산·주식은 목표 칸으로) -->
+        <section class="sec" id="sHome" role="tabpanel" aria-label="가계부">
+          <div class="ph"><span class="t14"><span class="hl" id="hMonth">12월 가계부</span></span><span class="t9 ps" id="hDate">12월 11일 금</span></div>
           <div class="led tight">
-            <div class="kv"><span class="t9 ps">총자산</span><span class="t14 big" id="hTotal"></span></div>
-            <div class="kv"><span class="t9 ps">주식</span><span class="t11" id="hStocks"></span></div>
-            <div class="kv"><span class="t9 ps">현금</span><span class="t11" id="hCash"></span></div>
-            <div class="kv"><span class="t9 ps">처음보다</span><span id="hDiff"></span></div>
+            <div class="kv"><span class="t9 ps">현금</span><span class="t14 big" id="hCash"></span></div>
           </div>
-          <span class="t9 lab">자산 단계</span>
-          <div class="bar" role="img" id="stBar"><i id="stFill"></i></div>
-          <div class="kv" style="margin-top:6px;flex-wrap:wrap;row-gap:0"><span class="t9 ps" id="stNext"></span><span class="t9" id="stLeft" style="white-space:nowrap;margin-left:auto"></span></div>
+          <div class="sum"><span class="t9 ps">수입</span><span class="t9" id="inSum"></span></div>
+          <div id="incomes"></div>
+          <div class="sum"><span class="t9 ps">지출</span><span class="t9" id="outSum"></span></div>
+          <div id="spends"></div>
+        </section>
+
+        <!-- 목표: 총자산, 누적 수익, 다음 목표까지, 지난 목표 -->
+        <section class="sec" id="sGoal" role="tabpanel" aria-label="목표" hidden>
+          <div class="ph"><span class="t14"><span class="hl" style="--hl:#bfdcf2">목표</span></span><span class="t9 ps" id="gDate">12월 11일 금</span></div>
+          <div class="led tight">
+            <div class="kv"><span class="t9 ps">총자산</span><span class="t14 big" id="gTotal"></span></div>
+            <div class="kv"><span class="t9 ps">누적 수익</span><span class="t11" id="gDiff"></span></div>
+            <div class="kv"><span></span><span class="t9" id="gPct"></span></div>
+          </div>
+          <span class="t9 lab">다음 목표</span>
+          <div class="next">
+            <span class="t14" id="gNext"></span>
+            <div class="bar" role="img" id="gBar"><i id="gFill"></i></div>
+            <div class="kv" id="gLeftRow"><span class="t9 ps">남은 금액</span><span class="t11" id="gLeft"></span></div>
+            <div class="kv then"><span class="t9 pd">그다음</span><span id="gThen"></span></div>
+          </div>
+          <span class="t9 lab">지난 목표</span>
           <ul class="steps" id="steps"></ul>
-          <span class="t9 lab" id="bLab">이번 달 살림</span>
-          <div id="budget"></div>
         </section>
 
         <!-- 일기: 지난 결산과 오늘의 한 줄 -->
@@ -318,7 +344,9 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 </div>
 <div id="cmp" role="group" aria-label="시안에서 볼 화면">
   <button type="button" class="t9 px6" data-v="closed">장면</button>
-  <button type="button" class="t9 px6" data-v="home">살림</button>
+  <button type="button" class="t9 px6" data-v="home">가계부</button>
+  <button type="button" class="t9 px6" data-v="goal">목표</button>
+  <button type="button" class="t9 px6" data-v="goal-two">목표 투룸 뒤</button>
   <button type="button" class="t9 px6" data-v="diary">일기</button>
   <button type="button" class="t9 px6" data-v="dex">도감</button>
   <button type="button" class="t9 px6" data-v="detail">자세히</button>
@@ -384,7 +412,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 수첩 겉모습 (183×288칸을 2배로): 가죽 표지, 꿰맨 실, 스프링, 종이 묶음 두께, 분홍 여백 줄, 고무줄, 리본 ──
   function hash2(x, y) { var n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
-  var TAB_COLOR = { home: '#fcd58e', diary: '#f6aaa2', dex: '#a8dcae' };
+  var TAB_COLOR = { home: '#fcd58e', goal: '#9ccbec', diary: '#f6aaa2', dex: '#a8dcae' };
   function drawCover(tab) {
     var c = $('cover'), g = c.getContext('2d'), W = 183, H = 288;
     function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
@@ -414,11 +442,15 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 시안용 가짜 기록 (게임에서는 계좌·도감에서 읽는다) ──
   var START = MONEY.startCash;
+  // forks: 고른 갈림길 [id, 고른 것 'yes'|'no', 고른 날]. start: 시작한 날
+  var USUAL_DAYS = [['2026-12-11', 214000, 'friday', 1], ['2026-12-10', -64200, 'pnl-small-down', 0], ['2026-12-09', -188400, 'pnl-down', 1], ['2026-12-08', 12000, 'pnl-flat', 0], ['2026-12-07', -96000, 'monday-down', 0], ['2026-12-04', 41800, 'pnl-small-up', 0], ['2026-12-03', 302500, 'pnl-up', 2]];
   var CASES = {
-    usual: { date: '2026-12-11', total: 9120000, stocks: 7736000, cash: 1384000, forks: [],
-      budget: { salary: 0, salaryLeft: 14, rent: -MONEY.rent, livingDays: 11, card: -38000, cards: 2 },
-      days: [['2026-12-11', 214000, 'friday', 1], ['2026-12-10', -64200, 'pnl-small-down', 0], ['2026-12-09', -188400, 'pnl-down', 1], ['2026-12-08', 12000, 'pnl-flat', 0], ['2026-12-07', -96000, 'monday-down', 0], ['2026-12-04', 41800, 'pnl-small-up', 0], ['2026-12-03', 302500, 'pnl-up', 2]] },
-    fresh: { date: '2026-12-01', total: START, stocks: 0, cash: START, forks: [],
+    usual: { date: '2026-12-11', start: '2026-11-16', total: 9120000, cash: 1384000, forks: [],
+      budget: { salary: 0, salaryLeft: 14, rent: -MONEY.rent, livingDays: 11, card: -38000, cards: 2 }, days: USUAL_DAYS },
+    // 천만 원을 넘어 투룸으로 이사한 뒤 (월세·관리비가 rent만큼 늘었다)
+    two: { date: '2027-02-26', start: '2026-11-16', total: 23480000, cash: 4210000, forks: [['move-tworoom', 'yes', '2027-01-14']],
+      budget: { salary: MONEY.salary, salaryLeft: 25, rent: -(MONEY.rent + MILESTONES[0].yes.rent), livingDays: 26, card: 54000, cards: 3 }, days: USUAL_DAYS },
+    fresh: { date: '2026-12-01', start: '2026-12-01', total: START, cash: START, forks: [],
       budget: { salary: 0, salaryLeft: 24, rent: 0, rentNext: true, livingDays: 1, card: 0, cards: 0 }, days: [] }
   };
   var me = CASES.usual;
@@ -427,33 +459,54 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   function lineOf(id, i) { var r = DAILY_LINES.filter(function (x) { return x.id === id; })[0]; return r ? (r.lines[i] || r.lines[0]) : ''; }
   function tone(n) { return n > 0 ? 'pu' : n < 0 ? 'pn' : ''; }
 
-  // ── 살림 ──
+  function setMoney(box, n, cls) { box.textContent = ''; box.className = 't14 big' + (cls ? ' ' + cls : ''); box.appendChild(document.createTextNode((n < 0 ? '-' : '') + won(n))); box.appendChild(el('small', '', '원')); }
+
+  // ── 가계부: 현금, 이번 달 수입·지출 (게임 monthBudget과 같은 값) ──
+  // 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 들어온 달이면 수입, 나간 달이면 지출.
   function drawHome() {
     var d = new Date(me.date + 'T00:00:00');
-    $('hMonth').textContent = (d.getMonth() + 1) + '월 살림'; $('hDate').textContent = dateKo(me.date);
-    $('hTotal').innerHTML = ''; $('hTotal').appendChild(document.createTextNode(won(me.total))); $('hTotal').appendChild(el('small', '', '원'));
-    $('hStocks').textContent = won(me.stocks) + '원'; $('hCash').textContent = won(me.cash) + '원';
-    var diff = me.total - START; $('hDiff').className = tone(diff); $('hDiff').textContent = ''; $('hDiff').appendChild(el('span', 't11', signedWon(diff) + ' ')); $('hDiff').appendChild(el('span', 't9', '(' + pct(diff / START) + ')'));
-    // 자산 단계 (게임 StageBox와 같은 규칙: 다음 단계 하나만 이름이 보이고 그다음은 ?)
+    $('hMonth').textContent = (d.getMonth() + 1) + '월 가계부'; $('hDate').textContent = dateKo(me.date);
+    setMoney($('hCash'), me.cash, me.cash < 0 ? 'pu' : '');
+    var b = me.budget, inBox = $('incomes'), outBox = $('spends'), inSum = 0, outSum = 0;
+    inBox.textContent = ''; outBox.textContent = '';
+    function row(box, name, amt, soon, cls, s1, s2) {
+      var w = el('div', 'led' + (soon ? ' soon' : '')), k = el('div', 'kv'); k.appendChild(el('span', 't11', name)); k.appendChild(el('span', 't11 ' + cls, signedWon(amt))); w.appendChild(k);
+      var k2 = el('div', 'kv'); k2.appendChild(el('span', 't9 ps', s1)); k2.appendChild(el('span', 't9 ps', s2 || '')); w.appendChild(k2); box.appendChild(w);
+    }
+    var got = b.salary !== 0; if (got) inSum += b.salary;
+    row(inBox, '월급', got ? b.salary : MONEY.salary, !got, got ? 'pi' : '', got ? '매달 25일' : '매달 25일 · ' + (b.salaryLeft === 0 ? '오늘' : b.salaryLeft + '일 남음'), got ? '' : '예정');
+    if (b.cards > 0 && b.card > 0) { inSum += b.card; row(inBox, '생활 카드', b.card, false, 'pi', b.cards + '번'); }
+    var paid = b.rent !== 0; if (paid) outSum += b.rent;
+    row(outBox, '월세', paid ? b.rent : -MONEY.rent, !paid, '', '매달 1일', paid ? '' : b.rentNext ? '다음 달부터' : '예정');
+    var living = -MONEY.livingPerDay * b.livingDays; outSum += living;
+    row(outBox, '생활비', living, false, '', '하루 ' + won(MONEY.livingPerDay) + '원 · ' + b.livingDays + '일');
+    if (b.cards > 0 && b.card < 0) { outSum += b.card; row(outBox, '생활 카드', b.card, false, '', b.cards + '번'); }
+    $('inSum').textContent = signedWon(inSum); $('inSum').className = 't9 ' + (inSum > 0 ? 'pi' : 'ps');
+    $('outSum').textContent = signedWon(outSum); $('outSum').className = 't9' + (outSum < 0 ? '' : ' ps');
+  }
+
+  // ── 목표: 총자산, 누적 수익, 다음 목표까지 남은 금액과 막대, 그다음(?), 지난 목표(고른 것·날짜, 최신이 위) ──
+  function drawGoal() {
+    $('gDate').textContent = dateKo(me.date);
+    setMoney($('gTotal'), me.total);
+    // 누적 수익 = 총자산 - 처음 현금. 금액이 길어 등락률은 아랫줄에 "+82.4%"로
+    var diff = Math.round(me.total - START);
+    $('gDiff').className = 't11 ' + tone(diff); $('gDiff').textContent = signedWon(diff);
+    $('gPct').className = 't9 ' + tone(diff); $('gPct').textContent = (diff > 0 ? '+' : diff < 0 ? '-' : '') + pct(diff / START);
     var steps = MILESTONES.slice().sort(function (a, b) { return a.at - b.at; });
-    var next = steps.filter(function (m) { return me.forks.indexOf(m.id) < 0; })[0];
+    function fork(id) { return me.forks.filter(function (f) { return f[0] === id; })[0]; }
+    var next = steps.filter(function (m) { return !fork(m.id); })[0];
     var fill = next ? Math.round(Math.max(0, Math.min(1, me.total / next.at)) * 16) / 16 : 1;
-    $('stFill').style.width = (fill * 100) + '%'; $('stBar').setAttribute('aria-label', '다음 단계까지 ' + Math.round(fill * 100) + '%');
-    $('stNext').textContent = next ? '다음 단계 · ' + next.name : '모든 단계를 넘었어요';
-    $('stLeft').textContent = next ? (me.total >= next.at ? '넘었어요' : won(next.at - me.total) + '원 남음') : '';
+    $('gNext').textContent = next ? next.name : '?';
+    $('gLeft').textContent = next ? won(Math.max(0, next.at - me.total)) + '원' : '';
+    $('gBar').hidden = !next; $('gLeftRow').hidden = !next; $('gFill').style.width = (fill * 100) + '%'; $('gBar').setAttribute('aria-label', next ? next.name + '까지 ' + Math.round(fill * 100) + '%' : '');
+    // 그다음: 다음 목표 뒤의 목표는 이름도 모른다 (목록이 끝났어도 ?)
+    var then = $('gThen'); then.textContent = ''; then.appendChild(stamp('q', '#a49cbf')); then.setAttribute('role', 'img'); then.setAttribute('aria-label', '아직 모름');
+    $('sGoal').querySelector('.then').hidden = !next;
     var ul = $('steps'); ul.textContent = '';
-    function li(cls, a, b) { var l = el('li', cls); l.appendChild(el('i', 'mk')); var c = el('span', 'c'); c.appendChild(el('span', 't11', a)); c.appendChild(el('span', 't9 ps', b)); l.appendChild(c); ul.appendChild(l); }
-    li('done', '시작', '원룸, 지하철 출근');
-    steps.forEach(function (m) { var done = me.forks.indexOf(m.id) >= 0; if (!done && m !== next) return; li(done ? 'done' : 'now', m.name, done ? m.yes.label : m.on ? '넘으면 무슨 일이 생긴다' : '아직 모른다'); });
-    li('', '?', '그다음');
-    // 이번 달 살림 (게임 monthBudget과 같은 줄)
-    var b = me.budget, box = $('budget'); box.textContent = '';
-    function row(name, amt, cls, s1, s2) { var w = el('div', 'led'); var k = el('div', 'kv'); k.appendChild(el('span', 't11', name)); k.appendChild(el('span', 't11 ' + cls, amt)); w.appendChild(k); var k2 = el('div', 'kv'); k2.appendChild(el('span', 't9 ps', s1)); if (s2) k2.appendChild(el('span', 't9 ps', s2)); w.appendChild(k2); box.appendChild(w); }
-    var got = b.salary !== 0;
-    row('월급', signedWon(got ? b.salary : MONEY.salary), got ? 'pi' : 'ps', got ? '매달 25일' : '매달 25일 · ' + (b.salaryLeft === 0 ? '오늘' : b.salaryLeft + '일 남음'), got ? '이번 달 받음' : '아직이에요');
-    row('월세', signedWon(b.rent !== 0 ? b.rent : -MONEY.rent), b.rent !== 0 ? '' : 'ps', '매달 1일', b.rent !== 0 ? '이번 달 냄' : b.rentNext ? '다음 달부터' : '아직이에요');
-    row('생활비', signedWon(-MONEY.livingPerDay * b.livingDays), '', '하루 ' + won(MONEY.livingPerDay) + '원 · ' + b.livingDays + '일째', '매일 빠져요');
-    if (b.cards > 0) row('생활 카드', signedWon(b.card), b.card > 0 ? 'pi' : '', '이번 달 ' + b.cards + '번');
+    function li(a, b, when) { var l = el('li', 'done'); l.appendChild(el('i', 'mk')); var c = el('span', 'c'), k = el('span', 'kv'); k.appendChild(el('span', 't11', a)); k.appendChild(el('span', 't9 ps', when)); c.appendChild(k); c.appendChild(el('span', 't9 ps', b)); l.appendChild(c); ul.appendChild(l); }
+    me.forks.slice().sort(function (a, b) { return a[2] < b[2] ? 1 : -1; }).forEach(function (f) { var m = steps.filter(function (s) { return s.id === f[0]; })[0]; if (m) li(m.name, m[f[1]].label, dateKo(f[2])); });
+    li('시작', '원룸, 지하철 출근', dateKo(me.start));
   }
 
   // ── 일기 ── 날마다: 기분 도장, 날짜, 그날 손익, 오늘의 한 줄(공책 줄 위에)
@@ -575,7 +628,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 수첩 열고 닫기, 칸 바꾸기 ──
   var tab = 'home', diaryNew = true;
-  var SEC = { home: 'sHome', diary: 'sDiary', dex: 'sDex' };
+  var SEC = { home: 'sHome', goal: 'sGoal', diary: 'sDiary', dex: 'sDex' };
   function showTab(t, anim) {
     tab = t; if (t === 'diary') diaryNew = false;
     Object.keys(SEC).forEach(function (k) { $(SEC[k]).hidden = k !== t; });
@@ -605,9 +658,10 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 시안 막대와 주소 끝 ──
   function setView(v) { Array.prototype.forEach.call($('cmp').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
-  function load(c, seen) { me = CASES[c]; loadSeen(seen); filter = ''; diaryNew = c === 'usual'; drawHome(); drawDiary(); }
+  function load(c, seen) { me = CASES[c]; loadSeen(seen); filter = ''; diaryNew = c === 'usual'; $('clockDay').textContent = dateKo(me.date) + ' · 집'; drawHome(); drawGoal(); drawDiary(); }
   function go(v, anim) {
-    var fresh = v.indexOf('fresh') === 0; load(fresh ? 'fresh' : 'usual', fresh ? [] : SEEN); setView(fresh ? 'fresh' : v);
+    var fresh = v.indexOf('fresh') === 0, two = /-two$/.test(v); v = v.replace(/-two$/, '');
+    load(fresh ? 'fresh' : two ? 'two' : 'usual', fresh ? [] : SEEN); setView(fresh ? 'fresh' : two ? v + '-two' : v);
     if (v === 'closed') { closeNb(); stage.classList.remove('phone'); $('sleep').hidden = false; }
     else if (v === 'phone') phone(true);
     else if (v === 'detail' || v.indexOf('detail-') === 0) { openNb('dex', false); detail(v.slice(7) || 'idol-dating'); }
@@ -617,8 +671,9 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   }
   Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-v'), true); }); });
   icons();
-  // #closed #home #diary #dex #dex-company #detail #detail-<사건 id> #phone #fresh #fresh-diary #fresh-dex(처음: 빈 일기 "결산 없음", 빈 도감), 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
-  var start = h || 'closed'; if (!/^(closed|home|diary|dex|dex-company|phone|fresh(-diary|-dex)?|detail.*)$/.test(start)) start = 'closed';
+  // #closed #home(가계부) #goal #diary #dex #dex-company #detail #detail-<사건 id> #phone #fresh #fresh-goal #fresh-diary #fresh-dex(처음: 빈 일기 "결산 없음", 빈 도감),
+  // #home-two #goal-two(천만 원을 넘어 투룸으로 이사한 뒤), 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
+  var start = h || 'closed'; if (!/^(closed|home(-two)?|goal(-two)?|diary|dex|dex-company|phone|fresh(-goal|-diary|-dex)?|detail.*)$/.test(start)) start = 'closed';
   go(start, !frozen);
   if (scrollTo) setTimeout(function () { $('pg').scrollTop = +scrollTo[1]; }, 1200);
 })();

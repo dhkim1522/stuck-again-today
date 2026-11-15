@@ -205,7 +205,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       </div>
       <div class="sum px6">
         <div class="kv"><span class="t9 sub" id="oLimL"></span><span class="t9" id="oLim"></span></div>
-        <div class="kv"><span class="t9 sub">주문 뒤 남는 현금</span><span class="t9" id="oLeft"></span></div>
+        <div class="kv"><span class="t9 sub">주문 후 잔액</span><span class="t9" id="oLeft"></span></div>
       </div>
       <div class="pad" id="pad"></div>
       <div class="warn t9" id="oWarn" role="status"></div>
@@ -331,7 +331,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       clock: '13:20', place: '6월 12일 금 · 점심', scene: 'dayAlley', news: ['공식 발표', '대표 횡령 혐의', '09:12'], official: true,
       note: '하한가라 사는 사람이 없어요.\n풀릴 때까지 매도할 수 없어요.', noSell: true, data: function () { return limitData(41, 6860, 9800, 0.16, 10300, 9400, 11800); } },
     closed: { name: '별빛엔터', sec: '엔터', logo: 'star', price: 47900, prev: 44600, qty: 12, avg: 41200, cash: 1384000, star: true,
-      clock: '21:40', place: '6월 12일 금 · 집', scene: 'homeNight', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], pxNote: '마감 값',
+      clock: '21:40', place: '6월 12일 금 · 집', scene: 'homeNight', news: ['소문', '별빛엔터 아이돌 열애설', '11:05'], pxNote: '종가',
       closed: '장 마감 · 월요일 08:00에 열려요', data: function () { return usualData(47900, 44600); } }
   };
   var cur, PRICE, DATA, me, side = 'buy', q = 0;

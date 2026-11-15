@@ -168,7 +168,7 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-codex.html'), wrapDoc(page));
   console.log('만듦: mock-codex', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
-{ // 수첩 (2026-11-15): 내 정보 탭을 앱 밖으로. 살림·일기·도감. 도감은 codex와 같은 자료
+{ // 수첩 (2026-11-15): 내 정보 탭을 앱 밖으로. 가계부·목표·일기·도감(2026-11-15). 도감은 codex와 같은 자료
   const wcAll = ['wc.js'].concat(fs.readdirSync(path.join(dir, '..', 'watercolor')).filter((n) => n.startsWith('scene-event-')).sort()).map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
   const EV = data('events.ts').EVENTS.map((e) => ({ id: e.id, name: e.name || e.stages[e.start].title, layer: e.layer, endings: Object.entries(e.stages).filter(([, st]) => !st.next || !st.next.length).map(([k, st]) => ({ k, tag: st.tag, title: st.title })) }));
   const ART = data('eventArt.ts').EVENT_ART, art = {}, alt = {};

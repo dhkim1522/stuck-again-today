@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@700&display=swap">
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 아래 막대로 세 화면을 바꿔 본다: 처음 시작(이름 입력), 취침(기지개 → 어두워짐 → 1인칭 아침), 돌아왔을 때의 요약(그사이 사건이 스쳐 간 뒤 한 장). */
+/* 배치: 폰 세로 화면 390×844 하나. 아래 막대로 세 화면을 바꿔 본다: 처음 시작(이름 입력), 취침(기지개 → 어두워짐 → 1인칭 아침), 돌아왔을 때의 요약(그동안 사건이 스쳐 간 뒤 한 장). */
 :root {
   --bg: #0d0b1a;        /* 화면 밖 */
   --sheet: #151228;     /* 폰 시트 바탕 */
@@ -202,7 +202,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
       <span style="display:flex;gap:8px;align-items:center"><span class="tag px6 t9" id="sTag"></span><span class="t9 sub" id="sWhen"></span></span>
       <div style="display:flex;flex-direction:column;gap:2px"><span class="t9 sub" id="sMoneyL"></span><span class="t14 big down"><span id="sMoney"></span><small style="text-shadow:none;letter-spacing:0;font-family:G9;font-size:18px;margin-left:2px">원</small></span><span class="t11 down" id="sMoneyD"></span></div>
       <div class="box px6"><span class="t9 sub" id="sStockL"></span><div id="sStocks" style="display:flex;flex-direction:column;gap:6px"></div></div>
-      <div class="box px6"><span class="t9 sub">그사이 있었던 일</span><div id="sNews" style="display:flex;flex-direction:column;gap:6px"></div></div>
+      <div class="box px6"><span class="t9 sub">그동안 있었던 일</span><div id="sNews" style="display:flex;flex-direction:column;gap:6px"></div></div>
       <p class="t9 line" id="sLine"></p>
       <button type="button" class="go px6 t11b" id="sumOk"></button>
     </div>
@@ -230,7 +230,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
   var scene = PXScenes.dayAlley, S = new PX.Surface(195, 422), sg = $('scene').getContext('2d'), simg = sg.createImageData(195, 422);
   var wcC = {}; ['Back', 'Clouds', 'Front', 'Fx', 'Paper'].forEach(function (k) { wcC[k.toLowerCase()] = $('wc' + k); });
   var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9, view = 'start', t0 = 0, cutScene = null, freeze = null;
-  // 주말 주마등과 "돌아왔을 때"는 같은 화면이다: 그사이 사건 그림이 스쳐 가고 요약 한 장으로 끝난다.
+  // 주말 주마등과 "돌아왔을 때"는 같은 화면이다: 그동안 사건 그림이 스쳐 가고 요약 한 장으로 끝난다.
   //   주말: 장이 쉬었으니 자산은 그대로이고 생활비만 나갔다. 소식은 월요일 장이 열릴 때 값에 반영된다.
   //   돌아왔을 때: 비운 날만큼 장이 돌아갔으니 자산과 종목이 움직였다.
   var RUN = {
@@ -251,7 +251,7 @@ body { padding-bottom: 60px; box-sizing: border-box; }
         { scene: 'oilSign', tag: '공식 발표', when: '일 21:30', title: '산유국 감산 합의, 기름값 오른다' },
         { scene: 'drugVial', tag: '공식 발표', when: '월 10:48', title: '새싹바이오, 임상 성공' }
       ],
-      tag: '돌아옴', when: '6월 16일 화 · 나흘 만에', moneyL: '그사이 내 자산', money: '-126,400', moneyD: '5,214,000원 → 5,087,600원',
+      tag: '그동안', when: '6월 16일 화 · 나흘 만에', moneyL: '그동안 내 자산', money: '-126,400', moneyD: '5,214,000원 → 5,087,600원',
       stockL: '크게 움직인 내 종목',
       stocks: [['별빛엔터', '', '-11.2%'], ['큰바다정유', '', '+5.1%']],
       news: [['off', '공식 발표', '별빛엔터 열애 인정'], ['off', '공식 발표', '산유국 감산 합의'], ['off', '공식 발표', '새싹바이오 임상 성공'], ['life', '생활', '민수 결혼식 -100,000원']],

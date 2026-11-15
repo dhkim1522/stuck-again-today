@@ -22,8 +22,17 @@ const KEY = 'stuck-again-today';
 
 export type Speed = 1 | 2;
 
-/** 설정의 테스트 탭(시간 넘기기, 빠르게 감기)을 둔다. 친구에게 공개하기(배포) 전에 false로 끄면 탭이 통째로 빠진다 */
-export const TEST_TOOLS = true;
+/**
+ * 설정의 테스트 탭(시간 넘기기, 빠르게 감기)을 둔다. 끄면 탭이 통째로 빠진다.
+ * 공개 판(npm run build:public, vite --mode public)만 끈다. 사용자 테스트 판(build:test)·플레이 아티팩트(build)·개발 서버는 켠다
+ */
+export const TEST_TOOLS = (() => {
+  try {
+    return import.meta.env?.MODE !== 'public';
+  } catch {
+    return true;
+  }
+})();
 
 interface Clock {
   game: GameTime;
@@ -130,7 +139,8 @@ function keepWorld(day: number): void {
  * add(친구 추가 창), sent(오늘 복권을 다 받음, 친구 추가 창), code·wrong(코드를 넣어 찾은 모습·없는 코드),
  * lottery(남은 장으로 복권 창. lottery-50000·lottery-0이면 그 금액으로 긁힌 채, 뒤에 scratch면 반쯤 긁힌 채),
  * friend-join(친구가 시작함: 둘 다 주식 1주 카드. friend-join-new면 초대받아 시작한 쪽, open과 함께면 위쪽 알림 한 줄),
- * signup·recovery·passkey·login·reset(계정 창. signup-taken은 이미 있는 아이디, login-wrong은 틀린 비밀번호)
+ * signup·recovery·passkey·login·reset(계정 창. signup-taken은 이미 있는 아이디, login-wrong은 틀린 비밀번호),
+ * conflict(이어 하기 기록 고르기 창. conflict-here면 이 기기를 고른 채)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
@@ -179,16 +189,16 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 아니면 그대로 */
+/** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 봄(3~5월)이면 봄 판(벚나무), 아니면 그대로 */
 export function alleyScene(season: string, weather: string): string {
-  return weather === 'snow' ? 'dayAlleySnow' : season === 'winter' ? 'dayAlleyWinter' : 'dayAlley';
+  return weather === 'snow' ? 'dayAlleySnow' : season === 'winter' ? 'dayAlleyWinter' : season === 'spring' ? 'dayAlleySpring' : 'dayAlley';
 }
 
 /** 처음 시작 화면의 장면: 이 사람이 들어올 첫날(오늘, 주말·휴장일이면 다음 거래일)의 계절·날씨로.
- *  화면 확인용 #start-winter·#start-snow는 그 판으로 */
+ *  화면 확인용 #start-winter·#start-snow·#start-spring은 그 판으로 */
 export function startScene(): string {
-  const force = location.hash.match(/^#start-(winter|snow)$/)?.[1];
-  if (force) return alleyScene(force === 'winter' ? 'winter' : '', force === 'snow' ? 'snow' : '');
+  const force = location.hash.match(/^#start-(winter|snow|spring)$/)?.[1];
+  if (force) return alleyScene(force === 'snow' ? '' : force, force === 'snow' ? 'snow' : '');
   const date = world.calendar.dateOf(playerStart(world.calendar, today()).day);
   return alleyScene(seasonOf(date), new WeatherBook(world.seed, world.calendar).on(date));
 }
@@ -249,7 +259,7 @@ function devGame(): Game {
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
-  const panel = ['note', 'set', 'tools', 'dream', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset'].some((f) => devFlags.includes(f));
+  const panel = ['note', 'set', 'tools', 'dream', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset', 'conflict'].some((f) => devFlags.includes(f));
   // -shot: 결산 전(그날 아침 매수 뒤)의 계좌를 남겨 두어 특별 장면이 나온 때의 폰 값을 다시 만든다(App.tsx devShot)
   if (devFlags.includes('shot')) devShotAccount = loadAccount(saveAccount(g.account));
   if (devFlags.includes('moment') || dex || devArt || panel || devFlags.includes('join')) {
@@ -329,12 +339,39 @@ export function start(name: string): Game {
   return g;
 }
 
-export function save(g: Game): void {
-  if (devMode) return;
+/** 다른 기기의 저장으로 바꿔 다시 열기 직전: 그사이 이 기기의 옛 판이 덮어쓰지 않게 저장을 멈춘다 (cloud.ts) */
+let saveHeld = false;
+
+/** 브라우저에 있는 이 기기의 저장 (이어 하기로 서버에 올리는 글 그대로). 없으면 null */
+export function saveText(): string | null {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** 이 기기의 저장을 data로 바꾸고 더는 저장하지 않는다 (부른 쪽이 곧 다시 연다) */
+export function replaceSave(data: string): void {
+  saveHeld = true;
+  try {
+    localStorage.setItem(KEY, data);
+  } catch {
+    // 저장이 막혔으면 바꾸지 못한다
+  }
+}
+
+/** 저장 글 (브라우저에 두는 것, 이어 하기로 올리는 것) */
+export function saveData(g: Game): string {
   const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note };
+  return JSON.stringify(s);
+}
+
+export function save(g: Game): void {
+  if (devMode || saveHeld) return;
   keepWorld(g.clock.game.day);
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, saveData(g));
   } catch {
     // 저장 공간이 없으면 이번 판은 저장하지 않는다
   }

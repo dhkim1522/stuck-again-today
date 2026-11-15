@@ -17,5 +17,24 @@ migrations_dir = "migrations"
 # 패스키의 RP ID = 게임 주소의 도메인 (Cloudflare Pages 주소)
 RP_ID = "stuck-again-today.pages.dev"
 RP_NAME = "오늘도 물렸다"
-# 결과 올리기 빠르기 검사(시간, rules.ts). 설정의 테스트 탭(TEST_TOOLS)으로 빨리 감는 동안은 "0"으로
+# 결과 올리기 빠르기 검사(시간, rules.ts). 테스트 판은 아래 [env.test]에서 "0"
 PACE_HOURS = "6.5"
+
+# ── 사용자 테스트 판의 서버 (npx wrangler deploy --env test) ──
+# 설정의 테스트 탭(시간 넘기기·빠르게 감기)이 있는 판은 게임 날짜가 현실보다 빨리 가서 빠르기 검사(시계 조작 막기)에 걸린다.
+# 그래서 공개 판과 서버·자료(D1)를 따로 둔다: 테스트 판에서 감은 기록이 공개 판 친구에게 섞이지 않는다.
+# vars·d1_databases는 env로 물려받지 않아 다시 적는다.
+[env.test]
+name = "stuck-again-today-api-test"
+
+[[env.test.d1_databases]]
+binding = "DB"
+database_name = "stuck-again-today-test"
+# 올릴 때: npx wrangler d1 create stuck-again-today-test 가 알려 주는 id로 바꾼다
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[env.test.vars]
+RP_ID = "stuck-again-today-test.pages.dev"
+RP_NAME = "오늘도 물렸다"
+PACE_HOURS = "0"

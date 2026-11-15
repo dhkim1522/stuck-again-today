@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "db:local": "wrangler d1 migrations apply stuck-again-today --local",
+    "deploy": "wrangler d1 migrations apply stuck-again-today --remote && wrangler deploy",
+    "deploy:test": "wrangler d1 migrations apply stuck-again-today-test --remote --env test && wrangler deploy --env test",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --config vitest.config.ts",
     "flow": "tsx test/flow.ts"

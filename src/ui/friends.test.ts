@@ -90,8 +90,8 @@ describe('친구·계정·복권 (가짜 서버 socialLocal)', () => {
   });
 
   it('로그인과 복구 코드로 새 비밀번호', async () => {
-    expect(await social.login('mulgae', 'wrong1234')).toBe(false);
-    expect(await social.login('MulGae', 'mulyeotda1')).toBe(true);
+    expect(await social.login('mulgae', 'wrong1234')).toBe('wrong');
+    expect(await social.login('MulGae', 'mulyeotda1')).toBe('ok');
   });
 
   it('친구 코드로 찾아 추가 (추가한 차례), 없는 코드·내 코드는 못 찾는다', async () => {
@@ -141,7 +141,7 @@ describe('친구·계정·복권 (가짜 서버 socialLocal)', () => {
 
   it('초대장 주소로 시작하면 둘 다 1주: 받을 보상이 생기고, 받으면 사라진다', async () => {
     expect(social.inviteUrl('7Q2K9M')).toBe('https://example.test/?invite=7Q2K9M');
-    await social.acceptInvite(FAKE[2]!.code);
+    await social.acceptInvite(FAKE[2]!.code, '물개');
     const j = social.joins()[0]!;
     expect(j).toMatchObject({ side: 'invitee', friend: { name: '정환' } });
     await social.claimJoin(j.id);

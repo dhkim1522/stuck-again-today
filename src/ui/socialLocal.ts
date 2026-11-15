@@ -12,11 +12,12 @@ import type { GameTime } from '../engine/clock.ts';
 import { hashKey, Rng } from '../engine/rng.ts';
 import { normalizeNickname, normalizeLoginId, checkLoginId, checkNickname, checkPassword } from '../net/validate.ts';
 import { devFlags, devMode, world } from './game.ts';
+import { AVATAR_COLORS } from './friends.ts';
 import type { FriendSnapshot, JoinReward, Profile, SignupResult, SocialApi, Ticket } from './social.ts';
 
 const KEY = 'stuck-again-today:social';
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const COLORS = ['#f6aaa2', '#a8dcae', '#9ccbec', '#fcd58e', '#e8b4dc', '#cdbcf0', '#f0c4a0', '#b8e0d8'];
+const COLORS = AVATAR_COLORS;
 
 /** 가짜 친구들 (코드를 넣으면 찾아진다). 이름은 숨은 이름(people.ts) 중에서 */
 export const FAKE: Profile[] = [
@@ -177,6 +178,7 @@ let updatedAt = 0;
 // ───────── 구현 ─────────
 
 export const localSocial: SocialApi = {
+  server: false,
   me() {
     const u = store.me ? store.users[store.me] : undefined;
     return u ? { name: u.nick, code: u.code, color: u.color } : null;
@@ -201,10 +203,10 @@ export const localSocial: SocialApi = {
   login(id, password) {
     const k = normalizeLoginId(id);
     const u = store.users[k];
-    if (!u || u.pw !== mix(password)) return later(false);
+    if (!u || u.pw !== mix(password)) return later('wrong' as const);
     store.me = k;
     changed();
-    return later(true);
+    return later('ok' as const);
   },
   async canPasskey() {
     if (devMode) return true;
@@ -232,10 +234,10 @@ export const localSocial: SocialApi = {
   },
   resetPassword(id, recovery, password) {
     const u = store.users[normalizeLoginId(id)];
-    if (!u || u.recovery !== recovery.replace(/\s/g, '').toUpperCase()) return later(false);
+    if (!u || u.recovery !== recovery.replace(/\s/g, '').toUpperCase()) return later('wrong' as const);
     u.pw = mix(password);
     changed();
-    return later(true);
+    return later('ok' as const);
   },
 
   friends() {
@@ -276,7 +278,7 @@ export const localSocial: SocialApi = {
   friendsUpdatedAt() {
     return updatedAt;
   },
-  postSnapshot(_s: FriendSnapshot) {
+  postSnapshot(_s: FriendSnapshot, _t: GameTime) {
     return later(undefined);
   },
   inviteUrl(code) {
@@ -302,10 +304,17 @@ export const localSocial: SocialApi = {
     const prize = forced != null ? Number(forced) : drawPrize(r[0]! / 4294967296);
     changed();
     const nth = used + 1;
-    return later({ prize, line: devMode ? 0 : r[1]! % 6, nth, serial: `${date.slice(5, 7)}${date.slice(8, 10)}-${String(hashKey(me, date) % 9000 + nth).padStart(4, '0')}` });
+    return later({ id: `${date}-${nth}`, prize, line: devMode ? 0 : r[1]! % 6, nth, serial: `${date.slice(5, 7)}${date.slice(8, 10)}-${String(hashKey(me, date) % 9000 + nth).padStart(4, '0')}` });
   },
 
-  acceptInvite(code) {
+  unclaimedTicket() {
+    return null;
+  },
+  claimTicket(_id: string) {
+    return later(undefined);
+  },
+
+  acceptInvite(code, _name) {
     // 가짜: 코드의 사람이 있으면 둘 다 1주 (친구 맺기는 가입 뒤 친구 추가 창에서)
     const p = profileOf(code);
     if (p) {

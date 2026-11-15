@@ -36,6 +36,11 @@ export async function signup(loginId: string, nickname: string, password: string
   return keep(await request<SignupResult>('POST', '/api/signup', { loginId, nickname, password, gameDate }));
 }
 
+/** 그 아이디를 쓸 수 있나 (규칙에 맞고 겹치지 않나). 가입 창이 입력하는 동안 묻는다 */
+export async function loginIdAvailable(loginId: string): Promise<boolean> {
+  return (await request<{ available: boolean }>('GET', `/api/login-id/${encodeURIComponent(loginId)}`)).available;
+}
+
 /** 로그인 (다른 기기에서 이어 하기). 아이디는 대소문자 상관없음. 오류: 'wrong-login' 'too-many-tries'(15분) */
 export async function login(loginId: string, password: string): Promise<Session> {
   return keep(await request<Session>('POST', '/api/login', { loginId, password }));

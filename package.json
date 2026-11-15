@@ -6,6 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsx src/tools/checkpoints.ts && tsc --noEmit && vite build",
+    "build:public": "tsx src/tools/check-env.ts public && tsx src/tools/checkpoints.ts && tsc --noEmit && vite build --mode public --outDir dist/public --emptyOutDir",
+    "build:test": "tsx src/tools/check-env.ts testing && tsx src/tools/checkpoints.ts && tsc --noEmit && vite build --mode testing --outDir dist/test --emptyOutDir",
+    "deploy:public": "npm run build:public && npx wrangler@4.156.0 pages deploy dist/public --project-name stuck-again-today --branch main",
+    "deploy:test": "npm run build:test && npx wrangler@4.156.0 pages deploy dist/test --project-name stuck-again-today-test --branch main",
+    "server:deploy": "npm --prefix server run deploy",
+    "server:deploy:test": "npm --prefix server run deploy:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sim": "tsx src/tools/simulate.ts",

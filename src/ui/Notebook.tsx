@@ -181,6 +181,12 @@ export function Notebook({
     if (devFlags.includes('lottery') && !devLotteryTaken && (devLotteryTaken = true)) void social.takeTicket(date).then((ticket) => ticket && setDlg({ k: 'lottery', ticket }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // 긁기 전에 창이 닫혔던(새로 고침 등) 복권이 있으면 친구 칸을 열 때 이어서 긁는다 (서버)
+  const leftover = tab === 'friend' && !dlg ? social.unclaimedTicket() : null;
+  useEffect(() => {
+    if (leftover) setDlg({ k: 'lottery', ticket: leftover });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leftover?.id]);
   /** 친구 칸을 누르면: 계정이 없으면 간단 가입부터, 다 되면 친구 칸으로 */
   const pickTab = (k: NoteTab) => {
     if (k === 'friend' && !social.me()) return setDlg({ k: 'account', step: 'signup', then: 'friend' });
@@ -193,7 +199,8 @@ export function Notebook({
     if (!me) return false;
     await sendInvite(me);
     const ticket = await social.takeTicket(date);
-    if (ticket) setDlg({ k: 'lottery', ticket });
+    // (받는 사이 친구 칸이 같은 복권을 "이어서 긁기"로 먼저 띄웠으면 그대로)
+    if (ticket) setDlg((d) => (d?.k === 'lottery' && d.ticket.id === ticket.id ? d : { k: 'lottery', ticket }));
     return !!ticket;
   };
   // 칸을 눌러 바꾸면 종이가 넘어간다 (처음 열 때는 수첩째 내려앉으니 넘기지 않는다)
@@ -269,6 +276,7 @@ export function Notebook({
               onReveal={(prize) => {
                 receiveLottery(game.account, world, t, prize);
                 save(game);
+                void social.claimTicket(dlg.ticket.id);
               }}
               onDone={() => setDlg(social.ticketsLeft(date) > 0 ? { k: 'add' } : null)}
             />

@@ -30,7 +30,11 @@ describe('처음 시작 화면의 골목', () => {
     expect(G.alleyScene('winter', 'clear')).toBe('dayAlleyWinter');
     expect(G.alleyScene('winter', 'snow')).toBe('dayAlleySnow');
     expect(G.alleyScene('autumn', 'snow')).toBe('dayAlleySnow');
-    expect(['dayAlley', 'dayAlleyWinter', 'dayAlleySnow']).toContain(G.startScene());
+    expect(G.alleyScene('spring', 'clear')).toBe('dayAlleySpring');
+    expect(G.alleyScene('spring', 'rain')).toBe('dayAlleySpring');
+    expect(['dayAlley', 'dayAlleyWinter', 'dayAlleySnow', 'dayAlleySpring']).toContain(G.startScene());
+    vi.stubGlobal('location', { hash: '#start-spring' });
+    expect(G.startScene()).toBe('dayAlleySpring');
     vi.stubGlobal('location', { hash: '#start-snow' });
     expect(G.startScene()).toBe('dayAlleySnow');
     vi.stubGlobal('location', { hash: '#start-winter' });

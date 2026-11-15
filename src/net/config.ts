@@ -1,5 +1,6 @@
 // 서버 주소. 빌드할 때 VITE_SERVER_URL(.env.local이나 Cloudflare Pages 환경 변수)로 정한다.
-// 없으면: 이 컴퓨터에서 돌리는 중(localhost)이면 로컬 서버 http://localhost:8787, 아니면 서버 없음(친구·계정 기능이 꺼진다).
+// 없으면: 개발 서버(npm run dev)를 이 컴퓨터(localhost)에서 열었으면 로컬 서버 http://localhost:8787, 아니면 서버 없음
+// (게임은 src/ui/social.ts의 가짜 자료로 돈다. 플레이 아티팩트와 vite preview 화면 확인이 그렇다).
 
 let override: string | null | undefined;
 
@@ -12,13 +13,22 @@ function fromEnv(): string | undefined {
   }
 }
 
+/** 개발 서버(vite dev)에서 돌고 있나 */
+function devServer(): boolean {
+  try {
+    return !!import.meta.env?.DEV;
+  } catch {
+    return false;
+  }
+}
+
 /** 서버 주소 (끝의 / 없이). 서버가 없으면 '' */
 export function serverUrl(): string {
   if (override !== undefined) return override ?? '';
   const env = fromEnv();
   if (env) return env.replace(/\/+$/, '');
   const host = typeof location !== 'undefined' ? location.hostname : '';
-  if (host === 'localhost' || host === '127.0.0.1') return `http://${host}:8787`;
+  if (devServer() && (host === 'localhost' || host === '127.0.0.1')) return `http://${host}:8787`;
   return '';
 }
 

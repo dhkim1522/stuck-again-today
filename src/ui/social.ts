@@ -1,14 +1,17 @@
 // 친구·계정·초대 복권의 "서버 쪽 일"을 한 곳에 모은다 (V3-3, 기획서 7장 "V3 세부 기획").
 // 화면(Friends.tsx, Lottery.tsx, Account.tsx, JoinCard.tsx)은 이 파일의 social만 부른다.
 //
-// 지금은 서버가 없어 이 브라우저 안의 가짜 자료(socialLocal.ts)로 돈다.
-// 서버(src/net/)가 생기면 아래 `social =` 한 줄을 그쪽 구현으로 바꿔 끼운다. 모양(SocialApi)은 그대로 맞추면 된다.
+// 구현은 둘: 서버 주소(VITE_SERVER_URL, 개발 서버면 localhost:8787)가 있으면 진짜 서버(socialServer.ts → src/net),
+// 없으면 이 브라우저 안의 가짜 자료(socialLocal.ts. 플레이 아티팩트와 화면 확인 주소 #1410-…는 늘 가짜).
 // - 바뀌는 일(가입·로그인·친구 추가·복권·보상 받기)은 Promise로 돌려준다(서버에 다녀와야 하니까).
 // - 화면이 바로 그려야 하는 것(내 계정, 친구 목록, 남은 복권, 받을 보상)은 가까이 둔 사본을 동기로 읽고, 바뀌면 subscribe로 알린다.
 // - 친구들의 모습(friendSnapshots)은 각자 마지막으로 게임을 한 때 올린 것. 내 것은 화면이 내 계좌에서 직접 만들고 postSnapshot으로 올린다.
 
 import type { GameTime } from '../engine/clock.ts';
+import { hasServer } from '../net/config.ts';
+import { devMode } from './game.ts';
 import { localSocial } from './socialLocal.ts';
+import { serverSocial } from './socialServer.ts';
 
 /** 친구에게 보이는 나·친구 */
 export interface Profile {
@@ -42,6 +45,8 @@ export interface FriendSnapshot {
 
 /** 긁는 즉석 복권 한 장 (뽑기는 서버가 한다) */
 export interface Ticket {
+  /** 받았다고 알릴 때 (claimTicket) */
+  id: string;
   /** 당첨금 (원, 0은 꽝) */
   prize: number;
   /** 한 줄 번호 (src/data/lottery.ts의 lose·win에서) */
@@ -62,25 +67,33 @@ export interface JoinReward {
   stock: string;
 }
 
-export type SignupResult = { ok: true; recovery: string } | { ok: false; reason: 'taken' | 'invalid' };
+/** 서버에 닿지 않을 때(offline: 연결이 안 됨)와 너무 많이 틀려 잠깐 막혔을 때(locked) */
+export type NetTrouble = 'offline' | 'locked';
+
+export type SignupResult = { ok: true; recovery: string } | { ok: false; reason: 'taken' | 'invalid' | 'offline' };
+
+/** 로그인·새 비밀번호: 됐다 / 아이디나 비밀번호(복구 코드)가 다르다 / 그 밖의 사정 */
+export type LoginResult = 'ok' | 'wrong' | NetTrouble;
 
 export interface SocialApi {
-  /** 지금 로그인한 내 계정 (없으면 null) */
+  /** 진짜 서버인가 (가짜 자료면 false. 이어 하기 저장은 서버일 때만) */
+  readonly server: boolean;
+  /** 지금 로그인한 내 계정 (없으면 null. 초대 링크로 들어와 아직 가입하지 않은 손님도 null) */
   me(): Profile | null;
-  /** 그 아이디를 쓸 수 있나 (겹치지 않나, 대소문자 구분 없이). 가입 창이 입력하는 동안 묻는다 */
-  idAvailable(id: string): Promise<boolean>;
+  /** 그 아이디를 쓸 수 있나 (겹치지 않나, 대소문자 구분 없이). 가입 창이 입력하는 동안 묻는다. 서버에 닿지 않으면 null(모름) */
+  idAvailable(id: string): Promise<boolean | null>;
   /** 간단 가입: 아이디(로그인용)·닉네임(친구에게 보이는 이름)·비밀번호. 성공하면 복구 코드(12자, 한 번만 보여 준다) */
   signup(id: string, nickname: string, password: string): Promise<SignupResult>;
   /** 이어 하기 (다른 기기) */
-  login(id: string, password: string): Promise<boolean>;
+  login(id: string, password: string): Promise<LoginResult>;
   /** 이 기기에서 지문 로그인(패스키)을 쓸 수 있나 */
   canPasskey(): Promise<boolean>;
   /** 이 기기에 지문 로그인이 있나 (이어 하기의 "지문으로 로그인" 단추) */
   hasPasskey(): boolean;
   addPasskey(): Promise<boolean>;
   loginPasskey(): Promise<boolean>;
-  /** 비밀번호를 잊었을 때: 복구 코드로 새 비밀번호 */
-  resetPassword(id: string, recovery: string, password: string): Promise<boolean>;
+  /** 비밀번호를 잊었을 때: 복구 코드로 새 비밀번호 ('wrong'은 아이디나 복구 코드가 다름) */
+  resetPassword(id: string, recovery: string, password: string): Promise<LoginResult>;
 
   /** 친구 목록 (추가한 차례) */
   friends(): Friend[];
@@ -94,18 +107,25 @@ export interface SocialApi {
   friendSnapshots(now: GameTime): Promise<Record<string, FriendSnapshot | null>>;
   /** 친구들의 모습 중 가장 늦은 기준 시각 (수첩 친구 칸의 새 점). 아직 모르면 0 */
   friendsUpdatedAt(): number;
-  /** 내 모습을 친구들이 볼 수 있게 올린다 (게임을 하는 동안 가끔) */
-  postSnapshot(s: FriendSnapshot): Promise<void>;
+  /**
+   * 내 모습을 친구들이 볼 수 있게 올린다 (게임을 하는 동안 가끔, 매매·결산 뒤). t는 기준 게임 시각.
+   * 보이는 값이 그대로면 몇 분에 한 번만 다시 올린다(언제 기준인지만 새로)
+   */
+  postSnapshot(s: FriendSnapshot, t: GameTime): Promise<void>;
   /** 초대장 주소 */
   inviteUrl(code: string): string;
 
-  /** 오늘(게임 날짜) 남은 복권 */
+  /** 오늘 남은 복권 (서버는 한국 날짜로 센다. date는 가짜 자료만 쓰는 게임 날짜) */
   ticketsLeft(date: string): number;
   /** 초대장을 보냈다: 복권 한 장 (오늘 다 받았으면 null) */
   takeTicket(date: string): Promise<Ticket | null>;
+  /** 긁기 전에 창이 닫혀(새로 고침 등) 아직 받지 않은 복권. 친구 칸을 열면 이어서 긁는다 */
+  unclaimedTicket(): Ticket | null;
+  /** 복권을 받았다 (당첨금은 화면이 가계부에 넣은 뒤). 한 장은 한 번만 */
+  claimTicket(id: string): Promise<void>;
 
-  /** 초대장 주소(?invite=코드)로 처음 시작했다: 초대한 사람과 나 둘 다 주식 1주 */
-  acceptInvite(code: string): Promise<void>;
+  /** 초대장 주소(?invite=코드)로 처음 시작했다: 초대한 사람과 나 둘 다 주식 1주, 서로 친구. name은 시작 화면에서 쓴 이름 */
+  acceptInvite(code: string, name: string): Promise<void>;
   /** 아직 받지 않은 시작 보상 */
   joins(): JoinReward[];
   /** 보상을 받았다 (게임 계좌에는 화면이 넣는다) */
@@ -117,8 +137,8 @@ export interface SocialApi {
   version(): number;
 }
 
-/** 지금 쓰는 구현. 서버가 생기면 여기만 바꾼다 */
-export const social: SocialApi = localSocial;
+/** 지금 쓰는 구현: 서버 주소가 있으면 서버, 없거나 화면 확인 주소면 가짜 자료 */
+export const social: SocialApi = hasServer() && !devMode ? serverSocial : localSocial;
 
 /** 친구 코드 글자: 헷갈리는 0·O·1·I를 뺀 대문자와 숫자 */
 export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

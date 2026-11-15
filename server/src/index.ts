@@ -166,6 +166,12 @@ on('POST', '/api/guest', async (c) => {
   return json({ token: await newSession(c, u.id), me: await meOf(c.db, u) });
 });
 
+// 가입 창이 입력하는 동안 묻는다: 그 아이디를 쓸 수 있나 (규칙에 맞고 겹치지 않나, 대소문자 구분 없이)
+on('GET', '/api/login-id/:id', async (c, [id]) => {
+  const v = str(id);
+  return json({ available: !checkLoginId(v) && !(await byLoginId(c, v)) });
+});
+
 // 간단 가입: 아이디(로그인용)·닉네임(친구에게 보임)·비밀번호
 on('POST', '/api/signup', async (c) => {
   const body = await readJson(c.req);

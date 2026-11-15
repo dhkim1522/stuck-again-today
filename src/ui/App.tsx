@@ -30,7 +30,7 @@ import { stockOf } from './market.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct } from './format.ts';
-import { devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, load, markSeen, now, save, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
+import { devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, load, markSeen, now, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -43,6 +43,10 @@ import { useSocial } from './Friends.tsx';
 import { mySnapshot } from './friends.ts';
 import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
 import { social } from './social.ts';
+import { onSession } from './socialServer.ts';
+import { cloudCheck, cloudPush, type CloudConflict } from './cloud.ts';
+import { CloudChoice } from './CloudChoice.tsx';
+import { inviteCodeFrom } from '../net/api.ts';
 import { songAt } from './score.ts';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
@@ -70,9 +74,13 @@ export function App() {
             setFirstMorning(true);
             track('start');
             setGame(start(name));
-            // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주 (V3-3)
-            const code = new URLSearchParams(location.search).get('invite');
-            if (code) void social.acceptInvite(code.toUpperCase());
+            // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
+            // 서버면 가입 전까지는 손님 계정(이름은 시작 화면에서 쓴 것). 다시 열 때 또 받지 않게 주소에서 지운다
+            const code = inviteCodeFrom();
+            if (code) {
+              void social.acceptInvite(code, name);
+              history.replaceState(null, '', location.pathname + location.hash);
+            }
           }}
         />
       )}
@@ -163,7 +171,7 @@ function StartView({ onStart }: { onStart: (name: string) => void }) {
   };
   return (
     <>
-      <SceneCanvas frame={() => ({ name: scene })} label={scene === 'dayAlleySnow' ? '눈 오는 아침 출근길 언덕 골목' : scene === 'dayAlleyWinter' ? '맑은 겨울 아침 출근길 언덕 골목' : '맑은 아침 출근길 언덕 골목'} />
+      <SceneCanvas frame={() => ({ name: scene })} label={scene === 'dayAlleySnow' ? '눈 오는 아침 출근길 언덕 골목' : scene === 'dayAlleyWinter' ? '맑은 겨울 아침 출근길 언덕 골목' : scene === 'dayAlleySpring' ? '벚꽃 날리는 봄 아침 출근길 언덕 골목' : '맑은 아침 출근길 언덕 골목'} />
       <div className="view start">
         <div className="dim" style={{ background: 'linear-gradient(rgba(13,11,26,0.2), rgba(13,11,26,0.62) 22%, rgba(13,11,26,0.62) 34%, rgba(13,11,26,0.15) 50%)' }} />
         <span className="logo-title">오늘도 물렸다</span>
@@ -307,6 +315,17 @@ function devShot(game: Game): void {
   }
 }
 
+/**
+ * 화면 확인용 -conflict(-here면 이 기기를 고른 채): 기록 고르기 창. 다른 기기의 기록은 이 계좌가 일주일 더 해서
+ * 현금 280만 원을 더 가진 판, 서버가 받은 때는 하루 전
+ */
+function devConflict(game: Game, t: GameTime): CloudConflict {
+  const s = JSON.parse(saveData(game)) as { account: { cash: number }; lastSeen?: { at: GameTime } };
+  s.account.cash += 2_800_000;
+  s.lastSeen = { at: { day: t.day + 7, minute: 20 * 60 + 35 } };
+  return { theirs: { data: JSON.stringify(s), rev: 2, savedAt: Date.now() - 86_400_000 }, newer: true };
+}
+
 function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
@@ -341,15 +360,19 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     if (!away && !anim) touch(game, t);
   }, [t, away, anim, game]);
+  /** 친구에게 보이는 내 모습을 올린다 (보이는 값이 그대로면 몇 분에 한 번만, social.ts) */
+  const shareMe = () => {
+    if (!social.me()) return;
+    const at = now(game);
+    void social.postSnapshot(mySnapshot(game, at), at);
+  };
   useEffect(() => {
     const keep = () => save(game);
     const id = setInterval(keep, 15_000);
     // 친구에게 보이는 내 모습을 가끔 올리고, 친구들의 새 모습(수첩 친구 칸의 새 점)을 받아 둔다 (V3-3)
     const share = () => {
-      if (!social.me()) return;
-      const at = now(game);
-      void social.postSnapshot(mySnapshot(game, at));
-      if (social.friends().length) void social.friendSnapshots(at);
+      shareMe();
+      if (social.me() && social.friends().length) void social.friendSnapshots(now(game));
     };
     share();
     const sid = setInterval(share, 60_000);
@@ -358,6 +381,31 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       clearInterval(id);
       clearInterval(sid);
       window.removeEventListener('pagehide', keep);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game]);
+  // 매매·결산·선물·복권으로 장부가 바뀌면, 가입·로그인하면 바로 올린다
+  const ledgerKey = `${game.account.ledger.length}:${game.account.days.length}:${social.me()?.code ?? ''}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => shareMe(), [ledgerKey]);
+  // 이어 하기 (서버가 있고 가입했을 때, cloud.ts): 열 때·로그인했을 때·다시 보일 때 서버의 판과 맞추고, 몇 분마다·숨길 때 올린다.
+  // 두 기기에서 따로 고른 것이 있으면 어느 기록으로 갈지 고르는 창
+  const [cloud, setCloud] = useState<CloudConflict | null>(() => (devFlags.includes('conflict') ? devConflict(game, t) : null));
+  useEffect(() => {
+    const got = (p: Promise<CloudConflict | null>) => void p.then((c) => c && setCloud(c));
+    const push = () => {
+      save(game);
+      got(cloudPush());
+    };
+    got(cloudCheck());
+    const off = onSession(() => got(cloudCheck()));
+    const id = setInterval(push, 3 * 60_000);
+    const vis = () => (document.hidden ? push() : got(cloudCheck()));
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      off();
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', vis);
     };
   }, [game]);
   const [, redraw] = useState(0);
@@ -912,6 +960,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         />
       )}
       {cardPv && <CardPreview game={game} rec={cardPv.rec} from={cardPv.from} onClose={() => setCardPv(null)} />}
+      {cloud && <CloudChoice conflict={cloud} mine={devMode ? saveData(game) : saveText()} onDone={setCloud} />}
       {shown && (
         <EventModal
           game={game}

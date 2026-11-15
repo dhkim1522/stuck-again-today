@@ -7,6 +7,9 @@ import { investProfit, portfolio } from '../engine/player.ts';
 import { world, type Game } from './game.ts';
 import type { FriendSnapshot } from './social.ts';
 
+/** 아바타 바탕색 8가지 (서버는 번호 0~7로 준다) */
+export const AVATAR_COLORS = ['#f6aaa2', '#a8dcae', '#9ccbec', '#fcd58e', '#e8b4dc', '#cdbcf0', '#f0c4a0', '#b8e0d8'];
+
 /** 지금 내 모습 (친구에게 보이는 모양): 보유 금액, 누적 수익률, 보유 종목(평가 금액이 큰 순)과 종목별 수익률 */
 export function mySnapshot(g: Game, t: GameTime, at = Date.now()): FriendSnapshot {
   const p = portfolio(g.account, world, t);

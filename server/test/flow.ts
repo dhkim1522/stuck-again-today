@@ -103,6 +103,8 @@ async function main(): Promise<void> {
     check('친구 코드 6자', net.isFriendCode(A.me.code), A.me.code);
     const tmp = device();
     use(tmp);
+    check('입력하는 동안 묻기: 겹치는 아이디(대소문자만 다름)', (await net.loginIdAvailable('DONGHYUN')) === false);
+    check('입력하는 동안 묻기: 빈 아이디·규칙에 안 맞는 아이디', (await net.loginIdAvailable('newbie')) === true && (await net.loginIdAvailable('1abc')) === false);
     check('같은 아이디(대소문자만 다름)는 안 됨', (await code(net.signup('donghyun', '다른사람', 'zzzz9999'))) === 'login-id-taken');
     const b1 = device();
     use(b1);

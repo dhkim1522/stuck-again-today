@@ -9,7 +9,7 @@ import { normalizeLoginId, checkPasswordConfirm, checkLoginId, checkNickname, ch
 import { Icon } from './art.tsx';
 import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
-import { social } from './social.ts';
+import { social, type LoginResult, type NetTrouble } from './social.ts';
 
 export type AccountStep = 'signup' | 'recovery' | 'passkey' | 'login' | 'reset';
 
@@ -121,6 +121,9 @@ function Lab({ name, note }: { name: string; note?: string }) {
   );
 }
 
+/** 서버 사정을 알리는 짧은 글 (결과를 알리는 말) */
+const TROUBLE: Record<NetTrouble, string> = { offline: '연결이 안 돼요 · 잠시 뒤에 다시', locked: '여러 번 틀려서 15분 동안 막혔어요' };
+
 /** 칸 아래 짧은 오류 글 (없으면 자리를 차지하지 않는다) */
 const Warn = ({ text }: { text: string | null }) => (text ? <span className="t9 ac-warn">{text}</span> : null);
 
@@ -133,12 +136,14 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
   const [nick, setNick] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
-  // 아이디가 겹치나 (입력이 멈추면 서버에 묻는다). null이면 아직 모름
-  const [free, setFree] = useState<boolean | null>(null);
+  // 아이디가 겹치나 (입력이 멈추면 서버에 묻는다). undefined면 묻는 중, null이면 서버에 닿지 않아 모름(가입 때 서버가 다시 본다)
+  const [free, setFree] = useState<boolean | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  // 가입을 눌렀는데 서버에 닿지 않았다
+  const [offline, setOffline] = useState(false);
   const idErr = id ? checkLoginId(id) : null;
   useEffect(() => {
-    setFree(null);
+    setFree(undefined);
     if (!id || checkLoginId(id)) return;
     let alive = true;
     const timer = setTimeout(() => void social.idAvailable(id).then((ok) => alive && setFree(ok)), 250);
@@ -147,16 +152,19 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
       clearTimeout(timer);
     };
   }, [id]);
+  useEffect(() => setOffline(false), [id, nick, pw, pw2]);
   const nickErr = nick ? checkNickname(nick) : null;
   const pwErr = pw ? checkPassword(pw, id) : null;
   const pw2Err = pw2 ? checkPasswordConfirm(pw, pw2) : null;
-  const ok = !busy && free === true && !checkLoginId(id) && !checkNickname(nick) && !checkPassword(pw, id) && !checkPasswordConfirm(pw, pw2) && pw2 !== '';
+  const ok = !busy && (free === true || free === null) && !checkLoginId(id) && !checkNickname(nick) && !checkPassword(pw, id) && !checkPasswordConfirm(pw, pw2) && pw2 !== '';
   const go = async () => {
     if (!ok) return;
     setBusy(true);
     const r = await social.signup(id, nick, pw);
     setBusy(false);
     if (r.ok) onDone(r.recovery);
+    else if (r.reason === 'offline') setOffline(true);
+    // 입력하는 사이 다른 사람이 같은 아이디로 먼저 가입했다(서버가 판단)
     else setFree(false);
   };
   return (
@@ -189,6 +197,7 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
       <Lab name="비밀번호 확인" />
       <input className="ac-field px6 t11" type="password" autoComplete="new-password" aria-label="비밀번호 확인" value={pw2} onChange={(e) => setPw2(e.target.value)} />
       <Warn text={pw2Err} />
+      {offline && <Warn text={TROUBLE.offline} />}
       <button type="submit" className="btn main px6 t11b ac-go" disabled={!ok}>
         가입
       </button>
@@ -250,10 +259,12 @@ function Passkey({ onDone }: { onDone: () => void }) {
 function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () => void; onDone: () => void }) {
   const [id, setId] = useState(devFlags.includes('login') ? 'donghyun' : '');
   const [pw, setPw] = useState('');
-  const [wrong, setWrong] = useState(devFlags.includes('wrong'));
+  // 틀렸거나(wrong) 서버 사정(offline·locked). 고치면 지운다
+  const [wrong, setWrong] = useState<Exclude<LoginResult, 'ok'> | false>(devFlags.includes('wrong') ? 'wrong' : false);
   const go = async () => {
-    if (await social.login(id, pw)) onDone();
-    else setWrong(true);
+    const r = await social.login(id, pw);
+    if (r === 'ok') onDone();
+    else setWrong(r);
   };
   return (
     <form
@@ -268,7 +279,7 @@ function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () 
       <input className="ac-field px6 t11" autoComplete="username" aria-label="아이디" value={id} onChange={(e) => (setId(e.target.value), setWrong(false))} />
       <Lab name="비밀번호" />
       <input className="ac-field px6 t11" type="password" autoComplete="current-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
-      {wrong && <span className="t9 ac-warn">아이디나 비밀번호가 달라요</span>}
+      {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 비밀번호가 달라요' : TROUBLE[wrong]}</span>}
       <button type="submit" className="btn main px6 t11b ac-go" disabled={!id.trim() || !pw}>
         로그인
       </button>
@@ -289,12 +300,13 @@ function Reset({ onBack }: { onBack: () => void }) {
   const [id, setId] = useState('');
   const [code, setCode] = useState('');
   const [pw, setPw] = useState('');
-  const [wrong, setWrong] = useState(false);
+  const [wrong, setWrong] = useState<Exclude<LoginResult, 'ok'> | false>(false);
   const ok = id.trim().length > 0 && code.replace(/\s/g, '').length === 12 && !checkPassword(pw, id);
   const go = async () => {
     if (!ok) return;
-    if (await social.resetPassword(id, code, pw)) onBack();
-    else setWrong(true);
+    const r = await social.resetPassword(id, code, pw);
+    if (r === 'ok') onBack();
+    else setWrong(r);
   };
   return (
     <form
@@ -321,7 +333,7 @@ function Reset({ onBack }: { onBack: () => void }) {
       <Lab name="비밀번호" />
       <input className="ac-field px6 t11" type="password" placeholder="8자 이상" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       <Warn text={pw ? checkPassword(pw, id) : null} />
-      {wrong && <span className="t9 ac-warn">아이디나 복구 코드가 달라요</span>}
+      {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 복구 코드가 달라요' : TROUBLE[wrong]}</span>}
       <button type="submit" className="btn main px6 t11b ac-go" disabled={!ok}>
         다시 정하기
       </button>

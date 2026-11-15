@@ -41,6 +41,9 @@
   const BLOSSOM = ['#4a2c48', '#6e3a5e', '#9a4e78', '#c46a92', '#de8aaa', '#f0a8bf', '#f9c6d3', '#fee6ec'];
   const BLOSSOM_WET = ['#3a2440', '#5a3458', '#7e4670', '#a0608a', '#bc7ea0', '#d09ab4', '#e0b4c6', '#ecc8d4'];
   const PAL_SP = PAL.concat(BLOSSOM, BLOSSOM_WET, ['#2a1c2c', '#5a4050', '#8a98c0']), PAL2_SP = PAL2.concat(BLOSSOM, BLOSSOM_WET, ['#2a1c2c', '#5a4050', '#8a98c0']);
+  // wx.summer(장마, 2026-11-16): wakeMorningRainSummer. 봄비 아침과 같은 비 오는 창인데 벚나무 가지가 없고, 비가 더 굵고 많으며, 유리 아랫단에 김이 서린다
+  const RAIN_SUMMER = ['#56628f', '#7484b0', '#98a8cc', '#b5aba9', '#393268', '#c3c0ea', '#fffbe6', '#a8b0c4'];
+  const PAL_SU = PAL.concat(RAIN_SUMMER), PAL2_SU = PAL2.concat(RAIN_SUMMER);
   let blossoms = null;
   function cherryDay(S, t, gx, gy, rain) {
     const K = PX.kit;
@@ -59,22 +62,22 @@
       S.px(Math.round(x), Math.round(y), c); if ((i + Math.floor(u * 6)) & 1) S.px(Math.round(x) + 1, Math.round(y), c);
     }
   }
-  function rainOnGlass(S, t, gx, gy, gw, gh) {
-    // 유리를 타고 흐르는 빗줄기 (가깝고 굵은 것 몇 줄)와 뒤로 내리는 가는 비
+  function rainOnGlass(S, t, gx, gy, gw, gh, heavy) {
+    // 유리를 타고 흐르는 빗줄기 (가깝고 굵은 것 몇 줄)와 뒤로 내리는 가는 비 (장마에는 더 많이)
     S.A = 0.45;
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < (heavy ? 84 : 46); i++) {
       const sp = 70 + hash(i * 3 + 2) * 50, len = 4 + (i % 3) * 2, x = gx + Math.floor(hash(i * 17 + 3) * gw), y = gy - 8 + ((hash(i * 23 + 7) * (gh + 16) + t * sp) % (gh + 16));
       S.vline(x, Math.round(y), len, '#c3c0ea');
     }
     S.A = 0.8;
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (heavy ? 10 : 7); i++) {
       const x = gx + 6 + Math.floor(hash(i * 11 + 5) * (gw - 12)), head = gy - 4 + ((t * (14 + i * 3) + hash(i * 7) * gh) % (gh + 30));
       for (let k = 0; k < 12; k++) { const yy = Math.round(head - k); if (yy < gy || yy >= gy + gh) continue; S.px(x + (k > 7 ? ((i + k) & 1) : 0), yy, k < 2 ? '#fffbe6' : '#c3c0ea'); }
     }
     S.A = 1;
   }
   function windowView(S, t, gx, gy, gw, gh, wx) {
-    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow), spring = !!(wx && wx.spring), rain = !!(wx && wx.rain);
+    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow), spring = !!(wx && wx.spring), rain = !!(wx && wx.rain), summer = !!(wx && wx.summer);
     const snowTop = snow ? '#ece5d6' : '#fffbe6', snowSide = snow ? '#d4cbbf' : '#fdf0b8';
     const dull = snow || rain;   // 해가 없는 아침
     S.clip(gx, gy, gw, gh);
@@ -237,7 +240,11 @@
       S.A = 1;
     }
     if (spring) { cherryDay(S, t, gx, gy, rain); petalsDay(S, t, gx, gy, gw, gh, rain); }   // 봄: 유리 앞의 벚나무 가지와 꽃잎
-    if (rain) rainOnGlass(S, t, gx, gy, gw, gh);
+    if (rain) rainOnGlass(S, t, gx, gy, gw, gh, summer);
+    if (summer) { // 장마: 유리 아랫단의 김 (눅눅한 아침)
+      for (let yy = gy + gh - 18; yy < gy + gh; yy++) { S.A = (yy - gy - gh + 18) / 18 * 0.55; for (let xx = gx; xx < gx + gw; xx++) if (hash2(xx, yy * 3) > 0.1) S.px(xx, yy, '#a8b0c4'); }
+      S.A = 1;
+    }
 
     // 유리에 비친 빛
     S.A = rain ? 0.08 : 0.14;
@@ -289,7 +296,8 @@
     // 겨울(o.winter)·눈 오는 아침(o.snow, 겨울을 포함): 창밖 눈과 성에, 초록 겨울 이불, 책상 위 귤. 가구는 그대로
     const snow = !!(o && o.snow), winter = snow || !!(o && o.winter);
     // 봄(o.spring)·봄비 아침(o.rain, 봄을 포함): 창밖 벚나무 가지와 꽃잎, 비 오는 아침은 흐린 빛에 햇빛 줄기가 없다. 가구와 이불은 그대로
-    const spring = !!(o && (o.spring || o.rain)), rain = !!(o && o.rain);
+    // 장마(o.summer, 2026-11-16): 비 오는 창에 벚나무가 없다
+    const summer = !!(o && o.summer), spring = !!(o && (o.spring || (o.rain && !summer))), rain = !!(o && o.rain);
     S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
     for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
     for (let y = 0; y < 44; y += 2) S.mul(0, y, W, 2, 0.78 + (y / 44) * 0.22);
@@ -333,7 +341,7 @@
     // 창문
     const WX = 40, WY = 54, WW = 114, WH = 118;
     const gx = WX + 4, gy = WY + 4, gw = WW - 8, gh = WH - 8;
-    windowView(S, t, gx, gy, gw, gh, { winter, snow, spring, rain });
+    windowView(S, t, gx, gy, gw, gh, { winter, snow, spring, rain, summer });
     const wood = '#8c5b3c', woodHi = '#b07c56', woodDk = '#5c3929';
     S.rect(WX, WY, WW, 4, wood); S.rect(WX, WY + WH - 4, WW, 4, wood);
     S.rect(WX, WY, 4, WH, wood); S.rect(WX + WW - 4, WY, 4, WH, wood);
@@ -760,7 +768,7 @@
     lights.push({ x: 90, y: 300, r: 90, c: dim ? [0.06, 0.08, 0.14] : [0.22, 0.15, 0.02] });
     lights.push({ x: 97, y: 130, r: 130, c: dim ? [0.08, 0.1, 0.16] : [0.2, 0.16, 0.06] });
 
-    return { ambient: dim ? [0.8, 0.81, 0.9] : [0.84, 0.82, 0.86], lights, palette: spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
+    return { ambient: dim ? [0.8, 0.81, 0.9] : [0.84, 0.82, 0.86], lights, palette: summer ? (two ? PAL2_SU : PAL_SU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
@@ -777,4 +785,7 @@
   root.PXScenes.wakeMorningRainSpring = withOpts({ rain: true }, PAL);
   root.PXScenes.wakeMorningSpringTwo = withOpts({ spring: true, room: 'two' }, PAL2);
   root.PXScenes.wakeMorningRainSpringTwo = withOpts({ rain: true, room: 'two' }, PAL2);
+  // 장마 (2026-11-16, 여름의 비 오는 아침): 벚나무 없는 비 오는 창, 굵은 비, 유리 아랫단의 김
+  root.PXScenes.wakeMorningRainSummer = withOpts({ rain: true, summer: true }, PAL_SU);
+  root.PXScenes.wakeMorningRainSummerTwo = withOpts({ rain: true, summer: true, room: 'two' }, PAL2_SU);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

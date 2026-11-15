@@ -152,6 +152,11 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-spring.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-spring.html'), wrapDoc(page));
 }
+{ // 계절 장면 모음 (여름: 장마, 2026-11-16)
+  const page = read('summer.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-summer.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-summer.html'), wrapDoc(page));
+}
 { // 1인칭 컷 모음 (2026-11-15): 출근길 지하철 손잡이와 폰, 퇴근길 편의점 계산대 (물린 날·겨울 판)
   const page = read('firstperson.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-firstperson.page.html'), page);

@@ -79,6 +79,9 @@ export const SCENES: SceneRule[] = [
   { scene: 'homeNightSpring', place: 'home', season: ['spring'], focus: -456 },
   { scene: 'wakeMorningRainSpring', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['spring'], weather: ['rain'], focus: -536 },
   { scene: 'wakeMorningSpring', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['spring'], focus: -536 },
+  // 집의 장마 (2026-11-16, 여름의 비 오는 날): 창밖만 바뀐다. 밤은 도시 불빛에 물든 비구름·물안개·유리의 물방울·아랫단의 김, 아침은 벚나무 없는 비 오는 창에 굵은 비. 투룸 판(…Two)도 그려 두었다
+  { scene: 'homeNightRainSummer', place: 'home', season: ['summer'], weather: ['rain'], focus: -456 },
+  { scene: 'wakeMorningRainSummer', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['summer'], weather: ['rain'], focus: -536 },
   // 출근길
   // 1인칭 출근길 (2026-11-15, docs/pixel/scene-subway-grip.js): 막 올라탄 만원 전철 안, 손잡이를 잡고 폰을 본다. 출근길 뒤쪽 15분(07:40의 기본 장면 확인과 겹치지 않게).
   // 비·눈 오는 날은 밖에서 잡은 전철 판이 그대로다(창밖 날씨를 따로 그리지 않아서). 차를 산 사람은 차 안 출근길 컷(…Car)이 나온다
@@ -88,6 +91,7 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
   { scene: 'morningSubwayWinter', place: 'commute', label: '출근길', season: ['winter'], focus: -306 },      // 겨울 옷
   { scene: 'morningSubwaySpring', place: 'commute', label: '출근길', season: ['spring'], focus: -306 },      // 봄 (2026-11-15): 강 건너 둑길의 벚나무, 날리는 꽃잎
+  { scene: 'morningSubwayRainSummer', place: 'commute', label: '출근길', season: ['summer'], weather: ['rain'], focus: -306 },   // 장마 (2026-11-16): 잿빛 하늘, 불어난 강, 뒤로 흐르는 비, 김 서린 창, 접은 우산. 차를 산 사람은 비 오는 아침의 차 안(…Car)
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
   { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], focus: -306 },
@@ -122,6 +126,9 @@ export const SCENES: SceneRule[] = [
   { scene: 'nightSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], account: ['stuck'], focus: -452 },
   { scene: 'nightRainSpring', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], focus: -452 },
   { scene: 'nightRainSpringBad', place: 'commuteHome', label: '퇴근길', season: ['spring'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  // 장마 (2026-11-16, 여름의 비 오는 밤): 우산 행렬, 보도에 고인 물, 김 서린 가게 유리, 빗물받이에서 쏟아지는 물, 굵은 비. 차를 산 사람은 비 오는 차 안 컷(…Car로 이어 둠)
+  { scene: 'nightRainSummer', place: 'commuteHome', label: '퇴근길', season: ['summer'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainSummerBad', place: 'commuteHome', label: '퇴근길', season: ['summer'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 겨울: 눈 오는 밤(눈이 쌓이고 눈사람이 서 있다. 물린 날은 머리에 눈이 쌓인다), 눈이 없는 날은 겨울 옷만
   { scene: 'nightSnow', place: 'commuteHome', label: '퇴근길', weather: ['snow'], focus: -452 },
   { scene: 'nightSnowBad', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], focus: -452 },

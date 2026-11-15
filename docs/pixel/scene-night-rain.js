@@ -27,6 +27,110 @@
   let spring = false; // 봄 (2026-11-15): 왼쪽 위를 덮는 벚나무 가지(가로등 불빛에 비친 밤벚꽃), 길에 떨어진 꽃잎, 날리는 꽃잎
   const BLOSSOM_NIGHT = ['#3e2440', '#5e3458', '#7e4a70', '#a0648a', '#bc82a2', '#d49eb6', '#e8bcca'];
   let blossoms = null;
+  // 장마 (2026-11-16): 6~7월 비 오는 밤 nightRainSummer / nightRainSummerBad. 비 오는 밤 판 위에 더한다.
+  //   보도를 지나는 우산 행렬(다섯 사람, 비닐·검정·노랑·빨강·남색 우산), 보도에 고인 물(가게 불빛이 비친다), 김 서린 가게 유리(안이 더워 아래쪽이 뿌옇고 물방울이 흘러내린 자국만 맑다),
+  //   약국 벽의 빗물받이에서 보도로 콸콸 쏟아지는 물, 더 굵고 많은 비, 먼 빌딩을 덮는 물안개. 주인공 옷은 그대로(밤의 얇은 후드).
+  let monsoon = false;
+  const puddle = new Uint8Array(W * H);   // 보도에 고인 물 (0..255, post에서 위 그림이 비친다)
+  function monsoonDeco(B) {
+    // 보도의 물웅덩이: 낮은 데 고였다. 가장자리는 얕다
+    for (const [cx, cy, rx, ry] of [[22, 299, 15, 2.6], [78, 300, 20, 3], [118, 298, 10, 2.2], [182, 299, 13, 2.8]]) {
+      for (let y = Math.ceil(cy - ry); y <= cy + ry; y++) for (let x = Math.ceil(cx - rx); x <= cx + rx; x++) {
+        const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+        if (d > 1 || y <= GY || y >= RY || x < 0 || x >= W) continue;
+        puddle[y * W + x] = d > 0.7 ? 140 : 230;
+        B.mul(x, y, 1, 1, [0.62, 0.64, 0.8]);
+      }
+    }
+    // 가게 유리의 김: 안이 더워 아래쪽이 뿌옇다. 물방울이 흘러내린 자국만 맑다 (창틀은 그대로)
+    const trails = [];
+    for (let i = 0; i < 11; i++) trails.push([SX0 + 3 + Math.floor(hash(i * 7 + 3) * (SX1 - SX0 - 6)), 250 + Math.floor(hash(i * 11 + 5) * 24)]);
+    B.L = 0;
+    for (let y = 254; y < 288; y++) for (let x = SX0 + 2; x < SX1 - 2; x++) {
+      if (B.lit[y * W + x] > 0.5) continue;
+      let clear = false;
+      for (const [tx, ty] of trails) if (y >= ty && (x === tx || (x === tx + 1 && hash2(tx, y) < 0.3))) { clear = true; break; }
+      if (clear) continue;
+      B.A = Math.min(0.8, (y - 254) / 34 * 0.95) * (0.8 + vnoise(x / 7, y / 5, 61) * 0.35);
+      B.px(x, y, '#c2ccd6');
+    }
+    B.A = 1;
+    for (const [tx, ty] of trails) { B.px(tx, ty, '#ffffff'); B.px(tx, ty + 1, '#eaf2ff'); }
+    // 치킨집 유리에도 옅게
+    for (let y = 256; y < 274; y++) for (let x = 4; x < 29; x++) { if (B.lit[y * W + x] > 0.5) continue; B.A = (y - 256) / 18 * 0.6; B.px(x, y, '#c8bcb0'); }
+    B.A = 1; B.L = 1;
+    // 약국 벽의 빗물받이: 전광판 아래에서 보도까지, 아래 끝이 꺾여 보도로 쏟아진다 (물줄기는 gush에서)
+    B.rect(192, 112, 3, 174, '#8e90a8'); B.vline(192, 112, 174, '#b4b6c8'); B.vline(194, 112, 174, '#62648a');
+    for (let y = 130; y < 286; y += 36) B.rect(191, y, 5, 2, '#62648a');
+    B.rect(188, 284, 7, 4, '#8e90a8'); B.hline(188, 284, 7, '#b4b6c8'); B.rect(188, 286, 2, 3, '#62648a');
+  }
+  // 우산 행렬: 보도를 지나는 사람 다섯. 주인공보다 두세 칸 뒤라 조금 작다(56~64칸). 실루엣과 우산 색으로만 읽힌다
+  const WALKERS = [
+    { x0: 10, sp: 11, dir: 1, coat: '#2a2848', hi: '#4a4a74', um: ['#1e2040', '#3a3c64'], h: 62 },
+    { x0: 96, sp: 9, dir: -1, coat: '#4a3a40', hi: '#6a5a60', um: ['#d8b030', '#f4d860'], h: 58 },
+    { x0: 150, sp: 13, dir: 1, coat: '#3a3458', hi: '#5a5880', um: ['#b8d0ea', '#eaf6ff'], vinyl: true, h: 64 },
+    { x0: 40, sp: 8, dir: -1, coat: '#2c3050', hi: '#4c5078', um: ['#b83a40', '#dc5c58'], h: 56 },
+    { x0: 200, sp: 10, dir: 1, coat: '#34304a', hi: '#56506e', um: ['#2b356c', '#4a5ca8'], h: 60 },
+  ];
+  // 택시는 보도보다 앞에 있어, 그 뒤를 지나는 사람은 택시에 가린다 (택시 모양을 한 번 떠 둔다)
+  let taxiMask = null;
+  function getTaxiMask() {
+    if (taxiMask) return taxiMask;
+    const T = new PX.Surface(W, H), keep = road.slice();
+    T.col.fill(-1); drawTaxi(T); road.set(keep);
+    taxiMask = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) if (T.col[i * 3] !== -1) taxiMask[i] = 1;
+    return taxiMask;
+  }
+  function walkers(S, t, B) {
+    S.L = 1;
+    const span = W + 80;
+    for (let i = 0; i < WALKERS.length; i++) {
+      const w = WALKERS[i];
+      const x = Math.round(((w.x0 + w.dir * t * w.sp) % span + span) % span - 40);
+      if (x < -30 || x > W + 4) continue;
+      const fy = GY + 3 + (i % 3);                                  // 발 (주인공의 발 303보다 위 = 뒤)
+      const step = Math.floor(t * 5 + i * 1.3) & 1, bob = step ? 0 : 1, ty = fy - w.h + bob;
+      // 다리와 신발
+      S.rect(x + (step ? 2 : 4), fy - 14, 3, 14, w.coat); S.rect(x + (step ? 8 : 6), fy - 14, 3, 14, w.coat);
+      S.hline(x + (step ? 1 : 4), fy - 1, 4, '#16162a'); S.hline(x + (step ? 8 : 6), fy - 1, 4, '#16162a');
+      // 몸: 가게 불빛을 받는 오른쪽 가장자리가 한 줄 밝다. 우산을 든 팔
+      S.rect(x + 1, ty + 10, 11, w.h - 24, w.coat); S.vline(x + 11, ty + 11, w.h - 26, w.hi); S.hline(x + 2, ty + 10, 9, w.hi);
+      S.rect(x + (w.dir > 0 ? 9 : 1), ty + 12, 3, 10, w.hi); S.rect(x + (w.dir > 0 ? 10 : 1), ty + 7, 2, 5, '#d8b090');
+      // 머리 (실루엣)와 목
+      S.rect(x + 4, ty + 7, 5, 3, '#c89878'); S.rect(x + 3, ty + 1, 7, 7, '#201c30'); S.hline(x + 3, ty + 1, 7, '#302c44');
+      // 우산: 머리 위 둥근 지붕. 위 가장자리가 밝고 살이 보인다. 비닐 우산은 비친다
+      const ux = x + 6, uy = ty - 2;
+      if (w.vinyl) S.A = 0.55;
+      for (let yy = -8; yy <= 0; yy++) for (let xx = -13; xx <= 13; xx++) {
+        const d = (xx * xx) / 169 + (yy * yy) / 64;
+        if (d > 1) continue;
+        if (yy === 0 && ((xx + 13) % 6 === 0)) continue;
+        let c = ((xx + 13 + yy) % 7 === 0) ? w.um[0] : w.um[1];
+        if (d < 0.8 && yy > -3) c = w.um[0];
+        if (d > 0.82 && yy < -2) c = w.um[1];
+        S.px(ux + xx, uy + yy, c);
+      }
+      S.A = 1;
+      S.vline(ux, uy - 10, 3, '#c9cbd8'); S.vline(ux, uy + 1, ty + 7 - uy, '#9a9cb4');
+      // 우산 끝에서 떨어지는 물
+      const u = (t * 1.6 + i * 0.41) % 1; if (u < 0.7) S.px(ux + 12 * w.dir, uy + 1 + Math.round(u * u * 30), '#9fb4e8');
+    }
+    const m = getTaxiMask();
+    for (let y = TYW - 52; y <= RY; y++) for (let x = 0; x < TX + 100; x++) { const i = y * W + x; if (!m[i]) continue; S.col[i * 3] = B.col[i * 3]; S.col[i * 3 + 1] = B.col[i * 3 + 1]; S.col[i * 3 + 2] = B.col[i * 3 + 2]; S.lit[i] = B.lit[i]; }
+  }
+  // 빗물받이 끝에서 보도로 쏟아지는 물줄기, 튀는 물방울, 거품
+  function gush(S, t) {
+    S.L = 1;
+    const g = Math.floor(t * 9) & 1;
+    for (let k = 0; k < 7; k++) { const yy = 288 + k; S.px(189, yy, k < 2 ? '#dfe8ff' : g ? '#c8d8f8' : '#b0c2ec'); S.px(190, yy, k === 3 ? '#b8c8f0' : '#eef4ff'); if (k > 2 && (k + g) & 1) S.px(188, yy, '#b8c8f0'); }
+    for (let k = 0; k < 9; k++) {
+      const u = (t * 2.6 + k * 0.23) % 1, dx = Math.round((k - 4) * u * 1.6), dy = Math.round(-6 * u * (1 - u) + u * 2);
+      S.px(189 + dx, 295 + dy, u < 0.5 ? '#eef4ff' : '#b8c8f0');
+    }
+    S.A = 0.55; S.ellipse(189, 296, 6, 1.8, '#c8d4f0'); S.A = 1;
+    for (let k = 0; k < 6; k++) if (hash(k * 13 + Math.floor(t * 8)) < 0.6) S.px(184 + k * 2, 295 + (k & 1), '#f4f8ff');
+  }
   function springDeco(B) {
     // 가지: 화면 왼쪽 위 모서리에서 들어와 오른쪽으로 뻗는다 (어둡게, 조명을 받는다)
     B.L = 1;
@@ -567,7 +671,7 @@
   // ───────── 바탕 ─────────
   const bases = {};
   function getBase() {
-    const key = (wet ? 'wet' : snow ? 'snow' : 'clear') + (xmas ? 'X' : '') + (spring ? 'S' : '');
+    const key = (wet ? 'wet' : snow ? 'snow' : 'clear') + (xmas ? 'X' : '') + (spring ? 'S' : '') + (monsoon ? 'M' : '');
     if (bases[key]) return bases[key];
     const B = bases[key] = new PX.Surface(W, H);
     if (wet || snow) drawSky(B); else drawSkyClear(B);
@@ -577,6 +681,7 @@
     if (snow) snowCaps(B);
     if (xmas) xmasDeco(B);
     if (spring) springDeco(B);
+    if (monsoon) monsoonDeco(B);
     return B;
   }
 
@@ -722,6 +827,7 @@
     if (snow) snowNight(S, t); else if (!wet) clearNight(S, t);
     if (xmas) twinkle(S, t);
     if (spring) petalsNight(S, t);
+    if (monsoon) { walkers(S, t, B); gush(S, t); }
     S.L = 1;
   }
 
@@ -768,6 +874,11 @@
   // ───────── 덧그리기: 길에 비친 모습과 비 ─────────
   let T = 0;
   function post(out, w, h) {
+    // 장마: 물안개가 먼 빌딩과 하늘을 뿌옇게 덮는다 (아래로 갈수록 옅어진다)
+    if (monsoon) for (let y = 0; y < 190; y++) {
+      const k = y < 140 ? 0.16 : 0.16 * (1 - (y - 140) / 50);
+      for (let x = 0; x < w; x++) { const di = (y * w + x) * 4; out[di] += (98 - out[di]) * k; out[di + 1] += (106 - out[di + 1]) * k; out[di + 2] += (152 - out[di + 2]) * k; }
+    }
     // 물에 비친 모습: 찻길 시작 줄을 거울 삼아 위쪽 그림을 뒤집어 섞는다. 밝은 것일수록 또렷하게.
     for (let y = RY; y < h; y++) {
       const d = y - RY, sy = Math.round(RY - 2 - d * 1.12);
@@ -786,10 +897,22 @@
         out[di] += (r - out[di]) * k; out[di + 1] += (g - out[di + 1]) * k; out[di + 2] += (b - out[di + 2]) * k;
       }
     }
+    // 장마: 보도에 고인 물에 가게 앞이 비친다 (보도 윗줄을 거울 삼는다)
+    if (monsoon) for (let y = GY + 1; y < RY; y++) {
+      const sy = GY - 1 - Math.round((y - GY) * 1.5), wob = Math.round(Math.sin(y * 0.7 + T * 2.1) * 0.6);
+      for (let x = 0; x < w; x++) {
+        const m = puddle[y * w + x];
+        if (!m) continue;
+        const sx = clamp(x + wob, 0, w - 1), si = (sy * w + sx) * 4, di = (y * w + x) * 4;
+        const lum = (out[si] * 0.3 + out[si + 1] * 0.5 + out[si + 2] * 0.2) / 255;
+        const k = Math.min(0.75, 0.18 + lum * 0.7) * (m / 255);
+        out[di] += (out[si] - out[di]) * k; out[di + 1] += (out[si + 1] - out[di + 1]) * k; out[di + 2] += (out[si + 2] - out[di + 2]) * k;
+      }
+    }
     if (snow) snowfall(out, w, h);
     if (!wet) return;
-    // 빗방울이 만든 동그라미
-    for (let i = 0; i < 26; i++) {
+    // 빗방울이 만든 동그라미 (장마에는 더 많이)
+    for (let i = 0; i < (monsoon ? 44 : 26); i++) {
       const life = (T * 2.2 + hash(i * 13 + 1) * 5) % 1.6;
       if (life > 0.5) continue;
       const cyc = Math.floor((T * 2.2 + hash(i * 13 + 1) * 5) / 1.6);
@@ -802,9 +925,9 @@
         out[di] += (190 - out[di]) * a; out[di + 1] += (205 - out[di + 1]) * a; out[di + 2] += (250 - out[di + 2]) * a;
       }
     }
-    // 비
-    for (let i = 0; i < 210; i++) {
-      const sp = 250 + hash(i * 3 + 2) * 130, len = 4 + Math.floor(hash(i * 11 + 5) * 5);
+    // 비 (장마에는 더 굵고 많이)
+    for (let i = 0; i < (monsoon ? 400 : 210); i++) {
+      const sp = 250 + hash(i * 3 + 2) * 130, len = 4 + Math.floor(hash(i * 11 + 5) * 5) + (monsoon ? 2 : 0);
       const x0 = hash(i * 17 + 3) * (w + 60), y0 = (hash(i * 23 + 7) * (h + 40) + T * sp) % (h + 40) - 20;
       for (let k = 0; k < len; k++) {
         const px = Math.round(x0 - (y0 + k) * 0.22), py = Math.round(y0 + k);
@@ -816,7 +939,7 @@
       }
     }
     // 보도와 차 지붕, 우산에 튀는 물
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (monsoon ? 40 : 16); i++) {
       const cyc = Math.floor(T * 7 + i * 0.37);
       const x = Math.floor(hash(i * 29 + cyc * 13) * w), y = GY + 1 + Math.floor(hash(i * 3 + cyc * 7) * 10);
       const di = (y * w + x) * 4;
@@ -845,7 +968,7 @@
 
   function draw(S, t, mood, weather, cold, deco) {
     const bad = mood === 'bad';
-    snow = weather === 'snow'; wet = !weather; winter = snow || !!cold; xmas = deco === 'xmas'; spring = deco === 'spring';
+    snow = weather === 'snow'; wet = !weather; winter = snow || !!cold; xmas = deco === 'xmas'; spring = deco === 'spring'; monsoon = deco === 'monsoon';
     const B = getBase();
     S.col.set(B.col); S.lit.set(B.lit); S.L = 1; S.A = 1; S.unclip();
     flicker(S, t, B, bad);
@@ -881,4 +1004,9 @@
   root.PXScenes.nightSpringBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', 'clear', false, 'spring') };
   root.PXScenes.nightRainSpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', undefined, false, 'spring') };
   root.PXScenes.nightRainSpringBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', undefined, false, 'spring') };
+  // 장마 (2026-11-16, 여름의 비 오는 밤): 우산 행렬과 고인 물. 차를 산 사람은 비 오는 차 안 컷(scene-drive.js의 nightRainCar)을 그대로 본다
+  root.PXScenes.nightRainSummer = { w: W, h: H, draw: (S, t) => draw(S, t, 'ok', undefined, false, 'monsoon') };
+  root.PXScenes.nightRainSummerBad = { w: W, h: H, draw: (S, t) => draw(S, t, 'bad', undefined, false, 'monsoon') };
+  root.PXScenes.nightRainSummerCar = { w: W, h: H, draw: (S, t, o) => root.PXScenes.nightRainCar.draw(S, t, o) };
+  root.PXScenes.nightRainSummerBadCar = { w: W, h: H, draw: (S, t, o) => root.PXScenes.nightRainBadCar.draw(S, t, o) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

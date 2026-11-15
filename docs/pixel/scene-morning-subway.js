@@ -27,33 +27,41 @@
   const SKYK = [[0, '#3f82d2'], [0.45, '#8cbcea'], [0.8, '#f4d6bc'], [1, '#fdeccb']];
   const WARM = ['#fffaf0', '#fdeedc', '#f6d6c4', '#e0bcc4', '#c0a8c8', '#a498c6'];
   let sky = null, city = null, cl = null, clW = null;
+  // 장마 (2026-11-16): morningSubwayRainSummer. 해 없는 잿빛 하늘과 낮은 비구름, 물안개에 잠긴 산과 도시(불 켠 창이 많다), 불어난 흙빛 강, 전철 곁으로 뒤로 흐르는 빗줄기,
+  //   김 서린 창(주인공이 손으로 닦은 자리만 맑고, 물방울이 흘러내린 자국), 접은 우산을 든 사람들. 맑은 아침 판은 색을 그대로 둔다(C = PAL_DAY)
+  let monsoon = false, skyM = null;
+  const SKYM = [[0, '#56607e'], [0.45, '#8088a2'], [0.8, '#a4aabc'], [1, '#b4b8c4']];
+  const GREYCLOUD = ['#a8aebc', '#949aac', '#80869c', '#6e7490', '#646a86', '#5c627e'];
+  const PAL_DAY = { mtnEdge: '#d2d6ee', mtn: '#bcc6e8', cityA: '#8ea4dc', cityB: '#a0b4e4', cityTop: '#f8dcc0', cityL: '#f0d0c0', cityRA: '#7c94d0', winLit: '#fff4d0', winDk: '#7c94d0', farWater: ['#8ab8e6', '#d4e2f4', '#7cace0'], farBridge: ['#93a8d8', '#e4e8f4', '#8098d0', '#a4b6e2'], nearWater: ['#6e9ed6', '#6292cc', '#5886c2'], rip: ['#9cc4ec', '#7eaee0'], streak: ['#4f7ebc', '#a8ccf0'] };
+  const PAL_RAIN = { mtnEdge: '#aeb6c8', mtn: '#9ea8bc', cityA: '#76829c', cityB: '#8692ac', cityTop: '#a0aabc', cityL: '#96a0b4', cityRA: '#66728c', winLit: '#f4dc98', winDk: '#5a6680', farWater: ['#78848e', '#98a2aa', '#6a7680'], farBridge: ['#848e9e', '#b0b8c2', '#727c8e', '#929cac'], nearWater: ['#66727a', '#5c6870', '#545e66'], rip: ['#8a949c', '#78828a'], streak: ['#4a545c', '#949ea4'] };
+  let C = PAL_DAY;
   function back(S, t) {
-    S.col.set(sky || (sky = K.bandSky(W, H, SKYK, 16, HZ, 1.25)));
-    S.A = 0.2; S.disc(SUN[0], SUN[1], 30, '#fff0c8'); S.A = 0.35; S.disc(SUN[0], SUN[1], 19, '#fff4d0'); S.A = 1; S.disc(SUN[0], SUN[1], 10, '#fffbe8');
+    S.col.set(monsoon ? (skyM || (skyM = K.bandSky(W, H, SKYM, 16, HZ, 1.25))) : sky || (sky = K.bandSky(W, H, SKYK, 16, HZ, 1.25)));
+    if (!monsoon) { S.A = 0.2; S.disc(SUN[0], SUN[1], 30, '#fff0c8'); S.A = 0.35; S.disc(SUN[0], SUN[1], 19, '#fff4d0'); S.A = 1; S.disc(SUN[0], SUN[1], 10, '#fffbe8'); }
     if (!cl) cl = [[K.makeCloud(41, 118, 62, 84, { skew: 0.06 }), 150, 96, 0.8], [K.makeCloud(42, 60, 20, 28, { puff: 0.12 }), 300, 64, 1.1], [K.makeCloud(43, 34, 9, 12, { puff: 0.13 }), 60, 52, 1.0], [K.makeCloud(44, 22, 6, 8, { puff: 0.15 }), 232, 30, 1.2], [K.makeCloud(45, 54, 8, 14, { puff: 0.1 }), 130, 22, 1.3], [K.makeCloud(46, 40, 7, 11, { puff: 0.11 }), 330, 86, 0.9], [K.makeCloud(47, 28, 6, 8, { puff: 0.13 }), 20, 78, 0.9], [K.makeCloud(48, 96, 40, 52, { skew: -0.05 }), 356, 98, 0.8]];
     // 겨울에는 큰 뭉게구름 둘을 낮고 납작한 겨울 구름으로 바꾼다 (2026-11-15)
     if (winter && !clW) clW = cl.map((c, i) => i === 0 ? [K.makeCloud(41, 140, 13, 50, { puff: 0.07 }), 150, 96, 0.8] : i === 7 ? [K.makeCloud(48, 104, 10, 36, { puff: 0.08 }), 356, 98, 0.8] : c);
-    for (const c of (winter ? clW : cl)) K.blitCloud(S, c[0], ((c[1] - t * c[3]) % 400 + 400) % 400 - 90, c[2], WARM);
-    // 높은 하늘의 새털구름과 비행기 구름
-    for (let i = 0; i < 16; i++) {
+    for (const c of (winter ? clW : cl)) K.blitCloud(S, c[0], ((c[1] - t * c[3]) % 400 + 400) % 400 - 90, c[2], monsoon ? GREYCLOUD : WARM);
+    // 높은 하늘의 새털구름과 비행기 구름 (장마에는 없다)
+    if (!monsoon) for (let i = 0; i < 16; i++) {
       const len = 14 + Math.floor(hash(i * 5 + 1) * 34), x = Math.round(((hash(i * 9 + 2) * 300 - t * 0.6) % 300 + 300) % 300 - 50), y = 6 + Math.floor(hash(i * 7 + 3) * 34);
       S.A = 0.55; S.hline(x, y, len, '#cfe2f6'); S.A = 0.4; S.hline(x + 4, y + 1, len - 8, '#e6f0fa'); if (i % 3 === 0) { S.A = 0.5; S.hline(x + 8, y - 1, len >> 1, '#f6e6dc'); }
     }
     S.A = 1;
-    { const u = (t % 80) / 80, x = Math.round(210 - u * 250), y = Math.round(58 - u * 26); for (let k = 2; k < 36; k++) { S.A = 0.75 * (1 - k / 36); S.px(x + k, Math.round(y + k * 0.1), '#ffffff'); } S.A = 1; S.px(x, y, '#ffffff'); S.px(x + 1, y, '#e0e8f4'); }
+    if (!monsoon) { const u = (t % 80) / 80, x = Math.round(210 - u * 250), y = Math.round(58 - u * 26); for (let k = 2; k < 36; k++) { S.A = 0.75 * (1 - k / 36); S.px(x + k, Math.round(y + k * 0.1), '#ffffff'); } S.A = 1; S.px(x, y, '#ffffff'); S.px(x + 1, y, '#e0e8f4'); }
     // 먼 산
-    for (let x = 0; x < W; x++) { const u = x + t * 1.6, a = HZ - 14 - 13 * PX.vnoise(u / 50, 2.2, 3) - 4 * PX.vnoise(u / 13, 1.1, 4); for (let y = Math.round(a); y < HZ; y++) S.px(x, y, y - a < 2 ? '#d2d6ee' : '#bcc6e8'); }
+    for (let x = 0; x < W; x++) { const u = x + t * 1.6, a = HZ - 14 - 13 * PX.vnoise(u / 50, 2.2, 3) - 4 * PX.vnoise(u / 13, 1.1, 4); for (let y = Math.round(a); y < HZ; y++) S.px(x, y, y - a < 2 ? C.mtnEdge : C.mtn); }
     // 강 건너 도시. 해를 등져 가장자리만 따뜻하게 빛난다.
     if (!city) { const r = rng(77); city = []; for (let x = 0; x < 420;) { const w = 5 + (r() * 10 | 0); city.push([x, w, 5 + (Math.pow(r(), 1.6) * 26 | 0), r(), r()]); x += w + (r() < 0.2 ? 3 : 0); } }
     const off = (t * 3.2) % 420;
     for (const b of city) for (const rep of [0, 420]) {
       const x = Math.round(b[0] - off + rep);
       if (x > W || x + b[1] < 0) continue;
-      const y = HZ - b[2], body = b[3] < 0.35 ? '#8ea4dc' : '#a0b4e4';
-      S.rect(x, y, b[1], b[2], body); S.hline(x, y, b[1], '#f8dcc0'); S.vline(x, y, b[2], '#f0d0c0'); S.vline(x + b[1] - 1, y, b[2], b[3] < 0.35 ? '#7c94d0' : '#8ea4dc');
-      for (let yy = y + 3; yy < HZ - 1; yy += 3) for (let xx = x + 2; xx < x + b[1] - 1; xx += 2) { const hv = hash2(b[0] + xx - x, yy); if (hv < 0.5) S.px(xx, yy, hv < 0.05 ? '#fff4d0' : '#7c94d0'); }
-      if (b[4] > 0.8) S.vline(x + (b[1] >> 1), y - 5, 5, '#8ea4dc');
-      if (b[4] < 0.15 && b[1] > 8) { S.rect(x + 2, y - 3, b[1] - 4, 3, body); S.hline(x + 2, y - 3, b[1] - 4, '#f8dcc0'); }
+      const y = HZ - b[2], body = b[3] < 0.35 ? C.cityA : C.cityB;
+      S.rect(x, y, b[1], b[2], body); S.hline(x, y, b[1], C.cityTop); S.vline(x, y, b[2], C.cityL); S.vline(x + b[1] - 1, y, b[2], b[3] < 0.35 ? C.cityRA : C.cityA);
+      for (let yy = y + 3; yy < HZ - 1; yy += 3) for (let xx = x + 2; xx < x + b[1] - 1; xx += 2) { const hv = hash2(b[0] + xx - x, yy); if (hv < 0.5) S.px(xx, yy, hv < (monsoon ? 0.16 : 0.05) ? C.winLit : C.winDk); }
+      if (b[4] > 0.8) S.vline(x + (b[1] >> 1), y - 5, 5, C.cityA);
+      if (b[4] < 0.15 && b[1] > 8) { S.rect(x + 2, y - 3, b[1] - 4, 3, body); S.hline(x + 2, y - 3, b[1] - 4, C.cityTop); }
     }
     // 봄 (2026-11-15): 강 건너 둑길의 벚나무 줄. 도시 발치에 분홍 띠가 도시와 같은 빠르기로 흐른다
     if (spring) {
@@ -65,14 +73,14 @@
       for (let x = 0; x < W; x++) if (hash2(x + Math.round(off), 77) < 0.35) S.px(x, HZ - 1, '#9a6a80');   // 둑길의 나무 밑동
     }
     // 먼 강물과 먼 다리
-    S.rect(0, HZ, W, 30, '#8ab8e6'); S.rect(0, HZ, W, 2, '#d4e2f4'); S.rect(0, HZ + 10, W, 20, '#7cace0');
+    S.rect(0, HZ, W, 30, C.farWater[0]); S.rect(0, HZ, W, 2, C.farWater[1]); S.rect(0, HZ + 10, W, 20, C.farWater[2]);
     const bo2 = (t * 6) % 30;
-    S.rect(0, HZ + 5, W, 2, '#93a8d8'); S.hline(0, HZ + 5, W, '#e4e8f4');
-    for (let k = -1; k < 8; k++) { const x0 = Math.round(k * 30 - bo2); S.rect(x0, HZ + 7, 2, 4, '#8098d0'); for (let i = 1; i < 30; i++) { const a = Math.round(Math.sin(i / 30 * Math.PI) * 4); if (a > 0) S.px(x0 + i, HZ + 5 - a, '#a4b6e2'); } }
-    for (let y = HZ + 2; y < HZ + 26; y++) { const half = 3 + (y - HZ) * 0.5; for (let k = 0; k < 4; k++) { const h1 = hash(y * 31 + k * 7 + Math.floor(t * 5 + k) * 13); if (h1 < 0.6) S.hline(Math.round(SUN[0] - half + h1 * half * 3.3), y, 1 + (k & 1), h1 < 0.22 ? '#fffbe8' : '#fbe6c0'); } }
+    S.rect(0, HZ + 5, W, 2, C.farBridge[0]); S.hline(0, HZ + 5, W, C.farBridge[1]);
+    for (let k = -1; k < 8; k++) { const x0 = Math.round(k * 30 - bo2); S.rect(x0, HZ + 7, 2, 4, C.farBridge[2]); for (let i = 1; i < 30; i++) { const a = Math.round(Math.sin(i / 30 * Math.PI) * 4); if (a > 0) S.px(x0 + i, HZ + 5 - a, C.farBridge[3]); } }
+    if (!monsoon) for (let y = HZ + 2; y < HZ + 26; y++) { const half = 3 + (y - HZ) * 0.5; for (let k = 0; k < 4; k++) { const h1 = hash(y * 31 + k * 7 + Math.floor(t * 5 + k) * 13); if (h1 < 0.6) S.hline(Math.round(SUN[0] - half + h1 * half * 3.3), y, 1 + (k & 1), h1 < 0.22 ? '#fffbe8' : '#fbe6c0'); } }
     { const bx = Math.round(230 - (t * 9) % 330), by = HZ + 14; S.rect(bx, by, 9, 2, '#f4f6fa'); S.rect(bx + 2, by - 2, 4, 2, '#f4f6fa'); S.hline(bx, by + 2, 9, '#d8454c'); for (let k = 1; k < 12; k++) { S.A = 0.6 * (1 - k / 12); S.px(bx + 9 + k, by + 2, '#ffffff'); } S.A = 1; }
-    // 갈매기 (전철과 나란히 난다)
-    for (let i = 0; i < 3; i++) {
+    // 갈매기 (전철과 나란히 난다. 장마에는 없다)
+    if (!monsoon) for (let i = 0; i < 3; i++) {
       const gx = Math.round(120 + i * 22 + Math.sin(t * 0.3 + i * 2) * 14), gy = Math.round(34 + i * 9 + Math.sin(t * 0.5 + i) * 5), fl = Math.sin(t * 5 + i * 1.7);
       const dy = fl > 0.3 ? -2 : fl < -0.3 ? 1 : 0;
       S.px(gx, gy, '#f8f8f4'); S.px(gx + 1, gy, '#c8ccd8');
@@ -90,10 +98,10 @@
   const pierX = (t, k) => Math.round(k * 300 - (t * 66) % 300 + 60);
   function under(S, t) {
     // 가까운 강물
-    S.rect(0, WL - 4, W, H - WL + 4, '#6e9ed6'); S.rect(0, WL + 22, W, H, '#6292cc'); S.rect(0, WL + 50, W, H, '#5886c2');
-    for (let y = WL; y < H; y++) { const half = 5 + (y - WL) * 0.34; for (let k = 0; k < 5; k++) { const h1 = hash(y * 29 + k * 11 + Math.floor(t * 5 + k) * 7); if (h1 < 0.5) S.hline(Math.round(SUN[0] - half + h1 * half * 4), y, 2 + (k % 3), h1 < 0.16 ? '#fffbe8' : '#f6dcb4'); } }
-    for (let i = 0; i < 60; i++) { const x = Math.floor((hash(i * 7) * 280 - t * (20 + hash(i) * 14)) % 280 + 280) % 280 - 40, y = WL + 2 + Math.floor(hash(i * 3 + 1) * 110); S.hline(x, y, 3 + (i % 4), Math.sin(t * 3 + i) > -0.2 ? '#9cc4ec' : '#7eaee0'); }
-    for (let i = 0; i < 70; i++) { const x = Math.floor((hash(i * 11 + 5) * 300 - t * (16 + hash(i + 3) * 10)) % 300 + 300) % 300 - 50, y = WL + 4 + Math.floor(hash(i * 5 + 2) * 116); S.hline(x, y, 5 + (i % 5) * 2, i % 3 ? '#4f7ebc' : '#a8ccf0'); if (i % 4 === 0) S.hline(x + 2, y + 1, 4 + (i % 3) * 2, '#4f7ebc'); }
+    S.rect(0, WL - 4, W, H - WL + 4, C.nearWater[0]); S.rect(0, WL + 22, W, H, C.nearWater[1]); S.rect(0, WL + 50, W, H, C.nearWater[2]);
+    if (!monsoon) for (let y = WL; y < H; y++) { const half = 5 + (y - WL) * 0.34; for (let k = 0; k < 5; k++) { const h1 = hash(y * 29 + k * 11 + Math.floor(t * 5 + k) * 7); if (h1 < 0.5) S.hline(Math.round(SUN[0] - half + h1 * half * 4), y, 2 + (k % 3), h1 < 0.16 ? '#fffbe8' : '#f6dcb4'); } }
+    for (let i = 0; i < 60; i++) { const x = Math.floor((hash(i * 7) * 280 - t * (20 + hash(i) * 14)) % 280 + 280) % 280 - 40, y = WL + 2 + Math.floor(hash(i * 3 + 1) * 110); S.hline(x, y, 3 + (i % 4), Math.sin(t * 3 + i) > -0.2 ? C.rip[0] : C.rip[1]); }
+    for (let i = 0; i < 70; i++) { const x = Math.floor((hash(i * 11 + 5) * 300 - t * (16 + hash(i + 3) * 10)) % 300 + 300) % 300 - 50, y = WL + 4 + Math.floor(hash(i * 5 + 2) * 116); S.hline(x, y, 5 + (i % 5) * 2, i % 3 ? C.streak[0] : C.streak[1]); if (i % 4 === 0) S.hline(x + 2, y + 1, 4 + (i % 3) * 2, C.streak[0]); }
     // 교각
     for (let k = 0; k < 2; k++) {
       const x0 = pierX(t, k);
@@ -211,6 +219,7 @@
     S.px(hx + 9, hy + 2, '#fff0c8'); S.px(hx + 8, hy + 3, '#fff0c8'); S.px(hx + 8, hy + 16, '#fcd088');                            // 해를 받은 가장자리
     if ((t % 4.2) < 0.15) S.px(hx + 21, hy + 8, '#d89a78');
     if (Math.floor(t * 1.2) % 3 === 0) S.px(hx + 21, hy + 24, '#f4c49c');
+    if (monsoon) { S.vline(hx + 1, hy + 18, WB - hy - 18, '#1e2040'); S.vline(hx + 2, hy + 18, WB - hy - 18, '#363a68'); S.hline(hx, hy + 17, 3, '#8a6a40'); S.px(hx, hy + 18, '#8a6a40'); S.px(hx + 1, hy + 26, '#9fb4e8'); }   // 장마: 옆에 세운 접은 우산
     S.unclip();
     // 오른쪽 창: 손잡이를 잡고 선 사람 (이쪽을 봄), 그 옆에 신문 든 사람의 등
     S.clip(WINS[1][0], WT, W - WINS[1][0], WB - WT);
@@ -220,7 +229,8 @@
       S.poly([[x + 6, top + 15], [x + 9, top + 4], [x + 12, top + 4], [x + 10, top + 18]], '#e4d4b8'); S.rect(x + 9, top + 1, 3, 3, '#f0c098');           // 손잡이 잡은 팔
       S.rect(x - 1, top + 11, 3, 2, '#d8a078'); S.ellipse(x, top + 6, 4.6, 5.4, '#f0c098');
       S.ellipse(x, top + 3, 5.2, 3.6, '#3a2a30'); S.rect(x - 6, top + 3, 2, 8, '#3a2a30'); S.rect(x + 5, top + 3, 2, 8, '#3a2a30'); S.hline(x - 4, top + 5, 9, '#3a2a30');
-      S.hline(x - 3, top + 8, 2, '#2a2040'); S.hline(x + 2, top + 8, 2, '#2a2040'); S.rect(x - 3, top + 9, 7, 4, '#f4f4ee'); S.hline(x - 3, top + 12, 7, '#c8cad8'); }
+      S.hline(x - 3, top + 8, 2, '#2a2040'); S.hline(x + 2, top + 8, 2, '#2a2040'); S.rect(x - 3, top + 9, 7, 4, '#f4f4ee'); S.hline(x - 3, top + 12, 7, '#c8cad8');
+      if (monsoon) { S.vline(x + 13, top + 9, yb - top - 9, '#1e2040'); S.vline(x + 14, top + 9, yb - top - 9, '#363a68'); S.hline(x + 12, top + 8, 3, '#8a6a40'); S.px(x + 14, top + 16, '#9fb4e8'); } }   // 장마: 접은 우산
     { const x = 184, top = FY - 71;
       S.poly([[x - 9, yb], [x - 9, top + 18], [x - 6, top + 13], [x + 6, top + 13], [x + 9, top + 18], [x + 9, yb]], '#3c4878'); S.vline(x - 9, top + 18, 20, '#7f8cc0'); S.line(x - 6, top + 13, x - 9, top + 18, '#7f8cc0');
       S.rect(x - 1, top + 11, 3, 3, '#d8a078'); S.ellipse(x, top + 6, 5, 6, '#221e30'); S.px(x - 3, top + 1, '#fff0c8'); S.px(x - 4, top + 2, '#55506a'); S.rect(x + 5, top + 6, 1, 3, '#e0a078'); }
@@ -246,6 +256,7 @@
       S.box(x - 6, y + 15, 13, 17, '#c8a038'); S.vline(x - 6, y + 16, 15, '#e8c860'); S.hline(x - 4, y + 15, 9, '#e8c860'); S.rect(x - 3, y + 23, 7, 6, '#a07a24'); S.hline(x - 3, y + 23, 7, '#e8c860');
       S.rect(x - 1, y + 11, 3, 3, '#d49c78'); S.ellipse(x, y + 6, 5, 6, '#2a2233'); S.px(x - 3, y + 1, '#fff0c8'); S.px(x - 4, y + 2, '#55506a'); }
     S.unclip();
+    if (monsoon) fogGlass(S, t);
     // 유리
     const B = S;
     for (const [wx, ww] of WINS) glass(B, wx, WT, ww, WB - WT);
@@ -261,6 +272,42 @@
     if (Math.floor(t * 1.4) & 1) S.rect(DOOR[0] + 22, BT + 3, 3, 2, '#ffd080');
   }
 
+  // 장마: 김 서린 유리. 아래로 갈수록 뿌옇고, 물방울이 흘러내린 자국은 머리 위가 맑다. 왼쪽 창은 주인공이 손으로 닦은 자리가 둥글게 맑다
+  function fogGlass(S, t) {
+    const panes = [[WINS[0][0], WT, WINS[0][1], WB - WT], [WINS[1][0], WT, W - WINS[1][0], WB - WT], [DOOR[0] + 4, WT + 2, 19, WB - WT + 7], [DOOR[0] + (DOOR[1] >> 1) + 3, WT + 2, 19, WB - WT + 7]];
+    const wipe = [WINS[0][0] + 33, WT + 15, 13];
+    panes.forEach(([x, y, w, h], pi) => {
+      const trails = [];
+      for (let i = 0; i < (w > 30 ? 5 : 2); i++) trails.push([x + 2 + Math.floor(hash(pi * 7 + i * 13 + 1) * (w - 4)), y + ((t * (4 + i * 1.5) + hash(i * 3 + pi) * h) % (h + 14))]);
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < Math.min(W, x + w); xx++) {
+        const dx = xx - wipe[0], dy = yy - wipe[1];
+        if (pi === 0 && dx * dx + dy * dy < wipe[2] * wipe[2]) continue;
+        let clear = false;
+        for (const [tx, ty] of trails) if (xx === tx && yy < ty) { clear = true; break; }
+        if (clear) continue;
+        S.A = Math.min(0.74, 0.18 + (yy - y) / h * 0.62) * (0.75 + PX.vnoise(xx / 6, yy / 5, 77) * 0.4);
+        S.px(xx, yy, '#d4dae2');
+      }
+      S.A = 1;
+      for (const [tx, ty] of trails) if (ty < y + h) { S.px(tx, Math.round(ty), '#ffffff'); S.px(tx, Math.round(ty) - 1, '#eef4ff'); }
+    });
+  }
+  // 장마: 잿빛을 덮고(해 비친 차체도 가라앉는다), 전철이 달려서 비가 거의 가로로 뒤로 흐른다
+  function postRain(out, w, h) {
+    for (let y = 0; y < h; y++) { const k = y < 100 ? 0.26 : y > WL ? 0.24 : 0.1; for (let x = 0; x < w; x++) { const di = (y * w + x) * 4; out[di] += (150 - out[di]) * k; out[di + 1] += (158 - out[di + 1]) * k; out[di + 2] += (176 - out[di + 2]) * k; } }
+    post(out, w, h);
+    for (let i = 0; i < 300; i++) {
+      const near = i % 4 === 0, len = near ? 10 + Math.floor(hash(i * 11 + 5) * 6) : 5 + Math.floor(hash(i * 11 + 5) * 4);
+      const span = w + 80, x0 = (((hash(i * 17 + 3) * span - T * (near ? 420 : 260)) % span) + span) % span - 40;
+      const y0 = (hash(i * 23 + 7) * (h + 30) + T * (near ? 90 : 60)) % (h + 30) - 15;
+      for (let k = 0; k < len; k++) {
+        const px = Math.round(x0 + k), py = Math.round(y0 - k * 0.3);
+        if (px < 0 || px >= w || py < 0 || py >= h) continue;
+        const di = (py * w + px) * 4, a = (near ? 0.55 : 0.35) * (0.4 + 0.6 * k / len);
+        out[di] += (214 - out[di]) * a; out[di + 1] += (222 - out[di + 1]) * a; out[di + 2] += (238 - out[di + 2]) * a;
+      }
+    }
+  }
   function wheels(S, t) {
     for (const cx of [24, 66, 188]) {
       S.disc(cx, RY - 10, 10.4, '#262a3e'); S.disc(cx, RY - 10, 8.4, '#8e94a6'); S.disc(cx, RY - 10, 7, '#5a5e78'); S.disc(cx, RY - 10, 2.6, '#c9cdd6');
@@ -342,7 +389,8 @@
     }
   }
   function draw(S, t, mode) {
-    spring = mode === 'spring'; winter = !!mode && !spring; snow = mode === 'snow';
+    spring = mode === 'spring'; monsoon = mode === 'monsoon'; winter = !!mode && !spring && !monsoon; snow = mode === 'snow';
+    C = monsoon ? PAL_RAIN : PAL_DAY;
     S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
     back(S, t);
     under(S, t);
@@ -351,11 +399,12 @@
     riders(S, t);
     wheels(S, t);
     T = t;
-    return { ambient: snow ? [0.94, 0.96, 1.02] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : spring ? postSpring : post };
+    return { ambient: snow ? [0.94, 0.96, 1.02] : monsoon ? [0.9, 0.92, 0.98] : [1, 1, 1], lights: [], palette: null, dither: 0, post: snow ? postSnow : spring ? postSpring : monsoon ? postRain : post };
   }
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.morningSubway = { w: W, h: H, draw: (S, t) => draw(S, t) };
   root.PXScenes.morningSubwayWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 'winter') };
   root.PXScenes.morningSubwaySnow = { w: W, h: H, draw: (S, t) => draw(S, t, 'snow') };
   root.PXScenes.morningSubwaySpring = { w: W, h: H, draw: (S, t) => draw(S, t, 'spring') };
+  root.PXScenes.morningSubwayRainSummer = { w: W, h: H, draw: (S, t) => draw(S, t, 'monsoon') };   // 장마 (2026-11-16). 차 안 판은 scene-drive.js
 })(typeof globalThis !== 'undefined' ? globalThis : this);

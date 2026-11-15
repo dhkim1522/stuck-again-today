@@ -1,0 +1,94 @@
+<title>오늘도 물렸다 여름 장면</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONTS__*/
+/* 계절 장면 모음(여름, 장마부터): 장면 하나를 크게 보여 주고 아래 버튼으로 바꾼다. 겨울·봄 모음과 같은 틀. 어두운 한 가지 모습만 쓴다(게임 화면과 같은 색). */
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --ink: #ece5d6; --sub: #9d97d6; --sun: #fcd58e; --hud: rgba(13, 11, 26, 0.8);
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  padding-block: 16px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: none;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 24px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+h1 { margin: 0; font-weight: normal; text-wrap: balance; }
+main { width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 16px; }
+#stage { position: relative; width: 100%; aspect-ratio: 195 / 422; background: var(--sheet); }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.clock { position: absolute; left: 16px; top: 16px; background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+#pick { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--sub); border: 0; background: var(--card); min-height: 44px; padding: 4px 14px 6px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
+</style>
+<main>
+  <h1 class="t14">여름 장면 · 장마</h1>
+  <p class="t9 sub" style="margin:0">6~7월 장마철, 비 오는 날의 출근길·퇴근길·집입니다. 아래 버튼으로 장면을 바꿔 보세요. 같은 전철, 같은 거리, 같은 집에 비와 습기만 더해집니다.</p>
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" role="img" aria-label=""></canvas>
+    <div class="clock"><span class="t14" id="ck"></span><span class="t9 sub" id="pl"></span></div>
+  </div>
+  <div id="pick" role="group" aria-label="장면 고르기"></div>
+  <p class="t9" id="desc" style="margin:0"></p>
+  <h2 class="t11">제가 정한 것</h2>
+  <ul class="t9 sub">
+    <li>장마 판은 "여름 + 비"일 때 나옵니다(6~8월의 비 오는 날). 6월 20일~7월 25일에는 게임의 날씨가 비를 자주 고르니 그 무렵 거의 매일 보입니다.</li>
+    <li>퇴근길은 비 오는 밤 판 위에 더했습니다: 보도를 지나는 우산 행렬 다섯(비닐·검정·노랑·빨강·남색), 보도에 고인 물에 가게 불빛이 비치고, 가게 유리는 안이 더워 아래쪽이 김으로 뿌옇고 물방울이 흘러내린 자국만 맑습니다. 약국 벽의 빗물받이에서 물이 콸콸 쏟아지고, 비가 더 굵고 많으며, 먼 빌딩은 물안개에 잠깁니다. 크게 물린 날은 우산 행렬 사이에서 혼자 우산 없이 비를 맞습니다.</li>
+    <li>출근길 전철은 해 없는 잿빛 하늘과 낮은 비구름, 물안개에 잠긴 산과 도시(불 켠 창이 많음), 불어난 흙빛 강입니다. 전철이 달려서 비가 거의 가로로 뒤로 흐르고, 창은 김이 서렸는데 주인공이 손으로 닦은 자리만 둥글게 맑습니다. 주인공과 손잡이 잡은 사람 옆에 접은 우산.</li>
+    <li>집은 창밖만 바뀝니다. 밤은 도시 불빛에 물든 낮은 비구름(별·달 없음), 물안개에 잠긴 먼 빌딩, 곧게 내리는 비, 유리를 타고 흐르는 물방울, 유리 아랫단의 김. 아침은 봄비 아침과 같은 비 오는 창에서 벚나무 가지를 빼고 비를 더 굵게, 아랫단에 김. 투룸도 같은 창.</li>
+    <li>주인공 옷은 그대로(밤의 얇은 후드)입니다. 여름 옷(반팔)·선풍기·매미는 맑은 여름 판을 그릴 때 함께 정합니다.</li>
+    <li>차를 산 사람은 출근길에 비 오는 아침의 차 안(잿빛 하늘·흙빛 강·와이퍼), 퇴근길에 기존의 비 오는 차 안 컷을 봅니다.</li>
+    <li>원본 장면(비 오는 밤·출근길 전철·집 밤·아침·투룸·차 안)은 한 칸도 바뀌지 않았습니다(고치기 전후 md5 같음).</li>
+  </ul>
+</main>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var LIST = [
+    { id: 'evening', scene: 'nightRainSummer', name: '장마 퇴근길', ck: '18:40', pl: '7월 3일 금 · 퇴근길', desc: '장맛비 쏟아지는 저녁의 편의점 앞. 우산을 쓴 사람들이 보도를 지나가고, 고인 물에 가게 불빛이 비친다. 가게 유리는 김이 서려 아래쪽이 뿌옇고, 약국 벽의 빗물받이에서 물이 쏟아진다.' },
+    { id: 'evening-bad', scene: 'nightRainSummerBad', name: '장마 퇴근길, 크게 물림', ck: '18:40', pl: '7월 3일 금 · 퇴근길', desc: '같은 장마 저녁. 우산 행렬 사이에서 주인공만 우산 없이 비를 맞으며 폰을 본다. 봉지에는 삼각김밥 하나.' },
+    { id: 'subway', scene: 'morningSubwayRainSummer', name: '장마 출근길', ck: '07:48', pl: '7월 3일 금 · 출근길', desc: '잿빛 하늘 아래 불어난 강을 건너는 아침 전철. 비가 거의 가로로 뒤로 흐르고, 김 서린 창은 주인공이 손으로 닦은 자리만 맑다. 다들 접은 우산을 들었다.' },
+    { id: 'wake', scene: 'wakeMorningRainSummer', name: '장마 아침, 집', ck: '07:00', pl: '7월 3일 금 · 집', desc: '이불 속에서 본 장마 아침. 해 없는 뿌연 하늘과 낮은 비구름, 유리를 타고 흐르는 굵은 빗줄기, 유리 아랫단의 김. 방 안은 흐린 빛.' },
+    { id: 'wake-two', scene: 'wakeMorningRainSummerTwo', name: '장마 아침, 투룸', ck: '07:00', pl: '7월 3일 금 · 집', desc: '이사한 투룸의 장마 아침. 같은 창.' },
+    { id: 'home', scene: 'homeNightRainSummer', name: '장마 밤, 집', ck: '20:35', pl: '7월 3일 금 · 집', desc: '밤의 집 책상. 창밖은 도시 불빛에 물든 낮은 비구름, 물안개에 잠긴 먼 빌딩, 곧게 내리는 비. 유리에 물방울이 흐르고 아랫단에 김이 서렸다. 방 안은 그대로.' },
+    { id: 'home-two', scene: 'homeNightRainSummerTwo', name: '장마 밤, 투룸', ck: '20:35', pl: '7월 3일 금 · 집', desc: '이사한 투룸의 장마 밤. 같은 창.' },
+    { id: 'car-morning', scene: 'morningSubwayRainSummerCar', name: '장마 출근길, 차 안', ck: '07:48', pl: '7월 3일 금 · 출근길', desc: '차를 산 사람의 장마 출근길. 잿빛 하늘과 흙빛 강, 앞유리를 긋는 와이퍼.' },
+    { id: 'car-evening', scene: 'nightRainSummerCar', name: '장마 퇴근길, 차 안', ck: '18:40', pl: '7월 3일 금 · 퇴근길', desc: '차를 산 사람의 장마 퇴근길. 기존의 비 오는 차 안 컷과 같다.' }
+  ];
+  var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
+  var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');
+  var hash = location.hash.replace('#', ''), still = /-still$/.test(hash);
+  hash = hash.replace(/-still$/, '');
+  function set(L) {
+    cur = L;
+    document.getElementById('ck').textContent = L.ck; document.getElementById('pl').textContent = L.pl;
+    document.getElementById('desc').textContent = L.desc; cv.setAttribute('aria-label', L.desc);
+    Array.prototype.forEach.call(pick.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === L.id)); });
+    paint(performance.now());
+  }
+  function paint(ms) { img.data.set(S.render(PXScenes[cur.scene].draw(S, (still ? 3000 : ms) / 1000))); ctx.putImageData(img, 0, 0); }
+  LIST.forEach(function (L) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.textContent = L.name; b.dataset.id = L.id;
+    b.addEventListener('click', function () { set(L); });
+    pick.appendChild(b);
+  });
+  set(LIST.filter(function (L) { return L.id === hash; })[0] || LIST[0]);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var step = slow ? 1000 : 83, last = -1e9;   // 1초에 12장
+  function loop(ms) { if (ms - last >= step) { last = ms; paint(ms); } requestAnimationFrame(loop); }
+  if (!still) requestAnimationFrame(loop);
+})();
+</script>

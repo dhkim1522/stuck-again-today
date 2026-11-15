@@ -260,6 +260,17 @@ const FEE: EventArt = {
   alt: '저녁 골목의 분식집 유리문. 안쪽에서 머릿수건을 쓴 사장님이 손글씨 쪽지의 테이프를 누르고 있다. "다른 앱으로 주문해 주세요! 수수료가 또 올랐어요 ㅠㅠ 전화 주문은 2천 원 할인 - 사장 올림". 양옆 가게 유리에도 같은 쪽지가 붙어 있다.',
 };
 
+// 리튬 광산 인수설: 현지 신문의 소금 호수 단체 사진 (2026-11-16). 소문(답사?)과 해명(워크숍이었다)에 같은 사진을 쓴다. 회사 이름 자리는 흐린 띠
+const LITHIUM: EventArt = {
+  scene: 'saltLakePhoto',
+  alt: '현지 신문에 실린 사진. 눈부신 하얀 소금밭과 새파란 하늘, 먼 갈색 산맥과 옥빛 염수 웅덩이 앞에 같은 남색 바람막이를 입은 일곱 사람이 단체 사진을 찍는다. 손가락 V, 셀카봉, 아이스박스, 점프하는 사람. 광산 답사인지 직원 워크숍인지 사진만으로는 모른다. 신문 제목 자리는 흐린 띠.',
+};
+// 특허 소송: 밤의 연구실, 두꺼운 소장과 똑같은 칩 둘 (2026-11-16). 보낸 법원·회사 이름 자리는 흐린 띠
+const PATENT: EventArt = {
+  scene: 'patentPapers',
+  alt: '밤의 연구실 책상. 오른쪽에서 들어온 손이 방금 뜯은 국제 우편 봉투에서 꺼낸 두꺼운 소장을 받쳐 들었다. 겉장에 큰 글씨 "소장"과 빨간 법원 인장, 옆면에 색색의 색인 탭. 왼쪽 책상에는 돋보기 아래 똑같이 생긴 칩 둘이 나란히 놓였고 포스트잇 "우리 것" "경쟁사 것". 스탠드 불빛 하나, 창밖은 파란 밤.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -286,8 +297,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 시세판: 숫자가 움직인 사건
   // 전용 그림 (2026-11-15): 폭락(조용한 전철), 정보 유출(스팸 문자), 배터리 화재(지하 주차장)
   'global-crash': CRASH, 'data-leak': DATA_LEAK, 'battery-fire': BATTERY,
-  'patent-suit': BOARD,
-  'gas-price-up': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
+  // 전용 그림 (2026-11-16): 특허 소송(소장과 똑같은 칩 둘), 리튬 광산 인수설(소금 호수 단체 사진)
+  'patent-suit': PATENT, 'lithium-stake': LITHIUM,
+  'gas-price-up': BOARD, 'vc-ipo': BOARD,
   // 전용 그림 (2026-11-15): 상장폐지, 가상화폐
   delisting: DELIST, 'crypto-rally': CRYPTO,
   // 금리·환율: 중앙은행

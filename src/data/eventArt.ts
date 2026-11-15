@@ -201,6 +201,34 @@ const EMBEZZLE: EventArt = {
   },
 };
 
+// 상장폐지 위기: 셔터 앞의 밤(발표) → 같은 자리의 아침(기사회생). 그림 속 회사 이름 자리는 비워 두었다(2026-11-15)
+const DELIST: EventArt = {
+  scene: 'shutterNotice',
+  alt: '밤, 셔터가 내려진 회사 정문. 셔터에 붙은 "거래 정지 안내 / 감사의견: 거절" 공고문에 가로등 빛이 떨어지고, 간판은 불이 꺼져 글자가 안 읽힌다. 주인공이 뒷모습으로 서서 어깨를 떨군 채 폰을 본다.',
+  stages: {
+    revive: { scene: 'shutterOpen', alt: '같은 정문의 아침. 셔터가 반쯤 올라가 로비 불빛이 새어 나오고 공고문은 반쯤 뜯겨 "거래 재개" 쪽지가 붙었다. 살아남은 주주 둘이 어깨를 감싸고 주인공은 그 옆에 서 있다.' },
+    fine: { scene: 'shutterOpen', alt: '아침, 셔터가 올라간 회사 정문. 뜯긴 공고문 자리에 "거래 재개" 쪽지. 앞에 선 사람들이 서로 어깨를 감싼다.' },
+  },
+};
+// 비트코인 1억 5천: 친구의 새 차(발표) → 급매 종이(급락)
+const CRYPTO: EventArt = {
+  scene: 'coinCar',
+  alt: '맑은 낮, 길가에 번쩍이는 노란 새 차. 선글라스를 낀 친구가 차 키를 치켜들고 폰을 내민다(₿ 1억 5천). 주인공은 옆에서 어깨가 처진 채 파란 제 폰을 내려다본다.',
+  stages: {
+    crash: { scene: 'coinSale', alt: '비 오는 밤, 같은 자리의 같은 노란 차. 유리에 "급매" 종이가 붙었고 차 안은 어둡다. 주인공이 전화를 걸지만 신호음만 간다. 왼쪽 위 알림에 ₿ -20%.' },
+  },
+};
+// 코인 지갑 해킹: 새벽 3시의 모니터 셋
+const HACK: EventArt = {
+  scene: 'hackerDawn',
+  alt: '새벽, 불 꺼진 방. 모니터 셋 앞에 후드를 뒤집어쓴 뒷모습. 가운데 화면의 전송 막대가 3초 만에 차오르고 오른쪽 지갑의 ₿가 0이 된다. 책상 시계는 03:03.',
+};
+// 데이터센터 먹통: 연기 나는 서버실 복도
+const OUTAGE: EventArt = {
+  scene: 'serverSmoke',
+  alt: '데이터센터 복도. 양쪽으로 서버 랙이 멀어지고 불빛은 거의 꺼졌다. 복도 끝에서 연기가 천장을 타고 번지고 빨간 경고등이 돈다. 노트북을 안은 기술자가 입을 벌린 채 서 있다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -224,8 +252,10 @@ export const EVENT_ART: Record<string, EventArt> = {
   'rights-offering': RIGHTS, 'ma-target': MA, 'celeb-buy': CELEB, 'youtuber-pick': YOUTUBER, 'ceo-gaffe': GAFFE, embezzle: EMBEZZLE,
   // 시세판: 숫자가 움직인 사건
   'global-crash': BOARD, 'trading-frenzy': BOARD,
-  delisting: BOARD, 'patent-suit': BOARD,
-  'gas-price-up': BOARD, 'crypto-rally': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
+  'patent-suit': BOARD,
+  'gas-price-up': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
+  // 전용 그림 (2026-11-15): 상장폐지, 가상화폐
+  delisting: DELIST, 'crypto-rally': CRYPTO,
   // 금리·환율: 중앙은행
   'rate-cut': BANK, 'rate-hike': BANK, 'fx-surge': BANK,
   // 실적·배당: 회사가 내놓은 숫자 (방향이 하나인 사건은 도장이 번갈아 찍히는 대표 책상)
@@ -241,7 +271,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
   'retail-hit': QUEUE,
   // 사과 기자회견: 회사가 사고를 친 사건
-  outage: PRESS, 'fee-hike': PRESS, 'crypto-hack': PRESS, 'contract-renewal': PRESS,
+  'fee-hike': PRESS, 'contract-renewal': PRESS,
+  // 전용 그림 (2026-11-15): 먹통, 해킹
+  outage: OUTAGE, 'crypto-hack': HACK,
   'audition-rigging': PRESS, 'battery-fire': PRESS, 'mis-selling': PRESS, 'data-leak': PRESS, contamination: PRESS, 'health-food-fine': PRESS,
   // 정부 발표: 규제·대책·방역
   'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,

@@ -309,7 +309,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 @media (prefers-reduced-motion: reduce) { .back .sum, .back .card { animation: none; } }
 .view.back.still * { animation: none !important; }
 
-/* 앱 이름 "투스증권" (CONTENT_RULES.md 6장) */
+/* 앱 이름 "개미증권" (CONTENT_RULES.md 6장) */
 .app-name { color: var(--sun); }
 .alert .app-name { color: #6b5d92; }
 .alert .ttl-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

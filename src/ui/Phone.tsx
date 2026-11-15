@@ -47,7 +47,7 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
       {open && (
         <span className="brand t9" aria-label="증권 앱 이름">
           <i />
-          투스증권
+          개미증권
         </span>
       )}
       <button type="button" className="grip" aria-label={open ? '폰 닫기' : '폰 열기'} onClick={() => setOpen(!open)}>

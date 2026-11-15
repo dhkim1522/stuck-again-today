@@ -10,7 +10,7 @@
 
 export const NOTICES = {
   title: '오늘도 물렸다',
-  prefix: '[투스증권] ',
+  prefix: '[개미증권] ',
   /** 보유 종목의 소문·공식 발표 */
   news: '보유한 {stock} {tag}: {title}',
   /** 보유 종목이 ±10% 넘게 움직였을 때 */

@@ -19,7 +19,7 @@ export const START_NOTE = '첫날 아침. 통장에는 500만 원이 있고, 월
 
 export const GUIDE: GuideLine[] = [
   // ── 처음 30초 ──
-  { id: 'first-morning', order: 1, when: '처음 시작한 날, 아침 알람이 멎은 뒤', text: '폰을 누르면 투스증권이 열려요. 장은 08:00에 열려요.' },
+  { id: 'first-morning', order: 1, when: '처음 시작한 날, 아침 알람이 멎은 뒤', text: '폰을 누르면 개미증권이 열려요. 장은 08:00에 열려요.' },
   { id: 'first-phone', order: 2, when: '폰을 처음 열었을 때', text: '종목을 눌러 매수해 보세요. 마음에 드는 건 관심에 담아 둘 수 있어요.' },
   { id: 'first-rumor', order: 3, when: '소문 딱지가 붙은 소식이 처음 떴을 때', text: '소문은 틀릴 때가 많아요. 믿을지는 내 몫이에요.' },
 

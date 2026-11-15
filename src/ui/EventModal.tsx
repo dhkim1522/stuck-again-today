@@ -142,7 +142,7 @@ export function TopAlert({ item }: { item: TopAlertItem }) {
     <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} onClick={item.open}>
       <span className={`tag px6 t9${item.life ? ' life' : ''}`}>{item.tag}</span>
       <span className="tt col">
-        <span className="t9 app-name">투스증권</span>
+        <span className="t9 app-name">개미증권</span>
         <span className="t9 ttl-line">{item.title}</span>
       </span>
       <span className="t9">보기</span>

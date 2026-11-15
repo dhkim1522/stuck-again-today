@@ -49,11 +49,14 @@
 .modal.set-confirm { top: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
 .set-confirm .txt { line-height: 28px; word-break: keep-all; }
 .set-confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
-.event-layer.set-layer .scrim { animation: fade 400ms steps(4) both; }
-.event-layer.set-layer .modal { animation: rise 400ms steps(5) both; }
+.event-layer.set-layer .scrim { animation: fade 320ms var(--ease-out) both; }
+.event-layer.set-layer .modal { animation: rise 320ms var(--ease-out) both; }
 
-/* 움직임: 위에서 아래로 네 단계에 걸쳐 펼쳐진다(수첩은 통째로 내려앉음). 탭 바꾸기는 바로 */
-.set-shade.in { animation: fade 240ms steps(4) both; }
-.set-win.in { animation: unroll 240ms steps(4) both; }
+/* 움직임: 폰 시트처럼 0.28초에 걸쳐 부드럽게 위에서 아래로 펼쳐지고 닫으면 거꾸로 말려 올라간다(수첩은 통째로 내려앉음). 탭 바꾸기는 바로 */
+.set-shade.in { animation: fade var(--sheet-move) both; }
+.set-win.in { animation: unroll var(--sheet-move) both; }
+.set-shade.out { animation: unfade var(--sheet-move) both; pointer-events: none; }
+.set-win.out { animation: rollup var(--sheet-move) both; pointer-events: none; }
 @keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes rollup { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
 .reduce-motion .set-shade, .reduce-motion .set-win, .reduce-motion .set-win * { animation: none !important; }

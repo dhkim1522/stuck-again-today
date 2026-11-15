@@ -13,6 +13,7 @@ import { monthBudget } from './budget.ts';
 import { DexView } from './DexView.tsx';
 import { dateLabel, plainPct, signedWon, won } from './format.ts';
 import { world, type Game } from './game.ts';
+import { useLeave } from './motion.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import './notebook.css';
 
@@ -157,10 +158,13 @@ export function Notebook({
   const days = game.account.days.length;
   useEffect(() => seeNoteTab(game, tab), [game, tab, days]);
   const fresh = hasNewDiary(game);
+  // 닫을 때도 폰 시트처럼 부드럽게 올라가 사라진 뒤 닫힌다
+  const [leaving, close] = useLeave(onClose);
+  const move = leaving ? ' out' : enter ? ' in' : '';
   return (
     <>
-      <div className={`nb-shade${enter ? ' in' : ''}`} onClick={onClose} />
-      <div className={`nb${enter ? ' in' : ''}`} role="dialog" aria-modal="true" aria-label="수첩">
+      <div className={`nb-shade${move}`} onClick={close} />
+      <div className={`nb${move}`} role="dialog" aria-modal="true" aria-label="수첩">
         <div className="nb-tabs" role="tablist" aria-label="수첩 칸">
           {NOTE_TABS.map((k) => (
             <button
@@ -180,7 +184,7 @@ export function Notebook({
               {k === 'diary' && tab !== 'diary' && fresh && <i className="new" aria-label="새 일기" />}
             </button>
           ))}
-          <button type="button" className="nb-close" aria-label="수첩 닫기" onClick={onClose}>
+          <button type="button" className="nb-close" aria-label="수첩 닫기" onClick={close}>
             <span className="px-tab">
               <Icon name="x" />
             </span>

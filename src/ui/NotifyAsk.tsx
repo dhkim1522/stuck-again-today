@@ -3,10 +3,12 @@
 import { NOTICES } from '../data/notices.ts';
 import { askNotify, declineNotify } from './notify.ts';
 import { devFlags, type Game } from './game.ts';
+import { useLeave } from './motion.ts';
 
 export function NotifyAsk({ game, onClose }: { game: Game; onClose: () => void }) {
+  const [leaving, close] = useLeave(onClose);
   return (
-    <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
+    <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className="modal card-modal fork-modal px10" role="dialog" aria-label={NOTICES.ask.title}>
         <div className="top">
@@ -19,7 +21,7 @@ export function NotifyAsk({ game, onClose }: { game: Game; onClose: () => void }
             type="button"
             className="btn main px6 t11b"
             onClick={() => {
-              void askNotify(game).finally(onClose);
+              void askNotify(game).finally(() => close());
             }}
           >
             {NOTICES.ask.yes}
@@ -29,7 +31,7 @@ export function NotifyAsk({ game, onClose }: { game: Game; onClose: () => void }
             className="btn px6 t11"
             onClick={() => {
               declineNotify(game);
-              onClose();
+              close();
             }}
           >
             {NOTICES.ask.no}

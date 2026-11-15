@@ -9,6 +9,7 @@ import { chooseFork, type ForkShown } from '../engine/player.ts';
 import { won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { drawLifeIcon } from './pixel.ts';
+import { useLeave } from './motion.ts';
 
 /** 작은 그림: 창이 두 개인 집 (집이 바뀌는 갈림길) */
 function House() {
@@ -62,8 +63,9 @@ export function ForkCard({ game, t, fork, onClose, onYes }: { game: Game; t: Gam
     if (v === 'yes') onYes();
   };
   const y = m.yes;
+  const [leaving, close] = useLeave(onClose, fork);
   return (
-    <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
+    <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className="modal card-modal fork-modal px10" role="dialog" aria-label={`갈림길: ${m.title}`}>
         <div className="top">
@@ -98,7 +100,7 @@ export function ForkCard({ game, t, fork, onClose, onYes }: { game: Game; t: Gam
         )}
         <div className="btns">
           {picked ? (
-            <button type="button" className="btn main px6 t11b" onClick={onClose}>
+            <button type="button" className="btn main px6 t11b" onClick={() => close()}>
               확인
             </button>
           ) : (

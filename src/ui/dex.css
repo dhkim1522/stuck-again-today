@@ -38,5 +38,5 @@
 .dex-ends .end .tt { flex: 1; min-width: 0; word-break: keep-all; }
 .dex-ends .dim-t { color: var(--dim); word-break: keep-all; }
 .dex-modal .btn { flex: none; }
-.event-layer.dex-layer .scrim { animation: fade 400ms steps(4) both; }
-.event-layer.dex-layer .modal { animation: rise 400ms steps(5) both; }
+.event-layer.dex-layer .scrim { animation: fade 320ms var(--ease-out) both; }
+.event-layer.dex-layer .modal { animation: rise 320ms var(--ease-out) both; }

@@ -10,6 +10,7 @@ import { won } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
+import { useLeave } from './motion.ts';
 
 function Money({ label, cash }: { label: string; cash: number }) {
   return (
@@ -38,9 +39,10 @@ export function LifeCardModal({ game, t, shown, onClose }: { game: Game; t: Game
   };
   const ch = picked != null ? card.choices?.[picked] : undefined;
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
+  const [leaving, close] = useLeave(onClose, shown);
 
   return (
-    <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
+    <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className="modal card-modal px10" role="dialog" aria-label={`생활: ${title}`}>
         <div className="top">
@@ -72,7 +74,7 @@ export function LifeCardModal({ game, t, shown, onClose }: { game: Game; t: Game
               </button>
             ))
           ) : (
-            <button type="button" className="btn main px6 t11b" onClick={onClose}>
+            <button type="button" className="btn main px6 t11b" onClick={() => close()}>
               확인
             </button>
           )}

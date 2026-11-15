@@ -13,6 +13,7 @@ import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { fontsReady, WCScenes } from './watercolor.ts';
 import './dex.css';
+import { useLeave } from './motion.ts';
 
 const LAYERS: EventLayer[] = ['macro', 'industry', 'company'];
 const LAYER: Record<EventLayer, string> = { macro: '시장 전체', industry: '업종', company: '개별 기업' };
@@ -214,9 +215,10 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus({ preventScroll: true }), []);
   const all = d.endings.length >= ends.length;
+  const [leaving, leave] = useLeave(onClose, id);
   return (
-    <div className={`event-layer dex-layer${devFlags.includes('still') ? ' still' : ''}`}>
-      <div className="scrim" onClick={onClose} />
+    <div className={`event-layer dex-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
+      <div className="scrim" onClick={() => leave()} />
       <div className="modal dex-modal px10" role="dialog" aria-label={`사건 도감: ${name}`}>
         {art && <WcCut scene={art.scene} alt={art.alt} />}
         <div className="body">
@@ -268,7 +270,7 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
               );
             })}
           </div>
-          <button type="button" className="btn px6 t11" ref={close} onClick={onClose}>
+          <button type="button" className="btn px6 t11" ref={close} onClick={() => leave()}>
             닫기
           </button>
         </div>

@@ -13,6 +13,7 @@ import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { recentNews } from './news.ts';
 import { heroSprite } from './pixel.ts';
+import { useLeave } from './motion.ts';
 
 /** 주인공 얼굴 (물린 날은 고개를 떨구고 눈물 한 방울) */
 function Face({ bad }: { bad: boolean }) {
@@ -70,8 +71,10 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
 
+  const [leaving, close] = useLeave(onClose, rec);
+
   return (
-    <div className={`event-layer settle${devFlags.includes('still') ? ' still' : ''}`}>
+    <div className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className="modal settle-modal px6" role="dialog" aria-label="오늘의 결산">
         <div className="top">
@@ -136,7 +139,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
             </div>
           </>
         )}
-        <button type="button" className="ok px6 t11b" onClick={onClose}>
+        <button type="button" className="ok px6 t11b" onClick={() => close()}>
           닫기
         </button>
       </div>

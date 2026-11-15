@@ -4,7 +4,7 @@ import { SONGS, STINGERS, midi, type SongId } from '../data/music.ts';
 import { barSec, barTones, chord, loopBars, parseMelody, songAt, stinger } from './score.ts';
 
 const IDS = Object.keys(SONGS) as SongId[];
-const at = (id: SongId) => ({ morning: 7 * 60 + 30, office: 15 * 60, evening: 18 * 60 + 20, home: 20 * 60 })[id];
+const at = (id: SongId) => ({ lobby: 7 * 60, morning: 7 * 60 + 30, office: 15 * 60, evening: 18 * 60 + 20, home: 20 * 60 })[id];
 
 describe('배경음 악보', () => {
   it('시간대마다 곡: 아침 07~08, 회사 08~18, 퇴근길 18~19, 밤의 집 19~02', () => {

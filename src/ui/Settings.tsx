@@ -11,6 +11,7 @@ import { dreamReset } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { TEST_TOOLS, devFlags, save, setSpeed, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
+import { useLeave } from './motion.ts';
 import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
@@ -135,16 +136,20 @@ export function Settings({
     onChange();
   };
 
+  // 닫을 때도 폰 시트처럼 부드럽게 말려 올라간 뒤 닫힌다
+  const [leaving, close] = useLeave(onClose);
+  const move = leaving ? ' out' : enter ? ' in' : '';
+
   return (
     <>
-      <div className={`set-shade${enter ? ' in' : ''}`} onClick={onClose} />
-      <div className={`set-win${enter ? ' in' : ''}`} role="dialog" aria-modal="true" aria-label="설정">
+      <div className={`set-shade${move}`} onClick={close} />
+      <div className={`set-win${move}`} role="dialog" aria-modal="true" aria-label="설정">
         <canvas className="set-frame" ref={frame} width={183} height={308} aria-hidden="true" />
         <div className="wtitle">
           <Icon name="gear" />
           <span className="t11b">설정</span>
         </div>
-        <button type="button" className="wclose px6" aria-label="설정 닫기" onClick={onClose}>
+        <button type="button" className="wclose px6" aria-label="설정 닫기" onClick={close}>
           <Icon name="x" />
         </button>
         <div className={`stabs${SET_TABS.length === 3 ? ' three' : ''}`} role="tablist" aria-label="설정 탭">
@@ -264,16 +269,17 @@ function RecordPane({ game, t }: { game: Game; t: GameTime }) {
 function DreamConfirm({ onNo, onYes }: { onNo: () => void; onYes: () => void }) {
   const no = useRef<HTMLButtonElement>(null);
   useEffect(() => no.current?.focus({ preventScroll: true }), []);
+  const [leaving, close] = useLeave(onNo);
   return (
-    <div className={`event-layer set-layer${devFlags.includes('still') ? ' still' : ''}`}>
-      <div className="scrim" onClick={onNo} />
+    <div className={`event-layer set-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
+      <div className="scrim" onClick={() => close()} />
       <div className="modal set-confirm px10" role="dialog" aria-modal="true" aria-labelledby="dream-ttl">
         <span className="t14 title" id="dream-ttl">
           전부 꿈이었다면
         </span>
         <span className="t9 sub txt">내 주식과 현금이 처음 {MONEY.startCash / 10_000}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.</span>
         <div className="btns">
-          <button type="button" className="btn px6 t11" ref={no} onClick={onNo}>
+          <button type="button" className="btn px6 t11" ref={no} onClick={() => close()}>
             그만두기
           </button>
           <button type="button" className="btn main px6 t11b" onClick={onYes}>

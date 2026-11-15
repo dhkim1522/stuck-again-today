@@ -11,7 +11,7 @@ import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { moveText, newsMove, newsSector, newsWhen, type NewsEntry } from './news.ts';
 import { fontsReady, WCScenes } from './watercolor.ts';
-import { reducedMotion } from './motion.ts';
+import { reducedMotion, useLeave } from './motion.ts';
 
 export type Entrance = 'rumor' | 'official' | 'quiet';
 
@@ -80,9 +80,11 @@ export function EventModal({
   const move = newsMove(entry, t);
   const held = item.stock ? game.account.holdings[item.stock]?.qty : undefined;
   const official = item.tag === '공식 발표';
+  // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다
+  const [leaving, close] = useLeave(onClose, entry);
   return (
-    <div className={`event-layer ${entrance}${devFlags.includes('still') ? ' still' : ''}`}>
-      <div className="scrim" onClick={onClose} />
+    <div className={`event-layer ${entrance}${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
+      <div className="scrim" onClick={() => close()} />
       <div className={`modal px10${art ? '' : ' no-art'}`} role="dialog" aria-label={`${item.tag}: ${item.title}`}>
         {art && <WcCut scene={art.scene} alt={art.alt} />}
         <div className="body">
@@ -112,7 +114,7 @@ export function EventModal({
             </div>
           )}
           <div className="btns">
-            <button type="button" className="btn px6 t11" onClick={onClose}>
+            <button type="button" className="btn px6 t11" onClick={() => close()}>
               닫기
             </button>
             {item.stock && (

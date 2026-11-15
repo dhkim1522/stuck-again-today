@@ -46,13 +46,13 @@ const frameMs = () => (reducedMotion() ? 1000 : 83);
 export function App() {
   const [game, setGame] = useState<Game | null>(() => load());
   const [firstMorning, setFirstMorning] = useState(false);
-  // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다
+  // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다.
+  // 손가락 누름은 pointerdown 때는 아직 "누름"으로 쳐 주지 않아(크롬은 손을 뗄 때 쳐 준다) 떼는 때와 click에서도 연다
   useEffect(() => {
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    const evs = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+    for (const e of evs) window.addEventListener(e, unlock, true);
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      for (const e of evs) window.removeEventListener(e, unlock, true);
     };
   }, []);
   return (
@@ -139,6 +139,8 @@ function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: st
 
 function StartView({ onStart }: { onStart: (name: string) => void }) {
   const [name, setName] = useState('');
+  // 배경음: 처음 시작 화면 전용 곡(첫 누름부터. 이름 칸을 누르는 것도 첫 누름)
+  setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim()) onStart(name.trim());

@@ -177,6 +177,7 @@ for (const [id, def] of Object.entries(SOUNDS)) results.push(await measure(id, d
 // 배경음: 곡마다 한 바퀴(멜로디를 늘 넣은 판), 비·눈·차 판, 그리고 한 소절 넷
 const music = [];
 const base = { day: 3, minute: 15 * 60, melody: 'on' };
+music.push(await measureSong('lobby', '곡 lobby', { ...base, minute: 7 * 60 }));
 music.push(await measureSong('morning', '곡 morning', { ...base, minute: 7 * 60 + 30 }));
 music.push(await measureSong('morning', '곡 morning 차', { ...base, minute: 7 * 60 + 30, car: true }));
 music.push(await measureSong('office', '곡 office', base));

@@ -18,6 +18,9 @@
   --sun-deep: #d39858;
   --hud: rgba(13, 11, 26, 0.8);
   --grip: #393268;
+  /* 폰 시트·수첩·설정이 열고 닫히는 움직임 (단계로 끊지 않고 부드럽게, 자바스크립트의 SHEET_MS와 같은 길이) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sheet-move: 0.28s var(--ease-out);
   color-scheme: dark;
 }
 [hidden] { display: none !important; }
@@ -46,7 +49,8 @@ body {
 .px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
 .px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
 
-button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; transition: background-color 120ms var(--ease-out), color 120ms var(--ease-out), box-shadow 70ms var(--ease-out), padding 70ms var(--ease-out); }
+.reduce-motion button { transition: none; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
 /* 주 버튼 */
@@ -72,7 +76,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .sleep:active { box-shadow: none; padding-bottom: 0; }
 
 /* 폰 시트 (닫힌 모습: 내 투자 한 줄만 보인다) */
-.sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
+.sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform var(--sheet-move); will-change: transform; }
 /* 폰을 열고 닫는 움직임은 부드럽게 (사용자: 끊는 판은 프레임이 낮아 보인다, 2026-11-14). 다른 움직임은 UI_RULES대로 끊는다 */
 .sheet.open { transform: translateY(0); }
 .shade { position: absolute; inset: 0; }
@@ -213,18 +217,19 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .btn:active { box-shadow: none; padding-bottom: 0; }
 
 /* 모든 움직임은 도트 애니메이션처럼 몇 단계로 끊는다 */
-.event-layer.rumor .scrim, .event-layer.quiet .scrim { animation: fade 500ms steps(5) both; }
-.event-layer.rumor .modal, .event-layer.quiet .modal { animation: rise 500ms steps(6) both; }
-.event-layer.rumor .wc { animation: soak 1900ms steps(14) 200ms both; }
-.event-layer.rumor .veil { animation: veil 1900ms steps(14) 200ms both; }
-.event-layer.rumor .tag { animation: blink 900ms steps(1) 500ms both; }
-.event-layer.rumor .title { animation: fade 400ms steps(4) 600ms both; }
-.event-layer.rumor .txt, .event-layer.rumor .rel, .event-layer.rumor .btns { animation: fade 400ms steps(4) 1000ms both; }
-.event-layer.official .flash { animation: flash 280ms steps(4) both; }
-.event-layer.official .modal { animation: slam 200ms steps(3) both, shake 420ms steps(1) 200ms both; }
-#stage:has(.event-layer.official) #scene { animation: shakebg 420ms steps(1) 200ms both; }
-.event-layer.official .tag { animation: stamp 240ms steps(3) 160ms both; }
+.event-layer.rumor .scrim, .event-layer.quiet .scrim { animation: fade 500ms var(--ease-out) both; }
+.event-layer.rumor .modal, .event-layer.quiet .modal { animation: rise 500ms var(--ease-out) both; }
+.event-layer.rumor .wc { animation: soak 1900ms ease-out 200ms both; }
+.event-layer.rumor .veil { animation: veil 1900ms ease-out 200ms both; }
+.event-layer.rumor .tag { animation: blink 900ms ease-in-out 500ms both; }
+.event-layer.rumor .title { animation: fade 400ms var(--ease-out) 600ms both; }
+.event-layer.rumor .txt, .event-layer.rumor .rel, .event-layer.rumor .btns { animation: fade 400ms var(--ease-out) 1000ms both; }
+.event-layer.official .flash { animation: flash 280ms ease-out both; }
+.event-layer.official .modal { animation: slam 200ms var(--ease-out) both, shake 420ms linear 200ms both; }
+#stage:has(.event-layer.official) #scene { animation: shakebg 420ms linear 200ms both; }
+.event-layer.official .tag { animation: stamp 240ms var(--ease-out) 160ms both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes unfade { from { opacity: 1; } to { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes soak { from { filter: blur(9px) saturate(0.35); } 60% { filter: blur(3px) saturate(0.8); } to { filter: blur(0) saturate(1); } }
 @keyframes veil { from { opacity: 0.8; } 60% { opacity: 0.25; } to { opacity: 0; } }
@@ -234,10 +239,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 @keyframes shake { 0% { transform: translate(-8px, 4px); } 14% { transform: translate(7px, -4px); } 28% { transform: translate(-6px, 2px); } 42% { transform: translate(4px, -2px); } 57% { transform: translate(-2px, 2px); } 71% { transform: translate(2px, 0); } 85%, 100% { transform: none; } }
 @keyframes shakebg { 0% { transform: scale(1.04) translate(6px, -4px); } 14% { transform: scale(1.04) translate(-6px, 4px); } 28% { transform: scale(1.04) translate(4px, -2px); } 42% { transform: scale(1.04) translate(-4px, 2px); } 57% { transform: scale(1.04) translate(2px, -2px); } 71% { transform: scale(1.02); } 85%, 100% { transform: none; } }
 @keyframes stamp { from { transform: scale(1.8); opacity: 0; } 34% { opacity: 1; } to { transform: none; opacity: 1; } }
+/* 닫을 때: 덮개는 옅어지고 모달은 올라온 길로 살짝 내려가며 사라진다(motion.ts useLeave). 다른 등장 움직임보다 앞서게 #stage로 */
+#stage .event-layer.out { pointer-events: none; }
+#stage .event-layer.out .scrim { animation: unfade var(--sheet-move) both; }
+#stage .event-layer.out .modal { animation: sink var(--sheet-move) both; }
+@keyframes sink { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(28px); } }
 .reduce-motion .event-layer *, .reduce-motion #stage #scene { animation: none !important; }
 
 /* 폰이 열려 있을 때 뜨는 알림 한 줄 */
-.alert { position: absolute; left: 16px; right: 16px; top: 16px; height: 64px; background: var(--ink); color: #151228; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 250ms steps(5) both; }
+.alert { position: absolute; left: 16px; right: 16px; top: 16px; height: 64px; background: var(--ink); color: #151228; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 280ms var(--ease-out) both; }
 .alert .tag { background: #151228; color: var(--sun); }
 .alert .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @keyframes drop { from { transform: translateY(-90px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -269,13 +279,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .card-modal .txt { margin: 0; line-height: 28px; word-break: keep-all; }
 .money { background: var(--card); padding: 10px 14px 12px; display: flex; justify-content: space-between; align-items: baseline; }
 .money .in { color: var(--sun); }
-.swap { animation: fade 300ms steps(3) both; }
-.event-layer.life .scrim { animation: fade 400ms steps(4) both; }
-.event-layer.life .modal { animation: rise 400ms steps(5) both; }
+.swap { animation: fade 300ms var(--ease-out) both; }
+.event-layer.life .scrim { animation: fade 320ms var(--ease-out) both; }
+.event-layer.life .modal { animation: rise 320ms var(--ease-out) both; }
 
 /* ───────── 20시 결산 (시안 daily.src.html) ───────── */
-.event-layer.settle .scrim { background: rgba(13, 11, 26, 0.7); animation: fade 400ms steps(4) both; }
-.event-layer.settle .modal { animation: rise 400ms steps(5) both; }
+.event-layer.settle .scrim { background: rgba(13, 11, 26, 0.7); animation: fade 320ms var(--ease-out) both; }
+.event-layer.settle .modal { animation: rise 320ms var(--ease-out) both; }
 .modal.settle-modal { top: 64px; padding: 18px; gap: 12px; }
 .settle-modal .top { display: flex; align-items: center; gap: 10px; }
 .settle-modal .tag.off { background: var(--line); color: var(--ink); }
@@ -308,7 +318,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .back .r .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .back .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
 .back .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
-.back .sum, .back .card { animation: rise 400ms steps(5) both; }
+.back .sum, .back .card { animation: rise 320ms var(--ease-out) both; }
 .reduce-motion .back .sum, .reduce-motion .back .card { animation: none; }
 .view.back.still * { animation: none !important; }
 
@@ -333,14 +343,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .bar .ic { flex: none; }
 
 /* 처음 안내 한 줄 (시안 flow.src.html #guide): 폰 시트 윗가장자리 바로 위, 폰이 열려 있으면 아래 탭 바로 위 */
-.guide { position: absolute; left: 16px; right: 16px; bottom: 128px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(16px); opacity: 0; transition: transform 0.24s steps(4), opacity 0.24s steps(4); }
+.guide { position: absolute; left: 16px; right: 16px; bottom: 128px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(16px); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
 .guide.over-tabs { bottom: 88px; }
 .guide.over-sleep { bottom: 192px; } /* 잠자기 버튼 위로 */
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; background: #96d6d8; color: #151228; padding: 1px 8px 3px; }
 .guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; }
 .guide .gbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #58a8bd; transform-origin: left; }
-.guide.on .gbar { animation: gdrain 7s steps(28) forwards; }
+.guide.on .gbar { animation: gdrain 7s linear forwards; }
 @keyframes gdrain { to { transform: scaleX(0); } }
 .reduce-motion .guide { transition: none; }
 .reduce-motion .guide.on .gbar { animation: none; }
@@ -355,6 +365,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .fork-money { flex-direction: column; gap: 6px; align-items: stretch; }
 .fork-money > div { display: flex; justify-content: space-between; align-items: baseline; }
 /* 장면이 바뀌는 순간: 0.9초 동안 여덟 단계로 어두워졌다 밝아진다 */
-.blink-dark { position: absolute; inset: 0; background: #0d0b1a; opacity: 0; pointer-events: none; z-index: 6; animation: blinkdark 900ms steps(8) both; }
+.blink-dark { position: absolute; inset: 0; background: #0d0b1a; opacity: 0; pointer-events: none; z-index: 6; animation: blinkdark 900ms ease-in-out both; }
 @keyframes blinkdark { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
 .reduce-motion .blink-dark { animation: none; }

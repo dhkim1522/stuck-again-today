@@ -9,7 +9,7 @@
 
 import { MUSIC_VOLUME, SONGS, type SongId, type StingerId } from '../data/music.ts';
 import { barSec, barTones, loopBars, stinger, type ScoreCtx } from './score.ts';
-import { audio, schedule } from './sound.ts';
+import { audio, onAudioReady, schedule } from './sound.ts';
 
 const KEY = 'stuck-again-today:bgm';
 const PLAYED_KEY = 'stuck-again-today:stinger';
@@ -62,6 +62,7 @@ export function setMusic(s: MusicScene): void {
   if (!timer && typeof window !== 'undefined') {
     timer = setInterval(step, 500);
     document.addEventListener('visibilitychange', step);
+    onAudioReady(step);
   }
 }
 

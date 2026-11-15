@@ -42,14 +42,35 @@ export function audio(): AudioContext | null {
   return ctx && ctx.state === 'running' ? ctx : null;
 }
 
-/** 화면을 처음 누를 때 부른다 */
+const ready = new Set<() => void>();
+
+/** 소리가 막 나기 시작했을 때(첫 누름으로 컨텍스트가 깨어났을 때) 부른다. 배경음이 0.5초를 기다리지 않고 바로 걸게 */
+export function onAudioReady(f: () => void): () => void {
+  ready.add(f);
+  return () => ready.delete(f);
+}
+
+/** 화면을 누를 때마다 부른다 (이미 열려 있으면 아무것도 안 함) */
 export function unlock(): void {
+  if (ctx?.state === 'running') return;
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    ctx.onstatechange = () => {
+      if (ctx?.state === 'running') ready.forEach((f) => f());
+    };
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  // 아이폰 사파리는 누르는 그 순간에 무언가를 틀어야 열리는 일이 있어 소리 없는 한 칸을 튼다
+  try {
+    const s = ctx.createBufferSource();
+    s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+    s.connect(ctx.destination);
+    s.start();
+  } catch {
+    // 못 틀어도 resume으로 열린다
+  }
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
 
 function noiseBuffer(c: BaseAudioContext): AudioBuffer {

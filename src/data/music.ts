@@ -23,7 +23,7 @@
 
 import type { Tone, Wave } from './sounds.ts';
 
-export type SongId = 'morning' | 'office' | 'evening' | 'home';
+export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home';
 export type StingerId = 'upperDay' | 'bigLoss' | 'bigWin' | 'payday';
 export type Part = 'bass' | 'arp' | 'keys' | 'melody' | 'drums';
 type Hit = [beat: number, vol: number];
@@ -57,6 +57,23 @@ export const REST_BARS = 4;
 const eighths = (on: number, off: number): Hit[] => [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((b) => [b, b % 1 ? off : on]);
 
 export const SONGS: Record<SongId, Song> = {
+  /** 처음 시작 화면 "출근 전 골목" (이름을 묻는 화면): 잔잔하고 평화롭게. 느린 건반 아르페지오와 옅은 패드, 북은 거의 없이 */
+  lobby: {
+    name: '출근 전 골목',
+    bpm: 66,
+    form: ['A', 'A', 'B', 'A'],
+    sections: {
+      A: { chords: ['Gmaj7', 'Bm7', 'Cmaj7', 'D6'], melody: 'B4 - D5 - | F#5 - - D5 | E5 - G5 - | F#5 - - -' },
+      B: { chords: ['Em7', 'Cmaj7', 'Am7', 'D7sus4'], melody: 'G5 - F#5 E5 | E5 - D5 - | C5 - B4 A4 | A4 - - -' },
+    },
+    gain: 0.64,
+    bass: { style: 'whole', vol: 0.45 },
+    arp: { vol: 0.2 },
+    keys: { vol: 0.07, at: [0], dur: 3.4 },
+    melody: { wave: 'triangle', vol: 0.22 },
+    drums: { hat: [[2, 0.04]] },
+    crackle: [2, 4],
+  },
   /** 아침 출근길 "첫차의 졸음" (07:00~08:00, 지하철·차): 졸리지만 맑게 */
   morning: {
     name: '첫차의 졸음',

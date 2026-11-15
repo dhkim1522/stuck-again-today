@@ -69,10 +69,13 @@
 .nb-entry .dline { margin-top: 4px; word-break: keep-all; background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--rule) 26px 28px); }
 .nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--pen-sub); line-height: 28px; }
 
-/* 움직임: 수첩은 위에서 네 단계로 내려앉고, 칸을 바꾸면 종이가 세 단계로 넘어간다 */
-.nb-shade.in { animation: fade 240ms steps(4) both; }
-.nb.in { animation: nbdrop 240ms steps(4) both; }
-.nb-sec.flip { animation: nbflip 180ms steps(3) both; }
+/* 움직임: 수첩은 폰 시트처럼 0.28초에 걸쳐 부드럽게 위에서 내려앉고 닫으면 거꾸로 올라가 사라진다(단계로 끊지 않는다). 칸을 바꾸면 종이가 살짝 밀려 넘어간다 */
+.nb-shade.in { animation: fade var(--sheet-move) both; }
+.nb.in { animation: nbdrop var(--sheet-move) both; }
+.nb-shade.out { animation: unfade var(--sheet-move) both; pointer-events: none; }
+.nb.out { animation: nblift var(--sheet-move) both; pointer-events: none; }
+@keyframes nblift { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-24px); } }
+.nb-sec.flip { animation: nbflip 200ms var(--ease-out) both; }
 @keyframes nbdrop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
 @keyframes nbflip { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
 .reduce-motion .nb-shade, .reduce-motion .nb, .reduce-motion .nb * { animation: none !important; }

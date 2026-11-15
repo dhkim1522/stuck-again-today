@@ -1,0 +1,503 @@
+<title>오늘도 물렸다 결산 카드 공유 시안</title>
+<style>
+/*__FONTS__*/
+/* V3-1 결산 카드 공유: 20시 결산과 수첩 일기의 하루를 그림 한 장(1080×1350, 4:5)으로 저장하거나 카톡·인스타로 보낸다. 서버 없이 폰 안에서 캔버스로 그린다.
+   왼쪽은 폰(390×844): 결산 모달의 [카드 보내기][닫기], 카드 미리보기 모달, 수첩 일기 칸의 날마다 보내기 단추.
+   오른쪽은 실제로 보내지는 카드(1080×1350 캔버스를 절반 크기로). 카드는 "수첩에서 찢은 일기 한 장": 종이 위에 붙인 사진(그날 장면 도트 또는 그날 사건 수채화),
+   오늘 손익, 오늘의 한 줄(공책 줄 위), 날짜, 게임 이름. 친구에게 보내도 부담 없게 총자산·현금·보유 종목은 넣지 않는다.
+   아래 막대는 시안을 보는 막대(게임 화면이 아님): 좋은 날·물린 날·평범한 날·하한가, 보는 자리(결산·미리보기·일기), 다른 사진·다른 한 줄. */
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0; --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858; --hud: rgba(13, 11, 26, 0.8); --grip: #393268;
+  --paper: #f3ead6; --paper-2: #e9dec5; --rule: #ddcfb0;
+  --pen: #2a2550; --pen-sub: #6b6394; --pen-dim: #a49cbf;
+  --pen-up: #d8454c; --pen-down: #3f6fd8; --hl: #fcd58e;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 24px; overflow: auto; padding: 12px; box-sizing: border-box; flex-wrap: wrap; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--bg); transform-origin: top left; }
+#holder { flex: none; width: 390px; height: 844px; }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.up { color: var(--up); }
+.down { color: var(--down); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+.px-tab { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% 100%, 0 100%); }
+
+/* 장면 위 표시 */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.sleep { position: absolute; right: 16px; bottom: 40px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; }
+.sleep:active { box-shadow: none; padding-bottom: 0; }
+
+/* 20시 결산 모달 (daily.src.html과 같은 틀) + 맨 아래 단추 둘 */
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.7); z-index: 6; }
+.modal { position: absolute; left: 16px; right: 16px; top: 64px; background: var(--sheet); padding: 18px; display: flex; flex-direction: column; gap: 12px; z-index: 7; }
+.top { display: flex; align-items: center; gap: 10px; }
+.tag { background: var(--sun); color: #151228; padding: 2px 8px 4px; flex: none; }
+.tag.off { background: var(--line); color: var(--ink); }
+.tag.life { background: #2e6b58; color: var(--ink); }
+.pnl { display: flex; flex-direction: column; gap: 2px; }
+.big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.say { background: var(--card); padding: 12px 14px 14px; display: flex; gap: 12px; align-items: center; }
+.say canvas { width: 44px; height: 40px; flex: none; image-rendering: pixelated; }
+.say .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; }
+.box { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+.lab { margin-top: 2px; }
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.r { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.r .logo { width: 28px; height: 28px; image-rendering: pixelated; flex: none; }
+.r .nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.btns { display: flex; gap: 8px; margin-top: 4px; }
+.btns > button { flex: 1; height: 52px; padding-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ok { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.sec2 { background: var(--card); color: var(--ink); box-shadow: inset 0 -4px 0 var(--line); }
+.btns > button:active { box-shadow: none; padding-bottom: 0; }
+.btns canvas { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+
+/* 카드 미리보기 모달: 카드 그림과 [닫기][보내기] */
+.pv { top: 72px; gap: 14px; z-index: 9; }
+.pv .top { justify-content: space-between; }
+.pvc { width: 322px; height: 403px; display: block; image-rendering: auto; box-shadow: 0 4px 0 var(--line); }
+#scrim2 { z-index: 8; }
+
+/* 수첩 (notebook.src.html과 같은 틀, 일기 칸만) */
+.shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
+#nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
+#cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
+.ntabs { position: absolute; left: 0; top: 0; right: 0; height: 44px; z-index: 1; }
+.ntab { position: absolute; top: 0; width: 64px; height: 44px; display: flex; align-items: flex-end; }
+.ntab span { display: flex; width: 100%; height: 36px; align-items: flex-start; justify-content: center; padding-top: 6px; box-sizing: border-box; background: var(--tc2); color: var(--pen-sub); }
+.ntab[aria-selected="true"] span { height: 44px; padding-top: 9px; background: var(--tc); color: var(--pen); }
+.nclose { position: absolute; right: 4px; top: 0; width: 44px; height: 44px; display: flex; align-items: flex-end; }
+.nclose span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #2a2550; color: var(--paper); }
+.nclose canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+#pg { position: absolute; left: 42px; top: 64px; width: 304px; height: 530px; z-index: 3; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+#pg::-webkit-scrollbar { display: none; }
+.sec { display: flex; flex-direction: column; padding-bottom: 20px; }
+.ph { display: flex; justify-content: space-between; align-items: flex-end; height: 40px; flex: none; margin-bottom: 6px; }
+.hl { box-shadow: inset 0 -10px 0 var(--hl); padding: 0 2px; margin-left: -2px; }
+.ps { color: var(--pen-sub); }
+.pu { color: var(--pen-up); }
+.pn { color: var(--pen-down); }
+/* 일기 한 날: 얼굴 도장, 날짜, 손익, 오른쪽 끝에 보내기 단추(40×40, 그림 12×12칸을 2배) */
+.entry { padding: 4px 0 6px; }
+.entry + .entry { margin-top: 4px; }
+.entry .dh { display: flex; align-items: center; gap: 8px; height: 40px; }
+.entry .dh .face { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+.entry .dh .d { flex: 1; white-space: nowrap; }
+.entry .dh .amt { white-space: nowrap; }
+.entry .today { background: var(--pen); color: var(--paper); padding: 1px 8px 3px; }
+.share { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; margin-right: -8px; }
+.share canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.share:active { background: var(--paper-2); }
+.dline { margin-top: 0; word-break: keep-all; background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--rule) 26px 28px); }
+
+/* 오른쪽: 실제로 보내지는 카드 (1080×1350을 절반으로) */
+#side { flex: none; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+#card { width: 540px; height: 675px; display: block; image-rendering: auto; background: var(--paper); }
+#side .cap { display: flex; gap: 12px; align-items: center; color: var(--sub); }
+#side a { color: var(--sun); text-decoration: none; }
+@media (max-width: 979px) { #side { width: 100%; } #card { width: min(540px, 100%); height: auto; aspect-ratio: 4 / 5; } }
+
+/* 움직임: 부드럽게 (UI_RULES, steps 없음) */
+.in .modal { animation: rise 400ms var(--ease-out) both; }
+.in .scrim { animation: fade 400ms var(--ease-out) both; }
+#stage.nbin .shade { animation: fade 280ms var(--ease-out) both; }
+#stage.nbin #nb { animation: drop 280ms var(--ease-out) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes drop { from { opacity: 0; transform: translateY(-24px); } to { opacity: 1; transform: none; } }
+#stage.still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; } }
+
+#cmp { flex: none; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: #151228; padding: 8px 16px; }
+#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); white-space: nowrap; }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+#cmp .gap { width: 12px; }
+</style>
+
+<div id="wrap">
+  <div id="holder"><div id="stage">
+    <canvas id="scene" width="195" height="422" role="img" aria-label="겨울밤의 자취방. 창밖으로 눈 쌓인 지붕이 보이고, 주인공이 책상에서 차트를 본다."></canvas>
+    <div class="hud">
+      <div class="clock px6"><span class="t14">20:00</span><span class="t9 sub" id="clockDay">12월 11일 목 · 집</span></div>
+      <!--__HUD_ICONS__-->
+    </div>
+    <button type="button" class="sleep px6 t11b" id="sleep" hidden>잠자기</button>
+
+    <!-- 20시 결산 -->
+    <div id="settle" class="in">
+      <div class="scrim"></div>
+      <div class="modal px10" role="dialog" aria-label="오늘의 결산">
+        <div class="top"><span class="tag px6 t9">결산</span><span class="t9 sub" id="sDate">12월 11일 목요일 · 장 마감</span></div>
+        <div class="pnl"><span class="t9 sub">오늘의 손익</span><span class="t14 big" id="pnl"></span><span class="t11" id="pct"></span></div>
+        <div class="say px6"><canvas id="face" width="22" height="20" aria-hidden="true"></canvas><span class="tx"><span class="t9 sub">오늘의 한 줄</span><span class="t11" id="line"></span></span></div>
+        <div class="box px6">
+          <div class="kv"><span class="t9 sub">총자산</span><span class="t11" id="total"></span></div>
+          <div class="kv"><span class="t9 sub">그중 현금</span><span class="t9" id="cash"></span></div>
+        </div>
+        <span class="t9 sub lab">가진 종목의 하루</span>
+        <div class="rows" id="hold"></div>
+        <span class="t9 sub lab" id="evLab">오늘 있었던 일</span>
+        <div class="rows" id="evs"></div>
+        <div class="btns">
+          <button type="button" class="sec2 px6 t11" id="toCard"><canvas width="12" height="12" data-i="share" aria-hidden="true"></canvas><span id="toCardTx">카드 보내기</span></button>
+          <button type="button" class="ok px6 t11b" id="ok">닫기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 카드 미리보기 (결산과 일기 양쪽에서 같은 창) -->
+    <div id="preview" class="in" hidden>
+      <div class="scrim" id="scrim2"></div>
+      <div class="modal pv px10" role="dialog" aria-label="결산 카드">
+        <div class="top"><span class="tag off px6 t9">카드</span><span class="t9 sub" id="pvDate"></span></div>
+        <canvas id="pvc" class="pvc" width="1080" height="1350" role="img" aria-label="보낼 결산 카드"></canvas>
+        <div class="btns"><button type="button" class="sec2 px6 t11" id="pvClose">닫기</button><button type="button" class="ok px6 t11b" id="pvSend"><canvas width="12" height="12" data-i="share" aria-hidden="true"></canvas><span id="pvSendTx">보내기</span></button></div>
+      </div>
+    </div>
+
+    <!-- 수첩: 일기 칸 -->
+    <div class="shade" id="shade" hidden></div>
+    <div id="nb" role="dialog" aria-modal="true" aria-label="수첩" hidden>
+      <div class="ntabs" role="tablist" aria-label="수첩 칸">
+        <button type="button" class="ntab" role="tab" style="left:44px;--tc:#fcd58e;--tc2:#d8b77e"><span class="t9 px-tab">가계부</span></button>
+        <button type="button" class="ntab" role="tab" style="left:112px;--tc:#9ccbec;--tc2:#82aecb"><span class="t9 px-tab">목표</span></button>
+        <button type="button" class="ntab" role="tab" aria-selected="true" style="left:180px;--tc:#f6aaa2;--tc2:#d39490"><span class="t9 px-tab">일기</span></button>
+        <button type="button" class="ntab" role="tab" style="left:248px;--tc:#a8dcae;--tc2:#8fbc98"><span class="t9 px-tab">도감</span></button>
+        <button type="button" class="nclose" id="nbClose" aria-label="수첩 닫기"><span class="px-tab"><canvas width="12" height="12" data-i="x"></canvas></span></button>
+      </div>
+      <canvas id="cover" width="183" height="288" aria-hidden="true"></canvas>
+      <div id="pg">
+        <section class="sec" role="tabpanel" aria-label="일기">
+          <div class="ph"><span class="t14"><span class="hl" style="--hl:#f6c4be">일기</span></span><span class="t9 ps">지난 결산 7일</span></div>
+          <div id="diary"></div>
+        </section>
+      </div>
+    </div>
+  </div></div>
+
+  <div id="side">
+    <canvas id="card" width="1080" height="1350" role="img" aria-label="보내지는 결산 카드 (1080×1350)"></canvas>
+    <div class="cap t9"><span>보내지는 그림 그대로 · 1080×1350 (4:5) PNG</span><a href="#" id="dl" download="card.png">PNG로 저장</a></div>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="시안 보기"></div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__WC__*/
+</script>
+<script>
+/*__DAILY__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function fit() {
+    var s = Math.min((window.innerWidth - 24) / 390, (window.innerHeight - 84) / 844); s = s >= 1 ? 1 : s;
+    stage.style.transform = 'scale(' + s + ')'; $('holder').style.width = 390 * s + 'px'; $('holder').style.height = 844 * s + 'px';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  // ── 뒤 장면: 겨울밤의 집 ──
+  var scene = PXScenes.homeNightWinter, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, last = -1e9;
+  (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); } requestAnimationFrame(loop); })(1500); last = -1e9;
+
+  // ── 작은 그림 ──
+  var ICON = {
+    share: ['.....c......', '....ccc.....', '...c.c.c....', '.....c......', '.....c......', '.....c......', '.cc..c..cc..', '.c...c...c..', '.c.......c..', '.c.......c..', '.ccccccccc..', '............'],
+    x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............']
+  };
+  function paintRows(c, rows, pal) { var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); for (var y = 0; y < rows.length; y++) for (var x = 0; x < rows[y].length; x++) { var k = rows[y][x]; if (pal[k]) { g.fillStyle = pal[k]; g.fillRect(x, y, 1, 1); } } }
+  Array.prototype.forEach.call(document.querySelectorAll('canvas[data-i]'), function (c) { paintRows(c, ICON[c.getAttribute('data-i')], { c: getComputedStyle(c.parentNode).color }); });
+  var LOGO = {
+    star: { bg: '#84407a', c: '#fcd58e', rows: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '...yyyyyy...', '...yyyyyy...', '..yyyyyyyy..', '..yyy..yyy..', '.yyy....yyy.', '.y........y.'] },
+    chip: { bg: '#1f4e6a', c: '#96d6d8', rows: ['...y.y.y.y..', '..yyyyyyyy..', '.yyyyyyyyyy.', '..yy....yy..', '.yyy....yyy.', '..yy....yy..', '.yyy....yyy.', '..yyyyyyyy..', '.yyyyyyyyyy.', '..yyyyyyyy..', '...y.y.y.y..', '............'] },
+    plane: { bg: '#3f78e0', c: '#ece5d6', rows: ['............', '.........yy.', '.......yyyy.', '.....yyyyyy.', '...yyyyyyy..', '.yyyyyyyyy..', '...yyyyyyy..', '.....yyyyy..', '.....yyy....', '.....yy.....', '.....y......', '............'] }
+  };
+  function logo(k) {
+    var L = LOGO[k], c = document.createElement('canvas'); c.width = c.height = 20; c.className = 'logo';
+    var g = c.getContext('2d'); g.fillStyle = L.bg; g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    g.fillStyle = L.c; for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (L.rows[y][x] === 'y') g.fillRect(4 + x, 4 + y, 1, 1);
+    return c;
+  }
+  // 주인공 얼굴 (결산 모달의 것과 같다: 물린 날은 고개를 떨구고 눈물 한 방울. 카드에도 같은 그림을 4배로 찍는다)
+  function drawFace(g, bad, ox, oy, s) {
+    var K = PX.kit, rows = K.HERO.slice(0, 15);
+    function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(ox + x * s, oy + y * s, w * s, h * s); }
+    r(1, 0, 20, 20, bad ? '#3c456e' : '#6258a0'); r(0, 1, 22, 18, bad ? '#3c456e' : '#6258a0');
+    for (var y = 0; y < 15; y++) for (var x = 0; x < rows[y].length; x++) { var c = K.HEROMAP[rows[y][x]]; if (c) r(x - 5 + (bad ? 1 : 0), y + (bad ? 5 : 3), 1, 1, c); }
+    r(4, bad ? 19 : 18, 13, 2, '#ee8430');
+    if (bad) { r(17, 15, 1, 2, '#8cc4ff'); r(17, 18, 1, 1, '#8cc4ff'); }
+  }
+  var FACE = {
+    up: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c........c.', '.c.c....c.c.', '.c..cccc..c.', '..c......c..', '...cccccc...', '............', '............'],
+    down: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c.......wc.', '.c...cc..wc.', '.c..c..c..c.', '..c......c..', '...cccccc...', '............', '............'],
+    flat: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c........c.', '.c........c.', '.c..cccc..c.', '..c......c..', '...cccccc...', '............', '............']
+  };
+
+  // ── 돈·날짜 ──
+  function won(n) { return String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function signed(n) { var r = Math.round(n); return (r > 0 ? '+' : r < 0 ? '-' : '') + won(r); }
+  function pctTx(r) { return (r > 0 ? '+' : r < 0 ? '-' : '') + Math.abs(r).toFixed(1) + '%'; }
+  var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  function dateKo(s, full) { var d = new Date(s + 'T00:00:00'); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + (full ? '요일' : ''); }
+
+  // ── 시안의 하루 넷 (게임에서는 DayRecord와 그날의 장면·사건에서 읽는다) ──
+  // photos: 카드에 붙일 사진 후보. dot = 그날 장면(195×422 중 168×108칸을 잘라 6배), wc = 그날 사건의 수채화(358×240을 사진 칸에 맞춤). cap = 사진 아래 흰 테에 날짜 뒤에 쓰는 장소·사건.
+  var DAYS = [
+    { key: 'good', name: '좋은 날', date: '2026-12-11', dayNo: 19, pnl: 612000, rate: 12.4, total: 5826000, cash: 1384000,
+      sit: { pnl: 12.4, flags: ['upperHeld'], special: [], weather: 'snow', force: 'upper-held' }, lineAt: 1,
+      hold: [['star', '별빛엔터', '+30.0%', 1], ['chip', '한빛반도체', '+1.3%', 1], ['plane', '푸른하늘항공', '-0.8%', 0]],
+      evs: [['공식 발표', 'off', '별빛엔터 "우주소녀단 월드투어"']],
+      photos: [{ kind: 'dot', scene: 'specialLimitUpWinter', x: 14, y: 106, cap: '눈 오는 퇴근길' }, { kind: 'dot', scene: 'nightWinter', x: 14, y: 198, cap: '퇴근길' }] },
+    { key: 'bad', name: '물린 날', date: '2026-12-10', dayNo: 18, pnl: -841400, rate: -16.1, total: 4372600, cash: 1384000,
+      sit: { pnl: -16.1, flags: [], special: [], weather: 'rain', force: 'pnl-big-down' }, lineAt: 1,
+      hold: [['star', '별빛엔터', '-18.2%', 0], ['chip', '한빛반도체', '-9.7%', 0], ['plane', '푸른하늘항공', '-12.4%', 0]],
+      evs: [['공식 발표', 'off', '별빛엔터 "열애설은 사실"'], ['공식 발표', 'off', '먼나라 금리 깜짝 인상']],
+      photos: [{ kind: 'dot', scene: 'nightRainWinterBad', x: 14, y: 198, cap: '비 오는 퇴근길' }, { kind: 'dot', scene: 'specialBigLoss', x: 27, y: 162, cap: '밤, 천장' }, { kind: 'wc', scene: 'rumorWin', cap: '별빛엔터 열애설' }] },
+    { key: 'flat', name: '평범한 날', date: '2026-12-09', dayNo: 17, pnl: 18400, rate: 0.4, total: 5232400, cash: 1384000,
+      sit: { pnl: 0.4, flags: [], special: [], weather: 'clear', force: 'pnl-flat' }, lineAt: 2,
+      hold: [['star', '별빛엔터', '+2.1%', 1], ['chip', '한빛반도체', '-0.6%', 0], ['plane', '푸른하늘항공', '+0.3%', 1]],
+      evs: [['공식 발표', 'off', '별빛엔터 3분기 흑자 전환']],
+      photos: [{ kind: 'wc', scene: 'earningsBeat', cap: '별빛엔터 실적 발표' }, { kind: 'dot', scene: 'nightWinter', x: 14, y: 198, cap: '퇴근길' }] },
+    { key: 'lower', name: '하한가', date: '2026-12-08', dayNo: 16, pnl: -1210000, rate: -23.8, total: 3880000, cash: 1384000,
+      sit: { pnl: -23.8, flags: ['lowerHeld'], special: [], weather: 'cloudy', force: 'lower-held' }, lineAt: 2,
+      hold: [['chip', '모험투자', '-30.0%', 0], ['star', '별빛엔터', '-4.1%', 0], ['plane', '푸른하늘항공', '-1.2%', 0]],
+      evs: [['공식 발표', 'off', '모험투자 대표 횡령 혐의 압수수색']],
+      photos: [{ kind: 'wc', scene: 'seizedBoxes', cap: '모험투자 경영진 횡령' }, { kind: 'dot', scene: 'nightRainWinterBad', x: 14, y: 198, cap: '비 오는 퇴근길' }] }
+  ];
+  var PAST = [[-64200, 'pnl-small-down', 0], [-188400, 'pnl-down', 1], [12000, 'pnl-flat', 0], [-96000, 'monday-down', 0], [41800, 'pnl-small-up', 0], [302500, 'pnl-up', 2]];
+
+  // 한 줄 고르기 (daily.src.html과 같다)
+  function matches(r, s) {
+    var w = r.when;
+    if (w.pnlMin != null && s.pnl < w.pnlMin) return false;
+    if (w.pnlMax != null && s.pnl >= w.pnlMax) return false;
+    if (w.flags && !w.flags.every(function (f) { return s.flags.indexOf(f) >= 0; })) return false;
+    if (w.special && !w.special.some(function (d) { return s.special.indexOf(d) >= 0; })) return false;
+    if (w.weather && w.weather.indexOf(s.weather) < 0) return false;
+    if (r.on) return false;
+    return true;
+  }
+  function pickRule(s) {
+    var c = DAILY_LINES.filter(function (r) { return matches(r, s); }).sort(function (a, b) { return b.priority - a.priority; });
+    for (var i = 0; i < c.length; i++) if (c[i].id === s.force) return c[i];
+    return c[0];
+  }
+  function lineOf(id, i) { var r = DAILY_LINES.filter(function (x) { return x.id === id; })[0]; return r ? (r.lines[i] || r.lines[0]) : ''; }
+
+  // ── 사진: 도트 장면을 잘라 두거나 수채화를 칠해 둔다 ──
+  var dotCache = {}, wcCache = {};
+  function dotPhoto(p) {
+    var k = p.scene; if (dotCache[k]) return dotCache[k];
+    var sc = PXScenes[k], Sf = new PX.Surface(sc.w, sc.h), px = Sf.render(sc.draw(Sf, 3));
+    var c = document.createElement('canvas'); c.width = sc.w; c.height = sc.h; var g = c.getContext('2d'), im = g.createImageData(sc.w, sc.h); im.data.set(px); g.putImageData(im, 0, 0);
+    return (dotCache[k] = c);
+  }
+  // 수채화 다섯 겹(back·clouds·front·fx·paper)을 dpr 3으로 칠하고 한 장(1074×720)으로 합친다. 종이 겹은 multiply.
+  function wcPhoto(p) {
+    var k = p.scene; if (wcCache[k]) return wcCache[k];
+    var cv = {}; ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (n) { cv[n] = document.createElement('canvas'); });
+    WCScenes[k].setup(cv, 3)(4);
+    var c = document.createElement('canvas'); c.width = 1074; c.height = 720; var g = c.getContext('2d');
+    g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, 1074, 720);
+    ['back', 'clouds', 'front', 'fx'].forEach(function (n) { if (cv[n].width) g.drawImage(cv[n], 0, 0, 1074, 720); });
+    if (cv.paper.width) { g.globalCompositeOperation = 'multiply'; g.drawImage(cv.paper, 0, 0, 1074, 720); g.globalCompositeOperation = 'source-over'; }
+    return (wcCache[k] = c);
+  }
+
+  // ── 카드 그리기: 1080×1350. 모든 치수는 6의 배수(카드의 도트 한 칸 = 6px, 글꼴은 Galmuri 9·11·14의 4배·6배) ──
+  // 종이(수첩 종이색) → 위쪽 스프링 구멍 → 붙인 사진(흰 테 12, 아래 그림자, 테이프 둘, 설명 딱지) → 날짜 → 얼굴 + 오늘 손익 → 오늘의 한 줄(공책 줄) → 게임 이름 · N일째
+  var W = 1080, H = 1350;
+  function hash2(x, y) { var n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+  function wrapText(g, s, max) {
+    var words = s.split(' '), lines = [], cur = '';
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (g.measureText(t).width <= max) { cur = t; return; }
+      if (cur) lines.push(cur);
+      if (g.measureText(w).width <= max) { cur = w; return; }
+      cur = ''; for (var i = 0; i < w.length; i++) { if (g.measureText(cur + w[i]).width > max) { lines.push(cur); cur = ''; } cur += w[i]; }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function drawCard(g, D, photo, line) {
+    var up = D.pnl > 0, bad = D.pnl < 0, col = bad ? '#3f6fd8' : up ? '#d8454c' : '#2a2550';
+    function r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.textBaseline = 'top';
+    // 종이와 결
+    r(0, 0, W, H, '#f3ead6');
+    for (var py = 0; py < H / 6; py++) for (var px = 0; px < W / 6; px++) if (hash2(px * 3 + 1, py * 5 + 2) < 0.03) r(px * 6, py * 6, 6, 6, '#ece2cb');
+    // 스프링 구멍 열둘: 찢어 온 자국
+    for (var i = 0; i < 12; i++) { var hx = 48 + i * 84; r(hx, 12, 24, 24, '#4a3446'); r(hx + 24, 18, 6, 18, 'rgba(120,96,80,0.18)'); r(hx, 36, 24, 6, 'rgba(120,96,80,0.18)'); }
+    // 붙인 사진(즉석 사진처럼 아래 흰 테가 넓다): 그림자 → 흰 테(위·옆 12, 아래 48) → 그림 1008×648 → 아래 테에 날짜와 장소를 펜으로
+    r(30, 72, 1032, 708, '#ddcfb0'); r(24, 60, 1032, 708, '#fffdf6');
+    if (photo.kind === 'dot') g.drawImage(dotPhoto(photo), photo.x, photo.y, 168, 108, 36, 72, 1008, 648);
+    else { g.imageSmoothingEnabled = true; g.drawImage(wcPhoto(photo), 0, 15, 1074, 690, 36, 72, 1008, 648); g.imageSmoothingEnabled = false; }
+    g.font = '36px G9'; g.fillStyle = '#6b6394'; g.fillText(dateKo(D.date, true) + ' · ' + photo.cap, 36, 726);
+    // 테이프 둘 (흰 테의 위쪽 모서리를 붙잡는다)
+    r(72, 48, 144, 36, 'rgba(252,225,160,0.75)'); r(864, 48, 144, 36, 'rgba(252,225,160,0.75)');
+    // 얼굴 + 오늘 손익
+    drawFace(g, bad, 36, 804, 4);
+    g.fillStyle = '#6b6394'; g.fillText('오늘의 손익', 148, 804);
+    g.font = '84px G14'; g.fillStyle = col; var amt = signed(D.pnl); g.fillText(amt, 148, 852); g.fillText(amt, 154, 852);
+    var aw = g.measureText(amt).width + 6; g.font = '36px G9'; g.fillText('원', 148 + aw + 8, 894);
+    g.font = '44px G11'; g.fillText('어제보다 ' + pctTx(D.rate), 148, 948);
+    // 오늘의 한 줄 (공책 줄 위, 66px·줄 높이 84. 두 줄이 보통, 세 줄까지 들어간다)
+    g.font = '66px G11'; var lines = wrapText(g, line, 1008), y = 1020;
+    lines.forEach(function (ln) { r(36, y + 78, 1008, 4, '#ddcfb0'); g.fillStyle = '#2a2550'; g.fillText(ln, 36, y + 6); y += 84; });
+    for (; y + 78 <= 1260; y += 84) r(36, y + 78, 1008, 4, '#e9dec5');   // 남은 공책 줄은 옅게 (한 줄이 짧아도 종이가 비어 보이지 않게)
+    // 게임 이름 · N일째
+    r(36, 1296, 24, 24, '#fcd58e'); r(42, 1302, 24, 24, '#d39858'); r(36, 1296, 24, 24, '#fcd58e');
+    g.font = '36px G9'; g.fillStyle = '#6b6394'; g.fillText('오늘도 물렸다', 78, 1290);
+    g.textAlign = 'right'; g.fillStyle = '#a49cbf'; g.fillText(D.dayNo + '일째', 1044, 1290); g.textAlign = 'left';
+  }
+
+  // ── 화면 채우기 ──
+  var cur = 0, photoAt = 0, lineAt = 0, rule = null, view = 'settle';
+  function curLine() { return rule.lines[(DAYS[cur].lineAt + lineAt) % rule.lines.length]; }
+  function paintCard() {
+    var D = DAYS[cur], photo = D.photos[photoAt % D.photos.length], line = curLine();
+    var g = $('card').getContext('2d'); drawCard(g, D, photo, line);
+    var pg = $('pvc').getContext('2d'); pg.setTransform(1, 0, 0, 1, 0, 0); pg.drawImage($('card'), 0, 0);
+    $('card').setAttribute('aria-label', '결산 카드: ' + dateKo(D.date, true) + ', ' + photo.cap + ', 오늘의 손익 ' + signed(D.pnl) + '원 ' + pctTx(D.rate) + ', ' + line);
+    $('dl').href = $('card').toDataURL('image/png'); $('dl').download = 'stuck-' + D.date + '.png';
+  }
+  function setDay(i) {
+    cur = i; var D = DAYS[i], c = D.pnl > 0 ? 'up' : D.pnl < 0 ? 'down' : '';
+    rule = pickRule(D.sit); lineAt = 0;
+    $('clockDay').textContent = dateKo(D.date) + ' · 집'; $('sDate').textContent = dateKo(D.date, true) + ' · 장 마감'; $('pvDate').textContent = dateKo(D.date, true);
+    $('pnl').innerHTML = signed(D.pnl) + '<small>원</small>'; $('pnl').className = 't14 big ' + c;
+    $('pct').textContent = '어제보다 ' + pctTx(D.rate); $('pct').className = 't11 ' + c;
+    $('line').textContent = curLine(); $('total').textContent = won(D.total) + '원'; $('cash').textContent = won(D.cash) + '원';
+    var h = $('hold'); h.textContent = '';
+    D.hold.forEach(function (r) { var d = el('div', 'r'); d.appendChild(logo(r[0])); d.appendChild(el('span', 't11 nm', r[1])); d.appendChild(el('span', 't11 ' + (r[3] ? 'up' : 'down'), r[2])); h.appendChild(d); });
+    var e = $('evs'); e.textContent = '';
+    D.evs.forEach(function (r) { var d = el('div', 'r'); d.appendChild(el('span', 'tag px6 t9 ' + r[1], r[0])); d.appendChild(el('span', 't9 nm', r[2])); e.appendChild(d); });
+    var fg = $('face').getContext('2d'); fg.clearRect(0, 0, 22, 20); drawFace(fg, D.pnl < 0, 0, 0, 1);
+    drawDiary();
+    paintCard();
+    Array.prototype.forEach.call(document.querySelectorAll('#cmp [data-day]'), function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-day') === i)); });
+  }
+
+  // 수첩 표지 (notebook.src.html과 같다)
+  function drawCover() {
+    var c = $('cover'), g = c.getContext('2d'), Wc = 183, Hc = 288;
+    function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+    g.clearRect(0, 0, Wc, Hc);
+    r(2, 0, Wc - 4, Hc, '#9c4438'); r(1, 1, Wc - 2, Hc - 2, '#9c4438'); r(0, 2, Wc, Hc - 4, '#9c4438');
+    for (var y = 0; y < Hc; y++) for (var x = 0; x < Wc; x++) { var v = hash2(x, y); if (v < 0.07) r(x, y, 1, 1, '#8e3c33'); else if (v > 0.95) r(x, y, 1, 1, '#a95040'); }
+    r(2, 0, Wc - 4, 1, '#c4664e'); r(0, 2, 1, Hc - 4, '#b65a46');
+    r(2, Hc - 1, Wc - 4, 1, '#5e242a'); r(Wc - 1, 2, 1, Hc - 4, '#6e2c30'); r(1, Hc - 2, Wc - 2, 1, '#6e2c30');
+    for (var sx = 22; sx < Wc - 6; sx += 3) { r(sx, 2, 2, 1, '#d88a6a'); r(sx, Hc - 4, 2, 1, '#d88a6a'); }
+    r(13, 7, 167, 276, '#cbbb98'); r(13, 7, 166, 275, '#ddcfb0'); r(12, 6, 166, 274, '#f3ead6');
+    for (var py = 6; py < 280; py++) for (var px = 12; px < 178; px++) if (hash2(px * 3 + 1, py * 5 + 2) < 0.03) r(px, py, 1, 1, '#ece2cb');
+    r(12, 6, 166, 2, '#f6aaa2'); r(19, 8, 1, 272, '#f0c4bc');
+    for (var ry = 12; ry < 274; ry += 12) {
+      r(15, ry + 1, 2, 2, '#4a3446'); r(17, ry + 1, 2, 3, 'rgba(120,96,80,0.18)');
+      r(4, ry, 11, 1, '#f4f2fa'); r(3, ry + 1, 13, 2, '#bcb8d0'); r(4, ry + 3, 11, 1, '#6e6a88'); r(3, ry + 1, 1, 2, '#8e8aa8'); r(15, ry + 1, 1, 1, '#e8e6f0');
+    }
+    r(178, 0, 3, Hc, '#2a2550'); r(178, 0, 1, Hc, '#4a4478'); r(180, 0, 1, Hc, '#1a1636');
+    r(150, 278, 5, 8, '#d8454c'); r(150, 278, 1, 8, '#ef6a6a'); r(150, 286, 2, 1, '#d8454c'); r(153, 286, 2, 1, '#d8454c');
+  }
+  // 일기: 오늘(고른 하루)이 맨 위, 그 아래 지난 엿새. 날마다 오른쪽 끝에 보내기 단추
+  function drawDiary() {
+    var D = DAYS[cur], box = $('diary'); box.textContent = '';
+    var d = new Date(D.date + 'T00:00:00'), days = [[D.date, D.pnl, null, 0]];
+    PAST.forEach(function (p) { do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6); days.push([d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), p[0], p[1], p[2]]); });
+    days.forEach(function (d, i) {
+      var e = el('div', 'entry'), hd = el('div', 'dh');
+      var cv = el('canvas', 'face'); cv.width = 12; cv.height = 12; cv.setAttribute('aria-hidden', 'true');
+      var k = d[1] > 10000 ? 'up' : d[1] < -10000 ? 'down' : 'flat';
+      paintRows(cv, FACE[k], { c: k === 'up' ? '#d8454c' : k === 'down' ? '#3f6fd8' : '#6b6394', w: '#62a2ff' });
+      hd.appendChild(cv);
+      var dt = el('span', 'd'); if (i === 0) dt.appendChild(el('span', 't9 today px6', '오늘')); else dt.appendChild(el('span', 't9 ps', dateKo(d[0])));
+      hd.appendChild(dt); hd.appendChild(el('span', 't11 amt ' + (d[1] > 0 ? 'pu' : d[1] < 0 ? 'pn' : ''), signed(d[1]) + '원'));
+      var sb = el('button', 'share px6'); sb.type = 'button'; sb.setAttribute('aria-label', (i === 0 ? '오늘' : dateKo(d[0])) + ' 카드 보내기'); sb.style.color = i === 0 ? '#2a2550' : '#a49cbf';
+      var ic = el('canvas'); ic.width = 12; ic.height = 12; paintRows(ic, ICON.share, { c: sb.style.color }); sb.appendChild(ic);
+      sb.addEventListener('click', function () { setView('dpreview'); });
+      hd.appendChild(sb); e.appendChild(hd);
+      e.appendChild(el('div', 't11 dline', i === 0 ? curLine() : lineOf(d[2], d[3])));
+      box.appendChild(e);
+    });
+  }
+  drawCover();
+
+  // ── 보는 자리: 결산 / 미리보기 / 일기 / 일기에서 미리보기 / 닫힘 ──
+  function setView(v) {
+    view = v;
+    var settle = v === 'settle' || v === 'preview', nb = v === 'diary' || v === 'dpreview', pv = v === 'preview' || v === 'dpreview';
+    $('settle').hidden = !settle; $('preview').hidden = !pv; $('shade').hidden = !nb; $('nb').hidden = !nb; $('sleep').hidden = settle || nb;
+    stage.classList.toggle('nbin', nb);
+    Array.prototype.forEach.call(document.querySelectorAll('#cmp [data-view]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === v)); });
+  }
+  $('ok').addEventListener('click', function () { setView('closed'); });
+  $('sleep').addEventListener('click', function () { setView('settle'); });
+  $('toCard').addEventListener('click', function () { setView('preview'); });
+  $('pvClose').addEventListener('click', function () { setView(view === 'dpreview' ? 'diary' : 'settle'); });
+  $('scrim2').addEventListener('click', function () { setView(view === 'dpreview' ? 'diary' : 'settle'); });
+  $('nbClose').addEventListener('click', function () { setView('closed'); });
+  $('shade').addEventListener('click', function () { setView('closed'); });
+  // 보내기: 폰이면 공유 시트(카톡·인스타·저장), 아니면 PNG 내려받기 (게임도 같은 갈림: navigator.canShare({files}))
+  var canShare = !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] }));
+  $('toCardTx').textContent = canShare ? '카드 보내기' : '카드 저장'; $('pvSendTx').textContent = canShare ? '보내기' : '저장';
+  $('pvSend').addEventListener('click', function () {
+    $('card').toBlob(function (b) {
+      var f = new File([b], 'stuck-' + DAYS[cur].date + '.png', { type: 'image/png' });
+      if (canShare) navigator.share({ files: [f], title: '오늘도 물렸다' }).catch(function () {});
+      else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.name; a.click(); }
+    }, 'image/png');
+  });
+  $('dl').addEventListener('click', function (e) { e.preventDefault(); $('pvSend').click(); });
+
+  // ── 시안 막대 ──
+  var cmp = $('cmp');
+  DAYS.forEach(function (D, i) { var b = el('button', 't9 px6', D.name); b.type = 'button'; b.setAttribute('data-day', i); b.addEventListener('click', function () { setDay(i); }); cmp.appendChild(b); });
+  cmp.appendChild(el('span', 'gap'));
+  [['settle', '결산'], ['preview', '미리보기'], ['diary', '일기'], ['dpreview', '일기→카드'], ['closed', '닫힘']].forEach(function (v) { var b = el('button', 't9 px6', v[1]); b.type = 'button'; b.setAttribute('data-view', v[0]); b.addEventListener('click', function () { setView(v[0]); }); cmp.appendChild(b); });
+  cmp.appendChild(el('span', 'gap'));
+  var bp = el('button', 't9 px6', '다른 사진'); bp.type = 'button'; bp.addEventListener('click', function () { photoAt++; paintCard(); }); cmp.appendChild(bp);
+  var bl = el('button', 't9 px6', '다른 한 줄'); bl.type = 'button'; bl.addEventListener('click', function () { lineAt++; $('line').textContent = curLine(); drawDiary(); paintCard(); }); cmp.appendChild(bl);
+
+  // 주소: #<good|bad|flat|lower>[-<사진 번호>][-<settle|preview|diary|dpreview|closed>][-still]
+  var h = location.hash.slice(1).split('-'), di = Math.max(0, DAYS.map(function (d) { return d.key; }).indexOf(h[0]));
+  if (/^\d+$/.test(h[1] || '')) { photoAt = +h[1] - 1; h.splice(1, 1); }
+  if (h.indexOf('still') >= 0) stage.classList.add('still');
+  var v = h[1] && /^(settle|preview|diary|dpreview|closed)$/.test(h[1]) ? h[1] : 'settle';
+  // 글꼴이 다 실린 뒤에 카드를 그린다 (캔버스 글자는 글꼴이 없으면 기본 글꼴로 찍힌다)
+  var FONTS = ['36px G9', '44px G11', '66px G11', '84px G14'];
+  (document.fonts ? Promise.all(FONTS.map(function (f) { return document.fonts.load(f); })) : Promise.resolve()).then(function () { setDay(di); setView(v); });
+})();
+</script>

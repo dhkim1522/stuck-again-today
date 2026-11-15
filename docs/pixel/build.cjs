@@ -213,6 +213,14 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-daily.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-daily.html'), wrapDoc(page));
 }
+{ // 결산 카드 공유 (V3-1): 20시 결산·수첩 일기의 [카드 보내기], 미리보기, 보내지는 카드 1080×1350. 수채화는 사진 후보 셋만 끼운다
+  const wc = ['wc.js', 'scene-event-window.js', 'scene-event-earnings.js', 'scene-event-embezzle.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
+  const page = read('share.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => wc)
+    .replace('/*__DAILY__*/', () => 'var DAILY_LINES = ' + JSON.stringify(data('dailyLines.ts').DAILY_LINES) + ';');
+  fs.writeFileSync(path.join(dir, 'out', 'mock-share.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-share.html'), wrapDoc(page));
+  console.log('만듦: mock-share', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+}
 { // 폰의 뉴스 탭, 내 정보 탭, 알림 한 줄
   const page = read('phone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.page.html'), page);

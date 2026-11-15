@@ -28,7 +28,6 @@ export function TestPane({ game, t, onChange }: { game: Game; t: GameTime; onCha
     <section className="set-pane" role="tabpanel" aria-label="테스트">
       <div className="tnow">
         <span className="t11">지금 {formatMinute(t.minute)}</span>
-        <span className="tag px6 t9">출시 때 빠짐</span>
       </div>
       <span className="t9 tlab">시간 넘기기</span>
       <div className="tgrid">

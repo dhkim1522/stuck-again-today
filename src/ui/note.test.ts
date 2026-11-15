@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // 브라우저 대신: 주소와 저장소, 기기의 움직임 설정만 흉내 낸다
-const store = new Map<string, string>();
+const store = new Map<string, string>([['stuck-again-today:motion', 'off']]); // 예전 설정 항목에서 고른 값
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
 vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {} }));
 const G = await import('./game.ts');
 const { hasNewDiary, openingTab, seeNoteTab } = await import('./note.ts');
-const { onMotionChange, reducedMotion, setReducedMotion } = await import('./motion.ts');
+const { reducedMotion } = await import('./motion.ts');
 const { sync } = await import('../engine/player.ts');
 
 describe('수첩: 칸과 일기 빨간 점', () => {
@@ -55,17 +55,8 @@ describe('설정이 수첩 밖으로 (2026-11-15)', () => {
   });
 });
 
-describe('움직임 줄이기', () => {
-  it('고른 적이 없으면 기기 설정을 따르고, 고르면 그 값 (이 브라우저에 기억)', () => {
-    expect(reducedMotion()).toBe(true); // 기기가 줄이기
-    let calls = 0;
-    const off = onMotionChange(() => calls++);
-    setReducedMotion(false);
-    expect(reducedMotion()).toBe(false);
-    expect(store.get('stuck-again-today:motion')).toBe('off');
-    setReducedMotion(true);
-    expect(reducedMotion()).toBe(true);
-    expect(calls).toBe(2);
-    off();
+describe('움직임 줄이기 (기기 설정만, 2026-11-15)', () => {
+  it('기기 설정을 따르고, 예전에 고른 값은 읽지 않는다', () => {
+    expect(reducedMotion()).toBe(true); // 기기는 줄이기, 예전에 고른 값은 끔
   });
 });

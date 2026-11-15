@@ -76,7 +76,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 /* 폰을 열고 닫는 움직임은 부드럽게 (사용자: 끊는 판은 프레임이 낮아 보인다, 2026-11-14). 다른 움직임은 UI_RULES대로 끊는다 */
 .sheet.open { transform: translateY(0); }
 .shade { position: absolute; inset: 0; }
-/* 움직임 줄이기(src/ui/motion.ts): 기기 설정이나 수첩 설정이면 <html>에 reduce-motion */
+/* 움직임 줄이기(src/ui/motion.ts): 기기 설정이 줄이기면 <html>에 reduce-motion */
 .reduce-motion .sheet { transition: none; }
 .grip { height: 28px; flex: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; width: 100%; box-sizing: border-box; }
 .grip i { width: 40px; height: 4px; background: var(--grip); }

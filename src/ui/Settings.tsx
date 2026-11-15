@@ -1,5 +1,5 @@
 // 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
-// 화면 오른쪽 위 톱니 아이콘으로 연다. 탭 넷: 게임(배속·움직임 줄이기·알림) / 소리(배경음·효과음) / 기록(꿈이었다) / 테스트(TEST_TOOLS일 때만).
+// 화면 오른쪽 위 톱니 아이콘으로 연다. 탭 넷: 게임(배속·알림) / 소리(배경음·효과음) / 기록(꿈이었다) / 테스트(TEST_TOOLS일 때만).
 // 수첩(밝은 종이)과 달리 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사. 덮개·자리·겹침 규칙은 수첩과 같다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
@@ -11,7 +11,6 @@ import { dreamReset } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { TEST_TOOLS, devFlags, save, setSpeed, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
-import { onMotionChange, reducedMotion, setReducedMotion } from './motion.ts';
 import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
@@ -130,7 +129,6 @@ export function Settings({
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
   useEffect(() => onMuteChange(changed), []);
-  useEffect(() => onMotionChange(changed), []);
   useEffect(() => onBgmChange(changed), []);
   const touched = () => {
     changed();
@@ -207,9 +205,6 @@ function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
             onChange();
           }}
         />
-      </Row>
-      <Row name="움직임 줄이기">
-        <Seg label="움직임 줄이기" names={OFF_ON} value={reducedMotion() ? 1 : 0} onPick={(v) => setReducedMotion(v === 1)} />
       </Row>
       {canNotify() && (
         <Row name="알림">

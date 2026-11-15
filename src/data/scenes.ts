@@ -80,6 +80,10 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorningRainSpring', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['spring'], weather: ['rain'], focus: -536 },
   { scene: 'wakeMorningSpring', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['spring'], focus: -536 },
   // 출근길
+  // 1인칭 출근길 (2026-11-15, docs/pixel/scene-subway-grip.js): 막 올라탄 만원 전철 안, 손잡이를 잡고 폰을 본다. 출근길 뒤쪽 15분(07:40의 기본 장면 확인과 겹치지 않게).
+  // 비·눈 오는 날은 밖에서 잡은 전철 판이 그대로다(창밖 날씨를 따로 그리지 않아서). 차를 산 사람은 차 안 출근길 컷(…Car)이 나온다
+  { scene: 'subwayGrip', place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: ['spring', 'summer', 'autumn'], weather: ['clear', 'cloudy'], focus: -306, card: [14, 90] },
+  { scene: 'subwayGripWinter', place: 'commute', label: '출근길', minutes: [[h(7, 45), h(8)]], season: ['winter'], weather: ['clear', 'cloudy'], focus: -306, card: [14, 90] },
   { scene: 'morningSubway', place: 'commute', label: '출근길', focus: -306 },
   { scene: 'morningSubwaySnow', place: 'commute', label: '출근길', weather: ['snow'], focus: -306 },          // 눈 오는 아침(겨울 옷)
   { scene: 'morningSubwayWinter', place: 'commute', label: '출근길', season: ['winter'], focus: -306 },      // 겨울 옷
@@ -103,6 +107,12 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningOfficeSpring', place: 'office', minutes: [[h(8), h(11)]], season: ['spring'], focus: -556 },
   { scene: 'duskOfficeSpring', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['spring'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
+  // 1인칭 편의점 계산대 (2026-11-15, docs/pixel/scene-store-counter.js): 퇴근길에 들른 편의점, 점원이 삼각김밥을 찍는 동안 폰으로 종가를 본다. 15분(결산 카드가 그날 저녁 장면으로 삼는 18:30은 피했다).
+  // 물린 날은 삼각김밥 하나(…Bad), 겨울은 흰 패딩 소매(…Winter). 가게 안이라 날씨 판은 없다(비 오는 봄·겨울 밤처럼 조건이 둘인 거리 판과 같은 점수라 위에 둔다). 차를 산 사람도 같은 컷
+  { scene: 'storeCounter', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['spring', 'summer', 'autumn'], card: [27, 240], cardCap: '퇴근길 편의점' },
+  { scene: 'storeCounterBad', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['spring', 'summer', 'autumn'], account: ['stuck'], card: [27, 240], cardCap: '퇴근길 편의점' },
+  { scene: 'storeCounterWinter', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['winter'], card: [27, 240], cardCap: '퇴근길 편의점' },
+  { scene: 'storeCounterWinterBad', place: 'commuteHome', label: '편의점', minutes: [[h(18, 35), h(18, 50)]], season: ['winter'], account: ['stuck'], card: [27, 240], cardCap: '퇴근길 편의점' },
   { scene: 'nightClear', place: 'commuteHome', label: '퇴근길', focus: -452 },
   { scene: 'nightClearBad', place: 'commuteHome', label: '퇴근길', account: ['stuck'], focus: -452 },
   { scene: 'nightRain', place: 'commuteHome', label: '퇴근길', weather: ['rain'], focus: -452 },

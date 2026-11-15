@@ -249,6 +249,17 @@ const CRASH: EventArt = {
   alt: '아침 출근길 전철 안. 맞은편 자리에 앉은 여섯 사람이 하나같이 고개를 숙여 폰을 보고, 폰은 전부 파랗다. 파란 빛이 턱에 어린다. 왼쪽 앞에 손잡이를 잡고 선 주인공의 폰에도 -8.7%와 떨어지는 선. 아무도 말이 없고 창밖은 터널의 어둠이다.',
 };
 
+// 거래 대금 폭발: 점심시간 국밥집 (2026-11-16). 사람 이름·종목 이름 없음
+const FRENZY: EventArt = {
+  scene: 'gukbapTalk',
+  alt: '점심시간 국밥집. 맞은편의 대리가 국밥을 먹다 상한가를 맞아 숟가락을 든 채 입을 딱 벌리고 "상한가 +30.0%" 폰을 이쪽으로 내민다. 뒤 테이블 사람들도 폰을 보며 "그거 샀어?" "지금이라도?". 벽의 TV는 빨간 시세판, 뚝배기에서 김이 오른다. 앞에 주황 후드의 주인공 뒷모습.',
+};
+// 배달앱 수수료 인상: 가게 유리문의 손글씨 쪽지 (2026-11-16). 앱 이름 없음
+const FEE: EventArt = {
+  scene: 'shopNote',
+  alt: '저녁 골목의 분식집 유리문. 안쪽에서 머릿수건을 쓴 사장님이 손글씨 쪽지의 테이프를 누르고 있다. "다른 앱으로 주문해 주세요! 수수료가 또 올랐어요 ㅠㅠ 전화 주문은 2천 원 할인 - 사장 올림". 양옆 가게 유리에도 같은 쪽지가 붙어 있다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -270,8 +281,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 유튜버 추천주(방송 화면 → 구독 취소), 새벽 SNS 막말(새벽의 폰 → 지워진 글과 캡처), 횡령(압수 상자 → 주차장의 차 세 대 → 기자회견), 공장 화재(불 → 재가동)
   earnings: EARNINGS, 'earnings-shock': EARNINGS_SHOCK, 'political-theme': POLITICAL, 'block-sale': BLOCK_SALE, buyback: BUYBACK,
   'rights-offering': RIGHTS, 'ma-target': MA, 'celeb-buy': CELEB, 'youtuber-pick': YOUTUBER, 'ceo-gaffe': GAFFE, embezzle: EMBEZZLE,
+  // 전용 그림 (2026-11-16): 거래 대금 폭발(국밥집)
+  'trading-frenzy': FRENZY,
   // 시세판: 숫자가 움직인 사건
-  'trading-frenzy': BOARD,
   // 전용 그림 (2026-11-15): 폭락(조용한 전철), 정보 유출(스팸 문자), 배터리 화재(지하 주차장)
   'global-crash': CRASH, 'data-leak': DATA_LEAK, 'battery-fire': BATTERY,
   'patent-suit': BOARD,
@@ -293,7 +305,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
   'retail-hit': QUEUE,
   // 사과 기자회견: 회사가 사고를 친 사건
-  'fee-hike': PRESS, 'contract-renewal': PRESS,
+  'contract-renewal': PRESS,
+  // 전용 그림 (2026-11-16): 수수료 인상(가게 유리문의 쪽지)
+  'fee-hike': FEE,
   // 전용 그림 (2026-11-15): 먹통, 해킹
   outage: OUTAGE, 'crypto-hack': HACK,
   'audition-rigging': PRESS, 'mis-selling': PRESS, contamination: PRESS, 'health-food-fine': PRESS,

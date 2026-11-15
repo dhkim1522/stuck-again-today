@@ -310,5 +310,55 @@
     return out;
   }
 
-  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, tintMap };
+  // ───────── 1인칭 컷의 손과 소매 (2026-11-15: scene-special.js의 것을 새 1인칭 컷이 같이 쓰게 공용으로 옮김. 기존 장면 파일은 제 것을 그대로 쓴다) ─────────
+  // 살색 묶음 {b 바탕, hi 빛, dk 그늘, ln 윤곽, nail 손톱}: 그 자리의 빛에 맞춰 고른다
+  const SKIN_WARM = { b: '#f4c49c', hi: '#fbdcc0', dk: '#dfa27e', ln: '#b9785c', nail: '#fbe6d2' };     // 낮, 형광등
+  const SKIN_NIGHT = { b: '#e0b090', hi: '#f4cfb0', dk: '#bf8a6c', ln: '#8e5c50', nail: '#f6dccc' };    // 밤거리
+  const SKIN_BLUE = { b: '#b49ab0', hi: '#cfbad0', dk: '#8c7896', ln: '#5a4c72', nail: '#d8cce0' };     // 어두운 방
+  // 옷 묶음: c [바탕, 그늘, 윤곽], cuff [윤곽, 바탕], crease 주름 색(후드), quilt 누빔 솔기(패딩), hi 빛 받는 가장자리, rib 니트 골
+  const HOOD = { c: ['#ee8430', '#c4601e', '#93431c'], cuff: ['#93431c', '#c4601e'], crease: '#d9722a' };
+  const HOOD_DIM = { c: ['#c4601e', '#93431c', '#5e2c18'], cuff: ['#5e2c18', '#93431c'], crease: '#7a3a1c' };
+  const PUFF = { c: ['#d8d4d0', '#a6a2b6', '#7a7790'], hi: '#f2efe8', cuff: ['#1f5a44', '#2f7a5c'], rib: '#58a880', quilt: true };
+  function capsule(S, x0, y0, x1, y1, r, c) {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
+  }
+  // 손가락 한 마디: 윤곽 → 살 → 빛 받는 줄(늘 위쪽) → 마디 주름 둘 → (끝이면) 손톱. (x1, y1)이 손끝
+  function finger(S, x0, y0, x1, y1, r, nail, P) {
+    capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up;
+    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
+    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
+    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
+  }
+  // 소매: (x0, y0)이 화면 밖의 팔꿈치 쪽, (x1, y1)이 손목 쪽. 패딩이면 가로지르는 누빔 솔기와 빛 받는 가장자리
+  function sleeve(S, x0, y0, x1, y1, r, wear) {
+    const w = wear || HOOD, c = w.c;
+    capsule(S, x0, y0 + 1, x1, y1 + 1, r + 1.5, c[2]); capsule(S, x0, y0, x1, y1, r, c[0]);
+    if (!w.quilt) return;
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    for (let d = 7; d < len - 2; d += 14) {
+      const mx = x0 + ux * d, my = y0 + uy * d;
+      for (let s = -r + 1; s <= r - 1; s++) {
+        const bulge = (1 - (s / r) * (s / r)) * 3, px = mx + nx * s - ux * bulge, py = my + ny * s - uy * bulge;
+        S.px(Math.round(px), Math.round(py), c[1]); S.px(Math.round(px + ux * 1.5), Math.round(py + uy * 1.5), w.hi);
+      }
+    }
+    capsule(S, x0 + nx * r * 0.62, y0 + ny * r * 0.62, x1 + nx * r * 0.62, y1 + ny * r * 0.62, 1.3, w.hi);
+  }
+  // 소맷단: 손목을 감싼 고리. 니트 소맷단이면 골이 보인다
+  function cuff(S, x, y, r, wear) {
+    const w = wear || HOOD;
+    capsule(S, x, y, x + 6, y + 8, r, w.cuff[0]); capsule(S, x, y - 1, x + 6, y + 7, r - 1.5, w.cuff[1]);
+    if (w.rib) for (let k = -3; k <= 3; k++) { const ox = k * 5; S.line(x + ox, y - r + 5 + Math.abs(k) * 0.6, x + 6 + ox * 0.6, y + 8 - r + 5 + Math.abs(k) * 0.6, w.rib); }
+  }
+  // 폰 몸체 (검은 테, 위쪽 스피커 구멍)
+  function phoneBody(S, x, y, w, h) {
+    S.A = 0.35; S.rect(x + 3, y + h, w - 4, 4, '#0d0b1a'); S.A = 1;
+    S.box(x, y, w, h, '#0d0b1a'); S.box(x + 1, y + 1, w - 2, h - 2, '#2a2233');
+    S.vline(x + 1, y + 4, h - 8, '#5c5470'); S.hline(x + 4, y + 1, w - 8, '#5c5470'); S.rect(x + w / 2 - 8, y + 4, 16, 2, '#0d0b1a');
+  }
+  const fp = { SKIN_WARM, SKIN_NIGHT, SKIN_BLUE, HOOD, HOOD_DIM, PUFF, capsule, finger, sleeve, cuff, phoneBody };
+
+  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, tintMap, fp };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

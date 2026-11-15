@@ -1,0 +1,92 @@
+<title>오늘도 물렸다 1인칭 컷</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONTS__*/
+/* 1인칭 컷 모음: 장면 하나를 크게 보여 주고 아래 버튼으로 바꾼다. 계절 모음(spring.src.html)과 같은 틀. 어두운 한 가지 모습만 쓴다(게임 화면과 같은 색). */
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --ink: #ece5d6; --sub: #9d97d6; --sun: #fcd58e; --hud: rgba(13, 11, 26, 0.8);
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  padding-block: 16px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: none;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+}
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 24px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+h1 { margin: 0; font-weight: normal; text-wrap: balance; }
+main { width: 100%; max-width: 390px; display: flex; flex-direction: column; gap: 16px; }
+#stage { position: relative; width: 100%; aspect-ratio: 195 / 422; background: var(--sheet); }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.clock { position: absolute; left: 16px; top: 16px; background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.hicons { position: absolute; right: 16px; top: 16px; }
+#pick { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; color: var(--sub); border: 0; background: var(--card); min-height: 44px; padding: 4px 14px 6px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
+</style>
+<main>
+  <h1 class="t14">1인칭 컷 둘</h1>
+  <p class="t9 sub" style="margin:0">출근길 전철 안에서 손잡이를 잡고 보는 폰, 퇴근길 편의점 계산대에서 삼각김밥을 찍는 동안 보는 폰. 아래 버튼으로 바꿔 보세요.</p>
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" role="img" aria-label=""></canvas>
+    <div class="clock"><span class="t14" id="ck"></span><span class="t9 sub" id="pl"></span></div>
+    <!--__HUD_ICONS__-->
+  </div>
+  <div id="pick" role="group" aria-label="장면 고르기"></div>
+  <p class="t9" id="desc" style="margin:0"></p>
+  <h2 class="t11">제가 정한 것</h2>
+  <ul class="t9 sub">
+    <li>출근길 컷은 07:45~08:00에 나옵니다(07:30~07:45는 지금의 강 건너는 전철 판). 창밖은 그 판과 같은 강·도시·아침 해·철교 난간이라 "같은 전철의 안과 밖"으로 읽힙니다. 비·눈 오는 날은 밖에서 잡은 판 그대로입니다(창밖 날씨를 따로 그리지 않아서). 차를 산 사람에게는 차 안 출근길이 나옵니다.</li>
+    <li>손잡이는 왼손, 폰은 오른손. 왼팔이 화면 왼쪽 위를 가로질러 "앞을 덮는 것 하나"가 되고, 앞사람의 등과 머리 사이로 창이 보입니다. 다른 사람들의 폰 불빛은 왼쪽 틈의 작은 화면과 오른쪽 사람의 턱에 닿은 파란빛 둘로만 두었습니다. 철교 기둥이 지날 때마다 객실 빛이 잠깐 끊깁니다.</li>
+    <li>편의점 컷은 18:35~18:50에 나옵니다. 점원은 얼굴 없이 초록 조끼와 맨팔, 스캐너를 쥔 손뿐이고, 삼각김밥·바나나우유·컵라면을 차례로 찍으면 손님 쪽 화면의 합계가 올라갑니다(9초에 한 바퀴). 폰 화면은 오늘 종가입니다(장은 끝났지만 끝점은 깜빡입니다).</li>
+    <li>물린 날 편의점은 삼각김밥 하나뿐이고 폰이 파랗습니다(퇴근길 거리 판의 "물린 날은 삼각김밥 하나"와 같은 규칙). 겨울은 두 컷 다 흰 패딩 소매와 초록 니트 소맷단이고, 출근길은 창밖 하늘도 겨울 하늘입니다.</li>
+    <li>폰에 보이는 종목은 게임이 값을 넘겨 주면 그것을 씁니다(화장실 칸과 같은 o.name·o.price·o.change). 아직 게임은 이 두 컷에 값을 넘기지 않아 예시(별빛엔터)가 보입니다.</li>
+    <li>결산 카드 사진 자리: 출근길은 손목·창·앞사람 머리가 들어오는 [14, 90], 편의점은 차트와 저녁거리가 들어오는 [27, 240]("퇴근길 편의점").</li>
+  </ul>
+</main>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+(function () {
+  var LIST = [
+    { id: 'grip', scene: 'subwayGrip', name: '출근길, 손잡이와 폰', ck: '07:52', pl: '6월 12일 금 · 출근길', desc: '막 올라탄 만원 전철. 왼손은 머리 위 손잡이 고리, 오른손의 폰에는 관심 종목. 앞사람의 등과 머리 사이 창으로 강과 아침 해가 흐르고, 옆 사람들의 폰 불빛이 파랗다.' },
+    { id: 'grip-winter', scene: 'subwayGripWinter', name: '겨울 출근길', ck: '07:52', pl: '12월 18일 금 · 출근길', desc: '같은 전철, 흰 패딩 소매와 초록 니트 소맷단. 창밖은 희고 찬 겨울 하늘.' },
+    { id: 'counter', scene: 'storeCounter', name: '편의점 계산대', ck: '18:41', pl: '6월 12일 금 · 편의점', desc: '퇴근길 편의점 계산대. 점원이 삼각김밥·바나나우유·컵라면을 차례로 찍는 동안 왼손의 폰으로 오늘 종가를 본다. 손님 쪽 화면에 합계가 올라간다.' },
+    { id: 'counter-bad', scene: 'storeCounterBad', name: '편의점, 크게 물림', ck: '18:41', pl: '6월 12일 금 · 편의점', desc: '같은 계산대. 올린 것은 삼각김밥 하나뿐이고 폰은 파랗다.' },
+    { id: 'counter-winter', scene: 'storeCounterWinter', name: '겨울 편의점', ck: '18:41', pl: '12월 18일 금 · 편의점', desc: '겨울 저녁의 같은 계산대. 흰 패딩 소매.' },
+    { id: 'counter-winter-bad', scene: 'storeCounterWinterBad', name: '겨울 편의점, 크게 물림', ck: '18:41', pl: '12월 18일 금 · 편의점', desc: '겨울 저녁, 삼각김밥 하나와 파란 폰.' }
+  ];
+  var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
+  var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');
+  var hash = location.hash.replace('#', ''), still = /-still$/.test(hash);
+  hash = hash.replace(/-still$/, '');
+  function set(L) {
+    cur = L;
+    document.getElementById('ck').textContent = L.ck; document.getElementById('pl').textContent = L.pl;
+    document.getElementById('desc').textContent = L.desc; cv.setAttribute('aria-label', L.desc);
+    Array.prototype.forEach.call(pick.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === L.id)); });
+    paint(performance.now());
+  }
+  function paint(ms) { img.data.set(S.render(PXScenes[cur.scene].draw(S, (still ? 3000 : ms) / 1000))); ctx.putImageData(img, 0, 0); }
+  LIST.forEach(function (L) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.textContent = L.name; b.dataset.id = L.id;
+    b.addEventListener('click', function () { set(L); });
+    pick.appendChild(b);
+  });
+  set(LIST.filter(function (L) { return L.id === hash; })[0] || LIST[0]);
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var step = slow ? 1000 : 83, last = -1e9;   // 1초에 12장
+  function loop(ms) { if (ms - last >= step) { last = ms; paint(ms); } requestAnimationFrame(loop); }
+  if (!still) requestAnimationFrame(loop);
+})();
+</script>

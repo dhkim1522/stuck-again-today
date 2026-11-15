@@ -4,6 +4,7 @@
 import { spawn, execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 
 export const CHROME = process.env.CHROME ?? [
@@ -13,30 +14,40 @@ export const CHROME = process.env.CHROME ?? [
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** 미리보기 서버(vite preview)를 띄운다. 이미 떠 있으면 그대로 쓴다 */
-export async function startPreview(port = 4180) {
+/** 빈 포트 하나를 찾는다 */
+function freePort() {
+  return new Promise((res, rej) => {
+    const s = createServer();
+    s.on('error', rej);
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); });
+  });
+}
+
+/** 미리보기 서버(vite preview)를 이 폴더의 dist로 띄운다.
+ *  옛 서버가 같은 포트에 남아 옛 빌드를 내주는 일이 없게, 매번 빈 포트를 새로 쓴다(인자는 무시. 호환용).
+ *  stop()은 셸과 그 자식(vite)까지 통째로 끝낸다. */
+export async function startPreview(_ignored) {
+  const port = await freePort();
   const base = `http://localhost:${port}/`;
-  try {
-    const r = await fetch(base);
-    if (r.ok) return { base, stop() {} };
-  } catch {}
   const isWin = process.platform === 'win32';
-  const p = spawn(isWin ? 'npx.cmd' : 'npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore', shell: isWin });
-  for (let i = 0; i < 50; i++) {
+  const p = spawn(isWin ? 'npx.cmd' : 'npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore', shell: isWin, detached: !isWin });
+  for (let i = 0; i < 60; i++) {
     await sleep(300);
     try {
       if ((await fetch(base)).ok) break;
     } catch {}
   }
-  return {
-    base,
-    stop() {
-      try {
-        if (isWin) execSync(`taskkill /pid ${p.pid} /T /F`, { stdio: 'ignore' });
-        else p.kill();
-      } catch {}
-    },
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    try {
+      if (isWin) execSync(`taskkill /pid ${p.pid} /T /F`, { stdio: 'ignore' });
+      else process.kill(-p.pid);
+    } catch {}
   };
+  process.on('exit', stop);
+  return { base, stop };
 }
 
 /** 크롬을 헤드리스로 띄워 첫 탭에 연결한다. 폰 크기 500x900 */

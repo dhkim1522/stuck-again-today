@@ -252,6 +252,7 @@
     B.ellipse(177, DY + 51, 11, 8, '#f6a0b4'); B.ellipse(174, DY + 48, 6, 4, '#fbc4d0'); B.rect(186, DY + 49, 5, 5, '#f6a0b4'); B.px(188, DY + 51, '#c86a84'); B.px(190, DY + 51, '#c86a84');
     B.rect(169, DY + 57, 3, 4, '#d87a94'); B.rect(180, DY + 57, 3, 4, '#d87a94'); B.poly([[170, DY + 44], [172, DY + 40], [175, DY + 44]], '#f6a0b4'); B.px(183, DY + 47, '#2c2a44'); B.hline(174, DY + 43, 5, '#8a4a60');
     B.rect(160, DY + 64, 12, 9, '#fbe27a'); B.hline(160, DY + 72, 12, '#d8b840'); B.hline(162, DY + 67, 7, '#8a7a30'); B.hline(162, DY + 69, 5, '#8a7a30');
+    if (M.desk) M.desk(B);   // 계절 소품 (여름: 아이스커피, 책상 선풍기)
     // 자판
     B.mul(58, DY + 52, 82, 4, SH);
     B.rect(56, DY + 34, 82, 18, '#e4e2e8'); B.hline(56, DY + 34, 82, '#ffffff'); B.hline(56, DY + 51, 82, '#9a98a8');
@@ -292,6 +293,11 @@
     // 팔 (자판 쪽으로 뻗었다)
     B.poly([[56, 350], [54, 332], [58, 318], [68, 314], [72, 330], [70, 350]], '#c4601e'); B.line(54, 332, 58, 318, '#93431c'); B.hline(57, 316, 9, '#93431c');
     B.poly([[140, 350], [142, 332], [138, 318], [128, 314], [124, 330], [126, 350]], '#f9a850'); B.line(142, 332, 138, 318, '#fcc878'); B.hline(129, 316, 9, '#d87226');
+    if (M.summer) { // 여름 (2026-11-16): 반팔. 팔꿈치 아래가 맨팔이고 소매 끝에 한 줄
+      B.poly([[54, 332], [58, 318], [68, 314], [72, 330], [71, 342], [55, 342]], '#d4916a'); B.line(54, 332, 58, 318, '#a8684a'); B.hline(57, 316, 9, '#a8684a'); B.vline(70, 318, 23, '#e8a882'); B.vline(55, 333, 9, '#a8684a');
+      B.poly([[142, 332], [138, 318], [128, 314], [124, 330], [125, 342], [141, 342]], '#f4c49c'); B.line(142, 332, 138, 318, '#fbd8b8'); B.hline(129, 316, 9, '#d4916a'); B.vline(125, 318, 23, '#d4916a'); B.vline(141, 333, 9, '#fbd8b8');
+      B.hline(55, 342, 17, '#c8641e'); B.hline(55, 343, 17, '#e08a34'); B.hline(125, 342, 17, '#e08a34'); B.hline(125, 343, 17, '#fcc878');
+    }
     // 몸통
     B.poly([[62, 352], [64, 334], [72, 323], [88, 318], [108, 318], [124, 323], [132, 334], [134, 352]], '#ee8430');
     B.poly([[108, 318], [124, 323], [132, 334], [134, 352], [116, 352], [112, 330]], '#f9a850');
@@ -344,9 +350,10 @@
     const cell = Math.floor(t * 0.7) % 12, cx = 57 + (cell % 3) * 13, cy = PY + 6 + Math.floor(cell / 3) * 5 + 5;
     S.frame(cx, cy, 14, 6, '#2f8a5c'); S.px(cx + 13, cy + 5, '#2f8a5c');
     tone(S, M.small);
-    // 커피 김
-    for (let k = 0; k < 3; k++) { const u = (t * 0.4 + k / 3) % 1; S.A = 0.7 * (1 - u); S.px(38 + Math.round(Math.sin(u * 6 + k * 2) * 1.5), DY + 45 - Math.round(u * 12), '#ffffff'); }
+    // 커피 김 (여름에는 아이스커피라 김이 없다. 대신 책상 선풍기가 돈다)
+    if (!M.summer) for (let k = 0; k < 3; k++) { const u = (t * 0.4 + k / 3) % 1; S.A = 0.7 * (1 - u); S.px(38 + Math.round(Math.sin(u * 6 + k * 2) * 1.5), DY + 45 - Math.round(u * 12), '#ffffff'); }
     S.A = 1;
+    if (M.summer) fanLive(S, t);
     // 타자 치는 손
     const tap = Math.floor(t * 7) % 4;
     S.rect(60, DY + 45 - (tap === 0 ? 1 : 0), 9, 5, '#e0a078'); S.hline(60, DY + 45 - (tap === 0 ? 1 : 0), 9, '#c88a68'); S.px(61, DY + 44 - (tap === 1 ? 1 : 0), '#e0a078'); S.px(65, DY + 44 - (tap === 3 ? 1 : 0), '#e0a078');
@@ -568,4 +575,69 @@
   root.PXScenes.dayOfficeSpring = scene(variant(DAY, SPRING));
   root.PXScenes.morningOfficeSpring = scene(variant(MORNING, SPRING));
   root.PXScenes.duskOfficeSpring = scene(variant(DUSK, SPRING));
+
+  // 가을 (2026-11-16, 특별일 ginkgo 10-20~11-10): 벚나무가 섰던 길가의 같은 가로수 셋이 노란 은행나무. 유리 앞으로 은행잎이 좌우로 팔랑이며 떨어진다. 달력은 10월. 방 안은 그대로
+  const GINKGO = ['#4a3a14', '#6e5418', '#92701c', '#b88c20', '#d8a828', '#ecc23a', '#f6d85a', '#fbe98a'];
+  let ginkgos = null;
+  const AUTUMN = { month: '10월', season(S, t, M) {
+    tone(S, M.near);
+    for (const [x, y, h] of [[86, 170, 14], [108, 176, 10], [120, 180, 6]]) { S.rect(x - 1, y, 3, h, '#4a3a2c'); S.vline(x + 1, y, h, '#6a5a48'); S.line(x, y, x - 5, y - 8, '#4a3a2c'); S.line(x + 1, y, x + 6, y - 7, '#4a3a2c'); }
+    if (!ginkgos) ginkgos = K.makePuffs(97, [[86, 156, 17, 0.85], [77, 165, 9], [97, 163, 9], [108, 167, 12, 0.85], [120, 173, 8, 0.9]], 0.17, 1.5, 3.2,
+      (x, y, q) => 0.26 + Math.max(0, 1 - (y - 140) / 34) * 0.34 + (q > 0.8 ? 0.14 : 0) + PX.vnoise(x / 8, y / 6, 98) * 0.22);
+    for (const p of ginkgos) K.drawPuff(S, p, GINKGO);
+    // 나무 발치의 보도에 쌓인 잎 (창턱에 가리기 전 몇 줄만 보인다)
+    for (let i = 0; i < 26; i++) { const x = 74 + Math.floor(hash(i * 7 + 1) * 56), y = 177 + Math.floor(hash(i * 5 + 3) * 5); S.px(x, y, hash(i) < 0.5 ? '#ecc23a' : '#d8a828'); if (hash(i * 3) < 0.5) S.px(x + 1, y, '#f6d85a'); }
+    // 유리 앞을 지나는 은행잎: 느리게 떨어지며 좌우로 크게 흔들린다 (부채꼴은 두 칸 가로 + 한 칸 세로)
+    for (let i = 0; i < 12; i++) {
+      const per = 9 + (i % 4) * 1.6, u = ((t + i * 2.7) % per) / per;
+      const x = WX + 20 + (i * 41) % 150 + Math.sin(u * 7 + i) * 9, y = WY + BL + 4 + (i % 3) * 8 + u * 124 + Math.sin(u * 14 + i) * 2;
+      if (x < WX || x >= WX + WW - 1 || y >= WY + WH - 1) continue;
+      const c = u > 0.5 ? '#f6d85a' : '#ecc23a', X = Math.round(x), Y = Math.round(y);
+      S.px(X, Y, c); S.px(X + 1, Y, c); if (Math.floor(u * 6) & 1) S.px(X, Y + 1, '#d8a828'); else S.px(X + 1, Y + 1, '#d8a828');
+    }
+    tone(S, null);
+  } };
+  root.PXScenes.dayOfficeAutumn = scene(variant(DAY, AUTUMN));
+  root.PXScenes.morningOfficeAutumn = scene(variant(MORNING, AUTUMN));
+  root.PXScenes.duskOfficeAutumn = scene(variant(DUSK, AUTUMN));
+
+  // 맑은 여름 (2026-11-16): 한낮 창밖은 더 짙은 하늘에 높이 솟은 소나기구름, 유리 바깥에 붙은 매미 한 마리. 책상에는 머그잔 대신 아이스커피와 작은 선풍기(날개가 돌고 리본이 날린다).
+  //   주인공은 반팔 티(팔꿈치 아래 맨팔). 달력은 8월. 아침·노을은 제 하늘을 그대로 쓴다
+  const FAN = [13, DY + 32];
+  function cicada(S, cx, cy, t) {
+    const tr = (t % 2.6) < 0.2 ? 1 : 0;
+    S.A = 0.55; S.poly([[cx - 1, cy + 2], [cx - 4 - tr, cy + 6], [cx - 3, cy + 12], [cx, cy + 9]], '#eef4f8'); S.poly([[cx + 1, cy + 2], [cx + 4 + tr, cy + 6], [cx + 3, cy + 12], [cx, cy + 9]], '#eef4f8'); S.A = 1;
+    S.line(cx - 3 - tr, cy + 6, cx - 1, cy + 10, '#9aa4b0'); S.line(cx + 3 + tr, cy + 6, cx + 1, cy + 10, '#9aa4b0');
+    S.rect(cx - 1, cy + 1, 3, 9, '#4a3a28'); S.rect(cx - 2, cy, 5, 4, '#5e4a30'); S.hline(cx - 1, cy + 1, 3, '#7a6240'); S.px(cx - 2, cy + 1, '#1c1a20'); S.px(cx + 2, cy + 1, '#1c1a20');
+    S.px(cx - 2, cy + 5, '#1c1a20'); S.px(cx + 2, cy + 5, '#1c1a20'); S.px(cx - 2, cy + 7, '#1c1a20'); S.px(cx + 2, cy + 7, '#1c1a20');
+  }
+  function fanLive(S, t) {
+    const [fx, fy] = FAN, a0 = t * 22;
+    for (let k = 0; k < 3; k++) { const a = a0 + k * 2.094; S.line(fx, fy, Math.round(fx + Math.cos(a) * 5), Math.round(fy + Math.sin(a) * 5), '#c8ccd8'); }
+    S.px(fx, fy, '#5a5e78');
+    for (let k = 0; k < 7; k++) S.px(fx + 9 + k, fy - 2 + Math.round(Math.sin(t * 9 + k * 0.9) * (0.5 + k * 0.25)), k < 3 ? '#e8485a' : '#f06a78');   // 그릴에 묶은 리본
+  }
+  const SUMMER = { month: '8월', summer: true,
+    season(S, t) { cicada(S, WX + WW - 26, WY + BL + 52, t); },
+    desk(B) {
+      const [fx, fy] = FAN;
+      B.mul(fx - 7, DY + 47, 15, 3, SH);
+      B.ellipse(fx, DY + 46, 7, 2, '#8a8ea8'); B.ellipse(fx, DY + 45, 7, 2, '#dcdfe8'); B.rect(fx - 1, fy + 6, 3, 8, '#9a9cb0'); B.vline(fx - 1, fy + 6, 8, '#dcdfe8');
+      B.disc(fx, fy, 7.5, '#9a9cb0'); B.disc(fx, fy, 6.5, '#eef0f4'); for (let r = 2; r < 7; r += 2) for (let a = 0; a < 6.28; a += 0.12) B.px(Math.round(fx + Math.cos(a) * r), Math.round(fy + Math.sin(a) * r), '#c8ccd8');
+      B.px(fx - 6, fy - 3, '#ffffff'); B.px(fx - 5, fy - 4, '#ffffff'); B.rect(fx + 1, fy - 9, 3, 2, '#e8485a');
+      // 아이스커피: 머그잔 자리에 뚜껑 덮은 투명 컵, 얼음, 초록 빨대. 손잡이 자리는 책상 색으로 되돌린다
+      B.rect(45, DY + 49, 4, 11, '#eadfca'); B.rect(44, DY + 47, 2, 2, '#eadfca');
+      B.rect(32, DY + 47, 13, 14, '#7a4e30'); B.rect(32, DY + 47, 13, 5, '#b8a08c'); B.vline(32, DY + 47, 14, '#c8b4a4'); B.vline(44, DY + 47, 14, '#5a3620');
+      B.rect(34, DY + 49, 3, 3, '#f4f6fa'); B.rect(39, DY + 50, 3, 3, '#f4f6fa'); B.rect(36, DY + 53, 3, 2, '#e8ecf4'); B.px(41, DY + 55, '#e8ecf4');
+      B.rect(31, DY + 45, 15, 3, '#f6f4ee'); B.hline(31, DY + 45, 15, '#ffffff'); B.hline(31, DY + 47, 15, '#c4c2cc'); B.rect(40, DY + 37, 2, 9, '#2f8a5c'); B.px(41, DY + 37, '#4f9a60');
+    },
+  };
+  const SUMMER_SKY = { sky: [[0, '#123c9c'], [0.3, '#2058bc'], [0.55, '#3c86d8'], [0.78, '#80b8ea'], [1, '#dcebf2']], clouds: () => [
+    { c: K.makeCloud(61, 104, 124, 104, { tall: 1.6 }), x: 36, y: 172, v: 0.03 },        // 소나기구름: 낮은 건물 뒤에서 높이 솟는다
+    { c: K.makeCloud(62, 64, 22, 26, { puff: 0.13 }), x: 154, y: 80, v: 0.1 },
+    { c: K.makeCloud(63, 30, 8, 10, { puff: 0.14 }), x: 100, y: 52, v: 0.08 },
+  ] };
+  root.PXScenes.dayOfficeSummer = scene(variant(DAY, SUMMER, SUMMER_SKY));
+  root.PXScenes.morningOfficeSummer = scene(variant(MORNING, SUMMER));
+  root.PXScenes.duskOfficeSummer = scene(variant(DUSK, SUMMER));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

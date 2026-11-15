@@ -47,6 +47,19 @@
   // wx.hot(맑은 여름, 2026-11-16): wakeMorningSummer. 얇은 베이지 홑이불, 일찍 뜬 해가 더 세게 들어온 방, 창 바깥 유리에 붙은 매미 한 마리(날개가 가끔 떨린다). 창밖은 그대로
   const HOT = ['#f2ead8', '#dcd2bc', '#c0b49c', '#9a8e78', '#4a3a28', '#5e4a30', '#7a6240', '#1c1a20', '#eef4f8', '#9aa4b0'];
   const PAL_HOT = PAL.concat(HOT), PAL2_HOT = PAL2.concat(HOT);
+  // wx.autumn(가을, 2026-11-16, 특별일 ginkgo): 봄 벚나무 자리의 같은 가지가 노란 은행나무(아침 해를 받아 거의 흰 노랑). wx.rain과 함께면 비에 젖어 짙은 노랑, 잎이 곧게 떨어진다. 밤의 집 가을 판과 같은 가지
+  const GINKGO = ['#4a3a14', '#6e5418', '#92701c', '#b88c20', '#d8a828', '#ecc23a', '#f6d85a', '#fbe98a'];
+  const GINKGO_WET = ['#3a2c10', '#5a4414', '#786018', '#967a1c', '#b09228', '#c8a838', '#d8bc50', '#e4cc70'];
+  const PAL_AU = PAL.concat(GINKGO, GINKGO_WET, ['#2a1c2c', '#5a4050', '#8a98c0']), PAL2_AU = PAL2.concat(GINKGO, GINKGO_WET, ['#2a1c2c', '#5a4050', '#8a98c0']);
+  function leavesDay(S, t, gx, gy, gw, gh, rain) {
+    for (let i = 0; i < (rain ? 5 : 8); i++) {
+      const per = (rain ? 5 : 9) + (i % 3) * 1.8, u = ((t + i * 3.1) % per) / per;
+      const x = gx + 8 + (i * 23) % 58 + u * (rain ? 6 : 30) + Math.sin(u * 7 + i) * (rain ? 1.5 : 8), y = gy + 16 + (i % 4) * 8 + u * (gh - 24) + Math.sin(u * 12 + i) * 2;
+      if (x > gx + gw - 2) continue;
+      const c = rain ? '#c8a838' : u > 0.5 ? '#f6d85a' : '#ecc23a', X = Math.round(x), Y = Math.round(y);
+      S.px(X, Y, c); S.px(X + 1, Y, c); S.px(X + (Math.floor(u * 6) & 1), Y + 1, rain ? '#967a1c' : '#d8a828');
+    }
+  }
   function cicada(S, t, cx, cy) {
     const tr = (t % 2.6) < 0.2 ? 1 : 0;
     S.A = 0.55; S.poly([[cx - 1, cy + 2], [cx - 4 - tr, cy + 6], [cx - 3, cy + 12], [cx, cy + 9]], '#eef4f8'); S.poly([[cx + 1, cy + 2], [cx + 4 + tr, cy + 6], [cx + 3, cy + 12], [cx, cy + 9]], '#eef4f8'); S.A = 1;
@@ -55,13 +68,13 @@
     S.px(cx - 2, cy + 5, '#1c1a20'); S.px(cx + 2, cy + 5, '#1c1a20'); S.px(cx - 2, cy + 7, '#1c1a20'); S.px(cx + 2, cy + 7, '#1c1a20');
   }
   let blossoms = null;
-  function cherryDay(S, t, gx, gy, rain) {
+  function cherryDay(S, t, gx, gy, rain, ramp) {
     const K = PX.kit;
     const br = (pts, wd) => { for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < wd; k++) S.line(gx + pts[i][0], gy + pts[i][1] + k, gx + pts[i + 1][0], gy + pts[i + 1][1] + k, k === 0 ? '#5a4050' : '#2a1c2c'); };
     br([[-2, 4], [16, 9], [38, 7], [58, 13], [74, 17]], 3); br([[16, 9], [24, 26], [20, 42]], 2); br([[38, 7], [48, 24], [46, 34]], 1); br([[58, 13], [66, 28]], 1); br([[24, 26], [34, 32]], 1);
     if (!blossoms) blossoms = K.makePuffs(91, [[gx + 6, gy + 7, 13, 0.8], [gx + 26, gy + 16, 12], [gx + 44, gy + 9, 10], [gx + 22, gy + 38, 8], [gx + 62, gy + 15, 8], [gx + 50, gy + 28, 7], [gx + 34, gy + 30, 6]], 0.15, 1.6, 3.6,
       (x, y, q) => 0.3 + Math.max(0, 1 - (y - gy) / 46) * 0.3 + (q > 0.78 ? 0.14 : 0) + PX.vnoise(x / 9, y / 7, 92) * 0.22);
-    for (const p of blossoms) K.drawPuff(S, p, rain ? BLOSSOM_WET : BLOSSOM);
+    for (const p of blossoms) K.drawPuff(S, p, ramp || (rain ? BLOSSOM_WET : BLOSSOM));
   }
   function petalsDay(S, t, gx, gy, gw, gh, rain) {
     for (let i = 0; i < (rain ? 6 : 10); i++) {
@@ -87,7 +100,7 @@
     S.A = 1;
   }
   function windowView(S, t, gx, gy, gw, gh, wx) {
-    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow), spring = !!(wx && wx.spring), rain = !!(wx && wx.rain), summer = !!(wx && wx.summer);
+    const winter = !!(wx && wx.winter), snow = !!(wx && wx.snow), spring = !!(wx && wx.spring), rain = !!(wx && wx.rain), summer = !!(wx && wx.summer), autumn = !!(wx && wx.autumn);
     const snowTop = snow ? '#ece5d6' : '#fffbe6', snowSide = snow ? '#d4cbbf' : '#fdf0b8';
     const dull = snow || rain;   // 해가 없는 아침
     S.clip(gx, gy, gw, gh);
@@ -250,6 +263,7 @@
       S.A = 1;
     }
     if (spring) { cherryDay(S, t, gx, gy, rain); petalsDay(S, t, gx, gy, gw, gh, rain); }   // 봄: 유리 앞의 벚나무 가지와 꽃잎
+    if (autumn) { cherryDay(S, t, gx, gy, rain, rain ? GINKGO_WET : GINKGO); leavesDay(S, t, gx, gy, gw, gh, rain); }   // 가을: 같은 가지가 은행나무, 팔랑이는 은행잎
     if (rain) rainOnGlass(S, t, gx, gy, gw, gh, summer);
     if (summer) { // 장마: 유리 아랫단의 김 (눅눅한 아침)
       for (let yy = gy + gh - 18; yy < gy + gh; yy++) { S.A = (yy - gy - gh + 18) / 18 * 0.55; for (let xx = gx; xx < gx + gw; xx++) if (hash2(xx, yy * 3) > 0.1) S.px(xx, yy, '#a8b0c4'); }
@@ -307,7 +321,8 @@
     const snow = !!(o && o.snow), winter = snow || !!(o && o.winter);
     // 봄(o.spring)·봄비 아침(o.rain, 봄을 포함): 창밖 벚나무 가지와 꽃잎, 비 오는 아침은 흐린 빛에 햇빛 줄기가 없다. 가구와 이불은 그대로
     // 장마(o.summer, 2026-11-16): 비 오는 창에 벚나무가 없다
-    const summer = !!(o && o.summer), spring = !!(o && (o.spring || (o.rain && !summer))), rain = !!(o && o.rain);
+    const autumn = !!(o && o.autumn);   // 가을(2026-11-16, 특별일 ginkgo): 창밖 가지가 은행나무. 비 오는 가을 아침은 봄비 아침과 같은 흐린 빛
+    const summer = !!(o && o.summer), spring = !!(o && (o.spring || (o.rain && !summer && !autumn))), rain = !!(o && o.rain);
     const hot = !!(o && o.hot);   // 맑은 여름(2026-11-16): 홑이불, 센 아침 해, 유리의 매미
     S.rect(0, 0, W, 300, two ? '#c3d0c4' : '#d9cdbc');
     for (let x = 3; x < W; x += 8) S.vline(x, 0, 292, two ? '#b6c5b8' : '#d0c3b0');
@@ -352,7 +367,7 @@
     // 창문
     const WX = 40, WY = 54, WW = 114, WH = 118;
     const gx = WX + 4, gy = WY + 4, gw = WW - 8, gh = WH - 8;
-    windowView(S, t, gx, gy, gw, gh, { winter, snow, spring, rain, summer });
+    windowView(S, t, gx, gy, gw, gh, { winter, snow, spring, rain, summer, autumn });
     if (hot) { S.L = 0; cicada(S, t, gx + gw - 14, gy + 9); S.L = 1; }
     const wood = '#8c5b3c', woodHi = '#b07c56', woodDk = '#5c3929';
     S.rect(WX, WY, WW, 4, wood); S.rect(WX, WY + WH - 4, WW, 4, wood);
@@ -780,7 +795,7 @@
     lights.push({ x: 90, y: 300, r: 90, c: dim ? [0.06, 0.08, 0.14] : hot ? [0.3, 0.22, 0.06] : [0.22, 0.15, 0.02] });
     lights.push({ x: 97, y: 130, r: 130, c: dim ? [0.08, 0.1, 0.16] : hot ? [0.28, 0.24, 0.12] : [0.2, 0.16, 0.06] });   // 여름 아침은 해가 일찍 떠 더 세게 든다
 
-    return { ambient: dim ? [0.8, 0.81, 0.9] : hot ? [0.9, 0.88, 0.9] : [0.84, 0.82, 0.86], lights, palette: hot ? (two ? PAL2_HOT : PAL_HOT) : summer ? (two ? PAL2_SU : PAL_SU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
+    return { ambient: dim ? [0.8, 0.81, 0.9] : hot ? [0.9, 0.88, 0.9] : [0.84, 0.82, 0.86], lights, palette: hot ? (two ? PAL2_HOT : PAL_HOT) : summer ? (two ? PAL2_SU : PAL_SU) : autumn ? (two ? PAL2_AU : PAL_AU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};
@@ -803,4 +818,9 @@
   // 맑은 여름 (2026-11-16): 얇은 홑이불, 센 아침 해, 유리의 매미
   root.PXScenes.wakeMorningSummer = withOpts({ hot: true }, PAL_HOT);
   root.PXScenes.wakeMorningSummerTwo = withOpts({ hot: true, room: 'two' }, PAL2_HOT);
+  // 가을 (2026-11-16, 특별일 ginkgo): 창밖 은행나무 가지. 비 오는 아침은 젖은 잎과 빗줄기
+  root.PXScenes.wakeMorningAutumn = withOpts({ autumn: true }, PAL_AU);
+  root.PXScenes.wakeMorningRainAutumn = withOpts({ autumn: true, rain: true }, PAL_AU);
+  root.PXScenes.wakeMorningAutumnTwo = withOpts({ autumn: true, room: 'two' }, PAL2_AU);
+  root.PXScenes.wakeMorningRainAutumnTwo = withOpts({ autumn: true, rain: true, room: 'two' }, PAL2_AU);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

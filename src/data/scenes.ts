@@ -85,6 +85,10 @@ export const SCENES: SceneRule[] = [
   // 집의 맑은 여름 (2026-11-16, 비 아닌 여름날. 장마 줄이 위에 있어 비 오는 날은 장마 판이 이긴다): 밤은 난로 자리의 선풍기(고개를 젓는다)와 모기향, 아침은 얇은 홑이불·센 아침 해·유리에 붙은 매미. 투룸 판(…Two)도 그려 두었다
   { scene: 'homeNightSummer', place: 'home', season: ['summer'], focus: -456 },
   { scene: 'wakeMorningSummer', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['summer'], focus: -536 },
+  // 집의 가을 (2026-11-16, 특별일 ginkgo 10-20~11-10): 창밖만 바뀐다. 봄 벚나무 가지 자리의 마당 은행나무와 팔랑이며 떨어지는 잎(밤·아침 같은 가지), 비 오는 가을 아침은 젖은 잎과 흐린 빛. 투룸 판(…Two)도 그려 두었다
+  { scene: 'homeNightAutumn', place: 'home', special: ['ginkgo'], focus: -456 },
+  { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], weather: ['rain'], focus: -536 },
+  { scene: 'wakeMorningAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], focus: -536 },
   // 출근길
   // 1인칭 출근길 (2026-11-15, docs/pixel/scene-subway-grip.js): 막 올라탄 만원 전철 안, 손잡이를 잡고 폰을 본다. 출근길 뒤쪽 15분(07:40의 기본 장면 확인과 겹치지 않게).
   // 비·눈 오는 날은 밖에서 잡은 전철 판이 그대로다(창밖 날씨를 따로 그리지 않아서). 차를 산 사람은 차 안 출근길 컷(…Car)이 나온다
@@ -116,6 +120,14 @@ export const SCENES: SceneRule[] = [
   { scene: 'dayOfficeSpring', place: 'office', season: ['spring'], focus: -556 },
   { scene: 'morningOfficeSpring', place: 'office', minutes: [[h(8), h(11)]], season: ['spring'], focus: -556 },
   { scene: 'duskOfficeSpring', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['spring'], focus: -556 },
+  // 맑은 여름의 회사 (2026-11-16): 한낮 창밖은 짙은 하늘에 높이 솟은 소나기구름, 유리에 붙은 매미, 책상에 아이스커피와 작은 선풍기, 반팔 티. 달력은 8월. 아침·노을은 제 하늘 그대로
+  { scene: 'dayOfficeSummer', place: 'office', season: ['summer'], focus: -556 },
+  { scene: 'morningOfficeSummer', place: 'office', minutes: [[h(8), h(11)]], season: ['summer'], focus: -556 },
+  { scene: 'duskOfficeSummer', place: 'office', minutes: [[h(16, 30), h(18)]], season: ['summer'], focus: -556 },
+  // 가을의 회사 (2026-11-16, 특별일 ginkgo): 봄 벚나무 자리의 길가 가로수 셋이 노란 은행나무, 유리 앞으로 팔랑이며 떨어지는 은행잎. 달력은 10월. 방 안은 그대로
+  { scene: 'dayOfficeAutumn', place: 'office', special: ['ginkgo'], focus: -556 },
+  { scene: 'morningOfficeAutumn', place: 'office', minutes: [[h(8), h(11)]], special: ['ginkgo'], focus: -556 },
+  { scene: 'duskOfficeAutumn', place: 'office', minutes: [[h(16, 30), h(18)]], special: ['ginkgo'], focus: -556 },
   // 퇴근길: 편의점 앞. 맑은 저녁이 기본이고 비 오는 날은 우산. 물린 날은 삼각김밥 하나
   // 1인칭 편의점 계산대 (2026-11-15, docs/pixel/scene-store-counter.js): 퇴근길에 들른 편의점, 점원이 삼각김밥을 찍는 동안 폰으로 종가를 본다. 15분(결산 카드가 그날 저녁 장면으로 삼는 18:30은 피했다).
   // 물린 날은 삼각김밥 하나(…Bad), 겨울은 흰 패딩 소매(…Winter). 가게 안이라 날씨 판은 없다(비 오는 봄·겨울 밤처럼 조건이 둘인 거리 판과 같은 점수라 위에 둔다). 차를 산 사람도 같은 컷

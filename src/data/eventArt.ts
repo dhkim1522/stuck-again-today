@@ -271,6 +271,17 @@ const PATENT: EventArt = {
   alt: '밤의 연구실 책상. 오른쪽에서 들어온 손이 방금 뜯은 국제 우편 봉투에서 꺼낸 두꺼운 소장을 받쳐 들었다. 겉장에 큰 글씨 "소장"과 빨간 법원 인장, 옆면에 색색의 색인 탭. 왼쪽 책상에는 돋보기 아래 똑같이 생긴 칩 둘이 나란히 놓였고 포스트잇 "우리 것" "경쟁사 것". 스탠드 불빛 하나, 창밖은 파란 밤.',
 };
 
+// 만두 이물질: 점심 식탁의 폰과 손도 안 댄 만두 (2026-11-16). 제품·회사 이름 자리는 흐린 띠. 해명 단계도 같은 그림
+const CONTAMINATION: EventArt = {
+  scene: 'dumplingPhoto',
+  alt: '점심시간 식당 식탁. 오른손에 든 폰에 하루 종일 돌고 있는 사진이 떠 있다. 반으로 가른 냉동만두 단면, 속에서 나온 것은 빨간 테두리 안에 모자이크. 제목의 회사 이름 자리는 흐린 띠, 공유 수가 계속 오른다. 왼쪽 찜기의 만두 여섯 개는 손도 대지 않았고 젓가락은 받침에 가지런히 놓였다. 댓글 "오늘 점심은 딴 거".',
+};
+// 원금 보장 상품 손실: 은행 본사 앞에 모인 고객들 (2026-11-16). 은행 이름 자리는 빈 판. 배상 명령 단계도 같은 그림
+const MIS_SELLING: EventArt = {
+  scene: 'bankProtest',
+  alt: '흐린 아침, 은행 본사 유리 로비 앞. 흰머리와 모자의 뒷모습 수십이 모였고 손글씨 피켓이 올라왔다. "원금 보장이라더니", "내 퇴직금 돌려줘!", "은행 말 믿었다". 회전문에는 "영업 중단" 종이가 붙었고 유리 안에서 정장 셋이 팔짱을 낀 채 블라인드 틈으로 내다본다. 왼쪽 가장자리에서 기자의 플래시가 터지고 가는 비가 내린다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -322,7 +333,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'fee-hike': FEE,
   // 전용 그림 (2026-11-15): 먹통, 해킹
   outage: OUTAGE, 'crypto-hack': HACK,
-  'audition-rigging': PRESS, 'mis-selling': PRESS, contamination: PRESS, 'health-food-fine': PRESS,
+  // 전용 그림 (2026-11-16): 만두 이물질(식탁의 폰과 손 안 댄 만두), 원금 보장 상품(본사 앞 피켓)
+  contamination: CONTAMINATION, 'mis-selling': MIS_SELLING,
+  'audition-rigging': PRESS, 'health-food-fine': PRESS,
   // 정부 발표: 규제·대책·방역
   'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,
   'peace-hotline': GOV, 'hydrogen-plan': GOV, 'charger-mandate': GOV,

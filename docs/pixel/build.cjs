@@ -221,6 +221,12 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-share.html'), wrapDoc(page));
   console.log('만듦: mock-share', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
+{ // 초대 복권과 계정 (V3-3): 친구 추가 창, 긁는 즉석 복권(하루 5장), 친구가 시작했을 때 주식 1주, 간단 가입·복구 코드·지문 로그인·이어 하기
+  const page = read('lottery.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__LIFE__*/', () => read('life-icons.js'));
+  fs.writeFileSync(path.join(dir, 'out', 'mock-lottery.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-lottery.html'), wrapDoc(page));
+  console.log('만듦: mock-lottery', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+}
 { // 폰의 뉴스 탭, 내 정보 탭, 알림 한 줄
   const page = read('phone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.page.html'), page);

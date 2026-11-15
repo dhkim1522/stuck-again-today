@@ -58,10 +58,10 @@ export const SCENES: SceneRule[] = [
   // moment가 붙은 줄은 조건 수와 상관없이 그날 늘 먼저 고른다(src/engine/scenes.ts). 퇴근길 둘은 겨울 옷 판이 따로 있어 계절로 가른다
   { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'], card: [14, 106] },
   { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'], card: [14, 106] },
-  { scene: 'specialPayday', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['spring', 'summer', 'autumn'] },
-  { scene: 'specialPaydayWinter', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['winter'] },
+  { scene: 'specialPayday', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['spring', 'summer', 'autumn'], card: [27, 146] },
+  { scene: 'specialPaydayWinter', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['winter'], card: [27, 146] },
   { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'], card: [27, 162], cardCap: '밤, 천장' },
-  { scene: 'specialJackpot', place: 'home', moment: ['bigWin'], cardCap: '치킨 시킨 밤' },
+  { scene: 'specialJackpot', place: 'home', moment: ['bigWin'], card: [0, 82], cardCap: '치킨 시킨 밤' },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },

@@ -93,11 +93,11 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 #nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
 #cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
 .ntabs { position: absolute; left: 0; top: 0; right: 0; height: 44px; z-index: 1; }
-.ntab { position: absolute; top: 0; width: 64px; height: 44px; display: flex; align-items: flex-end; }
+.ntab { position: absolute; top: 0; width: 48px; height: 44px; display: flex; align-items: flex-end; }
 .ntab span { display: flex; width: 100%; height: 36px; align-items: flex-start; justify-content: center; padding-top: 6px; box-sizing: border-box; background: var(--tc2); color: var(--pen-sub); }
 .ntab[aria-selected="true"] span { height: 44px; padding-top: 9px; background: var(--tc); color: var(--pen); }
 .ntab:active span { padding-top: 8px; }
-.ntab .new { position: absolute; right: 8px; top: 12px; width: 6px; height: 6px; background: var(--pen-up); }
+.ntab .new { position: absolute; right: 2px; top: 10px; width: 6px; height: 6px; background: var(--pen-up); }
 .ntab[aria-selected="true"] .new { display: none; }
 .nclose { position: absolute; right: 4px; top: 0; width: 44px; height: 44px; display: flex; align-items: flex-end; }
 .nclose span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #2a2550; color: var(--paper); }
@@ -152,9 +152,73 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .entry .dh { display: flex; align-items: center; gap: 8px; }
 .entry .dh canvas { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
 .entry .dh .d { flex: 1; white-space: nowrap; }
-.entry .today { background: var(--pen); color: var(--paper); padding: 1px 8px 3px; }
+.entry .today, .dsw .today { background: var(--pen); color: var(--paper); padding: 1px 8px 3px; }
 .dline { margin-top: 4px; word-break: keep-all; background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--rule) 26px 28px); }
 .empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--pen-sub); line-height: 28px; }
+
+/* 친구 (V3-3): 결산 뒤 친구들의 하루. 금액은 없고 %·한 줄·그날 매수/매도만. 순위는 두지 않는다(추가한 순서, 나는 맨 위) */
+.ava { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--pen); padding-bottom: 2px; box-sizing: border-box; }
+.ava.me { background: var(--pen) !important; color: var(--paper); }
+.ava.sm { width: 24px; height: 24px; }
+.dsw { display: flex; align-items: center; justify-content: space-between; height: 40px; margin: 2px 0 4px; }
+.dsw button { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--pen); }
+.dsw button:disabled { color: var(--rule); cursor: default; }
+.dsw canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+/* 같은 사건이 있었던 날: 붙인 사진 + 사람마다 그 종목을 어떻게 했나 */
+.same { background: var(--paper-2); padding: 12px 12px 8px; margin: 2px 0 10px; display: flex; flex-direction: column; gap: 8px; }
+.same .top { display: flex; gap: 12px; align-items: flex-start; }
+.same .pic { position: relative; width: 112px; height: 76px; flex: none; background: #fbf8f1; overflow: hidden; box-shadow: 0 0 0 4px #fffdf6, 2px 4px 0 4px var(--rule); margin: 4px 0 0 4px; }
+.same .pic canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.same .pic canvas.paper { mix-blend-mode: multiply; }
+.same .tape { position: absolute; left: 40px; top: -6px; width: 40px; height: 12px; background: rgba(252, 225, 160, 0.75); z-index: 1; }
+.same .cap { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 2px; }
+.same .cap .t11 { word-break: keep-all; }
+.ptag { align-self: flex-start; padding: 1px 8px 3px; background: var(--sun); color: var(--sheet); }
+.ptag.off { background: var(--pen); color: var(--paper); }
+.who { display: flex; align-items: center; gap: 8px; height: 32px; }
+.who .nm { flex: 1; min-width: 0; white-space: nowrap; }
+.bs { padding: 1px 8px 3px; color: #fff8ee; flex: none; }
+.bs.buy { background: #d8454c; }
+.bs.sell { background: #3f6fd8; }
+/* 사람마다 하루 */
+.fe { padding: 10px 0 6px; }
+.fe + .fe { margin-top: 6px; padding-top: 14px; background: repeating-linear-gradient(to right, var(--pen-dim) 0 4px, transparent 4px 8px) left top / 100% 2px no-repeat; }
+.fe .fh { display: flex; align-items: center; gap: 10px; }
+.fe .fh .nmc { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fe .fh .nmc > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fe .tr { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
+.fe .tr > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fe.none .dline { color: var(--pen-dim); background: none; }
+.fe .nw { padding: 1px 6px 3px; background: var(--pen-up); color: var(--paper); margin-left: 6px; }
+.pbtn { height: 48px; background: var(--paper-2); color: var(--pen); box-shadow: inset 0 -4px 0 var(--rule); padding-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; width: 100%; flex: none; }
+.pbtn:active { box-shadow: none; padding-bottom: 0; }
+.pbtn canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.pbtn.main { background: var(--sun); color: var(--sheet); box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.fempty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 0 8px; }
+.fempty canvas { width: 96px; height: 64px; image-rendering: pixelated; }
+.fempty .pbtn { margin-top: 8px; }
+.fempty .pbtn + .pbtn { margin-top: 0; }
+.tk { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 3px; background: var(--sheet); color: var(--sun); margin-left: 4px; }
+.tk canvas { width: 24px; height: 16px; image-rendering: pixelated; }
+.tk.off { color: var(--dim); }
+
+/* 친구 추가 (폰 모달과 같은 틀, 수첩 위에 뜬다) */
+.fadd { padding: 20px; gap: 12px; top: 120px; }
+.fadd .codebox { background: var(--card); padding: 10px 14px 12px; display: flex; align-items: center; gap: 10px; }
+.fadd .codebox .col { flex: 1; }
+.fadd .code { letter-spacing: 4px; text-shadow: 2px 0 currentColor; }
+.fadd .copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; }
+.fadd .inrow { display: flex; gap: 8px; }
+.fadd .field { flex: 1; min-width: 0; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; letter-spacing: 4px; outline: none; }
+.fadd .field::placeholder { color: var(--dim); letter-spacing: 4px; }
+.fadd .field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
+.fadd .add { flex: none; width: 88px; text-align: center; }
+.fadd .add:disabled { background: var(--line); color: var(--dim); box-shadow: none; cursor: default; }
+.fadd .warn { color: var(--sun); margin-top: -4px; }
+.fadd .found { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+.fadd .found .ava { color: var(--sheet); }
+.fadd .main { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.fadd .main .tk { background: var(--sheet); }
 
 /* 도감: 붙여 둔 사진 */
 .prog { padding: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -263,10 +327,11 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <div class="shade" id="shade" hidden></div>
     <div id="nb" role="dialog" aria-modal="true" aria-label="수첩" hidden>
       <div class="ntabs" role="tablist" aria-label="수첩 칸">
-        <button type="button" class="ntab" role="tab" data-s="home" style="left:44px;--tc:#fcd58e;--tc2:#d8b77e"><span class="t9 px-tab">가계부</span></button>
-        <button type="button" class="ntab" role="tab" data-s="goal" style="left:112px;--tc:#9ccbec;--tc2:#82aecb"><span class="t9 px-tab">목표</span></button>
-        <button type="button" class="ntab" role="tab" data-s="diary" style="left:180px;--tc:#f6aaa2;--tc2:#d39490"><span class="t9 px-tab">일기</span><i class="new" id="diaryNew"></i></button>
-        <button type="button" class="ntab" role="tab" data-s="dex" style="left:248px;--tc:#a8dcae;--tc2:#8fbc98"><span class="t9 px-tab">도감</span></button>
+        <button type="button" class="ntab" role="tab" data-s="home" style="left:44px;width:60px;--tc:#fcd58e;--tc2:#d8b77e"><span class="t9 px-tab">가계부</span></button>
+        <button type="button" class="ntab" role="tab" data-s="goal" style="left:108px;--tc:#9ccbec;--tc2:#82aecb"><span class="t9 px-tab">목표</span></button>
+        <button type="button" class="ntab" role="tab" data-s="diary" style="left:160px;--tc:#f6aaa2;--tc2:#d39490"><span class="t9 px-tab">일기</span><i class="new" id="diaryNew"></i></button>
+        <button type="button" class="ntab" role="tab" data-s="friend" style="left:212px;--tc:#cdbcf0;--tc2:#ad9fd2"><span class="t9 px-tab">친구</span><i class="new" id="friendNew"></i></button>
+        <button type="button" class="ntab" role="tab" data-s="dex" style="left:264px;--tc:#a8dcae;--tc2:#8fbc98"><span class="t9 px-tab">도감</span></button>
         <button type="button" class="nclose" id="nbClose" aria-label="수첩 닫기"><span class="px-tab"><canvas width="12" height="12" data-i="x"></canvas></span></button>
       </div>
       <canvas id="cover" width="183" height="288" aria-hidden="true"></canvas>
@@ -308,6 +373,12 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
           <div id="diary"></div>
         </section>
 
+        <!-- 친구 (V3-3): 결산 뒤 친구들의 하루. 날짜를 넘겨 지난날도 본다. 같은 사건이 있었던 날은 맨 위에 나란히 -->
+        <section class="sec" id="sFriend" role="tabpanel" aria-label="친구" hidden>
+          <div class="ph"><span class="t14"><span class="hl" style="--hl:#ddd0f6">친구</span></span><span class="t9 ps" id="fCount"></span></div>
+          <div id="fBody"></div>
+        </section>
+
         <!-- 도감 (codex.src.html의 내용을 종이 위로) -->
         <section class="sec" id="sDex" role="tabpanel" aria-label="사건 도감" hidden>
           <div class="ph"><span class="t14"><span class="hl" style="--hl:#c4e8c6">사건 도감</span></span></div>
@@ -340,6 +411,24 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
         <button type="button" class="btn px6 t11" id="close" style="flex:none">닫기</button>
       </div>
     </div>
+
+    <!-- 친구 추가: 내 코드, 초대장 보내기(보낼 때마다 복권 1장, 하루 5장까지), 친구 코드 넣기 -->
+    <div class="modal px10 fadd" id="fadd" role="dialog" aria-label="친구 추가" hidden>
+      <h1 class="t14 title">친구 추가</h1>
+      <div class="codebox px6">
+        <span class="col"><span class="t9 sub">내 코드</span><span class="t14 code" id="myCode">7Q2K9M</span></span>
+        <button type="button" class="copy px6 t9" id="copy">복사</button>
+      </div>
+      <button type="button" class="btn main px6 t11b" id="invite" style="flex:none"><span>초대장 보내기</span><span class="tk px6 t9" id="tk"><canvas width="12" height="8" data-tk="1"></canvas><span id="tkTx">복권 5장 남음</span></span></button>
+      <span class="t9 sub" style="margin-top:8px">친구 코드</span>
+      <div class="inrow">
+        <input class="field px6 t11" id="field" maxlength="6" placeholder="------" autocomplete="off" spellcheck="false" aria-label="친구 코드">
+        <button type="button" class="btn px6 t11 add" id="addBtn" disabled>추가</button>
+      </div>
+      <span class="t9 warn" id="warn" hidden>없는 코드 · 다시 확인해 주세요</span>
+      <div class="found px6" id="found" hidden><span class="ava px6 t9" id="foundAva"></span><span class="t11" id="foundNm"></span></div>
+      <button type="button" class="btn px6 t11" id="faddClose" style="flex:none">닫기</button>
+    </div>
   </div>
 </div>
 <div id="cmp" role="group" aria-label="시안에서 볼 화면">
@@ -348,6 +437,9 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   <button type="button" class="t9 px6" data-v="goal">목표</button>
   <button type="button" class="t9 px6" data-v="goal-two">목표 투룸 뒤</button>
   <button type="button" class="t9 px6" data-v="diary">일기</button>
+  <button type="button" class="t9 px6" data-v="friend">친구</button>
+  <button type="button" class="t9 px6" data-v="friend-add">친구 추가</button>
+  <button type="button" class="t9 px6" data-v="fresh-friend">친구 없음</button>
   <button type="button" class="t9 px6" data-v="dex">도감</button>
   <button type="button" class="t9 px6" data-v="detail">자세히</button>
   <button type="button" class="t9 px6" data-v="phone">폰 열림</button>
@@ -389,8 +481,14 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
     find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
     news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
-    x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............']
+    x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............'],
+    l: ['............', '.......c....', '......cc....', '.....ccc....', '....cccc....', '...ccccc....', '...ccccc....', '....cccc....', '.....ccc....', '......cc....', '.......c....', '............'],
+    r: ['............', '....c.......', '....cc......', '....ccc.....', '....cccc....', '....ccccc...', '....ccccc...', '....cccc....', '....ccc.....', '....cc......', '....c.......', '............'],
+    plus: ['............', '.....cc.....', '.....cc.....', '.....cc.....', '.....cc.....', '.cccccccccc.', '.cccccccccc.', '.....cc.....', '.....cc.....', '.....cc.....', '.....cc.....', '............'],
+    share: ['.....c......', '....ccc.....', '...c.c.c....', '.....c......', '.....c......', '.....c......', '.cc..c..cc..', '.c...c...c..', '.c.......c..', '.c.......c..', '.ccccccccc..', '............']
   };
+  // 복권 딱지의 작은 표 (12×8, 가운데 점선은 구멍)
+  var TICKET = ['yyyyyyyyyyyy', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', '.yyy.yyyyyy.', '.yyyyyyyyyy.', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', 'yyyy.yyyyyyy'];
   function icons() {
     Array.prototype.forEach.call(document.querySelectorAll('canvas[data-i]'), function (c) {
       var g = c.getContext('2d'), rows = ICON[c.getAttribute('data-i')];
@@ -412,7 +510,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 수첩 겉모습 (183×288칸을 2배로): 가죽 표지, 꿰맨 실, 스프링, 종이 묶음 두께, 분홍 여백 줄, 고무줄, 리본 ──
   function hash2(x, y) { var n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
-  var TAB_COLOR = { home: '#fcd58e', goal: '#9ccbec', diary: '#f6aaa2', dex: '#a8dcae' };
+  var TAB_COLOR = { home: '#fcd58e', goal: '#9ccbec', diary: '#f6aaa2', friend: '#cdbcf0', dex: '#a8dcae' };
   function drawCover(tab) {
     var c = $('cover'), g = c.getContext('2d'), W = 183, H = 288;
     function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
@@ -531,6 +629,134 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     });
   }
 
+  // ── 친구 (V3-3) ── 결산(20:00) 뒤의 하루만: 오늘 %, 누적 %, 오늘의 한 줄, 그날 매수·매도한 종목. 금액·보유 종목은 없다.
+  // 사람 순서는 추가한 순서(나는 맨 위). 순위는 두지 않는다. 같은 사건(가진 종목의 소문·공식 발표가 있던 종목)을 그날 누가 어떻게 했는지 맨 위에 나란히.
+  var PEOPLE = [{ id: 'me', n: '나', me: true }, { id: 'eb', n: '은빈', c: '#f6aaa2' }, { id: 'gw', n: '건우', c: '#a8dcae' }, { id: 'jh', n: '정환', c: '#9ccbec' }, { id: 'yj', n: '윤재', c: '#fcd58e' }];
+  var NEW_FRIEND = { id: 'yg', n: '용관', c: '#e8b4dc', code: 'Y6GW3K' };
+  // 날마다: ev = 같은 사건 [사건 id, 종목, 딱지, 그날 종목 등락], p = 사람마다 [오늘 %, 누적 %, 한 줄 id, 번호, 매수[], 매도[]] (없으면 그날 결산 없음)
+  var FDAYS = [
+    { date: '2026-12-11', ev: ['idol-dating', '별빛엔터', '소문', -0.084], p: {
+      me: [0.028, 0.824, 'friday', 0, ['별빛엔터'], []], eb: [-0.031, 0.126, 'pnl-small-down', 3, [], ['별빛엔터']],
+      gw: [0.004, -0.213, 'pnl-flat', 0, ['매일라면'], []], jh: [-0.062, -0.048, 'bought-then-fell', 1, ['별빛엔터'], ['한빛반도체']],
+      yg: [0.014, 0.061, 'pnl-small-up', 2, [], ['든든금융']] } },
+    { date: '2026-12-10', p: {
+      me: [-0.008, 0.773, 'pnl-small-down', 0, [], []], eb: [0.012, 0.162, 'pnl-small-up', 1, ['은빈제과'], []],
+      gw: [-0.026, -0.216, 'pnl-down', 2, [], ['푸른하늘항공']], jh: [0.003, 0.015, 'no-trade', 0, [], []],
+      yj: [0.034, 0.402, 'pnl-up', 3, ['한빛반도체'], ['새싹바이오']], yg: [-0.004, 0.046, 'pnl-flat', 4, [], []] } },
+    { date: '2026-12-09', ev: ['clinical', '새싹바이오', '공식 발표', 0.30], p: {
+      me: [-0.024, 0.787, 'sold-then-rose', 0, [], ['새싹바이오']], eb: [0.098, 0.148, 'pnl-up', 0, [], []],
+      gw: [0.019, -0.192, 'pnl-small-up', 0, ['새싹바이오'], []], jh: [-0.005, 0.012, 'no-trade', 1, [], []],
+      yj: [0.006, 0.356, 'pnl-small-up', 3, ['새싹바이오'], ['새싹바이오']], yg: [0.021, 0.050, 'pnl-small-up', 1, [], []] } }
+  ];
+  var friends = [], fday = 0, fadded = '';
+  function sPct(r) { return (r > 0.0005 ? '+' : r < -0.0005 ? '-' : '') + pct(r); }
+  function ava(p, sm) { var a = el('span', 'ava px6 t9' + (p.me ? ' me' : '') + (sm ? ' sm' : ''), p.n.charAt(0)); if (!p.me) a.style.background = p.c; a.setAttribute('aria-hidden', 'true'); return a; }
+  function bsTag(kind) { return el('span', 'bs px6 t9 ' + kind, kind === 'buy' ? '매수' : '매도'); }
+  function tkBadge(c, off) { paintRows(c, TICKET, { y: off ? '#6258a0' : '#fcd58e' }); }
+  function drawFriend() {
+    var body = $('fBody'); body.textContent = '';
+    var list = PEOPLE.filter(function (p) { return p.me || friends.indexOf(p.id) >= 0; }).concat(friends.indexOf(NEW_FRIEND.id) >= 0 ? [NEW_FRIEND] : []);
+    var n = list.length - 1;
+    $('fCount').textContent = n ? '친구 ' + n + '명' : '';
+    if (!n) {   // 친구가 없을 때: 흐린 그림 하나, 이름 한 줄, 초대장 보내기(주 버튼)와 코드 넣기
+      var w = el('div', 'fempty'), cv = el('canvas'); cv.width = 48; cv.height = 32; cv.setAttribute('aria-hidden', 'true'); drawCups(cv); w.appendChild(cv);
+      w.appendChild(el('span', 't9 ps', '친구 없음'));
+      var b1 = el('button', 'pbtn main px6 t11b'); b1.type = 'button'; b1.appendChild(el('span', '', '초대장 보내기')); b1.appendChild(ticketBadge()); b1.addEventListener('click', invite); w.appendChild(b1);
+      var b2 = el('button', 'pbtn px6 t11', '친구 코드 넣기'); b2.type = 'button'; b2.addEventListener('click', function () { openAdd(); }); w.appendChild(b2);
+      body.appendChild(w); return;
+    }
+    var D = FDAYS[fday];
+    // 날짜 넘기기 (왼쪽 = 지난날)
+    var sw = el('div', 'dsw'), pv = el('button'), nx = el('button'), mid = el('span', 't11');
+    pv.type = nx.type = 'button'; pv.setAttribute('aria-label', '전날'); nx.setAttribute('aria-label', '다음 날');
+    var ci = el('canvas'); ci.width = ci.height = 12; ci.setAttribute('data-i', 'l'); pv.appendChild(ci);
+    var cj = el('canvas'); cj.width = cj.height = 12; cj.setAttribute('data-i', 'r'); nx.appendChild(cj);
+    pv.disabled = fday >= FDAYS.length - 1; nx.disabled = fday === 0;
+    pv.addEventListener('click', function () { fday++; drawFriend(); $('pg').scrollTop = 0; }); nx.addEventListener('click', function () { fday--; drawFriend(); $('pg').scrollTop = 0; });
+    if (fday === 0) { mid.appendChild(el('span', 't9 today px6', '오늘')); mid.appendChild(document.createTextNode(' ')); }
+    mid.appendChild(document.createTextNode(dateKo(D.date)));
+    sw.appendChild(pv); sw.appendChild(mid); sw.appendChild(nx); body.appendChild(sw);
+    // 같은 사건: 그 종목을 누가 매수·매도했나
+    if (D.ev) {
+      body.appendChild(el('span', 't9 lab', '그날 너 뭐 샀어?'));
+      var ev = DEX_EVENTS.filter(function (x) { return x.id === D.ev[0]; })[0], s = el('div', 'same px6');
+      var top = el('div', 'top'), pic = el('div', 'pic'), c = {};
+      pic.appendChild(el('i', 'tape'));
+      ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (k) { var cv = el('canvas', k); pic.appendChild(cv); c[k] = cv; });
+      pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', EVENT_ALT[D.ev[0]] || '');
+      top.appendChild(pic);
+      var cap = el('div', 'cap'); cap.appendChild(el('span', 'ptag px6 t9' + (D.ev[2] === '소문' ? '' : ' off'), D.ev[2]));
+      cap.appendChild(el('span', 't11', D.ev[1] + ' ' + (ev ? ev.name : ''))); cap.appendChild(el('span', 't9 ' + tone(D.ev[3]), sPct(D.ev[3])));
+      top.appendChild(cap); s.appendChild(top);
+      list.forEach(function (p) {
+        var r = D.p[p.id], row = el('div', 'who'); row.appendChild(ava(p, true)); row.appendChild(el('span', 't9 nm' + (r ? '' : ' pd'), p.n));
+        if (!r) row.appendChild(el('span', 't9 pd', '결산 없음'));
+        else { var b = r[4].indexOf(D.ev[1]) >= 0, sl = r[5].indexOf(D.ev[1]) >= 0; if (b) row.appendChild(bsTag('buy')); if (sl) row.appendChild(bsTag('sell')); if (!b && !sl) row.appendChild(el('span', 't9 pd', '-')); }
+        s.appendChild(row);
+      });
+      body.appendChild(s);
+      var art = EVENT_ART[D.ev[0]]; if (art && WCScenes[art]) setTimeout(function () { WCScenes[art].setup(c, 1)(3); }, 0);
+    }
+    // 사람마다: 이름, 누적 %, 오늘 %(크게), 오늘의 한 줄, 그날 매수·매도
+    list.forEach(function (p) {
+      var r = D.p[p.id], e = el('div', 'fe' + (r ? '' : ' none')), hd = el('div', 'fh');
+      hd.appendChild(ava(p));
+      var nm = el('span', 'nmc'), t = el('span', 't11', p.n); if (p.id === fadded) t.appendChild(el('span', 'nw px6 t9', '새'));
+      nm.appendChild(t); nm.appendChild(el('span', 't9 ps', r ? '누적 ' + sPct(r[1]) : '')); hd.appendChild(nm);
+      hd.appendChild(r ? el('span', 't14 big ' + tone(Math.round(r[0] * 1000)), sPct(r[0])) : el('span', 't9 pd', '결산 없음'));
+      e.appendChild(hd);
+      if (r) {
+        e.appendChild(el('div', 't11 dline', lineOf(r[2], r[3])));
+        var tr = el('div', 'tr');
+        r[4].forEach(function (nm2) { var x = el('span'); x.appendChild(bsTag('buy')); x.appendChild(el('span', 't9', nm2)); tr.appendChild(x); });
+        r[5].forEach(function (nm2) { var x = el('span'); x.appendChild(bsTag('sell')); x.appendChild(el('span', 't9', nm2)); tr.appendChild(x); });
+        if (!r[4].length && !r[5].length) tr.appendChild(el('span', 't9 pd', '매매 없음'));
+        e.appendChild(tr);
+      }
+      e.setAttribute('aria-label', p.n + (r ? ', 오늘 ' + sPct(r[0]) + ', 누적 ' + sPct(r[1]) : ', 결산 없음'));
+      body.appendChild(e);
+    });
+    var add = el('button', 'pbtn px6 t11'); add.type = 'button'; add.style.marginTop = '16px';
+    var pc = el('canvas'); pc.width = pc.height = 12; pc.setAttribute('data-i', 'plus'); add.appendChild(pc); add.appendChild(el('span', '', '친구 추가'));
+    add.addEventListener('click', function () { openAdd(); }); body.appendChild(add);
+    icons();
+  }
+  // 빈 칸 그림: 실 전화기 (종이컵 둘을 잇는 실), 흐린 색
+  function drawCups(c) {
+    var g = c.getContext('2d'); g.clearRect(0, 0, 48, 32);
+    function r(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+    var O = '#a49cbf', F = '#e9dec5', S = '#c9bfd8';
+    for (var i = 0; i <= 10; i++) { var hh = 10 + Math.round(i * 0.6); r(3 + i, 16 - Math.ceil(hh / 2), 1, hh, F); r(3 + i, 16 - Math.ceil(hh / 2), 1, 1, O); r(3 + i, 16 - Math.ceil(hh / 2) + hh - 1, 1, 1, O); r(44 - i, 16 - Math.ceil(hh / 2), 1, hh, F); r(44 - i, 16 - Math.ceil(hh / 2), 1, 1, O); r(44 - i, 16 - Math.ceil(hh / 2) + hh - 1, 1, 1, O); }
+    r(3, 11, 1, 10, O); r(44, 11, 1, 10, O); r(13, 8, 2, 16, O); r(33, 8, 2, 16, O);
+    for (var x = 15; x < 33; x++) r(x, 16 + Math.round(3 * Math.sin(Math.PI * (x - 15) / 18)), 1, 1, S);
+  }
+  function ticketBadge() {
+    var off = !ticketsLeft, t = el('span', 'tk px6 t9' + (off ? ' off' : '')), c = el('canvas'); c.width = 12; c.height = 8; tkBadge(c, off); t.appendChild(c); t.appendChild(el('span', '', tkText())); return t;
+  }
+  // 친구 추가 창
+  // 초대 복권: 초대장을 보낼 때마다 1장, 하루 5장까지 (남은 장 수를 딱지에)
+  var ticketsLeft = 5;
+  function tkText() { return ticketsLeft ? '복권 ' + ticketsLeft + '장 남음' : '복권 다 받음'; }
+  function openAdd(code) {
+    $('fadd').hidden = false; $('scrim').hidden = false; pop();
+    $('tkTx').textContent = tkText(); $('tk').className = 'tk px6 t9' + (ticketsLeft ? '' : ' off'); tkBadge(document.querySelector('canvas[data-tk]'), !ticketsLeft);
+    $('field').value = code || ''; checkCode();
+  }
+  function closeAdd() { $('fadd').hidden = true; $('scrim').hidden = true; }
+  function checkCode() {
+    var v = $('field').value.toUpperCase().replace(/[^0-9A-Z]/g, ''); $('field').value = v;
+    var full = v.length === 6, ok = full && v === NEW_FRIEND.code;
+    $('addBtn').disabled = !ok;
+    $('warn').hidden = !full || ok; $('found').hidden = !ok;
+    if (ok) { var a = $('foundAva'); a.textContent = NEW_FRIEND.n.charAt(0); a.style.background = NEW_FRIEND.c; $('foundNm').textContent = NEW_FRIEND.n; }
+  }
+  function invite() { if (ticketsLeft) ticketsLeft--; if (!$('fadd').hidden) openAdd($('field').value); else drawFriend(); }
+  $('field').addEventListener('input', checkCode);
+  $('addBtn').addEventListener('click', function () { if (friends.indexOf(NEW_FRIEND.id) < 0) friends.push(NEW_FRIEND.id); fadded = NEW_FRIEND.id; closeAdd(); fday = 0; drawFriend(); });
+  $('invite').addEventListener('click', invite);
+  $('faddClose').addEventListener('click', closeAdd);
+  $('copy').addEventListener('click', function () { $('copy').textContent = '복사됨'; setTimeout(function () { $('copy').textContent = '복사'; }, 1400); });
+
   // ── 도감 (codex.src.html과 같은 자료·규칙) ──
   var STAMP = {
     on: ['..cccc..', '.cccccc.', 'cccccckc', 'ckccckkc', 'ckkckkcc', 'cckkkccc', '.cckccc.', '..cccc..'],
@@ -620,24 +846,25 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     $('scrim').hidden = false; $('modal').hidden = false; $('modal').scrollTop = 0; cutOn = !frozen; pop();
     $('close').focus({ preventScroll: true });
   }
-  function closeModal() { $('scrim').hidden = true; $('modal').hidden = true; cutOn = false; }
+  function closeModal() { $('scrim').hidden = true; $('modal').hidden = true; $('fadd').hidden = true; cutOn = false; }
   function pop() { stage.classList.remove('min'); void stage.offsetWidth; if (!frozen) stage.classList.add('min'); }
   $('close').addEventListener('click', closeModal); $('scrim').addEventListener('click', closeModal);
   var wlast = -1e9, wt0 = performance.now() - 3000;
   (function wloop(ms) { if (cutOn && cutFrame && ms - wlast >= (slow ? 600 : 83)) { wlast = ms; cutFrame((ms - wt0) / 1000); } requestAnimationFrame(wloop); })(0);
 
   // ── 수첩 열고 닫기, 칸 바꾸기 ──
-  var tab = 'home', diaryNew = true;
-  var SEC = { home: 'sHome', goal: 'sGoal', diary: 'sDiary', dex: 'sDex' };
+  var tab = 'home', diaryNew = true, friendNew = true;
+  var SEC = { home: 'sHome', goal: 'sGoal', diary: 'sDiary', friend: 'sFriend', dex: 'sDex' };
   function showTab(t, anim) {
-    tab = t; if (t === 'diary') diaryNew = false;
+    tab = t; if (t === 'diary') diaryNew = false; if (t === 'friend') friendNew = false;
     Object.keys(SEC).forEach(function (k) { $(SEC[k]).hidden = k !== t; });
     Array.prototype.forEach.call(document.querySelectorAll('.ntab'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-s') === t)); });
-    $('diaryNew').hidden = !diaryNew; $('nbNew').hidden = !diaryNew;
-    $('nbBtn').setAttribute('aria-label', diaryNew ? '수첩 열기, 새 일기 있음' : '수첩 열기');
+    $('diaryNew').hidden = !diaryNew; $('friendNew').hidden = !friendNew; $('nbNew').hidden = !(diaryNew || friendNew);
+    $('nbBtn').setAttribute('aria-label', diaryNew || friendNew ? '수첩 열기, 새 일기 있음' : '수첩 열기');
     drawCover(t); $('pg').scrollTop = 0;
     var s = $(SEC[t]); s.classList.remove('flip'); if (anim && !frozen) { void s.offsetWidth; s.classList.add('flip'); }
     if (t === 'dex') drawDex();
+    if (t === 'friend') drawFriend();
     icons();
   }
   function openNb(t, anim) {
@@ -646,7 +873,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     stage.classList.remove('in'); void stage.offsetWidth; if (anim && !frozen) stage.classList.add('in');
     showTab(t || tab, false);
   }
-  function closeNb() { $('shade').hidden = true; $('nb').hidden = true; stage.classList.remove('nb', 'in'); closeModal(); $('nbNew').hidden = !diaryNew; }
+  function closeNb() { $('shade').hidden = true; $('nb').hidden = true; stage.classList.remove('nb', 'in'); closeModal(); $('nbNew').hidden = !(diaryNew || friendNew); }
   $('nbBtn').addEventListener('click', function () { openNb(diaryNew ? 'diary' : tab, true); setView(''); });
   $('nbClose').addEventListener('click', function () { closeNb(); setView('closed'); });
   $('shade').addEventListener('click', function () { closeNb(); setView('closed'); });
@@ -658,22 +885,34 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 시안 막대와 주소 끝 ──
   function setView(v) { Array.prototype.forEach.call($('cmp').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
-  function load(c, seen) { me = CASES[c]; loadSeen(seen); filter = ''; diaryNew = c === 'usual'; $('clockDay').textContent = dateKo(me.date) + ' · 집'; drawHome(); drawGoal(); drawDiary(); }
+  function load(c, seen) { me = CASES[c]; loadSeen(seen); filter = ''; diaryNew = c === 'usual'; friendNew = c !== 'fresh'; friends = c === 'fresh' ? [] : ['eb', 'gw', 'jh', 'yj']; fday = 0; fadded = ''; ticketsLeft = 5; $('clockDay').textContent = dateKo(me.date) + ' · 집'; drawHome(); drawGoal(); drawDiary(); }
   function go(v, anim) {
     var fresh = v.indexOf('fresh') === 0, two = /-two$/.test(v); v = v.replace(/-two$/, '');
-    load(fresh ? 'fresh' : two ? 'two' : 'usual', fresh ? [] : SEEN); setView(fresh ? 'fresh' : two ? v + '-two' : v);
+    load(fresh ? 'fresh' : two ? 'two' : 'usual', fresh ? [] : SEEN); setView(fresh ? (v === 'fresh-friend' ? v : 'fresh') : two ? v + '-two' : v);
     if (v === 'closed') { closeNb(); stage.classList.remove('phone'); $('sleep').hidden = false; }
     else if (v === 'phone') phone(true);
     else if (v === 'detail' || v.indexOf('detail-') === 0) { openNb('dex', false); detail(v.slice(7) || 'idol-dating'); }
     else if (v === 'dex-company') { openNb('dex', false); filter = 'company'; drawDex(); }
     else if (fresh) { openNb(v.slice(6) || 'home', anim); $('sleep').hidden = true; }
+    else if (v.indexOf('friend-') === 0) {   // 친구 칸의 상태들
+      var k = v.slice(7);
+      if (k === 'past') fday = 2;
+      if (k === 'added') { friends.push(NEW_FRIEND.id); fadded = NEW_FRIEND.id; }
+      if (k === 'sent') ticketsLeft = 0;
+      openNb('friend', anim);
+      if (k === 'add' || k === 'sent') openAdd();
+      else if (k === 'code') openAdd(NEW_FRIEND.code);
+      else if (k === 'wrong') openAdd('K3MQ8T');
+      setView(k === 'add' ? v : 'friend');
+    }
     else openNb(v, anim);
   }
   Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-v'), true); }); });
   icons();
   // #closed #home(가계부) #goal #diary #dex #dex-company #detail #detail-<사건 id> #phone #fresh #fresh-goal #fresh-diary #fresh-dex(처음: 빈 일기 "결산 없음", 빈 도감),
+  // #friend(친구: 오늘, 같은 사건) #friend-past(지난날: 상한가 사건) #friend-add(친구 추가 창) #friend-code(코드를 넣어 찾은 모습) #friend-wrong(없는 코드) #friend-added(추가한 뒤, 새 딱지) #friend-sent(오늘 복권 5장을 다 받음) #fresh-friend(친구 없음),
   // #home-two #goal-two(천만 원을 넘어 투룸으로 이사한 뒤), 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
-  var start = h || 'closed'; if (!/^(closed|home(-two)?|goal(-two)?|diary|dex|dex-company|phone|fresh(-goal|-diary|-dex)?|detail.*)$/.test(start)) start = 'closed';
+  var start = h || 'closed'; if (!/^(closed|home(-two)?|goal(-two)?|diary|dex|dex-company|phone|fresh(-goal|-diary|-dex|-friend)?|friend(-past|-add|-code|-wrong|-added|-sent)?|detail.*)$/.test(start)) start = 'closed';
   go(start, !frozen);
   if (scrollTo) setTimeout(function () { $('pg').scrollTop = +scrollTo[1]; }, 1200);
 })();

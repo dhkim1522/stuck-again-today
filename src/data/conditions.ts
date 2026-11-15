@@ -81,6 +81,7 @@ export const SPECIAL_DAYS: SpecialRule[] = [
   { id: 'beforeFestival', name: '명절 전날', kind: 'beforeHoliday', match: ['설날', '추석'] },
   { id: 'afterFestival', name: '명절 끝', kind: 'afterHoliday', match: ['설날', '추석'] },
   { id: 'beforeLongBreak', name: '연휴 전날', kind: 'beforeLongBreak', minDays: 3 },
+  { id: 'ginkgo', name: '은행잎', kind: 'dateRange', from: '10-20', to: '11-10' },
   { id: 'christmasEve', name: '크리스마스이브', kind: 'dateRange', from: '12-24', to: '12-24' },
   { id: 'yearEnd', name: '연말', kind: 'dateRange', from: '12-20', to: '12-31' },
   { id: 'newYear', name: '새해', kind: 'dateRange', from: '01-01', to: '01-07' },

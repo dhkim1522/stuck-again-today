@@ -96,8 +96,8 @@ export const SCENES: SceneRule[] = [
   { scene: 'morningSubwaySpring', place: 'commute', label: '출근길', season: ['spring'], focus: -306 },      // 봄 (2026-11-15): 강 건너 둑길의 벚나무, 날리는 꽃잎
   { scene: 'morningSubwayRainSummer', place: 'commute', label: '출근길', season: ['summer'], weather: ['rain'], focus: -306 },   // 장마 (2026-11-16): 잿빛 하늘, 불어난 강, 뒤로 흐르는 비, 김 서린 창, 접은 우산. 차를 산 사람은 비 오는 아침의 차 안(…Car)
   { scene: 'morningSubwaySummer', place: 'commute', label: '출근길', season: ['summer'], focus: -306 },
-  // 가을 은행나무 판 morningSubwayAutumn(그려 둠, 2026-11-16)은 아직 잇지 않았다. 아래 퇴근길의 가을 주석 참고
-  // { scene: 'morningSubwayAutumn', place: 'commute', label: '출근길', special: ['ginkgo'], focus: -306 },   // 맑은 여름 (2026-11-16): 짙은 하늘과 솟은 소나기구름, 반팔 티와 땀 한 방울, 부채질하는 사람, 창에 붙은 매미. 차를 산 사람은 맑은 아침의 차 안(…Car)
+  // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 둑길 은행나무 줄
+  { scene: 'morningSubwayAutumn', place: 'commute', label: '출근길', special: ['ginkgo'], focus: -306 },
   // 회사: 책상(아침·한낮·노을로 빛이 바뀐다), 가끔 화장실 칸
   { scene: 'dayOffice', place: 'office', focus: -556 },
   { scene: 'officeStall', place: 'office', label: '화장실', minutes: [[h(10, 40), h(11)], [h(14, 10), h(14, 30)]], focus: -306 },
@@ -138,13 +138,11 @@ export const SCENES: SceneRule[] = [
   // 맑은 여름 (2026-11-16, 비 아닌 여름 저녁): 해가 길어 아직 밝은 노을 하늘, 펼친 파라솔, 아이스크림 냉동고와 수박, 치킨집의 선풍기, 해충 퇴치등, 반팔 행인, 반팔 티의 주인공. 차를 산 사람은 맑은 저녁의 차 안(…Car)
   { scene: 'nightSummer', place: 'commuteHome', label: '퇴근길', season: ['summer'], focus: -452 },
   { scene: 'nightSummerBad', place: 'commuteHome', label: '퇴근길', season: ['summer'], account: ['stuck'], focus: -452 },
-  // 가을 은행나무 판 (2026-11-16, 그려 둠: nightAutumn·nightAutumnBad·nightRainAutumn·nightRainAutumnBad, 출근길 morningSubwayAutumn, 차 안 …Car 별칭).
-  // 아직 잇지 않았다: 기본 장면(초록 나무 없는 거리, 기본 옷)이 게임이 시작하는 11월의 모습이고 scenes.test.ts도 11월에 기본 장면을 기대한다.
-  // season: ['autumn']으로 이으면 11월 첫날부터 은행나무가 나온다. 이으려면 conditions.ts의 SPECIAL_DAYS에 dateRange 특별일(예: ginkgo, 09-20~11-10)을 두고 special: ['ginkgo']로 거는 쪽을 권한다(기획·개발 몫)
-  // { scene: 'nightAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], focus: -452 },
-  // { scene: 'nightAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], account: ['stuck'], focus: -452 },
-  // { scene: 'nightRainAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], focus: -452 },
-  // { scene: 'nightRainAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], account: ['stuck'], focus: -452 },
+  // 가을 은행나무 (10-20~11-10, 특별일 ginkgo): 봄 벚나무 자리의 은행나무 가지, 쌓인 잎
+  { scene: 'nightAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], focus: -452 },
+  { scene: 'nightAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], account: ['stuck'], focus: -452 },
+  { scene: 'nightRainAutumn', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], focus: -452 },
+  { scene: 'nightRainAutumnBad', place: 'commuteHome', label: '퇴근길', special: ['ginkgo'], weather: ['rain'], account: ['stuck'], focus: -452 },
   // 겨울: 눈 오는 밤(눈이 쌓이고 눈사람이 서 있다. 물린 날은 머리에 눈이 쌓인다), 눈이 없는 날은 겨울 옷만
   { scene: 'nightSnow', place: 'commuteHome', label: '퇴근길', weather: ['snow'], focus: -452 },
   { scene: 'nightSnowBad', place: 'commuteHome', label: '퇴근길', weather: ['snow'], account: ['stuck'], focus: -452 },

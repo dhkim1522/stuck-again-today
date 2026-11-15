@@ -98,11 +98,16 @@ interface Frame {
   opt?: unknown;
 }
 
-/** 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(덮개·시계 같은 장면 위 표시도 그때 함께 고친다) */
-function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: string }) {
+/**
+ * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
+ * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
+ */
+function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
   useEffect(() => {
     const g = ref.current!.getContext('2d')!;
     const S = newSurface(195, 422);
@@ -126,7 +131,8 @@ function SceneCanvas({ frame, label }: { frame: (ms: number) => Frame; label: st
           img.data.set(px);
           g.putImageData(img, 0, 0);
         }
-      }
+        overlayRef.current?.(ms);
+      } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -181,6 +187,12 @@ interface SleepAnim {
 const SLEEP_END = 10.5;
 const DAWN = ['#06050e', '#1e1a38', '#3a2a5c', '#84407a', '#de6f84', '#f9b27c', '#fcd58e', '#fdf0b8'];
 const DAWN_OPACITY = [0.92, 0.84, 0.74, 0.62, 0.5, 0.38, 0.26, 0.12];
+
+/** '#rrggbb' 두 색 사이 (f 0 → a, 1 → b) */
+function mixColor(a: string, b: string, f: number): string {
+  const ch = (s: string, k: number) => parseInt(s.slice(1 + k * 2, 3 + k * 2), 16);
+  return `rgb(${[0, 1, 2].map((k) => Math.round(ch(a, k) + (ch(b, k) - ch(a, k)) * f)).join(',')})`;
+}
 
 function initialAnim(game: Game, firstMorning: boolean): SleepAnim | null {
   const date = world.calendar.dateOf(game.clock.game.day);
@@ -578,26 +590,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     let placeText = L.place;
     let ff = false;
     let zn = 0;
-    const night = nightRef.current!;
     if (a) {
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       const morning = u >= 5.4;
       name = L.homeScene(morning ? 'wakeMorning' : 'homeNight');
       const k = u < 0.4 ? u / 0.4 : u < 1.2 ? 1 : u < 1.6 ? (1.6 - u) / 0.4 : 0; // 자기 전 기지개
       opt = morning ? { alarm: u < SLEEP_END, clock: '07:00' } : { stretch: k };
-      // 덮개: 까매졌다가 새벽빛(보라 → 분홍 → 노랑)을 거쳐 걷힌다. 단계로 끊는다
-      if (u < 1.6) night.style.opacity = '0';
-      else if (u < 2.4) {
-        night.style.background = DAWN[0]!;
-        night.style.opacity = String(Math.ceil(((u - 1.6) / 0.8) * 5) / 5);
-      } else if (u < 5.4) {
-        night.style.background = DAWN[0]!;
-        night.style.opacity = '1';
-      } else if (u < 7) {
-        const q = Math.floor(((u - 5.4) / 1.6) * 8);
-        night.style.background = DAWN[q]!;
-        night.style.opacity = String(DAWN_OPACITY[q]);
-      } else night.style.opacity = '0';
       // 위쪽 시계: 잠든 시각에서 다음 날 07:00까지 빨리 감긴다
       const wake = 24 * 60 + TIME.wakeMinute;
       const f = u < 2.4 ? 0 : u > 6.2 ? 1 : (u - 2.4) / 3.8;
@@ -610,17 +608,43 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       zn = u >= 2.4 && u < 5.6 ? 1 + (Math.floor((u - 2.4) / 0.42) % 3) : 0;
       cut.current = { name, at: -1e9 };
     } else {
-      night.style.opacity = '0';
-      // 장면이 바뀌는 순간: 화면이 잠깐 어두워졌다가 밝아진다 (네 단계)
+      // 장면이 바뀌는 순간: 화면이 잠깐 어두워졌다가 밝아진다 (막은 overlay가 부드럽게)
       if (cut.current.name !== name) cut.current = { name, at: cut.current.name ? ms : -1e9 };
     }
-    const c = (ms - cut.current.at) / 420;
-    coverRef.current!.style.opacity = String(c < 1 ? (Math.ceil((1 - c) * 4) / 4) * (name.startsWith('wakeMorning') ? 1 : 0.85) : 0);
     clockRef.current!.textContent = clock;
     placeRef.current!.textContent = placeText;
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
     return { name, opt };
+  };
+
+  // 그림 위에 덮는 막: 화면 갱신마다 부드럽게 (장면 그림은 위 frame이 1초에 12장)
+  const overlay = (ms: number) => {
+    const a = live.current.anim;
+    const night = nightRef.current!;
+    if (a) {
+      const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
+      // 덮개: 까매졌다가 새벽빛(보라 → 분홍 → 노랑)을 거쳐 걷힌다
+      if (u < 1.6) night.style.opacity = '0';
+      else if (u < 2.4) {
+        night.style.background = DAWN[0]!;
+        night.style.opacity = String((u - 1.6) / 0.8);
+      } else if (u < 5.4) {
+        night.style.background = DAWN[0]!;
+        night.style.opacity = '1';
+      } else if (u < 7) {
+        // 새벽빛 여덟 색 사이를 이어서 (마지막은 걷힘)
+        const p = ((u - 5.4) / 1.6) * DAWN.length;
+        const i = Math.min(DAWN.length - 1, Math.floor(p));
+        const f = p - i;
+        const j = Math.min(DAWN.length - 1, i + 1);
+        night.style.background = mixColor(DAWN[i]!, DAWN[j]!, f);
+        night.style.opacity = String(DAWN_OPACITY[i]! + ((i + 1 < DAWN.length ? DAWN_OPACITY[i + 1]! : 0) - DAWN_OPACITY[i]!) * f);
+      } else night.style.opacity = '0';
+    } else night.style.opacity = '0';
+    // 장면이 바뀌는 순간의 어두운 막: 0.42초에 걸쳐 걷힌다
+    const c = (ms - cut.current.at) / 420;
+    coverRef.current!.style.opacity = String(c < 1 ? (1 - c) * (cut.current.name.startsWith('wakeMorning') ? 1 : 0.85) : 0);
   };
 
   const sleepNow = () => {
@@ -634,7 +658,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   return (
     <>
-      <SceneCanvas frame={frame} label={`${place} 장면`} />
+      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
       <div className="zbox" ref={zRef} aria-hidden="true">

@@ -87,6 +87,7 @@
 **시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V3) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-16 마지막 238개 통과, 알림 배포 뒤. 서버는 `npm run server:test`(처음엔 `npm --prefix server install`), 진짜 서버로 브라우저 흐름은 `node tests/server-play.mjs`(배포한 주소로는 앞에 `PLAY_BASE=<주소>/`). UI 움직임에 steps()를 쓰지 않는다: docs/pixel/UI_RULES.md 움직임 장). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
 
 1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
+   - **남은 확인 하나 (V3-5, 2026-11-16)**: 서버의 1분마다 일(Cron)이 보낸 알림이 진짜 푸시 서비스로 가서 뜨는 것을 낮에 한 번 본다. 지금까지 본 것: 테스트 판에서 창을 닫은 크롬에 진짜 FCM으로 보낸 알림이 뜸(서버와 같은 보내기 코드, `VAPID_FILE`), 배포한 Cron이 계획을 처리함(한국 시각 새벽이라 밤 규칙대로 모아 두고 다음 볼 때 = 아침 7시). 한국 시각 07:00~23:00에 `PLAY_BASE=https://stuck-again-today-test.dhplay.workers.dev/ node tests/push-real.mjs`(1분 뒤 "20:00 결산 도착"이 와야 한다) → 테스트 판 D1에서 qa 계정 지우기. 테스트 판 D1에 남은 qa 계정 셋(qai4so29p·qai52zk6p·qai5y4aep)도 그때 함께 지운다.
 2. **오는 대로 붙일 것 (디자인·메인 몫을 기다리는 중)**
    - 결산 카드 사진의 자르는 자리: 디자이너가 `src/data/scenes.ts`의 줄마다 `card: [x, y]`(없으면 `CARD_DEFAULT` 14, 198)와 `cardCap`(사진 설명, 없으면 날씨로 "비 오는/눈 오는 퇴근길")을 채우면 코드는 고칠 것 없음. 지금 채운 것: 상한가 날 둘 [14, 106], 크게 물린 날 [27, 162]·"밤, 천장", 대박 날 "치킨 시킨 밤"(내가 정한 말, 자리는 기본). 월급날·차 안(`…Car`) 판은 기본 자리라 캡처로 확인이 필요하다(`#2030-moment-bigwin-card-still` 등, 아래 확인 방법).
    - 월급날 폰이 월급 한 줄뿐이라 허전하면 디자인이 보완한다(메인 결정: 잔액 = 실제 현금이 먼저). 게임 쪽은 고칠 것 없음.

@@ -73,6 +73,9 @@ const ROCKET: EventArt = {
 const FIRE: EventArt = {
   scene: 'factoryFire',
   alt: '밤, 공장 지붕에서 불길과 검은 연기가 솟는다. 소방차가 사다리를 뻗고 두 사람이 호스로 물을 쏜다.',
+  stages: {
+    resume: { scene: 'factoryResume', alt: '맑은 아침, 같은 공장. 무너졌던 지붕 자리에 새 은빛 판이 덧대어졌고 굴뚝에서 다시 흰 김이 오른다. 정문의 빨간 현수막 "재가동" 앞에서 안전모를 쓴 직원들이 손뼉을 친다.' },
+  },
 };
 const RIDE: EventArt = {
   scene: 'futureRide',
@@ -158,12 +161,44 @@ const MA: EventArt = {
       scene: 'maRumor',
       alt: '밤, 이불 속에서 본 폰. 회사 익명 단톡방에 "7층 회의실에 회계사들 또 옴", "회사 팔린다는 말 있던데" 하는 글이 올라온다.',
     },
+    deny: {
+      scene: 'taxAudit',
+      alt: '7층 회의실. 유리벽 너머로 "세무조사" 조끼를 입은 사람들이 서류 상자를 쌓고 있다. 앞에서 주인공과 동료가 커피를 든 채 들여다본다. "회계사가 아니었어… 우리 안 팔리는 거야?"',
+    },
   },
 };
 const CELEB: EventArt = {
   scene: 'celebRumor',
   alt: '밤, 이불 속에서 본 폰. 단톡방에 "그분이 담았다더라", "그분 누구" 하는 글이 오가고, 거래량이 벌써 열 배라는 말이 올라온다.',
-  stages: { filed: { scene: BOARD.scene, alt: BOARD.alt }, nope: { scene: BOARD.scene, alt: BOARD.alt } },
+  stages: {
+    filed: { scene: 'filingScreen', alt: '밤, 모니터에 뜬 "주식등의 대량보유상황보고서". 보고자 김슈퍼, 보유 비율 5.02%. 돋보기를 든 손이 그 숫자를 들여다본다.' },
+    nope: { scene: 'frontDesk', alt: '회사 안내 데스크. 수화기를 든 직원이 두 손을 들어 어깨를 으쓱한다. "그런 투자자… 모르는데요?" 전화기의 불이 계속 깜빡이고 책상에는 문의 쪽지가 수북하다.' },
+  },
+};
+// 유튜버 추천주: 방송 화면 → 구독 취소
+const YOUTUBER: EventArt = {
+  scene: 'youtubePick',
+  alt: '밤, 방송 화면. 헤드셋을 쓴 노랑머리 유튜버가 치솟는 차트를 가리키며 입을 크게 벌렸다. 자막 "무조건 간다!!", LIVE, 시청자 수가 늘고 채팅이 쏟아진다.',
+  stages: {
+    dump: { scene: 'unsubscribe', alt: '같은 채널 화면. 영상은 지워졌고 "구독을 취소할까요?" 창에 주인공의 손가락이 닿아 있다. 구독자 수가 줄줄이 떨어지고 댓글은 "영상 올리기 전에 샀다며".' },
+  },
+};
+// 새벽 SNS 막말: 새벽의 폰 → 지워진 글과 캡처
+const GAFFE: EventArt = {
+  scene: 'dawnPost',
+  alt: '새벽 4시 12분, 어두운 침실. 비단 잠옷 소매에 금시계를 찬 회장의 손이 폰을 들었다. 화면의 글 "요즘 직원들은 너무 편하다." 반응 수가 미친 듯 는다.',
+  stages: {
+    sorry: { scene: 'deletedPost', alt: '아침, 폰 화면. 그 자리에는 "이 게시물은 삭제되었습니다"와 사과 한 줄뿐인데, 아래 답글마다 그 글의 캡처가 붙어 있다. "캡처는 영원하다."' },
+  },
+};
+// 경영진 횡령: 압수 상자 행렬 → 주차장의 차 세 대 → 해명은 기자회견
+const EMBEZZLE: EventArt = {
+  scene: 'seizedBoxes',
+  alt: '아침 사옥 로비. "압수"라 적힌 상자를 안은 수사관들이 줄지어 회전문으로 나가고, 유리 밖에서 기자들의 플래시가 터진다. 안내 데스크 직원은 입을 가렸다.',
+  stages: {
+    more: { scene: 'garageCars', alt: '회장 집 지하 주차장. 덮개를 씌운 차 세 대. 수사관이 덮개 하나를 들추고 손전등을 비추자 반짝이는 검은 보닛이 드러난다. "3대째".' },
+    clear: { scene: 'pressBow', alt: PRESS.alt },
+  },
 };
 
 export const EVENT_ART: Record<string, EventArt> = {
@@ -183,12 +218,13 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 바다: 시추·뱃길
   'oil-discovery': SEA, 'cruise-reopen': SEA,
   // 단계별·전용 그림 (V2-7): 실적(소문 단톡방 → 흑자 책상 / 적자 책상), 대선 테마주(유세장 → 내려가는 엘리베이터), 대주주 매각(노을 창의 회장),
-  // 자사주 소각(드럼통), 유상증자(윤전기 → 빈 금고), 인수합병설(익명방 → 체결식 악수), 큰손 매수설(단톡방 → 시세판)
+  // 자사주 소각(드럼통), 유상증자(윤전기 → 빈 금고), 인수합병설(익명방 → 체결식 악수 / 세무 조사 회의실), 큰손 매수설(단톡방 → 공시 돋보기 / 안내 데스크),
+  // 유튜버 추천주(방송 화면 → 구독 취소), 새벽 SNS 막말(새벽의 폰 → 지워진 글과 캡처), 횡령(압수 상자 → 주차장의 차 세 대 → 기자회견), 공장 화재(불 → 재가동)
   earnings: EARNINGS, 'earnings-shock': EARNINGS_SHOCK, 'political-theme': POLITICAL, 'block-sale': BLOCK_SALE, buyback: BUYBACK,
-  'rights-offering': RIGHTS, 'ma-target': MA, 'celeb-buy': CELEB,
+  'rights-offering': RIGHTS, 'ma-target': MA, 'celeb-buy': CELEB, 'youtuber-pick': YOUTUBER, 'ceo-gaffe': GAFFE, embezzle: EMBEZZLE,
   // 시세판: 숫자가 움직인 사건
   'global-crash': BOARD, 'trading-frenzy': BOARD,
-  delisting: BOARD, 'youtuber-pick': BOARD, 'patent-suit': BOARD,
+  delisting: BOARD, 'patent-suit': BOARD,
   'gas-price-up': BOARD, 'crypto-rally': BOARD, 'lithium-stake': BOARD, 'vc-ipo': BOARD,
   // 금리·환율: 중앙은행
   'rate-cut': BANK, 'rate-hike': BANK, 'fx-surge': BANK,
@@ -205,7 +241,7 @@ export const EVENT_ART: Record<string, EventArt> = {
   'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
   'retail-hit': QUEUE,
   // 사과 기자회견: 회사가 사고를 친 사건
-  embezzle: PRESS, 'ceo-gaffe': PRESS, outage: PRESS, 'fee-hike': PRESS, 'crypto-hack': PRESS, 'contract-renewal': PRESS,
+  outage: PRESS, 'fee-hike': PRESS, 'crypto-hack': PRESS, 'contract-renewal': PRESS,
   'audition-rigging': PRESS, 'battery-fire': PRESS, 'mis-selling': PRESS, 'data-leak': PRESS, contamination: PRESS, 'health-food-fine': PRESS,
   // 정부 발표: 규제·대책·방역
   'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,

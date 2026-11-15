@@ -1,10 +1,10 @@
 <title>오늘도 물렸다 수첩 시안</title>
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 장면 위쪽 오른편, 배속 버튼 아래 줄에 [수첩][소리] 버튼(52×52 둘, 사이 4px = 배속 묶음 너비 108px).
+/* 배치: 폰 세로 화면 390×844 하나. 장면 오른쪽 위에는 도트 아이콘 둘만: [수첩][설정] (52×52 둘, 사이 4px, 시계와 윗줄을 맞춤. 설정 창은 settings.src.html).
    수첩을 누르면 덮개가 장면을 덮고 종이 수첩이 위에서 내려앉는다(x 12, y 100, 366×616). 아래 폰 시트의 "내 투자" 한 줄(y 728~)과는 12px 띄운다.
-   수첩이 열린 동안 폰은 덮개 밑에 있어 열 수 없고, 폰이 열린 동안에는 수첩 버튼이 숨는다(소리 버튼과 같이). 둘은 동시에 열리지 않는다.
-   칸 넷: 살림 / 일기 / 도감 / 설정. 지금 게임의 내 정보 탭(src/ui/MeTab.tsx)과 도감 시안(codex.src.html)의 내용을 옮겼다.
+   수첩이 열린 동안 폰은 덮개 밑에 있어 열 수 없고, 폰이 열린 동안에는 위쪽 아이콘 둘이 숨는다. 수첩·설정·폰은 동시에 열리지 않는다.
+   칸 셋: 살림 / 일기 / 도감 (설정은 2026-11-15 사용자 결정으로 따로 뺐다). 지금 게임의 내 정보 탭(src/ui/MeTab.tsx)과 도감 시안(codex.src.html)의 내용을 옮겼다.
    수첩은 폰 화면이 아니라 종이라서 밝은 종이 바탕에 짙은 잉크 글자, 칸은 점선 줄로 나눈다. 글꼴·크기·계단 모서리·움직임 규칙은 폰과 같다.
    아래 막대는 시안을 보는 막대(게임 화면이 아님). */
 [hidden] { display: none !important; }
@@ -44,19 +44,15 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
 .px-tab { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% 100%, 0 100%); }
 
-/* 장면 위 표시: 오른쪽은 배속 묶음 아래에 [수첩][소리] */
+/* 장면 위 표시: 오른쪽은 아이콘 둘 [수첩][설정] */
 .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
-.speed button { width: 48px; height: 44px; color: var(--sub); }
-.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .row2 { display: flex; gap: 4px; }
 .hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); display: flex; align-items: center; justify-content: center; }
 .hbtn:active { background: var(--line); }
-.hbtn canvas { width: 24px; height: 24px; image-rendering: pixelated; color: var(--sub); }
-.hbtn canvas.off { color: var(--dim); }
-.hbtn .new { position: absolute; right: 8px; top: 8px; width: 6px; height: 6px; background: var(--up); }
+.hbtn canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.hbtn .new { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; background: var(--up); box-shadow: 0 0 0 2px var(--bg); }
 #stage.nb .row2, #stage.phone .row2 { display: none; }
 .sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; }
 #stage.phone .sleep { display: none; }
@@ -174,16 +170,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .cell.no .pic canvas { position: static; width: 32px; height: 32px; image-rendering: pixelated; }
 .cell.no .txt { color: var(--pen-dim); }
 
-/* 설정 */
-.set { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0 12px; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) left bottom / 100% 2px no-repeat; }
-.set .col { min-width: 0; }
-.set .t9 { word-break: keep-all; }
-.tg { flex: none; width: 76px; height: 40px; background: var(--paper-2); color: var(--pen-sub); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--rule); text-align: center; }
-.tg[aria-pressed="true"] { background: var(--sun); color: var(--pen); box-shadow: inset 0 -4px 0 var(--sun-deep); }
-.tg:active { box-shadow: none; padding-bottom: 0; }
-.dream { flex: none; height: 52px; margin-top: 24px; background: var(--paper-2); color: var(--pen-sub); text-align: center; padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--rule); }
-.dream:active { box-shadow: none; padding-bottom: 0; }
-.dream-note { text-align: center; margin-top: 8px; color: var(--pen-sub); }
 
 /* 수첩 위에 뜨는 것: 도감 자세히 보기, 꿈이었다 확인 (폰의 모달과 같은 틀) */
 .scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 6; }
@@ -233,13 +219,9 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <div class="hud">
       <div class="clock px6"><span class="t14">20:35</span><span class="t9 sub">12월 11일 금 · 집</span></div>
       <div class="hud-right">
-        <div class="speed px6" role="group" aria-label="시간 빠르기">
-          <button type="button" class="t11 px6" aria-pressed="true">1x</button>
-          <button type="button" class="t11 px6" aria-pressed="false">2x</button>
-        </div>
         <div class="row2">
-          <button type="button" class="hbtn px6" id="nbBtn" aria-label="수첩 열기, 새 일기 있음"><canvas width="12" height="12" id="nbIcon"></canvas><i class="new" id="nbNew"></i></button>
-          <button type="button" class="hbtn px6" id="sndBtn" aria-label="소리 끄기"><canvas width="12" height="12" id="sndIcon"></canvas></button>
+          <button type="button" class="hbtn px6" id="nbBtn" aria-label="수첩 열기, 새 일기 있음"><canvas width="16" height="16" id="nbIcon"></canvas><i class="new" id="nbNew"></i></button>
+          <button type="button" class="hbtn px6" id="setBtn" aria-label="설정"><canvas width="16" height="16" id="setIcon"></canvas></button>
         </div>
       </div>
     </div>
@@ -274,7 +256,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
         <button type="button" class="ntab" role="tab" data-s="home" style="left:44px;--tc:#fcd58e;--tc2:#d8b77e"><span class="t9 px-tab">살림</span></button>
         <button type="button" class="ntab" role="tab" data-s="diary" style="left:112px;--tc:#f6aaa2;--tc2:#d39490"><span class="t9 px-tab">일기</span><i class="new" id="diaryNew"></i></button>
         <button type="button" class="ntab" role="tab" data-s="dex" style="left:180px;--tc:#a8dcae;--tc2:#8fbc98"><span class="t9 px-tab">도감</span></button>
-        <button type="button" class="ntab" role="tab" data-s="set" style="left:248px;--tc:#c2bcf0;--tc2:#a29cd0"><span class="t9 px-tab">설정</span></button>
         <button type="button" class="nclose" id="nbClose" aria-label="수첩 닫기"><span class="px-tab"><canvas width="12" height="12" data-i="x"></canvas></span></button>
       </div>
       <canvas id="cover" width="183" height="288" aria-hidden="true"></canvas>
@@ -320,15 +301,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
           <div id="groups"></div>
         </section>
 
-        <!-- 설정 -->
-        <section class="sec" id="sSet" role="tabpanel" aria-label="설정" hidden>
-          <div class="ph"><span class="t14"><span class="hl" style="--hl:#d6d2f6">설정</span></span></div>
-          <div class="set"><span class="col"><span class="t11">알림</span><span class="t9 ps">켜 둔 채 다른 창을 볼 때만</span></span><button type="button" class="tg px6 t9" id="tgNotify" aria-pressed="false">꺼짐</button></div>
-          <div class="set"><span class="col"><span class="t11">소리</span><span class="t9 ps">위쪽 소리 버튼과 같아요</span></span><button type="button" class="tg px6 t9" id="tgSound" aria-pressed="true">켜짐</button></div>
-          <div class="set"><span class="col"><span class="t11">움직임 줄이기</span><span class="t9 ps">화면 흔들림·번짐 없이 바로 떠요</span></span><button type="button" class="tg px6 t9" id="tgMotion" aria-pressed="false">꺼짐</button></div>
-          <button type="button" class="dream px6 t11" id="dreamBtn">꿈이었다</button>
-          <span class="t9 dream-note">내 재산만 처음으로 돌아가요</span>
-        </section>
       </div>
     </div>
 
@@ -344,12 +316,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
         <button type="button" class="btn px6 t11" id="close" style="flex:none">닫기</button>
       </div>
     </div>
-    <!-- 꿈이었다 확인 -->
-    <div class="modal px10 confirm" id="confirm" role="dialog" aria-modal="true" aria-labelledby="dreamTtl" hidden>
-      <span class="t14 title" id="dreamTtl">전부 꿈이었다면</span>
-      <span class="t9 sub txt" id="dreamTxt"></span>
-      <div class="btns"><button type="button" class="btn px6 t11" id="dreamNo">그만두기</button><button type="button" class="btn main px6 t11b" id="dreamYes">꿈에서 깨기</button></div>
-    </div>
   </div>
 </div>
 <div id="cmp" role="group" aria-label="시안에서 볼 화면">
@@ -358,8 +324,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   <button type="button" class="t9 px6" data-v="diary">일기</button>
   <button type="button" class="t9 px6" data-v="dex">도감</button>
   <button type="button" class="t9 px6" data-v="detail">자세히</button>
-  <button type="button" class="t9 px6" data-v="set">설정</button>
-  <button type="button" class="t9 px6" data-v="dream">꿈이었다</button>
   <button type="button" class="t9 px6" data-v="phone">폰 열림</button>
   <button type="button" class="t9 px6" data-v="fresh">처음</button>
 </div>
@@ -409,21 +373,11 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     });
   }
   function paintRows(c, rows, pal) { var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); for (var y = 0; y < rows.length; y++) for (var x = 0; x < rows[y].length; x++) { var k = rows[y][x]; if (pal[k]) { g.fillStyle = pal[k]; g.fillRect(x, y, 1, 1); } } }
-  // 수첩 버튼: 스프링 달린 빨간 수첩(이름표, 고무줄, 리본). 색을 그대로 쓴다
-  var NB = ['............', '.wkkkkkkkkk.', '.kllllllbck.', '.wcccccccbk.', '.kcppppccbk.', '.wcppppccbk.', '.kcccccccbk.', '.wcccccccbk.', '.kcccccccbk.', '.wddddddbdk.', '.kkkkkrkkkk.', '......r.....'];
-  paintRows($('nbIcon'), NB, { k: '#3a1e2a', w: '#e8e6f0', l: '#d8745a', c: '#b4523f', d: '#8a3a36', p: '#f3ead6', b: '#2a2550', r: '#ff6b6b' });
-  // 소리 (게임의 SoundToggle과 같은 그림)
-  var SPEAKER = ['............', '....c.......', '...cc.......', '..ccc.......', 'cccccc......', 'cccccc......', 'cccccc......', 'cccccc......', '..ccc.......', '...cc.......', '....c.......', '............'];
-  var WAVES = ['............', '............', '.........c..', '.......c..c.', '........c.c.', '........c.c.', '........c.c.', '........c.c.', '.......c..c.', '.........c..', '............', '............'];
-  var CROSS = ['............', '............', '............', '............', '.......c...c', '........c.c.', '.........c..', '........c.c.', '.......c...c', '............', '............', '............'];
-  var soundOn = true;
-  function drawSound() {
-    var c = $('sndIcon'); c.className = soundOn ? '' : 'off'; var col = getComputedStyle(c).color;
-    var g = c.getContext('2d'); g.clearRect(0, 0, 12, 12); g.fillStyle = col;
-    [SPEAKER, soundOn ? WAVES : CROSS].forEach(function (rows) { for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'c') g.fillRect(x, y, 1, 1); });
-    $('sndBtn').setAttribute('aria-label', soundOn ? '소리 끄기' : '소리 켜기');
-    $('tgSound').setAttribute('aria-pressed', String(soundOn)); $('tgSound').textContent = soundOn ? '켜짐' : '꺼짐';
-  }
+  // 위쪽 아이콘 둘 (16×16칸을 2배로 32px, 색을 그대로). settings.src.html과 같은 그림
+  var NB = ['................', '...kkkkkkkkbkkk.', '...klllllllbllk.', '.wwwwccccccbcck.', '..ssccpppppbcck.', '...kccpqqqpbcck.', '.wwwwcpppppbcck.', '..sscccccccbcck.', '...kcccccccbcck.', '.wwwwccccccbcck.', '..sscccccccbcck.', '...kcccccccbcck.', '.wwwwccccccbcck.', '..ssdddddddbddk.', '...kkkkkrkkbkkk.', '........r.......'];
+  paintRows($('nbIcon'), NB, { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' });
+  var GEAR = ['......lllg......', '..lg..lggh..lg..', '..hgllggggllgh..', '...lggggggggh...', '...lggggggggh...', '..lgggghhggggg..', 'llggggh..hgggglg', 'lggggh....lggggh', 'lggggh....lggggh', 'hhggggh..lgggghh', '..hggggllggggh..', '...lggggggggh...', '...lggggggggh...', '..lghhgggghhgl..', '..hh..lggh..hh..', '......hhhh......'];
+  paintRows($('setIcon'), GEAR, { l: '#e2def8', g: '#a8a2dc', h: '#6258a0' });
   // 폰 목록의 종목 그림 자리(시안용: 바탕색 타일에 막대)
   Array.prototype.forEach.call(document.querySelectorAll('canvas[data-logo]'), function (c) {
     var g = c.getContext('2d'); g.fillStyle = c.getAttribute('data-logo'); g.fillRect(1, 0, 18, 20); g.fillRect(0, 1, 20, 18);
@@ -432,7 +386,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
   // ── 수첩 겉모습 (183×288칸을 2배로): 가죽 표지, 꿰맨 실, 스프링, 종이 묶음 두께, 분홍 여백 줄, 고무줄, 리본 ──
   function hash2(x, y) { var n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
-  var TAB_COLOR = { home: '#fcd58e', diary: '#f6aaa2', dex: '#a8dcae', set: '#c2bcf0' };
+  var TAB_COLOR = { home: '#fcd58e', diary: '#f6aaa2', dex: '#a8dcae' };
   function drawCover(tab) {
     var c = $('cover'), g = c.getContext('2d'), W = 183, H = 288;
     function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
@@ -617,27 +571,15 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     $('scrim').hidden = false; $('modal').hidden = false; $('modal').scrollTop = 0; cutOn = !frozen; pop();
     $('close').focus({ preventScroll: true });
   }
-  function closeModal() { $('scrim').hidden = true; $('modal').hidden = true; $('confirm').hidden = true; cutOn = false; }
+  function closeModal() { $('scrim').hidden = true; $('modal').hidden = true; cutOn = false; }
   function pop() { stage.classList.remove('min'); void stage.offsetWidth; if (!frozen) stage.classList.add('min'); }
   $('close').addEventListener('click', closeModal); $('scrim').addEventListener('click', closeModal);
   var wlast = -1e9, wt0 = performance.now() - 3000;
   (function wloop(ms) { if (cutOn && cutFrame && ms - wlast >= (slow ? 600 : 83)) { wlast = ms; cutFrame((ms - wt0) / 1000); } requestAnimationFrame(wloop); })(0);
 
-  // ── 꿈이었다 ──
-  $('dreamTxt').textContent = '내 주식과 현금이 처음 ' + (START / 10000) + '만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.';
-  function askDream() { $('scrim').hidden = false; $('confirm').hidden = false; pop(); $('dreamNo').focus({ preventScroll: true }); }
-  $('dreamBtn').addEventListener('click', askDream); $('dreamNo').addEventListener('click', closeModal); $('dreamYes').addEventListener('click', closeModal);
-
-  // ── 설정 단추 ──
-  function toggle(id, on) { $(id).setAttribute('aria-pressed', String(on)); $(id).textContent = on ? '켜짐' : '꺼짐'; }
-  $('tgNotify').addEventListener('click', function () { toggle('tgNotify', $('tgNotify').getAttribute('aria-pressed') !== 'true'); });
-  $('tgMotion').addEventListener('click', function () { toggle('tgMotion', $('tgMotion').getAttribute('aria-pressed') !== 'true'); });
-  $('tgSound').addEventListener('click', function () { soundOn = !soundOn; drawSound(); });
-  $('sndBtn').addEventListener('click', function () { soundOn = !soundOn; drawSound(); });
-
   // ── 수첩 열고 닫기, 칸 바꾸기 ──
   var tab = 'home', diaryNew = true;
-  var SEC = { home: 'sHome', diary: 'sDiary', dex: 'sDex', set: 'sSet' };
+  var SEC = { home: 'sHome', diary: 'sDiary', dex: 'sDex' };
   function showTab(t, anim) {
     tab = t; if (t === 'diary') diaryNew = false;
     Object.keys(SEC).forEach(function (k) { $(SEC[k]).hidden = k !== t; });
@@ -673,15 +615,14 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     if (v === 'closed') { closeNb(); stage.classList.remove('phone'); $('sleep').hidden = false; }
     else if (v === 'phone') phone(true);
     else if (v === 'detail' || v.indexOf('detail-') === 0) { openNb('dex', false); detail(v.slice(7) || 'idol-dating'); }
-    else if (v === 'dream') { openNb('set', false); askDream(); }
     else if (v === 'dex-company') { openNb('dex', false); filter = 'company'; drawDex(); }
     else if (fresh) { openNb('home', anim); $('sleep').hidden = true; }
     else openNb(v, anim);
   }
   Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-v'), true); }); });
-  drawSound(); icons();
-  // #closed #home #diary #dex #dex-company #detail #detail-<사건 id> #set #dream #phone #fresh, 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
-  var start = h || 'closed'; if (!/^(closed|home|diary|dex|dex-company|set|dream|phone|fresh|detail.*)$/.test(start)) start = 'closed';
+  icons();
+  // #closed #home #diary #dex #dex-company #detail #detail-<사건 id> #phone #fresh, 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
+  var start = h || 'closed'; if (!/^(closed|home|diary|dex|dex-company|phone|fresh|detail.*)$/.test(start)) start = 'closed';
   go(start, !frozen);
   if (scrollTo) setTimeout(function () { $('pg').scrollTop = +scrollTo[1]; }, 1200);
 })();

@@ -142,9 +142,17 @@
     S.box(sx + 4, by, bw, 20, '#3f78e0'); S.hline(sx + 5, by + 18, bw - 2, '#2b4fb0'); K.text(S, sx + 4 + ((bw - 22) >> 1), by + 4, '매도', '#fffbe6', 'b');
     S.box(sx + 8 + bw, by, bw, 20, '#2a2550'); K.text(S, sx + 8 + bw + ((bw - 22) >> 1), by + 4, '매수', '#6258a0', 'b');
   }
+  // 차 안 판 (…Car, 2026-11-15): 빨간불 앞에 선 차 안(scene-drive.js의 퇴근길 컷)에서 거치대의 폰을 빼 들었다.
+  // 차 안 컷을 그대로 바탕으로 깔고(거치대는 비고 손은 핸들에 없다) 그 위에 같은 손과 폰을 얹는다. 겨울이면 유리에 성에.
+  function carBase(S, t, o) {
+    const car = root.PXScenes.nightClearCar;
+    car.draw(S, t, { winter: !!(o && o.winter), handheld: true, name: o && o.name, price: o && o.price, change: o && o.change });
+    S.L = 0; S.A = 1; S.unclip();
+  }
   function limitUp(S, t, o) {
-    const B = getStreet();
-    S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
+    const inCar = !!(o && o.car);
+    if (inCar) carBase(S, t, o);
+    else { const B = getStreet(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, px0 = 30, py0 = 168, pw = 90, ph = 186;
     // 폰의 붉은 빛이 번진다
     for (const [r, a] of [[120, 0.07], [84, 0.08], [56, 0.1]]) { S.A = a * (0.8 + 0.2 * Math.sin(t * 6)); S.disc(px0 + pw / 2, py0 + 80, r, '#ff5a5a'); }
@@ -254,20 +262,21 @@
     K.text(S, sx + sw - 14, fy + 19, '원', '#9d97d6', 's');
   }
   function payday(S, t, o) {
-    const B = getDusk();
-    S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
+    const inCar = !!(o && o.car);
+    if (inCar) carBase(S, t, o);
+    else { const B = getDusk(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186, PAY = payOf(o);
     const hit = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.14), got = cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.5;
-    // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다
+    // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다 (차 안 판은 차 안 컷의 신호등이 따로 있다)
     const green = cyc > 5.5 && cyc < 12, blinkG = cyc > 10.5 && (Math.floor(t * 4) & 1);
-    for (const [r, a] of [[11, 0.14], [7, 0.4], [4, 1]]) { S.A = a; S.disc(178, 142, r, green ? '#4a2030' : '#ff4a4a'); S.disc(178, 164, r, green && !blinkG ? '#49e08c' : '#1e3a30'); }
+    if (!inCar) for (const [r, a] of [[11, 0.14], [7, 0.4], [4, 1]]) { S.A = a; S.disc(178, 142, r, green ? '#4a2030' : '#ff4a4a'); S.disc(178, 164, r, green && !blinkG ? '#49e08c' : '#1e3a30'); }
     S.A = 1;
     // 전광판: 흐린 주황 글자가 왼쪽으로 흐른다
-    S.clip(8, 137, 26, 10);
+    if (!inCar) { S.clip(8, 137, 26, 10);
     for (let i = 0; i < 5; i++) { const x = 34 - ((t * 9 + i * 11) % 44); S.A = 0.5; S.rect(Math.round(x), 139, 6, 6, '#ff9a3c'); S.A = 0.9; S.rect(Math.round(x) + 1, 140, 4, 4, '#ffc080'); }
-    S.A = 1; S.unclip();
+    S.A = 1; S.unclip(); }
     // 가끔 버스가 지나간다: 노란 창 불빛이 뒤로 흐른다
-    const bus = cyc > 8.6 && cyc < 11.2;
+    const bus = !inCar && cyc > 8.6 && cyc < 11.2;
     if (bus) {
       const u = (cyc - 8.6) / 2.6, bx = Math.round(W + 60 - u * (W + 150));
       S.A = 0.28; S.rect(bx, 238, 80, 30, '#2a2048'); S.A = 1;
@@ -563,11 +572,17 @@
   }
 
   const winter = (fn) => (S, t, o) => fn(S, t, Object.assign({}, o, { winter: true }));
+  const car = (fn, w) => (S, t, o) => fn(S, t, Object.assign({}, o, { car: true, winter: !!w }));
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.specialLimitUp = { w: W, h: H, draw: limitUp };
   root.PXScenes.specialLimitUpWinter = { w: W, h: H, draw: winter(limitUp) };
   root.PXScenes.specialPayday = { w: W, h: H, draw: payday };
   root.PXScenes.specialPaydayWinter = { w: W, h: H, draw: winter(payday) };
+  // 차를 산 사람 (게임이 이름 뒤에 Car를 붙인다. src/ui/App.tsx variantScene): 빨간불 앞 차 안에서 폰을 빼 들었다
+  root.PXScenes.specialLimitUpCar = { w: W, h: H, draw: car(limitUp) };
+  root.PXScenes.specialLimitUpWinterCar = { w: W, h: H, draw: car(limitUp, true) };
+  root.PXScenes.specialPaydayCar = { w: W, h: H, draw: car(payday) };
+  root.PXScenes.specialPaydayWinterCar = { w: W, h: H, draw: car(payday, true) };
   root.PXScenes.specialBigLoss = { w: W, h: H, draw: bigLoss };
   root.PXScenes.specialJackpot = { w: W, h: H, draw: jackpot };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

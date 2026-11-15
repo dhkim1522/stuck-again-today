@@ -64,7 +64,11 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     { id: 'loss', scene: 'specialBigLoss', name: '크게 물린 날', ck: '21:10', pl: '11월 27일 금 · 집', desc: '방바닥에 누워 올려다본 천장. 꺼진 방등과 몰딩, 머리맡 벽의 꼬마전구. 고양이가 얼굴 위에서 내려다본다. 들어 올린 폰에는 오늘 -8.2%와 파란 종목 셋. 가끔 폰이 얼굴로 떨어진다.' },
     { id: 'jackpot', scene: 'specialJackpot', name: '대박 날', ck: '20:30', pl: '12월 4일 금 · 집', desc: '위에서 내려다본 책상. 치킨 한 상자, 피자 한 판, 맥주 둘, 영수증. 왼손에 닭다리, 오른손에 맥주 캔. 모니터와 폰은 온통 빨갛고 고양이 앞발이 치킨 쪽으로 슬금슬금 들어온다.' },
     { id: 'limit-winter', scene: 'specialLimitUpWinter', name: '상한가 날 (겨울)', ck: '18:40', pl: '1월 15일 금 · 퇴근길', desc: '같은 상한가 날의 겨울. 소매가 흰 롱패딩이고 소맷단은 초록 니트다.' },
-    { id: 'payday-winter', scene: 'specialPaydayWinter', name: '월급날 (겨울)', ck: '18:20', pl: '12월 24일 목 · 퇴근길', desc: '같은 월급날의 겨울. 흰 롱패딩 소매와 초록 니트 소맷단.' }
+    { id: 'payday-winter', scene: 'specialPaydayWinter', name: '월급날 (겨울)', ck: '18:20', pl: '12월 24일 목 · 퇴근길', desc: '같은 월급날의 겨울. 흰 롱패딩 소매와 초록 니트 소맷단.' },
+    { id: 'limit-car', scene: 'specialLimitUpCar', name: '상한가 날 (차 안)', ck: '18:40', pl: '11월 20일 금 · 퇴근길', desc: '차를 산 사람의 상한가 날. 빨간불 앞에 선 차 안에서 거치대의 폰을 빼 들었다. 거치대는 비었고 손은 핸들에 없다. 앞차 브레이크등과 룸미러의 헤드폰은 차 안 컷 그대로.' },
+    { id: 'payday-car', scene: 'specialPaydayCar', name: '월급날 (차 안)', ck: '18:20', pl: '11월 25일 수 · 퇴근길', desc: '차를 산 사람의 월급날. 같은 차 안, 폰에 월급이 들어왔다 줄줄이 빠진다. 신호등·버스는 차 안 컷의 것을 쓴다.' },
+    { id: 'limit-winter-car', scene: 'specialLimitUpWinterCar', name: '상한가 날 (겨울, 차 안)', ck: '18:40', pl: '1월 15일 금 · 퇴근길', desc: '겨울의 차 안 상한가 날. 유리 귀퉁이에 성에가 끼고 소매는 흰 패딩.' },
+    { id: 'payday-winter-car', scene: 'specialPaydayWinterCar', name: '월급날 (겨울, 차 안)', ck: '18:20', pl: '12월 24일 목 · 퇴근길', desc: '겨울의 차 안 월급날.' }
   ];
   var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
   var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');

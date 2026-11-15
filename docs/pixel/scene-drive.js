@@ -576,6 +576,8 @@
     K.over(S, getInterior(night));
     mirrorView(S, t, night, weather); headphones(S, t);
     cluster(S, t, night, ctx);
+    // 특별 장면의 차 안 판(scene-special.js)은 거치대에서 폰을 빼 들고 있어 거치대만 비고 손도 핸들에 없다 (o.handheld)
+    if (o.handheld) { const { x, w } = PH; S.rect(x + 16, DASH - 2, 22, 8, '#121020'); S.hline(x + 17, DASH - 2, 20, '#2e2c44'); S.rect(x + 24, DASH - 8, 6, 8, '#1a1828'); S.rect(x + 20, DASH - 12, 14, 5, '#1a1828'); S.hline(x + 21, DASH - 12, 12, '#3a3850'); return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 }; }
     phone(S, t, ctx);
     const P = night ? SKIN_NIGHT : SKIN_DAY, wear = winter ? (night ? PUFF_N : PUFF) : (night ? HOOD_N : HOOD);
     handOnWheel(S, 148, P, wear, -1, t);

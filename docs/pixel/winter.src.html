@@ -79,7 +79,9 @@ h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
     { id: 'wake-snow-two', scene: 'wakeMorningSnowTwo', name: '눈 오는 아침, 투룸', ck: '07:00', pl: '12월 18일 금 · 집', desc: '투룸의 눈 오는 아침.' },
     { id: 'xmas', scene: 'nightWinterXmas', name: '연말 퇴근길', ck: '18:30', pl: '12월 23일 화 · 퇴근길', desc: '연말(12월 20일~31일)의 맑은 겨울 저녁. 편의점 2층 벽에 꼬마전구 세 줄이 깜빡이고, 문에 리스, 창 안 담배 진열장 앞에 작은 트리가 섰다.' },
     { id: 'xmas-snow', scene: 'nightSnowXmas', name: '연말, 눈 오는 퇴근길', ck: '18:40', pl: '12월 24일 수 · 퇴근길', desc: '연말의 눈 오는 밤. 같은 장식에 눈사람이 산타 모자를 썼다.' },
-    { id: 'xmas-rain-bad', scene: 'nightRainWinterBadXmas', name: '연말, 비 오는 날 크게 물림', ck: '18:40', pl: '12월 26일 금 · 퇴근길', desc: '연말에 비까지 오고 크게 물린 날. 장식은 반짝이는데 주인공은 폰만 본다.' }
+    { id: 'xmas-rain-bad', scene: 'nightRainWinterBadXmas', name: '연말, 비 오는 날 크게 물림', ck: '18:40', pl: '12월 26일 금 · 퇴근길', desc: '연말에 비까지 오고 크게 물린 날. 장식은 반짝이는데 주인공은 폰만 본다.' },
+    { id: 'alley-winter', scene: 'dayAlleyWinter', name: '겨울 낮 골목', ck: '08:20', pl: '1월 9일 금 · 출근길', desc: '기준 그림 낮 골목의 맑은 겨울. 하늘이 더 희고 차고 구름은 납작하다. 나무는 잎이 다 져서 잔가지만 하늘에 걸렸고 길에는 가는 가지 그림자. 산마루에 잔설, 꽃 상자와 텃밭은 비었고(비닐을 덮었다), 창문에는 뽁뽁이, 대파 자리에 귤 상자. 주인공은 흰 롱패딩에 입김.' },
+    { id: 'alley-snow', scene: 'dayAlleySnow', name: '눈 오는 낮 골목', ck: '08:20', pl: '12월 18일 금 · 출근길', desc: '눈 오는 아침의 낮 골목. 잿빛 하늘에 눈이 내리고 먼 도시는 흐려졌다. 가지·지붕·난간·차양·담 갓돌·상자 위에 눈, 차양 끝 고드름, 길은 눈에 덮여 가운데만 밟혀 다져졌고 발자국이 이어진다. 가게 옆에 눈삽, 해가 없어 그림자가 없다.' }
   ];
   var cv = document.getElementById('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422);
   var S = new PX.Surface(195, 422), cur = LIST[0], pick = document.getElementById('pick');

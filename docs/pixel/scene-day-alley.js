@@ -5,6 +5,9 @@
 //   앞: 건물·담·길·전봇대·나무 (한 번 그려 두고 얹는다. 나뭇잎 그림자가 흔들리는 3장)
 //   맨 앞: 움직이는 것 (빨래, 새, 고양이, 주인공, 떨어지는 잎)
 // 색은 팔레트로 맞추지 않고 직접 고른 색을 그대로 쓴다. 그늘은 어둡게 하면서 파랗게 민다(SH).
+// 겨울 (2026-11-15): dayAlleyWinter(맑은 겨울 낮: 찬 하늘과 납작한 구름, 잎 떨어진 나무, 겨울 옷과 입김, 귤 상자, 빈 텃밭)와
+//   dayAlleySnow(눈 오는 날: 흐린 하늘, 지붕·담·차양·상자 위의 눈과 고드름, 눈 덮인 길의 발자국, 내리는 눈. 해가 없어 그림자가 없다).
+//   판은 M(0 기본, 1 겨울, 2 눈)으로 가르고 바탕은 판마다 따로 캐시한다. 기본 판은 한 칸도 바뀌지 않는다.
 (function (root) {
   'use strict';
   const PX = root.PX;
@@ -17,29 +20,70 @@
   const BX = 110;            // 건물 오른쪽 끝
   const INK = '#1c1a34';
 
+  let M = 0;                 // 0 기본(여름), 1 겨울, 2 눈
+  let T = 0;                 // post(내리는 눈)가 읽는 시각
+  const CACHE = [{}, {}, {}];
+  // 눈 색: 햇빛 아래의 흰 눈 (위가 가장 밝고 아래 그늘은 푸르다)
+  const SNOW = ['#f8faff', '#e6ebf7', '#bcc6de'];
+  const SNOW_FAR = ['#e4eaf6', '#ccd6ec'];
+
   // ───────── 하늘 ─────────
   const SKY_KEYS = [[0, '#1e4ca6'], [0.3, '#2f68c6'], [0.55, '#4a8cdc'], [0.78, '#74b0ea'], [1, '#b6d9f5']];
-  let skyCache = null;
-  function skyGrad() { return skyCache || (skyCache = K.bandSky(W, H, SKY_KEYS, 20, 236)); }
+  const SKY_WINTER = [[0, '#2a5cb0'], [0.3, '#4a84cc'], [0.55, '#7eb0de'], [0.78, '#b4cee8'], [1, '#e6e9f0']];   // 더 희고 찬 하늘, 지평선은 흰 회색
+  const SKY_SNOW = [[0, '#6c7898'], [0.4, '#8c96b2'], [0.75, '#aab2c6'], [1, '#c4c9d6']];                       // 눈구름이 덮인 하늘
+  function skyGrad() {
+    const c = CACHE[M];
+    return c.sky || (c.sky = K.bandSky(W, H, M === 2 ? SKY_SNOW : M === 1 ? SKY_WINTER : SKY_KEYS, 20, 236));
+  }
 
   // ───────── 구름 ─────────
-  let clouds = null;
+  const COLD = ['#ffffff', '#f4f6fa', '#e0e6f0', '#c4cce0', '#a8b0cc', '#949cc0'];
   function drawClouds(S, t) {
-    if (!clouds) {
-      clouds = [
+    if (M === 2) return;   // 눈 오는 날은 하늘 전체가 구름
+    const c = CACHE[M];
+    if (!c.clouds) {
+      c.clouds = M === 0 ? [
         { c: K.makeCloud(202, 96, 84, 70), x: 70, y: 206, v: 0.035 },
         { c: K.makeCloud(101, 128, 112, 110, { skew: 0.08 }), x: 164, y: 244, v: 0.03 },
         { c: K.makeCloud(303, 46, 12, 16, { puff: 0.11 }), x: 146, y: 66, v: 0.1 },
         { c: K.makeCloud(404, 30, 8, 10, { puff: 0.12 }), x: 100, y: 122, v: 0.08 },
         { c: K.makeCloud(505, 24, 7, 8, { puff: 0.13 }), x: 186, y: 100, v: 0.08 },
         { c: K.makeCloud(606, 14, 4, 5, { puff: 0.16 }), x: 124, y: 82, v: 0.1 },
+      ] : [ // 겨울: 뭉게구름 대신 낮고 납작한 구름 몇 장
+        { c: K.makeCloud(212, 110, 26, 46, { puff: 0.1 }), x: 60, y: 226, v: 0.035 },
+        { c: K.makeCloud(111, 90, 18, 34, { puff: 0.1 }), x: 150, y: 246, v: 0.03 },
+        { c: K.makeCloud(313, 52, 9, 16, { puff: 0.11 }), x: 140, y: 80, v: 0.1 },
+        { c: K.makeCloud(414, 30, 6, 9, { puff: 0.12 }), x: 96, y: 128, v: 0.08 },
       ];
     }
-    for (const c of clouds) {
+    for (const cl of c.clouds) {
       const span = W + 240;
-      const x = ((c.x + t * c.v + 120) % span + span) % span - 120;
-      K.blitCloud(S, c.c, x, c.y);
+      const x = ((cl.x + t * cl.v + 120) % span + span) % span - 120;
+      if (M === 0) K.blitCloud(S, cl.c, x, cl.y); else K.blitCloud(S, cl.c, x, cl.y, COLD);
     }
+  }
+  // 눈이 얹힌 턱: (x, y)가 턱의 윗줄, 그 위로 th칸. 가장자리는 얇고 군데군데 두껍다
+  function cap(B, x, y, w, th, seed, far) {
+    const col = far ? SNOW_FAR : SNOW;
+    for (let k = 0; k < w; k++) {
+      const xx = x + k; if (xx < 0 || xx >= W) continue;
+      const edge = k === 0 || k === w - 1 ? 1 : 0;
+      const hgt = Math.max(1, th - edge - (hash2(xx * 3 + seed, y) < 0.3 ? 1 : 0) + (th > 2 && hash2(xx + seed, y * 5) > 0.8 ? 1 : 0));
+      for (let j = 1; j <= hgt; j++) B.px(xx, y - j, far ? (j === hgt ? col[0] : col[1]) : (j === hgt ? col[0] : j === 1 && hgt > 1 ? col[2] : col[1]));
+    }
+    if (w > 12) for (let k = 2; k < w - 2; k += 5 + (hash(k + seed) * 4 | 0)) if (hash(k * 7 + seed) < 0.5) B.px(x + k, y, col[1]);
+  }
+  // 고드름: 처마 끝에서 아래로. 길이는 제각각
+  function icicles(B, x, y, w, seed) {
+    for (let k = 1; k < w - 1; k += 3 + (hash(k + seed) * 4 | 0)) {
+      const len = 2 + (hash(k * 5 + seed) * 5 | 0);
+      B.vline(x + k, y, len, '#d8e4f6'); B.px(x + k, y + len, '#eef4fc'); if (len > 3) B.vline(x + k + 1, y, len - 2, '#aebcd8');
+    }
+  }
+  // 바탕의 한 구역을 색 쪽으로 섞는다 (흐린 날의 먼 경치)
+  function tint(S, x0, y0, w, h, c, a) {
+    const rgb = PX.rgb(c), col = S.col;
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const i = (y * W + x) * 3; col[i] += (rgb[0] - col[i]) * a; col[i + 1] += (rgb[1] - col[i + 1]) * a; col[i + 2] += (rgb[2] - col[i + 2]) * a; }
   }
 
   // ───────── 먼 산과 도시 ─────────
@@ -84,6 +128,11 @@
       const sa = vnoise((x + 1) / 44, 3.1, 7) < vnoise((x - 1) / 44, 3.1, 7); // 왼쪽을 보는 비탈
       for (let y = Math.round(a); y < 262; y++) S.px(x, y, y - a < 3 + (sa ? 3 : 0) ? '#aecaf0' : '#a0beeb');
       for (let y = Math.round(b); y < 262; y++) S.px(x, y, y - b < 2 ? '#98b6e8' : '#8cabe2');
+      if (M) { // 겨울: 산마루에 잔설 (앞 산은 조금 덜)
+        const sn = 2 + 3 * vnoise(x / 7, 2, 9);
+        for (let y = Math.round(a); y < a + sn; y++) S.px(x, y, y - a < 1 ? '#f4f7fd' : '#d6e0f2');
+        if (vnoise(x / 9, 5, 11) > 0.55) S.px(x, Math.round(b), '#e8eef8');
+      }
     }
     // 산 위 송신탑
     const tx = 171, ty = Math.round(226 - 16 * vnoise(tx / 44, 3.1, 7) - 5 * vnoise(tx / 12, 1.2, 8));
@@ -103,6 +152,8 @@
       S.vline(x + 10, 259, 4, '#b8c8e4'); S.vline(x + 20, 259, 4, '#b8c8e4');
     }
     farLayer(S, FAR[2]);
+    if (M === 2) tint(S, 96, 196, 99, 100, '#a9b1c4', 0.42);   // 눈 오는 날: 먼 경치가 잿빛에 잠긴다
+    else if (M === 1) tint(S, 96, 196, 99, 100, '#c8d4ec', 0.14);
   }
 
   // ───────── 나뭇잎 덩이 ─────────
@@ -176,11 +227,17 @@
     B.poly([[158, 270], [163, 270], [171, 258], [171, 256]], '#e7a183');
     B.hline(171, 256, 25, '#edb294'); B.hline(162, 269, 34, '#8e4744');
     B.rect(184, 249, 9, 8, '#3d76c6'); B.vline(185, 250, 6, '#6fa4e6'); B.vline(192, 250, 7, '#2a569e'); B.hline(184, 249, 9, '#8fbaf0');
+    if (M === 2) { cap(B, 163, 257, 33, 3, 3, true); cap(B, 184, 249, 9, 2, 4, true); }   // 아랫집 지붕과 물탱크의 눈
     // 나무 꼭대기
-    tuft(B, 12, 128, 284, 12, 6, LEAF_FAR, 26);
-    tuft(B, 13, 152, 281, 10, 8, LEAF_FAR, 30);
-    tuft(B, 14, 166, 285, 7, 5, LEAF_FAR, 14);
-    tuft(B, 15, 193, 280, 6, 7, LEAF_FAR, 14);
+    if (M) { // 겨울: 잎이 진 가지 끝만 담 위로 보인다
+      const tw = (x, y, h, seed) => { for (let k = 0; k < 5; k++) { const dx = ((hash(seed + k) * 7) | 0) - 3, hh = h - (k & 1) * 2; B.vline(x + dx, y - hh, hh, k % 2 ? '#6a6484' : '#524c6c'); if (M === 2) B.px(x + dx, y - hh - 1, '#e6ebf7'); } };
+      tw(134, 290, 9, 1); tw(157, 289, 11, 7); tw(170, 290, 7, 13); tw(193, 288, 10, 19);
+    } else {
+      tuft(B, 12, 128, 284, 12, 6, LEAF_FAR, 26);
+      tuft(B, 13, 152, 281, 10, 8, LEAF_FAR, 30);
+      tuft(B, 14, 166, 285, 7, 5, LEAF_FAR, 14);
+      tuft(B, 15, 193, 280, 6, 7, LEAF_FAR, 14);
+    }
   }
 
   // ───────── 앞 장면: 낮은 담 ─────────
@@ -201,8 +258,10 @@
     // 갓돌
     B.rect(x0 - 1, 284, W - x0 + 1, 4, '#e3dfd4'); B.hline(x0 - 1, 284, W - x0 + 1, '#fbf8ee'); B.hline(x0 - 1, 287, W - x0 + 1, '#a09dab');
     B.mul(x0, 288, W - x0, 2, SH);
-    // 밑동의 이끼와 풀
-    for (let x = x0; x < W; x++) { const hv = hash2(x, 77); if (hv < 0.5) B.px(x, GY - 1, hv < 0.2 ? '#5f8f58' : '#86a868'); if (hv < 0.12) B.px(x, GY - 2, '#6f9c5c'); }
+    if (M === 2) cap(B, x0 - 1, 284, W - x0 + 1, 3, 21);   // 갓돌 위의 눈
+    // 밑동의 이끼와 풀 (겨울에는 마른 풀)
+    const G1 = M ? '#9a8a66' : '#5f8f58', G2 = M ? '#b8a878' : '#86a868', G3 = M ? '#a89a70' : '#6f9c5c';
+    for (let x = x0; x < W; x++) { const hv = hash2(x, 77); if (hv < 0.5) B.px(x, GY - 1, hv < 0.2 ? G1 : G2); if (hv < 0.12) B.px(x, GY - 2, G3); }
   }
 
   // ───────── 앞 장면: 건물 ─────────
@@ -216,13 +275,15 @@
     B.mul(2, 152, 44, 3, SH);
     // 빨래 장대
     B.vline(88, 156, 22, '#6a7390'); B.vline(108, 156, 22, '#6a7390');
-    // 난간 위 화분
-    pot(B, 48, 171, 7); tuft(B, 21, 51, 168, 4, 4, LEAF, 9);
-    B.px(50, 165, '#f47a8c'); B.px(53, 167, '#f8a0b0'); B.px(49, 168, '#f47a8c');
+    // 난간 위 화분 (겨울에는 마른 줄기만)
+    pot(B, 48, 171, 7);
+    if (M) { B.vline(51, 164, 7, '#8a7a60'); B.vline(53, 166, 5, '#a08c68'); B.px(50, 165, '#8a7a60'); }
+    else { tuft(B, 21, 51, 168, 4, 4, LEAF, 9); B.px(50, 165, '#f47a8c'); B.px(53, 167, '#f8a0b0'); B.px(49, 168, '#f47a8c'); }
     // 난간
     B.rect(0, 178, BX, 8, '#dcd5c5'); B.hline(0, 178, BX, '#faf5e6'); B.hline(0, 179, BX, '#ebe4d2');
     B.hline(0, 184, BX, '#bab2b0'); B.hline(0, 185, BX, '#958ea0');
     for (let x = 14; x < BX; x += 27) B.vline(x, 180, 4, '#c9c1b6');
+    if (M === 2) { cap(B, 0, 148, 50, 3, 31); cap(B, 0, 178, BX, 3, 32); cap(B, 48, 171, 7, 2, 33); }   // 옥탑 지붕·난간·화분 위의 눈
   }
 
   function drawFacade(B) {
@@ -249,16 +310,30 @@
       B.rect(gx + gw - 6, gy, 6, gh, '#e6dccf'); B.vline(gx + gw - 4, gy, gh, '#cbbfb8');
     });
     B.rect(11, 219, 28, 5, '#8a5a3c'); B.hline(11, 219, 28, '#b17a50'); B.hline(11, 223, 28, '#653f30');
-    tuft(B, 22, 25, 216, 13, 3, LEAF, 22);
-    for (const [fx, fy] of [[14, 214], [19, 216], [24, 213], [29, 215], [34, 214], [37, 216], [17, 213], [31, 213]]) { B.px(fx, fy, '#e8485a'); B.px(fx + 1, fy, '#f47a80'); }
+    if (M) { // 겨울 꽃 상자: 마른 흙과 꺾인 줄기
+      B.hline(12, 218, 26, '#5a4432');
+      for (const [sx, sh] of [[15, 4], [20, 6], [26, 3], [31, 5], [36, 4]]) { B.vline(sx, 218 - sh, sh, '#8a7a60'); B.px(sx + 1, 218 - sh + 1, '#a08c68'); }
+      if (M === 2) cap(B, 11, 219, 28, 2, 41);
+    } else {
+      tuft(B, 22, 25, 216, 13, 3, LEAF, 22);
+      for (const [fx, fy] of [[14, 214], [19, 216], [24, 213], [29, 215], [34, 214], [37, 216], [17, 213], [31, 213]]) { B.px(fx, fy, '#e8485a'); B.px(fx + 1, fy, '#f47a80'); }
+    }
 
-    // 창 B: 열린 창과 널어 둔 이불
-    win(B, 53, 196, 30, 27, (gx, gy, gw, gh) => { B.rect(gx + 13, gy, gw - 13, gh, '#232a52'); B.rect(gx + 15, gy + 12, 7, gh - 12, '#3d4672'); });
-    B.rect(57, 220, 21, 13, '#f2a0a8'); B.hline(57, 220, 21, '#fbc4c4');
-    for (let y = 222; y < 233; y += 3) for (let x = 58 + ((y / 3 | 0) & 1) * 2; x < 77; x += 4) B.px(x, y, '#fbe6dc');
-    B.vline(57, 221, 12, '#d67e8e'); B.vline(77, 221, 12, '#d67e8e'); B.hline(57, 232, 21, '#c96a80');
-    B.vline(64, 224, 9, '#e58c98'); B.vline(71, 223, 10, '#e58c98');
-    B.mul(58, 233, 22, 2, SH);
+    // 창 B: 열린 창과 널어 둔 이불 (겨울에는 닫혔고 이불도 없다. 안쪽에 커튼 자락과 창문에 붙인 뽁뽁이)
+    if (M) {
+      win(B, 53, 196, 30, 27, (gx, gy, gw, gh) => {
+        B.rect(gx + gw - 7, gy, 7, gh, '#d8cfc4'); B.vline(gx + gw - 5, gy, gh, '#bfb4ac');
+        for (let y = gy + 2; y < gy + gh - 2; y += 3) for (let x = gx + 1 + ((y / 3 | 0) & 1); x < gx + gw - 8; x += 2) { B.A = 0.35; B.px(x, y, '#dfe9f6'); } B.A = 1;
+      });
+    } else {
+      win(B, 53, 196, 30, 27, (gx, gy, gw, gh) => { B.rect(gx + 13, gy, gw - 13, gh, '#232a52'); B.rect(gx + 15, gy + 12, 7, gh - 12, '#3d4672'); });
+      B.rect(57, 220, 21, 13, '#f2a0a8'); B.hline(57, 220, 21, '#fbc4c4');
+      for (let y = 222; y < 233; y += 3) for (let x = 58 + ((y / 3 | 0) & 1) * 2; x < 77; x += 4) B.px(x, y, '#fbe6dc');
+      B.vline(57, 221, 12, '#d67e8e'); B.vline(77, 221, 12, '#d67e8e'); B.hline(57, 232, 21, '#c96a80');
+      B.vline(64, 224, 9, '#e58c98'); B.vline(71, 223, 10, '#e58c98');
+      B.mul(58, 233, 22, 2, SH);
+    }
+    if (M === 2) { cap(B, 7, 223, 36, 2, 42); cap(B, 51, 223, 34, 2, 43); cap(B, 87, 204, 18, 2, 44); }   // 창턱과 실외기 위의 눈
 
     // 실외기
     acUnit(B, 87, 204);
@@ -384,14 +459,17 @@
         B.vline(x, ay + 10, len, c[0]); B.px(x, ay + 10 + len - 1, c[1]);
       }
       B.mul(0, ay + 10, 112, 1, [0.86, 0.86, 0.94]);
+      if (M === 2) { cap(B, 0, ay, 112, 3, 51); icicles(B, 0, ay + 12, 112, 52); }   // 차양 위의 눈과 처마 끝 고드름
     }
-    // 차양 그늘
+    // 차양 그늘 (눈 오는 날은 해가 없어 옅다)
+    const AW = M === 2 ? [0.9, 0.9, 0.95] : SH;
     for (let y = 264; y < 281; y++) for (let x = 0; x < 112; x++) {
       const j = (y * W + x) * 3;
       if (y < 266 && B.col[j] > 200 && B.col[j + 1] > 180 && (x + 3) % 6 > 0) continue;
       if (y > 277 && ((x + y * 2) % 4 < y - 277)) continue;
-      B.col[j] *= SH[0]; B.col[j + 1] *= SH[1]; B.col[j + 2] *= SH[2];
+      B.col[j] *= AW[0]; B.col[j + 1] *= AW[1]; B.col[j + 2] *= AW[2];
     }
+    if (M === 2) { cap(B, 2, 241, 106, 2, 53); cap(B, 89, 291, 20, 2, 54); cap(B, 91, 277, 7, 2, 55); cap(B, 100, 277, 7, 2, 56); cap(B, 66, 269, 21, 2, 57); }   // 간판·냉동고·뽑기·냉장고 위의 눈
 
     // 문 앞 발판
     B.rect(45, GY - 1, 17, 2, '#4f7f6c'); B.hline(45, GY - 1, 17, '#6fa088');
@@ -399,10 +477,16 @@
 
   // 가게 앞 물건 (그림자를 받는 것)
   function drawGoods(B) {
-    // 노란 상자의 대파와 배추
-    B.rect(10, 300, 15, 10, '#edb632'); B.frame(10, 300, 15, 10, '#b27e1c'); B.hline(11, 301, 13, '#fbd65c');
-    for (let k = 0; k < 4; k++) B.vline(12 + k * 3, 303, 6, '#c08e22');
-    for (let k = 0; k < 5; k++) { B.vline(11 + k * 3, 292 - (k & 1), 8, '#4e9a52'); B.vline(12 + k * 3, 293 - (k & 1), 7, '#86c066'); B.px(12 + k * 3, 299, '#f2f4e4'); }
+    if (M) { // 겨울: 대파 상자 자리에 귤 상자 둘을 쌓았다 (위 상자는 뚜껑을 열어 귤이 보인다)
+      for (const [bx, by] of [[10, 302], [10, 294]]) { B.rect(bx, by, 15, 8, '#c69a62'); B.hline(bx, by, 15, '#e2bc84'); B.vline(bx + 14, by + 1, 7, '#9a7044'); B.hline(bx, by + 7, 15, '#9a7044'); B.hline(bx + 2, by + 3, 11, '#9a7044'); }
+      for (let k = 0; k < 6; k++) { B.px(11 + k * 2, 293, '#f6a030'); B.px(12 + k * 2, 292, '#fbc050'); if (k & 1) B.px(12 + k * 2, 291, '#6a9a4c'); }
+      B.rect(16, 296, 5, 3, '#d23240'); B.px(17, 297, '#fbf7ea');   // 산지 딱지
+    } else {
+      // 노란 상자의 대파와 배추
+      B.rect(10, 300, 15, 10, '#edb632'); B.frame(10, 300, 15, 10, '#b27e1c'); B.hline(11, 301, 13, '#fbd65c');
+      for (let k = 0; k < 4; k++) B.vline(12 + k * 3, 303, 6, '#c08e22');
+      for (let k = 0; k < 5; k++) { B.vline(11 + k * 3, 292 - (k & 1), 8, '#4e9a52'); B.vline(12 + k * 3, 293 - (k & 1), 7, '#86c066'); B.px(12 + k * 3, 299, '#f2f4e4'); }
+    }
     // 빨간 상자의 사과
     B.rect(27, 302, 15, 8, '#d23c40'); B.frame(27, 302, 15, 8, '#8f2230'); B.hline(28, 303, 13, '#f06a5c');
     for (let k = 0; k < 3; k++) B.vline(30 + k * 4, 305, 4, '#a82c38');
@@ -413,20 +497,27 @@
     // 왼쪽 큰 화분
     pot(B, -1, 300, 9, ['#8f98a8', '#b9c0cc', '#666e84']);
     B.rect(0, 307, 7, 3, '#8f98a8');
-    tuft(B, 31, 3, 293, 6, 8, LEAF, 22);
-    // 담 밑 스티로폼 텃밭 (상추, 고추)
+    if (M) { B.vline(2, 290, 10, '#7a6a54'); B.vline(4, 293, 7, '#8a7a60'); B.px(3, 289, '#7a6a54'); B.px(5, 292, '#8a7a60'); }   // 마른 가지
+    else tuft(B, 31, 3, 293, 6, 8, LEAF, 22);
+    // 담 밑 스티로폼 텃밭 (상추, 고추. 겨울에는 비었고 비닐을 덮었다)
     for (const [x, w] of [[166, 14], [182, 13]]) {
       B.rect(x, 303, w, 8, '#f4f2ea'); B.hline(x, 303, w, '#ffffff'); B.vline(x + w - 1, 304, 7, '#c4c2cc'); B.hline(x, 310, w, '#b0aebc');
       B.hline(x + 1, 306, w - 2, '#dddbd8');
+      if (M) { B.A = 0.55; B.rect(x, 301, w, 3, '#c8d8e8'); B.A = 1; B.hline(x, 301, w, '#e8f0f8'); B.px(x + 2, 302, '#ffffff'); B.px(x + w - 3, 302, '#ffffff'); }
     }
-    tuft(B, 41, 172, 300, 6, 3, LEAF, 12); tuft(B, 42, 188, 298, 5, 5, LEAF, 13);
-    for (const [fx, fy] of [[186, 297], [190, 299], [188, 301], [192, 296]]) B.vline(fx, fy, 2, '#e23c40');
-    B.vline(188, 290, 12, '#8a9a70');
-    // 길에 떨어진 잎
+    if (M) { B.vline(188, 292, 10, '#8a7a60'); B.vline(174, 296, 6, '#8a7a60'); }
+    else {
+      tuft(B, 41, 172, 300, 6, 3, LEAF, 12); tuft(B, 42, 188, 298, 5, 5, LEAF, 13);
+      for (const [fx, fy] of [[186, 297], [190, 299], [188, 301], [192, 296]]) B.vline(fx, fy, 2, '#e23c40');
+      B.vline(188, 290, 12, '#8a9a70');
+    }
+    if (M === 2) { cap(B, 10, 294, 15, 2, 61); cap(B, 27, 302, 15, 1, 62); cap(B, 28, 287, 12, 2, 63); cap(B, -1, 300, 9, 2, 64); cap(B, 166, 303, 14, 2, 65); cap(B, 182, 303, 13, 2, 66); }   // 상자·화분·텃밭 위의 눈
+    // 길에 떨어진 잎 (겨울에는 마른 갈색 잎 몇 장, 눈 오는 날은 없다)
+    if (M === 2) return;
     const r = rng(23);
     for (let i = 0; i < 16; i++) {
       const x = 2 + (r() * 150 | 0), y = 319 + (r() * 44 | 0);
-      B.px(x, y, r() < 0.5 ? '#7ea556' : '#aac46a'); if (r() < 0.5) B.px(x + 1, y, '#56894a');
+      const c1 = r() < 0.5 ? (M ? '#9a7a58' : '#7ea556') : (M ? '#b8946a' : '#aac46a'); B.px(x, y, c1); if (r() < 0.5) B.px(x + 1, y, M ? '#7a5c44' : '#56894a');
     }
   }
 
@@ -457,6 +548,34 @@
     B.hline(86, 340, 13, '#827c8a'); B.hline(88, 338, 9, '#b1aaae'); B.hline(88, 342, 9, '#827c8a');
     // 배수구
     B.rect(120, GY + 2, 12, 4, '#6a6880'); for (let k = 0; k < 4; k++) B.vline(121 + k * 3, GY + 2, 4, '#3f3e58');
+    if (M === 2) drawGroundSnow(B);
+  }
+  // 눈 오는 날의 길: 눈이 덮였고 가운데만 밟혀 다져졌다. 발자국이 가게 문에서 이어진다. 턱과 맨홀만 녹아 드러났다
+  function drawGroundSnow(B) {
+    const y0 = GY + 7;
+    for (let y = GY; y < H; y++) for (let x = 0; x < W; x++) {
+      const trod = y > 330 && y < 372 && vnoise(x / 20, y / 8, 71) > 0.35;   // 밟혀 다져진 띠
+      const hv = hash2(x * 3 + 1, y * 7 + 2);
+      let c;
+      if (y < y0) c = y === GY + 5 ? '#f4f7fd' : hv < 0.5 ? '#dde3f1' : '#e8edf7';                  // 턱 위에 얹힌 눈
+      else if (trod) c = hv < 0.12 ? '#a4acc4' : hv > 0.9 ? '#cfd6e6' : '#bcc4d8';
+      else c = hv < 0.08 ? '#d4dbec' : hv > 0.94 ? '#ffffff' : '#eaeef8';
+      B.px(x, y, c);
+    }
+    B.hline(0, GY, W, '#c4ccdf');
+    // 맨홀 뚜껑은 따뜻해서 눈이 녹았다
+    B.ellipse(92, 340, 9, 3.4, '#8a8590'); B.ellipse(92, 340, 7.5, 2.5, '#9f99a0'); B.hline(86, 340, 13, '#827c8a'); B.hline(88, 338, 9, '#b1aaae');
+    B.ellipse(92, 340, 10.5, 4.4, '#c0c6d8'); B.ellipse(92, 340, 9, 3.4, '#8a8590'); B.ellipse(92, 340, 7.5, 2.5, '#9f99a0'); B.hline(88, 342, 9, '#827c8a');
+    // 발자국: 가게 문에서 주인공 자리까지, 왼쪽에서 오른쪽으로 다른 사람의 것
+    for (let k = 0; k < 10; k++) { const fx = 56 + k * 9, fy = 318 + (k & 1) * 3 + (k > 5 ? k - 5 : 0); B.hline(fx, fy, 2, '#9aa2bc'); B.px(fx, fy + 1, '#b4bcd0'); B.px(fx + 1, fy + 1, '#c8cfe0'); }
+    for (let k = 0; k < 18; k++) { const fx = 4 + k * 10, fy = 384 + (k & 1) * 4; B.hline(fx, fy, 2, '#a8b0c8'); B.px(fx, fy + 1, '#bcc4d8'); }
+    // 쓸어 모은 눈 더미 (가게 문 옆과 전봇대 밑)
+    for (const [mx, mw, mh] of [[64, 12, 4], [100, 9, 3], [116, 10, 4]]) for (let k = 0; k < mw; k++) {
+      const hgt = Math.round(Math.sin((k + 0.5) / mw * Math.PI) * mh);
+      for (let j = 0; j < hgt; j++) B.px(mx + k, GY - 1 - j, j === hgt - 1 ? '#f8faff' : k < mw / 2 ? '#e6ebf7' : '#c6cfe2');
+    }
+    // 가게 문 옆에 세워 둔 눈삽
+    B.vline(41, 290, 20, '#b8863a'); B.rect(39, 303, 5, 7, '#d84848'); B.hline(39, 303, 5, '#f07a70'); B.hline(40, 289, 3, '#b8863a');
   }
 
   // ───────── 나뭇잎 그림자 ─────────
@@ -472,6 +591,28 @@
     K.shade(B, m, SH);
   }
 
+  // 겨울: 잎 진 가지가 길에 던지는 가는 그림자. 해는 왼쪽 위라 가지보다 오른쪽 아래에 눕는다. 바람에 조금 흔들린다
+  function bareShadow(B, sway) {
+    const m = new Uint8Array(W * H);
+    const put = (x, y, wd) => { for (let k = 0; k < wd; k++) { const xx = Math.round(x) + k, yy = Math.round(y); if (xx >= 0 && xx < W && yy >= GY + 8 && yy < H) m[yy * W + xx] = 1; } };
+    const seg = (x0, y0, x1, y1, wd) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2 + 1;
+      for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; put(44 + x * 0.78 + y * 0.12 + sway, 322 + y * 0.6, wd); }
+    };
+    const r = rng(78);
+    seg(-2, 66, 22, 58, 3); seg(22, 58, 50, 50, 3); seg(50, 50, 74, 44, 3); seg(74, 44, 92, 36, 2);
+    seg(22, 58, 28, 84, 3); seg(28, 84, 24, 112, 2); seg(24, 112, 18, 138, 2); seg(60, 46, 70, 26, 2); seg(70, 26, 84, 14, 2);
+    const grow = (x, y, ang, len, depth) => {
+      if (depth === 0 || len < 3) return;
+      const x1 = x + Math.cos(ang) * len, y1 = y - Math.sin(ang) * len;
+      seg(x, y, x1, y1, 1);
+      const n = 2 + (r() < 0.4 ? 1 : 0);
+      for (let i = 0; i < n; i++) grow(x1, y1, ang + (r() - 0.5) * 1.3 + (i - (n - 1) / 2) * 0.5, len * (0.55 + r() * 0.25), depth - 1);
+    };
+    for (const [x, y, a] of [[92, 36, 0.5], [84, 14, 1.2], [70, 26, 1.6], [74, 44, 1.0], [50, 50, 1.5], [56, 66, 0.3], [52, 78, -0.4], [22, 58, 1.9], [28, 84, 0.1], [24, 112, 0.2], [18, 138, -0.6], [36, 54, 1.4], [8, 62, 1.7]]) grow(x, y, a, 12 + r() * 10, 3);
+    K.shade(B, m, SH2);   // 겨울 해는 낮아 그림자가 옅고 길다
+  }
+
   // ───────── 전봇대와 전깃줄 ─────────
   const POLE_X = 113;
   const WIRES = [
@@ -481,8 +622,8 @@
   ];
   function drawPole(B) {
     const x = POLE_X;
-    // 길에 지는 그림자
-    for (let k = 0; k < 74; k++) B.mul(x + 5 + k, GY + 4 + Math.round(k * 0.5), 1, 2, SH);
+    // 길에 지는 그림자 (눈 오는 날은 해가 없다)
+    if (M !== 2) for (let k = 0; k < 74; k++) B.mul(x + 5 + k, GY + 4 + Math.round(k * 0.5), 1, 2, SH);
     for (const w of WIRES) wire(B, w[0], w[1], w[2], w[3], w[4], '#252848');
     wire(B, 115, 150, 100, 186, 3, '#252848'); wire(B, 115, 146, 50, 150, 2, '#252848');
     // 기둥
@@ -513,6 +654,7 @@
     for (let y = 286; y < 306; y++) for (let k = 0; k < 5; k++) B.px(x + k, y, ((y + k) >> 2) & 1 ? '#f2c230' : '#2c2a44');
     B.vline(x, 286, 20, '#fbe27a'); B.px(x, 290, '#55526a'); B.px(x, 294, '#fbe27a');
     B.rect(x - 1, GY, 7, 2, '#8f8c9e');
+    if (M === 2) { cap(B, 102, 68, 27, 2, 71); cap(B, 105, 76, 21, 1, 72); cap(B, 119, 84, 10, 2, 73); cap(B, 118, 160, 12, 2, 74); cap(B, 110, 190, 11, 2, 75); cap(B, x, 60, 5, 2, 76); }   // 가로대·변압기·가로등·표지판·기둥 꼭대기의 눈
   }
 
   // ───────── 나무 ─────────
@@ -523,31 +665,60 @@
     br([[22, 58], [28, 84], [24, 112], [18, 138]], 3);
     br([[50, 50], [56, 66], [52, 78]], 2);
     br([[74, 44], [86, 52]], 1); br([[60, 46], [70, 26], [84, 14]], 2); br([[28, 84], [42, 92]], 1);
-    for (const p of getCanopy()) drawPuff(B, p, LEAF);
+    if (!M) { for (const p of getCanopy()) drawPuff(B, p, LEAF); return; }
+    // 겨울: 잎이 다 졌다. 굵은 가지에서 잔가지가 하늘로 갈라져 나간다. 눈 오는 날은 가지 위에 눈이 얹혔다
+    const twig = (x0, y0, x1, y1, d) => {
+      B.line(x0, y0, x1, y1, d > 1 ? '#5a4a60' : '#3e3048');
+      if (d > 1) B.line(x0, y0 + 1, x1, y1 + 1, '#2e2030');
+      if (M === 2 && Math.abs(x1 - x0) > Math.abs(y1 - y0) * 0.6) { const n = Math.abs(x1 - x0); for (let k = 0; k <= n; k += 1 + (hash(k + x0 + y0) * 2 | 0)) { const u = k / n; B.px(Math.round(x0 + (x1 - x0) * u), Math.round(y0 + (y1 - y0) * u) - 1, hash(k * 3 + x0) < 0.7 ? '#eef2fb' : '#d4dcef'); } }
+    };
+    const r = rng(77);
+    const grow = (x, y, ang, len, depth) => {
+      if (depth === 0 || len < 3) return;
+      const x1 = x + Math.cos(ang) * len, y1 = y - Math.sin(ang) * len;
+      twig(Math.round(x), Math.round(y), Math.round(x1), Math.round(y1), depth);
+      const n = 2 + (r() < 0.4 ? 1 : 0);
+      for (let i = 0; i < n; i++) grow(x1, y1, ang + (r() - 0.5) * 1.3 + (i - (n - 1) / 2) * 0.5, len * (0.55 + r() * 0.25), depth - 1);
+    };
+    // 굵은 가지 끝과 중간 마디에서 잔가지가 난다
+    for (const [x, y, a] of [[92, 36, 0.5], [84, 14, 1.2], [70, 26, 1.6], [74, 44, 1.0], [50, 50, 1.5], [56, 66, 0.3], [52, 78, -0.4], [86, 52, -0.2], [22, 58, 1.9], [28, 84, 0.1], [42, 92, -0.3], [24, 112, 0.2], [18, 138, -0.6], [36, 54, 1.4], [8, 62, 1.7], [60, 46, 1.1]]) {
+      grow(x, y, a, 12 + r() * 10, 3);
+    }
+    if (M === 2) { // 굵은 가지 위에도 눈
+      for (const pts of [[[-2, 66], [22, 58], [50, 50], [74, 44], [92, 36]], [[60, 46], [70, 26], [84, 14]]]) for (let i = 0; i + 1 < pts.length; i++) {
+        const n = pts[i + 1][0] - pts[i][0];
+        for (let k = 0; k <= n; k++) { const u = k / n, px = pts[i][0] + k, py = Math.round(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u); const th = hash2(px, py) < 0.4 ? 2 : 1; for (let j = 1; j <= th; j++) B.px(px, py - j, j === th ? '#f6f8ff' : '#dde4f4'); }
+      }
+      for (const [x0, y0, x1, y1] of [[22, 58, 28, 84], [28, 84, 24, 112], [24, 112, 18, 138]]) for (let y = Math.min(y0, y1); y < Math.max(y0, y1); y += 3) if (hash(y) < 0.5) { const x = Math.round(x0 + (x1 - x0) * (y - y0) / (y1 - y0)); B.px(x - 1, y, '#e4eaf6'); }
+    }
   }
 
   // ───────── 앞 장면 3장 (그림자 흔들림) ─────────
-  let base = null;
-  const fronts = [null, null, null];
   function getFront(ph) {
-    if (fronts[ph]) return fronts[ph];
-    if (!base) {
-      base = K.layer(W, H);
-      drawMid(base); drawWall(base); drawRoof(base); drawFacade(base); drawShop(base); drawGround(base); drawGoods(base);
+    const c = CACHE[M];
+    if (!c.fronts) c.fronts = [null, null, null];
+    if (c.fronts[ph]) return c.fronts[ph];
+    if (!c.base) {
+      c.base = K.layer(W, H);
+      drawMid(c.base); drawWall(c.base); drawRoof(c.base); drawFacade(c.base); drawShop(c.base); drawGround(c.base); drawGoods(c.base);
     }
     const B = new PX.Surface(W, H);
-    B.col.set(base.col); B.lit.set(base.lit);
-    leafShadow(B, ph - 1);
+    B.col.set(c.base.col); B.lit.set(c.base.lit);
+    if (!M) leafShadow(B, ph - 1);      // 겨울에는 잎이 없어 얼룩 그림자도 없다
+    else if (M === 1) bareShadow(B, ph - 1);
     tank(B, 58, 152);
+    if (M === 2) { cap(B, 58, 152, 22, 3, 81); cap(B, 67, 150, 4, 1, 82); }
     drawPole(B);
     drawCanopy(B);
-    fronts[ph] = B;
+    c.fronts[ph] = B;
     return B;
   }
   // ───────── 움직이는 것 ─────────
   function laundry(S, t) {
     S.hline(88, 157, 21, '#3a3e60');
-    const items = [[90, 7, 10, '#fbf7ea', '#d8d6dc'], [98, 5, 12, '#5a94dc', '#3f72bc'], [104, 4, 8, '#f6a0b0', '#d87a90']];
+    if (M === 2) return;   // 눈 오는 날은 빨래를 걷었다
+    // 겨울에는 두꺼운 것: 수건, 내복, 양말
+    const items = M ? [[90, 7, 10, '#e8e4dc', '#c4c0c8'], [98, 5, 12, '#d8b0a0', '#b88878'], [104, 4, 6, '#4a6a9c', '#344e7c']] : [[90, 7, 10, '#fbf7ea', '#d8d6dc'], [98, 5, 12, '#5a94dc', '#3f72bc'], [104, 4, 8, '#f6a0b0', '#d87a90']];
     items.forEach((it, i) => {
       for (let r = 0; r < it[2]; r++) {
         const off = Math.round(Math.sin(t * 1.7 + i * 1.3 + r * 0.25) * (r / it[2]) * 1.6);
@@ -558,6 +729,7 @@
     });
   }
   function shimmer(S, t) {
+    if (M) return;
     const ps = getCanopy();
     for (let i = ps.length - 1; i >= 0; i -= 3) {
       const p = ps[i];
@@ -603,17 +775,27 @@
   }
 
   const HERO = K.HERO, HEROMAP = K.HEROMAP;
+  // 입김: 겨울에는 숨이 하얗게 나온다 (scene-night-rain.js와 같은 모양)
+  function breathPuff(S, t, x, y, every) {
+    const u = (t % every) / 1.5;
+    if (u >= 1) return;
+    for (const [dx, dy, a] of [[0, 0, 0.6], [1, -1, 0.5], [2, 0, 0.4], [1, 1, 0.3], [3, -1, 0.3]]) {
+      S.A = a * (1 - u); S.px(Math.round(x + dx + u * 5), Math.round(y + dy - u * 3), '#f4f7ff');
+    }
+    S.A = 1;
+  }
   function hero(S, t) {
     const x = 138, y = 277;
-    // 바닥 그림자
-    for (let yy = -3; yy <= 3; yy++) for (let xx = -16; xx <= 16; xx++) {
+    const HR = M ? K.HERO_WINTER : HERO, HM = M ? K.HEROMAP_WINTER : HEROMAP;
+    // 바닥 그림자 (눈 오는 날은 해가 없다)
+    if (M !== 2) for (let yy = -3; yy <= 3; yy++) for (let xx = -16; xx <= 16; xx++) {
       if ((xx * xx) / 256 + (yy * yy) / 9 > 1) continue;
       const px = x + 22 + xx, py = y + 69 + yy, j = (py * W + px) * 3;
       S.col[j] *= SH[0]; S.col[j + 1] *= SH[1]; S.col[j + 2] *= SH[2];
     }
     const breath = Math.sin(t * 1.5) > 0.3 ? 1 : 0;
-    S.sprite(x, y + 15, HERO.slice(15), HEROMAP);          // 몸
-    S.sprite(x, y + breath, HERO.slice(0, 15), HEROMAP);   // 머리 (숨)
+    S.sprite(x, y + 15, HR.slice(15), HM);          // 몸
+    S.sprite(x, y + breath, HR.slice(0, 15), HM);   // 머리 (숨)
     if ((t % 4.2) < 0.15) S.px(x + 21, y + 8 + breath, '#d89a78'); // 눈 깜빡임
     // 화면을 넘기는 엄지
     if (Math.floor(t * 1.2) % 3 === 0) S.px(x + 21, y + 24, '#f4c49c');
@@ -624,8 +806,13 @@
       S.px(x + 21 + Math.round(Math.sin(u * 5 + k * 2) * 1.2), y + 31 - Math.round(u * 8), '#ffffff');
     }
     S.A = 1;
+    if (M) breathPuff(S, t, x + 25, y + 11 + breath, 3.6);
+    if (M === 2 && (t % 9) > 7) { // 눈 오는 날: 가끔 머리와 어깨의 눈을 턴다 (어깨 위 흰 점)
+      S.px(x + 13, y + 15, '#f4f7ff'); S.px(x + 16, y + 14, '#f4f7ff');
+    }
   }
   function fallingLeaves(S, t) {
+    if (M) return;
     for (let i = 0; i < 4; i++) {
       const per = 9 + i * 2.3, u = ((t + i * 3.7) % per) / per;
       const x = 20 + i * 24 + u * 46 + Math.sin(u * 11 + i) * 6, y = 120 + u * 230;
@@ -655,10 +842,30 @@
     S.px(x, y, '#ffffff'); S.px(x + 1, y, '#e8eef8'); S.px(x + 1, y - 1, '#c9d6ec');
   }
 
+  // 내리는 눈 (post: 다 칠한 그림 위에). 먼 것은 작고 느리게, 가까운 것은 크고 빠르게. 바람에 왼쪽으로 조금 밀린다
+  function snowfall(out, w, h) {
+    for (let i = 0; i < 200; i++) {
+      const near = i % 4 === 0, sp = near ? 28 + hash(i * 3 + 2) * 14 : 12 + hash(i * 3 + 2) * 9;
+      const y = (hash(i * 23 + 7) * (h + 20) + T * sp) % (h + 20) - 10;
+      const span = w + 40, drift = Math.sin(T * (0.5 + hash(i * 5 + 1) * 0.9) + i) * (near ? 4 : 2.5);
+      const x = (((hash(i * 17 + 3) * span - T * (near ? 6 : 3)) % span) + span) % span - 20 + drift;
+      const px = Math.round(x), py = Math.round(y);
+      const dots = near ? [[0, 0, 0.95], [1, 0, 0.7], [0, 1, 0.55]] : [[0, 0, 0.6]];
+      for (const [dx, dy, a] of dots) {
+        const qx = px + dx, qy = py + dy;
+        if (qx < 0 || qx >= w || qy < 0 || qy >= h) continue;
+        const di = (qy * w + qx) * 4;
+        out[di] += (246 - out[di]) * a; out[di + 1] += (248 - out[di + 1]) * a; out[di + 2] += (255 - out[di + 2]) * a;
+      }
+    }
+  }
+
   const OPT = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
-  function draw(S, t) {
+  const OPT_SNOW = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0, post: snowfall };
+  function draw(S, t, mode) {
+    M = mode || 0; T = t;
     S.col.set(skyGrad()); S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
-    plane(S, t);
+    if (M !== 2) plane(S, t);
     drawClouds(S, t);
     drawFar(S, t);
     const ph = clamp(Math.round(Math.sin(t * 0.8) * 1.3 + Math.sin(t * 2.1) * 0.3), -1, 1) + 1;
@@ -670,9 +877,11 @@
     cat(S, t);
     hero(S, t);
     fallingLeaves(S, t);
-    return OPT;
+    return M === 2 ? OPT_SNOW : OPT;
   }
 
   root.PXScenes = root.PXScenes || {};
-  root.PXScenes.dayAlley = { w: W, h: H, draw };
+  root.PXScenes.dayAlley = { w: W, h: H, draw: (S, t) => draw(S, t, 0) };
+  root.PXScenes.dayAlleyWinter = { w: W, h: H, draw: (S, t) => draw(S, t, 1) };
+  root.PXScenes.dayAlleySnow = { w: W, h: H, draw: (S, t) => draw(S, t, 2) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

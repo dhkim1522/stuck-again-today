@@ -5,7 +5,10 @@
    ① 친구 추가 창(수첩 친구 칸에서 연다, notebook.src.html과 같은 창): 초대장 보내기 → 기기 공유 시트 → 돌아오면 즉석 복권 1장(하루 5장까지).
    ② 즉석 복권: 손가락으로 은박을 긁는다(은박은 도트 칸으로 지워진다). 55%를 넘게 긁으면 남은 은박이 부드럽게 사라지고 결과가 올라온다.
    ③ 친구가 실제로 시작하면 둘 다 랜덤 주식 1주: 생활 카드 틀의 "친구" 카드, 폰이 열려 있으면 위쪽 알림 한 줄.
-   ④ 간단 가입: 친구·초대를 처음 누를 때. 아이디(친구에게 보이는 이름)·비밀번호 → 복구 코드 → 이 기기 지문 로그인 권유. 다른 기기에서는 이어 하기, 비밀번호를 잊으면 복구 코드로 다시 정하기.
+   ④ 간단 가입: 친구·초대를 처음 누를 때(게임은 수첩 위에 뜬다). 아이디(로그인용, 남에게 안 보임)·닉네임(친구에게 보이는 이름)·비밀번호·비밀번호 확인,
+      칸마다 입력하는 동안 바로 검사해 틀리면 칸 아래에 짧게(기획서 7장 글, 규칙은 src/net/validate.ts), 모두 맞을 때만 가입 단추 → 복구 코드 → 이 기기 지문 로그인 권유.
+      다른 기기에서는 이어 하기, 비밀번호를 잊으면 복구 코드로 다시 정하기.
+   ⑤ 기록이 둘일 때(이어 하기를 했는데 이 기기에도 하던 기록이 있을 때, 두 기기에서 따로 진행했을 때): 어느 쪽으로 이어 할지 고른다. 고르지 않은 쪽은 지워진다.
    아래 막대는 시안을 보는 막대(게임 화면이 아님). */
 [hidden] { display: none !important; }
 :root {
@@ -147,6 +150,17 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .passkey .title { font-size: 22px; line-height: 30px; }
 .rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 14px; background: var(--card); }
 .rec .code { letter-spacing: 3px; white-space: nowrap; }
+/* 기록 고르기: 고르는 판 둘(카드 틀). 고른 쪽은 한 단 눌린 면(--line)과 노란 표시 */
+.pick { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; background: var(--card); text-align: left; box-shadow: inset 0 -4px 0 var(--line); }
+.pick[aria-checked="true"] { background: var(--line); box-shadow: none; }
+.pick .ph { display: flex; align-items: center; gap: 10px; }
+.pick .ph .t9:last-child { margin-left: auto; }
+.pick .mk { width: 20px; height: 20px; flex: none; box-shadow: inset 0 0 0 2px var(--dim); box-sizing: border-box; }
+.pick[aria-checked="true"] .mk { background: var(--sun); box-shadow: inset 0 0 0 2px var(--sun), inset 0 0 0 6px var(--line); }
+.pick .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pick .kv > :last-child { white-space: nowrap; }
+.pick .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.pick .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
@@ -217,15 +231,22 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
       <div class="btns"><button type="button" class="btn px6 t11" data-close>확인</button><button type="button" class="btn main px6 t11b" data-close>종목 보기</button></div>
     </div>
 
-    <!-- 간단 가입 -->
+    <!-- 간단 가입: 아이디·닉네임·비밀번호·비밀번호 확인. 칸 아래 짧은 글은 틀렸을 때만 자리를 차지한다 -->
     <div class="modal px10 acct" id="mSign" role="dialog" aria-label="간단 가입" hidden>
       <div class="mhead"><h1 class="t14 title">간단 가입</h1><button type="button" class="xbtn" data-close aria-label="닫기"><canvas width="12" height="12" data-i="x"></canvas></button></div>
-      <span class="t9 sub lab"><span>아이디</span><span class="dim">친구에게 보이는 이름</span></span>
-      <input class="field px6 t11" id="sId" maxlength="10" placeholder="이름" autocomplete="username" aria-label="아이디">
-      <span class="t9 warn" id="sTaken" hidden>이미 있는 아이디</span>
+      <span class="t9 sub lab"><span>아이디</span></span>
+      <input class="field px6 t11" id="sId" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="아이디">
+      <span class="t9 warn" id="wId" hidden></span>
+      <span class="t9 sub lab"><span>닉네임</span><span class="dim">친구에게 보이는 이름</span></span>
+      <input class="field px6 t11" id="sNick" maxlength="12" placeholder="이름" autocomplete="nickname" aria-label="닉네임">
+      <span class="t9 warn" id="wNick" hidden></span>
       <span class="t9 sub lab"><span>비밀번호</span></span>
       <input class="field px6 t11" id="sPw" type="password" placeholder="8자 이상" autocomplete="new-password" aria-label="비밀번호">
-      <button type="button" class="btn main px6 t11b" id="signGo" style="margin-top:8px">가입</button>
+      <span class="t9 warn" id="wPw" hidden></span>
+      <span class="t9 sub lab"><span>비밀번호 확인</span></span>
+      <input class="field px6 t11" id="sPw2" type="password" autocomplete="new-password" aria-label="비밀번호 확인">
+      <span class="t9 warn" id="wPw2" hidden></span>
+      <button type="button" class="btn main px6 t11b" id="signGo" style="margin-top:8px" disabled>가입</button>
       <button type="button" class="lnk t9" data-go="login">이어 하기</button>
     </div>
 
@@ -248,11 +269,11 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <div class="modal px10 acct" id="mLogin" role="dialog" aria-label="이어 하기" hidden>
       <div class="mhead"><h1 class="t14 title">이어 하기</h1><button type="button" class="xbtn" data-close aria-label="닫기"><canvas width="12" height="12" data-i="x"></canvas></button></div>
       <span class="t9 sub lab"><span>아이디</span></span>
-      <input class="field px6 t11" value="동현" autocomplete="username" aria-label="아이디">
+      <input class="field px6 t11" id="lId" value="donghyun" autocomplete="username" aria-label="아이디">
       <span class="t9 sub lab"><span>비밀번호</span></span>
-      <input class="field px6 t11" type="password" autocomplete="current-password" aria-label="비밀번호">
+      <input class="field px6 t11" id="lPw" type="password" autocomplete="current-password" aria-label="비밀번호">
       <span class="t9 warn" id="lWrong" hidden>아이디나 비밀번호가 달라요</span>
-      <button type="button" class="btn main px6 t11b" data-close style="margin-top:8px">로그인</button>
+      <button type="button" class="btn main px6 t11b" id="loginGo" data-go="conflict" style="margin-top:8px" disabled>로그인</button>
       <button type="button" class="btn px6 t11" data-close><canvas width="16" height="16" data-fp style="width:32px;height:32px;image-rendering:pixelated"></canvas>지문으로 로그인</button>
       <button type="button" class="lnk t9" data-go="reset">비밀번호를 잊었어요</button>
     </div>
@@ -261,12 +282,36 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <div class="modal px10 acct" id="mReset" role="dialog" aria-label="비밀번호 다시 정하기" hidden>
       <div class="mhead"><h1 class="t14 title">새 비밀번호</h1><button type="button" class="xbtn" data-go="login" aria-label="뒤로"><canvas width="12" height="12" data-i="x"></canvas></button></div>
       <span class="t9 sub lab"><span>아이디</span></span>
-      <input class="field px6 t11" value="동현" aria-label="아이디">
+      <input class="field px6 t11" id="rId" autocomplete="username" aria-label="아이디">
       <span class="t9 sub lab"><span>복구 코드</span></span>
-      <input class="field px6 t11 code" placeholder="---- ---- ----" maxlength="14" aria-label="복구 코드">
+      <input class="field px6 t11 code" id="rCode" placeholder="---- ---- ----" maxlength="14" autocomplete="off" spellcheck="false" aria-label="복구 코드">
       <span class="t9 sub lab"><span>비밀번호</span></span>
-      <input class="field px6 t11" type="password" placeholder="8자 이상" autocomplete="new-password" aria-label="비밀번호">
-      <button type="button" class="btn main px6 t11b" data-go="login" style="margin-top:8px">다시 정하기</button>
+      <input class="field px6 t11" id="rPw" type="password" placeholder="8자 이상" autocomplete="new-password" aria-label="비밀번호">
+      <span class="t9 warn" id="wRPw" hidden></span>
+      <span class="t9 warn" id="rWrong" hidden>아이디나 복구 코드가 달라요</span>
+      <button type="button" class="btn main px6 t11b" id="resetGo" style="margin-top:8px" disabled>다시 정하기</button>
+    </div>
+
+    <!-- 기록 고르기: 이어 하기를 했는데 이 기기에도 하던 기록이 있을 때 (두 기기에서 따로 진행했을 때도 같은 창).
+         판마다 게임 날짜·시각, 내 투자(총자산)·누적 수익률, 마지막으로 한 때. 처음엔 더 멀리 간 쪽(게임 날짜가 늦은 쪽)이 골라져 있다 -->
+    <div class="modal px10 acct" id="mSave" role="dialog" aria-label="기록 고르기" hidden>
+      <h1 class="t14 title">어느 기록으로 할까요?</h1>
+      <div role="radiogroup" aria-label="기록" style="display:flex;flex-direction:column;gap:8px">
+        <button type="button" class="pick px6" role="radio" data-pick="there">
+          <span class="ph"><i class="mk"></i><span class="t11">다른 기기</span><span class="t9 sub">어제 20:12</span></span>
+          <span class="t9 sub">12월 11일 금 · 20:35</span>
+          <span class="kv"><span class="t9 sub">내 투자</span><span class="t14 big">7,736,000<small>원</small></span></span>
+          <span class="kv"><span class="t9 sub">누적 수익률</span><span class="t11 up">+59.6%</span></span>
+        </button>
+        <button type="button" class="pick px6" role="radio" data-pick="here">
+          <span class="ph"><i class="mk"></i><span class="t11">이 기기</span><span class="t9 sub">지금</span></span>
+          <span class="t9 sub">12월 2일 수 · 08:40</span>
+          <span class="kv"><span class="t9 sub">내 투자</span><span class="t14 big">4,912,000<small>원</small></span></span>
+          <span class="kv"><span class="t9 sub">누적 수익률</span><span class="t11 up">+1.3%</span></span>
+        </button>
+      </div>
+      <span class="t9 warn" style="margin-top:0;text-align:center">고르지 않은 기록은 지워져요</span>
+      <button type="button" class="btn main px6 t11b" data-close>이 기록으로 이어 하기</button>
     </div>
   </div>
 </div>
@@ -285,6 +330,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   <button type="button" class="t9 px6" data-v="passkey">지문</button>
   <button type="button" class="t9 px6" data-v="login">이어 하기</button>
   <button type="button" class="t9 px6" data-v="reset">비밀번호</button>
+  <button type="button" class="t9 px6" data-v="conflict">기록 둘</button>
 </div>
 
 <script>
@@ -469,7 +515,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   }
 
   // ── 창 바꾸기 ──
-  var MODALS = { invite: 'mInvite', ticket: 'mLot', join: 'mJoin', signup: 'mSign', recovery: 'mRec', passkey: 'mPass', login: 'mLogin', reset: 'mReset' };
+  var MODALS = { invite: 'mInvite', ticket: 'mLot', join: 'mJoin', signup: 'mSign', recovery: 'mRec', passkey: 'mPass', login: 'mLogin', reset: 'mReset', conflict: 'mSave' };
   function show(k, anim) {
     Object.keys(MODALS).forEach(function (m) { $(MODALS[m]).hidden = m !== k; });
     $('scrim').hidden = !k;
@@ -481,6 +527,36 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-go'), true); }); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) { b.addEventListener('click', function () { b.textContent = '복사됨'; setTimeout(function () { b.textContent = '복사'; }, 1400); }); });
   $('signGo').addEventListener('click', function () { show('recovery', true); });
+
+  // ── 간단 가입의 검사 (게임과 서버가 같이 쓰는 src/net/validate.ts와 같은 규칙·글. 빈 칸은 아직 묻지 않는다) ──
+  var FIELD_TEXT = { loginId: '4~16자 영문 소문자·숫자', loginIdTaken: '이미 있는 아이디', nickname: '2~10자 한글·영문·숫자', password: '8자 이상, 영문과 숫자', passwordSameAsId: '아이디와 다르게', passwordConfirm: '비밀번호가 달라요' };
+  var TAKEN = ['eunbin', 'gunwoo', 'junghwan', 'yoonjae', 'yonggwan', 'jungho', 'jongmin', 'donghyun'];
+  function checkId(v) { v = v.trim().toLowerCase(); return /^[a-z][a-z0-9_]*$/.test(v) && v.length >= 4 && v.length <= 16 ? null : FIELD_TEXT.loginId; }
+  function checkNick(v) { v = v.trim(); var n = Array.from(v).length; return /^[가-힣A-Za-z0-9]+$/.test(v) && n >= 2 && n <= 10 ? null : FIELD_TEXT.nickname; }
+  function checkPw(pw, id) { if (pw.length < 8 || pw.length > 64 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return FIELD_TEXT.password; return pw.toLowerCase() === id.trim().toLowerCase() ? FIELD_TEXT.passwordSameAsId : null; }
+  function warn(id, text) { $(id).hidden = !text; $(id).textContent = text || ''; }
+  function checkSign() {
+    var id = $('sId').value, nick = $('sNick').value, pw = $('sPw').value, pw2 = $('sPw2').value;
+    var eId = id ? checkId(id) || (TAKEN.indexOf(id.trim().toLowerCase()) >= 0 ? FIELD_TEXT.loginIdTaken : null) : null;
+    var eNick = nick ? checkNick(nick) : null, ePw = pw ? checkPw(pw, id) : null, ePw2 = pw2 ? (pw === pw2 ? null : FIELD_TEXT.passwordConfirm) : null;
+    warn('wId', eId); warn('wNick', eNick); warn('wPw', ePw); warn('wPw2', ePw2);
+    $('signGo').disabled = !(id && nick && pw && pw2) || !!(eId || eNick || ePw || ePw2);
+  }
+  ['sId', 'sNick', 'sPw', 'sPw2'].forEach(function (k) { $(k).addEventListener('input', function () { if (k === 'sId') $('sId').value = $('sId').value.toLowerCase().replace(/\s/g, ''); checkSign(); }); });
+  function checkLogin() { $('loginGo').disabled = !$('lId').value.trim() || !$('lPw').value; }
+  ['lId', 'lPw'].forEach(function (k) { $(k).addEventListener('input', function () { $('lWrong').hidden = true; checkLogin(); }); });
+  function spaced(c) { return c.replace(/(.{4})(?=.)/g, '$1 '); }
+  function checkReset() {
+    var id = $('rId').value, code = $('rCode').value.replace(/\s/g, ''), pw = $('rPw').value;
+    warn('wRPw', pw ? checkPw(pw, id) : null);
+    $('resetGo').disabled = !(id.trim() && code.length === 12 && !checkPw(pw, id));
+  }
+  $('rCode').addEventListener('input', function () { $('rCode').value = spaced($('rCode').value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 12)); });
+  ['rId', 'rCode', 'rPw'].forEach(function (k) { $(k).addEventListener('input', function () { $('rWrong').hidden = true; checkReset(); }); });
+  $('resetGo').addEventListener('click', function () { show('login', true); });
+  // 기록 고르기
+  function pick(k) { Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-pick') === k)); }); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-pick')); }); });
   $('scrim').addEventListener('click', function () { if (!$('mLot').hidden && !revealed) return; show(null); });
   $('grip').addEventListener('click', function () { stage.classList.toggle('phone'); $('alert').hidden = true; });
   $('alert').addEventListener('click', function () { $('alert').hidden = true; joinCard(false); show('join', true); });
@@ -493,12 +569,17 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   // ── 시안 막대와 주소 끝 ──
   // #invite #ticket #scratch(반쯤 긁음) #win-<5000|10000|50000|100000|1000000> #lose[-<0~5>](꽝 한 줄 번호) #sent(오늘 5장을 다 받음)
   // #join(친구가 시작함) #join-new(초대받아 시작한 쪽) #alert(폰이 열려 있을 때 알림 한 줄)
-  // #signup #signup-taken(이미 있는 아이디) #recovery #passkey #login #login-wrong #reset. 뒤에 -still은 멈춘 화면
+  // #signup #signup-taken(이미 있는 아이디) #signup-wrong(칸마다 틀린 글) #signup-ok(다 맞음) #recovery #passkey #login #login-wrong #reset #reset-wrong
+  // #conflict(기록이 둘: 다른 기기가 골라져 있음) #conflict-here(이 기기를 고름). 뒤에 -still은 멈춘 화면
   function setView(v) { Array.prototype.forEach.call($('cmp').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
   function go(v, anim) {
-    setView(/^win/.test(v) ? 'win-50000' : /^lose/.test(v) ? 'lose' : v.replace(/-(taken|wrong)$/, ''));
+    setView(/^win/.test(v) ? 'win-50000' : /^lose/.test(v) ? 'lose' : v.replace(/-(taken|wrong|ok|here)$/, ''));
     stage.classList.remove('phone'); $('alert').hidden = true; ticketsLeft = 5;
-    $('sTaken').hidden = v !== 'signup-taken'; $('lWrong').hidden = v !== 'login-wrong'; $('sId').value = v === 'signup' ? '' : '동현'; $('sPw').value = v === 'signup' ? '' : 'mulyeotda';
+    var SIGN = { 'signup-taken': ['eunbin', '', '', ''], 'signup-wrong': ['ab', '물', 'abcdefgh', 'mulyeotda2'], 'signup-ok': ['mulgae', '물개', 'mulyeotda1', 'mulyeotda1'] }[v] || ['', '', '', ''];
+    $('sId').value = SIGN[0]; $('sNick').value = SIGN[1]; $('sPw').value = SIGN[2]; $('sPw2').value = SIGN[3]; checkSign();
+    $('lId').value = 'donghyun'; $('lPw').value = v === 'login-wrong' ? 'wrongpass1' : ''; $('lWrong').hidden = v !== 'login-wrong'; checkLogin();
+    $('rId').value = v === 'reset-wrong' ? 'donghyun' : ''; $('rCode').value = v === 'reset-wrong' ? 'K7QM 2X9P W4TA' : ''; $('rPw').value = v === 'reset-wrong' ? 'mulyeotda3' : ''; checkReset(); $('rWrong').hidden = v !== 'reset-wrong';
+    pick(v === 'conflict-here' ? 'here' : 'there');
     var m;
     if (v === 'invite') show('invite', anim);
     else if (v === 'sent') { ticketsLeft = 0; show('invite', anim); }
@@ -508,8 +589,8 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     else if ((m = /^lose(?:-(\d))?$/.exec(v))) { ticketsLeft = 4; newTicket(0, +(m[1] || 0)); show('ticket', anim); reveal(anim); }
     else if (v === 'join' || v === 'join-new') { joinCard(v === 'join-new'); show('join', anim); }
     else if (v === 'alert') { show(null); stage.classList.add('phone'); $('alert').hidden = false; stage.classList.remove('in'); void stage.offsetWidth; if (anim && !frozen) stage.classList.add('in'); }
-    else if (v === 'signup' || v === 'signup-taken') show('signup', anim);
-    else show(MODALS[v.replace(/-wrong$/, '')] ? v.replace(/-wrong$/, '') : 'invite', anim);
+    else if (/^signup/.test(v)) show('signup', anim);
+    else { var k = v.replace(/-(wrong|here)$/, ''); show(MODALS[k] ? k : 'invite', anim); }
   }
   Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { var v = b.getAttribute('data-v'); if (v === 'win-50000') v = 'win-' + [5000, 10000, 50000, 100000, 1000000][Math.floor(Math.random() * 5)]; go(v, true); }); });
   go(h || 'invite', !frozen);

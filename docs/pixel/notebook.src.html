@@ -149,7 +149,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .prog { padding: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .prog .bign { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
 .prog .bign small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 8px; color: var(--pen-sub); }
-.hint { margin: 4px 0 6px; word-break: keep-all; color: var(--pen-sub); }
 .chips { display: flex; gap: 4px; flex: none; margin: 8px 0 2px; }
 .chips button { height: 40px; padding: 0 6px; background: var(--paper-2); color: var(--pen-sub); white-space: nowrap; }
 .chips button[aria-pressed="true"] { background: var(--pen); color: var(--paper); }
@@ -291,7 +290,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
             <div class="bar" role="img" id="progBar"><i id="progFill"></i></div>
             <div class="kv"><span class="t9 ps" id="progStamp"></span><span class="t9 ps" id="progLeft"></span></div>
           </div>
-          <span class="t9 hint" id="hint" hidden>사건 소식을 보면 칸이 열려요. 결말까지 보면 도장이 찍혀요.</span>
           <div class="chips" role="group" aria-label="사건 묶음" id="chips">
             <button type="button" class="t9 px6" data-l="">전체</button>
             <button type="button" class="t9 px6" data-l="macro">시장 전체</button>
@@ -466,7 +464,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   };
   function drawDiary() {
     var box = $('diary'); box.textContent = '';
-    if (!me.days.length) { box.appendChild(el('div', 't9 empty', '아직 결산이 없어요. 20시에 첫 결산이 나와요')); return; }
+    if (!me.days.length) { box.appendChild(el('div', 't9 empty', '결산 없음')); return; }
     me.days.forEach(function (d, i) {
       var e = el('div', 'entry'), hd = el('div', 'dh');
       var cv = el('canvas'); cv.width = 12; cv.height = 12; cv.setAttribute('aria-hidden', 'true');
@@ -516,7 +514,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     $('progNum').innerHTML = ''; $('progNum').appendChild(document.createTextNode(String(p.seen))); $('progNum').appendChild(el('small', '', '/ ' + p.total));
     $('progFill').style.width = (Math.round(p.seen / p.total * 16) / 16 * 100) + '%'; $('progBar').setAttribute('aria-label', p.total + ' 중 ' + p.seen);
     $('progStamp').textContent = '결말 도장 ' + p.stamps + '개'; $('progLeft').textContent = (p.total - p.seen) + '개 남음';
-    $('hint').hidden = p.seen > 0;
     Array.prototype.forEach.call($('chips').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-l') === filter)); });
     var box = $('groups'); box.textContent = ''; thumbs = [];
     ['macro', 'industry', 'company'].forEach(function (L) {
@@ -567,7 +564,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
       if (seen) { r.appendChild(el('span', 'tag px6 t9', en.tag)); r.appendChild(el('span', 't9 tt', fillT(en.title, d.stock))); } else r.appendChild(el('span', 't9 tt mdim', '아직 못 본 결말'));
       ends.appendChild(r);
     });
-    if (d.endings.length < e.endings.length) ends.appendChild(el('span', 't9 mdim', '같은 사건을 다시 보면 새 결말에 도장이 찍혀요'));
     $('scrim').hidden = false; $('modal').hidden = false; $('modal').scrollTop = 0; cutOn = !frozen; pop();
     $('close').focus({ preventScroll: true });
   }
@@ -611,18 +607,18 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   function setView(v) { Array.prototype.forEach.call($('cmp').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
   function load(c, seen) { me = CASES[c]; loadSeen(seen); filter = ''; diaryNew = c === 'usual'; drawHome(); drawDiary(); }
   function go(v, anim) {
-    var fresh = v === 'fresh'; load(fresh ? 'fresh' : 'usual', fresh ? [] : SEEN); setView(v);
+    var fresh = v.indexOf('fresh') === 0; load(fresh ? 'fresh' : 'usual', fresh ? [] : SEEN); setView(fresh ? 'fresh' : v);
     if (v === 'closed') { closeNb(); stage.classList.remove('phone'); $('sleep').hidden = false; }
     else if (v === 'phone') phone(true);
     else if (v === 'detail' || v.indexOf('detail-') === 0) { openNb('dex', false); detail(v.slice(7) || 'idol-dating'); }
     else if (v === 'dex-company') { openNb('dex', false); filter = 'company'; drawDex(); }
-    else if (fresh) { openNb('home', anim); $('sleep').hidden = true; }
+    else if (fresh) { openNb(v.slice(6) || 'home', anim); $('sleep').hidden = true; }
     else openNb(v, anim);
   }
   Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-v'), true); }); });
   icons();
-  // #closed #home #diary #dex #dex-company #detail #detail-<사건 id> #phone #fresh, 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
-  var start = h || 'closed'; if (!/^(closed|home|diary|dex|dex-company|phone|fresh|detail.*)$/.test(start)) start = 'closed';
+  // #closed #home #diary #dex #dex-company #detail #detail-<사건 id> #phone #fresh #fresh-diary #fresh-dex(처음: 빈 일기 "결산 없음", 빈 도감), 뒤에 -still은 멈춘 화면, -scroll400처럼 숫자는 수첩을 그만큼 내림
+  var start = h || 'closed'; if (!/^(closed|home|diary|dex|dex-company|phone|fresh(-diary|-dex)?|detail.*)$/.test(start)) start = 'closed';
   go(start, !frozen);
   if (scrollTo) setTimeout(function () { $('pg').scrollTop = +scrollTo[1]; }, 1200);
 })();

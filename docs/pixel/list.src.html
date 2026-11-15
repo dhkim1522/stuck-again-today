@@ -2,7 +2,8 @@
 <style>
 /*__FONTS__*/
 /* 배치: 폰 세로 화면 390×844 하나. 위에 장면이 조금 보이고, 열린 폰 시트 안에 증권 앱이 있다.
-   아래 탭은 넷: 증권(내 것: 보유·관심) / 시장(모든 종목: 찾기, 업종, 정렬) / 뉴스 / 내 정보. (사용자 결정, 2026-11-14: 전체 종목은 따로 탭으로)
+   아래 탭은 셋: 내 주식(내 것: 보유·관심) / 발견(모든 종목: 찾기, 업종, 정렬) / 뉴스. (사용자 결정, 2026-11-14: 전체 종목은 따로 탭으로. 2026-11-15 내 정보는 수첩으로 옮김)
+   장면 오른쪽 위에는 아이콘 둘(수첩·설정)만 있고, 폰이 열려 있으면 숨는다. 빈 화면은 "보유 종목 없음"·"관심 종목 없음"(버튼 "발견으로")·"검색 결과 없음".
    내 주식 탭: 내 투자와 주문 가능 금액은 목록과 함께 밀려 올라가고, 보유·관심 고르기 줄은 위에 붙어 남는다.
    발견 탭: 찾기 칸과 정렬 버튼, 업종 줄이 위에 붙어 남는다. 정렬은 버튼 하나를 누를 때마다 상승률순 ↔ 하락률순. 맨 아래는 시안을 보는 막대.
    폰 모드(기획서 7장 "입구 둘"): 시트 위 오른쪽의 `크게`를 누르면 증권 앱이 화면을 꽉 채우고, 맨 위에 작은 장면 창(시각·장소)만 남는다. `작게`를 누르면 돌아온다. */
@@ -44,9 +45,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 /* 장면 위 표시 */
 .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
-.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
-.speed button { width: 48px; height: 44px; color: var(--sub); }
-.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 
 /* 폰 시트 */
 #sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; }
@@ -134,10 +132,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
   <div class="hud">
     <div class="clock px6"><span class="t14">13:20</span><span class="t9 sub">6월 12일 금 · 점심</span></div>
-    <div class="speed px6" role="group" aria-label="시간 빠르기">
-      <button type="button" class="t11 px6" aria-pressed="true">1x</button>
-      <button type="button" class="t11 px6" aria-pressed="false">2x</button>
-    </div>
+    <!-- 폰이 열려 있어 오른쪽 위 아이콘 둘(수첩·설정)은 숨는다 -->
   </div>
 
   <div id="mini" aria-hidden="true"><div class="now px6"><span class="t14" id="miniClock">13:20</span><span class="t9 sub" id="miniPlace">점심 · 골목</span></div></div>
@@ -175,7 +170,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
       <button type="button" class="t9" id="tStock" aria-current="page"><canvas data-i="chart" width="12" height="12"></canvas>내 주식</button>
       <button type="button" class="t9" id="tMarket"><canvas data-i="find" width="12" height="12"></canvas>발견</button>
       <button type="button" class="t9"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
-      <button type="button" class="t9"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
     </nav>
   </div>
 </div>
@@ -297,7 +291,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   function empty(icon, title, text, go) {
     var d = document.createElement('div'); d.className = 'empty';
     var c = document.createElement('canvas'); c.width = c.height = 12; drawIcon(c, icon, getComputedStyle(stage).getPropertyValue('--dim').trim()); d.appendChild(c);
-    d.insertAdjacentHTML('beforeend', '<span class="t11">' + title + '</span><span class="t9 sub">' + text + '</span>');
+    d.insertAdjacentHTML('beforeend', '<span class="t11">' + title + '</span>' + (text ? '<span class="t9 sub">' + text + '</span>' : ''));
     if (go) { var b = document.createElement('button'); b.type = 'button'; b.className = 'go px6 t11b'; b.textContent = go; b.addEventListener('click', function () { setTab('market'); }); d.appendChild(b); }
     return d;
   }
@@ -331,13 +325,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
       var q = $('q').value, hit = STOCKS.filter(function (s) { return (sector < 0 || s.sector === sector) && match(s.name, q); });
       hit.sort(function (a, b) { return sortUp ? b.pct - a.pct : a.pct - b.pct; });
       $('count').textContent = (sector < 0 && !q ? '모든 종목 ' : '찾은 종목 ') + hit.length + '개';
-      if (!hit.length) L.appendChild(empty('find', '찾는 종목이 없어요', '이름을 다시 확인해 주세요'));
+      if (!hit.length) L.appendChild(empty('find', '검색 결과 없음', '이름을 다시 확인해 주세요'));
       hit.forEach(function (s) { L.appendChild(row(s)); });
     } else if (view === 'hold') {
-      if (!me.hold.length) L.appendChild(empty('bag', '아직 가진 종목이 없어요', '발견에서 골라 첫 주식을 매수해 보세요', '발견 탭으로 가기'));
+      if (!me.hold.length) L.appendChild(empty('bag', '보유 종목 없음', '', '발견으로'));
       me.hold.slice().sort(function (a, b) { return byPct(BY[a[0]], BY[b[0]]); }).forEach(function (h) { L.appendChild(row(BY[h[0]], h)); });
     } else {
-      if (!me.watch.length) L.appendChild(empty('star', '관심 종목이 없어요', '종목 화면의 별을 누르면 여기 모여요', '발견 탭으로 가기'));
+      if (!me.watch.length) L.appendChild(empty('star', '관심 종목 없음', '', '발견으로'));
       me.watch.map(function (n) { return BY[n]; }).sort(byPct).forEach(function (st) { L.appendChild(row(st)); });
     }
     icons();
@@ -371,7 +365,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
   $('mA').addEventListener('click', function () { setCase('usual'); });
   $('mB').addEventListener('click', function () { setCase('fresh'); });
   $('mM').addEventListener('click', function () { setTab(tab === 'market' ? 'stock' : 'market'); });
-  Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(document.querySelectorAll('.speed button'), function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
 
   // 폰 모드: 크게 / 작게. 게임에서는 마지막에 쓴 모드로 다시 열린다(기획서 7장).
   //   작은 장면 창에는 장면의 한 부분만 보인다. 장면마다 보여 줄 높이(--focus)가 다르다: 주인공의 머리와 어깨가 창 가운데에 오게 잡는다.

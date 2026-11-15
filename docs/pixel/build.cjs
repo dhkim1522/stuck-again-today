@@ -4,7 +4,21 @@
 const fs = require('fs');
 const path = require('path');
 const dir = __dirname;
-const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+
+// 장면 오른쪽 위의 아이콘 둘 [수첩][설정] (16×16칸을 2배로 32px, 단추 52×52). 그림은 settings.src.html·게임(Notebook.tsx·Settings.tsx)과 같다.
+// 시안 틀에 <!--__HUD_ICONS__-->를 두면 끼워 넣는다. 폰이 열리면(#stage.open / .full) 숨는다.
+const NB = ['................', '...kkkkkkkkbkkk.', '...klllllllbllk.', '.wwwwccccccbcck.', '..ssccpppppbcck.', '...kccpqqqpbcck.', '.wwwwcpppppbcck.', '..sscccccccbcck.', '...kcccccccbcck.', '.wwwwccccccbcck.', '..sscccccccbcck.', '...kcccccccbcck.', '.wwwwccccccbcck.', '..ssdddddddbddk.', '...kkkkkrkkbkkk.', '........r.......'];
+const NB_PAL = { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' };
+const GEAR = ['......lllg......', '..lg..lggh..lg..', '..hgllggggllgh..', '...lggggggggh...', '...lggggggggh...', '..lgggghhggggg..', 'llggggh..hgggglg', 'lggggh....lggggh', 'lggggh....lggggh', 'hhggggh..lgggghh', '..hggggllggggh..', '...lggggggggh...', '...lggggggggh...', '..lghhgggghhgl..', '..hh..lggh..hh..', '......hhhh......'];
+const GEAR_PAL = { l: '#e2def8', g: '#a8a2dc', h: '#6258a0' };
+const pxSvg = (rows, pal) => {
+  const d = {};
+  rows.forEach((row, y) => { for (let x = 0; x < row.length;) { const k = row[x]; let n = 1; while (row[x + n] === k) n++; if (pal[k]) d[k] = (d[k] || '') + `M${x} ${y}h${n}v1h-${n}z`; x += n; } });
+  return `<svg viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true">${Object.keys(d).map((k) => `<path fill="${pal[k]}" d="${d[k]}"/>`).join('')}</svg>`;
+};
+const HUD_ICONS = '<style>.hicons{display:flex;gap:4px}.hicons .hic{width:52px;height:52px;background:var(--hud);display:flex;align-items:center;justify-content:center}.hicons svg{display:block;width:32px;height:32px}#stage.open .hicons,#stage.full .hicons{display:none}</style>'
+  + `<div class="hicons"><span class="hic px6" role="img" aria-label="수첩">${pxSvg(NB, NB_PAL)}</span><span class="hic px6" role="img" aria-label="설정">${pxSvg(GEAR, GEAR_PAL)}</span></div>`;
+const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace('<!--__HUD_ICONS__-->', () => HUD_ICONS);
 
 const fonts = [['G9', 'Galmuri9'], ['G11', 'Galmuri11'], ['G11B', 'Galmuri11-Bold'], ['G14', 'Galmuri14']]
   .map(([fam, file]) => `@font-face{font-family:${fam};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(dir, 'fonts', file + '.woff2')).toString('base64')}) format('woff2');font-display:block}`)
@@ -154,7 +168,7 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-codex.html'), wrapDoc(page));
   console.log('만듦: mock-codex', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
-{ // 수첩 (2026-11-15): 내 정보 탭을 앱 밖으로. 살림·일기·도감·설정. 도감은 codex와 같은 자료
+{ // 수첩 (2026-11-15): 내 정보 탭을 앱 밖으로. 살림·일기·도감. 도감은 codex와 같은 자료
   const wcAll = ['wc.js'].concat(fs.readdirSync(path.join(dir, '..', 'watercolor')).filter((n) => n.startsWith('scene-event-')).sort()).map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
   const EV = data('events.ts').EVENTS.map((e) => ({ id: e.id, name: e.name || e.stages[e.start].title, layer: e.layer, endings: Object.entries(e.stages).filter(([, st]) => !st.next || !st.next.length).map(([k, st]) => ({ k, tag: st.tag, title: st.title })) }));
   const ART = data('eventArt.ts').EVENT_ART, art = {}, alt = {};

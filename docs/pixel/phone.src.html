@@ -1,7 +1,9 @@
-<title>오늘도 물렸다 뉴스와 내 정보 시안</title>
+<title>오늘도 물렸다 뉴스와 알림 시안</title>
 <style>
 /*__FONTS__*/
-/* 배치: 폰 세로 화면 390×844 하나. 열린 폰 시트 안에서 아래 탭(증권·뉴스·내 정보)으로 화면을 바꾼다. 새 이벤트는 시트 위쪽에 알림 한 줄로 뜬다. */
+/* 배치: 폰 세로 화면 390×844 하나. 열린 폰 시트 안에서 아래 탭(내 주식·발견·뉴스)으로 화면을 바꾼다. 새 이벤트는 시트 위쪽에 알림 한 줄로 뜬다.
+   예전 내 정보 탭(총자산·살림·지난 결산·꿈이었다)은 2026-11-15 수첩(notebook.src.html)과 설정(settings.src.html)으로 옮겨 여기서 뺐다.
+   폰이 열려 있으면 장면 오른쪽 위의 아이콘 둘(수첩·설정)은 숨는다. 빈 뉴스는 "소식 없음"(주소 끝 #empty). */
 :root {
   --bg: #0d0b1a;        /* 화면 밖 */
   --sheet: #151228;     /* 폰 시트 바탕 */
@@ -57,9 +59,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 /* 장면 위 표시 */
 .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
-.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
-.speed button { width: 48px; height: 44px; color: var(--sub); }
-.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
 .sleep:active { box-shadow: none; padding-bottom: 0; }
 
@@ -107,15 +106,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
 .news { flex: none; width: 100%; text-align: left; padding: 10px 12px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; position: relative; }
 .news .m { display: flex; align-items: center; gap: 8px; }
 .news .new { width: 6px; height: 6px; background: var(--up); margin-left: auto; }
-.box { background: var(--card); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: none; margin-bottom: 10px; }
-.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.past { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 2px solid var(--line); }
-.past:first-of-type { border-top: 0; padding-top: 0; }
-.dream { flex: none; height: 52px; margin-top: 6px; background: var(--line); color: var(--sub); }
-.confirm { position: absolute; inset: 28px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 28px; text-align: center; }
-.confirm .btns { display: flex; gap: 10px; align-self: stretch; margin-top: 16px; }
-.confirm .btns button { flex: 1; height: 52px; background: var(--card); }
-.confirm .btns .go { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); padding-bottom: 4px; }
+.empty { word-break: keep-all; padding: 28px 8px 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .brand { position: absolute; left: 20px; top: 15px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .brand i { width: 8px; height: 8px; background: var(--sun); box-shadow: 2px 2px 0 var(--sun-deep); }
 #alert .app { position: absolute; left: 12px; top: 4px; font-size: 14px; line-height: 16px; font-family: G9, sans-serif; color: #6b5d92; }
@@ -131,10 +122,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
   <div class="hud">
     <div class="clock px6"><span class="t14">13:20</span><span class="t9 sub">6월 12일 금 · 회사</span></div>
-    <div class="speed px6" role="group" aria-label="시간 빠르기">
-      <button type="button" class="t11 px6" aria-pressed="true">1x</button>
-      <button type="button" class="t11 px6" aria-pressed="false">2x</button>
-    </div>
+    <!--__HUD_ICONS__-->
   </div>
   <button type="button" id="alert" class="px6"><span class="app">개미증권 알림</span><span class="tag px6 t9">소문</span><span class="t9 tt">한빛반도체, 대형 수주 임박설</span><span class="t9">보기</span></button>
 
@@ -156,43 +144,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
         <button type="button" class="t9 px6" aria-pressed="false">내 종목만</button>
       </div>
       <div id="newsList"></div>
-    </div>
-
-    <div class="pane" id="pMe" hidden>
-      <div class="ttl"><span class="t14">내 정보</span></div>
-      <div class="box px6">
-        <div class="kv"><span class="t9 sub">총자산</span><span class="t14 total">5,214,000<small>원</small></span></div>
-        <div class="kv"><span class="t9 sub">주식</span><span class="t11">3,830,000원</span></div>
-        <div class="kv"><span class="t9 sub">현금</span><span class="t11">1,384,000원</span></div>
-        <div class="kv"><span class="t9 sub">처음보다</span><span class="t11 up">+214,000원 (4.3%)</span></div>
-      </div>
-      <span class="t9 sub day">이번 달 살림</span>
-      <div class="box px6">
-        <div class="kv"><span class="t11">월급</span><span class="t11 up">+2,500,000원</span></div>
-        <div class="kv" style="margin-top:-6px"><span class="t9 sub">매달 25일 · 13일 남음</span><span class="t9 sub">다음 달에도</span></div>
-        <div class="kv"><span class="t11">월세</span><span class="t11 down">-600,000원</span></div>
-        <div class="kv" style="margin-top:-6px"><span class="t9 sub">매달 1일</span><span class="t9 sub">이번 달 냄</span></div>
-        <div class="kv"><span class="t11">생활비</span><span class="t11 down">-240,000원</span></div>
-        <div class="kv" style="margin-top:-6px"><span class="t9 sub">하루 20,000원 · 12일째</span><span class="t9 sub">매일 빠져요</span></div>
-      </div>
-      <span class="t9 sub day">지난 결산</span>
-      <div class="box px6" id="pastList"></div>
-      <button type="button" class="dream px6 t11" id="dream">꿈이었다</button>
-      <span class="t9 sub" style="text-align:center;margin-top:8px">내 재산만 처음으로 돌아가요</span>
+      <div class="empty" id="newsEmpty" hidden><span class="t11">소식 없음</span></div>
     </div>
 
     <nav class="tabs" aria-label="폰 메뉴">
       <button type="button" class="t9" data-p="pStock"><canvas data-i="chart" width="12" height="12"></canvas>내 주식</button>
       <button type="button" class="t9" data-p=""><canvas data-i="find" width="12" height="12"></canvas>발견</button>
       <button type="button" class="t9" data-p="pNews" aria-current="page"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
-      <button type="button" class="t9" data-p="pMe"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
     </nav>
-
-    <div class="confirm" id="confirm" hidden>
-      <span class="t14">전부 꿈이었다면</span>
-      <span class="t9 sub">내 주식과 현금이 처음 500만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.</span>
-      <div class="btns"><button type="button" class="px6 t11" id="cNo">그만두기</button><button type="button" class="px6 t11b go" id="cYes">꿈에서 깨기</button></div>
-    </div>
   </div>
 </div>
 
@@ -214,8 +173,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
   var ICON = {
     chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
     find: ['............', '...ccccc....', '..cc...cc...', '.cc.....cc..', '.cc.....cc..', '.cc.....cc..', '..cc...cc...', '...cccccc...', '.......ccc..', '........ccc.', '.........cc.', '............'],
-    news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............'],
-    me: ['............', '....cccc....', '...cccccc...', '...cccccc...', '...cccccc...', '....cccc....', '............', '..cccccccc..', '.cccccccccc.', '.cccccccccc.', '.cccccccccc.', '............']
+    news: ['............', '.cccccccccc.', '.c........c.', '.c.cccc.c.c.', '.c......c.c.', '.c.cccc.c.c.', '.c........c.', '.c.cccccc.c.', '.c........c.', '.c.cccccc.c.', '.cccccccccc.', '............']
   };
   function icons() {
     Array.prototype.forEach.call(document.querySelectorAll('.tabs canvas'), function (c) {
@@ -248,29 +206,21 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     var pr = el('span', 'pr'); pr.appendChild(el('span', 't11', r[2])); pr.appendChild(el('span', 't9 ' + (r[4] ? 'up' : 'down'), r[3]));
     b.appendChild(nm); b.appendChild(pr); $('stockRows').appendChild(b);
   });
-  [['6월 11일 목', '+118,600원', 1, '오를 때 못 산 건 내 탓, 내릴 때 산 것도 내 탓.'], ['6월 10일 수', '-64,200원', 0, '금리는 동결됐고 내 계좌도 얼었다.'], ['6월 9일 화', '-203,000원', 0, '존버는 전략이 아니라 상태다.'], ['6월 8일 월', '+41,000원', 1, '월요일인데 올랐다. 수상하다.']].forEach(function (p) {
-    var d = el('div', 'past'), k = el('div', 'kv'); k.appendChild(el('span', 't9 sub', p[0])); k.appendChild(el('span', 't11 ' + (p[2] ? 'up' : 'down'), p[1]));
-    d.appendChild(k); d.appendChild(el('span', 't9', p[3])); $('pastList').appendChild(d);
-  });
-
   function tab(id) {
-    ['pStock', 'pNews', 'pMe'].forEach(function (p) { $(p).hidden = p !== id; });
+    ['pStock', 'pNews'].forEach(function (p) { $(p).hidden = p !== id; });
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { if (b.getAttribute('data-p') === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (id === 'pNews') { var d = document.querySelector('.tabs .dot'); if (d) d.hidden = true; }
     icons();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { if (b.getAttribute('data-p')) tab(b.getAttribute('data-p')); }); });   // 발견 탭은 list.src.html에 있다
   Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(b.parentNode.children, function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
-  $('dream').addEventListener('click', function () { $('confirm').hidden = false; });
-  $('cNo').addEventListener('click', function () { $('confirm').hidden = true; });
-  $('cYes').addEventListener('click', function () { $('confirm').hidden = true; });
   // 새 이벤트 알림: 폰이 열려 있을 때는 모달 대신 위에 한 줄. 누르면 모달이 열린다(시안에서는 뉴스 탭으로).
   var al = $('alert');
   function ring() { al.classList.add('on'); setTimeout(function () { al.classList.remove('on'); }, 6000); }
   al.addEventListener('click', function () { al.classList.remove('on'); tab('pNews'); });
   var h = location.hash;
-  tab(h === '#me' || h === '#dream' ? 'pMe' : h === '#stock' ? 'pStock' : 'pNews');
-  if (h === '#dream') $('confirm').hidden = false;
-  if (h === '#alert') { al.style.transition = 'none'; al.classList.add('on'); tab('pStock'); } else setTimeout(ring, 1800);
+  if (h === '#empty') { $('newsList').hidden = true; $('newsEmpty').hidden = false; var dt = document.querySelector('.tabs .dot'); if (dt) dt.remove(); }
+  tab(h === '#stock' ? 'pStock' : 'pNews');
+  if (h === '#alert') { al.style.transition = 'none'; al.classList.add('on'); tab('pStock'); } else if (h !== '#empty') setTimeout(ring, 1800);
 })();
 </script>

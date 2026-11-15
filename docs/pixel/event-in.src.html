@@ -40,9 +40,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 
 .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
-.speed { background: var(--hud); padding: 4px; display: flex; gap: 4px; }
-.speed span { width: 48px; height: 44px; color: var(--sub); display: flex; align-items: center; justify-content: center; }
-.speed span.on { background: var(--ink); color: var(--sheet); }
 
 /* 이벤트 모달 */
 .modal { position: absolute; left: 16px; right: 16px; top: 112px; background: var(--sheet); display: flex; flex-direction: column; visibility: hidden; }
@@ -107,7 +104,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     <canvas id="scene" width="195" height="422" aria-hidden="true"></canvas>
     <div class="hud">
       <div class="clock px6"><span class="t14" id="clk"></span><span class="t9 sub">6월 12일 금 · 회사</span></div>
-      <div class="speed px6" aria-hidden="true"><span class="t11 px6 on">1x</span><span class="t11 px6">2x</span></div>
+      <!--__HUD_ICONS__-->
     </div>
     <div class="scrim"></div>
     <div class="modal px10" id="modal" role="dialog" aria-label="">

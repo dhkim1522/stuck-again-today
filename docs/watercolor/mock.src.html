@@ -31,9 +31,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .clock { background: rgba(255, 254, 251, 0.9); border-radius: 14px; padding: 8px 14px 9px; display: flex; flex-direction: column; box-shadow: 0 2px 10px rgba(60, 50, 40, 0.1); }
 .clock b { font-size: 22px; line-height: 28px; font-weight: 700; }
 .clock span { font-size: 12px; line-height: 16px; color: var(--sub); }
-.speed { background: rgba(255, 254, 251, 0.9); border-radius: 12px; padding: 4px; display: flex; gap: 2px; box-shadow: 0 2px 10px rgba(60, 50, 40, 0.1); }
-.speed button { width: 44px; height: 36px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--sub); }
-.speed button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+/* 오른쪽 위 아이콘 둘 [수첩][설정] (도트 그림 16×16칸을 2배로. 게임의 settings.src.html과 같은 그림). 폰이 열리면 숨는다 */
+.hicons { display: flex; gap: 4px; }
+.hic { width: 48px; height: 48px; background: rgba(255, 254, 251, 0.9); border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 10px rgba(60, 50, 40, 0.1); }
+.hic svg { display: block; width: 32px; height: 32px; }
+#stage.open .hicons { display: none; }
 
 #sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); border-radius: 24px 24px 0 0; display: flex; flex-direction: column; box-shadow: 0 -6px 24px rgba(60, 50, 40, 0.12); transform: translateY(636px); transition: transform 0.32s cubic-bezier(.2, .8, .2, 1); }
 #stage.open #sheet { transform: translateY(0); }
@@ -83,10 +85,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   <div class="hud">
     <div class="clock"><b>08:12</b><span>11월 14일 수 · 출근길</span></div>
-    <div class="speed" role="group" aria-label="시간 빠르기">
-      <button type="button" aria-pressed="true">1x</button>
-      <button type="button" aria-pressed="false">2x</button>
-    </div>
+    <div class="hicons"><span class="hic" role="img" aria-label="수첩"><svg viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#3a1e2a" d="M3 1h8v1h-8zM12 1h3v1h-3zM3 2h1v1h-1zM14 2h1v1h-1zM14 3h1v1h-1zM14 4h1v1h-1zM3 5h1v1h-1zM14 5h1v1h-1zM14 6h1v1h-1zM14 7h1v1h-1zM3 8h1v1h-1zM14 8h1v1h-1zM14 9h1v1h-1zM14 10h1v1h-1zM3 11h1v1h-1zM14 11h1v1h-1zM14 12h1v1h-1zM14 13h1v1h-1zM3 14h5v1h-5zM9 14h2v1h-2zM12 14h3v1h-3z"/><path fill="#2a2550" d="M11 1h1v1h-1zM11 2h1v1h-1zM11 3h1v1h-1zM11 4h1v1h-1zM11 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM11 8h1v1h-1zM11 9h1v1h-1zM11 10h1v1h-1zM11 11h1v1h-1zM11 12h1v1h-1zM11 13h1v1h-1zM11 14h1v1h-1z"/><path fill="#d8745a" d="M4 2h7v1h-7zM12 2h2v1h-2z"/><path fill="#ece5d6" d="M1 3h4v1h-4zM1 6h4v1h-4zM1 9h4v1h-4zM1 12h4v1h-4z"/><path fill="#b4523f" d="M5 3h6v1h-6zM12 3h2v1h-2zM4 4h2v1h-2zM12 4h2v1h-2zM4 5h2v1h-2zM12 5h2v1h-2zM5 6h1v1h-1zM12 6h2v1h-2zM4 7h7v1h-7zM12 7h2v1h-2zM4 8h7v1h-7zM12 8h2v1h-2zM5 9h6v1h-6zM12 9h2v1h-2zM4 10h7v1h-7zM12 10h2v1h-2zM4 11h7v1h-7zM12 11h2v1h-2zM5 12h6v1h-6zM12 12h2v1h-2z"/><path fill="#6e6a88" d="M2 4h2v1h-2zM2 7h2v1h-2zM2 10h2v1h-2zM2 13h2v1h-2z"/><path fill="#f3ead6" d="M6 4h5v1h-5zM6 5h1v1h-1zM10 5h1v1h-1zM6 6h5v1h-5z"/><path fill="#b8a27a" d="M7 5h3v1h-3z"/><path fill="#8a3a36" d="M4 13h7v1h-7zM12 13h2v1h-2z"/><path fill="#ff6b6b" d="M8 14h1v1h-1zM8 15h1v1h-1z"/></svg></span><span class="hic" role="img" aria-label="설정"><svg viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true"><path fill="#e2def8" d="M6 0h3v1h-3zM2 1h1v1h-1zM6 1h1v1h-1zM12 1h1v1h-1zM4 2h2v1h-2zM10 2h2v1h-2zM3 3h1v1h-1zM3 4h1v1h-1zM2 5h1v1h-1zM0 6h2v1h-2zM14 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM0 8h1v1h-1zM10 8h1v1h-1zM9 9h1v1h-1zM7 10h2v1h-2zM3 11h1v1h-1zM3 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM6 14h1v1h-1z"/><path fill="#a8a2dc" d="M9 0h1v1h-1zM3 1h1v1h-1zM7 1h2v1h-2zM13 1h1v1h-1zM3 2h1v1h-1zM6 2h4v1h-4zM12 2h1v1h-1zM4 3h8v1h-8zM4 4h8v1h-8zM3 5h4v1h-4zM9 5h5v1h-5zM2 6h4v1h-4zM10 6h4v1h-4zM15 6h1v1h-1zM1 7h4v1h-4zM11 7h4v1h-4zM1 8h4v1h-4zM11 8h4v1h-4zM2 9h4v1h-4zM10 9h4v1h-4zM3 10h4v1h-4zM9 10h4v1h-4zM4 11h8v1h-8zM4 12h8v1h-8zM3 13h1v1h-1zM6 13h4v1h-4zM12 13h1v1h-1zM7 14h2v1h-2z"/><path fill="#6258a0" d="M9 1h1v1h-1zM2 2h1v1h-1zM13 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM7 5h2v1h-2zM6 6h1v1h-1zM9 6h1v1h-1zM5 7h1v1h-1zM15 7h1v1h-1zM5 8h1v1h-1zM15 8h1v1h-1zM0 9h2v1h-2zM6 9h1v1h-1zM14 9h2v1h-2zM2 10h1v1h-1zM13 10h1v1h-1zM12 11h1v1h-1zM12 12h1v1h-1zM4 13h2v1h-2zM10 13h2v1h-2zM2 14h2v1h-2zM9 14h1v1h-1zM12 14h2v1h-2zM6 15h4v1h-4z"/></svg></span></div>
   </div>
 
   <div id="sheet">
@@ -118,7 +117,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <button type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-9"></path></svg>내 주식</button>
       <button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M16 16l4 4"></path></svg>발견</button>
       <button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M8 9h8M8 13h8M8 17h5"></path></svg>뉴스<i class="dot" aria-label="새 소식"></i></button>
-      <button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>내 정보</button>
     </nav>
   </div>
 </div>
@@ -157,7 +155,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       });
     });
   }
-  group('.speed button', 'aria-pressed');
   group('.chips button', 'aria-pressed');
   group('.tabs button', 'aria-current');
 

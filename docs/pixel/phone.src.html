@@ -136,10 +136,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
       <button type="button" class="t11 px6" aria-pressed="false">2x</button>
     </div>
   </div>
-  <button type="button" id="alert" class="px6"><span class="app">투스증권 알림</span><span class="tag px6 t9">소문</span><span class="t9 tt">한빛반도체, 대형 수주 임박설</span><span class="t9">보기</span></button>
+  <button type="button" id="alert" class="px6"><span class="app">개미증권 알림</span><span class="tag px6 t9">소문</span><span class="t9 tt">한빛반도체, 대형 수주 임박설</span><span class="t9">보기</span></button>
 
   <div id="sheet" class="px-top">
-    <span class="brand t9" aria-label="증권 앱 이름"><i></i>투스증권</span>
+    <span class="brand t9" aria-label="증권 앱 이름"><i></i>개미증권</span>
     <span class="mode t9 px6" aria-hidden="true">크게</span>
     <div class="grip"><i></i></div>
 
@@ -182,8 +182,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     </div>
 
     <nav class="tabs" aria-label="폰 메뉴">
-      <button type="button" class="t9" data-p="pStock"><canvas data-i="chart" width="12" height="12"></canvas>증권</button>
-      <button type="button" class="t9" data-p=""><canvas data-i="find" width="12" height="12"></canvas>시장</button>
+      <button type="button" class="t9" data-p="pStock"><canvas data-i="chart" width="12" height="12"></canvas>내 주식</button>
+      <button type="button" class="t9" data-p=""><canvas data-i="find" width="12" height="12"></canvas>발견</button>
       <button type="button" class="t9" data-p="pNews" aria-current="page"><canvas data-i="news" width="12" height="12"></canvas>뉴스<i class="dot" aria-label="새 소식"></i></button>
       <button type="button" class="t9" data-p="pMe"><canvas data-i="me" width="12" height="12"></canvas>내 정보</button>
     </nav>
@@ -259,7 +259,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--sun); outline-o
     if (id === 'pNews') { var d = document.querySelector('.tabs .dot'); if (d) d.hidden = true; }
     icons();
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { if (b.getAttribute('data-p')) tab(b.getAttribute('data-p')); }); });   // 시장 탭은 list.src.html에 있다
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.addEventListener('click', function () { if (b.getAttribute('data-p')) tab(b.getAttribute('data-p')); }); });   // 발견 탭은 list.src.html에 있다
   Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (b) { b.addEventListener('click', function () { Array.prototype.forEach.call(b.parentNode.children, function (o) { o.setAttribute('aria-pressed', String(o === b)); }); }); });
   $('dream').addEventListener('click', function () { $('confirm').hidden = false; });
   $('cNo').addEventListener('click', function () { $('confirm').hidden = true; });

@@ -154,6 +154,18 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-codex.html'), wrapDoc(page));
   console.log('만듦: mock-codex', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
+{ // 수첩 (2026-11-15): 내 정보 탭을 앱 밖으로. 살림·일기·도감·설정. 도감은 codex와 같은 자료
+  const wcAll = ['wc.js'].concat(fs.readdirSync(path.join(dir, '..', 'watercolor')).filter((n) => n.startsWith('scene-event-')).sort()).map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
+  const EV = data('events.ts').EVENTS.map((e) => ({ id: e.id, name: e.name || e.stages[e.start].title, layer: e.layer, endings: Object.entries(e.stages).filter(([, st]) => !st.next || !st.next.length).map(([k, st]) => ({ k, tag: st.tag, title: st.title })) }));
+  const ART = data('eventArt.ts').EVENT_ART, art = {}, alt = {};
+  for (const id of Object.keys(ART)) { art[id] = ART[id].scene; alt[id] = ART[id].alt; }
+  const page = read('notebook.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => wcAll)
+    .replace('/*__DATA__*/', () => ['var DEX_EVENTS = ' + JSON.stringify(EV), 'var EVENT_ART = ' + JSON.stringify(art), 'var EVENT_ALT = ' + JSON.stringify(alt),
+      'var MILESTONES = ' + JSON.stringify(data('milestones.ts').MILESTONES), 'var MONEY = ' + JSON.stringify(data('money.ts').MONEY), 'var DAILY_LINES = ' + JSON.stringify(data('dailyLines.ts').DAILY_LINES)].join(';\n') + ';');
+  fs.writeFileSync(path.join(dir, 'out', 'mock-notebook.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-notebook.html'), wrapDoc(page));
+  console.log('만듦: mock-notebook', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+}
 { // 갈림길 카드와 투룸, 내 정보의 자산 단계 (V2-1)
   const page = read('milestone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes)
     .replace('/*__DATA__*/', () => 'var MILESTONES = ' + JSON.stringify(data('milestones.ts').MILESTONES) + ';');

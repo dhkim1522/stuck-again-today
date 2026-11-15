@@ -26,12 +26,14 @@
   // ───────── 뒤: 하늘, 도시, 먼 강물, 전차선 ─────────
   const SKYK = [[0, '#3f82d2'], [0.45, '#8cbcea'], [0.8, '#f4d6bc'], [1, '#fdeccb']];
   const WARM = ['#fffaf0', '#fdeedc', '#f6d6c4', '#e0bcc4', '#c0a8c8', '#a498c6'];
-  let sky = null, city = null, cl = null;
+  let sky = null, city = null, cl = null, clW = null;
   function back(S, t) {
     S.col.set(sky || (sky = K.bandSky(W, H, SKYK, 16, HZ, 1.25)));
     S.A = 0.2; S.disc(SUN[0], SUN[1], 30, '#fff0c8'); S.A = 0.35; S.disc(SUN[0], SUN[1], 19, '#fff4d0'); S.A = 1; S.disc(SUN[0], SUN[1], 10, '#fffbe8');
     if (!cl) cl = [[K.makeCloud(41, 118, 62, 84, { skew: 0.06 }), 150, 96, 0.8], [K.makeCloud(42, 60, 20, 28, { puff: 0.12 }), 300, 64, 1.1], [K.makeCloud(43, 34, 9, 12, { puff: 0.13 }), 60, 52, 1.0], [K.makeCloud(44, 22, 6, 8, { puff: 0.15 }), 232, 30, 1.2], [K.makeCloud(45, 54, 8, 14, { puff: 0.1 }), 130, 22, 1.3], [K.makeCloud(46, 40, 7, 11, { puff: 0.11 }), 330, 86, 0.9], [K.makeCloud(47, 28, 6, 8, { puff: 0.13 }), 20, 78, 0.9], [K.makeCloud(48, 96, 40, 52, { skew: -0.05 }), 356, 98, 0.8]];
-    for (const c of cl) K.blitCloud(S, c[0], ((c[1] - t * c[3]) % 400 + 400) % 400 - 90, c[2], WARM);
+    // 겨울에는 큰 뭉게구름 둘을 낮고 납작한 겨울 구름으로 바꾼다 (2026-11-15)
+    if (winter && !clW) clW = cl.map((c, i) => i === 0 ? [K.makeCloud(41, 140, 13, 50, { puff: 0.07 }), 150, 96, 0.8] : i === 7 ? [K.makeCloud(48, 104, 10, 36, { puff: 0.08 }), 356, 98, 0.8] : c);
+    for (const c of (winter ? clW : cl)) K.blitCloud(S, c[0], ((c[1] - t * c[3]) % 400 + 400) % 400 - 90, c[2], WARM);
     // 높은 하늘의 새털구름과 비행기 구름
     for (let i = 0; i < 16; i++) {
       const len = 14 + Math.floor(hash(i * 5 + 1) * 34), x = Math.round(((hash(i * 9 + 2) * 300 - t * 0.6) % 300 + 300) % 300 - 50), y = 6 + Math.floor(hash(i * 7 + 3) * 34);

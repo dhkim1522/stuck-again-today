@@ -170,7 +170,9 @@
     B.poly([[bx, PY], [bx + 2, PY - 20], [bx + 7, PY - 19], [bx + 6, PY]], '#c8d4ea'); B.line(bx + 2, PY - 20, bx, PY, '#ffffff');   // 기대 세운 파일
     // 칸막이에 꽂은 것: 달력(월급날), 내려가는 실적 그래프, 쪽지, 사진, 사원증
     B.mul(9, PY + 10, 31, 37, SH2);
-    B.rect(8, PY + 7, 30, 38, '#fbf8f0'); B.rect(8, PY + 7, 30, 13, '#d8454c'); K.text(B, 13, PY + 9, '6', '#fffaea', 's'); K.text(B, 20, PY + 9, '월', '#fffaea', 's');
+    B.rect(8, PY + 7, 30, 38, '#fbf8f0'); B.rect(8, PY + 7, 30, 13, '#d8454c');
+    if (M.winter) K.text(B, 8 + Math.floor((30 - K.textW('12월', 's')) / 2), PY + 9, '12월', '#fffaea', 's');   // 겨울 판은 12월
+    else { K.text(B, 13, PY + 9, '6', '#fffaea', 's'); K.text(B, 20, PY + 9, '월', '#fffaea', 's'); }
     for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) B.px(11 + c * 5, PY + 24 + r * 5, c === 5 ? '#d8454c' : '#9a98a8');
     B.frame(24, PY + 32, 5, 5, '#d8454c'); B.px(26, PY + 34, '#d8454c'); B.px(22, PY + 6, '#e8b830'); B.px(23, PY + 6, '#b88a1c');
     B.mul(159, PY + 9, 33, 22, SH2);
@@ -528,10 +530,17 @@
   root.PXScenes.dayOffice = scene(DAY);
   root.PXScenes.morningOffice = scene(MORNING);
   root.PXScenes.duskOffice = scene(DUSK);
-  root.PXScenes.dayOfficeWinter = scene(variant(DAY, WINTER));
+  // 겨울 한낮에는 여름 뭉게구름 대신 낮고 납작한 겨울 구름 (2026-11-15)
+  const WINTER_SKY = { clouds: () => [
+    { c: K.makeCloud(25, 150, 12, 54, { puff: 0.07 }), x: 70, y: 124, v: 0.04 },
+    { c: K.makeCloud(26, 86, 9, 32, { puff: 0.08 }), x: 160, y: 104, v: 0.07 },
+    { c: K.makeCloud(23, 34, 9, 12, { puff: 0.13 }), x: 46, y: 62, v: 0.1 },
+    { c: K.makeCloud(27, 50, 6, 18, { puff: 0.1 }), x: 96, y: 84, v: 0.06 },
+  ] };
+  root.PXScenes.dayOfficeWinter = scene(variant(DAY, WINTER, WINTER_SKY));
   root.PXScenes.morningOfficeWinter = scene(variant(MORNING, WINTER));
   root.PXScenes.duskOfficeWinter = scene(variant(DUSK, WINTER));
-  root.PXScenes.dayOfficeSnow = scene(variant(DAY, WINTER, FLAT_DAY), true);
+  root.PXScenes.dayOfficeSnow = scene(variant(DAY, WINTER, WINTER_SKY, FLAT_DAY), true);
   root.PXScenes.morningOfficeSnow = scene(variant(MORNING, WINTER, FLAT_DAY, { outside: null }), true);
   root.PXScenes.duskOfficeSnow = scene(variant(DUSK, WINTER, FLAT_DUSK), true);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

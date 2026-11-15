@@ -325,7 +325,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     setOpenState(v);
     if (!devMode) saveOpen(v);
   };
-  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') || devFlags.includes('dex') ? 'me' : devFlags.includes('market') ? 'market' : 'stock'));
+  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('me') || devFlags.includes('dex') ? 'me' : devFlags.includes('discover') ? 'discover' : 'mine'));
   const [view, setView] = useState<PhoneView>(() => {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
@@ -710,7 +710,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           onStock={(id) => {
             setShown(null);
             setOpen(true);
-            setTab('stock');
+            setTab('mine');
             setView({ kind: 'stock', id });
           }}
         />

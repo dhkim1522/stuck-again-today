@@ -1,4 +1,4 @@
-// 증권 탭 첫 화면: 내 투자, 주문 가능, 보유·관심·전체와 찾기, 업종 줄, 종목 목록.
+// 내 주식 탭(내 투자, 주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
 // 시안: docs/pixel/list.src.html. 내 투자와 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
 import { useRef, useState, type ReactNode } from 'react';
@@ -84,7 +84,7 @@ function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string;
   );
 }
 
-/** 정렬 버튼 하나: 누를 때마다 상승률순 ↔ 하락률순 (시장 탭, 보유·관심 같은 모양) */
+/** 정렬 버튼 하나: 누를 때마다 상승률순 ↔ 하락률순 (발견 탭, 보유·관심 같은 모양) */
 function SortButton({ up, onClick }: { up: boolean; onClick: () => void }) {
   return (
     <button type="button" className="sort t9 px6" aria-label="정렬 바꾸기" onClick={onClick}>
@@ -96,8 +96,8 @@ function SortButton({ up, onClick }: { up: boolean; onClick: () => void }) {
   );
 }
 
-/** 증권 탭: 내 것만 (내 투자, 주문 가능, 보유·관심). 모든 종목은 시장 탭 */
-export function StockList({ game, t, onOpen, onMarket }: { game: Game; t: GameTime; onOpen: (id: string) => void; onMarket: () => void }) {
+/** 내 주식 탭: 내 것만 (내 투자, 주문 가능, 보유·관심). 모든 종목은 발견 탭 */
+export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameTime; onOpen: (id: string) => void; onDiscover: () => void }) {
   const a = game.account;
   const [filter, setFilter] = useState<Filter>('hold');
   // 정렬은 보유·관심마다 따로 기억한다 (사용자 요청, 2026-11-14)
@@ -124,13 +124,13 @@ export function StockList({ game, t, onOpen, onMarket }: { game: Game; t: GameTi
     body = holds.length ? (
       shown.map((q) => <Row key={q.stock.id} q={q} qty={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
     ) : (
-      <Empty icon="bag" title="아직 가진 종목이 없어요" text="시장에서 골라 첫 주식을 매수해 보세요" go="시장 보러 가기" onGo={onMarket} />
+      <Empty icon="bag" title="아직 가진 종목이 없어요" text="발견에서 골라 첫 주식을 매수해 보세요" go="발견 탭으로 가기" onGo={onDiscover} />
     );
   } else {
     body = a.watch.length ? (
       shown.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
     ) : (
-      <Empty icon="star" title="관심 종목이 없어요" text="종목 화면의 별을 누르면 여기 모여요" go="시장 보러 가기" onGo={onMarket} />
+      <Empty icon="star" title="관심 종목이 없어요" text="종목 화면의 별을 누르면 여기 모여요" go="발견 탭으로 가기" onGo={onDiscover} />
     );
   }
 
@@ -176,8 +176,8 @@ export function StockList({ game, t, onOpen, onMarket }: { game: Game; t: GameTi
   );
 }
 
-/** 시장 탭: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다(버튼 하나로 상승률순 ↔ 하락률순) */
-export function MarketList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (id: string) => void }) {
+/** 발견 탭: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다(버튼 하나로 상승률순 ↔ 하락률순) */
+export function DiscoverList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (id: string) => void }) {
   const [sector, setSector] = useState(-1);
   const [query, setQuery] = useState('');
   const [up, setUp] = useState(() => !devFlags.includes('down'));

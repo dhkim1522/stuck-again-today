@@ -314,7 +314,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .alert .app-name { color: #6b5d92; }
 .alert .ttl-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-/* ───────── 폰 맨 윗줄과 시장 탭 (시안 list.src.html, 2026-11-14 바뀐 판) ───────── */
+/* ───────── 폰 맨 윗줄과 발견 탭 (시안 list.src.html, 2026-11-14 바뀐 판) ───────── */
 /* 열린 폰의 맨 윗줄 48px는 앱 이름·손잡이·크게/작게 전용 (아래 내용과 겹치지 않게) */
 .sheet.open .grip { height: 48px; }
 .brand { position: absolute; left: 20px; top: 15px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }

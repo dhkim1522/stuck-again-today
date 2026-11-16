@@ -4,6 +4,7 @@
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드 (테스트 탭이 있는 판)
 //   node tests/ff-check.mjs
+//   FF_BASE=https://stuck-again-today-test.dhplay.workers.dev/ node tests/ff-check.mjs   # 배포한 테스트 판에서
 //
 // 결과: 콘솔에 통과/실패 한 줄씩, tests/out/ff/*.png, tests/out/ff/index.html. 실패가 있으면 종료 코드 1.
 
@@ -11,7 +12,7 @@ import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'ff');
-const srv = await startPreview(4180);
+const srv = process.env.FF_BASE ? { base: process.env.FF_BASE, stop() {} } : await startPreview(4180);
 const c = await launch({ port: 9341 });
 const items = [];
 let bad = 0;

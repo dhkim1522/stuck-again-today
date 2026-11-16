@@ -1059,44 +1059,14 @@ function Chat({ f, priv }: { f: Friend; priv: boolean }) {
 
 // ───────── 가입 전: 소개 한 장 ─────────
 
-/** 소개의 예시 친구 둘 (시안과 같은 값, 누를 수 없음) */
-const EXAMPLE: { p: Profile; s: FriendSnapshot; status: string; online: boolean }[] = [
-  { p: { name: '은빈', code: '', color: '#f6aaa2' }, s: { at: 0, stocks: 3_336_425, invest: 0.222, holdings: [] }, status: '접속 중', online: true },
-  { p: { name: '건우', code: '', color: '#a8dcae' }, s: { at: 0, stocks: 1_204_800, invest: -0.031, holdings: [] }, status: '2시간 전', online: false },
-];
-
+/** 가입 전 소개: 친구 아이콘 그림과 한 줄, 간단 가입·이어 하기만 (사용자 결정 2026-11-16, 예시 판은 뺌) */
 function Intro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => void }) {
   return (
     <div className="fw-intro">
-      <div className="fw-ex px6" role="img" aria-label="친구 화면 예시">
-        <span className="extag px6 t9">예시</span>
-        {EXAMPLE.map((x) => (
-          <Row key={x.p.name} p={x.p} s={x.s} pub status={x.status} online={x.online} div />
-        ))}
-        <div className="fw-msg them">
-          <span className="bub px6 t11">나 또 물렸어</span>
-          <span className="tm t9">12:31</span>
-        </div>
-        <div className="fw-msg me">
-          <span className="bub px6 t11">나도</span>
-          <span className="tm t9">12:32</span>
-        </div>
+      <div className="fw-hero">
+        <FrIcon className="fw-frpic" />
+        <h2 className="t14 fw-motto">같은 세상, 다른 선택</h2>
       </div>
-      <h2 className="t14 fw-motto">같은 세상, 다른 선택</h2>
-      <ul className="fw-feats">
-        <li>
-          <Icon name="chart" className="feat" />
-          <span className="t11">친구의 종목과 수익률</span>
-        </li>
-        <li>
-          <Mini name="bubble" color="#cdbcf0" />
-          <span className="t11">1:1 메시지</span>
-        </li>
-        <li>
-          <TicketPic />
-          <span className="t11">초대하면 즉석 복권</span>
-        </li>
-      </ul>
       <button type="button" className="btn main px6 t11b fw-join" onClick={onSignup}>
         간단 가입
       </button>

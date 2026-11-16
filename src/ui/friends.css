@@ -150,18 +150,9 @@ button.fw-row:active { background: var(--card); }
 
 /* 가입 전: 소개 한 장 */
 .fw-intro { position: absolute; left: 18px; top: 66px; width: 330px; height: 534px; display: flex; flex-direction: column; gap: 10px; }
-.fw-ex { background: var(--card); padding: 8px 12px 12px; display: flex; flex-direction: column; }
-.fw-ex .extag { align-self: flex-start; background: var(--line); color: var(--sub); padding: 1px 8px 3px; margin-bottom: 2px; }
-.fw-ex .bub { background: var(--line); }
-.fw-ex .fw-msg.me .bub { background: var(--friend); }
-.fw-ex .fw-row { height: 60px; }
-.fw-ex .fw-row:last-of-type { box-shadow: none; }
-.fw-ex .fw-avaw .on { box-shadow: 0 0 0 2px var(--card); }
-.fw-ex .fw-msg { margin-top: 4px; }
-.fw-motto { text-align: center; margin: 6px 0 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
-.fw-feats { list-style: none; margin: 0; padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
-.fw-feats li { display: flex; align-items: center; gap: 12px; height: 34px; }
-.fw-feats .feat { color: var(--friend); }
+.fw-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding-bottom: 24px; }
+.fw-frpic { width: 96px; height: 96px; image-rendering: pixelated; }
+.fw-motto { text-align: center; margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
 .fw-intro .fw-join { margin-top: auto; }
 .fw-lnk { align-self: center; height: 40px; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-align: center; }
 

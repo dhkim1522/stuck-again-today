@@ -260,7 +260,6 @@ export function StockDetail({
         <DoneView
           done={done}
           onOk={() => {
-            if (done.side === 'buy') fireGuide(game, 'first-buy');
             setDone(null);
             setOrder(null);
           }}

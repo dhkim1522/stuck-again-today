@@ -187,6 +187,7 @@ export type ErrorCode =
   | 'conflict'
   | 'too-big'
   | 'too-fast'
+  | 'old-world'
   | 'not-trading-day'
   | 'already-joined'
   | 'too-late'

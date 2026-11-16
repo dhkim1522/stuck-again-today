@@ -848,7 +848,7 @@ export const EVENTS: EventTemplate[] = [
       // 회사와 상관없는 이야기라 실제 가치는 그대로. 기대감만 왔다 간다. 진짜여도(real) 결말에서 기대감이 걷힌다
       rumor: {
         tag: '소문', title: '{stock} 대표, 유력 대선 후보와 동창?', body: '회사와 아무 관계 없는 이야기에 거래량이 50배 터졌다.', hype: 1,
-        next: [{ to: 'real', p: 0.15, since: '2026-11-23' }, { to: 'deny', p: 0.85 }],
+        next: [{ to: 'real', p: 0.15 }, { to: 'deny', p: 0.85 }],
         versions: [
           { title: '{stock} 회장, 유력 후보와 같은 고향?', body: '후보 연설에 회장님 고향 마을 이름이 나왔다. 그 마을 사람만 3천 명.' },
           { title: '{stock}, 후보 공약 수혜주로 묶였다', body: '공약집 47쪽에 업종 이름이 한 번 나온다. 그것으로 충분했다.' },
@@ -898,7 +898,7 @@ export const EVENTS: EventTemplate[] = [
     stages: {
       rumor: {
         tag: '소문', title: '{stock}, 주식 유튜버 "{person}TV" "무조건 간다"', body: '구독자 백만 유튜버의 영상이 올라오고 5분 만에 매수가 쏟아졌다.', hype: 0.9, shock: 0.5,
-        next: [{ to: 'real', p: 0.15, since: '2026-11-23' }, { to: 'dump', p: 0.85 }],
+        next: [{ to: 'real', p: 0.15 }, { to: 'dump', p: 0.85 }],
         versions: [
           { title: '{stock}, "{person}TV" 라이브 "안 사면 평생 후회"', body: '새벽 2시 라이브에 3만 명. 채팅창이 종목 이름으로 도배됐다.' },
           { title: '{stock}, "{person}TV" 썸네일에 "10배 간다"', body: '빨간 화살표 세 개짜리 썸네일. 조회수 오르는 속도로 주가도 올랐다.' },
@@ -1022,7 +1022,6 @@ export const EVENTS: EventTemplate[] = [
     name: '이유 없는 급등',
     layer: 'company',
     weight: 0,
-    since: '2026-11-17',
     impact: {},
     days: 1,
     start: 'pump',
@@ -1064,7 +1063,6 @@ export const EVENTS: EventTemplate[] = [
     cooldown: 250,
     group: 'saga',
     solo: true,
-    since: '2026-11-23',
     pick: { sectors: ['bio'], characters: ['dream'], tags: ['cancer', 'stemcell', 'gene'] },
     impact: { target: 1 },
     days: 10,
@@ -1119,7 +1117,6 @@ export const EVENTS: EventTemplate[] = [
     cooldown: 250,
     group: 'saga',
     solo: true,
-    since: '2026-11-23',
     pick: { characters: ['theme', 'penny'] },
     impact: { target: 1.3 },
     days: 10,

@@ -4,7 +4,7 @@
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
 import { TIME } from '../data/time.ts';
-import { advance, playerStart, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
+import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
@@ -21,7 +21,9 @@ import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
-export type Speed = 1 | 2;
+/** 배속: 위쪽 시계 아래의 고르기(사용자 결정 2026-11-17, 설정에서 뺐다). 테스트 탭의 빠르게 감기는 더 빠르게도 */
+export type Speed = 1 | 2 | 4;
+export const SPEEDS: Speed[] = [1, 2, 4];
 
 /**
  * 설정의 테스트 탭(시간 넘기기, 빠르게 감기)을 둔다. 끄면 탭이 통째로 빠진다.
@@ -39,12 +41,14 @@ interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  /** 배속 (설정의 1배·2배, 테스트 탭은 더 빠르게도) */
+  /** 배속 (위쪽의 1배·2배·4배, 테스트 탭은 더 빠르게도). 창을 닫아 둔 동안도 이 배속으로 흐른다 */
   speed: number;
 }
 
 interface Save {
   v: 1;
+  /** 어느 세상의 저장인가 (TIME.startDate). 다르면(없으면 2026-11-13 세상) 새로 시작한다 */
+  world?: string;
   name: string;
   clock: Clock;
   account: Account;
@@ -72,6 +76,13 @@ export interface GuideState {
   seen: string[];
   opens: number;
   usedFull: boolean;
+  /**
+   * 첫날 따라 하기 (src/data/guide.ts FIRST_DAY, src/ui/firstDay.ts): 지나간 단계와 끝난 거래일(끝났거나 건너뛰었으면).
+   * 없으면 따라 하기가 생기기 전부터 하던 사람이라 나오지 않는다
+   */
+  firstDay?: { done: string[]; end?: number };
+  /** 세상이 새로 열려 새로 시작한 판이면 그 세상(WORLD). 알림 한 줄 "세상이 새로 열렸다"를 볼 때까지 (guide.ts) */
+  renewed?: string;
 }
 
 export interface Game {
@@ -91,6 +102,9 @@ export interface Game {
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
 }
+
+/** 지금 세상의 이름표: 저장·이어 하기·친구 스냅샷에 붙인다. 세상이 바뀌면(시작 날짜) 예전 저장은 새로 시작한다 */
+export const WORLD = TIME.startDate;
 
 export const world: GameWorld = new World({ seed: TIME.worldSeed, events: createEventSource() });
 
@@ -146,6 +160,8 @@ function keepWorld(day: number): void {
  * signup·recovery·passkey·login·reset(계정 창. signup-taken은 이미 있는 아이디, login-wrong은 틀린 비밀번호),
  * conflict(이어 하기 기록 고르기 창. conflict-here면 이 기기를 고른 채)
  * work15(출근하기를 누르고 1.5초 지점에서 멈춘 연출. 07:00~08:00에만, 예: #0710-work15-still), today(보유 목록 숫자를 오늘 등락으로)
+ * tut(첫날 따라 하기를 켠 계좌. tut.<단계>면 그 단계 말풍선을 띄운 채, 예: #0805-open-discover-tut.pick-still, FirstDayCoach.tsx), settled(그날까지 결산을 본 것으로),
+ * newworld(세상이 새로 열린 뒤 처음 연 모습: 알림 한 줄). 오프닝 컷은 #start-cut1 ~ #start-cut5(-still이면 글이 다 뜬 채)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
@@ -189,22 +205,17 @@ const devSpeed = Number(devFlags.find((f) => /^x\d+$/.test(f))?.slice(1) ?? 0);
 const devStart = Date.now();
 export const devMode = frozenAt != null || /^#(start|sleep)/.test(location.hash);
 
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 /** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 봄(3~5월)이면 봄 판(벚나무), 아니면 그대로 */
 export function alleyScene(season: string, weather: string): string {
   return weather === 'snow' ? 'dayAlleySnow' : season === 'winter' ? 'dayAlleyWinter' : season === 'spring' ? 'dayAlleySpring' : 'dayAlley';
 }
 
-/** 처음 시작 화면의 장면: 이 사람이 들어올 첫날(오늘, 주말·휴장일이면 다음 거래일)의 계절·날씨로.
+/** 처음 시작 화면의 장면: 이 사람이 들어올 첫날(세상의 첫 거래일)의 계절·날씨로.
  *  화면 확인용 #start-winter·#start-snow·#start-spring은 그 판으로 */
 export function startScene(): string {
-  const force = location.hash.match(/^#start-(winter|snow|spring)$/)?.[1];
+  const force = location.hash.match(/^#start-(winter|snow|spring)(-|$)/)?.[1];
   if (force) return alleyScene(force === 'snow' ? '' : force, force === 'snow' ? 'snow' : '');
-  const date = world.calendar.dateOf(playerStart(world.calendar, today()).day);
+  const date = world.calendar.dateOf(0);
   return alleyScene(seasonOf(date), new WeatherBook(world.seed, world.calendar).on(date));
 }
 
@@ -214,12 +225,27 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
+      if (s.v === 1 && s.world !== WORLD) return renewed(s);
       if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
   }
   return null;
+}
+
+/**
+ * 세상이 새로 열렸다 (2026-11-17 사용자 결정: 세상을 2026년 1월부터, 기존 기록은 모두 새로 시작).
+ * 이름·본 안내·알림 켬은 그대로 두고 돈·종목·날짜는 새 세상의 첫 거래일 07:00부터. 따라 하기는 없고, 처음 열 때 알림 한 줄
+ */
+function renewed(s: Save): Game {
+  const g = start(s.name, false);
+  g.guide = { ...newGuide(), ...s.guide, firstDay: undefined, renewed: WORLD };
+  g.guide.seen = g.guide.seen.filter((x) => x !== 'new-world');
+  if (s.notify) g.notify = { ...s.notify, sent: 0, news: 0, settle: false, moved: [], payday: '' };
+  if (SPEEDS.includes(s.clock?.speed as Speed)) g.clock.speed = s.clock.speed;
+  save(g);
+  return g;
 }
 
 /** 그 시각에 많이 움직인 종목 셋을 100만 원씩 산다 (화면 확인용) */
@@ -234,7 +260,10 @@ function buyMovers(g: Game, t: GameTime): void {
 
 /** 화면 확인용 계좌. hold면 첫날 10시에 오늘 많이 움직인 종목 셋을 100만 원씩 사 둔다 */
 function devGame(): Game {
-  const g = start('테스트');
+  // 따라 하기는 -tut일 때만 (그 뒤에 단계 이름이면 그 단계를 띄운 채, firstDay.ts)
+  const g = start('테스트', devFlags.some((f) => f === 'tut' || f.startsWith('tut.')));
+  // -newworld: 세상이 새로 열린 뒤 처음 연 모습 (알림 한 줄)
+  if (devFlags.includes('newworld')) g.guide.renewed = WORLD;
   // -x60: 위쪽 "테스트 60x" 딱지와 설정의 배속도 그 빠르기로 (시계는 now()가 devSpeed로 따로 흐른다)
   if (devSpeed) g.clock.speed = devSpeed;
   // -rich: 처음부터 천만 원을 더 가진 계좌 (갈림길 확인용)
@@ -274,7 +303,9 @@ function devGame(): Game {
   const panel = ['note', 'set', 'tools', 'dream', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset', 'conflict'].some((f) => devFlags.includes(f));
   // -shot: 결산 전(그날 아침 매수 뒤)의 계좌를 남겨 두어 특별 장면이 나온 때의 폰 값을 다시 만든다(App.tsx devShot)
   if (devFlags.includes('shot')) devShotAccount = loadAccount(saveAccount(g.account));
-  if (devFlags.includes('moment') || dex || devArt || panel || devFlags.includes('join') || devFlags.includes('short') || devFlags.includes('margin')) {
+  // -settled: 그날까지 결산을 본 계좌 (잠자기 단추가 보인다. 따라 하기의 잠자기 단계 확인용 #2130-d1-hold-settled-tut.sleep-still)
+  const settled = devFlags.includes('settled');
+  if (devFlags.includes('moment') || dex || devArt || panel || settled || devFlags.includes('join') || devFlags.includes('short') || devFlags.includes('margin')) {
     // 장면(·소식 모달·수첩·설정)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {
@@ -283,7 +314,7 @@ function devGame(): Game {
     }
     g.guide.seen.push(...GUIDE.map((x) => x.id));
     // 수첩·설정은 결산도 본 것으로 (일기 칸을 20시 뒤에 보려고)
-    if (panel) g.seen.push(...g.account.days.map((d) => `settle:${d.day}`));
+    if (panel || settled) g.seen.push(...g.account.days.map((d) => `settle:${d.day}`));
   }
   return g;
 }
@@ -381,9 +412,12 @@ function devCredit(g: Game): void {
   }
 }
 
-export function start(name: string): Game {
-  const account = newAccount(world, today());
-  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide(), guidePending: [] };
+/** 새 게임: 세상의 첫 거래일 07:00에서 (사용자 결정 2026-11-17). tutorial이면 첫날 따라 하기를 켠다 */
+export function start(name: string, tutorial = true): Game {
+  const account = newAccount(world, world.calendar.dateOf(0));
+  const guide = newGuide();
+  if (tutorial) guide.firstDay = { done: [] };
+  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide, guidePending: [] };
   save(g);
   return g;
 }
@@ -412,7 +446,7 @@ export function replaceSave(data: string): void {
 
 /** 저장 글 (브라우저에 두는 것, 이어 하기로 올리는 것) */
 export function saveData(g: Game): string {
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls };
+  const s: Save = { v: 1, world: WORLD, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls };
   return JSON.stringify(s);
 }
 

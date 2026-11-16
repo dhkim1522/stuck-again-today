@@ -109,7 +109,7 @@ describe('socialServer: 친구·모습', () => {
     const t = { day: 3, minute: 14 * 60 + 5.7 };
     const s = { at: 0, stocks: 1234.4, invest: 0.5, holdings: [{ stock: 'a', rate: 2000 }] };
     await social.postSnapshot(s, t);
-    expect(sent[0]).toEqual({ held: 1234, totalRate: 0.5, holdings: [{ stock: 'a', rate: 1000 }], date: G.world.calendar.dateOf(3), minute: 845 });
+    expect(sent[0]).toEqual({ held: 1234, totalRate: 0.5, holdings: [{ stock: 'a', rate: 1000 }], date: G.world.calendar.dateOf(3), minute: 845, world: G.WORLD });
     await social.postSnapshot(s, { day: 3, minute: 14 * 60 + 9 });
     expect(sent.length).toBe(1);
     await social.postSnapshot({ ...s, stocks: 2000 }, t);

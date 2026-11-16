@@ -10,7 +10,7 @@ import * as net from '../net/index.ts';
 import { hashKey } from '../engine/rng.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { investProfit, portfolio, loadAccount } from '../engine/player.ts';
-import { devMode, replaceSave, saveText, world } from './game.ts';
+import { WORLD, devMode, replaceSave, saveText, world } from './game.ts';
 import { social } from './social.ts';
 import { memberId } from './socialServer.ts';
 
@@ -97,6 +97,15 @@ export function laterSide(theirs: string, mine: string | null): 'theirs' | 'mine
   return y.day > x.day || (y.day === x.day && y.minute > x.minute) ? 'mine' : 'theirs';
 }
 
+/** 지금 세상의 저장인가 (세상이 새로 열리기 전의 저장은 받지 않고 이 기기 것으로 덮는다, game.ts WORLD) */
+export function sameWorld(data: string): boolean {
+  try {
+    return (JSON.parse(data) as { world?: string }).world === WORLD;
+  } catch {
+    return false;
+  }
+}
+
 /** 이어 하기를 쓰나: 서버가 있고, 간단 가입한 계정으로 로그인했고, 화면 확인 주소가 아니다 */
 export function cloudOn(): boolean {
   return social.server && !devMode && memberId() != null;
@@ -130,6 +139,8 @@ async function compare(id: number): Promise<CloudConflict | null> {
   const st = state();
   const same = st?.user === id;
   if (!theirs) return mine ? upload(id, mine, 0) : null;
+  // 서버에 남은 것이 예전 세상의 기록이면 이 기기의 새 기록으로 덮는다
+  if (!sameWorld(theirs.data)) return mine ? upload(id, mine, theirs.rev) : null;
   if (same && st.rev === theirs.rev) return null;
   // 이 기기에는 아직 기록이 없거나, 그사이 고른 것이 없다: 다른 기기의 판으로
   if (!mine || (same && markOf(mine) === st.mark)) {

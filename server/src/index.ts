@@ -2,6 +2,7 @@
 // 길은 모두 /api/... 아래. 게임 화면은 따로(Cloudflare Pages)라 CORS로 부른다.
 
 import { STOCKS } from '../../src/data/stocks.ts';
+import { TIME } from '../../src/data/time.ts';
 import type { ErrorCode, Friend, Me, Message, Profile, Reward, Snapshot, SnapshotHolding, StoredSnapshot, Ticket } from '../../src/net/types.ts';
 import { b64url, checkPassword as verifyPassword, checkSecret, drawPrize, fromB64url, hashPassword, hashSecret, newToken, randomBytes, randomCode, randomInt, tokenHash } from './crypto.ts';
 import { bearer, CORS, errorResponse, fail, HttpError, json, nowOf, readJson, type Env } from './http.ts';
@@ -276,6 +277,14 @@ on('PUT', '/api/me', async (c) => {
 
 // ───────────── 이어 하기 (저장 올리기·받기) ─────────────
 
+/**
+ * 세상이 새로 열리기 전(2026-11-17, 시작 날짜를 2026년 1월로)의 게임이 보낸 저장·스냅샷은 받지 않는다.
+ * 그 판의 게임은 world를 보내지 않는다. 열린 채로 남은 옛 창이 새 세상의 기록을 덮지 않게 (migrations/0004_new_world.sql)
+ */
+function oldWorld(world: unknown): void {
+  if (world !== TIME.startDate) fail(409, 'old-world', '예전 세상의 기록');
+}
+
 on('GET', '/api/save', async (c) => {
   const u = await requireUser(c);
   const row = await c.db.prepare('SELECT data, rev, saved_at FROM saves WHERE user_id = ?').bind(u.id).first<{ data: string; rev: number; saved_at: number }>();
@@ -286,8 +295,9 @@ on('GET', '/api/save', async (c) => {
 // baseRev를 주면 서버의 rev가 그것일 때만 덮는다(다른 기기에서 먼저 올렸으면 conflict). 안 주면 그냥 덮는다
 on('PUT', '/api/save', async (c) => {
   const u = await requireUser(c);
-  const body = await readJson<{ data?: unknown; baseRev?: unknown }>(c.req, SAVE_MAX_BYTES + 1_000);
+  const body = await readJson<{ data?: unknown; baseRev?: unknown; world?: unknown }>(c.req, SAVE_MAX_BYTES + 1_000);
   if (typeof body.data !== 'string' || !body.data) fail(400, 'bad-request');
+  oldWorld(body.world);
   const data = body.data as string;
   if (new TextEncoder().encode(data).length > SAVE_MAX_BYTES) fail(413, 'too-big');
   let row: { rev: number } | null;
@@ -692,7 +702,9 @@ function cleanSnapshot(body: Record<string, unknown>): Snapshot {
 // 시계 조작 막기: 게임 날짜가 서버 시각으로 갈 수 있는 것보다 빠르면 'too-fast'
 on('PUT', '/api/snapshot', async (c) => {
   const u = await requireMember(c);
-  const snap = cleanSnapshot(await readJson(c.req));
+  const body = await readJson(c.req);
+  oldWorld(body.world);
+  const snap = cleanSnapshot(body);
   const day = tradingIndex(snap.date);
   if (day < 0) fail(400, 'not-trading-day');
   if (u.pace_day == null || u.pace_at == null) {

@@ -1,5 +1,6 @@
 // 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
-// 화면 오른쪽 위 톱니 아이콘으로 연다. 탭 넷: 게임(배속·알림) / 소리(배경음·효과음) / 기록(꿈이었다) / 테스트(TEST_TOOLS일 때만).
+// 화면 오른쪽 위 톱니 아이콘으로 연다. 탭 넷: 게임(알림) / 소리(배경음·효과음) / 기록(꿈이었다) / 테스트(TEST_TOOLS일 때만).
+// 배속은 2026-11-17부터 시계 아래(SpeedSeg.tsx)로 옮겼다(사용자 결정).
 // 수첩(밝은 종이)과 달리 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사. 덮개·자리·겹침 규칙은 수첩과 같다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
@@ -9,7 +10,7 @@ import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { dreamReset } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
-import { TEST_TOOLS, devFlags, save, setSpeed, world, type Game } from './game.ts';
+import { TEST_TOOLS, devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
@@ -42,9 +43,9 @@ export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress
   );
 }
 
-/** 테스트로 빠르게 감는 중(10x 이상)이면 아이콘 아래에 딱지. 누르면 설정의 테스트 탭 */
+/** 테스트로 빠르게 감는 중(위쪽 배속 1·2·4배보다 빠름)이면 아이콘 아래에 딱지. 누르면 설정의 테스트 탭 */
 export function FastChip({ game, onOpen }: { game: Game; onOpen: () => void }) {
-  if (!TEST_TOOLS || game.clock.speed <= 2) return null;
+  if (!TEST_TOOLS || game.clock.speed <= 4) return null;
   return (
     <button type="button" className="ffchip px6 t9" aria-label={`테스트 빠르게 감기 ${game.clock.speed}배, 누르면 설정`} onClick={onOpen}>
       테스트 {game.clock.speed}x
@@ -232,23 +233,11 @@ const OFF_ON: [string, string] = ['끔', '켬'];
 const notifyBlocked = () => canNotify() && Notification.permission === 'denied';
 
 function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
-  const speed = game.clock.speed;
   const notifyOn = !!notifyState(game).on;
   // 켬을 눌렀는데 브라우저가 막고 있으면 그 까닭과 푸는 법 한 줄 (화면 확인 -blocked)
   const [blocked, setBlocked] = useState(() => devFlags.includes('blocked'));
   return (
     <section className="set-pane" role="tabpanel" aria-label="게임">
-      <Row name="배속">
-        <Seg
-          label="배속"
-          names={['1배', '2배']}
-          value={speed === 1 ? 0 : speed === 2 ? 1 : null}
-          onPick={(v) => {
-            setSpeed(game, v + 1);
-            onChange();
-          }}
-        />
-      </Row>
       {/* 아이폰은 홈 화면에 추가한 앱에서만 알림이 된다 (사파리 탭에는 알림이 없다). 화면 확인 -ios */}
       {(devFlags.includes('ios') || (!canNotify() && iosTab())) && (
         <>

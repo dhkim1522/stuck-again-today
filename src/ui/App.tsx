@@ -18,6 +18,10 @@ import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
 import { checkGuides, nextGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
+import { Opening } from './Opening.tsx';
+import { FirstDayCoach } from './FirstDayCoach.tsx';
+import { endFirstDay, firstDayOn, passStep, type StepId } from './firstDay.ts';
+import { SpeedSeg } from './SpeedSeg.tsx';
 import type { GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
@@ -72,6 +76,9 @@ export function App() {
     return g;
   });
   const [firstMorning, setFirstMorning] = useState(false);
+  // 오프닝 컷 (처음 시작에서 출근하기를 누른 뒤): 이름. 화면 확인용 #start-cut3(-still)은 셋째 컷부터
+  const devCut = location.hash.match(/^#start-cut(\d)(-still)?$/);
+  const [opening, setOpening] = useState<string | null>(() => (devCut ? '동현' : null));
   // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다.
   // 손가락 누름은 pointerdown 때는 아직 "누름"으로 쳐 주지 않아(크롬은 손을 뗄 때 쳐 준다) 떼는 때와 click에서도 연다
   useEffect(() => {
@@ -83,14 +90,26 @@ export function App() {
   }, []);
   return (
     <Stage>
-      {game ? (
+      {opening ? (
+        <Opening
+          name={opening}
+          from={devCut ? Math.max(0, Number(devCut[1]) - 1) : 0}
+          still={!!devCut?.[2]}
+          onDone={() => {
+            setFirstMorning(true);
+            if (!game) setGame(start(opening));
+            setOpening(null);
+          }}
+        />
+      ) : game ? (
         <Play game={game} firstMorning={firstMorning} />
       ) : (
         <StartView
           onStart={(name) => {
-            setFirstMorning(true);
             track('start');
+            // 저장은 바로 만든다(컷 도중에 닫아도 다음엔 07:00 아침부터). 컷이 끝나면 처음 아침으로
             setGame(start(name));
+            setOpening(name);
             // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
             // 서버면 가입 전까지는 손님 계정(이름은 시작 화면에서 쓴 것). 다시 열 때 또 받지 않게 주소에서 지운다
             const code = inviteCodeFrom();
@@ -248,8 +267,8 @@ function workCover(u: number): number {
   if (u < 3.2) return ease((u - 2.8) / 0.4);
   return 1 - ease((u - 3.2) / 0.5);
 }
-/** 처음 시작한 아침: 새벽빛 중간(5.8초)부터 알람이 한 번 울리고(8.2초) 바로 하루가 시작된다 */
-const FIRST_FROM = 5.8;
+/** 처음 시작한 아침: 오프닝 컷의 어두운 막에서 이어 새벽빛(5.4초)부터, 알람이 한 번 울리고(8.2초) 바로 하루가 시작된다 */
+const FIRST_FROM = 5.4;
 const FIRST_END = 8.2;
 const DAWN = ['#06050e', '#1e1a38', '#3a2a5c', '#84407a', '#de6f84', '#f9b27c', '#fcd58e', '#fdf0b8'];
 const DAWN_OPACITY = [0.92, 0.84, 0.74, 0.62, 0.5, 0.38, 0.26, 0.12];
@@ -433,6 +452,9 @@ function devFriend(): FriendStart | null {
   }
   return { tab: devFlags.includes('add') ? 'add' : devFlags.includes('me') ? 'me' : 'list', fresh };
 }
+
+/** 화면 확인용 -tut.<단계>: 첫날 따라 하기의 그 단계 말풍선을 띄운 채 (예: #0805-open-discover-tut.pick-still). -tut만이면 화면 상태대로 */
+const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | undefined;
 
 /** 시계 첫 줄의 장소는 4자까지 (아이콘이 셋이라 시계가 좁다, 시안 friends.src.html #hud-long). 장면표에 짧은 이름(label)이 없을 때 */
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
@@ -646,13 +668,16 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, [devCard, settle]);
   const alerted = useRef(new Set<string>());
   const [guideLine, setGuideLine] = useState<GuideLine | null>(null);
+  // 첫날 따라 하기가 말풍선을 띄우고 있다 (그동안 처음 안내 한 줄은 기다린다)
+  const [coaching, setCoaching] = useState(false);
+  // 배속 단추: 시계 아래. 폰·수첩·설정·친구 창이 열리거나 잠드는 연출 중에는 숨는다(그 자리를 덮는다)
+  const showSpeed = !anim && !open && !note && !settings && !fw;
   useEffect(() => {
-    checkGuides(game, t, { open, anim: !!anim });
+    checkGuides(game, t, { open, anim: !!anim, speed: showSpeed });
   });
-  // 폰을 연 횟수 (세 번째에 폰 모드 안내). 폰을 열면 "폰을 누르면…" 안내는 바로 닫는다
+  // 폰을 연 횟수
   useEffect(() => {
     if (!open) return;
-    setGuideLine((g) => (g?.id === 'first-morning' ? null : g));
     game.guide.opens += 1;
     save(game);
   }, [open, game]);
@@ -714,8 +739,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       }
       return;
     }
-    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정을 보는 동안은 기다린다)
-    if (!guideLine && !note && !settings && !fw) {
+    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정·따라 하기 말풍선을 보는 동안은 기다린다)
+    if (!guideLine && !note && !settings && !fw && !coaching) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -837,6 +862,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     prev.current = t;
     if (t.day > p.day && !anim && p.minute >= TIME.afterClose) {
       sleepAway(p);
+      sleptFirstDay(p.day);
       setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
     }
   }, [t, anim]);
@@ -1046,6 +1072,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     coverRef.current!.style.opacity = String(c < 1 ? (1 - c) * (cut.current.name.startsWith('wakeMorning') ? 1 : 0.85) : 0);
   };
 
+  /** 첫날 따라 하기: 결산을 본 뒤 잠들면(잠자기·02:00) 끝. 다음 날 아침에 아이콘 안내 */
+  function sleptFirstDay(day: number) {
+    if (firstDayOn(game) && game.guide.firstDay!.done.includes('settle')) {
+      track('firstday-done');
+      endFirstDay(game, day);
+    }
+  }
+
   /** 장면 속 손에 든 폰을 누르면 개미증권이 열린다 (기획서 7장) */
   const tapScene = (x: number, y: number) => {
     if (anim || open || note || settings || fw) return;
@@ -1056,6 +1090,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     track('sleep');
     const from = goToSleep(game);
     sleepAway(from);
+    sleptFirstDay(from.day);
     setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: world.calendar.dateOf(from.day), toDate: world.calendar.dateOf(from.day + 1) });
     prev.current = now(game);
     setT(prev.current);
@@ -1067,8 +1102,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     const from = goToWork(game);
     if (now(game).minute === from.minute) return; // 이미 08:00이 넘었다
     track('work');
-    // "장은 08:00에 열려요" 안내는 이제 지난 말이라 닫는다
-    setGuideLine((g) => (g?.id === 'first-morning' ? null : g));
     // 지나가는 출근길: 그날 07:35의 출근길 장면(차를 샀으면 차 안 판)
     const at = { day: from.day, minute: 7 * 60 + 35 };
     const r = pickScene(conditionsFor(game.account, world, at), undefined, sceneVariants(game.account));
@@ -1108,12 +1141,23 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         <span className="t14">Z</span>
       </div>
       <div className="hud">
-        <div className="clock px6">
-          <span className="crow">
-            <span className="t14" ref={clockRef} />
-            <span className="t9 sub" ref={placeRef} />
-          </span>
-          <span className="t9 sub" ref={dateRef} />
+        <div className="hud-left">
+          <div className="clock px6">
+            <span className="crow">
+              <span className="t14" ref={clockRef} />
+              <span className="t9 sub" ref={placeRef} />
+            </span>
+            <span className="t9 sub" ref={dateRef} />
+          </div>
+          {showSpeed && (
+            <SpeedSeg
+              game={game}
+              onChange={() => {
+                setT(tick(game));
+                redraw((n) => n + 1);
+              }}
+            />
+          )}
         </div>
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
@@ -1228,7 +1272,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           onClose={() => {
             markSeen(game, `settle:${settle.day}`);
             track('settle');
-            fireGuide(game, 'first-close');
+            // 첫날 따라 하기: 산 뒤 처음 본 결산을 닫았다
+            if (firstDayOn(game) && game.account.everBought) passStep(game, 'settle');
             // 처음 결산을 닫은 뒤 한 번 "알림 받을까요?"
             if (!notifyState(game).asked && canNotify()) setAskNotify(true);
             setSettle(null);
@@ -1236,6 +1281,24 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         />
       )}
       {cardPv && <CardPreview game={game} rec={cardPv.rec} from={cardPv.from} onClose={() => setCardPv(null)} />}
+      {firstDayOn(game) && (
+        <FirstDayCoach
+          game={game}
+          t={t}
+          force={devTut}
+          still={devFlags.includes('still')}
+          onShow={setCoaching}
+          base={{
+            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cloud || cardPv),
+            canWork,
+            canSleep,
+            settle: !!settle,
+            open,
+            tab,
+            view: view.kind === 'stock' ? 'stock' : 'list',
+          }}
+        />
+      )}
       {cloud && <CloudChoice conflict={cloud} mine={devMode ? saveData(game) : saveText()} onDone={setCloud} />}
       {shown && (
         <EventModal

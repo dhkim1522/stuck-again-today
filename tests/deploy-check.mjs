@@ -1,5 +1,5 @@
 // 배포한 주소에서 짧게 검수 (2026-11-16 첫 판): 친구 상세(진짜 서버, 초대 선물 1주의 평균 매수가),
-// 첫날 아침과 출근하기·처음 안내 문구, 1인칭 손 장면(배포 판과 이 빌드를 나란히), 개미증권(총 자산·보유 숫자·상한가·애프터),
+// 첫날 아침과 출근하기·첫날 따라 하기·배속 단추(2026-11-17), 1인칭 손 장면(배포 판과 이 빌드를 나란히), 개미증권(총 자산·보유 숫자·상한가·애프터),
 // 공개 판은 열림과 첫 흐름만(계정 만들지 않음).
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 손 장면을 이 빌드와 견주려고
@@ -54,6 +54,12 @@ function wrap(c, who) {
       if (!(await p.until(`!!document.querySelector('input[aria-label="이름"]')`, 20_000))) throw new Error(`${who}: 시작 화면이 안 뜸`);
       await p.type('input[aria-label="이름"]', name);
       await c.clickText('출근하기');
+      // 오프닝 컷(2026-11-17)은 건너뛴다
+      if (await p.until(`!!document.querySelector('.opening .skip')`, 5000)) {
+        await sleep(400);
+        await c.eval(`document.querySelector('.opening .skip').click()`);
+        await sleep(800);
+      }
       if (waitHud) await p.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 15_000);
       await sleep(1500);
     },
@@ -138,9 +144,10 @@ try {
   await T.start(`${TEST}#start`, '물개', false);
   await T.until(`(document.querySelector('.hud .clock .t14')?.innerText??'')==='07:00'`, 15_000);
   check((await clock(T)) === '07:00', '첫날: 아침 연출 뒤 07:00', await clock(T));
-  const guideOk = await T.until(`(document.querySelector('.guide .gtxt')?.innerText??'').includes('출근하면 장이 열려요')`, 8000);
-  check(guideOk, '첫날 처음 안내에 "출근하면 장이 열려요"', await T.txt('.guide .gtxt'));
-  await T.snap('first-0700', '첫날 07:00, 처음 안내와 출근하기 단추');
+  const guideOk = await T.until(`(document.querySelector('.bubble.on .btxt')?.innerText??'').includes('출근하기를 누르면')`, 8000);
+  check(guideOk, '첫날 따라 하기 첫 단계 "출근하기를 누르면…"', await T.txt('.bubble .btxt'));
+  check(await T.has('.hud .speed'), '시계 아래 배속 단추');
+  await T.snap('first-0700', '첫날 07:00, 따라 하기와 출근하기 단추');
   check(await T.c.clickExact('출근하기'), '첫날 이불 속 출근하기 단추');
   await sleep(1500);
   await T.snap('first-work-mid', '출근하기 1.5초, 출근길 빨리 감기');
@@ -241,8 +248,9 @@ try {
   await P.start(PUB, '물개', false);
   await P.until(`(document.querySelector('.hud .clock .t14')?.innerText??'')==='07:00'`, 15_000);
   check((await clock(P)) === '07:00', '공개 판: 처음 시작 → 07:00', await clock(P));
-  await P.until(`!!document.querySelector('button.hbtn[aria-label^="친구"]')&&!!document.querySelector('.guide .gtxt')`, 20_000);
-  check((await P.txt('.guide .gtxt')).includes('출근하면 장이 열려요'), '공개 판: 처음 안내 문구', await P.txt('.guide .gtxt'));
+  await P.until(`!!document.querySelector('button.hbtn[aria-label^="친구"]')&&!!document.querySelector('.bubble.on .btxt')`, 20_000);
+  check((await P.txt('.bubble .btxt')).includes('출근하기를 누르면'), '공개 판: 첫날 따라 하기', await P.txt('.bubble .btxt'));
+  check(await P.has('.hud .speed'), '공개 판: 시계 아래 배속 단추');
   check(await P.has('button.hbtn[aria-label^="친구"]'), '공개 판: 위쪽 친구 아이콘');
   await P.snap('pub-0700', '공개 판 첫 아침');
   check(await P.c.clickExact('출근하기'), '공개 판: 출근하기');

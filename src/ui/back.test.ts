@@ -11,7 +11,8 @@ describe('돌아왔을 때', () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 14, 10, 0));
   const g = G.start('물개');
-  const d0 = g.clock.game.day;
+  // 세상의 첫 거래일(1월 2일 금) 다음 월요일 1월 5일부터 센다
+  const d0 = G.world.calendar.indexOf('2026-01-05');
 
   it('한 시간 넘게 비웠거나 날이 바뀌었으면 요약', () => {
     expect(B.isAway({ day: d0, minute: 600 }, { day: d0, minute: 650 })).toBe(false);
@@ -52,7 +53,7 @@ describe('돌아왔을 때', () => {
   });
 
   it('주말: 쉰 날들, 쉰 날 몫의 생활비, 다음 장에 움직일 내 종목', () => {
-    // d0 = 11월 16일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
+    // d0 = 1월 5일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
     const fri = { day: d0 + 4, minute: 10 * 60 };
     sync(g.account, G.world, fri);
     const stock = Object.keys(G.world.day(fri.day).stocks)[0]!;
@@ -63,7 +64,7 @@ describe('돌아왔을 때', () => {
     sync(g.account, G.world, to);
     const s = B.backSummary(g, { from, fromTotal: B.totalNow(g, from), weekend: true }, to);
     expect(s.weekend).toBe(true);
-    expect(s.when).toBe('11월 21일 토 ~ 22일 일');
+    expect(s.when).toBe('1월 10일 토 ~ 11일 일');
     expect(s.nextDay).toBe('월');
     expect(s.ok).toBe('월요일 시작하기');
     // 월요일 아침에 사흘치 생활비가 나가지만 주말 몫은 이틀

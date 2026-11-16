@@ -1,6 +1,7 @@
 // 게임이 부르는 서버 함수들. 화면은 이 함수만 쓴다. 실패하면 NetError(code)를 던진다(client.ts).
 // 길과 규칙은 server/src/index.ts.
 
+import { TIME } from '../data/time.ts';
 import { getToken, request, setToken } from './client.ts';
 import type {
   Friend,
@@ -95,7 +96,8 @@ export async function downloadSave(): Promise<SaveBlob | null> {
  * 저장 올리기. baseRev를 주면 서버가 그 판일 때만 덮는다(다른 기기가 먼저 올렸으면 'conflict', detail.rev·savedAt).
  * 처음 올리면 baseRev 0. 안 주면 그냥 덮는다.
  */
-export const uploadSave = (data: string, baseRev?: number): Promise<{ rev: number; savedAt: number }> => request('PUT', '/api/save', { data, baseRev });
+/** world: 어느 세상의 저장인가(TIME.startDate). 서버는 지금 세상이 아니면 받지 않는다(옛 판의 게임이 새 세상을 덮지 않게) */
+export const uploadSave = (data: string, baseRev?: number): Promise<{ rev: number; savedAt: number }> => request('PUT', '/api/save', { data, baseRev, world: TIME.startDate });
 
 // ───────────── 친구 ─────────────
 
@@ -158,7 +160,7 @@ export const sendMessage = (code: string, text: string): Promise<Message> => req
  * 서버에는 최신 한 장만 남고, 게임 시각이 앞의 것보다 이르면 두지 않는다(kept: false).
  * 오류: 'not-trading-day', 'too-fast'(게임 날짜가 현실 시간으로 갈 수 있는 것보다 앞섰다: 시계 조작)
  */
-export const postSnapshot = (snap: Snapshot): Promise<{ kept: boolean; savedAt: number | null }> => request('PUT', '/api/snapshot', snap);
+export const postSnapshot = (snap: Snapshot): Promise<{ kept: boolean; savedAt: number | null }> => request('PUT', '/api/snapshot', { ...snap, world: TIME.startDate });
 
 /** 서버에 있는 내 최신 한 장. 없으면 null */
 export async function mySnapshot(): Promise<StoredSnapshot | null> {

@@ -16,9 +16,11 @@ describe('게임 시계와 저장', () => {
   });
   afterAll(() => vi.useRealTimers());
 
-  it('처음 시작은 다음 거래일 07:00, 그 뒤로 현실과 같은 속도로 흐른다', () => {
+  it('처음 시작은 세상의 첫 거래일(2026년 1월 2일) 07:00, 그 뒤로 현실과 같은 속도로 흐른다', () => {
     const g = G.start('물개');
-    expect(G.world.calendar.dateOf(g.clock.game.day)).toBe('2026-11-16');
+    expect(G.world.calendar.dateOf(g.clock.game.day)).toBe('2026-01-02');
+    expect(g.clock.game.day).toBe(0);
+    expect(g.guide.firstDay).toEqual({ done: [] });
     expect(G.now(g)).toEqual({ day: g.clock.game.day, minute: 7 * 60 });
     vi.advanceTimersByTime(90 * 60_000);
     expect(G.now(g).minute).toBeCloseTo(8 * 60 + 30);
@@ -49,6 +51,39 @@ describe('게임 시계와 저장', () => {
     expect(G.now(g)).toEqual({ day: day + 1, minute: 7 * 60 });
     expect(g.account.days.some((d) => d.day === day)).toBe(true);
     expect(G.load()!.clock.game).toEqual({ day: day + 1, minute: 7 * 60 });
+  });
+
+  it('4배속은 네 배로 흐르고, 저장했다 다시 열어도 그 배속으로 (닫아 둔 동안에도)', () => {
+    const g = G.load()!;
+    G.setSpeed(g, 4);
+    const before = G.now(g);
+    vi.advanceTimersByTime(30 * 60_000);
+    const back = G.load()!;
+    expect(back.clock.speed).toBe(4);
+    expect(G.now(back).minute - before.minute).toBeCloseTo(120);
+    G.setSpeed(back, 2);
+  });
+
+  it('예전 세상(시작 날짜가 다른)의 저장은 새로 시작한다: 이름·본 안내는 남고 첫 거래일 07:00, 따라 하기 없이 알림 한 줄', () => {
+    const old = JSON.parse(store.get('stuck-again-today')!) as Record<string, unknown> & { account: { cash: number }; guide: { seen: string[] } };
+    delete old.world;
+    old.account.cash = 99_999_999;
+    old.guide.seen = ['first-icons'];
+    old.clock = { game: { day: 200, minute: 600 }, real: Date.now(), speed: 2 };
+    const keep = store.get('stuck-again-today')!;
+    store.set('stuck-again-today', JSON.stringify(old));
+    const g = G.load()!;
+    expect(g.name).toBe('물개');
+    expect(g.clock.game).toEqual({ day: 0, minute: 7 * 60 });
+    expect(g.clock.speed).toBe(2);
+    expect(g.account.cash).not.toBe(99_999_999);
+    expect(g.guide.seen).toEqual(['first-icons']);
+    expect(g.guide.firstDay).toBeUndefined();
+    expect(g.guide.renewed).toBe(G.WORLD);
+    // 새로 시작한 판이 바로 저장된다 (지금 세상의 이름표와 함께). 알림 한 줄은 볼 때까지 남는다
+    expect(JSON.parse(store.get('stuck-again-today')!).world).toBe(G.WORLD);
+    expect(G.load()!.guide.renewed).toBe(G.WORLD);
+    store.set('stuck-again-today', keep);
   });
 
   it('시험용: 시간 넘기기와 바로 가기 (지난 시각이면 다음 날)', () => {

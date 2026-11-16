@@ -69,9 +69,11 @@ describe('시각', () => {
   it('날짜·거래일', () => {
     expect(isDate('2026-11-16')).toBe(true);
     expect(isDate('2026-02-30')).toBe(false);
-    expect(tradingIndex('2026-11-13')).toBe(0);
-    expect(tradingIndex('2026-11-16')).toBe(1);
-    expect(tradingIndex('2026-11-15')).toBe(-1);
+    // 세상의 첫 거래일 2026-01-02 (금), 그다음 1월 5일 (월). 신정·주말은 쉰다
+    expect(tradingIndex('2026-01-02')).toBe(0);
+    expect(tradingIndex('2026-01-05')).toBe(1);
+    expect(tradingIndex('2026-01-01')).toBe(-1);
+    expect(tradingIndex('2026-01-04')).toBe(-1);
     expect(tradingIndex('2026-12-25')).toBe(-1);
   });
 

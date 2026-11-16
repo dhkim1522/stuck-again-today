@@ -1,0 +1,155 @@
+// 오프닝 컷 (사용자 결정 2026-11-16, 기획서 7장 "처음 시작"). 처음 시작에서 이름을 넣고 출근하기를 누르면 도트 장면 다섯 컷에 두 줄씩.
+// 글·장면·때는 src/data/guide.ts의 OPENING. 시안: docs/pixel/onboard.src.html (#cut1 ~ #cut5), 치수와 때는 handoff/engine.md "받은 부탁".
+// 화면을 누르면 글이 다 안 나왔으면 다 보이게, 다 나왔으면 다음 컷. 건너뛰기는 오른쪽 위. 마지막 컷 뒤에는 어두워지며 07:00 아침으로(onDone).
+
+import { useEffect, useRef, useState } from 'react';
+import { OPENING } from '../data/guide.ts';
+import { reducedMotion } from './motion.ts';
+import { newSurface, PXScenes } from './pixel.ts';
+import './onboard.css';
+
+const DEFAULT_AT = [0.4, 1.4];
+
+export function Opening({ name, from = 0, still = false, onDone }: { name: string; from?: number; still?: boolean; onDone: () => void }) {
+  const [idx, setIdx] = useState(from);
+  /** 지금 컷에서 나타난 줄 수, 제목이 떴나, 다 나왔나 */
+  const [shown, setShown] = useState(0);
+  const [title, setTitle] = useState(false);
+  const [full, setFull] = useState(false);
+  const [veil, setVeil] = useState<{ on: boolean; ms: number }>({ on: false, ms: 300 });
+  const busy = useRef(false);
+  const cut = OPENING[idx]!;
+  const lines = cut.lines.map((l) => l.replace('{name}', name));
+  const at = cut.at ?? DEFAULT_AT;
+  const reduce = reducedMotion() || still;
+
+  // 장면: 1초에 12장 (움직임 줄이기면 1초에 한 장), 컷이 시작된 때부터 t = 0
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = cv.current!.getContext('2d')!;
+    const S = newSurface(195, 422);
+    const img = g.createImageData(195, 422);
+    const sc = PXScenes[cut.scene];
+    const paint = (sec: number) => {
+      if (!sc) return;
+      img.data.set(S.render(sc.draw(S, sec)));
+      g.putImageData(img, 0, 0);
+    };
+    if (still) {
+      paint(cut.scene === 'specialPayday' ? 7 : Math.max(...at) + 1.5);
+      return;
+    }
+    const t0 = performance.now();
+    let last = -1e9;
+    let raf = 0;
+    const loop = (ms: number) => {
+      if (ms - last >= (reducedMotion() ? 1000 : 83)) {
+        last = ms;
+        paint(Math.max(0, ms - t0) / 1000);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    paint(0);
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx]);
+
+  // 글: 줄마다 at초에 나타나고, 마지막 줄 0.5초 뒤 아래 화살. 제목은 첫 줄보다 0.8초 앞서
+  useEffect(() => {
+    if (reduce) {
+      setShown(lines.length);
+      setTitle(true);
+      setFull(true);
+      return;
+    }
+    setShown(0);
+    setTitle(false);
+    setFull(false);
+    const ids: number[] = [];
+    if (cut.title != null) ids.push(window.setTimeout(() => setTitle(true), Math.max(0, at[0]! - 0.8) * 1000));
+    lines.forEach((_, k) =>
+      ids.push(
+        window.setTimeout(() => {
+          setShown(k + 1);
+          if (k === lines.length - 1) ids.push(window.setTimeout(() => setFull(true), 500));
+        }, (at[k] ?? at[at.length - 1]!) * 1000),
+      ),
+    );
+    return () => ids.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx]);
+
+  /** 어두운 막을 inMs에 덮고, mid를 하고, outMs에 걷는다 (움직임 줄이기면 바로) */
+  const through = (inMs: number, outMs: number, mid: () => void, keep = false) => {
+    if (busy.current) return;
+    if (reduce) return mid();
+    busy.current = true;
+    setVeil({ on: true, ms: inMs });
+    window.setTimeout(() => {
+      mid();
+      if (keep) return;
+      window.setTimeout(() => {
+        setVeil({ on: false, ms: outMs });
+        busy.current = false;
+      }, 60);
+    }, inMs + 20);
+  };
+
+  const tap = () => {
+    if (still || busy.current) return;
+    if (!full) {
+      setShown(lines.length);
+      setTitle(true);
+      setFull(true);
+      return;
+    }
+    if (idx < OPENING.length - 1) through(300, 450, () => setIdx(idx + 1));
+    else through(600, 0, onDone, true);
+  };
+  const skip = () => {
+    if (!still) through(400, 0, onDone, true);
+  };
+
+  return (
+    <div className={`opening${still ? ' still' : ''}`} onClick={tap} role="region" aria-label={`오프닝 ${idx + 1}컷: ${lines.join(' ')}`}>
+      <canvas id="scene" ref={cv} width={195} height={422} aria-hidden="true" />
+      <div className="cut-top">
+        <span className="pips px6" aria-hidden="true">
+          {OPENING.map((c, k) => (
+            <i key={c.id} className={k < idx ? 'done' : k === idx ? 'now' : ''} />
+          ))}
+        </span>
+        <button
+          type="button"
+          className="skip px6 t9"
+          onClick={(e) => {
+            e.stopPropagation();
+            skip();
+          }}
+        >
+          건너뛰기
+        </button>
+      </div>
+      {cut.title != null && (
+        <>
+          <span className={`logo-title cut-logo${title ? ' on' : ''}`} style={{ top: cut.title }}>
+            오늘도 물렸다
+          </span>
+          <span className={`t11 cut-logo-sub${title ? ' on' : ''}`} style={{ top: cut.title + 68 }}>
+            직장인 주식 인생
+          </span>
+        </>
+      )}
+      <div className="cap px6 t11" key={idx} style={{ top: cut.y }}>
+        {lines.map((l, k) => (
+          <span key={k} className={`ln${k < shown ? ' on' : ''}`}>
+            {l}
+          </span>
+        ))}
+        <i className={`more${full ? ' on' : ''}`} />
+      </div>
+      <div className={`veil${veil.on ? ' on' : ''}`} style={{ transitionDuration: `${veil.ms}ms` }} />
+    </div>
+  );
+}

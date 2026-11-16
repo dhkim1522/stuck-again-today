@@ -67,6 +67,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .clock .crow { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .clock > .t9 { white-space: nowrap; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* 왼쪽 위: 시계와 그 아래 배속(1·2·4배, 사용자 결정 2026-11-17). 시계와 빈 자리는 누름을 아래로 넘긴다 */
+.hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.speed { display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--hud); pointer-events: auto; }
+.speed canvas { width: 24px; height: 16px; margin: 0 6px 0 8px; image-rendering: pixelated; }
+.speed button { width: 40px; height: 40px; color: var(--sub); text-align: center; padding-bottom: 2px; }
+.speed button:active { background: var(--line); }
+.speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 /* 아이콘 둘: 52×52, 사이 4px, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }
 .hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); display: flex; align-items: center; justify-content: center; }
@@ -463,11 +470,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 
 /* 처음 안내 한 줄 (시안 flow.src.html #guide): 위쪽 시계 바로 아래(장면의 주인공·손에 든 폰·잠자기 단추를 가리지 않게, V3 평가),
    폰이 열려 있으면 아래 탭 바로 위 */
-.guide { position: absolute; left: 16px; right: 16px; top: 104px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(-16px); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
+.guide { position: absolute; left: 16px; right: 16px; top: 156px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(-16px); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
 .guide.over-tabs { top: auto; bottom: 88px; transform: translateY(16px); }
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; background: #96d6d8; color: #151228; padding: 1px 8px 3px; }
-.guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; }
+.guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; text-wrap: balance; }
 .guide .gbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #58a8bd; transform-origin: left; }
 .guide.on .gbar { animation: gdrain 7s linear forwards; }
 @keyframes gdrain { to { transform: scaleX(0); } }

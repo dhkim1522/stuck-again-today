@@ -29,7 +29,7 @@ if (import.meta.env.VITE_POSTHOG_KEY && on) {
   });
 }
 
-export function track(event: 'open' | 'start' | 'trade' | 'settle' | 'sleep' | 'work' | 'reset' | 'card' | 'logout', props?: Record<string, unknown>): void {
+export function track(event: 'open' | 'start' | 'trade' | 'settle' | 'sleep' | 'work' | 'reset' | 'card' | 'logout' | 'speed' | 'firstday-skip' | 'firstday-done', props?: Record<string, unknown>): void {
   if (!on) return;
   if (capture) capture(event, props);
   else waiting.push([event, props]);

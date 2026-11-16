@@ -14,7 +14,7 @@ export function GuideNote({ line, open, onClose }: { line: GuideLine; open: bool
   }, [line.id]);
   return (
     <button type="button" className={`guide px6${on ? ' on' : ''}${open ? ' over-tabs' : ''}`} onClick={onClose} aria-live="polite">
-      <span className="gtag px6 t9">처음</span>
+      <span className="gtag px6 t9">{line.tag ?? '처음'}</span>
       <span className="t9 gtxt">{line.text}</span>
       <i className="gbar" />
     </button>

@@ -230,11 +230,20 @@ async function main(): Promise<void> {
     check('종목 id 모양', (await code(net.postSnapshot({ ...snap, holdings: [{ stock: '한빛', rate: 0 }] }))) === 'bad-request');
     check('현금·총자산 칸은 받지 않는다', !('cash' in ((await net.mySnapshot()) as object)));
 
-    console.log('시계 조작 막기 (빠르기 검사: 거래일 하나에 현실 6.5시간, 여유 2일)');
+    console.log('시계 조작 막기 (빠르기 검사: 거래일 하나에 현실 3시간(4배속), 여유 2일)');
     check('가입 때 게임 날짜 + 2거래일은 된다', (await code(net.postSnapshot({ ...snap, date: '2026-11-18' }))) === 'ok');
     check('+3거래일은 너무 빠르다', (await code(net.postSnapshot({ ...snap, date: '2026-11-19' }))) === 'too-fast');
-    at(T0 + 6.5 * HOUR);
-    check('현실 6.5시간 뒤에는 된다', (await code(net.postSnapshot({ ...snap, date: '2026-11-19' }))) === 'ok');
+    at(T0 + 3 * HOUR);
+    check('현실 3시간 뒤에는 된다', (await code(net.postSnapshot({ ...snap, date: '2026-11-19' }))) === 'ok');
+
+    console.log('예전 세상의 게임 (2026-11-17 세상을 2026년 1월부터 새로: 저장·스냅샷에 world가 없으면 받지 않는다)');
+    const raw = async (path: string, body: unknown) => {
+      const r = await fetch(BASE + path, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${net.getToken()}`, 'X-Dev-Now': String(now) }, body: JSON.stringify(body) });
+      return ((await r.json()) as { error?: string }).error ?? 'ok';
+    };
+    check('world 없는 스냅샷', (await raw('/api/snapshot', { ...snap, date: '2026-11-19' })) === 'old-world');
+    check('다른 world의 스냅샷', (await raw('/api/snapshot', { ...snap, date: '2026-11-19', world: '2026-11-13' })) === 'old-world');
+    check('world 없는 저장', (await raw('/api/save', { data: '{"v":1}' })) === 'old-world');
 
     console.log('친구 화면: 접속·공개 설정');
     check('가입하면 기록 공개가 켜져 있다', A.me.pub === true && B.me.pub === true);

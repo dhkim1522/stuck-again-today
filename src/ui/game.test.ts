@@ -67,3 +67,26 @@ describe('게임 시계와 저장', () => {
     expect(G.now(g).minute).toBeCloseTo(8 * 60);
   });
 });
+
+describe('출근하기 (사용자 결정 2026-11-16)', () => {
+  beforeAll(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 17, 9, 0));
+  });
+  afterAll(() => vi.useRealTimers());
+
+  it('07:00~08:00에만, 누르면 같은 날 08:00으로 (지난 뒤에는 그대로 흐른다)', () => {
+    const g = G.start('출근');
+    const day = g.clock.game.day;
+    vi.advanceTimersByTime(12 * 60_000);
+    expect(G.canGoToWork(G.now(g))).toBe(true);
+    const from = G.goToWork(g);
+    expect(from).toEqual({ day, minute: 7 * 60 + 12 });
+    expect(G.now(g)).toEqual({ day, minute: 8 * 60 });
+    expect(G.load()!.clock.game).toEqual({ day, minute: 8 * 60 });
+    expect(G.canGoToWork(G.now(g))).toBe(false);
+    vi.advanceTimersByTime(5 * 60_000);
+    G.goToWork(g);
+    expect(G.now(g)).toEqual({ day, minute: 8 * 60 + 5 });
+  });
+});

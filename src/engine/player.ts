@@ -651,8 +651,9 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
   for (const h of p.holdings) {
     const s = md.stocks[h.stock];
     if (!s) continue;
-    if (s.close >= s.upper && !flags.includes('upperHeld')) flags.push('upperHeld');
-    if (s.close <= s.lower && !flags.includes('lowerHeld')) flags.push('lowerHeld');
+    // 상·하한가로 마쳤나: 정규장 종가로 (증권 앱의 등락 기준과 같게)
+    if (s.regularClose >= s.upper && !flags.includes('upperHeld')) flags.push('upperHeld');
+    if (s.regularClose <= s.lower && !flags.includes('lowerHeld')) flags.push('lowerHeld');
   }
   for (const e of trades) {
     const close = md.stocks[e.stock!]?.close ?? e.price!;
@@ -696,9 +697,8 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
     lineRule: rule,
     holdings: p.holdings.map((h) => {
       const s = md.stocks[h.stock]!;
-      // 등락은 전날 종가(20:00)에서 잰다: 증권 앱의 "오늘"과 계좌의 오늘 손익과 같은 기준 (src/ui/market.ts refPrice)
-      const prev = day > 0 ? world.day(day - 1).stocks[h.stock]?.close : undefined;
-      return { stock: h.stock, qty: h.qty, close: s.close, change: s.close / (prev ?? s.base) - 1 };
+      // 등락은 증권 앱과 같은 기준: 전날 정규장 종가 → 오늘 정규장 종가 (상한가면 딱 +30%, src/ui/market.ts refPrice). close는 평가에 쓰는 20:00 값
+      return { stock: h.stock, qty: h.qty, close: s.close, change: s.regularClose / s.base - 1 };
     }),
   });
   a.base = p.total;

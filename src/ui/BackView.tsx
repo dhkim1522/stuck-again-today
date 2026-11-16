@@ -67,12 +67,13 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
           {sum.weekend ? (
             <div className="col">
               <span className="t9 sub">주말에 나간 돈</span>
-              <span className={`t14 big ${tone(sum.spent)}`}>
+              {/* 나가는 돈은 등락 색(빨강·파랑)을 쓰지 않는다: 본문 색에 - (UI_RULES 색) */}
+              <span className="t14 big">
                 {sum.spent < 0 ? '-' : ''}
                 {won(Math.abs(sum.spent))}
                 <small>원</small>
               </span>
-              {sum.spentDetail && <span className={`t11 ${tone(sum.spent)}`}>{sum.spentDetail}</span>}
+              {sum.spentDetail && <span className="t11 sub">{sum.spentDetail}</span>}
             </div>
           ) : (
             <div className="col">

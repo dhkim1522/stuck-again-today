@@ -3,6 +3,7 @@
 // 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT } from '../engine/player.ts';
 import { CHECK, Icon, Logo } from './art.tsx';
@@ -127,9 +128,12 @@ export function StockDetail({
   const news = latestNews(id, t);
   const watched = a.watch.includes(id);
 
-  const d = q.price - data.base;
-  const noBuy = q.limit === 'upper';
-  const noSell = q.limit === 'lower';
+  // 큰 값과 등락은 정규장 종가 기준(15:30 뒤·장 열기 전에는 종가에 멈춤), 그 뒤 움직임은 아래 "애프터" 줄 (사용자 결정 2026-11-16)
+  const d = q.shown - data.base;
+  // 사고팔 수 있는지는 지금 값으로 (애프터에 상한가에서 풀렸으면 매수가 된다)
+  const noBuy = q.lock === 'upper';
+  const noSell = q.lock === 'lower';
+  const closeLabel = t.minute < TIME.preOpen ? '어제 종가' : t.minute >= TIME.regularClose ? '종가' : '';
 
   return (
     <>
@@ -158,14 +162,19 @@ export function StockDetail({
       </div>
       <div className="price">
         <span className="t14 total">
-          {won(q.price)}
+          {won(q.shown)}
           <small>원</small>
-          {!open && <small className="sub"> · {t.minute < 480 ? '어제 종가' : '종가'}</small>}
+          {closeLabel && <small className="sub"> · {closeLabel}</small>}
         </span>
         <span className={`t11 ${tone(d / data.base)}`}>
           {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label}</span>
           {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
         </span>
+        {q.after && (
+          <span className="t9 after">
+            <span className="sub">애프터</span> {won(q.after.price)}원 <span className={tone(q.after.change)}>{pct(q.after.change)}</span>
+          </span>
+        )}
       </div>
       <Chart data={data} name={q.stock.name} />
       <div className="range" role="group" aria-label="기간">

@@ -33,17 +33,27 @@ function lastIndex(t: GameTime): number {
   return Math.min(MINUTES_PER_DAY - 1, Math.floor(t.minute - TIME.preOpen) - 1);
 }
 
+type Limit = 'upper' | 'lower' | null;
+
 export interface Quote {
   stock: StockDef;
+  /** 지금 사고팔 수 있는 값 (평가 금액·주문). 장 열기 전에는 어제 20:00 마지막 값 */
   price: number;
-  /** 등락의 기준: 전날 종가 (refPrice) */
+  /** 등락의 기준: 전날 정규장 종가 (refPrice) */
   base: number;
-  /** 오늘 등락률 (0.03 = +3%) */
+  /** 화면의 큰 값: 정규장이 끝나기 전(08:00~15:30)에는 지금 값, 15:30 뒤와 장 열기 전에는 정규장 종가("종가", "어제 종가") */
+  shown: number;
+  /** 오늘 등락률 = shown / base − 1 (0.03 = +3%). 상한가면 딱 +30% */
   change: number;
-  limit: 'upper' | 'lower' | null;
+  /** 큰 값(shown)이 상·하한가인가 ("상한가로 마쳤다"도 여기) */
+  limit: Limit;
+  /** 지금 값(price)이 상·하한가에 붙어 사고팔 수 없나 (매수·매도 끄기) */
+  lock: Limit;
+  /** 정규장이 끝난 뒤(장 열기 전에는 어제 저녁)의 움직임: 지금 값과 정규장 종가에서 움직인 비율 ("애프터" 작은 줄) */
+  after?: { price: number; change: number };
 }
 
-/** 거래일마다 종목의 종가(20:00 마지막 값). 같은 날을 여러 번 묻는 일이 많아 따로 기억해 둔다 */
+/** 거래일마다 종목의 20:00 마지막 값. 같은 날을 여러 번 묻는 일이 많아 따로 기억해 둔다 */
 const closes = new Map<number, Map<string, number>>();
 function closeOf(id: string, day: number): number | undefined {
   let m = closes.get(day);
@@ -56,23 +66,43 @@ function closeOf(id: string, day: number): number | undefined {
 }
 
 /**
- * 그날 등락을 재는 기준: 전날 종가(20:00 마지막 값, 장 열기 전 화면의 "어제 종가").
- * 계좌의 오늘 손익(20시 결산 때의 총자산이 기준)과 같은 기준이라, 장 열기 전 "어제 종가"와 장이 열린 뒤 "오늘" 등락이 이어진다.
- * 엔진의 상·하한가 폭은 정규장 종가(base)에서 잰다(세계는 그대로).
+ * 종목의 그날 등락을 재는 기준: 전날 정규장 종가(15:30, 장 열기 전 화면의 "어제 종가"). 실제 증권 앱처럼 (사용자 결정 2026-11-16).
+ * 엔진의 상·하한가 폭도 이 값에서 재므로 상한가는 딱 +30%. 장 끝난 뒤 저녁 움직임은 Quote.after로 따로.
  */
 export function refPrice(id: string, day: number): number {
-  const prev = day > 0 ? closeOf(id, day - 1) : undefined;
-  return prev ?? world.day(day).stocks[id]?.base ?? stockOf(id).price;
+  return world.day(day).stocks[id]?.base ?? stockOf(id).price;
 }
+
+/**
+ * 계좌 쪽 기준: 전날 20:00 마지막 값. 계좌의 오늘 손익은 20시 결산부터 다음 20시 결산까지(애프터 포함, 날마다 빠짐없이 한 번씩)라서
+ * 종목마다 번·잃은 돈(stockDayPnl)은 이 값에서 잰다. 종목 등락(refPrice)과는 어제 저녁 애프터에서 움직인 몫만큼 다르다
+ */
+export function prevClose(id: string, day: number): number {
+  return (day > 0 ? closeOf(id, day - 1) : undefined) ?? refPrice(id, day);
+}
+
+const limitOf = (p: number, d: { upper: number; lower: number }): Limit => (p >= d.upper ? 'upper' : p <= d.lower ? 'lower' : null);
 
 export function quote(id: string, t: GameTime): Quote {
   const stock = stockOf(id);
   const { day, before } = shownDay(t);
   const d = before && t.day === 0 ? undefined : world.day(day).stocks[id];
-  if (!d) return { stock, price: stock.price, base: stock.price, change: 0, limit: null };
+  if (!d) return { stock, price: stock.price, base: stock.price, shown: stock.price, change: 0, limit: null, lock: null };
   const price = world.price(id, t);
   const base = refPrice(id, day);
-  return { stock, price, base, change: price / base - 1, limit: price >= d.upper ? 'upper' : price <= d.lower ? 'lower' : null };
+  // 정규장이 끝났으면(장 열기 전이면 어제) 큰 값은 정규장 종가에 멈추고, 그 뒤 움직임은 애프터 줄로
+  const closed = before || t.minute >= TIME.regularClose;
+  const shown = closed ? d.regularClose : price;
+  return {
+    stock,
+    price,
+    base,
+    shown,
+    change: shown / base - 1,
+    limit: limitOf(shown, d),
+    lock: limitOf(price, d),
+    after: closed ? { price, change: price / d.regularClose - 1 } : undefined,
+  };
 }
 
 /** 그날 상장돼 있는 종목 전부, 오늘 많이 움직인 순 */
@@ -200,8 +230,8 @@ export function daySells(a: Account, day: number): { stock: string; qty: number;
 }
 
 /**
- * 오늘 종목마다 번·잃은 돈 (판 것 포함): 지금 평가 금액 + 오늘 판 돈 − 오늘 산 돈 − 아침에 들고 있던 수량 × 전날 종가.
- * 계좌의 오늘 손익과 같은 기준(전날 종가)이라 모두 더하면 오늘 매매 손익이 된다. rate는 그 종목에 걸었던 돈에 견준 비율.
+ * 오늘 종목마다 번·잃은 돈 (판 것 포함): 지금 평가 금액 + 오늘 판 돈 − 오늘 산 돈 − 아침에 들고 있던 수량 × 전날 20:00 값.
+ * 계좌의 오늘 손익과 같은 기준(prevClose)이라 모두 더하면 오늘 매매 손익이 된다. rate는 그 종목에 걸었던 돈에 견준 비율.
  */
 export function stockDayPnl(a: Account, t: GameTime): { stock: string; pnl: number; rate: number }[] {
   const ids = new Set<string>(Object.keys(a.holdings));
@@ -225,7 +255,7 @@ export function stockDayPnl(a: Account, t: GameTime): { stock: string; pnl: numb
       }
     }
     const start = Math.max(0, now - bought + sold);
-    const startValue = start * refPrice(id, t.day);
+    const startValue = start * prevClose(id, t.day);
     const pnl = now * world.price(id, t) + got - cost - startValue;
     out.push({ stock: id, pnl, rate: pnl / Math.max(1, startValue + cost) });
   }

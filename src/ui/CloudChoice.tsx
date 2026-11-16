@@ -28,7 +28,7 @@ function Pick({ who, data, when, on, onPick }: { who: string; data: string | nul
             {dateLabel(world.calendar.dateOf(s.at.day))} · {formatMinute(s.at.minute)}
           </span>
           <span className="kv">
-            <span className="t9 sub">내 투자</span>
+            <span className="t9 sub">총 자산</span>
             <span className="t14 big">
               {won(s.total)}
               <small>원</small>

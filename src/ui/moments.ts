@@ -72,7 +72,7 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
     const h = p.holdings.filter((x) => quote(x.stock, t).limit === 'upper').sort((x, y) => y.value - x.value)[0];
     if (!h) return {};
     const q = quote(h.stock, t);
-    return { stock: h.stock, price: won(q.price), change: pct(q.change) };
+    return { stock: h.stock, price: won(q.shown), change: pct(q.change) };
   }
   if (m === 'bigLoss' || m === 'bigWin') {
     const { pnl, rate } = todayPnl(a, t);

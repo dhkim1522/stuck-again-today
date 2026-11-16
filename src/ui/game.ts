@@ -141,6 +141,7 @@ function keepWorld(day: number): void {
  * friend-join(친구가 시작함: 둘 다 주식 1주 카드. friend-join-new면 초대받아 시작한 쪽, open과 함께면 위쪽 알림 한 줄),
  * signup·recovery·passkey·login·reset(계정 창. signup-taken은 이미 있는 아이디, login-wrong은 틀린 비밀번호),
  * conflict(이어 하기 기록 고르기 창. conflict-here면 이 기기를 고른 채)
+ * work15(출근하기를 누르고 1.5초 지점에서 멈춘 연출. 07:00~08:00에만, 예: #0710-work15-still), today(보유 목록 숫자를 오늘 등락으로)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
@@ -414,7 +415,7 @@ export function markSeen(g: Game, id: string): void {
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
   if (frozenAt != null) {
-    const at = { day: g.clock.game.day, minute: frozenAt };
+    const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
     return devSpeed ? advance(at, realMsToGameMinutes(Math.max(0, realMs - devStart), devSpeed)) : at;
   }
   return advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed));
@@ -452,6 +453,27 @@ export function skipTo(g: Game, minute: number): void {
 export function skipToMorning(g: Game): void {
   g.clock = { ...g.clock, game: sleep(now(g)), real: Date.now() };
   save(g);
+}
+
+/** 화면 확인 주소에서 출근하기로 민 분 (세운 시각에 더한다) */
+let devWorkSkip = 0;
+
+/** 출근하기를 누를 수 있나: 아침 07:00~08:00 (장이 열리기 전) */
+export function canGoToWork(t: GameTime): boolean {
+  return t.minute >= TIME.wakeMinute && t.minute < TIME.preOpen;
+}
+
+/** 출근하기: 같은 날 08:00(장이 열리는 때)으로. 넘어가기 전 시각을 돌려준다 (사용자 결정 2026-11-16) */
+export function goToWork(g: Game): GameTime {
+  const t = tick(g);
+  if (!canGoToWork(t)) return t;
+  const next = { day: t.day, minute: TIME.preOpen };
+  // 화면 확인 주소(#0710 …)는 시계가 세운 시각에 멈춰 있으므로 그만큼 앞으로 민다
+  if (frozenAt != null) devWorkSkip += next.minute - t.minute;
+  g.clock = { ...g.clock, game: next, real: Date.now() };
+  sync(g.account, world, next);
+  save(g);
+  return t;
 }
 
 /** 잠자기: 다음 거래일 07:00으로 */

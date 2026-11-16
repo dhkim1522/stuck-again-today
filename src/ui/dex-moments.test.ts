@@ -126,8 +126,8 @@ describe('특별 장면의 때', () => {
     expect(sold).toEqual([{ stock: id, qty: 10, pnl: r.ok ? r.pnl : 0, rate: expect.any(Number) }]);
     const t = { day: d0 + 1, minute: 19 * 60 };
     const row = Mk.stockDayPnl(a, t).find((s) => s.stock === id)!;
-    // 아침에 들고 있던 10주 × 전날 종가에서 판 값까지
-    expect(row.pnl).toBeCloseTo(((r.ok ? r.price : 0) - Mk.refPrice(id, d0 + 1)) * 10);
+    // 아침에 들고 있던 10주 × 전날 20:00 값(계좌 기준)에서 판 값까지
+    expect(row.pnl).toBeCloseTo(((r.ok ? r.price : 0) - Mk.prevClose(id, d0 + 1)) * 10);
     const v = M.momentPhone({ ...g, account: a }, t, 'bigLoss');
     expect(v.rows?.[0]?.[0]).toBe(id);
   });

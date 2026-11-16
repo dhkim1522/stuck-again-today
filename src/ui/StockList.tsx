@@ -1,12 +1,12 @@
-// 내 주식 탭(내 투자, 주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
-// 시안: docs/pixel/list.src.html. 내 투자와 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
+// 내 주식 탭(총 자산, 주식·주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
+// 시안: docs/pixel/list.src.html. 총 자산과 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
 import { useRef, useState, type ReactNode } from 'react';
 import { SECTORS } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
-import { pct, tone, won } from './format.ts';
+import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, world, type Game } from './game.ts';
 import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
 
@@ -21,7 +21,32 @@ function match(name: string, q: string): boolean {
   return !k || n.includes(k) || (/^[ㄱ-ㅎ]+$/.test(k) && cho(n).includes(k));
 }
 
-function Row({ q, qty, held, onOpen }: { q: Quote; qty?: number; held?: number; onOpen: () => void }) {
+/**
+ * 보유 목록의 숫자 (사용자 결정 2026-11-16): 기본은 내 평가 손익(평가 금액과 손익·수익률), 누르면 오늘 등락(지금 값과 등락률).
+ * 고른 것은 이 브라우저에 기억한다(정렬 버튼처럼). 화면 확인용 -today는 오늘 등락으로 시작
+ */
+export type HoldNum = 'pnl' | 'today';
+const NUM_KEY = 'stuck-again-today:hold-num';
+function loadHoldNum(): HoldNum {
+  if (devFlags.includes('today')) return 'today';
+  try {
+    return localStorage.getItem(NUM_KEY) === 'today' ? 'today' : 'pnl';
+  } catch {
+    return 'pnl';
+  }
+}
+function saveHoldNum(v: HoldNum): void {
+  try {
+    localStorage.setItem(NUM_KEY, v);
+  } catch {
+    // 기억하지 못해도 이번에는 바뀐다
+  }
+}
+
+/** 보유 한 줄의 수익률 (평가 손익 ÷ 산 돈) */
+const holdRate = (q: Quote, avg: number) => (avg > 0 ? q.price / avg - 1 : 0);
+
+function Row({ q, qty, avg, held, num, onNum, onOpen }: { q: Quote; qty?: number; avg?: number; held?: number; num?: HoldNum; onNum?: () => void; onOpen: () => void }) {
   const lim = q.limit ? (
     <>
       {' · '}
@@ -29,25 +54,36 @@ function Row({ q, qty, held, onOpen }: { q: Quote; qty?: number; held?: number; 
     </>
   ) : null;
   if (qty) {
-    // 보유: 몇 주인지, 평가 금액과 오늘 번 돈
-    const d = (q.price - q.base) * qty;
+    // 보유: 몇 주인지. 오른쪽 숫자는 내 평가 손익 ↔ 오늘 등락 (숫자를 누르면 바뀐다)
+    const pnl = (q.price - (avg ?? q.price)) * qty;
+    const rate = holdRate(q, avg ?? q.price);
     return (
-      <button type="button" className="row" onClick={onOpen}>
-        <Logo stock={q.stock} />
-        <span className="nm">
-          <span className="t11">{q.stock.name}</span>
-          <span className="t9 sub">
-            {qty}주{lim}
+      <div className="row hold-row">
+        <button type="button" className="main" onClick={onOpen}>
+          <Logo stock={q.stock} />
+          <span className="nm">
+            <span className="t11">{q.stock.name}</span>
+            <span className="t9 sub">
+              {won(qty)}주{lim}
+            </span>
           </span>
-        </span>
-        <span className="pr">
-          <span className="t11">{won(q.price * qty)}원</span>
-          <span className={`t9 ${tone(d)}`}>
-            {d > 0 ? '+' : d < 0 ? '-' : ''}
-            {won(Math.abs(d))} ({Math.abs(Math.round(q.change * 1000) / 10).toFixed(1)}%)
-          </span>
-        </span>
-      </button>
+        </button>
+        <button type="button" className="pr" aria-label={num === 'today' ? '오늘 등락 · 눌러서 평가 손익 보기' : '평가 손익 · 눌러서 오늘 등락 보기'} onClick={onNum}>
+          {num === 'today' ? (
+            <>
+              <span className="t11">{won(q.shown)}원</span>
+              <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
+            </>
+          ) : (
+            <>
+              <span className="t11">{won(q.price * qty)}원</span>
+              <span className={`t9 ${tone(rate)}`}>
+                {signedWon(pnl)} ({plainPct(rate)})
+              </span>
+            </>
+          )}
+        </button>
+      </div>
     );
   }
   return (
@@ -62,7 +98,7 @@ function Row({ q, qty, held, onOpen }: { q: Quote; qty?: number; held?: number; 
         </span>
       </span>
       <span className="pr">
-        <span className="t11">{won(q.price)}원</span>
+        <span className="t11">{won(q.shown)}원</span>
         <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
       </span>
     </button>
@@ -105,14 +141,24 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
   const scroll = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
 
+  const [num, setNum] = useState<HoldNum>(loadHoldNum);
+  const flipNum = () => {
+    const v = num === 'pnl' ? 'today' : 'pnl';
+    setNum(v);
+    saveHoldNum(v);
+  };
+
   const p = portfolio(a, world, t);
   const { pnl, rate } = todayPnl(a, t);
-  const byChange = (ids: string[]) => {
-    const qs = ids.map((id) => quote(id, t));
-    return qs.sort((x, y) => (up[filter] ? y.change - x.change : x.change - y.change));
-  };
   const holds = p.holdings;
   const heldQty = new Map(holds.map((h) => [h.stock, h.qty]));
+  const avgOf = new Map(Object.entries(a.holdings).map(([id, h]) => [id, h.avg]));
+  // 정렬: 보유를 평가 손익으로 보고 있으면 수익률, 아니면 오늘 등락률
+  const key = (q: Quote) => (filter === 'hold' && num === 'pnl' ? holdRate(q, avgOf.get(q.stock.id) ?? q.price) : q.change);
+  const byChange = (ids: string[]) => {
+    const qs = ids.map((id) => quote(id, t));
+    return qs.sort((x, y) => (up[filter] ? key(y) - key(x) : key(x) - key(y)));
+  };
   // 오늘 받은 주식(친구가 시작했을 때 1주, V3-3)은 보유 목록 맨 위에
   const gifted = new Set(a.ledger.filter((e) => e.kind === 'gift' && e.day === t.day).map((e) => e.stock!));
   const shown = byChange(filter === 'hold' ? holds.map((h) => h.stock) : a.watch).sort((x, y) => (filter === 'hold' ? Number(gifted.has(y.stock.id)) - Number(gifted.has(x.stock.id)) : 0));
@@ -124,7 +170,19 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
   let body: ReactNode;
   if (filter === 'hold') {
     body = holds.length ? (
-      shown.map((q) => <Row key={q.stock.id} q={q} qty={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
+      <>
+        {/* 오른쪽 숫자가 무엇인지: 누르면 평가 손익 ↔ 오늘 등락 (줄의 숫자를 눌러도 같다) */}
+        <div className="numhead">
+          <button type="button" className="t9" aria-label={num === 'pnl' ? '평가 손익을 보는 중 · 눌러서 오늘 등락 보기' : '오늘 등락을 보는 중 · 눌러서 평가 손익 보기'} onClick={flipNum}>
+            <span className={num === 'pnl' ? 'on' : ''}>평가 손익</span>
+            <span className="sep">/</span>
+            <span className={num === 'today' ? 'on' : ''}>오늘 등락</span>
+          </button>
+        </div>
+        {shown.map((q) => (
+          <Row key={q.stock.id} q={q} qty={heldQty.get(q.stock.id)} avg={avgOf.get(q.stock.id)} num={num} onNum={flipNum} onOpen={() => onOpen(q.stock.id)} />
+        ))}
+      </>
     ) : (
       <Empty icon="bag" title="보유 종목 없음" go="발견으로" onGo={onDiscover} />
     );
@@ -139,7 +197,7 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
   return (
     <div className="scroll" ref={scroll}>
       <div className="head">
-        <span className="t9 sub">내 투자</span>
+        <span className="t9 sub">총 자산</span>
         <span className="t14 total">
           {won(p.total)}
           <small>원</small>
@@ -149,9 +207,16 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
           {won(Math.abs(pnl))}원 ({Math.abs(Math.round(rate * 1000) / 10).toFixed(1)}%) <span className="t9 sub">오늘</span>
         </span>
       </div>
-      <div className="cash px6">
-        <span className="t9 sub">주문 가능</span>
-        <span className={`t11${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
+      {/* 총 자산 = 주식 평가 금액 + 주문 가능 현금 (증권 계좌에 든 돈, 사용자 결정 2026-11-16) */}
+      <div className="cash two px6">
+        <span className="kv">
+          <span className="t9 sub">주식 평가 금액</span>
+          <span className="t11">{won(p.stocks)}원</span>
+        </span>
+        <span className="kv">
+          <span className="t9 sub">주문 가능</span>
+          <span className={`t11${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
+        </span>
       </div>
       <div className="stick" ref={stick}>
         <div className="chips" role="group" aria-label="종목 범위">

@@ -33,7 +33,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct, won } from './format.ts';
-import { devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, load, markSeen, now, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, goToWork, load, markSeen, now, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -221,8 +221,29 @@ interface SleepAnim {
   fromMinute: number;
   fromDate: string;
   toDate: string;
+  /** 출근하기 연출이면: 누르기 전 장면(그림·폰 값·장소 글)과 지나가는 출근길 장면(차 안이면 폰 값도) */
+  work?: { from: string; opt: unknown; place: string; commute: string; commuteOpt?: unknown };
 }
 const SLEEP_END = 10.5;
+/**
+ * 출근하기 연출 (초, 사용자 결정 2026-11-16): 0 누른 장면이 어두워짐 → 0.5 출근길 장면이 밝아지며 시계가 08:00까지 빨리 감김
+ * → 2.8 다시 어두워짐 → 3.2 08:00 장면(회사)이 밝아짐 → 3.7 끝. 막은 잠자기처럼 화면 갱신마다 부드럽게
+ */
+const WORK_END = 3.7;
+/** 0~1 사이를 부드럽게 (막의 짙기) */
+const ease = (x: number) => {
+  const v = Math.min(1, Math.max(0, x));
+  return v * v * (3 - 2 * v);
+};
+/** 출근하기 연출의 u초 때 덮개 짙기 (0 = 장면이 다 보임, 1 = 까맘) */
+function workCover(u: number): number {
+  if (u < 0.5) return ease(u / 0.5);
+  if (u < 0.7) return 1;
+  if (u < 1.2) return 1 - ease((u - 0.7) / 0.5);
+  if (u < 2.8) return 0;
+  if (u < 3.2) return ease((u - 2.8) / 0.4);
+  return 1 - ease((u - 3.2) / 0.5);
+}
 /** 처음 시작한 아침: 새벽빛 중간(5.8초)부터 알람이 한 번 울리고(8.2초) 바로 하루가 시작된다 */
 const FIRST_FROM = 5.8;
 const FIRST_END = 8.2;
@@ -263,7 +284,7 @@ function stallPhone(game: Game, t: GameTime, max = STALL_NAME) {
   const id = held ?? movers(t).find((q) => fitsName(q.stock.id, max))?.stock.id;
   if (!id) return undefined;
   const q = quote(id, t);
-  return { name: stockName(id), price: won(q.price), change: pct(q.change), up: q.change >= 0, logo: logoArt(q.stock) };
+  return { name: stockName(id), price: won(q.shown), change: pct(q.change), up: q.change >= 0, logo: logoArt(q.stock) };
 }
 
 /** 회사 장면(dayOffice·morningOffice·duskOffice…)의 칸막이 달력: 게임 속 달 */
@@ -732,7 +753,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   // 연출의 소리: 어두워질 때 잠드는 소리, 새벽빛에 올라가는 소리, 덮개가 걷히면 알람
   useEffect(() => {
-    if (!anim || anim.freeze != null) return;
+    if (!anim || anim.freeze != null || anim.work) return;
     const u = anim.u0 + (performance.now() - anim.t0) / 1000;
     const timers: number[] = [];
     let stopAlarm = () => {};
@@ -771,11 +792,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !note && !settings && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
+  const canWork = !anim && !away && !open && !note && !settings && canGoToWork(t);
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
   const special = !anim && moment && rule?.moment ? moment : undefined;
   setMusic({
-    song: anim ? null : away ? 'home' : songAt(t.minute),
+    // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
+    song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away ? 'home' : songAt(t.minute),
     duck: !!(shown || card || settle || fork || join),
     ctx: {
       day: t.day,
@@ -828,7 +852,25 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     let placeText = L.place;
     let ff = false;
     let zn = 0;
-    if (a) {
+    if (a?.work) {
+      // 출근하기: 누른 장면 → (어두워짐) → 출근길, 시계가 08:00까지 빨리 감김 → (어두워짐) → 08:00 장면
+      const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
+      const w = a.work;
+      if (u < 0.6) {
+        name = w.from;
+        opt = w.opt;
+        placeText = w.place;
+        clock = formatMinute(a.fromMinute);
+      } else if (u < 3.0) {
+        name = w.commute;
+        opt = w.commuteOpt;
+        placeText = `${dateLabel(a.fromDate)} · 출근길`;
+        const f = u < 0.9 ? 0 : u > 2.6 ? 1 : (u - 0.9) / 1.7;
+        clock = formatMinute(a.fromMinute + Math.round(f * (TIME.preOpen - a.fromMinute)));
+        ff = u >= 0.9 && u <= 2.8;
+      }
+      cut.current = { name, at: -1e9 };
+    } else if (a) {
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       const morning = u >= 5.4;
       name = L.homeScene(morning ? 'wakeMorning' : 'homeNight');
@@ -860,7 +902,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const overlay = (ms: number) => {
     const a = live.current.anim;
     const night = nightRef.current!;
-    if (a) {
+    if (a?.work) {
+      night.style.background = DAWN[0]!;
+      night.style.opacity = String(workCover(a.freeze ?? a.u0 + (ms - a.t0) / 1000));
+    } else if (a) {
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       // 덮개: 까매졌다가 새벽빛(보라 → 분홍 → 노랑)을 거쳐 걷힌다
       if (u < 1.6) night.style.opacity = '0';
@@ -900,6 +945,42 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     setT(prev.current);
   };
 
+  /** 출근하기: 08:00으로 넘어가며 출근길을 스쳐 간다. 기기 설정이 움직임 줄이기면 연출 없이 바로 */
+  const goWork = (freeze?: number) => {
+    const L = live.current;
+    const from = goToWork(game);
+    if (now(game).minute === from.minute) return; // 이미 08:00이 넘었다
+    track('work');
+    // "장은 08:00에 열려요" 안내는 이제 지난 말이라 닫는다
+    setGuideLine((g) => (g?.id === 'first-morning' ? null : g));
+    // 지나가는 출근길: 그날 07:35의 출근길 장면(차를 샀으면 차 안 판)
+    const at = { day: from.day, minute: 7 * 60 + 35 };
+    const r = pickScene(conditionsFor(game.account, world, at), undefined, sceneVariants(game.account));
+    const commute = variantScene(r?.scene ?? 'morningSubway', 'commute');
+    const date = world.calendar.dateOf(from.day);
+    // 건너뛴 사이의 소식은 창으로 쏟아지지 않고 뉴스 탭에 쌓인다 (잠자기와 같게)
+    watched.current = now(game);
+    prev.current = now(game);
+    setT(prev.current);
+    if (reducedMotion() && freeze == null) return;
+    setAnim({
+      t0: performance.now(),
+      u0: 0,
+      end: WORK_END,
+      freeze,
+      fromMinute: from.minute,
+      fromDate: date,
+      toDate: date,
+      work: { from: L.sceneName, opt: L.opt, place: L.place, commute, commuteOpt: commute.endsWith('Car') ? stallPhone(game, at, CAR_NAME) : undefined },
+    });
+  };
+  // 화면 확인용 -work15: 출근하기를 누르고 1.5초 지점에서 멈춘 연출 (예: #0710-work15-still)
+  useEffect(() => {
+    const f = devFlags.find((x) => /^work\d+$/.test(x));
+    if (f) goWork(Number(f.slice(4)) / 10);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} onTap={tapScene} />
@@ -933,6 +1014,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {canSleep && (
         <button type="button" className="sleep px6 t11b" onClick={sleepNow}>
           잠자기
+        </button>
+      )}
+      {canWork && (
+        <button type="button" className="sleep work px6 t11b" onClick={() => goWork()}>
+          출근하기
         </button>
       )}
       {away && !anim && (

@@ -73,7 +73,8 @@ try {
   await snap('tap-phone', '화장실 칸의 폰을 눌러 연 개미증권');
 
   // 2. 뒤로 가기: 종목 화면 → 목록 → 폰 닫기, 페이지는 그대로
-  await c.eval(`document.querySelector('.sheet .row')?.click()`);
+  // 보유 줄은 왼쪽(종목 화면)과 오른쪽 숫자(평가 손익 ↔ 오늘 등락) 두 단추 (2026-11-16)
+  await c.eval(`document.querySelector('.sheet .row .main, .sheet button.row')?.click()`);
   await sleep(500);
   s = await state();
   check(s.stock, '목록에서 종목을 누르면 종목 화면', JSON.stringify(s));

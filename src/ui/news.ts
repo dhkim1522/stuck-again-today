@@ -57,11 +57,11 @@ export function recentNews(t: GameTime, days = 5): { label: string; date: string
     }));
 }
 
-/** 그 거래일의 등락률 (오늘이면 지금까지) */
+/** 그 거래일의 등락률 (오늘이면 지금까지). 증권 앱과 같은 기준: 전날 정규장 종가 → 그날 정규장 종가 */
 function changeOn(id: string, n: number, t: GameTime): number | undefined {
   if (n === t.day) return quote(id, t).change;
   const s = world.day(n).stocks[id];
-  return s ? s.close / refPrice(id, n) - 1 : undefined;
+  return s ? s.regularClose / refPrice(id, n) - 1 : undefined;
 }
 
 function average(ids: string[], n: number, t: GameTime): number {

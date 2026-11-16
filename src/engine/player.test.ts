@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DailyLineRule } from '../data/dailyLines.ts';
+import type { DailyFlag, DailyLineRule } from '../data/dailyLines.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { createEventSource } from './events.ts';
@@ -188,6 +188,32 @@ describe('20시 결산', () => {
     const y = pickDailyLine('seed', '2027-01-05', s, [x.line]);
     expect(y.line).not.toBe(x.line);
   });
+  it('오늘의 한 줄: ±5% 넘는 날은 큰 날 묶음이 먼저, 매매 묶음은 결과와 맞을 때만 가끔 (사용자 결정 2026-11-16)', () => {
+    const base = { lossStreak: 0, winStreak: 0, special: [], weather: 'clear', traded: true };
+    const dates = Array.from({ length: 60 }, (_, i) => `2027-0${1 + Math.floor(i / 28)}-${String(1 + (i % 28)).padStart(2, '0')}`);
+    const rules = (s: Parameters<typeof pickDailyLine>[2]) => dates.map((d) => pickDailyLine('seed', d, s, []).rule);
+    // -15% 날 팔자마자 올랐어도 큰 날 줄
+    expect(new Set(rules({ ...base, pnl: -15, flags: ['soldThenRose'] }))).toEqual(new Set(['pnl-big-down']));
+    expect(new Set(rules({ ...base, pnl: 6, flags: ['boughtThenFell', 'firstBuy'] }))).toEqual(new Set(['pnl-big-up']));
+    // 번 날에는 "사자마자 내렸다"가 나오지 않는다
+    expect(rules({ ...base, pnl: 2.5, flags: ['boughtThenFell'] })).not.toContain('bought-then-fell');
+    expect(rules({ ...base, pnl: 3, flags: ['soldThenRose'] })).not.toContain('sold-then-rose');
+    // 결과와 맞는 날에도 가끔만 (60일 중 절반 아래)
+    const sold = rules({ ...base, pnl: -2, flags: ['soldThenRose'] }).filter((r) => r === 'sold-then-rose').length;
+    expect(sold).toBeGreaterThan(5);
+    expect(sold).toBeLessThan(30);
+    // 크게 잃은 날 가진 종목 하나가 상한가여도 큰 날 줄
+    expect(new Set(rules({ ...base, pnl: -9, flags: ['upperHeld'] }))).toEqual(new Set(['pnl-big-down']));
+    expect(new Set(rules({ ...base, pnl: 9, flags: ['upperHeld'] }))).toEqual(new Set(['upper-held']));
+  });
+
+  it('오늘의 한 줄: 매매하지 않은 날을 전제한 묶음은 매매한 날 빠진다', () => {
+    const s = { pnl: -0.5, lossStreak: 0, winStreak: 0, flags: ['noHoldings'] as DailyFlag[], special: [], weather: 'clear' };
+    const dates = Array.from({ length: 20 }, (_, i) => `2027-01-${String(1 + i).padStart(2, '0')}`);
+    expect(dates.map((d) => pickDailyLine('seed', d, s, []).rule)).toContain('no-holdings');
+    expect(dates.map((d) => pickDailyLine('seed', d, { ...s, traded: true }, []).rule)).not.toContain('no-holdings');
+  });
+
   it('요약 화면용 묶음(on)은 결산에 쓰지 않고, 그 화면에서는 그 묶음끼리만 고른다', () => {
     const s = { pnl: -2, lossStreak: 1, winStreak: 0, flags: [], special: [], weather: 'clear' };
     const rules: DailyLineRule[] = [

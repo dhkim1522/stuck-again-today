@@ -41,7 +41,7 @@ const DRUG: EventArt = {
   alt: '장갑 낀 손이 작은 약병을 빛에 비춰 든다. 뒤에서 보안경을 쓴 연구원이 들여다보고, 모니터에는 오르는 그래프가 떠 있다.',
 };
 
-// 시세판 대표 그림: 2026-11-16부터 쓰는 사건이 없다(모두 전용 그림). 새 사건이 생기면 다시 쓴다
+// 시세판 대표 그림: 세력 소식(이유 없는 급등)과 "공중에 뜬 돌"의 검증 통과에 쓴다(2026-11-16)
 export const BOARD: EventArt = {
   scene: 'marketBoard',
   alt: '증권사 시세판. 빨간 숫자와 파란 숫자가 섞여 흔들린다. 그 앞에 뒷짐 진 어르신, 머리를 감싸 쥔 사람, 전화를 거는 사람, 만세를 부르는 사람이 나란히 서 있다.',
@@ -128,14 +128,18 @@ const EARN_MISS = {
 };
 const EARNINGS: EventArt = { ...EARN_BEAT, stages: { rumor: EARN_RUMOR, beat: EARN_BEAT, miss: EARN_MISS } };
 const EARNINGS_SHOCK: EventArt = { ...EARN_MISS };
+const ELEVATOR = {
+  scene: 'elevatorDown',
+  alt: '엘리베이터 안. 주황 겉옷에 빨간 헤드폰을 목에 건 주인공이 어깨를 늘어뜨리고 폰을 내려다본다. 머리 위 층 표시는 쉬지 않고 내려가고, 폰에는 하한가 -29.8%.',
+};
 const POLITICAL: EventArt = {
   scene: 'rallyCrowd',
   alt: '맑은 날 유세장. 유세 트럭 위에서 기호 7 후보가 두 팔을 들어 손을 흔들고, 몰려든 사람들이 "달빛고 총동문회" 현수막을 들었다. 앞사람이 치켜든 폰에는 회사와 상관없는 종목이 +29.9%로 치솟는다.',
   stages: {
-    deny: {
-      scene: 'elevatorDown',
-      alt: '엘리베이터 안. 주황 겉옷에 빨간 헤드폰을 목에 건 주인공이 어깨를 늘어뜨리고 폰을 내려다본다. 머리 위 층 표시는 쉬지 않고 내려가고, 폰에는 하한가 -29.8%.',
-    },
+    deny: ELEVATOR,
+    // 진짜였어도 결말(당선·탈락)에서는 기대감이 걷힌다 (2026-11-16)
+    elected: ELEVATOR,
+    dropout: ELEVATOR,
   },
 };
 const BLOCK_SALE: EventArt = {
@@ -184,6 +188,8 @@ const YOUTUBER: EventArt = {
   alt: '밤, 방송 화면. 헤드셋을 쓴 노랑머리 유튜버가 치솟는 차트를 가리키며 입을 크게 벌렸다. 자막 "무조건 간다!!", LIVE, 시청자 수가 늘고 채팅이 쏟아진다.',
   stages: {
     dump: { scene: 'unsubscribe', alt: '같은 채널 화면. 영상은 지워졌고 "구독을 취소할까요?" 창에 주인공의 손가락이 닿아 있다. 구독자 수가 줄줄이 떨어지고 댓글은 "영상 올리기 전에 샀다며".' },
+    // 진짜였다 (2026-11-16): 큰 계약 체결식 그림을 빌려 쓴다
+    real: { scene: MA.scene, alt: MA.alt },
   },
 };
 // 새벽 SNS 막말: 새벽의 폰 → 지워진 글과 캡처
@@ -429,6 +435,14 @@ const DROPPED_MIC = {
 };
 COMEBACK.stages = { lip: DROPPED_MIC };
 
+// ── 세력 소식과 대박 연재 (2026-11-16, 있는 그림을 빌려 씀. 전용 그림은 디자인 부탁) ──
+// 이유 없는 급등: 시세판 → 던지는 날은 내려가는 엘리베이터
+const PUMP: EventArt = { ...BOARD, stages: { dump: ELEVATOR } };
+// 기적의 물질: 약병 → 과열은 국밥집 → 기술 수출은 체결식 악수 / 붕괴는 엘리베이터
+const SAGA_CURE: EventArt = { ...DRUG, stages: { frenzy: FRENZY, boom: { scene: MA.scene, alt: MA.alt }, bust: ELEVATOR } };
+// 공중에 뜬 돌: 깨끗한 방 → 과열은 국밥집 → 검증 통과는 시세판 / 붕괴는 엘리베이터
+const SAGA_STONE: EventArt = { ...CHIP, stages: { frenzy: FRENZY, boom: BOARD, bust: ELEVATOR } };
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -502,4 +516,6 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 손안의 화면: 모두가 그 앱을 쓰는 사건 (말 잘하는 AI는 전용 그림, 2026-11-16: 말풍선이 올라가는 밤의 도시)
   'ai-assistant': APP, 'game-launch': APP, 'sns-challenge': APP, 'netbank-users': APP,
   'ai-model': AI_MODEL,
+  // 세력 소식, 대박 연재 (2026-11-16)
+  'force-pump': PUMP, 'saga-cure': SAGA_CURE, 'saga-stone': SAGA_STONE,
 };

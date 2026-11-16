@@ -7,6 +7,7 @@
 //    chance가 1인 묶음은 맞으면 반드시 쓴다. 드문 일(상한가, 첫 매수)은 1, 자주 오는 날(금요일)은 낮게 둔다.
 // 3) 묶음 안에서는 최근 며칠 동안 쓴 문구를 빼고 하나를 고른다.
 // 손익 묶음(pnl-*)은 범위가 서로 이어져 있어 언제나 하나는 맞는다. 그래서 문구가 비는 날은 없다.
+// 우선순위(2026-11-16 사용자 결정): 하한가·상한가(95·94) → 큰 날 ±5%(92) → 첫 매수(90) → 매매 묶음(85·84, 가끔) → 연속 → 달력 → 양념 → 손익.
 //
 // 요약 화면의 한 줄 (on)
 // - on이 없는 묶음은 20시 결산에만 쓴다(지금까지의 묶음은 모두 이것).
@@ -60,6 +61,8 @@ export interface DailyLineRule {
     winStreak?: number;
     /** 그날 있었던 일. 적은 것이 모두 있어야 한다 */
     flags?: DailyFlag[];
+    /** 오늘 매수·매도를 했나. false면 매매하지 않은 날만, true면 매매한 날만 (요약 화면에서는 매매하지 않은 것으로 본다) */
+    traded?: boolean;
     /** 특별한 날 (conditions.ts의 SPECIAL_DAYS 이름표). 하나라도 맞으면 된다 */
     special?: string[];
     /** 날씨 (conditions.ts). 하나라도 맞으면 된다 */
@@ -72,10 +75,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   // ── 드물고 큰 일: 맞으면 반드시 ──
   {
     id: 'lower-held',
-    note: '가진 종목이 하한가',
+    note: '가진 종목이 하한가 (크게 번 날은 빼고)',
     priority: 95,
     chance: 1,
-    when: { flags: ['lowerHeld'] },
+    when: { flags: ['lowerHeld'], pnlMax: 5 },
     lines: [
       '팔고 싶어도 못 판다. 이게 물린 거구나.',
       '하한가다. 팔 수도 없어 구경만 했다.',
@@ -92,10 +95,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
   {
     id: 'upper-held',
-    note: '가진 종목이 상한가',
+    note: '가진 종목이 상한가 (크게 잃은 날은 빼고)',
     priority: 94,
     chance: 1,
-    when: { flags: ['upperHeld'] },
+    when: { flags: ['upperHeld'], pnlMin: -5 },
     lines: [
       '상한가다. 더 살 걸 그랬다는 생각뿐이다.',
       '상한가는 처음이다. 캡처를 다섯 장 찍었다.',
@@ -150,10 +153,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
   {
     id: 'sold-then-rose',
-    note: '팔자마자 올랐다',
+    note: '팔자마자 올랐다 (그날 번 게 거의 없을 때만, 가끔)',
     priority: 85,
-    chance: 1,
-    when: { flags: ['soldThenRose'] },
+    chance: 0.35,
+    when: { flags: ['soldThenRose'], pnlMax: 1 },
     lines: [
       '내가 팔면 오른다. 과학이다.',
       '팔자마자 올랐다. 누가 내 계좌를 보고 있다.',
@@ -170,10 +173,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
   {
     id: 'bought-then-fell',
-    note: '사자마자 내렸다',
+    note: '사자마자 내렸다 (잃은 날만, 가끔)',
     priority: 84,
-    chance: 1,
-    when: { flags: ['boughtThenFell'] },
+    chance: 0.35,
+    when: { flags: ['boughtThenFell'], pnlMax: 0 },
     lines: [
       '내가 사면 내린다. 이것도 과학이다.',
       '사자마자 내렸다. 꼭대기에 깃발을 꽂았다.',
@@ -348,10 +351,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   // ── 크게 움직인 날 ──
   {
     id: 'pnl-big-down',
-    note: '크게 잃었다 (-8% 아래)',
-    priority: 60,
+    note: '크게 잃었다 (-5% 아래). 첫 매수·매매·연속·달력보다 먼저',
+    priority: 92,
     chance: 1,
-    when: { pnlMax: -8 },
+    when: { pnlMax: -5 },
     lines: [
       '숫자가 잘못된 줄 알았다. 맞는 숫자였다.',
       '한 달 치 월세가 하루에 나갔다.',
@@ -368,10 +371,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
   {
     id: 'pnl-big-up',
-    note: '크게 벌었다 (+8% 이상)',
-    priority: 60,
+    note: '크게 벌었다 (+5% 이상). 첫 매수·매매·연속·달력보다 먼저',
+    priority: 92,
     chance: 1,
-    when: { pnlMin: 8 },
+    when: { pnlMin: 5 },
     lines: [
       '계좌를 세 번 새로 고쳤다. 진짜였다.',
       '일당보다 많이 벌었다. 출근은 왜 했지.',
@@ -446,10 +449,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
   {
     id: 'no-holdings',
-    note: '가진 주식이 없다',
+    note: '가진 주식이 없다 (오늘 매매하지 않았을 때)',
     priority: 45,
     chance: 1,
-    when: { flags: ['noHoldings'] },
+    when: { flags: ['noHoldings'], traded: false },
     lines: [
       '주식이 없으니 잃을 것도, 벌 것도 없다.',
       '현금이 최고다. 재미는 없다.',
@@ -524,10 +527,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   // ── 손익 묶음: 범위가 이어져 있어 언제나 하나는 맞는다 ──
   {
     id: 'pnl-down',
-    note: '꽤 잃었다 (-8% ~ -3%)',
+    note: '꽤 잃었다 (-5% ~ -3%)',
     priority: 20,
     chance: 1,
-    when: { pnlMin: -8, pnlMax: -3 },
+    when: { pnlMin: -5, pnlMax: -3 },
     lines: [
       '월급이 들어왔다가 그대로 나갔다.',
       '앱을 지웠다가 다시 깔았다.',
@@ -602,10 +605,10 @@ export const DAILY_LINES: DailyLineRule[] = [
   },
   {
     id: 'pnl-up',
-    note: '꽤 벌었다 (+3% ~ +8%)',
+    note: '꽤 벌었다 (+3% ~ +5%)',
     priority: 20,
     chance: 1,
-    when: { pnlMin: 3, pnlMax: 8 },
+    when: { pnlMin: 3, pnlMax: 5 },
     lines: [
       '오늘은 내가 투자의 신이다. 내일은 모른다.',
       '퇴근길 발걸음이 가볍다. 지갑은 그대로지만.',

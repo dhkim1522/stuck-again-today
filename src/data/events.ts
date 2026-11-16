@@ -20,6 +20,9 @@
 // - impact: 영향표의 몇 배가 실제 가치에 반영되나 (서서히). 음수면 반대로
 // - shock: 영향표의 몇 배만큼 분위기가 즉시 출렁이나 (과잉 반응. 며칠에 걸쳐 되돌아옴)
 // - next: 다음 단계 후보와 확률. 확률 합이 1보다 작으면 나머지는 여기서 끝
+//   since: 'YYYY-MM-DD'를 붙인 후보는 그날부터만 열린다. 그 전에는 그 후보의 확률을 나머지 후보가 나눠 가진다
+// - versions: 같은 단계의 다른 글 [{ title, body }]. 이야기마다 번호 하나를 정해 (title, body)와 versions 중에서 고른다.
+//   단계마다 글 수가 같으면 같은 번호끼리 이어진다(소문의 둘째 글 → 해명의 둘째 글). 수가 다르면 번호를 글 수로 나눈 나머지
 //
 // ── 등장일 (since) ──
 // 게임을 공개한 뒤에 더하는 이벤트에는 since: 'YYYY-MM-DD'(게임 날짜)를 붙인다. 그날부터 일어난다.
@@ -28,6 +31,7 @@
 // ── 쉬는 기간 (cooldown) ──
 // 개별 기업 이벤트가 같은 종목에 다시 일어나기까지 쉬는 거래일 수. 실적은 분기마다, 임상은 몇 달에 한 번.
 // group이 같은 이벤트끼리는 함께 쉰다 (예: 실적 발표와 어닝 쇼크).
+// solo: true면 같은 group(없으면 같은 이벤트)의 이야기가 어느 종목에서든 진행 중일 때 새로 시작하지 않는다.
 //
 // ── 대상 종목 (pick) ──
 // 개별 기업 이벤트가 고를 수 있는 종목. 적힌 조건을 모두 맞는 종목 중에서 고른다.
@@ -38,7 +42,11 @@
 // 사건 도감 칸에 보이는 짧은 이름(예: '췌장암 신약'). 비우면 첫 단계 제목이 보인다.
 //
 // ── 빈도 ──
-// 층별 빈도는 EVENT_RATES. weight는 같은 층 안에서 뽑힐 비율.
+// 층별 빈도는 EVENT_RATES. weight는 같은 층 안에서 뽑힐 비율. weight 0은 저절로 생기지 않는다(엔진이 직접 붙이는 소식).
+//
+// ── 세력 소식 (PUMP_EVENT) ──
+// 세력이 띄우는 첫날(그날 8% 넘게 올랐고 오를 소식이 없을 때) 엔진이 이 이벤트의 소식을 붙인다.
+// 단계 이름은 정해져 있다: pump(이유 없이 오른다), against(나쁜 소식이 난 날인데 오른다), dump(세력이 던지는 첫날).
 
 import type { CharacterId } from './characters.ts';
 import type { SectorId } from './sectors.ts';
@@ -55,7 +63,9 @@ export interface EventStage {
   unwind?: boolean;
   impact?: number;
   shock?: number;
-  next?: { to: string; p: number }[];
+  next?: { to: string; p: number; since?: string }[];
+  /** 같은 단계의 다른 글. 이야기마다 하나를 고른다 (맨 위 설명) */
+  versions?: { title: string; body: string }[];
 }
 
 export interface EventTemplate {
@@ -67,6 +77,8 @@ export interface EventTemplate {
   /** 다시 일어나기까지 쉬는 거래일 수. 개별 기업은 같은 종목 기준(기본 20), 업종은 30, 시장 전체는 60. group이 같으면 함께 쉰다 */
   cooldown?: number;
   group?: string;
+  /** 같은 group의 이야기가 진행 중이면 새로 시작하지 않는다 */
+  solo?: boolean;
   since?: string;
   /** 개별 기업 이벤트가 고를 수 있는 종목 (비우면 아무 종목) */
   pick?: { sectors?: SectorId[]; characters?: CharacterId[]; tags?: string[] };
@@ -84,6 +96,15 @@ export const EVENT_RATES: Record<EventLayer, { perDay: number; offDay: number }>
   macro: { perDay: 1 / 15, offDay: 1 }, // 2~4주에 한 번
   industry: { perDay: 0.3, offDay: 0.6 }, // 주 1~2회
   company: { perDay: 4, offDay: 0.15 }, // 하루 3~5건
+};
+
+/** 세력 소식 이벤트의 id와 붙이는 기준 (맨 위 설명) */
+export const PUMP_EVENT = {
+  id: 'force-pump',
+  /** 그날 고가가 기준가보다 이만큼 넘게 올라야 붙인다 */
+  minRise: 0.08,
+  /** 던지는 날 저가가 기준가보다 이만큼 넘게 내려야 붙인다 */
+  minDrop: 0.05,
 };
 
 export const EVENTS: EventTemplate[] = [
@@ -494,9 +515,33 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock}, 실적 잘 나왔다는 말이 돈다', body: '증권가 단톡방에 "이번 분기 깜짝 실적"이라는 글이 올라왔다.', hype: 0.6, next: [{ to: 'beat', p: 0.55 }, { to: 'miss', p: 0.45 }] },
-      beat: { tag: '공식 발표', title: '{stock}, 분기 영업이익 예상보다 30% 많아', body: '숫자는 좋았다. 그런데 이미 오른 주가는 "알던 얘기"라며 숨을 고른다.', after: [1, 5], unwind: true, impact: 1, shock: 0.3 },
-      miss: { tag: '공식 발표', title: '{stock}, 분기 실적 기대에 못 미쳐', body: '소문과 달랐다. 기대감에 샀던 사람들이 한꺼번에 판다.', after: [1, 5], unwind: true, impact: -0.8, shock: -1 },
+      rumor: {
+        tag: '소문', title: '{stock}, 실적 잘 나왔다는 말이 돈다', body: '증권가 단톡방에 "이번 분기 깜짝 실적"이라는 글이 올라왔다.', hype: 0.6, next: [{ to: 'beat', p: 0.55 }, { to: 'miss', p: 0.45 }],
+        versions: [
+          { title: '{stock} 공장 주차장, 주말에도 꽉 찼다', body: '주말 특근 사진이 돈다. 일이 많다는 건 팔 게 많다는 뜻이라고 다들 믿기로 했다.' },
+          { title: '{stock} 직원 "이번 성과급은 기대해도 된다"', body: '회사 익명 게시판에 한 줄이 올라왔다. 직원 성과급 이야기에 주주들이 먼저 들떴다.' },
+          { title: '{stock}, 실적 발표 앞두고 목표가 줄상향', body: '증권사 세 곳이 목표가를 올렸다. 보고서에 적힌 이유는 "기대감"이다.' },
+          { title: '{stock} 물건, 대리점 창고가 텅 비었다는 말', body: '물건이 날개 돋친 듯 나갔다는 글이 올라왔다. 출처는 "아는 형의 사촌"이다.' },
+        ],
+      },
+      beat: {
+        tag: '공식 발표', title: '{stock}, 분기 영업이익 예상보다 30% 많아', body: '숫자는 좋았다. 그런데 이미 오른 주가는 "알던 얘기"라며 숨을 고른다.', after: [1, 5], unwind: true, impact: 1, shock: 0.3,
+        versions: [
+          { title: '{stock}, 분기 최대 실적', body: '주말 특근은 진짜였다. 다만 주가는 소문 때 이미 올라서 오늘은 제자리걸음이다.' },
+          { title: '{stock}, 영업이익 두 배', body: '직원들은 정말 성과급을 받는다. 주주들은 "이미 반영됐다"는 보고서를 받았다.' },
+          { title: '{stock}, 시장 예상 웃돈 실적', body: '보고서가 맞았다. 그런데 좋은 숫자에 오히려 판다. 소문에 사서 뉴스에 판다는 말이 또 맞았다.' },
+          { title: '{stock}, 흑자 폭 커졌다', body: '물건은 정말 잘 팔렸다. 미리 산 사람들은 오늘 조용히 차익을 챙긴다.' },
+        ],
+      },
+      miss: {
+        tag: '공식 발표', title: '{stock}, 분기 실적 기대에 못 미쳐', body: '소문과 달랐다. 기대감에 샀던 사람들이 한꺼번에 판다.', after: [1, 5], unwind: true, impact: -0.8, shock: -1,
+        versions: [
+          { title: '{stock}, 깜짝 실적은 없었다', body: '주말 특근은 밀린 수리 때문이었다. 주차장 사진을 믿고 산 사람만 남았다.' },
+          { title: '{stock}, 영업이익 시장 예상의 절반', body: '성과급 이야기는 작년 이야기였다. "일회성 비용" 때문이라는데, 지난 분기에도 있던 일회성이다.' },
+          { title: '{stock}, 실적 발표 뒤 목표가 줄하향', body: '지난주에 목표가를 올린 그 증권사들이 오늘 다시 내렸다. 보고서 날짜만 바뀌었다.' },
+          { title: '{stock}, 매출은 늘었는데 이익은 줄었다', body: '많이 팔긴 팔았다. 남은 게 없을 뿐이다. 주주들은 장사의 기본을 다시 배운다.' },
+        ],
+      },
     },
   },
   {
@@ -511,7 +556,15 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock}, 어닝 쇼크… 영업이익 반 토막', body: '장 시작과 함께 파란불. 증권사들이 목표가를 줄줄이 내린다.', impact: 1, shock: 1 },
+      announce: {
+        tag: '공식 발표', title: '{stock}, 어닝 쇼크… 영업이익 반 토막', body: '장 시작과 함께 파란불. 증권사들이 목표가를 줄줄이 내린다.', impact: 1, shock: 1,
+        versions: [
+          { title: '{stock}, 분기 적자로 돌아서', body: '실적 자료에 "일시적"이라는 낱말이 일곱 번 나온다. 주가는 한 번에 빠졌다.' },
+          { title: '{stock}, 영업이익 80% 줄어', body: '사장님이 전화 회의에서 "내년은 다르다"고 했다. 작년 회의 녹음과 토씨 하나 다르지 않다.' },
+          { title: '{stock}, 창고에 재고 쌓여 이익 곤두박질', body: '창고는 꽉 찼다. 비어 가는 것은 주주들의 계좌뿐이다.' },
+          { title: '{stock}, 실적 충격에 개장 직후 급락', body: '출근길 지하철에서 앱을 연 사람들의 표정이 한꺼번에 굳었다.' },
+        ],
+      },
     },
   },
   {
@@ -526,9 +579,27 @@ export const EVENTS: EventTemplate[] = [
     days: 5,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock}, 경영진 횡령 혐의', body: '회삿돈 수백억 원이 사라졌다. 개미들의 비명이 들린다.', impact: 1, shock: 1, next: [{ to: 'more', p: 0.4 }, { to: 'clear', p: 0.3 }] },
-      more: { tag: '후속 보도', title: '{stock}, 추가 횡령 정황', body: '파면 팔수록 나온다. 회장님 집 주차장에서 차가 세 대 더 나왔다.', after: [2, 6], impact: 0.5, shock: 0.6 },
-      clear: { tag: '해명', title: '{stock}, "일부 오해" 해명', body: '회사가 해명 자료를 냈다. 믿는 사람은 반쯤.', after: [2, 6], impact: -0.3, shock: -0.3 },
+      announce: {
+        tag: '공식 발표', title: '{stock}, 경영진 횡령 혐의', body: '회삿돈 수백억 원이 사라졌다. 개미들의 비명이 들린다.', impact: 1, shock: 1, next: [{ to: 'more', p: 0.4 }, { to: 'clear', p: 0.3 }],
+        versions: [
+          { title: '{stock} 재무 임원, 회삿돈 들고 잠적', body: '통장에서 수백억 원이 하룻밤 새 빠져나갔다. 마지막으로 찍힌 곳은 공항 면세점이다.' },
+          { title: '{stock} 회장 일가, 회삿돈 유용 혐의', body: '법인 카드로 별장을 지었다는 의혹이다. 별장 문패에도 회사 이름이 적혀 있었다.' },
+        ],
+      },
+      more: {
+        tag: '후속 보도', title: '{stock}, 추가 횡령 정황', body: '파면 팔수록 나온다. 회장님 집 주차장에서 차가 세 대 더 나왔다.', after: [2, 6], impact: 0.5, shock: 0.6,
+        versions: [
+          { title: '{stock}, 사라진 돈 다시 세 보니 두 배', body: '면세점 영수증만 상자 세 개다. 집 주차장에서는 덮개 씌운 차가 나왔다.' },
+          { title: '{stock}, 별장 말고 차도 나왔다', body: '법인 카드 내역이 끝이 없다. 주차장 덮개를 들출 때마다 주가가 내려간다.' },
+        ],
+      },
+      clear: {
+        tag: '해명', title: '{stock}, "일부 오해" 해명', body: '회사가 해명 자료를 냈다. 믿는 사람은 반쯤.', after: [2, 6], impact: -0.3, shock: -0.3,
+        versions: [
+          { title: '{stock}, "돈은 해외 계좌에 그대로 있다"', body: '회사가 돈은 찾았다고 한다. 사람은 아직 못 찾았다.' },
+          { title: '{stock}, "별장은 직원 연수원이었다"', body: '직원들은 그런 연수원이 있는지 오늘 처음 들었다. 믿는 사람은 반쯤.' },
+        ],
+      },
     },
   },
   {
@@ -543,7 +614,14 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock}, 자사주 3천억 원어치 사서 없앤다', body: '회사가 자기 주식을 사들인다. 주주들은 박수, 직원들은 "우리 성과급은?"', impact: 1, shock: 0.5 },
+      announce: {
+        tag: '공식 발표', title: '{stock}, 자사주 3천억 원어치 사서 없앤다', body: '회사가 자기 주식을 사들인다. 주주들은 박수, 직원들은 "우리 성과급은?"', impact: 1, shock: 0.5,
+        versions: [
+          { title: '{stock}, 사들인 자기 주식 태운다', body: '주식 수가 줄면 한 주의 몫이 커진다. 주주들은 계산기를 꺼냈고 직원들은 한숨을 꺼냈다.' },
+          { title: '{stock}, 처음으로 "주주 환원" 발표', body: '남는 돈으로 자기 주식을 사서 없앤다고 한다. 배당 기다리던 은퇴 큰손들이 고개를 끄덕인다.' },
+          { title: '{stock}, 남는 현금으로 자기 주식 산다', body: '회사가 자기 주식이 싸다고 본다는 뜻이다. 회사 말을 마지막으로 믿어 본 게 언제였더라.' },
+        ],
+      },
     },
   },
   {
@@ -561,8 +639,19 @@ export const EVENTS: EventTemplate[] = [
       announce: {
         tag: '공식 발표', title: '{stock}, 주식 30% 새로 찍는 유상증자', body: '돈이 모자라 새 주식을 찍는다고 한다. 내 주식의 몫이 그만큼 얇아진다.',
         impact: 1, shock: 1.2, next: [{ to: 'cancel', p: 0.15 }],
+        versions: [
+          { title: '{stock}, 유상증자로 2천억 원 마련', body: '어디에 쓸지는 "미래 성장 동력"이라고만 적혀 있다. 내 주식의 미래는 얇아졌다.' },
+          { title: '{stock}, 주가 오르자마자 유상증자', body: '오를 때를 기다렸다는 듯이 새 주식을 찍는다. 기다린 건 회사뿐이었다.' },
+          { title: '{stock}, 주주에게 "새 주식 사 달라"', body: '안 사면 내 몫이 줄고, 사면 내 돈이 준다. 주주들은 둘 중 덜 아픈 쪽을 고르는 중이다.' },
+        ],
       },
-      cancel: { tag: '해명', title: '{stock}, 주주 반발에 유상증자 철회', body: '성난 주주들이 이겼다. 대신 회사 통장은 여전히 비어 있다.', after: [2, 6], impact: -0.5, shock: -0.6 },
+      cancel: {
+        tag: '해명', title: '{stock}, 주주 반발에 유상증자 철회', body: '성난 주주들이 이겼다. 대신 회사 통장은 여전히 비어 있다.', after: [2, 6], impact: -0.5, shock: -0.6,
+        versions: [
+          { title: '{stock}, 유상증자 없던 일로', body: '회사로 항의 전화 수천 통이 걸려 왔다. 회사는 "시장 상황"을 이유로 접었다.' },
+          { title: '{stock}, 증자 계획 접었다', body: '토론방이 이겼다. 회사 통장이 비어 있다는 것만 빼면 완벽한 승리다.' },
+        ],
+      },
     },
   },
   {
@@ -577,7 +666,13 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock}, 배당 두 배로', body: '"우리 회사는 주주를 사랑합니다." 은퇴한 큰손들이 조용히 담는다.', impact: 1, shock: 0.4 },
+      announce: {
+        tag: '공식 발표', title: '{stock}, 배당 두 배로', body: '"우리 회사는 주주를 사랑합니다." 은퇴한 큰손들이 조용히 담는다.', impact: 1, shock: 0.4,
+        versions: [
+          { title: '{stock}, 배당금 역대 최대', body: '한 주에 3천 원이다. 은퇴한 큰손들의 문자에 웃음 표시가 늘었다.' },
+          { title: '{stock}, "번 돈 절반은 주주에게"', body: '배당을 크게 늘린다. 연말까지 들고만 있으면 된다는데, 들고만 있는 게 제일 어렵다.' },
+        ],
+      },
     },
   },
   {
@@ -593,7 +688,13 @@ export const EVENTS: EventTemplate[] = [
     start: 'announce',
     stages: {
       // 회사 가치는 그대로라 impact 없이 분위기만
-      announce: { tag: '공식 발표', title: '{stock}, 주식 10분의 1로 쪼갠다', body: '회사 가치는 그대로인데 왠지 싸 보인다. 개미들이 몰려온다.', shock: 1.2 },
+      announce: {
+        tag: '공식 발표', title: '{stock}, 주식 10분의 1로 쪼갠다', body: '회사 가치는 그대로인데 왠지 싸 보인다. 개미들이 몰려온다.', shock: 1.2,
+        versions: [
+          { title: '{stock}, 1주를 5주로', body: '만 원짜리 한 장을 천 원짜리 열 장으로 바꾼 기분이다. 지갑이 두꺼워지니 마음도 넉넉해진다.' },
+          { title: '{stock}, 액면 분할 결정', body: '한 주 값이 커피 한 잔 값이 됐다. "싸 보이면 산다"는 사람이 생각보다 많다.' },
+        ],
+      },
     },
   },
   {
@@ -608,7 +709,14 @@ export const EVENTS: EventTemplate[] = [
     days: 2,
     start: 'announce',
     stages: {
-      announce: { tag: '공식 발표', title: '{stock} 대주주, 장 끝나고 지분 대량 매각', body: '"회사 미래를 믿는다"던 사람이 먼저 팔았다.', impact: 0.5, shock: 1 },
+      announce: {
+        tag: '공식 발표', title: '{stock} 대주주, 장 끝나고 지분 대량 매각', body: '"회사 미래를 믿는다"던 사람이 먼저 팔았다.', impact: 0.5, shock: 1,
+        versions: [
+          { title: '{stock} 대표 가족, 밤사이 주식 대량 처분', body: '공시는 밤 9시에 올라왔다. 아침에야 본 주주들만 모르는 일이었다.' },
+          { title: '{stock} 2대 주주, 시세보다 싸게 지분 넘겨', body: '8% 깎아서 팔았다. 산 쪽도 판 쪽도 웃는데 개미만 운다.' },
+          { title: '{stock} 회장, "세금 내려고" 주식 판다', body: '파는 이유까지 친절하게 알려 줬다. 그래도 파는 건 파는 거다.' },
+        ],
+      },
     },
   },
   {
@@ -626,13 +734,30 @@ export const EVENTS: EventTemplate[] = [
       late: {
         tag: '소문', title: '{stock}, 감사 보고서 제출 늦어져', body: '마감일이 지났는데 소식이 없다. 종목 토론방이 불안하다.',
         shock: 0.4, next: [{ to: 'reject', p: 0.4 }, { to: 'fine', p: 0.6 }],
+        versions: [
+          { title: '{stock} 감사인, "자료를 못 받았다"', body: '회계사들이 손을 들었다. 회사는 "서류가 너무 많아서"라고 했다.' },
+          { title: '{stock}, 감사 보고서 마감 연장 신청', body: '"조금만 더"라는 공시가 올라왔다. 주주들은 조금도 더 못 기다리겠다.' },
+        ],
       },
       reject: {
         tag: '공식 발표', title: '{stock}, 감사의견 거절… 상장폐지 위기', body: '장부를 믿을 수 없다는 판정이 나왔다. 토론방에는 "탈출은 지능순"이라는 글만 올라온다.',
         after: [1, 3], impact: 1, shock: 1.2, next: [{ to: 'revive', p: 0.5 }],
+        versions: [
+          { title: '{stock}, "판단할 수 없음"… 거래 정지', body: '서류는 끝내 오지 않았다. 토론방 공지가 "버티자"에서 "기도하자"로 바뀌었다.' },
+          { title: '{stock}, 감사의견 거절에 관리 종목', body: '종목 이름 옆에 낯선 빨간 딱지가 붙었다. 매도 버튼만 바빠졌다.' },
+        ],
       },
-      revive: { tag: '후속 보도', title: '{stock}, 이의 신청 받아들여져 기사회생', body: '상장폐지는 피했다. 살아남은 주주들이 서로를 위로한다.', after: [5, 15], impact: -0.6, shock: -0.8 },
-      fine: { tag: '해명', title: '{stock}, "단순 지연" 감사 보고서 제출', body: '늦었을 뿐이라고 한다. 그동안 던진 사람만 억울하다.', after: [1, 3], shock: -0.4 },
+      revive: {
+        tag: '후속 보도', title: '{stock}, 이의 신청 받아들여져 기사회생', body: '상장폐지는 피했다. 살아남은 주주들이 서로를 위로한다.', after: [5, 15], impact: -0.6, shock: -0.8,
+        versions: [{ title: '{stock}, 개선 기간 1년 받아 살아남아', body: '거래가 다시 열렸다. 주주 단톡방 이름이 "생존자 모임"으로 바뀌었다.' }],
+      },
+      fine: {
+        tag: '해명', title: '{stock}, "단순 지연" 감사 보고서 제출', body: '늦었을 뿐이라고 한다. 그동안 던진 사람만 억울하다.', after: [1, 3], shock: -0.4,
+        versions: [
+          { title: '{stock}, 밀린 서류 내고 "적정" 의견', body: '서류가 많긴 많았다고 한다. 그사이 던진 사람만 억울하다.' },
+          { title: '{stock}, 늦은 감사 보고서 "문제없음"', body: '늦은 이유는 담당자의 휴가였다. 휴가 동안 주가는 혼자 일을 많이 했다.' },
+        ],
+      },
     },
   },
   {
@@ -647,9 +772,30 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock}, 유명 큰손이 샀다는 소문', body: '"그분이 담았다더라"는 한마디에 거래량이 열 배로 뛰었다.', hype: 0.8, shock: 0.3, next: [{ to: 'filed', p: 0.4 }, { to: 'nope', p: 0.6 }] },
-      filed: { tag: '공식 발표', title: '{stock}, 큰손 지분 5% 공시', body: '진짜였다. 주인공은 "슈퍼개미" {person} 씨. 그가 언제 팔지는 아무도 모른다.', after: [1, 4], unwind: true, impact: 1, shock: 0.3 },
-      nope: { tag: '해명', title: '{stock}, "그런 투자자 모른다"', body: '회사도 처음 듣는 이야기라고 한다. 소문만 믿고 산 {person} 씨가 제일 먼저 물렸다.', after: [1, 4], unwind: true, shock: -0.5 },
+      rumor: {
+        tag: '소문', title: '{stock}, 유명 큰손이 샀다는 소문', body: '"그분이 담았다더라"는 한마디에 거래량이 열 배로 뛰었다.', hype: 0.8, shock: 0.3, next: [{ to: 'filed', p: 0.4 }, { to: 'nope', p: 0.6 }],
+        versions: [
+          { title: '{stock}, "그 큰손 계좌에 찍혔다"는 말', body: '증권사 지점 직원의 사촌의 친구가 봤다고 한다. 출처가 길수록 거래량이 많아진다.' },
+          { title: '{stock}, 슈퍼개미 매수설에 거래량 폭증', body: '"그분은 틀린 적이 없다"는 글이 돈다. 그분이 누군지는 아무도 모른다.' },
+          { title: '{stock}, 유명 투자자 강연 화면에 로고?', body: '강연 화면 구석에 이 회사 로고가 비쳤다는 캡처가 돈다. 확대할수록 흐려진다.' },
+        ],
+      },
+      filed: {
+        tag: '공식 발표', title: '{stock}, 큰손 지분 5% 공시', body: '진짜였다. 주인공은 "슈퍼개미" {person} 씨. 그가 언제 팔지는 아무도 모른다.', after: [1, 4], unwind: true, impact: 1, shock: 0.3,
+        versions: [
+          { title: '{stock}, 슈퍼개미 {person} 씨 지분 공시', body: '사촌의 친구가 맞았다. 이제 {person} 씨가 언제 파느냐가 이 종목의 가장 큰 뉴스다.' },
+          { title: '{stock}, "그분" 정체는 {person} 씨', body: '5%를 넘게 사서 공시가 나왔다. 따라 산 사람들은 그분의 다음 공시를 기다린다. 파는 공시일까 봐.' },
+          { title: '{stock}, 큰손 {person} 씨 5% 보유', body: '캡처는 흐렸지만 공시는 또렷했다. 따라 사려던 사람들은 이미 오른 값에 고민 중이다.' },
+        ],
+      },
+      nope: {
+        tag: '해명', title: '{stock}, "그런 투자자 모른다"', body: '회사도 처음 듣는 이야기라고 한다. 소문만 믿고 산 {person} 씨가 제일 먼저 물렸다.', after: [1, 4], unwind: true, shock: -0.5,
+        versions: [
+          { title: '{stock}, 큰손 매수설 "사실무근"', body: '지점 직원은 그런 말을 한 적이 없다고 한다. 사촌의 친구는 연락이 안 된다.' },
+          { title: '{stock}, 그 큰손 "처음 듣는 종목"', body: '본인이 직접 아니라고 했다. 소문을 퍼뜨린 계정은 오늘 아침 사라졌다.' },
+          { title: '{stock}, 로고는 "다른 회사 것"', body: '확대해 보니 비슷하게 생긴 치킨집 로고였다. 소문만 믿고 산 {person} 씨가 제일 먼저 물렸다.' },
+        ],
+      },
     },
   },
   {
@@ -664,9 +810,27 @@ export const EVENTS: EventTemplate[] = [
     days: 4,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '{stock}, 대기업에 팔린다는 소문', body: '대기업 회계사들이 사옥에 한 달째 드나든다고 한다. 비싸게 사 줄 거라는 기대가 붙는다.', hype: 0.8, shock: 0.3, next: [{ to: 'deal', p: 0.3 }, { to: 'deny', p: 0.7 }] },
-      deal: { tag: '공식 발표', title: '{stock}, 대기업에 인수 확정… 웃돈 40%', body: '웃돈을 얹어 사 가기로 했다. 끝까지 버틴 주주들의 승리.', after: [2, 8], unwind: true, impact: 1, shock: 0.5 },
-      deny: { tag: '해명', title: '{stock}, "매각 검토한 적 없다"', body: '회사가 공시로 못을 박았다. 한 달째 드나들던 회계사들은 세무 조사 때문이었다.', after: [1, 5], unwind: true, shock: -0.4 },
+      rumor: {
+        tag: '소문', title: '{stock}, 대기업에 팔린다는 소문', body: '대기업 회계사들이 사옥에 한 달째 드나든다고 한다. 비싸게 사 줄 거라는 기대가 붙는다.', hype: 0.8, shock: 0.3, next: [{ to: 'deal', p: 0.3 }, { to: 'deny', p: 0.7 }],
+        versions: [
+          { title: '{stock}, 사옥 1층 카페에 대기업 전략실 사람', body: '아메리카노 한 잔 마시는 모습이 찍혔다. 그 한 잔에 거래량이 스무 배.' },
+          { title: '{stock}, 외국계 펀드가 눈독 들인다는 말', body: '외국 사람들이 공장 견학을 왔다고 한다. 견학 기념품이 뭐였는지까지 소문이 돈다.' },
+        ],
+      },
+      deal: {
+        tag: '공식 발표', title: '{stock}, 대기업에 인수 확정… 웃돈 40%', body: '웃돈을 얹어 사 가기로 했다. 끝까지 버틴 주주들의 승리.', after: [2, 8], unwind: true, impact: 1, shock: 0.5,
+        versions: [
+          { title: '{stock}, 경쟁사가 웃돈 35% 얹어 사 간다', body: '그 아메리카노는 진짜였다. 어제 판 사람은 조용히 알림을 껐다.' },
+          { title: '{stock}, 외국계 펀드에 팔린다', body: '견학 기념품은 계약서였다. 끝까지 버틴 주주들이 웃고, 중간에 판 사람은 사진을 안 본다.' },
+        ],
+      },
+      deny: {
+        tag: '해명', title: '{stock}, "매각 검토한 적 없다"', body: '회사가 공시로 못을 박았다. 한 달째 드나들던 회계사들은 세무 조사 때문이었다.', after: [1, 5], unwind: true, shock: -0.4,
+        versions: [
+          { title: '{stock}, 인수설 "전혀 사실 아니다"', body: '1층 카페의 그 사람은 회의실을 빌리러 온 세무 공무원이었다.' },
+          { title: '{stock}, 매각 협상 결렬', body: '값이 맞지 않았다고 한다. 미리 오른 주가가 협상 테이블보다 먼저 일어섰다.' },
+        ],
+      },
     },
   },
   {
@@ -681,9 +845,43 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      // 회사와 상관없는 이야기라 실제 가치는 그대로. 기대감만 왔다 간다
-      rumor: { tag: '소문', title: '{stock} 대표, 유력 대선 후보와 동창?', body: '회사와 아무 관계 없는 이야기에 거래량이 50배 터졌다.', hype: 1, next: [{ to: 'deny', p: 1 }] },
-      deny: { tag: '해명', title: '{stock}, "대표는 그분과 일면식도 없다"', body: '같은 학교도 아니었다. 올라간 계단을 엘리베이터로 내려온다.', after: [1, 4], unwind: true, shock: -0.6 },
+      // 회사와 상관없는 이야기라 실제 가치는 그대로. 기대감만 왔다 간다. 진짜여도(real) 결말에서 기대감이 걷힌다
+      rumor: {
+        tag: '소문', title: '{stock} 대표, 유력 대선 후보와 동창?', body: '회사와 아무 관계 없는 이야기에 거래량이 50배 터졌다.', hype: 1,
+        next: [{ to: 'real', p: 0.15, since: '2026-11-23' }, { to: 'deny', p: 0.85 }],
+        versions: [
+          { title: '{stock} 회장, 유력 후보와 같은 고향?', body: '후보 연설에 회장님 고향 마을 이름이 나왔다. 그 마을에 사는 사람만 3천 명이다.' },
+          { title: '{stock}, 후보 공약 수혜주로 묶였다', body: '공약집 47쪽에 업종 이름이 한 번 나온다. 그것으로 충분했다.' },
+          { title: '{stock} 사외이사, 후보 캠프 출신?', body: '사외이사의 대학 동아리 선배가 캠프에 있다고 한다. 한 다리 건너면 다 테마주다.' },
+        ],
+      },
+      deny: {
+        tag: '해명', title: '{stock}, "대표는 그분과 일면식도 없다"', body: '같은 학교도 아니었다. 올라간 계단을 엘리베이터로 내려온다.', after: [1, 4], unwind: true, shock: -0.6,
+        versions: [
+          { title: '{stock}, "회장님은 옆 마을 출신"', body: '같은 고향이 아니라 옆 마을이었다. 3km 차이에 주가가 30% 빠졌다.' },
+          { title: '후보 측 "그 업종 지원은 검토 안 해"', body: '공약집 47쪽은 다음 판에서 빠졌다. 올라간 계단을 엘리베이터로 내려온다.' },
+          { title: '{stock}, "사외이사는 캠프와 무관"', body: '동아리 선배는 다른 캠프였다. 한 다리 건너면 테마주지만 두 다리 건너면 그냥 남이다.' },
+        ],
+      },
+      real: {
+        tag: '후속 보도', title: '{stock} 대표, 그 후보와 진짜 동창이었다', body: '졸업 앨범 속 둘이 같은 반 같은 줄에 서 있다. 회사 실적과는 여전히 아무 관계가 없다.',
+        after: [1, 4], hype: 1.6, shock: 0.5, next: [{ to: 'elected', p: 0.5 }, { to: 'dropout', p: 0.5 }],
+        versions: [
+          { title: '{stock} 회장, 후보와 진짜 한동네', body: '둘이 같은 개울에서 가재 잡던 사진이 돈다. 가재는 회사 사업과 상관없다.' },
+          { title: '후보, 유세에서 {stock} 업종 직접 언급', body: '"꼭 키우겠다"는 한마디가 나왔다. 그 업종에서 제일 작은 회사가 제일 크게 뛰었다.' },
+          { title: '{stock} 사외이사, 캠프 정책 자문 합류', body: '명함에 "자문"이 찍혔다. 무슨 자문인지는 아무도 모르지만 거래량은 다 안다.' },
+        ],
+      },
+      elected: {
+        tag: '종결', title: '{stock} 테마 후보 당선… 다음 날 하한가', body: '축하 화환은 회사로, 매도 주문은 개장 전에 도착했다. 재료 소멸이라고 한다.',
+        after: [5, 12], unwind: true, shock: -0.8,
+        versions: [{ title: '당선 축하 현수막 아래 {stock} 파랗게', body: '기다리던 일이 일어나자 다들 팔았다. 소문에 사서 뉴스에 판다는 말이 교과서처럼 맞았다.' }],
+      },
+      dropout: {
+        tag: '종결', title: '{stock} 테마 후보, 경선에서 탈락', body: '토론방 대문의 후보 사진이 내려갔다. 주가도 조용히 원래 자리로 돌아갔다.',
+        after: [5, 12], unwind: true, shock: -0.5,
+        versions: [{ title: '{stock} 테마 후보, 지지율 3위로', body: '여론 조사 한 장에 테마가 끝났다. 회사는 원래 하던 일을 계속한다.' }],
+      },
     },
   },
   {
@@ -698,8 +896,28 @@ export const EVENTS: EventTemplate[] = [
     days: 3,
     start: 'rumor',
     stages: {
-      rumor: { tag: '소문', title: '주식 유튜버 "{person}TV", "{stock} 무조건 간다"', body: '구독자 백만 유튜버의 영상이 올라오고 5분 만에 매수 주문이 쏟아졌다.', hype: 0.9, shock: 0.5, next: [{ to: 'dump', p: 1 }] },
-      dump: { tag: '후속 보도', title: '{stock} 추천한 "{person}TV", 미리 사 두고 팔았다', body: '영상 올리기 전에 사서, 오르자마자 팔았다고 한다. 구독 취소 버튼이 바쁘다.', after: [1, 3], unwind: true, shock: -0.8 },
+      rumor: {
+        tag: '소문', title: '주식 유튜버 "{person}TV", "{stock} 무조건 간다"', body: '구독자 백만 유튜버의 영상이 올라오고 5분 만에 매수 주문이 쏟아졌다.', hype: 0.9, shock: 0.5,
+        next: [{ to: 'real', p: 0.15, since: '2026-11-23' }, { to: 'dump', p: 0.85 }],
+        versions: [
+          { title: '"{person}TV" 라이브, "{stock} 안 사면 평생 후회"', body: '새벽 2시 라이브에 3만 명이 들어왔다. 채팅창이 종목 이름으로 도배됐다.' },
+          { title: '"{person}TV" 썸네일에 {stock}, "10배 간다"', body: '빨간 화살표 세 개짜리 썸네일이 올라왔다. 조회수가 오르는 속도로 주가도 올랐다.' },
+          { title: '"{person}TV", "{stock}에 전 재산 걸었다"', body: '계좌 인증 화면까지 띄웠다. 구독자들이 의리로 따라 샀다.' },
+        ],
+      },
+      dump: {
+        tag: '후속 보도', title: '{stock} 추천한 "{person}TV", 미리 사 두고 팔았다', body: '영상 올리기 전에 사서, 오르자마자 팔았다고 한다. 구독 취소 버튼이 바쁘다.', after: [1, 3], unwind: true, shock: -0.8,
+        versions: [
+          { title: '"{person}TV", 라이브 끝나자 {stock} 다 팔았다', body: '라이브 중에 팔고 있었다는 계좌 내역이 돌았다. "평생 후회"는 시청자 몫이었다.' },
+          { title: '"{person}TV", {stock} 영상 슬쩍 지웠다', body: '"10배 간다" 영상이 사라졌다. 남은 것은 캡처와 반 토막 난 계좌다.' },
+          { title: '"전 재산" 걸었다던 "{person}TV", 다음 날 팔았다', body: '인증 화면은 모의 투자 계좌였다고 한다. 의리로 산 사람들은 의리로 버틴다.' },
+        ],
+      },
+      real: {
+        tag: '공식 발표', title: '"{person}TV"가 찍은 {stock}, 진짜 큰 계약 따냈다', body: '영상 속 근거는 엉망이었는데 결과는 맞았다. 댓글 창이 성지 순례 인증으로 가득하다.',
+        after: [2, 6], unwind: true, impact: 1.2, shock: 0.5,
+        versions: [{ title: '{stock} 대형 공급 계약… "{person}TV" 성지 됐다', body: '유튜버 본인도 왜 맞혔는지 모른다. 다음 영상 제목은 벌써 "제가 뭐랬습니까"다.' }],
+      },
     },
   },
   {
@@ -717,8 +935,18 @@ export const EVENTS: EventTemplate[] = [
       announce: {
         tag: '공식 발표', title: '{stock} 공장에 불, 생산 멈춰', body: '다친 사람은 없다고 한다. 언제 다시 돌릴지는 아직 모른다.',
         impact: 1, shock: 1, next: [{ to: 'resume', p: 0.6 }],
+        versions: [
+          { title: '{stock} 물류 창고에 불, 출하 멈춰', body: '밤사이 창고 지붕이 내려앉았다. 다친 사람은 없고, 물건이 갈 곳이 없다.' },
+          { title: '{stock} 공장 보일러실 화재, 라인 정지', body: '소방차 열두 대가 왔다. 불은 금방 잡혔는데 라인은 한동안 못 돈다.' },
+        ],
       },
-      resume: { tag: '후속 보도', title: '{stock}, 공장 일주일 만에 재가동', body: '생각보다 빨리 돌아왔다. 걱정했던 만큼은 아니었다.', after: [3, 8], impact: -0.6, shock: -0.5 },
+      resume: {
+        tag: '후속 보도', title: '{stock}, 공장 일주일 만에 재가동', body: '생각보다 빨리 돌아왔다. 걱정했던 만큼은 아니었다.', after: [3, 8], impact: -0.6, shock: -0.5,
+        versions: [
+          { title: '{stock}, 임시 창고 빌려 출하 재개', body: '옆 동네 창고를 빌렸다. 트럭 기사님들이 길을 한 번씩 잃었을 뿐이다.' },
+          { title: '{stock}, 보일러 새로 달고 라인 다시 돌린다', body: '새 보일러가 예전 것보다 좋다고 한다. 주가는 원래 자리로 돌아왔다.' },
+        ],
+      },
     },
   },
   {
@@ -736,8 +964,18 @@ export const EVENTS: EventTemplate[] = [
       announce: {
         tag: '공식 발표', title: '{stock} 회장님, 새벽 SNS에 폭탄 발언', body: '"요즘 직원들은 너무 편하다"는 글이 캡처돼 퍼졌다. 불매 이야기까지 나온다.',
         impact: 0.5, shock: 1.2, next: [{ to: 'sorry', p: 0.6 }],
+        versions: [
+          { title: '{stock} 회장님, 새벽 SNS에 "주주는 손님일 뿐"', body: '새벽 3시의 철학이 캡처돼 아침 출근길에 퍼졌다.' },
+          { title: '{stock} 회장님, 새벽 SNS로 경쟁사 저격', body: '"우리 제품이 백 배 낫다"는 글에 경쟁사 사장님이 웃는 얼굴로 답했다. 주가는 웃지 못했다.' },
+        ],
       },
-      sorry: { tag: '해명', title: '{stock} 회장님, "새벽 감성이었다" 사과', body: '글은 지워졌지만 캡처는 영원하다.', after: [1, 3], shock: -0.6 },
+      sorry: {
+        tag: '해명', title: '{stock} 회장님, "새벽 감성이었다" 사과', body: '글은 지워졌지만 캡처는 영원하다.', after: [1, 3], shock: -0.6,
+        versions: [
+          { title: '{stock} 회장님, "주주님 사랑합니다" 새 글', body: '하트가 열 개 붙었다. 캡처는 하나도 안 지워졌다.' },
+          { title: '{stock} 회장님, "계정을 해킹당했다"', body: '해커의 말투가 회장님과 똑같았다는 댓글이 맨 위에 올랐다.' },
+        ],
+      },
     },
   },
   {
@@ -755,9 +993,175 @@ export const EVENTS: EventTemplate[] = [
       sued: {
         tag: '공식 발표', title: '{stock}, 해외 경쟁사에 특허 소송 당해', body: '"우리 기술을 베꼈다"는 소장이 날아왔다. 결과는 몇 주 뒤.',
         impact: 0.5, shock: 0.8, next: [{ to: 'win', p: 0.5 }, { to: 'lose', p: 0.5 }],
+        versions: [
+          { title: '{stock}, 먼나라 회사에 특허 침해로 피소', body: '"디자인이 똑같다"는 소장에 사진 두 장이 붙어 있다. 정말 똑같다.' },
+          { title: '{stock}, 특허 괴물 회사에 소송 당해', body: '물건은 안 만들고 소송만 하는 회사다. 올해 마흔 번째 소송이라고 한다.' },
+        ],
       },
-      win: { tag: '후속 보도', title: '{stock}, 특허 소송 승소', body: '법원이 손을 들어 줬다. 걱정에 팔았던 사람들이 다시 산다.', after: [5, 15], impact: -0.5, shock: -0.8 },
-      lose: { tag: '후속 보도', title: '{stock}, 특허 소송 패소… 배상금 4천억 원', body: '1년 치 이익이 배상금으로 나간다. 회사는 항소하겠다지만 주가는 기다려 주지 않는다.', after: [5, 15], impact: 1, shock: 1 },
+      win: {
+        tag: '후속 보도', title: '{stock}, 특허 소송 승소', body: '법원이 손을 들어 줬다. 걱정에 팔았던 사람들이 다시 산다.', after: [5, 15], impact: -0.5, shock: -0.8,
+        versions: [
+          { title: '{stock}, "특허 침해 아니다" 판결', body: '두 사진의 차이를 법원은 찾아냈다. 개미들은 아직 못 찾았다.' },
+          { title: '{stock}, 특허 괴물에 이겼다', body: '마흔 번째 소송은 졌다. 괴물 회사는 벌써 마흔한 번째 소장을 쓰고 있다.' },
+        ],
+      },
+      lose: {
+        tag: '후속 보도', title: '{stock}, 특허 소송 패소… 배상금 4천억 원', body: '1년 치 이익이 배상금으로 나간다. 회사는 항소하겠다지만 주가는 기다려 주지 않는다.', after: [5, 15], impact: 1, shock: 1,
+        versions: [
+          { title: '{stock}, 특허 소송 져서 그 제품 못 판다', body: '법원이 판매 금지를 내렸다. 창고의 재고를 어떻게 할지는 아무도 말하지 않는다.' },
+          { title: '{stock}, 특허 괴물에 패소… 사용료 수천억', body: '물건을 안 만드는 회사가 이겼다. 이제 하나 팔 때마다 사용료가 나간다.' },
+        ],
+      },
+    },
+  },
+
+  // ───────────── 개별 기업: 세력 소식 (엔진이 세력이 띄우는 날 직접 붙인다. 맨 위 "세력 소식") ─────────────
+  {
+    id: 'force-pump',
+
+    name: '이유 없는 급등',
+    layer: 'company',
+    weight: 0,
+    since: '2026-11-17',
+    impact: {},
+    days: 1,
+    start: 'pump',
+    stages: {
+      pump: {
+        tag: '소문', title: '{stock}, 이유 없이 오른다', body: '공시도 기사도 없다. 종목 토론방에는 "세력 들어왔다"는 글만 백 개째다.', next: [{ to: 'dump', p: 1 }],
+        versions: [
+          { title: '{stock}, 오르는 이유를 회사도 모른다', body: '회사에 전화했더니 "저희도 궁금합니다"라는 답이 왔다. 토론방은 벌써 "세력 형님들 감사합니다".' },
+          { title: '{stock}, 소식 하나 없이 거래량 서른 배', body: '어제까지 하루 거래 대금이 커피 몇 잔 값이었다. 토론방에서는 "큰 거 들어왔다"는 말만 돈다.' },
+          { title: '{stock}, 갑자기 빨갛다', body: '어제까지 아무도 이름을 몰랐다. 오늘은 검색어 1위다. 이유는 여전히 아무도 모른다.' },
+        ],
+      },
+      against: {
+        tag: '소문', title: '{stock}, 나쁜 소식에도 오른다', body: '악재가 나왔는데 빨갛다. 토론방은 "세력이 받쳐 준다"며 들떴다. 받쳐 주는 사람은 보이지 않는다.', next: [{ to: 'dump', p: 1 }],
+        versions: [
+          { title: '{stock}, 악재 뜬 날 거꾸로 급등', body: '뉴스를 두 번 읽었다. 분명 나쁜 소식이다. 토론방에서는 "세력 들어왔다"가 답이 됐다.' },
+          { title: '{stock}, 거꾸로 가는 주가', body: '떨어져야 할 날 오른다. 증권가는 설명을 포기했고 토론방은 "세력"이라는 말로 설명을 끝냈다.' },
+        ],
+      },
+      dump: {
+        tag: '후속 보도', title: '{stock}, 오른 만큼 내렸다', body: '오른 이유를 모르니 내린 이유도 모른다. 토론방의 "세력 형님"들은 연락이 끊겼다.',
+        versions: [
+          { title: '{stock}, 세력 빠졌다는 말에 급락', body: '들어올 때처럼 나갈 때도 말이 없었다. 꼭대기에서 산 사람만 남았다.' },
+          { title: '{stock}, 사흘 천하', body: '검색어 1위는 하루 만에 내려왔다. 주가는 그보다 빨리 내려왔다.' },
+          { title: '{stock}, 아침부터 매도 폭탄', body: '누군가 한꺼번에 던졌다. 누군지는 오를 때처럼 아무도 모른다.' },
+        ],
+      },
+    },
+  },
+
+  // ───────────── 개별 기업: 대박 연재 (몇 주에 걸쳐 한 종목이 몇 배 가거나 무너진다. 한 번에 하나) ─────────────
+  // 단서(소문) → 부분 확인 → 과열 → 결말(대박·반쪽·붕괴). 기대감(hype)으로 몇 배까지 올렸다가 결말에서 갈린다
+  {
+    id: 'saga-cure',
+
+    name: '기적의 물질',
+    layer: 'company',
+    weight: 0.025,
+    cooldown: 250,
+    group: 'saga',
+    solo: true,
+    since: '2026-11-23',
+    pick: { sectors: ['bio'], characters: ['dream'], tags: ['cancer', 'stemcell', 'gene'] },
+    impact: { target: 1 },
+    days: 10,
+    start: 'clue',
+    stages: {
+      clue: {
+        tag: '소문', title: '{stock}, 학회 초록에 "완치"라는 한 단어', body: '해외 학회 초록집 구석에서 누군가 찾아냈다. 회사는 말이 없고, 토론방은 밤새 그 한 단어를 번역하고 있다.',
+        hype: 0.3, shock: 0.15, next: [{ to: 'partial', p: 1 }],
+        versions: [
+          { title: '{stock} 연구소, 사흘째 밤새 불이 켜져 있다', body: '주차장 사진 한 장이 돈다. 연구원들이 집에 안 간다고 한다. 왜인지는 아무도 모른다.' },
+          { title: '{stock}, 큰나라 제약사 사람들이 다녀갔다는 말', body: '공항에서 그 회사 이름 피켓을 봤다는 글이 올라왔다. 사진은 흔들렸고 거래량은 흔들리지 않았다.' },
+        ],
+      },
+      partial: {
+        tag: '후속 보도', title: '{stock}, 중간 결과 "환자 열 명 중 셋 호전"', body: '회사는 "초기 결과일 뿐"이라고 선을 그었다. 토론방은 이미 완치 축하 케이크를 주문했다.',
+        after: [5, 8], hype: 0.8, shock: 0.25, next: [{ to: 'frenzy', p: 1 }],
+        versions: [
+          { title: '{stock} 동물 실험, 학술지 표지에 실렸다', body: '표지에서 쥐 한 마리가 웃고 있다. 그 쥐가 오늘 시가총액을 2천억 원 올렸다.' },
+          { title: '{stock} 대표, "결과는 숫자가 말해 줄 것"', body: '숫자는 아직 안 나왔다. 대신 대표의 미소가 캡처돼 토론방 대문에 걸렸다.' },
+        ],
+      },
+      frenzy: {
+        tag: '후속 보도', title: '{stock}, 한 달 새 주가 다섯 배', body: '점심시간 식당의 절반이 이 종목 이야기다. 어제 처음 산 사람이 오늘 강의를 한다.',
+        after: [5, 8], hype: 1.5, shock: 0.3, next: [{ to: 'boom', p: 0.4 }, { to: 'half', p: 0.15 }, { to: 'bust', p: 0.45 }],
+        versions: [
+          { title: '{stock} 주주 카페 회원 10만 명 돌파', body: '카페 이름은 "완치원정대". 공지에는 "절대 팔지 마세요"가 굵은 글씨로 박혀 있다.' },
+          { title: '{stock}, 시가총액이 대형 제약사를 넘었다', body: '매출은 그 회사의 백분의 일이다. 증권가 보고서는 "설명하기 어렵다"로 끝난다.' },
+        ],
+      },
+      boom: {
+        tag: '공식 발표', title: '{stock}, 큰나라 제약사에 기술 수출… 5조 원', body: '진짜였다. 카페 회원들이 서로를 "형님"이라고 부르기 시작했다. 판 사람은 조용히 탈퇴했다.',
+        after: [6, 10], impact: 0.5, shock: 0.4,
+        versions: [{ title: '{stock}, 임상 성공… "치료법을 바꿀 것"', body: '학회장에서 기립 박수가 나왔다. 처음 소문을 올린 사람의 글에 성지 순례 댓글이 줄을 선다.' }],
+      },
+      half: {
+        tag: '후속 보도', title: '{stock}, 결과는 "일부 환자에게만 효과"', body: '실패는 아니라는데 성공도 아니라고 한다. 다섯 배였던 주가가 두 배로 줄었다. 이것도 두 배이긴 하다.',
+        after: [6, 10], hype: 0.5, shock: -0.6,
+      },
+      bust: {
+        tag: '공식 발표', title: '{stock}, 임상 결과 "가짜 약과 차이 없음"', body: '약을 먹은 쪽과 설탕물을 먹은 쪽이 똑같았다. 카페 공지가 "절대 팔지 마세요"에서 "서로 탓하지 맙시다"로 바뀌었다.',
+        after: [6, 10], unwind: true, impact: -0.35, shock: -1,
+        versions: [{ title: '{stock}, 중간 결과 다시 세어 보니 틀렸다', body: '호전된 환자 셋은 둘이었고, 하나는 원래 괜찮았다. 하한가에 팔겠다는 주문만 천만 주 쌓였다.' }],
+      },
+    },
+  },
+  {
+    id: 'saga-stone',
+
+    name: '공중에 뜬 돌',
+    layer: 'company',
+    weight: 0.03,
+    cooldown: 250,
+    group: 'saga',
+    solo: true,
+    since: '2026-11-23',
+    pick: { characters: ['theme', 'penny'] },
+    impact: { target: 1.3 },
+    days: 10,
+    start: 'clue',
+    stages: {
+      // 회사가 지분을 가진 연구소의 신소재 이야기(어느 업종에나 붙는 "관련주")
+      clue: {
+        tag: '소문', title: '{stock} 투자한 연구소, "공중에 뜨는 돌" 영상', body: '논문 사전 공개 사이트에 영상이 올라왔다. 검은 돌멩이가 자석 위에 반쯤 떠 있다. 그 연구소 주주 명단 맨 위에 이 회사가 있다.',
+        hype: 0.3, shock: 0.15, next: [{ to: 'partial', p: 1 }],
+        versions: [
+          { title: '{stock} 관계 연구소, "상온에서 전기 저항 0"', body: '물리학과 대학원생들이 밤새 논문을 읽었다. 개미들은 논문 대신 관련주 목록을 읽었다.' },
+        ],
+      },
+      partial: {
+        tag: '후속 보도', title: '먼나라 대학 "일부 재현"… {stock} 상한가', body: '돌멩이가 반의반쯤 떴다고 한다. 반의반이면 충분하다는 것이 토론방의 결론이다.',
+        after: [5, 8], hype: 0.8, shock: 0.25, next: [{ to: 'frenzy', p: 1 }],
+        versions: [
+          { title: '먼나라 연구팀 "비슷한 현상 봤다"… {stock} 급등', body: '"비슷한"이 어디까지인지는 아무도 묻지 않았다. 편의점 계산대에서도 자석 이야기가 나온다.' },
+        ],
+      },
+      frenzy: {
+        tag: '후속 보도', title: '{stock}, 3주 만에 주가 다섯 배', body: '회사가 하는 일은 그대로인데 주가만 공중에 떴다. 택시 기사님이 "그 돌멩이 주식"을 추천했다.',
+        after: [5, 8], hype: 1.5, shock: 0.3, next: [{ to: 'boom', p: 0.4 }, { to: 'half', p: 0.15 }, { to: 'bust', p: 0.45 }],
+        versions: [
+          { title: '{stock}, 투자 경고 딱지 붙고도 또 상한가', body: '거래소가 "투자 경고"를 붙였다. 토론방은 그 딱지를 훈장처럼 캡처해 돌린다.' },
+          { title: '문방구 자석 품절… {stock} 주주들 집에서 실험 중', body: '초등학생 과학 숙제도 "공중에 뜨는 돌"이다. 주주들은 집에서 직접 돌을 띄워 보고 있다.' },
+        ],
+      },
+      boom: {
+        tag: '공식 발표', title: '"공중에 뜬 돌" 검증 통과… {stock} 또 상한가', body: '검증 위원회가 진짜라고 했다. 세상을 바꿀 기술이라는데, 일단 바뀐 건 주주 단톡방 이름이다.',
+        after: [6, 10], impact: 0.5, shock: 0.4,
+        versions: [{ title: '{stock}, 신소재 양산 공장 짓는다', body: '처음 영상을 비웃던 교수님이 오늘 인터뷰에서 "처음부터 가능성을 봤다"고 했다.' }],
+      },
+      half: {
+        tag: '후속 보도', title: '신소재 "진짜지만 영하 200도에서만"… {stock} 급락', body: '뜨기는 뜬다. 액체 질소 통 안에서만. 냉동실에 돌을 넣어 본 주주들이 실망했다.',
+        after: [6, 10], hype: 0.5, shock: -0.6,
+      },
+      bust: {
+        tag: '공식 발표', title: '검증 위원회 "그냥 자석이었다"… {stock} 하한가', body: '돌멩이에 쇳가루가 섞여 있었다고 한다. 뜬 것은 돌이 아니라 주가였다.',
+        after: [6, 10], unwind: true, impact: -0.3, shock: -1,
+        versions: [{ title: '"공중에 뜬 돌" 재현 실패… {stock} 하한가', body: '세계 연구소 스무 곳이 해 봤는데 돌은 한 번도 안 떴다. 주가만 땅을 뚫고 내려간다.' }],
+      },
     },
   },
 

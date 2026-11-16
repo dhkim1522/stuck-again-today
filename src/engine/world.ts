@@ -25,6 +25,11 @@ export interface EventSource<S, N> {
   initial(): S;
   /** state를 고쳐 다음 날로 넘길 상태로 만들고, 오늘의 충격과 뉴스를 돌려준다 */
   planDay(state: S, ctx: PlanContext): { impulses: ScheduledImpulse[]; news: N[] };
+  /**
+   * 그날 주가를 계산한 뒤에 붙는 소식(주가는 바꾸지 않는다. 세력 소식 등). before는 그날 아침 시장 상태.
+   * 오늘의 뉴스 전체(planDay의 것 포함)를 돌려준다. state를 고치면 다음 날로 넘어간다
+   */
+  afterDay?(state: S, ctx: PlanContext, day: MarketDay, before: MarketState, news: N[]): N[];
 }
 
 export interface PlanContext {
@@ -135,13 +140,14 @@ export class World<S = null, N = never> {
     const closed = this.calendar.closedDaysBefore(n);
     const date = this.calendar.dateOf(n);
     const listed = this.listedOn(date);
-    const plan = this.events.planDay(story, {
+    const ctx: PlanContext = {
       seed: this.seed,
       day: n,
       date,
       closedDates: closed.map((d) => new Date(d * 86_400_000).toISOString().slice(0, 10)),
       stocks: listed,
-    });
+    };
+    const plan = this.events.planDay(story, ctx);
     const md = simulateDay(market, {
       seed: this.seed,
       day: n,
@@ -149,8 +155,9 @@ export class World<S = null, N = never> {
       stocks: listed,
       impulses: plan.impulses,
     });
+    const news = this.events.afterDay ? this.events.afterDay(story, ctx, md, start.market, plan.news) : plan.news;
     if (record && !this.starts.has(n + 1)) this.starts.set(n + 1, { market, story });
-    return { ...md, day: n, date, news: plan.news, impulses: plan.impulses };
+    return { ...md, day: n, date, news, impulses: plan.impulses };
   }
 
   /** 게임 시각의 체결가. 장이 열리기 전이면 전날 마지막 가격, 끝난 뒤면 20:00 가격 */

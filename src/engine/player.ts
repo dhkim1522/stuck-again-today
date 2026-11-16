@@ -477,6 +477,8 @@ export interface LineSituation {
   flags: DailyFlag[];
   special: string[];
   weather: string;
+  /** 오늘 매수·매도를 했나 (요약 화면은 없음 = 안 했음) */
+  traded?: boolean;
 }
 
 function lineMatches(r: DailyLineRule, s: LineSituation): boolean {
@@ -486,6 +488,7 @@ function lineMatches(r: DailyLineRule, s: LineSituation): boolean {
   if (w.lossStreak != null && s.lossStreak < w.lossStreak) return false;
   if (w.winStreak != null && s.winStreak < w.winStreak) return false;
   if (w.flags && !w.flags.every((f) => s.flags.includes(f))) return false;
+  if (w.traded != null && w.traded !== !!s.traded) return false;
   if (w.special && !w.special.some((d) => s.special.includes(d))) return false;
   if (w.weather && !w.weather.includes(s.weather)) return false;
   return true;
@@ -676,7 +679,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
   const { rule, line } = pickDailyLine(
     a.seed,
     date,
-    { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather },
+    { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather, traded: trades.length > 0 },
     a.recentLines,
   );
   a.recentLines = [...a.recentLines, line].slice(-DAILY_LINE_MEMORY);

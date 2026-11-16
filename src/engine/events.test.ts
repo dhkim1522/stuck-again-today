@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS } from '../data/events.ts';
+import { EVENTS, PUMP_EVENT } from '../data/events.ts';
 import { STOCKS, type StockDef } from '../data/stocks.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
-import { createEventSource, type NewsItem } from './events.ts';
+import { createEventSource, stageText, type NewsItem } from './events.ts';
 import { World } from './world.ts';
 
 function collect(seed: string, days: number) {
@@ -118,9 +118,9 @@ describe('이벤트 엔진', () => {
     expect(weekend.length).toBeGreaterThan(0);
   });
 
-  it('한 종목에 개별 기업 이야기가 겹치지 않는다', () => {
+  it('한 종목에 개별 기업 이야기가 겹치지 않는다 (세력 소식은 이야기 사이에 끼어들 수 있어 빼고)', () => {
     const active = new Map<string, string>();
-    for (const n of news.filter((x) => x.layer === 'company')) {
+    for (const n of news.filter((x) => x.layer === 'company' && x.template !== PUMP_EVENT.id)) {
       const cur = active.get(n.stock!);
       if (cur && cur !== n.story) {
         // 앞 이야기가 이미 끝났어야 한다: 앞 이야기의 마지막 뉴스가 이 뉴스보다 앞
@@ -136,7 +136,7 @@ describe('개별 기업 사건은 회사의 주력 사업에 맞는 종목에만
   it('이벤트만 돌린 세계가 진짜 세계와 같은 소식을 낸다', () => {
     const w = new World({ seed: TIME.worldSeed, events: createEventSource() });
     const real: NewsItem[] = [];
-    for (let d = 0; d < 15; d++) real.push(...w.day(d).news);
+    for (let d = 0; d < 15; d++) real.push(...w.day(d).news.filter((n) => n.template !== PUMP_EVENT.id)); // 세력 소식은 주가를 계산한 뒤에 붙는다
     expect(eventsOnly(TIME.worldSeed, 15).map((n) => n.id + n.stock + n.title)).toEqual(real.map((n) => n.id + n.stock + n.title));
   });
 
@@ -157,5 +157,139 @@ describe('개별 기업 사건은 회사의 주력 사업에 맞는 종목에만
       expect(news.some((n) => n.layer === 'company')).toBe(true);
       expect(pickViolations(news)).toEqual([]);
     }
+  });
+});
+
+describe('사건 글 여러 벌, 진짜였다 갈래, 대박 연재 (2026-11-16)', () => {
+  const seeds = [TIME.worldSeed, '가', 'a', 'b', 'c', 'pick'];
+  const runs = new Map(seeds.map((s) => [s, eventsOnly(s, 250)]));
+  const stockNames = [...STOCKS].sort((a, b) => b.name.length - a.name.length).map((s) => s.name);
+  const plain = (t: string) => stockNames.reduce((x, n) => x.replaceAll(n, '○○'), t);
+  const storiesOf = (news: NewsItem[], ids: string[]) => {
+    const m = new Map<string, NewsItem[]>();
+    for (const n of news) if (ids.includes(n.template)) m.set(n.story, [...(m.get(n.story) ?? []), n]);
+    return [...m.values()];
+  };
+
+  it('글 번호는 이야기마다 하나라, 글 수가 같은 단계끼리 이어진다(소문의 둘째 글 → 해명의 둘째 글)', () => {
+    const pt = EVENTS.find((e) => e.id === 'political-theme')!;
+    const all = (k: string) => [pt.stages[k]!, ...(pt.stages[k]!.versions ?? [])].map((v) => v.title);
+    expect(all('rumor').length).toBe(all('deny').length);
+    const seen = new Set<number>();
+    for (let i = 0; i < 60; i++) {
+      const r = all('rumor').indexOf(stageText('x', `s${i}`, pt.stages.rumor!).title);
+      expect(all('deny').indexOf(stageText('x', `s${i}`, pt.stages.deny!).title)).toBe(r);
+      seen.add(r);
+    }
+    expect(seen.size).toBe(all('rumor').length);
+  });
+
+  it('자주 나오는 일반 사건은 첫 단계 글이 3벌 넘게, 한 벌이 절반을 넘지 않게 나온다', () => {
+    const news = runs.get('가')!;
+    for (const id of ['earnings', 'earnings-shock', 'buyback', 'block-sale', 'rights-offering', 'celeb-buy', 'ma-target', 'political-theme', 'youtuber-pick']) {
+      const tpl = EVENTS.find((e) => e.id === id)!;
+      const count = new Map<string, number>();
+      for (const n of news) if (n.template === id && n.stage === tpl.start) count.set(plain(n.body), (count.get(plain(n.body)) ?? 0) + 1);
+      const total = [...count.values()].reduce((a, b) => a + b, 0);
+      expect(count.size, id).toBeGreaterThanOrEqual(3);
+      expect(Math.max(...count.values()) / total, id).toBeLessThan(0.5);
+    }
+  });
+
+  it('테마주·유튜버 추천에 "진짜였다" 갈래: 등장일 전에는 없고, 뒤에는 10~20% 안팎', () => {
+    const since = EVENTS.find((e) => e.id === 'political-theme')!.stages.rumor!.next!.find((n) => n.to === 'real')!.since!;
+    let all = 0;
+    let real = 0;
+    for (const news of runs.values()) {
+      for (const l of storiesOf(news, ['political-theme', 'youtuber-pick'])) {
+        if (l.length < 2) continue; // 아직 결말 전
+        const isReal = l.some((n) => n.stage === 'real');
+        if (l[0]!.date < since) expect(isReal, l[0]!.story).toBe(false);
+        else {
+          all += 1;
+          if (isReal) real += 1;
+        }
+      }
+    }
+    expect(all).toBeGreaterThan(200);
+    expect(real / all).toBeGreaterThan(0.08);
+    expect(real / all).toBeLessThan(0.22);
+  });
+
+  it('대박 연재: 한 번에 하나, 1년에 몇 번, 단서 → 부분 확인 → 과열 → 결말(셋 중 하나)이 몇 주에 걸쳐', () => {
+    const sagas = EVENTS.filter((e) => e.group === 'saga').map((e) => e.id);
+    const cal = new Calendar(TIME.startDate, HOLIDAYS);
+    const dayOf = (date: string) => {
+      for (let n = 0; n < 400; n++) if (cal.dateOf(n) >= date) return n;
+      return 400;
+    };
+    let total = 0;
+    for (const [seed, news] of runs) {
+      const list = storiesOf(news, sagas).sort((a, b) => (a[0]!.date < b[0]!.date ? -1 : 1));
+      expect(list.length, seed).toBeGreaterThanOrEqual(1);
+      expect(list.length, seed).toBeLessThanOrEqual(7);
+      total += list.length;
+      for (let i = 1; i < list.length; i++) expect(list[i]![0]!.date >= list[i - 1]!.at(-1)!.date, seed).toBe(true);
+      for (const l of list) {
+        expect(l.map((n) => n.stage).slice(0, 3)).toEqual(['clue', 'partial', 'frenzy'].slice(0, l.length));
+        if (l.length === 4) {
+          expect(['boom', 'half', 'bust']).toContain(l[3]!.stage);
+          const weeks = (dayOf(l[3]!.date) - dayOf(l[0]!.date)) / 5;
+          expect(weeks).toBeGreaterThanOrEqual(3);
+          expect(weeks).toBeLessThanOrEqual(6.5);
+        }
+      }
+    }
+    expect(total / seeds.length).toBeGreaterThanOrEqual(2);
+    expect(total / seeds.length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('세력 소식 (주가를 계산한 뒤에 붙는다)', () => {
+  const { w, news } = collect(TIME.worldSeed, 120);
+  const pumps = news.filter((n) => n.template === PUMP_EVENT.id);
+  const dayOfDate = new Map<string, number>();
+  for (let d = 0; d < 120; d++) dayOfDate.set(w.calendar.dateOf(d), d);
+
+  it('세력이 띄우는 첫날, 오를 소식 없이 크게 오른 날에만 붙고, 오른 뒤에 나온다', () => {
+    const up = pumps.filter((n) => n.stage !== 'dump');
+    expect(up.length).toBeGreaterThan(5);
+    for (const n of up) {
+      const day = w.day(dayOfDate.get(n.date)!);
+      const s = day.stocks[n.stock!]!;
+      expect(s.pumpPhase).toBe('pump');
+      expect(s.high).toBeGreaterThanOrEqual(s.base * (1 + PUMP_EVENT.minRise));
+      expect(day.news.some((x) => x.stock === n.stock && x.template !== PUMP_EVENT.id && x.direction > 0)).toBe(false);
+      const half = s.base + (s.high - s.base) / 2;
+      expect(n.minute).toBeGreaterThan(TIME.preOpen + s.prices.findIndex((p) => p >= half));
+    }
+  });
+
+  it('던지는 날 소식은 같은 이야기로 이어지고, 실제로 내린 날이다', () => {
+    const down = pumps.filter((n) => n.stage === 'dump');
+    expect(down.length).toBeGreaterThan(0);
+    for (const n of down) {
+      const first = pumps.find((x) => x.story === n.story && x.stage !== 'dump');
+      expect(first, n.id).toBeDefined();
+      expect(first!.date < n.date).toBe(true);
+      const s = w.day(dayOfDate.get(n.date)!).stocks[n.stock!]!;
+      expect(s.pumpPhase).toBe('dump');
+      expect(s.low).toBeLessThanOrEqual(s.base * (1 - PUMP_EVENT.minDrop));
+    }
+  });
+
+  it('하루 소식은 시각 순서이고, 세력 소식을 붙여도 주가는 그대로다', () => {
+    for (let d = 0; d < 120; d++) {
+      const l = w.day(d).news;
+      for (let i = 1; i < l.length; i++) {
+        const a = l[i - 1]!;
+        const b = l[i]!;
+        expect(a.date < b.date || (a.date === b.date && a.minute <= b.minute)).toBe(true);
+      }
+    }
+    const { afterDay: _skip, ...noAfter } = createEventSource();
+    const plain = new World({ seed: TIME.worldSeed, events: noAfter });
+    const day = dayOfDate.get(pumps[0]!.date)!;
+    expect(Array.from(plain.day(day).stocks[pumps[0]!.stock!]!.prices)).toEqual(Array.from(w.day(day).stocks[pumps[0]!.stock!]!.prices));
   });
 });

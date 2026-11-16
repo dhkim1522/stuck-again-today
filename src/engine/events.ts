@@ -7,7 +7,7 @@
 
 import { CHARACTERS } from '../data/characters.ts';
 import { PEOPLE } from '../data/people.ts';
-import { EVENTS, EVENT_RATES, EVENT_STRENGTH, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
+import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -58,6 +58,8 @@ export interface EventState {
   carry: Omit<ScheduledImpulse, 'minute'>[];
   /** '종목|이벤트 묶음' → 이 거래일부터 다시 일어날 수 있음 */
   cooldown: Record<string, number>;
+  /** 세력 소식을 붙인 종목 → 그 이야기 id (던지는 날 같은 이야기로 이어 붙인다) */
+  pumps?: Record<string, string>;
 }
 
 const BY_ID = new Map(EVENTS.map((e) => [e.id, e]));
@@ -94,8 +96,26 @@ function fill(text: string, stock: StockDef | undefined, person: string): string
   return text.replaceAll('{stock}', stock?.name ?? '').replaceAll('{person}', person);
 }
 
+/** 이 이야기의 이 단계 글. 이야기마다 번호 하나(60으로 나눠지는 수라 글 2~6벌이 고르게 나온다)를 정해 글 수로 나눈 나머지 */
+export function stageText(seed: string, storyId: string, stage: EventStage): { title: string; body: string } {
+  const all = [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
+  if (all.length === 1) return all[0]!;
+  return all[Rng.of(seed, 'text', storyId).int(0, 59) % all.length]!;
+}
+
+/** 다음 단계 후보 중 이날 열려 있는 것. 아직 안 열린 후보(since)의 확률은 나머지가 비율대로 나눠 가진다 */
+function openNext(stage: EventStage, date: string): { to: string; p: number }[] {
+  const all = stage.next ?? [];
+  const open = all.filter((n) => !n.since || n.since <= date);
+  if (open.length === all.length) return all;
+  const total = all.reduce((a, n) => a + n.p, 0);
+  const rest = open.reduce((a, n) => a + n.p, 0);
+  return rest > 0 ? open.map((n) => ({ to: n.to, p: (n.p * total) / rest })) : [];
+}
+
 export function createEventSource(templates: EventTemplate[] = EVENTS): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
+  const groupOf = (id: string) => byId.get(id)?.group ?? id;
 
   return {
     initial: () => ({ active: [], carry: [], cooldown: {} }),
@@ -107,7 +127,8 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
       const stockById = new Map(ctx.stocks.map((s) => [s.id, s]));
       // 등장일이 지난 이벤트만 (나중에 더한 이벤트가 지난 날짜를 바꾸지 않게)
       const byLayer: Record<EventLayer, EventTemplate[]> = { macro: [], industry: [], company: [] };
-      for (const t of templates) if (!t.since || t.since <= ctx.date) byLayer[t.layer].push(t);
+      // weight 0(세력 소식처럼 엔진이 직접 붙이는 것)은 뽑지 않는다. 뽑을 확률이 0이라 빼도 다른 뽑기는 그대로다
+      for (const t of templates) if ((!t.since || t.since <= ctx.date) && t.weight > 0) byLayer[t.layer].push(t);
       for (const [k, until] of Object.entries(state.cooldown)) if (until <= ctx.day) delete state.cooldown[k];
 
       /** 한 단계를 터뜨린다. effectMinute: 주가에 반영될 시각 */
@@ -130,6 +151,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
         if (target && !sectors.includes(target.sector)) sectors.unshift(target.sector);
         const dir = stage.impact ?? stage.shock ?? stage.hype ?? 0;
         const person = Rng.of(ctx.seed, 'person', story.id).pick(PEOPLE);
+        const text = stageText(ctx.seed, story.id, stage);
         news.push({
           id: `${story.id}:${story.stage}`,
           story: story.id,
@@ -137,8 +159,8 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           layer: tpl.layer,
           stage: story.stage,
           tag: stage.tag,
-          title: fill(stage.title, target, person),
-          body: fill(stage.body, target, person),
+          title: fill(text.title, target, person),
+          body: fill(text.body, target, person),
           date,
           minute: newsMinute,
           stock: story.stock,
@@ -152,7 +174,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
         const roll = rng.next();
         let acc = 0;
         let nextKey: string | null = null;
-        for (const n of stage.next ?? []) {
+        for (const n of openNext(stage, date)) {
           acc += n.p;
           if (roll < acc) {
             nextKey = n.to;
@@ -191,9 +213,12 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
             let stock: string | undefined;
             if (layer === 'company') {
               const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
-              // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 다른 이야기 중이 아니며, 쉬는 기간이 아닌 종목
+              // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 다른 이야기 중이 아니며, 쉬는 기간이 아닌 종목.
+              // 한 번에 하나만인 이벤트(solo, 연재 사건)는 같은 묶음 이야기가 어느 종목에서든 진행 중이면 맞는 종목이 없는 것으로 친다
               const eligibleFor = (t: EventTemplate) =>
-                ctx.stocks.filter((s) => !holders.has(s.id) && !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
+                t.solo && busy.some((s) => groupOf(s.template) === (t.group ?? t.id))
+                  ? []
+                  : ctx.stocks.filter((s) => !holders.has(s.id) && !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
               // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지).
               // 다시 뽑은 이벤트도 그 이벤트의 조건으로 고른 종목에만 붙는다(tpl과 eligible이 늘 함께 바뀐다)
               let eligible = eligibleFor(tpl);
@@ -249,10 +274,73 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
         if (kept) state.active.push(kept);
       }
 
-      news.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.minute - b.minute));
+      news.sort(byTime);
       return { impulses, news };
     },
+
+    // 세력 소식: 주가를 계산한 뒤, 세력이 띄우는 첫날과 던지는 첫날에 소식을 붙인다(주가는 바꾸지 않는다)
+    afterDay(state, ctx, day, before, news) {
+      const tpl = byId.get(PUMP_EVENT.id);
+      if (!tpl || (tpl.since && tpl.since > ctx.date)) return news;
+      const pumps = (state.pumps ??= {});
+      const out = [...news];
+      for (const s of ctx.stocks) {
+        const d = day.stocks[s.id];
+        const was = before.stocks[s.id]?.pump.phase;
+        if (!d || !was) continue;
+        let stage: 'pump' | 'against' | 'dump' | undefined;
+        let storyId = '';
+        let at = -1;
+        if (was === 'accumulate' && d.pumpPhase === 'pump') {
+          const mine = news.filter((n) => n.stock === s.id);
+          // 진행 중인 이 종목 이야기가 좋은 쪽(영향표 +)이면 오를 이유가 있는 셈, 나쁜 쪽이면 거꾸로 오르는 날
+          const going = state.active.filter((a) => a.stock === s.id && a.lastTag).map((a) => byId.get(a.template)?.impact.target ?? 0);
+          // 오를 소식이나 이야기가 있는 날은 이유가 있으니 붙이지 않는다
+          if (d.high < d.base * (1 + PUMP_EVENT.minRise) || mine.some((n) => n.direction > 0) || going.some((x) => x > 0)) continue;
+          stage = mine.some((n) => n.direction < 0) || going.some((x) => x < 0) ? 'against' : 'pump';
+          storyId = `${ctx.date}-f-${s.id}`;
+          pumps[s.id] = storyId;
+          const half = d.base + (d.high - d.base) / 2;
+          at = d.prices.findIndex((p) => p >= half);
+        } else if (was === 'pump' && d.pumpPhase === 'dump') {
+          storyId = pumps[s.id] ?? '';
+          delete pumps[s.id];
+          if (!storyId || d.low > d.base * (1 - PUMP_EVENT.minDrop)) continue;
+          stage = 'dump';
+          const half = d.base - (d.base - d.low) / 2;
+          at = d.prices.findIndex((p) => p <= half);
+        }
+        if (!stage || at < 0) continue;
+        const st = tpl.stages[stage];
+        if (!st) continue;
+        const minute = TIME.preOpen + at + 1 + Rng.of(ctx.seed, 'pump-news', s.id, ctx.date).int(3, 25);
+        const person = Rng.of(ctx.seed, 'person', storyId).pick(PEOPLE);
+        const text = stageText(ctx.seed, storyId, st);
+        out.push({
+          id: `${storyId}:${stage}`,
+          story: storyId,
+          template: tpl.id,
+          layer: 'company',
+          stage,
+          tag: st.tag,
+          title: fill(text.title, s, person),
+          body: fill(text.body, s, person),
+          date: ctx.date,
+          minute,
+          stock: s.id,
+          sectors: [s.sector],
+          direction: stage === 'dump' ? -1 : 1,
+        });
+      }
+      // 상장 폐지 등으로 사라진 종목은 기억에서 지운다
+      for (const id of Object.keys(pumps)) if (!day.stocks[id]) delete pumps[id];
+      return out.sort(byTime);
+    },
   };
+}
+
+function byTime(a: NewsItem, b: NewsItem): number {
+  return a.date < b.date ? -1 : a.date > b.date ? 1 : a.minute - b.minute;
 }
 
 /** 개별 기업 이벤트가 이 종목에 붙을 수 있나: pick의 업종·성격·주력 사업 꼬리표(하나라도 겹치면)가 모두 맞아야 한다 */

@@ -92,6 +92,17 @@ describe('이벤트와 종목 꼬리표', () => {
   it('종목에 단 꼬리표마다 그 사업 이야기가 하나 이상 있다', () => {
     for (const t of stockTags) expect(eventTags.has(t), t).toBe(true);
   });
+
+  it('여러 벌 글은 비어 있지 않고, 제목은 한 줄(폭 28 안팎), 같은 단계 안에서 겹치지 않는다', () => {
+    for (const e of EVENTS) for (const [k, st] of Object.entries(e.stages)) {
+      const all = [st, ...(st.versions ?? [])];
+      for (const v of all) {
+        expect(v.title.length && v.body.length, `${e.id}.${k}`).toBeTruthy();
+        expect(width(v.title.replace('{stock}', '종목이름').replace('{person}', '이름')), `${e.id}.${k}: ${v.title}`).toBeLessThanOrEqual(28.5);
+      }
+      expect(new Set(all.map((v) => v.title)).size, `${e.id}.${k}`).toBe(all.length);
+    }
+  });
 });
 
 describe('숨은 이름', () => {
@@ -102,9 +113,15 @@ describe('숨은 이름', () => {
     expect(texts.some((t) => t.includes('{person}'))).toBe(true);
   });
 
-  it('이벤트 글에 이름을 직접 적지 않는다(이름은 {person} 자리로만)', () => {
-    for (const e of EVENTS) for (const st of Object.values(e.stages)) for (const n of PEOPLE) {
-      expect(`${st.title} ${st.body}`.includes(`${n} `) || `${st.title} ${st.body}`.includes(`${n}의`), `${e.id}: ${n}`).toBe(false);
+  it('이벤트 글에 이름을 직접 적지 않는다(이름은 {person} 자리로만, 여러 벌 글도)', () => {
+    for (const e of EVENTS) for (const st of Object.values(e.stages)) for (const v of [st, ...(st.versions ?? [])]) for (const n of PEOPLE) {
+      expect(`${v.title} ${v.body}`.includes(`${n} `) || `${v.title} ${v.body}`.includes(`${n}의`), `${e.id}: ${n}`).toBe(false);
+    }
+  });
+
+  it('횡령 같은 범죄 사건 글에는 {person}을 쓰지 않는다', () => {
+    for (const st of Object.values(EVENTS.find((e) => e.id === 'embezzle')!.stages)) {
+      for (const v of [st, ...(st.versions ?? [])]) expect(`${v.title} ${v.body}`).not.toContain('{person}');
     }
   });
 });

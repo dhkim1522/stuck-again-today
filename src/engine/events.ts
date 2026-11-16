@@ -193,15 +193,9 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
               const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
               // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 다른 이야기 중이 아니며, 쉬는 기간이 아닌 종목
               const eligibleFor = (t: EventTemplate) =>
-                ctx.stocks.filter(
-                  (s) =>
-                    !holders.has(s.id) &&
-                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) &&
-                    (!t.pick?.sectors || t.pick.sectors.includes(s.sector)) &&
-                    (!t.pick?.characters || t.pick.characters.includes(s.character)) &&
-                    (!t.pick?.tags || t.pick.tags.some((tag) => s.tags?.includes(tag))),
-                );
-              // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지)
+                ctx.stocks.filter((s) => !holders.has(s.id) && !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
+              // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지).
+              // 다시 뽑은 이벤트도 그 이벤트의 조건으로 고른 종목에만 붙는다(tpl과 eligible이 늘 함께 바뀐다)
               let eligible = eligibleFor(tpl);
               for (let tries = 1; !eligible.length && tries < 8; tries++) {
                 tpl = rng.pick(list, (t) => t.weight);
@@ -259,6 +253,12 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
       return { impulses, news };
     },
   };
+}
+
+/** 개별 기업 이벤트가 이 종목에 붙을 수 있나: pick의 업종·성격·주력 사업 꼬리표(하나라도 겹치면)가 모두 맞아야 한다 */
+export function fitsPick(tpl: EventTemplate, s: StockDef): boolean {
+  const p = tpl.pick;
+  return (!p?.sectors || p.sectors.includes(s.sector)) && (!p?.characters || p.characters.includes(s.character)) && (!p?.tags || p.tags.some((tag) => s.tags?.includes(tag)));
 }
 
 /** 한 단계의 주가 충격. 영향표 × 단계 배수 × 종목 성격의 뉴스 반응 배수 */

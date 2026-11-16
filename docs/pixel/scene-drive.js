@@ -34,13 +34,6 @@
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
     for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
   }
-  function finger(S, x0, y0, x1, y1, r, nail, P) {
-    capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up; // 빛 받는 줄은 늘 위쪽
-    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
-    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
-    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
-  }
   function sleeve(S, x0, y0, x1, y1, r, w) {
     const c = w.c;
     capsule(S, x0, y0 + 1, x1, y1 + 1, r + 1.5, c[2]); capsule(S, x0, y0, x1, y1, r, c[0]);
@@ -610,28 +603,23 @@
     const wx = px0 - ox * 6 + side * 3, wy = py0 + 22;
     sleeve(S, wx + side * 30, wy + 90, wx, wy, 15, wear);
     cuff(S, wx + side * 1, wy - 3, 14, wear, -side * 0.3, -0.95);
-    // 손등: 고리 위에 얹힌 긴 타원 (접선 방향으로 길다)
-    const cx = px0 - ox * 5, cy = py0 - oy * 5 + 4;
-    for (const [r1, r2, c] of [[13.5, 12.5, P.ln], [12.3, 11.3, P.b]]) { for (let i = 0; i <= 10; i++) { const u = (i - 5) / 5; S.disc(cx + tx * u * 6, cy + ty * u * 6, r1 - Math.abs(u) * 3, c); } void r2; }
-    S.ellipse(cx - tx * 4 + 2 * side, cy - ty * 4 + 6, 6, 8, P.dk);
-    // 고리를 넘어가는 네 손가락: 마디까지만 보이고 끝은 고리 뒤로 숨는다
-    for (let k = 0; k < 4; k++) {
-      const s = (k - 1.5) * 8.2, bx = cx + tx * s, by = cy + ty * s;
-      finger(S, bx - ox * 2, by - oy * 2, bx + ox * 12, by + oy * 12 - 1, 4.3 - (k === 3 ? 0.5 : 0), false, P);
-      S.px(Math.round(bx + ox * 6 - tx * 1), Math.round(by + oy * 6 - ty * 1), P.hi);
-    }
-    // 엄지: 검지 옆 밑동에서 고리 안쪽을 따라 12시 쪽으로 (2026-11-15: 전에는 6시 쪽으로 늘어져 있었다)
-    finger(S, cx - ox * 7 - tx * 3, cy - oy * 7 - ty * 3, cx - ox * 12 - tx * 17, cy - oy * 12 - ty * 17, 4.8, true, P);
+    // 두루뭉술한 손 (2026-11-16 사용자 결정, kit.js K.mitt): 고리 위에 얹힌 둥근 손등이 고리 바깥으로 말려 넘어가고, 엄지는 고리 안쪽을 따라 12시 쪽으로
+    const cx = px0 - ox * 5, cy = py0 - oy * 5 + 4, rot = Math.atan2(ty, tx);
+    K.mitt(S, P, [
+      { s: [['e', cx, cy, 15, 11.5, rot], ['e', cx + ox * 8, cy + oy * 8, 13, 7.5, rot]] },
+      { s: [['c', cx - ox * 6 - tx * 4, cy - oy * 6 - ty * 4, cx - ox * 9 - tx * 15, cy - oy * 9 - ty * 15, 5.5, 4.2]] },
+    ], { sk: 3 });
   }
   // 물린 날의 오른손: 핸들을 놓고 폰을 콕콕 누른다
   function handPoke(S, t, P, wear) {
     const cyc = t % 2.6, tap = cyc < 0.5 ? Math.sin(cyc / 0.5 * Math.PI) : 0, hx = 160, hy = 268 - Math.round(tap * 4);
     sleeve(S, 214, 430, hx + 20, hy + 46, 16, wear);
     cuff(S, hx + 18, hy + 34, 15, wear, -0.42, -0.9);
-    S.ellipse(hx + 4, hy + 12, 14, 17, P.ln); S.ellipse(hx + 4, hy + 12, 12.8, 15.8, P.b); S.ellipse(hx + 10, hy + 18, 7, 11, P.dk);
-    for (let k = 1; k < 4; k++) finger(S, hx - 6 + k * 8, hy + 2, hx - 10 + k * 8, hy - 7, 4.4, false, P);
-    finger(S, hx - 8, hy + 10, hx - 20, hy - 2, 5, true, P);   // 엄지: 집게손가락 옆에 붙여 세웠다 (2026-11-15: 전에는 아래로 늘어져 있었다)
-    finger(S, hx - 6, hy - 2, hx - 24 + Math.round(tap * 2), hy - 34 - Math.round(tap * 3), 5, true, P);
+    // 둥근 손 덩어리에서 집게손가락 하나만 뭉툭하게 나오고(한 덩어리), 엄지는 작은 혹
+    K.mitt(S, P, [
+      { s: [['e', hx + 4, hy + 12, 13, 16], ['c', hx - 4, hy, hx - 22 + Math.round(tap * 2), hy - 32 - Math.round(tap * 3), 6.5, 4.5]] },
+      { s: [['c', hx - 3, hy + 15, hx - 13, hy + 6, 5.5, 4.2]] },
+    ], { sk: 3 });
   }
 
   function draw(S, t, o) {

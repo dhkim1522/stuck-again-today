@@ -18,6 +18,16 @@
   const VEST = '#2f9a8c', VEST_HI = '#62c4b4', VEST_DK = '#1f7468', SHIRT = '#f4f4f0', SHIRT_SH = '#d6d8d8';
   const CLERK = { b: '#f0c8a4', dk: '#d8a47e', ln: '#b07c5c' };
 
+  // 점원의 팔: 반팔 셔츠 소매 아래 맨팔. 어깨(sx, sy) → 팔꿈치(ex, ey) → 손목(wx, wy). 팔꿈치 쪽으로 가늘어지고 그늘 한 단계 (2026-11-16: 막대 팔이었다)
+  const SHIRT_P = { b: SHIRT, dk: SHIRT_SH, ln: '#a8aaa8' };
+  function clerkArm(S, sx, sy, ex, ey, wx, wy) {
+    K.mitt(S, CLERK, [{ s: [['c', sx, sy, ex, ey, 12, 10], ['c', ex, ey, wx, wy, 10, 8]] }], { sk: 4 });
+    const ux = (ex - sx) * 0.45, uy = (ey - sy) * 0.45;
+    K.mitt(S, SHIRT_P, [{ s: [['c', sx, sy - 2, sx + ux, sy + uy, 15, 14.5]] }], { sk: 4 });
+    const l = Math.hypot(ux, uy) || 1, nx = -uy / l * 13, ny = ux / l * 13;
+    S.line(sx + ux - nx, sy + uy - ny, sx + ux + nx, sy + uy + ny, SHIRT_SH);   // 소맷단
+  }
+
   // ───────── 한 번 그려 두는 뒤: 담배 진열장, 점원 몸통, 계산대와 기계들 ─────────
   let back = null;
   function getBack() {
@@ -41,13 +51,12 @@
     B.rect(0, 121, W, CY - 121, '#d2cfc6'); for (let x = 0; x < W; x += 13) B.vline(x, 121, CY - 121, '#c4c0b6');
     // ── 점원: 얼굴은 화면 위로 나갔다. 흰 셔츠에 초록 조끼, 이름표(빈 띠) ──
     const cx = 100;
-    B.rect(cx - 8, 0, 16, 14, CLERK.b); B.rect(cx - 8, 0, 4, 14, CLERK.dk);                 // 목
-    // 팔: 반팔 셔츠 아래 맨팔. 왼팔(화면 오른쪽)은 바깥으로 벌렸다가 스캐너로, 오른팔(화면 왼쪽)은 봉투 쪽으로 (폰 뒤를 지난다)
-    F.capsule(B, cx + 30, 30, cx + 58, 72, 11, SHIRT_SH); F.capsule(B, cx + 30, 29, cx + 57, 70, 9.5, SHIRT);
-    F.capsule(B, cx + 58, 72, cx + 70, 150, 8, CLERK.ln); F.capsule(B, cx + 58, 71, cx + 70, 149, 7, CLERK.b);
-    F.capsule(B, cx - 30, 30, cx - 48, 70, 11, SHIRT_SH); F.capsule(B, cx - 30, 29, cx - 47, 68, 9.5, SHIRT);
-    F.capsule(B, cx - 48, 70, cx - 36, 150, 8, CLERK.ln); F.capsule(B, cx - 48, 69, cx - 36, 149, 7, CLERK.b);
-    F.capsule(B, cx - 36, 150, cx - 16, 222, 8, CLERK.ln); F.capsule(B, cx - 36, 149, cx - 16, 221, 7, CLERK.b);   // 봉투 쪽 손목 (폰 뒤로 지난다)
+    // 목과 턱 (2026-11-16: 목만 잘려 보여 머리 없는 몸통 같았다 → 얼굴 아랫부분(턱)이 화면 위 끝에 걸치게. 입은 화면 밖)
+    B.rect(cx - 8, 0, 16, 16, CLERK.b); B.rect(cx - 8, 0, 4, 16, CLERK.dk);
+    K.mitt(B, CLERK, [{ s: [['e', cx - 21, -2, 4, 6], ['e', cx + 21, -2, 4, 6]] }, { s: [['e', cx, -16, 21, 26]] }], { sk: 2 });   // 귀 끝과 턱
+    B.hline(cx - 6, 11, 12, CLERK.dk); B.hline(cx - 4, 12, 8, CLERK.dk);                                                  // 턱 아래 그늘
+    // 오른팔(화면 왼쪽)은 봉투 쪽으로 내려가 폰 뒤로 숨는다. 왼팔(화면 오른쪽, 스캐너)은 움직여서 draw가 그린다
+    clerkArm(B, cx - 32, 30, cx - 50, 118, cx - 18, 226);
     B.poly([[cx - 34, 20], [cx - 16, 9], [cx - 8, 14], [cx + 8, 14], [cx + 16, 9], [cx + 34, 20], [cx + 36, 200], [cx - 36, 200]], SHIRT);
     B.poly([[cx - 30, 22], [cx - 12, 13], [cx, 38], [cx + 12, 13], [cx + 30, 22], [cx + 32, 200], [cx - 32, 200]], VEST);
     B.poly([[cx - 12, 13], [cx, 38], [cx - 2, 200], [cx - 10, 200]], VEST_DK); B.poly([[cx + 12, 13], [cx, 38], [cx + 2, 200], [cx + 10, 200]], VEST_HI);   // 앞섶
@@ -181,13 +190,13 @@
     if (step === 0) gimbap(S, 112, 302 - lift); else gimbap(S, 112, 302);
     // 점원의 손: 왼손(화면 오른쪽)은 스캐너, 오른손(화면 왼쪽)은 봉투를 편다
     const sx0 = 160, sy0 = 212 - (ph < 0.9 ? Math.round(Math.sin(ph / 0.9 * Math.PI) * 6) : 0);
-    F.capsule(S, 170, 150, sx0 + 10, sy0 - 6, 8, CLERK.ln); F.capsule(S, 170, 149, sx0 + 10, sy0 - 7, 7, CLERK.b);          // 손목
+    clerkArm(S, 132, 30, 152, 120, sx0 + 10, sy0 - 6);                                                                   // 스캐너 쪽 팔 (어깨 → 팔꿈치 → 손목)
     // 스캐너 총: 검은 몸통, 회색 손잡이 윗면, 앞쪽의 유리창. 물건을 향해 비스듬하다
     S.poly([[sx0 - 10, sy0 + 2], [sx0 + 16, sy0 - 8], [sx0 + 22, sy0 + 2], [sx0 + 6, sy0 + 14], [sx0 - 12, sy0 + 12]], '#1e2030');
     S.poly([[sx0 - 8, sy0 + 2], [sx0 + 14, sy0 - 6], [sx0 + 18, sy0], [sx0 + 4, sy0 + 10]], '#50546a');
     S.rect(sx0 - 12, sy0 + 8, 6, 4, '#8ab0d8'); S.px(sx0 - 11, sy0 + 9, '#ffffff');
-    S.ellipse(sx0 + 12, sy0 + 2, 9, 6, CLERK.ln); S.ellipse(sx0 + 12, sy0 + 1, 8, 5, CLERK.b); for (let k = 0; k < 3; k++) S.vline(sx0 + 7 + k * 4, sy0 + 2, 4, CLERK.dk);
-    { const hx = 86, hy = 232; S.ellipse(hx, hy, 11, 7, CLERK.ln); S.ellipse(hx, hy - 1, 10, 6, CLERK.b); for (let k = 0; k < 4; k++) S.vline(hx - 6 + k * 4, hy - 1, 5, CLERK.dk);
+    K.mitt(S, CLERK, [{ s: [['e', sx0 + 12, sy0 + 1, 10, 7, -0.3]] }, { s: [['c', sx0 + 7, sy0 - 3, sx0 + 2, sy0 + 2, 4, 3.5]] }], { sk: 2 });   // 손잡이를 감싼 손
+    { const hx = 86, hy = 232; K.mitt(S, CLERK, [{ s: [['e', hx, hy - 1, 11, 7]] }], { sk: 2 });
       S.rect(hx - 14, hy + 4, 30, 22, '#e8e8e4'); S.rect(hx - 14, hy + 4, 30, 3, '#2fa060'); S.rect(hx - 12, hy + 9, 26, 15, '#dcdcd6'); }                                       // 봉투
     // 스캐너의 빨간 줄: 찍는 순간 물건 위를 지나간다
     if (ph > 0.55 && ph < 0.95) {
@@ -205,13 +214,11 @@
       if (wear.crease) for (let k = 1; k < 4; k++) S.line(px0 - 56 + k * 6, py0 + 262 - k * 14, px0 - 30 + k * 6, py0 + 250 - k * 14, wear.crease);
       F.cuff(S, px0 - 19, py0 + 188, 22, wear);
     }
-    S.ellipse(px0 - 8, py0 + 142, 22, 43, P.ln); S.ellipse(px0 - 8, py0 + 141, 20.8, 41.8, P.b); S.ellipse(px0 - 18, py0 + 154, 9, 26, P.dk);
     F.phoneBody(S, px0, py0, pw, ph0);
     screen(S, t, px0 + 5, py0 + 9, pw - 10, ph0 - 22, o, bad);
     S.rect(px0 + pw / 2 - 12, py0 + ph0 - 8, 24, 2, '#5c5470');
-    for (let k = 0; k < 4; k++) { const fy = py0 + 62 + k * 21; F.finger(S, px0 + pw + 9, fy + 3, px0 + pw - 3, fy, 5.2 - (k === 3 ? 0.8 : 0), true, P); }
     const tap = ((t + 2) % 4.4) < 0.3 ? -3 : 0;
-    F.finger(S, px0 - 22, py0 + ph0 - 8, px0 + 12 + tap, py0 + ph0 + 1 + tap, 8.2, true, P);
+    F.gripPhone(S, P, px0, py0, pw, ph0, -1, { tap });   // 두루뭉술한 손 (kit.js, 2026-11-16)
     // 형광등이 가끔 깜빡인다
     const fl = ((t + 5) % 13) < 0.17 ? 0.93 : 1;
     return { ambient: [fl, fl, fl], lights: [], palette: null, dither: 0 };

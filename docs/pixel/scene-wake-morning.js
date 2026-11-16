@@ -292,14 +292,6 @@
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
     for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
   }
-  // 손가락 한 마디: 윤곽 → 살 → 빛 받는 줄 → 마디 주름 둘 → (끝이면) 손톱. (x1,y1)이 손끝. scene-special.js와 같은 방식
-  function finger(S, x0, y0, x1, y1, r, nail, P) {
-    capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up; // 빛 받는 줄은 늘 위쪽
-    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
-    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
-    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
-  }
   // 이불의 윗선 (누워서 본 내 무릎이 두 번 솟는다)
   const QUILT = [[0, 328], [22, 319], [46, 310], [68, 299], [88, 312], [106, 321], [126, 304], [150, 296], [174, 306], [196, 317]];
   function quiltTop(x) {
@@ -732,8 +724,7 @@
       const ring = o && o.alarm != null ? !!o.alarm : (t % 9) < 4;
       const jig = ring && Math.floor(t * 14) % 2 ? 1 : 0, flash = ring && Math.floor(t * 5) % 2 === 0;
       const px0 = 120 + jig, py0 = 264, pw = 42, ph = 72;
-      const skin = '#e8b796', skinHi = '#f4c49c', skinDk = '#d89a78', skinLn = '#b9785c';
-      const P = { b: skin, hi: skinHi, dk: skinDk, ln: skinLn, nail: '#f9d9c0' };
+      const P = { b: '#e8b796', dk: '#d89a78', ln: '#b9785c' };   // 팔레트에 있는 살색 세 단계
       // 소매 (오른쪽 아래에서 올라온다)
       capsule(S, 176, 362, 212, 428, 18, '#7484b0');
       capsule(S, 175, 361, 211, 427, 16.5, '#ece5d6');
@@ -742,12 +733,6 @@
         S.line(ax - 15, ay + 8, ax + 15, ay - 8, '#98a8cc');
       }
       capsule(S, 168, 350, 174, 360, 15.5, '#98a8cc'); capsule(S, 167, 349, 173, 359, 14.5, '#ece5d6'); // 소매 끝단
-      // 손목과 손바닥 (폰 뒤에서 받친다)
-      capsule(S, 165, 334, 168, 348, 10.5, skinLn); capsule(S, 164, 333, 167, 347, 9.6, skin);
-      S.ellipse(px0 + pw + 2, py0 + ph - 5, 13.5, 19, skinLn);
-      S.ellipse(px0 + pw + 1, py0 + ph - 6, 12.6, 18, skin);
-      S.ellipse(px0 + pw + 4, py0 + ph + 2, 7, 8, skinDk);
-      S.line(px0 + pw + 7, py0 + ph - 3, px0 + pw + 12, py0 + ph + 8, skinDk);   // 엄지 밑동과 손바닥 사이 주름
       // 폰
       S.box(px0, py0, pw, ph, '#0d0b1a');
       S.box(px0 + 1, py0 + 1, pw - 2, ph - 2, '#2a2233');
@@ -781,13 +766,15 @@
         S.px(px0 - 8 - k, py0 + 6, '#b02f45'); S.px(px0 - 10 - k, py0 + 10, '#b02f45'); S.px(px0 - 8 - k, py0 + 14, '#b02f45');
         S.px(px0 + pw + 7 + k, py0 + 6, '#b02f45'); S.px(px0 + pw + 9 + k, py0 + 10, '#b02f45'); S.px(px0 + pw + 7 + k, py0 + 14, '#b02f45');
       }
-      // 폰 왼쪽 테두리로 넘어온 손가락 끝 넷: 테두리 위에 손톱이 보이고 둘째 마디는 폰 밖으로 (검지가 위, 새끼는 짧고 가늘다)
-      for (let i = 0; i < 4; i++) {
-        const fy = py0 + 19 + i * 12, r = [4.4, 4.4, 4.0, 3.4][i];
-        finger(S, px0 - 10 + (i === 3 ? 3 : 0), fy + 1, px0 + 2, fy, r, true, P);
-      }
-      // 엄지: 손바닥 오른쪽 아래에서 화면 위로 올라와 끄기 버튼 위에 멈춰 있다 (마디 주름 둘, 손톱)
-      finger(S, px0 + pw + 5, py0 + ph - 8, px0 + pw - 10, py0 + ph - 28, 5.2, true, P);
+      // 두루뭉술한 손 (2026-11-16 사용자 결정, kit.js K.mitt): 손목과 손바닥은 폰 뒤, 왼쪽 테두리에 손끝 덩어리, 엄지는 오른쪽 아래에서 끄기 버튼 쪽으로.
+      // 스스로 빛나는 칸(L = 0)으로 찍는다: 조명을 받으면 팔레트 사이에서 점무늬로 섞여 손에 점이 생겼다
+      S.L = 0;
+      PX.kit.mitt(S, P, [
+        { s: [['c', 165, 334, 168, 348, 10], ['e', px0 + pw + 1, py0 + ph - 6, 13, 18.5]], cut: [[px0, py0, pw, ph]] },
+        { s: [['e', px0 - 3, py0 + 37, 6.5, 18, 0.06], ['e', px0 - 3, py0 + 52, 5, 8]] },
+        { s: [['c', px0 + pw + 5, py0 + ph - 8, px0 + pw - 7, py0 + ph - 17, 5.5, 4.5]] },
+      ], { sk: 2 });
+      S.L = 1;
     }
 
     // 조명: 방 전체가 밝다. 창 둘레와 이불 위쪽에 아침 햇빛이 따뜻하게 얹힌다.

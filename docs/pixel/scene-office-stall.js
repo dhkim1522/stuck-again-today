@@ -30,14 +30,6 @@
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
     for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
   }
-  // 손가락 한 마디: 윤곽 → 살 → 빛 받는 줄(늘 위쪽) → 마디 주름 둘 → (끝이면) 손톱. (x1,y1)이 손끝. scene-special.js와 같은 방식
-  function finger(S, x0, y0, x1, y1, r, nail, P) {
-    capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up;
-    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
-    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
-    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
-  }
 
   // ───────── 폰 화면: 증권 앱 (글자가 읽히는 크기) ─────────
   function phoneScreen(S, t, sx, sy, sw, sh, o) {
@@ -182,16 +174,6 @@
       for (let k = 1; k < 5; k++) { const cx = 30 - k * 9, cy = 359 + k * 17; S.line(X(cx - 22), cy - 10, X(cx + 24), cy + 12, '#d9722a'); }
       capsule(S, X(46), 346, X(22), 388, 4, OR_HI);
       capsule(S, X(33), 344, X(29), 352, 22, OR_LN); capsule(S, X(33), 343, X(29), 351, 20.5, OR_DK); // 소매 끝단
-      // 손: 아래는 손바닥 날(새끼손가락 쪽), 위는 폰 옆을 감아 쥔 네 손가락. 검지가 위, 바깥쪽이 불룩한 마디이고 손끝은 폰 뒤로 숨는다
-      // (2026-11-15: 전에는 손가락 없는 둥근 덩어리에 금 세 줄뿐이었다)
-      S.ellipse(X(40), 319, 19, 27, SKIN_LN);
-      S.ellipse(X(40), 318, 17.8, 25.8, SKIN);
-      S.ellipse(X(31), 326, 8, 17, SKIN_DK);
-      S.ellipse(X(28), 332, 3.5, 11, '#cf9272');
-      for (let i = 0; i < 4; i++) {
-        const fy = 263 + i * 13, r = [6, 6, 5.6, 5][i];
-        finger(S, X(27 + (i === 3 ? 4 : 0)), fy + 1, X(58), fy - 2, r, false, P);
-      }
     }
     // 폰
     S.mul(px0 + 3, py0 + ph, pw - 4, 4, 0.75);
@@ -201,17 +183,15 @@
     S.rect(px0 + pw / 2 - 8, py0 + 4, 16, 2, '#0d0b1a');
     phoneScreen(S, t, px0 + 5, py0 + 9, pw - 10, ph - 22, o);
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    // 엄지: 왼쪽은 매도, 오른쪽은 매수 위에 떠 있다. 오른쪽 엄지가 가끔 눌렀다 뗀다.
+    // 두 손: 폰 옆을 감싼 둥근 손 덩어리(폰 뒤)와 매도·매수 아래 끝에서 망설이는 엄지. 오른쪽 엄지가 가끔 눌렀다 뗀다.
+    // (2026-11-16 사용자 결정: 손가락을 나누지 않는 두루뭉술한 손. kit.js K.mitt)
     for (const side of [-1, 1]) {
       const X = (x) => (side < 0 ? x : W - x);
       const d = side > 0 ? tap : 0;
-      const tx0 = X(47), ty0 = 332, tx1 = X(67), ty1 = 311 + d;
-      capsule(S, tx0, ty0 + 1, tx1, ty1 + 1, 10.4, SKIN_LN);
-      capsule(S, tx0, ty0, tx1, ty1, 9.4, SKIN);
-      capsule(S, tx0 + side * 2, ty0 - 5, tx1 + side * 1, ty1 - 5, 2.4, SKIN_HI);
-      S.line(X(54), 327, X(60), 332, SKIN_DK); S.line(X(57), 323, X(63), 328, SKIN_DK);               // 마디 주름
-      S.box(tx1 - 5 - side * 1, ty1 - 8, 11, 9, '#fbe6d2'); S.hline(tx1 - 4 - side * 1, ty1, 9, SKIN_DK); // 손톱
-      S.hline(tx1 - 3 - side * 1, ty1 - 7, 5, '#ffffff');
+      K.mitt(S, P, [
+        { s: [['e', X(40), 318, 18, 26], ['e', X(44), 284, 15, 25, side * 0.12]], cut: [[px0, py0, pw, ph]] },
+        { s: [['c', X(44), 336, X(66), 318 + d, 9.5, 7.5]] },
+      ], { sk: 4 });
     }
 
     // 형광등이 가끔 깜빡인다

@@ -3,7 +3,7 @@
 //         가끔 "김대리" 하고 부르는 소리가 나면 책상 위로 그림자가 지고, 폰을 얼른 내린다.
 // 구도 (ART_RULES.md "구도"): 가장 중요한 것은 책상 밑 어둠 속에서 혼자 빛나는 폰, 그다음은 책상 위의 일하는 척하는 손.
 //   위 3분의 1은 환한 책상(내려다본 자판과 마우스), 아래는 책상 그늘. 밝기 차이로 "숨어서 본다"가 읽힌다.
-// 손은 손가락이 보이게 그린다(2026-11-14 사용자 지적: 둥근 덩어리 손은 콘티처럼 보인다).
+// 손은 벙어리장갑처럼 두루뭉술한 덩어리에 엄지만 (2026-11-16 사용자 결정. 예전 2026-11-14 "손가락이 보이게"를 바꿈: 정밀한 손가락이 불쾌한 골짜기였다).
 // draw(S, t, o): o.name, o.price, o.change, o.up으로 폰에 보이는 종목을 바꾼다 (scene-office-stall.js와 같다).
 (function (root) {
   'use strict';
@@ -22,14 +22,8 @@
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
     for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
   }
-  // 손가락 하나: 윤곽, 살, 밝은 줄, 마디 주름, 손톱
-  function finger(S, x0, y0, x1, y1, r, nail) {
-    capsule(S, x0, y0, x1, y1, r + 1, SKIN_LN); capsule(S, x0, y0, x1, y1, r, SKIN);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), SKIN_HI);
-    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, SKIN_DK); }
-    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, '#fbe6d2'); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
-  }
+  // 손: 두루뭉술한 덩어리 (kit.js K.mitt, 2026-11-16 사용자 결정: 손가락을 나누면 불쾌한 골짜기)
+  const P = { b: SKIN, hi: SKIN_HI, dk: SKIN_DK, ln: SKIN_LN };
 
   // ───────── 책상 위 (환하다, 내려다본 모습) ─────────
   let top = null;
@@ -123,13 +117,12 @@
     for (let k = 0; k < 4; k++) S.line(mx + 2 + k * 6, my + 34 + k * 9, mx + 24 + k * 6, my + 22 + k * 9, '#d9722a');
     capsule(S, mx + 4, my + 30, mx + 18, my + 22, 3, OR_HI);
     capsule(S, mx + 2, my + 22, mx + 14, my + 26, 12, OR_LN); capsule(S, mx + 2, my + 22, mx + 14, my + 26, 10.6, OR_DK);
-    // 손등과 손가락 넷, 엄지
-    S.ellipse(mx + 3, my + 8, 13.4, 12.4, SKIN_LN); S.ellipse(mx + 3, my + 8, 12.4, 11.4, SKIN); S.ellipse(mx + 8, my + 11, 6, 7, SKIN_DK);
+    // 마우스를 덮은 둥근 손 덩어리와 왼쪽의 엄지 (두루뭉술한 손, 2026-11-16 사용자 결정. 누를 때 손끝 쪽이 살짝 내려앉는다)
     const click = Math.floor(t * 0.9) % 4 === 0 && (t * 0.9) % 1 < 0.2 ? 1 : 0;
-    finger(S, mx - 6, my + 2, mx - 5, my - 13 + click, 3.2, true); finger(S, mx + 1, my, mx + 2, my - 15, 3.3, true);
-    finger(S, mx + 8, my + 2, mx + 10, my - 11, 3.1, true); finger(S, mx + 13, my + 6, mx + 17, my - 4, 2.7, true);
-    finger(S, mx - 9, my + 10, mx - 15, my + 1, 3.2, true);
-    for (const kx of [-5, 2, 9]) S.px(mx + kx, my + 2, SKIN_DK);                                         // 손등의 뼈마디
+    K.mitt(S, P, [
+      { s: [['e', mx + 3, my + 7, 13, 12], ['e', mx + 2, my - 5 + click, 11, 9, 0.12]] },
+      { s: [['c', mx - 7, my + 10, mx - 13, my + 2, 4.5, 3.6]] },
+    ], { sk: 3 });
     S.unclip();
 
     // 부르는 소리가 나면: 책상 위로 그림자, 말풍선
@@ -154,8 +147,6 @@
     // 왼팔 소매 (왼쪽 아래 구석에서 올라온다)
     capsule(S, 30, 400 + dy, -8, 470 + dy, 25, OR_LN); capsule(S, 30, 399 + dy, -8, 469 + dy, 23.5, OR);
     capsule(S, 33, 384 + dy, 29, 392 + dy, 22, OR_LN); capsule(S, 33, 383 + dy, 29, 391 + dy, 20.5, OR_DK);
-    // 손바닥이 폰 왼쪽을 받친다
-    S.ellipse(44, 338 + dy, 22, 43, SKIN_LN); S.ellipse(44, 337 + dy, 20.8, 41.8, SKIN); S.ellipse(34, 350 + dy, 9, 26, SKIN_DK);
     // 폰
     S.mul(px0 + 3, py0 + ph, pw - 4, 4, 0.7);
     S.L = 0;
@@ -166,12 +157,10 @@
     S.unclip();
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
     if (hide > 0.5) { S.A = 0.55; S.rect(px0 + 5, py0 + 9, pw - 10, ph - 22, '#0d0b1a'); S.A = 1; }      // 내릴 때는 화면도 어둑하게
-    S.L = 0.4;
-    // 폰 뒤로 감아 오른쪽 가장자리에 걸친 손가락 넷
-    for (let k = 0; k < 4; k++) { const fy = py0 + 62 + k * 21; finger(S, px0 + pw + 9, fy + 3, px0 + pw - 3, fy, 5.2 - (k === 3 ? 0.8 : 0), true); }
-    // 엄지: 화면 왼쪽 아래의 매도 위에서 망설인다
+    // 왼손: 손바닥은 폰 왼쪽 뒤, 손끝 덩어리는 오른쪽 테두리, 엄지는 화면 왼쪽 아래(매도 쪽)에서 망설인다 (kit.js gripPhone)
+    S.L = 0.45;
     const tap = ((t + 1) % 3.6) < 0.3 && !call ? 2 : 0;
-    finger(S, 44, 372 + dy, 67, 351 + dy + tap, 9.2, true);
+    K.fp.gripPhone(S, P, px0, py0, pw, ph, -1, { tap });
     S.L = 1;
 
     return { ambient: [0.5, 0.52, 0.76], lights: [{ x: px0 + pw / 2, y: py0 + 70, r: 120, c: [0.72 * (1 - hide * 0.6), 0.66 * (1 - hide * 0.6), 0.7 * (1 - hide * 0.6)], steps: 5, pow: 1.3, mask: (x, y) => (y > UY ? 1 : 0) }], palette: null, dither: 0 };

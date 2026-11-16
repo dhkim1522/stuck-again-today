@@ -351,11 +351,22 @@
     if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
   }
   // 소매: (x0, y0)이 화면 밖의 팔꿈치 쪽, (x1, y1)이 손목 쪽. 패딩이면 가로지르는 누빔 솔기와 빛 받는 가장자리
+  // 후드 소매는 등진 쪽(오른쪽 아래)에 그늘 한 줄과 비스듬한 주름 몇 개 (2026-11-16: 결 없는 주황 원통처럼 보였다)
   function sleeve(S, x0, y0, x1, y1, r, wear) {
     const w = wear || HOOD, c = w.c;
     capsule(S, x0, y0 + 1, x1, y1 + 1, r + 1.5, c[2]); capsule(S, x0, y0, x1, y1, r, c[0]);
-    if (!w.quilt) return;
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    let nx = -uy, ny = ux;
+    if (!w.quilt) {
+      if (nx + ny * 1.2 < 0) { nx = -nx; ny = -ny; }   // (nx, ny): 그늘 쪽
+      capsule(S, x0 + nx * r * 0.62, y0 + ny * r * 0.62, x1 + nx * r * 0.62, y1 + ny * r * 0.62, Math.max(1.2, r * 0.32), c[1]);
+      if (!w.crease) for (let d = 12; d < len - 6; d += 17) {   // 장면이 제 주름을 긋는 소매(crease)는 겹치지 않게 건너뛴다
+        const mx = x0 + ux * d, my = y0 + uy * d;
+        S.line(mx + nx * r * 0.85, my + ny * r * 0.85, mx - nx * r * 0.2 + ux * 5, my - ny * r * 0.2 + uy * 5, c[1]);
+      }
+      return;
+    }
+    nx = -uy; ny = ux;
     for (let d = 7; d < len - 2; d += 14) {
       const mx = x0 + ux * d, my = y0 + uy * d;
       for (let s = -r + 1; s <= r - 1; s++) {
@@ -377,7 +388,78 @@
     S.box(x, y, w, h, '#0d0b1a'); S.box(x + 1, y + 1, w - 2, h - 2, '#2a2233');
     S.vline(x + 1, y + 4, h - 8, '#5c5470'); S.hline(x + 4, y + 1, w - 8, '#5c5470'); S.rect(x + w / 2 - 8, y + 4, 16, 2, '#0d0b1a');
   }
-  const fp = { SKIN_WARM, SKIN_NIGHT, SKIN_BLUE, HOOD, HOOD_DIM, PUFF, capsule, finger, sleeve, cuff, phoneBody };
+  // ───────── 두루뭉술한 손 (2026-11-16 사용자 결정) ─────────
+  // 손가락을 하나하나 나누지 않는다. 벙어리장갑처럼 둥근 손 덩어리에 엄지만 살짝. 점무늬·마디·손톱 없이 윤곽 + 살 + 그늘 한 단계.
+  // 1인칭 컷의 손은 모두 이것으로 그린다(편의점 점원의 맨팔처럼 굵기가 바뀌는 팔다리도). 폰 화면(숫자·매도·매수·시계)은 가리지 않고 테두리까지만 걸친다.
+  // groups = [{ s: [도형, …], cut: [[x, y, w, h], …] }, …]: 앞 묶음부터 칠한다. 한 묶음의 도형은 하나의 덩어리로 합쳐진다.
+  //   도형: ['e', cx, cy, rx, ry, 기울기(라디안)] 타원, ['c', x0, y0, x1, y1, r0, r1] 끝으로 갈수록 굵기가 바뀌는 막대.
+  //   cut: 그 묶음을 칠하지 않을 네모들(폰 뒤로 숨은 손바닥). 윤곽은 자르기 전의 모양으로 정한다.
+  //   뒤 묶음이 앞 묶음 위에 얹힌 경계는 윤곽 대신 그늘 색 선이 된다(엄지와 손등 사이).
+  // o.sd: 그늘이 지는 쪽 [dx, dy] (빛의 반대. 기본 [1, 1.2]: 빛이 왼쪽 위), o.sk: 그늘 두께(기본 3칸), o.hi: 빛 받는 가장자리 한 줄
+  function inShape(p, x, y) {
+    if (p[0] === 'e') {
+      const dx = x - p[1], dy = y - p[2], a = p[5] || 0, ca = Math.cos(a), sa = Math.sin(a);
+      const u = (dx * ca + dy * sa) / p[3], v = (-dx * sa + dy * ca) / p[4];
+      return u * u + v * v <= 1;
+    }
+    const ax = p[1], ay = p[2], bx = p[3] - ax, by = p[4] - ay, l2 = bx * bx + by * by || 1;
+    const u = clamp(((x - ax) * bx + (y - ay) * by) / l2, 0, 1), r = p[5] + ((p[6] == null ? p[5] : p[6]) - p[5]) * u;
+    const ex = x - ax - bx * u, ey = y - ay - by * u;
+    return ex * ex + ey * ey <= r * r;
+  }
+  function shapeBox(p) {
+    if (p[0] === 'e') { const m = Math.max(p[3], p[4]); return [p[1] - m, p[2] - m, p[1] + m, p[2] + m]; }
+    const r = Math.max(p[5], p[6] == null ? p[5] : p[6]);
+    return [Math.min(p[1], p[3]) - r, Math.min(p[2], p[4]) - r, Math.max(p[1], p[3]) + r, Math.max(p[2], p[4]) + r];
+  }
+  function mitt(S, P, groups, o) {
+    o = o || {};
+    const sd = o.sd || [1, 1.2], sl = Math.hypot(sd[0], sd[1]) || 1, sk = o.sk == null ? 3 : o.sk, sx = sd[0] / sl, sy = sd[1] / sl;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const g of groups) for (const p of g.s) { const b = shapeBox(p); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
+    x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; x1 = Math.ceil(x1) + 2; y1 = Math.ceil(y1) + 2;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, prev = new Uint8Array(bw * bh);
+    for (const g of groups) {
+      const inG = (x, y) => { for (const p of g.s) if (inShape(p, x + 0.5, y + 0.5)) return true; return false; };
+      const m = new Uint8Array(bw * bh);
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) if (inG(x0 + x, y0 + y)) m[y * bw + x] = 1;
+      const at = (x, y) => (x < 0 || y < 0 || x >= bw || y >= bh ? 0 : m[y * bw + x]);
+      const cut = g.cut || [];
+      for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+        if (!m[y * bw + x]) continue;
+        const X = x0 + x, Y = y0 + y;
+        if (cut.some((c) => X >= c[0] && X < c[0] + c[2] && Y >= c[1] && Y < c[1] + c[3])) continue;
+        let c = P.b, edge = 0, seam = 1;
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (at(x + ox, y + oy)) continue;
+          edge = 1;
+          const q = (y + oy) * bw + (x + ox);
+          if (!(x + ox >= 0 && y + oy >= 0 && x + ox < bw && y + oy < bh && prev[q])) seam = 0;
+        }
+        if (edge) c = seam ? P.dk : P.ln;
+        else if (!inG(X + sx * sk, Y + sy * sk)) c = P.dk;
+        else if (o.hi && !inG(X - sx * 1.6, Y - sy * 1.6)) c = P.hi;
+        S.px(X, Y, c);
+      }
+      for (let i = 0; i < m.length; i++) if (m[i]) prev[i] = 1;
+    }
+  }
+
+  // 폰을 한 손으로 쥔 손: 폰을 그린 뒤에 부른다. side -1 왼손(손바닥이 폰 왼쪽), 1 오른손.
+  // 손바닥은 폰 뒤로 숨고, 맞은편 테두리를 손끝 덩어리가 두툼하게 감싸고, 엄지는 손바닥에서 폰 앞 아래 구석으로 비스듬히 올라온다.
+  // 장면 속 폰은 그림이라 손이 글자를 조금 가려도 된다(2026-11-16 사용자 결정). 쥔 모양이 자연스러운 것이 먼저.
+  // o.tap: 엄지가 눌렀다 뗄 때의 y 차, o.sd: 그늘 쪽
+  function gripPhone(S, P, px0, py0, pw, ph, side, o) {
+    o = o || {};
+    const X = (x) => (side < 0 ? px0 + x : px0 + pw - x), tap = o.tap || 0, k = ph / 186;
+    mitt(S, P, [
+      { s: [['e', X(-8), py0 + ph * 0.765, 22 * k, 43 * k]], cut: [[px0, py0, pw, ph]] },                                  // 손바닥 (폰 뒤)
+      { s: [['e', X(pw + 4 * k), py0 + ph * 0.5, 11 * k, 36 * k, side * 0.06], ['e', X(pw + 5 * k), py0 + ph * 0.66, 9 * k, 14 * k]] },   // 맞은편 테두리를 감싼 손끝 덩어리
+      { s: [['c', X(-16 * k), py0 + ph - 20 * k, X(14 * k), py0 + ph - 24 * k + tap, 9 * k, 7 * k]] },                       // 엄지
+    ], o);
+  }
+
+  const fp = { SKIN_WARM, SKIN_NIGHT, SKIN_BLUE, HOOD, HOOD_DIM, PUFF, capsule, finger, sleeve, cuff, phoneBody, mitt, gripPhone };
 
   // 1인칭 폰 화면의 종목 그림 (14×14칸, (x, y)가 왼쪽 위). 게임이 o.logo = { bg, rows, map }(앱의 업종 그림 12×12칸)을 넘기면 그것을,
   // 없으면 예시(보라 바탕에 노란 십자)를 그린다
@@ -388,5 +470,5 @@
     L.rows.forEach((row, r) => { for (let i = 0; i < row.length; i++) { const c = L.map[row[i]]; if (c) S.px(x + 1 + i, y + 1 + r, c); } });
   }
 
-  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, HERO_SUMMER, HEROMAP_SUMMER, tintMap, fp, stockLogo };
+  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, HERO_SUMMER, HEROMAP_SUMMER, tintMap, fp, mitt, stockLogo };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

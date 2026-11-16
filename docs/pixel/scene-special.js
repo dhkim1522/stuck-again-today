@@ -6,7 +6,7 @@
 //   *Winter         퇴근길 둘의 겨울 판: 소매가 흰 롱패딩(kit.js HEROMAP_WINTER와 같은 색)과 초록 니트 소맷단. 집 안 둘은 옷이 같다.
 // 구도 (ART_RULES.md "구도"): 중요한 것 하나(폰 또는 음식)를 화면 가운데에 크게, 배경은 흐린 불빛이나 단색으로 뺀다.
 // 조명을 쓰지 않는다: 색을 그 자리의 빛에 맞춰 직접 고른다(스스로 빛나는 것처럼 L=0으로 찍는다).
-// 손은 손가락이 보이게 그린다(scene-desk-sneak.js의 finger와 같은 방식). 엄지는 화면을 가리지 않게 폰 아래 테두리를 받친다.
+// 손은 두루뭉술한 덩어리로 그린다(kit.js K.mitt, 2026-11-16 사용자 결정: 손가락을 나누면 불쾌한 골짜기). 엄지는 화면을 가리지 않게 폰 아래 테두리를 받친다.
 // draw(S, t, o): o.name·o.price·o.change(종목 화면), o.amount(물린 날의 손익 금액), o.rows(물린 날의 가진 종목 [[이름, 등락], …]),
 //   o.pay(월급날 알림 [[뜨는 초, 이름, 만 원], …])·o.start(월급 전 잔액)·o.rent(월세 만 원: 있으면 "다음 달 1일 월세" 예고 줄), o.winter(겨울 옷). 없는 값은 예시로 그린다 (src/ui/App.tsx specialPhone이 넘긴다).
 (function (root) {
@@ -25,38 +25,8 @@
   const HOOD_DIM = { c: [OR_DK, OR_LN, '#5e2c18'], cuff: ['#5e2c18', OR_LN], crease: '#7a3a1c' };          // 어두운 방
   const PUFF = { c: ['#d8d4d0', '#a6a2b6', '#7a7790'], hi: '#f2efe8', cuff: ['#1f5a44', '#2f7a5c'], rib: '#58a880', quilt: true };
 
-  function capsule(S, x0, y0, x1, y1, r, c) {
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
-    for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
-  }
-  function finger(S, x0, y0, x1, y1, r, nail, P) {
-    capsule(S, x0, y0, x1, y1, r + 1, P.ln); capsule(S, x0, y0, x1, y1, r, P.b);
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, up = dx > 0 ? -1 : 1, nx = -dy / len * up, ny = dx / len * up; // 빛 받는 줄은 늘 위쪽
-    capsule(S, x0 + nx * r * 0.45, y0 + ny * r * 0.45, x1 + nx * r * 0.45, y1 + ny * r * 0.45, Math.max(0.8, r * 0.28), P.hi);
-    for (const u of [0.38, 0.66]) { const mx = x0 + dx * u, my = y0 + dy * u; S.line(mx - nx * r * 0.7, my - ny * r * 0.7, mx + nx * r * 0.7, my + ny * r * 0.7, P.dk); }
-    if (nail) { const tx = x1 - dx / len * r * 0.2, ty = y1 - dy / len * r * 0.2; S.disc(tx, ty, r * 0.62, P.nail); S.px(Math.round(tx - 1), Math.round(ty - 1), '#ffffff'); }
-  }
-  // 소매: (x0,y0)이 화면 밖의 팔꿈치 쪽, (x1,y1)이 손목 쪽. 패딩이면 가로지르는 누빔 솔기와 빛 받는 가장자리
-  function sleeve(S, x0, y0, x1, y1, r, wear) {
-    const w = wear || HOOD, c = w.c;
-    capsule(S, x0, y0 + 1, x1, y1 + 1, r + 1.5, c[2]); capsule(S, x0, y0, x1, y1, r, c[0]);
-    if (!w.quilt) return;
-    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    for (let d = 7; d < len - 2; d += 14) {
-      const mx = x0 + ux * d, my = y0 + uy * d;
-      for (let s = -r + 1; s <= r - 1; s++) {
-        const bulge = (1 - (s / r) * (s / r)) * 3, px = mx + nx * s - ux * bulge, py = my + ny * s - uy * bulge;
-        S.px(Math.round(px), Math.round(py), c[1]); S.px(Math.round(px + ux * 1.5), Math.round(py + uy * 1.5), w.hi);
-      }
-    }
-    capsule(S, x0 + nx * r * 0.62, y0 + ny * r * 0.62, x1 + nx * r * 0.62, y1 + ny * r * 0.62, 1.3, w.hi);
-  }
-  // 소맷단: 손목을 감싼 고리. 니트 소맷단이면 골이 보인다
-  function cuff(S, x, y, r, wear) {
-    const w = wear || HOOD;
-    capsule(S, x, y, x + 6, y + 8, r, w.cuff[0]); capsule(S, x, y - 1, x + 6, y + 7, r - 1.5, w.cuff[1]);
-    if (w.rib) for (let k = -3; k <= 3; k++) { const ox = k * 5; S.line(x + ox, y - r + 5 + Math.abs(k) * 0.6, x + 6 + ox * 0.6, y + 8 - r + 5 + Math.abs(k) * 0.6, w.rib); }
-  }
+  // 소매·소맷단·손은 kit.js 공용 부품(fp). 손은 두루뭉술한 덩어리(K.mitt)로 그린다 (2026-11-16 사용자 결정)
+  const { capsule, sleeve, cuff } = K.fp, mitt = K.mitt;
   // 흐린 불빛 (초점이 나간 밤거리)
   function bokeh(B, seed, colors, y0, y1, n) {
     const r = rng(seed);
@@ -88,12 +58,10 @@
   function holdPhone(S, t, px0, py0, pw, ph, P, screen, wear) {
     sleeve(S, px0 - 60, py0 + 274, px0 - 22, py0 + 204, 23.5, wear);
     cuff(S, px0 - 19, py0 + 188, 22, wear);
-    S.ellipse(px0 - 8, py0 + 142, 22, 43, P.ln); S.ellipse(px0 - 8, py0 + 141, 20.8, 41.8, P.b); S.ellipse(px0 - 18, py0 + 154, 9, 26, P.dk);
     phoneBody(S, px0, py0, pw, ph);
     screen(px0 + 5, py0 + 9, pw - 10, ph - 22);
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    for (let k = 0; k < 4; k++) { const fy = py0 + 62 + k * 21; finger(S, px0 + pw + 9, fy + 3, px0 + pw - 3, fy, 5.2 - (k === 3 ? 0.8 : 0), true, P); }
-    finger(S, px0 - 22, py0 + ph - 8, px0 + 12, py0 + ph + 1, 8.2, true, P);
+    K.fp.gripPhone(S, P, px0, py0, pw, ph, -1);
   }
 
   // ═════════ 1. 상한가 날 ═════════
@@ -163,10 +131,8 @@
     sleeve(S, 206, 330 + pump * 0.3, fx + 6, fy + 62, 20, wear);
     if (wear.crease) for (let k = 0; k < 5; k++) S.line(fx - 6 + k * 7, fy + 86 + k * 12, fx + 22 + k * 7, fy + 74 + k * 12, wear.crease);
     cuff(S, fx + 2, fy + 50, 21, wear);
-    S.ellipse(fx, fy + 24, 22, 22, P.ln); S.ellipse(fx, fy + 24, 20.8, 20.8, P.b); S.ellipse(fx + 8, fy + 30, 10, 12, P.dk);
-    for (let k = 0; k < 4; k++) finger(S, fx - 15 + k * 10, fy + 12, fx - 15 + k * 10, fy + 1 - (k === 1 || k === 2 ? 2 : 0), 5.2, false, P);
-    for (let k = 0; k < 4; k++) S.hline(fx - 18 + k * 10, fy + 13, 7, P.dk);
-    finger(S, fx - 21, fy + 24, fx + 5, fy + 15, 6.2, true, P);   // 엄지: 접은 손가락 아랫마디 위를 가로지른다 (2026-11-15: 손가락과 떨어져 있던 것을 붙였다)
+    // 주먹: 둥근 덩어리 하나와 앞을 가로지르는 엄지 (손가락을 나누지 않는다)
+    mitt(S, P, [{ s: [['e', fx, fy + 22, 22, 19], ['e', fx + 4, fy + 32, 17, 14]] }, { s: [['c', fx - 13, fy + 30, fx + 3, fy + 26, 6.5, 5.5]] }], { sk: 4 });
     if (burst) { // 흔들 때 튀는 선
       const c = '#fcd58e';
       S.line(fx - 22, fy - 14, fx - 28, fy - 24, c); S.line(fx, fy - 18, fx, fy - 30, c); S.line(fx + 22, fy - 14, fx + 28, fy - 24, c);
@@ -291,11 +257,12 @@
     const fl = hit ? 3 : 0, bx = 176 + fl, by = 330 + fl;
     sleeve(S, 215, 440, bx + 6, by + 44, 22, wear);
     cuff(S, bx + 2, by + 34, 21, wear);
-    S.ellipse(bx, by + 10, 19, 21, P.ln); S.ellipse(bx, by + 10, 17.8, 19.8, P.b); S.ellipse(bx + 7, by + 16, 8, 11, P.dk);
-    for (let k = 1; k < 4; k++) finger(S, bx - 12 + k * 9, by + 2, bx - 14 + k * 9, by - 7, 4.6, false, P);       // 접은 세 손가락
-    finger(S, bx - 14, by + 8, bx - 26, by - 4, 5.2, true, P);                                                    // 엄지: 집게손가락 옆에 붙여 세웠다 (2026-11-15: 전에는 아래로 늘어져 다섯째 손가락처럼 보였다)
+    // 손: 둥근 덩어리에서 집게손가락 하나만 뭉툭하게 나와 있고(한 덩어리로 이어진다), 엄지는 작은 혹
     const hov = got ? -6 : Math.round(Math.sin(t * 2.2) * 2);
-    finger(S, bx - 12, by - 2, bx - 34 + fl, by - 40 + hov + fl, 5.6, true, P);                                   // 집게손가락
+    mitt(S, P, [
+      { s: [['e', bx, by + 10, 18, 20], ['c', bx - 8, by - 2, bx - 32 + fl, by - 36 + hov + fl, 7.5, 5]] },
+      { s: [['c', bx - 10, by + 14, bx - 21, by + 4, 6.5, 5]] },
+    ], { sk: 4 });
     // 월급이 들어온 순간: 반짝
     if (got) for (const [x, y, ph0] of [[24, 160, 0], [140, 176, 1], [20, 240, 2], [146, 300, 3]]) { if (Math.sin(t * 8 + ph0) > 0) spark(S, x, y, 2, '#b0f0c8'); }
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
@@ -431,7 +398,6 @@
       sleeve(S, 214, 452, cx + 44, cy + 96, 24, HOOD_DIM);
       for (let i = 0; i < 4; i++) S.line(cx + 40 + i * 10, cy + 112 + i * 16, cx + 74 + i * 10, cy + 98 + i * 16, HOOD_DIM.crease);
       cuff(S, cx + 40, cy + 86, 24, HOOD_DIM);
-      S.ellipse(cx + 26, cy + 62, 26, 30, P.ln); S.ellipse(cx + 26, cy + 62, 24.8, 28.8, P.dk); S.ellipse(cx + 30, cy + 66, 16, 20, P.b);   // 폰 뒤로 보이는 손바닥 아래쪽
     }
     phoneBody(S, px0, py0, pw, ph);
     if (k === 1) lossScreen(S, t, px0 + 5, py0 + 9, pw - 10, ph - 22, o);
@@ -441,10 +407,12 @@
       for (let i = 0; i < 5; i++) S.rect(px0 + 12, py0 + Math.round(ph * (0.12 + i * 0.045)), Math.round((pw - 24) * (0.4 + (i % 3) * 0.2)), Math.max(2, Math.round(2 * k)), i === 2 ? '#62a2ff' : '#393268');
     }
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    if (k === 1) { // 오른손 한 손 쥐기: 손바닥은 폰 뒤(오른쪽 아래), 네 손가락 끝은 폰 왼쪽 테두리로 넘어오고, 엄지는 오른쪽 테두리를 따라 위로
-      // (2026-11-15 고침: 전에는 손가락이 오른쪽, 엄지가 왼쪽에 있어 오른팔에 왼손이 붙은 모양이었다)
-      for (let i = 0; i < 4; i++) { const fy = py0 + 66 + i * 21; finger(S, px0 - 9 + (i === 3 ? 2 : 0), fy + 2, px0 + 4, fy, 5 - (i === 3 ? 0.8 : 0), true, P); }
-      finger(S, px0 + pw + 9, py0 + 126, px0 + pw + 1, py0 + 76, 6.2, true, P);
+    if (k === 1) { // 오른손 한 손 쥐기: 손바닥은 폰 뒤(오른쪽 아래), 손끝 덩어리는 왼쪽 테두리에 걸치고, 엄지는 오른쪽 테두리를 따라 위로
+      mitt(S, P, [
+        { s: [['e', cx + 26, cy + 62, 25, 29]], cut: [[px0, py0, pw, ph]] },
+        { s: [['e', px0 - 4, py0 + 94, 11, 34, 0.06], ['e', px0 - 5, py0 + 122, 9, 13]] },
+        { s: [['c', px0 + pw + 9, py0 + 136, px0 + pw - 2, py0 + 90, 8, 6.5]] },
+      ]);
     }
     if (dark) { // 퍽
       const u = (cyc - 8.35) / 0.65;
@@ -556,19 +524,18 @@
     S.ellipse(hx + 22, hy - 38, 20, 24, '#7a3c18'); S.ellipse(hx + 22, hy - 39, 18.6, 22.6, '#c8782c');
     { const r = rng(77); for (let i = 0; i < 150; i++) { const a = r() * 6.283, d = Math.sqrt(r()), q = r(); S.px(Math.round(hx + 22 + Math.cos(a) * d * 17), Math.round(hy - 39 + Math.sin(a) * d * 21), q < 0.4 ? '#e8a850' : q < 0.7 ? '#a85c20' : '#f4c878'); } }
     capsule(S, hx + 14, hy - 16, hx + 6, hy + 2, 5.4, '#7a3c18'); capsule(S, hx + 14, hy - 16, hx + 6, hy + 2, 4.2, '#f4ecd8');
-    S.ellipse(hx - 2, hy + 8, 19, 20, P.ln); S.ellipse(hx - 2, hy + 8, 17.8, 18.8, P.b); S.ellipse(hx - 9, hy + 14, 8, 11, P.dk);
-    for (let k = 0; k < 4; k++) finger(S, hx - 14 + k * 8, hy + 12 - k * 2, hx - 4 + k * 7, hy - 6 - k * 2, 4.6, k > 0, P);
-    finger(S, hx - 15, hy + 3, hx + 7, hy - 8, 5.4, true, P);   // 엄지: 주먹 위를 가로질러 뼈를 누른다 (2026-11-15: 전에는 주먹 아래에 있어 뼈 반대쪽이었다)
+    // 주먹 덩어리가 뼈 끝을 감싸고, 엄지가 위를 가로질러 뼈를 누른다
+    mitt(S, P, [{ s: [['e', hx - 1, hy + 8, 18, 19, -0.3]] }, { s: [['c', hx - 15, hy + 4, hx + 8, hy - 6, 6.5, 5]] }], { sk: 4 });
     // 오른손: 맥주 캔을 들었다 (건배하듯 까딱)
     const ch = Math.round(Math.sin(t * 1.3) * 2 + (bite ? -bite * 6 : 0)), bx = 146, by = 318 + ch;
     sleeve(S, 214, 452, bx + 22, by + 78, 23);
     cuff(S, bx + 16, by + 66, 22);
-    S.ellipse(bx + 16, by + 34, 20, 26, P.ln); S.ellipse(bx + 16, by + 34, 18.8, 24.8, P.b);
+    mitt(S, P, [{ s: [['e', bx + 18, by + 36, 19, 25]] }], { sk: 4 });   // 캔 뒤로 보이는 손바닥과 손등
     S.box(bx - 14, by - 6, 32, 62, '#1f7468'); S.rect(bx - 13, by - 4, 30, 58, '#2f9a8c'); S.rect(bx - 13, by - 4, 5, 58, '#62c4b4'); S.rect(bx + 12, by - 4, 5, 58, '#1f7468');
     S.rect(bx - 13, by + 12, 30, 20, '#f4f6f0'); K.text(S, bx - 9, by + 17, '달빛', '#1f7468', 's');
     S.ellipse(bx + 2, by - 6, 16, 5, '#9aa0b4'); S.ellipse(bx + 2, by - 7, 15, 4, '#e4e8f0'); S.ellipse(bx + 4, by - 6, 4, 1.6, '#2a2233');
-    for (let k = 0; k < 4; k++) finger(S, bx + 22, by + 8 + k * 11, bx - 6, by + 6 + k * 11, 4.8 - (k === 3 ? 0.6 : 0), true, P);
-    finger(S, bx + 26, by + 4, bx + 14, by - 12, 5.4, true, P);
+    // 캔 앞을 감싼 손끝 덩어리(상표 아래)와 캔 오른쪽 위의 엄지
+    mitt(S, P, [{ s: [['e', bx + 12, by + 45, 15, 12, -0.15]] }, { s: [['c', bx + 25, by + 28, bx + 19, by + 8, 6.5, 5]] }], { sk: 4 });
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   }
 

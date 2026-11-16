@@ -103,6 +103,33 @@ describe('이벤트와 종목 꼬리표', () => {
       expect(new Set(all.map((v) => v.title)).size, `${e.id}.${k}`).toBe(all.length);
     }
   });
+
+  // 새 사건 창의 "무슨 일" 칸: 폭 318px, 띄어쓰기에서만 줄을 바꾼다(keep-all).
+  // 본문 Galmuri9 18px(한글 18px) → 한 줄 17.5, 제목 Galmuri11 굵게 22px(한글 22px) → 한 줄 14.
+  // 폭은 한글(과 …·%·~) 1, 그 밖 0.5. 제목이 "{stock}, " / "{stock} "으로 시작하면 창에서 그 부분을 뗀다.
+  // {stock}은 가장 긴 종목 이름, {person}은 가장 긴 숨은 이름으로 잰다.
+  const lineWidth = (s: string) => [...s].reduce((a, ch) => a + (/[가-힣ㄱ-ㅎ…%~]/.test(ch) ? 1 : 0.5), 0);
+  const lineCount = (s: string, cap: number) => {
+    let n = 1;
+    let cur = -0.5;
+    for (const word of s.split(' ')) {
+      const ww = lineWidth(word);
+      if (cur < 0 || cur + 0.5 + ww <= cap) cur += 0.5 + ww;
+      else { n++; cur = ww; }
+    }
+    return n;
+  };
+  const longest = (xs: readonly string[]) => xs.reduce((a, b) => (lineWidth(b) > lineWidth(a) ? b : a), '');
+  const stockName = longest(STOCKS.map((s) => s.name));
+  const personName = longest(PEOPLE);
+  const fill = (s: string) => s.replaceAll('{stock}', stockName).replaceAll('{person}', personName);
+
+  it('새 사건 창에서 제목과 본문이 두 줄 안에 든다 (여러 벌 글도)', () => {
+    for (const e of EVENTS) for (const [k, st] of Object.entries(e.stages)) for (const v of [st, ...(st.versions ?? [])]) {
+      expect(lineCount(fill(v.title.replace(/^\{stock\}(, | )/, '')), 14), `${e.id}.${k} 제목: ${v.title}`).toBeLessThanOrEqual(2);
+      expect(lineCount(fill(v.body), 17.5), `${e.id}.${k} 본문: ${v.body}`).toBeLessThanOrEqual(2);
+    }
+  });
 });
 
 describe('숨은 이름', () => {

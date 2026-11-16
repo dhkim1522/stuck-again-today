@@ -14,7 +14,8 @@ import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList } from './StockList.tsx';
 
-export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string };
+/** 종목 화면. order가 있으면 그 주문 화면(수량 고르기)부터 연다 (사건 창의 판단 카드). n은 같은 종목을 다시 열 때 새로 여는 표시 */
+export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string; order?: 'buy' | 'sell'; n?: number };
 export type PhoneTab = 'mine' | 'discover' | 'news';
 
 const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
@@ -73,7 +74,9 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
           </button>
         </div>
       )}
-      {open && detail && <StockDetail game={game} t={t} id={view.id} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} />}
+      {open && detail && (
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} start={view.order} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} />
+      )}
       {open && !detail && (
         <>
           {tab === 'mine' && <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} />}

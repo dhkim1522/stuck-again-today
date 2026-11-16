@@ -1,5 +1,5 @@
 // 20시 결산 모달. 시안: docs/pixel/daily.src.html
-// 오늘의 손익, 게임이 써 주는 "오늘의 한 줄"(주인공 얼굴과 함께), 총자산, 가진 종목의 하루, 오늘 있었던 일.
+// 오늘의 손익, 게임이 써 주는 "오늘의 한 줄"(주인공 얼굴과 함께), 오늘의 판단(사건 창에서 고른 것과 그 뒤 결과, 많아야 셋), 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 // 맨 아래 [카드 보내기][닫기]: 카드 보내기는 결산 카드 미리보기(CardPreview.tsx, 시안 share.src.html)를 연다.
 
@@ -15,6 +15,7 @@ import { daySells, stockOf } from './market.ts';
 import { recentNews } from './news.ts';
 import { useLeave } from './motion.ts';
 import { canShareFiles, drawFace } from './shareCard.ts';
+import { dayCalls } from './calls.ts';
 
 /** 주인공 얼굴 (물린 날은 고개를 떨구고 눈물 한 방울) */
 function Face({ bad }: { bad: boolean }) {
@@ -56,7 +57,10 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
 
   // 오늘 판 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
   const sold = daySells(game.account, rec.day).slice(0, 3);
-  const heldRows = Math.max(1, 4 - sold.length);
+  // 오늘의 판단 (판단 카드): 많아야 셋. 있으면 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
+  const calls = dayCalls(game, rec.day);
+  const heldRows = Math.max(1, 4 - sold.length - calls.length);
+  const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length);
 
   const [leaving, close] = useLeave(onClose, rec);
 
@@ -86,6 +90,25 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
             <span className="t11">{rec.line}</span>
           </span>
         </div>
+        {calls.length > 0 && (
+          <>
+            <span className="t9 sub lab">오늘의 판단</span>
+            <div className="rows">
+              {calls.map((c) => (
+                <div key={`${c.stock}:${c.label}`} className="r call">
+                  <Logo stock={stockOf(c.stock)} size={28} />
+                  <span className="nm">
+                    <span className="t11">{stockOf(c.stock).name}</span>
+                    <span className="t9 sub">
+                      {c.label} →{c.after ? ' 그 뒤' : ''}
+                    </span>
+                  </span>
+                  <span className={`t11 ${tone(c.rate)}`}>{pct(c.rate)}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
         <div className="box px6">
           <div className="kv">
             <span className="t9 sub">총자산</span>
@@ -130,7 +153,7 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
           <>
             <span className="t9 sub lab">오늘 있었던 일</span>
             <div className="rows">
-              {events.slice(0, sold.length ? 3 : 4).map((e, i) => (
+              {events.slice(0, eventRows).map((e, i) => (
                 <div key={i} className="r">
                   <span className={`tag px6 t9${e.kind === 'life' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : undefined}>
                     {e.tag}

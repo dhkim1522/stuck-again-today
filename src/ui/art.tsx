@@ -135,5 +135,11 @@ export function Logo({ stock, size = 40 }: { stock: StockDef; size?: number }) {
   return <canvas ref={ref} width={20} height={20} className="logo" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
+/** 업종 그림 (업종 사건의 창: 그 업종 그림에 업종의 기본 바탕색) */
+export function SectorLogo({ sector, size = 40 }: { sector: string; size?: number }) {
+  const stock = STOCKS.find((s) => s.sector === sector && RANK.get(s.id) === 0) ?? STOCKS[0]!;
+  return <Logo stock={stock} size={size} />;
+}
+
 /** 주문 완료 표시 (18×18칸 체크) */
 export const CHECK = ['..................', '...............cc.', '..............ccc.', '.............ccc..', '............ccc...', '...........ccc....', '..........ccc.....', '.cc......ccc......', '.ccc....ccc.......', '..ccc..ccc........', '...cccccc.........', '....cccc..........', '.....cc...........'];

@@ -14,6 +14,7 @@ import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
+import { traded } from './calls.ts';
 
 const CW = 175;
 const CH = 96;
@@ -101,6 +102,7 @@ export function StockDetail({
   game,
   t,
   id,
+  start,
   onBack,
   onChange,
   onNews,
@@ -108,13 +110,15 @@ export function StockDetail({
   game: Game;
   t: GameTime;
   id: string;
+  /** 사건 창의 판단 카드에서 왔으면 그 주문 화면부터 */
+  start?: Side;
   onBack: () => void;
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
-  const [order, setOrder] = useState<Side | null>(() => (devFlags.includes('buy') ? 'buy' : null));
+  const [order, setOrder] = useState<Side | null>(() => start ?? (devFlags.includes('buy') ? 'buy' : null));
   const [done, setDone] = useState<Done | null>(null);
   // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
   useBackStep(!!order, 3, () => {
@@ -246,6 +250,7 @@ export function StockDetail({
           side={order}
           onBack={() => setOrder(null)}
           onDone={(r) => {
+            traded(game, id, r.side, r.price, t);
             setDone(r);
             onChange();
           }}

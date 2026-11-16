@@ -28,6 +28,15 @@ export function eventArtFor(template: string, stage?: string): { scene: string; 
   return s ?? { scene: art.scene, alt: art.alt };
 }
 
+/**
+ * 사건 창의 그림 칸은 358×160이라 그림(358×240)을 위로 이만큼(px) 올려 가운데를 자른다. 그림마다 다르면 여기에 한 줄. 적지 않은 그림은 -40
+ * (0이면 맨 위, -80이면 맨 아래)
+ */
+const CROP: Record<string, number> = { marketBoard: -36, earningsMiss: -40, drugVial: -30, seizedBoxes: -44, oilSign: -44 };
+export function cropOf(scene: string): number {
+  return CROP[scene] ?? -40;
+}
+
 const ROMANCE: EventArt = {
   scene: 'rumorWin',
   alt: '밤 골목에서 본 카페 창. 창가에 모자와 마스크를 쓴 사람과 머리가 긴 사람이 마주 앉아 있다. 앞쪽 구석에서 누군가 사진기를 들고 플래시를 터뜨린다.',

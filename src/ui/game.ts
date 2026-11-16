@@ -17,6 +17,7 @@ import type { NotifyState } from './notify.ts';
 import type { DexEntry } from './dex.ts';
 import type { Moment, MomentShot } from './moments.ts';
 import type { NoteState } from './note.ts';
+import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
@@ -63,6 +64,8 @@ interface Save {
   momentShots?: Record<number, MomentShot>;
   /** 수첩 (src/ui/note.ts): 마지막에 본 칸, 일기에서 본 마지막 결산 */
   note?: NoteState;
+  /** 판단 카드: 사건 창에서 고른 판단 (src/ui/calls.ts) */
+  calls?: Call[];
 }
 
 export interface GuideState {
@@ -84,6 +87,7 @@ export interface Game {
   moments?: Partial<Record<Moment, number>>;
   momentShots?: Record<number, MomentShot>;
   note?: NoteState;
+  calls?: Call[];
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
 }
@@ -210,7 +214,7 @@ export function load(): Game | null {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, guidePending: [] };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -369,7 +373,7 @@ export function replaceSave(data: string): void {
 
 /** 저장 글 (브라우저에 두는 것, 이어 하기로 올리는 것) */
 export function saveData(g: Game): string {
-  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note };
+  const s: Save = { v: 1, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls };
   return JSON.stringify(s);
 }
 

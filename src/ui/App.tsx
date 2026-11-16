@@ -7,9 +7,11 @@ import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { cardText, conditionsFor, pendingFork, portfolio, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { buy, cardText, conditionsFor, pendingFork, portfolio, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
-import { EventModal, entranceOf, TopAlert, type Entrance, type TopAlertItem } from './EventModal.tsx';
+import { EventModal, entranceOf, TopAlert, type TopAlertItem } from './EventModal.tsx';
+import { claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
+import { choose, devCalls } from './calls.ts';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
@@ -342,21 +344,37 @@ function specialPhone(game: Game, t: GameTime, m: Moment) {
   return { salary: v.salary, rent: v.rent, living: v.living, start: v.start, pay: v.pay };
 }
 
-/** 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저) */
-function devEvent(t: GameTime): { entry: NewsEntry; entrance: Entrance } | null {
+/** 사건 창 하나: 소식과 속보 연출의 세기(0이면 연출 없이 조용히) */
+type Shown = { entry: NewsEntry; level: Level | 0 };
+
+/**
+ * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
+ * 뒤에 n2면 그 딱지의 셋째 소식(0부터), good·bad면 호재·악재만, mine이면 가진 종목 소식만(-hold와 함께), own이면 그 종목을 12주 가진 계좌로, lv1·lv2·lv3이면 그 세기로 연출(없으면 계산한 세기), quiet면 연출 없이.
+ * 연출은 -fx300처럼 그 순간(ms)에 멈춰 볼 수 있다(EventModal.tsx)
+ */
+function devEvent(game: Game, t: GameTime): Shown | null {
+  const lvFlag = devFlags.find((f) => /^lv[123]$/.test(f));
+  const pick = (entry: NewsEntry | undefined): Shown | null => {
+    // -own: 그 소식의 종목을 그날 09:01에 12주 사 둔 계좌 (보유 딱지·팔래요 확인용)
+    if (entry?.item.stock && devFlags.includes('own')) buy(game.account, world, { day: entry.day, minute: TIME.regularOpen + 1 }, entry.item.stock, 12);
+    return entry ? { entry, level: devFlags.includes('quiet') ? 0 : lvFlag ? (Number(lvFlag.slice(2)) as Level) : levelOf(entry, game.account, t) } : null;
+  };
   // -art.earnings.miss, -art.political-theme.deny: 지난 40거래일에서 그 사건의 그 단계 소식을 띄운다 (단계별 그림 확인용, 단계는 빼도 된다)
   if (devArt) {
     const { tpl, stage } = devArt;
     const hit = recentNews(t, 40)
       .flatMap((g) => g.items)
       .find((e) => e.item.template === tpl && (!stage || e.item.stage === stage));
-    return hit ? { entry: hit, entrance: devFlags.includes('quiet') ? 'quiet' : entranceOf(hit) } : null;
+    return pick(hit);
   }
   const want = devFlags.includes('official') ? '공식 발표' : devFlags.includes('rumor') ? '소문' : null;
   if (!want) return null;
-  const all = recentNews(t, 5).flatMap((g) => g.items).filter((e) => e.item.tag === want);
-  const entry = all.find((e) => eventArtFor(e.item.template, e.item.stage)) ?? all[0];
-  return entry ? { entry, entrance: devFlags.includes('quiet') ? 'quiet' : entranceOf(entry) } : null;
+  const tone = devFlags.includes('good') ? 'good' : devFlags.includes('bad') ? 'bad' : null;
+  const all = recentNews(t, 5)
+    .flatMap((g) => g.items)
+    .filter((e) => e.item.tag === want && (!tone || verdictOf(e.item) === tone) && (!devFlags.includes('mine') || !!game.account.holdings[e.item.stock ?? '']));
+  const n = devFlags.find((f) => /^n\d+$/.test(f));
+  return pick(n ? all[Number(n.slice(1))] : (all.find((e) => eventArtFor(e.item.template, e.item.stage)) ?? all[0]));
 }
 
 /**
@@ -596,7 +614,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
   const [queue, setQueue] = useState<NewsEntry[]>([]);
-  const [shown, setShown] = useState<{ entry: NewsEntry; entrance: Entrance } | null>(() => devEvent(t));
+  // 화면 확인용 -calls: 그날 판단 셋을 고른 계좌 (결산의 오늘의 판단)
+  useState(() => devFlags.includes('calls') && devCalls(game));
+  const [shown, setShown] = useState<Shown | null>(() => devEvent(game, t));
+  // 같은 때 여럿이 뜨면 가장 센 것 하나만 연출하고, 나머지는 연출 없이 차례로 (그 소식들)
+  const quietNews = useRef(new Set<string>());
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
   const [card, setCard] = useState<CardShown | null>(null);
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
@@ -715,18 +737,23 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       } else openCard();
       return;
     }
+    // 새 소식: 크기와 상관없이, 폰을 보고 있어도 속보로 화면을 가로챈다 (사용자 결정 2026-11-17)
     if (queue.length) {
-      const [e, ...rest] = queue;
-      setQueue(rest);
-      play(entranceOf(e!) === 'official' ? 'official' : 'rumor');
-      if (e!.item.tag === '소문') fireGuide(game, 'first-rumor');
-      if (e!.item.tag === '공식 발표') fireGuide(game, 'first-official');
-      if (open) setAlert({ tag: e!.item.tag, title: e!.item.title, open: () => openNews(e!) });
-      else {
-        markSeen(game, e!.item.id);
-        recordDex(game, e!);
-        setShown({ entry: e!, entrance: entranceOf(e!) });
+      let e = queue[0]!;
+      let level: Level | 0 = 0;
+      if (!quietNews.current.has(e.item.id)) {
+        e = queue[strongest(queue, game.account, t)]!;
+        for (const x of queue) if (x !== e) quietNews.current.add(x.item.id);
+        level = claimLevel(levelOf(e, game.account, t), t.day);
       }
+      quietNews.current.delete(e.item.id);
+      setQueue(queue.filter((x) => x !== e));
+      play(entranceOf(e) === 'official' ? 'official' : 'rumor');
+      if (e.item.tag === '소문') fireGuide(game, 'first-rumor');
+      if (e.item.tag === '공식 발표') fireGuide(game, 'first-official');
+      markSeen(game, e.item.id);
+      recordDex(game, e);
+      setShown({ entry: e, level });
       return;
     }
     const rec = unseenSettle(game, t);
@@ -776,7 +803,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     recordDex(game, e);
     markSeen(game, e.item.id);
     setAlert(null);
-    setShown({ entry: e, entrance: 'quiet' });
+    setShown({ entry: e, level: 0 });
   };
 
   // 시계: 현실 1초마다 지금 게임 시각으로
@@ -1197,13 +1224,20 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           game={game}
           t={t}
           entry={shown.entry}
-          entrance={shown.entrance}
+          level={shown.level}
           onClose={() => setShown(null)}
-          onStock={(id) => {
+          onCall={(kind) => {
+            // 판단 카드: 고른 것을 남기고, 살래요·팔래요는 그 종목 주문 화면(수량 고르기)으로 바로
+            choose(game, shown.entry, kind, t);
+            const id = shown.entry.item.stock;
+            if (kind === 'watch' || !id) return;
             setShown(null);
+            setNote(null);
+            setSettings(null);
+            setFw(null);
             setOpen(true);
             setTab('mine');
-            setView({ kind: 'stock', id });
+            setView({ kind: 'stock', id, order: kind, n: Date.now() });
           }}
         />
       )}

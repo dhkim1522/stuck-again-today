@@ -126,6 +126,13 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-event-in.html'), wrapDoc(page));
 }
+{ // 속보 연출과 새 사건 창 (2026-11-16): 띠가 가로채 창이 된다. 세기 셋, 전·후, 후보 셋
+  const wc = ['wc.js', 'scene-event-board.js', 'scene-event-earnings.js', 'scene-event-drug.js', 'scene-event-embezzle.js', 'scene-event-oil.js'].map((f) => fs.readFileSync(path.join(dir, '..', 'watercolor', f), 'utf8')).join('\n');
+  const page = read('breaking.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => wc);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-breaking.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-breaking.html'), wrapDoc(page));
+  console.log('만듦: mock-breaking', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+}
 { // 생활 이벤트 카드 (선택지 두 개 / 확인만)
   const page = read('life.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__LIFE__*/', () => read('life-icons.js') + '\nvar LIFE_CARDS = ' + JSON.stringify(data('lifeCards.ts').LIFE_CARDS) + ';');
   fs.writeFileSync(path.join(dir, 'out', 'mock-life.page.html'), page);

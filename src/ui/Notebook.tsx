@@ -20,6 +20,7 @@ import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
+import { useDragClose } from './drag.ts';
 import { hasNewDiary, hasNewFriend, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import { canShareFiles } from './shareCard.ts';
 import './notebook.css';
@@ -175,6 +176,8 @@ export function Notebook({
   const [dlg, setDlg] = useState<FriendDlg | null>(devDlg);
   // 방금 추가한 친구 ("새" 딱지). 화면 확인용 -added면 다섯째 친구
   const [added, setAdded] = useState<string | null>(() => (devFlags.includes('added') ? 'Y6GW3K' : null));
+  // 초대장을 복사했다는 한 줄 (PC). 화면 확인용 -copied
+  const [toast, setToast] = useState(() => devFlags.includes('copied'));
   const date = world.calendar.dateOf(t.day);
   // 화면 확인용 -lottery: 남은 장으로 복권 한 장
   useEffect(() => {
@@ -197,7 +200,11 @@ export function Notebook({
   const invite = async (): Promise<boolean> => {
     const me = social.me();
     if (!me) return false;
-    await sendInvite(me);
+    // PC는 공유 시트 대신 복사만 하니, 복사했다고 한 줄 알린다
+    if ((await sendInvite(me)) === 'copied') {
+      setToast(true);
+      setTimeout(() => setToast(false), 1800);
+    }
     const ticket = await social.takeTicket(date);
     // (받는 사이 친구 칸이 같은 복권을 "이어서 긁기"로 먼저 띄웠으면 그대로)
     if (ticket) setDlg((d) => (d?.k === 'lottery' && d.ticket.id === ticket.id ? d : { k: 'lottery', ticket }));
@@ -220,11 +227,16 @@ export function Notebook({
   useCloser(closer, close);
   const move = leaving ? ' out' : enter ? ' in' : '';
   const shadeMove = leaving ? ' out' : enter && !swap ? ' in' : '';
+  // 칸 딱지 줄을 잡고 아래로 끌어 닫는다
+  const box = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
+  useDragClose(tabsRef, box, 'drop', onClose, shade);
   return (
     <>
-      <div className={`nb-shade${shadeMove}`} onClick={close} />
-      <div className={`nb${move}`} role="dialog" aria-modal="true" aria-label="수첩">
-        <div className="nb-tabs" role="tablist" aria-label="수첩 칸">
+      <div className={`nb-shade${shadeMove}`} ref={shade} onClick={close} />
+      <div className={`nb${move}`} ref={box} role="dialog" aria-modal="true" aria-label="수첩">
+        <div className="nb-tabs" ref={tabsRef} role="tablist" aria-label="수첩 칸">
           {NOTE_TABS.map((k) => (
             <button
               key={k}
@@ -291,6 +303,13 @@ export function Notebook({
               }}
             />
           )}
+        </OnStage>
+      )}
+      {toast && (
+        <OnStage>
+          <div className="toast px6 t11" role="status">
+            초대장을 복사했어요
+          </div>
         </OnStage>
       )}
     </>

@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { tone } from './format.ts';
+import { newsTag, tone } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { moveText, newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
@@ -44,7 +44,7 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
             return (
               <button key={e.item.id} type="button" className="news px6" onClick={() => onOpen(e)}>
                 <span className="m">
-                  <span className={`tag px6 t9${e.item.tag === '소문' ? '' : ' off'}`}>{e.item.tag}</span>
+                  <span className={`tag px6 t9${newsTag(e.item.tag)}`}>{e.item.tag}</span>
                   <span className="t9 sub">{newsWhen(e)}</span>
                   {!game.seen.includes(e.item.id) && <i className="new" aria-label="새 소식" />}
                 </span>

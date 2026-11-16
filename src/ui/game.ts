@@ -6,7 +6,7 @@
 import { TIME } from '../data/time.ts';
 import { advance, playerStart, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
-import { accountSnapshot, buy, loadAccount, newAccount, portfolio, saveAccount, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { accountSnapshot, buy, loadAccount, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { GUIDE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
@@ -256,6 +256,11 @@ function devGame(): Game {
   }
   if (devFlags.includes('hold') && (frozenAt ?? 0) >= 10 * 60) {
     buyMovers(g, { day: g.clock.game.day, minute: 10 * 60 });
+    // -sold: 산 것 중 하나를 11시에 모두 판다 (결산의 "오늘 판 종목" 확인용)
+    if (devFlags.includes('sold') && (frozenAt ?? 0) >= 11 * 60) {
+      const id = Object.keys(g.account.holdings)[0];
+      if (id) sell(g.account, world, { day: g.clock.game.day, minute: 11 * 60 }, id, g.account.holdings[id]!.qty);
+    }
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');

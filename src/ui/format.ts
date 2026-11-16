@@ -24,9 +24,14 @@ export function plainPct(rate: number): string {
   return `${(Math.abs(Math.round(rate * 1000)) / 10).toFixed(1)}%`;
 }
 
-/** 'up' | 'down' | '' : 등락 색 */
+/** 'up' | 'down' | '' : 등락 색. 화면에 0(0원, 0.0%)으로 보이는 값은 색 없이 */
 export function tone(n: number): string {
-  return n > 0 ? 'up' : n < 0 ? 'down' : '';
+  return n >= 0.0005 ? 'up' : n < -0.0005 ? 'down' : '';
+}
+
+/** 소식 딱지의 모양: 공식 발표는 어디서나 밝은 바탕(사건 창과 같게, UI_RULES 딱지), 나머지는 노랑 */
+export function newsTag(tag: string): string {
+  return tag === '공식 발표' ? ' official' : '';
 }
 
 /** '2026-11-16' → '11월 16일 월' */

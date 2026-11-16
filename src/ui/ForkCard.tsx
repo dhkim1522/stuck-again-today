@@ -82,15 +82,15 @@ export function ForkCard({ game, t, fork, onClose, onYes }: { game: Game; t: Gam
         {!picked && (y.cash || y.rent || y.livingPerDay) ? (
           <div className="money fork-money px6">
             {y.cash ? <Line label={y.scene?.home ? '이사비' : '한 번에'} value={`-${won(-y.cash)}원`} /> : null}
-            {y.rent ? <Line label="월세" value={`달마다 +${won(y.rent)}원`} /> : null}
-            {y.livingPerDay ? <Line label="생활비" value={`하루 +${won(y.livingPerDay)}원`} /> : null}
+            {y.rent ? <Line label="월세" value={`달마다 -${won(y.rent)}원`} /> : null}
+            {y.livingPerDay ? <Line label="생활비" value={`하루 -${won(y.livingPerDay)}원`} /> : null}
           </div>
         ) : null}
         {picked === 'yes' && (y.cash || y.rent || y.livingPerDay) ? (
           <div className="money fork-money px6 swap">
             {y.cash ? <Line label="나간 돈" value={`-${won(-y.cash)}원`} /> : null}
-            {y.rent ? <Line label="다음 달부터 월세" value={`+${won(y.rent)}원`} /> : null}
-            {y.livingPerDay ? <Line label="하루 생활비" value={`+${won(y.livingPerDay)}원`} /> : null}
+            {y.rent ? <Line label="다음 달부터 월세" value={`-${won(y.rent)}원`} /> : null}
+            {y.livingPerDay ? <Line label="하루 생활비" value={`-${won(y.livingPerDay)}원`} /> : null}
           </div>
         ) : null}
         {picked === 'no' && (

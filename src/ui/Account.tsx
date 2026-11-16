@@ -228,6 +228,7 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
         </button>
       </div>
       <span className="t9 sub ac-center">비밀번호를 잊었을 때</span>
+      <span className="t9 ac-warn ac-center">지금 한 번만 보여요</span>
       <button type="button" className="btn main px6 t11b" onClick={onDone}>
         저장했어요
       </button>

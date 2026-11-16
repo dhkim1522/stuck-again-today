@@ -12,6 +12,7 @@ import { Icon, paintRows } from './art.tsx';
 import { TEST_TOOLS, devFlags, save, setSpeed, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
+import { useDragClose } from './drag.ts';
 import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import { iosTab } from './push.ts';
@@ -53,11 +54,14 @@ export function FastChip({ game, onOpen }: { game: Game; onOpen: () => void }) {
 
 // ───────── 쇠테 (183×308칸을 2배로) ─────────
 
-/** 어두운 겉선, 연보라 쇠테 2칸(위·왼쪽 밝게, 아래·오른쪽 어둡게), 안쪽 어두운 홈, 머리줄, 귀퉁이 나사 넷 */
-function drawFrame(c: HTMLCanvasElement): void {
+/** 설정 창의 높이 (px): 가장 크면 수첩과 같은 616, 가장 작아도 머리줄·탭·두 줄은 들어가게 */
+const WIN_MAX = 616;
+const WIN_MIN = 300;
+
+/** 어두운 겉선, 연보라 쇠테 2칸(위·왼쪽 밝게, 아래·오른쪽 어둡게), 안쪽 어두운 홈, 머리줄, 귀퉁이 나사 넷. H는 칸 수(창 높이의 절반) */
+function drawFrame(c: HTMLCanvasElement, H: number): void {
   const g = c.getContext('2d')!;
   const W = 183;
-  const H = 308;
   const r = (x: number, y: number, w: number, h: number, col: string) => {
     g.fillStyle = col;
     g.fillRect(x, y, w, h);
@@ -131,7 +135,21 @@ export function Settings({
 }) {
   const frame = useRef<HTMLCanvasElement>(null);
   const sc = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => drawFrame(frame.current!), []);
+  const win = useRef<HTMLDivElement>(null);
+  const grab = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
+  // 창 높이는 내용에 맞춘다 (내용 칸 위 124px + 내용 + 아래 18px, 가장 크면 616px이고 넘치면 내용 칸이 스크롤)
+  const [h, setH] = useState(WIN_MAX);
+  useLayoutEffect(() => {
+    const el = sc.current!.firstElementChild as HTMLElement | null;
+    const fit = () => setH(Math.min(WIN_MAX, Math.max(WIN_MIN, Math.ceil((124 + (el?.offsetHeight ?? 0) + 18) / 2) * 2)));
+    fit();
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tab]);
+  useLayoutEffect(() => drawFrame(frame.current!, h / 2), [h]);
   // 탭을 바꾸면 맨 위, 본 탭을 기억
   useLayoutEffect(() => {
     sc.current!.scrollTop = 0;
@@ -151,12 +169,15 @@ export function Settings({
   useCloser(closer, close);
   const move = leaving ? ' out' : enter ? ' in' : '';
   const shadeMove = leaving ? ' out' : enter && !swap ? ' in' : '';
+  // 머리줄을 잡고 아래로 끌어 닫는다
+  useDragClose(grab, win, 'drop', onClose, shade);
 
   return (
     <>
-      <div className={`set-shade${shadeMove}`} onClick={close} />
-      <div className={`set-win${move}`} role="dialog" aria-modal="true" aria-label="설정">
-        <canvas className="set-frame" ref={frame} width={183} height={308} aria-hidden="true" />
+      <div className={`set-shade${shadeMove}`} ref={shade} onClick={close} />
+      <div className={`set-win${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }}>
+        <canvas className="set-frame" ref={frame} width={183} height={h / 2} style={{ height: h }} aria-hidden="true" />
+        <div className="set-grab" ref={grab} aria-hidden="true" />
         <div className="wtitle">
           <Icon name="gear" />
           <span className="t11b">설정</span>
@@ -171,7 +192,7 @@ export function Settings({
             </button>
           ))}
         </div>
-        <div className="set-sc" ref={sc}>
+        <div className="set-sc" ref={sc} style={{ height: h - 140 }}>
           {tab === 'game' && <GamePane game={game} onChange={touched} />}
           {tab === 'sound' && <SoundPane />}
           {tab === 'record' && <RecordPane game={game} t={t} />}
@@ -183,9 +204,9 @@ export function Settings({
 }
 
 /** 한 줄: 왼쪽 이름, 오른쪽 고르기 */
-function Row({ name, children }: { name: string; children: ReactNode }) {
+function Row({ name, note, children }: { name: string; note?: boolean; children: ReactNode }) {
   return (
-    <div className="srow">
+    <div className={`srow${note ? ' has-note' : ''}`}>
       <span className="t11">{name}</span>
       {children}
     </div>
@@ -207,9 +228,14 @@ function Seg({ label, names, value, onPick }: { label: string; names: [string, s
 
 const OFF_ON: [string, string] = ['끔', '켬'];
 
+/** 브라우저가 알림을 막고 있다 (한 번 거절했거나 사이트 설정에서 막음). 켬을 눌러도 물어볼 수 없다 */
+const notifyBlocked = () => canNotify() && Notification.permission === 'denied';
+
 function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
   const speed = game.clock.speed;
   const notifyOn = !!notifyState(game).on;
+  // 켬을 눌렀는데 브라우저가 막고 있으면 그 까닭과 푸는 법 한 줄 (화면 확인 -blocked)
+  const [blocked, setBlocked] = useState(() => devFlags.includes('blocked'));
   return (
     <section className="set-pane" role="tabpanel" aria-label="게임">
       <Row name="배속">
@@ -225,24 +251,39 @@ function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
       </Row>
       {/* 아이폰은 홈 화면에 추가한 앱에서만 알림이 된다 (사파리 탭에는 알림이 없다). 화면 확인 -ios */}
       {(devFlags.includes('ios') || (!canNotify() && iosTab())) && (
-        <Row name="알림">
-          <span className="t9 set-result">홈 화면 앱에서만 돼요</span>
-        </Row>
+        <>
+          <Row name="알림" note>
+            <span className="t9 set-result">홈 화면 앱에서만 돼요</span>
+          </Row>
+          <p className="t9 set-note">{'아이폰은 공유 → 홈 화면에 추가한 뒤\n그 앱에서 켤 수 있어요.'}</p>
+        </>
       )}
       {canNotify() && !devFlags.includes('ios') && (
-        <Row name="알림">
-          <Seg
-            label="알림"
-            names={OFF_ON}
-            value={notifyOn ? 1 : 0}
-            onPick={(v) => {
-              if (v === 0) {
-                declineNotify(game);
-                onChange();
-              } else if (!notifyOn) void askNotify(game).then(onChange);
-            }}
-          />
-        </Row>
+        <>
+          <Row name="알림" note={blocked}>
+            <Seg
+              label="알림"
+              names={OFF_ON}
+              value={notifyOn ? 1 : 0}
+              onPick={(v) => {
+                if (v === 0) {
+                  declineNotify(game);
+                  setBlocked(false);
+                  onChange();
+                } else if (!notifyOn)
+                  void askNotify(game).then((ok) => {
+                    setBlocked(!ok && notifyBlocked());
+                    onChange();
+                  });
+              }}
+            />
+          </Row>
+          {blocked && (
+            <p className="t9 set-note" role="status">
+              {'브라우저가 알림을 막고 있어요.\n주소창 자물쇠 → 알림 → 허용'}
+            </p>
+          )}
+        </>
       )}
     </section>
   );

@@ -6,7 +6,7 @@ import type { NewsItem } from '../engine/events.ts';
 import { epochDayToDate, dateToEpochDay } from '../engine/calendar.ts';
 import { dateLabel, pct } from './format.ts';
 import { world } from './game.ts';
-import { quote, stockOf } from './market.ts';
+import { quote, refPrice, stockOf } from './market.ts';
 
 /** 소식과, 그 소식이 주가에 반영된 거래일 (주말 소식은 다음 개장일) */
 export interface NewsEntry {
@@ -61,7 +61,7 @@ export function recentNews(t: GameTime, days = 5): { label: string; date: string
 function changeOn(id: string, n: number, t: GameTime): number | undefined {
   if (n === t.day) return quote(id, t).change;
   const s = world.day(n).stocks[id];
-  return s ? s.close / s.base - 1 : undefined;
+  return s ? s.close / refPrice(id, n) - 1 : undefined;
 }
 
 function average(ids: string[], n: number, t: GameTime): number {

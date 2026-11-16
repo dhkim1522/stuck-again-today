@@ -205,7 +205,7 @@ export const LIFE_CARDS: LifeCard[] = [
     id: 'subscriptions',
     pic: 'bill',
     title: '구독료가 한꺼번에 빠졌다',
-    text: 'OTT 셋, 음악 하나, 안 가는 헬스장. 몰아보기OTT 주주인데 할인은 없다.',
+    text: 'OTT 셋, 음악 하나, 안 가는 헬스장. 몰아보기OTT 실적은 내가 올려 주고 있다.',
     label: '구독료',
     cash: -52000,
     weight: 0.8,

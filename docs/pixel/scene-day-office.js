@@ -514,7 +514,7 @@
     }
   }
   function scene(M, snow) {
-    return { w: W, h: H, draw(S, t) {
+    return { w: W, h: H, draw(S, t, o) {
       S.lit.fill(1); S.L = 1; S.A = 1; S.unclip();
       back(S, t, M);
       if (snow) snowOutside(S, t);
@@ -522,6 +522,8 @@
       K.over(S, getFrame(M));
       across(S, t, M);
       K.over(S, getFront(M));
+      // 게임이 o.month('11월')를 넘기면 칸막이 달력의 달을 그 달로 (없으면 그림마다 정한 달)
+      if (o && o.month) { const L0 = S.L; S.L = 1; S.rect(8, PY + 7, 30, 13, '#d8454c'); K.text(S, 8 + Math.floor((30 - K.textW(o.month, 's')) / 2), PY + 9, o.month, '#fffaea', 's'); S.L = L0; }
       live(S, t, M);
       return OPT;
     } };

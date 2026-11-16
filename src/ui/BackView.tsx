@@ -8,7 +8,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { backSummary, totalNow, type Away } from './back.ts';
 import './back.css';
 import { WcCut } from './EventModal.tsx';
-import { pct, tone, won } from './format.ts';
+import { newsTag, pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsWhen } from './news.ts';
@@ -44,7 +44,7 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
             <WcCut key={card.item.id} scene={eventArtFor(card.item.template, card.item.stage)!.scene} alt={eventArtFor(card.item.template, card.item.stage)!.alt} />
             <span className="cap">
               <span className="m">
-                <span className="tag px6 t9 off">{card.item.tag}</span>
+                <span className={`tag px6 t9${newsTag(card.item.tag)}`}>{card.item.tag}</span>
                 <span className="t9 sub">
                   {WEEKDAY_NAMES[weekday(dateToEpochDay(card.item.date))]} {newsWhen(card)}
                 </span>
@@ -115,7 +115,7 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
               <span className="t9 sub">그동안 있었던 일</span>
               {sum.happened.map((h, k) => (
                 <div key={k} className="r">
-                  <span className={`tag px6 t9${h.kind === 'off' ? ' off' : ''}`} style={h.kind === 'life' ? LIFE_TAG : undefined}>
+                  <span className={`tag px6 t9${h.kind === 'life' ? '' : newsTag(h.tag)}`} style={h.kind === 'life' ? LIFE_TAG : undefined}>
                     {h.tag}
                   </span>
                   <span className="t9 nm">{h.text}</span>

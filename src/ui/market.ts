@@ -36,11 +36,33 @@ function lastIndex(t: GameTime): number {
 export interface Quote {
   stock: StockDef;
   price: number;
-  /** 기준가 (전날 정규장 종가) */
+  /** 등락의 기준: 전날 종가 (refPrice) */
   base: number;
   /** 오늘 등락률 (0.03 = +3%) */
   change: number;
   limit: 'upper' | 'lower' | null;
+}
+
+/** 거래일마다 종목의 종가(20:00 마지막 값). 같은 날을 여러 번 묻는 일이 많아 따로 기억해 둔다 */
+const closes = new Map<number, Map<string, number>>();
+function closeOf(id: string, day: number): number | undefined {
+  let m = closes.get(day);
+  if (!m) {
+    m = new Map(Object.entries(world.day(day).stocks).map(([sid, s]) => [sid, s.close]));
+    closes.set(day, m);
+    if (closes.size > 90) closes.delete(closes.keys().next().value!);
+  }
+  return m.get(id);
+}
+
+/**
+ * 그날 등락을 재는 기준: 전날 종가(20:00 마지막 값, 장 열기 전 화면의 "어제 종가").
+ * 계좌의 오늘 손익(20시 결산 때의 총자산이 기준)과 같은 기준이라, 장 열기 전 "어제 종가"와 장이 열린 뒤 "오늘" 등락이 이어진다.
+ * 엔진의 상·하한가 폭은 정규장 종가(base)에서 잰다(세계는 그대로).
+ */
+export function refPrice(id: string, day: number): number {
+  const prev = day > 0 ? closeOf(id, day - 1) : undefined;
+  return prev ?? world.day(day).stocks[id]?.base ?? stockOf(id).price;
 }
 
 export function quote(id: string, t: GameTime): Quote {
@@ -49,7 +71,8 @@ export function quote(id: string, t: GameTime): Quote {
   const d = before && t.day === 0 ? undefined : world.day(day).stocks[id];
   if (!d) return { stock, price: stock.price, base: stock.price, change: 0, limit: null };
   const price = world.price(id, t);
-  return { stock, price, base: d.base, change: price / d.base - 1, limit: price >= d.upper ? 'upper' : price <= d.lower ? 'lower' : null };
+  const base = refPrice(id, day);
+  return { stock, price, base, change: price / base - 1, limit: price >= d.upper ? 'upper' : price <= d.lower ? 'lower' : null };
 }
 
 /** 그날 상장돼 있는 종목 전부, 오늘 많이 움직인 순 */
@@ -113,7 +136,7 @@ export function series(id: string, range: Range, t: GameTime): Series {
     const today = n === day;
     const d = world.day(n).stocks[id];
     if (!d) continue;
-    if (!s.length) base = d.base;
+    if (!s.length) base = refPrice(id, n);
     const per = MINUTES_PER_DAY / r.perDay;
     const upto = today ? idx : MINUTES_PER_DAY - 1;
     if (today && n === t.day) {
@@ -157,6 +180,56 @@ export function closedText(t: GameTime): string {
   const next = world.calendar.epochDayOf(t.day + 1);
   const when = next - today === 1 ? '내일' : `${WEEKDAY_NAMES[weekday(next)]}요일`;
   return `장 마감 · ${when} 08:00에 열려요`;
+}
+
+/** 그날 판 종목 (종목마다 묶어서, 많이 번·잃은 순): 수량, 판 손익(장부에 손익이 없는 옛 기록이면 undefined), 판 손익률 */
+export function daySells(a: Account, day: number): { stock: string; qty: number; pnl?: number; rate?: number }[] {
+  const by = new Map<string, { stock: string; qty: number; amount: number; pnl?: number; old: boolean }>();
+  for (const e of a.ledger) {
+    if (e.day !== day || e.kind !== 'sell' || !e.stock) continue;
+    const s = by.get(e.stock) ?? { stock: e.stock, qty: 0, amount: 0, pnl: 0, old: false };
+    s.qty += e.qty ?? 0;
+    s.amount += e.amount;
+    if (e.pnl == null) s.old = true;
+    else s.pnl = (s.pnl ?? 0) + e.pnl;
+    by.set(e.stock, s);
+  }
+  return [...by.values()]
+    .map((s) => (s.old ? { stock: s.stock, qty: s.qty } : { stock: s.stock, qty: s.qty, pnl: s.pnl!, rate: s.pnl! / Math.max(1, s.amount - s.pnl!) }))
+    .sort((x, y) => Math.abs(y.pnl ?? 0) - Math.abs(x.pnl ?? 0));
+}
+
+/**
+ * 오늘 종목마다 번·잃은 돈 (판 것 포함): 지금 평가 금액 + 오늘 판 돈 − 오늘 산 돈 − 아침에 들고 있던 수량 × 전날 종가.
+ * 계좌의 오늘 손익과 같은 기준(전날 종가)이라 모두 더하면 오늘 매매 손익이 된다. rate는 그 종목에 걸었던 돈에 견준 비율.
+ */
+export function stockDayPnl(a: Account, t: GameTime): { stock: string; pnl: number; rate: number }[] {
+  const ids = new Set<string>(Object.keys(a.holdings));
+  const trades = a.ledger.filter((e) => e.day === t.day && (e.kind === 'buy' || e.kind === 'sell') && e.stock);
+  for (const e of trades) ids.add(e.stock!);
+  const out: { stock: string; pnl: number; rate: number }[] = [];
+  for (const id of ids) {
+    const now = a.holdings[id]?.qty ?? 0;
+    let bought = 0;
+    let sold = 0;
+    let cost = 0;
+    let got = 0;
+    for (const e of trades) {
+      if (e.stock !== id) continue;
+      if (e.kind === 'buy') {
+        bought += e.qty ?? 0;
+        cost += -e.amount;
+      } else {
+        sold += e.qty ?? 0;
+        got += e.amount;
+      }
+    }
+    const start = Math.max(0, now - bought + sold);
+    const startValue = start * refPrice(id, t.day);
+    const pnl = now * world.price(id, t) + got - cost - startValue;
+    out.push({ stock: id, pnl, rate: pnl / Math.max(1, startValue + cost) });
+  }
+  return out;
 }
 
 /** 오늘 손익 (원, 손익률). 20시 결산 뒤에는 결산의 값 (엔진은 결산 때 다음 날 기준을 새로 잡는다) */

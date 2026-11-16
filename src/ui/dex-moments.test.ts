@@ -111,6 +111,27 @@ describe('특별 장면의 때', () => {
     expect(v.rows).toEqual([]);
   });
 
+  it('물린 날 폰과 결산: 아침에 판 종목도 그날 손익에 들어간다 (판 손익은 장부에 남는다)', async () => {
+    const { buy, sell, newAccount } = await import('../engine/player.ts');
+    const Mk = await import('./market.ts');
+    const a = newAccount(G.world, G.world.calendar.dateOf(d0));
+    const id = 'hanbit-semi';
+    // 전날에 사 두고, 오늘 아침에 판다
+    expect(buy(a, G.world, { day: d0, minute: 10 * 60 }, id, 10).ok).toBe(true);
+    const r = sell(a, G.world, { day: d0 + 1, minute: 9 * 60 }, id, 10);
+    const bought = a.ledger.find((e) => e.kind === 'buy')!;
+    expect(r.ok && r.pnl).toBe(r.ok ? (r.price - bought.price!) * 10 : NaN);
+    expect(a.ledger.find((e) => e.kind === 'sell')?.pnl).toBe(r.ok ? r.pnl : NaN);
+    const sold = Mk.daySells(a, d0 + 1);
+    expect(sold).toEqual([{ stock: id, qty: 10, pnl: r.ok ? r.pnl : 0, rate: expect.any(Number) }]);
+    const t = { day: d0 + 1, minute: 19 * 60 };
+    const row = Mk.stockDayPnl(a, t).find((s) => s.stock === id)!;
+    // 아침에 들고 있던 10주 × 전날 종가에서 판 값까지
+    expect(row.pnl).toBeCloseTo(((r.ok ? r.price : 0) - Mk.refPrice(id, d0 + 1)) * 10);
+    const v = M.momentPhone({ ...g, account: a }, t, 'bigLoss');
+    expect(v.rows?.[0]?.[0]).toBe(id);
+  });
+
   it('최근 7거래일 안에 나왔으면 쉬고, 7거래일이 지나면 다시', () => {
     let pay = -1;
     for (let n = d0; n < d0 + 40 && pay < 0; n++) if (g.account.ledger.some((e) => e.kind === 'salary' && e.day === n)) pay = n;

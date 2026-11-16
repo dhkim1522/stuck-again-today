@@ -1,13 +1,14 @@
 // 폰 시트: 닫혀 있으면 아래에 "내 투자" 한 줄만 보이고, 누르면 올라와 증권 앱이 된다.
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
 import { pct, tone, won } from './format.ts';
 import { world, type Game } from './game.ts';
 import { todayPnl } from './market.ts';
+import { useDragClose } from './drag.ts';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
@@ -38,9 +39,13 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
   const total = portfolio(game.account, world, t).total;
   const today = todayPnl(game.account, t).rate;
   const detail = (tab === 'mine' || tab === 'discover') && view.kind === 'stock';
+  // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
+  const sheet = useRef<HTMLDivElement>(null);
+  const grip = useRef<HTMLButtonElement>(null);
+  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open);
 
   return (
-    <div className={`sheet px-top${open ? ' open' : ''}`}>
+    <div className={`sheet px-top${open ? ' open' : ''}`} ref={sheet}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
         <span className="brand t9" aria-label="증권 앱 이름">
@@ -48,7 +53,7 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
           개미증권
         </span>
       )}
-      <button type="button" className="grip" aria-label={open ? '폰 닫기' : '폰 열기'} onClick={() => setOpen(!open)}>
+      <button type="button" className="grip" ref={grip} aria-label={open ? '폰 닫기' : '폰 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
       {!open && (

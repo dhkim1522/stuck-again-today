@@ -45,9 +45,9 @@
     S.rect(sx, sy, sw, sh, '#151228');
     // 종목 이름
     S.px(sx + 5, sy + 7, '#9d97d6'); S.px(sx + 4, sy + 8, '#9d97d6'); S.px(sx + 3, sy + 9, '#9d97d6'); S.px(sx + 4, sy + 10, '#9d97d6'); S.px(sx + 5, sy + 11, '#9d97d6');
-    S.box(sx + 10, sy + 4, 11, 11, '#84407a'); S.rect(sx + 14, sy + 6, 3, 7, '#fcd58e'); S.rect(sx + 12, sy + 8, 7, 3, '#fcd58e');
-    K.text(S, sx + 24, sy + 5, (o && o.name) || '별빛엔터', '#ece5d6', 's');
-    S.rect(sx + sw - 9, sy + 6, 3, 7, '#fcd58e'); S.rect(sx + sw - 11, sy + 8, 7, 3, '#fcd58e');
+    K.stockLogo(S, sx + 9, sy + 3, o);
+    const xn = K.text(S, sx + 24, sy + 5, (o && o.name) || '별빛엔터', '#ece5d6', 's');
+    if (xn <= sx + sw - 13) { S.rect(sx + sw - 9, sy + 6, 3, 7, '#fcd58e'); S.rect(sx + sw - 11, sy + 8, 7, 3, '#fcd58e'); }   // 이름이 길면 관심 표시를 빼고 이름을 끝까지
     // 지금 값과 오늘 등락
     const xe = S.digits(sx + 5, sy + 22, (o && o.price) || '48350', '#ece5d6', 2);
     K.text(S, xe + 1, sy + 23, '원', '#9d97d6', 's');

@@ -6,12 +6,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT } from '../engine/player.ts';
 import { CHECK, Icon, Logo } from './art.tsx';
-import { won } from './format.ts';
+import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, fireGuide, save, world, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
+import { useBackStep } from './backstep.ts';
 
 const CW = 175;
 const CH = 96;
@@ -83,9 +84,8 @@ function Chart({ data, name }: { data: Series; name: string }) {
         onPointerUp={(e) => e.pointerType !== 'mouse' && setHx(null)}
       />
       {hx != null && (
-        <div className={`tip t9 px6 ${p >= 0 ? 'up' : 'down'}`}>
-          {won(v)}원 {p >= 0 ? '+' : ''}
-          {p.toFixed(1)}%
+        <div className={`tip t9 px6 ${tone(p / 100)}`}>
+          {won(v)}원 {pct(p / 100)}
         </div>
       )}
     </div>
@@ -93,7 +93,8 @@ function Chart({ data, name }: { data: Series; name: string }) {
 }
 
 type Side = 'buy' | 'sell';
-type Done = { side: Side; qty: number; price: number; amount: number };
+/** pnl: 매도면 판 손익 (체결 화면의 실현 손익) */
+type Done = { side: Side; qty: number; price: number; amount: number; pnl?: number };
 
 export function StockDetail({
   game,
@@ -114,6 +115,11 @@ export function StockDetail({
   const [range, setRange] = useState<Range>('d');
   const [order, setOrder] = useState<Side | null>(() => (devFlags.includes('buy') ? 'buy' : null));
   const [done, setDone] = useState<Done | null>(null);
+  // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
+  useBackStep(!!order, 3, () => {
+    setDone(null);
+    setOrder(null);
+  });
   const q = quote(id, t);
   const data = series(id, range, t);
   const h = a.holdings[id];
@@ -122,7 +128,6 @@ export function StockDetail({
   const watched = a.watch.includes(id);
 
   const d = q.price - data.base;
-  const up = d >= 0;
   const noBuy = q.limit === 'upper';
   const noSell = q.limit === 'lower';
 
@@ -157,9 +162,8 @@ export function StockDetail({
           <small>원</small>
           {!open && <small className="sub"> · {t.minute < 480 ? '어제 종가' : '종가'}</small>}
         </span>
-        <span className={`t11 ${up ? 'up' : 'down'}`}>
-          {up ? '+' : '-'}
-          {won(Math.abs(d))}원 ({Math.abs((d / data.base) * 100).toFixed(1)}%) <span className="t9 sub">{data.label}</span>
+        <span className={`t11 ${tone(d / data.base)}`}>
+          {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label}</span>
           {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
         </span>
       </div>
@@ -187,9 +191,8 @@ export function StockDetail({
               {(() => {
                 const pnl = (q.price - h.avg) * h.qty;
                 return (
-                  <span className={`t11 ${pnl >= 0 ? 'up' : 'down'}`}>
-                    {pnl >= 0 ? '+' : '-'}
-                    {won(Math.abs(pnl))}원 ({Math.abs((q.price / h.avg - 1) * 100).toFixed(1)}%)
+                  <span className={`t11 ${tone(q.price / h.avg - 1)}`}>
+                    {signedWon(pnl)} ({plainPct(q.price / h.avg - 1)})
                   </span>
                 );
               })()}
@@ -199,7 +202,7 @@ export function StockDetail({
       </div>
       {news && (
         <button type="button" className="newsrow px6" onClick={() => onNews({ item: news.item, day: news.day })}>
-          <span className={`tag px6 t9 ${news.item.tag === '소문' ? '' : 'off'}`}>{news.item.tag}</span>
+          <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>
           <span className="t9 tt">{news.item.title}</span>
           <span className="t9 sub">{news.when}</span>
         </button>
@@ -255,19 +258,25 @@ export function StockDetail({
 
 function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void }) {
   const a = game.account;
-  const [qty, setQty] = useState(0);
+  const [typed, setTyped] = useState(0);
+  // "최대"를 눌렀으면 체결 때까지 최대를 따라간다 (값이 움직여도 1주 넘쳐 꺼지지 않게). 숫자를 누르면 그 수로
+  const [atMax, setAtMax] = useState(false);
   const [fail, setFail] = useState('');
   const q = quote(id, t);
   const isBuy = side === 'buy';
   const mx = isBuy ? maxBuy(a, world, t, id) : (a.holdings[id]?.qty ?? 0);
+  const qty = atMax ? mx : typed;
   const over = qty > mx;
   const name = isBuy ? '매수' : '매도';
   const press = (k: string) => {
     setFail('');
-    setQty((v) => (k === '지움' ? Math.floor(v / 10) : k === '모두 지움' ? 0 : Math.min(99999, v * 10 + Number(k))));
+    setAtMax(false);
+    const v = qty;
+    setTyped(k === '지움' ? Math.floor(v / 10) : k === '모두 지움' ? 0 : Math.min(99999, v * 10 + Number(k)));
   };
   const go = () => {
-    const r = isBuy ? buy(a, world, t, id, qty) : sell(a, world, t, id, qty);
+    const n = atMax ? (isBuy ? maxBuy(a, world, t, id) : (a.holdings[id]?.qty ?? 0)) : qty;
+    const r = isBuy ? buy(a, world, t, id, n) : sell(a, world, t, id, n);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
@@ -275,11 +284,11 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     save(game);
     play(isBuy ? 'buy' : 'sell');
     track('trade', { side });
-    onDone({ side, qty: r.qty, price: r.price, amount: r.amount });
+    onDone({ side, qty: r.qty, price: r.price, amount: r.amount, pnl: r.pnl });
   };
   // 마이너스 통장: 매수만 막는다 (매도는 된다)
   const minus = isBuy && a.cash < 0;
-  const warn = fail || (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') || (over ? (isBuy ? `현금이 모자라요. 최대 ${mx}주까지 돼요.` : `가진 것보다 많아요. 최대 ${mx}주까지 돼요.`) : '');
+  const warn = fail || (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') || (over ? (isBuy ? `현금이 모자라요. 최대 ${won(mx)}주까지 돼요.` : `가진 것보다 많아요. 최대 ${won(mx)}주까지 돼요.`) : '');
   return (
     <div className="over">
       <div className="bar">
@@ -297,8 +306,15 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
       </div>
       <div className="qty">
         <span className="t9 sub">몇 주 {name}할까요?</span>
-        <span className="t14 big">{qty}주</span>
-        <span className="t9 sub">{qty ? `약 ${won(qty * q.price)}원` : '아래에서 수량을 눌러 주세요'}</span>
+        <span className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}주</span>
+        {/* 넘치면 금액 대신 그 까닭을 수량 바로 아래에 (주문 후 잔액이 큰 마이너스로 보이지 않게) */}
+        {warn ? (
+          <span className="t9 qwarn" role="status">
+            {warn}
+          </span>
+        ) : (
+          <span className="t9 sub">{qty ? `약 ${won(qty * q.price)}원` : '아래에서 수량을 눌러 주세요'}</span>
+        )}
       </div>
       <div className="pct" role="group" aria-label="빠른 수량">
         {[
@@ -311,9 +327,11 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
             key={label}
             type="button"
             className="t9 px6"
+            aria-pressed={p === 1 ? atMax : undefined}
             onClick={() => {
               setFail('');
-              setQty(Math.max(0, Math.floor(mx * (p as number))));
+              setAtMax(p === 1);
+              setTyped(Math.max(0, Math.floor(mx * (p as number))));
             }}
           >
             {label}
@@ -323,11 +341,11 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
       <div className="sum px6">
         <div className="kv">
           <span className="t9 sub">{name} 가능</span>
-          <span className="t9">최대 {mx}주</span>
+          <span className="t9">최대 {won(mx)}주</span>
         </div>
         <div className="kv">
           <span className="t9 sub">주문 후 잔액</span>
-          <span className="t9">{won(a.cash + (isBuy ? -1 : 1) * qty * q.price)}원</span>
+          <span className={over && isBuy ? 't9 sub' : 't9'}>{over && isBuy ? '-' : `${won(a.cash + (isBuy ? -1 : 1) * qty * q.price)}원`}</span>
         </div>
       </div>
       <div className="pad">
@@ -337,12 +355,9 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           </button>
         ))}
       </div>
-      <div className="warn t9" role="status">
-        {warn}
-      </div>
       <div className="acts">
         <button type="button" className={`act px6 t11b ${side}`} disabled={!qty || over} onClick={go}>
-          {qty && !over ? `${qty}주 ${name}` : name}
+          {qty && !over ? `${won(qty)}주 ${name}` : name}
         </button>
       </div>
     </div>
@@ -360,11 +375,17 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
     <div className="over done">
       <canvas ref={ref} width={18} height={18} aria-hidden="true" />
       <span className="t14">
-        {done.qty}주를 {done.side === 'buy' ? '매수했어요' : '매도했어요'}
+        {won(done.qty)}주를 {done.side === 'buy' ? '매수했어요' : '매도했어요'}
       </span>
       <span className="t9 sub">
         한 주에 {won(done.price)}원 · 모두 {won(done.amount)}원
       </span>
+      {/* 매도는 판 손익(실현 손익)을 함께 */}
+      {done.side === 'sell' && done.pnl != null && (
+        <span className={`t11 ${tone(done.pnl / Math.max(1, done.amount - done.pnl))}`}>
+          실현 손익 {signedWon(done.pnl)} ({plainPct(done.pnl / Math.max(1, done.amount - done.pnl))})
+        </span>
+      )}
       <div className="acts" style={{ alignSelf: 'stretch', marginTop: 24, padding: 0 }}>
         <button type="button" className="act ok px6 t11b" onClick={onOk}>
           확인

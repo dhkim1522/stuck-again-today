@@ -184,11 +184,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .act:disabled { background: var(--line); color: var(--dim); box-shadow: none; cursor: default; }
 
 /* 주문 화면: 종목 화면 위로 덮인다 */
-.over { position: absolute; inset: 28px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; }
+/* 맨 윗줄 48px(앱 이름 "개미증권"·손잡이)는 덮지 않는다 */
+.over { position: absolute; inset: 48px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; }
 .qty { padding: 18px 20px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .qty .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.qty .big.warned { color: var(--sun); }
+.qty .qwarn { color: var(--sun); text-align: center; word-break: keep-all; }
 .pct { margin: 14px 20px 0; display: flex; gap: 6px; }
 .pct button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
+.pct button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .sum { margin: 12px 20px 0; padding: 10px 16px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
 .pad { margin: 10px 20px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pad button { height: 52px; background: var(--card); }
@@ -255,6 +259,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 /* 폰이 열려 있을 때 뜨는 알림 한 줄 */
 .alert { position: absolute; left: 16px; right: 16px; top: 16px; height: 64px; background: var(--ink); color: #151228; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 280ms var(--ease-out) both; }
 .alert .tag { background: #151228; color: var(--sun); }
+.alert .tag.official { color: var(--ink); } /* 알림 띠는 바탕이 밝아 딱지를 뒤집는다: 공식 발표는 밝은 글자 */
 .alert .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @keyframes drop { from { transform: translateY(-90px); opacity: 0; } to { transform: none; opacity: 1; } }
 .reduce-motion .alert { animation: none; }
@@ -269,7 +274,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .news .m { display: flex; align-items: center; gap: 8px; }
 .news .new { width: 6px; height: 6px; background: var(--up); margin-left: auto; }
 .dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
-.news .tag.off { background: var(--line); color: var(--ink); }
 /* 화면 확인용(주소에 -still): 연출 없이 다 뜬 모습 */
 .event-layer.still *, #stage:has(.event-layer.still) #scene { animation: none !important; }
 .alert.still { animation: none; }
@@ -292,9 +296,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 /* ───────── 20시 결산 (시안 daily.src.html) ───────── */
 .event-layer.settle .scrim { background: rgba(13, 11, 26, 0.7); animation: fade 320ms var(--ease-out) both; }
 .event-layer.settle .modal { animation: rise 320ms var(--ease-out) both; }
-.modal.settle-modal { top: 64px; padding: 18px; gap: 12px; }
+.modal.settle-modal { top: 64px; padding: 18px; gap: 12px; max-height: 764px; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
 .settle-modal .top { display: flex; align-items: center; gap: 10px; }
-.settle-modal .tag.off { background: var(--line); color: var(--ink); }
 .pnl { display: flex; flex-direction: column; gap: 2px; }
 .pnl .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
 .pnl .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
@@ -330,7 +333,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .back .prog { display: flex; gap: 4px; padding: 0 18px 14px; }
 .back .prog i { flex: 1; height: 4px; background: var(--line); }
 .back .prog i.on { background: var(--sun); }
-.back .tag.off { background: var(--line); color: var(--ink); }
 .back .sum { position: relative; width: 358px; background: var(--sheet); padding: 18px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
 .back .box { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
 .back .r { display: flex; align-items: center; gap: 8px; min-height: 30px; }
@@ -361,10 +363,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .bar .nm > .t9 { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; }
 .bar .ic { flex: none; }
 
-/* 처음 안내 한 줄 (시안 flow.src.html #guide): 폰 시트 윗가장자리 바로 위, 폰이 열려 있으면 아래 탭 바로 위 */
-.guide { position: absolute; left: 16px; right: 16px; bottom: 128px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(16px); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
-.guide.over-tabs { bottom: 88px; }
-.guide.over-sleep { bottom: 192px; } /* 잠자기 버튼 위로 */
+/* 처음 안내 한 줄 (시안 flow.src.html #guide): 위쪽 시계 바로 아래(장면의 주인공·손에 든 폰·잠자기 단추를 가리지 않게, V3 평가),
+   폰이 열려 있으면 아래 탭 바로 위 */
+.guide { position: absolute; left: 16px; right: 16px; top: 104px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(-16px); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
+.guide.over-tabs { top: auto; bottom: 88px; transform: translateY(16px); }
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; background: #96d6d8; color: #151228; padding: 1px 8px 3px; }
 .guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; }
@@ -387,3 +389,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .blink-dark { position: absolute; inset: 0; background: #0d0b1a; opacity: 0; pointer-events: none; z-index: 6; animation: blinkdark 900ms ease-in-out both; }
 @keyframes blinkdark { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
 .reduce-motion .blink-dark { animation: none; }
+/* 짧은 알림 한 줄 (PC에서 초대장을 복사했을 때): 수첩 바로 아래 가운데에 잠깐 */
+.toast { position: absolute; left: 50%; top: 728px; transform: translateX(-50%); z-index: 9; background: #151228; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 16px 12px; white-space: nowrap; pointer-events: none; animation: toastin 1800ms var(--ease-out) both; }
+@keyframes toastin { 0% { opacity: 0; transform: translate(-50%, 12px); } 14% { opacity: 1; transform: translate(-50%, 0); } 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
+.reduce-motion .toast { animation: none; }
+/* 끌어 닫는 손잡이: 끄는 동안 브라우저가 화면을 밀지 않게 */
+.sheet.open .grip, .nb-tabs { touch-action: none; }

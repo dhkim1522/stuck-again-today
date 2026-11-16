@@ -5,6 +5,11 @@
 .set-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
 .set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; --rim: #c2bcf0; }
 .set-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
+/* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (닫기 단추 자리는 비운다) */
+.set-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
+/* 알림이 막혀 있을 때 고르기 아래 한 줄 */
+.set-note { white-space: pre-line; margin: -4px 0 0; padding: 0 0 14px; color: var(--sun); line-height: 28px; word-break: keep-all; box-shadow: inset 0 -2px 0 var(--line); }
+.srow.has-note { box-shadow: none; }
 
 /* 머리줄: 톱니 + "설정", 오른쪽 닫기 */
 .wtitle { position: absolute; left: 24px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: var(--sub); }

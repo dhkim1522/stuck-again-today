@@ -9,7 +9,7 @@ import { MONEY } from '../data/money.ts';
 import { livingCosts, portfolio } from '../engine/player.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
-import { quote, todayPnl } from './market.ts';
+import { quote, stockDayPnl, todayPnl } from './market.ts';
 
 export type Moment = 'upperDay' | 'bigLoss' | 'bigWin' | 'payday';
 const ORDER: Moment[] = ['upperDay', 'bigLoss', 'bigWin', 'payday'];
@@ -40,8 +40,8 @@ export function specialMoment(g: Game, t: GameTime): Moment | undefined {
 /**
  * 특별 장면 속 폰 화면에 쓸 게임 값. 장면 그림(docs/pixel/scene-special.js)의 draw(S, t, o)에 넘기는 o의 바탕이다.
  * 종목은 id로 준다(이름과 칸에 맞게 줄이기는 화면 쪽에서). 금액은 장면에 쓰는 모양 그대로의 글자.
- * - upperDay: stock(상한가인 내 종목 중 가장 큰 것), price(숫자만), change(+30.0%)
- * - bigLoss·bigWin: change(오늘 계좌 등락), amount(오늘 손익 '-412,000'), rows(가진 종목 셋 [id, 오늘 등락 '-12%'], 그날 많이 움직인 쪽부터)
+ * - upperDay: stock(상한가인 내 종목 중 가장 큰 것), price(쉼표 든 숫자 '27,700'), change(+30.0%)
+ * - bigLoss·bigWin: change(오늘 계좌 등락), amount(오늘 손익 '-412,000'), rows(종목 셋 [id, 오늘 그 종목 손익률 '-12%'], 그날 가장 많이 잃은(번) 종목부터, 아침에 판 것도)
  * - payday: salary·rent·living(만 원: 월급, 이번 월세, 이번 달 생활비), start(지금 현금 − 월급, 원),
  *   pay(장면의 알림 줄과 같은 모양 [뜨는 초, 이름, 만 원]. 그날 실제로 들어오는 월급 한 줄뿐이라 마지막 잔액 = 지금 현금)
  */
@@ -72,16 +72,17 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
     const h = p.holdings.filter((x) => quote(x.stock, t).limit === 'upper').sort((x, y) => y.value - x.value)[0];
     if (!h) return {};
     const q = quote(h.stock, t);
-    return { stock: h.stock, price: String(q.price), change: pct(q.change) };
+    return { stock: h.stock, price: won(q.price), change: pct(q.change) };
   }
   if (m === 'bigLoss' || m === 'bigWin') {
     const { pnl, rate } = todayPnl(a, t);
+    // 그날 가장 많이 잃은(대박 날은 번) 종목부터. 아침에 판 종목도 들어간다
     const dir = m === 'bigLoss' ? 1 : -1;
-    const rows = p.holdings
-      .map((h) => [h.stock, quote(h.stock, t).change] as const)
-      .sort((x, y) => dir * (x[1] - y[1]))
+    const rows = stockDayPnl(a, t)
+      .filter((s) => Math.round(s.pnl) !== 0)
+      .sort((x, y) => dir * (x.pnl - y.pnl))
       .slice(0, 3)
-      .map(([id, c]): [string, string] => [id, wholePct(c)]);
+      .map((s): [string, string] => [s.stock, wholePct(s.rate)]);
     return { change: pct(rate), amount: signed(pnl), rows };
   }
   const life = livingCosts(a);

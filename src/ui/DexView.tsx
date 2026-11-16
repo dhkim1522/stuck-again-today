@@ -8,7 +8,7 @@ import { EVENT_ART } from '../data/eventArt.ts';
 import { EVENTS, type EventLayer, type EventTemplate } from '../data/events.ts';
 import { dexEndingList, dexName, dexOf, dexProgress, type DexEntry } from './dex.ts';
 import { WcCut } from './EventModal.tsx';
-import { dateLabel } from './format.ts';
+import { dateLabel, newsTag } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { fontsFor, fontsReady, WCScenes } from './watercolor.ts';
@@ -260,7 +260,7 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
                   <Stamp kind={seen ? 'on' : 'off'} />
                   {seen ? (
                     <>
-                      <span className="tag px6 t9">{en.tag}</span>
+                      <span className={`tag px6 t9${newsTag(en.tag)}`}>{en.tag}</span>
                       <span className="t9 tt">{fill(en.title)}</span>
                     </>
                   ) : (

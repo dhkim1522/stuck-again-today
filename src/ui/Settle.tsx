@@ -9,9 +9,9 @@ import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
-import { pct, tone, won } from './format.ts';
+import { newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
-import { stockOf } from './market.ts';
+import { daySells, stockOf } from './market.ts';
 import { recentNews } from './news.ts';
 import { useLeave } from './motion.ts';
 import { canShareFiles, drawFace } from './shareCard.ts';
@@ -54,6 +54,10 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
 
+  // 오늘 판 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
+  const sold = daySells(game.account, rec.day).slice(0, 3);
+  const heldRows = Math.max(1, 4 - sold.length);
+
   const [leaving, close] = useLeave(onClose, rec);
 
   return (
@@ -92,13 +96,13 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
             <span className={`t9${rec.cash < 0 ? ' up' : ''}`}>{won(rec.cash)}원</span>
           </div>
         </div>
-        <span className="t9 sub lab">가진 종목의 하루</span>
+        {(rec.holdings.length > 0 || sold.length === 0) && <span className="t9 sub lab">가진 종목의 하루</span>}
         <div className="rows">
-          {rec.holdings.length === 0 && <span className="t9 sub">가진 종목이 없었어요</span>}
+          {rec.holdings.length === 0 && sold.length === 0 && <span className="t9 sub">가진 종목이 없었어요</span>}
           {rec.holdings
             .slice()
             .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-            .slice(0, 4)
+            .slice(0, heldRows)
             .map((h) => (
               <div key={h.stock} className="r">
                 <Logo stock={stockOf(h.stock)} size={28} />
@@ -107,13 +111,28 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
               </div>
             ))}
         </div>
+        {sold.length > 0 && (
+          <>
+            <span className="t9 sub lab">오늘 판 종목</span>
+            <div className="rows">
+              {sold.map((s) => (
+                <div key={s.stock} className="r">
+                  <Logo stock={stockOf(s.stock)} size={28} />
+                  <span className="t11 nm">{stockOf(s.stock).name}</span>
+                  <span className="t9 sub">{won(s.qty)}주</span>
+                  {s.pnl != null && <span className={`t11 ${tone(s.rate ?? 0)}`}>{signedWon(s.pnl)}</span>}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
         {events.length > 0 && (
           <>
             <span className="t9 sub lab">오늘 있었던 일</span>
             <div className="rows">
-              {events.slice(0, 4).map((e, i) => (
+              {events.slice(0, sold.length ? 3 : 4).map((e, i) => (
                 <div key={i} className="r">
-                  <span className={`tag px6 t9${e.kind === 'off' ? ' off' : ''}`} style={e.kind === 'life' ? LIFE_TAG : undefined}>
+                  <span className={`tag px6 t9${e.kind === 'life' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : undefined}>
                     {e.tag}
                   </span>
                   <span className="t9 nm">{e.text}</span>

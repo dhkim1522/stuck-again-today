@@ -1,7 +1,7 @@
 // 게임 화면. 처음 시작(이름) → 시계가 흐르며 시간표대로 장면이 바뀌는 하루 → 잠자기.
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -27,10 +27,12 @@ import { pushTick, startPush } from './push.ts';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
-import { stockOf } from './market.ts';
+import { movers, quote, stockOf } from './market.ts';
+import { logoArt } from './art.tsx';
+import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
-import { dateLabel, pct } from './format.ts';
+import { dateLabel, pct, won } from './format.ts';
 import { devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, load, markSeen, now, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
@@ -129,7 +131,7 @@ interface Frame {
  * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
  * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
  */
-function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string }) {
+function SceneCanvas({ frame, overlay, label, onTap }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string; onTap?: (x: number, y: number) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -165,7 +167,12 @@ function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
+  // 누른 자리를 장면 칸(195×422)으로 바꿔 알려 준다 (손에 든 폰을 누르면 개미증권)
+  const tap = (e: MouseEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    onTap?.(((e.clientX - r.left) / r.width) * 195, ((e.clientY - r.top) / r.height) * 422);
+  };
+  return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} onClick={onTap ? tap : undefined} />;
 }
 
 // ───────────────────────── 처음 시작 ─────────────────────────
@@ -209,11 +216,16 @@ interface SleepAnim {
   u0: number;
   /** 시안 확인용: 이 초에서 멈춤 */
   freeze?: number;
+  /** 몇 초 지점에서 끝나나 (없으면 SLEEP_END) */
+  end?: number;
   fromMinute: number;
   fromDate: string;
   toDate: string;
 }
 const SLEEP_END = 10.5;
+/** 처음 시작한 아침: 새벽빛 중간(5.8초)부터 알람이 한 번 울리고(8.2초) 바로 하루가 시작된다 */
+const FIRST_FROM = 5.8;
+const FIRST_END = 8.2;
 const DAWN = ['#06050e', '#1e1a38', '#3a2a5c', '#84407a', '#de6f84', '#f9b27c', '#fcd58e', '#fdf0b8'];
 const DAWN_OPACITY = [0.92, 0.84, 0.74, 0.62, 0.5, 0.38, 0.26, 0.12];
 
@@ -227,7 +239,8 @@ function initialAnim(game: Game, firstMorning: boolean): SleepAnim | null {
   const date = world.calendar.dateOf(game.clock.game.day);
   const m = location.hash.match(/^#sleep-(\d+)$/);
   if (m) return { t0: performance.now(), u0: 0, freeze: Number(m[1]) / 10, fromMinute: 23 * 60 + 40, fromDate: date, toDate: world.calendar.dateOf(game.clock.game.day + 1) };
-  if (firstMorning) return { t0: performance.now(), u0: 5.4, fromMinute: TIME.wakeMinute, fromDate: date, toDate: date };
+  // 처음 시작: 새벽빛 끝자락에서 알람 한 번만 짧게 (출근하기 뒤 누를 것이 빨리 나오게)
+  if (firstMorning) return { t0: performance.now(), u0: FIRST_FROM, end: FIRST_END, fromMinute: TIME.wakeMinute, fromDate: date, toDate: date };
   return null;
 }
 
@@ -236,28 +249,46 @@ function stockName(id: string): string {
 }
 
 /**
- * 화장실 칸과 차 안(이름 끝 Car)에서 보는 폰의 종목: 가진 것 중 가장 큰 것, 없으면 오늘 가장 많이 움직인 종목.
- * 장면 속 작은 글자로 이름을 쓸 수 있고(glyphs.js에 글자가 있어야 한다) 폰 화면 칸에 들어가는 종목만 고른다.
+ * 1인칭 폰 컷(화장실 칸·책상 밑·출근길 손잡이·편의점 계산대)과 차 안(이름 끝 Car)에서 보는 폰의 종목:
+ * 가진 것 중 가장 큰 것, 없으면 오늘 가장 많이 움직인 종목. 값은 증권 앱과 같은 모양(쉼표 든 값, 오늘 등락, 그 종목의 업종 그림).
+ * 장면 속 작은 글자로 이름을 쓸 수 있고(glyphs.js에 글자가 있어야 한다) 폰 화면의 이름 칸(52칸: 이름이 길면 장면이 관심 표시를 빼고 끝까지 쓴다. 차 안은 38칸)에 들어가는 종목만 고른다.
  */
-const fitsStall = (id: string) => canWrite(stockName(id)) && textWidth(stockName(id)) <= textWidth('별빛엔터');
-function stallPhone(game: Game, t: GameTime) {
-  const day = world.day(t.day);
+const STALL_NAME = 52;
+const CAR_NAME = 38;
+const fitsName = (id: string, max: number) => canWrite(stockName(id)) && textWidth(stockName(id)) <= max;
+function stallPhone(game: Game, t: GameTime, max = STALL_NAME) {
   const held = portfolio(game.account, world, t)
-    .holdings.filter((h) => fitsStall(h.stock))
+    .holdings.filter((h) => fitsName(h.stock, max))
     .sort((a, b) => b.value - a.value)[0]?.stock;
-  let id = held;
-  if (!id) {
-    let best = -1;
-    for (const [sid, s] of Object.entries(day.stocks)) {
-      if (!fitsStall(sid)) continue;
-      const move = Math.abs(world.price(sid, t) / s.base - 1);
-      if (move > best) [best, id] = [move, sid];
-    }
-  }
+  const id = held ?? movers(t).find((q) => fitsName(q.stock.id, max))?.stock.id;
   if (!id) return undefined;
-  const price = world.price(id!, t);
-  const change = price / day.stocks[id!]!.base - 1;
-  return { name: stockName(id!), price: String(price), change: pct(change), up: change >= 0 };
+  const q = quote(id, t);
+  return { name: stockName(id), price: won(q.price), change: pct(q.change), up: q.change >= 0, logo: logoArt(q.stock) };
+}
+
+/** 회사 장면(dayOffice·morningOffice·duskOffice…)의 칸막이 달력: 게임 속 달 */
+function officeMonth(date: string): { month: string } | undefined {
+  const month = `${Number(date.slice(5, 7))}월`;
+  return canWrite(month) ? { month } : undefined;
+}
+
+/** 장면 속 손에 든 폰의 자리 (장면 칸 [x, y, 너비, 높이]). 누르면 개미증권이 열린다(기획서 7장). 이름은 앞에서부터 맞춘다 */
+const PHONE_AT: [RegExp, [number, number, number, number]][] = [
+  [/^specialLimitUp/, [28, 168, 94, 186]], // 특별 장면은 차 안 판(…Car)도 손에 든 폰
+  [/^specialPayday/, [34, 168, 97, 186]],
+  [/^specialBigLoss/, [72, 162, 90, 180]],
+  [/^specialJackpot/, [12, 250, 35, 62]],
+  [/Car$/, [118, 134, 54, 104]], // 차 안 거치대 (scene-drive.js PH)
+  [/^officeStall/, [52, 156, 90, 186]],
+  [/^deskSneak/, [52, 196, 90, 212]], // 부르는 소리에 26칸까지 내려간다
+  [/^subwayGrip/, [72, 196, 96, 190]],
+  [/^storeCounter/, [14, 176, 92, 190]],
+  [/^wakeMorning/, [118, 264, 46, 72]],
+];
+function phoneAt(scene: string, x: number, y: number): boolean {
+  const r = PHONE_AT.find(([re]) => re.test(scene))?.[1];
+  const pad = 6;
+  return !!r && x >= r[0] - pad && x < r[0] + r[2] + pad && y >= r[1] - pad && y < r[1] + r[3] + pad;
 }
 
 /** 장면 속 작은 글자로 max칸 안에 들어가게 (쓸 수 없는 글자가 있으면 빈칸, 길면 뒤를 자른다) */
@@ -276,7 +307,12 @@ function specialPhone(game: Game, t: GameTime, m: Moment) {
   const v = momentPhone(game, t, m);
   if (m === 'upperDay') return v.stock ? { name: fitText(stockName(v.stock), 72), price: v.price, change: v.change } : undefined;
   if (m === 'bigLoss' || m === 'bigWin') {
-    const rows = v.rows!.map(([id, c]) => [fitText(stockName(id), 38), c]);
+    // 줄마다 이름 칸 = 줄 안쪽(62칸)에서 오른쪽 등락 글자와 사이를 뺀 만큼 (scene-special.js lossScreen).
+    // 이름이 그만큼 길면 이름을 자르지 않고 그 줄의 등락을 뺀다(왼쪽 파란 띠와 맨 위 계좌 등락이 남는다)
+    const rows = v.rows!.map(([id, c]) => {
+      const name = stockName(id);
+      return textWidth(name) <= 62 - textWidth(c) - 3 ? [fitText(name, 62), c] : [fitText(name, 62), ''];
+    });
     // 대박 날의 폰은 작아서 두 자리 등락은 소수점을 뗀다
     const change = m === 'bigWin' && textWidth(v.change!) > 29 ? v.change!.replace(/(\d+)\.(\d)/, (_, i: string, d: string) => String(Number(i) + (Number(d) >= 5 ? 1 : 0))) : v.change;
     return { name: rows[0]?.[0] ?? ' ', rows, change, amount: v.amount };
@@ -480,6 +516,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
   });
   const nav = { open, setOpen, tab, setTab, view, setView };
+  // 뒤로 가기(브라우저·안드로이드): 종목 화면 → 목록 → 폰 닫기, 수첩·설정 닫기. 게임 페이지를 떠나지 않는다 (backstep.ts)
+  useBackStep(open, 1, () => setOpen(false));
+  useBackStep(open && view.kind === 'stock' && (tab === 'mine' || tab === 'discover'), 2, () => setView({ kind: 'list' }));
+  useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
+  useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   // 오른쪽 위 아이콘 둘은 늘 보인다(사용자 결정 2026-11-15). 열린 쪽을 다시 누르면 닫히고(열 때 들어온 길로),
   // 다른 쪽을 누르면 그쪽으로 바로 바뀐다(수첩 ↔ 설정). 폰이 열려 있으면 폰은 내려가고 누른 쪽이 열린다.
   const pressNote = () => {
@@ -529,9 +570,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     checkGuides(game, t, { open, anim: !!anim });
   });
-  // 폰을 연 횟수 (세 번째에 폰 모드 안내)
+  // 폰을 연 횟수 (세 번째에 폰 모드 안내). 폰을 열면 "폰을 누르면…" 안내는 바로 닫는다
   useEffect(() => {
     if (!open) return;
+    setGuideLine((g) => (g?.id === 'first-morning' ? null : g));
     game.guide.opens += 1;
     save(game);
   }, [open, game]);
@@ -679,7 +721,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 연출이 끝나면 걷는다
   useEffect(() => {
     if (!anim || anim.freeze != null) return;
-    const left = (SLEEP_END - anim.u0) * 1000 - (performance.now() - anim.t0);
+    const left = ((anim.end ?? SLEEP_END) - anim.u0) * 1000 - (performance.now() - anim.t0);
     const id = setTimeout(() => {
       setAnim(null);
       if (weekendAway.current) setAway(weekendAway.current);
@@ -699,7 +741,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     };
     at(1.6, () => play('sleep'));
     at(5.4, () => play('dawn'));
-    at(7, () => (stopAlarm = playFor('alarm', SLEEP_END - 7)));
+    at(7, () => (stopAlarm = playFor('alarm', (anim.end ?? SLEEP_END) - 7)));
     return () => {
       timers.forEach(clearTimeout);
       stopAlarm();
@@ -751,16 +793,18 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   live.current = {
     sceneName,
     opt:
-      // 폰을 든 1인칭 컷: 화장실 칸·출근길 손잡이·편의점 계산대 (그림이 o.name·price·change·up을 읽는다)
-      sceneName === 'officeStall' || sceneName.startsWith('subwayGrip') || sceneName.startsWith('storeCounter')
-        ? stallPhone(game, t)
-        : sceneName.startsWith('wakeMorning')
-          ? { alarm: false, clock: formatMinute(t.minute) }
-          : moment && rule?.moment
-            ? specialPhone(game, t, moment)
-            : sceneName.endsWith('Car')
-              ? stallPhone(game, t) // 차 안 거치대의 폰도 화장실 칸과 같은 값(docs/pixel/scene-drive.js가 name·price·change를 읽는다)
-              : undefined,
+      // 폰을 든 1인칭 컷: 화장실 칸·책상 밑·출근길 손잡이·편의점 계산대 (그림이 o.name·price·change·up·logo를 읽는다)
+      moment && rule?.moment
+        ? specialPhone(game, t, moment)
+        : sceneName.endsWith('Car')
+          ? stallPhone(game, t, CAR_NAME) // 차 안 거치대의 폰도 같은 값(docs/pixel/scene-drive.js가 name·price·change를 읽는다)
+          : sceneName === 'officeStall' || sceneName === 'deskSneak' || sceneName.startsWith('subwayGrip') || sceneName.startsWith('storeCounter')
+            ? stallPhone(game, t)
+            : sceneName.startsWith('wakeMorning')
+              ? { alarm: false, clock: formatMinute(t.minute) }
+              : /^(day|morning|dusk)Office/.test(sceneName)
+                ? officeMonth(cond.date)
+                : undefined,
     homeScene,
     clock: formatMinute(t.minute),
     place: `${dateLabel(cond.date)} · ${place}`,
@@ -789,7 +833,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       const morning = u >= 5.4;
       name = L.homeScene(morning ? 'wakeMorning' : 'homeNight');
       const k = u < 0.4 ? u / 0.4 : u < 1.2 ? 1 : u < 1.6 ? (1.6 - u) / 0.4 : 0; // 자기 전 기지개
-      opt = morning ? { alarm: u < SLEEP_END, clock: '07:00' } : { stretch: k };
+      opt = morning ? { alarm: u < (a.end ?? SLEEP_END), clock: '07:00' } : { stretch: k };
       // 위쪽 시계: 잠든 시각에서 다음 날 07:00까지 빨리 감긴다
       const wake = 24 * 60 + TIME.wakeMinute;
       const f = u < 2.4 ? 0 : u > 6.2 ? 1 : (u - 2.4) / 3.8;
@@ -841,6 +885,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     coverRef.current!.style.opacity = String(c < 1 ? (1 - c) * (cut.current.name.startsWith('wakeMorning') ? 1 : 0.85) : 0);
   };
 
+  /** 장면 속 손에 든 폰을 누르면 개미증권이 열린다 (기획서 7장) */
+  const tapScene = (x: number, y: number) => {
+    if (anim || open || note || settings) return;
+    if (phoneAt(live.current.sceneName, x, y)) setOpen(true);
+  };
+
   const sleepNow = () => {
     track('sleep');
     const from = goToSleep(game);
@@ -852,7 +902,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   return (
     <>
-      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} />
+      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} onTap={tapScene} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
       <div className="zbox" ref={zRef} aria-hidden="true">
@@ -932,7 +982,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         />
       )}
       {alert && <TopAlert item={alert} />}
-      {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} lift={canSleep} onClose={() => setGuideLine(null)} />}
+      {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} onClose={() => setGuideLine(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && (
         <ForkCard

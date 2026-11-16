@@ -69,6 +69,8 @@ export interface LedgerEntry {
   price?: number;
   card?: string;
   note?: string;
+  /** 매도: 판 손익 (원, 매도 값 − 평균 매수 단가 × 수량). 이 칸이 생기기 전 기록에는 없다 */
+  pnl?: number;
 }
 
 export interface CardShown {
@@ -259,7 +261,8 @@ export function conditionsFor(a: Account, world: GameWorld, t: GameTime, asleep 
 // ───────────────────────── 매수·매도 ─────────────────────────
 
 export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough';
-export type TradeResult = { ok: true; price: number; qty: number; amount: number } | { ok: false; reason: TradeFail };
+/** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량) */
+export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number } | { ok: false; reason: TradeFail };
 
 /** 화면에 보여 줄 이유 (종목 화면 안내 한 줄) */
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
@@ -315,12 +318,13 @@ export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, q
   const h = a.holdings[stock];
   if (!h || h.qty < qty) return { ok: false, reason: 'notEnough' };
   const amount = c.price * qty;
-  a.realized = (a.realized ?? 0) + (c.price - h.avg) * qty;
+  const pnl = (c.price - h.avg) * qty;
+  a.realized = (a.realized ?? 0) + pnl;
   h.qty -= qty;
   if (h.qty === 0) delete a.holdings[stock];
   a.cash += amount;
-  a.ledger.push({ day: t.day, minute: t.minute, kind: 'sell', amount, stock, qty, price: c.price });
-  return { ok: true, price: c.price, qty, amount };
+  a.ledger.push({ day: t.day, minute: t.minute, kind: 'sell', amount, stock, qty, price: c.price, pnl });
+  return { ok: true, price: c.price, qty, amount, pnl };
 }
 
 // ───────────────────────── 친구 (V3-3): 받은 주식, 복권 당첨금 ─────────────────────────
@@ -692,7 +696,9 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
     lineRule: rule,
     holdings: p.holdings.map((h) => {
       const s = md.stocks[h.stock]!;
-      return { stock: h.stock, qty: h.qty, close: s.close, change: s.close / s.base - 1 };
+      // 등락은 전날 종가(20:00)에서 잰다: 증권 앱의 "오늘"과 계좌의 오늘 손익과 같은 기준 (src/ui/market.ts refPrice)
+      const prev = day > 0 ? world.day(day - 1).stocks[h.stock]?.close : undefined;
+      return { stock: h.stock, qty: h.qty, close: s.close, change: s.close / (prev ?? s.base) - 1 };
     }),
   });
   a.base = p.total;

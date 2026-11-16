@@ -379,5 +379,14 @@
   }
   const fp = { SKIN_WARM, SKIN_NIGHT, SKIN_BLUE, HOOD, HOOD_DIM, PUFF, capsule, finger, sleeve, cuff, phoneBody };
 
-  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, HERO_SUMMER, HEROMAP_SUMMER, tintMap, fp };
+  // 1인칭 폰 화면의 종목 그림 (14×14칸, (x, y)가 왼쪽 위). 게임이 o.logo = { bg, rows, map }(앱의 업종 그림 12×12칸)을 넘기면 그것을,
+  // 없으면 예시(보라 바탕에 노란 십자)를 그린다
+  function stockLogo(S, x, y, o) {
+    const L = o && o.logo;
+    if (!L) { S.box(x + 1, y + 1, 11, 11, '#84407a'); S.rect(x + 5, y + 3, 3, 7, '#fcd58e'); S.rect(x + 3, y + 5, 7, 3, '#fcd58e'); return; }
+    S.box(x, y, 14, 14, L.bg);
+    L.rows.forEach((row, r) => { for (let i = 0; i < row.length; i++) { const c = L.map[row[i]]; if (c) S.px(x + 1 + i, y + 1 + r, c); } });
+  }
+
+  PX.kit = { clamp, SH, SH2, bandSky, CLOUD_DAY, makeCloud, blitCloud, LEAF, LEAF_FAR, drawPuff, makePuffs, tuft, dapple, shade, glassShine, BRICK, brick, wire, wireY, text, textW, layer, over, HERO, HEROMAP, HERO_WINTER, HEROMAP_WINTER, HERO_SUMMER, HEROMAP_SUMMER, tintMap, fp, stockLogo };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

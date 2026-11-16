@@ -161,7 +161,7 @@ function keepWorld(day: number): void {
  * conflict(이어 하기 기록 고르기 창. conflict-here면 이 기기를 고른 채)
  * work15(출근하기를 누르고 1.5초 지점에서 멈춘 연출. 07:00~08:00에만, 예: #0710-work15-still), today(보유 목록 숫자를 오늘 등락으로)
  * tut(첫날 따라 하기를 켠 계좌. tut.<단계>면 그 단계 말풍선을 띄운 채, 예: #0805-open-discover-tut.pick-still, FirstDayCoach.tsx), settled(그날까지 결산을 본 것으로),
- * newworld(세상이 새로 열린 뒤 처음 연 모습: 알림 한 줄). 오프닝 컷은 #start-cut1 ~ #start-cut5(-still이면 글이 다 뜬 채)
+ * broke(10시에 현금을 모두 한 종목에 쓴 계좌: 현금이 없을 때 주문 화면), newworld(세상이 새로 열린 뒤 처음 연 모습: 알림 한 줄). 오프닝 컷은 #start-cut1 ~ #start-cut5(-still이면 글이 다 뜬 채)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
@@ -300,6 +300,11 @@ function devGame(): Game {
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
   // -loan / -short / -margin: 신용(빚투) 확인용 (devCredit)
   if (devFlags.includes('loan') || devFlags.includes('short') || devFlags.includes('margin')) devCredit(g);
+  // -broke: 처음 시작한 날 10:00에 현금을 모두 한빛반도체에 (현금이 없을 때 주문 화면 확인용, #1410-open-broke-s12-buy-still)
+  if (devFlags.includes('broke') && (frozenAt ?? 0) >= 10 * 60) {
+    const t = { day: g.account.startDay, minute: 10 * 60 };
+    buy(g.account, world, t, 'hanbit-semi', maxBuy(g.account, world, t, 'hanbit-semi'));
+  }
   const panel = ['note', 'set', 'tools', 'dream', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset', 'conflict'].some((f) => devFlags.includes(f));
   // -shot: 결산 전(그날 아침 매수 뒤)의 계좌를 남겨 두어 특별 장면이 나온 때의 폰 값을 다시 만든다(App.tsx devShot)
   if (devFlags.includes('shot')) devShotAccount = loadAccount(saveAccount(g.account));
@@ -473,12 +478,24 @@ function newGuide(): GuideState {
 export function fireGuide(g: Game, id: string): void {
   if (g.guide.seen.includes(id) || g.guidePending.includes(id)) return;
   g.guidePending.push(id);
+  // 폰 안(주문 화면 등)에서 부른 것도 기다리지 않고 바로 뜨게 화면에 알린다 (App.tsx)
+  globalThis.dispatchEvent?.(new Event(GUIDE_FIRED));
 }
+
+/** 새 처음 안내가 기다리기 시작했다 (App이 듣고 다시 그린다) */
+export const GUIDE_FIRED = 'guide-fired';
 
 /** 안내를 보여 줬다 */
 export function seeGuide(g: Game, id: string): void {
   g.guidePending = g.guidePending.filter((x) => x !== id);
   if (!g.guide.seen.includes(id)) g.guide.seen.push(id);
+  save(g);
+}
+
+/** 보여 주던 안내를 다시 기다리게 한다 (더 급한 안내에 밀렸을 때) */
+export function requeueGuide(g: Game, id: string): void {
+  g.guide.seen = g.guide.seen.filter((x) => x !== id);
+  if (!g.guidePending.includes(id)) g.guidePending.unshift(id);
   save(g);
 }
 

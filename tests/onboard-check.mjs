@@ -105,6 +105,7 @@ try {
   await tapEl('.sheet .act.buy', 0, 900);
   check(await waitBubble('몇 주 살지'), '주문 화면이면 수량 단계');
   await snap('qty', '4 수량');
+  check(await c.eval(`!document.querySelector('.sheet .over .pay')`), '따라 하기 동안 주문 화면에 신용 고르기 없음');
   await c.eval(`[...document.querySelectorAll('.sheet .over .pct button')][0].click()`);
   await sleep(700);
   check(await waitBubble('바로 체결'), '수량을 고르면 체결 단계');
@@ -117,8 +118,10 @@ try {
   await tap(250, 300, 900);
   check(await waitBubble('결산해 줘요'), '누르면 시계 단계');
   await tap(250, 300, 900);
-  check((await bubble()) === '', '폰이 열려 있으면 배속 단계는 기다린다');
-  await tap(250, 60, 900); // 폰 바깥(위쪽 장면)을 누르면 폰이 닫힌다
+  // 폰이 열려 있으면 배속 단추가 안 보이니 말없이 기다리지 않고 폰 닫기를 안내한다
+  check(await waitBubble('폰을 닫으면 시간을'), '폰이 열려 있으면 폰 닫기 안내');
+  await snap('close', '5 폰 닫기');
+  await tapEl('.sheet.open .grip', 0, 900); // 빛나는 손잡이를 누르면 폰이 닫힌다
   check(await waitBubble('2배, 4배'), '폰을 닫으면 배속 단계');
   await snap('speed', '5 배속');
   await tapEl('.hud .speed button', 2, 900);
@@ -136,6 +139,12 @@ try {
   await c.clickExact('닫기');
   await sleep(800);
   check(await waitBubble('자고 싶을 때', 8000), '결산을 닫으면 잠자기 단계');
+  // 결산 뒤 폰을 열면 잠자기 단추가 숨으니 폰 닫기 안내
+  await tap(250, 830, 900);
+  check(await waitBubble('잠자기 단추가 보여요'), '결산 뒤 폰이 열려 있으면 폰 닫기 안내');
+  await snap('closeSleep', '7 폰 닫기');
+  await tapEl('.sheet.open .grip', 0, 900);
+  check(await waitBubble('자고 싶을 때', 8000), '폰을 닫으면 다시 잠자기 단계');
   await snap('sleep', '7 잠자기');
   await tapEl('.sleep:not(.work)', 0, 1000);
   const fd = (await save())?.guide?.firstDay;

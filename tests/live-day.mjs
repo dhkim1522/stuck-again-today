@@ -1,7 +1,9 @@
 // 배포한 테스트 판에서 첫날 하루를 깔끔하게 (2026-11-17 검수, live-check.mjs의 둘째 판):
-// 오프닝 건너뛰기 → 따라 하기를 단계대로(배속 단계에서 4배) → 신용 매수·내 주식 신용 칸·갚기 화면 →
-// 60배로 흘리며 판단 카드에서 살래요(→ 주문 → 10% 매수) → 1배·4배로 되돌림 → 19:59 → 결산(첫날 결산 말풍선, 오늘의 판단, 신용 줄)
-// → 잠자기 말풍선 → 잠자기 → 이튿날(신용 이자, 가계부). 계정은 만들지 않는다.
+// 오프닝 건너뛰기 → 따라 하기를 단계대로(첫날 주문 화면엔 신용 없음, 현금 50% 매수, 폰 닫기 안내 → 배속 단계에서 4배) →
+// 60배로 흘리며 판단 카드에서 살래요(→ 주문, 안내 한 줄이 숫자판을 안 덮음 → 10% 매수) → 1배·4배로 되돌림 → 19:59 → 결산(첫날 결산 말풍선, 오늘의 판단, 월세 줄 없음)
+// → 잠자기 말풍선 → 잠자기 → 이튿날: 현금을 다 쓰고 다른 종목 매수 → "신용으로 살 수 있어요"·신용으로 바꾸기 → 신용 안내 한 줄 → 신용 최대 매수
+// → 내 주식 신용 칸·갚기 화면 → 결산 신용 줄 → 사흘째 아침 신용 이자·가계부. 계정은 만들지 않는다.
+// 바꾼 판을 배포 전에 보려면 TEST_BASE=<npm run build 뒤 vite preview 주소>/
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; node tests/live-day.mjs
 // 결과: 콘솔, tests/out/live-day/*.png와 index.html.
@@ -87,39 +89,25 @@ try {
   await tapEl('.sleep.work', 0, 4500);
   await tap(250, 830, 1200); // 폰
   await tapEl('.sheet .tabs button', 1, 900); // 발견
-  // ── 신용 매수: 맨 위 종목을 신용 최대로 (따라 하기 단계도 지난다) ──
+  // ── 첫 매수: 맨 위 종목을 현금 50%로 (첫날 따라 하기 동안은 신용 고르기가 없다) ──
   await tapEl('.sheet button.row', 0, 900);
   const nm = await c.eval(`document.querySelector('.sheet .bar')?.innerText.split('\\n')[0]`);
   await tapEl('.sheet .act.buy', 0, 900);
-  check(await c.clickExact('신용'), '주문 화면에 현금/신용', nm);
-  await sleep(600);
-  const g = await c.eval(`[...document.querySelectorAll('.guide')].map(e=>e.innerText).join(' ')`);
-  await snap('01-credit-pick', '신용을 처음 고름', `안내 한 줄: ${g || '(없음)'} / 말풍선: ${await bubble()}`);
-  await c.clickExact('최대');
-  check((await text()).includes('신용으로 빌리는 돈'), '신용 · 최대: 빌리는 돈');
-  await snap('02-credit-max', '신용 · 최대', await bubble());
+  check(!(await vis('.sheet .over .pay')), '첫날 주문 화면에 신용 고르기 없음', nm);
+  await snap('01-first-order', '첫날 주문 화면', await bubble());
+  await c.clickExact('50%');
+  await sleep(400);
   await c.clickText('주 매수');
   await sleep(900);
-  check((await text()).includes('신용으로 빌린 돈'), '체결: 신용으로 빌린 돈');
-  await snap('03-credit-done', '신용 체결');
   await c.clickExact('확인');
   await sleep(900);
   await snap('04-wait', '체결 뒤 (기다리기 단계)', await bubble());
   await tap(250, 300, 900);
+  check((await bubble()).includes('결산해 줘요'), '시계 단계', await bubble());
   await tap(250, 300, 900);
-  await c.eval(`document.querySelector('[aria-label="종목 목록으로"]')?.click()`);
-  await sleep(600);
-  await tapEl('.sheet .tabs button', 0, 900); // 내 주식
-  const mine = await c.eval(`document.querySelector('.sheet')?.innerText.replace(/\\s+/g,' ').slice(0,260)`);
-  check(mine.includes('신용 빌린 돈') && mine.includes('담보 비율'), '내 주식 신용 칸', mine);
-  await snap('05-mine-credit', '내 주식 · 신용 칸', mine);
-  check(await c.clickExact('갚기'), '갚기 단추');
-  await sleep(600);
-  const rp = await c.eval(`document.querySelector('.sheet')?.innerText.replace(/\\s+/g,' ').slice(0,260)`);
-  await snap('06-repay', '갚기 화면', rp);
-  await c.eval(`document.querySelector('[aria-label="내 주식으로"]')?.click()`);
-  await sleep(500);
-  await tap(250, 40, 1000); // 폰 닫기
+  check((await bubble()).includes('폰을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
+  await snap('05-close', '폰 닫기 안내', await bubble());
+  await tapEl('.sheet.open .grip', 0, 1000); // 빛나는 손잡이
   check((await bubble()).includes('2배, 4배'), '폰을 닫으면 배속 단계', await bubble());
   await tapEl('.hud .speed button', 2, 600);
 
@@ -142,6 +130,9 @@ try {
         const ord = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent ?? null`);
         check(ord === `${nmE} 매수`, '살래요 → 그 종목 매수 주문', `${t} ${ord}`);
         await snap('08-call-order', '살래요 → 주문', ord ?? '');
+        // 처음 안내 한 줄이 숫자판을 덮지 않는다
+        const cover = await c.eval(`(()=>{const g=document.querySelector('.guide');const p=document.querySelector('.sheet .over .pad');if(!g||!p)return 'none';const a=g.getBoundingClientRect(),b=p.getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom?'ok':'cover'})()`);
+        check(cover !== 'cover', '주문 화면의 안내 한 줄이 숫자판을 덮지 않음', cover);
         // 시간을 1x로 멈추듯 늦추고 산다
         await c.eval(`[...document.querySelectorAll('.sheet .over .pct button')][0]?.click()`);
         await sleep(400);
@@ -176,7 +167,7 @@ try {
   const st = await c.eval(`document.querySelector('.settle-modal').innerText.replace(/\\s+/g,' ')`);
   console.log('   결산: ' + st);
   check(/오늘의 판단.*(매수|지켜봄)/.test(st), '오늘의 판단 줄', st.match(/오늘의 판단.{0,80}/)?.[0]);
-  check(st.includes('신용'), '결산에 신용 줄');
+  check(!st.includes('월세'), '첫날 결산에 시작 전 월세 줄 없음');
   await c.eval(`(()=>{const m=document.querySelector('.settle-modal');[m,...m.querySelectorAll('*')].forEach(e=>{if(e.scrollHeight>e.clientHeight+4)e.scrollTop=9999})})()`);
   await sleep(500);
   await snap('10-settle-bottom', '결산 아래');
@@ -195,6 +186,100 @@ try {
   await sleep(2500);
   for (let i = 0; i < 3; i++) await closeLife();
   await snap('12-day2', '이튿날 아침', `${await clock()} / 안내: ${await c.eval(`[...document.querySelectorAll('.guide')].map(e=>e.innerText).join(' ')`)}`);
+  // ── 이튿날: 현금을 다 쓰고, 다른 종목을 사려 하면 신용으로 바꾸는 길 → 신용 안내 한 줄 → 신용 최대 ──
+  // 주말 요약(아침 알람 연출 뒤에 뜬다)
+  if (await until(`[...document.querySelectorAll('button')].some(e=>e.offsetParent&&e.textContent.includes('시작하기'))`, 15000, 500)) {
+    await c.clickText('시작하기');
+    await sleep(1200);
+  }
+  await until(`!!document.querySelector('.sleep.work')`, 20000, 500);
+  await tapEl('.hud .speed button', 0, 400); // 1배로 (사건 창이 덜 끼어들게)
+  await tapEl('.sleep.work', 0, 4500);
+  /** 생활 카드·사건 창을 치운다 */
+  const clear = async () => {
+    for (let i = 0; i < 3; i++) {
+      await closeLife();
+      await watchAway();
+    }
+  };
+  /** 폰 안에서 주문·종목 화면을 빠져나와 목록으로 */
+  const toList = async () => {
+    await clear();
+    await c.eval(`document.querySelector('.sheet .over.done .act.ok')?.click()`);
+    await sleep(300);
+    await c.eval(`document.querySelector('[aria-label="종목 화면으로"]')?.click()`);
+    await sleep(400);
+    await c.eval(`document.querySelector('[aria-label="종목 목록으로"]')?.click()`);
+    await sleep(500);
+  };
+  await clear();
+  if (!(await vis('.sheet.open'))) await tap(250, 830, 1200); // 폰
+  await toList();
+  await tapEl('.sheet .tabs button', 1, 900); // 발견
+  await clear();
+  await tapEl('.sheet button.row', 1, 900);
+  await clear();
+  await tapEl('.sheet .act.buy', 0, 900);
+  check(await vis('.sheet .over .pay'), '따라 하기 뒤 주문 화면에 현금/신용');
+  await c.clickExact('최대');
+  await sleep(300);
+  await c.clickText('주 매수');
+  await sleep(900);
+  await c.clickExact('확인');
+  await sleep(700);
+  await toList();
+  await tapEl('.sheet button.row', 2, 900);
+  await clear();
+  const nm2 = await c.eval(`document.querySelector('.sheet .bar')?.innerText.split('\\n')[0]`);
+  await tapEl('.sheet .act.buy', 0, 900);
+  const zw = await c.eval(`document.querySelector('.sheet .over .qwarn')?.textContent ?? ''`);
+  check(zw.includes('신용으로 살 수 있어요'), '현금이 없으면 신용으로 살 수 있어요', `${nm2} ${zw}`);
+  await snap('01-credit-way', '현금이 없을 때 주문 화면', zw);
+  check(await c.clickExact('신용으로 바꾸기'), '신용으로 바꾸기 단추');
+  await sleep(500);
+  const g = await c.eval(`[...document.querySelectorAll('.guide')].map(e=>e.innerText).join(' ')`);
+  check(g.includes('신용은 빌린 돈'), '신용을 처음 고르면 그 자리에서 신용 안내 한 줄', g);
+  await snap('01-credit-pick', '신용을 처음 고름', `안내 한 줄: ${g || '(없음)'}`);
+  await c.clickExact('최대');
+  check((await text()).includes('신용으로 빌리는 돈'), '신용 · 최대: 빌리는 돈');
+  await snap('02-credit-max', '신용 · 최대');
+  await c.clickText('주 매수');
+  await sleep(900);
+  check((await text()).includes('신용으로 빌린 돈'), '체결: 신용으로 빌린 돈');
+  await snap('03-credit-done', '신용 체결');
+  await c.clickExact('확인');
+  await sleep(900);
+  await c.eval(`document.querySelector('[aria-label="종목 목록으로"]')?.click()`);
+  await sleep(600);
+  await tapEl('.sheet .tabs button', 0, 900); // 내 주식
+  const mine = await c.eval(`document.querySelector('.sheet')?.innerText.replace(/\\s+/g,' ').slice(0,260)`);
+  check(mine.includes('신용 빌린 돈') && mine.includes('담보 비율'), '내 주식 신용 칸', mine);
+  await snap('05-mine-credit', '내 주식 · 신용 칸', mine);
+  check(await c.clickExact('갚기'), '갚기 단추');
+  await sleep(600);
+  const rp = await c.eval(`document.querySelector('.sheet')?.innerText.replace(/\\s+/g,' ').slice(0,260)`);
+  await snap('06-repay', '갚기 화면', rp);
+  await c.eval(`document.querySelector('[aria-label="내 주식으로"]')?.click()`);
+  await sleep(500);
+  await tapEl('.sheet.open .grip', 0, 1000);
+  await testTab('19:59');
+  check(await until(`!!document.querySelector('.settle-modal')`, 60000, 500), '이튿날 20:00 결산');
+  await sleep(1200);
+  const st2 = await c.eval(`document.querySelector('.settle-modal').innerText.replace(/\\s+/g,' ')`);
+  check(st2.includes('신용'), '결산에 신용 줄', st2.slice(0, 200));
+  await snap('12-settle2', '이튿날 결산');
+  await c.clickExact('닫기');
+  await sleep(1200);
+  for (let i = 0; i < 4; i++) {
+    if (await c.clickExact('안 받을래요')) await sleep(800);
+    await closeLife();
+    await watchAway();
+  }
+  await until(`!!document.querySelector('.sleep:not(.work)')`, 12000, 500);
+  await tapEl('.sleep:not(.work)', 0, 1000);
+  check(await until(`/07:0\\d/.test(document.querySelector('.hud .clock')?.innerText??'')`, 30000, 500), '사흘째 07:00', await clock());
+  await sleep(2500);
+  for (let i = 0; i < 3; i++) await closeLife();
   const s = await save();
   console.log('   이튿날 신용: ' + JSON.stringify(s?.account?.credit));
   check((s?.account?.credit?.interest ?? s?.account?.credit?.paid ?? 0) > 0 || JSON.stringify(s?.account).includes('interest'), '이튿날 이자', JSON.stringify(s?.account?.credit));

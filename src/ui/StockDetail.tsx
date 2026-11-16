@@ -15,6 +15,7 @@ import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
 import { traded } from './calls.ts';
+import { firstDayOn } from './firstDay.ts';
 
 const CW = 175;
 const CH = 96;
@@ -279,8 +280,11 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const [mode, setMode] = useState<PayMode>(() => (devFlags.includes('credit') ? 'credit' : 'cash'));
   const q = quote(id, t);
   const isBuy = side === 'buy';
-  const credit = isBuy && mode === 'credit';
-  const mx = isBuy ? maxBuy(a, world, t, id, mode) : (a.holdings[id]?.qty ?? 0);
+  // 첫날 따라 하기 동안은 신용 고르기를 숨긴다 (처음 사는 날부터 빚을 지지 않게. 신용 안내는 따라 하기가 끝난 뒤 처음 고를 때)
+  const canCredit = isBuy && !firstDayOn(game);
+  const credit = canCredit && mode === 'credit';
+  const pay: PayMode = credit ? 'credit' : 'cash';
+  const mx = isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
   const qty = atMax ? mx : typed;
   const over = qty > mx;
   const name = isBuy ? '매수' : '매도';
@@ -296,8 +300,8 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     if (m === 'credit') fireGuide(game, 'first-credit');
   };
   const go = () => {
-    const n = atMax ? (isBuy ? maxBuy(a, world, t, id, mode) : (a.holdings[id]?.qty ?? 0)) : qty;
-    const r = isBuy ? buy(a, world, t, id, n, mode) : sell(a, world, t, id, n);
+    const n = atMax ? (isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0)) : qty;
+    const r = isBuy ? buy(a, world, t, id, n, pay) : sell(a, world, t, id, n);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
@@ -309,10 +313,16 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   };
   // 마이너스 통장: 매수만 막는다 (매도는 된다). 신용으로도 못 산다
   const minus = isBuy && a.cash < 0;
+  // 1주도 못 사면 왜 그런지 한 줄. 현금이 없어도 신용으로 살 수 있으면 신용으로 바꾸는 단추 (사건 창의 살래요로 왔을 때 막히지 않게)
+  const zero = isBuy && mx === 0 && !minus && q.lock !== 'upper';
+  const toCredit = zero && canCredit && !credit && maxBuy(a, world, t, id, 'credit') > 0;
+  const noCash = a.cash > 0 ? '현금이 모자라요' : '현금이 없어요';
+  const zeroText = !zero ? '' : credit ? '신용 한도를 다 썼어요. 1주도 살 수 없어요.' : toCredit ? `${noCash} · 신용으로 살 수 있어요` : canCredit ? `${noCash} · 신용 한도도 다 썼어요` : `${noCash}. 1주도 살 수 없어요.`;
   const warn =
     fail ||
     (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') ||
-    (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요. 최대 ${won(mx)}주까지 돼요.` : `가진 것보다 많아요. 최대 ${won(mx)}주까지 돼요.`) : '');
+    (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요. 최대 ${won(mx)}주까지 돼요.` : `가진 것보다 많아요. 최대 ${won(mx)}주까지 돼요.`) : '') ||
+    zeroText;
   const cost = qty * q.price;
   // 신용으로 빌리는 돈 (현금을 먼저 쓴다), 매도로 먼저 갚는 빌린 돈
   const loan = credit ? Math.max(0, cost - Math.max(0, a.cash)) : 0;
@@ -334,7 +344,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           지금 {won(q.price)}원
         </span>
       </div>
-      {isBuy && (
+      {canCredit && (
         <div className="pay" role="group" aria-label="매수에 쓰는 돈">
           {(
             [
@@ -342,7 +352,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
               ['credit', '신용'],
             ] as [PayMode, string][]
           ).map(([m, label]) => (
-            <button key={m} type="button" className="t9 px6" aria-pressed={mode === m} onClick={() => pickMode(m)}>
+            <button key={m} type="button" className="t9 px6" aria-pressed={pay === m} onClick={() => pickMode(m)}>
               {label}
             </button>
           ))}
@@ -360,6 +370,13 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           <span className="t9 sub">{qty ? `약 ${won(qty * q.price)}원` : '아래에서 수량을 눌러 주세요'}</span>
         )}
       </div>
+      {toCredit ? (
+        <div className="pct">
+          <button type="button" className="t9 px6 to-credit" onClick={() => pickMode('credit')}>
+            신용으로 바꾸기
+          </button>
+        </div>
+      ) : (
       <div className="pct" role="group" aria-label="빠른 수량">
         {[
           [0.1, '10%'],
@@ -382,6 +399,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           </button>
         ))}
       </div>
+      )}
       <div className="sum px6">
         <div className="kv">
           <span className="t9 sub">{name} 가능</span>

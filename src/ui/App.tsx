@@ -16,7 +16,7 @@ import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
-import { checkGuides, nextGuide } from './guide.ts';
+import { checkGuides, nextGuide, urgentGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
 import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
@@ -39,7 +39,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct, won } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, fireGuide, goToSleep, goToWork, load, markSeen, now, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -544,6 +544,12 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     };
   }, [game]);
   const [, redraw] = useState(0);
+  // 폰 안에서 새 처음 안내가 생기면(신용을 처음 고름 등) 다음 시계 틱을 기다리지 않고 다시 그린다
+  useEffect(() => {
+    const f = () => redraw((n) => n + 1);
+    window.addEventListener(GUIDE_FIRED, f);
+    return () => window.removeEventListener(GUIDE_FIRED, f);
+  }, []);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
   // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
   const [note, setNote] = useState<NoteTab | null>(() =>
@@ -701,6 +707,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => pushTick(game), [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
+    // 신용을 처음 고른 때의 위험 안내는 주문 화면에서 고르자마자 뜬다: 위쪽 알림 한 줄이 떠 있어도, 떠 있던 안내는 밀어내고(다시 기다린다)
+    const urgent = !anim && !coaching && !shown && !card && !settle && !fork ? urgentGuide(game, guideLine?.id ?? '') : undefined;
+    if (urgent) {
+      if (guideLine) requeueGuide(game, guideLine.id);
+      seeGuide(game, urgent.id);
+      setGuideLine(urgent);
+      return;
+    }
     if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);

@@ -18,6 +18,7 @@ import { canShareFiles, drawFace } from './shareCard.ts';
 import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { forcedSales } from '../engine/player.ts';
+import { MONEY } from '../data/money.ts';
 
 /** 주인공 얼굴 (물린 날은 고개를 떨구고 눈물 한 방울) */
 function Face({ bad }: { bad: boolean }) {
@@ -53,7 +54,9 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
       }
     }
   }
-  for (const e of game.account.ledger.filter((x) => x.day === rec.day)) {
+  // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
+  const beforeStart = (x: { day: number; minute: number }) => x.day === game.account.startDay && x.minute <= MONEY.morningMinute;
+  for (const e of game.account.ledger.filter((x) => x.day === rec.day && !beforeStart(x))) {
     if (e.kind === 'salary') events.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
     if (e.kind === 'rent') events.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
   }
@@ -164,12 +167,17 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
               오늘 판 종목{forced && <span className="warn-t"> · 반대매매</span>}
             </span>
             <div className="rows">
+              {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
               {sold.map((s) => (
-                <div key={s.stock} className="r">
+                <div key={s.stock} className="r call">
                   <Logo stock={stockOf(s.stock)} size={28} />
-                  <span className="t11 nm">{stockOf(s.stock).name}</span>
-                  <span className="t9 sub">{won(s.qty)}주</span>
-                  {s.pnl != null && <span className={`t11 ${tone(s.rate ?? 0)}`}>{signedWon(s.pnl)}</span>}
+                  <span className="nm">
+                    <span className="t11">{stockOf(s.stock).name}</span>
+                    <span className="t9 sub">
+                      {won(s.qty)}주{s.pnl != null && <span className={tone(s.rate ?? 0)}> · {signedWon(s.pnl)}</span>}
+                    </span>
+                  </span>
+                  {s.rate != null && <span className={`t11 ${tone(s.rate)}`}>{pct(s.rate)}</span>}
                 </div>
               ))}
             </div>

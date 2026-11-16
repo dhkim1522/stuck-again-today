@@ -30,7 +30,16 @@ export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boo
   if (isMarketOpen(t.minute) && [...Object.keys(a.holdings), ...a.watch].some((id) => quote(id, t).limit)) fireGuide(g, 'first-limit');
 }
 
-/** 다음에 띄울 안내 (같은 때 둘이면 order가 작은 것부터) */
+/** 그 자리에서 바로 보여야 하는 안내: 떠 있던 다른 안내를 밀어내고 먼저 뜬다 (신용을 처음 고른 때의 위험 안내) */
+const AT_ONCE = ['first-credit'];
+
+/** 다음에 띄울 안내 (바로 보여야 하는 것 먼저, 그다음 같은 때 둘이면 order가 작은 것부터) */
 export function nextGuide(g: Game): GuideLine | undefined {
-  return GUIDE.filter((x) => g.guidePending.includes(x.id)).sort((x, y) => x.order - y.order)[0];
+  const pending = GUIDE.filter((x) => g.guidePending.includes(x.id));
+  return pending.find((x) => AT_ONCE.includes(x.id)) ?? pending.sort((x, y) => x.order - y.order)[0];
+}
+
+/** 떠 있는 안내(shown)를 밀어낼 안내. 없으면 undefined */
+export function urgentGuide(g: Game, shown: string): GuideLine | undefined {
+  return GUIDE.find((x) => x.id !== shown && AT_ONCE.includes(x.id) && g.guidePending.includes(x.id));
 }

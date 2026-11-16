@@ -9,7 +9,7 @@ import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { save, type Game } from './game.ts';
 
-export type StepId = 'work' | 'phone' | 'discover' | 'pick' | 'buy' | 'qty' | 'confirm' | 'wait' | 'clock' | 'speed' | 'settle' | 'sleep';
+export type StepId = 'work' | 'phone' | 'discover' | 'pick' | 'buy' | 'qty' | 'confirm' | 'wait' | 'clock' | 'close' | 'speed' | 'settle' | 'closeSleep' | 'sleep';
 
 /** 누를 곳이 없는 단계: 아무 데나 누르거나 8초 뒤 넘어간다 (차례대로) */
 const TAPS: StepId[] = ['wait', 'clock', 'speed'];
@@ -81,10 +81,16 @@ export function stepNow(g: Game, t: GameTime, s: Screen): StepId | null {
     // 결산을 본 뒤에는 "기다리면 돼요"·"저녁 8시면 결산"은 지난 말이라 건너뛴다
     if (settled && id !== 'speed') continue;
     if (id === 'wait' && !(s.open && s.view === 'stock' && s.hold)) continue;
-    if (id === 'speed' && !s.speed) continue;
+    // 배속 단추는 폰을 닫아야 보인다: 폰이 열려 있으면 말없이 기다리지 않고 닫기를 안내한다
+    if (id === 'speed' && !s.speed) {
+      if (s.open) return 'close';
+      continue;
+    }
     return id;
   }
   if (settled && s.canSleep) return 'sleep';
+  // 결산을 닫았는데 폰이 열려 있으면 잠자기 단추가 안 보인다
+  if (settled && s.open) return 'closeSleep';
   return null;
 }
 

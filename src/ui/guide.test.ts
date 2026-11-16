@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const G = await import('./game.ts');
-const { checkGuides, nextGuide } = await import('./guide.ts');
+const { checkGuides, nextGuide, urgentGuide } = await import('./guide.ts');
 const { GUIDE, FIRST_DAY } = await import('../data/guide.ts');
 const { dreamReset, sync, buy } = await import('../engine/player.ts');
 const F = await import('./firstDay.ts');
@@ -87,6 +87,22 @@ describe('처음 안내', () => {
     expect(g.guidePending).not.toContain('first-icons');
   });
 
+  it('신용 위험 안내는 기다리는 다른 안내보다 먼저, 떠 있는 안내도 밀어내고 밀린 것은 다시 기다린다', () => {
+    const g = G.start('신용', false);
+    G.fireGuide(g, 'first-rumor');
+    expect(nextGuide(g)?.id).toBe('first-rumor');
+    G.seeGuide(g, 'first-rumor');
+    expect(urgentGuide(g, 'first-rumor')).toBeUndefined();
+    G.fireGuide(g, 'first-life');
+    G.fireGuide(g, 'first-credit');
+    expect(nextGuide(g)?.id).toBe('first-credit');
+    expect(urgentGuide(g, 'first-rumor')?.id).toBe('first-credit');
+    G.requeueGuide(g, 'first-rumor');
+    G.seeGuide(g, 'first-credit');
+    expect(urgentGuide(g, 'first-credit')).toBeUndefined();
+    expect(nextGuide(g)?.id).toBe('first-rumor');
+  });
+
   it('안내 이름표는 모두 GUIDE에 있고, 따라 하기와 겹치는 넷은 빠졌다', () => {
     const ids = GUIDE.map((x) => x.id);
     for (const id of ['new-world', 'first-speed', 'first-icons', 'first-friends', 'first-rumor', 'first-official', 'first-limit', 'first-life', 'first-late', 'first-back', 'first-payday', 'first-minus']) expect(ids).toContain(id);
@@ -99,7 +115,7 @@ describe('첫날 따라 하기', () => {
   vi.setSystemTime(new Date(2026, 10, 17, 9, 0));
 
   it('단계 이름은 FIRST_DAY와 같다', () => {
-    const ids: string[] = ['work', 'phone', 'discover', 'pick', 'buy', 'qty', 'confirm', 'wait', 'clock', 'speed', 'settle', 'sleep'];
+    const ids: string[] = ['work', 'phone', 'discover', 'pick', 'buy', 'qty', 'confirm', 'wait', 'clock', 'close', 'speed', 'settle', 'closeSleep', 'sleep'];
     expect(FIRST_DAY.map((s) => s.id)).toEqual(ids);
   });
 
@@ -138,14 +154,18 @@ describe('첫날 따라 하기', () => {
     F.passStep(g, 'wait');
     expect(F.stepNow(g, t, scene({ open: true, view: 'stock', hold: true, speed: false }))).toBe('clock');
     F.passStep(g, 'clock');
-    // 배속 단추는 폰을 닫아야 보인다
-    expect(F.stepNow(g, t, scene({ open: true, view: 'stock', hold: true, speed: false }))).toBeNull();
+    // 배속 단추는 폰을 닫아야 보인다: 폰이 열려 있으면 닫기를 안내한다 (말없이 멈추지 않게)
+    expect(F.stepNow(g, t, scene({ open: true, view: 'stock', hold: true, speed: false }))).toBe('close');
+    expect(F.stepNow(g, t, scene({ open: true, tab: 'discover', speed: false }))).toBe('close');
+    expect(F.stepNow(g, t, scene({ open: true, view: 'qty0', speed: false }))).toBeNull(); // 더 사는 중에는 말 없이
     expect(F.stepNow(g, t, scene())).toBe('speed');
     F.passStep(g, 'speed');
     expect(F.stepNow(g, t, scene())).toBeNull();
     const night = { day: d0, minute: 20 * 60 + 1 };
     expect(F.stepNow(g, night, scene({ settle: true }))).toBe('settle');
     F.passStep(g, 'settle');
+    // 결산 뒤 폰이 열려 있으면 잠자기 단추가 안 보이니 닫기를 안내한다
+    expect(F.stepNow(g, night, scene({ open: true, speed: false }))).toBe('closeSleep');
     expect(F.stepNow(g, night, scene({ canSleep: true }))).toBe('sleep');
     F.endFirstDay(g, d0);
     expect(F.firstDayOn(g)).toBe(false);

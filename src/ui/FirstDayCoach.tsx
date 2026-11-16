@@ -89,6 +89,12 @@ function targetOf(id: StepId): Rect | null {
       return one('.sheet .hold');
     case 'clock':
       return one('.hud .clock');
+    case 'close':
+    case 'closeSleep': {
+      // 열린 폰의 손잡이 (맨 윗줄 가운데. 누르면 폰이 닫힌다)
+      const r = one('.sheet.open .grip');
+      return r ? { x: STAGE_W / 2 - 60, y: r.y + 6, w: 120, h: Math.max(24, r.h - 12) } : null;
+    }
     case 'speed':
       return one('.hud .speed');
     case 'settle':

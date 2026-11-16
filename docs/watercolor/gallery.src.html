@@ -239,7 +239,7 @@ h3 { font-size: 17px; margin: 0 0 6px; color: var(--warm); }
       ['back', 'clouds', 'front', 'fx', 'paper'].forEach(function (k) { var cv = el('canvas', k); pic.appendChild(cv); c[k] = cv; });
       txt.appendChild(el('span', 'kind', d[1] + ' · 사건 ' + d[4] + '가지'));
       txt.appendChild(el('span', 'tag' + (d[2] ? ' official' : ''), d[2] ? '공식 발표' : '소문'));
-      txt.appendChild(el('h2', '', d[3].replace('{stock}', '새싹바이오')));
+      txt.appendChild(el('h2', '', d[3].replace('{stock}', '○○')));
       card.appendChild(pic); card.appendChild(txt); row.appendChild(card);
       var frame = WCScenes[d[0]].setup(c, 2); frame(3);
       items.push({ el: pic, frame: frame, on: false });

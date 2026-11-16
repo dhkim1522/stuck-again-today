@@ -16,7 +16,7 @@ export interface GuideLine {
 
 export const GUIDE: GuideLine[] = [
   // ── 처음 30초 ──
-  { id: 'first-morning', order: 1, when: '처음 시작한 날, 아침 알람이 멎은 뒤', text: '폰을 누르면 개미증권이 열려요. 장은 08:00에 열려요.' },
+  { id: 'first-morning', order: 1, when: '처음 시작한 날, 아침 알람이 멎은 뒤', text: '폰을 누르면 개미증권이 열려요. 출근하면 장이 열려요.' },
   { id: 'first-phone', order: 2, when: '폰을 처음 열었을 때', text: '종목을 눌러 매수해 보세요. 마음에 드는 건 관심에 담아 둘 수 있어요.' },
   { id: 'first-rumor', order: 3, when: '소문 딱지가 붙은 소식이 처음 떴을 때', text: '소문은 틀릴 때가 많아요. 믿을지는 내 몫이에요.' },
   { id: 'first-icons', order: 4, when: '처음 장면을 볼 때(첫날 아침 안내 다음, 예전부터 하던 사람은 다음에 열 때 한 번)', text: '오른쪽 위 수첩엔 가계부·목표·일기·도감이, 톱니엔 설정이 있어요.' },

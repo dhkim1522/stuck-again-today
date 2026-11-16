@@ -4,7 +4,8 @@
 // 구도 (ART_RULES.md "구도"): 폰이 왼쪽 절반, 오른쪽 아래에 저녁거리. 점원은 얼굴 없이 조끼와 손만. 뒤의 담배 진열장은 대비를 낮춘다.
 // 빛: 형광등. 그늘은 거의 없고 색은 깨끗하다. 물린 날(…Bad)은 삼각김밥 하나뿐이고 폰도 파랗다(퇴근길 거리 판의 "물린 날은 삼각김밥 하나"와 같다).
 // draw(S, t, o): o.name·o.price·o.change·o.up(폰 종목), o.bad(물린 날), o.winter(겨울 옷: 흰 패딩 소매). 값이 없으면 예시.
-// 등록: storeCounter, storeCounterBad, storeCounterWinter, storeCounterWinterBad. 차를 산 사람도 같은 컷(가게 안이라 차가 안 보인다).
+//   o.summer(2026-11-16): 왼팔이 맨팔(화면 왼쪽 끝에 살색과 주황 소매 끝), 컵라면 자리에 아이스바(초록 막대), 계산대 뒤 왼쪽에 고개를 젓는 탁상 선풍기, 점원 목의 땀 한 방울. 봄은 가게 안이라 기본 판 그대로.
+// 등록: storeCounter, storeCounterBad, storeCounterWinter, storeCounterWinterBad, storeCounterSummer, storeCounterSummerBad. 차를 산 사람도 같은 컷(가게 안이라 차가 안 보인다).
 (function (root) {
   'use strict';
   const PX = root.PX, K = PX.kit, F = K.fp;
@@ -87,6 +88,26 @@
     S.rect(x + 8, y + 20, 20, 10, '#ffffff'); S.rect(x + 10, y + 23, 16, 4, '#f4d44a'); S.rect(x + 12, y + 24, 12, 2, '#d88a30');
     S.line(x + 22, y + 6, x + 28, y - 10, '#ffffff'); S.line(x + 23, y + 6, x + 29, y - 10, '#c8d0e0');
   }
+  function iceBar(S, x, y) {   // 아이스바 (여름): 비닐 속 연두 막대가 계산대에 비스듬히 누웠다. (x, y)는 막대 왼쪽 아래
+    const body = [[x, y], [x + 40, y - 18], [x + 50, y - 16], [x + 52, y - 10], [x + 12, y + 8], [x + 2, y + 6]];
+    S.poly([[x - 1, y + 1], [x + 40, y - 19], [x + 51, y - 17], [x + 53, y - 10], [x + 12, y + 9], [x + 1, y + 7]], '#3f7a58'); S.poly(body, '#8fd890');
+    S.poly([[x + 4, y - 1], [x + 40, y - 17], [x + 48, y - 15], [x + 10, y + 2]], '#b8f0b0');                  // 윗면의 빛
+    S.poly([[x + 2, y + 6], [x + 12, y + 8], [x + 52, y - 10], [x + 50, y - 7], [x + 12, y + 11], [x + 1, y + 8]], '#5fae6c');   // 옆면 그늘
+    S.A = 0.4; S.poly([[x + 6, y + 2], [x + 46, y - 16], [x + 50, y - 13], [x + 8, y + 5]], '#ffffff'); S.A = 1;   // 비닐 광
+    S.rect(x + 22, y - 6, 10, 5, '#f4f4ee'); S.px(x + 24, y - 5, '#8fd890'); S.px(x + 27, y - 5, '#8fd890'); S.px(x + 30, y - 4, '#8fd890');   // 상표 자리 (빈 띠)
+    S.poly([[x - 14, y + 7], [x - 2, y + 2], [x, y + 6], [x - 12, y + 11]], '#d8c498'); S.line(x - 13, y + 8, x - 1, y + 3, '#f0e4c4'); S.line(x - 12, y + 10, x - 1, y + 5, '#a89070');   // 막대
+  }
+  function deskFan(S, t, x, y) {   // 탁상 선풍기 (여름): 둥근 망 머리가 좌우로 고개를 젓고 날개가 돈다. (x, y)는 머리 가운데
+    const cx = x + Math.round(Math.sin(t * 0.9) * 4), a0 = t * 24;
+    S.rect(x - 2, y + 10, 5, 14, '#aeb2bc'); S.vline(x - 2, y + 10, 14, '#8a8e9a'); S.rect(x - 9, y + 22, 19, 3, '#9a9ea8'); S.hline(x - 9, y + 22, 19, '#c8ccd4');   // 기둥과 받침 (폰에 거의 가린다)
+    S.ellipse(cx, y + 2, 6, 5, '#8a8e9a'); S.ellipse(cx, y + 2, 5, 4, '#b4b8c2');                                                           // 모터통
+    S.disc(cx, y, 13, '#8a8e9a'); S.disc(cx, y, 12, '#e6e9ee'); S.disc(cx, y, 11, '#c8ccd6');
+    S.A = 0.5; S.disc(cx, y, 10, '#b0b8c8'); S.A = 1;                                                                                        // 돌아가는 날개가 흐릿한 원반
+    for (let k = 0; k < 3; k++) { const a = a0 + k * 2.094; S.A = 0.8; S.line(cx + Math.cos(a) * 2, y + Math.sin(a) * 2, cx + Math.cos(a) * 9, y + Math.sin(a) * 9, '#9cb8d8'); S.line(cx + Math.cos(a + 0.25) * 3, y + Math.sin(a + 0.25) * 3, cx + Math.cos(a + 0.2) * 9, y + Math.sin(a + 0.2) * 9, '#b8ccdf'); S.A = 1; }
+    for (let k = 0; k < 16; k++) { const a = k * 0.3927; S.px(Math.round(cx + Math.cos(a) * 11), Math.round(y + Math.sin(a) * 11), '#f2f4f8'); }   // 망의 테
+    for (let k = 0; k < 6; k++) { const a = k * 0.5236; S.A = 0.35; S.line(cx + Math.cos(a) * 10, y + Math.sin(a) * 10, cx - Math.cos(a) * 10, y - Math.sin(a) * 10, '#f2f4f8'); S.A = 1; }   // 망의 살
+    S.disc(cx, y, 2.4, '#dfe3ea'); S.px(cx, y, '#7a7e8a');
+  }
   function gimbap(S, x, y) {   // 삼각김밥: 비닐 속 검은 김, 가운데 띠, 꼭대기의 뜯는 띠
     const tri = [[x + 22, y], [x + 44, y + 38], [x, y + 38]];
     S.poly([[x + 22, y - 1], [x + 46, y + 40], [x - 2, y + 40]], '#1c2a26'); S.poly(tri, '#2e4038');
@@ -134,12 +155,16 @@
   // ───────── 전체 ─────────
   const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   function draw(S, t, o) {
-    const bad = !!(o && o.bad), winter = !!(o && o.winter), wear = winter ? F.PUFF : F.HOOD;
+    const bad = !!(o && o.bad), winter = !!(o && o.winter), summer = !!(o && o.summer), wear = winter ? F.PUFF : F.HOOD;
     S.clear(); S.lit.fill(1); S.L = 1; S.A = 1;
     S.col.set(getBack().col);
-    // 찍는 차례: 9초에 한 바퀴. 0~3 삼각김밥을 찍고, 3~6 우유, 6~9 라면 (물린 날은 삼각김밥만 다시)
+    if (summer) {   // 여름: 계산대 뒤 왼쪽의 탁상 선풍기(폰 위로 머리만 보인다), 점원 목의 땀 한 방울
+      deskFan(S, t, 32, 160);
+      const su = (t % 5) / 5; if (su < 0.5) { const sy = 2 + Math.round(su * 20); S.px(95, sy, '#bfe4ff'); S.px(95, sy - 1, '#e8f6ff'); }
+    }
+    // 찍는 차례: 9초에 한 바퀴. 0~3 삼각김밥을 찍고, 3~6 우유, 6~9 라면(여름엔 아이스바) (물린 날은 삼각김밥만 다시)
     const cyc = t % 9, step = bad ? 0 : Math.floor(cyc / 3), ph = cyc - step * 3;
-    const prices = bad ? [1300] : [1300, 1500, 1100];
+    const prices = bad ? [1300] : [1300, 1500, summer ? 1200 : 1100];
     let total = 0; for (let i = 0; i < step; i++) total += prices[i]; if (ph > 0.9) total += prices[step];
     // 손님 쪽 표시 화면: 합계 숫자 (찍힐 때 한 줄 켜진다)
     S.clip(99, 156, 50, 50);
@@ -151,7 +176,7 @@
     S.unclip();
     // 저녁거리: 뒤에서 앞으로. 찍는 중인 것은 점원 손에 들려 조금 떠 있다
     const lift = ph > 0.9 && ph < 1.1 ? 1 : 0;   // 찍히는 순간 살짝 들썩
-    if (!bad) { if (step === 2) cupNoodle(S, 104, 256 - lift); else cupNoodle(S, 104, 256); }
+    if (!bad) { const l2 = step === 2 ? lift : 0; if (summer) iceBar(S, 102, 288 - l2); else cupNoodle(S, 104, 256 - l2); }
     if (!bad) { if (step === 1) bananaMilk(S, 150, 266 - lift); else bananaMilk(S, 150, 266); }
     if (step === 0) gimbap(S, 112, 302 - lift); else gimbap(S, 112, 302);
     // 점원의 손: 왼손(화면 오른쪽)은 스캐너, 오른손(화면 왼쪽)은 봉투를 편다
@@ -172,9 +197,14 @@
     if (ph > 0.9 && ph < 1.05) { S.rect(sx0 - 13, sy0 + 8, 8, 4, '#ffffff'); }   // 삑
     // ── 내 왼손과 폰 ──
     const px0 = PHONE.x, py0 = PHONE.y, pw = PHONE.w, ph0 = PHONE.h;
-    F.sleeve(S, px0 - 60, py0 + 274, px0 - 22, py0 + 204, 23.5, wear);
-    if (wear.crease) for (let k = 1; k < 4; k++) S.line(px0 - 56 + k * 6, py0 + 262 - k * 14, px0 - 30 + k * 6, py0 + 250 - k * 14, wear.crease);
-    F.cuff(S, px0 - 19, py0 + 188, 22, wear);
+    if (summer) {   // 여름: 맨팔 (화면 왼쪽 끝의 소매 자리가 살색. 반팔 소매 끝은 어깨 쪽이라 화면 밖)
+      F.capsule(S, px0 - 60, py0 + 275, px0 - 22, py0 + 205, 25, P.ln); F.capsule(S, px0 - 60, py0 + 274, px0 - 22, py0 + 204, 23.5, P.b);
+      F.capsule(S, px0 - 48, py0 + 282, px0 - 12, py0 + 214, 9, P.dk); F.capsule(S, px0 - 66, py0 + 262, px0 - 30, py0 + 196, 1.4, P.hi);
+    } else {
+      F.sleeve(S, px0 - 60, py0 + 274, px0 - 22, py0 + 204, 23.5, wear);
+      if (wear.crease) for (let k = 1; k < 4; k++) S.line(px0 - 56 + k * 6, py0 + 262 - k * 14, px0 - 30 + k * 6, py0 + 250 - k * 14, wear.crease);
+      F.cuff(S, px0 - 19, py0 + 188, 22, wear);
+    }
     S.ellipse(px0 - 8, py0 + 142, 22, 43, P.ln); S.ellipse(px0 - 8, py0 + 141, 20.8, 41.8, P.b); S.ellipse(px0 - 18, py0 + 154, 9, 26, P.dk);
     F.phoneBody(S, px0, py0, pw, ph0);
     screen(S, t, px0 + 5, py0 + 9, pw - 10, ph0 - 22, o, bad);
@@ -190,4 +220,5 @@
   root.PXScenes = root.PXScenes || {};
   const reg = (name, extra) => { root.PXScenes[name] = { w: W, h: H, draw: (S, t, o) => draw(S, t, Object.assign({}, o || {}, extra)) }; };
   reg('storeCounter', {}); reg('storeCounterBad', { bad: true }); reg('storeCounterWinter', { winter: true }); reg('storeCounterWinterBad', { winter: true, bad: true });
+  reg('storeCounterSummer', { summer: true }); reg('storeCounterSummerBad', { summer: true, bad: true });   // 여름 (2026-11-16): 맨팔, 아이스바, 탁상 선풍기
 })(typeof globalThis !== 'undefined' ? globalThis : this);

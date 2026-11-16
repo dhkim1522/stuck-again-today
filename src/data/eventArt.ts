@@ -359,6 +359,33 @@ const HEIGHT_AD: EventArt = {
   alt: '홈쇼핑 방송 화면. 200cm까지 그려진 키 눈금판 앞에 아주 키 큰 모델이 활짝 웃으며 노란 음료병을 내밀고, 분홍 옷의 쇼호스트가 옆에서 가리킨다. 노란 자막 "마시면 키가 쑥쑥!", 가격 "3박스 + 1박스 99,000", 아래 띠 "매진 임박". 화면 위로 비스듬히 찍힌 빨간 도장 "과장 광고 제재", 구석의 작은 글 "※ 모델은 원래 컸습니다".',
 };
 
+// ── 묶음 그림(무대·공항·줄 선 가게·반도체)에서 자주 뜨는 다섯을 전용으로 (2026-11-16). 모두 회사·사람 이름 없음, 단계가 여럿이어도 한 그림 ──
+// 간판 그룹 컴백: 방바닥의 앨범 열 장과 방금 뽑은 포토카드 (선주문·1위·립싱크)
+const COMEBACK: EventArt = {
+  scene: 'albumStack',
+  alt: '방바닥에 뜯어 놓은 똑같은 앨범 열 장과 흩어진 포토카드. 오른쪽 아래에서 주황 소매의 손이 방금 뽑은 포토카드 한 장을 들어 올렸는데 바닥의 카드와 같은 얼굴이다. 위에 늘어진 영수증 "25,000 × 10 / 합계 250,000", 밑에 손글씨 "또 걔네". 그룹 이름 자리는 흐린 띠, 표지의 멤버는 실루엣.',
+};
+// 몰디브 직항: 사무실 달력의 휴가 포스트잇과 매진된 항공권
+const NEW_ROUTE: EventArt = {
+  scene: 'vacationCalendar',
+  alt: '회색 사무실 벽의 7월 달력. 색색의 포스트잇 "휴가!!" "연차 5일" "나도 감" "부장님도 몰디브…" "표 샀음 10분 컷" "대기 중 ㅠㅠ"가 붙었고 야자수 낙서와 빨간 펜 동그라미. 오른쪽 아래 주황 소매의 손에 든 폰에는 항공권 앱 ICN → MLE 직항, 큰 글씨 "매진 · 10분 만에 완판", 빈자리 알림 대기 1,204명.',
+};
+// 단체 관광 재개: 항구에 줄 선 관광버스 (소문·재개·해명)
+const GROUP_TOUR: EventArt = {
+  scene: 'busPier',
+  alt: '아침 항구. 큰 흰 여객선의 트랩으로 내려온 모자 쓴 관광객들이 "1조" 노란 깃발을 든 가이드 둘레에 모이고, 부두에는 앞 유리에 46, 47, 48, 49, 50 번호를 붙인 관광버스가 끝없이 줄을 섰다. 갈매기가 날고 굴뚝에서 김이 오른다.',
+};
+// 반값 도시락: 냉장 진열대의 마지막 하나와 손 셋
+const RETAIL_HIT: EventArt = {
+  scene: 'lastLunchbox',
+  alt: '아침 7시 59분 편의점 냉장 진열대. 칸마다 "품절" 딱지만 남았고 가운데 도시락 하나가 마지막이다. 왼쪽에서 사원증 줄을 늘어뜨린 양복 소매의 손, 오른쪽에서 주황 후드 소매의 손, 위에서 분홍 블라우스 소매의 손이 그것을 향해 뻗는다. 가격표 7,800에 빨간 줄과 3,900, 선반 위 종이 "1인 1개".',
+};
+// AI 메모리 공급: 열화상 시험 화면과 돌아오지 못한 출장 (소문·계약·탈락)
+const MEMORY_SUPPLY: EventArt = {
+  scene: 'heatCam',
+  alt: '어두운 시험실의 큰 모니터. 열화상 화면 속 메모리 모듈이 노랑과 빨강으로 달아올랐고 가운데 칩 둘은 흰 열점, "MAX 87.4 °C", "허용 85.0 °C", "시험 #7 · 48:12:33". 왼쪽 앞에 양복 뒷모습 둘(한 사람은 손수건으로 목을 닦는다)과 ICN 꼬리표를 단 캐리어, 오른쪽에서 흰 가운의 시험관이 펜으로 열점을 가리킨다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -395,8 +422,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'rate-cut': BANK, 'rate-hike': BANK, 'fx-surge': BANK,
   // 실적·배당: 회사가 내놓은 숫자 (방향이 하나인 사건은 도장이 번갈아 찍히는 대표 책상)
   'dividend-up': EARN, 'stock-split': EARN,
-  // 반도체: 깨끗한 방
-  'chip-glut': CHIP, 'memory-supply': CHIP, 'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
+  // 반도체: 깨끗한 방 (AI 메모리 공급은 전용 그림, 2026-11-16: 열화상 시험실)
+  'chip-glut': CHIP, 'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
+  'memory-supply': MEMORY_SUPPLY,
   // 방산 수출: 부두의 전차
   'defense-export': TANK, 'tank-export': TANK, 'warship-order': TANK, 'ammo-order': TANK,
   // 전용 그림 (2026-11-16, 공장 대표 그림을 쓰던 다섯): 물류 로봇(새벽 물류센터 영상), 태양전지(등불 아래 전지 판과 33.1%), 페트병 원료(병에서 쏟아지는 알갱이),
@@ -404,9 +432,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'robot-order': ROBOT, 'solar-record': SOLAR, 'plastic-recycle': RECYCLE, 'cloud-deal': CLOUD, 'solid-state-demo': SOLID,
   // 전용 그림 (2026-11-16): 밀가루값(마트 가격표), 리튬 반 토막(포대 창고), 원유 할인(사막의 드럼통), 배터리 공급(부지의 깃발)
   'cost-spike': COST, 'lithium-crash': LITHIUM_CRASH, 'crude-deal': CRUDE, 'battery-supply': BATTERY_SUPPLY,
-  // 줄 선 가게: 품절·유행
+  // 줄 선 가게: 품절·유행 (반값 도시락은 전용 그림, 2026-11-16: 진열대의 마지막 하나)
   'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
-  'retail-hit': QUEUE,
+  'retail-hit': RETAIL_HIT,
   // 전용 그림 (2026-11-16): 재계약 불투명(빈 연습실). 사과 기자회견(PRESS)은 이제 횡령의 해명 단계에만 쓴다
   'contract-renewal': CONTRACT,
   // 전용 그림 (2026-11-16): 수수료 인상(가게 유리문의 쪽지)
@@ -420,11 +448,13 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 정부 발표: 규제·대책·방역
   'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,
   'peace-hotline': GOV, 'hydrogen-plan': GOV, 'charger-mandate': GOV,
-  // 공항: 떠나거나 못 떠나는 사건
-  'tourist-boom': AIR, 'air-incident': AIR, 'new-route': AIR, 'airline-merger': AIR, 'group-tour': AIR,
-  // 무대: 스타가 주인공인 사건
-  'ott-hit': STAGE, 'ott-original': STAGE, 'virtual-concert': STAGE, 'idol-debut': STAGE, comeback: STAGE, 'world-tour': STAGE,
+  // 공항: 떠나거나 못 떠나는 사건 (몰디브 직항·단체 관광은 전용 그림, 2026-11-16: 휴가 달력·항구의 버스 행렬)
+  'tourist-boom': AIR, 'air-incident': AIR, 'airline-merger': AIR,
+  'new-route': NEW_ROUTE, 'group-tour': GROUP_TOUR,
+  // 무대: 스타가 주인공인 사건 (간판 그룹 컴백은 전용 그림, 2026-11-16: 앨범 열 장)
+  'ott-hit': STAGE, 'ott-original': STAGE, 'virtual-concert': STAGE, 'idol-debut': STAGE, 'world-tour': STAGE,
   'movie-hit': STAGE, 'webtoon-drama': STAGE, 'ad-award': STAGE,
+  comeback: COMEBACK,
   // 손안의 화면: 모두가 그 앱을 쓰는 사건
   'ai-model': APP, 'ai-assistant': APP, 'game-launch': APP, 'sns-challenge': APP, 'netbank-users': APP,
 };

@@ -66,14 +66,21 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 /* 아이콘이 셋(수첩·친구·설정)이라 첫 줄에 시각과 장소(4자까지), 둘째 줄에 날짜·요일 (시안 friends.src.html #hud-long) */
 .clock .crow { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .clock > .t9 { white-space: nowrap; }
+/* 다음 소식까지 감는 중: 장소 자리에 노란 ▶▶ (fastForward.ts) */
+.clock .ffing { color: var(--sun); letter-spacing: 2px; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 /* 왼쪽 위: 시계와 그 아래 배속(1·2·4배, 사용자 결정 2026-11-17). 시계와 빈 자리는 누름을 아래로 넘긴다 */
-.hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 0 1 auto; min-width: 0; }
+/* 배속 판은 ▶▶|까지 넣으면 시계보다 넓다: 줄의 폭은 시계만큼 잡고, 판은 아이콘 아래 빈자리로 넘쳐 그린다(오른쪽 아이콘이 밀려나지 않게) */
+.hud-left > .speed { flex: none; width: max-content; }
 .speed { display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--hud); pointer-events: auto; }
 .speed canvas { width: 24px; height: 16px; margin: 0 6px 0 8px; image-rendering: pixelated; }
 .speed button { width: 40px; height: 40px; color: var(--sub); text-align: center; padding-bottom: 2px; }
 .speed button:active { background: var(--line); }
 .speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+/* 다음 소식까지 감기 ▶▶| (fastForward.ts): 배속 셋 오른쪽, 사이를 조금 더 띄운다. 감는 동안은 눌린(밝은) 모양 */
+.speed .skip { margin-left: 4px; padding-bottom: 0; display: flex; align-items: center; justify-content: center; }
+.speed .skip canvas { margin: 0; }
 /* 아이콘 둘: 52×52, 사이 4px, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }
 .hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); display: flex; align-items: center; justify-content: center; }

@@ -10,8 +10,8 @@ import { firstDayOn } from './firstDay.ts';
 import { fireGuide, type Game } from './game.ts';
 import { quote } from './market.ts';
 
-/** ui.speed: 위쪽 배속 단추가 보인다 */
-export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boolean; speed?: boolean }): void {
+/** ui.speed: 위쪽 배속 단추가 보인다, ui.ff: 그 옆 ▶▶|(다음 소식까지 감기)가 보인다 */
+export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boolean; speed?: boolean; ff?: boolean }): void {
   const a = g.account;
   const fd = g.guide.firstDay;
   const tutorial = firstDayOn(g);
@@ -19,6 +19,8 @@ export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boo
   if (!ui.anim && g.guide.renewed) fireGuide(g, 'new-world');
   // 배속: 따라 하기에서 못 본 사람(건너뛰었거나 예전부터 하던 사람)에게 단추가 보일 때 한 번
   if (!ui.anim && !tutorial && ui.speed && !fd?.done.includes('speed')) fireGuide(g, 'first-speed');
+  // ▶▶|: 그 단추가 생기기 전에 배속 안내를 본 사람에게 한 번 (지금의 배속 안내는 ▶▶|도 말하므로 그걸 본 사람은 본 것으로, game.ts seeGuide·firstDay.ts passStep)
+  if (!ui.anim && !tutorial && ui.ff) fireGuide(g, 'first-ff');
   // 오른쪽 위 아이콘 셋(수첩·친구·설정): 따라 하기가 끝난 다음 날 아침. 예전부터 하던 사람은 다음에 열 때 한 번
   if (!ui.anim && !tutorial && (fd?.end == null || t.day > fd.end)) {
     fireGuide(g, 'first-icons');

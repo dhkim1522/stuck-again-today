@@ -101,6 +101,29 @@ export interface Game {
   calls?: Call[];
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
+  /** 다음 소식까지 감는 중 (fastForward.ts, 저장하지 않는다) */
+  ff?: FastForward;
+}
+
+/**
+ * 다음 소식까지 감기 (사용자 결정 2026-11-17): 현실 ms 동안 시계가 from에서 to까지 부드럽게 간다(처음과 끝은 천천히).
+ * 그동안 now()가 이 시각을 돌려주므로 정산(sync)·주가는 평소처럼 그 시각까지 흐른다. 같은 날 안에서만
+ */
+export interface FastForward {
+  from: GameTime;
+  to: GameTime;
+  /** 감기 시작한 현실 시각 (ms) */
+  real: number;
+  ms: number;
+  /** 화면 확인용: 이 비율(0~1)에서 멈춘 채 */
+  freeze?: number;
+}
+
+/** 감기의 그 현실 시각 위치 */
+function ffAt(f: FastForward, realMs: number): GameTime {
+  const x = f.freeze ?? (f.ms > 0 ? Math.min(1, Math.max(0, (realMs - f.real) / f.ms)) : 1);
+  const e = x * x * (3 - 2 * x);
+  return { day: f.from.day, minute: f.from.minute + Math.round(e * (f.to.minute - f.from.minute)) };
 }
 
 /** 지금 세상의 이름표: 저장·이어 하기·친구 스냅샷에 붙인다. 세상이 바뀌면(시작 날짜) 예전 저장은 새로 시작한다 */
@@ -161,6 +184,7 @@ function keepWorld(day: number): void {
  * conflict(이어 하기 기록 고르기 창. conflict-here면 이 기기를 고른 채)
  * work15(출근하기를 누르고 1.5초 지점에서 멈춘 연출. 07:00~08:00에만, 예: #0710-work15-still), today(보유 목록 숫자를 오늘 등락으로)
  * tut(첫날 따라 하기를 켠 계좌. tut.<단계>면 그 단계 말풍선을 띄운 채, 예: #0805-open-discover-tut.pick-still, FirstDayCoach.tsx), settled(그날까지 결산을 본 것으로),
+ * ff(열자마자 다음 소식까지 감기를 누른다. ff50이면 그 감기의 50% 자리에서 멈춘 채, 예: #1010-ff50-still, fastForward.ts),
  * broke(10시에 현금을 모두 한 종목에 쓴 계좌: 현금이 없을 때 주문 화면), newworld(세상이 새로 열린 뒤 처음 연 모습: 알림 한 줄). 오프닝 컷은 #start-cut1 ~ #start-cut5(-still이면 글이 다 뜬 채)
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
@@ -451,7 +475,9 @@ export function replaceSave(data: string): void {
 
 /** 저장 글 (브라우저에 두는 것, 이어 하기로 올리는 것) */
 export function saveData(g: Game): string {
-  const s: Save = { v: 1, world: WORLD, name: g.name, clock: g.clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls };
+  // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
+  const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
+  const s: Save = { v: 1, world: WORLD, name: g.name, clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls };
   return JSON.stringify(s);
 }
 
@@ -485,10 +511,15 @@ export function fireGuide(g: Game, id: string): void {
 /** 새 처음 안내가 기다리기 시작했다 (App이 듣고 다시 그린다) */
 export const GUIDE_FIRED = 'guide-fired';
 
+/** 이 안내를 보면 함께 본 것으로 치는 안내 (배속 안내는 ▶▶|도 말한다, 2026-11-17) */
+export const GUIDE_COVERS: Record<string, string[]> = { 'first-speed': ['first-ff'], speed: ['first-ff'] };
+
 /** 안내를 보여 줬다 */
 export function seeGuide(g: Game, id: string): void {
-  g.guidePending = g.guidePending.filter((x) => x !== id);
-  if (!g.guide.seen.includes(id)) g.guide.seen.push(id);
+  for (const x of [id, ...(GUIDE_COVERS[id] ?? [])]) {
+    g.guidePending = g.guidePending.filter((y) => y !== x);
+    if (!g.guide.seen.includes(x)) g.guide.seen.push(x);
+  }
   save(g);
 }
 
@@ -508,6 +539,7 @@ export function markSeen(g: Game, id: string): void {
 
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
+  if (g.ff) return ffAt(g.ff, realMs);
   if (frozenAt != null) {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
     return devSpeed ? advance(at, realMsToGameMinutes(Math.max(0, realMs - devStart), devSpeed)) : at;
@@ -525,13 +557,42 @@ export function tick(g: Game): GameTime {
 }
 
 export function setSpeed(g: Game, speed: number): void {
+  endFastForward(g);
   const t = now(g);
   g.clock = { game: t, real: Date.now(), speed };
   save(g);
 }
 
+/** 다음 소식까지 감기를 시작한다: 지금에서 to(같은 날)까지 현실 ms 동안 (fastForward.ts가 to와 ms를 고른다) */
+export function startFastForward(g: Game, to: GameTime, ms: number, freeze?: number): void {
+  endFastForward(g);
+  const from = now(g);
+  if (to.day !== from.day || to.minute <= from.minute) return;
+  g.ff = { from, to, real: Date.now(), ms, freeze };
+}
+
+/** 감기를 끝낸다 (다 감았거나, 폰을 열거나 화면을 눌러 멈췄다): 그 자리부터 평소 배속으로. 감기가 없었으면 null */
+export function endFastForward(g: Game): GameTime | null {
+  const f = g.ff;
+  if (!f) return null;
+  const t = now(g);
+  g.ff = undefined;
+  // 화면 확인 주소(#1010 …)는 시계가 세운 시각에 멈춰 있으므로 그만큼 앞으로 민다
+  if (frozenAt != null) devWorkSkip += t.minute - f.from.minute;
+  else g.clock = { ...g.clock, game: t, real: Date.now() };
+  sync(g.account, world, t);
+  save(g);
+  return t;
+}
+
+/** 감기가 끝까지 왔나 */
+export function fastForwardDone(g: Game, realMs = Date.now()): boolean {
+  return !!g.ff && g.ff.freeze == null && now(g, realMs).minute >= g.ff.to.minute;
+}
+
 /** 시험용: 게임 시계를 minutes분 앞으로 (02:00을 넘으면 다음 거래일 아침으로 이어진다) */
 export function skipMinutes(g: Game, minutes: number): void {
+  endFastForward(g);
   const t = now(g);
   g.clock = { ...g.clock, game: advance(t, minutes), real: Date.now() };
   save(g);
@@ -545,6 +606,7 @@ export function skipTo(g: Game, minute: number): void {
 
 /** 시험용: 잠자기 연출 없이 다음 거래일 07:00으로 */
 export function skipToMorning(g: Game): void {
+  endFastForward(g);
   g.clock = { ...g.clock, game: sleep(now(g)), real: Date.now() };
   save(g);
 }

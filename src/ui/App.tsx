@@ -22,6 +22,7 @@ import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
+import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
 import type { GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
@@ -39,7 +40,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct, won } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startScene, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startFastForward, startScene, tick, touch, world, type Game } from './game.ts';
 import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -253,6 +254,17 @@ const SLEEP_END = 10.5;
  * → 2.8 다시 어두워짐 → 3.2 08:00 장면(회사)이 밝아짐 → 3.7 끝. 막은 잠자기처럼 화면 갱신마다 부드럽게
  */
 const WORK_END = 3.7;
+/** 다음 소식까지 감는 동안 장면을 덮는 옅은 막의 짙기와, 멈춘 뒤 걷히는 시간(ms) */
+const FF_VEIL = 0.4;
+const FF_VEIL_OUT = 350;
+/** 다음 소식까지 감는 중: 누른 때의 장면(그림·폰 값·장소 글)과 그때 시각(분), 시작한 performance.now() */
+interface FfShow {
+  scene: string;
+  opt: unknown;
+  place: string;
+  from: number;
+  t0: number;
+}
 /** 0~1 사이를 부드럽게 (막의 짙기) */
 const ease = (x: number) => {
   const v = Math.min(1, Math.max(0, x));
@@ -678,8 +690,15 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [coaching, setCoaching] = useState(false);
   // 배속 단추: 시계 아래. 폰·수첩·설정·친구 창이 열리거나 잠드는 연출 중에는 숨는다(그 자리를 덮는다)
   const showSpeed = !anim && !open && !note && !settings && !fw;
+  // 다음 소식까지 감기 (fastForward.ts): 감는 동안 장면은 누른 때 그대로 두고 옅게 덮고, 위쪽 시계만 빨리 돈다(장소 자리에 ▶▶)
+  const [ffShow, setFfShow] = useState<FfShow | null>(null);
+  /** 감기가 끝난 때 (옅은 덮개가 걷힌다) */
+  const ffOut = useRef(-1e9);
+  /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
+  const ffStopped = useRef(-1e9);
+  const canSkip = showSpeed && (!!ffShow || canFastForward(t));
   useEffect(() => {
-    checkGuides(game, t, { open, anim: !!anim, speed: showSpeed });
+    checkGuides(game, t, { open, anim: !!anim, speed: showSpeed, ff: canSkip });
   });
   // 폰을 연 횟수
   useEffect(() => {
@@ -696,6 +715,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     const p = watched.current;
     watched.current = t;
+    // 다음 소식까지 감는 중: 멈출 자리가 첫 소식이라 그사이 소식은 없다. 멈출 때 그 분의 소식을 띄운다(ffFinish)
+    if (game.ff) return;
     // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
     if (t.day !== p.day || t.minute - p.minute > 10) return;
     const fresh = newsBetween(p, t);
@@ -754,7 +775,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       return;
     }
     // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정·따라 하기 말풍선을 보는 동안은 기다린다)
-    if (!guideLine && !note && !settings && !fw && !coaching) {
+    if (!guideLine && !note && !settings && !fw && !coaching && !ffShow) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -929,9 +950,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const rule = pickScene(cond, undefined, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   // 그날 처음 나온 특별 장면의 그림과 폰 값은 결산 카드의 사진으로 남겨 둔다
+  // 다음 소식까지 감는 동안 지나간 특별 장면은 보지 않았으니 남기지 않는다
   useEffect(() => {
-    if (moment && rule?.moment) markMoment(game, moment, t.day, { scene: live.current.sceneName, opt: live.current.opt });
-  }, [moment, rule, game, t.day]);
+    if (moment && rule?.moment && !ffShow) markMoment(game, moment, t.day, { scene: live.current.sceneName, opt: live.current.opt });
+  }, [moment, rule, game, t.day, ffShow]);
   /**
    * 갈림길로 바뀐 판의 그림 (디자이너 약속, 그림이 있을 때만. 없으면 지금 장면 그대로):
    * 투룸으로 이사했으면 집 장면은 이름 뒤에 Two, 차를 샀으면 출퇴근 장면은 이름 뒤에 Car를 붙인 판
@@ -951,7 +973,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const special = !anim && moment && rule?.moment ? moment : undefined;
   setMusic({
     // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
-    song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away ? 'home' : songAt(t.minute),
+    // 다음 소식까지 감는 동안은 누른 때의 곡 그대로 (시간대마다 곡이 빠르게 바뀌지 않게)
+    song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
     duck: !!(shown || card || settle || fork || join),
     ctx: {
       day: t.day,
@@ -965,7 +988,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   });
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
-  const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim, homeScene });
+  const live = useRef({ sceneName, opt: undefined as unknown, clock: '', place: '', anim, homeScene, ff: ffShow });
   live.current = {
     sceneName,
     opt:
@@ -985,6 +1008,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     clock: formatMinute(t.minute),
     place: `${dateLabel(cond.date)} · ${place}`,
     anim,
+    ff: ffShow,
   };
 
   const clockRef = useRef<HTMLSpanElement>(null);
@@ -1005,7 +1029,14 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     let placeText = L.place;
     let ff = false;
     let zn = 0;
-    if (a?.work) {
+    if (L.ff && !a) {
+      // 다음 소식까지 감기: 누른 때의 장면 그대로, 시계만 지금 감긴 자리
+      name = L.ff.scene;
+      opt = L.ff.opt;
+      placeText = L.ff.place;
+      clock = formatMinute(now(game).minute);
+      cut.current = { name, at: -1e9 };
+    } else if (a?.work) {
       // 출근하기: 누른 장면 → (어두워짐) → 출근길, 시계가 08:00까지 빨리 감김 → (어두워짐) → 08:00 장면
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       const w = a.work;
@@ -1047,7 +1078,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     clockRef.current!.textContent = clock;
     // "12월 31일 목 · 퇴근길" → 첫 줄 시각 옆에 장소(4자까지), 둘째 줄에 날짜·요일 (아이콘 셋과 겹치지 않게, 시안 friends.src.html)
     const dot = placeText.indexOf(' · ');
-    placeRef.current!.textContent = dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
+    placeRef.current!.textContent = L.ff && !a ? '▶▶' : dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
+    placeRef.current!.classList.toggle('ffing', !!L.ff && !a);
     dateRef.current!.textContent = dot < 0 ? placeText : placeText.slice(0, dot);
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
@@ -1080,6 +1112,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         night.style.background = mixColor(DAWN[i]!, DAWN[j]!, f);
         night.style.opacity = String(DAWN_OPACITY[i]! + ((i + 1 < DAWN.length ? DAWN_OPACITY[i + 1]! : 0) - DAWN_OPACITY[i]!) * f);
       } else night.style.opacity = '0';
+    } else if (live.current.ff || ms - ffOut.current < FF_VEIL_OUT) {
+      // 다음 소식까지 감기: 옅은 덮개가 0.25초에 덮이고, 멈추면 0.35초에 걷힌다
+      const f = live.current.ff;
+      night.style.background = DAWN[0]!;
+      night.style.opacity = String(FF_VEIL * (f ? ease((ms - f.t0) / 250) : 1 - ease((ms - ffOut.current) / FF_VEIL_OUT)));
     } else night.style.opacity = '0';
     // 장면이 바뀌는 순간의 어두운 막: 0.42초에 걸쳐 걷힌다
     const c = (ms - cut.current.at) / 420;
@@ -1137,6 +1174,63 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       work: { from: L.sceneName, opt: L.opt, place: L.place, commute, commuteOpt: commute.endsWith('Car') ? stallPhone(game, at, CAR_NAME) : undefined },
     });
   };
+  /** 감기를 끝낸다 (다 감았거나 stopped: 눌러서 멈춤). 그 분에 온 소식·카드·결산은 평소처럼 창으로 */
+  const ffFinish = (stopped: boolean) => {
+    const at = endFastForward(game);
+    setFfShow(null);
+    if (!at) return;
+    if (stopped) ffStopped.current = performance.now();
+    ffOut.current = performance.now();
+    // 감는 동안은 소식을 모으지 않았다(그사이에는 없다). 멈춘 그 분의 소식이 창으로 뜨게
+    watched.current = { day: at.day, minute: at.minute - 1 };
+    setT(tick(game));
+  };
+  /** ▶▶| 다음 소식까지 감기. 감는 중에 누르면 멈춘다. 기기 설정이 움직임 줄이기면 연출 없이 바로 그 시각으로 */
+  const ffGo = (freeze?: number) => {
+    if (game.ff) return ffFinish(true);
+    if (performance.now() - ffStopped.current < 400) return; // 방금 이 단추를 눌러 멈췄다
+    const from = tick(game);
+    const stop = nextStop(game, from);
+    if (!stop) return;
+    const minutes = stop.at.minute - from.minute;
+    track('ff', { why: stop.why, minutes });
+    const quick = reducedMotion() && freeze == null;
+    startFastForward(game, stop.at, quick ? 0 : ffDuration(minutes), freeze);
+    if (quick) return ffFinish(false);
+    const L = live.current;
+    setFfShow({ scene: L.sceneName, opt: L.opt, place: L.place, from: from.minute, t0: performance.now() });
+  };
+  // 감는 동안: 0.2초마다 시계를 맞추고(정산·아래 띠), 끝까지 오면 멈춘다. 폰을 열거나 화면 어디든 누르면 그 자리에서 멈춘다
+  useEffect(() => {
+    if (!ffShow) return;
+    const id = setInterval(() => (fastForwardDone(game) ? ffFinish(false) : setT(tick(game))), 200);
+    const stop = () => ffFinish(true);
+    window.addEventListener('pointerdown', stop, true);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pointerdown', stop, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ffShow]);
+  // 그사이 새로 다른 것이 뜨면(친구 메시지·선물, 폰을 엶 등) 거기서 멈춘다. 누를 때 이미 떠 있던 위쪽 알림 한 줄 같은 것은 빼고
+  const ffBlocks = [anim, away, shown, alert, card, settle, fork, askNotify, cardPv, join, cloud, open, note, settings, fw].map(Boolean);
+  const ffBase = useRef<boolean[]>([]);
+  useEffect(() => {
+    if (!ffShow) {
+      ffBase.current = ffBlocks;
+      return;
+    }
+    // 화면 확인용(-ff50: 멈춘 채)은 가짜 친구 메시지가 열자마자 와도 그대로
+    if (ffBlocks.some((v, i) => v && !ffBase.current[i]) && game.ff?.freeze == null) ffFinish(true);
+    // 떠 있던 것이 사라지면 그다음에 다시 뜨는 것은 멈춘다
+    else ffBase.current = ffBase.current.map((v, i) => v && ffBlocks[i]!);
+  });
+  // 화면 확인용 -ff: 열자마자 ▶▶|를 누른다. -ff50이면 그 감기의 50% 자리에서 멈춘 채 (예: #1010-ff50-still)
+  useEffect(() => {
+    const f = devFlags.find((x) => /^ff\d*$/.test(x));
+    if (f) ffGo(f.length > 2 ? Number(f.slice(2)) / 100 : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // 화면 확인용 -work15: 출근하기를 누르고 1.5초 지점에서 멈춘 연출 (예: #0710-work15-still)
   useEffect(() => {
     const f = devFlags.find((x) => /^work\d+$/.test(x));
@@ -1166,6 +1260,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           {showSpeed && (
             <SpeedSeg
               game={game}
+              skip={canSkip ? { on: !!ffShow, onPress: () => ffGo() } : null}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1303,7 +1398,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cloud || cardPv),
+            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cloud || cardPv || ffShow),
             canWork,
             canSleep,
             settle: !!settle,

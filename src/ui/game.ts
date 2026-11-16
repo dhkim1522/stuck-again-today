@@ -6,7 +6,7 @@
 import { TIME } from '../data/time.ts';
 import { advance, playerStart, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
-import { accountSnapshot, buy, loadAccount, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { accountSnapshot, buy, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { GUIDE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
@@ -269,10 +269,12 @@ function devGame(): Game {
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
   if (devFlags.includes('moment')) devMoment(g, devFlags[devFlags.indexOf('moment') + 1] ?? '');
+  // -loan / -short / -margin: 신용(빚투) 확인용 (devCredit)
+  if (devFlags.includes('loan') || devFlags.includes('short') || devFlags.includes('margin')) devCredit(g);
   const panel = ['note', 'set', 'tools', 'dream', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset', 'conflict'].some((f) => devFlags.includes(f));
   // -shot: 결산 전(그날 아침 매수 뒤)의 계좌를 남겨 두어 특별 장면이 나온 때의 폰 값을 다시 만든다(App.tsx devShot)
   if (devFlags.includes('shot')) devShotAccount = loadAccount(saveAccount(g.account));
-  if (devFlags.includes('moment') || dex || devArt || panel || devFlags.includes('join')) {
+  if (devFlags.includes('moment') || dex || devArt || panel || devFlags.includes('join') || devFlags.includes('short') || devFlags.includes('margin')) {
     // 장면(·소식 모달·수첩·설정)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
     sync(g.account, world, now(g));
     for (const c of g.account.cards) {
@@ -338,6 +340,43 @@ function devMoment(g: Game, kind: string): void {
       g.account = a;
       g.clock.game = { ...g.clock.game, day: d };
       return;
+    }
+  }
+}
+
+/**
+ * 화면 확인용 신용(빚투) 계좌. -loan: 처음 시작한 날 10:00에 한빛반도체를 신용으로 최대만큼(내 돈의 2배) 산 계좌.
+ * -short: 지금 날부터 60거래일 안에서, 그날 09:01에 신용으로 최대만큼 산 종목이 며칠 안에 크게 빠져 결산 때 담보 부족이 되는 날로 간다(그날 결산에 경고).
+ * -margin: 그 다음 거래일(08:00 반대매매가 된 날). 예: #2030-short-still, #0810-margin-alert-still(반대매매 알림 한 줄), #2030-margin-still, #1410-open-loan-still, #1410-open-loan-repay-still(갚기)
+ */
+function devCredit(g: Game): void {
+  const from = g.clock.game.day;
+  if (devFlags.includes('loan')) {
+    const t = { day: g.account.startDay, minute: 10 * 60 };
+    buy(g.account, world, t, 'hanbit-semi', maxBuy(g.account, world, t, 'hanbit-semi', 'credit'), 'credit');
+    return;
+  }
+  for (let d = from; d < from + 60; d++) {
+    const buyAt = { day: d, minute: TIME.regularOpen + 1 };
+    // 그날부터 엿새 안에 가장 크게 빠지는 종목부터 (world.day는 최근 8일만 기억하므로 종가를 먼저 모아 둔다)
+    const p0 = Object.fromEntries(Object.entries(world.day(d).stocks).map(([id, s]) => [id, s.prices[buyAt.minute - TIME.preOpen - 1]!]));
+    const closes = Array.from({ length: 6 }, (_, k) => world.day(d + k).stocks);
+    const picks = Object.keys(p0)
+      .map((id) => ({ id, low: Math.min(...closes.map((c) => (c[id]?.close ?? p0[id]!) / p0[id]!)) }))
+      .filter((x) => x.low < 0.66)
+      .sort((x, y) => x.low - y.low)
+      .slice(0, 3);
+    for (const x of picks) {
+      const a = loadAccount(saveAccount(g.account));
+      sync(a, world, buyAt);
+      if (!buy(a, world, buyAt, x.id, maxBuy(a, world, buyAt, x.id, 'credit'), 'credit').ok) continue;
+      for (let k = 0; k < 6; k++) {
+        sync(a, world, { day: d + k, minute: TIME.afterClose });
+        if (a.credit?.short === undefined) continue;
+        g.account = loadAccount(saveAccount(a));
+        g.clock.game = { ...g.clock.game, day: d + k + (devFlags.includes('margin') ? 1 : 0) };
+        return;
+      }
     }
   }
 }

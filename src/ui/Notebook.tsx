@@ -254,7 +254,9 @@ function HomePage({ game, t }: { game: Game; t: GameTime }) {
   const cardOut = b.card.count > 0 && b.card.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
   const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0) + (lottery ? b.lottery.amount : 0);
-  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0);
+  // 신용 이자는 현금이 아니라 빌린 돈에 붙지만 내 돈이 나가는 것이라 지출에 넣는다
+  const interest = b.interest.amount < 0;
+  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0) + (interest ? b.interest.amount : 0);
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
 
   return (
@@ -290,6 +292,7 @@ function HomePage({ game, t }: { game: Game; t: GameTime }) {
       <Ledger name="월세" amount={signedWon(paid ? b.rent.amount : -costs.rent)} tone="" soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />
       <Ledger name="생활비" amount={signedWon(b.living.amount)} tone="" left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />
       {cardOut && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="" left={`${b.card.count}번`} />}
+      {interest && <Ledger name="신용 이자" amount={signedWon(b.interest.amount)} tone="" left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
     </>
   );
 }

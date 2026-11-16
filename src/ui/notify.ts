@@ -11,6 +11,7 @@ import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
 import { quote, stockOf } from './market.ts';
 import { newsBetween } from './news.ts';
+import { marginCallText, marginShortText } from './credit.ts';
 
 export interface NotifyState {
   on: boolean;
@@ -27,6 +28,8 @@ export interface NotifyState {
   payday: string;
   /** 밤에 못 보낸 것 수 */
   quiet: number;
+  /** 마지막으로 신용 반대매매를 알린 거래일 */
+  margin?: number;
 }
 
 const LIMITS = { day: 4, news: 2 };
@@ -103,7 +106,10 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
     s.quiet = 0;
   }
   if (!hidden) return;
-  const msgs: { kind: 'news' | 'move' | 'settle' | 'payday'; body: string; key?: string }[] = [];
+  const msgs: { kind: 'news' | 'move' | 'settle' | 'payday' | 'margin'; body: string; key?: string }[] = [];
+  // 신용 반대매매 (그날 한 번, 다른 것보다 먼저)
+  const margin = s.margin !== to.day ? marginCallText(g.account, to.day) : null;
+  if (margin) msgs.push({ kind: 'margin', body: margin });
   const held = g.account.holdings;
   for (const e of newsBetween(from, to)) {
     if (e.item.stock && held[e.item.stock] && (e.item.tag === '소문' || e.item.tag === '공식 발표')) {
@@ -122,7 +128,8 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
   }
   if (from.day === to.day && from.minute < 20 * 60 && to.minute >= 20 * 60 && !s.settle) {
     const rec = g.account.days.find((d) => d.day === to.day);
-    if (rec) msgs.push({ kind: 'settle', body: fillNotice(NOTICES.settle, { pnl: `${rec.pnl >= 0 ? '+' : '-'}${won(Math.abs(rec.pnl))}원` }) });
+    // 신용 담보 부족이면 결산 알림 대신 반대매매 예고
+    if (rec) msgs.push({ kind: 'settle', body: rec.credit?.short ? marginShortText(rec.credit.ratio) : fillNotice(NOTICES.settle, { pnl: `${rec.pnl >= 0 ? '+' : '-'}${won(Math.abs(rec.pnl))}원` }) });
   }
   const month = world.calendar.dateOf(to.day).slice(0, 7);
   if (s.payday !== month && g.account.ledger.some((e) => e.kind === 'salary' && e.day === to.day)) {
@@ -132,6 +139,7 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
     if (m.kind === 'news' && s.news >= LIMITS.news) continue;
     if (m.kind === 'settle') s.settle = true;
     if (m.kind === 'payday') s.payday = month;
+    if (m.kind === 'margin') s.margin = to.day;
     if (m.key) s.moved.push(m.key);
     if (s.sent >= LIMITS.day) continue;
     if (night) {

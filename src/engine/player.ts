@@ -13,7 +13,7 @@ import type { DailyFlag, DailyLineRule, DailyLineScreen } from '../data/dailyLin
 import { DAILY_LINES } from '../data/dailyLines.ts';
 import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { MILESTONES, type MilestoneChoice } from '../data/milestones.ts';
-import { DAILY_LINE_MEMORY, LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES, MONEY } from '../data/money.ts';
+import { CREDIT, DAILY_LINE_MEMORY, LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES, MONEY } from '../data/money.ts';
 import { ACCOUNT_MOOD } from '../data/conditions.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, isMarketOpen, playerStart, type GameTime } from './clock.ts';
@@ -55,8 +55,11 @@ export interface ForkShown {
   askAfter?: number;
 }
 
-/** gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3) */
-export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery';
+/**
+ * gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3)
+ * borrow·repay·interest: 신용(빚투)으로 빌린 돈, 갚은 돈, 빌린 돈에 붙은 이자 (debt 칸에 빌린 돈의 증감)
+ */
+export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest';
 
 export interface LedgerEntry {
   day: number;
@@ -71,6 +74,22 @@ export interface LedgerEntry {
   note?: string;
   /** 매도: 판 손익 (원, 매도 값 − 평균 매수 단가 × 수량). 이 칸이 생기기 전 기록에는 없다 */
   pnl?: number;
+  /** 신용: 빌린 돈의 증감 (원. 빌림·이자 +, 갚음 −) */
+  debt?: number;
+  /** 매도: 반대매매로 강제로 팔렸다 */
+  forced?: boolean;
+}
+
+/** 신용(빚투): 증권 계좌에 빌린 돈 하나 (기획서 7장, 수치 src/data/money.ts CREDIT) */
+export interface Credit {
+  /** 빌린 돈 (원, 붙은 이자 포함) */
+  debt: number;
+  /** 이자를 이날(epoch day)까지 붙였다 */
+  paidThrough: number;
+  /** 지금까지 붙은 이자 합 (누적 수익에서 뺀다). 꿈이었다 리셋이면 0 */
+  interest: number;
+  /** 결산 때 담보 부족이었던 거래일. 다음 거래일 08:00에 다시 보고 반대매매한다 */
+  short?: number;
 }
 
 export interface CardShown {
@@ -111,6 +130,8 @@ export interface DayRecord {
   lineRule: string;
   /** 20:00 보유 종목 (수량, 그날 등락률) */
   holdings: { stock: string; qty: number; close: number; change: number }[];
+  /** 신용: 20:00 빌린 돈, 담보 비율, 그날 붙은 이자, 담보 부족(다음 거래일 08:00 반대매매). 빌린 돈도 이자도 없던 날은 없음 */
+  credit?: { debt: number; ratio: number; interest: number; short: boolean };
 }
 
 export interface Account {
@@ -141,6 +162,8 @@ export interface Account {
   forks?: ForkShown[];
   /** 지금까지 판 손익 합 (매도 값 − 평균 매수 단가 × 수량). 장부를 덜어 내도 남는다. 꿈이었다 리셋이면 0 */
   realized?: number;
+  /** 신용(빚투). 빌린 적이 없으면 없음 */
+  credit?: Credit;
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────
@@ -211,14 +234,15 @@ export function realizedFromLedger(a: Account): number {
 
 /**
  * 누적 수익: 투자로 번 돈만 (수첩 목표 칸, 메인 결정 2026-11-15).
- * 지금 가진 종목의 평가 손익 + 지금까지 판 손익. 월급·생활비·월세·생활 카드는 섞이지 않는다.
- * rate는 처음 현금(MONEY.startCash)에 견준 비율.
+ * 지금 가진 종목의 평가 손익 + 지금까지 판 손익 − 신용 이자. 월급·생활비·월세·생활 카드는 섞이지 않는다.
+ * 빌린 돈 자체는 손익이 아니다(빌려 산 주식의 평가 손익만 든다). rate는 처음 현금(MONEY.startCash)에 견준 비율.
  */
-export function investProfit(a: Account, world: GameWorld, t: GameTime): { amount: number; held: number; realized: number; rate: number } {
+export function investProfit(a: Account, world: GameWorld, t: GameTime): { amount: number; held: number; realized: number; interest: number; rate: number } {
   const held = portfolio(a, world, t).holdings.reduce((s, h) => s + h.pnl, 0);
   const realized = a.realized ?? 0;
-  const amount = held + realized;
-  return { amount, held, realized, rate: amount / MONEY.startCash };
+  const interest = a.credit?.interest ?? 0;
+  const amount = held + realized - interest;
+  return { amount, held, realized, interest, rate: amount / MONEY.startCash };
 }
 
 // ───────────────────────── 값 계산 ─────────────────────────
@@ -230,6 +254,9 @@ export function priceOf(world: GameWorld, stock: string, t: GameTime): number {
 export interface Portfolio {
   cash: number;
   stocks: number;
+  /** 신용으로 빌린 돈 (원, 없으면 0) */
+  debt: number;
+  /** 총 자산 = 현금 + 주식 평가 금액 − 빌린 돈 (내 돈) */
   total: number;
   holdings: { stock: string; qty: number; avg: number; price: number; value: number; pnl: number; pnlRate: number }[];
 }
@@ -242,7 +269,13 @@ export function portfolio(a: Account, world: GameWorld, t: GameTime): Portfolio 
     return { stock, qty: h.qty, avg: h.avg, price, value, pnl: value - cost, pnlRate: cost ? value / cost - 1 : 0 };
   });
   const stocks = holdings.reduce((s, h) => s + h.value, 0);
-  return { cash: a.cash, stocks, total: a.cash + stocks, holdings };
+  const debt = a.credit?.debt ?? 0;
+  return { cash: a.cash, stocks, debt, total: a.cash + stocks - debt, holdings };
+}
+
+/** 친구에게 보이는 보유 금액: 주식 평가 금액에서 현금으로 못 메운 신용 빌린 돈을 뺀 값 (내 돈으로 든 주식. 0 아래면 0) */
+export function ownStocks(p: Portfolio): number {
+  return Math.max(0, p.stocks - Math.max(0, p.debt - Math.max(0, p.cash)));
 }
 
 /** 계좌 상태 판정용 숫자 (오늘 손익률, 최근 며칠 누적) */
@@ -260,9 +293,11 @@ export function conditionsFor(a: Account, world: GameWorld, t: GameTime, asleep 
 
 // ───────────────────────── 매수·매도 ─────────────────────────
 
-export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough';
-/** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량) */
-export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number } | { ok: false; reason: TradeFail };
+export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit';
+/** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량). loan: 신용 매수로 빌린 돈. repaid: 매도로 갚은 빌린 돈 */
+export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number; loan?: number; repaid?: number } | { ok: false; reason: TradeFail };
+/** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
+export type PayMode = 'cash' | 'credit';
 
 /** 화면에 보여 줄 이유 (종목 화면 안내 한 줄) */
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
@@ -273,6 +308,7 @@ export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   lowerLimit: '하한가라 사는 사람이 없어요',
   noCash: '현금이 모자라요',
   notEnough: '가진 수량보다 많아요',
+  noCredit: '신용 한도가 모자라요',
 };
 
 function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number): TradeFail | { price: number; upper: number; lower: number } {
@@ -283,31 +319,41 @@ function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number): 
   return { price: priceOf(world, stock, t), upper: day.upper, lower: day.lower };
 }
 
-/** 지금 매수할 수 있는 최대 수량 (안 되면 0) */
-export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string): number {
+/** 지금 살 수 있는 돈: 현금(마이너스면 0), 신용이면 더 빌릴 수 있는 만큼을 더한다 */
+export function buyingPower(a: Account, world: GameWorld, t: GameTime, mode: PayMode = 'cash'): number {
+  // 현금이 마이너스면 0 (마이너스 통장: 매수만 막고 강제 매도는 하지 않는다, 기획서 6장). 신용도 쓸 수 없다
+  if (a.cash < 0) return 0;
+  return a.cash + (mode === 'credit' ? creditRoom(a, world, t) : 0);
+}
+
+/** 지금 매수할 수 있는 최대 수량 (안 되면 0). mode가 credit이면 신용 한도까지 */
+export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string, mode: PayMode = 'cash'): number {
   sync(a, world, t); // 그날 아침 생활비 등이 빠진 뒤의 현금으로 센다
   const c = tradeCheck(world, stock, t, 1);
   if (typeof c === 'string' || c.price >= c.upper) return 0;
-  // 현금이 마이너스면 0 (마이너스 통장: 매수만 막고 강제 매도는 하지 않는다, 기획서 6장)
-  return Math.max(0, Math.floor(a.cash / c.price));
+  return Math.max(0, Math.floor(buyingPower(a, world, t, mode) / c.price));
 }
 
-export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
+export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number, mode: PayMode = 'cash'): TradeResult {
   sync(a, world, t);
   const c = tradeCheck(world, stock, t, qty);
   if (typeof c === 'string') return { ok: false, reason: c };
   if (c.price >= c.upper) return { ok: false, reason: 'upperLimit' };
   const amount = c.price * qty;
-  if (amount > a.cash) return { ok: false, reason: 'noCash' };
+  // 신용: 내 현금을 먼저 쓰고 모자란 만큼 빌린다
+  const loan = mode === 'credit' ? Math.max(0, amount - Math.max(0, a.cash)) : 0;
+  if (a.cash < 0 || (mode === 'cash' && amount > a.cash)) return { ok: false, reason: 'noCash' };
+  if (loan > creditRoom(a, world, t)) return { ok: false, reason: 'noCredit' };
   const h = a.holdings[stock] ?? { qty: 0, avg: 0 };
   h.avg = (h.avg * h.qty + amount) / (h.qty + qty);
   h.qty += qty;
   a.holdings[stock] = h;
+  if (loan > 0) borrow(a, world, t, loan);
   a.cash -= amount;
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'buy', amount: -amount, stock, qty, price: c.price });
   a.everBought = true;
   if (a.firstBuyDay === undefined || t.day < a.firstBuyDay) a.firstBuyDay = t.day;
-  return { ok: true, price: c.price, qty, amount };
+  return loan > 0 ? { ok: true, price: c.price, qty, amount, loan } : { ok: true, price: c.price, qty, amount };
 }
 
 export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
@@ -317,14 +363,125 @@ export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, q
   if (c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
   const h = a.holdings[stock];
   if (!h || h.qty < qty) return { ok: false, reason: 'notEnough' };
-  const amount = c.price * qty;
-  const pnl = (c.price - h.avg) * qty;
+  return { ok: true, price: c.price, qty, ...sellAt(a, t, stock, qty, c.price) };
+}
+
+/** 판다 (값은 부른 쪽이 정한다). 판 돈으로 빌린 돈부터 갚는다 */
+function sellAt(a: Account, t: GameTime, stock: string, qty: number, price: number, forced = false): { amount: number; pnl: number; repaid?: number } {
+  const h = a.holdings[stock]!;
+  const amount = price * qty;
+  const pnl = (price - h.avg) * qty;
   a.realized = (a.realized ?? 0) + pnl;
   h.qty -= qty;
   if (h.qty === 0) delete a.holdings[stock];
   a.cash += amount;
-  a.ledger.push({ day: t.day, minute: t.minute, kind: 'sell', amount, stock, qty, price: c.price, pnl });
-  return { ok: true, price: c.price, qty, amount, pnl };
+  a.ledger.push({ day: t.day, minute: t.minute, kind: 'sell', amount, stock, qty, price, pnl, ...(forced ? { forced: true } : {}) });
+  const repaid = repayFrom(a, t, Math.min(amount, debtOf(a)));
+  return repaid > 0 ? { amount, pnl, repaid } : { amount, pnl };
+}
+
+// ───────────────────────── 신용 (빚투, 기획서 7장 "친구 피드백 뒤 결정") ─────────────────────────
+// 빌린 돈은 계좌에 하나(종목마다 따로 두지 않는다). 수치는 src/data/money.ts CREDIT.
+// 빌리고 갚는 것은 현금과 빌린 돈이 함께 움직여 총 자산이 그대로라 손익이 아니다. 이자만 손익(손해)에 든다.
+
+/** 지금 빌린 돈 (원) */
+export function debtOf(a: Account): number {
+  return a.credit?.debt ?? 0;
+}
+
+/** 담보 비율 = (주식 평가 금액 + 현금) ÷ 빌린 돈. 빌린 돈이 없으면 Infinity */
+export function marginRatio(a: Account, world: GameWorld, t: GameTime): number {
+  const debt = debtOf(a);
+  if (debt <= 0) return Infinity;
+  return (portfolio(a, world, t).stocks + Math.max(0, a.cash)) / debt;
+}
+
+/** 지금 더 빌릴 수 있는 돈: 총 자산(빚을 뺀 내 돈) × 한도 − 이미 빌린 돈 */
+export function creditRoom(a: Account, world: GameWorld, t: GameTime): number {
+  const p = portfolio(a, world, t);
+  return Math.max(0, Math.floor(p.total * CREDIT.limit - p.debt));
+}
+
+function borrow(a: Account, world: GameWorld, t: GameTime, amount: number): void {
+  const c = (a.credit ??= { debt: 0, paidThrough: 0, interest: 0 });
+  // 새로 빌리기 시작하면 이자는 다음 날 아침부터 붙는다
+  if (c.debt <= 0) c.paidThrough = world.calendar.epochDayOf(t.day);
+  c.debt += amount;
+  a.cash += amount;
+  a.ledger.push({ day: t.day, minute: t.minute, kind: 'borrow', amount, debt: amount });
+}
+
+/** 빌린 돈을 현금으로 amount만큼 갚는다(현금이 마이너스가 될 수도 있다: 부른 쪽이 정한다). 갚은 돈을 돌려준다 */
+function repayFrom(a: Account, t: GameTime, amount: number): number {
+  const c = a.credit;
+  const x = Math.min(amount, c?.debt ?? 0);
+  if (!c || x <= 0) return 0;
+  c.debt -= x;
+  a.cash -= x;
+  if (c.debt <= 0) {
+    c.debt = 0;
+    c.short = undefined;
+  }
+  a.ledger.push({ day: t.day, minute: t.minute, kind: 'repay', amount: -x, debt: -x });
+  return x;
+}
+
+/** 현금으로 갚기 (장이 닫혀 있어도 된다). 갚을 수 있는 만큼(현금과 빌린 돈 중 작은 쪽) 갚고, 갚은 돈을 돌려준다 */
+export function repayCredit(a: Account, world: GameWorld, t: GameTime, amount = Infinity): number {
+  sync(a, world, t);
+  return repayFrom(a, t, Math.min(amount, Math.max(0, a.cash)));
+}
+
+/** 아침 기상: 지난 날 수만큼(주말 포함) 빌린 돈에 이자가 붙는다 */
+function chargeInterest(a: Account, world: GameWorld, day: number): void {
+  const c = a.credit;
+  if (!c || c.debt <= 0) return;
+  const today = world.calendar.epochDayOf(day);
+  const days = today - c.paidThrough;
+  if (days <= 0) return;
+  c.paidThrough = today;
+  const x = Math.round((c.debt * CREDIT.rate * days) / 365);
+  if (x <= 0) return;
+  c.debt += x;
+  c.interest += x;
+  a.ledger.push({ day, minute: MONEY.morningMinute, kind: 'interest', amount: 0, debt: x, note: `${days}일치` });
+}
+
+/**
+ * 반대매매 (장이 열리는 08:00): 전날 결산에서 담보 부족이었고 지금도 기준 아래면, 담보 비율이 restoreRatio로 돌아올 만큼
+ * 평가 금액이 큰 종목부터 강제로 판다. 상·하한가여도 판다. 다 팔고도 빌린 돈이 남으면 현금으로 갚는다(모자라면 현금이 마이너스: 마이너스 통장)
+ */
+function marginCall(a: Account, world: GameWorld, day: number): void {
+  const c = a.credit;
+  if (!c || c.short === undefined || c.short >= day) return;
+  c.short = undefined;
+  const t = { day, minute: TIME.preOpen };
+  if (c.debt <= 0 || marginRatio(a, world, t) >= CREDIT.keepRatio) return;
+  const r = CREDIT.restoreRatio;
+  const p = portfolio(a, world, t);
+  // x만큼 팔아 갚으면 (담보 − x) ÷ (빌린 돈 − x) = r 이 되는 x
+  let need = (r * c.debt - (p.stocks + Math.max(0, a.cash))) / (r - 1);
+  for (const h of [...p.holdings].sort((x, y) => y.value - x.value)) {
+    if (need <= 0) break;
+    if (h.price <= 0) continue;
+    const qty = Math.min(h.qty, Math.ceil(need / h.price));
+    sellAt(a, t, h.stock, qty, h.price, true);
+    need -= qty * h.price;
+  }
+  if (Object.keys(a.holdings).length === 0 && c.debt > 0) repayFrom(a, t, c.debt);
+}
+
+/** 그날 반대매매로 팔린 것 (종목, 수량, 판 돈). 판 돈이 큰 순. 없으면 빈 목록 */
+export function forcedSales(a: Account, day: number): { stock: string; qty: number; amount: number }[] {
+  const by = new Map<string, { stock: string; qty: number; amount: number }>();
+  for (const e of a.ledger) {
+    if (e.day !== day || e.kind !== 'sell' || !e.forced || !e.stock) continue;
+    const s = by.get(e.stock) ?? { stock: e.stock, qty: 0, amount: 0 };
+    s.qty += e.qty ?? 0;
+    s.amount += e.amount;
+    by.set(e.stock, s);
+  }
+  return [...by.values()].sort((x, y) => y.amount - x.amount);
 }
 
 // ───────────────────────── 친구 (V3-3): 받은 주식, 복권 당첨금 ─────────────────────────
@@ -540,6 +697,7 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
     const steps: { minute: number; run: () => void }[] = [
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
       { minute: cardMinute(a.seed, date), run: () => cardStep(a, world, day) },
+      { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: TIME.afterClose, run: () => closeDay(a, world, day) },
     ];
     steps.sort((x, y) => x.minute - y.minute);
@@ -565,6 +723,7 @@ function morning(a: Account, world: GameWorld, day: number): void {
   const days = today - a.livingPaidThrough;
   const life = livingCosts(a);
   missCards(a, day, m);
+  chargeInterest(a, world, day);
   if (days > 0) {
     addFlow(a, { day, minute: m, kind: 'living', amount: -life.livingPerDay * days, note: `${days}일치` });
     a.livingPaidThrough = today;
@@ -669,6 +828,16 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
   else if (trades.length === 0) flags.push('noTrade');
   if (p.holdings.length && p.cash < p.total * 0.05) flags.push('allIn');
   if (p.cash < 0) flags.push('minusCash');
+  // 신용: 오늘 반대매매를 당했나, 빌린 돈이 있나, 담보 부족인가(다음 거래일 08:00 반대매매)
+  if (forcedSales(a, day).length) flags.push('marginCall');
+  const debt = debtOf(a);
+  const ratio = marginRatio(a, world, t);
+  const interest = a.ledger.filter((e) => e.day === day && e.kind === 'interest').reduce((s, e) => s + (e.debt ?? 0), 0);
+  if (debt > 0) flags.push('onCredit');
+  if (debt > 0 && ratio < CREDIT.keepRatio) {
+    flags.push('marginShort');
+    a.credit!.short = day;
+  }
 
   const prev = a.days[a.days.length - 1];
   const lossStreak = pnl < 0 ? (prev?.lossStreak ?? 0) + 1 : 0;
@@ -703,6 +872,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
       // 등락은 증권 앱과 같은 기준: 전날 정규장 종가 → 오늘 정규장 종가 (상한가면 딱 +30%, src/ui/market.ts refPrice). close는 평가에 쓰는 20:00 값
       return { stock: h.stock, qty: h.qty, close: s.close, change: s.regularClose / s.base - 1 };
     }),
+    ...(debt > 0 || interest > 0 ? { credit: { debt, ratio: Number.isFinite(ratio) ? ratio : 0, interest, short: flags.includes('marginShort') } } : {}),
   });
   a.base = p.total;
   a.flow = 0;
@@ -733,6 +903,8 @@ export function dreamReset(a: Account, world: GameWorld, t: GameTime): void {
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'reset', amount: MONEY.startCash - a.cash, note: `리셋 전 총자산 ${Math.round(total)}원` });
   a.cash = MONEY.startCash;
   a.realized = 0;
+  // 빌린 돈도 꿈이었다
+  a.credit = undefined;
   // 리셋은 손익이 아니다: 오늘 기준을 새로 잡는다
   a.base = MONEY.startCash;
   a.flow = 0;

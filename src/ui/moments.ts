@@ -6,7 +6,7 @@
 
 import type { GameTime } from '../engine/clock.ts';
 import { MONEY } from '../data/money.ts';
-import { livingCosts, portfolio } from '../engine/player.ts';
+import { forcedSales, livingCosts, portfolio } from '../engine/player.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
 import { quote, stockDayPnl, todayPnl } from './market.ts';
@@ -23,18 +23,24 @@ export function todayMoments(g: Game, t: GameTime): Moment[] {
   const p = portfolio(a, world, t);
   if (p.stocks > 0 && p.holdings.some((h) => h.value >= p.stocks * 0.1 && quote(h.stock, t).limit === 'upper')) out.push('upperDay');
   const { rate } = todayPnl(a, t);
-  if (rate <= -BIG) out.push('bigLoss');
+  // 신용 반대매매를 당한 날도 크게 물린 날 장면 (반대매매만의 장면은 아직 없다)
+  if (rate <= -BIG || marginCalled(g, t)) out.push('bigLoss');
   if (rate >= BIG) out.push('bigWin');
   if (a.ledger.some((e) => e.kind === 'salary' && e.day === t.day)) out.push('payday');
   return out;
 }
 
-/** 지금 보여 줄 수 있는 특별한 때 하나 (쉬는 중인 것은 빼고, 우선순위가 높은 것) */
+/** 오늘 아침 신용 반대매매로 강제로 팔렸다 */
+function marginCalled(g: Game, t: GameTime): boolean {
+  return forcedSales(g.account, t.day).length > 0;
+}
+
+/** 지금 보여 줄 수 있는 특별한 때 하나 (쉬는 중인 것은 빼고, 우선순위가 높은 것). 반대매매 날의 크게 물린 날은 쉬는 중이어도 */
 export function specialMoment(g: Game, t: GameTime): Moment | undefined {
   const last = g.moments ?? {};
   return todayMoments(g, t)
     .sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y))
-    .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS);
+    .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS || (m === 'bigLoss' && marginCalled(g, t)));
 }
 
 /**

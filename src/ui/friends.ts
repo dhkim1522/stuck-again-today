@@ -3,7 +3,7 @@
 // 내 것은 지금 내 계좌에서 만든다(같은 모양으로 서버에 올린다).
 
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, portfolio } from '../engine/player.ts';
+import { investProfit, ownStocks, portfolio } from '../engine/player.ts';
 import { world, type Game } from './game.ts';
 import type { ChatMessage, Friend, FriendSnapshot } from './social.ts';
 
@@ -15,7 +15,7 @@ export function mySnapshot(g: Game, t: GameTime, at = Date.now()): FriendSnapsho
   const p = portfolio(g.account, world, t);
   return {
     at,
-    stocks: p.stocks,
+    stocks: ownStocks(p),
     invest: investProfit(g.account, world, t).rate,
     holdings: [...p.holdings]
       .filter((h) => h.qty > 0)

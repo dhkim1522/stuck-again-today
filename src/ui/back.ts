@@ -134,6 +134,9 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   }
   const inGap = (day: number, minute: number) => compareTime({ day, minute }, away.from) > 0 && compareTime({ day, minute }, to) <= 0;
   const ledger = a.ledger.filter((x) => inGap(x.day, x.minute));
+  // 신용 반대매매 (비운 사이에 강제로 팔렸으면 맨 앞에)
+  const forced = ledger.filter((e) => e.kind === 'sell' && e.forced);
+  if (forced.length) happened.unshift({ tag: '신용', kind: 'life', text: `반대매매 ${[...new Set(forced.map((e) => stockOf(e.stock!).name))].join(', ')}` });
   for (const e of ledger) {
     if (e.kind === 'salary') happened.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
     if (e.kind === 'rent') happened.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });

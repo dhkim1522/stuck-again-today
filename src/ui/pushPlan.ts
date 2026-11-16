@@ -15,6 +15,7 @@ import type { PushItem } from '../net/types.ts';
 import { pct, won } from './format.ts';
 import { now, world, type Game } from './game.ts';
 import { quote, stockOf } from './market.ts';
+import { marginCallText, marginShortText } from './credit.ts';
 
 /** 얼마나 앞까지: 현실 시간(시간)과 거래일 수 중 먼저 닿는 쪽, 줄 수 (서버 rules.ts PUSH.items보다 작게) */
 export const PLAN = { hours: 72, days: 8, max: 60 };
@@ -45,6 +46,13 @@ export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
     const date = world.calendar.dateOf(d);
     // 월급날 아침 (월급이 들어오는 때)
     if (specialDaysOf(world.calendar, d, a.startDay).includes('payday')) add({ day: d, minute: MONEY.morningMinute }, `p:${date.slice(0, 7)}`, 'payday', NOTICES.payday);
+    // 신용 반대매매 (장이 열리는 08:00, 전날 결산에서 담보 부족이었으면. 서버의 종류는 움직임으로)
+    const open = { day: d, minute: TIME.preOpen };
+    if (after(open) && a.credit?.short !== undefined) {
+      sync(a, world, open);
+      const text = marginCallText(a, d);
+      if (text) add(open, `mc:${d}`, 'move', text);
+    }
     if (held.length) {
       // 보유 종목의 소문·공식 발표 (지켜보는 동안 뜨는 그날 소식만, news.ts newsBetween과 같게)
       for (const x of world.day(d).news) {
@@ -69,7 +77,8 @@ export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
     if (after(close)) {
       sync(a, world, close);
       const rec = a.days.find((r) => r.day === d);
-      if (rec) add(close, `s:${d}`, 'settle', fillNotice(NOTICES.settle, { pnl: `${rec.pnl >= 0 ? '+' : '-'}${won(Math.abs(rec.pnl))}원` }));
+      // 신용 담보 부족이면 결산 알림 대신 반대매매 예고
+      if (rec) add(close, `s:${d}`, 'settle', rec.credit?.short ? marginShortText(rec.credit.ratio) : fillNotice(NOTICES.settle, { pnl: `${rec.pnl >= 0 ? '+' : '-'}${won(Math.abs(rec.pnl))}원` }));
     }
   }
   return out.sort((x, y) => x.at - y.at).slice(0, PLAN.max);

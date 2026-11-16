@@ -203,7 +203,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 
 /* 주문 화면: 종목 화면 위로 덮인다 */
 /* 맨 윗줄 48px(앱 이름 "개미증권"·손잡이)는 덮지 않는다 */
-.over { position: absolute; inset: 48px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; }
+.over { position: absolute; inset: 48px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; z-index: 3; } /* 목록의 붙는 고르기 줄(.stick)보다 위 */
 .qty { padding: 18px 20px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .qty .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
 .qty .big.warned { color: var(--sun); }
@@ -216,6 +216,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .pad button { height: 52px; background: var(--card); }
 .pad button:active { background: var(--line); }
 .warn { color: var(--sun); min-height: 22px; text-align: center; margin-top: 8px; }
+/* 신용(빚투): 주문 화면의 현금 / 신용 고르기, 내 주식 머리의 신용 칸과 갚기. 마이너스 통장(빨간 주문 가능)과 따로 "신용"이라고 적는다 */
+.pay { margin: 12px 20px 0; display: flex; gap: 6px; }
+.pay button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
+.pay button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.pay + .qty { padding-top: 10px; }
+.warn-t { color: var(--sun); }
+.credit-box { margin-top: 8px; padding-bottom: 8px; }
+.credit-box .kv.mid { align-items: center; }
+.repay-btn { flex: none; height: 36px; padding: 0 18px 2px; background: var(--line); color: var(--ink); }
+.repay-btn:active { background: var(--bg); }
 .over.done { align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 0 28px; }
 .over.done canvas { width: 72px; height: 72px; image-rendering: pixelated; margin-bottom: 8px; }
 
@@ -483,3 +493,4 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .reduce-motion .toast { animation: none; }
 /* 끌어 닫는 손잡이: 끄는 동안 브라우저가 화면을 밀지 않게 */
 .sheet.open .grip, .nb-tabs { touch-action: none; }
+.settle-modal .box .kv > span:first-child { white-space: nowrap; margin-right: 12px; }

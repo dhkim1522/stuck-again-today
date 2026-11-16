@@ -6,6 +6,7 @@ import { SECTORS } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
+import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, world, type Game } from './game.ts';
 import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
@@ -133,7 +134,20 @@ function SortButton({ up, onClick }: { up: boolean; onClick: () => void }) {
 }
 
 /** 내 주식 탭: 내 것만 (내 투자, 주문 가능, 보유·관심). 모든 종목은 발견 탭 */
-export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameTime; onOpen: (id: string) => void; onDiscover: () => void }) {
+export function MineList({
+  game,
+  t,
+  onOpen,
+  onDiscover,
+  onRepay = () => {},
+}: {
+  game: Game;
+  t: GameTime;
+  onOpen: (id: string) => void;
+  onDiscover: () => void;
+  /** 신용 갚기 화면 열기 */
+  onRepay?: () => void;
+}) {
   const a = game.account;
   const [filter, setFilter] = useState<Filter>('hold');
   // 정렬은 보유·관심마다 따로 기억한다 (사용자 요청, 2026-11-14)
@@ -218,6 +232,8 @@ export function MineList({ game, t, onOpen, onDiscover }: { game: Game; t: GameT
           <span className={`t11${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
         </span>
       </div>
+      {/* 신용(빚투): 빌린 돈이 있을 때만. 총 자산 = 주식 평가 금액 + 주문 가능 − 신용 빌린 돈 */}
+      <CreditBox game={game} t={t} onRepay={onRepay} />
       <div className="stick" ref={stick}>
         <div className="chips" role="group" aria-label="종목 범위">
           {(

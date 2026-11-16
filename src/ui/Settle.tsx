@@ -16,6 +16,8 @@ import { recentNews } from './news.ts';
 import { useLeave } from './motion.ts';
 import { canShareFiles, drawFace } from './shareCard.ts';
 import { dayCalls } from './calls.ts';
+import { ratioText } from './credit.ts';
+import { forcedSales } from '../engine/player.ts';
 
 /** 주인공 얼굴 (물린 날은 고개를 떨구고 눈물 한 방울) */
 function Face({ bad }: { bad: boolean }) {
@@ -29,6 +31,8 @@ function Face({ bad }: { bad: boolean }) {
 }
 
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
+/** 신용 딱지: 마이너스 통장·등락 색과 겹치지 않게 어두운 판에 노란 글자 */
+const CREDIT_TAG = { background: 'var(--line)', color: 'var(--sun)' };
 
 export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: GameTime; rec: DayRecord; onCard: () => void; onClose: () => void }) {
   const ed = dateToEpochDay(rec.date);
@@ -36,8 +40,11 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
   const up = rec.pnl >= 0;
   const held = new Set(rec.holdings.map((h) => h.stock));
 
-  // 오늘 있었던 일: 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
-  const events: { tag: string; kind: 'rumor' | 'off' | 'life'; text: string }[] = [];
+  // 오늘 있었던 일: 신용(반대매매·이자), 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
+  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string }[] = [];
+  // 반대매매로 팔린 것은 "오늘 판 종목"에 들어 있고 그 머리에 반대매매라고 적는다
+  const forced = forcedSales(game.account, rec.day).length > 0;
+  if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
   for (const g of rec.day === t.day ? recentNews(t, 1) : []) {
     if (g.date !== rec.date) continue;
     for (const e of g.items) {
@@ -57,10 +64,11 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
 
   // 오늘 판 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
   const sold = daySells(game.account, rec.day).slice(0, 3);
-  // 오늘의 판단 (판단 카드): 많아야 셋. 있으면 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
+  // 오늘의 판단 (판단 카드): 많아야 셋. 신용 줄(빌린 돈·담보 비율)이 있으면 한 줄 더. 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
   const calls = dayCalls(game, rec.day);
-  const heldRows = Math.max(1, 4 - sold.length - calls.length);
-  const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length);
+  const creditRows = rec.credit && rec.credit.debt > 0 ? 1 : 0;
+  const heldRows = Math.max(1, 4 - sold.length - calls.length - creditRows);
+  const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
 
   const [leaving, close] = useLeave(onClose, rec);
 
@@ -118,6 +126,22 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
             <span className="t9 sub">그중 현금</span>
             <span className={`t9${rec.cash < 0 ? ' up' : ''}`}>{won(rec.cash)}원</span>
           </div>
+          {/* 신용(빚투): 총자산은 빌린 돈을 뺀 내 돈. 담보 부족이면 내일 아침 반대매매 예고 */}
+          {rec.credit && rec.credit.debt > 0 && (
+            <>
+              <div className="kv">
+                <span className="t9 sub">신용 빌린 돈</span>
+                <span className="t9">-{won(rec.credit.debt)}원</span>
+              </div>
+              <div className="kv">
+                <span className="t9 sub">담보 비율</span>
+                <span className={`t9${rec.credit.short ? ' warn-t' : ''}`} role={rec.credit.short ? 'status' : undefined}>
+                  {ratioText(rec.credit.ratio)}
+                  {rec.credit.short ? ' · 내일 반대매매' : ''}
+                </span>
+              </div>
+            </>
+          )}
         </div>
         {(rec.holdings.length > 0 || sold.length === 0) && <span className="t9 sub lab">가진 종목의 하루</span>}
         <div className="rows">
@@ -136,7 +160,9 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
         </div>
         {sold.length > 0 && (
           <>
-            <span className="t9 sub lab">오늘 판 종목</span>
+            <span className="t9 sub lab">
+              오늘 판 종목{forced && <span className="warn-t"> · 반대매매</span>}
+            </span>
             <div className="rows">
               {sold.map((s) => (
                 <div key={s.stock} className="r">
@@ -155,7 +181,7 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
             <div className="rows">
               {events.slice(0, eventRows).map((e, i) => (
                 <div key={i} className="r">
-                  <span className={`tag px6 t9${e.kind === 'life' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : undefined}>
+                  <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
                     {e.tag}
                   </span>
                   <span className="t9 nm">{e.text}</span>

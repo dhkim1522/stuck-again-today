@@ -47,6 +47,7 @@ import { setMusic } from './music.ts';
 import { FriendButton, FriendWindow, useSocial, type FriendStart } from './Friends.tsx';
 import { devIncoming } from './socialLocal.ts';
 import { mySnapshot } from './friends.ts';
+import { unseenMarginCall } from './credit.ts';
 import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
 import { social } from './social.ts';
 import { onSession } from './socialServer.ts';
@@ -721,6 +722,23 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         setGuideLine(gl);
         return;
       }
+    }
+    // 신용 반대매매가 된 날: 폰이 닫혀 있어도 개미증권 알림 한 줄(credit.ts). 누르면 내 주식
+    const mc = unseenMarginCall(game, t);
+    if (mc) {
+      markSeen(game, mc.key);
+      play('official');
+      setAlert({
+        tag: '신용',
+        title: mc.text,
+        open: () => {
+          setAlert(null);
+          setTab('mine');
+          setView({ kind: 'list' });
+          setOpen(true);
+        },
+      });
+      return;
     }
     const c = nextCard(game, t);
     if (c && (!open || !alerted.current.has(c.key))) {

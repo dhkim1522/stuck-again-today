@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { buy, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT } from '../engine/player.ts';
+import { buy, debtOf, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
 import { CHECK, Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, fireGuide, save, world, type Game } from './game.ts';
@@ -95,8 +95,8 @@ function Chart({ data, name }: { data: Series; name: string }) {
 }
 
 type Side = 'buy' | 'sell';
-/** pnl: 매도면 판 손익 (체결 화면의 실현 손익) */
-type Done = { side: Side; qty: number; price: number; amount: number; pnl?: number };
+/** pnl: 매도면 판 손익 (체결 화면의 실현 손익). loan: 신용으로 빌린 돈, repaid: 판 돈으로 갚은 빌린 돈 */
+type Done = { side: Side; qty: number; price: number; amount: number; pnl?: number; loan?: number; repaid?: number };
 
 export function StockDetail({
   game,
@@ -276,9 +276,12 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   // "최대"를 눌렀으면 체결 때까지 최대를 따라간다 (값이 움직여도 1주 넘쳐 꺼지지 않게). 숫자를 누르면 그 수로
   const [atMax, setAtMax] = useState(false);
   const [fail, setFail] = useState('');
+  // 매수에 쓰는 돈: 현금 / 신용(현금을 먼저 쓰고 모자란 만큼 빌린다). 처음 신용을 고르면 안내 한 줄
+  const [mode, setMode] = useState<PayMode>(() => (devFlags.includes('credit') ? 'credit' : 'cash'));
   const q = quote(id, t);
   const isBuy = side === 'buy';
-  const mx = isBuy ? maxBuy(a, world, t, id) : (a.holdings[id]?.qty ?? 0);
+  const credit = isBuy && mode === 'credit';
+  const mx = isBuy ? maxBuy(a, world, t, id, mode) : (a.holdings[id]?.qty ?? 0);
   const qty = atMax ? mx : typed;
   const over = qty > mx;
   const name = isBuy ? '매수' : '매도';
@@ -288,21 +291,35 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     const v = qty;
     setTyped(k === '지움' ? Math.floor(v / 10) : k === '모두 지움' ? 0 : Math.min(99999, v * 10 + Number(k)));
   };
+  const pickMode = (m: PayMode) => {
+    setFail('');
+    setMode(m);
+    if (m === 'credit') fireGuide(game, 'first-credit');
+  };
   const go = () => {
-    const n = atMax ? (isBuy ? maxBuy(a, world, t, id) : (a.holdings[id]?.qty ?? 0)) : qty;
-    const r = isBuy ? buy(a, world, t, id, n) : sell(a, world, t, id, n);
+    const n = atMax ? (isBuy ? maxBuy(a, world, t, id, mode) : (a.holdings[id]?.qty ?? 0)) : qty;
+    const r = isBuy ? buy(a, world, t, id, n, mode) : sell(a, world, t, id, n);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
     }
     save(game);
     play(isBuy ? 'buy' : 'sell');
-    track('trade', { side });
-    onDone({ side, qty: r.qty, price: r.price, amount: r.amount, pnl: r.pnl });
+    track('trade', credit ? { side, credit: true } : { side });
+    onDone({ side, qty: r.qty, price: r.price, amount: r.amount, pnl: r.pnl, loan: r.loan, repaid: r.repaid });
   };
-  // 마이너스 통장: 매수만 막는다 (매도는 된다)
+  // 마이너스 통장: 매수만 막는다 (매도는 된다). 신용으로도 못 산다
   const minus = isBuy && a.cash < 0;
-  const warn = fail || (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') || (over ? (isBuy ? `현금이 모자라요. 최대 ${won(mx)}주까지 돼요.` : `가진 것보다 많아요. 최대 ${won(mx)}주까지 돼요.`) : '');
+  const warn =
+    fail ||
+    (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') ||
+    (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요. 최대 ${won(mx)}주까지 돼요.` : `가진 것보다 많아요. 최대 ${won(mx)}주까지 돼요.`) : '');
+  const cost = qty * q.price;
+  // 신용으로 빌리는 돈 (현금을 먼저 쓴다), 매도로 먼저 갚는 빌린 돈
+  const loan = credit ? Math.max(0, cost - Math.max(0, a.cash)) : 0;
+  const debt = debtOf(a);
+  const repay = !isBuy ? Math.min(debt, cost) : 0;
+  const after = a.cash + (isBuy ? loan - cost : cost - repay);
   return (
     <div className="over">
       <div className="bar">
@@ -318,6 +335,20 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           지금 {won(q.price)}원
         </span>
       </div>
+      {isBuy && (
+        <div className="pay" role="group" aria-label="매수에 쓰는 돈">
+          {(
+            [
+              ['cash', '현금'],
+              ['credit', '신용'],
+            ] as [PayMode, string][]
+          ).map(([m, label]) => (
+            <button key={m} type="button" className="t9 px6" aria-pressed={mode === m} onClick={() => pickMode(m)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="qty">
         <span className="t9 sub">몇 주 {name}할까요?</span>
         <span className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}주</span>
@@ -357,10 +388,26 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           <span className="t9 sub">{name} 가능</span>
           <span className="t9">최대 {won(mx)}주</span>
         </div>
-        <div className="kv">
-          <span className="t9 sub">주문 후 잔액</span>
-          <span className={over && isBuy ? 't9 sub' : 't9'}>{over && isBuy ? '-' : `${won(a.cash + (isBuy ? -1 : 1) * qty * q.price)}원`}</span>
-        </div>
+        {/* 신용 매수는 주문 후 잔액 대신 빌리는 돈 (현금을 먼저 다 쓰므로) */}
+        {credit ? (
+          <div className="kv">
+            <span className="t9 sub">신용으로 빌리는 돈</span>
+            <span className={over ? 't9 sub' : 't9'}>{over ? '-' : `${won(loan)}원`}</span>
+          </div>
+        ) : (
+          <>
+            {!isBuy && debt > 0 && (
+              <div className="kv">
+                <span className="t9 sub">먼저 갚는 신용</span>
+                <span className="t9">{won(repay)}원</span>
+              </div>
+            )}
+            <div className="kv">
+              <span className="t9 sub">주문 후 잔액</span>
+              <span className={over && isBuy ? 't9 sub' : 't9'}>{over && isBuy ? '-' : `${won(after)}원`}</span>
+            </div>
+          </>
+        )}
       </div>
       <div className="pad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '모두 지움', '0', '지움'].map((k) => (
@@ -394,6 +441,9 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
       <span className="t9 sub">
         한 주에 {won(done.price)}원 · 모두 {won(done.amount)}원
       </span>
+      {/* 신용: 빌린 돈, 판 돈으로 먼저 갚은 빌린 돈 */}
+      {done.loan ? <span className="t9">신용으로 빌린 돈 {won(done.loan)}원</span> : null}
+      {done.repaid ? <span className="t9">신용 {won(done.repaid)}원을 먼저 갚았어요</span> : null}
       {/* 매도는 판 손익(실현 손익)을 함께 */}
       {done.side === 'sell' && done.pnl != null && (
         <span className={`t11 ${tone(done.pnl / Math.max(1, done.amount - done.pnl))}`}>

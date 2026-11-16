@@ -54,6 +54,12 @@ export interface MonthBudget {
     /** 당첨된 장 수 */
     count: number;
   };
+  /** 이번 달 신용(빚투) 이자 (음수). 현금이 아니라 빌린 돈에 붙는다 */
+  interest: {
+    amount: number;
+    /** 이자가 붙은 날 수 (주말치를 몰아 붙인 것도 날짜별로) */
+    days: number;
+  };
 }
 
 /** 지금 게임 날짜가 속한 달의 살림: 장부(ledger)에서 그달의 월급·월세·생활비·생활 카드를 모은다 */
@@ -68,6 +74,7 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     living: { amount: 0, days: 0 },
     card: { amount: 0, count: 0 },
     lottery: { amount: 0, count: 0 },
+    interest: { amount: 0, days: 0 },
   };
   for (const e of a.ledger) {
     const ed = calendar.epochDayOf(e.day);
@@ -89,6 +96,9 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     } else if (e.kind === 'lottery') {
       b.lottery.amount += e.amount;
       b.lottery.count++;
+    } else if (e.kind === 'interest') {
+      b.interest.amount -= e.debt ?? 0;
+      b.interest.days += Number(e.note?.match(/^(\d+)일치/)?.[1] ?? 1);
     }
   }
   b.living.amount = Math.round(b.living.amount);

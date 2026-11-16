@@ -5,8 +5,9 @@ import { useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
+import { RepayView } from './CreditView.tsx';
 import { pct, tone, won } from './format.ts';
-import { world, type Game } from './game.ts';
+import { devFlags, world, type Game } from './game.ts';
 import { todayPnl } from './market.ts';
 import { useDragClose } from './drag.ts';
 import type { NewsEntry } from './news.ts';
@@ -37,6 +38,8 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
   const { open, setOpen, tab, setTab, view, setView } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
+  // 신용 갚기 화면 (내 주식 머리의 신용 칸에서 연다). 화면 확인용 -repay
+  const [repay, setRepay] = useState(() => devFlags.includes('repay'));
   const total = portfolio(game.account, world, t).total;
   const today = todayPnl(game.account, t).rate;
   const detail = (tab === 'mine' || tab === 'discover') && view.kind === 'stock';
@@ -79,7 +82,7 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
       )}
       {open && !detail && (
         <>
-          {tab === 'mine' && <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} />}
+          {tab === 'mine' && <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} onRepay={() => setRepay(true)} />}
           {tab === 'discover' && <DiscoverList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           <nav className="tabs" aria-label="폰 메뉴">
@@ -91,6 +94,16 @@ export function Phone({ game, t, nav, onNews }: { game: Game; t: GameTime; nav: 
               </button>
             ))}
           </nav>
+          {tab === 'mine' && repay && (
+            <RepayView
+              game={game}
+              t={t}
+              onClose={() => {
+                setRepay(false);
+                changed();
+              }}
+            />
+          )}
         </>
       )}
     </div>

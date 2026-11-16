@@ -30,6 +30,7 @@ export const GUIDE: GuideLine[] = [
   { id: 'first-late', order: 15, when: '처음으로 자정을 넘겨 깨어 있을 때', text: '새벽 2시가 되면 저절로 잠들어요. 내일 아침은 7시예요.' },
   { id: 'first-back', order: 16, when: '처음으로 창을 닫았다가 돌아온 요약 화면을 닫았을 때', text: '창을 닫아 둔 사이에도 세상은 흘렀어요. 지난 소식은 뉴스 탭에 있어요.' },
   { id: 'first-payday', order: 17, when: '처음 월급이 들어온 날 아침', text: '월급날이에요. 무엇을 살지, 아껴 둘지는 내 몫이에요.' },
+  { id: 'first-credit', order: 19, when: '주문 화면에서 신용을 처음 골랐을 때', text: '신용은 빌린 돈으로 사요. 이자가 붙고, 담보가 모자라면 강제로 팔려요.' },
   { id: 'first-minus', order: 18, when: '현금이 처음 0원 아래로 내려갔을 때', text: '현금이 마이너스예요. 팔거나 월급을 기다리는 동안은 매수할 수 없어요.' },
 ];
 

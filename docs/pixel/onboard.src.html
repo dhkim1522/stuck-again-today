@@ -1,0 +1,434 @@
+<title>오늘도 물렸다 처음 시작 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/*__FONTS__*/
+/* 처음 시작 (사용자 결정 2026-11-16, 기획서 7장 "처음 시작"): 오프닝 컷 다섯과 첫날 따라 하기 열한 단계.
+   - 컷과 단계의 글은 게임 자료 src/data/guide.ts의 OPENING·FIRST_DAY를 그대로 읽는다.
+   - 컷은 도트 장면을 그대로 움직이며 그린다(1초에 12장). 컷 사이는 어두운 막이 부드럽게 덮였다 걷힌다(steps 없음).
+   - 따라 하기의 바탕은 게임을 진짜로 열어 찍은 화면(docs/pixel/onboard-shots.mjs → onboard/*.png)이고,
+     그 위에 어둡게 덮기(빛낼 곳만 뚫림)·청록 테 셋(숨 쉬듯 밝아졌다 어두워짐)·말풍선을 얹는다. 빛낼 곳의 자리도 게임에서 잰 값(targets.json).
+   - 말풍선은 처음 안내 한 줄(GuideNote)과 같은 모양(어두운 판, 청록 2px 테, 청록 딱지)에 꼬리를 달았다. 딱지 "첫날", 점 일곱(단계), 건너뛰기.
+   아래 막대는 시안을 보는 막대(게임 화면이 아님). */
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0; --sun: #fcd58e; --hud: rgba(13, 11, 26, 0.8);
+  --teal: #96d6d8; --teal-deep: #58a8bd;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-io: cubic-bezier(0.45, 0, 0.55, 1);
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-variant-numeric: tabular-nums;
+}
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+
+.page { max-width: 860px; margin: 0 auto; padding-block: 16px 32px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; }
+.col-phone { flex: 0 1 390px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.col-info { flex: 1 1 320px; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+#fit { position: relative; width: 390px; height: 844px; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; overflow: hidden; background: var(--bg); transform-origin: 0 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+.shot { position: absolute; inset: 0; width: 390px; height: 844px; image-rendering: pixelated; opacity: 0; transition: opacity 260ms var(--ease-out); }
+.shot.on { opacity: 1; }
+#scene { position: absolute; inset: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* ── 오프닝 컷 ── */
+#cut { position: absolute; inset: 0; }
+.cut-top { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 3; }
+.pips { display: flex; gap: 6px; padding: 11px 12px; background: var(--hud); }
+.pips i { width: 10px; height: 10px; background: var(--dim); transition: background 300ms var(--ease-out); }
+.pips i.done { background: var(--sub); }
+.pips i.now { background: var(--ink); }
+.skip { min-height: 44px; padding: 0 14px 2px; background: var(--hud); color: var(--sub); display: flex; align-items: center; gap: 6px; }
+.skip:active { background: var(--line); }
+.cap { position: absolute; left: 16px; max-width: 358px; box-sizing: border-box; padding: 12px 18px 14px 16px; background: rgba(13, 11, 26, 0.86); display: flex; flex-direction: column; z-index: 2; }
+.cap .ln { display: block; white-space: nowrap; color: #fffaea; opacity: 0; transform: translateY(6px); transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out); }
+.cap .ln.on { opacity: 1; transform: none; }
+.cap .more { position: absolute; right: 8px; bottom: 6px; width: 10px; height: 6px; background: var(--sun); clip-path: polygon(0 0, 100% 0, 100% 2px, 80% 2px, 80% 4px, 60% 4px, 60% 6px, 40% 6px, 40% 4px, 20% 4px, 20% 2px, 0 2px); opacity: 0; }
+.cap .more.on { animation: nudge 1.2s var(--ease-io) infinite; }
+@keyframes nudge { 0%, 100% { opacity: 0.35; transform: translateY(-2px); } 50% { opacity: 1; transform: translateY(2px); } }
+.logo-title { position: absolute; left: 0; right: 0; text-align: center; font-family: G14, sans-serif; font-size: 56px; line-height: 60px; color: #fffaea; text-shadow: 4px 4px 0 #1c1a34; white-space: nowrap; opacity: 0; transform: scale(1.12); transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out); z-index: 2; }
+.logo-title.on { opacity: 1; transform: none; }
+.logo-sub { position: absolute; left: 0; right: 0; text-align: center; color: #fffaea; text-shadow: 2px 2px 0 #1c1a34; opacity: 0; transition: opacity 700ms var(--ease-out) 300ms; z-index: 2; }
+.logo-sub.on { opacity: 1; }
+
+/* ── 첫날 따라 하기 ── */
+#tut { position: absolute; inset: 0; width: 390px; height: 844px; pointer-events: none; opacity: 0; transition: opacity 280ms var(--ease-out); z-index: 4; }
+#tut.on { opacity: 1; }
+#tut .dim { fill: rgba(13, 11, 26, 0.5); }
+#tut .r1 { fill: var(--teal); animation: glow1 1.8s var(--ease-io) infinite; }
+#tut .r2 { fill: var(--teal); animation: glow2 1.8s var(--ease-io) infinite; }
+#tut .r3 { fill: var(--teal); animation: glow3 1.8s var(--ease-io) infinite; }
+@keyframes glow1 { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+@keyframes glow2 { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.55; } }
+@keyframes glow3 { 0%, 100% { opacity: 0; } 60% { opacity: 0.28; } }
+#bubble { position: absolute; left: 16px; width: 358px; z-index: 5; opacity: 0; transform: translateY(var(--from, 8px)); transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out); pointer-events: none; }
+#bubble.on { opacity: 1; transform: none; pointer-events: auto; }
+.bcard { position: relative; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px var(--teal-deep); display: flex; flex-direction: column; gap: 8px; }
+.brow { display: flex; align-items: center; gap: 10px; }
+.btag { flex: none; background: var(--teal); color: var(--sheet); padding: 1px 8px 3px; }
+.bdots { display: flex; gap: 4px; }
+.bdots i { width: 6px; height: 6px; background: var(--line); }
+.bdots i.done { background: var(--teal-deep); }
+.bdots i.now { background: var(--teal); }
+.bskip { margin-left: auto; color: var(--dim); min-height: 32px; margin-top: -6px; margin-bottom: -6px; padding: 0 2px; }
+.btxt { word-break: keep-all; line-height: 26px; text-wrap: balance; }
+.bbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: var(--teal-deep); transform-origin: left; }
+.bbar.run { animation: drain 8s linear forwards; }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.btail { position: absolute; width: 16px; height: 10px; }
+.btail.down { top: 100%; margin-top: -2px; }
+.btail.up { bottom: 100%; margin-bottom: -2px; }
+.still #tut .r1, .still #tut .r2, .still #tut .r3 { animation-play-state: paused; animation-delay: -0.9s; }
+.still .shot, .still #tut, .still #bubble, .still .cap .ln, .still .logo-title, .still .logo-sub, .still .pips i { transition: none !important; }
+
+#veil { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; z-index: 8; transition: opacity var(--veil, 300ms) var(--ease-io); }
+#veil.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  #tut .r1, #tut .r2, #tut .r3, .cap .more.on { animation: none; }
+  .shot, #tut, #bubble, .cap .ln, .logo-title, .logo-sub, #veil { transition: none !important; }
+}
+
+/* ── 시안을 보는 막대 ── */
+.bar { display: flex; flex-direction: column; gap: 8px; }
+.bar .grp { display: flex; flex-wrap: wrap; gap: 6px; }
+.bar button { min-height: 40px; padding: 2px 12px 4px; background: var(--card); color: var(--sub); }
+.bar button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.bar .lbl { color: var(--dim); }
+#status { min-height: 22px; color: var(--sun); margin: 0; }
+h1 { margin: 0; font-weight: normal; }
+h2 { margin: 8px 0 0; font-weight: normal; color: var(--sun); }
+p { margin: 0; }
+.row-card { background: var(--card); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+.row-card .k { color: var(--dim); }
+ol, ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+ol li::marker, ul li::marker { color: var(--dim); }
+.steps li b { font-weight: normal; color: var(--teal); }
+</style>
+
+<main class="page">
+  <section class="col-phone">
+    <div id="fit">
+      <div id="stage" role="img" aria-label="">
+        <img class="shot" id="shotA" alt="">
+        <img class="shot" id="shotB" alt="">
+        <div id="cut" hidden>
+          <canvas id="scene" width="195" height="422"></canvas>
+          <div class="cut-top">
+            <span class="pips px6" id="pips"></span>
+            <button type="button" class="skip px6 t9" id="skip">건너뛰기</button>
+          </div>
+          <div class="logo-title" id="logo">오늘도 물렸다</div>
+          <div class="logo-sub t11" id="logoSub">직장인 주식 인생</div>
+          <div class="cap px6 t11" id="cap"><span class="ln"></span><span class="ln"></span><i class="more"></i></div>
+        </div>
+        <svg id="tut" viewBox="0 0 390 844" shape-rendering="crispEdges" aria-hidden="true">
+          <path class="dim" fill-rule="evenodd" d=""/>
+          <path class="r3" fill-rule="evenodd" d=""/>
+          <path class="r2" fill-rule="evenodd" d=""/>
+          <path class="r1" fill-rule="evenodd" d=""/>
+        </svg>
+        <div id="bubble" aria-live="polite">
+          <div class="bcard px6">
+            <div class="brow">
+              <span class="btag px6 t9">첫날</span>
+              <span class="bdots" id="bdots"></span>
+              <button type="button" class="bskip t9" id="bskip">건너뛰기</button>
+            </div>
+            <span class="t9 btxt" id="btxt"></span>
+            <i class="bbar" id="bbar" hidden></i>
+          </div>
+          <svg class="btail" id="btail" viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"></svg>
+        </div>
+        <div id="veil"></div>
+      </div>
+    </div>
+    <div class="bar" role="group" aria-label="시안을 보는 막대">
+      <p class="t9" id="status"></p>
+      <div class="grp"><button type="button" class="t9" data-go="start">처음부터 재생</button></div>
+      <span class="t9 lbl">오프닝 컷</span>
+      <div class="grp" id="barCuts"></div>
+      <span class="t9 lbl">첫날 따라 하기</span>
+      <div class="grp" id="barSteps"></div>
+    </div>
+  </section>
+
+  <section class="col-info">
+    <h1 class="t14">처음 시작</h1>
+    <p class="t9 sub">이름을 넣고 출근하기를 누르면 오프닝 컷 다섯 장이 지나가고, 07:00 아침부터 첫날 따라 하기가 시작됩니다. 화면을 누르며 진행해 보세요(따라 하기는 빛나는 곳을 누르면 넘어갑니다). 아래 막대로 컷이나 단계 하나에 바로 갈 수 있습니다.</p>
+    <div class="row-card px6" id="now"></div>
+
+    <h2 class="t11">오프닝 컷</h2>
+    <ol class="t9" id="cutList"></ol>
+
+    <h2 class="t11">첫날 따라 하기</h2>
+    <ol class="t9 steps" id="stepList"></ol>
+
+    <h2 class="t11">제가 정한 것</h2>
+    <ul class="t9 sub">
+      <li>컷은 새로 그리지 않고 있는 장면 다섯을 썼습니다: 출근길 전철(넓게) → 월급날 폰(가까이, 월급이 들어오자마자 줄줄이 빠지는 그 움직임에 맞춰 둘째 줄이 뜸) → 책상 밑 폰(근무 중 몰래) → 크게 물린 날(누워서 본 폰과 내려다보는 고양이) → 비 오는 밤의 편의점 앞과 게임 제목. 넓게 · 가까이를 번갈아 두어 만화처럼 읽히게 했습니다.</li>
+      <li>컷 글은 이야기체(~다)로 한 컷에 두 줄. 직장인, 월급, 근무 시간에 열리는 장, 물려도 웃는다가 차례로 나옵니다. 첫 컷에 플레이어가 넣은 이름이 들어갑니다.</li>
+      <li>컷은 화면을 누르면 다음으로, 글이 다 나오기 전에 누르면 글부터 다 보여 줍니다. 다 나오면 글 상자 오른쪽 아래 노란 표시가 까딱입니다. 건너뛰기는 오른쪽 위에 늘 있습니다. 컷 사이는 어두운 막이 0.3초에 덮였다 0.45초에 걷힙니다.</li>
+      <li>따라 하기의 빛은 청록(처음 안내 한 줄과 같은 색)입니다. 누를 것(출근하기·잠자기·주 버튼)이 노란색이라 노란 빛이면 묻히기 때문입니다. 흐린 그림자 대신 2px 계단 테 셋을 겹쳐, 바깥 테가 1.8초마다 밝아졌다 어두워지며 숨을 쉽니다.</li>
+      <li>나머지 화면은 절반만 어둡게 덮고, 덮개는 누름을 막지 않습니다. 다른 것을 눌러도 게임은 그대로 되고, 단계는 지금 화면 상태를 보고 다시 맞춰집니다(폰을 닫으면 "폰 열기"로 돌아감).</li>
+      <li>말풍선은 처음 안내 한 줄과 같은 판에 꼬리를 달고, 빛나는 곳이 화면 아래쪽이면 그 위에, 위쪽이면 그 아래에 둡니다. 점 일곱 개로 어디쯤인지 보이고, 건너뛰기를 누르면 따라 하기가 끝납니다(다시 안 나옴).</li>
+      <li>누를 곳이 없는 단계(기다리기·시계)는 처음 안내처럼 아래 줄이 8초에 걸쳐 줄어들고, 아무 데나 누르거나 줄이 다 줄면 넘어갑니다.</li>
+      <li>지금 처음 안내 한 줄 중 넷(폰·출근, 종목 매수, 산 뒤, 결산 뒤 잠자기)은 따라 하기와 겹쳐 빼고, 수첩·설정 아이콘 안내는 따라 하기가 끝난 다음 날 아침으로 옮기기를 제안합니다.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__DATA__*/
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NAME = '동현';
+  var stage = $('stage'), fit = $('fit'), veilEl = $('veil'), cutEl = $('cut'), tut = $('tut'), bubble = $('bubble');
+  var shots = [$('shotA'), $('shotB')], shotOn = 0;
+  var hash = location.hash.replace('#', ''), still = /-still$/.test(hash);
+  hash = hash.replace(/-still$/, '');
+  if (still) document.body.classList.add('still');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 화면이 좁으면 폰 화면 전체를 줄여 보여 준다(390×844 그대로의 비율)
+  function fitStage() {
+    var w = Math.min(390, fit.parentElement.clientWidth);
+    var s = w / 390;
+    fit.style.width = w + 'px'; fit.style.height = Math.round(844 * s) + 'px';
+    stage.style.transform = s < 1 ? 'scale(' + s + ')' : '';
+  }
+  window.addEventListener('resize', fitStage); fitStage();
+
+  // ── 계단 모서리 네모 (px6과 같은 모양) ──
+  function poly(x, y, w, h) {
+    var c = 6, d = 2, r = x + w, b = y + h;
+    return 'M' + x + ' ' + (y + c) + 'H' + (x + d) + 'V' + (y + d) + 'H' + (x + c) + 'V' + y + 'H' + (r - c) + 'V' + (y + d) + 'H' + (r - d) + 'V' + (y + c) + 'H' + r +
+      'V' + (b - c) + 'H' + (r - d) + 'V' + (b - d) + 'H' + (r - c) + 'V' + b + 'H' + (x + c) + 'V' + (b - d) + 'H' + (x + d) + 'V' + (b - c) + 'H' + x + 'Z';
+  }
+  function grow(t, o) { return poly(t.x - o, t.y - o, t.w + o * 2, t.h + o * 2); }
+
+  // ── 바탕 화면(게임에서 찍은 것) ──
+  function showShot(name) {
+    if (!name) { shots.forEach(function (s) { s.classList.remove('on'); }); return; }
+    var next = shots[1 - shotOn];
+    if (shots[shotOn].dataset.n === name && shots[shotOn].classList.contains('on')) return;
+    next.src = SHOTS[name]; next.dataset.n = name;
+    next.classList.add('on'); shots[shotOn].classList.remove('on'); shotOn = 1 - shotOn;
+  }
+
+  // ── 어두운 막 ──
+  function veil(ms, on) { veilEl.style.setProperty('--veil', ms + 'ms'); veilEl.classList.toggle('on', on); }
+  function through(inMs, outMs, mid, hold) {
+    if (reduce || still) { mid(); return; }
+    veil(inMs, true);
+    setTimeout(function () { mid(); setTimeout(function () { veil(outMs, false); }, hold || 60); }, inMs + 20);
+  }
+
+  // ── 오프닝 컷 ──
+  var cv = $('scene'), ctx = cv.getContext('2d'), img = ctx.createImageData(195, 422), S = new PX.Surface(195, 422);
+  var cutIdx = -1, cutT0 = 0, cutTimers = [], cutFull = false, mode = 'start', loopOn = false, lastPaint = -1e9;
+  function lines(c) { return c.lines.map(function (l) { return l.replace('{name}', NAME); }); }
+  function atOf(c) { return c.at || [0.4, 1.4]; }
+  function paintCut(sec) { var c = OPENING[cutIdx]; img.data.set(S.render(PXScenes[c.scene].draw(S, sec))); ctx.putImageData(img, 0, 0); }
+  function loop(ms) {
+    if (mode !== 'cut') { loopOn = false; return; }
+    if (ms - lastPaint >= (reduce ? 1000 : 83)) { lastPaint = ms; paintCut((ms - cutT0) / 1000); }
+    requestAnimationFrame(loop);
+  }
+  function clearCutTimers() { cutTimers.forEach(clearTimeout); cutTimers = []; }
+  function showCut(i) {
+    clearCutTimers();
+    mode = 'cut'; cutIdx = i; cutFull = false;
+    var c = OPENING[i], L = lines(c), at = atOf(c);
+    cutEl.hidden = false; showShot(null); hideTut();
+    $('pips').innerHTML = OPENING.map(function (_, k) { return '<i class="' + (k < i ? 'done' : k === i ? 'now' : '') + '"></i>'; }).join('');
+    var cap = $('cap'), lns = cap.querySelectorAll('.ln'), more = cap.querySelector('.more');
+    cap.style.top = c.y + 'px';
+    for (var k = 0; k < lns.length; k++) { lns[k].textContent = L[k] || ''; lns[k].hidden = !L[k]; lns[k].classList.remove('on'); }
+    more.classList.remove('on');
+    var logo = $('logo'), sub = $('logoSub');
+    logo.classList.remove('on'); sub.classList.remove('on'); logo.hidden = sub.hidden = c.title == null;
+    if (c.title != null) { logo.style.top = c.title + 'px'; sub.style.top = (c.title + 68) + 'px'; }
+    stage.setAttribute('aria-label', '오프닝 ' + (i + 1) + '컷: ' + L.join(' '));
+    status('오프닝 ' + (i + 1) + ' / ' + OPENING.length + ' · 화면을 누르면 다음 컷');
+    pressBar('cut' + (i + 1));
+    describe('cut', i);
+    if (still) {
+      paintCut(c.scene === 'specialPayday' ? 7 : Math.max.apply(null, at) + 1.5);
+      reveal(true);
+      return;
+    }
+    cutT0 = performance.now();
+    paintCut(0);
+    if (!loopOn) { loopOn = true; requestAnimationFrame(loop); }
+    if (c.title != null) cutTimers.push(setTimeout(function () { logo.classList.add('on'); sub.classList.add('on'); }, Math.max(0, at[0] - 0.8) * 1000));
+    at.forEach(function (sec, k) { cutTimers.push(setTimeout(function () { lns[k].classList.add('on'); if (k === L.length - 1) done(); }, sec * 1000)); });
+    function done() { cutTimers.push(setTimeout(function () { cutFull = true; more.classList.add('on'); }, 500)); }
+  }
+  function reveal(all) {
+    clearCutTimers();
+    var cap = $('cap');
+    cap.querySelectorAll('.ln').forEach(function (l) { l.classList.add('on'); });
+    if (OPENING[cutIdx].title != null) { $('logo').classList.add('on'); $('logoSub').classList.add('on'); }
+    cap.querySelector('.more').classList.add('on');
+    cutFull = true;
+  }
+  function nextCut() {
+    if (cutIdx < OPENING.length - 1) through(300, 450, function () { showCut(cutIdx + 1); });
+    else toMorning();
+  }
+  // 마지막 컷 뒤: 어둡게 → 07:00 이불 속(게임의 처음 아침 연출이 이어진다) → 출근하기 단계
+  function toMorning() {
+    clearCutTimers();
+    if (reduce) { cutEl.hidden = true; mode = 'tut'; go('work'); return; }
+    veil(600, true);
+    setTimeout(function () { cutEl.hidden = true; mode = 'tut'; showShot('work'); hideTut(); status('07:00 아침 · 게임의 처음 아침 연출(새벽빛)이 이어집니다'); veil(1400, false); }, 700);
+    setTimeout(function () { go('work'); }, 2600);
+  }
+
+  // ── 첫날 따라 하기 ──
+  var STEP_SHOT = { work: 'work', phone: 'phone', discover: 'discover', pick: 'pick', buy: 'buy', qty: 'qty', confirm: 'confirm', wait: 'wait', clock: 'wait', settle: 'settle', sleep: 'sleep' };
+  // 빛낼 곳: 게임에서 잰 자리. 화면 끝에 붙은 것은 테가 보이게 안으로 조금 줄인다
+  function targetOf(id) {
+    var t = Object.assign({}, TARGETS[id === 'clock' ? 'clock' : id]);
+    if (id === 'phone') t = { x: 16, y: 744, w: 358, h: 84 };
+    if (id === 'discover') t = { x: t.x + 4, y: t.y + 4, w: t.w - 8, h: 68 };
+    return t;
+  }
+  var stepIdx = -1, tapTimer = null;
+  function hideTut() { tut.classList.remove('on'); bubble.classList.remove('on'); clearTimeout(tapTimer); }
+  function showStep(i) {
+    clearCutTimers(); clearTimeout(tapTimer);
+    mode = 'tut'; stepIdx = i; cutEl.hidden = true;
+    var s = FIRST_DAY[i], t = targetOf(s.id);
+    showShot(STEP_SHOT[s.id]);
+    var p = tut.querySelectorAll('path');
+    p[0].setAttribute('d', 'M0 0H390V844H0Z' + grow(t, 4));
+    p[1].setAttribute('d', grow(t, 14) + grow(t, 12));
+    p[2].setAttribute('d', grow(t, 10) + grow(t, 8));
+    p[3].setAttribute('d', grow(t, 6) + grow(t, 4));
+    // 말풍선: 빛나는 곳이 화면 아래쪽이면 그 위에, 위쪽이면 그 아래에
+    $('btxt').textContent = s.text;
+    $('bdots').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(function (n) { return '<i class="' + (n < s.stage ? 'done' : n === s.stage ? 'now' : '') + '"></i>'; }).join('');
+    var bar = $('bbar'); bar.hidden = !s.tap; bar.classList.remove('run');
+    bubble.classList.remove('on');
+    var below = t.y + t.h / 2 < 422, tail = $('btail');
+    bubble.style.top = '0px';
+    var bh = bubble.querySelector('.bcard').offsetHeight;
+    var top = below ? t.y + t.h + 14 + 12 : t.y - 14 - 12 - bh;
+    top = Math.round(Math.max(12, Math.min(844 - bh - 12, top)) / 2) * 2;
+    bubble.style.top = top + 'px';
+    bubble.style.setProperty('--from', below ? '-8px' : '8px');
+    var tx = Math.round(Math.max(28, Math.min(358 - 28 - 16, t.x + t.w / 2 - 16 - 8)) / 2) * 2;
+    tail.style.left = tx + 'px';
+    tail.className.baseVal = 'btail ' + (below ? 'up' : 'down');
+    tail.innerHTML = below
+      ? '<path fill="#58a8bd" d="M6 0h4v2h2v2h2v2h2v4H0V6h2V4h2V2h2z"/><path fill="#151228" d="M7 4h2v2h2v2h2v2H3V8h2V6h2z"/>'
+      : '<path fill="#58a8bd" d="M0 0h16v4h-2v2h-2v2h-2v2H6V8H4V6H2V4H0z"/><path fill="#151228" d="M3 0h10v2h-2v2h-2v2H7V4H5V2H3z"/>';
+    stage.setAttribute('aria-label', '첫날 따라 하기 ' + s.stage + '/7: ' + s.target + '을(를) 빛내고 말풍선 "' + s.text + '"');
+    status(s.tap ? '아무 데나 누르면 다음(8초 뒤 저절로)' : '빛나는 곳을 누르면 다음');
+    pressBar(s.id);
+    describe('step', i);
+    var on = function () {
+      tut.classList.add('on'); bubble.classList.add('on');
+      if (s.tap && !still) { void bar.offsetWidth; bar.classList.add('run'); tapTimer = setTimeout(nextStep, 8000); }
+      if (s.tap && still) bar.style.transform = 'scaleX(0.6)';
+    };
+    if (still) on(); else setTimeout(on, 280);
+  }
+  function inTarget(e) {
+    var r = stage.getBoundingClientRect(), s = r.width / 390;
+    var x = (e.clientX - r.left) / s, y = (e.clientY - r.top) / s, t = targetOf(FIRST_DAY[stepIdx].id), m = 6;
+    return x >= t.x - m && x <= t.x + t.w + m && y >= t.y - m && y <= t.y + t.h + m;
+  }
+  function nextStep() {
+    clearTimeout(tapTimer);
+    var id = FIRST_DAY[stepIdx].id;
+    if (id === 'confirm') { // 체결 화면(따라 하기 없이) → 확인을 누르면 기다리기
+      hideTut(); showShot('done'); status('체결 화면 · 확인을 누르면 계속(여기는 따라 하기 없음)'); mode = 'done'; return;
+    }
+    if (id === 'clock') { // 결산까지는 말풍선 없이 하루가 흐른다
+      hideTut(); mode = 'gap'; status('(시안: 20:00까지 건너뜀. 게임에서는 하루가 그대로 흐르고 말풍선은 없음)');
+      through(500, 700, function () { showStep(stepIdx + 1); }, 900);
+      return;
+    }
+    if (id === 'sleep') { hideTut(); mode = 'end'; status('따라 하기 끝 · 잠드는 연출로 이어지고, 다음 날부터는 처음 안내 한 줄만'); veil(900, true); return; }
+    showStep(stepIdx + 1);
+  }
+
+  stage.addEventListener('click', function (e) {
+    if (still) return;
+    if (e.target.closest('button')) return;
+    if (mode === 'start') { var t = TARGETS.start, r = stage.getBoundingClientRect(), s = r.width / 390, y = (e.clientY - r.top) / s; if (y >= t.y - 8) through(500, 500, function () { showCut(0); }, 200); return; }
+    if (mode === 'cut') { if (!cutFull) reveal(); else nextCut(); return; }
+    if (mode === 'done') { var d = TARGETS.done, rr = stage.getBoundingClientRect(), ss = rr.width / 390, yy = (e.clientY - rr.top) / ss; if (yy >= d.y - 8 && yy <= d.y + d.h + 8) showStep(FIRST_DAY.findIndex(function (x) { return x.id === 'wait'; })); return; }
+    if (mode === 'tut') { if (FIRST_DAY[stepIdx].tap || inTarget(e)) nextStep(); }
+    if (mode === 'end') go('start');
+  });
+  $('skip').addEventListener('click', function () { through(400, 600, function () { cutEl.hidden = true; go('work'); }); });
+  $('bskip').addEventListener('click', function () { hideTut(); mode = 'end'; status('건너뛰기: 따라 하기 끝(다시 안 나옴). 게임은 그대로 이어짐'); });
+
+  function startScreen() {
+    clearCutTimers(); hideTut(); mode = 'start'; cutEl.hidden = true; veil(10, false);
+    showShot('start');
+    stage.setAttribute('aria-label', '처음 시작 화면. 이름 칸에 동현, 아래에 출근하기 단추');
+    status('출근하기를 누르면 오프닝 컷이 시작됩니다');
+    pressBar('start'); describe('start');
+  }
+
+  // ── 시안 막대와 설명 ──
+  function status(s) { $('status').textContent = s; }
+  function pressBar(id) { document.querySelectorAll('.bar [data-go]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.go === id)); }); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function describe(kind, i) {
+    var el = $('now');
+    if (kind === 'start') { el.innerHTML = '<span class="t9 k">처음 시작 화면</span><span class="t9">이름을 넣고 출근하기 → 오프닝 컷 → 07:00 아침</span>'; return; }
+    if (kind === 'cut') { var c = OPENING[i]; el.innerHTML = '<span class="t9 k">오프닝 ' + (i + 1) + '컷 · 장면 ' + esc(c.scene) + '</span><span class="t11">' + lines(c).map(esc).join('<br>') + '</span>'; return; }
+    var s = FIRST_DAY[i];
+    el.innerHTML = '<span class="t9 k">따라 하기 ' + s.stage + '/7 · ' + esc(s.id) + '</span>' +
+      '<span class="t11">' + esc(s.text) + '</span>' +
+      '<span class="t9"><span class="k">빛내는 곳</span> ' + esc(s.target) + '</span>' +
+      '<span class="t9"><span class="k">언제</span> ' + esc(s.when) + '</span>' +
+      '<span class="t9"><span class="k">넘어가는 조건</span> ' + esc(s.until) + '</span>';
+  }
+  OPENING.forEach(function (c, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.dataset.go = 'cut' + (i + 1); b.textContent = (i + 1) + '컷';
+    $('barCuts').appendChild(b);
+    var li = document.createElement('li'); li.innerHTML = lines(c).map(esc).join(' / ') + ' <span class="sub">(' + esc(c.scene) + ')</span>'; $('cutList').appendChild(li);
+  });
+  FIRST_DAY.forEach(function (s) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 't9'; b.dataset.go = s.id; b.textContent = s.stage + ' ' + s.id;
+    $('barSteps').appendChild(b);
+    var li = document.createElement('li');
+    li.innerHTML = '<b>' + esc(s.text) + '</b><br><span class="sub">빛내는 곳: ' + esc(s.target) + ' · 넘어감: ' + esc(s.until) + '</span>';
+    $('stepList').appendChild(li);
+  });
+  document.querySelectorAll('.bar [data-go]').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.go); }); });
+
+  function go(id) {
+    var m;
+    if (id === 'start') return startScreen();
+    if ((m = /^cut(\d)$/.exec(id))) return showCut(Number(m[1]) - 1);
+    var i = FIRST_DAY.findIndex(function (s) { return s.id === id; });
+    if (i >= 0) return showStep(i);
+    startScreen();
+  }
+  go(hash || 'start');
+})();
+</script>

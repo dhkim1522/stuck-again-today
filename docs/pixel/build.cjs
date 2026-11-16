@@ -268,6 +268,19 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.html'), wrapDoc(page));
 }
+{ // 처음 시작 (2026-11-16): 오프닝 컷과 첫날 따라 하기. 따라 하기의 바탕은 게임에서 찍은 화면(onboard-shots.mjs → onboard/*.png, targets.json)
+  const od = path.join(dir, 'onboard');
+  if (fs.existsSync(path.join(od, 'targets.json'))) {
+    const shots = {};
+    for (const f of fs.readdirSync(od).filter((n) => n.endsWith('.png'))) shots[f.slice(0, -4)] = 'data:image/png;base64,' + fs.readFileSync(path.join(od, f)).toString('base64');
+    const g = data('guide.ts');
+    const page = read('onboard.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes)
+      .replace('/*__DATA__*/', () => ['var OPENING = ' + JSON.stringify(g.OPENING), 'var FIRST_DAY = ' + JSON.stringify(g.FIRST_DAY), 'var TARGETS = ' + fs.readFileSync(path.join(od, 'targets.json'), 'utf8').trim(), 'var SHOTS = ' + JSON.stringify(shots)].join(';\n') + ';');
+    fs.writeFileSync(path.join(dir, 'out', 'mock-onboard.page.html'), page);
+    fs.writeFileSync(path.join(dir, 'out', 'mock-onboard.html'), wrapDoc(page));
+    console.log('만듦: mock-onboard', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+  }
+}
 { // 처음 시작, 취침, 돌아왔을 때의 요약
   const page = read('flow.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes).replace('/*__WC__*/', () => WC_EVENTS)
     .replace('/*__GUIDE__*/', () => 'var START_NOTE = ' + JSON.stringify(data('guide.ts').START_NOTE) + ';\nvar GUIDE = ' + JSON.stringify(data('guide.ts').GUIDE) + ';');

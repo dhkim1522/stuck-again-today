@@ -3,7 +3,7 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
-import { GUIDE } from './guide.ts';
+import { FIRST_DAY, GUIDE, OPENING } from './guide.ts';
 import { MILESTONES } from './milestones.ts';
 import { PEOPLE } from './people.ts';
 import { STOCKS } from './stocks.ts';
@@ -130,6 +130,21 @@ describe('처음 안내', () => {
   it('이름표가 겹치지 않고, 한 줄은 폭 44 이하', () => {
     expect(new Set(GUIDE.map((g) => g.id)).size).toBe(GUIDE.length);
     for (const g of GUIDE) expect(width(g.text), g.id).toBeLessThanOrEqual(44);
+  });
+
+  it('오프닝 컷: 두 줄까지, 줄마다 폭 14 이하(이름은 여섯 자로 셈)', () => {
+    expect(new Set(OPENING.map((c) => c.id)).size).toBe(OPENING.length);
+    for (const c of OPENING) {
+      expect(c.lines.length, c.id).toBeLessThanOrEqual(2);
+      for (const line of c.lines) expect(width(line.replace('{name}', '여섯글자이름')), line).toBeLessThanOrEqual(14);
+    }
+  });
+
+  it('첫날 따라 하기: 이름표가 겹치지 않고, 말은 폭 44 이하, 점은 1~7을 차례로', () => {
+    expect(new Set(FIRST_DAY.map((s) => s.id)).size).toBe(FIRST_DAY.length);
+    for (const s of FIRST_DAY) expect(width(s.text), s.id).toBeLessThanOrEqual(44);
+    for (let i = 1; i < FIRST_DAY.length; i++) expect(FIRST_DAY[i]!.stage - FIRST_DAY[i - 1]!.stage).toBeGreaterThanOrEqual(0);
+    expect(new Set(FIRST_DAY.map((s) => s.stage))).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
   });
 });
 

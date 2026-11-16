@@ -32,3 +32,61 @@ export const GUIDE: GuideLine[] = [
   { id: 'first-payday', order: 17, when: '처음 월급이 들어온 날 아침', text: '월급날이에요. 무엇을 살지, 아껴 둘지는 내 몫이에요.' },
   { id: 'first-minus', order: 18, when: '현금이 처음 0원 아래로 내려갔을 때', text: '현금이 마이너스예요. 팔거나 월급을 기다리는 동안은 매수할 수 없어요.' },
 ];
+
+// - OPENING: 처음 시작에서 이름을 넣고 시작하면 나오는 오프닝 컷. 화면을 누르면 다음 컷, 건너뛰기로 끝. 마지막 컷 뒤 07:00 아침
+//   - id: 이름표
+//   - scene: 도트 장면 이름(docs/pixel/scene-*.js의 PXScenes)
+//   - lines: 컷 글(줄마다 폭 14 이하, 두 줄까지). {name}은 처음 시작에서 넣은 이름
+//   - at: 줄마다 나타나는 때(컷이 시작하고 몇 초 뒤). 없으면 [0.4, 1.4]
+//   - y: 글 상자 위쪽 자리(px, 화면 390×844 기준)
+//   - title: 있으면 게임 제목을 그 높이(px)에 찍는다(at의 첫 때보다 0.8초 앞서)
+//
+// - FIRST_DAY: 첫날 따라 하기. 한 번에 한 단계, 누를 곳의 테두리를 빛내고 말풍선 한 줄. 끝나면 다시 안 나온다
+//   - id: 이름표(한 번 정하면 바꾸지 않는다)
+//   - stage: 말풍선의 점 일곱 개 중 몇째(1 출근 · 2 폰 · 3 종목 · 4 매수 · 5 기다리기 · 6 결산 · 7 잠자기)
+//   - when: 언제 보이나. 개발자가 이 설명대로 잇는다
+//   - target: 빛낼 곳
+//   - text: 말풍선 한 줄(폭 44 이하)
+//   - until: 다음 단계로 넘어가는 조건
+//   - tap: 누를 곳이 없는 단계(아무 데나 누르거나 8초 뒤 넘어간다)
+
+export interface OpeningCut {
+  id: string;
+  scene: string;
+  lines: string[];
+  at?: number[];
+  y: number;
+  title?: number;
+}
+
+export const OPENING: OpeningCut[] = [
+  { id: 'commute', scene: 'morningSubway', lines: ['{name}, 입사 1년 차.', '오늘도 같은 칸에 낀다.'], y: 722 },
+  { id: 'payday', scene: 'specialPayday', lines: ['25일, 월급이 들어왔다.', '그리고 줄줄이 나갔다.'], at: [0.7, 3.4], y: 64 },
+  { id: 'sneak', scene: 'deskSneak', lines: ['그래서 주식을 시작했다.', '장은 근무 시간에 열린다.'], y: 288 },
+  { id: 'stuck', scene: 'specialBigLoss', lines: ['사면 내리고,', '팔면 오른다.'], at: [0.5, 1.8], y: 722 },
+  { id: 'title', scene: 'nightRainBad', lines: ['그래도 내일은', '오를지도 모른다.'], at: [1.6, 2.6], y: 722, title: 88 },
+];
+
+export interface FirstDayStep {
+  id: string;
+  stage: number;
+  when: string;
+  target: string;
+  text: string;
+  until: string;
+  tap?: boolean;
+}
+
+export const FIRST_DAY: FirstDayStep[] = [
+  { id: 'work', stage: 1, when: '오프닝 뒤 처음 아침 연출이 끝나고 출근하기 단추가 보일 때(07:00~08:00)', target: '출근하기 단추', text: '출근하기를 누르면 장이 열리는 8시로 가요.', until: '출근하기를 누름. 누르지 않고 08:00이 지나도 다음으로' },
+  { id: 'phone', stage: 2, when: '장이 열려 있고 폰이 닫혀 있을 때', target: '아래 띠(총 자산 · 오늘)', text: '여기를 누르면 폰이 열려요. 주식 앱 개미증권이에요.', until: '폰이 열림(장면 속 폰을 눌러 열어도)' },
+  { id: 'discover', stage: 3, when: '폰이 열렸고 발견 탭이 아닐 때', target: '아래 탭의 발견', text: '발견에 종목 100개가 모여 있어요.', until: '발견 탭을 엶' },
+  { id: 'pick', stage: 3, when: '발견 탭의 목록', target: '목록 맨 위 세 줄', text: '끌리는 종목을 하나 눌러요. 이름만 보고 골라도 돼요.', until: '종목 화면이 열림(찾기로 연 종목도)' },
+  { id: 'buy', stage: 4, when: '종목 화면, 첫 매수 전', target: '매수 단추', text: '매수를 눌러요. 생애 첫 매수예요.', until: '주문 화면이 열림' },
+  { id: 'qty', stage: 4, when: '주문 화면, 수량 0주', target: '10% · 25% · 50% · 최대 줄', text: '몇 주 살지 골라요. 처음엔 10%쯤이 마음 편해요.', until: '수량이 1주 이상(숫자 판으로 넣어도)' },
+  { id: 'confirm', stage: 4, when: '주문 화면, 수량 1주 이상', target: '아래 "N주 매수" 단추', text: '누르면 바로 체결돼요.', until: '체결(체결 화면의 확인은 따라 하기 없이 그대로)' },
+  { id: 'wait', stage: 5, when: '체결 화면을 닫고 돌아온 종목 화면', target: '내 보유 카드', text: '샀어요. 이제 기다리면 돼요. 값은 진짜 시간으로 움직여요.', until: '아무 데나 누름, 또는 8초', tap: true },
+  { id: 'clock', stage: 5, when: 'wait 바로 다음', target: '왼쪽 위 시계', text: '저녁 8시가 되면 오늘 하루를 결산해 줘요.', until: '아무 데나 누름, 또는 8초. 그 뒤 결산까지 말풍선 없음', tap: true },
+  { id: 'settle', stage: 6, when: '첫 매수 뒤 처음 뜬 20:00 결산', target: '오늘의 한 줄 칸', text: '오늘의 한 줄은 게임이 써 줘요. 다 보면 닫아요.', until: '결산을 닫음' },
+  { id: 'sleep', stage: 7, when: '결산을 닫은 뒤 잠자기 단추가 보일 때(알림 받을까요 창이 뜨면 그 뒤)', target: '잠자기 단추', text: '자고 싶을 때 누르면 내일 아침 7시예요.', until: '잠자기를 누름, 또는 02:00에 저절로 잠듦. 여기서 따라 하기 끝' },
+];

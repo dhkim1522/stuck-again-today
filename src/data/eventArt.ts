@@ -386,6 +386,49 @@ const MEMORY_SUPPLY: EventArt = {
   alt: '어두운 시험실의 큰 모니터. 열화상 화면 속 메모리 모듈이 노랑과 빨강으로 달아올랐고 가운데 칩 둘은 흰 열점, "MAX 87.4 °C", "허용 85.0 °C", "시험 #7 · 48:12:33". 왼쪽 앞에 양복 뒷모습 둘(한 사람은 손수건으로 목을 닦는다)과 ICN 꼬리표를 단 캐리어, 오른쪽에서 흰 가운의 시험관이 펜으로 열점을 가리킨다.',
 };
 
+// ── 묶음 그림을 나눠 쓰던 사건 가운데 자주 뜨는 일곱을 전용으로 + 컴백의 립싱크 단계 (2026-11-16). 모두 회사·사람 이름 없음 ──
+// 해외 라면·김밥 품절: 외국 마트의 텅 빈 KOREAN FOOD 진열대
+const KFOOD: EventArt = {
+  scene: 'emptyAisle',
+  alt: '외국 마트의 진열대. 천장에 매달린 파란 간판 "KOREAN FOOD", 선반 넷은 가격표($5.99, $3.49)와 물건이 있던 자리의 흔적만 남고 텅 비었다. 둘째 선반에 골판지 쪽지 "SOLD OUT! sorry :( next delivery FRI"와 옆으로 누운 마지막 라면 한 봉지, 노란 딱지 "LIMIT 2". 오른쪽 앞에서 붉은 곱슬머리 손님이 장바구니(우유 한 팩)를 들고 뒤통수를 긁는다.',
+};
+// 구름바 대란: 편의점 선반 앞에서 든 폰의 중고 장터 글 (발표·열풍 식음)
+const SNACK: EventArt = {
+  scene: 'resaleBar',
+  alt: '편의점 과자 선반 앞에서 오른손에 든 폰. 중고 장터 앱에 하늘색 봉지의 "구름바 1개 (미개봉)"이 4,500원(옆에 작게 정가 1,500)에 올라왔고 "편의점 세 군데 돌아서 겨우 한 개 구했어요. 네고 X", 관심 수가 계속 오른다. 왼쪽 뒤 선반의 구름바 자리는 비었고 손글씨 쪽지 "구름바 품절 ㅠㅠ 입고 미정", 그 아래 가격표 1,500.',
+};
+// 신인 걸그룹: 재생 중인 연습실 영상과 조회수 천만 (소문·대박·실망)
+const IDOL_DEBUT: EventArt = {
+  scene: 'practiceVideo',
+  alt: '화면 가득 재생 중인 연습실 영상. 회색 벽에 발레 바와 화이트보드 "데뷔 D-30", 나무 바닥에서 검정 크롭 티와 회색 트레이닝 바지를 똑같이 입은 다섯이 한 팔을 높이 들어 같은 동작을 한다(가운데가 가장 크고 밝다). 아래 재생 칸에 제목 "[연습실] 데뷔 전 안무 연습 영상", 조회수 10,000,000회가 계속 오르고, 채널 이름 자리는 흐린 띠, 댓글 "who are they??" "center girl is CRAZY".',
+};
+// 게임 규제: 가로로 쥔 폰의 뽑기 화면과 확률 공개 창 (발표·한발 물러섬)
+const GAME_REG: EventArt = {
+  scene: 'gachaOdds',
+  alt: '밤 이불 위에서 두 손으로 가로로 쥔 폰. 보라색 뽑기 화면의 반짝이는 보물 상자 위로 흰 창 "확률 공개 (법정 의무)": 전설 0.003%, 영웅 0.8%, 희귀 9.2%, 일반 89.997%, 비스듬한 빨간 도장 "정부 고시", 아래 작은 글 "10연차 모두 일반일 확률 34.8%". 오른쪽 아래 노란 단추 "10연차 뽑기 33,000원" 끝에 오른쪽 엄지가 멈춰 있고, 위에 작은 띠 "플랫폼 수수료 30% → 15% (규제)".',
+};
+// 반도체 창고 가득: 보고서에 붙은 창고 사진 (소문·확인·해명)
+const CHIP_GLUT: EventArt = {
+  scene: 'chipWarehouse',
+  alt: '보고서에 붙은 창고 사진. "DRAM" "MODULE"이라 적힌 누런 상자가 파란 팔레트 위에 천장의 형광등까지 쌓였고, 맨 위 상자 하나는 기울어 등에 닿을 듯하다. 바닥에 안전모 쓴 작은 작업자가 점검판을 들고 입을 벌린 채 올려다본다. 사진 위에 빨간 펜 동그라미와 "천장까지!!", 오른쪽 아래 주황 날짜 도장 \'25 03 14. 사진 아래 글 "[사진 1] 모 반도체 회사 물류 창고 내부 — 출처: 익명 제보 (촬영일 미확인)".',
+};
+// 관제 마비: 새벽 3시 공항 대합실에서 가방을 베고 자는 주인공
+const AIR_INCIDENT: EventArt = {
+  scene: 'terminalNight',
+  alt: '새벽 3시 10분의 공항 대합실. 왼쪽 위 안내판은 다섯 줄 모두 빨간 "결항", 기둥의 종이 "관제 시스템 장애 / 복구 시각: 미정", 창밖에는 불 꺼진 비행기. 앞의 긴 의자에 주황 겉옷에 빨간 헤드폰을 낀 주인공이 ICN 꼬리표를 단 빨간 여행 가방을 베고 남색 기내 담요를 덮은 채 입을 벌리고 잔다(침 한 줄). 뒤 의자에도 고개를 젖힌 아저씨, 서로 기대 자는 둘, 가방 위에 엎드린 아이와 엄마. 바닥의 폰에 "결항 안내 (3)".',
+};
+// 말 잘하는 AI: 창마다 말풍선이 올라가는 밤의 도시와 달아오른 구름 (공개·거품 경고)
+const AI_MODEL: EventArt = {
+  scene: 'cityChat',
+  alt: '밤의 도시. 아파트 창마다 작은 말풍선("숙제 해줘", "저녁 뭐 먹지", "Hello?", "주식 언제 팔아", "こんにちは", "보고서 요약해")이 떠올라 하늘의 커다란 구름 모양 AI에게 간다. 구름은 두 눈과 웃는 입에 땀 한 방울, 아래쪽은 벌겋게 달아올라 김이 나고 꼬리표 "답변 중… 대기 1,284,113건". 오른쪽 아래 가까운 창에서 주황 겉옷에 빨간 헤드폰의 주인공이 폰을 들고 "내일 뭐 오를까?" 풍선을 올려 보낸다.',
+};
+// 컴백 무대 립싱크: 바닥에 떨어진 마이크 (comeback의 lip 단계)
+const DROPPED_MIC = {
+  scene: 'droppedMic',
+  alt: '무대 바닥. 조명 한 줄기가 비스듬히 떨어진 무선 마이크(전원 불은 켜진 채, 그물망 머리에 충격 선)에 꽂혔고, 왼쪽 위에서 반짝이 소매의 손이 굳은 채 내려온다. 그런데 오른쪽 스피커에서는 음표가 계속 흘러나오고 아래 자막 띠에는 가사 "♪ 너와 나의 밤은 끝나지 않아 ♪"가 흐른다. 무대 아래 객석의 폰 일곱 대가 빨간 녹화 점을 켠 채 이쪽을 찍고, 말풍선 "?" 둘.',
+};
+COMEBACK.stages = { lip: DROPPED_MIC };
+
 export const EVENT_ART: Record<string, EventArt> = {
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
@@ -422,9 +465,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'rate-cut': BANK, 'rate-hike': BANK, 'fx-surge': BANK,
   // 실적·배당: 회사가 내놓은 숫자 (방향이 하나인 사건은 도장이 번갈아 찍히는 대표 책상)
   'dividend-up': EARN, 'stock-split': EARN,
-  // 반도체: 깨끗한 방 (AI 메모리 공급은 전용 그림, 2026-11-16: 열화상 시험실)
-  'chip-glut': CHIP, 'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
-  'memory-supply': MEMORY_SUPPLY,
+  // 반도체: 깨끗한 방 (AI 메모리 공급은 열화상 시험실, 반도체 창고 가득은 보고서의 창고 사진 — 전용 그림, 2026-11-16)
+  'ai-chip-launch': CHIP, 'chip-localize': CHIP, 'quantum-demo': CHIP,
+  'memory-supply': MEMORY_SUPPLY, 'chip-glut': CHIP_GLUT,
   // 방산 수출: 부두의 전차
   'defense-export': TANK, 'tank-export': TANK, 'warship-order': TANK, 'ammo-order': TANK,
   // 전용 그림 (2026-11-16, 공장 대표 그림을 쓰던 다섯): 물류 로봇(새벽 물류센터 영상), 태양전지(등불 아래 전지 판과 33.1%), 페트병 원료(병에서 쏟아지는 알갱이),
@@ -432,9 +475,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   'robot-order': ROBOT, 'solar-record': SOLAR, 'plastic-recycle': RECYCLE, 'cloud-deal': CLOUD, 'solid-state-demo': SOLID,
   // 전용 그림 (2026-11-16): 밀가루값(마트 가격표), 리튬 반 토막(포대 창고), 원유 할인(사막의 드럼통), 배터리 공급(부지의 깃발)
   'cost-spike': COST, 'lithium-crash': LITHIUM_CRASH, 'crude-deal': CRUDE, 'battery-supply': BATTERY_SUPPLY,
-  // 줄 선 가게: 품절·유행 (반값 도시락은 전용 그림, 2026-11-16: 진열대의 마지막 하나)
-  'kfood-boom': QUEUE, 'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'snack-craze': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
-  'retail-hit': RETAIL_HIT,
+  // 줄 선 가게: 품절·유행 (전용 그림, 2026-11-16: 반값 도시락은 진열대의 마지막 하나, 해외 라면·김밥은 외국 마트의 빈 진열대, 구름바는 중고 장터 글)
+  'ramen-viral': QUEUE, 'chicken-overseas': QUEUE, 'makgeolli-boom': QUEUE, 'kbeauty-star': QUEUE,
+  'retail-hit': RETAIL_HIT, 'kfood-boom': KFOOD, 'snack-craze': SNACK,
   // 전용 그림 (2026-11-16): 재계약 불투명(빈 연습실). 사과 기자회견(PRESS)은 이제 횡령의 해명 단계에만 쓴다
   'contract-renewal': CONTRACT,
   // 전용 그림 (2026-11-16): 수수료 인상(가게 유리문의 쪽지)
@@ -445,16 +488,18 @@ export const EVENT_ART: Record<string, EventArt> = {
   contamination: CONTAMINATION, 'mis-selling': MIS_SELLING,
   // 전용 그림 (2026-11-16): 투표 조작(TV 순위판과 7의 배수), 키 크는 음료(홈쇼핑 화면의 제재 도장)
   'audition-rigging': AUDITION, 'health-food-fine': HEIGHT_AD,
-  // 정부 발표: 규제·대책·방역
-  'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'game-regulation': GOV, 'windfall-tax': GOV,
+  // 정부 발표: 규제·대책·방역 (게임 규제는 전용 그림, 2026-11-16: 뽑기 화면의 확률 공개 창)
+  'new-flu': GOV, tariff: GOV, 'value-up': GOV, 'ev-subsidy': GOV, 'windfall-tax': GOV,
   'peace-hotline': GOV, 'hydrogen-plan': GOV, 'charger-mandate': GOV,
-  // 공항: 떠나거나 못 떠나는 사건 (몰디브 직항·단체 관광은 전용 그림, 2026-11-16: 휴가 달력·항구의 버스 행렬)
-  'tourist-boom': AIR, 'air-incident': AIR, 'airline-merger': AIR,
-  'new-route': NEW_ROUTE, 'group-tour': GROUP_TOUR,
-  // 무대: 스타가 주인공인 사건 (간판 그룹 컴백은 전용 그림, 2026-11-16: 앨범 열 장)
-  'ott-hit': STAGE, 'ott-original': STAGE, 'virtual-concert': STAGE, 'idol-debut': STAGE, 'world-tour': STAGE,
+  'game-regulation': GAME_REG,
+  // 공항: 떠나거나 못 떠나는 사건 (전용 그림, 2026-11-16: 몰디브 직항은 휴가 달력, 단체 관광은 항구의 버스 행렬, 관제 마비는 새벽 대합실에서 자는 주인공)
+  'tourist-boom': AIR, 'airline-merger': AIR,
+  'new-route': NEW_ROUTE, 'group-tour': GROUP_TOUR, 'air-incident': AIR_INCIDENT,
+  // 무대: 스타가 주인공인 사건 (전용 그림, 2026-11-16: 간판 그룹 컴백은 앨범 열 장(립싱크 단계는 떨어진 마이크), 신인 걸그룹은 연습실 영상)
+  'ott-hit': STAGE, 'ott-original': STAGE, 'virtual-concert': STAGE, 'world-tour': STAGE,
   'movie-hit': STAGE, 'webtoon-drama': STAGE, 'ad-award': STAGE,
-  comeback: COMEBACK,
-  // 손안의 화면: 모두가 그 앱을 쓰는 사건
-  'ai-model': APP, 'ai-assistant': APP, 'game-launch': APP, 'sns-challenge': APP, 'netbank-users': APP,
+  comeback: COMEBACK, 'idol-debut': IDOL_DEBUT,
+  // 손안의 화면: 모두가 그 앱을 쓰는 사건 (말 잘하는 AI는 전용 그림, 2026-11-16: 말풍선이 올라가는 밤의 도시)
+  'ai-assistant': APP, 'game-launch': APP, 'sns-challenge': APP, 'netbank-users': APP,
+  'ai-model': AI_MODEL,
 };

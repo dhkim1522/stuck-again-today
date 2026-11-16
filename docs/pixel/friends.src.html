@@ -1,0 +1,854 @@
+<title>오늘도 물렸다 친구 시안</title>
+<style>
+/*__FONTS__*/
+/* 친구 화면 (사용자 결정 2026-11-16, 기획서 7장 "친구 화면"). 폰 세로 화면 390×844 하나.
+   - 증권 앱과 별개. 오른쪽 위 아이콘 셋 [수첩][친구][설정] (52×52, 사이 4px). 친구 아이콘은 두 사람(앞은 주황 후드의 나, 뒤는 연보라 옷의 친구).
+     안 읽은 메시지가 있으면 친구 단추 오른쪽 위에 빨간 점(수첩의 새 일기 점과 같은 모양).
+   - 창은 수첩·설정과 같은 자리(x 12, y 100, 366×616). 설정이 "게임 밖의 기계"(어두운 판·쇠테·나사)라면 친구는 "메신저 창":
+     어두운 판에 연보라 테, 머리줄이 통째로 연보라(--friend)이고 글자는 어둡게. 줄은 설정처럼 곧은 2px --line.
+   - 탭 셋: 친구(목록) / 추가(내 코드·초대장과 복권·코드 넣기, 예전 친구 추가 창) / 나(친구에게 보이는 모습, 공개 켬·끔, 차단한 사람).
+   - 목록 한 줄(68px): 아바타(접속 중이면 초록 점) · 닉네임과 접속(접속 중 / 3시간 전) · 오른쪽 보유 금액과 누적 수익률. 순서는 접속 중 → 최근 접속(순위 없음).
+     비공개 친구는 이름만(접속 시각·금액도 숨김). 안 읽은 메시지는 이름 옆 빨간 점.
+   - 친구를 누르면 창 안에서 상세가 오른쪽에서 밀려 들어온다: 접속, 보유 금액·누적 수익률, [보유 N][메시지] 고르기,
+     보유 종목(종목 그림 · 이름 · 평균 매수가 · 수익률), 1:1 메시지(40자까지). 머리줄 오른쪽 ⋯에서 친구 끊기·차단(확인 창).
+   - 가입 전에 누르면: 같은 창에 소개 한 장(예시 그림, 항목 이름 셋, 간단 가입 단추). 규칙을 설명하는 "~해요" 줄은 두지 않는다(CONTENT_RULES 3장).
+   - 움직임(UI_RULES: steps() 없이 부드럽게): 창은 0.28초에 오른쪽에서 살짝 밀려 들어오며 나타나고(수첩은 내려앉고, 설정은 펼쳐짐), 닫으면 들어온 길로 나간다.
+     상세는 0.24초에 오른쪽에서 밀려 들어오고 뒤로 가면 오른쪽으로 빠진다. 새 말풍선은 아래에서 살짝 올라온다.
+   아래 막대는 시안을 보는 막대(게임 화면이 아님). */
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0b1a; --sheet: #151228; --card: #1e1a38; --line: #2a2550;
+  --ink: #ece5d6; --sub: #9d97d6; --dim: #6258a0; --up: #ff6b6b; --down: #62a2ff;
+  --sun: #fcd58e; --sun-deep: #d39858; --hud: rgba(13, 11, 26, 0.8); --grip: #393268;
+  --friend: #cdbcf0; --friend-deep: #9d8fd0; --on: #a8dcae;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --sheet-move: 280ms var(--ease-out);
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+  display: flex; flex-direction: column;
+  font-family: G11, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: none; font-smooth: never; font-variant-numeric: tabular-nums;
+}
+#wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--bg); }
+#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.t9 { font-family: G9, sans-serif; font-size: 18px; line-height: 22px; }
+.t11 { font-family: G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t11b { font-family: G11B, G11, sans-serif; font-size: 22px; line-height: 28px; }
+.t14 { font-family: G14, sans-serif; font-size: 28px; line-height: 34px; }
+.sub { color: var(--sub); }
+.dim { color: var(--dim); }
+.up { color: var(--up); }
+.down { color: var(--down); }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+canvas.i12 { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+
+.px6 { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
+.px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
+.px-top { clip-path: polygon(0 16px, 2px 16px, 2px 10px, 4px 10px, 4px 6px, 6px 6px, 6px 4px, 10px 4px, 10px 2px, 16px 2px, 16px 0, calc(100% - 16px) 0, calc(100% - 16px) 2px, calc(100% - 10px) 2px, calc(100% - 10px) 4px, calc(100% - 6px) 4px, calc(100% - 6px) 6px, calc(100% - 4px) 6px, calc(100% - 4px) 10px, calc(100% - 2px) 10px, calc(100% - 2px) 16px, 100% 16px, 100% 100%, 0 100%); }
+
+/* ── 장면 위 표시: 왼쪽 시계, 오른쪽 아이콘 셋 [수첩][친구][설정]. 아이콘은 늘 보이고 열린 쪽은 눌린 모양 ── */
+.hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; pointer-events: none; }
+.hud button { pointer-events: auto; }
+.clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+/* 아이콘이 셋이 되면서 시계 둘째 줄(날짜 · 장소)이 가장 길 때(12월 31일 목 · 퇴근길) 아이콘과 겹친다. 장소를 시각 옆으로 올려 두 줄 모두 짧게 */
+.clock .crow { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.clock > .t9 { white-space: nowrap; }
+.row3 { display: flex; gap: 4px; }
+.hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); display: flex; align-items: center; justify-content: center; }
+.hbtn:active { background: var(--line); }
+.hbtn canvas { width: 32px; height: 32px; image-rendering: pixelated; transition: transform 70ms var(--ease-out); }
+.hbtn[aria-pressed="true"] { background: var(--line); box-shadow: inset 0 4px 0 var(--bg); }
+.hbtn[aria-pressed="true"] canvas { transform: translateY(2px); }
+.hbtn .new { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; background: var(--up); box-shadow: 0 0 0 2px var(--bg); }
+
+/* 폰 시트 (닫힌 모습만) */
+#sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); }
+.grip { height: 28px; flex: none; display: flex; justify-content: center; padding-top: 10px; }
+.grip i { width: 40px; height: 4px; background: var(--grip); }
+.head { padding: 0 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+.col { display: flex; flex-direction: column; gap: 2px; }
+.total { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
+.total small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+
+/* ── 친구 창: 테(그림, 183×308칸을 2배) 위에 머리줄·탭·내용 ── */
+.shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
+#fw { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; overflow: hidden; }
+#frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
+/* 머리줄 (연보라 바탕, 어두운 글자) */
+.wtitle { position: absolute; left: 22px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: #151228; }
+.wtitle canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.wbtn { position: absolute; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #2a2550; }
+.wbtn:active { background: var(--friend-deep); }
+.wclose { right: 22px; }
+.wmenu { right: 70px; }
+.wback { left: 14px; }
+.dname { position: absolute; left: 62px; top: 10px; height: 40px; right: 120px; display: flex; align-items: center; gap: 10px; color: #151228; }
+.dname .t11b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 탭 셋 (설정의 탭과 같은 틀, 고른 탭은 연보라) */
+.ftabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, 106px); gap: 6px; }
+.ftab { height: 44px; background: var(--card); color: var(--sub); display: flex; align-items: center; justify-content: center; gap: 6px; padding-bottom: 2px; }
+.ftab[aria-selected="true"] { background: var(--friend); color: #151228; }
+.ftab canvas { width: 24px; height: 16px; image-rendering: pixelated; }
+#fc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+#fc::-webkit-scrollbar, .scroll::-webkit-scrollbar { display: none; }
+.pane { display: flex; flex-direction: column; }
+
+/* 아바타: 고른 색 바탕에 이름 첫 글자. 나는 잉크 바탕에 "나". 접속 중이면 오른쪽 아래 초록 점 */
+.ava { position: relative; width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; color: #151228; padding-bottom: 2px; box-sizing: border-box; }
+.ava.me { background: var(--ink); }
+.ava.sm { width: 28px; height: 28px; }
+.avaw { position: relative; flex: none; }
+.avaw .on { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; background: var(--on); box-shadow: 0 0 0 2px var(--sheet); }
+.frow.mine .avaw .on { box-shadow: 0 0 0 2px var(--card); }
+
+/* 목록 */
+.lhead { display: flex; justify-content: space-between; align-items: flex-end; padding: 16px 0 6px; color: var(--dim); }
+.frow { width: 100%; height: 68px; flex: none; display: flex; align-items: center; gap: 12px; box-shadow: inset 0 -2px 0 var(--line); padding: 0 2px; box-sizing: border-box; }
+.frow:active { background: var(--card); }
+.frow.mine { background: var(--card); box-shadow: none; padding: 0 12px; }
+.frow .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.frow .nm .n { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.frow .nm .n > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.frow .nm .s { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.frow .nm .s canvas { width: 16px; height: 16px; image-rendering: pixelated; }
+.frow .pr { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.frow .pr small { font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; color: var(--sub); }
+.dot { width: 8px; height: 8px; background: var(--up); flex: none; }
+.nw { padding: 1px 6px 3px; background: var(--sun); color: #151228; }
+.onl { color: var(--on); }
+
+/* 빈 칸 */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0 8px; }
+.empty canvas.pic { width: 96px; height: 64px; image-rendering: pixelated; }
+.empty .btn { align-self: stretch; }
+
+/* 단추 */
+.btn { height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; white-space: nowrap; }
+.btn.main { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
+.btn:active { box-shadow: none; padding-bottom: 0; }
+.btn:disabled { background: var(--line); color: var(--dim); box-shadow: none; cursor: default; padding-bottom: 0; }
+.btn canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.lnk { align-self: center; height: 40px; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-align: center; }
+.tk { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 3px; background: var(--sheet); color: var(--sun); margin-left: 2px; white-space: nowrap; }
+.tk canvas { width: 24px; height: 16px; image-rendering: pixelated; }
+.tk.off { color: var(--dim); }
+
+/* 추가 탭 (예전 친구 추가 창을 옮김) */
+.addp { gap: 12px; padding-top: 16px; }
+.codebox { background: var(--card); padding: 10px 14px 12px; display: flex; align-items: center; gap: 10px; }
+.codebox .col { flex: 1; }
+.code { letter-spacing: 4px; text-shadow: 2px 0 currentColor; }
+.copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; text-align: center; }
+.inrow { display: flex; gap: 8px; }
+.field { height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; min-width: 0; }
+.field::placeholder { color: var(--dim); }
+.field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
+.inrow .field { flex: 1; letter-spacing: 4px; }
+.inrow .btn { width: 88px; }
+.warn { color: var(--sun); margin-top: -4px; }
+.found { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+
+/* 나 탭 */
+.mep { padding-top: 16px; }
+.lab { color: var(--sub); margin: 0 0 8px; }
+.srow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 70px; box-sizing: border-box; padding: 12px 0 14px; box-shadow: inset 0 -2px 0 var(--line); }
+.seg { flex: none; display: flex; gap: 4px; padding: 4px; background: var(--bg); }
+.seg button { width: 52px; height: 36px; color: var(--dim); text-align: center; padding-bottom: 2px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.blk { display: flex; align-items: center; gap: 12px; min-height: 60px; box-shadow: inset 0 -2px 0 var(--line); }
+.blk .t11 { flex: 1; }
+.sbtn { height: 40px; padding: 0 14px 2px; background: var(--card); box-shadow: inset 0 -4px 0 var(--line); padding-bottom: 6px; text-align: center; flex: none; }
+.sbtn:active { box-shadow: none; padding-bottom: 2px; }
+
+/* ── 상세 (창 안에서 오른쪽에서 밀려 들어온다) ── */
+#fd { position: absolute; left: 18px; top: 64px; width: 330px; height: 538px; display: flex; flex-direction: column; background: var(--sheet); }
+.dstat { display: flex; align-items: center; gap: 8px; height: 26px; color: var(--sub); }
+.dstat i { width: 10px; height: 10px; background: var(--on); }
+.sum { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.kv > :last-child { white-space: nowrap; }
+.big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.priv { background: var(--card); padding: 14px; display: flex; align-items: center; gap: 12px; margin-top: 6px; color: var(--sub); }
+.priv canvas { width: 24px; height: 24px; image-rendering: pixelated; }
+.chips { display: flex; gap: 8px; margin: 12px 0 8px; flex: none; }
+.chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); display: flex; align-items: center; gap: 8px; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.dpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.hhead { display: flex; justify-content: space-between; padding: 4px 2px 4px; color: var(--dim); flex: none; }
+.hrow { height: 64px; flex: none; display: flex; align-items: center; gap: 12px; box-shadow: inset 0 -2px 0 var(--line); padding: 0 2px; }
+.hrow canvas { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+.hrow .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hrow .nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hempty { padding: 28px 0; text-align: center; color: var(--dim); }
+
+/* 메시지: 친구 말은 왼쪽 --card, 내 말은 오른쪽 연보라. 날짜 줄은 가운데 */
+.thread { flex: 1; min-height: 0; }
+.thread .tin { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 4px 0 10px; }
+.day { align-self: center; color: var(--dim); padding: 4px 0; }
+.msg { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
+.msg.me { flex-direction: row-reverse; align-self: flex-end; }
+.bub { max-width: 236px; padding: 7px 12px 9px; background: var(--card); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.msg.me .bub { background: var(--friend); color: #151228; }
+.msg .tm { color: var(--dim); white-space: nowrap; }
+.msg.in { animation: bubin 240ms var(--ease-out) both; }
+.mempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--dim); }
+.mempty canvas { width: 64px; height: 48px; image-rendering: pixelated; }
+.send { display: flex; gap: 8px; flex: none; padding-top: 8px; box-shadow: inset 0 2px 0 var(--line); }
+.send .fbox { flex: 1; min-width: 0; position: relative; }
+.send .field { width: 100%; padding-right: 64px; }
+.send .cnt { position: absolute; right: 12px; top: 15px; color: var(--dim); pointer-events: none; }
+.send .cnt.full { color: var(--sun); }
+.send .btn { width: 88px; }
+
+/* ⋯ 차림표 */
+/* 바깥 2px 어두운 테 + 안쪽 --line 판 (뒤의 카드와 섞이지 않게) */
+#menu { position: absolute; right: 22px; top: 54px; width: 190px; background: var(--bg); z-index: 2; padding: 2px; }
+#menu .mi { background: var(--line); display: flex; flex-direction: column; }
+#menu button { height: 52px; padding: 0 16px 2px; }
+#menu button:active { background: var(--dim); }
+#menu button + button { box-shadow: inset 0 2px 0 var(--card); }
+
+/* 소개 (가입 전) */
+.intro { position: absolute; left: 18px; top: 66px; width: 330px; height: 534px; display: flex; flex-direction: column; gap: 10px; }
+.ex { position: relative; background: var(--card); padding: 8px 12px 12px; display: flex; flex-direction: column; }
+.ex .extag { align-self: flex-start; background: var(--line); color: var(--sub); padding: 1px 8px 3px; margin-bottom: 2px; }
+.ex .bub { background: var(--line); }
+.ex .msg.me .bub { background: var(--friend); }
+.ex .frow { height: 60px; box-shadow: inset 0 -2px 0 var(--line); pointer-events: none; }
+.ex .frow:last-of-type { box-shadow: none; }
+.ex .msg { margin-top: 4px; pointer-events: none; }
+.motto { text-align: center; margin: 6px 0 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.feats { list-style: none; margin: 0; padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
+.feats li { display: flex; align-items: center; gap: 12px; height: 34px; }
+.feats li canvas { width: 24px; height: 24px; image-rendering: pixelated; flex: none; color: var(--friend); }
+.intro .btn.main { margin-top: auto; }
+
+/* 덮개와 확인 창 (꿈이었다 확인과 같은 틀), 간단 가입 (lottery.src.html과 같은 창) */
+.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 6; }
+.modal { position: absolute; left: 16px; right: 16px; background: var(--sheet); display: flex; flex-direction: column; z-index: 7; color: var(--ink); }
+.title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; word-break: keep-all; }
+.confirm { top: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
+.confirm .txt { line-height: 28px; word-break: keep-all; }
+.confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
+.confirm .btns .btn { flex: 1; }
+.acct { top: 112px; padding: 20px; gap: 12px; }
+.mhead { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -6px -8px -4px 0; }
+.xbtn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); flex: none; }
+.alab { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 -4px; }
+.acct .field { width: 100%; }
+
+/* 시안 전용: 아이콘을 크게 보는 판 */
+#zoom { position: absolute; left: 16px; right: 16px; top: 120px; background: var(--sheet); z-index: 8; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+#zoom .zr { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+#zoom canvas.z4 { width: 64px; height: 64px; image-rendering: pixelated; }
+#zoom canvas.z8 { width: 128px; height: 128px; image-rendering: pixelated; }
+#zoom .bgs { display: flex; gap: 8px; }
+#zoom .bgs > span { width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; }
+
+/* ── 움직임 (UI_RULES: steps() 금지, --ease-out) ── */
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes unfade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes slidein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes slideout { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
+@keyframes push { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(40px); } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes bubin { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes menuin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.shade.in { animation: fade var(--sheet-move) both; }
+.shade.out { animation: unfade var(--sheet-move) both; pointer-events: none; }
+#fw.in { animation: slidein var(--sheet-move) both; }
+#fw.out { animation: slideout var(--sheet-move) both; pointer-events: none; }
+#fd.in { animation: push 240ms var(--ease-out) both; }
+#fd.out { animation: pop 200ms var(--ease-out) both; pointer-events: none; }
+#menu.in { animation: menuin 180ms var(--ease-out) both; }
+#stage.min .modal { animation: rise 400ms var(--ease-out) both; }
+#stage.min .scrim { animation: fade 400ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { #stage *, #stage .in, #stage .out { animation: none !important; transition: none !important; } }
+
+#cmp { flex: none; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#cmp button { height: 44px; padding: 0 12px; background: var(--card); color: var(--sub); white-space: nowrap; }
+#cmp button[aria-pressed="true"] { background: var(--ink); color: #151228; }
+</style>
+
+<div id="wrap">
+  <div id="stage">
+    <canvas id="scene" width="195" height="422" role="img" aria-label="밤의 자취방. 주인공이 책상에 앉아 차트를 보고, 스탠드 불빛 아래 고양이가 잔다."></canvas>
+
+    <div class="hud">
+      <div class="clock px6"><span class="crow"><span class="t14">20:35</span><span class="t9 sub" id="clkPlace">집</span></span><span class="t9 sub" id="clkDate">12월 11일 금</span></div>
+      <div class="row3">
+        <button type="button" class="hbtn px6" id="nbBtn" aria-label="수첩" aria-pressed="false"><canvas width="16" height="16" id="nbIcon"></canvas></button>
+        <button type="button" class="hbtn px6" id="frBtn" aria-label="친구" aria-pressed="false"><canvas width="16" height="16" id="frIcon"></canvas><i class="new" id="frNew"></i></button>
+        <button type="button" class="hbtn px6" id="setBtn" aria-label="설정" aria-pressed="false"><canvas width="16" height="16" id="setIcon"></canvas></button>
+      </div>
+    </div>
+
+    <div id="sheet" class="px-top">
+      <div class="grip"><i></i></div>
+      <div class="head"><span class="col"><span class="t9 sub">총 자산</span><span class="t14 total">8,010,400<small>원</small></span></span><span class="col" style="align-items:flex-end"><span class="t9 sub">오늘</span><span class="t14 up">+2.8%</span></span></div>
+    </div>
+
+    <!-- 친구 창 -->
+    <div class="shade" id="shade" hidden></div>
+    <div id="fw" role="dialog" aria-modal="true" aria-label="친구" hidden>
+      <canvas id="frame" width="183" height="308" aria-hidden="true"></canvas>
+      <!-- 머리줄: 목록·추가·나·소개 -->
+      <div class="wtitle" id="wTitle"><canvas width="16" height="16" id="frIcon2" aria-hidden="true"></canvas><span class="t11b">친구</span></div>
+      <!-- 머리줄: 상세 -->
+      <button type="button" class="wbtn wback" id="back" aria-label="목록으로" hidden><canvas class="i12" width="12" height="12" data-i="back"></canvas></button>
+      <div class="dname" id="dName" hidden></div>
+      <button type="button" class="wbtn wmenu" id="menuBtn" aria-label="더 보기" aria-haspopup="menu" hidden><canvas class="i12" width="12" height="12" data-i="more"></canvas></button>
+      <button type="button" class="wbtn wclose" id="close" aria-label="친구 닫기"><canvas class="i12" width="12" height="12" data-i="x"></canvas></button>
+
+      <div class="ftabs" role="tablist" aria-label="친구 탭" id="tabs">
+        <button type="button" class="ftab px6 t9" role="tab" data-t="list">친구</button>
+        <button type="button" class="ftab px6 t9" role="tab" data-t="add"><span>추가</span><canvas width="12" height="8" id="tabTk" aria-hidden="true"></canvas></button>
+        <button type="button" class="ftab px6 t9" role="tab" data-t="me">나</button>
+      </div>
+      <div id="fc">
+        <section class="pane" id="pList" role="tabpanel" aria-label="친구 목록"></section>
+        <section class="pane addp" id="pAdd" role="tabpanel" aria-label="친구 추가" hidden>
+          <div class="codebox px6"><span class="col"><span class="t9 sub">내 코드</span><span class="t14 code">7Q2K9M</span></span><button type="button" class="copy px6 t9" data-copy>복사</button></div>
+          <button type="button" class="btn main px6 t11b" id="invite"><span>초대장 보내기</span><span class="tk px6 t9" id="tk"><canvas width="12" height="8" id="tkIc"></canvas><span id="tkTx"></span></span></button>
+          <span class="t9 sub" style="margin-top:8px">친구 코드</span>
+          <div class="inrow"><input class="field px6 t11" id="codeIn" maxlength="6" placeholder="------" aria-label="친구 코드" autocomplete="off" spellcheck="false"><button type="button" class="btn px6 t11" id="addBtn" disabled>추가</button></div>
+          <span class="t9 warn" id="codeWrong" hidden>없는 코드 · 다시 확인해 주세요</span>
+          <div class="found px6" id="found" hidden><span class="ava sm px6 t9" style="background:#f0c4a0">용</span><span class="t11">용관</span></div>
+        </section>
+        <section class="pane mep" id="pMe" role="tabpanel" aria-label="나" hidden>
+          <span class="t9 lab">친구에게 보이는 모습</span>
+          <div id="mePreview"></div>
+          <div class="srow"><span class="t11">친구에게<br>내 기록 보이기</span>
+            <span class="seg px6" role="group" aria-label="친구에게 내 기록 보이기"><button type="button" class="px6 t9" data-pub="0">끔</button><button type="button" class="px6 t9" data-pub="1">켬</button></span></div>
+          <span class="t9 lab" style="margin-top:20px">차단한 사람</span>
+          <div id="blocked"></div>
+        </section>
+      </div>
+
+      <!-- 상세 -->
+      <div id="fd" hidden>
+        <div class="dstat t9" id="dStat"></div>
+        <div id="dTop"></div>
+        <div class="chips" role="group" aria-label="보기" id="dChips">
+          <button type="button" class="px6 t9" data-d="hold" id="chHold"></button>
+          <button type="button" class="px6 t9" data-d="chat" id="chChat"></button>
+        </div>
+        <div class="dpanel" id="dHold"></div>
+        <div class="dpanel" id="dChat" hidden>
+          <div class="thread scroll" id="thread" aria-live="polite"></div>
+          <div class="send">
+            <span class="fbox"><input class="field px6 t11" id="msgIn" maxlength="40" placeholder="메시지" aria-label="메시지" autocomplete="off"><span class="cnt t9" id="cnt">0/40</span></span>
+            <button type="button" class="btn main px6 t11b" id="sendBtn" disabled>보내기</button>
+          </div>
+        </div>
+      </div>
+      <div id="menu" class="px6" role="menu" hidden><div class="mi px6">
+        <button type="button" class="t11" role="menuitem" id="mUnfriend">친구 끊기</button>
+        <button type="button" class="t11" role="menuitem" id="mBlock">차단</button>
+      </div></div>
+
+      <!-- 소개 (가입 전) -->
+      <div class="intro" id="intro" hidden>
+        <div class="ex px6" aria-label="친구 화면 예시" role="img">
+          <span class="extag px6 t9">예시</span>
+          <div id="exRows"></div>
+          <div class="msg"><span class="bub px6 t11">나 또 물렸어</span><span class="tm t9">12:31</span></div>
+          <div class="msg me"><span class="bub px6 t11">나도</span><span class="tm t9">12:32</span></div>
+        </div>
+        <h2 class="t14 motto">같은 세상, 다른 선택</h2>
+        <ul class="feats">
+          <li><canvas width="12" height="12" data-i="chart" data-c="#cdbcf0"></canvas><span class="t11">친구의 종목과 수익률</span></li>
+          <li><canvas width="12" height="12" data-i="bubble" data-c="#cdbcf0"></canvas><span class="t11">1:1 메시지</span></li>
+          <li><canvas width="12" height="8" data-tk style="width:24px;height:16px"></canvas><span class="t11">초대하면 즉석 복권</span></li>
+        </ul>
+        <button type="button" class="btn main px6 t11b" id="joinBtn">간단 가입</button>
+        <button type="button" class="lnk t9" id="loginLnk">이어 하기</button>
+      </div>
+    </div>
+
+    <!-- 확인 창: 친구 끊기 / 차단 -->
+    <div class="scrim" id="scrim" hidden></div>
+    <div class="modal px10 confirm" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cTtl" hidden>
+      <span class="t14 title" id="cTtl"></span>
+      <span class="t9 sub txt" id="cTxt"></span>
+      <div class="btns"><button type="button" class="btn px6 t11" id="cNo">그만두기</button><button type="button" class="btn main px6 t11b" id="cYes"></button></div>
+    </div>
+
+    <!-- 간단 가입 (lottery.src.html과 같은 창, 줄임) -->
+    <div class="modal px10 acct" id="mSign" role="dialog" aria-label="간단 가입" hidden>
+      <div class="mhead"><h1 class="t14 title">간단 가입</h1><button type="button" class="xbtn" id="signX" aria-label="닫기"><canvas class="i12" width="12" height="12" data-i="x"></canvas></button></div>
+      <span class="t9 sub alab"><span>아이디</span></span>
+      <input class="field px6 t11" maxlength="16" autocomplete="username" aria-label="아이디">
+      <span class="t9 sub alab"><span>닉네임</span><span class="dim">친구에게 보이는 이름</span></span>
+      <input class="field px6 t11" maxlength="12" placeholder="이름" aria-label="닉네임">
+      <span class="t9 sub alab"><span>비밀번호</span></span>
+      <input class="field px6 t11" type="password" placeholder="8자 이상" aria-label="비밀번호">
+      <span class="t9 sub alab"><span>비밀번호 확인</span></span>
+      <input class="field px6 t11" type="password" aria-label="비밀번호 확인">
+      <button type="button" class="btn main px6 t11b" id="signGo" style="margin-top:8px">가입</button>
+    </div>
+
+    <!-- 시안 전용: 아이콘 크게 보기 -->
+    <div id="zoom" class="px10" hidden>
+      <span class="t9 sub">시안 전용 · 게임 화면 아님</span>
+      <span class="t11">실제 크기 (32px, 단추 52px)</span>
+      <div class="bgs" id="zReal"></div>
+      <span class="t11">8배 (16×16칸)</span>
+      <div class="zr"><canvas class="z8" width="16" height="16" id="zFr"></canvas><span class="t9 sub" style="flex:1;min-width:120px">앞은 주황 후드의 나, 뒤는 연보라 옷의 친구</span></div>
+      <span class="t11">셋 나란히 (4배)</span>
+      <div class="zr"><canvas class="z4" width="16" height="16" id="zNb"></canvas><canvas class="z4" width="16" height="16" id="zFr2"></canvas><canvas class="z4" width="16" height="16" id="zGear"></canvas></div>
+    </div>
+  </div>
+</div>
+<div id="cmp" role="group" aria-label="시안에서 볼 화면">
+  <button type="button" class="t9 px6" data-v="closed">장면</button>
+  <button type="button" class="t9 px6" data-v="list">목록</button>
+  <button type="button" class="t9 px6" data-v="empty">친구 없음</button>
+  <button type="button" class="t9 px6" data-v="detail">상세</button>
+  <button type="button" class="t9 px6" data-v="chat">메시지</button>
+  <button type="button" class="t9 px6" data-v="chat-empty">메시지 없음</button>
+  <button type="button" class="t9 px6" data-v="private">비공개 친구</button>
+  <button type="button" class="t9 px6" data-v="menu">끊기·차단</button>
+  <button type="button" class="t9 px6" data-v="add">추가</button>
+  <button type="button" class="t9 px6" data-v="me">나</button>
+  <button type="button" class="t9 px6" data-v="intro">가입 전</button>
+  <button type="button" class="t9 px6" data-v="icons">아이콘</button>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__SCENE__*/
+</script>
+<script>
+/*__DATA__*/
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), $ = function (id) { return document.getElementById(id); };
+  function fit() { var s = Math.min(window.innerWidth / 390, (window.innerHeight - $('cmp').offsetHeight) / 844); stage.style.transform = 'scale(' + (s >= 1 ? Math.floor(s * 2) / 2 : s) + ')'; }
+  window.addEventListener('resize', fit); fit();
+  var slow = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var h = location.hash.slice(1), frozen = /-still$/.test(h); h = h.replace(/-still$/, '');
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function won(n) { return String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function pct(r) { var v = Math.round(r * 1000) / 10; return (v > 0 ? '+' : v < 0 ? '-' : '') + Math.abs(v).toFixed(1) + '%'; }
+  function tone(r) { var v = Math.round(r * 1000); return v > 0 ? 'up' : v < 0 ? 'down' : 'sub'; }
+  // 받침이 있으면 앞, 없으면 뒤 ("은빈과"/"건우와", "은빈을"/"건우를")
+  function josa(name, a, b) { var c = name.charCodeAt(name.length - 1) - 0xac00; return name + (c >= 0 && c < 11172 && c % 28 ? a : b); }
+
+  // 뒤 장면: 밤의 집
+  var scene = PXScenes.homeNight, S = new PX.Surface(scene.w, scene.h), sg = $('scene').getContext('2d'), simg = sg.createImageData(scene.w, scene.h), last = -1e9;
+  function paintScene(ms) { simg.data.set(S.render(scene.draw(S, ms / 1000))); sg.putImageData(simg, 0, 0); }
+  if (frozen) paintScene(3000); else (function loop(ms) { if (ms - last >= (slow ? 1000 : 83)) { last = ms; paintScene(ms); } requestAnimationFrame(loop); })(3000);
+
+  // ── 작은 그림 ──
+  function paintRows(c, rows, pal) { var g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); for (var y = 0; y < rows.length; y++) for (var x = 0; x < rows[y].length; x++) { var k = rows[y][x]; if (pal[k]) { g.fillStyle = pal[k]; g.fillRect(x, y, 1, 1); } } }
+  var ICON = {
+    chart: ['............', '............', '........ccc.', '........ccc.', '....ccc.ccc.', '....ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', 'ccc.ccc.ccc.', '............', '............'],
+    back: ['............', '......cc....', '.....cc.....', '....cc......', '...cc.......', '..cc........', '..cc........', '...cc.......', '....cc......', '.....cc.....', '......cc....', '............'],
+    x: ['............', '............', '..cc....cc..', '..ccc..ccc..', '...cccccc...', '....cccc....', '....cccc....', '...cccccc...', '..ccc..ccc..', '..cc....cc..', '............', '............'],
+    more: ['............', '............', '............', '............', '............', '.cc..cc..cc.', '.cc..cc..cc.', '............', '............', '............', '............', '............'],
+    // 말풍선 (메시지)
+    bubble: ['............', '............', '.cccccccccc.', '.cccccccccc.', '.c..c..c..c.', '.c..c..c..c.', '.cccccccccc.', '.cccccccccc.', '..cc........', '..c.........', '............', '............'],
+    // 자물쇠 (비공개)
+    lock: ['............', '....cccc....', '...c....c...', '...c....c...', '..cccccccc..', '..cccccccc..', '..cccccccc..', '..ccc..ccc..', '..cccccccc..', '..cccccccc..', '............', '............']
+  };
+  function icons() {
+    Array.prototype.forEach.call(document.querySelectorAll('canvas[data-i]'), function (c) {
+      var g = c.getContext('2d'), rows = ICON[c.getAttribute('data-i')];
+      g.clearRect(0, 0, 12, 12); g.fillStyle = c.getAttribute('data-c') || getComputedStyle(c.parentNode).color;
+      for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) if (rows[y][x] === 'c') g.fillRect(x, y, 1, 1);
+    });
+  }
+  // 복권 딱지의 작은 표 (Friends.tsx와 같다)
+  var TICKET = ['yyyyyyyyyyyy', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', '.yyy.yyyyyy.', '.yyyyyyyyyy.', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', 'yyyy.yyyyyyy'];
+  Array.prototype.forEach.call(document.querySelectorAll('canvas[data-tk]'), function (c) { paintRows(c, TICKET, { y: '#fcd58e' }); });
+
+  // 위쪽 아이콘 셋 (16×16칸을 2배로 32px)
+  var NB = ['................', '...kkkkkkkkbkkk.', '...klllllllbllk.', '.wwwwccccccbcck.', '..ssccpppppbcck.', '...kccpqqqpbcck.', '.wwwwcpppppbcck.', '..sscccccccbcck.', '...kcccccccbcck.', '.wwwwccccccbcck.', '..sscccccccbcck.', '...kcccccccbcck.', '.wwwwccccccbcck.', '..ssdddddddbddk.', '...kkkkkrkkbkkk.', '........r.......'];
+  var NB_PAL = { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' };
+  var GEAR = ['......lllg......', '..lg..lggh..lg..', '..hgllggggllgh..', '...lggggggggh...', '...lggggggggh...', '..lgggghhggggg..', 'llggggh..hgggglg', 'lggggh....lggggh', 'lggggh....lggggh', 'hhggggh..lgggghh', '..hggggllggggh..', '...lggggggggh...', '...lggggggggh...', '..lghhgggghhgl..', '..hh..lggh..hh..', '......hhhh......'];
+  var GEAR_PAL = { l: '#e2def8', g: '#a8a2dc', h: '#6258a0' };
+  // 친구: 두 사람. 앞(왼쪽 아래)은 주황 후드의 나(끈 둘), 뒤(오른쪽 위)는 연보라 옷의 친구. 빛은 왼쪽 위, 볼에 분홍 한 칸
+  var FR = [
+    '.........kkkk...',
+    '........kGGHHk..',
+    '.......kHGHHHHk.',
+    '.......kHssssHk.',
+    '.......kHseseHk.',
+    '...kkkkkHpsspHk.',
+    '..kjjhhkkssssk..',
+    '.khjhhhhkkkkkffk',
+    '.khsssshkfffffFk',
+    '.ksesseskffffFFk',
+    '.kpsssspkffffFFk',
+    '..ksssskfffffFFk',
+    '.koookkooOkffFFk',
+    'kooowoowoOOkfFFk',
+    'koooooooOOOkFFFk',
+    'koooooooOOOkFFFk'
+  ];
+  var FR_PAL = { k: '#2a1e3a', s: '#f3c9a0', p: '#f0a0a0', e: '#2a1e3a', h: '#3a2630', j: '#5e3e46', o: '#f08a3a', O: '#c4632a', w: '#fff0d8', H: '#5a4470', G: '#7e66a0', f: '#cdbcf0', F: '#9d8fd0' };
+  paintRows($('nbIcon'), NB, NB_PAL); paintRows($('setIcon'), GEAR, GEAR_PAL); paintRows($('frIcon'), FR, FR_PAL); paintRows($('frIcon2'), FR, FR_PAL);
+  paintRows($('zFr'), FR, FR_PAL); paintRows($('zFr2'), FR, FR_PAL); paintRows($('zNb'), NB, NB_PAL); paintRows($('zGear'), GEAR, GEAR_PAL);
+  ['#cfe0f0', '#0d0b1a', '#e8a868'].forEach(function (bg) {
+    var s = el('span'); s.style.background = bg;
+    var b = el('span', 'hbtn px6'); var c = el('canvas'); c.width = 16; c.height = 16; paintRows(c, FR, FR_PAL); b.appendChild(c); b.appendChild(el('i', 'new'));
+    s.appendChild(b); $('zReal').appendChild(s);
+  });
+
+  // 빈 칸 그림: 실 전화기 (Friends.tsx의 Cups와 같다), 메시지 없음: 접힌 종이비행기
+  function cups(c) {
+    var g = c.getContext('2d'); g.clearRect(0, 0, 48, 32);
+    function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+    var O = '#6258a0', F = '#2a2550', S = '#4a4478';
+    for (var i = 0; i <= 10; i++) { var hh = 10 + Math.round(i * 0.6), top = 16 - Math.ceil(hh / 2); [3 + i, 44 - i].forEach(function (x) { r(x, top, 1, hh, F); r(x, top, 1, 1, O); r(x, top + hh - 1, 1, 1, O); }); }
+    r(3, 11, 1, 10, O); r(44, 11, 1, 10, O); r(13, 8, 2, 16, O); r(33, 8, 2, 16, O);
+    for (var x = 15; x < 33; x++) r(x, 16 + Math.round(3 * Math.sin(Math.PI * (x - 15) / 18)), 1, 1, S);
+  }
+  function plane(c) {
+    // 32×24칸: 왼쪽 아래에서 오른쪽 위로 나는 종이비행기와 점선 자국
+    var g = c.getContext('2d'); g.clearRect(0, 0, 32, 24);
+    var A = '#4a4478', B = '#2a2550', E = '#6258a0';
+    function px(x, y, col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+    // 몸통: 꼭짓점 (29,3) (12,10) (18,12) (21,19)
+    for (var y = 0; y < 24; y++) for (var x = 0; x < 32; x++) {
+      var t1 = (29 - 12) * (y - 10) - (3 - 10) * (x - 12) >= 0, t2 = (18 - 29) * (y - 3) - (12 - 3) * (x - 29) >= 0, t3 = (12 - 18) * (y - 12) - (10 - 12) * (x - 18) >= 0;
+      if (t1 && t2 && t3) px(x, y, A);
+      var u1 = (29 - 18) * (y - 12) - (3 - 12) * (x - 18) >= 0, u2 = (21 - 29) * (y - 3) - (19 - 3) * (x - 29) >= 0, u3 = (18 - 21) * (y - 19) - (12 - 19) * (x - 21) >= 0;
+      if (u1 && u2 && u3) px(x, y, B);
+    }
+    for (var i = 0; i < 5; i++) { px(9 - i * 2, 14 + i, E); }
+    [[12, 10], [18, 12], [29, 3], [21, 19]].forEach(function (p) { px(p[0], p[1], E); });
+  }
+
+  // ── 종목 그림 (art.tsx의 SECTOR_ART·Logo와 같다) ──
+  var SECTOR_ART = {
+    semi: { bg: [200, 54, 27], map: { a: '#96d6d8', b: '#1f4e6a', p: '#58a8bd' }, rows: ['...p.p.p.p..', '..aaaaaaaa..', '.paaaaaaaap.', '..aabbbbaa..', '.paabbbbaap.', '..aabbbbaa..', '.paabbbbaap.', '..aaaaaaaa..', '.paaaaaaaap.', '..aaaaaaaa..', '...p.p.p.p..', '............'] },
+    defense: { bg: [248, 35, 30], map: { a: '#c3c0ea', b: '#6258a0' }, rows: ['............', '.aaaaabaaaa.', '.aaaaabaaaa.', '.aaaaabaaaa.', '.bbbbbbbbbb.', '.aaaaabaaaa.', '..aaaabaaa..', '..aaaabaaa..', '...aaabaa...', '....aabaa...', '.....ab.....', '............'] },
+    oil: { bg: [26, 45, 24], map: { a: '#f0b060', b: '#fff0c8' }, rows: ['............', '.....aa.....', '.....aa.....', '....aaaa....', '....aaaa....', '...aaaaaa...', '..aaaaaaaa..', '..abaaaaaa..', '..abaaaaaa..', '..aabaaaaa..', '...aaaaaa...', '....aaaa....'] },
+    bio: { bg: [161, 40, 30], map: { a: '#b0d07e' }, rows: ['............', '....aaaa....', '....aaaa....', '....aaaa....', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '....aaaa....', '....aaaa....', '....aaaa....', '............'] },
+    platform: { bg: [216, 56, 42], map: { a: '#ece5d6', b: '#2f5fa8' }, rows: ['............', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aabaabaaba.', '.aabaabaaba.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '...aaa......', '...aa.......', '...a........', '............'] },
+    ent: { bg: [309, 35, 38], map: { a: '#fcd58e' }, rows: ['.....aa.....', '.....aa.....', '....aaaa....', 'aaaaaaaaaaaa', '.aaaaaaaaaa.', '..aaaaaaaa..', '...aaaaaa...', '...aaaaaa...', '..aaaaaaaa..', '..aaa..aaa..', '.aaa....aaa.', '.a........a.'] },
+    travel: { bg: [219, 72, 56], map: { a: '#ece5d6', b: '#c3c0ea' }, rows: ['............', '.........aa.', '.......aaaa.', '.....aaaaaa.', '...aaaaaaa..', '.aaaabbaaa..', '...aabbaaa..', '.....bbaaa..', '.....baa....', '.....ba.....', '.....b......', '............'] },
+    battery: { bg: [135, 43, 29], map: { a: '#fce070' }, rows: ['............', '......aaa...', '.....aaa....', '....aaa.....', '...aaa......', '..aaaaaaa...', '...aaaaaaa..', '......aaa...', '.....aaa....', '....aaa.....', '...aaa......', '............'] },
+    finance: { bg: [45, 43, 29], map: { a: '#fcd58e', b: '#6a5a2a' }, rows: ['............', '...aaaaaa...', '..aaaaaaaa..', '.aaabbbbaaa.', '.aaabaaaaaa.', '.aaabbbaaaa.', '.aaaaaabaaa.', '.aaaaaabaaa.', '.aaabbbaaaa.', '..aaaaaaaa..', '...aaaaaa...', '............'] },
+    consumer: { bg: [0, 47, 43], map: { a: '#ece5d6', b: '#f0a0a0' }, rows: ['............', '...b..b..b..', '..b..b..b...', '...b..b..b..', '............', 'aaaaaaaaaaaa', '.aaaaaaaaaa.', '.aaaaaaaaaa.', '..aaaaaaaa..', '...aaaaaa...', '...aaaaaa...', '............'] }
+  };
+  var STOCK_BY_NAME = {}; STOCKS.forEach(function (s) { STOCK_BY_NAME[s[0]] = { name: s[0], sector: s[1], rank: s[2] }; });
+  function drawLogo(c, name) {
+    var st = STOCK_BY_NAME[name] || { sector: 'semi', rank: 0 }, A = SECTOR_ART[st.sector] || SECTOR_ART.semi, k = st.rank, g = c.getContext('2d');
+    g.clearRect(0, 0, 20, 20); g.fillStyle = 'hsl(' + (A.bg[0] + ((k % 5) - 2) * 7) + ',' + A.bg[1] + '%,' + (A.bg[2] + ((k % 3) - 1) * 5) + '%)';
+    g.fillRect(2, 0, 16, 20); g.fillRect(0, 2, 20, 16); g.fillRect(1, 1, 18, 18);
+    for (var y = 0; y < 12; y++) for (var x = 0; x < 12; x++) { var col = A.map[A.rows[y][x]]; if (col) { g.fillStyle = col; g.fillRect(4 + x, 4 + y, 1, 1); } }
+  }
+
+  // ── 친구 창의 테 (183×308칸을 2배로): 어두운 겉선, 연보라 테 2칸(위·왼쪽 밝게, 아래·오른쪽 어둡게), 안쪽 홈, 연보라 머리줄 ──
+  function drawFrame() {
+    var c = $('frame'), g = c.getContext('2d'), W = 183, H = 308;
+    function r(x, y, w, hh, col) { g.fillStyle = col; g.fillRect(x, y, w, hh); }
+    function box(i, col) { r(i + 2, i, W - 2 * i - 4, H - 2 * i, col); r(i + 1, i + 1, W - 2 * i - 2, H - 2 * i - 2, col); r(i, i + 2, W - 2 * i, H - 2 * i - 4, col); }
+    g.clearRect(0, 0, W, H);
+    box(0, '#0d0b1a');
+    box(1, '#b8a8e4');
+    r(3, 1, W - 6, 1, '#efe8ff'); r(1, 3, 1, H - 6, '#efe8ff'); r(2, 2, 1, 1, '#efe8ff');
+    r(3, H - 2, W - 6, 1, '#8a7cc0'); r(W - 2, 3, 1, H - 6, '#8a7cc0'); r(W - 3, H - 3, 1, 1, '#8a7cc0');
+    box(3, '#0d0b1a');
+    box(4, '#151228');
+    // 머리줄: 연보라 판, 위 한 줄 밝게, 아래 그늘과 어두운 줄
+    r(5, 4, W - 10, 24, '#cdbcf0'); r(4, 6, W - 8, 22, '#cdbcf0');
+    r(6, 4, W - 12, 1, '#e4daf8');
+    r(4, 26, W - 8, 1, '#b4a4e0'); r(4, 27, W - 8, 1, '#9d8fd0');
+    r(4, 28, W - 8, 1, '#0d0b1a'); r(4, 29, W - 8, 1, '#2a2550');
+    // 머리줄 결: 아주 옅은 점 무늬 (메신저 창의 바탕 무늬)
+    for (var y = 7; y < 25; y += 4) for (var x = 8 + (y % 8 ? 2 : 0); x < W - 8; x += 4) if ((x * 7 + y * 3) % 5 === 0) r(x, y, 1, 1, '#c2b0ec');
+  }
+  drawFrame();
+
+  // ── 시안의 가짜 값 (현실 시각 기준. 실제로는 서버가 준다) ──
+  // at: 마지막 접속 / on: 접속 중 / pub: 기록 공개 / stocks: 보유 금액(주식 평가 금액) / invest: 누적 수익률 / holds: [종목, 평균 매수가, 수익률]
+  var ME = { name: '동현', me: true, color: '#ece5d6', on: true, pub: true, stocks: 6626400, invest: 0.596, holds: [['한빛반도체', 61200, 0.018], ['별빛엔터', 20450, 0.076]] };
+  var FRIENDS0 = [
+    { id: 'eb', name: '은빈', color: '#f6aaa2', on: true, at: '접속 중', pub: true, stocks: 3336425, invest: 0.222, holds: [['은빈제과', 12400, 0.126], ['버추얼스타', 48900, -0.102], ['한빛반도체', 62000, 0.004]], unread: 2,
+      msgs: [['어제'], ['them', '별빛엔터 왜 너만 올라', '14:02'], ['me', '운이야 운', '14:05'], ['them', '그 운 나도 좀', '14:05'], ['오늘'], ['them', '나 버추얼스타 또 물렸어', '12:31'], ['them', '점심 사 줘', '12:31']] },
+    { id: 'gw', name: '건우', color: '#a8dcae', on: false, at: '2시간 전', pub: true, stocks: 1204800, invest: -0.031, holds: [['건우치킨', 8750, -0.064], ['새싹바이오', 31500, 0.022]], unread: 0, msgs: [] },
+    { id: 'yj', name: '윤재', color: '#9ccbec', on: false, at: '어제 22:40', pub: true, stocks: 0, invest: 0.041, holds: [], unread: 0, msgs: [['11월 12일'], ['me', '다 팔았다며', '21:10'], ['them', '현금도 종목이다', '21:14']] },
+    { id: 'jh', name: '정환', color: '#fcd58e', on: false, at: '', pub: false, stocks: 0, invest: 0, holds: [], unread: 1, msgs: [['오늘'], ['them', '내일 상한가 간다 이거', '19:02']] }
+  ];
+  var NEW_FRIEND = { id: 'yg', name: '용관', color: '#f0c4a0', on: false, at: '방금', pub: true, stocks: 2410000, invest: 0.008, holds: [['큰마트', 41200, 0.008]], unread: 0, msgs: [], fresh: true };
+  var friends, blocked, cur = null, dtab = 'hold', tab = 'list', ticketsLeft = 5, signed = true;
+
+  // ── 한 줄 (목록, 나 탭 미리보기, 소개 예시가 같이 쓴다) ──
+  function ava(p, sm) {
+    var w = el('span', 'avaw'), a = el('span', 'ava px6 ' + (sm ? 't9 sm' : 't11') + (p.me ? ' me' : ''), p.me ? '나' : p.name.charAt(0));
+    if (!p.me) a.style.background = p.color;
+    w.appendChild(a); if (p.on && p.pub && !p.me) w.appendChild(el('i', 'on'));
+    return w;
+  }
+  function rowOf(p, opt) {
+    opt = opt || {};
+    var b = el(opt.div ? 'div' : 'button', 'frow' + (p.me ? ' mine px6' : '')); if (!opt.div) b.type = 'button';
+    var hidden = !p.pub && !p.me;
+    b.appendChild(ava(p));
+    var nm = el('span', 'nm'), n = el('span', 'n t11');
+    n.appendChild(el('span', '', p.name));
+    if (p.fresh) n.appendChild(el('span', 'nw px6 t9', '새'));
+    if (p.unread) n.appendChild(el('i', 'dot'));
+    nm.appendChild(n);
+    var s = el('span', 's t9');
+    if (hidden) { var lc = el('canvas'); lc.width = lc.height = 12; lc.setAttribute('data-i', 'lock'); lc.setAttribute('data-c', '#6258a0'); s.appendChild(lc); s.appendChild(el('span', 'dim', '비공개')); }
+    else if (p.me) s.appendChild(el('span', 'sub', opt.preview ? (p.on ? '접속 중' : '') : p.pub ? '나' : '나 · 비공개'));
+    else s.appendChild(el('span', p.on ? 'onl' : 'sub', p.on ? '접속 중' : p.at));
+    if (opt.preview && p.on) s.firstChild.className = 'onl';
+    nm.appendChild(s); b.appendChild(nm);
+    if (!hidden) {
+      var pr = el('span', 'pr'), amt = el('span', 't11', won(p.stocks)); amt.appendChild(el('small', '', '원'));
+      pr.appendChild(amt); pr.appendChild(el('span', 't9 ' + tone(p.invest), pct(p.invest))); b.appendChild(pr);
+    }
+    b.setAttribute('aria-label', p.name + (hidden ? ', 비공개' : ', ' + (p.on ? '접속 중' : p.at) + ', 보유 금액 ' + won(p.stocks) + '원, 누적 ' + pct(p.invest)) + (p.unread ? ', 안 읽은 메시지' : ''));
+    return b;
+  }
+  function sorted() {
+    // 순위 없음: 접속 중 → 최근 접속. 비공개는 접속을 모르니 맨 뒤(추가한 순서)
+    var on = friends.filter(function (f) { return f.pub && f.on; }), off = friends.filter(function (f) { return f.pub && !f.on; }), hid = friends.filter(function (f) { return !f.pub; });
+    return on.concat(off, hid);
+  }
+
+  // ── 목록 ──
+  function drawList() {
+    var p = $('pList'); p.textContent = '';
+    if (!friends.length) {
+      var e = el('div', 'empty'), c = el('canvas', 'pic'); c.width = 48; c.height = 32; cups(c); e.appendChild(c);
+      e.appendChild(el('span', 't9 sub', '친구 없음'));
+      var inv = el('button', 'btn main px6 t11b'); inv.type = 'button'; inv.style.marginTop = '8px'; inv.appendChild(el('span', '', '초대장 보내기')); inv.appendChild(ticketBadge()); inv.addEventListener('click', function () { showTab('add'); });
+      var cd = el('button', 'btn px6 t11', '친구 코드 넣기'); cd.type = 'button'; cd.addEventListener('click', function () { showTab('add'); $('codeIn').focus({ preventScroll: true }); });
+      e.appendChild(inv); e.appendChild(cd); p.appendChild(e); return;
+    }
+    var mine = rowOf(ME); mine.style.marginTop = '16px'; mine.addEventListener('click', function () { showTab('me'); }); p.appendChild(mine);
+    var lh = el('div', 'lhead t9'); lh.appendChild(el('span', '', '친구 ' + friends.length + '명')); lh.appendChild(el('span', '', '보유 금액 · 누적')); p.appendChild(lh);
+    sorted().forEach(function (f) { var r = rowOf(f); r.addEventListener('click', function () { openDetail(f, f.unread ? 'chat' : 'hold', true); }); p.appendChild(r); });
+    icons();
+  }
+  function ticketBadge() {
+    var off = !ticketsLeft, b = el('span', 'tk px6 t9' + (off ? ' off' : '')), c = el('canvas'); c.width = 12; c.height = 8; paintRows(c, TICKET, { y: off ? '#6258a0' : '#fcd58e' });
+    b.appendChild(c); b.appendChild(el('span', '', off ? '복권 다 받음' : '복권 ' + ticketsLeft + '장 남음')); return b;
+  }
+
+  // ── 추가 ──
+  function drawAdd() {
+    var off = !ticketsLeft; $('tk').className = 'tk px6 t9' + (off ? ' off' : ''); $('tkTx').textContent = off ? '복권 다 받음' : '복권 ' + ticketsLeft + '장 남음';
+    paintRows($('tkIc'), TICKET, { y: off ? '#6258a0' : '#fcd58e' });
+    var tc = $('tabTk'); tc.hidden = off; paintRows(tc, TICKET, { y: '#fcd58e' });
+  }
+  function checkCode() {
+    var v = $('codeIn').value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 6); $('codeIn').value = v;
+    var ok = v === 'Y6GW3K', bad = v.length === 6 && !ok;
+    $('found').hidden = !ok; $('codeWrong').hidden = !bad; $('addBtn').disabled = !ok;
+  }
+  $('codeIn').addEventListener('input', checkCode);
+  $('addBtn').addEventListener('click', function () { if (friends.indexOf(NEW_FRIEND) < 0) friends.push(NEW_FRIEND); $('codeIn').value = ''; checkCode(); showTab('list'); });
+  $('invite').addEventListener('click', function () { if (ticketsLeft) ticketsLeft--; drawAdd(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) { b.addEventListener('click', function () { b.textContent = '복사됨'; setTimeout(function () { b.textContent = '복사'; }, 1400); }); });
+
+  // ── 나 ──
+  function drawMe() {
+    var pv = $('mePreview'); pv.textContent = '';
+    // 친구 쪽에서 보이는 모습: 켜면 목록 한 줄 그대로, 끄면 이름만
+    var look = { name: ME.name, color: '#e8b4dc', on: true, at: '접속 중', pub: ME.pub, stocks: ME.stocks, invest: ME.invest };
+    var r = rowOf(look, { div: true, preview: true }); r.className = 'frow mine px6'; pv.appendChild(r);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pub]'), function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-pub') === (ME.pub ? 1 : 0))); });
+    var bl = $('blocked'); bl.textContent = '';
+    if (!blocked.length) { var no = el('div', 'blk'); no.appendChild(el('span', 't9 dim', '없음')); bl.appendChild(no); }
+    blocked.forEach(function (f) {
+      var row = el('div', 'blk'); row.appendChild(ava({ name: f.name, color: f.color }, true)); row.appendChild(el('span', 't11', f.name));
+      var un = el('button', 'sbtn px6 t9', '풀기'); un.type = 'button'; un.addEventListener('click', function () { blocked.splice(blocked.indexOf(f), 1); drawMe(); }); row.appendChild(un); bl.appendChild(row);
+    });
+    icons();
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-pub]'); if (!b) return; ME.pub = b.getAttribute('data-pub') === '1'; drawMe(); drawList(); });
+
+  // ── 상세 ──
+  function openDetail(f, t, anim) {
+    cur = f; dtab = t; closeMenu();
+    $('tabs').hidden = true; $('fc').hidden = true; $('wTitle').hidden = true;
+    $('back').hidden = false; $('menuBtn').hidden = false; $('dName').hidden = false;
+    var dn = $('dName'); dn.textContent = ''; var a = el('span', 'ava sm px6 t9', f.name.charAt(0)); a.style.background = f.color; dn.appendChild(a); dn.appendChild(el('span', 't11b', f.name));
+    $('fd').hidden = false; $('fd').classList.remove('in', 'out'); void $('fd').offsetWidth; if (anim && !frozen) $('fd').classList.add('in');
+    drawDetail(); icons();
+  }
+  function drawDetail() {
+    var f = cur, st = $('dStat'), top = $('dTop'); st.textContent = ''; top.textContent = '';
+    if (f.pub) {
+      if (f.on) { st.appendChild(el('i')); st.appendChild(el('span', 'onl', '접속 중')); }
+      else st.appendChild(el('span', '', '마지막 접속 ' + f.at));
+      var sum = el('div', 'sum px6'), k1 = el('div', 'kv'), k2 = el('div', 'kv');
+      k1.appendChild(el('span', 't9 sub', '보유 금액')); var big = el('span', 't14 big', won(f.stocks)); big.appendChild(el('small', '', '원')); k1.appendChild(big);
+      k2.appendChild(el('span', 't9 sub', '누적 수익률')); k2.appendChild(el('span', 't11 ' + tone(f.invest), pct(f.invest)));
+      sum.appendChild(k1); sum.appendChild(k2); top.appendChild(sum);
+      // 메시지를 볼 때는 말풍선 자리를 넓히려고 금액 판을 접는다 (접속 줄은 남김)
+      sum.hidden = dtab === 'chat';
+      $('dChips').hidden = false; st.hidden = false;
+    } else {
+      // 비공개: 이름만. 접속·기록 대신 자물쇠 한 줄, 메시지는 그대로
+      var pv = el('div', 'priv px6'), lc = el('canvas'); lc.width = lc.height = 12; lc.setAttribute('data-i', 'lock'); lc.setAttribute('data-c', '#9d97d6');
+      pv.appendChild(lc); pv.appendChild(el('span', 't11', '기록 비공개')); top.appendChild(pv);
+      $('dChips').hidden = true; st.hidden = true; dtab = 'chat';
+    }
+    $('chHold').textContent = '보유 ' + f.holds.length; $('chHold').setAttribute('aria-pressed', String(dtab === 'hold'));
+    var cc = $('chChat'); cc.textContent = ''; cc.appendChild(el('span', '', '메시지')); if (f.unread && dtab !== 'chat') cc.appendChild(el('i', 'dot')); cc.setAttribute('aria-pressed', String(dtab === 'chat'));
+    if (!f.pub) { $('dChat').style.marginTop = '12px'; } else $('dChat').style.marginTop = '';
+    $('dHold').hidden = dtab !== 'hold'; $('dChat').hidden = dtab !== 'chat';
+    if (dtab === 'chat') { f.unread = 0; updateDot(); }
+    drawHold(); drawChat(false); icons();
+  }
+  function drawHold() {
+    var p = $('dHold'); p.textContent = '';
+    if (!cur.holds.length) { p.appendChild(el('div', 'hempty t9', '보유 종목 없음')); return; }
+    var hh = el('div', 'hhead t9'); hh.appendChild(el('span', '', '종목 · 평균 매수가')); hh.appendChild(el('span', '', '수익률')); p.appendChild(hh);
+    var sc = el('div', 'scroll'); sc.style.flex = '1';
+    cur.holds.forEach(function (x) {
+      var r = el('div', 'hrow'), c = el('canvas'); c.width = c.height = 20; drawLogo(c, x[0]); r.appendChild(c);
+      var nm = el('span', 'nm'); nm.appendChild(el('span', 't11', x[0])); nm.appendChild(el('span', 't9 sub', won(x[1]) + '원')); r.appendChild(nm);
+      r.appendChild(el('span', 't11 ' + tone(x[2]), pct(x[2]))); sc.appendChild(r);
+    });
+    p.appendChild(sc);
+  }
+  function drawChat(animLast) {
+    var box = $('thread'); box.textContent = ''; var t = el('div', 'tin'); box.appendChild(t);
+    if (!cur.msgs.length) {
+      var e = el('div', 'mempty'), c = el('canvas'); c.width = 32; c.height = 24; plane(c); e.appendChild(c); e.appendChild(el('span', 't9', '메시지 없음')); t.appendChild(e);
+    }
+    cur.msgs.forEach(function (m, i) {
+      if (m.length === 1) { t.appendChild(el('span', 'day t9', m[0])); return; }
+      var row = el('div', 'msg ' + (m[0] === 'me' ? 'me' : 'them')); row.appendChild(el('span', 'bub px6 t11', m[1])); row.appendChild(el('span', 'tm t9', m[2]));
+      if (animLast && i === cur.msgs.length - 1 && !frozen) row.classList.add('in');
+      t.appendChild(row);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#dChips button'), function (b) { b.addEventListener('click', function () { dtab = b.getAttribute('data-d'); drawDetail(); setView(dtab === 'chat' ? 'chat' : 'detail'); }); });
+  function count() { var n = Array.from($('msgIn').value).length; $('cnt').textContent = n + '/40'; $('cnt').classList.toggle('full', n >= 40); $('sendBtn').disabled = !$('msgIn').value.trim(); }
+  $('msgIn').addEventListener('input', count);
+  function send() {
+    var v = $('msgIn').value.trim(); if (!v) return;
+    var lastDay = null; cur.msgs.forEach(function (m) { if (m.length === 1) lastDay = m[0]; }); if (lastDay !== '오늘') cur.msgs.push(['오늘']);
+    cur.msgs.push(['me', v, '20:36']); $('msgIn').value = ''; count(); drawChat(true);
+  }
+  $('sendBtn').addEventListener('click', send);
+  $('msgIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+  function closeDetail(anim) {
+    closeMenu();
+    function done() { $('fd').hidden = true; $('fd').classList.remove('out'); $('tabs').hidden = false; $('fc').hidden = false; $('wTitle').hidden = false; $('back').hidden = true; $('menuBtn').hidden = true; $('dName').hidden = true; cur = null; drawList(); }
+    if (anim && !frozen && !slow) { $('fd').classList.remove('in'); $('fd').classList.add('out'); setTimeout(done, 200); } else done();
+  }
+  $('back').addEventListener('click', function () { closeDetail(true); setView('list'); });
+
+  // ⋯ 차림표 → 확인 창
+  function openMenu(anim) { $('menu').hidden = false; $('menu').classList.remove('in'); void $('menu').offsetWidth; if (anim && !frozen) $('menu').classList.add('in'); $('menuBtn').setAttribute('aria-expanded', 'true'); }
+  function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
+  $('menuBtn').addEventListener('click', function () { if ($('menu').hidden) openMenu(true); else closeMenu(); });
+  var ask = null;
+  function confirmBox(kind, anim) {
+    closeMenu(); ask = kind; var n = cur.name;
+    $('cTtl').textContent = kind === 'unfriend' ? josa(n, '과', '와') + ' 친구를 끊을까요?' : josa(n, '을', '를') + ' 차단할까요?';
+    $('cTxt').textContent = kind === 'unfriend' ? '서로의 친구 목록에서 빠지고 메시지도 지워져요.' : '친구에서 빠지고 메시지와 친구 추가를 받지 않아요. 나 탭에서 풀 수 있어요.';
+    $('cYes').textContent = kind === 'unfriend' ? '끊기' : '차단';
+    $('scrim').hidden = false; $('confirm').hidden = false; stage.classList.remove('min'); void stage.offsetWidth; if (anim && !frozen) stage.classList.add('min');
+  }
+  function closeConfirm() { $('scrim').hidden = true; $('confirm').hidden = true; ask = null; }
+  $('mUnfriend').addEventListener('click', function () { confirmBox('unfriend', true); });
+  $('mBlock').addEventListener('click', function () { confirmBox('block', true); });
+  $('cNo').addEventListener('click', closeConfirm); $('scrim').addEventListener('click', closeConfirm);
+  $('cYes').addEventListener('click', function () {
+    var f = cur, k = ask; closeConfirm(); friends.splice(friends.indexOf(f), 1); if (k === 'block') blocked.push(f); updateDot(); closeDetail(false); drawMe(); setView('list');
+  });
+
+  // ── 열고 닫기, 탭 ──
+  var PANE = { list: 'pList', add: 'pAdd', me: 'pMe' };
+  function showTab(t) {
+    tab = t; Object.keys(PANE).forEach(function (k) { $(PANE[k]).hidden = k !== t; });
+    Array.prototype.forEach.call(document.querySelectorAll('.ftab'), function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-t') === t)); });
+    $('fc').scrollTop = 0; drawAdd(); if (t === 'list') drawList(); if (t === 'me') drawMe(); icons(); setView(t === 'list' && !friends.length ? 'empty' : t);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.ftab'), function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-t')); }); });
+  function updateDot() { var n = friends.some(function (f) { return f.unread; }); $('frNew').hidden = !n; $('frBtn').setAttribute('aria-label', n ? '친구, 새 메시지 있음' : '친구'); }
+  var open = false;
+  function openFw(anim) {
+    open = true; $('zoom').hidden = true; closeConfirm(); $('mSign').hidden = true;
+    $('shade').hidden = false; $('fw').hidden = false; $('frBtn').setAttribute('aria-pressed', 'true');
+    ['shade', 'fw'].forEach(function (id) { $(id).classList.remove('in', 'out'); void $(id).offsetWidth; if (anim && !frozen) $(id).classList.add('in'); });
+    var intro = !signed; $('intro').hidden = !intro; $('tabs').hidden = intro; $('fc').hidden = intro;
+  }
+  function closeFw(anim) {
+    open = false; $('frBtn').setAttribute('aria-pressed', 'false'); closeConfirm(); closeMenu();
+    function done() { $('shade').hidden = true; $('fw').hidden = true; ['shade', 'fw'].forEach(function (id) { $(id).classList.remove('in', 'out'); }); if (cur) closeDetail(false); }
+    if (anim && !frozen && !slow) { ['shade', 'fw'].forEach(function (id) { $(id).classList.remove('in'); $(id).classList.add('out'); }); setTimeout(done, 280); } else done();
+  }
+  $('frBtn').addEventListener('click', function () { if (open) { closeFw(true); setView('closed'); } else { openFw(true); showTab(signed ? 'list' : 'list'); if (!signed) setView('intro'); } });
+  $('close').addEventListener('click', function () { closeFw(true); setView('closed'); });
+  $('shade').addEventListener('click', function () { closeFw(true); setView('closed'); });
+  // 수첩·설정 단추: 시안에서는 친구 창만 닫는다 (게임에서는 그쪽이 열린다)
+  $('nbBtn').addEventListener('click', function () { closeFw(true); setView('closed'); });
+  $('setBtn').addEventListener('click', function () { closeFw(true); setView('closed'); });
+
+  // 소개 → 간단 가입 → (복구 코드·지문은 lottery 시안) → 친구 없음
+  function drawIntro() {
+    var ex = $('exRows'); ex.textContent = '';
+    [{ name: '은빈', color: '#f6aaa2', on: true, pub: true, stocks: 3336425, invest: 0.222 }, { name: '건우', color: '#a8dcae', on: false, at: '2시간 전', pub: true, stocks: 1204800, invest: -0.031 }]
+      .forEach(function (p) { ex.appendChild(rowOf(p, { div: true })); });
+  }
+  $('joinBtn').addEventListener('click', function () { $('mSign').hidden = false; $('scrim').hidden = false; stage.classList.remove('min'); void stage.offsetWidth; if (!frozen) stage.classList.add('min'); setView('signup'); });
+  $('loginLnk').addEventListener('click', function () { $('joinBtn').click(); });
+  $('signX').addEventListener('click', function () { $('mSign').hidden = true; $('scrim').hidden = true; setView('intro'); });
+  $('signGo').addEventListener('click', function () { $('mSign').hidden = true; $('scrim').hidden = true; signed = true; friends = []; $('intro').hidden = true; $('tabs').hidden = false; $('fc').hidden = false; showTab('list'); setView('empty'); });
+
+  // ── 시안 막대와 주소 끝 ──
+  function setView(v) { Array.prototype.forEach.call($('cmp').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
+  function reset(withFriends) {
+    friends = withFriends ? FRIENDS0.map(function (f) { var c = {}; for (var k in f) c[k] = f[k]; c.msgs = f.msgs.slice(); return c; }) : [];
+    blocked = withFriends ? [{ name: '진혁', color: '#b8e0d8' }] : []; ME.pub = true; ticketsLeft = 5; signed = true; cur = null;
+    $('codeIn').value = ''; checkCode(); $('msgIn').value = ''; count(); updateDot(); drawIntro();
+  }
+  function find(id) { for (var i = 0; i < friends.length; i++) if (friends[i].id === id) return friends[i]; return null; }
+  function go(v, anim) {
+    setView(v); $('zoom').hidden = true; closeConfirm(); $('mSign').hidden = true;
+    if (cur) closeDetail(false);
+    reset(!/^(empty|intro|signup)/.test(v));
+    if (v === 'closed') { closeFw(false); return; }
+    if (v === 'icons') { closeFw(false); $('zoom').hidden = false; return; }
+    // 시계가 가장 길 때(두 자리 날짜 + 세 글자 장소)에도 아이콘 셋과 겹치지 않는지 보는 판
+    if (v === 'hud-long') { closeFw(false); $('clkPlace').textContent = '퇴근길'; $('clkDate').textContent = '12월 31일 목'; return; }
+    if (v === 'intro' || v === 'signup') { signed = false; openFw(anim); if (v === 'signup') $('joinBtn').click(); return; }
+    openFw(anim);
+    var m;
+    if (v === 'list' || v === 'empty') showTab('list');
+    else if (v === 'add' || v === 'add-code') { showTab('add'); if (v === 'add-code') { $('codeIn').value = 'Y6GW3K'; checkCode(); } }
+    else if (v === 'me' || v === 'me-off') { if (v === 'me-off') ME.pub = false; showTab('me'); }
+    else if (v === 'detail') { showTab('list'); find('eb').unread = 2; openDetail(find('eb'), 'hold', anim); }
+    else if (v === 'chat') { showTab('list'); openDetail(find('eb'), 'chat', anim); }
+    else if (v === 'chat-empty') { showTab('list'); openDetail(find('gw'), 'chat', anim); }
+    else if (v === 'detail-none') { showTab('list'); openDetail(find('yj'), 'hold', anim); }
+    else if (v === 'private') { showTab('list'); openDetail(find('jh'), 'chat', anim); }
+    else if ((m = /^(menu|unfriend|block)$/.exec(v))) { showTab('list'); openDetail(find('gw'), 'hold', false); if (v === 'menu') openMenu(anim); else confirmBox(v, anim); }
+    else showTab('list');
+    setView(/^(unfriend|block)$/.test(v) ? 'menu' : v === 'detail-none' ? 'detail' : v === 'add-code' ? 'add' : v === 'me-off' ? 'me' : v);
+  }
+  Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-v'), true); }); });
+  icons();
+  // #closed #list #empty(친구 없음) #detail(은빈: 보유) #chat(은빈: 메시지) #chat-empty(건우: 메시지 없음) #detail-none(윤재: 보유 종목 없음) #private(정환: 비공개)
+  // #menu(⋯ 차림표) #unfriend #block(확인 창) #add #add-code(코드를 넣어 찾은 모습) #me #me-off(공개 끔) #intro(가입 전) #signup(가입 창) #icons, 뒤에 -still은 멈춘 화면
+  var start = h || 'list'; if (!/^(closed|list|empty|detail|detail-none|chat|chat-empty|private|menu|unfriend|block|add|add-code|me|me-off|intro|signup|icons|hud-long)$/.test(start)) start = 'list';
+  go(start, !frozen);
+})();
+</script>

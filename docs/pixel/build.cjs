@@ -247,6 +247,15 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   fs.writeFileSync(path.join(dir, 'out', 'mock-lottery.html'), wrapDoc(page));
   console.log('만듦: mock-lottery', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
+{ // 친구 화면 (2026-11-16): 위쪽 셋째 아이콘, 목록·상세·메시지·추가·나·가입 전 소개. 종목 이름과 업종은 게임 자료에서
+  const secRank = {};
+  const STOCK_ROWS = data('stocks.ts').STOCKS.map((x) => { secRank[x.sector] = (secRank[x.sector] ?? -1) + 1; return [x.name, x.sector, secRank[x.sector]]; });
+  const page = read('friends.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes)
+    .replace('/*__DATA__*/', () => 'var STOCKS = ' + JSON.stringify(STOCK_ROWS) + ';');
+  fs.writeFileSync(path.join(dir, 'out', 'mock-friends.page.html'), page);
+  fs.writeFileSync(path.join(dir, 'out', 'mock-friends.html'), wrapDoc(page));
+  console.log('만듦: mock-friends', (page.length / 1024 / 1024).toFixed(2) + 'MB');
+}
 { // 폰의 뉴스 탭, 내 정보 탭, 알림 한 줄
   const page = read('phone.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-phone.page.html'), page);

@@ -26,10 +26,11 @@ export interface SceneRule {
    */
   variant?: string;
   /**
-   * 가까이 잡은 특별 장면의 때 (src/ui/moments.ts): 'upperDay' 상한가 날, 'bigLoss' 크게 물린 날(-7%), 'bigWin' 대박 날(+7%), 'payday' 월급날.
+   * 가까이 잡은 특별 장면의 때 (src/ui/moments.ts): 'upperDay' 상한가 날, 'bigLoss' 크게 물린 날(-7%), 'bigWin' 대박 날(+7%), 'payday' 월급날,
+   * 'marginCall' 신용으로 산 주식이 아침에 강제로 팔린 날(반대매매).
    * 겹치면 그 순서가 먼저이고, 같은 특별 장면은 7거래일 안에 다시 나오지 않는다. 장소는 퇴근길·밤의 집을 권한다
    */
-  moment?: ('upperDay' | 'bigLoss' | 'bigWin' | 'payday')[];
+  moment?: ('upperDay' | 'bigLoss' | 'bigWin' | 'payday' | 'marginCall')[];
   /**
    * (지금은 쓰지 않음: 폰 모드 버튼을 2026-11-14에 없앴다. 다시 쓸 때를 위해 값은 둔다)
    * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
@@ -66,6 +67,7 @@ export const SCENES: SceneRule[] = [
   { scene: 'specialPaydayWinter', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['winter'], card: [27, 146] },
   { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'], card: [27, 162], cardCap: '밤, 천장' },
   { scene: 'specialJackpot', place: 'home', moment: ['bigWin'], card: [0, 82], cardCap: '치킨 시킨 밤' },
+  { scene: 'specialMarginCall', place: 'home', moment: ['marginCall'], card: [14, 196], cardCap: '컵라면 저녁' },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },

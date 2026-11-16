@@ -73,6 +73,11 @@ const STAGE: EventArt = {
   scene: 'stageLight',
   alt: '공연장. 조명 세 줄기가 무대 위의 세 사람에게 꽂히고 색종이가 날린다. 어두운 객석에서는 응원봉이 물결친다.',
 };
+// 국산 드라마 세계 1위 전용 그림 (2026-11-17): 겨울밤 모니터 속 세계 순위 화면
+const DRAMA_TOP: EventArt = {
+  scene: 'dramaTop',
+  alt: '겨울밤 내 방. 모니터에 영상 앱의 세계 순위 화면: 어두운 세계 지도 위에 비 오는 노을 속 한 우산의 두 사람 포스터와 커다란 금빛 "1위", 한반도에서 퍼지는 빛의 고리와 대륙마다 뜨는 하트. 앞에는 빨간 헤드폰을 쓴 주인공의 뒤통수와 책상 위 고양이, 귤 그릇.',
+};
 const APP: EventArt = {
   scene: 'appScreen',
   alt: '지하철에서 손에 든 폰. 화면 속 도우미가 "그걸 알면 제가 여기 있겠어요?"라고 대답하고, 쓰는 사람 수가 치솟는다. 뒤의 승객들도 모두 폰을 보고 있다.',
@@ -518,8 +523,8 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 공항: 떠나거나 못 떠나는 사건 (전용 그림, 2026-11-16: 몰디브 직항은 휴가 달력, 단체 관광은 항구의 버스 행렬, 관제 마비는 새벽 대합실에서 자는 주인공)
   'tourist-boom': AIR, 'airline-merger': AIR,
   'new-route': NEW_ROUTE, 'group-tour': GROUP_TOUR, 'air-incident': AIR_INCIDENT,
-  // 무대: 스타가 주인공인 사건 (전용 그림, 2026-11-16: 간판 그룹 컴백은 앨범 열 장(립싱크 단계는 떨어진 마이크), 신인 걸그룹은 연습실 영상)
-  'ott-hit': STAGE, 'ott-original': STAGE, 'virtual-concert': STAGE, 'world-tour': STAGE,
+  // 무대: 스타가 주인공인 사건 (전용 그림, 2026-11-16: 간판 그룹 컴백은 앨범 열 장(립싱크 단계는 떨어진 마이크), 신인 걸그룹은 연습실 영상. 2026-11-17: 드라마 세계 1위는 모니터 속 세계 순위)
+  'ott-hit': DRAMA_TOP, 'ott-original': STAGE, 'virtual-concert': STAGE, 'world-tour': STAGE,
   'movie-hit': STAGE, 'webtoon-drama': STAGE, 'ad-award': STAGE,
   comeback: COMEBACK, 'idol-debut': IDOL_DEBUT,
   // 손안의 화면: 모두가 그 앱을 쓰는 사건 (말 잘하는 AI는 전용 그림, 2026-11-16: 말풍선이 올라가는 밤의 도시)

@@ -14,6 +14,7 @@ import { pickScene } from '../engine/scenes.ts';
 import { dexName } from './dex.ts';
 import { world, type Game } from './game.ts';
 import { stockOf } from './market.ts';
+import { settledPhone } from './moments.ts';
 
 export type CardPhoto =
   /** 수채화 사건 그림 (WCScenes 열쇠) */
@@ -82,7 +83,9 @@ export function cardPhoto(game: Game, rec: DayRecord, has: { dot: (s: string) =>
   const shot = game.momentShots?.[rec.day];
   if (shot && has.dot(shot.scene)) {
     const [x, y] = cardCrop(shot.scene);
-    return { kind: 'dot', scene: shot.scene, x, y, opt: shot.opt, cap: ruleOf(shot.scene)?.cardCap ?? weatherCap(cond.weather) };
+    // 폰의 계좌 등락·손익은 장면이 나온 때가 아니라 그날 결산 값으로 (카드의 "오늘의 손익"과 같게, moments.ts settledPhone)
+    const rule = ruleOf(shot.scene);
+    return { kind: 'dot', scene: shot.scene, x, y, opt: settledPhone(rule?.moment?.[0], shot.opt, rec), cap: rule?.cardCap ?? weatherCap(cond.weather) };
   }
 
   // ③ 그날 저녁의 퇴근길 (그날까지 고른 갈림길의 판으로)

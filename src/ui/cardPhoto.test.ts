@@ -76,9 +76,10 @@ describe('결산 카드의 붙인 사진', () => {
 
   it('특별 장면이 나온 날은 그 그림 (가진 종목의 사건이 없을 때), 남긴 폰 값과 설명까지', () => {
     const rec = days[days.length - 1]!;
-    M.markMoment(g, 'bigLoss', rec.day, { scene: 'specialBigLoss', opt: { amount: '-412,000' } });
-    const p = P.cardPhoto(g, { ...rec, holdings: [] });
-    expect(p).toMatchObject({ kind: 'dot', scene: 'specialBigLoss', x: 27, y: 162, cap: '밤, 천장', opt: { amount: '-412,000' } });
+    M.markMoment(g, 'bigLoss', rec.day, { scene: 'specialBigLoss', opt: { amount: '-412,000', rows: [['hanbit-semi', '-12%']] } });
+    const p = P.cardPhoto(g, { ...rec, pnl: -380_500, pnlRate: -0.0712, holdings: [] });
+    // 폰의 계좌 손익·등락은 장면이 나온 때가 아니라 그날 결산 값 (today-basis.test.ts), 종목 줄은 남긴 그대로
+    expect(p).toMatchObject({ kind: 'dot', scene: 'specialBigLoss', x: 27, y: 162, cap: '밤, 천장', opt: { amount: '-380,500', rows: [['hanbit-semi', '-12%']] } });
     // 같은 날 두 번째 특별 장면은 처음 것을 덮지 않는다
     M.markMoment(g, 'payday', rec.day, { scene: 'specialPayday' });
     expect(g.momentShots![rec.day]!.scene).toBe('specialBigLoss');

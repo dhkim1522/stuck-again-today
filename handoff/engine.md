@@ -140,7 +140,7 @@
 
 ## 지금 할 일 (새 세션이 바로 이어서)
 
-**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V3) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-17 마지막 309개 통과, 반대매매 날 특별 장면 뒤. 처음 들어온 사람 흐름은 `node tests/onboard-check.mjs`, 감기는 `node tests/ff-check.mjs`. 친구 화면은 `node tests/friends-check.mjs`, 두 사람 진짜 서버는 `node tests/server-play.mjs`. 화면 동작은 `node tests/v3-decide-check.mjs`·`node tests/v3-fix-check.mjs`·`node tests/hud-check.mjs`. 서버는 `npm run server:test`(처음엔 `npm --prefix server install`), 진짜 서버로 브라우저 흐름은 `node tests/server-play.mjs`(배포한 주소로는 앞에 `PLAY_BASE=<주소>/`). UI 움직임에 steps()를 쓰지 않는다: docs/pixel/UI_RULES.md 움직임 장). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
+**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V3) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-17 마지막 313개 통과, 오늘 손익 하나의 기준 확인 뒤. 처음 들어온 사람 흐름은 `node tests/onboard-check.mjs`, 감기는 `node tests/ff-check.mjs`. 친구 화면은 `node tests/friends-check.mjs`, 두 사람 진짜 서버는 `node tests/server-play.mjs`. 화면 동작은 `node tests/v3-decide-check.mjs`·`node tests/v3-fix-check.mjs`·`node tests/hud-check.mjs`. 서버는 `npm run server:test`(처음엔 `npm --prefix server install`), 진짜 서버로 브라우저 흐름은 `node tests/server-play.mjs`(배포한 주소로는 앞에 `PLAY_BASE=<주소>/`). UI 움직임에 steps()를 쓰지 않는다: docs/pixel/UI_RULES.md 움직임 장). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
 
 1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
    - ~~한 줄 고르는 순서·사건 결말·사건 글 여러 벌·대박 연재 (2026-11-16)~~: 끝, 아래 V3 기록 "사건과 한 줄 다듬기". 진짜였다 갈래·대박 연재는 2026-11-17 세상을 새로 열며 첫날부터 열렸다(`since` 지움).
@@ -154,6 +154,7 @@
    - ~~배포 판 검수 고침 여섯 (2026-11-17)~~: 끝, 아래 V3 기록 "배포 검수 고침 여섯". 따라 하기 폰 닫기 안내, 첫날 신용 숨김·신용 안내 바로, 주문 화면 안내 한 줄 자리, 현금이 없을 때 신용으로 바꾸기, 첫날 결산 월세 줄, 판 종목 이름 두 줄.
    - ~~다음 소식까지 감기 ▶▶| (2026-11-17)~~: 끝, 아래 V3 기록 "다음 소식까지 감기". 확인 `node tests/ff-check.mjs`(배포 판은 앞에 `FF_BASE=<주소>/`).
    - ~~반대매매 날 특별 장면 잇기 (2026-11-17)~~: 끝, 아래 V3 기록 "반대매매 날 특별 장면".
+   - ~~오늘 손익 하나의 기준 확인 (2026-11-17)~~: 끝, 아래 V3 기록 "오늘 손익 하나의 기준 확인". 기준은 이미 하나였고(잰 때만 다름), 결산 카드 사진 속 폰을 결산 값으로.
    - **배포**: 임시 폴더에서는 `.env.*.local`을 복사할 수 없으니 아래 V3 기록 "배포 메모(임시 폴더)"대로 올린다.
    - **남은 확인 하나 (V3-5, 2026-11-16)**: 서버의 1분마다 일(Cron)이 보낸 알림이 진짜 푸시 서비스로 가서 뜨는 것을 낮에 한 번 본다. 지금까지 본 것: 테스트 판에서 창을 닫은 크롬에 진짜 FCM으로 보낸 알림이 뜸(서버와 같은 보내기 코드, `VAPID_FILE`), 배포한 Cron이 계획을 처리함(한국 시각 새벽이라 밤 규칙대로 모아 두고 다음 볼 때 = 아침 7시). 한국 시각 07:00~23:00에 `PLAY_BASE=https://stuck-again-today-test.dhplay.workers.dev/ node tests/push-real.mjs`(1분 뒤 "20:00 결산 도착"이 와야 한다) → 테스트 판 D1에서 qa 계정 지우기. (테스트 판 D1에 남아 있던 qa 계정 셋은 2026-11-16 친구 화면 확인 뒤 함께 지웠다.)
 2. **오는 대로 붙일 것 (디자인·메인 몫을 기다리는 중)**
@@ -431,3 +432,8 @@
   - 확인: tsc, `npx vitest run` 309(`dex-moments.test.ts`에 반대매매 날: 쉬는 중이어도 나오고, 폰 값 종목·주 수·등락·담보 비율, 손익 금액 없음). 캡처 `#1930-margin-still`(양자도약 486주 팔림, 담보 155% 안전, 오늘 -11.1%), `#2030-margin-shot-card-still`(결산 카드 사진 "컵라면 저녁"), 수채화 `#1410-d45-art.ott-hit-still`(dramaTop, 엔터 업종 사건 창. 세상 첫 거래일부터 42·85·124…거래일에 나옴).
   - 배포(main aacfe5f 위): 게임 두 판(임시 vite 설정 `envDir`, 서버 주소 확인, 서버는 그대로): 테스트 판 index-nv5fvvLJ.js, 공개 판 index-CNjcm53j.js. 배포한 테스트 판에서 `#1930-margin-nobody-still` 캡처로 확인. 플레이 아티팩트 44판(index-BmR9iwo2.js).
   - 제가 정한 것: 담보 비율은 장면이 나오는 그때의 값(아침 반대매매 직후 160%가 아니라 저녁 값이라 155%처럼 160% 아래일 수 있다. 장면의 "안전" 딱지는 그대로 둠, "앱만 신났다"는 그림 뜻대로), 소절은 크게 물린 날 것을 같이 씀.
+- **오늘 손익 하나의 기준 확인 (2026-11-17, 개발 서브에이전트, 메인이 맡김: 반대매매 날 19:30 폰·아래 띠 -11.1%인데 결산 카드 "어제보다 -6.0%")**:
+  - **원인**: 시험 꼬리표 탓도, 기준이 달라서도 아니다. 아래 띠·내 주식 머리(`todayPnl`), 장면 폰(`momentPhone`), 결산(`closeDay`)은 모두 같은 식 `(총 자산 − 어제 결산 총 자산 − 오늘 매매 아닌 돈) ÷ 어제 결산 총 자산`(총 자산은 빚을 뺀 값, 반대매매로 판 손익·이자는 손익에, 생활비·카드·월급은 매매 아닌 돈으로 뺌)이고 결산 뒤엔 띠도 결산 기록을 그대로 읽는다. 다른 것은 **잰 때**뿐: 장면은 19:30, 결산은 20:00. 그 30분 애프터에서 남은 양자도약(주식 2,385,435 → 2,420,925원, +1.5%)이 오르고, 빌린 돈 1,538,082원 때문에 내 돈(약 59만 원)으로는 그 4배쯤 움직였다. 같은 계좌를 엔진만으로 다시 재면 19:30 총 자산 592,353원 -11.1%, 19:59 625,308원 -6.3%, 20:00 결산 627,843원 -41,414원 -6.0%(어제 결산 694,257원, 생활비 -25,000원). 실제 플레이에서도 장면(18:30·19:30)과 결산 사이 애프터 움직임만큼 생기고, 빚이 있으면 그 배로 커진다.
+  - **고친 것**: 한 장의 결산 카드 안에서 숫자가 갈리지 않게, 카드 사진으로 다시 그리는 특별 장면 폰의 계좌 값을 결산 값으로 바꾼다(`moments.ts` `settledPhone`, `cardPhoto.ts`가 남긴 장면 값에 씌움): 크게 물린 날·대박 날·반대매매 날의 `change`(그날 `pnlRate`)·`amount`(그날 `pnl`)·`ratio`(결산의 담보 비율). 상한가 날의 `change`(종목 등락)·월급날 값·종목 줄(`rows`)은 그대로. 대박 날 작은 폰은 두 자리 등락이면 소수점을 뗀다(`specialPhone`과 같게). 그 자리 장면(19:30)은 그때의 값 그대로(바로 아래 띠와 같은 값).
+  - 전후: `#2030-margin-shot-card-still` 카드 사진의 담보 비율 155% → 157%(결산 화면과 같음). 카드 사진에 보이는 칸이 아닌 등락(-11.1%)도 -6.0%로. 크게 물린 날 카드(`card: [27, 162]`)는 폰의 등락·손익이 사진에 보이는 자리라 이제 카드의 "오늘의 손익"과 늘 같다.
+  - 시험 `src/ui/today-basis.test.ts`(신용 없는 날·신용만 있는 날·반대매매 날 각각: 19:30 띠 = 장면 폰, 19:30 오늘 = 지금 총 자산 − 어제 결산 총 자산 − 매매 아닌 돈, 결산 직전 계좌를 20:00 값으로 잰 오늘 = 결산, 결산 뒤 띠 = 결산 = 카드 사진 폰, 반대매매 날 담보 비율도) + `cardPhoto.test.ts` 기대값을 결산 값으로. tsc, `npx vitest run` 313.

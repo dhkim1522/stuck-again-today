@@ -8,7 +8,7 @@
 
 import type { GameTime } from '../engine/clock.ts';
 import { MONEY } from '../data/money.ts';
-import { forcedSales, livingCosts, marginRatio, portfolio } from '../engine/player.ts';
+import { forcedSales, livingCosts, marginRatio, portfolio, type DayRecord } from '../engine/player.ts';
 import { ratioText } from './credit.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
@@ -151,4 +151,22 @@ export function markMoment(g: Game, m: Moment, day: number, shot?: MomentShot): 
   if (g.moments[m] === day && !fresh) return;
   g.moments[m] = day;
   save(g);
+}
+
+/**
+ * 결산 카드의 사진으로 다시 그릴 특별 장면의 폰 값. 장면은 결산(20:00) 전에 나와 그때의 계좌 등락·손익을 보여 주므로
+ * 결산과는 그 뒤 애프터에서 움직인 만큼 다르다(빚이 있으면 그 배로). 기준은 같고(어제 결산 뒤로 내 돈이 늘거나 준 것) 잰 때만 다르다.
+ * 한 장의 카드 안에서는 결산 값 하나로: 계좌 등락(change)·손익(amount)·담보 비율(ratio)을 그날 결산으로 바꾼다. 상한가 날의 change는 종목 등락이라 그대로.
+ * 대박 날 작은 폰은 두 자리 등락이면 소수점을 뗀다(App.tsx specialPhone과 같게)
+ */
+export function settledPhone(m: Moment | undefined, opt: unknown, rec: Pick<DayRecord, 'pnl' | 'pnlRate' | 'credit'>): unknown {
+  if (!opt || typeof opt !== 'object' || (m !== 'bigLoss' && m !== 'bigWin' && m !== 'marginCall')) return opt;
+  const o = { ...(opt as Record<string, unknown>) };
+  if (typeof o.change === 'string') {
+    const c = pct(rec.pnlRate);
+    o.change = m === 'bigWin' && /\d\d\./.test(c) ? c.replace(/(\d+)\.(\d)/, (_, i: string, d: string) => String(Number(i) + (Number(d) >= 5 ? 1 : 0))) : c;
+  }
+  if (typeof o.amount === 'string') o.amount = signed(rec.pnl);
+  if (typeof o.ratio === 'string' && rec.credit && rec.credit.debt > 0) o.ratio = ratioText(rec.credit.ratio);
+  return o;
 }

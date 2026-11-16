@@ -7,8 +7,8 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, se
 const G = await import('./game.ts');
 const { social } = await import('./social.ts');
 const { FAKE } = await import('./socialLocal.ts');
-const { agoLabel, iGa, mySnapshot } = await import('./friends.ts');
-const { hasNewFriend, openingTab, seeNoteTab } = await import('./note.ts');
+const { agoLabel, dayLabel, friendOrder, iGa, josa, mySnapshot, threadOf } = await import('./friends.ts');
+const { openingTab, seeNoteTab } = await import('./note.ts');
 const { monthBudget } = await import('./budget.ts');
 const { LOTTERY, drawPrize, prizeLine } = await import('../data/lottery.ts');
 const P = await import('../engine/player.ts');
@@ -63,12 +63,13 @@ describe('받은 주식·복권 당첨금 (엔진)', () => {
     expect(monthBudget(g.account, G.world.calendar, t).lottery.count).toBe(1);
   });
 
-  it('지금 내 모습: 보유 금액, 누적 수익률, 보유 종목과 종목별 수익률', () => {
+  it('지금 내 모습: 보유 금액, 누적 수익률, 보유 종목과 종목별 수익률·평균 매수가', () => {
     const t = { day: d0 + 1, minute: 14 * 60 };
     const s = mySnapshot(g, t, 123);
     expect(s.at).toBe(123);
     expect(s.stocks).toBe(P.portfolio(g.account, G.world, t).stocks);
     expect(s.holdings.map((h) => h.stock)).toEqual(['dundeun-bank']);
+    expect(s.holdings[0]!.avg).toBe(Math.round(g.account.holdings['dundeun-bank']!.avg));
     expect(s.invest).toBeCloseTo(P.investProfit(g.account, G.world, t).rate, 9);
   });
 });
@@ -119,12 +120,65 @@ describe('친구·계정·복권 (가짜 서버 socialLocal)', () => {
     expect(await social.friendSnapshots(t)).toEqual(list);
   });
 
-  it('수첩 친구 칸: 친구의 새 모습이 있으면 점, 친구 칸을 보면 꺼진다. 계정이 있어야 마지막 칸으로 친구', () => {
+  it('친구들의 모습에 종목마다 평균 매수가', async () => {
+    const t = { day: G.start('평단').clock.game.day + 2, minute: 15 * 60 };
+    const list = await social.friendSnapshots(t);
+    const hs = Object.values(list).flatMap((s) => s?.holdings ?? []);
+    for (const h of hs) expect(h.avg).toBeGreaterThan(0);
+  });
+
+  it('수첩은 칸 넷 (친구 칸은 친구 화면으로): 예전 저장의 친구 칸은 가계부로', () => {
     const g = G.start('넷');
-    expect(hasNewFriend(g)).toBe(true);
-    seeNoteTab(g, 'friend');
-    expect(hasNewFriend(g)).toBe(false);
-    expect(openingTab(g)).toBe('friend');
+    g.note = { tab: 'friend' as never, diary: 999 };
+    expect(openingTab(g)).toBe('home');
+    seeNoteTab(g, 'dex');
+    expect(openingTab(g)).toBe('dex');
+  });
+
+  it('메시지: 1~40자, 보내면 내 말풍선, 친구가 보낸 것은 대화를 열면 읽음', async () => {
+    const eb = FAKE[0]!.code;
+    expect(social.messages(eb)).toEqual([]);
+    expect(await social.sendMessage(eb, '   ')).toBe('invalid');
+    expect(await social.sendMessage(eb, '가'.repeat(41))).toBe('invalid');
+    expect(await social.sendMessage(eb, '  나 또 물렸어 ')).toBe('ok');
+    expect(social.messages(eb)!.map((m) => [m.mine, m.text])).toEqual([[true, '나 또 물렸어']]);
+    expect(await social.sendMessage('ZZZZZZ', '안녕')).toBe('gone');
+    const { devIncoming } = await import('./socialLocal.ts');
+    devIncoming('나도', eb);
+    const f = social.friends().find((x) => x.code === eb)!;
+    expect(f.unread).toBe(1);
+    expect(f.last?.text).toBe('나도');
+    social.openChat(eb);
+    expect(social.friends().find((x) => x.code === eb)!.unread).toBe(0);
+    devIncoming('점심 사 줘', eb); // 대화가 열려 있으면 바로 읽음
+    expect(social.friends().find((x) => x.code === eb)!.unread).toBe(0);
+    social.openChat(null);
+  });
+
+  it('공개 설정: 기본 켬, 끄고 켤 수 있다', async () => {
+    expect(social.isPublic()).toBe(true);
+    await social.setPublic(false);
+    expect(social.isPublic()).toBe(false);
+    await social.setPublic(true);
+    expect(social.isPublic()).toBe(true);
+  });
+
+  it('끊기·차단: 목록과 메시지에서 빠지고, 차단하면 코드로 다시 못 찾는다. 풀면 다시 추가할 수 있다', async () => {
+    const eb = FAKE[0]!.code;
+    const gw = FAKE[1]!.code;
+    expect(await social.unfriend(gw)).toBe(true);
+    expect(social.friends().some((f) => f.code === gw)).toBe(false);
+    expect(await social.block(eb)).toBe(true);
+    expect(social.friends().some((f) => f.code === eb)).toBe(false);
+    expect(social.messages(eb)).toEqual([]);
+    expect(social.blocked().map((p) => p.name)).toEqual(['은빈']);
+    expect(await social.lookup(eb)).toBeNull();
+    expect(await social.addFriend(eb)).toBeNull();
+    await social.unblock(eb);
+    expect(social.blocked()).toEqual([]);
+    expect(social.friends().some((f) => f.code === eb)).toBe(false); // 저절로 친구가 되지는 않는다
+    expect(await social.addFriend(eb)).toMatchObject({ name: '은빈' });
+    await social.addFriend(gw);
   });
 
   it('복권: 하루 5장까지, 날이 바뀌면 다시', async () => {
@@ -198,5 +252,40 @@ describe('작은 글', () => {
   it('이름 뒤 이/가', () => {
     expect(iGa('은빈')).toBe('이');
     expect(iGa('건우')).toBe('가');
+  });
+});
+
+describe('친구 화면의 계산 (friends.ts)', () => {
+  const now = new Date(2026, 10, 16, 15, 0).getTime();
+  const f = (name: string, o: Partial<{ pub: boolean; online: boolean; seen: number | null; added: number }>) => ({
+    name,
+    code: name,
+    color: '',
+    added: 0,
+    pub: true,
+    online: false,
+    seen: null as number | null,
+    unread: 0,
+    last: null,
+    ...o,
+  });
+  it('목록 순서: 접속 중 → 최근 접속 → 접속 기록 없음 → 비공개(추가한 순), 순위 없음', () => {
+    const list = [
+      f('비공개', { pub: false, added: 1 }),
+      f('어제', { seen: now - 86_400_000, added: 2 }),
+      f('접속', { online: true, seen: now, added: 3 }),
+      f('없음', { added: 4 }),
+      f('방금', { seen: now - 600_000, added: 5 }),
+    ];
+    expect(friendOrder(list).map((x) => x.name)).toEqual(['접속', '방금', '어제', '없음', '비공개']);
+  });
+  it('조사·날짜 줄', () => {
+    expect(josa('은빈', '과', '와')).toBe('은빈과');
+    expect(josa('건우', '을', '를')).toBe('건우를');
+    expect(dayLabel(now - 3_600_000, now)).toBe('오늘');
+    expect(dayLabel(now - 86_400_000, now)).toBe('어제');
+    expect(dayLabel(new Date(2026, 10, 12, 21, 0).getTime(), now)).toBe('11월 12일');
+    const m = (at: number) => ({ id: String(at), mine: false, text: 'x', at, read: true });
+    expect(threadOf([m(now - 86_400_000), m(now - 86_000_000), m(now - 60_000)], now).map((r) => ('day' in r ? r.day : 'msg'))).toEqual(['어제', 'msg', 'msg', '오늘', 'msg']);
   });
 });

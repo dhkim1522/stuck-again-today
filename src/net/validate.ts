@@ -46,6 +46,25 @@ export function checkPassword(pw: string, loginId: string): string | null {
 /** 비밀번호 확인 칸 */
 export const checkPasswordConfirm = (pw: string, again: string): string | null => (pw === again ? null : FIELD_TEXT.passwordConfirm);
 
+/** 친구에게 보내는 메시지 한 개의 글자 수 (기획서 7장 "친구 화면": 짧은 자유 글) */
+export const MESSAGE_MAX = 40;
+
+/** 글자 수 (이모지 같은 두 칸 글자도 한 자로) */
+export const charCount = (s: string): number => [...s].length;
+
+/**
+ * 메시지 다듬기: 앞뒤 공백을 지운다. 1~40자, 줄바꿈·제어 문자가 없어야 한다.
+ * 맞으면 다듬은 글, 아니면 null (서버가 다시 본다)
+ */
+export function cleanMessage(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.normalize('NFC').trim();
+  const n = charCount(s);
+  if (n < 1 || n > MESSAGE_MAX) return null;
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s)) return null;
+  return s;
+}
+
 /** 서버 오류 → 칸 아래 글 (가입·로그인 칸에서 쓰는 것만. 나머지는 null) */
 export function fieldTextOf(code: ErrorCode): string | null {
   switch (code) {

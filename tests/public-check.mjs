@@ -1,4 +1,4 @@
-// 공개 판(테스트 탭 없는 판) 마무리 검수: 가입 검사 규칙, 수첩 다섯 칸, 설정(게임·소리·기록, 테스트 탭 없음),
+// 공개 판(테스트 탭 없는 판) 마무리 검수: 가입 검사 규칙, 수첩 네 칸과 친구 창, 설정(게임·소리·기록, 테스트 탭 없음),
 // 배경음 켜고 끄기, 로그아웃/다시 로그인, 결산 카드 저장(PNG), 시험 단추가 없는지.
 //   PLAY_BASE=https://stuck-again-today.dhplay.workers.dev/ node tests/public-check.mjs
 // 끝나면 qa 계정을 지운다(server 폴더에서):
@@ -20,7 +20,7 @@ const check = (ok, what, extra = '') => {
   console.log(`${ok ? '통과' : '실패'}  ${what}${extra ? `  [${extra}]` : ''}`);
   return ok;
 };
-const ID = `qa${Date.now().toString(36).slice(-6)}x`;
+const ID = `qa${Date.now().toString(36).slice(-6)}x7`; // 숫자를 꼭 넣어 "비밀번호=아이디" 검사가 규칙 검사에 먼저 걸리지 않게
 const PW = 'mulyeotda1';
 
 const c = await launch({ port: 9391 });
@@ -52,6 +52,14 @@ const closeNote = async () => {
   if (await has('.nb')) await c.eval(`document.querySelector('.nb-close').click()`);
   await sleep(900);
 };
+const openFriends = async () => {
+  if (!(await has('.fw'))) await c.eval(`document.querySelector('button.hbtn[aria-label^="친구"]').click()`);
+  await sleep(1200);
+};
+const closeFriends = async () => {
+  if (await has('.fw-hb.x')) await c.eval(`document.querySelector('.fw-hb.x').click()`);
+  await sleep(900);
+};
 const openSet = async () => {
   await c.eval(`document.querySelector('button.hbtn[aria-label="설정"]').click()`);
   await sleep(900);
@@ -73,10 +81,10 @@ try {
   check(!(await has('.ffchip, [aria-label^="테스트"]')), '장면에 시험 단추·빠르게 감기 딱지 없음');
   await snap('02-scene', '첫 아침 (시험 단추 없음)');
 
-  // ── 수첩 다섯 칸 ──
+  // ── 수첩 네 칸 (친구는 친구 창으로, 2026-11-16) ──
   await openNote();
   const tabs = await c.eval(`[...document.querySelectorAll('.nb-tab')].map(e=>e.textContent.trim())`);
-  check(JSON.stringify(tabs) === JSON.stringify(['가계부', '목표', '일기', '친구', '도감']), '수첩 칸 다섯', tabs.join('|'));
+  check(JSON.stringify(tabs) === JSON.stringify(['가계부', '목표', '일기', '도감']), '수첩 칸 넷', tabs.join('|'));
   for (const [i, n] of ['가계부', '목표', '일기', '도감'].entries()) {
     await c.clickText(n, '.nb-tab');
     await sleep(1200);
@@ -86,9 +94,12 @@ try {
   }
 
   // ── 가입 검사 규칙 ──
-  await c.clickText('친구', '.nb-tab');
-  await sleep(1500);
-  check(await has('input[aria-label="아이디"]'), '친구 칸: 가입 창(간단 가입)');
+  await closeNote();
+  await openFriends();
+  check(await has('.fw-intro'), '친구 창: 가입 전 소개 한 장');
+  await c.clickExact('간단 가입');
+  await sleep(900);
+  check(await has('input[aria-label="아이디"]'), '간단 가입 창');
   check(await goDisabled(), '빈 칸이면 가입 단추 비활성');
   await type('input[aria-label="아이디"]', 'ab');
   await type('input[aria-label="닉네임"]', 'a b');
@@ -124,10 +135,10 @@ try {
   await sleep(900);
   if (await c.eval(`document.body.innerText.includes('나중에')`)) await c.clickExact('나중에');
   await sleep(1500);
-  const fr = await c.eval(`document.querySelector('.nb')?.innerText`);
-  check(/친구 코드|친구 없|친구 추가|코드/.test(fr ?? ''), '가입 뒤 친구 칸', (fr ?? '').replace(/\n/g, ' / ').slice(0, 100));
-  await snap('07-friend-after', '가입 뒤 친구 칸');
-  await closeNote();
+  const fr = await c.eval(`document.querySelector('.fw')?.innerText`);
+  check(/친구 없음/.test(fr ?? ''), '가입 뒤 친구 창: 친구 없음', (fr ?? '').replace(/\n/g, ' / ').slice(0, 100));
+  await snap('07-friend-after', '가입 뒤 친구 창');
+  await closeFriends();
 
   // ── 설정 ──
   await openSet();
@@ -160,10 +171,8 @@ try {
   await sleep(1500);
   check(!(await has('.rec.acct')), '로그아웃 뒤 계정 줄 사라짐');
   await closeSet();
-  await openNote();
-  await c.clickText('친구', '.nb-tab');
-  await sleep(1500);
-  check(await has('input[aria-label="아이디"]'), '로그아웃 뒤 친구 칸은 가입부터');
+  await openFriends();
+  check(await has('.fw-intro'), '로그아웃 뒤 친구 창은 소개(가입 전)부터');
   await c.clickExact('이어 하기');
   await sleep(800);
   await type('input[aria-label="아이디"]', ID);
@@ -174,10 +183,10 @@ try {
   await type('input[aria-label="비밀번호"]', PW);
   await c.clickExact('로그인');
   await sleep(3500);
-  const afterLogin = await c.eval(`document.querySelector('.nb')?.innerText`);
-  check(!(await has('input[aria-label="아이디"]')), '다시 로그인되어 친구 칸으로', (afterLogin ?? '').replace(/\n/g, ' / ').slice(0, 80));
-  await snap('12-relogin', '다시 로그인 뒤 친구 칸');
-  await closeNote();
+  const afterLogin = await c.eval(`document.querySelector('.fw')?.innerText`);
+  check(!(await has('input[aria-label="아이디"]')) && (await has('.fw-tabs')), '다시 로그인되어 친구 창으로', (afterLogin ?? '').replace(/\n/g, ' / ').slice(0, 80));
+  await snap('12-relogin', '다시 로그인 뒤 친구 창');
+  await closeFriends();
   await openSet();
   await c.clickText('기록', '.stab');
   await sleep(600);

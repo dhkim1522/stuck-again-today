@@ -1,63 +1,194 @@
-/* 친구 칸·친구 추가·즉석 복권·간단 가입·친구 시작 카드 (V3-3). 시안: docs/pixel/notebook.src.html #friend, lottery.src.html
-   친구 칸은 수첩 종이 위(색 이름은 notebook.css의 종이 잉크), 창들은 폰 모달과 같은 틀로 수첩 위에 뜬다. */
+/* 친구 창 (Friends.tsx, 사용자 결정 2026-11-16). 시안: docs/pixel/friends.src.html
+   수첩·설정과 같은 자리(x 12, y 100, 366×616)의 "메신저 창": 어두운 판에 연보라 테(그림), 머리줄이 통째로 연보라(--friend)에 어두운 글자.
+   줄은 설정처럼 곧은 2px --line. 접속 중 표시는 초록 --on(이 화면에서만).
+   아래쪽은 창 위에 뜨는 즉석 복권·간단 가입·친구 시작 카드·기록 고르기 (V3-3, 시안 lottery.src.html). */
 
-/* ───────── 친구 칸 (종이) ───────── */
-.fr { display: flex; flex-direction: column; }
-.fr-ava { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--pen, #2a2550); padding-bottom: 2px; box-sizing: border-box; }
-.fr-ava.me { background: var(--pen); color: var(--paper); }
-.fr-ava.sm { width: 24px; height: 24px; }
-/* 사람마다 카드 하나 (사이에 점선): 머리줄(아바타·이름·기준 시각), 보유 금액, 누적 수익률, 보유 종목과 종목별 수익률 */
-.fr-fe { padding: 10px 0 6px; display: flex; flex-direction: column; gap: 6px; }
-.fr-fe + .fr-fe { margin-top: 6px; padding-top: 14px; background: repeating-linear-gradient(to right, var(--pen-dim) 0 4px, transparent 4px 8px) left top / 100% 2px no-repeat; }
-.fr-fe .fh { display: flex; align-items: center; gap: 10px; }
-.fr-fe .nmc { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fr-fe .when { white-space: nowrap; }
-.fr-fe .nw { padding: 1px 6px 3px; background: var(--pen-up); color: var(--paper); margin-left: 6px; }
-.fr-kv { align-items: baseline; }
-.fr-kv > :last-child { white-space: nowrap; margin-left: auto; }
-.fr-hold { list-style: none; margin: 2px 0 0; padding: 6px 0 0; display: flex; flex-direction: column; gap: 2px; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) left top / 100% 2px no-repeat; }
-.fr-hold li { min-height: 26px; align-items: center; }
-.fr-hold li > :first-child { overflow: hidden; text-overflow: ellipsis; }
-.fr-fe.none .fh .nmc { color: var(--pen-dim); }
-/* 종이 단추 (친구 추가, 친구 코드 넣기)와 종이 위 주 단추 (초대장 보내기) */
-.fr-pbtn { height: 48px; background: var(--paper-2); color: var(--pen); box-shadow: inset 0 -4px 0 var(--rule); padding-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; flex: none; transition: box-shadow 70ms, padding 70ms; }
-.fr-pbtn:active { box-shadow: none; padding-bottom: 0; }
-.fr-pbtn .icon { image-rendering: pixelated; }
-.fr-pbtn.main { background: var(--sun); color: var(--sheet); box-shadow: inset 0 -4px 0 var(--sun-deep); gap: 2px; white-space: nowrap; padding-left: 0; padding-right: 0; }
-.fr-pbtn.main .fr-tk { margin-left: 2px; }
-.fr-add { margin-top: 16px; }
-/* 친구 없음: 흐린 실 전화기, 이름 한 줄, 단추 둘 */
-.fr-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 0 8px; }
-.fr-empty canvas { width: 96px; height: 64px; image-rendering: pixelated; }
-.fr-empty .fr-pbtn.main { margin-top: 8px; }
+.fw, .fw-shade { --friend: #cdbcf0; --friend-deep: #9d8fd0; --on: #a8dcae; }
+
+/* ───────── 창 ───────── */
+.fw-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
+.fw { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; overflow: hidden; }
+.fw-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
+/* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (단추는 그 위에) */
+.fw-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
+.fw-title { position: absolute; left: 22px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: #151228; pointer-events: none; }
+.fw-title canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.fw-hb { position: absolute; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #2a2550; }
+.fw-hb:active { background: var(--friend-deep); }
+.fw-hb.x { right: 22px; }
+.fw-hb.more { right: 70px; }
+.fw-hb.bk { left: 14px; }
+.fw-dname { position: absolute; left: 62px; top: 10px; height: 40px; right: 120px; display: flex; align-items: center; gap: 10px; color: #151228; pointer-events: none; }
+.fw-dname .t11b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fw-mini, .fw-tkpic { image-rendering: pixelated; flex: none; }
+.fw-tkpic { width: 24px; height: 16px; }
+
+/* 탭 셋 (설정의 탭과 같은 틀, 고른 탭은 연보라) */
+.fw-tabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, 106px); gap: 6px; }
+.fw-tab { height: 44px; background: var(--card); color: var(--sub); display: flex; align-items: center; justify-content: center; gap: 6px; padding-bottom: 2px; }
+.fw-tab[aria-selected="true"] { background: var(--friend); color: #151228; }
+.fw-sc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.fw-sc::-webkit-scrollbar, .fw-scroll::-webkit-scrollbar { display: none; }
+.fw-pane { display: flex; flex-direction: column; }
+.fw-dim { color: var(--dim); }
+.fw .btn { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.fw .btn:disabled { background: var(--line); color: var(--dim); box-shadow: none; padding-bottom: 0; cursor: default; }
+
+/* 아바타: 고른 색 바탕에 이름 첫 글자, 나는 잉크 바탕에 "나". 접속 중이면 오른쪽 아래 초록 점 */
+.fw-avaw { position: relative; flex: none; display: flex; }
+.fw-ava { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: #151228; padding-bottom: 2px; box-sizing: border-box; }
+.fw-ava.me { background: var(--ink); }
+.fw-ava.sm { width: 28px; height: 28px; }
+.fw-avaw .on { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; background: var(--on); box-shadow: 0 0 0 2px var(--sheet); }
+.fw-row.mine .fw-avaw .on { box-shadow: 0 0 0 2px var(--card); }
+
+/* 목록 한 줄 (68px) */
+.fw-lhead { display: flex; justify-content: space-between; align-items: flex-end; padding: 16px 0 6px; color: var(--dim); }
+.fw-row { width: 100%; height: 68px; flex: none; display: flex; align-items: center; gap: 12px; box-shadow: inset 0 -2px 0 var(--line); padding: 0 2px; box-sizing: border-box; text-align: left; }
+button.fw-row:active { background: var(--card); }
+.fw-row.mine { background: var(--card); box-shadow: none; padding: 0 12px; margin-top: 16px; }
+.fw-row .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fw-row .nm .n { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fw-row .nm .n > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.fw-row .nm .s { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 22px; }
+.fw-row .pr { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.fw-row .pr small { font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; color: var(--sub); }
+.fw .fw-dot { width: 8px; height: 8px; background: var(--up); flex: none; display: inline-block; }
+.fw-row .nw { padding: 1px 6px 3px; background: var(--sun); color: #151228; }
+.onl { color: var(--on, #a8dcae); }
+
+/* 친구 없음 */
+.fw-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0 8px; }
+.fw-cups { width: 96px; height: 64px; image-rendering: pixelated; }
+.fw-empty .btn { align-self: stretch; }
+.fw-empty .fw-inv { margin-top: 8px; }
+.fw .btn.fw-inv { gap: 2px; padding-left: 0; padding-right: 0; }
+
 /* 복권 딱지 (초대장 보내기 단추 안) */
-.fr-tk { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 3px; background: var(--sheet); color: var(--sun); margin-left: 4px; }
+.fr-tk { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 3px; background: var(--sheet); color: var(--sun); margin-left: 4px; white-space: nowrap; }
 .fr-tk canvas { width: 24px; height: 16px; image-rendering: pixelated; }
 .fr-tk.off { color: var(--dim); }
 
-/* ───────── 친구 추가 창 (수첩 위 모달) ───────── */
+/* 추가 탭 */
+.fw-add { gap: 12px; padding-top: 16px; }
+.fw-codebox { background: var(--card); padding: 10px 14px 12px; display: flex; align-items: center; gap: 10px; }
+.fw-codebox .col { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.fw-codebox .code { letter-spacing: 4px; text-shadow: 2px 0 currentColor; }
+.fw-copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; text-align: center; }
+.fw-copy:active { background: var(--card); }
+.fw-lab { margin-top: 8px; }
+.fw-inrow { display: flex; gap: 8px; }
+.fw-field { height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; min-width: 0; font-family: G11, sans-serif; }
+.fw-field::placeholder { color: var(--dim); }
+.fw-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
+.fw-inrow .fw-field { flex: 1; letter-spacing: 4px; }
+.fw-inrow .btn { width: 88px; }
+.fw-warn { color: var(--sun); margin-top: -4px; }
+.fw-found { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+
+/* 나 탭 */
+.fw-me { padding-top: 16px; }
+.fw-lab2 { color: var(--sub); margin: 0 0 8px; }
+.fw-lab2.gap { margin-top: 20px; }
+.fw-me .fw-row.mine { margin-top: 0; }
+.fw-blk { display: flex; align-items: center; gap: 12px; min-height: 60px; box-shadow: inset 0 -2px 0 var(--line); }
+.fw-blk .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fw-sbtn { height: 40px; padding: 0 14px 6px; background: var(--card); box-shadow: inset 0 -4px 0 var(--line); text-align: center; flex: none; }
+.fw-sbtn:active { box-shadow: none; padding-bottom: 2px; }
+
+/* ───────── 상세 ───────── */
+.fw-d { position: absolute; left: 18px; top: 64px; width: 330px; height: 538px; display: flex; flex-direction: column; background: var(--sheet); }
+.fw-dstat { display: flex; align-items: center; gap: 8px; height: 26px; color: var(--sub); flex: none; }
+.fw-dstat i { width: 10px; height: 10px; background: var(--on); }
+.fw-sum { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; flex: none; }
+.fw-sum .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fw-sum .kv > :last-child { white-space: nowrap; }
+.fw-sum .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.fw-sum .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.fw-priv { background: var(--card); padding: 14px; display: flex; align-items: center; gap: 12px; margin-top: 6px; color: var(--sub); flex: none; }
+.fw-chips { display: flex; gap: 8px; margin: 12px 0 8px; flex: none; }
+.fw-chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); display: flex; align-items: center; gap: 8px; }
+.fw-chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.fw-dpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fw-chat.priv { margin-top: 12px; }
+.fw-scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.fw-dpanel > .fw-scroll { flex: 1; min-height: 0; }
+.fw-hhead { display: flex; justify-content: space-between; padding: 4px 2px; color: var(--dim); flex: none; }
+.fw-hrow { height: 64px; flex: none; display: flex; align-items: center; gap: 12px; box-shadow: inset 0 -2px 0 var(--line); padding: 0 2px; }
+.fw-hrow .logo, .fw-nologo { width: 40px; height: 40px; flex: none; image-rendering: pixelated; }
+.fw-hrow .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fw-hrow .nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fw-hempty { padding: 28px 0; text-align: center; color: var(--dim); }
+
+/* 메시지: 친구 말은 왼쪽 --card, 내 말은 오른쪽 연보라. 날짜 줄은 가운데. 아래부터 찬다 */
+.fw-thread .tin { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 4px 0 10px; }
+.fw-day { align-self: center; color: var(--dim); padding: 4px 0; }
+.fw-msg { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
+.fw-msg.me { flex-direction: row-reverse; align-self: flex-end; }
+.fw-msg .bub { max-width: 236px; padding: 7px 12px 9px; background: var(--card); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
+.fw-msg.me .bub { background: var(--friend); color: #151228; }
+.fw-msg.pending .bub { opacity: 0.6; }
+.fw-msg .tm { color: var(--dim); white-space: nowrap; }
+.fw-msg.in { animation: bubin 240ms var(--ease-out) both; }
+.fw-mempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--dim); }
+.fw-plane { width: 64px; height: 48px; image-rendering: pixelated; }
+.fw-sendfail { margin: 0 0 6px; flex: none; }
+.fw-send { display: flex; gap: 8px; flex: none; padding-top: 8px; box-shadow: inset 0 2px 0 var(--line); }
+.fw-send .fbox { flex: 1; min-width: 0; position: relative; }
+.fw-send .fw-field { width: 100%; padding-right: 64px; }
+.fw-send .cnt { position: absolute; right: 12px; top: 15px; color: var(--dim); pointer-events: none; }
+.fw-send .cnt.full { color: var(--sun); }
+.fw-send .btn { width: 88px; }
+
+/* ⋯ 차림표: 바깥 2px 어두운 테 + 안쪽 --line 판 */
+.fw-menu-bg { position: absolute; inset: 0; z-index: 1; }
+.fw-menu { position: absolute; right: 22px; top: 54px; width: 190px; background: var(--bg); z-index: 2; padding: 2px; }
+.fw-menu .mi { background: var(--line); display: flex; flex-direction: column; }
+.fw-menu button { height: 52px; padding: 0 16px 2px; text-align: left; }
+.fw-menu button:active { background: var(--dim); }
+.fw-menu button + button { box-shadow: inset 0 2px 0 var(--card); }
+
+/* 가입 전: 소개 한 장 */
+.fw-intro { position: absolute; left: 18px; top: 66px; width: 330px; height: 534px; display: flex; flex-direction: column; gap: 10px; }
+.fw-ex { background: var(--card); padding: 8px 12px 12px; display: flex; flex-direction: column; }
+.fw-ex .extag { align-self: flex-start; background: var(--line); color: var(--sub); padding: 1px 8px 3px; margin-bottom: 2px; }
+.fw-ex .bub { background: var(--line); }
+.fw-ex .fw-msg.me .bub { background: var(--friend); }
+.fw-ex .fw-row { height: 60px; }
+.fw-ex .fw-row:last-of-type { box-shadow: none; }
+.fw-ex .fw-avaw .on { box-shadow: 0 0 0 2px var(--card); }
+.fw-ex .fw-msg { margin-top: 4px; }
+.fw-motto { text-align: center; margin: 6px 0 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.fw-feats { list-style: none; margin: 0; padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
+.fw-feats li { display: flex; align-items: center; gap: 12px; height: 34px; }
+.fw-feats .feat { color: var(--friend); }
+.fw-intro .fw-join { margin-top: auto; }
+.fw-lnk { align-self: center; height: 40px; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-align: center; }
+
+/* 움직임 (UI_RULES: steps() 없이 --ease-out): 창은 0.28초에 오른쪽에서 살짝 밀려 들어오며 나타나고, 닫으면 들어온 길로.
+   상세는 0.24초에 오른쪽에서 밀려 들어오고 뒤로 가면 0.2초에 오른쪽으로 빠진다. 새 말풍선은 아래에서 살짝 올라온다 */
+@keyframes fwin { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes fwout { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
+@keyframes fwpush { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes fwpop { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(40px); } }
+@keyframes bubin { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes menuin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.fw-shade.in { animation: fade var(--sheet-move) both; }
+.fw-shade.out { animation: unfade var(--sheet-move) both; pointer-events: none; }
+.fw.in { animation: fwin var(--sheet-move) both; }
+.fw.out { animation: fwout var(--sheet-move) both; pointer-events: none; }
+.fw-d.in { animation: fwpush 240ms var(--ease-out) both; }
+.fw-d.out { animation: fwpop 200ms var(--ease-out) both; pointer-events: none; }
+.fw-menu.in { animation: menuin 180ms var(--ease-out) both; }
+.reduce-motion .fw, .reduce-motion .fw-shade, .reduce-motion .fw * { animation: none !important; }
+
+/* ───────── 창 위에 뜨는 창 (복권, 간단 가입) ───────── */
 .event-layer.fr-layer, .event-layer.lot-layer, .event-layer.ac-layer { z-index: 6; }
 .event-layer.fr-layer .scrim, .event-layer.lot-layer .scrim, .event-layer.ac-layer .scrim { animation: fade 400ms var(--ease-out) both; }
 .event-layer.fr-layer .modal, .event-layer.lot-layer .modal, .event-layer.ac-layer .modal { animation: rise 400ms var(--ease-out) both; }
-.modal.fr-addm { top: 120px; padding: 20px; gap: 12px; }
-.fr-codebox { background: var(--card); padding: 10px 14px 12px; display: flex; align-items: center; gap: 10px; }
-.fr-codebox .col { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.fr-codebox .code { letter-spacing: 4px; text-shadow: 2px 0 currentColor; }
 .fr-copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; }
 .fr-copy:active { background: var(--card); }
-.btn.fr-inv { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; }
-.fr-lab { margin-top: 8px; }
-.fr-inrow { display: flex; gap: 8px; }
-.fr-field { flex: 1; min-width: 0; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; letter-spacing: 4px; outline: none; font-family: G11, sans-serif; }
-.fr-field::placeholder { color: var(--dim); letter-spacing: 4px; }
-.fr-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
-.btn.fr-addbtn { flex: none; width: 88px; }
 .fr-addm .btn:disabled, .ac-modal .btn:disabled { background: var(--line); color: var(--dim); box-shadow: none; padding-bottom: 0; cursor: default; }
-.fr-warn { color: var(--sun); margin-top: -4px; }
-.fr-found { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
-.fr-found .fr-ava { color: var(--sheet); }
-.fr-addm > .btn { flex: none; }
-
 /* ───────── 즉석 복권 ───────── */
 .modal.lot-modal { top: 104px; padding: 20px; gap: 14px; }
 .lot-modal .meta { display: flex; align-items: center; gap: 10px; }

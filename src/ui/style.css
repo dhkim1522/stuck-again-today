@@ -63,6 +63,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outli
 .hud { position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: flex-start; z-index: 4; pointer-events: none; }
 .hud button { pointer-events: auto; }
 .clock { background: var(--hud); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+/* 아이콘이 셋(수첩·친구·설정)이라 첫 줄에 시각과 장소(4자까지), 둘째 줄에 날짜·요일 (시안 friends.src.html #hud-long) */
+.clock .crow { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.clock > .t9 { white-space: nowrap; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 /* 아이콘 둘: 52×52, 사이 4px, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }

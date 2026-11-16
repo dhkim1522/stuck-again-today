@@ -18,6 +18,8 @@ export interface Me extends Profile {
   member: boolean;
   /** 이 계정에 패스키가 몇 개 */
   passkeys: number;
+  /** 친구에게 내 기록 보이기 (끄면 친구에게 이름·색·코드만 간다) */
+  pub: boolean;
 }
 
 export interface Session {
@@ -55,11 +57,13 @@ export interface SnapshotHolding {
   stock: string;
   /** 그 종목의 수익률 (평가 금액 ÷ 산 금액 - 1, 0.12 = +12%) */
   rate: number;
+  /** 평균 매수가 (원. 친구 화면, 사용자 결정 2026-11-16. 예전 게임이 올린 것에는 없다) */
+  avg?: number;
 }
 
 /**
  * 내 지금 상태 한 장. 게임이 열려 있을 때 올리고, 친구는 사람마다 최신 한 장을 받는다(사용자 결정, 2026-11-15).
- * 현금·총자산은 넣지 않는다.
+ * 현금·총자산·수량은 넣지 않는다. 종목마다 평균 매수가는 넣는다(친구 화면, 2026-11-16).
  */
 export interface Snapshot {
   /** 보유 금액: 주식 평가 금액 (원) */
@@ -83,8 +87,30 @@ export interface StoredSnapshot extends Snapshot {
 export interface Friend extends Profile {
   /** 친구가 된 때 (ms) */
   since: number;
-  /** 이 친구의 최신 한 장 (아직 올린 적이 없으면 null) */
+  /** 친구가 기록을 보이게 해 두었나. 끄면 아래 online·seenAt·snapshot은 서버가 비워서 보낸다 */
+  pub: boolean;
+  /** 접속 중 (마지막 접속 신호가 3분 안) */
+  online: boolean;
+  /** 마지막 접속 신호 (서버 시각 ms, 비공개거나 아직 없으면 null) */
+  seenAt: number | null;
+  /** 이 친구의 최신 한 장 (아직 올린 적이 없거나 비공개면 null) */
   snapshot: StoredSnapshot | null;
+  /** 이 친구가 보낸 메시지 중 내가 안 읽은 수 */
+  unread: number;
+  /** 그중 가장 늦은 것 (위쪽 알림 한 줄) */
+  lastUnread: { id: number; text: string; at: number } | null;
+}
+
+/** 1:1 메시지 하나 */
+export interface Message {
+  id: number;
+  /** 내가 보낸 것 */
+  mine: boolean;
+  text: string;
+  /** 보낸 때 (서버 시각 ms) */
+  at: number;
+  /** 받는 사람이 읽었나 */
+  read: boolean;
 }
 
 export interface FriendList {
@@ -165,6 +191,9 @@ export type ErrorCode =
   | 'already-joined'
   | 'too-late'
   | 'passkey-failed'
+  | 'not-friends'
+  | 'bad-message'
+  | 'too-many'
   | 'server';
 
 /**

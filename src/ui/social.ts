@@ -1,4 +1,4 @@
-// 친구·계정·초대 복권의 "서버 쪽 일"을 한 곳에 모은다 (V3-3, 기획서 7장 "V3 세부 기획").
+// 친구·계정·초대 복권·메시지의 "서버 쪽 일"을 한 곳에 모은다 (V3-3, 기획서 7장 "V3 세부 기획"·"친구 화면").
 // 화면(Friends.tsx, Lottery.tsx, Account.tsx, JoinCard.tsx)은 이 파일의 social만 부른다.
 //
 // 구현은 둘: 서버 주소(VITE_SERVER_URL, 개발 서버면 localhost:8787)가 있으면 진짜 서버(socialServer.ts → src/net),
@@ -26,11 +26,21 @@ export interface Profile {
 export interface Friend extends Profile {
   /** 친구가 된 차례 (작을수록 먼저) */
   added: number;
+  /** 친구가 기록을 보이게 해 두었나 (끄면 이름만: 접속·금액·종목을 모른다) */
+  pub: boolean;
+  /** 접속 중 (게임 화면을 보고 있다) */
+  online: boolean;
+  /** 마지막 접속 (이 기기 시계 ms). 비공개거나 아직 모르면 null */
+  seen: number | null;
+  /** 이 친구가 보낸 메시지 중 안 읽은 수 */
+  unread: number;
+  /** 그중 가장 늦은 것 (위쪽 알림 한 줄 "은빈: 나 또 물렸어") */
+  last: { id: string; text: string; at: number } | null;
 }
 
 /**
- * 친구 칸에 보이는 한 사람의 모습 (사용자 결정 2026-11-15, 단순하게): 그 사람이 마지막으로 게임을 한 때의
- * 보유 금액(주식 평가 금액), 누적 수익률, 보유 종목과 종목별 수익률. 오늘의 한 줄·그날 매매는 없다.
+ * 친구 화면에 보이는 한 사람의 모습 (사용자 결정 2026-11-15·16): 그 사람이 마지막으로 게임을 한 때의
+ * 보유 금액(주식 평가 금액), 누적 수익률, 보유 종목과 종목별 평균 매수가·수익률. 오늘의 한 줄·그날 매매는 없다.
  */
 export interface FriendSnapshot {
   /** 언제 기준인지 (현실 시각 ms) */
@@ -39,9 +49,26 @@ export interface FriendSnapshot {
   stocks: number;
   /** 누적 수익률 (투자로 번 돈 ÷ 처음 현금) */
   invest: number;
-  /** 보유 종목과 종목별 수익률 (평균 단가 대비), 평가 금액이 큰 순 */
-  holdings: { stock: string; rate: number }[];
+  /** 보유 종목과 종목별 수익률 (평균 매수가 대비)·평균 매수가(원, 예전 기록에는 없다), 평가 금액이 큰 순 */
+  holdings: { stock: string; rate: number; avg?: number }[];
 }
+
+/** 1:1 메시지 하나 */
+export interface ChatMessage {
+  id: string;
+  /** 내가 보낸 것 */
+  mine: boolean;
+  text: string;
+  /** 보낸 때 (이 기기 시계 ms) */
+  at: number;
+  /** 받는 사람이 읽었나 */
+  read: boolean;
+  /** 서버에 가는 중 (보내자마자 말풍선을 먼저 띄운다) */
+  pending?: boolean;
+}
+
+/** 메시지 보내기: 됐다 / 글이 규칙에 안 맞다 / 너무 빨리 많이(도배) / 이제 친구가 아니다 / 서버에 닿지 않는다 */
+export type SendResult = 'ok' | 'invalid' | 'too-many' | 'gone' | 'offline';
 
 /** 긁는 즉석 복권 한 장 (뽑기는 서버가 한다) */
 export interface Ticket {
@@ -99,16 +126,35 @@ export interface SocialApi {
 
   /** 친구 목록 (추가한 차례) */
   friends(): Friend[];
-  /** 코드로 사람 찾기 (친구 추가 창). 없으면 null */
+  /** 코드로 사람 찾기 (친구 추가 탭). 없거나 차단한 사이면 null */
   lookup(code: string): Promise<Profile | null>;
   addFriend(code: string): Promise<Friend | null>;
   /**
-   * 친구들의 마지막 모습 (친구 코드 → 모습, 아직 한 번도 안 올렸으면 null).
+   * 친구들의 마지막 모습 (친구 코드 → 모습, 아직 한 번도 안 올렸거나 비공개면 null).
    * now는 내 게임 시각: 가짜 자료가 같은 세상에서 값을 만들 때만 쓴다(서버는 쓰지 않는다)
    */
   friendSnapshots(now: GameTime): Promise<Record<string, FriendSnapshot | null>>;
-  /** 친구들의 모습 중 가장 늦은 기준 시각 (수첩 친구 칸의 새 점). 아직 모르면 0 */
-  friendsUpdatedAt(): number;
+  /** 친구 창이 열려 있다/닫혔다: 열린 동안은 친구 목록(접속·안 읽은 메시지)을 더 자주 받는다 */
+  watchFriends(on: boolean): void;
+  /** 친구 끊기 (서로의 목록에서 빠지고 메시지도 지워진다) */
+  unfriend(code: string): Promise<boolean>;
+  /** 차단 (친구에서 빠지고, 서로 메시지·코드로 추가가 안 된다) */
+  block(code: string): Promise<boolean>;
+  /** 차단 풀기 (다시 코드로 추가할 수 있다. 저절로 친구가 되지는 않는다) */
+  unblock(code: string): Promise<boolean>;
+  /** 내가 차단한 사람 (가까이 둔 사본. 나 탭을 열 때 loadBlocked) */
+  blocked(): Profile[];
+  loadBlocked(): Promise<void>;
+  /** 친구에게 내 기록 보이기 (기본 켬. 끄면 친구에게 이름만) */
+  isPublic(): boolean;
+  setPublic(on: boolean): Promise<boolean>;
+
+  /** 그 친구와의 메시지 (오래된 것부터). 아직 받지 않았으면 null */
+  messages(code: string): ChatMessage[] | null;
+  /** 대화를 열었다(code)/닫았다(null): 열린 동안 몇 초마다 새 메시지를 받고, 받은 것은 읽은 것으로 */
+  openChat(code: string | null): void;
+  /** 메시지 보내기 (1~40자, 줄바꿈 없음) */
+  sendMessage(code: string, text: string): Promise<SendResult>;
   /**
    * 내 모습을 친구들이 볼 수 있게 올린다 (게임을 하는 동안 가끔, 매매·결산 뒤). t는 기준 게임 시각.
    * 보이는 값이 그대로면 몇 분에 한 번만 다시 올린다(언제 기준인지만 새로)

@@ -1,5 +1,5 @@
-// 내 지금 상태 한 장: 보유 금액(주식 평가 금액), 보유 종목마다 수익률, 누적 수익률, 기준 게임 시각.
-// 현금·총자산·수량·평단은 넣지 않는다(사용자 결정, 2026-11-15, 기획서 7장 "V3 세부 기획").
+// 내 지금 상태 한 장: 보유 금액(주식 평가 금액), 보유 종목마다 수익률과 평균 매수가, 누적 수익률, 기준 게임 시각.
+// 현금·총자산·수량은 넣지 않는다(사용자 결정, 2026-11-15). 평균 매수가는 친구 화면에서 보인다(사용자 결정, 2026-11-16).
 
 import { investProfit, portfolio, type Account, type GameWorld } from '../engine/player.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -16,7 +16,7 @@ export function snapshotOf(a: Account, world: GameWorld, t: GameTime): Snapshot 
     holdings: p.holdings
       .filter((h) => h.qty > 0)
       .sort((x, y) => y.value - x.value)
-      .map((h) => ({ stock: h.stock, rate: clamp(h.pnlRate, -1, 1000) })),
+      .map((h) => ({ stock: h.stock, rate: clamp(h.pnlRate, -1, 1000), avg: Math.round(clamp(h.avg, 0, 1e15)) })),
     date: world.calendar.dateOf(t.day),
     minute: Math.floor(t.minute),
   };
@@ -30,6 +30,6 @@ export function sameSnapshot(x: Snapshot | null | undefined, y: Snapshot): boole
     x.held === y.held &&
     r(x.totalRate) === r(y.totalRate) &&
     x.holdings.length === y.holdings.length &&
-    x.holdings.every((h, i) => h.stock === y.holdings[i]!.stock && r(h.rate) === r(y.holdings[i]!.rate))
+    x.holdings.every((h, i) => h.stock === y.holdings[i]!.stock && r(h.rate) === r(y.holdings[i]!.rate) && h.avg === y.holdings[i]!.avg)
   );
 }

@@ -111,18 +111,29 @@ async function player(port, who) {
       if (!(await p.has('.nb'))) await c.eval(`document.querySelector('button.hbtn[aria-label^="수첩"]').click()`);
       await sleep(900);
     },
-    async closeNote() {
-      if (await p.has('.nb')) await c.eval(`document.querySelector('.nb-close').click()`);
+    /** 친구 창 (오른쪽 위 셋째 아이콘, 2026-11-16) */
+    async openFriends() {
+      if (!(await p.has('.fw'))) await c.eval(`document.querySelector('button.hbtn[aria-label^="친구"]').click()`);
+      await sleep(1000);
+    },
+    async closeFriends() {
+      if (await p.has('.fw-hb.x')) await c.eval(`document.querySelector('.fw-hb.x').click()`);
       await sleep(900);
     },
+    /** 친구 창의 친구(목록) 탭. 상세가 열려 있으면 목록으로 */
     async friendTab() {
-      await p.openNote();
-      await c.clickText('가계부', '.nb-tab');
-      await c.clickText('친구', '.nb-tab');
-      await sleep(1500);
+      await p.openFriends();
+      if (await p.has('.fw-hb.bk')) {
+        await c.eval(`document.querySelector('.fw-hb.bk').click()`);
+        await sleep(700);
+      }
+      if (await p.has('.fw-tab')) await c.clickText('친구', '.fw-tab');
+      await sleep(1200);
     },
     async signup(id, nick, pw) {
-      await p.friendTab();
+      await p.openFriends();
+      if (await p.has('.fw-intro')) await c.clickExact('간단 가입');
+      await sleep(600);
       await p.type('input[aria-label="아이디"]', id);
       await p.type('input[aria-label="닉네임"]', nick);
       await p.type('input[aria-label="비밀번호"]', pw);
@@ -137,16 +148,29 @@ async function player(port, who) {
       await sleep(1200);
       return rec && /^[A-Z2-9]{4} [A-Z2-9]{4} [A-Z2-9]{4}$/.test(code.trim());
     },
-    /** 친구 추가 창의 내 코드 */
+    /** 추가 탭의 내 코드 */
     async myCode() {
-      await c.clickText(await p.has('.fr-add') ? '친구 추가' : '친구 코드 넣기');
+      await p.openFriends();
+      await c.clickText('추가', '.fw-tab');
       await sleep(800);
-      const code = (await p.txt('.fr-codebox .code')).trim();
-      return code;
+      return (await p.txt('.fw-codebox .code')).trim();
     },
-    async closeDialog() {
-      await c.eval(`document.querySelector('.fr-layer .scrim')?.click()`);
-      await sleep(800);
+    /** 목록에 그 이름의 줄이 있나 (ms 안에) */
+    hasFriend: (name, ms = 10_000) => p.until(`[...document.querySelectorAll('.fw-sc .fw-row')].some(e=>e.querySelector('.n span')?.textContent===${JSON.stringify(name)})`, ms),
+    /** 목록에서 그 이름의 줄 글 */
+    rowText: (name) => c.eval(`[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.querySelector('.n span')?.textContent===${JSON.stringify(name)})?.innerText ?? ''`),
+    /** 목록에서 그 친구를 눌러 상세 → 메시지 */
+    async openChat(name) {
+      await p.friendTab();
+      await c.eval(`[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.querySelector('.n span')?.textContent===${JSON.stringify(name)}).click()`);
+      await sleep(900);
+      if (!(await p.has('.fw-thread'))) await c.clickExact('메시지');
+      await sleep(900);
+    },
+    async send(text) {
+      await p.type('.fw-send input', text);
+      await c.eval(`document.querySelector('.fw-sendbtn').click()`);
+      await sleep(1200);
     },
     /** 은박을 마우스로 지그재그 긁는다 */
     async scratch() {
@@ -175,40 +199,42 @@ const D = await player(9344, '폰(D)');
 try {
   // ── 가입 ──
   await A.start(BASE, '동현');
-  check(await A.signup(ID('donghyun'), '동현', 'mulyeotda1'), 'A 가입 → 복구 코드 12자 → 친구 칸');
-  check(await A.has('.fr-empty'), 'A 친구 칸: 친구 없음');
+  check(await A.signup(ID('donghyun'), '동현', 'mulyeotda1'), 'A 가입 → 복구 코드 12자 → 친구 창');
+  check(await A.has('.fw-empty'), 'A 친구 창: 친구 없음');
   const codeA = await A.myCode();
   check(/^[A-HJ-NP-Z2-9]{6}$/.test(codeA), 'A의 친구 코드 6자 (서버가 만든 것)', codeA);
-  await A.snap('a-add', '친구 추가 창 (내 코드, 복권 5장 남음)');
-  check((await A.txt('.fr-tk')).includes('5장 남음'), 'A 복권 5장 남음');
-  await A.closeDialog();
+  await A.snap('a-add', '추가 탭 (내 코드, 복권 5장 남음)');
+  check((await A.txt('.fw-add .fr-tk')).includes('5장 남음'), 'A 복권 5장 남음');
+  await A.closeFriends();
 
   await B.start(BASE, '은빈');
   // 겹치는 아이디는 가입 창이 입력하는 동안 서버에 물어 막는다
-  await B.friendTab();
+  await B.openFriends();
+  check(await B.has('.fw-intro'), 'B: 가입 전에는 친구 창에 소개 한 장');
+  await B.c.clickExact('간단 가입');
+  await sleep(600);
   await B.type('input[aria-label="아이디"]', ID('donghyun').replace(/^./, (x) => x.toUpperCase()));
   await sleep(900);
   check((await B.txt('.ac-warn')).includes('이미 있는 아이디'), 'B: 겹치는 아이디(대소문자만 다름)는 "이미 있는 아이디"');
   await B.snap('b-taken', '가입: 이미 있는 아이디 (서버가 판단)');
   await B.c.eval(`document.querySelector('.ac-x').click()`);
   await sleep(800);
-  await B.closeNote();
   check(await B.signup(ID('eunbin'), '은빈', 'pass5678a'), 'B 가입');
 
-  // ── 친구 추가 → 서로의 카드 ──
+  // ── 친구 추가 → 서로의 목록 ──
   await B.myCode();
-  await B.type('.fr-field', codeA.toLowerCase());
-  check(await B.until(`document.querySelector('.fr-found')?.innerText.includes('동현')`, 6000), 'B: A의 코드로 찾음(소문자로 넣어도)');
-  await B.c.clickExact('추가');
+  await B.type('.fw-inrow input', codeA.toLowerCase());
+  check(await B.until(`document.querySelector('.fw-found')?.innerText.includes('동현')`, 6000), 'B: A의 코드로 찾음(소문자로 넣어도)');
+  await B.c.eval(`document.querySelector('.fw-inrow button').click()`);
   await sleep(1500);
-  check(await B.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('동현'))`, 8000), 'B 친구 칸에 A의 카드');
-  await B.snap('b-friends', '친구 칸: A의 카드 (보유 금액·누적 수익률·기준 시각)');
+  check(await B.hasFriend('동현'), 'B 친구 목록에 A');
+  await B.snap('b-friends', '친구 목록: A (보유 금액·누적 수익률·접속)');
   await A.friendTab();
-  check(await A.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('은빈'))`, 8000), 'A 친구 칸에도 B의 카드 (서로 친구)');
-  const bCard = await A.txt('.fr-fe');
-  check(/보유 금액/.test(bCard) && /누적 수익률/.test(bCard), 'A가 보는 B의 카드에 보유 금액·누적 수익률 (B가 가입하자마자 올린 모습)', bCard.replace(/\n/g, ' / ').slice(0, 120));
-  await A.snap('a-friends', '친구 칸: B의 카드');
-  await A.closeNote();
+  check(await A.hasFriend('은빈'), 'A 친구 목록에도 B (서로 친구)');
+  check(await A.until(`(()=>{const r=[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.innerText.includes('은빈'));return !!r&&/원/.test(r.innerText)&&/%/.test(r.innerText)})()`, 10_000), 'A가 보는 B의 줄에 보유 금액·누적 수익률 (B가 가입하자마자 올린 모습)', await A.rowText('은빈'));
+  check(await A.until(`(()=>{const r=[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.innerText.includes('은빈'));return !!r&&r.innerText.includes('접속 중')&&!!r.querySelector('.on')})()`, 20_000), 'A가 보는 B: "접속 중"과 초록 점 (게임 화면을 보고 있다)', await A.rowText('은빈'));
+  await A.snap('a-friends', '친구 목록: B 접속 중');
+  await A.closeFriends();
 
   // ── 초대 링크로 새 사람 ──
   await C.start(`${BASE}?invite=${codeA}`, '지수');
@@ -218,27 +244,26 @@ try {
   check(!(await C.c.eval('location.search')), 'C: 주소에서 ?invite= 를 지움 (다시 열어도 또 받지 않게)');
   await C.c.clickExact('확인');
   await sleep(1000);
-  // 손님은 친구 칸을 누르면 가입부터 (가입하면 같은 계정에 아이디가 붙어 A와 친구 그대로)
+  // 손님은 친구 창을 누르면 소개부터 (가입하면 같은 계정에 아이디가 붙어 A와 친구 그대로)
   check(await C.signup(ID('jisu'), '지수', 'jisu1234a'), 'C: 손님에서 가입');
-  check(await C.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('동현'))`, 8000), 'C 친구 칸에 A (초대로 서로 친구)');
-  await C.snap('c-friends', '가입 뒤 친구 칸: A');
+  check(await C.hasFriend('동현'), 'C 친구 목록에 A (초대로 서로 친구)');
+  await C.snap('c-friends', '가입 뒤 친구 목록: A');
 
   // ── 이미 하던 사람이 초대 링크를 열면: 선물 없이 서로 친구 (메인 결정) ──
   const codeC = await C.myCode();
-  await C.closeDialog();
-  await C.closeNote();
+  await C.closeFriends();
   await B.c.send('Page.navigate', { url: `${BASE}?invite=${codeC}` });
   await B.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 20_000);
   await sleep(2500);
   check(!(await B.c.eval('location.search')), 'B(하던 사람): 초대 링크를 열면 주소에서 ?invite= 를 지움');
   await B.friendTab();
-  check(await B.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('지수'))`, 10_000), 'B 친구 칸에 C (초대 링크로 바로 친구)');
+  check(await B.hasFriend('지수'), 'B 친구 목록에 C (초대 링크로 바로 친구)');
   check(!(await B.c.eval(`document.body.innerText.includes('초대장')&&!!document.querySelector('.join-stock')`)), 'B: 선물 카드는 없음 (선물은 처음 시작한 사람만)');
   await B.snap('b-invite-friend', '하던 사람이 초대 링크를 열면 서로 친구');
-  await B.closeNote();
+  await B.closeFriends();
   await C.friendTab();
-  check(await C.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('은빈'))`, 10_000), 'C 친구 칸에도 B (서로 친구)');
-  await C.closeNote();
+  check(await C.hasFriend('은빈'), 'C 친구 목록에도 B (서로 친구)');
+  await C.closeFriends();
 
   // ── 로그아웃 → 다시 이어 하기 ──
   await B.c.eval(`document.querySelector('button.hbtn[aria-label="설정"]').click()`);
@@ -255,8 +280,8 @@ try {
   check(afterOut === '은빈', 'B: 이 기기의 게임 기록은 그대로', afterOut);
   await B.c.eval(`document.querySelector('.wclose').click()`);
   await sleep(900);
-  await B.friendTab();
-  check(await B.has('input[aria-label="아이디"]'), 'B: 로그아웃 뒤 친구 칸은 가입부터');
+  await B.openFriends();
+  check(await B.has('.fw-intro'), 'B: 로그아웃 뒤 친구 창은 소개(가입 전)부터');
   await B.c.clickExact('이어 하기');
   await sleep(800);
   await B.type('input[aria-label="아이디"]', ID('eunbin'));
@@ -265,8 +290,82 @@ try {
   await sleep(2500);
   check(!(await B.c.eval(`document.body.innerText.includes('어느 기록으로 할까요?')`)), 'B: 같은 기기에서 다시 로그인하면 기록 고르기 없이');
   await B.friendTab();
-  check(await B.until(`(()=>{const t=[...document.querySelectorAll('.fr-fe')].map(e=>e.innerText).join(' ');return t.includes('동현')&&t.includes('지수')})()`, 10_000), 'B: 다시 로그인하면 친구 그대로 (동현·지수)');
-  await B.closeNote();
+  check((await B.hasFriend('동현')) && (await B.hasFriend('지수')), 'B: 다시 로그인하면 친구 그대로 (동현·지수)');
+  await B.closeFriends();
+
+  // ── 친구 화면: 1:1 메시지, 새 메시지 알림, 비공개, 접속, 차단 (2026-11-16) ──
+  // C는 창을 닫는다 (3분 뒤 A에게 "접속 중"이 아니라 마지막 접속으로 보여야 한다)
+  await C.c.send('Page.navigate', { url: 'about:blank' });
+  const cGone = Date.now();
+  await A.openChat('은빈');
+  check(await A.has('.fw-mempty'), 'A→B 대화: 처음에는 "메시지 없음"');
+  await A.send('나 또 물렸어');
+  check((await A.c.eval(`[...document.querySelectorAll('.fw-msg.me .bub')].map(e=>e.textContent).join('|')`)) === '나 또 물렸어', 'A: 보낸 말풍선이 오른쪽에');
+  check(await B.until(`(document.querySelector('.alert')?.innerText??'').includes('동현: 나 또 물렸어')`, 30_000), 'B: 게임을 켜 둔 동안 위쪽 알림 한 줄 "동현: 나 또 물렸어"', await B.txt('.alert'));
+  check(await B.has('button.hbtn[aria-label="친구, 새 메시지 있음"] .new'), 'B: 친구 아이콘에 빨간 점');
+  await B.snap('b-msg-alert', '새 메시지 알림 한 줄과 친구 아이콘 빨간 점');
+  await B.c.eval(`document.querySelector('.alert').click()`);
+  await sleep(1500);
+  check((await B.txt('.fw-dname')).includes('동현') && (await B.txt('.fw-thread')).includes('나 또 물렸어'), 'B: 알림을 누르면 동현과의 대화');
+  check(await B.until(`!document.querySelector('button.hbtn[aria-label="친구, 새 메시지 있음"]')`, 10_000), 'B: 대화를 열면 빨간 점이 꺼진다 (읽음)');
+  await B.send('나도');
+  check(await A.until(`[...document.querySelectorAll('.fw-msg.them .bub')].some(e=>e.textContent==='나도')`, 15_000), 'A: 열어 둔 대화에 B의 답장 "나도"가 몇 초 안에');
+  await A.snap('a-chat', '주고받은 메시지');
+  await B.snap('b-chat', '주고받은 메시지 (B 쪽)');
+  await B.type('.fw-send input', '가'.repeat(45));
+  check((await B.c.eval(`document.querySelector('.fw-send input').value.length`)) === 40, 'B: 40자까지만');
+  await B.type('.fw-send input', '');
+
+  // 비공개: B가 끄면 A에게는 이름만
+  await B.friendTab();
+  await B.c.clickExact('나');
+  await sleep(600);
+  await B.c.clickExact('끔');
+  await sleep(1500);
+  check((await B.txt('.fw-me .fw-row')).includes('비공개'), 'B: 친구에게 보이는 모습이 "비공개"');
+  await A.friendTab();
+  check(await A.until(`(()=>{const r=[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.innerText.includes('은빈'));return !!r&&r.innerText.includes('비공개')&&!/원|접속 중/.test(r.innerText)})()`, 15_000), 'A: B가 기록을 끄면 이름과 "비공개"만 (금액·접속 숨김)', await A.rowText('은빈'));
+  await A.snap('a-private', 'B가 비공개로 바꾼 뒤 A의 목록');
+  await B.c.clickExact('켬');
+  await sleep(1000);
+  check(await A.until(`(()=>{const r=[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.innerText.includes('은빈'));return !!r&&/원/.test(r.innerText)})()`, 15_000), 'A: 다시 켜면 다시 보인다');
+
+  // 접속: 창을 닫은 C는 3분이 지나면 마지막 접속으로
+  const waitC = 200_000 - (Date.now() - cGone);
+  if (waitC > 0) await sleep(waitC);
+  await A.friendTab();
+  check(await A.until(`(()=>{const r=[...document.querySelectorAll('.fw-sc .fw-row')].find(e=>e.innerText.includes('지수'));return !!r&&/분 전/.test(r.innerText)&&!r.querySelector('.on')})()`, 20_000), 'A: 창을 닫은 C는 3분 뒤 "N분 전" (접속 중 아님)', await A.rowText('지수'));
+  await A.snap('a-presence', 'C가 창을 닫고 3분 뒤');
+
+  // 차단: B가 A를 막으면 서로 친구에서 빠지고, A는 B의 코드로 찾을 수 없다. 풀면 다시 찾는다
+  const codeB = await B.myCode();
+  await B.openChat('동현');
+  await B.c.eval(`document.querySelector('.fw-hb.more').click()`);
+  await sleep(500);
+  await B.c.clickText('차단', '.fw-menu button');
+  await sleep(700);
+  check((await B.txt('.set-confirm')).includes('동현을 차단할까요?'), 'B: "동현을 차단할까요?"');
+  await B.c.eval(`[...document.querySelectorAll('.set-confirm button')].find(b=>b.textContent.trim()==='차단').click()`);
+  await sleep(1500);
+  check(!(await B.hasFriend('동현', 3000)), 'B: 차단하면 목록에서 빠진다');
+  check(await A.until(`![...document.querySelectorAll('.fw-sc .fw-row')].some(e=>e.innerText.includes('은빈'))`, 15_000), 'A: 상대 목록에서도 빠진다');
+  await A.myCode();
+  await A.type('.fw-inrow input', codeB);
+  check(await A.until(`(document.querySelector('.fw-add')?.innerText??'').includes('없는 코드')`, 6000), 'A: 차단당하면 B의 코드로 찾을 수 없다');
+  await B.c.clickExact('나', '.fw-tab');
+  await sleep(1200);
+  check((await B.txt('.fw-me')).includes('동현'), 'B: 나 탭의 차단한 사람에 동현');
+  await B.snap('b-blocked', '차단한 사람');
+  await B.c.eval(`[...document.querySelectorAll('.fw-blk')].find(e=>e.innerText.includes('동현')).querySelector('.fw-sbtn').click()`);
+  await sleep(1500);
+  await A.type('.fw-inrow input', '');
+  await A.type('.fw-inrow input', codeB);
+  check(await A.until(`(document.querySelector('.fw-found')?.innerText??'').includes('은빈')`, 6000), 'A: 풀면 다시 코드로 찾는다');
+  await A.c.eval(`document.querySelector('.fw-inrow button').click()`);
+  await sleep(1500);
+  check(await A.hasFriend('은빈'), 'A: 다시 추가');
+  await A.closeFriends();
+  await B.closeFriends();
 
   // A는 1분마다(또는 다시 볼 때) 선물을 받아 온다
   check(await A.until(`document.body.innerText.includes('지수가 시작했다')`, 80_000), 'A: "지수가 시작했다" 카드');
@@ -277,9 +376,7 @@ try {
   await sleep(1000);
 
   // ── 복권 5장 ──
-  await A.friendTab();
-  await A.c.clickText('친구 추가');
-  await sleep(800);
+  await A.myCode();
   for (let i = 1; i <= 5; i++) {
     await A.c.clickText('초대장 보내기');
     const got = await A.until(`!!document.querySelector('.foil')`, 6000);
@@ -292,24 +389,19 @@ try {
     await A.c.clickText(res.includes('받기') ? '받기' : '확인', '.lot-res button');
     await sleep(1500);
   }
-  await A.until(`!!document.querySelector('.fr-addm')`, 3000);
-  if (!(await A.has('.fr-addm'))) {
-    await A.c.clickText('친구 추가');
-    await sleep(800);
-  }
-  check((await A.txt('.fr-tk')).includes('다 받음'), 'A: 다섯 장 뒤 "복권 다 받음"');
+  await A.myCode();
+  check((await A.txt('.fw-add .fr-tk')).includes('다 받음'), 'A: 다섯 장 뒤 "복권 다 받음"');
   await A.c.clickText('초대장 보내기');
   await sleep(1500);
   check(!(await A.has('.foil')), 'A: 여섯 번째 초대장은 복권 없이 (공유만)');
   await A.snap('a-sent', '복권 다 받음');
-  await A.closeDialog();
   const lot = await A.c.eval(`(()=>{const s=JSON.parse(localStorage.getItem('stuck-again-today'));return s.account.ledger.filter(e=>e.kind==='lottery').length})()`);
   check(lot >= 0 && lot <= 5, `A 가계부의 복권 당첨 ${lot}번 (꽝은 장부에 안 남음)`);
-  await A.closeNote();
+  await A.closeFriends();
 
   // ── 이어 하기: 폰에서 A로 로그인 ──
   await D.start(BASE, '폰');
-  await D.friendTab();
+  await D.openFriends();
   await D.c.clickExact('이어 하기');
   await sleep(800);
   await D.type('input[aria-label="아이디"]', ID('donghyun').toUpperCase());
@@ -327,8 +419,8 @@ try {
   const nameD = await D.c.eval(`JSON.parse(localStorage.getItem('stuck-again-today')).name`);
   check(nameD === '동현', 'D: 다른 기기(A)의 게임으로 다시 열림', nameD);
   await D.friendTab();
-  check(await D.until(`[...document.querySelectorAll('.fr-fe')].some(e=>e.innerText.includes('은빈'))`, 8000), 'D: A의 친구 칸 그대로 (은빈·지수)');
-  await D.snap('d-friends', '이어 하기 뒤 친구 칸');
+  check(await D.hasFriend('은빈'), 'D: A의 친구 그대로 (은빈·지수)');
+  await D.snap('d-friends', '이어 하기 뒤 친구 목록');
 
   for (const p of [A, B, C, D]) {
     const ex = p.c.logs.filter((l) => l.startsWith('EXCEPTION'));
@@ -338,7 +430,7 @@ try {
   bad++;
   console.log('실패  ', e);
 } finally {
-  gallery(items, join(OUT, 'index.html'), '서버 잇기: 두 사람 친구, 초대 링크, 복권 5장, 이어 하기');
+  gallery(items, join(OUT, 'index.html'), '서버 잇기: 두 사람 친구, 메시지·비공개·접속·차단, 초대 링크, 복권 5장, 이어 하기');
   for (const p of [A, B, C, D]) p.c.close();
   stopAll();
   try {

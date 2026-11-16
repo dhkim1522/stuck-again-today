@@ -2,7 +2,7 @@
 // 길은 모두 /api/... 아래. 게임 화면은 따로(Cloudflare Pages)라 CORS로 부른다.
 
 import { STOCKS } from '../../src/data/stocks.ts';
-import type { ErrorCode, Friend, Me, Profile, Reward, Snapshot, SnapshotHolding, StoredSnapshot, Ticket } from '../../src/net/types.ts';
+import type { ErrorCode, Friend, Me, Message, Profile, Reward, Snapshot, SnapshotHolding, StoredSnapshot, Ticket } from '../../src/net/types.ts';
 import { b64url, checkPassword as verifyPassword, checkSecret, drawPrize, fromB64url, hashPassword, hashSecret, newToken, randomBytes, randomCode, randomInt, tokenHash } from './crypto.ts';
 import { bearer, CORS, errorResponse, fail, HttpError, json, nowOf, readJson, type Env } from './http.ts';
 import { cleanItems, dueFor, pushEndpointOk, runPushes, stateOf, vapidOf } from './push.ts';
@@ -11,11 +11,13 @@ import {
   COLORS,
   FAIL_LOCK_MS,
   FRIEND_CODE_LENGTH,
+  FRIENDS,
   JOIN_GIFT_QTY,
   JOIN_WINDOW_DAYS,
   MAX_FAILS,
   PACE_HOURS,
   PUSH,
+  RATE,
   RECOVERY_CODE_LENGTH,
   SAVE_MAX_BYTES,
   SESSION_DAYS,
@@ -23,7 +25,7 @@ import {
   TICKETS_PER_DAY,
 } from './rules.ts';
 import { isDate, kst, maxReachableIndex, tradingIndex } from './time.ts';
-import { checkLoginId, checkNickname, checkPassword, FIELD_TEXT, normalizeLoginId, normalizeNickname } from '../../src/net/validate.ts';
+import { checkLoginId, checkNickname, checkPassword, cleanMessage, FIELD_TEXT, normalizeLoginId, normalizeNickname } from '../../src/net/validate.ts';
 import { originMatches, parseClientData, verifyAssertion, verifyRegistration, type StoredKey } from './webauthn.ts';
 
 interface UserRow {
@@ -39,6 +41,10 @@ interface UserRow {
   pace_at: number | null;
   fails: number;
   fail_at: number | null;
+  /** 마지막 접속 신호 */
+  seen_at: number | null;
+  /** 친구에게 내 기록 보이기 (1 켬, 0 끔) */
+  pub: number;
 }
 
 interface Ctx {
@@ -58,7 +64,7 @@ const profile = (u: Pick<UserRow, 'id' | 'nickname' | 'code' | 'color'>): Profil
 
 async function meOf(db: D1Database, u: UserRow): Promise<Me> {
   const n = await db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').bind(u.id).first<{ n: number }>();
-  return { ...profile(u), loginId: u.login_id, member: u.login_id != null, passkeys: n?.n ?? 0 };
+  return { ...profile(u), loginId: u.login_id, member: u.login_id != null, passkeys: n?.n ?? 0, pub: u.pub !== 0 };
 }
 
 // 검사 규칙은 게임과 같은 src/net/validate.ts
@@ -251,7 +257,7 @@ on('POST', '/api/recover', async (c) => {
 
 on('GET', '/api/me', async (c) => json(await meOf(c.db, await requireUser(c))));
 
-// 닉네임·아바타 색 바꾸기
+// 닉네임·아바타 색·"친구에게 내 기록 보이기" 바꾸기
 on('PUT', '/api/me', async (c) => {
   const u = await requireUser(c);
   const body = await readJson(c.req);
@@ -260,7 +266,11 @@ on('PUT', '/api/me', async (c) => {
     u.color = body.color as number;
   }
   if (body.nickname !== undefined) u.nickname = cleanNickname(body.nickname);
-  await c.db.prepare('UPDATE users SET color = ?, nickname = ? WHERE id = ?').bind(u.color, u.nickname, u.id).run();
+  if (body.pub !== undefined) {
+    if (typeof body.pub !== 'boolean') fail(400, 'bad-request');
+    u.pub = body.pub ? 1 : 0;
+  }
+  await c.db.prepare('UPDATE users SET color = ?, nickname = ?, pub = ? WHERE id = ?').bind(u.color, u.nickname, u.pub, u.id).run();
   return json(await meOf(c.db, u));
 });
 
@@ -425,27 +435,113 @@ const snapshotOf = (r: SnapshotRow): StoredSnapshot => ({
   savedAt: r.saved_at,
 });
 
-const FRIEND_SELECT = `SELECT u.id, u.nickname, u.code, u.color, f.created_at AS since,
-    s.held, s.total_rate, s.holdings, s.date, s.minute, s.saved_at
+// 친구마다: 기록 공개·접속 신호·최신 한 장, 그 친구가 보낸 메시지 중 내가 안 읽은 수와 가장 늦은 것
+const FRIEND_SELECT = `SELECT u.id, u.nickname, u.code, u.color, u.pub, u.seen_at, f.created_at AS since,
+    s.held, s.total_rate, s.holdings, s.date, s.minute, s.saved_at,
+    (SELECT COUNT(*) FROM messages m WHERE m.to_id = f.user_id AND m.from_id = u.id AND m.read_at IS NULL) AS unread,
+    (SELECT MAX(m.id) FROM messages m WHERE m.to_id = f.user_id AND m.from_id = u.id AND m.read_at IS NULL) AS last_id
   FROM friends f JOIN users u ON u.id = f.friend_id LEFT JOIN snapshots s ON s.user_id = u.id`;
 
-type FriendRow = UserRow & { since: number } & { [K in keyof SnapshotRow]: SnapshotRow[K] | null };
+type FriendRow = UserRow & { since: number; unread: number; last_id: number | null } & { [K in keyof SnapshotRow]: SnapshotRow[K] | null };
 
-const friendOf = (r: FriendRow): Friend => ({ ...profile(r), since: r.since, snapshot: r.saved_at != null ? snapshotOf(r as unknown as SnapshotRow) : null });
+/**
+ * 서버의 친구 한 줄 → 게임에 보내는 모양. 친구가 기록을 끄면(pub 0) 이름·색·코드만:
+ * 접속 중·마지막 접속·보유 금액·종목은 아예 보내지 않는다(기획서 7장 "친구 화면")
+ */
+function friendOf(c: Ctx, r: FriendRow, last: Map<number, { text: string; at: number }>): Friend {
+  const pub = r.pub !== 0;
+  const l = r.last_id != null ? last.get(r.last_id) : undefined;
+  return {
+    ...profile(r),
+    since: r.since,
+    pub,
+    online: pub && r.seen_at != null && c.now - r.seen_at < FRIENDS.onlineMs,
+    seenAt: pub ? r.seen_at : null,
+    snapshot: pub && r.saved_at != null ? snapshotOf(r as unknown as SnapshotRow) : null,
+    unread: r.unread,
+    lastUnread: l && r.last_id != null ? { id: r.last_id, text: l.text, at: l.at } : null,
+  };
+}
+
+/** 친구 줄들의 "안 읽은 것 중 가장 늦은 메시지" 글 */
+async function lastTexts(c: Ctx, rows: FriendRow[]): Promise<Map<number, { text: string; at: number }>> {
+  const ids = rows.map((r) => r.last_id).filter((x): x is number => x != null);
+  const out = new Map<number, { text: string; at: number }>();
+  if (!ids.length) return out;
+  const got = await c.db
+    .prepare(`SELECT id, text, created_at FROM messages WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .bind(...ids)
+    .all<{ id: number; text: string; created_at: number }>();
+  for (const m of got.results) out.set(m.id, { text: m.text, at: m.created_at });
+  return out;
+}
+
+async function friendRows(c: Ctx, where: string, ...args: unknown[]): Promise<Friend[]> {
+  const rows = (await c.db.prepare(`${FRIEND_SELECT} WHERE ${where} ORDER BY f.created_at, f.rowid`).bind(...args).all<FriendRow>()).results;
+  const last = await lastTexts(c, rows);
+  return rows.map((r) => friendOf(c, r, last));
+}
 
 const cleanCode = (v: unknown): string => (typeof v === 'string' ? v.toUpperCase().replace(/\s/g, '') : '');
 
-// 친구 목록과 사람마다 최신 한 장 (추가한 순서)
-on('GET', '/api/friends', async (c) => {
+/**
+ * 도배 막기: 그 사람의 그 일이 창(RATE) 안에서 몇 번째인지 세고, 넘으면 429 'too-many'.
+ * 창이 지났으면 1부터 다시 센다 (사람마다 일마다 한 줄)
+ */
+async function limit(c: Ctx, userId: number, kind: keyof typeof RATE): Promise<void> {
+  const [max, win] = RATE[kind];
+  const row = await c.db
+    .prepare(
+      `INSERT INTO rates (user_id, kind, since, n) VALUES (?, ?, ?, 1)
+       ON CONFLICT(user_id, kind) DO UPDATE SET
+         n = CASE WHEN rates.since <= ? THEN 1 ELSE rates.n + 1 END,
+         since = CASE WHEN rates.since <= ? THEN excluded.since ELSE rates.since END
+       RETURNING n`,
+    )
+    .bind(userId, kind, c.now, c.now - win, c.now - win)
+    .first<{ n: number }>();
+  if ((row?.n ?? 0) > max) fail(429, 'too-many');
+}
+
+/** 두 사람 사이에 차단이 있나 (어느 쪽이든) */
+async function blockedBetween(c: Ctx, a: number, b: number): Promise<boolean> {
+  return !!(await c.db.prepare('SELECT 1 AS x FROM blocks WHERE (user_id = ? AND blocked_id = ?) OR (user_id = ? AND blocked_id = ?)').bind(a, b, b, a).first());
+}
+
+/** 코드로 가입한 사람 찾기 */
+const memberByCode = (c: Ctx, code: string) => c.db.prepare('SELECT * FROM users WHERE code = ? AND login_id IS NOT NULL').bind(cleanCode(code)).first<UserRow>();
+
+const pairOf = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
+
+/** 둘을 서로의 친구에서 빼고 둘 사이 메시지를 지운다 (친구 끊기·차단) */
+function unfriendStmts(c: Ctx, a: number, b: number): D1PreparedStatement[] {
+  const [lo, hi] = pairOf(a, b);
+  return [
+    c.db.prepare('DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(a, b, b, a),
+    c.db.prepare('DELETE FROM messages WHERE lo = ? AND hi = ?').bind(lo, hi),
+  ];
+}
+
+// 접속 신호: 게임 화면이 보이는 동안 1분마다. 3분 안에 신호가 있으면 친구에게 "접속 중"
+on('POST', '/api/presence', async (c) => {
   const u = await requireMember(c);
-  const rows = await c.db.prepare(`${FRIEND_SELECT} WHERE f.user_id = ? ORDER BY f.created_at, f.rowid`).bind(u.id).all<FriendRow>();
-  return json({ friends: rows.results.map(friendOf) });
+  if (u.seen_at == null || c.now - u.seen_at >= FRIENDS.seenWriteMs) await c.db.prepare('UPDATE users SET seen_at = ? WHERE id = ?').bind(c.now, u.id).run();
+  return json({ ok: true });
 });
 
+// 친구 목록 (추가한 순서): 사람마다 기록 공개·접속·최신 한 장·안 읽은 메시지
+on('GET', '/api/friends', async (c) => {
+  const u = await requireMember(c);
+  return json({ friends: await friendRows(c, 'f.user_id = ?', u.id) });
+});
+
+// 코드로 찾기. 둘 사이에 차단이 있으면(어느 쪽이든) 없는 코드처럼
 on('GET', '/api/friends/lookup/:code', async (c, [code]) => {
-  await requireMember(c);
-  const u = await c.db.prepare('SELECT * FROM users WHERE code = ? AND login_id IS NOT NULL').bind(cleanCode(code)).first<UserRow>();
-  return u ? json(profile(u)) : fail(404, 'not-found');
+  const me = await requireMember(c);
+  await limit(c, me.id, 'lookup');
+  const u = await memberByCode(c, str(code));
+  if (!u || (u.id !== me.id && (await blockedBetween(c, me.id, u.id)))) return fail(404, 'not-found');
+  return json(profile(u));
 });
 
 on('POST', '/api/friends', async (c) => {
@@ -453,16 +549,119 @@ on('POST', '/api/friends', async (c) => {
   const body = await readJson(c.req);
   const code = cleanCode(body.code);
   if (code.length !== FRIEND_CODE_LENGTH) fail(400, 'bad-request');
-  const u = await c.db.prepare('SELECT * FROM users WHERE code = ? AND login_id IS NOT NULL').bind(code).first<UserRow>();
+  await limit(c, me.id, 'friend');
+  const u = await memberByCode(c, code);
   if (!u) return fail(404, 'not-found');
   if (u.id === me.id) fail(400, 'self');
+  // 차단한 사람·차단당한 사람은 코드로 다시 추가할 수 없다 (차단을 풀면 다시 된다)
+  if (await blockedBetween(c, me.id, u.id)) return fail(404, 'not-found');
   const res = await c.db.batch([
     c.db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(me.id, u.id, c.now),
     c.db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(u.id, me.id, c.now),
   ]);
   if (!res[0]!.meta.changes) fail(409, 'already-friends');
-  const row = await c.db.prepare(`${FRIEND_SELECT} WHERE f.user_id = ? AND f.friend_id = ?`).bind(me.id, u.id).first<FriendRow>();
-  return json(friendOf(row!));
+  const [f] = await friendRows(c, 'f.user_id = ? AND f.friend_id = ?', me.id, u.id);
+  return json(f);
+});
+
+// 친구 끊기: 서로의 목록에서 빠지고 둘 사이 메시지도 지운다. 친구가 아니어도 됐다고 한다
+on('DELETE', '/api/friends/:code', async (c, [code]) => {
+  const me = await requireMember(c);
+  await limit(c, me.id, 'friend');
+  const u = await memberByCode(c, str(code));
+  if (u && u.id !== me.id) await c.db.batch(unfriendStmts(c, me.id, u.id));
+  return json({ ok: true });
+});
+
+// ───────────── 차단 ─────────────
+
+// 차단: 친구에서 빠지고(서로) 메시지를 지운다. 그 뒤로 서로 메시지·코드로 추가가 안 된다
+on('POST', '/api/blocks', async (c) => {
+  const me = await requireMember(c);
+  const body = await readJson(c.req);
+  await limit(c, me.id, 'friend');
+  const u = await memberByCode(c, str(body.code));
+  if (!u) return fail(404, 'not-found');
+  if (u.id === me.id) fail(400, 'self');
+  await c.db.batch([c.db.prepare('INSERT OR IGNORE INTO blocks (user_id, blocked_id, created_at) VALUES (?, ?, ?)').bind(me.id, u.id, c.now), ...unfriendStmts(c, me.id, u.id)]);
+  return json({ ok: true });
+});
+
+// 내가 차단한 사람 (차단한 순서)
+on('GET', '/api/blocks', async (c) => {
+  const me = await requireMember(c);
+  const rows = await c.db
+    .prepare('SELECT u.id, u.nickname, u.code, u.color FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? ORDER BY b.created_at, b.rowid')
+    .bind(me.id)
+    .all<Pick<UserRow, 'id' | 'nickname' | 'code' | 'color'>>();
+  return json({ blocked: rows.results.map(profile) });
+});
+
+// 차단 풀기: 다시 코드로 추가할 수 있다 (저절로 친구가 되지는 않는다)
+on('DELETE', '/api/blocks/:code', async (c, [code]) => {
+  const me = await requireMember(c);
+  await limit(c, me.id, 'friend');
+  const u = await memberByCode(c, str(code));
+  if (u) await c.db.prepare('DELETE FROM blocks WHERE user_id = ? AND blocked_id = ?').bind(me.id, u.id).run();
+  return json({ ok: true });
+});
+
+// ───────────── 1:1 메시지 ─────────────
+
+/** 서로 친구인 그 사람 (아니면 403 'not-friends'. 차단하면 친구에서 빠지므로 차단한 사이도 여기서 걸린다) */
+async function friendByCode(c: Ctx, me: UserRow, code: string): Promise<UserRow> {
+  const u = await memberByCode(c, code);
+  if (!u || u.id === me.id) return fail(404, 'not-found');
+  const both = await c.db.prepare('SELECT COUNT(*) AS n FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(me.id, u.id, u.id, me.id).first<{ n: number }>();
+  if ((both?.n ?? 0) < 2) fail(403, 'not-friends');
+  return u;
+}
+
+interface MessageRow {
+  id: number;
+  from_id: number;
+  text: string;
+  created_at: number;
+  read_at: number | null;
+}
+
+const messageOf = (me: number, r: MessageRow): Message => ({ id: r.id, mine: r.from_id === me, text: r.text, at: r.created_at, read: r.read_at != null });
+
+// 그 친구와의 메시지 (오래된 것부터, 최근 FRIENDS.keepPerPair개, keepDays 안). after=<번호>면 그보다 새것만.
+// read=1이면 그 친구가 보낸 것을 읽은 것으로 (대화를 열어 둔 동안)
+on('GET', '/api/messages/:code', async (c, [code]) => {
+  const me = await requireMember(c);
+  const u = await friendByCode(c, me, str(code));
+  const [lo, hi] = pairOf(me.id, u.id);
+  if (c.url.searchParams.get('read') === '1') {
+    await c.db.prepare('UPDATE messages SET read_at = ? WHERE to_id = ? AND from_id = ? AND read_at IS NULL').bind(c.now, me.id, u.id).run();
+  }
+  const after = Math.max(0, Math.floor(Number(c.url.searchParams.get('after')) || 0));
+  const rows = await c.db
+    .prepare('SELECT id, from_id, text, created_at, read_at FROM messages WHERE lo = ? AND hi = ? AND id > ? AND created_at >= ? ORDER BY id DESC LIMIT ?')
+    .bind(lo, hi, after, c.now - FRIENDS.keepDays * 86_400_000, FRIENDS.keepPerPair)
+    .all<MessageRow>();
+  return json({ messages: rows.results.reverse().map((r) => messageOf(me.id, r)) });
+});
+
+// 보내기: 1~40자, 줄바꿈 없음, 서로 친구일 때만, 1분에 10개·한 시간에 120개까지. 두 사람 사이에는 최근 100개·90일만 남긴다
+on('POST', '/api/messages/:code', async (c, [code]) => {
+  const me = await requireMember(c);
+  const body = await readJson(c.req);
+  const text = cleanMessage(body.text) ?? fail(400, 'bad-message');
+  const u = await friendByCode(c, me, str(code));
+  await limit(c, me.id, 'message');
+  await limit(c, me.id, 'messageHour');
+  const [lo, hi] = pairOf(me.id, u.id);
+  const res = await c.db.batch([
+    c.db.prepare('INSERT INTO messages (from_id, to_id, lo, hi, text, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, from_id, text, created_at, read_at').bind(me.id, u.id, lo, hi, text, c.now),
+    c.db
+      .prepare(
+        `DELETE FROM messages WHERE lo = ? AND hi = ? AND (created_at < ? OR id <= (SELECT id FROM messages WHERE lo = ? AND hi = ? ORDER BY id DESC LIMIT 1 OFFSET ?))`,
+      )
+      .bind(lo, hi, c.now - FRIENDS.keepDays * 86_400_000, lo, hi, FRIENDS.keepPerPair),
+  ]);
+  return json(messageOf(me.id, res[0]!.results[0] as MessageRow));
 });
 
 // ───────────── 내 지금 상태 한 장 ─────────────
@@ -481,7 +680,10 @@ function cleanSnapshot(body: Record<string, unknown>): Snapshot {
     const x = h as Partial<SnapshotHolding> | null;
     if (!x || typeof x.stock !== 'string' || x.stock.length > L.stock || !/^[A-Za-z0-9._-]+$/.test(x.stock) || seen.has(x.stock)) fail(400, 'bad-request', '보유 종목');
     seen.add(x!.stock!);
-    holdings.push({ stock: x!.stock!, rate: num(x!.rate, -1, 1000, '종목 수익률') });
+    const one: SnapshotHolding = { stock: x!.stock!, rate: num(x!.rate, -1, 1000, '종목 수익률') };
+    // 평균 매수가 (2026-11-16부터. 예전 게임은 보내지 않는다)
+    if (x!.avg !== undefined) one.avg = Math.round(num(x!.avg, 0, L.held, '평균 매수가'));
+    holdings.push(one);
   }
   return { held, totalRate, holdings, date: body.date as string, minute: Math.floor(minute) };
 }
@@ -577,6 +779,8 @@ on('POST', '/api/invite/join', async (c) => {
   if (inviter.id === me.id) fail(400, 'self');
   if (c.now - me.created_at > JOIN_WINDOW_DAYS * 86_400_000) fail(409, 'too-late', '시작한 지 오래됐다');
   const stock = giftStock(kst(c.now).kstDate);
+  // 둘 사이에 차단이 있으면 선물만 주고 친구로 잇지 않는다
+  const friendly = !(await blockedBetween(c, me.id, inviter.id));
   let res: D1Result[];
   try {
     res = await c.db.batch([
@@ -585,8 +789,12 @@ on('POST', '/api/invite/join', async (c) => {
         .prepare("INSERT INTO rewards (user_id, kind, role, stock, qty, other_id, created_at) VALUES (?, 'join', 'invitee', ?, ?, ?, ?) RETURNING id")
         .bind(me.id, stock, JOIN_GIFT_QTY, inviter.id, c.now),
       c.db.prepare("INSERT INTO rewards (user_id, kind, role, stock, qty, other_id, created_at) VALUES (?, 'join', 'inviter', ?, ?, ?, ?)").bind(inviter.id, stock, JOIN_GIFT_QTY, me.id, c.now),
-      c.db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(me.id, inviter.id, c.now),
-      c.db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(inviter.id, me.id, c.now),
+      ...(friendly
+        ? [
+            c.db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(me.id, inviter.id, c.now),
+            c.db.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(inviter.id, me.id, c.now),
+          ]
+        : []),
     ]);
   } catch (e) {
     if (String((e as Error).message).includes('joins.invitee_id')) fail(409, 'already-joined');

@@ -56,11 +56,11 @@ try {
   await c.eval(`document.querySelector('.guide')?.click()`);
   await sleep(400);
   let s = await state();
-  check(s.icons === 2 && s.notePressed === 'false' && s.setPressed === 'false', '처음에는 아이콘 둘이 보이고 눌리지 않은 모양', JSON.stringify(s));
+  check(s.icons === 3 && s.notePressed === 'false' && s.setPressed === 'false', '처음에는 아이콘 셋이 보이고 눌리지 않은 모양', JSON.stringify(s));
 
   await tapEl(NOTE);
   s = await state();
-  check(s.note && !s.set && s.icons === 2 && s.notePressed === 'true', '수첩 아이콘 → 수첩이 열리고 아이콘 둘은 그대로, 수첩 쪽이 눌린 모양', JSON.stringify(s));
+  check(s.note && !s.set && s.icons === 3 && s.notePressed === 'true', '수첩 아이콘 → 수첩이 열리고 아이콘 셋은 그대로, 수첩 쪽이 눌린 모양', JSON.stringify(s));
   await snap('01-note-open', '수첩 열림', '아이콘 둘이 보이고 수첩 아이콘이 눌린 모양');
 
   await tapEl(SET);
@@ -92,7 +92,7 @@ try {
   // 폰
   await tapEl('.peek-row');
   s = await state();
-  check(s.phone && s.icons === 2, '폰을 열어도 아이콘 둘은 보인다', JSON.stringify(s));
+  check(s.phone && s.icons === 3, '폰을 열어도 아이콘 셋은 보인다', JSON.stringify(s));
   await sleep(400);
   await snap('03-phone-open', '폰 열림', '아이콘 둘이 그대로');
   const g2 = await gap();

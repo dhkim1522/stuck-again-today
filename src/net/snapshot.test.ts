@@ -10,7 +10,7 @@ import { sameSnapshot, snapshotOf } from './snapshot.ts';
 const world: GameWorld = new World({ seed: TIME.worldSeed, events: createEventSource(EVENTS) });
 
 describe('지금 상태 한 장', () => {
-  it('보유 금액·종목별 수익률·누적 수익률만, 현금·수량·평단은 없다', () => {
+  it('보유 금액·종목별 수익률·평균 매수가·누적 수익률만, 현금·수량은 없다', () => {
     const a = newAccount(world, '2026-11-16');
     const t = { day: a.startDay, minute: 10 * 60 };
     const ids = Object.keys(world.day(a.startDay).stocks).slice(0, 2);
@@ -26,7 +26,7 @@ describe('지금 상태 한 장', () => {
     for (const h of s.holdings) expect(h.rate).toBeCloseTo(p.holdings.find((x) => x.stock === h.stock)!.pnlRate, 10);
     expect(s.totalRate).toBeCloseTo(p.holdings.reduce((x, h) => x + h.pnl, 0) / MONEY.startCash, 10);
     expect(Object.keys(s).sort()).toEqual(['date', 'held', 'holdings', 'minute', 'totalRate']);
-    expect(Object.keys(s.holdings[0]!).sort()).toEqual(['rate', 'stock']);
+    expect(Object.keys(s.holdings[0]!).sort()).toEqual(['avg', 'rate', 'stock']);
     // 평가 금액이 큰 순
     const values = s.holdings.map((h) => p.holdings.find((x) => x.stock === h.stock)!.value);
     expect(values[0]).toBeGreaterThanOrEqual(values[1]!);

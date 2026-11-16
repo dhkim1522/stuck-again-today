@@ -62,6 +62,31 @@ export const PACE_HOURS = 6.5;
 export const PACE_SLACK_DAYS = 2;
 
 /**
+ * 친구 화면 (기획서 7장 "친구 화면"):
+ * - onlineMs: 마지막 접속 신호가 이 안이면 "접속 중" (게임은 화면이 보이는 동안 1분마다 보낸다)
+ * - seenWriteMs: 접속 신호가 이보다 자주 오면 적지 않는다 (D1 쓰기 아끼기)
+ * - keepPerPair·keepDays: 두 사람 사이의 메시지는 최근 이만큼만, 이 날 수가 지나면 지운다
+ * 메시지 글자 수(40자)는 게임과 같이 쓰는 src/net/validate.ts의 MESSAGE_MAX
+ */
+export const FRIENDS = {
+  onlineMs: 3 * 60_000,
+  seenWriteMs: 50_000,
+  keepPerPair: 100,
+  keepDays: 90,
+};
+
+/** 도배 막기: 일마다 [창 안에서 몇 번까지, 창 길이 ms]. 넘으면 'too-many'(429) */
+export const RATE: Record<'message' | 'messageHour' | 'lookup' | 'friend', [number, number]> = {
+  /** 메시지 보내기: 1분에 10개, 한 시간에 120개 */
+  message: [10, 60_000],
+  messageHour: [120, 3_600_000],
+  /** 친구 코드 찾기: 10분에 30번 (코드 마구 넣어 보기 막기) */
+  lookup: [30, 10 * 60_000],
+  /** 친구 추가·끊기·차단·풀기: 10분에 30번 */
+  friend: [30, 10 * 60_000],
+};
+
+/**
  * 닫아 둔 동안의 알림 (V3-5, 기획서 7장 "알림"). 보내는 것과 한도는 켜 둔 동안의 알림(src/ui/notify.ts)과 같다.
  * - day: 하루(한국 날짜) 합쳐 / news: 그중 보유 종목 소문·공식 발표
  * - nightFrom·nightTo: 이 사이(한국 시각, 분)에는 보내지 않고 모았다가 아침에 "밤사이 소식 N개" 하나

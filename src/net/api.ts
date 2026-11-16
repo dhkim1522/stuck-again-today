@@ -8,6 +8,7 @@ import type {
   JoinResult,
   LotteryState,
   Me,
+  Message,
   Profile,
   PushItem,
   PushSubscriptionJson,
@@ -116,6 +117,39 @@ export const addFriend = (code: string): Promise<Friend> => request<Friend>('POS
 
 /** 친구 코드 모양 (6자, 0·O·1·I 없는 대문자·숫자) */
 export const isFriendCode = (s: string): boolean => /^[2-9A-HJ-NP-Z]{6}$/.test(s);
+
+/** 접속 신호 (게임 화면이 보이는 동안 1분마다. 3분 안에 신호가 있으면 친구에게 "접속 중") */
+export const presence = async (): Promise<void> => void (await request('POST', '/api/presence', {}));
+
+/** 친구에게 내 기록 보이기 (끄면 친구에게 이름만 보인다) */
+export const setPublic = (pub: boolean): Promise<Me> => request<Me>('PUT', '/api/me', { pub });
+
+/** 친구 끊기: 서로의 목록에서 빠지고 메시지도 지워진다 */
+export const unfriend = async (code: string): Promise<void> => void (await request('DELETE', `/api/friends/${encodeURIComponent(code)}`));
+
+/** 차단: 친구에서 빠지고, 서로 메시지·코드로 추가가 안 된다 */
+export const block = async (code: string): Promise<void> => void (await request('POST', '/api/blocks', { code }));
+
+/** 차단 풀기 (다시 코드로 추가할 수 있다. 저절로 친구가 되지는 않는다) */
+export const unblock = async (code: string): Promise<void> => void (await request('DELETE', `/api/blocks/${encodeURIComponent(code)}`));
+
+/** 내가 차단한 사람 */
+export const blocks = async (): Promise<Profile[]> => (await request<{ blocked: Profile[] }>('GET', '/api/blocks')).blocked;
+
+/**
+ * 그 친구와의 메시지 (오래된 것부터). after를 주면 그 번호보다 새것만, read면 그 친구가 보낸 것을 읽은 것으로.
+ * 오류: 'not-friends'
+ */
+export async function messages(code: string, opt: { after?: number; read?: boolean } = {}): Promise<Message[]> {
+  const q = new URLSearchParams();
+  if (opt.after) q.set('after', String(opt.after));
+  if (opt.read) q.set('read', '1');
+  const s = q.toString();
+  return (await request<{ messages: Message[] }>('GET', `/api/messages/${encodeURIComponent(code)}${s ? `?${s}` : ''}`)).messages;
+}
+
+/** 메시지 보내기 (1~40자, 줄바꿈 없음, 친구끼리만). 오류: 'bad-message' 'not-friends' 'too-many'(도배) */
+export const sendMessage = (code: string, text: string): Promise<Message> => request<Message>('POST', `/api/messages/${encodeURIComponent(code)}`, { text });
 
 // ───────────── 내 지금 상태 한 장 ─────────────
 

@@ -1,6 +1,6 @@
 // 수첩 (기획서 7장 "수첩", 사용자 결정 2026-11-15). 시안: docs/pixel/notebook.src.html
 // 생활 기능은 증권 앱 밖, 화면 오른쪽 위 [수첩] 아이콘으로 연다. 칸 다섯: 가계부 / 목표 / 일기 / 친구(V3-3) / 도감. 설정은 따로(Settings.tsx).
-// 친구 칸은 계정이 있어야 연다: 처음 누르면 간단 가입(Account.tsx)부터. 친구 추가·복권·가입 창은 수첩 위에 뜬다(Friends.tsx, Lottery.tsx).
+// 친구 칸은 2026-11-16 친구 화면(오른쪽 위 셋째 아이콘, Friends.tsx)으로 옮겼다(사용자 결정). 수첩은 다시 칸 넷.
 // 가계부는 현금과 이번 달 수입·지출만, 목표는 총자산·누적 수익(투자로 번 돈만)·다음 목표·지난 목표.
 // 덮개가 장면과 폰을 덮어 폰·설정과 동시에 열리지 않는다. 이벤트 모달·결산·도감 자세히 보기는 수첩 위에 뜨고, 닫으면 수첩으로 돌아온다.
 // 돈이 들고 나는 것은 등락 색을 쓰지 않는다(들어오는 돈은 --pen-in에 +, 나가는 돈은 잉크 색에 -). 빨강·파랑은 투자 결과에만.
@@ -9,29 +9,24 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, livingCosts, portfolio, receiveLottery, type DayRecord } from '../engine/player.ts';
-import { AccountFlow, type AccountStep } from './Account.tsx';
-import { FriendAdd, FriendPage, OnStage, sendInvite, useSocial } from './Friends.tsx';
-import { LotteryModal } from './Lottery.tsx';
-import { social, type Ticket } from './social.ts';
+import { investProfit, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
-import { devFlags, save, world, type Game } from './game.ts';
+import { world, type Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
-import { hasNewDiary, hasNewFriend, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
+import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import { canShareFiles } from './shareCard.ts';
 import './notebook.css';
 
-/** 칸 딱지: 가계부만 너비 60, 나머지는 48(글자 36px + 여백). 닫기는 x 318 그대로 (시안 notebook.src.html) */
+/** 칸 딱지 넷: 64px씩 x 44/112/180/248, 닫기는 x 318 그대로 (시안 notebook.src.html #home·#goal) */
 const TAB: Record<NoteTab, { name: string; x: number; w?: number; tc: string; tc2: string }> = {
-  home: { name: '가계부', x: 44, w: 60, tc: '#fcd58e', tc2: '#d8b77e' },
-  goal: { name: '목표', x: 108, tc: '#9ccbec', tc2: '#82aecb' },
-  diary: { name: '일기', x: 160, tc: '#f6aaa2', tc2: '#d39490' },
-  friend: { name: '친구', x: 212, tc: '#cdbcf0', tc2: '#ad9fd2' },
-  dex: { name: '도감', x: 264, tc: '#a8dcae', tc2: '#8fbc98' },
+  home: { name: '가계부', x: 44, w: 64, tc: '#fcd58e', tc2: '#d8b77e' },
+  goal: { name: '목표', x: 112, w: 64, tc: '#9ccbec', tc2: '#82aecb' },
+  diary: { name: '일기', x: 180, w: 64, tc: '#f6aaa2', tc2: '#d39490' },
+  dex: { name: '도감', x: 248, w: 64, tc: '#a8dcae', tc2: '#8fbc98' },
 };
 
 /** 종이 위의 등락 색 (폰의 --up/--down보다 한 단 짙다) */
@@ -62,15 +57,13 @@ const NB = [
 ];
 const NB_PAL = { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' };
 
-/** 수첩이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressNote). 빨간 점은 새 일기 또는 새 친구 결과 */
+/** 수첩이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressNote). 빨간 점은 새 일기 */
 export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: boolean; onPress: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => paintRows(ref.current!, NB, NB_PAL), []);
-  useSocial();
-  const diary = hasNewDiary(game);
-  const fresh = diary || hasNewFriend(game);
+  const fresh = hasNewDiary(game);
   return (
-    <button type="button" className="hbtn px6" aria-label={diary ? '수첩, 새 일기 있음' : fresh ? '수첩, 친구 소식 있음' : '수첩'} aria-pressed={pressed} onClick={onPress}>
+    <button type="button" className="hbtn px6" aria-label={fresh ? '수첩, 새 일기 있음' : '수첩'} aria-pressed={pressed} onClick={onPress}>
       <canvas ref={ref} width={16} height={16} />
       {fresh && <i className="new" />}
     </button>
@@ -171,44 +164,9 @@ export function Notebook({
 }) {
   const cover = useRef<HTMLCanvasElement>(null);
   const page = useRef<HTMLDivElement>(null);
-  useSocial();
-  // 수첩 위에 뜨는 친구 창 (친구 추가, 즉석 복권, 간단 가입). 화면 확인용 꼬리표로 바로 열 수도 있다
-  const [dlg, setDlg] = useState<FriendDlg | null>(devDlg);
-  // 방금 추가한 친구 ("새" 딱지). 화면 확인용 -added면 다섯째 친구
-  const [added, setAdded] = useState<string | null>(() => (devFlags.includes('added') ? 'Y6GW3K' : null));
-  // 초대장을 복사했다는 한 줄 (PC). 화면 확인용 -copied
-  const [toast, setToast] = useState(() => devFlags.includes('copied'));
-  const date = world.calendar.dateOf(t.day);
-  // 화면 확인용 -lottery: 남은 장으로 복권 한 장
-  useEffect(() => {
-    if (devFlags.includes('lottery') && !devLotteryTaken && (devLotteryTaken = true)) void social.takeTicket(date).then((ticket) => ticket && setDlg({ k: 'lottery', ticket }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // 긁기 전에 창이 닫혔던(새로 고침 등) 복권이 있으면 친구 칸을 열 때 이어서 긁는다 (서버)
-  const leftover = tab === 'friend' && !dlg ? social.unclaimedTicket() : null;
-  useEffect(() => {
-    if (leftover) setDlg({ k: 'lottery', ticket: leftover });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leftover?.id]);
-  /** 친구 칸을 누르면: 계정이 없으면 간단 가입부터, 다 되면 친구 칸으로 */
   const pickTab = (k: NoteTab) => {
-    if (k === 'friend' && !social.me()) return setDlg({ k: 'account', step: 'signup', then: 'friend' });
     setFlip((n) => n + 1);
     onTab(k);
-  };
-  /** 초대장 보내기 → 기기 공유 시트(PC는 복사) → 오늘 남은 장이 있으면 복권. 복권을 받았으면 true */
-  const invite = async (): Promise<boolean> => {
-    const me = social.me();
-    if (!me) return false;
-    // PC는 공유 시트 대신 복사만 하니, 복사했다고 한 줄 알린다
-    if ((await sendInvite(me)) === 'copied') {
-      setToast(true);
-      setTimeout(() => setToast(false), 1800);
-    }
-    const ticket = await social.takeTicket(date);
-    // (받는 사이 친구 칸이 같은 복권을 "이어서 긁기"로 먼저 띄웠으면 그대로)
-    if (ticket) setDlg((d) => (d?.k === 'lottery' && d.ticket.id === ticket.id ? d : { k: 'lottery', ticket }));
-    return !!ticket;
   };
   // 칸을 눌러 바꾸면 종이가 넘어간다 (처음 열 때는 수첩째 내려앉으니 넘기지 않는다)
   const [flip, setFlip] = useState(0);
@@ -218,9 +176,7 @@ export function Notebook({
   }, [tab]);
   // 본 칸을 기억하고, 일기를 펼쳐 둔 동안 새로 나온 결산도 본 것으로
   const days = game.account.days.length;
-  const friendAt = social.friendsUpdatedAt();
-  useEffect(() => seeNoteTab(game, tab), [game, tab, days, friendAt]);
-  const newFriend = hasNewFriend(game);
+  useEffect(() => seeNoteTab(game, tab), [game, tab, days]);
   const fresh = hasNewDiary(game);
   // 닫을 때도 폰 시트처럼 부드럽게 올라가 사라진 뒤 닫힌다
   const [leaving, close] = useLeave(onClose);
@@ -249,7 +205,6 @@ export function Notebook({
             >
               <span className="t9 px-tab">{TAB[k].name}</span>
               {k === 'diary' && tab !== 'diary' && fresh && <i className="new" aria-label="새 일기" />}
-              {k === 'friend' && tab !== 'friend' && newFriend && <i className="new" aria-label="친구 소식" />}
             </button>
           ))}
           <button type="button" className="nb-close" aria-label="수첩 닫기" onClick={close}>
@@ -264,70 +219,12 @@ export function Notebook({
             {tab === 'home' && <HomePage game={game} t={t} />}
             {tab === 'goal' && <GoalPage game={game} t={t} />}
             {tab === 'diary' && <DiaryPage game={game} t={t} onCard={onCard} />}
-            {tab === 'friend' && <FriendPage game={game} t={t} fresh={added} onAdd={() => setDlg({ k: 'add' })} onInvite={() => void invite()} />}
             {tab === 'dex' && <DexView game={game} />}
           </section>
         </div>
       </div>
-      {dlg && (
-        <OnStage>
-          {dlg.k === 'add' && (
-            <FriendAdd
-              t={t}
-              onClose={() => setDlg(null)}
-              onInvite={invite}
-              onAdded={(f) => {
-                setAdded(f.code);
-                setDlg(null);
-              }}
-            />
-          )}
-          {dlg.k === 'lottery' && (
-            <LotteryModal
-              ticket={dlg.ticket}
-              onReveal={(prize) => {
-                receiveLottery(game.account, world, t, prize);
-                save(game);
-                void social.claimTicket(dlg.ticket.id);
-              }}
-              onDone={() => setDlg(social.ticketsLeft(date) > 0 ? { k: 'add' } : null)}
-            />
-          )}
-          {dlg.k === 'account' && (
-            <AccountFlow
-              start={dlg.step}
-              onClose={() => setDlg(null)}
-              onDone={() => {
-                setDlg(dlg.then === 'add' ? { k: 'add' } : null);
-                if (tab !== 'friend') pickTab('friend');
-              }}
-            />
-          )}
-        </OnStage>
-      )}
-      {toast && (
-        <OnStage>
-          <div className="toast px6 t11" role="status">
-            초대장을 복사했어요
-          </div>
-        </OnStage>
-      )}
     </>
   );
-}
-
-/** 화면 확인용 -lottery의 복권은 한 번만 (개발 모드의 StrictMode는 효과를 두 번 부른다) */
-let devLotteryTaken = false;
-
-/** 수첩 위에 뜨는 친구 창 */
-type FriendDlg = { k: 'add' } | { k: 'lottery'; ticket: Ticket } | { k: 'account'; step: AccountStep; then: 'friend' | 'add' };
-
-/** 화면 확인용: -add·-sent·-code·-wrong(친구 추가 창), -signup·-login·-reset·-recovery·-passkey(그 계정 창) */
-function devDlg(): FriendDlg | null {
-  const step = (['signup', 'login', 'reset', 'recovery', 'passkey'] as const).find((k) => devFlags.includes(k));
-  if (step) return { k: 'account', step, then: 'friend' };
-  if (devFlags.includes('friend') && ['add', 'sent', 'code', 'wrong'].some((k) => devFlags.includes(k))) return { k: 'add' };
-  return null;
 }
 
 function PageHead({ title, hl, side }: { title: string; hl?: string; side?: string }) {

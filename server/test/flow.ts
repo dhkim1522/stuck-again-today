@@ -1,6 +1,6 @@
 // 서버를 로컬로 띄워(wrangler dev, 로그인 필요 없음) 게임 모듈(src/net)로 처음부터 끝까지 불러 본다.
 // 가입 → 이어 하기(저장) → 복구 코드 → 패스키 → 친구 추가 → 지금 상태 올리기·친구 것 받기 → 빠르기 검사
-// → 초대 복권 하루 5장 → 친구 시작 선물.
+// → 친구 화면(접속·공개 설정·1:1 메시지·도배 막기·최근 100개·끊기·차단) → 초대 복권 하루 5장 → 친구 시작 선물.
 // 실행: server 폴더에서 npm run flow  (서버 시각은 X-Dev-Now로 바꿔 가며 본다. .dev.vars의 DEV_CLOCK=1)
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -213,11 +213,13 @@ async function main(): Promise<void> {
 
     console.log('지금 상태 한 장 (장중에도 바로 보임)');
     use(a2);
-    const snap = { held: 1_234_567, totalRate: 0.124, holdings: [{ stock: 'hanbit-semi', rate: 0.05 }, { stock: 'kkaebi-ai', rate: -0.21 }], date: '2026-11-16', minute: 600 };
+    const snap = { held: 1_234_567, totalRate: 0.124, holdings: [{ stock: 'hanbit-semi', rate: 0.05, avg: 61_200 }, { stock: 'kkaebi-ai', rate: -0.21 }], date: '2026-11-16', minute: 600 };
     check('올리기', (await net.postSnapshot(snap)).kept === true);
     use(b1);
     const seen = (await net.friends())[0]!.snapshot;
     check('친구 것 받기: 보유 금액·종목별 수익률·누적 수익률·기준 시각', !!seen && seen.held === 1_234_567 && seen.totalRate === 0.124 && seen.holdings.length === 2 && seen.holdings[1]!.rate === -0.21 && seen.minute === 600 && seen.savedAt === now, seen);
+    check('종목마다 평균 매수가 (예전 게임이 안 보낸 것은 없음)', seen?.holdings[0]!.avg === 61_200 && seen.holdings[1]!.avg === undefined, seen?.holdings);
+    check('평균 매수가 모양', (await code(net.postSnapshot({ ...snap, holdings: [{ stock: 'hanbit-semi', rate: 0, avg: -5 }] }))) === 'bad-request');
     use(p1);
     check('다른 기기에서 이른 시각으로 올리면 두지 않음', (await net.postSnapshot({ ...snap, held: 1, minute: 500 })).kept === false);
     use(b1);
@@ -233,6 +235,119 @@ async function main(): Promise<void> {
     check('+3거래일은 너무 빠르다', (await code(net.postSnapshot({ ...snap, date: '2026-11-19' }))) === 'too-fast');
     at(T0 + 6.5 * HOUR);
     check('현실 6.5시간 뒤에는 된다', (await code(net.postSnapshot({ ...snap, date: '2026-11-19' }))) === 'ok');
+
+    console.log('친구 화면: 접속·공개 설정');
+    check('가입하면 기록 공개가 켜져 있다', A.me.pub === true && B.me.pub === true);
+    const friendOfA = async (id: number) => (await net.friends()).find((f) => f.id === id);
+    use(b1);
+    await net.postSnapshot({ ...snap, held: 3_336_425, date: '2026-11-16' });
+    use(a2);
+    let fB = (await friendOfA(B.me.id))!;
+    check('접속 신호 전에는 접속 중이 아니고 마지막 접속도 없다', !fB.online && fB.seenAt === null && fB.pub, fB);
+    use(b1);
+    await net.presence();
+    const pinged = now;
+    use(a2);
+    fB = (await friendOfA(B.me.id))!;
+    check('접속 신호를 보내면 접속 중, 마지막 접속 시각', fB.online && fB.seenAt === pinged && fB.snapshot?.held === 3_336_425, fB);
+    at(now + 30_000);
+    use(b1);
+    await net.presence();
+    use(a2);
+    check('신호가 너무 잦으면 시각은 그대로 (쓰기 아끼기)', (await friendOfA(B.me.id))!.seenAt === pinged);
+    at(pinged + 4 * 60_000);
+    fB = (await friendOfA(B.me.id))!;
+    check('3분 넘게 신호가 없으면 마지막 접속만', !fB.online && fB.seenAt === pinged, fB);
+    use(b1);
+    await net.presence();
+    check('기록 끄기', (await net.setPublic(false)).pub === false && (await net.me()).pub === false);
+    use(a2);
+    fB = (await friendOfA(B.me.id))!;
+    check('끄면 서버가 이름만 보낸다 (접속·마지막 접속·금액·종목 없음)', !fB.pub && !fB.online && fB.seenAt === null && fB.snapshot === null && fB.nickname === '은빈', fB);
+    use(b1);
+    check('공개 설정 모양', (await code(net.setPublic('yes' as unknown as boolean))) === 'bad-request');
+    await net.setPublic(true);
+    use(a2);
+    check('다시 켜면 다시 보인다', (await friendOfA(B.me.id))!.online === true);
+
+    console.log('친구 화면: 1:1 메시지');
+    use(a2);
+    check('41자는 안 됨', (await code(net.sendMessage(B.me.code, '가'.repeat(41)))) === 'bad-message');
+    check('줄바꿈은 안 됨', (await code(net.sendMessage(B.me.code, '나 또\n물렸어'))) === 'bad-message');
+    check('빈 글은 안 됨', (await code(net.sendMessage(B.me.code, '   '))) === 'bad-message');
+    const m1 = await net.sendMessage(B.me.code, '  나 또 물렸어 ');
+    check('보내기: 앞뒤 공백을 지운다', m1.text === '나 또 물렸어' && m1.mine && !m1.read && m1.at === now, m1);
+    at(now + 5_000);
+    const m2 = await net.sendMessage(B.me.code, '😀'.repeat(40));
+    check('40자(이모지도 한 자)까지 된다', m2.text === '😀'.repeat(40));
+    use(b1);
+    let fA = (await friendOfA(A.me.id))!;
+    check('받는 쪽: 안 읽은 수와 가장 늦은 글', fA.unread === 2 && fA.lastUnread?.id === m2.id && fA.lastUnread.text === m2.text && fA.lastUnread.at === now, fA);
+    const inbox = await net.messages(A.me.code);
+    check('받는 쪽 대화: 오래된 것부터, 받은 것', inbox.length === 2 && inbox[0]!.text === '나 또 물렸어' && !inbox[0]!.mine && inbox[1]!.id === m2.id, inbox);
+    check('열어 보기만 하면 안 읽은 채', (await friendOfA(A.me.id))!.unread === 2);
+    await net.messages(A.me.code, { read: true });
+    fA = (await friendOfA(A.me.id))!;
+    check('대화를 열면 읽음 (안 읽은 수 0)', fA.unread === 0 && fA.lastUnread === null, fA);
+    const r1m = await net.sendMessage(A.me.code, '나도');
+    use(a2);
+    const mine = await net.messages(B.me.code);
+    check('보낸 쪽: 읽음 표시와 답장', mine[0]!.read && mine[1]!.read && mine[2]!.text === '나도' && !mine[2]!.mine && !mine[2]!.read, mine);
+    check('after: 그 번호보다 새것만', (await net.messages(B.me.code, { after: m2.id })).map((m) => m.id).join() === String(r1m.id));
+    use(e1);
+    check('친구가 아니면 보낼 수 없다', (await code(net.sendMessage(A.me.code, '안녕'))) === 'not-friends');
+    check('친구가 아니면 볼 수 없다', (await code(net.messages(A.me.code))) === 'not-friends');
+
+    console.log('친구 화면: 도배 막기');
+    use(a2);
+    at(now + 2 * HOUR);
+    const burst: string[] = [];
+    for (let i = 0; i < 11; i++) burst.push(await code(net.sendMessage(B.me.code, `연속 ${i}`)));
+    check('1분에 10개까지, 11번째는 too-many', burst.slice(0, 10).every((x) => x === 'ok') && burst[10] === 'too-many', burst);
+    at(now + 61_000);
+    check('1분이 지나면 다시 된다', (await code(net.sendMessage(B.me.code, '다시'))) === 'ok');
+    use(e1);
+    const looks: string[] = [];
+    for (let i = 0; i < 31; i++) looks.push(await code(net.lookupFriend('ZZZZZZ')));
+    check('코드 찾기는 10분에 30번까지 (마구 넣어 보기 막기)', looks.slice(0, 30).every((x) => x === 'ok') && looks[30] === 'too-many', looks.slice(28));
+
+    console.log('친구 화면: 두 사람 사이 최근 100개, 90일');
+    use(a2);
+    at(now + 2 * HOUR);
+    for (let i = 0; i < 105; i++) {
+      at(now + 7_000);
+      await net.sendMessage(B.me.code, `줄 ${i}`);
+    }
+    const kept = await net.messages(B.me.code);
+    check('최근 100개만 남는다', kept.length === 100 && kept[0]!.text === '줄 5' && kept[99]!.text === '줄 104', { n: kept.length, first: kept[0]?.text });
+    at(now + 91 * DAY);
+    check('90일이 지난 것은 보이지 않는다', (await net.messages(B.me.code)).length === 0);
+    at(now + HOUR);
+
+    console.log('친구 화면: 끊기·차단');
+    use(a2);
+    await net.sendMessage(B.me.code, '끊기 전');
+    await net.unfriend(B.me.code);
+    check('끊으면 내 목록에서 빠진다', !(await friendOfA(B.me.id)));
+    use(b1);
+    check('상대 목록에서도 빠진다', !(await friendOfA(A.me.id)));
+    check('끊은 사이에는 메시지를 보낼 수 없다', (await code(net.sendMessage(A.me.code, '왜'))) === 'not-friends');
+    await net.addFriend(A.me.code);
+    check('다시 추가하면 예전 메시지는 지워져 있다', (await net.messages(A.me.code)).length === 0);
+    await net.block(A.me.code);
+    check('차단하면 친구에서 빠진다 (내 쪽)', !(await friendOfA(A.me.id)));
+    check('차단한 사람 목록', JSON.stringify((await net.blocks()).map((p) => [p.id, p.nickname])) === JSON.stringify([[A.me.id, '동현']]));
+    use(a2);
+    check('차단하면 친구에서 빠진다 (상대 쪽)', !(await friendOfA(B.me.id)));
+    check('차단당한 쪽은 코드로 찾을 수 없다', (await net.lookupFriend(B.me.code)) === null);
+    check('차단당한 쪽은 코드로 추가할 수 없다', (await code(net.addFriend(B.me.code))) === 'not-found');
+    check('차단당한 쪽은 메시지를 보낼 수 없다', (await code(net.sendMessage(B.me.code, '미안'))) === 'not-friends');
+    use(b1);
+    check('차단한 쪽도 풀기 전에는 추가할 수 없다', (await code(net.addFriend(A.me.code))) === 'not-found');
+    await net.unblock(A.me.code);
+    check('풀어도 저절로 친구가 되지는 않는다', !(await friendOfA(A.me.id)) && (await net.blocks()).length === 0);
+    use(a2);
+    check('풀면 다시 코드로 추가할 수 있다', (await code(net.addFriend(B.me.code))) === 'ok');
 
     console.log('초대 복권 (하루 5장, 결과는 서버가)');
     use(b1);

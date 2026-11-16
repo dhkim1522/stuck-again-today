@@ -5,17 +5,24 @@
 //   넣은 번호를 먼저 이 기기에 적어 두고(claimed), 서버가 받았다고 할 때까지 다시 알린다.
 // - 가짜(socialLocal.ts)와 다른 점: 아이디 겹침은 서버가 판단, 선물은 둘이 같은 종목, 초대 링크로 들어온 사람은 가입 전까지 손님 계정
 //   (선물은 받고, 친구 칸은 가입한 뒤), 이어 하기 저장은 cloud.ts.
+// - 친구 화면(2026-11-16): 화면이 보이는 동안 1분마다 접속 신호, 친구 목록(접속·안 읽은 메시지)은 15초마다(친구 창이 열려 있으면 5초),
+//   열린 대화는 4초마다 새 메시지를 받고 읽은 것으로 한다. 폰 푸시는 보내지 않는다(사용자 결정).
 
 import * as net from '../net/index.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { LOTTERY } from '../data/lottery.ts';
 import { AVATAR_COLORS } from './friends.ts';
 import { world } from './game.ts';
-import type { Friend, FriendSnapshot, JoinReward, LoginResult, NetTrouble, Profile, SignupResult, SocialApi, Ticket } from './social.ts';
+import type { ChatMessage, Friend, FriendSnapshot, JoinReward, LoginResult, NetTrouble, Profile, SendResult, SignupResult, SocialApi, Ticket } from './social.ts';
 
 const KEY = 'stuck-again-today:social-server';
-/** 친구 모습·선물·복권을 새로 받는 간격 */
+/** 계정·선물·복권을 새로 받고 접속 신호를 보내는 간격 (화면이 보이는 동안. 3분 안에 신호가 있으면 친구에게 "접속 중") */
 const POLL_MS = 60_000;
+/** 친구 목록(접속·안 읽은 메시지)을 새로 받는 간격: 친구 창이 닫혀 있을 때 / 열려 있을 때 */
+const FRIENDS_MS = 15_000;
+const FRIENDS_OPEN_MS = 5_000;
+/** 열린 대화의 새 메시지를 받는 간격 */
+const CHAT_MS = 4_000;
 /** 보이는 값이 그대로여도 이만큼 지나면 내 모습을 다시 올린다 (친구 칸의 "언제 기준"이 새로) */
 const REPOST_MS = 10 * 60_000;
 
@@ -35,9 +42,20 @@ interface Cache {
   passkey: string | null;
   /** 마지막으로 올린 내 모습과 올린 때 (같은 값을 자꾸 올리지 않게) */
   posted: { snap: net.Snapshot; at: number } | null;
+  /** 내가 차단한 사람 */
+  blocked: net.Profile[];
 }
 
-const empty = (): Cache => ({ me: null, friends: [], left: null, unclaimed: [], rewards: [], claimed: { rewards: [], tickets: [] }, passkey: null, posted: null });
+const empty = (): Cache => ({ me: null, friends: [], left: null, unclaimed: [], rewards: [], claimed: { rewards: [], tickets: [] }, passkey: null, posted: null, blocked: [] });
+
+/** 친구마다 메시지 (이 창에서만 기억한다. 열 때 서버에서 받는다) */
+let chats = new Map<string, ChatMessage[]>();
+/** 열린 대화 (친구 코드) */
+let chatOpen: string | null = null;
+/** 친구 창이 열려 있나 */
+let friendsWatched = false;
+/** 보내는 중인 말풍선 번호 */
+let pendingNo = 0;
 
 function load(): Cache {
   try {
@@ -84,6 +102,7 @@ export function ticketOf(t: net.Ticket): Ticket {
 /** 계정이 바뀌었다(가입·로그인·새 비밀번호·지문 로그인): 앞 사람의 사본은 버린다. 패스키 아이디는 이 기기 것이라 남긴다 */
 function newSession(me: net.Me): void {
   const same = cache.me?.id === me.id;
+  if (!same) chats = new Map();
   cache = { ...(same ? cache : { ...empty(), passkey: cache.passkey }), me };
   changed();
   for (const f of sessionSubs) f();
@@ -132,6 +151,8 @@ async function pull(): Promise<void> {
     cache.claimed.rewards = cache.claimed.rewards.filter((id) => still.includes(id));
     for (const id of still) void sendClaimReward(id);
     if (me.member) {
+      // 접속 신호: 화면이 보이는 동안만
+      if (typeof document === 'undefined' || !document.hidden) await net.presence().catch(() => undefined);
       cache.friends = await net.friends();
       const lot = await net.lottery();
       cache.left = { date: kstToday(), n: lot.left };
@@ -152,13 +173,85 @@ async function pull(): Promise<void> {
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
+/** 친구 목록만 새로 받는다 (접속·안 읽은 메시지·모습). 겹쳐 부르면 하나로 */
+let pullingFriends: Promise<void> | null = null;
+function pullFriends(): Promise<void> {
+  if (!cache.me?.member || !net.loggedIn()) return Promise.resolve();
+  pullingFriends ??= net
+    .friends()
+    .then((list) => {
+      cache.friends = list;
+      // 열어 둔 대화의 친구가 보낸 것은 바로 읽으니 안 읽은 표시를 남기지 않는다
+      if (chatOpen) cache.friends = cache.friends.map((f) => (f.code === chatOpen ? { ...f, unread: 0, lastUnread: null } : f));
+      // 이제 친구가 아닌 사람의 대화는 버린다
+      for (const k of [...chats.keys()]) if (!list.some((f) => f.code === k)) chats.delete(k);
+      changed();
+    })
+    .catch(() => undefined)
+    .finally(() => (pullingFriends = null));
+  return pullingFriends;
+}
+
+/** 서버의 메시지 → 화면의 메시지 (서버 시각을 이 기기 시계로) */
+const chatOf = (m: net.Message): ChatMessage => ({ id: String(m.id), mine: m.mine, text: m.text, at: m.at + (net.clockSkew() ?? 0), read: m.read });
+
+/** 그 친구와의 새 메시지를 받는다 (처음이면 전부, 다음부터는 마지막 번호 뒤). read면 받은 것을 읽은 것으로 */
+async function pullChat(code: string, read: boolean): Promise<void> {
+  if (!cache.me?.member || !net.loggedIn()) return;
+  const had = chats.get(code);
+  const done = had?.filter((m) => !m.pending) ?? [];
+  const lastId = done.length ? Number(done[done.length - 1]!.id) : 0;
+  try {
+    const got = (await net.messages(code, { after: lastId || undefined, read })).map(chatOf);
+    const now = chats.get(code) ?? [];
+    const known = new Set(now.map((m) => m.id));
+    const add = got.filter((m) => !known.has(m.id));
+    // 처음 받을 때는 통째로. 그 뒤로는 보내는 중인 말풍선을 맨 뒤에 둔 채 새것을 끼운다
+    if (!had) chats.set(code, got);
+    else if (add.length) {
+      const sent = now.filter((m) => !m.pending);
+      chats.set(code, [...sent, ...add, ...now.filter((m) => m.pending)]);
+    }
+    // 내가 보낸 것의 읽음은 처음 받을 때만 맞춘다 (말풍선에는 읽음 표시를 두지 않는다)
+    if (read) cache.friends = cache.friends.map((f) => (f.code === code ? { ...f, unread: 0, lastUnread: null } : f));
+    if (!had || add.length || read) changed();
+  } catch (e) {
+    // 이제 친구가 아니면(끊김·차단) 대화를 버리고 목록을 새로
+    if (codeOf(e) === 'not-friends' || codeOf(e) === 'not-found') {
+      chats.delete(code);
+      void pullFriends();
+    }
+  }
+}
+
+let fastAt = 0;
+let fastTimer: ReturnType<typeof setInterval> | null = null;
+
 function startPolling(): void {
   if (timer || typeof window === 'undefined') return;
   void refresh();
   timer = setInterval(() => void refresh(), POLL_MS);
+  // 친구 목록은 15초마다(친구 창이 열려 있으면 5초), 열린 대화는 4초마다. 화면이 숨어 있으면 쉰다
+  fastAt = Date.now();
+  fastTimer = setInterval(() => {
+    if (document.hidden) return;
+    if (chatOpen) void pullChat(chatOpen, true);
+    const gap = friendsWatched ? FRIENDS_OPEN_MS : FRIENDS_MS;
+    if (Date.now() - fastAt >= gap - 500) {
+      fastAt = Date.now();
+      void pullFriends();
+    }
+  }, Math.min(CHAT_MS, FRIENDS_OPEN_MS));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void refresh();
   });
+}
+
+/** 시험용: 기다리는 일을 모두 멈춘다 */
+export function stopPolling(): void {
+  if (timer) clearInterval(timer);
+  if (fastTimer) clearInterval(fastTimer);
+  timer = fastTimer = null;
 }
 
 async function sendClaimReward(id: number): Promise<void> {
@@ -189,7 +282,7 @@ export function snapshotFor(s: FriendSnapshot, t: GameTime): net.Snapshot {
   return {
     held: Math.round(s.stocks),
     totalRate: clampRate(s.invest),
-    holdings: s.holdings.map((h) => ({ stock: h.stock, rate: clampRate(h.rate) })),
+    holdings: s.holdings.map((h) => ({ stock: h.stock, rate: clampRate(h.rate), ...(h.avg != null && Number.isFinite(h.avg) ? { avg: Math.max(0, Math.round(h.avg)) } : {}) })),
     date: world.calendar.dateOf(t.day),
     minute: Math.floor(t.minute),
   };
@@ -269,6 +362,7 @@ export const serverSocial: SocialApi = {
     } catch {
       // 서버에 닿지 않아도 토큰은 이미 지웠다 (src/net logout)
     }
+    chats = new Map();
     cache = { ...empty(), passkey: cache.passkey };
     changed();
     for (const f of sessionSubs) f();
@@ -276,7 +370,17 @@ export const serverSocial: SocialApi = {
 
   friends(): Friend[] {
     if (!cache.me?.member) return [];
-    return cache.friends.map((f, i) => ({ ...profileOf(f), added: i + 1 }));
+    const skew = net.clockSkew() ?? 0;
+    return cache.friends.map((f, i) => ({
+      ...profileOf(f),
+      added: i + 1,
+      // 예전 서버의 사본(칸이 없음)이면 공개로 친다
+      pub: f.pub !== false,
+      online: !!f.online,
+      seen: f.seenAt != null ? f.seenAt + skew : null,
+      unread: f.unread ?? 0,
+      last: f.lastUnread ? { id: String(f.lastUnread.id), text: f.lastUnread.text, at: f.lastUnread.at + skew } : null,
+    }));
   },
   async lookup(code) {
     if (code === cache.me?.code) return null;
@@ -300,26 +404,125 @@ export const serverSocial: SocialApi = {
     return serverSocial.friends().find((f) => f.code === code) ?? null;
   },
   async friendSnapshots(_now) {
-    if (cache.me?.member) {
-      try {
-        cache.friends = await net.friends();
-        changed();
-      } catch {
-        // 끊겼으면 가까이 둔 사본으로
-      }
-    }
+    // 친구 목록은 따로 자주 받아 두니(pullFriends) 가까이 둔 사본으로
     const out: Record<string, FriendSnapshot | null> = {};
     // 서버가 받은 때(서버 시각)를 이 기기 시계로
     const skew = net.clockSkew() ?? 0;
     for (const f of cache.friends) {
-      const s = f.snapshot;
-      out[f.code] = s ? { at: s.savedAt + skew, stocks: s.held, invest: s.totalRate, holdings: s.holdings.map((h) => ({ stock: h.stock, rate: h.rate })) } : null;
+      const s = f.pub === false ? null : f.snapshot;
+      out[f.code] = s
+        ? { at: s.savedAt + skew, stocks: s.held, invest: s.totalRate, holdings: s.holdings.map((h) => ({ stock: h.stock, rate: h.rate, ...(h.avg != null ? { avg: h.avg } : {}) })) }
+        : null;
     }
     return out;
   },
-  friendsUpdatedAt() {
-    const skew = net.clockSkew() ?? 0;
-    return Math.max(0, ...cache.friends.map((f) => (f.snapshot ? f.snapshot.savedAt + skew : 0)));
+  watchFriends(on) {
+    friendsWatched = on;
+    if (on) {
+      fastAt = Date.now();
+      void pullFriends();
+    }
+  },
+  async unfriend(code) {
+    try {
+      await net.unfriend(code);
+    } catch {
+      return false;
+    }
+    cache.friends = cache.friends.filter((f) => f.code !== code);
+    chats.delete(code);
+    changed();
+    return true;
+  },
+  async block(code) {
+    const who = cache.friends.find((f) => f.code === code);
+    try {
+      await net.block(code);
+    } catch {
+      return false;
+    }
+    cache.friends = cache.friends.filter((f) => f.code !== code);
+    if (who && !cache.blocked.some((b) => b.code === code)) cache.blocked = [...cache.blocked, { id: who.id, nickname: who.nickname, code: who.code, color: who.color }];
+    chats.delete(code);
+    changed();
+    void serverSocial.loadBlocked();
+    return true;
+  },
+  async unblock(code) {
+    try {
+      await net.unblock(code);
+    } catch {
+      return false;
+    }
+    cache.blocked = cache.blocked.filter((b) => b.code !== code);
+    changed();
+    return true;
+  },
+  blocked() {
+    return cache.me?.member ? cache.blocked.map(profileOf) : [];
+  },
+  async loadBlocked() {
+    if (!cache.me?.member) return;
+    try {
+      cache.blocked = await net.blocks();
+      changed();
+    } catch {
+      // 끊겼으면 가까이 둔 사본으로
+    }
+  },
+  isPublic() {
+    return cache.me?.pub !== false;
+  },
+  async setPublic(on) {
+    if (!cache.me?.member) return false;
+    const was = cache.me.pub;
+    cache.me = { ...cache.me, pub: on };
+    changed();
+    try {
+      cache.me = await net.setPublic(on);
+      changed();
+      return true;
+    } catch {
+      cache.me = { ...cache.me, pub: was };
+      changed();
+      return false;
+    }
+  },
+
+  messages(code) {
+    return chats.get(code) ?? null;
+  },
+  openChat(code) {
+    chatOpen = code;
+    if (code) void pullChat(code, true);
+  },
+  async sendMessage(code, raw): Promise<SendResult> {
+    const text = net.cleanMessage(raw);
+    if (!text) return 'invalid';
+    // 말풍선을 먼저 띄우고, 서버가 받으면 진짜 번호로 바꾼다
+    const tmp: ChatMessage = { id: `p${++pendingNo}`, mine: true, text, at: Date.now(), read: false, pending: true };
+    chats.set(code, [...(chats.get(code) ?? []), tmp]);
+    changed();
+    const drop = () => chats.set(code, (chats.get(code) ?? []).filter((m) => m !== tmp));
+    try {
+      const m = chatOf(await net.sendMessage(code, text));
+      const list = (chats.get(code) ?? []).filter((x) => x !== tmp && x.id !== m.id);
+      // 보내는 사이 받은 새 메시지보다 뒤에 둔다
+      chats.set(code, [...list.filter((x) => !x.pending), m, ...list.filter((x) => x.pending)]);
+      changed();
+      return 'ok';
+    } catch (e) {
+      drop();
+      changed();
+      const c = codeOf(e);
+      if (c === 'too-many') return 'too-many';
+      if (c === 'bad-message') return 'invalid';
+      if (c === 'not-friends' || c === 'not-found') {
+        void pullFriends();
+        return 'gone';
+      }
+      return 'offline';
+    }
   },
   async postSnapshot(s, t) {
     if (!cache.me?.member) return;

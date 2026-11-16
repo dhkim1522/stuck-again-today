@@ -42,7 +42,8 @@ import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, type SetTab } from './settings.ts';
 import { setMusic } from './music.ts';
-import { useSocial } from './Friends.tsx';
+import { FriendButton, FriendWindow, useSocial, type FriendStart } from './Friends.tsx';
+import { devIncoming } from './socialLocal.ts';
 import { mySnapshot } from './friends.ts';
 import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
 import { social } from './social.ts';
@@ -394,6 +395,30 @@ function devConflict(game: Game, t: GameTime): CloudConflict {
   return { theirs: { data: JSON.stringify(s), rev: 2, savedAt: Date.now() - 86_400_000 }, newer: true };
 }
 
+/**
+ * 화면 확인용 친구 창 (Friends.tsx): -fr(목록) -fr-add(-code·-wrong·-sent) -fr-me(-off 공개 끔) -fr-eb(은빈 보유) -fr-eb-chat(메시지)
+ * -fr-gw-chat(메시지 없음) -fr-yj(보유 종목 없음) -fr-jh(비공개) -fr-gw-menu·-fr-gw-unfriend·-fr-gw-block(차림표·확인 창), -fr-fresh(친구 없음)
+ * -fr-nobody(가입 전 소개), -added(방금 추가한 "새"), -signup·-recovery·-passkey·-login·-reset(그 계정 창), -lottery(남은 장으로 복권)
+ */
+function devFriend(): FriendStart | null {
+  const step = (['signup', 'recovery', 'passkey', 'login', 'reset'] as const).find((k) => devFlags.includes(k));
+  if (step) return { tab: 'list', account: step };
+  if (devFlags.includes('lottery')) return { tab: 'add', lottery: true };
+  if (!devFlags.includes('fr')) return null;
+  const WHO: Record<string, string> = { eb: 'E8BN4K', gw: 'G4WQ7N', yj: 'Y7JE3D', jh: 'J5HW2P' };
+  const who = Object.keys(WHO).find((k) => devFlags.includes(k));
+  const fresh = devFlags.includes('added') ? 'Y6GW3K' : undefined;
+  if (who) {
+    const menu = (['menu', 'unfriend', 'block'] as const).find((k) => devFlags.includes(k));
+    return { tab: 'list', detail: { code: WHO[who]!, view: devFlags.includes('chat') || who === 'jh' ? 'chat' : 'hold' }, menu, fresh };
+  }
+  return { tab: devFlags.includes('add') ? 'add' : devFlags.includes('me') ? 'me' : 'list', fresh };
+}
+
+/** 시계 첫 줄의 장소는 4자까지 (아이콘이 셋이라 시계가 좁다, 시안 friends.src.html #hud-long). 장면표에 짧은 이름(label)이 없을 때 */
+const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
+export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
+
 function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
@@ -441,11 +466,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => {
     const keep = () => save(game);
     const id = setInterval(keep, 15_000);
-    // 친구에게 보이는 내 모습을 가끔 올리고, 친구들의 새 모습(수첩 친구 칸의 새 점)을 받아 둔다 (V3-3)
-    const share = () => {
-      shareMe();
-      if (social.me() && social.friends().length) void social.friendSnapshots(now(game));
-    };
+    // 친구에게 보이는 내 모습을 가끔 올린다 (친구 목록·메시지는 social이 따로 받는다)
+    const share = () => shareMe();
     share();
     const sid = setInterval(share, 60_000);
     window.addEventListener('pagehide', keep);
@@ -483,17 +505,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [, redraw] = useState(0);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
   // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
-  // 친구(V3-3): -lottery는 친구 칸, -signup·-recovery·-passkey·-login·-reset은 가계부 위에 그 계정 창
   const [note, setNote] = useState<NoteTab | null>(() =>
-    devFlags.includes('dex')
-      ? 'dex'
-      : devFlags.includes('note')
-        ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home')
-        : devFlags.includes('lottery')
-          ? 'friend'
-          : ['signup', 'recovery', 'passkey', 'login', 'reset'].some((f) => devFlags.includes(f))
-            ? 'home'
-            : null,
+    devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
   );
   const [noteIn, setNoteIn] = useState(false);
   // 수첩 ↔ 설정을 아이콘으로 바로 바꿨다: 덮개는 이미 덮여 있어 다시 어두워지지 않고 창만 들어온다
@@ -521,13 +534,23 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     setSwapIn(swap);
     setSettings(tab ?? lastSetTab());
   };
+  // 친구 창 (사용자 결정 2026-11-16): 열 때의 모습 (닫혀 있으면 null). 수첩·설정·폰과 동시에 열리지 않는다. 화면 확인용은 devFriend
+  const [fw, setFw] = useState<FriendStart | null>(devFriend);
+  const [fwIn, setFwIn] = useState(false);
+  const fwCloser = useRef<(() => void) | null>(null);
+  const openFriends = (start: FriendStart = { tab: 'list' }, swap = false) => {
+    setFwIn(!devFlags.includes('still'));
+    setSwapIn(swap);
+    setFw(start);
+  };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => !note && !settings && (devFlags.includes('open') || (!devMode && loadOpen())));
+  const [open, setOpenState] = useState(() => !note && !settings && !fw && (devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
     if (v) {
       setNote(null);
       setSettings(null);
+      setFw(null);
     }
     if (!devMode) saveOpen(v);
   };
@@ -542,21 +565,33 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useBackStep(open && view.kind === 'stock' && (tab === 'mine' || tab === 'discover'), 2, () => setView({ kind: 'list' }));
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
+  useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
   // 오른쪽 위 아이콘 둘은 늘 보인다(사용자 결정 2026-11-15). 열린 쪽을 다시 누르면 닫히고(열 때 들어온 길로),
   // 다른 쪽을 누르면 그쪽으로 바로 바뀐다(수첩 ↔ 설정). 폰이 열려 있으면 폰은 내려가고 누른 쪽이 열린다.
   const pressNote = () => {
     if (note) return noteCloser.current?.();
-    const swap = settings != null;
+    const swap = settings != null || fw != null;
     if (open) setOpen(false);
     setSettings(null);
+    setFw(null);
     openNote(swap);
   };
   const pressSettings = () => {
     if (settings) return setCloser.current?.();
-    const swap = note != null;
+    const swap = note != null || fw != null;
     if (open) setOpen(false);
     setNote(null);
+    setFw(null);
     openSettings(undefined, swap);
+  };
+  /** 친구 아이콘 (수첩과 설정 사이). 알림 한 줄에서 열면 그 대화로 */
+  const pressFriends = (start?: FriendStart) => {
+    if (fw && !start) return fwCloser.current?.();
+    const swap = note != null || settings != null;
+    if (open) setOpen(false);
+    setNote(null);
+    setSettings(null);
+    openFriends(start, swap);
   };
 
   // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
@@ -657,7 +692,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       return;
     }
     // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정을 보는 동안은 기다린다)
-    if (!guideLine && !note && !settings) {
+    if (!guideLine && !note && !settings && !fw) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -700,6 +735,37 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       setSettle(rec);
     }
   });
+  // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).
+  // 게임을 연 뒤에 온 것만. 친구 창이 열려 있으면 목록의 점으로 충분해서 띄우지 않는다. 누르면 그 친구와의 대화로
+  const msgSeen = useRef(new Set<string>());
+  const openedAt = useRef(Date.now());
+  useEffect(() => {
+    if (!social.me()) return;
+    for (const f of social.friends()) {
+      const l = f.last;
+      if (!l || msgSeen.current.has(l.id)) continue;
+      msgSeen.current.add(l.id);
+      if (l.at < openedAt.current - 60_000 || anim || fw) continue;
+      play('life');
+      setAlert({
+        tag: '친구',
+        friend: true,
+        app: '메시지',
+        title: `${f.name}: ${l.text}`,
+        open: () => {
+          setAlert(null);
+          pressFriends({ tab: 'list', detail: { code: f.code, view: 'chat' } });
+        },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [socialVer]);
+  // 화면 확인용 -msg: 1.5초 뒤 은빈에게서 새 메시지 하나 (가짜 자료)
+  useEffect(() => {
+    if (!devFlags.includes('msg')) return;
+    const id = setTimeout(() => devIncoming('나 또 물렸어'), 1500);
+    return () => clearTimeout(id);
+  }, []);
   useEffect(() => {
     if (!alert || devFlags.includes('alert')) return;
     const id = setTimeout(() => setAlert(null), 6000);
@@ -735,6 +801,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     if (anim) {
       setNote(null);
       setSettings(null);
+      setFw(null);
       setCardPv(null);
     }
   }, [anim]);
@@ -791,9 +858,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !note && !settings && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settings && !fw && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
-  const canWork = !anim && !away && !open && !note && !settings && canGoToWork(t);
+  const canWork = !anim && !away && !open && !note && !settings && !fw && canGoToWork(t);
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
   const special = !anim && moment && rule?.moment ? moment : undefined;
@@ -837,6 +904,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   const clockRef = useRef<HTMLSpanElement>(null);
   const placeRef = useRef<HTMLSpanElement>(null);
+  const dateRef = useRef<HTMLSpanElement>(null);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const nightRef = useRef<HTMLDivElement>(null);
@@ -892,7 +960,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       if (cut.current.name !== name) cut.current = { name, at: cut.current.name ? ms : -1e9 };
     }
     clockRef.current!.textContent = clock;
-    placeRef.current!.textContent = placeText;
+    // "12월 31일 목 · 퇴근길" → 첫 줄 시각 옆에 장소(4자까지), 둘째 줄에 날짜·요일 (아이콘 셋과 겹치지 않게, 시안 friends.src.html)
+    const dot = placeText.indexOf(' · ');
+    placeRef.current!.textContent = dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
+    dateRef.current!.textContent = dot < 0 ? placeText : placeText.slice(0, dot);
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
     return { name, opt };
@@ -932,7 +1003,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
 
   /** 장면 속 손에 든 폰을 누르면 개미증권이 열린다 (기획서 7장) */
   const tapScene = (x: number, y: number) => {
-    if (anim || open || note || settings) return;
+    if (anim || open || note || settings || fw) return;
     if (phoneAt(live.current.sceneName, x, y)) setOpen(true);
   };
 
@@ -993,8 +1064,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       </div>
       <div className="hud">
         <div className="clock px6">
-          <span className="t14" ref={clockRef} />
-          <span className="t9 sub" ref={placeRef} />
+          <span className="crow">
+            <span className="t14" ref={clockRef} />
+            <span className="t9 sub" ref={placeRef} />
+          </span>
+          <span className="t9 sub" ref={dateRef} />
         </div>
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
@@ -1005,9 +1079,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           <div className="hud-right">
             <div className="row2">
               <NoteButton game={game} pressed={note != null} onPress={pressNote} />
+              <FriendButton pressed={fw != null} onPress={() => pressFriends()} />
               <SettingsButton pressed={settings != null} onPress={pressSettings} />
             </div>
-            {!open && !note && !settings && <FastChip game={game} onOpen={() => openSettings('test')} />}
+            {!open && !note && !settings && !fw && <FastChip game={game} onOpen={() => openSettings('test')} />}
           </div>
         )}
       </div>
@@ -1067,6 +1142,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           }}
         />
       )}
+      {!anim && fw && <FriendWindow game={game} t={t} start={fw} enter={fwIn} swap={swapIn} closer={fwCloser} onClose={() => setFw(null)} />}
       {alert && <TopAlert item={alert} />}
       {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} onClose={() => setGuideLine(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}

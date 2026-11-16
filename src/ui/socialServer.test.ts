@@ -80,7 +80,15 @@ describe('socialServer: 가입·로그인', () => {
 describe('socialServer: 친구·모습', () => {
   it('친구 목록과 모습: 서버가 받은 때를 이 기기 시계로, 보유 금액·누적·종목', async () => {
     const snap = { held: 1_200_000, totalRate: 0.12, holdings: [{ stock: 'dundeun-bank', rate: -0.03 }], date: '2026-11-16', minute: 610, savedAt: Date.now() - 180_000 };
-    routes['GET /api/friends'] = () => ok({ friends: [{ ...eunbin, since: 1, snapshot: snap }, { id: 9, nickname: null, code: 'G4WQ7N', color: 13, since: 2, snapshot: null }] });
+    const seenAt = Date.now() - 60_000;
+    routes['GET /api/friends'] = () =>
+      ok({
+        friends: [
+          { ...eunbin, since: 1, pub: true, online: true, seenAt, snapshot: snap, unread: 2, lastUnread: { id: 41, text: '점심 사 줘', at: seenAt } },
+          { id: 9, nickname: null, code: 'G4WQ7N', color: 13, since: 2, pub: false, online: false, seenAt: null, snapshot: null, unread: 0, lastUnread: null },
+        ],
+      });
+    await S.refresh();
     const got = await social.friendSnapshots({ day: 0, minute: 600 });
     expect(social.friends().map((f) => [f.name, f.added])).toEqual([
       ['은빈', 1],
@@ -89,7 +97,10 @@ describe('socialServer: 친구·모습', () => {
     expect(got['E8BN4K']).toMatchObject({ stocks: 1_200_000, invest: 0.12, holdings: [{ stock: 'dundeun-bank', rate: -0.03 }] });
     expect(Math.abs(got['E8BN4K']!.at - snap.savedAt)).toBeLessThan(5_000);
     expect(got['G4WQ7N']).toBeNull();
-    expect(social.friendsUpdatedAt()).toBe(got['E8BN4K']!.at);
+    const [eb, gw] = social.friends();
+    expect(eb).toMatchObject({ pub: true, online: true, unread: 2, last: { id: '41', text: '점심 사 줘' } });
+    expect(Math.abs(eb!.seen! - seenAt)).toBeLessThan(5_000);
+    expect(gw).toMatchObject({ pub: false, online: false, seen: null, unread: 0, last: null });
   });
 
   it('내 모습 올리기: 기준 게임 날짜·분, 값이 그대로면 다시 올리지 않는다', async () => {

@@ -46,8 +46,8 @@ describe('설정이 수첩 밖으로 (2026-11-15)', () => {
     expect(openingTab(h)).toBe('home');
   });
 
-  it('칸 다섯: 가계부·목표·일기·친구·도감. 목표 칸을 보고 닫으면 다음에도 목표', () => {
-    expect(NOTE_TABS).toEqual(['home', 'goal', 'diary', 'friend', 'dex']);
+  it('칸 넷: 가계부·목표·일기·도감 (친구는 친구 화면으로, 2026-11-16). 목표 칸을 보고 닫으면 다음에도 목표', () => {
+    expect(NOTE_TABS).toEqual(['home', 'goal', 'diary', 'dex']);
     const h = G.start('셋');
     seeNoteTab(h, 'goal');
     expect(openingTab(h)).toBe('goal');

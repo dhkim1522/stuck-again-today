@@ -135,8 +135,10 @@ export interface TopAlertItem {
   tag: string;
   title: string;
   life?: boolean;
-  /** 친구 딱지 (친구가 시작했을 때, V3-3) */
+  /** 친구 딱지 (친구가 시작했을 때, V3-3. 새 메시지, 2026-11-16) */
   friend?: boolean;
+  /** 딱지 옆 작은 이름 (없으면 앱 이름 "개미증권". 친구 메시지는 "메시지") */
+  app?: string;
   open: () => void;
 }
 
@@ -145,7 +147,7 @@ export function TopAlert({ item }: { item: TopAlertItem }) {
     <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} onClick={item.open}>
       <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
       <span className="tt col">
-        <span className="t9 app-name">개미증권</span>
+        <span className="t9 app-name">{item.app ?? '개미증권'}</span>
         <span className="t9 ttl-line">{item.title}</span>
       </span>
       <span className="t9">보기</span>

@@ -357,8 +357,8 @@ function RecordPane({ game, t }: { game: Game; t: GameTime }) {
   );
 }
 
-/** 확인 창(꿈이었다·로그아웃): 폰 모달과 같은 틀로 설정 위에 뜬다. 무엇이 어떻게 되는지 한두 줄 적어 둔다 */
-function Confirm({ id, title, yes, children, onNo, onYes }: { id: string; title: string; yes: string; children: ReactNode; onNo: () => void; onYes: () => void }) {
+/** 확인 창(꿈이었다·로그아웃, 친구 끊기·차단): 폰 모달과 같은 틀로 창 위에 뜬다. 무엇이 어떻게 되는지 한두 줄 적어 둔다 */
+export function Confirm({ id, title, yes, children, onNo, onYes }: { id: string; title: string; yes: string; children: ReactNode; onNo: () => void; onYes: () => void }) {
   const no = useRef<HTMLButtonElement>(null);
   useEffect(() => no.current?.focus({ preventScroll: true }), []);
   const [leaving, close] = useLeave(onNo);

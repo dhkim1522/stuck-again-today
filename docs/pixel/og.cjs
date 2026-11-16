@@ -17,7 +17,7 @@ for (const f of ['engine.js', 'glyphs.js', 'kit.js', ...fs.readdirSync(dir).filt
 }
 
 const W = 1200, H = 630;
-const PICK = 'B'; // public/og-image.png로 내보내는 판 (2026-11-16: 72px 정사각 썸네일에서도 제목이 읽히는 판)
+const PICK = 'A'; // public/og-image.png로 내보내는 판 (2026-11-16 사용자가 고름: 세 컷 + 한 줄 제목)
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 // ---- 바탕 캔버스 (RGB)

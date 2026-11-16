@@ -97,7 +97,7 @@
 
 ## 지금 할 일 (새 세션이 바로 이어서)
 
-**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V3) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-16 마지막 252개 통과, V3 평가 뒤 결정 다섯 뒤. 화면 동작은 `node tests/v3-decide-check.mjs`·`node tests/v3-fix-check.mjs`·`node tests/hud-check.mjs`. 서버는 `npm run server:test`(처음엔 `npm --prefix server install`), 진짜 서버로 브라우저 흐름은 `node tests/server-play.mjs`(배포한 주소로는 앞에 `PLAY_BASE=<주소>/`). UI 움직임에 steps()를 쓰지 않는다: docs/pixel/UI_RULES.md 움직임 장). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
+**시작할 때**: `TEAM.md` → `ROADMAP.md`(지금 V3) → 이 파일 → 메인 세션이 맡긴 글. 셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `npx vitest run`(2026-11-16 마지막 263개 통과, 사건과 한 줄 다듬기 뒤. 화면 동작은 `node tests/v3-decide-check.mjs`·`node tests/v3-fix-check.mjs`·`node tests/hud-check.mjs`. 서버는 `npm run server:test`(처음엔 `npm --prefix server install`), 진짜 서버로 브라우저 흐름은 `node tests/server-play.mjs`(배포한 주소로는 앞에 `PLAY_BASE=<주소>/`). UI 움직임에 steps()를 쓰지 않는다: docs/pixel/UI_RULES.md 움직임 장). 커밋은 내 파일만 이름으로, 올리기는 `git fetch` → `git rebase origin/main` → `git push origin HEAD:main`(브랜치는 main 하나).
 
 1. **메인 세션이 맡긴 일부터.** 끝나면 TEAM.md 보고 양식으로 메인 세션에게 보고한다.
    - ~~한 줄 고르는 순서·사건 결말·사건 글 여러 벌·대박 연재 (2026-11-16)~~: 끝, 아래 V3 기록 "사건과 한 줄 다듬기". 구조를 바꾸는 것(진짜였다 갈래, 대박 연재)은 게임 날짜 2026-11-23부터 열린다(그 전 세상은 그대로).
@@ -305,4 +305,5 @@
   - **그림**: 새 그림 없이 있는 것을 빌림(`eventArt.ts` `PUMP`·`SAGA_CURE`·`SAGA_STONE`, 테마주 결말·유튜버 real). 전용 그림은 `handoff/design.md` "받은 부탁"에 적었다.
   - **도구**: `npx tsx src/tools/event-count.ts 가 250`에 "같은 글 되풀이"(종목 이름을 뺀 다른 제목·본문 수, 가장 많이 나온 본문 12), `npx tsx src/tools/saga-check.ts [시드] [거래일]`(연재마다 단계별 날짜와 시작 대비 배수, 결말 뒤 최저, 세력 소식과 그날 등락).
   - **전후**(시드 가 250거래일): 뉴스 1,805 → 1,940건(세력 소식 +115, 연재 +19), 다른 제목 260 → 409가지, 다른 본문 267 → 376가지, 가장 많이 되풀이된 본문 183번("이번 분기 깜짝 실적") → 40번. 대선 테마주 36번 중 당선 1·탈락 1, 유튜버 41번 중 진짜 6.
-  - **확인**: `npx vitest run` 259(새: 글 번호가 단계끼리 이어짐, 자주 나오는 사건의 첫 단계 글 3벌 넘게·한 벌이 절반 미만, 진짜였다 갈래 등장일 전 0·뒤 8~22%(시드 여섯), 연재 한 번에 하나·단계 순서·3~6.5주·1년 2~6번, 세력 소식이 띄우는 첫날·오른 뒤·소식 없는 날에만·던지는 날 같은 이야기·주가 그대로, 한 줄: -15% 날 큰 날 줄·번 날 "사자마자" 없음·매매 줄은 가끔·다 판 날 "구경만" 없음, 여러 벌 글의 이름·폭·겹침 검사).
+  - **확인**: `npx vitest run` 263(main과 합친 뒤, 새: 글 번호가 단계끼리 이어짐, 자주 나오는 사건의 첫 단계 글 3벌 넘게·한 벌이 절반 미만, 진짜였다 갈래 등장일 전 0·뒤 8~22%(시드 여섯), 연재 한 번에 하나·단계 순서·3~6.5주·1년 2~6번, 세력 소식이 띄우는 첫날·오른 뒤·소식 없는 날에만·던지는 날 같은 이야기·주가 그대로, 한 줄: -15% 날 큰 날 줄·번 날 "사자마자" 없음·매매 줄은 가끔·다 판 날 "구경만" 없음, 여러 벌 글의 이름·폭·겹침 검사). 화면은 `#1410-d40-art.force-pump.pump-still`(이유 없는 급등 모달), `#1410-d40-art.saga-stone.frenzy-still`(연재 과열)로 캡처해 봄. 두 판 다시 올림(최신 main으로 빌드), 플레이 아티팩트 36판.
+  - **남긴 것**: 세력 소식이 1년 60번쯤이라 많다 싶으면 `PUMP_EVENT.minRise`(8%)를 올린다. 연재 횟수는 두 weight로(위 숫자 참고). 진짜였다 갈래·연재의 등장일(`2026-11-23`)은 공개 판 사람들의 게임 날짜를 넘지 않게 잡은 것(그 전 세상은 바뀌지 않는다).

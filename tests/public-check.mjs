@@ -76,7 +76,16 @@ try {
   await snap('01-start', '공개 판 시작 화면');
   await type('input[aria-label="이름"]', '검수');
   await c.clickText('출근하기');
+  // 오프닝 컷(2026-11-17)은 건너뛰고, 첫날 따라 하기도 건너뛴다(이 검수는 수첩·설정·계정을 본다)
+  if (await until(`!!document.querySelector('.opening .skip')`, 5000)) {
+    await sleep(400);
+    await c.eval(`document.querySelector('.opening .skip').click()`);
+  }
   await until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 15000);
+  if (await until(`!!document.querySelector('.bubble.on .bskip')`, 12000)) {
+    await c.eval(`document.querySelector('.bubble.on .bskip').click()`);
+    await sleep(600);
+  }
   await sleep(1500);
   check(!(await has('.ffchip, [aria-label^="테스트"]')), '장면에 시험 단추·빠르게 감기 딱지 없음');
   await snap('02-scene', '첫 아침 (시험 단추 없음)');
@@ -198,7 +207,8 @@ try {
   // ── 결산 카드 보내기(저장) ──  (주소 꼬리표: 공개 판에서도 시각을 고정해 열린다)
   await c.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
   await c.goto(`${BASE}#2030-d1-hold-still`, 2500);
-  check(await has('.settle-modal'), '20:30 결산이 뜬다 (꼬리표)');
+  // 2026-11-17부터 세상 계산에 7초쯤 걸린다
+  check(await until(`!!document.querySelector('.settle-modal')`, 25000), '20:30 결산이 뜬다 (꼬리표)');
   await snap('13-settle', '결산');
   await c.clickText('카드 저장', '.settle-btns button');
   await sleep(2500);

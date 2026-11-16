@@ -24,7 +24,7 @@
 import type { Tone, Wave } from './sounds.ts';
 
 export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home';
-export type StingerId = 'upperDay' | 'bigLoss' | 'bigWin' | 'payday';
+export type StingerId = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
 export type Part = 'bass' | 'arp' | 'keys' | 'melody' | 'drums';
 type Hit = [beat: number, vol: number];
 
@@ -239,6 +239,7 @@ const scaled = (tones: Tone[], gain: number): Tone[] => tones.map((x) => ({ ...x
 export const STINGERS: Record<StingerId, Tone[]> = {
   upperDay: scaled(upperDay(), 0.6),
   bigLoss: bigLoss(),
+  marginCall: bigLoss(), // 반대매매 날은 크게 물린 날 소절을 같이 쓴다
   bigWin: bigWin(),
   payday: scaled(payday(), 0.68),
 };

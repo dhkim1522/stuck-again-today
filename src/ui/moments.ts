@@ -1,18 +1,21 @@
 // 가까이 잡은 특별 장면의 때 (V2-4, 기획서 7장 "특별 장면"): 드물어야 특별하다.
 // - 상한가 날: 그날 보유 종목 하나가 상한가이고 그 종목이 내 평가 금액의 10% 이상
+// - 반대매매 날: 그날 아침 신용으로 산 주식이 강제로 팔림
 // - 크게 물린 날: 그날 계좌 -7% 이하 / 대박 날: +7% 이상 / 월급날: 월급이 들어온 날
-// 겹치면 상한가 > 크게 물린 날 > 대박 > 월급날. 같은 특별 장면은 7거래일 안에 다시 나오지 않는다(나온 그날은 계속).
+// 겹치면 상한가 > 반대매매 > 크게 물린 날 > 대박 > 월급날. 같은 특별 장면은 7거래일 안에 다시 나오지 않는다(나온 그날은 계속).
+// 반대매매 날은 쉬는 중이어도 나온다(드물고, 그날을 놓치면 안 되니까).
 // 장면 목록(src/data/scenes.ts)의 moment 칸과 견준다. 그 그림이 아직 없으면 평소 장면이 나오고 쉬는 날도 세지 않는다.
 
 import type { GameTime } from '../engine/clock.ts';
 import { MONEY } from '../data/money.ts';
-import { forcedSales, livingCosts, portfolio } from '../engine/player.ts';
+import { forcedSales, livingCosts, marginRatio, portfolio } from '../engine/player.ts';
+import { ratioText } from './credit.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
 import { quote, stockDayPnl, todayPnl } from './market.ts';
 
-export type Moment = 'upperDay' | 'bigLoss' | 'bigWin' | 'payday';
-const ORDER: Moment[] = ['upperDay', 'bigLoss', 'bigWin', 'payday'];
+export type Moment = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
+const ORDER: Moment[] = ['upperDay', 'marginCall', 'bigLoss', 'bigWin', 'payday'];
 const REST_DAYS = 7;
 const BIG = 0.07;
 
@@ -23,8 +26,8 @@ export function todayMoments(g: Game, t: GameTime): Moment[] {
   const p = portfolio(a, world, t);
   if (p.stocks > 0 && p.holdings.some((h) => h.value >= p.stocks * 0.1 && quote(h.stock, t).limit === 'upper')) out.push('upperDay');
   const { rate } = todayPnl(a, t);
-  // 신용 반대매매를 당한 날도 크게 물린 날 장면 (반대매매만의 장면은 아직 없다)
-  if (rate <= -BIG || marginCalled(g, t)) out.push('bigLoss');
+  if (marginCalled(g, t)) out.push('marginCall');
+  if (rate <= -BIG) out.push('bigLoss');
   if (rate >= BIG) out.push('bigWin');
   if (a.ledger.some((e) => e.kind === 'salary' && e.day === t.day)) out.push('payday');
   return out;
@@ -35,18 +38,20 @@ function marginCalled(g: Game, t: GameTime): boolean {
   return forcedSales(g.account, t.day).length > 0;
 }
 
-/** 지금 보여 줄 수 있는 특별한 때 하나 (쉬는 중인 것은 빼고, 우선순위가 높은 것). 반대매매 날의 크게 물린 날은 쉬는 중이어도 */
+/** 지금 보여 줄 수 있는 특별한 때 하나 (쉬는 중인 것은 빼고, 우선순위가 높은 것). 반대매매 날은 쉬는 중이어도 */
 export function specialMoment(g: Game, t: GameTime): Moment | undefined {
   const last = g.moments ?? {};
   return todayMoments(g, t)
     .sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y))
-    .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS || (m === 'bigLoss' && marginCalled(g, t)));
+    .find((m) => last[m] === undefined || last[m] === t.day || t.day - last[m]! >= REST_DAYS || m === 'marginCall');
 }
 
 /**
  * 특별 장면 속 폰 화면에 쓸 게임 값. 장면 그림(docs/pixel/scene-special.js)의 draw(S, t, o)에 넘기는 o의 바탕이다.
  * 종목은 id로 준다(이름과 칸에 맞게 줄이기는 화면 쪽에서). 금액은 장면에 쓰는 모양 그대로의 글자.
  * - upperDay: stock(상한가인 내 종목 중 가장 큰 것), price(쉼표 든 숫자 '27,700'), change(+30.0%)
+ * - marginCall: stock(그날 반대매매로 팔린 종목 중 가장 큰 것), qty(그 종목의 판 주 수, 쉼표 없는 '635'), change(오늘 계좌 등락),
+ *   ratio(지금 담보 비율 '160%', 빌린 돈이 없으면 비움 → 장면의 예시). 손익 금액은 쓰지 않는다(장면 docs/pixel/scene-special-margin.js)
  * - bigLoss·bigWin: change(오늘 계좌 등락), amount(오늘 손익 '-412,000'), rows(종목 셋 [id, 오늘 그 종목 손익률 '-12%'], 그날 가장 많이 잃은(번) 종목부터, 아침에 판 것도)
  * - payday: salary·rent·living(만 원: 월급, 이번 월세, 이번 달 생활비), start(지금 현금 − 월급, 원),
  *   pay(장면의 알림 줄과 같은 모양 [뜨는 초, 이름, 만 원]. 그날 실제로 들어오는 월급 한 줄뿐이라 마지막 잔액 = 지금 현금)
@@ -56,6 +61,8 @@ export interface MomentPhone {
   price?: string;
   change?: string;
   amount?: string;
+  qty?: string;
+  ratio?: string;
   rows?: [string, string][];
   salary?: number;
   rent?: number;
@@ -79,6 +86,16 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
     if (!h) return {};
     const q = quote(h.stock, t);
     return { stock: h.stock, price: won(q.shown), change: pct(q.change) };
+  }
+  if (m === 'marginCall') {
+    const top = forcedSales(a, t.day)[0];
+    const r = marginRatio(a, world, t);
+    return {
+      stock: top?.stock,
+      qty: top ? String(top.qty) : undefined,
+      change: pct(todayPnl(a, t).rate),
+      ratio: Number.isFinite(r) ? ratioText(r) : undefined,
+    };
   }
   if (m === 'bigLoss' || m === 'bigWin') {
     const { pnl, rate } = todayPnl(a, t);

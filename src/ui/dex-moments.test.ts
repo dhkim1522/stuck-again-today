@@ -141,4 +141,25 @@ describe('특별 장면의 때', () => {
     g.moments = { payday: pay - 7 };
     expect(M.specialMoment(g, t)).toBe('payday');
   });
+
+  it('반대매매 날: 쉬는 중이어도 나오고, 폰에는 팔린 종목·주 수·담보 비율', async () => {
+    const { buy, sell, newAccount, maxBuy } = await import('../engine/player.ts');
+    const a = newAccount(G.world, G.world.calendar.dateOf(d0));
+    const id = 'hanbit-semi';
+    const t0 = { day: d0, minute: 10 * 60 };
+    expect(buy(a, G.world, t0, id, maxBuy(a, G.world, t0, id, 'credit'), 'credit').ok).toBe(true);
+    // 이튿날 08:00에 판 것을 반대매매로 친다
+    expect(sell(a, G.world, { day: d0 + 1, minute: 9 * 60 }, id, 7).ok).toBe(true);
+    a.ledger.find((e) => e.kind === 'sell')!.forced = true;
+    const t = { day: d0 + 1, minute: 19 * 60 };
+    const mg = { ...g, account: a, moments: { marginCall: d0 - 1, bigLoss: d0 - 1 } };
+    expect(M.todayMoments(mg, t)).toContain('marginCall');
+    expect(M.specialMoment(mg, t)).toBe('marginCall');
+    const v = M.momentPhone(mg, t, 'marginCall');
+    expect(v.stock).toBe(id);
+    expect(v.qty).toBe('7');
+    expect(v.change).toMatch(/^[+-]?\d+\.\d%$/);
+    expect(v.ratio).toMatch(/^\d+%$/);
+    expect(v.amount).toBeUndefined();
+  });
 });

@@ -334,6 +334,7 @@ const PHONE_AT: [RegExp, [number, number, number, number]][] = [
   [/^specialPayday/, [34, 168, 97, 186]],
   [/^specialBigLoss/, [72, 162, 90, 180]],
   [/^specialJackpot/, [12, 250, 35, 62]],
+  [/^specialMarginCall/, [26, 200, 86, 176]], // 위에서 본 책상 위의 폰 (scene-special-margin.js)
   [/Car$/, [118, 134, 54, 104]], // 차 안 거치대 (scene-drive.js PH)
   [/^officeStall/, [52, 156, 90, 186]],
   [/^deskSneak/, [52, 196, 90, 212]], // 부르는 소리에 26칸까지 내려간다
@@ -357,11 +358,13 @@ function fitText(text: string, max: number): string {
 
 /**
  * 특별 장면 속 폰 화면 (docs/pixel/scene-special.js의 o). 값은 moments.ts의 momentPhone.
- * 칸 너비: 상한가 날 종목 이름 72칸, 물린 날 첫 줄 이름 38칸(오른쪽에 등락), 대박 날 작은 폰의 등락 29칸.
+ * 칸 너비: 상한가 날 종목 이름 72칸, 물린 날 첫 줄 이름 38칸(오른쪽에 등락), 대박 날 작은 폰의 등락 29칸, 반대매매 날 알림의 종목 이름 62칸.
  */
 function specialPhone(game: Game, t: GameTime, m: Moment) {
   const v = momentPhone(game, t, m);
   if (m === 'upperDay') return v.stock ? { name: fitText(stockName(v.stock), 72), price: v.price, change: v.change } : undefined;
+  // 반대매매 날 (docs/pixel/scene-special-margin.js): 없는 값은 장면이 예시로 그린다
+  if (m === 'marginCall') return { name: v.stock ? fitText(stockName(v.stock), 62) : undefined, qty: v.qty, change: v.change, ratio: v.ratio };
   if (m === 'bigLoss' || m === 'bigWin') {
     // 줄마다 이름 칸 = 줄 안쪽(62칸)에서 오른쪽 등락 글자와 사이를 뺀 만큼 (scene-special.js lossScreen).
     // 이름이 그만큼 길면 이름을 자르지 않고 그 줄의 등락을 뺀다(왼쪽 파란 띠와 맨 위 계좌 등락이 남는다)
@@ -982,7 +985,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       car: sceneName.endsWith('Car'),
       rain: cond.weather === 'rain',
       snow: cond.weather === 'snow',
-      bad: sceneName.endsWith('Bad') || moment === 'bigLoss',
+      bad: sceneName.endsWith('Bad') || moment === 'bigLoss' || moment === 'marginCall',
     },
     stinger: special ? { id: special, key: `${special}:${t.day}` } : undefined,
   });

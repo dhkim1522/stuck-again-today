@@ -154,17 +154,20 @@ function title(px, lines, o) {
 const NAVY = '#0c0a1b';
 const CREAM = { fill: '#fbf7ea', hi: '#ffffff' };
 const BLUE = { fill: '#9ad0ff', hi: '#e2f2ff' };
-// 하루 세 컷(2배): 아침 지하철 / 밤 편의점 앞(가운데) / 밤의 집. 칸 사이 15px은 바탕색.
-function day3(px) {
+// 하루 세 컷(2배). 칸 사이 15px은 바탕색. order는 왼쪽부터 놓을 컷(기본: 아침 지하철 / 밤 편의점 앞(가운데) / 밤의 집).
+const CUTS = {
+  morningSubway: ['morningSubway', 2, [0, 40, 195, 315]],
+  nightClear: ['nightClear', 0, [0, 0, 195, 315]],
+  homeNight: ['homeNight', 0, [0, 60, 195, 315]],
+};
+function day3(px, order = ['morningSubway', 'nightClear', 'homeNight']) {
   const k = 2, PW = 390, GAP = 15;
-  blit(px, 'morningSubway', 2, k, 0, 0, [0, 40, 195, 315]);
-  blit(px, 'nightClear', 0, k, PW + GAP, 0, [0, 0, 195, 315]);
-  blit(px, 'homeNight', 0, k, 2 * (PW + GAP), 0, [0, 60, 195, 315]);
+  order.forEach((key, i) => { const [name, t, crop] = CUTS[key]; blit(px, name, t, k, i * (PW + GAP), 0, crop); });
 }
 const LAYOUTS = {
-  // A: 하루 세 컷 + 제목 한 줄(위쪽 하늘 자리)
+  // A: 하루 세 컷 + 제목 한 줄(위쪽 하늘 자리). 가운데 밤의 집, 오른쪽 밤 편의점 앞(2026-11-17 사용자 요청으로 자리를 바꿈)
   A(px) {
-    day3(px);
+    day3(px, ['morningSubway', 'homeNight', 'nightClear']);
     return title(px, [{ str: '오늘도 물렸다', ...CREAM }], { k: 6, cx: 600, y0: 30, font: 'h', gap: 1, sp: 5 });
   },
   // A2: A와 같고 글꼴만 Galmuri11 Bold (견주어 보기)

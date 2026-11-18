@@ -1,4 +1,13 @@
 /* 돌아왔을 때·주말 요약 (BackView.tsx). 기본 모양은 style.css의 .back, 여기는 시안(docs/pixel/flow.src.html .sum)에 새로 생긴 것 */
+.back .sum { max-height: calc(100% - 32px); }
+.back .sum > .m, .back .back-summary-actions { flex: none; }
+.back .back-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
+.back .back-body > * { flex: none; }
+.back .back-summary-actions { display: flex; flex-direction: column; gap: 8px; }
+.back .back-summary-actions > .btn { flex: none; }
+.back .back-summary-actions > .btn, .back .back-card-actions > .btn { height: 56px; }
+.back .back-ongoing { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+.back .back-card-actions { padding: 0 18px 18px; }
 .back .sum .line { margin: 0; color: var(--sun); word-break: keep-all; }
 /* 주말: 종목 이름 옆에 그 소식. 이름은 다 보이게 두고 소식이 길면 말줄임 */
 .back .sum .r .nm.fix { flex: none; max-width: 50%; }

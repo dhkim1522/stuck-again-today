@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>오늘도 물렸다</title>
+    <!-- 처음 시작하는 기기에서만 게임 코드와 함께 골목 그림과 인물을 받는다. -->
+    <link rel="preload" data-lobby-image as="image" type="image/webp" media="not all" href="./src/assets/redesign/scenes/dayAlley.webp" />
+    <link rel="preload" data-lobby-image as="image" type="image/webp" media="not all" href="./src/assets/redesign/hero-commute-clear.webp" />
+    <script>
+      {
+        const hash = location.hash;
+        let lobby = /^#start(?:-|$)/.test(hash);
+        if (!lobby && !/^#(?:\d{4}(?:-|$)|sleep)/.test(hash)) {
+          try { lobby = !localStorage.getItem('stuck-again-today'); } catch { lobby = true; }
+        }
+        if (lobby) {
+          for (const link of document.querySelectorAll('link[data-lobby-image]')) link.media = 'all';
+        }
+      }
+    </script>
     <!-- 링크 미리보기 (카톡·메신저는 자바스크립트를 돌리지 않아 여기 있어야 한다). 주소 자리표는 판마다 vite.config.ts가 빌드 때 그 판의 주소로 바꾼다(판 이름 없는 빌드는 그 줄을 뺀다) -->
     <meta property="og:title" content="오늘도 물렸다" />
     <meta property="og:description" content="출근길에 사고, 점심에 물리고, 밤엔 또 차트를 본다." />
@@ -28,8 +43,6 @@
     <meta name="theme-color" content="#0d0b1a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <!-- 수채화 이벤트 그림 속 글자에 쓰는 글꼴 -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" />
   </head>
   <body>
     <div id="root"></div>

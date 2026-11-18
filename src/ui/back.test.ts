@@ -45,11 +45,32 @@ describe('돌아왔을 때', () => {
     expect(s.cards.length).toBeLessThanOrEqual(5);
     for (const c of s.cards) expect(c.item.tag).toBe('공식 발표');
     expect(s.happened.length).toBeLessThanOrEqual(4);
+    expect(s.ongoing).toBeNull();
     expect(s.weekend).toBe(false);
     expect(s.when.endsWith(' · 나흘 만에')).toBe(true);
     expect(s.ok).toBe('하루 시작하기');
     // 돌아옴 묶음(on: 'back')에서 한 줄
     expect(DAILY_LINES.filter((r) => r.on === 'back').some((r) => r.lines.includes(s.line!))).toBe(true);
+  });
+
+  it('공개된 보유 종목의 소식을 관심 종목보다 먼저 보여 주고 종결된 이야기는 뺀다', () => {
+    const player = G.start('물개');
+    const from = { day: d0 + 3, minute: 10 * 60 };
+    const to = { day: from.day, minute: 14 * 60 + 10 };
+    const before = { from, fromTotal: B.totalNow(player, from) };
+    const rumor = G.world.day(d0 - 1).news.find((n) => n.stock === 'black-gold' && n.tag === '소문')!;
+    const finale = G.world.day(to.day).news.find((n) => n.story === rumor.story)!;
+    expect(finale.minute).toBeGreaterThan(to.minute);
+    player.account.watch = ['movie-factory'];
+    expect(B.backSummary(player, before, to).ongoing).toContain('영화공장');
+
+    expect(buy(player.account, G.world, from, 'black-gold', 1).ok).toBe(true);
+    expect(B.backSummary(player, before, to).ongoing).toBe(rumor.title);
+
+    const after = { day: to.day, minute: finale.minute };
+    expect(B.backSummary(player, before, after).ongoing).toContain('영화공장');
+    player.account.watch = [];
+    expect(B.backSummary(player, before, after).ongoing).toBeNull();
   });
 
   it('주말: 쉰 날들, 쉰 날 몫의 생활비, 다음 장에 움직일 내 종목', () => {

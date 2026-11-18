@@ -69,29 +69,31 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
           <span className="t11b">신용 갚기</span>
         </span>
       </div>
-      <div className="qty">
-        <span className="t9 sub">갚을 돈</span>
-        <span className="t14 big">{won(pay)}원</span>
-        <span className={`t9 ${pay > 0 ? 'sub' : 'qwarn'}`}>{pay > 0 ? (pay >= debt ? '빌린 돈을 모두 갚아요' : '현금만큼 갚아요') : '현금이 없어요. 주식을 팔면 빌린 돈부터 갚아요.'}</span>
-      </div>
-      <div className="sum px6">
-        <div className="kv">
-          <span className="t9 sub">신용 빌린 돈</span>
-          <span className="t9">-{won(debt)}원</span>
+      <div className="order-info scroll">
+        <div className="qty">
+          <span className="t9 sub">갚을 돈</span>
+          <span className="t14 big">{won(pay)}원</span>
+          <span className={`t9 ${pay > 0 ? 'sub' : 'qwarn'}`}>{pay > 0 ? (pay >= debt ? '빌린 돈을 모두 갚아요' : '현금만큼 갚아요') : '현금이 없어요. 주식을 팔면 빌린 돈부터 갚아요.'}</span>
         </div>
-        <div className="kv">
-          <span className="t9 sub">주문 가능</span>
-          <span className={`t9${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
-        </div>
-        <div className="kv">
-          <span className="t9 sub">담보 비율</span>
-          <span className={`t9${ratioWarn(r) ? ' warn-t' : ''}`}>
-            {ratioText(r)} <span className="sub">(기준 {ratioText(CREDIT.keepRatio)})</span>
-          </span>
-        </div>
-        <div className="kv">
-          <span className="t9 sub">이자</span>
-          <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% · 날마다</span>
+        <div className="sum px6">
+          <div className="kv">
+            <span className="t9 sub">신용 빌린 돈</span>
+            <span className="t9">-{won(debt)}원</span>
+          </div>
+          <div className="kv">
+            <span className="t9 sub">주문 가능</span>
+            <span className={`t9${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
+          </div>
+          <div className="kv">
+            <span className="t9 sub">담보 비율</span>
+            <span className={`t9${ratioWarn(r) ? ' warn-t' : ''}`}>
+              {ratioText(r)} <span className="sub">(기준 {ratioText(CREDIT.keepRatio)})</span>
+            </span>
+          </div>
+          <div className="kv">
+            <span className="t9 sub">이자</span>
+            <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% · 날마다</span>
+          </div>
         </div>
       </div>
       <div className="acts">

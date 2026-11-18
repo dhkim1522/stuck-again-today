@@ -1,9 +1,9 @@
 /* 퇴근길 시안의 남색 패널과 황동빛 포인트. 조작 크기와 배치는 docs/pixel/UI_RULES.md 기준. */
+@import './fontSubsets.css';
 @font-face { font-family: G9; src: url('../../docs/pixel/fonts/Galmuri9.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: G11; src: url('../../docs/pixel/fonts/Galmuri11.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: G11B; src: url('../../docs/pixel/fonts/Galmuri11-Bold.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: G14; src: url('../../docs/pixel/fonts/Galmuri14.woff2') format('woff2'); font-display: block; }
-@font-face { font-family: GameUI; src: url('../assets/fonts/PretendardVariable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
 
 :root {
   --bg: #101522;
@@ -35,6 +35,8 @@ body {
 }
 #root { display: flex; align-items: center; justify-content: center; }
 #stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
+#scene-edges { --edge-light: .75; position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; filter: blur(6px) brightness(var(--edge-light)) saturate(.72); mask-image: linear-gradient(90deg, #0005, #000 var(--edge-gutter), #000 calc(100% - var(--edge-gutter)), #0005); }
+#root:has(#stage .event-layer, #stage .back, #stage .nb-layer) #scene-edges { --edge-light: .35; }
 #scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
 .cover { position: absolute; inset: 0; background: #0b0e17; opacity: 0; pointer-events: none; }
 
@@ -78,15 +80,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .hud-left > .speed { flex: none; width: max-content; }
 .speed { display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); pointer-events: auto; }
 .speed canvas { width: 24px; height: 16px; margin: 0 6px 0 8px; image-rendering: pixelated; }
-.speed button { width: 40px; height: 40px; color: var(--sub); text-align: center; padding-bottom: 2px; }
+.speed button { width: 56px; height: 56px; color: var(--sub); text-align: center; padding-bottom: 2px; }
 .speed button:active { background: var(--line); }
 .speed button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 /* 다음 소식까지 감기 ▶▶| (fastForward.ts): 배속 셋 오른쪽, 사이를 조금 더 띄운다. 감는 동안은 눌린(밝은) 모양 */
 .speed .skip { margin-left: 4px; padding-bottom: 0; display: flex; align-items: center; justify-content: center; }
 .speed .skip canvas { margin: 0; }
-/* 아이콘 둘: 52×52, 사이 4px, 그림은 16×16칸을 2배로 */
+/* 수첩·친구·설정: 누르는 곳 56×56, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }
-.hbtn { position: relative; width: 52px; height: 52px; background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); display: flex; align-items: center; justify-content: center; }
+.hbtn { position: relative; width: 56px; height: 56px; background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); display: flex; align-items: center; justify-content: center; }
 .hbtn:active { background: var(--line); }
 .hbtn canvas { width: 32px; height: 32px; image-rendering: pixelated; transition: transform 70ms var(--ease-out); }
 /* 열린 쪽은 눌린 채: 눌린 면(--line)에 위쪽 4px 그늘, 그림이 2px 내려앉는다 */
@@ -98,7 +100,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 /* 테스트로 빠르게 감는 중(예전 "시험 60x" 버튼이 하던 표시). 누르면 설정의 테스트 탭 */
 .ffchip { height: 32px; padding: 0 10px 2px; background: var(--sun); color: #191f31; display: flex; align-items: center; }
 .ff { background: var(--hud); height: 44px; padding: 0 12px; display: flex; align-items: center; color: var(--sun); letter-spacing: 2px; }
-.sleep { position: absolute; right: 16px; bottom: 132px; height: 48px; padding: 0 16px 4px; background: var(--sun); color: #191f31; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
+.sleep { position: absolute; right: 16px; bottom: 132px; height: 56px; padding: 0 16px 4px; background: var(--sun); color: #191f31; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
 .sleep:active { box-shadow: none; padding-bottom: 0; }
 
 /* 폰 시트 (닫힌 모습: 내 투자 한 줄만 보인다) */
@@ -131,7 +133,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .view { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .dim { position: absolute; inset: 0; }
 .start .panel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sheet); padding: 28px 24px 28px; display: flex; flex-direction: column; gap: 14px; word-break: keep-all; }
-.logo-title { font-family: G14, sans-serif; font-size: 56px; line-height: 60px; color: #fffaea; text-shadow: 4px 4px 0 #1d263b; align-self: center; margin-top: 140px; position: relative; white-space: nowrap; }
+.logo-title { font-family: G14Title, G14, sans-serif; font-size: 56px; line-height: 60px; color: #fffaea; text-shadow: 4px 4px 0 #1d263b; align-self: center; margin-top: 140px; position: relative; white-space: nowrap; }
 .start .sub2 { position: relative; text-align: center; margin-top: 12px; color: #fffaea; text-shadow: 2px 2px 0 #1d263b; }
 .name { height: 56px; background: var(--card); border: 0; color: var(--ink); padding: 0 16px; font-family: GameUI, sans-serif; font-size: 22px; outline: none; clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) calc(100% - 2px), calc(100% - 6px) calc(100% - 2px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 6px), 0 calc(100% - 6px)); }
 .name:focus { background: var(--line); }
@@ -224,7 +226,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 /* 주문 화면: 종목 화면 위로 덮인다 */
 /* 맨 윗줄 48px(앱 이름 "개미증권"·손잡이)는 덮지 않는다 */
 .over { position: absolute; inset: 48px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; z-index: 3; } /* 목록의 붙는 고르기 줄(.stick)보다 위 */
+.over:not(.done) > .bar, .over:not(.done) > .bar .ic { height: 56px; }
+.over:not(.done) > .bar .ic { width: 56px; }
 .qty { padding: 18px 20px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.over > .qty { flex: none; display: grid; grid-template-columns: 1fr max-content; gap: 2px 8px; padding: 2px 20px 6px; }
+.over > .qty > :last-child { grid-column: 1 / -1; text-align: left; }
 .qty .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
 .qty .big.warned { color: var(--sun); }
 .qty .qwarn { color: var(--sun); text-align: center; word-break: keep-all; }
@@ -233,9 +239,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .pct button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .pct button.to-credit { color: var(--sun); } /* 현금이 없을 때 신용으로 바꾸기 (빠른 수량 자리) */
 .sum { margin: 12px 20px 0; padding: 10px 16px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
-.pad { margin: 10px 20px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.pad button { height: 52px; background: var(--card); }
+.pad { flex: none; margin: 6px 20px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pad button { height: 56px; background: var(--card); }
 .pad button:active { background: var(--line); }
+.order-options { display: flex; gap: 8px; margin: 6px 20px 0; }
+.order-options > .pay { flex: 0 0 110px; }
+.order-options > .pct { flex: 1; min-width: 0; }
+.order-options > .pay, .order-options > .pct { gap: 4px; margin: 0; }
+.order-options button { height: 48px; white-space: nowrap; }
+.order-info .sum { margin-top: 8px; }
+.over:not(.done) > .acts { flex: none; padding-top: 8px; padding-bottom: 12px; }
 .warn { color: var(--sun); min-height: 22px; text-align: center; margin-top: 8px; }
 /* 신용(빚투): 주문 화면의 현금 / 신용 고르기, 내 주식 머리의 신용 칸과 갚기. 마이너스 통장(빨간 주문 가능)과 따로 "신용"이라고 적는다 */
 .pay { margin: 12px 20px 0; display: flex; gap: 6px; }
@@ -374,12 +387,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 
 /* 알림은 시계와 배속 아래. 폰이 열려 있으면 손잡이까지 밀어 알림 자리를 확보한다. */
 #stage { --alert-top: 100px; --alert-height: 64px; }
-#stage:has(.hud .speed) { --alert-top: 156px; }
+#stage:has(.hud .speed) { --alert-top: 174px; }
 .phone-area { display: contents; }
-.phone-area:has(> .alert):has(> .sheet.open) { position: absolute; inset: var(--alert-top) 0 0; display: flex; flex-direction: column; pointer-events: none; }
-.phone-area:has(> .alert) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }
-.phone-area:has(> .alert) > .sheet.open .over { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.phone-area:has(> .sheet.open) > .alert { position: relative; inset: auto; flex: none; margin: 0 16px 8px; }
+.phone-area:has(> .alert):has(> .sheet.open):not(:has(> .sheet .over:not(.done))) { position: absolute; inset: var(--alert-top) 0 0; display: flex; flex-direction: column; pointer-events: none; }
+.phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }
+.phone-area:has(> .sheet.open):not(:has(> .sheet .over:not(.done))) > .alert { position: relative; inset: auto; flex: none; margin: 0 16px 8px; }
+/* 주문·상환은 안내가 없어도 같은 자리를 쓴다. 알림이 바뀌어도 주문 조작부는 움직이지 않는다. */
+.phone-area:has(> .sheet.open .over:not(.done)) > .sheet { top: 220px; bottom: 0; height: auto; }
+.phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 94px; height: 48px; }
 .phone-area > button { pointer-events: auto; }
 .alert { position: absolute; left: 16px; right: 16px; top: var(--alert-top); height: var(--alert-height); background: var(--ink); color: #191f31; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 280ms var(--ease-out) both; }
 .alert .tag { background: #191f31; color: var(--sun); }
@@ -492,14 +507,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 
 /* 처음 안내 한 줄 (시안 flow.src.html #guide): 위쪽 시계 바로 아래(장면의 주인공·손에 든 폰·잠자기 단추를 가리지 않게, V3 평가),
    폰이 열려 있으면 아래 탭 바로 위 */
-.guide { position: absolute; left: 16px; right: 16px; top: 156px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #619a9d; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(var(--guide-slide, -16px)); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
+.guide { position: absolute; left: 16px; right: 16px; top: 174px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #619a9d; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(var(--guide-slide, -16px)); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
 .guide.over-tabs { top: auto; bottom: 88px; transform: translateY(16px); }
-.phone-area:has(> .alert) > .guide:not(.over-tabs) { top: max(156px, calc(var(--alert-top) + var(--alert-height) + 8px)); }
+.phone-area:has(> .alert) > .guide:not(.over-tabs) { top: max(174px, calc(var(--alert-top) + var(--alert-height) + 8px)); }
 .phone-area:has(> .alert) > .guide:not(.on) { --guide-slide: -8px; }
-/* 주문 화면(숫자판·매수 단추)이 열려 있으면 그 위를 덮지 않게 맨 위(시계·아이콘 자리)로 */
-#stage:has(.sheet.open .over:not(.done)) .guide.over-tabs { top: 12px; bottom: auto; z-index: 6; transform: translateY(var(--guide-slide, -16px)); }
-#stage .phone-area:has(> .sheet.open .over:not(.done)):has(> .alert) > .guide.over-tabs { position: relative; inset: auto; flex: none; margin: 0 16px 8px; }
-#stage:has(.sheet.open .over:not(.done)) .guide.over-tabs.on { transform: none; }
+.phone-area:has(> .sheet.open .over:not(.done)) > .guide.over-tabs { top: 146px; bottom: auto; height: 68px; box-sizing: border-box; align-items: center; padding: 4px 12px 8px; transform: translateY(-4px); }
+.phone-area:has(> .sheet.open .over:not(.done)) > .guide.on { transform: none; }
+.phone-area:has(> .sheet.open .over:not(.done)) > .guide .gtxt { line-height: 18px; }
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; background: #a7d1ca; color: #191f31; padding: 1px 8px 3px; }
 .guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; text-wrap: balance; }

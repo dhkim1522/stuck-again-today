@@ -16,12 +16,24 @@ for (const path of ['../../docs/watercolor/wc.js', ...sceneFiles]) {
 const scenes = (globalThis as { WCScenes?: Record<string, WcScene> }).WCScenes ?? {};
 const FONTS = ['700 20px Gaegu', '700 15px "Noto Sans KR"', '500 15px "Noto Sans KR"'];
 const byFile = new Map<string, Promise<void>>();
+let styles: Promise<void> | undefined;
+
+/** 기존 수채화 컷을 코드로 그릴 때만 컷에 쓰는 글꼴을 받는다. */
+function fontStyles(): Promise<void> {
+  return (styles ??= new Promise<void>((ready) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap';
+    link.onload = link.onerror = () => ready();
+    document.head.append(link);
+  }));
+}
 
 async function loadFonts(text: string | undefined): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      Promise.all(FONTS.map((font) => document.fonts.load(font, text))),
+      fontStyles().then(() => Promise.all(FONTS.map((font) => document.fonts.load(font, text)))),
       new Promise((resolve) => { timer = setTimeout(resolve, 4000); }),
     ]);
   } catch {

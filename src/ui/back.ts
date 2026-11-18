@@ -1,4 +1,4 @@
-// 돌아왔을 때와 주말 주마등: 그사이 나온 큰 소식(그림으로 스쳐 감)과 요약 한 장. 시안: docs/pixel/flow.src.html "돌아왔을 때"
+// 돌아왔을 때와 주말 요약. 지난 소식 그림은 요약에서 선택해 본다.
 // 게임을 한 시간(게임 시간) 넘게 닫아 두었다 열거나, 잠자는 사이 주말·공휴일을 건너뛰면 보여 준다.
 // 두 경우는 같은 화면이고 담는 것만 다르다.
 //   주말: 장이 쉬었으니 자산 대신 쉰 날 동안 나간 돈, 다음 장이 열리면 움직일 내 종목.
@@ -10,11 +10,12 @@ import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
-import { conditionsFor, pickScreenLine, portfolio } from '../engine/player.ts';
+import type { OngoingStory } from '../engine/conditions.ts';
+import { conditionsFor, pickScreenLine, portfolio, type Account } from '../engine/player.ts';
 import { dateLabel, won } from './format.ts';
 import { world, type Game } from './game.ts';
 import { stockOf } from './market.ts';
-import type { NewsEntry } from './news.ts';
+import { recentNews, type NewsEntry } from './news.ts';
 
 /** 이만큼(게임 분) 넘게 비웠으면 요약을 보여 준다 */
 export const AWAY_MINUTES = 60;
@@ -51,7 +52,7 @@ export function newsSince(from: GameTime, to: GameTime): NewsEntry[] {
 }
 
 export interface BackSummary {
-  /** 스쳐 가는 그림 카드 (많아야 다섯) */
+  /** 지난 소식 그림 카드 (많아야 다섯) */
   cards: NewsEntry[];
   /** "6월 15일 월 · 사흘 만에" 의 뒷부분 */
   gap: string;
@@ -69,6 +70,8 @@ export interface BackSummary {
   /** 주말: 다음 장이 열리면 움직일 내 종목과 그 소식 (장이 쉬어 아직 값에 반영되지 않았다) */
   watch: { stock: string; why: string }[];
   happened: { tag: string; kind: 'rumor' | 'off' | 'life'; text: string }[];
+  /** 보유·관심 종목에 남은 이야기에서 이미 공개된 소식 하나 */
+  ongoing: string | null;
   /** 맨 아래 한 줄 (dailyLines.ts의 on 묶음). 그 화면의 묶음이 없거나 맞는 것이 없으면 없음 */
   line: string | null;
   /** 깨어난 거래일의 요일 ("월") */
@@ -108,6 +111,28 @@ function whyText(stock: string, title: string): string {
   const name = stockOf(stock).name;
   if (!title.startsWith(name)) return title;
   return title.slice(name.length).replace(/^[,\s]+/, '') || title;
+}
+
+function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime): string | null {
+  const held = new Set(Object.keys(a.holdings));
+  const watch = new Set(a.watch);
+  const relevant = stories.filter((s): s is OngoingStory & { stock: string } => !!s.stock && (held.has(s.stock) || watch.has(s.stock)));
+  if (!relevant.length) return null;
+
+  // 보유 종목을 먼저 살피고, 같은 범위 안에서는 실제로 가장 최근에 나온 제목을 쓴다.
+  const owned = relevant.filter((s) => held.has(s.stock));
+  const candidates = owned.length ? owned : relevant;
+  const ids = new Set(candidates.map((s) => s.story));
+  for (let i = missed.length - 1; i >= 0; i--) {
+    const entry = missed[i]!;
+    if (ids.has(entry.item.story)) return entry.item.title;
+  }
+  const latest = recentNews(to).flatMap((d) => d.items).find((e) => ids.has(e.item.story));
+  if (latest) return latest.item.title;
+
+  // 최근 기록 밖이면 공개된 제목을 대신 만들어 내지 않고 종목만 알린다.
+  const story = candidates.sort((a, b) => b.startedOn.localeCompare(a.startedOn))[0]!;
+  return `${stockOf(story.stock).name} 관련 소식`;
 }
 
 export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
@@ -218,6 +243,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     movers,
     watch,
     happened: happened.slice(0, 4),
+    ongoing: ongoingHeadline(a, cond.events.ongoing, news, to),
     line: line?.line ?? null,
     nextDay,
     ok: weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',

@@ -128,21 +128,63 @@ export function App() {
 /** 폰 세로 화면 390×844. 도트가 뭉개지지 않게 넉넉할 때는 0.5배 단위로만 키운다 */
 function Stage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const edgeRef = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
+    const stage = ref.current!;
+    const edge = edgeRef.current!;
+    const context = edge.getContext('2d');
+    let raf = 0;
+    let last = -Infinity;
+    let columns = 0;
+
+    // 세로 폰에서는 장면 가장자리의 색을 양옆으로 늘린다. 조작 좌표는 가운데 장면을 기준으로 유지한다.
+    const paintEdges = (ms: number) => {
+      raf = requestAnimationFrame(paintEdges);
+      if (ms - last < frameMs()) return;
+      last = ms;
+      const scene = stage.querySelector<HTMLCanvasElement>('canvas#scene');
+      if (!scene || !context) return;
+      const { width, height } = scene;
+      const bleed = columns + 4; // 흐림 효과가 닿는 안쪽은 원래 장면이 덮는다
+      context.clearRect(0, 0, edge.width, edge.height);
+      context.drawImage(scene, 0, 0, 1, height, 0, 0, bleed, edge.height);
+      context.drawImage(scene, width - 1, 0, 1, height, edge.width - bleed, 0, bleed, edge.height);
+    };
+
     const fit = () => {
       // 고정 크기 장면이 넘치면 모바일 브라우저의 innerWidth·innerHeight도 커질 수 있다.
       const { clientWidth, clientHeight } = document.documentElement;
       const s = Math.min(clientWidth / 390, clientHeight / 844);
-      ref.current!.style.transform = `scale(${s >= 1 ? Math.floor(s * 2) / 2 : s})`;
+      const scale = s >= 1 ? Math.floor(s * 2) / 2 : s;
+      stage.style.transform = `scale(${scale})`;
+      const margin = (clientWidth - 390 * scale) / 2;
+      const mobilePortrait = clientWidth <= 600 && clientHeight > clientWidth;
+      cancelAnimationFrame(raf);
+      edge.hidden = !context || !mobilePortrait || margin < 1 || scale <= 0;
+      if (!context || edge.hidden) return;
+      columns = Math.max(1, Math.round(margin / (2 * scale)));
+      edge.width = 195 + columns * 2;
+      edge.height = 422;
+      context.imageSmoothingEnabled = false;
+      edge.style.height = `${844 * scale}px`;
+      edge.style.setProperty('--edge-gutter', `${margin}px`);
+      last = -Infinity;
+      raf = requestAnimationFrame(paintEdges);
     };
     fit();
     window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', fit);
+    };
   }, []);
   return (
-    <div id="stage" ref={ref}>
-      {children}
-    </div>
+    <>
+      <canvas id="scene-edges" ref={edgeRef} aria-hidden="true" hidden />
+      <div id="stage" ref={ref}>
+        {children}
+      </div>
+    </>
   );
 }
 

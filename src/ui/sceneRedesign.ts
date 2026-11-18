@@ -1,10 +1,11 @@
 // 게임의 호명 규칙은 그대로 두고, 배경과 움직이는 에셋만 바꿔 끼운다.
-const sources = import.meta.glob('../assets/redesign/scenes/*.{png,webp}', {
+// 골목은 195×422 게임 캔버스에 찍히는 픽셀을 WebP로 저장했다. PNG는 편집 원본이다.
+const sources = import.meta.glob(['../assets/redesign/scenes/*.{png,webp}', '!../assets/redesign/scenes/dayAlley.png'], {
   query: '?url',
   import: 'default',
   eager: true,
 }) as Record<string, string>;
-const figures = import.meta.glob('../assets/redesign/hero-*.png', {
+const figures = import.meta.glob(['../assets/redesign/hero-*.{png,webp}', '!../assets/redesign/hero-commute-clear.png'], {
   query: '?url',
   import: 'default',
   eager: true,
@@ -227,17 +228,13 @@ export function drawPixelDesign(g: CanvasRenderingContext2D, scene: string, t: n
   const asset = pixelDesignAsset(scene);
   if (!asset) return 'unavailable';
   const picture = loadPicture(sceneImages.get(asset)!);
-  if (picture.failed) return 'unavailable';
-  if (!picture.image) return 'loading';
   const hero = heroFor(scene);
   const heroState = hero ? loadPicture(hero.url) : undefined;
-  if (heroState?.failed) return 'unavailable';
-  const heroPicture = heroState?.image;
-  if (heroState && !heroPicture) return 'loading';
   const chair = CHAIRS[asset];
   const chairState = chairPicture(chair);
-  if (chairState && !chairState.image && !chairState.failed) return 'loading';
-  if (chair && !chairState?.image) return 'unavailable';
+  if (picture.failed || heroState?.failed || chairState?.failed || (chair && !chairState)) return 'unavailable';
+  if (!picture.image || (heroState && !heroState.image) || (chairState && !chairState.image)) return 'loading';
+  const heroPicture = heroState?.image;
   g.imageSmoothingEnabled = false;
   drawPicture(g, picture.image);
   shadeScene(g, scene);

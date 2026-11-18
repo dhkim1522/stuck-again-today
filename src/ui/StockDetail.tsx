@@ -344,20 +344,6 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           지금 {won(q.price)}원
         </span>
       </div>
-      {canCredit && (
-        <div className="pay" role="group" aria-label="매수에 쓰는 돈">
-          {(
-            [
-              ['cash', '현금'],
-              ['credit', '신용'],
-            ] as [PayMode, string][]
-          ).map(([m, label]) => (
-            <button key={m} type="button" className="t9 px6" aria-pressed={pay === m} onClick={() => pickMode(m)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="qty">
         <span className="t9 sub">몇 주 {name}할까요?</span>
         <span className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}주</span>
@@ -370,61 +356,79 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           <span className="t9 sub">{qty ? `약 ${won(qty * q.price)}원` : '아래에서 수량을 눌러 주세요'}</span>
         )}
       </div>
-      {toCredit ? (
-        <div className="pct">
-          <button type="button" className="t9 px6 to-credit" onClick={() => pickMode('credit')}>
-            신용으로 바꾸기
-          </button>
-        </div>
-      ) : (
-      <div className="pct" role="group" aria-label="빠른 수량">
-        {[
-          [0.1, '10%'],
-          [0.25, '25%'],
-          [0.5, '50%'],
-          [1, '최대'],
-        ].map(([p, label]) => (
-          <button
-            key={label}
-            type="button"
-            className="t9 px6"
-            aria-pressed={p === 1 ? atMax : undefined}
-            onClick={() => {
-              setFail('');
-              setAtMax(p === 1);
-              setTyped(Math.max(0, Math.floor(mx * (p as number))));
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      )}
-      <div className="sum px6">
-        <div className="kv">
-          <span className="t9 sub">{name} 가능</span>
-          <span className="t9">최대 {won(mx)}주</span>
-        </div>
-        {/* 신용 매수는 주문 후 잔액 대신 빌리는 돈 (현금을 먼저 다 쓰므로) */}
-        {credit ? (
-          <div className="kv">
-            <span className="t9 sub">신용으로 빌리는 돈</span>
-            <span className={over ? 't9 sub' : 't9'}>{over ? '-' : `${won(loan)}원`}</span>
-          </div>
-        ) : (
-          <>
-            {!isBuy && debt > 0 && (
-              <div className="kv">
-                <span className="t9 sub">먼저 갚는 신용</span>
-                <span className="t9">{won(repay)}원</span>
-              </div>
-            )}
-            <div className="kv">
-              <span className="t9 sub">주문 후 잔액</span>
-              <span className={over && isBuy ? 't9 sub' : 't9'}>{over && isBuy ? '-' : `${won(after)}원`}</span>
+      <div className="order-info scroll">
+        <div className="order-options">
+          {canCredit && (
+            <div className="pay" role="group" aria-label="매수에 쓰는 돈">
+              {(
+                [
+                  ['cash', '현금'],
+                  ['credit', '신용'],
+                ] as [PayMode, string][]
+              ).map(([m, label]) => (
+                <button key={m} type="button" className="t9 px6" aria-pressed={pay === m} onClick={() => pickMode(m)}>
+                  {label}
+                </button>
+              ))}
             </div>
-          </>
-        )}
+          )}
+          {toCredit ? (
+            <div className="pct">
+              <button type="button" className="t9 px6 to-credit" onClick={() => pickMode('credit')}>
+                신용으로 바꾸기
+              </button>
+            </div>
+          ) : (
+            <div className="pct" role="group" aria-label="빠른 수량">
+              {[
+                [0.1, '10%'],
+                [0.25, '25%'],
+                [0.5, '50%'],
+                [1, '최대'],
+              ].map(([p, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="t9 px6"
+                  aria-pressed={p === 1 ? atMax : undefined}
+                  onClick={() => {
+                    setFail('');
+                    setAtMax(p === 1);
+                    setTyped(Math.max(0, Math.floor(mx * (p as number))));
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="sum px6">
+          <div className="kv">
+            <span className="t9 sub">{name} 가능</span>
+            <span className="t9">최대 {won(mx)}주</span>
+          </div>
+          {/* 신용 매수는 주문 후 잔액 대신 빌리는 돈 (현금을 먼저 다 쓰므로) */}
+          {credit ? (
+            <div className="kv">
+              <span className="t9 sub">신용으로 빌리는 돈</span>
+              <span className={over ? 't9 sub' : 't9'}>{over ? '-' : `${won(loan)}원`}</span>
+            </div>
+          ) : (
+            <>
+              {!isBuy && debt > 0 && (
+                <div className="kv">
+                  <span className="t9 sub">먼저 갚는 신용</span>
+                  <span className="t9">{won(repay)}원</span>
+                </div>
+              )}
+              <div className="kv">
+                <span className="t9 sub">주문 후 잔액</span>
+                <span className={over && isBuy ? 't9 sub' : 't9'}>{over && isBuy ? '-' : `${won(after)}원`}</span>
+              </div>
+            </>
+          )}
+        </div>
       </div>
       <div className="pad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '모두 지움', '0', '지움'].map((k) => (

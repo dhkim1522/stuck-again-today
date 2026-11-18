@@ -130,7 +130,9 @@ function Stage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const fit = () => {
-      const s = Math.min(window.innerWidth / 390, window.innerHeight / 844);
+      // 고정 크기 장면이 넘치면 모바일 브라우저의 innerWidth·innerHeight도 커질 수 있다.
+      const { clientWidth, clientHeight } = document.documentElement;
+      const s = Math.min(clientWidth / 390, clientHeight / 844);
       ref.current!.style.transform = `scale(${s >= 1 ? Math.floor(s * 2) / 2 : s})`;
     };
     fit();
@@ -1299,7 +1301,11 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         />
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
-      {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
+      <div className="phone-area">
+        {alert && <TopAlert item={alert} />}
+        {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} onClose={() => setGuideLine(null)} />}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
+      </div>
       {!anim && note && (
         <Notebook
           game={game}
@@ -1332,8 +1338,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         />
       )}
       {!anim && fw && <FriendWindow game={game} t={t} start={fw} enter={fwIn} swap={swapIn} closer={fwCloser} onClose={() => setFw(null)} />}
-      {alert && <TopAlert item={alert} />}
-      {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} onClose={() => setGuideLine(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && (
         <ForkCard

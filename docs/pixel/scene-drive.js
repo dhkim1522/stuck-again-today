@@ -475,6 +475,8 @@
   const WC = [97, 392], WR = 90, WRI = 77;    // 운전대 중심, 바깥·안쪽 반지름
   // 새 배경에 보이는 핸들 테의 중앙과 반지름. 폰의 좌표와는 독립이다.
   const PLATE_WHEEL = { morning: [98, 371, 82], clear: [94, 333, 67], rain: [85, 326, 57] };
+  // 새 배경의 대시보드 위 받침 위치.
+  const PLATE_MOUNT = { morning: [148, 270], clear: [151, 269], rain: [153, 272] };
   const inters = new Map();
   function getInterior(night) {
     let B = inters.get(night);
@@ -584,11 +586,23 @@
     S.box(sx + 5 + bw, by, bw, 12, '#e04855'); K.text(S, sx + 5 + bw + ((bw - 17) >> 1), by + 2, '매수', '#fffbe6', 's');
   }
   const PH = { x: 118, y: 134, w: 54, h: 104 };
-  function phone(S, t, o) {
+  function mountOnPlate(S, x, y, footX, footY) {
+    S.A = 0.34;
+    S.ellipse(footX + 1, footY + 2, 13, 4, '#0c0b18');
+    S.A = 1;
+    S.ellipse(footX, footY, 11, 4, '#121020');
+    S.ellipse(footX, footY - 1, 10, 2, '#343248');
+    S.poly([[x - 4, y], [x + 4, y], [footX + 3, footY - 1], [footX - 3, footY - 1]], '#1a1828');
+    S.line(x - 2, y, footX - 2, footY - 2, '#494459');
+  }
+  function phone(S, t, o, plateMount) {
     const { x, y, w, h } = PH;
     if (o.night) { for (const [r, a] of [[48, 0.06], [30, 0.08]]) { S.A = a; S.disc(x + w / 2, y + h - 10, r, o.bad ? '#62a2ff' : '#c3c0ea'); } S.A = 1; }
     // 거치대: 대시보드 위 받침과 목, 폰을 무는 양쪽 집게
-    S.rect(x + 16, DASH - 2, 22, 8, '#121020'); S.hline(x + 17, DASH - 2, 20, '#2e2c44'); S.rect(x + 24, DASH - 8, 6, 8, '#1a1828');
+    if (plateMount) mountOnPlate(S, x + w / 2, y + h - 3, ...plateMount);
+    else {
+      S.rect(x + 16, DASH - 2, 22, 8, '#121020'); S.hline(x + 17, DASH - 2, 20, '#2e2c44'); S.rect(x + 24, DASH - 8, 6, 8, '#1a1828');
+    }
     phoneBody(S, x, y, w, h);
     stockScreen(S, t, x + 5, y + 9, w - 10, h - 20, o);
     S.rect(x + w / 2 - 8, y + h - 6, 16, 2, '#5c5470');
@@ -638,9 +652,9 @@
     if (S.alpha) {
       S.clear(); S.L = 0;
       if (!o.handheld) {
-        phone(S, t, ctx);
-        const wheel = !night ? PLATE_WHEEL.morning : weather === 'rain' ? PLATE_WHEEL.rain : PLATE_WHEEL.clear;
-        driverHands(S, t, night, winter, bad, wheel);
+        const plate = !night ? 'morning' : weather === 'rain' ? 'rain' : 'clear';
+        phone(S, t, ctx, PLATE_MOUNT[plate]);
+        driverHands(S, t, night, winter, bad, PLATE_WHEEL[plate]);
       }
       return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
     }

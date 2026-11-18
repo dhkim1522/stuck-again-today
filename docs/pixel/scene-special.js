@@ -256,16 +256,6 @@
     for (const [r, a] of [[110, 0.06], [70, 0.08]]) { S.A = a; S.disc(px0 + pw / 2, py0 + 80, r, got ? '#79d0a0' : '#c3c0ea'); }
     S.A = 1;
     holdPhone(S, t, px0 + (hit ? 1 : 0), py0 + (hit ? 1 : 0), pw, ph, P, (sx, sy, sw, sh) => payScreen(S, t, sx, sy, sw, sh, o), wear);
-    // 오른손: 집게손가락이 화면 앞에서 멈칫한다. 돈이 빠질 때마다 움찔
-    const fl = hit ? 3 : 0, bx = 176 + fl, by = 330 + fl;
-    sleeve(S, 215, 440, bx + 6, by + 44, 22, wear);
-    cuff(S, bx + 2, by + 34, 21, wear);
-    // 손: 둥근 덩어리에서 집게손가락 하나만 뭉툭하게 나와 있고(한 덩어리로 이어진다), 엄지는 작은 혹
-    const hov = got ? -6 : Math.round(Math.sin(t * 2.2) * 2);
-    mitt(S, P, [
-      { s: [['e', bx, by + 10, 18, 20], ['c', bx - 8, by - 2, bx - 32 + fl, by - 36 + hov + fl, 7.5, 5]] },
-      { s: [['c', bx - 10, by + 14, bx - 21, by + 4, 6.5, 5]] },
-    ], { sk: 4 });
     // 월급이 들어온 순간: 반짝
     if (got) for (const [x, y, ph0] of [[24, 160, 0], [140, 176, 1], [20, 240, 2], [146, 300, 3]]) { if (Math.sin(t * 8 + ph0) > 0) spark(S, x, y, 2, '#b0f0c8'); }
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
@@ -410,13 +400,16 @@
       for (let i = 0; i < 5; i++) S.rect(px0 + 12, py0 + Math.round(ph * (0.12 + i * 0.045)), Math.round((pw - 24) * (0.4 + (i % 3) * 0.2)), Math.max(2, Math.round(2 * k)), i === 2 ? '#62a2ff' : '#393268');
     }
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    if (k === 1) { // 오른손 한 손 쥐기: 손바닥은 폰 뒤(오른쪽 아래), 손끝 덩어리는 왼쪽 테두리에 걸치고, 엄지는 오른쪽 테두리를 따라 위로
+    if (k === 1) { // 오른손으로 아래를 받친다. 맞은편에는 베젤을 감은 손끝만 보인다.
+      const right = px0 + pw, bottom = py0 + ph;
       mitt(S, P, [
-        { s: [['e', cx + 29, cy + 62, 22, 26, -0.16], ['c', cx + 36, cy + 67, cx + 40, cy + 83, 15, 11]], cut: [[px0, py0, pw, ph]] },
-        { s: [['c', px0 - 3, py0 + 81, px0 - 5, py0 + 120, 7, 5.5]] },
-        { s: [['c', px0 + pw + 9, py0 + 136, px0 + pw + 5, py0 + 113, 7.5, 6.5],
-          ['c', px0 + pw + 5, py0 + 113, px0 + pw - 2, py0 + 90, 6.5, 5]] },
-      ], { hi: true });
+        { s: [['e', right + 2, bottom - 12, 12, 15, -0.24], ['c', right + 4, bottom - 7, cx + 40, cy + 91, 9, 7]],
+          cut: [[px0, py0, pw, ph]] },
+        { s: [['c', px0 - 1, py0 + 98, px0 - 2, py0 + 106, 4, 3.4],
+          ['c', px0 - 1, py0 + 111, px0 - 1, py0 + 115, 3.2, 2.6]] },
+        { s: [['c', right + 6, bottom - 9, right + 3, bottom - 22, 5.5, 4],
+          ['c', right + 3, bottom - 22, right - 1, bottom - 29, 4, 3]] },
+      ], { sk: 3, hi: true });
     }
     if (dark) { // 퍽
       const u = (cyc - 8.35) / 0.65;

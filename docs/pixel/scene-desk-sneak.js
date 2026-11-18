@@ -114,16 +114,17 @@
     S.line(mx, my - 15, mx - 2, 46, '#9a98a8');
     // 팔: 화면 오른쪽 아래에서 책상 위로 올라온다
     S.clip(0, 0, W, EY + 14);
-    capsule(S, 196, 150, mx + 9, my + 30, 17, OR_LN); capsule(S, 196, 150, mx + 9, my + 30, 15.6, OR);
+    capsule(S, 196, 150, mx + 9, my + 29, 15, OR_LN); capsule(S, 196, 150, mx + 9, my + 29, 13.6, OR);
     for (let k = 0; k < 4; k++) S.line(mx + 2 + k * 6, my + 34 + k * 9, mx + 24 + k * 6, my + 22 + k * 9, '#d9722a');
     capsule(S, mx + 4, my + 30, mx + 18, my + 22, 3, OR_HI);
-    capsule(S, mx + 2, my + 22, mx + 14, my + 26, 12, OR_LN); capsule(S, mx + 2, my + 22, mx + 14, my + 26, 10.6, OR_DK);
-    // 마우스를 덮은 둥근 손 덩어리와 왼쪽의 엄지 (두루뭉술한 손, 2026-11-16 사용자 결정. 누를 때 손끝 쪽이 살짝 내려앉는다)
+    capsule(S, mx + 3, my + 21, mx + 13, my + 25, 9, OR_LN); capsule(S, mx + 3, my + 21, mx + 13, my + 25, 7.6, OR_DK);
+    // 마우스 앞과 왼쪽 윤곽을 남기고 손등에서 좁은 손목으로 잇는다.
     const click = Math.floor(t * 0.9) % 4 === 0 && (t * 0.9) % 1 < 0.2 ? 1 : 0;
     K.mitt(S, P, [
-      { s: [['e', mx + 3, my + 7, 13, 12], ['e', mx + 2, my - 5 + click, 11, 9, 0.12]] },
-      { s: [['c', mx - 7, my + 10, mx - 13, my + 2, 4.5, 3.6]] },
-    ], { sk: 3 });
+      { s: [['e', mx + 4, my + 7, 9, 10, -0.16], ['c', mx + 4, my + 3, mx + 2, my - 7 + click, 7, 5.5],
+        ['c', mx + 5, my + 11, mx + 9, my + 21, 7.5, 6]] },
+      { s: [['c', mx - 2, my + 10, mx - 6, my + 3, 3.6, 2.8]] },
+    ], { sd: [0.7, 1.4], sk: 3, hi: true });
     S.unclip();
 
     // 부르는 소리가 나면: 책상 위로 그림자, 말풍선

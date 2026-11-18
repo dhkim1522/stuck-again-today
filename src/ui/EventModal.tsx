@@ -82,20 +82,21 @@ function LegacyCut({ scene, alt }: { scene: string; alt: string }) {
   return <div className="wc" ref={ref} role="img" aria-label={alt} />;
 }
 
-/** 시장 전체 그림 (20×20칸: 어두운 바탕에 막대 셋) */
+/** 시장 전체 그림. 발견 탭의 선 차트를 어두운 바탕에 담는다. */
 function MarketLogo({ size }: { size: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const grid = ICON.chart.length + 8;
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
-    g.clearRect(0, 0, 20, 20);
+    g.clearRect(0, 0, grid, grid);
     g.fillStyle = '#2a2550';
-    g.fillRect(2, 0, 16, 20);
-    g.fillRect(0, 2, 20, 16);
-    g.fillRect(1, 1, 18, 18);
+    g.fillRect(2, 0, grid - 4, grid);
+    g.fillRect(0, 2, grid, grid - 4);
+    g.fillRect(1, 1, grid - 2, grid - 2);
     g.fillStyle = '#ece5d6';
     ICON.chart.forEach((row, y) => [...row].forEach((ch, x) => ch === 'c' && g.fillRect(4 + x, 4 + y, 1, 1)));
-  }, []);
-  return <canvas ref={ref} width={20} height={20} className="logo" style={{ width: size, height: size }} aria-hidden="true" />;
+  }, [grid]);
+  return <canvas ref={ref} width={grid} height={grid} className="logo" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
 function SubjectLogo({ s, size }: { s: Subject; size: number }) {

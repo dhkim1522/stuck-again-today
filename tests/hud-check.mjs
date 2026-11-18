@@ -53,7 +53,7 @@ const SET = '.hbtn[aria-label="설정"]';
 try {
   await c.goto(`${srv.base}#1100-d1-still`);
   // 처음 안내 등이 떠 있으면 닫는다
-  await c.eval(`document.querySelector('.guide')?.click()`);
+  await c.eval(`document.querySelector('.guide .gclose')?.click()`);
   await sleep(400);
   let s = await state();
   check(s.icons === 3 && s.notePressed === 'false' && s.setPressed === 'false', '처음에는 아이콘 셋이 보이고 눌리지 않은 모양', JSON.stringify(s));

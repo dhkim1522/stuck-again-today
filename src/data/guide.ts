@@ -54,7 +54,7 @@ export const GUIDE: GuideLine[] = [
 //   - target: 빛낼 곳
 //   - text: 말풍선 한 줄(폭 44 이하)
 //   - until: 다음 단계로 넘어가는 조건
-//   - tap: 누를 곳이 없는 단계(아무 데나 누르거나 8초 뒤 넘어간다)
+//   - tap: 다음 버튼으로 넘어가는 설명 단계
 //   단계는 화면 상태로 고른다(src/ui/firstDay.ts). 개발자가 단계를 더하면 그 파일의 StepId와 고르는 규칙도 함께 고친다
 
 export interface OpeningCut {
@@ -92,10 +92,10 @@ export const FIRST_DAY: FirstDayStep[] = [
   { id: 'buy', stage: 4, when: '종목 화면, 첫 매수 전', target: '매수 단추', text: '매수를 눌러요. 생애 첫 매수예요.', until: '주문 화면이 열림' },
   { id: 'qty', stage: 4, when: '주문 화면, 수량 0주', target: '10% · 25% · 50% · 최대 줄', text: '몇 주 살지 골라요. 처음엔 10%쯤이 마음 편해요.', until: '수량이 1주 이상(숫자 판으로 넣어도)' },
   { id: 'confirm', stage: 4, when: '주문 화면, 수량 1주 이상', target: '아래 "N주 매수" 단추', text: '누르면 바로 체결돼요.', until: '체결(체결 화면의 확인은 따라 하기 없이 그대로)' },
-  { id: 'wait', stage: 5, when: '체결 화면을 닫고 돌아온 종목 화면', target: '내 보유 카드', text: '샀어요. 이제 기다리면 돼요.', until: '아무 데나 누름, 또는 8초', tap: true },
-  { id: 'clock', stage: 5, when: 'wait 바로 다음', target: '왼쪽 위 시계', text: '저녁 8시가 되면 오늘 하루를 결산해 줘요.', until: '아무 데나 누름, 또는 8초', tap: true },
+  { id: 'wait', stage: 5, when: '체결 화면을 닫고 돌아온 종목 화면', target: '내 보유 카드', text: '샀어요. 이제 기다리면 돼요.', until: '다음 버튼을 누름', tap: true },
+  { id: 'clock', stage: 5, when: 'wait 바로 다음', target: '왼쪽 위 시계', text: '저녁 8시가 되면 오늘 하루를 결산해 줘요.', until: '다음 버튼을 누름', tap: true },
   { id: 'close', stage: 5, when: '배속 단계 차례인데 폰이 열려 있을 때(배속 단추는 폰을 닫아야 보인다)', target: '폰 맨 윗줄 손잡이', text: '폰을 닫으면 시간을 빠르게 할 수 있어요. 여기를 눌러요.', until: '폰을 닫음. 그러면 배속 단계' },
-  { id: 'speed', stage: 5, when: 'clock 다음, 폰·수첩·설정·친구 창이 닫혀 배속 단추가 보일 때(결산을 먼저 봤으면 잠자기 전에)', target: '시계 아래 배속 단추(1배·2배·4배·▶▶|)', text: '시간을 2배, 4배로 빠르게 하거나 ▶▶|로 다음 소식까지 감아요.', until: '아무 데나 누름(배속을 눌러도), 또는 8초. 그 뒤 결산까지 말풍선 없음', tap: true },
+  { id: 'speed', stage: 5, when: 'clock 다음, 폰·수첩·설정·친구 창이 닫혀 배속 단추가 보일 때(결산을 먼저 봤으면 잠자기 전에)', target: '시계 아래 배속 단추(1배·2배·4배·▶▶|)', text: '시간을 2배, 4배로 빠르게 하거나 ▶▶|로 다음 소식까지 감아요.', until: '다음 버튼을 누름. 그 뒤 결산까지 말풍선 없음', tap: true },
   { id: 'settle', stage: 6, when: '첫 매수 뒤 처음 뜬 20:00 결산', target: '오늘의 한 줄 칸', text: '오늘의 한 줄은 게임이 써 줘요. 다 보면 닫아요.', until: '결산을 닫음' },
   { id: 'closeSleep', stage: 7, when: '결산을 닫았는데 폰이 열려 있어 잠자기 단추가 안 보일 때', target: '폰 맨 윗줄 손잡이', text: '폰을 닫으면 잠자기 단추가 보여요. 여기를 눌러요.', until: '폰을 닫음. 그러면 잠자기 단계' },
   { id: 'sleep', stage: 7, when: '결산을 닫은 뒤 잠자기 단추가 보일 때(알림 받을까요 창이 뜨면 그 뒤)', target: '잠자기 단추', text: '자고 싶을 때 누르면 내일 아침 7시예요.', until: '잠자기를 누름, 또는 02:00에 저절로 잠듦. 여기서 따라 하기 끝' },

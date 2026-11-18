@@ -11,8 +11,8 @@ import { GUIDE_COVERS, save, type Game } from './game.ts';
 
 export type StepId = 'work' | 'phone' | 'discover' | 'pick' | 'buy' | 'qty' | 'confirm' | 'wait' | 'clock' | 'close' | 'speed' | 'settle' | 'closeSleep' | 'sleep';
 
-/** 누를 곳이 없는 단계: 아무 데나 누르거나 8초 뒤 넘어간다 (차례대로) */
-const TAPS: StepId[] = ['wait', 'clock', 'speed'];
+/** 설명 단계는 다음 버튼으로 넘어간다. */
+const EXPLANATION_STEPS: StepId[] = ['wait', 'clock', 'speed'];
 
 /** 따라 하기가 고르는 데 쓰는 지금 화면 */
 export interface Screen {
@@ -78,7 +78,7 @@ export function stepNow(g: Game, t: GameTime, s: Screen): StepId | null {
   if (s.settle) return 'settle';
   if (s.view === 'qty0' || s.view === 'qty' || s.view === 'other') return null;
   const settled = done.includes('settle');
-  for (const id of TAPS) {
+  for (const id of EXPLANATION_STEPS) {
     if (done.includes(id)) continue;
     // 결산을 본 뒤에는 "기다리면 돼요"·"저녁 8시면 결산"은 지난 말이라 건너뛴다
     if (settled && id !== 'speed') continue;
@@ -106,5 +106,3 @@ export function skipWaitIfGone(g: Game, s: Screen): void {
 export function stepOf(id: StepId): FirstDayStep {
   return FIRST_DAY.find((s) => s.id === id)!;
 }
-
-export const isTap = (id: StepId): boolean => TAPS.includes(id);

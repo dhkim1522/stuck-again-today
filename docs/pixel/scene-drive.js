@@ -621,9 +621,9 @@
     // 두루뭉술한 손 (2026-11-16 사용자 결정, kit.js K.mitt): 고리 위에 얹힌 둥근 손등이 고리 바깥으로 말려 넘어가고, 엄지는 고리 안쪽을 따라 12시 쪽으로
     const cx = px0 - ox * 5, cy = py0 - oy * 5 + 4, rot = Math.atan2(ty, tx);
     K.mitt(S, P, [
-      { s: [['e', cx, cy, 14, 10.5, rot], ['e', cx + ox * 7, cy + oy * 7, 12, 6.5, rot],
+      { s: [['e', cx, cy, 13, 9, rot], ['e', cx + ox * 5, cy + oy * 5, 10, 5.5, rot],
         ['c', cx, cy + 4, wx, wy - 3, 8, 8]] },
-      { s: [['c', cx - ox * 5 - tx * 3, cy - oy * 5 - ty * 3, cx - ox * 9 - tx * 13, cy - oy * 9 - ty * 13, 5.5, 3.7]] },
+      { s: [['c', cx - ox * 5 - tx * 3, cy - oy * 5 - ty * 3, cx - ox * 8 - tx * 9, cy - oy * 8 - ty * 9, 4.5, 3]] },
     ], { sk: 3, hi: true });
   }
   // 물린 날의 오른손: 핸들을 놓고 폰을 콕콕 누른다

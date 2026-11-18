@@ -1,5 +1,12 @@
 # 오늘도 물렸다 인수인계
 
+## 2026-11-18 손·아이콘과 처음 안내 개선
+
+- 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `9d56d7da-4fc4-4c5e-9809-6551bd19a81f`, 브라우저 번들은 `index-CE3TcEyh.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261118-calm-ui) · [처음 안내와 상단 아이콘](https://stuck-again-today.dhplay.workers.dev/?v=20261118-calm-ui#0930-d2-nobody-still) · [월급날 오프닝](https://stuck-again-today.dhplay.workers.dev/?v=20261118-calm-ui#start-cut2-still)
+- 폰을 쥐는 공용 손에서 손끝이 길게 드러나는 면과 엄지 길이를 줄였다. 기상·화장실·운전·책상에서 손목과 물건의 접촉을 다듬었다. 월급날은 폰을 쥔 손 하나로 정리하고, 크게 물린 날은 오른손이 아래에서 폰을 받친다. 수첩·친구·설정, 증권 탭, 배속·감기 아이콘은 원화 도트 밀도를 높였다.
+- 처음 안내의 7초 자동 닫힘과 첫날 설명의 8초 자동 진행을 없앴다. 각각 `닫기`와 `다음`으로 조작한다. 폰 목록의 안내는 별도 자리에 두어 `발견으로` 단추가 보인다. 신용 안내를 띄우고 닫을 때 주문 숫자판과 매수 단추 자리를 유지했다.
+- 타입 검사와 자동 테스트 314개, 도트 장면 153개와 이벤트 삽화 85개 렌더 검사를 통과했다. 로컬 Chrome에서 첫 시작부터 매수·결산·취침까지 확인했다. 공개판 390×660에서 안내를 9초 넘게 읽은 뒤 `다음`·`건너뛰기`·`닫기`와 `발견으로`를 직접 눌렀다. 320×667에서도 안내와 주문 위치를 확인했다.
+
 ## 2026-11-18 플레이와 오프닝 1인칭 전환
 
 - 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `e7a7be46-1a34-465b-affc-aff74276009c`, 브라우저 번들은 `index-CqLFlvJP.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person) · [회사 책상](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person#0930-d2-nobody-still) · [원룸 책상](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person#1949-d1-nobody-still) · [투룸 책상](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person#1949-d1-moved-nobody-still)

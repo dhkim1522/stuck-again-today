@@ -57,7 +57,7 @@ const state = () =>
     href: location.href,
   })`);
 const closeGuide = async () => {
-  await c.eval(`document.querySelector('.guide')?.click()`);
+  await c.eval(`document.querySelector('.guide .gclose')?.click()`);
   await sleep(400);
 };
 

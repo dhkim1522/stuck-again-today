@@ -115,9 +115,9 @@ try {
   await tapEl('.sheet button.act.ok', 0, 900);
   check(await waitBubble('기다리면 돼요'), '체결 화면을 닫으면 기다리기 단계');
   await snap('wait', '5 기다리기');
-  await tap(250, 300, 900);
-  check(await waitBubble('결산해 줘요'), '누르면 시계 단계');
-  await tap(250, 300, 900);
+  await tapEl('.bubble .bnext', 0, 900);
+  check(await waitBubble('결산해 줘요'), '다음을 누르면 시계 단계');
+  await tapEl('.bubble .bnext', 0, 900);
   // 폰이 열려 있으면 배속 단추가 안 보이니 말없이 기다리지 않고 폰 닫기를 안내한다
   check(await waitBubble('폰을 닫으면 시간을'), '폰이 열려 있으면 폰 닫기 안내');
   await snap('close', '5 폰 닫기');
@@ -126,8 +126,10 @@ try {
   await snap('speed', '5 배속');
   await tapEl('.hud .speed button', 2, 900);
   check((await save())?.clock?.speed === 4, '4배를 누르면 4배속으로 저장', String((await save())?.clock?.speed));
-  check((await bubble()) === '', '배속을 누르면 배속 단계도 지나감');
+  check((await bubble()).includes('2배, 4배'), '배속을 눌러도 설명은 그대로');
   check(await c.eval(`document.querySelector('.hud .speed button[aria-pressed="true"]')?.textContent === '4배'`), '4배가 고른 모양');
+  await tapEl('.bubble .bnext', 0, 900);
+  check((await bubble()) === '', '다음을 누르면 배속 단계 완료');
 
   // 테스트 탭으로 19:59 → 20:00 결산
   await tapEl('.hbtn[aria-label="설정"]', 0, 900);

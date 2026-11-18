@@ -456,16 +456,16 @@
     mitt(S, P, [
       {
         s: [
-          ['e', X(-7 * k), bottom - 43 * k, 18 * k, 34 * k, -side * 0.17],
+          ['e', X(-7 * k), bottom - 39 * k, 15 * k, 29 * k, -side * 0.17],
           ['c', X(-7 * k), bottom - 28 * k, X(-16 * k), bottom - 1 * k, 15 * k, 11 * k],
         ],
         cut: [[px0, py0, pw, ph]],
       },
-      { s: [['c', X(pw + 1 * k), bottom - 91 * k, X(pw + 4 * k), bottom - 55 * k, 7.5 * k, 6 * k]] },
+      { s: [['c', X(pw + 1 * k), bottom - 74 * k, X(pw + 1 * k), bottom - 62 * k, 4.5 * k, 4 * k]] },
       {
         s: [
           ['c', X(-13 * k), bottom - 11 * k, X(-4 * k), bottom - 19 * k, 8 * k, 7.5 * k],
-          ['c', X(-4 * k), bottom - 19 * k, X(12 * k), bottom - 27 * k + tap, 7.5 * k, 5.5 * k],
+          ['c', X(-4 * k), bottom - 19 * k, X(8 * k), bottom - 25 * k + tap, 6.5 * k, 4 * k],
         ],
       },
     ], { hi: true, ...o });

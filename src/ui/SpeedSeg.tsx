@@ -8,20 +8,54 @@ import { paintRows } from './art.tsx';
 import { SPEEDS, setSpeed, type Game } from './game.ts';
 import { track } from './metrics.ts';
 
-/** 빨리 감기 ▶▶ (12×8칸을 2배로) */
-const FF = ['x.....x.....', 'xx....xx....', 'xxx...xxx...', 'xxxx..xxxx..', 'xxxx..xxxx..', 'xxx...xxx...', 'xx....xx....', 'x.....x.....'];
-/** 다음 소식까지 감기 ▶▶| (같은 12×8칸, 세모 둘 뒤에 막대) */
-const SKIP = ['x....x....xx', 'xx...xx...xx', 'xxx..xxx..xx', 'xxxx.xxxx.xx', 'xxxx.xxxx.xx', 'xxx..xxx..xx', 'xx...xx...xx', 'x....x....xx'];
+/** 빨리 감기 ▶▶ (24×16 도트 원화) */
+const FF = [
+  '........................',
+  '........................',
+  '....cc.......cc.........',
+  '....ccc......ccc........',
+  '....cccc.....cccc.......',
+  '....ccccc....ccccc......',
+  '....cccccc...cccccc.....',
+  '....ccccccc..ccccccc....',
+  '....ccccccc..ccccccc....',
+  '....cccccc...cccccc.....',
+  '....ccccc....ccccc......',
+  '....cccc.....cccc.......',
+  '....ccc......ccc........',
+  '....cc.......cc.........',
+  '........................',
+  '........................',
+];
+/** 다음 소식까지 감기 ▶▶| (같은 24×16칸, 세모 둘 뒤에 막대) */
+const SKIP = [
+  '........................',
+  '........................',
+  '........................',
+  '...cc.....cc.........cc.',
+  '...cccc...cccc.......cc.',
+  '...cccccc.cccccc.....cc.',
+  '...ccccccccccccccc...cc.',
+  '...ccccccccccccccccc.cc.',
+  '...cccccccccccccccccccc.',
+  '...ccccccccccccccccc.cc.',
+  '...ccccccccccccccc...cc.',
+  '...cccccc.cccccc.....cc.',
+  '...cccc...cccc.......cc.',
+  '...cc.....cc.........cc.',
+  '........................',
+  '........................',
+];
 
 /** skip: ▶▶| 단추 (감을 수 없는 때면 null: 단추를 그리지 않는다) */
 export function SpeedSeg({ game, onChange, skip }: { game: Game; onChange: () => void; skip?: { on: boolean; onPress: () => void } | null }) {
   const speed = game.clock.speed;
   const ref = useRef<HTMLCanvasElement>(null);
   const fast = speed > 1;
-  useLayoutEffect(() => paintRows(ref.current!, FF, { x: fast ? '#edc786' : '#b3bcd6' }), [fast]);
+  useLayoutEffect(() => paintRows(ref.current!, FF, { c: fast ? '#edc786' : '#b3bcd6' }), [fast]);
   return (
     <div className="speed px6" role="group" aria-label="배속">
-      <canvas ref={ref} width={12} height={8} aria-hidden="true" />
+      <canvas ref={ref} width={24} height={16} aria-hidden="true" />
       {SPEEDS.map((x) => (
         <button
           key={x}
@@ -46,10 +80,10 @@ export function SpeedSeg({ game, onChange, skip }: { game: Game; onChange: () =>
 
 function SkipButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, SKIP, { x: on ? '#191f31' : '#b3bcd6' }), [on]);
+  useLayoutEffect(() => paintRows(ref.current!, SKIP, { c: on ? '#191f31' : '#b3bcd6' }), [on]);
   return (
     <button type="button" className="skip px6" aria-pressed={on} aria-label="다음 소식까지 감기" onClick={onPress}>
-      <canvas ref={ref} width={12} height={8} aria-hidden="true" />
+      <canvas ref={ref} width={24} height={16} aria-hidden="true" />
     </button>
   );
 }

@@ -710,6 +710,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const canSkip = showSpeed && (!!ffShow || canFastForward(t));
+  const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || note || settings || fw || coaching || ffShow;
+  const viewingStock = open && view.kind === 'stock';
   useEffect(() => {
     checkGuides(game, t, { open, anim: !!anim, speed: showSpeed, ff: canSkip });
   });
@@ -719,11 +721,6 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     game.guide.opens += 1;
     save(game);
   }, [open, game]);
-  useEffect(() => {
-    if (!guideLine) return;
-    const id = setTimeout(() => setGuideLine(null), 7000);
-    return () => clearTimeout(id);
-  }, [guideLine]);
   const watched = useRef(t);
   useEffect(() => {
     const p = watched.current;
@@ -742,7 +739,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
     // 신용을 처음 고른 때의 위험 안내는 주문 화면에서 고르자마자 뜬다: 위쪽 알림 한 줄이 떠 있어도, 떠 있던 안내는 밀어내고(다시 기다린다)
-    const urgent = !anim && !coaching && !shown && !card && !settle && !fork ? urgentGuide(game, guideLine?.id ?? '') : undefined;
+    const urgent = !guideCovered ? urgentGuide(game, guideLine?.id ?? '') : undefined;
     if (urgent) {
       if (guideLine) requeueGuide(game, guideLine.id);
       seeGuide(game, urgent.id);
@@ -787,8 +784,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       }
       return;
     }
-    // 처음 안내: 다른 것이 떠 있지 않을 때 한 줄씩 (수첩·설정·따라 하기 말풍선을 보는 동안은 기다린다)
-    if (!guideLine && !note && !settings && !fw && !coaching && !ffShow) {
+    // 처음 안내는 한 줄씩 표시한다. 종목 화면에서는 신용 안내만 바로 띄운다.
+    if (!guideLine && !guideCovered && !viewingStock) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -1250,6 +1247,16 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const guideInPhoneList = open && !viewingStock;
+  const guideNote = guideLine && !guideCovered && (!viewingStock || guideLine.id === 'first-credit') ? (
+    <GuideNote
+      key={guideLine.id}
+      line={guideLine}
+      placement={guideInPhoneList ? 'phone' : viewingStock ? 'stock' : 'scene'}
+      onClose={() => setGuideLine(null)}
+    />
+  ) : null;
+
   return (
     <>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} onTap={tapScene} />
@@ -1322,8 +1329,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       <div className="phone-area">
         {alert && <TopAlert item={alert} />}
-        {guideLine && <GuideNote key={guideLine.id} line={guideLine} open={open && !anim} onClose={() => setGuideLine(null)} />}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} />}
+        {!guideInPhoneList && guideNote}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} guide={guideInPhoneList ? guideNote : null} />}
       </div>
       {!anim && note && (
         <Notebook

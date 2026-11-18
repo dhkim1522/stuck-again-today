@@ -45,10 +45,10 @@
 .bubble .bdots i.done { background: #619a9d; }
 .bubble .bdots i.now { background: #a7d1ca; }
 .bubble .bskip { margin-left: auto; color: var(--dim); min-height: 32px; margin-top: -6px; margin-bottom: -6px; padding: 0 2px; pointer-events: auto; }
-.bubble .btxt { word-break: keep-all; line-height: 26px; text-wrap: balance; }
-.bubble .bbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #619a9d; transform-origin: left; animation: tdrain 8s linear forwards; }
-.bubble .bbar.held { animation: none; transform: scaleX(0.6); }
-@keyframes tdrain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.bubble .bmessage { display: flex; align-items: center; gap: 12px; }
+.bubble .btxt { flex: 1; min-width: 0; word-break: keep-all; line-height: 26px; text-wrap: balance; }
+.bubble .bnext { flex: none; min-width: max(56px, var(--touch-size, 44px)); min-height: max(44px, var(--touch-size, 44px)); padding: 0 10px; color: #191f31; background: #a7d1ca; pointer-events: auto; }
+.bubble .bnext:active { background: #87b5ad; }
 .bubble .btail { position: absolute; width: 16px; height: 10px; }
 .bubble .btail.down { top: 100%; margin-top: -2px; }
 .bubble .btail.up { bottom: 100%; margin-bottom: -2px; }
@@ -56,4 +56,3 @@
 .tut.still, .bubble.still { transition: none; }
 .reduce-motion .tut .r1, .reduce-motion .tut .r2, .reduce-motion .tut .r3 { animation: none; }
 .reduce-motion .tut, .reduce-motion .bubble { transition: none; }
-.reduce-motion .bubble .bbar { animation: none; }

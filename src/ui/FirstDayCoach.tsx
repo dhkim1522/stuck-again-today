@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { endFirstDay, isTap, passStep, skipWaitIfGone, stepNow, stepOf, type Screen, type StepId } from './firstDay.ts';
+import { endFirstDay, passStep, skipWaitIfGone, stepNow, stepOf, type Screen, type StepId } from './firstDay.ts';
 import type { Game } from './game.ts';
 import { track } from './metrics.ts';
 import { reducedMotion } from './motion.ts';
@@ -177,21 +177,6 @@ export function FirstDayCoach({
     return () => cancelAnimationFrame(raf);
   }, [step]);
 
-  // 누를 곳이 없는 단계: 아무 데나 누르거나 8초 뒤 다음
-  useEffect(() => {
-    if (!step || !isTap(step) || force) return;
-    const pass = () => {
-      passStep(game, step);
-      redraw((n) => n + 1);
-    };
-    const id = window.setTimeout(pass, 8000);
-    window.addEventListener('pointerdown', pass, true);
-    return () => {
-      clearTimeout(id);
-      window.removeEventListener('pointerdown', pass, true);
-    };
-  }, [step, force, game]);
-
   const showing = !!(step && rect);
   useEffect(() => {
     onShow?.(showing);
@@ -221,6 +206,10 @@ export function FirstDayCoach({
   const below = rect.y + rect.h / 2 < height / 2;
   const top = even(Math.max(12, Math.min(height - bh - 12, below ? rect.y + rect.h + 26 : rect.y - 26 - bh)));
   const tail = even(Math.max(28, Math.min(358 - 28 - 16, rect.x + rect.w / 2 - 16 - 8)));
+  const next = () => {
+    passStep(game, step);
+    redraw((n) => n + 1);
+  };
   const skip = () => {
     track('firstday-skip', { step });
     endFirstDay(game, t.day);
@@ -248,8 +237,10 @@ export function FirstDayCoach({
               건너뛰기
             </button>
           </div>
-          <span className="t9 btxt">{s.text}</span>
-          {s.tap && <i key={step} className={`bbar${still ? ' held' : ''}`} />}
+          <div className="bmessage">
+            <span className="t9 btxt">{s.text}</span>
+            {s.tap && <button type="button" className="bnext px6 t9" onClick={next}>다음</button>}
+          </div>
         </div>
         <svg className={`btail ${below ? 'up' : 'down'}`} style={{ left: tail }} viewBox="0 0 16 10" shapeRendering="crispEdges" aria-hidden="true">
           {below ? (

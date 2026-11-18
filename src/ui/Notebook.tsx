@@ -36,26 +36,34 @@ const flowTone = (n: number) => (n > 0 ? 'pi' : '');
 
 // ───────── 수첩 아이콘 (오른쪽 위, 설정 아이콘 옆) ─────────
 
-/** 빨간 가죽, 왼쪽 스프링 넷, 크림색 이름표, 오른쪽 고무줄, 아래로 늘어진 리본. 16×16칸을 2배로, 색을 그대로 (시안 settings.src.html) */
+/** 가죽 수첩. 24×24 원화에 종이 가장자리와 책갈피를 그린다. */
 const NB = [
-  '................',
-  '.....kkkkkkkkk..',
-  '....kssoooooook.',
-  '...ksshhhhhhhok.',
-  '...ksooooooohok.',
-  '..lksoppplpphok.',
-  '...ksooooooohok.',
-  '...ksooooooohok.',
-  '..lksopppppohok.',
-  '...ksooooooohok.',
-  '...ksooooooohok.',
-  '..lksopppppohok.',
-  '...ksooooooohok.',
-  '...kssppppprpkk.',
-  '....kkkkkkkrk...',
-  '...........r....',
+  '........................',
+  '.......kkkkkkkkkkkk.....',
+  '.....kbbbbbbbbbbbbbkk...',
+  '....kbhhhhhhhhhhhbhbk...',
+  '....kbhoooooooooobhpk...',
+  '...lkbhoooooooooobhpk...',
+  '...lkbhoppppppppobhpk...',
+  '....kbhoooooooooobhpk...',
+  '....kbhoooooooooobhpk...',
+  '...lkbhoppppppppobhpk...',
+  '...lkbhoooooooooobhpk...',
+  '....kbhoooooooooobhpk...',
+  '....kbhoooooooooobhpk...',
+  '...lkbhoppppppppobhpk...',
+  '...lkbhoooooooooobhpk...',
+  '....kbhoooooooooobhpk...',
+  '....kbhhhhhhhhhhhbhpk...',
+  '....kbbbbbbbbbbbbbbpk...',
+  '.....kkkkkkkkkkkkkrkk...',
+  '..................r.....',
+  '..................r.....',
+  '..................rr....',
+  '........................',
+  '........................',
 ];
-const NB_PAL = { k: '#332a31', s: '#6f4a37', o: '#9d6848', h: '#c0875b', l: '#edc786', p: '#d5c3a6', r: '#b34f43' };
+const NB_PAL = { b: '#84583e', h: '#c49067', k: '#24303d', l: '#e7c58b', o: '#a46f50', p: '#ead6b2', r: '#cc695b' };
 
 /** 수첩이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressNote). 빨간 점은 새 일기 */
 export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: boolean; onPress: () => void }) {
@@ -64,7 +72,7 @@ export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: bo
   const fresh = hasNewDiary(game);
   return (
     <button type="button" className="hbtn px6" aria-label={fresh ? '수첩, 새 일기 있음' : '수첩'} aria-pressed={pressed} onClick={onPress}>
-      <canvas ref={ref} width={16} height={16} />
+      <canvas ref={ref} width={24} height={24} aria-hidden="true" />
       {fresh && <i className="new" />}
     </button>
   );

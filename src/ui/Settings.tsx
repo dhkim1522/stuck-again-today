@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { dreamReset } from '../engine/player.ts';
-import { Icon, paintRows } from './art.tsx';
+import { ICON, Icon, paintRows } from './art.tsx';
 import { TEST_TOOLS, devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
@@ -26,36 +26,13 @@ import './settings.css';
 
 const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '기록', test: '테스트' };
 
-// ───────── 위쪽 아이콘 (16×16칸을 2배로, 색을 그대로) ─────────
-
-/** 톱니 여덟 개, 가운데 구멍. 빛은 왼쪽 위 */
-const GEAR = [
-  '................',
-  '......llgg......',
-  '..ll..lggg..gg..',
-  '..llgllggggggg..',
-  '...lggggggggh...',
-  '....gggghhhh....',
-  '.llgggh..hggggh.',
-  '.lgggg....ggggh.',
-  '.lgggh....ggggh.',
-  '.hhgggh..hggggh.',
-  '....gggghhhh....',
-  '...lggggggggh...',
-  '..ggggggggghhh..',
-  '..gg..gggh..hh..',
-  '......hhhh......',
-  '................',
-];
-const GEAR_PAL = { l: '#e0e4ed', g: '#a9b4cc', h: '#5b6a86' };
-
 /** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
 export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, GEAR, GEAR_PAL), []);
+  useLayoutEffect(() => paintRows(ref.current!, ICON.gear, { c: '#d9e3e5' }), []);
   return (
     <button type="button" className="hbtn px6" aria-label="설정" aria-pressed={pressed} onClick={onPress}>
-      <canvas ref={ref} width={16} height={16} />
+      <canvas ref={ref} width={ICON.gear.length} height={ICON.gear.length} aria-hidden="true" />
     </button>
   );
 }

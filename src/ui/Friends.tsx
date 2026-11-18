@@ -33,31 +33,39 @@ const still = () => devFlags.includes('still');
 
 // ───────── 작은 그림 ─────────
 
-/** 친구 아이콘: 두 사람. 앞(왼쪽 아래)은 주황 후드의 나, 뒤(오른쪽 위)는 연보라 옷의 친구. 16×16칸 (시안 FR) */
+/** 친구 아이콘. 종이색과 푸른색 말풍선이 어긋나 보인다. */
 const FR = [
-  '.......kkkkkkk..',
-  '......kgwwwwwwk.',
-  '.....kgwwwwwwwk.',
-  '.....khwdwdwdwk.',
-  '.....khwwwwwwwk.',
-  '.....khwwwwwwgk.',
-  '......khgggggk..',
-  '.......khkkk....',
-  '.kkkkkkgkk......',
-  'kbaaaaaabk......',
-  'kaaaadaabk......',
-  'kaadadaabk......',
-  'kbaaaaaaak......',
-  '.bkkkkkaak......',
-  '.......bk.......',
-  '................',
+  '........................',
+  '..........kkkkkkkkk.....',
+  '........kkwwwwwwwwwk....',
+  '.......kwwwwwwwwwwwk....',
+  '.......kwgggggggggwk....',
+  '.......kwwwwwwwwwwwk....',
+  '.......kwgggggggggwk....',
+  '.......kwwwwwwwwwwwk....',
+  '........kwwwwwwwwwk.....',
+  '.........kkwwwwkkk......',
+  '..kkkkkkkkk.kkk.........',
+  '.kaaaaaaaaak............',
+  '.kaggggggaak............',
+  '.kaaaaaaaaak............',
+  '.kagggggaaak............',
+  '.kaaaaaaaaak............',
+  '..kaaaaaaak.............',
+  '...kkkaakk..............',
+  '.....kak................',
+  '.....kk.................',
+  '........................',
+  '........................',
+  '........................',
+  '........................',
 ];
-const FR_PAL = { k: '#24303d', w: '#d5e2e1', g: '#8faeb5', h: '#56777c', d: '#28444f', a: '#edc786', b: '#ae7948' };
+const FR_PAL = { a: '#e5bb82', g: '#88a9b2', k: '#24303d', w: '#dce7e6' };
 
 function FrIcon({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => paintRows(ref.current!, FR, FR_PAL), []);
-  return <canvas ref={ref} width={16} height={16} className={className} aria-hidden="true" />;
+  return <canvas ref={ref} width={24} height={24} className={className} aria-hidden="true" />;
 }
 
 /** 작은 그림 (12×12칸, 한 가지 색): 더 보기 ⋯, 자물쇠(비공개), 말풍선(메시지) */

@@ -505,23 +505,24 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .bar .nm > .t9 { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; }
 .bar .ic { flex: none; }
 
-/* 처음 안내 한 줄 (시안 flow.src.html #guide): 위쪽 시계 바로 아래(장면의 주인공·손에 든 폰·잠자기 단추를 가리지 않게, V3 평가),
-   폰이 열려 있으면 아래 탭 바로 위 */
-.guide { position: absolute; left: 16px; right: 16px; top: 174px; z-index: 4; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #619a9d; display: flex; align-items: flex-start; gap: 10px; text-align: left; transform: translateY(var(--guide-slide, -16px)); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); }
-.guide.over-tabs { top: auto; bottom: 88px; transform: translateY(16px); }
-.phone-area:has(> .alert) > .guide:not(.over-tabs) { top: max(174px, calc(var(--alert-top) + var(--alert-height) + 8px)); }
+/* 처음 안내: 배속 아래 또는 폰 메뉴 탭 위. 닫기만 누름을 받는다. */
+.guide { position: absolute; left: 16px; right: 16px; top: 174px; z-index: 4; padding: 8px 10px 8px 12px; background: var(--sheet); box-shadow: inset 0 0 0 2px #619a9d; display: flex; align-items: center; gap: 8px; text-align: left; transform: translateY(var(--guide-slide, -16px)); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); pointer-events: none; }
+.guide.guide-phone { position: relative; inset: auto; flex: none; margin: 4px 16px 8px; transform: none; }
+.guide.guide-stock { top: 228px; }
+.phone-area:has(> .alert) > .guide-scene { top: max(174px, calc(var(--alert-top) + var(--alert-height) + 8px)); }
 .phone-area:has(> .alert) > .guide:not(.on) { --guide-slide: -8px; }
-.phone-area:has(> .sheet.open .over:not(.done)) > .guide.over-tabs { top: 146px; bottom: auto; height: 68px; box-sizing: border-box; align-items: center; padding: 4px 12px 8px; transform: translateY(-4px); }
-.phone-area:has(> .sheet.open .over:not(.done)) > .guide.on { transform: none; }
-.phone-area:has(> .sheet.open .over:not(.done)) > .guide .gtxt { line-height: 18px; }
+.phone-area:has(> .sheet.open .over:not(.done)) > .guide-stock { top: 146px; height: 68px; box-sizing: border-box; padding-block: 2px; --guide-slide: -4px; }
+.phone-area:has(> .sheet.open .over:not(.done)) > .guide-stock .gtxt, .guide-phone .gtxt { font-size: 16px; line-height: 18px; }
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; background: #a7d1ca; color: #191f31; padding: 1px 8px 3px; }
 .guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; text-wrap: balance; }
-.guide .gbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #619a9d; transform-origin: left; }
-.guide.on .gbar { animation: gdrain 7s linear forwards; }
-@keyframes gdrain { to { transform: scaleX(0); } }
+.guide .gclose { flex: none; min-width: max(44px, var(--touch-size, 44px)); min-height: max(44px, var(--touch-size, 44px)); padding: 0 6px; color: var(--sub); background: var(--card); font-size: 16px; pointer-events: auto; }
+.guide .gclose:active { background: var(--line); }
 .reduce-motion .guide { transition: none; }
-.reduce-motion .guide.on .gbar { animation: none; }
+/* 짧은 폰에서 안내와 빈 목록의 발견 단추가 한 화면에 들어오게 한다. */
+[data-compact] .sheet:has(> .guide-phone) .empty:has(.go) { padding-block: 8px; }
+[data-compact] .sheet:has(> .guide-phone) .empty:has(.go) .icon { display: none; }
+[data-compact] .sheet:has(> .guide-phone) .empty .go { margin-top: 2px; }
 
 .chips-end { margin-left: auto; }
 /* 갈림길 카드 (생활 카드 모양을 빌림) */
@@ -565,7 +566,7 @@ button:not(:disabled):focus-visible {
 /* 브라우저 표시 영역이 낮아도 숫자판과 주문 버튼은 보이고, 주문 정보만 스크롤된다. */
 #stage[data-compact] { --order-top: 202px; --phone-grip: 44px; }
 [data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 88px; height: 44px; }
-[data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .guide.over-tabs { top: 136px; height: 62px; }
+[data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .guide-stock { top: 136px; height: 62px; }
 [data-compact] .over:not(.done) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 [data-compact] .order-info { min-height: 48px; }
 [data-compact] .over:not(.done) > .bar, [data-compact] .over:not(.done) > .bar .ic { height: 44px; }

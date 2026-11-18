@@ -14,6 +14,7 @@ import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList } from './StockList.tsx';
+import './investment-readability.css';
 
 /** 종목 화면. order가 있으면 그 주문 화면(수량 고르기)부터 연다 (사건 창의 판단 카드). n은 같은 종목을 다시 열 때 새로 여는 표시 */
 export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string; order?: 'buy' | 'sell'; n?: number };

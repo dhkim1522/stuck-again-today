@@ -86,6 +86,7 @@ try {
 
   // 5. 가계부의 신용 이자
   await c.goto(`${srv.base}#2135-d3-loan-note-home-still`);
+  await c.eval(`document.querySelector('button[aria-controls="nb-expense"]')?.click()`);
   check(await has('신용 이자'), '가계부 지출에 신용 이자');
   await snap('note-home', '가계부 · 신용 이자');
 } finally {

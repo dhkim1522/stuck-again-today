@@ -126,7 +126,7 @@ try {
     // 설정의 테스트 탭으로 다음 날 아침
     await c.eval(`document.querySelector('button[aria-label="설정"]').click()`);
     await sleep(400);
-    await c.clickExact('테스트');
+    await c.clickExact('테스트 도구');
     await c.clickText('다음 날 아침');
     await c.eval(`document.querySelector('button[aria-label="설정 닫기"]')?.click()`);
     await sleep(2500);

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'onboard');
-const srv = await startPreview(4180);
+const srv = process.env.ONBOARD_BASE ? { base: process.env.ONBOARD_BASE, stop() {} } : await startPreview(4180);
 const c = await launch();
 const items = [];
 let bad = 0;
@@ -122,19 +122,20 @@ try {
   check(await waitBubble('폰을 닫으면 시간을'), '폰이 열려 있으면 폰 닫기 안내');
   await snap('close', '5 폰 닫기');
   await tapEl('.sheet.open .grip', 0, 900); // 빛나는 손잡이를 누르면 폰이 닫힌다
-  check(await waitBubble('배속 버튼을 눌러'), '폰을 닫으면 배속 단계');
+  check(await waitBubble('누를 때마다 1배'), '폰을 닫으면 배속 단계');
   await snap('speed', '5 배속');
   await tapEl('.hud .speed-toggle', 0, 400);
-  await tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 900);
-  check((await save())?.clock?.speed === 4, '4배를 누르면 4배속으로 저장', String((await save())?.clock?.speed));
-  check((await bubble()).includes('배속 버튼을 눌러'), '배속을 눌러도 설명은 그대로');
-  check(await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent === '4배'`), '선택한 4배가 접힌 버튼에 표시됨');
+  check((await save())?.clock?.speed === 2, '한 번 누르면 2배속으로 저장', String((await save())?.clock?.speed));
+  await tapEl('.hud .speed-toggle', 0, 900);
+  check((await save())?.clock?.speed === 4, '한 번 더 누르면 4배속으로 저장', String((await save())?.clock?.speed));
+  check((await bubble()).includes('누를 때마다 1배'), '배속을 눌러도 설명은 그대로');
+  check(await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim() === '4배'`), '현재 배속 4배가 버튼에 표시됨');
   await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()) === '', '다음을 누르면 배속 단계 완료');
 
   // 테스트 탭으로 19:59 → 20:00 결산
   await tapEl('.hbtn[aria-label="설정"]', 0, 900);
-  await c.clickExact('테스트');
+  await c.clickExact('테스트 도구');
   await c.clickExact('19:59');
   await tapEl('.hbtn[aria-label="설정"]', 0, 900);
   check(await waitBubble('오늘의 한 줄은', 40000), '산 뒤 첫 결산이면 결산 단계');

@@ -59,27 +59,37 @@
 .nb-steps .c .kv > :last-child { white-space: nowrap; }
 .nb-steps li:not(.done):not(.now) .c > .t11 { color: var(--pen-dim); }
 
-/* 가계부: 수입·지출 머리줄(이름 + 합), 아직 오지 않은 줄은 흐리게 */
-.nb-sum { height: 34px; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 6px; flex: none; margin-top: 8px; box-sizing: border-box; }
+/* 가계부: 현금 아래 수입·지출을 나란히 두고 눌러서 각 내역을 펼친다. */
+.nb-balance { display: grid; gap: 3px; margin-top: 8px; padding: 12px 14px; background: #f8edd6; }
+.nb-balance strong { font-size: 30px; line-height: 1.12; overflow-wrap: anywhere; }
+.nb-balance strong small { font-size: 17px; margin-left: 3px; }
+.nb-budget-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.nb-budget-total { min-height: 68px; display: grid; gap: 4px; align-content: center; padding: 8px 10px; background: var(--paper-2); text-align: left; }
+.nb-budget-total[aria-expanded="true"] { box-shadow: inset 0 -3px 0 #a2804f; background: #eddbb8; }
+.nb-budget-label { display: flex; align-items: center; gap: 6px; justify-content: space-between; color: var(--pen-sub); }
+.nb-budget-label i { box-sizing: border-box; width: 8px; height: 8px; flex: none; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.nb-budget-total[aria-expanded="true"] i { transform: translateY(2px) rotate(225deg); }
+.nb-budget-total strong { font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; }
+.nb-budget-details { margin-top: 8px; }
 .nb-led.soon .t11 { color: var(--pen-dim); }
 /* 목표: 다음 목표 이름·남은 금액, 막대, 그다음(?) */
 .nb-next { display: flex; flex-direction: column; gap: 8px; }
 .nb-then { align-items: center; padding: 2px 0 4px; }
 .nb-then canvas { width: 16px; height: 16px; image-rendering: pixelated; }
 
-/* 일기: 한 줄마다 밑줄(줄 높이 28px에 맞춘 공책 줄) */
-.nb-entry { padding: 4px 0 6px; }
-.nb-entry + .nb-entry { margin-top: 4px; }
-.nb-entry .dh { display: flex; align-items: center; gap: 8px; height: 40px; }
-.nb-entry .dh canvas { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
-.nb-entry .dh .d { flex: 1; white-space: nowrap; }
-.nb-entry .dh > .t11 { white-space: nowrap; }
+/* 일기: 한 카드에서 날짜, 손익, 한 줄 기록을 읽고 그날 카드를 공유한다. */
+.nb-entry { padding: 0 8px 8px 10px; background: #f8edd6; border-left: 3px solid var(--rule); }
+.nb-entry + .nb-entry { margin-top: 8px; }
+.nb-entry .dh { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px; min-height: 44px; }
+.nb-entry .dh canvas { width: 20px; height: 20px; image-rendering: pixelated; }
+.nb-entry .d .t9 { font-size: 16px; line-height: 20px; }
+.nb-day-pnl { font-size: 17px; line-height: 21px; overflow-wrap: anywhere; }
 /* 날마다 머리줄 오른쪽 끝의 보내기 단추 (결산 카드, 시안 share.src.html): 40×40, 그림 24px. 오늘 줄은 진한 잉크, 지난 줄은 흐린 잉크 */
-.nb-share { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; margin-right: -8px; color: var(--pen-dim); }
+.nb-share { width: max(44px, var(--touch-size, 44px)); height: max(44px, var(--touch-size, 44px)); display: grid; place-items: center; margin-right: -8px; color: var(--pen-dim); }
 .nb-share.now { color: var(--pen); }
 .nb-share:active { background: var(--paper-2); }
 .nb-entry .today { background: var(--pen); color: var(--paper); padding: 1px 8px 3px; }
-.nb-entry .dline { margin-top: 0; word-break: keep-all; background: repeating-linear-gradient(to bottom, transparent 0 26px, var(--rule) 26px 28px); }
+.nb-entry .dline { margin: 0; font-size: 17px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--pen-sub); line-height: 28px; }
 
 /* 움직임: 수첩은 폰 시트처럼 0.28초에 걸쳐 부드럽게 위에서 내려앉고 닫으면 거꾸로 올라가 사라진다(단계로 끊지 않는다). 칸을 바꾸면 종이가 살짝 밀려 넘어간다 */

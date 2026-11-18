@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'breaking');
-const srv = await startPreview(4180);
+const srv = process.env.BREAKING_BASE ? { base: process.env.BREAKING_BASE, stop() {} } : await startPreview(4180);
 const c = await launch({ port: 9341 });
 const items = [];
 let bad = 0;
@@ -107,6 +107,29 @@ try {
   const calls = await c.eval(`[...document.querySelectorAll('.settle-modal .r.call')].map(r=>r.innerText.replace(/\\s+/g,' '))`);
   check(calls.length >= 1 && calls.length <= 3, '결산에 오늘의 판단 한 줄씩(많아야 셋)', calls.join(' | '));
   await snap('06-settle', '결산', '오늘의 판단');
+
+  // 9. 짧은 모바일 창에서도 기사 본문과 모든 선택지를 한 화면에서 읽는다.
+  for (const [width, height, hash] of [[320, 568, '1410-official-own-still'], [390, 660, '2100-official-own-still']]) {
+    await c.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+    check(await open(hash, '.modal.nw'), `${width}×${height} 사건 창`);
+    await sleep(500);
+    const fit = await c.eval(`(() => {
+      const modal = document.querySelector('.modal.nw');
+      const stage = document.querySelector('#stage').getBoundingClientRect();
+      const r = modal.getBoundingClientRect();
+      const body = modal.querySelector('.why .txt');
+      const buttons = [...modal.querySelectorAll('.calls button')].map(b => b.getBoundingClientRect());
+      return {
+        scroll: modal.scrollHeight - modal.clientHeight,
+        inside: r.top >= stage.top && r.bottom <= stage.bottom,
+        complete: body.scrollHeight <= body.clientHeight + 1 && !!body.textContent.trim(),
+        actions: buttons.length,
+        touch: buttons.every(b => b.height >= 43.5 && b.bottom <= r.bottom),
+      };
+    })()`);
+    check(fit.scroll <= 1 && fit.inside && fit.complete && fit.actions >= 2 && fit.touch, '본문과 선택지가 스크롤 없이 한 화면', JSON.stringify(fit));
+    await snap(`07-fit-${width}`, '본문과 선택지가 한 화면');
+  }
 } catch (e) {
   bad++;
   console.log('실패  ', e.message);

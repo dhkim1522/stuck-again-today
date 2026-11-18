@@ -234,6 +234,7 @@ await sleep(800);
 await click('.row2 .hbtn:nth-child(1)');
 await sleep(800);
 await c.clickText('가계부', '.nb-tab');
+await click('button[aria-controls="nb-income"]');
 await sleep(600);
 const home = await txt('.nb-page');
 check(home.includes('복권') && home.includes('+50,000원'), '당첨금이 가계부 수입 "복권 +50,000원"', home.replace(/\n/g, ' ').slice(0, 160));

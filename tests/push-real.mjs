@@ -162,7 +162,7 @@ try {
   await g.snap('settings', '설정: 알림 켬 (웹 푸시 구독)');
 
   // 테스트 탭 → 19:59 (1분 뒤 20:00 결산)
-  await g.click('테스트', '.stab');
+  await g.click('테스트 도구', '.stab');
   await g.click('19:59', '.tb');
   await sleep(500);
   await g.eval(`document.querySelector('.wclose')?.click()`);

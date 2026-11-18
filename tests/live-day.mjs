@@ -69,10 +69,16 @@ const watchAway = async () => {
 };
 const testTab = async (label) => {
   await tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  await c.clickExact('테스트');
+  await c.clickExact('테스트 도구');
   const ok = await c.clickExact(label);
   await tapEl('.hbtn[aria-label="설정"]', 0, 700);
   return ok;
+};
+const setRegularSpeed = async (target) => {
+  for (let i = 0; i < 3; i++) {
+    if ((await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`)) === `${target}배`) return;
+    await tapEl('.hud .speed-toggle', 0, 400);
+  }
 };
 
 try {
@@ -108,13 +114,12 @@ try {
   check((await bubble()).includes('폰을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
   await snap('05-close', '폰 닫기 안내', await bubble());
   await tapEl('.sheet.open .grip', 0, 1000); // 빛나는 손잡이
-  check((await bubble()).includes('배속 버튼을 눌러'), '폰을 닫으면 배속 단계', await bubble());
-  await tapEl('.hud .speed-toggle', 0, 400);
-  await tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 600);
+  check((await bubble()).includes('누를 때마다 1배'), '폰을 닫으면 배속 단계', await bubble());
+  await setRegularSpeed(4);
   await tapEl('.bubble .bnext', 0, 400);
 
   // ── 60배로 흘리며 판단 카드: 살래요 ──
-  await testTab('60x');
+  await testTab('60배');
   let did = false;
   const end = Date.now() + 6 * 60_000;
   let seenN = 0;
@@ -155,10 +160,9 @@ try {
     await sleep(400);
   }
   check(did, '60배로 흘리는 동안 살래요를 눌러 봄', `사건 ${seenN}개, 시계 ${await clock()}`);
-  await testTab('1x');
-  await tapEl('.hud .speed-toggle', 0, 400);
-  await tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 600);
-  check((await save())?.clock?.speed === 4, '시험 1x 뒤 메인 4배', String((await save())?.clock?.speed));
+  await testTab('감기 끄기');
+  await setRegularSpeed(4);
+  check((await save())?.clock?.speed === 4, '테스트 감기를 끈 뒤 메인 4배', String((await save())?.clock?.speed));
 
   // ── 결산 ──
   await testTab('19:59');
@@ -196,8 +200,7 @@ try {
     await sleep(1200);
   }
   await until(`!!document.querySelector('.sleep.work')`, 20000, 500);
-  await tapEl('.hud .speed-toggle', 0, 400);
-  await tapEl('.hud .speed-options button[aria-label="1배속"]', 0, 400); // 사건 창이 덜 끼어들게
+  await setRegularSpeed(1); // 사건 창이 덜 끼어들게
   await tapEl('.sleep.work', 0, 4500);
   /** 생활 카드·사건 창을 치운다 */
   const clear = async () => {
@@ -291,6 +294,7 @@ try {
   await until(`[...document.querySelectorAll('button.hbtn[aria-label^="수첩"]')].some(e=>e.offsetParent)`, 20000, 500);
   await tapEl('button.hbtn[aria-label^="수첩"]', 0, 1000);
   await c.clickText('가계부', '.nb-tab');
+  await tapEl('button[aria-controls="nb-expense"]', 0, 400);
   await sleep(800);
   const nb = await c.eval(`document.querySelector('.nb')?.innerText.replace(/\\s+/g,' ').slice(0,400)`);
   console.log('   가계부: ' + nb);

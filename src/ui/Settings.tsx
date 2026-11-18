@@ -1,5 +1,5 @@
 // 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
-// 화면 오른쪽 위 톱니 아이콘으로 연다. 탭 넷: 게임(알림) / 소리(배경음·효과음) / 기록(꿈이었다) / 테스트(TEST_TOOLS일 때만).
+// 화면 오른쪽 위 톱니 아이콘으로 연다. 테스트 도구의 실제 조작은 사용자 테스트판에 있다.
 // 배속은 2026-11-17부터 시계 아래(SpeedSeg.tsx)로 옮겼다(사용자 결정).
 // 수첩(밝은 종이)과 달리 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사. 덮개·자리·겹침 규칙은 수첩과 같다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
@@ -8,8 +8,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, ty
 import { createPortal } from 'react-dom';
 import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { dreamReset } from '../engine/player.ts';
+import { dreamReset, type CardShown } from '../engine/player.ts';
 import { ICON, Icon, paintRows } from './art.tsx';
+import type { Level } from './breaking.ts';
+import type { NewsEntry } from './news.ts';
 import { TEST_TOOLS, devFlags, save, world, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
@@ -17,14 +19,14 @@ import { useDragClose } from './drag.ts';
 import { isBgmOn, onBgmChange, setBgmOn } from './music.ts';
 import { askNotify, canNotify, declineNotify, notifyState } from './notify.ts';
 import { iosTab } from './push.ts';
-import { SET_TABS, keepSetTab, type SetTab } from './settings.ts';
+import { SET_TABS, TEST_PAGE, keepSetTab, type SetTab } from './settings.ts';
 import { isMuted, onMuteChange, setMuted } from './sound.ts';
 import { social } from './social.ts';
 import { useSocial } from './Friends.tsx';
 import { TestPane } from './TestPanel.tsx';
 import './settings.css';
 
-const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '기록', test: '테스트' };
+const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '기록', test: '테스트 도구' };
 
 /** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
 export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
@@ -41,8 +43,8 @@ export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress
 export function FastChip({ game, onOpen }: { game: Game; onOpen: () => void }) {
   if (!TEST_TOOLS || game.clock.speed <= 4) return null;
   return (
-    <button type="button" className="ffchip px6 t9" aria-label={`테스트 빠르게 감기 ${game.clock.speed}배, 누르면 설정`} onClick={onOpen}>
-      테스트 {game.clock.speed}x
+    <button type="button" className="ffchip px6 t9" aria-label={`테스트 ${game.clock.speed}배, 누르면 테스트 도구`} onClick={onOpen}>
+      테스트 {game.clock.speed}배
     </button>
   );
 }
@@ -113,6 +115,10 @@ export function Settings({
   onTab,
   onClose,
   onChange,
+  canFastForward,
+  onFastForward,
+  onTestEvent,
+  onTestLifeCard,
 }: {
   game: Game;
   t: GameTime;
@@ -127,6 +133,10 @@ export function Settings({
   onClose: () => void;
   /** 배속·시간을 바꿨다 (위쪽 딱지와 시계를 다시 그린다) */
   onChange: () => void;
+  canFastForward: boolean;
+  onFastForward: () => void;
+  onTestEvent: (entry: NewsEntry, level: Level | 0) => void;
+  onTestLifeCard: (card: CardShown) => void;
 }) {
   const frame = useRef<HTMLCanvasElement>(null);
   const sc = useRef<HTMLDivElement>(null);
@@ -180,7 +190,7 @@ export function Settings({
         <button type="button" className="wclose px6" aria-label="설정 닫기" onClick={close}>
           <Icon name="x" />
         </button>
-        <div className={`stabs${SET_TABS.length === 3 ? ' three' : ''}`} role="tablist" aria-label="설정 탭">
+        <div className="stabs" role="tablist" aria-label="설정 탭">
           {SET_TABS.map((k) => (
             <button key={k} type="button" className={`stab px6 t9${k === 'test' ? ' test' : ''}`} role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>
               {TAB_NAME[k]}
@@ -191,7 +201,24 @@ export function Settings({
           {tab === 'game' && <GamePane game={game} onChange={touched} />}
           {tab === 'sound' && <SoundPane />}
           {tab === 'record' && <RecordPane game={game} t={t} />}
-          {tab === 'test' && TEST_TOOLS && <TestPane game={game} t={t} onChange={touched} />}
+          {tab === 'test' && (
+            TEST_TOOLS ? (
+              <TestPane
+                game={game}
+                t={t}
+                onChange={touched}
+                canFastForward={canFastForward}
+                onFastForward={onFastForward}
+                onTestEvent={onTestEvent}
+                onTestLifeCard={onTestLifeCard}
+              />
+            ) : (
+              <section className="set-pane test-entry" role="tabpanel" aria-label="테스트 도구">
+                <p>테스트판의 계정과 플레이 기록은 공개판과 따로 저장돼요.</p>
+                <a className="tb px6 t9" href={TEST_PAGE}>별도 테스트판 열기</a>
+              </section>
+            )
+          )}
         </div>
       </div>
     </>

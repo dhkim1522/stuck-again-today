@@ -17,6 +17,7 @@ import { closedText, LIMIT_NAME, quote } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
+import './event-layout.css';
 
 export type Entrance = 'rumor' | 'official' | 'quiet';
 
@@ -123,6 +124,7 @@ interface FxEls {
   scrim: HTMLDivElement;
   flash: HTMLDivElement;
   modal: HTMLDivElement;
+  band: HTMLDivElement;
   rib: HTMLDivElement;
   ribText: HTMLSpanElement;
   slate: HTMLDivElement;
@@ -151,12 +153,13 @@ function ribbonFlow(E: FxEls, t: number, lv: 1 | 2): void {
   const xin = eo(seg(t, 0, lv === 1 ? 240 : 280));
   const jx = lv === 2 ? jitter(t, 280, 220, 3) : 0;
   css(E.rib, 'opacity', (t < m0 ? 1 : 1 - seg(t, m0 + 80, m0 + 240)).toFixed(3));
-  // 창이 되며 좁아진다 (390 → 358)
+  // 창이 되며 머리띠 크기와 자리에 맞춘다
   const nx = eo(seg(t, m0, m0 + 240));
   css(E.rib, 'top', `${E.modal.offsetTop}px`);
-  css(E.rib, 'left', `${lerp(0, 16, nx).toFixed(1)}px`);
-  css(E.rib, 'width', `${lerp(390, 358, nx).toFixed(1)}px`);
-  css(E.rib, 'transform', `translateX(${((xin - 1) * 390 + jx).toFixed(1)}px)`);
+  css(E.rib, 'left', `${lerp(0, E.modal.offsetLeft, nx).toFixed(1)}px`);
+  css(E.rib, 'width', `${lerp(E.layer.clientWidth, E.modal.offsetWidth, nx).toFixed(1)}px`);
+  css(E.rib, 'height', `${E.band.offsetHeight}px`);
+  css(E.rib, 'transform', `translateX(${((xin - 1) * E.layer.clientWidth + jx).toFixed(1)}px)`);
   // 내 종목: 자막이 흐른다
   const run = lv === 2 ? Math.max(0, E.ribText.scrollWidth - 180) : 0;
   css(E.ribText, 'transform', `translateX(${(-run * seg(t, 340, m0 + 120)).toFixed(1)}px)`);
@@ -212,11 +215,11 @@ function channelFlow(E: FxEls, t: number): void {
   const sb = q<HTMLElement>(sl, '.sb');
   const bx = eo(seg(t, 420, 640));
   const up = eo(seg(t, 1820, 2100));
-  css(sb, 'transform', `translateX(${((bx - 1) * 390).toFixed(1)}px)`);
-  css(sb, 'top', `${lerp(232, E.modal.offsetTop, up).toFixed(1)}px`);
-  css(sb, 'left', `${lerp(0, 16, up).toFixed(1)}px`);
-  css(sb, 'width', `${lerp(390, 358, up).toFixed(1)}px`);
-  css(sb, 'height', `${lerp(72, 52, up).toFixed(1)}px`);
+  css(sb, 'transform', `translateX(${((bx - 1) * E.layer.clientWidth).toFixed(1)}px)`);
+  css(sb, 'top', `calc(var(--broadcast-top) * ${1 - up} + ${E.modal.offsetTop * up}px)`);
+  css(sb, 'left', `${lerp(0, E.modal.offsetLeft, up).toFixed(1)}px`);
+  css(sb, 'width', `${lerp(E.layer.clientWidth, E.modal.offsetWidth, up).toFixed(1)}px`);
+  css(sb, 'height', `${lerp(72, E.band.offsetHeight, up).toFixed(1)}px`);
   css(sb, 'opacity', (1 - seg(t, 2060, 2160)).toFixed(3));
   const lim = sb.querySelector<HTMLElement>('.lim');
   if (lim) css(lim, 'opacity', (1 - seg(t, 1820, 1900)).toFixed(3));
@@ -322,6 +325,7 @@ export function EventModal({
       scrim: q(r, '.scrim'),
       flash: q(r, '.flash'),
       modal: q(r, '.modal'),
+      band: q(r, '.modal .band'),
       rib: q(r, '.rib'),
       ribText: q(r, '.rib .rr'),
       slate: q(r, '.slate'),
@@ -349,14 +353,14 @@ export function EventModal({
       className={`event-layer brk${level ? '' : ' quiet'}${fx ? ` fx fx${level}` : ''}${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
     >
       <div className="scrim" onClick={() => !fx && close()} />
-      <div className={`modal nw px10 ${verdict}`} role="dialog" aria-label={label}>
+      <div className={`modal nw px10 ${verdict}`} role="dialog" aria-label={label} tabIndex={0} inert={fx || leaving}>
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
           {vText && <span className="t11b vd">{vText}</span>}
           {own && <span className="t9 own px6">{own}</span>}
         </div>
         <div className="who">
-          <SubjectLogo s={s} size={60} />
+          <SubjectLogo s={s} size={44} />
           <span className="nm">
             <span className="t14 snm">{s.name}</span>
             <span className="mv">
@@ -365,30 +369,28 @@ export function EventModal({
             </span>
           </span>
         </div>
+        <div className="why">
+          <h2 className="t11b hd">{head}</h2>
+          <p className="t9 txt">{item.body}</p>
+        </div>
         {art && (
-          <div className="crop" style={{ ['--crop' as string]: `${cropOf(art.scene)}px` }}>
+          <div className="crop" style={{ ['--art-shift' as string]: `${cropOf(art.scene) + 40}px` }}>
             <WcCut scene={art.scene} alt={art.alt} cropped />
           </div>
         )}
-        <div className="why">
-          <p className="t11b hd">{head}</p>
-          <p className="t9 txt">{item.body}</p>
-        </div>
-        <div className="btns calls">
+        <div className={`btns calls${item.stock && open ? ` trade${held ? ' held' : ''}` : ''}`}>
           {item.stock &&
             (open ? (
               <>
                 {lock && <span className="t9 why-no">{lock === 'upper' ? '상한가라 지금은 매수할 수 없어요.' : '하한가라 지금은 매도할 수 없어요.'}</span>}
-                <div className="pair">
-                  {held && (
-                    <button type="button" className="cb sell px6 t11b" disabled={lock === 'lower'} onClick={() => onCall('sell')}>
-                      팔래요
-                    </button>
-                  )}
-                  <button type="button" className="cb buy px6 t11b" disabled={lock === 'upper'} onClick={() => onCall('buy')}>
-                    살래요
+                {held && (
+                  <button type="button" className="cb sell px6 t11b" disabled={lock === 'lower'} onClick={() => onCall('sell')}>
+                    팔래요
                   </button>
-                </div>
+                )}
+                <button type="button" className="cb buy px6 t11b" disabled={lock === 'upper'} onClick={() => onCall('buy')}>
+                  살래요
+                </button>
               </>
             ) : (
               <button type="button" className="cb px6 t9" disabled>
@@ -448,7 +450,7 @@ export function EventModal({
       )}
       <div className="flash" />
       {/* 연출 중 화면 어디든 누르면 바로 창이 다 뜬 모습 */}
-      {lv > 0 && <div className="fx-skip" onPointerDown={skip} />}
+      {lv > 0 && <button type="button" className="fx-skip" aria-label="속보 연출 건너뛰기" onPointerDown={skip} onClick={skip} />}
     </div>
   );
 }

@@ -1,5 +1,13 @@
 # 오늘도 물렸다 인수인계
 
+## 2026-11-19 모바일 정보 배치와 테스트 도구
+
+- 기존 공개판과 테스트판에 배포했다. 공개판은 `c07186b3-3478-47ca-b2f5-1b2b41e8913d` / `index-DFEiKBAF.js`, 테스트판은 `7da03f7a-0359-4954-84b7-f657987b640d` / `index-C3mY58vi.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-mobile-ui) · [테스트 도구](https://stuck-again-today-test.dhplay.workers.dev/?tools=1) · [속보 예시](https://stuck-again-today.dhplay.workers.dev/?v=20261119-mobile-ui#1410-official-own-still)
+- 배속은 `1배 → 2배 → 4배 → 1배`로 순환한다. 수첩·친구·설정을 열고 닫을 때 같은 자리에 남고, 창이 열려 있는 동안 가려진 조작은 받지 않는다. 빠른 배속과 다음 소식까지 감기는 별도 테스트판으로 옮겼다. 두 판의 계정과 저장을 분리하며, 테스트판에서 여러 보도 단계와 생활 이벤트를 체험할 수 있다. 정식 출시 전 제거 지시가 올 때까지 설정의 테스트 입구를 유지한다.
+- 가계부는 현재 현금과 월간 수입·지출 요약을 먼저 보여 준다. 일기는 날짜·손익·공유와 그날의 한 줄을 묶었다. 개미증권은 총 자산·오늘 손익·주문 가능 금액을 먼저 배치했다. 종목 상세에서 차트와 정보를 읽을 때 매수·매도는 아래에 남는다. 속보·생활·갈림길은 제목·본문과 선택을 우선 배치해 일반 모바일 세로 화면 한 장에 맞추고, 큰 글 설정에서는 창 안을 스크롤해 읽을 수 있다.
+- 타입 검사와 자동 테스트 314개를 통과했다. 두 배포 주소의 HTML·JS·CSS가 빌드와 일치한다. 공개판에서 배속 위치·순환과 별도 테스트판 링크를, 테스트판에서 강제 감기·속보·생활 카드와 첫날 매수·결산을 확인했다. 모바일 크기 Chrome에서 가계부 펼치기·일기 공유·1주 매수와 매도를 확인했고, 일반 글자에서 사건 팝업은 320×480부터 한 화면에 들어왔다. iPhone 실기기 검수는 남아 있다.
+- 프로젝트 지침에 사용자 피드백의 목표와 실제 원인을 확인하고, 더 나은 대안이나 부작용이 있으면 플레이어 영향과 함께 설명하도록 기록했다. [협업 지침](AGENTS.md)
+
 ## 2026-11-19 장면 속 휴대폰 C안
 
 - 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `453df754-5b7a-4bfa-a30f-baae15bcddfa`, 브라우저 번들은 `index-TfKLVyb_.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-scene-props) · [월급날 오프닝](https://stuck-again-today.dhplay.workers.dev/?v=20261119-scene-props#start-cut2-still) · [크게 물린 날](https://stuck-again-today.dhplay.workers.dev/?v=20261119-scene-props#start-cut4)

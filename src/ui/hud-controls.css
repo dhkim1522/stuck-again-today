@@ -1,0 +1,14 @@
+/* 수첩·친구·설정은 펼친 뒤에도 배속과 겹치지 않는다. */
+#stage {
+  --panel-top: calc(108px + var(--speed-touch));
+}
+#stage :is(.nb, .fw, .set-win) {
+  top: var(--panel-top);
+  max-height: calc(100% - var(--panel-top) - 12px);
+}
+.hud .speed-toggle:disabled {
+  cursor: default;
+}
+.hud .speed-toggle:disabled:active {
+  background: var(--hud);
+}

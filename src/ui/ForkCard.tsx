@@ -10,6 +10,7 @@ import { won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
+import './event-layout.css';
 
 /** 작은 그림: 창이 두 개인 집 (집이 바뀌는 갈림길) */
 function House() {
@@ -67,7 +68,7 @@ export function ForkCard({ game, t, fork, onClose, onYes }: { game: Game; t: Gam
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal fork-modal px10" role="dialog" aria-label={`갈림길: ${m.title}`}>
+      <div className="modal card-modal scene-event-card fork-modal px10" role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0} inert={leaving}>
         <div className="top">
           {y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null}
           <div className="meta col">

@@ -17,9 +17,8 @@
 .wclose { position: absolute; right: 22px; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
 .wclose:active { background: var(--line); }
 
-/* 탭 넷 (테스트가 없으면 셋) */
-.stabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(4, 78px); gap: 6px; }
-.stabs.three { grid-template-columns: repeat(3, 106px); }
+/* 설정 탭 넷 */
+.stabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 110px; gap: 6px; }
 .stab { height: 44px; background: var(--card); color: var(--sub); text-align: center; padding-bottom: 2px; }
 .stab[aria-selected="true"] { background: var(--rim); color: #191f31; }
 .stab.test:not([aria-selected="true"]) { color: var(--sun); }
@@ -48,8 +47,7 @@
 .tnow .tag { padding: 3px 10px 5px; }
 .tlab { display: block; margin: 14px 0 8px; color: var(--sub); }
 .tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.tgrid.four { grid-template-columns: repeat(4, 1fr); }
-.tb { height: 40px; background: var(--card); color: var(--ink); text-align: center; padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); }
+.tb { height: max(44px, var(--touch-size)); background: var(--card); color: var(--ink); text-align: center; padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); }
 .tb:active { box-shadow: none; padding-bottom: 0; }
 .tb[aria-pressed="true"] { background: var(--ink); color: var(--sheet); box-shadow: none; padding-bottom: 0; }
 .tb.wide { grid-column: 1 / -1; }
@@ -69,3 +67,21 @@
 @keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes rollup { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
 .reduce-motion .set-shade, .reduce-motion .set-win, .reduce-motion .set-win * { animation: none !important; }
+
+/* 테스트 도구의 이름, 입력과 터치 영역은 짧은 화면에서도 읽을 수 있게 한다. */
+.tb:disabled { color: var(--dim); box-shadow: none; cursor: default; }
+.test-event-options { display: grid; gap: 8px; }
+.test-event-options label { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 16px; color: var(--sub); }
+.test-event-options select {
+  width: 100%;
+  min-height: max(44px, var(--touch-size));
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  padding-inline: 8px;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.test-entry p { margin: 8px 0 16px; color: var(--sub); font-size: 16px; line-height: 1.5; word-break: keep-all; }
+.test-entry a { display: grid; place-items: center; box-sizing: border-box; text-decoration: none; }
+.test-entry a:focus-visible, .test-event-options select:focus-visible { outline: 3px solid var(--sun); outline-offset: -3px; }

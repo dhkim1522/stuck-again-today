@@ -252,6 +252,7 @@ function PageHead({ title, hl, side }: { title: string; hl?: string; side?: stri
 // 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 그달 합이 +면 수입, −면 지출.
 
 function HomePage({ game, t }: { game: Game; t: GameTime }) {
+  const [expanded, setExpanded] = useState<'income' | 'expense' | null>(null);
   const a = game.account;
   const b = monthBudget(a, world.calendar, t);
   const date = world.calendar.dateOf(t.day);
@@ -270,37 +271,46 @@ function HomePage({ game, t }: { game: Game; t: GameTime }) {
   return (
     <>
       <PageHead title={`${Number(b.month.slice(5))}월 가계부`} side={dateLabel(date)} />
-      <div className="nb-led tight">
-        <div className="kv">
-          <span className="t9 ps">현금</span>
-          <span className={`t14 big${a.cash < 0 ? ' pu' : ''}`}>
-            {won(a.cash)}
-            <small>원</small>
-          </span>
-        </div>
+      <div className="nb-balance px6">
+        <span className="t9 ps">현재 현금</span>
+        <strong className={a.cash < 0 ? 'pu' : undefined}>{won(a.cash)}<small>원</small></strong>
       </div>
-      <div className="nb-sum">
-        <span className="t9 ps">수입</span>
-        <span className={`t9 ${Math.round(inSum) > 0 ? 'pi' : 'ps'}`}>{signedWon(inSum)}</span>
+      <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role="group">
+        {([
+          ['income', '수입', inSum],
+          ['expense', '지출', outSum],
+        ] as const).map(([key, label, amount]) => (
+          <button
+            key={key}
+            type="button"
+            className="nb-budget-total px6"
+            aria-expanded={expanded === key}
+            aria-controls={`nb-${key}`}
+            onClick={() => setExpanded(expanded === key ? null : key)}
+          >
+            <span className="nb-budget-label t9">{label} 내역 <i aria-hidden="true" /></span>
+            <strong className={flowTone(amount)}>{signedWon(amount)}</strong>
+          </button>
+        ))}
       </div>
-      <Ledger
-        name="월급"
-        amount={signedWon(got ? b.salary.amount : MONEY.salary)}
-        tone={got ? flowTone(b.salary.amount) : ''}
-        soon={!got}
-        left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
-        right={got ? undefined : '예정'}
-      />
-      {cardIn && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="pi" left={`${b.card.count}번`} />}
-      {lottery && <Ledger name="복권" amount={signedWon(b.lottery.amount)} tone="pi" left={`${b.lottery.count}번 당첨`} />}
-      <div className="nb-sum">
-        <span className="t9 ps">지출</span>
-        <span className={`t9${Math.round(outSum) < 0 ? '' : ' ps'}`}>{signedWon(outSum)}</span>
+      <div id="nb-income" className="nb-budget-details" hidden={expanded !== 'income'}>
+        <Ledger
+          name="월급"
+          amount={signedWon(got ? b.salary.amount : MONEY.salary)}
+          tone={got ? flowTone(b.salary.amount) : ''}
+          soon={!got}
+          left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
+          right={got ? undefined : '예정'}
+        />
+        {cardIn && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="pi" left={`${b.card.count}번`} />}
+        {lottery && <Ledger name="복권" amount={signedWon(b.lottery.amount)} tone="pi" left={`${b.lottery.count}번 당첨`} />}
       </div>
-      <Ledger name="월세" amount={signedWon(paid ? b.rent.amount : -costs.rent)} tone="" soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />
-      <Ledger name="생활비" amount={signedWon(b.living.amount)} tone="" left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />
-      {cardOut && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="" left={`${b.card.count}번`} />}
-      {interest && <Ledger name="신용 이자" amount={signedWon(b.interest.amount)} tone="" left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
+      <div id="nb-expense" className="nb-budget-details" hidden={expanded !== 'expense'}>
+        <Ledger name="월세" amount={signedWon(paid ? b.rent.amount : -costs.rent)} tone="" soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />
+        <Ledger name="생활비" amount={signedWon(b.living.amount)} tone="" left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />
+        {cardOut && <Ledger name="생활 카드" amount={signedWon(b.card.amount)} tone="" left={`${b.card.count}번`} />}
+        {interest && <Ledger name="신용 이자" amount={signedWon(b.interest.amount)} tone="" left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
+      </div>
     </>
   );
 }
@@ -436,17 +446,17 @@ function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec:
       {past.map((d, i) => {
         const isToday = i === 0 && d.date === today;
         return (
-          <div key={d.day} className="nb-entry">
+          <article key={d.day} className="nb-entry">
             <div className="dh">
               <Face pnl={d.pnl} />
               <span className="d">{isToday ? <span className="t9 today px6">오늘</span> : <span className="t9 ps">{dateLabel(d.date)}</span>}</span>
-              <span className={`t11 ${penTone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</span>
+              <strong className={`nb-day-pnl ${penTone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</strong>
               <button type="button" className={`nb-share px6${isToday ? ' now' : ''}`} aria-label={`${isToday ? '오늘' : dateLabel(d.date)} 카드 ${verb}`} onClick={() => onCard(d)}>
                 <Icon name="share" />
               </button>
             </div>
-            <div className="t11 dline">{d.line}</div>
-          </div>
+            <p className="dline">{d.line}</p>
+          </article>
         );
       })}
     </>

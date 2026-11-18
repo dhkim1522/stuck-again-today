@@ -166,10 +166,10 @@
    - ~~남은 서버 일(V3-5): 닫아 둔 동안의 알림(푸시)~~ (2026-11-16 끝, 아래 V3 기록 "닫아 둔 동안의 알림"). "알림 받을까요?" 카드 본문(`notices.ts` `ask.body`)이 아직 "켜 둔 채 다른 창을 보고 있을 때"라 로그인한 사람에게는 맞지 않는다: 메인이 글을 고치면 코드는 그대로.
    - ~~제안: 하던 사람이 초대 링크를 열면 친구, 로그아웃 단추~~ (2026-11-15 메인 결정으로 붙임, 아래 V3 기록 "배포·초대 링크·로그아웃").
 3. **배포 (2026-11-15 올림, 두 판 모두 실제 주소에서 흐름 통과)**: Cloudflare Workers + D1(사용자 결정은 Pages였으나, Cloudflare가 Pages를 Workers에 합쳐 `pages project create`가 정적 파일 Worker를 만든다. 그래서 게임 화면도 코드 없는 Worker의 정적 파일로 올린다). 계정 하위 주소 `dhplay.workers.dev`. **판이 둘**이고 서버도 둘이다(테스트 판은 시간을 감아 빠르기 검사를 끈 서버·자료를 따로).
-   | 판 | 게임 주소 | 설정의 테스트 탭 | 게임 설정 | 서버 주소 | D1 | 빠르기 검사 |
+   | 판 | 게임 주소 | 설정의 테스트 도구 | 게임 설정 | 서버 주소 | D1 | 빠르기 검사 |
    |---|---|---|---|---|---|---|
-   | 공개 판 | https://stuck-again-today.dhplay.workers.dev | 없음(`vite --mode public`) | `wrangler.public.jsonc` → `dist/public` | https://stuck-again-today-api.dhplay.workers.dev | `stuck-again-today` | 6.5시간/거래일 |
-   | 사용자 테스트 판 | https://stuck-again-today-test.dhplay.workers.dev | 있음 | `wrangler.test.jsonc` → `dist/test` | https://stuck-again-today-api-test.dhplay.workers.dev (`server/wrangler.toml` `[env.test]`) | `stuck-again-today-test` | 끔(`PACE_HOURS=0`) |
+   | 공개 판 | https://stuck-again-today.dhplay.workers.dev | 테스트판 링크 | `wrangler.public.jsonc` → `dist/public` | https://stuck-again-today-api.dhplay.workers.dev | `stuck-again-today` | 6.5시간/거래일 |
+   | 사용자 테스트 판 | https://stuck-again-today-test.dhplay.workers.dev/?tools=1 | 시간 이동·감기·속보와 생활 카드 재현 | `wrangler.test.jsonc` → `dist/test` | https://stuck-again-today-api-test.dhplay.workers.dev (`server/wrangler.toml` `[env.test]`) | `stuck-again-today-test` | 끔(`PACE_HOURS=0`) |
    - **다시 올리기**(셸에서 `export PATH="/c/Program Files/nodejs:$PATH"`, `CI=1`을 붙이면 묻지 않음): 게임 `npm run deploy:public` / `npm run deploy:test`(빌드 → `wrangler deploy --config wrangler.<판>.jsonc`), 서버 `npm run server:deploy` / `npm run server:deploy:test`(원격 D1 표 맞추기 + Worker). 게임만 바뀌면 게임만, 서버만 바뀌면 서버만. 표가 바뀌면(새 `server/migrations/*.sql`) 서버 명령이 원격 D1에 먼저 적용한다. 서버는 처음이면 `npm --prefix server install`.
    - 게임 빌드에 필요한 서버 주소는 맨 위 폴더의 `.env.public.local`(`VITE_SERVER_URL=https://stuck-again-today-api.dhplay.workers.dev`)과 `.env.testing.local`(`…-api-test…`). 저장소에 올라가지 않으니(`.gitignore`의 `.env.*`) 새 임시 폴더에서는 이 두 줄로 다시 만든다. 없으면 빌드가 멈춘다(`src/tools/check-env.ts`). 지표를 켜려면 같은 파일에 `VITE_POSTHOG_KEY`. 비밀 값은 없다(D1 id는 `server/wrangler.toml`에 커밋, 공개해도 됨).
    - **주의**: 루트에 wrangler 설정 없이 `wrangler deploy`·`pages project create`를 부르면 wrangler가 저장소를 멋대로 고친다(`vite.config.ts`에 cloudflare 플러그인, `package.json`·`.gitignore`, `wrangler.jsonc`, 공유 `node_modules`에 `@cloudflare/vite-plugin`·`wrangler` 설치). 꼭 `--config wrangler.<판>.jsonc`로. 2026-11-15에 한 번 그렇게 되어 파일은 되돌렸고, 공유 `node_modules`에 남은 두 꾸러미는 쓰이지 않는다.

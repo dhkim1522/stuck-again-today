@@ -1,0 +1,77 @@
+/* 개미증권에서 비교할 숫자는 같은 자리에, 선택 버튼은 목록과 주문 아래에 둔다. */
+.sheet .mine-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding-block: 8px 12px;
+}
+
+.investment-metric { display: grid; align-content: start; gap: 2px; }
+.investment-metric > .total { overflow-wrap: anywhere; padding-bottom: 2px; }
+.today-metric { padding-left: 12px; border-left: 2px solid var(--line); text-align: right; }
+.today-metric strong { line-height: 24px; }
+.today-metric > :last-child { font-size: 16px; line-height: 20px; overflow-wrap: anywhere; }
+
+.sheet .investment-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 0;
+  padding: 9px 12px 10px;
+}
+
+.investment-breakdown .kv { display: grid; gap: 3px; }
+.investment-breakdown .kv + .kv { text-align: right; }
+.investment-breakdown .kv > :first-child { font-size: 16px; line-height: 20px; }
+.investment-breakdown .kv > :last-child { font-size: 20px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
+.mine-list .credit-box { margin-top: 8px; padding: 8px 12px; gap: 0; }
+.mine-list .credit-box .repay-btn { height: max(44px, var(--touch-size, 44px)); }
+.mine-list .stick { padding-top: 10px; }
+.mine-list .stick::after { height: 4px; }
+.sheet .mine-list .chips { height: auto; }
+.sheet .mine-list .chips :is(.chip, .sort) { height: max(44px, var(--touch-size, 44px)); }
+.mine-list .numhead { margin-top: 0; }
+.mine-list .numhead, .mine-list .numhead button { height: max(44px, var(--touch-size, 44px)); }
+.mine-list .numhead button { font-size: 16px; }
+
+.sheet :is(.mine-list, .discover-list) .row { min-height: max(60px, var(--touch-size, 44px)); height: auto; box-shadow: inset 0 -1px var(--line); }
+.sheet :is(.mine-list, .discover-list) .row .nm > :first-child { font-size: 19px; font-weight: 700; line-height: 24px; }
+.sheet :is(.mine-list, .discover-list) .row .pr > :first-child { font-size: 19px; line-height: 24px; }
+.sheet :is(.mine-list, .discover-list) .row :is(.pr, .nm) > :last-child { font-size: 16px; line-height: 20px; }
+.sheet .mine-list .hold-row :is(.main, .pr) { min-height: max(60px, var(--touch-size, 44px)); height: auto; }
+.sheet .discover-list :is(.findbar, .findbox, .findbox input, .sort) { height: max(44px, var(--touch-size, 44px)); }
+.sheet .discover-list .sectors button { height: max(44px, var(--touch-size, 44px)); }
+.sheet .discover-list .count { margin-top: 4px; }
+
+.sheet .stock-detail { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sheet .stock-detail-scroll { padding-bottom: 10px; }
+.stock-detail .bar { height: max(44px, var(--touch-size, 44px)); }
+.stock-detail .bar .ic { width: max(44px, var(--touch-size, 44px)); height: 100%; }
+.stock-detail .bar .nm { gap: 8px; }
+.stock-detail .bar .nm > .t9 { font-size: 16px; }
+.stock-detail .price { padding-top: 4px; }
+.stock-detail .chartbox { height: clamp(104px, calc(var(--stage-height) * 0.23 - 31px), 192px); }
+.stock-detail .chart { width: 100%; height: 100%; }
+.stock-detail .range button { height: max(44px, var(--touch-size, 44px)); }
+.stock-detail .stock-hold { padding: 9px 12px; gap: 4px; }
+.stock-detail .stock-hold .kv { gap: 8px; }
+.stock-detail .stock-hold .kv > :last-child { font-size: 18px; line-height: 22px; text-align: right; }
+.stock-detail button.newsrow { height: auto; min-height: 50px; padding: 6px 10px; }
+.stock-detail .note { flex: none; margin-top: 0; padding-top: 0; font-size: 16px; line-height: 20px; }
+.stock-detail > .acts { flex: none; margin-top: 0; padding-block: 8px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
+.stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
+
+.news-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--sheet); }
+.news-feed-head h2 { margin: 0; font-size: 23px; }
+.news-feed-head .pane-chips { margin: 0; height: auto; }
+.news-feed-head .chip { min-height: max(44px, var(--touch-size, 44px)); }
+.news-feed .day { height: auto; padding: 8px 0 6px; }
+.news-feed .news { padding: 8px 12px 9px; gap: 5px; }
+.news-feed .news-feed-title { font-size: 19px; line-height: 1.24; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.news-feed-move { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; font-size: 16px; line-height: 20px; }
+.news-feed-move strong { white-space: nowrap; }
+
+[data-compact] .sheet > .tabs { height: max(58px, var(--touch-size, 44px)); }
+[data-compact] .stock-detail > .acts .act { height: 48px; }

@@ -209,20 +209,20 @@ export function MineList({
   }
 
   return (
-    <div className="scroll" ref={scroll}>
-      <div className="head">
-        <span className="t9 sub">총 자산</span>
-        <span className="t14 total">
-          {won(p.total)}
-          <small>원</small>
-        </span>
-        <span className={`t11 ${tone(pnl) || 'sub'}`}>
-          {pnl > 0 ? '+' : pnl < 0 ? '-' : ''}
-          {won(Math.abs(pnl))}원 ({Math.abs(Math.round(rate * 1000) / 10).toFixed(1)}%) <span className="t9 sub">오늘</span>
-        </span>
+    <div className="scroll mine-list" ref={scroll}>
+      <div className="head mine-overview">
+        <div className="investment-metric">
+          <span className="t9 sub">총 자산</span>
+          <strong className="t14 total">{won(p.total)}<small>원</small></strong>
+        </div>
+        <div className="investment-metric today-metric">
+          <span className="t9 sub">오늘 손익</span>
+          <strong className={`t11 ${tone(pnl)}`}>{pct(rate)}</strong>
+          <span className={`t9 ${tone(pnl) || 'sub'}`}>{signedWon(pnl)}</span>
+        </div>
       </div>
       {/* 총 자산 = 주식 평가 금액 + 주문 가능 현금 (증권 계좌에 든 돈, 사용자 결정 2026-11-16) */}
-      <div className="cash two px6">
+      <div className="cash investment-breakdown px6">
         <span className="kv">
           <span className="t9 sub">주식 평가 금액</span>
           <span className="t11">{won(p.stocks)}원</span>
@@ -274,7 +274,7 @@ export function DiscoverList({ game, t, onOpen }: { game: Game; t: GameTime; onO
     .sort((x, y) => (up ? y.change - x.change : x.change - y.change));
 
   return (
-    <div className="scroll" ref={scroll}>
+    <div className="scroll discover-list" ref={scroll}>
       <div className="stick flat">
         <div className="findbar">
           <label className="findbox px6">

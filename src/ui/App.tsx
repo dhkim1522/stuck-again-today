@@ -22,6 +22,7 @@ import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
+import './hud-controls.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
 import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
@@ -39,14 +40,14 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startFastForward, startScene, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startFastForward, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
-import { SET_TABS, lastSetTab, type SetTab } from './settings.ts';
+import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
 import { setMusic } from './music.ts';
 import { FriendButton, FriendWindow, useSocial, type FriendStart } from './Friends.tsx';
 import { devIncoming } from './socialLocal.ts';
@@ -66,7 +67,7 @@ const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
   const [game, setGame] = useState<Game | null>(() => {
-    const g = load();
+    const g = load() ?? (toolsRequested ? start('테스트', false) : null);
     // 이미 하던 사람이 초대 링크를 열었다: 선물 없이 서로 친구만 (가입 전이면 가입한 뒤에, invite.ts)
     const code = g ? inviteCodeFrom() : null;
     if (code) {
@@ -334,7 +335,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나: 소식과 속보 연출의 세기(0이면 연출 없이 조용히) */
-type Shown = { entry: NewsEntry; level: Level | 0 };
+type Shown = { entry: NewsEntry; level: Level | 0; preview?: boolean };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -538,7 +539,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [settings, setSettings] = useState<SetTab | null>(() =>
     devFlags.includes('dream') || devFlags.includes('logout')
       ? 'record'
-      : devFlags.includes('tools') && SET_TABS.includes('test')
+      : (toolsRequested || devFlags.includes('tools'))
         ? 'test'
         : devFlags.includes('set')
           ? (SET_TABS.find((k) => devFlags.includes(k)) ?? lastSetTab())
@@ -618,7 +619,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 같은 때 여럿이 뜨면 가장 센 것 하나만 연출하고, 나머지는 연출 없이 차례로 (그 소식들)
   const quietNews = useRef(new Set<string>());
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
-  const [card, setCard] = useState<CardShown | null>(null);
+  const [card, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
   const [join, setJoin] = useState<JoinShown | null>(null);
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
@@ -645,20 +646,19 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   const [guideLine, setGuideLine] = useState<GuideLine | null>(null);
   // 첫날 따라 하기가 말풍선을 띄우고 있다 (그동안 처음 안내 한 줄은 기다린다)
   const [coaching, setCoaching] = useState(false);
-  // 배속 단추: 시계 아래. 폰·수첩·설정·친구 창이 열리거나 잠드는 연출 중에는 숨는다(그 자리를 덮는다)
-  const showSpeed = !anim && !open && !note && !settings && !fw;
+  // 수첩·설정·친구가 열려도 배속 버튼의 자리를 유지한다.
+  const showSpeed = !anim && !open;
   // 다음 소식까지 감기 (fastForward.ts): 감는 동안 장면은 누른 때 그대로 두고 옅게 덮고, 위쪽 시계만 빨리 돈다(장소 자리에 ▶▶)
   const [ffShow, setFfShow] = useState<FfShow | null>(null);
   /** 감기가 끝난 때 (옅은 덮개가 걷힌다) */
   const ffOut = useRef(-1e9);
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
-  const canSkip = showSpeed && (!!ffShow || canFastForward(t));
-  const activeGuide = guideLine?.id === 'first-ff' && !canSkip ? null : guideLine;
+  const activeGuide = guideLine;
   const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || note || settings || fw || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   useEffect(() => {
-    checkGuides(game, t, { open, anim: !!anim, speed: showSpeed, ff: canSkip });
+    checkGuides(game, t, { open, anim: !!anim, speed: showSpeed && !note && !settings && !fw });
   });
   // 폰을 연 횟수
   useEffect(() => {
@@ -731,7 +731,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     }
     // 처음 안내는 한 줄씩 표시한다. 종목 화면에서는 신용 안내만 바로 띄운다.
     if (!activeGuide && !guideCovered && !viewingStock) {
-      const gl = nextGuide(game, canSkip);
+      const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
         setGuideLine(gl);
@@ -1186,7 +1186,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 화면 확인용 -ff: 열자마자 ▶▶|를 누른다. -ff50이면 그 감기의 50% 자리에서 멈춘 채 (예: #1010-ff50-still)
   useEffect(() => {
     const f = devFlags.find((x) => /^ff\d*$/.test(x));
-    if (f) ffGo(f.length > 2 ? Number(f.slice(2)) / 100 : undefined);
+    if ((TEST_TOOLS || devMode) && f) ffGo(f.length > 2 ? Number(f.slice(2)) / 100 : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // 화면 확인용 -work15: 출근하기를 누르고 1.5초 지점에서 멈춘 연출 (예: #0710-work15-still)
@@ -1228,7 +1228,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           {showSpeed && (
             <SpeedSeg
               game={game}
-              skip={canSkip ? { on: !!ffShow, onPress: () => ffGo() } : null}
+              disabled={!!(note || settings || fw || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || ffShow)}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1239,7 +1239,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
         </div>
-        {/* 오른쪽 위에는 아이콘 둘만 (배속·소리·테스트는 설정 안). 늘 보이고 열린 쪽은 눌린 모양. 잠드는 연출 중에만 숨는다.
+        {/* 오른쪽 위의 수첩·친구·설정은 열린 쪽을 눌린 모양으로 표시하고 잠드는 연출 중에만 숨긴다.
             테스트 딱지는 폰·수첩·설정이 열리면 숨는다(창과 시트 머리에 겹친다) */}
         {!anim && (
           <div className="hud-right">
@@ -1304,6 +1304,24 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           closer={setCloser}
           onTab={setSettings}
           onClose={() => setSettings(null)}
+          canFastForward={canFastForward(t)}
+          onFastForward={() => {
+            if (!TEST_TOOLS) return;
+            setSettings(null);
+            ffGo();
+          }}
+          onTestEvent={(entry, level) => {
+            if (!TEST_TOOLS) return;
+            setSettings(null);
+            play(entranceOf(entry) === 'official' ? 'official' : 'rumor');
+            setShown({ entry, level: level || levelOf(entry, game.account, t), preview: true });
+          }}
+          onTestLifeCard={(sample) => {
+            if (!TEST_TOOLS) return;
+            setSettings(null);
+            play('life');
+            setCard({ ...sample, preview: true });
+          }}
           onChange={() => {
             watched.current = now(game); // 테스트로 넘긴 사이의 소식은 창으로 쏟아지지 않게(뉴스 탭에는 쌓인다)
             prev.current = now(game);
@@ -1328,7 +1346,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
         />
       )}
       {blink > 0 && <div key={blink} className="blink-dark" />}
-      {card && <LifeCardModal game={game} t={t} shown={card} onClose={() => setCard(null)} />}
+      {card && <LifeCardModal game={game} t={t} shown={card} preview={card.preview} onClose={() => setCard(null)} />}
       {join && (
         <JoinCard
           shown={join}
@@ -1388,7 +1406,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           onClose={() => setShown(null)}
           onCall={(kind) => {
             // 판단 카드: 고른 것을 남기고, 살래요·팔래요는 그 종목 주문 화면(수량 고르기)으로 바로
-            choose(game, shown.entry, kind, t);
+            if (!shown.preview) choose(game, shown.entry, kind, t);
             const id = shown.entry.item.stock;
             if (kind === 'watch' || !id) return;
             setShown(null);

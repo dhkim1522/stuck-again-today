@@ -142,105 +142,109 @@ export function StockDetail({
 
   return (
     <>
-      <div className="bar">
-        <button type="button" className="ic" aria-label="종목 목록으로" onClick={onBack}>
-          <Icon name="back" />
-        </button>
-        <span className="nm">
-          <Logo stock={q.stock} size={32} />
-          <span className="t11b">{q.stock.name}</span>
-          <span className="t9 sub">{sectorName(q.stock)}</span>
-        </span>
-        <button
-          type="button"
-          className="ic star"
-          aria-pressed={watched}
-          aria-label="관심 종목"
-          onClick={() => {
-            toggleWatch(a, id);
-            save(game);
-            onChange();
-          }}
-        >
-          <Icon name="star" on={watched} />
-        </button>
-      </div>
-      <div className="price">
-        <span className="t14 total">
-          {won(q.shown)}
-          <small>원</small>
-          {closeLabel && <small className="sub"> · {closeLabel}</small>}
-        </span>
-        <span className={`t11 ${tone(d / data.base)}`}>
-          {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label}</span>
-          {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
-        </span>
-        {q.after && (
-          <span className="t9 after">
-            <span className="sub">애프터</span> {won(q.after.price)}원 <span className={tone(q.after.change)}>{pct(q.after.change)}</span>
+      <div className="stock-detail" inert={!!order}>
+        <div className="bar">
+          <button type="button" className="ic" aria-label="종목 목록으로" onClick={onBack}>
+            <Icon name="back" />
+          </button>
+          <span className="nm">
+            <Logo stock={q.stock} size={32} />
+            <span className="t11b">{q.stock.name}</span>
+            <span className="t9 sub">{sectorName(q.stock)}</span>
           </span>
-        )}
-      </div>
-      <Chart data={data} name={q.stock.name} />
-      <div className="range" role="group" aria-label="기간">
-        {RANGES.map((r) => (
-          <button key={r.id} type="button" className="t9 px6" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
-            {r.name}
+          <button
+            type="button"
+            className="ic star"
+            aria-pressed={watched}
+            aria-label="관심 종목"
+            onClick={() => {
+              toggleWatch(a, id);
+              save(game);
+              onChange();
+            }}
+          >
+            <Icon name="star" on={watched} />
           </button>
-        ))}
-      </div>
-      <div className="hold px6">
-        <div className="kv">
-          <span className="t9 sub">내 보유</span>
-          <span className={h ? 't11' : 't11 sub'}>{h ? `${h.qty}주 · 평균 ${won(h.avg)}원` : '아직 없어요'}</span>
         </div>
-        {h && (
-          <>
+        <div className="scroll stock-detail-scroll">
+          <div className="price">
+            <span className="t14 total">
+              {won(q.shown)}
+              <small>원</small>
+              {closeLabel && <small className="sub"> · {closeLabel}</small>}
+            </span>
+            <span className={`t11 ${tone(d / data.base)}`}>
+              {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label}</span>
+              {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
+            </span>
+            {q.after && (
+              <span className="t9 after">
+                <span className="sub">애프터</span> {won(q.after.price)}원 <span className={tone(q.after.change)}>{pct(q.after.change)}</span>
+              </span>
+            )}
+          </div>
+          <Chart data={data} name={q.stock.name} />
+          <div className="range" role="group" aria-label="기간">
+            {RANGES.map((r) => (
+              <button key={r.id} type="button" className="t9 px6" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
+                {r.name}
+              </button>
+            ))}
+          </div>
+          <div className="hold px6 stock-hold">
             <div className="kv">
-              <span className="t9 sub">평가 금액</span>
-              <span className="t11">{won(h.qty * q.price)}원</span>
+              <span className="t9 sub">내 보유</span>
+              <span className={h ? 't11' : 't11 sub'}>{h ? `${won(h.qty)}주 · 평균 ${won(h.avg)}원` : '0주'}</span>
             </div>
-            <div className="kv">
-              <span className="t9 sub">평가 손익</span>
-              {(() => {
-                const pnl = (q.price - h.avg) * h.qty;
-                return (
-                  <span className={`t11 ${tone(q.price / h.avg - 1)}`}>
-                    {signedWon(pnl)} ({plainPct(q.price / h.avg - 1)})
-                  </span>
-                );
-              })()}
-            </div>
-          </>
-        )}
-      </div>
-      {news && (
-        <button type="button" className="newsrow px6" onClick={() => onNews({ item: news.item, day: news.day })}>
-          <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>
-          <span className="t9 tt">{news.item.title}</span>
-          <span className="t9 sub">{news.when}</span>
-        </button>
-      )}
-      {open && (noBuy || noSell) && (
-        <div className="note t9" role="status">
-          {noBuy ? '상한가라 파는 사람이 없어요.\n풀릴 때까지 매수할 수 없어요.' : '하한가라 사는 사람이 없어요.\n풀릴 때까지 매도할 수 없어요.'}
+            {h && (
+              <>
+                <div className="kv">
+                  <span className="t9 sub">평가 금액</span>
+                  <span className="t11">{won(h.qty * q.price)}원</span>
+                </div>
+                <div className="kv">
+                  <span className="t9 sub">평가 손익</span>
+                  {(() => {
+                    const pnl = (q.price - h.avg) * h.qty;
+                    return (
+                      <span className={`t11 ${tone(q.price / h.avg - 1)}`}>
+                        {signedWon(pnl)} ({plainPct(q.price / h.avg - 1)})
+                      </span>
+                    );
+                  })()}
+                </div>
+              </>
+            )}
+          </div>
+          {news && (
+            <button type="button" className="newsrow px6" onClick={() => onNews({ item: news.item, day: news.day })}>
+              <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>
+              <span className="t9 tt">{news.item.title}</span>
+              <span className="t9 sub">{news.when}</span>
+            </button>
+          )}
         </div>
-      )}
-      <div className="acts">
-        {open ? (
-          <>
-            <button type="button" className="act sell px6 t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
-              매도
-            </button>
-            <button type="button" className="act buy px6 t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
-              매수
-            </button>
-          </>
-        ) : (
-          <button type="button" className="act px6 t9" disabled>
-            {closedText(t)}
-          </button>
+        {open && (noBuy || noSell) && (
+          <div className="note t9" role="status">
+            {noBuy ? '상한가라 파는 사람이 없어요.\n풀릴 때까지 매수할 수 없어요.' : '하한가라 사는 사람이 없어요.\n풀릴 때까지 매도할 수 없어요.'}
+          </div>
         )}
+        <div className="acts">
+          {open ? (
+            <>
+              <button type="button" className="act sell px6 t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
+                매도
+              </button>
+              <button type="button" className="act buy px6 t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
+                매수
+              </button>
+            </>
+          ) : (
+            <button type="button" className="act px6 t9" disabled>
+              {closedText(t)}
+            </button>
+          )}
+        </div>
       </div>
 
       {order && !done && (

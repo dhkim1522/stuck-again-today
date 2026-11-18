@@ -73,19 +73,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 /* 다음 소식까지 감는 중: 장소 자리에 노란 ▶▶ (fastForward.ts) */
 .clock .ffing { color: var(--sun); letter-spacing: 2px; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-/* 시계 아래에는 현재 배속과 감기만 나란히 표시한다. */
+/* 시계 아래에는 현재 배속 버튼을 표시한다. */
 .hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 0 1 auto; min-width: 0; }
-.speed { position: relative; display: flex; align-items: center; gap: 4px; flex: none; }
-.speed button { min-width: var(--speed-touch); height: var(--speed-touch); padding: 0 8px 2px; color: var(--sub); white-space: nowrap; }
-.speed > button { background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); }
-.speed-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 64px; }
-.speed-chevron { width: 6px; height: 6px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
-.speed-toggle[aria-expanded="true"] .speed-chevron { margin-top: 3px; transform: rotate(225deg); }
-.speed-options { position: absolute; top: calc(100% + 4px); left: 0; display: flex; gap: 4px; width: max-content; padding: 4px; background: var(--sheet); box-shadow: inset 0 0 0 2px var(--edge); pointer-events: auto; }
-.speed button:active { background: var(--line); }
-.speed button[aria-pressed="true"], .speed-toggle[aria-expanded="true"] { background: var(--ink); color: var(--sheet); }
-.speed .skip { width: var(--speed-touch); padding: 0; display: flex; align-items: center; justify-content: center; }
-.speed .skip canvas { width: 24px; height: 16px; image-rendering: pixelated; }
+.speed-toggle { min-width: var(--speed-touch); width: 64px; height: var(--speed-touch); padding: 0 8px 2px; background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); color: var(--sub); white-space: nowrap; }
+.speed-toggle:active { background: var(--line); }
 /* 수첩·친구·설정: 누르는 곳 56×56, 그림은 16×16칸을 2배로 */
 .row2 { display: flex; gap: 4px; }
 .hbtn { position: relative; width: 56px; height: 56px; background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); display: flex; align-items: center; justify-content: center; }
@@ -389,7 +380,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 /* 알림은 시계와 배속 아래. 폰이 열려 있으면 손잡이까지 밀어 알림 자리를 확보한다. */
 #stage { --speed-touch: max(44px, var(--touch-size, 44px)); --alert-top: 100px; --alert-height: 64px; }
 #stage:has(.hud .speed) { --alert-top: calc(108px + var(--speed-touch)); }
-#stage:has(.speed-toggle[aria-expanded="true"]) { --alert-top: calc(120px + 2 * var(--speed-touch)); }
 .phone-area { display: contents; }
 .phone-area:has(> .alert):has(> .sheet.open):not(:has(> .sheet .over:not(.done))) { position: absolute; inset: var(--alert-top) 0 0; display: flex; flex-direction: column; pointer-events: none; }
 .phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }

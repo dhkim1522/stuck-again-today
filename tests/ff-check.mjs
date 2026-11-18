@@ -1,12 +1,8 @@
-// 다음 소식까지 감기 ▶▶| (2026-11-17 사용자 결정, src/ui/fastForward.ts). 화면 확인 주소가 아니라 진짜 저장으로 열어 진짜 누름(CDP)으로:
-// 단추가 보이는 때(08:00~20:00 전), 누르면 시계가 감기며 ▶▶ 표시 → 소식·카드·결산 중 먼저 오는 것에서 멈추고 창이 뜸(3.5초 안),
-// 감는 중 화면을 누르거나 폰을 열면 그 자리에서 멈추고 평소 배속, 계속 누르면 20:00 결산에서 멈춤, 결산 뒤엔 단추 없음, 움직임 줄이기면 바로.
+// 별도 테스트판에서 배속, 다음 소식까지 감기 및 중단을 확인한다.
+// npm run build && node tests/ff-check.mjs
+// FF_BASE=https://stuck-again-today-test.dhplay.workers.dev/ node tests/ff-check.mjs
 //
-//   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드 (테스트 탭이 있는 판)
-//   node tests/ff-check.mjs
-//   FF_BASE=https://stuck-again-today-test.dhplay.workers.dev/ node tests/ff-check.mjs   # 배포한 테스트 판에서
-//
-// 결과: 콘솔에 통과/실패 한 줄씩, tests/out/ff/*.png, tests/out/ff/index.html. 실패가 있으면 종료 코드 1.
+// 결과: tests/out/ff/*.png 및 index.html. 실패 시 종료 코드 1.
 
 import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
@@ -39,7 +35,17 @@ const tapEl = async (sel, wait = 600) => {
 const has = (sel) => c.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const clock = () => c.eval(`document.querySelector('.clock .t14').textContent`);
 const minuteOf = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-const ffing = () => c.eval(`document.querySelector('.speed .skip')?.getAttribute('aria-pressed')==='true'`);
+const ffing = () => has('.clock .ffing');
+const speed = () => c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`);
+const openTools = async () => {
+  await tapEl('.hbtn[aria-label=설정]');
+  if (!(await has('.set-pane[aria-label="테스트 도구"]'))) await c.clickExact('테스트 도구');
+};
+const startFastForward = async () => {
+  await openTools();
+  const didTap = await c.clickExact('다음 소식까지 감기');
+  if (!didTap) throw new Error('테스트 도구의 다음 소식까지 감기');
+};
 /** 지금 떠 있는 창(속보·사건 창, 생활 카드, 결산, 알림 묻기) */
 const popup = () =>
   c.eval(`(()=>{
@@ -86,82 +92,43 @@ try {
   await c.clickText('건너뛰기');
   await sleep(1500);
 
-  // ── 07:30: 출근하기가 맡는 때라 ▶▶| 없음 ──
   await openAt(2, 7 * 60 + 30);
-  check((await has('.hud .speed')) && !(await has('.hud .speed .skip')), '07:30에는 배속만, ▶▶| 없음');
-
-  // ── 08:30: 누르면 감기다 첫 소식·카드·결산에서 멈춘다 ──
-  await openAt(2, 8 * 60 + 30);
-  check(await has('.hud .speed .skip'), '08:30에는 배속 옆에 ▶▶|');
-  await snap('button', '▶▶| 단추 (배속 옆)');
-  const before = minuteOf(await clock());
-  await tapEl('.hud .speed .skip', 250);
-  const midClock = await clock();
-  check((await ffing()) && (await c.eval(`document.querySelector('.clock .ffing')?.textContent==='▶▶'`)), '누르면 단추가 눌린 모양, 시계 옆에 ▶▶', midClock);
-  await snap('ffing', '감는 중', `시계 ${midClock}`);
-  const t0 = Date.now();
-  let got = '';
-  while (Date.now() - t0 < 5000 && !(got = await popup())) await sleep(100);
-  const took = Date.now() - t0 + 250;
-  const stopAt = minuteOf(await clock());
-  check(!!got && took < 4000, '먼저 오는 것에서 멈추고 창이 뜸 (3초 상한 + 연출)', `${got}, ${took}ms, ${before} → ${stopAt}분`);
-  check(!(await ffing()), '멈추면 단추가 다시 꺼진 모양');
-  check(stopAt > before, '시계가 앞으로 감김', `${before} → ${stopAt}`);
-  await snap('stop', '멈춘 자리에 뜬 창', got);
-  await closePopups();
-
-  // ── 감는 중 화면을 누르면 그 자리에서 멈춘다 ──
-  await openAt(3, 9 * 60);
-  await tapEl('.hud .speed .skip', 300);
-  check(await ffing(), '다시 감기 시작');
-  await tap(60, 520, 300); // 장면 왼쪽(폰이 아닌 곳)
-  check(!(await ffing()), '화면을 누르면 멈춤');
-  const s1 = await c.eval(`JSON.parse(localStorage.getItem('stuck-again-today')).clock`);
-  await sleep(2500);
-  const m1 = minuteOf(await clock());
-  check(s1.speed === 1 && m1 - s1.game.minute <= 1, '멈춘 뒤엔 평소 배속(1배)으로 흐름', `저장 ${s1.game.minute}분 → 화면 ${m1}분`);
-  await closePopups();
-
-  // ── 감는 중 폰을 열면 멈춘다 ──
-  await tapEl('.hud .speed .skip', 300);
-  await tap(250, 830, 900); // 아래 띠(폰) 누르기
-  check((await has('.sheet.open')) && !(await ffing()), '폰을 열면 멈추고 폰이 열림', await popup());
-  check(!(await has('.hud .speed')), '폰이 열리면 배속 판은 숨음');
-  await tap(250, 60, 900); // 폰 바깥(위쪽 장면)을 누르면 닫힘
-  await closePopups();
-
-  // ── 계속 누르면 20:00 결산에서 멈춘다 ──
-  let settled = false;
-  const stops = [];
-  for (let k = 0; k < 120 && !settled; k++) {
-    await closePopups();
-    if (!(await has('.hud .speed .skip'))) {
-      await sleep(500);
-      continue;
-    }
-    await tapEl('.hud .speed .skip', 200);
-    const t1 = Date.now();
-    let p = '';
-    while (Date.now() - t1 < 5000 && !(p = await popup())) await sleep(100);
-    await sleep(300); // 시계 글은 다음 장면 그리기(1초에 12장)에 바뀐다
-    stops.push(`${await clock()} ${p}`);
-    if (p === 'settle') settled = true;
+  check((await speed()) === '1배' && !(await has('.hud .speed .skip')), '장면은 배속 버튼 하나');
+  for (const next of ['2배', '4배', '1배']) {
+    await tapEl('.hud .speed-toggle', 250);
+    check((await speed()) === next, `한 번 눌러 ${next}`);
   }
-  check(settled && (await clock()) === '20:00', '계속 누르면 20:00 결산에서 멈춤', `${await clock()}, 멈춘 자리 ${stops.length}곳: ${stops.join(', ')}`);
-  await snap('settle', '20:00 결산에서 멈춤');
-  await c.eval(`[...document.querySelectorAll('.settle-modal button')].pop()?.click()`);
-  await sleep(1200);
-  await closePopups();
-  check(!(await has('.hud .speed .skip')), '결산 뒤에는 ▶▶| 없음(잠자기가 맡음)');
+  await openTools();
+  const morningSkipDisabled = await c.eval(`[...document.querySelectorAll('.set-win button')].find(b=>b.textContent.trim()==='다음 소식까지 감기')?.disabled`);
+  check(morningSkipDisabled === true, '출근 전에는 다음 소식까지 감기를 쓸 수 없음');
+  await tapEl('.hbtn[aria-label=설정]');
 
-  // ── 움직임 줄이기: 연출 없이 바로 그 시각으로 ──
+  await openAt(2, 8 * 60 + 30);
+  check(!(await has('.hud .speed .skip')), '장중에도 장면에 감기 버튼 없음');
+  const before = minuteOf(await clock());
+  await startFastForward();
+  let landed = '';
+  for (let i = 0; i < 45 && !(landed = await popup()); i++) await sleep(100);
+  const after = minuteOf(await clock());
+  check(!!landed && after > before && !(await ffing()), '테스트판 감기가 다음 소식이나 결산에서 멈추고 창을 엶', `${landed}: ${before} → ${after}`);
+  await snap('stop', '멈춘 자리에 뜬 창', landed);
+
+  await openAt(2, 8 * 60 + 30);
+  await openTools();
+  await c.clickExact('60배');
+  await sleep(1200);
+  check(await c.eval(`JSON.parse(localStorage.getItem('stuck-again-today')).clock.speed===60`), '테스트용 60배가 적용됨');
+  await c.clickExact('감기 끄기');
+  await sleep(300);
+  check(await c.eval(`JSON.parse(localStorage.getItem('stuck-again-today')).clock.speed===1`), '감기 끄기로 1배 복귀');
+  await tapEl('.hbtn[aria-label=설정]');
+
   await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await openAt(4, 9 * 60);
-  const b2 = minuteOf(await clock());
-  const p2 = await popup();
-  await tapEl('.hud .speed .skip', 150);
-  const a2 = (await c.eval(`JSON.parse(localStorage.getItem('stuck-again-today')).clock.game.minute`));
-  check(!p2 && !(await ffing()) && a2 > b2 + 1, '움직임 줄이기면 누르자마자 그 시각(감는 모양 없음)', `${b2} → ${a2}, 뜬 것 ${await popup()}`);
+  const start = minuteOf(await clock());
+  await startFastForward();
+  const end = minuteOf(await clock());
+  check(!(await ffing()) && end > start + 1, '움직임 줄이기면 감기 연출 없이 이동', `${start} → ${end}`);
   await c.send('Emulation.setEmulatedMedia', { features: [] });
 
   const logs = c.logs.filter((l) => l.startsWith('EXCEPTION') || l.startsWith('error'));

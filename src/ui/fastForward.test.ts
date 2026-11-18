@@ -12,7 +12,6 @@ const F = await import('./fastForward.ts');
 const { newsBetween } = await import('./news.ts');
 const { loadAccount, saveAccount, sync } = await import('../engine/player.ts');
 const { checkGuides, nextGuide } = await import('./guide.ts');
-const FD = await import('./firstDay.ts');
 const { TIME } = await import('../data/time.ts');
 
 /** 그날 at 시각에 세운 새 게임 (시계를 바로 그 시각으로) */
@@ -123,31 +122,12 @@ describe('다음 소식까지 감기', () => {
     expect(F.ffDuration(12 * 60)).toBe(3000);
   });
 
-  it('감기 안내는 배속 안내와 별개로, 감기 버튼이 보일 때 한 번 띄운다', () => {
-    const ui = { open: false, anim: false, speed: true, ff: true };
-    // 예전에 따라 하기의 배속 단계를 지나간 사람
-    const old = G.start('예전', true);
-    old.guide.firstDay = { done: ['speed', 'settle'], end: 0 };
-    old.guide.seen.push('first-icons', 'first-friends');
-    checkGuides(old, { day: 1, minute: 9 * 60 }, ui);
-    expect(nextGuide(old)?.id).toBe('first-ff');
-    // 새 배속 안내에도 감기는 따로 설명한다.
-    const now = G.start('지금', true);
-    FD.passStep(now, 'speed');
-    FD.endFirstDay(now, 0);
-    now.guide.seen.push('first-icons', 'first-friends');
-    checkGuides(now, { day: 1, minute: 9 * 60 }, ui);
-    expect(nextGuide(now, false)).toBeUndefined();
-    expect(nextGuide(now, true)?.id).toBe('first-ff');
-    G.seeGuide(now, 'first-ff');
-    expect(nextGuide(now)).toBeUndefined();
-    // 따라 하기를 건너뛴 사람: 배속 안내 뒤에 감기 안내
-    const skip = G.start('건너뜀', false);
-    skip.guide.seen.push('first-icons', 'first-friends');
-    checkGuides(skip, { day: 0, minute: 9 * 60 }, ui);
-    expect(nextGuide(skip)?.id).toBe('first-speed');
-    G.seeGuide(skip, 'first-speed');
-    expect(nextGuide(skip, false)).toBeUndefined();
-    expect(nextGuide(skip)?.id).toBe('first-ff');
+  it('메인 화면의 배속 안내에 테스트 도구가 끼어들지 않는다', () => {
+    const g = G.start('건너뜀', false);
+    g.guide.seen.push('first-icons', 'first-friends');
+    checkGuides(g, { day: 0, minute: 9 * 60 }, { open: false, anim: false, speed: true });
+    expect(nextGuide(g)?.id).toBe('first-speed');
+    G.seeGuide(g, 'first-speed');
+    expect(nextGuide(g)).toBeUndefined();
   });
 });

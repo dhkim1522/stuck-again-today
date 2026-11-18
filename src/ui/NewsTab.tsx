@@ -3,10 +3,10 @@
 
 import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { newsTag, tone } from './format.ts';
+import { newsTag, pct, tone } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
-import { moveText, newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
+import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
 
 export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (e: NewsEntry) => void }) {
   const [mine, setMine] = useState(false);
@@ -19,17 +19,17 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
     .filter((g) => g.items.length);
 
   return (
-    <div className="pane">
-      <div className="ttl">
-        <span className="t14">뉴스</span>
-      </div>
-      <div className="chips pane-chips" role="group" aria-label="소식 범위">
-        <button type="button" className="chip t9 px6" aria-pressed={!mine} onClick={() => setMine(false)}>
-          전체
-        </button>
-        <button type="button" className="chip t9 px6" aria-pressed={mine} onClick={() => setMine(true)}>
-          내 종목만
-        </button>
+    <div className="pane news-feed">
+      <div className="news-feed-head">
+        <h2 className="t14">뉴스</h2>
+        <div className="chips pane-chips" role="group" aria-label="소식 범위">
+          <button type="button" className="chip t9 px6" aria-pressed={!mine} onClick={() => setMine(false)}>
+            전체
+          </button>
+          <button type="button" className="chip t9 px6" aria-pressed={mine} onClick={() => setMine(true)}>
+            내 종목만
+          </button>
+        </div>
       </div>
       {groups.length === 0 && (
         <div className="empty">
@@ -48,8 +48,11 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
                   <span className="t9 sub">{newsWhen(e)}</span>
                   {!game.seen.includes(e.item.id) && <i className="new" aria-label="새 소식" />}
                 </span>
-                <span className="t11">{e.item.title}</span>
-                <span className={`t9 ${tone(m.change)}`}>{moveText(m)}</span>
+                <span className="news-feed-title">{e.item.title}</span>
+                <span className="news-feed-move t9">
+                  <span className="sub">{m.label}</span>
+                  <strong className={tone(m.change)}>{pct(m.change)}</strong>
+                </span>
               </button>
             );
           })}

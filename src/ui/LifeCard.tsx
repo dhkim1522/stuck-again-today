@@ -11,6 +11,7 @@ import { devFlags, save, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
+import './event-layout.css';
 
 function Money({ label, cash }: { label: string; cash: number }) {
   return (
@@ -24,7 +25,19 @@ function Money({ label, cash }: { label: string; cash: number }) {
   );
 }
 
-export function LifeCardModal({ game, t, shown, onClose }: { game: Game; t: GameTime; shown: CardShown; onClose: () => void }) {
+export function LifeCardModal({
+  game,
+  t,
+  shown,
+  onClose,
+  preview = false,
+}: {
+  game: Game;
+  t: GameTime;
+  shown: CardShown;
+  onClose: () => void;
+  preview?: boolean;
+}) {
   const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
   const { title, text } = cardText(shown, (id) => stockOf(id).name);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
@@ -33,8 +46,10 @@ export function LifeCardModal({ game, t, shown, onClose }: { game: Game; t: Game
   useLayoutEffect(() => drawLifeIcon(pic.current!.getContext('2d')!, card.pic), [card.pic]);
 
   const choose = (i: 0 | 1) => {
-    chooseCard(game.account, shown.key, i, t);
-    save(game);
+    if (!preview) {
+      chooseCard(game.account, shown.key, i, t);
+      save(game);
+    }
     setPicked(i);
   };
   const ch = picked != null ? card.choices?.[picked] : undefined;
@@ -44,7 +59,7 @@ export function LifeCardModal({ game, t, shown, onClose }: { game: Game; t: Game
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal px10" role="dialog" aria-label={`생활: ${title}`}>
+      <div className="modal card-modal scene-event-card px10" role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
         <div className="top">
           <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
           <div className="meta col">

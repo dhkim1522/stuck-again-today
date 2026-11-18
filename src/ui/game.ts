@@ -21,12 +21,12 @@ import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
-/** 배속: 위쪽 시계 아래의 고르기(사용자 결정 2026-11-17, 설정에서 뺐다). 테스트 탭의 빠르게 감기는 더 빠르게도 */
+/** 배속: 위쪽 시계 아래 단추에서 1·2·4배 순환. 테스트 도구에서는 더 빠르게도 */
 export type Speed = 1 | 2 | 4;
 export const SPEEDS: Speed[] = [1, 2, 4];
 
 /**
- * 설정의 테스트 탭(시간 넘기기, 빠르게 감기)을 둔다. 끄면 탭이 통째로 빠진다.
+ * 설정에서 실제 테스트 도구(시간 넘기기, 빠르게 감기)를 실행할 수 있다. 공개 판에서는 별도 테스트 판 주소로 안내한다.
  * 공개 판(npm run build:public, vite --mode public)만 끈다. 사용자 테스트 판(build:test)·플레이 아티팩트(build)·개발 서버는 켠다
  */
 export const TEST_TOOLS = (() => {

@@ -1,11 +1,13 @@
 // 설정(기획서 7장 "수첩과 설정", 시안 docs/pixel/settings.src.html)의 탭. 화면은 Settings.tsx.
 // 열면 마지막에 본 탭(처음은 게임). 이 브라우저에만 기억한다.
-// 테스트 탭은 game.ts의 TEST_TOOLS가 true일 때만 있다(출시 때 끄면 통째로 빠진다).
+// 정식 출시 전에는 두 판 모두 입구를 보인다. 실제 테스트는 테스트 판에서 한다.
 
 import { TEST_TOOLS } from './game.ts';
 
 export type SetTab = 'game' | 'sound' | 'record' | 'test';
-export const SET_TABS: SetTab[] = TEST_TOOLS ? ['game', 'sound', 'record', 'test'] : ['game', 'sound', 'record'];
+export const SET_TABS: SetTab[] = ['game', 'sound', 'record', 'test'];
+export const TEST_PAGE = 'https://stuck-again-today-test.dhplay.workers.dev/?tools=1';
+export const toolsRequested = TEST_TOOLS && new URLSearchParams(globalThis.location?.search).get('tools') === '1';
 
 const KEY = 'stuck-again-today:settings-tab';
 

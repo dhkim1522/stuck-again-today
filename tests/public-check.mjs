@@ -1,4 +1,4 @@
-// 공개 판(테스트 탭 없는 판) 마무리 검수: 가입 검사 규칙, 수첩 네 칸과 친구 창, 설정(게임·소리·기록, 테스트 탭 없음),
+// 공개 판 마무리 검수: 가입 검사 규칙, 수첩 네 칸과 친구 창, 설정(게임·소리·기록·테스트 도구),
 // 배경음 켜고 끄기, 로그아웃/다시 로그인, 결산 카드 저장(PNG), 시험 단추가 없는지.
 //   PLAY_BASE=https://stuck-again-today.dhplay.workers.dev/ node tests/public-check.mjs
 // 끝나면 qa 계정을 지운다(server 폴더에서):
@@ -152,7 +152,11 @@ try {
   // ── 설정 ──
   await openSet();
   const stabs = await c.eval(`[...document.querySelectorAll('.stab')].map(e=>e.textContent.trim())`);
-  check(JSON.stringify(stabs) === JSON.stringify(['게임', '소리', '기록']), '설정 탭은 게임·소리·기록 (테스트 탭 없음)', stabs.join('|'));
+  check(JSON.stringify(stabs) === JSON.stringify(['게임', '소리', '기록', '테스트 도구']), '설정 탭 게임·소리·기록·테스트 도구', stabs.join('|'));
+  await c.clickText('테스트 도구', '.stab');
+  check(await c.eval(`!!document.querySelector('.set-win a[href^="https://stuck-again-today-test.dhplay.workers.dev/"]')`), '공개 설정에서 분리된 테스트판으로 가는 링크');
+  check(!(await has('.set-win .tgrid')), '공개 설정에는 직접 시간을 바꾸는 버튼이 없음');
+  await c.clickText('게임', '.stab');
   await snap('08-set-game', '설정 게임 탭');
   await c.clickText('소리', '.stab');
   await sleep(700);

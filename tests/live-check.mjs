@@ -213,7 +213,7 @@ try {
   await T.snap('after-clock', '시계 단계 뒤 (폰 열린 채)', b2 || '말풍선 없음');
   if (!b2) note('시계 단계 뒤 폰이 열린 채면 배속 단계는 기다림 — 처음 하는 사람이 폰을 닫을 이유를 따로 듣지 못함');
   await T.tap(250, 40, 900); // 폰 바깥(위쪽 장면)
-  await step('speed', '배속 버튼을 눌러', '.hud .speed', { press: false });
+  await step('speed', '누를 때마다 1배', '.hud .speed', { press: false });
 
   // ── 배속 1·2·4: 메인에서 바로, 빠르기 재기 ──
   const mins = (s) => {
@@ -222,10 +222,9 @@ try {
   };
   const rate = {};
   for (const x of [1, 2, 4]) {
-    await T.tapEl('.hud .speed-toggle', 0, 300);
-    await T.tapEl(`.hud .speed-options button[aria-label="${x}배속"]`, 0, 300);
-    const pressed = await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent`);
-    check(pressed === `${x}배`, `${x}배를 고르면 접힌 버튼에 표시됨`, pressed);
+    if (x !== 1) await T.tapEl('.hud .speed-toggle', 0, 300);
+    const pressed = await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`);
+    check(pressed === `${x}배`, `배속 버튼에 현재 ${x}배 표시`, pressed);
     const a = mins(await T.clock());
     const t0 = Date.now();
     await sleep(30_000);
@@ -243,8 +242,8 @@ try {
   const price = () => c.eval(`(()=>{const e=document.querySelector('.foot, .sheet .peek, .bar-total');return document.querySelector('.sheet')?.innerText.replace(/\\s+/g,' ').slice(0,80)??''})()`);
   const p0 = await price();
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  await c.clickExact('테스트');
-  await c.clickExact('60x');
+  await c.clickExact('테스트 도구');
+  await c.clickExact('60배');
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
   for (let round = 0; round < 8; round++) {
     const wantOpen = round % 2 === 1;
@@ -270,18 +269,19 @@ try {
   }
   // 60배를 끄고 4배로
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  await c.clickExact('테스트');
-  await c.clickExact('4x').catch(() => {});
+  await c.clickExact('테스트 도구');
+  await c.clickExact('감기 끄기');
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  await T.tapEl('.hud .speed-toggle', 0, 300);
-  await T.tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 300);
+  for (let i = 0; i < 2 && (await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`)) !== '4배'; i++) {
+    await T.tapEl('.hud .speed-toggle', 0, 300);
+  }
 
   // ── 판단 카드 살래요: 테스트 탭 +1시간을 거듭해 장중 종목 사건을 기다린다 ──
   let bought = false;
   for (let k = 0; k < 10 && !bought; k++) {
     if (await T.has('.sheet.open')) await T.tap(250, 40, 700);
     await T.tapEl('.hbtn[aria-label="설정"]', 0, 600);
-    await c.clickExact('테스트');
+    await c.clickExact('테스트 도구');
     await c.clickExact('+1시간');
     await T.tapEl('.hbtn[aria-label="설정"]', 0, 600);
     for (let w = 0; w < 12 && !bought; w++) {
@@ -335,7 +335,7 @@ try {
   // ── 20:00 결산 (오늘의 판단, 첫날 결산 단계) ──
   if (await T.has('.sheet.open')) await T.tap(250, 40, 700);
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  await c.clickExact('테스트');
+  await c.clickExact('테스트 도구');
   await c.clickExact('19:59');
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
   check(await T.until(`!!document.querySelector('.settle-modal')`, 40000, 500), '20:00 결산');
@@ -441,7 +441,8 @@ try {
   check(await P.vis('.hud .speed'), '공개 판: 배속 단추');
   await P.snap('morning', '공개 판 첫 아침', clk);
   await P.tapEl('.hbtn[aria-label="설정"]', 0, 800);
-  check(!(await p.eval(`[...document.querySelectorAll('[role=tab],.tab,button')].some(b=>b.offsetParent&&b.textContent.trim()==='테스트')`)), '공개 판: 테스트 탭 없음');
+  await p.clickExact('테스트 도구');
+  check(await p.eval(`!!document.querySelector('.set-win a[href^="https://stuck-again-today-test.dhplay.workers.dev/"]') && !document.querySelector('.set-win .tgrid')`), '공개 판: 테스트판 링크만 있음');
 } catch (e) {
   bad++;
   console.log('실패  ' + (e?.stack ?? e));

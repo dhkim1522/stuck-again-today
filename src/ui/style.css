@@ -212,17 +212,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .act:active { box-shadow: none; padding-bottom: 0; }
 .act:disabled { background: var(--line); color: var(--dim); box-shadow: none; cursor: default; }
 
-/* 주문 화면: 종목 화면 위로 덮인다 */
-/* 맨 윗줄 48px(앱 이름 "개미증권"·손잡이)는 덮지 않는다 */
+/* 주문 공통 스타일. 시트 배치와 입력 영역은 broker-trade.css에서 정한다. */
 .over { position: absolute; inset: var(--phone-grip) 0 0 0; background: var(--sheet); display: flex; flex-direction: column; z-index: 3; } /* 목록의 붙는 고르기 줄(.stick)보다 위 */
 .over:not(.done) > .bar, .over:not(.done) > .bar .ic { height: 56px; }
 .over:not(.done) > .bar .ic { width: 56px; }
-.qty { padding: 18px 20px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.over > .qty { flex: none; display: grid; grid-template-columns: 1fr max-content; gap: 2px 8px; padding: 2px 20px 6px; }
-.over > .qty > :last-child { grid-column: 1 / -1; text-align: left; }
 .qty .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
 .qty .big.warned { color: var(--sun); }
-.qty .qwarn { color: var(--sun); text-align: center; word-break: keep-all; }
 .pct { margin: 14px 20px 0; display: flex; gap: 6px; }
 .pct button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
 .pct button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
@@ -236,14 +231,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .order-options > .pct { flex: 1; min-width: 0; }
 .order-options > .pay, .order-options > .pct { gap: 4px; margin: 0; }
 .order-options button { height: 48px; white-space: nowrap; }
-.order-info .sum { margin-top: 8px; }
 .over:not(.done) > .acts { flex: none; padding-top: 8px; padding-bottom: 12px; }
 .warn { color: var(--sun); min-height: 22px; text-align: center; margin-top: 8px; }
 /* 신용(빚투): 주문 화면의 현금 / 신용 고르기, 내 주식 머리의 신용 칸과 갚기. 마이너스 통장(빨간 주문 가능)과 따로 "신용"이라고 적는다 */
 .pay { margin: 12px 20px 0; display: flex; gap: 6px; }
 .pay button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
 .pay button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
-.pay + .qty { padding-top: 10px; }
 .warn-t { color: var(--sun); }
 .credit-box { margin-top: 8px; padding-bottom: 8px; }
 .credit-box .kv.mid { align-items: center; }
@@ -498,12 +491,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 /* 처음 안내: 배속 아래 또는 폰 메뉴 탭 위. 닫기만 누름을 받는다. */
 .guide { position: absolute; left: 16px; right: 16px; top: 174px; z-index: 4; padding: 5px 6px 5px 12px; background: var(--ui-info-surface); border-radius: var(--ui-radius); box-shadow: inset 3px 0 var(--ui-info); display: flex; align-items: center; gap: 8px; text-align: left; transform: translateY(var(--guide-slide, -16px)); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); pointer-events: none; }
 .guide.guide-phone { position: relative; inset: auto; flex: none; margin: 4px 16px 8px; transform: none; }
-.guide.guide-stock { top: 228px; }
 .guide.guide-scene { top: var(--alert-top); }
 .phone-area:has(> .alert) > .guide-scene { top: calc(var(--alert-top) + var(--alert-height) + 8px); }
 .phone-area:has(> .alert) > .guide:not(.on) { --guide-slide: -8px; }
-.phone-area:has(> .sheet.open .over:not(.done)) > .guide-stock { top: 146px; height: 68px; box-sizing: border-box; padding-block: 2px; --guide-slide: -4px; }
-.phone-area:has(> .sheet.open .over:not(.done)) > .guide-stock .gtxt, .guide-phone .gtxt { font-size: 16px; line-height: 18px; }
+.guide-phone .gtxt { font-size: 16px; line-height: 18px; }
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; color: var(--ui-info); font-weight: 650; }
 .guide-symbol { color: var(--ui-info); }
@@ -560,9 +551,7 @@ button:not(:disabled):focus-visible {
 /* 브라우저 표시 영역이 낮아도 숫자판과 주문 버튼은 보이고, 주문 정보만 스크롤된다. */
 #stage[data-compact] { --order-top: 202px; --phone-grip: 44px; }
 [data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 88px; height: 44px; }
-[data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .guide-stock { top: 136px; height: 62px; }
 [data-compact] .over:not(.done) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
-[data-compact] .order-info { min-height: 48px; }
 [data-compact] .over:not(.done) > .bar, [data-compact] .over:not(.done) > .bar .ic { height: 44px; }
 [data-compact] .pad button, [data-compact] .over:not(.done) > .acts .act { height: max(44px, var(--touch-size)); }
 [data-compact] .over:not(.done) > .acts { position: sticky; bottom: 0; padding-block: 6px 8px; background: var(--sheet); }

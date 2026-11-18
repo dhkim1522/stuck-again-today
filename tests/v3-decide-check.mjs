@@ -81,6 +81,7 @@ try {
   await c.eval(`(()=>{const i=document.querySelector('input.name');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'물개');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   await sleep(300);
   await c.clickExact('출근하기');
+  await c.clickExact('건너뛰기');
   await sleep(3500);
   check((await clock()) === '07:00', '첫날: 아침 연출 뒤 07:00', await clock());
   check(await c.clickExact('출근하기'), '첫날에도 이불 속에서 출근하기 단추');
@@ -96,19 +97,27 @@ try {
   await pair('#1410-open-hold-still', 'mine', '내 주식 탭', '총 자산 · 주식 평가 금액 · 주문 가능, 보유 숫자는 평가 손익');
   const head = await txt('.scroll .head');
   check(head.includes('총 자산'), '내 주식 머리가 "총 자산"', head.split('\n')[0]);
+  check((await txt('.account-summary')).includes('주문 가능'), '머리 아래에 주문 가능 현금');
+  const account = await center('.account-summary');
+  await tap(account[0], account[1]);
   const cash = await txt('.cash');
-  check(cash.includes('주식 평가 금액') && cash.includes('주문 가능'), '머리 아래 주식 평가 금액과 주문 가능 두 줄');
-  // 총 자산 = 주식 평가 금액 + 주문 가능
+  check(cash.includes('주식 평가 금액') && cash.includes('보유 현금'), '계좌 상세를 열면 주식 평가 금액과 보유 현금');
   const nums = await c.eval(`(()=>{const n=s=>Number(s.replace(/[^0-9-]/g,''));const t=document.querySelector('.scroll .head .total').innerText;const kv=[...document.querySelectorAll('.cash .kv .t11')].map(e=>e.innerText);return [n(t),n(kv[0]),n(kv[1])]})()`);
-  check(Math.abs(nums[0] - nums[1] - nums[2]) <= 2, '총 자산 = 주식 평가 금액 + 주문 가능', nums.join(' / '));
+  check(Math.abs(nums[0] - nums[1] - nums[2]) <= 2, '신용이 없을 때 총 자산 = 주식 평가 금액 + 보유 현금', nums.join(' / '));
+  await tap(account[0], account[1]);
   const row0 = await txt('.hold-row .pr');
   check(/[+-]?[\d,]+원 \(\d+\.\d%\)/.test(row0.split('\n')[1] ?? ''), '보유 줄 기본은 평가 손익 "+12,000원 (3.1%)"', row0.replace('\n', ' / '));
   const p = await center('.hold-row .pr');
   await tap(p[0], p[1]);
+  check(!!(await center('.stock-detail .price')), '보유 줄의 오른쪽 금액을 눌러도 종목 상세가 열린다');
+  const back = await center('[aria-label="종목 목록으로"]');
+  await tap(back[0], back[1]);
+  const mode = await center('.numhead button');
+  await tap(mode[0], mode[1]);
   const row1 = await txt('.hold-row .pr');
-  check(/^[+-]?\d+\.\d%$/.test(row1.split('\n')[1] ?? ''), '숫자를 누르면 오늘 등락 "+1.2%"', row1.replace('\n', ' / '));
+  check(/^[+-]?\d+\.\d%$/.test(row1.split('\n')[1] ?? ''), '전환 버튼을 누르면 오늘 등락 "+1.2%"', row1.replace('\n', ' / '));
   check((await txt('.numhead .on')) === '오늘 등락', '머리글도 오늘 등락으로');
-  await snap('mine-today', '후: 숫자를 누른 뒤', '현재가와 오늘 등락');
+  await snap('mine-today', '후: 표시를 전환한 뒤', '현재가와 오늘 등락');
   // 기억: 다시 열어도 오늘 등락 (화면 확인 주소는 저장하지 않지만 이 고르기는 브라우저 기억)
   await c.goto(srv.base + '#1410-open-hold-still', 1500);
   await sleep(800);
@@ -120,18 +129,19 @@ try {
   // ───────── 4. 등락 기준 ─────────
   await pair('#0730-d1-hold-open-s0-still', 'pre', '장 열기 전 종목 화면', '어제 종가 + 애프터 줄');
   const pre = await txt('.price');
+  const prePrice = await txt('.price .total');
   await c.goto(srv.base + '#0805-d1-hold-open-s0-still', 1500);
   await sleep(800);
   const open = await txt('.price');
   await snap('open-0805', '후: 08:05 같은 종목', '오늘 등락의 기준 = 위의 어제 종가');
   // 08:05 값 − 등락 금액 = 어제 종가
   const n = (s) => Number(s.replace(/[^0-9]/g, ''));
-  const preClose = n(pre.split('\n')[0]);
-  const [l0, l1] = open.split('\n');
+  const preClose = n(prePrice);
+  const [l0, l1] = await Promise.all([txt('.price .total'), txt('.price > .t11')]);
   const now = n(l0);
   const diff = (l1.trim().startsWith('-') ? -1 : 1) * n(l1.split('원')[0]);
   check(now - diff === preClose, '장 열기 전 "어제 종가"와 장 시작 뒤 등락이 맞는다', `${preClose} / ${now} ${diff >= 0 ? '+' : ''}${diff}`);
-  check(pre.includes('애프터'), '장 열기 전에는 어제 저녁의 애프터 줄이 보인다', pre.split('\n')[2] ?? '');
+  check(pre.includes('애프터'), '장 열기 전에는 어제 저녁의 애프터 줄이 보인다', pre.split('\n').at(-1) ?? '');
   check(!open.includes('애프터'), '장중(08:05)에는 애프터 줄이 없다');
   await pair('#1800-open-s0-still', 'after', '18:00 종목 화면', '큰 값은 종가에 멈추고 저녁 움직임은 애프터 줄');
   check((await txt('.price')).includes('종가') && (await txt('.price')).includes('애프터'), '18:00: "종가"와 애프터 줄');

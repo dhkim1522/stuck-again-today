@@ -61,21 +61,31 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
   };
   if (done != null) return <RepayDone paid={done} left={debtOf(a)} onOk={onClose} />;
   return (
-    <div className="over">
+    <div className="over trade-repay">
       <PanelHeader className="bar trade-header" title={<span className="t11b">신용 갚기</span>} leading={<IconButton icon="back" label="내 주식으로" className="ic" onClick={onClose} />} />
-      <div className="order-info scroll">
-        <div className="qty">
-          <span className="t9 sub">갚을 돈</span>
-          <span className="t14 big">{won(pay)}원</span>
-          <span className={`t9 ${pay > 0 ? 'sub' : 'qwarn'}`}>{pay > 0 ? (pay >= debt ? '빌린 돈을 모두 갚아요' : '현금만큼 갚아요') : '현금이 없어요. 주식을 팔면 빌린 돈부터 갚아요.'}</span>
+      <div className="scroll trade-repay-scroll">
+        <div className="qty trade-qty">
+          <div>
+            <span className="t9 sub">갚을 돈</span>
+            <strong className="t14 big">{won(pay)}<small>원</small></strong>
+          </div>
+          <div>
+            <span className="t9 sub">갚고 나면 남는 빚</span>
+            <strong className="t11b">{won(debt - pay)}원</strong>
+          </div>
         </div>
-        <div className="sum px6">
+        {pay === 0 && (
+          <p className="t9 qwarn" role="status">
+            {debt > 0 ? '현금이 없어요. 주식을 팔면 빌린 돈부터 갚아요.' : '갚을 신용이 없어요.'}
+          </p>
+        )}
+        <div className="sum">
           <div className="kv">
             <span className="t9 sub">신용 빌린 돈</span>
             <span className="t9 down">−{won(debt)}원</span>
           </div>
           <div className="kv">
-            <span className="t9 sub">주문 가능</span>
+            <span className="t9 sub">보유 현금</span>
             <span className={`t9${a.cash < 0 ? ' down' : ''}`}>{won(a.cash)}원</span>
           </div>
           <div className="kv">
@@ -86,7 +96,7 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
           </div>
           <div className="kv">
             <span className="t9 sub">이자</span>
-            <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% · 날마다</span>
+            <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% · 매일 붙어요</span>
           </div>
         </div>
       </div>
@@ -101,11 +111,11 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
 
 function RepayDone({ paid, left, onOk }: { paid: number; left: number; onOk: () => void }) {
   return (
-    <div className="over done">
+    <div className="over done trade-done">
       <Icon className="trade-done-mark" name="check" size={56} />
       <span className="t14">{won(paid)}원을 갚았어요</span>
       <span className="t9 sub">{left > 0 ? `남은 빌린 돈 ${won(left)}원` : '빌린 돈이 없어요'}</span>
-      <div className="acts" style={{ alignSelf: 'stretch', marginTop: 24, padding: 0 }}>
+      <div className="acts">
         <button type="button" className="act ok ui-action t11b" onClick={onOk}>
           확인
         </button>

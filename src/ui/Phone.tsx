@@ -16,6 +16,7 @@ import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList } from './StockList.tsx';
 import { PanelHeader } from './UiChrome.tsx';
 import './investment-readability.css';
+import './broker-trade.css';
 
 /** 종목 화면. order가 있으면 그 주문 화면(수량 고르기)부터 연다 (사건 창의 판단 카드). n은 같은 종목을 다시 열 때 새로 여는 표시 */
 export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string; order?: 'buy' | 'sell'; n?: number };
@@ -45,6 +46,7 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
   const total = portfolio(game.account, world, t).total;
   const today = todayPnl(game.account, t).rate;
   const detail = (tab === 'mine' || tab === 'discover') && view.kind === 'stock';
+  const repaying = !detail && tab === 'mine' && repay;
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
   const sheet = useRef<HTMLDivElement>(null);
   const grip = useRef<HTMLButtonElement>(null);
@@ -77,15 +79,19 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
         </div>
       )}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} start={view.order} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} start={view.order} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} guide={guide} />
       )}
       {open && !detail && (
         <>
-          {tab === 'mine' && <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} onRepay={() => setRepay(true)} />}
+          {tab === 'mine' && (
+            <div className="broker-mine" inert={repaying}>
+              <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} onRepay={() => setRepay(true)} />
+            </div>
+          )}
           {tab === 'discover' && <DiscoverList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
-          {!(tab === 'mine' && repay) && guide}
-          <nav className="tabs ui-tabs" aria-label="개미증권 메뉴">
+          {!repaying && guide}
+          <nav className="tabs ui-tabs" aria-label="개미증권 메뉴" inert={repaying}>
             {TABS.map((b) => (
               <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>
                 <Icon name={b.icon} on={tab === b.id} />
@@ -94,7 +100,7 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
               </button>
             ))}
           </nav>
-          {tab === 'mine' && repay && (
+          {repaying && (
             <RepayView
               game={game}
               t={t}

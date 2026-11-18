@@ -198,10 +198,14 @@ try {
   await sleep(800);
   const hd = await T.txt('.scroll .head');
   check(hd.includes('총 자산'), '내 주식 머리 "총 자산"', hd.split('\n')[0]);
+  check((await T.txt('.account-summary')).includes('주문 가능'), '주문 가능 현금');
+  await T.eval(`document.querySelector('.account-summary').click()`);
+  await sleep(300);
   const cash = await T.txt('.cash');
-  check(cash.includes('주식 평가 금액') && cash.includes('주문 가능'), '주식 평가 금액·주문 가능 두 줄');
+  check(cash.includes('주식 평가 금액') && cash.includes('보유 현금'), '계좌 상세의 주식 평가 금액·보유 현금');
   const nums = await T.eval(`(()=>{const n=s=>Number(s.replace(/[^0-9-]/g,''));const t=document.querySelector('.scroll .head .total').innerText;const kv=[...document.querySelectorAll('.cash .kv .t11')].map(e=>e.innerText);return [n(t),n(kv[0]),n(kv[1])]})()`);
-  check(Math.abs(nums[0] - nums[1] - nums[2]) <= 2, '총 자산 = 주식 평가 금액 + 주문 가능', nums.join(' / '));
+  check(Math.abs(nums[0] - nums[1] - nums[2]) <= 2, '신용이 없을 때 총 자산 = 주식 평가 금액 + 보유 현금', nums.join(' / '));
+  await T.eval(`document.querySelector('.account-summary').click()`);
   // 처음 숫자가 오늘 등락이면(브라우저 기억) 평가 손익으로 돌려놓는다
   if ((await T.txt('.numhead .on')) === '오늘 등락') { await T.eval(`document.querySelector('.numhead button').click()`); await sleep(500); }
   const r0 = await T.txt('.hold-row .pr');
@@ -210,9 +214,14 @@ try {
   await T.c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b[0], y: b[1], button: 'left', buttons: 1, clickCount: 1 });
   await T.c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b[0], y: b[1], button: 'left', buttons: 0, clickCount: 1 });
   await sleep(800);
+  check(await T.has('.stock-detail .price'), '보유 줄의 오른쪽 금액으로 종목 상세를 열 수 있다');
+  await T.eval(`document.querySelector('[aria-label="종목 목록으로"]').click()`);
+  await sleep(400);
+  await T.eval(`document.querySelector('.numhead button').click()`);
+  await sleep(400);
   const r1 = await T.txt('.hold-row .pr');
-  check(/원 \(\d+\.\d%\)/.test(r0) && /^[+-]?\d+\.\d%$/.test(r1.split('\n')[1] ?? '') && (await T.txt('.numhead .on')) === '오늘 등락', '보유 숫자를 누르면 평가 손익 → 오늘 등락', `${r0.replace('\n', ' ')} → ${r1.replace('\n', ' ')}`);
-  await T.snap('mine-today', '숫자를 누른 뒤(오늘 등락)');
+  check(/원 \(\d+\.\d%\)/.test(r0) && /^[+-]?\d+\.\d%$/.test(r1.split('\n')[1] ?? '') && (await T.txt('.numhead .on')) === '오늘 등락', '표시 전환 버튼으로 평가 손익에서 오늘 등락으로', `${r0.replace('\n', ' ')} → ${r1.replace('\n', ' ')}`);
+  await T.snap('mine-today', '표시를 전환한 뒤(오늘 등락)');
   await T.c.goto(`${TEST}#1830-moment-upper-open-still`, 3000);
   await sleep(800);
   if ((await T.txt('.numhead .on')) !== '오늘 등락') { await T.eval(`document.querySelector('.numhead button').click()`); await sleep(500); }

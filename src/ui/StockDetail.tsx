@@ -2,7 +2,8 @@
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
 // 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
 
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, debtOf, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
@@ -108,6 +109,7 @@ export function StockDetail({
   onBack,
   onChange,
   onNews,
+  guide,
 }: {
   game: Game;
   t: GameTime;
@@ -117,6 +119,7 @@ export function StockDetail({
   onBack: () => void;
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
+  guide?: ReactNode;
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
@@ -130,6 +133,9 @@ export function StockDetail({
   const q = quote(id, t);
   const data = series(id, range, t);
   const h = a.holdings[id];
+  const heldValue = h ? h.qty * q.price : 0;
+  const heldPnl = h ? (q.price - h.avg) * h.qty : 0;
+  const heldRate = h ? q.price / h.avg - 1 : 0;
   const open = isMarketOpen(t.minute);
   const news = latestNews(id, t);
   const watched = a.watch.includes(id);
@@ -171,14 +177,17 @@ export function StockDetail({
           }
         />
         <div className="scroll stock-detail-scroll">
+          {!order && guide}
           <div className="price">
-            <span className="t14 total">
-              {won(q.shown)}
-              <small>원</small>
-              {closeLabel && <small className="sub"> · {closeLabel}</small>}
-            </span>
+            <div className="trade-main-price">
+              <span className="t14 total">
+                {won(q.shown)}
+                <small>원</small>
+              </span>
+              <span className="t9 sub">{closeLabel || '현재가'}</span>
+            </div>
             <span className={`t11 ${tone(d / data.base)}`}>
-              {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label}</span>
+              {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label} 등락</span>
               {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
             </span>
             {q.after && (
@@ -195,42 +204,50 @@ export function StockDetail({
               </button>
             ))}
           </div>
-          <div className="hold px6 stock-hold">
-            <div className="kv">
-              <span className="t9 sub">내 보유</span>
-              <span className={h ? 't11' : 't11 sub'}>{h ? `${won(h.qty)}주 · 평균 ${won(h.avg)}원` : '0주'}</span>
-            </div>
-            {h && (
-              <>
-                <div className="kv">
-                  <span className="t9 sub">평가 금액</span>
-                  <span className="t11">{won(h.qty * q.price)}원</span>
-                </div>
+          <section className="hold stock-hold" aria-label="내 보유">
+            <h2 className="t11b">내 보유</h2>
+            {h ? (
+              <div className="holding-metrics">
                 <div className="kv">
                   <span className="t9 sub">평가 손익</span>
-                  {(() => {
-                    const pnl = (q.price - h.avg) * h.qty;
-                    return (
-                      <span className={`t11 ${tone(q.price / h.avg - 1)}`}>
-                        {signedWon(pnl)} ({plainPct(q.price / h.avg - 1)})
-                      </span>
-                    );
-                  })()}
+                  <span className={`t11 ${tone(heldRate)}`}>{signedWon(heldPnl)} ({plainPct(heldRate)})</span>
                 </div>
-              </>
+                <div className="kv">
+                  <span className="t9 sub">평가 금액</span>
+                  <span className="t11">{won(heldValue)}원</span>
+                </div>
+                <div className="kv">
+                  <span className="t9 sub">보유 수량</span>
+                  <span className="t11">{won(h.qty)}주</span>
+                </div>
+                <div className="kv">
+                  <span className="t9 sub">평균 단가</span>
+                  <span className="t11">{won(h.avg)}원</span>
+                </div>
+              </div>
+            ) : (
+              <span className="t9 sub">보유 주식이 없어요.</span>
             )}
-          </div>
+          </section>
           {news && (
-            <button type="button" className="newsrow px6" onClick={() => onNews({ item: news.item, day: news.day })}>
-              <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>
-              <span className="t9 tt">{news.item.title}</span>
-              <span className="t9 sub">{news.when}</span>
-            </button>
+            <section className="stock-news">
+              <h2 className="t11b">최근 소식</h2>
+              <button type="button" className="newsrow" onClick={() => onNews({ item: news.item, day: news.day })}>
+                <span className="stock-news-story">
+                  <span className="stock-news-meta">
+                    <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>
+                    <span className="t9 sub">{news.when}</span>
+                  </span>
+                  <span className="t9 tt">{news.item.title}</span>
+                </span>
+                <Icon name="r" size={20} />
+              </button>
+            </section>
           )}
         </div>
         {open && (noBuy || noSell) && (
           <div className="note t9" role="status">
-            {noBuy ? '상한가라 파는 사람이 없어요.\n풀릴 때까지 매수할 수 없어요.' : '하한가라 사는 사람이 없어요.\n풀릴 때까지 매도할 수 없어요.'}
+            {noBuy ? '상한가라 지금은 매수할 수 없어요.' : '하한가라 지금은 매도할 수 없어요.'}
           </div>
         )}
         <div className="acts">
@@ -257,6 +274,7 @@ export function StockDetail({
           t={t}
           id={id}
           side={order}
+          guide={guide}
           onBack={() => setOrder(null)}
           onDone={(r) => {
             traded(game, id, r.side, r.price, t);
@@ -278,7 +296,7 @@ export function StockDetail({
   );
 }
 
-function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void }) {
+function Order({ game, t, id, side, onBack, onDone, guide }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void; guide?: ReactNode }) {
   const a = game.account;
   const [typed, setTyped] = useState(0);
   // "최대"를 눌렀으면 체결 때까지 최대를 따라간다 (값이 움직여도 1주 넘쳐 꺼지지 않게). 숫자를 누르면 그 수로
@@ -292,7 +310,14 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const canCredit = isBuy && !firstDayOn(game);
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
-  const mx = isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
+  const blocked = !isMarketOpen(t.minute)
+    ? closedText(t)
+    : isBuy && q.lock === 'upper'
+      ? TRADE_FAIL_TEXT.upperLimit
+      : !isBuy && q.lock === 'lower'
+        ? TRADE_FAIL_TEXT.lowerLimit
+        : '';
+  const mx = blocked ? 0 : isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
   const qty = atMax ? mx : typed;
   const over = qty > mx;
   const name = isBuy ? '매수' : '매도';
@@ -322,15 +347,17 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   // 마이너스 통장: 매수만 막는다 (매도는 된다). 신용으로도 못 산다
   const minus = isBuy && a.cash < 0;
   // 1주도 못 사면 왜 그런지 한 줄. 현금이 없어도 신용으로 살 수 있으면 신용으로 바꾸는 단추 (사건 창의 살래요로 왔을 때 막히지 않게)
-  const zero = isBuy && mx === 0 && !minus && q.lock !== 'upper';
+  const zero = isBuy && mx === 0 && !minus && !blocked;
   const toCredit = zero && canCredit && !credit && maxBuy(a, world, t, id, 'credit') > 0;
   const noCash = a.cash > 0 ? '현금이 모자라요' : '현금이 없어요';
   const zeroText = !zero ? '' : credit ? '신용 한도를 다 썼어요. 1주도 살 수 없어요.' : toCredit ? `${noCash} · 신용으로 살 수 있어요` : canCredit ? `${noCash} · 신용 한도도 다 썼어요` : `${noCash}. 1주도 살 수 없어요.`;
   const warn =
+    blocked ||
     fail ||
     (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') ||
-    (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요. 최대 ${won(mx)}주까지 돼요.` : `가진 것보다 많아요. 최대 ${won(mx)}주까지 돼요.`) : '') ||
-    zeroText;
+    zeroText ||
+    (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요.` : '보유 수량보다 많아요.') : '') ||
+    (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '');
   const cost = qty * q.price;
   // 신용으로 빌리는 돈 (현금을 먼저 쓴다), 매도로 먼저 갚는 빌린 돈
   const loan = credit ? Math.max(0, cost - Math.max(0, a.cash)) : 0;
@@ -338,26 +365,14 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const repay = !isBuy ? Math.min(debt, cost) : 0;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
   return (
-    <div className="over">
+    <div className="over trade-order">
       <PanelHeader
         className="bar trade-header"
         title={<span className="t11b">{q.stock.name} {name}</span>}
         leading={<IconButton icon="back" label="종목 화면으로" className="ic" onClick={onBack} />}
-        actions={<span className="t9 sub trade-price">지금 {won(q.price)}원</span>}
+        actions={<span className="t9 sub trade-price">1주 {won(q.price)}원</span>}
       />
-      <div className="qty">
-        <span className="t9 sub">몇 주 {name}할까요?</span>
-        <span className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}주</span>
-        {/* 넘치면 금액 대신 그 까닭을 수량 바로 아래에 (주문 후 잔액이 큰 마이너스로 보이지 않게) */}
-        {warn ? (
-          <span className="t9 qwarn" role="status">
-            {warn}
-          </span>
-        ) : (
-          <span className="t9 sub">{qty ? `약 ${won(qty * q.price)}원` : '아래에서 수량을 눌러 주세요'}</span>
-        )}
-      </div>
-      <div className="order-info scroll">
+      <div className="scroll trade-order-scroll">
         <div className="order-options">
           {canCredit && (
             <div className="pay" role="group" aria-label="매수에 쓰는 돈">
@@ -367,7 +382,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
                   ['credit', '신용'],
                 ] as [PayMode, string][]
               ).map(([m, label]) => (
-                <button key={m} type="button" className="t9 px6" aria-pressed={pay === m} onClick={() => pickMode(m)}>
+                <button key={m} type="button" className="t9" aria-pressed={pay === m} onClick={() => pickMode(m)}>
                   {label}
                 </button>
               ))}
@@ -375,7 +390,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
           )}
           {toCredit ? (
             <div className="pct">
-              <button type="button" className="t9 px6 to-credit" onClick={() => pickMode('credit')}>
+              <button type="button" className="t9 to-credit" onClick={() => pickMode('credit')}>
                 신용으로 바꾸기
               </button>
             </div>
@@ -390,7 +405,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
                 <button
                   key={label}
                   type="button"
-                  className="t9 px6"
+                  className="t9"
                   aria-pressed={p === 1 ? atMax : undefined}
                   onClick={() => {
                     setFail('');
@@ -404,43 +419,60 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
             </div>
           )}
         </div>
-        <div className="sum px6">
-          <div className="kv">
-            <span className="t9 sub">{name} 가능</span>
-            <span className="t9">최대 {won(mx)}주</span>
+        <div className="qty trade-qty">
+          <div>
+            <span className="t9 sub">수량</span>
+            <strong className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}<small>주</small></strong>
           </div>
-          {/* 신용 매수는 주문 후 잔액 대신 빌리는 돈 (현금을 먼저 다 쓰므로) */}
-          {credit ? (
+          <div>
+            <span className="t9 sub">예상 금액</span>
+            <strong className="t11b">{qty ? `${won(cost)}원` : '—'}</strong>
+          </div>
+        </div>
+        <div className="sum trade-order-summary">
+          <div className="trade-order-values">
             <div className="kv">
-              <span className="t9 sub">신용으로 빌리는 돈</span>
-              <span className={over ? 't9 sub' : 't9'}>{over ? '-' : `${won(loan)}원`}</span>
+              <span className="t9 sub">{name} 가능</span>
+              <span className="t9">{won(mx)}주</span>
             </div>
-          ) : (
-            <>
-              {!isBuy && debt > 0 && (
-                <div className="kv">
-                  <span className="t9 sub">먼저 갚는 신용</span>
-                  <span className="t9">{won(repay)}원</span>
-                </div>
-              )}
+            <div className="kv">
+              <span className="t9 sub">{credit ? '신용으로 빌리는 돈' : '주문 후 잔액'}</span>
+              <span className="t9">{over || blocked ? '—' : `${won(credit ? loan : after)}원`}</span>
+            </div>
+            {!isBuy && debt > 0 && (
               <div className="kv">
-                <span className="t9 sub">주문 후 잔액</span>
-                <span className={over && isBuy ? 't9 sub' : 't9'}>{over && isBuy ? '-' : `${won(after)}원`}</span>
+                <span className="t9 sub">먼저 갚는 신용</span>
+                <span className="t9">{over || blocked ? '—' : `${won(repay)}원`}</span>
               </div>
-            </>
+            )}
+          </div>
+          {warn && (
+            <div className="t9 qwarn" role="status">
+              {warn}
+            </div>
           )}
         </div>
-      </div>
-      <div className="pad">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '모두 지움', '0', '지움'].map((k) => (
-          <button key={k} type="button" className={`${k.length > 1 ? 't9 sub' : 't11'} px6`} onClick={() => press(k)}>
-            {k}
-          </button>
-        ))}
+        {credit && (
+          <div className="trade-risk">
+            {guide || (
+              <div className="trade-risk-note">
+                <Icon name="warning" size={22} />
+                <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% 이자 · 담보가 모자라면 반대매매로 주식이 팔려요.</span>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="pad" role="group" aria-label="수량 숫자판">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '모두 지움', '0', '지움'].map((k) => (
+            <button key={k} type="button" className={k.length > 1 ? 't9 sub' : 't11'} onClick={() => press(k)}>
+              {k}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="acts">
-        <button type="button" className={`act ui-action t11b ${side}`} disabled={!qty || over} onClick={go}>
-          {qty && !over ? `${won(qty)}주 ${name}` : name}
+        <button type="button" className={`act ui-action t11b ${side}`} disabled={!qty || over || !!blocked} onClick={go}>
+          {qty ? `${won(qty)}주 ${name}` : name}
         </button>
       </div>
     </div>
@@ -449,13 +481,13 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
 
 function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
   return (
-    <div className="over done">
+    <div className="over done trade-done">
       <Icon className="trade-done-mark" name="check" size={56} />
       <span className="t14">
         {won(done.qty)}주를 {done.side === 'buy' ? '매수했어요' : '매도했어요'}
       </span>
       <span className="t9 sub">
-        한 주에 {won(done.price)}원 · 모두 {won(done.amount)}원
+        1주 {won(done.price)}원 · 총 {won(done.amount)}원
       </span>
       {/* 신용: 빌린 돈, 판 돈으로 먼저 갚은 빌린 돈 */}
       {done.loan ? <span className="t9">신용으로 빌린 돈 {won(done.loan)}원</span> : null}
@@ -466,7 +498,7 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
           실현 손익 {signedWon(done.pnl)} ({plainPct(done.pnl / Math.max(1, done.amount - done.pnl))})
         </span>
       )}
-      <div className="acts" style={{ alignSelf: 'stretch', marginTop: 24, padding: 0 }}>
+      <div className="acts">
         <button type="button" className="act ok ui-action t11b" onClick={onOk}>
           확인
         </button>

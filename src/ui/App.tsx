@@ -1278,8 +1278,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       <div className="phone-area">
         {alert && <TopAlert item={alert} />}
-        {!guideInPhoneList && guideNote}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} guide={guideInPhoneList ? guideNote : null} />}
+        {!open && guideNote}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} guide={open ? guideNote : null} />}
       </div>
       {!anim && note && (
         <Notebook

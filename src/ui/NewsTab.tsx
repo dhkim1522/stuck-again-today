@@ -42,16 +42,20 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
           {g.items.map((e) => {
             const m = newsMove(e, t);
             return (
-              <button key={e.item.id} type="button" className="news px6" onClick={() => onOpen(e)}>
-                <span className="m">
-                  <span className={`tag px6 t9${newsTag(e.item.tag)}`}>{e.item.tag}</span>
-                  <span className="t9 sub">{newsWhen(e)}</span>
-                  {!game.seen.includes(e.item.id) && <i className="new" aria-label="새 소식" />}
+              <button key={e.item.id} type="button" className="news" onClick={() => onOpen(e)}>
+                <span className="news-feed-title-row">
+                  <span className="news-feed-title">{e.item.title}</span>
+                  {!game.seen.includes(e.item.id) && <i className="new" role="img" aria-label="새 소식" />}
                 </span>
-                <span className="news-feed-title">{e.item.title}</span>
-                <span className="news-feed-move t9">
-                  <span className="sub">{m.label}</span>
-                  <strong className={tone(m.change)}>{pct(m.change)}</strong>
+                <span className="news-feed-details">
+                  <span className="news-feed-move">
+                    <span className="sub">{m.label}</span>
+                    <strong className={tone(m.change)}>{pct(m.change)}</strong>
+                  </span>
+                  <span className="m news-feed-meta">
+                    <span className={`tag px6${newsTag(e.item.tag)}`}>{e.item.tag}</span>
+                    <span className="sub">{newsWhen(e)}</span>
+                  </span>
                 </span>
               </button>
             );

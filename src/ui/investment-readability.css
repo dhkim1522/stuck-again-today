@@ -23,29 +23,42 @@
 .sheet .tabs.ui-tabs button[aria-current="page"] .icon { color: currentColor; }
 
 .sheet .mine-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-  margin: 10px 20px 8px;
-  padding: 10px 12px;
+  gap: 0;
+  margin: 8px 20px 0;
+  padding: 8px 12px 9px;
   background: var(--card);
   border-radius: var(--ui-radius);
 }
+.mine-overview > .sub { font-size: 16px; line-height: 20px; }
+.mine-overview > .total { font-size: 33px; line-height: 38px; overflow-wrap: anywhere; }
+.today-metric { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 16px; line-height: 22px; }
+.today-metric strong { font-size: 18px; overflow-wrap: anywhere; }
 
-.investment-metric { display: grid; align-content: start; gap: 2px; }
-.investment-metric > .total { overflow-wrap: anywhere; padding-bottom: 2px; }
-.today-metric { padding-left: 12px; border-left: 2px solid var(--line); text-align: right; }
-.today-metric strong { line-height: 24px; }
-.today-metric > :last-child { font-size: 16px; line-height: 20px; overflow-wrap: anywhere; }
+.sheet .account-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 40px);
+  min-height: var(--ui-touch);
+  margin-inline: 20px;
+  padding: 4px 3px 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+  text-align: left;
+}
+.account-summary strong { font-size: 18px; overflow-wrap: anywhere; }
+.account-summary-action { display: flex; align-items: center; gap: 3px; }
+.account-summary:active { background: var(--card); }
+.account-summary[aria-expanded="true"] .icon { transform: rotate(180deg); }
 
 .sheet .investment-breakdown {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
-  margin-top: 0;
-  padding: 9px 12px 10px;
+  margin-top: 5px;
+  padding: 6px 12px;
   border-radius: var(--ui-radius);
 }
 
@@ -54,23 +67,77 @@
 .investment-breakdown .kv > :first-child { font-size: 16px; line-height: 20px; }
 .investment-breakdown .kv > :last-child { font-size: 20px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
 .mine-list .credit-box { margin-top: 8px; padding: 8px 12px; gap: 0; }
-.mine-list .credit-box .repay-btn { height: max(44px, var(--touch-size, 44px)); }
-.mine-list .stick { padding-top: 10px; }
-.mine-list .stick::after { height: 4px; }
-.sheet .mine-list .chips { height: auto; }
-.sheet .mine-list .chips :is(.chip, .sort) { height: max(44px, var(--touch-size, 44px)); }
-.mine-list .numhead { margin-top: 0; }
-.mine-list .numhead, .mine-list .numhead button { height: max(44px, var(--touch-size, 44px)); }
-.mine-list .numhead button { font-size: 16px; }
+.mine-list .credit-box .repay-btn { height: var(--ui-touch); }
+.mine-list .stick { padding-top: 5px; }
+.sheet :is(.mine-list, .discover-list) .stick::after { display: none; }
+.mine-list-controls {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-inline: 20px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet .mine-list-controls .chips { height: auto; gap: 4px; margin: 0; }
+.sheet :is(.mine-list-controls, .news-feed-head) .chip {
+  min-width: var(--ui-touch);
+  height: var(--ui-touch);
+  padding-inline: 9px;
+  border-radius: var(--ui-radius);
+  clip-path: none;
+  font-size: 16px;
+}
+.sheet :is(.mine-list-controls, .news-feed-head) .chip[aria-pressed="true"] { background: var(--ui-focus); color: var(--bg); }
+.sheet .mine-list .numhead { height: auto; margin: 0 0 0 auto; }
+.sheet .mine-list .numhead button, .sheet :is(.mine-list, .discover-list) .sort {
+  min-width: var(--ui-touch);
+  min-height: var(--ui-touch);
+  height: auto;
+  gap: 3px;
+  padding: 0 6px;
+  background: none;
+  color: var(--sub);
+  border-radius: var(--ui-radius);
+  font-size: 16px;
+}
+.sheet .mine-list .numhead button:active, .sheet :is(.mine-list, .discover-list) .sort:active { background: var(--card); }
+.mine-list-controls .chips + .sort { margin-left: auto; }
+.num-swap { color: var(--sub); font-size: 18px; }
+.sort .sort-up { transform: rotate(180deg); }
 
-.sheet :is(.mine-list, .discover-list) .row { min-height: max(60px, var(--touch-size, 44px)); height: auto; box-shadow: inset 0 -1px var(--line); }
-.sheet :is(.mine-list, .discover-list) .row .nm > :first-child { font-size: 19px; font-weight: 700; line-height: 24px; }
-.sheet :is(.mine-list, .discover-list) .row .pr > :first-child { font-size: 19px; line-height: 24px; }
+.sheet :is(.mine-list, .discover-list) .row {
+  min-height: max(68px, var(--ui-touch));
+  height: auto;
+  padding-block: 3px;
+  box-shadow: inset 0 -1px var(--line);
+}
+.sheet .mine-list .hold-row:active { background: var(--card); }
+.sheet .mine-list .hold-row :is(.main, .pr) { height: auto; padding: 0; }
+.sheet .mine-list .hold-row { gap: 12px; }
+.sheet :is(.mine-list, .discover-list) .row .nm > span {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.sheet :is(.mine-list, .discover-list) .row .nm > :first-child { font-size: 19px; font-weight: 700; line-height: 23px; }
+.sheet :is(.mine-list, .discover-list) .row .pr { max-width: 53%; text-align: right; overflow-wrap: anywhere; }
+.sheet :is(.mine-list, .discover-list) .row .pr > :first-child { font-size: 19px; line-height: 23px; }
 .sheet :is(.mine-list, .discover-list) .row :is(.pr, .nm) > :last-child { font-size: 16px; line-height: 20px; }
-.sheet .mine-list .hold-row :is(.main, .pr) { min-height: max(60px, var(--touch-size, 44px)); height: auto; }
-.sheet .discover-list :is(.findbar, .findbox, .findbox input, .sort) { height: max(44px, var(--touch-size, 44px)); }
-.sheet .discover-list .sectors button { height: max(44px, var(--touch-size, 44px)); }
-.sheet .discover-list .count { margin-top: 4px; }
+.sheet .discover-list :is(.findbar, .findbox, .findbox input, .sectors button) { height: var(--ui-touch); }
+.sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
+.sheet .discover-list .findbox input { padding-block: 0; font-size: 19px; }
+.sheet .discover-list .findbox:focus-within { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+.discover-list .sectors { position: relative; margin-top: 4px; }
+.sheet .discover-list .sectors button { min-width: var(--ui-touch); font-size: 16px; }
+.discover-results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet .discover-results .count { margin: 0; height: auto; font-size: 16px; }
 
 .sheet .stock-detail { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sheet .stock-detail-scroll { padding-bottom: 10px; }
@@ -101,19 +168,34 @@
 .news-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--sheet); }
 .news-feed-head h2 { margin: 0; font-size: 23px; }
 .news-feed-head .pane-chips { margin: 0; height: auto; }
-.news-feed-head .chip { min-height: max(44px, var(--touch-size, 44px)); }
-.news-feed .day { height: auto; padding: 8px 0 6px; }
-.news-feed .news { padding: 8px 12px 9px; gap: 5px; }
-.news-feed .news-feed-title { font-size: 19px; line-height: 1.24; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
-.news-feed-move { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; font-size: 16px; line-height: 20px; }
-.news-feed-move strong { white-space: nowrap; }
+.news-feed .day { height: auto; padding: 8px 0 5px; font-size: 16px; }
+.news-feed .news {
+  min-height: var(--ui-touch);
+  margin: 0;
+  padding: 7px 0 9px;
+  gap: 5px;
+  background: none;
+  border-bottom: 1px solid var(--line);
+}
+.news-feed .news:active { background: var(--card); }
+.news-feed-title-row { width: 100%; display: flex; align-items: baseline; gap: 8px; }
+.news-feed .news-feed-title { font-size: 20px; line-height: 1.24; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.news-feed .news .new { flex: none; margin-left: 0; border-radius: 1px; }
+.news-feed-details {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px 12px;
+  width: 100%;
+  font-size: 16px;
+  line-height: 20px;
+}
+.news-feed-move { display: flex; flex-wrap: wrap; gap: 0 5px; align-items: baseline; }
+.news-feed .news-feed-meta { gap: 6px; flex-wrap: wrap; }
+.news-feed .news-feed-meta .tag { padding: 1px 6px; font-size: 15px; }
 
 [data-compact] .sheet > .tabs { height: max(58px, var(--touch-size, 44px)); }
-[data-compact] .sheet .mine-overview { margin-block: 7px 6px; padding-block: 6px; }
-[data-compact] .sheet .investment-breakdown { padding-block: 6px; }
-[data-compact] .sheet .mine-list .stick { padding-top: 6px; }
-[data-compact] .sheet .mine-list .hold-row,
-[data-compact] .sheet .mine-list .hold-row :is(.main, .pr) {
-  min-height: max(54px, var(--ui-touch));
-}
+[data-compact] .sheet .mine-overview { margin-top: 5px; padding-block: 6px; }
+[data-compact] .sheet :is(.mine-list, .discover-list) .row { min-height: max(54px, var(--ui-touch)); }
 [data-compact] .stock-detail > .acts .act { height: 48px; }

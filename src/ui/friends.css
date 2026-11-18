@@ -164,7 +164,7 @@ button.fw-row:active { background: var(--card); }
 .event-layer.fr-layer, .event-layer.lot-layer, .event-layer.ac-layer { z-index: 6; }
 .event-layer.fr-layer .scrim, .event-layer.lot-layer .scrim, .event-layer.ac-layer .scrim { animation: fade 400ms var(--ease-out) both; }
 .event-layer.fr-layer .modal, .event-layer.lot-layer .modal, .event-layer.ac-layer .modal { animation: rise 400ms var(--ease-out) both; }
-.fr-copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; }
+.fr-copy { min-width: var(--ui-touch); min-height: var(--ui-touch); padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; }
 .fr-copy:active { background: var(--card); }
 .fr-addm .btn:disabled, .ac-modal .btn:disabled { background: var(--line); color: var(--dim); box-shadow: none; padding-bottom: 0; cursor: default; }
 /* ───────── 즉석 복권 ───────── */

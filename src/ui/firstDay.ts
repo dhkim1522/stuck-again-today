@@ -29,7 +29,7 @@ export interface Screen {
   tab: string;
   /** 폰 안: 목록 / 종목 화면 / 매수 주문(수량 0) / 매수 주문(1주 이상) / 그 밖(매도 주문, 체결 화면) */
   view: 'list' | 'stock' | 'qty0' | 'qty' | 'other';
-  /** 종목 화면에 내 보유 카드가 있다 */
+  /** 열린 종목의 주식을 보유하고 있다 */
   hold: boolean;
   /** 위쪽 배속 단추가 보인다 */
   speed: boolean;
@@ -72,14 +72,17 @@ export function stepNow(g: Game, t: GameTime, s: Screen): StepId | null {
     if (s.view === 'other') return null;
     return s.tab === 'discover' ? 'pick' : 'discover';
   }
-  // 산 뒤: 결산 → (누를 곳이 없는 단계) → 잠자기
+  // 결산이 뜨면 다른 안내보다 먼저 보여 준다
   if (s.settle) return 'settle';
   if (s.view === 'qty0' || s.view === 'qty' || s.view === 'other') return null;
-  const settled = done.includes('settle');
+  // 결산 뒤에는 잠자기로 이어진다. 배속을 못 봤다면 따라 하기 뒤 일반 안내가 맡는다.
+  if (done.includes('settle')) {
+    if (s.canSleep) return 'sleep';
+    if (s.open) return 'closeSleep';
+    return null;
+  }
   for (const id of EXPLANATION_STEPS) {
     if (done.includes(id)) continue;
-    // 결산을 본 뒤에는 "기다리면 돼요"·"저녁 8시면 결산"은 지난 말이라 건너뛴다
-    if (settled && id !== 'speed') continue;
     if (id === 'wait' && !(s.open && s.view === 'stock' && s.hold)) continue;
     // 배속 단추는 폰을 닫아야 보인다: 폰이 열려 있으면 말없이 기다리지 않고 닫기를 안내한다
     if (id === 'speed' && !s.speed) {
@@ -88,17 +91,14 @@ export function stepNow(g: Game, t: GameTime, s: Screen): StepId | null {
     }
     return id;
   }
-  if (settled && s.canSleep) return 'sleep';
-  // 결산을 닫았는데 폰이 열려 있으면 잠자기 단추가 안 보인다
-  if (settled && s.open) return 'closeSleep';
   return null;
 }
 
-/** 산 뒤 기다리기는 종목 화면에서만: 다른 데로 갔으면 건너뛴 것으로 (폰을 닫거나 목록으로) */
+/** 산 뒤 기다리기는 보유한 종목에서만: 폰을 닫거나 목록·미보유 종목으로 가면 건너뛴다 */
 export function skipWaitIfGone(g: Game, s: Screen): void {
   const f = g.guide.firstDay;
   if (!f || !g.account.everBought || f.done.includes('wait')) return;
-  if (!s.open || s.view === 'list') passStep(g, 'wait');
+  if (!s.open || s.view === 'list' || (s.view === 'stock' && !s.hold)) passStep(g, 'wait');
 }
 
 export function stepOf(id: StepId): FirstDayStep {

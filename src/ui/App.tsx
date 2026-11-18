@@ -1392,7 +1392,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
             settle: !!settle,
             open,
             tab,
-            view: view.kind === 'stock' ? 'stock' : 'list',
+            stockId: view.kind === 'stock' ? view.id : undefined,
           }}
         />
       )}

@@ -17,8 +17,8 @@ interface Rect {
   h: number;
 }
 
-/** 화면이 지금 그대로라면 알 수 있는 것만 받는다. 폰 안의 주문 화면·보유 카드·배속 단추는 화면에서 직접 본다 */
-export type ScreenBase = Omit<Screen, 'view' | 'hold' | 'speed'> & { view: 'list' | 'stock' };
+/** 화면이 지금 그대로라면 알 수 있는 것만 받는다. 폰 안의 주문 화면과 배속 단추는 화면에서 직접 본다 */
+export type ScreenBase = Omit<Screen, 'view' | 'hold' | 'speed'> & { stockId?: string };
 
 const STAGE_W = 390;
 const STAGE_H = 844;
@@ -29,7 +29,7 @@ const all = (sel: string) => [...document.querySelectorAll(sel)].filter(visible)
 /** 폰 안의 주문 화면 (StockDetail.tsx Order·DoneView): 매수 주문이면 수량으로, 매도 주문·체결 화면이면 그 밖 */
 function phoneView(base: ScreenBase): Screen['view'] {
   const over = all('.sheet .over')[0];
-  if (!over) return base.view;
+  if (!over) return base.stockId ? 'stock' : 'list';
   if (over.classList.contains('done') || !over.querySelector('.act.buy')) return 'other';
   const n = Number((over.querySelector('.qty .big')?.textContent ?? '').replace(/[^\d]/g, ''));
   return n > 0 ? 'qty' : 'qty0';
@@ -131,11 +131,13 @@ export function FirstDayCoach({
   /** 말풍선이 떠 있나 (그동안 처음 안내 한 줄은 기다린다) */
   onShow?: (on: boolean) => void;
 }) {
-  const [screen, setScreen] = useState<Screen>({ ...base, view: base.view, hold: false, speed: false });
+  const [screen, setScreen] = useState<Screen>({ ...base, view: base.stockId ? 'stock' : 'list', hold: false, speed: false });
   const [{ rect, height }, setTarget] = useState<{ rect: Rect | null; height: number }>({ rect: null, height: STAGE_H });
   const [, redraw] = useState(0);
   const baseRef = useRef(base);
-  baseRef.current = base;
+  useLayoutEffect(() => {
+    baseRef.current = base;
+  }, [base]);
 
   // 화면을 자주 다시 본다: 폰 시트가 올라오는 동안에도 빛낼 곳이 따라가게
   useEffect(() => {
@@ -145,14 +147,20 @@ export function FirstDayCoach({
       if (ms - last > 120) {
         last = ms;
         const b = baseRef.current;
-        const s: Screen = { ...b, view: b.open ? phoneView(b) : b.view, hold: visible(document.querySelector('.sheet .hold')), speed: visible(document.querySelector('.hud .speed')) };
+        const s: Screen = {
+          ...b,
+          view: b.open ? phoneView(b) : 'list',
+          // 주문은 종목 상세에서 갱신하므로 부모 화면이 다시 그려지기 전에 보유 수량을 읽는다.
+          hold: !!b.stockId && (game.account.holdings[b.stockId]?.qty ?? 0) > 0,
+          speed: visible(document.querySelector('.hud .speed')),
+        };
         setScreen((p) => (JSON.stringify(p) === JSON.stringify(s) ? p : s));
       }
       raf = requestAnimationFrame(look);
     };
     raf = requestAnimationFrame(look);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [game]);
 
   useEffect(() => skipWaitIfGone(game, screen), [game, screen]);
   const step = force ?? stepNow(game, t, screen);

@@ -161,21 +161,26 @@ describe('첫날 따라 하기', () => {
     expect(F.stepNow(g, night, scene({ canSleep: true }))).toBeNull();
   });
 
-  it('산 뒤 종목 화면을 떠났으면 기다리기는 건너뛰고, 결산을 먼저 봤으면 배속만 남긴다', () => {
+  it('산 뒤 미보유 종목에서는 기다리기를 건너뛰고, 결산 뒤에는 잠자기를 먼저 안내한다', () => {
     const g = G.start('여덟');
     const d0 = g.clock.game.day;
     const t = { day: d0, minute: 19 * 60 + 58 };
     sync(g.account, G.world, t);
     const id = Object.keys(G.world.day(d0).stocks)[0]!;
     expect(buy(g.account, G.world, t, id, 1).ok).toBe(true);
-    F.skipWaitIfGone(g, scene());
+    const unheld = scene({ open: true, view: 'stock', hold: false });
+    expect(F.stepNow(g, t, unheld)).toBe('clock');
+    F.skipWaitIfGone(g, unheld);
     expect(g.guide.firstDay!.done).toContain('wait');
     const night = { day: d0, minute: 20 * 60 + 1 };
     expect(F.stepNow(g, night, scene({ settle: true }))).toBe('settle');
     F.passStep(g, 'settle');
-    expect(F.stepNow(g, night, scene({ canSleep: true }))).toBe('speed');
-    F.passStep(g, 'speed');
+    expect(F.stepNow(g, night, scene({ open: true, view: 'stock', speed: false }))).toBe('closeSleep');
     expect(F.stepNow(g, night, scene({ canSleep: true }))).toBe('sleep');
+    F.endFirstDay(g, d0);
+    g.guide.seen.push('first-icons', 'first-friends');
+    checkGuides(g, { day: d0 + 1, minute: 7 * 60 }, { open: false, anim: false, speed: true });
+    expect(nextGuide(g)?.id).toBe('first-speed');
   });
 
   it('예전부터 하던 사람(따라 하기 없음)에게는 나오지 않는다', () => {

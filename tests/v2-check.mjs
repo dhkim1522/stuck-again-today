@@ -101,7 +101,7 @@ try {
   check(inst.link && inst.display === 'standalone' && inst.icons.every(Boolean) && inst.sw, '홈 화면 설치: 매니페스트·아이콘·서비스 워커가 있다');
   check(inst.reg > 0, '배포판(빌드)에서는 서비스 워커가 등록된다', `등록 ${inst.reg}`);
 
-  // ───────── 2. 진짜 저장으로 이어서: 처음 시작 → 갈림길 → 월세·생활비 → 리셋 ─────────
+  // ───────── 2. 진짜 저장으로 이어서: 처음 시작 → 갈림길 → 월세·생활비 ─────────
   console.log('\n[2] 진짜 저장으로 갈림길 이어서');
   await c.goto(`${srv.base}`);
   await c.eval(`localStorage.clear()`);

@@ -208,8 +208,7 @@ const WC_EVENTS = ['wc.js', 'scene-event-window.js', 'scene-event-oil.js', 'scen
   console.log('만듦: mock-notebook', (page.length / 1024 / 1024).toFixed(2) + 'MB');
 }
 { // 설정 (2026-11-15): 위쪽 아이콘 둘(수첩·설정)과 설정 창. 탭 게임·소리·기록·테스트
-  const page = read('settings.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes)
-    .replace('/*__DATA__*/', () => 'var MONEY = ' + JSON.stringify(data('money.ts').MONEY) + ';');
+  const page = read('settings.src.html').replace('/*__FONTS__*/', () => fonts).replace('/*__ENGINE__*/', () => ENGINE).replace('/*__SCENE__*/', () => scenes);
   fs.writeFileSync(path.join(dir, 'out', 'mock-settings.page.html'), page);
   fs.writeFileSync(path.join(dir, 'out', 'mock-settings.html'), wrapDoc(page));
   console.log('만듦: mock-settings', (page.length / 1024 / 1024).toFixed(2) + 'MB');

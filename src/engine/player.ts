@@ -1,4 +1,4 @@
-// 플레이어: 계좌, 매수·매도, 월급·월세·생활비, 생활 카드, 20시 결산, 꿈이었다 리셋 (기획서 6장, 10장 4단계).
+// 플레이어: 계좌, 매수·매도, 월급·월세·생활비, 생활 카드, 20시 결산 (기획서 6장, 10장 4단계).
 //
 // 계좌는 "어디까지 정산했나(at)"를 기억한다. 화면은 지금 게임 시각까지 sync()를 부른 뒤 보여 주면 된다.
 // sync는 그사이 지나간 아침(생활비·월급·월세), 생활 카드, 20시 결산을 차례로 처리한다. 접속하지 않은 날도 같다.
@@ -86,7 +86,7 @@ export interface Credit {
   debt: number;
   /** 이자를 이날(epoch day)까지 붙였다 */
   paidThrough: number;
-  /** 지금까지 붙은 이자 합 (누적 수익에서 뺀다). 꿈이었다 리셋이면 0 */
+  /** 지금까지 붙은 이자 합 (누적 수익에서 뺀다) */
   interest: number;
   /** 결산 때 담보 부족이었던 거래일. 다음 거래일 08:00에 다시 보고 반대매매한다 */
   short?: number;
@@ -157,10 +157,11 @@ export interface Account {
   everBought: boolean;
   /** 처음 매수한 거래일 (오늘의 한 줄 firstBuy. 장부를 덜어 내도 남는다). 산 적 없으면 없음 */
   firstBuyDay?: number;
+  /** 옛 저장과 클라우드 기록 비교의 호환을 위해 보존하는 값 */
   resets: number;
-  /** 갈림길(src/data/milestones.ts): 뜬 것과 고른 것. 꿈이었다 리셋이면 비운다 */
+  /** 갈림길(src/data/milestones.ts): 뜬 것과 고른 것 */
   forks?: ForkShown[];
-  /** 지금까지 판 손익 합 (매도 값 − 평균 매수 단가 × 수량). 장부를 덜어 내도 남는다. 꿈이었다 리셋이면 0 */
+  /** 지금까지 판 손익 합 (매도 값 − 평균 매수 단가 × 수량). 장부를 덜어 내도 남는다 */
   realized?: number;
   /** 신용(빚투). 빌린 적이 없으면 없음 */
   credit?: Credit;
@@ -209,7 +210,7 @@ export function loadAccount(json: string): Account {
 }
 
 /**
- * realized가 생기기 전 저장: 마지막 꿈이었다 뒤의 장부를 처음부터 다시 따라가며 판 손익을 센다.
+ * realized가 생기기 전 저장: 마지막 reset 장부 항목 이후의 판 손익을 다시 센다.
  * 덜어 낸 장부라 산 기록이 없는 종목은 지금 가진 평균 단가로(그것도 없으면 판 값으로, 손익 0) 본다.
  */
 export function realizedFromLedger(a: Account): number {
@@ -891,26 +892,6 @@ function trimHistory(a: Account, day: number): void {
 /** 20시 결산 (그날 기록). 아직 결산 전이면 없음 */
 export function dailyRecord(a: Account, day: number): DayRecord | undefined {
   return a.days.find((d) => d.day === day);
-}
-
-// ───────────────────────── 꿈이었다 ─────────────────────────
-
-/** 내 재산만 처음으로. 세상(주가·뉴스·날짜)은 그대로 흐른다. 관심 종목은 남긴다 */
-export function dreamReset(a: Account, world: GameWorld, t: GameTime): void {
-  sync(a, world, t);
-  const total = portfolio(a, world, t).total;
-  a.holdings = {};
-  a.ledger.push({ day: t.day, minute: t.minute, kind: 'reset', amount: MONEY.startCash - a.cash, note: `리셋 전 총자산 ${Math.round(total)}원` });
-  a.cash = MONEY.startCash;
-  a.realized = 0;
-  // 빌린 돈도 꿈이었다
-  a.credit = undefined;
-  // 리셋은 손익이 아니다: 오늘 기준을 새로 잡는다
-  a.base = MONEY.startCash;
-  a.flow = 0;
-  a.resets += 1;
-  // 고른 갈림길도 처음으로 (원룸, 지하철)
-  a.forks = [];
 }
 
 /** 계좌 상태 이름 (평범/물림/대박) */

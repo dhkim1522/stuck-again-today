@@ -7,7 +7,6 @@ import {
   HISTORY,
   buy,
   chooseCard,
-  dreamReset,
   investProfit,
   loadAccount,
   maxBuy,
@@ -120,7 +119,7 @@ describe('누적 수익 (투자로 번 돈만)', () => {
     // 총자산 − 500만은 월급·생활비가 섞여 다르다
     expect(Math.abs(portfolio(a, world, later).total - MONEY.startCash - p.amount)).toBeGreaterThan(100_000);
   });
-  it('꿈이었다면 0, 예전 저장은 장부에서 다시 센다', () => {
+  it('예전 저장은 장부에서 판 손익을 다시 센다', () => {
     const a = newAccount(world, '2026-11-16');
     const t = { day: a.startDay, minute: 10 * 60 };
     buy(a, world, t, 'hanbit-semi', 10);
@@ -130,10 +129,6 @@ describe('누적 수익 (투자로 번 돈만)', () => {
     delete old.realized;
     expect(loadAccount(JSON.stringify(old)).realized).toBeCloseTo(want, 6);
     expect(realizedFromLedger(a)).toBeCloseTo(want, 6);
-    dreamReset(a, world, { day: a.startDay, minute: 15 * 60 });
-    expect(a.realized).toBe(0);
-    expect(investProfit(a, world, { day: a.startDay, minute: 15 * 60 }).amount).toBe(0);
-    expect(realizedFromLedger(a)).toBe(0);
   });
 });
 
@@ -291,17 +286,25 @@ describe('생활 카드', () => {
   });
 });
 
-describe('꿈이었다, 저장', () => {
-  it('재산만 처음으로 돌아가고 관심 종목은 남는다', () => {
-    const a = newAccount(world, '2026-11-16');
-    a.watch.push('saessak-bio');
-    buy(a, world, { day: a.startDay, minute: 10 * 60 }, 'saessak-bio', 100);
-    dreamReset(a, world, { day: a.startDay + 3, minute: 12 * 60 });
-    expect(a.cash).toBe(MONEY.startCash);
-    expect(a.holdings).toEqual({});
-    expect(a.watch).toEqual(['saessak-bio']);
-    expect(a.resets).toBe(1);
-    expect(portfolio(a, world, { day: a.startDay + 3, minute: 12 * 60 }).total).toBe(MONEY.startCash);
+describe('저장', () => {
+  it('옛 장부의 reset 이전 손익은 합치지 않고 저장된 계좌를 그대로 유지한다', () => {
+    const old = newAccount(world, '2026-11-16');
+    const day = old.startDay;
+    const stock = 'hanbit-semi';
+    delete old.realized;
+    old.resets = 1;
+    old.cash = MONEY.startCash + 50;
+    old.watch = [stock];
+    old.ledger = [
+      { day, minute: 600, kind: 'buy', amount: -100, stock, qty: 1, price: 100 },
+      { day, minute: 601, kind: 'sell', amount: 200, stock, qty: 1, price: 200 },
+      { day, minute: 602, kind: 'reset', amount: -100 },
+      { day, minute: 603, kind: 'buy', amount: -200, stock, qty: 1, price: 200 },
+      { day, minute: 604, kind: 'sell', amount: 250, stock, qty: 1, price: 250 },
+    ];
+    const loaded = loadAccount(saveAccount(old));
+    expect(loaded).toEqual({ ...old, firstBuyDay: day, realized: 50 });
+    expect(loadAccount(saveAccount(loaded))).toEqual(loaded);
   });
   it('저장했다 불러와도 같다', () => {
     const a = newAccount(world, '2026-11-16');

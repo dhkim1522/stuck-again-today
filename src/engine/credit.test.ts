@@ -8,7 +8,6 @@ import {
   creditRoom,
   dailyRecord,
   debtOf,
-  dreamReset,
   forcedSales,
   investProfit,
   loadAccount,
@@ -231,7 +230,7 @@ describe('담보 부족과 반대매매', () => {
   });
 });
 
-describe('총 자산과 꿈이었다', () => {
+describe('총 자산과 저장', () => {
   it('총 자산·오늘 손익은 빌린 돈을 뺀 내 돈으로 센다', () => {
     const a = leveraged();
     const t = at(a, 0, 14);
@@ -250,13 +249,6 @@ describe('총 자산과 꿈이었다', () => {
     expect(ownStocks(p)).toBeLessThan(p.stocks);
     a.cash += p.debt; // 현금으로 다 메울 수 있으면 주식 평가 금액 그대로
     expect(ownStocks(portfolio(a, world, t))).toBeCloseTo(p.stocks, 6);
-  });
-  it('꿈이었다 리셋이면 빌린 돈도 사라진다', () => {
-    const a = leveraged();
-    dreamReset(a, world, at(a, 2, 12));
-    expect(debtOf(a)).toBe(0);
-    expect(portfolio(a, world, at(a, 2, 12)).total).toBe(MONEY.startCash);
-    expect(investProfit(a, world, at(a, 2, 12)).amount).toBe(0);
   });
   it('저장했다 불러와도 같다', () => {
     const a = leveraged();

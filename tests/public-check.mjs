@@ -174,6 +174,8 @@ try {
   await c.clickText('기록', '.stab');
   await sleep(700);
   check(await has('.rec.acct'), '기록 탭에 "계정 · 닉네임" 줄과 로그아웃', await c.eval(`document.querySelector('.rec.acct')?.innerText.replace(/\\n/g,' ')`));
+  const recordActions = await c.eval(`[...document.querySelectorAll('[role=tabpanel][aria-label="기록"] button')].map(b=>b.textContent.trim())`);
+  check(JSON.stringify(recordActions) === JSON.stringify(['로그아웃']), '기록 탭에는 계정 동작만 있다', recordActions.join('|'));
   await snap('11-set-record', '설정 기록 탭');
 
   // ── 로그아웃 / 다시 로그인 ──
@@ -183,6 +185,7 @@ try {
   await c.eval(`[...document.querySelectorAll('.set-confirm button')].find(b=>b.textContent.trim()==='로그아웃').click()`);
   await sleep(1500);
   check(!(await has('.rec.acct')), '로그아웃 뒤 계정 줄 사라짐');
+  check(await c.eval(`document.querySelector('[role=tabpanel][aria-label="기록"]')?.textContent.includes('로그인한 계정 없음')`), '로그아웃 뒤 기록 탭에 빈 상태 표시');
   await closeSet();
   await openFriends();
   check(await has('.fw-intro'), '로그아웃 뒤 친구 창은 소개(가입 전)부터');

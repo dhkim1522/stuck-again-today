@@ -2,7 +2,7 @@
 // 주식을 안 하면 1년 뒤 약 1,600만 원. 바꾸면 npx tsx src/tools/player-months.ts로 1년을 굴려 본다.
 
 export const MONEY = {
-  /** 시작 자금 (꿈이었다 리셋 때도 이 금액으로) */
+  /** 시작 자금 */
   startCash: 5_000_000,
   /** 월급 실수령. 월급날(conditions.ts의 payday: 25일, 쉬는 날이면 앞당김) 아침에 들어온다 */
   salary: 2_500_000,

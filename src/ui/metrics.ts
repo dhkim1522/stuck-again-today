@@ -1,6 +1,6 @@
 // 지표 (V1 친구 공개, 사용자 결정 2026-11-14): "다음 날·7일 뒤에 다시 들어왔나"를 PostHog로 본다.
 // 열쇠는 VITE_POSTHOG_KEY(.env.local, 저장소에 올리지 않음). 열쇠가 없거나 화면 확인 주소(#1410 등)면 아무것도 보내지 않는다.
-// 보내는 것: 브라우저마다 붙는 이름 없는 번호, 무엇을 했는지(열기·시작·매매·결산·잠자기·꿈이었다·결산 카드 보내기/저장), 게임 날짜.
+// 보내는 것: 브라우저마다 붙는 이름 없는 번호, 무엇을 했는지(열기·시작·매매·결산·잠자기·결산 카드 보내기/저장), 게임 날짜.
 // 보내지 않는 것: 플레이어 이름, 돈 금액, 종목.
 
 import { devMode } from './game.ts';
@@ -29,7 +29,7 @@ if (import.meta.env.VITE_POSTHOG_KEY && on) {
   });
 }
 
-export function track(event: 'open' | 'start' | 'trade' | 'settle' | 'sleep' | 'work' | 'reset' | 'card' | 'logout' | 'speed' | 'ff' | 'firstday-skip' | 'firstday-done', props?: Record<string, unknown>): void {
+export function track(event: 'open' | 'start' | 'trade' | 'settle' | 'sleep' | 'work' | 'card' | 'logout' | 'speed' | 'ff' | 'firstday-skip' | 'firstday-done', props?: Record<string, unknown>): void {
   if (!on) return;
   if (capture) capture(event, props);
   else waiting.push([event, props]);

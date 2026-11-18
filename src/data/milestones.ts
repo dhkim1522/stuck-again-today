@@ -11,7 +11,6 @@
 //   - livingPerDay: 하루 생활비가 바뀌는 폭(원)
 //   - scene: 장면 바꾸기. 'home' = 집 장면이 이 판으로, 'commute' = 출퇴근 장면이 이 판으로(디자이너가 그린다. 그림이 없으면 지금 장면 그대로)
 // - askAgainDays: "아직"을 고르면 며칠(게임 날짜, 주말 포함) 뒤 아침에 다시 묻나. 그날 총자산이 at보다 적으면 넘어섰을 때 다시
-// - 꿈이었다 리셋을 하면 고른 것도 모두 처음으로 돌아간다(원룸, 지하철).
 
 export interface MilestoneChoice {
   label: string;

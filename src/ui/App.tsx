@@ -535,9 +535,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     setSwapIn(swap);
     setNote(openingTab(game));
   };
-  // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도), -dream(기록 탭의 꿈이었다 확인)·-logout(로그아웃 확인)
+  // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도)·-logout(로그아웃 확인)
   const [settings, setSettings] = useState<SetTab | null>(() =>
-    devFlags.includes('dream') || devFlags.includes('logout')
+    devFlags.includes('logout')
       ? 'record'
       : (toolsRequested || devFlags.includes('tools'))
         ? 'test'

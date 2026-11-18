@@ -3,7 +3,7 @@ import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import { createEventSource } from './events.ts';
 import { pickScene } from './scenes.ts';
-import { chooseFork, conditionsFor, dreamReset, livingCosts, newAccount, pendingFork, sceneVariants, stageName, sync } from './player.ts';
+import { chooseFork, conditionsFor, livingCosts, newAccount, pendingFork, sceneVariants, stageName, sync } from './player.ts';
 import { World } from './world.ts';
 
 const world = new World({ seed: '가', events: createEventSource() }) as never as Parameters<typeof sync>[1];
@@ -37,7 +37,7 @@ describe('자산 단계와 갈림길', () => {
     expect(pendingFork(a)?.id).toBe('move-tworoom');
   });
 
-  it('"예"면 돈이 나가고, 월세가 오르고, 집 장면이 바뀐다. 꿈이었다면 처음으로', () => {
+  it('"예"면 돈이 나가고, 월세가 오르고, 집 장면이 바뀐다', () => {
     const a = newAccount(world, '2026-11-16');
     const d0 = a.startDay;
     a.cash += tworoom.at;
@@ -53,9 +53,6 @@ describe('자산 단계와 갈림길', () => {
     sync(a, world, { day: d0 + 40, minute: 8 * 60 });
     expect(livingCosts(a).rent).toBe(MONEY.rent + (tworoom.yes.rent ?? 0));
     expect(pendingFork(a)).toBeUndefined();
-    dreamReset(a, world, { day: d0 + 40, minute: 9 * 60 });
-    expect(livingCosts(a).rent).toBe(MONEY.rent);
-    expect(sceneVariants(a).home).toBeUndefined();
   });
 
   it('꺼 둔 갈림길(on: false)은 뜨지 않는다', () => {
@@ -86,8 +83,5 @@ describe('자산 단계와 갈림길', () => {
     const c = conditionsFor(a, world, { day: d0 + 2, minute: 7 * 60 + 45 });
     expect(c.place).toBe('commute');
     expect(pickScene(c, undefined, sceneVariants(a))?.scene).toBe(pickScene(c)?.scene);
-    dreamReset(a, world, { day: d0 + 2, minute: 9 * 60 });
-    expect(sceneVariants(a).commute).toBeUndefined();
-    expect(livingCosts(a).livingPerDay).toBe(MONEY.livingPerDay);
   });
 });

@@ -6,7 +6,7 @@
    설정을 누르면 덮개가 장면과 폰 시트를 덮고, 설정 창이 수첩과 같은 자리(x 12, y 100, 366×616)에 위에서 아래로 펼쳐진다.
    수첩(밝은 종이)과 다르게 설정은 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사, 칸은 곧은 줄로 나눈다.
    겹침 규칙은 수첩과 같다: 설정·수첩·폰은 동시에 열리지 않는다. 셋 중 하나가 열리면 위쪽 아이콘 둘이 숨는다. 시계는 덮개 위에 남는다.
-   탭 넷: 게임(배속·알림) / 소리(배경음·효과음 켜고 끄기) / 기록(꿈이었다) / 테스트(지금 시험 도구의 모든 기능).
+   탭 넷: 게임(배속·알림) / 소리(배경음·효과음 켜고 끄기) / 기록(계정) / 테스트(지금 시험 도구의 모든 기능).
    움직임 줄이기는 설정 항목이 없고 기기 설정(prefers-reduced-motion)만 따른다(사용자 결정, 2026-11-15).
    항목 아래 설명 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
    아래 막대는 시안을 보는 막대(게임 화면이 아님). */
@@ -114,11 +114,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 
 /* 기록 */
-.rec { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 0; }
-.btn { height: 52px; background: var(--card); padding-bottom: 4px; box-shadow: inset 0 -4px 0 var(--line); text-align: center; flex: 1; }
-.btn.main { background: var(--sun); color: #151228; box-shadow: inset 0 -4px 0 var(--sun-deep); }
-.btn:active { box-shadow: none; padding-bottom: 0; }
-.rec .btn { flex: none; margin-top: 8px; }
+.rec { padding: 18px 0 0; }
 
 /* 테스트: 예전 시험 도구 그대로 */
 .tnow { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 12px; box-shadow: inset 0 -2px 0 var(--line); }
@@ -130,14 +126,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .tb[aria-pressed="true"] { background: var(--ink); color: var(--sheet); box-shadow: none; padding-bottom: 0; }
 .tb.wide { grid-column: 1 / -1; }
 
-/* 꿈이었다 확인 (수첩·내 정보의 확인 창과 같은 틀) */
-.scrim { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 6; }
-.modal { position: absolute; left: 16px; right: 16px; background: var(--sheet); display: flex; flex-direction: column; z-index: 7; color: var(--ink); }
-.title { margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; word-break: keep-all; }
-.confirm { top: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
-.confirm .txt { line-height: 28px; word-break: keep-all; }
-.confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
-
 /* 시안 전용: 아이콘을 크게 보는 판 */
 #zoom { position: absolute; left: 16px; right: 16px; top: 120px; background: var(--sheet); z-index: 8; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
 #zoom .zr { display: flex; align-items: center; gap: 16px; }
@@ -148,11 +136,8 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 /* 움직임: 설정 창은 위에서 아래로 네 단계에 걸쳐 펼쳐진다(수첩은 통째로 내려앉음). 탭을 바꾸면 바로 바뀐다 */
 #stage.in .shade { animation: fade 240ms steps(4) both; }
 #stage.in #win { animation: unroll 240ms steps(4) both; }
-#stage.min .modal { animation: rise 400ms steps(5) both; }
-#stage.min .scrim { animation: fade 400ms steps(4) both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes unroll { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { #stage *, #stage.in #win { animation: none !important; } }
 
 #cmp { flex: none; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; background: #151228; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -226,10 +211,7 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
         </section>
         <!-- 기록 -->
         <section class="pane" id="pRecord" role="tabpanel" aria-label="기록" hidden>
-          <div class="rec">
-            <span class="t11">처음부터 다시</span>
-            <button type="button" class="btn px6 t11" id="dreamBtn">꿈이었다</button>
-          </div>
+          <span class="rec t9 sub">로그인한 계정 없음</span>
         </section>
         <!-- 테스트: src/ui/TestPanel.tsx의 기능 모두 -->
         <section class="pane" id="pTest" role="tabpanel" aria-label="테스트" hidden>
@@ -242,14 +224,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
           <div class="tgrid four" id="tFast"></div>
         </section>
       </div>
-    </div>
-
-    <!-- 꿈이었다 확인 -->
-    <div class="scrim" id="scrim" hidden></div>
-    <div class="modal px10 confirm" id="confirm" role="dialog" aria-modal="true" aria-labelledby="dreamTtl" hidden>
-      <span class="t14 title" id="dreamTtl">전부 꿈이었다면</span>
-      <span class="t9 sub txt" id="dreamTxt"></span>
-      <div class="btns"><button type="button" class="btn px6 t11" id="dreamNo">그만두기</button><button type="button" class="btn main px6 t11b" id="dreamYes">꿈에서 깨기</button></div>
     </div>
 
     <!-- 시안 전용: 아이콘 크게 보기 -->
@@ -267,7 +241,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   <button type="button" class="t9 px6" data-v="game">게임</button>
   <button type="button" class="t9 px6" data-v="sound">소리</button>
   <button type="button" class="t9 px6" data-v="record">기록</button>
-  <button type="button" class="t9 px6" data-v="dream">꿈이었다</button>
   <button type="button" class="t9 px6" data-v="test">테스트</button>
   <button type="button" class="t9 px6" data-v="fast">빠르게 감는 중</button>
   <button type="button" class="t9 px6" data-v="phone">폰 열림</button>
@@ -279,9 +252,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 </script>
 <script>
 /*__SCENE__*/
-</script>
-<script>
-/*__DATA__*/
 </script>
 <script>
 (function () {
@@ -405,14 +375,6 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
   var morning = el('button', 'tb px6 t9 wide', '다음 날 아침'); morning.type = 'button'; morning.addEventListener('click', function () { clock = 7 * 60; paint(); }); $('tJump').appendChild(morning);
   [1, 10, 60, 600].forEach(function (x) { var b = el('button', 'tb px6 t9', x + 'x'); b.type = 'button'; b.setAttribute('data-x', x); b.addEventListener('click', function () { if (x <= 2) { state.fast = 0; state.speed = x; } else state.fast = x; paint(); }); $('tFast').appendChild(b); });
 
-  // ── 기록: 꿈이었다 ──
-  var START = MONEY.startCash;
-  $('dreamTxt').textContent = '내 주식과 현금이 처음 ' + (START / 10000) + '만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.';
-  function pop() { stage.classList.remove('min'); void stage.offsetWidth; if (!frozen) stage.classList.add('min'); }
-  function askDream() { $('scrim').hidden = false; $('confirm').hidden = false; pop(); $('dreamNo').focus({ preventScroll: true }); }
-  function closeModal() { $('scrim').hidden = true; $('confirm').hidden = true; }
-  $('dreamBtn').addEventListener('click', askDream); $('dreamNo').addEventListener('click', closeModal); $('dreamYes').addEventListener('click', closeModal); $('scrim').addEventListener('click', closeModal);
-
   // ── 열고 닫기, 탭 ──
   var PANE = { game: 'pGame', sound: 'pSound', record: 'pRecord', test: 'pTest' };
   function showTab(t) {
@@ -422,12 +384,12 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     $('sc').scrollTop = 0; icons();
   }
   function openSet(t, anim) {
-    stage.classList.remove('phone'); closeModal(); $('zoom').hidden = true;
+    stage.classList.remove('phone'); $('zoom').hidden = true;
     $('shade').hidden = false; $('win').hidden = false; stage.classList.add('over');
     stage.classList.remove('in'); void stage.offsetWidth; if (anim && !frozen) stage.classList.add('in');
     showTab(t || tab);
   }
-  function closeSet() { $('shade').hidden = true; $('win').hidden = true; stage.classList.remove('over', 'in'); closeModal(); }
+  function closeSet() { $('shade').hidden = true; $('win').hidden = true; stage.classList.remove('over', 'in'); }
   $('setBtn').addEventListener('click', function () { openSet(tab, true); setView(tab); });
   $('ffChip').addEventListener('click', function () { openSet('test', true); setView('test'); });
   $('nbBtn').addEventListener('click', function () { $('nbNew').hidden = true; $('nbBtn').setAttribute('aria-label', '수첩 열기'); });
@@ -446,14 +408,13 @@ button:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
     else if (v === 'phone') { state.fast = 0; phone(true); }
     else if (v === 'fast') { state.fast = 60; closeSet(); stage.classList.remove('phone'); }
     else if (v === 'icons') { closeSet(); stage.classList.remove('phone'); $('zoom').hidden = false; }
-    else if (v === 'dream') { openSet('record', false); askDream(); }
     else openSet(v, anim);
     paint();
   }
   Array.prototype.forEach.call($('cmp').children, function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-v'), true); }); });
   icons(); paint();
-  // #closed #game #sound #record #dream #test #fast #phone #icons, 뒤에 -still은 멈춘 화면
-  var start = h || 'closed'; if (!/^(closed|game|sound|record|dream|test|fast|phone|icons)$/.test(start)) start = 'closed';
+  // #closed #game #sound #record #test #fast #phone #icons, 뒤에 -still은 멈춘 화면
+  var start = h || 'closed'; if (!/^(closed|game|sound|record|test|fast|phone|icons)$/.test(start)) start = 'closed';
   go(start, !frozen);
 })();
 </script>

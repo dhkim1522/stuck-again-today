@@ -1,5 +1,11 @@
 # 오늘도 물렸다 인수인계
 
+## 2026-11-19 설정의 기록 탭 정리
+
+- 설정에서 ‘처음부터 다시’ 버튼, 확인 창과 실행 기능을 제거했다. 기록 탭에는 계정 정보와 로그아웃만 있다. 기획서·로드맵·화면 규칙·인수인계·정적 시안을 함께 정리했다.
+- 과거 저장의 장부와 손익 복원, 기기 간 저장 비교의 호환 처리를 보존했다. 자동 테스트 312개와 타입 검사를 통과했다. 모바일 크기 Chrome에서 기록 탭, 로그아웃 확인·취소, 이전 미리보기 주소를 검수했다.
+- 공개판 `66202aa0-9bc7-4af8-a99d-f7f19de5ca5f` / `index-BcPYTd1s.js`, 테스트판 `efd20eee-59d6-4925-b5dd-b76ab983b2a6` / `index-BSrC4ZGC.js`에 배포했다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-record) · [별도 테스트판](https://stuck-again-today-test.dhplay.workers.dev/?tools=1)
+
 ## 2026-11-19 모바일 정보 배치와 테스트 도구
 
 - 기존 공개판과 테스트판에 배포했다. 공개판은 `c07186b3-3478-47ca-b2f5-1b2b41e8913d` / `index-DFEiKBAF.js`, 테스트판은 `7da03f7a-0359-4954-84b7-f657987b640d` / `index-C3mY58vi.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-mobile-ui) · [테스트 도구](https://stuck-again-today-test.dhplay.workers.dev/?tools=1) · [속보 예시](https://stuck-again-today.dhplay.workers.dev/?v=20261119-mobile-ui#1410-official-own-still)

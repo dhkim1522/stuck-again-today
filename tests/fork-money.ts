@@ -1,8 +1,8 @@
 // 갈림길 돈 계산 검수 (엔진만, 브라우저 없이): npx tsx tests/fork-money.ts
-// 기획서 6장: 이사하면 이사비 150만 원이 한 번 나가고 월세 65만 → 85만. "아직"이면 30일 뒤 다시. 꿈이었다면 처음으로.
+// 기획서 6장: 이사하면 이사비 150만 원이 한 번 나가고 월세 65만 → 85만. "아직"이면 30일 뒤 다시.
 import { MILESTONES } from '../src/data/milestones.ts';
 import { createEventSource } from '../src/engine/events.ts';
-import { chooseFork, dreamReset, livingCosts, newAccount, pendingFork, sync } from '../src/engine/player.ts';
+import { chooseFork, newAccount, pendingFork, sync } from '../src/engine/player.ts';
 import { World } from '../src/engine/world.ts';
 
 const world = new World({ seed: 'live', events: createEventSource() }) as never as Parameters<typeof sync>[1];
@@ -47,18 +47,7 @@ for (const choice of ['yes', 'no'] as const) {
   check(a.cash === 500_000 - 1_500_000, '현금이 모자라면 마이너스 통장으로', `${a.cash}`);
 }
 
-// 3) 꿈이었다 리셋
-{
-  const a = newAccount(world, '2026-11-16');
-  a.cash += 20_000_000;
-  sync(a, world, { day: a.startDay + 1, minute: 8 * 60 });
-  chooseFork(a, world, 'move-tworoom', 'yes', { day: a.startDay + 1, minute: 8 * 60 });
-  dreamReset(a, world, { day: a.startDay + 2, minute: 9 * 60 });
-  check(livingCosts(a).rent === 650_000, '리셋하면 월세가 원룸(65만)으로');
-  check(a.cash === 5_000_000, '리셋하면 현금 500만', `${a.cash}`);
-}
-
-// 4) 켠 갈림길과 꺼 둔 갈림길
+// 3) 켠 갈림길과 꺼 둔 갈림길
 console.log('\n켜진 갈림길:', MILESTONES.filter((m) => m.on).map((m) => `${m.name}(${m.id})`).join(', '), '/ 꺼진 것:', MILESTONES.filter((m) => !m.on).map((m) => m.id).join(', '));
 console.log(`\n실패 ${bad}건`);
 process.exit(bad ? 1 : 0);

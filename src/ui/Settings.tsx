@@ -6,13 +6,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { MONEY } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { dreamReset, type CardShown } from '../engine/player.ts';
+import type { CardShown } from '../engine/player.ts';
 import { ICON, Icon, paintRows } from './art.tsx';
 import type { Level } from './breaking.ts';
 import type { NewsEntry } from './news.ts';
-import { TEST_TOOLS, devFlags, save, world, type Game } from './game.ts';
+import { TEST_TOOLS, devFlags, save, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
@@ -200,7 +199,7 @@ export function Settings({
         <div className="set-sc" ref={sc} style={{ height: h - 140 }}>
           {tab === 'game' && <GamePane game={game} onChange={touched} />}
           {tab === 'sound' && <SoundPane />}
-          {tab === 'record' && <RecordPane game={game} t={t} />}
+          {tab === 'record' && <RecordPane game={game} />}
           {tab === 'test' && (
             TEST_TOOLS ? (
               <TestPane
@@ -312,53 +311,34 @@ function SoundPane() {
   );
 }
 
-function RecordPane({ game, t }: { game: Game; t: GameTime }) {
-  // 화면 확인용 -dream(꿈이었다 확인), -logout(로그아웃 확인)
-  const [asking, setAsking] = useState<'dream' | 'logout' | null>(() => (devFlags.includes('dream') ? 'dream' : devFlags.includes('logout') ? 'logout' : null));
+function RecordPane({ game }: { game: Game }) {
+  const [asking, setAsking] = useState(() => devFlags.includes('logout'));
   useSocial();
   const me = social.me();
   const stage = document.getElementById('stage');
-  const wake = () => {
-    dreamReset(game.account, world, t);
-    track('reset');
-    save(game);
-    setAsking(null);
-  };
   const leave = () => {
     save(game);
     track('logout');
-    setAsking(null);
+    setAsking(false);
     void social.logout();
   };
-  const no = () => setAsking(null);
   return (
     <section className="set-pane" role="tabpanel" aria-label="기록">
-      <div className="rec">
-        <span className="t11">처음부터 다시</span>
-        <button type="button" className="btn px6 t11" onClick={() => setAsking('dream')}>
-          꿈이었다
-        </button>
-      </div>
-      {me && (
+      {me ? (
         <div className="rec acct">
           <span className="t11">계정 · {me.name}</span>
-          <button type="button" className="btn px6 t11" onClick={() => setAsking('logout')}>
+          <button type="button" className="btn px6 t11" onClick={() => setAsking(true)}>
             로그아웃
           </button>
         </div>
+      ) : (
+        <div className="rec t9 sub">로그인한 계정 없음</div>
       )}
-      {asking === 'dream' &&
+      {asking &&
+        me &&
         stage &&
         createPortal(
-          <Confirm id="dream-ttl" title="전부 꿈이었다면" yes="꿈에서 깨기" onNo={no} onYes={wake}>
-            내 주식과 현금이 처음 {MONEY.startCash / 10_000}만 원으로 돌아가요. 세상의 주가와 사건은 그대로 흘러가요. 되돌릴 수 없어요.
-          </Confirm>,
-          stage,
-        )}
-      {asking === 'logout' &&
-        stage &&
-        createPortal(
-          <Confirm id="logout-ttl" title="로그아웃할까요?" yes="로그아웃" onNo={no} onYes={leave}>
+          <Confirm id="logout-ttl" title="로그아웃할까요?" yes="로그아웃" onNo={() => setAsking(false)} onYes={leave}>
             이 기기의 기록은 남아요.
           </Confirm>,
           stage,
@@ -367,7 +347,7 @@ function RecordPane({ game, t }: { game: Game; t: GameTime }) {
   );
 }
 
-/** 확인 창(꿈이었다·로그아웃, 친구 끊기·차단): 폰 모달과 같은 틀로 창 위에 뜬다. 무엇이 어떻게 되는지 한두 줄 적어 둔다 */
+/** 확인 창(로그아웃, 친구 끊기·차단): 폰 모달과 같은 틀로 창 위에 뜬다. 무엇이 어떻게 되는지 한두 줄 적어 둔다 */
 export function Confirm({ id, title, yes, children, onNo, onYes }: { id: string; title: string; yes: string; children: ReactNode; onNo: () => void; onYes: () => void }) {
   const no = useRef<HTMLButtonElement>(null);
   useEffect(() => no.current?.focus({ preventScroll: true }), []);

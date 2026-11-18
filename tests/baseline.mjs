@@ -55,7 +55,7 @@ export const SCREENS = [
   ['16-set-test', '#1100-d1-set-test-still', '설정: 테스트 탭'],
   ['17-set-game', '#1100-d1-set-game-still', '설정: 게임 탭'],
   ['18-set-sound', '#1100-d1-set-sound-still', '설정: 소리 탭'],
-  ['19-dream', '#1100-d1-dream-still', '설정: 기록 탭의 꿈이었다 확인'],
+  ['19-logout', '#1100-d1-logout-still', '설정: 기록 탭의 로그아웃 확인'],
   ['20-fast', '#1100-d1-x60-still', '테스트로 60x 감는 중 딱지'],
 ];
 

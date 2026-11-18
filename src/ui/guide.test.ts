@@ -5,7 +5,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const G = await import('./game.ts');
 const { checkGuides, nextGuide, urgentGuide } = await import('./guide.ts');
 const { GUIDE, FIRST_DAY } = await import('../data/guide.ts');
-const { dreamReset, sync, buy } = await import('../engine/player.ts');
+const { sync, buy } = await import('../engine/player.ts');
 const F = await import('./firstDay.ts');
 
 /** 따라 하기가 고르는 화면 (아무것도 안 떠 있는 장면) */
@@ -74,17 +74,6 @@ describe('처음 안내', () => {
     G.fireGuide(g, 'first-life');
     G.fireGuide(g, 'first-life');
     expect(g.guidePending.filter((x) => x === 'first-life').length).toBe(1);
-  });
-
-  it('꿈이었다 뒤에도 본 안내는 다시 보이지 않는다', () => {
-    const g = G.start('다섯', false);
-    G.seeGuide(g, 'first-icons');
-    const t = { day: g.clock.game.day + 1, minute: 9 * 60 };
-    sync(g.account, G.world, t);
-    dreamReset(g.account, G.world, t);
-    g.guidePending = [];
-    checkGuides(g, { day: g.account.startDay, minute: 7 * 60 + 5 }, { open: true, anim: false });
-    expect(g.guidePending).not.toContain('first-icons');
   });
 
   it('신용 위험 안내는 기다리는 다른 안내보다 먼저, 떠 있는 안내도 밀어내고 밀린 것은 다시 기다린다', () => {

@@ -1,5 +1,5 @@
-// 결산 카드 공유 (V3-1, 시안 docs/pixel/share.src.html). 결산 → 카드 저장 → 미리보기 → 저장(PNG가 실제로 내려받아지는지),
-// 수첩 일기의 보내기 단추 → 미리보기 → 닫으면 수첩으로. 좋은 날·물린 날·평범한 날 카드를 1080×1350 그대로 뽑아 둔다.
+// 결산 카드 공유 (V3-1, 시안 docs/pixel/share.src.html). 결산 → 카드 미리보기 → 이미지 저장(PNG가 실제로 내려받아지는지),
+// 수첩 일기의 카드 보기 단추 → 미리보기 → 닫으면 수첩으로. 좋은 날·물린 날·평범한 날 카드를 1080×1350 그대로 뽑아 둔다.
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드
 //   node tests/card-share.mjs
@@ -47,8 +47,15 @@ const state = () =>
     pvBtns: [...document.querySelectorAll('.pv-modal .btns button')].map(b => b.textContent.trim()),
     pvDate: document.querySelector('.pv-modal .top .sub')?.textContent ?? '',
     alt: document.querySelector('.pvc')?.getAttribute('aria-label') ?? '',
-    shares: document.querySelectorAll('.nb-share').length,
+    shares: document.querySelectorAll('.nb-card-preview').length,
   })`);
+const waitFor = async (selector) => {
+  for (let i = 0; i < 75; i++) {
+    if (await c.eval(`!!document.querySelector(${JSON.stringify(selector)})`)) return true;
+    await sleep(300);
+  }
+  return false;
+};
 /** 카드가 다 그려질 때까지 (종이 색이 아닌 사진 칸이 생기면) */
 const waitCard = async () => {
   for (let i = 0; i < 40; i++) {
@@ -62,24 +69,25 @@ const waitCard = async () => {
 try {
   await c.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
 
-  // ① 결산 → 카드 저장 → 미리보기 → 저장 → 닫기 → 결산
+  // ① 결산 → 카드 미리보기 → 이미지 저장 → 닫기 → 결산
   await c.goto(`${srv.base}#2030-d1-hold-still`, 2500);
+  await waitFor('.settle-modal');
   let s = await state();
   check(s.settle && !s.pv, '20:30 결산이 뜬다');
-  check(JSON.stringify(s.settleBtns) === JSON.stringify(['카드 저장', '닫기']), '결산 맨 아래 단추 둘 [카드 저장][닫기] (PC)', s.settleBtns.join('|'));
-  await snap('settle', '결산: [카드 저장][닫기]', '#2030-d1-hold-still');
-  await c.clickText('카드 저장', '.settle-btns button');
+  check(JSON.stringify(s.settleBtns) === JSON.stringify(['카드 미리보기', '닫기']), '결산 맨 아래 단추 둘 [카드 미리보기][닫기] (PC)', s.settleBtns.join('|'));
+  await snap('settle', '결산: [카드 미리보기][닫기]', '#2030-d1-hold-still');
+  await c.clickText('카드 미리보기', '.settle-btns button');
   await sleep(400);
   s = await state();
-  check(s.pv && s.settle, '카드 저장을 누르면 미리보기가 결산 위에 뜬다');
+  check(s.pv && s.settle, '카드 미리보기를 누르면 미리보기가 결산 위에 뜬다');
   check(await waitCard(), '카드 그림이 그려진다');
   check(/^\d+월 \d+일 .요일$/.test(s.pvDate), '미리보기 윗줄 날짜 "12월 10일 목요일" 꼴', s.pvDate);
-  check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '저장']), '미리보기 단추 [닫기][저장]', s.pvBtns.join('|'));
+  check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '이미지 저장']), '미리보기 단추 [닫기][이미지 저장]', s.pvBtns.join('|'));
   check(!/총자산|현금/.test(s.alt), '카드 설명에 총자산·현금이 없다', s.alt);
   await sleep(600);
   await snap('preview', '결산 → 카드 미리보기', s.alt);
   await saveCard('card-hold', '가진 종목이 있는 날 (#2030-d1-hold)');
-  await c.clickText('저장', '.pv-modal .btns button');
+  await c.clickText('이미지 저장', '.pv-modal .btns button');
   let got = [];
   for (let i = 0; i < 30 && !got.length; i++) {
     await sleep(300);
@@ -97,22 +105,23 @@ try {
   s = await state();
   check(!s.pv && s.settle, '미리보기를 닫으면 결산으로 돌아온다');
   // 덮개를 눌러도 닫힌다
-  await c.clickText('카드 저장', '.settle-btns button');
+  await c.clickText('카드 미리보기', '.settle-btns button');
   await sleep(500);
   await c.eval(`document.querySelector('.card-pv .scrim').click()`);
   await sleep(500);
   s = await state();
   check(!s.pv && s.settle, '미리보기 덮개를 눌러도 결산으로 돌아온다');
 
-  // ② 수첩 일기 → 보내기 단추 → 미리보기 → 닫기 → 수첩
+  // ② 수첩 일기 → 카드 보기 → 미리보기 → 닫기 → 수첩
   await c.goto(`${srv.base}#2035-d8-hold-note-diary-still`, 2500);
+  await waitFor('.nb-card-preview');
   s = await state();
-  check(s.nb && s.shares > 0, '수첩 일기의 날마다 보내기 단추', `${s.shares}개`);
-  await snap('diary', '수첩 일기: 날마다 보내기 단추', '#2035-d8-hold-note-diary-still');
-  await c.eval(`document.querySelectorAll('.nb-share')[1].click()`);
+  check(s.nb && s.shares > 0, '수첩 일기의 날마다 카드 보기 단추', `${s.shares}개`);
+  await snap('diary', '수첩 일기: 날마다 카드 보기 단추', '#2035-d8-hold-note-diary-still');
+  await c.eval(`document.querySelectorAll('.nb-card-preview')[1].click()`);
   await sleep(500);
   s = await state();
-  check(s.pv && s.nb, '일기의 보내기 단추를 누르면 수첩 위에 미리보기');
+  check(s.pv && s.nb, '일기의 카드 보기 단추를 누르면 수첩 위에 미리보기');
   await waitCard();
   await sleep(400);
   await snap('dpreview', '일기 → 카드 미리보기 (어제)', s.alt);
@@ -131,6 +140,7 @@ try {
   ];
   for (const [hash, name, title] of cards) {
     await c.goto(`${srv.base}${hash}`, 2500);
+    await waitFor('.pv-modal');
     s = await state();
     check(s.pv, `${hash} 로 미리보기가 바로 뜬다`);
     await waitCard();
@@ -145,21 +155,22 @@ try {
       navigator.canShare=(d)=>!!(d&&d.files);window.__shared=[];navigator.share=async(d)=>{window.__shared.push({title:d.title,files:d.files.map(f=>({name:f.name,type:f.type,size:f.size}))});};})()`,
   });
   await c.goto(`${srv.base}#2030-d1-hold-still`, 2500);
+  await waitFor('.settle-modal');
   s = await state();
-  check(JSON.stringify(s.settleBtns) === JSON.stringify(['카드 보내기', '닫기']), '폰이면 결산 단추가 [카드 보내기][닫기]', s.settleBtns.join('|'));
-  await c.clickText('카드 보내기', '.settle-btns button');
+  check(JSON.stringify(s.settleBtns) === JSON.stringify(['카드 미리보기', '닫기']), '폰이면 결산 단추가 [카드 미리보기][닫기]', s.settleBtns.join('|'));
+  await c.clickText('카드 미리보기', '.settle-btns button');
   await sleep(500);
   s = await state();
-  check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '보내기']), '폰이면 미리보기 단추가 [닫기][보내기]', s.pvBtns.join('|'));
+  check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '공유하기']), '폰이면 미리보기 단추가 [닫기][공유하기]', s.pvBtns.join('|'));
   await waitCard();
   const before = readdirSync(DL).length;
-  await c.clickText('보내기', '.pv-modal .btns button');
+  await c.clickText('공유하기', '.pv-modal .btns button');
   await sleep(1500);
   const shared = await c.eval('window.__shared');
   const f = shared?.[0]?.files?.[0];
-  check(shared?.length === 1 && shared[0].title === '오늘도 물렸다' && f?.type === 'image/png' && /^stuck-.*\.png$/.test(f?.name) && f.size > 10000, '보내기는 공유 시트에 PNG 한 장을 넘긴다', JSON.stringify(shared));
+  check(shared?.length === 1 && shared[0].title === '오늘도 물렸다' && f?.type === 'image/png' && /^stuck-.*\.png$/.test(f?.name) && f.size > 10000, '공유하기는 공유 시트에 PNG 한 장을 넘긴다', JSON.stringify(shared));
   check(readdirSync(DL).length === before, '폰에서는 내려받지 않는다');
-  await snap('phone-preview', '폰: [닫기][보내기]', '공유 시트(가짜)로 넘김');
+  await snap('phone-preview', '폰: [닫기][공유하기]', '공유 시트(가짜)로 넘김');
 
   const errs =c.logs.filter((l) => /EXCEPTION|error/i.test(l));
   check(errs.length === 0, '콘솔 오류 없음', errs.slice(0, 3).join(' / '));

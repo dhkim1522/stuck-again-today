@@ -76,13 +76,15 @@ const testTab = async (label) => {
 };
 const setRegularSpeed = async (target) => {
   for (let i = 0; i < 3; i++) {
-    if ((await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`)) === `${target}배`) return;
+    if ((await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`)) === `x${target}`) return;
     await tapEl('.hud .speed-toggle', 0, 400);
   }
 };
 
 try {
   await c.send('Page.navigate', { url: BASE });
+  await until(`!!document.querySelector('.lobby-start')`, 25000);
+  await tapEl('.lobby-start');
   await until(`!!document.querySelector('input[aria-label="이름"]')`, 25000);
   await c.eval(`document.querySelector('input[aria-label="이름"]').focus()`);
   await c.send('Input.insertText', { text: '하루' });
@@ -111,15 +113,15 @@ try {
   await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()).includes('결산해 줘요'), '시계 단계', await bubble());
   await tapEl('.bubble .bnext', 0, 900);
-  check((await bubble()).includes('폰을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
+  check((await bubble()).includes('개미증권을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
   await snap('05-close', '폰 닫기 안내', await bubble());
-  await tapEl('.sheet.open .grip', 0, 1000); // 빛나는 손잡이
-  check((await bubble()).includes('누를 때마다 1배'), '폰을 닫으면 배속 단계', await bubble());
+  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 1000); // 강조된 닫기 버튼
+  check((await bubble()).includes('x1 → x2 → x4'), '폰을 닫으면 배속 단계', await bubble());
   await setRegularSpeed(4);
   await tapEl('.bubble .bnext', 0, 400);
 
   // ── 60배로 흘리며 판단 카드: 살래요 ──
-  await testTab('60배');
+  await testTab('x60');
   let did = false;
   const end = Date.now() + 6 * 60_000;
   let seenN = 0;
@@ -160,7 +162,7 @@ try {
     await sleep(400);
   }
   check(did, '60배로 흘리는 동안 살래요를 눌러 봄', `사건 ${seenN}개, 시계 ${await clock()}`);
-  await testTab('감기 끄기');
+  await testTab('x1로 돌아가기');
   await setRegularSpeed(4);
   check((await save())?.clock?.speed === 4, '테스트 감기를 끈 뒤 메인 4배', String((await save())?.clock?.speed));
 
@@ -268,7 +270,7 @@ try {
   await snap('06-repay', '갚기 화면', rp);
   await c.eval(`document.querySelector('[aria-label="내 주식으로"]')?.click()`);
   await sleep(500);
-  await tapEl('.sheet.open .grip', 0, 1000);
+  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 1000);
   await testTab('19:59');
   check(await until(`!!document.querySelector('.settle-modal')`, 60000, 500), '이튿날 20:00 결산');
   await sleep(1200);

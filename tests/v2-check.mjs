@@ -106,6 +106,7 @@ try {
   await c.goto(`${srv.base}`);
   await c.eval(`localStorage.clear()`);
   await c.goto(`${srv.base}`);
+  await c.clickExact('게임 시작');
   await snap('10-real-start', '처음 시작 화면(진짜 저장)', '');
   const filled = await c.eval(`(()=>{const i=document.querySelector('input');if(!i)return false;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'검수');i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
   check(filled, '이름 칸이 있다');
@@ -122,6 +123,8 @@ try {
     await sleep(800);
     await putSave((s) => { s.account.cash += 10_000_000; });
     await c.goto(`${srv.base}`);
+    await c.clickExact('이어하기');
+    await sleep(750);
     await snap('11-real-rich', '천만 원 더 얹고 다시 열기', '');
     // 설정의 테스트 탭으로 다음 날 아침
     await c.eval(`document.querySelector('button[aria-label="설정"]').click()`);
@@ -145,6 +148,7 @@ try {
     await snap('13-real-moved', '이사 뒤 장면(진짜 저장)', '');
     // 새로고침해도 투룸 유지
     await c.goto(`${srv.base}`);
+    await c.clickExact('이어하기');
     const a2 = (await save()).account;
     check((a2.forks ?? []).some((f) => f.choice === 'yes'), '새로고침해도 고른 것이 남는다');
     await c.eval(`void 0`);

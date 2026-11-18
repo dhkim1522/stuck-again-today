@@ -1,4 +1,4 @@
-// 게임 화면. 처음 시작(이름) → 시계가 흐르며 시간표대로 장면이 바뀌는 하루 → 잠자기.
+// 게임 화면. 로비에서 시작하거나 이어서 하루를 보내고 밤에 잠든다.
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -56,30 +56,41 @@ import { unseenMarginCall } from './credit.ts';
 import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
 import { social } from './social.ts';
 import { onSession } from './socialServer.ts';
-import { cloudCheck, cloudPush, type CloudConflict } from './cloud.ts';
+import { CLOUD_RESUME, cloudCheck, cloudPush, type CloudConflict } from './cloud.ts';
 import { CloudChoice } from './CloudChoice.tsx';
 import { inviteCodeFrom } from '../net/api.ts';
 import { followInvite, pendingInvite, rememberInvite } from './invite.ts';
 import { songAt } from './score.ts';
+import './lobby.css';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
+  const [entryInvite] = useState(inviteCodeFrom);
   const [game, setGame] = useState<Game | null>(() => {
     const g = load() ?? (toolsRequested ? start('테스트', false) : null);
     // 이미 하던 사람이 초대 링크를 열었다: 선물 없이 서로 친구만 (가입 전이면 가입한 뒤에, invite.ts)
-    const code = g ? inviteCodeFrom() : null;
-    if (code) {
-      rememberInvite(code);
+    if (g && entryInvite) {
+      rememberInvite(entryInvite);
       history.replaceState(null, '', location.pathname + location.hash);
     }
     return g;
   });
+  const [playing, setPlaying] = useState(() => devMode || toolsRequested || !!(game && (entryInvite || history.state?.[CLOUD_RESUME])));
+  const [cloud, setCloud] = useState<CloudConflict | null>(() => game && devFlags.includes('conflict') ? devConflict(game, now(game)) : null);
   const [firstMorning, setFirstMorning] = useState(false);
   // 오프닝 컷 (처음 시작에서 출근하기를 누른 뒤): 이름. 화면 확인용 #start-cut3(-still)은 셋째 컷부터
   const devCut = location.hash.match(/^#start-cut(\d)(-still)?$/);
   const [opening, setOpening] = useState<string | null>(() => (devCut ? '동현' : null));
+  // 게임의 뒤로 가기 기록이 얹히기 전에 다른 기기 저장의 진입 표시를 지운다.
+  useLayoutEffect(() => {
+    if (history.state?.[CLOUD_RESUME]) {
+      const state = { ...history.state };
+      delete state[CLOUD_RESUME];
+      history.replaceState(state, '');
+    }
+  }, []);
   // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다.
   // 손가락 누름은 pointerdown 때는 아직 "누름"으로 쳐 주지 않아(크롬은 손을 뗄 때 쳐 준다) 떼는 때와 click에서도 연다
   useEffect(() => {
@@ -102,15 +113,29 @@ export function App() {
             setOpening(null);
           }}
         />
-      ) : game ? (
-        <Play game={game} firstMorning={firstMorning} />
+      ) : game && playing ? (
+        <Play
+          game={game}
+          firstMorning={firstMorning}
+          cloud={cloud}
+          onCloud={setCloud}
+          onLobby={() => {
+            save(game);
+            void cloudPush().then((conflict) => conflict && setCloud(conflict));
+            setFirstMorning(false);
+            setPlaying(false);
+          }}
+        />
       ) : (
         <StartView
+          game={game}
+          onContinue={() => setPlaying(true)}
           onStart={(name) => {
             track('start');
             // 저장은 바로 만든다(컷 도중에 닫아도 다음엔 07:00 아침부터). 컷이 끝나면 처음 아침으로
             setGame(start(name));
             setOpening(name);
+            setPlaying(true);
             // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
             // 서버면 가입 전까지는 손님 계정(이름은 시작 화면에서 쓴 것). 다시 열 때 또 받지 않게 주소에서 지운다
             const code = inviteCodeFrom();
@@ -204,32 +229,59 @@ function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; 
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-function StartView({ onStart }: { onStart: (name: string) => void }) {
+function StartView({ game, onContinue, onStart }: { game: Game | null; onContinue: () => void; onStart: (name: string) => void }) {
+  const [enterName, setEnterName] = useState(false);
   const [name, setName] = useState('');
-  // 골목은 첫날의 계절·날씨로 (겨울이면 겨울 판, 눈 오는 날이면 눈 판)
-  const [scene] = useState(startScene);
-  // 배경음: 처음 시작 화면 전용 곡(첫 누름부터. 이름 칸을 누르는 것도 첫 누름)
+  // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
+  const scene = /^#start-(winter|snow|spring)(-|$)/.test(location.hash) ? startScene() : null;
   setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
+  useBackStep(enterName, 1, () => setEnterName(false));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim()) onStart(name.trim());
   };
+  const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
   return (
-    <>
-      <SceneCanvas frame={() => ({ name: scene })} label={scene === 'dayAlleySnow' ? '눈 오는 아침 출근길 언덕 골목' : scene === 'dayAlleyWinter' ? '맑은 겨울 아침 출근길 언덕 골목' : scene === 'dayAlleySpring' ? '벚꽃 날리는 봄 아침 출근길 언덕 골목' : '맑은 아침 출근길 언덕 골목'} />
-      <div className="view start">
-        <div className="dim" style={{ background: 'linear-gradient(rgba(13,11,26,0.2), rgba(13,11,26,0.62) 22%, rgba(13,11,26,0.62) 34%, rgba(13,11,26,0.15) 50%)' }} />
-        <span className="logo-title">오늘도 물렸다</span>
-        <span className="t9 sub2">직장인 주식 인생</span>
-        <form className="panel px-top" onSubmit={submit}>
-          <span className="t11">이름이 뭐예요?</span>
-          <input className="name" type="text" maxLength={6} placeholder="여섯 글자까지" autoComplete="off" aria-label="이름" value={name} onChange={(e) => setName(e.target.value)} />
-          <button type="submit" className="go px6 t11b" disabled={!name.trim()}>
-            출근하기
-          </button>
+    <main className={`view lobby${scene ? ' lobby-scene' : ''}`}>
+      {scene && <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />}
+      <header className="lobby-title">
+        <h1 className="logo-title">오늘도 물렸다</h1>
+      </header>
+      {enterName ? (
+        <form className="lobby-actions lobby-name ui-panel" onSubmit={submit}>
+          <label className="t11b" htmlFor="player-name">이름</label>
+          <input
+            id="player-name"
+            className="name"
+            type="text"
+            maxLength={6}
+            placeholder="여섯 글자까지"
+            autoComplete="off"
+            aria-label="이름"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <div className="lobby-form-buttons">
+            <button type="button" className="btn ui-action t11" onClick={() => setEnterName(false)}>뒤로</button>
+            <button type="submit" className="btn main go ui-action t11b" disabled={!name.trim()}>시작하기</button>
+          </div>
         </form>
-      </div>
-    </>
+      ) : (
+        <div className="lobby-actions">
+          {game && lastSeen && (
+            <p className="lobby-save t9">
+              <strong>{game.name}</strong>
+              <span>{dateLabel(world.calendar.dateOf(lastSeen.day))}</span>
+            </p>
+          )}
+          {game ? (
+            <button type="button" className="btn main lobby-continue ui-action t11b" onClick={onContinue}>이어하기</button>
+          ) : (
+            <button type="button" className="btn main lobby-start ui-action t11b" onClick={() => setEnterName(true)}>게임 시작</button>
+          )}
+        </div>
+      )}
+    </main>
   );
 }
 
@@ -430,7 +482,13 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
+function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
+  game: Game;
+  firstMorning: boolean;
+  cloud: CloudConflict | null;
+  onCloud: (conflict: CloudConflict | null) => void;
+  onLobby: () => void;
+}) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
@@ -495,9 +553,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   useEffect(() => shareMe(), [ledgerKey]);
   // 이어 하기 (서버가 있고 가입했을 때, cloud.ts): 열 때·로그인했을 때·다시 보일 때 서버의 판과 맞추고, 몇 분마다·숨길 때 올린다.
   // 두 기기에서 따로 고른 것이 있으면 어느 기록으로 갈지 고르는 창
-  const [cloud, setCloud] = useState<CloudConflict | null>(() => (devFlags.includes('conflict') ? devConflict(game, t) : null));
   useEffect(() => {
-    const got = (p: Promise<CloudConflict | null>) => void p.then((c) => c && setCloud(c));
+    const got = (p: Promise<CloudConflict | null>) => void p.then((c) => c && onCloud(c));
     const push = () => {
       save(game);
       got(cloudPush());
@@ -512,7 +569,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       clearInterval(id);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [game]);
+  }, [game, onCloud]);
   const [, redraw] = useState(0);
   // 폰 안에서 새 처음 안내가 생기면(신용을 처음 고름 등) 다음 시계 틱을 기다리지 않고 다시 그린다
   useEffect(() => {
@@ -1304,6 +1361,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           closer={setCloser}
           onTab={setSettings}
           onClose={() => setSettings(null)}
+          onLobby={onLobby}
           canFastForward={canFastForward(t)}
           onFastForward={() => {
             if (!TEST_TOOLS) return;
@@ -1396,7 +1454,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
           }}
         />
       )}
-      {cloud && <CloudChoice conflict={cloud} mine={devMode ? saveData(game) : saveText()} onDone={setCloud} />}
+      {cloud && <CloudChoice conflict={cloud} mine={devMode ? saveData(game) : saveText()} onDone={onCloud} />}
       {shown && (
         <EventModal
           game={game}

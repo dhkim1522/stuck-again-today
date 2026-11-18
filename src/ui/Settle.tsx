@@ -1,7 +1,7 @@
 // 20시 결산 모달. 시안: docs/pixel/daily.src.html
 // 오늘의 손익, 게임이 써 주는 "오늘의 한 줄", 오늘의 판단(사건 창에서 고른 것과 그 뒤 결과, 많아야 셋), 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
-// 맨 아래 [카드 보내기][닫기]: 카드 보내기는 결산 카드 미리보기(CardPreview.tsx, 시안 share.src.html)를 연다.
+// 맨 아래 [카드 미리보기][닫기]: 결산 카드를 열어 공유하거나 저장할 수 있다.
 
 import { useLayoutEffect, useRef } from 'react';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
@@ -14,7 +14,7 @@ import { devFlags, type Game } from './game.ts';
 import { daySells, stockOf } from './market.ts';
 import { recentNews } from './news.ts';
 import { useLeave } from './motion.ts';
-import { canShareFiles, drawStatementIcon } from './shareCard.ts';
+import { drawStatementIcon } from './shareCard.ts';
 import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { forcedSales } from '../engine/player.ts';
@@ -202,8 +202,8 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
         </div>
         <div className="btns ic settle-btns">
           <button type="button" className="btn ui-action t11" onClick={onCard}>
-            <Icon name="share" />
-            {canShareFiles() ? '카드 보내기' : '카드 저장'}
+            <Icon name="image" />
+            카드 미리보기
           </button>
           <button type="button" className="btn main ui-action t11b" onClick={close}>
             닫기

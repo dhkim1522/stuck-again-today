@@ -98,11 +98,13 @@ async function player(port, who) {
     },
     async start(url, name) {
       await c.send('Page.navigate', { url });
+      await p.until(`!!document.querySelector('.lobby-start')`, 20_000);
+      await c.clickExact('게임 시작');
       if (!(await p.until(`!!document.querySelector('input[aria-label="이름"]')`, 20_000))) {
         throw new Error(`${who}: 시작 화면이 안 뜸 ${url}\n${await c.eval('document.body.innerText').catch(() => '')}\n${c.logs.slice(-5).join('\n')}`);
       }
       await p.type('input[aria-label="이름"]', name);
-      await c.clickText('출근하기');
+      await c.clickExact('시작하기');
       // 첫 아침 연출이 끝나고 위쪽 아이콘이 나올 때까지
       await p.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 15_000);
       await sleep(1500);
@@ -268,8 +270,8 @@ try {
   // ── 로그아웃 → 다시 이어 하기 ──
   await B.c.eval(`document.querySelector('button.hbtn[aria-label="설정"]').click()`);
   await sleep(900);
-  await B.c.clickText('기록', '.stab');
-  check(await B.c.clickExact('로그아웃'), 'B: 설정 기록 탭에 로그아웃 단추');
+  await B.c.clickText('계정', '.stab');
+  check(await B.c.clickExact('로그아웃'), 'B: 설정 계정 탭에 로그아웃 단추');
   await sleep(800);
   check((await B.txt('.set-confirm')).includes('이 기기의 기록은 남아요'), 'B: 로그아웃 확인 "이 기기의 기록은 남아요"');
   await B.snap('b-logout', '로그아웃 확인');

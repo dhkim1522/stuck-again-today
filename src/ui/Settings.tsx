@@ -1,7 +1,7 @@
 // 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
 // 화면 오른쪽 위 톱니 아이콘으로 연다. 테스트 도구의 실제 조작은 사용자 테스트판에 있다.
 // 배속은 2026-11-17부터 시계 아래(SpeedSeg.tsx)로 옮겼다(사용자 결정).
-// 수첩·친구와 같은 콘솔 패널에 게임, 소리, 기록, 테스트 도구 탭을 표시한다.
+// 수첩·친구와 같은 콘솔 패널에 게임, 소리, 계정, 테스트 도구 탭을 표시한다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
@@ -25,7 +25,7 @@ import { TestPane } from './TestPanel.tsx';
 import { IconButton, PanelHeader } from './UiChrome.tsx';
 import './settings.css';
 
-const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '기록', test: '테스트 도구' };
+const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '계정', test: '테스트 도구' };
 
 /** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
 export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
@@ -36,8 +36,8 @@ export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress
 export function FastChip({ game, onOpen }: { game: Game; onOpen: () => void }) {
   if (!TEST_TOOLS || game.clock.speed <= 4) return null;
   return (
-    <button type="button" className="ffchip px6 t9" aria-label={`테스트 ${game.clock.speed}배, 누르면 테스트 도구`} onClick={onOpen}>
-      테스트 {game.clock.speed}배
+    <button type="button" className="ffchip px6 t9" aria-label={`테스트 배속 ${game.clock.speed}배, 누르면 테스트 도구`} onClick={onOpen}>
+      테스트 x{game.clock.speed}
     </button>
   );
 }
@@ -57,6 +57,7 @@ export function Settings({
   closer,
   onTab,
   onClose,
+  onLobby,
   onChange,
   canFastForward,
   onFastForward,
@@ -74,6 +75,7 @@ export function Settings({
   closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: SetTab) => void;
   onClose: () => void;
+  onLobby: () => void;
   /** 배속·시간을 바꿨다 (위쪽 딱지와 시계를 다시 그린다) */
   onChange: () => void;
   canFastForward: boolean;
@@ -137,9 +139,9 @@ export function Settings({
           ))}
         </div>
         <div className="set-sc" ref={sc}>
-          {tab === 'game' && <GamePane game={game} onChange={touched} />}
+          {tab === 'game' && <GamePane game={game} onChange={touched} onLobby={onLobby} />}
           {tab === 'sound' && <SoundPane />}
-          {tab === 'record' && <RecordPane game={game} />}
+          {tab === 'record' && <AccountPane game={game} />}
           {tab === 'test' && (
             TEST_TOOLS ? (
               <TestPane
@@ -192,7 +194,7 @@ const OFF_ON: [string, string] = ['끔', '켬'];
 /** 브라우저가 알림을 막고 있다 (한 번 거절했거나 사이트 설정에서 막음). 켬을 눌러도 물어볼 수 없다 */
 const notifyBlocked = () => canNotify() && Notification.permission === 'denied';
 
-function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
+function GamePane({ game, onChange, onLobby }: { game: Game; onChange: () => void; onLobby: () => void }) {
   const notifyOn = !!notifyState(game).on;
   // 켬을 눌렀는데 브라우저가 막고 있으면 그 까닭과 푸는 법 한 줄 (화면 확인 -blocked)
   const [blocked, setBlocked] = useState(() => devFlags.includes('blocked'));
@@ -234,6 +236,9 @@ function GamePane({ game, onChange }: { game: Game; onChange: () => void }) {
           )}
         </>
       )}
+      <button type="button" className="btn ui-action t11 set-lobby" onClick={onLobby}>
+        로비로
+      </button>
     </section>
   );
 }
@@ -251,7 +256,7 @@ function SoundPane() {
   );
 }
 
-function RecordPane({ game }: { game: Game }) {
+function AccountPane({ game }: { game: Game }) {
   const [asking, setAsking] = useState(() => devFlags.includes('logout'));
   useSocial();
   const me = social.me();
@@ -263,7 +268,7 @@ function RecordPane({ game }: { game: Game }) {
     void social.logout();
   };
   return (
-    <section className="set-pane" role="tabpanel" aria-label="기록">
+    <section className="set-pane" role="tabpanel" aria-label={TAB_NAME.record}>
       {me ? (
         <div className="rec acct">
           <span className="t11">계정 · {me.name}</span>

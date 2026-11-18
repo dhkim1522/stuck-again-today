@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LOSS_SUMMARY_MS, OPENING } from '../data/guide.ts';
+import { Icon } from './art.tsx';
 import { reducedMotion } from './motion.ts';
 import { paintPixelScene, preparePixelDesign } from './pixel.ts';
 import './onboard.css';
@@ -57,7 +58,7 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx]);
 
-  // 글: 줄마다 at초에 나타나고, 마지막 줄 0.5초 뒤 아래 화살. 제목은 첫 줄보다 0.8초 앞서
+  // 글이 모두 나타난 뒤 다음 컷으로 넘어갈 수 있다. 제목은 첫 줄보다 0.8초 앞서 표시한다.
   useEffect(() => {
     if (reduce) {
       setShown(lines.length);
@@ -73,7 +74,7 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
     lines.forEach((_, k) =>
       ids.push(
         window.setTimeout(() => {
-          setShown(k + 1);
+          setShown((count) => Math.max(count, k + 1));
           if (k === lines.length - 1) ids.push(window.setTimeout(() => setFull(true), 500));
         }, (at[k] ?? at[at.length - 1]!) * 1000),
       ),
@@ -143,14 +144,23 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
           </span>
         </>
       )}
-      <div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - 122px))` }}>
+      <div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - var(--ui-touch) - 108px))` }}>
         {lines.map((l, k) => (
           <span key={k} className={`ln${k < shown ? ' on' : ''}`}>
             {l}
           </span>
         ))}
-        <i className={`more${full ? ' on' : ''}`} />
       </div>
+      <button
+        type="button"
+        className="cut-next px6 t9"
+        onClick={(e) => {
+          e.stopPropagation();
+          tap();
+        }}
+      >
+        계속 <Icon name="r" size={18} />
+      </button>
       <div className={`veil${veil.on ? ' on' : ''}`} style={{ transitionDuration: `${veil.ms}ms` }} />
     </div>
   );

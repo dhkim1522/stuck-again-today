@@ -128,7 +128,7 @@ function SortButton({ up, byReturn, onClick }: { up: boolean; byReturn?: boolean
   const next = up ? low : high;
   return (
     <button type="button" className="sort t9" aria-label={`${current} · ${next}으로 바꾸기`} onClick={onClick}>
-      {byReturn ? '수익률' : current}
+      {current}
       <Icon name="chevron-down" size={16} className={up ? 'sort-up' : undefined} />
     </button>
   );

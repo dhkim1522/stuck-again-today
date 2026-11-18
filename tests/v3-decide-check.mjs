@@ -78,9 +78,10 @@ try {
   await snap('work-buy', '후: 출근하기 뒤 같은 종목 화면', '08:00, 매도·매수');
   // 첫날도 같다: 처음 시작 → 새벽빛·알람 → 출근하기 → 08:00 (진짜 시계)
   await c.goto(srv.base + '#start', 1500);
+  await c.clickExact('게임 시작');
   await c.eval(`(()=>{const i=document.querySelector('input.name');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(i,'물개');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   await sleep(300);
-  await c.clickExact('출근하기');
+  await c.clickExact('시작하기');
   await c.clickExact('건너뛰기');
   await sleep(3500);
   check((await clock()) === '07:00', '첫날: 아침 연출 뒤 07:00', await clock());

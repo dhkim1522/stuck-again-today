@@ -13,7 +13,6 @@ import { world, type Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
-import { canShareFiles } from './shareCard.ts';
 import { IconButton, PanelHeader } from './UiChrome.tsx';
 import './notebook.css';
 
@@ -58,7 +57,7 @@ export function Notebook({
   /** 위쪽 아이콘이 부드럽게 닫을 수 있게 닫기를 건네 둔다 */
   closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: NoteTab) => void;
-  /** 일기의 보내기 단추: 그날의 결산 카드 미리보기를 연다 (수첩은 그 아래 그대로) */
+  /** 일기에서 그날의 결산 카드 미리보기를 연다 (수첩은 그 아래 그대로) */
   onCard: (rec: DayRecord) => void;
   onClose: () => void;
 }) {
@@ -317,7 +316,6 @@ function Face({ pnl }: { pnl: number }) {
 function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec: DayRecord) => void }) {
   const past = game.account.days.slice(-7).reverse();
   const today = world.calendar.dateOf(t.day);
-  const verb = canShareFiles() ? '보내기' : '저장';
   return (
     <>
       <PageHead title="일기" side="지난 결산 7일" />
@@ -330,7 +328,9 @@ function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec:
               <Face pnl={d.pnl} />
               <span className="d">{isToday ? <span className="t9 today px6">오늘</span> : <span className="t9 ps">{dateLabel(d.date)}</span>}</span>
               <strong className={`nb-day-pnl ${amountTone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</strong>
-              <IconButton icon="share" className="nb-share" label={`${isToday ? '오늘' : dateLabel(d.date)} 카드 ${verb}`} onClick={() => onCard(d)} />
+              <IconButton icon="image" iconSize={16} className="nb-card-preview" label={`${isToday ? '오늘' : dateLabel(d.date)} 결산 카드 보기`} onClick={() => onCard(d)}>
+                카드 보기
+              </IconButton>
             </div>
             <p className="dline">{d.line}</p>
           </article>

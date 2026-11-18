@@ -103,7 +103,7 @@
 .nb-entry .dh canvas { width: 20px; height: 20px; image-rendering: pixelated; }
 .nb-entry .d .t9 { font-size: 16px; line-height: 20px; }
 .nb-day-pnl { font-size: 17px; line-height: 21px; overflow-wrap: anywhere; }
-.nb-share { margin-right: -8px; }
+.nb-card-preview { gap: 4px; margin-right: -4px; padding-inline: 5px; font-size: 14px; white-space: nowrap; }
 .nb-entry .today { color: var(--sun); }
 .nb-entry .dline { margin: 0; font-size: 17px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--sub); line-height: 28px; }

@@ -62,17 +62,28 @@ try {
   await c.goto(`${srv.base}`);
   await c.eval(`localStorage.clear()`);
   await c.goto(`${srv.base}`);
+  await tapEl('.lobby-start', 0, 300);
   await c.eval(`(()=>{const e=document.querySelector('input.name');const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(e,'동현');e.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   await sleep(300);
   await tapEl('button.go', 0, 1500);
-  check(await c.eval(`!!document.querySelector('.opening') && document.querySelectorAll('.opening .pips i').length === 5`), '출근하기를 누르면 오프닝 컷(점 다섯)');
+  check(await c.eval(`!!document.querySelector('.opening') && document.querySelectorAll('.opening .pips i').length === 5`), '시작하기를 누르면 오프닝 컷(점 다섯)');
   await sleep(1500);
   const cap1 = await c.eval(`document.querySelector('.opening .cap').textContent`);
   check(cap1.includes('동현, 입사 1년 차.'), '첫 컷 글에 이름', cap1);
   check((await save())?.guide?.firstDay?.done?.length === 0, '시작하자마자 저장(따라 하기 켬)');
   await snap('cut1', '오프닝 1컷', cap1);
-  // 컷 넘기기: 다 안 나왔으면 다 보이게, 다 나왔으면 다음
-  for (let i = 1; i < 5; i++) {
+  // 첫 컷은 키보드로, 나머지는 장면을 눌러 넘긴다.
+  await c.eval(`document.querySelector('.opening .cut-next').focus()`);
+  const secondCut = () => c.eval(`document.querySelector('.opening .pips i:nth-child(2)').classList.contains('now')`);
+  // 글이 아직 나오고 있으면 첫 Enter로 전체 글을 표시한다.
+  for (let press = 0; press < 2 && !(await secondCut()); press++) {
+    for (const type of ['keyDown', 'keyUp']) {
+      await c.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+    }
+    await sleep(1200);
+  }
+  check(await secondCut(), '계속 버튼에서 Enter로 2컷으로 넘어감');
+  for (let i = 2; i < 5; i++) {
     await tap(250, 450, 300);
     await tap(250, 450, 1200);
     const n = await c.eval(`[...document.querySelectorAll('.opening .pips i')].findIndex(x=>x.classList.contains('now'))`);
@@ -85,10 +96,11 @@ try {
 
   // ── 첫날 따라 하기 ──
   check(await waitBubble('출근하기를 누르면'), '처음 아침 연출이 끝나면 출근하기 단계');
+  check(await c.eval(`document.querySelector('.bubble.on .btag')?.textContent === '도움말'`), '따라 하기 말풍선에 도움말 표시');
   check(await c.eval(`!!document.querySelector('.hud .speed') && !document.querySelector('.guide')`), '배속 단추가 보이고, 따라 하기 동안 처음 안내 한 줄은 기다림');
   await snap('work', '1 출근하기');
   await tapEl('.sleep.work', 0, 4500);
-  check(await waitBubble('개미증권이 열려요'), '출근하면 총 자산에서 개미증권 열기 단계');
+  check(await waitBubble('화면 아래 개미증권을'), '출근하면 총 자산에서 개미증권 열기 단계');
   await snap('phone', '2 총 자산에서 개미증권 열기');
   await tapEl('.sheet .peek-row', 0, 900);
   check(await waitBubble('발견에'), '개미증권을 열면 발견 단계');
@@ -119,17 +131,17 @@ try {
   check(await waitBubble('결산해 줘요'), '다음을 누르면 시계 단계');
   await tapEl('.bubble .bnext', 0, 900);
   // 폰이 열려 있으면 배속 단추가 안 보이니 말없이 기다리지 않고 폰 닫기를 안내한다
-  check(await waitBubble('폰을 닫으면 시간을'), '폰이 열려 있으면 폰 닫기 안내');
+  check(await waitBubble('개미증권을 닫으면 배속'), '폰이 열려 있으면 폰 닫기 안내');
   await snap('close', '5 폰 닫기');
-  await tapEl('.sheet.open .grip', 0, 900); // 빛나는 손잡이를 누르면 폰이 닫힌다
-  check(await waitBubble('누를 때마다 1배'), '폰을 닫으면 배속 단계');
+  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 900); // 강조된 닫기 버튼을 누른다
+  check(await waitBubble('x1 → x2 → x4'), '폰을 닫으면 배속 단계');
   await snap('speed', '5 배속');
   await tapEl('.hud .speed-toggle', 0, 400);
   check((await save())?.clock?.speed === 2, '한 번 누르면 2배속으로 저장', String((await save())?.clock?.speed));
   await tapEl('.hud .speed-toggle', 0, 900);
   check((await save())?.clock?.speed === 4, '한 번 더 누르면 4배속으로 저장', String((await save())?.clock?.speed));
-  check((await bubble()).includes('누를 때마다 1배'), '배속을 눌러도 설명은 그대로');
-  check(await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim() === '4배'`), '현재 배속 4배가 버튼에 표시됨');
+  check((await bubble()).includes('x1 → x2 → x4'), '배속을 눌러도 설명은 그대로');
+  check(await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim() === 'x4'`), '현재 배속 4배가 버튼에 표시됨');
   await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()) === '', '다음을 누르면 배속 단계 완료');
 
@@ -145,9 +157,9 @@ try {
   check(await waitBubble('자고 싶을 때', 8000), '결산을 닫으면 잠자기 단계');
   // 결산 뒤 폰을 열면 잠자기 단추가 숨으니 폰 닫기 안내
   await tap(250, 830, 900);
-  check(await waitBubble('잠자기 단추가 보여요'), '결산 뒤 폰이 열려 있으면 폰 닫기 안내');
+  check(await waitBubble('잠자기 버튼이 보여요'), '결산 뒤 폰이 열려 있으면 폰 닫기 안내');
   await snap('closeSleep', '7 폰 닫기');
-  await tapEl('.sheet.open .grip', 0, 900);
+  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 900);
   check(await waitBubble('자고 싶을 때', 8000), '폰을 닫으면 다시 잠자기 단계');
   await snap('sleep', '7 잠자기');
   await tapEl('.sleep:not(.work)', 0, 1000);
@@ -161,6 +173,7 @@ try {
   // 한 번만 연다 (알림 한 줄은 처음 보일 때 본 것으로 남는다)
   await c.send('Page.navigate', { url: `${srv.base}` });
   await sleep(2500);
+  await tapEl('.lobby-continue', 0, 900);
   const g = await c.eval(`document.querySelector('.guide')?.textContent ?? ''`);
   check(g.includes('세상이 새로 열렸다'), '예전 세상의 저장이면 새 세상 알림 한 줄', g);
   const s2 = await save();

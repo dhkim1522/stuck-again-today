@@ -4,18 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>오늘도 물렸다</title>
-    <!-- 처음 시작하는 기기에서만 게임 코드와 함께 골목 그림을 받는다. -->
-    <link rel="preload" data-lobby-image as="image" type="image/webp" media="not all" href="./src/assets/redesign/scenes/dayAlley.webp" />
+    <link rel="preload" data-lobby-image as="image" type="image/webp" media="not all" href="./src/assets/lobby/commuter.webp" />
     <script>
-      {
-        const hash = location.hash;
-        let lobby = /^#start(?:-|$)/.test(hash);
-        if (!lobby && !/^#(?:\d{4}(?:-|$)|sleep)/.test(hash)) {
-          try { lobby = !localStorage.getItem('stuck-again-today'); } catch { lobby = true; }
-        }
-        if (lobby) {
-          for (const link of document.querySelectorAll('link[data-lobby-image]')) link.media = 'all';
-        }
+      if (!location.hash && !new URLSearchParams(location.search).has('tools')) {
+        document.querySelector('[data-lobby-image]').media = 'all';
       }
     </script>
     <!-- 링크 미리보기 (카톡·메신저는 자바스크립트를 돌리지 않아 여기 있어야 한다). 주소 자리표는 판마다 vite.config.ts가 빌드 때 그 판의 주소로 바꾼다(판 이름 없는 빌드는 그 줄을 뺀다) -->
@@ -25,20 +17,20 @@
     <meta property="og:url" content="__SITE__" />
     <meta property="og:site_name" content="오늘도 물렸다" />
     <meta property="og:locale" content="ko_KR" />
-    <meta property="og:image" content="__SITE__og-image.png" />
+    <meta property="og:image" content="__SITE__og-lobby.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:alt" content="오늘도 물렸다" />
+    <meta property="og:image:alt" content="오늘도 물렸다 · 퇴근길 전철에서 주가를 확인하는 직장인" />
     <meta name="description" content="출근길에 사고, 점심에 물리고, 밤엔 또 차트를 본다." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="오늘도 물렸다" />
     <meta name="twitter:description" content="출근길에 사고, 점심에 물리고, 밤엔 또 차트를 본다." />
-    <meta name="twitter:image" content="__SITE__og-image.png" />
+    <meta name="twitter:image" content="__SITE__og-lobby.png" />
     <!-- 홈 화면에 설치 (V2-2) -->
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="icon" href="./icon-192.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <meta name="theme-color" content="#0d0b1a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

@@ -21,7 +21,7 @@ export function GuideNote({ line, placement, onClose }: { line: GuideLine; place
         <Icon name={warning ? 'warning' : 'info'} size={22} className="guide-symbol" />
       )}
       <span className="t9 gtxt" role="status">{line.text}</span>
-      <IconButton icon="x" className="gclose" label="처음 안내 닫기" onClick={onClose} />
+      <IconButton icon="x" className="gclose" label="도움말 닫기" onClick={onClose} />
     </div>
   );
 }

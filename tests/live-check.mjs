@@ -156,6 +156,8 @@ async function step(id, part, targetSel, { press = true, wait = 900 } = {}) {
 
 try {
   await c.send('Page.navigate', { url: TEST });
+  check(await T.until(`!!document.querySelector('.lobby-start')`, 25000), '테스트 판 로비');
+  await T.tapEl('.lobby-start');
   check(await T.until(`!!document.querySelector('input[aria-label="이름"]')`, 25000), '테스트 판: 처음 시작 화면(이름 칸)');
   await sleep(1200);
   await T.snap('00-start', '처음 시작 화면', await c.eval(`document.body.innerText.replace(/\\s+/g,' ').slice(0,200)`));
@@ -164,7 +166,7 @@ try {
   await c.send('Input.insertText', { text: '검수' });
   await sleep(300);
   await T.tapEl('button.go', 0, 1500);
-  check(await T.until(`document.querySelectorAll('.opening .pips i').length===5`, 5000), '출근하기 → 오프닝 컷(점 다섯)');
+  check(await T.until(`document.querySelectorAll('.opening .pips i').length===5`, 5000), '시작하기 → 오프닝 컷(점 다섯)');
   // 컷마다 글이 다 뜬 뒤 찍고 넘긴다
   const caps = [];
   for (let i = 0; i < 5; i++) {
@@ -189,7 +191,7 @@ try {
   await step('work', '출근하기를 누르면', '.sleep.work', { wait: 4500 });
   const clk1 = await T.clock();
   check(/08:0\d/.test(clk1), '출근하기 → 08:00', clk1);
-  await step('phone', '개미증권이 열려요', '.sheet .peek-row', { wait: 1200 });
+  await step('phone', '화면 아래 개미증권을', '.sheet .peek-row', { wait: 1200 });
   check(await T.has('.sheet.open'), '총 자산을 누르면 개미증권이 열림');
   await step('discover', '발견에', '.sheet .tabs button:nth-child(2)');
   await step('pick', '끌리는 종목', '.sheet button.row');
@@ -213,7 +215,7 @@ try {
   await T.snap('after-clock', '시계 단계 뒤 (폰 열린 채)', b2 || '말풍선 없음');
   if (!b2) note('시계 단계 뒤 폰이 열린 채면 배속 단계는 기다림 — 처음 하는 사람이 폰을 닫을 이유를 따로 듣지 못함');
   await T.tap(250, 40, 900); // 폰 바깥(위쪽 장면)
-  await step('speed', '누를 때마다 1배', '.hud .speed', { press: false });
+  await step('speed', 'x1 → x2 → x4', '.hud .speed', { press: false });
 
   // ── 배속 1·2·4: 메인에서 바로, 빠르기 재기 ──
   const mins = (s) => {
@@ -224,7 +226,7 @@ try {
   for (const x of [1, 2, 4]) {
     if (x !== 1) await T.tapEl('.hud .speed-toggle', 0, 300);
     const pressed = await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`);
-    check(pressed === `${x}배`, `배속 버튼에 현재 ${x}배 표시`, pressed);
+    check(pressed === `x${x}`, `배속 버튼에 현재 ${x}배 표시`, pressed);
     const a = mins(await T.clock());
     const t0 = Date.now();
     await sleep(30_000);
@@ -243,7 +245,7 @@ try {
   const p0 = await price();
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
   await c.clickExact('테스트 도구');
-  await c.clickExact('60배');
+  await c.clickExact('x60');
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
   for (let round = 0; round < 8; round++) {
     const wantOpen = round % 2 === 1;
@@ -270,9 +272,9 @@ try {
   // 60배를 끄고 4배로
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
   await c.clickExact('테스트 도구');
-  await c.clickExact('감기 끄기');
+  await c.clickExact('x1로 돌아가기');
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  for (let i = 0; i < 2 && (await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`)) !== '4배'; i++) {
+  for (let i = 0; i < 2 && (await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent.trim()`)) !== 'x4'; i++) {
     await T.tapEl('.hud .speed-toggle', 0, 300);
   }
 
@@ -423,6 +425,8 @@ const p = await launch({ port: 9463 });
 const P = kit(p, 'pub');
 try {
   await p.send('Page.navigate', { url: PUB });
+  check(await P.until(`!!document.querySelector('.lobby-start')`, 25000), '공개 판 로비');
+  await P.tapEl('.lobby-start');
   check(await P.until(`!!document.querySelector('input[aria-label="이름"]')`, 25000), '공개 판: 처음 시작');
   await sleep(1000);
   await P.snap('start', '공개 판 처음 시작');

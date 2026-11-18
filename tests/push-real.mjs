@@ -125,9 +125,11 @@ async function shownNotifications() {
 try {
   await send('Browser.grantPermissions', { origin: ORIGIN, permissions: ['notifications'] });
   const g = await tab(BASE);
+  await g.until(`!!document.querySelector('.lobby-start')`, 30_000);
+  await g.click('게임 시작');
   check(await g.until(`!!document.querySelector('input[aria-label="이름"]')`, 30_000), '시작 화면');
   await g.type('input[aria-label="이름"]', '알림');
-  await g.click('출근하기');
+  await g.click('시작하기');
   await g.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 20_000);
   await sleep(1500);
   check(await g.until(`navigator.serviceWorker.controller!==null||navigator.serviceWorker.ready.then(()=>true)`, 15_000), '서비스 워커가 섰다');

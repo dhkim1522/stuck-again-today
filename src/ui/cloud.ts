@@ -15,6 +15,7 @@ import { social } from './social.ts';
 import { memberId } from './socialServer.ts';
 
 const KEY = 'stuck-again-today:cloud';
+export const CLOUD_RESUME = 'resumeCloudSave';
 
 interface CloudState {
   /** 이 계정의 판 (다른 사람으로 로그인하면 처음부터) */
@@ -190,6 +191,8 @@ export async function cloudPush(): Promise<CloudConflict | null> {
 function takeTheirs(id: number, theirs: net.SaveBlob): void {
   keep({ user: id, rev: theirs.rev, sent: tag(theirs.data), mark: markOf(theirs.data) });
   replaceSave(theirs.data);
+  // 플레이 중 다른 기기 기록을 골랐으므로 새로 불러온 판에 바로 들어간다.
+  globalThis.history?.replaceState({ ...(history.state ?? {}), [CLOUD_RESUME]: true }, '');
   location.reload();
 }
 

@@ -4,6 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
+import { Icon } from './art.tsx';
 import { endFirstDay, passStep, skipWaitIfGone, stepNow, stepOf, type Screen, type StepId } from './firstDay.ts';
 import type { Game } from './game.ts';
 import { track } from './metrics.ts';
@@ -66,9 +67,9 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
     case 'work':
       return one('.sleep.work');
     case 'phone': {
-      // 닫힌 폰의 보이는 부분(총 자산 · 오늘 띠)
-      const r = one('.sheet');
-      return r ? { x: 16, y: r.y + 16, w: STAGE_W - 32, h: Math.max(40, height - r.y - 32) } : null;
+      // 화면 양끝에서 강조선이 잘리지 않게 안으로 들인다.
+      const r = one('.sheet .peek-row');
+      return r ? { ...r, x: r.x + 12, w: r.w - 24 } : null;
     }
     case 'discover': {
       const e = all('.sheet .tabs button')[1];
@@ -88,11 +89,8 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
     case 'clock':
       return one('.hud .clock');
     case 'close':
-    case 'closeSleep': {
-      // 열린 폰의 손잡이 (맨 윗줄 가운데. 누르면 폰이 닫힌다)
-      const r = one('.sheet.open .grip');
-      return r ? { x: STAGE_W / 2 - 60, y: r.y + 6, w: 120, h: Math.max(24, r.h - 12) } : null;
-    }
+    case 'closeSleep':
+      return one('.sheet.open button[aria-label="개미증권 닫기"]');
     case 'speed':
       return rectOf(all('.hud .speed-toggle'));
     case 'settle':
@@ -235,14 +233,14 @@ export function FirstDayCoach({
       <div className={`bubble${on ? ' on' : ''}${still ? ' still' : ''}`} style={{ top, ['--from' as string]: below ? '-8px' : '8px' }} aria-live="polite">
         <div className="bcard px6" ref={card}>
           <div className="brow">
-            <span className="btag px6 t9">첫날</span>
-            <span className="bdots" aria-label={`일곱 단계 중 ${s.stage}`}>
+            <span className="btag px6 t9"><Icon name="info" size={18} />도움말</span>
+            <span className="bdots" role="img" aria-label={`7단계 중 ${s.stage}단계`}>
               {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                 <i key={n} className={n < s.stage ? 'done' : n === s.stage ? 'now' : ''} />
               ))}
             </span>
             <button type="button" className="bskip t9" onClick={skip}>
-              건너뛰기
+              도움말 건너뛰기
             </button>
           </div>
           <div className="bmessage">

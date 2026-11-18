@@ -51,9 +51,11 @@ function wrap(c, who) {
     },
     async start(url, name, waitHud = true) {
       await c.send('Page.navigate', { url });
+      await p.until(`!!document.querySelector('.lobby-start')`, 20_000);
+      await c.clickExact('게임 시작');
       if (!(await p.until(`!!document.querySelector('input[aria-label="이름"]')`, 20_000))) throw new Error(`${who}: 시작 화면이 안 뜸`);
       await p.type('input[aria-label="이름"]', name);
-      await c.clickText('출근하기');
+      await c.clickExact('시작하기');
       // 오프닝 컷(2026-11-17)은 건너뛴다
       if (await p.until(`!!document.querySelector('.opening .skip')`, 5000)) {
         await sleep(400);

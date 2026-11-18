@@ -2,6 +2,11 @@
 
 디자인 서브에이전트가 읽는 인수인계. 서브에이전트는 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md). 그림을 그릴 때는 [docs/pixel/ART_RULES.md](../docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](../docs/pixel/UI_RULES.md)도 읽는다. `src/data/`의 글을 고치면 올리기 전에 `npx vitest run src/data/content.test.ts`.
 
+## 2026-11-19 로비와 공유 이미지
+
+- 로비는 퇴근 전철에서 휴대폰 차트를 보는 직장인을 중심에 두고, 제목과 버튼이 올라갈 위아래 공간을 마련했다. 게임 장면의 남색과 금빛 조명을 이었다. 로비 WebP는 `src/assets/lobby/commuter.webp`다.
+- 공유 이미지 `public/og-lobby.png`는 1200×630이며 가운데 630px에 제목이 들어간다. 파비콘과 설치 아이콘은 파란 하락 차트와 금색 가방을 조합했다. 192px과 공유 이미지를 열어 확인했다.
+
 ## 받은 부탁
 
 - ~~(메인, 2026-11-17, 하루 한 번 그림 몫 후보) **반대매매 날 특별 장면**: 신용 매수가 강제로 팔린 날 저녁 장면(지금은 크게 물린 날 장면을 빌려 씀). 그리면 `scenes.ts`의 특별 장면 칸에 연결(개발 보고: 한 줄이면 됨, handoff/engine.md 신용 기록 참고).~~ → 끝(000-36, 2026-11-17). `specialMarginCall`(`scene-special-margin.js`), `scenes.ts`에 `moment: ['marginCall']` 줄. **개발 몫**(`handoff/engine.md` "받은 부탁" 맨 위): `moments.ts`에 때 `marginCall`과 폰 값, `App.tsx` 폰 자리. 같은 날 "국산 드라마 세계 1위" 수채화 `dramaTop`도 끝. 전후 https://claude.ai/artifact/1pep4iG3sU8kmDtk51aeTi .

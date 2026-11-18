@@ -1,4 +1,4 @@
-// 공개 판 마무리 검수: 가입 검사 규칙, 수첩 네 칸과 친구 창, 설정(게임·소리·기록·테스트 도구),
+// 공개 판 마무리 검수: 가입 검사 규칙, 수첩 네 칸과 친구 창, 설정(게임·소리·계정·테스트 도구),
 // 배경음 켜고 끄기, 로그아웃/다시 로그인, 결산 카드 저장(PNG), 시험 단추가 없는지.
 //   PLAY_BASE=https://stuck-again-today.dhplay.workers.dev/ node tests/public-check.mjs
 // 끝나면 qa 계정을 지운다(server 폴더에서):
@@ -72,10 +72,13 @@ const closeSet = async () => {
 try {
   // ── 시작 ──
   await c.send('Page.navigate', { url: BASE });
+  check(await until(`!!document.querySelector('.lobby-start')`, 25000), '공개 판 로비');
+  await snap('01-lobby', '공개 판 로비');
+  await c.clickExact('게임 시작');
   check(await until(`!!document.querySelector('input[aria-label="이름"]')`, 25000), '공개 판 시작 화면');
   await snap('01-start', '공개 판 시작 화면');
   await type('input[aria-label="이름"]', '검수');
-  await c.clickText('출근하기');
+  await c.clickExact('시작하기');
   // 오프닝 컷(2026-11-17)은 건너뛰고, 첫날 따라 하기도 건너뛴다(이 검수는 수첩·설정·계정을 본다)
   if (await until(`!!document.querySelector('.opening .skip')`, 5000)) {
     await sleep(400);
@@ -152,7 +155,7 @@ try {
   // ── 설정 ──
   await openSet();
   const stabs = await c.eval(`[...document.querySelectorAll('.stab')].map(e=>e.textContent.trim())`);
-  check(JSON.stringify(stabs) === JSON.stringify(['게임', '소리', '기록', '테스트 도구']), '설정 탭 게임·소리·기록·테스트 도구', stabs.join('|'));
+  check(JSON.stringify(stabs) === JSON.stringify(['게임', '소리', '계정', '테스트 도구']), '설정 탭 게임·소리·계정·테스트 도구', stabs.join('|'));
   await c.clickText('테스트 도구', '.stab');
   check(await c.eval(`!!document.querySelector('.set-win a[href^="https://stuck-again-today-test.dhplay.workers.dev/"]')`), '공개 설정에서 분리된 테스트판으로 가는 링크');
   check(!(await has('.set-win .tgrid')), '공개 설정에는 직접 시간을 바꾸는 버튼이 없음');
@@ -171,12 +174,12 @@ try {
   const s2 = await seg('배경음', '켬');
   await sleep(500);
   check((await bgm()) === 'on', '배경음 켬 → 기억 on', s2);
-  await c.clickText('기록', '.stab');
+  await c.clickText('계정', '.stab');
   await sleep(700);
-  check(await has('.rec.acct'), '기록 탭에 "계정 · 닉네임" 줄과 로그아웃', await c.eval(`document.querySelector('.rec.acct')?.innerText.replace(/\\n/g,' ')`));
-  const recordActions = await c.eval(`[...document.querySelectorAll('[role=tabpanel][aria-label="기록"] button')].map(b=>b.textContent.trim())`);
-  check(JSON.stringify(recordActions) === JSON.stringify(['로그아웃']), '기록 탭에는 계정 동작만 있다', recordActions.join('|'));
-  await snap('11-set-record', '설정 기록 탭');
+  check(await has('.rec.acct'), '계정 탭에 "계정 · 닉네임" 줄과 로그아웃', await c.eval(`document.querySelector('.rec.acct')?.innerText.replace(/\\n/g,' ')`));
+  const recordActions = await c.eval(`[...document.querySelectorAll('[role=tabpanel][aria-label="계정"] button')].map(b=>b.textContent.trim())`);
+  check(JSON.stringify(recordActions) === JSON.stringify(['로그아웃']), '계정 탭에는 계정 동작만 있다', recordActions.join('|'));
+  await snap('11-set-record', '설정 계정 탭');
 
   // ── 로그아웃 / 다시 로그인 ──
   await c.clickExact('로그아웃');
@@ -185,7 +188,7 @@ try {
   await c.eval(`[...document.querySelectorAll('.set-confirm button')].find(b=>b.textContent.trim()==='로그아웃').click()`);
   await sleep(1500);
   check(!(await has('.rec.acct')), '로그아웃 뒤 계정 줄 사라짐');
-  check(await c.eval(`document.querySelector('[role=tabpanel][aria-label="기록"]')?.textContent.includes('로그인한 계정 없음')`), '로그아웃 뒤 기록 탭에 빈 상태 표시');
+  check(await c.eval(`document.querySelector('[role=tabpanel][aria-label="계정"]')?.textContent.includes('로그인한 계정 없음')`), '로그아웃 뒤 계정 탭에 빈 상태 표시');
   await closeSet();
   await openFriends();
   check(await has('.fw-intro'), '로그아웃 뒤 친구 창은 소개(가입 전)부터');
@@ -204,24 +207,30 @@ try {
   await snap('12-relogin', '다시 로그인 뒤 친구 창');
   await closeFriends();
   await openSet();
-  await c.clickText('기록', '.stab');
+  await c.clickText('계정', '.stab');
   await sleep(600);
   check(await has('.rec.acct'), '다시 로그인하면 계정 줄 돌아옴');
-  await closeSet();
+  await c.clickExact('게임');
+  await sleep(500);
+  await c.clickExact('로비로');
+  check(await until(`!!document.querySelector('.lobby-continue')`, 5000), '설정에서 로비로 돌아오면 이어하기가 보인다');
+  await snap('12-lobby-return', '설정에서 로비로');
+  await c.clickExact('이어하기');
+  check(await until(`!!document.querySelector('.hud')`, 5000), '로비에서 저장한 게임을 이어 한다');
   const errs = c.logs.filter((l) => /^(error|EXCEPTION)/.test(l));
   check(errs.length === 0, '화면 오류 없음', errs.slice(0, 3).join(' ; '));
 
-  // ── 결산 카드 보내기(저장) ──  (주소 꼬리표: 공개 판에서도 시각을 고정해 열린다)
+  // ── 결산 카드 미리보기와 저장 ──  (주소 꼬리표: 공개 판에서도 시각을 고정해 열린다)
   await c.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
   await c.goto(`${BASE}#2030-d1-hold-still`, 2500);
   // 2026-11-17부터 세상 계산에 7초쯤 걸린다
   check(await until(`!!document.querySelector('.settle-modal')`, 25000), '20:30 결산이 뜬다 (꼬리표)');
   await snap('13-settle', '결산');
-  await c.clickText('카드 저장', '.settle-btns button');
+  await c.clickText('카드 미리보기', '.settle-btns button');
   await sleep(2500);
   check(await has('.card-pv'), '카드 미리보기가 뜬다');
   await snap('14-card-preview', '결산 카드 미리보기');
-  await c.clickText('저장', '.pv-modal .btns button');
+  await c.clickText('이미지 저장', '.pv-modal .btns button');
   let got = [];
   for (let i = 0; i < 30 && !got.length; i++) {
     await sleep(300);

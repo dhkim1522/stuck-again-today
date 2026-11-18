@@ -1,4 +1,4 @@
-// 폰 시트: 닫혀 있으면 아래에 "총 자산"(증권 계좌의 주식 평가 금액 + 주문 가능 현금) 한 줄만 보이고, 누르면 올라와 증권 앱이 된다.
+// 폰 시트: 닫혀 있으면 아래의 개미증권 띠에 총 자산과 오늘 등락이 보이고, 누르면 증권 앱이 올라온다.
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useRef, useState, type ReactNode } from 'react';
@@ -64,16 +64,22 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
       {!open && (
         <div className="head">
           <button type="button" className="peek-row" aria-label="개미증권 열기" onClick={() => setOpen(true)}>
-            <span className="col">
-              <span className="t9 sub">총 자산</span>
-              <span className="t14 total">
-                {won(total)}
-                <small>원</small>
-              </span>
+            <span className="broker-open-label">
+              <Icon name="chevron-down" size={16} />
+              개미증권
             </span>
-            <span className="col" style={{ alignItems: 'flex-end' }}>
-              <span className="t9 sub">오늘</span>
-              <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
+            <span className="broker-peek-totals">
+              <span className="col">
+                <span className="t9 sub">총 자산</span>
+                <span className="t14 total">
+                  {won(total)}
+                  <small>원</small>
+                </span>
+              </span>
+              <span className="col">
+                <span className="t9 sub">오늘</span>
+                <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
+              </span>
             </span>
           </button>
         </div>

@@ -7,14 +7,14 @@
 .opening .pips i { width: 10px; height: 10px; background: var(--dim); transition: background 300ms var(--ease-out); }
 .opening .pips i.done { background: var(--sub); }
 .opening .pips i.now { background: var(--ink); }
-.opening .skip { min-height: 44px; padding: 0 14px 2px; background: var(--hud); color: var(--sub); display: flex; align-items: center; }
+.opening .skip, .opening .cut-next { min-height: var(--ui-touch); padding: 0 14px; background: var(--hud); color: var(--ink); display: flex; align-items: center; }
 .opening .skip:active { background: var(--line); }
+.opening .cut-next { position: absolute; right: 16px; bottom: 12px; gap: 4px; z-index: 3; background: var(--sun); color: #191f31; box-shadow: inset 0 -2px var(--sun-deep); }
+.opening .cut-next:active { box-shadow: none; }
+.opening .cut-next:focus-visible { outline-color: #191f31; }
 .opening .cap { position: absolute; left: 16px; max-width: 358px; box-sizing: border-box; padding: 12px 18px 14px 16px; background: rgba(13, 18, 33, 0.86); display: flex; flex-direction: column; z-index: 2; }
 .opening .cap .ln { display: block; white-space: nowrap; color: #fffaea; opacity: 0; transform: translateY(6px); transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out); }
 .opening .cap .ln.on { opacity: 1; transform: none; }
-.opening .cap .more { position: absolute; right: 8px; bottom: 6px; width: 10px; height: 6px; background: var(--sun); clip-path: polygon(0 0, 100% 0, 100% 2px, 80% 2px, 80% 4px, 60% 4px, 60% 6px, 40% 6px, 40% 4px, 20% 4px, 20% 2px, 0 2px); opacity: 0; }
-.opening .cap .more.on { animation: cutnudge 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes cutnudge { 0%, 100% { opacity: 0.35; transform: translateY(-2px); } 50% { opacity: 1; transform: translateY(2px); } }
 .opening .cut-logo { position: absolute; left: 0; right: 0; margin: 0; text-align: center; align-self: auto; opacity: 0; transform: scale(1.12); transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out); z-index: 2; }
 .opening .cut-logo.on { opacity: 1; transform: none; }
 .opening .cut-logo-sub { position: absolute; left: 0; right: 0; text-align: center; color: #fffaea; text-shadow: 2px 2px 0 #1d263b; opacity: 0; transition: opacity 700ms var(--ease-out) 300ms; z-index: 2; }
@@ -22,7 +22,6 @@
 .opening .veil { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; z-index: 8; transition: opacity 300ms cubic-bezier(0.45, 0, 0.55, 1); }
 .opening .veil.on { opacity: 1; }
 .opening.still *, .reduce-motion .opening * { transition: none !important; }
-.reduce-motion .opening .cap .more.on { animation: none; opacity: 1; }
 
 /* ── 첫날 따라 하기 ── */
 .tut { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 280ms var(--ease-out); z-index: 8; }
@@ -39,7 +38,7 @@
 .bubble.on { opacity: 1; transform: none; }
 .bubble .bcard { position: relative; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #619a9d; display: flex; flex-direction: column; gap: 8px; }
 .bubble .brow { display: flex; align-items: center; gap: 10px; }
-.bubble .btag { flex: none; background: #a7d1ca; color: #191f31; padding: 1px 8px 3px; }
+.bubble .btag { flex: none; display: inline-flex; align-items: center; gap: 4px; background: #a7d1ca; color: #191f31; padding: 3px 8px; }
 .bubble .bdots { display: flex; gap: 4px; }
 .bubble .bdots i { width: 6px; height: 6px; background: var(--line); }
 .bubble .bdots i.done { background: #619a9d; }

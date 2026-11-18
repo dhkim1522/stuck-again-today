@@ -145,16 +145,16 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
           생활 카드 미리 보기
         </button>
       </div>
-      <span className="t9 tlab">빠르게 감기</span>
+      <span className="t9 tlab">배속</span>
       <div className="tgrid">
         {SPEEDS.map((x) => (
-          <button key={x} type="button" className="tb px6 t9" aria-pressed={game.clock.speed === x} onClick={() => run(() => setSpeed(game, x))}>
-            {x}배
+          <button key={x} type="button" className="tb px6 t9" aria-label={`${x}배속`} aria-pressed={game.clock.speed === x} onClick={() => run(() => setSpeed(game, x))}>
+            x{x}
           </button>
         ))}
         {game.clock.speed > 4 && (
           <button type="button" className="tb px6 t9 wide" onClick={() => run(() => setSpeed(game, 1))}>
-            감기 끄기
+            x1로 돌아가기
           </button>
         )}
         <button type="button" className="tb px6 t9 wide" disabled={!canFastForward} onClick={onFastForward}>

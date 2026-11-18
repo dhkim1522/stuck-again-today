@@ -102,14 +102,16 @@ try {
   await c.clickExact('확인');
   await sleep(900);
   await snap('04-wait', '체결 뒤 (기다리기 단계)', await bubble());
-  await tap(250, 300, 900);
+  await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()).includes('결산해 줘요'), '시계 단계', await bubble());
-  await tap(250, 300, 900);
+  await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()).includes('폰을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
   await snap('05-close', '폰 닫기 안내', await bubble());
   await tapEl('.sheet.open .grip', 0, 1000); // 빛나는 손잡이
-  check((await bubble()).includes('2배, 4배'), '폰을 닫으면 배속 단계', await bubble());
-  await tapEl('.hud .speed button', 2, 600);
+  check((await bubble()).includes('배속 버튼을 눌러'), '폰을 닫으면 배속 단계', await bubble());
+  await tapEl('.hud .speed-toggle', 0, 400);
+  await tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 600);
+  await tapEl('.bubble .bnext', 0, 400);
 
   // ── 60배로 흘리며 판단 카드: 살래요 ──
   await testTab('60x');
@@ -154,7 +156,8 @@ try {
   }
   check(did, '60배로 흘리는 동안 살래요를 눌러 봄', `사건 ${seenN}개, 시계 ${await clock()}`);
   await testTab('1x');
-  await tapEl('.hud .speed button', 2, 600);
+  await tapEl('.hud .speed-toggle', 0, 400);
+  await tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 600);
   check((await save())?.clock?.speed === 4, '시험 1x 뒤 메인 4배', String((await save())?.clock?.speed));
 
   // ── 결산 ──
@@ -193,7 +196,8 @@ try {
     await sleep(1200);
   }
   await until(`!!document.querySelector('.sleep.work')`, 20000, 500);
-  await tapEl('.hud .speed button', 0, 400); // 1배로 (사건 창이 덜 끼어들게)
+  await tapEl('.hud .speed-toggle', 0, 400);
+  await tapEl('.hud .speed-options button[aria-label="1배속"]', 0, 400); // 사건 창이 덜 끼어들게
   await tapEl('.sleep.work', 0, 4500);
   /** 생활 카드·사건 창을 치운다 */
   const clear = async () => {

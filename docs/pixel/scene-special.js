@@ -51,11 +51,12 @@
     S.box(x, y, w, h, '#0d0b1a'); S.box(x + 1, y + 1, w - 2, h - 2, '#2a2233');
     S.vline(x + 1, y + 4, h - 8, '#5c5470'); S.hline(x + 4, y + 1, w - 8, '#5c5470'); S.rect(x + w / 2 - 8, y + 4, 16, 2, '#0d0b1a');
   }
-  // 왼손으로 쥔 폰: 소매(왼쪽 아래) → 손바닥 → 폰 → 감아 쥔 손가락 넷 → 엄지. screen(sx, sy, sw, sh)이 화면을 그린다
+  // 왼손으로 쥔 폰: 소매 위로 이어진 손바닥과 엄지가 폰 아래를 감싼다. screen(sx, sy, sw, sh)이 화면을 그린다.
   // 엄지는 화면 위가 아니라 폰 아래 테두리를 받친다(매도 버튼·잔액 글자를 가리지 않게).
   function holdPhone(S, t, px0, py0, pw, ph, P, screen, wear) {
-    sleeve(S, px0 - 60, py0 + 274, px0 - 22, py0 + 204, 23.5, wear);
-    cuff(S, px0 - 19, py0 + 188, 22, wear);
+    const bottom = py0 + ph;
+    sleeve(S, px0 - 60, bottom + 88, px0 - 21, bottom + 20, 19, wear);
+    cuff(S, px0 - 19, bottom + 6, 15, wear);
     phoneBody(S, px0, py0, pw, ph);
     screen(px0 + 5, py0 + 9, pw - 10, ph - 22);
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
@@ -226,15 +227,19 @@
     S.rect(sx, fy, sw, 34, '#1e1a38'); S.hline(sx, fy, sw, '#393268');
     K.text(S, sx + 6, fy + 4, '잔액', '#9d97d6', 's');
     const str = comma(bal), falling = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.5);
-    K.text(S, sx + sw - 16 - K.textW(str, 'b'), fy + 17, str, falling ? '#ff8f8f' : cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.6 ? '#79d0a0' : '#ece5d6', 'b');
-    K.text(S, sx + sw - 14, fy + 19, '원', '#9d97d6', 's');
+    const unitX = sx + sw - 4 - K.textW('원', 's');
+    const amountRight = unitX - 2, amountSpace = amountRight - sx - 4;
+    const font = K.textW(str, 'b') <= amountSpace ? 'b' : 's';
+    const gap = K.textW(str, font) <= amountSpace ? 1 : 0;
+    K.text(S, amountRight - K.textW(str, font, gap), fy + 17, str, falling ? '#ff8f8f' : cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.6 ? '#79d0a0' : '#ece5d6', font, { gap });
+    K.text(S, unitX, fy + 19, '원', '#9d97d6', 's');
   }
   function payday(S, t, o) {
     const inCar = !!(o && o.car);
     if (S.alpha) { S.clear(); S.L = 0; }
     else if (inCar) carBase(S, t, o);
     else { const B = getDusk(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
-    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186, PAY = payOf(o);
+    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 38, py0 = 168, pw = 88, ph = 186, PAY = payOf(o);
     const hit = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.14), got = cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.5;
     // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다 (차 안 판은 차 안 컷의 신호등이 따로 있다)
     const green = cyc > 5.5 && cyc < 12, blinkG = cyc > 10.5 && (Math.floor(t * 4) & 1);
@@ -400,13 +405,11 @@
       for (let i = 0; i < 5; i++) S.rect(px0 + 12, py0 + Math.round(ph * (0.12 + i * 0.045)), Math.round((pw - 24) * (0.4 + (i % 3) * 0.2)), Math.max(2, Math.round(2 * k)), i === 2 ? '#62a2ff' : '#393268');
     }
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    if (k === 1) { // 오른손으로 아래를 받친다. 맞은편에는 베젤을 감은 손끝만 보인다.
+    if (k === 1) { // 오른손으로 폰 아래쪽을 받친다.
       const right = px0 + pw, bottom = py0 + ph;
       mitt(S, P, [
         { s: [['e', right + 2, bottom - 12, 12, 15, -0.24], ['c', right + 4, bottom - 7, cx + 40, cy + 91, 9, 7]],
           cut: [[px0, py0, pw, ph]] },
-        { s: [['c', px0 - 1, py0 + 98, px0 - 2, py0 + 106, 4, 3.4],
-          ['c', px0 - 1, py0 + 111, px0 - 1, py0 + 115, 3.2, 2.6]] },
         { s: [['c', right + 6, bottom - 9, right + 3, bottom - 22, 5.5, 4],
           ['c', right + 3, bottom - 22, right - 1, bottom - 29, 4, 3]] },
       ], { sk: 3, hi: true });

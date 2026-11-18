@@ -341,7 +341,7 @@ function officeMonth(date: string): { month: string } | undefined {
 /** 장면 속 손에 든 폰의 자리 (장면 칸 [x, y, 너비, 높이]). 누르면 개미증권이 열린다(기획서 7장). 이름은 앞에서부터 맞춘다 */
 const PHONE_AT: [RegExp, [number, number, number, number]][] = [
   [/^specialLimitUp/, [28, 168, 94, 186]], // 특별 장면은 차 안 판(…Car)도 손에 든 폰
-  [/^specialPayday/, [34, 168, 97, 186]],
+  [/^specialPayday/, [38, 168, 89, 187]], // 출금 때 폰이 오른쪽 아래로 한 칸 떤다
   [/^specialBigLoss/, [72, 162, 90, 180]],
   [/^specialJackpot/, [12, 250, 35, 62]],
   [/^specialMarginCall/, [26, 200, 86, 176]], // 위에서 본 책상 위의 폰 (scene-special-margin.js)
@@ -710,6 +710,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const canSkip = showSpeed && (!!ffShow || canFastForward(t));
+  const activeGuide = guideLine?.id === 'first-ff' && !canSkip ? null : guideLine;
   const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || note || settings || fw || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   useEffect(() => {
@@ -739,9 +740,9 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
     // 신용을 처음 고른 때의 위험 안내는 주문 화면에서 고르자마자 뜬다: 위쪽 알림 한 줄이 떠 있어도, 떠 있던 안내는 밀어내고(다시 기다린다)
-    const urgent = !guideCovered ? urgentGuide(game, guideLine?.id ?? '') : undefined;
+    const urgent = !guideCovered ? urgentGuide(game, activeGuide?.id ?? '') : undefined;
     if (urgent) {
-      if (guideLine) requeueGuide(game, guideLine.id);
+      if (activeGuide) requeueGuide(game, activeGuide.id);
       seeGuide(game, urgent.id);
       setGuideLine(urgent);
       return;
@@ -785,8 +786,8 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       return;
     }
     // 처음 안내는 한 줄씩 표시한다. 종목 화면에서는 신용 안내만 바로 띄운다.
-    if (!guideLine && !guideCovered && !viewingStock) {
-      const gl = nextGuide(game);
+    if (!activeGuide && !guideCovered && !viewingStock) {
+      const gl = nextGuide(game, canSkip);
       if (gl) {
         seeGuide(game, gl.id);
         setGuideLine(gl);
@@ -1248,10 +1249,10 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
   }, []);
 
   const guideInPhoneList = open && !viewingStock;
-  const guideNote = guideLine && !guideCovered && (!viewingStock || guideLine.id === 'first-credit') ? (
+  const guideNote = activeGuide && !guideCovered && (!viewingStock || activeGuide.id === 'first-credit') ? (
     <GuideNote
-      key={guideLine.id}
-      line={guideLine}
+      key={activeGuide.id}
+      line={activeGuide}
       placement={guideInPhoneList ? 'phone' : viewingStock ? 'stock' : 'scene'}
       onClose={() => setGuideLine(null)}
     />

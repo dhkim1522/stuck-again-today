@@ -123,7 +123,7 @@ describe('다음 소식까지 감기', () => {
     expect(F.ffDuration(12 * 60)).toBe(3000);
   });
 
-  it('▶▶| 안내: 예전 배속 안내를 본 사람에게만 한 번 (지금의 배속 안내를 본 사람은 본 것으로)', () => {
+  it('감기 안내는 배속 안내와 별개로, 감기 버튼이 보일 때 한 번 띄운다', () => {
     const ui = { open: false, anim: false, speed: true, ff: true };
     // 예전에 따라 하기의 배속 단계를 지나간 사람
     const old = G.start('예전', true);
@@ -131,19 +131,23 @@ describe('다음 소식까지 감기', () => {
     old.guide.seen.push('first-icons', 'first-friends');
     checkGuides(old, { day: 1, minute: 9 * 60 }, ui);
     expect(nextGuide(old)?.id).toBe('first-ff');
-    // 지금 따라 하기의 배속 단계를 지나간 사람
+    // 새 배속 안내에도 감기는 따로 설명한다.
     const now = G.start('지금', true);
     FD.passStep(now, 'speed');
     FD.endFirstDay(now, 0);
     now.guide.seen.push('first-icons', 'first-friends');
     checkGuides(now, { day: 1, minute: 9 * 60 }, ui);
+    expect(nextGuide(now, false)).toBeUndefined();
+    expect(nextGuide(now, true)?.id).toBe('first-ff');
+    G.seeGuide(now, 'first-ff');
     expect(nextGuide(now)).toBeUndefined();
-    // 따라 하기를 건너뛴 사람: 배속 안내 하나만
+    // 따라 하기를 건너뛴 사람: 배속 안내 뒤에 감기 안내
     const skip = G.start('건너뜀', false);
     skip.guide.seen.push('first-icons', 'first-friends');
     checkGuides(skip, { day: 0, minute: 9 * 60 }, ui);
     expect(nextGuide(skip)?.id).toBe('first-speed');
     G.seeGuide(skip, 'first-speed');
-    expect(nextGuide(skip)).toBeUndefined();
+    expect(nextGuide(skip, false)).toBeUndefined();
+    expect(nextGuide(skip)?.id).toBe('first-ff');
   });
 });

@@ -19,7 +19,7 @@ export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boo
   if (!ui.anim && g.guide.renewed) fireGuide(g, 'new-world');
   // 배속: 따라 하기에서 못 본 사람(건너뛰었거나 예전부터 하던 사람)에게 단추가 보일 때 한 번
   if (!ui.anim && !tutorial && ui.speed && !fd?.done.includes('speed')) fireGuide(g, 'first-speed');
-  // ▶▶|: 그 단추가 생기기 전에 배속 안내를 본 사람에게 한 번 (지금의 배속 안내는 ▶▶|도 말하므로 그걸 본 사람은 본 것으로, game.ts seeGuide·firstDay.ts passStep)
+  // 감기는 배속과 별도 안내를 띄운다. 감기 버튼이 보일 때만 기다리는 목록에 넣는다.
   if (!ui.anim && !tutorial && ui.ff) fireGuide(g, 'first-ff');
   // 오른쪽 위 아이콘 셋(수첩·친구·설정): 따라 하기가 끝난 다음 날 아침. 예전부터 하던 사람은 다음에 열 때 한 번
   if (!ui.anim && !tutorial && (fd?.end == null || t.day > fd.end)) {
@@ -36,8 +36,8 @@ export function checkGuides(g: Game, t: GameTime, ui: { open: boolean; anim: boo
 const AT_ONCE = ['first-credit'];
 
 /** 다음에 띄울 안내 (바로 보여야 하는 것 먼저, 그다음 같은 때 둘이면 order가 작은 것부터) */
-export function nextGuide(g: Game): GuideLine | undefined {
-  const pending = GUIDE.filter((x) => g.guidePending.includes(x.id));
+export function nextGuide(g: Game, canSkip = true): GuideLine | undefined {
+  const pending = GUIDE.filter((x) => g.guidePending.includes(x.id) && (canSkip || x.id !== 'first-ff'));
   return pending.find((x) => AT_ONCE.includes(x.id)) ?? pending.sort((x, y) => x.order - y.order)[0];
 }
 

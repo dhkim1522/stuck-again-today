@@ -254,7 +254,7 @@
       if (wear.crease) for (let k = 0; k < 5; k++) S.line(hx - 36 - k * 18, hy + 46 + k * 20, hx - 16 - k * 18, hy + 36 + k * 20, wear.crease);
       F.cuff(S, hx - 9, hy + 18, 12.5, wear);
     }
-    // ── 오른손의 폰 (왼쪽 테두리에 손가락 넷, 오른쪽에 손바닥과 엄지, 소매는 오른쪽 아래 구석) ──
+    // ── 오른손의 폰 (손바닥과 엄지는 오른쪽 아래에서 폰을 받친다) ──
     const px0 = PHONE.x + sw2, py0 = PHONE.y + (Math.floor(t * 1.7) % 2 ? 0 : 0), pw = PHONE.w, ph = PHONE.h;
     if (summer) { bareArm(S, px0 + pw + 44, 440, px0 + pw + 10, py0 + 190, 24); shortSleeve(S, px0 + pw + 44, 440, px0 + pw + 10, py0 + 190, 24, 30); }
     else { F.sleeve(S, px0 + pw + 44, 440, px0 + pw + 10, py0 + 190, 24, wear); F.cuff(S, px0 + pw + 6, py0 + 172, 23, wear); }
@@ -262,7 +262,7 @@
     screen(S, t, px0 + 5, py0 + 9, pw - 10, ph - 22, o);
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
     const tap = ((t + 1) % 3.6) < 0.3 ? -3 : 0;
-    F.gripPhone(S, P, px0, py0, pw, ph, 1, { tap });   // 오른손: 손바닥은 폰 뒤 오른쪽, 손끝 덩어리는 왼쪽 테두리, 엄지는 오른쪽 아래 구석
+    F.gripPhone(S, P, px0, py0, pw, ph, 1, { tap });
     // 폰 불빛이 손에 희게 닿는다
     for (const [r, a] of [[84, 0.04], [62, 0.05], [44, 0.05]]) { S.A = a; S.disc(px0 + pw / 2, py0 + 96, r, '#dfe8ff'); }
     S.A = 1;

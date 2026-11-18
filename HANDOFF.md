@@ -1,5 +1,12 @@
 # 오늘도 물렸다 인수인계
 
+## 2026-11-19 폰을 쥔 손과 배속 배치
+
+- 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `7d1f2c32-b1ea-4368-b031-cd5c010897af`, 브라우저 번들은 `index-BHjxGOCP.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-grip-speed) · [월급날 오프닝](https://stuck-again-today.dhplay.workers.dev/?v=20261119-grip-speed#start-cut2-still) · [배속 조작](https://stuck-again-today.dhplay.workers.dev/?v=20261119-grip-speed#0930-d2-nobody-still)
+- 한 손으로 폰을 드는 공용 장면과 기상·크게 물린 날에서 반대편에 따로 보이던 손 조각을 제거했다. 월급날 폰 폭은 96도트에서 88도트로 줄였다. 손바닥과 손목을 소맷단에 이어 주고, 잔액과 알림이 읽히도록 손과 글자의 자리를 맞췄다. 실제 월급날 장면에서는 폰을 누르면 개미증권이 열린다.
+- 시계 아래에는 현재 배속과 다음 소식 감기만 표시한다. 배속을 눌러 1·2·4배를 펼치고, 선택·바깥 탭·Escape로 접는다. 390px 화면에서 평소 가로폭은 290px에서 112px로 줄었다. 320px 화면에서도 각 터치 영역은 최소 44px이다. 처음 안내와 첫날 말풍선은 새 배속 동작을 설명하고, 별도 감기 안내는 감기 버튼이 보일 때 띄운다.
+- 타입 검사와 자동 테스트 314개, 도트 장면 153개와 이벤트 삽화 85개 렌더 검사를 통과했다. 공개판 320·390·430px 모바일 Chrome에서 배속 펼치기·선택, 월급날 컷의 알림·잔액과 실제 플레이 중 폰 열기를 확인했다. 로컬에서는 기상·화장실·지하철의 손과 감기 시작·중지도 확인했다.
+
 ## 2026-11-18 손·아이콘과 처음 안내 개선
 
 - 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `9d56d7da-4fc4-4c5e-9809-6551bd19a81f`, 브라우저 번들은 `index-CE3TcEyh.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261118-calm-ui) · [처음 안내와 상단 아이콘](https://stuck-again-today.dhplay.workers.dev/?v=20261118-calm-ui#0930-d2-nobody-still) · [월급날 오프닝](https://stuck-again-today.dhplay.workers.dev/?v=20261118-calm-ui#start-cut2-still)

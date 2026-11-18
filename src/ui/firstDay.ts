@@ -7,7 +7,7 @@
 import { FIRST_DAY, type FirstDayStep } from '../data/guide.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { GUIDE_COVERS, save, type Game } from './game.ts';
+import { save, type Game } from './game.ts';
 
 export type StepId = 'work' | 'phone' | 'discover' | 'pick' | 'buy' | 'qty' | 'confirm' | 'wait' | 'clock' | 'close' | 'speed' | 'settle' | 'closeSleep' | 'sleep';
 
@@ -45,8 +45,6 @@ export function passStep(g: Game, id: StepId): void {
   const f = g.guide.firstDay;
   if (!f || f.done.includes(id)) return;
   f.done.push(id);
-  // 배속 단계의 말은 ▶▶|도 말하므로 ▶▶| 안내는 본 것으로
-  for (const x of GUIDE_COVERS[id] ?? []) if (!g.guide.seen.includes(x)) g.guide.seen.push(x);
   save(g);
 }
 

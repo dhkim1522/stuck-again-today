@@ -122,12 +122,13 @@ try {
   check(await waitBubble('폰을 닫으면 시간을'), '폰이 열려 있으면 폰 닫기 안내');
   await snap('close', '5 폰 닫기');
   await tapEl('.sheet.open .grip', 0, 900); // 빛나는 손잡이를 누르면 폰이 닫힌다
-  check(await waitBubble('2배, 4배'), '폰을 닫으면 배속 단계');
+  check(await waitBubble('배속 버튼을 눌러'), '폰을 닫으면 배속 단계');
   await snap('speed', '5 배속');
-  await tapEl('.hud .speed button', 2, 900);
+  await tapEl('.hud .speed-toggle', 0, 400);
+  await tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 900);
   check((await save())?.clock?.speed === 4, '4배를 누르면 4배속으로 저장', String((await save())?.clock?.speed));
-  check((await bubble()).includes('2배, 4배'), '배속을 눌러도 설명은 그대로');
-  check(await c.eval(`document.querySelector('.hud .speed button[aria-pressed="true"]')?.textContent === '4배'`), '4배가 고른 모양');
+  check((await bubble()).includes('배속 버튼을 눌러'), '배속을 눌러도 설명은 그대로');
+  check(await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent === '4배'`), '선택한 4배가 접힌 버튼에 표시됨');
   await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()) === '', '다음을 누르면 배속 단계 완료');
 

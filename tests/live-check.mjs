@@ -206,14 +206,14 @@ try {
   check((await T.bubble()) === '', '체결 화면에는 말풍선 없음');
   await T.tapEl('.sheet button.act.ok', 0, 900);
   await step('wait', '기다리면 돼요', '.sheet .hold', { press: false });
-  await T.tap(250, 300, 900);
+  await T.tapEl('.bubble .bnext', 0, 900);
   await step('clock', '결산해 줘요', '.hud .clock', { press: false });
-  await T.tap(250, 300, 900);
+  await T.tapEl('.bubble .bnext', 0, 900);
   const b2 = await T.bubble();
   await T.snap('after-clock', '시계 단계 뒤 (폰 열린 채)', b2 || '말풍선 없음');
   if (!b2) note('시계 단계 뒤 폰이 열린 채면 배속 단계는 기다림 — 처음 하는 사람이 폰을 닫을 이유를 따로 듣지 못함');
   await T.tap(250, 40, 900); // 폰 바깥(위쪽 장면)
-  await step('speed', '2배, 4배', '.hud .speed', { press: false });
+  await step('speed', '배속 버튼을 눌러', '.hud .speed', { press: false });
 
   // ── 배속 1·2·4: 메인에서 바로, 빠르기 재기 ──
   const mins = (s) => {
@@ -221,10 +221,11 @@ try {
     return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
   };
   const rate = {};
-  for (const [i, x] of [[0, 1], [1, 2], [2, 4]]) {
-    await T.tapEl('.hud .speed button', i, 300);
-    const pressed = await c.eval(`document.querySelector('.hud .speed button[aria-pressed="true"]')?.textContent`);
-    check(pressed === `${x}배`, `${x}배 단추가 메인에서 바로 눌림`, pressed);
+  for (const x of [1, 2, 4]) {
+    await T.tapEl('.hud .speed-toggle', 0, 300);
+    await T.tapEl(`.hud .speed-options button[aria-label="${x}배속"]`, 0, 300);
+    const pressed = await c.eval(`document.querySelector('.hud .speed-toggle')?.textContent`);
+    check(pressed === `${x}배`, `${x}배를 고르면 접힌 버튼에 표시됨`, pressed);
     const a = mins(await T.clock());
     const t0 = Date.now();
     await sleep(30_000);
@@ -272,7 +273,8 @@ try {
   await c.clickExact('테스트');
   await c.clickExact('4x').catch(() => {});
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
-  await T.tapEl('.hud .speed button', 2, 300);
+  await T.tapEl('.hud .speed-toggle', 0, 300);
+  await T.tapEl('.hud .speed-options button[aria-label="4배속"]', 0, 300);
 
   // ── 판단 카드 살래요: 테스트 탭 +1시간을 거듭해 장중 종목 사건을 기다린다 ──
   let bought = false;

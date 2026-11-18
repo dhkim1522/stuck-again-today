@@ -511,15 +511,10 @@ export function fireGuide(g: Game, id: string): void {
 /** 새 처음 안내가 기다리기 시작했다 (App이 듣고 다시 그린다) */
 export const GUIDE_FIRED = 'guide-fired';
 
-/** 이 안내를 보면 함께 본 것으로 치는 안내 (배속 안내는 ▶▶|도 말한다, 2026-11-17) */
-export const GUIDE_COVERS: Record<string, string[]> = { 'first-speed': ['first-ff'], speed: ['first-ff'] };
-
 /** 안내를 보여 줬다 */
 export function seeGuide(g: Game, id: string): void {
-  for (const x of [id, ...(GUIDE_COVERS[id] ?? [])]) {
-    g.guidePending = g.guidePending.filter((y) => y !== x);
-    if (!g.guide.seen.includes(x)) g.guide.seen.push(x);
-  }
+  g.guidePending = g.guidePending.filter((y) => y !== id);
+  if (!g.guide.seen.includes(id)) g.guide.seen.push(id);
   save(g);
 }
 

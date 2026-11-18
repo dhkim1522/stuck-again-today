@@ -94,7 +94,7 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
       return r ? { x: STAGE_W / 2 - 60, y: r.y + 6, w: 120, h: Math.max(24, r.h - 12) } : null;
     }
     case 'speed':
-      return one('.hud .speed');
+      return rectOf(all('.hud .speed-toggle, .hud .speed-options button'));
     case 'settle':
       return one('.settle-modal .say');
     case 'sleep':

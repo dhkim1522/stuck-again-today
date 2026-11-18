@@ -246,6 +246,7 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
       {scene && <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />}
       <header className="lobby-title">
         <h1 className="logo-title">오늘도 물렸다</h1>
+        <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
       {enterName ? (
         <form className="lobby-actions lobby-name ui-panel" onSubmit={submit}>

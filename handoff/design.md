@@ -2,7 +2,11 @@
 
 디자인 서브에이전트가 읽는 인수인계. 서브에이전트는 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md). 그림을 그릴 때는 [docs/pixel/ART_RULES.md](../docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](../docs/pixel/UI_RULES.md)도 읽는다. `src/data/`의 글을 고치면 올리기 전에 `npx vitest run src/data/content.test.ts`.
 
-## 2026-11-19 로비와 공유 이미지
+## 2026-11-19 빗속 퇴근길 로비
+
+로비와 공유 표지의 원본은 [확정 A안](../docs/art/redesign/commute.png)이다. 그림에 들어간 예시 시각·잔액을 잘라낸 로비 파일은 `src/assets/lobby/rain.webp`, 제목과 부제가 있는 공유 표지는 `public/og-rain.png`다.
+
+## 2026-11-19 초기 로비와 공유 이미지
 
 - 로비는 퇴근 전철에서 휴대폰 차트를 보는 직장인을 중심에 두고, 제목과 버튼이 올라갈 위아래 공간을 마련했다. 게임 장면의 남색과 금빛 조명을 이었다. 로비 WebP는 `src/assets/lobby/commuter.webp`다.
 - 공유 이미지 `public/og-lobby.png`는 1200×630이며 가운데 630px에 제목이 들어간다. 파비콘과 설치 아이콘은 파란 하락 차트와 금색 가방을 조합했다. 192px과 공유 이미지를 열어 확인했다.

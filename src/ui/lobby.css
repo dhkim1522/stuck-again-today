@@ -1,6 +1,6 @@
 .lobby {
   isolation: isolate;
-  background: #182033 url('../assets/lobby/commuter.webp') center / cover no-repeat;
+  background: #182033 url('../assets/lobby/rain.webp') center / cover no-repeat;
 }
 .lobby::before {
   content: '';
@@ -24,6 +24,11 @@
   margin: 0;
   font-size: 50px;
   line-height: 1.15;
+}
+.lobby-subtitle {
+  margin: 6px 0 0;
+  color: var(--ink);
+  text-shadow: 0 2px 4px var(--bg);
 }
 .lobby-actions {
   position: absolute;

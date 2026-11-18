@@ -57,12 +57,12 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
           개미증권
         </span>
       )}
-      <button type="button" className="grip" ref={grip} aria-label={open ? '폰 닫기' : '폰 열기'} onClick={() => setOpen(!open)}>
+      <button type="button" className="grip" ref={grip} aria-label={open ? '개미증권 닫기' : '개미증권 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
       {!open && (
         <div className="head">
-          <button type="button" className="peek-row" aria-label="폰 열기" onClick={() => setOpen(true)}>
+          <button type="button" className="peek-row" aria-label="개미증권 열기" onClick={() => setOpen(true)}>
             <span className="col">
               <span className="t9 sub">총 자산</span>
               <span className="t14 total">

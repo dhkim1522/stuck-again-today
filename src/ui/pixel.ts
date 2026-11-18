@@ -30,13 +30,10 @@ for (const name of order) {
 const G = globalThis as unknown as PxGlobal;
 export const PXScenes = G.PXScenes;
 
-export function newSurface(w: number, h: number): PxSurface {
-  return new G.PX.Surface(w, h);
-}
-
 export { pixelDesignAsset, preparePixelDesign } from './sceneRedesign.ts';
 
-const foregrounds = new WeakMap<CanvasRenderingContext2D, { context: CanvasRenderingContext2D; surface: PxSurface }>();
+type Foreground = { context: CanvasRenderingContext2D; surface: PxSurface; frame: ImageData };
+const foregrounds = new WeakMap<CanvasRenderingContext2D, Foreground>();
 
 function foregroundFor(g: CanvasRenderingContext2D) {
   const previous = foregrounds.get(g);
@@ -45,41 +42,33 @@ function foregroundFor(g: CanvasRenderingContext2D) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const layer = { context: canvas.getContext('2d')!, surface: new G.PX.Surface(width, height, true) };
+  const context = canvas.getContext('2d')!;
+  const layer = { context, surface: new G.PX.Surface(width, height, true), frame: context.createImageData(width, height) };
   foregrounds.set(g, layer);
   return layer;
 }
 
 /** 플레이 화면·오프닝·결산 사진 모두 같은 장면과 라이브 값을 그린다. */
-export function paintPixelScene(
-  g: CanvasRenderingContext2D, surface: PxSurface, frame: ImageData, name: string, t: number, opt?: unknown,
-): void {
-  const sc = PXScenes[name];
-  if (!sc) return;
+export function paintPixelScene(g: CanvasRenderingContext2D, name: string, t: number, opt?: unknown): void {
   const design = drawPixelDesign(g, name, t);
-  if (design === 'loading') return;
-  if (!hasPixelForeground(name)) {
-    // 배경 사진이 실패한 장면의 구판에는 플레이어의 전신이 있다.
-    if (design === 'unavailable') {
-      g.fillStyle = '#191f31';
-      g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-    }
+  if (design === 'unavailable') {
+    // 이전 원화에 들어 있던 손과 휴대폰이 드러나지 않게 배경색으로 대체한다.
+    g.fillStyle = '#191f31';
+    g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     return;
   }
-  const layer = design === 'drawn' ? foregroundFor(g) : undefined;
-  const target = layer?.surface ?? surface;
-  let pixels: Uint8ClampedArray;
+  if (design !== 'drawn' || !hasPixelForeground(name, opt)) return;
+  const scene = PXScenes[name];
+  if (!scene) return;
+  const { context, surface, frame } = foregroundFor(g);
   try {
-    pixels = target.render(sc.draw(target, t, opt));
+    frame.data.set(surface.render(scene.draw(surface, t, opt)));
   } catch (e) {
     console.error(e);
-    pixels = target.render(sc.draw(target, t));
+    return;
   }
-  frame.data.set(pixels);
-  if (layer) {
-    layer.context.putImageData(frame, 0, 0);
-    g.drawImage(layer.context.canvas, 0, 0);
-  } else g.putImageData(frame, 0, 0);
+  context.putImageData(frame, 0, 0);
+  g.drawImage(context.canvas, 0, 0);
 }
 
 /** 장면 속 작은 글자(glyphs.js)로 쓸 수 있는 글인가. 없는 글자는 docs/pixel/glyphs.cjs의 TEXT에 더해야 찍힌다 */

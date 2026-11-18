@@ -1,5 +1,12 @@
 # 오늘도 물렸다 인수인계
 
+## 2026-11-19 장면 속 휴대폰 C안
+
+- 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `453df754-5b7a-4bfa-a30f-baae15bcddfa`, 브라우저 번들은 `index-TfKLVyb_.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-scene-props) · [월급날 오프닝](https://stuck-again-today.dhplay.workers.dev/?v=20261119-scene-props#start-cut2-still) · [크게 물린 날](https://stuck-again-today.dhplay.workers.dev/?v=20261119-scene-props#start-cut4)
+- 일상 화면에서 손·팔과 휴대폰을 걷어 내고 배경을 1인칭으로 보여 준다. 기상은 침대 시점과 알람을 쓴다. 오프닝의 회사 컷은 책상 앞을 바라보는 시점이다. 평소 개미증권은 하단 `총 자산`을 눌러 연다.
+- 월급날에는 책상 위 폰에 알림과 잔액을 표시한다. 차 안에서 월급날을 맞으면 운전 장면이 나온다. 크게 물린 날은 계좌 손실을 3.2초간 보여 준 뒤 방으로 돌아간다. 실제 플레이에서는 열린 안내나 주문 화면을 닫은 뒤 손실 화면 표시 시간을 잰다.
+- 타입 검사, 자동 테스트 314개, 도트 장면 153개와 이벤트 삽화 85개 렌더 검사를 통과했다. 공개판 모바일 Chrome 390×660·390×844에서 월급날, 오프닝과 실제 플레이의 큰 손실, 기상·지하철·운전, `총 자산`을 통한 개미증권 진입을 확인했다. 1080×1350 결산 PNG도 저장했다. 첫날 매수와 주문 화면은 로컬에서 확인했다. iPhone 실기기와 기상 알람 청취는 검수 항목으로 남아 있다.
+
 ## 2026-11-19 폰을 쥔 손과 배속 배치
 
 - 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `7d1f2c32-b1ea-4368-b031-cd5c010897af`, 브라우저 번들은 `index-BHjxGOCP.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261119-grip-speed) · [월급날 오프닝](https://stuck-again-today.dhplay.workers.dev/?v=20261119-grip-speed#start-cut2-still) · [배속 조작](https://stuck-again-today.dhplay.workers.dev/?v=20261119-grip-speed#0930-d2-nobody-still)

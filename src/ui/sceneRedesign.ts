@@ -1,6 +1,11 @@
 // 게임의 장면 이름을 1인칭 배경에 연결한다.
 // 골목은 195×422 게임 캔버스에 찍히는 픽셀을 WebP로 저장했다. PNG는 편집 원본이다.
-const sources = import.meta.glob(['../assets/redesign/scenes/*.{png,webp}', '!../assets/redesign/scenes/dayAlley.png'], {
+const sources = import.meta.glob([
+  '../assets/redesign/scenes/*.{png,webp}',
+  '!../assets/redesign/scenes/dayAlley.png',
+  '!../assets/redesign/scenes/deskSneak.png',
+  '!../assets/redesign/scenes/specialLimitUp.png',
+], {
   query: '?url',
   import: 'default',
   eager: true,
@@ -9,9 +14,8 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, path.last
 const sceneImages = new Map(Object.entries(sources).map(([path, url]) => [nameOf(path), url]));
 
 const SCENE_FAMILIES: [RegExp, string][] = [
-  [/^specialLimitUp.*Car$/, 'specialLimitUpCar'],
-  [/^specialPayday.*Car$/, 'specialPaydayCar'],
-  [/^specialLimitUp/, 'specialLimitUp'],
+  [/^special(?:LimitUp|Payday).*Car$/, 'nightClearCar'],
+  [/^specialLimitUp/, 'nightClear'],
   [/^specialPayday/, 'specialPayday'],
   [/^specialBigLoss/, 'specialBigLoss'],
   [/^specialJackpot/, 'specialJackpot'],
@@ -19,7 +23,7 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^(morningSubway|subwayGrip).*Car$/, 'morningSubwayCar'],
   [/^night.*Car$/, 'nightClearCar'],
   [/^officeStall/, 'officeStall'],
-  [/^deskSneak/, 'deskSneak'],
+  [/^deskSneak/, 'dayOffice'],
   [/^storeCounter/, 'storeCounter'],
   [/^subwayGrip/, 'subwayGrip'],
   [/^morningSubway/, 'morningSubway'],
@@ -39,8 +43,6 @@ export function pixelDesignAsset(scene: string): string | undefined {
   if (/^nightRain.*Car$/.test(scene) && sceneImages.has('nightRainCar')) return 'nightRainCar';
   const family = SCENE_FAMILIES.find(([rule]) => rule.test(scene))?.[1];
   if (family && sceneImages.has(family)) return family;
-  // 상한가·월급날 차 안 장면은 같은 탑승 배경 위에 서로 다른 폰 연출을 그린다.
-  if ((family === 'specialLimitUpCar' || family === 'specialPaydayCar') && sceneImages.has('nightClearCar')) return 'nightClearCar';
   return undefined;
 }
 
@@ -80,9 +82,10 @@ export async function preparePixelDesign(scene: string): Promise<void> {
   if (asset) await loadPicture(sceneImages.get(asset)!).ready;
 }
 
-// 폰의 기존 탭 위치와 손 움직임은 투명 전경 레이어로 유지한다.
-export function hasPixelForeground(scene: string): boolean {
-  return /^(special|officeStall|deskSneak|subwayGrip|storeCounter|wakeMorning)|Car$/.test(scene);
+// 월급날 책상의 알림과 크게 물린 날의 짧은 계좌 요약만 전경으로 그린다.
+export function hasPixelForeground(scene: string, opt: unknown): boolean {
+  if (scene === 'specialPayday' || scene === 'specialPaydayWinter') return true;
+  return scene === 'specialBigLoss' && opt != null && typeof opt === 'object' && 'lossSummary' in opt && opt.lossSummary === true;
 }
 
 function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void {
@@ -129,8 +132,8 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
   }
   if (!snow && !rain && !petals && !leaves) return;
   const { width: w, height: h } = g.canvas;
-  const indoor = /^(day|morning|dusk)Office|^homeNight|^wakeMorning|^morningSubway|^subwayGrip/.test(scene) || scene.endsWith('Car');
   const windows = WEATHER_WINDOWS[asset];
+  const indoor = !!windows || /^wakeMorning|^morningSubway|^subwayGrip/.test(scene) || scene.endsWith('Car');
   if (windows) {
     g.save();
     g.beginPath();

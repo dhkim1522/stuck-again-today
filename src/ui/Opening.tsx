@@ -3,9 +3,9 @@
 // 화면을 누르면 글이 다 안 나왔으면 다 보이게, 다 나왔으면 다음 컷. 건너뛰기는 오른쪽 위. 마지막 컷 뒤에는 어두워지며 07:00 아침으로(onDone).
 
 import { useEffect, useRef, useState } from 'react';
-import { OPENING } from '../data/guide.ts';
+import { LOSS_SUMMARY_MS, OPENING } from '../data/guide.ts';
 import { reducedMotion } from './motion.ts';
-import { newSurface, paintPixelScene, preparePixelDesign } from './pixel.ts';
+import { paintPixelScene, preparePixelDesign } from './pixel.ts';
 import './onboard.css';
 
 const DEFAULT_AT = [0.4, 1.4];
@@ -27,9 +27,11 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const g = cv.current!.getContext('2d')!;
-    const S = newSurface(195, 422);
-    const img = g.createImageData(195, 422);
-    const paint = (sec: number) => paintPixelScene(g, S, img, cut.scene, sec);
+    const loss = cut.scene === 'specialBigLoss';
+    const paint = (sec: number) => {
+      const opt = loss && (still || sec * 1000 < LOSS_SUMMARY_MS) ? { lossSummary: true } : undefined;
+      paintPixelScene(g, cut.scene, sec, opt);
+    };
     if (still) {
       const time = cut.scene === 'specialPayday' ? 7 : Math.max(...at) + 1.5;
       let current = true;
@@ -37,13 +39,15 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
       void preparePixelDesign(cut.scene).then(() => { if (current) paint(time); });
       return () => { current = false; };
     }
-    const t0 = performance.now();
+    let t0 = loss ? null : performance.now();
+    // 계좌 화면은 배경을 불러온 뒤부터 읽을 시간을 준다.
+    if (loss) void preparePixelDesign(cut.scene).then(() => { t0 = performance.now(); });
     let last = -1e9;
     let raf = 0;
     const loop = (ms: number) => {
       if (ms - last >= (reducedMotion() ? 1000 : 83)) {
         last = ms;
-        paint(Math.max(0, ms - t0) / 1000);
+        paint(t0 == null ? 0 : Math.max(0, ms - t0) / 1000);
       }
       raf = requestAnimationFrame(loop);
     };

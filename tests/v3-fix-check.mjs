@@ -1,4 +1,4 @@
-// V3 평가 고침 확인 (2026-11-16): 장면 속 폰 누르기, 뒤로 가기로 한 단계씩 닫기, 시트를 아래로 끌어 닫기, 주문 화면의 "최대".
+// 총 자산에서 개미증권 열기, 뒤로 가기로 닫기, 시트를 끌어 닫기, 주문 화면의 "최대" 검수.
 // 진짜 마우스 누름(CDP)과 history.back()으로 본다.
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드
@@ -62,15 +62,18 @@ const closeGuide = async () => {
 };
 
 try {
-  // 1. 화장실 칸에서 손에 든 폰을 누르면 개미증권이 열린다
+  // 1. 장면은 그림이고 하단 총 자산이 개미증권을 연다.
   await c.goto(`${srv.base}#1045-d1-hold-still`);
   await closeGuide();
   const href0 = (await state()).href;
-  let [x, y] = await scenePt(97, 249);
+  const [x, y] = await scenePt(97, 249);
   await tap(x, y);
   let s = await state();
-  check(s.phone, '장면 속 폰을 누르면 개미증권이 열린다', JSON.stringify(s));
-  await snap('tap-phone', '화장실 칸의 폰을 눌러 연 개미증권');
+  check(!s.phone, '장면을 눌러도 개미증권은 닫혀 있다', JSON.stringify(s));
+  await tap(...await center('.sheet .peek-row'));
+  s = await state();
+  check(s.phone, '하단 총 자산을 누르면 개미증권이 열린다', JSON.stringify(s));
+  await snap('tap-phone', '하단 총 자산을 눌러 연 개미증권');
 
   // 2. 뒤로 가기: 종목 화면 → 목록 → 폰 닫기, 페이지는 그대로
   // 보유 줄은 왼쪽(종목 화면)과 오른쪽 숫자(평가 손익 ↔ 오늘 등락) 두 단추 (2026-11-16)
@@ -99,8 +102,7 @@ try {
   await snap('back-closed', '뒤로 가기 세 번 뒤: 폰이 닫히고 게임 그대로');
 
   // 3. 폰을 손잡이로 아래로 끌어 닫기 (조금 끌면 제자리)
-  [x, y] = await scenePt(97, 249);
-  await tap(x, y);
+  await tap(...await center('.sheet .peek-row'));
   await drag('.sheet .grip', 40);
   s = await state();
   check(s.phone, '손잡이를 조금 끌면 폰이 제자리로 돌아온다', JSON.stringify(s));

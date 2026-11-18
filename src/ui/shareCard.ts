@@ -8,7 +8,7 @@ import type { DayRecord } from '../engine/player.ts';
 import { cardPhoto, type CardPhoto } from './cardPhoto.ts';
 import { dateLabel, pct, won } from './format.ts';
 import type { Game } from './game.ts';
-import { newSurface, paintPixelScene, preparePixelDesign, PXScenes } from './pixel.ts';
+import { paintPixelScene, preparePixelDesign, PXScenes } from './pixel.ts';
 import { loadEventImage, loadLegacyScene } from './watercolor.ts';
 
 export const CARD_W = 1080;
@@ -86,7 +86,7 @@ async function dotPhoto(scene: string, opt?: unknown): Promise<HTMLCanvasElement
   c.width = sc.w;
   c.height = sc.h;
   const g = c.getContext('2d')!;
-  paintPixelScene(g, newSurface(sc.w, sc.h), g.createImageData(sc.w, sc.h), scene, 3, opt);
+  paintPixelScene(g, scene, 3, opt);
   return c;
 }
 

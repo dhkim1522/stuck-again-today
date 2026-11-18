@@ -1,13 +1,13 @@
 // 장면: 가까이 잡은 특별 장면 넷 (V2-4, 기획서 7장 "특별 장면"). 모두 1인칭 컷. 195×422 도트, 화면에서는 2배로 보여 준다.
 //   specialLimitUp  상한가 날 (퇴근길): 폰에 상한가가 떴다. 한 손은 폰, 한 손은 불끈 쥔 주먹.
-//   specialBigLoss  크게 물린 날 (밤의 집): 바닥에 누워 천장을 본다. 고양이가 내려다본다. 가끔 폰을 얼굴에 떨어뜨린다.
+//   specialBigLoss  크게 물린 날 (밤의 집): 계좌 요약이 잠깐 뜨고 천장을 본다.
 //   specialJackpot  대박 날 (밤의 집): 책상 위에 치킨과 피자를 다 시켰다. 고양이 발이 슬쩍 들어온다.
-//   specialPayday   월급날 (퇴근길): 월급이 들어오자마자 줄줄이 빠져나가는 알림.
+//   specialPayday   월급날: 나무 책상 위에 놓인 폰으로 월급과 지출 알림을 보여 준다.
 //   *Winter         퇴근길 둘의 겨울 판: 소매가 흰 롱패딩(kit.js HEROMAP_WINTER와 같은 색)과 초록 니트 소맷단. 집 안 둘은 옷이 같다.
 // 구도 (ART_RULES.md "구도"): 중요한 것 하나(폰 또는 음식)를 화면 가운데에 크게, 배경은 흐린 불빛이나 단색으로 뺀다.
 // 조명을 쓰지 않는다: 색을 그 자리의 빛에 맞춰 직접 고른다(스스로 빛나는 것처럼 L=0으로 찍는다).
 // 손은 두루뭉술한 덩어리로 그린다(kit.js K.mitt, 2026-11-16 사용자 결정: 손가락을 나누면 불쾌한 골짜기). 엄지는 화면을 가리지 않게 폰 아래 테두리를 받친다.
-// draw(S, t, o): o.name·o.price·o.change(종목 화면), o.amount(물린 날의 손익 금액), o.rows(물린 날의 가진 종목 [[이름, 등락], …]),
+// draw(S, t, o): o.name·o.price·o.change(종목 화면), o.lossSummary(손실 요약 표시), o.amount(손익 금액), o.rows(보유 종목 [[이름, 등락], …]),
 //   o.pay(월급날 알림 [[뜨는 초, 이름, 만 원], …])·o.start(월급 전 잔액)·o.rent(월세 만 원: 있으면 "다음 달 1일 월세" 예고 줄), o.winter(겨울 옷). 없는 값은 예시로 그린다 (src/ui/App.tsx specialPhone이 넘긴다).
 (function (root) {
   'use strict';
@@ -17,10 +17,9 @@
   const OR = '#ee8430', OR_HI = '#fbb058', OR_DK = '#c4601e', OR_LN = '#93431c';
   void OR_HI;
   // 살색: 그 자리의 빛에 맞춘 세 벌
-  const { SKIN_NIGHT, SKIN_BLUE, SKIN_WARM } = K.fp;
+  const { SKIN_NIGHT, SKIN_WARM } = K.fp;
   // 옷: 소매 색 [바탕, 그늘, 윤곽], 소맷단 [윤곽, 바탕], 주름 색(후드), 누빔 솔기(패딩)
   const HOOD = { c: [OR, OR_DK, OR_LN], cuff: [OR_LN, OR_DK], crease: '#d9722a' };
-  const HOOD_DIM = { c: [OR_DK, OR_LN, '#5e2c18'], cuff: ['#5e2c18', OR_LN], crease: '#7a3a1c' };          // 어두운 방
   const PUFF = { c: ['#d8d4d0', '#a6a2b6', '#7a7790'], hi: '#f2efe8', cuff: ['#1f5a44', '#2f7a5c'], rib: '#58a880', quilt: true };
 
   // 소매·소맷단·손은 kit.js 공용 부품(fp). 손은 두루뭉술한 덩어리(K.mitt)로 그린다 (2026-11-16 사용자 결정)
@@ -33,11 +32,6 @@
       B.A = 0.16 + r() * 0.14; B.disc(x, y, rad, c);
       B.A = 0.2; for (let a = 0; a < 6.283; a += 0.9 / rad) B.px(Math.round(x + Math.cos(a) * rad), Math.round(y + Math.sin(a) * rad), c);
     }
-    B.A = 1;
-  }
-  // 초점이 나간 밝은 네모 (광고판, 간판): 가장자리로 갈수록 옅어진다
-  function softRect(B, x, y, w, h, c, a) {
-    for (let i = 3; i >= 0; i--) { B.A = a * (0.35 + 0.22 * (3 - i)); B.rect(x - i * 3, y - i * 3, w + i * 6, h + i * 6, c); }
     B.A = 1;
   }
   // 네 갈래 반짝임
@@ -152,30 +146,6 @@
   }
 
   // ═════════ 2. 월급날 ═════════
-  let duskBase = null;
-  function getDusk() {
-    if (duskBase) return duskBase;
-    const B = duskBase = new PX.Surface(W, H);
-    B.L = 0;
-    B.vgrad(0, 0, W, H, [[0, '#262a6e'], [0.3, '#5c4488'], [0.5, '#c0648a'], [0.62, '#f49c6e'], [0.68, '#3a2c58'], [1, '#16152e']]);
-    for (const [rx, ry, a] of [[120, 40, 0.16], [90, 28, 0.2]]) { B.A = a; B.ellipse(110, 262, rx, ry, '#ffd27a'); }
-    B.A = 1;
-    // 가로등: 화면 위 오른쪽의 큰 불빛
-    for (const [r, a] of [[26, 0.12], [17, 0.2], [10, 0.5]]) { B.A = a; B.disc(160, 52, r, '#ffe6a0'); }
-    B.A = 0.45; B.rect(171, 62, 3, 120, '#1a1a36'); B.A = 1;
-    // 왼쪽: 버스 정류장. 불 켜진 광고판과 도착 안내 전광판, 지붕
-    B.A = 0.55; B.rect(0, 150, 50, 7, '#1a1a36'); B.rect(44, 157, 3, 110, '#1a1a36'); B.A = 1;
-    softRect(B, 4, 162, 32, 84, '#fff0c0', 0.5);
-    B.A = 0.35; B.rect(10, 176, 20, 6, '#ff9a6a'); B.rect(10, 192, 20, 18, '#6ad8ff'); B.rect(10, 222, 20, 4, '#ff9a6a'); B.A = 1;
-    B.A = 0.6; B.rect(6, 136, 30, 12, '#2a1a30'); B.A = 1;
-    // 오른쪽: 신호등 기둥 (불은 draw가 켠다)
-    B.A = 0.5; B.rect(176, 128, 4, 170, '#1a1a36'); B.rect(168, 128, 20, 52, '#201c36'); B.A = 1;
-    bokeh(B, 47, ['#ffd27a', '#ffb060', '#ff6b5e', '#fff0c0', '#6ad8ff', '#ff8ab0'], 150, 310, 30);
-    const r = rng(12);
-    for (let i = 0; i < 18; i++) { const x = r() * W | 0; B.A = 0.1 + r() * 0.12; B.rect(x, 304 + (r() * 16 | 0), 2 + (r() * 4 | 0), 50 + (r() * 60 | 0), ['#ffd27a', '#ff6b5e', '#ffb060'][(r() * 3) | 0]); }
-    B.A = 1;
-    return B;
-  }
   // [뜨는 시각(초), 이름, 금액(만 원)]
   const PAY = [[0.6, '월급', 250], [2.4, '월세', -50], [3.2, '카드값', -128], [4.0, '통신비', -7], [4.8, '보험', -11], [5.6, '적금', -30], [6.4, '관리비', -15]];
   const PAY_START = 312400, PAY_LEN = 13;
@@ -185,7 +155,7 @@
   const payOf = (o) => (o && o.pay && o.pay.length ? o.pay : PAY);
   const startOf = (o) => (o && o.start != null ? o.start : PAY_START);
   const NEXT_AT = 2.4;
-  const nextOf = (o) => (o && o.rent != null && o.rent > 0 ? [[NEXT_AT, '1일 월세', -o.rent]] : []);   // 달력 그림 + "1일 월세" (칸이 63칸이라 "다음 달"까지 쓰면 금액과 겹친다)
+  const nextOf = (o) => (o && o.rent != null && o.rent > 0 ? [[NEXT_AT, '1일 월세', -o.rent]] : []);
   function payScreen(S, t, sx, sy, sw, sh, o) {
     const PAY = payOf(o), PAY_START = startOf(o);
     const cyc = t % PAY_LEN;
@@ -197,24 +167,24 @@
     if (shown.length) { S.rect(sx + sw - 11, sy + 6, 7, 7, '#e04855'); S.digits(sx + sw - 9, sy + 7, String(shown.length), '#fffbe6'); }
     // 줄: 새 알림이 위에서 밀고 내려온다. 예고 줄(월세)은 맨 아래에 흐리게
     const next = nextOf(o).filter((p) => cyc >= p[0]);
-    const rows = shown.slice().reverse().concat(next);
+    const rowHeight = 15;
+    const rows = shown.slice().reverse().concat(next).slice(0, Math.floor((sh - 55) / rowHeight));
     const lastAt = Math.max(shown.length ? shown[shown.length - 1][0] : -9, next.length ? next[0][0] : -9), age = cyc - lastAt;
-    S.clip(sx, sy + 20, sw, sh - 56);
+    S.clip(sx, sy + 19, sw, sh - 53);
     for (let i = 0; i < rows.length; i++) {
       const p = rows[i], soon = i >= shown.length;
-      const y = sy + 22 + i * 18 - (age < 0.24 ? Math.round((1 - age / 0.24) * 3) * 6 : 0), plus = p[2] > 0;
-      if (soon) {   // 예고: 점선 테두리 상자, 흐린 글자, 작은 달력
-        S.box(sx + 3, y, sw - 6, 16, '#19152e');
-        for (let k = sx + 3; k < sx + sw - 3; k += 3) { S.px(k, y, '#4a4478'); S.px(k, y + 15, '#4a4478'); }
-        for (let k = y + 1; k < y + 15; k += 3) { S.px(sx + 3, k, '#4a4478'); S.px(sx + sw - 4, k, '#4a4478'); }
-        S.rect(sx + 7, y + 4, 7, 8, '#9d97d6'); S.rect(sx + 8, y + 6, 5, 5, '#19152e'); S.px(sx + 8, y + 3, '#9d97d6'); S.px(sx + 12, y + 3, '#9d97d6'); S.px(sx + 10, y + 8, '#9d97d6');
-        K.text(S, sx + 17, y + 3, p[1], '#9d97d6', 's');
+      const y = sy + 21 + i * rowHeight - (age < 0.24 ? Math.round((1 - age / 0.24) * rowHeight) : 0), plus = p[2] > 0;
+      if (soon) {   // 예고: 점선 테두리 상자와 흐린 글자
+        S.box(sx + 3, y, sw - 6, rowHeight - 1, '#19152e');
+        for (let k = sx + 3; k < sx + sw - 3; k += 3) { S.px(k, y, '#4a4478'); S.px(k, y + rowHeight - 2, '#4a4478'); }
+        for (let k = y + 1; k < y + rowHeight - 2; k += 3) { S.px(sx + 3, k, '#4a4478'); S.px(sx + sw - 4, k, '#4a4478'); }
+        K.text(S, sx + 7, y + 3, p[1], '#9d97d6', 's');
         const amt = p[2] + '만';
         K.text(S, sx + sw - 6 - K.textW(amt, 's'), y + 3, amt, '#9d97d6', 's');
         continue;
       }
-      S.box(sx + 3, y, sw - 6, 16, i === 0 && age < 0.5 && !next.length ? '#2a2550' : '#1e1a38');
-      S.rect(sx + 3, y + 2, 2, 12, plus ? '#79d0a0' : '#ff8f8f');
+      S.box(sx + 3, y, sw - 6, rowHeight - 1, i === 0 && age < 0.5 && !next.length ? '#2a2550' : '#1e1a38');
+      S.rect(sx + 3, y + 2, 2, rowHeight - 5, plus ? '#79d0a0' : '#ff8f8f');
       K.text(S, sx + 8, y + 3, p[1], '#ece5d6', 's');
       const amt = (plus ? '+' : '') + p[2] + '만';
       K.text(S, sx + sw - 6 - K.textW(amt, 's'), y + 3, amt, plus ? '#79d0a0' : '#ff8f8f', 's');
@@ -235,35 +205,27 @@
     K.text(S, unitX, fy + 19, '원', '#9d97d6', 's');
   }
   function payday(S, t, o) {
-    const inCar = !!(o && o.car);
-    if (S.alpha) { S.clear(); S.L = 0; }
-    else if (inCar) carBase(S, t, o);
-    else { const B = getDusk(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
-    const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 38, py0 = 168, pw = 88, ph = 186, PAY = payOf(o);
-    const hit = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.14), got = cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.5;
-    // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다 (차 안 판은 차 안 컷의 신호등이 따로 있다)
-    const green = cyc > 5.5 && cyc < 12, blinkG = cyc > 10.5 && (Math.floor(t * 4) & 1);
-    if (!inCar && !S.alpha) for (const [r, a] of [[11, 0.14], [7, 0.4], [4, 1]]) { S.A = a; S.disc(178, 142, r, green ? '#4a2030' : '#ff4a4a'); S.disc(178, 164, r, green && !blinkG ? '#49e08c' : '#1e3a30'); }
-    S.A = 1;
-    // 전광판: 흐린 주황 글자가 왼쪽으로 흐른다
-    if (!inCar && !S.alpha) { S.clip(8, 137, 26, 10);
-    for (let i = 0; i < 5; i++) { const x = 34 - ((t * 9 + i * 11) % 44); S.A = 0.5; S.rect(Math.round(x), 139, 6, 6, '#ff9a3c'); S.A = 0.9; S.rect(Math.round(x) + 1, 140, 4, 4, '#ffc080'); }
-    S.A = 1; S.unclip(); }
-    // 가끔 버스가 지나간다: 노란 창 불빛이 뒤로 흐른다
-    const bus = !inCar && !S.alpha && cyc > 8.6 && cyc < 11.2;
-    if (bus) {
-      const u = (cyc - 8.6) / 2.6, bx = Math.round(W + 60 - u * (W + 150));
-      S.A = 0.28; S.rect(bx, 238, 80, 30, '#2a2048'); S.A = 1;
-      for (let i = 0; i < 5; i++) { for (const [r, a] of [[9, 0.18], [5, 0.5]]) { S.A = a; S.disc(bx + 8 + i * 16, 252, r, '#ffd27a'); } }
-      for (const [r, a] of [[12, 0.2], [7, 0.6]]) { S.A = a; S.disc(bx - 4, 266, r, '#fff6d8'); }
-      S.A = 1;
+    S.clear();
+    S.L = 0;
+    const lighting = { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
+    if (o && o.car) {
+      if (!S.alpha) carBase(S, t, o);
+      return lighting;
     }
-    for (const [r, a] of [[110, 0.06], [70, 0.08]]) { S.A = a; S.disc(px0 + pw / 2, py0 + 80, r, got ? '#79d0a0' : '#c3c0ea'); }
+    if (!S.alpha) S.vgrad(0, 0, W, H, [[0, '#614338'], [0.65, '#955c39'], [1, '#63402e']]);
+
+    // 원화 오른쪽 계산기 아래. 램프 반대쪽으로 짧은 접촉 그림자를 둔다.
+    const x = 104, y = 200, w = 84, h = 162;
+    S.A = 0.22; S.box(x + 2, y + 2, w + 2, h + 3, '#27190e');
+    S.A = 0.52; S.box(x + 1, y + 1, w + 1, h + 2, '#27190e');
     S.A = 1;
-    holdPhone(S, t, px0 + (hit ? 1 : 0), py0 + (hit ? 1 : 0), pw, ph, P, (sx, sy, sw, sh) => payScreen(S, t, sx, sy, sw, sh, o), wear);
-    // 월급이 들어온 순간: 반짝
-    if (got) for (const [x, y, ph0] of [[24, 160, 0], [140, 176, 1], [20, 240, 2], [146, 300, 3]]) { if (Math.sin(t * 8 + ph0) > 0) spark(S, x, y, 2, '#b0f0c8'); }
-    return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
+    S.box(x, y, w, h, '#171017');
+    S.box(x + 1, y + 1, w - 2, h - 3, '#383044');
+    S.hline(x + 2, y + 1, w - 5, '#655970');
+    S.rect(x + (w - 14) / 2, y + 3, 14, 2, '#191321');
+    payScreen(S, t, x + 4, y + 7, w - 8, h - 15, o);
+    S.hline(x + (w - 18) / 2, y + h - 5, 18, '#7b7189');
+    return lighting;
   }
 
   // ═════════ 3. 크게 물린 날: 누워서 본 천장 ═════════
@@ -303,11 +265,10 @@
     B.A = 1;
     return B;
   }
-  // 물린 날의 폰 화면: 내 투자. 오늘 손익이 크게 파랗고, 들고 있는 것이 모두 파랗다
+  // 물린 날의 계좌 요약: 내 투자. 오늘 손익이 크게 파랗고, 들고 있는 것이 모두 파랗다
   function lossScreen(S, t, sx, sy, sw, sh, o) {
     S.rect(sx, sy, sw, sh, '#151228');
     K.text(S, sx + 5, sy + 5, '내 투자', '#ece5d6', 's');
-    S.rect(sx + sw - 9, sy + 6, 3, 7, '#fcd58e'); S.rect(sx + sw - 11, sy + 8, 7, 3, '#fcd58e');
     K.text(S, sx + 5, sy + 19, '오늘', '#9d97d6', 's');
     K.text(S, sx + 5, sy + 30, (o && o.change) || '-8.2%', '#62a2ff', 'b');
     const xe = K.text(S, sx + 5, sy + 44, (o && o.amount) || '-412,000', '#62a2ff', 's'); K.text(S, xe + 1, sy + 44, '원', '#9d97d6', 's');
@@ -328,7 +289,7 @@
     }
     if (Math.floor(t * 2) & 1) S.rect(cx + cw - 3, py - 1, 4, 4, '#fbf7ea');
     // 들고 있는 것 셋 (게임이 o.rows = [[이름, 등락 글자], …]로 넘겨 주면 그것을 쓴다)
-    const rows = (o && o.rows && o.rows.length ? o.rows : [[(o && o.name) || '별빛엔터', '-12%'], ['동현증권', '-6%'], ['은빈제과', '-10%']]).slice(0, 3);
+    const rows = (Array.isArray(o && o.rows) ? o.rows : [[(o && o.name) || '별빛엔터', '-12%'], ['동현증권', '-6%'], ['은빈제과', '-10%']]).slice(0, 3);
     rows.forEach((r, i) => {
       const y = sy + 104 + i * 16;
       S.box(sx + 3, y, sw - 6, 14, '#1e1a38'); S.rect(sx + 3, y + 2, 2, 10, '#62a2ff');
@@ -336,89 +297,17 @@
       K.text(S, sx + sw - 6 - K.textW(r[1], 's'), y + 2, r[1], '#62a2ff', 's');
     });
   }
-  function cat(S, t, scared) {
-    const cx = 58, cy = 62 + (scared ? -6 : Math.round(Math.sin(t * 0.8) * 1)), G = '#77748e', GD = '#565470', GW = '#c8c6d8';
-    // 몸은 화면 위로 나가 있다
-    S.ellipse(cx, cy - 46, 40, 34, GD); S.ellipse(cx, cy - 46, 38, 32, G);
-    // 귀
-    const ear = (t % 6.5) < 0.3 ? 2 : 0;
-    S.poly([[cx - 27, cy - 12], [cx - 31 - ear, cy - 40], [cx - 8, cy - 24]], GD); S.poly([[cx + 27, cy - 12], [cx + 31, cy - 40], [cx + 8, cy - 24]], GD);
-    S.poly([[cx - 25, cy - 16], [cx - 28 - ear, cy - 34], [cx - 13, cy - 24]], '#a87a90'); S.poly([[cx + 25, cy - 16], [cx + 28, cy - 34], [cx + 13, cy - 24]], '#a87a90');
-    // 얼굴
-    S.ellipse(cx, cy, 31, 25, GD); S.ellipse(cx, cy, 29.6, 23.6, G);
-    for (const dx of [-8, 0, 8]) S.vline(cx + dx, cy - 23, dx ? 7 : 10, GD);
-    S.line(cx - 29, cy - 2, cx - 21, cy, GD); S.line(cx - 28, cy + 5, cx - 21, cy + 5, GD); S.line(cx + 29, cy - 2, cx + 21, cy, GD); S.line(cx + 28, cy + 5, cx + 21, cy + 5, GD);
-    S.ellipse(cx, cy + 11, 13, 9, GW);
-    // 눈: 내려다본다. 가끔 깜빡이고, 폰이 떨어지면 동그래진다
-    const blink = !scared && (t % 4.7) < 0.16;
-    for (const sx of [-13, 13]) {
-      if (blink) { S.hline(cx + sx - 6, cy - 3, 12, '#2a2233'); continue; }
-      S.ellipse(cx + sx, cy - 4, 7.4, scared ? 7.4 : 6, '#2a2233'); S.ellipse(cx + sx, cy - 4, 6.4, scared ? 6.4 : 5, '#c8d86a');
-      if (scared) S.disc(cx + sx, cy - 3, 4.4, '#1a1a2c'); else S.ellipse(cx + sx, cy - 2, 2, 4.6, '#1a1a2c');
-      S.px(cx + sx - 2, cy - 6, '#ffffff'); S.px(cx + sx - 3, cy - 6, '#ffffff');
-    }
-    S.poly([[cx - 3, cy + 5], [cx + 3, cy + 5], [cx, cy + 9]], '#d88a9a'); S.vline(cx, cy + 9, 3, GD); S.line(cx, cy + 12, cx - 4, cy + 14, GD); S.line(cx, cy + 12, cx + 4, cy + 14, GD);
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) S.line(cx + s * 12, cy + 9 + k * 2, cx + s * 36, cy + 5 + k * 5, '#d8d6e4');
-    // 가끔 앞발로 이마를 톡톡 친다
-    const pc = (t + 2) % 9;
-    if (!scared && pc < 2.2) {
-      const reach = Math.min(1, pc / 0.5) * (pc > 1.8 ? (2.2 - pc) / 0.4 : 1), tapk = pc > 0.6 && pc < 1.8 ? Math.round(Math.abs(Math.sin(pc * 9)) * 4) : 0;
-      const py = cy + 20 + reach * 34 + tapk;
-      capsule(S, cx + 30, cy - 10, cx + 34, py, 8, GD); capsule(S, cx + 30, cy - 10, cx + 34, py, 6.8, G);
-      S.ellipse(cx + 34, py + 4, 8.4, 6.4, GD); S.ellipse(cx + 34, py + 4, 7.2, 5.2, GW);
-      S.vline(cx + 31, py + 5, 4, GD); S.vline(cx + 37, py + 5, 4, GD);
-    }
-  }
   function bigLoss(S, t, o) {
-    if (S.alpha) { S.clear(); S.L = 0; }
-    else { const B = getCeil(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
-    const P = SKIN_BLUE;
-    // 11초에 한 번 폰을 얼굴에 떨어뜨린다: 8.0 떨어짐 → 8.35 퍽 → 9.0 다시 든다
-    const cyc = t % 11, fall = cyc > 8 && cyc < 8.35 ? (cyc - 8) / 0.35 : 0, dark = cyc >= 8.35 && cyc < 9, lift = cyc >= 9 && cyc < 9.6 ? 1 - (cyc - 9) / 0.6 : 0;
-    const k = 1 + (fall * fall + lift) * 1.7;
-    // 화재감지기의 빨간 점: 느리게 깜빡인다
-    if ((t % 3) < 0.25) { S.px(152, 111, '#ff5a5a'); S.A = 0.3; S.disc(152, 111, 3, '#ff5a5a'); S.A = 1; } else S.px(152, 111, '#5a2a3a');
-    // 꼬마전구: 머리맡 벽에 그대로 걸려 있다
-    const cols = ['#fcd58e', '#f28f80', '#96d6d8', '#fdf0b8'];
-    for (let i = 0; i < 12; i++) {
-      const u = i / 11, x = Math.round(26 + u * 143), y = Math.round(42 + Math.sin(u * Math.PI * 3) * 4), b = 0.55 + 0.45 * Math.sin(t * 1.4 + i * 1.9);
-      if (i < 11) S.line(x, y, Math.round(26 + (i + 1) / 11 * 143), Math.round(42 + Math.sin((i + 1) / 11 * Math.PI * 3) * 4), '#16162e');
-      if (b > 0.35) { S.A = 0.25; S.disc(x, y + 2, 4, cols[i % 4]); S.A = 1; S.rect(x, y + 1, 2, 2, cols[i % 4]); } else S.rect(x, y + 1, 2, 2, '#4a4a70');
-    }
-    // 폰의 푸른 빛
-    for (const [r, a] of [[130, 0.07], [90, 0.08], [60, 0.1]]) { S.A = a; S.disc(118, 250, r, '#62a2ff'); }
-    S.A = 1;
-    cat(S, t, dark || fall > 0.6);
-    // 팔: 오른쪽 아래에서 올라와 폰을 얼굴 위로 들고 있다
-    const sway = Math.round(Math.sin(t * 0.7) * 2), cx = 116 + sway, cy = 252 + Math.round(Math.sin(t * 0.9) * 1.5);
-    const pw = Math.round(86 * k), ph = Math.round(176 * k), px0 = Math.round(cx - pw / 2 - (k - 1) * 10), py0 = Math.round(cy - ph / 2 - (k - 1) * 8);
-    if (k === 1) {
-      sleeve(S, 214, 452, cx + 44, cy + 96, 24, HOOD_DIM);
-      for (let i = 0; i < 4; i++) S.line(cx + 40 + i * 10, cy + 112 + i * 16, cx + 74 + i * 10, cy + 98 + i * 16, HOOD_DIM.crease);
-      cuff(S, cx + 40, cy + 86, 24, HOOD_DIM);
-    }
-    phoneBody(S, px0, py0, pw, ph);
-    if (k === 1) lossScreen(S, t, px0 + 5, py0 + 9, pw - 10, ph - 22, o);
-    else { // 떨어지는 동안: 화면이 커지며 다가온다
-      S.rect(px0 + 5, py0 + 9, pw - 10, ph - 22, '#151228');
-      S.A = 0.5; S.rect(px0 + 5, py0 + Math.round(ph * 0.3), pw - 10, Math.round(ph * 0.34), '#2b4fb0'); S.A = 1;
-      for (let i = 0; i < 5; i++) S.rect(px0 + 12, py0 + Math.round(ph * (0.12 + i * 0.045)), Math.round((pw - 24) * (0.4 + (i % 3) * 0.2)), Math.max(2, Math.round(2 * k)), i === 2 ? '#62a2ff' : '#393268');
-    }
-    S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
-    if (k === 1) { // 오른손으로 폰 아래쪽을 받친다.
-      const right = px0 + pw, bottom = py0 + ph;
-      mitt(S, P, [
-        { s: [['e', right + 2, bottom - 12, 12, 15, -0.24], ['c', right + 4, bottom - 7, cx + 40, cy + 91, 9, 7]],
-          cut: [[px0, py0, pw, ph]] },
-        { s: [['c', right + 6, bottom - 9, right + 3, bottom - 22, 5.5, 4],
-          ['c', right + 3, bottom - 22, right - 1, bottom - 29, 4, 3]] },
-      ], { sk: 3, hi: true });
-    }
-    if (dark) { // 퍽
-      const u = (cyc - 8.35) / 0.65;
-      S.A = 0.94 - u * 0.3; S.rect(0, 0, W, H, '#0d0b1a'); S.A = 1;
-      for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.3, r0 = 16 + u * 26, r1 = r0 + 14 - u * 8; S.line(97 + Math.cos(a) * r0, 200 + Math.sin(a) * r0, 97 + Math.cos(a) * r1, 200 + Math.sin(a) * r1, i & 1 ? '#fcd58e' : '#fffbe6'); }
-      if (u < 0.5) { spark(S, 60, 150, 4, '#fcd58e'); spark(S, 140, 250, 3, '#fcd58e'); spark(S, 126, 140, 2, '#fffbe6'); spark(S, 52, 262, 2, '#fffbe6'); }
+    S.clear();
+    S.L = 0;
+    if (!S.alpha) S.col.set(getCeil().col);
+    if (o && o.lossSummary) {
+      // 장면 위에 나타나는 짧은 계좌 기록. 밑줄과 네모 모서리로 화면 속 물건과 구별한다.
+      const w = 126, h = 158, x = (W - w) >> 1, y = 170;
+      S.A = 0.28; S.box(x + 2, y + 3, w, h, '#111223'); S.A = 1;
+      S.box(x, y, w, h, '#66758f');
+      lossScreen(S, t, x + 2, y + 2, w - 4, h - 4, o);
+      S.hline(x + 6, y + 17, w - 12, '#393268');
     }
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   }

@@ -48,13 +48,14 @@
   const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
   class Surface {
-    constructor(w, h) {
+    constructor(w, h, layer = false) {
       this.w = w;
       this.h = h;
       this.col = new Float32Array(w * h * 3);
       this.lit = new Float32Array(w * h); // 1 = 조명을 받음, 0 = 스스로 빛남
       this.light = new Float32Array(w * h * 3);
       this.out = new Uint8ClampedArray(w * h * 4);
+      this.alpha = layer ? new Float32Array(w * h) : null;
       this.L = 1; // 지금 그리는 것이 조명을 받는 정도
       this.A = 1; // 지금 그리는 것의 불투명도
       this.c0x = 0; this.c0y = 0; this.c1x = w; this.c1y = h;
@@ -63,6 +64,7 @@
     clear() {
       this.col.fill(0);
       this.lit.fill(1);
+      this.alpha?.fill(0);
       this.L = 1; this.A = 1;
       this.unclip();
     }
@@ -77,6 +79,8 @@
       if (x < this.c0x || y < this.c0y || x >= this.c1x || y >= this.c1y) return;
       c = rgb(c);
       const i = y * this.w + x, j = i * 3, a = this.A;
+      const before = this.alpha?.[i] ?? 1;
+      if (this.alpha) this.alpha[i] = a + before * (1 - a);
       if (a >= 1) {
         this.col[j] = c[0]; this.col[j + 1] = c[1]; this.col[j + 2] = c[2];
         this.lit[i] = this.L;
@@ -85,7 +89,8 @@
         this.col[j] = this.col[j] * b + c[0] * a;
         this.col[j + 1] = this.col[j + 1] * b + c[1] * a;
         this.col[j + 2] = this.col[j + 2] * b + c[2] * a;
-        this.lit[i] = this.lit[i] * b + this.L * a;
+        const combined = before * b + a;
+        if (combined > 0) this.lit[i] = (this.lit[i] * before * b + this.L * a) / combined;
       }
     }
     rect(x, y, w, h, c) {
@@ -246,6 +251,16 @@
           fin[j + 2] = Math.min(255, col[j + 2] * (1 - k + light[j + 2] * k));
         }
         return fin;
+      }
+      if (this.alpha) { // 새 배경 위에 올리는 폰과 움직이는 전경만 내보낸다.
+        for (let i = 0, n = w * h; i < n; i++) {
+          const a = this.alpha[i], j = i * 3, k = lit[i], o = i * 4;
+          out[o] = a > 0 ? col[j] / a * (1 - k + light[j] * k) : 0;
+          out[o + 1] = a > 0 ? col[j + 1] / a * (1 - k + light[j + 1] * k) : 0;
+          out[o + 2] = a > 0 ? col[j + 2] / a * (1 - k + light[j + 2] * k) : 0;
+          out[o + 3] = a * 255;
+        }
+        return out;
       }
       if (!opt.palette) { // 팔레트에 맞추지 않고 칠한 색 그대로 낸다 (색을 직접 고른 장면용)
         for (let i = 0, n = w * h; i < n; i++) {

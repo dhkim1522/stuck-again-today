@@ -15,7 +15,7 @@ import { pct, tone } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { closedText, LIMIT_NAME, quote } from './market.ts';
 import type { NewsEntry } from './news.ts';
-import { fontsFor, WCScenes } from './watercolor.ts';
+import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 
 export type Entrance = 'rumor' | 'official' | 'quiet';
@@ -25,14 +25,33 @@ export function entranceOf(e: NewsEntry): Entrance {
   return e.item.tag === '공식 발표' ? 'official' : 'rumor';
 }
 
-/** 수채화 한 컷 (358×240). 글꼴이 온 뒤에 칠하고 1초에 12장으로 움직인다 */
-export function WcCut({ scene, alt }: { scene: string; alt: string }) {
+/** 이미지가 준비된 장면은 사건 창과 도감에서 같은 파일을 쓴다. */
+export function WcCut({ scene, alt, cropped = false }: { scene: string; alt: string; cropped?: boolean }) {
+  const url = eventImageUrl(scene);
+  const [failed, setFailed] = useState<string>();
+  return (
+    <div className="cut">
+      {url && url !== failed ? (
+        <img
+          src={url}
+          alt={alt}
+          decoding="async"
+          onError={() => setFailed(url)}
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: cropped ? 'cover' : 'contain' }}
+        />
+      ) : <LegacyCut key={scene} scene={scene} alt={alt} />}
+      <div className="veil" />
+    </div>
+  );
+}
+
+/** 기존 수채화 한 컷. 글꼴이 온 뒤에 칠하고 1초에 12장으로 움직인다. */
+function LegacyCut({ scene, alt }: { scene: string; alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0;
     let alive = true;
-    void fontsFor(scene).then(() => {
-      const sc = WCScenes[scene];
+    void loadLegacyScene(scene).then((sc) => {
       if (!alive || !sc || !ref.current) return;
       const c: Record<string, HTMLCanvasElement> = {};
       for (const k of ['back', 'clouds', 'front', 'fx', 'paper']) {
@@ -53,17 +72,14 @@ export function WcCut({ scene, alt }: { scene: string; alt: string }) {
       };
       raf = requestAnimationFrame(loop);
     });
+    const container = ref.current;
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      container?.replaceChildren();
     };
   }, [scene]);
-  return (
-    <div className="cut">
-      <div className="wc" ref={ref} role="img" aria-label={alt} />
-      <div className="veil" />
-    </div>
-  );
+  return <div className="wc" ref={ref} role="img" aria-label={alt} />;
 }
 
 /** 시장 전체 그림 (20×20칸: 어두운 바탕에 막대 셋) */
@@ -349,7 +365,7 @@ export function EventModal({
         </div>
         {art && (
           <div className="crop" style={{ ['--crop' as string]: `${cropOf(art.scene)}px` }}>
-            <WcCut scene={art.scene} alt={art.alt} />
+            <WcCut scene={art.scene} alt={art.alt} cropped />
           </div>
         )}
         <div className="why">

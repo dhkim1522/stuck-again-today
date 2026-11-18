@@ -15,7 +15,6 @@
   const EY = 124;            // 책상 앞 모서리가 시작되는 줄
   const UY = 138;            // 이 아래는 책상 그늘
   const OR = '#ee8430', OR_HI = '#fbb058', OR_DK = '#c4601e', OR_LN = '#93431c';
-  const SKIN = '#f4c49c', SKIN_HI = '#fbdcc0', SKIN_DK = '#dfa27e', SKIN_LN = '#b9785c';
   const NAVY = '#2b3560', NAVY_HI = '#3f4d7c', NAVY_DK = '#1f2748';
 
   function capsule(S, x0, y0, x1, y1, r, c) {
@@ -23,7 +22,7 @@
     for (let i = 0; i <= n; i++) S.disc(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c);
   }
   // 손: 두루뭉술한 덩어리 (kit.js K.mitt, 2026-11-16 사용자 결정: 손가락을 나누면 불쾌한 골짜기)
-  const P = { b: SKIN, hi: SKIN_HI, dk: SKIN_DK, ln: SKIN_LN };
+  const P = K.fp.SKIN_WARM;
 
   // ───────── 책상 위 (환하다, 내려다본 모습) ─────────
   let top = null;
@@ -96,8 +95,10 @@
     // 부르는 소리: 13초마다. 책상 위로 그림자가 지고, 폰을 내린다
     const cyc = (t + 4) % 13, call = cyc < 3.2;
     const hide = call ? Math.min(1, cyc / 0.25) * (cyc > 2.8 ? (3.2 - cyc) / 0.4 : 1) : 0;
-    K.over(S, getUnder());
-    K.over(S, getTop());
+    if (!S.alpha) {
+      K.over(S, getUnder());
+      K.over(S, getTop());
+    }
     S.lit.fill(0, 0, UY * W);   // 책상 위는 그늘 조명을 받지 않는다
 
     // 본체의 불빛

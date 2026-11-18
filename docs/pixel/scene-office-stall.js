@@ -23,8 +23,7 @@
   const TILE = '#99a4b6', TILE2 = '#a0abbc', GROUT = '#8a95a9';
   const NAVY = '#2b3560', NAVY_HI = '#3f4d7c', NAVY_DK = '#1f2748';
   const OR = '#ee8430', OR_HI = '#fbb058', OR_DK = '#c4601e', OR_LN = '#93431c';
-  const SKIN = '#f4c49c', SKIN_HI = '#fbdcc0', SKIN_DK = '#dfa27e', SKIN_LN = '#b9785c';
-  const P = { b: SKIN, hi: SKIN_HI, dk: SKIN_DK, ln: SKIN_LN, nail: '#fbe6d2' };
+  const P = K.fp.SKIN_WARM;
 
   function capsule(S, x0, y0, x1, y1, r, c) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
@@ -83,11 +82,8 @@
     }
   }
 
-  // ───────── 전체 장면 ─────────
-  function draw(S, t, o) {
-    S.clear();
-    S.lit.fill(1); S.L = 1; S.A = 1;
-
+  // ───────── 칸막이와 문 뒤 ─────────
+  function drawStall(S, t) {
     // 문틈 밖 복도 바닥 (환하다)
     S.rect(DL, DB, DR - DL, FY - DB, '#d6dce4');
     S.hline(DL, DB + 6, DR - DL, '#c6cdd8');
@@ -153,15 +149,21 @@
     S.rect(34, 74, 17, 5, '#69757c'); S.rect(42, 73, 7, 7, POST_HI); S.vline(48, 73, 7, POST_DK);
     S.disc(36, 61, 4.4, POST_DK); S.disc(36, 61, 3.4, '#d8454c'); S.hline(34, 61, 5, '#fbf7ea');
     S.mul(0, 0, W, 50, 0.95); // 위쪽은 살짝 눌러 둔다
+  }
 
-    // ───────── 1인칭: 무릎(양옆을 가리는 덩어리), 폰을 쥔 두 손 ─────────
-    for (const side of [-1, 1]) {
-      const X = (x) => (side < 0 ? x : W - x);
-      S.ellipse(X(12), 262, 37, 62, NAVY_DK);
-      S.ellipse(X(11), 263, 35.5, 60, NAVY);
-      S.poly([[X(-30), 262], [X(46), 262], [X(74), H], [X(-30), H]], NAVY);
-      for (let a = -1.5; a < -0.25; a += 0.03) S.px(X(11) - side * Math.cos(a) * 33.5, 263 + Math.sin(a) * 58, NAVY_HI);
-      S.line(X(40), 236, X(46), 268, NAVY_DK); S.line(X(22), 214, X(16), 240, NAVY_DK);
+  function draw(S, t, o) {
+    S.clear();
+    if (!S.alpha) drawStall(S, t);
+    // 새 화장실 원화에는 무릎이 포함된다.
+    if (!S.alpha) {
+      for (const side of [-1, 1]) {
+        const X = (x) => (side < 0 ? x : W - x);
+        S.ellipse(X(12), 262, 37, 62, NAVY_DK);
+        S.ellipse(X(11), 263, 35.5, 60, NAVY);
+        S.poly([[X(-30), 262], [X(46), 262], [X(74), H], [X(-30), H]], NAVY);
+        for (let a = -1.5; a < -0.25; a += 0.03) S.px(X(11) - side * Math.cos(a) * 33.5, 263 + Math.sin(a) * 58, NAVY_HI);
+        S.line(X(40), 236, X(46), 268, NAVY_DK); S.line(X(22), 214, X(16), 240, NAVY_DK);
+      }
     }
 
     const tap = ((t + 1) % 3.6) < 0.3 ? 2 : 0;
@@ -189,9 +191,13 @@
       const X = (x) => (side < 0 ? x : W - x);
       const d = side > 0 ? tap : 0;
       K.mitt(S, P, [
-        { s: [['e', X(40), 318, 18, 26], ['e', X(44), 284, 15, 25, side * 0.12]], cut: [[px0, py0, pw, ph]] },
-        { s: [['c', X(44), 336, X(66), 318 + d, 9.5, 7.5]] },
-      ], { sk: 4 });
+        {
+          s: [['e', X(42), 314, 15, 24, side * 0.22], ['c', X(42), 323, X(36), 340, 14, 11],
+            ['c', X(47), 277, X(46), 306, 11, 13]],
+          cut: [[px0, py0, pw, ph]],
+        },
+        { s: [['c', X(43), 332, X(54), 325, 8, 7], ['c', X(54), 325, X(66), 318 + d, 7, 5.5]] },
+      ], { sk: 4, hi: true });
     }
 
     // 형광등이 가끔 깜빡인다

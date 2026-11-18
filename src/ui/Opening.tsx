@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OPENING } from '../data/guide.ts';
 import { reducedMotion } from './motion.ts';
-import { newSurface, PXScenes } from './pixel.ts';
+import { newSurface, paintPixelScene, preparePixelDesign } from './pixel.ts';
 import './onboard.css';
 
 const DEFAULT_AT = [0.4, 1.4];
@@ -29,15 +29,13 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
     const g = cv.current!.getContext('2d')!;
     const S = newSurface(195, 422);
     const img = g.createImageData(195, 422);
-    const sc = PXScenes[cut.scene];
-    const paint = (sec: number) => {
-      if (!sc) return;
-      img.data.set(S.render(sc.draw(S, sec)));
-      g.putImageData(img, 0, 0);
-    };
+    const paint = (sec: number) => paintPixelScene(g, S, img, cut.scene, sec);
     if (still) {
-      paint(cut.scene === 'specialPayday' ? 7 : Math.max(...at) + 1.5);
-      return;
+      const time = cut.scene === 'specialPayday' ? 7 : Math.max(...at) + 1.5;
+      let current = true;
+      paint(time);
+      void preparePixelDesign(cut.scene).then(() => { if (current) paint(time); });
+      return () => { current = false; };
     }
     const t0 = performance.now();
     let last = -1e9;

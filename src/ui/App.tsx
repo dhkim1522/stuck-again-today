@@ -41,7 +41,7 @@ import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, pct, won } from './format.ts';
 import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startFastForward, startScene, tick, touch, world, type Game } from './game.ts';
-import { canWrite, newSurface, PXScenes, textWidth } from './pixel.ts';
+import { canWrite, newSurface, paintPixelScene, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
@@ -171,19 +171,7 @@ function SceneCanvas({ frame, overlay, label, onTap }: { frame: (ms: number) => 
       if (ms - last >= frameMs()) {
         last = ms;
         const f = frameRef.current(ms);
-        const sc = PXScenes[f.name];
-        if (sc) {
-          let px: Uint8ClampedArray;
-          try {
-            px = S.render(sc.draw(S, ms / 1000, f.opt));
-          } catch (e) {
-            // 넘겨준 값(글자 등) 때문에 못 그리면 장면의 기본 모습으로
-            console.error(e);
-            px = S.render(sc.draw(S, ms / 1000));
-          }
-          img.data.set(px);
-          g.putImageData(img, 0, 0);
-        }
+        paintPixelScene(g, S, img, f.name, ms / 1000, f.opt);
         overlayRef.current?.(ms);
       } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);

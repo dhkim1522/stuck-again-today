@@ -35,24 +35,24 @@ const still = () => devFlags.includes('still');
 
 /** 친구 아이콘: 두 사람. 앞(왼쪽 아래)은 주황 후드의 나, 뒤(오른쪽 위)는 연보라 옷의 친구. 16×16칸 (시안 FR) */
 const FR = [
-  '.........kkkk...',
-  '........kGGHHk..',
-  '.......kHGHHHHk.',
-  '.......kHssssHk.',
-  '.......kHseseHk.',
-  '...kkkkkHpsspHk.',
-  '..kjjhhkkssssk..',
-  '.khjhhhhkkkkkffk',
-  '.khsssshkfffffFk',
-  '.ksesseskffffFFk',
-  '.kpsssspkffffFFk',
-  '..ksssskfffffFFk',
-  '.koookkooOkffFFk',
-  'kooowoowoOOkfFFk',
-  'koooooooOOOkFFFk',
-  'koooooooOOOkFFFk',
+  '.......kkkkkkk..',
+  '......kgwwwwwwk.',
+  '.....kgwwwwwwwk.',
+  '.....khwdwdwdwk.',
+  '.....khwwwwwwwk.',
+  '.....khwwwwwwgk.',
+  '......khgggggk..',
+  '.......khkkk....',
+  '.kkkkkkgkk......',
+  'kbaaaaaabk......',
+  'kaaaadaabk......',
+  'kaadadaabk......',
+  'kbaaaaaaak......',
+  '.bkkkkkaak......',
+  '.......bk.......',
+  '................',
 ];
-const FR_PAL = { k: '#2a1e3a', s: '#f3c9a0', p: '#f0a0a0', e: '#2a1e3a', h: '#3a2630', j: '#5e3e46', o: '#f08a3a', O: '#c4632a', w: '#fff0d8', H: '#5a4470', G: '#7e66a0', f: '#cdbcf0', F: '#9d8fd0' };
+const FR_PAL = { k: '#24303d', w: '#d5e2e1', g: '#8faeb5', h: '#56777c', d: '#28444f', a: '#edc786', b: '#ae7948' };
 
 function FrIcon({ className }: { className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -76,7 +76,7 @@ function Mini({ name, color, size = 24 }: { name: keyof typeof MINI; color: stri
 /** 복권 딱지의 작은 표 (12×8, 가운데 점선은 구멍) */
 const TICKET = ['yyyyyyyyyyyy', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', '.yyy.yyyyyy.', '.yyyyyyyyyy.', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', 'yyyy.yyyyyyy'];
 
-function TicketPic({ color = '#fcd58e' }: { color?: string }) {
+function TicketPic({ color = '#edc786' }: { color?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => paintRows(ref.current!, TICKET, { y: color }), [color]);
   return <canvas ref={ref} width={12} height={8} className="fw-tkpic" aria-hidden="true" />;
@@ -86,7 +86,7 @@ function TicketPic({ color = '#fcd58e' }: { color?: string }) {
 export function TicketBadge({ left }: { left: number }) {
   return (
     <span className={`fr-tk px6 t9${left ? '' : ' off'}`}>
-      <TicketPic color={left ? '#fcd58e' : '#6258a0'} />
+      <TicketPic color={left ? '#edc786' : '#939db8'} />
       <span>{left ? `복권 ${left}장 남음` : '복권 다 받음'}</span>
     </span>
   );
@@ -102,9 +102,9 @@ function Cups() {
       g.fillStyle = col;
       g.fillRect(x, y, w, h);
     };
-    const O = '#6258a0';
-    const F = '#2a2550';
-    const S = '#4a4478';
+    const O = '#939db8';
+    const F = '#343e59';
+    const S = '#4d5975';
     for (let i = 0; i <= 10; i++) {
       const hh = 10 + Math.round(i * 0.6);
       const top = 16 - Math.ceil(hh / 2);
@@ -129,9 +129,9 @@ function Plane() {
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
     g.clearRect(0, 0, 32, 24);
-    const A = '#4a4478';
-    const B = '#2a2550';
-    const E = '#6258a0';
+    const A = '#4d5975';
+    const B = '#343e59';
+    const E = '#939db8';
     const px = (x: number, y: number, col: string) => {
       g.fillStyle = col;
       g.fillRect(x, y, 1, 1);
@@ -175,26 +175,26 @@ function drawFrame(c: HTMLCanvasElement): void {
     r(i, i + 2, W - 2 * i, H - 2 * i - 4, col);
   };
   g.clearRect(0, 0, W, H);
-  box(0, '#0d0b1a');
-  box(1, '#b8a8e4');
-  r(3, 1, W - 6, 1, '#efe8ff');
-  r(1, 3, 1, H - 6, '#efe8ff');
-  r(2, 2, 1, 1, '#efe8ff');
-  r(3, H - 2, W - 6, 1, '#8a7cc0');
-  r(W - 2, 3, 1, H - 6, '#8a7cc0');
-  r(W - 3, H - 3, 1, 1, '#8a7cc0');
-  box(3, '#0d0b1a');
-  box(4, '#151228');
+  box(0, '#101522');
+  box(1, '#91b1b7');
+  r(3, 1, W - 6, 1, '#dce8e5');
+  r(1, 3, 1, H - 6, '#dce8e5');
+  r(2, 2, 1, 1, '#dce8e5');
+  r(3, H - 2, W - 6, 1, '#66888e');
+  r(W - 2, 3, 1, H - 6, '#66888e');
+  r(W - 3, H - 3, 1, 1, '#66888e');
+  box(3, '#101522');
+  box(4, '#191f31');
   // 머리줄: 연보라 판, 위 한 줄 밝게, 아래 그늘과 어두운 줄
-  r(5, 4, W - 10, 24, '#cdbcf0');
-  r(4, 6, W - 8, 22, '#cdbcf0');
-  r(6, 4, W - 12, 1, '#e4daf8');
-  r(4, 26, W - 8, 1, '#b4a4e0');
-  r(4, 27, W - 8, 1, '#9d8fd0');
-  r(4, 28, W - 8, 1, '#0d0b1a');
-  r(4, 29, W - 8, 1, '#2a2550');
+  r(5, 4, W - 10, 24, '#bacdd0');
+  r(4, 6, W - 8, 22, '#bacdd0');
+  r(6, 4, W - 12, 1, '#d5e3e3');
+  r(4, 26, W - 8, 1, '#a0bdc1');
+  r(4, 27, W - 8, 1, '#8faeb5');
+  r(4, 28, W - 8, 1, '#101522');
+  r(4, 29, W - 8, 1, '#343e59');
   // 머리줄 결: 아주 옅은 점 무늬 (메신저 창의 바탕 무늬)
-  for (let y = 7; y < 25; y += 4) for (let x = 8 + (y % 8 ? 2 : 0); x < W - 8; x += 4) if ((x * 7 + y * 3) % 5 === 0) r(x, y, 1, 1, '#c2b0ec');
+  for (let y = 7; y < 25; y += 4) for (let x = 8 + (y % 8 ? 2 : 0); x < W - 8; x += 4) if ((x * 7 + y * 3) % 5 === 0) r(x, y, 1, 1, '#adc5c9');
 }
 
 /** 아바타: 고른 색 바탕에 이름 첫 글자. 나는 잉크 바탕에 "나". on이면 오른쪽 아래 초록 점(접속 중) */
@@ -438,7 +438,7 @@ export function FriendWindow({
               </div>
             )}
             <button type="button" className="fw-hb more" aria-label="더 보기" aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu((m) => (m ? null : { anim: !still() }))}>
-              <Mini name="more" color="#2a2550" />
+              <Mini name="more" color="#343e59" />
             </button>
           </>
         )}
@@ -642,7 +642,7 @@ function Row({
         <span className="s t9">
           {hidden ? (
             <>
-              <Mini name="lock" color="#6258a0" size={16} />
+              <Mini name="lock" color="#939db8" size={16} />
               <span className="fw-dim">비공개</span>
             </>
           ) : (
@@ -923,7 +923,7 @@ function Detail({ f, s, view, className, onView }: { f: Friend; s: FriendSnapsho
       ) : (
         // 비공개: 이름만. 접속·기록 대신 자물쇠 한 줄, 메시지는 그대로
         <div className="fw-priv px6">
-          <Mini name="lock" color="#9d97d6" />
+          <Mini name="lock" color="#b3bcd6" />
           <span className="t11">기록 비공개</span>
         </div>
       )}

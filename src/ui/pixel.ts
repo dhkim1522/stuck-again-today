@@ -2,6 +2,8 @@
 // 그 파일들은 시안과 render.cjs가 함께 쓰는 보통 스크립트(전역 PX, PXScenes)라서, 글로 읽어 와 차례로 실행한다.
 // 디자이너가 scene-*.js를 더하면 따로 고치지 않아도 들어온다.
 
+import { drawPixelDesign, hasPixelForeground } from './sceneRedesign.ts';
+
 export interface PxSurface {
   render(opt: unknown): Uint8ClampedArray;
 }
@@ -11,7 +13,7 @@ export interface PxScene {
   draw(S: PxSurface, t: number, o?: unknown): unknown;
 }
 interface PxGlobal {
-  PX: { Surface: new (w: number, h: number) => PxSurface };
+  PX: { Surface: new (w: number, h: number, layer?: boolean) => PxSurface };
   PXScenes: Record<string, PxScene>;
 }
 
@@ -30,6 +32,46 @@ export const PXScenes = G.PXScenes;
 
 export function newSurface(w: number, h: number): PxSurface {
   return new G.PX.Surface(w, h);
+}
+
+export { pixelDesignAsset, preparePixelDesign } from './sceneRedesign.ts';
+
+const foregrounds = new WeakMap<CanvasRenderingContext2D, { context: CanvasRenderingContext2D; surface: PxSurface }>();
+
+function foregroundFor(g: CanvasRenderingContext2D) {
+  const previous = foregrounds.get(g);
+  if (previous) return previous;
+  const { width, height } = g.canvas;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const layer = { context: canvas.getContext('2d')!, surface: new G.PX.Surface(width, height, true) };
+  foregrounds.set(g, layer);
+  return layer;
+}
+
+/** 플레이 화면·오프닝·결산 사진 모두 같은 장면과 라이브 값을 그린다. */
+export function paintPixelScene(
+  g: CanvasRenderingContext2D, surface: PxSurface, frame: ImageData, name: string, t: number, opt?: unknown,
+): void {
+  const sc = PXScenes[name];
+  if (!sc) return;
+  const design = drawPixelDesign(g, name, t, opt);
+  if (design === 'loading' || (design === 'drawn' && !hasPixelForeground(name))) return;
+  const layer = design === 'drawn' ? foregroundFor(g) : undefined;
+  const target = layer?.surface ?? surface;
+  let pixels: Uint8ClampedArray;
+  try {
+    pixels = target.render(sc.draw(target, t, opt));
+  } catch (e) {
+    console.error(e);
+    pixels = target.render(sc.draw(target, t));
+  }
+  frame.data.set(pixels);
+  if (layer) {
+    layer.context.putImageData(frame, 0, 0);
+    g.drawImage(layer.context.canvas, 0, 0);
+  } else g.putImageData(frame, 0, 0);
 }
 
 /** 장면 속 작은 글자(glyphs.js)로 쓸 수 있는 글인가. 없는 글자는 docs/pixel/glyphs.cjs의 TEXT에 더해야 찍힌다 */

@@ -3,7 +3,7 @@
 /* 도감 칸: 수첩 종이 위 (색 이름은 notebook.css의 종이 잉크) */
 .dex-prog { padding: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .dex-prog .bign { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
-.dex-prog .bign small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 8px; color: var(--pen-sub); }
+.dex-prog .bign small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 8px; color: var(--pen-sub); }
 .dex-chips { display: flex; gap: 4px; flex: none; margin: 8px 0 2px; }
 .dex-chips button { height: 40px; padding: 0 6px; background: var(--paper-2); color: var(--pen-sub); white-space: nowrap; }
 .dex-chips button[aria-pressed="true"] { background: var(--pen); color: var(--paper); }
@@ -11,7 +11,7 @@
 .dex-grid { display: grid; justify-content: space-between; grid-template-columns: 144px 144px; gap: 12px 10px; flex: none; margin-bottom: 4px; }
 .dex-cell { display: flex; flex-direction: column; min-width: 0; position: relative; text-align: left; }
 /* 붙여 둔 사진: 흰 테 4px, 아래로 진 그늘, 위에 테이프 */
-.dex-cell .pic { position: relative; height: 96px; width: 136px; margin: 4px 4px 0; background: #fbf8f1; overflow: hidden; flex: none; box-shadow: 0 0 0 4px #fffdf6, 2px 4px 0 4px var(--rule); }
+.dex-cell .pic { position: relative; height: 96px; width: 136px; margin: 4px 4px 0; background: #faf4e6; overflow: hidden; flex: none; box-shadow: 0 0 0 4px #fffdf6, 2px 4px 0 4px var(--rule); }
 .dex-cell .pic img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .dex-cell .tape { position: absolute; left: 52px; top: -2px; width: 40px; height: 12px; background: rgba(252, 225, 160, 0.75); z-index: 1; }
 .dex-cell .txt { padding: 10px 2px 0; display: flex; flex-direction: column; min-width: 0; }
@@ -32,7 +32,7 @@
 .dex-modal .body { padding: 16px 20px 20px; gap: 12px; }
 .dex-modal .tag { background: var(--line); color: var(--ink); }
 /* 결말 줄의 단계 딱지는 사건 창과 같은 모양 (소문·후속은 노랑, 공식 발표는 밝은 바탕) */
-.dex-modal .end .tag { background: var(--sun); color: #151228; }
+.dex-modal .end .tag { background: var(--sun); color: #191f31; }
 .dex-modal .end .tag.official { background: var(--ink); }
 .dex-info, .dex-ends { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px; }
 .dex-info .kv { align-items: center; }

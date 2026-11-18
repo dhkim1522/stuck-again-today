@@ -17,9 +17,7 @@
   const OR = '#ee8430', OR_HI = '#fbb058', OR_DK = '#c4601e', OR_LN = '#93431c';
   void OR_HI;
   // 살색: 그 자리의 빛에 맞춘 세 벌
-  const SKIN_NIGHT = { b: '#e0b090', hi: '#f4cfb0', dk: '#bf8a6c', ln: '#8e5c50', nail: '#f6dccc' };
-  const SKIN_BLUE = { b: '#b49ab0', hi: '#cfbad0', dk: '#8c7896', ln: '#5a4c72', nail: '#d8cce0' };
-  const SKIN_WARM = { b: '#f4c49c', hi: '#fbdcc0', dk: '#dfa27e', ln: '#b9785c', nail: '#fbe6d2' };
+  const { SKIN_NIGHT, SKIN_BLUE, SKIN_WARM } = K.fp;
   // 옷: 소매 색 [바탕, 그늘, 윤곽], 소맷단 [윤곽, 바탕], 주름 색(후드), 누빔 솔기(패딩)
   const HOOD = { c: [OR, OR_DK, OR_LN], cuff: [OR_LN, OR_DK], crease: '#d9722a' };
   const HOOD_DIM = { c: [OR_DK, OR_LN, '#5e2c18'], cuff: ['#5e2c18', OR_LN], crease: '#7a3a1c' };          // 어두운 방
@@ -119,7 +117,8 @@
   }
   function limitUp(S, t, o) {
     const inCar = !!(o && o.car);
-    if (inCar) carBase(S, t, o);
+    if (S.alpha) { S.clear(); S.L = 0; }
+    else if (inCar) carBase(S, t, o);
     else { const B = getStreet(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, px0 = 30, py0 = 168, pw = 90, ph = 186;
     // 폰의 붉은 빛이 번진다
@@ -132,7 +131,10 @@
     if (wear.crease) for (let k = 0; k < 5; k++) S.line(fx - 6 + k * 7, fy + 86 + k * 12, fx + 22 + k * 7, fy + 74 + k * 12, wear.crease);
     cuff(S, fx + 2, fy + 50, 21, wear);
     // 주먹: 둥근 덩어리 하나와 앞을 가로지르는 엄지 (손가락을 나누지 않는다)
-    mitt(S, P, [{ s: [['e', fx, fy + 22, 22, 19], ['e', fx + 4, fy + 32, 17, 14]] }, { s: [['c', fx - 13, fy + 30, fx + 3, fy + 26, 6.5, 5.5]] }], { sk: 4 });
+    mitt(S, P, [
+      { s: [['e', fx, fy + 21, 20, 16, -0.16], ['c', fx + 3, fy + 27, fx + 6, fy + 40, 15, 12]] },
+      { s: [['c', fx - 13, fy + 29, fx + 4, fy + 25, 6, 4.5]] },
+    ], { sk: 4, hi: true });
     if (burst) { // 흔들 때 튀는 선
       const c = '#fcd58e';
       S.line(fx - 22, fy - 14, fx - 28, fy - 24, c); S.line(fx, fy - 18, fx, fy - 30, c); S.line(fx + 22, fy - 14, fx + 28, fy - 24, c);
@@ -229,20 +231,21 @@
   }
   function payday(S, t, o) {
     const inCar = !!(o && o.car);
-    if (inCar) carBase(S, t, o);
+    if (S.alpha) { S.clear(); S.L = 0; }
+    else if (inCar) carBase(S, t, o);
     else { const B = getDusk(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_NIGHT, wear = o && o.winter ? PUFF : HOOD, cyc = t % PAY_LEN, px0 = 34, py0 = 168, pw = 96, ph = 186, PAY = payOf(o);
     const hit = PAY.some((p) => p[2] < 0 && cyc >= p[0] && cyc < p[0] + 0.14), got = cyc >= PAY[0][0] && cyc < PAY[0][0] + 1.5;
     // 신호등: 한 바퀴에 빨강 → 초록. 초록이 끝나 갈 때 깜빡인다 (차 안 판은 차 안 컷의 신호등이 따로 있다)
     const green = cyc > 5.5 && cyc < 12, blinkG = cyc > 10.5 && (Math.floor(t * 4) & 1);
-    if (!inCar) for (const [r, a] of [[11, 0.14], [7, 0.4], [4, 1]]) { S.A = a; S.disc(178, 142, r, green ? '#4a2030' : '#ff4a4a'); S.disc(178, 164, r, green && !blinkG ? '#49e08c' : '#1e3a30'); }
+    if (!inCar && !S.alpha) for (const [r, a] of [[11, 0.14], [7, 0.4], [4, 1]]) { S.A = a; S.disc(178, 142, r, green ? '#4a2030' : '#ff4a4a'); S.disc(178, 164, r, green && !blinkG ? '#49e08c' : '#1e3a30'); }
     S.A = 1;
     // 전광판: 흐린 주황 글자가 왼쪽으로 흐른다
-    if (!inCar) { S.clip(8, 137, 26, 10);
+    if (!inCar && !S.alpha) { S.clip(8, 137, 26, 10);
     for (let i = 0; i < 5; i++) { const x = 34 - ((t * 9 + i * 11) % 44); S.A = 0.5; S.rect(Math.round(x), 139, 6, 6, '#ff9a3c'); S.A = 0.9; S.rect(Math.round(x) + 1, 140, 4, 4, '#ffc080'); }
     S.A = 1; S.unclip(); }
     // 가끔 버스가 지나간다: 노란 창 불빛이 뒤로 흐른다
-    const bus = !inCar && cyc > 8.6 && cyc < 11.2;
+    const bus = !inCar && !S.alpha && cyc > 8.6 && cyc < 11.2;
     if (bus) {
       const u = (cyc - 8.6) / 2.6, bx = Math.round(W + 60 - u * (W + 150));
       S.A = 0.28; S.rect(bx, 238, 80, 30, '#2a2048'); S.A = 1;
@@ -372,8 +375,8 @@
     }
   }
   function bigLoss(S, t, o) {
-    const B = getCeil();
-    S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
+    if (S.alpha) { S.clear(); S.L = 0; }
+    else { const B = getCeil(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_BLUE;
     // 11초에 한 번 폰을 얼굴에 떨어뜨린다: 8.0 떨어짐 → 8.35 퍽 → 9.0 다시 든다
     const cyc = t % 11, fall = cyc > 8 && cyc < 8.35 ? (cyc - 8) / 0.35 : 0, dark = cyc >= 8.35 && cyc < 9, lift = cyc >= 9 && cyc < 9.6 ? 1 - (cyc - 9) / 0.6 : 0;
@@ -409,10 +412,11 @@
     S.rect(px0 + pw / 2 - 12, py0 + ph - 8, 24, 2, '#5c5470');
     if (k === 1) { // 오른손 한 손 쥐기: 손바닥은 폰 뒤(오른쪽 아래), 손끝 덩어리는 왼쪽 테두리에 걸치고, 엄지는 오른쪽 테두리를 따라 위로
       mitt(S, P, [
-        { s: [['e', cx + 26, cy + 62, 25, 29]], cut: [[px0, py0, pw, ph]] },
-        { s: [['e', px0 - 4, py0 + 94, 11, 34, 0.06], ['e', px0 - 5, py0 + 122, 9, 13]] },
-        { s: [['c', px0 + pw + 9, py0 + 136, px0 + pw - 2, py0 + 90, 8, 6.5]] },
-      ]);
+        { s: [['e', cx + 29, cy + 62, 22, 26, -0.16], ['c', cx + 36, cy + 67, cx + 40, cy + 83, 15, 11]], cut: [[px0, py0, pw, ph]] },
+        { s: [['c', px0 - 3, py0 + 81, px0 - 5, py0 + 120, 7, 5.5]] },
+        { s: [['c', px0 + pw + 9, py0 + 136, px0 + pw + 5, py0 + 113, 7.5, 6.5],
+          ['c', px0 + pw + 5, py0 + 113, px0 + pw - 2, py0 + 90, 6.5, 5]] },
+      ], { hi: true });
     }
     if (dark) { // 퍽
       const u = (cyc - 8.35) / 0.65;
@@ -488,8 +492,8 @@
     return B;
   }
   function jackpot(S, t, o) {
-    const B = getFeast();
-    S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
+    if (S.alpha) { S.clear(); S.L = 0; }
+    else { const B = getFeast(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_WARM;
     // 모니터가 온통 빨갛다
     S.rect(26, 0, 142, 9, '#2a1420');

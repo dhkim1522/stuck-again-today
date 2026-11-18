@@ -24,8 +24,7 @@
 
   // ───────── 손과 소매 (scene-special.js와 같은 방식) ─────────
   const OR = '#ee8430', OR_DK = '#c4601e', OR_LN = '#93431c';
-  const SKIN_DAY = { b: '#f4c49c', hi: '#fbdcc0', dk: '#dfa27e', ln: '#b9785c', nail: '#fbe6d2' };
-  const SKIN_NIGHT = { b: '#d4ac96', hi: '#e8c6ae', dk: '#ac8270', ln: '#75524c', nail: '#eed6ca' };
+  const { SKIN_WARM, SKIN_NIGHT } = K.fp;
   const HOOD = { c: [OR, OR_DK, OR_LN], cuff: [OR_LN, OR_DK] };
   const HOOD_N = { c: ['#b8661f', '#8a4818', '#5e2c18'], cuff: ['#5e2c18', '#8a4818'] };
   const PUFF = { c: ['#d8d4d0', '#a6a2b6', '#7a7790'], hi: '#f2efe8', cuff: ['#1f5a44', '#2f7a5c'], rib: '#58a880', quilt: true };
@@ -474,6 +473,8 @@
   const INT_D = { head: '#3a3852', visor: '#4a4862', pillar: '#2e2c44', pillarHi: '#56546e', dash: '#34324a', dashHi: '#5a5872', dashLo: '#262438', wheel: '#1c1a2c', wheelHi: '#4a4860', wheelLo: '#121020', hub: '#262438', mirror: '#2a2838', cluster: '#101020', vent: '#1e1c30', gauge: '#8a8aa8', gaugeHi: '#c8c8dc' };
   const INT_N = { head: '#1c1a30', visor: '#242236', pillar: '#18162e', pillarHi: '#302e48', dash: '#201e38', dashHi: '#38364e', dashLo: '#141224', wheel: '#141222', wheelHi: '#343248', wheelLo: '#0c0b18', hub: '#1a182c', mirror: '#141222', cluster: '#0c0c1a', vent: '#121020', gauge: '#8aa0ff', gaugeHi: '#dce4ff' };
   const WC = [97, 392], WR = 90, WRI = 77;    // 운전대 중심, 바깥·안쪽 반지름
+  // 새 배경에 보이는 핸들 테의 중앙과 반지름. 폰의 좌표와는 독립이다.
+  const PLATE_WHEEL = { morning: [98, 371, 82], clear: [94, 333, 67], rain: [85, 326, 57] };
   const inters = new Map();
   function getInterior(night) {
     let B = inters.get(night);
@@ -594,11 +595,11 @@
     for (const cx of [x - 3, x + w - 1]) { S.rect(cx, y + 50, 4, 16, '#1a1828'); S.rect(cx + (cx < x ? 2 : 0), y + 52, 2, 12, '#3a3850'); }
   }
   // 운전대를 쥔 손: 고리 위의 한 점(각도 deg)에 손바닥, 고리 너머로 넘어간 네 손가락 마디, 안쪽의 엄지
-  function handOnWheel(S, deg, P, wear, side, t) {
+  function handOnWheel(S, deg, P, wear, side, t, wheel) {
     const a = deg * Math.PI / 180, br = Math.sin(t * 1.1) * 0.6;
     const ox = Math.cos(a), oy = -Math.sin(a);                 // 고리 바깥쪽 방향
     const tx = -side * -Math.sin(a), ty = -side * -Math.cos(a); // 고리를 따라 6시 쪽으로 가는 방향 (새끼손가락 쪽. 12시 쪽은 -tx, -ty)
-    const px0 = WC[0] + ox * (WR - 7), py0 = WC[1] + oy * (WR - 7) + br;   // 손바닥이 닿는 고리 위의 점
+    const px0 = wheel[0] + ox * (wheel[2] - 7), py0 = wheel[1] + oy * (wheel[2] - 7) + br;   // 손바닥이 닿는 고리 위의 점
     // 소매: 화면 밖 아래에서 손목으로. 손목은 손바닥 아래
     const wx = px0 - ox * 6 + side * 3, wy = py0 + 22;
     sleeve(S, wx + side * 30, wy + 90, wx, wy, 15, wear);
@@ -606,9 +607,10 @@
     // 두루뭉술한 손 (2026-11-16 사용자 결정, kit.js K.mitt): 고리 위에 얹힌 둥근 손등이 고리 바깥으로 말려 넘어가고, 엄지는 고리 안쪽을 따라 12시 쪽으로
     const cx = px0 - ox * 5, cy = py0 - oy * 5 + 4, rot = Math.atan2(ty, tx);
     K.mitt(S, P, [
-      { s: [['e', cx, cy, 15, 11.5, rot], ['e', cx + ox * 8, cy + oy * 8, 13, 7.5, rot]] },
-      { s: [['c', cx - ox * 6 - tx * 4, cy - oy * 6 - ty * 4, cx - ox * 9 - tx * 15, cy - oy * 9 - ty * 15, 5.5, 4.2]] },
-    ], { sk: 3 });
+      { s: [['e', cx, cy, 14, 10.5, rot], ['e', cx + ox * 7, cy + oy * 7, 12, 6.5, rot],
+        ['c', cx, cy + 4, wx, wy - 3, 8, 8]] },
+      { s: [['c', cx - ox * 5 - tx * 3, cy - oy * 5 - ty * 3, cx - ox * 9 - tx * 13, cy - oy * 9 - ty * 13, 5.5, 3.7]] },
+    ], { sk: 3, hi: true });
   }
   // 물린 날의 오른손: 핸들을 놓고 폰을 콕콕 누른다
   function handPoke(S, t, P, wear) {
@@ -619,15 +621,31 @@
     K.mitt(S, P, [
       { s: [['e', hx + 4, hy + 12, 13, 16], ['c', hx - 4, hy, hx - 22 + Math.round(tap * 2), hy - 32 - Math.round(tap * 3), 6.5, 4.5]] },
       { s: [['c', hx - 3, hy + 15, hx - 13, hy + 6, 5.5, 4.2]] },
-    ], { sk: 3 });
+    ], { sk: 3, hi: true });
+  }
+
+  function driverHands(S, t, night, winter, bad, wheel) {
+    const P = night ? SKIN_NIGHT : SKIN_WARM, wear = winter ? (night ? PUFF_N : PUFF) : (night ? HOOD_N : HOOD);
+    handOnWheel(S, 148, P, wear, -1, t, wheel);
+    if (bad) handPoke(S, t, P, wear);
+    else handOnWheel(S, 32, P, wear, 1, t + 1.7, wheel);
   }
 
   function draw(S, t, o) {
     o = o || {};
     const night = !!o.night, weather = o.weather || 'clear', bad = !!o.bad, winter = !!o.winter || weather === 'snow', spring = !!o.spring, autumn = !!o.autumn && !spring;
+    const ctx = { night, weather, bad, winter, name: o.name, price: o.price, change: o.change };
+    if (S.alpha) {
+      S.clear(); S.L = 0;
+      if (!o.handheld) {
+        phone(S, t, ctx);
+        const wheel = !night ? PLATE_WHEEL.morning : weather === 'rain' ? PLATE_WHEEL.rain : PLATE_WHEEL.clear;
+        driverHands(S, t, night, winter, bad, wheel);
+      }
+      return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
+    }
     const B = getView(night, weather, winter, spring, autumn);
     S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
-    const ctx = { night, weather, bad, winter, name: o.name, price: o.price, change: o.change };
     outside(S, t, ctx);
     if (spring) petals(S, t, night);
     else if (autumn) leaves(S, t, night, weather === 'rain');
@@ -650,9 +668,7 @@
     // 특별 장면의 차 안 판(scene-special.js)은 거치대에서 폰을 빼 들고 있어 거치대만 비고 손도 핸들에 없다 (o.handheld)
     if (o.handheld) { const { x, w } = PH; S.rect(x + 16, DASH - 2, 22, 8, '#121020'); S.hline(x + 17, DASH - 2, 20, '#2e2c44'); S.rect(x + 24, DASH - 8, 6, 8, '#1a1828'); S.rect(x + 20, DASH - 12, 14, 5, '#1a1828'); S.hline(x + 21, DASH - 12, 12, '#3a3850'); return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 }; }
     phone(S, t, ctx);
-    const P = night ? SKIN_NIGHT : SKIN_DAY, wear = winter ? (night ? PUFF_N : PUFF) : (night ? HOOD_N : HOOD);
-    handOnWheel(S, 148, P, wear, -1, t);
-    if (bad) handPoke(S, t, P, wear); else handOnWheel(S, 32, P, wear, 1, t + 1.7);
+    driverHands(S, t, night, winter, bad, [WC[0], WC[1], WR]);
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   }
 

@@ -31,7 +31,7 @@ function Face({ bad }: { bad: boolean }) {
   return <canvas ref={ref} width={22} height={20} aria-hidden="true" />;
 }
 
-const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
+const LIFE_TAG = { background: '#346a58', color: 'var(--ink)' };
 /** 신용 딱지: 마이너스 통장·등락 색과 겹치지 않게 어두운 판에 노란 글자 */
 const CREDIT_TAG = { background: 'var(--line)', color: 'var(--sun)' };
 

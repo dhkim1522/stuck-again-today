@@ -11,7 +11,7 @@ import { WcCut } from './EventModal.tsx';
 import { dateLabel, newsTag } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
-import { fontsFor, fontsReady, WCScenes } from './watercolor.ts';
+import { eventImageUrl, loadLegacyScene, type WcScene } from './watercolor.ts';
 import './dex.css';
 import { useLeave } from './motion.ts';
 
@@ -48,12 +48,10 @@ export function Stamp({ kind, color: ink }: { kind: keyof typeof STAMP; color?: 
 // ───────── 칸의 작은 수채화: 그림마다 한 번만(dpr 1, 움직이지 않음) 칠해 두고 같은 그림의 칸이 함께 쓴다 ─────────
 
 const thumbs = new Map<string, Promise<string>>();
-let thumbChain: Promise<unknown> = fontsReady;
+let thumbChain: Promise<unknown> = Promise.resolve();
 
 /** 수채화 다섯 겹을 한 장으로 (종이 겹은 곱하기) */
-function paintThumb(scene: string): string {
-  const sc = WCScenes[scene];
-  if (!sc) return '';
+function paintThumb(sc: WcScene): string {
   const c: Record<string, HTMLCanvasElement> = {};
   for (const k of ['back', 'clouds', 'front', 'fx', 'paper']) c[k] = document.createElement('canvas');
   sc.setup(c, 1)(3);
@@ -73,7 +71,9 @@ function paintThumb(scene: string): string {
 function thumbOf(scene: string): Promise<string> {
   let p = thumbs.get(scene);
   if (!p) {
-    p = thumbChain.then(() => fontsFor(scene)).then(() => new Promise<string>((res) => setTimeout(() => res(paintThumb(scene)), 0)));
+    p = thumbChain.then(() => loadLegacyScene(scene)).then((drawing) => new Promise<string>((res) => {
+      setTimeout(() => res(drawing ? paintThumb(drawing) : ''), 0);
+    }));
     thumbChain = p.catch(() => '');
     thumbs.set(scene, p);
   }
@@ -81,6 +81,15 @@ function thumbOf(scene: string): Promise<string> {
 }
 
 function Thumb({ scene }: { scene: string }) {
+  const url = eventImageUrl(scene);
+  const [failed, setFailed] = useState<string>();
+  if (url && url !== failed) {
+    return <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} style={{ objectFit: 'contain' }} />;
+  }
+  return <LegacyThumb key={scene} scene={scene} />;
+}
+
+function LegacyThumb({ scene }: { scene: string }) {
   const [src, setSrc] = useState('');
   useEffect(() => {
     let alive = true;

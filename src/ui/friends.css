@@ -3,22 +3,22 @@
    줄은 설정처럼 곧은 2px --line. 접속 중 표시는 초록 --on(이 화면에서만).
    아래쪽은 창 위에 뜨는 즉석 복권·간단 가입·친구 시작 카드·기록 고르기 (V3-3, 시안 lottery.src.html). */
 
-.fw, .fw-shade { --friend: #cdbcf0; --friend-deep: #9d8fd0; --on: #a8dcae; }
+.fw, .fw-shade { --friend: #bacdd0; --friend-deep: #8faeb5; --on: #acd1a9; }
 
 /* ───────── 창 ───────── */
-.fw-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
+.fw-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
 .fw { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; overflow: hidden; }
 .fw-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
 /* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (단추는 그 위에) */
 .fw-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
-.fw-title { position: absolute; left: 22px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: #151228; pointer-events: none; }
+.fw-title { position: absolute; left: 22px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: #191f31; pointer-events: none; }
 .fw-title canvas { width: 32px; height: 32px; image-rendering: pixelated; }
-.fw-hb { position: absolute; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #2a2550; }
+.fw-hb { position: absolute; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #343e59; }
 .fw-hb:active { background: var(--friend-deep); }
 .fw-hb.x { right: 22px; }
 .fw-hb.more { right: 70px; }
 .fw-hb.bk { left: 14px; }
-.fw-dname { position: absolute; left: 62px; top: 10px; height: 40px; right: 120px; display: flex; align-items: center; gap: 10px; color: #151228; pointer-events: none; }
+.fw-dname { position: absolute; left: 62px; top: 10px; height: 40px; right: 120px; display: flex; align-items: center; gap: 10px; color: #191f31; pointer-events: none; }
 .fw-dname .t11b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fw-mini, .fw-tkpic { image-rendering: pixelated; flex: none; }
 .fw-tkpic { width: 24px; height: 16px; }
@@ -26,7 +26,7 @@
 /* 탭 셋 (설정의 탭과 같은 틀, 고른 탭은 연보라) */
 .fw-tabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, 106px); gap: 6px; }
 .fw-tab { height: 44px; background: var(--card); color: var(--sub); display: flex; align-items: center; justify-content: center; gap: 6px; padding-bottom: 2px; }
-.fw-tab[aria-selected="true"] { background: var(--friend); color: #151228; }
+.fw-tab[aria-selected="true"] { background: var(--friend); color: #191f31; }
 .fw-sc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .fw-sc::-webkit-scrollbar, .fw-scroll::-webkit-scrollbar { display: none; }
 .fw-pane { display: flex; flex-direction: column; }
@@ -36,7 +36,7 @@
 
 /* 아바타: 고른 색 바탕에 이름 첫 글자, 나는 잉크 바탕에 "나". 접속 중이면 오른쪽 아래 초록 점 */
 .fw-avaw { position: relative; flex: none; display: flex; }
-.fw-ava { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: #151228; padding-bottom: 2px; box-sizing: border-box; }
+.fw-ava { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: #191f31; padding-bottom: 2px; box-sizing: border-box; }
 .fw-ava.me { background: var(--ink); }
 .fw-ava.sm { width: 28px; height: 28px; }
 .fw-avaw .on { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; background: var(--on); box-shadow: 0 0 0 2px var(--sheet); }
@@ -52,10 +52,10 @@ button.fw-row:active { background: var(--card); }
 .fw-row .nm .n > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .fw-row .nm .s { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 22px; }
 .fw-row .pr { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
-.fw-row .pr small { font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; color: var(--sub); }
+.fw-row .pr small { font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; color: var(--sub); }
 .fw .fw-dot { width: 8px; height: 8px; background: var(--up); flex: none; display: inline-block; }
-.fw-row .nw { padding: 1px 6px 3px; background: var(--sun); color: #151228; }
-.onl { color: var(--on, #a8dcae); }
+.fw-row .nw { padding: 1px 6px 3px; background: var(--sun); color: #191f31; }
+.onl { color: var(--on, #acd1a9); }
 
 /* 친구 없음 */
 .fw-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0 8px; }
@@ -78,7 +78,7 @@ button.fw-row:active { background: var(--card); }
 .fw-copy:active { background: var(--card); }
 .fw-lab { margin-top: 8px; }
 .fw-inrow { display: flex; gap: 8px; }
-.fw-field { height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; min-width: 0; font-family: G11, sans-serif; }
+.fw-field { height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; min-width: 0; font-family: GameUI, sans-serif; }
 .fw-field::placeholder { color: var(--dim); }
 .fw-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
 .fw-inrow .fw-field { flex: 1; letter-spacing: 4px; }
@@ -104,7 +104,7 @@ button.fw-row:active { background: var(--card); }
 .fw-sum .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .fw-sum .kv > :last-child { white-space: nowrap; }
 .fw-sum .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
-.fw-sum .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.fw-sum .big small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
 .fw-priv { background: var(--card); padding: 14px; display: flex; align-items: center; gap: 12px; margin-top: 6px; color: var(--sub); flex: none; }
 .fw-chips { display: flex; gap: 8px; margin: 12px 0 8px; flex: none; }
 .fw-chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); display: flex; align-items: center; gap: 8px; }
@@ -126,7 +126,7 @@ button.fw-row:active { background: var(--card); }
 .fw-msg { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
 .fw-msg.me { flex-direction: row-reverse; align-self: flex-end; }
 .fw-msg .bub { max-width: 236px; padding: 7px 12px 9px; background: var(--card); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
-.fw-msg.me .bub { background: var(--friend); color: #151228; }
+.fw-msg.me .bub { background: var(--friend); color: #191f31; }
 .fw-msg.pending .bub { opacity: 0.6; }
 .fw-msg .tm { color: var(--dim); white-space: nowrap; }
 .fw-msg.in { animation: bubin 240ms var(--ease-out) both; }
@@ -183,18 +183,18 @@ button.fw-row:active { background: var(--card); }
 /* ───────── 즉석 복권 ───────── */
 .modal.lot-modal { top: 104px; padding: 20px; gap: 14px; }
 .lot-modal .meta { display: flex; align-items: center; gap: 10px; }
-.lot-tag { background: var(--sun); color: #151228; padding: 3px 10px 5px; }
+.lot-tag { background: var(--sun); color: #191f31; padding: 3px 10px 5px; }
 .lot-ticket { position: relative; width: 322px; height: 212px; align-self: center; touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
 .lot-cv { position: absolute; left: 0; top: 0; width: 322px; height: 212px; image-rendering: pixelated; }
-.lot-ticket .tname { position: absolute; left: 80px; top: 12px; color: #2a2550; text-shadow: 2px 0 currentColor; letter-spacing: 1px; white-space: nowrap; }
-.lot-ticket .tmax { position: absolute; left: 80px; top: 50px; background: #2a2550; color: var(--sun); padding: 1px 8px 3px; white-space: nowrap; }
+.lot-ticket .tname { position: absolute; left: 80px; top: 12px; color: #343e59; text-shadow: 2px 0 currentColor; letter-spacing: 1px; white-space: nowrap; }
+.lot-ticket .tmax { position: absolute; left: 80px; top: 50px; background: #343e59; color: var(--sun); padding: 1px 8px 3px; white-space: nowrap; }
 .lot-ticket .tno { position: absolute; left: 26px; top: 178px; color: #9a6a2e; white-space: nowrap; }
 /* 은박 아래의 결과 (긁으면 드러난다) */
-.lot-ticket .under { position: absolute; left: 26px; top: 86px; width: 268px; height: 86px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #2a2550; }
+.lot-ticket .under { position: absolute; left: 26px; top: 86px; width: 268px; height: 86px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #343e59; }
 .lot-ticket .under canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
 .lot-ticket .amt { text-shadow: 2px 0 currentColor; letter-spacing: 2px; white-space: nowrap; }
-.lot-ticket .amt small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
-.lot-ticket .amt.lose { font-family: G14, sans-serif; font-size: 56px; line-height: 64px; letter-spacing: 0; text-shadow: 4px 0 currentColor; color: #6b6394; }
+.lot-ticket .amt small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
+.lot-ticket .amt.lose { font-family: G14, sans-serif; font-size: 56px; line-height: 64px; letter-spacing: 0; text-shadow: 4px 0 currentColor; color: #5f6575; }
 .lot-ticket .foil { position: absolute; left: 26px; top: 86px; width: 268px; height: 86px; image-rendering: pixelated; cursor: grab; touch-action: none; transition: opacity 450ms var(--ease-out); }
 .lot-ticket .foil.gone { opacity: 0; pointer-events: none; }
 .lot-ticket .under.pop .amt { animation: pop 420ms var(--ease-out) both; }
@@ -213,7 +213,7 @@ button.fw-row:active { background: var(--card); }
 .ac-x .icon { image-rendering: pixelated; }
 .ac-lab { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 -4px; }
 .ac-lab .ac-note { color: var(--dim); }
-.ac-field { width: 100%; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; font-family: G11, sans-serif; }
+.ac-field { width: 100%; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; font-family: GameUI, sans-serif; }
 .ac-field::placeholder { color: var(--dim); }
 .ac-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
 .ac-field.code { letter-spacing: 4px; }
@@ -231,8 +231,8 @@ button.fw-row:active { background: var(--card); }
 .ac-btns { margin-top: 8px; }
 
 /* ───────── 친구가 시작했을 때 (생활 카드 틀) ───────── */
-.tag.friend { background: #cdbcf0; color: #151228; }
-.alert .tag.friend { background: #151228; color: #cdbcf0; }
+.tag.friend { background: #bacdd0; color: #191f31; }
+.alert .tag.friend { background: #191f31; color: #bacdd0; }
 .join-stock { background: var(--card); padding: 10px 14px; display: flex; align-items: center; gap: 12px; text-align: left; }
 .join-stock .nm { flex: 1; display: flex; flex-direction: column; }
 
@@ -250,5 +250,5 @@ button.fw-row:active { background: var(--card); }
 .cf-pick .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .cf-pick .kv > :last-child { white-space: nowrap; }
 .cf-pick .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
-.cf-pick .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.cf-pick .big small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
 .cf-warn { margin-top: 0; }

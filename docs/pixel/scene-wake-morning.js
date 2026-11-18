@@ -301,11 +301,8 @@
     const u = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
     return a[1] + (b[1] - a[1]) * (u * u * (3 - 2 * u));
   }
-  // ───────── 전체 장면 ─────────
-  function draw(S, t, o) {
-    S.clear();
-    const lights = [];
-
+  // ───────── 방과 이불 ─────────
+  function drawRoom(S, t, o, lights) {
     // 벽
     // o.room === 'two'면 이사한 투룸(wakeMorningTwo, 2026-11-14). 바뀌는 것은 scene-home-night.js의 투룸 판과 같다
     const two = !!(o && o.room === 'two');
@@ -717,7 +714,14 @@
     S.line(106, 323, 101, 346, quilt[3]); S.line(107, 323, 114, 344, quilt[3]);
     S.line(46, 312, 39, 334, quilt[3]); S.line(175, 308, 182, 330, quilt[3]); S.line(22, 321, 20, 340, quilt[3]);
     for (let x = 0; x < W; x++) S.mul(x, Math.round(quiltTop(x)) - 2, 1, 2, 0.8); // 이불 너머 바닥에 진 그늘
+    const palette = hot ? (two ? PAL2_HOT : PAL_HOT) : summer ? (two ? PAL2_SU : PAL_SU) : autumn ? (two ? PAL2_AU : PAL_AU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL;
+    return palette;
+  }
 
+  function draw(S, t, o) {
+    S.clear();
+    const lights = [];
+    const palette = S.alpha ? null : drawRoom(S, t, o, lights);
     // 폰을 든 내 오른손 (잠옷 소매). 알람이 울리면 폰이 떨고 화면이 번쩍인다.
     // 오른손 한 손 쥐기: 손바닥은 폰 뒤, 네 손가락 끝은 폰 왼쪽 테두리로 넘어오고(검지가 위, 새끼가 아래로 갈수록 작다), 엄지는 화면 위
     {
@@ -770,19 +774,20 @@
       // 스스로 빛나는 칸(L = 0)으로 찍는다: 조명을 받으면 팔레트 사이에서 점무늬로 섞여 손에 점이 생겼다
       S.L = 0;
       PX.kit.mitt(S, P, [
-        { s: [['c', 165, 334, 168, 348, 10], ['e', px0 + pw + 1, py0 + ph - 6, 13, 18.5]], cut: [[px0, py0, pw, ph]] },
-        { s: [['e', px0 - 3, py0 + 37, 6.5, 18, 0.06], ['e', px0 - 3, py0 + 52, 5, 8]] },
-        { s: [['c', px0 + pw + 5, py0 + ph - 8, px0 + pw - 7, py0 + ph - 17, 5.5, 4.5]] },
+        { s: [['c', 164, 334, 168, 348, 9, 8], ['e', px0 + pw + 2, py0 + ph - 7, 10.5, 16, -0.18]], cut: [[px0, py0, pw, ph]] },
+        { s: [['c', px0 - 2, py0 + 30, px0 - 3, py0 + 48, 4.8, 4]] },
+        { s: [['c', px0 + pw + 5, py0 + ph - 7, px0 + pw - 1, py0 + ph - 11, 5, 4.5],
+          ['c', px0 + pw - 1, py0 + ph - 11, px0 + pw - 7, py0 + ph - 17, 4.5, 3.5]] },
       ], { sk: 2 });
       S.L = 1;
     }
 
     // 조명: 방 전체가 밝다. 창 둘레와 이불 위쪽에 아침 햇빛이 따뜻하게 얹힌다.
-    const dim = snow || rain;   // 해 없는 아침의 방 안 빛 (눈·비 같음)
+    const dim = !!(o && (o.snow || o.rain)), hot = !!(o && o.hot);   // 해 없는 아침의 방 안 빛 (눈·비 같음)
     lights.push({ x: 90, y: 300, r: 90, c: dim ? [0.06, 0.08, 0.14] : hot ? [0.3, 0.22, 0.06] : [0.22, 0.15, 0.02] });
     lights.push({ x: 97, y: 130, r: 130, c: dim ? [0.08, 0.1, 0.16] : hot ? [0.28, 0.24, 0.12] : [0.2, 0.16, 0.06] });   // 여름 아침은 해가 일찍 떠 더 세게 든다
 
-    return { ambient: dim ? [0.8, 0.81, 0.9] : hot ? [0.9, 0.88, 0.9] : [0.84, 0.82, 0.86], lights, palette: hot ? (two ? PAL2_HOT : PAL_HOT) : summer ? (two ? PAL2_SU : PAL_SU) : autumn ? (two ? PAL2_AU : PAL_AU) : spring ? (two ? PAL2_SP : PAL_SP) : two ? PAL2 : PAL, dither: 5 };
+    return { ambient: dim ? [0.8, 0.81, 0.9] : hot ? [0.9, 0.88, 0.9] : [0.84, 0.82, 0.86], lights, palette, dither: 5 };
   }
 
   root.PXScenes = root.PXScenes || {};

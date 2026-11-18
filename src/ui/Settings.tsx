@@ -29,8 +29,25 @@ const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', reco
 // ───────── 위쪽 아이콘 (16×16칸을 2배로, 색을 그대로) ─────────
 
 /** 톱니 여덟 개, 가운데 구멍. 빛은 왼쪽 위 */
-const GEAR = ['......lllg......', '..lg..lggh..lg..', '..hgllggggllgh..', '...lggggggggh...', '...lggggggggh...', '..lgggghhggggg..', 'llggggh..hgggglg', 'lggggh....lggggh', 'lggggh....lggggh', 'hhggggh..lgggghh', '..hggggllggggh..', '...lggggggggh...', '...lggggggggh...', '..lghhgggghhgl..', '..hh..lggh..hh..', '......hhhh......'];
-const GEAR_PAL = { l: '#e2def8', g: '#a8a2dc', h: '#6258a0' };
+const GEAR = [
+  '................',
+  '......llgg......',
+  '..ll..lggg..gg..',
+  '..llgllggggggg..',
+  '...lggggggggh...',
+  '....gggghhhh....',
+  '.llgggh..hggggh.',
+  '.lgggg....ggggh.',
+  '.lgggh....ggggh.',
+  '.hhgggh..hggggh.',
+  '....gggghhhh....',
+  '...lggggggggh...',
+  '..ggggggggghhh..',
+  '..gg..gggh..hh..',
+  '......hhhh......',
+  '................',
+];
+const GEAR_PAL = { l: '#e0e4ed', g: '#a9b4cc', h: '#5b6a86' };
 
 /** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
 export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
@@ -73,33 +90,33 @@ function drawFrame(c: HTMLCanvasElement, H: number): void {
     r(i, i + 2, W - 2 * i, H - 2 * i - 4, col);
   };
   g.clearRect(0, 0, W, H);
-  box(0, '#0d0b1a');
-  box(1, '#a29cd0');
-  r(3, 1, W - 6, 1, '#e2def8'); // 쇠테 위·왼쪽 밝게
-  r(1, 3, 1, H - 6, '#e2def8');
-  r(2, 2, 1, 1, '#e2def8');
-  r(3, H - 2, W - 6, 1, '#7c75b8');
-  r(W - 2, 3, 1, H - 6, '#7c75b8');
-  r(W - 3, H - 3, 1, 1, '#7c75b8');
-  box(3, '#0d0b1a'); // 안쪽 홈
-  box(4, '#151228');
-  r(5, 4, W - 10, 24, '#1e1a38'); // 머리줄
-  r(4, 6, W - 8, 22, '#1e1a38');
-  r(4, 28, W - 8, 1, '#0d0b1a');
-  r(4, 29, W - 8, 1, '#2a2550');
+  box(0, '#101522');
+  box(1, '#8393af');
+  r(3, 1, W - 6, 1, '#e0e4ed'); // 쇠테 위·왼쪽 밝게
+  r(1, 3, 1, H - 6, '#e0e4ed');
+  r(2, 2, 1, 1, '#e0e4ed');
+  r(3, H - 2, W - 6, 1, '#5b6a86');
+  r(W - 2, 3, 1, H - 6, '#5b6a86');
+  r(W - 3, H - 3, 1, 1, '#5b6a86');
+  box(3, '#101522'); // 안쪽 홈
+  box(4, '#191f31');
+  r(5, 4, W - 10, 24, '#252d43'); // 머리줄
+  r(4, 6, W - 8, 22, '#252d43');
+  r(4, 28, W - 8, 1, '#101522');
+  r(4, 29, W - 8, 1, '#343e59');
   for (const [x, y] of [
     [30, 1],
     [74, 2],
     [120, 1],
     [160, 2],
   ] as const)
-    r(x, y, 3, 1, '#c2bcf0'); // 쇠테 결
+    r(x, y, 3, 1, '#b4bed5'); // 쇠테 결
   const screw = (x: number, y: number) => {
-    r(x, y, 3, 3, '#7c75b8');
-    r(x, y, 2, 1, '#c2bcf0');
-    r(x, y + 1, 1, 1, '#c2bcf0');
-    r(x + 1, y + 1, 1, 1, '#2a2550');
-    r(x + 2, y + 2, 1, 1, '#4a4478');
+    r(x, y, 3, 3, '#5b6a86');
+    r(x, y, 2, 1, '#b4bed5');
+    r(x, y + 1, 1, 1, '#b4bed5');
+    r(x + 1, y + 1, 1, 1, '#343e59');
+    r(x + 2, y + 2, 1, 1, '#4d5975');
   };
   screw(7, 7);
   screw(W - 10, 7);

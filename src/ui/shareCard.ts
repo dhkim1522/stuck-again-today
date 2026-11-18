@@ -8,8 +8,8 @@ import type { DayRecord } from '../engine/player.ts';
 import { cardPhoto, type CardPhoto } from './cardPhoto.ts';
 import { dateLabel, pct, won } from './format.ts';
 import type { Game } from './game.ts';
-import { heroSprite, newSurface, PXScenes } from './pixel.ts';
-import { fontsFor, WCScenes } from './watercolor.ts';
+import { heroSprite, newSurface, paintPixelScene, preparePixelDesign, PXScenes } from './pixel.ts';
+import { loadEventImage, loadLegacyScene } from './watercolor.ts';
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -32,7 +32,7 @@ export function cardData(game: Game, rec: DayRecord): CardData {
     rate: rec.pnlRate,
     line: rec.line,
     dayNo: rec.day - game.account.startDay + 1,
-    photo: cardPhoto(game, rec, { dot: (s) => !!PXScenes[s], wc: (s) => !!WCScenes[s] }),
+    photo: cardPhoto(game, rec, { dot: (s) => !!PXScenes[s], wc: () => true }),
   };
 }
 
@@ -80,37 +80,38 @@ export function drawFace(g: CanvasRenderingContext2D, bad: boolean, ox: number, 
 // ───────── 사진 ─────────
 
 /** 도트 장면 한 장면 (그림의 3초 지점, 움직임 없이) */
-function dotPhoto(scene: string, opt?: unknown): HTMLCanvasElement {
+async function dotPhoto(scene: string, opt?: unknown): Promise<HTMLCanvasElement> {
   const sc = PXScenes[scene]!;
-  const S = newSurface(sc.w, sc.h);
-  let px: Uint8ClampedArray;
-  try {
-    px = S.render(sc.draw(S, 3, opt));
-  } catch {
-    px = S.render(sc.draw(S, 3)); // 넘긴 값 때문에 못 그리면 장면의 기본 모습으로 (App.tsx SceneCanvas와 같다)
-  }
+  await preparePixelDesign(scene);
   const c = document.createElement('canvas');
   c.width = sc.w;
   c.height = sc.h;
   const g = c.getContext('2d')!;
-  const img = g.createImageData(sc.w, sc.h);
-  img.data.set(px);
-  g.putImageData(img, 0, 0);
+  paintPixelScene(g, newSurface(sc.w, sc.h), g.createImageData(sc.w, sc.h), scene, 3, opt);
   return c;
 }
 
-/** 수채화 다섯 겹(back·clouds·front·fx·paper)을 3배로 칠해 한 장(1074×720)으로 합친다. 종이 겹은 multiply */
+/** 새 삽화는 비율을 유지한다. 기존 그림은 수채화 다섯 겹을 3배로 칠해 한 장(1074×720)으로 합친다. */
 async function wcPhoto(scene: string): Promise<HTMLCanvasElement> {
-  await fontsFor(scene); // 그림 속 글자(Gaegu·Noto Sans KR), 그 그림의 글자까지
-  const cv: Record<string, HTMLCanvasElement> = {};
-  for (const k of ['back', 'clouds', 'front', 'fx', 'paper']) cv[k] = document.createElement('canvas');
-  WCScenes[scene]!.setup(cv, 3)(4);
+  const bitmap = await loadEventImage(scene);
   const c = document.createElement('canvas');
   c.width = 1074;
   c.height = 720;
   const g = c.getContext('2d')!;
   g.fillStyle = '#fbf8f1';
   g.fillRect(0, 0, 1074, 720);
+  if (bitmap) {
+    const scale = Math.min(1074 / bitmap.naturalWidth, 690 / bitmap.naturalHeight);
+    const w = bitmap.naturalWidth * scale;
+    const h = bitmap.naturalHeight * scale;
+    g.drawImage(bitmap, (1074 - w) / 2, (720 - h) / 2, w, h);
+    return c;
+  }
+  const previous = await loadLegacyScene(scene);
+  if (!previous) return c;
+  const cv: Record<string, HTMLCanvasElement> = {};
+  for (const k of ['back', 'clouds', 'front', 'fx', 'paper']) cv[k] = document.createElement('canvas');
+  previous.setup(cv, 3)(4);
   for (const k of ['back', 'clouds', 'front', 'fx']) if (cv[k]!.width) g.drawImage(cv[k]!, 0, 0, 1074, 720);
   if (cv.paper!.width) {
     g.globalCompositeOperation = 'multiply';
@@ -173,7 +174,7 @@ function fitLine(g: CanvasRenderingContext2D, s: string, max: number): string {
 export async function drawCard(c: HTMLCanvasElement, d: CardData): Promise<void> {
   await cardFonts();
   const p = d.photo;
-  const pic = p.kind === 'wc' ? await wcPhoto(p.scene) : dotPhoto(p.scene, p.opt);
+  const pic = await (p.kind === 'wc' ? wcPhoto(p.scene) : dotPhoto(p.scene, p.opt));
   const g = c.getContext('2d')!;
   const W = CARD_W;
   const H = CARD_H;

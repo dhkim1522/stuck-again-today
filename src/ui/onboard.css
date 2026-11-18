@@ -9,7 +9,7 @@
 .opening .pips i.now { background: var(--ink); }
 .opening .skip { min-height: 44px; padding: 0 14px 2px; background: var(--hud); color: var(--sub); display: flex; align-items: center; }
 .opening .skip:active { background: var(--line); }
-.opening .cap { position: absolute; left: 16px; max-width: 358px; box-sizing: border-box; padding: 12px 18px 14px 16px; background: rgba(13, 11, 26, 0.86); display: flex; flex-direction: column; z-index: 2; }
+.opening .cap { position: absolute; left: 16px; max-width: 358px; box-sizing: border-box; padding: 12px 18px 14px 16px; background: rgba(13, 18, 33, 0.86); display: flex; flex-direction: column; z-index: 2; }
 .opening .cap .ln { display: block; white-space: nowrap; color: #fffaea; opacity: 0; transform: translateY(6px); transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out); }
 .opening .cap .ln.on { opacity: 1; transform: none; }
 .opening .cap .more { position: absolute; right: 8px; bottom: 6px; width: 10px; height: 6px; background: var(--sun); clip-path: polygon(0 0, 100% 0, 100% 2px, 80% 2px, 80% 4px, 60% 4px, 60% 6px, 40% 6px, 40% 4px, 20% 4px, 20% 2px, 0 2px); opacity: 0; }
@@ -17,7 +17,7 @@
 @keyframes cutnudge { 0%, 100% { opacity: 0.35; transform: translateY(-2px); } 50% { opacity: 1; transform: translateY(2px); } }
 .opening .cut-logo { position: absolute; left: 0; right: 0; margin: 0; text-align: center; align-self: auto; opacity: 0; transform: scale(1.12); transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out); z-index: 2; }
 .opening .cut-logo.on { opacity: 1; transform: none; }
-.opening .cut-logo-sub { position: absolute; left: 0; right: 0; text-align: center; color: #fffaea; text-shadow: 2px 2px 0 #1c1a34; opacity: 0; transition: opacity 700ms var(--ease-out) 300ms; z-index: 2; }
+.opening .cut-logo-sub { position: absolute; left: 0; right: 0; text-align: center; color: #fffaea; text-shadow: 2px 2px 0 #1d263b; opacity: 0; transition: opacity 700ms var(--ease-out) 300ms; z-index: 2; }
 .opening .cut-logo-sub.on { opacity: 1; }
 .opening .veil { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; z-index: 8; transition: opacity 300ms cubic-bezier(0.45, 0, 0.55, 1); }
 .opening .veil.on { opacity: 1; }
@@ -27,8 +27,8 @@
 /* ── 첫날 따라 하기 ── */
 .tut { position: absolute; left: 0; top: 0; width: 390px; height: 844px; pointer-events: none; opacity: 0; transition: opacity 280ms var(--ease-out); z-index: 8; }
 .tut.on { opacity: 1; }
-.tut .dim { fill: rgba(13, 11, 26, 0.5); }
-.tut .r1, .tut .r2, .tut .r3 { fill: #96d6d8; }
+.tut .dim { fill: rgba(13, 18, 33, 0.5); }
+.tut .r1, .tut .r2, .tut .r3 { fill: #a7d1ca; }
 .tut .r1 { animation: tglow1 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 .tut .r2 { animation: tglow2 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 .tut .r3 { animation: tglow3 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
@@ -37,16 +37,16 @@
 @keyframes tglow3 { 0%, 100% { opacity: 0; } 60% { opacity: 0.28; } }
 .bubble { position: absolute; left: 16px; width: 358px; z-index: 8; opacity: 0; transform: translateY(var(--from, 8px)); transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out); pointer-events: none; }
 .bubble.on { opacity: 1; transform: none; }
-.bubble .bcard { position: relative; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #58a8bd; display: flex; flex-direction: column; gap: 8px; }
+.bubble .bcard { position: relative; padding: 12px 14px 16px; background: var(--sheet); box-shadow: inset 0 0 0 2px #619a9d; display: flex; flex-direction: column; gap: 8px; }
 .bubble .brow { display: flex; align-items: center; gap: 10px; }
-.bubble .btag { flex: none; background: #96d6d8; color: #151228; padding: 1px 8px 3px; }
+.bubble .btag { flex: none; background: #a7d1ca; color: #191f31; padding: 1px 8px 3px; }
 .bubble .bdots { display: flex; gap: 4px; }
 .bubble .bdots i { width: 6px; height: 6px; background: var(--line); }
-.bubble .bdots i.done { background: #58a8bd; }
-.bubble .bdots i.now { background: #96d6d8; }
+.bubble .bdots i.done { background: #619a9d; }
+.bubble .bdots i.now { background: #a7d1ca; }
 .bubble .bskip { margin-left: auto; color: var(--dim); min-height: 32px; margin-top: -6px; margin-bottom: -6px; padding: 0 2px; pointer-events: auto; }
 .bubble .btxt { word-break: keep-all; line-height: 26px; text-wrap: balance; }
-.bubble .bbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #58a8bd; transform-origin: left; animation: tdrain 8s linear forwards; }
+.bubble .bbar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 2px; background: #619a9d; transform-origin: left; animation: tdrain 8s linear forwards; }
 .bubble .bbar.held { animation: none; transform: scaleX(0.6); }
 @keyframes tdrain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .bubble .btail { position: absolute; width: 16px; height: 10px; }

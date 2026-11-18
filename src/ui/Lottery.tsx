@@ -35,14 +35,14 @@ function drawTicket(g: CanvasRenderingContext2D): void {
     r(ox, oy + 2, W, H - 4, c);
   };
   body(3, 3, '#0b0918');
-  body(0, 0, '#2a2550');
+  body(0, 0, '#343e59');
   // 햇살 무늬: 왼쪽 위 개미에서 퍼진다
   for (let y = 1; y < H - 1; y++)
     for (let x = 1; x < W - 1; x++) {
       if ((x < 2 || x > W - 3) && (y < 2 || y > H - 3)) continue;
       const a = Math.atan2(y - 18, x - 20);
       const band = Math.floor((a + Math.PI) / (Math.PI / 14)) % 2;
-      r(x, y, 1, 1, band ? '#fcd58e' : '#f7c97c');
+      r(x, y, 1, 1, band ? '#edc786' : '#f7c97c');
     }
   // 안쪽 점선 테
   for (let i = 4; i < W - 4; i += 3) {
@@ -54,7 +54,7 @@ function drawTicket(g: CanvasRenderingContext2D): void {
     r(W - 4, j, 1, 2, '#fff4d6');
   }
   // 결과 칸 (은박 아래 종이)
-  r(12, 42, 136, 45, '#2a2550');
+  r(12, 42, 136, 45, '#343e59');
   r(13, 43, 134, 43, '#fffaf0');
   for (let k = 15; k < 146; k += 3) {
     r(k, 44, 2, 1, '#efe1bd');
@@ -64,7 +64,7 @@ function drawTicket(g: CanvasRenderingContext2D): void {
   let bx = 116;
   for (let b = 0; b < 26; b++) {
     const w = hash2(b, 3) < 0.35 ? 2 : 1;
-    if (hash2(b, 9) < 0.72) r(bx, 92, w, 5, '#2a2550');
+    if (hash2(b, 9) < 0.72) r(bx, 92, w, 5, '#343e59');
     bx += w + (hash2(b, 5) < 0.3 ? 1 : 0);
     if (bx > 146) break;
   }
@@ -83,7 +83,7 @@ function drawTicket(g: CanvasRenderingContext2D): void {
 
 /** 동전을 든 개미 (개미증권의 개미) */
 function ant(g: CanvasRenderingContext2D, ox: number, oy: number): void {
-  const K = '#2a2550';
+  const K = '#343e59';
   const B = '#5a3a5e';
   const L = '#7a5682';
   const E = '#ffffff';
@@ -209,7 +209,7 @@ function drawFoil(g: CanvasRenderingContext2D): void {
   POINT.forEach((row, yy) =>
     [...row].forEach((k, xx) => {
       if (k === '.') return;
-      g.fillStyle = k === 'k' ? '#6e6a88' : '#ece9f6';
+      g.fillStyle = k === 'k' ? '#646b7a' : '#ece9f6';
       g.fillRect(60 + xx, 15 + yy, 1, 1);
     }),
   );

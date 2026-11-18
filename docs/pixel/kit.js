@@ -213,24 +213,24 @@
   }
 
   // ───────── 주인공 (옆모습, 오른쪽을 봄. 26×69칸) ─────────
-  // 주황 겉옷, 빨간 헤드폰, 짧은 검은 머리, 회색 가방. 0~14줄이 머리.
+  // 빛바랜 주황 겉옷, 빨간 헤드폰, 더벅머리와 뿔테 안경, 회색 가방. 0~14줄이 머리.
   // 오른손(21~27줄)에 폰 P·p, 왼손(33~38줄)에 커피 c·C·v. 다른 것을 들릴 때는 그 글자의 색을 지운 사본을 쓴다.
   const HERO = [
-    '.............rr...........',
-    '..........kkkrrkkkk.......',
-    '.........kkkkrrkkkkkk.....',
-    '........kkkKKrrkkkkkkk....',
+    '..........k..rr..k........',
+    '........kkkkkrrkkk.kk.....',
+    '.......kkkkKKrrkkkkkkk....',
     '........kkKKkrrkkkkkkkk...',
-    '........kkKkkrrkkkkkkkk...',
-    '........kkkrrrrrrkkkkss...',
-    '........kkkrRRRrdkkssss...',
-    '........kkkrRRrrdksssess..',
-    '........kkkrRrrrdsssssss..',
-    '.........kkrrrrddssssss...',
-    '.........kkkddddsssssS....',
-    '..........kkSssssssss.....',
-    '............SSssssss......',
-    '.............SSSss........',
+    '......kkkkKkkrrkkkkkkkkk..',
+    '........kkkkkrrkkkkkkks...',
+    '.......kkkkrrrrrrkkkkss...',
+    '........kkkrRRRrdksksss...',
+    '........kkkrRRrrdfffffff..',
+    '........kkkrRrrrdsfLsfSs..',
+    '.........kkrrrrddsfSsfss..',
+    '.........kkkddddssffffS...',
+    '..........kkSssssssSSs....',
+    '............SSsssSeSs.....',
+    '.............SSSSsss......',
     '.........qoooOSSs.........',
     '........qooooOOOoo........',
     '.....gGqooooooooOOo.......',
@@ -276,8 +276,8 @@
   ];
   const HEROMAP = {
     x: '#1c1a34', k: '#221e36', K: '#48426c', r: '#d83a40', R: '#f47868', d: '#8f1f30',
-    s: '#f4c49c', S: '#d89a78', e: '#2a2040',
-    o: '#ee8430', O: '#fbb058', q: '#c4601e', Q: '#93431c',
+    s: '#e4b189', S: '#a87566', e: '#2a2040', f: '#1a1923', L: '#7796a6',
+    o: '#ce753a', O: '#e49458', q: '#a2522c', Q: '#713721',
     n: '#2f3a66', N: '#4a5a8c', m: '#1f2748', w: '#fbf7ea', W: '#bdbac8',
     g: '#5b6a8e', G: '#8494b8', b: '#3d4868',
     p: '#262444', P: '#a8dcf8', c: '#fbf7ea', C: '#b47c48', v: '#3a2630',
@@ -331,9 +331,9 @@
 
   // ───────── 1인칭 컷의 손과 소매 (2026-11-15: scene-special.js의 것을 새 1인칭 컷이 같이 쓰게 공용으로 옮김. 기존 장면 파일은 제 것을 그대로 쓴다) ─────────
   // 살색 묶음 {b 바탕, hi 빛, dk 그늘, ln 윤곽, nail 손톱}: 그 자리의 빛에 맞춰 고른다
-  const SKIN_WARM = { b: '#f4c49c', hi: '#fbdcc0', dk: '#dfa27e', ln: '#b9785c', nail: '#fbe6d2' };     // 낮, 형광등
-  const SKIN_NIGHT = { b: '#e0b090', hi: '#f4cfb0', dk: '#bf8a6c', ln: '#8e5c50', nail: '#f6dccc' };    // 밤거리
-  const SKIN_BLUE = { b: '#b49ab0', hi: '#cfbad0', dk: '#8c7896', ln: '#5a4c72', nail: '#d8cce0' };     // 어두운 방
+  const SKIN_WARM = { b: '#d9ad95', hi: '#e6bda5', dk: '#be8c7d', ln: '#946969', nail: '#ebc7b1' };     // 낮, 형광등
+  const SKIN_NIGHT = { b: '#c39b83', hi: '#d5ac92', dk: '#a67c6d', ln: '#7f5b5c', nail: '#dfbda5' };    // 밤거리
+  const SKIN_BLUE = { b: '#a798aa', hi: '#bbaabc', dk: '#8b7a94', ln: '#655873', nail: '#cbbdd2' };     // 어두운 방
   // 옷 묶음: c [바탕, 그늘, 윤곽], cuff [윤곽, 바탕], crease 주름 색(후드), quilt 누빔 솔기(패딩), hi 빛 받는 가장자리, rib 니트 골
   const HOOD = { c: ['#ee8430', '#c4601e', '#93431c'], cuff: ['#93431c', '#c4601e'], crease: '#d9722a' };
   const HOOD_DIM = { c: ['#c4601e', '#93431c', '#5e2c18'], cuff: ['#5e2c18', '#93431c'], crease: '#7a3a1c' };
@@ -446,17 +446,29 @@
   }
 
   // 폰을 한 손으로 쥔 손: 폰을 그린 뒤에 부른다. side -1 왼손(손바닥이 폰 왼쪽), 1 오른손.
-  // 손바닥은 폰 뒤로 숨고, 맞은편 테두리를 손끝 덩어리가 두툼하게 감싸고, 엄지는 손바닥에서 폰 앞 아래 구석으로 비스듬히 올라온다.
+  // 손바닥과 가는 손목은 폰 뒤에 두고, 맞은편 테두리에 짧은 손끝 덩어리만 걸친다. 엄지는 폰 앞 아래에서 비스듬히 꺾인다.
   // 장면 속 폰은 그림이라 손이 글자를 조금 가려도 된다(2026-11-16 사용자 결정). 쥔 모양이 자연스러운 것이 먼저.
   // o.tap: 엄지가 눌렀다 뗄 때의 y 차, o.sd: 그늘 쪽
   function gripPhone(S, P, px0, py0, pw, ph, side, o) {
     o = o || {};
     const X = (x) => (side < 0 ? px0 + x : px0 + pw - x), tap = o.tap || 0, k = ph / 186;
+    const bottom = py0 + ph;
     mitt(S, P, [
-      { s: [['e', X(-8), py0 + ph * 0.765, 22 * k, 43 * k]], cut: [[px0, py0, pw, ph]] },                                  // 손바닥 (폰 뒤)
-      { s: [['e', X(pw + 4 * k), py0 + ph * 0.5, 11 * k, 36 * k, side * 0.06], ['e', X(pw + 5 * k), py0 + ph * 0.66, 9 * k, 14 * k]] },   // 맞은편 테두리를 감싼 손끝 덩어리
-      { s: [['c', X(-16 * k), py0 + ph - 20 * k, X(14 * k), py0 + ph - 24 * k + tap, 9 * k, 7 * k]] },                       // 엄지
-    ], o);
+      {
+        s: [
+          ['e', X(-7 * k), bottom - 43 * k, 18 * k, 34 * k, -side * 0.17],
+          ['c', X(-7 * k), bottom - 28 * k, X(-16 * k), bottom - 1 * k, 15 * k, 11 * k],
+        ],
+        cut: [[px0, py0, pw, ph]],
+      },
+      { s: [['c', X(pw + 1 * k), bottom - 91 * k, X(pw + 4 * k), bottom - 55 * k, 7.5 * k, 6 * k]] },
+      {
+        s: [
+          ['c', X(-13 * k), bottom - 11 * k, X(-4 * k), bottom - 19 * k, 8 * k, 7.5 * k],
+          ['c', X(-4 * k), bottom - 19 * k, X(12 * k), bottom - 27 * k + tap, 7.5 * k, 5.5 * k],
+        ],
+      },
+    ], { hi: true, ...o });
   }
 
   const fp = { SKIN_WARM, SKIN_NIGHT, SKIN_BLUE, HOOD, HOOD_DIM, PUFF, capsule, finger, sleeve, cuff, phoneBody, mitt, gripPhone };

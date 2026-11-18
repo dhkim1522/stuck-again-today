@@ -2,8 +2,8 @@
    수첩과 같은 자리(x 12, y 100, 366×616)에 어두운 판과 연보라 쇠테(그림). 줄은 곧은 2px --line(수첩의 점선과 다르게). */
 
 /* 덮개는 장면·폰 시트 위, 위쪽 시계 아래(z 4). 누르면 닫힌다 */
-.set-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
-.set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; --rim: #c2bcf0; }
+.set-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
+.set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; --rim: #b4bed5; }
 .set-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
 /* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (닫기 단추 자리는 비운다) */
 .set-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
@@ -21,7 +21,7 @@
 .stabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(4, 78px); gap: 6px; }
 .stabs.three { grid-template-columns: repeat(3, 106px); }
 .stab { height: 44px; background: var(--card); color: var(--sub); text-align: center; padding-bottom: 2px; }
-.stab[aria-selected="true"] { background: var(--rim); color: #151228; }
+.stab[aria-selected="true"] { background: var(--rim); color: #191f31; }
 .stab.test:not([aria-selected="true"]) { color: var(--sun); }
 
 /* 내용 칸: 탭마다 따로 스크롤 */

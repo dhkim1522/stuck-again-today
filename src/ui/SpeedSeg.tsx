@@ -18,7 +18,7 @@ export function SpeedSeg({ game, onChange, skip }: { game: Game; onChange: () =>
   const speed = game.clock.speed;
   const ref = useRef<HTMLCanvasElement>(null);
   const fast = speed > 1;
-  useLayoutEffect(() => paintRows(ref.current!, FF, { x: fast ? '#fcd58e' : '#9d97d6' }), [fast]);
+  useLayoutEffect(() => paintRows(ref.current!, FF, { x: fast ? '#edc786' : '#b3bcd6' }), [fast]);
   return (
     <div className="speed px6" role="group" aria-label="배속">
       <canvas ref={ref} width={12} height={8} aria-hidden="true" />
@@ -46,7 +46,7 @@ export function SpeedSeg({ game, onChange, skip }: { game: Game; onChange: () =>
 
 function SkipButton({ on, onPress }: { on: boolean; onPress: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, SKIP, { x: on ? '#151228' : '#9d97d6' }), [on]);
+  useLayoutEffect(() => paintRows(ref.current!, SKIP, { x: on ? '#191f31' : '#b3bcd6' }), [on]);
   return (
     <button type="button" className="skip px6" aria-pressed={on} aria-label="다음 소식까지 감기" onClick={onPress}>
       <canvas ref={ref} width={12} height={8} aria-hidden="true" />

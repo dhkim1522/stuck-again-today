@@ -23,10 +23,10 @@ import './notebook.css';
 
 /** 칸 딱지 넷: 64px씩 x 44/112/180/248, 닫기는 x 318 그대로 (시안 notebook.src.html #home·#goal) */
 const TAB: Record<NoteTab, { name: string; x: number; w?: number; tc: string; tc2: string }> = {
-  home: { name: '가계부', x: 44, w: 64, tc: '#fcd58e', tc2: '#d8b77e' },
+  home: { name: '가계부', x: 44, w: 64, tc: '#edc786', tc2: '#d8b77e' },
   goal: { name: '목표', x: 112, w: 64, tc: '#9ccbec', tc2: '#82aecb' },
   diary: { name: '일기', x: 180, w: 64, tc: '#f6aaa2', tc2: '#d39490' },
-  dex: { name: '도감', x: 248, w: 64, tc: '#a8dcae', tc2: '#8fbc98' },
+  dex: { name: '도감', x: 248, w: 64, tc: '#acd1a9', tc2: '#8fbc98' },
 };
 
 /** 종이 위의 등락 색 (폰의 --up/--down보다 한 단 짙다) */
@@ -39,23 +39,23 @@ const flowTone = (n: number) => (n > 0 ? 'pi' : '');
 /** 빨간 가죽, 왼쪽 스프링 넷, 크림색 이름표, 오른쪽 고무줄, 아래로 늘어진 리본. 16×16칸을 2배로, 색을 그대로 (시안 settings.src.html) */
 const NB = [
   '................',
-  '...kkkkkkkkbkkk.',
-  '...klllllllbllk.',
-  '.wwwwccccccbcck.',
-  '..ssccpppppbcck.',
-  '...kccpqqqpbcck.',
-  '.wwwwcpppppbcck.',
-  '..sscccccccbcck.',
-  '...kcccccccbcck.',
-  '.wwwwccccccbcck.',
-  '..sscccccccbcck.',
-  '...kcccccccbcck.',
-  '.wwwwccccccbcck.',
-  '..ssdddddddbddk.',
-  '...kkkkkrkkbkkk.',
-  '........r.......',
+  '.....kkkkkkkkk..',
+  '....kssoooooook.',
+  '...ksshhhhhhhok.',
+  '...ksooooooohok.',
+  '..lksoppplpphok.',
+  '...ksooooooohok.',
+  '...ksooooooohok.',
+  '..lksopppppohok.',
+  '...ksooooooohok.',
+  '...ksooooooohok.',
+  '..lksopppppohok.',
+  '...ksooooooohok.',
+  '...kssppppprpkk.',
+  '....kkkkkkkrk...',
+  '...........r....',
 ];
-const NB_PAL = { k: '#3a1e2a', l: '#d8745a', c: '#b4523f', d: '#8a3a36', w: '#ece5d6', s: '#6e6a88', p: '#f3ead6', q: '#b8a27a', b: '#2a2550', r: '#ff6b6b' };
+const NB_PAL = { k: '#332a31', s: '#6f4a37', o: '#9d6848', h: '#c0875b', l: '#edc786', p: '#d5c3a6', r: '#b34f43' };
 
 /** 수첩이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressNote). 빨간 점은 새 일기 */
 export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: boolean; onPress: () => void }) {
@@ -89,20 +89,20 @@ function drawCover(c: HTMLCanvasElement, tab: NoteTab): void {
   };
   g.clearRect(0, 0, W, H);
   // 표지 (모서리 계단)
-  r(2, 0, W - 4, H, '#9c4438');
-  r(1, 1, W - 2, H - 2, '#9c4438');
-  r(0, 2, W, H - 4, '#9c4438');
+  r(2, 0, W - 4, H, '#8a4e39');
+  r(1, 1, W - 2, H - 2, '#8a4e39');
+  r(0, 2, W, H - 4, '#8a4e39');
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const v = hash2(x, y);
-      if (v < 0.07) r(x, y, 1, 1, '#8e3c33');
-      else if (v > 0.95) r(x, y, 1, 1, '#a95040');
+      if (v < 0.07) r(x, y, 1, 1, '#794534');
+      else if (v > 0.95) r(x, y, 1, 1, '#a45c41');
     }
-  r(2, 0, W - 4, 1, '#c4664e'); // 위·왼쪽 밝은 테
-  r(0, 2, 1, H - 4, '#b65a46');
-  r(2, H - 1, W - 4, 1, '#5e242a');
-  r(W - 1, 2, 1, H - 4, '#6e2c30');
-  r(1, H - 2, W - 2, 1, '#6e2c30');
+  r(2, 0, W - 4, 1, '#ba7751'); // 위·왼쪽 밝은 테
+  r(0, 2, 1, H - 4, '#a56a46');
+  r(2, H - 1, W - 4, 1, '#4e2b25');
+  r(W - 1, 2, 1, H - 4, '#64382a');
+  r(1, H - 2, W - 2, 1, '#64382a');
   for (let sx = 22; sx < W - 6; sx += 3) {
     // 꿰맨 실
     r(sx, 2, 2, 1, '#d88a6a');
@@ -110,8 +110,8 @@ function drawCover(c: HTMLCanvasElement, tab: NoteTab): void {
   }
   // 종이 묶음: 아래·오른쪽에 두께
   r(13, 7, 167, 276, '#cbbb98');
-  r(13, 7, 166, 275, '#ddcfb0');
-  r(12, 6, 166, 274, '#f3ead6');
+  r(13, 7, 166, 275, '#d2c2a0');
+  r(12, 6, 166, 274, '#f0e5cb');
   for (let py = 6; py < 280; py++) for (let px = 12; px < 178; px++) if (hash2(px * 3 + 1, py * 5 + 2) < 0.03) r(px, py, 1, 1, '#ece2cb');
   r(12, 6, 166, 2, TAB[tab].tc); // 고른 칸의 색 띠
   r(19, 8, 1, 272, '#f0c4bc'); // 여백 줄
@@ -121,18 +121,18 @@ function drawCover(c: HTMLCanvasElement, tab: NoteTab): void {
     r(17, ry + 1, 2, 3, 'rgba(120,96,80,0.18)'); // 종이에 진 그늘
     r(4, ry, 11, 1, '#f4f2fa');
     r(3, ry + 1, 13, 2, '#bcb8d0');
-    r(4, ry + 3, 11, 1, '#6e6a88');
+    r(4, ry + 3, 11, 1, '#646b7a');
     r(3, ry + 1, 1, 2, '#8e8aa8');
     r(15, ry + 1, 1, 1, '#e8e6f0');
   }
   // 고무줄 (오른쪽 가장자리)과 리본 (아래로 늘어짐)
-  r(178, 0, 3, H, '#2a2550');
-  r(178, 0, 1, H, '#4a4478');
+  r(178, 0, 3, H, '#343e59');
+  r(178, 0, 1, H, '#4d5975');
   r(180, 0, 1, H, '#1a1636');
-  r(150, 278, 5, 8, '#d8454c');
+  r(150, 278, 5, 8, '#bd414a');
   r(150, 278, 1, 8, '#ef6a6a');
-  r(150, 286, 2, 1, '#d8454c');
-  r(153, 286, 2, 1, '#d8454c');
+  r(150, 286, 2, 1, '#bd414a');
+  r(153, 286, 2, 1, '#bd414a');
 }
 
 // ───────── 수첩 ─────────
@@ -368,7 +368,7 @@ function GoalPage({ game, t }: { game: Game; t: GameTime }) {
             <div className="kv nb-then">
               <span className="t9 pd">그다음</span>
               <span role="img" aria-label="아직 모름">
-                <Stamp kind="q" color="#a49cbf" />
+                <Stamp kind="q" color="#707585" />
               </span>
             </div>
           </>
@@ -403,17 +403,17 @@ function StepRow({ name, note, day }: { name: string; note: string; day: number 
 // ───────── 일기: 지난 결산 7일 (최신이 위), 날마다 얼굴·날짜·손익·보내기 단추·오늘의 한 줄(공책 줄 위에) ─────────
 
 const FACE = {
-  up: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c........c.', '.c.c....c.c.', '.c..cccc..c.', '..c......c..', '...cccccc...', '............', '............'],
-  down: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c.......wc.', '.c...cc..wc.', '.c..c..c..c.', '..c......c..', '...cccccc...', '............', '............'],
-  flat: ['............', '...cccccc...', '..c......c..', '.c........c.', '.c.cc..cc.c.', '.c........c.', '.c........c.', '.c..cccc..c.', '..c......c..', '...cccccc...', '............', '............'],
+  up: ['............', '...cc.cc....', '..ccccccc...', '..cccccccc..', '..ccccccccc.', '..c.c..c.c..', '..cccccccc..', '..c.c..c.c..', '...c.cc.c...', '...cccccc...', '............', '............'],
+  down: ['............', '...cc.cc....', '..ccccccc...', '..cccccccc..', '..ccccccccc.', '..c.c..c.c..', '..cccccccc..', '..c....w.c..', '...c.ccwc...', '...cccccc...', '............', '............'],
+  flat: ['............', '...cc.cc....', '..ccccccc...', '..cccccccc..', '..ccccccccc.', '..c.c..c.c..', '..cccccccc..', '..c......c..', '...c.cc.c...', '...cccccc...', '............', '............'],
 };
-const FACE_INK = { up: '#d8454c', down: '#3f6fd8', flat: '#6b6394' };
+const FACE_INK = { up: '#bd414a', down: '#365eba', flat: '#5f6575' };
 
 /** 손익이 ±1만 원을 넘으면 웃는/우는 얼굴 */
 function Face({ pnl }: { pnl: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const k = pnl > 10_000 ? 'up' : pnl < -10_000 ? 'down' : 'flat';
-  useLayoutEffect(() => paintRows(ref.current!, FACE[k], { c: FACE_INK[k], w: '#62a2ff' }), [k]);
+  useLayoutEffect(() => paintRows(ref.current!, FACE[k], { c: FACE_INK[k], w: '#83b8ff' }), [k]);
   return <canvas ref={ref} width={12} height={12} aria-hidden="true" />;
 }
 

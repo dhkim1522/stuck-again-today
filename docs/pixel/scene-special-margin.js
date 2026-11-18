@@ -147,8 +147,8 @@
   }
 
   function marginCall(S, t, o) {
-    const B = getBase();
-    S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip();
+    if (S.alpha) { S.clear(); S.L = 0; }
+    else { const B = getBase(); S.col.set(B.col); S.lit.fill(0); S.L = 0; S.A = 1; S.unclip(); }
     const P = SKIN_WARM;
     const cupX = 146, cupY = 142;
     // 모니터 대기 불: 느리게 깜빡인다
@@ -201,7 +201,10 @@
       if (lift > 0.9 && (cyc % 0.8) < 0.3) S.px(tipx - 4, tipy - 24 + Math.round((cyc % 0.8) * 14), '#d8562e');
     }
     // 주먹 덩어리가 젓가락을 감싸고, 엄지가 위를 가로지른다
-    mitt(S, P, [{ s: [['e', hx, hy + 10, 18, 19, -0.25]] }, { s: [['c', hx - 15, hy + 6, hx + 10, hy - 4, 6.5, 5]] }], { sk: 4 });
+    mitt(S, P, [
+      { s: [['e', hx, hy + 10, 17, 17, -0.28], ['c', hx + 5, hy + 13, hx + 11, hy + 23, 13, 9]] },
+      { s: [['c', hx - 15, hy + 6, hx + 1, hy - 1, 6, 5], ['c', hx + 1, hy - 1, hx + 10, hy - 4, 5, 4]] },
+    ], { sk: 4, hi: true });
     return { ambient: [1, 1, 1], lights: [], palette: null, dither: 0 };
   }
 

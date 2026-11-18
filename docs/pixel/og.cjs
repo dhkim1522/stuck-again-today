@@ -3,6 +3,7 @@
 // 카카오톡은 가운데를 정사각에 가깝게 잘라 보이기도 하니 제목과 주인공은 가운데 630×630(x 285~915) 안에 둔다.
 // 사용: node docs/pixel/og.cjs          → public/og-image.png(고른 판 PICK)과 docs/pixel/out/og-<판>.png(후보 전부)
 //       node docs/pixel/og.cjs B        → 그 판 하나만 out/에
+//       node docs/pixel/og.cjs --plates <출근길> <밤의 집> <퇴근길> → 새 그림 세 장으로 public/og-image.png
 // 크롬이 필요하다(제목 글자를 글꼴에서 뽑는다). 경로가 다르면 CHROME=... 으로 준다.
 const fs = require('fs');
 const path = require('path');
@@ -63,9 +64,21 @@ const CHROME = process.env.CHROME || (process.platform === 'win32'
   : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const TITLE_CHARS = '오늘도물렸다';
 const TITLE_FONTS = [['b', 'Galmuri11-Bold', 12], ['h', 'Galmuri14', 15]];
+function dumpDom(html) {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'stuck-og-'));
+  const page = path.join(scratch, 'index.html');
+  fs.writeFileSync(page, html);
+  try {
+    return execFileSync(CHROME, [
+      '--headless=new', '--disable-gpu', '--disable-background-networking', '--no-first-run',
+      `--user-data-dir=${path.join(scratch, 'chrome')}`,
+      '--virtual-time-budget=5000', '--dump-dom', require('url').pathToFileURL(page).href,
+    ], { encoding: 'utf8', maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+}
 function rasterTitle() {
   const faces = TITLE_FONTS.map(([k, file]) => `@font-face{font-family:F${k};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(dir, 'fonts', file + '.woff2')).toString('base64')}) format('woff2')}`).join('');
-  const html = `<!doctype html><meta charset="utf-8"><style>${faces}</style><pre id="o"></pre><script>
+  const dom = dumpDom(`<!doctype html><meta charset="utf-8"><style>${faces}</style><pre id="o"></pre><script>
 (async () => {
   const out = {};
   for (const [k, , size] of ${JSON.stringify(TITLE_FONTS)}) {
@@ -82,14 +95,7 @@ function rasterTitle() {
   }
   document.getElementById('o').textContent = 'GLYPHS' + JSON.stringify(out) + 'END';
 })();
-</script>`;
-  const tmp = path.join(os.tmpdir(), 'px-og-' + process.pid + '.html');
-  fs.writeFileSync(tmp, html);
-  let dom;
-  try {
-    dom = execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--virtual-time-budget=5000', '--dump-dom', 'file:///' + tmp.split(path.sep).join('/')],
-      { encoding: 'utf8', maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] });
-  } finally { fs.unlinkSync(tmp); }
+</script>`);
   const m = dom.match(/GLYPHS(\{.*\})END/);
   if (!m) throw new Error('제목 글자를 뽑지 못했다 (크롬 경로는 CHROME=...)');
   const all = JSON.parse(m[1]), fonts = {};
@@ -154,6 +160,43 @@ function title(px, lines, o) {
 const NAVY = '#0c0a1b';
 const CREAM = { fill: '#fbf7ea', hi: '#ffffff' };
 const BLUE = { fill: '#9ad0ff', hi: '#e2f2ff' };
+function redrawWithPlates(files) {
+  const sources = files.map((file) => {
+    const type = path.extname(file).slice(1).replace(/^jpg$/, 'jpeg');
+    return `data:image/${type};base64,${fs.readFileSync(file).toString('base64')}`;
+  });
+  const images = sources.map((source) => `<img src="${source}" alt="" hidden>`).join('');
+  const dom = dumpDom(`<!doctype html><meta charset="utf-8"><pre id="o"></pre>${images}<script>
+window.addEventListener('load', () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = ${W}; canvas.height = ${H};
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#191f31'; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.imageSmoothingEnabled = false;
+  for (const [i, img] of Array.from(document.images).entries()) {
+    const w = Math.min(img.width, img.height * 390 / 630);
+    const h = w * 630 / 390;
+    g.drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, i * 405, 0, 390, 630);
+  }
+  // 제목이 카카오톡의 가운데 정사각형에서도 읽히게 상단만 어둡게 한다.
+  const shadow = g.createLinearGradient(0, 0, 0, 216);
+  shadow.addColorStop(0, 'rgba(16, 21, 34, .8)');
+  shadow.addColorStop(1, 'rgba(16, 21, 34, 0)');
+  g.fillStyle = shadow; g.fillRect(0, 0, canvas.width, 216);
+  const data = g.getImageData(0, 0, canvas.width, canvas.height).data;
+  let out = '';
+  for (let i = 0; i < data.length; i += 4) out += String.fromCharCode(data[i], data[i + 1], data[i + 2]);
+  document.getElementById('o').textContent = 'RASTER' + btoa(out) + ':END';
+});
+</script>`);
+  const rgb = dom.match(/RASTER([A-Za-z0-9+/=]+):END/);
+  if (!rgb) throw new Error('새 장면의 링크 미리보기를 그리지 못했다.');
+  const data = Buffer.from(rgb[1], 'base64');
+  if (data.length !== W * H * 3) throw new Error('링크 미리보기 크기가 맞지 않는다.');
+  const pixels = Uint8ClampedArray.from(data);
+  title(pixels, [{ str: '오늘도 물렸다', ...CREAM }], { k: 6, cx: 600, y0: 30, font: 'h', gap: 1, sp: 5 });
+  return png(pixels);
+}
 // 하루 세 컷(2배). 칸 사이 15px은 바탕색. order는 왼쪽부터 놓을 컷(기본: 아침 지하철 / 밤 편의점 앞(가운데) / 밤의 집).
 const CUTS = {
   morningSubway: ['morningSubway', 2, [0, 40, 195, 315]],
@@ -202,6 +245,14 @@ function png(px) {
 }
 
 const only = process.argv[2];
+if (only === '--plates') {
+  const files = process.argv.slice(3);
+  if (files.length !== 3) throw new Error('사용: node docs/pixel/og.cjs --plates <출근길> <밤의 집> <퇴근길>');
+  const file = path.join(dir, '..', '..', 'public', 'og-image.png');
+  fs.writeFileSync(file, redrawWithPlates(files));
+  console.log('public/og-image.png ← 새 장면 세 컷');
+  process.exit(0);
+}
 const outDir = path.join(dir, 'out');
 fs.mkdirSync(outDir, { recursive: true });
 for (const key of Object.keys(LAYOUTS)) {

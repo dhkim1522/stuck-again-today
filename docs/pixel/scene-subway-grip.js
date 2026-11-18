@@ -190,17 +190,13 @@
     F.capsule(S, ex - nx * (r + 1), ey - ny * (r + 1), ex + nx * (r + 1), ey + ny * (r + 1), 1.6, F.HOOD.c[2]);
     F.capsule(S, ex - nx * (r + 1) + ux * 2, ey - ny * (r + 1) + uy * 2, ex + nx * (r + 1) + ux * 2, ey + ny * (r + 1) + uy * 2, 1.2, F.HOOD.c[1]);
   }
-  function draw(S, t, o) {
-    const winter = !!(o && o.winter), spring = !!(o && o.spring), summer = !!(o && o.summer), wear = winter ? F.PUFF : F.HOOD;
-    const mode = winter ? 'winter' : spring ? 'spring' : summer ? 'summer' : null;
-    S.clear(); S.lit.fill(1); S.L = 1; S.A = 1;
+  function drawCarriage(S, t, mode, summer, sway) {
     S.rect(0, 0, W, H, '#8e94a6');
     outside(S, t, mode);
     K.over(S, getFront(summer));
-    const sway = Math.sin(t * 1.7) * 2, sw1 = Math.round(sway), sw2 = Math.round(sway * 0.5);
     // 다른 손잡이들 (봉에 매달려 같은 박자로 흔들린다)
     for (const x of [16, 56, 144, 182]) {
-      const sx = x + sw1;
+      const sx = x + Math.round(sway);
       S.rect(sx - 2, 49, 4, 16, '#e8e4d8'); S.vline(sx - 2, 49, 16, '#c8c2b4');
       S.ellipse(sx, 76, 10, 12, '#a8a294'); S.ellipse(sx, 76, 8, 10, '#d2d7de'); S.ellipse(sx, 75, 8.6, 10.2, '#f0ece2'); S.ellipse(sx, 76, 6, 8, '#d2d7de');
     }
@@ -229,6 +225,14 @@
       for (let k = 0; k < 6; k++) { const yy = fy + 3 + ((k * 4 + sc) % 24); S.hline(fx + 3, yy, 6 + ((k * 7) % 7), k % 3 ? '#9ab0d8' : '#ff8f8f'); }
       S.ellipse(fx + 22, fy + 30, 7, 5, P.ln); S.ellipse(fx + 22, fy + 29, 6, 4, P.b);   // B의 손
     }
+  }
+
+  function draw(S, t, o) {
+    const winter = !!(o && o.winter), spring = !!(o && o.spring), summer = !!(o && o.summer), wear = winter ? F.PUFF : F.HOOD;
+    const mode = winter ? 'winter' : spring ? 'spring' : summer ? 'summer' : null;
+    S.clear();
+    const sway = Math.sin(t * 1.7) * 2, sw2 = Math.round(sway * 0.5);
+    if (!S.alpha) drawCarriage(S, t, mode, summer, sway);
     // ── 내 왼손: 머리 위 손잡이 고리 (띠 → 고리 → 주먹 → 소매가 고리 아래를 지난다) ──
     const hx = 100 + sw2, hy = 84;
     S.rect(hx - 4, 49, 8, 20, '#e8e4d8'); S.vline(hx - 4, 49, 20, '#c8c2b4'); S.vline(hx + 3, 49, 20, '#fbf9f2'); S.hline(hx - 4, 66, 8, '#8a8478');
@@ -236,7 +240,10 @@
     S.clip(hx - 11, hy - 12, 22, 24); S.lit.fill(1); outsideHole(S, hx, hy); S.unclip();
     const fist = { x: hx, y: hy - 10 };
     // 고리를 감싼 주먹 덩어리와 손목, 고리 아래를 감는 엄지 (두루뭉술한 손, kit.js K.mitt 2026-11-16)
-    K.mitt(S, P, [{ s: [['e', fist.x, fist.y, 18, 13], ['c', hx - 1, hy - 4, hx - 4, hy + 14, 9]] }, { s: [['c', fist.x - 15, fist.y + 1, fist.x - 5, fist.y + 9, 5.5, 4.5]] }], { sk: 3 });
+    K.mitt(S, P, [
+      { s: [['e', fist.x, fist.y, 16, 11, -0.2], ['c', hx - 1, hy - 4, hx - 4, hy + 14, 9.5, 7.5]] },
+      { s: [['c', fist.x - 14, fist.y + 2, fist.x - 4, fist.y + 8, 5, 3.5]] },
+    ], { sk: 3, hi: true });
     if (summer) {   // 여름: 맨팔. 어깨 쪽(화면 왼쪽 아래 밖)에서 들어오는 짧은 주황 소매, 팔꿈치 안쪽 주름, 손목 안쪽의 땀 한 방울
       bareArm(S, -36 + sw2, 252, hx - 7, hy + 30, 16);
       shortSleeve(S, -36 + sw2, 252, hx - 7, hy + 30, 16, 52);

@@ -163,9 +163,7 @@
 
   // ───────── 전체 ─────────
   const comma = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-  function draw(S, t, o) {
-    const bad = !!(o && o.bad), winter = !!(o && o.winter), summer = !!(o && o.summer), wear = winter ? F.PUFF : F.HOOD;
-    S.clear(); S.lit.fill(1); S.L = 1; S.A = 1;
+  function drawCounter(S, t, bad, summer) {
     S.col.set(getBack().col);
     if (summer) {   // 여름: 계산대 뒤 왼쪽의 탁상 선풍기(폰 위로 머리만 보인다), 점원 목의 땀 한 방울
       deskFan(S, t, 32, 160);
@@ -195,7 +193,10 @@
     S.poly([[sx0 - 10, sy0 + 2], [sx0 + 16, sy0 - 8], [sx0 + 22, sy0 + 2], [sx0 + 6, sy0 + 14], [sx0 - 12, sy0 + 12]], '#1e2030');
     S.poly([[sx0 - 8, sy0 + 2], [sx0 + 14, sy0 - 6], [sx0 + 18, sy0], [sx0 + 4, sy0 + 10]], '#50546a');
     S.rect(sx0 - 12, sy0 + 8, 6, 4, '#8ab0d8'); S.px(sx0 - 11, sy0 + 9, '#ffffff');
-    K.mitt(S, CLERK, [{ s: [['e', sx0 + 12, sy0 + 1, 10, 7, -0.3]] }, { s: [['c', sx0 + 7, sy0 - 3, sx0 + 2, sy0 + 2, 4, 3.5]] }], { sk: 2 });   // 손잡이를 감싼 손
+    K.mitt(S, CLERK, [
+      { s: [['e', sx0 + 12, sy0 + 1, 9, 6, -0.33]] },
+      { s: [['c', sx0 + 8, sy0 - 3, sx0 + 2, sy0 + 2, 3.5, 2.5]] },
+    ], { sk: 2 });   // 손잡이를 감싼 손
     { const hx = 86, hy = 232; K.mitt(S, CLERK, [{ s: [['e', hx, hy - 1, 11, 7]] }], { sk: 2 });
       S.rect(hx - 14, hy + 4, 30, 22, '#e8e8e4'); S.rect(hx - 14, hy + 4, 30, 3, '#2fa060'); S.rect(hx - 12, hy + 9, 26, 15, '#dcdcd6'); }                                       // 봉투
     // 스캐너의 빨간 줄: 찍는 순간 물건 위를 지나간다
@@ -204,6 +205,12 @@
       S.A = 0.7; S.line(sx0 - 10, sy0 + 10, tx, ty, '#ff4a4a'); S.A = 1; S.hline(tx - 14, ty, 28, '#ff6060'); S.hline(tx - 10, ty + 1, 20, '#ff9a9a');
     }
     if (ph > 0.9 && ph < 1.05) { S.rect(sx0 - 13, sy0 + 8, 8, 4, '#ffffff'); }   // 삑
+  }
+
+  function draw(S, t, o) {
+    const bad = !!(o && o.bad), winter = !!(o && o.winter), summer = !!(o && o.summer), wear = winter ? F.PUFF : F.HOOD;
+    S.clear();
+    if (!S.alpha) drawCounter(S, t, bad, summer);
     // ── 내 왼손과 폰 ──
     const px0 = PHONE.x, py0 = PHONE.y, pw = PHONE.w, ph0 = PHONE.h;
     if (summer) {   // 여름: 맨팔 (화면 왼쪽 끝의 소매 자리가 살색. 반팔 소매 끝은 어깨 쪽이라 화면 밖)

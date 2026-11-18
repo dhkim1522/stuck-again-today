@@ -1,14 +1,14 @@
 /* 수첩 (Notebook.tsx). 시안: docs/pixel/notebook.src.html
    폰 화면이 아니라 종이라서 밝은 종이 바탕에 짙은 잉크 글자, 칸은 점선 줄로 나눈다. 글꼴·크기·계단 모서리·움직임 규칙은 폰과 같다. */
 .nb {
-  --paper: #f3ead6; --paper-2: #e9dec5; --rule: #ddcfb0;
-  --pen: #2a2550; --pen-sub: #6b6394; --pen-dim: #a49cbf;
-  --pen-up: #d8454c; --pen-down: #3f6fd8; --pen-in: #b0641c; --hl: #fcd58e;
+  --paper: #f0e5cb; --paper-2: #e5d7b8; --rule: #d2c2a0;
+  --pen: #343e59; --pen-sub: #5f6575; --pen-dim: #636776;
+  --pen-up: #ad353e; --pen-down: #365eba; --pen-in: #95531c; --hl: #edc786;
 }
 .px-tab { clip-path: polygon(0 6px, 2px 6px, 2px 2px, 6px 2px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 6px, 100% 6px, 100% 100%, 0 100%); }
 
 /* 덮개는 장면·폰 시트 위, 위쪽 시계 아래(z 4). 누르면 닫힌다 */
-.nb-shade { position: absolute; inset: 0; background: rgba(13, 11, 26, 0.66); z-index: 3; }
+.nb-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
 .nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
 .nb-cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
 
@@ -20,7 +20,7 @@
 .nb-tab:active span { padding-top: 8px; }
 .nb-tab .new { position: absolute; right: 2px; top: 10px; width: 6px; height: 6px; background: var(--pen-up); }
 .nb-close { position: absolute; right: 4px; top: 0; width: 44px; height: 44px; display: flex; align-items: flex-end; }
-.nb-close span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #2a2550; color: var(--paper); }
+.nb-close span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #343e59; color: var(--paper); }
 
 /* 글 칸: 칸마다 따로 스크롤 */
 .nb-page { position: absolute; left: 42px; top: 64px; width: 304px; height: 530px; z-index: 3; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
@@ -44,7 +44,7 @@
 .nb-led .kv + .kv { margin-top: 2px; flex-wrap: wrap; row-gap: 0; }
 .nb-led .kv > :last-child:not(:first-child) { white-space: nowrap; margin-left: auto; }
 .nb .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
-.nb .big small { text-shadow: none; letter-spacing: 0; font-family: G9, sans-serif; font-size: 18px; margin-left: 2px; }
+.nb .big small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
 .nb-bar { height: 16px; background: var(--paper-2); display: flex; flex: none; box-shadow: inset 0 0 0 2px var(--rule); }
 .nb-bar i { background: var(--sun); box-shadow: inset 0 -4px 0 var(--sun-deep); }
 

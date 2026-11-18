@@ -252,13 +252,13 @@ export function FirstDayCoach({
         <svg className={`btail ${below ? 'up' : 'down'}`} style={{ left: tail }} viewBox="0 0 16 10" shapeRendering="crispEdges" aria-hidden="true">
           {below ? (
             <>
-              <path fill="#58a8bd" d="M6 0h4v2h2v2h2v2h2v4H0V6h2V4h2V2h2z" />
-              <path fill="#151228" d="M7 4h2v2h2v2h2v2H3V8h2V6h2z" />
+              <path fill="#619a9d" d="M6 0h4v2h2v2h2v2h2v4H0V6h2V4h2V2h2z" />
+              <path fill="#191f31" d="M7 4h2v2h2v2h2v2H3V8h2V6h2z" />
             </>
           ) : (
             <>
-              <path fill="#58a8bd" d="M0 0h16v4h-2v2h-2v2h-2v2H6V8H4V6H2V4H0z" />
-              <path fill="#151228" d="M3 0h10v2h-2v2h-2v2H7V4H5V2H3z" />
+              <path fill="#619a9d" d="M0 0h16v4h-2v2h-2v2h-2v2H6V8H4V6H2V4H0z" />
+              <path fill="#191f31" d="M3 0h10v2h-2v2h-2v2H7V4H5V2H3z" />
             </>
           )}
         </svg>

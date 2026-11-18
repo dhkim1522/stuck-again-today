@@ -7,8 +7,8 @@
 
 /* ───────── 창 ───────── */
 .fw-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
-.fw { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; overflow: hidden; }
-.fw-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
+.fw { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; max-height: calc(100% - 112px); z-index: 5; overflow: hidden; }
+.fw-frame { position: absolute; left: 0; top: 0; width: 366px; height: 100%; image-rendering: pixelated; pointer-events: none; }
 /* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (단추는 그 위에) */
 .fw-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
 .fw-title { position: absolute; left: 22px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: #191f31; pointer-events: none; }
@@ -27,7 +27,7 @@
 .fw-tabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, 106px); gap: 6px; }
 .fw-tab { height: 44px; background: var(--card); color: var(--sub); display: flex; align-items: center; justify-content: center; gap: 6px; padding-bottom: 2px; }
 .fw-tab[aria-selected="true"] { background: var(--friend); color: #191f31; }
-.fw-sc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.fw-sc { position: absolute; left: 18px; top: 124px; bottom: 16px; width: 330px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .fw-sc::-webkit-scrollbar, .fw-scroll::-webkit-scrollbar { display: none; }
 .fw-pane { display: flex; flex-direction: column; }
 .fw-dim { color: var(--dim); }
@@ -97,7 +97,7 @@ button.fw-row:active { background: var(--card); }
 .fw-sbtn:active { box-shadow: none; padding-bottom: 2px; }
 
 /* ───────── 상세 ───────── */
-.fw-d { position: absolute; left: 18px; top: 64px; width: 330px; height: 538px; display: flex; flex-direction: column; background: var(--sheet); }
+.fw-d { position: absolute; left: 18px; top: 64px; bottom: 14px; width: 330px; display: flex; flex-direction: column; background: var(--sheet); }
 .fw-dstat { display: flex; align-items: center; gap: 8px; height: 26px; color: var(--sub); flex: none; }
 .fw-dstat i { width: 10px; height: 10px; background: var(--on); }
 .fw-sum { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; flex: none; }
@@ -149,7 +149,7 @@ button.fw-row:active { background: var(--card); }
 .fw-menu button + button { box-shadow: inset 0 2px 0 var(--card); }
 
 /* 가입 전: 소개 한 장 */
-.fw-intro { position: absolute; left: 18px; top: 66px; width: 330px; height: 534px; display: flex; flex-direction: column; gap: 10px; }
+.fw-intro { position: absolute; left: 18px; top: 66px; bottom: 16px; width: 330px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; }
 .fw-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding-bottom: 24px; }
 .fw-frpic { width: 96px; height: 96px; image-rendering: pixelated; }
 .fw-motto { text-align: center; margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
@@ -181,7 +181,7 @@ button.fw-row:active { background: var(--card); }
 .fr-copy:active { background: var(--card); }
 .fr-addm .btn:disabled, .ac-modal .btn:disabled { background: var(--line); color: var(--dim); box-shadow: none; padding-bottom: 0; cursor: default; }
 /* ───────── 즉석 복권 ───────── */
-.modal.lot-modal { top: 104px; padding: 20px; gap: 14px; }
+.modal.lot-modal { --modal-anchor: 104px; padding: 20px; gap: 14px; }
 .lot-modal .meta { display: flex; align-items: center; gap: 10px; }
 .lot-tag { background: var(--sun); color: #191f31; padding: 3px 10px 5px; }
 .lot-ticket { position: relative; width: 322px; height: 212px; align-self: center; touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
@@ -205,8 +205,8 @@ button.fw-row:active { background: var(--card); }
 .lot-res .btn { flex: none; }
 
 /* ───────── 간단 가입·복구 코드·지문·이어 하기·새 비밀번호 ───────── */
-.modal.ac-modal { top: 112px; padding: 20px; gap: 12px; }
-.modal.ac-modal.passkey { top: 248px; text-align: center; align-items: stretch; }
+.modal.ac-modal { padding: 20px; gap: 12px; }
+.modal.ac-modal.passkey { --modal-anchor: 248px; text-align: center; align-items: stretch; }
 .ac-form { display: flex; flex-direction: column; gap: 12px; }
 .ac-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -6px -8px -4px 0; }
 .ac-x { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); flex: none; }

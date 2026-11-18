@@ -139,7 +139,7 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
           </span>
         </>
       )}
-      <div className="cap px6 t11" key={idx} style={{ top: cut.y }}>
+      <div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - 122px))` }}>
         {lines.map((l, k) => (
           <span key={k} className={`ln${k < shown ? ' on' : ''}`}>
             {l}

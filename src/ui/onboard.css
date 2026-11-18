@@ -25,7 +25,7 @@
 .reduce-motion .opening .cap .more.on { animation: none; opacity: 1; }
 
 /* ── 첫날 따라 하기 ── */
-.tut { position: absolute; left: 0; top: 0; width: 390px; height: 844px; pointer-events: none; opacity: 0; transition: opacity 280ms var(--ease-out); z-index: 8; }
+.tut { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity 280ms var(--ease-out); z-index: 8; }
 .tut.on { opacity: 1; }
 .tut .dim { fill: rgba(13, 18, 33, 0.5); }
 .tut .r1, .tut .r2, .tut .r3 { fill: #a7d1ca; }

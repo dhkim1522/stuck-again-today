@@ -33,11 +33,10 @@ body {
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
-#root { display: flex; align-items: center; justify-content: center; }
-#stage { position: relative; flex: none; width: 390px; height: 844px; overflow: hidden; background: var(--sheet); }
-#scene-edges { --edge-light: .75; position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; filter: blur(6px) brightness(var(--edge-light)) saturate(.72); mask-image: linear-gradient(90deg, #0005, #000 var(--edge-gutter), #000 calc(100% - var(--edge-gutter)), #0005); }
-#root:has(#stage .event-layer, #stage .back, #stage .nb-layer) #scene-edges { --edge-light: .35; }
-#scene { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; image-rendering: crisp-edges; }
+#root { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#stage { --stage-height: 844px; --phone-grip: 48px; --order-top: 220px; position: relative; flex: none; width: 390px; height: var(--stage-height); overflow: hidden; background: var(--sheet); }
+/* 짧은 화면은 인물과 바닥이 있는 아래쪽을 남기고, 긴 화면은 비율을 유지하며 확대한다. */
+#scene { position: absolute; left: 50%; bottom: 0; height: max(844px, 100%); width: auto; aspect-ratio: 195 / 422; translate: -50% 0; image-rendering: pixelated; image-rendering: crisp-edges; }
 .cover { position: absolute; inset: 0; background: #0b0e17; opacity: 0; pointer-events: none; }
 
 /* 글자 크기는 도트 글꼴의 정수배만 쓴다 */
@@ -104,7 +103,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .sleep:active { box-shadow: none; padding-bottom: 0; }
 
 /* 폰 시트 (닫힌 모습: 내 투자 한 줄만 보인다) */
-.sheet { position: absolute; left: 0; right: 0; top: 96px; height: 748px; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(632px); transition: transform var(--sheet-move); will-change: transform; }
+.sheet { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(calc(var(--stage-height) - 212px)); transition: transform var(--sheet-move); will-change: transform; }
 /* 폰을 열고 닫는 움직임은 부드럽게 (사용자: 끊는 판은 프레임이 낮아 보인다, 2026-11-14). 다른 움직임은 UI_RULES대로 끊는다 */
 .sheet.open { transform: translateY(0); }
 .sheet:not(.open) { box-shadow: inset 0 2px 0 var(--edge), inset 2px 0 0 var(--edge), inset -2px 0 0 var(--edge); }
@@ -225,7 +224,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 
 /* 주문 화면: 종목 화면 위로 덮인다 */
 /* 맨 윗줄 48px(앱 이름 "개미증권"·손잡이)는 덮지 않는다 */
-.over { position: absolute; inset: 48px 0 0 0; background: var(--sheet); display: flex; flex-direction: column; z-index: 3; } /* 목록의 붙는 고르기 줄(.stick)보다 위 */
+.over { position: absolute; inset: var(--phone-grip) 0 0 0; background: var(--sheet); display: flex; flex-direction: column; z-index: 3; } /* 목록의 붙는 고르기 줄(.stick)보다 위 */
 .over:not(.done) > .bar, .over:not(.done) > .bar .ic { height: 56px; }
 .over:not(.done) > .bar .ic { width: 56px; }
 .qty { padding: 18px 20px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -268,8 +267,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .event-layer { position: absolute; inset: 0; z-index: 5; }
 .event-layer .scrim { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); }
 .event-layer .flash { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; }
-.modal { position: absolute; left: 16px; right: 16px; top: 112px; background: var(--sheet); box-shadow: inset 0 0 0 2px var(--edge); display: flex; flex-direction: column; }
-.modal.no-art { top: 200px; }
+.modal { --modal-anchor: 112px; --modal-top: min(var(--modal-anchor), max(16px, calc(100% - 516px))); position: absolute; left: 16px; right: 16px; top: var(--modal-top); max-height: calc(100% - var(--modal-top) - 16px); box-sizing: border-box; background: var(--sheet); box-shadow: inset 0 0 0 2px var(--edge); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.modal > * { flex-shrink: 0; }
+.modal.no-art { --modal-anchor: 200px; }
 .cut { width: 358px; height: 240px; position: relative; background: #faf4e6; overflow: hidden; flex: none; }
 .wc { position: absolute; inset: 0; background: #faf4e6; }
 .wc canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
@@ -363,7 +363,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .brk .fold .ft { top: 0; height: var(--top); background: #0b0e17; }
 .brk .fold .fb { bottom: 0; height: var(--bot); background: #0b0e17; }
 .brk .fold .fm { top: var(--top); bottom: var(--bot); backdrop-filter: brightness(var(--bright)); -webkit-backdrop-filter: brightness(var(--bright)); }
-.brk .noise { position: absolute; left: 0; top: 0; width: 390px; height: 844px; image-rendering: pixelated; opacity: 0; pointer-events: none; }
+.brk .noise { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; pointer-events: none; }
 .brk .slate { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .brk .slate .sd { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.92); }
 /* 방송 화면 느낌: 4px마다 2px 어두운 가로줄 (그림 쪽 효과라 도트로 둔다) */
@@ -393,7 +393,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }
 .phone-area:has(> .sheet.open):not(:has(> .sheet .over:not(.done))) > .alert { position: relative; inset: auto; flex: none; margin: 0 16px 8px; }
 /* 주문·상환은 안내가 없어도 같은 자리를 쓴다. 알림이 바뀌어도 주문 조작부는 움직이지 않는다. */
-.phone-area:has(> .sheet.open .over:not(.done)) > .sheet { top: 220px; bottom: 0; height: auto; }
+.phone-area:has(> .sheet.open .over:not(.done)) > .sheet { top: var(--order-top); }
 .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 94px; height: 48px; }
 .phone-area > button { pointer-events: auto; }
 .alert { position: absolute; left: 16px; right: 16px; top: var(--alert-top); height: var(--alert-height); background: var(--ink); color: #191f31; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; z-index: 4; animation: drop 280ms var(--ease-out) both; }
@@ -419,7 +419,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .news .t11 { word-break: keep-all; }
 
 /* ───────── 생활 카드 (시안 life.src.html) ───────── */
-.modal.card-modal { top: 196px; padding: 20px; gap: 14px; }
+.modal.card-modal { --modal-anchor: 196px; padding: 20px; gap: 14px; }
 .card-modal .top { display: flex; align-items: center; gap: 14px; }
 .card-modal .pic { width: 64px; height: 64px; flex: none; background: var(--card); image-rendering: pixelated; }
 .card-modal .meta { align-items: flex-start; gap: 6px; }
@@ -435,7 +435,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 /* ───────── 20시 결산 (시안 daily.src.html) ───────── */
 .event-layer.settle .scrim { background: rgba(13, 18, 33, 0.7); animation: fade 320ms var(--ease-out) both; }
 .event-layer.settle .modal { animation: rise 320ms var(--ease-out) both; }
-.modal.settle-modal { top: 64px; padding: 18px; gap: 12px; max-height: 764px; box-sizing: border-box; overflow-y: auto; scrollbar-width: none; }
+.modal.settle-modal { --modal-anchor: 64px; padding: 18px; gap: 12px; }
 .settle-modal .top { display: flex; align-items: center; gap: 10px; }
 .pnl { display: flex; flex-direction: column; gap: 2px; }
 .pnl .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
@@ -462,7 +462,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .event-layer.card-pv { z-index: 7; }
 .event-layer.card-pv .scrim { background: rgba(13, 18, 33, 0.7); animation: fade 320ms var(--ease-out) both; }
 .event-layer.card-pv .modal { animation: rise 320ms var(--ease-out) both; }
-.modal.pv-modal { top: 72px; padding: 18px; gap: 14px; }
+.modal.pv-modal { --modal-anchor: 72px; padding: 18px; gap: 14px; }
 .pv-modal .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pv-modal .tag.off { background: var(--line); color: var(--ink); }
 .pvc { width: 322px; height: 403px; display: block; background: #f0e5cb; box-shadow: 0 4px 0 var(--line); }
@@ -492,7 +492,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 
 /* ───────── 폰 맨 윗줄과 발견 탭 (시안 list.src.html, 2026-11-14 바뀐 판) ───────── */
 /* 열린 폰의 맨 윗줄 48px는 앱 이름·손잡이·크게/작게 전용 (아래 내용과 겹치지 않게) */
-.sheet.open .grip { height: 48px; }
+.sheet.open .grip { height: var(--phone-grip); }
 .brand { position: absolute; left: 20px; top: 15px; color: var(--dim); display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .brand i { width: 8px; height: 8px; background: var(--sun); box-shadow: 2px 2px 0 var(--sun-deep); }
 #stage .stick.flat { padding-top: 0; }
@@ -537,7 +537,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 @keyframes blinkdark { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
 .reduce-motion .blink-dark { animation: none; }
 /* 짧은 알림 한 줄 (PC에서 초대장을 복사했을 때): 수첩 바로 아래 가운데에 잠깐 */
-.toast { position: absolute; left: 50%; top: 728px; transform: translateX(-50%); z-index: 9; background: #191f31; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 16px 12px; white-space: nowrap; pointer-events: none; animation: toastin 1800ms var(--ease-out) both; }
+.toast { position: absolute; left: 50%; top: calc(100% - 116px); transform: translateX(-50%); z-index: 9; background: #191f31; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 16px 12px; white-space: nowrap; pointer-events: none; animation: toastin 1800ms var(--ease-out) both; }
 @keyframes toastin { 0% { opacity: 0; transform: translate(-50%, 12px); } 14% { opacity: 1; transform: translate(-50%, 0); } 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
 .reduce-motion .toast { animation: none; }
 /* 끌어 닫는 손잡이: 끄는 동안 브라우저가 화면을 밀지 않게 */
@@ -561,3 +561,13 @@ button:not(:disabled):focus-visible {
   letter-spacing: 0;
   font-weight: 700;
 }
+
+/* 브라우저 표시 영역이 낮아도 숫자판과 주문 버튼은 보이고, 주문 정보만 스크롤된다. */
+#stage[data-compact] { --order-top: 202px; --phone-grip: 44px; }
+[data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 88px; height: 44px; }
+[data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .guide.over-tabs { top: 136px; height: 62px; }
+[data-compact] .over:not(.done) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+[data-compact] .order-info { min-height: 48px; }
+[data-compact] .over:not(.done) > .bar, [data-compact] .over:not(.done) > .bar .ic { height: 44px; }
+[data-compact] .pad button, [data-compact] .over:not(.done) > .acts .act { height: max(44px, var(--touch-size)); }
+[data-compact] .over:not(.done) > .acts { position: sticky; bottom: 0; padding-block: 6px 8px; background: var(--sheet); }

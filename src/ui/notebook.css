@@ -9,8 +9,8 @@
 
 /* 덮개는 장면·폰 시트 위, 위쪽 시계 아래(z 4). 누르면 닫힌다 */
 .nb-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
-.nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; color: var(--pen); }
-.nb-cover { position: absolute; left: 0; top: 40px; width: 366px; height: 576px; image-rendering: pixelated; z-index: 2; pointer-events: none; }
+.nb { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; max-height: calc(100% - 112px); z-index: 5; color: var(--pen); }
+.nb-cover { position: absolute; left: 0; top: 40px; width: 366px; height: calc(100% - 40px); image-rendering: pixelated; z-index: 2; pointer-events: none; }
 
 /* 칸 딱지 다섯과 닫기 (가계부만 너비 60, 나머지 48) */
 .nb-tabs { position: absolute; left: 0; top: 0; right: 0; height: 44px; z-index: 1; }
@@ -23,7 +23,7 @@
 .nb-close span { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; padding-bottom: 4px; box-sizing: border-box; background: #343e59; color: var(--paper); }
 
 /* 글 칸: 칸마다 따로 스크롤 */
-.nb-page { position: absolute; left: 42px; top: 64px; width: 304px; height: 530px; z-index: 3; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.nb-page { position: absolute; left: 42px; top: 64px; bottom: 22px; width: 304px; z-index: 3; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .nb-page::-webkit-scrollbar { display: none; }
 .nb-sec { display: flex; flex-direction: column; padding-bottom: 20px; }
 .nb-sec > .dex { display: flex; flex-direction: column; }

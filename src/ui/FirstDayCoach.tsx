@@ -36,9 +36,7 @@ function phoneView(base: ScreenBase): Screen['view'] {
 }
 
 /** 빛낼 곳 (#stage 칸, 화면 끝에 붙은 것은 테가 보이게 안으로 줄인다. 시안 targetOf) */
-function targetOf(id: StepId): Rect | null {
-  const stage = document.getElementById('stage');
-  if (!stage) return null;
+function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
   const sr = stage.getBoundingClientRect();
   const k = sr.width / STAGE_W || 1;
   const rectOf = (els: Element[]): Rect | null => {
@@ -57,7 +55,7 @@ function targetOf(id: StepId): Rect | null {
     const x = Math.max(0, (l - sr.left) / k);
     const y = Math.max(0, (t - sr.top) / k);
     const x2 = Math.min(STAGE_W, (r - sr.left) / k);
-    const y2 = Math.min(STAGE_H, (b - sr.top) / k);
+    const y2 = Math.min(height, (b - sr.top) / k);
     return x2 > x && y2 > y ? { x, y, w: x2 - x, h: y2 - y } : null;
   };
   const one = (sel: string) => {
@@ -70,7 +68,7 @@ function targetOf(id: StepId): Rect | null {
     case 'phone': {
       // 닫힌 폰의 보이는 부분(총 자산 · 오늘 띠)
       const r = one('.sheet');
-      return r ? { x: 16, y: r.y + 16, w: STAGE_W - 32, h: Math.max(40, STAGE_H - r.y - 32) } : null;
+      return r ? { x: 16, y: r.y + 16, w: STAGE_W - 32, h: Math.max(40, height - r.y - 32) } : null;
     }
     case 'discover': {
       const e = all('.sheet .tabs button')[1];
@@ -134,7 +132,7 @@ export function FirstDayCoach({
   onShow?: (on: boolean) => void;
 }) {
   const [screen, setScreen] = useState<Screen>({ ...base, view: base.view, hold: false, speed: false });
-  const [rect, setRect] = useState<Rect | null>(null);
+  const [{ rect, height }, setTarget] = useState<{ rect: Rect | null; height: number }>({ rect: null, height: STAGE_H });
   const [, redraw] = useState(0);
   const baseRef = useRef(base);
   baseRef.current = base;
@@ -161,14 +159,18 @@ export function FirstDayCoach({
 
   useEffect(() => {
     if (!step) {
-      setRect(null);
+      setTarget((prev) => prev.rect ? { ...prev, rect: null } : prev);
       return;
     }
     let raf = 0;
     const measure = () => {
-      const r = targetOf(step);
-      const e = r && { x: even(r.x), y: even(r.y), w: even(r.w), h: even(r.h) };
-      setRect((p) => (same(p, e) ? p : e));
+      const stage = document.getElementById('stage');
+      if (stage) {
+        const height = stage.offsetHeight;
+        const r = targetOf(step, stage, height);
+        const rect = r && { x: even(r.x), y: even(r.y), w: even(r.w), h: even(r.h) };
+        setTarget((prev) => prev.height === height && same(prev.rect, rect) ? prev : { rect, height });
+      }
       raf = requestAnimationFrame(measure);
     };
     measure();
@@ -216,8 +218,8 @@ export function FirstDayCoach({
 
   if (!step || !rect) return null;
   const s = stepOf(step);
-  const below = rect.y + rect.h / 2 < STAGE_H / 2;
-  const top = even(Math.max(12, Math.min(STAGE_H - bh - 12, below ? rect.y + rect.h + 26 : rect.y - 26 - bh)));
+  const below = rect.y + rect.h / 2 < height / 2;
+  const top = even(Math.max(12, Math.min(height - bh - 12, below ? rect.y + rect.h + 26 : rect.y - 26 - bh)));
   const tail = even(Math.max(28, Math.min(358 - 28 - 16, rect.x + rect.w / 2 - 16 - 8)));
   const skip = () => {
     track('firstday-skip', { step });
@@ -227,8 +229,8 @@ export function FirstDayCoach({
 
   return (
     <>
-      <svg className={`tut${on ? ' on' : ''}${still ? ' still' : ''}`} viewBox={`0 0 ${STAGE_W} ${STAGE_H}`} shapeRendering="crispEdges" aria-hidden="true">
-        <path className="dim" fillRule="evenodd" d={`M0 0H${STAGE_W}V${STAGE_H}H0Z${grow(rect, 4)}`} />
+      <svg className={`tut${on ? ' on' : ''}${still ? ' still' : ''}`} viewBox={`0 0 ${STAGE_W} ${height}`} shapeRendering="crispEdges" aria-hidden="true">
+        <path className="dim" fillRule="evenodd" d={`M0 0H${STAGE_W}V${height}H0Z${grow(rect, 4)}`} />
         <path className="r3" fillRule="evenodd" d={grow(rect, 14) + grow(rect, 12)} />
         <path className="r2" fillRule="evenodd" d={grow(rect, 10) + grow(rect, 8)} />
         <path className="r1" fillRule="evenodd" d={grow(rect, 6) + grow(rect, 4)} />

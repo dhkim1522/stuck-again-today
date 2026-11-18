@@ -152,6 +152,7 @@ function ribbonFlow(E: FxEls, t: number, lv: 1 | 2): void {
   css(E.rib, 'opacity', (t < m0 ? 1 : 1 - seg(t, m0 + 80, m0 + 240)).toFixed(3));
   // 창이 되며 좁아진다 (390 → 358)
   const nx = eo(seg(t, m0, m0 + 240));
+  css(E.rib, 'top', `${E.modal.offsetTop}px`);
   css(E.rib, 'left', `${lerp(0, 16, nx).toFixed(1)}px`);
   css(E.rib, 'width', `${lerp(390, 358, nx).toFixed(1)}px`);
   css(E.rib, 'transform', `translateX(${((xin - 1) * 390 + jx).toFixed(1)}px)`);
@@ -195,8 +196,8 @@ function channelFlow(E: FxEls, t: number): void {
   if (t < 420) {
     const s = lerp(1, 0.012, k);
     css(f, 'opacity', '1');
-    css(f, '--top', `${(380 * (1 - s)).toFixed(1)}px`);
-    css(f, '--bot', `${(464 * (1 - s)).toFixed(1)}px`);
+    css(f, '--top', `${(45 * (1 - s)).toFixed(2)}%`);
+    css(f, '--bot', `${(55 * (1 - s)).toFixed(2)}%`);
     css(f, '--bright', lerp(1, 2.4, k).toFixed(2));
   } else css(f, 'opacity', '0');
   // 140~470 지지직
@@ -211,7 +212,7 @@ function channelFlow(E: FxEls, t: number): void {
   const bx = eo(seg(t, 420, 640));
   const up = eo(seg(t, 1820, 2100));
   css(sb, 'transform', `translateX(${((bx - 1) * 390).toFixed(1)}px)`);
-  css(sb, 'top', `${lerp(232, 112, up).toFixed(1)}px`);
+  css(sb, 'top', `${lerp(232, E.modal.offsetTop, up).toFixed(1)}px`);
   css(sb, 'left', `${lerp(0, 16, up).toFixed(1)}px`);
   css(sb, 'width', `${lerp(390, 358, up).toFixed(1)}px`);
   css(sb, 'height', `${lerp(72, 52, up).toFixed(1)}px`);

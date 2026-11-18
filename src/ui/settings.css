@@ -3,8 +3,8 @@
 
 /* 덮개는 장면·폰 시트 위, 위쪽 시계 아래(z 4). 누르면 닫힌다 */
 .set-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
-.set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; z-index: 5; --rim: #b4bed5; }
-.set-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; image-rendering: pixelated; pointer-events: none; }
+.set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; max-height: calc(100% - 112px); z-index: 5; --rim: #b4bed5; }
+.set-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; max-height: 100%; image-rendering: pixelated; pointer-events: none; }
 /* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (닫기 단추 자리는 비운다) */
 .set-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
 /* 알림이 막혀 있을 때 고르기 아래 한 줄 */
@@ -25,7 +25,7 @@
 .stab.test:not([aria-selected="true"]) { color: var(--sun); }
 
 /* 내용 칸: 탭마다 따로 스크롤 */
-.set-sc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.set-sc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; max-height: calc(100% - 140px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .set-sc::-webkit-scrollbar { display: none; }
 .set-pane { display: flex; flex-direction: column; }
 
@@ -55,7 +55,7 @@
 .tb.wide { grid-column: 1 / -1; }
 
 /* 꿈이었다 확인: 폰 모달과 같은 틀로 설정 위에 */
-.modal.set-confirm { top: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
+.modal.set-confirm { --modal-anchor: 260px; padding: 24px 20px 20px; gap: 12px; align-items: center; text-align: center; }
 .set-confirm .txt { line-height: 28px; word-break: keep-all; }
 .set-confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
 .event-layer.set-layer .scrim { animation: fade 320ms var(--ease-out) both; }

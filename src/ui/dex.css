@@ -27,8 +27,7 @@
 .dex-cell.no .txt { color: var(--pen-dim); }
 
 /* 자세히 보기: 이벤트 모달과 같은 틀 (수첩 위에 뜬다) */
-.modal.dex-modal { top: 72px; max-height: 756px; overflow-y: auto; scrollbar-width: none; }
-.modal.dex-modal::-webkit-scrollbar { display: none; }
+.modal.dex-modal { --modal-anchor: 72px; }
 .dex-modal .body { padding: 16px 20px 20px; gap: 12px; }
 .dex-modal .tag { background: var(--line); color: var(--ink); }
 /* 결말 줄의 단계 딱지는 사건 창과 같은 모양 (소문·후속은 노랑, 공식 발표는 밝은 바탕) */

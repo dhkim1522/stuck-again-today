@@ -125,66 +125,44 @@ export function App() {
   );
 }
 
-/** 폰 세로 화면 390×844. 도트가 뭉개지지 않게 넉넉할 때는 0.5배 단위로만 키운다 */
+/** 세로 폰에서는 390칸을 가로폭에 맞추고, 세로 칸 수를 화면 높이에 맞춘다. */
 function Stage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const edgeRef = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const stage = ref.current!;
-    const edge = edgeRef.current!;
-    const context = edge.getContext('2d');
-    let raf = 0;
-    let last = -Infinity;
-    let columns = 0;
-
-    // 세로 폰에서는 장면 가장자리의 색을 양옆으로 늘린다. 조작 좌표는 가운데 장면을 기준으로 유지한다.
-    const paintEdges = (ms: number) => {
-      raf = requestAnimationFrame(paintEdges);
-      if (ms - last < frameMs()) return;
-      last = ms;
-      const scene = stage.querySelector<HTMLCanvasElement>('canvas#scene');
-      if (!scene || !context) return;
-      const { width, height } = scene;
-      const bleed = columns + 4; // 흐림 효과가 닿는 안쪽은 원래 장면이 덮는다
-      context.clearRect(0, 0, edge.width, edge.height);
-      context.drawImage(scene, 0, 0, 1, height, 0, 0, bleed, edge.height);
-      context.drawImage(scene, width - 1, 0, 1, height, edge.width - bleed, 0, bleed, edge.height);
-    };
-
+    const root = stage.parentElement!;
+    const viewport = window.visualViewport;
     const fit = () => {
-      // 고정 크기 장면이 넘치면 모바일 브라우저의 innerWidth·innerHeight도 커질 수 있다.
+      // 핀치로 확대할 때는 게임 크기를 다시 맞추지 않아야 브라우저 확대가 그대로 동작한다.
+      if (viewport && viewport.scale > 1.01) return;
       const { clientWidth, clientHeight } = document.documentElement;
-      const s = Math.min(clientWidth / 390, clientHeight / 844);
-      const scale = s >= 1 ? Math.floor(s * 2) / 2 : s;
+      const portrait = clientWidth <= 600 && clientHeight > clientWidth;
+      const screenHeight = portrait ? (viewport?.height || clientHeight) : clientHeight;
+      const fitScale = Math.min(clientWidth / 390, clientHeight / 844);
+      const scale = portrait ? clientWidth / 390 : fitScale >= 1 ? Math.floor(fitScale * 2) / 2 : fitScale;
+      if (scale <= 0) return;
+      const height = portrait ? screenHeight / scale : 844;
+
+      stage.style.setProperty('--stage-height', `${height}px`);
+      stage.style.setProperty('--touch-size', `${44 / scale}px`);
       stage.style.transform = `scale(${scale})`;
-      const margin = (clientWidth - 390 * scale) / 2;
-      const mobilePortrait = clientWidth <= 600 && clientHeight > clientWidth;
-      cancelAnimationFrame(raf);
-      edge.hidden = !context || !mobilePortrait || margin < 1 || scale <= 0;
-      if (!context || edge.hidden) return;
-      columns = Math.max(1, Math.round(margin / (2 * scale)));
-      edge.width = 195 + columns * 2;
-      edge.height = 422;
-      context.imageSmoothingEnabled = false;
-      edge.style.height = `${844 * scale}px`;
-      edge.style.setProperty('--edge-gutter', `${margin}px`);
-      last = -Infinity;
-      raf = requestAnimationFrame(paintEdges);
+      stage.toggleAttribute('data-compact', portrait && height < 780);
+      if (portrait) root.style.height = `${screenHeight}px`;
+      else root.style.removeProperty('height');
     };
     fit();
     window.addEventListener('resize', fit);
+    viewport?.addEventListener('resize', fit);
     return () => {
-      cancelAnimationFrame(raf);
       window.removeEventListener('resize', fit);
+      viewport?.removeEventListener('resize', fit);
+      root.style.removeProperty('height');
     };
   }, []);
   return (
-    <>
-      <canvas id="scene-edges" ref={edgeRef} aria-hidden="true" hidden />
-      <div id="stage" ref={ref}>
-        {children}
-      </div>
-    </>
+    <div id="stage" ref={ref}>
+      {children}
+    </div>
   );
 }
 

@@ -1,5 +1,13 @@
 # 오늘도 물렸다 인수인계
 
+## 2026-11-18 플레이와 오프닝 1인칭 전환
+
+- 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `e7a7be46-1a34-465b-affc-aff74276009c`, 브라우저 번들은 `index-CqLFlvJP.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person) · [회사 책상](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person#0930-d2-nobody-still) · [원룸 책상](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person#1949-d1-nobody-still) · [투룸 책상](https://stuck-again-today.dhplay.workers.dev/?v=20261118-first-person#1949-d1-moved-nobody-still)
+- 플레이와 오프닝 5컷은 플레이어의 눈높이를 따른다. 지하철·골목은 기존 배경을 사용하고, 기상·운전처럼 동작을 전달하는 장면에는 손과 폰을 쓴다. 결산과 공유 카드는 손익 차트가 찍힌 영수증으로 하루를 보여 준다. 이벤트 삽화는 사건을 보여 주는 수채화 한 컷이다.
+- [회사](src/assets/redesign/scenes/dayOffice.png), [원룸](src/assets/redesign/scenes/homeNight.png), [투룸](src/assets/redesign/scenes/homeNightTwo.png)은 390×844 도트 원화다. 기존 공간을 참고해 앉은 눈높이로 그렸다. 회사는 낮 창과 책상 위 모니터, 원룸은 침대와 냉장고가 가까운 밤 책상, 투룸은 오른쪽의 별도 방 입구를 단서로 삼았다. 창 안의 비·눈은 게임에서 그린다.
+- 타입 검사, 자동 테스트 314개, 도트 장면 153개(두 프레임씩)와 이벤트 삽화 85개 검사를 통과했다. 로컬 Chrome 390×660과 430×750에서 오프닝 5컷, 화면 가로폭과 터치 조작을 확인했다. 공개판에서는 회사·원룸·투룸과 오프닝 첫 컷과 마지막 컷, 기상·운전, 1080×1350 공유 PNG 저장을 확인했다. 회사 그림 요청이 실패하면 단색 배경을 표시하고 다음 정상 장면으로 넘어간다.
+- 짧은 세로 화면에서는 운전 장면의 그림 속 휴대폰이 시계·배속 표시와 겹친다. iPhone 실기기에서 확인할 항목으로 남겼다.
+
 ## 2026-11-18 회사 장면과 세로 모바일 화면
 
 - 기존 공개 Cloudflare Worker에 배포했다. 배포 버전은 `656015fa-f30c-49e1-9839-f039173afbb8`, 브라우저 번들은 `index-3Sn2-_fK.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/?v=20261118-fullwidth) · [09:30 회사 장면](https://stuck-again-today.dhplay.workers.dev/?v=20261118-fullwidth#0930-d2-nobody-still)

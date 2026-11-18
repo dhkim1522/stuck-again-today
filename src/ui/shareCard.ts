@@ -1,5 +1,5 @@
 // 결산 카드 그리기와 보내기 (V3-1, 시안 docs/pixel/share.src.html의 drawCard). 서버 없이 폰 안에서 캔버스로 그린다.
-// 카드는 1080×1350(4:5) "수첩에서 찢은 일기 한 장": 종이 → 스프링 구멍 → 붙인 사진 → 얼굴과 오늘 손익 → 오늘의 한 줄 → 게임 이름 · N일째.
+// 카드는 1080×1350(4:5) "수첩에서 찢은 일기 한 장": 종이 → 스프링 구멍 → 붙인 사진 → 영수증과 오늘 손익 → 오늘의 한 줄 → 게임 이름 · N일째.
 // 모든 치수는 6의 배수(카드의 도트 한 칸 = 6px), 글꼴은 Galmuri의 4배·6배.
 // 친구에게 보내도 부담 없게 총자산·현금·보유 종목 이름·수량은 넣지 않는다. 금액은 오늘 손익 하나뿐.
 // 보내기: 폰(손가락 화면이고 파일 공유가 되면)은 기기 공유 시트, 아니면 PNG 내려받기.
@@ -8,7 +8,7 @@ import type { DayRecord } from '../engine/player.ts';
 import { cardPhoto, type CardPhoto } from './cardPhoto.ts';
 import { dateLabel, pct, won } from './format.ts';
 import type { Game } from './game.ts';
-import { heroSprite, newSurface, paintPixelScene, preparePixelDesign, PXScenes } from './pixel.ts';
+import { newSurface, paintPixelScene, preparePixelDesign, PXScenes } from './pixel.ts';
 import { loadEventImage, loadLegacyScene } from './watercolor.ts';
 
 export const CARD_W = 1080;
@@ -53,27 +53,26 @@ export function cardAlt(d: CardData): string {
 }
 
 /**
- * 주인공 얼굴 22×20칸 (결산 모달과 카드가 같은 그림). 물린 날은 고개를 떨구고 눈물 한 방울.
+ * 도트 차트가 있는 영수증 22×20칸 (결산 모달과 카드가 같은 그림).
  * (ox, oy)에 s배로 찍는다.
  */
-export function drawFace(g: CanvasRenderingContext2D, bad: boolean, ox: number, oy: number, s: number): void {
-  const { rows, map } = heroSprite();
+export function drawStatementIcon(g: CanvasRenderingContext2D, bad: boolean, ox: number, oy: number, s: number): void {
   const r = (x: number, y: number, w: number, h: number, c: string) => {
     g.fillStyle = c;
     g.fillRect(ox + x * s, oy + y * s, w * s, h * s);
   };
-  r(1, 0, 20, 20, bad ? '#3c456e' : '#6258a0');
-  r(0, 1, 22, 18, bad ? '#3c456e' : '#6258a0');
-  rows.slice(0, 15).forEach((row, y) =>
-    [...row].forEach((ch, x) => {
-      const c = map[ch];
-      if (c) r(x - 5 + (bad ? 1 : 0), y + (bad ? 5 : 3), 1, 1, c);
-    }),
-  );
-  r(4, bad ? 19 : 18, 13, 2, '#ee8430');
-  if (bad) {
-    r(17, 15, 1, 2, '#8cc4ff');
-    r(17, 18, 1, 1, '#8cc4ff');
+  const tile = '#37415b';
+  const paper = '#f3e7c9';
+  r(1, 0, 20, 20, tile);
+  r(0, 1, 22, 18, tile);
+  r(5, 2, 12, 15, paper);
+  for (let x = 5; x < 17; x += 3) r(x, 17, 2, 1, paper);
+  r(7, 4, 8, 1, '#7e715f');
+  r(7, 6, 5, 1, '#a7947a');
+  const trend = [[7, 14, 3, 1], [9, 12, 1, 2], [9, 12, 3, 1], [11, 10, 1, 2], [11, 10, 3, 1], [13, 8, 1, 2], [13, 8, 2, 1]] as const;
+  const ink = bad ? '#315f9a' : '#af4248';
+  for (const [x, y, w, h] of trend) {
+    r(x, bad ? 23 - y - h : y, w, h, ink);
   }
 }
 
@@ -213,8 +212,8 @@ export async function drawCard(c: HTMLCanvasElement, d: CardData): Promise<void>
   // 테이프 둘 (흰 테의 위쪽 모서리를 붙잡는다)
   r(72, 48, 144, 36, 'rgba(252,225,160,0.75)');
   r(864, 48, 144, 36, 'rgba(252,225,160,0.75)');
-  // 얼굴 + 오늘 손익
-  drawFace(g, bad, 36, 804, 4);
+  // 영수증 + 오늘 손익
+  drawStatementIcon(g, bad, 36, 804, 4);
   g.fillStyle = '#6b6394';
   g.fillText('오늘의 손익', 148, 804);
   g.font = '84px G14';

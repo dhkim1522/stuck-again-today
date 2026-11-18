@@ -1,5 +1,5 @@
 // 20시 결산 모달. 시안: docs/pixel/daily.src.html
-// 오늘의 손익, 게임이 써 주는 "오늘의 한 줄"(주인공 얼굴과 함께), 오늘의 판단(사건 창에서 고른 것과 그 뒤 결과, 많아야 셋), 총자산, 가진 종목의 하루, 오늘 있었던 일.
+// 오늘의 손익, 게임이 써 주는 "오늘의 한 줄", 오늘의 판단(사건 창에서 고른 것과 그 뒤 결과, 많아야 셋), 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 // 맨 아래 [카드 보내기][닫기]: 카드 보내기는 결산 카드 미리보기(CardPreview.tsx, 시안 share.src.html)를 연다.
 
@@ -14,19 +14,19 @@ import { devFlags, type Game } from './game.ts';
 import { daySells, stockOf } from './market.ts';
 import { recentNews } from './news.ts';
 import { useLeave } from './motion.ts';
-import { canShareFiles, drawFace } from './shareCard.ts';
+import { canShareFiles, drawStatementIcon } from './shareCard.ts';
 import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { forcedSales } from '../engine/player.ts';
 import { MONEY } from '../data/money.ts';
 
-/** 주인공 얼굴 (물린 날은 고개를 떨구고 눈물 한 방울) */
-function Face({ bad }: { bad: boolean }) {
+/** 공유 카드와 같은 결산 영수증 */
+function StatementIcon({ bad }: { bad: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
     g.clearRect(0, 0, 22, 20);
-    drawFace(g, bad, 0, 0, 1);
+    drawStatementIcon(g, bad, 0, 0, 1);
   }, [bad]);
   return <canvas ref={ref} width={22} height={20} aria-hidden="true" />;
 }
@@ -38,7 +38,6 @@ const CREDIT_TAG = { background: 'var(--line)', color: 'var(--sun)' };
 export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: GameTime; rec: DayRecord; onCard: () => void; onClose: () => void }) {
   const ed = dateToEpochDay(rec.date);
   const [, m, d] = rec.date.split('-').map(Number);
-  const up = rec.pnl >= 0;
   const held = new Set(rec.holdings.map((h) => h.stock));
 
   // 오늘 있었던 일: 신용(반대매매·이자), 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
@@ -95,7 +94,7 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
           <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>
         </div>
         <div className="say px6">
-          <Face bad={!up} />
+          <StatementIcon bad={rec.pnl < 0} />
           <span className="tx">
             <span className="t9 sub">오늘의 한 줄</span>
             <span className="t11">{rec.line}</span>

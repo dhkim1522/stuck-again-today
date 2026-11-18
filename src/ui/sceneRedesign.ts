@@ -1,18 +1,12 @@
-// 게임의 호명 규칙은 그대로 두고, 배경과 움직이는 에셋만 바꿔 끼운다.
+// 게임의 장면 이름을 1인칭 배경에 연결한다.
 // 골목은 195×422 게임 캔버스에 찍히는 픽셀을 WebP로 저장했다. PNG는 편집 원본이다.
 const sources = import.meta.glob(['../assets/redesign/scenes/*.{png,webp}', '!../assets/redesign/scenes/dayAlley.png'], {
   query: '?url',
   import: 'default',
   eager: true,
 }) as Record<string, string>;
-const figures = import.meta.glob(['../assets/redesign/hero-*.{png,webp}', '!../assets/redesign/hero-commute-clear.png'], {
-  query: '?url',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
 const sceneImages = new Map(Object.entries(sources).map(([path, url]) => [nameOf(path), url]));
-const heroImages = new Map(Object.entries(figures).map(([path, url]) => [nameOf(path), url]));
 
 const SCENE_FAMILIES: [RegExp, string][] = [
   [/^specialLimitUp.*Car$/, 'specialLimitUpCar'],
@@ -81,58 +75,9 @@ function loadPicture(url: string): Picture {
   return picture;
 }
 
-/** 주인공 분리 이미지가 있는 장면만 가벼운 정수 픽셀 움직임으로 그린다. */
-type Hero = { file: string; x: number; bottom: number; height: number; width?: number };
-const HERO_SCENES: [RegExp, Hero][] = [
-  [/^nightRain(?!.*Car$)/, { file: 'hero-commute', x: 137, bottom: 334, height: 111 }],
-  [/^night(?!.*Car$)/, { file: 'hero-commute-clear', x: 137, bottom: 334, height: 103 }],
-  [/^dayAlley/, { file: 'hero-commute-clear', x: 148, bottom: 338, height: 103 }],
-  [/^(day|morning|dusk)Office/, { file: 'hero-office', x: 132, bottom: 354, height: 155, width: 128 }],
-  [/^homeNight.*Two$/, { file: 'hero-home', x: 91, bottom: 280, height: 79, width: 68 }],
-  [/^homeNight/, { file: 'hero-home', x: 103, bottom: 292, height: 88, width: 76 }],
-  [/^morningSubway(?!.*Car$)/, { file: 'hero-subway', x: 126, bottom: 347, height: 111 }],
-];
-
-type Outline = readonly (readonly [number, number])[];
-type Chair = { source: string; outlines: readonly Outline[]; x: number; y: number; scale: number };
-
-// 의자 외곽은 배경 원화(390×844) 좌표다. 인물 위에 해당 픽셀만 다시 그린다.
-const HOME_CHAIR: readonly Outline[] = [
-  [[151, 491], [154, 480], [161, 474], [174, 468], [206, 465], [235, 467], [248, 472], [256, 479], [261, 490], [262, 506], [257, 528], [254, 548], [255, 568], [263, 581], [258, 593], [248, 600], [228, 605], [205, 608], [182, 605], [161, 600], [150, 592], [146, 578], [149, 560], [155, 542], [155, 520]],
-  [[128, 523], [145, 523], [151, 535], [143, 539], [142, 570], [149, 581], [152, 592], [140, 588], [133, 572], [134, 539], [123, 539], [123, 530]],
-  [[256, 525], [275, 523], [282, 535], [278, 542], [274, 542], [272, 573], [268, 587], [258, 592], [254, 583], [263, 574], [266, 541], [256, 541]],
-  [[196, 599], [216, 599], [216, 624], [235, 629], [255, 638], [272, 644], [277, 655], [275, 672], [264, 672], [260, 665], [260, 653], [234, 648], [215, 642], [212, 663], [212, 683], [207, 690], [197, 690], [194, 680], [198, 667], [198, 644], [175, 650], [145, 657], [145, 668], [130, 670], [130, 655], [137, 645], [166, 637], [194, 627]],
-];
-const OFFICE_CHAIR: readonly Outline[] = [
-  [[225, 680], [226, 660], [229, 651], [237, 646], [255, 645], [276, 644], [294, 642], [311, 645], [318, 651], [321, 679], [318, 690], [306, 694], [294, 698], [275, 700], [248, 697], [235, 694], [228, 688]],
-  [[161, 678], [180, 672], [200, 671], [225, 678], [240, 694], [280, 695], [305, 684], [321, 678], [339, 682], [345, 689], [343, 705], [335, 714], [324, 718], [303, 723], [272, 728], [236, 726], [202, 722], [175, 715], [165, 708], [161, 697]],
-];
-const CHAIRS: Record<string, Chair> = {
-  homeNight: { source: 'homeNight', outlines: HOME_CHAIR, x: 0, y: 0, scale: 1 },
-  homeNightTwo: { source: 'homeNight', outlines: HOME_CHAIR, x: -4, y: 35, scale: 0.9 },
-  dayOffice: { source: 'dayOffice', outlines: OFFICE_CHAIR, x: 0, y: 0, scale: 1 },
-};
-
-function chairPicture(chair: Chair | undefined): Picture | undefined {
-  const url = chair && sceneImages.get(chair.source);
-  return url ? loadPicture(url) : undefined;
-}
-
-function heroFor(scene: string): (Hero & { url: string }) | undefined {
-  const hero = HERO_SCENES.find(([rule]) => rule.test(scene))?.[1];
-  const url = hero && heroImages.get(hero.file);
-  return hero && url ? { ...hero, url } : undefined;
-}
-
 export async function preparePixelDesign(scene: string): Promise<void> {
   const asset = pixelDesignAsset(scene);
-  if (!asset) return;
-  const hero = heroFor(scene);
-  await Promise.all([
-    loadPicture(sceneImages.get(asset)!).ready,
-    hero && loadPicture(hero.url).ready,
-    chairPicture(CHAIRS[asset])?.ready,
-  ]);
+  if (asset) await loadPicture(sceneImages.get(asset)!).ready;
 }
 
 // 폰의 기존 탭 위치와 손 움직임은 투명 전경 레이어로 유지한다.
@@ -148,7 +93,7 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
   g.drawImage(image, (image.naturalWidth - w) / 2, (image.naturalHeight - h) / 2, w, h, 0, 0, width, height);
 }
 
-function shadeScene(g: CanvasRenderingContext2D, scene: string, width = g.canvas.width, height = g.canvas.height): void {
+function shadeScene(g: CanvasRenderingContext2D, scene: string): void {
   const tint = /^morningOffice/.test(scene) ? '#edb06e26'
     : /^duskOffice/.test(scene) ? '#9a4f682e'
       : /Autumn/.test(scene) ? '#a85f2222'
@@ -157,30 +102,18 @@ function shadeScene(g: CanvasRenderingContext2D, scene: string, width = g.canvas
             : undefined;
   if (tint) {
     g.fillStyle = tint;
-    g.fillRect(0, 0, width, height);
+    g.fillRect(0, 0, g.canvas.width, g.canvas.height);
   }
 }
 
-function drawChair(g: CanvasRenderingContext2D, chair: Chair, picture: HTMLImageElement, scene: string): void {
-  g.save();
-  g.scale(g.canvas.width / 390, g.canvas.height / 844);
-  g.translate(chair.x, chair.y);
-  g.scale(chair.scale, chair.scale);
-  g.beginPath();
-  for (const outline of chair.outlines) {
-    const [first, ...rest] = outline;
-    if (!first) continue;
-    g.moveTo(...first);
-    for (const point of rest) g.lineTo(...point);
-    g.closePath();
-  }
-  g.clip();
-  g.drawImage(picture, 0, 0, 390, 844);
-  shadeScene(g, scene, 390, 844);
-  g.restore();
-}
+// 390×844 원화에서 빗방울이 보이는 유리 영역. 창틀과 실내 소품 위에는 그리지 않는다.
+const WEATHER_WINDOWS: Record<string, ReadonlyArray<readonly [number, number, number, number]>> = {
+  dayOffice: [[0, 170, 32, 210], [54, 195, 64, 167], [132, 238, 76, 102]],
+  homeNight: [[82, 158, 238, 170]],
+  homeNightTwo: [[87, 198, 94, 148], [193, 198, 98, 154]],
+};
 
-function drawWeather(g: CanvasRenderingContext2D, scene: string, t: number): void {
+function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, t: number): void {
   const snow = /Snow/.test(scene);
   const rain = /Rain/.test(scene);
   const petals = /Spring/.test(scene) && !rain;
@@ -197,8 +130,16 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, t: number): voi
   if (!snow && !rain && !petals && !leaves) return;
   const { width: w, height: h } = g.canvas;
   const indoor = /^(day|morning|dusk)Office|^homeNight|^wakeMorning|^morningSubway|^subwayGrip/.test(scene) || scene.endsWith('Car');
-  // 실내 장면의 비·눈은 창 근처에만 남긴다.
-  const bottom = indoor ? Math.round(h * 0.39) : h;
+  const windows = WEATHER_WINDOWS[asset];
+  if (windows) {
+    g.save();
+    g.beginPath();
+    for (const [x, y, width, height] of windows) {
+      g.rect(x * w / 390, y * h / 844, width * w / 390, height * h / 844);
+    }
+    g.clip();
+  }
+  const bottom = indoor ? Math.round(h * (windows ? 0.45 : 0.39)) : h;
   g.fillStyle = snow ? '#e2ecff9e' : rain ? '#b9d6f859' : petals ? '#fec3db9e' : '#e2b479a8';
   const count = rain ? 112 : snow ? 64 : 26;
   for (let i = 0; i < count; i++) {
@@ -209,6 +150,7 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, t: number): voi
     g.fillRect(x, y, 1 + (snow && i % 5 === 0 ? 1 : 0), rain ? 4 : 1);
     if (rain && i % 3 === 0) g.fillRect(x - 1, y + 4, 1, 2);
   }
+  if (windows) g.restore();
   if (!rain || indoor) return;
   for (let i = 0; i < 14; i++) {
     const phase = (t * (0.7 + i % 3 * 0.19) + i * 0.27) % 1;
@@ -222,30 +164,17 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, t: number): voi
   }
 }
 
-/** 준비될 때는 직전 프레임을 유지하고, 그림을 열 수 없으면 이전 원화로 돌아간다. */
-export function drawPixelDesign(g: CanvasRenderingContext2D, scene: string, t: number, opt?: unknown): 'drawn' | 'loading' | 'unavailable' {
+/** 그림을 받는 동안에는 이전 프레임을 두고, 실패는 그리는 쪽에서 처리한다. */
+export function drawPixelDesign(g: CanvasRenderingContext2D, scene: string, t: number): 'drawn' | 'loading' | 'unavailable' {
   const asset = pixelDesignAsset(scene);
   if (!asset) return 'unavailable';
   const picture = loadPicture(sceneImages.get(asset)!);
-  const hero = heroFor(scene);
-  const heroState = hero ? loadPicture(hero.url) : undefined;
-  const chair = CHAIRS[asset];
-  const chairState = chairPicture(chair);
-  if (picture.failed || heroState?.failed || chairState?.failed || (chair && !chairState)) return 'unavailable';
-  if (!picture.image || (heroState && !heroState.image) || (chairState && !chairState.image)) return 'loading';
-  const heroPicture = heroState?.image;
+  if (picture.failed) return 'unavailable';
+  if (!picture.image) return 'loading';
+
   g.imageSmoothingEnabled = false;
   drawPicture(g, picture.image);
   shadeScene(g, scene);
-  if (hero && heroPicture) {
-    const w = hero.width ?? Math.round(hero.height * heroPicture.naturalWidth / heroPicture.naturalHeight);
-    const tired = /Bad/.test(scene);
-    const breath = tired ? 0 : Math.round(0.8 * Math.sin(t * 2));
-    const stretch = typeof opt === 'object' && opt && 'stretch' in opt && typeof opt.stretch === 'number' ? Math.round(4 * opt.stretch) : 0;
-    const x = hero.x - Math.round(w / 2);
-    g.drawImage(heroPicture, x, hero.bottom - hero.height + breath - stretch, w, hero.height - breath + stretch);
-  }
-  if (chair && chairState?.image && (heroPicture || chair.source !== asset)) drawChair(g, chair, chairState.image, scene);
-  drawWeather(g, scene, t);
+  drawWeather(g, scene, asset, t);
   return 'drawn';
 }

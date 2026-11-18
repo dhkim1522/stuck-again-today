@@ -56,8 +56,16 @@ export function paintPixelScene(
 ): void {
   const sc = PXScenes[name];
   if (!sc) return;
-  const design = drawPixelDesign(g, name, t, opt);
-  if (design === 'loading' || (design === 'drawn' && !hasPixelForeground(name))) return;
+  const design = drawPixelDesign(g, name, t);
+  if (design === 'loading') return;
+  if (!hasPixelForeground(name)) {
+    // 배경 사진이 실패한 장면의 구판에는 플레이어의 전신이 있다.
+    if (design === 'unavailable') {
+      g.fillStyle = '#191f31';
+      g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    }
+    return;
+  }
   const layer = design === 'drawn' ? foregroundFor(g) : undefined;
   const target = layer?.surface ?? surface;
   let pixels: Uint8ClampedArray;
@@ -88,10 +96,4 @@ export function textWidth(text: string, font: 'b' | 's' = 's'): number {
 /** 생활 카드의 작은 그림 (32×32칸, docs/pixel/life-icons.js) */
 export function drawLifeIcon(g: CanvasRenderingContext2D, name: string): void {
   (globalThis as unknown as { drawLifeIcon(g: CanvasRenderingContext2D, n: string): void }).drawLifeIcon(g, name);
-}
-
-/** 주인공 옆모습 (docs/pixel/kit.js의 HERO, 결산의 얼굴에 쓴다) */
-export function heroSprite(): { rows: string[]; map: Record<string, string> } {
-  const k = (globalThis as unknown as { PX: { kit: { HERO: string[]; HEROMAP: Record<string, string> } } }).PX.kit;
-  return { rows: k.HERO, map: k.HEROMAP };
 }

@@ -242,11 +242,11 @@ function StartView({ onStart }: { onStart: (name: string) => void }) {
 
 // ───────────────────────── 하루 ─────────────────────────
 
-/** 취침 연출 (초): 0 기지개 → 1.6 어두워짐 → 2.4 z Z Z, 시계 빨리 감기 → 5.4 새벽빛 → 7 아침(1인칭, 알람) → 10.5 알람이 멎는다 */
+/** 취침 연출 (초): 1.6 어두워짐 → 2.4 z Z Z, 시계 빨리 감기 → 5.4 새벽빛 → 7 아침(알람) → 10.5 알람이 멎는다 */
 interface SleepAnim {
   /** 연출을 시작한 performance.now() */
   t0: number;
-  /** 몇 초 지점부터 시작하나 (강제 취침은 기지개 없이, 처음 시작은 새벽빛부터) */
+  /** 몇 초 지점부터 시작하나 (강제 취침은 화면이 어두워지는 지점, 처음 시작은 새벽빛부터) */
   u0: number;
   /** 시안 확인용: 이 초에서 멈춤 */
   freeze?: number;
@@ -903,7 +903,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
     return () => clearInterval(id);
   }, [game]);
 
-  // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 기지개 없이 바로 어두워진다
+  // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 바로 어두워진다
   const prev = useRef(t);
   useEffect(() => {
     const p = prev.current;
@@ -1071,8 +1071,7 @@ function Play({ game, firstMorning }: { game: Game; firstMorning: boolean }) {
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       const morning = u >= 5.4;
       name = L.homeScene(morning ? 'wakeMorning' : 'homeNight');
-      const k = u < 0.4 ? u / 0.4 : u < 1.2 ? 1 : u < 1.6 ? (1.6 - u) / 0.4 : 0; // 자기 전 기지개
-      opt = morning ? { alarm: u < (a.end ?? SLEEP_END), clock: '07:00' } : { stretch: k };
+      opt = morning ? { alarm: u < (a.end ?? SLEEP_END), clock: '07:00' } : undefined;
       // 위쪽 시계: 잠든 시각에서 다음 날 07:00까지 빨리 감긴다
       const wake = 24 * 60 + TIME.wakeMinute;
       const f = u < 2.4 ? 0 : u > 6.2 ? 1 : (u - 2.4) / 3.8;

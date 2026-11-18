@@ -1,33 +1,21 @@
-/* 친구 창 (Friends.tsx, 사용자 결정 2026-11-16). 시안: docs/pixel/friends.src.html
-   수첩·설정과 같은 자리(x 12, y 100, 366×616)의 "메신저 창": 어두운 판에 연보라 테(그림), 머리줄이 통째로 연보라(--friend)에 어두운 글자.
-   줄은 설정처럼 곧은 2px --line. 접속 중 표시는 초록 --on(이 화면에서만).
-   아래쪽은 창 위에 뜨는 즉석 복권·간단 가입·친구 시작 카드·기록 고르기 (V3-3, 시안 lottery.src.html). */
+/* 친구 창은 공통 콘솔 패널을 쓴다. 접속 상태와 내 메시지는 각 상태의 색으로 구분한다. */
 
-.fw, .fw-shade { --friend: #bacdd0; --friend-deep: #8faeb5; --on: #acd1a9; }
+.fw { --friend: #d4bd95; --on: #acd1a9; }
 
 /* ───────── 창 ───────── */
 .fw-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
 .fw { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; max-height: calc(100% - 112px); z-index: 5; overflow: hidden; }
-.fw-frame { position: absolute; left: 0; top: 0; width: 366px; height: 100%; image-rendering: pixelated; pointer-events: none; }
-/* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (단추는 그 위에) */
-.fw-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
-.fw-title { position: absolute; left: 22px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: #191f31; pointer-events: none; }
-.fw-title canvas { width: 32px; height: 32px; image-rendering: pixelated; }
-.fw-hb { position: absolute; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #343e59; }
-.fw-hb:active { background: var(--friend-deep); }
-.fw-hb.x { right: 22px; }
-.fw-hb.more { right: 70px; }
-.fw-hb.bk { left: 14px; }
-.fw-dname { position: absolute; left: 62px; top: 10px; height: 40px; right: 120px; display: flex; align-items: center; gap: 10px; color: #191f31; pointer-events: none; }
-.fw-dname .t11b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fw-mini, .fw-tkpic { image-rendering: pixelated; flex: none; }
-.fw-tkpic { width: 24px; height: 16px; }
+/* 머리줄의 빈 자리는 끌어 닫고 단추는 그 위에서 누른다. */
+.fw-grab { position: absolute; inset: 0 0 auto; height: var(--ui-title-size); touch-action: none; }
+.fw-head { pointer-events: none; }
+.fw-head.detail { padding-inline-start: 4px; }
+.fw-head .ui-header-title > :last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fw-hb { position: relative; z-index: 2; pointer-events: auto; }
 
-/* 탭 셋 (설정의 탭과 같은 틀, 고른 탭은 연보라) */
-.fw-tabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, 106px); gap: 6px; }
-.fw-tab { height: 44px; background: var(--card); color: var(--sub); display: flex; align-items: center; justify-content: center; gap: 6px; padding-bottom: 2px; }
-.fw-tab[aria-selected="true"] { background: var(--friend); color: #191f31; }
-.fw-sc { position: absolute; left: 18px; top: 124px; bottom: 16px; width: 330px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+/* 설정과 같은 선택 탭 */
+.fw-tabs { position: absolute; inset: calc(var(--ui-title-size) + 8px) var(--ui-gutter) auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-bottom: 4px; box-shadow: inset 0 -1px var(--line); }
+.fw-tab { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.fw-sc { position: absolute; inset: calc(var(--ui-title-size) + var(--ui-tab-size) + 22px) var(--ui-gutter) 16px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .fw-sc::-webkit-scrollbar, .fw-scroll::-webkit-scrollbar { display: none; }
 .fw-pane { display: flex; flex-direction: column; }
 .fw-dim { color: var(--dim); }
@@ -66,7 +54,6 @@ button.fw-row:active { background: var(--card); }
 
 /* 복권 딱지 (초대장 보내기 단추 안) */
 .fr-tk { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 3px; background: var(--sheet); color: var(--sun); margin-left: 4px; white-space: nowrap; }
-.fr-tk canvas { width: 24px; height: 16px; image-rendering: pixelated; }
 .fr-tk.off { color: var(--dim); }
 
 /* 추가 탭 */
@@ -74,7 +61,7 @@ button.fw-row:active { background: var(--card); }
 .fw-codebox { background: var(--card); padding: 10px 14px 12px; display: flex; align-items: center; gap: 10px; }
 .fw-codebox .col { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .fw-codebox .code { letter-spacing: 4px; text-shadow: 2px 0 currentColor; }
-.fw-copy { height: 40px; padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; text-align: center; }
+.fw-copy { height: var(--ui-touch); padding: 0 12px 2px; background: var(--line); color: var(--ink); flex: none; text-align: center; }
 .fw-copy:active { background: var(--card); }
 .fw-lab { margin-top: 8px; }
 .fw-inrow { display: flex; gap: 8px; }
@@ -93,22 +80,22 @@ button.fw-row:active { background: var(--card); }
 .fw-me .fw-row.mine { margin-top: 0; }
 .fw-blk { display: flex; align-items: center; gap: 12px; min-height: 60px; box-shadow: inset 0 -2px 0 var(--line); }
 .fw-blk .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fw-sbtn { height: 40px; padding: 0 14px 6px; background: var(--card); box-shadow: inset 0 -4px 0 var(--line); text-align: center; flex: none; }
+.fw-sbtn { height: var(--ui-touch); padding: 0 14px 2px; background: var(--card); box-shadow: inset 0 -2px 0 var(--line); text-align: center; flex: none; }
 .fw-sbtn:active { box-shadow: none; padding-bottom: 2px; }
 
 /* ───────── 상세 ───────── */
-.fw-d { position: absolute; left: 18px; top: 64px; bottom: 14px; width: 330px; display: flex; flex-direction: column; background: var(--sheet); }
+.fw-d { position: absolute; inset: calc(var(--ui-title-size) + 12px) var(--ui-gutter) 14px; display: flex; flex-direction: column; background: var(--sheet); }
 .fw-dstat { display: flex; align-items: center; gap: 8px; height: 26px; color: var(--sub); flex: none; }
 .fw-dstat i { width: 10px; height: 10px; background: var(--on); }
 .fw-sum { background: var(--card); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 4px; margin-top: 6px; flex: none; }
 .fw-sum .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .fw-sum .kv > :last-child { white-space: nowrap; }
-.fw-sum .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.fw-sum .big { font-weight: 750; }
 .fw-sum .big small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
 .fw-priv { background: var(--card); padding: 14px; display: flex; align-items: center; gap: 12px; margin-top: 6px; color: var(--sub); flex: none; }
 .fw-chips { display: flex; gap: 8px; margin: 12px 0 8px; flex: none; }
-.fw-chips button { height: 44px; padding: 0 14px; background: var(--card); color: var(--sub); display: flex; align-items: center; gap: 8px; }
-.fw-chips button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.fw-chips button { height: var(--ui-touch); padding: 0 14px; background: var(--card); color: var(--sub); display: flex; align-items: center; gap: 8px; border-radius: var(--ui-radius); }
+.fw-chips button[aria-pressed="true"] { background: var(--ui-focus); color: var(--bg); }
 .fw-dpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fw-chat.priv { margin-top: 12px; }
 .fw-scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
@@ -120,7 +107,7 @@ button.fw-row:active { background: var(--card); }
 .fw-hrow .nm > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fw-hempty { padding: 28px 0; text-align: center; color: var(--dim); }
 
-/* 메시지: 친구 말은 왼쪽 --card, 내 말은 오른쪽 연보라. 날짜 줄은 가운데. 아래부터 찬다 */
+/* 메시지는 친구와 내 말풍선을 좌우로 나눈다. 날짜 줄은 가운데, 메시지는 아래부터 채운다. */
 .fw-thread .tin { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 4px 0 10px; }
 .fw-day { align-self: center; color: var(--dim); padding: 4px 0; }
 .fw-msg { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
@@ -142,19 +129,19 @@ button.fw-row:active { background: var(--card); }
 
 /* ⋯ 차림표: 바깥 2px 어두운 테 + 안쪽 --line 판 */
 .fw-menu-bg { position: absolute; inset: 0; z-index: 1; }
-.fw-menu { position: absolute; right: 22px; top: 54px; width: 190px; background: var(--bg); z-index: 2; padding: 2px; }
+.fw-menu { position: absolute; right: var(--ui-gutter); top: calc(var(--ui-title-size) + 4px); width: 190px; background: var(--bg); z-index: 2; padding: 2px; }
 .fw-menu .mi { background: var(--line); display: flex; flex-direction: column; }
 .fw-menu button { height: 52px; padding: 0 16px 2px; text-align: left; }
 .fw-menu button:active { background: var(--dim); }
 .fw-menu button + button { box-shadow: inset 0 2px 0 var(--card); }
 
 /* 가입 전: 소개 한 장 */
-.fw-intro { position: absolute; left: 18px; top: 66px; bottom: 16px; width: 330px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; }
+.fw-intro { position: absolute; inset: calc(var(--ui-title-size) + 14px) var(--ui-gutter) 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; scrollbar-width: none; }
 .fw-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding-bottom: 24px; }
-.fw-frpic { width: 96px; height: 96px; image-rendering: pixelated; }
-.fw-motto { text-align: center; margin: 0; font-weight: normal; text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
+.fw-frpic { color: var(--sub); }
+.fw-motto { text-align: center; margin: 0; font-weight: 650; }
 .fw-intro .fw-join { margin-top: auto; }
-.fw-lnk { align-self: center; height: 40px; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-align: center; }
+.fw-lnk { align-self: center; min-height: var(--ui-touch); flex: none; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-align: center; }
 
 /* 움직임 (UI_RULES: steps() 없이 --ease-out): 창은 0.28초에 오른쪽에서 살짝 밀려 들어오며 나타나고, 닫으면 들어온 길로.
    상세는 0.24초에 오른쪽에서 밀려 들어오고 뒤로 가면 0.2초에 오른쪽으로 빠진다. 새 말풍선은 아래에서 살짝 올라온다 */
@@ -208,9 +195,7 @@ button.fw-row:active { background: var(--card); }
 .modal.ac-modal { padding: 20px; gap: 12px; }
 .modal.ac-modal.passkey { --modal-anchor: 248px; text-align: center; align-items: stretch; }
 .ac-form { display: flex; flex-direction: column; gap: 12px; }
-.ac-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -6px -8px -4px 0; }
-.ac-x { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); flex: none; }
-.ac-x .icon { image-rendering: pixelated; }
+.ac-head { margin: -20px -20px 0; }
 .ac-lab { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 -4px; }
 .ac-lab .ac-note { color: var(--dim); }
 .ac-field { width: 100%; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; font-family: GameUI, sans-serif; }
@@ -220,7 +205,7 @@ button.fw-row:active { background: var(--card); }
 .ac-warn { color: var(--sun); margin-top: -4px; }
 .btn.ac-go { flex: none; margin-top: 8px; }
 .btn.ac-fpbtn { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.ac-lnk { align-self: center; height: 40px; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.ac-lnk { align-self: center; min-height: var(--ui-touch); flex: none; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .ac-rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 14px; background: var(--card); }
 .ac-rec .code { letter-spacing: 3px; white-space: nowrap; text-shadow: 2px 0 currentColor; }
 .ac-center { text-align: center; }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'v2b');
-const srv = await startPreview(4180);
+const srv = process.env.DEX_BASE ? { base: process.env.DEX_BASE, stop() {} } : await startPreview(4180);
 const c = await launch();
 const items = [];
 let bad = 0;
@@ -63,7 +63,8 @@ try {
   t = squash(await c.text());
   console.log('  자세히:', t.slice(0, 400));
   check(/결말/.test(t) && /처음 본 날/.test(t), '자세히 보기에 결말·처음 본 날');
-  check(await c.clickExact('닫기'), '닫기 누르기');
+  check(await dom(`(() => {const b=document.querySelector('.dex-modal button[aria-label="사건 도감 닫기"]');b?.click();return !!b})()`), '도감 상세의 닫기 아이콘 누르기');
+  await sleep(500);
   check(!(await dom(`!!document.querySelector('.dex-modal')`)), '닫으면 자세히 보기가 사라짐');
   check(/본 사건/.test(squash(await c.text())), '닫으면 도감으로 돌아옴');
   check(await c.clickExact('목표'), '수첩 목표 칸 누르기');
@@ -82,7 +83,8 @@ try {
   await snap('도감 0개(-dex-empty)');
   t = squash(await c.text());
   check(!/사건 소식을 보면 칸이 열려요/.test(t), '0개: 설명 줄 없음(설명하는 말은 두지 않는다)');
-  check(/108/.test(t), '0개: 108 표기', t.slice(0, 100));
+  const empty = await dom(`({progress:document.querySelector('.dex .bign')?.textContent.trim(), total:document.querySelectorAll('.dex-cell').length})`);
+  check(empty.total > 0 && empty.progress?.replace(/\s/g, '') === `0/${empty.total}`, '도감 전체 칸이 진행 수치에 반영됨', JSON.stringify(empty));
   await open('#1410-empty-note-dex-still');
   await snap('0개 수첩 도감 칸(-empty-note-dex)', squash(await c.text()).slice(0, 200));
 

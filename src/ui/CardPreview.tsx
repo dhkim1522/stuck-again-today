@@ -10,6 +10,7 @@ import { devFlags, type Game } from './game.ts';
 import { track } from './metrics.ts';
 import { useLeave } from './motion.ts';
 import { canShareFiles, cardAlt, cardData, cardFileName, CARD_H, CARD_W, drawCard, sendCard } from './shareCard.ts';
+import { PanelHeader } from './UiChrome.tsx';
 
 export function CardPreview({ game, rec, from, onClose }: { game: Game; rec: DayRecord; from: 'settle' | 'diary'; onClose: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -33,20 +34,22 @@ export function CardPreview({ game, rec, from, onClose }: { game: Game; rec: Day
   return (
     <div className={`event-layer card-pv${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={close} />
-      <div className="modal pv-modal px10" role="dialog" aria-label="결산 카드">
-        <div className="top">
-          <span className="tag off px6 t9">카드</span>
-          <span className="t9 sub">{dateLabel(rec.date)}요일</span>
-        </div>
-        <canvas ref={ref} className="pvc" width={CARD_W} height={CARD_H} role="img" aria-label={cardAlt(data)} />
-        <div className="btns ic">
-          <button type="button" className="btn px6 t11" onClick={close}>
-            닫기
-          </button>
-          <button type="button" className="btn main px6 t11b" onClick={() => void send()}>
-            <Icon name="share" />
-            {share ? '보내기' : '저장'}
-          </button>
+      <div className="modal pv-modal console-dialog ui-panel" role="dialog" aria-label="결산 카드" inert={leaving}>
+        <PanelHeader title="결산 카드" icon="share" closeLabel="결산 카드 닫기" onClose={close} />
+        <div className="console-dialog-content">
+          <div className="top">
+            <span className="t9 sub">{dateLabel(rec.date)}요일</span>
+          </div>
+          <canvas ref={ref} className="pvc" width={CARD_W} height={CARD_H} role="img" aria-label={cardAlt(data)} />
+          <div className="btns ic">
+            <button type="button" className="btn ui-action t11" onClick={close}>
+              닫기
+            </button>
+            <button type="button" className="btn main ui-action t11b" onClick={() => void send()}>
+              <Icon name="share" />
+              {share ? '보내기' : '저장'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,9 +1,13 @@
 /* 돌아왔을 때·주말 요약 (BackView.tsx). 기본 모양은 style.css의 .back, 여기는 시안(docs/pixel/flow.src.html .sum)에 새로 생긴 것 */
 .back .sum { max-height: calc(100% - 32px); }
+#stage .back .sum { padding: 0; gap: 0; }
 .back .sum > .m, .back .back-summary-actions { flex: none; }
+.back .sum > .m { padding: 12px 16px 0; }
+.back .sum > .ui-header { flex: none; }
 .back .back-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; }
+.back .sum .back-body { padding: 12px 16px; }
 .back .back-body > * { flex: none; }
-.back .back-summary-actions { display: flex; flex-direction: column; gap: 8px; }
+.back .back-summary-actions { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; }
 .back .back-summary-actions > .btn { flex: none; }
 .back .back-summary-actions > .btn, .back .back-card-actions > .btn { height: 56px; }
 .back .back-ongoing { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }

@@ -10,6 +10,7 @@ import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
 import { drawLifeIcon } from './pixel.ts';
 import type { Ticket } from './social.ts';
+import { PanelHeader } from './UiChrome.tsx';
 
 /** 시안과 같은 무늬가 나오게 시안의 식 그대로 */
 function hash2(x: number, y: number): number {
@@ -302,61 +303,63 @@ export function LotteryModal({ ticket, onReveal, onDone }: { ticket: Ticket; onR
   return (
     <div className={`event-layer lot-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}>
       <div className="scrim" onClick={() => revealed && close()} />
-      <div className="modal lot-modal px10" role="dialog" aria-label="즉석 복권">
-        <div className="meta">
-          <span className="lot-tag px6 t9">복권</span>
-          <span className="t9 sub">오늘 {ticket.nth}장째</span>
-        </div>
-        <div className="lot-ticket">
-          <canvas ref={tcv} className="lot-cv" width={161} height={106} aria-hidden="true" />
-          <span className="tname t14">{LOTTERY.name}</span>
-          <span className="tmax t9 px6">{LOTTERY.max}</span>
-          <span className="tno t9">No. {ticket.serial}</span>
-          <div className={`under${pop ? ' pop' : ''}`} role="status" aria-label={revealed ? (prize ? `${won(prize)}원 당첨` : '꽝') : undefined}>
-            {prize ? (
-              <>
-                <canvas ref={coins} width={32} height={32} aria-hidden="true" />
-                <span className="t14 amt">
-                  {won(prize)}
-                  <small>원</small>
-                </span>
-              </>
-            ) : (
-              <span className="amt lose">꽝</span>
-            )}
+      <div className="modal lot-modal console-dialog ui-panel" role="dialog" aria-label="즉석 복권" inert={leaving}>
+        <PanelHeader title="즉석 복권" icon="wallet" closeLabel="복권 닫기" onClose={revealed ? close : undefined} />
+        <div className="console-dialog-content">
+          <div className="meta">
+            <span className="t9 sub">오늘 {ticket.nth}장째</span>
           </div>
-          <canvas
-            ref={foil}
-            className={`foil${revealed ? ' gone' : ''}`}
-            width={FW}
-            height={FH}
-            role="img"
-            aria-label="긁는 은박"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              lastPt.current = null;
-              stroke(toCell(e));
-            }}
-            onPointerMove={(e) => {
-              if (e.buttons || e.pointerType === 'touch') stroke(toCell(e));
-            }}
-            onPointerUp={() => (lastPt.current = null)}
-          />
-        </div>
-        {revealed && (
-          <div className={`lot-res${pop ? ' show' : ''}`}>
-            <p className="t11 line">{line}</p>
-            {prize > 0 && (
-              <div className="money px6">
-                <span className="t9 sub">가계부 수입</span>
-                <span className="t11 in">+{won(prize)}원</span>
-              </div>
-            )}
-            <button type="button" className="btn main px6 t11b" onClick={close}>
-              {prize ? '받기' : '확인'}
-            </button>
+          <div className="lot-ticket">
+            <canvas ref={tcv} className="lot-cv" width={161} height={106} aria-hidden="true" />
+            <span className="tname t14">{LOTTERY.name}</span>
+            <span className="tmax t9 px6">{LOTTERY.max}</span>
+            <span className="tno t9">No. {ticket.serial}</span>
+            <div className={`under${pop ? ' pop' : ''}`} role="status" aria-label={revealed ? (prize ? `${won(prize)}원 당첨` : '꽝') : undefined}>
+              {prize ? (
+                <>
+                  <canvas ref={coins} width={32} height={32} aria-hidden="true" />
+                  <span className="t14 amt">
+                    {won(prize)}
+                    <small>원</small>
+                  </span>
+                </>
+              ) : (
+                <span className="amt lose">꽝</span>
+              )}
+            </div>
+            <canvas
+              ref={foil}
+              className={`foil${revealed ? ' gone' : ''}`}
+              width={FW}
+              height={FH}
+              role="img"
+              aria-label="긁는 은박"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                lastPt.current = null;
+                stroke(toCell(e));
+              }}
+              onPointerMove={(e) => {
+                if (e.buttons || e.pointerType === 'touch') stroke(toCell(e));
+              }}
+              onPointerUp={() => (lastPt.current = null)}
+            />
           </div>
-        )}
+          {revealed && (
+            <div className={`lot-res${pop ? ' show' : ''}`}>
+              <p className="t11 line">{line}</p>
+              {prize > 0 && (
+                <div className="money px6">
+                  <span className="t9 sub">가계부 수입</span>
+                  <span className="t11 in">+{won(prize)}원</span>
+                </div>
+              )}
+              <button type="button" className="btn main ui-action t11b" onClick={close}>
+                {prize ? '받기' : '확인'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

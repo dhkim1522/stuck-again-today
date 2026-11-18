@@ -11,6 +11,7 @@ import { newsTag, pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsWhen } from './news.ts';
+import { PanelHeader } from './UiChrome.tsx';
 
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
 
@@ -39,7 +40,8 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
     <div className={`view back${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="dim" style={{ background: 'rgba(13,11,26,0.78)' }} />
       {card && art ? (
-        <div className="card px6" role="dialog" aria-label="지난 소식 그림">
+        <div className="card ui-panel" role="dialog" aria-label="지난 소식 그림">
+          <PanelHeader title="지난 소식 그림" icon="news" closeLabel="지난 소식 그림 닫기" onClose={() => setCardIndex(-1)} />
           <WcCut key={card.item.id} scene={art.scene} alt={art.alt} />
           <span className="cap">
             <span className="m">
@@ -56,28 +58,27 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
             ))}
           </span>
           <div className="btns back-card-actions">
-            <button type="button" className={`btn px6 t11${hasNext ? '' : ' main'}`} ref={action} onClick={() => setCardIndex(-1)}>
+            <button type="button" className={`btn ui-action t11${hasNext ? '' : ' main'}`} ref={action} onClick={() => setCardIndex(-1)}>
               요약으로
             </button>
             {hasNext && (
-              <button type="button" className="btn main px6 t11b" onClick={() => setCardIndex(cardIndex + 1)}>
+              <button type="button" className="btn main ui-action t11b" onClick={() => setCardIndex(cardIndex + 1)}>
                 다음 그림
               </button>
             )}
           </div>
         </div>
       ) : (
-        <div className="sum px6" role="dialog" aria-label="그동안 있었던 일">
+        <div className="sum ui-panel" role="dialog" aria-label="그동안 있었던 일">
+          <PanelHeader title={sum.weekend ? '주말 요약' : '그동안'} icon="notebook" closeLabel="복귀 요약 닫기" onClose={onDone} />
           <span className="m">
-            <span className="tag px6 t9">{sum.weekend ? '주말' : '그동안'}</span>
             <span className="t9 sub">{sum.when}</span>
           </span>
           <div className="back-body">
             {sum.weekend ? (
               <div className="col">
                 <span className="t9 sub">주말에 나간 돈</span>
-                {/* 나가는 돈은 등락 색(빨강·파랑)을 쓰지 않는다: 본문 색에 - (UI_RULES 색) */}
-                <span className="t14 big">
+                <span className={`t14 big ${tone(sum.spent)}`}>
                   {sum.spent < 0 ? '-' : ''}
                   {won(Math.abs(sum.spent))}
                   <small>원</small>
@@ -143,11 +144,11 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
           </div>
           <div className="back-summary-actions">
             {sum.cards.length > 0 && (
-              <button type="button" className="btn px6 t11" onClick={() => setCardIndex(0)}>
+              <button type="button" className="btn ui-action t11" onClick={() => setCardIndex(0)}>
                 지난 소식 그림 보기
               </button>
             )}
-            <button type="button" className="go px6 t11b" ref={action} onClick={onDone}>
+            <button type="button" className="btn main ui-action t11b" ref={action} onClick={onDone}>
               {sum.ok}
             </button>
           </div>

@@ -10,49 +10,68 @@
 }
 
 #stage .nw .band {
-  min-height: 42px;
+  min-height: 0;
   height: auto;
-  gap: 4px 8px;
+  gap: 4px 6px;
   flex-wrap: wrap;
-  padding: 5px 12px;
+  padding: 10px 14px 0;
+  background: none;
+  color: var(--sub);
 }
-#stage .nw .band :is(.stg, .own) {
-  padding: 2px 8px;
+#stage .nw .band :is(.stg, .vd, .own) {
+  margin: 0;
+  padding: 2px 6px;
   white-space: normal;
+  border-radius: 3px;
+  clip-path: none;
+  background: var(--card);
+  color: var(--sub);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-shadow: none;
 }
-#stage .nw .band .vd { text-shadow: none; }
+#stage .nw.good .band .vd { color: var(--up); }
+#stage .nw.bad .band .vd { color: var(--down); }
+#stage .nw .band .stg.rumor { color: var(--sun); }
 
 #stage .nw .who {
-  gap: 10px;
-  padding: 9px 14px;
+  gap: 8px;
+  padding: 8px 14px;
 }
 #stage .nw .who .snm {
-  font-size: 1.375rem;
-  line-height: 1.12;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.125rem;
+  line-height: 1.25;
   overflow-wrap: anywhere;
   white-space: normal;
 }
-#stage .nw .who .mv { flex-wrap: wrap; gap: 2px 8px; }
-#stage .nw .who .chg { font-size: 1.25rem; line-height: 1.15; }
-#stage .nw .who .lim { padding: 1px 6px; }
+#stage .nw .who .mv { flex-wrap: wrap; justify-content: flex-end; gap: 2px 6px; text-align: right; }
+#stage .nw .who .chg { font-size: 1.125rem; line-height: 1.25; }
+#stage .nw .who .lim { padding: 1px 5px; border-radius: 3px; }
+#stage .nw .who .mv .sub { font-size: 0.875rem; line-height: 1.3; }
 
 #stage .nw .why {
-  gap: 5px;
-  padding: 0 14px 10px;
+  gap: 4px;
+  padding: 0 14px 9px;
 }
 #stage .nw .why .hd {
-  font-size: 1.375rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.22;
+  line-height: 1.25;
 }
 #stage :is(.nw .why, .scene-event-card) .txt {
   font-size: 1.125rem;
   line-height: 1.36;
   overflow-wrap: anywhere;
 }
+#stage .nw .why .txt { font-size: 1.0625rem; }
+#stage .nw .crop { margin-inline: 14px; margin-block-end: 10px; overflow: hidden; border-radius: 3px; }
 #stage .nw .cut {
   width: 100%;
-  height: clamp(70px, calc(var(--stage-height) - 548px), 154px);
+  height: clamp(62px, calc(var(--stage-height) - 555px), 146px);
 }
 #stage .nw .cut .wc {
   left: 50%;
@@ -64,17 +83,19 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  padding: 10px 14px 14px;
+  padding: 8px 14px 12px;
+  background: var(--ui-header, #222c43);
+  border-block-start: 1px solid var(--line);
 }
 #stage .nw .calls.trade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #stage .nw .calls.trade.held { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#stage .nw .calls .why-no { grid-column: 1 / -1; }
+#stage .nw .calls .why-no { grid-column: 1 / -1; font-size: 0.9375rem; line-height: 1.35; }
 #stage .nw .calls button,
 #stage .scene-event-card .btns button {
   min-height: var(--event-touch);
   height: auto;
-  padding: 6px 4px 9px;
-  font-size: 1.125rem;
+  padding: 6px 4px 8px;
+  font-size: 1.0625rem;
   line-height: 1.22;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -85,7 +106,8 @@
 #stage .brk .slate .sm { top: calc(var(--broadcast-top) + 108px); }
 #stage .brk .slate .st { top: calc(var(--broadcast-top) + 328px); }
 
-#stage .modal.scene-event-card { gap: 10px; padding: 14px; }
+#stage .modal.scene-event-card { gap: 0; padding: 0; }
+#stage .scene-event-content { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px 14px; }
 #stage .scene-event-card .top { gap: 10px; }
 #stage .scene-event-card .pic { width: 42px; height: 42px; }
 #stage .scene-event-card .meta { gap: 3px; }

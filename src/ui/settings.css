@@ -1,30 +1,21 @@
-/* 설정 (Settings.tsx). 시안: docs/pixel/settings.src.html
-   수첩과 같은 자리(x 12, y 100, 366×616)에 어두운 판과 연보라 쇠테(그림). 줄은 곧은 2px --line(수첩의 점선과 다르게). */
+/* 설정은 수첩과 친구의 콘솔 헤더, 탭, 버튼을 공유한다. */
 
 /* 덮개는 장면·폰 시트 위, 위쪽 시계 아래(z 4). 누르면 닫힌다 */
 .set-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
-.set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; max-height: calc(100% - 112px); z-index: 5; --rim: #b4bed5; }
-.set-frame { position: absolute; left: 0; top: 0; width: 366px; height: 616px; max-height: 100%; image-rendering: pixelated; pointer-events: none; }
+.set-win { position: absolute; left: 12px; top: 100px; width: 366px; height: 616px; max-height: calc(100% - 112px); z-index: 5; display: flex; flex-direction: column; overflow: hidden; }
 /* 머리줄의 빈 자리: 잡고 아래로 끌면 닫힌다 (닫기 단추 자리는 비운다) */
-.set-grab { position: absolute; left: 0; top: 0; right: 72px; height: 60px; touch-action: none; }
+.set-grab { position: absolute; left: 0; top: 0; right: calc(var(--ui-touch) + 4px); height: var(--ui-title-size); z-index: 1; touch-action: none; }
+.set-head { flex: none; }
 /* 알림이 막혀 있을 때 고르기 아래 한 줄 */
 .set-note { white-space: pre-line; margin: -4px 0 0; padding: 0 0 14px; color: var(--sun); line-height: 28px; word-break: keep-all; box-shadow: inset 0 -2px 0 var(--line); }
 .srow.has-note { box-shadow: none; }
 
-/* 머리줄: 톱니 + "설정", 오른쪽 닫기 */
-.wtitle { position: absolute; left: 24px; top: 10px; height: 40px; display: flex; align-items: center; gap: 10px; color: var(--sub); }
-.wtitle .t11b { color: var(--ink); }
-.wclose { position: absolute; right: 22px; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
-.wclose:active { background: var(--line); }
-
 /* 설정 탭 넷 */
-.stabs { position: absolute; left: 18px; top: 68px; width: 330px; height: 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 110px; gap: 6px; }
-.stab { height: 44px; background: var(--card); color: var(--sub); text-align: center; padding-bottom: 2px; }
-.stab[aria-selected="true"] { background: var(--rim); color: #191f31; }
-.stab.test:not([aria-selected="true"]) { color: var(--sun); }
+.stabs { flex: none; margin: 8px var(--ui-gutter) 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.65fr); gap: 4px; padding-bottom: 4px; box-shadow: inset 0 -1px var(--line); }
+.stab { text-align: center; padding-inline: 4px; word-break: keep-all; }
 
 /* 내용 칸: 탭마다 따로 스크롤 */
-.set-sc { position: absolute; left: 18px; top: 124px; width: 330px; height: 476px; max-height: calc(100% - 140px); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
+.set-sc { flex: 1; min-height: 0; margin: 0 var(--ui-gutter) 14px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }
 .set-sc::-webkit-scrollbar { display: none; }
 .set-pane { display: flex; flex-direction: column; }
 
@@ -32,9 +23,9 @@
 .srow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 70px; box-sizing: border-box; padding: 12px 0 14px; box-shadow: inset 0 -2px 0 var(--line); }
 /* 고르기 대신 결과 한 줄 (아이폰 사파리 탭의 알림) */
 .set-result { color: var(--sub); text-align: right; }
-.seg { flex: none; display: flex; gap: 4px; padding: 4px; background: var(--bg); }
-.seg button { width: 52px; height: 36px; color: var(--dim); text-align: center; padding-bottom: 2px; }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.seg { flex: none; display: flex; gap: 4px; padding: 3px; background: var(--bg); border-radius: var(--ui-radius); }
+.seg button { width: max(52px, var(--ui-touch)); min-height: var(--ui-touch); color: var(--sub); text-align: center; padding-bottom: 2px; }
+.seg button[aria-pressed="true"] { background: var(--ui-focus); color: var(--bg); }
 
 /* 기록 */
 .rec { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 0; }

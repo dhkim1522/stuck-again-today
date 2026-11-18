@@ -14,6 +14,7 @@ import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList } from './StockList.tsx';
+import { PanelHeader } from './UiChrome.tsx';
 import './investment-readability.css';
 
 /** 종목 화면. order가 있으면 그 주문 화면(수량 고르기)부터 연다 (사건 창의 판단 카드). n은 같은 종목을 다시 열 때 새로 여는 표시 */
@@ -50,15 +51,12 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
   useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open);
 
   return (
-    <div className={`sheet px-top${open ? ' open' : ''}`} ref={sheet}>
+    <div className={`sheet${open ? ' ui-panel open' : ' px-top'}`} ref={sheet}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
-        <span className="brand t9" aria-label="증권 앱 이름">
-          <i />
-          개미증권
-        </span>
+        <PanelHeader className="portfolio-header" title="개미증권" icon="chart" closeLabel="개미증권 닫기" onClose={() => setOpen(false)} />
       )}
-      <button type="button" className="grip" ref={grip} aria-label={open ? '개미증권 닫기' : '개미증권 열기'} onClick={() => setOpen(!open)}>
+      <button type="button" className="grip" ref={grip} aria-label={open ? '개미증권 접기' : '개미증권 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
       {!open && (
@@ -87,7 +85,7 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
           {tab === 'discover' && <DiscoverList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {!(tab === 'mine' && repay) && guide}
-          <nav className="tabs" aria-label="폰 메뉴">
+          <nav className="tabs ui-tabs" aria-label="개미증권 메뉴">
             {TABS.map((b) => (
               <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>
                 <Icon name={b.icon} on={tab === b.id} />

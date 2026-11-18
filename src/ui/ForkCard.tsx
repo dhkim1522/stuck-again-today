@@ -10,6 +10,7 @@ import { won } from './format.ts';
 import { devFlags, save, world, type Game } from './game.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
+import { PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
 
 /** 작은 그림: 창이 두 개인 집 (집이 바뀌는 갈림길) */
@@ -45,11 +46,11 @@ function Car() {
   return <canvas ref={ref} className="pic px6" width={32} height={32} aria-hidden="true" />;
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function Line({ label, value, expense = false }: { label: string; value: string; expense?: boolean }) {
   return (
     <div>
       <span className="t9 sub">{label}</span>
-      <span className="t11">{value}</span>
+      <span className={`t11${expense ? ' down' : ''}`}>{value}</span>
     </div>
   );
 }
@@ -68,52 +69,54 @@ export function ForkCard({ game, t, fork, onClose, onYes }: { game: Game; t: Gam
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal scene-event-card fork-modal px10" role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0} inert={leaving}>
-        <div className="top">
-          {y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null}
-          <div className="meta col">
-            <span className="tag px6 t9">갈림길</span>
-            <span className="t9 sub">자산 {m.name} 돌파</span>
+      <div className="modal card-modal scene-event-card fork-modal ui-panel" role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0} inert={leaving}>
+        <PanelHeader title="갈림길" icon="chart" closeLabel="갈림길 닫기" onClose={picked ? close : undefined} />
+        <div className="scene-event-content">
+          <div className="top">
+            {y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null}
+            <div className="meta col">
+              <span className="t9 sub">자산 {m.name} 돌파</span>
+            </div>
           </div>
-        </div>
-        <h1 className="t14 title">{m.title}</h1>
-        <p className={`t9 txt${picked ? ' swap' : ''}`} key={picked ?? 'body'}>
-          {picked ? m[picked].after : m.body}
-        </p>
-        {!picked && (y.cash || y.rent || y.livingPerDay) ? (
-          <div className="money fork-money px6">
-            {y.cash ? <Line label={y.scene?.home ? '이사비' : '한 번에'} value={`-${won(-y.cash)}원`} /> : null}
-            {y.rent ? <Line label="월세" value={`달마다 -${won(y.rent)}원`} /> : null}
-            {y.livingPerDay ? <Line label="생활비" value={`하루 -${won(y.livingPerDay)}원`} /> : null}
-          </div>
-        ) : null}
-        {picked === 'yes' && (y.cash || y.rent || y.livingPerDay) ? (
-          <div className="money fork-money px6 swap">
-            {y.cash ? <Line label="나간 돈" value={`-${won(-y.cash)}원`} /> : null}
-            {y.rent ? <Line label="다음 달부터 월세" value={`-${won(y.rent)}원`} /> : null}
-            {y.livingPerDay ? <Line label="하루 생활비" value={`-${won(y.livingPerDay)}원`} /> : null}
-          </div>
-        ) : null}
-        {picked === 'no' && (
-          <div className="money fork-money px6 swap">
-            <Line label="다시 물어보는 날" value={`${m.askAgainDays}일 뒤 아침`} />
-          </div>
-        )}
-        <div className="btns">
-          {picked ? (
-            <button type="button" className="btn main px6 t11b" onClick={() => close()}>
-              확인
-            </button>
-          ) : (
-            <>
-              <button type="button" className="btn main px6 t11b" onClick={() => choose('yes')}>
-                {y.label}
-              </button>
-              <button type="button" className="btn px6 t11" onClick={() => choose('no')}>
-                {m.no.label}
-              </button>
-            </>
+          <h1 className="t14 title">{m.title}</h1>
+          <p className={`t9 txt${picked ? ' swap' : ''}`} key={picked ?? 'body'}>
+            {picked ? m[picked].after : m.body}
+          </p>
+          {!picked && (y.cash || y.rent || y.livingPerDay) ? (
+            <div className="money fork-money px6">
+              {y.cash ? <Line label={y.scene?.home ? '이사비' : '한 번에'} value={`-${won(-y.cash)}원`} expense /> : null}
+              {y.rent ? <Line label="월세" value={`달마다 -${won(y.rent)}원`} expense /> : null}
+              {y.livingPerDay ? <Line label="생활비" value={`하루 -${won(y.livingPerDay)}원`} expense /> : null}
+            </div>
+          ) : null}
+          {picked === 'yes' && (y.cash || y.rent || y.livingPerDay) ? (
+            <div className="money fork-money px6 swap">
+              {y.cash ? <Line label="나간 돈" value={`-${won(-y.cash)}원`} expense /> : null}
+              {y.rent ? <Line label="다음 달부터 월세" value={`-${won(y.rent)}원`} expense /> : null}
+              {y.livingPerDay ? <Line label="하루 생활비" value={`-${won(y.livingPerDay)}원`} expense /> : null}
+            </div>
+          ) : null}
+          {picked === 'no' && (
+            <div className="money fork-money px6 swap">
+              <Line label="다시 물어보는 날" value={`${m.askAgainDays}일 뒤 아침`} />
+            </div>
           )}
+          <div className="btns">
+            {picked ? (
+              <button type="button" className="btn main ui-action t11b" onClick={close}>
+                확인
+              </button>
+            ) : (
+              <>
+                <button type="button" className="btn main ui-action t11b" onClick={() => choose('yes')}>
+                  {y.label}
+                </button>
+                <button type="button" className="btn ui-action t11" onClick={() => choose('no')}>
+                  {m.no.label}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'hud');
-const srv = await startPreview(4180);
+const srv = process.env.HUD_BASE ? { base: process.env.HUD_BASE, stop() {} } : await startPreview(4180);
 const c = await launch();
 const items = [];
 let bad = 0;
@@ -52,8 +52,14 @@ const SET = '.hbtn[aria-label="설정"]';
 
 try {
   await c.goto(`${srv.base}#1100-d1-still`);
-  // 처음 안내 등이 떠 있으면 닫는다
-  await c.eval(`document.querySelector('.guide .gclose')?.click()`);
+  const guide = await c.eval(`(() => {
+    const help = document.querySelector('.guide');
+    const close = help?.querySelector('.gclose');
+    return !!help?.querySelector('svg.icon') && !!close?.querySelector('svg.icon') && !!close.ariaLabel &&
+      close.getBoundingClientRect().height >= 43.5 && ![...help.children].some(el => el.textContent.trim() === '처음');
+  })()`);
+  check(guide, '도움말의 정보 아이콘과 이름 있는 닫기 버튼');
+  await tapEl('.guide .gclose');
   await sleep(400);
   let s = await state();
   check(s.icons === 3 && s.notePressed === 'false' && s.setPressed === 'false', '처음에는 아이콘 셋이 보이고 눌리지 않은 모양', JSON.stringify(s));
@@ -62,12 +68,15 @@ try {
   s = await state();
   check(s.note && !s.set && s.icons === 3 && s.notePressed === 'true', '수첩 아이콘 → 수첩이 열리고 아이콘 셋은 그대로, 수첩 쪽이 눌린 모양', JSON.stringify(s));
   await snap('01-note-open', '수첩 열림', '아이콘 둘이 보이고 수첩 아이콘이 눌린 모양');
+  const noteHeader = await c.eval(`getComputedStyle(document.querySelector('.nb .ui-header')).backgroundColor`);
 
   await tapEl(SET);
   s = await state();
   check(!s.note && s.set && s.setPressed === 'true' && s.notePressed === 'false', '수첩이 열린 채 설정 아이콘 → 설정으로 바뀐다', JSON.stringify(s));
   await sleep(400);
   await snap('02-swap-settings', '수첩 → 설정', '설정 아이콘이 눌린 모양');
+  const setHeader = await c.eval(`getComputedStyle(document.querySelector('.set-win .ui-header')).backgroundColor`);
+  check(noteHeader === setHeader, '수첩과 설정이 같은 제목 줄 색을 사용', [noteHeader, setHeader].join(' / '));
 
   await tapEl(NOTE);
   s = await state();

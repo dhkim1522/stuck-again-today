@@ -2,11 +2,11 @@
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
 // 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
 
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, debtOf, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
-import { CHECK, Icon, Logo } from './art.tsx';
+import { Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, fireGuide, save, world, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
@@ -14,6 +14,7 @@ import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
+import { IconButton, PanelHeader } from './UiChrome.tsx';
 import { traded } from './calls.ts';
 import { firstDayOn } from './firstDay.ts';
 
@@ -143,29 +144,32 @@ export function StockDetail({
   return (
     <>
       <div className="stock-detail" inert={!!order}>
-        <div className="bar">
-          <button type="button" className="ic" aria-label="종목 목록으로" onClick={onBack}>
-            <Icon name="back" />
-          </button>
-          <span className="nm">
-            <Logo stock={q.stock} size={32} />
-            <span className="t11b">{q.stock.name}</span>
-            <span className="t9 sub">{sectorName(q.stock)}</span>
-          </span>
-          <button
-            type="button"
-            className="ic star"
-            aria-pressed={watched}
-            aria-label="관심 종목"
-            onClick={() => {
-              toggleWatch(a, id);
-              save(game);
-              onChange();
-            }}
-          >
-            <Icon name="star" on={watched} />
-          </button>
-        </div>
+        <PanelHeader
+          className="bar trade-header"
+          title={
+            <span className="nm">
+              <Logo stock={q.stock} size={32} />
+              <span className="t11b">{q.stock.name}</span>
+              <span className="t9 sub">{sectorName(q.stock)}</span>
+            </span>
+          }
+          leading={<IconButton icon="back" label="종목 목록으로" className="ic" onClick={onBack} />}
+          actions={
+            <button
+              type="button"
+              className="ic star ui-icon-button"
+              aria-pressed={watched}
+              aria-label="관심 종목"
+              onClick={() => {
+                toggleWatch(a, id);
+                save(game);
+                onChange();
+              }}
+            >
+              <Icon name="star" size={20} on={watched} />
+            </button>
+          }
+        />
         <div className="scroll stock-detail-scroll">
           <div className="price">
             <span className="t14 total">
@@ -232,15 +236,15 @@ export function StockDetail({
         <div className="acts">
           {open ? (
             <>
-              <button type="button" className="act sell px6 t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
+              <button type="button" className="act sell ui-action t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
                 매도
               </button>
-              <button type="button" className="act buy px6 t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
+              <button type="button" className="act buy ui-action t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
                 매수
               </button>
             </>
           ) : (
-            <button type="button" className="act px6 t9" disabled>
+            <button type="button" className="act ui-action t9" disabled>
               {closedText(t)}
             </button>
           )}
@@ -335,19 +339,12 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
   return (
     <div className="over">
-      <div className="bar">
-        <button type="button" className="ic" aria-label="종목 화면으로" onClick={onBack}>
-          <Icon name="back" />
-        </button>
-        <span className="nm">
-          <span className="t11b">
-            {q.stock.name} {name}
-          </span>
-        </span>
-        <span className="t9 sub" style={{ paddingRight: 8 }}>
-          지금 {won(q.price)}원
-        </span>
-      </div>
+      <PanelHeader
+        className="bar trade-header"
+        title={<span className="t11b">{q.stock.name} {name}</span>}
+        leading={<IconButton icon="back" label="종목 화면으로" className="ic" onClick={onBack} />}
+        actions={<span className="t9 sub trade-price">지금 {won(q.price)}원</span>}
+      />
       <div className="qty">
         <span className="t9 sub">몇 주 {name}할까요?</span>
         <span className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}주</span>
@@ -442,7 +439,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
         ))}
       </div>
       <div className="acts">
-        <button type="button" className={`act px6 t11b ${side}`} disabled={!qty || over} onClick={go}>
+        <button type="button" className={`act ui-action t11b ${side}`} disabled={!qty || over} onClick={go}>
           {qty && !over ? `${won(qty)}주 ${name}` : name}
         </button>
       </div>
@@ -451,15 +448,9 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
 }
 
 function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const g = ref.current!.getContext('2d')!;
-    g.fillStyle = cssVar(ref.current!, '--sun');
-    CHECK.forEach((r, y) => [...r].forEach((ch, x) => ch === 'c' && g.fillRect(x, y + 2, 1, 1)));
-  }, []);
   return (
     <div className="over done">
-      <canvas ref={ref} width={18} height={18} aria-hidden="true" />
+      <Icon className="trade-done-mark" name="check" size={56} />
       <span className="t14">
         {won(done.qty)}주를 {done.side === 'buy' ? '매수했어요' : '매도했어요'}
       </span>
@@ -476,7 +467,7 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
         </span>
       )}
       <div className="acts" style={{ alignSelf: 'stretch', marginTop: 24, padding: 0 }}>
-        <button type="button" className="act ok px6 t11b" onClick={onOk}>
+        <button type="button" className="act ok ui-action t11b" onClick={onOk}>
           확인
         </button>
       </div>

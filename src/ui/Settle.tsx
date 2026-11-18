@@ -19,6 +19,7 @@ import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { forcedSales } from '../engine/player.ts';
 import { MONEY } from '../data/money.ts';
+import { PanelHeader } from './UiChrome.tsx';
 
 /** 공유 카드와 같은 결산 영수증 */
 function StatementIcon({ bad }: { bad: boolean }) {
@@ -77,132 +78,134 @@ export function SettleModal({ game, t, rec, onCard, onClose }: { game: Game; t: 
   return (
     <div className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal settle-modal px6" role="dialog" aria-label="오늘의 결산">
-        <div className="top">
-          <span className="tag px6 t9">결산</span>
-          <span className="t9 sub">
-            {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · 장 마감
-          </span>
-        </div>
-        <div className="pnl">
-          <span className="t9 sub">오늘의 손익</span>
-          <span className={`t14 big ${tone(rec.pnl)}`}>
-            {rec.pnl > 0 ? '+' : rec.pnl < 0 ? '-' : ''}
-            {won(Math.abs(rec.pnl))}
-            <small>원</small>
-          </span>
-          <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>
-        </div>
-        <div className="say px6">
-          <StatementIcon bad={rec.pnl < 0} />
-          <span className="tx">
-            <span className="t9 sub">오늘의 한 줄</span>
-            <span className="t11">{rec.line}</span>
-          </span>
-        </div>
-        {calls.length > 0 && (
-          <>
-            <span className="t9 sub lab">오늘의 판단</span>
-            <div className="rows">
-              {calls.map((c) => (
-                <div key={`${c.stock}:${c.label}`} className="r call">
-                  <Logo stock={stockOf(c.stock)} size={28} />
-                  <span className="nm">
-                    <span className="t11">{stockOf(c.stock).name}</span>
-                    <span className="t9 sub">
-                      {c.label} →{c.after ? ' 그 뒤' : ''}
+      <div className="modal settle-modal console-dialog ui-panel" role="dialog" aria-label="오늘의 결산" inert={leaving}>
+        <PanelHeader title="오늘의 결산" icon="chart" closeLabel="결산 닫기" onClose={close} />
+        <div className="body console-dialog-content">
+          <div className="top">
+            <span className="t9 sub">
+              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · 장 마감
+            </span>
+          </div>
+          <div className="pnl">
+            <span className="t9 sub">오늘의 손익</span>
+            <span className={`t14 big ${tone(rec.pnl)}`}>
+              {rec.pnl > 0 ? '+' : rec.pnl < 0 ? '-' : ''}
+              {won(Math.abs(rec.pnl))}
+              <small>원</small>
+            </span>
+            <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>
+          </div>
+          <div className="say px6">
+            <StatementIcon bad={rec.pnl < 0} />
+            <span className="tx">
+              <span className="t9 sub">오늘의 한 줄</span>
+              <span className="t11">{rec.line}</span>
+            </span>
+          </div>
+          {calls.length > 0 && (
+            <>
+              <span className="t9 sub lab">오늘의 판단</span>
+              <div className="rows">
+                {calls.map((c) => (
+                  <div key={`${c.stock}:${c.label}`} className="r call">
+                    <Logo stock={stockOf(c.stock)} size={28} />
+                    <span className="nm">
+                      <span className="t11">{stockOf(c.stock).name}</span>
+                      <span className="t9 sub">
+                        {c.label} →{c.after ? ' 그 뒤' : ''}
+                      </span>
                     </span>
+                    <span className={`t11 ${tone(c.rate)}`}>{pct(c.rate)}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="box px6">
+            <div className="kv">
+              <span className="t9 sub">총자산</span>
+              <span className="t11">{won(rec.total)}원</span>
+            </div>
+            <div className="kv">
+              <span className="t9 sub">그중 현금</span>
+              <span className={`t9${rec.cash < 0 ? ' down' : ''}`}>{won(rec.cash)}원</span>
+            </div>
+            {/* 신용(빚투): 총자산은 빌린 돈을 뺀 내 돈. 담보 부족이면 내일 아침 반대매매 예고 */}
+            {rec.credit && rec.credit.debt > 0 && (
+              <>
+                <div className="kv">
+                  <span className="t9 sub">신용 빌린 돈</span>
+                  <span className="t9">-{won(rec.credit.debt)}원</span>
+                </div>
+                <div className="kv">
+                  <span className="t9 sub">담보 비율</span>
+                  <span className={`t9${rec.credit.short ? ' warn-t' : ''}`} role={rec.credit.short ? 'status' : undefined}>
+                    {ratioText(rec.credit.ratio)}
+                    {rec.credit.short ? ' · 내일 반대매매' : ''}
                   </span>
-                  <span className={`t11 ${tone(c.rate)}`}>{pct(c.rate)}</span>
+                </div>
+              </>
+            )}
+          </div>
+          {(rec.holdings.length > 0 || sold.length === 0) && <span className="t9 sub lab">가진 종목의 하루</span>}
+          <div className="rows">
+            {rec.holdings.length === 0 && sold.length === 0 && <span className="t9 sub">가진 종목이 없었어요</span>}
+            {rec.holdings
+              .slice()
+              .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+              .slice(0, heldRows)
+              .map((h) => (
+                <div key={h.stock} className="r">
+                  <Logo stock={stockOf(h.stock)} size={28} />
+                  <span className="t11 nm">{stockOf(h.stock).name}</span>
+                  <span className={`t11 ${tone(h.change)}`}>{pct(h.change)}</span>
                 </div>
               ))}
-            </div>
-          </>
-        )}
-        <div className="box px6">
-          <div className="kv">
-            <span className="t9 sub">총자산</span>
-            <span className="t11">{won(rec.total)}원</span>
           </div>
-          <div className="kv">
-            <span className="t9 sub">그중 현금</span>
-            <span className={`t9${rec.cash < 0 ? ' up' : ''}`}>{won(rec.cash)}원</span>
-          </div>
-          {/* 신용(빚투): 총자산은 빌린 돈을 뺀 내 돈. 담보 부족이면 내일 아침 반대매매 예고 */}
-          {rec.credit && rec.credit.debt > 0 && (
+          {sold.length > 0 && (
             <>
-              <div className="kv">
-                <span className="t9 sub">신용 빌린 돈</span>
-                <span className="t9">-{won(rec.credit.debt)}원</span>
+              <span className="t9 sub lab">
+                오늘 판 종목{forced && <span className="warn-t"> · 반대매매</span>}
+              </span>
+              <div className="rows">
+                {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
+                {sold.map((s) => (
+                  <div key={s.stock} className="r call">
+                    <Logo stock={stockOf(s.stock)} size={28} />
+                    <span className="nm">
+                      <span className="t11">{stockOf(s.stock).name}</span>
+                      <span className="t9 sub">
+                        {won(s.qty)}주{s.pnl != null && <span className={tone(s.rate ?? 0)}> · {signedWon(s.pnl)}</span>}
+                      </span>
+                    </span>
+                    {s.rate != null && <span className={`t11 ${tone(s.rate)}`}>{pct(s.rate)}</span>}
+                  </div>
+                ))}
               </div>
-              <div className="kv">
-                <span className="t9 sub">담보 비율</span>
-                <span className={`t9${rec.credit.short ? ' warn-t' : ''}`} role={rec.credit.short ? 'status' : undefined}>
-                  {ratioText(rec.credit.ratio)}
-                  {rec.credit.short ? ' · 내일 반대매매' : ''}
-                </span>
+            </>
+          )}
+          {events.length > 0 && (
+            <>
+              <span className="t9 sub lab">오늘 있었던 일</span>
+              <div className="rows">
+                {events.slice(0, eventRows).map((e, i) => (
+                  <div key={i} className="r">
+                    <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
+                      {e.tag}
+                    </span>
+                    <span className="t9 nm">{e.text}</span>
+                  </div>
+                ))}
               </div>
             </>
           )}
         </div>
-        {(rec.holdings.length > 0 || sold.length === 0) && <span className="t9 sub lab">가진 종목의 하루</span>}
-        <div className="rows">
-          {rec.holdings.length === 0 && sold.length === 0 && <span className="t9 sub">가진 종목이 없었어요</span>}
-          {rec.holdings
-            .slice()
-            .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-            .slice(0, heldRows)
-            .map((h) => (
-              <div key={h.stock} className="r">
-                <Logo stock={stockOf(h.stock)} size={28} />
-                <span className="t11 nm">{stockOf(h.stock).name}</span>
-                <span className={`t11 ${tone(h.change)}`}>{pct(h.change)}</span>
-              </div>
-            ))}
-        </div>
-        {sold.length > 0 && (
-          <>
-            <span className="t9 sub lab">
-              오늘 판 종목{forced && <span className="warn-t"> · 반대매매</span>}
-            </span>
-            <div className="rows">
-              {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
-              {sold.map((s) => (
-                <div key={s.stock} className="r call">
-                  <Logo stock={stockOf(s.stock)} size={28} />
-                  <span className="nm">
-                    <span className="t11">{stockOf(s.stock).name}</span>
-                    <span className="t9 sub">
-                      {won(s.qty)}주{s.pnl != null && <span className={tone(s.rate ?? 0)}> · {signedWon(s.pnl)}</span>}
-                    </span>
-                  </span>
-                  {s.rate != null && <span className={`t11 ${tone(s.rate)}`}>{pct(s.rate)}</span>}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        {events.length > 0 && (
-          <>
-            <span className="t9 sub lab">오늘 있었던 일</span>
-            <div className="rows">
-              {events.slice(0, eventRows).map((e, i) => (
-                <div key={i} className="r">
-                  <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
-                    {e.tag}
-                  </span>
-                  <span className="t9 nm">{e.text}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
         <div className="btns ic settle-btns">
-          <button type="button" className="btn px6 t11" onClick={onCard}>
+          <button type="button" className="btn ui-action t11" onClick={onCard}>
             <Icon name="share" />
             {canShareFiles() ? '카드 보내기' : '카드 저장'}
           </button>
-          <button type="button" className="btn main px6 t11b" onClick={() => close()}>
+          <button type="button" className="btn main ui-action t11b" onClick={close}>
             닫기
           </button>
         </div>

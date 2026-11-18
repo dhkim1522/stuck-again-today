@@ -76,6 +76,10 @@ try {
   const ord2 = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent ?? null`);
   check(!!ord2 && ord2.endsWith('매도'), '팔래요 → 매도 주문 화면', ord2 ?? '없음');
 
+  check(await open('1410-official-nobody-still', '.modal.nw'), '미보유 종목 사건 창');
+  const unheld = await c.eval(`[...document.querySelectorAll('.nw .calls button')].map(b => b.textContent.trim())`);
+  check(JSON.stringify(unheld) === JSON.stringify(['살래요', '지켜볼래요']), '미보유 종목은 매수와 지켜보기만 표시', unheld.join(' / '));
+
   // 4. 지켜볼래요 → 닫힌다
   await open('1410-official-own-still', '.modal.nw');
   await c.clickExact('지켜볼래요');
@@ -109,7 +113,7 @@ try {
   await snap('06-settle', '결산', '오늘의 판단');
 
   // 9. 짧은 모바일 창에서도 기사 본문과 모든 선택지를 한 화면에서 읽는다.
-  for (const [width, height, hash] of [[320, 568, '1410-official-own-still'], [390, 660, '2100-official-own-still']]) {
+  for (const [width, height, hash, count] of [[320, 568, '1410-official-own-still', 3], [320, 568, '1410-official-nobody-still', 2], [390, 660, '2100-official-own-still', 2]]) {
     await c.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
     check(await open(hash, '.modal.nw'), `${width}×${height} 사건 창`);
     await sleep(500);
@@ -127,8 +131,8 @@ try {
         touch: buttons.every(b => b.height >= 43.5 && b.bottom <= r.bottom),
       };
     })()`);
-    check(fit.scroll <= 1 && fit.inside && fit.complete && fit.actions >= 2 && fit.touch, '본문과 선택지가 스크롤 없이 한 화면', JSON.stringify(fit));
-    await snap(`07-fit-${width}`, '본문과 선택지가 한 화면');
+    check(fit.scroll <= 1 && fit.inside && fit.complete && fit.actions === count && fit.touch, '본문과 선택지가 스크롤 없이 한 화면', JSON.stringify(fit));
+    await snap(`07-fit-${width}-${count}`, '본문과 선택지가 한 화면');
   }
 } catch (e) {
   bad++;

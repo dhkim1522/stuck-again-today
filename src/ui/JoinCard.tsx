@@ -13,6 +13,7 @@ import { stockOf } from './market.ts';
 import { useLeave } from './motion.ts';
 import { drawLifeIcon } from './pixel.ts';
 import type { JoinReward } from './social.ts';
+import { PanelHeader } from './UiChrome.tsx';
 
 /** 받은 보상과 받은 때 (카드에 쓰는 값) */
 export interface JoinShown {
@@ -39,34 +40,36 @@ export function JoinCard({ shown, t, onClose, onStock }: { shown: JoinShown; t: 
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal px10" role="dialog" aria-label={`친구: ${title}`}>
-        <div className="top">
-          <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
-          <div className="meta col">
-            <span className="tag friend px6 t9">친구</span>
-            <span className="t9 sub">
-              {shown.day === t.day ? '' : '그날 '}
-              {formatMinute(shown.minute)}
-            </span>
+      <div className="modal card-modal scene-event-card ui-panel" role="dialog" aria-label={`친구: ${title}`} inert={leaving}>
+        <PanelHeader title="친구" icon="messages" closeLabel="친구 알림 닫기" onClose={close} />
+        <div className="scene-event-content">
+          <div className="top">
+            <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
+            <div className="meta col">
+              <span className="t9 sub">
+                {shown.day === t.day ? '' : '그날 '}
+                {formatMinute(shown.minute)}
+              </span>
+            </div>
           </div>
-        </div>
-        <h1 className="t14 title">{title}</h1>
-        <p className="t9 txt">{body}</p>
-        <div className="join-stock px6">
-          <Logo stock={s} />
-          <span className="nm">
-            <span className="t11">{s.name}</span>
-            <span className="t9 sub">1주</span>
-          </span>
-          <span className="t11">{won(shown.price)}원</span>
-        </div>
-        <div className="btns">
-          <button type="button" className="btn px6 t11" onClick={close}>
-            확인
-          </button>
-          <button type="button" className="btn main px6 t11b" onClick={() => onStock(s.id)}>
-            종목 보기
-          </button>
+          <h1 className="t14 title">{title}</h1>
+          <p className="t9 txt">{body}</p>
+          <div className="join-stock px6">
+            <Logo stock={s} />
+            <span className="nm">
+              <span className="t11">{s.name}</span>
+              <span className="t9 sub">1주</span>
+            </span>
+            <span className="t11">{won(shown.price)}원</span>
+          </div>
+          <div className="btns">
+            <button type="button" className="btn ui-action t11" onClick={close}>
+              확인
+            </button>
+            <button type="button" className="btn main ui-action t11b" onClick={() => onStock(s.id)}>
+              종목 보기
+            </button>
+          </div>
         </div>
       </div>
     </div>

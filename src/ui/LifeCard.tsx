@@ -6,21 +6,19 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { cardText, chooseCard, type CardShown } from '../engine/player.ts';
-import { won } from './format.ts';
+import { signedWon, tone } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
+import { PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
 
 function Money({ label, cash }: { label: string; cash: number }) {
   return (
     <div className="money px6">
       <span className="t9 sub">{label}</span>
-      <span className={`t11${cash >= 0 ? ' in' : ''}`}>
-        {cash >= 0 ? '+' : '-'}
-        {won(Math.abs(cash))}원
-      </span>
+      <span className={`t11 ${tone(cash)}`}>{signedWon(cash)}</span>
     </div>
   );
 }
@@ -59,40 +57,42 @@ export function LifeCardModal({
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal scene-event-card px10" role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
-        <div className="top">
-          <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
-          <div className="meta col">
-            <span className="tag life px6 t9">생활</span>
-            <span className="t9 sub">
-              {shown.day === t.day ? '오늘' : '그날'} {formatMinute(shown.minute)}
-            </span>
+      <div className="modal card-modal scene-event-card ui-panel" role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
+        <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={!card.choices || picked != null ? close : undefined} />
+        <div className="scene-event-content">
+          <div className="top">
+            <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
+            <div className="meta col">
+              <span className="t9 sub">
+                {shown.day === t.day ? '오늘' : '그날'} {formatMinute(shown.minute)}
+              </span>
+            </div>
           </div>
-        </div>
-        <h1 className="t14 title">{title}</h1>
-        <p className={`t9 txt${ch ? ' swap' : ''}`} key={ch ? 'after' : 'text'}>
-          {ch ? fill(ch.after) : text}
-        </p>
-        {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
-        {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
-        {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (
-          <div className="money px6">
-            <span className="t9 sub">관심 종목에 담음</span>
-            <span className="t11">{stockOf(shown.stock).name}</span>
-          </div>
-        )}
-        <div className="btns">
-          {card.choices && picked == null ? (
-            card.choices.map((c, i) => (
-              <button key={c.label} type="button" className="btn px6 t11" onClick={() => choose(i as 0 | 1)}>
-                {c.label}
-              </button>
-            ))
-          ) : (
-            <button type="button" className="btn main px6 t11b" onClick={() => close()}>
-              확인
-            </button>
+          <h1 className="t14 title">{title}</h1>
+          <p className={`t9 txt${ch ? ' swap' : ''}`} key={ch ? 'after' : 'text'}>
+            {ch ? fill(ch.after) : text}
+          </p>
+          {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
+          {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
+          {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (
+            <div className="money px6">
+              <span className="t9 sub">관심 종목에 담음</span>
+              <span className="t11">{stockOf(shown.stock).name}</span>
+            </div>
           )}
+          <div className="btns">
+            {card.choices && picked == null ? (
+              card.choices.map((c, i) => (
+                <button key={c.label} type="button" className="btn ui-action t11" onClick={() => choose(i as 0 | 1)}>
+                  {c.label}
+                </button>
+              ))
+            ) : (
+              <button type="button" className="btn main ui-action t11b" onClick={close}>
+                확인
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

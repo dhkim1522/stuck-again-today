@@ -1,5 +1,5 @@
 // 친구 화면 (사용자 결정 2026-11-16, 기획서 7장 "친구 화면", 시안 docs/pixel/friends.src.html).
-// 증권 앱과 별개로 오른쪽 위 셋째 아이콘에서 연다. 수첩·설정과 같은 자리의 "메신저 창": 어두운 판에 연보라 테, 머리줄이 통째로 연보라.
+// 증권 앱과 별개로 오른쪽 위 친구 아이콘에서 연다. 수첩·설정과 같은 콘솔 패널을 쓴다.
 // 탭 셋: 친구(목록) / 추가(내 코드·초대장과 복권·코드 넣기) / 나(친구에게 보이는 모습·공개 켬끔·차단한 사람).
 // 친구를 누르면 창 안에서 상세가 밀려 들어온다: 접속, 보유 금액·누적 수익률, [보유 N][메시지], ⋯에서 친구 끊기·차단.
 // 가입 전에는 같은 창에 소개 한 장(간단 가입·이어 하기). 서버 쪽 일은 social.ts만 부른다.
@@ -12,7 +12,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { receiveLottery } from '../engine/player.ts';
 import { charCount, MESSAGE_MAX } from '../net/validate.ts';
 import { AccountFlow, type AccountStep } from './Account.tsx';
-import { Icon, Logo, paintRows } from './art.tsx';
+import { Icon, Logo } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { useDragClose } from './drag.ts';
 import { pct, tone, won } from './format.ts';
@@ -22,6 +22,7 @@ import { LotteryModal } from './Lottery.tsx';
 import { reducedMotion, useCloser, useLeave } from './motion.ts';
 import { Confirm } from './Settings.tsx';
 import { cleanCode, social, type Friend, type FriendSnapshot, type Profile, type SendResult, type Ticket } from './social.ts';
+import { IconButton, PanelHeader } from './UiChrome.tsx';
 import './friends.css';
 
 /** social의 동기 값(내 계정, 친구, 남은 복권, 메시지)이 바뀌면 다시 그린다 */
@@ -33,68 +34,11 @@ const still = () => devFlags.includes('still');
 
 // ───────── 작은 그림 ─────────
 
-/** 친구 아이콘. 종이색과 푸른색 말풍선이 어긋나 보인다. */
-const FR = [
-  '........................',
-  '..........kkkkkkkkk.....',
-  '........kkwwwwwwwwwk....',
-  '.......kwwwwwwwwwwwk....',
-  '.......kwgggggggggwk....',
-  '.......kwwwwwwwwwwwk....',
-  '.......kwgggggggggwk....',
-  '.......kwwwwwwwwwwwk....',
-  '........kwwwwwwwwwk.....',
-  '.........kkwwwwkkk......',
-  '..kkkkkkkkk.kkk.........',
-  '.kaaaaaaaaak............',
-  '.kaggggggaak............',
-  '.kaaaaaaaaak............',
-  '.kagggggaaak............',
-  '.kaaaaaaaaak............',
-  '..kaaaaaaak.............',
-  '...kkkaakk..............',
-  '.....kak................',
-  '.....kk.................',
-  '........................',
-  '........................',
-  '........................',
-  '........................',
-];
-const FR_PAL = { a: '#e5bb82', g: '#88a9b2', k: '#24303d', w: '#dce7e6' };
-
-function FrIcon({ className }: { className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, FR, FR_PAL), []);
-  return <canvas ref={ref} width={24} height={24} className={className} aria-hidden="true" />;
-}
-
-/** 작은 그림 (12×12칸, 한 가지 색): 더 보기 ⋯, 자물쇠(비공개), 말풍선(메시지) */
-const MINI: Record<'more' | 'lock' | 'bubble', string[]> = {
-  more: ['............', '............', '............', '............', '............', '.cc..cc..cc.', '.cc..cc..cc.', '............', '............', '............', '............', '............'],
-  lock: ['............', '....cccc....', '...c....c...', '...c....c...', '..cccccccc..', '..cccccccc..', '..cccccccc..', '..ccc..ccc..', '..cccccccc..', '..cccccccc..', '............', '............'],
-  bubble: ['............', '............', '.cccccccccc.', '.cccccccccc.', '.c..c..c..c.', '.c..c..c..c.', '.cccccccccc.', '.cccccccccc.', '..cc........', '..c.........', '............', '............'],
-};
-
-function Mini({ name, color, size = 24 }: { name: keyof typeof MINI; color: string; size?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, MINI[name], { c: color }), [name, color]);
-  return <canvas ref={ref} width={12} height={12} style={{ width: size, height: size }} className="fw-mini" aria-hidden="true" />;
-}
-
-/** 복권 딱지의 작은 표 (12×8, 가운데 점선은 구멍) */
-const TICKET = ['yyyyyyyyyyyy', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', '.yyy.yyyyyy.', '.yyyyyyyyyy.', 'yyyy.yyyyyyy', 'yyyyyyyyyyyy', 'yyyy.yyyyyyy'];
-
-function TicketPic({ color = '#edc786' }: { color?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, TICKET, { y: color }), [color]);
-  return <canvas ref={ref} width={12} height={8} className="fw-tkpic" aria-hidden="true" />;
-}
-
 /** "복권 N장 남음" / "복권 다 받음" 딱지 (초대장 보내기 단추 안) */
 export function TicketBadge({ left }: { left: number }) {
   return (
     <span className={`fr-tk px6 t9${left ? '' : ' off'}`}>
-      <TicketPic color={left ? '#edc786' : '#939db8'} />
+      <Icon name="ticket" size={20} className="fw-tkpic" />
       <span>{left ? `복권 ${left}장 남음` : '복권 다 받음'}</span>
     </span>
   );
@@ -168,43 +112,6 @@ function Plane() {
   return <canvas ref={ref} width={32} height={24} className="fw-plane" aria-hidden="true" />;
 }
 
-/** 창의 테 (183×308칸을 2배로): 어두운 겉선, 연보라 테 2칸(위·왼쪽 밝게, 아래·오른쪽 어둡게), 안쪽 홈, 통째로 연보라인 머리줄 */
-function drawFrame(c: HTMLCanvasElement): void {
-  const g = c.getContext('2d')!;
-  const W = 183;
-  const H = 308;
-  const r = (x: number, y: number, w: number, h: number, col: string) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
-  };
-  const box = (i: number, col: string) => {
-    r(i + 2, i, W - 2 * i - 4, H - 2 * i, col);
-    r(i + 1, i + 1, W - 2 * i - 2, H - 2 * i - 2, col);
-    r(i, i + 2, W - 2 * i, H - 2 * i - 4, col);
-  };
-  g.clearRect(0, 0, W, H);
-  box(0, '#101522');
-  box(1, '#91b1b7');
-  r(3, 1, W - 6, 1, '#dce8e5');
-  r(1, 3, 1, H - 6, '#dce8e5');
-  r(2, 2, 1, 1, '#dce8e5');
-  r(3, H - 2, W - 6, 1, '#66888e');
-  r(W - 2, 3, 1, H - 6, '#66888e');
-  r(W - 3, H - 3, 1, 1, '#66888e');
-  box(3, '#101522');
-  box(4, '#191f31');
-  // 머리줄: 연보라 판, 위 한 줄 밝게, 아래 그늘과 어두운 줄
-  r(5, 4, W - 10, 24, '#bacdd0');
-  r(4, 6, W - 8, 22, '#bacdd0');
-  r(6, 4, W - 12, 1, '#d5e3e3');
-  r(4, 26, W - 8, 1, '#a0bdc1');
-  r(4, 27, W - 8, 1, '#8faeb5');
-  r(4, 28, W - 8, 1, '#101522');
-  r(4, 29, W - 8, 1, '#343e59');
-  // 머리줄 결: 아주 옅은 점 무늬 (메신저 창의 바탕 무늬)
-  for (let y = 7; y < 25; y += 4) for (let x = 8 + (y % 8 ? 2 : 0); x < W - 8; x += 4) if ((x * 7 + y * 3) % 5 === 0) r(x, y, 1, 1, '#adc5c9');
-}
-
 /** 아바타: 고른 색 바탕에 이름 첫 글자. 나는 잉크 바탕에 "나". on이면 오른쪽 아래 초록 점(접속 중) */
 function Ava({ p, me, sm, on }: { p: Profile | null; me?: boolean; sm?: boolean; on?: boolean }) {
   return (
@@ -224,10 +131,9 @@ export function FriendButton({ pressed, onPress }: { pressed: boolean; onPress: 
   useSocial();
   const unread = social.me() ? social.friends().some((f) => f.unread > 0) : false;
   return (
-    <button type="button" className="hbtn px6" aria-label={unread ? '친구, 새 메시지 있음' : '친구'} aria-pressed={pressed} onClick={onPress}>
-      <FrIcon />
-      {unread && <i className="new" />}
-    </button>
+    <IconButton icon="messages" iconSize={26} className="hbtn" label={unread ? '친구, 새 메시지 있음' : '친구'} aria-pressed={pressed} onClick={onPress}>
+      {unread && <i className="new" aria-hidden="true" />}
+    </IconButton>
   );
 }
 
@@ -311,8 +217,6 @@ export function FriendWindow({
 }) {
   useSocial();
   const me = social.me();
-  const frame = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => drawFrame(frame.current!), []);
   const [tab, setTab] = useState<FriendTab>(start.tab);
   const [detail, setDetail] = useState<{ code: string; view: 'hold' | 'chat'; anim: boolean } | null>(() => (start.detail ? { ...start.detail, anim: enter } : null));
   const [popping, setPopping] = useState(false);
@@ -426,48 +330,40 @@ export function FriendWindow({
   return (
     <>
       <div className={`fw-shade${shadeMove}`} ref={shade} onClick={close} />
-      <div className={`fw${move}`} ref={win} role="dialog" aria-modal="true" aria-label="친구">
-        <canvas className="fw-frame" ref={frame} width={183} height={308} aria-hidden="true" />
+      <div className={`fw ui-panel${move}`} ref={win} role="dialog" aria-modal="true" aria-label="친구">
         <div className="fw-grab" ref={grab} aria-hidden="true" />
-        {!detail ? (
-          <div className="fw-title">
-            <FrIcon />
-            <span className="t11b">친구</span>
-          </div>
-        ) : (
-          <>
-            <button type="button" className="fw-hb bk" aria-label="목록으로" onClick={back}>
-              <Icon name="back" />
-            </button>
-            {cur && (
-              <div className="fw-dname">
-                <Ava p={cur} sm />
-                <span className="t11b">{cur.name}</span>
-              </div>
-            )}
-            <button type="button" className="fw-hb more" aria-label="더 보기" aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu((m) => (m ? null : { anim: !still() }))}>
-              <Mini name="more" color="#343e59" />
-            </button>
-          </>
-        )}
-        <button type="button" className="fw-hb x" aria-label="친구 닫기" onClick={close}>
-          <Icon name="x" />
-        </button>
+        <PanelHeader
+          className={detail ? 'fw-head detail' : 'fw-head'}
+          title={detail ? (cur?.name ?? '친구') : '친구'}
+          icon={detail ? undefined : 'messages'}
+          leading={detail && (
+            <>
+              <IconButton icon="arrow" label="목록으로" className="fw-hb bk" onClick={back} />
+              {cur && <Ava p={cur} sm />}
+            </>
+          )}
+          actions={detail && (
+            <IconButton icon="more" label="더 보기" className="fw-hb more" aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu((m) => (m ? null : { anim: !still() }))} />
+          )}
+          closeClassName="fw-hb x"
+          closeLabel="친구 닫기"
+          onClose={close}
+        />
 
         {intro ? (
           <Intro onSignup={() => setDlg({ k: 'account', step: 'signup' })} onLogin={() => setDlg({ k: 'account', step: 'login' })} />
         ) : (
           !detail && (
             <>
-              <div className="fw-tabs" role="tablist" aria-label="친구 탭">
-                <button type="button" className="fw-tab px6 t9" role="tab" aria-selected={tab === 'list'} onClick={() => pickTab('list')}>
+              <div className="fw-tabs ui-tabs" role="tablist" aria-label="친구 탭">
+                <button type="button" className="fw-tab t9" role="tab" aria-selected={tab === 'list'} onClick={() => pickTab('list')}>
                   친구
                 </button>
-                <button type="button" className="fw-tab px6 t9" role="tab" aria-selected={tab === 'add'} onClick={() => pickTab('add')}>
+                <button type="button" className="fw-tab t9" role="tab" aria-selected={tab === 'add'} onClick={() => pickTab('add')}>
                   <span>추가</span>
-                  {social.ticketsLeft(date) > 0 && <TicketPic />}
+                  {social.ticketsLeft(date) > 0 && <Icon name="ticket" size={18} className="fw-tkpic" />}
                 </button>
-                <button type="button" className="fw-tab px6 t9" role="tab" aria-selected={tab === 'me'} onClick={() => pickTab('me')}>
+                <button type="button" className="fw-tab t9" role="tab" aria-selected={tab === 'me'} onClick={() => pickTab('me')}>
                   나
                 </button>
               </div>
@@ -650,7 +546,7 @@ function Row({
         <span className="s t9">
           {hidden ? (
             <>
-              <Mini name="lock" color="#939db8" size={16} />
+              <Icon name="lock" size={16} />
               <span className="fw-dim">비공개</span>
             </>
           ) : (
@@ -727,11 +623,11 @@ function ListPane({
         <div className="fw-empty">
           <Cups />
           <span className="t9 sub">친구 없음</span>
-          <button type="button" className="btn main px6 t11b fw-inv" onClick={onInvite}>
+          <button type="button" className="btn ui-action main px6 t11b fw-inv" onClick={onInvite}>
             <span>초대장 보내기</span>
             <TicketBadge left={left} />
           </button>
-          <button type="button" className="btn px6 t11 fw-btn" onClick={onCode}>
+          <button type="button" className="btn ui-action px6 t11 fw-btn" onClick={onCode}>
             친구 코드 넣기
           </button>
         </div>
@@ -806,7 +702,7 @@ function AddPane({ me, left, focus, onInvite, onAdded }: { me: Profile; left: nu
           {copied ? '복사됨' : '복사'}
         </button>
       </div>
-      <button type="button" className="btn main px6 t11b fw-inv" onClick={() => void invite()}>
+      <button type="button" className="btn ui-action main px6 t11b fw-inv" onClick={() => void invite()}>
         <span>{invCopied ? '복사됨' : '초대장 보내기'}</span>
         <TicketBadge left={left} />
       </button>
@@ -824,7 +720,7 @@ function AddPane({ me, left, focus, onInvite, onAdded }: { me: Profile; left: nu
           onChange={(e) => setCode(cleanCode(e.target.value))}
           onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && void add()}
         />
-        <button type="button" className="btn px6 t11 fw-addbtn" disabled={!found} onClick={() => void add()}>
+        <button type="button" className="btn ui-action px6 t11 fw-addbtn" disabled={!found} onClick={() => void add()}>
           추가
         </button>
       </div>
@@ -931,7 +827,7 @@ function Detail({ f, s, view, className, onView }: { f: Friend; s: FriendSnapsho
       ) : (
         // 비공개: 이름만. 접속·기록 대신 자물쇠 한 줄, 메시지는 그대로
         <div className="fw-priv px6">
-          <Mini name="lock" color="#b3bcd6" />
+          <Icon name="lock" size={20} />
           <span className="t11">기록 비공개</span>
         </div>
       )}
@@ -1057,7 +953,7 @@ function Chat({ f, priv }: { f: Friend; priv: boolean }) {
             {count}/{MESSAGE_MAX}
           </span>
         </span>
-        <button type="button" className="btn main px6 t11b fw-sendbtn" disabled={!text.trim()} onClick={() => void send()}>
+        <button type="button" className="btn ui-action main px6 t11b fw-sendbtn" disabled={!text.trim()} onClick={() => void send()}>
           보내기
         </button>
       </div>
@@ -1072,10 +968,10 @@ function Intro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => voi
   return (
     <div className="fw-intro">
       <div className="fw-hero">
-        <FrIcon className="fw-frpic" />
+        <Icon name="messages" size={64} className="fw-frpic" />
         <h2 className="t14 fw-motto">같은 세상, 다른 선택</h2>
       </div>
-      <button type="button" className="btn main px6 t11b fw-join" onClick={onSignup}>
+      <button type="button" className="btn ui-action main px6 t11b fw-join" onClick={onSignup}>
         간단 가입
       </button>
       <button type="button" className="fw-lnk t9" onClick={onLogin}>

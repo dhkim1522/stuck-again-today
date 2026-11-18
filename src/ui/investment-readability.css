@@ -1,10 +1,36 @@
 /* 개미증권에서 비교할 숫자는 같은 자리에, 선택 버튼은 목록과 주문 아래에 둔다. */
+#stage:has(.sheet.open) { --phone-grip: var(--ui-title-size, 52px); }
+.sheet .portfolio-header {
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: var(--phone-grip);
+}
+.sheet.open > .grip {
+  position: relative;
+  z-index: 1;
+  width: max(74px, var(--ui-touch));
+  align-self: center;
+}
+.sheet.open > .grip i { width: 29px; height: 3px; border-radius: 2px; }
+.sheet > .tabs.ui-tabs {
+  padding: 2px 10px;
+  border-top: 1px solid var(--line);
+  gap: 6px;
+  box-sizing: border-box;
+  background: var(--sheet);
+}
+.sheet .tabs.ui-tabs button { gap: 2px; }
+.sheet .tabs.ui-tabs button[aria-current="page"] .icon { color: currentColor; }
+
 .sheet .mine-overview {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 12px;
   align-items: start;
-  padding-block: 8px 12px;
+  margin: 10px 20px 8px;
+  padding: 10px 12px;
+  background: var(--card);
+  border-radius: var(--ui-radius);
 }
 
 .investment-metric { display: grid; align-content: start; gap: 2px; }
@@ -20,6 +46,7 @@
   gap: 12px;
   margin-top: 0;
   padding: 9px 12px 10px;
+  border-radius: var(--ui-radius);
 }
 
 .investment-breakdown .kv { display: grid; gap: 3px; }
@@ -47,7 +74,15 @@
 
 .sheet .stock-detail { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sheet .stock-detail-scroll { padding-bottom: 10px; }
-.stock-detail .bar { height: max(44px, var(--touch-size, 44px)); }
+.sheet .trade-header {
+  min-height: var(--ui-title-size);
+  padding-inline: 5px 8px;
+}
+.trade-header .ui-header-title > span { display: flex; flex: 1; min-width: 0; overflow: hidden; }
+.trade-header .ui-header-title > span > .t11b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trade-price { margin-inline-end: 4px; white-space: nowrap; font-size: 16px; }
+.trade-header .ui-header-title .nm { min-width: 0; }
+.trade-done-mark { color: var(--sun); margin-bottom: 8px; }
 .stock-detail .bar .ic { width: max(44px, var(--touch-size, 44px)); height: 100%; }
 .stock-detail .bar .nm { gap: 8px; }
 .stock-detail .bar .nm > .t9 { font-size: 16px; }
@@ -58,7 +93,7 @@
 .stock-detail .stock-hold { padding: 9px 12px; gap: 4px; }
 .stock-detail .stock-hold .kv { gap: 8px; }
 .stock-detail .stock-hold .kv > :last-child { font-size: 18px; line-height: 22px; text-align: right; }
-.stock-detail button.newsrow { height: auto; min-height: 50px; padding: 6px 10px; }
+.stock-detail button.newsrow { height: auto; min-height: max(50px, var(--ui-touch)); padding: 6px 10px; }
 .stock-detail .note { flex: none; margin-top: 0; padding-top: 0; font-size: 16px; line-height: 20px; }
 .stock-detail > .acts { flex: none; margin-top: 0; padding-block: 8px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
 .stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
@@ -74,4 +109,11 @@
 .news-feed-move strong { white-space: nowrap; }
 
 [data-compact] .sheet > .tabs { height: max(58px, var(--touch-size, 44px)); }
+[data-compact] .sheet .mine-overview { margin-block: 7px 6px; padding-block: 6px; }
+[data-compact] .sheet .investment-breakdown { padding-block: 6px; }
+[data-compact] .sheet .mine-list .stick { padding-top: 6px; }
+[data-compact] .sheet .mine-list .hold-row,
+[data-compact] .sheet .mine-list .hold-row :is(.main, .pr) {
+  min-height: max(54px, var(--ui-touch));
+}
 [data-compact] .stock-detail > .acts .act { height: 48px; }

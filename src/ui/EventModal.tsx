@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cropOf, eventArtFor } from '../data/eventArt.ts';
 import type { SectorId } from '../data/sectors.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { ICON, Logo, SectorLogo } from './art.tsx';
+import { ICON, Icon, Logo, SectorLogo } from './art.tsx';
 import { headOf, ownText, subjectOf, verdictOf, verdictText, type Level, type Subject } from './breaking.ts';
 import type { CallKind } from './calls.ts';
 import { pct, tone } from './format.ts';
@@ -17,7 +17,9 @@ import { closedText, LIMIT_NAME, quote } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
+import { PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
+import './console-dialogs.css';
 
 export type Entrance = 'rumor' | 'official' | 'quiet';
 
@@ -124,7 +126,7 @@ interface FxEls {
   scrim: HTMLDivElement;
   flash: HTMLDivElement;
   modal: HTMLDivElement;
-  band: HTMLDivElement;
+  header: HTMLElement;
   rib: HTMLDivElement;
   ribText: HTMLSpanElement;
   slate: HTMLDivElement;
@@ -158,7 +160,7 @@ function ribbonFlow(E: FxEls, t: number, lv: 1 | 2): void {
   css(E.rib, 'top', `${E.modal.offsetTop}px`);
   css(E.rib, 'left', `${lerp(0, E.modal.offsetLeft, nx).toFixed(1)}px`);
   css(E.rib, 'width', `${lerp(E.layer.clientWidth, E.modal.offsetWidth, nx).toFixed(1)}px`);
-  css(E.rib, 'height', `${E.band.offsetHeight}px`);
+  css(E.rib, 'height', `${E.header.offsetHeight}px`);
   css(E.rib, 'transform', `translateX(${((xin - 1) * E.layer.clientWidth + jx).toFixed(1)}px)`);
   // 내 종목: 자막이 흐른다
   const run = lv === 2 ? Math.max(0, E.ribText.scrollWidth - 180) : 0;
@@ -219,7 +221,7 @@ function channelFlow(E: FxEls, t: number): void {
   css(sb, 'top', `calc(var(--broadcast-top) * ${1 - up} + ${E.modal.offsetTop * up}px)`);
   css(sb, 'left', `${lerp(0, E.modal.offsetLeft, up).toFixed(1)}px`);
   css(sb, 'width', `${lerp(E.layer.clientWidth, E.modal.offsetWidth, up).toFixed(1)}px`);
-  css(sb, 'height', `${lerp(72, E.band.offsetHeight, up).toFixed(1)}px`);
+  css(sb, 'height', `${lerp(72, E.header.offsetHeight, up).toFixed(1)}px`);
   css(sb, 'opacity', (1 - seg(t, 2060, 2160)).toFixed(3));
   const lim = sb.querySelector<HTMLElement>('.lim');
   if (lim) css(lim, 'opacity', (1 - seg(t, 1820, 1900)).toFixed(3));
@@ -325,7 +327,7 @@ export function EventModal({
       scrim: q(r, '.scrim'),
       flash: q(r, '.flash'),
       modal: q(r, '.modal'),
-      band: q(r, '.modal .band'),
+      header: q(r, '.modal .ui-header'),
       rib: q(r, '.rib'),
       ribText: q(r, '.rib .rr'),
       slate: q(r, '.slate'),
@@ -353,20 +355,19 @@ export function EventModal({
       className={`event-layer brk${level ? '' : ' quiet'}${fx ? ` fx fx${level}` : ''}${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
     >
       <div className="scrim" onClick={() => !fx && close()} />
-      <div className={`modal nw px10 ${verdict}`} role="dialog" aria-label={label} tabIndex={0} inert={fx || leaving}>
+      <div className={`modal nw ui-panel ${verdict}`} role="dialog" aria-label={label} tabIndex={0} inert={fx || leaving}>
+        <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
           {vText && <span className="t11b vd">{vText}</span>}
           {own && <span className="t9 own px6">{own}</span>}
         </div>
         <div className="who">
-          <SubjectLogo s={s} size={44} />
-          <span className="nm">
-            <span className="t14 snm">{s.name}</span>
-            <span className="mv">
-              <span className={`t14 chg ${tone(s.change)}`}>{chg}</span>
-              {s.limit ? <span className={`t9 lim px6 ${s.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[s.limit]}</span> : <span className="t9 sub">{s.note}</span>}
-            </span>
+          <SubjectLogo s={s} size={30} />
+          <span className="t14 snm">{s.name}</span>
+          <span className="mv">
+            <span className={`t14 chg ${tone(s.change)}`}>{chg}</span>
+            {s.limit ? <span className={`t9 lim ${s.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[s.limit]}</span> : <span className="t9 sub">{s.note}</span>}
           </span>
         </div>
         <div className="why">
@@ -384,22 +385,22 @@ export function EventModal({
               <>
                 {lock && <span className="t9 why-no">{lock === 'upper' ? '상한가라 지금은 매수할 수 없어요.' : '하한가라 지금은 매도할 수 없어요.'}</span>}
                 {held && (
-                  <button type="button" className="cb sell px6 t11b" disabled={lock === 'lower'} onClick={() => onCall('sell')}>
+                  <button type="button" className="cb sell ui-action t11b" disabled={lock === 'lower'} onClick={() => onCall('sell')}>
                     팔래요
                   </button>
                 )}
-                <button type="button" className="cb buy px6 t11b" disabled={lock === 'upper'} onClick={() => onCall('buy')}>
+                <button type="button" className="cb buy ui-action t11b" disabled={lock === 'upper'} onClick={() => onCall('buy')}>
                   살래요
                 </button>
               </>
             ) : (
-              <button type="button" className="cb px6 t9" disabled>
+              <button type="button" className="cb ui-action t9" disabled>
                 {closedText(t)}
               </button>
             ))}
           <button
             type="button"
-            className="btn px6 t11"
+            className="btn ui-action t11"
             onClick={() => {
               if (item.stock) onCall('watch');
               close();
@@ -469,13 +470,13 @@ export interface TopAlertItem {
 
 export function TopAlert({ item }: { item: TopAlertItem }) {
   return (
-    <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} onClick={item.open}>
+    <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} aria-label={`${item.tag} · ${item.title} 보기`} onClick={item.open}>
       <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
       <span className="tt col">
         <span className="t9 app-name">{item.app ?? '개미증권'}</span>
         <span className="t9 ttl-line">{item.title}</span>
       </span>
-      <span className="t9">보기</span>
+      <Icon name="r" size={18} />
     </button>
   );
 }

@@ -113,7 +113,7 @@ function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string;
       <span className="t11">{title}</span>
       {text && <span className="t9 sub">{text}</span>}
       {go && (
-        <button type="button" className="go px6 t11b" onClick={onGo}>
+        <button type="button" className="go ui-action t11b" onClick={onGo}>
           {go}
         </button>
       )}
@@ -222,14 +222,14 @@ export function MineList({
         </div>
       </div>
       {/* 총 자산 = 주식 평가 금액 + 주문 가능 현금 (증권 계좌에 든 돈, 사용자 결정 2026-11-16) */}
-      <div className="cash investment-breakdown px6">
+      <div className="cash investment-breakdown">
         <span className="kv">
           <span className="t9 sub">주식 평가 금액</span>
           <span className="t11">{won(p.stocks)}원</span>
         </span>
         <span className="kv">
           <span className="t9 sub">주문 가능</span>
-          <span className={`t11${a.cash < 0 ? ' up' : ''}`}>{won(a.cash)}원</span>
+          <span className={`t11${a.cash < 0 ? ' down' : ''}`}>{won(a.cash)}원</span>
         </span>
       </div>
       {/* 신용(빚투): 빌린 돈이 있을 때만. 총 자산 = 주식 평가 금액 + 주문 가능 − 신용 빌린 돈 */}

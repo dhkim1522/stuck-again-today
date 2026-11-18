@@ -11,6 +11,7 @@ import { WcCut } from './EventModal.tsx';
 import { dateLabel, newsTag } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
+import { IconButton, PanelHeader } from './UiChrome.tsx';
 import { eventImageUrl, loadLegacyScene, type WcScene } from './watercolor.ts';
 import './dex.css';
 import { useLeave } from './motion.ts';
@@ -141,9 +142,9 @@ export function DexView({ game }: { game: Game }) {
           <span className="t9 ps">{p.total - p.seen}개 남음</span>
         </div>
       </div>
-      <div className="dex-chips" role="group" aria-label="사건 묶음">
+      <div className="dex-chips ui-tabs" role="group" aria-label="사건 묶음">
         {(['', ...LAYERS] as const).map((L) => (
-          <button key={L} type="button" className="t9 px6" aria-pressed={filter === L} onClick={() => setFilter(L)}>
+          <button key={L} type="button" className="t9" aria-pressed={filter === L} onClick={() => setFilter(L)}>
             {L ? LAYER[L] : '전체'}
           </button>
         ))}
@@ -193,7 +194,6 @@ function SeenCell({ e, d, onOpen }: { e: EventTemplate; d: DexEntry; onOpen: () 
       aria-label={`${name}, ${LAYER[e.layer]}, 처음 본 날 ${dateLabel(d.first)}${stock ? `, ${stock}` : ''}, 결말 ${ends.length}개 중 ${d.endings.length}개`}
       onClick={onOpen}
     >
-      <i className="tape" />
       <div className="pic">
         {art && <Thumb scene={art.scene} />}
         {d.held && <span className="held t9 px6">보유</span>}
@@ -228,14 +228,14 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
   return (
     <div className={`event-layer dex-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={() => leave()} />
-      <div className="modal dex-modal px10" role="dialog" aria-label={`사건 도감: ${name}`}>
+      <div className="modal dex-modal ui-panel" role="dialog" aria-label={`사건 도감: ${name}`}>
+        <PanelHeader title={name} icon="notebook" actions={<IconButton icon="x" label="사건 도감 닫기" ref={close} onClick={leave} />} />
         {art && <WcCut scene={art.scene} alt={art.alt} />}
         <div className="body">
           <div className="meta">
             <span className="tag px6 t9">{LAYER[e.layer]}</span>
             <span className="t9 sub">처음 본 날 {dateLabel(d.first)}</span>
           </div>
-          <h1 className="t14 title">{name}</h1>
           <div className="dex-info px6">
             {stock ? (
               <>
@@ -279,9 +279,6 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
               );
             })}
           </div>
-          <button type="button" className="btn px6 t11" ref={close} onClick={() => leave()}>
-            닫기
-          </button>
         </div>
       </div>
     </div>

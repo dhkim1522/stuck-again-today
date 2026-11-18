@@ -4,49 +4,16 @@
 // 가입하면 복구 코드를 한 번 보여 주고, 이 기기가 지문 로그인(패스키)을 쓸 수 있으면 권한다. 다른 기기에서는 이어 하기.
 // 서버 쪽 일은 social.ts만 부른다.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { normalizeLoginId, checkPasswordConfirm, checkLoginId, checkNickname, checkPassword, FIELD_TEXT } from '../net/validate.ts';
 import { Icon } from './art.tsx';
 import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
 import { social, type LoginResult, type NetTrouble } from './social.ts';
+import { IconButton, PanelHeader } from './UiChrome.tsx';
 
 export type AccountStep = 'signup' | 'recovery' | 'passkey' | 'login' | 'reset';
 
-
-/** 시안과 같은 무늬가 나오게 시안의 식 그대로 */
-function hash2(x: number, y: number): number {
-  let n = (x * 374761393 + y * 668265263) | 0;
-  n = ((n ^ (n >>> 13)) * 1274126177) | 0;
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
-
-/** 지문 (원을 겹친 결, 아래쪽이 트였다). n×n칸: 32(권유 창) 또는 16(지문으로 로그인 단추) */
-function Fingerprint({ n, size }: { n: 16 | 32; size: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const g = ref.current!.getContext('2d')!;
-    const cx = n / 2 - 0.5;
-    const cy = n / 2 + n / 16;
-    const k = n / 32;
-    g.clearRect(0, 0, n, n);
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
-        const dx = (x - cx) / 0.82;
-        const dy = y - cy;
-        const d = Math.sqrt(dx * dx + dy * dy) / k;
-        const a = Math.atan2(dy, dx);
-        if (d > 13.5 || d < 1.2) continue;
-        const ring = Math.round(d / 2.4) * 2.4;
-        if (Math.abs(d - ring) > 0.55 * (n === 16 ? 1.6 : 1)) continue;
-        if (a > 0.5 && a < 2.6 && d > 4 && hash2(Math.round(d / 2.4), 7) < 0.7) continue; // 아래쪽 트임
-        if (Math.abs(a + 1.0 + Math.round(d / 2.4) * 0.35) < 0.18) continue; // 결이 끊긴 곳
-        g.fillStyle = d > 11 ? '#6258a0' : '#9ccbec';
-        g.fillRect(x, y, 1, 1);
-      }
-  }, [n]);
-  return <canvas ref={ref} className="ac-fp" width={n} height={n} style={{ width: size, height: size }} aria-hidden="true" />;
-}
 
 /** 복구 코드 "K7QM2X9PW4TB" → "K7QM 2X9P W4TB" */
 const spaced = (c: string) => c.replace(/(.{4})(?=.)/g, '$1 ');
@@ -94,7 +61,7 @@ export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; on
   return (
     <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}>
       <div className="scrim" onClick={scrim} />
-      <div key={step} className={`modal ac-modal px10${step === 'passkey' ? ' passkey' : ''}`} role="dialog" aria-label={label}>
+      <div key={step} className={`modal ac-modal ui-panel${step === 'passkey' ? ' passkey' : ''}`} role="dialog" aria-label={label}>
         {body}
       </div>
     </div>
@@ -102,14 +69,8 @@ export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; on
 }
 
 function Head({ title, onX, back }: { title: string; onX: () => void; back?: boolean }) {
-  return (
-    <div className="ac-head">
-      <h1 className="t14 title">{title}</h1>
-      <button type="button" className="ac-x" aria-label={back ? '뒤로' : '닫기'} onClick={onX}>
-        <Icon name="x" />
-      </button>
-    </div>
-  );
+  if (back) return <PanelHeader title={title} className="ac-head" leading={<IconButton icon="arrow" label="뒤로" className="ac-x" onClick={onX} />} />;
+  return <PanelHeader title={title} className="ac-head" closeClassName="ac-x" onClose={onX} />;
 }
 
 function Lab({ name, note }: { name: string; note?: string }) {
@@ -198,7 +159,7 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
       <input className="ac-field px6 t11" type="password" autoComplete="new-password" aria-label="비밀번호 확인" value={pw2} onChange={(e) => setPw2(e.target.value)} />
       <Warn text={pw2Err} />
       {offline && <Warn text={TROUBLE.offline} />}
-      <button type="submit" className="btn main px6 t11b ac-go" disabled={!ok}>
+      <button type="submit" className="btn main ui-action t11b ac-go" disabled={!ok}>
         가입
       </button>
       <button type="button" className="ac-lnk t9" onClick={onLogin}>
@@ -229,7 +190,7 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
       </div>
       <span className="t9 sub ac-center">비밀번호를 잊었을 때</span>
       <span className="t9 ac-warn ac-center">지금 한 번만 보여요</span>
-      <button type="button" className="btn main px6 t11b" onClick={onDone}>
+      <button type="button" className="btn main ui-action t11b" onClick={onDone}>
         저장했어요
       </button>
     </>
@@ -239,17 +200,17 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
 function Passkey({ onDone }: { onDone: () => void }) {
   return (
     <>
-      <Fingerprint n={32} size={64} />
+      <Icon name="fingerprint" size={64} className="ac-fp" />
       <h1 className="t11b title">
         이 기기에서는 지문으로
         <br />
         로그인할까요?
       </h1>
       <div className="btns ac-btns">
-        <button type="button" className="btn px6 t11" onClick={onDone}>
+        <button type="button" className="btn ui-action t11" onClick={onDone}>
           나중에
         </button>
-        <button type="button" className="btn main px6 t11b" onClick={() => void social.addPasskey().then(onDone)}>
+        <button type="button" className="btn main ui-action t11b" onClick={() => void social.addPasskey().then(onDone)}>
           좋아요
         </button>
       </div>
@@ -281,12 +242,12 @@ function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () 
       <Lab name="비밀번호" />
       <input className="ac-field px6 t11" type="password" autoComplete="current-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 비밀번호가 달라요' : TROUBLE[wrong]}</span>}
-      <button type="submit" className="btn main px6 t11b ac-go" disabled={!id.trim() || !pw}>
+      <button type="submit" className="btn main ui-action t11b ac-go" disabled={!id.trim() || !pw}>
         로그인
       </button>
       {social.hasPasskey() && (
-        <button type="button" className="btn px6 t11 ac-fpbtn" onClick={() => void social.loginPasskey().then((ok) => ok && onDone())}>
-          <Fingerprint n={16} size={32} />
+        <button type="button" className="btn ui-action t11 ac-fpbtn" onClick={() => void social.loginPasskey().then((ok) => ok && onDone())}>
+          <Icon name="fingerprint" size={26} />
           지문으로 로그인
         </button>
       )}
@@ -335,7 +296,7 @@ function Reset({ onBack }: { onBack: () => void }) {
       <input className="ac-field px6 t11" type="password" placeholder="8자 이상" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       <Warn text={pw ? checkPassword(pw, id) : null} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 복구 코드가 달라요' : TROUBLE[wrong]}</span>}
-      <button type="submit" className="btn main px6 t11b ac-go" disabled={!ok}>
+      <button type="submit" className="btn main ui-action t11b ac-go" disabled={!ok}>
         다시 정하기
       </button>
     </form>

@@ -6,10 +6,12 @@
 import { useState } from 'react';
 import { clockSkew } from '../net/client.ts';
 import { formatMinute } from '../engine/clock.ts';
+import { Icon } from './art.tsx';
 import { dateLabel, pct, tone, won } from './format.ts';
 import { agoLabel } from './friends.ts';
 import { devFlags, world } from './game.ts';
 import { laterSide, pickMine, pickTheirs, summaryOf, type CloudConflict } from './cloud.ts';
+import { PanelHeader } from './UiChrome.tsx';
 
 type Side = 'theirs' | 'mine';
 
@@ -59,16 +61,18 @@ export function CloudChoice({ conflict, mine, onDone }: { conflict: CloudConflic
   return (
     <div className={`event-layer ac-layer cloud-layer${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal ac-modal cloud-choice px10" role="dialog" aria-modal="true" aria-label="기록 고르기">
-        <h1 className="t14 title">어느 기록으로 할까요?</h1>
-        <div className="cf-picks" role="radiogroup" aria-label="기록">
-          <Pick who="다른 기기" data={conflict.theirs.data} when={theirsAt} on={side === 'theirs'} onPick={() => setSide('theirs')} />
-          <Pick who="이 기기" data={mine} when="지금" on={side === 'mine'} onPick={() => setSide('mine')} />
+      <div className="modal ac-modal cloud-choice console-dialog ui-panel" role="dialog" aria-modal="true" aria-label="기록 고르기">
+        <PanelHeader title="어느 기록으로 할까요?" icon="notebook" />
+        <div className="console-dialog-content">
+          <div className="cf-picks" role="radiogroup" aria-label="기록">
+            <Pick who="다른 기기" data={conflict.theirs.data} when={theirsAt} on={side === 'theirs'} onPick={() => setSide('theirs')} />
+            <Pick who="이 기기" data={mine} when="지금" on={side === 'mine'} onPick={() => setSide('mine')} />
+          </div>
+          <span className="t9 ac-warn ac-center cf-warn"><Icon name="warning" size={17} />고르지 않은 기록은 지워져요</span>
+          <button type="button" className="btn main ui-action t11b" disabled={busy} onClick={go}>
+            이 기록으로 이어 하기
+          </button>
         </div>
-        <span className="t9 ac-warn ac-center cf-warn">고르지 않은 기록은 지워져요</span>
-        <button type="button" className="btn main px6 t11b" disabled={busy} onClick={go}>
-          이 기록으로 이어 하기
-        </button>
       </div>
     </div>
   );

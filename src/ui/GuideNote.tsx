@@ -1,24 +1,27 @@
-// 처음 안내 한 줄. 시안: docs/pixel/flow.src.html "안내"(#guide)
-// 위쪽 시계 바로 아래(폰이 열려 있으면 아래 탭 바로 위)에 뜨는 어두운 카드, 청록 테두리와 `처음` 딱지.
-// 플레이어가 닫을 때까지 안내를 표시한다.
+// 시계 또는 증권 앱의 탭 곁에서 플레이어가 닫을 때까지 안내를 표시한다.
 
 import { useEffect, useState } from 'react';
 import type { GuideLine } from '../data/guide.ts';
+import { Icon } from './art.tsx';
+import { IconButton } from './UiChrome.tsx';
 
 export function GuideNote({ line, placement, onClose }: { line: GuideLine; placement: 'scene' | 'phone' | 'stock'; onClose: () => void }) {
-  // 아래에서 네 단계로 올라오도록, 그린 다음 장에 켠다
+  // 그린 다음 장에 등장 전환을 시작한다.
   const [on, setOn] = useState(false);
   useEffect(() => {
     const id = requestAnimationFrame(() => setOn(true));
     return () => cancelAnimationFrame(id);
   }, [line.id]);
+  const warning = line.id === 'first-credit';
   return (
-    <div className={`guide px6 guide-${placement}${on ? ' on' : ''}`}>
-      <span className="gtag px6 t9" aria-hidden="true">{line.tag ?? '처음'}</span>
+    <div className={`guide guide-${placement}${warning ? ' guide-warning' : ''}${on ? ' on' : ''}`}>
+      {line.tag ? (
+        <span className="gtag t9" aria-hidden="true">{line.tag}</span>
+      ) : (
+        <Icon name={warning ? 'warning' : 'info'} size={22} className="guide-symbol" />
+      )}
       <span className="t9 gtxt" role="status">{line.text}</span>
-      <button type="button" className="gclose px6 t9" aria-label="처음 안내 닫기" onClick={onClose}>
-        닫기
-      </button>
+      <IconButton icon="x" className="gclose" label="처음 안내 닫기" onClick={onClose} />
     </div>
   );
 }

@@ -1,14 +1,13 @@
 // 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
 // 화면 오른쪽 위 톱니 아이콘으로 연다. 테스트 도구의 실제 조작은 사용자 테스트판에 있다.
 // 배속은 2026-11-17부터 시계 아래(SpeedSeg.tsx)로 옮겼다(사용자 결정).
-// 수첩(밝은 종이)과 달리 "게임 밖의 기계": 어두운 판에 연보라 쇠테, 귀퉁이 나사. 덮개·자리·겹침 규칙은 수첩과 같다.
+// 수첩·친구와 같은 콘솔 패널에 게임, 소리, 기록, 테스트 도구 탭을 표시한다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameTime } from '../engine/clock.ts';
 import type { CardShown } from '../engine/player.ts';
-import { ICON, Icon, paintRows } from './art.tsx';
 import type { Level } from './breaking.ts';
 import type { NewsEntry } from './news.ts';
 import { TEST_TOOLS, devFlags, save, type Game } from './game.ts';
@@ -23,19 +22,14 @@ import { isMuted, onMuteChange, setMuted } from './sound.ts';
 import { social } from './social.ts';
 import { useSocial } from './Friends.tsx';
 import { TestPane } from './TestPanel.tsx';
+import { IconButton, PanelHeader } from './UiChrome.tsx';
 import './settings.css';
 
 const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '기록', test: '테스트 도구' };
 
 /** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
 export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => paintRows(ref.current!, ICON.gear, { c: '#d9e3e5' }), []);
-  return (
-    <button type="button" className="hbtn px6" aria-label="설정" aria-pressed={pressed} onClick={onPress}>
-      <canvas ref={ref} width={ICON.gear.length} height={ICON.gear.length} aria-hidden="true" />
-    </button>
-  );
+  return <IconButton icon="gear" label="설정" iconSize={26} className="hbtn" aria-pressed={pressed} onClick={onPress} />;
 }
 
 /** 테스트로 빠르게 감는 중(위쪽 배속 1·2·4배보다 빠름)이면 아이콘 아래에 딱지. 누르면 설정의 테스트 탭 */
@@ -48,59 +42,9 @@ export function FastChip({ game, onOpen }: { game: Game; onOpen: () => void }) {
   );
 }
 
-// ───────── 쇠테 (183×308칸을 2배로) ─────────
-
-/** 설정 창의 높이 (px): 가장 크면 수첩과 같은 616, 가장 작아도 머리줄·탭·두 줄은 들어가게 */
+/** 짧은 탭도 계정 정보와 조작을 여유 있게 보여 준다. */
 const WIN_MAX = 616;
-const WIN_MIN = 300;
-
-/** 어두운 겉선, 연보라 쇠테 2칸(위·왼쪽 밝게, 아래·오른쪽 어둡게), 안쪽 어두운 홈, 머리줄, 귀퉁이 나사 넷. H는 칸 수(창 높이의 절반) */
-function drawFrame(c: HTMLCanvasElement, H: number): void {
-  const g = c.getContext('2d')!;
-  const W = 183;
-  const r = (x: number, y: number, w: number, h: number, col: string) => {
-    g.fillStyle = col;
-    g.fillRect(x, y, w, h);
-  };
-  const box = (i: number, col: string) => {
-    r(i + 2, i, W - 2 * i - 4, H - 2 * i, col);
-    r(i + 1, i + 1, W - 2 * i - 2, H - 2 * i - 2, col);
-    r(i, i + 2, W - 2 * i, H - 2 * i - 4, col);
-  };
-  g.clearRect(0, 0, W, H);
-  box(0, '#101522');
-  box(1, '#8393af');
-  r(3, 1, W - 6, 1, '#e0e4ed'); // 쇠테 위·왼쪽 밝게
-  r(1, 3, 1, H - 6, '#e0e4ed');
-  r(2, 2, 1, 1, '#e0e4ed');
-  r(3, H - 2, W - 6, 1, '#5b6a86');
-  r(W - 2, 3, 1, H - 6, '#5b6a86');
-  r(W - 3, H - 3, 1, 1, '#5b6a86');
-  box(3, '#101522'); // 안쪽 홈
-  box(4, '#191f31');
-  r(5, 4, W - 10, 24, '#252d43'); // 머리줄
-  r(4, 6, W - 8, 22, '#252d43');
-  r(4, 28, W - 8, 1, '#101522');
-  r(4, 29, W - 8, 1, '#343e59');
-  for (const [x, y] of [
-    [30, 1],
-    [74, 2],
-    [120, 1],
-    [160, 2],
-  ] as const)
-    r(x, y, 3, 1, '#b4bed5'); // 쇠테 결
-  const screw = (x: number, y: number) => {
-    r(x, y, 3, 3, '#5b6a86');
-    r(x, y, 2, 1, '#b4bed5');
-    r(x, y + 1, 1, 1, '#b4bed5');
-    r(x + 1, y + 1, 1, 1, '#343e59');
-    r(x + 2, y + 2, 1, 1, '#4d5975');
-  };
-  screw(7, 7);
-  screw(W - 10, 7);
-  screw(7, H - 10);
-  screw(W - 10, H - 10);
-}
+const WIN_MIN = 258;
 
 // ───────── 설정 창 ─────────
 
@@ -137,23 +81,26 @@ export function Settings({
   onTestEvent: (entry: NewsEntry, level: Level | 0) => void;
   onTestLifeCard: (card: CardShown) => void;
 }) {
-  const frame = useRef<HTMLCanvasElement>(null);
   const sc = useRef<HTMLDivElement>(null);
   const win = useRef<HTMLDivElement>(null);
   const grab = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLDivElement>(null);
-  // 창 높이는 내용에 맞춘다 (내용 칸 위 124px + 내용 + 아래 18px, 가장 크면 616px이고 넘치면 내용 칸이 스크롤)
+  // 창은 보이는 머리줄·탭과 내용에 맞추고 넘치는 내용은 안에서 스크롤한다.
   const [h, setH] = useState(WIN_MAX);
   useLayoutEffect(() => {
-    const el = sc.current!.firstElementChild as HTMLElement | null;
-    const fit = () => setH(Math.min(WIN_MAX, Math.max(WIN_MIN, Math.ceil((124 + (el?.offsetHeight ?? 0) + 18) / 2) * 2)));
+    const panel = win.current!;
+    const scroll = sc.current!;
+    const content = scroll.firstElementChild as HTMLElement | null;
+    const fit = () => {
+      const chrome = panel.offsetHeight - scroll.offsetHeight;
+      setH(Math.min(WIN_MAX, Math.max(WIN_MIN, chrome + (content?.offsetHeight ?? 0))));
+    };
     fit();
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!content || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(fit);
-    ro.observe(el);
+    ro.observe(content);
     return () => ro.disconnect();
   }, [tab]);
-  useLayoutEffect(() => drawFrame(frame.current!, h / 2), [h]);
   // 탭을 바꾸면 맨 위, 본 탭을 기억
   useLayoutEffect(() => {
     sc.current!.scrollTop = 0;
@@ -179,24 +126,17 @@ export function Settings({
   return (
     <>
       <div className={`set-shade${shadeMove}`} ref={shade} onClick={close} />
-      <div className={`set-win${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }}>
-        <canvas className="set-frame" ref={frame} width={183} height={h / 2} style={{ height: h }} aria-hidden="true" />
+      <div className={`set-win ui-panel${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }}>
         <div className="set-grab" ref={grab} aria-hidden="true" />
-        <div className="wtitle">
-          <Icon name="gear" />
-          <span className="t11b">설정</span>
-        </div>
-        <button type="button" className="wclose px6" aria-label="설정 닫기" onClick={close}>
-          <Icon name="x" />
-        </button>
-        <div className="stabs" role="tablist" aria-label="설정 탭">
+        <PanelHeader title="설정" icon="gear" className="set-head" closeClassName="wclose" closeLabel="설정 닫기" onClose={close} />
+        <div className="stabs ui-tabs" role="tablist" aria-label="설정 탭">
           {SET_TABS.map((k) => (
-            <button key={k} type="button" className={`stab px6 t9${k === 'test' ? ' test' : ''}`} role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>
+            <button key={k} type="button" className="stab t9" role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>
               {TAB_NAME[k]}
             </button>
           ))}
         </div>
-        <div className="set-sc" ref={sc} style={{ height: h - 140 }}>
+        <div className="set-sc" ref={sc}>
           {tab === 'game' && <GamePane game={game} onChange={touched} />}
           {tab === 'sound' && <SoundPane />}
           {tab === 'record' && <RecordPane game={game} />}
@@ -214,7 +154,7 @@ export function Settings({
             ) : (
               <section className="set-pane test-entry" role="tabpanel" aria-label="테스트 도구">
                 <p>테스트판의 계정과 플레이 기록은 공개판과 따로 저장돼요.</p>
-                <a className="tb px6 t9" href={TEST_PAGE}>별도 테스트판 열기</a>
+                <a className="tb ui-action t9" href={TEST_PAGE}>별도 테스트판 열기</a>
               </section>
             )
           )}
@@ -239,7 +179,7 @@ function Seg({ label, names, value, onPick }: { label: string; names: [string, s
   return (
     <span className="seg px6" role="group" aria-label={label}>
       {names.map((n, i) => (
-        <button key={n} type="button" className="px6 t9" aria-pressed={value === i} onClick={() => onPick(i as 0 | 1)}>
+        <button key={n} type="button" className="ui-action t9" aria-pressed={value === i} onClick={() => onPick(i as 0 | 1)}>
           {n}
         </button>
       ))}
@@ -327,7 +267,7 @@ function RecordPane({ game }: { game: Game }) {
       {me ? (
         <div className="rec acct">
           <span className="t11">계정 · {me.name}</span>
-          <button type="button" className="btn px6 t11" onClick={() => setAsking(true)}>
+          <button type="button" className="btn ui-action t11" onClick={() => setAsking(true)}>
             로그아웃
           </button>
         </div>
@@ -355,16 +295,16 @@ export function Confirm({ id, title, yes, children, onNo, onYes }: { id: string;
   return (
     <div className={`event-layer set-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={() => close()} />
-      <div className="modal set-confirm px10" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div className="modal set-confirm ui-panel" role="dialog" aria-modal="true" aria-labelledby={id}>
         <span className="t14 title" id={id}>
           {title}
         </span>
         <span className="t9 sub txt">{children}</span>
         <div className="btns">
-          <button type="button" className="btn px6 t11" ref={no} onClick={() => close()}>
+          <button type="button" className="btn ui-action t11" ref={no} onClick={() => close()}>
             그만두기
           </button>
-          <button type="button" className="btn main px6 t11b" onClick={onYes}>
+          <button type="button" className="btn main ui-action t11b" onClick={onYes}>
             {yes}
           </button>
         </div>

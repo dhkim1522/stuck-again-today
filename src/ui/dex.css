@@ -1,30 +1,27 @@
 /* 사건 도감 (DexView.tsx). 시안: docs/pixel/notebook.src.html의 도감 칸(종이에 붙인 사진), 자세히 보기는 codex.src.html */
 
-/* 도감 칸: 수첩 종이 위 (색 이름은 notebook.css의 종이 잉크) */
+/* 도감 칸: 수첩과 같은 콘솔 표면에 사건 삽화를 배치한다. */
 .dex-prog { padding: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
-.dex-prog .bign { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
-.dex-prog .bign small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 8px; color: var(--pen-sub); }
-.dex-chips { display: flex; gap: 4px; flex: none; margin: 8px 0 2px; }
-.dex-chips button { height: 40px; padding: 0 6px; background: var(--paper-2); color: var(--pen-sub); white-space: nowrap; }
-.dex-chips button[aria-pressed="true"] { background: var(--pen); color: var(--paper); }
+.dex-prog .bign { font-weight: 700; }
+.dex-prog .bign small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 8px; color: var(--sub); }
+.dex-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: none; margin: 8px 0 2px; }
+.dex-chips > button { min-width: 0; padding: 0 4px; background: var(--card); white-space: nowrap; }
 .dex-sec { height: 40px; flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 8px; }
-.dex-grid { display: grid; justify-content: space-between; grid-template-columns: 144px 144px; gap: 12px 10px; flex: none; margin-bottom: 4px; }
+.dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; flex: none; margin-bottom: 4px; }
 .dex-cell { display: flex; flex-direction: column; min-width: 0; position: relative; text-align: left; }
-/* 붙여 둔 사진: 흰 테 4px, 아래로 진 그늘, 위에 테이프 */
-.dex-cell .pic { position: relative; height: 96px; width: 136px; margin: 4px 4px 0; background: #faf4e6; overflow: hidden; flex: none; box-shadow: 0 0 0 4px #fffdf6, 2px 4px 0 4px var(--rule); }
-.dex-cell .pic img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.dex-cell .tape { position: absolute; left: 52px; top: -2px; width: 40px; height: 12px; background: rgba(252, 225, 160, 0.75); z-index: 1; }
+.dex-cell .pic { position: relative; width: 100%; aspect-ratio: 3 / 2; background: var(--card); overflow: hidden; flex: none; border-radius: 3px; }
+.dex-cell .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dex-cell .txt { padding: 10px 2px 0; display: flex; flex-direction: column; min-width: 0; }
 .dex-cell .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dex-cell .held { position: absolute; left: 4px; top: 4px; background: var(--sun); color: var(--sheet); padding: 1px 6px 3px; }
 .dex-cell .stamps { position: absolute; right: 4px; bottom: 4px; padding: 4px; background: var(--hud); display: flex; gap: 4px; }
 .dex canvas, .dex-modal .end canvas { image-rendering: pixelated; flex: none; }
 .dex-cell .stamps canvas, .dex-modal .end canvas { width: 16px; height: 16px; }
-.dex-cell:active .pic { box-shadow: 0 0 0 4px #fffdf6; }
+.dex-cell:active .pic { outline: 1px solid var(--sun); outline-offset: -1px; }
 /* 못 본 칸: 점선 상자에 물음표 */
-.dex-cell.no .pic { box-shadow: none; display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) top / 100% 2px no-repeat, repeating-linear-gradient(to right, var(--rule) 0 4px, transparent 4px 8px) bottom / 100% 2px no-repeat, repeating-linear-gradient(to bottom, var(--rule) 0 4px, transparent 4px 8px) left / 2px 100% no-repeat, repeating-linear-gradient(to bottom, var(--rule) 0 4px, transparent 4px 8px) right / 2px 100% no-repeat; }
+.dex-cell.no .pic { display: flex; align-items: center; justify-content: center; outline: 1px dashed var(--edge); outline-offset: -1px; background: transparent; }
 .dex-cell.no .pic canvas { width: 32px; height: 32px; }
-.dex-cell.no .txt { color: var(--pen-dim); }
+.dex-cell.no .txt { color: var(--dim); }
 
 /* 자세히 보기: 이벤트 모달과 같은 틀 (수첩 위에 뜬다) */
 .modal.dex-modal { --modal-anchor: 72px; }
@@ -39,6 +36,6 @@
 .dex-ends .end { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .dex-ends .end .tt { flex: 1; min-width: 0; word-break: keep-all; }
 .dex-ends .dim-t { color: var(--dim); word-break: keep-all; }
-.dex-modal .btn { flex: none; }
+
 .event-layer.dex-layer .scrim { animation: fade 320ms var(--ease-out) both; }
 .event-layer.dex-layer .modal { animation: rise 320ms var(--ease-out) both; }

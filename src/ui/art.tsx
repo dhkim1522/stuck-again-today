@@ -67,7 +67,7 @@ const ICON_PATHS = {
   check: 'm5 12 4 4 10-10',
   gear: 'm9.6 3-.8 2.5-2.4 1-2.4-1.1-2 3.4L4.1 11v2L2 15.2l2 3.4 2.4-1.1 2.4 1 .8 2.5h4.8l.8-2.5 2.4-1 2.4 1.1 2-3.4L19.9 13v-2L22 8.8l-2-3.4-2.4 1.1-2.4-1-.8-2.5z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 11v5 m0-8h.01',
-  gauge: 'M4.7 18a9 9 0 1 1 14.6 0H4.7Z M12 15l4-4 M12 8v1 M7 11l.7.7 M6.5 15h1 M16.5 15h1',
+  'fast-forward': 'M3 5 11 12 3 19Z M13 5 21 12 13 19Z',
   warning: 'M10.3 4.3 2.7 18a1.7 1.7 0 0 0 1.5 2.5h15.6a1.7 1.7 0 0 0 1.5-2.5L13.7 4.3a1.9 1.9 0 0 0-3.4 0Z M12 9v4 m0 4h.01',
   notebook: 'M7 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M3 7h4 M3 12h4 M3 17h4 M10 7h6 M10 11h6',
   messages: 'M4 4h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M12 18h4l4 3v-3h1a1 1 0 0 0 1-1v-6 M7 8h7 M7 11h5',
@@ -84,9 +84,10 @@ const ICON_PATHS = {
 export type IconName = keyof typeof ICON_PATHS;
 
 export function Icon({ name, on, size = 24, className }: { name: IconName; on?: unknown; size?: number; className?: string }) {
+  const fastForward = name === 'fast-forward';
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className ? `icon ${className}` : 'icon'} aria-hidden="true" data-on={String(on)}>
-      <path d={ICON_PATHS[name]} fill={name === 'star' && on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={name === 'more' ? 3 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
+      <path d={ICON_PATHS[name]} fill={fastForward || (name === 'star' && on) ? 'currentColor' : 'none'} stroke={fastForward ? 'none' : 'currentColor'} strokeWidth={name === 'more' ? 3 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

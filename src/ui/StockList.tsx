@@ -1,17 +1,17 @@
 // 내 주식 탭(총 자산, 주식·주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
 // 시안: docs/pixel/list.src.html. 총 자산과 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState } from 'react';
 import { SECTORS } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { portfolio } from '../engine/player.ts';
+import { portfolio, type Portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
 import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, world, type Game } from './game.ts';
 import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
 
-type Filter = 'hold' | 'watch';
+export type MineFilter = 'hold' | 'watch';
 
 // 찾기: 이름의 일부나 첫소리(ㅂㅇ)로 찾는다
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
@@ -22,70 +22,82 @@ function match(name: string, q: string): boolean {
   return !k || n.includes(k) || (/^[ㄱ-ㅎ]+$/.test(k) && cho(n).includes(k));
 }
 
-/**
- * 보유 목록의 숫자 (사용자 결정 2026-11-16): 기본은 내 평가 손익(평가 금액과 손익·수익률), 누르면 오늘 등락(지금 값과 등락률).
- * 고른 것은 이 브라우저에 기억한다(정렬 버튼처럼). 화면 확인용 -today는 오늘 등락으로 시작
- */
-export type HoldNum = 'pnl' | 'today';
-const NUM_KEY = 'stuck-again-today:hold-num';
-function loadHoldNum(): HoldNum {
+/** 내 주식의 표시 방식은 브라우저에 목록별로 기억한다. */
+type ListMetric = 'pnl' | 'today';
+type Position = Portfolio['holdings'][number];
+const DEFAULT_METRIC: Record<MineFilter, ListMetric> = { hold: 'pnl', watch: 'today' };
+const metricKey = (filter: MineFilter) => `stuck-again-today:${filter}-num`;
+function loadMetric(filter: MineFilter): ListMetric {
   if (devFlags.includes('today')) return 'today';
   try {
-    return localStorage.getItem(NUM_KEY) === 'today' ? 'today' : 'pnl';
+    const value = localStorage.getItem(metricKey(filter));
+    if (value === 'pnl' || value === 'today') return value;
   } catch {
-    return 'pnl';
+    // 저장소 없이도 목록을 열 수 있다.
   }
+  return DEFAULT_METRIC[filter];
 }
-function saveHoldNum(v: HoldNum): void {
+function saveMetric(filter: MineFilter, value: ListMetric): void {
   try {
-    localStorage.setItem(NUM_KEY, v);
+    localStorage.setItem(metricKey(filter), value);
   } catch {
     // 기억하지 못해도 이번에는 바뀐다
   }
 }
 
-/** 보유 한 줄의 수익률 (평가 손익 ÷ 산 돈) */
-const holdRate = (q: Quote, avg: number) => (avg > 0 ? q.price / avg - 1 : 0);
-
-function Row({ q, qty, avg, held, num, onOpen }: { q: Quote; qty?: number; avg?: number; held?: number; num?: HoldNum; onOpen: () => void }) {
-  const lim = q.limit ? (
+function LimitMark({ q }: { q: Quote }) {
+  return q.limit ? (
     <>
       {' · '}
       <span className={tone(q.change)}>{LIMIT_NAME[q.limit]}</span>
     </>
   ) : null;
-  if (qty) {
-    const pnl = (q.price - (avg ?? q.price)) * qty;
-    const rate = holdRate(q, avg ?? q.price);
-    return (
-      <button type="button" className="row hold-row" onClick={onOpen}>
-        <span className="main">
-          <Logo stock={q.stock} />
-          <span className="nm">
-            <span className="t11">{q.stock.name}</span>
-            <span className="t9 sub">
-              {won(qty)}주{lim}
-            </span>
+}
+
+function TodayNumbers({ q }: { q: Quote }) {
+  return (
+    <span className="pr">
+      <span className="t11">{won(q.shown)}원</span>
+      <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
+    </span>
+  );
+}
+
+function EvaluationNumbers({ position }: { position?: Position }) {
+  return (
+    <span className="pr">
+      <span className="t11">{position ? `${won(position.value)}원` : '—'}</span>
+      <span className={`t9 ${position ? tone(position.pnlRate) : 'sub'}`}>
+        {position ? `${signedWon(position.pnl)} (${plainPct(position.pnlRate)})` : '—'}
+      </span>
+    </span>
+  );
+}
+
+function MineRow({ q, position, metric, onOpen }: {
+  q: Quote;
+  position?: Position;
+  metric: ListMetric;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" className="row hold-row" onClick={onOpen}>
+      <span className="main">
+        <Logo stock={q.stock} />
+        <span className="nm">
+          <span className="t11">{q.stock.name}</span>
+          <span className="t9 sub">
+            {position ? `${won(position.qty)}주` : '미보유'}
+            <LimitMark q={q} />
           </span>
         </span>
-        <span className="pr">
-          {num === 'today' ? (
-            <>
-              <span className="t11">{won(q.shown)}원</span>
-              <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
-            </>
-          ) : (
-            <>
-              <span className="t11">{won(q.price * qty)}원</span>
-              <span className={`t9 ${tone(rate)}`}>
-                {signedWon(pnl)} ({plainPct(rate)})
-              </span>
-            </>
-          )}
-        </span>
-      </button>
-    );
-  }
+      </span>
+      {metric === 'today' ? <TodayNumbers q={q} /> : <EvaluationNumbers position={position} />}
+    </button>
+  );
+}
+
+function DiscoverRow({ q, held, onOpen }: { q: Quote; held?: number; onOpen: () => void }) {
   return (
     <button type="button" className="row" onClick={onOpen}>
       <Logo stock={q.stock} />
@@ -94,13 +106,10 @@ function Row({ q, qty, avg, held, num, onOpen }: { q: Quote; qty?: number; avg?:
         <span className="t9 sub">
           {sectorName(q.stock)}
           {held ? ` · ${won(held)}주` : ''}
-          {lim}
+          <LimitMark q={q} />
         </span>
       </span>
-      <span className="pr">
-        <span className="t11">{won(q.shown)}원</span>
-        <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
-      </span>
+      <TodayNumbers q={q} />
     </button>
   );
 }
@@ -120,7 +129,7 @@ function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string;
   );
 }
 
-/** 보유의 평가 손익에서는 수익률, 나머지 목록에서는 오늘 등락률을 기준으로 삼는다. */
+/** 평가 손익에서는 수익률, 오늘 등락과 발견에서는 오늘 등락률을 기준으로 삼는다. */
 function SortButton({ up, byReturn, onClick }: { up: boolean; byReturn?: boolean; onClick: () => void }) {
   const high = byReturn ? '수익률 높은 순' : '상승률순';
   const low = byReturn ? '수익률 낮은 순' : '하락률순';
@@ -138,67 +147,62 @@ function SortButton({ up, byReturn, onClick }: { up: boolean; byReturn?: boolean
 export function MineList({
   game,
   t,
+  filter,
+  up,
+  onFilter,
+  onSort,
   onOpen,
   onDiscover,
   onRepay = () => {},
 }: {
   game: Game;
   t: GameTime;
+  filter: MineFilter;
+  up: boolean;
+  onFilter: (filter: MineFilter) => void;
+  onSort: () => void;
   onOpen: (id: string) => void;
   onDiscover: () => void;
   /** 신용 갚기 화면 열기 */
   onRepay?: () => void;
 }) {
   const a = game.account;
-  const [filter, setFilter] = useState<Filter>('hold');
   const [showAccount, setShowAccount] = useState(false);
   const accountDetailsId = useId();
-  // 정렬은 보유·관심마다 따로 기억한다 (사용자 요청, 2026-11-14)
-  const [up, setUp] = useState<Record<Filter, boolean>>({ hold: true, watch: true });
   const scroll = useRef<HTMLDivElement>(null);
   const stick = useRef<HTMLDivElement>(null);
 
-  const [num, setNum] = useState<HoldNum>(loadHoldNum);
-  const flipNum = () => {
-    const v = num === 'pnl' ? 'today' : 'pnl';
-    setNum(v);
-    saveHoldNum(v);
+  const [metrics, setMetrics] = useState(() => ({ hold: loadMetric('hold'), watch: loadMetric('watch') }));
+  const metric = metrics[filter];
+  const flipMetric = () => {
+    const next = metric === 'pnl' ? 'today' : 'pnl';
+    setMetrics({ ...metrics, [filter]: next });
+    saveMetric(filter, next);
   };
 
   const p = portfolio(a, world, t);
   const { pnl, rate } = todayPnl(a, t);
   const holds = p.holdings;
-  const heldQty = new Map(holds.map((h) => [h.stock, h.qty]));
-  const avgOf = new Map(Object.entries(a.holdings).map(([id, h]) => [id, h.avg]));
-  // 정렬: 보유를 평가 손익으로 보고 있으면 수익률, 아니면 오늘 등락률
-  const byReturn = filter === 'hold' && num === 'pnl';
-  const key = (q: Quote) => (byReturn ? holdRate(q, avgOf.get(q.stock.id) ?? q.price) : q.change);
-  const byChange = (ids: string[]) => {
-    const qs = ids.map((id) => quote(id, t));
-    return qs.sort((x, y) => (up[filter] ? key(y) - key(x) : key(x) - key(y)));
-  };
+  const positions = new Map(holds.map((h) => [h.stock, h]));
+  const byReturn = metric === 'pnl';
+  const sortValue = (q: Quote) => (byReturn ? positions.get(q.stock.id)?.pnlRate : q.change);
   // 오늘 받은 주식(친구가 시작했을 때 1주, V3-3)은 보유 목록 맨 위에
   const gifted = new Set(a.ledger.filter((e) => e.kind === 'gift' && e.day === t.day).map((e) => e.stock!));
-  const shown = byChange(filter === 'hold' ? holds.map((h) => h.stock) : a.watch).sort((x, y) => (filter === 'hold' ? Number(gifted.has(y.stock.id)) - Number(gifted.has(x.stock.id)) : 0));
-  const pick = (f: Filter) => {
-    setFilter(f);
+  const ids = filter === 'hold' ? holds.map((h) => h.stock) : a.watch;
+  const shown = ids.map((id) => quote(id, t)).sort((x, y) => {
+    if (filter === 'hold' && gifted.has(x.stock.id) !== gifted.has(y.stock.id)) {
+      return gifted.has(x.stock.id) ? -1 : 1;
+    }
+    const xValue = sortValue(x);
+    const yValue = sortValue(y);
+    // 평가 손익이 없는 종목은 정렬 방향에 관계없이 아래에 둔다.
+    if (xValue === undefined || yValue === undefined) return Number(xValue === undefined) - Number(yValue === undefined);
+    return up ? yValue - xValue : xValue - yValue;
+  });
+  const pick = (next: MineFilter) => {
+    onFilter(next);
     if (scroll.current && stick.current) scroll.current.scrollTop = Math.min(scroll.current.scrollTop, stick.current.offsetTop);
   };
-
-  let body: ReactNode;
-  if (filter === 'hold') {
-    body = holds.length ? (
-      shown.map((q) => <Row key={q.stock.id} q={q} qty={heldQty.get(q.stock.id)} avg={avgOf.get(q.stock.id)} num={num} onOpen={() => onOpen(q.stock.id)} />)
-    ) : (
-      <Empty icon="bag" title="보유 종목 없음" go="발견으로" onGo={onDiscover} />
-    );
-  } else {
-    body = a.watch.length ? (
-      shown.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
-    ) : (
-      <Empty icon="star" title="관심 종목 없음" go="발견으로" onGo={onDiscover} />
-    );
-  }
 
   return (
     <div className="scroll mine-list" ref={scroll}>
@@ -233,19 +237,25 @@ export function MineList({
             <button type="button" className="chip t9 px6" aria-pressed={filter === 'hold'} onClick={() => pick('hold')}>보유 {holds.length}</button>
             <button type="button" className="chip t9 px6" aria-pressed={filter === 'watch'} onClick={() => pick('watch')}>관심 {a.watch.length}</button>
           </div>
-          {filter === 'hold' && holds.length > 0 && (
+          {shown.length > 0 && (
             <div className="numhead">
-              <button type="button" className="t9" aria-label={num === 'pnl' ? '평가 손익 · 오늘 등락 보기' : '오늘 등락 · 평가 손익 보기'} onClick={flipNum}>
-                <span className="on">{num === 'pnl' ? '평가 손익' : '오늘 등락'}</span>
+              <button type="button" className="t9" aria-label={metric === 'pnl' ? '평가 손익 · 오늘 등락 보기' : '오늘 등락 · 평가 손익 보기'} onClick={flipMetric}>
+                <span className="on">{metric === 'pnl' ? '평가 손익' : '오늘 등락'}</span>
                 <span className="num-swap" aria-hidden="true">↔</span>
               </button>
             </div>
           )}
           {/* 종목이 한 줄뿐이면 정렬할 것이 없다 */}
-          {shown.length > 1 && <SortButton up={up[filter]} byReturn={byReturn} onClick={() => setUp({ ...up, [filter]: !up[filter] })} />}
+          {shown.length > 1 && <SortButton up={up} byReturn={byReturn} onClick={onSort} />}
         </div>
       </div>
-      <div className="list">{body}</div>
+      <div className="list">
+        {shown.length ? shown.map((q) => (
+          <MineRow key={q.stock.id} q={q} position={positions.get(q.stock.id)} metric={metric} onOpen={() => onOpen(q.stock.id)} />
+        )) : (
+          <Empty icon={filter === 'hold' ? 'bag' : 'star'} title={filter === 'hold' ? '보유 종목 없음' : '관심 종목 없음'} go="발견으로" onGo={onDiscover} />
+        )}
+      </div>
     </div>
   );
 }
@@ -309,7 +319,7 @@ export function DiscoverList({ game, t, onOpen }: { game: Game; t: GameTime; onO
       </div>
       <div className="list">
         {hit.length ? (
-          hit.map((q) => <Row key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
+          hit.map((q) => <DiscoverRow key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
         ) : (
           <Empty icon="find" title="검색 결과 없음" text="이름을 다시 확인해 주세요" />
         )}

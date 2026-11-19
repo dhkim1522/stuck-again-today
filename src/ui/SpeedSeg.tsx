@@ -18,7 +18,7 @@ export function SpeedSeg({ game, disabled, onChange }: { game: Game; disabled: b
           onChange();
         }}
       >
-        <Icon name="gauge" size={20} />
+        <Icon name="fast-forward" size={20} />
         <span>x{speed}</span>
       </button>
     </div>

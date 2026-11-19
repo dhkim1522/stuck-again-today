@@ -13,7 +13,7 @@ import { useDragClose } from './drag.ts';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
-import { DiscoverList, MineList } from './StockList.tsx';
+import { DiscoverList, MineList, type MineFilter } from './StockList.tsx';
 import { PanelHeader } from './UiChrome.tsx';
 import './investment-readability.css';
 import './broker-trade.css';
@@ -41,6 +41,9 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
   const { open, setOpen, tab, setTab, view, setView } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
+  // 종목 상세를 다녀와도 같은 목록과 정렬로 돌아온다.
+  const [mineFilter, setMineFilter] = useState<MineFilter>('hold');
+  const [mineSort, setMineSort] = useState({ hold: true, watch: true });
   // 신용 갚기 화면 (내 주식 머리의 신용 칸에서 연다). 화면 확인용 -repay
   const [repay, setRepay] = useState(() => devFlags.includes('repay'));
   const total = portfolio(game.account, world, t).total;
@@ -91,7 +94,17 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
         <>
           {tab === 'mine' && (
             <div className="broker-mine" inert={repaying}>
-              <MineList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} onDiscover={() => setTab('discover')} onRepay={() => setRepay(true)} />
+              <MineList
+                game={game}
+                t={t}
+                filter={mineFilter}
+                up={mineSort[mineFilter]}
+                onFilter={setMineFilter}
+                onSort={() => setMineSort((sort) => ({ ...sort, [mineFilter]: !sort[mineFilter] }))}
+                onOpen={(id) => setView({ kind: 'stock', id })}
+                onDiscover={() => setTab('discover')}
+                onRepay={() => setRepay(true)}
+              />
             </div>
           )}
           {tab === 'discover' && <DiscoverList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}

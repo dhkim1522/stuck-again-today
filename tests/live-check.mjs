@@ -1,6 +1,6 @@
 // 배포한 테스트 판에서 "처음 해 보는 사람"처럼 한 판 (2026-11-17 검수): 이름 → 오프닝 컷 다섯 → 07:00 → 첫날 따라 하기를
 // 빛나는 자리 가운데를 진짜로 눌러 가며(누를 곳을 코드로 고르지 않는다) → 배속 1·2·4 빠르기 재기 → 4배·60배로 흘리며 사건 창 모으기
-// (폰 열림에서도 가로채는지, 딱지·두 줄·판단 카드) → 살래요 → 주문 → 신용 매수·갚기 → 20:00 결산(오늘의 판단) → 잠자기.
+// (폰 열림에서도 가로채는지, 딱지와 기사) → 관련 종목 → 상세 → 주문 → 신용 매수·갚기 → 20:00 결산(오늘의 판단) → 잠자기.
 // 담보 부족·반대매매는 시험 꼬리표로 본다. 공개 판은 첫 흐름만(계정 만들지 않음).
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; node tests/live-check.mjs
@@ -68,7 +68,7 @@ function kit(c, tag) {
       c.eval(`(()=>{const m=document.querySelector('.event-layer.brk .modal.nw');if(!m)return null;const q=(s)=>m.querySelector(s)?.textContent?.trim()??'';
         const txt=m.querySelector('.why .txt');let lines=0;if(txt){const lh=parseFloat(getComputedStyle(txt).lineHeight)||1;lines=Math.round(txt.getBoundingClientRect().height/lh)}
         const hd=m.querySelector('.why .hd');let hl=0;if(hd){const lh=parseFloat(getComputedStyle(hd).lineHeight)||1;hl=Math.round(hd.getBoundingClientRect().height/lh)}
-        return {stage:q('.band .stg'),verdict:q('.band .vd'),own:q('.band .own'),name:q('.who .snm'),chg:q('.who .chg'),head:q('.why .hd'),headLines:hl,body:q('.why .txt'),bodyLines:lines,
+        return {stage:q('.band .stg'),verdict:q('.band .vd'),own:q('.band .own'),head:q('.why .hd'),headLines:hl,body:q('.why .txt'),bodyLines:lines,
           buttons:[...m.querySelectorAll('button')].map(b=>b.textContent.trim()+(b.disabled?'(꺼짐)':'')),cls:m.className,phoneOpen:!!document.querySelector('.sheet.open'),fx:document.querySelector('.event-layer.brk').className}})()`),
   };
   return k;
@@ -79,7 +79,7 @@ const c = await launch({ port: 9461 });
 const T = kit(c, 'test');
 const seen = []; // 사건 창 기록
 let shotN = 0;
-/** 사건 창·생활 카드·알림 묻기가 떠 있으면 기록하고 닫는다(사건 창은 지켜볼래요/닫기). 처음 몇 개는 찍는다 */
+/** 사건 창·생활 카드·알림 묻기가 떠 있으면 기록하고 닫는다. 처음 몇 개는 찍는다. */
 async function handlePopups(where) {
   let any = false;
   for (let i = 0; i < 6; i++) {
@@ -93,8 +93,8 @@ async function handlePopups(where) {
     if (m) {
       any = true;
       seen.push({ where, clock: await T.clock(), ...m });
-      if (shotN < 8) await T.snap(`ev-${shotN++}`, `사건 창 (${where})`, `${m.stage} ${m.verdict} ${m.own} · ${m.name} ${m.chg} · 폰 ${m.phoneOpen ? '열림' : '닫힘'}`);
-      const ok = (await c.clickExact('지켜볼래요')) || (await c.clickExact('닫기'));
+      if (shotN < 8) await T.snap(`ev-${shotN++}`, `사건 창 (${where})`, `${m.stage} ${m.verdict} ${m.own} · ${m.head} · 폰 ${m.phoneOpen ? '열림' : '닫힘'}`);
+      const ok = await c.clickExact('닫기');
       if (!ok) await c.eval(`document.querySelector('.event-layer.brk .scrim')?.click()`);
       await sleep(700);
       continue;
@@ -265,9 +265,9 @@ try {
   const openSeen = seen.filter((s) => s.phoneOpen);
   check(openSeen.length > 0 || seen.length === 0, '폰을 연 채로도 사건 창이 뜸', `${openSeen.length}개`);
   for (const s of seen) {
-    console.log(`   사건 ${s.clock} | ${s.stage} ${s.verdict} ${s.own} | ${s.name} ${s.chg} | 제목 ${s.headLines}줄 "${s.head}" | 본문 ${s.bodyLines}줄 | ${s.buttons.join('/')} | 폰 ${s.phoneOpen ? '열림' : '닫힘'} | ${s.fx}`);
+    console.log(`   사건 ${s.clock} | ${s.stage} ${s.verdict} ${s.own} | 제목 ${s.headLines}줄 "${s.head}" | 본문 ${s.bodyLines}줄 | ${s.buttons.join('/')} | 폰 ${s.phoneOpen ? '열림' : '닫힘'} | ${s.fx}`);
     if (s.bodyLines > 2) check(false, '본문 두 줄 이내', `${s.bodyLines}줄: ${s.body}`);
-    if (!s.verdict && s.stage !== '소문') note(`호재/악재 표시 없음: ${s.stage} ${s.name} "${s.head}"`);
+    if (!s.verdict && s.stage !== '소문') note(`호재/악재 표시 없음: ${s.stage} "${s.head}"`);
   }
   // 60배를 끄고 4배로
   await T.tapEl('.hbtn[aria-label="설정"]', 0, 700);
@@ -278,7 +278,7 @@ try {
     await T.tapEl('.hud .speed-toggle', 0, 300);
   }
 
-  // ── 판단 카드 살래요: 테스트 탭 +1시간을 거듭해 장중 종목 사건을 기다린다 ──
+  // ── 테스트 탭 +1시간을 거듭해 장중 종목 사건을 기다린다 ──
   let bought = false;
   for (let k = 0; k < 10 && !bought; k++) {
     if (await T.has('.sheet.open')) await T.tap(250, 40, 700);
@@ -292,14 +292,20 @@ try {
         await c.eval(`document.querySelector('.fx-skip').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`);
         await sleep(400);
       }
-      if (await T.has('.event-layer.brk .cb.buy:not([disabled])')) {
+      if (await T.has('.modal.nw[data-scope="company"] .news-related')) {
         const m = await T.modal();
-        seen.push({ where: '살래요 고르기', clock: await T.clock(), ...m });
-        await T.snap('call-card', '판단 카드 (살래요 누르기 전)', `${m.stage} ${m.verdict} ${m.name} · ${m.buttons.join(' / ')}`);
-        await T.tapEl('.cb.buy', 0, 900);
+        seen.push({ where: '관련 종목 보기', clock: await T.clock(), ...m });
+        await T.snap('call-card', '기업 속보', `${m.stage} ${m.verdict} ${m.head} · ${m.buttons.join(' / ')}`);
+        await T.tapEl('.news-related', 0, 900);
+        if (!await T.has('.stock-detail .act.buy:not([disabled])')) {
+          await c.eval(`document.querySelector('[aria-label="개미증권 닫기"]')?.click()`);
+          continue;
+        }
+        const name = await c.eval(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent`);
+        await T.tapEl('.stock-detail .act.buy', 0, 600);
         const ord = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent ?? null`);
-        check(ord === `${m.name} 매수`, '살래요 → 그 종목 매수 주문 화면', ord ?? '없음');
-        await T.snap('call-order', '살래요 → 주문 화면', ord ?? '');
+        check(ord === `${name} 매수`, '관련 종목 상세 → 그 종목 매수 주문 화면', ord ?? '없음');
+        await T.snap('call-order', '기존 매수 주문 화면', ord ?? '');
         if (ord) {
           // 여기서 신용으로 산다
           const hasCredit = await c.clickExact('신용');
@@ -329,10 +335,10 @@ try {
           await sleep(400);
           bought = true;
         }
-      } else if (await T.has('.event-layer.brk')) await handlePopups('살래요 기다리는 중');
+      } else if (await T.has('.event-layer.brk')) await handlePopups('기업 속보 기다리는 중');
     }
   }
-  check(bought, '장중 종목 사건에서 살래요를 눌러 봄');
+  check(bought, '장중 기업 속보에서 관련 종목을 열어 매수');
 
   // ── 20:00 결산 (오늘의 판단, 첫날 결산 단계) ──
   if (await T.has('.sheet.open')) await T.tap(250, 40, 700);
@@ -389,7 +395,7 @@ try {
     ['1410-official-good-still', '공식 발표 · 호재'],
     ['1410-official-bad-own-still', '공식 발표 · 악재 · 보유'],
     ['1410-open-official-lv1-fx400', '폰 연 채 가로채기(연출 중)'],
-    ['2100-official-own-still', '장 마감 뒤 판단 카드'],
+    ['2100-official-own-still', '장 마감 뒤 기업 속보'],
   ]) {
     const ok = await openTag(hash, '.event-layer.brk');
     await sleep(hash.includes('fx') ? 0 : 1200);

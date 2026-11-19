@@ -83,21 +83,21 @@ describe('속보: 세기', () => {
   });
 });
 
-describe('판단 카드', () => {
-  it('고른 판단과 그 뒤 결과를 결산에 (체결하지 않은 살래요는 지켜봄, 많아야 셋)', () => {
+describe('오늘의 판단', () => {
+  it('기업 속보에서 연 종목의 당일 체결과 이전 저장의 판단을 결산에 표시한다', () => {
     const g = G.start('물개');
     const stockNews = all.filter((x) => x.day === D && x.item.stock);
     const ids = [...new Set(stockNews.map((x) => x.item.stock!))];
     expect(ids.length).toBeGreaterThanOrEqual(4);
     const pick = ids.slice(0, 4).map((id) => stockNews.find((x) => x.item.stock === id)!);
     const t = { day: D, minute: 10 * 60 };
-    C.choose(g, pick[0]!, 'buy', t);
+    g.calls = pick.slice(1).map(({ item }, i) => ({
+      day: D, news: item.id, stock: item.stock!, kind: i === 0 ? 'buy' : 'watch',
+      price: world.price(item.stock!, t),
+    }));
     const r = buy(g.account, world, t, pick[0]!.item.stock!, 1);
     expect(r.ok).toBe(true);
-    if (r.ok) C.traded(g, pick[0]!.item.stock!, 'buy', r.price, t);
-    C.choose(g, pick[1]!, 'buy', t); // 주문 화면에서 그냥 나왔다
-    C.choose(g, pick[2]!, 'watch', t);
-    C.choose(g, pick[3]!, 'watch', t);
+    if (r.ok) C.traded(g, pick[0]!.item.stock!, 'buy', r.price, t, pick[0]!);
     const lines = C.dayCalls(g, D);
     expect(lines.length).toBe(3);
     expect(lines[0]).toMatchObject({ stock: pick[0]!.item.stock, label: '매수', after: false });
@@ -106,10 +106,10 @@ describe('판단 카드', () => {
     for (const l of lines.slice(1)) expect(l).toMatchObject({ label: '지켜봄', after: true });
     // 지난 소식(뉴스 탭에서 다시 연 것)에서 고른 것은 남기지 않는다
     const old = all.find((x) => x.day === D - 1 && x.item.stock)!;
-    C.choose(g, old, 'watch', t);
+    C.traded(g, old.item.stock!, 'sell', world.price(old.item.stock!, t), t, old);
     expect(g.calls!.some((c) => c.news === old.item.id)).toBe(false);
-    // 같은 소식에서 다시 고르면 바꾼다
-    C.choose(g, pick[2]!, 'buy', t);
-    expect(g.calls!.filter((c) => c.news === pick[2]!.item.id).map((c) => c.kind)).toEqual(['buy']);
+    // 같은 소식으로 다시 체결하면 기존 기록만 바꾼다.
+    C.traded(g, pick[2]!.item.stock!, 'buy', world.price(pick[2]!.item.stock!, t), t, pick[2]!);
+    expect(g.calls!.filter((c) => c.news === pick[2]!.item.id)).toMatchObject([{ kind: 'buy', done: true }]);
   });
 });

@@ -2,18 +2,16 @@
 // 사건이 생기면 속보 띠가 화면을 가로채 들어와 창의 머리띠가 되고, 창은 거기서 아래로 펼쳐진다. 폰을 보고 있어도 늘 가로챈다(사용자 결정 2026-11-17).
 // 세기 셋: 1 보통(0.9초) · 2 내 종목(1.5초, 살짝 번쩍, 자막이 흐름) · 3 큰 사건(2.4초, 채널이 바뀌듯 지지직 → 방송 속보 화면 → 창).
 // 연출 중 화면을 누르면 바로 창이 다 뜬다. 기기 설정이 움직임 줄이기면 연출 없이 창만. 뉴스 탭에서 다시 열 때는 조용히(quiet).
-// 창 아래 판단 카드(사용자 결정 2026-11-17): 살래요 / 팔래요(보유일 때) / 지켜볼래요. 장이 닫혀 있으면 살래요·팔래요 대신 그 까닭 한 줄.
+// 속보에서는 기사를 읽고, 관련 종목은 개미증권에서 확인한다.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cropOf, eventArtFor } from '../data/eventArt.ts';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { eventArtFor } from '../data/eventArt.ts';
 import type { SectorId } from '../data/sectors.ts';
-import { isMarketOpen, type GameTime } from '../engine/clock.ts';
+import type { GameTime } from '../engine/clock.ts';
 import { ICON, Icon, Logo, SectorLogo } from './art.tsx';
 import { headOf, ownText, subjectOf, verdictOf, verdictText, type Level, type Subject } from './breaking.ts';
-import type { CallKind } from './calls.ts';
-import { pct, tone } from './format.ts';
 import { devFlags, type Game } from './game.ts';
-import { closedText, LIMIT_NAME, quote } from './market.ts';
+import { LIMIT_NAME } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
@@ -29,7 +27,7 @@ export function entranceOf(e: NewsEntry): Entrance {
 }
 
 /** 이미지가 준비된 장면은 사건 창과 도감에서 같은 파일을 쓴다. */
-export function WcCut({ scene, alt, cropped = false }: { scene: string; alt: string; cropped?: boolean }) {
+export function WcCut({ scene, alt }: { scene: string; alt: string }) {
   const url = eventImageUrl(scene);
   const [failed, setFailed] = useState<string>();
   return (
@@ -40,7 +38,6 @@ export function WcCut({ scene, alt, cropped = false }: { scene: string; alt: str
           alt={alt}
           decoding="async"
           onError={() => setFailed(url)}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: cropped ? 'cover' : 'contain' }}
         />
       ) : <LegacyCut key={scene} scene={scene} alt={alt} />}
       <div className="veil" />
@@ -291,7 +288,7 @@ export function EventModal({
   entry,
   level,
   onClose,
-  onCall,
+  onRelated,
 }: {
   game: Game;
   t: GameTime;
@@ -299,21 +296,19 @@ export function EventModal({
   /** 속보 연출의 세기. 0이면 연출 없이 조용히 (뉴스 탭에서 다시 볼 때) */
   level: Level | 0;
   onClose: () => void;
-  /** 판단 카드: 살래요·팔래요는 주문 화면으로, 지켜볼래요는 닫는다 */
-  onCall: (kind: CallKind) => void;
+  onRelated: () => void;
 }) {
   const { item } = entry;
+  const titleId = useId();
   const art = eventArtFor(item.template, item.stage);
   const s = subjectOf(entry, t);
   const verdict = verdictOf(item);
   const vText = verdictText(item);
   const own = ownText(item, game.account);
+  const ownBadge = own && (s.kind === 'stock' ? '보유 종목' : own);
   const rumor = item.tag === '소문';
   const head = headOf(item);
-  const chg = pct(s.change);
-  const held = item.stock ? (game.account.holdings[item.stock]?.qty ?? 0) > 0 : false;
-  const open = isMarketOpen(t.minute);
-  const lock = item.stock && open ? quote(item.stock, t).lock : null;
+  const subjectMissing = s.kind === 'stock' && !item.title.includes(s.name) && !item.body.includes(s.name);
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다
   const [leaving, close] = useLeave(onClose, entry);
 
@@ -343,70 +338,36 @@ export function EventModal({
       <span className="t11b">{s.name}</span>
       {'  '}
       {head}
-      {'  '}
-      <span className={tone(s.change)}>{chg}</span>
     </>
   );
 
-  const label = `${rumor ? '소문, ' : ''}${verdict === 'good' ? '호재' : verdict === 'bad' ? '악재' : item.tag}: ${s.name} ${chg}, ${head}`;
   return (
     <div
       ref={layer}
       className={`event-layer brk${level ? '' : ' quiet'}${fx ? ` fx fx${level}` : ''}${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
     >
       <div className="scrim" onClick={() => !fx && close()} />
-      <div className={`modal nw ui-panel ${verdict}`} role="dialog" aria-label={label} tabIndex={0} inert={fx || leaving}>
+      <div className={`modal nw ui-panel ${verdict}`} data-scope={item.layer} role="dialog" aria-labelledby={titleId} tabIndex={0} inert={fx || leaving}>
         <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
           {vText && <span className="t11b vd">{vText}</span>}
-          {own && <span className="t9 own px6">{own}</span>}
+          {subjectMissing && <span className="t9 stg px6">{s.name}</span>}
+          {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
         </div>
-        <div className="who">
-          <SubjectLogo s={s} size={30} />
-          <span className="t14 snm">{s.name}</span>
-          <span className="mv">
-            <span className={`t14 chg ${tone(s.change)}`}>{chg}</span>
-            {s.limit ? <span className={`t9 lim ${s.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[s.limit]}</span> : <span className="t9 sub">{s.note}</span>}
-          </span>
-        </div>
-        <div className="why">
-          <h2 className="t11b hd">{head}</h2>
-          <p className="t9 txt">{item.body}</p>
-        </div>
-        {art && (
-          <div className="crop" style={{ ['--art-shift' as string]: `${cropOf(art.scene) + 40}px` }}>
-            <WcCut scene={art.scene} alt={art.alt} cropped />
+        <div className="news-article">
+          <div className="why">
+            <h2 className="t11b hd" id={titleId}>{item.title}</h2>
+            <p className="t9 txt">{item.body}</p>
           </div>
-        )}
-        <div className={`btns calls${item.stock && open ? ` trade${held ? ' held' : ''}` : ''}`}>
-          {item.stock &&
-            (open ? (
-              <>
-                {lock && <span className="t9 why-no">{lock === 'upper' ? '상한가라 지금은 매수할 수 없어요.' : '하한가라 지금은 매도할 수 없어요.'}</span>}
-                {held && (
-                  <button type="button" className="cb sell ui-action t11b" disabled={lock === 'lower'} onClick={() => onCall('sell')}>
-                    팔래요
-                  </button>
-                )}
-                <button type="button" className="cb buy ui-action t11b" disabled={lock === 'upper'} onClick={() => onCall('buy')}>
-                  살래요
-                </button>
-              </>
-            ) : (
-              <button type="button" className="cb ui-action t9" disabled>
-                {closedText(t)}
-              </button>
-            ))}
-          <button
-            type="button"
-            className="btn ui-action t11"
-            onClick={() => {
-              if (item.stock) onCall('watch');
-              close();
-            }}
-          >
-            {item.stock ? '지켜볼래요' : '닫기'}
+          {art && <WcCut scene={art.scene} alt={art.alt} />}
+        </div>
+        <div className="news-actions">
+          <button type="button" className="btn ui-action t11" onClick={close}>
+            닫기
+          </button>
+          <button type="button" className="btn ui-action t11b main news-related" onClick={onRelated}>
+            관련 종목 보기
           </button>
         </div>
       </div>
@@ -428,8 +389,8 @@ export function EventModal({
                 <SubjectLogo s={s} size={60} />
                 <span className="t14 bold">{s.name}</span>
               </div>
-              <span className={`t28 big ${tone(s.change)}`}>{chg}</span>
-              {own && <span className="t9 own px6">{own}</span>}
+              <span className={`t28 big ${verdict === 'good' ? 'up' : verdict === 'bad' ? 'down' : ''}`}>{vText || item.tag}</span>
+              {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
             </div>
             <div className="st">
               <span className="t11 rr">

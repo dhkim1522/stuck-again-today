@@ -105,7 +105,7 @@ export function StockDetail({
   game,
   t,
   id,
-  start,
+  sourceNews,
   onBack,
   onChange,
   onNews,
@@ -114,8 +114,8 @@ export function StockDetail({
   game: Game;
   t: GameTime;
   id: string;
-  /** 사건 창의 판단 카드에서 왔으면 그 주문 화면부터 */
-  start?: Side;
+  /** 기업 속보에서 열린 상세에서 체결되면 결산에 그 판단을 남긴다. */
+  sourceNews?: NewsEntry;
   onBack: () => void;
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
@@ -123,7 +123,7 @@ export function StockDetail({
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
-  const [order, setOrder] = useState<Side | null>(() => start ?? (devFlags.includes('buy') ? 'buy' : null));
+  const [order, setOrder] = useState<Side | null>(() => !sourceNews && devFlags.includes('buy') ? 'buy' : null);
   const [done, setDone] = useState<Done | null>(null);
   // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
   useBackStep(!!order, 3, () => {
@@ -277,7 +277,7 @@ export function StockDetail({
           guide={guide}
           onBack={() => setOrder(null)}
           onDone={(r) => {
-            traded(game, id, r.side, r.price, t);
+            traded(game, id, r.side, r.price, t, sourceNews);
             setDone(r);
             onChange();
           }}

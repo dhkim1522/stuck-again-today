@@ -1,6 +1,6 @@
 // 배포한 테스트 판에서 첫날 하루를 깔끔하게 (2026-11-17 검수, live-check.mjs의 둘째 판):
 // 오프닝 건너뛰기 → 따라 하기를 단계대로(첫날 주문 화면엔 신용 없음, 현금 50% 매수, 폰 닫기 안내 → 배속 단계에서 4배) →
-// 60배로 흘리며 판단 카드에서 살래요(→ 주문, 안내 한 줄이 숫자판을 안 덮음 → 10% 매수) → 1배·4배로 되돌림 → 19:59 → 결산(첫날 결산 말풍선, 오늘의 판단, 월세 줄 없음)
+// 60배로 흘리며 기업 속보 → 관련 종목 상세 → 매수 주문(안내 한 줄이 숫자판을 안 덮음 → 10% 매수) → 1배·4배로 되돌림 → 19:59 → 결산(첫날 결산 말풍선, 오늘의 판단, 월세 줄 없음)
 // → 잠자기 말풍선 → 잠자기 → 이튿날: 현금을 다 쓰고 다른 종목 매수 → "신용으로 살 수 있어요"·신용으로 바꾸기 → 신용 안내 한 줄 → 신용 최대 매수
 // → 내 주식 신용 칸·갚기 화면 → 결산 신용 줄 → 사흘째 아침 신용 이자·가계부. 계정은 만들지 않는다.
 // 바꾼 판을 배포 전에 보려면 TEST_BASE=<npm run build 뒤 vite preview 주소>/
@@ -57,11 +57,11 @@ const skipFx = async () => {
     await sleep(400);
   }
 };
-/** 사건 창이면 지켜볼래요 */
+/** 사건 창을 닫는다 */
 const watchAway = async () => {
   await skipFx();
   if (await has('.event-layer.brk .modal.nw')) {
-    if (!(await c.clickExact('지켜볼래요'))) await c.clickExact('닫기');
+    await c.clickExact('닫기');
     await sleep(600);
     return true;
   }
@@ -120,7 +120,7 @@ try {
   await setRegularSpeed(4);
   await tapEl('.bubble .bnext', 0, 400);
 
-  // ── 60배로 흘리며 판단 카드: 살래요 ──
+  // ── 60배로 흘리며 기업 속보의 관련 종목을 매수한다 ──
   await testTab('x60');
   let did = false;
   const end = Date.now() + 6 * 60_000;
@@ -130,15 +130,20 @@ try {
     await skipFx();
     if (await has('.event-layer.brk .modal.nw')) {
       seenN++;
-      const nmE = await c.eval(`document.querySelector('.nw .snm')?.textContent`);
-      const buyOk = await has('.event-layer.brk .cb.buy:not([disabled])');
+      const companyNews = await has('.modal.nw[data-scope="company"] .news-related');
       const t = await clock();
-      if (buyOk) {
-        await snap('07-call', '판단 카드', `${t} ${nmE}`);
-        await tapEl('.cb.buy', 0, 900);
+      if (companyNews) {
+        await snap('07-call', '기업 속보', t);
+        await tapEl('.news-related', 0, 900);
+        if (!await has('.stock-detail .act.buy:not([disabled])')) {
+          await c.eval(`document.querySelector('[aria-label="개미증권 닫기"]')?.click()`);
+          continue;
+        }
+        const nmE = await c.eval(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent`);
+        await tapEl('.stock-detail .act.buy', 0, 600);
         const ord = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent ?? null`);
-        check(ord === `${nmE} 매수`, '살래요 → 그 종목 매수 주문', `${t} ${ord}`);
-        await snap('08-call-order', '살래요 → 주문', ord ?? '');
+        check(ord === `${nmE} 매수`, '관련 종목 상세 → 그 종목 매수 주문', `${t} ${ord}`);
+        await snap('08-call-order', '기존 매수 주문', ord ?? '');
         // 처음 안내 한 줄이 숫자판을 덮지 않는다
         const cover = await c.eval(`(()=>{const g=document.querySelector('.guide');const p=document.querySelector('.sheet .over .pad');if(!g||!p)return 'none';const a=g.getBoundingClientRect(),b=p.getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom?'ok':'cover'})()`);
         check(cover !== 'cover', '주문 화면의 안내 한 줄이 숫자판을 덮지 않음', cover);
@@ -147,13 +152,13 @@ try {
         await sleep(400);
         await c.clickText('주 매수');
         await sleep(800);
-        check(await has('.over.done'), '살래요 → 10% 매수 체결');
+        check(await has('.over.done'), '관련 종목 10% 매수 체결');
         await c.clickExact('확인');
         await sleep(600);
         await tap(250, 40, 900);
         did = true;
       } else {
-        console.log(`   사건 ${t} ${nmE} (살래요 꺼짐/없음) → 지켜볼래요`);
+        console.log(`   사건 ${t} 업종·시장 속보 닫기`);
         await watchAway();
       }
     }
@@ -161,7 +166,7 @@ try {
     if (/^(1[89]|2\d):/.test(m)) break;
     await sleep(400);
   }
-  check(did, '60배로 흘리는 동안 살래요를 눌러 봄', `사건 ${seenN}개, 시계 ${await clock()}`);
+  check(did, '60배로 흘리는 동안 기업 속보의 관련 종목 매수', `사건 ${seenN}개, 시계 ${await clock()}`);
   await testTab('x1로 돌아가기');
   await setRegularSpeed(4);
   check((await save())?.clock?.speed === 4, '테스트 감기를 끈 뒤 메인 4배', String((await save())?.clock?.speed));

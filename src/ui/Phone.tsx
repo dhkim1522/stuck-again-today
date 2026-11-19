@@ -2,6 +2,7 @@
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useRef, useState, type ReactNode } from 'react';
+import type { SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
@@ -18,9 +19,10 @@ import { PanelHeader } from './UiChrome.tsx';
 import './investment-readability.css';
 import './broker-trade.css';
 
-/** 종목 화면. order가 있으면 그 주문 화면(수량 고르기)부터 연다 (사건 창의 판단 카드). n은 같은 종목을 다시 열 때 새로 여는 표시 */
-export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string; order?: 'buy' | 'sell'; n?: number };
+/** n은 같은 종목의 상세를 다시 열 때 주문 상태까지 초기화하는 표시다. */
+export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string; news?: NewsEntry; n?: number };
 export type PhoneTab = 'mine' | 'discover' | 'news';
+export type DiscoverRoute = { revision: number; related: readonly SectorId[]; sector?: SectorId };
 
 const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
   { id: 'mine', name: '내 주식', icon: 'bag' },
@@ -35,10 +37,12 @@ export interface PhoneNav {
   setTab: (v: PhoneTab) => void;
   view: PhoneView;
   setView: (v: PhoneView) => void;
+  discover: DiscoverRoute;
+  setDiscoverSector: (sector?: SectorId) => void;
 }
 
 export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime; nav: PhoneNav; onNews: (e: NewsEntry) => void; guide?: ReactNode }) {
-  const { open, setOpen, tab, setTab, view, setView } = nav;
+  const { open, setOpen, tab, setTab, view, setView, discover, setDiscoverSector } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
   // 종목 상세를 다녀와도 같은 목록과 정렬로 돌아온다.
@@ -88,7 +92,7 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
         </div>
       )}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} start={view.order} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} guide={guide} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} guide={guide} />
       )}
       {open && !detail && (
         <>
@@ -107,7 +111,17 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
               />
             </div>
           )}
-          {tab === 'discover' && <DiscoverList game={game} t={t} onOpen={(id) => setView({ kind: 'stock', id })} />}
+          {tab === 'discover' && (
+            <DiscoverList
+              key={discover.revision}
+              game={game}
+              t={t}
+              sector={discover.sector}
+              related={discover.related}
+              onSectorChange={setDiscoverSector}
+              onOpen={(id) => setView({ kind: 'stock', id })}
+            />
+          )}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {!repaying && guide}
           <nav className="tabs ui-tabs" aria-label="개미증권 메뉴" inert={repaying}>

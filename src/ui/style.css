@@ -252,6 +252,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .modal > * { flex-shrink: 0; }
 .modal.no-art { --modal-anchor: 200px; }
 .cut { width: 358px; height: 240px; position: relative; background: #faf4e6; overflow: hidden; flex: none; }
+.cut > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .wc { position: absolute; inset: 0; background: #faf4e6; }
 .wc canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
 .wc .paper { mix-blend-mode: multiply; }
@@ -291,7 +292,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .reduce-motion .event-layer *, .reduce-motion #stage #scene { animation: none !important; }
 
 /* ───────── 속보 연출과 새 사건 창 (시안 breaking.src.html, 사용자 결정 2026-11-16·17) ─────────
-   읽는 순서: ① 머리띠(호재/악재 색, 소문·공식 발표, 보유) → ② 종목과 등락(크게) → ③ 그림 → ④ 무슨 일 → ⑤ 판단 카드.
+   기사에는 머리띠와 단계, 제목과 본문, 수채화 한 컷, 관련 종목에 가는 버튼을 놓는다.
    연출(EventModal.tsx)이 시각마다 모양을 계산해 붙이고, 끝나면 걷는다. 부품은 연출하는 동안만 있다 */
 .t28 { font-family: GameUI, sans-serif; font-size: 56px; line-height: 64px; font-weight: 750; }
 .bold { font-weight: 700; text-shadow: none; letter-spacing: 0; }
@@ -304,30 +305,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .nw .band .stg.rumor { background: var(--sun); }
 .nw .band .vd { letter-spacing: 1px; text-shadow: 2px 0 currentColor; }
 .nw .band .own { margin-left: auto; padding: 3px 10px 5px; background: #191f31; color: var(--sun); }
-.nw .who { display: flex; align-items: center; gap: 14px; padding: 16px 16px 14px; }
-.nw .who .logo { image-rendering: pixelated; flex: none; }
-.nw .who .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nw .who .snm { font-weight: 700; text-shadow: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nw .who .mv { display: flex; align-items: center; gap: 10px; }
-.nw .who .chg { font-weight: 700; text-shadow: none; letter-spacing: 0; }
-.nw .who .lim { padding: 3px 10px 5px; color: #191f31; }
-.nw .who .lim.up { background: var(--up); }
-.nw .who .lim.down { background: var(--down); }
-.nw .cut { height: 160px; }
-.nw .cut .wc { inset: auto; left: 0; top: var(--crop, -40px); width: 358px; height: 240px; }
 .nw .why { padding: 16px 20px 0; display: flex; flex-direction: column; gap: 6px; }
 .nw .why .hd { margin: 0; font-weight: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .nw .why .txt { margin: 0; color: var(--sub); line-height: 26px; word-break: keep-all; }
-/* 판단 카드: 팔래요(왼쪽)·살래요(오른쪽)는 매도·매수 색, 그 아래 지켜볼래요. 장이 닫혀 있으면 그 까닭 한 줄 */
-.nw .calls { padding: 16px 20px 20px; flex-direction: column; gap: 8px; }
-.nw .calls .pair { display: flex; gap: 8px; }
-.nw .calls > .btn, .nw .calls > .cb { flex: none; }
-.cb { flex: 1; height: 56px; padding-bottom: 4px; display: flex; align-items: center; justify-content: center; color: #fff8ee; }
-.cb.buy { background: var(--ui-buy); box-shadow: inset 0 -2px var(--ui-buy-shadow); }
-.cb.sell { background: var(--ui-sell); box-shadow: inset 0 -2px var(--ui-sell-shadow); }
-.cb:active { box-shadow: none; padding-bottom: 0; }
-.cb:disabled { background: var(--line); color: var(--dim); box-shadow: none; cursor: default; padding-bottom: 0; }
-.nw .calls .why-no { color: var(--sun); }
 
 /* 속보 띠 (사건 창 머리띠 자리 y 112에서 가로챈다) */
 .brk .rib { position: absolute; left: 0; top: 112px; width: 390px; height: 52px; display: flex; align-items: stretch; background: var(--bg); opacity: 0; pointer-events: none; }
@@ -529,7 +509,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .settle-modal .box .kv > span:first-child { white-space: nowrap; margin-right: 12px; }
 
 /* 장면 위의 정보는 선명하게, 선택 버튼은 같은 깊이로 표시한다. */
-.go, .sleep, .btn, .act, .cb {
+.go, .sleep, .btn, .act {
   font-weight: 700;
   letter-spacing: 0;
 }

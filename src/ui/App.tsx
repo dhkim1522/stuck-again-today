@@ -11,7 +11,7 @@ import { buy, cardText, conditionsFor, pendingFork, receiveStock, sceneVariants,
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
-import { choose, devCalls } from './calls.ts';
+import { devCalls } from './calls.ts';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
@@ -38,7 +38,7 @@ import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
-import { Phone, type PhoneTab, type PhoneView } from './Phone.tsx';
+import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
 import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startFastForward, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
@@ -398,7 +398,7 @@ type Shown = { entry: NewsEntry; level: Level | 0; preview?: boolean };
 function devEvent(game: Game, t: GameTime): Shown | null {
   const lvFlag = devFlags.find((f) => /^lv[123]$/.test(f));
   const pick = (entry: NewsEntry | undefined): Shown | null => {
-    // -own: 그 소식의 종목을 그날 09:01에 12주 사 둔 계좌 (보유 딱지·팔래요 확인용)
+    // -own: 그 소식의 종목을 그날 09:01에 12주 사 둔 계좌 (보유 딱지와 상세 확인용)
     if (entry?.item.stock && devFlags.includes('own')) buy(game.account, world, { day: entry.day, minute: TIME.regularOpen + 1 }, entry.item.stock, 12);
     return entry ? { entry, level: devFlags.includes('quiet') ? 0 : lvFlag ? (Number(lvFlag.slice(2)) as Level) : levelOf(entry, game.account, t) } : null;
   };
@@ -634,7 +634,11 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
   });
-  const nav = { open, setOpen, tab, setTab, view, setView };
+  const [discover, setDiscover] = useState<DiscoverRoute>({ revision: 0, related: [] });
+  const nav: PhoneNav = {
+    open, setOpen, tab, setTab, view, setView, discover,
+    setDiscoverSector: (sector) => setDiscover((last) => ({ ...last, sector })),
+  };
   // 뒤로 가기(브라우저·안드로이드): 종목 화면 → 목록 → 폰 닫기, 수첩·설정 닫기. 게임 페이지를 떠나지 않는다 (backstep.ts)
   useBackStep(open, 1, () => setOpen(false));
   useBackStep(open && view.kind === 'stock' && (tab === 'mine' || tab === 'discover'), 2, () => setView({ kind: 'list' }));
@@ -1458,23 +1462,28 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       {cloud && <CloudChoice conflict={cloud} mine={devMode ? saveData(game) : saveText()} onDone={onCloud} />}
       {shown && (
         <EventModal
+          key={shown.entry.item.id}
           game={game}
           t={t}
           entry={shown.entry}
           level={shown.level}
           onClose={() => setShown(null)}
-          onCall={(kind) => {
-            // 판단 카드: 고른 것을 남기고, 살래요·팔래요는 그 종목 주문 화면(수량 고르기)으로 바로
-            if (!shown.preview) choose(game, shown.entry, kind, t);
-            const id = shown.entry.item.stock;
-            if (kind === 'watch' || !id) return;
+          onRelated={() => {
+            const { item } = shown.entry;
             setShown(null);
-            setNote(null);
-            setSettings(null);
-            setFw(null);
             setOpen(true);
-            setTab('mine');
-            setView({ kind: 'stock', id, order: kind, n: Date.now() });
+            if (item.stock) {
+              setTab('mine');
+              setView({ kind: 'stock', id: item.stock, news: shown.preview ? undefined : shown.entry, n: Date.now() });
+            } else {
+              setTab('discover');
+              setView({ kind: 'list' });
+              setDiscover((last) => ({
+                revision: last.revision + 1,
+                related: item.sectors,
+                sector: item.layer === 'industry' ? item.sectors[0] : undefined,
+              }));
+            }
           }}
         />
       )}

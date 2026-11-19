@@ -32,6 +32,3 @@
 #stage .console-dialog .pvc { width: 100%; height: auto; max-width: 322px; align-self: center; }
 #stage .console-dialog .cf-warn { display: flex; align-items: center; justify-content: center; gap: 5px; }
 #stage .scene-event-card.fork-modal::before { display: none; }
-#stage .nw .calls .cb.buy:not(:disabled) { background: var(--ui-buy); box-shadow: inset 0 -2px var(--ui-buy-shadow); }
-#stage .nw .calls .cb.sell:not(:disabled) { background: var(--ui-sell); box-shadow: inset 0 -2px var(--ui-sell-shadow); }
-#stage .nw .calls .cb:is(.buy, .sell):active { box-shadow: none; }

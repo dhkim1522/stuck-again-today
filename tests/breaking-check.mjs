@@ -1,4 +1,4 @@
-// 속보 연출·새 사건 창·판단 카드 (2026-11-17 사용자 결정). 진짜 마우스 누름(CDP)으로 확인한다.
+// 속보 연출, 기사 배치와 개미증권 연결. 진짜 마우스 누름(CDP)으로 확인한다.
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드
 //   node tests/breaking-check.mjs
@@ -49,6 +49,8 @@ const has = (sel) => c.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 try {
   // 1. 큰 사건 연출: 뜨는 중에 누르면 바로 창이 다 뜬다
   check(await open('1410-official-own-lv3', '.event-layer.brk.fx3'), '큰 사건: 속보 연출이 시작된다(.fx3)');
+  const name = await c.eval(`document.querySelector('.slate .nmr .bold')?.textContent`);
+  check(!(await c.eval(`/[+−-]?\\d+\\.\\d+%/.test(document.querySelector('.slate .big')?.textContent ?? '')`)), '방송 연출에 시세 등락 숫자가 없다');
   await sleep(350);
   await snap('01-big-noise', '큰 사건 0.4초쯤', '지지직');
   await tapEl('.fx-skip');
@@ -56,41 +58,57 @@ try {
   check(!(await has('.event-layer.fx')) && (await c.eval(`getComputedStyle(document.querySelector('.modal.nw')).visibility`)) === 'visible', '연출 중 누르면 바로 창이 다 뜬다');
   await snap('02-big-skip', '누른 뒤', '창이 다 뜬 모습');
 
-  // 2. 판단 카드: 살래요 → 그 종목 매수 주문 화면(수량 고르기)
-  const name = await c.eval(`document.querySelector('.nw .snm').textContent`);
-  await tapEl('.cb.buy');
-  await sleep(600);
-  const ord = await c.eval(`(()=>{const o=document.querySelector('.sheet.open .over');return o?o.querySelector('.bar .t11b')?.textContent:null})()`);
-  check(!(await has('.event-layer.brk')) && ord === `${name} 매수`, '살래요 → 사건 창이 닫히고 그 종목 매수 주문 화면', ord ?? '없음');
-  await snap('03-buy-order', '살래요', '매수 주문 화면(몇 주 매수할까요?)');
+  // 2. 기업 속보는 종목 상세로, 매수는 기존 주문 화면에서 한다.
+  check((await c.text()).includes(name) && !(await has('.modal.nw .who')), '기사에서 기업 이름을 읽을 수 있고 시세 줄이 없다');
+  await tapEl('.news-related');
+  const stockName = await c.eval(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent`);
+  check(!(await has('.event-layer.brk, .sheet.open .over')) && stockName === name, '관련 종목 보기 → 맞는 종목 상세', stockName ?? '없음');
+  await tapEl('.stock-detail .act.buy');
+  const ord = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent`);
+  check(ord === `${name} 매수`, '종목 상세에서 기존 매수 주문을 연다', ord ?? '없음');
+  await snap('03-buy-order', '개미증권 매수', '기존 주문 화면');
   await tapEl('.pct button');
   await tapEl('.over .act.buy');
   await sleep(400);
   check(await has('.over.done'), '수량 10%로 매수 → 체결');
 
-  // 3. 팔래요(보유) → 매도 주문 화면
+  // 3. 보유 여부와 장 마감은 기존 종목 상세에 표시한다.
   check(await open('1410-official-own-still', '.modal.nw'), '보유 종목 사건 창');
-  check((await c.eval(`document.querySelector('.nw .band .own')?.textContent`)) === '보유 12주', '머리띠에 보유 딱지');
-  await tapEl('.cb.sell');
-  await sleep(600);
+  check((await c.eval(`document.querySelector('.nw .band .own')?.textContent`)) === '보유 종목', '머리띠에 보유 딱지');
+  await tapEl('.news-related');
+  await tapEl('.stock-detail .act.sell');
   const ord2 = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent ?? null`);
-  check(!!ord2 && ord2.endsWith('매도'), '팔래요 → 매도 주문 화면', ord2 ?? '없음');
+  check(!!ord2 && ord2.endsWith('매도'), '보유 종목 상세 → 매도 주문 화면', ord2 ?? '없음');
 
   check(await open('1410-official-nobody-still', '.modal.nw'), '미보유 종목 사건 창');
-  const unheld = await c.eval(`[...document.querySelectorAll('.nw .calls button')].map(b => b.textContent.trim())`);
-  check(JSON.stringify(unheld) === JSON.stringify(['살래요', '지켜볼래요']), '미보유 종목은 매수와 지켜보기만 표시', unheld.join(' / '));
-
-  // 4. 지켜볼래요 → 닫힌다
+  await tapEl('.news-related');
+  check(await has('.stock-detail .act.sell:disabled'), '미보유 종목의 매도 단추는 상세에서 꺼져 있다');
   await open('1410-official-own-still', '.modal.nw');
-  await c.clickExact('지켜볼래요');
-  await sleep(600);
-  check(!(await has('.event-layer.brk')), '지켜볼래요 → 창이 닫힌다');
+  await tapEl('.news-actions button:first-child');
+  check(!(await has('.event-layer.brk, .sheet.open')), '닫기 → 속보 창만 닫힌다');
 
-  // 5. 장이 닫혀 있으면 살래요·팔래요 대신 까닭 한 줄
+  // 4. 장이 닫힌 뒤에도 관련 종목을 연다.
   await open('2100-official-own-still', '.modal.nw');
-  const closed = await c.eval(`[...document.querySelectorAll('.nw .calls button')].map(b=>b.textContent+(b.disabled?'(꺼짐)':''))`);
-  check(!(await has('.cb.buy')) && closed[0]?.includes('장 마감') && closed[0].includes('(꺼짐)'), '장 마감: 살래요·팔래요 대신 까닭', closed.join(' / '));
-  await snap('04-closed', '장 마감', '까닭 한 줄과 지켜볼래요');
+  await tapEl('.news-related');
+  const closed = await c.eval(`document.querySelector('.stock-detail .act:disabled')?.textContent`);
+  check(closed?.includes('장 마감'), '장 마감에도 관련 종목 상세를 연다', closed ?? '없음');
+  await snap('04-closed', '장 마감의 종목 상세');
+
+  // 5. 업종·거시 속보는 기존 발견 목록으로 연결한다.
+  await open('1410-d10-art.tourist-boom-quiet', '.modal.nw');
+  await tapEl('.news-related');
+  const activeSector = () => c.eval(`document.querySelector('.discover-list .sectors [aria-pressed="true"]')?.textContent`);
+  const inSector = (name) => c.eval(`(() => {
+    const rows = [...document.querySelectorAll('.discover-list .row')];
+    return rows.length > 1 && rows.every(row => row.querySelector('.nm .sub').textContent.startsWith(${JSON.stringify(name)}));
+  })()`);
+  check(await activeSector() === '항공·여행' && await inSector('항공·여행'), '업종 속보 → 해당 업종의 전체 종목');
+  await tapEl('.discover-list .sectors button:nth-child(3)');
+  check(await activeSector() === '엔터' && await inSector('엔터'), '같은 업종 줄에서 다른 관련 업종으로 이동한다');
+  await snap('04-discover', '관련 업종 탐색');
+  await open('1410-d6-art.tariff-quiet', '.modal.nw');
+  await tapEl('.news-related');
+  check(await activeSector() === '모든 업종' && !(await has('.stock-detail')), '거시 속보 → 발견의 모든 업종');
 
   // 6. 폰을 보고 있어도 가로챈다 (보통 세기)
   check(await open('1410-open-official-lv1', '.event-layer.brk.fx1'), '폰을 연 채로도 속보 띠가 화면을 가로챈다');
@@ -112,33 +130,43 @@ try {
   check(calls.length >= 1 && calls.length <= 3, '결산에 오늘의 판단 한 줄씩(많아야 셋)', calls.join(' | '));
   await snap('06-settle', '결산', '오늘의 판단');
 
-  // 9. 짧은 모바일 창에서도 기사 본문과 모든 선택지를 한 화면에서 읽는다.
-  for (const [width, height, hash, count] of [[320, 568, '1410-official-own-still', 3], [320, 568, '1410-official-nobody-still', 2], [390, 660, '2100-official-own-still', 2]]) {
+  // 9. 모바일 창에서 원래 비율의 그림과 고정 버튼을 확인한다.
+  for (const [width, height, largeText] of [[320, 568, false], [390, 844, false], [320, 405, true]]) {
     await c.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
-    check(await open(hash, '.modal.nw'), `${width}×${height} 사건 창`);
+    check(await open('1410-official-own-still', '.modal.nw'), `${width}×${height} 사건 창`);
+    if (largeText) await c.eval(`document.documentElement.style.fontSize = '28px'`);
     await sleep(500);
     const fit = await c.eval(`(() => {
       const modal = document.querySelector('.modal.nw');
       const stage = document.querySelector('#stage').getBoundingClientRect();
       const r = modal.getBoundingClientRect();
-      const body = modal.querySelector('.why .txt');
-      const buttons = [...modal.querySelectorAll('.calls button')].map(b => b.getBoundingClientRect());
+      const article = modal.querySelector('.news-article');
+      const cut = modal.querySelector('.cut').getBoundingClientRect();
+      const image = modal.querySelector('.cut > img');
+      const buttons = [...modal.querySelectorAll('.news-actions button')].map(b => b.getBoundingClientRect());
+      const overflow = article.scrollHeight - article.clientHeight;
+      article.scrollTop = article.scrollHeight;
       return {
-        scroll: modal.scrollHeight - modal.clientHeight,
-        inside: r.top >= stage.top && r.bottom <= stage.bottom,
-        complete: body.scrollHeight <= body.clientHeight + 1 && !!body.textContent.trim(),
+        inside: r.top >= stage.top - 1 && r.bottom <= stage.bottom + 1,
+        ratio: cut.width / cut.height,
+        originalRatio: image?.naturalHeight ? image.naturalWidth / image.naturalHeight : 358 / 240,
+        overflow,
+        scrolled: overflow === 0 || article.scrollTop > 0,
         actions: buttons.length,
-        touch: buttons.every(b => b.height >= 43.5 && b.bottom <= r.bottom),
+        touch: buttons.every((b, i) => b.height >= 43.5 && b.bottom <= r.bottom && modal.querySelectorAll('.news-actions button')[i].getBoundingClientRect().top === b.top),
       };
     })()`);
-    check(fit.scroll <= 1 && fit.inside && fit.complete && fit.actions === count && fit.touch, '본문과 선택지가 스크롤 없이 한 화면', JSON.stringify(fit));
-    await snap(`07-fit-${width}-${count}`, '본문과 선택지가 한 화면');
+    const expectedScroll = largeText ? fit.overflow > 0 : fit.overflow <= 1;
+    check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.actions === 2 && fit.touch && fit.scrolled && expectedScroll,
+      '그림 비율과 고정 버튼, 짧은 화면의 본문 스크롤', JSON.stringify(fit));
+    await c.eval(`document.querySelector('.news-article').scrollTop = 0`);
+    await snap(`07-fit-${width}-${height}`, '수채화와 관련 종목 버튼');
   }
 } catch (e) {
   bad++;
   console.log('실패  ', e.message);
 } finally {
-  gallery(items, join(OUT, 'index.html'), '속보·사건 창·판단 카드');
+  gallery(items, join(OUT, 'index.html'), '속보와 개미증권');
   c.close();
   srv.stop();
 }

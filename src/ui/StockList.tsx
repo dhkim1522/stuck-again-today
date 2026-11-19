@@ -1,8 +1,8 @@
 // 내 주식 탭(총 자산, 주식·주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
 // 시안: docs/pixel/list.src.html. 총 자산과 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
-import { useId, useRef, useState } from 'react';
-import { SECTORS } from '../data/sectors.ts';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio, type Portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
@@ -261,17 +261,33 @@ export function MineList({
 }
 
 /** 발견 탭: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다(버튼 하나로 상승률순 ↔ 하락률순) */
-export function DiscoverList({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (id: string) => void }) {
-  const [sector, setSector] = useState(-1);
+export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen }: {
+  game: Game;
+  t: GameTime;
+  sector?: SectorId;
+  related: readonly SectorId[];
+  onSectorChange: (sector?: SectorId) => void;
+  onOpen: (id: string) => void;
+}) {
   const [query, setQuery] = useState('');
   const [up, setUp] = useState(() => !devFlags.includes('down'));
   const scroll = useRef<HTMLDivElement>(null);
+  const sectorBar = useRef<HTMLDivElement>(null);
+  const filters = [
+    ...related.map((id) => SECTORS.find((s) => s.id === id)).filter((s) => s !== undefined),
+    ...SECTORS.filter((s) => !related.includes(s.id)),
+  ];
+  useLayoutEffect(() => {
+    const bar = sectorBar.current;
+    const active = bar?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (bar && active) bar.scrollLeft = Math.max(0, active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2);
+  }, [sector]);
   const heldQty = new Map(Object.entries(game.account.holdings).map(([id, h]) => [id, h.qty]));
   const toTop = () => {
     if (scroll.current) scroll.current.scrollTop = 0;
   };
   const hit = movers(t)
-    .filter((q) => (sector < 0 || q.stock.sector === SECTORS[sector]!.id) && match(q.stock.name, query))
+    .filter((q) => (!sector || q.stock.sector === sector) && match(q.stock.name, query))
     .sort((x, y) => (up ? y.change - x.change : x.change - y.change));
 
   return (
@@ -293,27 +309,24 @@ export function DiscoverList({ game, t, onOpen }: { game: Game; t: GameTime; onO
             />
           </label>
         </div>
-        <div className="sectors" role="group" aria-label="업종">
-          {['모든 업종', ...SECTORS.map((s) => s.name)].map((n, i) => (
+        <div className="sectors" ref={sectorBar} role="group" aria-label="업종">
+          {[{ id: undefined, name: '모든 업종' }, ...filters].map(({ id, name }) => (
             <button
-              key={n}
+              key={name}
               type="button"
               className="t9 px6"
-              aria-pressed={sector === i - 1}
-              onClick={(e) => {
-                setSector(i - 1);
-                const b = e.currentTarget;
-                const sectors = b.parentElement!;
-                sectors.scrollLeft = Math.max(0, b.offsetLeft - (sectors.clientWidth - b.offsetWidth) / 2);
+              aria-pressed={sector === id}
+              onClick={() => {
+                onSectorChange(id);
                 toTop();
               }}
             >
-              {n}
+              {name}
             </button>
           ))}
         </div>
         <div className="discover-results">
-          <span className="count t9 sub">{sector < 0 && !query.trim() ? '모든 종목' : '찾은 종목'} {hit.length}개</span>
+          <span className="count t9 sub">{!sector && !query.trim() ? '모든 종목' : '찾은 종목'} {hit.length}개</span>
           <SortButton up={up} onClick={() => { setUp(!up); toTop(); }} />
         </div>
       </div>

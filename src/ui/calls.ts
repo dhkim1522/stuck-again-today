@@ -1,6 +1,5 @@
-// 판단 카드 (사용자 결정 2026-11-17, 기획서 7장 "친구 피드백 뒤 결정"): 사건 창에서 바로 살래요 / 팔래요 / 지켜볼래요를 고르고,
-// 그날 고른 판단과 그 뒤 결과를 20시 결산에 한 줄씩 보여 준다("오늘의 판단: 로봇친구 매수 → +4.2%"). 많아야 세 줄.
-// 살래요·팔래요는 그 종목 주문 화면으로 바로 간다. 실제로 체결되면 그 값에서, 체결하지 않았으면 지켜본 것으로 친다.
+// 기업 속보를 통해 연 종목 화면에서 체결한 주문을 20시 결산의 "오늘의 판단"에 보여 준다.
+// 이전 저장의 매수·매도 선택과 지켜봄 기록도 같은 형식으로 읽는다.
 
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -25,17 +24,18 @@ export interface Call {
 /** 결산에 남기는 날 수 (그보다 오래된 판단은 지운다) */
 const KEEP_DAYS = 10;
 
-/** 사건 창에서 고른다. 그날 소식에서 고른 것만 남긴다 (뉴스 탭에서 지난 소식을 다시 열어 고른 것은 남기지 않는다) */
-export function choose(g: Game, e: NewsEntry, kind: CallKind, t: GameTime): void {
-  const stock = e.item.stock;
-  if (!stock || e.day !== t.day) return;
-  const rest = (g.calls ?? []).filter((c) => c.news !== e.item.id && c.day > t.day - KEEP_DAYS);
-  g.calls = [...rest, { day: t.day, news: e.item.id, stock, kind, price: world.price(stock, t) }];
+function saveCall(g: Game, call: Call): void {
+  const rest = (g.calls ?? []).filter((c) => c.news !== call.news && c.day > call.day - KEEP_DAYS);
+  g.calls = [...rest, call];
   save(g);
 }
 
-/** 주문이 체결됐다: 그날 그 종목에서 같은 쪽으로 고른 판단(아직 체결 전)을 체결한 값으로 */
-export function traded(g: Game, stock: string, side: 'buy' | 'sell', price: number, t: GameTime): void {
+/** 체결 뒤 오늘의 판단을 남긴다. 이전 저장에 있던 미체결 판단도 체결가를 반영한다. */
+export function traded(g: Game, stock: string, side: 'buy' | 'sell', price: number, t: GameTime, news?: NewsEntry): void {
+  if (news?.item.stock === stock && news.day === t.day) {
+    saveCall(g, { day: t.day, news: news.item.id, stock, kind: side, price, done: true });
+    return;
+  }
   const c = (g.calls ?? []).filter((x) => x.day === t.day && x.stock === stock && x.kind === side && !x.done).pop();
   if (!c) return;
   c.done = true;

@@ -37,6 +37,9 @@ export const TEST_TOOLS = (() => {
   }
 })();
 
+/** 테스트 배포에서만 열며, 체험의 매매와 선택은 이 창에서만 보관한다. */
+export const firstDayTrial = import.meta.env.MODE === 'testing' && new URLSearchParams(location.search).get('first-day') === '1';
+
 interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
@@ -189,7 +192,7 @@ function keepWorld(day: number): void {
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
-const devHash = location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
+const devHash = firstDayTrial ? null : location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
   if (!devHash) return null;
   const hh = Number(devHash[1]);
@@ -223,11 +226,11 @@ function takeArt(tail: string): { rest: string; art: { tpl: string; stage?: stri
 const devTail = takeArt(devHash?.[3] ?? '');
 /** 화면 확인용 -art.<사건 id>.<단계> (App.tsx devEvent) */
 export const devArt = devTail.art;
-export const devFlags: string[] = devTail.rest.split('-').filter(Boolean);
+export const devFlags: string[] = firstDayTrial ? ['nobody'] : devTail.rest.split('-').filter(Boolean);
 /** 화면 확인용: -x60 처럼 붙이면 세운 시각에서 60배로 흐른다 */
 const devSpeed = Number(devFlags.find((f) => /^x\d+$/.test(f))?.slice(1) ?? 0);
 const devStart = Date.now();
-export const devMode = frozenAt != null || /^#(start|sleep)/.test(location.hash);
+export const devMode = firstDayTrial || frozenAt != null || /^#(start|sleep)/.test(location.hash);
 
 /** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 봄(3~5월)이면 봄 판(벚나무), 아니면 그대로 */
 export function alleyScene(season: string, weather: string): string {
@@ -244,6 +247,7 @@ export function startScene(): string {
 }
 
 export function load(): Game | null {
+  if (firstDayTrial) return start('체험', false);
   if (devMode) return /^#start(-|$)/.test(location.hash) ? null : devGame();
   try {
     const raw = localStorage.getItem(KEY);

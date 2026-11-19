@@ -546,6 +546,7 @@ function drawCard(a: Account, world: GameWorld, day: number, minute: number): Ca
   const lastShown = new Map<string, number>();
   for (const c of a.cards) lastShown.set(c.card, c.day);
   const eligible = LIFE_CARDS.filter((card) => {
+    if (card.weight <= 0) return false;
     const last = lastShown.get(card.id);
     if (last !== undefined && day - last < card.cooldown) return false;
     return cardMatches(card, cond);

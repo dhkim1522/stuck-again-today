@@ -1,5 +1,5 @@
 // 생활 이벤트 카드 (기획서 6장). 주 1~2회 뜨는 주인공의 일상. 한 묶음 더하면 카드가 늘어난다.
-// 화면은 docs/pixel/life.src.html 시안을 따른다: 작은 도트 그림, "생활" 딱지, 제목, 설명, 돈 한 줄, 버튼.
+// 화면은 "생활" 딱지, 제목, 설명, 그림, 돈 한 줄과 버튼을 사용한다.
 //
 // 두 가지 모양
 // - 확인만 하는 카드: label과 cash를 적는다. 뜨는 순간 돈이 들어오거나 나가고 "확인"만 누른다.
@@ -32,6 +32,8 @@ export interface LifeCard {
   id: string;
   /** 작은 도트 그림 이름 (docs/pixel/life-icons.js) */
   pic: string;
+  /** 새 수채화 컷이 있는 카드. 없으면 작은 도트 그림을 사용한다 */
+  art?: { scene: string; alt: string };
   title: string;
   text: string;
   /** 확인만 하는 카드: 돈 한 줄의 이름표와 금액 */
@@ -53,13 +55,15 @@ export interface LifeCard {
     /** 진행 중인 시장 이벤트 (events.ts의 이름표) */
     event?: string[];
   };
-  /** 자주 나오는 정도. 1이 보통 */
+  /** 자주 나오는 정도. 1이 보통, 0은 직접 재현하는 카드 */
   weight: number;
   /** 조건이 맞는 날에는 (쉬는 기간이 아니면) 반드시 뜬다. 명절·연말처럼 그날만의 카드에 쓴다 */
   always?: boolean;
   /** 한 번 뜬 뒤 다시 뜨기까지 쉬는 거래일 수 */
   cooldown: number;
 }
+
+export const COWORKER_DINNER_ID = 'coworker-dinner';
 
 export const LIFE_CARDS: LifeCard[] = [
   {
@@ -273,5 +277,18 @@ export const LIFE_CARDS: LifeCard[] = [
     when: { event: ['new-flu'] },
     weight: 3,
     cooldown: 30,
+  },
+  {
+    id: COWORKER_DINNER_ID,
+    pic: 'mug',
+    art: { scene: 'coworkerDinner', alt: '퇴근 뒤 작은 식당에서 저녁을 먹는 동기들' },
+    title: '동기가 저녁을 먹자고 했다',
+    text: '월급날도 아닌데 고기를 먹자고 한다. 저녁을 같이 먹을까?',
+    choices: [
+      { label: '같이 먹는다', cash: -28000, after: '배는 든든하다. 내일 점심은 김밥이다.' },
+      { label: '집에 간다', cash: 0, after: '저녁은 집에서 먹었다. 단톡방에 고기 사진이 올라왔다.' },
+    ],
+    weight: 0,
+    cooldown: 0,
   },
 ];

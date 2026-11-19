@@ -3,6 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
+import { COWORKER_DINNER_ID } from '../data/lifeCards.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -40,7 +41,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, start, startFastForward, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, firstDayTrial, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, skipMinutes, start, startFastForward, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -65,9 +66,10 @@ import './lobby.css';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
+type TrialPhase = 'work' | 'rumor' | 'dinner' | 'settle';
 
 export function App() {
-  const [entryInvite] = useState(inviteCodeFrom);
+  const [entryInvite] = useState(() => firstDayTrial ? null : inviteCodeFrom());
   const [game, setGame] = useState<Game | null>(() => {
     const g = load() ?? (toolsRequested ? start('테스트', false) : null);
     // 이미 하던 사람이 초대 링크를 열었다: 선물 없이 서로 친구만 (가입 전이면 가입한 뒤에, invite.ts)
@@ -79,9 +81,10 @@ export function App() {
   });
   const [playing, setPlaying] = useState(() => devMode || toolsRequested || !!(game && (entryInvite || history.state?.[CLOUD_RESUME])));
   const [cloud, setCloud] = useState<CloudConflict | null>(() => game && devFlags.includes('conflict') ? devConflict(game, now(game)) : null);
+  const [trialPhase, setTrialPhase] = useState<TrialPhase>('work');
   const [firstMorning, setFirstMorning] = useState(false);
   // 오프닝 컷 (처음 시작에서 출근하기를 누른 뒤): 이름. 화면 확인용 #start-cut3(-still)은 셋째 컷부터
-  const devCut = location.hash.match(/^#start-cut(\d)(-still)?$/);
+  const devCut = firstDayTrial ? null : location.hash.match(/^#start-cut(\d)(-still)?$/);
   const [opening, setOpening] = useState<string | null>(() => (devCut ? '동현' : null));
   // 게임의 뒤로 가기 기록이 얹히기 전에 다른 기기 저장의 진입 표시를 지운다.
   useLayoutEffect(() => {
@@ -117,6 +120,8 @@ export function App() {
         <Play
           game={game}
           firstMorning={firstMorning}
+          trialPhase={trialPhase}
+          onTrialPhase={setTrialPhase}
           cloud={cloud}
           onCloud={setCloud}
           onLobby={() => {
@@ -483,9 +488,11 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
+function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, onLobby }: {
   game: Game;
   firstMorning: boolean;
+  trialPhase: TrialPhase;
+  onTrialPhase: (phase: TrialPhase) => void;
   cloud: CloudConflict | null;
   onCloud: (conflict: CloudConflict | null) => void;
   onLobby: () => void;
@@ -499,7 +506,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   const socialVer = useSocial();
   // 적어 둔 초대 코드가 있고 계정이 있으면(가입·로그인 직후 포함) 그 사람과 서로 친구 (invite.ts)
   useEffect(() => {
-    if (pendingInvite() && social.me()) void followInvite(social);
+    if (!firstDayTrial && pendingInvite() && social.me()) void followInvite(social);
   }, [socialVer]);
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
   // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
@@ -729,9 +736,44 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     save(game);
   }, [open, game]);
   const watched = useRef(t);
+  const trialBlocked = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
+  const trialDinnerChosen = game.account.cards.some((c) => c.card === COWORKER_DINNER_ID && c.day === t.day && !c.pending);
+  useEffect(() => {
+    if (!firstDayTrial || trialBlocked || t.day !== game.account.startDay || trialPhase === 'settle') return;
+    if (trialPhase === 'work' && t.minute < TIME.preOpen) return;
+    if (trialPhase === 'dinner' && !trialDinnerChosen) return;
+
+    const id = window.setTimeout(() => {
+      const moveTo = (minute: number) => {
+        const remaining = minute - now(game).minute;
+        if (remaining > 0) skipMinutes(game, remaining);
+        const at = tick(game);
+        watched.current = at;
+        setT(at);
+      };
+      if (trialPhase === 'work') {
+        const item = world.day(t.day).news.find((e) => e.stock === 'black-gold' && e.template === 'earnings' && e.stage === 'rumor');
+        if (!item) return;
+        moveTo(item.minute);
+        setQueue([{ item, day: t.day }]);
+        onTrialPhase('rumor');
+      } else if (trialPhase === 'rumor') {
+        const minute = 18 * 60 + 30;
+        game.account.cards.push({ key: `${world.calendar.dateOf(t.day)}:${COWORKER_DINNER_ID}`, card: COWORKER_DINNER_ID, day: t.day, minute, pending: true });
+        moveTo(minute);
+        onTrialPhase('dinner');
+      } else {
+        moveTo(TIME.afterClose);
+        onTrialPhase('settle');
+      }
+    }, trialPhase === 'rumor' ? 800 : 300);
+    return () => window.clearTimeout(id);
+  }, [game, t.day, t.minute, trialBlocked, trialDinnerChosen, trialPhase, onTrialPhase]);
   useEffect(() => {
     const p = watched.current;
     watched.current = t;
+    // 체험 중에는 고른 속보만 보여 준다. 주가와 뉴스 탭의 시세·이력은 원래 세상을 따른다.
+    if (firstDayTrial && trialPhase !== 'settle') return;
     // 다음 소식까지 감는 중: 멈출 자리가 첫 소식이라 그사이 소식은 없다. 멈출 때 그 분의 소식을 띄운다(ffFinish)
     if (game.ff) return;
     // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
@@ -792,7 +834,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       return;
     }
     // 처음 안내는 한 줄씩 표시한다. 종목 화면에서는 신용 안내만 바로 띄운다.
-    if (!activeGuide && !guideCovered && !viewingStock) {
+    if (!firstDayTrial && !activeGuide && !guideCovered && !viewingStock) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -1435,7 +1477,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
             // 첫날 따라 하기: 산 뒤 처음 본 결산을 닫았다
             if (firstDayOn(game) && game.account.everBought) passStep(game, 'settle');
             // 처음 결산을 닫은 뒤 한 번 "알림 받을까요?"
-            if (!notifyState(game).asked && canNotify()) setAskNotify(true);
+            if (!firstDayTrial && !notifyState(game).asked && canNotify()) setAskNotify(true);
             setSettle(null);
           }}
         />

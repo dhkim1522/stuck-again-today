@@ -109,3 +109,29 @@
 #stage .scene-event-card .money { gap: 4px 8px; padding: 6px 10px 8px; }
 #stage .scene-event-card .money > div { gap: 4px 8px; flex-wrap: wrap; }
 #stage .scene-event-card .btns { gap: 6px; }
+
+#stage .scene-event-card.has-life-art { overflow: hidden; }
+#stage .has-life-art .scene-event-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#stage .has-life-art .life-illustration {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 4;
+  max-height: clamp(70px, calc(var(--stage-height) - 380px), 170px);
+  object-fit: contain;
+  border-radius: 3px;
+}
+#stage .has-life-art > .btns {
+  padding: 8px 14px 12px;
+  border-block-start: 1px solid var(--line);
+  background: var(--ui-header);
+}
+#stage .has-life-art > .btns button span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.875rem;
+}

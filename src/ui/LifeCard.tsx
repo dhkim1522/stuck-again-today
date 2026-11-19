@@ -1,5 +1,5 @@
 // 생활 카드 모달. 시안: docs/pixel/life.src.html
-// 큰 그림 없이 작은 도트 그림 하나와 `생활` 딱지, 제목, 설명, 돈 한 줄. 선택지가 있으면 버튼 두 개,
+// 수채화 컷이 있는 카드에는 그림을, 다른 카드에는 작은 도트 아이콘을 보여 준다. 선택지가 있으면 버튼 두 개,
 // 고르면 같은 카드 안에서 결과 한 줄과 돈, `확인`으로 바뀐다. 확인만 하는 카드의 돈은 뜰 때 이미 오갔다.
 
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -12,6 +12,7 @@ import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
 import { PanelHeader } from './UiChrome.tsx';
+import { eventImageUrl } from './watercolor.ts';
 import './event-layout.css';
 
 function Money({ label, cash }: { label: string; cash: number }) {
@@ -40,8 +41,14 @@ export function LifeCardModal({
   const { title, text } = cardText(shown, (id) => stockOf(id).name);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
   const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
+  const [failedArt, setFailedArt] = useState<string>();
+  const illustration = card.art ? eventImageUrl(card.art.scene) : undefined;
+  const hasArt = !!illustration && illustration !== failedArt;
   const pic = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => drawLifeIcon(pic.current!.getContext('2d')!, card.pic), [card.pic]);
+  useLayoutEffect(() => {
+    const context = pic.current?.getContext('2d');
+    if (context) drawLifeIcon(context, card.pic);
+  }, [card.pic, hasArt]);
 
   const choose = (i: 0 | 1) => {
     if (!preview) {
@@ -53,15 +60,31 @@ export function LifeCardModal({
   const ch = picked != null ? card.choices?.[picked] : undefined;
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
   const [leaving, close] = useLeave(onClose, shown);
+  const actions = (
+    <div className="btns">
+      {card.choices && picked == null ? (
+        card.choices.map((choice, i) => (
+          <button key={choice.label} type="button" className="btn ui-action t11" onClick={() => choose(i as 0 | 1)}>
+            {choice.label}
+            {hasArt && <span className={tone(choice.cash) || 'sub'}>{signedWon(choice.cash)}</span>}
+          </button>
+        ))
+      ) : (
+        <button type="button" className="btn main ui-action t11b" onClick={close}>
+          확인
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal scene-event-card ui-panel" role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
+      <div className={`modal card-modal scene-event-card ui-panel${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
         <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={!card.choices || picked != null ? close : undefined} />
         <div className="scene-event-content">
           <div className="top">
-            <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />
+            {!hasArt && <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />}
             <div className="meta col">
               <span className="t9 sub">
                 {shown.day === t.day ? '오늘' : '그날'} {formatMinute(shown.minute)}
@@ -72,6 +95,7 @@ export function LifeCardModal({
           <p className={`t9 txt${ch ? ' swap' : ''}`} key={ch ? 'after' : 'text'}>
             {ch ? fill(ch.after) : text}
           </p>
+          {hasArt && <img className="life-illustration" src={illustration} alt={card.art?.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
           {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
           {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
           {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (
@@ -80,20 +104,9 @@ export function LifeCardModal({
               <span className="t11">{stockOf(shown.stock).name}</span>
             </div>
           )}
-          <div className="btns">
-            {card.choices && picked == null ? (
-              card.choices.map((c, i) => (
-                <button key={c.label} type="button" className="btn ui-action t11" onClick={() => choose(i as 0 | 1)}>
-                  {c.label}
-                </button>
-              ))
-            ) : (
-              <button type="button" className="btn main ui-action t11b" onClick={close}>
-                확인
-              </button>
-            )}
-          </div>
+          {!hasArt && actions}
         </div>
+        {hasArt && actions}
       </div>
     </div>
   );

@@ -189,6 +189,12 @@ describe('자산 단계와 갈림길', () => {
     expect(new Set(MILESTONES.map((m) => m.id)).size).toBe(MILESTONES.length);
     for (let i = 1; i < MILESTONES.length; i++) expect(MILESTONES[i]!.at).toBeGreaterThan(MILESTONES[i - 1]!.at);
   });
+  it('켜진 갈림길마다 수채화 파일과 대체 설명이 있다', () => {
+    for (const fork of MILESTONES.filter((m) => m.on)) {
+      expect(fork.art.alt.trim(), fork.id).toBeTruthy();
+      expect(eventImageUrl(fork.art.scene), fork.id).toBeTruthy();
+    }
+  });
 });
 
 describe('사건 도감 이름', () => {

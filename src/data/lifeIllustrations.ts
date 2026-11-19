@@ -17,6 +17,7 @@ export const lifeIllustrations: Record<string, { scene: string; alt: string }> =
   lotto: { scene: 'lifeLotto', alt: '책상 위 복권과 작은 당첨금' },
   'boss-birthday': { scene: 'lifeGift', alt: '책상 위에 놓인 작은 선물과 봉투' },
   secondhand: { scene: 'lifeSecondhand', alt: '포장 상자 곁에 놓인 중고 모니터' },
+  'secondhand-monitor': { scene: 'lifeSecondhand', alt: '포장 상자 곁에 놓인 중고 모니터' },
   'bus-fare': { scene: 'lifeCommute', alt: '정류장 벤치에 놓인 교통카드와 우산' },
   'dinner-canceled': { scene: 'lifeMessages', alt: '식탁 위 휴대폰에 도착한 대화' },
   'coworker-dinner': { scene: 'coworkerDinner', alt: '퇴근 뒤 작은 식당에서 저녁을 먹는 동기들' },

@@ -8,7 +8,7 @@ import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { buy, cardText, conditionsFor, dinnerFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
@@ -21,7 +21,7 @@ import { checkGuides, nextGuide, urgentGuide } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
 import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
-import { endFirstDay, firstDayOn, passStep, type StepId } from './firstDay.ts';
+import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
 import './hud-controls.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -41,7 +41,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, firstDayTrial, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, skipMinutes, start, startFastForward, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, firstDayTrial, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -66,7 +66,6 @@ import './lobby.css';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
-type TrialPhase = 'work' | 'rumor' | 'dinner' | 'settle';
 
 export function App() {
   const [entryInvite] = useState(() => firstDayTrial ? null : inviteCodeFrom());
@@ -81,7 +80,6 @@ export function App() {
   });
   const [playing, setPlaying] = useState(() => devMode || toolsRequested || !!(game && (entryInvite || history.state?.[CLOUD_RESUME])));
   const [cloud, setCloud] = useState<CloudConflict | null>(() => game && devFlags.includes('conflict') ? devConflict(game, now(game)) : null);
-  const [trialPhase, setTrialPhase] = useState<TrialPhase>('work');
   const [firstMorning, setFirstMorning] = useState(false);
   // 오프닝 컷 (처음 시작에서 출근하기를 누른 뒤): 이름. 화면 확인용 #start-cut3(-still)은 셋째 컷부터
   const devCut = firstDayTrial ? null : location.hash.match(/^#start-cut(\d)(-still)?$/);
@@ -120,8 +118,6 @@ export function App() {
         <Play
           game={game}
           firstMorning={firstMorning}
-          trialPhase={trialPhase}
-          onTrialPhase={setTrialPhase}
           cloud={cloud}
           onCloud={setCloud}
           onLobby={() => {
@@ -138,7 +134,7 @@ export function App() {
           onStart={(name) => {
             track('start');
             // 저장은 바로 만든다(컷 도중에 닫아도 다음엔 07:00 아침부터). 컷이 끝나면 처음 아침으로
-            setGame(start(name));
+            setGame(devMode ? start(name) : startFirstDay(name));
             setOpening(name);
             setPlaying(true);
             // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
@@ -488,17 +484,16 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, onLobby }: {
+function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   game: Game;
   firstMorning: boolean;
-  trialPhase: TrialPhase;
-  onTrialPhase: (phase: TrialPhase) => void;
   cloud: CloudConflict | null;
   onCloud: (conflict: CloudConflict | null) => void;
   onLobby: () => void;
 }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
+  const [resumedTrade] = useState(() => game.firstDayPhase === 'trade' && t.day === game.account.startDay && t.minute < TIME.afterClose ? firstDayRumor(game) : undefined);
   // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
   useState(() => (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
   useState(() => devFlags.includes('shot') && devShot(game));
@@ -626,18 +621,21 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
     setFw(start);
   };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => !note && !settings && !fw && (devFlags.includes('open') || (!devMode && loadOpen())));
+  const [open, setOpenState] = useState(() => !note && !settings && !fw && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
     if (v) {
       setNote(null);
       setSettings(null);
       setFw(null);
+    } else if (game.firstDayPhase === 'trade') {
+      setFirstDayPhase(game, 'dinner');
     }
     if (!devMode) saveOpen(v);
   };
   const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('discover') ? 'discover' : 'mine'));
   const [view, setView] = useState<PhoneView>(() => {
+    if (resumedTrade?.item.stock) return { kind: 'stock', id: resumedTrade.item.stock, news: resumedTrade };
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
   });
@@ -737,56 +735,64 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
   }, [open, game]);
   const watched = useRef(t);
   const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
-  const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? dinnerFollowUp(game.account, t.day) : undefined;
-  const followUpId = `dinner-follow-up:${t.day}`;
+  const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
+  const followUpId = `life-follow-up:${t.day}`;
+  const sawFollowUp = game.seen.includes(followUpId) || game.seen.includes(`dinner-follow-up:${t.day}`);
   const [followUpDay, setFollowUpDay] = useState<number | null>(null);
   const visibleFollowUp = !sceneBusy && followUpDay === t.day ? followUp : undefined;
   useEffect(() => {
-    if (!followUp || sceneBusy || document.hidden || game.seen.includes(followUpId)) return;
+    if (!followUp || sceneBusy || document.hidden || sawFollowUp) return;
     markSeen(game, followUpId);
     setFollowUpDay(t.day);
-  }, [game, followUp, followUpId, sceneBusy, t]);
+  }, [game, followUp, followUpId, sceneBusy, sawFollowUp, t]);
   useEffect(() => {
     if (followUpDay === null) return;
     const id = window.setTimeout(() => setFollowUpDay(null), 12_000);
     return () => window.clearTimeout(id);
   }, [followUpDay]);
 
-  const trialDinnerChosen = game.account.cards.some((c) => c.card === COWORKER_DINNER_ID && c.day === t.day && !c.pending);
+  const firstDayPhase = t.day === game.account.startDay ? game.firstDayPhase : undefined;
+  const firstDayNews = shown && firstDayPhase === 'rumor' && !shown.preview && shown.entry.item.id === firstDayRumor(game)?.item.id;
+  const firstDayDinner = firstDayPhase === 'dinner' && t.minute >= COWORKER_DINNER_MINUTE
+    ? game.account.cards.find((c) => c.card === COWORKER_DINNER_ID && c.day === t.day)
+    : undefined;
   useEffect(() => {
-    if (!firstDayTrial || sceneBusy || t.day !== game.account.startDay || trialPhase === 'settle') return;
-    if (trialPhase === 'work' && t.minute < TIME.preOpen) return;
-    if (trialPhase === 'dinner' && !trialDinnerChosen) return;
+    if (!game.firstDayPhase) return;
+    if (!firstDayPhase) {
+      setFirstDayPhase(game, undefined);
+      return;
+    }
+    if (sceneBusy || document.hidden || t.minute < TIME.preOpen) return;
+    if (firstDayPhase === 'dinner' && t.minute >= COWORKER_DINNER_MINUTE) return;
+    if (firstDayPhase === 'settle' && t.minute >= TIME.afterClose) return;
 
     const id = window.setTimeout(() => {
-      const moveTo = (minute: number) => {
-        const remaining = minute - now(game).minute;
-        if (remaining > 0) skipMinutes(game, remaining);
-        const at = tick(game);
+      const current = now(game);
+      if (document.hidden || current.day !== game.account.startDay || game.firstDayPhase !== firstDayPhase) return;
+      const moveTo = (phase: Game['firstDayPhase'], minute?: number) => {
+        const at = setFirstDayPhase(game, phase, minute);
         watched.current = at;
         setT(at);
       };
-      if (trialPhase === 'work') {
-        const item = world.day(t.day).news.find((e) => e.stock === 'black-gold' && e.template === 'earnings' && e.stage === 'rumor');
-        if (!item) return;
-        moveTo(item.minute);
-        setQueue([{ item, day: t.day }]);
-        onTrialPhase('rumor');
-      } else if (trialPhase === 'rumor') {
-        moveTo(COWORKER_DINNER_MINUTE);
-        onTrialPhase('dinner');
+      if (firstDayPhase === 'work' || firstDayPhase === 'rumor') {
+        // 오래 닫아 둔 채 저녁이 됐으면 지나간 소식을 다시 끼워 넣지 않는다.
+        const entry = current.minute < COWORKER_DINNER_MINUTE && firstDayRumor(game);
+        if (!entry) return moveTo(undefined);
+        moveTo('rumor', entry.item.minute);
+        setQueue([entry]);
+      } else if (firstDayPhase === 'trade' || firstDayPhase === 'dinner') {
+        moveTo('dinner', COWORKER_DINNER_MINUTE);
       } else {
-        moveTo(TIME.afterClose);
-        onTrialPhase('settle');
+        moveTo('settle', TIME.afterClose);
       }
-    }, trialPhase === 'rumor' ? 800 : 300);
+    }, firstDayPhase === 'dinner' || firstDayPhase === 'trade' ? 800 : 300);
     return () => window.clearTimeout(id);
-  }, [game, t.day, t.minute, sceneBusy, trialDinnerChosen, trialPhase, onTrialPhase]);
+  }, [game, t, sceneBusy, firstDayPhase]);
   useEffect(() => {
     const p = watched.current;
     watched.current = t;
-    // 체험 중에는 고른 속보만 보여 준다. 주가와 뉴스 탭의 시세·이력은 원래 세상을 따른다.
-    if (firstDayTrial && trialPhase !== 'settle') return;
+    // 첫날에는 이 흐름의 속보만 띄운다. 주가와 뉴스 탭의 시세·이력은 원래 세상을 따른다.
+    if (firstDayPhase && firstDayPhase !== 'settle') return;
     // 다음 소식까지 감는 중: 멈출 자리가 첫 소식이라 그사이 소식은 없다. 멈출 때 그 분의 소식을 띄운다(ffFinish)
     if (game.ff) return;
     // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
@@ -847,7 +853,7 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
       return;
     }
     // 처음 안내는 한 줄씩 표시한다. 종목 화면에서는 신용 안내만 바로 띄운다.
-    if (!firstDayTrial && !activeGuide && !guideCovered && !viewingStock) {
+    if (!firstDayTrial && !firstDayPhase && !activeGuide && !guideCovered && !viewingStock) {
       const gl = nextGuide(game);
       if (gl) {
         seeGuide(game, gl.id);
@@ -872,7 +878,7 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
       });
       return;
     }
-    const c = nextCard(game, t);
+    const c = firstDayDinner ?? nextCard(game, t);
     if (c && (!open || !alerted.current.has(c.key))) {
       const openCard = () => {
         markSeen(game, `card:${c.key}`);
@@ -1472,7 +1478,12 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
         />
       )}
       {blink > 0 && <div key={blink} className="blink-dark" />}
-      {card && <LifeCardModal game={game} t={t} shown={card} preview={card.preview} onClose={() => setCard(null)} />}
+      {card && (
+        <LifeCardModal game={game} t={t} shown={card} preview={card.preview} onClose={() => {
+          if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
+          setCard(null);
+        }} />
+      )}
       {join && (
         <JoinCard
           shown={join}
@@ -1493,6 +1504,10 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
           rec={settle}
           onCard={() => setCardPv({ rec: settle, from: 'settle' })}
           onClose={() => {
+            if (firstDayPhase) {
+              setFirstDayPhase(game, undefined);
+              track('firstday-done');
+            }
             markSeen(game, `settle:${settle.day}`);
             track('settle');
             // 첫날 따라 하기: 산 뒤 처음 본 결산을 닫았다
@@ -1530,9 +1545,13 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
           t={t}
           entry={shown.entry}
           level={shown.level}
-          onClose={() => setShown(null)}
+          onClose={() => {
+            if (firstDayNews) setFirstDayPhase(game, 'dinner');
+            setShown(null);
+          }}
           onRelated={() => {
             const { item } = shown.entry;
+            if (firstDayNews) setFirstDayPhase(game, 'trade');
             setShown(null);
             setOpen(true);
             if (item.stock) {

@@ -8,8 +8,16 @@ import { FIRST_DAY, type FirstDayStep } from '../data/guide.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { save, type Game } from './game.ts';
+import type { NewsEntry } from './news.ts';
 
 export type StepId = 'work' | 'phone' | 'discover' | 'pick' | 'buy' | 'qty' | 'confirm' | 'wait' | 'clock' | 'close' | 'speed' | 'settle' | 'closeSleep' | 'sleep';
+
+/** 첫 출근 때 보는 속보는 평소 뉴스와 같은 소식이다. */
+export function firstDayRumor(g: Game): NewsEntry | undefined {
+  const day = g.account.startDay;
+  const item = g.world.day(day).news.find((e) => e.stock === 'black-gold' && e.template === 'earnings' && e.stage === 'rumor');
+  return item && { item, day };
+}
 
 /** 설명 단계는 다음 버튼으로 넘어간다. */
 const EXPLANATION_STEPS: StepId[] = ['wait', 'clock', 'speed'];

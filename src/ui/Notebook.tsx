@@ -5,7 +5,7 @@ import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { dinnerFollowUp, investProfit, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
+import { investProfit, lifeFollowUp, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
@@ -317,7 +317,7 @@ function Face({ pnl }: { pnl: number }) {
 function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec: DayRecord) => void }) {
   const past = game.account.days.slice(-7).reverse();
   const today = world.calendar.dateOf(t.day);
-  const todayFollowUp = t.minute >= TIME.preOpen && past[0]?.day !== t.day ? dinnerFollowUp(game.account, t.day) : undefined;
+  const todayFollowUp = t.minute >= TIME.preOpen && past[0]?.day !== t.day ? lifeFollowUp(game.account, t.day) : undefined;
   return (
     <>
       <PageHead title="일기" side="지난 결산 7일" />

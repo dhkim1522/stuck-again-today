@@ -9,7 +9,7 @@
 import * as net from '../net/index.ts';
 import { hashKey } from '../engine/rng.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, portfolio, loadAccount } from '../engine/player.ts';
+import { investProfit, portfolio, loadAccount, type CardShown } from '../engine/player.ts';
 import { WORLD, devMode, replaceSave, saveText, world } from './game.ts';
 import { social } from './social.ts';
 import { memberId } from './socialServer.ts';
@@ -63,16 +63,32 @@ function keep(s: CloudState): void {
 const tag = (data: string) => hashKey('save', data);
 
 /**
- * 이 저장에서 플레이어가 고른 것들의 꼬리표: 보유 종목·판 손익·갈림길·복권과 선물.
+ * 이 저장에서 플레이어가 고른 것들의 꼬리표: 보유 종목·판 손익·갈림길·복권과 선물·새 게임의 생활 선택.
  * 옛 저장과 기존 꼬리표를 계속 비교할 수 있게 resets 값도 포함한다.
  * 생활비·월급·결산처럼 시간이 흐르면 저절로 생기는 것은 넣지 않는다(두 기기에서 똑같이 생긴다)
  */
 export function markOf(data: string): number {
   try {
-    const s = JSON.parse(data) as { name?: string; account?: { holdings?: unknown; realized?: number; resets?: number; forks?: { id: string; choice?: string }[]; ledger?: { kind: string; day: number; minute: number }[] } };
+    const s = JSON.parse(data) as {
+      name?: string;
+      account?: {
+        holdings?: unknown;
+        realized?: number;
+        resets?: number;
+        forks?: { id: string; choice?: string }[];
+        ledger?: { kind: string; day: number; minute: number }[];
+        firstWeekStories?: boolean;
+        cards?: Pick<CardShown, 'key' | 'choice' | 'pending' | 'missed'>[];
+      };
+    };
     const a = s.account ?? {};
     const picks = (a.ledger ?? []).filter((e) => e.kind === 'lottery' || e.kind === 'gift').map((e) => `${e.kind}${e.day}.${e.minute}`);
-    return hashKey('mark', JSON.stringify([s.name, a.holdings, Math.round(a.realized ?? 0), a.resets, (a.forks ?? []).map((f) => `${f.id}:${f.choice ?? ''}`), picks]));
+    const mark = [s.name, a.holdings, Math.round(a.realized ?? 0), a.resets, (a.forks ?? []).map((f) => `${f.id}:${f.choice ?? ''}`), picks];
+    if (a.firstWeekStories) {
+      const choices = (a.cards ?? []).filter((c) => !c.pending && !c.missed && c.choice != null).map((c) => `${c.key}:${c.choice}`);
+      if (choices.length) mark.push(choices);
+    }
+    return hashKey('mark', JSON.stringify(mark));
   } catch {
     return 0;
   }

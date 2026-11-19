@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
+import { TIME } from '../data/time.ts';
+import { buy, chooseCard, dailyRecord } from '../engine/player.ts';
 
 // 브라우저 대신: 주소와 저장소만 흉내 낸다
 const store = new Map<string, string>();
@@ -8,6 +11,7 @@ vi.stubGlobal('localStorage', {
   setItem: (k: string, v: string) => void store.set(k, v),
 });
 const G = await import('./game.ts');
+const { firstDayRumor } = await import('./firstDay.ts');
 
 describe('게임 시계와 저장', () => {
   beforeAll(() => {
@@ -18,6 +22,7 @@ describe('게임 시계와 저장', () => {
 
   it('처음 시작은 세상의 첫 거래일(2026년 1월 2일) 07:00, 그 뒤로 현실과 같은 속도로 흐른다', () => {
     const g = G.start('물개');
+    expect(g.firstDayPhase).toBeUndefined();
     expect(G.world.calendar.dateOf(g.clock.game.day)).toBe('2026-01-02');
     expect(g.clock.game.day).toBe(0);
     expect(g.guide.firstDay).toEqual({ done: [] });
@@ -100,6 +105,57 @@ describe('게임 시계와 저장', () => {
     G.setSpeed(g, 60);
     vi.advanceTimersByTime(60_000);
     expect(G.now(g).minute).toBeCloseTo(8 * 60);
+  });
+});
+
+describe('새 게임 첫날', () => {
+  beforeAll(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 19, 9));
+  });
+  afterAll(() => vi.useRealTimers());
+
+  it('첫날의 소식, 실제 주문과 생활 선택, 결산이 같은 저장에 이어진다', () => {
+    const g = G.startFirstDay('첫 출근');
+    expect(g.guide.firstDay).toBeUndefined();
+    expect(G.load()!.firstDayPhase).toBe('work');
+    expect(G.load()!.account.firstWeekStories).toBe(true);
+    G.goToWork(g);
+    const { item, day } = firstDayRumor(g)!;
+    expect(item.minute).toBe(9 * 60 + 43);
+    const at = G.setFirstDayPhase(g, 'rumor', item.minute);
+    expect(G.load()!.firstDayPhase).toBe('rumor');
+    G.setFirstDayPhase(g, 'trade');
+    expect(buy(g.account, g.world, at, 'black-gold', 1).ok).toBe(true);
+    G.save(g);
+    const resumed = G.load()!;
+    expect(resumed.firstDayPhase).toBe('trade');
+    expect(resumed.account.holdings['black-gold']).toEqual({ avg: 67_800, qty: 1 });
+    const evening = G.setFirstDayPhase(resumed, 'dinner', COWORKER_DINNER_MINUTE);
+    const dinner = resumed.account.cards.find((c) => c.card === COWORKER_DINNER_ID)!;
+    expect(dinner.pending).toBe(true);
+    expect(chooseCard(resumed.account, dinner.key, 0, evening)).toBe(true);
+    G.save(resumed);
+    const afterDinner = G.load()!;
+    expect(afterDinner.firstDayPhase).toBe('dinner');
+    expect(afterDinner.account.cards.find((c) => c.key === dinner.key)?.choice).toBe(0);
+    expect(G.setFirstDayPhase(afterDinner, 'settle', TIME.afterClose)).toEqual({ day, minute: TIME.afterClose });
+    expect(dailyRecord(afterDinner.account, day)?.holdings).toEqual(expect.arrayContaining([expect.objectContaining({ stock: 'black-gold' })]));
+    G.setFirstDayPhase(afterDinner, undefined);
+    G.goToSleep(afterDinner);
+    expect(G.load()!.firstDayPhase).toBeUndefined();
+    expect(G.now(afterDinner)).toEqual({ day: day + 1, minute: TIME.wakeMinute });
+  });
+
+  it('장면을 건너뛰어도 시간을 되돌리거나 다음 거래일을 앞당기지 않는다', () => {
+    const g = G.startFirstDay('늦은 출근');
+    G.skipMinutes(g, 6 * 60);
+    const late = G.now(g);
+    expect(G.setFirstDayPhase(g, 'rumor', 9 * 60 + 43)).toEqual(late);
+    G.goToSleep(g);
+    const next = G.now(g);
+    expect(G.setFirstDayPhase(g, 'settle', TIME.afterClose)).toEqual(next);
+    expect(G.load()!.firstDayPhase).toBeUndefined();
   });
 });
 

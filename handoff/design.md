@@ -1,5 +1,10 @@
 # 디자이너 인수인계
 
+## 2026-11-19 갈림길 수채화
+
+- 투룸과 자동차 갈림길에 넣을 펜 수채화는 `src/assets/events/lifeForkApartment.webp`, `lifeForkCar.webp`다. 각각 900×400이며, 열쇠와 열린 방문이 보이는 투룸, 빗길에 놓인 보급형 승용차를 그렸다. 기존 생활 카드처럼 사건 자체를 담고 인물·글자는 넣지 않았다.
+- 첫 주 중고 거래 제안은 기존 `lifeSecondhand.jpg`의 책상 위 모니터와 상자를 바탕으로 했다. 다음 날 문구는 플레이어의 실제 선택과 일치하도록 전달했다.
+
 디자인 서브에이전트가 읽는 인수인계. 서브에이전트는 맡을 때마다 새로 불려 최신 main의 임시 폴더에서 일하고, 끝낼 때 이 파일의 "지금 할 일"을 고쳐 함께 올린다. 공통 규칙은 [TEAM.md](../TEAM.md). 그림을 그릴 때는 [docs/pixel/ART_RULES.md](../docs/pixel/ART_RULES.md)도, 폰 화면을 만들 때는 [docs/pixel/UI_RULES.md](../docs/pixel/UI_RULES.md)도 읽는다. `src/data/`의 글을 고치면 올리기 전에 `npx vitest run src/data/content.test.ts`.
 
 ## 2026-11-19 빗속 퇴근길 로비

@@ -40,6 +40,8 @@ export const TEST_TOOLS = (() => {
 /** 테스트 배포에서만 열며, 체험의 매매와 선택은 이 창에서만 보관한다. */
 export const firstDayTrial = import.meta.env.MODE === 'testing' && new URLSearchParams(location.search).get('first-day') === '1';
 
+export type FirstDayPhase = 'work' | 'rumor' | 'trade' | 'dinner' | 'settle';
+
 interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
@@ -73,6 +75,8 @@ interface Save {
   note?: NoteState;
   /** 판단 카드: 사건 창에서 고른 판단 (src/ui/calls.ts) */
   calls?: Call[];
+  /** 새 게임 첫날의 소식·저녁을 다 보았는지. 기존 기록에는 없다. */
+  firstDayPhase?: FirstDayPhase;
 }
 
 export interface GuideState {
@@ -102,6 +106,7 @@ export interface Game {
   momentShots?: Record<number, MomentShot>;
   note?: NoteState;
   calls?: Call[];
+  firstDayPhase?: FirstDayPhase;
   /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
   guidePending: string[];
   /** 다음 소식까지 감는 중 (fastForward.ts, 저장하지 않는다) */
@@ -247,14 +252,14 @@ export function startScene(): string {
 }
 
 export function load(): Game | null {
-  if (firstDayTrial) return start('체험', false);
+  if (firstDayTrial) return startFirstDay('체험');
   if (devMode) return /^#start(-|$)/.test(location.hash) ? null : devGame();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as Save;
       if (s.v === 1 && s.world !== WORLD) return renewed(s);
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, guidePending: [] };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, firstDayPhase: s.firstDayPhase, guidePending: [] };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -445,13 +450,28 @@ function devCredit(g: Game): void {
   }
 }
 
-/** 새 게임: 세상의 첫 거래일 07:00에서 (사용자 결정 2026-11-17). tutorial이면 첫날 따라 하기를 켠다 */
-export function start(name: string, tutorial = true): Game {
+function newGame(name: string): Game {
   const account = newAccount(world, world.calendar.dateOf(0));
-  const guide = newGuide();
-  if (tutorial) guide.firstDay = { done: [] };
-  if (tutorial || firstDayTrial) account.firstDayDinner = true;
-  const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide, guidePending: [] };
+  return { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide(), guidePending: [] };
+}
+
+/** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */
+export function start(name: string, tutorial = true): Game {
+  const g = newGame(name);
+  if (tutorial) {
+    g.guide.firstDay = { done: [] };
+    g.account.firstDayDinner = true;
+  }
+  save(g);
+  return g;
+}
+
+/** 새 플레이어는 첫 출근부터 소식과 결산까지 이어서 본다. */
+export function startFirstDay(name: string): Game {
+  const g = newGame(name);
+  g.firstDayPhase = 'work';
+  g.account.firstDayDinner = true;
+  g.account.firstWeekStories = true;
   save(g);
   return g;
 }
@@ -482,7 +502,7 @@ export function replaceSave(data: string): void {
 export function saveData(g: Game): string {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
-  const s: Save = { v: 1, world: WORLD, name: g.name, clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls };
+  const s: Save = { v: 1, world: WORLD, name: g.name, clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
   return JSON.stringify(s);
 }
 
@@ -554,6 +574,23 @@ export function tick(g: Game): GameTime {
   sync(g.account, world, t);
   if (g.account.ledger.length + g.account.days.length + g.account.cards.length !== before) save(g);
   return t;
+}
+
+/** 첫 거래일 안에서만 진행한다. 다음 장면에 도착한 시각과 선택을 한 번에 저장한다. */
+export function setFirstDayPhase(g: Game, phase: FirstDayPhase | undefined, minute?: number): GameTime {
+  const at = now(g);
+  if (at.day !== g.account.startDay) {
+    g.firstDayPhase = undefined;
+  } else {
+    g.firstDayPhase = phase;
+    if (minute !== undefined && at.minute < minute) {
+      at.minute = minute;
+      g.clock = { ...g.clock, game: at, real: Date.now() };
+      sync(g.account, world, at);
+    }
+  }
+  save(g);
+  return at;
 }
 
 export function setSpeed(g: Game, speed: number): void {

@@ -177,6 +177,25 @@ describe('이어 하기 (cloud.ts)', () => {
     expect(C.markOf(store.get(KEY)!)).not.toBe(a);
   });
 
+  it('새 게임의 분기 선택만 이어 하기에서 플레이어가 고른 것으로 구분한다', () => {
+    const g = G.startFirstDay('첫 출근');
+    const originalSave = G.saveData(g);
+    const firstMark = C.markOf(originalSave);
+    const card = { key: '2026-01-02:coworker-dinner', card: 'coworker-dinner', day: 0, minute: 1110, pending: true };
+    g.account.cards = [card];
+    G.setFirstDayPhase(g, 'dinner', card.minute);
+    expect(C.markOf(G.saveData(g))).toBe(firstMark);
+    g.account.cards = [{ ...card, pending: false, choice: 1, missed: true }];
+    expect(C.markOf(G.saveData(g))).toBe(firstMark);
+    g.account.cards = [{ ...card, pending: false, choice: 1 }];
+    const declined = C.markOf(G.saveData(g));
+    expect(declined).not.toBe(firstMark);
+    g.account.cards = [{ ...card, pending: false, choice: 0 }];
+    expect(C.markOf(G.saveData(g))).not.toBe(declined);
+    delete g.account.firstWeekStories;
+    expect(C.markOf(G.saveData(g))).toBe(firstMark);
+  });
+
   it('서버에 기록이 없으면 이 기기 것을 올린다. 바뀐 게 없으면 다시 올리지 않는다', async () => {
     G.start('물개');
     expect(C.cloudOn()).toBe(true);

@@ -68,6 +68,30 @@ export const COWORKER_DINNER_FOLLOW_UP = [
   '동기가 고기 사진을 보여 줬다. 나는 점심 메뉴를 바꿨다.',
 ] as const;
 
+const MONITOR_CARD = 'secondhand-monitor';
+
+/** 첫날 다음 거래일부터 차례로 이어지는 생활 이야기의 카드와 다음 날 한마디. */
+export const FIRST_WEEK_STORIES = [
+  {
+    offset: 1,
+    minute: 18 * 60 + 20,
+    card: 'tip',
+    followUp: [
+      '친구가 그 종목 봤냐고 물었다. 관심 목록에는 아직 있다.',
+      '친구가 어제 한 말을 기억하냐고 물었다. 종목 이름부터 다시 들었다.',
+    ],
+  },
+  {
+    offset: 3,
+    minute: 18 * 60 + 20,
+    card: MONITOR_CARD,
+    followUp: [
+      '모니터는 두 대가 됐다. 볼 차트는 여전히 많다.',
+      '찜해 둔 모니터가 팔렸다. 책상은 여전히 넓다.',
+    ],
+  },
+] as const;
+
 export const LIFE_CARDS: LifeCard[] = [
   {
     id: 'wedding',
@@ -289,6 +313,18 @@ export const LIFE_CARDS: LifeCard[] = [
     choices: [
       { label: '같이 먹는다', cash: -28000, after: '배는 든든하다. 내일 점심은 김밥이다.' },
       { label: '집에 간다', cash: 0, after: '저녁은 집에서 먹었다. 단톡방에 고기 사진이 올라왔다.' },
+    ],
+    weight: 0,
+    cooldown: 0,
+  },
+  {
+    id: MONITOR_CARD,
+    pic: 'box',
+    title: '중고 모니터가 올라왔다',
+    text: '화면 하나면 충분한데, 차트와 일을 동시에 보고 싶어졌다.',
+    choices: [
+      { label: '구매한다', cash: -25_000, after: '책상에 모니터가 하나 늘었다. 일할 자리도 조금 줄었다.' },
+      { label: '지나친다', cash: 0, after: '찜 목록에만 넣었다. 책상은 여전히 넓다.' },
     ],
     weight: 0,
     cooldown: 0,

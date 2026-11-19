@@ -27,6 +27,7 @@ export interface Milestone {
   name: string;
   title: string;
   body: string;
+  art: { scene: string; alt: string };
   yes: MilestoneChoice;
   no: MilestoneChoice;
   askAgainDays: number;
@@ -41,6 +42,7 @@ export const MILESTONES: Milestone[] = [
     name: '천만 원',
     title: '통장에 0이 일곱 개다',
     body: '처음으로 천만 원을 넘겼다. 부동산 앱에서 투룸 사진을 넘겨 본다. 창문이 두 개다.',
+    art: { scene: 'lifeForkApartment', alt: '열쇠와 이삿짐이 놓인 투룸' },
     yes: {
       label: '투룸으로 이사한다',
       after: '이사 업체 아저씨가 "짐이 별로 없네요" 했다. 방이 하나 더 생겼고, 채울 것은 없다.',
@@ -61,6 +63,7 @@ export const MILESTONES: Milestone[] = [
     name: '오천만 원',
     title: '지하철 손잡이가 무겁다',
     body: '자산이 오천만 원을 넘었다. 출근길에 옆 차선의 새 차를 오래 쳐다봤다.',
+    art: { scene: 'lifeForkCar', alt: '비 내린 거리의 은색 승용차' },
     yes: {
       label: '차를 산다',
       after: '새 차 냄새가 난다. 주차장 자리를 찾다가 지각했다.',

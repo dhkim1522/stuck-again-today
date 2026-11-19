@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { DailyFlag, DailyLineRule } from '../data/dailyLines.ts';
-import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { createEventSource } from './events.ts';
 import {
   HISTORY,
   buy,
   chooseCard,
-  dinnerFollowUp,
   investProfit,
+  lifeFollowUp,
   loadAccount,
   maxBuy,
   newAccount,
@@ -59,9 +59,9 @@ describe('첫날 동기의 저녁 약속', () => {
     const resumed = loadAccount(saveAccount(a));
     sync(resumed, dinnerWorld, next);
     expect(dinnerWorld.calendar.dateOf(next.day)).toBe('2026-01-05');
-    expect(dinnerFollowUp(resumed, next.day)).toBe(COWORKER_DINNER_FOLLOW_UP[choice]);
-    expect(dinnerFollowUp(resumed, first.day)).toBeUndefined();
-    expect(dinnerFollowUp(resumed, next.day + 1)).toBeUndefined();
+    expect(lifeFollowUp(resumed, next.day)).toBe(COWORKER_DINNER_FOLLOW_UP[choice]);
+    expect(lifeFollowUp(resumed, first.day)).toBeUndefined();
+    expect(lifeFollowUp(resumed, next.day + 1)).toBeUndefined();
     sync(resumed, dinnerWorld, { ...next, minute: 20 * 60 });
     expect(resumed.days.at(-1)?.lifeFollowUp).toBe(COWORKER_DINNER_FOLLOW_UP[choice]);
     expect(resumed.cards.filter((c) => c.card === COWORKER_DINNER_ID)).toHaveLength(1);
@@ -72,14 +72,66 @@ describe('첫날 동기의 저녁 약속', () => {
     const old = loadAccount(saveAccount(a));
     sync(old, dinnerWorld, next);
     expect(old.cards.some((c) => c.card === COWORKER_DINNER_ID)).toBe(false);
-    expect(dinnerFollowUp(old, next.day)).toBeUndefined();
+    expect(lifeFollowUp(old, next.day)).toBeUndefined();
 
     a.firstDayDinner = true;
     sync(a, dinnerWorld, next);
     expect(a.cards.find((c) => c.card === COWORKER_DINNER_ID)?.missed).toBe(true);
-    expect(dinnerFollowUp(a, next.day)).toBeUndefined();
+    expect(lifeFollowUp(a, next.day)).toBeUndefined();
     sync(a, dinnerWorld, { ...next, minute: 20 * 60 });
     expect(a.days.at(-1)?.lifeFollowUp).toBeUndefined();
+  });
+});
+
+describe('첫 주 생활 이야기', () => {
+  const storyWorld = mkWorld('first-week');
+
+  it.each([0, 1] as const)('선택 %i는 다음 거래일 일기에 남고 효과를 한 번 적용한다', (choice) => {
+    let a = newAccount(storyWorld, '2026-01-02');
+    a.firstWeekStories = true;
+    for (const story of FIRST_WEEK_STORIES) {
+      const at = { day: a.startDay + story.offset, minute: story.minute };
+      sync(a, storyWorld, { ...at, minute: at.minute - 1 });
+      expect(a.cards.some((c) => c.day === at.day)).toBe(false);
+      sync(a, storyWorld, at);
+      const today = a.cards.filter((c) => c.day === at.day);
+      expect(today).toHaveLength(1);
+      const card = today[0]!;
+      expect(card).toMatchObject({ card: story.card, pending: true });
+      const before = a.cash;
+      expect(chooseCard(a, card.key, choice, at)).toBe(true);
+      expect(chooseCard(a, card.key, choice, at)).toBe(false);
+      if (story.card === 'tip') {
+        expect(card.stock).toBeTruthy();
+        expect(a.watch.includes(card.stock!)).toBe(choice === 0);
+      }
+      expect(a.cash - before).toBe(story.card === 'secondhand-monitor' && choice === 0 ? -25_000 : 0);
+
+      a = loadAccount(saveAccount(a));
+      const nextDay = at.day + 1;
+      expect(lifeFollowUp(a, at.day)).toBeUndefined();
+      expect(lifeFollowUp(a, nextDay)).toBe(story.followUp[choice]);
+      expect(lifeFollowUp(a, nextDay + 1)).toBeUndefined();
+      sync(a, storyWorld, { day: nextDay, minute: 20 * 60 });
+      expect(a.days.at(-1)?.lifeFollowUp).toBe(story.followUp[choice]);
+    }
+  });
+
+  it('지나친 카드는 자동으로 넘어가고 기존 계좌에는 첫 주 이야기를 넣지 않는다', () => {
+    const a = newAccount(storyWorld, '2026-01-02');
+    const old = loadAccount(saveAccount(a));
+    a.firstWeekStories = true;
+    for (const story of FIRST_WEEK_STORIES) {
+      const day = a.startDay + story.offset;
+      sync(a, storyWorld, { day: day + 1, minute: 20 * 60 });
+      expect(a.cards.find((c) => c.card === story.card && c.day === day)?.missed).toBe(true);
+      expect(a.days.at(-1)?.lifeFollowUp).toBeUndefined();
+      sync(old, storyWorld, { day: day + 1, minute: 20 * 60 });
+      expect(old.cards.some((c) => c.card === 'secondhand-monitor')).toBe(false);
+      expect(old.days.at(-1)?.lifeFollowUp).toBeUndefined();
+    }
+    expect(a.watch).toHaveLength(0);
+    expect(a.ledger.some((e) => e.card === 'secondhand-monitor')).toBe(false);
   });
 });
 

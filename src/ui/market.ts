@@ -212,11 +212,11 @@ export function closedText(t: GameTime): string {
   return `장 마감 · ${when} 08:00에 열려요`;
 }
 
-/** 그날 판 종목 (종목마다 묶어서, 많이 번·잃은 순): 수량, 판 손익(장부에 손익이 없는 옛 기록이면 undefined), 판 손익률 */
-export function daySells(a: Account, day: number): { stock: string; qty: number; pnl?: number; rate?: number }[] {
+/** 그날 판 종목 (종목마다 묶어서, 많이 번·잃은 순). forced로 반대매매 또는 직접 매도만 고른다. 옛 장부에는 손익이 없을 수 있다. */
+export function daySells(a: Account, day: number, forced?: boolean): { stock: string; qty: number; pnl?: number; rate?: number }[] {
   const by = new Map<string, { stock: string; qty: number; amount: number; pnl?: number; old: boolean }>();
   for (const e of a.ledger) {
-    if (e.day !== day || e.kind !== 'sell' || !e.stock) continue;
+    if (e.day !== day || e.kind !== 'sell' || !e.stock || (forced !== undefined && !!e.forced !== forced)) continue;
     const s = by.get(e.stock) ?? { stock: e.stock, qty: 0, amount: 0, pnl: 0, old: false };
     s.qty += e.qty ?? 0;
     s.amount += e.amount;

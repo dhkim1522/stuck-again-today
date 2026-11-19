@@ -10,9 +10,12 @@
 .back .back-summary-actions { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; }
 .back .back-summary-actions > .btn { flex: none; }
 .back .back-summary-actions > .btn, .back .back-card-actions > .btn { height: 56px; }
-.back .back-ongoing { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+.back .back-headline { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.back .back-news { min-height: max(44px, var(--touch-size, 44px)); text-align: left; }
+.back .back-news > .icon, .back .r > .tag { flex: none; }
+.back .back-news > .icon { color: var(--sub); }
+.back .back-news:hover { color: var(--sun); }
 .back .back-card-actions { padding: 0 18px 18px; }
 .back .sum .line { margin: 0; color: var(--sun); word-break: keep-all; }
-/* 주말: 종목 이름 옆에 그 소식. 이름은 다 보이게 두고 소식이 길면 말줄임 */
-.back .sum .r .nm.fix { flex: none; max-width: 50%; }
-.back .sum .r .why { flex: 1; min-width: 0; text-align: right; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 주말: 종목과 제목은 길면 다음 줄로 놓는다. */
+.back .sum .r .nm.fix { flex: none; max-width: 45%; overflow: visible; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }

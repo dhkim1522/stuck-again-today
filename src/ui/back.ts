@@ -68,16 +68,21 @@ export interface BackSummary {
   /** 돌아옴: 크게 움직인 내 종목 */
   movers: { stock: string; change: number }[];
   /** 주말: 다음 장이 열리면 움직일 내 종목과 그 소식 (장이 쉬어 아직 값에 반영되지 않았다) */
-  watch: { stock: string; why: string }[];
-  happened: { tag: string; kind: 'rumor' | 'off' | 'life'; text: string }[];
+  watch: { stock: string; why: string; entry: NewsEntry }[];
+  happened: ({ tag: string; kind: 'life'; text: string } | { kind: 'news'; entry: NewsEntry })[];
   /** 보유·관심 종목에 남은 이야기에서 이미 공개된 소식 하나 */
-  ongoing: string | null;
+  ongoing: BackStory | null;
   /** 맨 아래 한 줄 (dailyLines.ts의 on 묶음). 그 화면의 묶음이 없거나 맞는 것이 없으면 없음 */
   line: string | null;
   /** 깨어난 거래일의 요일 ("월") */
   nextDay: string;
   /** 버튼: "하루 시작하기", 주말은 그 요일로 "월요일 시작하기" */
   ok: string;
+}
+
+interface BackStory {
+  text: string;
+  entry?: NewsEntry;
 }
 
 const KOREAN_DAYS = ['', '하루', '이틀', '사흘', '나흘', '닷새', '엿새', '이레'];
@@ -113,7 +118,7 @@ function whyText(stock: string, title: string): string {
   return title.slice(name.length).replace(/^[,\s]+/, '') || title;
 }
 
-function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime): string | null {
+function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime): BackStory | null {
   const held = new Set(Object.keys(a.holdings));
   const watch = new Set(a.watch);
   const relevant = stories.filter((s): s is OngoingStory & { stock: string } => !!s.stock && (held.has(s.stock) || watch.has(s.stock)));
@@ -125,14 +130,14 @@ function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[
   const ids = new Set(candidates.map((s) => s.story));
   for (let i = missed.length - 1; i >= 0; i--) {
     const entry = missed[i]!;
-    if (ids.has(entry.item.story)) return entry.item.title;
+    if (ids.has(entry.item.story)) return { text: entry.item.title, entry };
   }
   const latest = recentNews(to).flatMap((d) => d.items).find((e) => ids.has(e.item.story));
-  if (latest) return latest.item.title;
+  if (latest) return { text: latest.item.title, entry: latest };
 
   // 최근 기록 밖이면 공개된 제목을 대신 만들어 내지 않고 종목만 알린다.
   const story = candidates.sort((a, b) => b.startedOn.localeCompare(a.startedOn))[0]!;
-  return `${stockOf(story.stock).name} 관련 소식`;
+  return { text: `${stockOf(story.stock).name} 관련 소식` };
 }
 
 export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
@@ -155,7 +160,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
 
   const happened: BackSummary['happened'] = [];
   for (const e of [...news.filter(mine), ...news.filter((x) => !mine(x) && x.item.layer === 'macro')]) {
-    if (e.item.tag === '공식 발표' || mine(e)) happened.push({ tag: e.item.tag, kind: e.item.tag === '소문' ? 'rumor' : 'off', text: e.item.title });
+    if (e.item.tag === '공식 발표' || mine(e)) happened.push({ kind: 'news', entry: e });
   }
   const inGap = (day: number, minute: number) => compareTime({ day, minute }, away.from) > 0 && compareTime({ day, minute }, to) <= 0;
   const ledger = a.ledger.filter((x) => inGap(x.day, x.minute));
@@ -209,9 +214,9 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
         const s = score(e);
         if (s > 0 && (!best || s >= best.s)) best = { e, s };
       }
-      return best ? [{ stock, why: whyText(stock, best.e.item.title), s: best.s }] : [];
+      return best ? [{ stock, why: whyText(stock, best.e.item.title), entry: best.e, s: best.s }] : [];
     });
-    for (const w of found.sort((x, y) => y.s - x.s).slice(0, 3)) watch.push({ stock: w.stock, why: w.why });
+    for (const w of found.sort((x, y) => y.s - x.s).slice(0, 3)) watch.push({ stock: w.stock, why: w.why, entry: w.entry });
   }
 
   // 맨 아래 한 줄. 손익률 자리에: 돌아옴은 비운 동안 총자산 변화율, 주말은 나간 돈을 총자산에 견준 비율(0 이하)

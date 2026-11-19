@@ -535,7 +535,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   };
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
-    if (!away && !anim) touch(game, t);
+    if (!document.hidden && !away && !anim) touch(game, t);
   }, [t, away, anim, game]);
   /** 친구에게 보이는 내 모습을 올린다 (보이는 값이 그대로면 몇 분에 한 번만, social.ts) */
   const shareMe = () => {
@@ -737,6 +737,34 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     save(game);
   }, [open, game]);
   const watched = useRef(t);
+  const prev = useRef(t);
+  useEffect(() => {
+    const visibility = () => {
+      if (document.hidden) {
+        save(game);
+        return;
+      }
+      const last = game.lastSeen;
+      const at = tick(game);
+      if (last && isAway(last.at, at)) {
+        // 비운 동안의 기사는 요약과 뉴스 탭으로 읽고, 장면은 돌아온 시각에서 이어 간다.
+        watched.current = at;
+        prev.current = at;
+        setQueue([]);
+        quietNews.current.clear();
+        const weekend = weekendAway.current;
+        weekendAway.current = null;
+        setAway((current) => {
+          if (current && (!current.weekend || at.day === current.from.day + 1)) return current;
+          if (weekend && at.day === weekend.from.day + 1) return weekend;
+          return { from: last.at, fromTotal: last.total };
+        });
+      }
+      setT(at);
+    };
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, [game]);
   const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
@@ -801,16 +829,19 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     if (game.ff) return;
     // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
     if (t.day !== p.day || t.minute - p.minute > 10) return;
-    const fresh = newsBetween(p, t);
-    if (fresh.length) setQueue((q) => [...q, ...fresh]);
-    notifyBetween(game, p, t, document.hidden);
+    const hidden = document.hidden;
+    if (!hidden || !game.lastSeen || !isAway(game.lastSeen.at, t)) {
+      const fresh = newsBetween(p, t);
+      if (fresh.length) setQueue((q) => [...q, ...fresh]);
+    }
+    notifyBetween(game, p, t, hidden);
   }, [t]);
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
   useEffect(() => startPush(game), [game]);
   useEffect(() => pushTick(game), [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
     if (f) {
@@ -960,11 +991,10 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   }, [game]);
 
   // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 바로 어두워진다
-  const prev = useRef(t);
   useEffect(() => {
     const p = prev.current;
     prev.current = t;
-    if (t.day > p.day && !anim && p.minute >= TIME.afterClose) {
+    if (!document.hidden && t.day > p.day && !anim && p.minute >= TIME.afterClose) {
       sleepAway(p);
       sleptFirstDay(p.day);
       setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
@@ -1386,9 +1416,15 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       )}
       {away && !anim && (
         <BackView
+          key={`${away.from.day}:${away.from.minute}:${!!away.weekend}`}
           game={game}
           t={t}
           away={away}
+          covered={!!cloud}
+          onRead={(entry) => {
+            recordDex(game, entry);
+            markSeen(game, entry.item.id);
+          }}
           onDone={() => {
             setAway(null);
             touch(game, t);
@@ -1531,6 +1567,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           entry={shown.entry}
           level={shown.level}
           audible={shown.audible}
+          covered={!!(away || cloud)}
           onClose={() => {
             if (firstDayNews) setFirstDayPhase(game, 'dinner');
             setShown(null);

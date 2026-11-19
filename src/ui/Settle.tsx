@@ -1,5 +1,5 @@
 // 20시 결산 모달. 시안: docs/pixel/daily.src.html
-// 오늘의 손익, 게임이 써 주는 "오늘의 한 줄", 오늘의 판단(사건 창에서 고른 것과 그 뒤 결과, 많아야 셋), 총자산, 가진 종목의 하루, 오늘 있었던 일.
+// 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
 import { useLayoutEffect, useRef } from 'react';
@@ -16,8 +16,8 @@ import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
 import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
-import { forcedSales } from '../engine/player.ts';
 import { MONEY } from '../data/money.ts';
+import { TIME } from '../data/time.ts';
 import { PanelHeader } from './UiChrome.tsx';
 
 /** 공유 카드와 같은 결산 영수증 */
@@ -40,10 +40,8 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
   const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
 
-  // 오늘 있었던 일: 신용(반대매매·이자), 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
+  // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string }[] = [];
-  // 반대매매로 팔린 것은 "오늘 판 종목"에 들어 있고 그 머리에 반대매매라고 적는다
-  const forced = forcedSales(game.account, rec.day).length > 0;
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
   for (const g of rec.day === t.day ? recentNews(t, 1) : []) {
     if (g.date !== rec.date) continue;
@@ -54,10 +52,17 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
     }
   }
   // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
-  const beforeStart = (x: { day: number; minute: number }) => x.day === game.account.startDay && x.minute <= MONEY.morningMinute;
-  for (const e of game.account.ledger.filter((x) => x.day === rec.day && !beforeStart(x))) {
+  const isFirstDay = rec.day === game.account.startDay;
+  const ledger = game.account.ledger.filter((e) => e.day === rec.day && e.minute <= TIME.afterClose && (!isFirstDay || e.minute > MONEY.morningMinute));
+  let livingExpenses = 0;
+  let includesClosedDays = false;
+  for (const e of ledger) {
     if (e.kind === 'salary') events.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
     if (e.kind === 'rent') events.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
+    if (e.amount < 0 && (e.kind === 'living' || e.kind === 'rent' || e.kind === 'card' || e.kind === 'fork')) {
+      livingExpenses += e.amount;
+      if (e.kind === 'living' && Number.parseInt(e.note ?? '', 10) > 1) includesClosedDays = true;
+    }
   }
   for (const c of game.account.cards.filter((x) => (x.chosenDay ?? x.day) === rec.day)) {
     const card = LIFE_CARDS.find((x) => x.id === c.card);
@@ -65,12 +70,13 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
   }
 
   // 오늘 판 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
-  const sold = daySells(game.account, rec.day).slice(0, 3);
+  const forced = daySells(game.account, rec.day, true);
+  const sold = daySells(game.account, rec.day, false).slice(0, 3);
   // 오늘의 판단 (판단 카드): 많아야 셋. 신용 줄(빌린 돈·담보 비율)이 있으면 한 줄 더. 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
   const calls = dayCalls(game, rec.day);
   const firstRumor = calls.find((c) => c.firstRumor);
   const otherHoldings = rec.holdings.filter((h) => h.stock !== firstRumor?.stock);
-  const noHoldings = !firstRumor && rec.holdings.length === 0 && sold.length === 0;
+  const noHoldings = !firstRumor && rec.holdings.length === 0 && sold.length === 0 && forced.length === 0;
   const creditRows = rec.credit && rec.credit.debt > 0 ? 1 : 0;
   const heldRows = Math.max(1, 4 - sold.length - calls.length - creditRows);
   const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
@@ -89,7 +95,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
             </span>
           </div>
           <div className="pnl">
-            <span className="t9 sub">오늘의 손익</span>
+            <span className="t9 sub">투자 손익</span>
             <span className={`t14 big ${tone(rec.pnl)}`}>
               {rec.pnl > 0 ? '+' : rec.pnl < 0 ? '-' : ''}
               {won(Math.abs(rec.pnl))}
@@ -97,6 +103,27 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
             </span>
             {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>}
           </div>
+          {forced.length > 0 && (
+            <section className="box px6" aria-label="반대매매">
+              <span className="t9 warn-t">반대매매</span>
+              <div className="rows">
+                {forced.map((s) => (
+                  <div key={s.stock} className="forced-sale">
+                    <span className="t11">{stockOf(s.stock).name}</span>
+                    <span className="t9 sub">
+                      {won(s.qty)}주{s.pnl != null && <> · 실현 손익 <span className={tone(s.pnl)}>{signedWon(s.pnl)}</span></>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {livingExpenses < 0 && (
+            <div className="settle-expense">
+              <span className="t9 sub">생활 지출{includesClosedDays && ' (휴장일 포함)'}</span>
+              <span className="t11 down">{signedWon(livingExpenses)}</span>
+            </div>
+          )}
           <div className="say px6">
             <StatementIcon bad={rec.pnl < 0} />
             <span className="tx">
@@ -177,9 +204,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
           )}
           {sold.length > 0 && (
             <>
-              <span className="t9 sub lab">
-                오늘 판 종목{forced && <span className="warn-t"> · 반대매매</span>}
-              </span>
+              <span className="t9 sub lab">오늘 판 종목</span>
               <div className="rows">
                 {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
                 {sold.map((s) => (

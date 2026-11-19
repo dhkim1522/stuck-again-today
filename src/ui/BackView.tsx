@@ -1,16 +1,19 @@
 // 돌아왔을 때와 주말 요약. 지난 소식의 수채화는 요약에서 선택하고 다음 그림을 직접 넘긴다.
 
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { backSummary, totalNow, type Away } from './back.ts';
+import { useBackStep } from './backstep.ts';
+import { keepTabInside } from './dialogFocus.ts';
 import './back.css';
-import { WcCut } from './EventModal.tsx';
+import { EventModal, WcCut } from './EventModal.tsx';
+import { Icon } from './art.tsx';
 import { newsTag, pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
-import { newsWhen } from './news.ts';
+import { newsWhen, type NewsEntry } from './news.ts';
 import { PanelHeader } from './UiChrome.tsx';
 
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
@@ -22,25 +25,49 @@ function devAway(game: Game, t: GameTime, away: Away): Away {
   return { from, fromTotal: totalNow(game, from), weekend: true };
 }
 
-export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; away: Away; onDone: () => void }) {
+export function BackView({ game, t, away, covered, onRead, onDone }: {
+  game: Game;
+  t: GameTime;
+  away: Away;
+  covered: boolean;
+  onRead: (entry: NewsEntry) => void;
+  onDone: () => void;
+}) {
   // 들어온 순간의 요약을 그대로 둔다 (보는 동안 시계가 흘러도 바뀌지 않게)
   const [sum] = useState(() => backSummary(game, devAway(game, t, away), t));
   const [cardIndex, setCardIndex] = useState(-1);
+  const [article, setArticle] = useState<NewsEntry | null>(null);
   const card = sum.cards[cardIndex];
   const art = card && eventArtFor(card.item.template, card.item.stage);
   const viewing = !!art;
   const hasNext = viewing && cardIndex + 1 < sum.cards.length;
   const action = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    action.current?.focus({ preventScroll: true });
-  }, [viewing, hasNext]);
+  const articleTrigger = useRef<HTMLButtonElement>(null);
+  useBackStep(!covered, 4, onDone);
+  useBackStep(viewing && !covered, 5, () => setCardIndex(-1));
+  useLayoutEffect(() => {
+    if (!covered) action.current?.focus({ preventScroll: true });
+  }, [viewing, hasNext, covered]);
+  const read = (e: MouseEvent<HTMLButtonElement>, entry: NewsEntry) => {
+    articleTrigger.current = e.currentTarget;
+    onRead(entry);
+    setArticle(entry);
+  };
+  const newsRow = (entry: NewsEntry, label: ReactNode, key = entry.item.id) => (
+    <button key={key} type="button" className="r back-news" onClick={(e) => read(e, entry)}>
+      {label}
+      <Icon name="r" size={16} />
+    </button>
+  );
 
   const diff = sum.after - sum.before;
   return (
-    <div className={`view back${devFlags.includes('still') ? ' still' : ''}`}>
+    <div className={`view back${devFlags.includes('still') ? ' still' : ''}`} inert={covered} onKeyDown={(e) => {
+      if (!article) keepTabInside(e.currentTarget, e.nativeEvent);
+    }}>
       <div className="dim" style={{ background: 'rgba(13,11,26,0.78)' }} />
       {card && art ? (
-        <div className="card ui-panel" role="dialog" aria-label="지난 소식 그림">
+        <div className="card ui-panel" role="dialog" aria-modal="true" aria-label="지난 소식 그림">
           <PanelHeader title="지난 소식 그림" icon="news" closeLabel="지난 소식 그림 닫기" onClose={() => setCardIndex(-1)} />
           <WcCut key={card.item.id} scene={art.scene} alt={art.alt} />
           <span className="cap">
@@ -69,12 +96,12 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
           </div>
         </div>
       ) : (
-        <div className="sum ui-panel" role="dialog" aria-label="그동안 있었던 일">
+        <div className="sum ui-panel" role="dialog" aria-modal="true" aria-label="그동안 있었던 일" inert={!!article}>
           <PanelHeader title={sum.weekend ? '주말 요약' : '그동안'} icon="notebook" closeLabel="복귀 요약 닫기" onClose={onDone} />
           <span className="m">
             <span className="t9 sub">{sum.when}</span>
           </span>
-          <div className="back-body">
+          <div className="back-body" role="region" aria-label="복귀 요약 본문" tabIndex={0}>
             {sum.weekend ? (
               <div className="col">
                 <span className="t9 sub">주말에 나간 돈</span>
@@ -102,12 +129,12 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
               ? sum.watch.length > 0 && (
                   <div className="box px6">
                     <span className="t9 sub">{sum.nextDay}요일 장이 열리면 움직일 내 종목</span>
-                    {sum.watch.map((w) => (
-                      <div key={w.stock} className="r">
+                    {sum.watch.map((w) => newsRow(w.entry, (
+                      <>
                         <span className="t11 nm fix">{stockOf(w.stock).name}</span>
-                        <span className="t9 sub why">{w.why}</span>
-                      </div>
-                    ))}
+                        <span className="t9 sub back-headline">{w.why}</span>
+                      </>
+                    ), w.stock))}
                   </div>
                 )
               : sum.movers.length > 0 && (
@@ -124,12 +151,15 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
             {sum.happened.length > 0 && (
               <div className="box px6">
                 <span className="t9 sub">그동안 있었던 일</span>
-                {sum.happened.map((h, k) => (
+                {sum.happened.map((h, k) => h.kind === 'news' ? newsRow(h.entry, (
+                  <>
+                    <span className={`tag px6 t9${newsTag(h.entry.item.tag)}`}>{h.entry.item.tag}</span>
+                    <span className="t9 back-headline">{h.entry.item.title}</span>
+                  </>
+                )) : (
                   <div key={k} className="r">
-                    <span className={`tag px6 t9${h.kind === 'life' ? '' : newsTag(h.tag)}`} style={h.kind === 'life' ? LIFE_TAG : undefined}>
-                      {h.tag}
-                    </span>
-                    <span className="t9 nm">{h.text}</span>
+                    <span className="tag px6 t9" style={LIFE_TAG}>{h.tag}</span>
+                    <span className="t9 back-headline">{h.text}</span>
                   </div>
                 ))}
               </div>
@@ -137,7 +167,9 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
             {sum.ongoing && (
               <div className="box px6">
                 <span className="t9 sub">이어지는 소식</span>
-                <span className="t9 back-ongoing">{sum.ongoing}</span>
+                {sum.ongoing.entry
+                  ? newsRow(sum.ongoing.entry, <span className="t9 back-headline">{sum.ongoing.text}</span>)
+                  : <span className="t9 back-headline">{sum.ongoing.text}</span>}
               </div>
             )}
             {sum.line && <p className="t9 line">{sum.line}</p>}
@@ -154,6 +186,7 @@ export function BackView({ game, t, away, onDone }: { game: Game; t: GameTime; a
           </div>
         </div>
       )}
+      {article && <EventModal game={game} t={t} entry={article} level={0} covered={covered} returnFocus={articleTrigger.current} onClose={() => setArticle(null)} />}
     </div>
   );
 }

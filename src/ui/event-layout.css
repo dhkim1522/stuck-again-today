@@ -49,6 +49,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+#stage :is(.nw .news-article, .back .back-body):focus-visible { outline: 2px solid var(--sun); outline-offset: -2px; }
 #stage .nw .why {
   gap: 6px;
   padding: 0;
@@ -84,6 +85,7 @@
   background: var(--ui-header, #222c43);
   border-block-start: 1px solid var(--line);
 }
+#stage .nw .news-actions > :only-child { grid-column: 1 / -1; }
 #stage .nw .news-actions button,
 #stage .scene-event-card .btns button {
   min-height: var(--event-touch);

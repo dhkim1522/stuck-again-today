@@ -10,7 +10,9 @@ import type { SectorId } from '../data/sectors.ts';
 import { BROADCAST_STATIC_SECONDS } from '../data/sounds.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { ICON, Icon, Logo, SectorLogo } from './art.tsx';
+import { useBackStep } from './backstep.ts';
 import { headOf, ownText, subjectOf, verdictOf, verdictText, type Level, type Subject } from './breaking.ts';
+import { keepTabInside } from './dialogFocus.ts';
 import { devFlags, type Game } from './game.ts';
 import { LIMIT_NAME } from './market.ts';
 import { duckForBroadcast } from './music.ts';
@@ -300,6 +302,8 @@ export function EventModal({
   entry,
   level,
   audible,
+  covered = false,
+  returnFocus,
   onClose,
   onRelated,
 }: {
@@ -309,8 +313,10 @@ export function EventModal({
   /** 속보 연출의 세기. 0이면 연출 없이 조용히 (뉴스 탭에서 다시 볼 때) */
   level: Level | 0;
   audible?: boolean;
+  covered?: boolean;
+  returnFocus?: HTMLElement | null;
   onClose: () => void;
-  onRelated: () => void;
+  onRelated?: () => void;
 }) {
   const { item } = entry;
   const titleId = useId();
@@ -327,6 +333,9 @@ export function EventModal({
   const [leaving, close] = useLeave(onClose, entry);
 
   const layer = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const skipButton = useRef<HTMLButtonElement>(null);
+  const related = useRef(false);
   const els = useRef<FxEls | null>(null);
   useLayoutEffect(() => {
     const r = layer.current;
@@ -347,6 +356,41 @@ export function EventModal({
   const cue = audible ? (item.tag === '공식 발표' ? 'official' : 'rumor') : null;
   const [fx, skip] = useBreaking(level, els, cue);
   const lv = fx ? level : 0;
+  useBackStep(!covered && !leaving, 5, close);
+
+  useLayoutEffect(() => {
+    const root = layer.current!;
+    const previous = returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    return () => {
+      window.requestAnimationFrame(() => {
+        const active = document.activeElement;
+        // 이어서 다른 기사가 열리면 그 창의 초점을 유지한다.
+        if (root.isConnected || (active && active !== document.body && !root.contains(active))) return;
+        const original = previous?.isConnected && previous !== document.body && !previous.closest('[inert]') ? previous : null;
+        const fallback = () => document.querySelector<HTMLElement>('.sheet.open .portfolio-header button, .sheet .peek-row');
+        (related.current ? fallback() : original ?? fallback())?.focus({ preventScroll: true });
+      });
+    };
+  }, [returnFocus]);
+  useLayoutEffect(() => {
+    if (covered) return;
+    const target = leaving ? layer.current : fx ? skipButton.current : dialog.current;
+    target?.focus({ preventScroll: true });
+  }, [covered, fx, leaving]);
+  useEffect(() => {
+    if (covered) return;
+    const root = layer.current!;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!leaving) (fx ? skip : close)();
+      }
+      keepTabInside(root, e);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [covered, fx, leaving, skip, close]);
 
   const ribbon = (
     <>
@@ -360,9 +404,14 @@ export function EventModal({
     <div
       ref={layer}
       className={`event-layer brk${level ? '' : ' quiet'}${fx ? ` fx fx${level}` : ''}${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
+      tabIndex={-1}
+      inert={covered}
+      role={fx ? 'dialog' : undefined}
+      aria-modal={fx ? true : undefined}
+      aria-label={fx ? '속보 연출' : undefined}
     >
       <div className="scrim" onClick={() => !fx && close()} />
-      <div className={`modal nw ui-panel ${verdict}`} data-scope={item.layer} role="dialog" aria-labelledby={titleId} tabIndex={0} inert={fx || leaving}>
+      <div ref={dialog} className={`modal nw ui-panel ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={fx || leaving}>
         <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
@@ -370,7 +419,7 @@ export function EventModal({
           {subjectMissing && <span className="t9 stg px6">{s.name}</span>}
           {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
         </div>
-        <div className="news-article">
+        <div className="news-article" role="region" aria-label="기사 본문" tabIndex={0}>
           <div className="why">
             <h2 className="t11b hd" id={titleId}>{item.title}</h2>
             <p className="t9 txt">{item.body}</p>
@@ -378,12 +427,17 @@ export function EventModal({
           {art && <WcCut scene={art.scene} alt={art.alt} />}
         </div>
         <div className="news-actions">
-          <button type="button" className="btn ui-action t11" onClick={close}>
-            닫기
+          <button type="button" className={`btn ui-action ${onRelated ? 't11' : 'main t11b'}`} onClick={close}>
+            {onRelated ? '닫기' : '요약으로'}
           </button>
-          <button type="button" className="btn ui-action t11b main news-related" onClick={onRelated}>
-            관련 종목 보기
-          </button>
+          {onRelated && (
+            <button type="button" className="btn ui-action t11b main news-related" onClick={() => {
+              related.current = true;
+              onRelated();
+            }}>
+              관련 종목 보기
+            </button>
+          )}
         </div>
       </div>
       {fx && (
@@ -427,7 +481,7 @@ export function EventModal({
       )}
       <div className="flash" />
       {/* 연출 중 화면 어디든 누르면 바로 창이 다 뜬 모습 */}
-      {lv > 0 && <button type="button" className="fx-skip" aria-label="속보 연출 건너뛰기" onPointerDown={skip} onClick={skip} />}
+      {lv > 0 && <button ref={skipButton} type="button" className="fx-skip" aria-label="속보 연출 건너뛰기" onPointerDown={skip} onClick={skip} />}
     </div>
   );
 }

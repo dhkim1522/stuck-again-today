@@ -25,6 +25,20 @@
   margin: 0;
   background: var(--ui-header);
 }
+.settle-modal .settle-expense {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.settle-modal .forced-sale {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 #stage :is(.console-dialog-content .top, .console-dialog-content .meta, .scene-event-content .top) .sub {
   font-size: 0.9375rem;
   line-height: 1.35;

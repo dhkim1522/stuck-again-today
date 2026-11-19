@@ -79,8 +79,8 @@ export const FIRST_WEEK_STORIES = [
     minute: TIME.preOpen,
     card: 'tip',
     followUp: [
-      '친구가 그 종목 봤냐고 물었다. 관심 목록에는 아직 있다.',
-      '친구가 어제 한 말을 기억하냐고 물었다. 종목 이름부터 다시 들었다.',
+      '동료가 그 종목 봤냐고 물었다. 관심 목록에는 아직 있다.',
+      '동료가 어제 한 말을 기억하냐고 물었다. 종목 이름부터 다시 들었다.',
     ],
   },
   {
@@ -137,7 +137,7 @@ export const LIFE_CARDS: LifeCard[] = [
   {
     id: 'tip',
     pic: 'bubble',
-    title: '친구가 종목을 찍어 줬다',
+    title: '동료가 종목을 찍어 줬다',
     text: '"{stock}, 이건 진짜야. 나만 알아." 지난번에도 진짜라고 했다. 그건 반 토막이 났다.',
     choices: [
       { label: '관심에 담는다', cash: 0, after: '관심 종목에 담았다. 담기만 했다. 아직은.', effect: 'watchTip' },

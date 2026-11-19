@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { newAccount } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { world } = await import('./game.ts');
@@ -7,6 +8,18 @@ const M = await import('./market.ts');
 // 2026-11-20(금)은 5번째 거래일, 다음 거래일은 월요일
 const fri = world.calendar.indexOf('2026-11-20');
 const id = 'hanbit-semi';
+
+it('같은 날 같은 종목을 두 방식으로 팔아도 반대매매 결과는 직접 매도와 따로 집계한다', () => {
+  const a = newAccount(world, world.calendar.dateOf(fri));
+  a.ledger = [
+    { kind: 'sell', day: fri, minute: 480, stock: id, qty: 3, amount: 300, pnl: -150, forced: true },
+    { kind: 'sell', day: fri, minute: 480, stock: id, qty: 1, amount: 100, pnl: -50, forced: true },
+    { kind: 'sell', day: fri, minute: 600, stock: id, qty: 2, amount: 340, pnl: 40 },
+  ];
+  expect(M.daySells(a, fri, true)).toEqual([{ stock: id, qty: 4, pnl: -200, rate: -1 / 3 }]);
+  expect(M.daySells(a, fri, false)).toEqual([{ stock: id, qty: 2, pnl: 40, rate: 40 / 300 }]);
+  expect(M.daySells(a, fri)).toEqual([{ stock: id, qty: 6, pnl: -160, rate: -160 / 900 }]);
+});
 
 describe('증권 앱이 보여 주는 값', () => {
   it('장중 값과 오늘 등락은 전날 정규장 종가(15:30)에서 잰다', () => {

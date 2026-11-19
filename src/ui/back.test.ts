@@ -62,13 +62,13 @@ describe('돌아왔을 때', () => {
     const finale = G.world.day(to.day).news.find((n) => n.story === rumor.story)!;
     expect(finale.minute).toBeGreaterThan(to.minute);
     player.account.watch = ['movie-factory'];
-    expect(B.backSummary(player, before, to).ongoing).toContain('영화공장');
+    expect(B.backSummary(player, before, to).ongoing?.text).toContain('영화공장');
 
     expect(buy(player.account, G.world, from, 'black-gold', 1).ok).toBe(true);
-    expect(B.backSummary(player, before, to).ongoing).toBe(rumor.title);
+    expect(B.backSummary(player, before, to).ongoing).toEqual({ text: rumor.title, entry: { item: rumor, day: d0 - 1 } });
 
     const after = { day: to.day, minute: finale.minute };
-    expect(B.backSummary(player, before, after).ongoing).toContain('영화공장');
+    expect(B.backSummary(player, before, after).ongoing?.text).toContain('영화공장');
     player.account.watch = [];
     expect(B.backSummary(player, before, after).ongoing).toBeNull();
   });

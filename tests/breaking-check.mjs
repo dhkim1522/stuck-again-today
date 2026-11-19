@@ -133,7 +133,7 @@ try {
     check(elapsed >= expected - 90 && elapsed <= expected + 250, label, `${Math.round(elapsed)}ms`);
   };
   await checkDuration('보통 속보는 약 0.9초', 900);
-  for (const [level, duration, label] of [[2, 1000, '내 종목 속보'], [3, 1500, '강한 속보']]) {
+  for (const [level, duration, label] of [[2, 1500, '내 종목 속보'], [3, 2400, '강한 속보']]) {
     check(await open(`1410-official-own-lv${level}`, `.event-layer.fx${level}`), `${label} 연출 시작`);
     await sleep(duration + 60);
     await checkDuration(`${label}는 약 ${duration / 1000}초`, duration);

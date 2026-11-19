@@ -14,7 +14,7 @@ import { quote, stockOf } from './market.ts';
 import { newsMove, type NewsEntry } from './news.ts';
 
 export type Verdict = 'good' | 'bad' | 'none';
-/** 1 보통 (0.9초) · 2 내 종목 (1초) · 3 큰 사건 (1.5초) */
+/** 1 보통 (0.9초) · 2 내 종목 (1.5초) · 3 큰 사건 (2.4초) */
 export type Level = 1 | 2 | 3;
 
 const TPL = new Map(EVENTS.map((e) => [e.id, e]));

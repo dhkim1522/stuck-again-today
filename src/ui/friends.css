@@ -9,6 +9,7 @@
 .fw-grab { position: absolute; inset: 0 0 auto; height: var(--ui-title-size); touch-action: none; }
 .fw-head { pointer-events: none; }
 .fw-head.detail { padding-inline-start: 4px; }
+.fw-head.detail .ui-header-actions { gap: 10px; }
 .fw-head .ui-header-title > :last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fw-hb { position: relative; z-index: 2; pointer-events: auto; }
 

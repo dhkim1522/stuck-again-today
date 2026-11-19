@@ -25,6 +25,7 @@ describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
       c = nextCard(g, t);
     }
     expect(c).toBeDefined();
+    if (c!.pending) expect(chooseCard(g.account, c!.key, 0, t)).toBe(true);
     G.markSeen(g, `card:${c!.key}`);
     expect(nextCard(g, t)).toBeUndefined();
   });

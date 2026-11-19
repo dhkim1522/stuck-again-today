@@ -450,6 +450,7 @@ export function start(name: string, tutorial = true): Game {
   const account = newAccount(world, world.calendar.dateOf(0));
   const guide = newGuide();
   if (tutorial) guide.firstDay = { done: [] };
+  if (tutorial || firstDayTrial) account.firstDayDinner = true;
   const g: Game = { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide, guidePending: [] };
   save(g);
   return g;

@@ -32,8 +32,6 @@ export interface LifeCard {
   id: string;
   /** 작은 도트 그림 이름 (docs/pixel/life-icons.js) */
   pic: string;
-  /** 새 수채화 컷이 있는 카드. 없으면 작은 도트 그림을 사용한다 */
-  art?: { scene: string; alt: string };
   title: string;
   text: string;
   /** 확인만 하는 카드: 돈 한 줄의 이름표와 금액 */
@@ -64,6 +62,11 @@ export interface LifeCard {
 }
 
 export const COWORKER_DINNER_ID = 'coworker-dinner';
+export const COWORKER_DINNER_MINUTE = 18 * 60 + 30;
+export const COWORKER_DINNER_FOLLOW_UP = [
+  '동기가 책상 위에 김밥을 놓고 갔다. 지난번 저녁값은 묻지 않았다.',
+  '동기가 고기 사진을 보여 줬다. 나는 점심 메뉴를 바꿨다.',
+] as const;
 
 export const LIFE_CARDS: LifeCard[] = [
   {
@@ -281,7 +284,6 @@ export const LIFE_CARDS: LifeCard[] = [
   {
     id: COWORKER_DINNER_ID,
     pic: 'mug',
-    art: { scene: 'coworkerDinner', alt: '퇴근 뒤 작은 식당에서 저녁을 먹는 동기들' },
     title: '동기가 저녁을 먹자고 했다',
     text: '월급날도 아닌데 고기를 먹자고 한다. 저녁을 같이 먹을까?',
     choices: [

@@ -106,6 +106,7 @@
 .nb-card-preview { gap: 4px; margin-right: -4px; padding-inline: 5px; font-size: 14px; white-space: nowrap; }
 .nb-entry .today { color: var(--sun); }
 .nb-entry .dline { margin: 0; font-size: 17px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.nb-entry .dline + .nb-life-follow-up { margin-top: 6px; color: var(--sub); }
 .nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--sub); line-height: 28px; }
 
 /* 서랍을 열거나 닫는 모션은 수첩의 기존 동작을 따른다. */

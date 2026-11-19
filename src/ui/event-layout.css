@@ -126,11 +126,12 @@
   border-radius: 3px;
 }
 #stage .has-life-art > .btns {
+  flex: 0 0 auto;
   padding: 8px 14px 12px;
   border-block-start: 1px solid var(--line);
   background: var(--ui-header);
 }
-#stage .has-life-art > .btns button span {
+#stage .scene-event-card .life-choice-cost {
   display: block;
   margin-top: 2px;
   font-size: 0.875rem;

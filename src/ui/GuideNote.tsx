@@ -5,7 +5,12 @@ import type { GuideLine } from '../data/guide.ts';
 import { Icon } from './art.tsx';
 import { IconButton } from './UiChrome.tsx';
 
-export function GuideNote({ line, placement, onClose }: { line: GuideLine; placement: 'scene' | 'phone' | 'stock'; onClose: () => void }) {
+export function GuideNote({ line, placement, onClose, closeLabel = '도움말 닫기' }: {
+  line: Pick<GuideLine, 'id' | 'text' | 'tag'>;
+  placement: 'scene' | 'phone' | 'stock';
+  onClose: () => void;
+  closeLabel?: string;
+}) {
   // 그린 다음 장에 등장 전환을 시작한다.
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -21,7 +26,7 @@ export function GuideNote({ line, placement, onClose }: { line: GuideLine; place
         <Icon name={warning ? 'warning' : 'info'} size={22} className="guide-symbol" />
       )}
       <span className="t9 gtxt" role="status">{line.text}</span>
-      <IconButton icon="x" className="gclose" label="도움말 닫기" onClick={onClose} />
+      <IconButton icon="x" className="gclose" label={closeLabel} onClick={onClose} />
     </div>
   );
 }

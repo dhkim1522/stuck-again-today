@@ -3,8 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
+import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
+import { dinnerFollowUp, investProfit, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
@@ -316,10 +317,17 @@ function Face({ pnl }: { pnl: number }) {
 function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec: DayRecord) => void }) {
   const past = game.account.days.slice(-7).reverse();
   const today = world.calendar.dateOf(t.day);
+  const todayFollowUp = t.minute >= TIME.preOpen && past[0]?.day !== t.day ? dinnerFollowUp(game.account, t.day) : undefined;
   return (
     <>
       <PageHead title="일기" side="지난 결산 7일" />
-      {past.length === 0 && <div className="t9 nb-empty">결산 없음</div>}
+      {todayFollowUp && (
+        <article className="nb-entry">
+          <div className="dh"><span className="t9 today">오늘 · 생활</span></div>
+          <p className="dline nb-life-follow-up">{todayFollowUp}</p>
+        </article>
+      )}
+      {past.length === 0 && !todayFollowUp && <div className="t9 nb-empty">결산 없음</div>}
       {past.map((d, i) => {
         const isToday = i === 0 && d.date === today;
         return (
@@ -333,6 +341,7 @@ function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec:
               </IconButton>
             </div>
             <p className="dline">{d.line}</p>
+            {d.lifeFollowUp && <p className="dline nb-life-follow-up">{d.lifeFollowUp}</p>}
           </article>
         );
       })}

@@ -11,7 +11,7 @@
 
 import type { DailyFlag, DailyLineRule, DailyLineScreen } from '../data/dailyLines.ts';
 import { DAILY_LINES } from '../data/dailyLines.ts';
-import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { MILESTONES, type MilestoneChoice } from '../data/milestones.ts';
 import { CREDIT, DAILY_LINE_MEMORY, LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES, MONEY } from '../data/money.ts';
 import { ACCOUNT_MOOD } from '../data/conditions.ts';
@@ -128,6 +128,8 @@ export interface DayRecord {
   /** 오늘의 한 줄 */
   line: string;
   lineRule: string;
+  /** 전 거래일에 직접 고른 생활 선택의 후속 이야기 */
+  lifeFollowUp?: string;
   /** 20:00 보유 종목 (수량, 그날 등락률) */
   holdings: { stock: string; qty: number; close: number; change: number }[];
   /** 신용: 20:00 빌린 돈, 담보 비율, 그날 붙은 이자, 담보 부족(다음 거래일 08:00 반대매매). 빌린 돈도 이자도 없던 날은 없음 */
@@ -139,6 +141,8 @@ export interface Account {
   seed: string;
   /** 처음 시작한 거래일 번호 */
   startDay: number;
+  /** 이 계좌를 만든 첫날 18:30에 동기의 저녁 약속이 있다 */
+  firstDayDinner?: boolean;
   cash: number;
   holdings: Record<string, Holding>;
   watch: string[];
@@ -696,9 +700,10 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
   const from = a.at;
   for (let day = from.day; day <= to.day; day++) {
     const date = world.calendar.dateOf(day);
+    const lifeMinute = a.firstDayDinner && day === a.startDay ? COWORKER_DINNER_MINUTE : cardMinute(a.seed, date);
     const steps: { minute: number; run: () => void }[] = [
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
-      { minute: cardMinute(a.seed, date), run: () => cardStep(a, world, day) },
+      { minute: lifeMinute, run: () => cardStep(a, world, day) },
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: TIME.afterClose, run: () => closeDay(a, world, day) },
     ];
@@ -793,8 +798,18 @@ export function pendingFork(a: Account): ForkShown | undefined {
   return a.forks?.find((f) => f.pending);
 }
 
+/** 장이 쉬는 날을 건너뛰고, 저녁을 직접 고른 다음 거래일에 이어진다. */
+export function dinnerFollowUp(a: Account, day: number): string | undefined {
+  const card = a.cards.find((c) => c.card === COWORKER_DINNER_ID && c.day === day - 1 && !c.pending && !c.missed);
+  const choice = card?.choice;
+  return choice === 0 || choice === 1 ? COWORKER_DINNER_FOLLOW_UP[choice] : undefined;
+}
+
 function cardStep(a: Account, world: GameWorld, day: number): void {
-  const shown = drawCard(a, world, day, a.at.minute);
+  const minute = a.at.minute;
+  const shown = a.firstDayDinner && day === a.startDay
+    ? { key: `${world.calendar.dateOf(day)}:${COWORKER_DINNER_ID}`, card: COWORKER_DINNER_ID, day, minute, pending: true }
+    : drawCard(a, world, day, minute);
   if (!shown) return;
   a.cards.push(shown);
   const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
@@ -854,6 +869,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
     a.recentLines,
   );
   a.recentLines = [...a.recentLines, line].slice(-DAILY_LINE_MEMORY);
+  const lifeFollowUp = dinnerFollowUp(a, day);
 
   a.days.push({
     day,
@@ -869,6 +885,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
     winStreak,
     line,
     lineRule: rule,
+    ...(lifeFollowUp ? { lifeFollowUp } : {}),
     holdings: p.holdings.map((h) => {
       const s = md.stocks[h.stock]!;
       // 등락은 증권 앱과 같은 기준: 전날 정규장 종가 → 오늘 정규장 종가 (상한가면 딱 +30%, src/ui/market.ts refPrice). close는 평가에 쓰는 20:00 값

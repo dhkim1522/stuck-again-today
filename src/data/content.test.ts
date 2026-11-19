@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { eventImageUrl } from '../ui/watercolor.ts';
 import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
+import { lifeIllustrations } from './lifeIllustrations.ts';
 import { FIRST_DAY, GUIDE, OPENING } from './guide.ts';
 import { MILESTONES } from './milestones.ts';
 import { PEOPLE } from './people.ts';
@@ -44,6 +46,13 @@ describe('오늘의 한 줄', () => {
 describe('생활 카드', () => {
   it('이름표가 겹치지 않는다', () => {
     expect(new Set(LIFE_CARDS.map((c) => c.id)).size).toBe(LIFE_CARDS.length);
+  });
+  it('카드마다 실제 수채화 파일과 대체 설명이 있다', () => {
+    for (const card of LIFE_CARDS) {
+      const art = lifeIllustrations[card.id];
+      expect(art?.alt.trim(), card.id).toBeTruthy();
+      expect(art && eventImageUrl(art.scene), card.id).toBeTruthy();
+    }
   });
   it('확인만 하는 카드이거나 고르는 카드다', () => {
     for (const c of LIFE_CARDS) {

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { DailyFlag, DailyLineRule } from '../data/dailyLines.ts';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import { createEventSource } from './events.ts';
 import {
   HISTORY,
   buy,
   chooseCard,
+  dinnerFollowUp,
   investProfit,
   loadAccount,
   maxBuy,
@@ -34,6 +35,51 @@ describe('계좌 만들기', () => {
     const a = newAccount(world, '2026-11-16');
     expect(cal.dateOf(a.startDay)).toBe('2026-11-16');
     expect(a.cash).toBe(MONEY.startCash);
+  });
+});
+
+describe('첫날 동기의 저녁 약속', () => {
+  const dinnerWorld = mkWorld('first-dinner');
+  const first = { day: 0, minute: COWORKER_DINNER_MINUTE };
+  const next = { day: 1, minute: 8 * 60 };
+
+  it.each([0, 1] as const)('선택 %i는 주말 뒤 첫 거래일로 이어지고 일기에 남는다', (choice) => {
+    const a = newAccount(dinnerWorld, '2026-01-02');
+    a.firstDayDinner = true;
+    sync(a, dinnerWorld, { ...first, minute: first.minute - 1 });
+    expect(pendingCards(a)).toHaveLength(0);
+    sync(a, dinnerWorld, first);
+    const card = pendingCards(a)[0]!;
+    expect(card.card).toBe(COWORKER_DINNER_ID);
+    const before = a.cash;
+    expect(chooseCard(a, card.key, choice, first)).toBe(true);
+    expect(a.cash).toBe(before - (choice === 0 ? 28_000 : 0));
+    expect(chooseCard(a, card.key, choice, first)).toBe(false);
+
+    const resumed = loadAccount(saveAccount(a));
+    sync(resumed, dinnerWorld, next);
+    expect(dinnerWorld.calendar.dateOf(next.day)).toBe('2026-01-05');
+    expect(dinnerFollowUp(resumed, next.day)).toBe(COWORKER_DINNER_FOLLOW_UP[choice]);
+    expect(dinnerFollowUp(resumed, first.day)).toBeUndefined();
+    expect(dinnerFollowUp(resumed, next.day + 1)).toBeUndefined();
+    sync(resumed, dinnerWorld, { ...next, minute: 20 * 60 });
+    expect(resumed.days.at(-1)?.lifeFollowUp).toBe(COWORKER_DINNER_FOLLOW_UP[choice]);
+    expect(resumed.cards.filter((c) => c.card === COWORKER_DINNER_ID)).toHaveLength(1);
+  });
+
+  it('자동으로 지나간 약속과 기존 저장에는 후속을 만들지 않는다', () => {
+    const a = newAccount(dinnerWorld, '2026-01-02');
+    const old = loadAccount(saveAccount(a));
+    sync(old, dinnerWorld, next);
+    expect(old.cards.some((c) => c.card === COWORKER_DINNER_ID)).toBe(false);
+    expect(dinnerFollowUp(old, next.day)).toBeUndefined();
+
+    a.firstDayDinner = true;
+    sync(a, dinnerWorld, next);
+    expect(a.cards.find((c) => c.card === COWORKER_DINNER_ID)?.missed).toBe(true);
+    expect(dinnerFollowUp(a, next.day)).toBeUndefined();
+    sync(a, dinnerWorld, { ...next, minute: 20 * 60 });
+    expect(a.days.at(-1)?.lifeFollowUp).toBeUndefined();
   });
 });
 

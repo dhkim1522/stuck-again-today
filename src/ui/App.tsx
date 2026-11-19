@@ -3,12 +3,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
-import { COWORKER_DINNER_ID } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
-import { buy, cardText, conditionsFor, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { buy, cardText, conditionsFor, dinnerFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, entranceOf, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
@@ -736,10 +736,25 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
     save(game);
   }, [open, game]);
   const watched = useRef(t);
-  const trialBlocked = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
+  const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
+  const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? dinnerFollowUp(game.account, t.day) : undefined;
+  const followUpId = `dinner-follow-up:${t.day}`;
+  const [followUpDay, setFollowUpDay] = useState<number | null>(null);
+  const visibleFollowUp = !sceneBusy && followUpDay === t.day ? followUp : undefined;
+  useEffect(() => {
+    if (!followUp || sceneBusy || document.hidden || game.seen.includes(followUpId)) return;
+    markSeen(game, followUpId);
+    setFollowUpDay(t.day);
+  }, [game, followUp, followUpId, sceneBusy, t]);
+  useEffect(() => {
+    if (followUpDay === null) return;
+    const id = window.setTimeout(() => setFollowUpDay(null), 12_000);
+    return () => window.clearTimeout(id);
+  }, [followUpDay]);
+
   const trialDinnerChosen = game.account.cards.some((c) => c.card === COWORKER_DINNER_ID && c.day === t.day && !c.pending);
   useEffect(() => {
-    if (!firstDayTrial || trialBlocked || t.day !== game.account.startDay || trialPhase === 'settle') return;
+    if (!firstDayTrial || sceneBusy || t.day !== game.account.startDay || trialPhase === 'settle') return;
     if (trialPhase === 'work' && t.minute < TIME.preOpen) return;
     if (trialPhase === 'dinner' && !trialDinnerChosen) return;
 
@@ -758,9 +773,7 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
         setQueue([{ item, day: t.day }]);
         onTrialPhase('rumor');
       } else if (trialPhase === 'rumor') {
-        const minute = 18 * 60 + 30;
-        game.account.cards.push({ key: `${world.calendar.dateOf(t.day)}:${COWORKER_DINNER_ID}`, card: COWORKER_DINNER_ID, day: t.day, minute, pending: true });
-        moveTo(minute);
+        moveTo(COWORKER_DINNER_MINUTE);
         onTrialPhase('dinner');
       } else {
         moveTo(TIME.afterClose);
@@ -768,7 +781,7 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
       }
     }, trialPhase === 'rumor' ? 800 : 300);
     return () => window.clearTimeout(id);
-  }, [game, t.day, t.minute, trialBlocked, trialDinnerChosen, trialPhase, onTrialPhase]);
+  }, [game, t.day, t.minute, sceneBusy, trialDinnerChosen, trialPhase, onTrialPhase]);
   useEffect(() => {
     const p = watched.current;
     watched.current = t;
@@ -1301,7 +1314,15 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
   }, []);
 
   const guideInPhoneList = open && !viewingStock;
-  const guideNote = activeGuide && !guideCovered && (!viewingStock || activeGuide.id === 'first-credit') ? (
+  const guideNote = visibleFollowUp ? (
+    <GuideNote
+      key={followUpId}
+      line={{ id: followUpId, text: visibleFollowUp, tag: '생활' }}
+      placement="scene"
+      onClose={() => setFollowUpDay(null)}
+      closeLabel="생활 이야기 닫기"
+    />
+  ) : activeGuide && !guideCovered && (!viewingStock || activeGuide.id === 'first-credit') ? (
     <GuideNote
       key={activeGuide.id}
       line={activeGuide}
@@ -1491,7 +1512,7 @@ function Play({ game, firstMorning, trialPhase, onTrialPhase, cloud, onCloud, on
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cloud || cardPv || ffShow),
+            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cloud || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,

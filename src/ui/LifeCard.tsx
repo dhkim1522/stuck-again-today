@@ -1,9 +1,10 @@
 // 생활 카드 모달. 시안: docs/pixel/life.src.html
-// 수채화 컷이 있는 카드에는 그림을, 다른 카드에는 작은 도트 아이콘을 보여 준다. 선택지가 있으면 버튼 두 개,
+// 그림을 불러오지 못하면 작은 도트 아이콘으로 대신한다. 선택지가 있으면 버튼 두 개,
 // 고르면 같은 카드 안에서 결과 한 줄과 돈, `확인`으로 바뀐다. 확인만 하는 카드의 돈은 뜰 때 이미 오갔다.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeIllustrations } from '../data/lifeIllustrations.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { cardText, chooseCard, type CardShown } from '../engine/player.ts';
 import { signedWon, tone } from './format.ts';
@@ -42,7 +43,8 @@ export function LifeCardModal({
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
   const [picked, setPicked] = useState<number | null>(shown.pending ? null : (shown.choice ?? null));
   const [failedArt, setFailedArt] = useState<string>();
-  const illustration = card.art ? eventImageUrl(card.art.scene) : undefined;
+  const art = lifeIllustrations[card.id];
+  const illustration = art && eventImageUrl(art.scene);
   const hasArt = !!illustration && illustration !== failedArt;
   const pic = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -60,13 +62,14 @@ export function LifeCardModal({
   const ch = picked != null ? card.choices?.[picked] : undefined;
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
   const [leaving, close] = useLeave(onClose, shown);
+  const showCosts = card.choices?.some((choice) => choice.cash !== 0);
   const actions = (
     <div className="btns">
       {card.choices && picked == null ? (
         card.choices.map((choice, i) => (
           <button key={choice.label} type="button" className="btn ui-action t11" onClick={() => choose(i as 0 | 1)}>
             {choice.label}
-            {hasArt && <span className={tone(choice.cash) || 'sub'}>{signedWon(choice.cash)}</span>}
+            {showCosts && !/^[\d,]+(?:만)?\s*원$/.test(choice.label) && <span className={`life-choice-cost ${tone(choice.cash) || 'sub'}`}>{signedWon(choice.cash)}</span>}
           </button>
         ))
       ) : (
@@ -95,7 +98,7 @@ export function LifeCardModal({
           <p className={`t9 txt${ch ? ' swap' : ''}`} key={ch ? 'after' : 'text'}>
             {ch ? fill(ch.after) : text}
           </p>
-          {hasArt && <img className="life-illustration" src={illustration} alt={card.art?.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
+          {hasArt && <img className="life-illustration" src={illustration} alt={art.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
           {!card.choices && card.cash != null && <Money label={card.label ?? (card.cash < 0 ? '나간 돈' : '들어온 돈')} cash={card.cash} />}
           {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
           {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (

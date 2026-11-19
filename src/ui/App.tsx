@@ -697,8 +697,8 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   const shownVariants = useRef(sceneVariants(game.account));
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const [settle, setSettle] = useState<DayRecord | null>(null);
-  // 결산 카드 미리보기 (V3-1): 결산이나 수첩 일기에서 연다. 닫으면 연 곳이 그대로 남아 있다.
-  // 화면 확인용 -card(-share도): 결산 위에 미리보기, -note-diary-card: 일기에서 연 미리보기(맨 위 하루)
+  // 결산 카드 미리보기는 화면 확인 주소에서 연다.
+  // -card(-share도): 결산 위에 미리보기, -note-diary-card: 일기의 맨 위 하루 미리보기
   const devCard = devFlags.includes('card') || devFlags.includes('share');
   const [cardPv, setCardPv] = useState<{ rec: DayRecord; from: 'settle' | 'diary' } | null>(() => {
     const last = game.account.days[game.account.days.length - 1];
@@ -1421,7 +1421,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           swap={swapIn}
           closer={noteCloser}
           onTab={setNote}
-          onCard={(rec) => setCardPv({ rec, from: 'diary' })}
           onClose={() => setNote(null)}
         />
       )}
@@ -1501,7 +1500,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           game={game}
           t={t}
           rec={settle}
-          onCard={() => setCardPv({ rec: settle, from: 'settle' })}
           onClose={() => {
             if (firstDayPhase) {
               setFirstDayPhase(game, undefined);

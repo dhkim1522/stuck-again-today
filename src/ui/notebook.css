@@ -95,7 +95,7 @@
 .nb-entry + .nb-entry { margin-top: 8px; }
 .nb-entry .dh {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
   min-height: 44px;
@@ -103,7 +103,6 @@
 .nb-entry .dh canvas { width: 20px; height: 20px; image-rendering: pixelated; }
 .nb-entry .d .t9 { font-size: 16px; line-height: 20px; }
 .nb-day-pnl { font-size: 17px; line-height: 21px; overflow-wrap: anywhere; }
-.nb-card-preview { gap: 4px; margin-right: -4px; padding-inline: 5px; font-size: 14px; white-space: nowrap; }
 .nb-entry .today { color: var(--sun); }
 .nb-entry .dline { margin: 0; font-size: 17px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .nb-entry .dline + .nb-life-follow-up { margin-top: 6px; color: var(--sub); }

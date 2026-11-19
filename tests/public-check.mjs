@@ -220,15 +220,16 @@ try {
   const errs = c.logs.filter((l) => /^(error|EXCEPTION)/.test(l));
   check(errs.length === 0, '화면 오류 없음', errs.slice(0, 3).join(' ; '));
 
-  // ── 결산 카드 미리보기와 저장 ──  (주소 꼬리표: 공개 판에서도 시각을 고정해 열린다)
+  // ── 결산의 닫기와 화면 확인 주소의 카드 저장 ──
   await c.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
   await c.goto(`${BASE}#2030-d1-hold-still`, 2500);
   // 2026-11-17부터 세상 계산에 7초쯤 걸린다
   check(await until(`!!document.querySelector('.settle-modal')`, 25000), '20:30 결산이 뜬다 (꼬리표)');
+  const settleButtons = await c.eval(`[...document.querySelectorAll('.settle-btns button')].map(b => b.textContent.trim())`);
+  check(settleButtons.length === 1 && settleButtons[0] === '닫기', '결산 하단에는 닫기만 보인다');
   await snap('13-settle', '결산');
-  await c.clickText('카드 미리보기', '.settle-btns button');
-  await sleep(2500);
-  check(await has('.card-pv'), '카드 미리보기가 뜬다');
+  await c.goto(`${BASE}#2030-d1-hold-card-still`, 2500);
+  check(await until(`!!document.querySelector('.card-pv')`, 25000), '화면 확인 주소에서 카드 미리보기가 뜬다');
   await snap('14-card-preview', '결산 카드 미리보기');
   await c.clickText('이미지 저장', '.pv-modal .btns button');
   let got = [];

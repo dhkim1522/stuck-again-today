@@ -5,7 +5,7 @@ import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, lifeFollowUp, livingCosts, portfolio, type DayRecord } from '../engine/player.ts';
+import { investProfit, lifeFollowUp, livingCosts, portfolio } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
@@ -14,7 +14,7 @@ import { world, type Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { PanelHeader } from './UiChrome.tsx';
 import './notebook.css';
 
 const TAB: Record<NoteTab, string> = {
@@ -45,7 +45,6 @@ export function Notebook({
   swap = false,
   closer,
   onTab,
-  onCard,
   onClose,
 }: {
   game: Game;
@@ -58,8 +57,6 @@ export function Notebook({
   /** 위쪽 아이콘이 부드럽게 닫을 수 있게 닫기를 건네 둔다 */
   closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: NoteTab) => void;
-  /** 일기에서 그날의 결산 카드 미리보기를 연다 (수첩은 그 아래 그대로) */
-  onCard: (rec: DayRecord) => void;
   onClose: () => void;
 }) {
   const page = useRef<HTMLDivElement>(null);
@@ -110,7 +107,7 @@ export function Notebook({
           <section key={`${tab}-${flip}`} className={`nb-sec${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
             {tab === 'home' && <HomePage game={game} t={t} />}
             {tab === 'goal' && <GoalPage game={game} t={t} />}
-            {tab === 'diary' && <DiaryPage game={game} t={t} onCard={onCard} />}
+            {tab === 'diary' && <DiaryPage game={game} t={t} />}
             {tab === 'dex' && <DexView game={game} />}
           </section>
         </div>
@@ -314,7 +311,7 @@ function Face({ pnl }: { pnl: number }) {
   return <canvas ref={ref} width={12} height={12} aria-hidden="true" />;
 }
 
-function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec: DayRecord) => void }) {
+function DiaryPage({ game, t }: { game: Game; t: GameTime }) {
   const past = game.account.days.slice(-7).reverse();
   const today = world.calendar.dateOf(t.day);
   const todayFollowUp = t.minute >= TIME.preOpen && past[0]?.day !== t.day ? lifeFollowUp(game.account, t.day) : undefined;
@@ -336,9 +333,6 @@ function DiaryPage({ game, t, onCard }: { game: Game; t: GameTime; onCard: (rec:
               <Face pnl={d.pnl} />
               <span className="d">{isToday ? <span className="t9 today px6">오늘</span> : <span className="t9 ps">{dateLabel(d.date)}</span>}</span>
               <strong className={`nb-day-pnl ${amountTone(Math.round(d.pnl))}`}>{signedWon(d.pnl)}</strong>
-              <IconButton icon="image" iconSize={16} className="nb-card-preview" label={`${isToday ? '오늘' : dateLabel(d.date)} 결산 카드 보기`} onClick={() => onCard(d)}>
-                카드 보기
-              </IconButton>
             </div>
             <p className="dline">{d.line}</p>
             {d.lifeFollowUp && <p className="dline nb-life-follow-up">{d.lifeFollowUp}</p>}

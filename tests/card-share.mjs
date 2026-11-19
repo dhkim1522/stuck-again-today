@@ -1,12 +1,12 @@
-// 결산 카드 공유 (V3-1, 시안 docs/pixel/share.src.html). 결산 → 카드 미리보기 → 이미지 저장(PNG가 실제로 내려받아지는지),
-// 수첩 일기의 카드 보기 단추 → 미리보기 → 닫으면 수첩으로. 좋은 날·물린 날·평범한 날 카드를 1080×1350 그대로 뽑아 둔다.
+// 결산과 일기의 일반 화면에는 카드 버튼이 없으며 화면 확인 주소에서 카드가 열린다.
+// PNG 저장과 공유를 확인하고 좋은 날·물린 날·평범한 날 카드를 1080×1350 그대로 뽑아 둔다.
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드
 //   node tests/card-share.mjs
 //
 // 결과: 콘솔에 통과/실패 한 줄씩, tests/out/card/*.png(화면)·card-*.png(카드 원본), tests/out/card/index.html. 실패가 있으면 종료 코드 1.
 
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
 
@@ -47,7 +47,8 @@ const state = () =>
     pvBtns: [...document.querySelectorAll('.pv-modal .btns button')].map(b => b.textContent.trim()),
     pvDate: document.querySelector('.pv-modal .top .sub')?.textContent ?? '',
     alt: document.querySelector('.pvc')?.getAttribute('aria-label') ?? '',
-    shares: document.querySelectorAll('.nb-card-preview').length,
+    entries: document.querySelectorAll('.nb-entry').length,
+    shares: [...document.querySelectorAll('.nb-entry button')].filter(b => b.textContent.includes('카드 보기')).length,
   })`);
 const waitFor = async (selector) => {
   for (let i = 0; i < 75; i++) {
@@ -69,23 +70,25 @@ const waitCard = async () => {
 try {
   await c.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
 
-  // ① 결산 → 카드 미리보기 → 이미지 저장 → 닫기 → 결산
+  // ① 결산에서 닫기만 제공. 화면 확인 주소로 PNG 저장과 닫기 확인
   await c.goto(`${srv.base}#2030-d1-hold-still`, 2500);
   await waitFor('.settle-modal');
   let s = await state();
   check(s.settle && !s.pv, '20:30 결산이 뜬다');
-  check(JSON.stringify(s.settleBtns) === JSON.stringify(['카드 미리보기', '닫기']), '결산 맨 아래 단추 둘 [카드 미리보기][닫기] (PC)', s.settleBtns.join('|'));
-  await snap('settle', '결산: [카드 미리보기][닫기]', '#2030-d1-hold-still');
-  await c.clickText('카드 미리보기', '.settle-btns button');
-  await sleep(400);
+  check(s.settleBtns.length === 1 && s.settleBtns[0] === '닫기', '결산 하단은 닫기 단추만 표시한다', s.settleBtns.join('|'));
+  await snap('settle', '결산의 닫기 단추', '#2030-d1-hold-still');
+  await c.clickText('닫기', '.settle-btns button');
+  check(await waitFor('button.sleep'), '결산을 닫으면 잠자기가 나온다');
+  await c.goto(`${srv.base}#2030-d1-hold-card-still`, 2500);
+  await waitFor('.pv-modal');
   s = await state();
-  check(s.pv && s.settle, '카드 미리보기를 누르면 미리보기가 결산 위에 뜬다');
+  check(s.pv && s.settle, '화면 확인 주소에서 미리보기가 결산 위에 뜬다');
   check(await waitCard(), '카드 그림이 그려진다');
   check(/^\d+월 \d+일 .요일$/.test(s.pvDate), '미리보기 윗줄 날짜 "12월 10일 목요일" 꼴', s.pvDate);
   check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '이미지 저장']), '미리보기 단추 [닫기][이미지 저장]', s.pvBtns.join('|'));
   check(!/총자산|현금/.test(s.alt), '카드 설명에 총자산·현금이 없다', s.alt);
   await sleep(600);
-  await snap('preview', '결산 → 카드 미리보기', s.alt);
+  await snap('preview', '결산 카드 확인 화면', s.alt);
   await saveCard('card-hold', '가진 종목이 있는 날 (#2030-d1-hold)');
   await c.clickText('이미지 저장', '.pv-modal .btns button');
   let got = [];
@@ -105,26 +108,26 @@ try {
   s = await state();
   check(!s.pv && s.settle, '미리보기를 닫으면 결산으로 돌아온다');
   // 덮개를 눌러도 닫힌다
-  await c.clickText('카드 미리보기', '.settle-btns button');
-  await sleep(500);
+  await c.goto(`${srv.base}#2030-d1-hold-card-still`, 2500);
+  await waitFor('.pv-modal');
   await c.eval(`document.querySelector('.card-pv .scrim').click()`);
   await sleep(500);
   s = await state();
   check(!s.pv && s.settle, '미리보기 덮개를 눌러도 결산으로 돌아온다');
 
-  // ② 수첩 일기 → 카드 보기 → 미리보기 → 닫기 → 수첩
+  // ② 수첩의 일기는 그대로 읽고, 미리보기는 화면 확인 주소에서 연다.
   await c.goto(`${srv.base}#2035-d8-hold-note-diary-still`, 2500);
-  await waitFor('.nb-card-preview');
+  await waitFor('.nb-entry');
   s = await state();
-  check(s.nb && s.shares > 0, '수첩 일기의 날마다 카드 보기 단추', `${s.shares}개`);
-  await snap('diary', '수첩 일기: 날마다 카드 보기 단추', '#2035-d8-hold-note-diary-still');
-  await c.eval(`document.querySelectorAll('.nb-card-preview')[1].click()`);
-  await sleep(500);
+  check(s.nb && s.entries > 0 && s.shares === 0 && !s.pv, '수첩 일기에는 결산 기록이 보이고 카드 버튼은 없다');
+  await snap('diary', '수첩 일기', '#2035-d8-hold-note-diary-still');
+  await c.goto(`${srv.base}#2035-d8-hold-note-diary-card-still`, 2500);
+  await waitFor('.pv-modal');
   s = await state();
-  check(s.pv && s.nb, '일기의 카드 보기 단추를 누르면 수첩 위에 미리보기');
+  check(s.pv && s.nb, '화면 확인 주소에서 미리보기가 수첩 위에 뜬다');
   await waitCard();
   await sleep(400);
-  await snap('dpreview', '일기 → 카드 미리보기 (어제)', s.alt);
+  await snap('dpreview', '일기 카드 확인 화면', s.alt);
   await c.clickText('닫기', '.pv-modal .btns button');
   await sleep(500);
   s = await state();
@@ -157,9 +160,9 @@ try {
   await c.goto(`${srv.base}#2030-d1-hold-still`, 2500);
   await waitFor('.settle-modal');
   s = await state();
-  check(JSON.stringify(s.settleBtns) === JSON.stringify(['카드 미리보기', '닫기']), '폰이면 결산 단추가 [카드 미리보기][닫기]', s.settleBtns.join('|'));
-  await c.clickText('카드 미리보기', '.settle-btns button');
-  await sleep(500);
+  check(s.settleBtns.length === 1 && s.settleBtns[0] === '닫기', '폰의 결산 하단도 닫기 단추만 표시한다', s.settleBtns.join('|'));
+  await c.goto(`${srv.base}#2030-d1-hold-card-still`, 2500);
+  await waitFor('.pv-modal');
   s = await state();
   check(JSON.stringify(s.pvBtns) === JSON.stringify(['닫기', '공유하기']), '폰이면 미리보기 단추가 [닫기][공유하기]', s.pvBtns.join('|'));
   await waitCard();

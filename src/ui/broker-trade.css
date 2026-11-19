@@ -127,7 +127,7 @@
 .trade-order-values { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
 .trade-order-values .kv { gap: 4px; }
 .trade-order-summary .t9 { font-size: 16px; line-height: 20px; }
-.trade-order-summary .kv > :last-child { font-weight: 650; }
+.trade-order-summary .kv > :last-child { font-size: 18px; font-weight: 700; }
 :is(.trade-order, .trade-repay) .qwarn { color: var(--sun); word-break: keep-all; }
 
 .stock-detail-scroll > .guide-stock,

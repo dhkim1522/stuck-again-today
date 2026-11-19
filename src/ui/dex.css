@@ -13,6 +13,8 @@
 .dex-cell .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dex-cell .txt { padding: 10px 2px 0; display: flex; flex-direction: column; min-width: 0; }
 .dex-cell .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dex-cell .dex-title { font-size: 19px; font-weight: 700; }
+.dex-cell .txt .ps { font-size: 16px; line-height: 20px; }
 .dex-cell .held { position: absolute; left: 4px; top: 4px; background: var(--sun); color: var(--sheet); padding: 1px 6px 3px; }
 .dex-cell .stamps { position: absolute; right: 4px; bottom: 4px; padding: 4px; background: var(--hud); display: flex; gap: 4px; }
 .dex canvas, .dex-modal .end canvas { image-rendering: pixelated; flex: none; }

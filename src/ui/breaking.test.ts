@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TIME } from '../data/time.ts';
 
 const store = new Map<string, string>();
 vi.stubGlobal('location', { hash: '' });
@@ -12,6 +13,7 @@ const C = await import('./calls.ts');
 const { EVENTS } = await import('../data/events.ts');
 const { recentNews } = await import('./news.ts');
 const { buy } = await import('../engine/player.ts');
+const { quote } = await import('./market.ts');
 import type { NewsEntry } from './news.ts';
 
 const { world } = G;
@@ -50,21 +52,41 @@ describe('속보: 호재·악재', () => {
 });
 
 describe('속보: 세기', () => {
-  const g = G.start('물개');
-  it('시장 전체 공식 발표는 큰 사건, 가진 종목은 내 종목, 나머지는 보통', () => {
-    const t = { day: D, minute: 26 * 60 - 1 };
-    for (const e of all) {
-      const t2 = { day: e.day, minute: 26 * 60 - 1 };
-      const lv = B.levelOf(e, g.account, t2);
-      if (e.item.layer === 'macro' && e.item.tag === '공식 발표') expect(lv).toBe(3);
-      if (lv === 2) throw new Error('가진 것이 없는데 내 종목');
-    }
-    // 종목을 사면 그 종목 소식은 내 종목 이상
-    const e = all.find((x) => x.item.stock && x.day === D && B.levelOf(x, g.account, t) === 1)!;
-    const at = { day: D, minute: 10 * 60 };
-    expect(buy(g.account, world, at, e.item.stock!, 1).ok).toBe(true);
-    expect(B.levelOf(e, g.account, t)).toBe(2);
-    expect(B.ownText(e.item, g.account)).toBe('보유 1주');
+  const t = { day: D, minute: 26 * 60 - 1 };
+  it('시장 영향이 큰 공식 발표에만 방송 연출을 준다', () => {
+    const { account } = G.start('물개');
+    const macro = { ...all[0]!.item, layer: 'macro' as const, stock: undefined, sectors: [] };
+    const tariff = { ...macro, template: 'tariff', stage: 'announce' };
+    const neutral = { ...macro, template: 'rate-cut', stage: 'hold' };
+    const at = (item: NewsEntry['item']) => B.levelOf({ day: D, item }, account, t);
+    expect(at({ ...tariff, tag: '공식 발표' })).toBe(3);
+    expect(at({ ...neutral, tag: '공식 발표' })).toBe(1);
+    expect(at({ ...tariff, tag: '소문' })).toBe(1);
+  });
+
+  it('종목 속보는 당일에 보유한 상·하한가에만 방송 연출을 준다', () => {
+    const { account } = G.start('물개');
+    const stock = 'manbyeong-bio';
+    const today = { day: 14, minute: TIME.regularClose };
+    const tomorrow = { day: today.day + 1, minute: TIME.preOpen - 1 };
+    const item = { ...all.find((e) => e.item.layer === 'company')!.item, stock };
+    const event = { day: today.day, item };
+    expect(quote(stock, today).limit).toBe('upper');
+    expect(B.levelOf(event, account, today)).toBe(1);
+    account.holdings[stock] = { qty: 1, avg: 1000 };
+    expect(B.levelOf(event, account, today)).toBe(3);
+    expect(B.levelOf(event, account, { ...today, day: today.day + 1 })).toBe(2);
+    expect(quote(stock, tomorrow).limit).toBe('upper');
+    expect(B.levelOf({ day: tomorrow.day, item }, account, tomorrow)).toBe(2);
+  });
+
+  it('보유 종목의 보통 소식에는 내 종목 세기를 준다', () => {
+    const { account } = G.start('물개');
+    const e = all.find((x) => x.item.stock && x.day === D && !quote(x.item.stock, t).limit)!;
+    expect(B.levelOf(e, account, t)).toBe(1);
+    expect(buy(account, world, { day: D, minute: 10 * 60 }, e.item.stock!, 1).ok).toBe(true);
+    expect(B.levelOf(e, account, t)).toBe(2);
+    expect(B.ownText(e.item, account)).toBe('보유 1주');
   });
 
   it('하루에 둘째 큰 사건부터는 내 종목 세기로', () => {
@@ -75,11 +97,11 @@ describe('속보: 세기', () => {
   });
 
   it('같은 때 여럿이면 가장 센 것', () => {
-    const t = { day: D, minute: 26 * 60 - 1 };
+    const { account } = G.start('물개');
     const list = all.filter((x) => x.day === D);
-    const i = B.strongest(list, g.account, t);
-    const best = B.levelOf(list[i]!, g.account, t);
-    for (const e of list) expect(B.levelOf(e, g.account, t)).toBeLessThanOrEqual(best);
+    const i = B.strongest(list, account, t);
+    const best = B.levelOf(list[i]!, account, t);
+    for (const e of list) expect(B.levelOf(e, account, t)).toBeLessThanOrEqual(best);
   });
 });
 

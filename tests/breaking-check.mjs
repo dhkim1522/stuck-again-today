@@ -47,6 +47,18 @@ const open = async (hash, sel, ms = 8000) => {
 const has = (sel) => c.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 
 try {
+  await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    let start = null;
+    const observer = new MutationObserver(() => {
+      const fx = document.querySelector('.event-layer.brk.fx');
+      if (fx && start === null) start = performance.now();
+      if (!fx && start !== null) {
+        window.breakingDuration = performance.now() - start;
+        observer.disconnect();
+      }
+    });
+    observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  ` });
   // 1. 큰 사건 연출: 뜨는 중에 누르면 바로 창이 다 뜬다
   check(await open('1410-official-own-lv3', '.event-layer.brk.fx3'), '큰 사건: 속보 연출이 시작된다(.fx3)');
   const name = await c.eval(`document.querySelector('.slate .nmr .bold')?.textContent`);
@@ -116,6 +128,16 @@ try {
   await snap('05-open-ribbon', '폰 열림', '띠가 들어온다');
   await sleep(1200);
   check(!(await has('.event-layer.fx')) && (await has('.sheet.open')) && (await has('.modal.nw')), '연출이 끝나면 창(폰은 뒤에 그대로)');
+  const checkDuration = async (label, expected) => {
+    const elapsed = await c.eval('window.breakingDuration');
+    check(elapsed >= expected - 90 && elapsed <= expected + 250, label, `${Math.round(elapsed)}ms`);
+  };
+  await checkDuration('보통 속보는 약 0.9초', 900);
+  for (const [level, duration, label] of [[2, 1000, '내 종목 속보'], [3, 1500, '강한 속보']]) {
+    check(await open(`1410-official-own-lv${level}`, `.event-layer.fx${level}`), `${label} 연출 시작`);
+    await sleep(duration + 60);
+    await checkDuration(`${label}는 약 ${duration / 1000}초`, duration);
+  }
 
   // 7. 움직임 줄이기면 연출 없이 창만
   await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

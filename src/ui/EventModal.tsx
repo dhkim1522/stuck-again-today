@@ -1,6 +1,6 @@
 // 사건 창과 그 앞의 속보 연출, 위쪽 알림 한 줄. 시안: docs/pixel/breaking.src.html (타이밍은 handoff/engine.md "속보 연출과 새 사건 창")
 // 사건이 생기면 속보 띠가 화면을 가로채 들어와 창의 머리띠가 되고, 창은 거기서 아래로 펼쳐진다. 폰을 보고 있어도 늘 가로챈다(사용자 결정 2026-11-17).
-// 세기 셋: 1 보통(0.9초) · 2 내 종목(1.5초, 살짝 번쩍, 자막이 흐름) · 3 큰 사건(2.4초, 채널이 바뀌듯 지지직 → 방송 속보 화면 → 창).
+// 세기 셋: 1 보통(0.9초) · 2 내 종목(1초, 살짝 번쩍, 자막이 흐름) · 3 큰 사건(1.5초, 채널이 바뀌듯 지지직 → 방송 속보 화면 → 창).
 // 연출 중 화면을 누르면 바로 창이 다 뜬다. 기기 설정이 움직임 줄이기면 연출 없이 창만. 뉴스 탭에서 다시 열 때는 조용히(quiet).
 // 속보에서는 기사를 읽고, 관련 종목은 개미증권에서 확인한다.
 
@@ -106,7 +106,7 @@ function SubjectLogo({ s, size }: { s: Subject; size: number }) {
 }
 
 // ── 연출: 시각 t(ms)에서의 모습을 그대로 계산한다 (시안 breaking.src.html의 ribbonFlow·channelFlow) ──
-const LEN: Record<Level, number> = { 1: 900, 2: 1500, 3: 2400 };
+const LEN: Record<Level, number> = { 1: 900, 2: 1000, 3: 1500 };
 const clamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const seg = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
 const eo = (x: number) => 1 - Math.pow(1 - x, 4); // --ease-out에 가깝게
@@ -146,7 +146,7 @@ function unroll(m: HTMLDivElement, t: number, a: number, dur: number): void {
 
 /** 띠가 들어와 창의 머리띠가 되는 흐름 (보통·내 종목) */
 function ribbonFlow(E: FxEls, t: number, lv: 1 | 2): void {
-  const m0 = lv === 1 ? 520 : 1060; // 띠가 창이 되기 시작하는 때
+  const m0 = lv === 1 ? 520 : 630; // 띠가 창이 되기 시작하는 때
   css(E.scrim, 'opacity', eo(seg(t, 0, lv === 1 ? 520 : 700)).toFixed(3));
   if (lv === 2) css(E.flash, 'opacity', (0.32 * (1 - eo(seg(t, 0, 180)))).toFixed(3));
   const xin = eo(seg(t, 0, lv === 1 ? 240 : 280));
@@ -162,7 +162,7 @@ function ribbonFlow(E: FxEls, t: number, lv: 1 | 2): void {
   // 내 종목: 자막이 흐른다
   const run = lv === 2 ? Math.max(0, E.ribText.scrollWidth - 180) : 0;
   css(E.ribText, 'transform', `translateX(${(-run * seg(t, 340, m0 + 120)).toFixed(1)}px)`);
-  unroll(E.modal, t, m0, 340);
+  unroll(E.modal, t, m0, lv === 1 ? 340 : 280);
 }
 
 /** 지지직: 장면 크기(195×422칸) 회색 점 + 굴러가는 밝은 띠. 40ms마다 새 점 (그림 쪽 효과라 도트로 끊는다) */
@@ -208,33 +208,34 @@ function channelFlow(E: FxEls, t: number): void {
   if (t >= 140 && t < 470) noise(E.noise, t);
   // 400~ 속보 화면
   const sl = E.slate;
-  const off = seg(t, 1820, 2000);
+  const articleStart = 950;
+  const off = seg(t, articleStart, 1140);
   css(sl, 'opacity', seg(t, 400, 500).toFixed(3));
   css(q<HTMLElement>(sl, '.sd'), 'opacity', (1 - off).toFixed(3));
   const sb = q<HTMLElement>(sl, '.sb');
   const bx = eo(seg(t, 420, 640));
-  const up = eo(seg(t, 1820, 2100));
+  const up = eo(seg(t, articleStart, 1200));
   css(sb, 'transform', `translateX(${((bx - 1) * E.layer.clientWidth).toFixed(1)}px)`);
   css(sb, 'top', `calc(var(--broadcast-top) * ${1 - up} + ${E.modal.offsetTop * up}px)`);
   css(sb, 'left', `${lerp(0, E.modal.offsetLeft, up).toFixed(1)}px`);
   css(sb, 'width', `${lerp(E.layer.clientWidth, E.modal.offsetWidth, up).toFixed(1)}px`);
   css(sb, 'height', `${lerp(72, E.header.offsetHeight, up).toFixed(1)}px`);
-  css(sb, 'opacity', (1 - seg(t, 2060, 2160)).toFixed(3));
+  css(sb, 'opacity', (1 - seg(t, 1170, 1270)).toFixed(3));
   const lim = sb.querySelector<HTMLElement>('.lim');
-  if (lim) css(lim, 'opacity', (1 - seg(t, 1820, 1900)).toFixed(3));
+  if (lim) css(lim, 'opacity', (1 - seg(t, articleStart, 1030)).toFixed(3));
   const mid = q<HTMLElement>(sl, '.sm');
-  const mx = eo(seg(t, 560, 820));
-  css(mid, 'opacity', (mx * (1 - seg(t, 1820, 1940))).toFixed(3));
+  const mx = eo(seg(t, 500, 720));
+  css(mid, 'opacity', (mx * (1 - seg(t, articleStart, 1070))).toFixed(3));
   css(mid, 'transform', `scale(${lerp(1.25, 1, mx).toFixed(3)})`);
   const tk = q<HTMLElement>(sl, '.st');
-  css(tk, 'transform', `translateX(${((1 - eo(seg(t, 640, 860))) * 390).toFixed(1)}px)`);
-  css(tk, 'opacity', (1 - seg(t, 1820, 1940)).toFixed(3));
+  css(tk, 'transform', `translateX(${((1 - eo(seg(t, 580, 760))) * 390).toFixed(1)}px)`);
+  css(tk, 'opacity', (1 - seg(t, articleStart, 1070)).toFixed(3));
   const rr = q<HTMLElement>(tk, '.rr');
-  css(rr, 'transform', `translateX(${(400 - (rr.scrollWidth + 200) * seg(t, 700, 2000)).toFixed(1)}px)`);
-  css(E.scrim, 'opacity', seg(t, 1820, 2000).toFixed(3));
-  unroll(E.modal, t, 1960, 300);
+  css(rr, 'transform', `translateX(${(-180 * seg(t, 610, 1080)).toFixed(1)}px)`);
+  css(E.scrim, 'opacity', off.toFixed(3));
+  unroll(E.modal, t, articleStart, 300);
   // 창이 다 펼쳐진 뒤 4px 한 번 떨림
-  css(E.modal, 'transform', `translate(${jitter(t, 2200, 200, 4).toFixed(1)}px,${jitter(t, 2220, 180, 2).toFixed(1)}px)`);
+  css(E.modal, 'transform', `translate(${jitter(t, 1250, 180, 4).toFixed(1)}px,${jitter(t, 1270, 160, 2).toFixed(1)}px)`);
 }
 
 /** 연출이 끝났거나 건너뛰었다: 창이 다 뜬 모습 (손댄 모양을 모두 걷는다) */

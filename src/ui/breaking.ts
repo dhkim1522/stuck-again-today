@@ -5,6 +5,7 @@
 import { EVENTS } from '../data/events.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { StockDef } from '../data/stocks.ts';
+import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import type { Account } from '../engine/player.ts';
@@ -13,10 +14,11 @@ import { quote, stockOf } from './market.ts';
 import { newsMove, type NewsEntry } from './news.ts';
 
 export type Verdict = 'good' | 'bad' | 'none';
-/** 1 보통 (0.9초) · 2 내 종목 (1.5초) · 3 큰 사건 (2.4초) */
+/** 1 보통 (0.9초) · 2 내 종목 (1초) · 3 큰 사건 (1.5초) */
 export type Level = 1 | 2 | 3;
 
 const TPL = new Map(EVENTS.map((e) => [e.id, e]));
+const STRONG_MARKET_IMPACT = 0.025;
 
 /**
  * 호재·악재: 등락 색이 아니라 소식의 방향. 이미 반대로 움직인 날(악재인데 빨강)도 그대로 둔다.
@@ -102,14 +104,17 @@ export function subjectOf(e: NewsEntry, t: GameTime): Subject {
 /** 연출의 세기 (하루에 둘째 큰 사건부터 낮추는 것은 claimLevel) */
 export function levelOf(e: NewsEntry, a: Account, t: GameTime): Level {
   const { item } = e;
-  const stage = TPL.get(item.template)?.stages[item.stage];
-  if (item.tag === '공식 발표' && item.layer === 'macro') return 3;
-  if (item.tag === '공식 발표' && item.layer === 'company' && Math.abs(stage?.shock ?? 0) >= 1) return 3;
-  if (item.stock && e.day === t.day) {
-    const q = quote(item.stock, t);
-    if (q.limit || Math.abs(q.change) > 0.15) return 3;
+  if (item.tag === '공식 발표' && item.layer === 'macro') {
+    const template = TPL.get(item.template);
+    const stage = template?.stages[item.stage];
+    const marketImpact = Math.abs(template?.impact.market ?? 0);
+    const stageImpact = Math.max(Math.abs(stage?.impact ?? 0), Math.abs(stage?.shock ?? 0));
+    if (marketImpact * stageImpact >= STRONG_MARKET_IMPACT) return 3;
   }
-  return myStocks(item, a).length ? 2 : 1;
+  const related = myStocks(item, a);
+  // 프리장 전에 표시되는 전날 종가로 오늘 종목의 상·하한가를 판정하지 않는다.
+  if (item.stock && related.length && e.day === t.day && t.minute >= TIME.preOpen && quote(item.stock, t).limit) return 3;
+  return related.length ? 2 : 1;
 }
 
 /** 큰 사건(3)을 연출한 거래일과 그날 몇 번째인지 (저장하지 않는다: 다시 열면 처음부터 센다) */

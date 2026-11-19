@@ -91,6 +91,7 @@
 .nb-steps .c { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .nb-steps .c .kv > :last-child { white-space: nowrap; }
 
+.nb-diary .nb-ph .sub { font-size: 16px; }
 .nb-entry { padding: 0 8px 8px 10px; background: var(--card); border-radius: 3px; }
 .nb-entry + .nb-entry { margin-top: 8px; }
 .nb-entry .dh {
@@ -101,10 +102,10 @@
   min-height: 44px;
 }
 .nb-entry .dh canvas { width: 20px; height: 20px; image-rendering: pixelated; }
-.nb-entry .d .t9 { font-size: 16px; line-height: 20px; }
-.nb-day-pnl { font-size: 17px; line-height: 21px; overflow-wrap: anywhere; }
+.nb-entry .d .t9 { font-size: 15px; line-height: 20px; }
+.nb-day-pnl { font-size: 16px; font-weight: 600; line-height: 21px; overflow-wrap: anywhere; }
 .nb-entry .today { color: var(--sun); }
-.nb-entry .dline { margin: 0; font-size: 17px; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.nb-entry .dline { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .nb-entry .dline + .nb-life-follow-up { margin-top: 6px; color: var(--sub); }
 .nb-empty { padding: 24px 0; text-align: center; word-break: keep-all; color: var(--sub); line-height: 28px; }
 

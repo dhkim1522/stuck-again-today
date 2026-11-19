@@ -104,7 +104,7 @@ export function Notebook({
           ))}
         </div>
         <div className="nb-page" ref={page}>
-          <section key={`${tab}-${flip}`} className={`nb-sec${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
+          <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
             {tab === 'home' && <HomePage game={game} t={t} />}
             {tab === 'goal' && <GoalPage game={game} t={t} />}
             {tab === 'diary' && <DiaryPage game={game} t={t} />}

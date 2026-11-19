@@ -112,7 +112,9 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
                   <div key={c.stock} className="r first-judgment">
                     <Logo stock={stockOf(c.stock)} size={24} />
                     <span className="t9 nm">{stockOf(c.stock).name}</span>
-                    <span className="t9 judgment-result">{c.label} <strong className={tone(c.rate)}>{pct(c.rate)}</strong></span>
+                    <span className="t9 judgment-result">
+                      {c.label} <strong className={`judgment-rate ${tone(c.rate)}`}>{pct(c.rate)}</strong>
+                    </span>
                   </div>
                 ) : (
                   <div key={`${c.stock}:${c.label}`} className="r call">
@@ -123,7 +125,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
                         {c.label} →{c.after ? ' 그 뒤' : ''}
                       </span>
                     </span>
-                    <span className={`t11 ${tone(c.rate)}`}>{pct(c.rate)}</span>
+                    <span className={`t11 judgment-rate ${tone(c.rate)}`}>{pct(c.rate)}</span>
                   </div>
                 ))}
               </div>

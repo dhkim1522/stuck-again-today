@@ -44,5 +44,4 @@
   line-height: 1.35;
 }
 #stage .console-dialog .pvc { width: 100%; height: auto; max-width: 322px; align-self: center; }
-#stage .console-dialog .cf-warn { display: flex; align-items: center; justify-content: center; gap: 5px; }
 #stage .scene-event-card.fork-modal::before { display: none; }

@@ -4,12 +4,14 @@
 // 수첩·친구와 같은 콘솔 패널에 게임, 소리, 계정, 테스트 도구 탭을 표시한다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MutableRefObject, type RefObject, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameTime } from '../engine/clock.ts';
 import type { CardShown } from '../engine/player.ts';
 import type { NewsEntry } from './news.ts';
-import { TEST_TOOLS, devFlags, save, type Game } from './game.ts';
+import { TEST_TOOLS, devFlags, save, saveData, type Game } from './game.ts';
+import { cloudRecords, onCloudRecords } from './cloud.ts';
+import { SaveRecords } from './SaveRecords.tsx';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
@@ -86,6 +88,22 @@ export function Settings({
   const win = useRef<HTMLDivElement>(null);
   const grab = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLDivElement>(null);
+  const inspect = useRef<HTMLButtonElement>(null);
+  const stage = document.getElementById('stage');
+  useSocial();
+  const me = social.me();
+  const cloudRecord = useSyncExternalStore(onCloudRecords, cloudRecords);
+  const [preview] = useState(() => devFlags.includes('conflict') ? devRecord(game, t) : null);
+  const record = me ? preview ?? cloudRecord?.data : null;
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const openRecords = tab === 'record' && !!record && inspecting === me?.code;
+  useEffect(() => {
+    if (!openRecords && inspecting) setInspecting(null);
+  }, [openRecords, inspecting]);
+  const closeRecords = () => {
+    setInspecting(null);
+    requestAnimationFrame(() => inspect.current?.focus({ preventScroll: true }));
+  };
   // 창은 보이는 머리줄·탭과 내용에 맞추고 넘치는 내용은 안에서 스크롤한다.
   const [h, setH] = useState(WIN_MAX);
   useLayoutEffect(() => {
@@ -127,7 +145,7 @@ export function Settings({
   return (
     <>
       <div className={`set-shade${shadeMove}`} ref={shade} onClick={close} />
-      <div className={`set-win ui-panel${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }}>
+      <div className={`set-win ui-panel${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }} inert={openRecords}>
         <div className="set-grab" ref={grab} aria-hidden="true" />
         <PanelHeader title="설정" icon="gear" className="set-head" closeClassName="wclose" closeLabel="설정 닫기" onClose={close} />
         <div className="stabs ui-tabs" role="tablist" aria-label="설정 탭">
@@ -140,7 +158,7 @@ export function Settings({
         <div className="set-sc" ref={sc}>
           {tab === 'game' && <GamePane game={game} onChange={touched} onLobby={onLobby} />}
           {tab === 'sound' && <SoundPane />}
-          {tab === 'record' && <AccountPane game={game} />}
+          {tab === 'record' && <AccountPane game={game} inspect={inspect} onInspect={record && me ? () => setInspecting(me.code) : undefined} />}
           {tab === 'test' && (
             TEST_TOOLS ? (
               <TestPane
@@ -161,6 +179,10 @@ export function Settings({
           )}
         </div>
       </div>
+      {openRecords && stage && record && createPortal(
+        <SaveRecords mine={saveData(game)} theirs={record} onClose={closeRecords} />,
+        stage,
+      )}
     </>
   );
 }
@@ -255,9 +277,16 @@ function SoundPane() {
   );
 }
 
-function AccountPane({ game }: { game: Game }) {
+/** 화면 확인용 -set-record-conflict. */
+function devRecord(game: Game, t: GameTime): string {
+  const s = JSON.parse(saveData(game)) as { account: { cash: number }; lastSeen?: { at: GameTime } };
+  s.account.cash += 2_800_000;
+  s.lastSeen = { at: { day: t.day + 7, minute: 20 * 60 + 35 } };
+  return JSON.stringify(s);
+}
+
+function AccountPane({ game, inspect, onInspect }: { game: Game; inspect: RefObject<HTMLButtonElement | null>; onInspect?: () => void }) {
   const [asking, setAsking] = useState(() => devFlags.includes('logout'));
-  useSocial();
   const me = social.me();
   const stage = document.getElementById('stage');
   const leave = () => {
@@ -277,6 +306,12 @@ function AccountPane({ game }: { game: Game }) {
         </div>
       ) : (
         <div className="rec t9 sub">로그인한 계정 없음</div>
+      )}
+      {onInspect && (
+        <div className="rec">
+          <span className="t11">저장 기록</span>
+          <button type="button" className="btn ui-action t11" ref={inspect} onClick={onInspect}>확인</button>
+        </div>
       )}
       {asking &&
         me &&

@@ -2,7 +2,7 @@
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
 // 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
 
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
@@ -302,10 +302,35 @@ export function StockDetail({
 
 function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void }) {
   const a = game.account;
-  const [typed, setTyped] = useState(0);
-  // "최대"를 눌렀으면 체결 때까지 최대를 따라간다 (값이 움직여도 1주 넘쳐 꺼지지 않게). 숫자를 누르면 그 수로
+  const [typed, setTyped] = useState('');
+  // "최대"는 가격이 바뀔 때도 주문 가능 수량을 따라간다. 직접 입력한 수량은 그대로 둔다.
   const [atMax, setAtMax] = useState(false);
   const [fail, setFail] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const [editHeight, setEditHeight] = useState<number | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  useLayoutEffect(() => {
+    if (keyboard) input.current?.closest('.trade-order-scroll')?.scrollTo(0, 0);
+  }, [keyboard]);
+  useEffect(() => {
+    if (editHeight === null) return;
+    const viewport = window.visualViewport;
+    const size = () => setKeyboard(!!viewport && viewport.scale <= 1.01 && editHeight - viewport.height >= 100);
+    size();
+    viewport?.addEventListener('resize', size);
+    window.addEventListener('resize', size);
+    // 다른 팝업을 여는 바로가기를 누르거나 결산이 뜨면 키보드를 닫는다.
+    const stage = input.current?.closest('#stage');
+    const overlay = new MutationObserver(() => {
+      if (stage?.querySelector(':scope > .event-layer:not(.out)')) input.current?.blur();
+    });
+    if (stage) overlay.observe(stage, { childList: true });
+    return () => {
+      viewport?.removeEventListener('resize', size);
+      window.removeEventListener('resize', size);
+      overlay.disconnect();
+    };
+  }, [editHeight]);
   // 신용은 현금을 먼저 쓰고 모자란 만큼 빌린다.
   const [mode, setMode] = useState<PayMode>(() => (devFlags.includes('credit') ? 'credit' : 'cash'));
   const q = quote(id, t);
@@ -322,22 +347,35 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
         ? TRADE_FAIL_TEXT.lowerLimit
         : '';
   const mx = blocked ? 0 : isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
-  const qty = atMax ? mx : typed;
+  const entered = typed.trim();
+  const n = /^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(entered) ? Number(entered.replace(/,/g, '')) : NaN;
+  const invalid = !atMax && entered !== '' && !Number.isSafeInteger(n);
+  const qty = atMax ? mx : !entered || invalid ? 0 : n;
   const over = qty > mx;
+  const ready = qty > 0 && !over && !blocked;
   const name = isBuy ? '매수' : '매도';
-  const press = (k: string) => {
+  const edit = (value: string) => {
     setFail('');
     setAtMax(false);
-    const v = qty;
-    setTyped(k === '지움' ? Math.floor(v / 10) : k === '모두 지움' ? 0 : Math.min(99999, v * 10 + Number(k)));
+    // 전각 숫자와 쉼표가 섞인 붙여넣기나 입력기도 같은 수량으로 읽는다.
+    setTyped(value.replace(/[０-９，]/g, (ch) => ch.normalize('NFKC')));
+  };
+  const cancel = () => {
+    input.current?.blur();
+    onBack();
+  };
+  const keepInputFocus = (event: PointerEvent<HTMLButtonElement>) => {
+    // 누르는 중 키보드가 먼저 닫혀 버튼 위치가 바뀌는 일을 막는다.
+    if (input.current === document.activeElement) event.preventDefault();
   };
   const pickMode = (m: PayMode) => {
     setFail('');
     setMode(m);
   };
   const go = () => {
-    const n = atMax ? (isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0)) : qty;
-    const r = isBuy ? buy(a, world, t, id, n, pay) : sell(a, world, t, id, n);
+    if (!ready) return;
+    input.current?.blur();
+    const r = isBuy ? buy(a, world, t, id, qty, pay) : sell(a, world, t, id, qty);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
@@ -359,6 +397,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     fail ||
     (minus ? '현금이 부족해 매수할 수 없어요.' : '') ||
     zeroText ||
+    (invalid ? '수량은 정수로 입력해 주세요.' : '') ||
     (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요.` : '보유 수량보다 많아요.') : '') ||
     (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '');
   const cost = qty * q.price;
@@ -368,16 +407,16 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const repay = !isBuy ? Math.min(debt, cost) : 0;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
   return (
-    <div className="over trade-order">
+    <div className="over trade-order" data-keyboard={keyboard || undefined}>
       <PanelHeader
         className="bar trade-header"
         title={<span className="t11b">{q.stock.name} {name}</span>}
-        leading={<IconButton icon="back" label="종목 화면으로" className="ic" onClick={onBack} />}
+        leading={<IconButton icon="back" label="종목 화면으로" className="ic" onClick={cancel} />}
         actions={<span className="t9 sub trade-price">1주 {won(q.price)}원</span>}
       />
       <div className="scroll trade-order-scroll">
-        <div className="order-options">
-          {canCredit && (
+        {canCredit && (
+          <div className="order-options order-pay">
             <div className="pay" role="group" aria-label="매수에 쓰는 돈">
               {(
                 [
@@ -390,7 +429,51 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
                 </button>
               ))}
             </div>
-          )}
+          </div>
+        )}
+        <label className="trade-quantity">
+          <span className="trade-quantity-label">
+            <span className="t9 sub">수량{credit && <span className="trade-keyboard-pay"> · 신용</span>}</span>
+            <span className="t9 sub trade-available">{name} 가능 {won(mx)}주</span>
+          </span>
+          <span className="trade-quantity-field">
+            <input
+              ref={input}
+              aria-label="수량"
+              aria-invalid={invalid || over || undefined}
+              className="t14"
+              type="text"
+              inputMode="numeric"
+              enterKeyHint="done"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="0"
+              value={atMax ? String(qty) : typed}
+              onChange={(event) => edit(event.currentTarget.value)}
+              onPaste={(event) => {
+                // 브라우저가 줄바꿈을 지워 여러 줄의 숫자를 한 수량으로 합치지 않게 한다.
+                if (/[\r\n]/.test(event.clipboardData.getData('text').trim())) {
+                  event.preventDefault();
+                  edit('');
+                  setFail('수량은 정수로 입력해 주세요.');
+                }
+              }}
+              onFocus={() => setEditHeight(Math.max(window.innerHeight, window.visualViewport?.height ?? 0))}
+              onBlur={() => {
+                setEditHeight(null);
+                setKeyboard(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            <span className="t9 sub" aria-hidden="true">주</span>
+          </span>
+        </label>
+        <div className="order-options order-shortcuts">
           {toCredit ? (
             <div className="pct">
               <button type="button" className="t9 to-credit" onClick={() => pickMode('credit')}>
@@ -413,7 +496,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
                   onClick={() => {
                     setFail('');
                     setAtMax(p === 1);
-                    setTyped(Math.max(0, Math.floor(mx * (p as number))));
+                    setTyped(String(Math.floor(mx * (p as number))));
                   }}
                 >
                   {label}
@@ -422,30 +505,20 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
             </div>
           )}
         </div>
-        <div className="qty trade-qty">
-          <div>
-            <span className="t9 sub">수량</span>
-            <strong className={`t14 big${over ? ' warned' : ''}`}>{won(qty)}<small>주</small></strong>
-          </div>
-          <div>
-            <span className="t9 sub">예상 금액</span>
-            <strong className="t11b">{qty ? `${won(cost)}원` : '—'}</strong>
-          </div>
-        </div>
         <div className="sum trade-order-summary">
           <div className="trade-order-values">
             <div className="kv">
-              <span className="t9 sub">{name} 가능</span>
-              <span className="t9">{won(mx)}주</span>
+              <span className="t9 sub">예상 금액</span>
+              <strong className="t11b">{qty && Number.isSafeInteger(cost) ? `${won(cost)}원` : '—'}</strong>
             </div>
             <div className="kv">
               <span className="t9 sub">{credit ? '신용으로 빌리는 돈' : '주문 후 잔액'}</span>
-              <span className="t9">{over || blocked ? '—' : `${won(credit ? loan : after)}원`}</span>
+              <span className="t9">{over || blocked || invalid ? '—' : `${won(credit ? loan : after)}원`}</span>
             </div>
             {!isBuy && debt > 0 && (
               <div className="kv">
                 <span className="t9 sub">먼저 갚는 신용</span>
-                <span className="t9">{over || blocked ? '—' : `${won(repay)}원`}</span>
+                <span className="t9">{over || blocked || invalid ? '—' : `${won(repay)}원`}</span>
               </div>
             )}
           </div>
@@ -463,16 +536,10 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
             </div>
           </div>
         )}
-        <div className="pad" role="group" aria-label="수량 숫자판">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '모두 지움', '0', '지움'].map((k) => (
-            <button key={k} type="button" className={k.length > 1 ? 't9 sub' : 't11'} onClick={() => press(k)}>
-              {k}
-            </button>
-          ))}
-        </div>
       </div>
       <div className="acts">
-        <button type="button" className={`act ui-action t11b ${side}`} disabled={!qty || over || !!blocked} onClick={go}>
+        <button type="button" className="act ui-action t11b order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</button>
+        <button type="button" className={`act ui-action t11b ${side}`} disabled={!ready} onPointerDown={keepInputFocus} onClick={go}>
           {qty ? `${won(qty)}주 ${name}` : name}
         </button>
       </div>

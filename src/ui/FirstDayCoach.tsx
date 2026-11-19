@@ -31,9 +31,10 @@ const all = (sel: string) => [...document.querySelectorAll(sel)].filter(visible)
 function phoneView(base: ScreenBase): Screen['view'] {
   const over = all('.sheet .over')[0];
   if (!over) return base.stockId ? 'stock' : 'list';
-  if (over.classList.contains('done') || !over.querySelector('.act.buy')) return 'other';
-  const n = Number((over.querySelector('.qty .big')?.textContent ?? '').replace(/[^\d]/g, ''));
-  return n > 0 ? 'qty' : 'qty0';
+  const action = over.querySelector<HTMLButtonElement>('.trade-order > .acts .act.buy');
+  if (!action) return 'other';
+  if (over.hasAttribute('data-keyboard')) return 'other';
+  return action.disabled ? 'qty0' : 'qty';
 }
 
 /** 빛낼 곳 (#stage 칸, 화면 끝에 붙은 것은 테가 보이게 안으로 줄인다. 시안 targetOf) */
@@ -81,7 +82,7 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
     case 'buy':
       return rectOf(all('.sheet .act.buy').filter((e) => !e.closest('.over')).slice(0, 1));
     case 'qty':
-      return one('.sheet .over .pct');
+      return rectOf(all('.sheet .trade-order :is(.trade-quantity, .order-shortcuts)'));
     case 'confirm':
       return one('.sheet .over .acts .act.buy');
     case 'wait':

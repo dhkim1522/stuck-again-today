@@ -144,9 +144,9 @@ try {
         const ord = await c.eval(`document.querySelector('.sheet.open .over .bar .t11b')?.textContent ?? null`);
         check(ord === `${nmE} 매수`, '관련 종목 상세 → 그 종목 매수 주문', `${t} ${ord}`);
         await snap('08-call-order', '기존 매수 주문', ord ?? '');
-        // 처음 안내 한 줄이 숫자판을 덮지 않는다
-        const cover = await c.eval(`(()=>{const g=document.querySelector('.guide');const p=document.querySelector('.sheet .over .pad');if(!g||!p)return 'none';const a=g.getBoundingClientRect(),b=p.getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom?'ok':'cover'})()`);
-        check(cover !== 'cover', '주문 화면의 안내 한 줄이 숫자판을 덮지 않음', cover);
+        // 처음 안내 한 줄이 수량 입력칸을 덮지 않는다
+        const cover = await c.eval(`(()=>{const g=document.querySelector('.guide');const p=document.querySelector('.sheet .trade-quantity input');if(!g||!p)return 'none';const a=g.getBoundingClientRect(),b=p.getBoundingClientRect();return a.bottom<=b.top||a.top>=b.bottom?'ok':'cover'})()`);
+        check(cover !== 'cover', '주문 화면의 안내 한 줄이 수량 입력칸을 덮지 않음', cover);
         // 시간을 1x로 멈추듯 늦추고 산다
         await c.eval(`[...document.querySelectorAll('.sheet .over .pct button')][0]?.click()`);
         await sleep(400);

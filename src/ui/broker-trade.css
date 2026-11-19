@@ -80,15 +80,15 @@
 .trade-order-scroll {
   display: flex;
   flex-direction: column;
-  padding: 4px 16px 0;
+  gap: 10px;
+  padding: 8px 16px 6px;
 }
 .trade-order-scroll > * { flex: none; }
 .trade-order .order-options {
   margin: 0;
-  gap: 6px;
 }
-.trade-order .order-options > .pay { flex-basis: calc(var(--ui-touch) * 2 + 4px); }
-.trade-order .order-options button, .trade-order .pad button {
+.trade-order .order-options > .pay { flex: 1; min-width: 0; }
+.trade-order .order-options button {
   min-height: var(--ui-touch);
   height: auto;
   padding: 0 3px;
@@ -103,7 +103,42 @@
   font-weight: 750;
 }
 
-:is(.trade-order, .trade-repay) .trade-qty {
+.trade-quantity { display: grid; gap: 4px; }
+.trade-quantity-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.trade-quantity-label .t9 { font-size: 16px; line-height: 20px; }
+.trade-quantity-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.trade-quantity-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ui-touch);
+  height: 58px;
+  padding: 0 40px 0 14px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 2px solid var(--edge);
+  border-radius: var(--ui-radius);
+  font-variant-numeric: tabular-nums;
+}
+.trade-quantity-field input[aria-invalid="true"] { border-color: var(--sun); }
+.trade-quantity-field input::placeholder { color: var(--sub); }
+.trade-quantity-field > span {
+  position: absolute;
+  inset-inline-end: 14px;
+  pointer-events: none;
+}
+.trade-keyboard-pay { display: none; }
+
+.trade-repay .trade-qty {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
@@ -118,15 +153,15 @@
 .trade-qty .sub { font-size: 16px; line-height: 19px; }
 
 .trade-order .trade-order-summary {
-  gap: 2px;
-  margin: 0 0 3px;
-  padding: 3px 8px;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 14px;
   border-radius: var(--ui-radius);
 }
-.trade-order-values { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
-.trade-order-values .kv { gap: 4px; }
+.trade-order-values { display: grid; gap: 4px; }
+.trade-order-values .kv { gap: 4px 8px; align-items: baseline; }
 .trade-order-summary .t9 { font-size: 16px; line-height: 20px; }
-.trade-order-summary .kv > :last-child { font-size: 18px; font-weight: 700; }
+.trade-order-summary .kv > :last-child { font-size: 20px; line-height: 24px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 :is(.trade-order, .trade-repay) .qwarn { color: var(--sun); word-break: keep-all; }
 
 .trade-risk { margin-bottom: 3px; }
@@ -148,8 +183,6 @@
   word-break: keep-all;
 }
 
-.trade-order .pad { margin: auto 0 0; gap: 3px; }
-.trade-order .pad button { font-weight: 650; }
 #stage .sheet > :is(.trade-order, .trade-repay) > .acts {
   padding: 5px 16px max(6px, env(safe-area-inset-bottom));
   background: var(--sheet);
@@ -158,6 +191,25 @@
   height: var(--ui-touch);
   border-radius: var(--ui-radius);
 }
+.trade-order > .acts { gap: 6px; }
+.trade-order > .acts .act { min-width: 0; padding-inline: 6px; text-align: center; line-height: 22px; overflow-wrap: anywhere; }
+.trade-order > .acts .order-cancel {
+  flex: 0 0 33%;
+  background: var(--card);
+  color: var(--ink);
+}
+
+/* 실제 키보드 때문에 짧아진 화면에서만 수량과 금액을 앞으로 모은다. */
+#stage .phone-area:has(> .sheet.open > .trade-order[data-keyboard]):not(:has(> .alert)) {
+  --trade-top: min(calc(var(--trade-alert-top) + var(--ui-touch) + 4px), max(88px, calc(var(--stage-height) - 278px)));
+}
+.trade-order[data-keyboard] .trade-order-scroll { gap: 5px; padding-block: 4px 2px; }
+.trade-order[data-keyboard] :is(.order-pay, .order-shortcuts) { display: none; }
+.trade-order[data-keyboard] .trade-keyboard-pay { display: inline; }
+.trade-order[data-keyboard] .trade-quantity-field input { height: var(--ui-touch); }
+.trade-order[data-keyboard] .trade-order-summary { padding-block: 6px; }
+.trade-order[data-keyboard] .trade-risk { margin-bottom: 0; }
+.trade-order[data-keyboard] .trade-risk > .trade-risk-note { min-height: 30px; }
 
 .trade-repay-scroll { padding: 6px 16px; }
 .trade-repay-scroll .sum {
@@ -170,8 +222,3 @@
 
 .sheet .trade-done { overflow: auto; justify-content: safe center; }
 .trade-done .acts { align-self: stretch; margin-top: 16px; padding: 0; }
-
-@media (max-width: 310px) {
-  .trade-order .order-options { flex-direction: column; }
-  .trade-order .order-options > .pay { flex-basis: auto; }
-}

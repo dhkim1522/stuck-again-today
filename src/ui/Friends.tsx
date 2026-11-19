@@ -2,7 +2,7 @@
 // 증권 앱과 별개로 오른쪽 위 친구 아이콘에서 연다. 수첩·설정과 같은 콘솔 패널을 쓴다.
 // 탭 셋: 친구(목록) / 추가(내 코드·초대장과 복권·코드 넣기) / 나(친구에게 보이는 모습·공개 켬끔·차단한 사람).
 // 친구를 누르면 창 안에서 상세가 밀려 들어온다: 접속, 보유 금액·누적 수익률, [보유 N][메시지], ⋯에서 친구 끊기·차단.
-// 가입 전에는 같은 창에 소개 한 장(간단 가입·이어 하기). 서버 쪽 일은 social.ts만 부른다.
+// 가입 전에는 같은 창에 소개 한 장(간단 가입·로그인). 서버 쪽 일은 social.ts만 부른다.
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -180,7 +180,7 @@ export interface FriendStart {
   detail?: { code: string; view: 'hold' | 'chat' };
   /** 상세에서 ⋯ 차림표, 끊기·차단 확인 창 */
   menu?: 'menu' | 'unfriend' | 'block';
-  /** 가입·이어 하기 창 */
+  /** 가입·로그인 창 */
   account?: AccountStep;
   /** 남은 장으로 복권 한 장 */
   lottery?: boolean;
@@ -963,7 +963,7 @@ function Chat({ f, priv }: { f: Friend; priv: boolean }) {
 
 // ───────── 가입 전: 소개 한 장 ─────────
 
-/** 가입 전 소개: 친구 아이콘 그림과 한 줄, 간단 가입·이어 하기만 (사용자 결정 2026-11-16, 예시 판은 뺌) */
+/** 가입 전 소개: 친구 아이콘 그림과 한 줄, 간단 가입·로그인만 */
 function Intro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => void }) {
   return (
     <div className="fw-intro">
@@ -975,7 +975,7 @@ function Intro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => voi
         간단 가입
       </button>
       <button type="button" className="fw-lnk t9" onClick={onLogin}>
-        이어 하기
+        로그인
       </button>
     </div>
   );

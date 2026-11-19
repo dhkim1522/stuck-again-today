@@ -224,17 +224,10 @@ button.fw-row:active { background: var(--card); }
 
 .reduce-motion .lot-ticket .foil { transition: none; }
 
-/* 이어 하기 기록 고르기 (CloudChoice.tsx, 시안 lottery.src.html #conflict): 가입 창과 같은 틀, 무엇보다 위에 */
+/* 설정에서 여는 저장 기록 확인. */
 .event-layer.ac-layer.cloud-layer { z-index: 9; }
-.cf-picks { display: flex; flex-direction: column; gap: 8px; }
-.cf-pick { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; background: var(--card); text-align: left; box-shadow: inset 0 -4px 0 var(--line); }
-.cf-pick[aria-checked="true"] { background: var(--line); box-shadow: none; }
-.cf-pick .ph { display: flex; align-items: center; gap: 10px; }
-.cf-pick .ph .t9:last-child { margin-left: auto; }
-.cf-pick .mk { width: 20px; height: 20px; flex: none; box-shadow: inset 0 0 0 2px var(--dim); box-sizing: border-box; }
-.cf-pick[aria-checked="true"] .mk { background: var(--sun); box-shadow: inset 0 0 0 2px var(--sun), inset 0 0 0 6px var(--line); }
-.cf-pick .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.cf-pick .kv > :last-child { white-space: nowrap; }
-.cf-pick .big { text-shadow: 2px 0 currentColor; letter-spacing: 1px; }
-.cf-pick .big small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
-.cf-warn { margin-top: 0; }
+.cf-record { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; background: var(--card); }
+.cf-record h3 { margin: 0; }
+.cf-record .kv { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; }
+.cf-record .big { overflow-wrap: anywhere; }
+.cf-record .big small { font-size: 18px; margin-left: 2px; }

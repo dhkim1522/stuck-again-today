@@ -29,9 +29,10 @@ const has = async (s) => (await c.text()).includes(s);
 try {
   // 1. 주문 화면: 현금 / 신용 고르기, 최대는 내 돈의 2배쯤
   await c.goto(`${srv.base}#1410-open-s12-buy`);
-  const cashMax = await c.eval(`(()=>{const k=[...document.querySelectorAll('.sum .kv')].find(e=>e.textContent.includes('매수 가능'));return Number(k.textContent.replace(/[^0-9]/g,''))})()`);
+  const orderMax = () => c.eval(`Number(document.querySelector('.over .trade-available').textContent.replace(/[^0-9]/g,''))`);
+  const cashMax = await orderMax();
   check(await c.clickExact('신용'), '주문 화면에 신용 고르기가 있다');
-  const creditMax = await c.eval(`(()=>{const k=[...document.querySelectorAll('.sum .kv')].find(e=>e.textContent.includes('매수 가능'));return Number(k.textContent.replace(/[^0-9]/g,''))})()`);
+  const creditMax = await orderMax();
   check(creditMax >= cashMax * 2 - 1 && creditMax <= cashMax * 2 + 1, '신용이면 최대 수량이 현금의 2배', `${cashMax} → ${creditMax}`);
   await c.clickExact('최대');
   check(await has('신용으로 빌리는 돈'), '신용 매수는 빌리는 돈을 보여 준다');
@@ -79,8 +80,9 @@ try {
   // 저녁에 처음 열면 반대매매 알림 한 줄(6초)이 먼저, 그 뒤 결산
   await c.goto(`${srv.base}#2030-margin-nobody-still`, 4000);
   await sleep(7000);
-  check(await has('오늘 판 종목') && await has('반대매매'), '반대매매 날 결산');
-  await snap('settle-margin', '결산 · 반대매매 날', '오늘 판 종목 · 반대매매, 한 줄은 반대매매 묶음');
+  const forced = await c.eval(`document.querySelector('.settle-modal [aria-label="반대매매"] .forced-sale')?.innerText ?? ''`);
+  check(/양자도약\s+486주\s*·\s*실현 손익\s+[+-]?[\d,]+원/.test(forced), '반대매매 날 결산에 종목·수량·실현 손익', forced.replace(/\s+/g, ' '));
+  await snap('settle-margin', '결산 · 반대매매 날', '반대매매 카드의 종목·수량·실현 손익');
   await c.goto(`${srv.base}#1930-margin-still`, 4000);
   await snap('scene-margin', '반대매매 날 저녁 장면', '반대매매 날은 크게 물린 날 장면(따로 그림이 없어서)');
 

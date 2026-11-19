@@ -1,7 +1,7 @@
-// 간단 가입·복구 코드·지문 로그인 권유·이어 하기·새 비밀번호 (V3-3, 기획서 7장 "계정", 시안 docs/pixel/lottery.src.html #signup …).
+// 간단 가입·복구 코드·지문 로그인 권유·로그인·새 비밀번호 (V3-3, 기획서 7장 "계정", 시안 docs/pixel/lottery.src.html #signup …).
 // 처음엔 로그인 없이 시작하고, 친구 칸·친구 추가를 처음 누를 때 간단 가입: 아이디(로그인용)·닉네임(친구에게 보이는 이름)·비밀번호, 이메일 없음.
 // 검사 규칙은 src/net/validate.ts(서버와 같은 규칙).
-// 가입하면 복구 코드를 한 번 보여 주고, 이 기기가 지문 로그인(패스키)을 쓸 수 있으면 권한다. 다른 기기에서는 이어 하기.
+// 가입하면 복구 코드를 한 번 보여 주고, 브라우저에서 지문 로그인(패스키)을 쓸 수 있으면 권한다.
 // 서버 쪽 일은 social.ts만 부른다.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -23,7 +23,7 @@ const DEV_RECOVERY = 'K7QM2X9PW4TB';
 
 /**
  * 계정 창. start부터 시작해 다 되면 onDone(가입·로그인 뒤 처음 누르려던 곳으로), 닫으면 onClose.
- * 가입 → 복구 코드 → (지문 권유) → 끝. 이어 하기 → 끝, 비밀번호를 잊었어요 → 새 비밀번호 → 이어 하기.
+ * 가입 → 복구 코드 → (지문 권유) → 끝. 로그인 → 끝, 비밀번호를 잊었어요 → 새 비밀번호 → 로그인.
  */
 export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; onDone: () => void; onClose: () => void }) {
   const [step, setStep] = useState<AccountStep>(start);
@@ -57,7 +57,7 @@ export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; on
   else if (step === 'passkey') body = <Passkey onDone={finish} />;
   else if (step === 'login') body = <Login onClose={close} onReset={() => setStep('reset')} onDone={finish} />;
   else body = <Reset onBack={() => setStep('login')} />;
-  const label = { signup: '간단 가입', recovery: '복구 코드', passkey: '지문 로그인', login: '이어 하기', reset: '비밀번호 다시 정하기' }[step];
+  const label = { signup: '간단 가입', recovery: '복구 코드', passkey: '지문 로그인', login: '로그인', reset: '비밀번호 다시 정하기' }[step];
   return (
     <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}>
       <div className="scrim" onClick={scrim} />
@@ -163,7 +163,7 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
         가입
       </button>
       <button type="button" className="ac-lnk t9" onClick={onLogin}>
-        이어 하기
+        로그인
       </button>
     </form>
   );
@@ -236,7 +236,7 @@ function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () 
         void go();
       }}
     >
-      <Head title="이어 하기" onX={onClose} />
+      <Head title="로그인" onX={onClose} />
       <Lab name="아이디" />
       <input className="ac-field px6 t11" autoComplete="username" aria-label="아이디" value={id} onChange={(e) => (setId(e.target.value), setWrong(false))} />
       <Lab name="비밀번호" />

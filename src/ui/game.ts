@@ -474,9 +474,6 @@ export function startFirstDay(name: string): Game {
   return g;
 }
 
-/** 다른 기기의 저장으로 바꿔 다시 열기 직전: 그사이 이 기기의 옛 판이 덮어쓰지 않게 저장을 멈춘다 (cloud.ts) */
-let saveHeld = false;
-
 /** 브라우저에 있는 이 기기의 저장 (이어 하기로 서버에 올리는 글 그대로). 없으면 null */
 export function saveText(): string | null {
   try {
@@ -486,13 +483,13 @@ export function saveText(): string | null {
   }
 }
 
-/** 이 기기의 저장을 data로 바꾸고 더는 저장하지 않는다 (부른 쪽이 곧 다시 연다) */
-export function replaceSave(data: string): void {
-  saveHeld = true;
+/** 플레이 시작 전에 계정에서 복구한 기록을 브라우저에 저장하고 불러온다. */
+export function restoreSave(data: string): Game | null {
   try {
     localStorage.setItem(KEY, data);
+    return load();
   } catch {
-    // 저장이 막혔으면 바꾸지 못한다
+    return null;
   }
 }
 
@@ -505,7 +502,7 @@ export function saveData(g: Game): string {
 }
 
 export function save(g: Game): void {
-  if (devMode || saveHeld) return;
+  if (devMode) return;
   keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, saveData(g));

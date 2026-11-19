@@ -215,15 +215,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .over:not(.done) > .bar, .over:not(.done) > .bar .ic { height: 56px; }
 .over:not(.done) > .bar .ic { width: 56px; }
 .qty .big { text-shadow: 2px 0 currentColor; letter-spacing: 2px; }
-.qty .big.warned { color: var(--sun); }
 .pct { margin: 14px 20px 0; display: flex; gap: 6px; }
 .pct button { flex: 1; height: 40px; background: var(--card); color: var(--sub); }
 .pct button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .pct button.to-credit { color: var(--sun); } /* 현금이 없을 때 신용으로 바꾸기 (빠른 수량 자리) */
 .sum { margin: 12px 20px 0; padding: 10px 16px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; }
-.pad { flex: none; margin: 6px 20px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.pad button { height: 56px; background: var(--card); }
-.pad button:active { background: var(--line); }
 .order-options { display: flex; gap: 8px; margin: 6px 20px 0; }
 .order-options > .pay { flex: 0 0 110px; }
 .order-options > .pct { flex: 1; min-width: 0; }
@@ -477,5 +473,5 @@ button:not(:disabled):focus-visible {
 [data-compact] .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 88px; height: 44px; }
 [data-compact] .over:not(.done) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 [data-compact] .over:not(.done) > .bar, [data-compact] .over:not(.done) > .bar .ic { height: 44px; }
-[data-compact] .pad button, [data-compact] .over:not(.done) > .acts .act { height: max(44px, var(--touch-size)); }
+[data-compact] .over:not(.done) > .acts .act { height: max(44px, var(--touch-size)); }
 [data-compact] .over:not(.done) > .acts { position: sticky; bottom: 0; padding-block: 6px 8px; background: var(--sheet); }

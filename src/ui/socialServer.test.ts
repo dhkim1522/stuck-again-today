@@ -14,14 +14,14 @@ const { serverSocial: social } = S;
 
 type Reply = { status: number; body: unknown };
 /** 길마다 대답 ("GET /api/me" → 대답). 없는 길은 404 */
-let routes: Record<string, (body: unknown) => Reply> = {};
+let routes: Record<string, (body: unknown) => Reply | Promise<Reply>> = {};
 const calls: string[] = [];
 vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
   const key = `${init.method} ${url.replace('http://test.local', '')}`;
   calls.push(key);
   const h = routes[key];
   if (h === undefined) return new Response(JSON.stringify({ error: 'not-found' }), { status: 404 });
-  const r = h(init.body ? JSON.parse(String(init.body)) : undefined);
+  const r = await h(init.body ? JSON.parse(String(init.body)) : undefined);
   if (r.status === 0) throw new TypeError('끊김');
   return new Response(JSON.stringify(r.body), { status: r.status });
 });
@@ -149,14 +149,17 @@ describe('socialServer: 선물·복권은 두 번 넣지 않는다', () => {
   });
 });
 
-describe('이어 하기 (cloud.ts)', () => {
+describe('브라우저 저장과 계정 백업 (cloud.ts)', () => {
   const KEY = 'stuck-again-today';
   const reload = location.reload as unknown as ReturnType<typeof vi.fn>;
   let server: { data: string; rev: number; savedAt: number } | null = null;
-  beforeEach(() => {
+  beforeEach(async () => {
     store.delete('stuck-again-today:cloud');
+    store.delete(KEY);
     server = null;
     reload.mockClear();
+    routes['POST /api/login'] = () => ok({ token: 'T'.repeat(43), me });
+    await social.login('donghyun', 'abcd1234');
     routes['GET /api/save'] = () => (server ? ok(server) : { status: 404, body: { error: 'not-found' } });
     routes['PUT /api/save'] = (b) => {
       const { data, baseRev } = b as { data: string; baseRev: number };
@@ -166,87 +169,148 @@ describe('이어 하기 (cloud.ts)', () => {
     };
   });
 
-  it('고른 것의 꼬리표: 생활비처럼 저절로 생기는 것은 넣지 않는다', () => {
-    const g = G.start('물개');
-    const a = C.markOf(store.get(KEY)!);
-    g.account.ledger.push({ day: 1, minute: 420, kind: 'living', amount: -20_000 });
-    G.save(g);
-    expect(C.markOf(store.get(KEY)!)).toBe(a);
-    g.account.holdings['dundeun-bank'] = { qty: 1, avg: 1000 };
-    G.save(g);
-    expect(C.markOf(store.get(KEY)!)).not.toBe(a);
-  });
+  function changeRemote(rev: number, change: (s: Record<string, unknown>) => Record<string, unknown>) {
+    server = { data: JSON.stringify(change(JSON.parse(store.get(KEY)!))), rev, savedAt: Date.now() };
+  }
 
-  it('새 게임의 분기 선택만 이어 하기에서 플레이어가 고른 것으로 구분한다', () => {
-    const g = G.startFirstDay('첫 출근');
-    const originalSave = G.saveData(g);
-    const firstMark = C.markOf(originalSave);
-    const day = g.account.startDay;
-    const card = { key: g.world.calendar.dateOf(day) + ':coworker-dinner', card: 'coworker-dinner', day, minute: 1110, pending: true };
-    g.account.cards = [card];
-    G.setFirstDayPhase(g, 'dinner', card.minute);
-    expect(C.markOf(G.saveData(g))).toBe(firstMark);
-    g.account.cards = [{ ...card, pending: false, choice: 1, missed: true }];
-    expect(C.markOf(G.saveData(g))).toBe(firstMark);
-    g.account.cards = [{ ...card, pending: false, choice: 1 }];
-    const declined = C.markOf(G.saveData(g));
-    expect(declined).not.toBe(firstMark);
-    g.account.cards = [{ ...card, pending: false, choice: 0 }];
-    expect(C.markOf(G.saveData(g))).not.toBe(declined);
-    delete g.account.firstWeekStories;
-    expect(C.markOf(G.saveData(g))).toBe(firstMark);
-  });
-
-  it('서버에 기록이 없으면 이 기기 것을 올린다. 바뀐 게 없으면 다시 올리지 않는다', async () => {
-    G.start('물개');
-    expect(C.cloudOn()).toBe(true);
-    expect(await C.cloudCheck()).toBeNull();
-    expect(server?.rev).toBe(1);
-    expect(server?.data).toBe(store.get(KEY));
-    expect(await C.cloudPush()).toBeNull();
-    expect(server?.rev).toBe(1);
-  });
-
-  it('둘 다 고른 것이 있으면 고르는 창. "이 기기 것 올리기"는 그 판 위에 덮는다', async () => {
+  it('계정에 첫 백업을 보관하고 같은 판 위에 변경을 올린다', async () => {
     const g = G.start('물개');
     await C.cloudCheck();
-    server = { data: JSON.stringify({ ...JSON.parse(store.get(KEY)!), name: '다른' }), rev: 2, savedAt: Date.now() };
-    g.account.holdings['dundeun-bank'] = { qty: 1, avg: 1000 };
-    G.save(g);
-    // 올리려다 부딪혀도 같은 창
-    const c = await C.cloudPush();
-    expect(c?.newer).toBe(true);
-    expect(c?.theirs.rev).toBe(2);
-    expect(C.summaryOf(c!.theirs.data)?.total).toBeGreaterThan(0);
-    expect(C.laterSide(c!.theirs.data, store.get(KEY)!)).toBe('theirs');
-    expect(await C.pickMine(c!)).toBeNull();
-    expect(server?.rev).toBe(3);
+    expect(server?.rev).toBe(1);
     expect(server?.data).toBe(store.get(KEY));
+    await C.cloudPush();
+    expect(server?.rev).toBe(1);
+    g.account.cash -= 123;
+    G.save(g);
+    await C.cloudPush();
+    expect(server?.rev).toBe(2);
+    expect(server?.data).toBe(store.get(KEY));
+    expect(C.cloudRecords()).toBeNull();
+  });
+
+  it('자정 이후에도 오늘의 저장 시각으로 읽고 백업한다', async () => {
+    const g = G.start('물개');
+    g.clock.game.minute = 25 * 60;
+    G.save(g);
+    await C.cloudCheck();
+    expect(server?.data).toBe(store.get(KEY));
+    expect(C.summaryOf(server!.data)?.minute).toBe(25 * 60);
+  });
+
+  it('서버만 더 진행했어도 브라우저와 계정의 각 기록을 남긴다', async () => {
+    const g = G.start('물개');
+    await C.cloudCheck();
+    const original = store.get(KEY);
+    changeRemote(2, (s) => ({ ...s, account: { ...g.account, cash: g.account.cash + 1 } }));
+    await C.cloudCheck();
+    expect(C.cloudRecords()).toEqual(server);
+    expect(store.get(KEY)).toBe(original);
+    expect(C.summaryOf(server!.data)?.total).toBe(g.account.cash + 1);
+    g.account.cash -= 123;
+    G.save(g);
+    calls.length = 0;
+    await C.cloudPush();
+    expect(calls).not.toContain('PUT /api/save');
+    expect(C.cloudRecords()?.rev).toBe(2);
     expect(reload).not.toHaveBeenCalled();
   });
 
-  // (아래 둘은 다시 열기(reload)로 끝나 그 뒤 이 판의 저장이 멈춘다. 맨 뒤에 둔다)
-  it('다른 기기가 더 했고 이 기기는 그사이 고른 것이 없으면: 조용히 그 판으로 다시 연다', async () => {
+  it('같은 내용이면 계정의 판 번호를 맞추고 다음 변경부터 백업한다', async () => {
     const g = G.start('물개');
     await C.cloudCheck();
-    const other = JSON.parse(store.get(KEY)!) as { account: { cash: number } };
-    other.account.cash = 1;
-    server = { data: JSON.stringify(other), rev: 2, savedAt: Date.now() };
-    g.account.ledger.push({ day: 1, minute: 420, kind: 'living', amount: -20_000 });
+    server = { data: store.get(KEY)!, rev: 7, savedAt: Date.now() };
+    await C.cloudCheck();
+    expect(C.cloudRecords()).toBeNull();
+    g.account.cash += 42;
     G.save(g);
-    expect(await C.cloudCheck()).toBeNull();
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(store.get(KEY)).toBe(server.data);
+    await C.cloudPush();
+    expect(server?.rev).toBe(8);
+    expect(server?.data).toBe(store.get(KEY));
   });
 
-  it('이 기기에서 처음 로그인했는데 다른 기기의 기록이 있으면: "다른 기기의 기록이 있어요"', async () => {
+  it('업로드 도중 계정의 판이 바뀌면 새 판을 확인만 한다', async () => {
+    const g = G.start('물개');
+    await C.cloudCheck();
+    g.account.cash -= 123;
+    G.save(g);
+    const local = store.get(KEY);
+    routes['PUT /api/save'] = () => {
+      changeRemote(2, (s) => ({ ...s, name: '계정' }));
+      return { status: 409, body: { error: 'conflict' } };
+    };
+    calls.length = 0;
+    await C.cloudPush();
+    expect(calls.filter((c) => c === 'PUT /api/save')).toHaveLength(1);
+    expect(C.cloudRecords()).toEqual(server);
+    expect(store.get(KEY)).toBe(local);
+  });
+
+  it('예전 세상의 기록은 기존 판 번호가 같아도 남긴다', async () => {
     G.start('물개');
-    server = { data: JSON.stringify({ ...JSON.parse(store.get(KEY)!), name: '폰' }), rev: 5, savedAt: Date.now() };
-    const c = await C.cloudCheck();
-    expect(c?.newer).toBe(false);
-    C.pickTheirs(c!);
-    expect(reload).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(store.get(KEY)!).name).toBe('폰');
+    await C.cloudCheck();
+    changeRemote(1, (s) => ({ ...s, world: undefined }));
+    const old = server;
+    await C.cloudPush();
+    expect(server).toEqual(old);
+    expect(C.cloudRecords()).toEqual(old);
+    expect(C.summaryOf(old!.data)?.date).toBe('2026-11-13');
+  });
+
+  it('같은 판 번호가 다른 내용으로 재사용되었으면 덮어쓰지 않는다', async () => {
+    G.start('물개');
+    await C.cloudCheck();
+    changeRemote(1, (s) => ({ ...s, name: '계정' }));
+    const current = server;
+    await C.cloudPush();
+    expect(server).toBe(current);
+    expect(C.cloudRecords()).toEqual(current);
+  });
+
+  it('계정이 바뀌면 이전 계정의 기록과 늦게 온 응답을 보이지 않는다', async () => {
+    G.start('물개');
+    changeRemote(1, (s) => ({ ...s, name: '계정' }));
+    await C.cloudCheck();
+    expect(C.cloudRecords()).toEqual(server);
+    let finish!: (reply: Reply) => void;
+    routes['GET /api/save'] = () => new Promise((resolve) => { finish = resolve; });
+    const pending = C.cloudCheck();
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    const second = { ...me, id: me.id + 1, code: 'E8BN4K' };
+    routes['POST /api/login'] = () => ok({ token: 'U'.repeat(43), me: second });
+    routes['GET /api/me'] = () => ok(second);
+    await social.login('eunbin', 'abcd1234');
+    expect(C.cloudRecords()).toBeNull();
+    finish(ok(server));
+    await pending;
+    expect(C.cloudRecords()).toBeNull();
+    expect(JSON.parse(store.get(KEY)!).name).toBe('물개');
+  });
+
+  it('로비 복구는 플레이 가능한 브라우저 기록이 없을 때만 계정 기록을 저장한다', async () => {
+    G.start('물개');
+    changeRemote(5, (s) => ({ ...s, name: '계정' }));
+    expect(await C.cloudRestore()).toBeNull();
+    C.resetCloudBase();
+    store.delete(KEY);
+    expect(await C.cloudRestore()).toMatchObject({ name: '계정' });
+    expect(store.get(KEY)).toBe(server!.data);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('계정 기록을 복구하는 동안 시작한 새 게임을 보존한다', async () => {
+    G.start('물개');
+    await C.cloudCheck();
+    store.delete(KEY);
+    let finish!: (reply: Reply) => void;
+    routes['GET /api/save'] = () => new Promise((resolve) => { finish = resolve; });
+    const pending = C.cloudRestore();
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+    C.resetCloudBase();
+    G.start('새 게임');
+    const newest = store.get(KEY);
+    finish(ok(server));
+    expect(await pending).toBeNull();
+    expect(store.get(KEY)).toBe(newest);
   });
 });
 

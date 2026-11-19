@@ -41,7 +41,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -57,8 +57,7 @@ import { unseenMarginCall } from './credit.ts';
 import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
 import { social } from './social.ts';
 import { onSession } from './socialServer.ts';
-import { CLOUD_RESUME, cloudCheck, cloudPush, type CloudConflict } from './cloud.ts';
-import { CloudChoice } from './CloudChoice.tsx';
+import { cloudCheck, cloudPush, cloudRestore, resetCloudBase } from './cloud.ts';
 import { inviteCodeFrom } from '../net/api.ts';
 import { followInvite, pendingInvite, rememberInvite } from './invite.ts';
 import { songAt } from './score.ts';
@@ -78,20 +77,17 @@ export function App() {
     }
     return g;
   });
-  const [playing, setPlaying] = useState(() => devMode || toolsRequested || !!(game && (entryInvite || history.state?.[CLOUD_RESUME])));
-  const [cloud, setCloud] = useState<CloudConflict | null>(() => game && devFlags.includes('conflict') ? devConflict(game, now(game)) : null);
+  const [playing, setPlaying] = useState(() => devMode || toolsRequested || !!(game && entryInvite));
   const [firstMorning, setFirstMorning] = useState(false);
   // 오프닝 컷 (처음 시작에서 출근하기를 누른 뒤): 이름. 화면 확인용 #start-cut3(-still)은 셋째 컷부터
   const devCut = firstDayTrial ? null : location.hash.match(/^#start-cut(\d)(-still)?$/);
   const [opening, setOpening] = useState<string | null>(() => (devCut ? '동현' : null));
-  // 게임의 뒤로 가기 기록이 얹히기 전에 다른 기기 저장의 진입 표시를 지운다.
-  useLayoutEffect(() => {
-    if (history.state?.[CLOUD_RESUME]) {
-      const state = { ...history.state };
-      delete state[CLOUD_RESUME];
-      history.replaceState(state, '');
-    }
-  }, []);
+  useEffect(() => {
+    if (game || entryInvite) return;
+    void cloudRestore().then((restored) => {
+      if (restored) setGame((current) => current ?? restored);
+    });
+  }, [game, entryInvite]);
   // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다.
   // 손가락 누름은 pointerdown 때는 아직 "누름"으로 쳐 주지 않아(크롬은 손을 뗄 때 쳐 준다) 떼는 때와 click에서도 연다
   useEffect(() => {
@@ -118,11 +114,9 @@ export function App() {
         <Play
           game={game}
           firstMorning={firstMorning}
-          cloud={cloud}
-          onCloud={setCloud}
           onLobby={() => {
             save(game);
-            void cloudPush().then((conflict) => conflict && setCloud(conflict));
+            void cloudPush();
             setFirstMorning(false);
             setPlaying(false);
           }}
@@ -132,6 +126,8 @@ export function App() {
           game={game}
           onContinue={() => setPlaying(true)}
           onStart={(name) => {
+            if (game) return;
+            resetCloudBase();
             track('start');
             setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
             // 저장은 바로 만든다(컷 도중에 닫아도 다음엔 07:00 아침부터). 컷이 끝나면 처음 아침으로
@@ -257,7 +253,7 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
-      {enterName ? (
+      {enterName && !game ? (
         <form className="lobby-actions lobby-name ui-panel" onSubmit={submit}>
           <label className="t11b" htmlFor="player-name">이름</label>
           <input
@@ -453,17 +449,6 @@ function devShot(game: Game): void {
 }
 
 /**
- * 화면 확인용 -conflict(-here면 이 기기를 고른 채): 기록 고르기 창. 다른 기기의 기록은 이 계좌가 일주일 더 해서
- * 현금 280만 원을 더 가진 판, 서버가 받은 때는 하루 전
- */
-function devConflict(game: Game, t: GameTime): CloudConflict {
-  const s = JSON.parse(saveData(game)) as { account: { cash: number }; lastSeen?: { at: GameTime } };
-  s.account.cash += 2_800_000;
-  s.lastSeen = { at: { day: t.day + 7, minute: 20 * 60 + 35 } };
-  return { theirs: { data: JSON.stringify(s), rev: 2, savedAt: Date.now() - 86_400_000 }, newer: true };
-}
-
-/**
  * 화면 확인용 친구 창 (Friends.tsx): -fr(목록) -fr-add(-code·-wrong·-sent) -fr-me(-off 공개 끔) -fr-eb(은빈 보유) -fr-eb-chat(메시지)
  * -fr-gw-chat(메시지 없음) -fr-yj(보유 종목 없음) -fr-jh(비공개) -fr-gw-menu·-fr-gw-unfriend·-fr-gw-block(차림표·확인 창), -fr-fresh(친구 없음)
  * -fr-nobody(가입 전 소개), -added(방금 추가한 "새"), -signup·-recovery·-passkey·-login·-reset(그 계정 창), -lottery(남은 장으로 복권)
@@ -490,11 +475,9 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
+function Play({ game, firstMorning, onLobby }: {
   game: Game;
   firstMorning: boolean;
-  cloud: CloudConflict | null;
-  onCloud: (conflict: CloudConflict | null) => void;
   onLobby: () => void;
 }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
@@ -560,25 +543,29 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   const ledgerKey = `${game.account.ledger.length}:${game.account.days.length}:${social.me()?.code ?? ''}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => shareMe(), [ledgerKey]);
-  // 이어 하기 (서버가 있고 가입했을 때, cloud.ts): 열 때·로그인했을 때·다시 보일 때 서버의 판과 맞추고, 몇 분마다·숨길 때 올린다.
-  // 두 기기에서 따로 고른 것이 있으면 어느 기록으로 갈지 고르는 창
+  // 같은 판만 계정에 백업한다. 따로 진행된 기록은 설정의 계정 탭에서 본다.
   useEffect(() => {
-    const got = (p: Promise<CloudConflict | null>) => void p.then((c) => c && onCloud(c));
     const push = () => {
       save(game);
-      got(cloudPush());
+      void cloudPush();
     };
-    got(cloudCheck());
-    const off = onSession(() => got(cloudCheck()));
+    const check = () => void cloudCheck();
+    check();
+    const off = onSession(check);
     const id = setInterval(push, 3 * 60_000);
-    const vis = () => (document.hidden ? push() : got(cloudCheck()));
+    const vis = () => (document.hidden ? push() : check());
+    const storageChanged = (event: StorageEvent) => {
+      if (event.key === 'stuck-again-today:session' || event.key == null) check();
+    };
     document.addEventListener('visibilitychange', vis);
+    window.addEventListener('storage', storageChanged);
     return () => {
       off();
       clearInterval(id);
       document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('storage', storageChanged);
     };
-  }, [game, onCloud]);
+  }, [game]);
   const [, redraw] = useState(0);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
   // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
@@ -726,7 +713,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || note || settings || fw || coaching || ffShow;
+  const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -763,7 +750,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
+  const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1312,7 +1299,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ffShow]);
   // 그사이 새로 다른 것이 뜨면(친구 메시지·선물, 폰을 엶 등) 거기서 멈춘다. 누를 때 이미 떠 있던 위쪽 알림 한 줄 같은 것은 빼고
-  const ffBlocks = [anim, away, shown, alert, card, settle, fork, askNotify, cardPv, join, cloud, open, note, settings, fw].map(Boolean);
+  const ffBlocks = [anim, away, shown, alert, card, settle, fork, askNotify, cardPv, join, open, note, settings, fw].map(Boolean);
   const ffBase = useRef<boolean[]>([]);
   useEffect(() => {
     if (!ffShow) {
@@ -1377,7 +1364,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           {showSpeed && (
             <SpeedSeg
               game={game}
-              disabled={!!(note || settings || fw || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || ffShow)}
+              disabled={!!(note || settings || fw || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1417,7 +1404,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           game={game}
           t={t}
           away={away}
-          covered={!!cloud}
+          covered={false}
           onRead={(entry) => {
             recordDex(game, entry);
             markSeen(game, entry.item.id);
@@ -1545,7 +1532,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cloud || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,
@@ -1555,14 +1542,13 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           }}
         />
       )}
-      {cloud && <CloudChoice conflict={cloud} mine={devMode ? saveData(game) : saveText()} onDone={onCloud} />}
       {shown && (
         <EventModal
           key={shown.entry.item.id}
           game={game}
           entry={shown.entry}
           audible={shown.audible}
-          covered={!!(away || cloud)}
+          covered={!!away}
           onClose={() => {
             if (firstDayNews) setFirstDayPhase(game, 'dinner');
             setShown(null);

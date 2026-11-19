@@ -137,7 +137,7 @@ try {
   await c.goto(`${srv.base}#1410-open-hold-s0-buy-x60`);
   await c.clickExact('최대');
   const read = () =>
-    c.eval(`({ max: document.querySelector('.over .sum .kv .t9:last-child')?.textContent, btn: document.querySelector('.over .act')?.textContent, off: document.querySelector('.over .act')?.disabled, pressed: [...document.querySelectorAll('.over .pct button')].pop()?.getAttribute('aria-pressed') })`);
+    c.eval(`({ max: document.querySelector('.over .trade-available')?.textContent, btn: document.querySelector('.over .act.buy')?.textContent, off: document.querySelector('.over .act.buy')?.disabled, pressed: [...document.querySelectorAll('.over .pct button')].pop()?.getAttribute('aria-pressed') })`);
   const r1 = await read();
   await sleep(6000);
   const r2 = await read();

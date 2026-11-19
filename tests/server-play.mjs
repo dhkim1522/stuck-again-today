@@ -1,10 +1,10 @@
-// 진짜 서버로 처음부터 끝까지 (V3 서버 잇기): 로컬 서버(wrangler dev, 새 자료)와 게임 개발 서버(vite)를 띄우고,
+// 진짜 서버로 처음부터 끝까지 (V3 서버 잇기): 로컬 서버(wrangler dev, 새 자료)와 게임 빌드(vite preview)를 띄우고,
 // 서로 다른 크롬 프로필 넷으로 실제 누름만으로 본다.
 //   동현(A) 가입 → 은빈(B) 가입 → B가 A의 코드로 친구 추가 → 서로의 카드
 //   → 지수(C)가 A의 초대 링크로 시작(손님) → 둘 다 같은 종목 1주, C가 가입하면 친구 칸에 A
 //   → A가 초대장 다섯 번(복권 5장 긁고 받기) → 여섯 번째는 "복권 다 받음"
 //   → 이미 하던 B가 C의 초대 링크를 열면 선물 없이 서로 친구 → B 로그아웃("이 기기의 기록은 남아요") → 이어 하기로 다시 → 친구 그대로
-//   → 폰(D)에서 A로 이어 하기 → "어느 기록으로 할까요?" → 다른 기기 → A의 게임으로 다시 열림
+//   → 폰(D)에서 A의 계정에 로그인 → D의 게임을 계속하고 계정 탭에서 두 기록 확인
 //
 // 배포한 주소로: PLAY_BASE=https://stuck-again-today.dhplay.workers.dev/ node tests/server-play.mjs
 //   (로컬 서버를 띄우지 않고 그 주소의 게임·서버로. 아이디는 qa로 시작하는 새 것. 끝나면 그 서버 D1에서 qa 계정을 지운다:
@@ -14,13 +14,13 @@
 //   node tests/server-play.mjs
 //
 // 결과: 콘솔에 통과/실패, tests/out/server-play/*.png와 index.html. 실패가 있으면 종료 코드 1.
-// 서버와 개발 서버는 빈 포트를 골라 띄우고, 게임에는 VITE_SERVER_URL로 그 서버를 알려 준다(다른 일꾼의 서버와 겹치지 않게).
+// 빈 포트와 임시 디렉터리를 사용하고, VITE_SERVER_URL로 게임을 로컬 서버에 연결한다.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { gallery, launch, sleep } from './lib/chrome.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'server-play');
@@ -35,15 +35,24 @@ const stopAll = () => {
     } catch {}
   }
 };
-process.on('exit', stopAll);
-
 const REMOTE = process.env.PLAY_BASE;
 /** 아이디: 배포한 주소면 qa + 이번 판 꼬리표 (실제 자료에 남지 않게 끝나고 지운다) */
 const TAG = REMOTE ? Date.now().toString(36).slice(-6) : '';
 const ID = (n) => (REMOTE ? `qa${TAG}${n[0]}` : n);
 // ── 로컬 서버 (새 자료) ──
-const SERVER_DIR = resolve(import.meta.dirname, '..', 'server');
-const persist = REMOTE ? '' : mkdtempSync(join(tmpdir(), 'sat-d1-'));
+const PROJECT_DIR = resolve(import.meta.dirname, '..');
+const SERVER_DIR = join(PROJECT_DIR, 'server');
+const tempRoot = realpathSync(tmpdir());
+const temp = REMOTE ? '' : mkdtempSync(join(tempRoot, 'sat-server-play-'));
+const persist = join(temp, 'd1');
+process.on('exit', () => {
+  stopAll();
+  if (temp && dirname(temp) === tempRoot) {
+    try {
+      rmSync(temp, { recursive: true, force: true });
+    } catch {}
+  }
+});
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
 const m = REMOTE ? { status: 0 } : spawnSync(`npx wrangler d1 migrations apply stuck-again-today --local --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, encoding: 'utf8', env });
 if (m.status !== 0) throw new Error(`migrations 실패\n${m.stdout}\n${m.stderr}`);
@@ -51,15 +60,45 @@ const freePort = () => new Promise((res) => { const s = createServer(); s.listen
 const API_PORT = REMOTE ? 0 : await freePort();
 const API = `http://127.0.0.1:${API_PORT}`;
 if (!REMOTE) procs.push(spawn(`npx wrangler dev --port ${API_PORT} --ip 127.0.0.1 --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, env, stdio: 'ignore', detached: !isWin }));
-// ── 게임 개발 서버 ──
+// ── 게임 빌드 미리보기 ──
 const GAME_PORT = REMOTE ? 0 : await freePort();
-if (!REMOTE) procs.push(spawn(isWin ? 'npx.cmd' : 'npx', ['vite', '--port', String(GAME_PORT), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', shell: isWin, detached: !isWin, env: { ...process.env, VITE_SERVER_URL: API } }));
 const BASE = REMOTE ?? `http://127.0.0.1:${GAME_PORT}/`;
-for (let i = 0; i < 120 && !REMOTE; i++) {
-  await sleep(500);
-  try {
-    if ((await fetch(`${API}/api/time`)).ok && (await fetch(BASE)).ok) break;
-  } catch {}
+if (!REMOTE) {
+  const vite = join(PROJECT_DIR, 'node_modules', 'vite', 'bin', 'vite.js');
+  const buildDir = join(temp, 'game');
+  const gameEnv = { ...env, VITE_SERVER_URL: API };
+  const build = spawnSync(process.execPath, [vite, 'build', '--mode', 'testing', '--outDir', buildDir, '--logLevel', 'warn'], {
+    cwd: PROJECT_DIR,
+    env: gameEnv,
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+  if (build.status !== 0) throw new Error(`게임 테스트 빌드 실패\n${build.error ?? ''}\n${build.stdout}\n${build.stderr}`);
+  const entry = readFileSync(join(buildDir, 'index.html'), 'utf8').match(/<script type="module"[^>]*\bsrc="([^"]+)"/)?.[1];
+  if (!entry) throw new Error('게임 테스트 빌드의 진입 파일을 찾을 수 없습니다.');
+  procs.push(spawn(process.execPath, [vite, 'preview', '--mode', 'testing', '--outDir', buildDir, '--port', String(GAME_PORT), '--strictPort', '--host', '127.0.0.1'], {
+    cwd: PROJECT_DIR,
+    stdio: 'inherit',
+    detached: !isWin,
+    env: gameEnv,
+  }));
+  const ready = async ([url, type]) => {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+      await response.body?.cancel();
+      return response.ok && response.headers.get('content-type')?.includes(type);
+    } catch {
+      return false;
+    }
+  };
+  const deadline = Date.now() + 120_000;
+  let pending = [[`${API}/api/time`, 'json'], [BASE, 'text/html'], [new URL(entry, BASE).href, 'javascript']];
+  while (pending.length && Date.now() < deadline) {
+    const status = await Promise.all(pending.map(ready));
+    pending = pending.filter((_, i) => !status[i]);
+    if (pending.length) await sleep(500);
+  }
+  if (pending.length) throw new Error(`테스트 서버 준비 시간 초과: ${pending.map(([url]) => url).join(', ')}`);
 }
 
 const items = [];
@@ -105,8 +144,12 @@ async function player(port, who) {
       }
       await p.type('input[aria-label="이름"]', name);
       await c.clickExact('시작하기');
-      // 첫 아침 연출이 끝나고 위쪽 아이콘이 나올 때까지
-      await p.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 15_000);
+      const hud = `!!document.querySelector('button.hbtn[aria-label^="수첩"]')`;
+      await p.until(`!!document.querySelector('.opening .skip') || ${hud}`, 20_000);
+      if (await p.has('.opening .skip')) await c.clickText('건너뛰기', '.opening .skip');
+      if (!(await p.until(hud, 20_000))) {
+        throw new Error(`${who}: 오프닝 뒤 게임 화면이 안 뜸\n${c.logs.slice(-5).join('\n')}`);
+      }
       await sleep(1500);
     },
     async openNote() {
@@ -284,13 +327,13 @@ try {
   await sleep(900);
   await B.openFriends();
   check(await B.has('.fw-intro'), 'B: 로그아웃 뒤 친구 창은 소개(가입 전)부터');
-  await B.c.clickExact('이어 하기');
+  await B.c.clickText('로그인', '.fw-intro .fw-lnk');
   await sleep(800);
   await B.type('input[aria-label="아이디"]', ID('eunbin'));
   await B.type('input[aria-label="비밀번호"]', 'pass5678a');
-  await B.c.clickExact('로그인');
+  await B.c.clickText('로그인', '.ac-form button[type="submit"]');
   await sleep(2500);
-  check(!(await B.c.eval(`document.body.innerText.includes('어느 기록으로 할까요?')`)), 'B: 같은 기기에서 다시 로그인하면 기록 고르기 없이');
+  check(!(await B.has('.cloud-layer')), 'B: 같은 기기에서 다시 로그인하면 바로 계속');
   await B.friendTab();
   check((await B.hasFriend('동현')) && (await B.hasFriend('지수')), 'B: 다시 로그인하면 친구 그대로 (동현·지수)');
   await B.closeFriends();
@@ -401,28 +444,40 @@ try {
   check(lot >= 0 && lot <= 5, `A 가계부의 복권 당첨 ${lot}번 (꽝은 장부에 안 남음)`);
   await A.closeFriends();
 
-  // ── 이어 하기: 폰에서 A로 로그인 ──
+  // ── 폰에서 A로 로그인: D의 플레이와 A의 계정 백업을 모두 보관 ──
   await D.start(BASE, '폰');
   await D.openFriends();
-  await D.c.clickExact('이어 하기');
+  await D.c.clickText('로그인', '.fw-intro .fw-lnk');
   await sleep(800);
   await D.type('input[aria-label="아이디"]', ID('donghyun').toUpperCase());
   await D.type('input[aria-label="비밀번호"]', 'wrong1234');
-  await D.c.clickExact('로그인');
+  await D.c.clickText('로그인', '.ac-form button[type="submit"]');
   await sleep(1200);
   check((await D.txt('.ac-warn')).includes('아이디나 비밀번호가 달라요'), 'D: 틀린 비밀번호');
   await D.type('input[aria-label="비밀번호"]', 'mulyeotda1');
-  await D.c.clickExact('로그인');
-  check(await D.until(`document.body.innerText.includes('어느 기록으로 할까요?')`, 10_000), 'D: 로그인하자 "어느 기록으로 할까요?" (이 기기에도 하던 기록)');
-  await D.snap('d-conflict', '기록 고르기');
-  await D.c.clickText('다른 기기', '.cf-pick');
-  await D.c.clickExact('이 기록으로 이어 하기');
-  await sleep(5000);
-  const nameD = await D.c.eval(`JSON.parse(localStorage.getItem('stuck-again-today')).name`);
-  check(nameD === '동현', 'D: 다른 기기(A)의 게임으로 다시 열림', nameD);
+  await D.c.clickText('로그인', '.ac-form button[type="submit"]');
   await D.friendTab();
-  check(await D.hasFriend('은빈'), 'D: A의 친구 그대로 (은빈·지수)');
-  await D.snap('d-friends', '이어 하기 뒤 친구 목록');
+  check(await D.hasFriend('은빈'), 'D: 로그인한 A의 친구 목록을 이용할 수 있음');
+  check(!(await D.has('.cloud-layer')), 'D: 로그인 후 기록 선택 화면 없이 계속');
+  await D.closeFriends();
+  await D.c.eval(`document.querySelector('button.hbtn[aria-label="설정"]').click()`);
+  await D.c.clickText('계정', '.stab');
+  check(await D.until(`document.querySelector('.set-pane')?.innerText.includes('저장 기록')`), 'D: 계정 탭에 저장 기록 확인 표시');
+  await D.c.clickExact('확인');
+  const recordText = await D.txt('.cloud-records');
+  check(recordText.includes('현재 플레이 기록') && recordText.includes('계정 기록') && recordText.includes('총자산'), 'D: 두 기록의 상세 확인');
+  await D.snap('d-records', '저장 기록 확인');
+  await D.c.clickExact('닫기');
+  check(!(await D.has('.cloud-layer')), 'D: 저장 기록을 닫아 계정 탭으로 돌아옴');
+  await D.c.eval(`document.querySelector('button[aria-label="설정 닫기"]').click()`);
+  await sleep(400);
+  await D.c.send('Page.navigate', { url: BASE });
+  check(await D.until(`document.querySelector('.lobby-save strong')?.textContent === '폰'`), 'D: 로비에 로컬 기록을 표시');
+  await D.c.clickExact('이어하기');
+  check(await D.until(`!!document.querySelector('button.hbtn[aria-label="설정"]')`) && !(await D.has('.cloud-layer')), 'D: 이어하기로 바로 로컬 게임에 진입');
+  await D.friendTab();
+  check(await D.hasFriend('은빈'), 'D: 다시 열어도 A의 친구 목록을 이용할 수 있음');
+  await D.snap('d-friends', '이어하기 뒤 친구 목록');
 
   for (const p of [A, B, C, D]) {
     const ex = p.c.logs.filter((l) => l.startsWith('EXCEPTION'));
@@ -434,10 +489,6 @@ try {
 } finally {
   gallery(items, join(OUT, 'index.html'), '서버 잇기: 두 사람 친구, 메시지·비공개·접속·차단, 초대 링크, 복권 5장, 이어 하기');
   for (const p of [A, B, C, D]) p.c.close();
-  stopAll();
-  try {
-    if (persist) rmSync(persist, { recursive: true, force: true });
-  } catch {}
 }
 console.log(bad ? `\n실패 ${bad}개` : '\n모두 통과');
 process.exit(bad ? 1 : 0);

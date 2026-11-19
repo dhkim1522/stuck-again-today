@@ -7,6 +7,7 @@ const G = await import('./game.ts');
 const { nextCard, unseenSettle, settleSeen } = await import('./popups.ts');
 const { chooseCard, sync } = await import('../engine/player.ts');
 const { todayPnl } = await import('./market.ts');
+const { FIRST_WEEK_STORIES } = await import('../data/lifeCards.ts');
 
 describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
   vi.useFakeTimers();
@@ -69,5 +70,20 @@ describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
     expect(settleSeen(g, t)).toBe(true);
     // 결산 뒤에도 오늘 손익은 결산의 값
     expect(todayPnl(g.account, t).rate).toBe(rec.pnlRate);
+  });
+
+  it('수요일에 밀린 월요일 이야기를 골라도 수요일 카드는 다음 거래일에 열린다', () => {
+    const player = G.startFirstDay('물개');
+    const [tip, monitor] = FIRST_WEEK_STORIES;
+    const wednesday = { day: player.account.startDay + monitor.offset, minute: monitor.minute };
+    sync(player.account, G.world, wednesday);
+    const first = nextCard(player, wednesday)!;
+    expect(first.card).toBe(tip.card);
+    expect(chooseCard(player.account, first.key, 1, wednesday)).toBe(true);
+    expect(nextCard(player, wednesday)).toBeUndefined();
+
+    const thursday = { ...wednesday, day: wednesday.day + 1 };
+    sync(player.account, G.world, thursday);
+    expect(nextCard(player, thursday)?.card).toBe(monitor.card);
   });
 });

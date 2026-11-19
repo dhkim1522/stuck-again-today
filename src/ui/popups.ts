@@ -2,12 +2,15 @@
 // 본 것은 game.seen에 'card:날짜:카드', 'settle:거래일'로 기억한다.
 
 import type { GameTime } from '../engine/clock.ts';
-import type { CardShown, DayRecord } from '../engine/player.ts';
+import { isFirstWeekCard, nextFirstWeekCard, type CardShown, type DayRecord } from '../engine/player.ts';
 import type { Game } from './game.ts';
 
-/** 아직 보여 주지 않은 생활 카드 (오늘 뜬 것만. 고르는 카드는 오늘 안에 고를 때까지, 지난 날의 것은 엔진이 다음 날 아침 저절로 정한다) */
+/** 밀린 첫 주 이야기나 오늘의 아직 보지 못한 생활 카드. */
 export function nextCard(game: Game, t: GameTime): CardShown | undefined {
-  return game.account.cards.find((c) => c.day === t.day && c.minute <= t.minute && (c.pending || !game.seen.includes(`card:${c.key}`)));
+  const { account, seen } = game;
+  return nextFirstWeekCard(account, t) ?? account.cards.find((c) =>
+    c.day === t.day && c.minute <= t.minute && !isFirstWeekCard(account, c) && (c.pending || !seen.includes(`card:${c.key}`)),
+  );
 }
 
 /** 오늘 결산이 나왔는데 아직 보지 않았나 */

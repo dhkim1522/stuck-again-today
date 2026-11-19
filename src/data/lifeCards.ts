@@ -17,6 +17,8 @@
 // - 조건(when)이 맞고 쉬는 기간(cooldown)이 아닌 카드 중에서 weight 비율로 고른다.
 // - 계좌 상태(mood) 조건이 있는 카드는 플레이어마다 다를 수 있다. 나머지는 같은 날 모두에게 같은 카드가 뜬다.
 
+import { TIME } from './time.ts';
+
 export interface LifeChoice {
   /** 버튼에 쓰는 말 (짧게) */
   label: string;
@@ -70,11 +72,11 @@ export const COWORKER_DINNER_FOLLOW_UP = [
 
 const MONITOR_CARD = 'secondhand-monitor';
 
-/** 첫날 다음 거래일부터 차례로 이어지는 생활 이야기의 카드와 다음 날 한마디. */
+/** 첫 주의 출근 시각에 만나는 생활 이야기와 선택한 다음 거래일의 한마디. */
 export const FIRST_WEEK_STORIES = [
   {
     offset: 1,
-    minute: 18 * 60 + 20,
+    minute: TIME.preOpen,
     card: 'tip',
     followUp: [
       '친구가 그 종목 봤냐고 물었다. 관심 목록에는 아직 있다.',
@@ -83,7 +85,7 @@ export const FIRST_WEEK_STORIES = [
   },
   {
     offset: 3,
-    minute: 18 * 60 + 20,
+    minute: TIME.preOpen,
     card: MONITOR_CARD,
     followUp: [
       '모니터는 두 대가 됐다. 볼 차트는 여전히 많다.',

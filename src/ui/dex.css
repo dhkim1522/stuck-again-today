@@ -6,7 +6,7 @@
 .dex-prog .bign small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 8px; color: var(--sub); }
 .dex-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: none; margin: 8px 0 2px; }
 .dex-chips > button { min-width: 0; padding: 0 4px; background: var(--card); white-space: nowrap; }
-.dex-sec { height: 40px; flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 8px; }
+.dex-sec { height: 40px; flex: none; display: flex; align-items: flex-end; padding-bottom: 8px; }
 .dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; flex: none; margin-bottom: 4px; }
 .dex-cell { display: flex; flex-direction: column; min-width: 0; position: relative; text-align: left; }
 .dex-cell .pic { position: relative; width: 100%; aspect-ratio: 3 / 2; background: var(--card); overflow: hidden; flex: none; border-radius: 3px; }
@@ -18,11 +18,6 @@
 .dex canvas, .dex-modal .end canvas { image-rendering: pixelated; flex: none; }
 .dex-cell .stamps canvas, .dex-modal .end canvas { width: 16px; height: 16px; }
 .dex-cell:active .pic { outline: 1px solid var(--sun); outline-offset: -1px; }
-/* 못 본 칸: 점선 상자에 물음표 */
-.dex-cell.no .pic { display: flex; align-items: center; justify-content: center; outline: 1px dashed var(--edge); outline-offset: -1px; background: transparent; }
-.dex-cell.no .pic canvas { width: 32px; height: 32px; }
-.dex-cell.no .txt { color: var(--dim); }
-
 /* 자세히 보기: 이벤트 모달과 같은 틀 (수첩 위에 뜬다) */
 .modal.dex-modal { --modal-anchor: 72px; }
 .dex-modal .body { padding: 16px 20px 20px; gap: 12px; }

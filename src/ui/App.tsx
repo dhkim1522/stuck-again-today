@@ -11,7 +11,7 @@ import { formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
-import { claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
+import { affectsOrder, claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
@@ -30,7 +30,7 @@ import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
-import { canNotify, notifyBetween, notifyState } from './notify.ts';
+import { notifyBetween } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
 import { pushTick, startPush } from './push.ts';
 import { nextCard, settleSeen, unseenSettle } from './popups.ts';
@@ -679,8 +679,12 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     openFriends(start, swap);
   };
 
-  // 소식: 지켜보는 동안 새로 나온 소식은 차례로 모달(폰이 열려 있으면 위쪽 알림 한 줄)로 뜬다
+  // 소식: 지켜보는 동안 새로 나온 소식은 차례로 기사를 띄운다. 주문과 무관한 기사는 잠시 기다린다.
   const [queue, setQueue] = useState<NewsEntry[]>([]);
+  const [orderStock, setOrderStock] = useState<string | null>(null);
+  const ordering = !anim && open && view.kind === 'stock' && orderStock === view.id ? orderStock : null;
+  const readyNews = ordering ? queue.filter((e) => affectsOrder(e.item, ordering)) : queue;
+  const orderNotice = ordering ? queue.find((e) => !affectsOrder(e.item, ordering))?.item : undefined;
   // 화면 확인용 -calls: 그날 판단 셋을 고른 계좌 (결산의 오늘의 판단)
   useState(() => devFlags.includes('calls') && devCalls(game));
   const [shown, setShown] = useState<Shown | null>(() => devEvent(game, t));
@@ -736,16 +740,17 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   }, [open, game]);
   const watched = useRef(t);
   const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || cloud || ffShow || queue.length);
+  const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
   const sawFollowUp = game.seen.includes(followUpId) || game.seen.includes(`dinner-follow-up:${t.day}`);
   const [followUpDay, setFollowUpDay] = useState<number | null>(null);
-  const visibleFollowUp = !sceneBusy && followUpDay === t.day ? followUp : undefined;
+  const visibleFollowUp = !sceneBusy && !nextLife && followUpDay === t.day ? followUp : undefined;
   useEffect(() => {
-    if (!followUp || sceneBusy || document.hidden || sawFollowUp) return;
+    if (!followUp || sceneBusy || nextLife || document.hidden || sawFollowUp) return;
     markSeen(game, followUpId);
     setFollowUpDay(t.day);
-  }, [game, followUp, followUpId, sceneBusy, sawFollowUp, t]);
+  }, [game, followUp, followUpId, sceneBusy, nextLife, sawFollowUp, t]);
   useEffect(() => {
     if (followUpDay === null) return;
     const id = window.setTimeout(() => setFollowUpDay(null), 12_000);
@@ -879,7 +884,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       });
       return;
     }
-    const c = firstDayDinner ?? nextCard(game, t);
+    const c = firstDayDinner ?? nextLife;
     if (c && (!open || !alerted.current.has(c.key))) {
       const openCard = () => {
         markSeen(game, `card:${c.key}`);
@@ -894,13 +899,13 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       } else openCard();
       return;
     }
-    // 새 소식: 크기와 상관없이, 폰을 보고 있어도 속보로 화면을 가로챈다 (사용자 결정 2026-11-17)
-    if (queue.length) {
-      let e = queue[0]!;
+    // 주문과 무관해 기다리는 기사는 큐에 둔 채, 지금 열 수 있는 소식만 고른다.
+    if (readyNews.length) {
+      let e = readyNews[0]!;
       let level: Level | 0 = 0;
       if (!quietNews.current.has(e.item.id)) {
-        e = queue[strongest(queue, game.account, t)]!;
-        for (const x of queue) if (x !== e) quietNews.current.add(x.item.id);
+        e = readyNews[strongest(readyNews, game.account, t)]!;
+        for (const x of readyNews) if (x !== e) quietNews.current.add(x.item.id);
         level = claimLevel(levelOf(e, game.account, t), t.day);
       }
       quietNews.current.delete(e.item.id);
@@ -1408,9 +1413,9 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       <div className="phone-area">
-        {alert && <TopAlert item={alert} />}
+        {orderNotice ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} /> : alert && <TopAlert item={alert} />}
         {!open && guideNote}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} guide={open ? guideNote : null} />}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
       </div>
       {!anim && note && (
         <Notebook
@@ -1509,8 +1514,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
             track('settle');
             // 첫날 따라 하기: 산 뒤 처음 본 결산을 닫았다
             if (firstDayOn(game) && game.account.everBought) passStep(game, 'settle');
-            // 처음 결산을 닫은 뒤 한 번 "알림 받을까요?"
-            if (!firstDayTrial && !notifyState(game).asked && canNotify()) setAskNotify(true);
             setSettle(null);
           }}
         />

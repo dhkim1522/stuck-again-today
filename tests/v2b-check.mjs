@@ -42,16 +42,12 @@ try {
   let t = squash(await c.text());
   check(/본 사건/.test(t), '도감 화면이 열림');
   console.log('  도감 글:', t.slice(0, 300));
-  const cells = await dom(`[...document.querySelectorAll('.dex-cell')].map(e=>({no:e.classList.contains('no'),tag:e.tagName,t:e.innerText.replace(/\\s+/g,' ')}))`);
-  const seenCells = cells.filter((x) => !x.no); const noCells = cells.filter((x) => x.no);
-  console.log('  칸', cells.length, '본', seenCells.length, '못본', noCells.length);
-  check(noCells.every((x) => x.tag !== 'BUTTON'), '못 본 칸은 눌리는 단추가 아님');
-  check(noCells.every((x) => x.t.replace(/시장 전체|업종|개별 기업|\?/g, '').trim() === ''), '못 본 칸에 이름·날짜가 안 보임', noCells[0]?.t);
-  console.log('  본 칸 글:', seenCells.map((x) => x.t).join(' | '));
+  const seen = await dom(`({progress:parseInt(document.querySelector('.dex .bign')?.textContent ?? '',10), buttons:document.querySelectorAll('button.dex-cell').length, cells:document.querySelectorAll('.dex-cell').length})`);
+  check(seen.progress > 0 && seen.progress === seen.buttons && seen.buttons === seen.cells, '본 사건 수만큼만 열 수 있는 칸이 보임', JSON.stringify(seen));
   for (const L of ['시장 전체', '업종', '개별 기업', '전체']) {
     check(await c.clickExact(L), `층 고르기 "${L}"`);
-    const secs = await dom(`[...document.querySelectorAll('.dex-sec')].map(e=>e.innerText.replace(/\\s+/g,' '))`);
-    console.log(`   ${L}:`, secs.join(' / '));
+    const selection = await dom(`({sections:[...document.querySelectorAll('.dex-sec')].map(e=>e.innerText.trim()), empty:document.querySelector('.dex .nb-empty')?.textContent === '아직 본 사건이 없어요'})`);
+    check(selection.sections.length ? !selection.empty && (L === '전체' || selection.sections.every((name) => name === L)) : selection.empty, '선택한 층의 본 사건이나 빈 안내를 표시', L);
     if (L === '업종') await snap('층 고르기: 업종');
   }
   await c.clickExact('개별 기업');
@@ -84,7 +80,7 @@ try {
   t = squash(await c.text());
   check(!/사건 소식을 보면 칸이 열려요/.test(t), '0개: 설명 줄 없음(설명하는 말은 두지 않는다)');
   const empty = await dom(`({progress:document.querySelector('.dex .bign')?.textContent.trim(), total:document.querySelectorAll('.dex-cell').length})`);
-  check(empty.total > 0 && empty.progress?.replace(/\s/g, '') === `0/${empty.total}`, '도감 전체 칸이 진행 수치에 반영됨', JSON.stringify(empty));
+  check(empty.total === 0 && /^0\/[1-9]\d*$/.test(empty.progress?.replace(/\s/g, '') ?? '') && t.includes('아직 본 사건이 없어요'), '빈 도감에는 진행과 빈 안내만 보임', JSON.stringify(empty));
   await open('#1410-empty-note-dex-still');
   await snap('0개 수첩 도감 칸(-empty-note-dex)', squash(await c.text()).slice(0, 200));
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DailyFlag, DailyLineRule } from '../data/dailyLines.ts';
 import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
+import { TIME } from '../data/time.ts';
 import { createEventSource } from './events.ts';
 import {
   HISTORY,
@@ -12,6 +13,7 @@ import {
   loadAccount,
   maxBuy,
   newAccount,
+  nextFirstWeekCard,
   pendingCards,
   pickDailyLine,
   pickScreenLine,
@@ -117,21 +119,80 @@ describe('첫 주 생활 이야기', () => {
     }
   });
 
-  it('지나친 카드는 자동으로 넘어가고 기존 계좌에는 첫 주 이야기를 넣지 않는다', () => {
-    const a = newAccount(storyWorld, '2026-01-02');
-    const old = loadAccount(saveAccount(a));
+  it('놓친 두 이야기는 하루에 한 편씩 선택하고 실제로 고른 다음 거래일에 이어진다', () => {
+    const [tip, monitor] = FIRST_WEEK_STORIES;
+    let a = newAccount(storyWorld, '2026-01-02');
     a.firstWeekStories = true;
+    const thursday = { day: a.startDay + 4, minute: TIME.preOpen };
+    sync(a, storyWorld, thursday);
+    a = loadAccount(saveAccount(a));
+    const dueTip = a.cards.find((c) => c.card === tip.card && c.day === a.startDay + tip.offset)!;
+    const dueMonitor = a.cards.find((c) => c.card === monitor.card)!;
+    expect(dueTip).toMatchObject({ pending: true });
+    expect(dueMonitor).toMatchObject({ pending: true });
+    expect(a.watch).toHaveLength(0);
+    expect(a.ledger.some((e) => e.card === monitor.card)).toBe(false);
+    expect(nextFirstWeekCard(a, { ...thursday, minute: TIME.preOpen - 1 })).toBeUndefined();
+    expect(nextFirstWeekCard(a, thursday)).toBe(dueTip);
+    expect(chooseCard(a, dueTip.key, 0, thursday)).toBe(true);
+    expect(chooseCard(a, dueMonitor.key, 0, thursday)).toBe(false);
+    expect(nextFirstWeekCard(a, thursday)).toBeUndefined();
+    expect(lifeFollowUp(a, thursday.day)).toBeUndefined();
+    expect(a.watch).toContain(dueTip.stock);
+
+    const friday = { day: thursday.day + 1, minute: TIME.preOpen };
+    sync(a, storyWorld, friday);
+    expect(lifeFollowUp(a, friday.day)).toBe(tip.followUp[0]);
+    expect(nextFirstWeekCard(a, friday)).toBe(dueMonitor);
+    expect(chooseCard(a, dueMonitor.key, 0, friday)).toBe(true);
+    expect(a.ledger.filter((e) => e.card === monitor.card)).toEqual([
+      expect.objectContaining({ day: friday.day, amount: -25_000 }),
+    ]);
+    a = loadAccount(saveAccount(a));
+
+    const monday = { day: friday.day + 1, minute: TIME.afterClose };
+    expect(storyWorld.calendar.dateOf(monday.day)).toBe('2026-01-12');
+    sync(a, storyWorld, monday);
+    expect(lifeFollowUp(a, monday.day)).toBe(monitor.followUp[0]);
+    expect(a.days.find((d) => d.day === friday.day)?.lifeFollowUp).toBe(tip.followUp[0]);
+    expect(a.days.at(-1)?.lifeFollowUp).toBe(monitor.followUp[0]);
+    expect(nextFirstWeekCard(a, monday)).toBeUndefined();
+  });
+
+  it('기존 저장의 아직 나오지 않은 카드만 새 시각에 맞춰 준비한다', () => {
+    const tip = FIRST_WEEK_STORIES[0];
+    const at = { day: tip.offset, minute: 12 * 60 };
+    const a = newAccount(storyWorld, '2026-01-02');
+    a.firstWeekStories = true;
+    // 이전 빌드는 이 시각에 18:20 카드를 아직 만들지 않았다.
+    a.at = at;
+    sync(a, storyWorld, at);
+    sync(a, storyWorld, at);
+    const card = nextFirstWeekCard(a, at)!;
+    expect(card).toMatchObject({ card: tip.card, day: at.day, minute: TIME.preOpen, pending: true });
+    expect(a.cards.filter((c) => c.card === tip.card)).toHaveLength(1);
+
+    for (const missed of [true, false]) {
+      const old = loadAccount(saveAccount(a));
+      Object.assign(old.cards[0]!, { minute: 18 * 60 + 20, pending: false, choice: 1, missed });
+      const next = { day: at.day + 1, minute: TIME.afterClose };
+      sync(old, storyWorld, next);
+      expect(nextFirstWeekCard(old, next)).toBeUndefined();
+      expect(old.cards.filter((c) => c.card === tip.card && c.day === at.day)).toHaveLength(1);
+      expect(old.days.at(-1)?.lifeFollowUp).toBe(missed ? undefined : tip.followUp[1]);
+    }
+  });
+
+  it('기존 계좌에는 첫 주 이야기와 후속을 넣지 않는다', () => {
+    const old = newAccount(storyWorld, '2026-01-02');
     for (const story of FIRST_WEEK_STORIES) {
-      const day = a.startDay + story.offset;
-      sync(a, storyWorld, { day: day + 1, minute: 20 * 60 });
-      expect(a.cards.find((c) => c.card === story.card && c.day === day)?.missed).toBe(true);
-      expect(a.days.at(-1)?.lifeFollowUp).toBeUndefined();
-      sync(old, storyWorld, { day: day + 1, minute: 20 * 60 });
+      const day = old.startDay + story.offset;
+      const at = { day: day + 1, minute: TIME.afterClose };
+      sync(old, storyWorld, at);
+      expect(nextFirstWeekCard(old, at)).toBeUndefined();
       expect(old.cards.some((c) => c.card === 'secondhand-monitor')).toBe(false);
       expect(old.days.at(-1)?.lifeFollowUp).toBeUndefined();
     }
-    expect(a.watch).toHaveLength(0);
-    expect(a.ledger.some((e) => e.card === 'secondhand-monitor')).toBe(false);
   });
 });
 

@@ -102,6 +102,8 @@ export interface CardShown {
   stock?: string;
   /** 고른 선택지 (고르는 카드). 아직 안 골랐으면 없음 */
   choice?: number;
+  /** 첫 주 이야기에서 직접 고른 거래일. 옛 기록은 처음 카드가 나온 날을 쓴다. */
+  chosenDay?: number;
   /** 아직 고르지 않았다 */
   pending: boolean;
   /** 그날 고르지 못하고 지나가 저절로 정해졌다 (missCards) */
@@ -597,6 +599,10 @@ export function cardText(shown: CardShown, stockName: (id: string) => string): {
 export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime): boolean {
   const shown = a.cards.find((c) => c.key === key && c.pending);
   if (!shown) return false;
+  if (isFirstWeekCard(a, shown)) {
+    if (compareTime(t, shown) < 0 || chosenFirstWeekCard(a, t.day)) return false;
+    shown.chosenDay = t.day;
+  }
   const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
   const ch = card.choices![choice];
   shown.pending = false;
@@ -611,12 +617,13 @@ export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime):
 }
 
 /**
- * 지난 날의 고르는 카드는 그날로 끝난다: 다음 날 아침까지 고르지 않았으면 돈이 덜 드는 쪽(같으면 덤이 없는 쪽)으로 저절로 정한다.
+ * 일반 선택 카드는 다음 날 아침까지 고르지 않았으면 돈이 덜 드는 쪽(같으면 덤이 없는 쪽)으로 저절로 정한다.
+ * 첫 주의 두 예정 카드는 다음 접속에서 직접 고를 때까지 남는다.
  * 창을 닫아 둔 사이의 카드가 다른 날 화면에 몰려 나오지 않게(금요일 모임 카드가 목요일에 뜨지 않게). 돈은 정한 때(그날 아침)에 나간다.
  */
 function missCards(a: Account, day: number, minute: number): void {
   for (const shown of a.cards) {
-    if (!shown.pending || shown.day >= day) continue;
+    if (!shown.pending || shown.day >= day || isFirstWeekCard(a, shown)) continue;
     const card = LIFE_CARDS.find((c) => c.id === shown.card);
     if (!card?.choices) {
       shown.pending = false;
@@ -703,11 +710,34 @@ function firstWeekStory(a: Account, day: number) {
   return a.firstWeekStories ? FIRST_WEEK_STORIES.find((story) => story.offset === day - a.startDay) : undefined;
 }
 
+export function isFirstWeekCard(a: Account, card: CardShown): boolean {
+  return firstWeekStory(a, card.day)?.card === card.card;
+}
+
+function chosenFirstWeekCard(a: Account, day: number): CardShown | undefined {
+  return a.cards.find((card) =>
+    (card.chosenDay ?? card.day) === day && !card.pending && !card.missed && card.choice !== undefined && isFirstWeekCard(a, card),
+  );
+}
+
+/** 미룬 첫 주 이야기는 출근 뒤에 먼저 만난다. 직접 고르는 이야기는 하루에 한 편이다. */
+export function nextFirstWeekCard(a: Account, t: GameTime): CardShown | undefined {
+  if (!a.firstWeekStories || t.minute < TIME.preOpen || chosenFirstWeekCard(a, t.day)) return undefined;
+  return a.cards.find((card) => card.pending && compareTime(card, t) <= 0 && isFirstWeekCard(a, card));
+}
+
 /** 지금(to)까지 지나간 일을 차례로 처리한다. 접속하지 않은 날들도 같다. 여러 번 불러도 같은 결과 */
 export function sync(a: Account, world: GameWorld, to: GameTime): void {
-  if (compareTime(to, a.at) <= 0) return;
+  const elapsed = compareTime(to, a.at);
+  if (elapsed < 0) return;
   // 이번에 처리할 것은 from 뒤부터. (생활 카드가 20:00 정각에 뜨는 날 결산이 함께 건너뛰어지지 않게, 움직이는 a.at이 아니라 처음 시각과 견준다)
   const from = a.at;
+  // 저녁에 나오던 버전에서 같은 날 출근 뒤 기록을 이어 열면 옮겨진 카드도 준비한다.
+  const moved = firstWeekStory(a, from.day);
+  if (moved && from.minute >= moved.minute && !a.cards.some((c) => c.day === from.day && c.card === moved.card)) {
+    cardStep(a, world, { day: from.day, minute: moved.minute }, world.calendar.dateOf(from.day), moved.card);
+  }
+  if (elapsed === 0) return;
   for (let day = from.day; day <= to.day; day++) {
     const date = world.calendar.dateOf(day);
     const story = a.firstDayDinner && day === a.startDay
@@ -812,10 +842,11 @@ export function pendingFork(a: Account): ForkShown | undefined {
 
 /** 장이 쉬는 날을 건너뛰고, 생활 이벤트에서 직접 고른 다음 거래일에 이어진다. */
 export function lifeFollowUp(a: Account, day: number): string | undefined {
-  const story = firstWeekStory(a, day - 1);
-  const cardId = story?.card ?? COWORKER_DINNER_ID;
-  const card = a.cards.find((c) => c.card === cardId && c.day === day - 1 && !c.pending && !c.missed);
-  const choice = card?.choice;
+  const card = chosenFirstWeekCard(a, day - 1) ??
+    a.cards.find((c) => c.card === COWORKER_DINNER_ID && c.day === day - 1 && !c.pending && !c.missed);
+  if (!card) return undefined;
+  const choice = card.choice;
+  const story = firstWeekStory(a, card.day);
   return choice === 0 || choice === 1 ? (story?.followUp ?? COWORKER_DINNER_FOLLOW_UP)[choice] : undefined;
 }
 
@@ -916,7 +947,7 @@ function trimHistory(a: Account, day: number): void {
   const from = day - HISTORY.keepDays + 1;
   a.days = a.days.filter((d) => d.day >= from);
   a.ledger = a.ledger.filter((e) => e.day >= from);
-  a.cards = a.cards.filter((c) => c.pending || c.day > day - CARD_KEEP_DAYS);
+  a.cards = a.cards.filter((c) => c.pending || (c.chosenDay ?? c.day) > day - CARD_KEEP_DAYS);
 }
 
 /** 20시 결산 (그날 기록). 아직 결산 전이면 없음 */

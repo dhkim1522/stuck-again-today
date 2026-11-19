@@ -432,7 +432,7 @@ export function EventModal({
   );
 }
 
-/** 폰이 열려 있을 때: 모달 대신 위에 한 줄. 누르면 모달이 열린다 (생활 카드, 친구) */
+/** 폰 위쪽 한 줄. 열기 동작이 지정된 알림만 누를 수 있다. */
 export interface TopAlertItem {
   tag: string;
   title: string;
@@ -441,18 +441,25 @@ export interface TopAlertItem {
   friend?: boolean;
   /** 딱지 옆 작은 이름 (없으면 앱 이름 "개미증권". 친구 메시지는 "메시지") */
   app?: string;
-  open: () => void;
+  open?: () => void;
 }
 
 export function TopAlert({ item }: { item: TopAlertItem }) {
-  return (
-    <button type="button" className={`alert px6${devFlags.includes('still') ? ' still' : ''}`} aria-label={`${item.tag} · ${item.title} 보기`} onClick={item.open}>
+  const cls = `alert px6${devFlags.includes('still') ? ' still' : ''}`;
+  const content = (
+    <>
       <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
       <span className="tt col">
-        <span className="t9 app-name">{item.app ?? '개미증권'}</span>
+        {item.open && <span className="t9 app-name">{item.app ?? '개미증권'}</span>}
         <span className="t9 ttl-line">{item.title}</span>
       </span>
-      <Icon name="r" size={18} />
+      {item.open && <Icon name="r" size={18} />}
+    </>
+  );
+  if (!item.open) return <div className={cls} role="status">{content}</div>;
+  return (
+    <button type="button" className={cls} aria-label={`${item.tag} · ${item.title} 보기`} onClick={item.open}>
+      {content}
     </button>
   );
 }

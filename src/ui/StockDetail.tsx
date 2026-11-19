@@ -109,6 +109,7 @@ export function StockDetail({
   onBack,
   onChange,
   onNews,
+  onOrderStock,
   guide,
 }: {
   game: Game;
@@ -119,12 +120,19 @@ export function StockDetail({
   onBack: () => void;
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
+  onOrderStock: (id: string | null) => void;
   guide?: ReactNode;
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
   const [order, setOrder] = useState<Side | null>(() => !sourceNews && devFlags.includes('buy') ? 'buy' : null);
   const [done, setDone] = useState<Done | null>(null);
+  // 주문과 체결 확인이 끝나거나 이 종목 화면이 닫힐 때까지 속보에 주문 종목을 알려 준다.
+  useLayoutEffect(() => {
+    if (!order) return;
+    onOrderStock(id);
+    return () => onOrderStock(null);
+  }, [id, onOrderStock, order]);
   // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
   useBackStep(!!order, 3, () => {
     setDone(null);

@@ -969,7 +969,7 @@ function Intro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => voi
     <div className="fw-intro">
       <div className="fw-hero">
         <Icon name="messages" size={64} className="fw-frpic" />
-        <h2 className="t14 fw-motto">같은 세상, 다른 선택</h2>
+        <p className="t11 fw-intro-copy">친구의 보유 종목을 보고 메시지를 주고받을 수 있어요</p>
       </div>
       <button type="button" className="btn ui-action main px6 t11b fw-join" onClick={onSignup}>
         간단 가입

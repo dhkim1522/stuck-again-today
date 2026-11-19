@@ -92,8 +92,8 @@ try {
   await c.clickText('닫기');
   await sleep(1200);
   const askShown = (await c.text()).includes('알림 받을까요');
-  check(askShown, '처음 20:00 결산을 닫은 뒤 "알림 받을까요?"가 한 번 뜬다');
-  await snap('23-notify-ask', '결산 닫은 뒤 알림 묻기', '');
+  check(!askShown && (await c.text()).includes('잠자기'), '결산을 닫으면 알림 창 없이 잠자기로 이어진다');
+  await snap('23-settle-closed', '결산 닫은 뒤 잠자기', '');
   // 홈 화면 설치: 설치 파일과 연결
   await c.goto(`${srv.base}`);
   const inst = await c.eval(`(async()=>{const m=await (await fetch('./manifest.webmanifest')).json();const ic=await Promise.all(m.icons.map(i=>fetch(i.src).then(r=>r.ok)));const sw=await fetch('./sw.js').then(r=>r.ok);const link=!!document.querySelector('link[rel=manifest]');const reg=(await navigator.serviceWorker.getRegistrations()).length;return {name:m.name,display:m.display,start:m.start_url,icons:ic,sw,link,reg}})()`);

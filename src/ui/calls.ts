@@ -1,8 +1,9 @@
-// 기업 속보를 통해 연 종목 화면에서 체결한 주문을 20시 결산의 "오늘의 판단"에 보여 준다.
+// 첫날에 본 소문과 기업 속보에서 체결한 주문을 20시 결산의 "오늘의 판단"에 보여 준다.
 // 이전 저장의 매수·매도 선택과 지켜봄 기록도 같은 형식으로 읽는다.
 
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
+import { firstDayRumor } from './firstDay.ts';
 import { save, world, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
 
@@ -46,21 +47,34 @@ export function traded(g: Game, stock: string, side: 'buy' | 'sell', price: numb
 /** 결산 한 줄: 종목, 무엇을 했나, 그 뒤 등락 */
 export interface CallLine {
   stock: string;
-  /** "매수" / "매도" / "지켜봄" */
+  /** "매수" / "매도" / "지켜봄" / 첫날의 "매수 후"·"소문 후" */
   label: string;
   /** 고른(체결한) 값에서 그날 20:00까지 움직인 비율 */
   rate: number;
   /** 매도·지켜봄은 "그 뒤 −3.1%"처럼 */
   after: boolean;
+  firstRumor?: true;
+}
+
+function firstRumorResult(g: Game, day: number): CallLine | undefined {
+  if (!g.account.firstWeekStories || day !== g.account.startDay) return;
+  const item = firstDayRumor(g)?.item;
+  if (!item?.stock || !g.seen.includes(item.id)) return;
+  const stock = item.stock;
+  const bought = g.account.ledger.find((e) => e.kind === 'buy' && e.stock === stock && e.day === day && e.minute >= item.minute && e.minute < TIME.afterClose);
+  const price = bought?.price ?? g.world.price(stock, { day, minute: item.minute });
+  const close = g.world.price(stock, { day, minute: TIME.afterClose });
+  return { stock, label: bought ? '매수 후' : '소문 후', rate: close / price - 1, after: false, firstRumor: true };
 }
 
 /** 그날 결산에 보일 판단 (많아야 셋: 체결한 것 먼저, 그다음 많이 움직인 순. 같은 종목·같은 판단은 한 번) */
 export function dayCalls(g: Game, day: number, max = 3): CallLine[] {
   const end = { day, minute: TIME.afterClose };
+  const first = firstRumorResult(g, day);
   const seen = new Set<string>();
   const lines: (CallLine & { done: boolean })[] = [];
   for (const c of g.calls ?? []) {
-    if (c.day !== day) continue;
+    if (c.day !== day || c.stock === first?.stock) continue;
     const done = !!c.done && c.kind !== 'watch';
     const label = done ? (c.kind === 'buy' ? '매수' : '매도') : '지켜봄';
     const key = `${c.stock}:${label}`;
@@ -68,10 +82,8 @@ export function dayCalls(g: Game, day: number, max = 3): CallLine[] {
     seen.add(key);
     lines.push({ stock: c.stock, label, rate: world.price(c.stock, end) / c.price - 1, after: label !== '매수', done });
   }
-  return lines
-    .sort((a, b) => Number(b.done) - Number(a.done) || Math.abs(b.rate) - Math.abs(a.rate))
-    .slice(0, max)
-    .map(({ done: _d, ...l }) => l);
+  const sorted = lines.sort((a, b) => Number(b.done) - Number(a.done) || Math.abs(b.rate) - Math.abs(a.rate)).map(({ done: _d, ...l }) => l);
+  return (first ? [first, ...sorted] : sorted).slice(0, max);
 }
 
 /**

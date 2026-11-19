@@ -1,6 +1,6 @@
 // 속보 연출과 새 사건 창의 계산 (사용자 결정 2026-11-16·17, 시안 docs/pixel/breaking.src.html, 타이밍은 handoff/engine.md).
 // 사건마다: 호재인지 악재인지(소식의 방향), 무엇이 움직였나(종목·업종·시장 전체와 등락), 내 종목인가, 연출의 세기(1 보통, 2 내 종목, 3 큰 사건).
-// 모든 사건은 크기와 상관없이, 폰을 보고 있어도 화면을 가로챈다. 세기는 효과의 세기만 다르게 한다.
+// 주문 중에는 주문 종목에 영향이 없는 소식을 한 줄로 알리고 기사는 주문 화면을 닫은 뒤 연다.
 
 import { EVENTS } from '../data/events.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
@@ -67,6 +67,12 @@ export function ownText(item: NewsItem, a: Account): string {
   }
   const n = myStocks(item, a).length;
   return n ? `내 종목 ${n}개` : '';
+}
+
+/** 종목 직접 소식, 관련 업종 소식, 시장 전체 소식은 주문에 영향을 줄 수 있다. */
+export function affectsOrder(item: NewsItem, stock: string): boolean {
+  if (item.stock) return item.stock === stock;
+  return item.layer === 'macro' || item.sectors.includes(stockOf(stock).sector);
 }
 
 /** 창의 종목 줄: 종목(또는 업종·시장 전체)과 그날 등락, 상·하한가 */

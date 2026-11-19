@@ -1,6 +1,6 @@
 // 사건 도감 (V2-3, 기획서 7장 "사건 도감"). 시안: docs/pixel/notebook.src.html의 도감 칸(내용은 codex.src.html)
 // 수첩의 도감 칸(층 고르기, 두 줄 격자: 종이에 붙인 사진) → 칸을 누르면 자세히 보기(수채화가 움직인다, 결말 도장. 폰 모달과 같은 틀로 수첩 위에 뜬다).
-// 못 본 칸은 점선 상자에 물음표와 층 이름만, 못 본 결말은 "아직 못 본 결말"로 숨긴다. 기록은 dex.ts.
+// 본 사건만 칸을 표시하고 못 본 결말은 "아직 못 본 결말"로 숨긴다. 기록은 dex.ts.
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -116,6 +116,7 @@ export function DexView({ game }: { game: Game }) {
   const [detail, setDetail] = useState<string | null>(() => (devFlags.includes('detail') ? devDetail(game) : null));
   const p = dexProgress(game);
   const dex = dexOf(game);
+  const seenLayers = LAYERS.filter((layer) => (!filter || filter === layer) && p.byLayer[layer].seen > 0);
   const stage = document.getElementById('stage');
   return (
     <div className="dex">
@@ -137,10 +138,6 @@ export function DexView({ game }: { game: Game }) {
         <div className="nb-bar" role="img" aria-label={`${p.total} 중 ${p.seen}`}>
           <i style={{ width: fill16(p.seen, p.total) }} />
         </div>
-        <div className="kv">
-          <span className="t9 ps">결말 도장 {p.stamps}개</span>
-          <span className="t9 ps">{p.total - p.seen}개 남음</span>
-        </div>
       </div>
       <div className="dex-chips ui-tabs" role="group" aria-label="사건 묶음">
         {(['', ...LAYERS] as const).map((L) => (
@@ -149,35 +146,20 @@ export function DexView({ game }: { game: Game }) {
           </button>
         ))}
       </div>
-      {LAYERS.filter((L) => !filter || filter === L).map((L) => (
-        <Fragment key={L}>
+      {seenLayers.length === 0 && <div className="t9 nb-empty">아직 본 사건이 없어요</div>}
+      {seenLayers.map((layer) => (
+        <Fragment key={layer}>
           <div className="dex-sec">
-            <span className="t11">{LAYER[L]}</span>
-            <span className="t9 ps">
-              {p.byLayer[L].total} 중 {p.byLayer[L].seen}
-            </span>
+            <span className="t11">{LAYER[layer]}</span>
           </div>
           <div className="dex-grid">
-            {EVENTS.filter((e) => e.layer === L).map((e) =>
-              dex[e.id] ? <SeenCell key={e.id} e={e} d={dex[e.id]!} onOpen={() => setDetail(e.id)} /> : <HiddenCell key={e.id} layer={L} />,
-            )}
+            {EVENTS.filter((e) => e.layer === layer && dex[e.id]).map((e) => (
+              <SeenCell key={e.id} e={e} d={dex[e.id]!} onOpen={() => setDetail(e.id)} />
+            ))}
           </div>
         </Fragment>
       ))}
       {detail && dex[detail] && stage && createPortal(<DexDetail id={detail} d={dex[detail]!} onClose={() => setDetail(null)} />, stage)}
-    </div>
-  );
-}
-
-function HiddenCell({ layer }: { layer: EventLayer }) {
-  return (
-    <div className="dex-cell no" role="img" aria-label={`아직 못 본 ${LAYER[layer]} 사건`}>
-      <div className="pic">
-        <Stamp kind="q" color="#a49cbf" />
-      </div>
-      <div className="txt">
-        <span className="t9 nm">{LAYER[layer]}</span>
-      </div>
     </div>
   );
 }

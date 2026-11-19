@@ -41,7 +41,7 @@ export interface PhoneNav {
   setDiscoverSector: (sector?: SectorId) => void;
 }
 
-export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime; nav: PhoneNav; onNews: (e: NewsEntry) => void; guide?: ReactNode }) {
+export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Game; t: GameTime; nav: PhoneNav; onNews: (e: NewsEntry) => void; onOrderStock: (id: string | null) => void; guide?: ReactNode }) {
   const { open, setOpen, tab, setTab, view, setView, discover, setDiscoverSector } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
@@ -92,7 +92,7 @@ export function Phone({ game, t, nav, onNews, guide }: { game: Game; t: GameTime
         </div>
       )}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} guide={guide} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} guide={guide} />
       )}
       {open && !detail && (
         <>

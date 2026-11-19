@@ -10,6 +10,7 @@ vi.stubGlobal('localStorage', {
 const G = await import('./game.ts');
 const B = await import('./breaking.ts');
 const C = await import('./calls.ts');
+const { firstDayRumor } = await import('./firstDay.ts');
 const { EVENTS } = await import('../data/events.ts');
 const { recentNews } = await import('./news.ts');
 const { buy } = await import('../engine/player.ts');
@@ -105,7 +106,39 @@ describe('속보: 세기', () => {
   });
 });
 
+describe('주문 중 속보', () => {
+  it('직접 소식과 관련 업종 및 시장 소식만 주문 화면 위에 연다', () => {
+    const stock = 'black-gold';
+    const sector = quote(stock, { day: 0, minute: TIME.preOpen }).stock.sector;
+    const item = all.find((e) => e.item.layer === 'company')!.item;
+    expect(B.affectsOrder({ ...item, stock }, stock)).toBe(true);
+    expect(B.affectsOrder({ ...item, stock: 'hanbit-semi', sectors: [sector] }, stock)).toBe(false);
+    expect(B.affectsOrder({ ...item, layer: 'industry', stock: undefined, sectors: [sector] }, stock)).toBe(true);
+    expect(B.affectsOrder({ ...item, layer: 'industry', stock: undefined, sectors: [] }, stock)).toBe(false);
+    expect(B.affectsOrder({ ...item, layer: 'macro', stock: undefined, sectors: [] }, stock)).toBe(true);
+  });
+});
+
 describe('오늘의 판단', () => {
+  it('첫날에 본 소문의 등락률을 남기고 실제로 매수하면 체결가로 바꾼다', () => {
+    const g = G.startFirstDay('물개');
+    const rumor = firstDayRumor(g)!;
+    const { day, item } = rumor;
+    const stock = item.stock!;
+    expect(C.dayCalls(g, day)).toEqual([]);
+    G.markSeen(g, item.id);
+    const close = world.price(stock, { day, minute: TIME.afterClose });
+    const rumorPrice = world.price(stock, { day, minute: item.minute });
+    expect(C.dayCalls(g, day)).toMatchObject([{ stock, label: '소문 후', rate: close / rumorPrice - 1 }]);
+
+    const afterRumor = { day, minute: item.minute + 17 };
+    const bought = buy(g.account, world, afterRumor, stock, 1);
+    if (!bought.ok) throw new Error(bought.reason);
+    C.traded(g, stock, 'buy', bought.price, afterRumor, rumor);
+    expect(C.dayCalls(g, day)).toMatchObject([{ stock, label: '매수 후', rate: close / bought.price - 1 }]);
+    expect(C.dayCalls(g, day + 1)).toEqual([]);
+  });
+
   it('기업 속보에서 연 종목의 당일 체결과 이전 저장의 판단을 결산에 표시한다', () => {
     const g = G.start('물개');
     const stockNews = all.filter((x) => x.day === D && x.item.stock);

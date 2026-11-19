@@ -59,7 +59,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
     if (e.kind === 'salary') events.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
     if (e.kind === 'rent') events.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
   }
-  for (const c of game.account.cards.filter((x) => x.day === rec.day)) {
+  for (const c of game.account.cards.filter((x) => (x.chosenDay ?? x.day) === rec.day)) {
     const card = LIFE_CARDS.find((x) => x.id === c.card);
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
@@ -68,6 +68,9 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
   const sold = daySells(game.account, rec.day).slice(0, 3);
   // 오늘의 판단 (판단 카드): 많아야 셋. 신용 줄(빌린 돈·담보 비율)이 있으면 한 줄 더. 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
   const calls = dayCalls(game, rec.day);
+  const firstRumor = calls.find((c) => c.firstRumor);
+  const otherHoldings = rec.holdings.filter((h) => h.stock !== firstRumor?.stock);
+  const noHoldings = !firstRumor && rec.holdings.length === 0 && sold.length === 0;
   const creditRows = rec.credit && rec.credit.debt > 0 ? 1 : 0;
   const heldRows = Math.max(1, 4 - sold.length - calls.length - creditRows);
   const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
@@ -92,7 +95,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
               {won(Math.abs(rec.pnl))}
               <small>원</small>
             </span>
-            <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>
+            {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>}
           </div>
           <div className="say px6">
             <StatementIcon bad={rec.pnl < 0} />
@@ -105,7 +108,13 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
             <>
               <span className="t9 sub lab">오늘의 판단</span>
               <div className="rows">
-                {calls.map((c) => (
+                {calls.map((c) => c.firstRumor ? (
+                  <div key={c.stock} className="r first-judgment">
+                    <Logo stock={stockOf(c.stock)} size={24} />
+                    <span className="t9 nm">{stockOf(c.stock).name}</span>
+                    <span className="t9 judgment-result">{c.label} <strong className={tone(c.rate)}>{pct(c.rate)}</strong></span>
+                  </div>
+                ) : (
                   <div key={`${c.stock}:${c.label}`} className="r call">
                     <Logo stock={stockOf(c.stock)} size={28} />
                     <span className="nm">
@@ -146,21 +155,24 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
               </>
             )}
           </div>
-          {(rec.holdings.length > 0 || sold.length === 0) && <span className="t9 sub lab">가진 종목의 하루</span>}
-          <div className="rows">
-            {rec.holdings.length === 0 && sold.length === 0 && <span className="t9 sub">가진 종목이 없었어요</span>}
-            {rec.holdings
-              .slice()
-              .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-              .slice(0, heldRows)
-              .map((h) => (
-                <div key={h.stock} className="r">
-                  <Logo stock={stockOf(h.stock)} size={28} />
-                  <span className="t11 nm">{stockOf(h.stock).name}</span>
-                  <span className={`t11 ${tone(h.change)}`}>{pct(h.change)}</span>
-                </div>
-              ))}
-          </div>
+          {(otherHoldings.length > 0 || noHoldings) && (
+            <>
+              <span className="t9 sub lab">가진 종목의 하루</span>
+              <div className="rows">
+                {noHoldings && <span className="t9 sub">가진 종목이 없었어요</span>}
+                {otherHoldings
+                  .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+                  .slice(0, heldRows)
+                  .map((h) => (
+                    <div key={h.stock} className="r">
+                      <Logo stock={stockOf(h.stock)} size={28} />
+                      <span className="t11 nm">{stockOf(h.stock).name}</span>
+                      <span className={`t11 ${tone(h.change)}`}>{pct(h.change)}</span>
+                    </div>
+                  ))}
+              </div>
+            </>
+          )}
           {sold.length > 0 && (
             <>
               <span className="t9 sub lab">

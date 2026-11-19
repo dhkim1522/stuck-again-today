@@ -8,7 +8,7 @@ import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/cl
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
-import { GUIDE } from '../data/guide.ts';
+import { WORLD_NOTICE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
 import { World, type Checkpoint } from '../engine/world.ts';
 import { CHECKPOINT_EVERY, dataFingerprint } from '../engine/checkpoints.ts';
@@ -107,8 +107,6 @@ export interface Game {
   note?: NoteState;
   calls?: Call[];
   firstDayPhase?: FirstDayPhase;
-  /** 이번에 띄울 차례를 기다리는 안내 (저장하지 않는다) */
-  guidePending: string[];
   /** 다음 소식까지 감는 중 (fastForward.ts, 저장하지 않는다) */
   ff?: FastForward;
 }
@@ -259,7 +257,7 @@ export function load(): Game | null {
     if (raw) {
       const s = JSON.parse(raw) as Save;
       if (s.v === 1 && s.world !== WORLD) return renewed(s);
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, firstDayPhase: s.firstDayPhase, guidePending: [] };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, firstDayPhase: s.firstDayPhase };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -274,7 +272,7 @@ export function load(): Game | null {
 function renewed(s: Save): Game {
   const g = start(s.name, false);
   g.guide = { ...newGuide(), ...s.guide, firstDay: undefined, renewed: WORLD };
-  g.guide.seen = g.guide.seen.filter((x) => x !== 'new-world');
+  g.guide.seen = g.guide.seen.filter((x) => x !== WORLD_NOTICE.id);
   if (s.notify) g.notify = { ...s.notify, sent: 0, news: 0, settle: false, moved: [], payday: '' };
   if (SPEEDS.includes(s.clock?.speed as Speed)) g.clock.speed = s.clock.speed;
   save(g);
@@ -350,7 +348,7 @@ function devGame(): Game {
       c.pending = false;
       g.seen.push(`card:${c.key}`);
     }
-    g.guide.seen.push(...GUIDE.map((x) => x.id));
+    g.guide.seen.push(WORLD_NOTICE.id);
     // 수첩·설정은 결산도 본 것으로 (일기 칸을 20시 뒤에 보려고)
     if (panel || settled) g.seen.push(...g.account.days.map((d) => `settle:${d.day}`));
   }
@@ -452,7 +450,7 @@ function devCredit(g: Game): void {
 
 function newGame(name: string): Game {
   const account = newAccount(world, world.calendar.dateOf(0));
-  return { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide(), guidePending: [] };
+  return { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
 }
 
 /** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */
@@ -525,28 +523,9 @@ function newGuide(): GuideState {
   return { seen: [], opens: 0, usedFull: false };
 }
 
-/** 처음 안내를 띄울 차례에 넣는다 (이미 봤거나 기다리는 중이면 그대로) */
-export function fireGuide(g: Game, id: string): void {
-  if (g.guide.seen.includes(id) || g.guidePending.includes(id)) return;
-  g.guidePending.push(id);
-  // 폰 안(주문 화면 등)에서 부른 것도 기다리지 않고 바로 뜨게 화면에 알린다 (App.tsx)
-  globalThis.dispatchEvent?.(new Event(GUIDE_FIRED));
-}
-
-/** 새 처음 안내가 기다리기 시작했다 (App이 듣고 다시 그린다) */
-export const GUIDE_FIRED = 'guide-fired';
-
-/** 안내를 보여 줬다 */
-export function seeGuide(g: Game, id: string): void {
-  g.guidePending = g.guidePending.filter((y) => y !== id);
-  if (!g.guide.seen.includes(id)) g.guide.seen.push(id);
-  save(g);
-}
-
-/** 보여 주던 안내를 다시 기다리게 한다 (더 급한 안내에 밀렸을 때) */
-export function requeueGuide(g: Game, id: string): void {
-  g.guide.seen = g.guide.seen.filter((x) => x !== id);
-  if (!g.guidePending.includes(id)) g.guidePending.unshift(id);
+/** 옛 저장의 세상 변경 알림을 보여 줬다. */
+export function markWorldNoticeShown(g: Game): void {
+  g.guide.seen.push(WORLD_NOTICE.id);
   save(g);
 }
 

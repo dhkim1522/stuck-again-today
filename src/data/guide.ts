@@ -1,7 +1,7 @@
-// 처음 안내 (V1-3, ROADMAP.md). 한꺼번에 설명하지 않고, 그 상황이 처음 왔을 때 한 줄씩 한 번만 보여 준다.
+// 새 세상 알림, 오프닝과 첫날 따라 하기.
 // 글의 규칙은 CONTENT_RULES.md, 화면 안내의 말투("~요")는 docs/pixel/UI_RULES.md.
 //
-// - GUIDE: 처음 한 번만 뜨는 안내 한 줄
+// - GUIDE: 예전 저장을 새 세상으로 옮겼을 때 보여 주는 알림.
 //   - id: 이름표(한 번 정하면 바꾸지 않는다. 계좌에 "본 안내"로 남는다)
 //   - when: 언제 뜨나. 개발자가 이 설명대로 조건을 잇는다
 //   - text: 안내 한 줄(폭 44 이하, content.test.ts가 본다)
@@ -13,30 +13,17 @@ export interface GuideLine {
   id: string;
   when: string;
   text: string;
-  order: number;
   tag?: string;
 }
 
-export const GUIDE: GuideLine[] = [
-  // ── 세상이 새로 열렸을 때 (2026-11-17, 예전 세상에서 하던 사람이 처음 열 때 한 번) ──
-  { id: 'new-world', order: 0, tag: '새 세상', when: '예전 세상(2026년 11월 시작)의 저장으로 처음 열었을 때. 돈·종목·날짜는 새로 시작한다', text: '세상이 새로 열렸다. 2026년 1월, 첫 출근.' },
+export const WORLD_NOTICE: GuideLine = {
+  id: 'new-world',
+  tag: '새 세상',
+  when: '예전 세상(2026년 11월 시작)의 저장으로 처음 열었을 때. 돈·종목·날짜는 새로 시작한다',
+  text: '세상이 새로 열렸다. 2026년 1월, 첫 출근.',
+};
 
-  // ── 처음 30초 ──
-  { id: 'first-rumor', order: 3, when: '소문 딱지가 붙은 소식이 처음 떴을 때', text: '소문은 틀릴 때가 많아요. 믿을지는 내 몫이에요.' },
-  { id: 'first-speed', order: 4, when: '따라 하기의 배속 단계를 못 본 사람에게 배속 단추가 보일 때', text: '시계 아래 배속을 누르면 x1 → x2 → x4로 바뀌어요.' },
-  { id: 'first-icons', order: 5, when: '따라 하기가 끝난(건너뛴) 다음 날 아침. 예전부터 하던 사람은 다음에 열 때 한 번', text: '오른쪽 위 수첩엔 가계부·목표·일기·도감이, 톱니엔 설정이 있어요.' },
-  { id: 'first-friends', order: 6, when: 'first-icons 다음(예전부터 하던 사람도 한 번)', text: '가운데 친구 아이콘에서 친구를 더하고 메시지를 보낼 수 있어요.' },
-
-  // ── 그 순간이 처음 왔을 때 ──
-  { id: 'first-official', order: 11, when: '공식 발표 딱지가 붙은 소식이 처음 떴을 때', text: '이미 소문에 오른 종목은 발표 날 오히려 내릴 수 있어요.' },
-  { id: 'first-limit', order: 12, when: '보유·관심 종목이 처음 상한가나 하한가에 닿았을 때', text: '하루에 ±30%까지만 움직여요. 상한가에선 매수, 하한가에선 매도가 안 돼요.' },
-  { id: 'first-life', order: 13, when: '생활 카드가 처음 떴을 때', text: '생활은 주식과 상관없이 돈을 가져가요. 가끔은 주기도 해요.' },
-  { id: 'first-late', order: 15, when: '처음으로 자정을 넘겨 깨어 있을 때', text: '새벽 2시가 되면 저절로 잠들어요. 내일 아침은 7시예요.' },
-  { id: 'first-back', order: 16, when: '처음으로 창을 닫았다가 돌아온 요약 화면을 닫았을 때', text: '창을 닫아 둔 사이에도 세상은 흘렀어요. 지난 소식은 뉴스 탭에 있어요.' },
-  { id: 'first-payday', order: 17, when: '처음 월급이 들어온 날 아침', text: '월급날이에요. 무엇을 살지, 아껴 둘지는 내 몫이에요.' },
-  { id: 'first-credit', order: 19, when: '주문 화면에서 신용을 처음 골랐을 때', text: '신용은 빌린 돈으로 사요. 이자가 붙고, 담보가 모자라면 강제로 팔려요.' },
-  { id: 'first-minus', order: 18, when: '현금이 처음 0원 아래로 내려갔을 때', text: '현금이 마이너스예요. 팔거나 월급을 기다리는 동안은 매수할 수 없어요.' },
-];
+export const GUIDE = [WORLD_NOTICE];
 
 // - OPENING: 처음 시작에서 이름을 넣고 시작하면 나오는 오프닝 컷. 화면을 누르면 다음 컷, 건너뛰기로 끝. 마지막 컷 뒤 07:00 아침
 //   - id: 이름표

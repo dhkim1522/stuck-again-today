@@ -2,14 +2,14 @@
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
 // 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
 
-import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, debtOf, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
-import { devFlags, fireGuide, save, world, type Game } from './game.ts';
+import { devFlags, save, world, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
@@ -110,7 +110,6 @@ export function StockDetail({
   onChange,
   onNews,
   onOrderStock,
-  guide,
 }: {
   game: Game;
   t: GameTime;
@@ -121,7 +120,6 @@ export function StockDetail({
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
   onOrderStock: (id: string | null) => void;
-  guide?: ReactNode;
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
@@ -185,7 +183,6 @@ export function StockDetail({
           }
         />
         <div className="scroll stock-detail-scroll">
-          {!order && guide}
           <div className="price">
             <div className="trade-main-price">
               <span className="t14 total">
@@ -282,7 +279,6 @@ export function StockDetail({
           t={t}
           id={id}
           side={order}
-          guide={guide}
           onBack={() => setOrder(null)}
           onDone={(r) => {
             traded(game, id, r.side, r.price, t, sourceNews);
@@ -304,17 +300,17 @@ export function StockDetail({
   );
 }
 
-function Order({ game, t, id, side, onBack, onDone, guide }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void; guide?: ReactNode }) {
+function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void }) {
   const a = game.account;
   const [typed, setTyped] = useState(0);
   // "최대"를 눌렀으면 체결 때까지 최대를 따라간다 (값이 움직여도 1주 넘쳐 꺼지지 않게). 숫자를 누르면 그 수로
   const [atMax, setAtMax] = useState(false);
   const [fail, setFail] = useState('');
-  // 매수에 쓰는 돈: 현금 / 신용(현금을 먼저 쓰고 모자란 만큼 빌린다). 처음 신용을 고르면 안내 한 줄
+  // 신용은 현금을 먼저 쓰고 모자란 만큼 빌린다.
   const [mode, setMode] = useState<PayMode>(() => (devFlags.includes('credit') ? 'credit' : 'cash'));
   const q = quote(id, t);
   const isBuy = side === 'buy';
-  // 첫날 따라 하기 동안은 신용 고르기를 숨긴다 (처음 사는 날부터 빚을 지지 않게. 신용 안내는 따라 하기가 끝난 뒤 처음 고를 때)
+  // 첫날 따라 하기 동안은 신용 고르기를 숨겨 현금 주문부터 익히게 한다.
   const canCredit = isBuy && !firstDayOn(game);
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
@@ -338,7 +334,6 @@ function Order({ game, t, id, side, onBack, onDone, guide }: { game: Game; t: Ga
   const pickMode = (m: PayMode) => {
     setFail('');
     setMode(m);
-    if (m === 'credit') fireGuide(game, 'first-credit');
   };
   const go = () => {
     const n = atMax ? (isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0)) : qty;
@@ -362,7 +357,7 @@ function Order({ game, t, id, side, onBack, onDone, guide }: { game: Game; t: Ga
   const warn =
     blocked ||
     fail ||
-    (minus ? '현금이 마이너스예요. 매도는 할 수 있어요.' : '') ||
+    (minus ? '현금이 부족해 매수할 수 없어요.' : '') ||
     zeroText ||
     (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요.` : '보유 수량보다 많아요.') : '') ||
     (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '');
@@ -462,12 +457,10 @@ function Order({ game, t, id, side, onBack, onDone, guide }: { game: Game; t: Ga
         </div>
         {credit && (
           <div className="trade-risk">
-            {guide || (
-              <div className="trade-risk-note">
-                <Icon name="warning" size={22} />
-                <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% 이자 · 담보가 모자라면 반대매매로 주식이 팔려요.</span>
-              </div>
-            )}
+            <div className="trade-risk-note">
+              <Icon name="warning" size={22} />
+              <span className="t9">연 {Math.round(CREDIT.rate * 1000) / 10}% 이자 · 담보가 부족하면 강제 매도돼요.</span>
+            </div>
           </div>
         )}
         <div className="pad" role="group" aria-label="수량 숫자판">

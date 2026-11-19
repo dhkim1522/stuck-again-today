@@ -17,7 +17,7 @@ import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
-import { checkGuides, nextGuide, urgentGuide } from './guide.ts';
+import { pendingWorldNotice } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
 import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
@@ -41,7 +41,7 @@ import { useBackStep } from './backstep.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, fireGuide, firstDayTrial, GUIDE_FIRED, goToSleep, goToWork, load, markSeen, now, requeueGuide, save, saveData, saveText, seeGuide, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -575,12 +575,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     };
   }, [game, onCloud]);
   const [, redraw] = useState(0);
-  // 폰 안에서 새 처음 안내가 생기면(신용을 처음 고름 등) 다음 시계 틱을 기다리지 않고 다시 그린다
-  useEffect(() => {
-    const f = () => redraw((n) => n + 1);
-    window.addEventListener(GUIDE_FIRED, f);
-    return () => window.removeEventListener(GUIDE_FIRED, f);
-  }, []);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
   // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
   const [note, setNote] = useState<NoteTab | null>(() =>
@@ -729,9 +723,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   const activeGuide = guideLine;
   const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || cloud || note || settings || fw || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
-  useEffect(() => {
-    checkGuides(game, t, { open, anim: !!anim, speed: showSpeed && !note && !settings && !fw });
-  });
   // 폰을 연 횟수
   useEffect(() => {
     if (!open) return;
@@ -812,14 +803,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   useEffect(() => pushTick(game), [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    // 신용을 처음 고른 때의 위험 안내는 주문 화면에서 고르자마자 뜬다: 위쪽 알림 한 줄이 떠 있어도, 떠 있던 안내는 밀어내고(다시 기다린다)
-    const urgent = !guideCovered ? urgentGuide(game, activeGuide?.id ?? '') : undefined;
-    if (urgent) {
-      if (activeGuide) requeueGuide(game, activeGuide.id);
-      seeGuide(game, urgent.id);
-      setGuideLine(urgent);
-      return;
-    }
     if (anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
@@ -858,12 +841,11 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       }
       return;
     }
-    // 처음 안내는 한 줄씩 표시한다. 종목 화면에서는 신용 안내만 바로 띄운다.
     if (!firstDayTrial && !firstDayPhase && !activeGuide && !guideCovered && !viewingStock) {
-      const gl = nextGuide(game);
-      if (gl) {
-        seeGuide(game, gl.id);
-        setGuideLine(gl);
+      const notice = pendingWorldNotice(game);
+      if (notice) {
+        markWorldNoticeShown(game);
+        setGuideLine(notice);
         return;
       }
     }
@@ -890,7 +872,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
         markSeen(game, `card:${c.key}`);
         setAlert(null);
         setCard(c);
-        fireGuide(game, 'first-life');
       };
       play('life');
       if (open) {
@@ -910,8 +891,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       }
       quietNews.current.delete(e.item.id);
       setQueue(queue.filter((x) => x !== e));
-      if (e.item.tag === '소문') fireGuide(game, 'first-rumor');
-      if (e.item.tag === '공식 발표') fireGuide(game, 'first-official');
       markSeen(game, e.item.id);
       recordDex(game, e);
       setShown({ entry: e, level, audible: level > 0 });
@@ -1324,7 +1303,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const guideInPhoneList = open && !viewingStock;
   const guideNote = visibleFollowUp ? (
     <GuideNote
       key={followUpId}
@@ -1333,12 +1311,13 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       onClose={() => setFollowUpDay(null)}
       closeLabel="생활 이야기 닫기"
     />
-  ) : activeGuide && !guideCovered && (!viewingStock || activeGuide.id === 'first-credit') ? (
+  ) : activeGuide && !guideCovered && !viewingStock ? (
     <GuideNote
       key={activeGuide.id}
       line={activeGuide}
-      placement={guideInPhoneList ? 'phone' : viewingStock ? 'stock' : 'scene'}
+      placement={open ? 'phone' : 'scene'}
       onClose={() => setGuideLine(null)}
+      closeLabel="새 세상 알림 닫기"
     />
   ) : null;
 
@@ -1405,7 +1384,6 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           away={away}
           onDone={() => {
             setAway(null);
-            fireGuide(game, 'first-back');
             touch(game, t);
             save(game);
           }}

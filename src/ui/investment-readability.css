@@ -38,7 +38,7 @@
   align-items: flex-end;
   gap: 8px;
 }
-.broker-peek-totals .col:last-child { align-items: flex-end; }
+.broker-peek-totals .col { align-items: flex-start; }
 .sheet > .tabs.ui-tabs {
   padding: 2px 10px;
   border-top: 1px solid var(--line);
@@ -90,7 +90,6 @@
 }
 
 .investment-breakdown .kv { display: grid; gap: 3px; }
-.investment-breakdown .kv + .kv { text-align: right; }
 .investment-breakdown .kv > :first-child { font-size: 16px; line-height: 20px; }
 .investment-breakdown .kv > :last-child { font-size: 20px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
 .mine-list .credit-box { margin-top: 8px; padding: 8px 12px; gap: 0; }

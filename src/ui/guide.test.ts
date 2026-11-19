@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const G = await import('./game.ts');
-const { checkGuides, nextGuide, urgentGuide } = await import('./guide.ts');
+const { pendingWorldNotice } = await import('./guide.ts');
 const { GUIDE, FIRST_DAY } = await import('../data/guide.ts');
 const { sync, buy } = await import('../engine/player.ts');
 const F = await import('./firstDay.ts');
@@ -22,80 +22,23 @@ const scene = (x: Partial<import('./firstDay.ts').Screen> = {}): import('./first
   ...x,
 });
 
-describe('처음 안내', () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date(2026, 10, 14, 10, 0));
-
-  it('따라 하기 중에는 아이콘·배속 안내를 미루고, 끝난 다음 날 아침에 아이콘(수첩·설정 → 친구) 순서로', () => {
-    const g = G.start('물개');
-    const d0 = g.clock.game.day;
-    checkGuides(g, { day: d0, minute: 7 * 60 + 5 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(g)).toBeUndefined();
-    F.passStep(g, 'speed');
-    F.endFirstDay(g, d0);
-    checkGuides(g, { day: d0, minute: 23 * 60 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(g)).toBeUndefined();
-    checkGuides(g, { day: d0 + 1, minute: 7 * 60 + 5 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(g)?.id).toBe('first-icons');
-    G.seeGuide(g, 'first-icons');
-    expect(nextGuide(g)?.id).toBe('first-friends');
-    G.seeGuide(g, 'first-friends');
-    checkGuides(g, { day: d0 + 1, minute: 7 * 60 + 5 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(g)).toBeUndefined();
+describe('새 세상 알림', () => {
+  it('기존 저장이 갱신된 때만 한 번 보여 준다', () => {
+    const g = G.start('물개', false);
+    expect(pendingWorldNotice(g)).toBeUndefined();
+    g.guide.renewed = G.WORLD;
+    expect(pendingWorldNotice(g)?.tag).toBe('새 세상');
+    G.markWorldNoticeShown(g);
+    expect(pendingWorldNotice(g)).toBeUndefined();
   });
 
-  it('따라 하기를 건너뛰었거나 예전부터 하던 사람: 배속 단추가 보일 때 배속 안내 한 번, 연출 중에는 미룬다', () => {
-    const h = G.start('둘', false);
-    h.guide.seen.push('first-icons', 'first-friends');
-    checkGuides(h, { day: h.clock.game.day, minute: 7 * 60 }, { open: false, anim: true, speed: false });
-    expect(nextGuide(h)).toBeUndefined();
-    checkGuides(h, { day: h.clock.game.day, minute: 9 * 60 }, { open: true, anim: false, speed: false });
-    expect(nextGuide(h)).toBeUndefined();
-    checkGuides(h, { day: h.clock.game.day, minute: 9 * 60 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(h)?.id).toBe('first-speed');
-  });
-
-  it('세상이 새로 열린 알림이 가장 먼저', () => {
-    const h = G.start('셋', false);
-    h.guide.renewed = G.WORLD;
-    checkGuides(h, { day: 0, minute: 7 * 60 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(h)?.id).toBe('new-world');
-    expect(nextGuide(h)?.tag).toBe('새 세상');
-    G.seeGuide(h, 'new-world');
-    checkGuides(h, { day: 0, minute: 7 * 60 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(h)?.id).toBe('first-speed');
-  });
-
-  it('자정 넘김, 순간 안내는 한 번만 기다린다', () => {
-    const g = G.start('넷', false);
-    const d0 = g.clock.game.day;
-    checkGuides(g, { day: d0, minute: 24 * 60 + 10 }, { open: false, anim: false });
-    expect(g.guidePending).toContain('first-late');
-    G.fireGuide(g, 'first-life');
-    G.fireGuide(g, 'first-life');
-    expect(g.guidePending.filter((x) => x === 'first-life').length).toBe(1);
-  });
-
-  it('신용 위험 안내는 기다리는 다른 안내보다 먼저, 떠 있는 안내도 밀어내고 밀린 것은 다시 기다린다', () => {
-    const g = G.start('신용', false);
-    G.fireGuide(g, 'first-rumor');
-    expect(nextGuide(g)?.id).toBe('first-rumor');
-    G.seeGuide(g, 'first-rumor');
-    expect(urgentGuide(g, 'first-rumor')).toBeUndefined();
-    G.fireGuide(g, 'first-life');
-    G.fireGuide(g, 'first-credit');
-    expect(nextGuide(g)?.id).toBe('first-credit');
-    expect(urgentGuide(g, 'first-rumor')?.id).toBe('first-credit');
-    G.requeueGuide(g, 'first-rumor');
-    G.seeGuide(g, 'first-credit');
-    expect(urgentGuide(g, 'first-credit')).toBeUndefined();
-    expect(nextGuide(g)?.id).toBe('first-rumor');
-  });
-
-  it('안내 이름표는 모두 GUIDE에 있고, 따라 하기와 겹치는 넷은 빠졌다', () => {
-    const ids = GUIDE.map((x) => x.id);
-    for (const id of ['new-world', 'first-speed', 'first-icons', 'first-friends', 'first-rumor', 'first-official', 'first-limit', 'first-life', 'first-late', 'first-back', 'first-payday', 'first-minus']) expect(ids).toContain(id);
-    for (const id of ['first-morning', 'first-phone', 'first-buy', 'first-close']) expect(ids).not.toContain(id);
+  it('기존 저장에 남은 도움말 기록은 새 알림에 영향을 주지 않는다', () => {
+    const g = G.start('둘', false);
+    g.guide.seen.push('first-icons', 'first-friends', 'first-credit');
+    expect(pendingWorldNotice(g)).toBeUndefined();
+    g.guide.renewed = G.WORLD;
+    expect(pendingWorldNotice(g)?.id).toBe('new-world');
+    expect(GUIDE.map((line) => line.id)).toEqual(['new-world']);
   });
 });
 
@@ -178,9 +121,7 @@ describe('첫날 따라 하기', () => {
     expect(F.stepNow(g, night, scene({ open: true, view: 'stock', speed: false }))).toBe('closeSleep');
     expect(F.stepNow(g, night, scene({ canSleep: true }))).toBe('sleep');
     F.endFirstDay(g, d0);
-    g.guide.seen.push('first-icons', 'first-friends');
-    checkGuides(g, { day: d0 + 1, minute: 7 * 60 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(g)?.id).toBe('first-speed');
+    expect(F.stepNow(g, { day: d0 + 1, minute: 7 * 60 }, scene())).toBeNull();
   });
 
   it('예전부터 하던 사람(따라 하기 없음)에게는 나오지 않는다', () => {

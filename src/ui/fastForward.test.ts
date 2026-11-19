@@ -11,7 +11,6 @@ const G = await import('./game.ts');
 const F = await import('./fastForward.ts');
 const { newsBetween } = await import('./news.ts');
 const { loadAccount, saveAccount, sync } = await import('../engine/player.ts');
-const { checkGuides, nextGuide } = await import('./guide.ts');
 const { TIME } = await import('../data/time.ts');
 
 /** 그날 at 시각에 세운 새 게임 (시계를 바로 그 시각으로) */
@@ -120,14 +119,5 @@ describe('다음 소식까지 감기', () => {
     expect(F.ffDuration(10)).toBe(600);
     expect(F.ffDuration(100)).toBe(800);
     expect(F.ffDuration(12 * 60)).toBe(3000);
-  });
-
-  it('메인 화면의 배속 안내에 테스트 도구가 끼어들지 않는다', () => {
-    const g = G.start('건너뜀', false);
-    g.guide.seen.push('first-icons', 'first-friends');
-    checkGuides(g, { day: 0, minute: 9 * 60 }, { open: false, anim: false, speed: true });
-    expect(nextGuide(g)?.id).toBe('first-speed');
-    G.seeGuide(g, 'first-speed');
-    expect(nextGuide(g)).toBeUndefined();
   });
 });

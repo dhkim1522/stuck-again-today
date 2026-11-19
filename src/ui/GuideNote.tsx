@@ -1,4 +1,4 @@
-// 시계 또는 증권 앱의 탭 곁에서 플레이어가 닫을 때까지 안내를 표시한다.
+// 시계 또는 증권 앱 탭 곁에 새 세상 알림과 생활 후속 이야기를 표시한다.
 
 import { useEffect, useState } from 'react';
 import type { GuideLine } from '../data/guide.ts';
@@ -7,7 +7,7 @@ import { IconButton } from './UiChrome.tsx';
 
 export function GuideNote({ line, placement, onClose, closeLabel = '도움말 닫기' }: {
   line: Pick<GuideLine, 'id' | 'text' | 'tag'>;
-  placement: 'scene' | 'phone' | 'stock';
+  placement: 'scene' | 'phone';
   onClose: () => void;
   closeLabel?: string;
 }) {
@@ -17,13 +17,12 @@ export function GuideNote({ line, placement, onClose, closeLabel = '도움말 �
     const id = requestAnimationFrame(() => setOn(true));
     return () => cancelAnimationFrame(id);
   }, [line.id]);
-  const warning = line.id === 'first-credit';
   return (
-    <div className={`guide guide-${placement}${warning ? ' guide-warning' : ''}${on ? ' on' : ''}`}>
+    <div className={`guide guide-${placement}${on ? ' on' : ''}`}>
       {line.tag ? (
         <span className="gtag t9" aria-hidden="true">{line.tag}</span>
       ) : (
-        <Icon name={warning ? 'warning' : 'info'} size={22} className="guide-symbol" />
+        <Icon name="info" size={22} className="guide-symbol" />
       )}
       <span className="t9 gtxt" role="status">{line.text}</span>
       <IconButton icon="x" className="gclose" label={closeLabel} onClick={onClose} />

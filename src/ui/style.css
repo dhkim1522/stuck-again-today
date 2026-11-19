@@ -469,7 +469,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .bar .nm > .t9 { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; }
 .bar .ic { flex: none; }
 
-/* 처음 안내: 배속 아래 또는 폰 메뉴 탭 위. 닫기만 누름을 받는다. */
+/* 알림과 후속 이야기: 배속 아래 또는 폰 메뉴 탭 위. */
 .guide { position: absolute; left: 16px; right: 16px; top: 174px; z-index: 4; padding: 5px 6px 5px 12px; background: var(--ui-info-surface); border-radius: var(--ui-radius); box-shadow: inset 3px 0 var(--ui-info); display: flex; align-items: center; gap: 8px; text-align: left; transform: translateY(var(--guide-slide, -16px)); opacity: 0; transition: transform var(--sheet-move), opacity var(--sheet-move); pointer-events: none; }
 .guide.guide-phone { position: relative; inset: auto; flex: none; margin: 4px 16px 8px; transform: none; }
 .guide.guide-scene { top: var(--alert-top); }
@@ -479,11 +479,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .guide.on { transform: none; opacity: 1; }
 .guide .gtag { flex: none; color: var(--ui-info); font-weight: 650; }
 .guide-symbol { color: var(--ui-info); }
-.guide-warning { background: var(--ui-warning-surface); box-shadow: inset 3px 0 var(--sun); }
-.guide-warning .guide-symbol { color: var(--sun); }
 .guide .gtxt { flex: 1; min-width: 0; word-break: keep-all; text-wrap: balance; }
 .guide .gclose { color: var(--ui-info); pointer-events: auto; }
-.guide-warning .gclose { color: var(--sun); }
 .reduce-motion .guide { transition: none; }
 /* 짧은 폰에서 안내와 빈 목록의 발견 단추가 한 화면에 들어오게 한다. */
 [data-compact] .sheet:has(> .guide-phone) .empty:has(.go) { padding-block: 8px; }

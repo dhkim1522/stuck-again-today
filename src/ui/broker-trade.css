@@ -24,10 +24,9 @@
   display: grid;
   gap: 0;
 }
-.holding-metrics .kv:nth-child(even) { text-align: right; }
 .stock-detail .holding-metrics .kv > :first-child { font-size: 16px; line-height: 20px; }
 .stock-detail .holding-metrics .kv > :last-child {
-  text-align: inherit;
+  text-align: start;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
@@ -130,11 +129,8 @@
 .trade-order-summary .kv > :last-child { font-size: 18px; font-weight: 700; }
 :is(.trade-order, .trade-repay) .qwarn { color: var(--sun); word-break: keep-all; }
 
-.stock-detail-scroll > .guide-stock,
-.trade-risk .guide-stock { position: static; inset: auto; margin: 0; --guide-slide: 0px; }
-.stock-detail-scroll > .guide-stock { margin: 6px 16px 0; }
 .trade-risk { margin-bottom: 3px; }
-.trade-risk > :is(.guide-stock, .trade-risk-note) {
+.trade-risk > .trade-risk-note {
   min-height: max(54px, var(--ui-touch));
   padding: 0 4px 0 10px;
   box-sizing: border-box;

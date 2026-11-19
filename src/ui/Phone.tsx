@@ -92,7 +92,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
         </div>
       )}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} guide={guide} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} />
       )}
       {open && !detail && (
         <>

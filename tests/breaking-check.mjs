@@ -153,7 +153,7 @@ try {
   await snap('06-settle', '결산', '오늘의 판단');
 
   // 9. 모바일 창에서 원래 비율의 그림과 고정 버튼을 확인한다.
-  for (const [width, height, largeText] of [[320, 568, false], [390, 844, false], [320, 405, true]]) {
+  for (const [width, height, largeText] of [[320, 480, false], [320, 568, false], [390, 844, false], [320, 405, true]]) {
     await c.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
     check(await open('1410-official-own-still', '.modal.nw'), `${width}×${height} 사건 창`);
     if (largeText) await c.eval(`document.documentElement.style.fontSize = '28px'`);
@@ -163,8 +163,11 @@ try {
       const stage = document.querySelector('#stage').getBoundingClientRect();
       const r = modal.getBoundingClientRect();
       const article = modal.querySelector('.news-article');
+      const frame = article.getBoundingClientRect();
       const cut = modal.querySelector('.cut').getBoundingClientRect();
       const image = modal.querySelector('.cut > img');
+      const title = modal.querySelector('.why .hd');
+      const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
       const buttons = [...modal.querySelectorAll('.news-actions button')].map(b => b.getBoundingClientRect());
       const overflow = article.scrollHeight - article.clientHeight;
       article.scrollTop = article.scrollHeight;
@@ -172,6 +175,10 @@ try {
         inside: r.top >= stage.top - 1 && r.bottom <= stage.bottom + 1,
         ratio: cut.width / cut.height,
         originalRatio: image?.naturalHeight ? image.naturalWidth / image.naturalHeight : 358 / 240,
+        fullWidth: Math.abs(cut.left - frame.left) < 1 && Math.abs(cut.right - frame.right) < 1,
+        titleOneLine: title.getBoundingClientRect().height <= lineHeight + 1,
+        textFitsWidth: article.scrollWidth <= article.clientWidth + 1,
+        artworkVisible: cut.top >= frame.top - 1 && cut.bottom <= frame.bottom + 1,
         overflow,
         scrolled: overflow === 0 || article.scrollTop > 0,
         actions: buttons.length,
@@ -179,8 +186,9 @@ try {
       };
     })()`);
     const expectedScroll = largeText ? fit.overflow > 0 : fit.overflow <= 1;
-    check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.actions === 2 && fit.touch && fit.scrolled && expectedScroll,
-      '그림 비율과 고정 버튼, 짧은 화면의 본문 스크롤', JSON.stringify(fit));
+    check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.fullWidth && fit.textFitsWidth
+      && (largeText || (fit.titleOneLine && fit.artworkVisible)) && fit.actions === 2 && fit.touch && fit.scrolled && expectedScroll,
+    '끝까지 펼친 원래 비율의 그림, 한 줄 제목과 고정 버튼', JSON.stringify(fit));
     await c.eval(`document.querySelector('.news-article').scrollTop = 0`);
     await snap(`07-fit-${width}-${height}`, '수채화와 관련 종목 버튼');
   }

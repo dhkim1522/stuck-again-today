@@ -166,7 +166,14 @@ function Stage({ children }: { children: ReactNode }) {
       const portrait = clientWidth <= 600 && clientHeight > clientWidth;
       const screenHeight = portrait ? (viewport?.height || clientHeight) : clientHeight;
       const fitScale = Math.min(clientWidth / 390, clientHeight / 844);
-      const scale = portrait ? clientWidth / 390 : fitScale >= 1 ? Math.floor(fitScale * 2) / 2 : fitScale;
+      const desktopMargin = 16;
+      const fitWithMargins = Math.min(
+        (clientWidth - desktopMargin * 2) / 390,
+        (clientHeight - desktopMargin * 2) / 844,
+      );
+      // 작은 창은 여백 없이 맞추고, 원래 크기가 들어가면 1배는 확보한다.
+      const desktopScale = Math.max(Math.min(1, fitScale), Math.min(1.5, fitWithMargins));
+      const scale = portrait ? clientWidth / 390 : desktopScale;
       if (scale <= 0) return;
       const height = portrait ? screenHeight / scale : 844;
 

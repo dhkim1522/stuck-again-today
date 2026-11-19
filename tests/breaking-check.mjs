@@ -155,7 +155,7 @@ try {
   // 9. 모바일 창에서 원래 비율의 그림과 고정 버튼을 확인한다.
   for (const [width, height, largeText] of [[320, 480, false], [320, 568, false], [390, 844, false], [320, 405, true]]) {
     await c.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
-    check(await open('1410-official-own-still', '.modal.nw'), `${width}×${height} 사건 창`);
+    check(await open('1410-art.earnings.rumor-quiet-still-nobody', '.modal.nw'), `${width}×${height} 사건 창`);
     if (largeText) await c.eval(`document.documentElement.style.fontSize = '28px'`);
     await sleep(500);
     const fit = await c.eval(`(() => {
@@ -175,8 +175,10 @@ try {
         inside: r.top >= stage.top - 1 && r.bottom <= stage.bottom + 1,
         ratio: cut.width / cut.height,
         originalRatio: image?.naturalHeight ? image.naturalWidth / image.naturalHeight : 358 / 240,
-        fullWidth: Math.abs(cut.left - frame.left) < 1 && Math.abs(cut.right - frame.right) < 1,
-        titleOneLine: title.getBoundingClientRect().height <= lineHeight + 1,
+        insetArtwork: cut.left > frame.left && cut.right < frame.right
+          && Math.abs(cut.left - frame.left - (frame.right - cut.right)) < 1,
+        titleIncludesCompany: title.textContent.includes('검은황금에너지'),
+        titleFits: title.getBoundingClientRect().height <= lineHeight * 2 + 1,
         textFitsWidth: article.scrollWidth <= article.clientWidth + 1,
         artworkVisible: cut.top >= frame.top - 1 && cut.bottom <= frame.bottom + 1,
         overflow,
@@ -186,12 +188,35 @@ try {
       };
     })()`);
     const expectedScroll = largeText ? fit.overflow > 0 : fit.overflow <= 1;
-    check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.fullWidth && fit.textFitsWidth
-      && (largeText || (fit.titleOneLine && fit.artworkVisible)) && fit.actions === 2 && fit.touch && fit.scrolled && expectedScroll,
-    '끝까지 펼친 원래 비율의 그림, 한 줄 제목과 고정 버튼', JSON.stringify(fit));
+    check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.insetArtwork && fit.titleIncludesCompany && fit.textFitsWidth
+      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.actions === 2 && fit.touch && fit.scrolled && expectedScroll,
+    '종목명을 담은 제목, 원래 비율의 그림과 좌우 여백, 고정 버튼', JSON.stringify(fit));
     await c.eval(`document.querySelector('.news-article').scrollTop = 0`);
     await snap(`07-fit-${width}-${height}`, '수채화와 관련 종목 버튼');
   }
+
+  await c.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 480, deviceScaleFactor: 1, mobile: true });
+  check(await open('1410-art.earnings.rumor-quiet-still-nobody', '.modal.nw'), '높이가 필요한 속보');
+  await sleep(500);
+  const expanded = await c.eval(`(() => {
+    const stage = document.querySelector('#stage').getBoundingClientRect();
+    const modal = document.querySelector('.modal.nw');
+    const normal = modal.getBoundingClientRect();
+    const body = modal.querySelector('.why .txt');
+    const line = body.textContent;
+    for (let repeat = 0; repeat < 8 && modal.getBoundingClientRect().top - stage.top > 5; repeat++) {
+      body.textContent += ' ' + line;
+    }
+    const tall = modal.getBoundingClientRect();
+    const buttons = [...modal.querySelectorAll('.news-actions button')].map(b => b.getBoundingClientRect());
+    return {
+      growsThroughMargin: normal.top - stage.top > 12 && tall.top - stage.top <= 5,
+      inside: tall.top >= stage.top && tall.bottom <= stage.bottom,
+      buttons: buttons.length === 2 && buttons.every(b => b.height >= 43.5 && b.bottom <= tall.bottom),
+    };
+  })()`);
+  check(expanded.growsThroughMargin && expanded.inside && expanded.buttons,
+    '긴 속보만 위아래 여백까지 사용하고 버튼은 하단에 유지', JSON.stringify(expanded));
 } catch (e) {
   bad++;
   console.log('실패  ', e.message);

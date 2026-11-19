@@ -6,7 +6,6 @@
 // - 장 마감(20:00) 뒤에 나온 뉴스도 다음 날 개장 때 반영된다.
 
 import { CHARACTERS } from '../data/characters.ts';
-import { eventHeadline } from '../data/eventHeadlines.ts';
 import { PEOPLE } from '../data/people.ts';
 import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
@@ -26,8 +25,6 @@ export interface NewsItem {
   tag: StageTag;
   title: string;
   body: string;
-  /** 속보 창에서 본문 위에 보이는 한 줄 제목 */
-  headline?: string;
   /** 뉴스가 나온 날짜 (쉬는 날일 수 있음) */
   date: string;
   /** 그날 0시부터 센 분 */
@@ -100,10 +97,10 @@ function fill(text: string, stock: StockDef | undefined, person: string): string
 }
 
 /** 이 이야기의 이 단계 글. 이야기마다 번호 하나(60으로 나눠지는 수라 글 2~6벌이 고르게 나온다)를 정해 글 수로 나눈 나머지 */
-export function stageText(seed: string, storyId: string, stage: EventStage): { title: string; body: string; variant: number } {
+export function stageText(seed: string, storyId: string, stage: EventStage): { title: string; body: string } {
   const all = [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
-  const variant = all.length === 1 ? 0 : Rng.of(seed, 'text', storyId).int(0, 59) % all.length;
-  return { ...all[variant]!, variant };
+  if (all.length === 1) return all[0]!;
+  return all[Rng.of(seed, 'text', storyId).int(0, 59) % all.length]!;
 }
 
 /** 다음 단계 후보 중 이날 열려 있는 것. 아직 안 열린 후보(since)의 확률은 나머지가 비율대로 나눠 가진다 */
@@ -164,7 +161,6 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           tag: stage.tag,
           title: fill(text.title, target, person),
           body: fill(text.body, target, person),
-          headline: eventHeadline(tpl.id, story.stage, text.variant),
           date,
           minute: newsMinute,
           stock: story.stock,
@@ -329,7 +325,6 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           tag: st.tag,
           title: fill(text.title, s, person),
           body: fill(text.body, s, person),
-          headline: eventHeadline(tpl.id, stage, text.variant),
           date: ctx.date,
           minute,
           stock: s.id,

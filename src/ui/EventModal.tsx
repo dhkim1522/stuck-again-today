@@ -322,7 +322,7 @@ export function EventModal({
   const ownBadge = own && (s.kind === 'stock' ? '보유 종목' : own);
   const rumor = item.tag === '소문';
   const head = headOf(item);
-  const showStock = s.kind === 'stock';
+  const subjectMissing = s.kind === 'stock' && !item.title.includes(s.name) && !item.body.includes(s.name);
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다
   const [leaving, close] = useLeave(onClose, entry);
 
@@ -366,15 +366,13 @@ export function EventModal({
         <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
-          {showStock && <span className="t9 stg px6">{s.name}</span>}
           {vText && <span className="t11b vd">{vText}</span>}
+          {subjectMissing && <span className="t9 stg px6">{s.name}</span>}
           {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
         </div>
         <div className="news-article">
           <div className="why">
-            <h2 className="t11b hd" id={titleId} aria-label={item.headline ? item.title : undefined}>
-              {item.headline ?? item.title}
-            </h2>
+            <h2 className="t11b hd" id={titleId}>{item.title}</h2>
             <p className="t9 txt">{item.body}</p>
           </div>
           {art && <WcCut scene={art.scene} alt={art.alt} />}

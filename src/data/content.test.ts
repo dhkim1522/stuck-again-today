@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { eventImageUrl } from '../ui/watercolor.ts';
 import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
-import { EVENT_HEADLINES, eventHeadline } from './eventHeadlines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
 import { lifeIllustrations } from './lifeIllustrations.ts';
@@ -114,27 +113,10 @@ describe('이벤트와 종목 꼬리표', () => {
     }
   });
 
-  it('속보 한 줄 제목을 모든 단계와 글 변형에 둔다', () => {
-    expect(Object.keys(EVENT_HEADLINES).sort()).toEqual([...events].sort());
-    for (const event of EVENTS) {
-      const stages = EVENT_HEADLINES[event.id]!;
-      expect(Object.keys(stages).sort(), event.id).toEqual(Object.keys(event.stages).sort());
-      for (const [key, stage] of Object.entries(event.stages)) {
-        const variantCount = 1 + (stage.versions?.length ?? 0);
-        const copy = stages[key];
-        if (typeof copy !== 'string') expect(copy?.length, `${event.id}.${key}`).toBe(variantCount);
-        for (let variant = 0; variant < variantCount; variant++) {
-          const title = eventHeadline(event.id, key, variant) ?? '';
-          const label = `${event.id}.${key}[${variant}]: ${title}`;
-          expect(title.trim(), label).toBeTruthy();
-          expect(title, label).not.toMatch(/\s{2,}|\n|…|\.\.\.|\{/);
-          expect(width(title), label).toBeLessThanOrEqual(14.5);
-        }
-      }
-    }
-  });
-
-  // 이벤트 본문: 한글(과 …·%·~) 1, 그 밖 0.5. 종목과 사람은 가장 긴 이름을 쓴다.
+  // 새 사건 창의 "무슨 일" 칸: 폭 318px, 띄어쓰기에서만 줄을 바꾼다(keep-all).
+  // 본문 Galmuri9 18px(한글 18px) → 한 줄 17.5, 제목 Galmuri11 굵게 22px(한글 22px) → 한 줄 14.
+  // 폭은 한글(과 …·%·~) 1, 그 밖 0.5. 제목이 "{stock}, " / "{stock} "으로 시작하면 창에서 그 부분을 뗀다.
+  // {stock}은 가장 긴 종목 이름, {person}은 가장 긴 숨은 이름으로 잰다.
   const lineWidth = (s: string) => [...s].reduce((a, ch) => a + (/[가-힣ㄱ-ㅎ…%~]/.test(ch) ? 1 : 0.5), 0);
   const lineCount = (s: string, cap: number) => {
     let n = 1;
@@ -151,8 +133,9 @@ describe('이벤트와 종목 꼬리표', () => {
   const personName = longest(PEOPLE);
   const fill = (s: string) => s.replaceAll('{stock}', stockName).replaceAll('{person}', personName);
 
-  it('사건 본문이 두 줄 안에 든다 (여러 벌 글도)', () => {
+  it('새 사건 창에서 제목과 본문이 두 줄 안에 든다 (여러 벌 글도)', () => {
     for (const e of EVENTS) for (const [k, st] of Object.entries(e.stages)) for (const v of [st, ...(st.versions ?? [])]) {
+      expect(lineCount(fill(v.title.replace(/^\{stock\}(, | )/, '')), 14), `${e.id}.${k} 제목: ${v.title}`).toBeLessThanOrEqual(2);
       expect(lineCount(fill(v.body), 17.5), `${e.id}.${k} 본문: ${v.body}`).toBeLessThanOrEqual(2);
     }
   });

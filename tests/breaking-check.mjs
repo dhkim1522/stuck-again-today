@@ -1,4 +1,4 @@
-// 속보 연출, 기사 배치와 개미증권 연결. 진짜 마우스 누름(CDP)으로 확인한다.
+// 속보가 처음부터 읽히는지, 기사 배치와 개미증권 연결을 진짜 마우스 누름(CDP)으로 확인한다.
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"; npm run build   # 먼저 빌드
 //   node tests/breaking-check.mjs
@@ -33,7 +33,7 @@ const tapEl = async (sel) => {
   if (!r) throw new Error(`없음: ${sel}`);
   await tap(r[0], r[1]);
 };
-/** 주소를 열고 그 화면이 뜰 때까지 기다린다 (연출은 막 시작한 때) */
+/** 주소를 열고 그 화면이 뜰 때까지 기다린다. */
 const open = async (hash, sel, ms = 8000) => {
   await c.send('Page.navigate', { url: 'about:blank' });
   await sleep(200);
@@ -45,30 +45,41 @@ const open = async (hash, sel, ms = 8000) => {
   return false;
 };
 const has = (sel) => c.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
+const immediate = async (hash, label, expectedText) => {
+  const shown = await open(hash, '.modal.nw', 16000);
+  const first = await c.eval('window.firstArticle');
+  check(shown && first?.readable && first?.canRead && first?.canClose && !first?.prelude && first.title.includes(expectedText),
+    label, JSON.stringify(first));
+};
 
 try {
   await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `
-    let start = null;
     const observer = new MutationObserver(() => {
-      const fx = document.querySelector('.event-layer.brk.fx');
-      if (fx && start === null) start = performance.now();
-      if (!fx && start !== null) {
-        window.breakingDuration = performance.now() - start;
-        observer.disconnect();
-      }
+      const layer = document.querySelector('.event-layer.brk');
+      const modal = layer?.querySelector('.modal.nw');
+      if (!modal) return;
+      const style = getComputedStyle(modal);
+      const paragraph = modal.querySelector('.why .txt');
+      const button = modal.querySelector('.news-actions button');
+      const rect = button.getBoundingClientRect();
+      const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      window.firstArticle = {
+        title: modal.querySelector('.hd')?.textContent ?? '',
+        readable: style.visibility === 'visible' && style.opacity === '1' && style.animationName === 'none',
+        canRead: !!paragraph?.textContent.trim() && paragraph.getBoundingClientRect().height > 0,
+        canClose: !button.disabled && !button.closest('[inert]') && button.contains(target),
+        prelude: !!layer.querySelector('.rib, .slate, .noise, .fx-skip'),
+      };
+      observer.disconnect();
     });
     observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
   ` });
-  // 1. 큰 사건 연출: 뜨는 중에 누르면 바로 창이 다 뜬다
-  check(await open('1410-official-own-lv3', '.event-layer.brk.fx3'), '큰 사건: 속보 연출이 시작된다(.fx3)');
-  const name = await c.eval(`document.querySelector('.slate .nmr .bold')?.textContent`);
-  check(!(await c.eval(`/[+−-]?\\d+\\.\\d+%/.test(document.querySelector('.slate .big')?.textContent ?? '')`)), '방송 연출에 시세 등락 숫자가 없다');
-  await sleep(350);
-  await snap('01-big-noise', '큰 사건 0.4초쯤', '지지직');
-  await tapEl('.fx-skip');
-  await sleep(200);
-  check(!(await has('.event-layer.fx')) && (await c.eval(`getComputedStyle(document.querySelector('.modal.nw')).visibility`)) === 'visible', '연출 중 누르면 바로 창이 다 뜬다');
-  await snap('02-big-skip', '누른 뒤', '창이 다 뜬 모습');
+  // 1. 시장 전체와 기업 기사 모두 처음부터 읽히고 버튼을 바로 쓸 수 있다.
+  await immediate('1525-d6-art.tariff.announce-nobody', '시장 전체 큰 속보가 바로 열린다', '관세 25%');
+  await snap('01-market', '시장 전체 큰 속보');
+  const name = '검은황금에너지';
+  await immediate('1410-art.earnings.rumor-own', '보유 종목 속보가 바로 열린다', name);
+  await snap('02-owned', '보유 종목 속보');
 
   // 2. 기업 속보는 종목 상세로, 매수는 기존 주문 화면에서 한다.
   check((await c.text()).includes(name) && !(await has('.modal.nw .who')), '기사에서 기업 이름을 읽을 수 있고 시세 줄이 없다');
@@ -122,28 +133,14 @@ try {
   await tapEl('.news-related');
   check(await activeSector() === '모든 업종' && !(await has('.stock-detail')), '거시 속보 → 발견의 모든 업종');
 
-  // 6. 폰을 보고 있어도 가로챈다 (보통 세기)
-  check(await open('1410-open-official-lv1', '.event-layer.brk.fx1'), '폰을 연 채로도 속보 띠가 화면을 가로챈다');
-  await sleep(250);
-  await snap('05-open-ribbon', '폰 열림', '띠가 들어온다');
-  await sleep(1200);
-  check(!(await has('.event-layer.fx')) && (await has('.sheet.open')) && (await has('.modal.nw')), '연출이 끝나면 창(폰은 뒤에 그대로)');
-  const checkDuration = async (label, expected) => {
-    const elapsed = await c.eval('window.breakingDuration');
-    check(elapsed >= expected - 90 && elapsed <= expected + 250, label, `${Math.round(elapsed)}ms`);
-  };
-  await checkDuration('보통 속보는 약 0.9초', 900);
-  for (const [level, duration, label] of [[2, 1500, '내 종목 속보'], [3, 2400, '강한 속보']]) {
-    check(await open(`1410-official-own-lv${level}`, `.event-layer.fx${level}`), `${label} 연출 시작`);
-    await sleep(duration + 60);
-    await checkDuration(`${label}는 약 ${duration / 1000}초`, duration);
-  }
+  // 6. 보통 소식도 개미증권 위에 바로 열린다.
+  await immediate('1410-open-art.earnings.rumor-nobody', '보통 속보가 개미증권 위에 바로 열린다', name);
+  check(await has('.sheet.open'), '개미증권은 속보 뒤에 그대로 열린 상태');
+  await snap('05-open-broker', '개미증권이 열린 상태에서 바로 뜬 기사');
 
   // 7. 움직임 줄이기면 연출 없이 창만
   await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await open('1410-official-own-lv3', '.modal.nw');
-  await sleep(100);
-  check(!(await has('.event-layer.fx')), '움직임 줄이기: 연출 없이 창만');
+  await immediate('1410-art.earnings.rumor-nobody', '움직임 줄이기에서도 기사가 바로 열린다', name);
   await c.send('Emulation.setEmulatedMedia', { features: [] });
 
   // 8. 결산의 오늘의 판단

@@ -186,7 +186,7 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
           </div>
         </div>
       )}
-      {article && <EventModal game={game} t={t} entry={article} level={0} covered={covered} returnFocus={articleTrigger.current} onClose={() => setArticle(null)} />}
+      {article && <EventModal game={game} entry={article} covered={covered} returnFocus={articleTrigger.current} onClose={() => setArticle(null)} />}
     </div>
   );
 }

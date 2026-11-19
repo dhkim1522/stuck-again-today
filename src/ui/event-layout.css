@@ -86,7 +86,14 @@
   border-radius: 3px;
 }
 #stage .nw .cut:has(> img) { aspect-ratio: auto; }
-#stage .nw .cut > img { position: static; display: block; width: 100%; height: auto; }
+#stage .nw .cut > img {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  /* 그림을 받는 동안에도 기사 제목 아래에 수채화 자리를 확보한다. */
+  aspect-ratio: auto 9 / 4;
+}
 #stage .nw .cut .wc canvas { width: 100%; height: 100%; }
 
 #stage .nw .news-actions {
@@ -109,10 +116,6 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-
-#stage .brk .slate { --broadcast-top: clamp(68px, calc((var(--stage-height) - 340px) / 2), 232px); }
-#stage .brk .slate .sm { top: calc(var(--broadcast-top) + 108px); }
-#stage .brk .slate .st { top: calc(var(--broadcast-top) + 328px); }
 
 #stage .modal.scene-event-card { gap: 0; padding: 0; }
 #stage .scene-event-content { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px 14px; }

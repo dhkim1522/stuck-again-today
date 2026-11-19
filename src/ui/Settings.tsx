@@ -8,7 +8,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, ty
 import { createPortal } from 'react-dom';
 import type { GameTime } from '../engine/clock.ts';
 import type { CardShown } from '../engine/player.ts';
-import type { Level } from './breaking.ts';
 import type { NewsEntry } from './news.ts';
 import { TEST_TOOLS, devFlags, save, type Game } from './game.ts';
 import { track } from './metrics.ts';
@@ -80,7 +79,7 @@ export function Settings({
   onChange: () => void;
   canFastForward: boolean;
   onFastForward: () => void;
-  onTestEvent: (entry: NewsEntry, level: Level | 0) => void;
+  onTestEvent: (entry: NewsEntry) => void;
   onTestLifeCard: (card: CardShown) => void;
 }) {
   const sc = useRef<HTMLDivElement>(null);

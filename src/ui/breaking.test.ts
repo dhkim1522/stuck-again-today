@@ -41,31 +41,22 @@ describe('속보: 호재·악재', () => {
     expect(all.some((e) => B.verdictOf(e.item) === 'bad')).toBe(true);
   });
 
-  it('제목에서 종목 이름을 뗀다 (잘리지 않게, 이름뿐이면 그대로)', () => {
-    for (const e of all.filter((x) => x.item.stock)) {
-      const h = B.headOf(e.item);
-      expect(h.length).toBeGreaterThan(0);
-      expect(e.item.title.endsWith(h)).toBe(true);
-    }
-    const one = all.find((x) => x.item.stock && x.item.title.includes(','))!;
-    if (one) expect(B.headOf(one.item).startsWith(',')).toBe(false);
-  });
 });
 
-describe('속보: 세기', () => {
+describe('속보: 표시 우선순위', () => {
   const t = { day: D, minute: 26 * 60 - 1 };
-  it('시장 영향이 큰 공식 발표에만 방송 연출을 준다', () => {
+  it('시장 영향이 큰 공식 발표는 우선해서 연다', () => {
     const { account } = G.start('물개');
     const macro = { ...all[0]!.item, layer: 'macro' as const, stock: undefined, sectors: [] };
     const tariff = { ...macro, template: 'tariff', stage: 'announce' };
     const neutral = { ...macro, template: 'rate-cut', stage: 'hold' };
-    const at = (item: NewsEntry['item']) => B.levelOf({ day: D, item }, account, t);
+    const at = (item: NewsEntry['item']) => B.newsPriority({ day: D, item }, account, t);
     expect(at({ ...tariff, tag: '공식 발표' })).toBe(3);
     expect(at({ ...neutral, tag: '공식 발표' })).toBe(1);
     expect(at({ ...tariff, tag: '소문' })).toBe(1);
   });
 
-  it('종목 속보는 당일에 보유한 상·하한가에만 방송 연출을 준다', () => {
+  it('당일 보유 종목의 상·하한가 소식을 우선해서 연다', () => {
     const { account } = G.start('물개');
     const stock = 'manbyeong-bio';
     const today = { day: 14, minute: TIME.regularClose };
@@ -73,36 +64,29 @@ describe('속보: 세기', () => {
     const item = { ...all.find((e) => e.item.layer === 'company')!.item, stock };
     const event = { day: today.day, item };
     expect(quote(stock, today).limit).toBe('upper');
-    expect(B.levelOf(event, account, today)).toBe(1);
+    expect(B.newsPriority(event, account, today)).toBe(1);
     account.holdings[stock] = { qty: 1, avg: 1000 };
-    expect(B.levelOf(event, account, today)).toBe(3);
-    expect(B.levelOf(event, account, { ...today, day: today.day + 1 })).toBe(2);
+    expect(B.newsPriority(event, account, today)).toBe(3);
+    expect(B.newsPriority(event, account, { ...today, day: today.day + 1 })).toBe(2);
     expect(quote(stock, tomorrow).limit).toBe('upper');
-    expect(B.levelOf({ day: tomorrow.day, item }, account, tomorrow)).toBe(2);
+    expect(B.newsPriority({ day: tomorrow.day, item }, account, tomorrow)).toBe(2);
   });
 
-  it('보유 종목의 보통 소식에는 내 종목 세기를 준다', () => {
+  it('보유 종목 소식을 일반 소식보다 먼저 연다', () => {
     const { account } = G.start('물개');
     const e = all.find((x) => x.item.stock && x.day === D && !quote(x.item.stock, t).limit)!;
-    expect(B.levelOf(e, account, t)).toBe(1);
+    expect(B.newsPriority(e, account, t)).toBe(1);
     expect(buy(account, world, { day: D, minute: 10 * 60 }, e.item.stock!, 1).ok).toBe(true);
-    expect(B.levelOf(e, account, t)).toBe(2);
+    expect(B.newsPriority(e, account, t)).toBe(2);
     expect(B.ownText(e.item, account)).toBe('보유 1주');
   });
 
-  it('하루에 둘째 큰 사건부터는 내 종목 세기로', () => {
-    expect(B.claimLevel(3, 999)).toBe(3);
-    expect(B.claimLevel(3, 999)).toBe(2);
-    expect(B.claimLevel(1, 999)).toBe(1);
-    expect(B.claimLevel(3, 1000)).toBe(3);
-  });
-
-  it('같은 때 여럿이면 가장 센 것', () => {
+  it('같은 때 여럿이면 우선순위가 가장 높은 것', () => {
     const { account } = G.start('물개');
     const list = all.filter((x) => x.day === D);
     const i = B.strongest(list, account, t);
-    const best = B.levelOf(list[i]!, account, t);
-    for (const e of list) expect(B.levelOf(e, account, t)).toBeLessThanOrEqual(best);
+    const best = B.newsPriority(list[i]!, account, t);
+    for (const e of list) expect(B.newsPriority(e, account, t)).toBeLessThanOrEqual(best);
   });
 });
 

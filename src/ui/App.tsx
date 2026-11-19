@@ -11,7 +11,7 @@ import { formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
-import { affectsOrder, claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
+import { affectsOrder, strongest, verdictOf } from './breaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, type Away } from './back.ts';
 import { track } from './metrics.ts';
@@ -396,20 +396,18 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
   }
 }
 
-/** 사건 창 하나: 소식과 속보 연출의 세기(0이면 연출 없이 조용히) */
-type Shown = { entry: NewsEntry; level: Level | 0; preview?: boolean; audible?: boolean };
+/** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
+type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
- * 뒤에 n2면 그 딱지의 셋째 소식(0부터), good·bad면 호재·악재만, mine이면 가진 종목 소식만(-hold와 함께), own이면 그 종목을 12주 가진 계좌로, lv1·lv2·lv3이면 그 세기로 연출(없으면 계산한 세기), quiet면 연출 없이.
- * 연출은 -fx300처럼 그 순간(ms)에 멈춰 볼 수 있다(EventModal.tsx)
+ * 뒤에 n2면 그 딱지의 셋째 소식(0부터), good·bad면 호재·악재만, mine이면 가진 종목 소식만(-hold와 함께), own이면 그 종목을 12주 가진 계좌로.
  */
 function devEvent(game: Game, t: GameTime): Shown | null {
-  const lvFlag = devFlags.find((f) => /^lv[123]$/.test(f));
   const pick = (entry: NewsEntry | undefined): Shown | null => {
     // -own: 그 소식의 종목을 그날 09:01에 12주 사 둔 계좌 (보유 딱지와 상세 확인용)
     if (entry?.item.stock && devFlags.includes('own')) buy(game.account, world, { day: entry.day, minute: TIME.regularOpen + 1 }, entry.item.stock, 12);
-    return entry ? { entry, level: devFlags.includes('quiet') ? 0 : lvFlag ? (Number(lvFlag.slice(2)) as Level) : levelOf(entry, game.account, t) } : null;
+    return entry ? { entry } : null;
   };
   // -art.earnings.miss, -art.political-theme.deny: 지난 40거래일에서 그 사건의 그 단계 소식을 띄운다 (단계별 그림 확인용, 단계는 빼도 된다)
   if (devArt) {
@@ -689,7 +687,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
   // 화면 확인용 -calls: 그날 판단 셋을 고른 계좌 (결산의 오늘의 판단)
   useState(() => devFlags.includes('calls') && devCalls(game));
   const [shown, setShown] = useState<Shown | null>(() => devEvent(game, t));
-  // 같은 때 여럿이 뜨면 가장 센 것 하나만 연출하고, 나머지는 연출 없이 차례로 (그 소식들)
+  // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
   const quietNews = useRef(new Set<string>());
   const [alert, setAlert] = useState<TopAlertItem | null>(null);
   const [card, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
@@ -921,17 +919,16 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     // 주문과 무관해 기다리는 기사는 큐에 둔 채, 지금 열 수 있는 소식만 고른다.
     if (readyNews.length) {
       let e = readyNews[0]!;
-      let level: Level | 0 = 0;
-      if (!quietNews.current.has(e.item.id)) {
+      const audible = !quietNews.current.has(e.item.id);
+      if (audible) {
         e = readyNews[strongest(readyNews, game.account, t)]!;
         for (const x of readyNews) if (x !== e) quietNews.current.add(x.item.id);
-        level = claimLevel(levelOf(e, game.account, t), t.day);
       }
       quietNews.current.delete(e.item.id);
       setQueue(queue.filter((x) => x !== e));
       markSeen(game, e.item.id);
       recordDex(game, e);
-      setShown({ entry: e, level, audible: level > 0 });
+      setShown({ entry: e, audible });
       return;
     }
     const rec = unseenSettle(game, t);
@@ -981,7 +978,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
     recordDex(game, e);
     markSeen(game, e.item.id);
     setAlert(null);
-    setShown({ entry: e, level: 0 });
+    setShown({ entry: e });
   };
 
   // 시계: 현실 1초마다 지금 게임 시각으로
@@ -1467,10 +1464,10 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
             setSettings(null);
             ffGo();
           }}
-          onTestEvent={(entry, level) => {
+          onTestEvent={(entry) => {
             if (!TEST_TOOLS) return;
             setSettings(null);
-            setShown({ entry, level: level || levelOf(entry, game.account, t), preview: true, audible: true });
+            setShown({ entry, preview: true, audible: true });
           }}
           onTestLifeCard={(sample) => {
             if (!TEST_TOOLS) return;
@@ -1563,9 +1560,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
         <EventModal
           key={shown.entry.item.id}
           game={game}
-          t={t}
           entry={shown.entry}
-          level={shown.level}
           audible={shown.audible}
           covered={!!(away || cloud)}
           onClose={() => {

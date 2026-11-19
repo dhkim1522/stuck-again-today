@@ -115,12 +115,6 @@ function updateMasterVolume(c: AudioContext, live: boolean, sec: number): void {
   masterTarget = target;
 }
 
-/** 방송이 시작되면 다음 마디를 예약하는 틱을 기다리지 않고 곡부터 줄인다 */
-export function duckForBroadcast(): void {
-  const c = audio();
-  if (c && on && !document.hidden) updateMasterVolume(c, true, 0.12);
-}
-
 /** 곡을 줄이고 멈춘다 */
 function fadeOut(p: Playing, c: AudioContext, sec: number): void {
   ramp(p.bus.gain, c, 0, sec);

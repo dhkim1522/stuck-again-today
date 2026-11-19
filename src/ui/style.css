@@ -247,7 +247,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .px10 { clip-path: polygon(0 10px, 2px 10px, 2px 6px, 4px 6px, 4px 4px, 6px 4px, 6px 2px, 10px 2px, 10px 0, calc(100% - 10px) 0, calc(100% - 10px) 2px, calc(100% - 6px) 2px, calc(100% - 6px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 2px) 6px, calc(100% - 2px) 10px, 100% 10px, 100% calc(100% - 10px), calc(100% - 2px) calc(100% - 10px), calc(100% - 2px) calc(100% - 6px), calc(100% - 4px) calc(100% - 6px), calc(100% - 4px) calc(100% - 4px), calc(100% - 6px) calc(100% - 4px), calc(100% - 6px) calc(100% - 2px), calc(100% - 10px) calc(100% - 2px), calc(100% - 10px) 100%, 10px 100%, 10px calc(100% - 2px), 6px calc(100% - 2px), 6px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 6px), 2px calc(100% - 6px), 2px calc(100% - 10px), 0 calc(100% - 10px)); }
 .event-layer { position: absolute; inset: 0; z-index: 5; }
 .event-layer .scrim { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); }
-.event-layer .flash { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; }
 .modal { --modal-anchor: 112px; --modal-top: min(var(--modal-anchor), max(16px, calc(100% - 516px))); position: absolute; left: 16px; right: 16px; top: var(--modal-top); max-height: calc(100% - var(--modal-top) - 16px); box-sizing: border-box; background: var(--sheet); box-shadow: inset 0 0 0 2px var(--edge); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .modal > * { flex-shrink: 0; }
 .modal.no-art { --modal-anchor: 200px; }
@@ -256,7 +255,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .wc { position: absolute; inset: 0; background: #faf4e6; }
 .wc canvas { position: absolute; left: 0; top: 0; width: 358px; height: 240px; }
 .wc .paper { mix-blend-mode: multiply; }
-.veil { position: absolute; inset: 0; background: #faf4e6; opacity: 0; pointer-events: none; }
 .modal .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
 .meta { display: flex; align-items: center; gap: 10px; }
 .modal .tag { padding: 3px 10px 5px; }
@@ -270,20 +268,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .btn.main { background: var(--sun); color: #191f31; box-shadow: inset 0 -4px 0 var(--sun-deep); }
 .btn:active { box-shadow: none; padding-bottom: 0; }
 
-/* 뉴스 탭에서 다시 볼 때: 조용히 올라온다 */
-.event-layer.quiet .scrim { animation: fade 500ms var(--ease-out) both; }
-.event-layer.quiet .modal { animation: rise 500ms var(--ease-out) both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes unfade { from { opacity: 1; } to { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-@keyframes soak { from { filter: blur(9px) saturate(0.35); } 60% { filter: blur(3px) saturate(0.8); } to { filter: blur(0) saturate(1); } }
-@keyframes veil { from { opacity: 0.8; } 60% { opacity: 0.25; } to { opacity: 0; } }
-@keyframes blink { 0%, 40%, 80% { opacity: 1; } 20%, 60% { opacity: 0.25; } 100% { opacity: 1; } }
-@keyframes flash { from { opacity: 0.75; } to { opacity: 0; } }
-@keyframes slam { from { transform: scale(1.12); } to { transform: none; } }
-@keyframes shake { 0% { transform: translate(-8px, 4px); } 14% { transform: translate(7px, -4px); } 28% { transform: translate(-6px, 2px); } 42% { transform: translate(4px, -2px); } 57% { transform: translate(-2px, 2px); } 71% { transform: translate(2px, 0); } 85%, 100% { transform: none; } }
-@keyframes shakebg { 0% { transform: scale(1.04) translate(6px, -4px); } 14% { transform: scale(1.04) translate(-6px, 4px); } 28% { transform: scale(1.04) translate(4px, -2px); } 42% { transform: scale(1.04) translate(-4px, 2px); } 57% { transform: scale(1.04) translate(2px, -2px); } 71% { transform: scale(1.02); } 85%, 100% { transform: none; } }
-@keyframes stamp { from { transform: scale(1.8); opacity: 0; } 34% { opacity: 1; } to { transform: none; opacity: 1; } }
 /* 닫을 때: 덮개는 옅어지고 모달은 올라온 길로 살짝 내려가며 사라진다(motion.ts useLeave). 다른 등장 움직임보다 앞서게 #stage로 */
 #stage .event-layer.out { pointer-events: none; }
 #stage .event-layer.out .scrim { animation: unfade var(--sheet-move) both; }
@@ -291,11 +278,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 @keyframes sink { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(28px); } }
 .reduce-motion .event-layer *, .reduce-motion #stage #scene { animation: none !important; }
 
-/* ───────── 속보 연출과 새 사건 창 (시안 breaking.src.html, 사용자 결정 2026-11-16·17) ─────────
-   기사에는 머리띠와 단계, 제목과 본문, 수채화 한 컷, 관련 종목에 가는 버튼을 놓는다.
-   연출(EventModal.tsx)이 시각마다 모양을 계산해 붙이고, 끝나면 걷는다. 부품은 연출하는 동안만 있다 */
-.t28 { font-family: GameUI, sans-serif; font-size: 56px; line-height: 64px; font-weight: 750; }
-.bold { font-weight: 700; text-shadow: none; letter-spacing: 0; }
+/* 속보 기사 */
 .nw .band { height: 52px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; color: #191f31; background: var(--line); }
 .nw.good .band { background: var(--up); }
 .nw.bad .band { background: var(--down); }
@@ -308,43 +291,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .nw .why { padding: 16px 20px 0; display: flex; flex-direction: column; gap: 6px; }
 .nw .why .hd { margin: 0; font-weight: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .nw .why .txt { margin: 0; color: var(--sub); line-height: 26px; word-break: keep-all; }
-
-/* 속보 띠 (사건 창 머리띠 자리 y 112에서 가로챈다) */
-.brk .rib { position: absolute; left: 0; top: 112px; width: 390px; height: 52px; display: flex; align-items: stretch; background: var(--bg); opacity: 0; pointer-events: none; }
-.brk .rib .rt { flex: none; width: 84px; display: flex; align-items: center; justify-content: center; color: #191f31; background: var(--ink); letter-spacing: 2px; text-shadow: 2px 0 currentColor; }
-.brk .rib.good .rt { background: var(--up); }
-.brk .rib.bad .rt { background: var(--down); }
-.brk .rib.rumor .rt { background: var(--sun); }
-.brk .rib .rm { flex: none; align-self: center; margin-left: 10px; padding: 3px 8px 5px; background: var(--sun); color: #191f31; }
-.brk .rib .rv { flex: 1; min-width: 0; overflow: hidden; position: relative; }
-.brk .rib .rr { position: absolute; left: 12px; top: 12px; white-space: pre; }
-/* 큰 사건: 장면이 가로줄로 접히고(fold) → 지지직(noise) → 방송 속보 화면(slate) */
-.brk .fold { position: absolute; inset: 0; opacity: 0; pointer-events: none; --top: 0px; --bot: 0px; --bright: 1; }
-.brk .fold i { position: absolute; left: 0; right: 0; display: block; }
-.brk .fold .ft { top: 0; height: var(--top); background: #0b0e17; }
-.brk .fold .fb { bottom: 0; height: var(--bot); background: #0b0e17; }
-.brk .fold .fm { top: var(--top); bottom: var(--bot); backdrop-filter: brightness(var(--bright)); -webkit-backdrop-filter: brightness(var(--bright)); }
-.brk .noise { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: 0; pointer-events: none; }
-.brk .slate { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
-.brk .slate .sd { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.92); }
-/* 방송 화면 느낌: 4px마다 2px 어두운 가로줄 (그림 쪽 효과라 도트로 둔다) */
-.brk .slate .sd::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.28) 2px 4px); }
-.brk .slate .sb { position: absolute; left: 0; top: 232px; width: 390px; height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 20px; box-sizing: border-box; color: #191f31; background: var(--ink); }
-.brk .slate.good .sb { background: var(--up); }
-.brk .slate.bad .sb { background: var(--down); }
-.brk .slate .sb .w { text-shadow: 2px 0 currentColor; letter-spacing: 4px; }
-.brk .slate .sb .lim { margin-left: auto; padding: 3px 10px 5px; background: #191f31; color: var(--ink); }
-.brk .slate .sm { position: absolute; left: 0; right: 0; top: 340px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.brk .slate .sm .nmr { display: flex; align-items: center; gap: 12px; }
-.brk .slate .sm .logo { image-rendering: pixelated; }
-.brk .slate .sm .big { text-shadow: 4px 0 currentColor; letter-spacing: 2px; }
-.brk .slate .sm .own { padding: 3px 10px 5px; background: var(--sun); color: #191f31; }
-.brk .slate .st { position: absolute; left: 0; top: 560px; width: 390px; height: 44px; background: var(--sheet); overflow: hidden; }
-.brk .slate .st .rr { position: absolute; left: 0; top: 8px; white-space: pre; }
-/* 연출하는 동안: 덮개·창은 연출이 그리고, 화면 어디든 누르면 건너뛴다 */
-.brk.fx .scrim { opacity: 0; }
-.brk.fx .modal { visibility: hidden; }
-.brk .fx-skip { position: absolute; inset: 0; z-index: 2; }
 
 /* 알림은 시계와 배속 아래. 폰이 열려 있으면 손잡이까지 밀어 알림 자리를 확보한다. */
 #stage { --speed-touch: max(44px, var(--touch-size, 44px)); --alert-top: 100px; --alert-height: 64px; }

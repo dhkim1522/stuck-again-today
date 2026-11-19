@@ -1,4 +1,4 @@
-// 별도 테스트판에서 시간과 속보 연출을 확인한다.
+// 별도 테스트판에서 시간과 속보를 확인한다.
 
 import { useState } from 'react';
 import { EVENTS, type EventTemplate } from '../data/events.ts';
@@ -7,7 +7,6 @@ import { PEOPLE } from '../data/people.ts';
 import type { SectorId } from '../data/sectors.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { CardShown } from '../engine/player.ts';
-import type { Level } from './breaking.ts';
 import { setSpeed, skipMinutes, skipTo, skipToMorning, world, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
 
@@ -27,15 +26,13 @@ const JUMPS: [string, number][] = [
 const SPEEDS = [10, 60, 600];
 const DEFAULT_EVENT = EVENTS.find((event) => event.id === 'earnings') ?? EVENTS[0]!;
 
-type PreviewLevel = Level | 0;
-
 interface TestPaneProps {
   game: Game;
   t: GameTime;
   onChange: () => void;
   canFastForward: boolean;
   onFastForward: () => void;
-  onTestEvent: (entry: NewsEntry, level: PreviewLevel) => void;
+  onTestEvent: (entry: NewsEntry) => void;
   onTestLifeCard: (card: CardShown) => void;
 }
 
@@ -85,7 +82,6 @@ function lifeSample(card: LifeCard, t: GameTime): CardShown {
 export function TestPane({ game, t, onChange, canFastForward, onFastForward, onTestEvent, onTestLifeCard }: TestPaneProps) {
   const [template, setTemplate] = useState(DEFAULT_EVENT);
   const [stage, setStage] = useState(template.start);
-  const [level, setLevel] = useState<PreviewLevel>(0);
   const [lifeCard, setLifeCard] = useState(LIFE_CARDS[0]!);
   const run = (f: () => void) => {
     f();
@@ -117,16 +113,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
             ))}
           </select>
         </label>
-        <label>
-          <span>속보 연출</span>
-          <select aria-label="속보 연출" value={level} onChange={(event) => setLevel(Number(event.currentTarget.value) as PreviewLevel)}>
-            <option value={0}>기본</option>
-            <option value={1}>보통</option>
-            <option value={2}>내 종목</option>
-            <option value={3}>큰 사건</option>
-          </select>
-        </label>
-        <button type="button" className="tb px6 t9" onClick={() => onTestEvent(eventSample(template, stage, t), level)}>
+        <button type="button" className="tb px6 t9" onClick={() => onTestEvent(eventSample(template, stage, t))}>
           속보 미리 보기
         </button>
       </div>

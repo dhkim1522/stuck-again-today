@@ -39,7 +39,6 @@
 #stage .nw .band .stg.news-subject {
   max-inline-size: 100%;
   overflow-wrap: anywhere;
-  color: var(--ink);
 }
 
 #stage .modal.nw {
@@ -66,8 +65,11 @@
 }
 #stage .nw .hd .news-subject {
   border-radius: 2px;
-  background: rgba(241, 231, 212, 0.1);
-  color: #fff8eb;
+}
+#stage .nw .hd .news-subject,
+#stage .nw .band .stg.news-subject {
+  background: var(--sun);
+  color: var(--sheet);
   font-weight: 800;
 }
 #stage :is(.nw .why, .scene-event-card) .txt {

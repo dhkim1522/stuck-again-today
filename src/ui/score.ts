@@ -78,6 +78,8 @@ interface Ev {
   plain?: boolean;
   /** 주파수를 직접 (깜빡이) */
   hz?: number;
+  /** 소리가 올라오는 시간(초) */
+  attack?: number;
 }
 
 /** 멜로디 글 → [박, 음, 길이(박)] */
@@ -217,7 +219,13 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
       const n = Math.floor(r('typing') * 4);
       for (let i = 0; i < n; i++) ev.push({ beat: Math.floor(r('typing', i) * 16) / 4, wave: 'noise', note: 0, len: 0.01, sec: true, vol: 0.03, plain: true });
     }
-    if (id === 'evening' && c.rain) for (let i = 0; i < 8; i++) ev.push({ beat: (i * 0.5) / beat, wave: 'noise', note: 0, len: 0.5, sec: true, vol: 0.025, plain: true });
+    if (c.rain && (id === 'evening' || id === 'lobby')) {
+      const vol = id === 'lobby' ? 0.018 : 0.025;
+      // 로비에서는 악기 박자와 떨어진 곳에서 소리가 서서히 번진다.
+      const offset = id === 'lobby' ? 0.19 : 0;
+      const attack = id === 'lobby' ? 0.06 : undefined;
+      for (let i = 0; i < 8; i++) ev.push({ beat: (i * 0.5 + offset) / beat, wave: 'noise', note: 0, len: 0.5, sec: true, vol, attack, plain: true });
+    }
     if (id === 'evening' && c.snow && w.inBar % 2 === 0) {
       ev.push({ beat: Math.floor(r('snow') * 8) / 2, wave: 'triangle', note: midi(r('snowNote') < 0.5 ? 'E6' : 'B6'), len: 0.3, sec: true, vol: 0.05 });
     }
@@ -236,7 +244,8 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
       const late = tonal ? r('late', i) * 0.01 : 0;
       const tone: Tone = { wave: e.wave, freq: f, at: swung * beat + late, dur, vol: e.vol * s.gain };
       // 음은 부드럽게 올린다. 북·잡음은 짧게 그대로
-      if (tonal) tone.attack = Math.min(0.08, dur / 4);
+      if (e.attack != null) tone.attack = e.attack;
+      else if (tonal) tone.attack = Math.min(0.08, dur / 4);
       else if (e.to) tone.attack = 0.02; // 킥
       if (e.to) tone.to = e.hz ? e.to : freqOf(e.to);
       return tone;

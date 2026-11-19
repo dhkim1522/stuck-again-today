@@ -60,6 +60,9 @@ export function unlock(): void {
     ctx.onstatechange = () => {
       if (ctx?.state === 'running') ready.forEach((f) => f());
     };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopAll();
+    });
   }
   // 아이폰 사파리는 누르는 그 순간에 무언가를 틀어야 열리는 일이 있어 소리 없는 한 칸을 튼다
   try {
@@ -133,23 +136,22 @@ function stopAll(): void {
   playing.clear();
 }
 
-/** 한 번 낸다. 꺼져 있거나 아직 화면을 누르지 않았으면 조용히 넘어간다 */
-export function play(id: SoundId): void {
-  if (muted || !ctx || ctx.state !== 'running') return;
-  for (const n of schedule(ctx, ctx.destination, SOUNDS[id], ctx.currentTime + 0.01)) {
-    playing.add(n);
-    n.onended = () => playing.delete(n);
-  }
+/** 한 번 낸다. 멈추는 함수를 돌려준다 */
+export function play(id: SoundId): () => void {
+  const def: SoundDef = SOUNDS[id];
+  return playFor(id, def.period ?? 1);
 }
 
 /** 되풀이하는 소리(알람)를 seconds초 동안. 멈추는 함수를 돌려준다 */
 export function playFor(id: SoundId, seconds: number): () => void {
-  if (muted || !ctx || ctx.state !== 'running' || seconds <= 0) return () => {};
   const def: SoundDef = SOUNDS[id];
+  const c = audio();
+  if (muted || !c || document.hidden || seconds <= 0) return () => {};
   const period = def.period ?? seconds;
   const mine: AudioScheduledSourceNode[] = [];
+  const start = c.currentTime + 0.01;
   for (let at = 0; at < seconds; at += period) {
-    for (const n of schedule(ctx, ctx.destination, def, ctx.currentTime + 0.01 + at)) {
+    for (const n of schedule(c, c.destination, def, start + at)) {
       mine.push(n);
       playing.add(n);
       n.onended = () => playing.delete(n);
@@ -157,12 +159,12 @@ export function playFor(id: SoundId, seconds: number): () => void {
   }
   return () => {
     for (const n of mine) {
+      if (!playing.delete(n)) continue;
       try {
         n.stop();
       } catch {
         // 이미 멈춘 소리
       }
-      playing.delete(n);
     }
   };
 }

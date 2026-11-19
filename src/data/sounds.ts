@@ -25,9 +25,13 @@ export interface SoundDef {
 
 /** 전체 음량. 회사·지하철에서 몰래 하는 게임이라 작게 */
 export const MASTER_VOLUME = 0.22;
+export const BROADCAST_STATIC_SECONDS = 0.14;
 
 const beep = (at: number, freq: number, dur = 0.07, vol = 0.4): Tone => ({ wave: 'square', freq, at, dur, vol });
 const soft = (at: number, freq: number, dur: number, vol = 0.6, to?: number): Tone => ({ wave: 'triangle', freq, at, dur, vol, to });
+const officialHiss: Tone = { wave: 'noise', freq: 0, at: 0, dur: 0.18, vol: 0.4 };
+const officialRumble: Tone = { wave: 'square', freq: 147, to: 98, at: 0, dur: 0.3, vol: 0.32 };
+const officialBell = beep(0.32, 1175, 0.18, 0.2);
 
 export const SOUNDS = {
   /** 07:00 폰 알람: 삐삐삐삐, 1초마다 */
@@ -43,13 +47,9 @@ export const SOUNDS = {
   /** 소문: 낮게 웅성이는 두 음 */
   rumor: { tones: [soft(0, 294, 0.25, 0.68, 311), soft(0.28, 277, 0.45, 0.68, 262)] },
   /** 공식 발표: 쾅(쉬익 + 낮은 음) 뒤에 땡 */
-  official: {
-    tones: [
-      { wave: 'noise', freq: 0, at: 0, dur: 0.18, vol: 0.4 },
-      { wave: 'square', freq: 147, to: 98, at: 0, dur: 0.3, vol: 0.32 },
-      beep(0.32, 1175, 0.18, 0.2),
-    ],
-  },
+  official: { tones: [officialHiss, officialRumble, officialBell] },
+  /** 큰 속보: 화면이 접힐 때 저음, 화면이 지지직할 때 잡음, 방송 띠 직전에 땡 */
+  broadcast: { tones: [officialRumble, { ...officialHiss, at: BROADCAST_STATIC_SECONDS }, officialBell] },
   /** 생활 카드 */
   life: { tones: [soft(0, 587, 0.15, 0.45), soft(0.14, 784, 0.25, 0.45)] },
   /** 20시 결산: 짧은 마무리 화음 */

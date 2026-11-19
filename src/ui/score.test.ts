@@ -82,6 +82,17 @@ describe('배경음 악보', () => {
     expect(bad.some((x) => x.wave === 'triangle' && x.vol > 0.15 && x.freq > 300)).toBe(false);
   });
 
+  it('비 오는 로비에서는 마디에 옅은 빗소리만 더한다', () => {
+    const ctx = { day: 1, minute: 7 * 60 };
+    const dry = barTones('lobby', 0, 0, ctx);
+    const rainy = barTones('lobby', 0, 0, { ...ctx, rain: true });
+    const rain = rainy.slice(dry.length);
+    expect(rainy.slice(0, dry.length)).toEqual(dry);
+    expect(rain).toHaveLength(8);
+    const evening = barTones('evening', 0, 0, { ...ctx, rain: true }).filter((tone) => tone.wave === 'noise' && tone.dur === 0.5);
+    expect(rain.every((tone) => tone.wave === 'noise' && tone.dur === 0.5 && tone.vol < evening[0]!.vol)).toBe(true);
+  });
+
   it('특별 장면의 한 소절은 짧다 (3~8초)', () => {
     for (const id of Object.keys(STINGERS) as (keyof typeof STINGERS)[]) {
       const { length } = stinger(id);

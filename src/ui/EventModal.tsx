@@ -7,24 +7,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import type { SectorId } from '../data/sectors.ts';
+import { BROADCAST_STATIC_SECONDS } from '../data/sounds.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { ICON, Icon, Logo, SectorLogo } from './art.tsx';
 import { headOf, ownText, subjectOf, verdictOf, verdictText, type Level, type Subject } from './breaking.ts';
 import { devFlags, type Game } from './game.ts';
 import { LIMIT_NAME } from './market.ts';
+import { duckForBroadcast } from './music.ts';
 import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
+import { play } from './sound.ts';
 import { PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
 import './console-dialogs.css';
-
-export type Entrance = 'rumor' | 'official' | 'quiet';
-
-/** 효과음 고르기 (공식 발표는 쾅, 그 밖은 조용히) */
-export function entranceOf(e: NewsEntry): Entrance {
-  return e.item.tag === '공식 발표' ? 'official' : 'rumor';
-}
 
 /** 이미지가 준비된 장면은 사건 창과 도감에서 같은 파일을 쓴다. */
 export function WcCut({ scene, alt }: { scene: string; alt: string }) {
@@ -203,9 +199,10 @@ function channelFlow(E: FxEls, t: number): void {
     css(f, '--bot', `${(55 * (1 - s)).toFixed(2)}%`);
     css(f, '--bright', lerp(1, 2.4, k).toFixed(2));
   } else css(f, 'opacity', '0');
-  // 140~470 지지직
-  css(E.noise, 'opacity', (t < 140 ? 0 : 1 - seg(t, 360, 470)).toFixed(3));
-  if (t >= 140 && t < 470) noise(E.noise, t);
+  // 효과음의 잡음과 같은 시각에 화면도 지지직하기 시작한다.
+  const hasStatic = t >= BROADCAST_STATIC_SECONDS * 1000;
+  css(E.noise, 'opacity', (hasStatic ? 1 - seg(t, 360, 470) : 0).toFixed(3));
+  if (hasStatic && t < 470) noise(E.noise, t);
   // 400~ 속보 화면
   const sl = E.slate;
   const off = seg(t, 1820, 2000);
@@ -255,13 +252,21 @@ const devFx = (() => {
 })();
 
 /** 속보 연출을 돌린다. 끝나거나 누르면 false가 되어 연출 부품이 사라진다 */
-function useBreaking(level: Level | 0, refs: { current: FxEls | null }): [boolean, () => void] {
-  const still = devFlags.includes('still') || reducedMotion();
+function useBreaking(level: Level | 0, refs: { current: FxEls | null }, cue: 'official' | 'rumor' | null): [boolean, () => void] {
+  const [still] = useState(() => devFlags.includes('still') || reducedMotion());
   const [on, setOn] = useState(level > 0 && !still);
   const skip = useRef(false);
+  const stopBroadcast = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (cue && level && (level !== 3 || still) && devFx == null) return play(cue);
+  }, [cue, level, still]);
   useLayoutEffect(() => {
     if (!on || !level) return;
     const t0 = performance.now();
+    if (level === 3 && cue && devFx == null) {
+      duckForBroadcast();
+      stopBroadcast.current = play('broadcast');
+    }
     let raf = 0;
     const step = (now: number) => {
       const E = refs.current;
@@ -277,9 +282,16 @@ function useBreaking(level: Level | 0, refs: { current: FxEls | null }): [boolea
       raf = requestAnimationFrame(step);
     };
     step(t0);
-    return () => cancelAnimationFrame(raf);
-  }, [on, level, refs]);
-  return [on, () => (skip.current = true)];
+    return () => {
+      cancelAnimationFrame(raf);
+      stopBroadcast.current?.();
+      stopBroadcast.current = null;
+    };
+  }, [on, level, refs, cue]);
+  return [on, () => {
+    skip.current = true;
+    stopBroadcast.current?.();
+  }];
 }
 
 export function EventModal({
@@ -287,6 +299,7 @@ export function EventModal({
   t,
   entry,
   level,
+  audible,
   onClose,
   onRelated,
 }: {
@@ -295,6 +308,7 @@ export function EventModal({
   entry: NewsEntry;
   /** 속보 연출의 세기. 0이면 연출 없이 조용히 (뉴스 탭에서 다시 볼 때) */
   level: Level | 0;
+  audible?: boolean;
   onClose: () => void;
   onRelated: () => void;
 }) {
@@ -330,7 +344,8 @@ export function EventModal({
       fold: q(r, '.fold'),
     };
   });
-  const [fx, skip] = useBreaking(level, els);
+  const cue = audible ? (item.tag === '공식 발표' ? 'official' : 'rumor') : null;
+  const [fx, skip] = useBreaking(level, els, cue);
   const lv = fx ? level : 0;
 
   const ribbon = (

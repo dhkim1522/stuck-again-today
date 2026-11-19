@@ -10,7 +10,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
-import { EventModal, entranceOf, TopAlert, type TopAlertItem } from './EventModal.tsx';
+import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { claimLevel, levelOf, strongest, verdictOf, type Level } from './breaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, type Away } from './back.ts';
@@ -133,6 +133,7 @@ export function App() {
           onContinue={() => setPlaying(true)}
           onStart={(name) => {
             track('start');
+            setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
             // 저장은 바로 만든다(컷 도중에 닫아도 다음엔 07:00 아침부터). 컷이 끝나면 처음 아침으로
             setGame(devMode ? start(name) : startFirstDay(name));
             setOpening(name);
@@ -235,7 +236,7 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
   const [name, setName] = useState('');
   // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
   const scene = /^#start-(winter|snow|spring)(-|$)/.test(location.hash) ? startScene() : null;
-  setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
+  setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, rain: !scene } });
   useBackStep(enterName, 1, () => setEnterName(false));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -389,7 +390,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나: 소식과 속보 연출의 세기(0이면 연출 없이 조용히) */
-type Shown = { entry: NewsEntry; level: Level | 0; preview?: boolean };
+type Shown = { entry: NewsEntry; level: Level | 0; preview?: boolean; audible?: boolean };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -904,12 +905,11 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
       }
       quietNews.current.delete(e.item.id);
       setQueue(queue.filter((x) => x !== e));
-      play(entranceOf(e) === 'official' ? 'official' : 'rumor');
       if (e.item.tag === '소문') fireGuide(game, 'first-rumor');
       if (e.item.tag === '공식 발표') fireGuide(game, 'first-official');
       markSeen(game, e.item.id);
       recordDex(game, e);
-      setShown({ entry: e, level });
+      setShown({ entry: e, level, audible: level > 0 });
       return;
     }
     const rec = unseenSettle(game, t);
@@ -1445,8 +1445,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           onTestEvent={(entry, level) => {
             if (!TEST_TOOLS) return;
             setSettings(null);
-            play(entranceOf(entry) === 'official' ? 'official' : 'rumor');
-            setShown({ entry, level: level || levelOf(entry, game.account, t), preview: true });
+            setShown({ entry, level: level || levelOf(entry, game.account, t), preview: true, audible: true });
           }}
           onTestLifeCard={(sample) => {
             if (!TEST_TOOLS) return;
@@ -1545,6 +1544,7 @@ function Play({ game, firstMorning, cloud, onCloud, onLobby }: {
           t={t}
           entry={shown.entry}
           level={shown.level}
+          audible={shown.audible}
           onClose={() => {
             if (firstDayNews) setFirstDayPhase(game, 'dinner');
             setShown(null);

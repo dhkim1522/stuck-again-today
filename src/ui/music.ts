@@ -107,6 +107,20 @@ function ramp(p: AudioParam, c: BaseAudioContext, to: number, sec: number, from 
   p.linearRampToValueAtTime(to, from + sec);
 }
 
+function updateMasterVolume(c: AudioContext, live: boolean, sec: number): void {
+  if (!master) return;
+  const target = live ? MUSIC_VOLUME * (want.duck ? 0.5 : 1) : 0;
+  if (target === masterTarget) return;
+  ramp(master.gain, c, target, sec);
+  masterTarget = target;
+}
+
+/** 방송이 시작되면 다음 마디를 예약하는 틱을 기다리지 않고 곡부터 줄인다 */
+export function duckForBroadcast(): void {
+  const c = audio();
+  if (c && on && !document.hidden) updateMasterVolume(c, true, 0.12);
+}
+
 /** 곡을 줄이고 멈춘다 */
 function fadeOut(p: Playing, c: AudioContext, sec: number): void {
   ramp(p.bus.gain, c, 0, sec);
@@ -157,11 +171,7 @@ function step(): void {
     songs.connect(master);
   }
   const live = on && !document.hidden;
-  const target = live ? MUSIC_VOLUME * (want.duck ? 0.5 : 1) : 0;
-  if (target !== masterTarget) {
-    ramp(master.gain, c, target, live ? 0.4 : 0.15);
-    masterTarget = target;
-  }
+  updateMasterVolume(c, live, live ? 0.4 : 0.15);
   const song = live ? want.song : null;
   if ((cur?.id ?? null) !== song) {
     const had = !!cur;

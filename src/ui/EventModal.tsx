@@ -6,7 +6,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
-import type { SectorId } from '../data/sectors.ts';
+import { SECTORS, type SectorId } from '../data/sectors.ts';
 import { BROADCAST_STATIC_SECONDS } from '../data/sounds.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { ICON, Icon, Logo, SectorLogo } from './art.tsx';
@@ -296,6 +296,23 @@ function useBreaking(level: Level | 0, refs: { current: FxEls | null }, cue: 'of
   }];
 }
 
+function findTitleSubject(title: string, name: string, isSector: boolean) {
+  if (!name) return;
+  const index = title.indexOf(name);
+  if (index >= 0) return { index, name };
+  if (!isSector || !name.includes('·')) return;
+
+  // 제목에 복합 업종명의 한 부분만 쓴 경우, 처음 등장한 부분을 강조한다.
+  let first: { index: number; name: string } | undefined;
+  for (const part of name.split('·')) {
+    const at = /^[A-Za-z]+$/.test(part)
+      ? title.search(new RegExp('\\b' + part + '\\b'))
+      : title.indexOf(part);
+    if (at >= 0 && (!first || at < first.index)) first = { index: at, name: part };
+  }
+  return first;
+}
+
 export function EventModal({
   game,
   t,
@@ -328,7 +345,8 @@ export function EventModal({
   const ownBadge = own && (s.kind === 'stock' ? '보유 종목' : own);
   const rumor = item.tag === '소문';
   const head = headOf(item);
-  const subjectMissing = s.kind === 'stock' && !item.title.includes(s.name) && !item.body.includes(s.name);
+  const subjectName = s.kind === 'stock' ? s.name : SECTORS.find((sector) => sector.id === s.sector)?.name ?? '';
+  const titleSubject = findTitleSubject(item.title, subjectName, s.kind === 'sector');
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다
   const [leaving, close] = useLeave(onClose, entry);
 
@@ -416,12 +434,22 @@ export function EventModal({
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
           {vText && <span className="t11b vd">{vText}</span>}
-          {subjectMissing && <span className="t9 stg px6">{s.name}</span>}
+          {subjectName && !titleSubject && (
+            <span className="t9 stg px6 news-subject">{s.kind === 'stock' ? '종목' : '업종'} · {subjectName}</span>
+          )}
           {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
         </div>
         <div className="news-article" role="region" aria-label="기사 본문" tabIndex={0}>
           <div className="why">
-            <h2 className="t11b hd" id={titleId}>{item.title}</h2>
+            <h2 className="t11b hd" id={titleId}>
+              {titleSubject ? (
+                <>
+                  {item.title.slice(0, titleSubject.index)}
+                  <strong className="news-subject">{titleSubject.name}</strong>
+                  {item.title.slice(titleSubject.index + titleSubject.name.length)}
+                </>
+              ) : item.title}
+            </h2>
             <p className="t9 txt">{item.body}</p>
           </div>
           {art && <WcCut scene={art.scene} alt={art.alt} />}

@@ -181,7 +181,8 @@ describe('이어 하기 (cloud.ts)', () => {
     const g = G.startFirstDay('첫 출근');
     const originalSave = G.saveData(g);
     const firstMark = C.markOf(originalSave);
-    const card = { key: '2026-01-02:coworker-dinner', card: 'coworker-dinner', day: 0, minute: 1110, pending: true };
+    const day = g.account.startDay;
+    const card = { key: g.world.calendar.dateOf(day) + ':coworker-dinner', card: 'coworker-dinner', day, minute: 1110, pending: true };
     g.account.cards = [card];
     G.setFirstDayPhase(g, 'dinner', card.minute);
     expect(C.markOf(G.saveData(g))).toBe(firstMark);

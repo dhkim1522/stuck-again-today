@@ -240,12 +240,12 @@ export function alleyScene(season: string, weather: string): string {
   return weather === 'snow' ? 'dayAlleySnow' : season === 'winter' ? 'dayAlleyWinter' : season === 'spring' ? 'dayAlleySpring' : 'dayAlley';
 }
 
-/** 처음 시작 화면의 장면: 이 사람이 들어올 첫날(세상의 첫 거래일)의 계절·날씨로.
+/** 처음 시작 화면의 장면: 새 플레이어의 입장일의 계절·날씨로.
  *  화면 확인용 #start-winter·#start-snow·#start-spring은 그 판으로 */
 export function startScene(): string {
   const force = location.hash.match(/^#start-(winter|snow|spring)(-|$)/)?.[1];
   if (force) return alleyScene(force === 'snow' ? '' : force, force === 'snow' ? 'snow' : '');
-  const date = world.calendar.dateOf(0);
+  const date = TIME.playerStartDate;
   return alleyScene(seasonOf(date), new WeatherBook(world.seed, world.calendar).on(date));
 }
 
@@ -448,14 +448,14 @@ function devCredit(g: Game): void {
   }
 }
 
-function newGame(name: string): Game {
-  const account = newAccount(world, world.calendar.dateOf(0));
+function newGame(name: string, startDate: string): Game {
+  const account = newAccount(world, startDate);
   return { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
 }
 
 /** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */
 export function start(name: string, tutorial = true): Game {
-  const g = newGame(name);
+  const g = newGame(name, TIME.startDate);
   if (tutorial) {
     g.guide.firstDay = { done: [] };
     g.account.firstDayDinner = true;
@@ -466,7 +466,7 @@ export function start(name: string, tutorial = true): Game {
 
 /** 새 플레이어는 첫 출근부터 소식과 결산까지 이어서 본다. */
 export function startFirstDay(name: string): Game {
-  const g = newGame(name);
+  const g = newGame(name, TIME.playerStartDate);
   g.firstDayPhase = 'work';
   g.account.firstDayDinner = true;
   g.account.firstWeekStories = true;

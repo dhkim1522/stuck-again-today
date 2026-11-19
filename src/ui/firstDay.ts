@@ -12,10 +12,18 @@ import type { NewsEntry } from './news.ts';
 
 export type StepId = 'work' | 'phone' | 'discover' | 'pick' | 'buy' | 'qty' | 'confirm' | 'wait' | 'clock' | 'close' | 'speed' | 'settle' | 'closeSleep' | 'sleep';
 
+/** 입장 날짜별로 실제 시장에서 찾아 열 소식. 기존 저장은 처음에 본 소문으로 이어 간다. */
+const START_RUMORS: Record<string, { stock: string; template: string } | undefined> = {
+  '2026-01-02': { stock: 'black-gold', template: 'earnings' },
+  '2026-01-12': { stock: 'mirae-chips', template: 'memory-supply' },
+};
+
 /** 첫 출근 때 보는 속보는 평소 뉴스와 같은 소식이다. */
 export function firstDayRumor(g: Game): NewsEntry | undefined {
   const day = g.account.startDay;
-  const item = g.world.day(day).news.find((e) => e.stock === 'black-gold' && e.template === 'earnings' && e.stage === 'rumor');
+  const rumor = START_RUMORS[g.world.calendar.dateOf(day)];
+  if (!rumor) return;
+  const item = g.world.day(day).news.find((e) => e.stock === rumor.stock && e.template === rumor.template && e.stage === 'rumor');
   return item && { item, day };
 }
 

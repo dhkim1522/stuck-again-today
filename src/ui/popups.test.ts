@@ -72,18 +72,20 @@ describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
     expect(todayPnl(g.account, t).rate).toBe(rec.pnlRate);
   });
 
-  it('수요일에 밀린 월요일 이야기를 골라도 수요일 카드는 다음 거래일에 열린다', () => {
+  it('1월 15일에 밀린 동료 추천을 고르면 모니터 이야기는 다음 거래일에 열린다', () => {
     const player = G.startFirstDay('물개');
     const [tip, monitor] = FIRST_WEEK_STORIES;
-    const wednesday = { day: player.account.startDay + monitor.offset, minute: monitor.minute };
-    sync(player.account, G.world, wednesday);
-    const first = nextCard(player, wednesday)!;
+    const monitorDay = { day: player.account.startDay + monitor.offset, minute: monitor.minute };
+    expect(G.world.calendar.dateOf(monitorDay.day)).toBe('2026-01-15');
+    sync(player.account, G.world, monitorDay);
+    expect(player.account.cards).toContainEqual(expect.objectContaining({ card: monitor.card, ...monitorDay }));
+    const first = nextCard(player, monitorDay)!;
     expect(first.card).toBe(tip.card);
-    expect(chooseCard(player.account, first.key, 1, wednesday)).toBe(true);
-    expect(nextCard(player, wednesday)).toBeUndefined();
+    expect(chooseCard(player.account, first.key, 1, monitorDay)).toBe(true);
+    expect(nextCard(player, monitorDay)).toBeUndefined();
 
-    const thursday = { ...wednesday, day: wednesday.day + 1 };
-    sync(player.account, G.world, thursday);
-    expect(nextCard(player, thursday)?.card).toBe(monitor.card);
+    const nextDay = { ...monitorDay, day: monitorDay.day + 1 };
+    sync(player.account, G.world, nextDay);
+    expect(nextCard(player, nextDay)?.card).toBe(monitor.card);
   });
 });

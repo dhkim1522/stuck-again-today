@@ -6,6 +6,8 @@ import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
+import type { WeekendPlace } from '../data/weekend.ts';
+import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
@@ -13,7 +15,7 @@ import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, strongest, verdictOf } from './breaking.ts';
 import { devCalls } from './calls.ts';
-import { isAway, totalNow, type Away } from './back.ts';
+import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
 import { track } from './metrics.ts';
 import { recordDex, seedDex } from './dex.ts';
 import { markMoment, momentPhone, specialMoment, type Moment } from './moments.ts';
@@ -29,6 +31,7 @@ import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
 import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
+import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
@@ -43,7 +46,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, won } from './format.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -565,8 +568,17 @@ function Play({ game, firstMorning, onLobby }: {
     return () => document.removeEventListener('visibilitychange', vis);
   }, [game]);
   const [away, setAway] = useState<Away | null>(() =>
-    game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null,
+    weekendAwayFor(game, t) ?? (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
   );
+  const [weekendDay, setWeekendDay] = useState<number | null>(null);
+  const weekendOpen = weekendDay === t.day;
+  const sleepButton = useRef<HTMLButtonElement>(null);
+  const restoreSleepFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (weekendOpen || !restoreSleepFocus.current) return;
+    restoreSleepFocus.current = false;
+    sleepButton.current?.focus({ preventScroll: true });
+  }, [weekendOpen]);
   /** 잠자는 사이 주말·공휴일을 건너뛰면 아침에 주마등 */
   const weekendAway = useRef<Away | null>(null);
   const sleepAway = (from: GameTime) => {
@@ -775,7 +787,7 @@ function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || coaching || ffShow;
+  const guideCovered = weekendOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -799,7 +811,7 @@ function Play({ game, firstMorning, onLobby }: {
         prev.current = at;
         setQueue([]);
         quietNews.current.clear();
-        const weekend = weekendAway.current;
+        const weekend = weekendAway.current ?? weekendAwayFor(game, at);
         weekendAway.current = null;
         setAway((current) => {
           if (current && (!current.weekend || at.day === current.from.day + 1)) return current;
@@ -812,7 +824,7 @@ function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(choice || anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -893,7 +905,7 @@ function Play({ game, firstMorning, onLobby }: {
   useEffect(() => pushTick(game), [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (document.hidden || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || weekendOpen || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
     if (f) {
@@ -1002,7 +1014,7 @@ function Play({ game, firstMorning, onLobby }: {
       const l = f.last;
       if (!l || msgSeen.current.has(l.id)) continue;
       msgSeen.current.add(l.id);
-      if (l.at < openedAt.current - 60_000 || anim || fw) continue;
+      if (l.at < openedAt.current - 60_000 || anim || fw || weekendOpen) continue;
       play('life');
       setAlert({
         tag: '친구',
@@ -1047,12 +1059,13 @@ function Play({ game, firstMorning, onLobby }: {
     if (choice) return;
     const p = prev.current;
     prev.current = t;
+    if (weekendDay !== null && weekendDay !== t.day) setWeekendDay(null);
     if (!document.hidden && t.day > p.day && !anim && p.minute >= TIME.afterClose) {
       sleepAway(p);
       sleptFirstDay(p.day);
       setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
     }
-  }, [t, anim, choice]);
+  }, [t, anim, choice, weekendDay]);
 
   // 잠드는 연출이 시작되면 수첩·설정(과 그 위의 카드 미리보기)은 닫힌다
   useEffect(() => {
@@ -1126,7 +1139,7 @@ function Play({ game, firstMorning, onLobby }: {
     // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
     // 다음 소식까지 감는 동안은 누른 때의 곡 그대로 (시간대마다 곡이 빠르게 바뀌지 않게)
     song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
-    duck: !!(shown || card || settle || fork || join),
+    duck: !!(weekendOpen || shown || card || settle || fork || join),
     ctx: {
       day: t.day,
       minute: t.minute,
@@ -1340,14 +1353,22 @@ function Play({ game, firstMorning, onLobby }: {
     }
   }
 
-  const sleepNow = () => {
+  const startSleep = (weekendPlace?: WeekendPlace) => {
+    const from = goToSleep(game, { day: t.day, weekendPlace });
+    if (!from) return;
     track('sleep');
-    const from = goToSleep(game);
     sleepAway(from);
+    weekendAway.current = weekendAwayFor(game, now(game)) ?? weekendAway.current;
     sleptFirstDay(from.day);
     setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: world.calendar.dateOf(from.day), toDate: world.calendar.dateOf(from.day + 1) });
     prev.current = now(game);
     setT(prev.current);
+  };
+  const sleepNow = () => {
+    const at = now(game);
+    if (at.day !== t.day) return;
+    if (canChooseWeekend(game, at)) setWeekendDay(at.day);
+    else startSleep();
   };
 
   /** 출근하기: 08:00으로 넘어가며 출근길을 스쳐 간다. 기기 설정이 움직임 줄이기면 연출 없이 바로 */
@@ -1486,7 +1507,7 @@ function Play({ game, firstMorning, onLobby }: {
 
   return (
     <>
-      <div className="play-surface" inert={!!choice}>
+      <div className="play-surface" inert={!!choice || weekendOpen}>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
@@ -1532,7 +1553,7 @@ function Play({ game, firstMorning, onLobby }: {
         )}
       </div>
       {canSleep && (
-        <button type="button" className="sleep px6 t11b" onClick={sleepNow}>
+        <button type="button" className="sleep px6 t11b" ref={sleepButton} onClick={sleepNow}>
           잠자기
         </button>
       )}
@@ -1554,6 +1575,7 @@ function Play({ game, firstMorning, onLobby }: {
           }}
           onDone={() => {
             setAway(null);
+            if (away.weekendPlace) game.weekendVisit = undefined;
             touch(game, t);
             save(game);
           }}
@@ -1665,7 +1687,7 @@ function Play({ game, firstMorning, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(choice || anim || away || shown || card || fork || askNotify || note || settings || fw || join || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,
@@ -1707,6 +1729,20 @@ function Play({ game, firstMorning, onLobby }: {
         />
       )}
       </div>
+      {weekendOpen && (
+        <WeekendPlaceCard
+          nextDay={WEEKDAY_NAMES[weekday(world.calendar.epochDayOf(t.day + 1))]!}
+          moved={variants.home === 'tworoom'}
+          onChoose={(place) => {
+            setWeekendDay(null);
+            startSleep(place);
+          }}
+          onDismiss={() => {
+            restoreSleepFocus.current = true;
+            setWeekendDay(null);
+          }}
+        />
+      )}
       {choice && (
         <div className={`choice-feedback choice-${choice.phase}`} role="status" aria-label={choice.phase === 'clock' ? `${formatMinute(choice.receipt.to.minute)} 도착` : undefined}>
           {choice.phase === 'payment' && <strong className="choice-amount">−{won(-choice.receipt.cash)}원</strong>}

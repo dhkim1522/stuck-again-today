@@ -11,6 +11,7 @@ vi.stubGlobal('localStorage', {
   setItem: (k: string, v: string) => void store.set(k, v),
 });
 const G = await import('./game.ts');
+const { backSummary, weekendAwayFor } = await import('./back.ts');
 const { firstDayRumor } = await import('./firstDay.ts');
 const { dayCalls } = await import('./calls.ts');
 
@@ -245,5 +246,54 @@ describe('출근하기 (사용자 결정 2026-11-16)', () => {
     vi.advanceTimersByTime(5 * 60_000);
     G.goToWork(g);
     expect(G.now(g)).toEqual({ day, minute: 8 * 60 + 5 });
+  });
+});
+
+describe('주말 장소', () => {
+  beforeAll(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 16, 21, 30));
+  });
+  afterAll(() => vi.useRealTimers());
+
+  function evening(date: string) {
+    const game = G.start('주말', false);
+    const day = game.world.calendar.indexOf(date);
+    game.clock.game = { day, minute: 21 * 60 + 30 };
+    return { game, day, at: G.tick(game) };
+  }
+
+  it('금요일 마감 뒤에만 장소를 고르고, 월요일이 휴장이면 화요일에 도착한다', () => {
+    const { game, day, at } = evening('2026-02-27');
+    expect(G.canChooseWeekend(game, at)).toBe(true);
+    expect(G.canChooseWeekend(game, { day, minute: TIME.afterClose - 1 })).toBe(false);
+    expect(G.canChooseWeekend(game, { day: day - 1, minute: at.minute })).toBe(false);
+    expect(G.goToSleep(game, { day, weekendPlace: 'home' })).toEqual(at);
+    const to = G.now(game);
+    expect(game.world.calendar.dateOf(to.day)).toBe('2026-03-03');
+    expect(game.weekendVisit?.weekendPlace).toBe('home');
+    expect(backSummary(game, weekendAwayFor(game, to)!, to).ok).toBe('화요일 시작하기');
+  });
+
+  it('장소 결과와 도착 시각이 같이 저장되고 같은 잠자기는 한 번만 처리한다', () => {
+    const { game, day, at } = evening('2026-01-16');
+    const before = G.saveData(game);
+    expect(G.goToSleep(game, { day, weekendPlace: 'park' })).toEqual(at);
+    const resumed = G.load()!;
+    const to = G.now(resumed);
+    const away = weekendAwayFor(resumed, to)!;
+    expect(away).toMatchObject({ from: at, weekend: true, weekendPlace: 'park' });
+    expect(to).toEqual({ day: day + 1, minute: TIME.wakeMinute });
+    const ledger = resumed.account.ledger.slice();
+    expect(G.goToSleep(resumed, { day, weekendPlace: 'home' })).toBeUndefined();
+    expect(resumed.account.ledger).toEqual(ledger);
+    expect(backSummary(resumed, away, to).weekendPlace).toBe('park');
+    expect(weekendAwayFor(resumed, { ...to, day: to.day + 1 })).toBeUndefined();
+
+    const skipped = G.restoreSave(before)!;
+    G.goToSleep(skipped, { day });
+    expect(G.load()!.weekendVisit).toBeUndefined();
+    expect(skipped.account.ledger).toEqual(ledger);
+    expect(skipped.account.cash).toBe(resumed.account.cash);
   });
 });

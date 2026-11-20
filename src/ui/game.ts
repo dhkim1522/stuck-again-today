@@ -6,6 +6,8 @@
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
+import type { WeekendPlace } from '../data/weekend.ts';
+import { weekday } from '../engine/calendar.ts';
 import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
@@ -52,6 +54,19 @@ interface Clock {
   speed: number;
 }
 
+interface WeekendVisit {
+  from: GameTime;
+  fromTotal: number;
+  weekendPlace: WeekendPlace;
+}
+
+function readWeekendVisit(visit?: WeekendVisit): WeekendVisit | undefined {
+  if ((visit?.weekendPlace !== 'home' && visit?.weekendPlace !== 'park') || !visit.from) return;
+  const { day, minute } = visit.from;
+  if (Number.isSafeInteger(day) && day >= 0 && Number.isFinite(minute) &&
+    minute >= TIME.afterClose && minute < TIME.forcedSleepMinute && Number.isFinite(visit.fromTotal)) return visit;
+}
+
 interface Save {
   v: 1;
   /** 어느 세상의 저장인가 (TIME.startDate). 다르면(없으면 2026-11-13 세상) 새로 시작한다 */
@@ -63,6 +78,8 @@ interface Save {
   seen?: string[];
   /** 마지막으로 화면을 본 때와 그때 총자산 (돌아왔을 때 요약) */
   lastSeen?: { at: GameTime; total: number };
+  /** 주말에 고른 장소. 다음 거래일 요약을 닫을 때까지 남긴다. */
+  weekendVisit?: WeekendVisit;
   /** 처음 안내(src/data/guide.ts): 본 안내, 폰을 연 횟수, 폰 모드를 써 봤나 */
   guide?: GuideState;
   /** 켜 둔 동안의 알림 (src/ui/notify.ts) */
@@ -101,6 +118,7 @@ export interface Game {
   clock: Clock;
   seen: string[];
   lastSeen?: { at: GameTime; total: number };
+  weekendVisit?: WeekendVisit;
   guide: GuideState;
   notify?: NotifyState;
   dex?: Record<string, DexEntry>;
@@ -259,7 +277,7 @@ export function load(): Game | null {
     if (raw) {
       const s = JSON.parse(raw) as Save;
       if (s.v === 1 && s.world !== WORLD) return renewed(s);
-      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, firstDayPhase: s.firstDayPhase };
+      if (s.v === 1) return { world, name: s.name, clock: s.clock, account: loadAccount(JSON.stringify(s.account)), seen: s.seen ?? [], lastSeen: s.lastSeen, weekendVisit: readWeekendVisit(s.weekendVisit), guide: s.guide ?? newGuide(), notify: s.notify, dex: s.dex, moments: s.moments, momentShots: s.momentShots, note: s.note, calls: s.calls, firstDayPhase: s.firstDayPhase };
     }
   } catch {
     // 저장이 막혔거나 깨졌으면 새로 시작
@@ -499,7 +517,7 @@ export function restoreSave(data: string): Game | null {
 export function saveData(g: Game): string {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
-  const s: Save = { v: 1, world: WORLD, name: g.name, clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
+  const s: Save = { v: 1, world: WORLD, name: g.name, clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
   return JSON.stringify(s);
 }
 
@@ -689,10 +707,20 @@ export function goToWork(g: Game): GameTime {
   return t;
 }
 
-/** 잠자기: 다음 거래일 07:00으로 */
-export function goToSleep(g: Game): GameTime {
+/** 금요일 장 마감 뒤에 누른 잠자기에서 주말 장소를 고를 수 있다. */
+export function canChooseWeekend(g: Game, t: GameTime): boolean {
+  return t.minute >= TIME.afterClose && weekday(g.world.calendar.epochDayOf(t.day)) === 5;
+}
+
+/** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
+export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace }): GameTime | undefined {
   const t = tick(g);
+  if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
   const next = sleep(t);
+  const weekendPlace = decision?.weekendPlace;
+  g.weekendVisit = weekendPlace && canChooseWeekend(g, t)
+    ? { from: t, fromTotal: portfolio(g.account, world, t).total, weekendPlace }
+    : undefined;
   g.clock = { ...g.clock, game: next, real: Date.now() };
   sync(g.account, world, next);
   save(g);

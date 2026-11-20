@@ -8,6 +8,7 @@ import type { DailyFlag } from '../data/dailyLines.ts';
 import { eventArtFor } from '../data/eventArt.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
+import type { WeekendPlace } from '../data/weekend.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
@@ -28,6 +29,13 @@ export interface Away {
   fromTotal: number;
   /** 주말을 건너뛰고 일어난 아침인가 (요약의 딱지가 달라진다) */
   weekend?: boolean;
+  weekendPlace?: WeekendPlace;
+}
+
+/** 장소를 고른 뒤 다시 열면, 다음 거래일에 한해 주말 요약을 복원한다. */
+export function weekendAwayFor(game: Game, to: GameTime): Away | undefined {
+  const visit = game.weekendVisit;
+  if (visit && to.day === visit.from.day + 1) return { ...visit, weekend: true };
 }
 
 export function isAway(from: GameTime, to: GameTime): boolean {
@@ -58,6 +66,7 @@ export interface BackSummary {
   gap: string;
   /** 주말인가 (장이 쉰 날이 있다) */
   weekend: boolean;
+  weekendPlace?: WeekendPlace;
   /** 딱지 옆 때: 돌아옴은 "6월 16일 화 · 나흘 만에", 주말은 쉰 날들 "6월 13일 토 ~ 14일 일" */
   when: string;
   before: number;
@@ -240,6 +249,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     cards,
     gap: gapText(away.from, to),
     weekend,
+    weekendPlace: weekend ? away.weekendPlace : undefined,
     when: weekend ? rangeText(closed) : `${dateLabel(backDate(to))} · ${gapText(away.from, to)}`,
     before: base,
     after,

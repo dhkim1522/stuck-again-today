@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
+import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { backSummary, totalNow, type Away } from './back.ts';
@@ -61,6 +62,7 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
   );
 
   const diff = sum.after - sum.before;
+  const activity = sum.weekendPlace ? WEEKEND_PLACES[sum.weekendPlace] : undefined;
   return (
     <div className={`view back${devFlags.includes('still') ? ' still' : ''}`} inert={covered} onKeyDown={(e) => {
       if (!article) keepTabInside(e.currentTarget, e.nativeEvent);
@@ -123,6 +125,12 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
                 <span className={`t11 ${tone(Math.round(diff))}`}>
                   {won(sum.before)}원 → {won(sum.after)}원
                 </span>
+              </div>
+            )}
+            {activity && (
+              <div className="box px6">
+                <span className="t9 sub">{activity.title}</span>
+                <span className="t11">{activity.result}</span>
               </div>
             )}
             {sum.weekend

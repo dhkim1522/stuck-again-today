@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>첫 장 결산 비교</title>
+    <style>
+      @font-face {
+        font-family: Pretendard;
+        src: url("../../../../src/assets/fonts/PretendardVariable.woff2");
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0d1423;
+        color: #f2e8d7;
+        font-family: Pretendard, "Malgun Gothic", sans-serif;
+      }
+      header {
+        padding: 25px 24px 10px;
+        max-width: 1260px;
+        margin: auto;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0 0 8px;
+      }
+      header p {
+        font-size: 14px;
+        color: #bdc9db;
+        line-height: 1.5;
+        margin: 0;
+      }
+      .toolbar {
+        max-width: 1260px;
+        padding: 12px 24px 0;
+        margin: auto;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .toolbar button {
+        background: #25334d;
+        color: #e7edf5;
+        border: 1px solid #53647d;
+        border-radius: 4px;
+        padding: 10px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .toolbar button[aria-pressed="true"] {
+        background: #f2d19a;
+        color: #182236;
+        font-weight: 750;
+      }
+      .columns {
+        display: flex;
+        gap: 18px;
+        max-width: 1260px;
+        margin: auto;
+        padding: 16px 24px 30px;
+        overflow-x: auto;
+      }
+      .column {
+        width: 320px;
+        flex: none;
+      }
+      .column h2 {
+        font-size: 15px;
+        margin: 0 0 5px;
+      }
+      .column .description {
+        color: #bdc9db;
+        font-size: 12px;
+        line-height: 1.4;
+        height: 35px;
+        margin: 0 0 9px;
+      }
+      .phone {
+        height: 568px;
+        position: relative;
+        overflow: hidden;
+        background: #111a2b;
+        border: 1px solid #53617b;
+        border-radius: 4px;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        background: url("../../../../src/assets/redesign/scenes/homeNight.png")
+          center/cover no-repeat;
+      }
+      .phone.arrival .scene {
+        background-image: url("../../../../src/assets/redesign/scenes/wakeMorning.png");
+      }
+      .phone.arrival.move .scene {
+        background-image: url("../../../../src/assets/redesign/scenes/wakeMorningTwo.png");
+      }
+      .shade {
+        position: absolute;
+        inset: 0;
+        background: rgba(8, 15, 29, 0.6);
+      }
+      .hud {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: #101828ed;
+        border: 1px solid #485672;
+        padding: 5px 8px;
+        border-radius: 3px;
+      }
+      .hud strong {
+        font-size: 20px;
+      }
+      .hud span {
+        display: block;
+        font-size: 11px;
+        color: #bbcae0;
+      }
+      .icons {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        color: #ced7e5;
+        background: #101828d9;
+        padding: 8px;
+      }
+      .panel {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: 65px;
+        max-height: calc(100% - 80px);
+        display: flex;
+        flex-direction: column;
+        background: #172033;
+        border: 1px solid #53637e;
+        border-radius: 4px;
+        box-shadow: 0 8px 24px #0007;
+        overflow: hidden;
+      }
+      .panel-head {
+        flex: none;
+        padding: 10px 12px;
+        background: #25314a;
+        border-bottom: 1px solid #495c79;
+        font-weight: 750;
+        font-size: 16px;
+      }
+      .content {
+        padding: 11px 12px;
+        overflow: auto;
+        min-height: 0;
+        line-height: 1.35;
+      }
+      .eyebrow {
+        font-size: 11px;
+        color: #b7c9e1;
+        margin-bottom: 5px;
+      }
+      .content h3 {
+        font-size: 19px;
+        line-height: 1.25;
+        margin: 0 0 7px;
+      }
+      .money {
+        font-size: 23px;
+        font-weight: 800;
+        color: #f3d49e;
+      }
+      .card {
+        background: #25334d;
+        padding: 8px 10px;
+        border-radius: 3px;
+        margin-top: 8px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 13px;
+        padding: 3px 0;
+      }
+      .row b {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .muted {
+        font-size: 12px;
+        color: #bdcce0;
+        line-height: 1.4;
+      }
+      .divider {
+        border-top: 1px solid #53617a;
+        margin: 5px 0;
+      }
+      .foot {
+        padding: 0 12px 10px;
+        display: flex;
+        gap: 6px;
+        flex: none;
+      }
+      .btn {
+        min-height: 42px;
+        flex: 1;
+        border: 0;
+        border-radius: 3px;
+        background: #30405d;
+        color: #e9edf6;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 8px;
+        cursor: pointer;
+      }
+      .btn.primary {
+        background: #f3d29a;
+        color: #172033;
+      }
+      .btn:disabled {
+        background: #46546a;
+        color: #adb8c9;
+        cursor: default;
+      }
+      .btn:focus-visible,
+      .choice:focus-visible,
+      .toolbar button:focus-visible {
+        outline: 3px solid #81c5ff;
+        outline-offset: 2px;
+      }
+      .bottom {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 58px;
+        background: #172037ef;
+        border-top: 1px solid #45536c;
+        padding: 7px 12px;
+      }
+      .bottom small {
+        display: block;
+        color: #b5c6df;
+        font-size: 10px;
+      }
+      .bottom b {
+        font-size: 20px;
+      }
+      .choice {
+        width: 100%;
+        text-align: left;
+        background: #263650;
+        border: 1px solid #4a5d7a;
+        border-radius: 4px;
+        color: #f1e7d4;
+        padding: 9px 10px;
+        margin: 4px 0;
+        cursor: pointer;
+        font: inherit;
+      }
+      .choice strong,
+      .choice span {
+        display: block;
+      }
+      .choice span {
+        font-size: 12px;
+        color: #c2cee0;
+        margin-top: 3px;
+      }
+      .choice .sum {
+        color: #f3d29a;
+      }
+      .account-detail {
+        margin-top: 7px;
+        color: #c8d7e9;
+        font-size: 12px;
+      }
+      .account-detail summary {
+        cursor: pointer;
+        padding: 4px 0;
+      }
+      .status {
+        margin-top: 7px;
+        font-size: 12px;
+        color: #f1ce9b;
+      }
+      .caption {
+        max-width: 1260px;
+        margin: 0 auto 20px;
+        padding: 0 24px;
+        color: #aebdd1;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      @media (max-width: 600px) {
+        header {
+          padding: 15px 14px 8px;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        .toolbar {
+          padding: 8px 14px 0;
+        }
+        .columns {
+          padding: 12px 14px 25px;
+        }
+        .column {
+          width: min(320px, calc(100vw - 28px));
+        }
+        .caption {
+          padding: 0 14px;
+        }
+        .phone {
+          height: 568px;
+        }
+      }
+      .scene-actions {
+        position: absolute;
+        right: 12px;
+        bottom: 72px;
+      }
+      .scene-actions .btn {
+        padding: 8px 14px;
+      }
+      body.mobile-view header,
+      body.mobile-view .toolbar,
+      body.mobile-view .caption,
+      body.mobile-view .column h2,
+      body.mobile-view .column .description {
+        display: none;
+      }
+      body.mobile-view .columns {
+        display: block;
+        padding: 0;
+        margin: 0;
+        overflow: hidden;
+      }
+      body.mobile-view .column {
+        width: 320px;
+      }
+      body.mobile-view .phone {
+        height: 568px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>첫 장 목표를 확인하는 방법</h1>
+      <p>
+        같은 계좌와 20시 결산을 기준으로 비교해요. 버튼을 눌러 정리와 주거
+        선택까지 살펴볼 수 있어요.
+      </p>
+    </header>
+    <nav class="toolbar" aria-label="비교할 계좌">
+      <button type="button" data-case="short" aria-pressed="true">
+        목표에 조금 모자랄 때</button
+      ><button type="button" data-case="success" aria-pressed="false">
+        목표에 도달했을 때
+      </button>
+    </nav>
+    <main class="columns" id="columns"></main>
+    <p class="caption">
+      시안의 금액과 나이는 검토 예시입니다. 각 안의 버튼을 직접 눌러볼 수
+      있습니다.<br />검토 메모 · 정규장 마감 뒤 새로 매수한 주식이 남아 있으면
+      당일 정리 보류를 검토합니다.
+    </p>
+    <script>
+      const cases = {
+        short: {
+          date: "1월 13일 화요일",
+          net: "5,052,000",
+          goal: "5,050,000",
+          after: "5,026,500",
+          cash: "3,739,500",
+          sale: "1,287,000",
+          debt: "0",
+          stock: "미래칩스 30주 × 42,900원",
+          short: "23,500",
+          pnl: "+97,500",
+        },
+        success: {
+          date: "1월 23일 금요일",
+          net: "5,900,000",
+          goal: "5,800,000",
+          after: "5,900,000",
+          cash: "5,000,000",
+          sale: "1,200,000",
+          debt: "300,000",
+          stock: "보유 주식 10주 × 120,000원",
+          short: null,
+          pnl: "+100,000",
+        },
+      };
+      let selected = "short";
+      const stages = {
+        current: "settlement",
+        a: "settlement",
+        b: "settlement",
+      };
+      const homes = { a: "stay", b: "stay" };
+      const root = document.querySelector("#columns");
+      const btn = (label, action, primary = false, disabled = false) =>
+        `<button type="button" class="btn${primary ? " primary" : ""}" data-action="${action}"${disabled ? " disabled" : ""}>${label}</button>`;
+      const row = (label, value) =>
+        `<div class="row"><span>${label}</span><b>${value}</b></div>`;
+      function panel(head, body, foot) {
+        return `<section class="panel" role="region" aria-label="${head}"><div class="panel-head">${head}</div><div class="content">${body}</div><div class="foot">${foot}</div></section>`;
+      }
+      function frame(content, c, mode = "") {
+        const arrival = [
+          "stay",
+          "move",
+          "started-stay",
+          "started-move",
+        ].includes(mode);
+        const started = mode.startsWith("started-");
+        const moving = mode.endsWith("move");
+        const cash = arrival
+          ? moving
+            ? started
+              ? "4,375,000"
+              : "4,400,000"
+            : started
+              ? "5,875,000"
+              : "5,900,000"
+          : c.net;
+        return `<div class="phone${arrival ? " arrival " + (moving ? "move" : "stay") : ""}"><div class="scene"></div><div class="shade"></div><div class="hud"><strong>${arrival ? "07:00" : "20:00"}</strong><span>${arrival ? "3년 뒤 · 아침" : c.date}</span></div><div class="icons" aria-hidden="true">▤　♧　⚙</div>${content}<div class="bottom"><small>⌃ 개미증권 · 총 자산</small><b>${cash}원</b></div></div>`;
+      }
+      function settlement(c, kind) {
+        const summary = `<div class="eyebrow">${c.date}</div><h3>오늘의 손익</h3><div class="money">${c.pnl}원</div>`;
+        const account = `${row("보유 주식", selected === "short" ? "1,312,500원" : "1,200,000원")}${row("현금", c.cash + "원")}${row("신용 잔액", (c.debt === "0" ? "" : "−") + c.debt + "원")}`;
+        let body = summary;
+        let footer = btn("닫기", "close");
+        if (kind === "current") {
+          body += `<div class="card">${row("현재 순자산", c.net + "원")}${account}</div>`;
+        }
+        if (kind === "a") {
+          body += `<div class="card"><div class="eyebrow">첫 목돈 모으기 · 목표 ${c.goal}원</div>${row("현재 순자산", c.net + "원")}${row("정리 후 현금", c.after + "원")}<div class="status">${c.short ? "목표까지 " + c.short + "원 남았어요" : "목표 금액에 도달했어요"}</div><div class="muted">1월 ${selected === "short" ? "13" : "23"}일 15:30 정규장 종가 기준</div></div><details class="account-detail"><summary>계좌 상세</summary>${account}</details>`;
+          footer =
+            btn("닫기", "close") + btn("정리 내역 보기", "details", true);
+        }
+        if (kind === "b") {
+          body += `<div class="card">${row("현재 순자산", c.net + "원")}${account}</div>`;
+          footer = btn("닫기", "close") + btn("첫 장 목표 보기", "goal", true);
+        }
+        return frame(panel("오늘의 결산", body, footer), c);
+      }
+      function goal(c) {
+        return frame(
+          panel(
+            "첫 목돈 모으기",
+            `<div class="eyebrow">${c.date} · 목표 ${c.goal}원</div><h3>${c.short ? "첫 목돈을 모으는 중" : "목표 금액에 도달했어요"}</h3><div class="card">${row("현재 순자산", c.net + "원")}${row("정리 후 현금", c.after + "원")}<div class="status">${c.short ? "목표까지 " + c.short + "원 남았어요" : "다음 장을 준비할 수 있어요"}</div></div><p class="muted">정리 후 현금은 15:30 정규장 종가로 주식을 팔고 신용을 갚은 금액이에요.</p>`,
+            btn("돌아가기", "settlement") +
+              btn("정리 내역 보기", "details", true),
+          ),
+          c,
+        );
+      }
+      function details(c, kind) {
+        const missing = c.short
+          ? `<p class="status">목표까지 ${c.short}원 남았어요.</p>`
+          : "";
+        const body = `<div class="eyebrow">${c.date} · 15:30 정규장 종가</div><h3>${c.short ? "정리 내역을 확인해요" : "주식을 정리할까요?"}</h3><div class="muted">${c.stock}${selected === "short" ? " · 1,287,000원" : ""}</div><div class="card">${row("현재 현금", c.cash + "원")}${row("보유 주식 매도", "+" + c.sale + "원")}${row("신용 상환", (c.debt === "0" ? "" : "−") + c.debt + "원")}<div class="divider"></div>${row("정리 후 현금", c.after + "원")}${row("목표 금액", c.goal + "원")}</div>${missing}<p class="muted">종가가 하한가인 주식은 정리할 수 없어요.</p>`;
+        return frame(
+          panel(
+            "다음 장 준비",
+            body,
+            btn("돌아가기", kind === "b" ? "goal" : "settlement") +
+              btn("전량 정리", "choice", true, !!c.short),
+          ),
+          c,
+        );
+      }
+      function choice(c) {
+        return frame(
+          panel(
+            "갈림길",
+            `<div class="eyebrow">첫 목돈 · 정리 후 ${c.after}원</div><h3>어디에서 살까?</h3><div class="muted">이사할지, 지금 집에서 돈을 더 모을지 골라요.</div><button type="button" class="choice" data-action="move"><strong>투룸으로 이사하기</strong><span>이사비 −1,500,000원 · 월세 850,000원</span><span class="sum">남는 현금 4,400,000원</span></button><button type="button" class="choice" data-action="stay"><strong>원룸에 계속 살기</strong><span>이사비 없음 · 월세 650,000원</span><span class="sum">남는 현금 5,900,000원</span></button>`,
+            "",
+          ),
+          c,
+        );
+      }
+      function arrive(c, mode) {
+        const moving = mode === "move";
+        return frame(
+          panel(
+            "다음 장",
+            `<div class="eyebrow">3년 후 · 서른한 살</div><h3>${moving ? "새 집에서 맞는 아침" : "익숙한 방에서 맞는 아침"}</h3><div class="card">${row("도착 직후 현금", moving ? "4,400,000원" : "5,900,000원")}${row("첫 아침 생활비", "−25,000원")}<div class="divider"></div>${row("아침 지출 후 현금", moving ? "4,375,000원" : "5,875,000원")}${row("월세", moving ? "850,000원" : "650,000원")}</div>`,
+            btn("다음 장 시작", "start", true),
+          ),
+          c,
+          mode,
+        );
+      }
+      function scene(c) {
+        return frame(
+          `<div class="scene-actions">${btn("결산 다시 보기", "settlement", true)}</div>`,
+          c,
+        );
+      }
+      function started(c, home) {
+        return frame(
+          panel(
+            "새로운 아침",
+            `<h3>다음 장을 시작해요</h3><div class="card">${row("첫 아침 생활비", "−25,000원")}${row("남은 현금", home === "move" ? "4,375,000원" : "5,875,000원")}</div>`,
+            "",
+          ),
+          c,
+          "started-" + home,
+        );
+      }
+      function makeColumn(id, title, desc, c) {
+        const state = stages[id];
+        let view;
+        if (state === "settlement") view = settlement(c, id);
+        else if (state === "closed") view = scene(c);
+        else if (state === "goal") view = goal(c);
+        else if (state === "details") view = details(c, id);
+        else if (state === "choice") view = choice(c);
+        else if (state === "started") view = started(c, homes[id]);
+        else view = arrive(c, state);
+        return `<section class="column" data-column="${id}"><h2>${title}</h2><p class="description">${desc}</p>${view}</section>`;
+      }
+      function render() {
+        const c = cases[selected];
+        const a = makeColumn(
+          "a",
+          "A안 · 결산에서 함께 보기 · 추천",
+          "결산에서 두 금액을 보고 정리 내역으로 가요.",
+          c,
+        );
+        root.innerHTML = document.body.classList.contains("mobile-view")
+          ? a
+          : makeColumn(
+              "current",
+              "현재 · 하루 결산",
+              "기존 결산에서 같은 계좌를 확인해요.",
+              c,
+            ) +
+            a +
+            makeColumn(
+              "b",
+              "B안 · 목표 화면에서 보기",
+              "결산에서 목표 화면을 열어 두 금액을 확인해요.",
+              c,
+            );
+        document
+          .querySelectorAll("[data-case]")
+          .forEach((b) =>
+            b.setAttribute("aria-pressed", String(b.dataset.case === selected)),
+          );
+      }
+      document.querySelector(".toolbar").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-case]");
+        if (!b) return;
+        selected = b.dataset.case;
+        stages.current = stages.a = stages.b = "settlement";
+        render();
+      });
+      root.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-action]");
+        if (!b) return;
+        const id = b.closest("[data-column]").dataset.column;
+        const action = b.dataset.action;
+        if (action === "move" || action === "stay") homes[id] = action;
+        stages[id] =
+          action === "close"
+            ? "closed"
+            : action === "start"
+              ? "started"
+              : action;
+        render();
+        const target = root.querySelector(
+          `[data-column="${id}"] [data-action]`,
+        );
+        target?.focus({ preventScroll: true });
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        const col = document.activeElement?.closest("[data-column]");
+        if (!col) return;
+        const id = col.dataset.column;
+        if (
+          stages[id] === "settlement" ||
+          stages[id] === "goal" ||
+          stages[id] === "details"
+        ) {
+          stages[id] = "closed";
+          render();
+          root
+            .querySelector(`[data-column="${id}"] [data-action]`)
+            ?.focus({ preventScroll: true });
+        }
+      });
+      if (location.hash === "#success") selected = "success";
+      if (location.hash === "#mobile-a")
+        document.body.classList.add("mobile-view");
+      render();
+    </script>
+  </body>
+</html>

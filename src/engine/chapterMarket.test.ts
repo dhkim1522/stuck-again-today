@@ -59,6 +59,20 @@ describe('장별 시장 진입', () => {
       { ...saved, list: [...saved.list].reverse() }]) {
       expect(() => openChapterMarket(market, holidays, invalid)).toThrow(/checkpoint/);
     }
+    const history = saved.history!;
+    for (const invalid of [{ ...history, dataVersion: 'old' }, { ...history, firstDay: 1 },
+      { ...history, entryDate: startDate }, { ...history, days: history.days.slice(1) },
+      { ...history, days: [...history.days].reverse() }]) {
+      expect(() => openChapterMarket(market, holidays, { ...saved, history: invalid })).toThrow(/history/);
+    }
+    const day = history.days[0]!;
+    const [id, stock] = Object.entries(day.stocks)[0]!;
+    for (const badDay of [{ ...day, stocks: {} }, { ...day, news: {} },
+      ...[stock.samples.slice(1), stock.samples.map(() => null)].map(samples =>
+        ({ ...day, stocks: { ...day.stocks, [id]: { ...stock, samples } } }))]) {
+      const invalid = JSON.parse(JSON.stringify({ ...saved, history: { ...history, days: [badDay, ...history.days.slice(1)] } }));
+      expect(() => openChapterMarket(market, holidays, invalid)).toThrow(/history/);
+    }
   });
 
   it('시장 첫날은 아침 하나를 쓰고 닫힌 날짜와 잘못된 날짜는 거절한다', () => {

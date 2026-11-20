@@ -3,12 +3,14 @@ import { Calendar, dateToEpochDay, epochDayToDate } from './calendar.ts';
 import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
 import { chapterMarketVersion } from './checkpoints.ts';
 import { createEventSource, type EventState } from './events.ts';
+import { attachHistory, HISTORY_DAYS, sampleStocks, type HistoryDay, type MarketHistory } from './marketHistory.ts';
 import { World, type Checkpoint } from './world.ts';
 
 export interface ChapterCheckpoints {
   dataVersion: string;
   entryDate: string;
   list: Checkpoint<EventState>[];
+  history?: MarketHistory;
 }
 
 function checkDate(date: string) {
@@ -41,6 +43,7 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
       throw new Error('Chapter checkpoint mismatch');
     }
     world.addCheckpoints(saved.list);
+    if (saved.history !== undefined) attachHistory(world, dataVersion, entryDay, saved.history);
   }
   return { world, dataVersion, entryDay } satisfies ChapterWorld & { entryDay: number };
 }
@@ -48,5 +51,13 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
 /** 배포 자료를 만들 때 호출한다. 개장 전 가격은 전 거래일의 애프터장 마감가를 쓴다. */
 export function prepareChapterCheckpoints(market: ChapterMarket, holidays: typeof HOLIDAYS): ChapterCheckpoints {
   const { world, entryDay, dataVersion } = openChapterMarket(market, holidays);
-  return { dataVersion, entryDate: market.entryDate, list: checkpointDays(entryDay).map(day => world.checkpoint(day)) };
+  const list = checkpointDays(entryDay).map(day => world.checkpoint(day));
+  const firstDay = Math.max(0, entryDay - HISTORY_DAYS);
+  const days: HistoryDay[] = [];
+  for (let n = firstDay; n < entryDay; n++) {
+    const { date, stocks, news } = world.day(n);
+    days.push({ date, news, stocks: sampleStocks(stocks) });
+  }
+  const entryDate = market.entryDate;
+  return { dataVersion, entryDate, list, history: { format: 1, dataVersion, entryDate, firstDay, days } };
 }

@@ -3,11 +3,12 @@
 import { SECTORS } from '../data/sectors.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
+import { historyDay } from '../engine/marketHistory.ts';
 import { epochDayToDate, dateToEpochDay } from '../engine/calendar.ts';
 import type { GameWorld } from '../engine/player.ts';
 import { dateLabel, pct } from './format.ts';
 import { world as legacyWorld } from './game.ts';
-import { quote, refPrice, stockOf } from './market.ts';
+import { quote, stockOf } from './market.ts';
 
 /** 소식과, 그 소식이 주가에 반영된 거래일 (주말 소식은 다음 개장일) */
 export interface NewsEntry {
@@ -18,8 +19,7 @@ export interface NewsEntry {
 /** 거래일 n에 딸린 소식 중 t 시각까지 나온 것 */
 function shownOn(n: number, t: GameTime, world: GameWorld): NewsEntry[] {
   const date = world.calendar.dateOf(n);
-  return world
-    .day(n)
+  return (historyDay(world, n) ?? world.day(n))
     .news.filter((x) => n < t.day || x.date < date || x.minute <= t.minute)
     .map((item) => ({ item, day: n }));
 }
@@ -73,8 +73,8 @@ export function recentNews(t: GameTime, days = 5, world = legacyWorld): { label:
 /** 그 거래일의 등락률 (오늘이면 지금까지). 증권 앱과 같은 기준: 전날 정규장 종가 → 그날 정규장 종가 */
 function changeOn(id: string, n: number, t: GameTime, world: GameWorld): number | undefined {
   if (n === t.day) return quote(id, t, world).change;
-  const s = world.day(n).stocks[id];
-  return s ? s.regularClose / refPrice(id, n, world) - 1 : undefined;
+  const s = (historyDay(world, n) ?? world.day(n)).stocks[id];
+  return s ? s.regularClose / s.base - 1 : undefined;
 }
 
 function average(ids: string[], n: number, t: GameTime, world: GameWorld): number {

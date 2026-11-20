@@ -8,6 +8,7 @@ import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
+import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay } from '../engine/marketHistory.ts';
 import { portfolio, type Account, type GameWorld } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
 
@@ -56,6 +57,8 @@ export interface Quote {
 /** 거래일마다 종목의 20:00 마지막 값. 같은 날을 여러 번 묻는 일이 많아 따로 기억해 둔다 */
 const closesByWorld = new WeakMap<GameWorld, Map<number, Map<string, number>>>();
 function closeOf(id: string, day: number, world: GameWorld): number | undefined {
+  const history = historyDay(world, day);
+  if (history) return history.stocks[id]?.close;
   let closes = closesByWorld.get(world);
   if (!closes) {
     closes = new Map();
@@ -75,7 +78,8 @@ function closeOf(id: string, day: number, world: GameWorld): number | undefined 
  * 엔진의 상·하한가 폭도 이 값에서 재므로 상한가는 딱 +30%. 장 끝난 뒤 저녁 움직임은 Quote.after로 따로.
  */
 export function refPrice(id: string, day: number, world = legacyWorld): number {
-  return world.day(day).stocks[id]?.base ?? stockOf(id).price;
+  const dayData = historyDay(world, day) ?? world.day(day);
+  return dayData.stocks[id]?.base ?? stockOf(id).price;
 }
 
 /**
@@ -127,13 +131,15 @@ export const RANGES: { id: Range; name: string; days: number; perDay: number }[]
   { id: 'd', name: '1일', days: 1, perDay: MINUTES_PER_DAY },
   { id: 'w', name: '1주', days: 5, perDay: 48 },
   { id: 'm', name: '1달', days: 21, perDay: 12 },
-  { id: 'q', name: '3달', days: 63, perDay: 4 },
+  { id: 'q', name: '3달', days: HISTORY_DAYS, perDay: 4 },
 ];
 
-/** 지난 날의 가격을 30분마다 하나씩 줄여 기억해 둔다 (하루를 다시 계산하는 데 시간이 들어서) */
-const STEP = 15;
-const pastByWorld = new WeakMap<GameWorld, Map<number, Map<string, Float64Array>>>();
-function sampled(day: number, world: GameWorld): Map<string, Float64Array> {
+/** 준비한 날은 저장된 15분 표본을 읽고, 다른 날은 처음 열 때 만들어 기억한다. */
+type SampledStocks = HistoryDay['stocks'];
+const pastByWorld = new WeakMap<GameWorld, Map<number, SampledStocks>>();
+function sampled(day: number, world: GameWorld): SampledStocks {
+  const history = historyDay(world, day);
+  if (history) return history.stocks;
   let past = pastByWorld.get(world);
   if (!past) {
     past = new Map();
@@ -141,12 +147,7 @@ function sampled(day: number, world: GameWorld): Map<string, Float64Array> {
   }
   let m = past.get(day);
   if (!m) {
-    m = new Map();
-    for (const [id, s] of Object.entries(world.day(day).stocks)) {
-      const a = new Float64Array(MINUTES_PER_DAY / STEP);
-      for (let i = 0; i < a.length; i++) a[i] = s.prices[(i + 1) * STEP - 1]!;
-      m.set(id, a);
-    }
+    m = sampleStocks(world.day(day).stocks);
     past.set(day, m);
     if (past.size > 90) past.delete(past.keys().next().value!);
   }
@@ -171,21 +172,22 @@ export function series(id: string, range: Range, t: GameTime, world = legacyWorl
     return { s, base: q.base, label: before ? '어제' : '오늘' };
   }
   const first = Math.max(0, day - r.days + 1);
+  const per = MINUTES_PER_DAY / r.perDay;
   const s: number[] = [];
   let base = q.base;
   for (let n = first; n <= day; n++) {
-    const today = n === day;
-    const d = world.day(n).stocks[id];
-    if (!d) continue;
-    if (!s.length) base = refPrice(id, n, world);
-    const per = MINUTES_PER_DAY / r.perDay;
-    const upto = today ? idx : MINUTES_PER_DAY - 1;
-    if (today && n === t.day) {
-      for (let m = per - 1; m <= upto; m += per) s.push(d.prices[m]!);
-      if (upto >= 0 && (upto + 1) % per !== 0) s.push(d.prices[upto]!);
+    if (n === t.day) {
+      const d = world.day(n).stocks[id];
+      if (!d) continue;
+      if (!s.length) base = d.base;
+      for (let m = per - 1; m <= idx; m += per) s.push(d.prices[m]!);
+      if (idx >= 0 && (idx + 1) % per !== 0) s.push(d.prices[idx]!);
     } else {
-      const a = sampled(n, world).get(id)!;
-      const k = per / STEP;
+      const past = sampled(n, world)[id];
+      if (!past) continue;
+      if (!s.length) base = past.base;
+      const a = past.samples;
+      const k = per / SAMPLE_MINUTES;
       for (let i = k - 1; i < a.length; i += k) s.push(a[i]!);
     }
   }
@@ -207,7 +209,7 @@ export function latestNews(id: string, t: GameTime, world = legacyWorld): StockN
   const date = world.calendar.dateOf(t.day);
   for (const n of [t.day, t.day - 1]) {
     if (n < 0) continue;
-    const list = world.day(n).news.filter((x) => x.stock === id && (n < t.day || x.date < date || x.minute <= t.minute));
+    const list = (historyDay(world, n) ?? world.day(n)).news.filter((x) => x.stock === id && (n < t.day || x.date < date || x.minute <= t.minute));
     const item = list[list.length - 1];
     if (item) return { item, day: n, when: n === t.day && item.date === date ? formatMinute(item.minute) : '어제' };
   }

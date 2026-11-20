@@ -222,7 +222,7 @@ function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number
   frameRef.current = frame;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const g = ref.current!.getContext('2d')!;
     let last = -1e9;
     let raf = 0;
@@ -235,7 +235,8 @@ function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number
       } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(loop);
+    if (framePhase === 'payment') loop(performance.now());
+    else raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [framePhase]);
   return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
@@ -740,27 +741,10 @@ function Play({ game, firstMorning, onLobby }: {
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
   const [fork, setFork] = useState<ForkShown | null>(null);
   const [choice, setChoice] = useState<
-    | { receipt: ChoiceReceipt; phase: 'payment'; start: number }
+    | { receipt: ChoiceReceipt; phase: 'arrival' | 'payment'; start: number }
     | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string }
     | null
   >(null);
-  useEffect(() => {
-    if (!choice) return;
-    const winding = choice.phase === 'clock';
-    const duration = winding ? CHOICE_CLOCK_MS : CHOICE_PAYMENT_MS;
-    const id = window.setTimeout(() => {
-      if (winding && choice.receipt.cash < 0 && !document.hidden) {
-        setChoice({ receipt: choice.receipt, phase: 'payment', start: performance.now() });
-        play('payment');
-      } else setChoice(null);
-    }, Math.max(0, choice.start + duration - performance.now()));
-    const hide = () => { if (document.hidden) setChoice(null); };
-    document.addEventListener('visibilitychange', hide);
-    return () => {
-      clearTimeout(id);
-      document.removeEventListener('visibilitychange', hide);
-    };
-  }, [choice]);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
     if (!document.hidden && !away && !anim && !choice) touch(game, t);
@@ -1169,6 +1153,42 @@ function Play({ game, firstMorning, onLobby }: {
     ff: ffShow,
   };
 
+  useEffect(() => {
+    if (!choice) return;
+    const duration = choice.phase === 'clock' ? CHOICE_CLOCK_MS : choice.phase === 'payment' ? CHOICE_PAYMENT_MS : 0;
+    const destination = choice.phase !== 'payment' && choice.receipt.cash < 0 ? preparePixelDesign(live.current.sceneName) : undefined;
+    let active = true;
+    let fallback: number | undefined;
+    const showPayment = () => {
+      if (!active || document.hidden) return;
+      active = false;
+      clearTimeout(fallback);
+      setChoice({ receipt: choice.receipt, phase: 'payment', start: performance.now() });
+      play('payment');
+    };
+    const id = window.setTimeout(() => {
+      if (!destination || document.hidden) {
+        setChoice(null);
+        return;
+      }
+      // 그림이 준비되면 바로 표시하되, 느린 로드가 결산이나 다음 조작을 막지 않게 한다.
+      fallback = window.setTimeout(showPayment, 650);
+      void destination.then(showPayment, showPayment);
+    }, Math.max(0, choice.start + duration - performance.now()));
+    const hide = () => {
+      if (!document.hidden) return;
+      active = false;
+      setChoice(null);
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      active = false;
+      clearTimeout(id);
+      clearTimeout(fallback);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [choice]);
+
   const clockRef = useRef<HTMLSpanElement>(null);
   const placeRef = useRef<HTMLSpanElement>(null);
   const dateRef = useRef<HTMLSpanElement>(null);
@@ -1207,7 +1227,7 @@ function Play({ game, firstMorning, onLobby }: {
       }
       clock = formatMinute(advance(choice.receipt.from, choice.receipt.minutes * f).minute);
       cut.current = { name, at: -1e9 };
-    } else if (choice?.phase === 'payment') {
+    } else if (choice) {
       clock = formatMinute(choice.receipt.to.minute);
       cut.current = { name, at: -1e9 };
     } else if (L.ff && !a) {
@@ -1443,8 +1463,8 @@ function Play({ game, firstMorning, onLobby }: {
       const { sceneName: scene, opt, place } = live.current;
       setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place });
     } else if (result.cash < 0) {
-      setChoice({ receipt: result, phase: 'payment', start: performance.now() });
-      play('payment');
+      setChoice({ receipt: result, phase: result.minutes ? 'arrival' : 'payment', start: performance.now() });
+      if (!result.minutes) play('payment');
     }
     setT(result.to);
   };

@@ -8,6 +8,7 @@
 // - 친구 화면(2026-11-16): 화면이 보이는 동안 1분마다 접속 신호, 친구 목록(접속·안 읽은 메시지)은 15초마다(친구 창이 열려 있으면 5초),
 //   열린 대화는 4초마다 새 메시지를 받고 읽은 것으로 한다. 폰 푸시는 보내지 않는다(사용자 결정).
 
+import { chapterEdition } from '../edition.ts';
 import * as net from '../net/index.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { LOTTERY } from '../data/lottery.ts';
@@ -65,7 +66,7 @@ function load(): Cache {
   }
 }
 
-let cache: Cache = typeof localStorage === 'undefined' ? empty() : load();
+let cache: Cache = chapterEdition || typeof localStorage === 'undefined' ? empty() : load();
 let ver = 0;
 const subs = new Set<() => void>();
 const sessionSubs = new Set<() => void>();

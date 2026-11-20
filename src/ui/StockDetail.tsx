@@ -125,6 +125,7 @@ export function StockDetail({
   const [range, setRange] = useState<Range>('d');
   const [order, setOrder] = useState<Side | null>(() => !sourceNews && devFlags.includes('buy') ? 'buy' : null);
   const [done, setDone] = useState<Done | null>(null);
+  const placing = useRef(false);
   // 주문과 체결 확인이 끝나거나 이 종목 화면이 닫힐 때까지 속보에 주문 종목을 알려 준다.
   useLayoutEffect(() => {
     if (!order) return;
@@ -133,6 +134,7 @@ export function StockDetail({
   }, [id, onOrderStock, order]);
   // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
   useBackStep(!!order, 3, () => {
+    if (placing.current) return;
     setDone(null);
     setOrder(null);
   });
@@ -279,9 +281,10 @@ export function StockDetail({
           t={t}
           id={id}
           side={order}
+          placing={placing}
+          sourceNews={sourceNews}
           onBack={() => setOrder(null)}
           onDone={(r) => {
-            traded(game, id, r.side, r.price, t, sourceNews);
             setDone(r);
             onChange();
           }}
@@ -300,7 +303,16 @@ export function StockDetail({
   );
 }
 
-function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime; id: string; side: Side; onBack: () => void; onDone: (d: Done) => void }) {
+function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
+  game: Game;
+  t: GameTime;
+  id: string;
+  side: Side;
+  placing: { current: boolean };
+  sourceNews?: NewsEntry;
+  onBack: () => void;
+  onDone: (d: Done) => void;
+}) {
   const a = game.account;
   const [typed, setTyped] = useState('');
   // "최대"는 가격이 바뀔 때도 주문 가능 수량을 따라간다. 직접 입력한 수량은 그대로 둔다.
@@ -364,6 +376,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     setTyped(value.replace(/[０-９，]/g, (ch) => ch.normalize('NFKC')));
   };
   const cancel = () => {
+    if (placing.current) return;
     input.current?.blur();
     onBack();
   };
@@ -375,15 +388,24 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     setFail('');
     setMode(m);
   };
-  const go = () => {
-    if (!ready) return;
+  const [saving, setSaving] = useState(false);
+  const go = async () => {
+    if (!ready || placing.current) return;
     input.current?.blur();
     const r = isBuy ? buy(a, game.world, t, id, qty, pay) : sell(a, game.world, t, id, qty);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
     }
-    save(game);
+    traded(game, id, side, r.price, t, sourceNews);
+    const committed = save(game);
+    if (committed) {
+      placing.current = true;
+      setSaving(true);
+      if (!await committed) return;
+      placing.current = false;
+      setSaving(false);
+    }
     play(isBuy ? 'buy' : 'sell');
     track('trade', credit ? { side, credit: true } : { side });
     onDone({ side, qty: r.qty, price: r.price, amount: r.amount, pnl: r.pnl, loan: r.loan, repaid: r.repaid });
@@ -410,7 +432,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const repay = !isBuy ? Math.min(debt, cost) : 0;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
   return (
-    <div className="over trade-order" data-keyboard={keyboard || undefined}>
+    <div className="over trade-order" inert={saving} aria-busy={saving} data-keyboard={keyboard || undefined}>
       <PanelHeader
         className="bar trade-header"
         title={<span className="t11b">{q.stock.name} {name}</span>}
@@ -542,7 +564,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
       </div>
       <div className="acts">
         <button type="button" className="act ui-action t11b order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</button>
-        <button type="button" className={`act ui-action t11b ${side}`} disabled={!ready} onPointerDown={keepInputFocus} onClick={go}>
+        <button type="button" className={`act ui-action t11b ${side}`} disabled={saving || !ready} onPointerDown={keepInputFocus} onClick={go}>
           {qty ? `${won(qty)}주 ${name}` : name}
         </button>
       </div>

@@ -4,14 +4,15 @@ const DATABASE = 'stuck-again-today-chapters';
 const STORE = 'progress';
 const SLOT = 'current';
 
-type StoreFailure = { ok: false; reason: 'unavailable' | 'storageFailure' | 'unsupportedVersion' | 'corrupt' | 'conflict' | 'invalidProgress' };
+export type StoreFailure = { ok: false; reason: 'unavailable' | 'storageFailure' | 'unsupportedVersion' | 'corrupt' | 'conflict' | 'invalidProgress' };
 type StoreResult = { ok: true; progress: ChapterProgress | null } | StoreFailure;
-type Write = { expected: ChapterCursor | null; next: ChapterProgress };
+type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean };
 
-function allowedWrite(current: ChapterProgress | null, { expected, next }: Write): boolean {
+function allowedWrite(current: ChapterProgress | null, { expected, next, restart }: Write): boolean {
   if (!current || !expected) {
     return current === null && expected === null && next.revision === 0 && next.chapter === 1 && next.phase === 'playing';
   }
+  if (restart) return next.runId !== current.runId && next.revision === 0 && next.chapter === 1 && next.phase === 'playing';
   if (next.runId !== current.runId || next.revision !== current.revision + 1) return false;
   if (current.phase === 'choice') return next.chapter === current.chapter + 1 && next.phase === 'arrival';
   return next.chapter === current.chapter && (next.phase === 'playing' || (current.phase === 'playing' && next.phase === 'choice'));
@@ -102,9 +103,9 @@ export function loadChapter(): Promise<StoreResult> {
 }
 
 /** 첫 생성에는 null, 그 뒤에는 화면이 마지막으로 읽은 커서를 넘긴다. 충돌하면 loadChapter로 다시 읽는다. */
-export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress): Promise<StoreResult> {
+export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress, restart = false): Promise<StoreResult> {
   try {
-    const write = structuredClone({ expected, next });
+    const write = structuredClone({ expected, next, restart });
     if (!isChapterProgress(write.next)) return { ok: false, reason: 'invalidProgress' };
     return await access(write);
   } catch {

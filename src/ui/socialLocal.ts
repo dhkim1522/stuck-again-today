@@ -4,6 +4,7 @@
 //   (마지막으로 게임을 한 때는 대개 몇 분~몇 시간 전, 가끔 접속 중). 가짜 친구는 답장하지 않는다.
 // - 비밀번호는 흉내만(이 브라우저에 섞은 값으로), 지문 로그인은 등록했다는 표시만 남긴다. 진짜 일은 서버(src/net/)가 한다.
 
+import { chapterEdition } from '../edition.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { LOTTERY, drawPrize } from '../data/lottery.ts';
 import { MONEY } from '../data/money.ts';
@@ -134,6 +135,7 @@ function devStore(): Store {
 }
 
 function load(): Store {
+  if (chapterEdition) return empty();
   if (devMode) return devStore();
   try {
     return { ...empty(), ...(JSON.parse(localStorage.getItem(KEY) ?? 'null') as Store | null) };

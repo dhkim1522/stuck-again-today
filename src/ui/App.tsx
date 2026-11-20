@@ -1,6 +1,7 @@
 // 게임 화면. 로비에서 시작하거나 이어서 하루를 보내고 밤에 잠든다.
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
+import { chapterEdition } from '../edition.ts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
@@ -69,10 +70,20 @@ import './lobby.css';
 
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
-const entryInvite = devMode || toolsRequested ? null : captureEntryInvite();
+const entryInvite = chapterEdition || devMode || toolsRequested ? null : captureEntryInvite();
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
+
+export function useAudioUnlock() {
+  useEffect(() => {
+    const evs = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+    for (const e of evs) window.addEventListener(e, unlock, true);
+    return () => {
+      for (const e of evs) window.removeEventListener(e, unlock, true);
+    };
+  }, []);
+}
 
 export function App() {
   const [game, setGame] = useState<Game | null>(() => {
@@ -97,13 +108,7 @@ export function App() {
   }, [game, entryInvite]);
   // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다.
   // 손가락 누름은 pointerdown 때는 아직 "누름"으로 쳐 주지 않아(크롬은 손을 뗄 때 쳐 준다) 떼는 때와 click에서도 연다
-  useEffect(() => {
-    const evs = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
-    for (const e of evs) window.addEventListener(e, unlock, true);
-    return () => {
-      for (const e of evs) window.removeEventListener(e, unlock, true);
-    };
-  }, []);
+  useAudioUnlock();
   return (
     <Stage>
       {opening ? (
@@ -158,7 +163,7 @@ export function App() {
 }
 
 /** 세로 폰에서는 390칸을 가로폭에 맞추고, 세로 칸 수를 화면 높이에 맞춘다. */
-function Stage({ children }: { children: ReactNode }) {
+export function Stage({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const stage = ref.current!;
@@ -244,7 +249,7 @@ function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-function StartView({ game, onContinue, onStart }: { game: Game | null; onContinue: () => void; onStart: (name: string, restart: boolean) => boolean }) {
+export function StartView({ game, onContinue, onStart }: { game: Game | null; onContinue: () => void; onStart: (name: string, restart: boolean) => boolean | Promise<boolean> }) {
   const [step, setStep] = useState<'confirm' | 'start' | 'restart' | null>(null);
   const [name, setName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -252,10 +257,13 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
   const cancel = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
+  const submitting = useRef(false);
+  const [busy, setBusy] = useState(false);
   const confirming = step === 'confirm';
   const restarting = step === 'restart';
   const enterName = restarting || (step === 'start' && !game);
   const backToLobby = () => {
+    if (submitting.current) return;
     setStep(null);
     setSaveFailed(false);
   };
@@ -269,9 +277,17 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
   // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
   const scene = /^#start-(winter|snow|spring)(-|$)/.test(location.hash) ? startScene() : null;
   setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, rain: !scene } });
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim() && !onStart(name.trim(), restarting)) setSaveFailed(true);
+    if (!name.trim() || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      if (!await onStart(name.trim(), restarting)) setSaveFailed(true);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
   const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
   return (
@@ -283,7 +299,7 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
       </header>
       {enterName ? (
         <form className="lobby-actions lobby-name ui-panel" onSubmit={submit} onKeyDown={(e) => {
-          if (e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
+          if (!busy && e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
         }}>
           <label className="t11b" htmlFor="player-name">이름</label>
           <input
@@ -300,8 +316,8 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
           />
           {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
           <div className="lobby-form-buttons">
-            <button type="button" className="btn ui-action t11" onClick={backToLobby}>뒤로</button>
-            <button type="submit" className="btn main go ui-action t11b" disabled={!name.trim()}>시작하기</button>
+            <button type="button" className="btn ui-action t11" disabled={busy} onClick={backToLobby}>뒤로</button>
+            <button type="submit" className="btn main go ui-action t11b" disabled={busy || !name.trim()}>시작하기</button>
           </div>
         </form>
       ) : (
@@ -537,7 +553,7 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-function Play({ game, firstMorning, onLobby }: {
+export function Play({ game, firstMorning, onLobby }: {
   game: Game;
   firstMorning: boolean;
   onLobby: () => void;
@@ -552,7 +568,7 @@ function Play({ game, firstMorning, onLobby }: {
   const socialVer = useSocial();
   // 적어 둔 초대 코드가 있고 계정이 있으면(가입·로그인 직후 포함) 그 사람과 서로 친구 (invite.ts)
   useEffect(() => {
-    if (!firstDayTrial && pendingInvite() && social.me()) void followInvite(social);
+    if (!chapterEdition && !firstDayTrial && pendingInvite() && social.me()) void followInvite(social);
   }, [socialVer]);
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
   // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
@@ -612,6 +628,7 @@ function Play({ game, firstMorning, onLobby }: {
   useEffect(() => shareMe(), [ledgerKey]);
   // 같은 판만 계정에 백업한다. 따로 진행된 기록은 설정의 계정 탭에서 본다.
   useEffect(() => {
+    if (chapterEdition) return;
     const push = () => {
       save(game);
       void cloudPush();
@@ -898,16 +915,16 @@ function Play({ game, firstMorning, onLobby }: {
       const fresh = newsBetween(p, t, game.world);
       if (fresh.length) setQueue((q) => [...q, ...fresh]);
     }
-    notifyBetween(game, p, t, hidden);
+    if (!chapterEdition) notifyBetween(game, p, t, hidden);
   }, [t]);
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
-  useEffect(() => startPush(game), [game]);
-  useEffect(() => pushTick(game), [t, game]);
+  useEffect(() => chapterEdition ? undefined : startPush(game), [game]);
+  useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
     if (document.hidden || weekendOpen || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
-    const f = pendingFork(game.account);
+    const f = chapterEdition ? undefined : pendingFork(game.account);
     if (f) {
       play('life');
       setFork(f);
@@ -1545,7 +1562,7 @@ function Play({ game, firstMorning, onLobby }: {
           <div className="hud-right">
             <div className="row2">
               <NoteButton game={game} pressed={note != null} onPress={pressNote} />
-              <FriendButton pressed={fw != null} onPress={() => pressFriends()} />
+              {!chapterEdition && <FriendButton pressed={fw != null} onPress={() => pressFriends()} />}
               <SettingsButton pressed={settings != null} onPress={pressSettings} />
             </div>
             {!open && !note && !settings && !fw && <FastChip game={game} onOpen={() => openSettings('test')} />}

@@ -3,6 +3,7 @@
 // 게임 시계는 저장하지 않고 계산한다: 마지막으로 맞춘 (게임 시각, 현실 시각) + 그사이 흐른 현실 시간 × 배속.
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
+import { chapterEdition } from '../edition.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
@@ -113,6 +114,7 @@ export interface GuideState {
 
 export interface Game {
   world: GameWorld;
+  persist?: () => Promise<boolean>;
   name: string;
   account: Account;
   clock: Clock;
@@ -167,7 +169,7 @@ let cachedDay = 0;
   const built = import.meta.glob('../generated/checkpoints.json', { eager: true, import: 'default' }) as Record<string, CheckpointFile>;
   for (const f of Object.values(built)) if (f.fingerprint === FINGERPRINT) world.addCheckpoints(f.list);
   try {
-    const c = JSON.parse(localStorage.getItem(WORLD_KEY) ?? 'null') as CheckpointFile | null;
+    const c = chapterEdition ? null : JSON.parse(localStorage.getItem(WORLD_KEY) ?? 'null') as CheckpointFile | null;
     if (c?.fingerprint === FINGERPRINT) {
       world.addCheckpoints(c.list);
       cachedDay = Math.max(0, ...c.list.map((x) => x.day));
@@ -215,7 +217,7 @@ function keepWorld(day: number): void {
  * x60은 위쪽에 "테스트 60x" 딱지도 보인다.
  * 예: #1410-open-hold-s12, #1830-moment-upper-still, #1410-dex-still, #1410-dex-detail-still, #2130-d8-hold-note-diary-still, #1320-set-sound-still
  */
-const devHash = firstDayTrial ? null : location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
+const devHash = chapterEdition || firstDayTrial ? null : location.hash.match(/^#(\d\d)(\d\d)((?:-[\w.~]+)*)$/);
 const frozenAt = (() => {
   if (!devHash) return null;
   const hh = Number(devHash[1]);
@@ -253,7 +255,7 @@ export const devFlags: string[] = firstDayTrial ? ['nobody'] : devTail.rest.spli
 /** 화면 확인용: -x60 처럼 붙이면 세운 시각에서 60배로 흐른다 */
 const devSpeed = Number(devFlags.find((f) => /^x\d+$/.test(f))?.slice(1) ?? 0);
 let devStart = Date.now();
-export const devMode = firstDayTrial || frozenAt != null || /^#(start|sleep)/.test(location.hash);
+export const devMode = !chapterEdition && (firstDayTrial || frozenAt != null || /^#(start|sleep)/.test(location.hash));
 
 /** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 봄(3~5월)이면 봄 판(벚나무), 아니면 그대로 */
 export function alleyScene(season: string, weather: string): string {
@@ -270,6 +272,7 @@ export function startScene(): string {
 }
 
 export function load(): Game | null {
+  if (chapterEdition) return null;
   if (firstDayTrial) return startFirstDay('체험');
   if (devMode) return /^#start(-|$)/.test(location.hash) ? null : devGame();
   try {
@@ -468,9 +471,9 @@ function devCredit(g: Game): void {
   }
 }
 
-function newGame(name: string, startDate: string): Game {
-  const account = newAccount(world, startDate);
-  return { world, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
+export function newGame(name: string, startDate: string, market = world): Game {
+  const account = newAccount(market, startDate);
+  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
 }
 
 /** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */
@@ -514,14 +517,21 @@ export function restoreSave(data: string): Game | null {
 }
 
 /** 저장 글 (브라우저에 두는 것, 이어 하기로 올리는 것) */
-export function saveData(g: Game): string {
+export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
-  const s: Save = { v: 1, world: WORLD, name: g.name, clock, account: g.account, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
+  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
+}
+
+export function saveData(g: Game): string {
+  const { name, clock, ...rest } = playState(g);
+  const s: Save = { v: 1, world: WORLD, name, clock, account: g.account, ...rest };
   return JSON.stringify(s);
 }
 
-export function save(g: Game): void {
+export function save(g: Game): void | Promise<boolean> {
+  if (g.persist) return g.persist();
+  if (chapterEdition) return;
   if (devMode || g.world !== world) return;
   keepWorld(g.clock.game.day);
   try {

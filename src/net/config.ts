@@ -2,6 +2,7 @@
 // 없으면: 개발 서버(npm run dev)를 이 컴퓨터(localhost)에서 열었으면 로컬 서버 http://localhost:8787, 아니면 서버 없음
 // (게임은 src/ui/social.ts의 가짜 자료로 돈다. 플레이 아티팩트와 vite preview 화면 확인이 그렇다).
 
+import { chapterEdition } from '../edition.ts';
 let override: string | null | undefined;
 
 function fromEnv(): string | undefined {
@@ -24,6 +25,7 @@ function devServer(): boolean {
 
 /** 서버 주소 (끝의 / 없이). 서버가 없으면 '' */
 export function serverUrl(): string {
+  if (chapterEdition) return '';
   if (override !== undefined) return override ?? '';
   const env = fromEnv();
   if (env) return env.replace(/\/+$/, '');

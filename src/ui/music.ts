@@ -7,12 +7,13 @@
 //
 // 소리 사슬: 곡마다 bus → songs(한 소절 동안 30%) → master(켬·끔, 모달 절반, MUSIC_VOLUME) → 스피커. 한 소절은 master로 바로.
 
+import { preferenceKey } from '../edition.ts';
 import { MUSIC_VOLUME, SONGS, type SongId, type StingerId } from '../data/music.ts';
 import { barSec, barTones, loopBars, stinger, type ScoreCtx } from './score.ts';
 import { audio, onAudioReady, schedule } from './sound.ts';
 
-const KEY = 'stuck-again-today:bgm';
-const PLAYED_KEY = 'stuck-again-today:stinger';
+const KEY = preferenceKey('bgm');
+const PLAYED_KEY = preferenceKey('stinger');
 
 let on = (() => {
   try {

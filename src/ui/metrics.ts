@@ -3,11 +3,12 @@
 // 보내는 것: 브라우저마다 붙는 이름 없는 번호, 무엇을 했는지(열기·시작·매매·결산·잠자기·결산 카드 보내기/저장), 게임 날짜.
 // 보내지 않는 것: 플레이어 이름, 돈 금액, 종목.
 
+import { chapterEdition } from '../edition.ts';
 import { devMode } from './game.ts';
 
 const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
 const HOST = (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? 'https://us.i.posthog.com';
-const on = !!KEY && !devMode;
+const on = !!KEY && !devMode && !chapterEdition;
 
 type Capture = (event: string, props?: Record<string, unknown>) => void;
 let capture: Capture | null = null;

@@ -94,6 +94,16 @@ async function exercise() {
   check((await store.saveChapter(engine.chapterCursor(winner), started)).ok, '도착 확인 저장');
   const playing = engine.updatePlayingAccount(started, started.account).next;
   check((await store.saveChapter(engine.chapterCursor(started), playing)).ok, '일반 플레이 저장');
+  const replacement = { ...initial, runId: 'replacement' };
+  const restarts = await Promise.all([
+    store.saveChapter(engine.chapterCursor(playing), replacement, true),
+    other.saveChapter(engine.chapterCursor(playing), { ...initial, runId: 'other-replacement' }, true),
+  ]);
+  check(restarts.filter(x => x.ok).length === 1 && restarts.filter(x => x.reason === 'conflict').length === 1,
+    '기존 판을 본 두 탭에서 새로하기 한 번만 반영');
+  const stale = engine.updatePlayingAccount(playing, playing.account).next;
+  check((await store.saveChapter(engine.chapterCursor(playing), stale)).reason === 'conflict', '예전 판의 늦은 주문 저장 거절');
+  check((await store.loadChapter()).progress.revision === 0, '새 판의 첫 순번 보존');
   check(localStorage.getItem('stuck-again-today') === '기존 저장 원문', '기존 저장 원문 보존');
 
   const rawPut = value => new Promise((resolve, reject) => {

@@ -2,14 +2,15 @@
 // 열면 마지막에 본 탭(처음은 게임). 이 브라우저에만 기억한다.
 // 정식 출시 전에는 두 판 모두 입구를 보인다. 실제 테스트는 테스트 판에서 한다.
 
+import { preferenceKey, chapterEdition } from '../edition.ts';
 import { TEST_TOOLS } from './game.ts';
 
 export type SetTab = 'game' | 'sound' | 'record' | 'test';
-export const SET_TABS: SetTab[] = ['game', 'sound', 'record', 'test'];
+export const SET_TABS: SetTab[] = chapterEdition ? ['game', 'sound'] : ['game', 'sound', 'record', 'test'];
 export const TEST_PAGE = 'https://stuck-again-today-test.dhplay.workers.dev/?tools=1';
-export const toolsRequested = TEST_TOOLS && new URLSearchParams(globalThis.location?.search).get('tools') === '1';
+export const toolsRequested = !chapterEdition && TEST_TOOLS && new URLSearchParams(globalThis.location?.search).get('tools') === '1';
 
-const KEY = 'stuck-again-today:settings-tab';
+const KEY = preferenceKey('settings-tab');
 
 /** 열 때의 탭: 마지막에 본 탭 (없거나 지금은 없는 탭이면 게임) */
 export function lastSetTab(): SetTab {

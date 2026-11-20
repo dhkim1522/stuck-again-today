@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:chapters": "vite --mode chapters --port 5174 --strictPort",
+    "build:chapters": "tsc --noEmit && vite build --mode chapters --outDir out/chapters --emptyOutDir",
     "build": "tsx src/tools/checkpoints.ts && tsc --noEmit && vite build",
     "build:public": "tsx src/tools/check-env.ts public && tsx src/tools/checkpoints.ts && tsc --noEmit && vite build --mode public --outDir dist/public --emptyOutDir",
     "build:test": "tsx src/tools/check-env.ts testing && tsx src/tools/checkpoints.ts && tsc --noEmit && vite build --mode testing --outDir dist/test --emptyOutDir",

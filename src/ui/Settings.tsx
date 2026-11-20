@@ -4,6 +4,7 @@
 // 수첩·친구와 같은 콘솔 패널에 게임, 소리, 계정, 테스트 도구 탭을 표시한다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
+import { chapterEdition } from '../edition.ts';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MutableRefObject, type RefObject, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { GameTime } from '../engine/clock.ts';
@@ -222,7 +223,7 @@ function GamePane({ game, onChange, onLobby }: { game: Game; onChange: () => voi
   return (
     <section className="set-pane" role="tabpanel" aria-label="게임">
       {/* 아이폰은 홈 화면에 추가한 앱에서만 알림이 된다 (사파리 탭에는 알림이 없다). 화면 확인 -ios */}
-      {(devFlags.includes('ios') || (!canNotify() && iosTab())) && (
+      {!chapterEdition && (devFlags.includes('ios') || (!canNotify() && iosTab())) && (
         <>
           <Row name="알림" note>
             <span className="t9 set-result">홈 화면 앱에서만 돼요</span>
@@ -230,7 +231,7 @@ function GamePane({ game, onChange, onLobby }: { game: Game; onChange: () => voi
           <p className="t9 set-note">{'아이폰은 공유 → 홈 화면에 추가한 뒤\n그 앱에서 켤 수 있어요.'}</p>
         </>
       )}
-      {canNotify() && !devFlags.includes('ios') && (
+      {!chapterEdition && canNotify() && !devFlags.includes('ios') && (
         <>
           <Row name="알림" note={blocked}>
             <Seg

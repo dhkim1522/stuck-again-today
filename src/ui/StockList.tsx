@@ -1,6 +1,7 @@
 // 내 주식 탭(총 자산, 주식·주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
 // 시안: docs/pixel/list.src.html. 총 자산과 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
+import { preferenceKey } from '../edition.ts';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -26,7 +27,7 @@ function match(name: string, q: string): boolean {
 type ListMetric = 'pnl' | 'today';
 type Position = Portfolio['holdings'][number];
 const DEFAULT_METRIC: Record<MineFilter, ListMetric> = { hold: 'pnl', watch: 'today' };
-const metricKey = (filter: MineFilter) => `stuck-again-today:${filter}-num`;
+const metricKey = (filter: MineFilter) => preferenceKey(`${filter}-num`);
 function loadMetric(filter: MineFilter): ListMetric {
   if (devFlags.includes('today')) return 'today';
   try {

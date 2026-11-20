@@ -2,9 +2,10 @@
 // 브라우저는 화면을 한 번 누르기 전에는 소리를 막는다. 그래서 처음 누를 때 unlock()으로 연다.
 // 끄고 켜기(설정의 효과음)는 이 브라우저에만 기억한다. 배경음은 따로 끄고 켠다.
 
+import { preferenceKey } from '../edition.ts';
 import { MASTER_VOLUME, SOUNDS, type SoundDef, type SoundId } from '../data/sounds.ts';
 
-const KEY = 'stuck-again-today:sound';
+const KEY = preferenceKey('sound');
 let ctx: AudioContext | null = null;
 /** 컨텍스트마다 쉬익 소리 한 벌 (검사용 OfflineAudioContext도 소리마다 새로 만들지 않게) */
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();

@@ -1,0 +1,113 @@
+import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
+
+const DATABASE = 'stuck-again-today-chapters';
+const STORE = 'progress';
+const SLOT = 'current';
+
+type StoreFailure = { ok: false; reason: 'unavailable' | 'storageFailure' | 'unsupportedVersion' | 'corrupt' | 'conflict' | 'invalidProgress' };
+type StoreResult = { ok: true; progress: ChapterProgress | null } | StoreFailure;
+type Write = { expected: ChapterCursor | null; next: ChapterProgress };
+
+function allowedWrite(current: ChapterProgress | null, { expected, next }: Write): boolean {
+  if (!current || !expected) {
+    return current === null && expected === null && next.revision === 0 && next.chapter === 1 && next.phase === 'playing';
+  }
+  if (next.runId !== current.runId || next.revision !== current.revision + 1) return false;
+  if (current.phase === 'choice') return next.chapter === current.chapter + 1 && next.phase === 'arrival';
+  return next.chapter === current.chapter && (next.phase === 'playing' || (current.phase === 'playing' && next.phase === 'choice'));
+}
+
+function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
+  if (!db.objectStoreNames.contains(STORE)) return Promise.resolve({ ok: false, reason: 'corrupt' });
+  return new Promise(resolve => {
+    const tx = db.transaction(STORE, write ? 'readwrite' : 'readonly');
+    const store = tx.objectStore(STORE);
+    // 커서로 슬롯이 비었는지와 값이 손상됐는지(예: undefined)를 구별한다.
+    const get = store.openCursor(SLOT);
+    let result: StoreResult = { ok: false, reason: 'storageFailure' };
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => resolve({ ok: false, reason: 'storageFailure' });
+    get.onsuccess = () => {
+      const cursor = get.result;
+      let current: ChapterProgress | null = null;
+      if (cursor) {
+        const value: unknown = cursor.value;
+        if (value && typeof value === 'object' && 'version' in value && Number.isSafeInteger(value.version) && value.version !== 1) {
+          result = { ok: false, reason: 'unsupportedVersion' };
+          return;
+        }
+        if (!isChapterProgress(value)) {
+          result = { ok: false, reason: 'corrupt' };
+          return;
+        }
+        current = value;
+      }
+      if (!write) {
+        result = { ok: true, progress: current };
+        return;
+      }
+      const matches = current && write.expected ? sameChapterCursor(current, write.expected) : current === write.expected;
+      if (!matches) {
+        result = { ok: false, reason: 'conflict' };
+        return;
+      }
+      if (!allowedWrite(current, write)) {
+        result = { ok: false, reason: 'invalidProgress' };
+        return;
+      }
+      try {
+        store.put(write.next, SLOT);
+        result = { ok: true, progress: write.next };
+      } catch {
+        tx.abort();
+      }
+    };
+  });
+}
+
+async function access(write?: Write): Promise<StoreResult> {
+  let open: IDBOpenDBRequest;
+  try {
+    if (!globalThis.indexedDB) return { ok: false, reason: 'unavailable' };
+    open = globalThis.indexedDB.open(DATABASE, 1);
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+  return new Promise(resolve => {
+    let blocked = false;
+    open.onblocked = () => {
+      blocked = true;
+      resolve({ ok: false, reason: 'storageFailure' });
+    };
+    open.onupgradeneeded = () => {
+      if (blocked) open.transaction!.abort();
+      else open.result.createObjectStore(STORE);
+    };
+    open.onerror = () => resolve({ ok: false, reason: open.error?.name === 'VersionError' ? 'unsupportedVersion' : 'storageFailure' });
+    open.onsuccess = async () => {
+      const db = open.result;
+      try {
+        if (!blocked) resolve(await readSlot(db, write));
+      } catch {
+        resolve({ ok: false, reason: 'storageFailure' });
+      } finally {
+        db.close();
+      }
+    };
+  });
+}
+
+export function loadChapter(): Promise<StoreResult> {
+  return access();
+}
+
+/** 첫 생성에는 null, 그 뒤에는 화면이 마지막으로 읽은 커서를 넘긴다. 충돌하면 loadChapter로 다시 읽는다. */
+export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress): Promise<StoreResult> {
+  try {
+    const write = structuredClone({ expected, next });
+    if (!isChapterProgress(write.next)) return { ok: false, reason: 'invalidProgress' };
+    return await access(write);
+  } catch {
+    return { ok: false, reason: 'invalidProgress' };
+  }
+}

@@ -1,0 +1,284 @@
+import { TIME } from '../data/time.ts';
+import { prepareChapterSettlement, sameChapterSettlementQuote, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
+import { dateToEpochDay } from './calendar.ts';
+import { compareTime, type GameTime } from './clock.ts';
+import { debtOf, type Account, type GameWorld } from './player.ts';
+
+export interface ChapterMarket {
+  seed: string;
+  dataVersion: string;
+  /** 시장의 0번 거래일과 이 장의 첫 거래일. */
+  startDate: string;
+  entryDate: string;
+}
+
+export interface ChapterSetup {
+  age: number;
+  target: number;
+  market: ChapterMarket;
+}
+
+export interface LifeChoice {
+  id: string;
+  cost: number;
+}
+
+interface Settlement {
+  date: string;
+  quote: ChapterSettlementQuote;
+}
+
+interface FinishedChapter extends ChapterSetup, Settlement {
+  chapter: number;
+  startCash: number;
+  choice: LifeChoice;
+}
+
+interface ChapterState extends ChapterSetup {
+  version: 1;
+  runId: string;
+  revision: number;
+  chapter: number;
+  startCash: number;
+  account: Account;
+  history: FinishedChapter[];
+}
+
+export type ChapterProgress = ChapterState & (
+  | { phase: 'playing' | 'arrival' }
+  | { phase: 'choice'; settlement: Settlement }
+);
+
+export type ChapterCursor = Pick<ChapterProgress, 'runId' | 'revision' | 'chapter' | 'phase'>;
+export interface ChapterPreview {
+  cursor: ChapterCursor;
+  quote: ChapterSettlementQuote;
+}
+
+export function chapterCursor({ runId, revision, chapter, phase }: ChapterProgress): ChapterCursor {
+  return { runId, revision, chapter, phase };
+}
+
+export function sameChapterCursor(a: ChapterCursor, b: ChapterCursor): boolean {
+  return a.runId === b.runId && a.revision === b.revision && a.chapter === b.chapter && a.phase === b.phase;
+}
+
+const object = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype;
+const named = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+const count = (v: unknown): v is number => integer(v) && v >= 0;
+const date = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v)) return false;
+  const parsed = new Date(v);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === v;
+};
+
+function time(v: unknown, earliest: number) {
+  return object(v) && count(v.day) && finite(v.minute) && v.minute >= earliest && v.minute < TIME.forcedSleepMinute;
+}
+
+function setup(v: unknown): v is ChapterSetup {
+  if (!object(v) || !object(v.market)) return false;
+  const m = v.market;
+  return count(v.age) && count(v.target) && named(m.seed) && named(m.dataVersion) &&
+    date(m.startDate) && date(m.entryDate) && m.entryDate >= m.startDate;
+}
+
+function ledgerEntry(e: unknown) {
+  return object(e) && count(e.day) && finite(e.minute) && typeof e.kind === 'string' &&
+    ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest'].includes(e.kind) &&
+    integer(e.amount) && (e.stock === undefined || named(e.stock)) && (e.qty === undefined || count(e.qty)) &&
+    (e.price === undefined || count(e.price)) && (e.pnl === undefined || finite(e.pnl)) &&
+    (e.debt === undefined || integer(e.debt)) && (e.forced === undefined || typeof e.forced === 'boolean') &&
+    (e.card === undefined || named(e.card)) && (e.note === undefined || typeof e.note === 'string');
+}
+
+function dayRecord(d: unknown) {
+  if (!object(d)) return false;
+  const credit = d.credit;
+  return count(d.day) && date(d.date) && integer(d.total) && integer(d.before) && integer(d.cash) &&
+    integer(d.cashFlow) && integer(d.pnl) && finite(d.pnlRate) && count(d.lossStreak) && count(d.winStreak) &&
+    typeof d.line === 'string' && named(d.lineRule) && (d.lifeFollowUp === undefined || named(d.lifeFollowUp)) &&
+    Array.isArray(d.flags) && d.flags.every(named) && Array.isArray(d.holdings) && d.holdings.every(
+      h => object(h) && named(h.stock) && count(h.qty) && count(h.close) && finite(h.change)) &&
+    (credit === undefined || (object(credit) && count(credit.debt) && finite(credit.ratio) &&
+      count(credit.interest) && typeof credit.short === 'boolean'));
+}
+
+function validAccount(v: unknown, market: ChapterMarket): v is Account {
+  if (!object(v) || v.version !== 1 || v.seed !== market.seed || !count(v.startDay) ||
+    !time(v.at, TIME.wakeMinute - 1) || !object(v.at) || !count(v.at.day) || v.at.day < v.startDay ||
+    !integer(v.cash) || !integer(v.base) || !integer(v.flow) || !integer(v.livingPaidThrough) ||
+    v.startDay > dateToEpochDay(market.entryDate) - dateToEpochDay(market.startDate) ||
+    v.at.day > dateToEpochDay('9999-12-31') - dateToEpochDay(market.startDate) ||
+    typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
+  const holdings = Object.entries(v.holdings).every(([id, h]) =>
+    named(id) && object(h) && count(h.qty) && h.qty > 0 && finite(h.avg) && h.avg >= 0);
+  const credit = v.credit;
+  return holdings && (credit === undefined || (object(credit) && count(credit.debt) &&
+    integer(credit.paidThrough) && count(credit.interest) && (credit.short === undefined || count(credit.short)))) &&
+    (v.realized === undefined || finite(v.realized)) &&
+    Array.isArray(v.watch) && v.watch.every(named) && Array.isArray(v.recentLines) && v.recentLines.every(named) &&
+    Array.isArray(v.ledger) && v.ledger.every(ledgerEntry) && Array.isArray(v.days) && v.days.every(dayRecord) &&
+    (v.firstBuyDay === undefined || count(v.firstBuyDay)) &&
+    (v.firstDayDinner === undefined || typeof v.firstDayDinner === 'boolean') &&
+    (v.firstWeekStories === undefined || typeof v.firstWeekStories === 'boolean') &&
+    Array.isArray(v.cards) && v.cards.every(c => object(c) && named(c.key) && named(c.card) && count(c.day) &&
+      finite(c.minute) && typeof c.pending === 'boolean' && (c.choice === undefined || count(c.choice)) &&
+      (c.chosenDay === undefined || count(c.chosenDay)) && (c.stock === undefined || named(c.stock)) &&
+      (c.missed === undefined || typeof c.missed === 'boolean')) &&
+    (v.forks === undefined || (Array.isArray(v.forks) && v.forks.every(f => object(f) && named(f.id) && count(f.day) &&
+      typeof f.pending === 'boolean' && (f.choice === undefined || f.choice === 'yes' || f.choice === 'no') &&
+      (f.askAfter === undefined || integer(f.askAfter)))));
+}
+
+function validSettlement(v: unknown, chapter: ChapterSetup): v is Settlement {
+  if (!object(v) || !date(v.date) || v.date < chapter.market.entryDate || !object(v.quote)) return false;
+  const q = v.quote;
+  if (!time(q.at, TIME.wakeMinute) || q.target !== chapter.target || !integer(q.cashBefore) ||
+    !count(q.cashAfter) || q.cashAfter < chapter.target || !count(q.proceeds) || !count(q.repaid) ||
+    !finite(q.realized) || q.cashBefore + q.proceeds - q.repaid !== q.cashAfter || !Array.isArray(q.sales)) return false;
+  let proceeds = 0;
+  const stocks = new Set<string>();
+  for (const s of q.sales) {
+    if (!object(s) || !named(s.stock) || stocks.has(s.stock) || !count(s.qty) || s.qty === 0 ||
+      !count(s.price) || !count(s.amount) || s.amount !== s.price * s.qty) return false;
+    stocks.add(s.stock);
+    proceeds += s.amount;
+  }
+  return proceeds === q.proceeds;
+}
+
+function validChoice(v: unknown): v is LifeChoice {
+  return object(v) && named(v.id) && count(v.cost);
+}
+
+function freshAccount(a: Account, cash: number, market: ChapterMarket) {
+  const firstDay = dateToEpochDay(market.entryDate);
+  return a.cash === cash && a.base === cash && a.flow === 0 && a.at.day === a.startDay &&
+    a.at.minute === TIME.wakeMinute - 1 && a.livingPaidThrough === firstDay - 1 &&
+    Object.keys(a.holdings).length === 0 && debtOf(a) === 0 && a.ledger.length === 0 && a.days.length === 0;
+}
+
+/** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
+export function isChapterProgress(v: unknown): v is ChapterProgress {
+  if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
+    !count(v.startCash) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
+    v.chapter !== v.history.length + 1) return false;
+  const minimumRevision = 3 * v.history.length + (v.phase === 'choice' ? 1 : v.phase === 'arrival' ? -1 : 0);
+  if (v.revision < minimumRevision) return false;
+  let previous: FinishedChapter | undefined;
+  for (const [index, h] of v.history.entries()) {
+    if (!object(h) || !setup(h) || h.chapter !== index + 1 || !count(h.startCash) ||
+      !validChoice(h.choice) || !validSettlement(h, h) || h.choice.cost > h.quote.cashAfter) return false;
+    if (previous && !follows(previous, h, h.startCash)) return false;
+    previous = { ...h, chapter: index + 1, startCash: h.startCash, choice: h.choice };
+  }
+  if (previous && !follows(previous, v, v.startCash)) return false;
+  if (v.phase === 'choice') {
+    const s = v.settlement;
+    return validSettlement(s, v) && s.quote.cashAfter === v.account.cash &&
+      s.quote.at.day === v.account.at.day && s.quote.at.minute === v.account.at.minute &&
+      Object.keys(v.account.holdings).length === 0 && debtOf(v.account) === 0;
+  }
+  return v.settlement === undefined && (v.phase === 'playing' ||
+    (v.phase === 'arrival' && previous !== undefined && freshAccount(v.account, v.startCash, v.market)));
+}
+
+function follows(previous: FinishedChapter, next: ChapterSetup, startCash: number) {
+  return next.age > previous.age && next.market.entryDate > previous.date &&
+    startCash === previous.quote.cashAfter - previous.choice.cost;
+}
+
+export function createChapterProgress(runId: string, first: ChapterSetup, account: Account): ChapterProgress {
+  const { age, target, market } = first;
+  const progress = { age, target, market, version: 1, runId, revision: 0, chapter: 1, phase: 'playing',
+    startCash: account.cash, account, history: [] } as const;
+  if (!isChapterProgress(progress)) throw new Error('Invalid first chapter');
+  return structuredClone(progress);
+}
+
+/** 호출부가 식별자에 맞는 시장 자료를 불러온 뒤 전달한다. */
+export interface ChapterWorld {
+  world: GameWorld;
+  dataVersion: string;
+}
+
+function matchesMarket(account: Account, market: ChapterMarket, { world, dataVersion }: ChapterWorld) {
+  return market.seed === world.seed && market.dataVersion === dataVersion &&
+    market.startDate === world.calendar.dateOf(0) && world.calendar.indexOf(market.entryDate) === account.startDay;
+}
+
+function calculateSettlement(progress: ChapterProgress, { world, dataVersion }: ChapterWorld,
+  at: GameTime, sale: ChapterSalePolicy) {
+  if (progress.phase !== 'playing') return { ok: false, reason: 'wrongPhase' } as const;
+  if (!matchesMarket(progress.account, progress.market, { world, dataVersion })) {
+    return { ok: false, reason: 'wrongMarket' } as const;
+  }
+  return prepareChapterSettlement(progress.account, world, at, progress.target, sale);
+}
+
+export function previewChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
+  const result = calculateSettlement(progress, market, at, sale);
+  if (!result.ok) return result;
+  return { ok: true, preview: { cursor: chapterCursor(progress), quote: result.quote } } as const;
+}
+
+export function confirmChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime,
+  sale: ChapterSalePolicy, preview: ChapterPreview) {
+  if (progress.phase !== 'playing') return { ok: false, reason: 'wrongPhase' } as const;
+  if (!sameChapterCursor(progress, preview.cursor) || compareTime(at, preview.quote.at) < 0) return { ok: false, reason: 'stalePreview' } as const;
+  const result = calculateSettlement(progress, market, at, sale);
+  if (!result.ok) return result;
+  if (!sameChapterSettlementQuote(preview.quote, result.quote)) {
+    return { ok: false, reason: 'quoteChanged', preview: { cursor: chapterCursor(progress), quote: result.quote } } as const;
+  }
+  const next: ChapterProgress = { ...progress, revision: progress.revision + 1, phase: 'choice',
+    account: result.account, settlement: { date: market.world.calendar.dateOf(at.day), quote: result.quote } };
+  if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;
+  return { ok: true, next } as const;
+}
+
+/** 호출부가 승인된 선택에 맞는 새 시장·생활 상태를 갖춘 계좌를 만든다. 장 사이에는 sync를 하지 않는다. */
+export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
+  initialize: (startCash: number) => ChapterSetup & ChapterWorld & { account: Account }) {
+  if (progress.phase !== 'choice') return { ok: false, reason: 'wrongPhase' } as const;
+  if (!validChoice(choice)) return { ok: false, reason: 'invalidChoice' } as const;
+  const startCash = progress.account.cash - choice.cost;
+  if (startCash < 0) return { ok: false, reason: 'insufficientCash' } as const;
+  try {
+    const incoming = initialize(startCash);
+    if (!setup(incoming) || !validAccount(incoming.account, incoming.market) || !freshAccount(incoming.account, startCash, incoming.market) ||
+      !matchesMarket(incoming.account, incoming.market, incoming)) {
+      return { ok: false, reason: 'invalidNextChapter' } as const;
+    }
+    const finished: FinishedChapter = { chapter: progress.chapter, startCash: progress.startCash, age: progress.age,
+      market: progress.market, target: progress.target, ...progress.settlement, choice: { ...choice } };
+    const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
+      chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
+      market: incoming.market, account: incoming.account, startCash, history: [...progress.history, finished] };
+    if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
+    return { ok: true, next: structuredClone(next) } as const;
+  } catch {
+    return { ok: false, reason: 'invalidNextChapter' } as const;
+  }
+}
+
+export function startArrivedChapter(progress: ChapterProgress) {
+  if (progress.phase !== 'arrival') return { ok: false, reason: 'wrongPhase' } as const;
+  const next: ChapterProgress = { ...progress, phase: 'playing', revision: progress.revision + 1 };
+  if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;
+  return { ok: true, next } as const;
+}
+
+/** 매매·시간 진행을 적용한 계좌 복사본도 다른 전환과 같은 커서로 저장한다. */
+export function updatePlayingAccount(progress: ChapterProgress, account: Account) {
+  if (progress.phase !== 'playing') return { ok: false, reason: 'wrongPhase' } as const;
+  if (!validAccount(account, progress.market) || account.startDay !== progress.account.startDay ||
+    compareTime(account.at, progress.account.at) < 0) return { ok: false, reason: 'invalidProgress' } as const;
+  const next: ChapterProgress = { ...progress, account: structuredClone(account), revision: progress.revision + 1 };
+  if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;
+  return { ok: true, next } as const;
+}

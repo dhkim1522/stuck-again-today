@@ -302,7 +302,7 @@ export function conditionsFor(a: Account, world: GameWorld, t: GameTime, asleep 
 
 // ───────────────────────── 매수·매도 ─────────────────────────
 
-export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit';
+export type TradeFail = 'closed' | 'awaitingRegularClose' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit';
 /** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량). loan: 신용 매수로 빌린 돈. repaid: 매도로 갚은 빌린 돈 */
 export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number; loan?: number; repaid?: number } | { ok: false; reason: TradeFail };
 /** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
@@ -311,6 +311,7 @@ export type PayMode = 'cash' | 'credit';
 /** 화면에 보여 줄 이유 (종목 화면 안내 한 줄) */
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   closed: '장이 닫혀 있어요',
+  awaitingRegularClose: '15시 30분에 종가가 정해져요',
   notListed: '아직 상장되지 않은 종목이에요',
   badQty: '수량을 다시 확인해 주세요',
   upperLimit: '상한가라 파는 사람이 없어요',
@@ -320,12 +321,14 @@ export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   noCredit: '신용 한도가 모자라요',
 };
 
-function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number): TradeFail | { price: number; upper: number; lower: number } {
-  if (!isMarketOpen(t.minute)) return 'closed';
+function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number, basis: 'current' | 'regularClose' = 'current'): TradeFail | { price: number; upper: number; lower: number } {
+  if (basis === 'current' && !isMarketOpen(t.minute)) return 'closed';
+  if (basis === 'regularClose' && t.minute < TIME.regularClose) return 'awaitingRegularClose';
   if (!Number.isInteger(qty) || qty <= 0) return 'badQty';
   const day = world.day(t.day).stocks[stock];
   if (!day) return 'notListed';
-  return { price: priceOf(world, stock, t), upper: day.upper, lower: day.lower };
+  const price = basis === 'regularClose' ? day.regularClose : priceOf(world, stock, t);
+  return { price, upper: day.upper, lower: day.lower };
 }
 
 /** 지금 살 수 있는 돈: 현금(마이너스면 0), 신용이면 더 빌릴 수 있는 만큼을 더한다 */
@@ -366,8 +369,17 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
 }
 
 export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
+  return sellWithBasis(a, world, t, stock, qty, 'current');
+}
+
+/** 챕터 전량 정리용 매도. 해당 거래일의 정규장 종가가 확정된 뒤 체결한다. */
+export function sellAtRegularClose(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
+  return sellWithBasis(a, world, t, stock, qty, 'regularClose');
+}
+
+function sellWithBasis(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number, basis: 'current' | 'regularClose'): TradeResult {
   sync(a, world, t);
-  const c = tradeCheck(world, stock, t, qty);
+  const c = tradeCheck(world, stock, t, qty, basis);
   if (typeof c === 'string') return { ok: false, reason: c };
   if (c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
   const h = a.holdings[stock];

@@ -84,9 +84,10 @@ export function prepareChapterSettlement(
   return { ok: true, account: draft, quote };
 }
 
-/** 새로 계산한 견적과 기존 견적의 금액 및 종목별 체결 내역을 비교한다. */
+/** 같은 거래일의 견적인지 확인하고 금액과 종목별 체결 내역을 비교한다. */
 export function sameChapterSettlementQuote(previous: ChapterSettlementQuote, current: ChapterSettlementQuote): boolean {
-  return previous.target === current.target &&
+  return previous.at.day === current.at.day &&
+    previous.target === current.target &&
     previous.cashBefore === current.cashBefore &&
     previous.proceeds === current.proceeds &&
     previous.repaid === current.repaid &&

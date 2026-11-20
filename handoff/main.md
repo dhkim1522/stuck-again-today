@@ -8,7 +8,7 @@
 
 ### 게임 2.0 인생 챕터
 
-- 사용자 결정으로 금액 목표를 달성하고 주식을 전량 정리한 뒤 다음 인생 챕터로 넘어가는 게임 2.0을 준비한다. 현재는 첫 장 검증 범위를 정한다. [기획](../docs/game-2.0/game-design.md) · [시스템 설계](../docs/game-2.0/system-design.md) · [개발 계획과 결정 순서](../docs/game-2.0/delivery-plan.md)
+- 사용자 결정으로 금액 목표를 달성하고 주식을 전량 정리한 뒤 다음 인생 챕터로 넘어가는 게임 2.0을 준비한다. 첫 장 비교 시안에서 정리 방식과 화면 흐름을 검토한다. [기획](../docs/game-2.0/game-design.md) · [시스템 설계](../docs/game-2.0/system-design.md) · [개발 계획과 결정 순서](../docs/game-2.0/delivery-plan.md) · [비교 시안](../docs/screens/game-2.0/index.html)
 
 ### V4 콘텐츠 확장 (주말 장소 카드 배포 완료)
 

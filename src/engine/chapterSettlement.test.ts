@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CREDIT, MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
-import { prepareChapterSettlement, sameChapterSettlementQuote } from './chapterSettlement.ts';
+import { chapterSettlementStatus, prepareChapterSettlement, sameChapterSettlementQuote } from './chapterSettlement.ts';
 import { createEventSource } from './events.ts';
 import { debtOf, newAccount, sell, sellAtRegularClose, sync, type GameWorld } from './player.ts';
 import { World } from './world.ts';
@@ -35,6 +35,12 @@ describe('장 전량 정산', () => {
     const close = { ...at, minute: TIME.regularClose };
     expect(prepareChapterSettlement(account, world, before, 0, sellAtRegularClose)).toEqual({
       ok: false, reason: 'tradeFailed', stock: HANBIT, tradeReason: 'awaitingRegularClose',
+    });
+    const status = chapterSettlementStatus(account, world, before, 0, sellAtRegularClose);
+    expect(status.ok && status.settlement).toEqual({ ok: false, reason: 'tradeFailed', stock: HANBIT, tradeReason: 'awaitingRegularClose' });
+    expect(chapterSettlementStatus(account, world, close, 9_000_000, sellAtRegularClose)).toEqual({
+      ok: true, date: DATE, at: close, target: 9_000_000, netWorth: 4_764_400,
+      settlement: { ok: false, reason: 'belowTarget', cashAfter: 4_764_400 },
     });
     expect(prepareChapterSettlement(account, world, close, 0, sellAtRegularClose)).toMatchObject({
       ok: true, quote: { sales: [{ stock: HANBIT, price: 64_400 }] },
@@ -73,6 +79,8 @@ describe('장 전량 정산', () => {
     const original = structuredClone(account);
     const result = prepareChapterSettlement(account, world, { ...at, minute: TIME.afterClose }, 0, sellAtRegularClose);
     expect(result).toEqual({ ok: false, reason: 'tradeFailed', stock, tradeReason: 'lowerLimit' });
+    const status = chapterSettlementStatus(account, world, { ...at, minute: TIME.afterClose }, 0, sellAtRegularClose);
+    expect(status.ok && status.settlement).toEqual(result);
     expect(account).toEqual(original);
   });
 
@@ -224,6 +232,10 @@ describe('장 전량 정산', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.quote.repaid).toBe(debt + interest);
+    expect(chapterSettlementStatus(account, world, tomorrow, 4_600_000, sellAtRegularClose)).toEqual({
+      ok: true, at: tomorrow, target: 4_600_000, date: world.calendar.dateOf(tomorrow.day),
+      netWorth: result.quote.cashAfter, settlement: { ok: true, cashAfter: result.quote.cashAfter },
+    });
     expect(result.account.credit?.interest).toBe(interest);
     expect(debtOf(result.account)).toBe(0);
     expect(account).toEqual(original);
@@ -263,6 +275,9 @@ describe('장 전량 정산', () => {
     const result = prepareChapterSettlement(account, world, at, 0, sell);
 
     expect(result).toEqual({ ok: false, reason: 'remainingDebt', debt: 200_000 });
+    const status = chapterSettlementStatus(account, world, at, 0, sellAtRegularClose);
+    expect(status).toMatchObject({ netWorth: -200_000 });
+    expect(status.ok && status.settlement).toEqual(result);
     expect(account).toEqual(original);
   });
 

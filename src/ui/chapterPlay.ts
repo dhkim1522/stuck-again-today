@@ -4,7 +4,7 @@ import { TIME } from '../data/time.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { sameChapterSettlementQuote, type ChapterSalePolicy } from '../engine/chapterSettlement.ts';
 import { sync } from '../engine/player.ts';
-import { chapterCursor, chooseChapterLife, confirmChapter, createChapterProgress, previewChapter, sameChapterCursor,
+import { chapterCursor, chapterStatus, chooseChapterLife, confirmChapter, createChapterProgress, previewChapter, sameChapterCursor,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor, type ChapterPreview,
   type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
@@ -124,6 +124,12 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return true;
     }).catch(() => failed('storageFailure'));
   };
+  function status(sale: ChapterSalePolicy) {
+    return enqueue(() => {
+      if (stopped) return { ok: false, reason: stopped } as const;
+      return chapterStatus({ ...current, account: game.account }, market, now(game), sale);
+    });
+  }
   function preview(sale: ChapterSalePolicy) {
     cancelPreview();
     const request = generation;
@@ -161,7 +167,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return { ok: true, stage: choiceStage(next, next.play, onProblem, write) } as const;
     });
   }
-  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), preview, cancelPreview, confirm };
+  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), status, preview, cancelPreview, confirm };
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 

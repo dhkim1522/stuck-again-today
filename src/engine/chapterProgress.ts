@@ -1,5 +1,5 @@
 import { TIME } from '../data/time.ts';
-import { prepareChapterSettlement, sameChapterSettlementQuote, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
+import { chapterSettlementStatus, prepareChapterSettlement, sameChapterSettlementQuote, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { debtOf, realizedFromLedger, type Account, type GameWorld } from './player.ts';
@@ -214,16 +214,27 @@ function matchesMarket(account: Account, market: ChapterMarket, { world, dataVer
     market.startDate === world.calendar.dateOf(0) && world.calendar.indexOf(market.entryDate) === account.startDay;
 }
 
-function calculateSettlement(progress: ChapterProgress, { world, dataVersion }: ChapterWorld,
-  at: GameTime, sale: ChapterSalePolicy) {
+function settlementAccount(progress: ChapterProgress, market: ChapterWorld) {
   if (progress.phase !== 'playing') return { ok: false, reason: 'wrongPhase' } as const;
-  if (!matchesMarket(progress.account, progress.market, { world, dataVersion })) {
+  if (!matchesMarket(progress.account, progress.market, market)) {
     return { ok: false, reason: 'wrongMarket' } as const;
   }
   const account = progress.account.realized === undefined
     ? { ...progress.account, realized: realizedFromLedger(progress.account) }
     : progress.account;
-  return prepareChapterSettlement(account, world, at, progress.target, sale);
+  return { ok: true, account } as const;
+}
+
+export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
+  const ready = settlementAccount(progress, market);
+  if (!ready.ok) return ready;
+  return chapterSettlementStatus(ready.account, market.world, at, progress.target, sale);
+}
+
+function calculateSettlement(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
+  const ready = settlementAccount(progress, market);
+  if (!ready.ok) return ready;
+  return prepareChapterSettlement(ready.account, market.world, at, progress.target, sale);
 }
 
 export function previewChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {

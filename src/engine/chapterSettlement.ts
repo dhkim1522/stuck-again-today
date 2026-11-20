@@ -1,6 +1,6 @@
 import { TIME } from '../data/time.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { debtOf, repayCredit, sync, type Account, type GameWorld, type TradeFail, type TradeResult } from './player.ts';
+import { debtOf, portfolio, repayCredit, sync, type Account, type GameWorld, type TradeFail, type TradeResult } from './player.ts';
 
 /** 전달받은 임시 계좌에 매도를 적용한다. 체결 시각과 거래 제한은 호출부가 정한다. */
 export type ChapterSalePolicy = (account: Account, world: GameWorld, at: GameTime, stock: string, qty: number) => TradeResult;
@@ -23,12 +23,14 @@ export interface ChapterSettlementQuote {
   cashAfter: number;
 }
 
-export type ChapterSettlementResult =
+type DraftResult =
   | { ok: true; account: Account; quote: ChapterSettlementQuote }
-  | { ok: false; reason: 'invalidTarget' | 'invalidTime' | 'staleTime' | 'incompleteSale' }
+  | { ok: false; reason: 'incompleteSale' }
   | { ok: false; reason: 'tradeFailed'; stock: string; tradeReason: TradeFail }
   | { ok: false; reason: 'remainingDebt'; debt: number }
   | { ok: false; reason: 'belowTarget'; quote: ChapterSettlementQuote };
+
+export type ChapterSettlementResult = DraftResult | { ok: false; reason: 'invalidTarget' | 'invalidTime' | 'staleTime' };
 
 /** 원본은 그대로 두고, 적용 가능한 정산 내역과 계좌 복사본을 계산한다. */
 export function prepareChapterSettlement(
@@ -38,16 +40,42 @@ export function prepareChapterSettlement(
   target: number,
   executeSale: ChapterSalePolicy,
 ): ChapterSettlementResult {
-  if (!Number.isSafeInteger(target) || target < 0) return { ok: false, reason: 'invalidTarget' };
+  const snapshot = settlementSnapshot(account, world, at, target);
+  if (!snapshot.ok) return snapshot;
+  return settleDraft(snapshot.draft, world, snapshot.at, target, executeSale);
+}
+
+function settlementSnapshot(account: Account, world: GameWorld, at: GameTime, target: number) {
+  if (!Number.isSafeInteger(target) || target < 0) return { ok: false, reason: 'invalidTarget' } as const;
   if (!Number.isSafeInteger(at.day) || at.day < 0 || !Number.isFinite(at.minute) ||
     at.minute < TIME.wakeMinute || at.minute >= TIME.forcedSleepMinute) {
-    return { ok: false, reason: 'invalidTime' };
+    return { ok: false, reason: 'invalidTime' } as const;
   }
-  if (compareTime(at, account.at) < 0) return { ok: false, reason: 'staleTime' };
+  if (compareTime(at, account.at) < 0) return { ok: false, reason: 'staleTime' } as const;
 
   const draft = structuredClone(account);
   const settlementTime = { ...at };
   sync(draft, world, settlementTime);
+  return { ok: true, draft, at: settlementTime } as const;
+}
+
+/** 같은 계좌 복사본에서 매도 전 시세 평가와 정리 결과를 차례로 읽는다. */
+export function chapterSettlementStatus(account: Account, world: GameWorld, at: GameTime, target: number,
+  sale: ChapterSalePolicy) {
+  const snapshot = settlementSnapshot(account, world, at, target);
+  if (!snapshot.ok) return snapshot;
+  const summary = { target, date: world.calendar.dateOf(at.day), at: { ...at },
+    netWorth: portfolio(snapshot.draft, world, snapshot.at).total };
+  const result = settleDraft(snapshot.draft, world, snapshot.at, target, sale);
+  if (result.ok) return { ok: true, ...summary, settlement: { ok: true, cashAfter: result.quote.cashAfter } } as const;
+  if (result.reason === 'belowTarget') {
+    return { ok: true, ...summary, settlement: { ok: false, reason: result.reason, cashAfter: result.quote.cashAfter } } as const;
+  }
+  return { ok: true, ...summary, settlement: result } as const;
+}
+
+function settleDraft(draft: Account, world: GameWorld, settlementTime: GameTime, target: number,
+  executeSale: ChapterSalePolicy): DraftResult {
   const cashBefore = draft.cash;
   const debtBefore = debtOf(draft);
   const holdings = Object.entries(draft.holdings).map(([stock, { qty, avg }]) => ({ stock, qty, avg }));

@@ -46,6 +46,14 @@ export async function exerciseChapterPlay(tab, check) {
     clock(game, first, 1200);
     check((await session.preview(sellAtRegularClose)).reason === 'belowTarget', '첫날 목표 미달 후 30주 유지');
     clock(game, first + 1, 1200);
+    const original = JSON.stringify(game.account);
+    const stored = await loadChapter();
+    const status = await session.status(sellAtRegularClose);
+    check(status.ok && status.date === '2026-01-13' && status.at.day === first + 1 && Math.floor(status.at.minute) === 1200 &&
+      status.target === 5_020_000 && status.netWorth === 5_052_000 && status.settlement.ok && status.settlement.cashAfter === 5_026_500,
+      '시간 정산 전 계좌로 1월 13일 20시 순자산 5,052,000원과 종가 정리 후 5,026,500원 조회');
+    check(JSON.stringify(game.account) === original && JSON.stringify(await loadChapter()) === JSON.stringify(stored),
+      '조회 후 플레이 중인 계좌와 IndexedDB 원문 유지');
     tick(game);
     game.note = { tab: 'dex', diary: first };
     game.guide.seen.push('example');
@@ -57,12 +65,15 @@ export async function exerciseChapterPlay(tab, check) {
     session.cancelPreview();
     check((await session.confirm(sellAtRegularClose, quote.preview)).reason === 'stalePreview', '취소 견적으로 정산 불가');
     const current = (await session.preview(sellAtRegularClose)).preview;
+    await session.status(sellAtRegularClose);
     check((await abortWrite(() => session.confirm(sellAtRegularClose, current))).reason === 'storageFailure' &&
       (await loadChapter()).progress.account.holdings['mirae-chips'].qty === 30, '정산 저장 실패 뒤 보유 주식과 재시도 유지');
     const rival = await tab.eval("(async () => { const api = await import('/src/ui/chapterPlay.ts'); const session = (await api.resumeChapterStage(() => {})).stage; const {sellAtRegularClose: sale} = await import('/src/engine/player.ts'); const shown = (await session.preview(sale)).preview; return () => session.confirm(sale, shown); })()");
     const confirmed = session.confirm(sellAtRegularClose, current);
+    const afterConfirm = session.status(sellAtRegularClose);
     const late = save(game);
     check((await confirmed).ok && !await late && (await rival()).reason === 'conflict', '정산 성공 뒤 구 탭의 저장과 다른 탭의 정산 거절');
+    check((await afterConfirm).reason === 'wrongPhase', '조회가 기존 견적을 보존하고 확정 뒤 대기 중인 조회는 전환 상태 반영');
     const selection = (await resumeChapterStage(fail)).stage;
     check(selection.phase === 'choice' && selection.progress.settlement.quote.cashAfter === 5_026_500, '재접속 시 주거 선택에서 복귀');
     const initialize = cash => {

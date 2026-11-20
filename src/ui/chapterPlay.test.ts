@@ -45,3 +45,27 @@ it.each(['conflict', 'storageFailure'] as const)('%s 뒤에는 대기 중이던 
   expect(failed).toHaveBeenCalledExactlyOnceWith(reason);
   expect(session.cursor().revision).toBe(0);
 });
+
+it('현재 시각과 계좌로 견적을 재확인하며 변경·취소·새 저장은 이전 승인을 무효화한다', async () => {
+  const { initial, game } = fixture();
+  initial.target = 1;
+  const session = playingSession(game, initial, vi.fn(), async (_cursor, next) => ({ ok: true, progress: next }));
+  const first = await session.preview(sell);
+  if (!first.ok) throw new Error(first.reason);
+  session.cancelPreview();
+  const second = await session.preview(sell);
+  if (!second.ok) throw new Error(second.reason);
+  expect(await session.confirm(sell, first.preview)).toMatchObject({ reason: 'stalePreview' });
+  game.account.cash += 1000;
+  const changed = await session.confirm(sell, second.preview);
+  expect(changed).toMatchObject({ reason: 'quoteChanged' });
+  if (changed.ok || changed.reason !== 'quoteChanged') throw new Error('expected quoteChanged');
+  game.clock.game.day++;
+  const nextDay = await session.confirm(sell, changed.preview);
+  expect(nextDay).toMatchObject({ reason: 'quoteChanged' });
+  if (nextDay.ok || nextDay.reason !== 'quoteChanged') throw new Error('expected new day');
+  expect(nextDay.preview.quote.at.day).toBe(second.preview.quote.at.day + 1);
+  expect(await save(game)).toBe(true);
+  expect(await session.confirm(sell, nextDay.preview)).toMatchObject({ reason: 'stalePreview' });
+  expect(session.cursor().phase).toBe('playing');
+});

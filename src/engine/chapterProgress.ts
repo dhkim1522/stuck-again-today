@@ -2,7 +2,7 @@ import { TIME } from '../data/time.ts';
 import { prepareChapterSettlement, sameChapterSettlementQuote, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { debtOf, type Account, type GameWorld } from './player.ts';
+import { debtOf, realizedFromLedger, type Account, type GameWorld } from './player.ts';
 
 export interface ChapterMarket {
   seed: string;
@@ -32,6 +32,8 @@ interface FinishedChapter extends ChapterSetup, Settlement {
   chapter: number;
   startCash: number;
   choice: LifeChoice;
+  /** 최종 정리 이전 매도까지 포함한다. 이전 저장에는 없을 수 있다. */
+  realized?: number;
 }
 
 interface ChapterState extends ChapterSetup {
@@ -172,7 +174,8 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
   let previous: FinishedChapter | undefined;
   for (const [index, h] of v.history.entries()) {
     if (!object(h) || !setup(h) || h.chapter !== index + 1 || !count(h.startCash) ||
-      !validChoice(h.choice) || !validSettlement(h, h) || h.choice.cost > h.quote.cashAfter) return false;
+      !validChoice(h.choice) || !validSettlement(h, h) || h.choice.cost > h.quote.cashAfter ||
+      (h.realized !== undefined && !finite(h.realized))) return false;
     if (previous && !follows(previous, h, h.startCash)) return false;
     previous = { ...h, chapter: index + 1, startCash: h.startCash, choice: h.choice };
   }
@@ -217,7 +220,10 @@ function calculateSettlement(progress: ChapterProgress, { world, dataVersion }: 
   if (!matchesMarket(progress.account, progress.market, { world, dataVersion })) {
     return { ok: false, reason: 'wrongMarket' } as const;
   }
-  return prepareChapterSettlement(progress.account, world, at, progress.target, sale);
+  const account = progress.account.realized === undefined
+    ? { ...progress.account, realized: realizedFromLedger(progress.account) }
+    : progress.account;
+  return prepareChapterSettlement(account, world, at, progress.target, sale);
 }
 
 export function previewChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
@@ -255,12 +261,13 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
       return { ok: false, reason: 'invalidNextChapter' } as const;
     }
     const finished: FinishedChapter = { chapter: progress.chapter, startCash: progress.startCash, age: progress.age,
-      market: progress.market, target: progress.target, ...progress.settlement, choice: { ...choice } };
+      market: progress.market, target: progress.target, ...progress.settlement, choice: { ...choice },
+      realized: progress.account.realized ?? realizedFromLedger(progress.account) };
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
       market: incoming.market, account: incoming.account, startCash, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
-    return { ok: true, next: structuredClone(next) } as const;
+    return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;
   } catch {
     return { ok: false, reason: 'invalidNextChapter' } as const;
   }

@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import { launch } from './lib/chrome.mjs';
 
 const server = await createServer({
-  configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
+  configFile: false, mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
   plugins: [{ name: 'blank-test-page', configureServer(vite) {
     vite.middlewares.use('/blank', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');
@@ -105,6 +105,8 @@ async function exercise() {
   check((await store.saveChapter(engine.chapterCursor(playing), stale)).reason === 'conflict', '예전 판의 늦은 주문 저장 거절');
   check((await store.loadChapter()).progress.revision === 0, '새 판의 첫 순번 보존');
   check(localStorage.getItem('stuck-again-today') === '기존 저장 원문', '기존 저장 원문 보존');
+  const { exerciseChapterPlay } = await import('/tests/lib/chapter-play.mjs');
+  await exerciseChapterPlay(tab, check);
 
   const rawPut = value => new Promise((resolve, reject) => {
     const r = indexedDB.open('stuck-again-today-chapters', 1);

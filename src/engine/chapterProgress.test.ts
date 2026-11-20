@@ -88,6 +88,16 @@ describe('장 전환', () => {
       account: { cash: cash - 25_000, ledger: [expect.objectContaining({ kind: 'living' })] } } });
   });
 
+  it('마지막 종가 매도만의 손익과 장 전체 누적 손익을 각각 보존한다', () => {
+    const { p, m, at, preview } = previewFixture();
+    p.account.realized = -50_000;
+    const settled = confirmChapter(p, m, at, sell, preview);
+    if (!settled.ok) throw new Error(settled.reason);
+    const chosen = chooseChapterLife(settled.next, { id: 'stay', cost: 0 }, incoming);
+    if (!chosen.ok) throw new Error(chosen.reason);
+    expect(chosen.next.history[0]).toMatchObject({ realized: 150_000, quote: { realized: 200_000 } });
+  });
+
   it('비용·시장·시작 계좌·날짜·나이 오류는 정산 계좌에 반영하지 않는다', () => {
     const p = choiceFixture();
     const original = structuredClone(p);

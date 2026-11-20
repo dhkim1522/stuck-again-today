@@ -31,3 +31,4 @@ footer:not(:empty) { padding: 8px; border-top: 1px solid #495c79; }
 .choice span { font-size: 14px; }
 .orders { display: grid; gap: 8px; margin-top: 8px; }
 .order { display: grid; gap: 4px; }
+.scenario-jump { display: flex; margin-top: 8px; }

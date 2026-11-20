@@ -302,7 +302,7 @@ export function conditionsFor(a: Account, world: GameWorld, t: GameTime, asleep 
 
 // ───────────────────────── 매수·매도 ─────────────────────────
 
-export type TradeFail = 'closed' | 'awaitingRegularClose' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit';
+export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit';
 /** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량). loan: 신용 매수로 빌린 돈. repaid: 매도로 갚은 빌린 돈 */
 export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number; loan?: number; repaid?: number } | { ok: false; reason: TradeFail };
 /** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
@@ -311,7 +311,6 @@ export type PayMode = 'cash' | 'credit';
 /** 화면에 보여 줄 이유 (종목 화면 안내 한 줄) */
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   closed: '장이 닫혀 있어요',
-  awaitingRegularClose: '15시 30분에 종가가 정해져요',
   notListed: '아직 상장되지 않은 종목이에요',
   badQty: '수량을 다시 확인해 주세요',
   upperLimit: '상한가라 파는 사람이 없어요',
@@ -321,13 +320,14 @@ export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   noCredit: '신용 한도가 모자라요',
 };
 
-function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number, basis: 'current' | 'regularClose' = 'current'): TradeFail | { price: number; upper: number; lower: number } {
-  if (basis === 'current' && !isMarketOpen(t.minute)) return 'closed';
-  if (basis === 'regularClose' && t.minute < TIME.regularClose) return 'awaitingRegularClose';
+function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number, chapterTransition = false): TradeFail | { price: number; upper: number; lower: number } {
+  if (!chapterTransition && !isMarketOpen(t.minute)) return 'closed';
   if (!Number.isInteger(qty) || qty <= 0) return 'badQty';
-  const day = world.day(t.day).stocks[stock];
+  // 개장 전에는 직전 거래일 애프터 종가와 그날의 하한가가 적용된다.
+  const priceDay = chapterTransition && t.minute < TIME.preOpen ? Math.max(0, t.day - 1) : t.day;
+  const day = world.day(priceDay).stocks[stock];
   if (!day) return 'notListed';
-  const price = basis === 'regularClose' ? day.regularClose : priceOf(world, stock, t);
+  const price = priceOf(world, stock, t);
   return { price, upper: day.upper, lower: day.lower };
 }
 
@@ -369,17 +369,17 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
 }
 
 export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
-  return sellWithBasis(a, world, t, stock, qty, 'current');
+  return checkedSale(a, world, t, stock, qty, false);
 }
 
-/** 챕터 전량 정리용 매도. 해당 거래일의 정규장 종가가 확정된 뒤 체결한다. */
-export function sellAtRegularClose(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
-  return sellWithBasis(a, world, t, stock, qty, 'regularClose');
+/** 챕터 전량 정리용 매도. 거래 시간 밖에서도 선택 시점에 표시되는 마지막 가격을 쓴다. */
+export function sellForChapterTransition(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
+  return checkedSale(a, world, t, stock, qty, true);
 }
 
-function sellWithBasis(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number, basis: 'current' | 'regularClose'): TradeResult {
+function checkedSale(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number, chapterTransition: boolean): TradeResult {
   sync(a, world, t);
-  const c = tradeCheck(world, stock, t, qty, basis);
+  const c = tradeCheck(world, stock, t, qty, chapterTransition);
   if (typeof c === 'string') return { ok: false, reason: c };
   if (c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
   const h = a.holdings[stock];

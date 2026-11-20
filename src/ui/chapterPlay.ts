@@ -2,10 +2,10 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { sameChapterSettlementQuote, type ChapterSalePolicy } from '../engine/chapterSettlement.ts';
+import type { ChapterSalePolicy } from '../engine/chapterSettlement.ts';
 import { sync } from '../engine/player.ts';
-import { chapterCursor, chapterStatus, chooseChapterLife, confirmChapter, createChapterProgress, previewChapter, sameChapterCursor,
-  startArrivedChapter, updatePlayingAccount, type ChapterCursor, type ChapterPreview,
+import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
+  startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { firstMarket, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
@@ -83,9 +83,6 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   const market = { world: game.world, dataVersion: initial.market.dataVersion };
   let pending = Promise.resolve();
   let stopped: ChapterProblem | undefined;
-  let generation = 0;
-  let active: ChapterPreview | undefined;
-  let displayed: ChapterPreview | undefined;
   function enqueue<T>(operation: () => T | Promise<T>) {
     const result = pending.then(operation);
     pending = result.then(() => {}, () => {});
@@ -95,15 +92,6 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     stopped = reason;
     onProblem(reason);
     return false;
-  }
-  function cancelPreview() {
-    generation++;
-    active = undefined;
-    displayed = undefined;
-  }
-  function display(quote: ChapterPreview) {
-    displayed = quote;
-    active = structuredClone(quote);
   }
   game.persist = () => {
     if (stopped || current.phase !== 'playing') return Promise.resolve(false);
@@ -130,32 +118,12 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return chapterStatus({ ...current, account: game.account }, market, now(game), sale);
     });
   }
-  function preview(sale: ChapterSalePolicy) {
-    cancelPreview();
-    const request = generation;
-    const snapshot = structuredClone({ at: now(game), account: game.account });
-    return enqueue(() => {
-      if (stopped) return { ok: false, reason: stopped } as const;
-      if (request !== generation) return { ok: false, reason: 'stalePreview' } as const;
-      const result = previewChapter({ ...current, account: snapshot.account }, market, snapshot.at, sale);
-      if (result.ok) display(result.preview);
-      return result;
-    });
-  }
-  function confirm(sale: ChapterSalePolicy, shown: ChapterPreview) {
-    const request = generation;
-    const snapshot = structuredClone({ at: now(game), shown, account: game.account, play: playState(game) });
+  function advance() {
+    const snapshot = structuredClone({ at: now(game), account: game.account, play: playState(game) });
     return enqueue(async () => {
       if (stopped) return { ok: false, reason: stopped } as const;
-      if (current.phase !== 'playing') return { ok: false, reason: 'wrongPhase' } as const;
-      if (!active || shown !== displayed || request !== generation || !sameChapterCursor(active.cursor, snapshot.shown.cursor) ||
-          active.quote.at.minute !== snapshot.shown.quote.at.minute ||
-          !sameChapterSettlementQuote(active.quote, snapshot.shown.quote)) return { ok: false, reason: 'stalePreview' } as const;
-      const result = confirmChapter({ ...current, account: snapshot.account }, market, snapshot.at, sale, active);
-      if (!result.ok) {
-        if (result.reason === 'quoteChanged') display(result.preview);
-        return result;
-      }
+      const result = advanceChapter({ ...current, account: snapshot.account }, market, snapshot.at);
+      if (!result.ok) return result;
       const next = { ...result.next, play: snapshot.play };
       const saved = await write(chapterCursor(current), next);
       if (!saved.ok) {
@@ -163,11 +131,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         return saved;
       }
       current = next;
-      cancelPreview();
       return { ok: true, stage: choiceStage(next, next.play, onProblem, write) } as const;
     });
   }
-  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), status, preview, cancelPreview, confirm };
+  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), status, advance };
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 

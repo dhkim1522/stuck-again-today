@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Calendar } from './calendar.ts';
-import { chooseChapterLife, confirmChapter, createChapterProgress, isChapterProgress, previewChapter,
+import { chooseChapterLife, advanceChapter, createChapterProgress, isChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterProgress } from './chapterProgress.ts';
 import { createEventSource } from './events.ts';
-import { newAccount, sell, sync } from './player.ts';
+import { newAccount, sync } from './player.ts';
 import { World } from './world.ts';
 
 function setup(entryDate = '2026-01-12', seed = 'test', cash = 5_000_000) {
@@ -16,7 +16,7 @@ function setup(entryDate = '2026-01-12', seed = 'test', cash = 5_000_000) {
 
 const incoming = (cash: number) => ({ ...setup('2029-01-12', 'new', cash), age: 31 });
 
-function previewFixture() {
+function playingFixture() {
   const m = setup();
   const at = { day: 0, minute: 600 };
   sync(m.account, m.world, at);
@@ -25,43 +25,38 @@ function previewFixture() {
   m.account.holdings['hanbit-semi'] = { qty: 10, avg: 100_000 };
   const price = vi.spyOn(m.world, 'price').mockReturnValue(120_000);
   const p = createChapterProgress('run', m, m.account);
-  const result = previewChapter(p, m, at, sell);
-  if (!result.ok) throw new Error(result.reason);
-  return { m, at, p, preview: result.preview, price };
+  return { m, at, p, price };
 }
 
 function choiceFixture(): ChapterProgress {
-  const { p, m, at, preview } = previewFixture();
-  const result = confirmChapter(p, m, at, sell, preview);
+  const { p, m, at } = playingFixture();
+  const result = advanceChapter(p, m, at);
   if (!result.ok) throw new Error(result.reason);
   return result.next;
 }
 
 describe('장 전환', () => {
-  it('같은 견적에서 매도·상환과 선택 대기로 넘어가며 다시 확정할 수 없다', () => {
-    const { p, m, at, preview } = previewFixture();
+  it('누른 시점에 매도·상환과 선택 대기로 넘어가며 다시 확정할 수 없다', () => {
+    const { p, m, at } = playingFixture();
     const original = structuredClone(p);
-    const result = confirmChapter(p, m, at, sell, preview);
+    const result = advanceChapter(p, m, at);
     expect(p).toEqual(original);
     expect(result).toMatchObject({ ok: true, next: { revision: 1, phase: 'choice', account: { cash: 5_900_000, holdings: {} },
       settlement: { date: m.market.entryDate, quote: { repaid: 300_000, cashAfter: 5_900_000 } } } });
     if (!result.ok) throw new Error(result.reason);
-    expect(confirmChapter(result.next, m, at, sell, preview)).toMatchObject({ reason: 'wrongPhase' });
+    expect(advanceChapter(result.next, m, at)).toMatchObject({ reason: 'wrongPhase' });
   });
 
-  it('금액 변동, 목표 미달, 다른 시장·커서·시각에서 원본을 지킨다', () => {
-    const { p, m, at, preview, price } = previewFixture();
+  it('변동된 가격으로 확정하고 목표 미달이나 잘못된 시장·시각은 거절한다', () => {
+    const { p, m, at, price } = playingFixture();
     const original = structuredClone(p);
     price.mockReturnValue(115_000);
-    const changed = confirmChapter(p, m, at, sell, preview);
-    expect(changed).toMatchObject({ reason: 'quoteChanged', preview: { quote: { cashAfter: 5_850_000 } } });
+    const changed = advanceChapter(p, m, at);
+    expect(changed).toMatchObject({ ok: true, next: { account: { cash: 5_850_000 } } });
     price.mockReturnValue(105_000);
-    expect(confirmChapter(p, m, at, sell, preview)).toMatchObject({ reason: 'belowTarget' });
-    expect(confirmChapter(p, { ...m, dataVersion: 'old' }, at, sell, preview)).toMatchObject({ reason: 'wrongMarket' });
-    for (const delta of [{ revision: 1 }, { runId: 'other' }, { chapter: 2 }]) {
-      expect(confirmChapter({ ...p, ...delta }, m, at, sell, preview)).toMatchObject({ reason: 'stalePreview' });
-    }
-    expect(confirmChapter(p, m, { ...at, minute: at.minute - 1 }, sell, preview)).toMatchObject({ reason: 'stalePreview' });
+    expect(advanceChapter(p, m, at)).toMatchObject({ reason: 'belowTarget' });
+    expect(advanceChapter(p, { ...m, dataVersion: 'old' }, at)).toMatchObject({ reason: 'wrongMarket' });
+    expect(advanceChapter(p, m, { ...at, minute: at.minute - 1 })).toMatchObject({ reason: 'staleTime' });
     expect(p).toEqual(original);
   });
 
@@ -88,10 +83,10 @@ describe('장 전환', () => {
       account: { cash: cash - 25_000, ledger: [expect.objectContaining({ kind: 'living' })] } } });
   });
 
-  it('마지막 종가 매도만의 손익과 장 전체 누적 손익을 각각 보존한다', () => {
-    const { p, m, at, preview } = previewFixture();
+  it('마지막 전량 매도만의 손익과 장 전체 누적 손익을 각각 보존한다', () => {
+    const { p, m, at } = playingFixture();
     p.account.realized = -50_000;
-    const settled = confirmChapter(p, m, at, sell, preview);
+    const settled = advanceChapter(p, m, at);
     if (!settled.ok) throw new Error(settled.reason);
     const chosen = chooseChapterLife(settled.next, { id: 'stay', cost: 0 }, incoming);
     if (!chosen.ok) throw new Error(chosen.reason);

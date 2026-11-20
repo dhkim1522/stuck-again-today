@@ -13,6 +13,7 @@ const record = (ok, label, detail = '') => {
   if (!ok) failures.push(label);
 };
 const evalInPage = (script) => c.eval(script);
+const readChapterSave = () => evalInPage(`new Promise((resolve,reject)=>{const r=indexedDB.open('stuck-again-today-chapters',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('progress','readonly'),q=tx.objectStore('progress').get('current');q.onsuccess=()=>{db.close();resolve(q.result??null)};q.onerror=()=>reject(q.error)}})`);
 const waitFor = async (expression, timeout = 20000) => {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
@@ -119,35 +120,39 @@ try {
   record(await waitFor(`document.body.innerText.includes('09:30 정규장으로')`), '2.0 chapter starts at Jan 12 morning');
   await clickLabel('09:30 정규장으로', 1100);
   await clickLabel('미래칩스 30주 매수', 1500);
-  const afterBuy = await evalInPage(`new Promise((resolve,reject)=>{const r=indexedDB.open('stuck-again-today-chapters',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('progress','readonly'),q=tx.objectStore('progress').get('current');q.onsuccess=()=>{db.close();resolve(q.result??null)};q.onerror=()=>reject(q.error)}})`);
+  const afterBuy = await readChapterSave();
   record(afterBuy?.account?.holdings?.['mirae-chips']?.qty === 30, '2.0 first trade saved in its own IDB', `qty=${afterBuy?.account?.holdings?.['mirae-chips']?.qty ?? 'missing'}`);
   await shot('06-chapter-bought');
   await clickLabel('1/12 결산으로', 1300);
-  record(await waitFor(`document.body.innerText.includes('1/13 결산으로')`, 10000), '2.0 remains below goal after Jan 12 close');
+  record(await waitFor(`document.body.innerText.includes('목표까지 40,500원') && [...document.querySelectorAll('button')].some(b => b.textContent.trim() === '다음 장으로' && b.disabled)`, 10000), '2.0 remains below goal after Jan 12 close');
   await clickLabel('1/13 결산으로', 1300);
-  record(await waitFor(`document.body.innerText.includes('정리 내역 보기')`, 10000), '2.0 reaches goal at Jan 13 close');
-  await clickLabel('정리 내역 보기', 1000);
-  record(await waitFor(`document.body.innerText.includes('전량 정리')`), '2.0 shows regular-close liquidation');
+  record(await waitFor(`document.body.innerText.includes('정리 후 현금') && document.body.innerText.includes('5,052,000원')`, 10000), '2.0 shows the cash from the Jan 13 after-hours closing price');
   await shot('07-chapter-close-quote');
-  await clickLabel('전량 정리', 1600);
-  record(await waitFor(`document.body.innerText.includes('원룸에 계속 살기') && document.body.innerText.includes('투룸으로 이사하기')`), '2.0 settlement leads to housing choice');
+  await clickLabel('다음 장으로', 1600);
+  record(await waitFor(`document.body.innerText.includes('원룸에 계속 살기') && document.body.innerText.includes('투룸으로 이사하기')`), '2.0 settles and opens housing choices in one action');
+  const chapterChoice = await readChapterSave();
+  const chapterQuote = chapterChoice?.settlement?.quote;
+  const sales = chapterChoice?.account?.ledger?.filter(entry => entry.kind === 'sell');
+  record(chapterChoice?.phase === 'choice' && chapterQuote?.cashAfter === 5_052_000 && chapterQuote?.realized === 102_000 &&
+    sales?.length === 1 && sales[0].price === 43_750 && sales[0].qty === 30 && Object.keys(chapterChoice.account.holdings).length === 0,
+  '2.0 saves one 30-share liquidation at 43,750원', `cash ${chapterQuote?.cashAfter}; realized ${chapterQuote?.realized}`);
   await tapVisible('.choice', 1, 1800);
   record(await waitFor(`document.body.innerText.includes('다음 장 시작')`), '2.0 next morning arrival reached');
   await shot('08-chapter-next-morning');
   const oldBeforeReload = await evalInPage(`localStorage.getItem('stuck-again-today')`);
-  const chapterArrival = await evalInPage(`new Promise((resolve,reject)=>{const r=indexedDB.open('stuck-again-today-chapters',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('progress','readonly'),q=tx.objectStore('progress').get('current');q.onsuccess=()=>{db.close();resolve(q.result??null)};q.onerror=()=>reject(q.error)}})`);
+  const chapterArrival = await readChapterSave();
   record(oldBeforeReload === null, 'no 1.x save key was written at 2.0 origin');
   record(chapterArrival?.phase === 'arrival' && chapterArrival?.chapter === 2, '2.0 arrival is committed in chapter IDB', `${chapterArrival?.phase} / chapter ${chapterArrival?.chapter}`);
   await clickLabel('다음 장 시작', 1500);
   record(await waitFor(`document.body.innerText.includes('새로운 아침')`), '2.0 starts the next morning');
-  const chapterMorning = await evalInPage(`new Promise((resolve,reject)=>{const r=indexedDB.open('stuck-again-today-chapters',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('progress','readonly'),q=tx.objectStore('progress').get('current');q.onsuccess=()=>{db.close();resolve(q.result??null)};q.onerror=()=>reject(q.error)}})`);
+  const chapterMorning = await readChapterSave();
   record(chapterMorning?.phase === 'playing' && chapterMorning?.chapter === 2, '2.0 next morning is saved as chapter 2 play', `${chapterMorning?.phase} / chapter ${chapterMorning?.chapter}`);
-  record(chapterMorning?.account?.cash === 5_001_500 && chapterMorning?.account?.ledger?.some(e => e.kind === 'living' && e.amount === -25_000),
+  record(chapterMorning?.account?.cash === 5_027_000 && chapterMorning?.account?.ledger?.some(e => e.kind === 'living' && e.amount === -25_000),
     'first morning expense is already persisted when chapter 2 starts', `cash ${chapterMorning?.account?.cash}; living ledger ${chapterMorning?.account?.ledger?.filter(e => e.kind === 'living').length ?? 0}`);
   await c.send('Page.reload'); await sleep(1800);
   record(await waitFor(`document.body.innerText.includes('새로운 아침') && document.body.innerText.includes('남은 현금')`), '2.0 resumes at chapter 2 morning after reload');
-  const afterMorningReload = await evalInPage(`new Promise((resolve,reject)=>{const r=indexedDB.open('stuck-again-today-chapters',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('progress','readonly'),q=tx.objectStore('progress').get('current');q.onsuccess=()=>{db.close();resolve(q.result??null)};q.onerror=()=>reject(q.error)}})`);
-  record(afterMorningReload?.phase === 'playing' && afterMorningReload?.chapter === 2 && afterMorningReload?.account?.cash === 5_001_500 && afterMorningReload?.account?.ledger?.some(e => e.kind === 'living' && e.amount === -25_000),
+  const afterMorningReload = await readChapterSave();
+  record(afterMorningReload?.phase === 'playing' && afterMorningReload?.chapter === 2 && afterMorningReload?.account?.cash === 5_027_000 && afterMorningReload?.account?.ledger?.some(e => e.kind === 'living' && e.amount === -25_000),
     'reload retains the first morning expense and living ledger', `phase ${afterMorningReload?.phase}; cash ${afterMorningReload?.account?.cash}; living ledger ${afterMorningReload?.account?.ledger?.filter(e => e.kind === 'living').length ?? 0}`);
   const oldAfterReload = await evalInPage(`localStorage.getItem('stuck-again-today')`);
   record(oldAfterReload === oldBeforeReload, '2.0 reload leaves 1.x-origin save unchanged');

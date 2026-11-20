@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CREDIT, MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
-import { chapterSettlementStatus, prepareChapterSettlement, sameChapterSettlementQuote } from './chapterSettlement.ts';
+import { chapterSettlementStatus, prepareChapterSettlement } from './chapterSettlement.ts';
 import { createEventSource } from './events.ts';
-import { debtOf, newAccount, sell, sellAtRegularClose, sync, type GameWorld } from './player.ts';
+import { debtOf, newAccount, sell, sellForChapterTransition, sync, type GameWorld } from './player.ts';
 import { World } from './world.ts';
 
 const DATE = '2026-01-22';
@@ -27,28 +27,36 @@ function fixedPriceSetup() {
 }
 
 describe('장 전량 정산', () => {
-  it('보유 주식은 15:29까지 정산할 수 없고 15:30부터 그날 종가로 정리한다', () => {
+  it.each([480, 481, 539, 540, 929, 930, 1199, 1200, 1250])('%i분 정리 가격은 같은 시각에 표시되는 시세다', minute => {
     const { world, account, at } = setup();
+    const time = { day: at.day + 1, minute };
     account.holdings[HANBIT] = { qty: 1, avg: 60_000 };
-    const original = structuredClone(account);
-    const before = { ...at, minute: TIME.regularClose - 1 };
-    const close = { ...at, minute: TIME.regularClose };
-    expect(prepareChapterSettlement(account, world, before, 0, sellAtRegularClose)).toEqual({
-      ok: false, reason: 'tradeFailed', stock: HANBIT, tradeReason: 'awaitingRegularClose',
-    });
-    const status = chapterSettlementStatus(account, world, before, 0, sellAtRegularClose);
-    expect(status.ok && status.settlement).toEqual({ ok: false, reason: 'tradeFailed', stock: HANBIT, tradeReason: 'awaitingRegularClose' });
-    expect(chapterSettlementStatus(account, world, close, 9_000_000, sellAtRegularClose)).toEqual({
-      ok: true, date: DATE, at: close, target: 9_000_000, netWorth: 4_764_400,
-      settlement: { ok: false, reason: 'belowTarget', cashAfter: 4_764_400 },
-    });
-    expect(prepareChapterSettlement(account, world, close, 0, sellAtRegularClose)).toMatchObject({
-      ok: true, quote: { sales: [{ stock: HANBIT, price: 64_400 }] },
-    });
-    expect(account).toEqual(original);
+    const result = prepareChapterSettlement(account, world, time, 0, sellForChapterTransition);
+    expect(result).toMatchObject({ ok: true, quote: { sales: [{ stock: HANBIT, price: world.price(HANBIT, time) }] } });
   });
 
-  it('19:59 일반 매도, 20시 일일 결산, 챕터 정리에 각각 맞는 가격을 쓴다', () => {
+  it('07:59에는 전날 애프터 종가와 전날의 매도 제한이 함께 적용되고 08:00부터 오늘 제한을 따른다', () => {
+    const { world, account, at } = setup();
+    const before = { day: at.day + 1, minute: TIME.preOpen - 1 };
+    const opened = { ...before, minute: TIME.preOpen };
+    const closing = { ...at, minute: TIME.afterClose };
+    const price = world.price(GEONGANGJEUP, closing);
+    expect(price).toBe(world.day(at.day).stocks[GEONGANGJEUP]!.lower);
+    expect(price).toBeGreaterThan(world.day(opened.day).stocks[GEONGANGJEUP]!.lower);
+    account.holdings[HANBIT] = { qty: 1, avg: 60_000 };
+    expect(prepareChapterSettlement(account, world, before, 0, sellForChapterTransition)).toMatchObject({
+      ok: true, quote: { at: before, sales: [{ price: world.price(HANBIT, closing) }] },
+    });
+    account.holdings[GEONGANGJEUP] = { qty: 1, avg: 1000 };
+    const original = structuredClone(account);
+    expect(prepareChapterSettlement(account, world, before, 0, sellForChapterTransition)).toEqual({
+      ok: false, reason: 'tradeFailed', stock: GEONGANGJEUP, tradeReason: 'lowerLimit',
+    });
+    expect(account).toEqual(original);
+    expect(prepareChapterSettlement(account, world, opened, 0, sellForChapterTransition).ok).toBe(true);
+  });
+
+  it('19:59 일반 매도, 20시 일일 결산, 챕터 정리에 시각을 구분하고 챕터 매도에는 20시 최종가를 쓴다', () => {
     const { world, account, at } = setup();
     account.holdings[HANBIT] = { qty: 10, avg: 60_000 };
     const closed = { ...at, minute: TIME.afterClose };
@@ -56,31 +64,31 @@ describe('장 전량 정산', () => {
       .toMatchObject({ ok: true, price: 64_900 });
     expect(sell(structuredClone(account), world, closed, HANBIT, 10)).toEqual({ ok: false, reason: 'closed' });
 
-    const result = prepareChapterSettlement(account, world, closed, 0, sellAtRegularClose);
+    const result = prepareChapterSettlement(account, world, closed, 0, sellForChapterTransition);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.account.days.at(-1)?.holdings).toMatchObject([{ stock: HANBIT, close: 65_000 }]);
-    expect(result.quote).toMatchObject({ proceeds: 644_000, realized: 44_000, repaid: 300_000 });
-    expect(result.quote.cashAfter).toBe(result.quote.cashBefore + 344_000);
+    expect(result.quote).toMatchObject({ proceeds: 650_000, realized: 50_000, repaid: 300_000 });
+    expect(result.quote.cashAfter).toBe(result.quote.cashBefore + 350_000);
     expect(result.account.holdings).toEqual({});
     expect(debtOf(result.account)).toBe(0);
     expect(result.account.ledger.slice(-2)).toEqual([
-      expect.objectContaining({ ...closed, kind: 'sell', stock: HANBIT, qty: 10, price: 64_400, amount: 644_000, pnl: 44_000 }),
+      expect.objectContaining({ ...closed, kind: 'sell', stock: HANBIT, qty: 10, price: 65_000, amount: 650_000, pnl: 50_000 }),
       expect.objectContaining({ ...closed, kind: 'repay', amount: -300_000 }),
     ]);
   });
 
-  it('애프터장에서 하한가가 풀려도 정규장 하한가였으면 앞선 매도와 신용 상환까지 취소한다', () => {
+  it('정규장 하한가에서 애프터장에 풀린 종목은 현재가로 정리할 수 있다', () => {
     const { world, account, at } = setup(undefined, '2026-01-29');
     const stock = 'manbyeong-bio';
     expect(world.day(at.day).stocks[stock]).toMatchObject({ lower: 1_335, regularClose: 1_335, close: 1_338 });
     account.holdings[HANBIT] = { qty: 10, avg: 60_000 };
     account.holdings[stock] = { qty: 1, avg: 10_000 };
     const original = structuredClone(account);
-    const result = prepareChapterSettlement(account, world, { ...at, minute: TIME.afterClose }, 0, sellAtRegularClose);
-    expect(result).toEqual({ ok: false, reason: 'tradeFailed', stock, tradeReason: 'lowerLimit' });
-    const status = chapterSettlementStatus(account, world, { ...at, minute: TIME.afterClose }, 0, sellAtRegularClose);
-    expect(status.ok && status.settlement).toEqual(result);
+    const regular = prepareChapterSettlement(account, world, { ...at, minute: TIME.regularClose }, 0, sellForChapterTransition);
+    expect(regular).toEqual({ ok: false, reason: 'tradeFailed', stock, tradeReason: 'lowerLimit' });
+    const result = prepareChapterSettlement(account, world, { ...at, minute: TIME.afterClose }, 0, sellForChapterTransition);
+    expect(result.ok && result.quote.sales.find(sale => sale.stock === stock)?.price).toBe(1_338);
     expect(account).toEqual(original);
   });
 
@@ -156,52 +164,16 @@ describe('장 전량 정산', () => {
     const target = 5_800_000;
     const later = { ...at, minute: at.minute + 1 };
     const preview = prepareChapterSettlement(account, world, at, target, sell);
-    const samePrices = prepareChapterSettlement(account, world, later, target, sell);
     price.mockReturnValue(115_000);
     const changed = prepareChapterSettlement(account, world, later, target, sell);
     price.mockReturnValue(105_000);
     const missed = prepareChapterSettlement(account, world, later, target, sell);
 
-    expect(preview.ok && samePrices.ok && changed.ok).toBe(true);
-    if (!preview.ok || !samePrices.ok || !changed.ok) return;
-    expect(sameChapterSettlementQuote(preview.quote, samePrices.quote)).toBe(true);
-    expect(sameChapterSettlementQuote(preview.quote, changed.quote)).toBe(false);
+    expect(preview.ok && changed.ok).toBe(true);
+    if (!preview.ok || !changed.ok) return;
     expect(changed.quote.cashAfter).toBe(5_850_000);
     expect(missed).toEqual({ ok: false, reason: 'belowTarget', quote: expect.objectContaining({ at: later, target, cashAfter: 5_750_000 }) });
     expect(account).toEqual(original);
-  });
-
-  it('종가 견적 내용이 같아도 거래일이 바뀌면 다시 확인한다', () => {
-    const { world, account, at } = setup();
-    account.holdings[HANBIT] = { qty: 1, avg: 60_000 };
-    const close = { ...at, minute: TIME.regularClose };
-    const preview = prepareChapterSettlement(account, world, close, 0, sellAtRegularClose);
-    expect(preview.ok).toBe(true);
-    if (!preview.ok) return;
-    const quote = preview.quote;
-    const sameDay = { ...close, minute: TIME.afterClose };
-    const nextDay = { ...close, day: world.calendar.indexOf('2026-01-23') };
-    expect(sameChapterSettlementQuote(quote, { ...quote, at: sameDay })).toBe(true);
-    expect(sameChapterSettlementQuote(quote, { ...quote, at: nextDay })).toBe(false);
-  });
-
-  it('정산 합계가 그대로여도 종목별 체결가가 다르면 다시 확인한다', () => {
-    const { world, account, at, price } = fixedPriceSetup();
-    account.holdings[HANBIT] = { qty: 1, avg: 100_000 };
-    account.holdings[GEONGANGJEUP] = { qty: 1, avg: 80_000 };
-    price.mockImplementation((stock) => stock === HANBIT ? 120_000 : 80_000);
-    const preview = prepareChapterSettlement(account, world, at, 4_900_000, sell);
-    price.mockImplementation((stock) => stock === HANBIT ? 110_000 : 90_000);
-    const changed = prepareChapterSettlement(account, world, at, 4_900_000, sell);
-
-    expect(preview.ok && changed.ok).toBe(true);
-    if (!preview.ok || !changed.ok) return;
-    expect(changed.quote).toMatchObject({ proceeds: preview.quote.proceeds, realized: preview.quote.realized, cashAfter: preview.quote.cashAfter });
-    expect(changed.quote.sales).toEqual([
-      { stock: HANBIT, qty: 1, price: 110_000, amount: 110_000 },
-      { stock: GEONGANGJEUP, qty: 1, price: 90_000, amount: 90_000 },
-    ]);
-    expect(sameChapterSettlementQuote(preview.quote, changed.quote)).toBe(false);
   });
 
   it('정산 전에 그 시각까지 아침 지출을 동기화한다', () => {
@@ -232,7 +204,7 @@ describe('장 전량 정산', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.quote.repaid).toBe(debt + interest);
-    expect(chapterSettlementStatus(account, world, tomorrow, 4_600_000, sellAtRegularClose)).toEqual({
+    expect(chapterSettlementStatus(account, world, tomorrow, 4_600_000, sellForChapterTransition)).toEqual({
       ok: true, at: tomorrow, target: 4_600_000, date: world.calendar.dateOf(tomorrow.day),
       netWorth: result.quote.cashAfter, settlement: { ok: true, cashAfter: result.quote.cashAfter },
     });
@@ -275,7 +247,7 @@ describe('장 전량 정산', () => {
     const result = prepareChapterSettlement(account, world, at, 0, sell);
 
     expect(result).toEqual({ ok: false, reason: 'remainingDebt', debt: 200_000 });
-    const status = chapterSettlementStatus(account, world, at, 0, sellAtRegularClose);
+    const status = chapterSettlementStatus(account, world, at, 0, sellForChapterTransition);
     expect(status).toMatchObject({ netWorth: -200_000 });
     expect(status.ok && status.settlement).toEqual(result);
     expect(account).toEqual(original);

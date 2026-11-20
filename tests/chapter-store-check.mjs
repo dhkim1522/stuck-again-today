@@ -34,7 +34,7 @@ async function exercise() {
     if (!ok) throw new Error(what);
     checks.push(what);
   };
-  const [engine, store, { World }, { newAccount, sell }, { Calendar }] = await Promise.all([
+  const [engine, store, { World }, { newAccount }, { Calendar }] = await Promise.all([
     import('/src/engine/chapterProgress.ts'), import('/src/ui/chapterStore.ts'), import('/src/engine/world.ts'),
     import('/src/engine/player.ts'), import('/src/engine/calendar.ts'),
   ]);
@@ -58,8 +58,7 @@ async function exercise() {
   const creations = await Promise.all([store.saveChapter(null, initial), other.saveChapter(null, initial)]);
   check(creations.filter(x => x.ok).length === 1 && creations.filter(x => x.reason === 'conflict').length === 1, '두 탭에서 최초 생성 1회');
   const at = initial.account.at;
-  const preview = engine.previewChapter(initial, first, at, sell).preview;
-  const choice = engine.confirmChapter(initial, first, at, sell, preview).next;
+  const choice = engine.advanceChapter(initial, first, at).next;
   check((await store.saveChapter(engine.chapterCursor(initial), choice)).ok, '인생 선택 단계 저장');
   const loaded = (await other.loadChapter()).progress;
   check(loaded.phase === 'choice' && loaded.settlement.quote.cashAfter === 5_900_000, '다른 탭에서 정산 직후 복귀');

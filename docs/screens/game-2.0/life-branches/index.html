@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>인생 선택과 엔딩 장면</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101726; color: #f1e7d4; font: 16px/1.5 sans-serif; }
+    header, main { max-width: 1240px; margin: auto; padding: 20px; }
+    header { padding-bottom: 0; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    h2 { margin: 0 0 4px; font-size: 19px; }
+    p { color: #bac6d7; margin: 4px 0 12px; }
+    .scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .scene img { display: block; width: 100%; aspect-ratio: 390 / 844; object-fit: cover; border: 1px solid #657287; }
+    .event { margin-top: 26px; max-width: 850px; }
+    .event img { width: 100%; display: block; border: 1px solid #657287; }
+    @media (max-width: 720px) { .scenes { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>인생 선택과 엔딩 장면</h1>
+    <p>서로 다른 세 가지 길과 이직 제안 장면의 그림 후보입니다.</p>
+  </header>
+  <main>
+    <div class="scenes">
+      <section class="scene"><h2>느린 평일 아침</h2><p>일을 이어가면 익숙한 출근길이 펼쳐집니다. 일을 줄이면 알람 없는 아침을 맞습니다.</p><img src="ending-free-morning.webp" alt="햇살이 드는 원룸과 의자에 걸린 재킷"></section>
+      <section class="scene"><h2>동네 작업실</h2><p>회사에 남으면 주말에 작업을 이어갑니다. 작업실을 열면 준비한 물건으로 공간을 채웁니다.</p><img src="ending-workshop.webp" alt="창밖 골목이 보이는 작은 작업실"></section>
+      <section class="scene"><h2>두 사람의 식탁</h2><p>각자의 생활을 고르면 만남을 이어갑니다. 함께 살면 저녁 식탁을 나눕니다.</p><img src="ending-together.webp" alt="두 컵이 놓인 저녁 식탁"></section>
+    </div>
+    <section class="event"><h2>이직 제안</h2><p>다음 삶을 고를 때 만나는 생활 사건</p><img src="job-offer.webp" alt="책상에 놓인 봉투와 사원증"></section>
+  </main>
+</body>
+</html>

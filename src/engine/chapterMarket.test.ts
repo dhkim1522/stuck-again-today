@@ -3,10 +3,10 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
 import { openChapterMarket, prepareChapterCheckpoints } from './chapterMarket.ts';
-import { createChapterProgress, previewChapter } from './chapterProgress.ts';
+import { createChapterProgress, advanceChapter } from './chapterProgress.ts';
 import { chapterMarketVersion } from './checkpoints.ts';
 import { createEventSource } from './events.ts';
-import { newAccount, sell, sync } from './player.ts';
+import { newAccount, sync } from './player.ts';
 import { World } from './world.ts';
 
 const startDate = TIME.startDate;
@@ -38,7 +38,7 @@ describe('장별 시장 진입', () => {
       const progress = createChapterProgress('market-test', { market: setup, age: 28, target: 1 }, account);
       const at = { day: entryDay, minute: TIME.wakeMinute };
       sync(progress.account, world, at);
-      expect(previewChapter(progress, opened, at, sell).ok).toBe(true);
+      expect(advanceChapter(progress, opened, at).ok).toBe(true);
     }
   });
 

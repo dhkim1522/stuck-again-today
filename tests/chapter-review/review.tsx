@@ -7,9 +7,10 @@ import { MILESTONES } from '../../src/data/milestones';
 import { MONEY } from '../../src/data/money';
 import { TIME } from '../../src/data/time';
 import { openChapterMarket } from '../../src/engine/chapterMarket';
-import { chapterCursor, type ChapterPreview } from '../../src/engine/chapterProgress';
+import { chapterCursor } from '../../src/engine/chapterProgress';
 import { chapterMarketVersion } from '../../src/engine/checkpoints';
-import { buy, livingCosts, newAccount, portfolio, sceneVariants, sellAtRegularClose, sync } from '../../src/engine/player';
+import { formatMinute } from '../../src/engine/clock';
+import { TRADE_FAIL_TEXT, buy, livingCosts, newAccount, portfolio, sceneVariants, sellForChapterTransition, sync } from '../../src/engine/player';
 import { loadChapterMarketFiles } from '../../src/ui/chapterMarketFiles';
 import { beginChapter, resumeChapterStage, type PlayingSession } from '../../src/ui/chapterPlay';
 import { save } from '../../src/ui/game';
@@ -17,22 +18,20 @@ import { STOCK_BY_ID } from '../../src/ui/market';
 
 type Stage = Extract<Awaited<ReturnType<typeof resumeChapterStage>>, { ok: true }>['stage'];
 type Status = Extract<Awaited<ReturnType<PlayingSession['status']>>, { ok: true }>;
-type Quote = ChapterPreview['quote'];
 const root = createRoot(document.getElementById('review')!);
 const money = (v: number) => v.toLocaleString('ko-KR') + '원';
 const signedMoney = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v));
 const move = MILESTONES.find(m => m.id === 'move-tworoom')!;
 const orders = [{ stock: 'mirae-chips', qty: 30 }, { stock: 'saessak-bio', qty: 201 }] as const;
 const orderMinute = 9 * 60 + 30;
+const afterHoursCheck = 19 * 60 + 55;
 const nextMarket = { ...ARRIVAL_TEST_MARKET, dataVersion: chapterMarketVersion(ARRIVAL_TEST_MARKET.seed, ARRIVAL_TEST_MARKET.startDate, HOLIDAYS) };
 let stage: Stage = null;
 let busy = false;
 let error = '';
 let mode: 'A' | 'B' = 'A';
-let view: 'settlement' | 'goal' | 'details' = 'settlement';
+let view: 'settlement' | 'goal' = 'settlement';
 let status: Status | undefined;
-let quote: Quote | undefined;
-let preview: ChapterPreview | undefined;
 
 function expectOk<T extends { ok: boolean }>(result: T): Extract<T, { ok: true }> {
   if (!result.ok) throw new Error('진행 상태를 확인하지 못했어요.');
@@ -61,12 +60,9 @@ async function show(next: Stage) {
   stage = next;
   view = 'settlement';
   status = undefined;
-  quote = undefined;
-  preview = undefined;
-  if (next?.phase === 'playing' && next.cursor().chapter === 1 && next.game.clock.game.minute === TIME.afterClose) {
+  if (next?.phase === 'playing' && next.cursor().chapter === 1 && next.game.clock.game.minute >= afterHoursCheck) {
     hold(next);
-    status = expectOk(await next.status(sellAtRegularClose));
-    if (!('cashAfter' in status.settlement)) throw new Error('종가 조회 실패');
+    status = expectOk(await next.status(sellForChapterTransition));
   }
 }
 async function restore() {
@@ -97,17 +93,16 @@ async function order(session: PlayingSession, { stock, qty }: typeof orders[numb
   if (!await save(game)) throw new Error('주문 저장 실패');
   await show(session);
 }
-async function details(session: PlayingSession) {
+async function finishChapter(session: PlayingSession) {
   hold(session);
-  const result = await session.preview(sellAtRegularClose);
+  const result = await session.advance();
   if (result.ok) {
-    preview = result.preview;
-    quote = preview.quote;
-  } else if (result.reason === 'belowTarget') {
-    preview = undefined;
-    quote = result.quote;
-  } else throw new Error('정리 내역 조회 실패');
-  view = 'details';
+    await show(result.stage);
+  } else if (result.reason === 'belowTarget' || result.reason === 'tradeFailed' || result.reason === 'remainingDebt' || result.reason === 'incompleteSale') {
+    status = expectOk(await session.status(sellForChapterTransition));
+  } else {
+    throw new Error('정산 실패');
+  }
 }
 async function choose(selection: Extract<Stage, { phase: 'choice' }>, moving: boolean) {
   const files = await loadChapterMarketFiles(nextMarket);
@@ -127,58 +122,45 @@ const button = (label: string, action: () => void | Promise<void>, primary = tru
 function panel(title: string, content: ReactNode, actions?: ReactNode) {
   return <section><h1>{title}</h1><div className="content">{content}</div><footer>{actions}</footer></section>;
 }
+function settlementMessage({ settlement, target }: Status) {
+  if (settlement.ok) return '목표 금액에 도달했어요';
+  switch (settlement.reason) {
+    case 'belowTarget': return `목표까지 ${money(target - settlement.cashAfter)} 남았어요`;
+    case 'tradeFailed': return `${STOCK_BY_ID.get(settlement.stock)?.name ?? settlement.stock} · ${TRADE_FAIL_TEXT[settlement.tradeReason]}`;
+    case 'remainingDebt': return `갚지 못한 신용 ${money(settlement.debt)}이 남아요`;
+    case 'incompleteSale': return '보유 주식을 모두 정리할 수 없어요';
+  }
+}
 function settlement(session: PlayingSession, state: Status) {
   const { game } = session;
   const after = 'cashAfter' in state.settlement ? state.settlement.cashAfter : undefined;
-  if (after === undefined) return panel('결산', '정리 금액을 불러오지 못했어요.', button('다시 읽기', restore));
   const reached = state.settlement.ok;
+  const closed = state.at.minute >= TIME.afterClose;
   const hasHoldings = Object.values(game.account.holdings).some(holding => holding.qty > 0);
-  const basis = hasHoldings ? '15:30 정규장 종가' : '현금으로 정산';
-  const message = reached ? '목표 금액에 도달했어요' : '목표까지 ' + money(state.target - after) + ' 남았어요';
+  const basis = !hasHoldings ? '현금으로 정산' : closed ? '20:00 장후 마감 가격 기준' : '지금 장후 거래 가격 기준';
   const goal = <div className="card"><small>첫 목돈 모으기 · 목표 {money(state.target)}</small>
-    {row('현재 순자산', money(state.netWorth))}{row('정리 후 현금', money(after))}
-    <div className="status">{message}</div><small>{hasHoldings ? `${basis} 기준` : basis}</small></div>;
-  const goBack = () => {
-    session.cancelPreview();
-    preview = undefined;
-    quote = undefined;
-    view = mode === 'B' && view === 'details' ? 'goal' : 'settlement';
-  };
-  if (view === 'details' && quote) {
-    const hasSales = quote.sales.length > 0;
-    return panel('다음 장 준비', <>
-      <small>{state.date} · {basis}</small>
-      <h2>{!reached ? '정리 내역을 확인해요' : hasSales ? '주식을 정리할까요?' : '정산을 확정할까요?'}</h2>
-      {quote.sales.map(s => <p key={s.stock}>{STOCK_BY_ID.get(s.stock)?.name} {s.qty}주 × {money(s.price)}</p>)}
-      <div className="card">{row('현재 현금', money(quote.cashBefore))}
-        {hasSales && <>{row('보유 주식 매도', signedMoney(quote.proceeds))}{row('실현 손익', signedMoney(quote.realized))}</>}
-        {row('신용 상환', signedMoney(-quote.repaid))}{row('정리 후 현금', money(quote.cashAfter))}{row('목표 금액', money(quote.target))}
-      </div>
-      {!reached && <p className="status">{message}</p>}</>, <>{button('돌아가기', goBack, false)}
-      {button(hasSales ? '전량 정리' : '정산 확정', async () => {
-        if (!preview) return;
-        hold(session);
-        await show(expectOk(await session.confirm(sellAtRegularClose, preview)).stage);
-      }, true, !preview)}</>);
-  }
-  if (view === 'goal') return panel('첫 목돈 모으기', <>{goal}<p className="muted">{hasHoldings
-    ? '정리 후 현금은 15:30 정규장 종가로 주식을 팔고 신용을 갚은 금액이에요.'
-    : '보유 주식이 없어 남은 현금으로 정산해요.'}</p></>,
-    <>{button('돌아가기', goBack, false)}{button('정리 내역 보기', () => details(session))}</>);
+    {after !== undefined && row('정리 후 현금', money(after))}
+    <div className="status" role="status">{settlementMessage(state)}</div><small>{basis}</small></div>;
+  const nextChapter = button('다음 장으로', () => finishChapter(session), true, !reached);
+  if (view === 'goal') return panel('첫 목돈 모으기', goal,
+    <>{button('돌아가기', () => { view = 'settlement'; }, false)}{nextChapter}</>);
   const account = portfolio(game.account, game.world, state.at);
   const accountRows = <>{row('보유 주식', money(account.stocks))}{row('현금', money(account.cash))}{row('신용 잔액', money(account.debt))}</>;
   const pnl = game.account.days.find(d => d.day === state.at.day)?.pnl;
   const salary = game.account.ledger.find(entry => entry.day === state.at.day && entry.kind === 'salary');
   const nextDay = state.at.day + 1;
   const [, month, day] = game.world.calendar.dateOf(nextDay).split('-').map(Number);
-  return panel('오늘의 결산', <><nav aria-label="결산 비교">{(['A','B'] as const).map(m =>
+  const showAfterHours = closed && state.at.day === game.account.startDay && !!game.account.holdings['mirae-chips']?.qty;
+  return panel(closed ? '오늘의 결산' : '장후 거래', <><nav aria-label="결산 비교">{(['A','B'] as const).map(m =>
     <button key={m} disabled={busy} aria-pressed={mode === m} onClick={() => { mode = m; render(); }}>{m} · {m === 'A' ? '결산에서 보기' : '목표에서 보기'}</button>)}</nav>
-    <h2>오늘의 손익</h2>{pnl !== undefined && <b className="money">{signedMoney(pnl)}</b>}
+    {pnl !== undefined && <><h2>오늘의 손익</h2><b className="money">{signedMoney(pnl)}</b></>}
     {salary && row('월급 입금', signedMoney(salary.amount))}
     {mode === 'A' ? <>{goal}<details><summary>계좌 상세</summary>{accountRows}</details></> :
-      <div className="card">{row('현재 순자산', money(state.netWorth))}{accountRows}</div>}</>,
-    <>{!reached && button(`${month}/${day} 결산으로`, () => advance(session, nextDay, TIME.afterClose), false)}
-    {mode === 'A' ? button('정리 내역 보기', () => details(session)) : button('첫 장 목표 보기', () => { view = 'goal'; })}</>);
+      <div className="card">{row('현재 순자산', money(state.netWorth))}{accountRows}</div>}
+    {showAfterHours && <div className="scenario-jump">{button(`${month}/${day} 19:55 장후로`, () => advance(session, nextDay, afterHoursCheck), false)}</div>}</>,
+    <>{!closed && button('20시 결산으로', () => advance(session, state.at.day, TIME.afterClose), false)}
+      {closed && !reached && button(`${month}/${day} 결산으로`, () => advance(session, nextDay, TIME.afterClose), false)}
+      {mode === 'A' ? nextChapter : button('첫 장 목표 보기', () => { view = 'goal'; })}</>);
 }
 
 function reviewPanel() {
@@ -187,7 +169,14 @@ function reviewPanel() {
     <p className="muted">1월 12일 주문에서 시작해 거래일마다 결산을 확인해요.</p></>, button('첫 장 시작', begin));
   if (stage.phase === 'choice') {
     const selection = stage;
-    return panel('갈림길', <><small>첫 목돈 · 정리 후 {money(selection.progress.account.cash)}</small><h2>어디에서 살까?</h2>
+    const settled = selection.progress.phase === 'choice' ? selection.progress.settlement : undefined;
+    return panel('갈림길', <><h2>어디에서 살까?</h2>
+      {settled && <details className="card"><summary>정리 내역 · {money(settled.quote.cashAfter)}</summary>
+        <small>{settled.date} · {formatMinute(settled.quote.at.minute)} 정리</small>
+        {settled.quote.sales.map(sale => <p key={sale.stock}>{STOCK_BY_ID.get(sale.stock)?.name ?? sale.stock} {sale.qty}주 × {money(sale.price)}</p>)}
+        {settled.quote.sales.length > 0 && row('실현 손익', signedMoney(settled.quote.realized))}
+        {settled.quote.repaid > 0 && row('신용 상환', signedMoney(-settled.quote.repaid))}
+      </details>}
       {[true, false].map(moving => {
         const choice = moving ? move.yes : move.no;
         return <button key={choice.label} disabled={busy} className="choice" onClick={() => void run(() => choose(selection, moving))}>
@@ -238,12 +227,12 @@ function render() {
   const playing = stage?.phase === 'playing' ? stage.game : undefined;
   const at = playing?.clock.game;
   const arrival = stage?.phase === 'arrival';
-  const morning = stage?.phase !== 'choice' && (!at || at.minute < TIME.afterClose);
+  const morning = stage?.phase !== 'choice' && (!at || at.minute < afterHoursCheck);
   const account = stage?.phase === 'playing' ? stage.game.account : stage?.progress.account;
   const moving = account && sceneVariants(account).home === 'tworoom';
   const date = playing && at ? playing.world.calendar.dateOf(at.day) : arrival ? nextMarket.entryDate : stage?.phase === 'choice' && stage.progress.phase === 'choice' ? stage.progress.settlement.date : FIRST_CHAPTER.entryDate;
-  const minute = at?.minute ?? (stage?.phase === 'choice' ? TIME.afterClose : TIME.wakeMinute);
-  const time = [Math.floor(minute / 60), Math.floor(minute % 60)].map(n => String(n).padStart(2, '0')).join(':');
+  const minute = at?.minute ?? (stage?.phase === 'choice' && stage.progress.phase === 'choice' ? stage.progress.settlement.quote.at.minute : TIME.wakeMinute);
+  const time = formatMinute(minute);
   root.render(<div className={'phone' + (morning ? ' morning' : '') + (moving ? ' move' : '')} aria-busy={busy}>
     <header>첫 장 검수 · {date}<b>{time}</b></header>{reviewPanel()}</div>);
 }

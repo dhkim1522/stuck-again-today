@@ -1,8 +1,8 @@
 import { TIME } from '../data/time.ts';
-import { chapterSettlementStatus, prepareChapterSettlement, sameChapterSettlementQuote, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
+import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { debtOf, realizedFromLedger, type Account, type GameWorld } from './player.ts';
+import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type GameWorld } from './player.ts';
 
 export interface ChapterMarket {
   seed: string;
@@ -52,11 +52,6 @@ export type ChapterProgress = ChapterState & (
 );
 
 export type ChapterCursor = Pick<ChapterProgress, 'runId' | 'revision' | 'chapter' | 'phase'>;
-export interface ChapterPreview {
-  cursor: ChapterCursor;
-  quote: ChapterSettlementQuote;
-}
-
 export function chapterCursor({ runId, revision, chapter, phase }: ChapterProgress): ChapterCursor {
   return { runId, revision, chapter, phase };
 }
@@ -231,27 +226,11 @@ export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, a
   return chapterSettlementStatus(ready.account, market.world, at, progress.target, sale);
 }
 
-function calculateSettlement(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
+export function advanceChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
-  return prepareChapterSettlement(ready.account, market.world, at, progress.target, sale);
-}
-
-export function previewChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
-  const result = calculateSettlement(progress, market, at, sale);
+  const result = prepareChapterSettlement(ready.account, market.world, at, progress.target, sellForChapterTransition);
   if (!result.ok) return result;
-  return { ok: true, preview: { cursor: chapterCursor(progress), quote: result.quote } } as const;
-}
-
-export function confirmChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime,
-  sale: ChapterSalePolicy, preview: ChapterPreview) {
-  if (progress.phase !== 'playing') return { ok: false, reason: 'wrongPhase' } as const;
-  if (!sameChapterCursor(progress, preview.cursor) || compareTime(at, preview.quote.at) < 0) return { ok: false, reason: 'stalePreview' } as const;
-  const result = calculateSettlement(progress, market, at, sale);
-  if (!result.ok) return result;
-  if (!sameChapterSettlementQuote(preview.quote, result.quote)) {
-    return { ok: false, reason: 'quoteChanged', preview: { cursor: chapterCursor(progress), quote: result.quote } } as const;
-  }
   const next: ChapterProgress = { ...progress, revision: progress.revision + 1, phase: 'choice',
     account: result.account, settlement: { date: market.world.calendar.dateOf(at.day), quote: result.quote } };
   if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;

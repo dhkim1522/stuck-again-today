@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
-import { buy, sell, sellAtRegularClose } from '../engine/player.ts';
+import { buy, sell, sellForChapterTransition } from '../engine/player.ts';
 import type { saveChapter } from './chapterStore.ts';
 
 vi.stubGlobal('location', { hash: '' });
@@ -15,7 +15,7 @@ function fixture() {
   return { game, initial, at: { day: game.account.startDay, minute: 600 } };
 }
 
-it('1월 13일 20시 순자산이 505만 원을 넘어도 정리금이 모자라면 목표 미달이다', async () => {
+it('1월 13일 20시에 순자산과 정리금은 모두 애프터 최종가로 평가한다', async () => {
   const { game, initial } = fixture();
   initial.target = 5_050_000;
   game.account.firstDayDinner = true;
@@ -27,10 +27,10 @@ it('1월 13일 20시 순자산이 505만 원을 넘어도 정리금이 모자라
   const write = vi.fn<typeof saveChapter>();
   const session = playingSession(game, initial, vi.fn(), write);
   const original = structuredClone(game.account);
-  const status = await session.status(sellAtRegularClose);
+  const status = await session.status(sellForChapterTransition);
   expect(status).toMatchObject({
     ok: true, date: '2026-01-13', at: { day: first + 1 }, target: 5_050_000, netWorth: 5_052_000,
-    settlement: { ok: false, reason: 'belowTarget', cashAfter: 5_026_500 },
+    settlement: { ok: true, cashAfter: 5_052_000 },
   });
   expect(status.ok && Math.floor(status.at.minute)).toBe(1200);
   expect(game.account).toEqual(original);
@@ -69,27 +69,51 @@ it.each(['conflict', 'storageFailure'] as const)('%s 뒤에는 대기 중이던 
   expect(session.cursor().revision).toBe(0);
 });
 
-it('현재 시각과 계좌로 견적을 재확인하며 변경·취소·새 저장은 이전 승인을 무효화한다', async () => {
-  const { initial, game } = fixture();
-  initial.target = 1;
-  const session = playingSession(game, initial, vi.fn(), async (_cursor, next) => ({ ok: true, progress: next }));
-  const first = await session.preview(sell);
-  if (!first.ok) throw new Error(first.reason);
-  session.cancelPreview();
-  const second = await session.preview(sell);
-  if (!second.ok) throw new Error(second.reason);
-  expect(await session.confirm(sell, first.preview)).toMatchObject({ reason: 'stalePreview' });
-  game.account.cash += 1000;
-  const changed = await session.confirm(sell, second.preview);
-  expect(changed).toMatchObject({ reason: 'quoteChanged' });
-  if (changed.ok || changed.reason !== 'quoteChanged') throw new Error('expected quoteChanged');
-  game.clock.game.day++;
-  expect(await session.status(sell)).toMatchObject({ ok: true, at: { day: game.clock.game.day } });
-  const nextDay = await session.confirm(sell, changed.preview);
-  expect(nextDay).toMatchObject({ reason: 'quoteChanged' });
-  if (nextDay.ok || nextDay.reason !== 'quoteChanged') throw new Error('expected new day');
-  expect(nextDay.preview.quote.at.day).toBe(second.preview.quote.at.day + 1);
-  expect(await save(game)).toBe(true);
-  expect(await session.confirm(sell, nextDay.preview)).toMatchObject({ reason: 'stalePreview' });
-  expect(session.cursor().phase).toBe('playing');
+it.each([true, false])('표시 뒤 시세가 바뀌면 클릭 당시 목표 충족 여부(%s)로 한 번에 전환한다', async meetsTarget => {
+  const { initial, game, at } = fixture();
+  const stock = 'hanbit-semi';
+  game.clock.game = at;
+  game.clock.real = Date.now();
+  expect(buy(game.account, game.world, at, stock, 1).ok).toBe(true);
+  const price = game.world.price(stock, at);
+  initial.target = game.account.cash + price - 1;
+  const writes: ChapterProgress[] = [];
+  const session = playingSession(game, initial, vi.fn(), async (cursor, next) => {
+    expect(cursor?.revision).toBe(writes.length);
+    writes.push(next);
+    return { ok: true, progress: next };
+  });
+  const mock = vi.spyOn(game.world, 'price').mockReturnValue(price);
+  try {
+    expect(await session.status(sellForChapterTransition)).toMatchObject({ settlement: { ok: true } });
+    const selectedPrice = price + (meetsTarget ? 100 : -100);
+    mock.mockRestore();
+    const selected = { ...at, minute: at.minute + 10 };
+    game.clock.game = selected;
+    game.clock.real = Date.now();
+    // 시장은 시각별로 불변이다. 저장을 기다리는 사이에는 플레이 시계와 계좌가 움직일 수 있다.
+    vi.spyOn(game.world, 'price').mockImplementation((_stock, t) => Math.floor(t.minute) === selected.minute ? selectedPrice : price);
+    const original = structuredClone(game.account);
+    const saving = save(game);
+    const advancing = session.advance();
+    const repeated = session.advance();
+    game.clock.game = { ...at, minute: at.minute + 20 };
+    game.account.cash += 10_000;
+    expect(await saving).toBe(true);
+    if (meetsTarget) {
+      expect(await advancing).toMatchObject({ ok: true, stage: { phase: 'choice', progress: {
+        account: { cash: original.cash + selectedPrice, holdings: {} }, settlement: { quote: { sales: [{ price: selectedPrice }] } },
+      } } });
+      expect(await repeated).toMatchObject({ reason: 'wrongPhase' });
+      expect(writes.map(p => p.phase)).toEqual(['playing', 'choice']);
+    } else {
+      expect(await advancing).toMatchObject({ reason: 'belowTarget', quote: { cashAfter: original.cash + selectedPrice } });
+      expect(await repeated).toMatchObject({ reason: 'belowTarget' });
+      expect(writes).toHaveLength(1);
+      expect(writes[0]!.account).toEqual(original);
+      expect(game.account.holdings).toEqual(original.holdings);
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

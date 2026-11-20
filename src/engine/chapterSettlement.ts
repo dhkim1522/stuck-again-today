@@ -111,19 +111,3 @@ function settleDraft(draft: Account, world: GameWorld, settlementTime: GameTime,
   if (!(quote.cashAfter >= target)) return { ok: false, reason: 'belowTarget', quote };
   return { ok: true, account: draft, quote };
 }
-
-/** 같은 거래일의 견적인지 확인하고 금액과 종목별 체결 내역을 비교한다. */
-export function sameChapterSettlementQuote(previous: ChapterSettlementQuote, current: ChapterSettlementQuote): boolean {
-  return previous.at.day === current.at.day &&
-    previous.target === current.target &&
-    previous.cashBefore === current.cashBefore &&
-    previous.proceeds === current.proceeds &&
-    previous.repaid === current.repaid &&
-    previous.realized === current.realized &&
-    previous.cashAfter === current.cashAfter &&
-    previous.sales.length === current.sales.length &&
-    previous.sales.every(({ stock, qty, price, amount }, i) => {
-      const sale = current.sales[i];
-      return sale?.stock === stock && sale.qty === qty && sale.price === price && sale.amount === amount;
-    });
-}

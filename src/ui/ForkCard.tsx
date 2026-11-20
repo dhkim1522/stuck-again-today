@@ -76,7 +76,7 @@ export function ForkCard({ fork, onChoose }: { fork: ForkShown; onChoose: (pick:
     <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className={`modal card-modal scene-event-card fork-modal ui-panel${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0}>
-        <PanelHeader title="갈림길" icon="chart" closeLabel="갈림길 닫기" />
+        <PanelHeader title="갈림길" icon="chart" />
         <div className="scene-event-content">
           <div className="top">
             {!hasArt && (y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null)}

@@ -84,7 +84,7 @@ export function LifeCardModal({
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className={`modal card-modal scene-event-card ui-panel${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
-        <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={!card.choices || picked != null ? close : undefined} />
+        <PanelHeader title="생활" icon="wallet" />
         <div className="scene-event-content">
           <div className="top">
             {!hasArt && <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />}

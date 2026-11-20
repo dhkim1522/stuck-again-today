@@ -41,7 +41,7 @@ export function JoinCard({ shown, t, onClose, onStock }: { shown: JoinShown; t: 
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
       <div className="modal card-modal scene-event-card ui-panel" role="dialog" aria-label={`친구: ${title}`} inert={leaving}>
-        <PanelHeader title="친구" icon="messages" closeLabel="친구 알림 닫기" onClose={close} />
+        <PanelHeader title="친구" icon="messages" />
         <div className="scene-event-content">
           <div className="top">
             <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />

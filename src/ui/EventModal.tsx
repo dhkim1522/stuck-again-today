@@ -171,7 +171,7 @@ export function EventModal({
     >
       <div className="scrim" onClick={close} />
       <div ref={dialog} className={`modal nw ui-panel ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
-        <PanelHeader title="속보" icon="radio" closeLabel="속보 닫기" onClose={close} />
+        <PanelHeader title="속보" icon="radio" />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
           {vText && <span className="t11b vd">{vText}</span>}

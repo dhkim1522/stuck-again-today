@@ -43,7 +43,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
-  for (const g of rec.day === t.day ? recentNews(t, 1) : []) {
+  for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
     if (g.date !== rec.date) continue;
     for (const e of g.items) {
       if ((e.item.stock && held.has(e.item.stock)) || e.item.layer === 'macro') {

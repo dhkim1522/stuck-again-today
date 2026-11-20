@@ -7,6 +7,7 @@ import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import type { Account } from '../engine/player.ts';
+import { world as legacyWorld } from './game.ts';
 import { quote, stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
 
@@ -69,7 +70,7 @@ export function subjectOf(item: NewsItem): { kind: 'stock' | 'sector'; name: str
 }
 
 /** 표시 우선순위: 큰 사건, 보유 종목과 관련된 소식, 그 밖의 사건 순서. */
-export function newsPriority(e: NewsEntry, a: Account, t: GameTime): 1 | 2 | 3 {
+export function newsPriority(e: NewsEntry, a: Account, t: GameTime, world = legacyWorld): 1 | 2 | 3 {
   const { item } = e;
   if (item.tag === '공식 발표' && item.layer === 'macro') {
     const template = TPL.get(item.template);
@@ -80,16 +81,16 @@ export function newsPriority(e: NewsEntry, a: Account, t: GameTime): 1 | 2 | 3 {
   }
   const related = myStocks(item, a);
   // 프리장 전에 표시되는 전날 종가로 오늘 종목의 상·하한가를 판정하지 않는다.
-  if (item.stock && related.length && e.day === t.day && t.minute >= TIME.preOpen && quote(item.stock, t).limit) return 3;
+  if (item.stock && related.length && e.day === t.day && t.minute >= TIME.preOpen && quote(item.stock, t, world).limit) return 3;
   return related.length ? 2 : 1;
 }
 
 /** 같이 온 소식에서 우선순위가 높은 기사의 위치. 같으면 먼저 온 것을 고른다. */
-export function strongest(list: NewsEntry[], a: Account, t: GameTime): number {
+export function strongest(list: NewsEntry[], a: Account, t: GameTime, world = legacyWorld): number {
   let at = 0;
   let best = 0;
   list.forEach((e, i) => {
-    const priority = newsPriority(e, a, t);
+    const priority = newsPriority(e, a, t, world);
     if (priority > best) {
       best = priority;
       at = i;

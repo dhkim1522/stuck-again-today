@@ -10,7 +10,7 @@ import { Icon, paintRows } from './art.tsx';
 import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
-import { world, type Game } from './game.ts';
+import type { Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
@@ -131,8 +131,8 @@ function PageHead({ title, side }: { title: string; side: string }) {
 function HomePage({ game, t }: { game: Game; t: GameTime }) {
   const [expanded, setExpanded] = useState<'income' | 'expense' | null>(null);
   const a = game.account;
-  const b = monthBudget(a, world.calendar, t);
-  const date = world.calendar.dateOf(t.day);
+  const b = monthBudget(a, game.world.calendar, t);
+  const date = game.world.calendar.dateOf(t.day);
   const costs = livingCosts(a);
   const got = b.salary.received;
   const paid = b.rent.paid;
@@ -211,9 +211,9 @@ function Ledger({ name, amount, left, right, soon }: { name: string; amount: num
 
 function GoalPage({ game, t }: { game: Game; t: GameTime }) {
   const a = game.account;
-  const total = portfolio(a, world, t).total;
+  const total = portfolio(a, game.world, t).total;
   // 누적 수익은 투자로 번 돈만(평가 손익 + 판 손익). 월급·생활비가 섞인 "총자산 − 처음 현금"이 아니다(메인 결정 2026-11-15)
-  const gain = investProfit(a, world, t);
+  const gain = investProfit(a, game.world, t);
   const g = Math.round(gain.amount);
   const steps = [...MILESTONES].sort((x, y) => x.at - y.at);
   const forks = a.forks ?? [];
@@ -229,7 +229,7 @@ function GoalPage({ game, t }: { game: Game; t: GameTime }) {
 
   return (
     <>
-      <PageHead title="목표" side={dateLabel(world.calendar.dateOf(t.day))} />
+      <PageHead title="목표" side={dateLabel(game.world.calendar.dateOf(t.day))} />
       <div className="nb-led tight">
         <div className="kv">
           <span className="t9 ps">총자산</span>
@@ -271,22 +271,22 @@ function GoalPage({ game, t }: { game: Game; t: GameTime }) {
       <span className="t9 nb-lab">지난 목표</span>
       <ul className="nb-steps">
         {done.map(({ f, m }) => (
-          <StepRow key={f.id} name={m!.name} note={f.choice === 'yes' ? m!.yes.label : m!.no.label} day={f.day} />
+          <StepRow key={f.id} name={m!.name} note={f.choice === 'yes' ? m!.yes.label : m!.no.label} date={game.world.calendar.dateOf(f.day)} />
         ))}
-        <StepRow name="시작" note="원룸, 지하철 출근" day={a.startDay} />
+        <StepRow name="시작" note="원룸, 지하철 출근" date={game.world.calendar.dateOf(a.startDay)} />
       </ul>
     </>
   );
 }
 
-function StepRow({ name, note, day }: { name: string; note: string; day: number }) {
+function StepRow({ name, note, date }: { name: string; note: string; date: string }) {
   return (
     <li className="done">
       <i className="mk" />
       <span className="c">
         <span className="kv">
           <span className="t11">{name}</span>
-          <span className="t9 ps">{dateLabel(world.calendar.dateOf(day))}</span>
+          <span className="t9 ps">{dateLabel(date)}</span>
         </span>
         <span className="t9 ps">{note}</span>
       </span>
@@ -313,7 +313,7 @@ function Face({ pnl }: { pnl: number }) {
 
 function DiaryPage({ game, t }: { game: Game; t: GameTime }) {
   const past = game.account.days.slice(-7).reverse();
-  const today = world.calendar.dateOf(t.day);
+  const today = game.world.calendar.dateOf(t.day);
   const todayFollowUp = t.minute >= TIME.preOpen && past[0]?.day !== t.day ? lifeFollowUp(game.account, t.day) : undefined;
   return (
     <>

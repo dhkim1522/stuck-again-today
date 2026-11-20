@@ -9,7 +9,7 @@ import { debtOf, marginRatio, repayCredit } from '../engine/player.ts';
 import { Icon } from './art.tsx';
 import { ratioText, ratioWarn } from './credit.ts';
 import { won } from './format.ts';
-import { save, world, type Game } from './game.ts';
+import { save, type Game } from './game.ts';
 import { useBackStep } from './backstep.ts';
 import { play } from './sound.ts';
 import { IconButton, PanelHeader } from './UiChrome.tsx';
@@ -19,7 +19,7 @@ export function CreditBox({ game, t, onRepay }: { game: Game; t: GameTime; onRep
   const a = game.account;
   const debt = debtOf(a);
   if (debt <= 0) return null;
-  const r = marginRatio(a, world, t);
+  const r = marginRatio(a, game.world, t);
   const short = a.credit?.short !== undefined;
   return (
     <div className="cash two credit-box px6">
@@ -51,9 +51,9 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
   const debt = debtOf(a);
   const cash = Math.max(0, a.cash);
   const pay = Math.min(cash, debt);
-  const r = marginRatio(a, world, t);
+  const r = marginRatio(a, game.world, t);
   const go = () => {
-    const x = repayCredit(a, world, t);
+    const x = repayCredit(a, game.world, t);
     if (x <= 0) return;
     save(game);
     play('sell');

@@ -6,8 +6,8 @@ import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { PEOPLE } from '../data/people.ts';
 import type { SectorId } from '../data/sectors.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
-import type { CardShown } from '../engine/player.ts';
-import { setSpeed, skipMinutes, skipTo, skipToMorning, world, type Game } from './game.ts';
+import type { CardShown, GameWorld } from '../engine/player.ts';
+import { setSpeed, skipMinutes, skipTo, skipToMorning, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
 
 const SKIPS: [string, number][] = [
@@ -37,7 +37,7 @@ interface TestPaneProps {
 }
 
 /** 게임 원본 문구·단계·삽화를 읽어 현재 시세에서 재현한다. 시장의 소식이나 가격은 바꾸지 않는다. */
-function eventSample(template: EventTemplate, stageId: string, t: GameTime): NewsEntry {
+function eventSample(template: EventTemplate, stageId: string, t: GameTime, world: GameWorld): NewsEntry {
   const stage = template.stages[stageId]!;
   const date = world.calendar.dateOf(t.day);
   const pick = template.pick;
@@ -73,7 +73,7 @@ function eventSample(template: EventTemplate, stageId: string, t: GameTime): New
   };
 }
 
-function lifeSample(card: LifeCard, t: GameTime): CardShown {
+function lifeSample(card: LifeCard, t: GameTime, world: GameWorld): CardShown {
   const needsStock = card.text.includes('{stock}') || card.choices?.some((choice) => choice.effect === 'watchTip');
   const stock = needsStock ? world.listedOn(world.calendar.dateOf(t.day))[0]?.id : undefined;
   return { key: `preview:${card.id}`, card: card.id, day: t.day, minute: t.minute, stock, pending: !!card.choices };
@@ -113,7 +113,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
             ))}
           </select>
         </label>
-        <button type="button" className="tb px6 t9" onClick={() => onTestEvent(eventSample(template, stage, t))}>
+        <button type="button" className="tb px6 t9" onClick={() => onTestEvent(eventSample(template, stage, t, game.world))}>
           속보 미리 보기
         </button>
       </div>
@@ -128,7 +128,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
             {LIFE_CARDS.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
         </label>
-        <button type="button" className="tb px6 t9" onClick={() => onTestLifeCard(lifeSample(lifeCard, t))}>
+        <button type="button" className="tb px6 t9" onClick={() => onTestLifeCard(lifeSample(lifeCard, t, game.world))}>
           생활 카드 미리 보기
         </button>
       </div>

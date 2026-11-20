@@ -301,12 +301,12 @@ function renewed(s: Save): Game {
 
 /** 그 시각에 많이 움직인 종목 셋을 100만 원씩 산다 (화면 확인용) */
 function buyMovers(g: Game, t: GameTime): void {
-  const day = world.day(t.day);
+  const day = g.world.day(t.day);
   const idx = t.minute - TIME.preOpen - 1;
   const picks = Object.entries(day.stocks)
     .sort(([, x], [, y]) => Math.abs(y.prices[idx]! / y.base - 1) - Math.abs(x.prices[idx]! / x.base - 1))
     .slice(0, 3);
-  for (const [id] of picks) buy(g.account, world, t, id, Math.floor(1_000_000 / world.price(id, t)));
+  for (const [id] of picks) buy(g.account, g.world, t, id, Math.floor(1_000_000 / g.world.price(id, t)));
 }
 
 /** 화면 확인용 계좌. hold면 첫날 10시에 오늘 많이 움직인 종목 셋을 100만 원씩 사 둔다 */
@@ -337,14 +337,14 @@ function devGame(): Game {
     const t = { day: g.account.startDay, minute: 10 * 60 };
     buyMovers(g, t);
     const at = { day: t.day, minute: 10 * 60 + 30 };
-    g.lastSeen = { at, total: portfolio(g.account, world, at).total };
+    g.lastSeen = { at, total: portfolio(g.account, g.world, at).total };
   }
   if (devFlags.includes('hold') && (frozenAt ?? 0) >= 10 * 60) {
     buyMovers(g, { day: g.clock.game.day, minute: 10 * 60 });
     // -sold: 산 것 중 하나를 11시에 모두 판다 (결산의 "오늘 판 종목" 확인용)
     if (devFlags.includes('sold') && (frozenAt ?? 0) >= 11 * 60) {
       const id = Object.keys(g.account.holdings)[0];
-      if (id) sell(g.account, world, { day: g.clock.game.day, minute: 11 * 60 }, id, g.account.holdings[id]!.qty);
+      if (id) sell(g.account, g.world, { day: g.clock.game.day, minute: 11 * 60 }, id, g.account.holdings[id]!.qty);
     }
   }
   // -moment-upper / -moment-bigloss / -moment-bigwin / -moment-payday: 특별 장면 확인용
@@ -354,7 +354,7 @@ function devGame(): Game {
   // -broke: 처음 시작한 날 10:00에 현금을 모두 한빛반도체에 (현금이 없을 때 주문 화면 확인용, #1410-open-broke-s12-buy-still)
   if (devFlags.includes('broke') && (frozenAt ?? 0) >= 10 * 60) {
     const t = { day: g.account.startDay, minute: 10 * 60 };
-    buy(g.account, world, t, 'hanbit-semi', maxBuy(g.account, world, t, 'hanbit-semi'));
+    buy(g.account, g.world, t, 'hanbit-semi', maxBuy(g.account, g.world, t, 'hanbit-semi'));
   }
   const panel = ['note', 'set', 'tools', 'logout', 'lottery', 'signup', 'recovery', 'passkey', 'login', 'reset', 'conflict'].some((f) => devFlags.includes(f));
   // -shot: 결산 전(그날 아침 매수 뒤)의 계좌를 남겨 두어 특별 장면이 나온 때의 폰 값을 다시 만든다(App.tsx devShot)
@@ -363,7 +363,7 @@ function devGame(): Game {
   const settled = devFlags.includes('settled');
   if (devFlags.includes('moment') || dex || devArt || panel || settled || devFlags.includes('join') || devFlags.includes('short') || devFlags.includes('margin')) {
     // 장면(·소식 모달·수첩·설정)이 가리지 않게: 그 시각까지 정산하고, 그때까지의 생활 카드와 처음 안내는 본 것으로
-    sync(g.account, world, now(g));
+    sync(g.account, g.world, now(g));
     for (const c of g.account.cards) {
       c.pending = false;
       g.seen.push(`card:${c.key}`);
@@ -387,7 +387,7 @@ function devMoment(g: Game, kind: string): void {
   const end = Math.max(frozenAt ?? 0, TIME.regularClose);
   for (let d = from; d < from + 60; d++) {
     if (kind === 'payday') {
-      if (specialDaysOf(world.calendar, d, g.account.startDay).includes('payday')) {
+      if (specialDaysOf(g.world.calendar, d, g.account.startDay).includes('payday')) {
         g.clock.game = { ...g.clock.game, day: d };
         return;
       }
@@ -395,10 +395,10 @@ function devMoment(g: Game, kind: string): void {
     }
     const buyAt = { day: d, minute: TIME.regularOpen + 1 };
     const at = { day: d, minute: end };
-    const picks = Object.entries(world.day(d).stocks)
+    const picks = Object.entries(g.world.day(d).stocks)
       .map(([id, s]) => {
-        const p0 = world.price(id, buyAt);
-        const p1 = world.price(id, at);
+        const p0 = g.world.price(id, buyAt);
+        const p1 = g.world.price(id, at);
         const up = p1 >= s.upper;
         const r = p1 / p0 - 1;
         const score = p0 >= s.upper ? -1 : kind === 'upper' ? (up ? 1 : -1) : kind === 'bigwin' ? (up ? -1 : r) : kind === 'bigloss' ? -r : -1;
@@ -411,18 +411,18 @@ function devMoment(g: Game, kind: string): void {
       // 그날 저녁까지 나갈 돈(생활 카드 등)은 남겨 둔다. 다 넣으면 장면을 볼 때 현금이 마이너스가 된다
       const tryBuy = (keep: number) => {
         const a = loadAccount(saveAccount(g.account));
-        sync(a, world, buyAt);
+        sync(a, g.world, buyAt);
         const qty = Math.floor((a.cash - keep) / x.p0);
-        if (qty <= 0 || !buy(a, world, buyAt, x.id, qty).ok) return null;
+        if (qty <= 0 || !buy(a, g.world, buyAt, x.id, qty).ok) return null;
         const later = loadAccount(saveAccount(a));
-        sync(later, world, at);
+        sync(later, g.world, at);
         return { a, short: Math.max(0, -later.cash) };
       };
       let r = tryBuy(0);
       if (r && r.short > 0) r = tryBuy(r.short);
       if (!r || r.short > 0) continue;
       const a = r.a;
-      const rate = accountSnapshot(a, world, at).today;
+      const rate = accountSnapshot(a, g.world, at).today;
       if (kind === 'bigloss' ? rate > -0.07 : kind === 'bigwin' ? rate < 0.07 : false) continue;
       g.account = a;
       g.clock.game = { ...g.clock.game, day: d };
@@ -440,14 +440,14 @@ function devCredit(g: Game): void {
   const from = g.clock.game.day;
   if (devFlags.includes('loan')) {
     const t = { day: g.account.startDay, minute: 10 * 60 };
-    buy(g.account, world, t, 'hanbit-semi', maxBuy(g.account, world, t, 'hanbit-semi', 'credit'), 'credit');
+    buy(g.account, g.world, t, 'hanbit-semi', maxBuy(g.account, g.world, t, 'hanbit-semi', 'credit'), 'credit');
     return;
   }
   for (let d = from; d < from + 60; d++) {
     const buyAt = { day: d, minute: TIME.regularOpen + 1 };
     // 그날부터 엿새 안에 가장 크게 빠지는 종목부터 (world.day는 최근 8일만 기억하므로 종가를 먼저 모아 둔다)
-    const p0 = Object.fromEntries(Object.entries(world.day(d).stocks).map(([id, s]) => [id, s.prices[buyAt.minute - TIME.preOpen - 1]!]));
-    const closes = Array.from({ length: 6 }, (_, k) => world.day(d + k).stocks);
+    const p0 = Object.fromEntries(Object.entries(g.world.day(d).stocks).map(([id, s]) => [id, s.prices[buyAt.minute - TIME.preOpen - 1]!]));
+    const closes = Array.from({ length: 6 }, (_, k) => g.world.day(d + k).stocks);
     const picks = Object.keys(p0)
       .map((id) => ({ id, low: Math.min(...closes.map((c) => (c[id]?.close ?? p0[id]!) / p0[id]!)) }))
       .filter((x) => x.low < 0.66)
@@ -455,10 +455,10 @@ function devCredit(g: Game): void {
       .slice(0, 3);
     for (const x of picks) {
       const a = loadAccount(saveAccount(g.account));
-      sync(a, world, buyAt);
-      if (!buy(a, world, buyAt, x.id, maxBuy(a, world, buyAt, x.id, 'credit'), 'credit').ok) continue;
+      sync(a, g.world, buyAt);
+      if (!buy(a, g.world, buyAt, x.id, maxBuy(a, g.world, buyAt, x.id, 'credit'), 'credit').ok) continue;
       for (let k = 0; k < 6; k++) {
-        sync(a, world, { day: d + k, minute: TIME.afterClose });
+        sync(a, g.world, { day: d + k, minute: TIME.afterClose });
         if (a.credit?.short === undefined) continue;
         g.account = loadAccount(saveAccount(a));
         g.clock.game = { ...g.clock.game, day: d + k + (devFlags.includes('margin') ? 1 : 0) };
@@ -522,7 +522,7 @@ export function saveData(g: Game): string {
 }
 
 export function save(g: Game): void {
-  if (devMode) return;
+  if (devMode || g.world !== world) return;
   keepWorld(g.clock.game.day);
   try {
     localStorage.setItem(KEY, saveData(g));
@@ -533,7 +533,7 @@ export function save(g: Game): void {
 
 /** 지금 화면을 보고 있다 (돌아왔을 때 요약의 기준). save는 부르는 쪽이 가끔 */
 export function touch(g: Game, t: GameTime): void {
-  g.lastSeen = { at: t, total: portfolio(g.account, world, t).total };
+  g.lastSeen = { at: t, total: portfolio(g.account, g.world, t).total };
 }
 
 function newGuide(): GuideState {
@@ -567,7 +567,7 @@ export function now(g: Game, realMs = Date.now()): GameTime {
 export function tick(g: Game): GameTime {
   const t = now(g);
   const before = g.account.ledger.length + g.account.days.length + g.account.cards.length;
-  sync(g.account, world, t);
+  sync(g.account, g.world, t);
   if (g.account.ledger.length + g.account.days.length + g.account.cards.length !== before) save(g);
   return t;
 }
@@ -586,7 +586,7 @@ export interface ChoiceReceipt {
 /** 화면 연출 전에 선택과 도착 시각을 함께 저장한다. */
 export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceReceipt | undefined {
   const from = now(g);
-  sync(g.account, world, from);
+  sync(g.account, g.world, from);
   const before = g.account.cash;
   let minutes: number;
   if (decision.kind === 'card') {
@@ -597,7 +597,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
     if (g.firstDayPhase === 'dinner' && shown.card === COWORKER_DINNER_ID && shown.day === g.account.startDay)
       g.firstDayPhase = 'settle';
   } else {
-    if (!chooseFork(g.account, world, decision.id, decision.pick, from)) return;
+    if (!chooseFork(g.account, g.world, decision.id, decision.pick, from)) return;
     minutes = MILESTONES.find((m) => m.id === decision.id)![decision.pick].minutes ?? 0;
   }
   const cash = g.account.cash - before;
@@ -608,7 +608,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
       devWorkSkip = to.minute - frozenAt;
       devStart = g.clock.real;
     }
-    sync(g.account, world, to);
+    sync(g.account, g.world, to);
   }
   save(g);
   return { from, to, minutes, cash };
@@ -624,7 +624,7 @@ export function setFirstDayPhase(g: Game, phase: FirstDayPhase | undefined, minu
     if (minute !== undefined && at.minute < minute) {
       at.minute = minute;
       g.clock = { ...g.clock, game: at, real: Date.now() };
-      sync(g.account, world, at);
+      sync(g.account, g.world, at);
     }
   }
   save(g);
@@ -655,7 +655,7 @@ export function endFastForward(g: Game): GameTime | null {
   // 화면 확인 주소(#1010 …)는 시계가 세운 시각에 멈춰 있으므로 그만큼 앞으로 민다
   if (frozenAt != null) devWorkSkip += t.minute - f.from.minute;
   else g.clock = { ...g.clock, game: t, real: Date.now() };
-  sync(g.account, world, t);
+  sync(g.account, g.world, t);
   save(g);
   return t;
 }
@@ -702,7 +702,7 @@ export function goToWork(g: Game): GameTime {
   // 화면 확인 주소(#0710 …)는 시계가 세운 시각에 멈춰 있으므로 그만큼 앞으로 민다
   if (frozenAt != null) devWorkSkip += next.minute - t.minute;
   g.clock = { ...g.clock, game: next, real: Date.now() };
-  sync(g.account, world, next);
+  sync(g.account, g.world, next);
   save(g);
   return t;
 }
@@ -719,10 +719,10 @@ export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: Week
   const next = sleep(t);
   const weekendPlace = decision?.weekendPlace;
   g.weekendVisit = weekendPlace && canChooseWeekend(g, t)
-    ? { from: t, fromTotal: portfolio(g.account, world, t).total, weekendPlace }
+    ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }
     : undefined;
   g.clock = { ...g.clock, game: next, real: Date.now() };
-  sync(g.account, world, next);
+  sync(g.account, g.world, next);
   save(g);
   return t;
 }

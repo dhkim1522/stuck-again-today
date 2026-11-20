@@ -12,7 +12,7 @@ import type { NewsItem } from '../engine/events.ts';
 import { sceneVariants, type DayRecord } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { dexName } from './dex.ts';
-import { world, type Game } from './game.ts';
+import { world as legacyWorld, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { settledPhone } from './moments.ts';
 
@@ -36,7 +36,7 @@ export function cardCrop(scene: string): [number, number] {
 }
 
 /** 그날 가진 종목의 소문·공식 발표 중 그림이 있는 것 하나: 등락이 큰 종목 → 공식 발표 → 늦게 나온 것 */
-export function heldEvent(rec: DayRecord): NewsItem | undefined {
+export function heldEvent(rec: DayRecord, world = legacyWorld): NewsItem | undefined {
   const change = new Map(rec.holdings.map((h) => [h.stock, Math.abs(h.change)]));
   const when = (x: NewsItem) => `${x.date} ${String(x.minute).padStart(5, '0')}`;
   return world
@@ -69,10 +69,10 @@ export function cardPhoto(game: Game, rec: DayRecord, has: { dot: (s: string) =>
   // 그날 저녁의 조건: 계좌 상태는 그날 결산과 앞선 결산들로 (지금 계좌가 아니라)
   const prior = a.days.filter((d) => d.day < rec.day).slice(-(ACCOUNT_MOOD.recentDays - 1));
   const recent = prior.reduce((r, d) => r * (1 + d.pnlRate), 1 + rec.pnlRate) - 1;
-  const cond = todayConditions(world, t, { account: { today: rec.pnlRate, recent }, playerStartDay: a.startDay });
+  const cond = todayConditions(game.world, t, { account: { today: rec.pnlRate, recent }, playerStartDay: a.startDay });
 
   // ① 가진 종목의 사건
-  const ev = heldEvent(rec);
+  const ev = heldEvent(rec, game.world);
   const art = ev && eventArtFor(ev.template, ev.stage);
   if (ev && art && has.wc(art.scene)) {
     const name = dexName(ev.template).replace(/○○\s*/g, '').trim();

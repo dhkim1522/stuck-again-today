@@ -46,7 +46,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, won } from './format.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -309,7 +309,7 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
           {game && lastSeen && (
             <p className="lobby-save t9">
               <strong>{game.name}</strong>
-              <span>{dateLabel(world.calendar.dateOf(lastSeen.day))}</span>
+              <span>{dateLabel(game.world.calendar.dateOf(lastSeen.day))}</span>
             </p>
           )}
           {game ? (
@@ -416,9 +416,9 @@ function mixColor(a: string, b: string, f: number): string {
 }
 
 function initialAnim(game: Game, firstMorning: boolean): SleepAnim | null {
-  const date = world.calendar.dateOf(game.clock.game.day);
+  const date = game.world.calendar.dateOf(game.clock.game.day);
   const m = location.hash.match(/^#sleep-(\d+)$/);
-  if (m) return { t0: performance.now(), u0: 0, freeze: Number(m[1]) / 10, fromMinute: 23 * 60 + 40, fromDate: date, toDate: world.calendar.dateOf(game.clock.game.day + 1) };
+  if (m) return { t0: performance.now(), u0: 0, freeze: Number(m[1]) / 10, fromMinute: 23 * 60 + 40, fromDate: date, toDate: game.world.calendar.dateOf(game.clock.game.day + 1) };
   // 처음 시작: 새벽빛 끝자락에서 알람 한 번만 짧게 (출근하기 뒤 누를 것이 빨리 나오게)
   if (firstMorning) return { t0: performance.now(), u0: FIRST_FROM, end: FIRST_END, fromMinute: TIME.wakeMinute, fromDate: date, toDate: date };
   return null;
@@ -464,13 +464,13 @@ type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean };
 function devEvent(game: Game, t: GameTime): Shown | null {
   const pick = (entry: NewsEntry | undefined): Shown | null => {
     // -own: 그 소식의 종목을 그날 09:01에 12주 사 둔 계좌 (보유 딱지와 상세 확인용)
-    if (entry?.item.stock && devFlags.includes('own')) buy(game.account, world, { day: entry.day, minute: TIME.regularOpen + 1 }, entry.item.stock, 12);
+    if (entry?.item.stock && devFlags.includes('own')) buy(game.account, game.world, { day: entry.day, minute: TIME.regularOpen + 1 }, entry.item.stock, 12);
     return entry ? { entry } : null;
   };
   // -art.earnings.miss, -art.political-theme.deny: 지난 40거래일에서 그 사건의 그 단계 소식을 띄운다 (단계별 그림 확인용, 단계는 빼도 된다)
   if (devArt) {
     const { tpl, stage } = devArt;
-    const hit = recentNews(t, 40)
+    const hit = recentNews(t, 40, game.world)
       .flatMap((g) => g.items)
       .find((e) => e.item.template === tpl && (!stage || e.item.stage === stage));
     return pick(hit);
@@ -478,7 +478,7 @@ function devEvent(game: Game, t: GameTime): Shown | null {
   const want = devFlags.includes('official') ? '공식 발표' : devFlags.includes('rumor') ? '소문' : null;
   if (!want) return null;
   const tone = devFlags.includes('good') ? 'good' : devFlags.includes('bad') ? 'bad' : null;
-  const all = recentNews(t, 5)
+  const all = recentNews(t, 5, game.world)
     .flatMap((g) => g.items)
     .filter((e) => e.item.tag === want && (!tone || verdictOf(e.item) === tone) && (!devFlags.includes('mine') || !!game.account.holdings[e.item.stock ?? '']));
   const n = devFlags.find((f) => /^n\d+$/.test(f));
@@ -495,12 +495,12 @@ function devShot(game: Game): void {
   const day = game.clock.game.day;
   for (const minute of [18 * 60 + 30, 19 * 60 + 30]) {
     const tt = { day, minute };
-    sync(a, world, tt);
+    sync(a, game.world, tt);
     const g = { ...game, account: a };
     const m = specialMoment(g, tt);
     if (!m) continue;
     const variants = sceneVariants(a);
-    const cond = conditionsFor(a, world, tt);
+    const cond = conditionsFor(a, game.world, tt);
     const rule = pickScene(cond, undefined, variants, m);
     if (!rule?.moment) continue;
     const tail = cond.place === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : variants.commute === 'car' ? 'Car' : '';
@@ -557,7 +557,7 @@ function Play({ game, firstMorning, onLobby }: {
   // 돌아왔을 때: 마지막으로 본 때에서 한 시간 넘게 지났으면 그사이 일을 요약해 보여 준다
   // 지표: 게임을 연 것 (다음 날·7일 재방문). 오래 열어 둔 채 다시 보면 한 번 더
   useEffect(() => {
-    const opened = () => track('open', { gameDate: world.calendar.dateOf(now(game).day), playDays: now(game).day - game.account.startDay });
+    const opened = () => track('open', { gameDate: game.world.calendar.dateOf(now(game).day), playDays: now(game).day - game.account.startDay });
     opened();
     let hiddenAt = 0;
     const vis = () => {
@@ -582,7 +582,7 @@ function Play({ game, firstMorning, onLobby }: {
   /** 잠자는 사이 주말·공휴일을 건너뛰면 아침에 주마등 */
   const weekendAway = useRef<Away | null>(null);
   const sleepAway = (from: GameTime) => {
-    const gap = world.calendar.epochDayOf(from.day + 1) - world.calendar.epochDayOf(from.day);
+    const gap = game.world.calendar.epochDayOf(from.day + 1) - game.world.calendar.epochDayOf(from.day);
     weekendAway.current = gap > 1 ? { from, fromTotal: totalNow(game, from), weekend: true } : null;
   };
   /** 친구에게 보이는 내 모습을 올린다 (보이는 값이 그대로면 몇 분에 한 번만, social.ts) */
@@ -895,7 +895,7 @@ function Play({ game, firstMorning, onLobby }: {
     if (t.day !== p.day || t.minute - p.minute > 10) return;
     const hidden = document.hidden;
     if (!hidden || !game.lastSeen || !isAway(game.lastSeen.at, t)) {
-      const fresh = newsBetween(p, t);
+      const fresh = newsBetween(p, t, game.world);
       if (fresh.length) setQueue((q) => [...q, ...fresh]);
     }
     notifyBetween(game, p, t, hidden);
@@ -917,7 +917,7 @@ function Play({ game, firstMorning, onLobby }: {
     // 폰이 열려 있으면 위쪽 알림 한 줄(받은 종목은 보유 목록 맨 위에), 알림을 놓치면 폰을 닫을 때 카드로
     for (const j of social.joins()) {
       if (joinQ.current.some((q) => q.j.id === j.id)) continue;
-      const price = receiveStock(game.account, world, t, j.stock);
+      const price = receiveStock(game.account, game.world, t, j.stock);
       save(game);
       joinQ.current.push({ j, price, day: t.day, minute: t.minute });
       void social.claimJoin(j.id);
@@ -987,7 +987,7 @@ function Play({ game, firstMorning, onLobby }: {
       let e = readyNews[0]!;
       const audible = !quietNews.current.has(e.item.id);
       if (audible) {
-        e = readyNews[strongest(readyNews, game.account, t)]!;
+        e = readyNews[strongest(readyNews, game.account, t, game.world)]!;
         for (const x of readyNews) if (x !== e) quietNews.current.add(x.item.id);
       }
       quietNews.current.delete(e.item.id);
@@ -1063,7 +1063,7 @@ function Play({ game, firstMorning, onLobby }: {
     if (!document.hidden && t.day > p.day && !anim && p.minute >= TIME.afterClose) {
       sleepAway(p);
       sleptFirstDay(p.day);
-      setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
+      setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: game.world.calendar.dateOf(p.day), toDate: game.world.calendar.dateOf(t.day) });
     }
   }, [t, anim, choice, weekendDay]);
 
@@ -1107,7 +1107,7 @@ function Play({ game, firstMorning, onLobby }: {
     };
   }, [anim]);
 
-  const cond = conditionsFor(game.account, world, t);
+  const cond = conditionsFor(game.account, game.world, t);
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
@@ -1360,7 +1360,7 @@ function Play({ game, firstMorning, onLobby }: {
     sleepAway(from);
     weekendAway.current = weekendAwayFor(game, now(game)) ?? weekendAway.current;
     sleptFirstDay(from.day);
-    setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: world.calendar.dateOf(from.day), toDate: world.calendar.dateOf(from.day + 1) });
+    setAnim({ t0: performance.now(), u0: 0, fromMinute: from.minute, fromDate: game.world.calendar.dateOf(from.day), toDate: game.world.calendar.dateOf(from.day + 1) });
     prev.current = now(game);
     setT(prev.current);
   };
@@ -1379,9 +1379,9 @@ function Play({ game, firstMorning, onLobby }: {
     track('work');
     // 지나가는 출근길: 그날 07:35의 출근길 장면(차를 샀으면 차 안 판)
     const at = { day: from.day, minute: 7 * 60 + 35 };
-    const r = pickScene(conditionsFor(game.account, world, at), undefined, sceneVariants(game.account));
+    const r = pickScene(conditionsFor(game.account, game.world, at), undefined, sceneVariants(game.account));
     const commute = variantScene(r?.scene ?? 'morningSubway', 'commute');
-    const date = world.calendar.dateOf(from.day);
+    const date = game.world.calendar.dateOf(from.day);
     // 건너뛴 사이의 소식은 창으로 쏟아지지 않고 뉴스 탭에 쌓인다 (잠자기와 같게)
     watched.current = now(game);
     prev.current = now(game);
@@ -1472,7 +1472,7 @@ function Play({ game, firstMorning, onLobby }: {
       return;
     }
     if (result.minutes && !guided) {
-      const fresh = newsDuringChoice(watched.current, result.to);
+      const fresh = newsDuringChoice(watched.current, result.to, game.world);
       if (fresh.length) setQueue((q) => [...q, ...fresh]);
     }
     if (result.to.day > result.from.day) crossedSettlement.current = unseenSettle(game, result.from);
@@ -1731,7 +1731,7 @@ function Play({ game, firstMorning, onLobby }: {
       </div>
       {weekendOpen && (
         <WeekendPlaceCard
-          nextDay={WEEKDAY_NAMES[weekday(world.calendar.epochDayOf(t.day + 1))]!}
+          nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}
           moved={variants.home === 'tworoom'}
           onChoose={(place) => {
             setWeekendDay(null);

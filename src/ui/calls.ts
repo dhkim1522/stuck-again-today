@@ -4,7 +4,7 @@
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { firstDayRumor } from './firstDay.ts';
-import { save, world, type Game } from './game.ts';
+import { save, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
 
 export type CallKind = 'buy' | 'sell' | 'watch';
@@ -80,7 +80,7 @@ export function dayCalls(g: Game, day: number, max = 3): CallLine[] {
     const key = `${c.stock}:${label}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    lines.push({ stock: c.stock, label, rate: world.price(c.stock, end) / c.price - 1, after: label !== '매수', done });
+    lines.push({ stock: c.stock, label, rate: g.world.price(c.stock, end) / c.price - 1, after: label !== '매수', done });
   }
   const sorted = lines.sort((a, b) => Number(b.done) - Number(a.done) || Math.abs(b.rate) - Math.abs(a.rate)).map(({ done: _d, ...l }) => l);
   return (first ? [first, ...sorted] : sorted).slice(0, max);
@@ -95,7 +95,7 @@ export function devCalls(g: Game): void {
   const at = { day, minute: 11 * 60 };
   const held = Object.keys(g.account.holdings)[0];
   const calls: Call[] = held ? [{ day, news: 'dev:held', stock: held, kind: 'buy', price: g.account.holdings[held]!.avg, done: true }] : [];
-  const ids = [...new Set(world.day(day).news.map((n) => n.stock).filter((id): id is string => !!id && id !== held))].slice(0, 2);
-  for (const id of ids) calls.push({ day, news: `dev:${id}`, stock: id, kind: 'watch', price: world.price(id, at) });
+  const ids = [...new Set(g.world.day(day).news.map((n) => n.stock).filter((id): id is string => !!id && id !== held))].slice(0, 2);
+  for (const id of ids) calls.push({ day, news: `dev:${id}`, stock: id, kind: 'watch', price: g.world.price(id, at) });
   g.calls = calls;
 }

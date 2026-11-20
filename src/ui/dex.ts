@@ -3,7 +3,7 @@
 // 화면은 DexView.tsx(시안 docs/pixel/codex.src.html). 여기서는 기록과 진행을 낸다.
 
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
-import { save, world, type Game } from './game.ts';
+import { save, type Game } from './game.ts';
 import { recentNews, type NewsEntry } from './news.ts';
 import type { GameTime } from '../engine/clock.ts';
 
@@ -33,7 +33,7 @@ export function recordDex(g: Game, e: NewsEntry): void {
   let d = dex[id];
   let changed = false;
   if (!d) {
-    d = dex[id] = { first: world.calendar.dateOf(e.day), stock: e.item.stock, held: !!(e.item.stock && g.account.holdings[e.item.stock]), endings: [] };
+    d = dex[id] = { first: g.world.calendar.dateOf(e.day), stock: e.item.stock, held: !!(e.item.stock && g.account.holdings[e.item.stock]), endings: [] };
     changed = true;
   }
   if (ENDINGS.get(id)?.includes(e.item.stage) && !d.endings.includes(e.item.stage)) {
@@ -79,7 +79,7 @@ export function dexEndingList(id: string): { k: string; tag: StageTag; title: st
  * 보유 딱지를 볼 수 있게 개별 기업 칸 셋 중 하나는 들고 있었던 것으로 한다(시험용 계좌에서만).
  */
 export function seedDex(g: Game, t: GameTime, days = 8): void {
-  const all = recentNews(t, days).flatMap((x) => x.items).reverse();
+  const all = recentNews(t, days, g.world).flatMap((x) => x.items).reverse();
   for (const e of all) recordDex(g, e);
   let k = 0;
   for (const d of Object.values(dexOf(g))) if (d.stock && k++ % 3 === 0) d.held = true;

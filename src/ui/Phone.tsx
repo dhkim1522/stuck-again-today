@@ -8,7 +8,7 @@ import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
 import { RepayView } from './CreditView.tsx';
 import { pct, tone, won } from './format.ts';
-import { devFlags, world, type Game } from './game.ts';
+import { devFlags, type Game } from './game.ts';
 import { todayPnl } from './market.ts';
 import { useDragClose } from './drag.ts';
 import type { NewsEntry } from './news.ts';
@@ -50,8 +50,8 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
   const [mineSort, setMineSort] = useState({ hold: true, watch: true });
   // 신용 갚기 화면 (내 주식 머리의 신용 칸에서 연다). 화면 확인용 -repay
   const [repay, setRepay] = useState(() => devFlags.includes('repay'));
-  const total = portfolio(game.account, world, t).total;
-  const today = todayPnl(game.account, t).rate;
+  const total = portfolio(game.account, game.world, t).total;
+  const today = todayPnl(game.account, t, game.world).rate;
   const detail = (tab === 'mine' || tab === 'discover') && view.kind === 'stock';
   const repaying = !detail && tab === 'mine' && repay;
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다

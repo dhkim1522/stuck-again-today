@@ -6,7 +6,7 @@
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { loadAccount, saveAccount, sync } from '../engine/player.ts';
-import { world, type Game } from './game.ts';
+import type { Game } from './game.ts';
 import { newsBetween } from './news.ts';
 
 /** 어디서 멈추나: 새 소식(사건 창), 생활 카드, 20:00 결산 */
@@ -25,10 +25,10 @@ export function nextStop(g: Game, t: GameTime): { at: GameTime; why: FfStop } | 
   if (!canFastForward(t)) return null;
   const end = { day: t.day, minute: TIME.afterClose };
   let best: { at: GameTime; why: FfStop } = { at: end, why: 'settle' };
-  const news = newsBetween(t, end)[0];
+  const news = newsBetween(t, end, g.world)[0];
   if (news && news.item.minute < best.at.minute) best = { at: { day: t.day, minute: news.item.minute }, why: 'news' };
   const copy = loadAccount(saveAccount(g.account));
-  sync(copy, world, end);
+  sync(copy, g.world, end);
   const card = copy.cards
     .filter((c) => c.day === t.day && c.minute > t.minute)
     .sort((a, b) => a.minute - b.minute)[0];

@@ -11,7 +11,7 @@ import { MONEY } from '../data/money.ts';
 import { forcedSales, livingCosts, marginRatio, portfolio, type DayRecord } from '../engine/player.ts';
 import { ratioText } from './credit.ts';
 import { pct, won } from './format.ts';
-import { save, world, type Game } from './game.ts';
+import { save, type Game } from './game.ts';
 import { quote, stockDayPnl, todayPnl } from './market.ts';
 
 export type Moment = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
@@ -23,9 +23,9 @@ const BIG = 0.07;
 export function todayMoments(g: Game, t: GameTime): Moment[] {
   const a = g.account;
   const out: Moment[] = [];
-  const p = portfolio(a, world, t);
-  if (p.stocks > 0 && p.holdings.some((h) => h.value >= p.stocks * 0.1 && quote(h.stock, t).limit === 'upper')) out.push('upperDay');
-  const { rate } = todayPnl(a, t);
+  const p = portfolio(a, g.world, t);
+  if (p.stocks > 0 && p.holdings.some((h) => h.value >= p.stocks * 0.1 && quote(h.stock, t, g.world).limit === 'upper')) out.push('upperDay');
+  const { rate } = todayPnl(a, t, g.world);
   if (marginCalled(g, t)) out.push('marginCall');
   if (rate <= -BIG) out.push('bigLoss');
   if (rate >= BIG) out.push('bigWin');
@@ -80,28 +80,28 @@ const man = (n: number) => Math.round(n / 10_000);
 
 export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
   const a = g.account;
-  const p = portfolio(a, world, t);
+  const p = portfolio(a, g.world, t);
   if (m === 'upperDay') {
-    const h = p.holdings.filter((x) => quote(x.stock, t).limit === 'upper').sort((x, y) => y.value - x.value)[0];
+    const h = p.holdings.filter((x) => quote(x.stock, t, g.world).limit === 'upper').sort((x, y) => y.value - x.value)[0];
     if (!h) return {};
-    const q = quote(h.stock, t);
+    const q = quote(h.stock, t, g.world);
     return { stock: h.stock, price: won(q.shown), change: pct(q.change) };
   }
   if (m === 'marginCall') {
     const top = forcedSales(a, t.day)[0];
-    const r = marginRatio(a, world, t);
+    const r = marginRatio(a, g.world, t);
     return {
       stock: top?.stock,
       qty: top ? String(top.qty) : undefined,
-      change: pct(todayPnl(a, t).rate),
+      change: pct(todayPnl(a, t, g.world).rate),
       ratio: Number.isFinite(r) ? ratioText(r) : undefined,
     };
   }
   if (m === 'bigLoss' || m === 'bigWin') {
-    const { pnl, rate } = todayPnl(a, t);
+    const { pnl, rate } = todayPnl(a, t, g.world);
     // 그날 가장 많이 잃은(대박 날은 번) 종목부터. 아침에 판 종목도 들어간다
     const dir = m === 'bigLoss' ? 1 : -1;
-    const rows = stockDayPnl(a, t)
+    const rows = stockDayPnl(a, t, g.world)
       .filter((s) => Math.round(s.pnl) !== 0)
       .sort((x, y) => dir * (x.pnl - y.pnl))
       .slice(0, 3)
@@ -109,7 +109,7 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
     return { change: pct(rate), amount: signed(pnl), rows };
   }
   const life = livingCosts(a);
-  const date = world.calendar.dateOf(t.day);
+  const date = g.world.calendar.dateOf(t.day);
   const [y, mo] = date.split('-').map(Number) as [number, number];
   const days = new Date(y, mo, 0).getDate();
   const paid = a.ledger.filter((e) => e.kind === 'salary' && e.day === t.day).reduce((s, e) => s + e.amount, 0);

@@ -8,7 +8,7 @@ import { portfolio, type Portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
 import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
-import { devFlags, world, type Game } from './game.ts';
+import { devFlags, type Game } from './game.ts';
 import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
 
 export type MineFilter = 'hold' | 'watch';
@@ -180,8 +180,8 @@ export function MineList({
     saveMetric(filter, next);
   };
 
-  const p = portfolio(a, world, t);
-  const { pnl, rate } = todayPnl(a, t);
+  const p = portfolio(a, game.world, t);
+  const { pnl, rate } = todayPnl(a, t, game.world);
   const holds = p.holdings;
   const positions = new Map(holds.map((h) => [h.stock, h]));
   const byReturn = metric === 'pnl';
@@ -189,7 +189,7 @@ export function MineList({
   // 오늘 받은 주식(친구가 시작했을 때 1주, V3-3)은 보유 목록 맨 위에
   const gifted = new Set(a.ledger.filter((e) => e.kind === 'gift' && e.day === t.day).map((e) => e.stock!));
   const ids = filter === 'hold' ? holds.map((h) => h.stock) : a.watch;
-  const shown = ids.map((id) => quote(id, t)).sort((x, y) => {
+  const shown = ids.map((id) => quote(id, t, game.world)).sort((x, y) => {
     if (filter === 'hold' && gifted.has(x.stock.id) !== gifted.has(y.stock.id)) {
       return gifted.has(x.stock.id) ? -1 : 1;
     }
@@ -286,7 +286,7 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
   const toTop = () => {
     if (scroll.current) scroll.current.scrollTop = 0;
   };
-  const hit = movers(t)
+  const hit = movers(t, game.world)
     .filter((q) => (!sector || q.stock.sector === sector) && match(q.stock.name, query))
     .sort((x, y) => (up ? y.change - x.change : x.change - y.change));
 

@@ -8,8 +8,8 @@ import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
-import { portfolio, type Account } from '../engine/player.ts';
-import { world } from './game.ts';
+import { portfolio, type Account, type GameWorld } from '../engine/player.ts';
+import { world as legacyWorld } from './game.ts';
 
 export const STOCK_BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
 
@@ -54,8 +54,13 @@ export interface Quote {
 }
 
 /** 거래일마다 종목의 20:00 마지막 값. 같은 날을 여러 번 묻는 일이 많아 따로 기억해 둔다 */
-const closes = new Map<number, Map<string, number>>();
-function closeOf(id: string, day: number): number | undefined {
+const closesByWorld = new WeakMap<GameWorld, Map<number, Map<string, number>>>();
+function closeOf(id: string, day: number, world: GameWorld): number | undefined {
+  let closes = closesByWorld.get(world);
+  if (!closes) {
+    closes = new Map();
+    closesByWorld.set(world, closes);
+  }
   let m = closes.get(day);
   if (!m) {
     m = new Map(Object.entries(world.day(day).stocks).map(([sid, s]) => [sid, s.close]));
@@ -69,7 +74,7 @@ function closeOf(id: string, day: number): number | undefined {
  * 종목의 그날 등락을 재는 기준: 전날 정규장 종가(15:30, 장 열기 전 화면의 "어제 종가"). 실제 증권 앱처럼 (사용자 결정 2026-11-16).
  * 엔진의 상·하한가 폭도 이 값에서 재므로 상한가는 딱 +30%. 장 끝난 뒤 저녁 움직임은 Quote.after로 따로.
  */
-export function refPrice(id: string, day: number): number {
+export function refPrice(id: string, day: number, world = legacyWorld): number {
   return world.day(day).stocks[id]?.base ?? stockOf(id).price;
 }
 
@@ -77,19 +82,19 @@ export function refPrice(id: string, day: number): number {
  * 계좌 쪽 기준: 전날 20:00 마지막 값. 계좌의 오늘 손익은 20시 결산부터 다음 20시 결산까지(애프터 포함, 날마다 빠짐없이 한 번씩)라서
  * 종목마다 번·잃은 돈(stockDayPnl)은 이 값에서 잰다. 종목 등락(refPrice)과는 어제 저녁 애프터에서 움직인 몫만큼 다르다
  */
-export function prevClose(id: string, day: number): number {
-  return (day > 0 ? closeOf(id, day - 1) : undefined) ?? refPrice(id, day);
+export function prevClose(id: string, day: number, world = legacyWorld): number {
+  return (day > 0 ? closeOf(id, day - 1, world) : undefined) ?? refPrice(id, day, world);
 }
 
 const limitOf = (p: number, d: { upper: number; lower: number }): Limit => (p >= d.upper ? 'upper' : p <= d.lower ? 'lower' : null);
 
-export function quote(id: string, t: GameTime): Quote {
+export function quote(id: string, t: GameTime, world = legacyWorld): Quote {
   const stock = stockOf(id);
   const { day, before } = shownDay(t);
   const d = before && t.day === 0 ? undefined : world.day(day).stocks[id];
   if (!d) return { stock, price: stock.price, base: stock.price, shown: stock.price, change: 0, limit: null, lock: null };
   const price = world.price(id, t);
-  const base = refPrice(id, day);
+  const base = refPrice(id, day, world);
   // 정규장이 끝났으면(장 열기 전이면 어제) 큰 값은 정규장 종가에 멈추고, 그 뒤 움직임은 애프터 줄로
   const closed = before || t.minute >= TIME.regularClose;
   const shown = closed ? d.regularClose : price;
@@ -106,10 +111,10 @@ export function quote(id: string, t: GameTime): Quote {
 }
 
 /** 그날 상장돼 있는 종목 전부, 오늘 많이 움직인 순 */
-export function movers(t: GameTime): Quote[] {
+export function movers(t: GameTime, world = legacyWorld): Quote[] {
   return world
     .listedOn(world.calendar.dateOf(t.day))
-    .map((s) => quote(s.id, t))
+    .map((s) => quote(s.id, t, world))
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
 }
 
@@ -127,8 +132,13 @@ export const RANGES: { id: Range; name: string; days: number; perDay: number }[]
 
 /** 지난 날의 가격을 30분마다 하나씩 줄여 기억해 둔다 (하루를 다시 계산하는 데 시간이 들어서) */
 const STEP = 15;
-const past = new Map<number, Map<string, Float64Array>>();
-function sampled(day: number): Map<string, Float64Array> {
+const pastByWorld = new WeakMap<GameWorld, Map<number, Map<string, Float64Array>>>();
+function sampled(day: number, world: GameWorld): Map<string, Float64Array> {
+  let past = pastByWorld.get(world);
+  if (!past) {
+    past = new Map();
+    pastByWorld.set(world, past);
+  }
   let m = past.get(day);
   if (!m) {
     m = new Map();
@@ -138,6 +148,7 @@ function sampled(day: number): Map<string, Float64Array> {
       m.set(id, a);
     }
     past.set(day, m);
+    if (past.size > 90) past.delete(past.keys().next().value!);
   }
   return m;
 }
@@ -149,9 +160,9 @@ export interface Series {
   label: string;
 }
 
-export function series(id: string, range: Range, t: GameTime): Series {
+export function series(id: string, range: Range, t: GameTime, world = legacyWorld): Series {
   const { day, before } = shownDay(t);
-  const q = quote(id, t);
+  const q = quote(id, t, world);
   const r = RANGES.find((x) => x.id === range)!;
   const idx = lastIndex(t);
   if (range === 'd') {
@@ -166,14 +177,14 @@ export function series(id: string, range: Range, t: GameTime): Series {
     const today = n === day;
     const d = world.day(n).stocks[id];
     if (!d) continue;
-    if (!s.length) base = refPrice(id, n);
+    if (!s.length) base = refPrice(id, n, world);
     const per = MINUTES_PER_DAY / r.perDay;
     const upto = today ? idx : MINUTES_PER_DAY - 1;
     if (today && n === t.day) {
       for (let m = per - 1; m <= upto; m += per) s.push(d.prices[m]!);
       if (upto >= 0 && (upto + 1) % per !== 0) s.push(d.prices[upto]!);
     } else {
-      const a = sampled(n).get(id)!;
+      const a = sampled(n, world).get(id)!;
       const k = per / STEP;
       for (let i = k - 1; i < a.length; i += k) s.push(a[i]!);
     }
@@ -192,7 +203,7 @@ export interface StockNews {
 }
 
 /** 그 종목의 최근 소식 한 줄 (오늘과 어제에서). 없으면 undefined */
-export function latestNews(id: string, t: GameTime): StockNews | undefined {
+export function latestNews(id: string, t: GameTime, world = legacyWorld): StockNews | undefined {
   const date = world.calendar.dateOf(t.day);
   for (const n of [t.day, t.day - 1]) {
     if (n < 0) continue;
@@ -204,7 +215,7 @@ export function latestNews(id: string, t: GameTime): StockNews | undefined {
 }
 
 /** 장이 닫혀 있을 때 버튼 자리에 쓰는 한 줄 */
-export function closedText(t: GameTime): string {
+export function closedText(t: GameTime, world = legacyWorld): string {
   if (t.minute < TIME.preOpen) return '장 열기 전 · 08:00에 열려요';
   const today = world.calendar.epochDayOf(t.day);
   const next = world.calendar.epochDayOf(t.day + 1);
@@ -233,7 +244,7 @@ export function daySells(a: Account, day: number, forced?: boolean): { stock: st
  * 오늘 종목마다 번·잃은 돈 (판 것 포함): 지금 평가 금액 + 오늘 판 돈 − 오늘 산 돈 − 아침에 들고 있던 수량 × 전날 20:00 값.
  * 계좌의 오늘 손익과 같은 기준(prevClose)이라 모두 더하면 오늘 매매 손익이 된다. rate는 그 종목에 걸었던 돈에 견준 비율.
  */
-export function stockDayPnl(a: Account, t: GameTime): { stock: string; pnl: number; rate: number }[] {
+export function stockDayPnl(a: Account, t: GameTime, world = legacyWorld): { stock: string; pnl: number; rate: number }[] {
   const ids = new Set<string>(Object.keys(a.holdings));
   const trades = a.ledger.filter((e) => e.day === t.day && (e.kind === 'buy' || e.kind === 'sell') && e.stock);
   for (const e of trades) ids.add(e.stock!);
@@ -255,7 +266,7 @@ export function stockDayPnl(a: Account, t: GameTime): { stock: string; pnl: numb
       }
     }
     const start = Math.max(0, now - bought + sold);
-    const startValue = start * prevClose(id, t.day);
+    const startValue = start * prevClose(id, t.day, world);
     const pnl = now * world.price(id, t) + got - cost - startValue;
     out.push({ stock: id, pnl, rate: pnl / Math.max(1, startValue + cost) });
   }
@@ -263,7 +274,7 @@ export function stockDayPnl(a: Account, t: GameTime): { stock: string; pnl: numb
 }
 
 /** 오늘 손익 (원, 손익률). 20시 결산 뒤에는 결산의 값 (엔진은 결산 때 다음 날 기준을 새로 잡는다) */
-export function todayPnl(a: Account, t: GameTime): { pnl: number; rate: number } {
+export function todayPnl(a: Account, t: GameTime, world = legacyWorld): { pnl: number; rate: number } {
   const rec = a.days.find((d) => d.day === t.day);
   if (rec) return { pnl: rec.pnl, rate: rec.pnlRate };
   const total = portfolio(a, world, t).total;

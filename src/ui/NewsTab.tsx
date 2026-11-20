@@ -14,7 +14,7 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
   const heldSectors = new Set(held.map((id) => stockOf(id).sector));
   const relevant = (e: NewsEntry) =>
     e.item.stock ? held.includes(e.item.stock) : e.item.layer === 'macro' || e.item.sectors.some((s) => heldSectors.has(s));
-  const groups = recentNews(t)
+  const groups = recentNews(t, undefined, game.world)
     .map((g) => ({ ...g, items: mine ? g.items.filter(relevant) : g.items }))
     .filter((g) => g.items.length);
 
@@ -40,7 +40,7 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
         <div key={g.date} className="news-day">
           <div className="t9 sub day">{g.label}</div>
           {g.items.map((e) => {
-            const m = newsMove(e, t);
+            const m = newsMove(e, t, game.world);
             return (
               <button key={e.item.id} type="button" className="news" onClick={() => onOpen(e)}>
                 <span className="news-feed-title-row">
@@ -68,6 +68,6 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
 
 /** 오늘 나온 소식 중 아직 열어 보지 않은 것이 있나 (뉴스 탭의 빨간 점) */
 export function hasUnseen(game: Game, t: GameTime): boolean {
-  const today = recentNews(t, 1)[0];
+  const today = recentNews(t, 1, game.world)[0];
   return !!today && today.label === '오늘' && today.items.some((e) => !game.seen.includes(e.item.id));
 }

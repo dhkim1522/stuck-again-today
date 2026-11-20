@@ -9,7 +9,7 @@ import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { buy, debtOf, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
-import { devFlags, save, world, type Game } from './game.ts';
+import { devFlags, save, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
@@ -136,14 +136,14 @@ export function StockDetail({
     setDone(null);
     setOrder(null);
   });
-  const q = quote(id, t);
-  const data = series(id, range, t);
+  const q = quote(id, t, game.world);
+  const data = series(id, range, t, game.world);
   const h = a.holdings[id];
   const heldValue = h ? h.qty * q.price : 0;
   const heldPnl = h ? (q.price - h.avg) * h.qty : 0;
   const heldRate = h ? q.price / h.avg - 1 : 0;
   const open = isMarketOpen(t.minute);
-  const news = latestNews(id, t);
+  const news = latestNews(id, t, game.world);
   const watched = a.watch.includes(id);
 
   // 큰 값과 등락은 정규장 종가 기준(15:30 뒤·장 열기 전에는 종가에 멈춤), 그 뒤 움직임은 아래 "애프터" 줄 (사용자 결정 2026-11-16)
@@ -267,7 +267,7 @@ export function StockDetail({
             </>
           ) : (
             <button type="button" className="act ui-action t9" disabled>
-              {closedText(t)}
+              {closedText(t, game.world)}
             </button>
           )}
         </div>
@@ -336,20 +336,20 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   }, [editHeight]);
   // 신용은 현금을 먼저 쓰고 모자란 만큼 빌린다.
   const [mode, setMode] = useState<PayMode>(() => (devFlags.includes('credit') ? 'credit' : 'cash'));
-  const q = quote(id, t);
+  const q = quote(id, t, game.world);
   const isBuy = side === 'buy';
   // 첫날 따라 하기 동안은 신용 고르기를 숨겨 현금 주문부터 익히게 한다.
   const canCredit = isBuy && !firstDayOn(game);
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
   const blocked = !isMarketOpen(t.minute)
-    ? closedText(t)
+    ? closedText(t, game.world)
     : isBuy && q.lock === 'upper'
       ? TRADE_FAIL_TEXT.upperLimit
       : !isBuy && q.lock === 'lower'
         ? TRADE_FAIL_TEXT.lowerLimit
         : '';
-  const mx = blocked ? 0 : isBuy ? maxBuy(a, world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
+  const mx = blocked ? 0 : isBuy ? maxBuy(a, game.world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
   const entered = typed.trim();
   const n = /^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(entered) ? Number(entered.replace(/,/g, '')) : NaN;
   const invalid = !atMax && entered !== '' && !Number.isSafeInteger(n);
@@ -378,7 +378,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const go = () => {
     if (!ready) return;
     input.current?.blur();
-    const r = isBuy ? buy(a, world, t, id, qty, pay) : sell(a, world, t, id, qty);
+    const r = isBuy ? buy(a, game.world, t, id, qty, pay) : sell(a, game.world, t, id, qty);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
@@ -392,7 +392,7 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
   const minus = isBuy && a.cash < 0;
   // 1주도 못 사면 왜 그런지 한 줄. 현금이 없어도 신용으로 살 수 있으면 신용으로 바꾸는 단추 (사건 창의 살래요로 왔을 때 막히지 않게)
   const zero = isBuy && mx === 0 && !minus && !blocked;
-  const toCredit = zero && canCredit && !credit && maxBuy(a, world, t, id, 'credit') > 0;
+  const toCredit = zero && canCredit && !credit && maxBuy(a, game.world, t, id, 'credit') > 0;
   const noCash = a.cash > 0 ? '현금이 모자라요' : '현금이 없어요';
   const zeroText = !zero ? '' : credit ? '신용 한도를 다 썼어요. 1주도 살 수 없어요.' : toCredit ? `${noCash} · 신용으로 살 수 있어요` : canCredit ? `${noCash} · 신용 한도도 다 썼어요` : `${noCash}. 1주도 살 수 없어요.`;
   const warn =

@@ -12,9 +12,9 @@ import type { WeekendPlace } from '../data/weekend.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
-import { conditionsFor, pickScreenLine, portfolio, type Account } from '../engine/player.ts';
+import { conditionsFor, pickScreenLine, portfolio, type Account, type GameWorld } from '../engine/player.ts';
 import { dateLabel, won } from './format.ts';
-import { world, type Game } from './game.ts';
+import { world as legacyWorld, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { recentNews, type NewsEntry } from './news.ts';
 
@@ -43,7 +43,7 @@ export function isAway(from: GameTime, to: GameTime): boolean {
 }
 
 /** from 뒤로 to까지 나온 소식 (오래된 것부터) */
-export function newsSince(from: GameTime, to: GameTime): NewsEntry[] {
+export function newsSince(from: GameTime, to: GameTime, world = legacyWorld): NewsEntry[] {
   if (compareTime(to, from) <= 0) return [];
   const out: NewsEntry[] = [];
   const fromDate = world.calendar.dateOf(from.day);
@@ -97,14 +97,14 @@ interface BackStory {
 const KOREAN_DAYS = ['', '하루', '이틀', '사흘', '나흘', '닷새', '엿새', '이레'];
 const daysText = (n: number) => KOREAN_DAYS[n] ?? `${n}일`;
 
-function gapText(from: GameTime, to: GameTime): string {
+function gapText(from: GameTime, to: GameTime, world: GameWorld): string {
   const days = dateToEpochDay(world.calendar.dateOf(to.day)) - dateToEpochDay(world.calendar.dateOf(from.day));
   if (days <= 0) return `${Math.max(1, Math.round((to.minute - from.minute) / 60))}시간 만에`;
   return `${daysText(days)} 만에`;
 }
 
 /** 장이 쉰 날들 (epoch day): 잠든 거래일 다음 날부터 깨어난 거래일 전날까지 */
-function closedDays(from: GameTime, to: GameTime): number[] {
+function closedDays(from: GameTime, to: GameTime, world: GameWorld): number[] {
   const out: number[] = [];
   const last = dateToEpochDay(world.calendar.dateOf(to.day));
   for (let d = dateToEpochDay(world.calendar.dateOf(from.day)) + 1; d < last; d++) out.push(d);
@@ -127,7 +127,7 @@ function whyText(stock: string, title: string): string {
   return title.slice(name.length).replace(/^[,\s]+/, '') || title;
 }
 
-function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime): BackStory | null {
+function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime, world: GameWorld): BackStory | null {
   const held = new Set(Object.keys(a.holdings));
   const watch = new Set(a.watch);
   const relevant = stories.filter((s): s is OngoingStory & { stock: string } => !!s.stock && (held.has(s.stock) || watch.has(s.stock)));
@@ -141,7 +141,7 @@ function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[
     const entry = missed[i]!;
     if (ids.has(entry.item.story)) return { text: entry.item.title, entry };
   }
-  const latest = recentNews(to).flatMap((d) => d.items).find((e) => ids.has(e.item.story));
+  const latest = recentNews(to, undefined, world).flatMap((d) => d.items).find((e) => ids.has(e.item.story));
   if (latest) return { text: latest.item.title, entry: latest };
 
   // 최근 기록 밖이면 공개된 제목을 대신 만들어 내지 않고 종목만 알린다.
@@ -151,7 +151,7 @@ function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[
 
 export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const a = game.account;
-  const news = newsSince(away.from, to);
+  const news = newsSince(away.from, to, game.world);
   const held = new Set(Object.keys(a.holdings));
   const mine = (e: NewsEntry) => !!e.item.stock && held.has(e.item.stock);
   // 그림 카드: 공식 발표 중에서 내 종목 → 시장 전체 → 그림이 있는 것 차례로, 다섯 개까지. 본래 시간 순으로 보여 준다
@@ -160,10 +160,10 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const picked = new Set(ranked.slice(0, 5));
   const cards = official.filter((e) => picked.has(e));
 
-  const p = portfolio(a, world, to);
+  const p = portfolio(a, game.world, to);
   const after = p.total;
   const movers = Object.keys(a.holdings)
-    .map((stock) => ({ stock, change: world.price(stock, to) / world.price(stock, away.from) - 1 }))
+    .map((stock) => ({ stock, change: game.world.price(stock, to) / game.world.price(stock, away.from) - 1 }))
     .sort((x, y) => Math.abs(y.change) - Math.abs(x.change))
     .slice(0, 3);
 
@@ -187,7 +187,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
 
   // 주말: 장이 쉬었으니 자산 변화 대신 쉰 날 동안 나간 돈.
   // 생활비는 깨어난 아침에 그날 몫까지 한꺼번에 나가므로 쉰 날 수만큼만 친다. 들어온 돈(월급)은 "있었던 일"에만 둔다
-  const closed = away.weekend ? closedDays(away.from, to) : [];
+  const closed = away.weekend ? closedDays(away.from, to, game.world) : [];
   const weekend = closed.length > 0;
   let spent = 0;
   const parts: string[] = [];
@@ -235,22 +235,22 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   if (p.holdings.length === 0) flags.push('noHoldings');
   else if (p.cash < p.total * 0.05) flags.push('allIn');
   const last = a.days[a.days.length - 1];
-  const cond = conditionsFor(a, world, to);
+  const cond = conditionsFor(a, game.world, to);
   const line = pickScreenLine(
     weekend ? 'weekend' : 'back',
     a.seed,
-    backDate(to),
+    backDate(to, game.world),
     { pnl, lossStreak: last?.lossStreak ?? 0, winStreak: last?.winStreak ?? 0, flags, special: cond.special, weather: cond.weather },
     a.recentLines,
   );
 
-  const nextDay = WEEKDAY_NAMES[weekday(dateToEpochDay(world.calendar.dateOf(to.day)))]!;
+  const nextDay = WEEKDAY_NAMES[weekday(dateToEpochDay(game.world.calendar.dateOf(to.day)))]!;
   return {
     cards,
-    gap: gapText(away.from, to),
+    gap: gapText(away.from, to, game.world),
     weekend,
     weekendPlace: weekend ? away.weekendPlace : undefined,
-    when: weekend ? rangeText(closed) : `${dateLabel(backDate(to))} · ${gapText(away.from, to)}`,
+    when: weekend ? rangeText(closed) : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,
     before: base,
     after,
     spent,
@@ -258,7 +258,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     movers,
     watch,
     happened: happened.slice(0, 4),
-    ongoing: ongoingHeadline(a, cond.events.ongoing, news, to),
+    ongoing: ongoingHeadline(a, cond.events.ongoing, news, to, game.world),
     line: line?.line ?? null,
     nextDay,
     ok: weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',
@@ -266,12 +266,12 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
 }
 
 /** 'MM월 DD일 요일' 의 날짜 (자정 넘김은 다음 날로) */
-export function backDate(t: GameTime): string {
+export function backDate(t: GameTime, world = legacyWorld): string {
   const d = world.calendar.dateOf(t.day);
   return t.minute >= 1440 ? epochDayToDate(dateToEpochDay(d) + 1) : d;
 }
 
 /** 지금 총자산 (마지막으로 본 때를 기억할 때) */
 export function totalNow(game: Game, t: GameTime): number {
-  return portfolio(game.account, world, t).total;
+  return portfolio(game.account, game.world, t).total;
 }

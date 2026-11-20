@@ -60,25 +60,24 @@ import { JoinCard, joinText, type JoinShown } from './JoinCard.tsx';
 import { social } from './social.ts';
 import { onSession } from './socialServer.ts';
 import { cloudCheck, cloudPush, cloudRestore, resetCloudBase } from './cloud.ts';
-import { inviteCodeFrom } from '../net/api.ts';
-import { followInvite, pendingInvite, rememberInvite } from './invite.ts';
+import { captureEntryInvite, clearEntryInvite, followInvite, pendingInvite, rememberInvite } from './invite.ts';
 import { songAt } from './score.ts';
 import './lobby.css';
 
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
+const entryInvite = devMode || toolsRequested ? null : captureEntryInvite();
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
-  const [entryInvite] = useState(() => firstDayTrial ? null : inviteCodeFrom());
   const [game, setGame] = useState<Game | null>(() => {
     const g = load() ?? (toolsRequested ? start('테스트', false) : null);
     // 이미 하던 사람이 초대 링크를 열었다: 선물 없이 서로 친구만 (가입 전이면 가입한 뒤에, invite.ts)
     if (g && entryInvite) {
       rememberInvite(entryInvite);
-      history.replaceState(null, '', location.pathname + location.hash);
+      clearEntryInvite();
     }
     return g;
   });
@@ -142,12 +141,10 @@ export function App() {
             setGame(next);
             setOpening(name);
             setPlaying(true);
-            // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
-            // 서버면 가입 전까지는 손님 계정(이름은 시작 화면에서 쓴 것). 다시 열 때 또 받지 않게 주소에서 지운다
-            const code = inviteCodeFrom();
-            if (code) {
-              void social.acceptInvite(code, name);
-              history.replaceState(null, '', location.pathname + location.hash);
+            // 실제로 처음 시작하면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
+            if (!game && !restart && entryInvite) {
+              clearEntryInvite();
+              void social.acceptInvite(entryInvite, name);
             }
             return true;
           }}

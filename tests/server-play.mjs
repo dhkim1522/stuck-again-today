@@ -136,7 +136,7 @@ async function player(port, who) {
       return false;
     },
     async start(url, name) {
-      await c.send('Page.navigate', { url });
+      if (url) await c.send('Page.navigate', { url });
       await p.until(`!!document.querySelector('.lobby-start')`, 20_000);
       await c.clickExact('게임 시작');
       if (!(await p.until(`!!document.querySelector('input[aria-label="이름"]')`, 20_000))) {
@@ -282,11 +282,23 @@ try {
   await A.closeFriends();
 
   // ── 초대 링크로 새 사람 ──
-  await C.start(`${BASE}?invite=${codeA}`, '지수');
+  const inviteContext = '?from=friend%20link&from=share#referral';
+  await C.c.send('Page.navigate', { url: `${BASE}?from=friend%20link&invite=${codeA}&from=share#referral` });
+  await C.until(`!!document.querySelector('.lobby-start')`, 20_000);
+  const cleanInvite = `location.search + location.hash === ${JSON.stringify(inviteContext)}`;
+  check(await C.c.eval(cleanInvite), 'C: 이름을 입력하기 전 초대 코드만 주소에서 지움');
+  await C.c.clickExact('게임 시작');
+  await C.c.eval('history.back()');
+  check(await C.until(`!!document.querySelector('.lobby-start') && ${cleanInvite}`), 'C: 브라우저 뒤로 가기 후에도 초대 코드 없는 주소');
+  await C.c.clickExact('게임 시작');
+  const pageStarted = await C.c.eval('performance.timeOrigin');
+  await C.c.send('Page.reload', { ignoreCache: true });
+  check(await C.until(`performance.timeOrigin !== ${pageStarted} && !!document.querySelector('.lobby-start') && ${cleanInvite}`), 'C: 이름 화면에서 새로고침 후에도 초대 코드 없는 주소');
+  await C.start(null, '지수');
   check(await C.until(`document.body.innerText.includes('동현의 초대장')`, 15_000), 'C: 초대 링크로 시작 → "동현의 초대장" 카드 (손님 계정)');
   const stockC = (await C.txt('.join-stock .nm .t11')).trim();
   await C.snap('c-join', '초대받아 시작: 주식 1주');
-  check(!(await C.c.eval('location.search')), 'C: 주소에서 ?invite= 를 지움 (다시 열어도 또 받지 않게)');
+  check(await C.c.eval(cleanInvite), 'C: 게임이 시작된 뒤에도 초대 코드 없는 주소, 다른 쿼리와 해시 유지');
   await C.c.clickExact('확인');
   await sleep(1000);
   // 손님은 친구 창을 누르면 소개부터 (가입하면 같은 계정에 아이디가 붙어 A와 친구 그대로)
@@ -297,10 +309,10 @@ try {
   // ── 이미 하던 사람이 초대 링크를 열면: 선물 없이 서로 친구 (메인 결정) ──
   const codeC = await C.myCode();
   await C.closeFriends();
-  await B.c.send('Page.navigate', { url: `${BASE}?invite=${codeC}` });
+  await B.c.send('Page.navigate', { url: `${BASE}?from=friend%20link&invite=${codeC}&from=share#referral` });
   await B.until(`!!document.querySelector('button.hbtn[aria-label^="수첩"]')`, 20_000);
   await sleep(2500);
-  check(!(await B.c.eval('location.search')), 'B(하던 사람): 초대 링크를 열면 주소에서 ?invite= 를 지움');
+  check(await B.c.eval(cleanInvite), 'B(하던 사람): 초대 링크를 열면 초대 코드만 주소에서 지움');
   await B.friendTab();
   check(await B.hasFriend('지수'), 'B 친구 목록에 C (초대 링크로 바로 친구)');
   check(!(await B.c.eval(`document.body.innerText.includes('초대장')&&!!document.querySelector('.join-stock')`)), 'B: 선물 카드는 없음 (선물은 처음 시작한 사람만)');

@@ -42,10 +42,16 @@ try {
   await snap('01-fork-card', '갈림길 카드', '이사비 150만·월세 +20만, 버튼 둘');
   await c.clickText('투룸으로 이사한다');
   const forkDialog = () => c.eval("!!document.querySelector('.fork-modal')");
-  check(!(await forkDialog()) && (await has('−1,500,000원')), '이사를 한 번 고르면 카드가 닫히고 실제 지출이 뜬다');
-  await snap('02-fork-yes', '이사를 고른 뒤', '이사비 150만 원');
-  await sleep(2700);
-  check(await c.eval("document.querySelector('.clock .crow > span')?.textContent === '10:05'"), '이사 후 두 시간 지난 10:05에 도착한다');
+  check(!(await forkDialog()) && await c.eval("!!document.querySelector('.choice-clock') && !document.querySelector('.choice-amount')"), '카드가 닫히고 이사 시간이 먼저 흐른다');
+  const arrivalPayment = () => c.eval("document.querySelector('.choice-amount')?.textContent === '−1,500,000원' && document.querySelector('.clock .crow > span')?.textContent === '10:05'");
+  let paidOnArrival = false;
+  for (let i = 0; i < 25 && !paidOnArrival; i++) {
+    paidOnArrival = await arrivalPayment();
+    if (!paidOnArrival) await sleep(80);
+  }
+  check(paidOnArrival, '이사 후 두 시간 지난 10:05에 지출이 뜬다');
+  await snap('02-fork-yes', '이사를 고른 뒤', '도착 후 이사비 150만 원');
+  await sleep(1400);
   await snap('03-after-move', '이사 직후 장면', '이사가 끝난 오전');
 
   await c.goto(`${srv.base}#0805-d1-rich-still`);

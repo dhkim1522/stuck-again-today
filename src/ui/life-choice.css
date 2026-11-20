@@ -24,13 +24,14 @@
   place-items: center;
 }
 .choice-amount {
-  padding: 12px 22px 14px;
-  border: 1px solid #637495;
-  border-radius: 7px;
-  background: #151d30;
   color: var(--down);
   font-size: 2rem;
   font-variant-numeric: tabular-nums;
+  text-shadow:
+    -2px 0 var(--bg), 2px 0 var(--bg),
+    0 -2px var(--bg), 0 2px var(--bg),
+    -1px -1px var(--bg), 1px -1px var(--bg),
+    -1px 1px var(--bg), 1px 1px var(--bg);
   animation: choice-payment 1350ms ease-out both;
 }
 @keyframes choice-payment {

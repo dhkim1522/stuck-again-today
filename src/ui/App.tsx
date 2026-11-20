@@ -65,8 +65,10 @@ import { followInvite, pendingInvite, rememberInvite } from './invite.ts';
 import { songAt } from './score.ts';
 import './lobby.css';
 
-/** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const CHOICE_CLOCK_MS = 1500;
+const CHOICE_PAYMENT_MS = 1350;
+
+/** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
 const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
@@ -214,7 +216,7 @@ interface Frame {
  * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
  * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
  */
-function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string }) {
+function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string; framePhase?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -235,7 +237,7 @@ function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; 
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [framePhase]);
   return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
 }
 
@@ -737,17 +739,19 @@ function Play({ game, firstMorning, onLobby }: {
   const [join, setJoin] = useState<JoinShown | null>(null);
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
   const [fork, setFork] = useState<ForkShown | null>(null);
-  const [choice, setChoice] = useState<{
-    receipt: ChoiceReceipt; phase: 'payment' | 'clock'; start: number;
-    scene: string; opt: ReturnType<typeof storyPropOptions>; place: string;
-  } | null>(null);
+  const [choice, setChoice] = useState<
+    | { receipt: ChoiceReceipt; phase: 'payment'; start: number }
+    | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string }
+    | null
+  >(null);
   useEffect(() => {
     if (!choice) return;
     const winding = choice.phase === 'clock';
-    const duration = winding ? CHOICE_CLOCK_MS : 1350;
+    const duration = winding ? CHOICE_CLOCK_MS : CHOICE_PAYMENT_MS;
     const id = window.setTimeout(() => {
-      if (!winding && choice.receipt.minutes && !reducedMotion() && !document.hidden) {
-        setChoice({ ...choice, phase: 'clock', start: performance.now() });
+      if (winding && choice.receipt.cash < 0 && !document.hidden) {
+        setChoice({ receipt: choice.receipt, phase: 'payment', start: performance.now() });
+        play('payment');
       } else setChoice(null);
     }, Math.max(0, choice.start + duration - performance.now()));
     const hide = () => { if (document.hidden) setChoice(null); };
@@ -1193,12 +1197,19 @@ function Play({ game, firstMorning, onLobby }: {
     let placeText = L.place;
     let ff = false;
     let zn = 0;
-    if (choice) {
-      name = choice.scene;
-      opt = choice.opt;
-      placeText = choice.place;
-      const f = choice.phase === 'clock' ? Math.max(0, Math.min(1, (ms - choice.start) / CHOICE_CLOCK_MS)) : 0;
+    if (choice?.phase === 'clock') {
+      const f = Math.max(0, Math.min(1, (ms - choice.start) / CHOICE_CLOCK_MS));
+      // 어두운 막이 걷히기 전에 도착 장면을 그린다.
+      if (f < .8) {
+        name = choice.scene;
+        opt = choice.opt;
+        placeText = choice.place;
+      }
       clock = formatMinute(advance(choice.receipt.from, choice.receipt.minutes * f).minute);
+      cut.current = { name, at: -1e9 };
+    } else if (choice?.phase === 'payment') {
+      clock = formatMinute(choice.receipt.to.minute);
+      cut.current = { name, at: -1e9 };
     } else if (L.ff && !a) {
       // 다음 소식까지 감기: 누른 때의 장면 그대로, 시계만 지금 감긴 자리
       name = L.ff.scene;
@@ -1428,11 +1439,13 @@ function Play({ game, firstMorning, onLobby }: {
     }
     if (result.to.day > result.from.day) crossedSettlement.current = unseenSettle(game, result.from);
     watched.current = result.to;
-    if (result.cash < 0 || (result.minutes && !reducedMotion())) {
+    if (result.minutes && !reducedMotion()) {
       const { sceneName: scene, opt, place } = live.current;
-      setChoice({ receipt: result, phase: result.cash < 0 ? 'payment' : 'clock', start: performance.now(), scene, opt, place });
+      setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place });
+    } else if (result.cash < 0) {
+      setChoice({ receipt: result, phase: 'payment', start: performance.now() });
+      play('payment');
     }
-    if (result.cash < 0) play('payment');
     setT(result.to);
   };
 
@@ -1457,7 +1470,7 @@ function Play({ game, firstMorning, onLobby }: {
   return (
     <>
       <div className="play-surface" inert={!!choice}>
-      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} />
+      <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
       <div className="zbox" ref={zRef} aria-hidden="true">

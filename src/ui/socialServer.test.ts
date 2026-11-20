@@ -188,6 +188,39 @@ describe('브라우저 저장과 계정 백업 (cloud.ts)', () => {
     expect(C.cloudRecords()).toBeNull();
   });
 
+  it('새로 시작할 때 늦게 끝난 이전 백업의 판 번호는 새 게임에 연결되지 않는다', async () => {
+    const g = G.start('이전');
+    await C.cloudCheck();
+    g.account.cash -= 123;
+    G.save(g);
+    const original = store.get(KEY);
+    const upload = routes['PUT /api/save']!;
+    let finish!: () => void;
+    routes['PUT /api/save'] = (body) => new Promise((resolve) => {
+      finish = () => resolve(upload(body));
+    });
+    const previous = C.cloudPush();
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+
+    C.resetCloudBase();
+    G.startFirstDay('새 게임');
+    const newest = store.get(KEY);
+    const current = C.cloudCheck();
+    finish();
+    await Promise.all([previous, current]);
+    expect(server?.rev).toBe(2);
+    expect(server?.data).toBe(original);
+    expect(store.get(KEY)).toBe(newest);
+    expect(store.has('stuck-again-today:cloud')).toBe(false);
+    expect(C.cloudRecords()).toEqual(server);
+
+    routes['PUT /api/save'] = upload;
+    calls.length = 0;
+    await C.cloudPush();
+    expect(calls).not.toContain('PUT /api/save');
+    expect(server?.data).toBe(original);
+  });
+
   it('자정 이후에도 오늘의 저장 시각으로 읽고 백업한다', async () => {
     const g = G.start('물개');
     g.clock.game.minute = 25 * 60;

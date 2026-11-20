@@ -38,10 +38,11 @@ import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
+import { keepTabInside } from './dialogFocus.ts';
 import { newsBetween, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -125,13 +126,16 @@ export function App() {
         <StartView
           game={game}
           onContinue={() => setPlaying(true)}
-          onStart={(name) => {
-            if (game) return;
+          onStart={(name, restart) => {
+            if (game && !restart) return false;
+            // 컷 도중에 닫아도 다음엔 07:00 아침부터 이어진다.
+            const next = devMode ? start(name) : startFirstDay(name);
+            if (!devMode && restart && saveText() !== saveData(next)) return false;
             resetCloudBase();
+            if (restart) saveOpen(false);
             track('start');
             setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
-            // 저장은 바로 만든다(컷 도중에 닫아도 다음엔 07:00 아침부터). 컷이 끝나면 처음 아침으로
-            setGame(devMode ? start(name) : startFirstDay(name));
+            setGame(next);
             setOpening(name);
             setPlaying(true);
             // 초대장 주소(?invite=코드)로 들어왔으면 초대한 사람과 나 둘 다 주식 1주, 서로 친구 (V3-3).
@@ -141,6 +145,7 @@ export function App() {
               void social.acceptInvite(code, name);
               history.replaceState(null, '', location.pathname + location.hash);
             }
+            return true;
           }}
         />
       )}
@@ -234,27 +239,47 @@ function SceneCanvas({ frame, overlay, label }: { frame: (ms: number) => Frame; 
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-function StartView({ game, onContinue, onStart }: { game: Game | null; onContinue: () => void; onStart: (name: string) => void }) {
-  const [enterName, setEnterName] = useState(false);
+function StartView({ game, onContinue, onStart }: { game: Game | null; onContinue: () => void; onStart: (name: string, restart: boolean) => boolean }) {
+  const [step, setStep] = useState<'confirm' | 'start' | 'restart' | null>(null);
   const [name, setName] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const wasOpen = useRef(false);
+  const confirming = step === 'confirm';
+  const restarting = step === 'restart';
+  const enterName = restarting || (step === 'start' && !game);
+  const backToLobby = () => {
+    setStep(null);
+    setSaveFailed(false);
+  };
+  useBackStep(enterName || confirming, 1, backToLobby);
+  useLayoutEffect(() => {
+    if (confirming) cancel.current?.focus({ preventScroll: true });
+    else if (restarting) nameInput.current?.focus({ preventScroll: true });
+    else if (!enterName && wasOpen.current) launcher.current?.focus({ preventScroll: true });
+    wasOpen.current = enterName || confirming;
+  }, [confirming, enterName, restarting]);
   // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
   const scene = /^#start-(winter|snow|spring)(-|$)/.test(location.hash) ? startScene() : null;
   setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, rain: !scene } });
-  useBackStep(enterName, 1, () => setEnterName(false));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim()) onStart(name.trim());
+    if (name.trim() && !onStart(name.trim(), restarting)) setSaveFailed(true);
   };
   const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
   return (
     <main className={`view lobby${scene ? ' lobby-scene' : ''}`}>
       {scene && <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />}
-      <header className="lobby-title">
+      <header className="lobby-title" inert={confirming}>
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
-      {enterName && !game ? (
-        <form className="lobby-actions lobby-name ui-panel" onSubmit={submit}>
+      {enterName ? (
+        <form className="lobby-actions lobby-name ui-panel" onSubmit={submit} onKeyDown={(e) => {
+          if (e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
+        }}>
           <label className="t11b" htmlFor="player-name">이름</label>
           <input
             id="player-name"
@@ -264,16 +289,18 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
             placeholder="여섯 글자까지"
             autoComplete="off"
             aria-label="이름"
+            ref={nameInput}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+          {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
           <div className="lobby-form-buttons">
-            <button type="button" className="btn ui-action t11" onClick={() => setEnterName(false)}>뒤로</button>
+            <button type="button" className="btn ui-action t11" onClick={backToLobby}>뒤로</button>
             <button type="submit" className="btn main go ui-action t11b" disabled={!name.trim()}>시작하기</button>
           </div>
         </form>
       ) : (
-        <div className="lobby-actions">
+        <div className="lobby-actions" inert={confirming}>
           {game && lastSeen && (
             <p className="lobby-save t9">
               <strong>{game.name}</strong>
@@ -281,10 +308,40 @@ function StartView({ game, onContinue, onStart }: { game: Game | null; onContinu
             </p>
           )}
           {game ? (
-            <button type="button" className="btn main lobby-continue ui-action t11b" onClick={onContinue}>이어하기</button>
+            <>
+              <button type="button" className="btn main lobby-continue ui-action t11b" onClick={onContinue}>이어하기</button>
+              <button type="button" className="btn lobby-restart ui-action t11b" ref={launcher} onClick={() => setStep('confirm')}>새로하기</button>
+            </>
           ) : (
-            <button type="button" className="btn main lobby-start ui-action t11b" onClick={() => setEnterName(true)}>게임 시작</button>
+            <button type="button" className="btn main lobby-start ui-action t11b" ref={launcher} onClick={() => setStep('start')}>게임 시작</button>
           )}
+        </div>
+      )}
+      {confirming && (
+        <div className="event-layer set-layer">
+          <div className="scrim" onClick={backToLobby} />
+          <div
+            className="modal set-confirm ui-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lobby-restart-title"
+            aria-describedby="lobby-restart-description"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                backToLobby();
+              } else {
+                keepTabInside(e.currentTarget, e.nativeEvent);
+              }
+            }}
+          >
+            <h2 className="t14 title" id="lobby-restart-title">새로 시작할까요?</h2>
+            <p className="t9 sub txt" id="lobby-restart-description">이름을 입력하고 시작하면<br />지금 플레이 기록이 사라져요.</p>
+            <div className="btns">
+              <button type="button" className="btn ui-action t11" ref={cancel} onClick={backToLobby}>취소</button>
+              <button type="button" className="btn main ui-action t11b" onClick={() => setStep('restart')}>새로하기</button>
+            </div>
+          </div>
         </div>
       )}
     </main>

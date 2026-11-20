@@ -42,6 +42,7 @@ function state(): CloudState | null {
 }
 
 const tag = (data: string) => hashKey('save', data);
+let saveGeneration = 0;
 
 function keep(user: number, rev: number, data: string): void {
   try {
@@ -53,6 +54,7 @@ function keep(user: number, rev: number, data: string): void {
 
 /** 새 게임은 이전에 백업한 진행의 연장이 아니다. */
 export function resetCloudBase(): void {
+  saveGeneration++;
   try {
     localStorage.removeItem(KEY);
   } catch {
@@ -149,23 +151,24 @@ function compare(session: Session, mine: string, theirs: net.SaveBlob | null): n
   return null;
 }
 
-async function check(session: Session, push: boolean): Promise<void> {
-  if (!(await verify(session))) return;
+async function check(session: Session, push: boolean, generation: number): Promise<void> {
+  const current = () => generation === saveGeneration && isCurrent(session);
+  if (!(await verify(session)) || !current()) return;
   const theirs = await net.downloadSave();
-  if (!isCurrent(session)) return;
+  if (!current()) return;
   const mine = saveText();
   if (!mine || readSave(mine)?.world !== WORLD) return;
   const baseRev = compare(session, mine, theirs);
   if (baseRev == null || (!push && baseRev !== 0)) return;
   try {
     const result = await net.uploadSave(mine, baseRev);
-    if (isCurrent(session)) keep(session.id, result.rev, mine);
+    if (current()) keep(session.id, result.rev, mine);
   } catch (e) {
-    if (!(e instanceof net.NetError) || e.code !== 'conflict' || !isCurrent(session)) return;
+    if (!(e instanceof net.NetError) || e.code !== 'conflict' || !current()) return;
     // 조회 후 서버에서 먼저 바뀌면 다시 조회만 한다. 새 판 위로 바로 올리지는 않는다.
     const latest = await net.downloadSave();
     const local = saveText();
-    if (isCurrent(session) && local) compare(session, local, latest);
+    if (current() && local) compare(session, local, latest);
   }
 }
 
@@ -175,7 +178,7 @@ function session(): Session | null {
   return social.server && !devMode && id != null && token ? { id, token } : null;
 }
 
-let active: { session: Session; done: Promise<void> } | null = null;
+let active: { session: Session; generation: number; done: Promise<void> } | null = null;
 
 function sync(push: boolean): Promise<void> {
   if (different && !isCurrent(different.session)) {
@@ -184,11 +187,18 @@ function sync(push: boolean): Promise<void> {
   }
   const s = session();
   if (!s) return Promise.resolve();
-  if (active && active.session.id === s.id && active.session.token === s.token) return active.done;
-  const done = check(s, push).catch(() => undefined).finally(() => {
+  const generation = saveGeneration;
+  if (active && active.session.id === s.id && active.session.token === s.token) {
+    if (active.generation === generation) return active.done;
+    // 이전 기록의 요청이 끝난 뒤 계정에 실제로 남은 기록을 확인한다.
+    return active.done.then(() => {
+      if (generation === saveGeneration && isCurrent(s)) return sync(push);
+    });
+  }
+  const done = check(s, push, generation).catch(() => undefined).finally(() => {
     if (active?.done === done) active = null;
   });
-  active = { session: s, done };
+  active = { session: s, generation, done };
   return done;
 }
 
@@ -199,11 +209,12 @@ export const cloudPush = () => sync(true);
 export async function cloudRestore() {
   const s = session();
   if (!s) return null;
+  const generation = saveGeneration;
   try {
     if (!(await verify(s))) return null;
     const theirs = await net.downloadSave();
     const mine = saveText();
-    if (!isCurrent(s) || (mine && readSave(mine)) || !theirs || readSave(theirs.data)?.world !== WORLD) return null;
+    if (generation !== saveGeneration || !isCurrent(s) || (mine && readSave(mine)) || !theirs || readSave(theirs.data)?.world !== WORLD) return null;
     const game = restoreSave(theirs.data);
     if (game) keep(s.id, theirs.rev, theirs.data);
     return game;

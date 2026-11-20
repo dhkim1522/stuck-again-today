@@ -19,6 +19,7 @@ header{max-width:1520px;margin:auto;padding:25px 24px 13px}h1{font-size:24px;mar
   <button data-tab="overview" class="active">화면 비교</button>
   <button data-tab="flow">직접 눌러보기</button>
   <button data-tab="rules">정리 방식 비교</button>
+  <button data-tab="intraday">장중 목표 사례</button>
 </nav>
 <main id="content" class="columns"></main>
 <script>
@@ -31,6 +32,8 @@ const prep=()=>frame(panel('다음 장 준비',`<div class="eyebrow">1월 26일 
 const choice=(alternate=false)=>frame(panel('갈림길',`<div class="eyebrow">첫 목돈 · 정리 후 5,900,000원</div><h3>어디에서 살까?</h3><div class="sub">이사할지, 지금 집에서 돈을 더 모을지 골라요.</div><button class="choice" data-action="move"><strong>투룸으로 이사하기</strong><span>이사비 −1,500,000원 · 월세 850,000원</span><span class="sum">남는 현금 4,400,000원</span></button><button class="choice" data-action="stay"><strong>원룸에 계속 살기</strong><span>이사비 없음 · 월세 650,000원</span><span class="sum">남는 현금 5,900,000원</span></button>`,''),alternate?'20:00':'08:05',alternate?'1월 23일 금':'1월 26일 월');
 const arrive=(moving)=>frame(`<div class="banner"><div class="eyebrow">3년 후 · 서른한 살</div><strong>${moving?'새 집에서 맞는 아침':'익숙한 방에서 맞는 아침'}</strong><p>${moving?'투룸으로 이사했다.':'지금 살던 방에서 아침을 맞았다.'}</p><p>시작 현금 <b>${moving?'4,400,000':'5,900,000'}원</b> · 월세 ${moving?'850,000':'650,000'}원</p><button class="btn primary" data-action="goal">다음 장 시작하기</button></div>`,'07:00','3년 뒤 · 월',`morning ${moving?'two':''}`,moving?'4,400,000':'5,900,000');
 const rule=(alternate)=>frame(panel(alternate?'B안 · 결산 종가 정리':'A안 · 다음 거래 시점',`<div class="eyebrow">1월 23일 금 · 20:00 결산</div><h3>${alternate?'오늘 종가로 정리':'다음 거래에서 정리'}</h3><div class="card"><div class="row"><span>현재 현금</span><b>5,000,000원</b></div><div class="row"><span>보유 주식</span><b>1,200,000원</b></div><div class="row"><span>신용 상환</span><b>−300,000원</b></div><div class="divider"></div><div class="row"><strong>${alternate?'종가 정리 후':'현재 평가 순자산'}</strong><b>5,900,000원</b></div></div><div class="note">${alternate?'20시 결산 종가를 사용해 바로 정리해요. 하한가 정산 규칙은 별도로 정해요.':'거래할 수 있을 때 현재가를 다시 보고 정리해요. 하한가일 때는 정리할 수 없어요.'}</div>`,button(alternate?'종가로 정리하기':'거래까지 기다리기',alternate?'choiceB':'prepare',true)));
+const intraday=(next=false)=>frame(panel('첫 목돈 모으기',`<div class="eyebrow">${next?'1월 14일 수 · 08:00':'1월 13일 화 · 19:55'} 기준</div><h3>${next?'목표까지 다시 모으기':'목표 금액에 도달했어요'}</h3><div class="card"><div class="row"><span>목표 금액</span><b>5,050,000원</b></div><div class="row"><strong>현재 순자산</strong><b>${next?'5,027,000':'5,050,500'}원</b></div><div class="track"><i style="width:${next?'99.5':'100'}%"></i></div><div class="sub">미래칩스 30주 보유</div></div><div class="note">${next?'다음 날 개장 가격과 생활비를 반영한 금액이에요.':'장을 마치기 전 현재가로 정리 금액을 확인할 수 있어요.'}</div>`,next?button('장중 사례로 돌아가기','intraday',true):`<div class="btngrid">${button('다음 날 보기','intradayNext')}${button('정리 금액 보기','intradayPrepare',true)}</div>`),next?'08:00':'19:55',next?'1월 14일 수':'1월 13일 화','',next?'5,027,000':'5,050,500');
+const intradayPrepare=()=>frame(panel('다음 장 준비',`<div class="eyebrow">1월 13일 화 · 19:55 기준</div><h3>주식을 정리할까요?</h3><div class="sub">현재가로 미래칩스 30주를 모두 매도해요.</div><div class="card"><div class="row"><span>목표 금액</span><b>5,050,000원</b></div><div class="row"><strong>정리 후 현금</strong><b>5,050,500원</b></div></div><div class="note">가격이 변하면 금액을 다시 확인해요.</div>`,button('목표 화면으로','intraday')),'19:55','1월 13일 화','','5,050,500');
 const column=(title,caption,content)=>`<section class="column"><h2>${title}</h2><p class="caption">${caption}</p>${content}</section>`;
 const body=document.getElementById('content');
 function show(tab){
@@ -38,10 +41,11 @@ function show(tab){
  if(tab==='overview') body.innerHTML=column('현재 · 20시 결산','기존 결산을 같은 계좌의 예시 금액으로 구성했어요.',current())+column('2.0 · 목표 도달','결산에서 다음 장을 준비할 수 있어요.',goal())+column('2.0 · 주식 정리','거래 가능한 시각의 금액을 확인해요.',prep())+column('2.0 · 인생 선택','선택에 따라 다음 장의 현금과 월세가 달라져요.',choice())+column('3년 뒤 · 원룸','원룸에 머문 선택이 다음 장에 반영돼요.',arrive(false))+column('3년 뒤 · 투룸','이사한 선택이 다음 장에 반영돼요.',arrive(true));
  if(tab==='flow') body.innerHTML=column('첫 장 · 목표 달성','버튼을 눌러 정리와 선택을 이어서 볼 수 있어요.',goal());
  if(tab==='rules') body.innerHTML=column('A안 · 다음 거래 시점 · 추천','현재 매도 규칙을 따르고 실제 정리 시각의 가격을 확인해요.',rule(false))+column('B안 · 결산 종가 정리','결산을 마치는 시점에 종가로 바로 정리해요.',rule(true));
+ if(tab==='intraday') body.innerHTML=column('장중 목표 달성 · 검증 사례','같은 시장을 1분 단위로 돌린 사례입니다. 목표 금액은 검토 중이에요.',intraday());
  body.scrollLeft=0;
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
-body.addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;const c=b.closest('.column');if(action==='current')c.querySelector('.phone').outerHTML=current();if(action==='goal')c.querySelector('.phone').outerHTML=goal();if(action==='prepare')c.querySelector('.phone').outerHTML=prep();if(action==='choiceA'||action==='choiceB')c.querySelector('.phone').outerHTML=choice(action==='choiceB');if(action==='move'||action==='stay')c.querySelector('.phone').outerHTML=arrive(action==='move');});
+body.addEventListener('click',event=>{const b=event.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;const c=b.closest('.column');if(action==='current')c.querySelector('.phone').outerHTML=current();if(action==='goal')c.querySelector('.phone').outerHTML=goal();if(action==='prepare')c.querySelector('.phone').outerHTML=prep();if(action==='choiceA'||action==='choiceB')c.querySelector('.phone').outerHTML=choice(action==='choiceB');if(action==='move'||action==='stay')c.querySelector('.phone').outerHTML=arrive(action==='move');if(action==='intraday')c.querySelector('.phone').outerHTML=intraday();if(action==='intradayNext')c.querySelector('.phone').outerHTML=intraday(true);if(action==='intradayPrepare')c.querySelector('.phone').outerHTML=intradayPrepare();});
 show('overview');
 </script>
 </body>

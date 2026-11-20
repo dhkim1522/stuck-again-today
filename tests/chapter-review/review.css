@@ -1,0 +1,31 @@
+﻿@font-face { font-family: Pretendard; src: url("/src/assets/fonts/PretendardVariable.woff2"); }
+* { box-sizing: border-box; }
+body { background: #0d1423; color: #f2e8d7; margin: 0; font: 16px/1.4 Pretendard, "Malgun Gothic", sans-serif; }
+main { margin: auto; max-width: 420px; }
+.phone { padding: 12px; min-height: 100dvh; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(#08101d77,#08101d99), url("/src/assets/redesign/scenes/homeNight.png") center/cover; }
+.phone.morning { background-image: linear-gradient(#08101d44,#08101d88), url("/src/assets/redesign/scenes/wakeMorning.png"); }
+.phone.move { background-image: linear-gradient(#08101d44,#08101d88), url("/src/assets/redesign/scenes/wakeMorningTwo.png"); }
+header, section { background: #172033; border: 1px solid #53637e; border-radius: 4px; }
+header { align-self: flex-start; padding: 6px 10px; color: #bdc9db; font-size: 13px; }
+header b { color: #f2e8d7; display: block; font-size: 20px; }
+section { margin-top: auto; box-shadow: 0 8px 24px #0007; }
+h1 { margin: 0; background: #25314a; padding: 10px 12px; font-size: 18px; }
+.content { padding: 12px; }
+h2 { margin: 0 0 6px; font-size: 20px; }
+p, details { margin: 6px 0; }
+small, .muted { color: #bdc9db; font-size: 14px; }
+.money { font-size: 24px; color: #f3d49e; }
+.card { margin: 8px 0; padding: 8px 10px; background: #25334d; border-radius: 3px; }
+.row { display: flex; justify-content: space-between; gap: 6px; margin: 3px 0; }
+.row b { white-space: nowrap; }
+.status { color: #f3d49e; }
+nav, footer { display: flex; flex-wrap: wrap; gap: 6px; }
+nav { margin-bottom: 10px; }
+button, summary { font: inherit; cursor: pointer; min-height: 44px; }
+summary { align-content: center; }
+button { flex: 1; border: 1px solid #53647d; border-radius: 4px; background: #25334d; color: inherit; padding: 8px; }
+button.primary, button[aria-pressed=true] { background: #f2d19a; color: #182236; font-weight: 750; }
+button:disabled { opacity: .6; cursor: default; }
+footer:not(:empty) { padding: 8px; border-top: 1px solid #495c79; }
+.choice { width: 100%; display: grid; text-align: left; padding: 10px; margin: 5px 0; }
+.choice span { font-size: 14px; }

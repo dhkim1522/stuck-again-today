@@ -1,0 +1,21 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>첫 장 플레이 검수 · 오늘도 물렸다</title>
+  <link rel="stylesheet" href="./review.css">
+</head>
+<body>
+  <main id="review">첫 장을 불러오고 있어요.</main>
+  <script type="module">
+    if (import.meta.env.MODE === 'chapters' && location.origin === 'http://127.0.0.1:5179') {
+      import('./review.tsx').catch(() => {
+        document.querySelector('main').textContent = '검수 화면을 불러오지 못했어요. 새로고침해 주세요.';
+      });
+    } else {
+      document.querySelector('main').textContent = '독립 검수 주소 http://127.0.0.1:5179/tests/chapter-review/ 에서 열어 주세요.';
+    }
+  </script>
+</body>
+</html>

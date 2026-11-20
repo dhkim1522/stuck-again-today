@@ -7,7 +7,7 @@ import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { formatMinute } from '../engine/clock.ts';
+import { advance, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
@@ -24,6 +24,7 @@ import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
 import './hud-controls.css';
+import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
 import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
@@ -39,10 +40,10 @@ import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
-import { newsBetween, recentNews, type NewsEntry } from './news.ts';
+import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
-import { dateLabel } from './format.ts';
-import { canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
+import { dateLabel, won } from './format.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, world, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
@@ -65,6 +66,7 @@ import { songAt } from './score.ts';
 import './lobby.css';
 
 /** 1초에 12장. 도트 애니메이션의 끊기는 맛 (움직임 줄이기면 1초에 한 장) */
+const CHOICE_CLOCK_MS = 1500;
 const frameMs = () => (reducedMotion() ? 1000 : 83);
 
 export function App() {
@@ -571,10 +573,6 @@ function Play({ game, firstMorning, onLobby }: {
     const gap = world.calendar.epochDayOf(from.day + 1) - world.calendar.epochDayOf(from.day);
     weekendAway.current = gap > 1 ? { from, fromTotal: totalNow(game, from), weekend: true } : null;
   };
-  // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
-  useEffect(() => {
-    if (!document.hidden && !away && !anim) touch(game, t);
-  }, [t, away, anim, game]);
   /** 친구에게 보이는 내 모습을 올린다 (보이는 값이 그대로면 몇 분에 한 번만, social.ts) */
   const shareMe = () => {
     if (!social.me()) return;
@@ -739,10 +737,32 @@ function Play({ game, firstMorning, onLobby }: {
   const [join, setJoin] = useState<JoinShown | null>(null);
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
   const [fork, setFork] = useState<ForkShown | null>(null);
-  const [blink, setBlink] = useState(0);
-  const swapAfter = useRef(0);
-  const shownVariants = useRef(sceneVariants(game.account));
+  const [choice, setChoice] = useState<{
+    receipt: ChoiceReceipt; phase: 'payment' | 'clock'; start: number;
+    scene: string; opt: ReturnType<typeof storyPropOptions>; place: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!choice) return;
+    const winding = choice.phase === 'clock';
+    const duration = winding ? CHOICE_CLOCK_MS : 1350;
+    const id = window.setTimeout(() => {
+      if (!winding && choice.receipt.minutes && !reducedMotion() && !document.hidden) {
+        setChoice({ ...choice, phase: 'clock', start: performance.now() });
+      } else setChoice(null);
+    }, Math.max(0, choice.start + duration - performance.now()));
+    const hide = () => { if (document.hidden) setChoice(null); };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [choice]);
+  // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
+  useEffect(() => {
+    if (!document.hidden && !away && !anim && !choice) touch(game, t);
+  }, [t, away, anim, choice, game]);
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
+  const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
   // 결산 카드 미리보기는 화면 확인 주소에서 연다.
   // -card(-share도): 결산 위에 미리보기, -note-diary-card: 일기의 맨 위 하루 미리보기
@@ -770,7 +790,7 @@ function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || coaching || ffShow;
+  const guideCovered = choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -807,7 +827,7 @@ function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
+  const sceneBusy = !!(choice || anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -837,6 +857,11 @@ function Play({ game, firstMorning, onLobby }: {
       return;
     }
     if (sceneBusy || document.hidden || t.minute < TIME.preOpen) return;
+    if (firstDayDinner && !firstDayDinner.pending) {
+      setFirstDayPhase(game, 'settle');
+      setT(now(game));
+      return;
+    }
     if (firstDayPhase === 'dinner' && t.minute >= COWORKER_DINNER_MINUTE) return;
     if (firstDayPhase === 'settle' && t.minute >= TIME.afterClose) return;
 
@@ -883,7 +908,7 @@ function Play({ game, firstMorning, onLobby }: {
   useEffect(() => pushTick(game), [t, game]);
   // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
   useEffect(() => {
-    if (document.hidden || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = pendingFork(game.account);
     if (f) {
@@ -946,7 +971,7 @@ function Play({ game, firstMorning, onLobby }: {
       });
       return;
     }
-    const c = firstDayDinner ?? nextLife;
+    const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
     if (c && (!open || !alerted.current.has(c.key))) {
       const openCard = () => {
         markSeen(game, `card:${c.key}`);
@@ -975,8 +1000,9 @@ function Play({ game, firstMorning, onLobby }: {
       setShown({ entry: e, audible });
       return;
     }
-    const rec = unseenSettle(game, t);
-    if (rec && t.minute >= TIME.afterClose) {
+    const rec = crossedSettlement.current ?? unseenSettle(game, t);
+    if (rec && (rec.day < t.day || t.minute >= TIME.afterClose)) {
+      crossedSettlement.current = undefined;
       play('settle');
       setSettle(rec);
     }
@@ -1033,6 +1059,7 @@ function Play({ game, firstMorning, onLobby }: {
 
   // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 바로 어두워진다
   useEffect(() => {
+    if (choice) return;
     const p = prev.current;
     prev.current = t;
     if (!document.hidden && t.day > p.day && !anim && p.minute >= TIME.afterClose) {
@@ -1040,7 +1067,7 @@ function Play({ game, firstMorning, onLobby }: {
       sleptFirstDay(p.day);
       setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: world.calendar.dateOf(p.day), toDate: world.calendar.dateOf(t.day) });
     }
-  }, [t, anim]);
+  }, [t, anim, choice]);
 
   // 잠드는 연출이 시작되면 수첩·설정(과 그 위의 카드 미리보기)은 닫힌다
   useEffect(() => {
@@ -1084,9 +1111,8 @@ function Play({ game, firstMorning, onLobby }: {
 
   const cond = conditionsFor(game.account, world, t);
   const moment = specialMoment(game, t);
-  // 갈림길로 바뀐 판. "이사한다"를 고른 순간에는 화면이 어두워진 뒤(0.43초)에 바꾼다
-  const variants = performance.now() < swapAfter.current ? shownVariants.current : sceneVariants(game.account);
-  shownVariants.current = variants;
+  // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
+  const variants = sceneVariants(game.account);
   const rule = pickScene(cond, undefined, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   // 그날 처음 나온 특별 장면의 그림과 소품에 표시한 값은 결산 카드의 사진으로 남겨 둔다
@@ -1167,7 +1193,13 @@ function Play({ game, firstMorning, onLobby }: {
     let placeText = L.place;
     let ff = false;
     let zn = 0;
-    if (L.ff && !a) {
+    if (choice) {
+      name = choice.scene;
+      opt = choice.opt;
+      placeText = choice.place;
+      const f = choice.phase === 'clock' ? Math.max(0, Math.min(1, (ms - choice.start) / CHOICE_CLOCK_MS)) : 0;
+      clock = formatMinute(advance(choice.receipt.from, choice.receipt.minutes * f).minute);
+    } else if (L.ff && !a) {
       // 다음 소식까지 감기: 누른 때의 장면 그대로, 시계만 지금 감긴 자리
       name = L.ff.scene;
       opt = L.ff.opt;
@@ -1381,6 +1413,29 @@ function Play({ game, firstMorning, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const decide = (decision: LifeDecision) => {
+    const guided = !!firstDayPhase;
+    const result = commitLifeDecision(game, decision);
+    setCard(null);
+    setFork(null);
+    if (!result) {
+      setT(tick(game));
+      return;
+    }
+    if (result.minutes && !guided) {
+      const fresh = newsDuringChoice(watched.current, result.to);
+      if (fresh.length) setQueue((q) => [...q, ...fresh]);
+    }
+    if (result.to.day > result.from.day) crossedSettlement.current = unseenSettle(game, result.from);
+    watched.current = result.to;
+    if (result.cash < 0 || (result.minutes && !reducedMotion())) {
+      const { sceneName: scene, opt, place } = live.current;
+      setChoice({ receipt: result, phase: result.cash < 0 ? 'payment' : 'clock', start: performance.now(), scene, opt, place });
+    }
+    if (result.cash < 0) play('payment');
+    setT(result.to);
+  };
+
   const guideNote = visibleFollowUp ? (
     <GuideNote
       key={followUpId}
@@ -1401,6 +1456,7 @@ function Play({ game, firstMorning, onLobby }: {
 
   return (
     <>
+      <div className="play-surface" inert={!!choice}>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
@@ -1529,25 +1585,15 @@ function Play({ game, firstMorning, onLobby }: {
       )}
       {!anim && fw && <FriendWindow game={game} t={t} start={fw} enter={fwIn} swap={swapIn} closer={fwCloser} onClose={() => setFw(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
-      {fork && (
-        <ForkCard
-          game={game}
-          t={t}
-          fork={fork}
-          onClose={() => setFork(null)}
-          onYes={() => {
-            swapAfter.current = performance.now() + 430;
-            setBlink((n) => n + 1);
-            setTimeout(() => redraw((n) => n + 1), 450);
+      {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
+      {card && (
+        <LifeCardModal t={t} shown={card} preview={card.preview}
+          onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
+          onClose={() => {
+            if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
+            setCard(null);
           }}
         />
-      )}
-      {blink > 0 && <div key={blink} className="blink-dark" />}
-      {card && (
-        <LifeCardModal game={game} t={t} shown={card} preview={card.preview} onClose={() => {
-          if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
-          setCard(null);
-        }} />
       )}
       {join && (
         <JoinCard
@@ -1589,7 +1635,7 @@ function Play({ game, firstMorning, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(anim || away || shown || card || fork || askNotify || note || settings || fw || join || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(choice || anim || away || shown || card || fork || askNotify || note || settings || fw || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,
@@ -1629,6 +1675,12 @@ function Play({ game, firstMorning, onLobby }: {
             }
           }}
         />
+      )}
+      </div>
+      {choice && (
+        <div className={`choice-feedback choice-${choice.phase}`} role="status" aria-label={choice.phase === 'clock' ? `${formatMinute(choice.receipt.to.minute)} 도착` : undefined}>
+          {choice.phase === 'payment' && <strong className="choice-amount">−{won(-choice.receipt.cash)}원</strong>}
+        </div>
       )}
     </>
   );

@@ -3,10 +3,12 @@
 // 게임 시계는 저장하지 않고 계산한다: 마지막으로 맞춘 (게임 시각, 현실 시각) + 그사이 흐른 현실 시간 × 배속.
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
+import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
+import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
 import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
-import { accountSnapshot, buy, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { WORLD_NOTICE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
@@ -232,7 +234,7 @@ export const devArt = devTail.art;
 export const devFlags: string[] = firstDayTrial ? ['nobody'] : devTail.rest.split('-').filter(Boolean);
 /** 화면 확인용: -x60 처럼 붙이면 세운 시각에서 60배로 흐른다 */
 const devSpeed = Number(devFlags.find((f) => /^x\d+$/.test(f))?.slice(1) ?? 0);
-const devStart = Date.now();
+let devStart = Date.now();
 export const devMode = firstDayTrial || frozenAt != null || /^#(start|sleep)/.test(location.hash);
 
 /** 처음 시작 화면의 골목: 눈 오는 날이면 눈 판, 겨울이면 겨울 판, 봄(3~5월)이면 봄 판(벚나무), 아니면 그대로 */
@@ -550,6 +552,48 @@ export function tick(g: Game): GameTime {
   sync(g.account, world, t);
   if (g.account.ledger.length + g.account.days.length + g.account.cards.length !== before) save(g);
   return t;
+}
+
+export type LifeDecision =
+  | { kind: 'card'; key: string; pick: 0 | 1 }
+  | { kind: 'fork'; id: string; pick: 'yes' | 'no' };
+
+export interface ChoiceReceipt {
+  from: GameTime;
+  to: GameTime;
+  minutes: number;
+  cash: number;
+}
+
+/** 화면 연출 전에 선택과 도착 시각을 함께 저장한다. */
+export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceReceipt | undefined {
+  const from = now(g);
+  sync(g.account, world, from);
+  const before = g.account.cash;
+  let minutes: number;
+  if (decision.kind === 'card') {
+    const shown = g.account.cards.find((c) => c.key === decision.key);
+    if (!shown || !chooseCard(g.account, shown.key, decision.pick, from)) return;
+    const definition = LIFE_CARDS.find((c) => c.id === shown.card)!;
+    minutes = definition.choices![decision.pick].minutes ?? 0;
+    if (g.firstDayPhase === 'dinner' && shown.card === COWORKER_DINNER_ID && shown.day === g.account.startDay)
+      g.firstDayPhase = 'settle';
+  } else {
+    if (!chooseFork(g.account, world, decision.id, decision.pick, from)) return;
+    minutes = MILESTONES.find((m) => m.id === decision.id)![decision.pick].minutes ?? 0;
+  }
+  const cash = g.account.cash - before;
+  const to = advance(from, minutes);
+  if (minutes) {
+    g.clock = { ...g.clock, game: to, real: Date.now() };
+    if (frozenAt != null) {
+      devWorkSkip = to.minute - frozenAt;
+      devStart = g.clock.real;
+    }
+    sync(g.account, world, to);
+  }
+  save(g);
+  return { from, to, minutes, cash };
 }
 
 /** 첫 거래일 안에서만 진행한다. 다음 장면에 도착한 시각과 선택을 한 번에 저장한다. */

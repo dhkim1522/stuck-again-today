@@ -47,6 +47,7 @@ export const SOUNDS = {
   rumor: { tones: [soft(0, 294, 0.25, 0.68, 311), soft(0.28, 277, 0.45, 0.68, 262)] },
   /** 공식 발표: 쾅(쉬익 + 낮은 음) 뒤에 땡 */
   official: { tones: [officialHiss, officialRumble, officialBell] },
+  payment: { tones: [soft(0, 880, 0.08, 0.4), soft(0.08, 1175, 0.13, 0.4)] },
   /** 생활 카드 */
   life: { tones: [soft(0, 587, 0.15, 0.45), soft(0.14, 784, 0.25, 0.45)] },
   /** 20시 결산: 짧은 마무리 화음 */

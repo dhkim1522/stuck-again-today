@@ -196,9 +196,6 @@ export function EventModal({
           {art && <WcCut scene={art.scene} alt={art.alt} />}
         </div>
         <div className="news-actions">
-          <button type="button" className={`btn ui-action ${onRelated ? 't11' : 'main t11b'}`} onClick={close}>
-            {onRelated ? '닫기' : '요약으로'}
-          </button>
           {onRelated && (
             <button type="button" className="btn ui-action t11b main news-related" onClick={() => {
               related.current = true;
@@ -207,6 +204,9 @@ export function EventModal({
               관련 종목 보기
             </button>
           )}
+          <button type="button" className={`btn ui-action ${onRelated ? 't11' : 'main t11b'}`} onClick={close}>
+            {onRelated ? '닫기' : '요약으로'}
+          </button>
         </div>
       </div>
     </div>

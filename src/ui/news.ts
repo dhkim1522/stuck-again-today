@@ -34,6 +34,18 @@ export function newsBetween(from: GameTime, to: GameTime): NewsEntry[] {
     .map((item) => ({ item, day: to.day }));
 }
 
+/** 생활 선택으로 직접 보낸 시간. 거래일 경계의 휴일 기사는 기존 주말 요약에서 보여 준다. */
+export function newsDuringChoice(from: GameTime, to: GameTime): NewsEntry[] {
+  if (from.day === to.day) return newsBetween(from, to);
+  const entries: NewsEntry[] = [];
+  for (let day = from.day; day <= to.day; day++) {
+    const start = day === from.day ? from : { day, minute: -1 };
+    const end = day === to.day ? to : { day, minute: Infinity };
+    entries.push(...newsBetween(start, end));
+  }
+  return entries;
+}
+
 /** 최근 거래일 days일치 소식을 날짜별로 (새것이 위) */
 export function recentNews(t: GameTime, days = 5): { label: string; date: string; items: NewsEntry[] }[] {
   const all: NewsEntry[] = [];

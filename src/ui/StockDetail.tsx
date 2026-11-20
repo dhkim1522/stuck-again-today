@@ -320,10 +320,13 @@ function Order({ game, t, id, side, onBack, onDone }: { game: Game; t: GameTime;
     viewport?.addEventListener('resize', size);
     window.addEventListener('resize', size);
     // 다른 팝업을 여는 바로가기를 누르거나 결산이 뜨면 키보드를 닫는다.
+    const surface = input.current?.closest('.play-surface');
     const stage = input.current?.closest('#stage');
     const overlay = new MutationObserver(() => {
-      if (stage?.querySelector(':scope > .event-layer:not(.out)')) input.current?.blur();
+      const selector = ':scope > .event-layer:not(.out)';
+      if (surface?.querySelector(selector) || stage?.querySelector(selector)) input.current?.blur();
     });
+    if (surface) overlay.observe(surface, { childList: true });
     if (stage) overlay.observe(stage, { childList: true });
     return () => {
       viewport?.removeEventListener('resize', size);

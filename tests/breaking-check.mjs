@@ -60,7 +60,7 @@ try {
       if (!modal) return;
       const style = getComputedStyle(modal);
       const paragraph = modal.querySelector('.why .txt');
-      const button = modal.querySelector('.news-actions button');
+      const button = modal.querySelector('.news-actions button:not(.news-related)');
       const rect = button.getBoundingClientRect();
       const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
       window.firstArticle = {
@@ -107,7 +107,7 @@ try {
   await tapEl('.news-related');
   check(await has('.stock-detail .act.sell:disabled'), '미보유 종목의 매도 단추는 상세에서 꺼져 있다');
   await open('1410-official-own-still', '.modal.nw');
-  await tapEl('.news-actions button:first-child');
+  await tapEl('.news-actions button:not(.news-related)');
   check(!(await has('.event-layer.brk, .sheet.open')), '닫기 → 속보 창만 닫힌다');
 
   // 4. 장이 닫힌 뒤에도 관련 종목을 연다.
@@ -166,6 +166,7 @@ try {
       const title = modal.querySelector('.why .hd');
       const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
       const buttons = [...modal.querySelectorAll('.news-actions button')].map(b => b.getBoundingClientRect());
+      const related = modal.querySelector('.news-related');
       const overflow = article.scrollHeight - article.clientHeight;
       article.scrollTop = article.scrollHeight;
       return {
@@ -181,12 +182,14 @@ try {
         overflow,
         scrolled: overflow === 0 || article.scrollTop > 0,
         actions: buttons.length,
+        relatedOnLeft: buttons.length === 2 && related === modal.querySelector('.news-actions button:first-child')
+          && buttons[0].right < buttons[1].left && buttons[0].width > buttons[1].width,
         touch: buttons.every((b, i) => b.height >= 43.5 && b.bottom <= r.bottom && modal.querySelectorAll('.news-actions button')[i].getBoundingClientRect().top === b.top),
       };
     })()`);
     const expectedScroll = largeText ? fit.overflow > 0 : fit.overflow <= 1;
     check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.insetArtwork && fit.titleIncludesCompany && fit.textFitsWidth
-      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.actions === 2 && fit.touch && fit.scrolled && expectedScroll,
+      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.actions === 2 && fit.relatedOnLeft && fit.touch && fit.scrolled && expectedScroll,
     '종목명을 담은 제목, 원래 비율의 그림과 좌우 여백, 고정 버튼', JSON.stringify(fit));
     await c.eval(`document.querySelector('.news-article').scrollTop = 0`);
     await snap(`07-fit-${width}-${height}`, '수채화와 관련 종목 버튼');

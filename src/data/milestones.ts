@@ -16,6 +16,7 @@ export interface MilestoneChoice {
   label: string;
   after: string;
   cash?: number;
+  minutes?: number;
   rent?: number;
   livingPerDay?: number;
   scene?: { home?: string; commute?: string };
@@ -45,6 +46,7 @@ export const MILESTONES: Milestone[] = [
     art: { scene: 'lifeForkApartment', alt: '열쇠와 이삿짐이 놓인 투룸' },
     yes: {
       label: '투룸으로 이사한다',
+      minutes: 120,
       after: '이사 업체 아저씨가 "짐이 별로 없네요" 했다. 방이 하나 더 생겼고, 채울 것은 없다.',
       cash: -1_500_000,
       rent: 200_000,

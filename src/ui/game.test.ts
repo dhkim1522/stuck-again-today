@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { TIME } from '../data/time.ts';
-import { buy, chooseCard, dailyRecord } from '../engine/player.ts';
+import { buy, dailyRecord } from '../engine/player.ts';
 
 // 브라우저 대신: 주소와 저장소만 흉내 낸다
 const store = new Map<string, string>();
@@ -139,10 +139,18 @@ describe('새 게임 첫날', () => {
     const evening = G.setFirstDayPhase(resumed, 'dinner', COWORKER_DINNER_MINUTE);
     const dinner = resumed.account.cards.find((c) => c.card === COWORKER_DINNER_ID)!;
     expect(dinner.pending).toBe(true);
-    expect(chooseCard(resumed.account, dinner.key, 0, evening)).toBe(true);
-    G.save(resumed);
+    const decision = { kind: 'card', key: dinner.key, pick: 0 } as const;
+    G.touch(resumed, evening);
+    const cash = resumed.account.cash;
+    expect(G.commitLifeDecision(resumed, decision)).toEqual({
+      from: evening, to: { day, minute: TIME.afterClose }, cash: -28_000, minutes: 90,
+    });
+    expect(G.commitLifeDecision(resumed, decision)).toBeUndefined();
     const afterDinner = G.load()!;
-    expect(afterDinner.firstDayPhase).toBe('dinner');
+    expect(afterDinner.firstDayPhase).toBe('settle');
+    expect(afterDinner.lastSeen?.at).toEqual(evening);
+    expect(G.now(afterDinner)).toEqual({ day, minute: TIME.afterClose });
+    expect(afterDinner.account.cash).toEqual(cash - 28_000);
     expect(afterDinner.account.cards.find((c) => c.key === dinner.key)?.choice).toBe(0);
     expect(G.setFirstDayPhase(afterDinner, 'settle', TIME.afterClose)).toEqual({ day, minute: TIME.afterClose });
     expect(dailyRecord(afterDinner.account, day)?.holdings).toEqual(expect.arrayContaining([expect.objectContaining({ stock: 'mirae-chips' })]));
@@ -157,6 +165,30 @@ describe('새 게임 첫날', () => {
       expect.objectContaining({ stock: 'makgeolli-myeongga', minute: 9 * 60 }),
       expect.objectContaining({ stock: 'gwanggo-genius', minute: 10 * 60 + 32 }),
     ]));
+  });
+
+  it('첫날 귀가는 시간을 더하지 않고 결산 단계로 이어진다', () => {
+    const g = G.startFirstDay('귀가');
+    const from = G.setFirstDayPhase(g, 'dinner', COWORKER_DINNER_MINUTE);
+    const dinner = g.account.cards.find((card) => card.card === COWORKER_DINNER_ID)!;
+    expect(G.commitLifeDecision(g, { kind: 'card', key: dinner.key, pick: 1 })).toEqual({
+      from, to: from, minutes: 0, cash: 0,
+    });
+    expect(G.load()!.firstDayPhase).toBe('settle');
+  });
+
+  it('늦은 금요일 이사는 강제 취침과 주말을 건너 다음 월요일에 한 번만 도착한다', () => {
+    const g = G.startFirstDay('이사');
+    const friday = g.account.startDay + 4;
+    g.clock.game = { day: friday, minute: 25 * 60 };
+    G.tick(g);
+    g.account.forks = [{ id: 'move-tworoom', day: friday, pending: true }];
+    const result = G.commitLifeDecision(g, { kind: 'fork', id: 'move-tworoom', pick: 'yes' });
+    expect(result).toMatchObject({ to: { day: friday + 1, minute: 8 * 60 }, minutes: 120, cash: -1_500_000 });
+    const back = G.load()!;
+    expect(back.world.calendar.dateOf(G.now(back).day)).toBe('2026-01-19');
+    expect(back.account.ledger.filter((e) => e.kind === 'fork')).toHaveLength(1);
+    expect(dailyRecord(back.account, friday)).toBeDefined();
   });
 
   it('1월 2일의 저장은 같은 계좌로 소문과 주문을 다시 열고 그 종목으로 결산한다', () => {

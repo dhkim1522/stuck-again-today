@@ -36,22 +36,21 @@ try {
   const t1 = await c.text();
   check(t1.includes('갈림길') && t1.includes('투룸으로 이사'), '천만 원을 넘긴 아침에 "투룸으로 이사" 갈림길 카드가 뜬다');
   check(t1.includes('1,500,000'), '이사비 150만 원 표시');
-  check(t1.includes('+200,000'), '월세 +20만 원 표시 (65만 → 85만)');
+  check(t1.includes('매월 추가 주거비') && t1.includes('-200,000'), '매월 추가 주거비 20만 원 표시');
+  check(t1.includes('2시간'), '이사하는 데 걸리는 시간 표시');
   check(t1.includes('아직은 원룸'), '"아직" 선택지가 있다');
   await snap('01-fork-card', '갈림길 카드', '이사비 150만·월세 +20만, 버튼 둘');
   await c.clickText('투룸으로 이사한다');
-  await sleep(1500);
-  const t1b = await c.text();
-  check(t1b.includes('나간 돈') && t1b.includes('다음 달부터 월세'), '이사를 고르면 같은 카드에서 "나간 돈·다음 달부터 월세"로 바뀐다');
-  await snap('02-fork-yes', '이사를 고른 뒤', '결과 한 줄');
-  await c.clickText('확인');
-  await sleep(1800);
-  await snap('03-after-move', '이사 직후 장면', '카드를 닫은 뒤 (장면 바뀜 연출 뒤)');
+  const forkDialog = () => c.eval("!!document.querySelector('.fork-modal')");
+  check(!(await forkDialog()) && (await has('−1,500,000원')), '이사를 한 번 고르면 카드가 닫히고 실제 지출이 뜬다');
+  await snap('02-fork-yes', '이사를 고른 뒤', '이사비 150만 원');
+  await sleep(2700);
+  check(await c.eval("document.querySelector('.clock .crow > span')?.textContent === '10:05'"), '이사 후 두 시간 지난 10:05에 도착한다');
+  await snap('03-after-move', '이사 직후 장면', '이사가 끝난 오전');
 
   await c.goto(`${srv.base}#0805-d1-rich-still`);
   await c.clickText('아직은 원룸');
-  const t1c = await c.text();
-  check(t1c.includes('30일 뒤 아침'), '"아직"을 고르면 "30일 뒤 아침에 다시"라고 알려 준다');
+  check(!(await forkDialog()) && await c.eval("!document.querySelector('.choice-feedback') && document.querySelector('.clock .crow > span')?.textContent === '08:05'"), '이사를 미루면 지출과 시간 진행 없이 카드가 닫힌다');
   await snap('04-fork-no', '"아직"을 고른 뒤', '');
 
   await c.goto(`${srv.base}#2130-d1-moved-still`);
@@ -76,14 +75,12 @@ try {
   await c.goto(`${srv.base}#0745-d1-drive-still`);
   await snap('09-drive', '차를 산 뒤 출근길(-drive)', '그림이 없으면 지하철 그대로(지금 어떤지 확인)');
   await c.goto(`${srv.base}#1830-d7-still`);
-  await c.clickText('나간다');
-  await c.clickExact('확인');
+  await c.clickText('집에 있는다');
   await sleep(1500);
   await snap('20-payday', '월급날(11/25) 퇴근길 특별 장면', '생활 카드가 먼저 떠 있을 수 있어 닫은 뒤');
   check((await c.text()).includes('11월 25일'), '월급날 11월 25일에 특별 장면 주소가 열린다');
   await c.goto(`${srv.base}#1830-d12-still`);
-  await c.clickText('나간다');
-  await c.clickExact('확인');
+  await c.clickText('집에 있는다');
   await sleep(1000);
   await snap('21-winter-eve', '12월 2일 퇴근길(겨울)', '');
   await c.goto(`${srv.base}#0745-d12-still`);
@@ -143,8 +140,8 @@ try {
     const a1 = (await save()).account;
     check(a1.cash === before - 1_500_000, '이사비 150만 원이 현금에서 빠진다', `전 ${before} 후 ${a1.cash}`);
     check((a1.forks ?? []).some((f) => f.id === 'move-tworoom' && f.choice === 'yes'), '고른 것이 저장된다');
-    await c.clickText('확인');
-    await sleep(2000);
+    check(!(await forkDialog()), '추가 확인 없이 갈림길 카드가 닫힌다');
+    await sleep(2200);
     await snap('13-real-moved', '이사 뒤 장면(진짜 저장)', '');
     // 새로고침해도 투룸 유지
     await c.goto(`${srv.base}`);

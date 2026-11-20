@@ -3,7 +3,7 @@
 //
 // 두 가지 모양
 // - 확인만 하는 카드: label과 cash를 적는다. 뜨는 순간 돈이 들어오거나 나가고 "확인"만 누른다.
-// - 고르는 카드: choices에 두 개를 적는다. 고르면 같은 카드 안에서 after 한 줄과 돈이 보이고 "확인".
+// - 고르는 카드: choices에 두 개를 적는다. minutes는 직접 선택했을 때 흐르는 게임 시간(분).
 //
 // 글 규칙 (docs/pixel/UI_RULES.md "말투")
 // - 제목은 한글 한 자를 1, 그 밖을 0.5로 세어 22 이하(두 줄까지). 설명과 after는 50 이하(세 줄까지). content.test.ts가 확인한다.
@@ -24,6 +24,7 @@ export interface LifeChoice {
   label: string;
   /** 현금 증감(원). 나가는 돈은 음수 */
   cash: number;
+  minutes?: number;
   /** 고른 뒤에 보이는 한 줄 */
   after: string;
   /** 돈 말고 일어나는 일. watchTip: 추천받은 종목을 관심 종목에 담는다 */
@@ -113,7 +114,7 @@ export const LIFE_CARDS: LifeCard[] = [
     title: '대학 친구들이 모인다',
     text: '금요일 저녁, 고깃집. 다들 주식 얘기를 할 것이다. 나갈까?',
     choices: [
-      { label: '나간다', cash: -45000, after: '한 명은 벌었고 셋은 물렸다. 번 친구는 계산을 안 했다.' },
+      { label: '나간다', minutes: 90, cash: -45000, after: '한 명은 벌었고 셋은 물렸다. 번 친구는 계산을 안 했다.' },
       { label: '집에 있는다', cash: 0, after: '단톡방에 고기 사진이 올라왔다. 라면 물을 올렸다.' },
     ],
     when: { weekdays: [5] },
@@ -313,7 +314,7 @@ export const LIFE_CARDS: LifeCard[] = [
     title: '동기가 저녁을 먹자고 했다',
     text: '월급날도 아닌데 고기를 먹자고 한다. 저녁을 같이 먹을까?',
     choices: [
-      { label: '같이 먹는다', cash: -28000, after: '배는 든든하다. 내일 점심은 김밥이다.' },
+      { label: '같이 먹는다', minutes: 90, cash: -28000, after: '배는 든든하다. 내일 점심은 김밥이다.' },
       { label: '집에 간다', cash: 0, after: '저녁은 집에서 먹었다. 단톡방에 고기 사진이 올라왔다.' },
     ],
     weight: 0,

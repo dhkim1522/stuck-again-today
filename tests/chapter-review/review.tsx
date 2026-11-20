@@ -20,9 +20,10 @@ type Status = Extract<Awaited<ReturnType<PlayingSession['status']>>, { ok: true 
 type Quote = ChapterPreview['quote'];
 const root = createRoot(document.getElementById('review')!);
 const money = (v: number) => v.toLocaleString('ko-KR') + '원';
+const signedMoney = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v));
 const move = MILESTONES.find(m => m.id === 'move-tworoom')!;
-const stock = 'mirae-chips';
-const stockName = STOCK_BY_ID.get(stock)!.name;
+const orders = [{ stock: 'mirae-chips', qty: 30 }, { stock: 'saessak-bio', qty: 201 }] as const;
+const orderMinute = 9 * 60 + 30;
 const nextMarket = { ...ARRIVAL_TEST_MARKET, dataVersion: chapterMarketVersion(ARRIVAL_TEST_MARKET.seed, ARRIVAL_TEST_MARKET.startDate, HOLIDAYS) };
 let stage: Stage = null;
 let busy = false;
@@ -87,10 +88,12 @@ async function advance(session: PlayingSession, day: number, minute: number) {
   if (!await save(game)) throw new Error('저장 실패');
   await show(session);
 }
-async function order(session: PlayingSession) {
+async function order(session: PlayingSession, { stock, qty }: typeof orders[number]) {
   const { game } = session;
-  if (stage !== session || game.account.holdings[stock]?.qty || game.clock.game.minute !== 570) return;
-  expectOk(buy(game.account, game.world, game.clock.game, stock, 30));
+  const at = game.clock.game;
+  if (stage !== session || at.day !== game.account.startDay || at.minute !== orderMinute ||
+      orders.some(option => game.account.holdings[option.stock]?.qty)) return;
+  expectOk(buy(game.account, game.world, at, stock, qty));
   if (!await save(game)) throw new Error('주문 저장 실패');
   await show(session);
 }
@@ -129,45 +132,59 @@ function settlement(session: PlayingSession, state: Status) {
   const after = 'cashAfter' in state.settlement ? state.settlement.cashAfter : undefined;
   if (after === undefined) return panel('결산', '정리 금액을 불러오지 못했어요.', button('다시 읽기', restore));
   const reached = state.settlement.ok;
+  const hasHoldings = Object.values(game.account.holdings).some(holding => holding.qty > 0);
+  const basis = hasHoldings ? '15:30 정규장 종가' : '현금으로 정산';
   const message = reached ? '목표 금액에 도달했어요' : '목표까지 ' + money(state.target - after) + ' 남았어요';
   const goal = <div className="card"><small>첫 목돈 모으기 · 목표 {money(state.target)}</small>
     {row('현재 순자산', money(state.netWorth))}{row('정리 후 현금', money(after))}
-    <div className="status">{message}</div><small>15:30 정규장 종가 기준</small></div>;
+    <div className="status">{message}</div><small>{hasHoldings ? `${basis} 기준` : basis}</small></div>;
   const goBack = () => {
     session.cancelPreview();
     preview = undefined;
     quote = undefined;
     view = mode === 'B' && view === 'details' ? 'goal' : 'settlement';
   };
-  if (view === 'details' && quote) return panel('다음 장 준비', <>
-    <small>{state.date} · 15:30 정규장 종가</small><h2>{reached ? '주식을 정리할까요?' : '정리 내역을 확인해요'}</h2>
-    {quote.sales.map(s => <p key={s.stock}>{STOCK_BY_ID.get(s.stock)?.name} {s.qty}주 × {money(s.price)}</p>)}
-    <div className="card">{row('현재 현금', money(quote.cashBefore))}{row('보유 주식 매도', '+' + money(quote.proceeds))}
-    {row('신용 상환', money(-quote.repaid))}{row('정리 후 현금', money(quote.cashAfter))}{row('목표 금액', money(quote.target))}</div>
-    {!reached && <p className="status">{message}</p>}</>, <>{button('돌아가기', goBack, false)}
-    {button('전량 정리', async () => {
-      if (!preview) return;
-      hold(session);
-      await show(expectOk(await session.confirm(sellAtRegularClose, preview)).stage);
-    }, true, !preview)}</>);
-  if (view === 'goal') return panel('첫 목돈 모으기', <>{goal}<p className="muted">정리 후 현금은 15:30 정규장 종가로 주식을 팔고 신용을 갚은 금액이에요.</p></>,
+  if (view === 'details' && quote) {
+    const hasSales = quote.sales.length > 0;
+    return panel('다음 장 준비', <>
+      <small>{state.date} · {basis}</small>
+      <h2>{!reached ? '정리 내역을 확인해요' : hasSales ? '주식을 정리할까요?' : '정산을 확정할까요?'}</h2>
+      {quote.sales.map(s => <p key={s.stock}>{STOCK_BY_ID.get(s.stock)?.name} {s.qty}주 × {money(s.price)}</p>)}
+      <div className="card">{row('현재 현금', money(quote.cashBefore))}
+        {hasSales && <>{row('보유 주식 매도', signedMoney(quote.proceeds))}{row('실현 손익', signedMoney(quote.realized))}</>}
+        {row('신용 상환', signedMoney(-quote.repaid))}{row('정리 후 현금', money(quote.cashAfter))}{row('목표 금액', money(quote.target))}
+      </div>
+      {!reached && <p className="status">{message}</p>}</>, <>{button('돌아가기', goBack, false)}
+      {button(hasSales ? '전량 정리' : '정산 확정', async () => {
+        if (!preview) return;
+        hold(session);
+        await show(expectOk(await session.confirm(sellAtRegularClose, preview)).stage);
+      }, true, !preview)}</>);
+  }
+  if (view === 'goal') return panel('첫 목돈 모으기', <>{goal}<p className="muted">{hasHoldings
+    ? '정리 후 현금은 15:30 정규장 종가로 주식을 팔고 신용을 갚은 금액이에요.'
+    : '보유 주식이 없어 남은 현금으로 정산해요.'}</p></>,
     <>{button('돌아가기', goBack, false)}{button('정리 내역 보기', () => details(session))}</>);
   const account = portfolio(game.account, game.world, state.at);
   const accountRows = <>{row('보유 주식', money(account.stocks))}{row('현금', money(account.cash))}{row('신용 잔액', money(account.debt))}</>;
   const pnl = game.account.days.find(d => d.day === state.at.day)?.pnl;
+  const salary = game.account.ledger.find(entry => entry.day === state.at.day && entry.kind === 'salary');
+  const nextDay = state.at.day + 1;
+  const [, month, day] = game.world.calendar.dateOf(nextDay).split('-').map(Number);
   return panel('오늘의 결산', <><nav aria-label="결산 비교">{(['A','B'] as const).map(m =>
     <button key={m} disabled={busy} aria-pressed={mode === m} onClick={() => { mode = m; render(); }}>{m} · {m === 'A' ? '결산에서 보기' : '목표에서 보기'}</button>)}</nav>
-    <h2>오늘의 손익</h2>{pnl !== undefined && <b className="money">{pnl > 0 ? '+' : ''}{money(pnl)}</b>}
+    <h2>오늘의 손익</h2>{pnl !== undefined && <b className="money">{signedMoney(pnl)}</b>}
+    {salary && row('월급 입금', signedMoney(salary.amount))}
     {mode === 'A' ? <>{goal}<details><summary>계좌 상세</summary>{accountRows}</details></> :
       <div className="card">{row('현재 순자산', money(state.netWorth))}{accountRows}</div>}</>,
-    <>{!reached && button('1/13 결산으로', () => advance(session, game.account.startDay + 1, TIME.afterClose), false)}
+    <>{!reached && button(`${month}/${day} 결산으로`, () => advance(session, nextDay, TIME.afterClose), false)}
     {mode === 'A' ? button('정리 내역 보기', () => details(session)) : button('첫 장 목표 보기', () => { view = 'goal'; })}</>);
 }
 
 function reviewPanel() {
   if (error) return panel('진행 확인', <p role="alert">{error}</p>, button('저장 다시 읽기', restore));
   if (!stage) return panel('첫 장 플레이 검수', <><small>첫 장 · {FIRST_CHAPTER.age}세</small><h2>첫 목돈 모으기</h2>목표 {money(FIRST_CHAPTER.target)}
-    <p className="muted">검수 버튼으로 1월 12일 주문과 이틀간의 결산 시각으로 이동해요.</p></>, button('첫 장 시작', begin));
+    <p className="muted">1월 12일 주문에서 시작해 거래일마다 결산을 확인해요.</p></>, button('첫 장 시작', begin));
   if (stage.phase === 'choice') {
     const selection = stage;
     return panel('갈림길', <><small>첫 목돈 · 정리 후 {money(selection.progress.account.cash)}</small><h2>어디에서 살까?</h2>
@@ -200,12 +217,22 @@ function reviewPanel() {
   const { game } = session;
   const at = game.clock.game;
   if (status) return settlement(session, status);
-  const held = game.account.holdings[stock]?.qty ?? 0;
-  if (at.minute < 570) return panel('첫 장 · 아침', <><small>첫 장 · {FIRST_CHAPTER.age}세</small><h2>첫 목돈 모으기</h2>{row('목표', money(FIRST_CHAPTER.target))}
-    {row('현금', money(game.account.cash))}</>, button('09:30 정규장으로', () => advance(session, at.day, 570)));
-  return panel('개미증권 · 정규장', <><h2>{stockName}</h2><b className="money">{money(game.world.price(stock, at))}</b>
-    <div className="card">{row('보유 주식', held + '주')}{row('현금', money(game.account.cash))}</div></>,
-    held ? button('1/12 결산으로', () => advance(session, at.day, TIME.afterClose)) : button('미래칩스 30주 매수', () => order(session)));
+  if (at.minute < orderMinute) return panel('첫 장 · 아침', <><small>첫 장 · {FIRST_CHAPTER.age}세</small><h2>첫 목돈 모으기</h2>{row('목표', money(FIRST_CHAPTER.target))}
+    {row('현금', money(game.account.cash))}</>, button('09:30 정규장으로', () => advance(session, at.day, orderMinute)));
+  const held = orders.find(({ stock }) => game.account.holdings[stock]?.qty);
+  const close = () => advance(session, at.day, TIME.afterClose);
+  if (held) return panel('개미증권 · 정규장', <><h2>{STOCK_BY_ID.get(held.stock)!.name}</h2><b className="money">{money(game.world.price(held.stock, at))}</b>
+    <div className="card">{row('보유 주식', game.account.holdings[held.stock]!.qty + '주')}{row('현금', money(game.account.cash))}</div></>,
+    button('1/12 결산으로', close));
+  return panel('개미증권 · 정규장', <>
+    {row('현금', money(game.account.cash))}
+    <div className="orders">{orders.map(option => {
+      const name = STOCK_BY_ID.get(option.stock)!.name;
+      return <div className="order" key={option.stock}>
+        <small>{name} · 1주 {money(game.world.price(option.stock, at))}</small>
+        {button(`${name} ${option.qty}주 매수`, () => order(session, option))}
+      </div>;
+    })}</div></>, button('매매 없이 마감', close, false));
 }
 function render() {
   const playing = stage?.phase === 'playing' ? stage.game : undefined;

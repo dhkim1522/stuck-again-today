@@ -29,3 +29,5 @@ button:disabled { opacity: .6; cursor: default; }
 footer:not(:empty) { padding: 8px; border-top: 1px solid #495c79; }
 .choice { width: 100%; display: grid; text-align: left; padding: 10px; margin: 5px 0; }
 .choice span { font-size: 14px; }
+.orders { display: grid; gap: 8px; margin-top: 8px; }
+.order { display: grid; gap: 4px; }

@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>첫 장 시간 진행 비교</title>
+    <style>
+      @font-face {
+        font-family: Pretendard;
+        src: url("../../../../src/assets/fonts/PretendardVariable.woff2");
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0d1423;
+        color: #f1e7d4;
+        font-family: Pretendard, "Malgun Gothic", sans-serif;
+      }
+      header {
+        max-width: 1100px;
+        margin: auto;
+        padding: 26px 24px 8px;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0 0 7px;
+      }
+      header p {
+        margin: 0;
+        color: #b6c2d2;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .columns {
+        max-width: 1100px;
+        margin: auto;
+        display: flex;
+        gap: 20px;
+        padding: 16px 24px 32px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+      }
+      .column {
+        width: 320px;
+        flex: none;
+        scroll-snap-align: start;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 6px;
+      }
+      .description {
+        font-size: 13px;
+        line-height: 1.45;
+        color: #b7c5d7;
+        height: 39px;
+        margin: 0 0 10px;
+      }
+      .phone {
+        width: 320px;
+        height: 568px;
+        position: relative;
+        overflow: hidden;
+        background: #111b2a
+          url("../../../../src/assets/redesign/scenes/dayOffice.png")
+          center/cover no-repeat;
+        border: 1px solid #57657a;
+        border-radius: 4px;
+      }
+      .hud {
+        position: absolute;
+        left: 15px;
+        top: 14px;
+        background: #172031e8;
+        border: 1px solid #637083;
+        padding: 7px 10px;
+        min-width: 91px;
+        text-shadow: 0 1px 2px #111;
+      }
+      .time {
+        font-size: 24px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+      .date {
+        font-size: 12px;
+        color: #d6dbe1;
+        margin-top: 3px;
+      }
+      .status {
+        position: absolute;
+        right: 15px;
+        top: 16px;
+        background: #1c2940df;
+        border: 1px solid #6c7890;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .controls {
+        position: absolute;
+        left: 15px;
+        top: 91px;
+        display: flex;
+        gap: 6px;
+      }
+      .controls button,
+      .action {
+        font:
+          700 14px Pretendard,
+          "Malgun Gothic",
+          sans-serif;
+        min-height: 44px;
+        cursor: pointer;
+        border: 1px solid #7d8aa0;
+        border-radius: 3px;
+        color: #f1e7d4;
+        background: #28374f;
+        padding: 0 12px;
+      }
+      .controls .primary,
+      .action.primary {
+        color: #1c2533;
+        background: #f3d295;
+        border-color: #f3d295;
+      }
+      button:focus-visible {
+        outline: 3px solid #f3d295;
+        outline-offset: 2px;
+      }
+      .controls button:disabled,
+      .action:disabled {
+        color: #99a6b9;
+        background: #28374f;
+        border-color: #52627a;
+        cursor: default;
+      }
+      .bottom {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: #151f30ed;
+        border-top: 1px solid #8692a1;
+        padding: 11px 16px 14px;
+        min-height: 77px;
+      }
+      .bottom small {
+        display: block;
+        color: #b8c4d2;
+        font-size: 12px;
+      }
+      .bottom strong {
+        display: block;
+        font-size: 20px;
+        margin-top: 5px;
+      }
+      .hint {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 90px;
+        background: #172031e8;
+        border: 1px solid #52627a;
+        padding: 10px 12px;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #ecdfc9;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        background: #050b14b8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+      }
+      .overlay[hidden] {
+        display: none;
+      }
+      .modal {
+        background: #171f32;
+        border: 1px solid #778397;
+        border-radius: 4px;
+        width: 100%;
+        box-shadow: 0 6px 24px #0008;
+      }
+      .modal-head {
+        background: #222c43;
+        border-bottom: 1px solid #5e6b80;
+        font-weight: 700;
+        padding: 11px 14px;
+      }
+      .modal-body {
+        padding: 14px;
+      }
+      .tags {
+        font-size: 12px;
+        color: #f3d295;
+        font-weight: 700;
+      }
+      .modal h3 {
+        margin: 10px 0;
+        font-size: 18px;
+        line-height: 1.3;
+      }
+      .modal p {
+        font-size: 13px;
+        line-height: 1.5;
+        color: #d0d7df;
+        margin: 0 0 12px;
+      }
+      .art {
+        height: 118px;
+        background: url("../../../../src/assets/events/heatCam.jpg")
+          center/cover;
+        border: 1px solid #78818a;
+      }
+      .modal-actions {
+        display: flex;
+        gap: 7px;
+        margin-top: 12px;
+      }
+      .modal-actions button {
+        flex: 1;
+      }
+      .modal-actions .primary {
+        flex: 1.6;
+      }
+      .reset {
+        margin-top: 10px;
+        background: transparent;
+        color: #b9c6d7;
+        border: 1px solid #52627a;
+        border-radius: 3px;
+        min-height: 44px;
+        padding: 0 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+      @media (max-width: 400px) {
+        header {
+          padding: 16px 12px 4px;
+        }
+        .columns {
+          padding: 12px 0 24px;
+          gap: 12px;
+        }
+        .column {
+          width: 100%;
+          padding: 0;
+          scroll-snap-align: start;
+        }
+        .column h2,
+        .description,
+        .reset {
+          margin-left: 12px;
+          margin-right: 12px;
+        }
+        .phone {
+          width: 100%;
+          border-left: 0;
+          border-right: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>첫 장의 시간은 어떻게 흐를까요?</h1>
+      <p>
+        세 화면은 1월 12일 08:00에 출발합니다. 휴대폰에서는 옆으로 밀어 비교해
+        보세요.<br />화면 조작을 살펴보는 시안이며 매수와 자산은 예시입니다.
+      </p>
+      <button class="reset" id="jump" type="button">
+        시안에서 15:29 비교하기
+      </button>
+      <button class="reset" id="jump-end" type="button">
+        시안에서 19:59 비교하기
+      </button>
+    </header>
+    <main class="columns" id="columns"></main>
+    <script>
+      const variants = [
+        {
+          id: "current",
+          title: "현재 · 1·2·4배속",
+          desc: "시계가 계속 흐릅니다. 배속 버튼을 눌러 바꿉니다.",
+        },
+        {
+          id: "a",
+          title: "A안 · 직접 진행하고 멈추기  추천",
+          desc: "진행 중에는 언제든 멈추고, 주요 시점에서는 자동으로 멈춥니다.",
+        },
+        {
+          id: "b",
+          title: "B안 · 120배속과 일시정지",
+          desc: "빠르게 흐르는 시계를 직접 멈추고 다시 진행합니다.",
+        },
+      ];
+      const stops = [
+        { m: 501, type: "news" },
+        { m: 540, type: "open" },
+        { m: 686, type: "other" },
+        { m: 930, type: "close" },
+        { m: 1110, type: "life" },
+        { m: 1200, type: "settle" },
+      ];
+      const news =
+        '<div class="tags">소문　▲ 호재?</div><h3>미래칩스, 큰나라 AI 회사와 차세대 메모리 공급 협상</h3><p>큰나라로 출장 간 임원들이 돌아오지 않는다.</p><div class="art" aria-label="반도체 생산 현장"></div>';
+      const prices = [
+        45250, 41300, 41250, 41200, 41250, 41250, 41200, 41200, 41150, 41150,
+        41100, 41100, 41100, 41100, 41050, 41150, 41100, 41050, 41000, 41050,
+        41050, 40950, 41000, 41050, 41050, 41000, 40950, 40900, 40950, 41000,
+        40950, 40850, 40850, 40850, 40850, 40850, 40800, 40850, 40850, 40850,
+        40850, 40850, 40850, 40850, 40850, 40800, 40850, 40850, 40850, 40850,
+        40900, 40900, 41050, 41000, 41050, 41100, 41050, 41100, 41150, 41000,
+        40900, 41000, 41000, 40950, 41050, 40950, 40900, 40850, 40950, 40650,
+        40500, 40550, 40650, 40600, 40600, 40600, 40550, 40550, 40550, 40700,
+        40800, 40700, 40800, 40650, 40600, 40700, 40700, 40600, 40650, 40650,
+        40350, 40300, 40250, 40200, 40300, 40350, 40300, 40400, 40400, 40550,
+        40550, 40700, 40700, 40650, 40700, 40700, 40800, 40850, 40900, 40950,
+        41050, 40950, 41050, 41000, 40950, 41050, 41050, 41100, 41100, 41100,
+        41100, 41100, 41200, 41200, 41250, 41300, 41300, 41250, 41150, 41000,
+        40950, 40950, 40950, 40950, 40950, 40950, 41000, 40950, 40800, 40900,
+        41050, 41000, 41000, 41050, 41150, 41150, 41150, 41100, 41100, 41100,
+        41150, 41000, 40950, 40850, 40900, 40800, 40850, 40850, 40800, 40750,
+        40850, 40700, 40800, 40750, 40800, 40650, 40650, 40650, 40600, 40550,
+        40650, 40750, 40750, 40950, 40900, 40850, 40850, 40850, 40850, 40700,
+        40650, 40550, 40450, 40400, 40400, 40450, 40500, 40450, 40400, 40400,
+        40450, 40600, 40600, 40450, 40350, 40400, 40400, 40450, 40350, 40400,
+        40400, 40300, 40400, 40350, 40300, 40350, 40450, 40450, 40550, 40600,
+        40600, 40650, 40550, 40550, 40500, 40550, 40550, 40600, 40650, 40650,
+        40700, 40600, 40650, 40700, 40600, 40600, 40500, 40400, 40350, 40450,
+        40500, 40500, 40400, 40450, 40350, 40250, 40200, 40150, 40100, 40150,
+        40150, 40150, 40100, 40200, 40250, 40200, 40150, 40150, 40000, 40050,
+        40050, 40050, 40100, 40200, 40250, 40250, 40250, 40300, 40400, 40300,
+        40250, 40300, 40400, 40350, 40350, 40400, 40350, 40300, 40350, 40350,
+        40250, 40250, 40400, 40400, 40400, 40300, 40300, 40200, 40350, 40300,
+        40300, 40400, 40350, 40300, 40350, 40350, 40350, 40350, 40250, 40200,
+        40200, 40200, 40250, 40150, 40150, 40000, 40050, 40050, 39950, 40050,
+        40000, 39950, 39900, 39950, 39900, 40000, 40050, 40050, 40050, 40000,
+        39950, 39950, 40000, 40050, 40100, 40100, 40100, 40150, 40200, 40200,
+        40250, 40250, 40100, 40100, 40150, 40150, 40200, 40100, 40150, 40200,
+        40250, 40150, 40000, 39850, 39900, 39750, 39700, 39850, 39900, 40000,
+        39950, 40050, 39950, 39900, 39950, 39950, 39950, 39950, 40000, 39900,
+        40000, 40000, 39950, 39900, 39850, 39850, 39950, 39900, 39900, 39850,
+        39900, 40000, 40050, 40050, 40100, 40100, 40150, 40150, 40250, 40150,
+        40150, 40150, 40200, 40100, 40100, 40050, 40100, 40100, 40000, 40050,
+        40050, 40100, 40050, 40050, 39950, 40000, 39850, 40000, 40100, 40100,
+        40050, 40050, 40000, 40050, 40100, 40100, 40100, 40150, 40150, 40150,
+        40150, 40200, 40100, 40050, 40000, 39950, 40100, 40300, 40400, 40350,
+        40350, 40350, 40300, 40250, 40250, 40150, 40100, 40050, 40000, 39800,
+        39750, 39750, 39800, 39850, 39700, 39700, 39700, 39850, 39900, 39800,
+        39750, 39800, 39850, 39800, 39800, 39900, 39950, 40000, 39950, 40100,
+        39950, 40050, 40050, 40050, 40000, 40050, 40000, 40050, 40000, 39950,
+        39850, 39900, 39900, 39900, 39900, 39950, 40000, 40000, 40050, 40050,
+        40000, 40050, 40100, 40100, 40150, 40100, 40100, 40150, 40150, 40150,
+        40150, 40150, 40200, 40250, 40250, 40300, 40400, 40350, 40350, 40400,
+        40350, 40400, 40400, 40400, 40400, 40400, 40400, 40350, 40400, 40450,
+        40500, 40450, 40450, 40400, 40350, 40400, 40350, 40400, 40400, 40400,
+        40400, 40400, 40400, 40400, 40400, 40350, 40400, 40400, 40300, 40350,
+        40350, 40400, 40400, 40350, 40400, 40400, 40400, 40400, 40400, 40400,
+        40400, 40350, 40350, 40300, 40300, 40300, 40300, 40200, 40150, 40200,
+        40250, 40250, 40250, 40250, 40250, 40250, 40300, 40300, 40250, 40250,
+        40300, 40350, 40350, 40300, 40300, 40300, 40250, 40300, 40300, 40300,
+        40300, 40350, 40350, 40350, 40300, 40350, 40300, 40350, 40350, 40350,
+        40350, 40300, 40350, 40400, 40450, 40350, 40300, 40300, 40350, 40350,
+        40350, 40400, 40350, 40350, 40350, 40400, 40400, 40300, 40350, 40300,
+        40250, 40250, 40250, 40200, 40150, 40150, 40150, 40150, 40100, 40150,
+        40150, 40200, 40150, 40200, 40200, 40200, 40200, 40150, 40150, 40100,
+        40050, 40050, 40100, 40150, 40100, 40100, 40100, 40100, 40100, 40150,
+        40200, 40200, 40200, 40200, 40200, 40250, 40250, 40150, 40100, 40100,
+        40100, 40050, 40100, 40100, 40100, 40100, 40150, 40100, 40100, 40050,
+        40050, 40050, 40000, 39950, 39950, 39950, 39950, 39950, 40000, 40050,
+        40050, 40050, 40050, 40000, 39950, 40050, 40050, 40100, 40050, 40000,
+        40000, 40000, 40000, 40000, 40050, 40050, 40100, 40100, 40100, 40100,
+        40150, 40100, 40150, 40150, 40150, 40150, 40200, 40150, 40200, 40150,
+        40150, 40100, 40100, 40150, 40100, 40150, 40150, 40100, 40050, 40050,
+        40100, 40150, 40150, 40200, 40200, 40200, 40200, 40200, 40200, 40150,
+        40150, 40100, 40150, 40100, 40100, 40100, 40150, 40150, 40150, 40150,
+        40200, 40250, 40250, 40300, 40300, 40300, 40300, 40300, 40300, 40350,
+        40350, 40400, 40400, 40350, 40350, 40400, 40450, 40400, 40450, 40500,
+        40500,
+      ];
+      const state = {};
+      const clock = (m) =>
+        String(Math.floor(m / 60)).padStart(2, "0") +
+        ":" +
+        String(Math.floor(m % 60)).padStart(2, "0");
+      function setup(v) {
+        state[v.id] = {
+          minute: 480,
+          running: v.id === "current",
+          speed: v.id === "current" ? 1 : v.id === "b" ? 120 : 600,
+          seen: new Set(),
+          modal: "",
+          bought: false,
+        };
+        return `<section class="column" data-id="${v.id}"><h2>${v.title}</h2><p class="description">${v.desc}</p><div class="phone"><div class="hud"><div class="time">08:00</div><div class="date">1월 12일 월 · 회사</div></div><div class="status"></div><div class="controls"></div><div class="hint"></div><div class="bottom"><small>⌃ 개미증권 · 총 자산</small><strong>4,975,000원</strong></div><div class="overlay" hidden><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"></div><div class="modal-body"></div></div></div></div><button class="reset" type="button">처음부터 보기</button></section>`;
+      }
+      document.querySelector("#columns").innerHTML = variants
+        .map(setup)
+        .join("");
+      function draw(id) {
+        const s = state[id],
+          el = document.querySelector(`[data-id="${id}"]`);
+        el.querySelector(".time").textContent = clock(s.minute);
+        el.querySelector(".status").textContent =
+          id === "current" ? `x${s.speed}` : s.running ? "진행 중" : "멈춤";
+        const controls = el.querySelector(".controls");
+        const controlMarkup =
+          id === "current"
+            ? `<button data-act="speed" ${s.minute >= 1200 ? "disabled" : ""}>x${s.speed}</button>`
+            : `<button class="primary" data-act="toggle" ${s.minute >= 1200 ? "disabled" : ""}>${s.running ? "멈추기" : "시간 진행"}</button><button data-act="stock">종목 보기</button>`;
+        if (controls.innerHTML !== controlMarkup)
+          controls.innerHTML = controlMarkup;
+        let hint =
+          id === "current"
+            ? "4배속 기준 08:00부터 20:00까지 3시간"
+            : id === "a"
+              ? "진행을 누르면 시안에서 빠르게 흘러요."
+              : "120배속 · 현실 1초에 게임 2분";
+        if (s.minute >= 540 && s.minute < 930 && id === "a")
+          hint =
+            "정규장 · 진행 중 멈추기를 눌러 원하는 시각에 주문할 수 있어요.";
+        if (s.minute >= 930 && s.minute < 1200)
+          hint = "15:30 정규장 종가 확정 · 장후 거래는 20:00까지";
+        if (s.minute >= 1200) hint = "20:00 하루 결산";
+        el.querySelector(".hint").textContent = hint;
+        const overlay = el.querySelector(".overlay");
+        overlay.hidden = !s.modal;
+        controls.inert = !!s.modal;
+        el.querySelector(".reset").inert = !!s.modal;
+        if (!s.modal) return;
+        let title = "",
+          body = "";
+        if (s.modal === "news") {
+          title = "◎ 속보";
+          body =
+            news +
+            `<div class="modal-actions"><button class="action primary" data-act="stock">관련 종목 보기</button><button class="action" data-act="dismiss">닫기</button></div>`;
+        } else if (s.modal === "stock") {
+          title = "미래칩스";
+          body = `<h3>${clock(s.minute)} · ${prices[Math.min(720, Math.max(0, Math.floor(s.minute) - 480))].toLocaleString("ko-KR")}원</h3><p>${s.minute >= 1200 ? "장이 마감되었어요." : "선택한 시각의 가격으로 주문합니다."}</p><div class="modal-actions"><button class="action" data-act="dismiss">닫기</button><button class="action primary" data-act="buy" ${s.minute >= 1200 ? "disabled" : ""}>1주 매수</button></div>`;
+        } else if (s.modal === "bought") {
+          title = "매수";
+          body =
+            '<h3>1주를 매수했어요</h3><p>주문은 동작을 살펴보는 예시입니다.</p><div class="modal-actions"><button class="action primary" data-act="dismiss">확인</button></div>';
+        } else if (s.modal === "settle") {
+          title = "오늘의 결산";
+          body = '<h3>미래칩스</h3><p>15:30 정규장 종가 39,850원<br>20:00 평가 가격 40,500원</p><div class="modal-actions"><button class="action primary" data-act="dismiss">확인</button></div>';
+        } else {
+          title =
+            s.modal === "life"
+              ? "생활"
+              : s.modal === "settle"
+                ? "오늘의 결산"
+                : s.modal === "close"
+                  ? "정규장 마감"
+                  : s.modal === "open"
+                    ? "정규장 개장"
+                    : "속보";
+          body = `<h3>${s.modal === "life" ? "동기와 저녁 약속" : s.modal === "settle" ? "하루를 마쳤어요" : s.modal === "close" ? "15:30 정규장 종가가 정해졌어요" : s.modal === "open" ? "09:00 정규장이 열렸어요" : "새로운 소식이 도착했어요"}</h3><div class="modal-actions"><button class="action primary" data-act="dismiss">확인</button></div>`;
+        }
+        el.querySelector(".modal-head").textContent = title;
+        if (id === "b" && s.modal !== "settle" && s.minute < 1200)
+          body += `<div class="modal-actions"><button class="action" data-act="toggle">${s.running ? "일시정지" : "계속 진행"}</button></div>`;
+        const modalBody = el.querySelector(".modal-body");
+        if (modalBody.innerHTML !== body) {
+          const focusAction = modalBody.contains(document.activeElement)
+            ? document.activeElement.dataset.act
+            : null;
+          modalBody.innerHTML = body;
+          if (focusAction) modalBody.querySelector(`[data-act="${focusAction}"]`)?.focus();
+        }
+      }
+      function stopAt(s, stop, id) {
+        s.minute = stop.m;
+        s.seen.add(stop.m);
+        if (id === "a") {
+          s.running = false;
+          s.modal = stop.type === "open" || stop.type === "close" ? "" : stop.type;
+        } else if (stop.type === "news") {
+          s.modal = "news";
+        } else if (stop.type === "life" || stop.type === "settle") {
+          s.modal = stop.type;
+        }
+        if (stop.type === "settle") s.running = false;
+      }
+      document.addEventListener("click", (e) => {
+        const col = e.target.closest(".column");
+        if (!col) return;
+        const id = col.dataset.id,
+          s = state[id];
+        if (e.target.closest(".reset")) {
+          const v = variants.find((v) => v.id === id);
+          const html = setup(v);
+          col.outerHTML = html;
+          draw(id);
+          return;
+        }
+        const act = e.target.closest("[data-act]")?.dataset.act;
+        if (!act) return;
+        if (act === "speed" && s.minute < 1200)
+          s.speed = s.speed === 1 ? 2 : s.speed === 2 ? 4 : 1;
+        if (act === "toggle" && s.minute < 1200) s.running = !s.running;
+        if (act === "stock") {
+          if (id === "a") s.running = false;
+          s.modal = "stock";
+        }
+        if (act === "dismiss") s.modal = "";
+        if (act === "buy" && s.minute < 1200) {
+          s.bought = true;
+          s.modal = "bought";
+        }
+        draw(id);
+      });
+      let previous = performance.now();
+      setInterval(() => {
+        const now = performance.now(),
+          elapsed = (now - previous) / 1000;
+        previous = now;
+        for (const v of variants) {
+          const s = state[v.id];
+          if (!s.running) continue;
+          const end = Math.min(1200, s.minute + (elapsed * s.speed) / 60);
+          const stop = stops.find(
+            (x) => x.m > s.minute && x.m <= end && !s.seen.has(x.m),
+          );
+          if (stop) stopAt(s, stop, v.id);
+          else s.minute = end;
+          draw(v.id);
+        }
+      }, 100);
+      document.querySelector("#jump").addEventListener("click", () => {
+        for (const v of variants) {
+          const s = state[v.id];
+          s.minute = 929;
+          s.running = false;
+          s.modal = "";
+          s.seen = new Set([501, 540, 686]);
+          draw(v.id);
+        }
+      });
+      document.querySelector("#jump-end").addEventListener("click", () => {
+        for (const v of variants) {
+          const s = state[v.id];
+          s.minute = 1199;
+          s.running = false;
+          s.modal = "";
+          s.seen = new Set([501, 540, 686, 930, 1110]);
+          draw(v.id);
+        }
+      });
+      variants.forEach((v) => draw(v.id));
+    </script>
+  </body>
+</html>

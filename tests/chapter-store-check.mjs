@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 import { launch } from './lib/chrome.mjs';
 
 const server = await createServer({
-  configFile: false, mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
+  mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0 },
   plugins: [{ name: 'blank-test-page', configureServer(vite) {
     vite.middlewares.use('/blank', (_req, res) => {
       res.setHeader('Content-Type', 'text/html');

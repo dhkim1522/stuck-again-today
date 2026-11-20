@@ -1,20 +1,15 @@
 import { HOLIDAYS } from '../data/holidays.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
-import { chapterMarketVersion } from '../engine/checkpoints.ts';
-import { openChapterMarket, type ChapterCheckpoints } from '../engine/chapterMarket.ts';
+import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { sameChapterSettlementQuote, type ChapterSalePolicy } from '../engine/chapterSettlement.ts';
 import { sync } from '../engine/player.ts';
 import { chapterCursor, chooseChapterLife, confirmChapter, createChapterProgress, previewChapter, sameChapterCursor,
-  startArrivedChapter, updatePlayingAccount, type ChapterCursor, type ChapterMarket, type ChapterPreview,
+  startArrivedChapter, updatePlayingAccount, type ChapterCursor, type ChapterPreview,
   type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
+import { firstMarket, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { newGame, now, playState, SPEEDS, type Game } from './game.ts';
-
-const firstMarket = {
-  seed: FIRST_CHAPTER.seed, startDate: FIRST_CHAPTER.startDate, entryDate: FIRST_CHAPTER.entryDate,
-  dataVersion: chapterMarketVersion(FIRST_CHAPTER.seed, FIRST_CHAPTER.startDate, HOLIDAYS),
-};
 
 type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
@@ -41,8 +36,7 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
 
 type Writer = typeof saveChapter;
 type Initialize = Parameters<typeof chooseChapterLife>[2];
-type MarketFiles = { holidays: typeof HOLIDAYS; checkpoints?: ChapterCheckpoints };
-export type ResolveChapterMarket = (market: ChapterMarket) => MarketFiles | Promise<MarketFiles>;
+export type { ResolveChapterMarket } from './chapterMarketFiles.ts';
 
 function arrivalStage(progress: ChapterProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer) {
   return {
@@ -171,13 +165,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 
-function firstMarketOnly(market: ChapterMarket): MarketFiles {
-  if (market.entryDate !== firstMarket.entryDate || market.startDate !== firstMarket.startDate ||
-      market.seed !== firstMarket.seed || market.dataVersion !== firstMarket.dataVersion) throw new Error('Unsupported market');
-  return { holidays: HOLIDAYS };
-}
-
-export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket = firstMarketOnly) {
+export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket = loadChapterMarketFiles) {
   const result = await loadChapter();
   if (!result.ok) return result;
   const p = result.progress;

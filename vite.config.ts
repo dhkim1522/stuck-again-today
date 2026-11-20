@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 
 /** 판마다 게임 주소 (handoff/engine.md 배포 표). 링크 미리보기(og:url, og:image)는 절대 주소여야 한다 */
 const SITE: Record<string, string> = {
@@ -25,6 +26,15 @@ function linkPreview(mode: string): Plugin {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), linkPreview(mode)],
+  resolve: {
+    alias: {
+      // 2.0 전용 빌드에서만 생성된 시장 파일을 찾는다.
+      '@chapter-market-assets': fileURLToPath(new URL(
+        mode === 'chapters' ? './src/generated/chapter-markets' : './src/generated/disabled-chapter-markets',
+        import.meta.url,
+      )),
+    },
+  },
   // 어느 주소 아래에 올려도 돌도록 파일을 상대 경로로 잇는다
   base: './',
   test: {

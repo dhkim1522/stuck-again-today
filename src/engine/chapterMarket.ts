@@ -35,7 +35,7 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
   const entryDay = calendar.indexOf(market.entryDate);
   if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
 
-  const world = new World({ seed: market.seed, calendar, events: createEventSource() });
+  const world = new World({ seed: market.seed, calendar, events: createEventSource(undefined, 'barClose') });
   if (saved) {
     const days = checkpointDays(entryDay);
     if (saved.dataVersion !== dataVersion || saved.entryDate !== market.entryDate ||
@@ -59,5 +59,5 @@ export function prepareChapterCheckpoints(market: ChapterMarket, holidays: typeo
     days.push({ date, news, stocks: sampleStocks(stocks) });
   }
   const entryDate = market.entryDate;
-  return { dataVersion, entryDate, list, history: { format: 1, dataVersion, entryDate, firstDay, days } };
+  return { dataVersion, entryDate, list, history: { format: 2, dataVersion, entryDate, firstDay, days } };
 }

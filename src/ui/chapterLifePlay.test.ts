@@ -107,3 +107,20 @@ it('기한 도입 전에 이미 저장된 이후 거래는 마지막 실제 계�
   if (!result.ok) throw Error(result.reason);
   expect(result.stage.progress).toMatchObject({ settlement: { reason: 'deadline', quote: { at: actual, sales: [{ qty: 2 }] } } });
 });
+
+it('이동 취소 시 임시 계좌와 시계, 사건을 모두 버리고 같은 선택을 다시 받을 수 있다', async () => {
+  const { session, writes } = start(5_000_000);
+  const game = session.game;
+  const before = structuredClone({ account: game.account, clock: game.clock });
+  const fact = { id: 'weekend-meet', storyId: 'weekend', date: firstMarket.entryDate, kind: 'activity', text: '약속 장소에 갔다.' } as const;
+  expect(await game.life!.commit(fact, draft => {
+    draft.clock.game.day++;
+    draft.account.cash -= 18_000;
+    return false;
+  })).toBe(false);
+  expect({ account: game.account, clock: game.clock }).toEqual(before);
+  expect(game.life!.facts).toEqual([]);
+  expect(writes).toHaveLength(0);
+  expect(await game.life!.commit(fact)).toBe(true);
+  expect(writes).toHaveLength(1);
+});

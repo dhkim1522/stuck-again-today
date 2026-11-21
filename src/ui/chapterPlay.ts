@@ -104,7 +104,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         // apply는 임시 계좌에서만 실행한다. 같은 틱에서 선택·비용·장부를 함께 스냅샷으로 만든다.
         const draft: Game = { ...structuredClone({ ...playState(game), account: game.account }), world: game.world,
           life: game.life, persist: async () => true };
-        apply?.(draft);
+        if (apply?.(draft) === false) return false;
         const fact: LifeFact = { ...input, chapter: initial.chapter, age: initial.age };
         Object.assign(game, playState(draft), { account: draft.account });
         facts = [...facts, fact];

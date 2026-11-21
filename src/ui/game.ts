@@ -120,7 +120,7 @@ export interface Game {
     startCash: number;
     deadline: GameTime;
     readonly facts: readonly LifeFact[];
-    commit(fact: Omit<LifeFact, 'chapter' | 'age'>, apply?: (draft: Game) => void): Promise<boolean>;
+    commit(fact: Omit<LifeFact, 'chapter' | 'age'>, apply?: (draft: Game) => void | false): Promise<boolean>;
   };
   world: GameWorld;
   persist?: () => Promise<boolean>;

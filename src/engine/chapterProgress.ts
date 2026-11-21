@@ -1,5 +1,6 @@
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
+import { isStoredCharacterAppearance, type StoredCharacterAppearance } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -48,12 +49,16 @@ interface ChapterState extends ChapterSetup {
   account: Account;
   history: FinishedChapter[];
   facts?: LifeFact[];
+  appearance?: StoredCharacterAppearance;
 }
 
 export type ChapterProgress = ChapterState & (
   | { phase: 'playing' | 'arrival' }
+  | { phase: 'prologue' | 'appearance' }
   | { phase: 'choice'; settlement: Settlement }
 );
+
+export type ChapterIntroProgress = Extract<ChapterProgress, { phase: 'prologue' | 'appearance' }>;
 
 export type ChapterCursor = Pick<ChapterProgress, 'runId' | 'revision' | 'chapter' | 'phase'>;
 export function chapterCursor({ runId, revision, chapter, phase }: ChapterProgress): ChapterCursor {
@@ -169,6 +174,7 @@ function freshAccount(a: Account, cash: number, market: ChapterMarket) {
 /** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
+    (v.appearance !== undefined && !isStoredCharacterAppearance(v.appearance)) ||
     !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
   const life = v.facts !== undefined;
@@ -192,6 +198,10 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
     return validSettlement(s, v, life) && s.quote.cashAfter === v.account.cash &&
       s.quote.at.day === v.account.at.day && s.quote.at.minute === v.account.at.minute &&
       Object.keys(v.account.holdings).length === 0 && debtOf(v.account) === 0;
+  }
+  if (v.phase === 'prologue' || v.phase === 'appearance') {
+    return v.chapter === 1 && v.revision === (v.phase === 'prologue' ? 0 : 1) &&
+      v.appearance === undefined && v.settlement === undefined && freshAccount(v.account, v.startCash, v.market);
   }
   return v.settlement === undefined && (v.phase === 'playing' ||
     (v.phase === 'arrival' && previous !== undefined && freshAccount(v.account, v.startCash, v.market)));
@@ -283,7 +293,8 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
       realized: (progress.account.realized ?? realizedFromLedger(progress.account)) - (progress.account.credit?.interest ?? 0) };
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
-      market: incoming.market, account: incoming.account, startCash, facts: progress.facts, history: [...progress.history, finished] };
+      market: incoming.market, account: incoming.account, startCash, facts: progress.facts,
+      appearance: progress.appearance, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
     return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;
   } catch {

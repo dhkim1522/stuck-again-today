@@ -107,6 +107,41 @@ async function exercise() {
   const { exerciseChapterPlay } = await import('/tests/lib/chapter-play.mjs');
   await exerciseChapterPlay(tab, check);
 
+  const introApi = await import('/src/ui/chapterPlay.ts');
+  const otherIntroApi = await tab.eval("import('/src/ui/chapterPlay.ts')");
+  const beforeIntro = (await store.loadChapter()).progress;
+  const fail = () => { throw new Error('검수용 판을 저장할 수 없어요.'); };
+  await introApi.beginChapterIntro('새 직장인', engine.chapterCursor(beforeIntro), fail);
+  const prologue = (await introApi.resumeChapterStage(fail)).stage;
+  const otherPrologue = (await otherIntroApi.resumeChapterStage(fail)).stage;
+  check(prologue.progress.phase === 'prologue' && prologue.name === '새 직장인', '시작 직후 프롤로그 복귀');
+  const appearance = { hair: 'short', face: 'rounded' };
+  check((await prologue.start(appearance)).reason === 'invalidProgress', '프롤로그에서 첫날로 직접 들어가기 거절');
+  const finishes = await Promise.all([prologue.finishPrologue(), otherPrologue.finishPrologue()]);
+  check(finishes.filter(x => x.ok).length === 1 && finishes.filter(x => x.reason === 'conflict').length === 1,
+    '두 탭의 프롤로그 완료 중 한 건만 반영');
+  const setupStage = (await introApi.resumeChapterStage(fail)).stage;
+  const otherSetup = (await otherIntroApi.resumeChapterStage(fail)).stage;
+  check(setupStage.progress.phase === 'appearance' && setupStage.progress.account.ledger.length === 0 &&
+    setupStage.progress.account.cash === setupStage.progress.startCash, '외형 단계 복귀와 첫날 전 생활비 미차감');
+  try {
+    IDBObjectStore.prototype.put = function(...args) {
+      const req = put.apply(this, args);
+      req.onsuccess = () => this.transaction.abort();
+      return req;
+    };
+    check((await setupStage.start(appearance)).reason === 'storageFailure', '외형 저장 트랜잭션 실패를 보고');
+  } finally {
+    IDBObjectStore.prototype.put = put;
+  }
+  check((await store.loadChapter()).progress.phase === 'appearance', '외형 저장 실패에도 외형 단계 보존');
+  const submissions = await Promise.all([setupStage.start(appearance), otherSetup.start({ hair: 'natural', face: 'basic' })]);
+  const winningSession = submissions.find(x => x.ok)?.session;
+  check(!!winningSession && submissions.filter(x => x.reason === 'conflict').length === 1, '외형 재시도와 두 탭 선택 중 한 건만 반영');
+  const firstMorning = (await introApi.resumeChapterStage(fail)).stage;
+  check(firstMorning.phase === 'playing' && firstMorning.game.clock.game.minute === 420 && firstMorning.game.account.ledger.length === 0 &&
+    JSON.stringify(firstMorning.game.appearance) === JSON.stringify(winningSession.game.appearance), '저장된 외형과 07:00 첫날 복귀');
+
   const rawPut = value => new Promise((resolve, reject) => {
     const r = indexedDB.open('stuck-again-today-chapters', 1);
     r.onerror = () => reject(r.error);
@@ -118,6 +153,17 @@ async function exercise() {
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
   });
+  const previousAppearance = { hair: 'wavy', face: 'glasses' };
+  const saved = (await store.loadChapter()).progress;
+  await rawPut({ ...saved, appearance: previousAppearance });
+  const migrated = await introApi.resumeChapterStage(fail);
+  check(migrated.ok && migrated.stage?.phase === 'playing' &&
+    migrated.stage.game.appearance?.hair === 'wavy' && migrated.stage.game.appearance.face === 'rounded',
+    '이전 안경 얼굴로 저장한 판에서 머리 모양을 보존하고 둥근 얼굴 표시');
+  check((await store.loadChapter()).progress.appearance.face === 'glasses', '읽기만 할 때 기존 저장 보존');
+  check(await migrated.stage.game.persist(), '둥근 얼굴로 다음 플레이 저장');
+  check((await store.loadChapter()).progress.appearance.face === 'rounded', '새 저장에는 둥근 얼굴 ID 기록');
+
   for (const [value, reason] of [[{ version: 99 }, 'unsupportedVersion'], [undefined, 'corrupt']]) {
     await rawPut(value);
     check((await store.loadChapter()).reason === reason && (await store.saveChapter(null, initial)).reason === reason,

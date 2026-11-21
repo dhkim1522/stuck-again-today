@@ -167,6 +167,8 @@ function reviewPanel() {
   if (error) return panel('진행 확인', <p role="alert">{error}</p>, button('저장 다시 읽기', restore));
   if (!stage) return panel('첫 장 플레이 검수', <><small>첫 장 · {FIRST_CHAPTER.age}세</small><h2>첫 목돈 모으기</h2>목표 {money(FIRST_CHAPTER.target)}
     <p className="muted">1월 12일 주문에서 시작해 거래일마다 결산을 확인해요.</p></>, button('첫 장 시작', begin));
+  if (stage.phase === 'intro') return panel('첫 장 플레이 검수',
+    <p>게임에서 외형을 정하고 첫날을 시작한 뒤 다시 열어 주세요.</p>, <a href="../../">게임으로 돌아가기</a>);
   if (stage.phase === 'choice') {
     const selection = stage;
     const settled = selection.progress.phase === 'choice' ? selection.progress.settlement : undefined;

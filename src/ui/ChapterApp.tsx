@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { DEFAULT_APPEARANCE, type CharacterAppearance } from '../data/characterAppearance.ts';
 import { LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
 import { Play, SceneCanvas, Stage, StartView, useAudioUnlock } from './App.tsx';
 import ChapterEnding from './ChapterEnding.tsx';
 import { Opening } from './Opening.tsx';
-import { beginChapter, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
+import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
+import { CharacterSetup } from './CharacterSetup.tsx';
 import { loadCompletedLives } from './chapterStore.ts';
 import { now } from './game.ts';
 import { signedWon, won } from './format.ts';
@@ -19,7 +21,7 @@ const LANDSCAPES: Record<number, { name: string; label: string }> = {
   67: { name: 'wakeMorningWinter', label: '출근 알람이 사라진 집' },
 };
 
-type Screen = 'loading' | 'lobby' | 'opening' | 'playing' | 'transition' | 'ending' | 'records';
+type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records';
 
 export default function ChapterApp() {
   const [stage, setStage] = useState<LifeStage | null>(null);
@@ -29,6 +31,10 @@ export default function ChapterApp() {
   const [records, setRecords] = useState<CompletedLife[]>([]);
   const [ending, setEnding] = useState<CompletedLife | null>(null);
   const [rereading, setRereading] = useState(false);
+  const [appearanceDraft, setAppearanceDraft] = useState<{ runId: string; value: CharacterAppearance }>();
+  const [savingAppearance, setSavingAppearance] = useState(false);
+  const [appearanceSaveFailed, setAppearanceSaveFailed] = useState(false);
+  const appearanceHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const firstMorning = useRef(false);
   useAudioUnlock();
@@ -68,7 +74,8 @@ export default function ChapterApp() {
       setRecords(saved);
       const next = result.stage;
       setStage(next);
-      if (next?.phase === 'playing' && next.game.life && compareTime(now(next.game), next.game.life.deadline) >= 0) {
+      if (next?.phase === 'intro') setScreen('intro');
+      else if (next?.phase === 'playing' && next.game.life && compareTime(now(next.game), next.game.life.deadline) >= 0) {
         await finish(next);
       } else if (next && endingFor(next)) setScreen('lobby');
       else if (next && next.phase !== 'playing') settled(next);
@@ -87,23 +94,76 @@ export default function ChapterApp() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
   }, [stage, problem, screen, finish]);
 
+  const intro = stage?.phase === 'intro' ? stage : null;
+  const appearance = appearanceDraft && appearanceDraft.runId === intro?.progress.runId ? appearanceDraft.value : DEFAULT_APPEARANCE;
+  const chooseAppearance = screen === 'intro' && intro?.progress.phase === 'appearance' && !problem;
+  useLayoutEffect(() => {
+    if (chooseAppearance) appearanceHeading.current?.focus({ preventScroll: true });
+  }, [chooseAppearance]);
+
+  const checkStartProblem = (reason: ChapterProblem) => {
+    if (reason === 'conflict' || reason === 'corrupt' || reason === 'unsupportedVersion') setProblem(reason);
+  };
+
   const start = async (name: string, restart: boolean) => {
     const session = stage?.phase === 'playing' ? stage : null;
     if (!!session !== restart) return false;
     const previous = session?.cursor() ?? (stage && stage.phase !== 'playing' ? chapterCursor(stage.progress) : null);
     try {
-      const result = await beginChapter(name, previous, setProblem, true);
-      if (!result.ok) { setProblem(result.reason); return false; }
+      const result = await beginChapterIntro(name, previous, setProblem);
+      if (!result.ok) {
+        checkStartProblem(result.reason);
+        return false;
+      }
       saveOpen(false);
+      setAppearanceDraft(undefined);
+      setAppearanceSaveFailed(false);
+      setStage(result.stage);
+      setScreen('intro');
+      return true;
+    } catch { return false; }
+  };
+
+  const finishPrologue = async () => {
+    if (!intro || busy.current) return false;
+    busy.current = true;
+    try {
+      const result = await intro.finishPrologue();
+      if (!result.ok) {
+        checkStartProblem(result.reason);
+        return false;
+      }
+      setStage(result.stage);
+      return true;
+    } catch { return false; }
+    finally { busy.current = false; }
+  };
+
+  const startFirstMorning = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!intro || busy.current) return;
+    busy.current = true;
+    setSavingAppearance(true);
+    setAppearanceSaveFailed(false);
+    try {
+      const result = await intro.start(appearance);
+      if (!result.ok) {
+        checkStartProblem(result.reason);
+        setAppearanceSaveFailed(true);
+        return;
+      }
       firstMorning.current = true;
       setStage(result.session);
-      setScreen('opening');
-      return true;
-    } catch { setProblem('storageFailure'); return false; }
+      setScreen('playing');
+    } catch { setAppearanceSaveFailed(true); }
+    finally {
+      busy.current = false;
+      setSavingAppearance(false);
+    }
   };
 
   const nextMorning = async () => {
-    if (!stage || stage.phase === 'playing' || busy.current) return;
+    if (!stage || stage.phase === 'playing' || stage.phase === 'intro' || busy.current) return;
     busy.current = true;
     try {
       let arrival = stage;
@@ -123,7 +183,7 @@ export default function ChapterApp() {
   };
 
   const session = stage?.phase === 'playing' ? stage : null;
-  const transition = stage && stage.phase !== 'playing' ? stage.progress : null;
+  const transition = stage && stage.phase !== 'playing' && stage.phase !== 'intro' ? stage.progress : null;
   const age = transition && (transition.phase === 'choice' ? LIFE_AGES[transition.chapter] : transition.age);
   const scene = age && LANDSCAPES[age];
   const previous = transition?.history.at(-1);
@@ -144,8 +204,11 @@ export default function ChapterApp() {
           setProblem(null); setStage(null); setScreen('loading'); setAttempt(n => n + 1);
         }}>기록 다시 읽기</button>}
       </div></main>
-    ) : session && screen === 'opening' ? (
-      <Opening name={session.game.name} from={0} still={false} onDone={() => setScreen('playing')} />
+    ) : intro && screen === 'intro' ? (
+      intro.progress.phase === 'prologue' ? <Opening name={intro.name} onDone={finishPrologue} /> : (
+        <CharacterSetup appearance={appearance} onChange={value => setAppearanceDraft({ runId: intro.progress.runId, value })}
+          onStart={startFirstMorning} busy={savingAppearance} saveFailed={appearanceSaveFailed} heading={appearanceHeading} />
+      )
     ) : session && screen === 'playing' ? (
       <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {
         if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }

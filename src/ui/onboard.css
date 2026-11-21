@@ -12,6 +12,7 @@
 .opening .cut-next { position: absolute; right: 16px; bottom: 12px; gap: 4px; z-index: 3; background: var(--sun); color: #191f31; box-shadow: inset 0 -2px var(--sun-deep); }
 .opening .cut-next:active { box-shadow: none; }
 .opening .cut-next:focus-visible { outline-color: #191f31; }
+.opening-save-error { position: absolute; right: 16px; bottom: calc(var(--ui-touch) + 22px); left: 16px; z-index: 4; margin: 0; padding: 8px 12px; background: var(--sheet); color: var(--sun); }
 .opening .cap { position: absolute; left: 16px; max-width: 358px; box-sizing: border-box; padding: 12px 18px 14px 16px; background: rgba(13, 18, 33, 0.86); display: flex; flex-direction: column; z-index: 2; }
 .opening .cap .ln { display: block; white-space: nowrap; color: #fffaea; opacity: 0; transform: translateY(6px); transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out); }
 .opening .cap .ln.on { opacity: 1; transform: none; }

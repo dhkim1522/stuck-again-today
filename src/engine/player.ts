@@ -18,6 +18,7 @@ import { ACCOUNT_MOOD } from '../data/conditions.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, isMarketOpen, playerStart, type GameTime } from './clock.ts';
 import { accountMood, specialDaysOf, todayConditions, type AccountSnapshot, type TodayConditions } from './conditions.ts';
+import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute } from './chapterEvents.ts';
 import type { EventState, NewsItem } from './events.ts';
 import { Rng } from './rng.ts';
 import type { World } from './world.ts';
@@ -140,6 +141,8 @@ export interface DayRecord {
 
 export interface Account {
   retired?: boolean;
+  /** 이 장의 2.0 생활 카드 배치 기준. */
+  lifeEventAge?: number;
   version: 1;
   seed: string;
   /** 처음 시작한 거래일 번호 */
@@ -596,7 +599,7 @@ function drawCard(a: Account, world: GameWorld, day: number, minute: number): Ca
   const always = eligible.filter((c) => c.always);
   let pool: LifeCard[];
   if (always.length) pool = always;
-  else if (roll < LIFE_CARD_DAILY_CHANCE) pool = eligible;
+  else if (a.lifeEventAge !== undefined || roll < LIFE_CARD_DAILY_CHANCE) pool = eligible;
   else return null;
   if (!pool.length) return null;
   const total = pool.reduce((s, c) => s + c.weight, 0);
@@ -740,12 +743,54 @@ export function pickScreenLine(
 
 // ───────────────────────── 정산 (시간이 흐르며 일어나는 일) ─────────────────────────
 
+const WEEK_TWO_MONITOR_OFFSET = 6;
+
 function firstWeekStory(a: Account, day: number) {
-  return a.firstWeekStories ? FIRST_WEEK_STORIES.find((story) => story.offset === day - a.startDay) : undefined;
+  if (!a.firstWeekStories) return undefined;
+  const offset = day - a.startDay;
+  const monitor = FIRST_WEEK_STORIES[1];
+  if (a.lifeEventAge !== undefined) {
+    const oldMonitor = a.cards.some(card => card.card === monitor.card && card.day === a.startDay + monitor.offset);
+    if (offset === WEEK_TWO_MONITOR_OFFSET) return oldMonitor ? undefined : monitor;
+    if (offset === monitor.offset) return oldMonitor ? monitor : undefined;
+  }
+  return FIRST_WEEK_STORIES.find(story => story.offset === offset);
 }
 
 export function isFirstWeekCard(a: Account, card: CardShown): boolean {
   return firstWeekStory(a, card.day)?.card === card.card;
+}
+
+function fixedLifeCard(a: Account, day: number) {
+  return a.firstDayDinner && day === a.startDay
+    ? { card: COWORKER_DINNER_ID, minute: COWORKER_DINNER_MINUTE }
+    : firstWeekStory(a, day);
+}
+
+function calendarLifeCard(a: Account, world: GameWorld, day: number, before: number): boolean {
+  return LIFE_CARDS.some(card => {
+    if (!card.always || card.weight <= 0 || (a.retired && card.employedOnly)) return false;
+    if (a.cards.some(c => c.card === card.id && c.day < before && day - c.day < card.cooldown)) return false;
+    const when = card.when;
+    return (!when?.months || when.months.includes(Number(world.calendar.dateOf(day).slice(5, 7))))
+      && (!when?.special || when.special.some(s => specialDaysOf(world.calendar, day, a.startDay).includes(s)));
+  });
+}
+
+function chapterLifeCardDue(a: Account, world: GameWorld, day: number): boolean {
+  const offset = day - a.startDay;
+  const block = chapterLifeBlock(offset);
+  if (!block) return false;
+  const blockStart = a.startDay + block[0]!;
+  return chapterLifeDay(a.seed, a.lifeEventAge!, offset, block.map(offset => {
+    const time = a.startDay + offset;
+    return {
+      offset,
+      fixed: !!fixedLifeCard(a, time),
+      used: a.cards.some(c => c.day === time),
+      special: calendarLifeCard(a, world, time, blockStart),
+    };
+  }));
 }
 
 function chosenFirstWeekCard(a: Account, day: number): CardShown | undefined {
@@ -768,18 +813,21 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
   const from = a.at;
   // 저녁에 나오던 버전에서 같은 날 출근 뒤 기록을 이어 열면 옮겨진 카드도 준비한다.
   const moved = firstWeekStory(a, from.day);
-  if (moved && from.minute >= moved.minute && !a.cards.some((c) => c.day === from.day && c.card === moved.card)) {
+  if (moved && from.minute >= moved.minute && !a.cards.some(c => c.day === from.day &&
+    (a.lifeEventAge !== undefined || c.card === moved.card))) {
     cardStep(a, world, { day: from.day, minute: moved.minute }, world.calendar.dateOf(from.day), moved.card);
   }
   if (elapsed === 0) return;
   for (let day = from.day; day <= to.day; day++) {
     const date = world.calendar.dateOf(day);
-    const story = a.firstDayDinner && day === a.startDay
-      ? { card: COWORKER_DINNER_ID, minute: COWORKER_DINNER_MINUTE }
-      : firstWeekStory(a, day);
+    const story = fixedLifeCard(a, day);
+    const lifePacing = a.lifeEventAge !== undefined;
+    const minute = story?.minute ?? (lifePacing ? chapterLifeMinute(a.seed, date) : cardMinute(a.seed, date));
     const steps: { minute: number; run: () => void }[] = [
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
-      { minute: story?.minute ?? cardMinute(a.seed, date), run: () => cardStep(a, world, a.at, date, story?.card) },
+      { minute, run: () => {
+        if (!lifePacing || chapterLifeCardDue(a, world, day)) cardStep(a, world, a.at, date, story?.card);
+      } },
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: TIME.afterClose, run: () => closeDay(a, world, day) },
     ];

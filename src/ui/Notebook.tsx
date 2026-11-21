@@ -7,7 +7,7 @@ import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { investProfit, lifeFollowUp, livingCosts, portfolio } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
-import { monthBudget } from './budget.ts';
+import { chapterAssetSummary, monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
 import type { Game } from './game.ts';
@@ -39,6 +39,7 @@ export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: bo
 
 export function Notebook({
   game,
+  chapterStartCash,
   t,
   tab,
   enter,
@@ -49,6 +50,7 @@ export function Notebook({
   onChapterAdvance,
 }: {
   game: Game;
+  chapterStartCash?: number;
   t: GameTime;
   tab: NoteTab;
   /** 위에서 내려앉는 움직임 (화면 확인용 -still이면 없이) */
@@ -61,6 +63,7 @@ export function Notebook({
   onClose: () => void;
   onChapterAdvance?: () => void;
 }) {
+  const tabLabel = (k: NoteTab) => k === 'home' && chapterStartCash !== undefined ? '자산 내역' : TAB[k];
   const page = useRef<HTMLDivElement>(null);
   const pickTab = (k: NoteTab) => {
     setFlip((n) => n + 1);
@@ -100,14 +103,14 @@ export function Notebook({
               aria-selected={tab === k}
               onClick={() => k !== tab && pickTab(k)}
             >
-              <span>{TAB[k]}</span>
+              <span>{tabLabel(k)}</span>
               {k === 'diary' && tab !== 'diary' && fresh && <i className="new" aria-label="새 일기" />}
             </button>
           ))}
         </div>
         <div className="nb-page" ref={page}>
-          <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
-            {tab === 'home' && <HomePage game={game} t={t} />}
+          <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={tabLabel(tab)}>
+            {tab === 'home' && <HomePage game={game} t={t} chapterStartCash={chapterStartCash} />}
             {tab === 'goal' && (game.life ? <ChapterGoal game={game} t={t} onAdvance={onChapterAdvance} /> : <GoalPage game={game} t={t} />)}
             {tab === 'diary' && <DiaryPage game={game} t={t} />}
             {tab === 'dex' && <DexView game={game} />}
@@ -159,10 +162,13 @@ function PageHead({ title, side }: { title: string; side: string }) {
 // ───────── 가계부: 현금, 이번 달 수입·지출 (시안 notebook.src.html #home) ─────────
 // 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 그달 합이 +면 수입, −면 지출.
 
-function HomePage({ game, t }: { game: Game; t: GameTime }) {
+function HomePage({ game, t, chapterStartCash }: { game: Game; t: GameTime; chapterStartCash?: number }) {
   const [expanded, setExpanded] = useState<'income' | 'expense' | null>(null);
   const a = game.account;
   const b = monthBudget(a, game.world.calendar, t);
+  const month = Number(b.month.slice(5));
+  const assets = chapterStartCash === undefined ? undefined : chapterAssetSummary(a, game.world, t, chapterStartCash);
+  const balance = assets?.netWorth ?? a.cash;
   const date = game.world.calendar.dateOf(t.day);
   const costs = livingCosts(a);
   const got = b.salary.received;
@@ -178,11 +184,30 @@ function HomePage({ game, t }: { game: Game; t: GameTime }) {
 
   return (
     <>
-      <PageHead title={`${Number(b.month.slice(5))}월 가계부`} side={dateLabel(date)} />
+      <PageHead title={assets ? '자산 내역' : `${month}월 가계부`} side={dateLabel(date)} />
       <div className="nb-balance">
-        <span className="t9 ps">현재 현금</span>
-        <strong className={a.cash < 0 ? 'down' : undefined}>{won(a.cash)}<small>원</small></strong>
+        <span className="t9 ps">{assets ? '현재 순자산' : '현재 현금'}</span>
+        <strong className={balance < 0 ? 'down' : undefined}>{won(balance)}<small>원</small></strong>
+        {assets && <span className="t9 ps nb-asset-cash">현재 현금 {won(a.cash)}원</span>}
       </div>
+      {assets && (
+        <>
+          <section className="nb-chapter-assets" aria-labelledby="nb-chapter-assets-title">
+            <h3 id="nb-chapter-assets-title">이번 장</h3>
+            <dl>
+              <div className="kv">
+                <dt>투자 손익</dt>
+                <dd className={amountTone(assets.investment)}>{signedWon(assets.investment)}</dd>
+              </div>
+              <div className="kv">
+                <dt>생활 수지</dt>
+                <dd className={amountTone(assets.living)}>{signedWon(assets.living)}</dd>
+              </div>
+            </dl>
+          </section>
+          <h3 className="nb-asset-month">{month}월 수입·지출</h3>
+        </>
+      )}
       <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role="group">
         {([
           ['income', '이번 달 수입', inSum],

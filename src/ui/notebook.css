@@ -50,6 +50,13 @@
 }
 .nb-balance strong { font-size: 30px; line-height: 1.12; overflow-wrap: anywhere; }
 .nb-balance strong small { font-size: 17px; margin-left: 3px; }
+.nb-asset-cash { overflow-wrap: anywhere; }
+.nb-chapter-assets { padding: 12px 0; border-block: 1px solid var(--line); }
+.nb-chapter-assets h3, .nb-asset-month { margin: 0; font-size: 18px; line-height: 22px; }
+.nb-chapter-assets dl { display: grid; gap: 4px; margin: 8px 0 0; }
+.nb-chapter-assets dd { margin: 0 0 0 auto; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.nb-chapter-assets dd.sub { color: var(--ink); }
+.nb-asset-month { margin-top: 12px; }
 .nb-budget-totals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -116,7 +116,8 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
     !integer(v.cash) || !integer(v.base) || !integer(v.flow) || !integer(v.livingPaidThrough) ||
     v.startDay > dateToEpochDay(market.entryDate) - dateToEpochDay(market.startDate) ||
     v.at.day > dateToEpochDay('9999-12-31') - dateToEpochDay(market.startDate) ||
-    (v.retired !== undefined && typeof v.retired !== 'boolean') || typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
+    (v.retired !== undefined && typeof v.retired !== 'boolean') ||
+    (v.lifeEventAge !== undefined && !count(v.lifeEventAge)) || typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
   const holdings = Object.entries(v.holdings).every(([id, h]) =>
     named(id) && object(h) && count(h.qty) && h.qty > 0 && finite(h.avg) && h.avg >= 0);
   const credit = v.credit;

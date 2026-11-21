@@ -14,6 +14,7 @@ import { weekday } from '../engine/calendar.ts';
 import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
+import type { ChapterBreaking } from './chapterBreaking.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { WORLD_NOTICE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
@@ -140,6 +141,8 @@ export interface Game {
   note?: NoteState;
   calls?: Call[];
   firstDayPhase?: FirstDayPhase;
+  /** 이 거래일 실제 자동으로 연 속보. 2.0 진행 저장과 함께 보존한다. */
+  breaking?: ChapterBreaking;
   /** 다음 소식까지 감는 중 (fastForward.ts, 저장하지 않는다) */
   ff?: FastForward;
 }
@@ -531,7 +534,7 @@ export function restoreSave(data: string): Game | null {
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
-  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
+  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking };
 }
 
 export function saveData(g: Game): string {

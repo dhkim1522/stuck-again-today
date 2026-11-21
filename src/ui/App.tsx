@@ -11,10 +11,11 @@ import type { WeekendPlace } from '../data/weekend.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
-import { buy, cardText, conditionsFor, investProfit, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { buy, cardText, conditionsFor, investProfit, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, strongest, verdictOf } from './breaking.ts';
+import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
 import { track } from './metrics.ts';
@@ -33,7 +34,7 @@ import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
-import { blindDateCard, blindDateCardDetails, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, type BlindDateCard as BlindDateCardId } from './blindDate.ts';
+import { blindDateCard, blindDateCardDetails, blindDateUrgent, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, type BlindDateCard as BlindDateCardId } from './blindDate.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -480,7 +481,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
-type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean };
+type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -784,21 +785,34 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
   const [queue, setQueue] = useState<NewsEntry[]>([]);
   const [orderStock, setOrderStock] = useState<string | null>(null);
   const ordering = !anim && open && view.kind === 'stock' && orderStock === view.id ? orderStock : null;
-  const readyNews = ordering ? queue.filter((e) => affectsOrder(e.item, ordering)) : queue;
-  const orderNotice = ordering ? queue.find((e) => !affectsOrder(e.item, ordering))?.item : undefined;
+  const chapterPacing = !!game.life;
+  const dueNews = chapterPacing ? canOpenChapterBreaking(game, t)
+    ? queue.filter(entry => inChapterBreakingQueue(game, entry, t)) : [] : queue;
+  const readyNews = ordering ? dueNews.filter(entry => affectsOrder(entry.item, ordering)) : dueNews;
+  const orderNotice = !chapterPacing && ordering ? queue.find(e => !affectsOrder(e.item, ordering))?.item : undefined;
+  const enqueueNews = (entries: NewsEntry[]) => setQueue(items => {
+    if (!chapterPacing) return [...items, ...entries];
+    const unique = new Map(items.map(entry => [entry.item.id, entry]));
+    for (const entry of entries) if (!game.seen.includes(entry.item.id)) unique.set(entry.item.id, entry);
+    return [...unique.values()];
+  });
   // 화면 확인용 -calls: 그날 판단 셋을 고른 계좌 (결산의 오늘의 판단)
   useState(() => devFlags.includes('calls') && devCalls(game));
-  const [shown, setShown] = useState<Shown | null>(() => devEvent(game, t));
+  const [newsView, setShown] = useState<Shown | null>(() => devEvent(game, t));
+  const shown = newsView?.automatic && newsView.entry.day !== t.day ? null : newsView;
   // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
   const quietNews = useRef(new Set<string>());
-  const [alert, setAlert] = useState<TopAlertItem | null>(null);
-  const [card, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
+  const [notification, setAlert] = useState<(TopAlertItem & { day?: number }) | null>(null);
+  const alert = notification?.day !== undefined && notification.day !== t.day ? null : notification;
+  const [lifeView, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
+  const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
+    && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
   const [story, setStory] = useState<BlindDateCardId | null>(null);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
-  const dismissedStory = useRef<string | null>(null);
   const storyId = blindDateCard(game, t);
-  const storyKey = storyId ? `${storyId}:${t.day}` : null;
+  const storyKey = storyId ? `story-dismissed:${storyId}` : undefined;
+  const storyDismissed = !!storyKey && game.seen.includes(storyKey);
   const storyOpen = story != null && (story === storyId || pendingStory);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
@@ -880,7 +894,7 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || characterInfo || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || characterInfo || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -948,11 +962,16 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
     // 다음 소식까지 감는 중: 멈출 자리가 첫 소식이라 그사이 소식은 없다. 멈출 때 그 분의 소식을 띄운다(ffFinish)
     if (game.ff) return;
     // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
-    if (t.day !== p.day || t.minute - p.minute > 10) return;
+    const jumped = t.day !== p.day || t.minute - p.minute > 10;
+    if (chapterPacing && (jumped || nextChapterBreakingAt(game, t.day) === undefined)) {
+      setQueue(q => q.length ? [] : q);
+    }
+    if (jumped) return;
     const hidden = document.hidden;
-    if (!hidden || !game.lastSeen || !isAway(game.lastSeen.at, t)) {
+    if (chapterPacing ? !hidden && nextChapterBreakingAt(game, t.day) !== undefined
+      : !hidden || !game.lastSeen || !isAway(game.lastSeen.at, t)) {
       const fresh = newsBetween(p, t, game.world);
-      if (fresh.length) setQueue((q) => [...q, ...fresh]);
+      if (fresh.length) enqueueNews(fresh);
     }
     if (!chapterEdition) notifyBetween(game, p, t, hidden);
   }, [t]);
@@ -1024,14 +1043,50 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
       });
       return;
     }
-    if (storyId && dismissedStory.current !== storyKey && !ffShow && !open && !note && !settings && !characterInfo) {
+    const rec = crossedSettlement.current ?? unseenSettle(game, t);
+    const dueSettle = rec && (rec.day < t.day || t.minute >= TIME.afterClose) ? rec : undefined;
+    const showSettlement = (record: DayRecord) => {
+      crossedSettlement.current = undefined;
+      play('settle');
+      setSettle(record);
+    };
+    const showNews = () => {
+      const first = readyNews[0];
+      if (!first) return false;
+      let entry = first;
+      const audible = chapterPacing || !quietNews.current.has(entry.item.id);
+      if (audible) {
+        entry = readyNews[strongest(readyNews, game.account, t, game.world)]!;
+        if (!chapterPacing) for (const other of readyNews) if (other !== entry) quietNews.current.add(other.item.id);
+      }
+      if (chapterPacing && !recordChapterBreaking(game, entry, now(game))) return false;
+      quietNews.current.delete(entry.item.id);
+      setQueue(items => items.filter(item => item.item.id !== entry.item.id));
+      markSeen(game, entry.item.id);
+      recordDex(game, entry);
+      setShown({ entry, audible, automatic: chapterPacing });
+      return true;
+    };
+    const showStory = () => {
+      if (!storyId || storyDismissed || open || note || settings || characterInfo || ffShow) return false;
       play('life');
       setStory(storyId);
-      return;
-    }
+      return true;
+    };
+    if (chapterPacing) {
+      if (note || settings || fw || characterInfo || ffShow || compareTime(now(game), game.life!.deadline) >= 0) return;
+      if (dueSettle && !ordering) {
+        showSettlement(dueSettle);
+        return;
+      }
+      if (blindDateUrgent(game, t) && showStory()) return;
+      if (ordering && showNews()) return;
+      if (showStory() || showNews() || ordering) return;
+    } else if (showStory()) return;
     const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
     if (c && (!open || !alerted.current.has(c.key))) {
       const openCard = () => {
+        if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== t.day) return;
         markSeen(game, `card:${c.key}`);
         setAlert(null);
         setCard(c);
@@ -1039,31 +1094,11 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
       play('life');
       if (open) {
         alerted.current.add(c.key); // 알림을 놓치면 폰을 닫을 때 모달로 뜬다
-        setAlert({ tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
+        setAlert({ day: chapterPacing ? t.day : undefined, tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
       } else openCard();
       return;
     }
-    // 주문과 무관해 기다리는 기사는 큐에 둔 채, 지금 열 수 있는 소식만 고른다.
-    if (readyNews.length) {
-      let e = readyNews[0]!;
-      const audible = !quietNews.current.has(e.item.id);
-      if (audible) {
-        e = readyNews[strongest(readyNews, game.account, t, game.world)]!;
-        for (const x of readyNews) if (x !== e) quietNews.current.add(x.item.id);
-      }
-      quietNews.current.delete(e.item.id);
-      setQueue(queue.filter((x) => x !== e));
-      markSeen(game, e.item.id);
-      recordDex(game, e);
-      setShown({ entry: e, audible });
-      return;
-    }
-    const rec = crossedSettlement.current ?? unseenSettle(game, t);
-    if (rec && (rec.day < t.day || t.minute >= TIME.afterClose)) {
-      crossedSettlement.current = undefined;
-      play('settle');
-      setSettle(rec);
-    }
+    if (!chapterPacing && !showNews() && dueSettle) showSettlement(dueSettle);
   });
   // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).
   // 게임을 연 뒤에 온 것만. 친구 창이 열려 있으면 목록의 점으로 충분해서 띄우지 않는다. 누르면 그 친구와의 대화로
@@ -1488,13 +1523,20 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
   };
   /** 감기를 끝낸다 (다 감았거나 stopped: 눌러서 멈춤). 그 분에 온 소식·카드·결산은 평소처럼 창으로 */
   const ffFinish = (stopped: boolean) => {
+    const from = game.ff?.from;
     const at = endFastForward(game);
     setFfShow(null);
     if (!at) return;
     if (stopped) ffStopped.current = performance.now();
     ffOut.current = performance.now();
     // 감는 동안은 소식을 모으지 않았다(그사이에는 없다). 멈춘 그 분의 소식이 창으로 뜨게
-    watched.current = { day: at.day, minute: at.minute - 1 };
+    if (chapterPacing && from) {
+      if (nextChapterBreakingAt(game, at.day) !== undefined) {
+        const fresh = newsBetween(from, at, game.world);
+        if (fresh.length) enqueueNews(fresh);
+      }
+      watched.current = at;
+    } else watched.current = { day: at.day, minute: at.minute - 1 };
     setT(tick(game));
   };
   /** ▶▶| 다음 소식까지 감기. 감는 중에 누르면 멈춘다. 기기 설정이 움직임 줄이기면 연출 없이 바로 그 시각으로 */
@@ -1502,7 +1544,7 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
     if (game.ff) return ffFinish(true);
     if (performance.now() - ffStopped.current < 400) return; // 방금 이 단추를 눌러 멈췄다
     const from = tick(game);
-    const stop = nextStop(game, from);
+    const stop = nextStop(game, from, queue);
     if (!stop) return;
     const minutes = stop.at.minute - from.minute;
     track('ff', { why: stop.why, minutes });
@@ -1553,7 +1595,7 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
   const showReceipt = (result: ChoiceReceipt) => {
     if (result.minutes && !firstDayPhase) {
       const fresh = newsDuringChoice(watched.current, result.to, game.world);
-      if (fresh.length) setQueue((q) => [...q, ...fresh]);
+      if (fresh.length) enqueueNews(fresh);
     }
     if (result.to.day > result.from.day) crossedSettlement.current = unseenSettle(game, result.from);
     watched.current = result.to;
@@ -1574,7 +1616,7 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
     else setT(tick(game));
   };
   const dismissStory = () => {
-    dismissedStory.current = storyKey;
+    if (storyKey) markSeen(game, storyKey);
     setStory(null);
   };
   const chooseStory = async (accept: boolean) => {
@@ -1592,8 +1634,10 @@ export function Play({ game, firstMorning, onLobby, onChapterAdvance }: {
       setPendingStory(false);
     }
   };
-  const storyAlert = storyId && !ordering && !guideCovered && (open || dismissedStory.current === storyKey)
-    ? { tag: '생활', life: true, title: blindDateCardDetails(storyId).title, open: () => setStory(storyId) }
+  const storyAlert = storyId && !ordering && !guideCovered && (open || storyDismissed)
+    ? { tag: '생활', life: true, title: blindDateCardDetails(storyId).title, open: () => {
+      if (blindDateCard(game, now(game)) === storyId) setStory(storyId);
+    } }
     : null;
   const visibleAlert = alert ?? storyAlert;
 

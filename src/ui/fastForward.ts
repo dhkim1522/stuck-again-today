@@ -7,7 +7,8 @@ import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { loadAccount, saveAccount, sync } from '../engine/player.ts';
 import type { Game } from './game.ts';
-import { newsBetween } from './news.ts';
+import { newsBetween, type NewsEntry } from './news.ts';
+import { inChapterBreakingQueue, nextChapterBreakingAt } from './chapterBreaking.ts';
 import { nextBlindDateMinute } from './blindDate.ts';
 
 /** 어디서 멈추나: 새 소식(사건 창), 생활 카드, 20:00 결산 */
@@ -22,12 +23,20 @@ export function canFastForward(t: GameTime): boolean {
  * 지금(t) 뒤에 처음 오는 멈출 자리. 소식이 결산 뒤에만 있으면 결산에서 멈춘다.
  * 생활 카드는 오늘 뜰지·언제 뜰지가 날짜 시드로 정해져 있어, 계좌를 베껴 결산까지 정산해 보고 안다(진짜 계좌는 그대로)
  */
-export function nextStop(g: Game, t: GameTime): { at: GameTime; why: FfStop } | null {
+export function nextStop(g: Game, t: GameTime, queued: readonly NewsEntry[] = []): { at: GameTime; why: FfStop } | null {
   if (!canFastForward(t)) return null;
   const end = { day: t.day, minute: TIME.afterClose };
   let best: { at: GameTime; why: FfStop } = { at: end, why: 'settle' };
-  const news = newsBetween(t, end, g.world)[0];
-  if (news && news.item.minute < best.at.minute) best = { at: { day: t.day, minute: news.item.minute }, why: 'news' };
+  const first = g.life ? nextChapterBreakingAt(g, t.day) : t.minute;
+  if (first !== undefined) {
+    const candidates = newsBetween(t, end, g.world);
+    const waiting = g.life && queued.some(entry => inChapterBreakingQueue(g, entry, t));
+    const news = g.life ? candidates.find(entry => !g.seen.includes(entry.item.id)) : candidates[0];
+    const minute = waiting
+      ? Math.max(first, Math.floor(t.minute) + 1)
+      : Math.max(first, news?.item.minute ?? Infinity);
+    if (minute < best.at.minute) best = { at: { day: t.day, minute }, why: 'news' };
+  }
   const copy = loadAccount(saveAccount(g.account));
   sync(copy, g.world, end);
   const card = copy.cards

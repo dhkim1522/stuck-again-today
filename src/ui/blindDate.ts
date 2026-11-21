@@ -5,6 +5,7 @@ import { TIME } from '../data/time.ts';
 import { epochDayToDate } from '../engine/calendar.ts';
 import { advance, compareTime, type GameTime } from '../engine/clock.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
+import { BLIND_DATE_DAYS as D } from '../engine/chapterEvents.ts';
 import { sync } from '../engine/player.ts';
 import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
@@ -94,21 +95,21 @@ function openWindows(game: Game): Window[] {
   const at = (offset: number, minute: number): GameTime => ({ day: start + offset, minute });
   const windows: Window[] = [];
   if (life.age === 29) {
-    windows.push({ step: 'offer', from: at(1, 12 * 60 + 30), until: at(4, TIME.afterClose),
+    windows.push({ step: 'offer', from: at(D.offer, 12 * 60 + 30), until: at(D.weekend, TIME.afterClose),
       missed: '소개팅 제안은 확인하지 못한 채 지나갔다.' });
-    if (has(game, 'offer', 'yes')) windows.push({ step: 'weekend', from: at(4, TIME.afterClose), until: at(5, TIME.wakeMinute),
+    if (has(game, 'offer', 'yes')) windows.push({ step: 'weekend', from: at(D.weekend, TIME.afterClose), until: at(D.contact, TIME.wakeMinute),
       missed: '주말에 만나기로 했지만 약속은 이루어지지 않았다.', promised: true });
-    if (has(game, 'weekend', 'yes')) windows.push({ step: 'contact', from: at(5, TIME.preOpen), until: at(7, 18 * 60),
+    if (has(game, 'weekend', 'yes')) windows.push({ step: 'contact', from: at(D.contact, TIME.preOpen), until: at(D.tea, 18 * 60),
       missed: '첫 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.' });
-    if (has(game, 'contact', 'yes')) windows.push({ step: 'tea', from: at(7, 18 * 60), until: at(7, TIME.afterClose),
+    if (has(game, 'contact', 'yes')) windows.push({ step: 'tea', from: at(D.tea, 18 * 60), until: at(D.tea, TIME.afterClose),
       missed: '다시 만나기로 했지만 약속은 이루어지지 않았다.', promised: true });
-    if (has(game, 'tea', 'yes')) windows.push({ step: 'continue', from: at(8, TIME.preOpen), until: life.deadline,
+    if (has(game, 'tea', 'yes')) windows.push({ step: 'continue', from: at(D.followUp, TIME.preOpen), until: life.deadline,
       missed: '두 번째 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.' });
   }
   if (life.age === 35 && has(game, 'weekend', 'yes') && !has(game, 'contact', 'no') && !has(game, 'continue', 'no')) {
-    windows.push({ step: 'reconnect', from: at(1, TIME.preOpen), until: at(3, 18 * 60),
+    windows.push({ step: 'reconnect', from: at(D.reconnect, TIME.preOpen), until: at(D.reunion, 18 * 60),
       missed: '오랜만에 온 연락은 확인하지 못한 채 지나갔다.' });
-    if (has(game, 'reconnect', 'yes')) windows.push({ step: 'reunion', from: at(3, 18 * 60), until: at(3, TIME.afterClose),
+    if (has(game, 'reconnect', 'yes')) windows.push({ step: 'reunion', from: at(D.reunion, 18 * 60), until: at(D.reunion, TIME.afterClose),
       missed: '오랜만에 만나기로 한 약속은 이루어지지 않았다.', promised: true });
   }
   return windows.filter(({ step }) => !has(game, step, 'yes') && !has(game, step, 'no'));
@@ -121,6 +122,12 @@ function activeWindow(game: Game, t: GameTime) {
 export function blindDateCard(game: Game, t: GameTime): BlindDateCard | undefined {
   const step = activeWindow(game, t)?.step;
   if (step !== 'weekend') return step;
+}
+
+export function blindDateUrgent(game: Game, t: GameTime): boolean {
+  const window = activeWindow(game, t);
+  return window !== undefined && window.step !== 'weekend' &&
+    window.until.day === t.day && window.until.minute - t.minute <= 60;
 }
 
 export function blindDateWeekend(game: Game, t: GameTime) {

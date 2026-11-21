@@ -3,6 +3,7 @@ import calm from '../assets/redesign/character-info/calm.webp';
 import happy from '../assets/redesign/character-info/happy.webp';
 import sad from '../assets/redesign/character-info/sad.webp';
 import type { GameTime } from '../engine/clock.ts';
+import { CharacterPortrait } from './CharacterPortrait.tsx';
 import { Icon } from './art.tsx';
 import { characterAge, characterDay } from './characterDay.ts';
 import { keepTabInside } from './dialogFocus.ts';
@@ -62,7 +63,11 @@ export function CharacterInfo({ game, t, swap, closer, onClose }: {
         <PanelHeader title="내 정보" closeLabel="내 정보 닫기" onClose={close} />
         <div className="character-info-content">
           <div className="character-info-card">
-            <div className="character-info-portrait"><img src={image} alt={alt} /></div>
+            <div className="character-info-portrait">
+              {game.appearance
+                ? <CharacterPortrait appearance={game.appearance} mood={mood} label={alt} />
+                : <img src={image} alt={alt} />}
+            </div>
             <dl>
               <dt>오늘 날짜</dt>
               <dd><time dateTime={date}>{year}년<br />{month}월 {day}일</time></dd>

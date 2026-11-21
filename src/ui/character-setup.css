@@ -1,0 +1,43 @@
+.character-setup-shade {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 15 29 / 69%);
+}
+
+.character-setup {
+  padding: 14px 12px;
+  max-height: calc(100% - 46px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.character-setup :is(h2, h3) { margin: 0; }
+.character-setup h2:focus { outline: none; }
+
+.character-setup-preview {
+  height: clamp(130px, calc(var(--stage-height) - 455px), 225px);
+  min-width: 0;
+  padding: 12px;
+  background: var(--ui-info-surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--ui-radius);
+}
+
+.character-setup-options { display: grid; gap: 6px; }
+
+.character-setup-choices {
+  display: flex;
+  gap: 6px;
+}
+
+.character-setup-choices .btn {
+  flex: 1 0 0;
+  min-width: 0;
+  padding: 0 2px;
+  overflow-wrap: anywhere;
+}
+
+.character-setup-choices .btn[aria-pressed="true"]:enabled {
+  background: var(--sun);
+  color: var(--sheet);
+}

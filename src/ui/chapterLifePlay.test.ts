@@ -9,22 +9,24 @@ const { newGame, now, skipMinutes, tick } = await import('./game.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession, enterNextAge, endingFor } = await import('./chapterPlay.ts');
 
-function start(cash: number) {
+function start(cash: number, appearance?: ChapterProgress['appearance']) {
   const game = newGame('봄', firstMarket.entryDate);
   game.account.cash = game.account.base = cash;
   const initial = createChapterProgress('five-ages', { market: firstMarket, age: 29, target: Math.max(0, Math.ceil(cash / 5)) },
     { ...game.account, cash: Math.max(0, cash) });
   const writes: ChapterProgress[] = [];
-  const session = playingSession(game, { ...initial, facts: [], startCash: cash, account: game.account }, vi.fn(),
+  const session = playingSession(game, { ...initial, facts: [], startCash: cash, account: game.account, appearance }, vi.fn(),
     async (_expected, next) => { writes.push(next); return { ok: true, progress: next }; });
   return { session, writes };
 }
 
 it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하고, 은퇴 뒤 월급 없이 완주한다', async () => {
-  let { session } = start(5_000_000);
+  const appearance = { hair: 'short', face: 'glasses' } as const;
+  let { session } = start(5_000_000, appearance);
   for (const age of LIFE_AGES) {
     const { game } = session;
     expect(game.life?.age).toBe(age);
+    expect(game.appearance).toEqual(appearance);
     const bought = buy(game.account, game.world, { day: game.account.startDay, minute: 600 }, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES);
     expect(bought.ok).toBe(true);
     skipMinutes(game, 1140 * 14);
@@ -34,6 +36,7 @@ it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하
     const result = await session.finishLife();
     if (!result.ok) throw Error(String(session.game.life?.age) + result.reason);
     expect(isChapterProgress(result.stage.progress)).toBe(true);
+    expect(result.stage.progress.appearance).toEqual(appearance);
     expect(result.stage.progress).toMatchObject({ settlement: { quote: { at, sales: [{ price: finalPrice }] } } });
     if (age === 67) {
       const ending = endingFor(result.stage)!;
@@ -44,6 +47,7 @@ it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하
     }
     const arrived = await enterNextAge(result.stage);
     if (!arrived.ok) throw Error(arrived.reason);
+    expect(arrived.stage.progress.appearance).toEqual(appearance);
     expect(arrived.stage.progress.startCash).toBe(result.stage.progress.account.cash);
     const started = await arrived.stage.start();
     if (!started.ok) throw Error(started.reason);
@@ -54,6 +58,7 @@ it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하
 it('적자 시작은 이익 목표가 열리지 않고 같은 적자 잔액으로 다음 장에 간다', async () => {
   const { session } = start(-8_000_000);
   const { game } = session;
+  expect(game.appearance).toBeUndefined();
   expect(await session.finishLife()).toMatchObject({ reason: 'belowTarget' });
   skipMinutes(game, 1140 * 10);
   const result = await session.finishLife();

@@ -5,6 +5,7 @@
 
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition } from '../edition.ts';
+import type { CharacterAppearance } from '../data/characterAppearance.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
@@ -114,6 +115,7 @@ export interface GuideState {
 }
 
 export interface Game {
+  appearance?: CharacterAppearance;
   life?: {
     chapter: number;
     age: number;

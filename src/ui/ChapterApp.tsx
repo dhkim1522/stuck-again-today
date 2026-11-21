@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CharacterAppearance } from '../data/characterAppearance.ts';
 import { LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -88,19 +89,24 @@ export default function ChapterApp() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
   }, [stage, problem, screen, finish]);
 
-  const start = async (name: string, restart: boolean) => {
+  const start = async (name: string, restart: boolean, appearance: CharacterAppearance) => {
     const session = stage?.phase === 'playing' ? stage : null;
     if (!!session !== restart) return false;
     const previous = session?.cursor() ?? (stage && stage.phase !== 'playing' ? chapterCursor(stage.progress) : null);
     try {
-      const result = await beginChapter(name, previous, setProblem, true);
-      if (!result.ok) { setProblem(result.reason); return false; }
+      const result = await beginChapter(name, previous, setProblem, true, appearance);
+      if (!result.ok) {
+        if (result.reason === 'conflict' || result.reason === 'corrupt' || result.reason === 'unsupportedVersion') {
+          setProblem(result.reason);
+        }
+        return false;
+      }
       saveOpen(false);
       firstMorning.current = true;
       setStage(result.session);
       setScreen('opening');
       return true;
-    } catch { setProblem('storageFailure'); return false; }
+    } catch { return false; }
   };
 
   const nextMorning = async () => {
@@ -185,7 +191,7 @@ export default function ChapterApp() {
         <button className="btn ui-action t11" onClick={() => setScreen('lobby')}>로비로</button>
       </div></main>
     ) : (
-      <StartView game={session?.game ?? null} onContinue={() => setScreen('playing')} onStart={start}
+      <StartView game={session?.game ?? null} customizeAppearance onContinue={() => setScreen('playing')} onStart={start}
         onRecords={records.length ? () => setScreen('records') : undefined} />
     )}
   </Stage>;

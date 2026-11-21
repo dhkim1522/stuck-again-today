@@ -4,6 +4,7 @@
 import { chapterEdition } from '../edition.ts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
+import { DEFAULT_APPEARANCE, type CharacterAppearance } from '../data/characterAppearance.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -55,6 +56,7 @@ import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
 import { CharacterInfo, CharacterInfoButton } from './CharacterInfo.tsx';
+import { CharacterSetup } from './CharacterSetup.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
@@ -252,46 +254,70 @@ export function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms:
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, onContinue, onStart, onRecords }: {
+export function StartView(props: {
   game: Game | null;
   onContinue: () => void;
-  onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
   onRecords?: () => void;
-}) {
-  const [step, setStep] = useState<'confirm' | 'start' | 'restart' | null>(null);
+} & (
+  | { customizeAppearance?: false; onStart: (name: string, restart: boolean) => boolean | Promise<boolean> }
+  | { customizeAppearance: true; onStart: (name: string, restart: boolean, appearance: CharacterAppearance) => boolean | Promise<boolean> }
+)) {
+  const { game, onContinue, onRecords, customizeAppearance } = props;
+  const [step, setStep] = useState<'confirm' | 'start' | 'restart' | 'appearance' | null>(null);
   const [name, setName] = useState('');
+  const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
   const [saveFailed, setSaveFailed] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  const appearanceHeading = useRef<HTMLHeadingElement>(null);
   const wasOpen = useRef(false);
+  const wasChoosingAppearance = useRef(false);
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const confirming = step === 'confirm';
-  const restarting = step === 'restart';
-  const enterName = restarting || (step === 'start' && !game);
+  const choosingAppearance = step === 'appearance';
+  const restarting = step === 'restart' || (choosingAppearance && !!game);
+  const enterName = step === 'restart' || (step === 'start' && !game);
+  const open = choosingAppearance || enterName || confirming;
   const backToLobby = () => {
     if (submitting.current) return;
     setStep(null);
     setSaveFailed(false);
   };
-  useBackStep(enterName || confirming, 1, backToLobby);
+  const backToName = () => {
+    if (submitting.current) return;
+    setStep(restarting ? 'restart' : 'start');
+    setSaveFailed(false);
+  };
+  useBackStep(open, 1, backToLobby);
+  useBackStep(choosingAppearance, 2, backToName, () => !submitting.current);
   useLayoutEffect(() => {
     if (confirming) cancel.current?.focus({ preventScroll: true });
-    else if (restarting) nameInput.current?.focus({ preventScroll: true });
-    else if (!enterName && wasOpen.current) launcher.current?.focus({ preventScroll: true });
-    wasOpen.current = enterName || confirming;
-  }, [confirming, enterName, restarting]);
+    else if (choosingAppearance) appearanceHeading.current?.focus({ preventScroll: true });
+    else if (enterName && (restarting || wasChoosingAppearance.current)) nameInput.current?.focus({ preventScroll: true });
+    else if (!open && wasOpen.current) launcher.current?.focus({ preventScroll: true });
+    wasOpen.current = open;
+    wasChoosingAppearance.current = choosingAppearance;
+  }, [choosingAppearance, confirming, enterName, open, restarting]);
   // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
   const scene = /^#start-(winter|snow|spring)(-|$)/.test(location.hash) ? startScene() : null;
   setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, rain: !scene } });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || submitting.current) return;
+    if (customizeAppearance && enterName) {
+      setStep('appearance');
+      return;
+    }
     submitting.current = true;
     setBusy(true);
+    setSaveFailed(false);
     try {
-      if (!await onStart(name.trim(), restarting)) setSaveFailed(true);
+      const saved = props.customizeAppearance
+        ? await props.onStart(name.trim(), restarting, appearance)
+        : await props.onStart(name.trim(), restarting);
+      if (!saved) setSaveFailed(true);
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -301,11 +327,17 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
   return (
     <main className={`view lobby${scene ? ' lobby-scene' : ''}`}>
       {scene && <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />}
-      <header className="lobby-title" inert={confirming}>
+      <header className="lobby-title" inert={confirming || choosingAppearance}>
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
-      {enterName ? (
+      {choosingAppearance ? (
+        <>
+          <div className="character-setup-shade" aria-hidden="true" />
+          <CharacterSetup appearance={appearance} onChange={setAppearance} onBack={backToName} onStart={submit}
+            busy={busy} saveFailed={saveFailed} heading={appearanceHeading} />
+        </>
+      ) : enterName ? (
         <form className="lobby-actions lobby-name ui-panel" onSubmit={submit} onKeyDown={(e) => {
           if (!busy && e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
         }}>
@@ -325,7 +357,9 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
           <div className="lobby-form-buttons">
             <button type="button" className="btn ui-action t11" disabled={busy} onClick={backToLobby}>뒤로</button>
-            <button type="submit" className="btn main go ui-action t11b" disabled={busy || !name.trim()}>시작하기</button>
+            <button type="submit" className="btn main go ui-action t11b" disabled={busy || !name.trim()}>
+              {customizeAppearance ? '다음' : '시작하기'}
+            </button>
           </div>
         </form>
       ) : (

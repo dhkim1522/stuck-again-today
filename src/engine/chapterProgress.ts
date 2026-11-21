@@ -1,5 +1,6 @@
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
+import { isCharacterAppearance, type CharacterAppearance } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -48,6 +49,7 @@ interface ChapterState extends ChapterSetup {
   account: Account;
   history: FinishedChapter[];
   facts?: LifeFact[];
+  appearance?: CharacterAppearance;
 }
 
 export type ChapterProgress = ChapterState & (
@@ -168,6 +170,7 @@ function freshAccount(a: Account, cash: number, market: ChapterMarket) {
 /** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
+    (v.appearance !== undefined && !isCharacterAppearance(v.appearance)) ||
     !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
   const life = v.facts !== undefined;
@@ -277,7 +280,8 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
       realized: (progress.account.realized ?? realizedFromLedger(progress.account)) - (progress.account.credit?.interest ?? 0) };
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
-      market: incoming.market, account: incoming.account, startCash, facts: progress.facts, history: [...progress.history, finished] };
+      market: incoming.market, account: incoming.account, startCash, facts: progress.facts,
+      appearance: progress.appearance, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
     return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;
   } catch {

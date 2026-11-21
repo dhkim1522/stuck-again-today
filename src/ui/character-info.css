@@ -29,10 +29,13 @@
   background: linear-gradient(#3b4b61, #263148);
 }
 
-.character-info-portrait img {
-  display: block;
+.character-info-portrait > :is(img, .character-portrait) {
   width: 100%;
   height: clamp(140px, calc(var(--stage-height) - 368px), 214px);
+}
+
+.character-info-portrait > img {
+  display: block;
   object-fit: contain;
 }
 

@@ -1,6 +1,7 @@
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
+import type { CharacterAppearance } from '../data/characterAppearance.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
@@ -83,6 +84,7 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
 /** 일반 저장과 정산을 호출 순서대로 처리한다. 전환 뒤에는 이전 Game의 저장을 닫는다. */
 export function playingSession(game: Game, initial: ChapterProgress, onProblem: OnProblem, write = saveChapter) {
   let current = structuredClone(initial);
+  game.appearance = current.appearance;
   const market = { world: game.world, dataVersion: initial.market.dataVersion };
   let pending = Promise.resolve();
   let stopped: ChapterProblem | undefined;
@@ -237,14 +239,15 @@ export async function resumeChapter(onProblem: OnProblem) {
   return { ok: true, session: result.stage } as const;
 }
 
-export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life = false) {
+export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life = false,
+  appearance?: CharacterAppearance) {
   const { world } = openChapterMarket(firstMarket, HOLIDAYS);
   const game = newGame(name, firstMarket.entryDate, world);
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;
   const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target, age }, game.account);
-  const next = { ...chapter, ...(life ? { facts: [], target: Math.ceil(chapter.startCash / 5) } : {}), play: playState(game) };
+  const next = { ...chapter, ...(life ? { facts: [], target: Math.ceil(chapter.startCash / 5) } : {}), appearance, play: playState(game) };
   const result = await saveChapter(previous, next, previous !== null);
   return result.ok ? { ok: true, session: playingSession(game, next, onProblem) } as const : result;
 }

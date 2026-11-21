@@ -11,7 +11,7 @@ import type { WeekendPlace } from '../data/weekend.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
-import { buy, cardText, conditionsFor, investProfit, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, strongest, verdictOf } from './breaking.ts';
@@ -563,18 +563,16 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-export function Play({ game, chapterStartCash, firstMorning, onLobby, onChapterAdvance }: {
+export function Play({ game, firstMorning, onLobby }: {
   game: Game;
-  chapterStartCash?: number;
   firstMorning: boolean;
   onLobby: () => void;
-  onChapterAdvance?: () => void;
 }) {
   const [t, setT] = useState<GameTime>(() => tick(game));
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   const [resumedTrade] = useState(() => game.firstDayPhase === 'trade' && t.day === game.account.startDay && t.minute < TIME.afterClose ? firstDayRumor(game) : undefined);
   // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
-  useState(() => (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
+  useState(() => !game.life && (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
   useState(() => devFlags.includes('shot') && devShot(game));
   // 친구·계정·보상(social.ts)이 바뀌면 다시 그린다
   const socialVer = useSocial();
@@ -664,10 +662,12 @@ export function Play({ game, chapterStartCash, firstMorning, onLobby, onChapterA
   }, [game]);
   const [, redraw] = useState(0);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
-  // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
-  const [note, setNote] = useState<NoteTab | null>(() =>
-    devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
-  );
+  // 화면 확인용 -note. 이전 수첩은 -note-diary·-dex로 칸을 바로 펼칠 수 있다.
+  const [note, setNote] = useState<NoteTab | null>(() => {
+    if (game.life) return devFlags.includes('note') ? 'home' : null;
+    if (devFlags.includes('dex')) return 'dex';
+    return devFlags.includes('note') ? (NOTE_TABS.find(k => devFlags.includes(k)) ?? 'home') : null;
+  });
   const [noteIn, setNoteIn] = useState(false);
   // 수첩 ↔ 설정을 아이콘으로 바로 바꿨다: 덮개는 이미 덮여 있어 다시 어두워지지 않고 창만 들어온다
   const [swapIn, setSwapIn] = useState(false);
@@ -1233,8 +1233,6 @@ export function Play({ game, chapterStartCash, firstMorning, onLobby, onChapterA
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !characterInfo && canGoToWork(t);
   const life = game.life;
-  const chapterCanAdvance = onChapterAdvance && life && life.startCash > 0 && compareTime(t, life.deadline) < 0 &&
-    investProfit(game.account, game.world, t).amount >= Math.ceil(life.startCash / 5) ? onChapterAdvance : undefined;
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
   const special = !anim && moment && rule?.moment ? moment : undefined;
@@ -1755,13 +1753,11 @@ export function Play({ game, chapterStartCash, firstMorning, onLobby, onChapterA
       {!anim && note && (
         <Notebook
           game={game}
-          chapterStartCash={chapterStartCash}
           t={t}
           tab={note}
           enter={noteIn}
           swap={swapIn}
           closer={noteCloser}
-          onChapterAdvance={chapterCanAdvance}
           onTab={setNote}
           onClose={() => setNote(null)}
         />
@@ -1832,7 +1828,6 @@ export function Play({ game, chapterStartCash, firstMorning, onLobby, onChapterA
           game={game}
           t={t}
           rec={settle}
-          chapterAdvance={chapterCanAdvance}
           onClose={() => {
             if (firstDayPhase) {
               setFirstDayPhase(game, undefined);

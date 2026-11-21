@@ -35,7 +35,7 @@ const LIFE_TAG = { background: '#346a58', color: 'var(--ink)' };
 /** 신용 딱지: 마이너스 통장·등락 색과 겹치지 않게 어두운 판에 노란 글자 */
 const CREDIT_TAG = { background: 'var(--line)', color: 'var(--sun)' };
 
-export function SettleModal({ game, t, rec, chapterAdvance, onClose }: { game: Game; t: GameTime; rec: DayRecord; chapterAdvance?: () => void; onClose: () => void }) {
+export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime; rec: DayRecord; onClose: () => void }) {
   const ed = dateToEpochDay(rec.date);
   const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
@@ -239,8 +239,7 @@ export function SettleModal({ game, t, rec, chapterAdvance, onClose }: { game: G
           )}
         </div>
         <div className="btns settle-btns">
-          {chapterAdvance && <button type="button" className="btn main ui-action t11b" onClick={chapterAdvance}>{game.life?.age === 67 ? '마지막 정산' : '다음 나이로'}</button>}
-          <button type="button" className={`btn${chapterAdvance ? '' : ' main'} ui-action t11b`} onClick={close}>
+          <button type="button" className="btn main ui-action t11b" onClick={close}>
             닫기
           </button>
         </div>

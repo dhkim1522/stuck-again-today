@@ -1,4 +1,4 @@
-/* 수첩은 공통 콘솔 패널을 사용한다. 탭 아래의 내용만 스크롤된다. */
+/* 수첩은 공통 콘솔 패널을 사용한다. 본문만 스크롤된다. */
 .nb-shade { position: absolute; inset: 0; background: rgba(13, 18, 33, 0.66); z-index: 3; }
 .nb {
   position: absolute;
@@ -12,6 +12,7 @@
   flex-direction: column;
   min-height: 0;
 }
+.nb-grab { flex: none; touch-action: none; }
 .nb-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 14px; padding: 6px 0; border-bottom: 1px solid var(--line); flex: none; }
 .nb-tabs .nb-tab { position: relative; min-width: 0; white-space: nowrap; }
 .nb-tab .new {

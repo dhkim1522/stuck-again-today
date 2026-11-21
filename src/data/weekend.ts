@@ -10,6 +10,11 @@ export const WEEKEND_PLACES = {
     description: '가까운 동네 산책하기',
     result: '가까운 공원을 천천히 걸었다.',
   },
+  'blind-date': {
+    title: '소개팅 나가기',
+    description: '동기가 소개해 준 사람과 만나기',
+    result: '약속 장소에 먼저 도착했다. 메뉴판을 세 번 읽고 나서야 상대가 들어왔다.',
+  },
 } as const;
 
 export type WeekendPlace = keyof typeof WEEKEND_PLACES;

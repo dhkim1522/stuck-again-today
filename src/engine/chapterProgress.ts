@@ -1,3 +1,4 @@
+import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
@@ -24,6 +25,8 @@ export interface LifeChoice {
 }
 
 interface Settlement {
+  reason?: 'goal' | 'deadline';
+  completedAt?: number;
   date: string;
   quote: ChapterSettlementQuote;
 }
@@ -44,6 +47,7 @@ interface ChapterState extends ChapterSetup {
   startCash: number;
   account: Account;
   history: FinishedChapter[];
+  facts?: LifeFact[];
 }
 
 export type ChapterProgress = ChapterState & (
@@ -110,7 +114,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
     !integer(v.cash) || !integer(v.base) || !integer(v.flow) || !integer(v.livingPaidThrough) ||
     v.startDay > dateToEpochDay(market.entryDate) - dateToEpochDay(market.startDate) ||
     v.at.day > dateToEpochDay('9999-12-31') - dateToEpochDay(market.startDate) ||
-    typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
+    (v.retired !== undefined && typeof v.retired !== 'boolean') || typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
   const holdings = Object.entries(v.holdings).every(([id, h]) =>
     named(id) && object(h) && count(h.qty) && h.qty > 0 && finite(h.avg) && h.avg >= 0);
   const credit = v.credit;
@@ -131,11 +135,13 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
       (f.askAfter === undefined || integer(f.askAfter)))));
 }
 
-function validSettlement(v: unknown, chapter: ChapterSetup): v is Settlement {
-  if (!object(v) || !date(v.date) || v.date < chapter.market.entryDate || !object(v.quote)) return false;
+function validSettlement(v: unknown, chapter: ChapterSetup, life = false): v is Settlement {
+  if (!object(v) || !date(v.date) || v.date < chapter.market.entryDate || !object(v.quote) ||
+    (v.reason !== undefined && v.reason !== 'goal' && v.reason !== 'deadline') ||
+    (v.completedAt !== undefined && !count(v.completedAt))) return false;
   const q = v.quote;
   if (!time(q.at, TIME.wakeMinute) || q.target !== chapter.target || !integer(q.cashBefore) ||
-    !count(q.cashAfter) || q.cashAfter < chapter.target || !count(q.proceeds) || !count(q.repaid) ||
+    !integer(q.cashAfter) || (!life && q.cashAfter < chapter.target) || !count(q.proceeds) || !count(q.repaid) ||
     !finite(q.realized) || q.cashBefore + q.proceeds - q.repaid !== q.cashAfter || !Array.isArray(q.sales)) return false;
   let proceeds = 0;
   const stocks = new Set<string>();
@@ -162,14 +168,19 @@ function freshAccount(a: Account, cash: number, market: ChapterMarket) {
 /** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
-    !count(v.startCash) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
+    !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
+  const life = v.facts !== undefined;
+  if (life && (!Array.isArray(v.facts) || !v.facts.every(f => object(f) && named(f.id) && named(f.storyId) &&
+    named(f.text) && date(f.date) && (f.personId === undefined || named(f.personId)) && count(f.age) && count(f.chapter) &&
+    f.chapter >= 1 && f.chapter <= Number(v.chapter) && ['choice','activity','result'].includes(String(f.kind))) ||
+    new Set(v.facts.map(f => f.id)).size !== v.facts.length)) return false;
   const minimumRevision = 3 * v.history.length + (v.phase === 'choice' ? 1 : v.phase === 'arrival' ? -1 : 0);
   if (v.revision < minimumRevision) return false;
   let previous: FinishedChapter | undefined;
   for (const [index, h] of v.history.entries()) {
-    if (!object(h) || !setup(h) || h.chapter !== index + 1 || !count(h.startCash) ||
-      !validChoice(h.choice) || !validSettlement(h, h) || h.choice.cost > h.quote.cashAfter ||
+    if (!object(h) || !setup(h) || h.chapter !== index + 1 || !integer(h.startCash) || (!life && h.startCash < 0) ||
+      !validChoice(h.choice) || !validSettlement(h, h, life) || (h.choice.cost > 0 && h.choice.cost > h.quote.cashAfter) ||
       (h.realized !== undefined && !finite(h.realized))) return false;
     if (previous && !follows(previous, h, h.startCash)) return false;
     previous = { ...h, chapter: index + 1, startCash: h.startCash, choice: h.choice };
@@ -177,7 +188,7 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (previous && !follows(previous, v, v.startCash)) return false;
   if (v.phase === 'choice') {
     const s = v.settlement;
-    return validSettlement(s, v) && s.quote.cashAfter === v.account.cash &&
+    return validSettlement(s, v, life) && s.quote.cashAfter === v.account.cash &&
       s.quote.at.day === v.account.at.day && s.quote.at.minute === v.account.at.minute &&
       Object.keys(v.account.holdings).length === 0 && debtOf(v.account) === 0;
   }
@@ -220,19 +231,30 @@ function settlementAccount(progress: ChapterProgress, market: ChapterWorld) {
   return { ok: true, account } as const;
 }
 
+function settlementTerms(progress: ChapterProgress, at: GameTime) {
+  if (!progress.facts) return { at };
+  const cutoff = chapterDeadline(progress.account.startDay);
+  const due = compareTime(at, cutoff) >= 0;
+  // 기한 도입 전 계좌에만 기한을 넘긴 체결이 존재한다.
+  const final = compareTime(progress.account.at, cutoff) > 0 ? progress.account.at : cutoff;
+  return { at: due ? final : at, life: { startCash: progress.startCash, due } };
+}
+
 export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
-  return chapterSettlementStatus(ready.account, market.world, at, progress.target, sellForChapterTransition);
+  const terms = settlementTerms(progress, at);
+  return chapterSettlementStatus(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.life);
 }
 
 export function advanceChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
-  const result = prepareChapterSettlement(ready.account, market.world, at, progress.target, sellForChapterTransition);
+  const terms = settlementTerms(progress, at);
+  const result = prepareChapterSettlement(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.life);
   if (!result.ok) return result;
   const next: ChapterProgress = { ...progress, revision: progress.revision + 1, phase: 'choice',
-    account: result.account, settlement: { date: market.world.calendar.dateOf(at.day), quote: result.quote } };
+    account: result.account, settlement: { ...(terms.life ? { reason: terms.life.due ? 'deadline' as const : 'goal' as const } : {}), date: market.world.calendar.dateOf(terms.at.day), quote: result.quote } };
   if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;
   return { ok: true, next } as const;
 }
@@ -243,7 +265,7 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
   if (progress.phase !== 'choice') return { ok: false, reason: 'wrongPhase' } as const;
   if (!validChoice(choice)) return { ok: false, reason: 'invalidChoice' } as const;
   const startCash = progress.account.cash - choice.cost;
-  if (startCash < 0) return { ok: false, reason: 'insufficientCash' } as const;
+  if (startCash < 0 && (!progress.facts || choice.cost > 0)) return { ok: false, reason: 'insufficientCash' } as const;
   try {
     const incoming = initialize(startCash);
     if (!setup(incoming) || !validAccount(incoming.account, incoming.market) || !freshAccount(incoming.account, startCash, incoming.market) ||
@@ -252,10 +274,10 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
     }
     const finished: FinishedChapter = { chapter: progress.chapter, startCash: progress.startCash, age: progress.age,
       market: progress.market, target: progress.target, ...progress.settlement, choice: { ...choice },
-      realized: progress.account.realized ?? realizedFromLedger(progress.account) };
+      realized: (progress.account.realized ?? realizedFromLedger(progress.account)) - (progress.account.credit?.interest ?? 0) };
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
-      market: incoming.market, account: incoming.account, startCash, history: [...progress.history, finished] };
+      market: incoming.market, account: incoming.account, startCash, facts: progress.facts, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
     return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;
   } catch {

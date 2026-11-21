@@ -1,16 +1,5 @@
-#stage .character-info {
-  --character-top: calc(90px + var(--speed-touch));
-  top: var(--character-top);
-  height: auto;
-  max-height: calc(100% - var(--character-top) - 12px);
-  overflow: hidden;
-}
-
 .character-info-content {
   padding: 12px 12px 14px;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .character-info-card {

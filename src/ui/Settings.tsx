@@ -128,8 +128,6 @@ export function Settings({
   }, [tab]);
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
-  useEffect(() => onMuteChange(changed), []);
-  useEffect(() => onBgmChange(changed), []);
   const touched = () => {
     changed();
     onChange();
@@ -158,7 +156,7 @@ export function Settings({
         </div>
         <div className="set-sc" ref={sc}>
           {tab === 'game' && <GamePane game={game} onChange={touched} onLobby={onLobby} />}
-          {tab === 'sound' && <SoundPane />}
+          {tab === 'sound' && <section className="set-pane" role="tabpanel" aria-label="소리"><SoundSettings /></section>}
           {tab === 'record' && <AccountPane game={game} inspect={inspect} onInspect={record && me ? () => setInspecting(me.code) : undefined} />}
           {tab === 'test' && (
             TEST_TOOLS ? (
@@ -258,23 +256,36 @@ function GamePane({ game, onChange, onLobby }: { game: Game; onChange: () => voi
           )}
         </>
       )}
-      <button type="button" className="btn ui-action t11 set-lobby" onClick={onLobby}>
-        로비로
-      </button>
+      <LobbyButton onLobby={onLobby} />
     </section>
   );
 }
 
-function SoundPane() {
+function LobbyButton({ onLobby }: { onLobby: () => void }) {
+  return <button type="button" className="btn ui-action t11 set-lobby" onClick={onLobby}>로비로</button>;
+}
+
+function SoundSettings() {
+  const bgmOn = useSyncExternalStore(onBgmChange, isBgmOn);
+  const muted = useSyncExternalStore(onMuteChange, isMuted);
   return (
-    <section className="set-pane" role="tabpanel" aria-label="소리">
+    <>
       <Row name="배경음">
-        <Seg label="배경음" names={OFF_ON} value={isBgmOn() ? 1 : 0} onPick={(v) => setBgmOn(v === 1)} />
+        <Seg label="배경음" names={OFF_ON} value={bgmOn ? 1 : 0} onPick={(v) => setBgmOn(v === 1)} />
       </Row>
       <Row name="효과음">
-        <Seg label="효과음" names={OFF_ON} value={isMuted() ? 0 : 1} onPick={(v) => setMuted(v === 0)} />
+        <Seg label="효과음" names={OFF_ON} value={muted ? 0 : 1} onPick={(v) => setMuted(v === 0)} />
       </Row>
-    </section>
+    </>
+  );
+}
+
+export function ChapterSettings({ onLobby }: { onLobby: () => void }) {
+  return (
+    <div className="set-pane chapter-more-settings">
+      <SoundSettings />
+      <LobbyButton onLobby={onLobby} />
+    </div>
   );
 }
 

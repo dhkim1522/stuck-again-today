@@ -54,8 +54,11 @@ interface ChapterState extends ChapterSetup {
 
 export type ChapterProgress = ChapterState & (
   | { phase: 'playing' | 'arrival' }
+  | { phase: 'prologue' | 'appearance' }
   | { phase: 'choice'; settlement: Settlement }
 );
+
+export type ChapterIntroProgress = Extract<ChapterProgress, { phase: 'prologue' | 'appearance' }>;
 
 export type ChapterCursor = Pick<ChapterProgress, 'runId' | 'revision' | 'chapter' | 'phase'>;
 export function chapterCursor({ runId, revision, chapter, phase }: ChapterProgress): ChapterCursor {
@@ -195,6 +198,10 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
     return validSettlement(s, v, life) && s.quote.cashAfter === v.account.cash &&
       s.quote.at.day === v.account.at.day && s.quote.at.minute === v.account.at.minute &&
       Object.keys(v.account.holdings).length === 0 && debtOf(v.account) === 0;
+  }
+  if (v.phase === 'prologue' || v.phase === 'appearance') {
+    return v.chapter === 1 && v.revision === (v.phase === 'prologue' ? 0 : 1) &&
+      v.appearance === undefined && v.settlement === undefined && freshAccount(v.account, v.startCash, v.market);
   }
   return v.settlement === undefined && (v.phase === 'playing' ||
     (v.phase === 'arrival' && previous !== undefined && freshAccount(v.account, v.startCash, v.market)));

@@ -11,13 +11,20 @@ import './onboard.css';
 
 const DEFAULT_AT = [0.4, 1.4];
 
-export function Opening({ name, from = 0, still = false, onDone }: { name: string; from?: number; still?: boolean; onDone: () => void }) {
+export function Opening({ name, from = 0, still = false, decorative = false, onDone }: {
+  name: string;
+  from?: number;
+  still?: boolean;
+  decorative?: boolean;
+  onDone?: () => void | Promise<boolean>;
+}) {
   const [idx, setIdx] = useState(from);
   /** 지금 컷에서 나타난 줄 수, 제목이 떴나, 다 나왔나 */
   const [shown, setShown] = useState(0);
   const [title, setTitle] = useState(false);
   const [full, setFull] = useState(false);
   const [veil, setVeil] = useState<{ on: boolean; ms: number }>({ on: false, ms: 300 });
+  const [saveFailed, setSaveFailed] = useState(false);
   const busy = useRef(false);
   const cut = OPENING[idx]!;
   const lines = cut.lines.map((l) => l.replace('{name}', name));
@@ -108,16 +115,28 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
       return;
     }
     if (idx < OPENING.length - 1) through(300, 450, () => setIdx(idx + 1));
-    else through(600, 0, onDone, true);
+    else finish(600);
   };
+  const finish = (ms: number) => through(ms, 0, () => {
+    busy.current = true;
+    setSaveFailed(false);
+    const retry = () => {
+      setVeil({ on: false, ms: 300 });
+      busy.current = false;
+      setSaveFailed(true);
+    };
+    void onDone?.()?.then(saved => { if (!saved) retry(); }, retry);
+  }, true);
   const skip = () => {
-    if (!still) through(400, 0, onDone, true);
+    if (!still) finish(400);
   };
 
   return (
-    <div className={`opening${still ? ' still' : ''}`} onClick={tap} role="region" aria-label={`오프닝 ${idx + 1}컷: ${lines.join(' ')}`}>
+    <div className={`opening${still ? ' still' : ''}`} onClick={decorative ? undefined : tap}
+      role={decorative ? undefined : 'region'} aria-label={decorative ? undefined : `오프닝 ${idx + 1}컷: ${lines.join(' ')}`}
+      aria-hidden={decorative || undefined} inert={decorative}>
       <canvas id="scene" ref={cv} width={195} height={422} aria-hidden="true" />
-      <div className="cut-top">
+      {!decorative && <div className="cut-top">
         <span className="pips px6" aria-hidden="true">
           {OPENING.map((c, k) => (
             <i key={c.id} className={k < idx ? 'done' : k === idx ? 'now' : ''} />
@@ -133,7 +152,7 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
         >
           건너뛰기
         </button>
-      </div>
+      </div>}
       {cut.title != null && (
         <>
           <span className={`logo-title cut-logo${title ? ' on' : ''}`} style={{ top: cut.title }}>
@@ -144,7 +163,7 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
           </span>
         </>
       )}
-      <div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - var(--ui-touch) - 108px))` }}>
+      {!decorative && <><div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - var(--ui-touch) - 108px))` }}>
         {lines.map((l, k) => (
           <span key={k} className={`ln${k < shown ? ' on' : ''}`}>
             {l}
@@ -161,7 +180,9 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
       >
         계속 <Icon name="r" size={18} />
       </button>
+      {saveFailed && <p className="opening-save-error px6 t9" role="alert">기록을 저장하지 못했어요. 다시 눌러 주세요.</p>}
       <div className={`veil${veil.on ? ' on' : ''}`} style={{ transitionDuration: `${veil.ms}ms` }} />
+      </>}
     </div>
   );
 }

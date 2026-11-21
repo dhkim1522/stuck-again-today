@@ -6,23 +6,16 @@ import './character-setup.css';
 const HAIR_LABELS = { parted: '가르마', natural: '자연', wavy: '웨이브', short: '짧게' };
 const FACE_LABELS = { basic: '기본', calm: '차분', glasses: '안경' };
 
-export function CharacterSetup({ appearance, onChange, onBack, onStart, busy, saveFailed, heading }: {
+export function CharacterSetup({ appearance, onChange, onStart, busy, saveFailed, heading }: {
   appearance: CharacterAppearance;
   onChange: (appearance: CharacterAppearance) => void;
-  onBack: () => void;
   onStart: (event: FormEvent<HTMLFormElement>) => void;
   busy: boolean;
   saveFailed: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
   return (
-    <form className="lobby-actions character-setup ui-panel" aria-labelledby="character-setup-title" onSubmit={onStart}
-      onKeyDown={event => {
-        if (!busy && event.key === 'Escape' && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          onBack();
-        }
-      }}>
+    <form className="lobby-actions character-setup ui-panel" aria-labelledby="character-setup-title" onSubmit={onStart}>
       <h2 id="character-setup-title" className="t11b" tabIndex={-1} ref={heading}>내 모습</h2>
       <div className="character-setup-preview">
         <CharacterPortrait appearance={appearance} mood="calm"
@@ -47,10 +40,7 @@ export function CharacterSetup({ appearance, onChange, onBack, onStart, busy, sa
         </div>
       </div>
       {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
-      <div className="lobby-form-buttons">
-        <button type="button" className="btn ui-action t11" disabled={busy} onClick={onBack}>뒤로</button>
-        <button type="submit" className="btn main go ui-action t11b" disabled={busy}>시작하기</button>
-      </div>
+      <button type="submit" className="btn main go ui-action t11b" disabled={busy}>첫날 시작</button>
     </form>
   );
 }

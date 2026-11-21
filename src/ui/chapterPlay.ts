@@ -9,7 +9,7 @@ import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
-  type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
+  type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { blindDateFinalFacts } from './blindDate.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
@@ -43,6 +43,38 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
 type Writer = typeof saveChapter;
 type Initialize = Parameters<typeof chooseChapterLife>[2];
 export type { ResolveChapterMarket } from './chapterMarketFiles.ts';
+
+type IntroStage = {
+  phase: 'intro';
+  progress: ChapterIntroProgress;
+  name: string;
+  finishPrologue: () => Promise<StoreFailure | { ok: true; stage: IntroStage }>;
+  start: (appearance: CharacterAppearance) => Promise<StoreFailure | { ok: true; session: PlayingSession }>;
+};
+
+function introStage(progress: ChapterIntroProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer): IntroStage {
+  return {
+    phase: 'intro',
+    progress: structuredClone(progress),
+    name: play.name,
+    async finishPrologue() {
+      if (progress.phase !== 'prologue') return { ok: false, reason: 'invalidProgress' };
+      const next = { ...progress, phase: 'appearance' as const, revision: progress.revision + 1, play };
+      const saved = await write(chapterCursor(progress), next);
+      return saved.ok ? { ok: true, stage: introStage(next, play, market, onProblem, write) } : saved;
+    },
+    async start(appearance) {
+      if (progress.phase !== 'appearance') return { ok: false, reason: 'invalidProgress' };
+      const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
+      game.clock.real = Date.now();
+      const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, appearance, play: playState(game) };
+      const saved = await write(chapterCursor(progress), next);
+      if (!saved.ok) return saved;
+      game.clock.real = Date.now();
+      return { ok: true, session: playingSession(game, next, onProblem, write) };
+    },
+  };
+}
 
 function arrivalStage(progress: ChapterProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer) {
   return {
@@ -225,6 +257,11 @@ export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: Re
     return { ok: false, reason: 'unsupportedChapter' } as const;
   }
   if (opened.entryDay !== p.account.startDay) return { ok: false, reason: 'corrupt' } as const;
+  if (p.phase === 'prologue' || p.phase === 'appearance') {
+    if (play.clock.game.day !== opened.entryDay || play.clock.game.minute !== TIME.wakeMinute)
+      return { ok: false, reason: 'corrupt' } as const;
+    return { ok: true, stage: introStage(p, play, opened, onProblem, saveChapter) } as const;
+  }
   if (p.phase === 'arrival') {
     if (play.clock.game.day !== opened.entryDay || play.clock.game.minute !== TIME.wakeMinute)
       return { ok: false, reason: 'corrupt' } as const;
@@ -242,18 +279,29 @@ export async function resumeChapter(onProblem: OnProblem) {
   return { ok: true, session: result.stage } as const;
 }
 
-export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life = false,
-  appearance?: CharacterAppearance) {
-  const { world } = openChapterMarket(firstMarket, HOLIDAYS);
-  const game = newGame(name, firstMarket.entryDate, world);
+function firstChapter(name: string, life: boolean) {
+  const market = openChapterMarket(firstMarket, HOLIDAYS);
+  const game = newGame(name, firstMarket.entryDate, market.world);
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;
   if (life) game.account.lifeEventAge = age;
   const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target, age }, game.account);
-  const next = { ...chapter, ...(life ? { facts: [], target: Math.ceil(chapter.startCash / 5) } : {}), appearance, play: playState(game) };
+  const next = { ...chapter, ...(life ? { facts: [], target: Math.ceil(chapter.startCash / 5) } : {}), play: playState(game) };
+  return { game, next, market };
+}
+
+export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life = false) {
+  const { game, next } = firstChapter(name, life);
   const result = await saveChapter(previous, next, previous !== null);
   return result.ok ? { ok: true, session: playingSession(game, next, onProblem) } as const : result;
+}
+
+export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
+  const { next, market } = firstChapter(name, true);
+  const intro = { ...next, phase: 'prologue' as const };
+  const saved = await saveChapter(previous, intro, previous !== null);
+  return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;
 }
 
 export type LifeStage = NonNullable<Extract<Awaited<ReturnType<typeof resumeChapterStage>>, {ok: true}>['stage']>;

@@ -8,7 +8,6 @@ interface Step {
   /** 깊이: 클수록 먼저 닫는다 (폰·수첩·설정 1, 종목 화면 2, 주문 화면 3) */
   level: number;
   close: () => void;
-  canClose: () => boolean;
 }
 
 const steps: Step[] = [];
@@ -36,21 +35,19 @@ if (typeof window !== 'undefined') {
     pushed = false;
     if (!steps.length) return;
     const top = steps.reduce((a, b) => (b.level >= a.level ? b : a));
-    if (top.canClose()) {
-      steps.splice(steps.indexOf(top), 1);
-      top.close();
-    }
+    steps.splice(steps.indexOf(top), 1);
+    top.close();
     sync();
   });
 }
 
 /** active인 동안 뒤로 가기가 close를 부르게 한다 */
-export function useBackStep(active: boolean, level: number, close: () => void, canClose?: () => boolean): void {
-  const ref = useRef({ close, canClose });
-  ref.current = { close, canClose };
+export function useBackStep(active: boolean, level: number, close: () => void): void {
+  const ref = useRef(close);
+  ref.current = close;
   useEffect(() => {
     if (!active) return;
-    const step: Step = { level, close: () => ref.current.close(), canClose: () => ref.current.canClose?.() ?? true };
+    const step: Step = { level, close: () => ref.current() };
     steps.push(step);
     sync();
     return () => {

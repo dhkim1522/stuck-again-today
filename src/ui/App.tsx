@@ -52,6 +52,7 @@ import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } fr
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
+import { CharacterInfo, CharacterInfoButton } from './CharacterInfo.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
@@ -661,6 +662,13 @@ export function Play({ game, firstMorning, onLobby }: {
   const [swapIn, setSwapIn] = useState(false);
   const noteCloser = useRef<(() => void) | null>(null);
   const setCloser = useRef<(() => void) | null>(null);
+  const [characterInfo, setCharacterInfo] = useState(false);
+  const characterInfoCloser = useRef<(() => void) | null>(null);
+  const characterInfoButton = useRef<HTMLButtonElement>(null);
+  const closeCharacterInfo = () => {
+    setCharacterInfo(false);
+    characterInfoButton.current?.focus({ preventScroll: true });
+  };
   const openNote = (swap = false) => {
     setNoteIn(!devFlags.includes('still'));
     setSwapIn(swap);
@@ -699,6 +707,7 @@ export function Play({ game, firstMorning, onLobby }: {
       setNote(null);
       setSettings(null);
       setFw(null);
+      setCharacterInfo(false);
     } else if (game.firstDayPhase === 'trade') {
       setFirstDayPhase(game, 'dinner');
     }
@@ -721,11 +730,22 @@ export function Play({ game, firstMorning, onLobby }: {
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
+  useBackStep(characterInfo, 1, () => (characterInfoCloser.current ?? closeCharacterInfo)());
   // 오른쪽 위 아이콘 둘은 늘 보인다(사용자 결정 2026-11-15). 열린 쪽을 다시 누르면 닫히고(열 때 들어온 길로),
   // 다른 쪽을 누르면 그쪽으로 바로 바뀐다(수첩 ↔ 설정). 폰이 열려 있으면 폰은 내려가고 누른 쪽이 열린다.
+  const pressCharacterInfo = () => {
+    if (characterInfo) return (characterInfoCloser.current ?? closeCharacterInfo)();
+    setSwapIn(note != null || settings != null || fw != null);
+    if (open) setOpen(false);
+    setNote(null);
+    setSettings(null);
+    setFw(null);
+    setCharacterInfo(true);
+  };
   const pressNote = () => {
     if (note) return noteCloser.current?.();
-    const swap = settings != null || fw != null;
+    const swap = settings != null || fw != null || characterInfo;
+    setCharacterInfo(false);
     if (open) setOpen(false);
     setSettings(null);
     setFw(null);
@@ -733,7 +753,8 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   const pressSettings = () => {
     if (settings) return setCloser.current?.();
-    const swap = note != null || fw != null;
+    const swap = note != null || fw != null || characterInfo;
+    setCharacterInfo(false);
     if (open) setOpen(false);
     setNote(null);
     setFw(null);
@@ -742,7 +763,8 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 친구 아이콘 (수첩과 설정 사이). 알림 한 줄에서 열면 그 대화로 */
   const pressFriends = (start?: FriendStart) => {
     if (fw && !start) return fwCloser.current?.();
-    const swap = note != null || settings != null;
+    const swap = note != null || settings != null || characterInfo;
+    setCharacterInfo(false);
     if (open) setOpen(false);
     setNote(null);
     setSettings(null);
@@ -804,7 +826,7 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = weekendOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || coaching || ffShow;
+  const guideCovered = weekendOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || characterInfo || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -841,7 +863,7 @@ export function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || characterInfo || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1090,6 +1112,7 @@ export function Play({ game, firstMorning, onLobby }: {
       setNote(null);
       setSettings(null);
       setFw(null);
+      setCharacterInfo(false);
       setCardPv(null);
     }
   }, [anim]);
@@ -1146,9 +1169,9 @@ export function Play({ game, firstMorning, onLobby }: {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !note && !settings && !fw && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settings && !fw && !characterInfo && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
-  const canWork = !anim && !away && !open && !note && !settings && !fw && canGoToWork(t);
+  const canWork = !anim && !away && !open && !note && !settings && !fw && !characterInfo && canGoToWork(t);
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
   const special = !anim && moment && rule?.moment ? moment : undefined;
@@ -1545,7 +1568,7 @@ export function Play({ game, firstMorning, onLobby }: {
           {showSpeed && (
             <SpeedSeg
               game={game}
-              disabled={!!(note || settings || fw || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
+              disabled={!!(note || settings || fw || characterInfo || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1561,11 +1584,12 @@ export function Play({ game, firstMorning, onLobby }: {
         {!anim && (
           <div className="hud-right">
             <div className="row2">
+              {chapterEdition && <CharacterInfoButton buttonRef={characterInfoButton} pressed={characterInfo} onPress={pressCharacterInfo} />}
               <NoteButton game={game} pressed={note != null} onPress={pressNote} />
               {!chapterEdition && <FriendButton pressed={fw != null} onPress={() => pressFriends()} />}
               <SettingsButton pressed={settings != null} onPress={pressSettings} />
             </div>
-            {!open && !note && !settings && !fw && <FastChip game={game} onOpen={() => openSettings('test')} />}
+            {!open && !note && !settings && !fw && !characterInfo && <FastChip game={game} onOpen={() => openSettings('test')} />}
           </div>
         )}
       </div>
@@ -1604,6 +1628,7 @@ export function Play({ game, firstMorning, onLobby }: {
         {!open && guideNote}
         {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
       </div>
+      {!anim && characterInfo && <CharacterInfo game={game} t={t} swap={swapIn} closer={characterInfoCloser} onClose={closeCharacterInfo} />}
       {!anim && note && (
         <Notebook
           game={game}
@@ -1704,7 +1729,7 @@ export function Play({ game, firstMorning, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || join || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || characterInfo || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,

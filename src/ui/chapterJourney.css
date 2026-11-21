@@ -1,0 +1,11 @@
+.chapter-notice { position: absolute; right: 16px; top: 16px; z-index: 2; }
+.chapter-record-list { max-height: calc(100% - 52px); overflow-y: auto; }
+.chapter-landscape .lobby-actions p, .chapter-landscape h1 { margin: 0; }
+.chapter-landscape .lobby-actions { background: var(--sheet); }
+
+.chapter-settlement { padding-top: 8px; border-top: 1px solid var(--line); }
+.chapter-settlement h2 { margin: 0 0 6px; }
+.chapter-settlement dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.chapter-settlement dt { color: var(--sub); }
+.chapter-settlement dd { margin: 0; text-align: right; }
+.chapter-record-list button small { display: block; margin-top: 4px; color: var(--sub); }

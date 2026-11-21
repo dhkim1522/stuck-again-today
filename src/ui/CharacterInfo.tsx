@@ -67,9 +67,9 @@ export function CharacterInfo({ game, t, swap, closer, onClose }: {
               <dt>오늘 날짜</dt>
               <dd><time dateTime={date}>{year}년<br />{month}월 {day}일</time></dd>
               <dt>나이</dt>
-              <dd className="character-age">{characterAge(date)}세</dd>
+              <dd className="character-age">{game.life?.age ?? characterAge(date)}세</dd>
               <dt>지금의 삶</dt>
-              <dd>직장 생활 중</dd>
+              <dd>{game.account.retired ? '은퇴 후' : '직장 생활 중'}</dd>
             </dl>
           </div>
           <section className="character-day">

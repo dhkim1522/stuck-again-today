@@ -57,14 +57,17 @@ export interface MusicScene {
 let want: MusicScene = { song: null, ctx: { day: 0, minute: 0 }, duck: false };
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/** 화면이 지금 모습을 알려 준다 (렌더마다 불러도 된다) */
-export function setMusic(s: MusicScene): void {
+/** 화면이 지금 모습을 알려 준다. 반환한 함수는 그 화면이 고른 곡을 회수한다. */
+export function setMusic(s: MusicScene): () => void {
   want = s;
   if (!timer && typeof window !== 'undefined') {
     timer = setInterval(step, 500);
     document.addEventListener('visibilitychange', step);
     onAudioReady(step);
   }
+  return () => {
+    if (want === s) want = { song: null, ctx: s.ctx, duck: false };
+  };
 }
 
 interface Playing {

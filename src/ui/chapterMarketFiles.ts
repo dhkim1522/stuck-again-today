@@ -18,6 +18,13 @@ function sameMarket(a: ChapterMarket, b: ChapterMarket): boolean {
 }
 
 export const firstMarket = withVersion(FIRST_CHAPTER);
+// 각 시대는 해당 해 1월 둘째 월요일에 시작한다. 첫 장 이후의 시장은 같은 시드에서 재현한다.
+export const lifeMarkets = [firstMarket, ...[2032, 2042, 2052, 2064].map(year => {
+  const jan = new Date(Date.UTC(year, 0, 1));
+  const monday = 1 + (8 - jan.getUTCDay()) % 7;
+  const date = (day: number) => new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10);
+  return withVersion({ seed: 'life-' + year, startDate: date(monday), entryDate: date(monday + 7) });
+})];
 const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
 
 type MarketFiles = { holidays: typeof HOLIDAYS; checkpoints?: ChapterCheckpoints };
@@ -42,7 +49,7 @@ async function fetchCandidate(): Promise<MarketFiles> {
 
 /** 첫 장은 즉시 연다. 검수용 다음 장의 자료는 그 시장을 요청할 때만 읽는다. */
 export function loadChapterMarketFiles(market: ChapterMarket): MarketFiles | Promise<MarketFiles> {
-  if (sameMarket(market, firstMarket)) return { holidays: HOLIDAYS };
+  if (lifeMarkets.some(known => sameMarket(market, known))) return { holidays: HOLIDAYS };
   if (!sameMarket(market, candidateMarket)) throw new Error('Unsupported market');
   loadingCandidate ??= fetchCandidate().finally(() => { loadingCandidate = undefined; });
   return loadingCandidate;

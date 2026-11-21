@@ -3,13 +3,14 @@
 // 게임 시계는 저장하지 않고 계산한다: 마지막으로 맞춘 (게임 시각, 현실 시각) + 그사이 흐른 현실 시간 × 배속.
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
+import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition } from '../edition.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
-import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
+import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
@@ -113,6 +114,14 @@ export interface GuideState {
 }
 
 export interface Game {
+  life?: {
+    chapter: number;
+    age: number;
+    startCash: number;
+    deadline: GameTime;
+    readonly facts: readonly LifeFact[];
+    commit(fact: Omit<LifeFact, 'chapter' | 'age'>, apply?: (draft: Game) => void | false): Promise<boolean>;
+  };
   world: GameWorld;
   persist?: () => Promise<boolean>;
   name: string;
@@ -565,12 +574,16 @@ export function markSeen(g: Game, id: string): void {
 
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
-  if (g.ff) return ffAt(g.ff, realMs);
+  if (g.ff) return capTime(g, ffAt(g.ff, realMs));
   if (frozenAt != null) {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
     return devSpeed ? advance(at, realMsToGameMinutes(Math.max(0, realMs - devStart), devSpeed)) : at;
   }
-  return advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed));
+  return capTime(g, advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed)));
+}
+
+function capTime(g: Game, at: GameTime): GameTime {
+  return g.life && compareTime(at, g.life.deadline) >= 0 ? { ...g.life.deadline } : at;
 }
 
 /** 지금까지 지나간 일을 정산한다. 바뀐 것이 있으면 저장 */
@@ -611,7 +624,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
     minutes = MILESTONES.find((m) => m.id === decision.id)![decision.pick].minutes ?? 0;
   }
   const cash = g.account.cash - before;
-  const to = advance(from, minutes);
+  const to = capTime(g, advance(from, minutes));
   if (minutes) {
     g.clock = { ...g.clock, game: to, real: Date.now() };
     if (frozenAt != null) {
@@ -679,7 +692,7 @@ export function fastForwardDone(g: Game, realMs = Date.now()): boolean {
 export function skipMinutes(g: Game, minutes: number): void {
   endFastForward(g);
   const t = now(g);
-  g.clock = { ...g.clock, game: advance(t, minutes), real: Date.now() };
+  g.clock = { ...g.clock, game: capTime(g, advance(t, minutes)), real: Date.now() };
   save(g);
 }
 
@@ -692,7 +705,7 @@ export function skipTo(g: Game, minute: number): void {
 /** 시험용: 잠자기 연출 없이 다음 거래일 07:00으로 */
 export function skipToMorning(g: Game): void {
   endFastForward(g);
-  g.clock = { ...g.clock, game: sleep(now(g)), real: Date.now() };
+  g.clock = { ...g.clock, game: capTime(g, sleep(now(g))), real: Date.now() };
   save(g);
 }
 
@@ -726,7 +739,8 @@ export function canChooseWeekend(g: Game, t: GameTime): boolean {
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace }): GameTime | undefined {
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
-  const next = sleep(t);
+  const next = capTime(g, sleep(t));
+  if (compareTime(t, next) === 0) return;
   const weekendPlace = decision?.weekendPlace;
   g.weekendVisit = weekendPlace && canChooseWeekend(g, t)
     ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }

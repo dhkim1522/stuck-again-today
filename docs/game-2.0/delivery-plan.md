@@ -2,6 +2,8 @@
 
 완료 기준은 시작부터 최종장과 엔딩까지 직접 플레이할 수 있는 검증판이다. 첫 장에서 매매를 통해 목표를 채우고, 보유 주식을 정리하고, 삶의 선택을 하면 다음 장에 결과가 남아야 한다. 같은 시작에서 서로 다른 선택으로 두 엔딩을 볼 수 있어야 한다. [게임 기획](game-design.md) · [시스템 설계](system-design.md)
 
+현재 2.0의 일반 플레이는 나이마다 10거래일째 20시에 정산하고, 수첩을 열면 자산 내역을 바로 보여 준다. 아래의 목돈 목표·전환 버튼·주거 선택은 이전 검증 경로의 기록이다. [현재 전환 규칙](life-branches.md#20-인생-챕터-확정-방향) · [기능 인수인계](../../handoff/features/assets-only-notebook.md)
+
 ## 이야기 카드와 엔딩 제작
 
 작업 브랜치는 **codex/life-stories-and-ending**이다. [최신 인생 흐름](life-branches.md)과 [21개 시작점](life-events.md)을 기준으로 삼는다. 첫 비교에 [소개팅 카드 원고](stories/blind-date.md)와 [엔딩 시안](../screens/game-2.0/ending-flow/index.html)을 사용한다. 아래의 기존 전량 정리·주거 검증은 기술 참고 자료다.

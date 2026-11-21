@@ -19,7 +19,7 @@
 .chapter-more-button[aria-pressed="true"] { color: var(--sun); }
 
 #stage .chapter-more {
-  --chapter-more-top: calc(76px + var(--speed-touch));
+  --chapter-more-top: var(--alert-top);
   top: var(--chapter-more-top);
   height: auto;
   max-height: calc(100% - var(--chapter-more-top) - 12px);

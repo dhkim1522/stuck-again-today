@@ -192,7 +192,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     transitioning = true;
     try { return await advance(); } finally { transitioning = false; }
   }
-  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), status, advance, finishLife };
+  return { phase: 'playing' as const, game, startCash: initial.startCash, cursor: () => chapterCursor(current), status, advance, finishLife };
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 

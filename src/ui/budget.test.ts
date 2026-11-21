@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MONEY } from '../data/money.ts';
-import { newAccount, sync } from '../engine/player.ts';
+import { buy, newAccount, sell, sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { world } = await import('./game.ts');
-const { monthBudget } = await import('./budget.ts');
+const { chapterAssetSummary, monthBudget } = await import('./budget.ts');
 const { plainPct, signedWon } = await import('./format.ts');
 
 const at = (date: string, minute = 10 * 60) => ({ day: world.calendar.indexOf(date), minute });
@@ -65,5 +65,43 @@ describe('금액 모양', () => {
     expect(signedWon(0)).toBe('0원');
     expect(plainPct(0.0428)).toBe('4.3%');
     expect(plainPct(-0.0128)).toBe('1.3%');
+  });
+});
+
+describe('이번 장 자산 내역', () => {
+  it('첫날에 낸 생활비는 생활 수지에만 들어간다', () => {
+    const { a, t } = lived('2026-01-12', '2026-01-12');
+    expect(chapterAssetSummary(a, world, t, MONEY.startCash)).toEqual({
+      netWorth: MONEY.startCash - MONEY.livingPerDay,
+      investment: 0,
+      living: -MONEY.livingPerDay,
+    });
+  });
+
+  it('장 시작 잔액을 기준으로 매매 원금과 월간 장부를 생활 수지에서 분리한다', () => {
+    const a = newAccount(world, '2026-01-12');
+    const startCash = 7_000_000;
+    a.cash = a.base = startCash;
+    const id = 'mirae-chips';
+    const purchase = buy(a, world, at('2026-01-12', 570), id, 2);
+    expect(purchase.ok).toBe(true);
+    if (!purchase.ok) return;
+    const sale = sell(a, world, at('2026-01-13', 570), id, 1);
+    expect(sale.ok).toBe(true);
+    if (!sale.ok) return;
+    const t = at('2026-02-02');
+    sync(a, world, t);
+    const investment = sale.price + world.price(id, t) - purchase.amount;
+    const living = a.ledger.reduce((sum, entry) => sum + (entry.kind === 'buy' || entry.kind === 'sell' ? 0 : entry.amount), 0);
+    const expected = { netWorth: startCash + investment + living, investment, living };
+    expect(chapterAssetSummary(a, world, t, startCash)).toEqual(expected);
+    const monthly = monthBudget(a, world.calendar, t);
+    expect(monthly.month).toBe('2026-02');
+    expect(monthly.salary.amount + monthly.rent.amount + monthly.living.amount + monthly.card.amount).not.toBe(living);
+
+    // 지난 장부를 덜어 낸 저장도 현재 계좌와 장 시작 잔액으로 같은 요약을 만든다.
+    const saved = structuredClone(a);
+    saved.ledger = saved.ledger.filter(entry => world.calendar.dateOf(entry.day).startsWith('2026-02'));
+    expect(chapterAssetSummary(saved, world, t, startCash)).toEqual(expected);
   });
 });

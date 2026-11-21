@@ -71,7 +71,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
       {!open && (
         <div className="head">
           <button type="button" className="peek-row" aria-label="주식 열기" onClick={() => setOpen(true)}>
-            <Icon name="chevron-down" size={22} className="broker-expand-icon" />
+            <Icon name="sheet-expand" className="broker-expand-icon" />
             <span className="broker-peek-totals">
               <span className="col">
                 <span className="t9 sub">총 자산</span>

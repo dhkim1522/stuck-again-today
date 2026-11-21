@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import calm from '../assets/redesign/character-info/calm.webp';
 import happy from '../assets/redesign/character-info/happy.webp';
 import sad from '../assets/redesign/character-info/sad.webp';
-import type { GameTime } from '../engine/clock.ts';
+import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { Icon } from './art.tsx';
 import { characterAge, characterDay } from './characterDay.ts';
 import { keepTabInside } from './dialogFocus.ts';
@@ -45,6 +45,8 @@ export function CharacterInfo({ game, t, swap, closer, onClose }: {
 
   const date = game.world.calendar.dateOf(t.day);
   const [year, month, day] = date.split('-').map(Number);
+  const deadline = game.life?.deadline;
+  const daysLeft = deadline ? deadline.day - t.day : 0;
   const { mood, line } = characterDay(game.account, game.world, t);
   const { image, alt } = PORTRAITS[mood];
 
@@ -70,6 +72,10 @@ export function CharacterInfo({ game, t, swap, closer, onClose }: {
               <dd className="character-age">{game.life?.age ?? characterAge(date)}세</dd>
               <dt>지금의 삶</dt>
               <dd>{game.account.retired ? '은퇴 후' : '직장 생활 중'}</dd>
+              {deadline && <>
+                <dt>남은 거래일</dt>
+                <dd>{daysLeft > 0 ? `${daysLeft}일` : `오늘 ${formatMinute(deadline.minute)} 정산`}</dd>
+              </>}
             </dl>
           </div>
           <section className="character-day">

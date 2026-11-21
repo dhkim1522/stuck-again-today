@@ -2,12 +2,13 @@ import { expect, it, vi } from 'vitest';
 import { LIFE_AGES } from '../engine/chapterLife.ts';
 import { createChapterProgress, isChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { TIME } from '../data/time.ts';
-import { CHAPTER_TRADE_RULES, buy } from '../engine/player.ts';
+import { CHAPTER_TRADE_RULES, buy, investProfit, sell } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { newGame, now, skipMinutes, tick } = await import('./game.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
-const { playingSession, enterNextAge, endingFor } = await import('./chapterPlay.ts');
+const { playingSession, enterNextAge, endingFor, resumeChapterStage } = await import('./chapterPlay.ts');
+const chapterStore = await import('./chapterStore.ts');
 
 function start(cash: number) {
   const game = newGame('봄', firstMarket.entryDate);
@@ -51,10 +52,10 @@ it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하
   }
 });
 
-it('적자 시작은 이익 목표가 열리지 않고 같은 적자 잔액으로 다음 장에 간다', async () => {
+it('적자로 시작한 판도 기한에 정산한 잔액으로 다음 장에 간다', async () => {
   const { session } = start(-8_000_000);
   const { game } = session;
-  expect(await session.finishLife()).toMatchObject({ reason: 'belowTarget' });
+  expect(await session.finishLife()).toEqual({ ok: false, reason: 'beforeDeadline' });
   skipMinutes(game, 1140 * 10);
   const result = await session.finishLife();
   if (!result.ok) throw Error(String(session.game.life?.age) + result.reason);
@@ -76,12 +77,73 @@ it('같은 사건을 두 번 눌러도 선택, 지출과 장부가 한 번의 �
   expect(now(g).day).toBe(g.account.startDay);
 });
 
-it('월급이나 선물은 조기 전환을 열지 않고 매매 손익 20%만 인정한다', async () => {
-  const { session } = start(5_000_000);
-  session.game.account.cash += 5_000_000;
-  expect(await session.finishLife()).toMatchObject({ reason: 'belowTarget' });
-  session.game.account.realized = 1_000_000;
-  expect(await session.finishLife()).toMatchObject({ ok: true, stage: { phase: 'choice' } });
+it('실제 매매 수익이 20%를 넘어도 열흘째 19:59까지 기존 장을 유지하고 20시에 한 번만 정산한다', async () => {
+  const { session, writes } = start(5_000_000);
+  const { game } = session;
+  const firstTrade = { day: game.account.startDay, minute: 600 };
+  const price = vi.spyOn(game.world, 'price').mockReturnValue(2_000_000);
+  try {
+    expect(buy(game.account, game.world, firstTrade, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+    price.mockReturnValue(3_100_000);
+    expect(sell(game.account, game.world, { ...firstTrade, minute: 601 }, 'mirae-chips', 1, CHAPTER_TRADE_RULES).ok).toBe(true);
+  } finally { price.mockRestore(); }
+  expect(investProfit(game.account, game.world, firstTrade).amount).toBe(1_100_000);
+
+  const deadline = game.life!.deadline;
+  game.clock.game = { ...deadline, minute: deadline.minute - 1 };
+  game.clock.real = Date.now();
+  const account = structuredClone(game.account);
+  const early = { ok: false, reason: 'beforeDeadline' };
+  expect(await session.status()).toEqual(early);
+  expect(await session.advance()).toEqual(early);
+  expect(await session.finishLife()).toEqual(early);
+  expect(session.cursor()).toMatchObject({ phase: 'playing', revision: 0 });
+  expect(game.account).toEqual(account);
+  expect(writes).toHaveLength(0);
+
+  game.clock.game = deadline;
+  game.clock.real = Date.now();
+  expect(await session.finishLife()).toMatchObject({
+    ok: true, stage: { phase: 'choice', progress: { account: { realized: 1_100_000 },
+      settlement: { reason: 'deadline', quote: { at: deadline } } } },
+  });
+  expect(await session.finishLife()).toEqual({ ok: false, reason: 'wrongPhase' });
+  expect(writes).toHaveLength(1);
+});
+
+it('과거 조기 전환의 선택과 도착 기록을 이어 열어 지난 장을 다시 정산하지 않는다', async () => {
+  const game = newGame('이전 저장', firstMarket.entryDate);
+  const initial = createChapterProgress('early-save', { market: firstMarket, age: 29, target: 1_000_000 }, game.account);
+  const legacy = playingSession(game, initial, vi.fn(), async (_expected, next) => ({ ok: true, progress: next }));
+  const settled = await legacy.advance();
+  if (!settled.ok || settled.stage.progress.phase !== 'choice') throw Error('과거 정산 자료 생성 실패');
+  const savedChoice = { ...settled.stage.progress, facts: [], settlement: { ...settled.stage.progress.settlement, reason: 'goal' as const } };
+  expect(isChapterProgress(savedChoice)).toBe(true);
+  const load = vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: savedChoice });
+  const write = vi.spyOn(chapterStore, 'saveChapter').mockImplementation(async (_expected, next) => ({ ok: true, progress: next }));
+  try {
+    const resumedChoice = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!resumedChoice.ok || resumedChoice.stage?.phase !== 'choice') throw Error('과거 선택 복귀 실패');
+    expect(resumedChoice.stage.progress).toEqual(savedChoice);
+    expect(write).not.toHaveBeenCalled();
+
+    const arrived = await enterNextAge(resumedChoice.stage);
+    if (!arrived.ok) throw Error(arrived.reason);
+    expect(arrived.stage.progress.history[0]).toMatchObject(savedChoice.settlement);
+    expect(arrived.stage.progress.startCash).toBe(savedChoice.settlement.quote.cashAfter);
+    expect(write).toHaveBeenCalledTimes(1);
+    load.mockResolvedValue({ ok: true, progress: arrived.stage.progress });
+
+    const resumedArrival = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!resumedArrival.ok || resumedArrival.stage?.phase !== 'arrival') throw Error('과거 도착 복귀 실패');
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(resumedArrival.stage.progress.history[0]).toMatchObject(savedChoice.settlement);
+    expect(await resumedArrival.stage.start()).toMatchObject({ ok: true, session: { game: { life: { age: 35 } } } });
+    expect(write).toHaveBeenCalledTimes(2);
+  } finally {
+    load.mockRestore();
+    write.mockRestore();
+  }
 });
 
 it('기한 전 계좌로 오래 비운 판은 10일째 20시까지만 장부를 반영한다', async () => {

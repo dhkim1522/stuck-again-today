@@ -28,6 +28,7 @@ export function dexOf(g: Game): Record<string, DexEntry> {
 
 /** 소식을 봤다: 칸을 열고, 결말이면 도장 */
 export function recordDex(g: Game, e: NewsEntry): void {
+  if (g.life) return;
   const dex = dexOf(g);
   const id = e.item.template;
   let d = dex[id];

@@ -29,14 +29,12 @@ export default function ChapterApp() {
   const [records, setRecords] = useState<CompletedLife[]>([]);
   const [ending, setEnding] = useState<CompletedLife | null>(null);
   const [rereading, setRereading] = useState(false);
-  const [notice, setNotice] = useState('');
   const busy = useRef(false);
   const firstMorning = useRef(false);
   useAudioUnlock();
 
   const settled = useCallback((next: LifeStage) => {
     setStage(next);
-    setNotice('');
     const record = endingFor(next);
     if (record) {
       setRecords(list => [record, ...list.filter(other => other.runId !== record.runId)]);
@@ -52,8 +50,9 @@ export default function ChapterApp() {
     try {
       const result = await session.finishLife();
       if (result.ok) settled(result.stage);
-      else if (result.reason === 'belowTarget') setNotice('지금 가격에서는 이번 장의 투자 목표에 닿지 못했어요.');
-      else if (result.reason !== 'wrongPhase') setProblem(result.reason === 'conflict' ? 'conflict' : 'storageFailure');
+      else if (result.reason !== 'wrongPhase' && result.reason !== 'beforeDeadline') {
+        setProblem(result.reason === 'conflict' ? 'conflict' : 'storageFailure');
+      }
     } catch { setProblem('storageFailure'); }
     finally { busy.current = false; }
   }, [settled]);
@@ -148,13 +147,9 @@ export default function ChapterApp() {
     ) : session && screen === 'opening' ? (
       <Opening name={session.game.name} from={0} still={false} onDone={() => setScreen('playing')} />
     ) : session && screen === 'playing' ? (
-      <>
-        <Play key={session.cursor().chapter} game={session.game} chapterStartCash={session.startCash} firstMorning={firstMorning.current}
-          onChapterAdvance={() => void finish(session)} onLobby={async () => {
-            if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }
-          }} />
-        {notice && <button className="chapter-notice btn ui-action t9" onClick={() => setNotice('')}>{notice} · 닫기</button>}
-      </>
+      <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {
+        if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }
+      }} />
     ) : screen === 'transition' && scene && transition ? (
       <main className="view chapter-landscape">
         <SceneCanvas frame={() => ({ name: scene.name })} label={scene.label} />

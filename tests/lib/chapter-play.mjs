@@ -3,7 +3,7 @@ import { loadChapter } from '/src/ui/chapterStore.ts';
 import { chapterCursor } from '/src/engine/chapterProgress.ts';
 import { openChapterMarket, prepareChapterCheckpoints } from '/src/engine/chapterMarket.ts';
 import { chapterMarketVersion } from '/src/engine/checkpoints.ts';
-import { buy, livingCosts, newAccount, sceneVariants, sellForChapterTransition } from '/src/engine/player.ts';
+import { buy, CHAPTER_TRADE_RULES, livingCosts, newAccount, sceneVariants } from '/src/engine/player.ts';
 import { HOLIDAYS } from '/src/data/holidays.ts';
 import { now, save, tick } from '/src/ui/game.ts';
 
@@ -40,7 +40,7 @@ export async function exerciseChapterPlay(tab, check) {
     const { game } = session;
     const first = game.account.startDay;
     clock(game, first, 570);
-    const order = buy(game.account, game.world, now(game), 'mirae-chips', 30);
+    const order = buy(game.account, game.world, now(game), 'mirae-chips', 30, 'cash', CHAPTER_TRADE_RULES);
     check(order.ok && order.price === 40_350, '1월 12일 09:30 미래칩스 30주 주문');
     check((await session.advance()).reason === 'belowTarget', '장중 현재가 기준 목표 미달');
     clock(game, first, 1200);
@@ -48,7 +48,7 @@ export async function exerciseChapterPlay(tab, check) {
     clock(game, first + 1, 1200);
     const original = JSON.stringify(game.account);
     const stored = await loadChapter();
-    const status = await session.status(sellForChapterTransition);
+    const status = await session.status();
     check(status.ok && status.date === '2026-01-13' && status.at.day === first + 1 && Math.floor(status.at.minute) === 1200 &&
       status.target === 5_020_000 && status.netWorth === 5_052_000 && status.settlement.ok && status.settlement.cashAfter === 5_052_000,
       '시간 정산 전 계좌로 1월 13일 20시 순자산 5,052,000원과 현재가 정리 후 5,052,000원 조회');
@@ -64,7 +64,7 @@ export async function exerciseChapterPlay(tab, check) {
       (await loadChapter()).progress.account.holdings['mirae-chips'].qty === 30, '정산 저장 실패 뒤 보유 주식과 재시도 유지');
     const rival = await tab.eval("(async () => { const api = await import('/src/ui/chapterPlay.ts'); const session = (await api.resumeChapterStage(() => {})).stage; return () => session.advance(); })()");
     const confirmed = session.advance();
-    const afterConfirm = session.status(sellForChapterTransition);
+    const afterConfirm = session.status();
     const late = save(game);
     check((await confirmed).ok && !await late && (await rival()).reason === 'conflict', '정산 성공 뒤 구 탭의 저장과 다른 탭의 정산 거절');
     check((await afterConfirm).reason === 'wrongPhase', '확정 뒤 대기 중인 조회는 전환 상태 반영');
@@ -102,7 +102,7 @@ export async function exerciseChapterPlay(tab, check) {
     check(next.name === game.name && next.guide.seen.includes('example') && !next.seen.includes('old-news') &&
       next.note.tab === 'dex' && next.note.diary === -1 && !next.lastSeen, '공통 기록 유지 및 지난 장의 날짜별 상태 초기화');
     clock(next, next.account.startDay, 570);
-    const nextOrder = buy(next.account, next.world, now(next), 'hanbit-semi', 1);
+    const nextOrder = buy(next.account, next.world, now(next), 'hanbit-semi', 1, 'cash', CHAPTER_TRADE_RULES);
     check(nextOrder.ok && await save(next) && !await save(game), '새 시장의 첫 일반 매수 저장');
     const resumed = (await resumeChapterStage(fail, files)).stage;
     check(resumed.phase === 'playing' && resumed.game.account.holdings['hanbit-semi'].qty === 1 &&

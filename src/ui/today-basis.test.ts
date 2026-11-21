@@ -1,5 +1,5 @@
 // 오늘 손익 하나의 기준 (기획서 7장 "V3 평가 뒤 결정", handoff/engine.md "계좌의 오늘 손익과의 관계"):
-// 아래 띠·내 주식 머리의 "오늘", 특별 장면 폰의 계좌 등락, 20시 결산과 결산 카드는 모두 "어제 20시 결산 뒤로 내 돈이 늘거나 준 것"
+// 아래 띠의 오늘 손익률, 특별 장면 폰의 계좌 등락, 20시 결산과 결산 카드는 모두 "어제 20시 결산 뒤로 내 돈이 늘거나 준 것"
 // (내 돈 = 현금 + 주식 − 빌린 돈, 월급·생활비·카드처럼 매매 아닌 돈은 뺀다). 같은 때에 재면 같은 값이다.
 // 장면은 결산 전(18:30·19:30)에 나오므로 결산과는 그사이 애프터에서 움직인 만큼만 다르고, 결산 카드 사진 속 폰은 결산 값으로 다시 그린다.
 import { describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ const copy = (a: Account) => loadAccount(saveAccount(a));
  */
 function sameBasis(a0: Account, day: number, moment: 'bigLoss' | 'marginCall') {
   const g = G.start('같은 기준', false);
-  // 19:30: 아래 띠(Phone.tsx·StockList.tsx의 todayPnl)와 장면 폰(momentPhone)
+  // 19:30: 아래 띠(Phone.tsx의 todayPnl)와 장면 폰(momentPhone)
   const at1930 = copy(a0);
   const t1930 = { day, minute: EVENING };
   sync(at1930, world, t1930);

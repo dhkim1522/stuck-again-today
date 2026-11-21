@@ -10,7 +10,7 @@ import { Icon, Logo, type IconName } from './art.tsx';
 import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
-import { LIMIT_NAME, movers, quote, sectorName, todayPnl, type Quote } from './market.ts';
+import { holdingEvaluation, LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
 
 export type MineFilter = 'hold' | 'watch';
 
@@ -182,7 +182,7 @@ export function MineList({
   };
 
   const p = portfolio(a, game.world, t);
-  const { pnl, rate } = todayPnl(a, t, game.world);
+  const { pnl, rate } = holdingEvaluation(p);
   const holds = p.holdings;
   const positions = new Map(holds.map((h) => [h.stock, h]));
   const byReturn = metric === 'pnl';
@@ -210,10 +210,10 @@ export function MineList({
       <div className="head mine-overview">
         <span className="t9 sub">총 자산</span>
         <strong className="t14 total">{won(p.total)}<small>원</small></strong>
-        <div className="today-metric">
-          <span className="sub">오늘 손익</span>
+        <div className="evaluation-metric">
+          <span className="sub">평가 손익</span>
           <strong className={tone(pnl)}>{signedWon(pnl)}</strong>
-          <span className={tone(pnl) || 'sub'}>({pct(rate)})</span>
+          <span className={tone(pnl) || 'sub'}>({plainPct(rate)})</span>
         </div>
       </div>
       <button className="account-summary" type="button" aria-expanded={showAccount} aria-controls={accountDetailsId} onClick={() => setShowAccount(!showAccount)}>

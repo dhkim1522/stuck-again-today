@@ -1,4 +1,4 @@
-// 폰 시트: 닫혀 있으면 아래의 개미증권 띠에 총 자산과 오늘 등락이 보이고, 누르면 증권 앱이 올라온다.
+// 폰 시트: 닫혀 있으면 아래의 개미증권 띠에 총 자산과 오늘 손익률이 보이고, 누르면 증권 앱이 올라온다.
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useRef, useState, type ReactNode } from 'react';
@@ -84,7 +84,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
                 </span>
               </span>
               <span className="col">
-                <span className="t9 sub">오늘</span>
+                <span className="t9 sub">오늘 손익</span>
                 <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
               </span>
             </span>

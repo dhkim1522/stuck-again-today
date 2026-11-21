@@ -1,3 +1,4 @@
+import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
@@ -14,7 +15,7 @@ import { blindDateFinalFacts } from './blindDate.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { firstMarket, lifeMarkets, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
-import { newGame, now, playState, SPEEDS, type Game } from './game.ts';
+import { newGame, now, playState, SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
 type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
@@ -22,11 +23,13 @@ type OnProblem = (reason: ChapterProblem) => void;
 
 function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is PlayState {
   const clock = p?.clock;
+  const speed = clock?.speed;
+  const validSpeed = SPEEDS.some(s => s === speed) || (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
   const strings = (v: unknown) => Array.isArray(v) && v.every(s => typeof s === 'string');
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
   return !!p && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
-    at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && SPEEDS.some(s => s === clock.speed) &&
+    at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
     strings(p.seen) && !!p.guide && strings(p.guide.seen) && Number.isSafeInteger(p.guide.opens) &&
     typeof p.guide.usedFull === 'boolean' && (!p.guide.firstDay || strings(p.guide.firstDay.done)) &&
     (!p.calls || (Array.isArray(p.calls) && p.calls.every(c => c && typeof c.stock === 'string' && Number.isFinite(c.price)))) &&

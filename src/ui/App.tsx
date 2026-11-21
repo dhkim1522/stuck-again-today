@@ -1,7 +1,7 @@
 // 게임 화면. 로비에서 시작하거나 이어서 하루를 보내고 밤에 잠든다.
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
-import { chapterEdition } from '../edition.ts';
+import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
@@ -1661,6 +1661,21 @@ export function Play({ game, firstMorning, onLobby }: {
     />
   ) : null;
 
+  const updateTestClock = (jumped = false) => {
+    const at = tick(game);
+    // 건너뛴 동안 나온 소식은 기사 창으로 띄우지 않고 뉴스 탭에서 읽는다.
+    watched.current = at;
+    prev.current = at;
+    if (jumped) setQueue([]);
+    setT(at);
+    redraw((n) => n + 1);
+  };
+  const previewTestEvent = (entry: NewsEntry) => setShown({ entry, preview: true, audible: true });
+  const previewTestLifeCard = (sample: CardShown) => {
+    play('life');
+    setCard({ ...sample, preview: true });
+  };
+
   return (
     <>
       <div className="play-surface" inert={!!choice || weekendOpen || storyOpen}>
@@ -1747,7 +1762,25 @@ export function Play({ game, firstMorning, onLobby }: {
         {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
       </div>
       {!anim && moreTab && (
-        <ChapterMore game={game} t={t} tab={moreTab} onTab={setMoreTab} closer={moreCloser} onClose={closeMore} onLobby={onLobby} />
+        <ChapterMore
+          game={game} t={t} tab={moreTab} onTab={setMoreTab} closer={moreCloser} onClose={closeMore} onLobby={onLobby}
+          testTools={chapterTestMode ? {
+            onChange: updateTestClock,
+            canFastForward: canFastForward(t),
+            onFastForward: () => {
+              setMoreTab(null);
+              ffGo();
+            },
+            onTestEvent: (entry) => {
+              setMoreTab(null);
+              previewTestEvent(entry);
+            },
+            onTestLifeCard: (sample) => {
+              setMoreTab(null);
+              previewTestLifeCard(sample);
+            },
+          } : undefined}
+        />
       )}
       {!anim && note && (
         <Notebook
@@ -1781,20 +1814,14 @@ export function Play({ game, firstMorning, onLobby }: {
           onTestEvent={(entry) => {
             if (!TEST_TOOLS) return;
             setSettings(null);
-            setShown({ entry, preview: true, audible: true });
+            previewTestEvent(entry);
           }}
           onTestLifeCard={(sample) => {
             if (!TEST_TOOLS) return;
             setSettings(null);
-            play('life');
-            setCard({ ...sample, preview: true });
+            previewTestLifeCard(sample);
           }}
-          onChange={() => {
-            watched.current = now(game); // 테스트로 넘긴 사이의 소식은 창으로 쏟아지지 않게(뉴스 탭에는 쌓인다)
-            prev.current = now(game);
-            setT(tick(game));
-            redraw((n) => n + 1);
-          }}
+          onChange={() => updateTestClock()}
         />
       )}
       {!anim && fw && <FriendWindow game={game} t={t} start={fw} enter={fwIn} swap={swapIn} closer={fwCloser} onClose={() => setFw(null)} />}

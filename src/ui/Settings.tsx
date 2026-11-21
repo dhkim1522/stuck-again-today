@@ -158,7 +158,7 @@ export function Settings({
           {tab === 'game' && <GamePane game={game} onChange={touched} onLobby={onLobby} />}
           {tab === 'sound' && <section className="set-pane" role="tabpanel" aria-label="소리"><SoundSettings /></section>}
           {tab === 'record' && <AccountPane game={game} inspect={inspect} onInspect={record && me ? () => setInspecting(me.code) : undefined} />}
-          {tab === 'test' && (
+          {!chapterEdition && tab === 'test' && (
             TEST_TOOLS ? (
               <TestPane
                 game={game}

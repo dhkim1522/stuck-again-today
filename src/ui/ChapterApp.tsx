@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DEFAULT_APPEARANCE, type CharacterAppearance } from '../data/characterAppearance.ts';
-import { OPENING } from '../data/guide.ts';
 import { LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -207,12 +206,8 @@ export default function ChapterApp() {
       </div></main>
     ) : intro && screen === 'intro' ? (
       intro.progress.phase === 'prologue' ? <Opening name={intro.name} onDone={finishPrologue} /> : (
-        <main className="view">
-          <Opening name={intro.name} from={OPENING.length - 1} still decorative />
-          <div className="character-setup-shade" aria-hidden="true" />
-          <CharacterSetup appearance={appearance} onChange={value => setAppearanceDraft({ runId: intro.progress.runId, value })}
-            onStart={startFirstMorning} busy={savingAppearance} saveFailed={appearanceSaveFailed} heading={appearanceHeading} />
-        </main>
+        <CharacterSetup appearance={appearance} onChange={value => setAppearanceDraft({ runId: intro.progress.runId, value })}
+          onStart={startFirstMorning} busy={savingAppearance} saveFailed={appearanceSaveFailed} heading={appearanceHeading} />
       )
     ) : session && screen === 'playing' ? (
       <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {

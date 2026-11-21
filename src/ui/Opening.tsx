@@ -11,11 +11,10 @@ import './onboard.css';
 
 const DEFAULT_AT = [0.4, 1.4];
 
-export function Opening({ name, from = 0, still = false, decorative = false, onDone }: {
+export function Opening({ name, from = 0, still = false, onDone }: {
   name: string;
   from?: number;
   still?: boolean;
-  decorative?: boolean;
   onDone?: () => void | Promise<boolean>;
 }) {
   const [idx, setIdx] = useState(from);
@@ -132,11 +131,9 @@ export function Opening({ name, from = 0, still = false, decorative = false, onD
   };
 
   return (
-    <div className={`opening${still ? ' still' : ''}`} onClick={decorative ? undefined : tap}
-      role={decorative ? undefined : 'region'} aria-label={decorative ? undefined : `오프닝 ${idx + 1}컷: ${lines.join(' ')}`}
-      aria-hidden={decorative || undefined} inert={decorative}>
+    <div className={`opening${still ? ' still' : ''}`} onClick={tap} role="region" aria-label={`오프닝 ${idx + 1}컷: ${lines.join(' ')}`}>
       <canvas id="scene" ref={cv} width={195} height={422} aria-hidden="true" />
-      {!decorative && <div className="cut-top">
+      <div className="cut-top">
         <span className="pips px6" aria-hidden="true">
           {OPENING.map((c, k) => (
             <i key={c.id} className={k < idx ? 'done' : k === idx ? 'now' : ''} />
@@ -152,7 +149,7 @@ export function Opening({ name, from = 0, still = false, decorative = false, onD
         >
           건너뛰기
         </button>
-      </div>}
+      </div>
       {cut.title != null && (
         <>
           <span className={`logo-title cut-logo${title ? ' on' : ''}`} style={{ top: cut.title }}>
@@ -163,7 +160,7 @@ export function Opening({ name, from = 0, still = false, decorative = false, onD
           </span>
         </>
       )}
-      {!decorative && <><div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - var(--ui-touch) - 108px))` }}>
+      <div className="cap px6 t11" key={idx} style={{ top: `min(${cut.y}px, calc(100% - var(--ui-touch) - 108px))` }}>
         {lines.map((l, k) => (
           <span key={k} className={`ln${k < shown ? ' on' : ''}`}>
             {l}
@@ -182,7 +179,6 @@ export function Opening({ name, from = 0, still = false, decorative = false, onD
       </button>
       {saveFailed && <p className="opening-save-error px6 t9" role="alert">기록을 저장하지 못했어요. 다시 눌러 주세요.</p>}
       <div className={`veil${veil.on ? ' on' : ''}`} style={{ transitionDuration: `${veil.ms}ms` }} />
-      </>}
     </div>
   );
 }

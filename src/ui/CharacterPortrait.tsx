@@ -25,13 +25,13 @@ const FACE = {
 export function CharacterPortrait({ appearance, mood, label }: {
   appearance: CharacterAppearance;
   mood: keyof typeof FACE.basic;
-  label: string;
+  label?: string;
 }) {
   return (
-    <div className="character-portrait" role="img" aria-label={label}>
+    <span className="character-portrait" role={label ? 'img' : undefined} aria-label={label}>
       <img src={body} alt="" />
       <img src={FACE[appearance.face][mood]} alt="" />
       <img src={HAIR[appearance.hair]} alt="" />
-    </div>
+    </span>
   );
 }

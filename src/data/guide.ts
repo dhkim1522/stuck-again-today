@@ -75,7 +75,7 @@ export interface FirstDayStep {
 
 export const FIRST_DAY: FirstDayStep[] = [
   { id: 'work', stage: 1, when: '오프닝 뒤 처음 아침 연출이 끝나고 출근하기 단추가 보일 때(07:00~08:00)', target: '출근하기 단추', text: '출근하기를 누르면 장이 열리는 8시로 가요.', until: '출근하기를 누름. 누르지 않고 08:00이 지나도 다음으로' },
-  { id: 'phone', stage: 2, when: '장이 열려 있고 주식이 닫혀 있을 때', target: '화면 아래 주식 버튼', text: '화면 아래 주식을 눌러요.', until: '주식이 열림' },
+  { id: 'phone', stage: 2, when: '장이 열려 있고 주식이 닫혀 있을 때', target: '화면 아래 총 자산 영역', text: '화면 아래 총 자산을 누르면 주식이 열려요.', until: '주식이 열림' },
   { id: 'discover', stage: 3, when: '폰이 열렸고 발견 탭이 아닐 때', target: '아래 탭의 발견', text: '발견에 종목 100개가 모여 있어요.', until: '발견 탭을 엶' },
   { id: 'pick', stage: 3, when: '발견 탭의 목록', target: '목록 맨 위 세 줄', text: '끌리는 종목을 하나 눌러요. 이름만 보고 골라도 돼요.', until: '종목 화면이 열림(찾기로 연 종목도)' },
   { id: 'buy', stage: 4, when: '종목 화면, 첫 매수 전', target: '매수 단추', text: '매수를 눌러요. 생애 첫 매수예요.', until: '주문 화면이 열림' },

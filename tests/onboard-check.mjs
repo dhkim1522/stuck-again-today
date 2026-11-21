@@ -100,7 +100,7 @@ try {
   check(await c.eval(`!!document.querySelector('.hud .speed') && !document.querySelector('.guide')`), '배속 단추가 보이고, 따라 하기 동안 처음 안내 한 줄은 기다림');
   await snap('work', '1 출근하기');
   await tapEl('.sleep.work', 0, 4500);
-  check(await waitBubble('화면 아래 주식을'), '출근하면 총 자산에서 주식 열기 단계');
+  check(await waitBubble('화면 아래 총 자산을 누르면 주식이 열려요.'), '출근하면 총 자산에서 주식 열기 단계');
   await snap('phone', '2 총 자산에서 주식 열기');
   await tapEl('.sheet .peek-row', 0, 900);
   check(await waitBubble('발견에'), '주식을 열면 발견 단계');

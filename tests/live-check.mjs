@@ -191,7 +191,7 @@ try {
   await step('work', '출근하기를 누르면', '.sleep.work', { wait: 4500 });
   const clk1 = await T.clock();
   check(/08:0\d/.test(clk1), '출근하기 → 08:00', clk1);
-  await step('phone', '화면 아래 주식을', '.sheet .peek-row', { wait: 1200 });
+  await step('phone', '화면 아래 총 자산을 누르면 주식이 열려요.', '.sheet .peek-row', { wait: 1200 });
   check(await T.has('.sheet.open'), '총 자산을 누르면 주식이 열림');
   await step('discover', '발견에', '.sheet .tabs button:nth-child(2)');
   await step('pick', '끌리는 종목', '.sheet button.row');

@@ -7,7 +7,7 @@ import { PEOPLE } from '../data/people.ts';
 import type { SectorId } from '../data/sectors.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { CardShown, GameWorld } from '../engine/player.ts';
-import { setSpeed, skipMinutes, skipTo, skipToMorning, type Game } from './game.ts';
+import { setSpeed, skipMinutes, skipTo, skipToMorning, TEST_SPEEDS, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
 
 const SKIPS: [string, number][] = [
@@ -23,13 +23,13 @@ const JUMPS: [string, number][] = [
   ['19:59', 19 * 60 + 59],
   ['23:50', 23 * 60 + 50],
 ];
-const SPEEDS = [10, 60, 600];
 const DEFAULT_EVENT = EVENTS.find((event) => event.id === 'earnings') ?? EVENTS[0]!;
 
-interface TestPaneProps {
+export interface TestPaneProps {
   game: Game;
   t: GameTime;
-  onChange: () => void;
+  onChange: (jumped: boolean) => void;
+  embedded?: boolean;
   canFastForward: boolean;
   onFastForward: () => void;
   onTestEvent: (entry: NewsEntry) => void;
@@ -79,16 +79,16 @@ function lifeSample(card: LifeCard, t: GameTime, world: GameWorld): CardShown {
   return { key: `preview:${card.id}`, card: card.id, day: t.day, minute: t.minute, stock, pending: !!card.choices };
 }
 
-export function TestPane({ game, t, onChange, canFastForward, onFastForward, onTestEvent, onTestLifeCard }: TestPaneProps) {
+export function TestPane({ game, t, onChange, canFastForward, onFastForward, onTestEvent, onTestLifeCard, embedded = false }: TestPaneProps) {
   const [template, setTemplate] = useState(DEFAULT_EVENT);
   const [stage, setStage] = useState(template.start);
   const [lifeCard, setLifeCard] = useState(LIFE_CARDS[0]!);
-  const run = (f: () => void) => {
+  const run = (f: () => void, jumped = false) => {
     f();
-    onChange();
+    onChange(jumped);
   };
   return (
-    <section className="set-pane" role="tabpanel" aria-label="테스트 도구">
+    <section className="set-pane" role={embedded ? undefined : 'tabpanel'} aria-label={embedded ? undefined : '테스트 도구'}>
       <div className="tnow">
         <span className="t11">지금 {formatMinute(t.minute)}</span>
       </div>
@@ -134,7 +134,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
       </div>
       <span className="t9 tlab">배속</span>
       <div className="tgrid">
-        {SPEEDS.map((x) => (
+        {TEST_SPEEDS.map((x) => (
           <button key={x} type="button" className="tb px6 t9" aria-label={`${x}배속`} aria-pressed={game.clock.speed === x} onClick={() => run(() => setSpeed(game, x))}>
             x{x}
           </button>
@@ -151,7 +151,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
       <span className="t9 tlab">시간 넘기기</span>
       <div className="tgrid">
         {SKIPS.map(([label, m]) => (
-          <button key={label} type="button" className="tb px6 t9" onClick={() => run(() => skipMinutes(game, m))}>
+          <button key={label} type="button" className="tb px6 t9" onClick={() => run(() => skipMinutes(game, m), true)}>
             {label}
           </button>
         ))}
@@ -159,11 +159,11 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
       <span className="t9 tlab">바로 가기</span>
       <div className="tgrid">
         {JUMPS.map(([label, m]) => (
-          <button key={label} type="button" className="tb px6 t9" onClick={() => run(() => skipTo(game, m))}>
+          <button key={label} type="button" className="tb px6 t9" onClick={() => run(() => skipTo(game, m), true)}>
             {label}
           </button>
         ))}
-        <button type="button" className="tb px6 t9 wide" onClick={() => run(() => skipToMorning(game))}>
+        <button type="button" className="tb px6 t9 wide" onClick={() => run(() => skipToMorning(game), true)}>
           다음 날 아침
         </button>
       </div>

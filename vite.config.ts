@@ -30,7 +30,8 @@ export default defineConfig(({ mode }) => ({
     alias: {
       // 2.0 전용 빌드에서만 생성된 시장 파일을 찾는다.
       '@chapter-market-assets': fileURLToPath(new URL(
-        mode === 'chapters' ? './src/generated/chapter-markets' : './src/generated/disabled-chapter-markets',
+        mode === 'chapters' || mode === 'chapters-local'
+          ? './src/generated/chapter-markets' : './src/generated/disabled-chapter-markets',
         import.meta.url,
       )),
     },

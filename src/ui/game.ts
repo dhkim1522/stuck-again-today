@@ -32,18 +32,13 @@ const KEY = 'stuck-again-today';
 /** 배속: 위쪽 시계 아래 단추에서 1·2·4배 순환. 테스트 도구에서는 더 빠르게도 */
 export type Speed = 1 | 2 | 4;
 export const SPEEDS: Speed[] = [1, 2, 4];
+export const TEST_SPEEDS = [10, 60, 600] as const;
 
 /**
  * 설정에서 실제 테스트 도구(시간 넘기기, 빠르게 감기)를 실행할 수 있다. 공개 판에서는 별도 테스트 판 주소로 안내한다.
- * 공개 판(npm run build:public, vite --mode public)만 끈다. 사용자 테스트 판(build:test)·플레이 아티팩트(build)·개발 서버는 켠다
+ * 기존 판의 사용자 테스트판(build:test)·플레이 아티팩트(build)·개발 서버에서 켠다.
  */
-export const TEST_TOOLS = (() => {
-  try {
-    return import.meta.env?.MODE !== 'public';
-  } catch {
-    return true;
-  }
-})();
+export const TEST_TOOLS = !chapterEdition && import.meta.env?.MODE !== 'public';
 
 /** 테스트 배포에서만 열며, 체험의 매매와 선택은 이 창에서만 보관한다. */
 export const firstDayTrial = import.meta.env.MODE === 'testing' && new URLSearchParams(location.search).get('first-day') === '1';

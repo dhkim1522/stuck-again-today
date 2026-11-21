@@ -1,7 +1,8 @@
 import { completedLife, type CompletedLife } from '../engine/chapterLife.ts';
 import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { chapterTestMode } from '../edition.ts';
 
-const DATABASE = 'stuck-again-today-chapters';
+const DATABASE = chapterTestMode ? 'stuck-again-today-chapters-test' : 'stuck-again-today-chapters';
 const STORE = 'progress';
 const SLOT = 'current';
 

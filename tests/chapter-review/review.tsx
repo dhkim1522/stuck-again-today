@@ -10,7 +10,7 @@ import { openChapterMarket } from '../../src/engine/chapterMarket';
 import { chapterCursor } from '../../src/engine/chapterProgress';
 import { chapterMarketVersion } from '../../src/engine/checkpoints';
 import { formatMinute } from '../../src/engine/clock';
-import { TRADE_FAIL_TEXT, buy, livingCosts, newAccount, portfolio, sceneVariants, sellForChapterTransition, sync } from '../../src/engine/player';
+import { CHAPTER_TRADE_RULES, TRADE_FAIL_TEXT, buy, livingCosts, newAccount, portfolio, sceneVariants, sync } from '../../src/engine/player';
 import { loadChapterMarketFiles } from '../../src/ui/chapterMarketFiles';
 import { beginChapter, resumeChapterStage, type PlayingSession } from '../../src/ui/chapterPlay';
 import { save } from '../../src/ui/game';
@@ -62,7 +62,7 @@ async function show(next: Stage) {
   status = undefined;
   if (next?.phase === 'playing' && next.cursor().chapter === 1 && next.game.clock.game.minute >= afterHoursCheck) {
     hold(next);
-    status = expectOk(await next.status(sellForChapterTransition));
+    status = expectOk(await next.status());
   }
 }
 async function restore() {
@@ -89,7 +89,7 @@ async function order(session: PlayingSession, { stock, qty }: typeof orders[numb
   const at = game.clock.game;
   if (stage !== session || at.day !== game.account.startDay || at.minute !== orderMinute ||
       orders.some(option => game.account.holdings[option.stock]?.qty)) return;
-  expectOk(buy(game.account, game.world, at, stock, qty));
+  expectOk(buy(game.account, game.world, at, stock, qty, 'cash', CHAPTER_TRADE_RULES));
   if (!await save(game)) throw new Error('주문 저장 실패');
   await show(session);
 }
@@ -99,7 +99,7 @@ async function finishChapter(session: PlayingSession) {
   if (result.ok) {
     await show(result.stage);
   } else if (result.reason === 'belowTarget' || result.reason === 'tradeFailed' || result.reason === 'remainingDebt' || result.reason === 'incompleteSale') {
-    status = expectOk(await session.status(sellForChapterTransition));
+    status = expectOk(await session.status());
   } else {
     throw new Error('정산 실패');
   }

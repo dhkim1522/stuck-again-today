@@ -1,0 +1,84 @@
+#stage .character-info {
+  --character-top: calc(90px + var(--speed-touch));
+  top: var(--character-top);
+  height: auto;
+  max-height: calc(100% - var(--character-top) - 12px);
+  overflow: hidden;
+}
+
+.character-info-content {
+  padding: 12px 12px 14px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.character-info-card {
+  display: grid;
+  grid-template-columns: 46% 54%;
+  background: var(--ui-info-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  overflow: hidden;
+}
+
+.character-info-portrait {
+  display: grid;
+  place-items: center;
+  padding: 10px 6px 13px;
+  background: linear-gradient(#3b4b61, #263148);
+}
+
+.character-info-portrait img {
+  display: block;
+  width: 100%;
+  height: clamp(140px, calc(var(--stage-height) - 368px), 214px);
+  object-fit: contain;
+}
+
+.character-info-card dl {
+  margin: 0;
+  padding: 12px 10px;
+}
+
+.character-info-card dt {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.character-info-card dd {
+  margin: 4px 0 10px;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.character-info-card dd:last-child { margin-bottom: 0; }
+.character-info-card .character-age { color: var(--sun); font-size: 26px; }
+
+.character-day {
+  box-sizing: border-box;
+  min-height: 106px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--ui-info-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+}
+
+.character-day h2 {
+  margin: 0 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+}
+
+.character-day p {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+  font-weight: 700;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

@@ -1,5 +1,5 @@
 import { TIME } from '../data/time.ts';
-import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSalePolicy, type ChapterSettlementQuote } from './chapterSettlement.ts';
+import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type GameWorld } from './player.ts';
@@ -220,10 +220,10 @@ function settlementAccount(progress: ChapterProgress, market: ChapterWorld) {
   return { ok: true, account } as const;
 }
 
-export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, at: GameTime, sale: ChapterSalePolicy) {
+export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
-  return chapterSettlementStatus(ready.account, market.world, at, progress.target, sale);
+  return chapterSettlementStatus(ready.account, market.world, at, progress.target, sellForChapterTransition);
 }
 
 export function advanceChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {

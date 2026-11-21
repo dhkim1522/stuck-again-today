@@ -5,7 +5,9 @@ import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { createEventSource } from './events.ts';
 import {
+  CHAPTER_TRADE_RULES,
   HISTORY,
+  availableCash,
   buy,
   chooseCard,
   investProfit,
@@ -247,6 +249,65 @@ describe('매수·매도', () => {
     const early = { day: down!.day, minute: 8 * 60 };
     const pre = buy(b, world, early, down!.stock, 1);
     if (pre.ok) expect(sell(b, world, down!, down!.stock, 1)).toEqual({ ok: false, reason: 'lowerLimit' });
+  });
+});
+
+describe('2.0 현금 매매', () => {
+  const market = mkWorld(TIME.worldSeed);
+  const date = '2026-01-22';
+  const day = market.calendar.indexOf(date);
+  const upper = { stock: 'manbyeong-bio', minute: 13 * 60 + 36, limit: 'upper' } as const;
+  const lower = { stock: 'geongangjeup-nara', minute: 10 * 60, limit: 'lower' } as const;
+
+  it.each([upper, lower])('$stock 가격이 한도에 닿아도 그 가격으로 매수와 매도를 체결한다', ({ stock, minute, limit }) => {
+    const a = newAccount(market, date);
+    const at = { day, minute };
+    const price = market.day(day).stocks[stock]![limit];
+    expect(market.price(stock, at)).toBe(price);
+    const qty = maxBuy(a, market, at, stock, 'cash', CHAPTER_TRADE_RULES);
+    expect(qty).toBe(Math.floor(a.cash / price));
+    const cash = a.cash;
+    expect(buy(a, market, at, stock, qty, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: true, qty, price, amount: qty * price });
+    expect(a.cash).toBe(cash - qty * price);
+    expect(sell(a, market, at, stock, qty, CHAPTER_TRADE_RULES)).toMatchObject({ ok: true, qty, price, pnl: 0 });
+    expect(a.cash).toBe(cash);
+    expect(a.holdings).toEqual({});
+  });
+
+  it('생활비로 잔액이 마이너스여도 주식을 매도하고 남은 현금으로 다시 매수할 수 있다', () => {
+    const a = newAccount(market, date);
+    const { stock, minute } = lower;
+    const at = { day, minute };
+    const price = market.price(stock, at);
+    a.cash = MONEY.livingPerDay - 500;
+    a.holdings[stock] = { qty: 2, avg: price };
+    expect(maxBuy(a, market, at, stock, 'cash', CHAPTER_TRADE_RULES)).toBe(0);
+    expect(a.cash).toBe(-500);
+    expect(availableCash(a)).toBe(0);
+    expect(a.ledger).toContainEqual(expect.objectContaining({ kind: 'living', amount: -MONEY.livingPerDay }));
+    expect(buy(a, market, at, stock, 1, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'noCash' });
+    expect(sell(a, market, at, stock, 2, CHAPTER_TRADE_RULES)).toMatchObject({ ok: true, price });
+    expect(a.cash).toBe(2 * price - 500);
+    expect(maxBuy(a, market, at, stock, 'cash', CHAPTER_TRADE_RULES)).toBe(1);
+    expect(buy(a, market, at, stock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+  });
+
+  it('신용 주문, 장외 주문, 잘못된 종목·수량, 현금이나 보유를 넘긴 주문은 막는다', () => {
+    const a = newAccount(market, date);
+    const spot = { day, minute: upper.minute };
+    const { stock } = upper;
+    const closed = { day, minute: TIME.afterClose };
+    const qty = maxBuy(a, market, spot, stock, 'cash', CHAPTER_TRADE_RULES);
+    const original = structuredClone(a);
+    expect(maxBuy(a, market, spot, stock, 'credit', CHAPTER_TRADE_RULES)).toBe(0);
+    expect(buy(a, market, spot, stock, qty + 1, 'credit', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'noCredit' });
+    expect(buy(a, market, spot, stock, qty + 1, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'noCash' });
+    expect(buy(a, market, spot, 'not-a-stock', 1, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'notListed' });
+    expect(buy(a, market, spot, stock, 1.5, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'badQty' });
+    expect(sell(a, market, spot, stock, 1, CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'notEnough' });
+    expect(a).toEqual(original);
+    expect(buy(a, market, closed, stock, 1, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'closed' });
+    expect(sell(a, market, closed, stock, 1, CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'closed' });
   });
 });
 

@@ -6,7 +6,7 @@
 //
 // 정해진 규칙
 // - 매수·매도는 장이 열린 08:00~20:00에만, 그 순간 가격으로 바로 체결. 수수료·세금 없음.
-// - 상한가에서는 매수할 수 없고, 하한가에서는 매도할 수 없다(기획서 4장).
+// - 기존판은 상한가 매수와 하한가 매도를 제한한다. 2.0은 가격 한도에서 현금 매매를 허용한다.
 // - 플레이어의 매매는 주가에 영향을 주지 않는다.
 
 import type { DailyFlag, DailyLineRule, DailyLineScreen } from '../data/dailyLines.ts';
@@ -308,6 +308,14 @@ export type TradeResult = { ok: true; price: number; qty: number; amount: number
 /** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
 export type PayMode = 'cash' | 'credit';
 
+interface TradeRules {
+  readonly tradeAtPriceLimit: boolean;
+  readonly creditPurchase: boolean;
+}
+
+export const LEGACY_TRADE_RULES: TradeRules = { tradeAtPriceLimit: false, creditPurchase: true };
+export const CHAPTER_TRADE_RULES: TradeRules = { tradeAtPriceLimit: true, creditPurchase: false };
+
 /** 화면에 보여 줄 이유 (종목 화면 안내 한 줄) */
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   closed: '장이 닫혀 있어요',
@@ -323,7 +331,7 @@ export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
 function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number, chapterTransition = false): TradeFail | { price: number; upper: number; lower: number } {
   if (!chapterTransition && !isMarketOpen(t.minute)) return 'closed';
   if (!Number.isInteger(qty) || qty <= 0) return 'badQty';
-  // 개장 전에는 직전 거래일 애프터 종가와 그날의 하한가가 적용된다.
+  // 개장 전 장 정리에는 직전 거래일 애프터 종가를 쓴다. 그날 상장됐는지도 함께 확인한다.
   const priceDay = chapterTransition && t.minute < TIME.preOpen ? Math.max(0, t.day - 1) : t.day;
   const day = world.day(priceDay).stocks[stock];
   if (!day) return 'notListed';
@@ -331,31 +339,41 @@ function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number, c
   return { price, upper: day.upper, lower: day.lower };
 }
 
+/** 생활비 등으로 현금 잔액이 마이너스가 되면 매수에 쓸 수 있는 돈은 0원이다. */
+export function availableCash(a: Account): number {
+  return Math.max(0, a.cash);
+}
+
 /** 지금 살 수 있는 돈: 현금(마이너스면 0), 신용이면 더 빌릴 수 있는 만큼을 더한다 */
 export function buyingPower(a: Account, world: GameWorld, t: GameTime, mode: PayMode = 'cash'): number {
   // 현금이 마이너스면 0 (마이너스 통장: 매수만 막고 강제 매도는 하지 않는다, 기획서 6장). 신용도 쓸 수 없다
   if (a.cash < 0) return 0;
-  return a.cash + (mode === 'credit' ? creditRoom(a, world, t) : 0);
+  return availableCash(a) + (mode === 'credit' ? creditRoom(a, world, t) : 0);
 }
 
 /** 지금 매수할 수 있는 최대 수량 (안 되면 0). mode가 credit이면 신용 한도까지 */
-export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string, mode: PayMode = 'cash'): number {
+export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string,
+  mode: PayMode = 'cash', rules = LEGACY_TRADE_RULES): number {
   sync(a, world, t); // 그날 아침 생활비 등이 빠진 뒤의 현금으로 센다
   const c = tradeCheck(world, stock, t, 1);
-  if (typeof c === 'string' || c.price >= c.upper) return 0;
+  if (typeof c === 'string' || (!rules.tradeAtPriceLimit && c.price >= c.upper)) return 0;
+  if (mode === 'credit' && !rules.creditPurchase) return 0;
   return Math.max(0, Math.floor(buyingPower(a, world, t, mode) / c.price));
 }
 
-export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number, mode: PayMode = 'cash'): TradeResult {
+export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number,
+  mode: PayMode = 'cash', rules = LEGACY_TRADE_RULES): TradeResult {
   sync(a, world, t);
   const c = tradeCheck(world, stock, t, qty);
   if (typeof c === 'string') return { ok: false, reason: c };
-  if (c.price >= c.upper) return { ok: false, reason: 'upperLimit' };
+  if (!rules.tradeAtPriceLimit && c.price >= c.upper) return { ok: false, reason: 'upperLimit' };
+  if (mode === 'credit' && !rules.creditPurchase) return { ok: false, reason: 'noCredit' };
   const amount = c.price * qty;
   // 신용: 내 현금을 먼저 쓰고 모자란 만큼 빌린다
-  const loan = mode === 'credit' ? Math.max(0, amount - Math.max(0, a.cash)) : 0;
-  if (a.cash < 0 || (mode === 'cash' && amount > a.cash)) return { ok: false, reason: 'noCash' };
-  if (loan > creditRoom(a, world, t)) return { ok: false, reason: 'noCredit' };
+  const cash = availableCash(a);
+  if (a.cash < 0 || (mode === 'cash' && amount > cash)) return { ok: false, reason: 'noCash' };
+  const loan = mode === 'credit' ? Math.max(0, amount - cash) : 0;
+  if (loan > 0 && loan > creditRoom(a, world, t)) return { ok: false, reason: 'noCredit' };
   const h = a.holdings[stock] ?? { qty: 0, avg: 0 };
   h.avg = (h.avg * h.qty + amount) / (h.qty + qty);
   h.qty += qty;
@@ -368,20 +386,22 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
   return loan > 0 ? { ok: true, price: c.price, qty, amount, loan } : { ok: true, price: c.price, qty, amount };
 }
 
-export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
-  return checkedSale(a, world, t, stock, qty, false);
+export function sell(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number,
+  rules = LEGACY_TRADE_RULES): TradeResult {
+  return checkedSale(a, world, t, stock, qty, rules, false);
 }
 
 /** 챕터 전량 정리용 매도. 거래 시간 밖에서도 선택 시점에 표시되는 마지막 가격을 쓴다. */
 export function sellForChapterTransition(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number): TradeResult {
-  return checkedSale(a, world, t, stock, qty, true);
+  return checkedSale(a, world, t, stock, qty, CHAPTER_TRADE_RULES, true);
 }
 
-function checkedSale(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number, chapterTransition: boolean): TradeResult {
+function checkedSale(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number,
+  rules: TradeRules, chapterTransition: boolean): TradeResult {
   sync(a, world, t);
   const c = tradeCheck(world, stock, t, qty, chapterTransition);
   if (typeof c === 'string') return { ok: false, reason: c };
-  if (c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
+  if (!rules.tradeAtPriceLimit && c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
   const h = a.holdings[stock];
   if (!h || h.qty < qty) return { ok: false, reason: 'notEnough' };
   return { ok: true, price: c.price, qty, ...sellAt(a, t, stock, qty, c.price) };

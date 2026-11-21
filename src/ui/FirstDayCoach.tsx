@@ -91,7 +91,7 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
       return one('.hud .clock');
     case 'close':
     case 'closeSleep':
-      return one('.sheet.open button[aria-label="개미증권 닫기"]');
+      return one('.sheet.open button[aria-label="주식 닫기"]');
     case 'speed':
       return rectOf(all('.hud .speed-toggle'));
     case 'settle':

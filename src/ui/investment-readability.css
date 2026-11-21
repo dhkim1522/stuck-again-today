@@ -1,4 +1,4 @@
-/* 개미증권에서 비교할 숫자는 같은 자리에, 선택 버튼은 목록과 주문 아래에 둔다. */
+/* 주식 화면에서 비교할 숫자는 같은 자리에, 선택 버튼은 목록과 주문 아래에 둔다. */
 #stage:has(.sheet.open) { --phone-grip: var(--ui-title-size, 52px); }
 .sheet .portfolio-header {
   position: absolute;

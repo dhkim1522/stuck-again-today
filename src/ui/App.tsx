@@ -1022,7 +1022,7 @@ export function Play({ game, firstMorning, onLobby }: {
         return;
       }
     }
-    // 신용 반대매매가 된 날: 폰이 닫혀 있어도 개미증권 알림 한 줄(credit.ts). 누르면 내 주식
+    // 신용 반대매매가 된 날: 폰이 닫혀 있어도 주식 알림 한 줄(credit.ts). 누르면 내 주식
     const mc = unseenMarginCall(game, t);
     if (mc) {
       markSeen(game, mc.key);

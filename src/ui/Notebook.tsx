@@ -139,7 +139,6 @@ export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
   const month = Number(b.month.slice(5));
   const assets = game.life && chapterAssetSummary(a, game.world, t, game.life.startCash);
   const balance = assets?.netWorth ?? a.cash;
-  const date = game.world.calendar.dateOf(t.day);
   const costs = livingCosts(a);
   const got = b.salary.received;
   const paid = b.rent.paid;
@@ -154,7 +153,7 @@ export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
 
   return (
     <>
-      <PageHead title={assets ? '자산 내역' : `${month}월 가계부`} side={dateLabel(date)} />
+      {!assets && <PageHead title={`${month}월 가계부`} side={dateLabel(game.world.calendar.dateOf(t.day))} />}
       <div className="nb-balance">
         <span className="t9 ps">{assets ? '현재 순자산' : '현재 현금'}</span>
         <strong className={balance < 0 ? 'down' : undefined}>{won(balance)}<small>원</small></strong>

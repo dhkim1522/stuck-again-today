@@ -47,7 +47,8 @@
 }
 
 .character-info-card dd:last-child { margin-bottom: 0; }
-.character-info-card .character-age { color: var(--sun); font-size: 26px; }
+.character-info-card .character-age { color: var(--sun); }
+.character-info-card time { white-space: nowrap; }
 
 .character-day {
   box-sizing: border-box;

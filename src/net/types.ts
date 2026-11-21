@@ -207,7 +207,7 @@ export interface PushItem {
   /** 보낼 현실 시각 (서버 시계 ms) */
   at: number;
   kind: PushKind;
-  /** 알림 한 줄 (앞말 "[개미증권] "은 서버가 붙인다) */
+  /** 알림 한 줄 (앞말 "[주식] "은 서버가 붙인다) */
   body: string;
 }
 

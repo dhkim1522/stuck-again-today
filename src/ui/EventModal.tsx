@@ -1,6 +1,6 @@
 // 속보는 기사를 바로 열고, 새 기사 묶음의 첫 소식에 신호음을 한 번 낸다.
 // 주문과 무관한 소식은 위쪽 알림 한 줄로 표시한다.
-// 속보에서는 기사를 읽고, 관련 종목은 개미증권에서 확인한다.
+// 속보에서는 기사를 읽고, 관련 종목은 주식에서 확인한다.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
@@ -220,7 +220,7 @@ export interface TopAlertItem {
   life?: boolean;
   /** 친구 딱지 (친구가 시작했을 때, V3-3. 새 메시지, 2026-11-16) */
   friend?: boolean;
-  /** 딱지 옆 작은 이름 (없으면 앱 이름 "개미증권". 친구 메시지는 "메시지") */
+  /** 딱지 옆 작은 이름 (없으면 앱 이름 "주식". 친구 메시지는 "메시지") */
   app?: string;
   open?: () => void;
 }
@@ -231,7 +231,7 @@ export function TopAlert({ item }: { item: TopAlertItem }) {
     <>
       <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
       <span className="tt col">
-        {item.open && <span className="t9 app-name">{item.app ?? '개미증권'}</span>}
+        {item.open && <span className="t9 app-name">{item.app ?? '주식'}</span>}
         <span className="t9 ttl-line">{item.title}</span>
       </span>
       {item.open && <Icon name="r" size={18} />}

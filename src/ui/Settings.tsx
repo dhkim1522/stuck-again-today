@@ -261,8 +261,8 @@ function GamePane({ game, onChange, onLobby }: { game: Game; onChange: () => voi
   );
 }
 
-function LobbyButton({ onLobby }: { onLobby: () => void }) {
-  return <button type="button" className="btn ui-action t11 set-lobby" onClick={onLobby}>로비로</button>;
+function LobbyButton({ onLobby, label = '로비로' }: { onLobby: () => void; label?: string }) {
+  return <button type="button" className="btn ui-action t11 set-lobby" onClick={onLobby}>{label}</button>;
 }
 
 function SoundSettings() {
@@ -284,7 +284,7 @@ export function ChapterSettings({ onLobby }: { onLobby: () => void }) {
   return (
     <div className="set-pane chapter-more-settings">
       <SoundSettings />
-      <LobbyButton onLobby={onLobby} />
+      <LobbyButton onLobby={onLobby} label="게임 나가기" />
     </div>
   );
 }

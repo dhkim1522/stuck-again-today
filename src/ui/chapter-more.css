@@ -1,19 +1,13 @@
 .hbtn.chapter-more-button {
-  width: auto;
   min-width: var(--ui-touch);
   min-height: var(--ui-touch);
-  padding: 0 10px;
-  gap: 4px;
   border-radius: var(--ui-radius);
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .chapter-more-button.hbtn .icon {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .chapter-more-button[aria-pressed="true"] { color: var(--sun); }

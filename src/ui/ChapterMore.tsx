@@ -24,10 +24,9 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress }: {
   onPress: () => void;
 }) {
   return (
-    <button type="button" className="hbtn chapter-more-button" ref={buttonRef} aria-haspopup="dialog"
-      aria-expanded={pressed} aria-pressed={pressed} onClick={onPress}>
-      <Icon name="more" />
-      더보기
+    <button type="button" className="hbtn chapter-more-button" ref={buttonRef} aria-label="메뉴"
+      aria-haspopup="dialog" aria-expanded={pressed} aria-pressed={pressed} onClick={onPress}>
+      <Icon name="menu" />
     </button>
   );
 }

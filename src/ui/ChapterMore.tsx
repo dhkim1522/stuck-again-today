@@ -7,12 +7,12 @@ import type { Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { NotebookSummary } from './Notebook.tsx';
 import { ChapterSettings } from './Settings.tsx';
-import { PanelHeader } from './UiChrome.tsx';
+import { IconButton } from './UiChrome.tsx';
 import './chapter-more.css';
 
 const TABS = [
   ['info', '내 정보'],
-  ['assets', '자산 내역'],
+  ['assets', '자산'],
   ['settings', '설정'],
 ] as const;
 
@@ -24,10 +24,9 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress }: {
   onPress: () => void;
 }) {
   return (
-    <button type="button" className="hbtn chapter-more-button" ref={buttonRef} aria-haspopup="dialog"
-      aria-expanded={pressed} aria-pressed={pressed} onClick={onPress}>
-      <Icon name="more" />
-      더보기
+    <button type="button" className="hbtn chapter-more-button" ref={buttonRef} aria-label="메뉴"
+      aria-haspopup="dialog" aria-expanded={pressed} onClick={onPress}>
+      <Icon name="menu" />
     </button>
   );
 }
@@ -68,7 +67,7 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: {
     <>
       <div className={`nb-shade ${leaving ? 'out' : 'in'}`} aria-hidden="true" onClick={close} />
       <div className={`nb chapter-more ui-panel ${leaving ? 'out' : 'in'}`} role="dialog" aria-modal="true"
-        aria-label="더보기" inert={leaving} onKeyDown={event => {
+        aria-label="메뉴" inert={leaving} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.stopPropagation();
             close();
@@ -76,16 +75,18 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: {
             keepTabInside(event.currentTarget, event.nativeEvent);
           }
         }}>
-        <PanelHeader title="더보기" closeLabel="더보기 닫기" onClose={close} />
-        <div className="chapter-more-tabs ui-tabs" ref={tabs} role="tablist" aria-label="더보기 메뉴">
-          {TABS.map(([key, label], index) => (
-            <button key={key} type="button" role="tab" id={`${id}-${key}-tab`} aria-controls={`${id}-${key}`}
-              aria-selected={key === tab} tabIndex={key === tab ? 0 : -1} onClick={() => onTab(key)}
-              onKeyDown={event => moveTab(event, index)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <header className="chapter-more-header">
+          <div className="chapter-more-tabs ui-tabs" ref={tabs} role="tablist" aria-label="메뉴 탭">
+            {TABS.map(([key, label], index) => (
+              <button key={key} type="button" role="tab" id={`${id}-${key}-tab`} aria-controls={`${id}-${key}`}
+                aria-selected={key === tab} tabIndex={key === tab ? 0 : -1} onClick={() => onTab(key)}
+                onKeyDown={event => moveTab(event, index)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <IconButton icon="x" label="메뉴 닫기" onClick={close} />
+        </header>
         {TABS.map(([key]) => (
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
             className="chapter-more-content" hidden={key !== tab} tabIndex={0}>

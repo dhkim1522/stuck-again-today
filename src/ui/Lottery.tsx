@@ -82,7 +82,7 @@ function drawTicket(g: CanvasRenderingContext2D): void {
   }
 }
 
-/** 동전을 든 개미 (개미증권의 개미) */
+/** 동전을 든 개미 */
 function ant(g: CanvasRenderingContext2D, ox: number, oy: number): void {
   const K = '#343e59';
   const B = '#5a3a5e';

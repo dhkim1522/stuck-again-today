@@ -31,7 +31,7 @@ export function CharacterInfo({ game, t }: { game: Game; t: GameTime }) {
         </div>
         <dl>
           <dt>오늘 날짜</dt>
-          <dd><time dateTime={date}>{year}년<br />{month}월 {day}일</time></dd>
+          <dd><time dateTime={date}>{year}년 {month}월 {day}일</time></dd>
           <dt>나이</dt>
           <dd className="character-age">{game.life?.age ?? characterAge(date)}세</dd>
           <dt>지금의 삶</dt>

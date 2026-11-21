@@ -391,7 +391,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .reduce-motion .back .sum, .reduce-motion .back .card { animation: none; }
 .view.back.still * { animation: none !important; }
 
-/* 앱 이름 "개미증권" (CONTENT_RULES.md 6장) */
+/* 앱 이름 "주식" (CONTENT_RULES.md 6장) */
 .app-name { color: var(--sun); }
 .alert .app-name { color: var(--sub); }
 .alert .ttl-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

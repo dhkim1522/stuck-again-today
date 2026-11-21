@@ -1,4 +1,4 @@
-// 폰 시트: 닫혀 있으면 아래의 개미증권 띠에 총 자산과 오늘 등락이 보이고, 누르면 증권 앱이 올라온다.
+// 폰 시트: 닫혀 있으면 아래의 주식 띠에 총 자산과 오늘 손익률이 보이고, 누르면 증권 앱이 올라온다.
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useRef, useState, type ReactNode } from 'react';
@@ -63,17 +63,17 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
     <div className={`sheet${open ? ' ui-panel open' : ' px-top'}`} ref={sheet}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
-        <PanelHeader className="portfolio-header" title="개미증권" icon="chart" closeLabel="개미증권 닫기" onClose={() => setOpen(false)} />
+        <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={() => setOpen(false)} />
       )}
-      <button type="button" className="grip" ref={grip} aria-label={open ? '개미증권 접기' : '개미증권 열기'} onClick={() => setOpen(!open)}>
+      <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
       {!open && (
         <div className="head">
-          <button type="button" className="peek-row" aria-label="개미증권 열기" onClick={() => setOpen(true)}>
+          <button type="button" className="peek-row" aria-label="주식 열기" onClick={() => setOpen(true)}>
             <span className="broker-open-label">
               <Icon name="chevron-down" size={16} />
-              개미증권
+              주식
             </span>
             <span className="broker-peek-totals">
               <span className="col">
@@ -84,7 +84,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
                 </span>
               </span>
               <span className="col">
-                <span className="t9 sub">오늘</span>
+                <span className="t9 sub">오늘 손익</span>
                 <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
               </span>
             </span>
@@ -124,7 +124,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
           )}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {!repaying && guide}
-          <nav className="tabs ui-tabs" aria-label="개미증권 메뉴" inert={repaying}>
+          <nav className="tabs ui-tabs" aria-label="주식 메뉴" inert={repaying}>
             {TABS.map((b) => (
               <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>
                 <Icon name={b.icon} on={tab === b.id} />

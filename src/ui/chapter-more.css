@@ -1,22 +1,14 @@
 .hbtn.chapter-more-button {
-  width: auto;
   min-width: var(--ui-touch);
   min-height: var(--ui-touch);
-  padding: 0 10px;
-  gap: 4px;
   border-radius: var(--ui-radius);
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .chapter-more-button.hbtn .icon {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
-
-.chapter-more-button[aria-pressed="true"] { color: var(--sun); }
 
 #stage .chapter-more {
   --chapter-more-top: var(--alert-top);
@@ -26,11 +18,18 @@
   overflow: hidden;
 }
 
-.chapter-more-tabs {
+.chapter-more-header {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: var(--ui-tab-size);
+  background: var(--ui-header);
   box-shadow: inset 0 -1px var(--line);
+}
+
+.chapter-more-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .chapter-more-tabs.ui-tabs > button {

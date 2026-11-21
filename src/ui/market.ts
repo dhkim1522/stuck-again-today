@@ -9,7 +9,7 @@ import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
 import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay } from '../engine/marketHistory.ts';
-import { portfolio, type Account, type GameWorld } from '../engine/player.ts';
+import { portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
 
 export const STOCK_BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
@@ -273,6 +273,17 @@ export function stockDayPnl(a: Account, t: GameTime, world = legacyWorld): { sto
     out.push({ stock: id, pnl, rate: pnl / Math.max(1, startValue + cost) });
   }
   return out;
+}
+
+/** 보유 종목 합산 평가 손익과 매수원가 기준 수익률. */
+export function holdingEvaluation({ holdings }: Portfolio): { pnl: number; rate: number } {
+  let cost = 0;
+  let pnl = 0;
+  for (const holding of holdings) {
+    cost += holding.avg * holding.qty;
+    pnl += holding.pnl;
+  }
+  return { pnl, rate: cost > 0 ? pnl / cost : 0 };
 }
 
 /** 오늘 손익 (원, 손익률). 20시 결산 뒤에는 결산의 값 (엔진은 결산 때 다음 날 기준을 새로 잡는다) */

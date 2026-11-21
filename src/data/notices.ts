@@ -10,7 +10,7 @@
 
 export const NOTICES = {
   title: '오늘도 물렸다',
-  prefix: '[개미증권] ',
+  prefix: '[주식] ',
   /** 보유 종목의 소문·공식 발표 */
   news: '보유한 {stock} {tag}: {title}',
   /** 보유 종목이 ±10% 넘게 움직였을 때 */
@@ -47,7 +47,7 @@ export const NOTICES = {
 export const FRIEND_NOTICES = {
   invite: {
     title: '오늘도 물렸다',
-    text: '[개미증권] {name}님이 같이 물리자고 한다. 친구 코드 {code}',
+    text: '[주식] {name}님이 같이 물리자고 한다. 친구 코드 {code}',
   },
   join: {
     alert: '{name} 님 시작 · 1주 받았어요',

@@ -199,6 +199,7 @@
   line-height: 1.2;
   background: none;
 }
+.sheet .news-feed-head .chip[aria-pressed="true"] { background: none; }
 .sheet .news-feed-head .chip::before {
   content: "";
   position: absolute;

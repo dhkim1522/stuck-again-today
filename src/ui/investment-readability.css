@@ -24,8 +24,8 @@
 }
 .broker-expand-icon {
   align-self: center;
+  margin-block: -1px; /* 24px 아이콘을 기존 22px 자리에 중앙 정렬 */
   color: var(--sub);
-  transform: rotate(180deg);
 }
 .broker-peek-totals {
   display: flex;

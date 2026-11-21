@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { newsTag, pct, tone } from './format.ts';
+import { dateLabel, newsTag, pct, tone } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
@@ -38,7 +38,16 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
       )}
       {groups.map((g) => (
         <div key={g.date} className="news-day">
-          <div className="t9 sub day">{g.label}</div>
+          <h3 className="day">
+            {g.label === '오늘' || g.label === '어제' ? (
+              <>
+                <span>{g.label}</span>
+                <time className="news-date-detail" dateTime={g.date}>{dateLabel(g.date)}</time>
+              </>
+            ) : (
+              <time dateTime={g.date}>{g.label}</time>
+            )}
+          </h3>
           {g.items.map((e) => {
             const m = newsMove(e, t, game.world);
             return (

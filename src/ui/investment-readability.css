@@ -22,16 +22,11 @@
   padding: 6px 0 10px;
   box-sizing: border-box;
 }
-.broker-open-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
+.broker-expand-icon {
+  align-self: center;
   color: var(--sub);
-  font-size: 16px;
-  line-height: 22px;
+  transform: rotate(180deg);
 }
-.broker-open-label .icon { transform: rotate(180deg); }
 .broker-peek-totals {
   display: flex;
   justify-content: space-between;
@@ -114,7 +109,8 @@
   clip-path: none;
   font-size: 16px;
 }
-.sheet :is(.mine-list-controls, .news-feed-head) .chip[aria-pressed="true"] { background: var(--ui-focus); color: var(--bg); }
+.sheet :is(.mine-list-controls, .news-feed-head) .chip[aria-pressed="true"] { color: var(--bg); }
+.sheet .mine-list-controls .chip[aria-pressed="true"] { background: var(--ui-focus); }
 .sheet .mine-list .numhead { height: auto; margin: 0 0 0 auto; }
 .sheet .mine-list .numhead button, .sheet :is(.mine-list, .discover-list) .sort {
   min-width: var(--ui-touch);
@@ -193,9 +189,49 @@
 .stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
 
 .news-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--sheet); }
-.news-feed-head h2 { margin: 0; font-size: 23px; }
+.news-feed-head h2 { margin: 0; font-size: 23px; line-height: 1.2; }
 .news-feed-head .pane-chips { margin: 0; height: auto; }
-.news-feed .day { height: auto; padding: 8px 0 5px; font-size: 16px; }
+.sheet .news-feed-head .chip {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1.2;
+  background: none;
+}
+.sheet .news-feed-head .chip[aria-pressed="true"] { background: none; }
+.sheet .news-feed-head .chip::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  height: 32px;
+  border-radius: var(--ui-radius);
+  background: var(--card);
+  pointer-events: none;
+}
+.sheet .news-feed-head .chip[aria-pressed="true"]::before { background: var(--ui-focus); }
+.news-feed .day {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  margin-inline-start: -8px;
+  padding: 5px 10px 5px 6px;
+  background: #2a3851;
+  border-radius: 3px;
+  color: #f8e8cb;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.news-feed-head + .news-day .day { margin-top: 5px; }
+.news-date-detail { color: #c3cfe0; font-size: 14px; font-weight: 500; }
 .news-feed .news {
   min-height: var(--ui-touch);
   margin: 0;

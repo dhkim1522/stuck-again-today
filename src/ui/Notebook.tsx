@@ -46,6 +46,7 @@ export function Notebook({
   closer,
   onTab,
   onClose,
+  onChapterAdvance,
 }: {
   game: Game;
   t: GameTime;
@@ -58,6 +59,7 @@ export function Notebook({
   closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: NoteTab) => void;
   onClose: () => void;
+  onChapterAdvance?: () => void;
 }) {
   const page = useRef<HTMLDivElement>(null);
   const pickTab = (k: NoteTab) => {
@@ -106,12 +108,41 @@ export function Notebook({
         <div className="nb-page" ref={page}>
           <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
             {tab === 'home' && <HomePage game={game} t={t} />}
-            {tab === 'goal' && <GoalPage game={game} t={t} />}
+            {tab === 'goal' && (game.life ? <ChapterGoal game={game} t={t} onAdvance={onChapterAdvance} /> : <GoalPage game={game} t={t} />)}
             {tab === 'diary' && <DiaryPage game={game} t={t} />}
             {tab === 'dex' && <DexView game={game} />}
           </section>
         </div>
       </div>
+    </>
+  );
+}
+
+function ChapterGoal({ game, t, onAdvance }: { game: Game; t: GameTime; onAdvance?: () => void }) {
+  const life = game.life!;
+  const date = game.world.calendar.dateOf(life.deadline.day);
+  const total = portfolio(game.account, game.world, t).total;
+  const profit = investProfit(game.account, game.world, t).amount;
+  const span = life.deadline.day - game.account.startDay + 1;
+  const tradingDay = t.day - game.account.startDay + 1;
+  const target = Math.ceil(life.startCash / 5);
+  const progress = target > 0 ? Math.max(0, Math.min(1, profit / target)) : 0;
+  return (
+    <>
+      <PageHead title={`${life.age}세의 목표`} side={`${tradingDay}/${span}거래일`} />
+      <div className="nb-led tight">
+        <div className="kv"><span className="t9 ps">총자산</span><span className="t14 big">{won(total)}<small>원</small></span></div>
+        <div className="kv"><span className="t9 ps">이번 장 투자 손익</span><span className={`t11 ${amountTone(profit)}`}>{signedWon(profit)}</span></div>
+        <div className="kv"><span className="t9 ps">기한</span><span className="t11">{dateLabel(date)} 20:00</span></div>
+      </div>
+      {target > 0 && (
+        <div className="nb-next">
+          <span className="t11b">투자 수익 +20%</span>
+          <div className="nb-bar" role="img" aria-label={`목표까지 ${Math.round(progress * 100)}%`}><i style={{ width: `${progress * 100}%` }} /></div>
+          <div className="kv"><span className="t9 ps">남은 수익</span><span className="t11">{won(Math.ceil(Math.max(0, target - profit)))}원</span></div>
+          <button type="button" className="btn main ui-action t11b" disabled={!onAdvance} onClick={onAdvance}>{life.age === 67 ? '마지막 정산' : '다음 나이로'}</button>
+        </div>
+      )}
     </>
   );
 }
@@ -171,13 +202,13 @@ function HomePage({ game, t }: { game: Game; t: GameTime }) {
         ))}
       </div>
       <div id="nb-income" className="nb-budget-details" hidden={expanded !== 'income'}>
-        <Ledger
+        {!a.retired && <Ledger
           name="월급"
           amount={got ? b.salary.amount : MONEY.salary}
           soon={!got}
           left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
           right={got ? undefined : '예정'}
-        />
+        />}
         {cardIn && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
         {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
       </div>

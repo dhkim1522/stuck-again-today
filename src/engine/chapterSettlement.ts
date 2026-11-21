@@ -39,10 +39,11 @@ export function prepareChapterSettlement(
   at: GameTime,
   target: number,
   executeSale: ChapterSalePolicy,
+  life?: { startCash: number; due: boolean },
 ): ChapterSettlementResult {
   const snapshot = settlementSnapshot(account, world, at, target);
   if (!snapshot.ok) return snapshot;
-  return settleDraft(snapshot.draft, world, snapshot.at, target, executeSale);
+  return settleDraft(snapshot.draft, world, snapshot.at, target, executeSale, life);
 }
 
 function settlementSnapshot(account: Account, world: GameWorld, at: GameTime, target: number) {
@@ -61,12 +62,12 @@ function settlementSnapshot(account: Account, world: GameWorld, at: GameTime, ta
 
 /** 같은 계좌 복사본에서 매도 전 시세 평가와 정리 결과를 차례로 읽는다. */
 export function chapterSettlementStatus(account: Account, world: GameWorld, at: GameTime, target: number,
-  sale: ChapterSalePolicy) {
+  sale: ChapterSalePolicy, life?: { startCash: number; due: boolean }) {
   const snapshot = settlementSnapshot(account, world, at, target);
   if (!snapshot.ok) return snapshot;
   const summary = { target, date: world.calendar.dateOf(at.day), at: { ...at },
     netWorth: portfolio(snapshot.draft, world, snapshot.at).total };
-  const result = settleDraft(snapshot.draft, world, snapshot.at, target, sale);
+  const result = settleDraft(snapshot.draft, world, snapshot.at, target, sale, life);
   if (result.ok) return { ok: true, ...summary, settlement: { ok: true, cashAfter: result.quote.cashAfter } } as const;
   if (result.reason === 'belowTarget') {
     return { ok: true, ...summary, settlement: { ok: false, reason: result.reason, cashAfter: result.quote.cashAfter } } as const;
@@ -75,7 +76,7 @@ export function chapterSettlementStatus(account: Account, world: GameWorld, at: 
 }
 
 function settleDraft(draft: Account, world: GameWorld, settlementTime: GameTime, target: number,
-  executeSale: ChapterSalePolicy): DraftResult {
+  executeSale: ChapterSalePolicy, life?: { startCash: number; due: boolean }): DraftResult {
   const cashBefore = draft.cash;
   const debtBefore = debtOf(draft);
   const holdings = Object.entries(draft.holdings).map(([stock, { qty, avg }]) => ({ stock, qty, avg }));
@@ -96,7 +97,11 @@ function settleDraft(draft: Account, world: GameWorld, settlementTime: GameTime,
   // 매도 대금으로 이미 상환한 뒤에 남은 빚만 현금에서 갚는다.
   if (debtOf(draft) > 0) repayCredit(draft, world, settlementTime);
   const debt = debtOf(draft);
-  if (debt !== 0) return { ok: false, reason: 'remainingDebt', debt };
+  if (debt && life && draft.credit) {
+    draft.credit.debt = 0;
+    draft.cash -= debt;
+    draft.ledger.push({ ...settlementTime, kind: 'repay', amount: -debt, debt: 0 });
+  } else if (debt !== 0) return { ok: false, reason: 'remainingDebt', debt };
 
   const quote: ChapterSettlementQuote = {
     at: { ...settlementTime },
@@ -104,10 +109,12 @@ function settleDraft(draft: Account, world: GameWorld, settlementTime: GameTime,
     cashBefore,
     sales,
     proceeds,
-    repaid: debtBefore - debt,
+    repaid: debtBefore - debtOf(draft),
     realized,
     cashAfter: draft.cash,
   };
-  if (!(quote.cashAfter >= target)) return { ok: false, reason: 'belowTarget', quote };
+  const profit = (draft.realized ?? 0) - (draft.credit?.interest ?? 0);
+  const eligible = life ? life.due || (life.startCash > 0 && profit >= target) : quote.cashAfter >= target;
+  if (!eligible) return { ok: false, reason: 'belowTarget', quote };
   return { ok: true, account: draft, quote };
 }

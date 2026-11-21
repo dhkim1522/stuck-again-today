@@ -23,7 +23,7 @@
 
 import type { Tone, Wave } from './sounds.ts';
 
-export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home';
+export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home' | 'ending';
 export type StingerId = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
 export type Part = 'bass' | 'arp' | 'keys' | 'melody' | 'drums';
 type Hit = [beat: number, vol: number];
@@ -43,7 +43,7 @@ export interface Song {
   bass: { style: 'pulse' | 'half' | 'walk' | 'whole'; vol: number };
   arp?: { vol: number };
   keys?: { vol: number; at: number[]; dur: number };
-  melody: { wave: Wave; vol: number; staccato?: number; echo?: { delay: number; wave: Wave; vol: number } };
+  melody: { wave: Wave; vol: number; staccato?: number; echo?: { delay: number; wave: Wave; vol: number; dur?: number } };
   drums: { kick?: Hit[]; snare?: Hit[]; hat?: Hit[] };
   crackle: [min: number, max: number];
   extra?: 'rail' | 'typing';
@@ -55,6 +55,11 @@ export const MUSIC_VOLUME = 0.32;
 export const REST_BARS = 4;
 
 const eighths = (on: number, off: number): Hit[] => [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((b) => [b, b % 1 ? off : on]);
+
+const homeSections: Song['sections'] = {
+  A: { chords: ['Ebmaj7', 'Cm7', 'Abmaj7', 'Bb7sus4'], melody: 'G5 - - - | F5 Eb5 - - | C5 - - - | D5 - - -' },
+  B: { chords: ['Abmaj7', 'Gm7', 'Fm7', 'Bb7'], melody: 'Eb5 - C5 - | Bb4 - - - | Ab4 - C5 - | Bb4 - - -' },
+};
 
 export const SONGS: Record<SongId, Song> = {
   /** 처음 시작 화면 "출근 전 골목" (이름을 묻는 화면): 잔잔하고 평화롭게. 느린 건반 아르페지오와 옅은 패드, 북은 거의 없이 */
@@ -130,16 +135,26 @@ export const SONGS: Record<SongId, Song> = {
     name: '컵라면 불 끄고',
     bpm: 68,
     form: ['A', 'A', 'B', 'A'],
-    sections: {
-      A: { chords: ['Ebmaj7', 'Cm7', 'Abmaj7', 'Bb7sus4'], melody: 'G5 - - - | F5 Eb5 - - | C5 - - - | D5 - - -' },
-      B: { chords: ['Abmaj7', 'Gm7', 'Fm7', 'Bb7'], melody: 'Eb5 - C5 - | Bb4 - - - | Ab4 - C5 - | Bb4 - - -' },
-    },
+    sections: homeSections,
     gain: 0.59,
     bass: { style: 'whole', vol: 0.55 },
     arp: { vol: 0.2 },
     melody: { wave: 'sine', vol: 0.22 },
     drums: { kick: [[0, 0.3]], hat: [[2, 0.06]] },
     crackle: [3, 6],
+  },
+  /** 집의 멜로디를 느린 건반과 짧은 사각파 잔향으로 연주한다. */
+  ending: {
+    name: '창가의 아침',
+    bpm: 52,
+    form: ['A', 'B'],
+    sections: homeSections,
+    gain: 0.43,
+    bass: { style: 'whole', vol: 0.42 },
+    keys: { vol: 0.15, at: [0, 2.5], dur: 2.1 },
+    melody: { wave: 'sine', vol: 0.27, echo: { delay: 0.5, wave: 'square', vol: 0.045, dur: 0.16 } },
+    drums: {},
+    crackle: [0, 0],
   },
 };
 

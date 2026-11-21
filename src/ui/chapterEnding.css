@@ -1,0 +1,219 @@
+.life-ending {
+  line-height: 1.48;
+  overflow: hidden;
+}
+
+.life-ending-panel {
+  border-radius: 0;
+  background: #172239;
+}
+
+.life-ending-header {
+  padding: 26px 24px 19px;
+}
+
+.life-ending-header p,
+.life-ending-body time {
+  margin: 0;
+  font-size: 16px;
+  color: var(--sub);
+}
+
+.life-ending h1 {
+  margin: 7px 0 0;
+  font-size: 29px;
+  line-height: 1.4;
+}
+
+.life-ending h1:focus {
+  outline: none;
+}
+
+.life-ending-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 24px 18px;
+}
+
+.life-ending-body:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+.life-ending-chapter {
+  display: grid;
+  grid-template-columns: minmax(46px, auto) 1fr;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+}
+
+.life-ending-chapter h2,
+.life-ending-results h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--sun);
+}
+
+.life-ending-chapter ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.life-ending-chapter p {
+  margin: 0;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.life-ending-body time {
+  display: block;
+  margin-top: 3px;
+}
+
+.life-ending-amounts {
+  padding: 34px 26px 18px;
+}
+
+.life-ending-totals,
+.life-ending dd,
+.life-ending-results dl {
+  margin: 0;
+}
+
+.life-ending-totals > div {
+  border-bottom: 1px solid var(--line);
+  padding: 19px 0;
+}
+
+.life-ending dt,
+.life-ending-saved {
+  font-size: 18px;
+  color: var(--sub);
+}
+
+.life-ending-totals strong {
+  font-size: 31px;
+  overflow-wrap: anywhere;
+}
+
+.life-ending strong > span {
+  margin-inline-start: 2px;
+  font-size: 0.8em;
+}
+
+.life-ending-saved {
+  margin: 18px 0 4px;
+}
+
+.life-ending-amounts summary {
+  box-sizing: border-box;
+  min-height: var(--ui-touch);
+  padding: 12px 0;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.life-ending-results section {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.life-ending-results dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin-top: 6px;
+}
+
+.life-ending-nav {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 15px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.life-ending-nav .btn {
+  flex: 1;
+  padding: 8px;
+  font-size: 18px;
+}
+
+.life-ending-scene {
+  justify-content: end;
+  align-items: center;
+  isolation: isolate;
+  background: var(--bg);
+  text-align: center;
+}
+
+.life-ending-scene img,
+.life-ending-scene::before,
+.life-ending-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.life-ending-scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.life-ending-scene::before {
+  content: '';
+  z-index: 1;
+  background: linear-gradient(transparent 45%, #11192be8 95%);
+}
+
+.life-ending-scene-line {
+  z-index: 1;
+  margin: 0 24px 23px;
+  text-shadow: 0 2px 5px #000;
+}
+
+.life-ending-scene-line p {
+  margin: 0 0 9px;
+  font-size: 18px;
+}
+
+.life-ending-scene-line h1 {
+  font-size: 27px;
+}
+
+.life-ending-skip {
+  z-index: 3;
+  margin-bottom: calc(15px + env(safe-area-inset-bottom, 0px));
+  padding: 0 15px;
+  background: #182238db;
+  border: 1px solid var(--edge);
+  font-size: 16px;
+}
+
+.life-ending-veil {
+  z-index: 2;
+  background: #101421;
+}
+
+.life-ending-scene[data-ready="true"] .life-ending-veil {
+  animation: life-ending-reveal 1.9s var(--ease-out) both;
+}
+
+@keyframes life-ending-reveal {
+  0%, 15% { opacity: 1; }
+  52% { background: #5a3e4b; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .life-ending-veil {
+    display: none;
+  }
+}

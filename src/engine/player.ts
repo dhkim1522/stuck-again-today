@@ -10,7 +10,7 @@
 // - 플레이어의 매매는 주가에 영향을 주지 않는다.
 
 import type { DailyFlag, DailyLineRule, DailyLineScreen } from '../data/dailyLines.ts';
-import { DAILY_LINES } from '../data/dailyLines.ts';
+import { DAILY_LINES, RETIRED_DAILY_LINES } from '../data/dailyLines.ts';
 import { COWORKER_DINNER_FOLLOW_UP, COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES, LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { MILESTONES, type MilestoneChoice } from '../data/milestones.ts';
 import { CREDIT, DAILY_LINE_MEMORY, LIFE_CARD_DAILY_CHANCE, LIFE_CARD_MINUTES, MONEY } from '../data/money.ts';
@@ -139,6 +139,7 @@ export interface DayRecord {
 }
 
 export interface Account {
+  retired?: boolean;
   version: 1;
   seed: string;
   /** 처음 시작한 거래일 번호 */
@@ -297,7 +298,8 @@ export function accountSnapshot(a: Account, world: GameWorld, t: GameTime): Acco
 }
 
 export function conditionsFor(a: Account, world: GameWorld, t: GameTime, asleep = false): TodayConditions {
-  return todayConditions(world, t, { asleep, account: accountSnapshot(a, world, t), playerStartDay: a.startDay });
+  const conditions = todayConditions(world, t, { asleep, account: accountSnapshot(a, world, t), playerStartDay: a.startDay });
+  return a.retired ? { ...conditions, special: conditions.special.filter(id => id !== 'payday') } : conditions;
 }
 
 // ───────────────────────── 매수·매도 ─────────────────────────
@@ -586,7 +588,7 @@ function drawCard(a: Account, world: GameWorld, day: number, minute: number): Ca
   const lastShown = new Map<string, number>();
   for (const c of a.cards) lastShown.set(c.card, c.day);
   const eligible = LIFE_CARDS.filter((card) => {
-    if (card.weight <= 0) return false;
+    if (card.weight <= 0 || (a.retired && card.employedOnly)) return false;
     const last = lastShown.get(card.id);
     if (last !== undefined && day - last < card.cooldown) return false;
     return cardMatches(card, cond);
@@ -810,7 +812,7 @@ function morning(a: Account, world: GameWorld, day: number): void {
     a.livingPaidThrough = today;
   }
   const special = specialDaysOf(world.calendar, day, a.startDay);
-  if (special.includes('payday')) addFlow(a, { day, minute: m, kind: 'salary', amount: MONEY.salary });
+  if (!a.retired && special.includes('payday')) addFlow(a, { day, minute: m, kind: 'salary', amount: MONEY.salary });
   if (special.includes('rentday')) addFlow(a, { day, minute: m, kind: 'rent', amount: -life.rent });
   forkStep(a, world, day, today);
 }
@@ -942,6 +944,7 @@ function closeDay(a: Account, world: GameWorld, day: number): void {
     date,
     { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather, traded: trades.length > 0 },
     a.recentLines,
+    a.retired ? RETIRED_DAILY_LINES : DAILY_LINES,
   );
   a.recentLines = [...a.recentLines, line].slice(-DAILY_LINE_MEMORY);
   const followUp = lifeFollowUp(a, day);

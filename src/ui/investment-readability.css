@@ -150,6 +150,7 @@
 .sheet :is(.mine-list, .discover-list) .row .pr { max-width: 53%; text-align: right; overflow-wrap: anywhere; }
 .sheet :is(.mine-list, .discover-list) .row .pr > :first-child { font-size: 19px; line-height: 23px; }
 .sheet :is(.mine-list, .discover-list) .row :is(.pr, .nm) > :last-child { font-size: 16px; line-height: 20px; }
+#stage .discover-list .stick.flat { padding-block-start: 8px; }
 .sheet .discover-list :is(.findbar, .findbox, .findbox input, .sectors button) { height: var(--ui-touch); }
 .sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
 .sheet .discover-list .findbox input { padding-block: 0; font-size: 19px; }

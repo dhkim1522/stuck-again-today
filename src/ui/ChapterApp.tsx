@@ -194,15 +194,15 @@ export default function ChapterApp() {
   const latest = transition?.facts?.filter(f => f.chapter === (transition.phase === 'choice' ? transition.chapter : transition.chapter - 1)).at(-1);
   return <Stage>
     {problem || screen === 'loading' ? (
-      <main className="view lobby"><div className="lobby-actions ui-panel">
+      <main className="view lobby"><div className="lobby-actions ui-panel chapter-save-status">
         <p className="t11" role={problem ? 'alert' : 'status'}>
-          {!problem ? '기록을 읽고 있어요.' : problem === 'conflict' ? '다른 탭에서 기록이 바뀌었어요.' :
+          {!problem ? '기록을 읽고 있어요.' : problem === 'conflict' ? '더 최근에 저장된 기록이 있어요.' :
             problem === 'corrupt' || problem === 'unsupportedChapter' || problem === 'unsupportedVersion'
               ? '이 버전에서 기록을 열 수 없어요.' : '기록을 저장하거나 읽을 수 없어요.'}
         </p>
         {problem && <button type="button" className="btn ui-action t11" onClick={() => {
           setProblem(null); setStage(null); setScreen('loading'); setAttempt(n => n + 1);
-        }}>기록 다시 읽기</button>}
+        }}>{problem === 'conflict' ? '최신 기록 불러오기' : '기록 다시 읽기'}</button>}
       </div></main>
     ) : intro && screen === 'intro' ? (
       intro.progress.phase === 'prologue' ? <Opening name={intro.name} onDone={finishPrologue} /> : (

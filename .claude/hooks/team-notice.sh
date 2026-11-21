@@ -17,7 +17,7 @@ remote=$(git rev-parse -q --verify origin/main 2>/dev/null) || exit 0
 behind=$(git rev-list --count HEAD..origin/main 2>/dev/null)
 [ "${behind:-0}" -gt 0 ] || exit 0
 
-watch="TEAM.md CLAUDE.md ROADMAP.md handoff/main.md"
+watch="AGENTS.md CLAUDE.md TEAM.md ROADMAP.md handoff/main.md"
 changed=$(git -c core.quotepath=false diff --name-only HEAD...origin/main -- $watch 2>/dev/null)
 state=$(git rev-parse --git-path team-notice-seen)
 seen=$(cat "$state" 2>/dev/null)

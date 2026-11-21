@@ -199,7 +199,12 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
       for (const n of notes.filter((x) => x.bar === w.inBar % span)) {
         const len = m.staccato ?? n.len * beat * 0.92;
         ev.push({ beat: n.beat, wave: m.wave, note: n.note, len, sec: true, vol: m.vol });
-        if (m.echo) ev.push({ beat: n.beat + m.echo.delay, wave: m.echo.wave, note: n.note, len, sec: true, vol: m.echo.vol, plain: true });
+        if (m.echo) ev.push({ beat: n.beat + m.echo.delay, wave: m.echo.wave, note: n.note, len: m.echo.dur ?? len, sec: true, vol: m.echo.vol, plain: true });
+        if (id === 'ending') {
+          // 건반을 눌렀을 때만 높은 배음이 잠깐 섞인다.
+          ev.push({ beat: n.beat, wave: 'sine', note: n.note + 12, len: 0.23, sec: true, vol: m.vol * 0.34, attack: 0.016 });
+          ev.push({ beat: n.beat, wave: 'sine', note: n.note + 19, len: 0.13, sec: true, vol: m.vol * 0.12, attack: 0.012 });
+        }
       }
     }
 

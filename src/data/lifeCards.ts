@@ -32,6 +32,7 @@ export interface LifeChoice {
 }
 
 export interface LifeCard {
+  employedOnly?: boolean;
   id: string;
   /** 작은 도트 그림 이름 (docs/pixel/life-icons.js) */
   pic: string;
@@ -137,6 +138,7 @@ export const LIFE_CARDS: LifeCard[] = [
   },
   {
     id: 'tip',
+    employedOnly: true,
     pic: 'bubble',
     title: '동료가 종목을 찍어 줬다',
     text: '"{stock}, 이건 진짜야. 나만 알아." 지난번에도 진짜라고 했다. 그건 반 토막이 났다.',
@@ -169,6 +171,7 @@ export const LIFE_CARDS: LifeCard[] = [
   },
   {
     id: 'bonus',
+    employedOnly: true,
     pic: 'coins',
     title: '연말 성과급이 들어왔다',
     text: '부장님은 "다 여러분 덕"이라고 했다. 금액을 보니 정말 우리 덕만큼이다.',
@@ -181,6 +184,7 @@ export const LIFE_CARDS: LifeCard[] = [
   },
   {
     id: 'tax-refund',
+    employedOnly: true,
     pic: 'bill',
     title: '연말정산 환급금이 들어왔다',
     text: '13월의 월급이다. 낸 세금을 돌려받았을 뿐인데 번 것 같다.',
@@ -268,6 +272,7 @@ export const LIFE_CARDS: LifeCard[] = [
   },
   {
     id: 'boss-birthday',
+    employedOnly: true,
     pic: 'gift',
     title: '부장님 생일이다',
     text: '팀에서 선물 값을 모은다. "성의껏"이라는데 다들 옆 사람 봉투를 본다.',
@@ -299,6 +304,7 @@ export const LIFE_CARDS: LifeCard[] = [
   },
   {
     id: 'dinner-canceled',
+    employedOnly: true,
     pic: 'mask',
     title: '회식이 취소됐다',
     text: '독감이 돈다며 모임이 다 없어졌다. 아쉬운 표정을 연습했다.',
@@ -310,6 +316,7 @@ export const LIFE_CARDS: LifeCard[] = [
   },
   {
     id: COWORKER_DINNER_ID,
+    employedOnly: true,
     pic: 'mug',
     title: '동기가 저녁을 먹자고 했다',
     text: '월급날도 아닌데 고기를 먹자고 한다. 저녁을 같이 먹을까?',

@@ -785,3 +785,13 @@ export const DAILY_LINES: DailyLineRule[] = [
     ],
   },
 ];
+
+/** 은퇴 이후의 결산에는 일터와 급여가 등장하지 않는 한 줄을 쓴다. */
+export const RETIRED_DAILY_LINES: DailyLineRule[] = [
+  { id: 'retired-loss', note: '손실', priority: 1, chance: 1, when: { pnlMax: 0 },
+    lines: ['차트가 미끄럼틀이었다. 나만 안 신났다.', '수업료를 냈다. 학기가 좀 길다.', '계좌가 아프다. 나도 조금 아프다.'] },
+  { id: 'retired-profit', note: '수익', priority: 1, chance: 1, when: { pnlMin: Number.EPSILON },
+    lines: ['오늘 저녁 반찬이 하나 늘었다.', '수익률을 소수점까지 외웠다.', '계좌를 자꾸 열어 본다. 또 봐도 빨갛다.'] },
+  { id: 'retired-flat', note: '보합', priority: 0, chance: 1, when: {},
+    lines: ['계좌가 숨만 쉬었다.', '제자리걸음도 걸음이다.', '오늘도 무사히. 무사한 게 어디냐.'] },
+];

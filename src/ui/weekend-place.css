@@ -10,7 +10,7 @@
   height: min(550px, calc(100% - var(--modal-top) - 16px));
 }
 
-.weekend-places {
+.weekend-place-modal > .weekend-places {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;

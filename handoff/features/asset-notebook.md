@@ -39,4 +39,4 @@
 
 ## 배포 확인
 
-- 기존 공개·테스트판의 Wrangler 설정은 각각 `dist/public`, `dist/test`를 가리킨다. 저장소 설정과 Cloudflare 계정의 Workers·Pages 목록에서 2.0 전용 대상은 확인되지 않았다. 공개 배포 단계에는 `npm run build:chapters`가 만드는 `out/chapters`를 제공할 전용 주소와 배포 설정이 필요하다. [공개판 설정](../../wrangler.public.jsonc) · [테스트판 설정](../../wrangler.test.jsonc)
+- 2.0 첫 검증판은 기존 공개 도메인을 사용한다. 배포 시 기존판은 루트에서 이어서 열고 2.0은 같은 도메인의 `/2.0/`에서 여는 구성을 우선 검토한다. 배포 설정을 연결할 때 2.0의 정적 파일과 기존 서비스 워커 동작, 두 판의 저장·복귀를 같은 브라우저에서 확인한다. [공개판 설정](../../wrangler.public.jsonc) · [테스트판 설정](../../wrangler.test.jsonc)

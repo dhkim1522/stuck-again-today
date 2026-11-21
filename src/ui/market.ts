@@ -48,7 +48,7 @@ export interface Quote {
   change: number;
   /** 큰 값(shown)이 상·하한가인가 ("상한가로 마쳤다"도 여기) */
   limit: Limit;
-  /** 지금 값(price)이 상·하한가에 붙어 사고팔 수 없나 (매수·매도 끄기) */
+  /** 표시 가격과 별개로, 실제 거래 가격(price)이 상·하한가에 붙어 있는지 */
   lock: Limit;
   /** 정규장이 끝난 뒤(장 열기 전에는 어제 저녁)의 움직임: 지금 값과 정규장 종가에서 움직인 비율 ("애프터" 작은 줄) */
   after?: { price: number; change: number };

@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
+import { TIME } from '../data/time.ts';
 import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
-import { buy, sell, sellForChapterTransition } from '../engine/player.ts';
+import { buy, sell } from '../engine/player.ts';
 import type { saveChapter } from './chapterStore.ts';
 
 vi.stubGlobal('location', { hash: '' });
@@ -27,7 +28,7 @@ it('1월 13일 20시에 순자산과 정리금은 모두 애프터 최종가로 
   const write = vi.fn<typeof saveChapter>();
   const session = playingSession(game, initial, vi.fn(), write);
   const original = structuredClone(game.account);
-  const status = await session.status(sellForChapterTransition);
+  const status = await session.status();
   expect(status).toMatchObject({
     ok: true, date: '2026-01-13', at: { day: first + 1 }, target: 5_050_000, netWorth: 5_052_000,
     settlement: { ok: true, cashAfter: 5_052_000 },
@@ -36,6 +37,32 @@ it('1월 13일 20시에 순자산과 정리금은 모두 애프터 최종가로 
   expect(game.account).toEqual(original);
   expect(session.cursor().revision).toBe(0);
   expect(write).not.toHaveBeenCalled();
+});
+
+it('20시 하한가 종목의 정리 견적과 저장된 확정 금액이 일치한다', async () => {
+  const { game, initial } = fixture();
+  initial.target = 0;
+  const day = game.world.calendar.indexOf('2026-01-22');
+  const at = { day, minute: TIME.afterClose };
+  const stock = 'geongangjeup-nara';
+  const price = game.world.price(stock, at);
+  expect(price).toBe(game.world.day(day).stocks[stock]!.lower);
+  game.account.holdings[stock] = { qty: 1, avg: 1_500 };
+  game.clock.game = at;
+  game.clock.real = Date.now();
+  const write = vi.fn<typeof saveChapter>().mockImplementation(async (_cursor, progress) => ({ ok: true, progress }));
+  const session = playingSession(game, initial, vi.fn(), write);
+
+  const preview = await session.status();
+  expect(preview).toMatchObject({ ok: true, settlement: { ok: true } });
+  if (!preview.ok || !preview.settlement.ok) throw new Error('정리 금액을 확인할 수 없어요.');
+  expect(write).not.toHaveBeenCalled();
+  const confirmed = await session.advance();
+  expect(confirmed).toMatchObject({ ok: true, stage: { phase: 'choice', progress: {
+    account: { holdings: {}, cash: preview.settlement.cashAfter },
+    settlement: { quote: { sales: [{ stock, qty: 1, price }] } },
+  } } });
+  expect(write).toHaveBeenCalledTimes(1);
 });
 
 it('기다리는 동안 계좌가 다시 바뀌어도 주문별 스냅샷과 저장 순번이 일치한다', async () => {
@@ -62,7 +89,7 @@ it.each(['conflict', 'storageFailure'] as const)('%s 뒤에는 대기 중이던 
   const failed = vi.fn();
   const write = vi.fn<typeof saveChapter>().mockResolvedValue({ ok: false, reason });
   const session = playingSession(game, initial, failed, write);
-  expect(await Promise.all([save(game), save(game), session.status(sell)])).toEqual([false, false, { ok: false, reason }]);
+  expect(await Promise.all([save(game), save(game), session.status()])).toEqual([false, false, { ok: false, reason }]);
   expect(await save(game)).toBe(false);
   expect(write).toHaveBeenCalledTimes(1);
   expect(failed).toHaveBeenCalledExactlyOnceWith(reason);
@@ -85,7 +112,7 @@ it.each([true, false])('표시 뒤 시세가 바뀌면 클릭 당시 목표 충�
   });
   const mock = vi.spyOn(game.world, 'price').mockReturnValue(price);
   try {
-    expect(await session.status(sellForChapterTransition)).toMatchObject({ settlement: { ok: true } });
+    expect(await session.status()).toMatchObject({ settlement: { ok: true } });
     const selectedPrice = price + (meetsTarget ? 100 : -100);
     mock.mockRestore();
     const selected = { ...at, minute: at.minute + 10 };

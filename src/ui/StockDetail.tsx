@@ -1,12 +1,14 @@
 // 종목 화면과 주문: 지금 값, 선 차트(1일·1주·1달·3달), 내 보유, 최근 소식 한 줄, 매도·매수.
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
-// 시안: docs/pixel/stock.src.html. 상한가에서는 매수, 하한가에서는 매도를 끈다(기획서 4장).
+// 시안: docs/pixel/stock.src.html. 매매 제한은 각 판의 거래 규칙을 따른다.
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
+import { chapterEdition } from '../edition.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { buy, debtOf, maxBuy, sell, toggleWatch, TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
+import { availableCash, buy, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, sell, toggleWatch,
+  TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
@@ -23,6 +25,7 @@ const CW = 175;
 const CH = 96;
 const PT = 22;
 const PB = 10;
+const tradeRules = chapterEdition ? CHAPTER_TRADE_RULES : LEGACY_TRADE_RULES;
 
 function cssVar(el: Element, name: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim();
@@ -150,9 +153,9 @@ export function StockDetail({
 
   // 큰 값과 등락은 정규장 종가 기준(15:30 뒤·장 열기 전에는 종가에 멈춤), 그 뒤 움직임은 아래 "애프터" 줄 (사용자 결정 2026-11-16)
   const d = q.shown - data.base;
-  // 사고팔 수 있는지는 지금 값으로 (애프터에 상한가에서 풀렸으면 매수가 된다)
-  const noBuy = q.lock === 'upper';
-  const noSell = q.lock === 'lower';
+  const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
+  const noBuy = lock === 'upper';
+  const noSell = lock === 'lower';
   const closeLabel = t.minute < TIME.preOpen ? '어제 종가' : t.minute >= TIME.regularClose ? '종가' : '';
 
   return (
@@ -351,17 +354,18 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const q = quote(id, t, game.world);
   const isBuy = side === 'buy';
   // 첫날 따라 하기 동안은 신용 고르기를 숨겨 현금 주문부터 익히게 한다.
-  const canCredit = isBuy && !firstDayOn(game);
+  const canCredit = tradeRules.creditPurchase && isBuy && !firstDayOn(game);
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
+  const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
   const blocked = !isMarketOpen(t.minute)
     ? closedText(t, game.world)
-    : isBuy && q.lock === 'upper'
+    : isBuy && lock === 'upper'
       ? TRADE_FAIL_TEXT.upperLimit
-      : !isBuy && q.lock === 'lower'
+      : !isBuy && lock === 'lower'
         ? TRADE_FAIL_TEXT.lowerLimit
         : '';
-  const mx = blocked ? 0 : isBuy ? maxBuy(a, game.world, t, id, pay) : (a.holdings[id]?.qty ?? 0);
+  const mx = blocked ? 0 : isBuy ? maxBuy(a, game.world, t, id, pay, tradeRules) : (a.holdings[id]?.qty ?? 0);
   const entered = typed.trim();
   const n = /^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(entered) ? Number(entered.replace(/,/g, '')) : NaN;
   const invalid = !atMax && entered !== '' && !Number.isSafeInteger(n);
@@ -392,7 +396,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const go = async () => {
     if (!ready || placing.current) return;
     input.current?.blur();
-    const r = isBuy ? buy(a, game.world, t, id, qty, pay) : sell(a, game.world, t, id, qty);
+    const r = isBuy ? buy(a, game.world, t, id, qty, pay, tradeRules) : sell(a, game.world, t, id, qty, tradeRules);
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
@@ -414,7 +418,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const minus = isBuy && a.cash < 0;
   // 1주도 못 사면 왜 그런지 한 줄. 현금이 없어도 신용으로 살 수 있으면 신용으로 바꾸는 단추 (사건 창의 살래요로 왔을 때 막히지 않게)
   const zero = isBuy && mx === 0 && !minus && !blocked;
-  const toCredit = zero && canCredit && !credit && maxBuy(a, game.world, t, id, 'credit') > 0;
+  const toCredit = zero && canCredit && !credit && maxBuy(a, game.world, t, id, 'credit', tradeRules) > 0;
   const noCash = a.cash > 0 ? '현금이 모자라요' : '현금이 없어요';
   const zeroText = !zero ? '' : credit ? '신용 한도를 다 썼어요. 1주도 살 수 없어요.' : toCredit ? `${noCash} · 신용으로 살 수 있어요` : canCredit ? `${noCash} · 신용 한도도 다 썼어요` : `${noCash}. 1주도 살 수 없어요.`;
   const warn =
@@ -427,7 +431,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
     (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '');
   const cost = qty * q.price;
   // 신용으로 빌리는 돈 (현금을 먼저 쓴다), 매도로 먼저 갚는 빌린 돈
-  const loan = credit ? Math.max(0, cost - Math.max(0, a.cash)) : 0;
+  const loan = credit ? Math.max(0, cost - availableCash(a)) : 0;
   const debt = debtOf(a);
   const repay = !isBuy ? Math.min(debt, cost) : 0;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
@@ -532,6 +536,12 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
         </div>
         <div className="sum trade-order-summary">
           <div className="trade-order-values">
+            {chapterEdition && isBuy && (
+              <div className="kv">
+                <span className="t9 sub">사용 가능한 현금</span>
+                <span className="t9">{won(availableCash(a))}원</span>
+              </div>
+            )}
             <div className="kv">
               <span className="t9 sub">예상 금액</span>
               <strong className="t11b">{qty && Number.isSafeInteger(cost) ? `${won(cost)}원` : '—'}</strong>

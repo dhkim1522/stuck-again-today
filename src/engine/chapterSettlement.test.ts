@@ -35,7 +35,7 @@ describe('장 전량 정산', () => {
     expect(result).toMatchObject({ ok: true, quote: { sales: [{ stock: HANBIT, price: world.price(HANBIT, time) }] } });
   });
 
-  it('07:59에는 전날 애프터 종가와 전날의 매도 제한이 함께 적용되고 08:00부터 오늘 제한을 따른다', () => {
+  it('20:00과 다음 날 07:59에 전날 최종가가 하한가여도 전량 정리한다', () => {
     const { world, account, at } = setup();
     const before = { day: at.day + 1, minute: TIME.preOpen - 1 };
     const opened = { ...before, minute: TIME.preOpen };
@@ -43,17 +43,14 @@ describe('장 전량 정산', () => {
     const price = world.price(GEONGANGJEUP, closing);
     expect(price).toBe(world.day(at.day).stocks[GEONGANGJEUP]!.lower);
     expect(price).toBeGreaterThan(world.day(opened.day).stocks[GEONGANGJEUP]!.lower);
-    account.holdings[HANBIT] = { qty: 1, avg: 60_000 };
-    expect(prepareChapterSettlement(account, world, before, 0, sellForChapterTransition)).toMatchObject({
-      ok: true, quote: { at: before, sales: [{ price: world.price(HANBIT, closing) }] },
-    });
     account.holdings[GEONGANGJEUP] = { qty: 1, avg: 1000 };
     const original = structuredClone(account);
-    expect(prepareChapterSettlement(account, world, before, 0, sellForChapterTransition)).toEqual({
-      ok: false, reason: 'tradeFailed', stock: GEONGANGJEUP, tradeReason: 'lowerLimit',
-    });
+    for (const time of [closing, before, opened]) {
+      expect(prepareChapterSettlement(account, world, time, 0, sellForChapterTransition)).toMatchObject({
+        ok: true, quote: { at: time, sales: [{ stock: GEONGANGJEUP, price }] }, account: { holdings: {} },
+      });
+    }
     expect(account).toEqual(original);
-    expect(prepareChapterSettlement(account, world, opened, 0, sellForChapterTransition).ok).toBe(true);
   });
 
   it('19:59 일반 매도, 20시 일일 결산, 챕터 정리에 시각을 구분하고 챕터 매도에는 20시 최종가를 쓴다', () => {
@@ -78,7 +75,7 @@ describe('장 전량 정산', () => {
     ]);
   });
 
-  it('정규장 하한가에서 애프터장에 풀린 종목은 현재가로 정리할 수 있다', () => {
+  it('정규장 하한가와 애프터장 최종가 모두 해당 시점의 가격으로 정리한다', () => {
     const { world, account, at } = setup(undefined, '2026-01-29');
     const stock = 'manbyeong-bio';
     expect(world.day(at.day).stocks[stock]).toMatchObject({ lower: 1_335, regularClose: 1_335, close: 1_338 });
@@ -86,7 +83,7 @@ describe('장 전량 정산', () => {
     account.holdings[stock] = { qty: 1, avg: 10_000 };
     const original = structuredClone(account);
     const regular = prepareChapterSettlement(account, world, { ...at, minute: TIME.regularClose }, 0, sellForChapterTransition);
-    expect(regular).toEqual({ ok: false, reason: 'tradeFailed', stock, tradeReason: 'lowerLimit' });
+    expect(regular.ok && regular.quote.sales.find(sale => sale.stock === stock)?.price).toBe(1_335);
     const result = prepareChapterSettlement(account, world, { ...at, minute: TIME.afterClose }, 0, sellForChapterTransition);
     expect(result.ok && result.quote.sales.find(sale => sale.stock === stock)?.price).toBe(1_338);
     expect(account).toEqual(original);

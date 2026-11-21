@@ -2,7 +2,6 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import type { ChapterSalePolicy } from '../engine/chapterSettlement.ts';
 import { sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
@@ -112,10 +111,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return true;
     }).catch(() => failed('storageFailure'));
   };
-  function status(sale: ChapterSalePolicy) {
+  function status() {
     return enqueue(() => {
       if (stopped) return { ok: false, reason: stopped } as const;
-      return chapterStatus({ ...current, account: game.account }, market, now(game), sale);
+      return chapterStatus({ ...current, account: game.account }, market, now(game));
     });
   }
   function advance() {

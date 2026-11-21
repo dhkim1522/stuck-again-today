@@ -67,7 +67,7 @@ export default function ChapterApp() {
     ) : session && screen === 'opening' ? (
       <Opening name={session.game.name} from={0} still={false} onDone={() => setScreen('playing')} />
     ) : session && screen === 'playing' ? (
-      <Play game={session.game} firstMorning={firstMorning.current} onLobby={() => void lobby()} />
+      <Play game={session.game} chapterStartCash={session.startCash} firstMorning={firstMorning.current} onLobby={() => void lobby()} />
     ) : (
       <StartView game={session?.game ?? null} onContinue={() => setScreen('playing')} onStart={start} />
     )}

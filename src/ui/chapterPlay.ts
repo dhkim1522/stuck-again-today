@@ -133,7 +133,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return { ok: true, stage: choiceStage(next, next.play, onProblem, write) } as const;
     });
   }
-  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), status, advance };
+  return { phase: 'playing' as const, game, startCash: initial.startCash, cursor: () => chapterCursor(current), status, advance };
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 

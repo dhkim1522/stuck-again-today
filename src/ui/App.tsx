@@ -554,8 +554,9 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-export function Play({ game, firstMorning, onLobby }: {
+export function Play({ game, chapterStartCash, firstMorning, onLobby }: {
   game: Game;
+  chapterStartCash?: number;
   firstMorning: boolean;
   onLobby: () => void;
 }) {
@@ -1632,6 +1633,7 @@ export function Play({ game, firstMorning, onLobby }: {
       {!anim && note && (
         <Notebook
           game={game}
+          chapterStartCash={chapterStartCash}
           t={t}
           tab={note}
           enter={noteIn}

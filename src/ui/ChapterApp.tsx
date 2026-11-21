@@ -149,7 +149,7 @@ export default function ChapterApp() {
       <Opening name={session.game.name} from={0} still={false} onDone={() => setScreen('playing')} />
     ) : session && screen === 'playing' ? (
       <>
-        <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current}
+        <Play key={session.cursor().chapter} game={session.game} chapterStartCash={session.startCash} firstMorning={firstMorning.current}
           onChapterAdvance={() => void finish(session)} onLobby={async () => {
             if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }
           }} />

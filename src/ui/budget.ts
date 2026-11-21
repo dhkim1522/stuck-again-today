@@ -3,7 +3,14 @@
 import { MONEY } from '../data/money.ts';
 import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
-import type { Account } from '../engine/player.ts';
+import { investProfit, portfolio, type Account, type GameWorld } from '../engine/player.ts';
+
+/** 2.0은 장 시작에 현금만 가지고, 초대 주식 보상을 받지 않는다. 자산 변동에서 투자 손익을 빼면 장부가 덜린 뒤에도 생활 수지가 남는다. */
+export function chapterAssetSummary(account: Account, world: GameWorld, t: GameTime, startCash: number) {
+  const netWorth = Math.round(portfolio(account, world, t).total);
+  const investment = Math.round(investProfit(account, world, t).amount);
+  return { netWorth, investment, living: netWorth - startCash - investment };
+}
 
 /** 그달의 n일. 쉬는 날이면 앞당기거나(earlier) 미룬다(later). conditions.ts의 월급날·월세 내는 날과 같은 규칙 */
 function monthDay(calendar: Calendar, month: string, day: number, shift: 'earlier' | 'later'): number {

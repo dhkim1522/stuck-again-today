@@ -4,7 +4,7 @@
 
 ## 이야기 카드와 엔딩 제작
 
-작업 브랜치는 **codex/life-stories-and-ending**이다. [최신 인생 흐름](life-branches.md)과 [21개 시작점](life-events.md)을 기준으로 삼는다. 아래의 기존 전량 정리·주거 검증은 기술 참고 자료다.
+작업 브랜치는 **codex/life-stories-and-ending**이다. [최신 인생 흐름](life-branches.md)과 [21개 시작점](life-events.md)을 기준으로 삼는다. 첫 비교에 [소개팅 카드 원고](stories/blind-date.md)와 [엔딩 시안](../screens/game-2.0/ending-flow/index.html)을 사용한다. 아래의 기존 전량 정리·주거 검증은 기술 참고 자료다.
 
 | 단계 | 이야기 작업 | 엔딩 작업 | 통합 결과 |
 |---|---|---|---|

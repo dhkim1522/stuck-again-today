@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { chapterDeadline } from '../engine/chapterLife.ts';
 
 // 브라우저 대신: 주소와 저장소, 기기의 움직임 설정만 흉내 낸다
 const store = new Map<string, string>([['stuck-again-today:motion', 'off']]); // 예전 설정 항목에서 고른 값
@@ -37,6 +38,22 @@ describe('수첩: 칸과 일기 빨간 점', () => {
     expect(hasNewDiary(g)).toBe(true);
     expect(openingTab(g)).toBe('diary');
   });
+});
+
+it.each(['goal', 'diary', 'dex'] as const)('2.0은 과거 %s 칸과 새 결산이 있어도 수첩을 자산 내역으로 연다', tab => {
+  const g = G.start('생애 수첩');
+  const day = g.account.startDay;
+  g.life = { chapter: 1, age: 29, startCash: g.account.cash, deadline: chapterDeadline(day), facts: [], commit: vi.fn() };
+  g.note = { tab, diary: -1 };
+  sync(g.account, G.world, { day, minute: 20 * 60 + 5 });
+  expect(g.account.days).toHaveLength(1);
+  expect(openingTab(g)).toBe('home');
+  expect(hasNewDiary(g)).toBe(false);
+  seeNoteTab(g, 'home');
+  expect(g.note).toEqual({ tab, diary: -1 });
+  g.note = undefined;
+  seeNoteTab(g, 'home');
+  expect(g.note).toBeUndefined();
 });
 
 describe('설정이 수첩 밖으로 (2026-11-15)', () => {

@@ -1,6 +1,6 @@
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
-import { isCharacterAppearance, type CharacterAppearance } from '../data/characterAppearance.ts';
+import { isStoredCharacterAppearance, type StoredCharacterAppearance } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -49,7 +49,7 @@ interface ChapterState extends ChapterSetup {
   account: Account;
   history: FinishedChapter[];
   facts?: LifeFact[];
-  appearance?: CharacterAppearance;
+  appearance?: StoredCharacterAppearance;
 }
 
 export type ChapterProgress = ChapterState & (
@@ -174,7 +174,7 @@ function freshAccount(a: Account, cash: number, market: ChapterMarket) {
 /** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
-    (v.appearance !== undefined && !isCharacterAppearance(v.appearance)) ||
+    (v.appearance !== undefined && !isStoredCharacterAppearance(v.appearance)) ||
     !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
   const life = v.facts !== undefined;
@@ -243,29 +243,34 @@ function settlementAccount(progress: ChapterProgress, market: ChapterWorld) {
 }
 
 function settlementTerms(progress: ChapterProgress, at: GameTime) {
-  if (!progress.facts) return { at };
+  if (!progress.facts) return { ok: true, at, deadline: false } as const;
   const cutoff = chapterDeadline(progress.account.startDay);
-  const due = compareTime(at, cutoff) >= 0;
+  const untilCutoff = compareTime(cutoff, at);
+  if (!Number.isFinite(untilCutoff)) return { ok: false, reason: 'invalidTime' } as const;
+  if (untilCutoff > 0) return { ok: false, reason: 'beforeDeadline' } as const;
   // 기한 도입 전 계좌에만 기한을 넘긴 체결이 존재한다.
   const final = compareTime(progress.account.at, cutoff) > 0 ? progress.account.at : cutoff;
-  return { at: due ? final : at, life: { startCash: progress.startCash, due } };
+  return { ok: true, at: final, deadline: true } as const;
 }
 
 export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
   const terms = settlementTerms(progress, at);
-  return chapterSettlementStatus(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.life);
+  if (!terms.ok) return terms;
+  return chapterSettlementStatus(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.deadline);
 }
 
 export function advanceChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
   const terms = settlementTerms(progress, at);
-  const result = prepareChapterSettlement(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.life);
+  if (!terms.ok) return terms;
+  const result = prepareChapterSettlement(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.deadline);
   if (!result.ok) return result;
   const next: ChapterProgress = { ...progress, revision: progress.revision + 1, phase: 'choice',
-    account: result.account, settlement: { ...(terms.life ? { reason: terms.life.due ? 'deadline' as const : 'goal' as const } : {}), date: market.world.calendar.dateOf(terms.at.day), quote: result.quote } };
+    account: result.account, settlement: { ...(terms.deadline ? { reason: 'deadline' as const } : {}),
+      date: market.world.calendar.dateOf(terms.at.day), quote: result.quote } };
   if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;
   return { ok: true, next } as const;
 }

@@ -106,7 +106,7 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
       const { seen, opens, usedFull } = play.guide;
       game.guide = { seen, opens, usedFull };
       game.dex = play.dex;
-      if (play.note) game.note = { tab: play.note.tab, diary: -1 };
+      if (!chosen.next.facts && play.note) game.note = { tab: play.note.tab, diary: -1 };
       const next = { ...chosen.next, play: playState(game) };
       const saved = await write(chapterCursor(progress), next);
       if (!saved.ok) return saved;
@@ -118,7 +118,14 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
 /** 일반 저장과 정산을 호출 순서대로 처리한다. 전환 뒤에는 이전 Game의 저장을 닫는다. */
 export function playingSession(game: Game, initial: ChapterProgress, onProblem: OnProblem, write = saveChapter) {
   let current = structuredClone(initial);
-  game.appearance = current.appearance;
+  const { appearance } = current;
+  if (appearance?.face === 'glasses') {
+    const rounded = { hair: appearance.hair, face: 'rounded' } as const;
+    current.appearance = rounded;
+    game.appearance = rounded;
+  } else {
+    game.appearance = appearance;
+  }
   const market = { world: game.world, dataVersion: initial.market.dataVersion };
   let pending = Promise.resolve();
   let stopped: ChapterProblem | undefined;
@@ -246,7 +253,7 @@ export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: Re
       facts.push({ id: 'housing-' + h.chapter, storyId: 'housing', kind: 'choice', chapter: h.chapter,
         age: h.age, date: h.date, text: h.choice.id === 'two' ? '살던 원룸을 떠나 투룸으로 이사했다.' : '살던 원룸에 머물렀다.' });
     }
-    p = { ...p, age, facts, target: p.phase === 'choice' ? p.target : Math.max(0, Math.ceil(p.startCash / 5)) };
+    p = { ...p, age, facts, target: p.phase === 'choice' ? p.target : 0 };
   }
   if (p.phase === 'choice') return { ok: true, stage: choiceStage(p, play, onProblem, saveChapter) } as const;
   let opened: ReturnType<typeof openChapterMarket>;
@@ -286,8 +293,8 @@ function firstChapter(name: string, life: boolean) {
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;
   if (life) game.account.lifeEventAge = age;
-  const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target, age }, game.account);
-  const next = { ...chapter, ...(life ? { facts: [], target: Math.ceil(chapter.startCash / 5) } : {}), play: playState(game) };
+  const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target: life ? 0 : target, age }, game.account);
+  const next = { ...chapter, ...(life ? { facts: [] } : {}), play: playState(game) };
   return { game, next, market };
 }
 
@@ -320,7 +327,7 @@ export async function enterNextAge(stage: Extract<LifeStage, {phase: 'choice'}>)
     account.lifeEventAge = age;
     account.watch = [...p.account.watch];
     account.forks = p.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
-    return { ...opened, account, market, age, target: Math.max(0, Math.ceil(cash / 5)) };
+    return { ...opened, account, market, age, target: p.facts ? 0 : Math.max(0, Math.ceil(cash / 5)) };
   });
 }
 

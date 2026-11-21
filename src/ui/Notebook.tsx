@@ -1,4 +1,4 @@
-// 가계부·목표·일기·도감. 수첩을 닫으면 보던 칸과 일기 열람 상태를 기억한다.
+// 생애 수첩에는 자산 내역을 보여 준다. 기존 수첩에서는 보던 칸과 일기 열람 상태를 기억한다.
 
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { MILESTONES } from '../data/milestones.ts';
@@ -39,7 +39,6 @@ export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: bo
 
 export function Notebook({
   game,
-  chapterStartCash,
   t,
   tab,
   enter,
@@ -47,10 +46,8 @@ export function Notebook({
   closer,
   onTab,
   onClose,
-  onChapterAdvance,
 }: {
   game: Game;
-  chapterStartCash?: number;
   t: GameTime;
   tab: NoteTab;
   /** 위에서 내려앉는 움직임 (화면 확인용 -still이면 없이) */
@@ -61,9 +58,8 @@ export function Notebook({
   closer?: MutableRefObject<(() => void) | null>;
   onTab: (tab: NoteTab) => void;
   onClose: () => void;
-  onChapterAdvance?: () => void;
 }) {
-  const tabLabel = (k: NoteTab) => k === 'home' && chapterStartCash !== undefined ? '자산 내역' : TAB[k];
+  const chapter = game.life !== undefined;
   const page = useRef<HTMLDivElement>(null);
   const pickTab = (k: NoteTab) => {
     setFlip((n) => n + 1);
@@ -83,17 +79,18 @@ export function Notebook({
   useCloser(closer, close);
   const move = leaving ? ' out' : enter ? ' in' : '';
   const shadeMove = leaving ? ' out' : enter && !swap ? ' in' : '';
-  // 칸 딱지 줄을 잡고 아래로 끌어 닫는다
+  // 생애 수첩은 머리글을, 기존 수첩은 칸 딱지 줄을 잡고 아래로 끌어 닫는다.
   const box = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
+  const handle = useRef<HTMLDivElement>(null);
   const shade = useRef<HTMLDivElement>(null);
-  useDragClose(tabsRef, box, 'drop', onClose, shade);
+  useDragClose(handle, box, 'drop', onClose, shade);
+  const header = <PanelHeader title="수첩" icon="notebook" closeLabel="수첩 닫기" closeClassName="nb-close" onClose={close} />;
   return (
     <>
       <div className={`nb-shade${shadeMove}`} ref={shade} onClick={close} />
       <div className={`nb ui-panel${move}`} ref={box} role="dialog" aria-modal="true" aria-label="수첩">
-        <PanelHeader title="수첩" icon="notebook" closeLabel="수첩 닫기" closeClassName="nb-close" onClose={close} />
-        <div className="nb-tabs ui-tabs" ref={tabsRef} role="tablist" aria-label="수첩 칸">
+        {chapter ? <div className="nb-grab" ref={handle}>{header}</div> : header}
+        {!chapter && <div className="nb-tabs ui-tabs" ref={handle} role="tablist" aria-label="수첩 칸">
           {NOTE_TABS.map((k) => (
             <button
               key={k}
@@ -103,49 +100,22 @@ export function Notebook({
               aria-selected={tab === k}
               onClick={() => k !== tab && pickTab(k)}
             >
-              <span>{tabLabel(k)}</span>
+              <span>{TAB[k]}</span>
               {k === 'diary' && tab !== 'diary' && fresh && <i className="new" aria-label="새 일기" />}
             </button>
           ))}
-        </div>
+        </div>}
         <div className="nb-page" ref={page}>
-          <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={tabLabel(tab)}>
-            {tab === 'home' && <HomePage game={game} t={t} chapterStartCash={chapterStartCash} />}
-            {tab === 'goal' && (game.life ? <ChapterGoal game={game} t={t} onAdvance={onChapterAdvance} /> : <GoalPage game={game} t={t} />)}
-            {tab === 'diary' && <DiaryPage game={game} t={t} />}
-            {tab === 'dex' && <DexView game={game} />}
-          </section>
+          {chapter ? <div className="nb-sec"><HomePage game={game} t={t} /></div> : (
+            <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
+              {tab === 'home' && <HomePage game={game} t={t} />}
+              {tab === 'goal' && <GoalPage game={game} t={t} />}
+              {tab === 'diary' && <DiaryPage game={game} t={t} />}
+              {tab === 'dex' && <DexView game={game} />}
+            </section>
+          )}
         </div>
       </div>
-    </>
-  );
-}
-
-function ChapterGoal({ game, t, onAdvance }: { game: Game; t: GameTime; onAdvance?: () => void }) {
-  const life = game.life!;
-  const date = game.world.calendar.dateOf(life.deadline.day);
-  const total = portfolio(game.account, game.world, t).total;
-  const profit = investProfit(game.account, game.world, t).amount;
-  const span = life.deadline.day - game.account.startDay + 1;
-  const tradingDay = t.day - game.account.startDay + 1;
-  const target = Math.ceil(life.startCash / 5);
-  const progress = target > 0 ? Math.max(0, Math.min(1, profit / target)) : 0;
-  return (
-    <>
-      <PageHead title={`${life.age}세의 목표`} side={`${tradingDay}/${span}거래일`} />
-      <div className="nb-led tight">
-        <div className="kv"><span className="t9 ps">총자산</span><span className="t14 big">{won(total)}<small>원</small></span></div>
-        <div className="kv"><span className="t9 ps">이번 장 투자 손익</span><span className={`t11 ${amountTone(profit)}`}>{signedWon(profit)}</span></div>
-        <div className="kv"><span className="t9 ps">기한</span><span className="t11">{dateLabel(date)} 20:00</span></div>
-      </div>
-      {target > 0 && (
-        <div className="nb-next">
-          <span className="t11b">투자 수익 +20%</span>
-          <div className="nb-bar" role="img" aria-label={`목표까지 ${Math.round(progress * 100)}%`}><i style={{ width: `${progress * 100}%` }} /></div>
-          <div className="kv"><span className="t9 ps">남은 수익</span><span className="t11">{won(Math.ceil(Math.max(0, target - profit)))}원</span></div>
-          <button type="button" className="btn main ui-action t11b" disabled={!onAdvance} onClick={onAdvance}>{life.age === 67 ? '마지막 정산' : '다음 나이로'}</button>
-        </div>
-      )}
     </>
   );
 }
@@ -162,12 +132,12 @@ function PageHead({ title, side }: { title: string; side: string }) {
 // ───────── 가계부: 현금, 이번 달 수입·지출 (시안 notebook.src.html #home) ─────────
 // 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 그달 합이 +면 수입, −면 지출.
 
-function HomePage({ game, t, chapterStartCash }: { game: Game; t: GameTime; chapterStartCash?: number }) {
+function HomePage({ game, t }: { game: Game; t: GameTime }) {
   const [expanded, setExpanded] = useState<'income' | 'expense' | null>(null);
   const a = game.account;
   const b = monthBudget(a, game.world.calendar, t);
   const month = Number(b.month.slice(5));
-  const assets = chapterStartCash === undefined ? undefined : chapterAssetSummary(a, game.world, t, chapterStartCash);
+  const assets = game.life && chapterAssetSummary(a, game.world, t, game.life.startCash);
   const balance = assets?.netWorth ?? a.cash;
   const date = game.world.calendar.dateOf(t.day);
   const costs = livingCosts(a);

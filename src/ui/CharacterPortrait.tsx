@@ -10,16 +10,16 @@ import faceBasicSad from '../assets/redesign/character-setup/face-basic-sad.png'
 import faceCalmCalm from '../assets/redesign/character-setup/face-calm-calm.png';
 import faceCalmHappy from '../assets/redesign/character-setup/face-calm-happy.png';
 import faceCalmSad from '../assets/redesign/character-setup/face-calm-sad.png';
-import faceGlassesCalm from '../assets/redesign/character-setup/face-glasses-calm.png';
-import faceGlassesHappy from '../assets/redesign/character-setup/face-glasses-happy.png';
-import faceGlassesSad from '../assets/redesign/character-setup/face-glasses-sad.png';
+import faceRoundedCalm from '../assets/redesign/character-setup/face-rounded-calm.png';
+import faceRoundedHappy from '../assets/redesign/character-setup/face-rounded-happy.png';
+import faceRoundedSad from '../assets/redesign/character-setup/face-rounded-sad.png';
 import './character-portrait.css';
 
 const HAIR = { parted: hairParted, natural: hairNatural, wavy: hairWavy, short: hairShort };
 const FACE = {
   basic: { calm: faceBasicCalm, happy: faceBasicHappy, sad: faceBasicSad },
   calm: { calm: faceCalmCalm, happy: faceCalmHappy, sad: faceCalmSad },
-  glasses: { calm: faceGlassesCalm, happy: faceGlassesHappy, sad: faceGlassesSad },
+  rounded: { calm: faceRoundedCalm, happy: faceRoundedHappy, sad: faceRoundedSad },
 };
 
 export function CharacterPortrait({ appearance, mood, label }: {

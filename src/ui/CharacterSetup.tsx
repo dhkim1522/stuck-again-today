@@ -4,7 +4,7 @@ import { CharacterPortrait } from './CharacterPortrait.tsx';
 import './character-setup.css';
 
 const HAIR_LABELS = { parted: '가르마', natural: '자연', wavy: '웨이브', short: '짧게' };
-const FACE_LABELS = { basic: '기본', calm: '차분', glasses: '안경' };
+const FACE_LABELS = { basic: '기본', calm: '차분', rounded: '둥근' };
 
 export function CharacterSetup({ appearance, onChange, onStart, busy, saveFailed, heading }: {
   appearance: CharacterAppearance;

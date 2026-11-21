@@ -115,7 +115,7 @@ async function exercise() {
   const prologue = (await introApi.resumeChapterStage(fail)).stage;
   const otherPrologue = (await otherIntroApi.resumeChapterStage(fail)).stage;
   check(prologue.progress.phase === 'prologue' && prologue.name === '새 직장인', '시작 직후 프롤로그 복귀');
-  const appearance = { hair: 'short', face: 'glasses' };
+  const appearance = { hair: 'short', face: 'rounded' };
   check((await prologue.start(appearance)).reason === 'invalidProgress', '프롤로그에서 첫날로 직접 들어가기 거절');
   const finishes = await Promise.all([prologue.finishPrologue(), otherPrologue.finishPrologue()]);
   check(finishes.filter(x => x.ok).length === 1 && finishes.filter(x => x.reason === 'conflict').length === 1,
@@ -153,6 +153,17 @@ async function exercise() {
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
   });
+  const previousAppearance = { hair: 'wavy', face: 'glasses' };
+  const saved = (await store.loadChapter()).progress;
+  await rawPut({ ...saved, appearance: previousAppearance });
+  const migrated = await introApi.resumeChapterStage(fail);
+  check(migrated.ok && migrated.stage?.phase === 'playing' &&
+    migrated.stage.game.appearance?.hair === 'wavy' && migrated.stage.game.appearance.face === 'rounded',
+    '이전 안경 얼굴로 저장한 판에서 머리 모양을 보존하고 둥근 얼굴 표시');
+  check((await store.loadChapter()).progress.appearance.face === 'glasses', '읽기만 할 때 기존 저장 보존');
+  check(await migrated.stage.game.persist(), '둥근 얼굴로 다음 플레이 저장');
+  check((await store.loadChapter()).progress.appearance.face === 'rounded', '새 저장에는 둥근 얼굴 ID 기록');
+
   for (const [value, reason] of [[{ version: 99 }, 'unsupportedVersion'], [undefined, 'corrupt']]) {
     await rawPut(value);
     check((await store.loadChapter()).reason === reason && (await store.saveChapter(null, initial)).reason === reason,

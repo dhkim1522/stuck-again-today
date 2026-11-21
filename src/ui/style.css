@@ -68,7 +68,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .clock { background: var(--hud); box-shadow: inset 0 0 0 2px var(--edge); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 2px; }
 /* 아이콘이 셋(수첩·친구·설정)이라 첫 줄에 시각과 장소(4자까지), 둘째 줄에 날짜·요일 (시안 friends.src.html #hud-long) */
 .clock .crow { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-.clock .crow > :last-child { box-shadow: -2px 0 0 var(--edge); }
+.clock .crow > :last-child { padding-inline-start: 4px; box-shadow: -2px 0 0 var(--edge); }
 .clock > .t9 { white-space: nowrap; }
 /* 다음 소식까지 감는 중: 장소 자리에 노란 ▶▶ (fastForward.ts) */
 .clock .ffing { color: var(--sun); letter-spacing: 2px; }

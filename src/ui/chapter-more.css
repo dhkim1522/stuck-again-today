@@ -1,0 +1,57 @@
+.hbtn.chapter-more-button {
+  width: auto;
+  min-width: var(--ui-touch);
+  min-height: var(--ui-touch);
+  padding: 0 10px;
+  gap: 4px;
+  border-radius: var(--ui-radius);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chapter-more-button.hbtn .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.chapter-more-button[aria-pressed="true"] { color: var(--sun); }
+
+#stage .chapter-more {
+  --chapter-more-top: calc(76px + var(--speed-touch));
+  top: var(--chapter-more-top);
+  height: auto;
+  max-height: calc(100% - var(--chapter-more-top) - 12px);
+  overflow: hidden;
+}
+
+.chapter-more-tabs {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  box-shadow: inset 0 -1px var(--line);
+}
+
+.chapter-more-tabs.ui-tabs > button {
+  min-width: 0;
+  padding: 0 4px;
+  border-radius: 0;
+  font-size: 15px;
+  word-break: keep-all;
+}
+
+.chapter-more-tabs.ui-tabs > button[aria-selected="true"] {
+  background: var(--ui-info-surface);
+  color: var(--sun);
+  box-shadow: inset 0 -3px var(--sun);
+}
+
+.chapter-more-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.chapter-more-content .nb-page { overflow: visible; }
+.chapter-more-settings { padding: 0 var(--ui-gutter) 14px; }

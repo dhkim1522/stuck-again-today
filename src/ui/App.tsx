@@ -55,7 +55,7 @@ import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } fr
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
-import { CharacterInfo, CharacterInfoButton } from './CharacterInfo.tsx';
+import { ChapterMore, ChapterMoreButton, type ChapterMoreTab } from './ChapterMore.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
@@ -664,7 +664,7 @@ export function Play({ game, firstMorning, onLobby }: {
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
   // 화면 확인용 -note. 이전 수첩은 -note-diary·-dex로 칸을 바로 펼칠 수 있다.
   const [note, setNote] = useState<NoteTab | null>(() => {
-    if (game.life) return devFlags.includes('note') ? 'home' : null;
+    if (chapterEdition) return null;
     if (devFlags.includes('dex')) return 'dex';
     return devFlags.includes('note') ? (NOTE_TABS.find(k => devFlags.includes(k)) ?? 'home') : null;
   });
@@ -673,12 +673,16 @@ export function Play({ game, firstMorning, onLobby }: {
   const [swapIn, setSwapIn] = useState(false);
   const noteCloser = useRef<(() => void) | null>(null);
   const setCloser = useRef<(() => void) | null>(null);
-  const [characterInfo, setCharacterInfo] = useState(false);
-  const characterInfoCloser = useRef<(() => void) | null>(null);
-  const characterInfoButton = useRef<HTMLButtonElement>(null);
-  const closeCharacterInfo = () => {
-    setCharacterInfo(false);
-    characterInfoButton.current?.focus({ preventScroll: true });
+  const [moreTab, setMoreTab] = useState<ChapterMoreTab | null>(() => {
+    if (!chapterEdition) return null;
+    if (devFlags.includes('note')) return 'assets';
+    return devFlags.includes('set') ? 'settings' : null;
+  });
+  const moreCloser = useRef<(() => void) | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const closeMore = () => {
+    setMoreTab(null);
+    moreButton.current?.focus({ preventScroll: true });
   };
   const openNote = (swap = false) => {
     setNoteIn(!devFlags.includes('still'));
@@ -686,15 +690,12 @@ export function Play({ game, firstMorning, onLobby }: {
     setNote(openingTab(game));
   };
   // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도)·-logout(로그아웃 확인)
-  const [settings, setSettings] = useState<SetTab | null>(() =>
-    devFlags.includes('logout')
-      ? 'record'
-      : (toolsRequested || devFlags.includes('tools'))
-        ? 'test'
-        : devFlags.includes('set')
-          ? (SET_TABS.find((k) => devFlags.includes(k)) ?? lastSetTab())
-          : null,
-  );
+  const [settings, setSettings] = useState<SetTab | null>(() => {
+    if (chapterEdition) return null;
+    if (devFlags.includes('logout')) return 'record';
+    if (toolsRequested || devFlags.includes('tools')) return 'test';
+    return devFlags.includes('set') ? (SET_TABS.find((k) => devFlags.includes(k)) ?? lastSetTab()) : null;
+  });
   const [setIn, setSetIn] = useState(false);
   const openSettings = (tab?: SetTab, swap = false) => {
     setSetIn(!devFlags.includes('still'));
@@ -711,14 +712,14 @@ export function Play({ game, firstMorning, onLobby }: {
     setFw(start);
   };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => !note && !settings && !fw && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
+  const [open, setOpenState] = useState(() => !note && !settings && !fw && !moreTab && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
     if (v) {
       setNote(null);
       setSettings(null);
       setFw(null);
-      setCharacterInfo(false);
+      setMoreTab(null);
     } else if (game.firstDayPhase === 'trade') {
       setFirstDayPhase(game, 'dinner');
     }
@@ -741,22 +742,17 @@ export function Play({ game, firstMorning, onLobby }: {
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
-  useBackStep(characterInfo, 1, () => (characterInfoCloser.current ?? closeCharacterInfo)());
-  // 오른쪽 위 아이콘 둘은 늘 보인다(사용자 결정 2026-11-15). 열린 쪽을 다시 누르면 닫히고(열 때 들어온 길로),
-  // 다른 쪽을 누르면 그쪽으로 바로 바뀐다(수첩 ↔ 설정). 폰이 열려 있으면 폰은 내려가고 누른 쪽이 열린다.
-  const pressCharacterInfo = () => {
-    if (characterInfo) return (characterInfoCloser.current ?? closeCharacterInfo)();
-    setSwapIn(note != null || settings != null || fw != null);
+  useBackStep(moreTab != null, 1, () => (moreCloser.current ?? closeMore)());
+  // 2.0 더보기는 폰을 접고 내 정보부터 연다. 다시 누르면 같은 경로로 닫는다.
+  const pressMore = () => {
+    if (moreTab) return (moreCloser.current ?? closeMore)();
     if (open) setOpen(false);
-    setNote(null);
-    setSettings(null);
-    setFw(null);
-    setCharacterInfo(true);
+    setMoreTab('info');
   };
+  // 기존판 상단 아이콘은 누른 창을 바로 열고 같은 아이콘을 다시 누르면 닫는다.
   const pressNote = () => {
     if (note) return noteCloser.current?.();
-    const swap = settings != null || fw != null || characterInfo;
-    setCharacterInfo(false);
+    const swap = settings != null || fw != null;
     if (open) setOpen(false);
     setSettings(null);
     setFw(null);
@@ -764,8 +760,7 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   const pressSettings = () => {
     if (settings) return setCloser.current?.();
-    const swap = note != null || fw != null || characterInfo;
-    setCharacterInfo(false);
+    const swap = note != null || fw != null;
     if (open) setOpen(false);
     setNote(null);
     setFw(null);
@@ -774,8 +769,8 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 친구 아이콘 (수첩과 설정 사이). 알림 한 줄에서 열면 그 대화로 */
   const pressFriends = (start?: FriendStart) => {
     if (fw && !start) return fwCloser.current?.();
-    const swap = note != null || settings != null || characterInfo;
-    setCharacterInfo(false);
+    const swap = note != null || settings != null;
+    setMoreTab(null);
     if (open) setOpen(false);
     setNote(null);
     setSettings(null);
@@ -858,7 +853,7 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = weekendOpen || storyOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || characterInfo || coaching || ffShow;
+  const guideCovered = weekendOpen || storyOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || moreTab || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -895,7 +890,7 @@ export function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || characterInfo || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || moreTab || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1069,13 +1064,13 @@ export function Play({ game, firstMorning, onLobby }: {
       return true;
     };
     const showStory = () => {
-      if (!storyId || storyDismissed || open || note || settings || characterInfo || ffShow) return false;
+      if (!storyId || storyDismissed || open || note || settings || moreTab || ffShow) return false;
       play('life');
       setStory(storyId);
       return true;
     };
     if (chapterPacing) {
-      if (note || settings || fw || characterInfo || ffShow || compareTime(now(game), game.life!.deadline) >= 0) return;
+      if (note || settings || fw || moreTab || ffShow || compareTime(now(game), game.life!.deadline) >= 0) return;
       if (dueSettle && !ordering) {
         showSettlement(dueSettle);
         return;
@@ -1164,13 +1159,13 @@ export function Play({ game, firstMorning, onLobby }: {
     }
   }, [t, anim, choice, weekendDay]);
 
-  // 잠드는 연출이 시작되면 수첩·설정(과 그 위의 카드 미리보기)은 닫힌다
+  // 잠드는 연출이 시작되면 상단 메뉴와 카드 미리보기를 닫는다.
   useEffect(() => {
     if (anim) {
       setNote(null);
       setSettings(null);
       setFw(null);
-      setCharacterInfo(false);
+      setMoreTab(null);
       setCardPv(null);
     }
   }, [anim]);
@@ -1229,9 +1224,9 @@ export function Play({ game, firstMorning, onLobby }: {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !note && !settings && !fw && !characterInfo && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settings && !fw && !moreTab && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
-  const canWork = !anim && !away && !open && !note && !settings && !fw && !characterInfo && canGoToWork(t);
+  const canWork = !anim && !away && !open && !note && !settings && !fw && !moreTab && canGoToWork(t);
   const life = game.life;
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
@@ -1566,7 +1561,7 @@ export function Play({ game, firstMorning, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ffShow]);
   // 그사이 새로 다른 것이 뜨면(친구 메시지·선물, 폰을 엶 등) 거기서 멈춘다. 누를 때 이미 떠 있던 위쪽 알림 한 줄 같은 것은 빼고
-  const ffBlocks = [anim, away, shown, alert, card, storyOpen, settle, fork, askNotify, cardPv, join, open, note, settings, fw].map(Boolean);
+  const ffBlocks = [anim, away, shown, alert, card, storyOpen, settle, fork, askNotify, cardPv, join, open, note, settings, fw, moreTab].map(Boolean);
   const ffBase = useRef<boolean[]>([]);
   useEffect(() => {
     if (!ffShow) {
@@ -1689,7 +1684,7 @@ export function Play({ game, firstMorning, onLobby }: {
           {showSpeed && (
             <SpeedSeg
               game={game}
-              disabled={!!(note || settings || fw || characterInfo || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
+              disabled={!!(note || settings || fw || moreTab || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1700,17 +1695,19 @@ export function Play({ game, firstMorning, onLobby }: {
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
         </div>
-        {/* 오른쪽 위의 수첩·친구·설정은 열린 쪽을 눌린 모양으로 표시하고 잠드는 연출 중에만 숨긴다.
-            테스트 딱지는 폰·수첩·설정이 열리면 숨는다(창과 시트 머리에 겹친다) */}
+        {/* 잠드는 연출 동안에는 상단 메뉴를 숨긴다. */}
         {!anim && (
           <div className="hud-right">
-            <div className="row2">
-              {chapterEdition && <CharacterInfoButton buttonRef={characterInfoButton} pressed={characterInfo} onPress={pressCharacterInfo} />}
-              <NoteButton game={game} pressed={note != null} onPress={pressNote} />
-              {!chapterEdition && <FriendButton pressed={fw != null} onPress={() => pressFriends()} />}
-              <SettingsButton pressed={settings != null} onPress={pressSettings} />
-            </div>
-            {!open && !note && !settings && !fw && !characterInfo && <FastChip game={game} onOpen={() => openSettings('test')} />}
+            {chapterEdition ? (
+              <ChapterMoreButton buttonRef={moreButton} pressed={moreTab != null} onPress={pressMore} />
+            ) : (
+              <div className="row2">
+                <NoteButton game={game} pressed={note != null} onPress={pressNote} />
+                <FriendButton pressed={fw != null} onPress={() => pressFriends()} />
+                <SettingsButton pressed={settings != null} onPress={pressSettings} />
+              </div>
+            )}
+            {!chapterEdition && !open && !note && !settings && !fw && <FastChip game={game} onOpen={() => openSettings('test')} />}
           </div>
         )}
       </div>
@@ -1749,7 +1746,9 @@ export function Play({ game, firstMorning, onLobby }: {
         {!open && guideNote}
         {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
       </div>
-      {!anim && characterInfo && <CharacterInfo game={game} t={t} swap={swapIn} closer={characterInfoCloser} onClose={closeCharacterInfo} />}
+      {!anim && moreTab && (
+        <ChapterMore game={game} t={t} tab={moreTab} onTab={setMoreTab} closer={moreCloser} onClose={closeMore} onLobby={onLobby} />
+      )}
       {!anim && note && (
         <Notebook
           game={game}
@@ -1850,7 +1849,7 @@ export function Play({ game, firstMorning, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || characterInfo || join || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || moreTab || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,

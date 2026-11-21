@@ -106,9 +106,9 @@ export function Notebook({
           ))}
         </div>}
         <div className="nb-page" ref={page}>
-          {chapter ? <div className="nb-sec"><HomePage game={game} t={t} /></div> : (
+          {chapter ? <div className="nb-sec"><NotebookSummary game={game} t={t} /></div> : (
             <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
-              {tab === 'home' && <HomePage game={game} t={t} />}
+              {tab === 'home' && <NotebookSummary game={game} t={t} />}
               {tab === 'goal' && <GoalPage game={game} t={t} />}
               {tab === 'diary' && <DiaryPage game={game} t={t} />}
               {tab === 'dex' && <DexView game={game} />}
@@ -132,7 +132,7 @@ function PageHead({ title, side }: { title: string; side: string }) {
 // ───────── 가계부: 현금, 이번 달 수입·지출 (시안 notebook.src.html #home) ─────────
 // 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 그달 합이 +면 수입, −면 지출.
 
-function HomePage({ game, t }: { game: Game; t: GameTime }) {
+export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
   const [expanded, setExpanded] = useState<'income' | 'expense' | null>(null);
   const a = game.account;
   const b = monthBudget(a, game.world.calendar, t);

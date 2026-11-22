@@ -1,7 +1,7 @@
-// 폰 시트: 닫혀 있으면 아래의 주식 띠에 총 자산과 오늘 손익률이 보이고, 누르면 증권 앱이 올라온다.
+// 폰 시트: 닫혀 있으면 아래의 주식 띠에 총 자산과 오늘 손익률이 보인다.
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
@@ -29,6 +29,94 @@ const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
   { id: 'discover', name: '발견', icon: 'find' },
   { id: 'news', name: '뉴스', icon: 'news' },
 ];
+
+const SWIPE_DISTANCE = 32;
+const TAP_SLOP = 8;
+
+function StockPeek({ total, today, onOpen }: { total: number; today: number; onOpen: () => void }) {
+  const gesture = useRef<{ id: number; x: number; y: number; moved: boolean; cancelled: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const openFrame = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const cancelOnSecondContact = (event: PointerEvent) => {
+      const start = gesture.current;
+      if (!start || start.id === event.pointerId || event.pointerType === 'mouse') return;
+      start.cancelled = true;
+      suppressClick.current = true;
+    };
+
+    window.addEventListener('pointerdown', cancelOnSecondContact, true);
+    return () => {
+      window.removeEventListener('pointerdown', cancelOnSecondContact, true);
+      if (openFrame.current !== undefined) cancelAnimationFrame(openFrame.current);
+    };
+  }, []);
+
+  function startSwipe(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || gesture.current) return;
+    suppressClick.current = false;
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, cancelled: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function trackSwipe(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    start.moved ||= Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP;
+  }
+
+  function finishSwipe(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    gesture.current = null;
+    const rise = start.y - event.clientY;
+    const horizontal = Math.abs(event.clientX - start.x);
+    suppressClick.current = start.cancelled || start.moved || Math.hypot(horizontal, rise) > TAP_SLOP;
+    if (start.cancelled || rise < SWIPE_DISTANCE || rise <= horizontal) return;
+
+    // 스와이프 뒤 브라우저가 만드는 클릭은 기존 버튼에서 처리한 뒤 화면을 연다.
+    openFrame.current = requestAnimationFrame(onOpen);
+  }
+
+  function cancelSwipe(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (gesture.current?.id !== event.pointerId) return;
+    gesture.current = null;
+    suppressClick.current = true;
+  }
+
+  return (
+    <button
+      type="button"
+      className="peek-row"
+      aria-label="주식 열기"
+      onClick={event => {
+        if (event.detail === 0 || !suppressClick.current) onOpen();
+      }}
+      onPointerDown={startSwipe}
+      onPointerMove={trackSwipe}
+      onPointerUp={finishSwipe}
+      onPointerCancel={cancelSwipe}
+      onLostPointerCapture={cancelSwipe}
+    >
+      <span className="broker-peek-handle" aria-hidden="true" />
+      <span className="broker-peek-totals">
+        <span className="col">
+          <span className="t9 sub">총 자산</span>
+          <span className="t14 total">
+            {won(total)}
+            <small>원</small>
+          </span>
+        </span>
+        <span className="col">
+          <span className="t9 sub">오늘 손익</span>
+          <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
 
 export interface PhoneNav {
   open: boolean;
@@ -68,26 +156,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
       <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
-      {!open && (
-        <div className="head">
-          <button type="button" className="peek-row" aria-label="주식 열기" onClick={() => setOpen(true)}>
-            <Icon name="sheet-expand" className="broker-expand-icon" />
-            <span className="broker-peek-totals">
-              <span className="col">
-                <span className="t9 sub">총 자산</span>
-                <span className="t14 total">
-                  {won(total)}
-                  <small>원</small>
-                </span>
-              </span>
-              <span className="col">
-                <span className="t9 sub">오늘 손익</span>
-                <span className={`t14 ${tone(today)}`}>{pct(today)}</span>
-              </span>
-            </span>
-          </button>
-        </div>
-      )}
+      {!open && <StockPeek total={total} today={today} onOpen={() => setOpen(true)} />}
       {open && detail && (
         <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} />
       )}

@@ -5,6 +5,7 @@
 // - 주말·공휴일에도 이야기는 생긴다. 그 뉴스는 쉬는 날짜로 기록되고, 주가에는 다음 개장 때 반영된다.
 // - 장 마감(20:00) 뒤에 나온 뉴스도 다음 날 개장 때 반영된다.
 
+import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import { CHARACTERS } from '../data/characters.ts';
 import { PEOPLE } from '../data/people.ts';
 import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
@@ -119,7 +120,7 @@ function publicationMinute(minute: number, date: string, tradingDate: string, im
     ? minute + BAR_DURATION_MINUTES : minute;
 }
 
-export function createEventSource(templates: EventTemplate[] = EVENTS, timing: 'scheduled' | 'barClose' = 'scheduled'): EventSource<EventState, NewsItem> {
+export function createEventSource(templates: EventTemplate[] = EVENTS, timing: 'scheduled' | 'barClose' = 'scheduled', balanced = false): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
   const groupOf = (id: string) => byId.get(id)?.group ?? id;
 
@@ -142,7 +143,16 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
         const tpl = byId.get(story.template)!;
         const stage = tpl.stages[story.stage]!;
         const target = story.stock ? stockById.get(story.stock) : undefined;
-        const out = stageImpulses(tpl, stage, story, ctx.stocks);
+        const decisive = balanced ? decisiveReaction(tpl, stage, target, ctx.seed, story.id) : undefined;
+        // 재료가 확정되는 큰 발표는 정규장에서 발표와 시세를 함께 볼 수 있게 한다.
+        const startsOnAnotherDay = story.step === 0 || (stage.after?.[0] ?? 1) > 0;
+        if (decisive !== undefined && date === ctx.date && startsOnAnotherDay &&
+            (newsMinute < TIME.regularOpen || newsMinute >= TIME.regularClose)) {
+          const minutesBeforeLateSession = TIME.regularClose - TIME.regularOpen - 60;
+          newsMinute = TIME.regularOpen + 10 + newsMinute % minutesBeforeLateSession;
+          effectMinute = newsMinute;
+        }
+        const out = stageImpulses(tpl, stage, story, ctx.stocks, balanced, decisive);
         if (effectMinute >= TIME.afterClose) {
           for (const imp of out) {
             const { minute: _m, ...rest } = imp;
@@ -355,8 +365,21 @@ export function fitsPick(tpl: EventTemplate, s: StockDef): boolean {
   return (!p?.sectors || p.sectors.includes(s.sector)) && (!p?.characters || p.characters.includes(s.character)) && (!p?.tags || p.tags.some((tag) => s.tags?.includes(tag)));
 }
 
+/** 큰 재료는 같은 사건의 시드와 종목 성격으로 반응 폭을 정한다. */
+function decisiveReaction(tpl: EventTemplate, stage: EventStage, stock: StockDef | undefined, seed: string, storyId: string): number | undefined {
+  const ch = stock?.character;
+  if (ch !== 'theme' && ch !== 'dream') return;
+  if (!stage.shock || (stage.tag !== '공식 발표' && stage.tag !== '해명')) return;
+  const ids: readonly string[] = CHAPTER_VOLATILITY.decisive[ch];
+  if (!ids.includes(tpl.id)) return;
+  const [min, max] = CHAPTER_VOLATILITY.decisiveShock[ch];
+  const magnitude = min + (max - min) * Rng.of(seed, 'decisive', storyId).next();
+  const amount = magnitude + (CHAPTER_VOLATILITY.decisiveBoost[tpl.id] ?? 0);
+  return amount * Math.sign((tpl.impact.target ?? 0) * stage.shock);
+}
+
 /** 한 단계의 주가 충격. 영향표 × 단계 배수 × 종목 성격의 뉴스 반응 배수 */
-function stageImpulses(tpl: EventTemplate, stage: EventStage, story: Pick<ActiveStory, 'stock' | 'id'>, stocks: StockDef[]): ScheduledImpulse[] {
+function stageImpulses(tpl: EventTemplate, stage: EventStage, story: Pick<ActiveStory, 'stock' | 'id'>, stocks: StockDef[], balanced = false, decisive?: number): ScheduledImpulse[] {
   const out: ScheduledImpulse[] = [];
   const imp = tpl.impact;
   for (const s of stocks) {
@@ -368,7 +391,12 @@ function stageImpulses(tpl: EventTemplate, stage: EventStage, story: Pick<Active
     if (stage.unwind) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: 0, minute: 0 });
     if (stage.impact) out.push({ kind: 'value', stock: s.id, size: base * stage.impact, days: tpl.days, minute: 0 });
     if (stage.shock && story.stock === s.id && imp.target) {
-      out.push({ kind: 'mood', scope: 'stock', stock: s.id, size: imp.target * ch.eventScale * EVENT_STRENGTH * stage.shock, minute: 0 });
+      let size = imp.target * ch.eventScale * EVENT_STRENGTH * stage.shock;
+      if (balanced && tpl.group !== 'saga') {
+        const { shockScale, shockCap } = CHAPTER_VOLATILITY.characters[s.character];
+        size = decisive ?? Math.sign(size) * Math.min(shockCap, Math.abs(size) * shockScale);
+      }
+      out.push({ kind: 'mood', scope: 'stock', stock: s.id, size, minute: 0 });
     }
   }
   // 업종·시장 분위기는 종목마다가 아니라 한 번만 (종목은 업종·시장 민감도만큼 따라간다)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -140,6 +141,35 @@ describe('장별 시장 진입', () => {
       const invalid = JSON.parse(JSON.stringify({ ...saved, history: { ...history, days: [badDay, ...history.days.slice(1)] } }));
       expect(() => openChapterMarket(market, holidays, invalid)).toThrow(/history/);
     }
+  });
+
+  it('기존 저장은 기존 시세로 열고 새 장은 첫 주 위성 결과를 큰 등락으로 재현한다', () => {
+    const { seed, startDate, entryDate } = FIRST_CHAPTER;
+    const oldVersion = chapterMarketVersion(seed, startDate, HOLIDAYS);
+    const newVersion = chapterMarketVersion(seed, startDate, HOLIDAYS, true);
+    expect(oldVersion).not.toBe(newVersion);
+    const oldMarket = { seed, startDate, entryDate, dataVersion: oldVersion };
+    const newMarket = { ...oldMarket, dataVersion: newVersion };
+    const { entryDay, world: old } = openChapterMarket(oldMarket, HOLIDAYS);
+    const { world: revised } = openChapterMarket(newMarket, HOLIDAYS);
+    const defaultWorld = new World({ seed, events: createEventSource(undefined, 'barClose') });
+    const resultDay = entryDay + 2;
+    expect(old.day(resultDay)).toEqual(defaultWorld.day(resultDay));
+    const launch = revised.day(entryDay + 1).news.find(item => item.template === 'space-launch' && item.stock === 'byeolttong-sat');
+    const outcome = revised.day(resultDay).news.find(item => item.story === launch?.story && item.stage === 'orbit');
+    expect(launch?.tag).toBe('소문');
+    expect(outcome?.tag).toBe('공식 발표');
+    expect(outcome!.minute).toBeLessThan(TIME.regularClose);
+    const quote = revised.day(resultDay).stocks['byeolttong-sat']!;
+    const change = quote.regularClose / quote.base - 1;
+    expect(change).toBeGreaterThanOrEqual(0.15);
+    expect(change).toBeLessThanOrEqual(0.25);
+    expect(quote.high).toBeLessThanOrEqual(quote.upper);
+    expect(quote.low).toBeGreaterThanOrEqual(quote.lower);
+
+    const shipped = prepareChapterCheckpoints(newMarket, HOLIDAYS);
+    expect(openChapterMarket(newMarket, HOLIDAYS, shipped).world.day(resultDay)).toEqual(revised.day(resultDay));
+    expect(() => openChapterMarket(oldMarket, HOLIDAYS, shipped)).toThrow(/checkpoint/);
   });
 
   it('시장 첫날은 아침 하나를 쓰고 닫힌 날짜와 잘못된 날짜는 거절한다', () => {

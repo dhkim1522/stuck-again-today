@@ -16,6 +16,7 @@ import {
   cloneMarketState,
   initialMarketState,
   simulateDay,
+  type DayContext,
   type MarketDay,
   type MarketState,
   type ScheduledImpulse,
@@ -70,6 +71,7 @@ export interface WorldOptions<S, N> {
   stocks?: StockDef[];
   calendar?: Calendar;
   events?: EventSource<S, N>;
+  balance?: DayContext['balance'];
 }
 
 export class World<S = null, N = never> {
@@ -77,6 +79,7 @@ export class World<S = null, N = never> {
   readonly stocks: StockDef[];
   readonly calendar: Calendar;
   private readonly events: EventSource<S, N>;
+  private readonly balance: DayContext['balance'];
   /** n번째 거래일 아침 상태 (계산했거나 미리 받아 둔 날만) */
   private readonly starts = new Map<number, DayStart<S>>();
   /** 최근에 만든 날 몇 개 */
@@ -87,6 +90,7 @@ export class World<S = null, N = never> {
     this.stocks = opts.stocks ?? STOCKS;
     this.calendar = opts.calendar ?? new Calendar(TIME.startDate, HOLIDAYS);
     this.events = (opts.events ?? NO_EVENTS) as EventSource<S, N>;
+    this.balance = opts.balance;
     this.starts.set(0, { market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
   }
 
@@ -155,6 +159,7 @@ export class World<S = null, N = never> {
       closedDays: n === 0 ? -1 : closed.length,
       stocks: listed,
       impulses: plan.impulses,
+      balance: this.balance,
     });
     const news = this.events.afterDay ? this.events.afterDay(story, ctx, md, start.market, plan.news) : plan.news;
     if (record && !this.starts.has(n + 1)) this.starts.set(n + 1, { market, story });

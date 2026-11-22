@@ -1,6 +1,7 @@
 // 미리 계산해 두는 아침 상태(checkpoint)의 꼬리표. 시드와 세계를 정하는 자료(종목, 이벤트, 주가 수치, 성격, 휴장일, 시작일)가
 // 하나라도 바뀌면 꼬리표가 달라져, 옛 자료로 만든 아침 상태를 쓰지 않는다(그러면 주가가 어긋난다).
 
+import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import { CHARACTERS } from '../data/characters.ts';
 import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT } from '../data/events.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
@@ -27,8 +28,9 @@ export function dataFingerprint(seed: string): string {
 }
 
 /** 장 안의 날짜가 달라도 같은 시장은 같은 버전. 시세·뉴스 생성 알고리즘이 바뀌면 규격 번호를 올린다. */
-export function chapterMarketVersion(seed: string, startDate: string, holidays: typeof HOLIDAYS): string {
+export function chapterMarketVersion(seed: string, startDate: string, holidays: typeof HOLIDAYS, balanced = false): string {
   return fingerprint(seed, startDate, holidays, [
     'chapter-world-v1', PUMP_EVENT, PEOPLE, TIME.wakeMinute, TIME.preOpen, TIME.regularOpen, TIME.regularClose, TIME.afterClose,
+    ...(balanced ? ['volatility-v1', CHAPTER_VOLATILITY] : []),
   ]);
 }

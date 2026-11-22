@@ -9,9 +9,9 @@
 ### 게임 2.0 인생 챕터
 
 - 이야기 카드와 엔딩의 별도 브랜치에서 이어갈 작업은 [이야기·엔딩 인수인계](life-stories-ending.md)에 있다.
-
-- 공개 랭킹은 엔딩 회고에서 생애 투자 손익을 선택 공개하고, 로비에서도 순위를 읽는 2.0 초안으로 정리했다. 적용 전에 집계 기준과 시안을 확인하고, 완주 기록을 서버에서 확인할 수 있는 진행 저장을 설계한다. [랭킹 기획](../docs/game-2.0/ranking-design.md) · [로비와 기록 공개 시안](../docs/screens/game-2.0/ranking/index.html)
-- 금액 목표를 채운 뒤 주식을 전량 정리하고 여러 인생 선택과 엔딩으로 이어지는 게임 2.0을 준비한다. 장중 `다음 장으로`의 수첩 목표 A안과 장면 상단 B안을 비교하며 두 안 모두 20시 결산에서 진행할 수 있다. [기획](../docs/game-2.0/game-design.md) · [시스템 설계](../docs/game-2.0/system-design.md) · [개발 계획](../docs/game-2.0/delivery-plan.md) · [버튼 위치 비교](../docs/screens/game-2.0/advance-entry/index.html)
+- 공개 2.0은 새 게임을 2배속으로 시작한다. 오른쪽 위 더보기의 `내 정보`에서 남은 거래일을 확인하고, `자산`에서 총 자산과 이번 달 수입·지출을 본다. 장마다 입장 1주년 직전 마지막 거래일 20시에 결산한다. [연간 전환과 아침 넘기기](features/annual-chapter-pacing.md) · [내 투자와 자산](features/investment-asset-layout.md)
+- 2.0 자산 랭킹의 집계 기준은 서버가 확인한 완주 기록의 최종 순자산이다. 원하는 플레이어가 엔딩에서 최종 순자산을 공개하고, 로비에서 순위를 본다. 엔딩의 자산 내역에는 한 판 전체의 투자 손익과 생활 수지도 표시한다. [자산 랭킹 기획](../docs/game-2.0/ranking-design.md) · [로비와 기록 공개 시안](../docs/screens/game-2.0/ranking/index.html)
+- 초기 2.0 시안에서는 금액 목표를 채운 뒤 주식을 정리하고 다음 장으로 넘어가는 두 경로를 검수했다. 장중에는 수첩 목표 A안과 장면 상단 B안을 비교했고, 양쪽 모두 20시 결산에서 진행할 수 있었다. [기획](../docs/game-2.0/game-design.md) · [시스템 설계](../docs/game-2.0/system-design.md) · [개발 계획](../docs/game-2.0/delivery-plan.md) · [버튼 위치 비교](../docs/screens/game-2.0/advance-entry/index.html)
 - 사용자가 버전 구분은 저장소에서 관리하고 공개 주소의 루트에는 한 버전만 제공하기로 정했다. 2.0 공개 전환 시 기존 공개 주소에 2.0 빌드를 올리고 기존 저장을 보존한다. [배포 계획](../docs/game-2.0/delivery-plan.md)
 - 2026-11-21 사용자 결정으로 2.0은 가격 변동 한도에서도 매수·매도하고 신용 매수는 제거한다. 생활비로 현금이 마이너스면 사용 가능한 현금은 0원이며 보유 주식은 팔 수 있다. `다음 장으로`는 누른 시점의 체결가로 정리하고 20시부터 당일 장후 최종가를 사용한다. 기존 검증판의 신용은 정리 시 상환한다. [2.0 거래 규칙](../docs/game-2.0/game-design.md#20-거래-규칙) · [정산 모듈](../src/engine/chapterSettlement.ts)
 - 개미증권 개편안을 비교한 뒤 기존 첫 화면과 종목 상세를 유지하기로 했다. 2.0은 매수·매도를 누른 뒤 나오는 주문창에서 신용 선택을 없애고 사용 가능한 현금, 수량, 예상 금액과 주문 후 잔액을 보여 준다. 수량 입력과 기존 빠른 수량 버튼을 사용한다. [첫 화면 비교](../docs/screens/game-2.0/trade-simplification/entry.png) · [종목 상세 비교](../docs/screens/game-2.0/trade-simplification/detail.png)

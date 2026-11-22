@@ -15,7 +15,7 @@ import { holdingEvaluation } from './market.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './notebook.css';
 
 const TAB: Record<NoteTab, string> = {
@@ -31,10 +31,9 @@ const amountTone = (amount: number) => amount > 0 ? 'up' : amount < 0 ? 'down' :
 export function NoteButton({ game, pressed, onPress }: { game: Game; pressed: boolean; onPress: () => void }) {
   const fresh = hasNewDiary(game);
   return (
-    <button type="button" className="hbtn" aria-label={fresh ? '수첩, 새 일기 있음' : '수첩'} aria-pressed={pressed} onClick={onPress}>
-      <Icon name="notebook" />
+    <IconButton icon="notebook" iconSize={24} placement="hud" label={fresh ? '수첩, 새 일기 있음' : '수첩'} aria-pressed={pressed} onClick={onPress}>
       {fresh && <i className="new" aria-hidden="true" />}
-    </button>
+    </IconButton>
   );
 }
 
@@ -89,23 +88,21 @@ export function Notebook({
   return (
     <>
       <div className={`nb-shade${shadeMove}`} ref={shade} onClick={close} />
-      <div className={`nb ui-panel${move}`} ref={box} role="dialog" aria-modal="true" aria-label="수첩">
+      <Panel className={`nb${move}`} ref={box} role="dialog" aria-modal="true" aria-label="수첩">
         {chapter ? <div className="nb-grab" ref={handle}>{header}</div> : header}
-        {!chapter && <div className="nb-tabs ui-tabs" ref={handle} role="tablist" aria-label="수첩 칸">
+        {!chapter && <TabBar className="nb-tabs" ref={handle} aria-label="수첩 칸">
           {NOTE_TABS.map((k) => (
-            <button
+            <TabButton
               key={k}
-              type="button"
               className="nb-tab"
-              role="tab"
-              aria-selected={tab === k}
+              selected={tab === k}
               onClick={() => k !== tab && pickTab(k)}
             >
               <span>{TAB[k]}</span>
               {k === 'diary' && tab !== 'diary' && fresh && <i className="new" aria-label="새 일기" />}
-            </button>
+            </TabButton>
           ))}
-        </div>}
+        </TabBar>}
         <div className="nb-page" ref={page}>
           {chapter ? <div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div> : (
             <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
@@ -116,7 +113,7 @@ export function Notebook({
             </section>
           )}
         </div>
-      </div>
+      </Panel>
     </>
   );
 }

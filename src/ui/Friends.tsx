@@ -22,7 +22,7 @@ import { LotteryModal } from './Lottery.tsx';
 import { reducedMotion, useCloser, useLeave } from './motion.ts';
 import { Confirm } from './Settings.tsx';
 import { cleanCode, social, type Friend, type FriendSnapshot, type Profile, type SendResult, type Ticket } from './social.ts';
-import { CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, CompactFilterButton, IconButton, Panel, PanelHeader, TabBar, TabButton, TextButton } from './UiChrome.tsx';
 import './friends.css';
 
 /** social의 동기 값(내 계정, 친구, 남은 복권, 메시지)이 바뀌면 다시 그린다 */
@@ -131,7 +131,7 @@ export function FriendButton({ pressed, onPress }: { pressed: boolean; onPress: 
   useSocial();
   const unread = social.me() ? social.friends().some((f) => f.unread > 0) : false;
   return (
-    <IconButton icon="messages" iconSize={26} className="hbtn" label={unread ? '친구, 새 메시지 있음' : '친구'} aria-pressed={pressed} onClick={onPress}>
+    <IconButton icon="messages" placement="hud" label={unread ? '친구, 새 메시지 있음' : '친구'} aria-pressed={pressed} onClick={onPress}>
       {unread && <i className="new" aria-hidden="true" />}
     </IconButton>
   );
@@ -330,7 +330,7 @@ export function FriendWindow({
   return (
     <>
       <div className={`fw-shade${shadeMove}`} ref={shade} onClick={close} />
-      <div className={`fw ui-panel${move}`} ref={win} role="dialog" aria-modal="true" aria-label="친구">
+      <Panel className={`fw${move}`} ref={win} role="dialog" aria-modal="true" aria-label="친구">
         <div className="fw-grab" ref={grab} aria-hidden="true" />
         <PanelHeader
           className={detail ? 'fw-head detail' : 'fw-head'}
@@ -355,18 +355,18 @@ export function FriendWindow({
         ) : (
           !detail && (
             <>
-              <div className="fw-tabs ui-tabs" role="tablist" aria-label="친구 탭">
-                <button type="button" className="fw-tab t9" role="tab" aria-selected={tab === 'list'} onClick={() => pickTab('list')}>
+              <TabBar className="fw-tabs" aria-label="친구 탭">
+                <TabButton className="fw-tab t9" selected={tab === 'list'} onClick={() => pickTab('list')}>
                   친구
-                </button>
-                <button type="button" className="fw-tab t9" role="tab" aria-selected={tab === 'add'} onClick={() => pickTab('add')}>
+                </TabButton>
+                <TabButton className="fw-tab t9" selected={tab === 'add'} onClick={() => pickTab('add')}>
                   <span>추가</span>
                   {social.ticketsLeft(date) > 0 && <Icon name="ticket" size={18} className="fw-tkpic" />}
-                </button>
-                <button type="button" className="fw-tab t9" role="tab" aria-selected={tab === 'me'} onClick={() => pickTab('me')}>
+                </TabButton>
+                <TabButton className="fw-tab t9" selected={tab === 'me'} onClick={() => pickTab('me')}>
                   나
-                </button>
-              </div>
+                </TabButton>
+              </TabBar>
               <div className="fw-sc" key={tab}>
                 {tab === 'list' && (
                   <ListPane
@@ -447,7 +447,7 @@ export function FriendWindow({
             </div>
           </>
         )}
-      </div>
+      </Panel>
 
       {ask && cur && (
         <OnStage>
@@ -623,13 +623,13 @@ function ListPane({
         <div className="fw-empty">
           <Cups />
           <span className="t9 sub">친구 없음</span>
-          <button type="button" className="btn ui-action main px6 t11b fw-inv" onClick={onInvite}>
+          <ActionButton variant="primary" className="px6 fw-inv" onClick={onInvite}>
             <span>초대장 보내기</span>
             <TicketBadge left={left} />
-          </button>
-          <button type="button" className="btn ui-action px6 t11 fw-btn" onClick={onCode}>
+          </ActionButton>
+          <ActionButton className="px6 fw-btn" onClick={onCode}>
             친구 코드 넣기
-          </button>
+          </ActionButton>
         </div>
       </section>
     );
@@ -702,10 +702,10 @@ function AddPane({ me, left, focus, onInvite, onAdded }: { me: Profile; left: nu
           {copied ? '복사됨' : '복사'}
         </button>
       </div>
-      <button type="button" className="btn ui-action main px6 t11b fw-inv" onClick={() => void invite()}>
+      <ActionButton variant="primary" className="px6 fw-inv" onClick={() => void invite()}>
         <span>{invCopied ? '복사됨' : '초대장 보내기'}</span>
         <TicketBadge left={left} />
-      </button>
+      </ActionButton>
       <span className="t9 sub fw-lab">친구 코드</span>
       <div className="fw-inrow">
         <input
@@ -720,9 +720,9 @@ function AddPane({ me, left, focus, onInvite, onAdded }: { me: Profile; left: nu
           onChange={(e) => setCode(cleanCode(e.target.value))}
           onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && void add()}
         />
-        <button type="button" className="btn ui-action px6 t11 fw-addbtn" disabled={!found} onClick={() => void add()}>
+        <ActionButton className="px6 fw-addbtn" disabled={!found} onClick={() => void add()}>
           추가
-        </button>
+        </ActionButton>
       </div>
       {found === null && <span className="t9 fw-warn">없는 코드 · 다시 확인해 주세요</span>}
       {found && (
@@ -953,9 +953,9 @@ function Chat({ f, priv }: { f: Friend; priv: boolean }) {
             {count}/{MESSAGE_MAX}
           </span>
         </span>
-        <button type="button" className="btn ui-action main px6 t11b fw-sendbtn" disabled={!text.trim()} onClick={() => void send()}>
+        <ActionButton variant="primary" className="px6 fw-sendbtn" disabled={!text.trim()} onClick={() => void send()}>
           보내기
-        </button>
+        </ActionButton>
       </div>
     </div>
   );
@@ -971,12 +971,12 @@ function Intro({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => voi
         <Icon name="messages" size={64} className="fw-frpic" />
         <p className="t11 fw-intro-copy">친구의 보유 종목을 보고 메시지를 주고받을 수 있어요</p>
       </div>
-      <button type="button" className="btn ui-action main px6 t11b fw-join" onClick={onSignup}>
+      <ActionButton variant="primary" className="px6 fw-join" onClick={onSignup}>
         간단 가입
-      </button>
-      <button type="button" className="fw-lnk t9" onClick={onLogin}>
+      </ActionButton>
+      <TextButton className="fw-lnk" onClick={onLogin}>
         로그인
-      </button>
+      </TextButton>
     </div>
   );
 }

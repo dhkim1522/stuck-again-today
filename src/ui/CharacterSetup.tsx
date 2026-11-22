@@ -1,6 +1,7 @@
 import type { FormEvent, RefObject } from 'react';
 import { FACE_STYLES, HAIR_STYLES, type CharacterAppearance } from '../data/characterAppearance.ts';
 import { CharacterPortrait } from './CharacterPortrait.tsx';
+import { ActionButton } from './UiChrome.tsx';
 import './character-setup.css';
 
 const HAIR_LABELS = { parted: '가르마', natural: '자연', wavy: '웨이브', short: '짧게' };
@@ -61,7 +62,7 @@ export function CharacterSetup({ appearance, onChange, onStart, busy, saveFailed
           </div>
         </fieldset>
         {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
-        <button type="submit" className="btn main go ui-action t11b character-setup-start" disabled={busy}>시작하기</button>
+        <ActionButton type="submit" variant="start" className="character-setup-start" disabled={busy}>시작하기</ActionButton>
       </form>
     </main>
   );

@@ -27,6 +27,7 @@ import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
+import { ActionButton, ActionRow, Panel, SceneActionButton } from './UiChrome.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -307,7 +308,7 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
       {enterName ? (
-        <form className="lobby-actions lobby-name ui-panel" onSubmit={submit} onKeyDown={(e) => {
+        <Panel as="form" className="lobby-actions lobby-name" onSubmit={submit} onKeyDown={(e) => {
           if (!busy && e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
         }}>
           <label className="t11b" htmlFor="player-name">이름</label>
@@ -325,10 +326,10 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           />
           {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
           <div className="lobby-form-buttons">
-            <button type="button" className="btn ui-action t11" disabled={busy} onClick={backToLobby}>뒤로</button>
-            <button type="submit" className="btn main go ui-action t11b" disabled={busy || !name.trim()}>시작하기</button>
+            <ActionButton disabled={busy} onClick={backToLobby}>뒤로</ActionButton>
+            <ActionButton type="submit" variant="start" disabled={busy || !name.trim()}>시작하기</ActionButton>
           </div>
-        </form>
+        </Panel>
       ) : (
         <div className="lobby-actions" inert={confirming}>
           {game && lastSeen && (
@@ -339,20 +340,20 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           )}
           {game ? (
             <>
-              <button type="button" className="btn main lobby-continue ui-action t11b" onClick={onContinue}>이어하기</button>
-              <button type="button" className="btn lobby-restart ui-action t11b" ref={launcher} onClick={() => setStep('confirm')}>새로하기</button>
+              <ActionButton variant="primary" className="lobby-continue" onClick={onContinue}>이어하기</ActionButton>
+              <ActionButton textSize="strong" className="lobby-restart" ref={launcher} onClick={() => setStep('confirm')}>새로하기</ActionButton>
             </>
           ) : (
-            <button type="button" className="btn main lobby-start ui-action t11b" ref={launcher} onClick={() => setStep('start')}>게임 시작</button>
+            <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
           )}
-          {onRecords && <button type="button" className="btn ui-action t11b" onClick={onRecords}>완주 기록</button>}
+          {onRecords && <ActionButton textSize="strong" onClick={onRecords}>완주 기록</ActionButton>}
         </div>
       )}
       {confirming && (
         <div className="event-layer set-layer">
           <div className="scrim" onClick={backToLobby} />
-          <div
-            className="modal set-confirm ui-panel"
+          <Panel
+            className="modal set-confirm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="lobby-restart-title"
@@ -368,11 +369,11 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           >
             <h2 className="t14 title" id="lobby-restart-title">새로 시작할까요?</h2>
             <p className="t9 sub txt" id="lobby-restart-description">이름을 입력하고 시작하면<br />지금 플레이 기록이 사라져요.</p>
-            <div className="btns">
-              <button type="button" className="btn ui-action t11" ref={cancel} onClick={backToLobby}>취소</button>
-              <button type="button" className="btn main ui-action t11b" onClick={() => setStep('restart')}>새로하기</button>
-            </div>
-          </div>
+            <ActionRow>
+              <ActionButton ref={cancel} onClick={backToLobby}>취소</ActionButton>
+              <ActionButton variant="primary" onClick={() => setStep('restart')}>새로하기</ActionButton>
+            </ActionRow>
+          </Panel>
         </div>
       )}
     </main>
@@ -1727,14 +1728,14 @@ export function Play({ game, firstMorning, onLobby }: {
         )}
       </div>
       {canSleep && (
-        <button type="button" className="sleep px6 t11b" ref={sleepButton} onClick={sleepNow}>
+        <SceneActionButton ref={sleepButton} onClick={sleepNow}>
           잠자기
-        </button>
+        </SceneActionButton>
       )}
       {canWork && (
-        <button type="button" className="sleep work px6 t11b" onClick={() => goWork()}>
+        <SceneActionButton className="work" onClick={() => goWork()}>
           {retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기'}
-        </button>
+        </SceneActionButton>
       )}
       {away && !anim && (
         <BackView

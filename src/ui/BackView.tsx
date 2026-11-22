@@ -15,7 +15,7 @@ import { newsTag, pct, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsWhen, type NewsEntry } from './news.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
 
@@ -69,7 +69,7 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
     }}>
       <div className="dim" style={{ background: 'rgba(13,11,26,0.78)' }} />
       {card && art ? (
-        <div className="card ui-panel" role="dialog" aria-modal="true" aria-label="지난 소식 그림">
+        <Panel className="card" role="dialog" aria-modal="true" aria-label="지난 소식 그림">
           <PanelHeader title="지난 소식 그림" icon="news" closeLabel="지난 소식 그림 닫기" onClose={() => setCardIndex(-1)} />
           <WcCut key={card.item.id} scene={art.scene} alt={art.alt} />
           <span className="cap">
@@ -86,19 +86,19 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
               <i key={c.item.id} className={k <= cardIndex ? 'on' : ''} />
             ))}
           </span>
-          <div className="btns back-card-actions">
-            <button type="button" className={`btn ui-action t11${hasNext ? '' : ' main'}`} ref={action} onClick={() => setCardIndex(-1)}>
+          <ActionRow className="back-card-actions">
+            <ActionButton variant={hasNext ? 'secondary' : 'primary'} textSize="regular" ref={action} onClick={() => setCardIndex(-1)}>
               요약으로
-            </button>
+            </ActionButton>
             {hasNext && (
-              <button type="button" className="btn main ui-action t11b" onClick={() => setCardIndex(cardIndex + 1)}>
+              <ActionButton variant="primary" onClick={() => setCardIndex(cardIndex + 1)}>
                 다음 그림
-              </button>
+              </ActionButton>
             )}
-          </div>
-        </div>
+          </ActionRow>
+        </Panel>
       ) : (
-        <div className="sum ui-panel" role="dialog" aria-modal="true" aria-label="그동안 있었던 일" inert={!!article}>
+        <Panel className="sum" role="dialog" aria-modal="true" aria-label="그동안 있었던 일" inert={!!article}>
           <PanelHeader title={sum.weekend ? '주말 요약' : '그동안'} icon="notebook" closeLabel="복귀 요약 닫기" onClose={onDone} />
           <span className="m">
             <span className="t9 sub">{sum.when}</span>
@@ -184,15 +184,15 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
           </div>
           <div className="back-summary-actions">
             {sum.cards.length > 0 && (
-              <button type="button" className="btn ui-action t11" onClick={() => setCardIndex(0)}>
+              <ActionButton onClick={() => setCardIndex(0)}>
                 지난 소식 그림 보기
-              </button>
+              </ActionButton>
             )}
-            <button type="button" className="btn main ui-action t11b" ref={action} onClick={onDone}>
+            <ActionButton variant="primary" ref={action} onClick={onDone}>
               {sum.ok}
-            </button>
+            </ActionButton>
           </div>
-        </div>
+        </Panel>
       )}
       {article && <EventModal game={game} entry={article} covered={covered} returnFocus={articleTrigger.current} onClose={() => setArticle(null)} />}
     </div>

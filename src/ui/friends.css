@@ -140,7 +140,6 @@ button.fw-row:active { background: var(--card); }
 .fw-frpic { color: var(--sub); }
 .fw-intro-copy { max-inline-size: 18rem; margin: 0; text-align: center; text-wrap: balance; word-break: keep-all; font-weight: 650; }
 .fw-intro .fw-join { margin-top: auto; }
-.fw-lnk { align-self: center; min-height: var(--ui-touch); flex: none; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-align: center; }
 
 /* 움직임 (UI_RULES: steps() 없이 --ease-out): 창은 0.28초에 오른쪽에서 살짝 밀려 들어오며 나타나고, 닫으면 들어온 길로.
    상세는 0.24초에 오른쪽에서 밀려 들어오고 뒤로 가면 0.2초에 오른쪽으로 빠진다. 새 말풍선은 아래에서 살짝 올라온다 */
@@ -204,7 +203,6 @@ button.fw-row:active { background: var(--card); }
 .ac-warn { color: var(--sun); margin-top: -4px; }
 .btn.ac-go { flex: none; margin-top: 8px; }
 .btn.ac-fpbtn { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.ac-lnk { align-self: center; min-height: var(--ui-touch); flex: none; padding: 0 8px 2px; color: var(--sub); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 .ac-rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 14px; background: var(--card); }
 .ac-rec .code { letter-spacing: 3px; white-space: nowrap; text-shadow: 2px 0 currentColor; }
 .ac-center { text-align: center; }

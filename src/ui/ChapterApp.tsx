@@ -12,6 +12,7 @@ import { loadCompletedLives } from './chapterStore.ts';
 import { now } from './game.ts';
 import { signedWon, won } from './format.ts';
 import { saveOpen } from './phoneMode.ts';
+import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterJourney.css';
 
 const LANDSCAPES: Record<number, { name: string; label: string }> = {
@@ -194,16 +195,16 @@ export default function ChapterApp() {
   const latest = transition?.facts?.filter(f => f.chapter === (transition.phase === 'choice' ? transition.chapter : transition.chapter - 1)).at(-1);
   return <Stage>
     {problem || screen === 'loading' ? (
-      <main className="view lobby"><div className="lobby-actions ui-panel chapter-save-status">
+      <main className="view lobby"><Panel className="lobby-actions chapter-save-status">
         <p className="t11" role={problem ? 'alert' : 'status'}>
           {!problem ? '기록을 읽고 있어요.' : problem === 'conflict' ? '더 최근에 저장된 기록이 있어요.' :
             problem === 'corrupt' || problem === 'unsupportedChapter' || problem === 'unsupportedVersion'
               ? '이 버전에서 기록을 열 수 없어요.' : '기록을 저장하거나 읽을 수 없어요.'}
         </p>
-        {problem && <button type="button" className="btn ui-action t11" onClick={() => {
+        {problem && <ActionButton onClick={() => {
           setProblem(null); setStage(null); setScreen('loading'); setAttempt(n => n + 1);
-        }}>{problem === 'conflict' ? '최신 기록 불러오기' : '기록 다시 읽기'}</button>}
-      </div></main>
+        }}>{problem === 'conflict' ? '최신 기록 불러오기' : '기록 다시 읽기'}</ActionButton>}
+      </Panel></main>
     ) : intro && screen === 'intro' ? (
       intro.progress.phase === 'prologue' ? <Opening name={intro.name} onDone={finishPrologue} /> : (
         <CharacterSetup appearance={appearance} onChange={value => setAppearanceDraft({ runId: intro.progress.runId, value })}
@@ -216,7 +217,7 @@ export default function ChapterApp() {
     ) : screen === 'transition' && scene && transition ? (
       <main className="view chapter-landscape">
         <SceneCanvas frame={() => ({ name: scene.name })} label={scene.label} />
-        <div className="lobby-actions lobby-name ui-panel">
+        <Panel className="lobby-actions lobby-name">
           <h1 className="t14">{age}세 · {scene.label}</h1>
           {latest && <p className="t11">{latest.text}</p>}
           {summary && <section className="chapter-settlement" aria-label="지난 장 정산">
@@ -228,20 +229,20 @@ export default function ChapterApp() {
               <dt>이어 온 돈</dt><dd>{won(transition.account.cash)}원</dd>
             </dl>
           </section>}
-          <button className="btn main ui-action t11b" onClick={() => void nextMorning()}>다음 아침</button>
-        </div>
+          <ActionButton variant="primary" onClick={() => void nextMorning()}>다음 아침</ActionButton>
+        </Panel>
       </main>
     ) : screen === 'ending' && ending ? (
       <ChapterEnding key={ending.runId} record={ending} initialStep={rereading ? 'story' : 'scene'} onDone={() => setScreen(rereading ? 'records' : 'lobby')} />
     ) : screen === 'records' ? (
-      <main className="view lobby"><div className="lobby-actions lobby-name ui-panel chapter-record-list">
+      <main className="view lobby"><Panel className="lobby-actions lobby-name chapter-record-list">
         <h1 className="t14">완주 기록</h1>
-        {records.map(record => <button key={record.runId} className="btn ui-action t11" onClick={() => {
+        {records.map(record => <ActionButton key={record.runId} onClick={() => {
           setEnding(record); setRereading(true); setScreen('ending');
         }}>{record.name} · {won(record.finalCash)}원
-          {record.completedAt && <small>{new Date(record.completedAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })} 완주</small>}</button>)}
-        <button className="btn ui-action t11" onClick={() => setScreen('lobby')}>로비로</button>
-      </div></main>
+          {record.completedAt && <small>{new Date(record.completedAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })} 완주</small>}</ActionButton>)}
+        <ActionButton onClick={() => setScreen('lobby')}>로비로</ActionButton>
+      </Panel></main>
     ) : (
       <StartView game={session?.game ?? null} onContinue={() => setScreen('playing')} onStart={start}
         onRecords={records.length ? () => setScreen('records') : undefined} />

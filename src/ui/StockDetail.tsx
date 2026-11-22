@@ -17,7 +17,7 @@ import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
-import { CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { traded } from './calls.ts';
 import { firstDayOn } from './firstDay.ts';
 
@@ -172,19 +172,18 @@ export function StockDetail({
           }
           leading={<IconButton icon="back" label="종목 목록으로" className="ic" onClick={onBack} />}
           actions={
-            <button
-              type="button"
-              className="ic star ui-icon-button"
+            <IconButton
+              icon="star"
+              label="관심 종목"
+              iconOn={watched}
+              className="ic star"
               aria-pressed={watched}
-              aria-label="관심 종목"
               onClick={() => {
                 toggleWatch(a, id);
                 save(game);
                 onChange();
               }}
-            >
-              <Icon name="star" size={20} on={watched} />
-            </button>
+            />
           }
         />
         <div className="scroll stock-detail-scroll">
@@ -263,17 +262,17 @@ export function StockDetail({
         <div className="acts">
           {open ? (
             <>
-              <button type="button" className="act sell ui-action t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
+              <ActionButton variant="sell" disabled={!h || noSell} onClick={() => setOrder('sell')}>
                 매도
-              </button>
-              <button type="button" className="act buy ui-action t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
+              </ActionButton>
+              <ActionButton variant="buy" disabled={noBuy} onClick={() => setOrder('buy')}>
                 매수
-              </button>
+              </ActionButton>
             </>
           ) : (
-            <button type="button" className="act ui-action t9" disabled>
+            <ActionButton variant="trade" textSize="small" disabled>
               {closedText(t, game.world)}
-            </button>
+            </ActionButton>
           )}
         </div>
       </div>
@@ -573,10 +572,10 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
         )}
       </div>
       <div className="acts">
-        <button type="button" className="act ui-action t11b order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</button>
-        <button type="button" className={`act ui-action t11b ${side}`} disabled={saving || !ready} onPointerDown={keepInputFocus} onClick={go}>
+        <ActionButton variant="trade" className="order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</ActionButton>
+        <ActionButton variant={side} disabled={saving || !ready} onPointerDown={keepInputFocus} onClick={go}>
           {qty ? `${won(qty)}주 ${name}` : name}
-        </button>
+        </ActionButton>
       </div>
     </div>
   );
@@ -602,9 +601,9 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
         </span>
       )}
       <div className="acts">
-        <button type="button" className="act ok ui-action t11b" onClick={onOk}>
+        <ActionButton variant="tradeConfirm" onClick={onOk}>
           확인
-        </button>
+        </ActionButton>
       </div>
     </div>
   );

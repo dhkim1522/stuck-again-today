@@ -9,7 +9,7 @@ import { won } from './format.ts';
 import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
 import { devFlags } from './game.ts';
 import { drawLifeIcon } from './pixel.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 import { eventImageUrl } from './watercolor.ts';
 import './event-layout.css';
 
@@ -63,19 +63,19 @@ export function ForkCard({ fork, onChoose }: { fork: ForkShown; onChoose: (pick:
   const hasArt = illustration !== undefined && failedArt !== illustration;
   const y = m.yes;
   const actions = (
-    <div className="btns">
+    <ActionRow>
       {(['yes', 'no'] as const).map((pick) => (
-        <button key={pick} type="button" className={pick === 'yes' ? 'btn main ui-action t11b' : 'btn ui-action t11'} onClick={() => onChoose(pick)}>
+        <ActionButton key={pick} variant={pick === 'yes' ? 'primary' : 'secondary'} onClick={() => onChoose(pick)}>
           {m[pick].label}
           {duration.perChoice && <ChoiceDuration minutes={m[pick].minutes} />}
-        </button>
+        </ActionButton>
       ))}
-    </div>
+    </ActionRow>
   );
   return (
     <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className={`modal card-modal scene-event-card fork-modal ui-panel${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0}>
+      <Panel className={`modal card-modal scene-event-card fork-modal${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0}>
         <PanelHeader title="갈림길" icon="chart" />
         <div className="scene-event-content">
           <div className="top">
@@ -98,7 +98,7 @@ export function ForkCard({ fork, onChoose }: { fork: ForkShown; onChoose: (pick:
           {!hasArt && actions}
         </div>
         {hasArt && actions}
-      </div>
+      </Panel>
     </div>
   );
 }

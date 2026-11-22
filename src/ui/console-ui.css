@@ -53,15 +53,17 @@
 .ui-header-title > span { min-width: 0; }
 .ui-header-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 
-.ui-icon-button {
+.ui-icon-button, .hbtn {
   min-width: var(--ui-touch);
   min-height: var(--ui-touch);
+  flex: none;
+}
+.ui-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--ui-radius);
   color: inherit;
-  flex: none;
 }
 .ui-icon-button:not(:disabled):active { background: var(--line); }
 .ui-icon-button:disabled { color: var(--dim); }
@@ -118,6 +120,17 @@
 .ui-action { box-shadow: inset 0 -2px var(--line); }
 .ui-action.main { box-shadow: inset 0 -2px var(--sun-deep); }
 .ui-action:active, .ui-action:disabled { box-shadow: none; }
+.ui-text-button {
+  align-self: center;
+  min-height: var(--ui-touch);
+  flex: none;
+  padding: 0 8px 2px;
+  color: var(--sub);
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 2px;
+}
 
 .clock, .hbtn, .speed-toggle {
   clip-path: none;

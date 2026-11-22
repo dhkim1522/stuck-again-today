@@ -11,7 +11,7 @@ import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { holdingEvaluation, LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
-import { CompactFilterButton } from './UiChrome.tsx';
+import { ActionButton, CompactFilterButton } from './UiChrome.tsx';
 
 export type MineFilter = 'hold' | 'watch';
 
@@ -123,9 +123,9 @@ function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string;
       <span className="t11">{title}</span>
       {text && <span className="t9 sub">{text}</span>}
       {go && (
-        <button type="button" className="go ui-action t11b" onClick={onGo}>
+        <ActionButton variant="go" onClick={onGo}>
           {go}
-        </button>
+        </ActionButton>
       )}
     </div>
   );

@@ -12,7 +12,7 @@ import { won } from './format.ts';
 import { save, type Game } from './game.ts';
 import { useBackStep } from './backstep.ts';
 import { play } from './sound.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, IconButton, PanelHeader } from './UiChrome.tsx';
 
 /** 내 주식 머리: 빌린 돈이 있을 때만. 빌린 돈, 담보 비율(기준에 가까우면 노랑), 갚기 */
 export function CreditBox({ game, t, onRepay }: { game: Game; t: GameTime; onRepay: () => void }) {
@@ -101,9 +101,9 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
         </div>
       </div>
       <div className="acts">
-        <button type="button" className="act ok ui-action t11b" disabled={pay <= 0} onClick={go}>
+        <ActionButton variant="tradeConfirm" disabled={pay <= 0} onClick={go}>
           {pay > 0 ? `${won(pay)}원 갚기` : '갚기'}
-        </button>
+        </ActionButton>
       </div>
     </div>
   );
@@ -116,9 +116,9 @@ function RepayDone({ paid, left, onOk }: { paid: number; left: number; onOk: () 
       <span className="t14">{won(paid)}원을 갚았어요</span>
       <span className="t9 sub">{left > 0 ? `남은 빌린 돈 ${won(left)}원` : '빌린 돈이 없어요'}</span>
       <div className="acts">
-        <button type="button" className="act ok ui-action t11b" onClick={onOk}>
+        <ActionButton variant="tradeConfirm" onClick={onOk}>
           확인
-        </button>
+        </ActionButton>
       </div>
     </div>
   );

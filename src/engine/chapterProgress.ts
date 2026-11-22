@@ -2,7 +2,7 @@ import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
 import { isStoredCharacterAppearance, type StoredCharacterAppearance } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
-import { dateToEpochDay } from './calendar.ts';
+import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type GameWorld } from './player.ts';
 
@@ -27,6 +27,8 @@ export interface LifeChoice {
 
 interface Settlement {
   reason?: 'goal' | 'deadline';
+  /** 기존 10거래일 기한으로 확정한 저장에는 없다. */
+  annual?: true;
   completedAt?: number;
   date: string;
   quote: ChapterSettlementQuote;
@@ -120,7 +122,9 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
     v.startDay > dateToEpochDay(market.entryDate) - dateToEpochDay(market.startDate) ||
     v.at.day > dateToEpochDay('9999-12-31') - dateToEpochDay(market.startDate) ||
     (v.retired !== undefined && typeof v.retired !== 'boolean') ||
-    (v.lifeEventAge !== undefined && !count(v.lifeEventAge)) || typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
+    (v.lifeEventAge !== undefined && !count(v.lifeEventAge)) ||
+    (v.lifeEventDays !== undefined && (!count(v.lifeEventDays) || v.lifeEventDays === 0)) ||
+    typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
   const holdings = Object.entries(v.holdings).every(([id, h]) =>
     named(id) && object(h) && count(h.qty) && h.qty > 0 && finite(h.avg) && h.avg >= 0);
   const credit = v.credit;
@@ -144,6 +148,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
 function validSettlement(v: unknown, chapter: ChapterSetup, life = false): v is Settlement {
   if (!object(v) || !date(v.date) || v.date < chapter.market.entryDate || !object(v.quote) ||
     (v.reason !== undefined && v.reason !== 'goal' && v.reason !== 'deadline') ||
+    (v.annual !== undefined && (v.annual !== true || v.reason !== 'deadline' || !life)) ||
     (v.completedAt !== undefined && !count(v.completedAt))) return false;
   const q = v.quote;
   if (!time(q.at, TIME.wakeMinute) || q.target !== chapter.target || !integer(q.cashBefore) ||
@@ -242,9 +247,9 @@ function settlementAccount(progress: ChapterProgress, market: ChapterWorld) {
   return { ok: true, account } as const;
 }
 
-function settlementTerms(progress: ChapterProgress, at: GameTime) {
+function settlementTerms(progress: ChapterProgress, at: GameTime, calendar: Calendar) {
   if (!progress.facts) return { ok: true, at, deadline: false } as const;
-  const cutoff = chapterDeadline(progress.account.startDay);
+  const cutoff = chapterDeadline(calendar, progress.account.startDay);
   const untilCutoff = compareTime(cutoff, at);
   if (!Number.isFinite(untilCutoff)) return { ok: false, reason: 'invalidTime' } as const;
   if (untilCutoff > 0) return { ok: false, reason: 'beforeDeadline' } as const;
@@ -256,7 +261,7 @@ function settlementTerms(progress: ChapterProgress, at: GameTime) {
 export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
-  const terms = settlementTerms(progress, at);
+  const terms = settlementTerms(progress, at, market.world.calendar);
   if (!terms.ok) return terms;
   return chapterSettlementStatus(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.deadline);
 }
@@ -264,12 +269,12 @@ export function chapterStatus(progress: ChapterProgress, market: ChapterWorld, a
 export function advanceChapter(progress: ChapterProgress, market: ChapterWorld, at: GameTime) {
   const ready = settlementAccount(progress, market);
   if (!ready.ok) return ready;
-  const terms = settlementTerms(progress, at);
+  const terms = settlementTerms(progress, at, market.world.calendar);
   if (!terms.ok) return terms;
   const result = prepareChapterSettlement(ready.account, market.world, terms.at, progress.target, sellForChapterTransition, terms.deadline);
   if (!result.ok) return result;
   const next: ChapterProgress = { ...progress, revision: progress.revision + 1, phase: 'choice',
-    account: result.account, settlement: { ...(terms.deadline ? { reason: 'deadline' as const } : {}),
+    account: result.account, settlement: { ...(terms.deadline ? { reason: 'deadline' as const, annual: true as const } : {}),
       date: market.world.calendar.dateOf(terms.at.day), quote: result.quote } };
   if (!isChapterProgress(next)) return { ok: false, reason: 'invalidProgress' } as const;
   return { ok: true, next } as const;

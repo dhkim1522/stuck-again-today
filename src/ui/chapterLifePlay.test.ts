@@ -5,7 +5,7 @@ import { TIME } from '../data/time.ts';
 import { CHAPTER_TRADE_RULES, buy, investProfit, sell } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
-const { newGame, now, skipMinutes, tick } = await import('./game.ts');
+const { newGame, now, playState, skipMinutes, tick } = await import('./game.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession, enterNextAge, endingFor, resumeChapterStage } = await import('./chapterPlay.ts');
 const chapterStore = await import('./chapterStore.ts');
@@ -21,29 +21,40 @@ function start(cash: number, appearance?: ChapterProgress['appearance']) {
   return { session, writes };
 }
 
-it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하고, 은퇴 뒤 월급 없이 완주한다', async () => {
+it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하고, 은퇴 뒤 월급 없이 완주한다', async () => {
   const appearance = { hair: 'short', face: 'rounded' } as const;
   let { session } = start(5_000_000, appearance);
-  for (const age of LIFE_AGES) {
+  session.game.clock.speed = 5;
+  const dates = [
+    ['2026-01-12', '2027-01-11'], ['2032-01-12', '2033-01-11'], ['2042-01-13', '2043-01-12'],
+    ['2052-01-08', '2053-01-07'], ['2064-01-14', '2065-01-13'],
+  ] as const;
+  for (const [index, age] of LIFE_AGES.entries()) {
+    const [entryDate, lastDate] = dates[index]!;
     const { game } = session;
     expect(game.life?.age).toBe(age);
     expect(game.appearance).toEqual(appearance);
+    expect(game.clock.speed).toBe(5);
+    expect(game.world.calendar.dateOf(game.account.startDay)).toBe(entryDate);
     const bought = buy(game.account, game.world, { day: game.account.startDay, minute: 600 }, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES);
     expect(bought.ok).toBe(true);
-    skipMinutes(game, 1140 * 14);
+    skipMinutes(game, (TIME.forcedSleepMinute - TIME.wakeMinute) * 265);
     const at = tick(game);
-    expect(at).toEqual({ day: game.account.startDay + 9, minute: TIME.afterClose });
+    expect(game.world.calendar.dateOf(at.day)).toBe(lastDate);
+    expect(at.minute).toBe(TIME.afterClose);
     const finalPrice = game.world.price('mirae-chips', at);
     const result = await session.finishLife();
     if (!result.ok) throw Error(String(session.game.life?.age) + result.reason);
     expect(isChapterProgress(result.stage.progress)).toBe(true);
     expect(result.stage.progress.appearance).toEqual(appearance);
-    expect(result.stage.progress).toMatchObject({ settlement: { quote: { at, sales: [{ price: finalPrice }] } } });
+    expect(result.stage.progress).toMatchObject({ settlement: { annual: true, date: lastDate,
+      quote: { at, sales: [{ price: finalPrice }] } } });
+    expect(game.account.ledger.some(e => e.kind === 'salary')).toBe(age !== 67);
     if (age === 67) {
       const ending = endingFor(result.stage)!;
       expect(ending.chapters.map(c => c.age)).toEqual(LIFE_AGES);
       expect(ending.facts.map(f => f.id)).toEqual(['blind-date-offer-missed', 'career.retired']);
-      expect(game.account.ledger.some(e => e.kind === 'salary')).toBe(false);
+      expect(ending.chapters.map(c => c.date)).toEqual(dates.map(([, lastDate]) => lastDate));
       return;
     }
     const arrived = await enterNextAge(result.stage);
@@ -57,11 +68,11 @@ it('다섯 나이를 실제 계좌로 시작해 열흘째 최종가에 정리하
 });
 
 it('적자로 시작한 판도 기한에 정산한 잔액으로 다음 장에 간다', async () => {
-  const { session } = start(-8_000_000);
+  const { session } = start(-30_000_000);
   const { game } = session;
   expect(game.appearance).toBeUndefined();
   expect(await session.finishLife()).toEqual({ ok: false, reason: 'beforeDeadline' });
-  skipMinutes(game, 1140 * 10);
+  game.clock.game = game.life!.deadline;
   const result = await session.finishLife();
   if (!result.ok) throw Error(String(session.game.life?.age) + result.reason);
   expect(result.stage.progress.account.cash).toBeLessThan(0);
@@ -82,7 +93,7 @@ it('같은 사건을 두 번 눌러도 선택, 지출과 장부가 한 번의 �
   expect(now(g).day).toBe(g.account.startDay);
 });
 
-it('실제 매매 수익이 20%를 넘어도 열흘째 19:59까지 기존 장을 유지하고 20시에 한 번만 정산한다', async () => {
+it('실제 매매 수익이 20%를 넘어도 마지막 거래일 19:59까지 기존 장을 유지하고 20시에 한 번만 정산한다', async () => {
   const { session, writes } = start(5_000_000);
   const { game } = session;
   const firstTrade = { day: game.account.startDay, minute: 600 };
@@ -110,19 +121,23 @@ it('실제 매매 수익이 20%를 넘어도 열흘째 19:59까지 기존 장을
   game.clock.real = Date.now();
   expect(await session.finishLife()).toMatchObject({
     ok: true, stage: { phase: 'choice', progress: { account: { realized: 1_100_000 },
-      settlement: { reason: 'deadline', quote: { at: deadline } } } },
+      settlement: { annual: true, reason: 'deadline', quote: { at: deadline } } } },
   });
   expect(await session.finishLife()).toEqual({ ok: false, reason: 'wrongPhase' });
   expect(writes).toHaveLength(1);
 });
 
-it('과거 조기 전환의 선택과 도착 기록을 이어 열어 지난 장을 다시 정산하지 않는다', async () => {
+it.each(['goal', 'deadline'] as const)('과거 %s 정산의 선택과 도착을 이어 열어 다시 정산하지 않는다', async reason => {
   const game = newGame('이전 저장', firstMarket.entryDate);
   const initial = createChapterProgress('early-save', { market: firstMarket, age: 29, target: 1_000_000 }, game.account);
   const legacy = playingSession(game, initial, vi.fn(), async (_expected, next) => ({ ok: true, progress: next }));
+  if (reason === 'deadline') {
+    game.clock.game = { day: game.account.startDay + 9, minute: TIME.afterClose };
+    game.clock.real = Date.now();
+  }
   const settled = await legacy.advance();
   if (!settled.ok || settled.stage.progress.phase !== 'choice') throw Error('과거 정산 자료 생성 실패');
-  const savedChoice = { ...settled.stage.progress, facts: [], settlement: { ...settled.stage.progress.settlement, reason: 'goal' as const } };
+  const savedChoice = { ...settled.stage.progress, facts: [], settlement: { ...settled.stage.progress.settlement, reason } };
   expect(isChapterProgress(savedChoice)).toBe(true);
   const load = vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: savedChoice });
   const write = vi.spyOn(chapterStore, 'saveChapter').mockImplementation(async (_expected, next) => ({ ok: true, progress: next }));
@@ -151,28 +166,54 @@ it('과거 조기 전환의 선택과 도착 기록을 이어 열어 지난 장�
   }
 });
 
-it('기한 전 계좌로 오래 비운 판은 10일째 20시까지만 장부를 반영한다', async () => {
+it('기한 전 계좌로 오래 비운 판은 1주년 직전 거래일 20시까지만 장부를 반영한다', async () => {
   const { session } = start(5_000_000);
   const { game } = session;
-  game.clock.real -= 80 * 24 * 60 * 60_000;
+  game.clock.real -= 365 * 24 * 60 * 60_000;
   const result = await session.finishLife();
   if (!result.ok) throw Error(result.reason);
   const p = result.stage.progress;
-  expect(p).toMatchObject({ settlement: { reason: 'deadline', date: '2026-01-23', quote: { at: game.life!.deadline } } });
-  expect(p.account.days).toHaveLength(10);
+  expect(p).toMatchObject({ settlement: { annual: true, reason: 'deadline', date: '2027-01-11',
+    quote: { at: game.life!.deadline } } });
+  expect(p.account.days.at(-1)).toMatchObject({ date: '2027-01-11', day: game.life!.deadline.day });
+  expect(p.account.livingPaidThrough).toBe(game.world.calendar.epochDayOf(game.life!.deadline.day));
 });
 
 it('기한 도입 전에 이미 저장된 이후 거래는 마지막 실제 계좌 시점에서 정리한다', async () => {
   const { game } = start(5_000_000).session;
   const initial = createChapterProgress('legacy-late', { market: firstMarket, age: 29, target: 5_020_000 }, game.account);
+  const actual = { day: game.life!.deadline.day + 1, minute: 10 * 60 };
   delete game.life;
-  const actual = { day: game.account.startDay + 11, minute: 10 * 60 };
   expect(buy(game.account, game.world, actual, 'mirae-chips', 2, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
   const session = playingSession(game, { ...initial, account: game.account, facts: [], target: 1_000_000 }, vi.fn(),
     async (_expected, next) => ({ ok: true, progress: next }));
   const result = await session.finishLife();
   if (!result.ok) throw Error(result.reason);
   expect(result.stage.progress).toMatchObject({ settlement: { reason: 'deadline', quote: { at: actual, sales: [{ qty: 2 }] } } });
+});
+
+it('열흘 기한 전에 저장한 진행 중 계좌를 1년으로 연장하고 기존 거래를 보존한다', async () => {
+  const game = newGame('이전 저장', firstMarket.entryDate);
+  const tradeAt = { day: game.account.startDay, minute: TIME.regularOpen };
+  expect(buy(game.account, game.world, tradeAt, 'mirae-chips', 2, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+  game.clock.game = { day: game.account.startDay + 9, minute: TIME.afterClose };
+  game.clock.real = Date.now();
+  const initial = createChapterProgress('old-playing', { market: firstMarket, age: 29, target: 0 }, game.account);
+  const old = { ...initial, facts: [], play: playState(game) };
+  const load = vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: old });
+  const write = vi.spyOn(chapterStore, 'saveChapter');
+  try {
+    const resumed = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!resumed.ok || resumed.stage?.phase !== 'playing') throw Error('이전 진행 복귀 실패');
+    const restored = resumed.stage.game;
+    expect(restored.world.calendar.dateOf(restored.life!.deadline.day)).toBe('2027-01-11');
+    expect(restored.account).toEqual({ ...old.account, lifeEventAge: 29, lifeEventDays: 245 });
+    expect(await resumed.stage.finishLife()).toEqual({ ok: false, reason: 'beforeDeadline' });
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    load.mockRestore();
+    write.mockRestore();
+  }
 });
 
 it('이동 취소 시 임시 계좌와 시계, 사건을 모두 버리고 같은 선택을 다시 받을 수 있다', async () => {

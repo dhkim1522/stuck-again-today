@@ -151,7 +151,10 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
                     {sum.movers.map((m) => (
                       <div key={m.stock} className="r">
                         <span className="t11 nm">{stockOf(m.stock).name}</span>
-                        <span className={`t11 ${tone(m.change)}`}>{pct(m.change)}</span>
+                        <span className={`t11 ${tone(m.change)}`}>
+                          {m.pnl !== undefined && `${m.pnl > 0 ? '+' : m.pnl < 0 ? '-' : ''}${won(Math.abs(m.pnl))}원 · `}
+                          {pct(m.change)}
+                        </span>
                       </div>
                     ))}
                   </div>

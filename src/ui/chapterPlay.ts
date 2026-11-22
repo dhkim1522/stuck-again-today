@@ -7,7 +7,7 @@ import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { CHAPTER_TRADE_RULES, sync } from '../engine/player.ts';
+import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
@@ -16,7 +16,8 @@ import { validChapterBreaking } from './chapterBreaking.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { firstMarket, lifeMarkets, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
-import { commitLifeDecision, newGame, now, playState, SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
+import { applySkipToday } from './skipToday.ts';
+import { commitLifeDecision, newGame, now, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
 type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
@@ -25,7 +26,7 @@ type OnProblem = (reason: ChapterProblem) => void;
 function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is PlayState {
   const clock = p?.clock;
   const speed = clock?.speed;
-  const validSpeed = SPEEDS.some(s => s === speed) || (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
+  const validSpeed = CHAPTER_SPEEDS.some(s => s === speed) || (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
   const strings = (v: unknown) => Array.isArray(v) && v.every(s => typeof s === 'string');
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
@@ -168,6 +169,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
 
   game.commands = {
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES)),
+    skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed)),
     async decide(decision) {
       const result = await commitCommand(draft => {
         const receipt = commitLifeDecision(draft, decision);
@@ -177,8 +179,12 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     },
   };
   if (facts) {
-    game.account.lifeEventAge = initial.age;
-    const cutoff = chapterDeadline(game.account.startDay);
+    const cutoff = chapterDeadline(game.world.calendar, game.account.startDay);
+    const lifeEvents = { lifeEventAge: initial.age, lifeEventDays: cutoff.day - game.account.startDay + 1 };
+    for (const account of [game.account, current.account]) {
+      Object.assign(account, lifeEvents);
+      account.realized ??= realizedFromLedger(account);
+    }
     // 기한이 없던 구판에서 이미 체결된 거래까지 정산한 경우 그 계좌의 마지막 시각을 보존한다.
     const deadline = compareTime(initial.account.at, cutoff) > 0 ? { ...initial.account.at } : cutoff;
     if (compareTime(initial.account.at, cutoff) > 0) {

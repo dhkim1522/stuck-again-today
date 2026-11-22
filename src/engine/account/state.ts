@@ -111,6 +111,8 @@ export interface Account {
   retired?: boolean;
   /** 이 장의 2.0 생활 카드 배치 기준. */
   lifeEventAge?: number;
+  /** 이 장에서 생활 카드가 배치되는 거래일 수. */
+  lifeEventDays?: number;
   version: 1;
   seed: string;
   /** 처음 시작한 거래일 번호 */

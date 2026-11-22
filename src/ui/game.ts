@@ -30,9 +30,10 @@ import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
-/** 배속: 위쪽 시계 아래 단추에서 1·2·4배 순환. 테스트 도구에서는 더 빠르게도 */
+/** 위쪽 시계 아래 단추에서 기존 판은 1·2·4배 순환, 2.0은 1~5배에서 선택. */
 export type Speed = 1 | 2 | 4;
 export const SPEEDS: Speed[] = [1, 2, 4];
+export const CHAPTER_SPEEDS = [1, 2, 3, 4, 5] as const;
 export const TEST_SPEEDS = [10, 60, 600] as const;
 
 /**
@@ -50,7 +51,7 @@ interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  /** 배속 (위쪽의 1배·2배·4배, 테스트 탭은 더 빠르게도). 창을 닫아 둔 동안도 이 배속으로 흐른다 */
+  /** 현재 배속. 창을 닫아 둔 동안도 이 배속으로 흐른다. */
   speed: number;
 }
 
@@ -484,7 +485,7 @@ function devCredit(g: Game): void {
 
 export function newGame(name: string, startDate: string, market = world): Game {
   const account = newAccount(market, startDate);
-  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
+  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: chapterEdition ? 2 : 1 }, seen: [], guide: newGuide() };
 }
 
 /** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */

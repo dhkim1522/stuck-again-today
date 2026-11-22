@@ -160,7 +160,7 @@ function calendarLifeCard(a: Account, world: GameWorld, day: number, before: num
 
 function chapterLifeCardDue(a: Account, world: GameWorld, day: number): boolean {
   const offset = day - a.startDay;
-  const block = chapterLifeBlock(offset);
+  const block = chapterLifeBlock(offset, a.lifeEventDays);
   if (!block) return false;
   const blockStart = a.startDay + block[0]!;
   return chapterLifeDay(a.seed, a.lifeEventAge!, offset, block.map(offset => {

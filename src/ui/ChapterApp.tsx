@@ -189,9 +189,12 @@ export default function ChapterApp() {
   const scene = age && LANDSCAPES[age];
   const previous = transition?.history.at(-1);
   const summary = transition?.phase === 'choice' ? {
-    reason: transition.settlement.reason, startCash: transition.startCash,
-    investment: (transition.account.realized ?? transition.settlement.quote.realized) - (transition.account.credit?.interest ?? 0),
-  } : previous && { reason: previous.reason, startCash: previous.startCash, investment: previous.realized ?? previous.quote.realized };
+    reason: transition.settlement.reason, annual: transition.settlement.annual, startCash: transition.startCash,
+    investment: Math.round((transition.account.realized ?? transition.settlement.quote.realized) - (transition.account.credit?.interest ?? 0)),
+  } : previous && {
+    reason: previous.reason, annual: previous.annual, startCash: previous.startCash,
+    investment: Math.round(previous.realized ?? previous.quote.realized),
+  };
   const latest = transition?.facts?.filter(f => f.chapter === (transition.phase === 'choice' ? transition.chapter : transition.chapter - 1)).at(-1);
   return <Stage>
     {problem || screen === 'loading' ? (
@@ -220,8 +223,9 @@ export default function ChapterApp() {
         <Panel className="lobby-actions lobby-name">
           <h1 className="t14">{age}세 · {scene.label}</h1>
           {latest && <p className="t11">{latest.text}</p>}
-          {summary && <section className="chapter-settlement" aria-label="지난 장 정산">
-            <h2 className="t9">{summary.reason === 'deadline' ? '10거래일째 저녁 8시 결산' :
+          {summary && <section className="chapter-settlement" aria-labelledby="chapter-settlement-heading">
+            <h2 className="t9" id="chapter-settlement-heading">{summary.annual ? '1년 결산' :
+              summary.reason === 'deadline' ? '10거래일째 저녁 8시 결산' :
               summary.reason === 'goal' ? '투자 수익 20% 달성' : '지난 장 결산'}</h2>
             <dl className="t9">
               <dt>투자 손익</dt><dd>{signedWon(summary.investment)}</dd>

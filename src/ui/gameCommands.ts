@@ -3,6 +3,7 @@ import { buy, sell, type CHAPTER_TRADE_RULES, type PayMode, type TradeResult } f
 import { traded } from './calls.ts';
 import type { ChoiceReceipt, Game, LifeDecision } from './game.ts';
 import type { NewsEntry } from './news.ts';
+import type { SkipTodayResult } from './skipToday.ts';
 
 export interface TradeOrder {
   stock: string;
@@ -16,6 +17,7 @@ export interface TradeOrder {
 export interface GameCommands {
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
+  skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }
 
 export function applyOrder(game: Game, order: TradeOrder, rules: typeof CHAPTER_TRADE_RULES): TradeResult {

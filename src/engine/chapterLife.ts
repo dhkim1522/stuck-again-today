@@ -1,4 +1,5 @@
 import { TIME } from '../data/time.ts';
+import { dateToEpochDay, type Calendar } from './calendar.ts';
 import type { GameTime } from './clock.ts';
 import type { ChapterProgress } from './chapterProgress.ts';
 
@@ -24,8 +25,17 @@ export interface CompletedLife {
   finalCash: number;
 }
 
-export function chapterDeadline(startDay: number): GameTime {
-  return { day: startDay + 9, minute: TIME.afterClose };
+/** 첫 거래일의 1주년 직전 마지막 거래일, 애프터장 마감 시각. */
+export function chapterDeadline(calendar: Calendar, startDay: number): GameTime {
+  const date = new Date(calendar.dateOf(startDay));
+  const month = date.getUTCMonth();
+  date.setUTCFullYear(date.getUTCFullYear() + 1);
+  // 2월 29일에 시작했다면 그다음 해 2월의 마지막 날이 1주년이다.
+  if (date.getUTCMonth() !== month) date.setUTCDate(0);
+  const anniversary = dateToEpochDay(date.toISOString().slice(0, 10));
+  let day = startDay;
+  while (calendar.epochDayOf(day + 1) < anniversary) day++;
+  return { day, minute: TIME.afterClose };
 }
 
 export function completedLife(progress: ChapterProgress, name: string): CompletedLife | undefined {

@@ -598,6 +598,25 @@ export function Play({ game, firstMorning, onLobby }: {
     weekendAwayFor(game, t) ?? (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
+  const [skipWarning, setSkipWarning] = useState<{ day: number; text: string } | null>(null);
+  const [skipPending, setSkipPending] = useState(false);
+  const skipping = useRef(false);
+  const skipLauncher = useRef<HTMLButtonElement>(null);
+  const skipCancel = useRef<HTMLButtonElement>(null);
+  const restoreSkipFocus = useRef(false);
+  const cancelSkip = () => {
+    if (skipping.current) return;
+    restoreSkipFocus.current = true;
+    setSkipWarning(null);
+  };
+  useBackStep(!!skipWarning, 3, cancelSkip);
+  useLayoutEffect(() => {
+    if (skipWarning) skipCancel.current?.focus({ preventScroll: true });
+    else if (restoreSkipFocus.current) {
+      restoreSkipFocus.current = false;
+      skipLauncher.current?.focus({ preventScroll: true });
+    }
+  }, [skipWarning]);
   const weekendOpen = weekendDay === t.day;
   const sleepButton = useRef<HTMLButtonElement>(null);
   const restoreSleepFocus = useRef(false);
@@ -824,7 +843,7 @@ export function Play({ game, firstMorning, onLobby }: {
   >(null);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
-    if (!document.hidden && !away && !anim && !choice) touch(game, t);
+    if (!document.hidden && !away && !anim && !choice && !skipping.current) touch(game, t);
   }, [t, away, anim, choice, game]);
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
@@ -855,7 +874,7 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = weekendOpen || storyOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || moreTab || coaching || ffShow;
+  const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || moreTab || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -867,6 +886,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const prev = useRef(t);
   useEffect(() => {
     const visibility = () => {
+      if (skipping.current) return;
       if (document.hidden) {
         save(game);
         return;
@@ -892,7 +912,7 @@ export function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || moreTab || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || moreTab || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -978,7 +998,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = chapterEdition ? undefined : pendingFork(game.account);
     if (f) {
@@ -1147,7 +1167,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => {
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
-      if (!deciding.current) setT(tick(game));
+      if (!deciding.current && !skipping.current) setT(tick(game));
     }, 1000);
     return () => clearInterval(id);
   }, [game]);
@@ -1234,6 +1254,8 @@ export function Play({ game, firstMorning, onLobby }: {
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !moreTab && canGoToWork(t);
   const life = game.life;
+  const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
+  const canSkipToday = canWork && !!life && !!game.commands && !ffShow;
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
   const special = !anim && moment && rule?.moment ? moment : undefined;
@@ -1494,6 +1516,33 @@ export function Play({ game, firstMorning, onLobby }: {
     else startSleep();
   };
 
+  const skipToday = async (day: number, confirmed = false) => {
+    if (!game.commands || skipping.current) return;
+    skipping.current = true;
+    setSkipPending(true);
+    try {
+      const result = await game.commands.skipToday(day, confirmed);
+      if (!result?.ok) {
+        setSkipWarning(result ? { day, text: result.warning } : null);
+        return;
+      }
+      const { at, from, fromTotal, deadline } = result;
+      setSkipWarning(null);
+      watched.current = at;
+      prev.current = at;
+      crossedSettlement.current = undefined;
+      weekendAway.current = null;
+      quietNews.current.clear();
+      setQueue([]);
+      setAlert(null);
+      if (!deadline) setAway({ from, fromTotal });
+      setT(at);
+    } finally {
+      skipping.current = false;
+      setSkipPending(false);
+    }
+  };
+
   /** 출근하기: 08:00으로 넘어가며 출근길을 스쳐 간다. 기기 설정이 움직임 줄이기면 연출 없이 바로 */
   const goWork = (freeze?: number) => {
     const L = live.current;
@@ -1692,7 +1741,7 @@ export function Play({ game, firstMorning, onLobby }: {
 
   return (
     <>
-      <div className="play-surface" inert={!!choice || weekendOpen || storyOpen}>
+      <div className="play-surface" inert={!!choice || weekendOpen || storyOpen || !!skipWarning || skipPending}>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
@@ -1745,9 +1794,14 @@ export function Play({ game, firstMorning, onLobby }: {
           잠자기
         </SceneActionButton>
       )}
-      {canWork && (
+      {canSkipToday ? (
+        <div className="morning-actions">
+          <ActionButton ref={skipLauncher} onClick={() => void skipToday(t.day)}>오늘 넘기기</ActionButton>
+          <SceneActionButton className="work" onClick={() => goWork()}>{workLabel}</SceneActionButton>
+        </div>
+      ) : canWork && (
         <SceneActionButton className="work" onClick={() => goWork()}>
-          {retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기'}
+          {workLabel}
         </SceneActionButton>
       )}
       {away && !anim && (
@@ -1933,6 +1987,25 @@ export function Play({ game, firstMorning, onLobby }: {
         />
       )}
       </div>
+      {skipWarning && (
+        <div className="event-layer set-layer">
+          <div className="scrim" onClick={cancelSkip} />
+          <Panel className="modal set-confirm" role="dialog" aria-modal="true" aria-labelledby="skip-today-title"
+            aria-describedby="skip-today-description" onKeyDown={e => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                cancelSkip();
+              } else keepTabInside(e.currentTarget, e.nativeEvent);
+            }}>
+            <h2 className="t14 title" id="skip-today-title">오늘을 넘길까요?</h2>
+            <p className="t9 sub txt" id="skip-today-description">{skipWarning.text}</p>
+            <ActionRow>
+              <ActionButton ref={skipCancel} disabled={skipPending} onClick={cancelSkip}>취소</ActionButton>
+              <ActionButton variant="primary" disabled={skipPending} onClick={() => void skipToday(skipWarning.day, true)}>넘기기</ActionButton>
+            </ActionRow>
+          </Panel>
+        </div>
+      )}
       {storyOpen && story && <BlindDateCard key={story} id={story} pending={pendingStory} cash={game.account.cash} onChoose={accept => void chooseStory(accept)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard

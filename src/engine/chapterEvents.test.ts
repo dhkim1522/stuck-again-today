@@ -27,6 +27,9 @@ it('5거래일마다 한두 개를 서로 다른 날에 배치하고 이야기 �
   }
   expect(chapterLifeBlock(-1)).toBeUndefined();
   expect(chapterLifeBlock(10)).toBeUndefined();
+  expect(chapterLifeBlock(244, 247)).toEqual([240, 241, 242, 243, 244]);
+  expect(chapterLifeBlock(246, 247)).toEqual([245, 246]);
+  expect(chapterLifeBlock(247, 247)).toBeUndefined();
 });
 
 it('정해진 카드와 달력 조건 카드를 빈도에 포함하며 지나간 배치 시각은 블록 안에서 보완한다', () => {

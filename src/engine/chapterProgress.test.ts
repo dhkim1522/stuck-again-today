@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { HOLIDAYS } from '../data/holidays.ts';
+import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
-import { chooseChapterLife, advanceChapter, createChapterProgress, isChapterProgress,
+import { chapterDeadline } from './chapterLife.ts';
+import { chooseChapterLife, advanceChapter, chapterStatus, createChapterProgress, isChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterProgress } from './chapterProgress.ts';
 import { createEventSource } from './events.ts';
 import { newAccount, sync } from './player.ts';
@@ -36,6 +39,55 @@ function choiceFixture(): ChapterProgress {
 }
 
 describe('장 전환', () => {
+  it('2.0은 1주년 직전 거래일에 금액 조건 없이 연간 결산한다', () => {
+    const entryDate = '2026-01-12';
+    const world = new World({ calendar: new Calendar(entryDate, HOLIDAYS), seed: 'live', events: createEventSource() });
+    const account = newAccount(world, entryDate);
+    const market = { world, dataVersion: 'fixture' };
+    const p = { ...createChapterProgress('test', { age: 29, target: 30_000_000,
+      market: { startDate: entryDate, entryDate, seed: world.seed, dataVersion: market.dataVersion } }, account), facts: [] };
+    const deadline = chapterDeadline(world.calendar, account.startDay);
+    expect(deadline).toEqual({ day: 244, minute: TIME.afterClose });
+    expect(world.calendar.dateOf(deadline.day)).toBe('2027-01-11');
+    expect(chapterStatus(p, market, { day: account.startDay + 9, minute: TIME.afterClose }))
+      .toMatchObject({ reason: 'beforeDeadline' });
+    expect(advanceChapter(p, market, { ...deadline, minute: TIME.afterClose - 1 }))
+      .toMatchObject({ reason: 'beforeDeadline' });
+    p.account.lifeEventDays = deadline.day - account.startDay + 1;
+    p.account.lifeEventAge = p.age;
+    let previous = account.startDay - 1;
+    let dailyRecords = 0;
+    let salary = 0;
+    let rent = 0;
+    // 장부와 일일 결산은 오래된 기록을 덜어 내므로 분기마다 새 기록을 확인한다.
+    for (const day of [59, 119, 179, deadline.day]) {
+      sync(p.account, world, { day, minute: TIME.afterClose });
+      dailyRecords += p.account.days.filter(d => d.day > previous).length;
+      salary += p.account.ledger.filter(e => e.day > previous && e.kind === 'salary').length;
+      rent += p.account.ledger.filter(e => e.day > previous && e.kind === 'rent').length;
+      previous = day;
+    }
+    expect(dailyRecords).toBe(245);
+    expect(salary).toBe(12);
+    expect(rent).toBe(12);
+    expect(p.account.cards.some(c => c.day > 100)).toBe(true);
+    const result = advanceChapter(p, market, deadline);
+    expect(result).toMatchObject({ ok: true, next: { phase: 'choice',
+      settlement: { annual: true, reason: 'deadline', date: '2027-01-11' } } });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.next.account.cash).toBeLessThan(p.target);
+  });
+
+  it.each([
+    ['2024-02-29', [], '2025-02-27'],
+    ['2025-01-16', [{ date: '2026-01-15', name: '휴장' }], '2026-01-14'],
+    ['2024-01-05', [], '2025-01-03'],
+  ] as const)('진입일 %s의 1주년 직전 실제 거래일까지 진행한다', (entryDate, holidays, lastDate) => {
+    const calendar = new Calendar(entryDate, [...holidays]);
+    const deadline = chapterDeadline(calendar, 0);
+    expect(calendar.dateOf(deadline.day)).toBe(lastDate);
+    expect(deadline.minute).toBe(TIME.afterClose);
+  });
   it('누른 시점에 매도·상환과 선택 대기로 넘어가며 다시 확정할 수 없다', () => {
     const { p, m, at } = playingFixture();
     const original = structuredClone(p);

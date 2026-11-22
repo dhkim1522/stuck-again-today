@@ -1,6 +1,7 @@
 // 별도 테스트판에서 시간과 속보를 확인한다.
 
 import { useState } from 'react';
+import { chapterEdition } from '../edition.ts';
 import { EVENTS, type EventTemplate } from '../data/events.ts';
 import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { PEOPLE } from '../data/people.ts';
@@ -83,6 +84,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
   const [template, setTemplate] = useState(DEFAULT_EVENT);
   const [stage, setStage] = useState(template.start);
   const [lifeCard, setLifeCard] = useState(LIFE_CARDS[0]!);
+  const usingTestSpeed = chapterEdition ? TEST_SPEEDS.some((speed) => speed === game.clock.speed) : game.clock.speed > 4;
   const run = (f: () => void, jumped = false) => {
     f();
     onChange(jumped);
@@ -139,7 +141,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
             x{x}
           </button>
         ))}
-        {game.clock.speed > 4 && (
+        {usingTestSpeed && (
           <button type="button" className="tb px6 t9 wide" onClick={() => run(() => setSpeed(game, 1))}>
             x1로 돌아가기
           </button>

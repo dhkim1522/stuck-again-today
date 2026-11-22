@@ -1,16 +1,17 @@
-// 내 주식 탭(총 자산, 주식·주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
-// 시안: docs/pixel/list.src.html. 총 자산과 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
+// 내 주식 탭(내 투자, 주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
+// 내 투자와 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
-import { preferenceKey } from '../edition.ts';
+import { chapterEdition, preferenceKey } from '../edition.ts';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { portfolio, type Portfolio } from '../engine/player.ts';
+import { availableCash, portfolio, type Portfolio } from '../engine/player.ts';
 import { Icon, Logo, type IconName } from './art.tsx';
 import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { holdingEvaluation, LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
+import { ActionButton, CompactFilterButton } from './UiChrome.tsx';
 
 export type MineFilter = 'hold' | 'watch';
 
@@ -122,9 +123,9 @@ function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string;
       <span className="t11">{title}</span>
       {text && <span className="t9 sub">{text}</span>}
       {go && (
-        <button type="button" className="go ui-action t11b" onClick={onGo}>
+        <ActionButton variant="go" onClick={onGo}>
           {go}
-        </button>
+        </ActionButton>
       )}
     </div>
   );
@@ -183,6 +184,7 @@ export function MineList({
 
   const p = portfolio(a, game.world, t);
   const { pnl, rate } = holdingEvaluation(p);
+  const displayedPnl = chapterEdition ? p.stocks - Math.round(p.stocks - pnl) : pnl;
   const holds = p.holdings;
   const positions = new Map(holds.map((h) => [h.stock, h]));
   const byReturn = metric === 'pnl';
@@ -205,38 +207,50 @@ export function MineList({
     if (scroll.current && stick.current) scroll.current.scrollTop = Math.min(scroll.current.scrollTop, stick.current.offsetTop);
   };
 
+  const orderAvailable = (
+    <>
+      <span className="sub">주문 가능</span>
+      <strong>{won(availableCash(a))}원</strong>
+    </>
+  );
+
   return (
     <div className="scroll mine-list" ref={scroll}>
       <div className="head mine-overview">
-        <span className="t9 sub">총 자산</span>
-        <strong className="t14 total">{won(p.total)}<small>원</small></strong>
-        <div className="evaluation-metric">
-          <span className="sub">평가 손익</span>
-          <strong className={tone(pnl)}>{signedWon(pnl)}</strong>
-          <span className={tone(pnl) || 'sub'}>({plainPct(rate)})</span>
+        <span className="t9 sub">{chapterEdition ? '내 투자' : '총 자산'}</span>
+        <strong className="t14 total">{won(chapterEdition ? p.stocks : p.total)}<small>원</small></strong>
+        <div className="evaluation-metric" role={chapterEdition ? 'group' : undefined} aria-label={chapterEdition ? '평가 손익' : undefined}>
+          {!chapterEdition && <span className="sub">평가 손익</span>}
+          <strong className={tone(displayedPnl)}>{signedWon(displayedPnl)}</strong>
+          <span className={tone(displayedPnl) || 'sub'}>({plainPct(rate)})</span>
         </div>
       </div>
-      <button className="account-summary" type="button" aria-expanded={showAccount} aria-controls={accountDetailsId} onClick={() => setShowAccount(!showAccount)}>
-        <span className="sub">주문 가능</span>
-        <strong>{won(Math.max(0, a.cash))}원</strong>
-        <span className="account-summary-action sub">계좌 상세 <Icon name="chevron-down" size={18} /></span>
-      </button>
-      <div className="cash investment-breakdown" id={accountDetailsId} hidden={!showAccount}>
-        <span className="kv">
-          <span className="t9 sub">주식 평가 금액</span>
-          <span className="t11">{won(p.stocks)}원</span>
-        </span>
-        <span className="kv">
-          <span className="t9 sub">보유 현금</span>
-          <span className={`t11${a.cash < 0 ? ' down' : ''}`}>{won(a.cash)}원</span>
-        </span>
-      </div>
+      {chapterEdition ? (
+        <div className="account-summary order-available">{orderAvailable}</div>
+      ) : (
+        <>
+          <button className="account-summary" type="button" aria-expanded={showAccount} aria-controls={accountDetailsId} onClick={() => setShowAccount(!showAccount)}>
+            {orderAvailable}
+            <span className="account-summary-action sub">계좌 상세 <Icon name="chevron-down" size={18} /></span>
+          </button>
+          <div className="cash investment-breakdown" id={accountDetailsId} hidden={!showAccount}>
+            <span className="kv">
+              <span className="t9 sub">주식 평가 금액</span>
+              <span className="t11">{won(p.stocks)}원</span>
+            </span>
+            <span className="kv">
+              <span className="t9 sub">보유 현금</span>
+              <span className={`t11${a.cash < 0 ? ' down' : ''}`}>{won(a.cash)}원</span>
+            </span>
+          </div>
+        </>
+      )}
       <CreditBox game={game} t={t} onRepay={onRepay} />
       <div className="stick" ref={stick}>
         <div className="mine-list-controls">
-          <div className="chips" role="group" aria-label="종목 범위">
-            <button type="button" className="chip t9 px6" aria-pressed={filter === 'hold'} onClick={() => pick('hold')}>보유 {holds.length}</button>
-            <button type="button" className="chip t9 px6" aria-pressed={filter === 'watch'} onClick={() => pick('watch')}>관심 {a.watch.length}</button>
+          <div className="ui-filter-group" role="group" aria-label="종목 범위">
+            <CompactFilterButton selected={filter === 'hold'} onClick={() => pick('hold')}>보유 {holds.length}</CompactFilterButton>
+            <CompactFilterButton selected={filter === 'watch'} onClick={() => pick('watch')}>관심 {a.watch.length}</CompactFilterButton>
           </div>
           {shown.length > 0 && (
             <div className="numhead">
@@ -312,18 +326,16 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
         </div>
         <div className="sectors" ref={sectorBar} role="group" aria-label="업종">
           {[{ id: undefined, name: '모든 업종' }, ...filters].map(({ id, name }) => (
-            <button
+            <CompactFilterButton
               key={name}
-              type="button"
-              className="t9 px6"
-              aria-pressed={sector === id}
+              selected={sector === id}
               onClick={() => {
                 onSectorChange(id);
                 toTop();
               }}
             >
               {name}
-            </button>
+            </CompactFilterButton>
           ))}
         </div>
         <div className="discover-results">

@@ -1,8 +1,9 @@
-// 폰 시트: 닫혀 있으면 아래의 주식 띠에 총 자산과 오늘 손익률이 보인다.
+// 폰 시트: 닫혀 있으면 아래의 주식 띠에 내 투자와 오늘 손익률이 보인다.
 // 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { SectorId } from '../data/sectors.ts';
+import { chapterEdition } from '../edition.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { portfolio } from '../engine/player.ts';
 import { Icon, type IconName } from './art.tsx';
@@ -15,7 +16,7 @@ import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList, type MineFilter } from './StockList.tsx';
-import { PanelHeader } from './UiChrome.tsx';
+import { Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './investment-readability.css';
 import './broker-trade.css';
 
@@ -33,7 +34,7 @@ const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
 const SWIPE_DISTANCE = 32;
 const TAP_SLOP = 8;
 
-function StockPeek({ total, today, onOpen }: { total: number; today: number; onOpen: () => void }) {
+function StockPeek({ amount, today, onOpen }: { amount: number; today: number; onOpen: () => void }) {
   const gesture = useRef<{ id: number; x: number; y: number; moved: boolean; cancelled: boolean } | null>(null);
   const suppressClick = useRef(false);
   const openFrame = useRef<number | undefined>(undefined);
@@ -103,9 +104,9 @@ function StockPeek({ total, today, onOpen }: { total: number; today: number; onO
       <span className="broker-peek-handle" aria-hidden="true" />
       <span className="broker-peek-totals">
         <span className="col">
-          <span className="t9 sub">총 자산</span>
+          <span className="t9 sub">{chapterEdition ? '내 투자' : '총 자산'}</span>
           <span className="t14 total">
-            {won(total)}
+            {won(amount)}
             <small>원</small>
           </span>
         </span>
@@ -138,7 +139,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
   const [mineSort, setMineSort] = useState({ hold: true, watch: true });
   // 신용 갚기 화면 (내 주식 머리의 신용 칸에서 연다). 화면 확인용 -repay
   const [repay, setRepay] = useState(() => devFlags.includes('repay'));
-  const total = portfolio(game.account, game.world, t).total;
+  const { stocks, total } = portfolio(game.account, game.world, t);
   const today = todayPnl(game.account, t, game.world).rate;
   const detail = (tab === 'mine' || tab === 'discover') && view.kind === 'stock';
   const repaying = !detail && tab === 'mine' && repay;
@@ -148,7 +149,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
   useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open);
 
   return (
-    <div className={`sheet${open ? ' ui-panel open' : ' px-top'}`} ref={sheet}>
+    <Panel framed={open} className={`sheet${open ? ' open' : ' px-top'}`} ref={sheet}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
         <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={() => setOpen(false)} />
@@ -156,7 +157,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
       <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
-      {!open && <StockPeek total={total} today={today} onOpen={() => setOpen(true)} />}
+      {!open && <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />}
       {open && detail && (
         <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} />
       )}
@@ -190,15 +191,15 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
           )}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {!repaying && guide}
-          <nav className="tabs ui-tabs" aria-label="주식 메뉴" inert={repaying}>
+          <TabBar mode="navigation" className="tabs" aria-label="주식 메뉴" inert={repaying}>
             {TABS.map((b) => (
-              <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>
+              <TabButton mode="page" key={b.id} className="t9" selected={tab === b.id} onClick={() => setTab(b.id)}>
                 <Icon name={b.icon} on={tab === b.id} />
                 {b.name}
                 {b.id === 'news' && tab !== 'news' && hasUnseen(game, t) && <i className="dot" aria-label="새 소식" />}
-              </button>
+              </TabButton>
             ))}
-          </nav>
+          </TabBar>
           {repaying && (
             <RepayView
               game={game}
@@ -211,6 +212,6 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
           )}
         </>
       )}
-    </div>
+    </Panel>
   );
 }

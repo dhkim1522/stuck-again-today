@@ -43,7 +43,7 @@ describe('수첩: 칸과 일기 빨간 점', () => {
 it.each(['goal', 'diary', 'dex'] as const)('2.0은 과거 %s 칸과 새 결산이 있어도 수첩을 자산 내역으로 연다', tab => {
   const g = G.start('생애 수첩');
   const day = g.account.startDay;
-  g.life = { chapter: 1, age: 29, startCash: g.account.cash, deadline: chapterDeadline(day), facts: [], commit: vi.fn() };
+  g.life = { chapter: 1, age: 29, startCash: g.account.cash, deadline: chapterDeadline(g.world.calendar, day), facts: [], commit: vi.fn() };
   g.note = { tab, diary: -1 };
   sync(g.account, G.world, { day, minute: 20 * 60 + 5 });
   expect(g.account.days).toHaveLength(1);

@@ -3,6 +3,7 @@ import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
 import { tone, won } from './format.ts';
 import { setMusic } from './music.ts';
+import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterEnding.css';
 
 type Step = 'scene' | 'story' | 'result';
@@ -68,7 +69,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
             알람이 울리지 않는 아침.<br />창밖을 한참 바라본다.
           </h1>
         </div>
-        <button type="button" className="ui-action life-ending-skip" onClick={toStory}>일대기 보기</button>
+        <ActionButton variant="bare" className="life-ending-skip" onClick={toStory}>일대기 보기</ActionButton>
         <div className="life-ending-veil" aria-hidden="true" />
       </main>
     );
@@ -78,7 +79,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
   const totalProfit = record.chapters.reduce((total, chapter) => total + chapter.investmentProfit, 0);
   const facts = [...record.facts].sort((a, b) => a.date.localeCompare(b.date));
   return (
-    <main className="view ui-panel life-ending life-ending-panel" aria-labelledby="life-ending-heading">
+    <Panel as="main" className="view life-ending life-ending-panel" aria-labelledby="life-ending-heading">
       <header className="life-ending-header">
         <p>{story ? ages : '한 편의 삶을 마치며'}</p>
         <h1 id="life-ending-heading" ref={heading} tabIndex={-1}>{story ? '나의 일대기' : '나의 투자 기록'}</h1>
@@ -133,13 +134,13 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
         </div>
       )}
       <div className="life-ending-nav">
-        <button type="button" className="btn ui-action" onClick={() => setStep(story ? 'scene' : 'story')}>
+        <ActionButton textSize="inherit" onClick={() => setStep(story ? 'scene' : 'story')}>
           {story ? '이전' : '일대기'}
-        </button>
-        <button type="button" className="btn main ui-action" onClick={story ? () => setStep('result') : onDone}>
+        </ActionButton>
+        <ActionButton variant="primary" textSize="inherit" onClick={story ? () => setStep('result') : onDone}>
           {story ? '투자 성적 보기' : '완료'}
-        </button>
+        </ActionButton>
       </div>
-    </main>
+    </Panel>
   );
 }

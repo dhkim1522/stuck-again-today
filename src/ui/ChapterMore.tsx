@@ -1,6 +1,5 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { Icon } from './art.tsx';
 import { CharacterInfo } from './CharacterInfo.tsx';
 import { ChapterSchedule } from './ChapterSchedule.tsx';
 import { keepTabInside } from './dialogFocus.ts';
@@ -9,7 +8,7 @@ import { useCloser, useLeave } from './motion.ts';
 import { NotebookSummary } from './Notebook.tsx';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
-import { IconButton } from './UiChrome.tsx';
+import { IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
 import './chapter-more.css';
 
 const TABS = [
@@ -33,10 +32,8 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress }: {
   onPress: () => void;
 }) {
   return (
-    <button type="button" className="hbtn chapter-more-button" ref={buttonRef} aria-label="메뉴"
-      aria-haspopup="dialog" aria-expanded={pressed} onClick={onPress}>
-      <Icon name="menu" />
-    </button>
+    <IconButton icon="menu" iconSize={24} placement="hud" className="chapter-more-button" ref={buttonRef} label="메뉴"
+      aria-haspopup="dialog" aria-expanded={pressed} onClick={onPress} />
   );
 }
 
@@ -77,7 +74,7 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby, tes
   return (
     <>
       <div className={`nb-shade ${leaving ? 'out' : 'in'}`} aria-hidden="true" onClick={close} />
-      <div className={`nb chapter-more ui-panel ${leaving ? 'out' : 'in'}`} role="dialog" aria-modal="true"
+      <Panel className={`nb chapter-more ${leaving ? 'out' : 'in'}`} role="dialog" aria-modal="true"
         aria-label="메뉴" inert={leaving} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.stopPropagation();
@@ -87,22 +84,22 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby, tes
           }
         }}>
         <header className="chapter-more-header">
-          <div className="chapter-more-tabs ui-tabs" ref={tabs} role="tablist" aria-label="메뉴 탭">
+          <TabBar className="chapter-more-tabs" ref={tabs} aria-label="메뉴 탭">
             {visibleTabs.map(([key, label], index) => (
-              <button key={key} type="button" role="tab" id={`${id}-${key}-tab`} aria-controls={`${id}-${key}`}
-                aria-selected={key === tab} tabIndex={key === tab ? 0 : -1} onClick={() => onTab(key)}
+              <TabButton key={key} id={`${id}-${key}-tab`} aria-controls={`${id}-${key}`}
+                selected={key === tab} tabIndex={key === tab ? 0 : -1} onClick={() => onTab(key)}
                 onKeyDown={event => moveTab(event, index)}>
                 {label}
-              </button>
+              </TabButton>
             ))}
-          </div>
+          </TabBar>
           <IconButton icon="x" label="메뉴 닫기" onClick={close} />
         </header>
         {visibleTabs.map(([key]) => (
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
             className="chapter-more-content" hidden={key !== tab} tabIndex={0}>
             {key === 'info' && <CharacterInfo game={game} t={t} />}
-            {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} /></div></div>}
+            {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} />}
             {key === 'settings' && <ChapterSettings onLobby={onLobby} />}
             {key === 'test' && tab === 'test' && LocalTestPane && testTools && (
@@ -114,7 +111,7 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby, tes
             )}
           </div>
         ))}
-      </div>
+      </Panel>
     </>
   );
 }

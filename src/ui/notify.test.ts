@@ -14,6 +14,7 @@ vi.stubGlobal('window', { Notification: FakeNotification });
 vi.stubGlobal('Notification', FakeNotification);
 const G = await import('./game.ts');
 const N = await import('./notify.ts');
+const news = await import('./news.ts');
 const { buy, sync } = await import('../engine/player.ts');
 const { NOTICES, fillNotice } = await import('../data/notices.ts');
 /** 글이 바뀌어도 시험이 깨지지 않게: 그 글의 {…} 앞부분 */
@@ -50,10 +51,10 @@ describe('켜 둔 동안의 알림', () => {
     for (const s of sent) expect(s.startsWith(NOTICES.prefix)).toBe(true);
   });
 
-  it('밤에는 모았다가 아침에 하나로', () => {
+  it('기기 시각 23:00부터 모아 다음 날 07:00에 보낸다', () => {
     const h = G.start('둘');
     N.notifyState(h).on = true;
-    vi.setSystemTime(new Date(2026, 10, 17, 23, 30));
+    vi.setSystemTime(new Date(2026, 10, 17, 23, 0));
     const t = { day: h.clock.game.day + 1, minute: 20 * 60 };
     sync(h.account, G.world, t);
     const before = sent.length;
@@ -61,9 +62,48 @@ describe('켜 둔 동안의 알림', () => {
     expect(sent.length).toBe(before);
     const quiet = N.notifyState(h).quiet;
     expect(quiet).toBeGreaterThan(0);
-    vi.setSystemTime(new Date(2026, 10, 18, 7, 30));
+    vi.setSystemTime(new Date(2026, 10, 18, 6, 59));
+    N.notifyBetween(h, t, t, true);
+    expect(sent.length).toBe(before);
+    vi.setSystemTime(new Date(2026, 10, 18, 7, 0));
     N.notifyBetween(h, t, t, true);
     expect(sent[sent.length - 1]).toBe(NOTICES.prefix + fillNotice(NOTICES.night, { count: quiet }));
+    expect(N.notifyState(h)).toMatchObject({ date: '2026-11-18', sent: 1, quiet: 0 });
+  });
+
+  it('기기 날짜가 바뀌면 하루 한도를 다시 세고 보유 종목 소식은 둘까지만 보낸다', () => {
+    const h = G.start('소문');
+    const day = h.clock.game.day;
+    const to = { day, minute: 20 * 60 + 30 };
+    const from = { day, minute: to.minute - 5 };
+    const stock = Object.keys(G.world.day(day).stocks)[0]!;
+    h.account.holdings[stock] = { qty: 1, avg: 1000 };
+    const state = N.notifyState(h);
+    state.on = true;
+    state.date = '2026-11-18';
+    state.sent = 3;
+    vi.setSystemTime(new Date(2026, 10, 18, 13, 0));
+    const articles = vi.spyOn(news, 'newsBetween').mockReturnValue([1, 2, 3].map((i) => ({
+      day,
+      item: {
+        id: `news-${i}`, story: 'story', template: 'earnings', layer: 'company', stage: 'rumor', tag: '소문',
+        title: `소식 ${i}`, body: '', date: G.world.calendar.dateOf(day), minute: from.minute + i,
+        stock, sectors: [], direction: 1,
+      },
+    })));
+    try {
+      const before = sent.length;
+      N.notifyBetween(h, from, to, true);
+      expect(sent.length - before).toBe(1);
+      expect(state).toMatchObject({ sent: 4, news: 1 });
+
+      vi.setSystemTime(new Date(2026, 10, 19, 13, 0));
+      N.notifyBetween(h, from, to, true);
+      expect(sent.length - before).toBe(3);
+      expect(state).toMatchObject({ date: '2026-11-19', sent: 2, news: 2 });
+    } finally {
+      articles.mockRestore();
+    }
   });
 
   it('알림 글의 {…}는 보낼 때 모두 채워진다', () => {

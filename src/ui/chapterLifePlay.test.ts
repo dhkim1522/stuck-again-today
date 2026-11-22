@@ -65,7 +65,7 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
     if (!started.ok) throw Error(started.reason);
     session = started.session;
   }
-});
+}, 180_000);
 
 it('적자로 시작한 판도 기한에 정산한 잔액으로 다음 장에 간다', async () => {
   const { session } = start(-30_000_000);

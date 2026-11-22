@@ -7,8 +7,8 @@ import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { chapterEdition } from '../edition.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { availableCash, buy, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, sell, toggleWatch,
-  TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
+import { availableCash, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, toggleWatch,
+  TRADE_FAIL_TEXT, type PayMode, type TradeResult } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
@@ -18,7 +18,7 @@ import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
 import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
-import { traded } from './calls.ts';
+import { applyOrder } from './gameCommands.ts';
 import { firstDayOn } from './firstDay.ts';
 
 const CW = 175;
@@ -395,19 +395,25 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const go = async () => {
     if (!ready || placing.current) return;
     input.current?.blur();
-    const r = isBuy ? buy(a, game.world, t, id, qty, pay, tradeRules) : sell(a, game.world, t, id, qty, tradeRules);
+    const order = { stock: id, side, qty, pay, at: t, news: sourceNews };
+    placing.current = true;
+    if (game.commands) setSaving(true);
+    let r: TradeResult | undefined;
+    try {
+      if (game.commands) {
+        r = await game.commands.trade(order);
+      } else {
+        r = applyOrder(game, order, tradeRules);
+        if (r.ok) save(game);
+      }
+    } finally {
+      placing.current = false;
+      if (input.current) setSaving(false);
+    }
+    if (!r || !input.current) return;
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
-    }
-    traded(game, id, side, r.price, t, sourceNews);
-    const committed = save(game);
-    if (committed) {
-      placing.current = true;
-      setSaving(true);
-      if (!await committed) return;
-      placing.current = false;
-      setSaving(false);
     }
     play(isBuy ? 'buy' : 'sell');
     track('trade', credit ? { side, credit: true } : { side });

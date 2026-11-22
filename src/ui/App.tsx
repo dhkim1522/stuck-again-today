@@ -805,6 +805,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
   const [story, setStory] = useState<BlindDateCardId | null>(null);
+  const deciding = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
   const storyId = blindDateCard(game, t);
@@ -1144,7 +1145,10 @@ export function Play({ game, firstMorning, onLobby }: {
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
-    const id = setInterval(() => setT(tick(game)), 1000);
+    const id = setInterval(() => {
+      // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
+      if (!deciding.current) setT(tick(game));
+    }, 1000);
     return () => clearInterval(id);
   }, [game]);
 
@@ -1604,12 +1608,20 @@ export function Play({ game, firstMorning, onLobby }: {
     }
     setT(result.to);
   };
-  const decide = (decision: LifeDecision) => {
-    const result = commitLifeDecision(game, decision);
-    setCard(null);
-    setFork(null);
-    if (result) showReceipt(result);
-    else setT(tick(game));
+  useLayoutEffect(() => () => { deciding.current = false; }, [game]);
+  const decide = async (decision: LifeDecision) => {
+    if (deciding.current) return;
+    deciding.current = true;
+    try {
+      const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
+      if (!deciding.current) return;
+      setCard(null);
+      setFork(null);
+      if (result) showReceipt(result);
+      else setT(tick(game));
+    } finally {
+      deciding.current = false;
+    }
   };
   const dismissStory = () => {
     if (storyKey) markSeen(game, storyKey);
@@ -1833,6 +1845,7 @@ export function Play({ game, firstMorning, onLobby }: {
         <LifeCardModal t={t} shown={card} preview={card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {
+            if (deciding.current) return;
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             setCard(null);
           }}

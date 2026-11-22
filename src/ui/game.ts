@@ -14,6 +14,7 @@ import { weekday } from '../engine/calendar.ts';
 import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
+import type { GameCommands } from './gameCommands.ts';
 import type { ChapterBreaking } from './chapterBreaking.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { WORLD_NOTICE } from '../data/guide.ts';
@@ -111,6 +112,7 @@ export interface GuideState {
 }
 
 export interface Game {
+  commands?: GameCommands;
   appearance?: CharacterAppearance;
   life?: {
     chapter: number;

@@ -42,7 +42,7 @@ import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
 import { pushTick, startPush } from './push.ts';
-import { nextCard, settleSeen, unseenSettle } from './popups.ts';
+import { dueSettlement, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
@@ -975,7 +975,7 @@ export function Play({ game, firstMorning, onLobby }: {
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
   useEffect(() => chapterEdition ? undefined : startPush(game), [game]);
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
-  // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
+  // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
     if (document.hidden || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
@@ -1040,12 +1040,13 @@ export function Play({ game, firstMorning, onLobby }: {
       });
       return;
     }
-    const rec = crossedSettlement.current ?? unseenSettle(game, t);
-    const dueSettle = rec && (rec.day < t.day || t.minute >= TIME.afterClose) ? rec : undefined;
-    const showSettlement = (record: DayRecord) => {
+    const showSettlement = () => {
+      const record = dueSettlement(game, t, crossedSettlement.current);
+      if (!record) return false;
       crossedSettlement.current = undefined;
       play('settle');
       setSettle(record);
+      return true;
     };
     const showNews = () => {
       const first = readyNews[0];
@@ -1070,18 +1071,9 @@ export function Play({ game, firstMorning, onLobby }: {
       setStory(storyId);
       return true;
     };
-    if (chapterPacing) {
-      if (note || settings || fw || moreTab || ffShow || compareTime(now(game), game.life!.deadline) >= 0) return;
-      if (dueSettle && !ordering) {
-        showSettlement(dueSettle);
-        return;
-      }
-      if (blindDateUrgent(game, t) && showStory()) return;
-      if (ordering && showNews()) return;
-      if (showStory() || showNews() || ordering) return;
-    } else if (showStory()) return;
-    const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
-    if (c && (!open || !alerted.current.has(c.key))) {
+    const showLife = () => {
+      const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
+      if (!c || (open && alerted.current.has(c.key))) return false;
       const openCard = () => {
         if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== t.day) return;
         markSeen(game, `card:${c.key}`);
@@ -1093,9 +1085,18 @@ export function Play({ game, firstMorning, onLobby }: {
         alerted.current.add(c.key); // 알림을 놓치면 폰을 닫을 때 모달로 뜬다
         setAlert({ day: chapterPacing ? t.day : undefined, tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
       } else openCard();
-      return;
+      return true;
+    };
+    const deadline = game.life?.deadline;
+    const paused = !!deadline && !!(note || settings || fw || moreTab || ffShow || compareTime(now(game), deadline) >= 0);
+    const showPopup = { settlement: showSettlement, story: showStory, news: showNews, life: showLife };
+    for (const popup of scheduledPopupOrder(deadline && {
+      paused,
+      ordering: !!ordering,
+      urgentStory: !paused && !!ordering && blindDateUrgent(game, t),
+    })) {
+      if (showPopup[popup]()) return;
     }
-    if (!chapterPacing && !showNews() && dueSettle) showSettlement(dueSettle);
   });
   // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).
   // 게임을 연 뒤에 온 것만. 친구 창이 열려 있으면 목록의 점으로 충분해서 띄우지 않는다. 누르면 그 친구와의 대화로

@@ -8,6 +8,7 @@
 // 라이브러리 없이 Workers의 WebCrypto만 쓴다(Node 시험에서도 같은 코드).
 
 import { fillNotice, NOTICES } from '../../src/data/notices.ts';
+import { isNotificationQuietTime } from '../../src/data/notificationPolicy.ts';
 import type { PushItem, PushKind } from '../../src/net/types.ts';
 import { b64url, fromB64url, randomBytes } from './crypto.ts';
 import { PUSH } from './rules.ts';
@@ -167,8 +168,6 @@ export interface PlanState {
   quiet: number;
 }
 
-const isNight = (minute: number) => minute >= PUSH.nightFrom || minute < PUSH.nightTo;
-
 /** 다음 아침 07:00 (한국 시각) */
 export function nextMorning(now: number): number {
   const k = kst(now);
@@ -184,7 +183,7 @@ export function nextDueOf(s: PlanState, now: number): number | null {
   if (s.quiet > 0) {
     const k = kst(now);
     // 밤이거나 오늘 한도를 다 썼으면 다음 아침, 아니면 바로
-    next = Math.min(next, isNight(k.kstMinute) || (s.date === k.kstDate && s.sent >= PUSH.day) ? nextMorning(now) : now);
+    next = Math.min(next, isNotificationQuietTime(k.kstMinute) || (s.date === k.kstDate && s.sent >= PUSH.day) ? nextMorning(now) : now);
   }
   return next === Infinity ? null : next;
 }
@@ -197,7 +196,7 @@ export function runPlan(s0: PlanState, now: number): { send: PushMessage[]; stat
   const s: PlanState = { ...s0, done: [...s0.done] };
   const k = kst(now);
   if (s.date !== k.kstDate) Object.assign(s, { date: k.kstDate, sent: 0, news: 0 });
-  const night = isNight(k.kstMinute);
+  const night = isNotificationQuietTime(k.kstMinute);
   const send: PushMessage[] = [];
   const done = new Set(s.done);
   if (!night && s.quiet > 0 && s.sent < PUSH.day) {

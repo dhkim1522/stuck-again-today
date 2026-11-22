@@ -17,7 +17,7 @@ import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { traded } from './calls.ts';
 import { firstDayOn } from './firstDay.ts';
 
@@ -209,9 +209,9 @@ export function StockDetail({
           <Chart data={data} name={q.stock.name} />
           <div className="range" role="group" aria-label="기간">
             {RANGES.map((r) => (
-              <button key={r.id} type="button" className="t9 px6" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
+              <CompactFilterButton key={r.id} selected={range === r.id} onClick={() => setRange(r.id)}>
                 {r.name}
-              </button>
+              </CompactFilterButton>
             ))}
           </div>
           <section className="hold stock-hold" aria-label="내 보유">

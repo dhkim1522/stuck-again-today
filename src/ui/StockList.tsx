@@ -11,6 +11,7 @@ import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { holdingEvaluation, LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
+import { CompactFilterButton } from './UiChrome.tsx';
 
 export type MineFilter = 'hold' | 'watch';
 
@@ -234,9 +235,9 @@ export function MineList({
       <CreditBox game={game} t={t} onRepay={onRepay} />
       <div className="stick" ref={stick}>
         <div className="mine-list-controls">
-          <div className="chips" role="group" aria-label="종목 범위">
-            <button type="button" className="chip t9 px6" aria-pressed={filter === 'hold'} onClick={() => pick('hold')}>보유 {holds.length}</button>
-            <button type="button" className="chip t9 px6" aria-pressed={filter === 'watch'} onClick={() => pick('watch')}>관심 {a.watch.length}</button>
+          <div className="ui-filter-group" role="group" aria-label="종목 범위">
+            <CompactFilterButton selected={filter === 'hold'} onClick={() => pick('hold')}>보유 {holds.length}</CompactFilterButton>
+            <CompactFilterButton selected={filter === 'watch'} onClick={() => pick('watch')}>관심 {a.watch.length}</CompactFilterButton>
           </div>
           {shown.length > 0 && (
             <div className="numhead">
@@ -312,18 +313,16 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
         </div>
         <div className="sectors" ref={sectorBar} role="group" aria-label="업종">
           {[{ id: undefined, name: '모든 업종' }, ...filters].map(({ id, name }) => (
-            <button
+            <CompactFilterButton
               key={name}
-              type="button"
-              className="t9 px6"
-              aria-pressed={sector === id}
+              selected={sector === id}
               onClick={() => {
                 onSectorChange(id);
                 toTop();
               }}
             >
               {name}
-            </button>
+            </CompactFilterButton>
           ))}
         </div>
         <div className="discover-results">

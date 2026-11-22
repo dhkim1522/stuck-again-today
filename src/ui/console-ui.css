@@ -66,6 +66,40 @@
 .ui-icon-button:not(:disabled):active { background: var(--line); }
 .ui-icon-button:disabled { color: var(--dim); }
 
+.ui-filter-group { display: flex; align-items: center; gap: 4px; }
+.ui-filter-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: var(--ui-touch);
+  min-height: var(--ui-touch);
+  padding-inline: 9px;
+  border-radius: var(--ui-radius);
+  color: var(--sub);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ui-filter-button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  height: 32px;
+  border-radius: inherit;
+  background: var(--card);
+  pointer-events: none;
+}
+.ui-filter-button[aria-pressed="true"] { color: var(--bg); }
+.ui-filter-button[aria-pressed="true"]::before { background: var(--ui-focus); }
+
 .ui-tabs > button, .ui-action {
   min-height: var(--ui-touch);
   clip-path: none;

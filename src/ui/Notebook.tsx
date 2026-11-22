@@ -1,16 +1,17 @@
 // 생애 수첩에는 자산 내역을 보여 준다. 기존 수첩에서는 보던 칸과 일기 열람 상태를 기억한다.
 
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, lifeFollowUp, livingCosts, portfolio } from '../engine/player.ts';
+import { investProfit, lifeFollowUp, livingCosts, portfolio, type Portfolio } from '../engine/player.ts';
 import { Icon, paintRows } from './art.tsx';
-import { chapterAssetSummary, monthBudget } from './budget.ts';
+import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
 import type { Game } from './game.ts';
+import { holdingEvaluation } from './market.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
@@ -106,7 +107,7 @@ export function Notebook({
           ))}
         </div>}
         <div className="nb-page" ref={page}>
-          {chapter ? <div className="nb-sec"><NotebookSummary game={game} t={t} /></div> : (
+          {chapter ? <div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div> : (
             <section key={`${tab}-${flip}`} className={`nb-sec${tab === 'diary' ? ' nb-diary' : ''}${flip ? ' flip' : ''}`} role="tabpanel" aria-label={TAB[tab]}>
               {tab === 'home' && <NotebookSummary game={game} t={t} />}
               {tab === 'goal' && <GoalPage game={game} t={t} />}
@@ -130,15 +131,44 @@ function PageHead({ title, side }: { title: string; side: string }) {
 }
 
 // ───────── 가계부: 현금, 이번 달 수입·지출 (시안 notebook.src.html #home) ─────────
-// 아직 안 들어온 월급·안 낸 월세는 흐린 글자로 "예정"을 달고 합에는 넣지 않는다. 생활 카드는 그달 합이 +면 수입, −면 지출.
+// 예정 항목은 합계에서 뺀다. 챕터 자산의 지출 탭에는 실제로 나간 금액만 표시한다.
 
-export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
-  const [expanded, setExpanded] = useState<'income' | 'expense' | null>(null);
+type BudgetTab = 'income' | 'expense';
+
+function ChapterAssetBreakdown({ assets }: { assets: Portfolio }) {
+  const heading = useId();
+  const principal = Math.round(assets.stocks - holdingEvaluation(assets).pnl);
+  const current = Math.round(assets.stocks);
+  const pnl = current - principal;
+
+  return (
+    <>
+      <section className="nb-chapter-assets" aria-labelledby={heading}>
+        <h3 id={heading}>투자</h3>
+        <dl>
+          <div className="kv"><dt>원금</dt><dd>{won(principal)}원</dd></div>
+          <div className="kv"><dt>현재 금액</dt><dd>{won(current)}원</dd></div>
+          <div className="kv"><dt>평가 손익</dt><dd className={amountTone(pnl)}>{signedWon(pnl)}</dd></div>
+        </dl>
+      </section>
+      <dl className="nb-chapter-cash">
+        <div className="kv">
+          <dt>보유 현금</dt>
+          <dd className={assets.cash < 0 ? 'down' : undefined}>{won(assets.cash)}원</dd>
+        </div>
+      </dl>
+    </>
+  );
+}
+
+export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: GameTime; chapter?: boolean }) {
+  const [selected, setSelected] = useState<BudgetTab | null>(chapter ? 'expense' : null);
+  const budgetId = useId();
   const a = game.account;
   const b = monthBudget(a, game.world.calendar, t);
   const month = Number(b.month.slice(5));
-  const assets = game.life && chapterAssetSummary(a, game.world, t, game.life.startCash);
-  const balance = assets?.netWorth ?? a.cash;
+  const assets = chapter ? portfolio(a, game.world, t) : null;
+  const balance = assets?.total ?? a.cash;
   const costs = livingCosts(a);
   const got = b.salary.received;
   const paid = b.rent.paid;
@@ -146,38 +176,56 @@ export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
   const cardOut = b.card.count > 0 && b.card.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
   const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0) + (lottery ? b.lottery.amount : 0);
-  // 신용 이자는 현금이 아니라 빌린 돈에 붙지만 내 돈이 나가는 것이라 지출에 넣는다
-  const interest = b.interest.amount < 0;
+  // 기존 수첩에서는 빌린 돈에 붙는 신용 이자도 지출로 보여 준다.
+  const interest = !chapter && b.interest.amount < 0;
   const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0) + (interest ? b.interest.amount : 0);
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
+
+  function moveTab(event: KeyboardEvent<HTMLDivElement>) {
+    let next: BudgetTab;
+    switch (event.key) {
+      case 'Home':
+        next = 'income';
+        break;
+      case 'End':
+        next = 'expense';
+        break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        next = selected === 'expense' ? 'income' : 'expense';
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setSelected(next);
+    event.currentTarget.querySelector<HTMLButtonElement>(`[id="${budgetId}-${next}-tab"]`)?.focus();
+  }
+
+  function detailsProps(key: BudgetTab) {
+    return {
+      id: chapter ? `${budgetId}-${key}` : `nb-${key}`,
+      role: chapter ? 'tabpanel' : undefined,
+      'aria-labelledby': chapter ? `${budgetId}-${key}-tab` : undefined,
+      tabIndex: chapter ? 0 : undefined,
+      hidden: selected !== key,
+    };
+  }
 
   return (
     <>
       {!assets && <PageHead title={`${month}월 가계부`} side={dateLabel(game.world.calendar.dateOf(t.day))} />}
       <div className="nb-balance">
-        <span className="t9 ps">{assets ? '현재 순자산' : '현재 현금'}</span>
+        <span className="t9 ps">{assets ? '총 자산' : '현재 현금'}</span>
         <strong className={balance < 0 ? 'down' : undefined}>{won(balance)}<small>원</small></strong>
-        {assets && <span className="t9 ps nb-asset-cash">현재 현금 {won(a.cash)}원</span>}
       </div>
       {assets && (
         <>
-          <section className="nb-chapter-assets" aria-labelledby="nb-chapter-assets-title">
-            <h3 id="nb-chapter-assets-title">이번 장</h3>
-            <dl>
-              <div className="kv">
-                <dt>투자 손익</dt>
-                <dd className={amountTone(assets.investment)}>{signedWon(assets.investment)}</dd>
-              </div>
-              <div className="kv">
-                <dt>생활 수지</dt>
-                <dd className={amountTone(assets.living)}>{signedWon(assets.living)}</dd>
-              </div>
-            </dl>
-          </section>
+          <ChapterAssetBreakdown assets={assets} />
           <h3 className="nb-asset-month">{month}월 수입·지출</h3>
         </>
       )}
-      <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role="group">
+      <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role={chapter ? 'tablist' : 'group'} onKeyDown={chapter ? moveTab : undefined}>
         {([
           ['income', '이번 달 수입', inSum],
           ['expense', '이번 달 지출', outSum],
@@ -186,16 +234,20 @@ export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
             key={key}
             type="button"
             className="nb-budget-total"
-            aria-expanded={expanded === key}
-            aria-controls={`nb-${key}`}
-            onClick={() => setExpanded(expanded === key ? null : key)}
+            id={chapter ? `${budgetId}-${key}-tab` : undefined}
+            role={chapter ? 'tab' : undefined}
+            tabIndex={chapter ? (selected === key ? 0 : -1) : undefined}
+            aria-selected={chapter ? selected === key : undefined}
+            aria-expanded={chapter ? undefined : selected === key}
+            aria-controls={detailsProps(key).id}
+            onClick={() => setSelected(chapter || selected !== key ? key : null)}
           >
-            <span className="nb-budget-label t9">{label} <Icon name="chevron-down" size={18} /></span>
+            <span className="nb-budget-label t9">{label}{!chapter && <Icon name="chevron-down" size={18} />}</span>
             <strong className={amountTone(amount)}>{signedWon(amount)}</strong>
           </button>
         ))}
       </div>
-      <div id="nb-income" className="nb-budget-details" hidden={expanded !== 'income'}>
+      <div className="nb-budget-details" {...detailsProps('income')}>
         {!a.retired && <Ledger
           name="월급"
           amount={got ? b.salary.amount : MONEY.salary}
@@ -205,12 +257,14 @@ export function NotebookSummary({ game, t }: { game: Game; t: GameTime }) {
         />}
         {cardIn && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
         {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
+        {chapter && a.retired && !cardIn && !lottery && <div className="nb-empty">수입 내역 없음</div>}
       </div>
-      <div id="nb-expense" className="nb-budget-details" hidden={expanded !== 'expense'}>
-        <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />
-        <Ledger name="생활비" amount={b.living.amount} left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />
+      <div className="nb-budget-details" {...detailsProps('expense')}>
+        {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />}
+        {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount} left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />}
         {cardOut && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
         {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
+        {chapter && !paid && b.living.amount === 0 && !cardOut && <div className="nb-empty">지출 내역 없음</div>}
       </div>
     </>
   );

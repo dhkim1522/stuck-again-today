@@ -72,9 +72,10 @@
   font-size: 16px;
   text-align: left;
 }
+.sheet .account-summary.order-available { box-sizing: border-box; grid-template-columns: auto minmax(0, 1fr); }
 .account-summary strong { font-size: 18px; overflow-wrap: anywhere; }
 .account-summary-action { display: flex; align-items: center; gap: 3px; }
-.account-summary:active { background: var(--card); }
+button.account-summary:active { background: var(--card); }
 .account-summary[aria-expanded="true"] .icon { transform: rotate(180deg); }
 
 .sheet .investment-breakdown {

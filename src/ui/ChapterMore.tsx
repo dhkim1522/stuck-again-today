@@ -100,7 +100,7 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby, tes
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
             className="chapter-more-content" hidden={key !== tab} tabIndex={0}>
             {key === 'info' && <CharacterInfo game={game} t={t} />}
-            {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} /></div></div>}
+            {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'settings' && <ChapterSettings onLobby={onLobby} />}
             {key === 'test' && tab === 'test' && LocalTestPane && testTools && (
               <div className="chapter-more-test">

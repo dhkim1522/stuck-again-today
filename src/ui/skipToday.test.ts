@@ -11,6 +11,7 @@ vi.stubGlobal('location', { hash: '' });
 const { newGame } = await import('./game.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { backSummary } = await import('./back.ts');
+const { blindDateAppointments } = await import('./blindDate.ts');
 
 function morning(date: string = FIRST_CHAPTER.entryDate, facts: LifeFact[] = [], fail = false) {
   const { seed, startDate, entryDate, age, target } = FIRST_CHAPTER;
@@ -42,11 +43,17 @@ it('첫날 약속은 확인하고, 경고만 닫으면 날짜와 장부가 그�
   expect(write).toHaveBeenCalledTimes(1);
 });
 
-it('지나갈 주말에 이미 잡힌 소개팅 약속을 알린다', async () => {
+it('주말 소개팅을 알리고 오늘 넘기기를 확정하면 지난 약속은 일정에서 빠진다', async () => {
   const { game, day, write } = morning('2026-01-16', [{ id: 'blind-date-offer-yes', storyId: 'blind-date',
     kind: 'choice', chapter: 1, age: 29, date: '2026-01-13', text: '주말에 만나기로 했다.' }]);
+  const appointment = [{ id: 'weekend', date: '2026-01-17' }];
+  expect(blindDateAppointments(game, game.clock.game)).toMatchObject(appointment);
   await expect(game.commands!.skipToday(day, false)).resolves.toMatchObject({ ok: false, warning: expect.stringContaining('주말') });
   expect(write).not.toHaveBeenCalled();
+  expect(blindDateAppointments(game, game.clock.game)).toMatchObject(appointment);
+  await expect(game.commands!.skipToday(day, true))
+    .resolves.toMatchObject({ ok: true, at: { day: day + 1, minute: TIME.wakeMinute } });
+  expect(blindDateAppointments(game, game.clock.game)).toEqual([]);
 });
 
 it('중요한 새 결정이 없으면 확인 없이 다음 거래일 아침으로 이동한다', async () => {

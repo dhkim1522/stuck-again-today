@@ -2,13 +2,13 @@ import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
 import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import messageArt from '../assets/events/lifeMessages.jpg';
 import { TIME } from '../data/time.ts';
+import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { epochDayToDate } from '../engine/calendar.ts';
 import { advance, compareTime, type GameTime } from '../engine/clock.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { BLIND_DATE_DAYS as D } from '../engine/chapterEvents.ts';
 import { sync } from '../engine/player.ts';
-import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
-import type { WeekendPlace } from '../data/weekend.ts';
+import { canChooseWeekend, goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 
 export const BLIND_DATE_ID = 'blind-date';
 const PERSON_ID = 'blind-date-match';
@@ -134,6 +134,24 @@ export function blindDateWeekend(game: Game, t: GameTime) {
   if (activeWindow(game, t)?.step === 'weekend') return { ...FIRST, art: meetArt };
 }
 
+function weekendDate(game: Game, day: number): string {
+  return epochDayToDate(game.world.calendar.epochDayOf(day) + 1);
+}
+
+/** 확정된 만남만 실제 활동을 열 수 있는 기간 동안 일정에 올린다. */
+export function blindDateAppointments(game: Game, t: GameTime) {
+  const life = game.life;
+  if (!life || compareTime(t, life.deadline) >= 0) return [];
+  return openWindows(game)
+    .filter(window => window.promised && !has(game, window.step, 'missed') &&
+      compareTime(t, window.until) < 0 && compareTime(window.from, life.deadline) < 0 &&
+      (window.step !== 'weekend' || canChooseWeekend(game, window.from)))
+    .map(({ step, from }) => step === 'weekend'
+      ? { id: step, date: weekendDate(game, from.day), title: WEEKEND_PLACES[BLIND_DATE_ID].title }
+      : { id: step, date: game.world.calendar.dateOf(from.day), title: CARDS[step].title, minute: from.minute })
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.minute ?? 0) - (b.minute ?? 0));
+}
+
 /** 감기가 같은 날의 예정된 이야기 시각을 지나치지 않게 한다. */
 export function nextBlindDateMinute(game: Game, from: GameTime): number | undefined {
   return openWindows(game).find(w => w.step !== 'weekend' && w.from.day === from.day && w.from.minute > from.minute)?.from.minute;
@@ -190,7 +208,7 @@ export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): 
   if (!life || !blindDateWeekend(game, from)) return;
   const meet = place === BLIND_DATE_ID;
   if (meet && game.account.cash < FIRST.cost) return;
-  const saturday = epochDayToDate(game.world.calendar.epochDayOf(from.day) + 1);
+  const saturday = weekendDate(game, from.day);
   const text = meet ? '소개로 한 사람을 만났다.' : '예정된 소개팅에는 나가지 않고 주말을 보냈다.';
   let slept: GameTime | undefined;
   const accepted = await life.commit(fact('weekend', meet ? 'yes' : 'no', meet ? 'activity' : 'choice',

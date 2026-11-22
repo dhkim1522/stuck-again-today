@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import type { GameTime } from '../engine/clock.ts';
 import { CharacterInfo } from './CharacterInfo.tsx';
+import { ChapterSchedule } from './ChapterSchedule.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import type { Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
@@ -13,6 +14,7 @@ import './chapter-more.css';
 const TABS = [
   ['info', '내 정보'],
   ['assets', '자산'],
+  ['schedule', '일정'],
   ['settings', '설정'],
 ] as const;
 
@@ -98,6 +100,7 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby, tes
             className="chapter-more-content" hidden={key !== tab} tabIndex={0}>
             {key === 'info' && <CharacterInfo game={game} t={t} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
+            {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} />}
             {key === 'settings' && <ChapterSettings onLobby={onLobby} />}
             {key === 'test' && tab === 'test' && LocalTestPane && testTools && (
               <div className="chapter-more-test">

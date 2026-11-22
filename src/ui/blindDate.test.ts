@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TIME } from '../data/time.ts';
 import { createChapterProgress } from '../engine/chapterProgress.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { backSummary, weekendAwayFor } = await import('./back.ts');
-const { blindDateCard, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend } = await import('./blindDate.ts');
+const { blindDateAppointments, blindDateCard, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend } = await import('./blindDate.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { enterNextAge, playingSession } = await import('./chapterPlay.ts');
 const { newGame, now, tick } = await import('./game.ts');
@@ -26,22 +27,31 @@ function at(game: ReturnType<typeof newGame>, offset: number, minute: number) {
 it('주말에 실제 만난 판에서만 평일 활동이 열린다', async () => {
   const { game } = start();
   expect(blindDateCard(game, at(game, 1, 12 * 60 + 30))).toBe('offer');
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
   expect(await chooseBlindDateCard(game, 'offer', true)).toMatchObject({ cash: 0 });
   expect(game.life!.facts.every(f => f.kind !== 'activity')).toBe(true);
+  expect(blindDateAppointments(game, now(game))).toEqual([{ id: 'weekend', date: '2026-01-17', title: '소개팅 나가기' }]);
 
   expect(blindDateWeekend(game, at(game, 4, 20 * 60))).toMatchObject({ cost: 18_000, minutes: 120 });
   await Promise.all([chooseBlindDateWeekend(game, 'blind-date'), chooseBlindDateWeekend(game, 'blind-date')]);
   expect(game.life!.facts.filter(f => f.kind === 'activity')).toMatchObject([{ id: 'blind-date-weekend-yes', date: '2026-01-17' }]);
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
   expect(game.account.ledger.filter(e => e.card === 'blind-date')).toMatchObject([{ amount: -18_000 }]);
   const away = weekendAwayFor(game, now(game))!;
   expect(backSummary(game, away, now(game))).toMatchObject({ weekendPlace: 'blind-date', spent: -68_000 });
 
   expect(blindDateCard(game, at(game, 5, 8 * 60))).toBe('contact');
   await chooseBlindDateCard(game, 'contact', true);
+  const tea = [{ id: 'tea', date: '2026-01-21', title: '같이 차 마시기', minute: 18 * 60 }];
+  expect(blindDateAppointments(game, now(game))).toEqual(tea);
   expect(blindDateCard(game, at(game, 7, 18 * 60))).toBe('tea');
+  expect(blindDateAppointments(game, now(game))).toEqual(tea);
   await expect(chooseBlindDateCard(game, 'tea', true)).resolves.toMatchObject({ cash: -12_000, minutes: 60 });
   expect(now(game).minute).toBe(19 * 60);
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
   expect(blindDateCard(game, at(game, 8, 8 * 60))).toBe('continue');
+  await chooseBlindDateCard(game, 'continue', true);
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
 });
 
 it('현금 부족과 지나간 약속은 만남이나 추가 지출로 남지 않는다', async () => {
@@ -52,6 +62,7 @@ it('현금 부족과 지나간 약속은 만남이나 추가 지출로 남지 �
   at(game, 4, 20 * 60);
   game.account.cash = 0;
   expect(await chooseBlindDateWeekend(game, 'blind-date')).toBeUndefined();
+  expect(blindDateAppointments(game, at(game, 5, 7 * 60))).toEqual([]);
   at(game, 5, 8 * 60);
   expect(blindDateCard(game, now(game))).toBeUndefined();
   game.clock.game = game.life!.deadline;
@@ -72,6 +83,8 @@ it('첫 만남 뒤 이어지지 못한 약속은 35세의 새 연락을 연다',
   await chooseBlindDateWeekend(game, 'blind-date');
   at(game, 5, 8 * 60);
   await chooseBlindDateCard(game, 'contact', true);
+  expect(blindDateAppointments(game, at(game, 7, 20 * 60 - 1))).toHaveLength(1);
+  expect(blindDateAppointments(game, at(game, 7, 20 * 60))).toEqual([]);
   game.clock.game = game.life!.deadline;
   const settled = await session.finishLife();
   if (!settled.ok) throw Error(settled.reason);
@@ -82,6 +95,42 @@ it('첫 만남 뒤 이어지지 못한 약속은 35세의 새 연락을 연다',
   const next = resumed.session.game;
   expect(next.life?.age).toBe(35);
   expect(blindDateCard(next, at(next, 1, 8 * 60))).toBe('reconnect');
+  expect(blindDateAppointments(next, now(next))).toEqual([]);
   await chooseBlindDateCard(next, 'reconnect', true);
+  expect(blindDateAppointments(next, now(next))).toEqual([{
+    id: 'reunion', date: next.world.calendar.dateOf(next.account.startDay + 3), title: '오랜만에 차 한 잔', minute: 18 * 60,
+  }]);
   expect(blindDateCard(next, at(next, 3, 18 * 60))).toBe('reunion');
+  await chooseBlindDateCard(next, 'reunion', false);
+  expect(blindDateAppointments(next, now(next))).toEqual([]);
+});
+it('오늘 넘기기를 확정하면 지난 평일 약속이 일정에서 빠진다', async () => {
+  const { game } = start();
+  at(game, 1, 12 * 60 + 30);
+  await chooseBlindDateCard(game, 'offer', true);
+  at(game, 4, TIME.afterClose);
+  await chooseBlindDateWeekend(game, 'blind-date');
+  at(game, 5, TIME.preOpen);
+  await chooseBlindDateCard(game, 'contact', true);
+  const morning = at(game, 7, TIME.wakeMinute);
+  expect(blindDateAppointments(game, morning)).toMatchObject([{ id: 'tea' }]);
+
+  await expect(game.commands!.skipToday(morning.day, false))
+    .resolves.toMatchObject({ ok: false, warning: '오늘 만나기로 한 약속이 있어요.' });
+  expect(blindDateAppointments(game, now(game))).toMatchObject([{ id: 'tea' }]);
+
+  await expect(game.commands!.skipToday(morning.day, true))
+    .resolves.toMatchObject({ ok: true, at: { day: morning.day + 1, minute: TIME.wakeMinute } });
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
+});
+
+it('다른 주말 활동을 고른 판에는 지나간 일정이나 새 만남이 보이지 않는다', async () => {
+  const { game } = start();
+  at(game, 1, 12 * 60 + 30);
+  await chooseBlindDateCard(game, 'offer', true);
+  expect(blindDateAppointments(game, now(game))).toHaveLength(1);
+  at(game, 4, 20 * 60);
+  await chooseBlindDateWeekend(game, 'park');
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
+  expect(blindDateAppointments(game, at(game, 5, 8 * 60))).toEqual([]);
 });

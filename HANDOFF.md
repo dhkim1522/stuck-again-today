@@ -6,7 +6,7 @@
 
 - 다섯 장은 각 입장 1주년 직전 거래일 20시에 결산한다. 새 판은 2배속에서 시작하고 1~5배속을 선택한다. 아침의 오늘 넘기기는 중요한 약속이나 선택을 먼저 알리고, 입출금과 종목 변동을 반영해 다음 거래일로 간다. [기능 인수인계](handoff/features/annual-chapter-pacing.md)
 - 타입 검사와 자동 테스트 447개를 통과했다. 첫 장 245거래일과 월급·월세 각 12회, 다섯 장 결산과 67세 완주를 확인했다. Chrome 320×568·390×844에서 로컬·공개판의 배속 선택과 복원, 경고 취소, 급여·주말 생활비, 마지막 거래일에서 35세로 전환할 때 결산 금액 이월을 확인했다.
-- [공개 게임](https://stuck-again-today.dhplay.workers.dev/) Worker 버전은 `cbc63db7-5519-4394-9303-ce6f5edea5d3`이다. `088a49c`의 일반 빌드를 배포했고 HTML·JS·CSS·서비스 워커·시장 자료가 공개판과 일치했다. 작업은 원격 `codex/annual-chapter-pacing`에 있으며, 저장소에 접근 가능한 GitHub 연결이 없어 PR 병합은 대기 중이다.
+- [공개 게임](https://stuck-again-today.dhplay.workers.dev/) Worker 버전은 `cbc63db7-5519-4394-9303-ce6f5edea5d3`이다. `088a49c`의 일반 빌드를 배포했고 HTML·JS·CSS·서비스 워커·시장 자료가 공개판과 일치했다. [PR #39](https://github.com/dhkim1522/stuck-again-today/pull/39)에서 코드와 검수 기록을 확인할 수 있다.
 
 ## 2026-11-22 게임 구조 리팩토링
 

@@ -12,3 +12,16 @@
 .hud .speed-toggle:disabled:active {
   background: var(--hud);
 }
+.speed {
+  position: relative;
+}
+.speed-choices {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  padding: 0 4px;
+  border: 2px solid var(--edge);
+  border-radius: var(--ui-radius);
+  background: var(--hud);
+  pointer-events: auto;
+}

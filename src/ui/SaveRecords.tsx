@@ -5,7 +5,7 @@ import { summaryOf } from './cloud.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { dateLabel, won } from './format.ts';
 import { devFlags } from './game.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 
 function RecordCard({ label, data }: { label: string; data: string }) {
   const record = summaryOf(data);
@@ -37,8 +37,8 @@ export function SaveRecords({ mine, theirs, onClose }: { mine: string; theirs: s
   return (
     <div className={`event-layer ac-layer cloud-layer${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={onClose} />
-      <div
-        className="modal ac-modal cloud-records console-dialog ui-panel"
+      <Panel
+        className="modal ac-modal cloud-records console-dialog"
         role="dialog"
         aria-modal="true"
         aria-label="저장 기록"
@@ -56,9 +56,9 @@ export function SaveRecords({ mine, theirs, onClose }: { mine: string; theirs: s
         <div className="console-dialog-content">
           <RecordCard label="현재 플레이 기록" data={mine} />
           <RecordCard label="계정 기록" data={theirs} />
-          <button type="button" className="btn ui-action t11" ref={dismiss} onClick={onClose}>닫기</button>
+          <ActionButton ref={dismiss} onClick={onClose}>닫기</ActionButton>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

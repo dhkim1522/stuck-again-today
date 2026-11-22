@@ -16,7 +16,7 @@ import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList, type MineFilter } from './StockList.tsx';
-import { PanelHeader } from './UiChrome.tsx';
+import { Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './investment-readability.css';
 import './broker-trade.css';
 
@@ -149,7 +149,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
   useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open);
 
   return (
-    <div className={`sheet${open ? ' ui-panel open' : ' px-top'}`} ref={sheet}>
+    <Panel framed={open} className={`sheet${open ? ' open' : ' px-top'}`} ref={sheet}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
         <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={() => setOpen(false)} />
@@ -191,15 +191,15 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
           )}
           {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {!repaying && guide}
-          <nav className="tabs ui-tabs" aria-label="주식 메뉴" inert={repaying}>
+          <TabBar mode="navigation" className="tabs" aria-label="주식 메뉴" inert={repaying}>
             {TABS.map((b) => (
-              <button key={b.id} type="button" className="t9" aria-current={tab === b.id ? 'page' : undefined} onClick={() => setTab(b.id)}>
+              <TabButton mode="page" key={b.id} className="t9" selected={tab === b.id} onClick={() => setTab(b.id)}>
                 <Icon name={b.icon} on={tab === b.id} />
                 {b.name}
                 {b.id === 'news' && tab !== 'news' && hasUnseen(game, t) && <i className="dot" aria-label="새 소식" />}
-              </button>
+              </TabButton>
             ))}
-          </nav>
+          </TabBar>
           {repaying && (
             <RepayView
               game={game}
@@ -212,6 +212,6 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
           )}
         </>
       )}
-    </div>
+    </Panel>
   );
 }

@@ -27,13 +27,15 @@ const lifeMarketDates = [FIRST_CHAPTER, ...[2032, 2042, 2052, 2064].map(year => 
 })];
 export const lifeMarkets = lifeMarketDates.map(market => withVersion(market, true));
 const previousLifeMarkets = lifeMarketDates.map(market => withVersion(market));
+const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
 
 /** 이미 시작한 판은 다음 나이에서도 시작할 때의 시장 규격을 쓴다. */
 export function nextLifeMarket(current: ChapterMarket, chapter: number): ChapterMarket | undefined {
   if (lifeMarkets.some(known => sameMarket(current, known))) return lifeMarkets[chapter];
-  if (previousLifeMarkets.some(known => sameMarket(current, known))) return previousLifeMarkets[chapter];
+  if (sameMarket(current, candidateMarket) || previousLifeMarkets.some(known => sameMarket(current, known))) {
+    return previousLifeMarkets[chapter];
+  }
 }
-const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
 
 type MarketFiles = { holidays: typeof HOLIDAYS; checkpoints?: ChapterCheckpoints };
 export type ResolveChapterMarket = (market: ChapterMarket) => MarketFiles | Promise<MarketFiles>;

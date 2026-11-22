@@ -1,28 +1,116 @@
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import { createElement, type ComponentPropsWithRef, type ReactNode } from 'react';
 import { Icon, type IconName } from './art.tsx';
 
-type IconButtonProps = Omit<ComponentPropsWithRef<'button'>, 'aria-label' | 'children'> & {
+function withClassName(base: string, className?: string) {
+  return className ? `${base} ${className}` : base;
+}
+
+const actionText = { small: 't9', regular: 't11', strong: 't11b', inherit: '' };
+type ActionText = keyof typeof actionText;
+
+const actionVariants = {
+  secondary: { style: 'btn', text: 'regular' },
+  primary: { style: 'btn main', text: 'strong' },
+  start: { style: 'btn main go', text: 'strong' },
+  go: { style: 'go', text: 'strong' },
+  buy: { style: 'act buy', text: 'strong' },
+  sell: { style: 'act sell', text: 'strong' },
+  trade: { style: 'act', text: 'strong' },
+  tradeConfirm: { style: 'act ok', text: 'strong' },
+  bare: { style: '', text: 'inherit' },
+} as const;
+
+type ActionVariant = keyof typeof actionVariants;
+type ButtonProps = ComponentPropsWithRef<'button'>;
+
+function actionClass(variant: ActionVariant, textSize?: ActionText, className?: string) {
+  const { style, text } = actionVariants[variant];
+  const size = actionText[textSize ?? text];
+  return [style, 'ui-action', size, className].filter(Boolean).join(' ');
+}
+
+type ActionButtonProps = ButtonProps & { variant?: ActionVariant; textSize?: ActionText };
+
+export function ActionButton({ variant = 'secondary', textSize, className, type = 'button', ...button }: ActionButtonProps) {
+  return <button {...button} type={type} className={actionClass(variant, textSize, className)} />;
+}
+
+type ActionLinkProps = ComponentPropsWithRef<'a'> & { textSize?: ActionText };
+
+export function ActionLink({ textSize = 'small', className, ...link }: ActionLinkProps) {
+  return <a {...link} className={actionClass('bare', textSize, className)} />;
+}
+
+export function TextButton({ type = 'button', className, ...button }: ButtonProps) {
+  return <button {...button} type={type} className={withClassName('ui-text-button t9', className)} />;
+}
+
+export function SceneActionButton({ type = 'button', className, ...button }: ButtonProps) {
+  return <button {...button} type={type} className={withClassName('sleep px6 t11b', className)} />;
+}
+
+export function ActionRow({ className, ...row }: ComponentPropsWithRef<'div'>) {
+  return <div {...row} className={withClassName('btns', className)} />;
+}
+
+type PanelProps = (
+  | (ComponentPropsWithRef<'div'> & { as?: 'div' })
+  | (ComponentPropsWithRef<'form'> & { as: 'form' })
+  | (ComponentPropsWithRef<'main'> & { as: 'main' })
+) & { framed?: boolean };
+
+export function Panel({ as = 'div', framed = true, className, ...panel }: PanelProps) {
+  return createElement(as, { ...panel, className: framed ? withClassName('ui-panel', className) : className });
+}
+
+type TabBarProps =
+  | (Omit<ComponentPropsWithRef<'div'>, 'role'> & { mode?: 'tabs' })
+  | (Omit<ComponentPropsWithRef<'nav'>, 'role'> & { mode: 'navigation' });
+
+export function TabBar({ mode = 'tabs', className, ...bar }: TabBarProps) {
+  const navigation = mode === 'navigation';
+  return createElement(navigation ? 'nav' : 'div', {
+    ...bar,
+    className: withClassName('ui-tabs', className),
+    role: navigation ? undefined : 'tablist',
+  });
+}
+
+type TabButtonProps = Omit<ButtonProps, 'aria-pressed' | 'aria-selected' | 'aria-current' | 'role'> & {
+  selected: boolean;
+  mode?: 'tab' | 'page';
+};
+
+export function TabButton({ mode = 'tab', selected, type = 'button', ...button }: TabButtonProps) {
+  if (mode === 'page') return <button {...button} type={type} aria-current={selected ? 'page' : undefined} />;
+  return <button {...button} type={type} role="tab" aria-selected={selected} />;
+}
+
+type IconButtonProps = Omit<ButtonProps, 'aria-label' | 'children'> & {
   icon: IconName;
   label: string;
   iconSize?: number;
+  iconOn?: boolean;
+  placement?: 'panel' | 'hud';
   children?: ReactNode;
 };
 
-export function IconButton({ icon, label, iconSize = 20, className, children, type = 'button', ...button }: IconButtonProps) {
+export function IconButton({ icon, label, iconSize, iconOn, placement = 'panel', className, children, type = 'button', ...button }: IconButtonProps) {
+  const hud = placement === 'hud';
   return (
-    <button {...button} type={type} className={className ? `ui-icon-button ${className}` : 'ui-icon-button'} aria-label={label}>
-      <Icon name={icon} size={iconSize} />
+    <button {...button} type={type} className={withClassName(hud ? 'hbtn' : 'ui-icon-button', className)} aria-label={label}>
+      <Icon name={icon} size={iconSize ?? (hud ? 26 : 20)} on={iconOn} />
       {children}
     </button>
   );
 }
 
-type CompactFilterButtonProps = Omit<ComponentPropsWithRef<'button'>, 'type' | 'aria-pressed'> & {
+type CompactFilterButtonProps = Omit<ButtonProps, 'type' | 'aria-pressed'> & {
   selected: boolean;
 };
 
 export function CompactFilterButton({ selected, className, ...button }: CompactFilterButtonProps) {
-  return <button {...button} type="button" className={className ? `ui-filter-button ${className}` : 'ui-filter-button'} aria-pressed={selected} />;
+  return <button {...button} type="button" className={withClassName('ui-filter-button', className)} aria-pressed={selected} />;
 }
 
 type PanelHeaderProps = {
@@ -38,7 +126,7 @@ type PanelHeaderProps = {
 
 export function PanelHeader({ title, icon, className, closeLabel = '닫기', closeClassName, onClose, leading, actions }: PanelHeaderProps) {
   return (
-    <header className={className ? `ui-header ${className}` : 'ui-header'}>
+    <header className={withClassName('ui-header', className)}>
       <div className="ui-header-title">
         {leading}
         {icon && <Icon name={icon} size={22} />}

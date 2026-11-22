@@ -8,10 +8,10 @@ export const BLIND_DATE_DAYS = {
   reconnect: 1, reunion: 3,
 } as const;
 
-export function chapterLifeBlock(offset: number) {
-  if (offset < 0 || offset >= CHAPTER_DAYS) return undefined;
+export function chapterLifeBlock(offset: number, days = CHAPTER_DAYS) {
+  if (offset < 0 || offset >= days) return undefined;
   const first = offset - offset % BLOCK_DAYS;
-  return Array.from({ length: BLOCK_DAYS }, (_, i) => first + i);
+  return Array.from({ length: Math.min(BLOCK_DAYS, days - first) }, (_, i) => first + i);
 }
 
 function storyDays(age: number): readonly number[] {

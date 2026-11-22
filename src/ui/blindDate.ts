@@ -139,6 +139,15 @@ export function nextBlindDateMinute(game: Game, from: GameTime): number | undefi
   return openWindows(game).find(w => w.step !== 'weekend' && w.from.day === from.day && w.from.minute > from.minute)?.from.minute;
 }
 
+/** 오늘 열리거나 도착 시각까지 닫히는 선택. 남은 날에도 고를 수 있는 제안은 반복해서 알리지 않는다. */
+export function blindDateSkipWarning(game: Game, from: GameTime, to: GameTime): string | undefined {
+  const window = openWindows(game).find(w => compareTime(from, w.until) < 0 &&
+    (compareTime(w.from, to) < 0 && w.from.day === from.day || compareTime(w.until, to) <= 0));
+  if (window?.step === 'weekend') return '주말에 소개팅 약속이 있어요.';
+  if (window?.promised) return '오늘 만나기로 한 약속이 있어요.';
+  if (window) return '소개팅 이야기에서 고를 수 있는 선택이 있어요.';
+}
+
 /** 장을 떠날 때 기회가 지나갔다는 결과만 남긴다. */
 export function blindDateFinalFacts(game: Game, t: GameTime): LifeFact[] {
   const life = game.life;

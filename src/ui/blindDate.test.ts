@@ -54,7 +54,7 @@ it('현금 부족과 지나간 약속은 만남이나 추가 지출로 남지 �
   expect(await chooseBlindDateWeekend(game, 'blind-date')).toBeUndefined();
   at(game, 5, 8 * 60);
   expect(blindDateCard(game, now(game))).toBeUndefined();
-  at(game, 9, 20 * 60);
+  game.clock.game = game.life!.deadline;
   const result = await session.finishLife();
   if (!result.ok) throw Error(result.reason);
   expect(result.stage.progress.facts?.filter(f => f.storyId === 'blind-date').map(f => f.id)).toEqual([
@@ -72,7 +72,7 @@ it('첫 만남 뒤 이어지지 못한 약속은 35세의 새 연락을 연다',
   await chooseBlindDateWeekend(game, 'blind-date');
   at(game, 5, 8 * 60);
   await chooseBlindDateCard(game, 'contact', true);
-  at(game, 9, 20 * 60);
+  game.clock.game = game.life!.deadline;
   const settled = await session.finishLife();
   if (!settled.ok) throw Error(settled.reason);
   const arrived = await enterNextAge(settled.stage);

@@ -13,7 +13,7 @@ import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { play } from './sound.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
 import './console-dialogs.css';
 
@@ -170,7 +170,7 @@ export function EventModal({
       inert={covered}
     >
       <div className="scrim" onClick={close} />
-      <div ref={dialog} className={`modal nw ui-panel ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
+      <Panel ref={dialog} className={`modal nw ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
         <PanelHeader title="속보" icon="radio" />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
@@ -197,18 +197,18 @@ export function EventModal({
         </div>
         <div className="news-actions">
           {onRelated && (
-            <button type="button" className="btn ui-action t11b main news-related" onClick={() => {
+            <ActionButton variant="primary" className="news-related" onClick={() => {
               related.current = true;
               onRelated();
             }}>
               관련 종목 보기
-            </button>
+            </ActionButton>
           )}
-          <button type="button" className={`btn ui-action ${onRelated ? 't11' : 'main t11b'}`} onClick={close}>
+          <ActionButton variant={onRelated ? 'secondary' : 'primary'} onClick={close}>
             {onRelated ? '닫기' : '요약으로'}
-          </button>
+          </ActionButton>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

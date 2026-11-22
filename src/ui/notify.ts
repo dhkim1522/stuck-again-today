@@ -6,6 +6,7 @@
 // 글은 src/data/notices.ts.
 
 import { fillNotice, NOTICES } from '../data/notices.ts';
+import { isNotificationQuietTime, NOTIFICATION_POLICY } from '../data/notificationPolicy.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { pct, won } from './format.ts';
 import { save, world, type Game } from './game.ts';
@@ -31,8 +32,6 @@ export interface NotifyState {
   /** 마지막으로 신용 반대매매를 알린 거래일 */
   margin?: number;
 }
-
-const LIMITS = { day: 4, news: 2 };
 
 /** 이 기기에 웹 푸시 구독이 있어 서버가 보낸다 (push.ts가 정한다) */
 let pushOn = false;
@@ -79,7 +78,7 @@ export function declineNotify(g: Game): void {
   changed();
 }
 
-function localDate(d = new Date()): string {
+function localDate(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
@@ -96,12 +95,12 @@ function send(g: Game, body: string): void {
 export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boolean): void {
   const s = notifyState(g);
   if (!s.on || pushOn || !canNotify() || Notification.permission !== 'granted') return;
-  const today = localDate();
+  const now = new Date();
+  const today = localDate(now);
   if (s.date !== today) Object.assign(s, { date: today, sent: 0, news: 0, settle: false, moved: [] });
-  const hour = new Date().getHours();
-  const night = hour >= 23 || hour < 7;
+  const night = isNotificationQuietTime(now.getHours() * 60 + now.getMinutes());
   // 밤이 지나면 모아 둔 것을 하나로
-  if (!night && s.quiet > 0 && hidden && s.sent < LIMITS.day) {
+  if (!night && s.quiet > 0 && hidden && s.sent < NOTIFICATION_POLICY.day) {
     send(g, fillNotice(NOTICES.night, { count: s.quiet }));
     s.quiet = 0;
   }
@@ -136,12 +135,12 @@ export function notifyBetween(g: Game, from: GameTime, to: GameTime, hidden: boo
     msgs.push({ kind: 'payday', body: NOTICES.payday });
   }
   for (const m of msgs) {
-    if (m.kind === 'news' && s.news >= LIMITS.news) continue;
+    if (m.kind === 'news' && s.news >= NOTIFICATION_POLICY.news) continue;
     if (m.kind === 'settle') s.settle = true;
     if (m.kind === 'payday') s.payday = month;
     if (m.kind === 'margin') s.margin = to.day;
     if (m.key) s.moved.push(m.key);
-    if (s.sent >= LIMITS.day) continue;
+    if (s.sent >= NOTIFICATION_POLICY.day) continue;
     if (night) {
       s.quiet += 1;
       continue;

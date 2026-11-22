@@ -10,7 +10,7 @@ import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
 import { drawLifeIcon } from './pixel.ts';
 import type { Ticket } from './social.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 
 /** 시안과 같은 무늬가 나오게 시안의 식 그대로 */
 function hash2(x: number, y: number): number {
@@ -303,7 +303,7 @@ export function LotteryModal({ ticket, onReveal, onDone }: { ticket: Ticket; onR
   return (
     <div className={`event-layer lot-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}>
       <div className="scrim" onClick={() => revealed && close()} />
-      <div className="modal lot-modal console-dialog ui-panel" role="dialog" aria-label="즉석 복권" inert={leaving}>
+      <Panel className="modal lot-modal console-dialog" role="dialog" aria-label="즉석 복권" inert={leaving}>
         <PanelHeader title="즉석 복권" icon="wallet" closeLabel="복권 닫기" onClose={revealed ? close : undefined} />
         <div className="console-dialog-content">
           <div className="meta">
@@ -354,13 +354,13 @@ export function LotteryModal({ ticket, onReveal, onDone }: { ticket: Ticket; onR
                   <span className="t11 in">+{won(prize)}원</span>
                 </div>
               )}
-              <button type="button" className="btn main ui-action t11b" onClick={close}>
+              <ActionButton variant="primary" onClick={close}>
                 {prize ? '받기' : '확인'}
-              </button>
+              </ActionButton>
             </div>
           )}
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

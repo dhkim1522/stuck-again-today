@@ -18,14 +18,17 @@
   align-items: stretch;
   justify-content: center;
   gap: 4px;
-  min-height: 106px;
-  padding: 6px 0 10px;
+  min-height: 116px;
+  padding: 6px 20px 20px;
   box-sizing: border-box;
+  touch-action: pan-x pinch-zoom;
 }
-.broker-expand-icon {
+.broker-peek-handle {
   align-self: center;
-  margin-block: -1px; /* 24px 아이콘을 기존 22px 자리에 중앙 정렬 */
-  color: var(--sub);
+  width: 40px;
+  height: 4px;
+  margin-block: 9px;
+  background: var(--grip);
 }
 .broker-peek-totals {
   display: flex;

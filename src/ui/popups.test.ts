@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TIME } from '../data/time.ts';
 
 // 브라우저 대신: 주소와 저장소만 흉내 낸다
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const G = await import('./game.ts');
-const { nextCard, unseenSettle, settleSeen } = await import('./popups.ts');
+const { dueSettlement, nextCard, scheduledPopupOrder, unseenSettle, settleSeen } = await import('./popups.ts');
 const { chooseCard, sync } = await import('../engine/player.ts');
 const { todayPnl } = await import('./market.ts');
 const { FIRST_WEEK_STORIES } = await import('../data/lifeCards.ts');
@@ -64,6 +65,9 @@ describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
     sync(g.account, G.world, t);
     const rec = unseenSettle(g, t)!;
     expect(rec.day).toBe(t.day);
+    expect(dueSettlement(g, { day: t.day, minute: TIME.afterClose - 1 })).toBeUndefined();
+    expect(dueSettlement(g, { day: t.day, minute: TIME.afterClose })).toBe(rec);
+    expect(dueSettlement(g, { day: t.day + 1, minute: TIME.wakeMinute }, rec)).toBe(rec);
     expect(settleSeen(g, t)).toBe(false);
     G.markSeen(g, `settle:${rec.day}`);
     expect(unseenSettle(g, t)).toBeUndefined();
@@ -87,5 +91,27 @@ describe('저절로 뜨는 것: 생활 카드와 20시 결산', () => {
     const nextDay = { ...monitorDay, day: monitorDay.day + 1 };
     sync(player.account, G.world, nextDay);
     expect(nextCard(player, nextDay)?.card).toBe(monitor.card);
+  });
+});
+
+describe('동시에 대기 중인 자동 팝업', () => {
+  const chapter = { paused: false, ordering: false, urgentStory: false };
+
+  it('기존판은 이야기와 생활을 속보·결산보다 먼저 보여 준다', () => {
+    expect(scheduledPopupOrder()).toEqual(['story', 'life', 'news', 'settlement']);
+  });
+
+  it('2.0은 결산을 먼저 보여 주고, 결산이 없으면 이야기를 속보·생활보다 먼저 보여 준다', () => {
+    expect(scheduledPopupOrder(chapter)).toEqual(['settlement', 'story', 'news', 'life']);
+    expect(scheduledPopupOrder({ ...chapter, urgentStory: true })).toEqual(scheduledPopupOrder(chapter));
+  });
+
+  it('2.0 일시 정지 상태는 예정 팝업을 열지 않는다', () => {
+    expect(scheduledPopupOrder({ paused: true, ordering: true, urgentStory: true })).toEqual([]);
+  });
+
+  it('2.0 주문 중에는 정산·생활을 미루고 첫 속보 시도가 불발되면 다음 후보를 확인한다', () => {
+    expect(scheduledPopupOrder({ ...chapter, ordering: true })).toEqual(['news', 'story', 'news']);
+    expect(scheduledPopupOrder({ ...chapter, ordering: true, urgentStory: true })).toEqual(['story', 'news', 'story', 'news']);
   });
 });

@@ -4,7 +4,7 @@ import { blindDateCardDetails, type BlindDateCard as CardId } from './blindDate.
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import { won } from './format.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 
 export function BlindDateCard({ id, pending, cash, onChoose, onDismiss }: {
   id: CardId;
@@ -24,7 +24,7 @@ export function BlindDateCard({ id, pending, cash, onChoose, onDismiss }: {
   return (
     <div className="event-layer life">
       <div className="scrim" />
-      <div ref={panel} className="modal card-modal scene-event-card ui-panel has-life-art" role="dialog" aria-modal="true"
+      <Panel ref={panel} className="modal card-modal scene-event-card has-life-art" role="dialog" aria-modal="true"
         aria-label={`생활: ${card.title}`} tabIndex={-1} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.stopPropagation();
@@ -38,14 +38,14 @@ export function BlindDateCard({ id, pending, cash, onChoose, onDismiss }: {
           {card.art && <img className="life-illustration" src={card.art} alt="" decoding="async" />}
           {!affordable && <p className="t9 warn-t">현금이 부족해요.</p>}
         </div>
-        <div className="btns">
-          <button type="button" className="btn main ui-action t11b" disabled={pending || !affordable} onClick={() => onChoose(true)}>
+        <ActionRow>
+          <ActionButton variant="primary" disabled={pending || !affordable} onClick={() => onChoose(true)}>
             {card.yes}
             {card.cost && <span className="life-choice-cost">{won(card.cost)}원 · <ChoiceDuration minutes={card.minutes} /></span>}
-          </button>
-          <button type="button" className="btn ui-action t11" disabled={pending} onClick={() => onChoose(false)}>{card.no}</button>
-        </div>
-      </div>
+          </ActionButton>
+          <ActionButton disabled={pending} onClick={() => onChoose(false)}>{card.no}</ActionButton>
+        </ActionRow>
+      </Panel>
     </div>
   );
 }

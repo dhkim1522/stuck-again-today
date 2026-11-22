@@ -10,7 +10,7 @@ import { Icon } from './art.tsx';
 import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
 import { social, type LoginResult, type NetTrouble } from './social.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TextButton } from './UiChrome.tsx';
 
 export type AccountStep = 'signup' | 'recovery' | 'passkey' | 'login' | 'reset';
 
@@ -61,9 +61,9 @@ export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; on
   return (
     <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}>
       <div className="scrim" onClick={scrim} />
-      <div key={step} className={`modal ac-modal ui-panel${step === 'passkey' ? ' passkey' : ''}`} role="dialog" aria-label={label}>
+      <Panel key={step} className={`modal ac-modal${step === 'passkey' ? ' passkey' : ''}`} role="dialog" aria-label={label}>
         {body}
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -159,12 +159,12 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
       <input className="ac-field px6 t11" type="password" autoComplete="new-password" aria-label="비밀번호 확인" value={pw2} onChange={(e) => setPw2(e.target.value)} />
       <Warn text={pw2Err} />
       {offline && <Warn text={TROUBLE.offline} />}
-      <button type="submit" className="btn main ui-action t11b ac-go" disabled={!ok}>
+      <ActionButton type="submit" variant="primary" className="ac-go" disabled={!ok}>
         가입
-      </button>
-      <button type="button" className="ac-lnk t9" onClick={onLogin}>
+      </ActionButton>
+      <TextButton onClick={onLogin}>
         로그인
-      </button>
+      </TextButton>
     </form>
   );
 }
@@ -190,9 +190,9 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
       </div>
       <span className="t9 sub ac-center">비밀번호를 잊었을 때</span>
       <span className="t9 ac-warn ac-center">지금 한 번만 보여요</span>
-      <button type="button" className="btn main ui-action t11b" onClick={onDone}>
+      <ActionButton variant="primary" onClick={onDone}>
         저장했어요
-      </button>
+      </ActionButton>
     </>
   );
 }
@@ -206,14 +206,14 @@ function Passkey({ onDone }: { onDone: () => void }) {
         <br />
         로그인할까요?
       </h1>
-      <div className="btns ac-btns">
-        <button type="button" className="btn ui-action t11" onClick={onDone}>
+      <ActionRow className="ac-btns">
+        <ActionButton onClick={onDone}>
           나중에
-        </button>
-        <button type="button" className="btn main ui-action t11b" onClick={() => void social.addPasskey().then(onDone)}>
+        </ActionButton>
+        <ActionButton variant="primary" onClick={() => void social.addPasskey().then(onDone)}>
           좋아요
-        </button>
-      </div>
+        </ActionButton>
+      </ActionRow>
     </>
   );
 }
@@ -242,18 +242,18 @@ function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () 
       <Lab name="비밀번호" />
       <input className="ac-field px6 t11" type="password" autoComplete="current-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 비밀번호가 달라요' : TROUBLE[wrong]}</span>}
-      <button type="submit" className="btn main ui-action t11b ac-go" disabled={!id.trim() || !pw}>
+      <ActionButton type="submit" variant="primary" className="ac-go" disabled={!id.trim() || !pw}>
         로그인
-      </button>
+      </ActionButton>
       {social.hasPasskey() && (
-        <button type="button" className="btn ui-action t11 ac-fpbtn" onClick={() => void social.loginPasskey().then((ok) => ok && onDone())}>
+        <ActionButton className="ac-fpbtn" onClick={() => void social.loginPasskey().then((ok) => ok && onDone())}>
           <Icon name="fingerprint" size={26} />
           지문으로 로그인
-        </button>
+        </ActionButton>
       )}
-      <button type="button" className="ac-lnk t9" onClick={onReset}>
+      <TextButton onClick={onReset}>
         비밀번호를 잊었어요
-      </button>
+      </TextButton>
     </form>
   );
 }
@@ -296,9 +296,9 @@ function Reset({ onBack }: { onBack: () => void }) {
       <input className="ac-field px6 t11" type="password" placeholder="8자 이상" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       <Warn text={pw ? checkPassword(pw, id) : null} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 복구 코드가 달라요' : TROUBLE[wrong]}</span>}
-      <button type="submit" className="btn main ui-action t11b ac-go" disabled={!ok}>
+      <ActionButton type="submit" variant="primary" className="ac-go" disabled={!ok}>
         다시 정하기
-      </button>
+      </ActionButton>
     </form>
   );
 }

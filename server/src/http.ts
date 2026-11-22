@@ -17,6 +17,20 @@ export interface Env {
   VAPID_SUBJECT?: string;
 }
 
+export interface Ctx {
+  req: Request;
+  env: Env;
+  db: D1Database;
+  now: number;
+  url: URL;
+}
+
+export type Handler = (c: Ctx, params: string[]) => Promise<Response>;
+
+export type RegisterRoute = (method: string, path: string, handler: Handler) => void;
+
+export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,

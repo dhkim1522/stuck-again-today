@@ -1,8 +1,9 @@
 import { expect, it, vi } from 'vitest';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
 import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
-import { buy, sell } from '../engine/player.ts';
+import { buy, sell, sync } from '../engine/player.ts';
 import type { saveChapter } from './chapterStore.ts';
 
 vi.stubGlobal('location', { hash: '' });
@@ -143,4 +144,81 @@ it.each([true, false])('표시 뒤 시세가 바뀌면 클릭 당시 목표 충�
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+it('속보 주문은 판단과 장부를 한 번 쓰고 저장 대기 중 바뀐 계좌와 열람 기록을 유지한다', async () => {
+  const { game, initial, at } = fixture();
+  const write = vi.fn<typeof saveChapter>().mockImplementation(async (_cursor, progress) => ({ ok: true, progress }));
+  const session = playingSession(game, initial, vi.fn(), write);
+  const item = game.world.day(at.day).news.find(n => n.stock)!;
+  const stock = item.stock!;
+  const order = { side: 'buy', stock, qty: 1, pay: 'cash', at, news: { day: at.day, item } } as const;
+  expect(await game.commands!.trade({ ...order, qty: 0 })).toEqual({ ok: false, reason: 'badQty' });
+  expect(write).not.toHaveBeenCalled();
+
+  const bought = game.commands!.trade(order);
+  game.seen.push(item.id);
+  const sold = game.commands!.trade({ ...order, side: 'sell', at: { ...at, minute: at.minute + 1 } });
+  expect(await bought).toMatchObject({ ok: true, qty: 1, price: game.world.price(stock, at) });
+  expect(await sold).toMatchObject({ ok: true, qty: 1 });
+  expect(write).toHaveBeenCalledTimes(2);
+  const [first, second] = write.mock.calls.map(([, next]) => next);
+  expect(first).toMatchObject({ account: { holdings: { [stock]: { qty: 1 } } },
+    play: { calls: [{ news: item.id, kind: 'buy', done: true }], seen: [] } });
+  expect(second).toMatchObject({ account: { holdings: {} },
+    play: { calls: [{ news: item.id, kind: 'sell', done: true }], seen: [item.id] } });
+  expect(game.account.ledger.filter(e => e.stock === stock).map(e => e.kind)).toEqual(['buy', 'sell']);
+  expect(session.cursor().revision).toBe(2);
+});
+
+it.each(['storageFailure', 'conflict'] as const)('생활 선택 저장 %s 시 비용·시각·사실을 마지막 확정 상태로 복구한다', async reason => {
+  const { initial, game } = fixture();
+  game.account.firstDayDinner = true;
+  const day = game.account.startDay;
+  game.clock.game = { day, minute: COWORKER_DINNER_MINUTE };
+  game.clock.real = Date.now();
+  sync(game.account, game.world, game.clock.game);
+  const card = game.account.cards.find(c => c.card === COWORKER_DINNER_ID)!;
+  const failed = vi.fn();
+  const write = vi.fn<typeof saveChapter>()
+    .mockImplementationOnce(async (_cursor, progress) => ({ ok: true, progress }))
+    .mockResolvedValue({ ok: false, reason });
+  playingSession(game, { ...initial, facts: [] }, failed, write);
+  expect(await save(game)).toBe(true);
+  const account = structuredClone(game.account);
+  const clock = structuredClone(game.clock);
+  const decision = { kind: 'card', key: card.key, pick: 0 } as const;
+  const receipt = game.commands!.decide(decision);
+  const duplicate = game.commands!.decide(decision);
+  expect(await Promise.all([receipt, duplicate])).toEqual([undefined, undefined]);
+  expect(write).toHaveBeenCalledTimes(2);
+  const attempted = write.mock.calls[1]![1];
+  expect(attempted.account.ledger.filter(e => e.card === COWORKER_DINNER_ID && e.amount === -28_000)).toHaveLength(1);
+  expect(attempted).toMatchObject({ facts: [{ id: 'life-card-' + card.key }], play: { clock: { game: { day, minute: expect.closeTo(TIME.afterClose, 1) } } } });
+  expect(game.account).toEqual(account);
+  expect(game.clock).toEqual(clock);
+  expect(game.life!.facts).toEqual([]);
+  expect(failed).toHaveBeenCalledExactlyOnceWith(reason);
+  expect(await game.commands!.decide(decision)).toBeUndefined();
+  expect(write).toHaveBeenCalledTimes(2);
+});
+
+it('기한 직전 주문은 정산에 한 번만 포함하고 정산을 시작한 뒤에는 새 주문을 받지 않는다', async () => {
+  const { game, initial } = fixture();
+  const write = vi.fn<typeof saveChapter>().mockImplementation(async (_cursor, progress) => ({ ok: true, progress }));
+  const session = playingSession(game, { ...initial, facts: [], target: 0 }, vi.fn(), write);
+  const deadline = game.life!.deadline;
+  const at = { ...deadline, minute: deadline.minute - 1 };
+  game.clock.game = at;
+  game.clock.real = Date.now();
+  const order = { side: 'buy', stock: 'mirae-chips', qty: 1, pay: 'cash', at } as const;
+  const bought = game.commands!.trade(order);
+  game.clock.game = deadline;
+  const finishing = session.finishLife();
+  expect(await game.commands!.trade(order)).toBeUndefined();
+  expect(await bought).toMatchObject({ ok: true, qty: 1 });
+  expect(await finishing).toMatchObject({ ok: true, stage: { progress: { phase: 'choice',
+    settlement: { quote: { sales: [{ stock: order.stock, qty: 1 }] } } } } });
+  expect(await game.commands!.trade(order)).toBeUndefined();
+  expect(write.mock.calls.map(([, next]) => next.phase)).toEqual(['playing', 'choice']);
 });

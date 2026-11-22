@@ -11,7 +11,7 @@ import { WcCut } from './EventModal.tsx';
 import { dateLabel, newsTag } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
-import { CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
+import { CompactFilterButton, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
 import { eventImageUrl, loadLegacyScene, type WcScene } from './watercolor.ts';
 import './dex.css';
 import { useLeave } from './motion.ts';
@@ -210,7 +210,7 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
   return (
     <div className={`event-layer dex-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={() => leave()} />
-      <div className="modal dex-modal ui-panel" role="dialog" aria-label={`사건 도감: ${name}`}>
+      <Panel className="modal dex-modal" role="dialog" aria-label={`사건 도감: ${name}`}>
         <PanelHeader title={name} icon="notebook" actions={<IconButton icon="x" label="사건 도감 닫기" ref={close} onClick={leave} />} />
         {art && <WcCut scene={art.scene} alt={art.alt} />}
         <div className="body">
@@ -262,7 +262,7 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
             })}
           </div>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

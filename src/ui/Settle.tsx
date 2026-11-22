@@ -18,7 +18,7 @@ import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 
 /** 공유 카드와 같은 결산 영수증 */
 function StatementIcon({ bad }: { bad: boolean }) {
@@ -86,7 +86,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
   return (
     <div className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal settle-modal console-dialog ui-panel" role="dialog" aria-label="오늘의 결산" inert={leaving}>
+      <Panel className="modal settle-modal console-dialog" role="dialog" aria-label="오늘의 결산" inert={leaving}>
         <PanelHeader title="오늘의 결산" icon="chart" closeLabel="결산 닫기" onClose={close} />
         <div className="body console-dialog-content">
           <div className="top">
@@ -238,12 +238,12 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
             </>
           )}
         </div>
-        <div className="btns settle-btns">
-          <button type="button" className="btn main ui-action t11b" onClick={close}>
+        <ActionRow className="settle-btns">
+          <ActionButton variant="primary" onClick={close}>
             닫기
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </ActionRow>
+      </Panel>
     </div>
   );
 }

@@ -27,6 +27,7 @@ import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
+import { ActionButton, ActionRow, Panel, SceneActionButton } from './UiChrome.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -41,7 +42,7 @@ import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
 import { pushTick, startPush } from './push.ts';
-import { nextCard, settleSeen, unseenSettle } from './popups.ts';
+import { dueSettlement, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
@@ -307,7 +308,7 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
       {enterName ? (
-        <form className="lobby-actions lobby-name ui-panel" onSubmit={submit} onKeyDown={(e) => {
+        <Panel as="form" className="lobby-actions lobby-name" onSubmit={submit} onKeyDown={(e) => {
           if (!busy && e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
         }}>
           <label className="t11b" htmlFor="player-name">이름</label>
@@ -325,10 +326,10 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           />
           {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
           <div className="lobby-form-buttons">
-            <button type="button" className="btn ui-action t11" disabled={busy} onClick={backToLobby}>뒤로</button>
-            <button type="submit" className="btn main go ui-action t11b" disabled={busy || !name.trim()}>시작하기</button>
+            <ActionButton disabled={busy} onClick={backToLobby}>뒤로</ActionButton>
+            <ActionButton type="submit" variant="start" disabled={busy || !name.trim()}>시작하기</ActionButton>
           </div>
-        </form>
+        </Panel>
       ) : (
         <div className="lobby-actions" inert={confirming}>
           {game && lastSeen && (
@@ -339,20 +340,20 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           )}
           {game ? (
             <>
-              <button type="button" className="btn main lobby-continue ui-action t11b" onClick={onContinue}>이어하기</button>
-              <button type="button" className="btn lobby-restart ui-action t11b" ref={launcher} onClick={() => setStep('confirm')}>새로하기</button>
+              <ActionButton variant="primary" className="lobby-continue" onClick={onContinue}>이어하기</ActionButton>
+              <ActionButton textSize="strong" className="lobby-restart" ref={launcher} onClick={() => setStep('confirm')}>새로하기</ActionButton>
             </>
           ) : (
-            <button type="button" className="btn main lobby-start ui-action t11b" ref={launcher} onClick={() => setStep('start')}>게임 시작</button>
+            <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
           )}
-          {onRecords && <button type="button" className="btn ui-action t11b" onClick={onRecords}>완주 기록</button>}
+          {onRecords && <ActionButton textSize="strong" onClick={onRecords}>완주 기록</ActionButton>}
         </div>
       )}
       {confirming && (
         <div className="event-layer set-layer">
           <div className="scrim" onClick={backToLobby} />
-          <div
-            className="modal set-confirm ui-panel"
+          <Panel
+            className="modal set-confirm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="lobby-restart-title"
@@ -368,11 +369,11 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           >
             <h2 className="t14 title" id="lobby-restart-title">새로 시작할까요?</h2>
             <p className="t9 sub txt" id="lobby-restart-description">이름을 입력하고 시작하면<br />지금 플레이 기록이 사라져요.</p>
-            <div className="btns">
-              <button type="button" className="btn ui-action t11" ref={cancel} onClick={backToLobby}>취소</button>
-              <button type="button" className="btn main ui-action t11b" onClick={() => setStep('restart')}>새로하기</button>
-            </div>
-          </div>
+            <ActionRow>
+              <ActionButton ref={cancel} onClick={backToLobby}>취소</ActionButton>
+              <ActionButton variant="primary" onClick={() => setStep('restart')}>새로하기</ActionButton>
+            </ActionRow>
+          </Panel>
         </div>
       )}
     </main>
@@ -804,6 +805,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
   const [story, setStory] = useState<BlindDateCardId | null>(null);
+  const deciding = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
   const storyId = blindDateCard(game, t);
@@ -974,7 +976,7 @@ export function Play({ game, firstMorning, onLobby }: {
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
   useEffect(() => chapterEdition ? undefined : startPush(game), [game]);
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
-  // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
+  // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
     if (document.hidden || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
@@ -1039,12 +1041,13 @@ export function Play({ game, firstMorning, onLobby }: {
       });
       return;
     }
-    const rec = crossedSettlement.current ?? unseenSettle(game, t);
-    const dueSettle = rec && (rec.day < t.day || t.minute >= TIME.afterClose) ? rec : undefined;
-    const showSettlement = (record: DayRecord) => {
+    const showSettlement = () => {
+      const record = dueSettlement(game, t, crossedSettlement.current);
+      if (!record) return false;
       crossedSettlement.current = undefined;
       play('settle');
       setSettle(record);
+      return true;
     };
     const showNews = () => {
       const first = readyNews[0];
@@ -1069,18 +1072,9 @@ export function Play({ game, firstMorning, onLobby }: {
       setStory(storyId);
       return true;
     };
-    if (chapterPacing) {
-      if (note || settings || fw || moreTab || ffShow || compareTime(now(game), game.life!.deadline) >= 0) return;
-      if (dueSettle && !ordering) {
-        showSettlement(dueSettle);
-        return;
-      }
-      if (blindDateUrgent(game, t) && showStory()) return;
-      if (ordering && showNews()) return;
-      if (showStory() || showNews() || ordering) return;
-    } else if (showStory()) return;
-    const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
-    if (c && (!open || !alerted.current.has(c.key))) {
+    const showLife = () => {
+      const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
+      if (!c || (open && alerted.current.has(c.key))) return false;
       const openCard = () => {
         if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== t.day) return;
         markSeen(game, `card:${c.key}`);
@@ -1092,9 +1086,18 @@ export function Play({ game, firstMorning, onLobby }: {
         alerted.current.add(c.key); // 알림을 놓치면 폰을 닫을 때 모달로 뜬다
         setAlert({ day: chapterPacing ? t.day : undefined, tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
       } else openCard();
-      return;
+      return true;
+    };
+    const deadline = game.life?.deadline;
+    const paused = !!deadline && !!(note || settings || fw || moreTab || ffShow || compareTime(now(game), deadline) >= 0);
+    const showPopup = { settlement: showSettlement, story: showStory, news: showNews, life: showLife };
+    for (const popup of scheduledPopupOrder(deadline && {
+      paused,
+      ordering: !!ordering,
+      urgentStory: !paused && !!ordering && blindDateUrgent(game, t),
+    })) {
+      if (showPopup[popup]()) return;
     }
-    if (!chapterPacing && !showNews() && dueSettle) showSettlement(dueSettle);
   });
   // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).
   // 게임을 연 뒤에 온 것만. 친구 창이 열려 있으면 목록의 점으로 충분해서 띄우지 않는다. 누르면 그 친구와의 대화로
@@ -1142,7 +1145,10 @@ export function Play({ game, firstMorning, onLobby }: {
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
-    const id = setInterval(() => setT(tick(game)), 1000);
+    const id = setInterval(() => {
+      // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
+      if (!deciding.current) setT(tick(game));
+    }, 1000);
     return () => clearInterval(id);
   }, [game]);
 
@@ -1602,12 +1608,20 @@ export function Play({ game, firstMorning, onLobby }: {
     }
     setT(result.to);
   };
-  const decide = (decision: LifeDecision) => {
-    const result = commitLifeDecision(game, decision);
-    setCard(null);
-    setFork(null);
-    if (result) showReceipt(result);
-    else setT(tick(game));
+  useLayoutEffect(() => () => { deciding.current = false; }, [game]);
+  const decide = async (decision: LifeDecision) => {
+    if (deciding.current) return;
+    deciding.current = true;
+    try {
+      const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
+      if (!deciding.current) return;
+      setCard(null);
+      setFork(null);
+      if (result) showReceipt(result);
+      else setT(tick(game));
+    } finally {
+      deciding.current = false;
+    }
   };
   const dismissStory = () => {
     if (storyKey) markSeen(game, storyKey);
@@ -1727,14 +1741,14 @@ export function Play({ game, firstMorning, onLobby }: {
         )}
       </div>
       {canSleep && (
-        <button type="button" className="sleep px6 t11b" ref={sleepButton} onClick={sleepNow}>
+        <SceneActionButton ref={sleepButton} onClick={sleepNow}>
           잠자기
-        </button>
+        </SceneActionButton>
       )}
       {canWork && (
-        <button type="button" className="sleep work px6 t11b" onClick={() => goWork()}>
+        <SceneActionButton className="work" onClick={() => goWork()}>
           {retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기'}
-        </button>
+        </SceneActionButton>
       )}
       {away && !anim && (
         <BackView
@@ -1831,6 +1845,7 @@ export function Play({ game, firstMorning, onLobby }: {
         <LifeCardModal t={t} shown={card} preview={card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {
+            if (deciding.current) return;
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             setCard(null);
           }}

@@ -1,0 +1,28 @@
+import type { GameTime } from '../engine/clock.ts';
+import { buy, sell, type CHAPTER_TRADE_RULES, type PayMode, type TradeResult } from '../engine/player.ts';
+import { traded } from './calls.ts';
+import type { ChoiceReceipt, Game, LifeDecision } from './game.ts';
+import type { NewsEntry } from './news.ts';
+
+export interface TradeOrder {
+  stock: string;
+  side: 'buy' | 'sell';
+  qty: number;
+  pay: PayMode;
+  at: GameTime;
+  news?: NewsEntry;
+}
+
+export interface GameCommands {
+  trade(order: TradeOrder): Promise<TradeResult | undefined>;
+  decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
+}
+
+export function applyOrder(game: Game, order: TradeOrder, rules: typeof CHAPTER_TRADE_RULES): TradeResult {
+  const { stock, side, qty, pay, at, news } = order;
+  const result = side === 'buy'
+    ? buy(game.account, game.world, at, stock, qty, pay, rules)
+    : sell(game.account, game.world, at, stock, qty, rules);
+  if (result.ok) traded(game, stock, side, result.price, at, news);
+  return result;
+}

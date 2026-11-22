@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-11-22 게임 구조 리팩토링
+
+- 공통 UI, 팝업 표시 순서, 주문과 생활 선택의 저장, 브라우저·서버 알림 조건, 서버 라우트와 계좌 엔진을 단계별로 정리했다. [작업 브랜치와 검수 기록](handoff/features/game-architecture-refactor.md) · [PR #36](https://github.com/dhkim1522/stuck-again-today/pull/36)
+- 앱 테스트 433개, 서버 단위 24개, 서버 통합 124개 통과. 시드 3개에서 각각 25거래일의 계좌 저장과 자산 평가가 이전과 일치했다. Chrome에서 결산 뒤 생활 카드, 1주 매수와 저장, 두 탭 충돌과 최신 기록 복구를 확인했다.
+- `a181653`을 배포했다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/) Worker 버전 `c4ae8cf9-a510-4a12-b295-b5b92c43642b`, [공개 API](https://stuck-again-today-api.dhplay.workers.dev/api) Worker 버전 `e36f5caa-fc53-4e36-967c-8a25f1e07da6`이다. 공개 게임의 HTML·JS·CSS·서비스 워커·시장 자료가 검수 빌드와 일치했고, 실제 1주 주문과 재접속 로비의 이어하기를 확인했다. 공개 API의 상태, 한국 시각, 미로그인 401 응답을 확인했다. 실기기 푸시는 미검수다.
+
 ## 2026-11-22 2.0 내 투자와 자산 화면
 
 - 하단 띠와 내 주식에는 보유 주식의 평가액을 내 투자로 표시한다. 내 주식의 주문 가능 금액은 펼치기 없이 표시한다. 더보기 자산에는 총 자산, 투자 원금·현재 금액·평가 손익, 보유 현금과 월별 수입·지출을 표시한다. 지출을 기본 탭으로 열고 실제 지급한 월세만 표시한다. [기능 인수인계](handoff/features/investment-asset-layout.md) · [PR #33](https://github.com/dhkim1522/stuck-again-today/pull/33)

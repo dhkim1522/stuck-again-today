@@ -51,12 +51,12 @@
 }
 .nb-balance strong { font-size: 30px; line-height: 1.12; overflow-wrap: anywhere; }
 .nb-balance strong small { font-size: 17px; margin-left: 3px; }
-.nb-asset-cash { overflow-wrap: anywhere; }
 .nb-chapter-assets { padding: 12px 0; border-block: 1px solid var(--line); }
 .nb-chapter-assets h3, .nb-asset-month { margin: 0; font-size: 18px; line-height: 22px; }
 .nb-chapter-assets dl { display: grid; gap: 4px; margin: 8px 0 0; }
-.nb-chapter-assets dd { margin: 0 0 0 auto; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.nb-chapter-assets dd, .nb-chapter-cash dd { margin: 0 0 0 auto; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .nb-chapter-assets dd.sub { color: var(--ink); }
+.nb-chapter-cash { margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); font-weight: 700; }
 .nb-asset-month { margin-top: 12px; }
 .nb-budget-totals {
   display: grid;
@@ -74,7 +74,7 @@
   border-radius: 3px;
   text-align: left;
 }
-.nb-budget-total[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--sun); }
+.nb-budget-total:is([aria-expanded="true"], [aria-selected="true"]) { box-shadow: inset 0 -2px 0 var(--sun); }
 .nb-budget-label { display: flex; align-items: center; gap: 3px; justify-content: space-between; color: var(--sub); }
 .nb-budget-label .icon { flex: none; }
 .nb-budget-total[aria-expanded="true"] .icon { transform: rotate(180deg); }

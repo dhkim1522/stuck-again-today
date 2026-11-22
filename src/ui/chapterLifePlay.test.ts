@@ -1,7 +1,12 @@
 import { expect, it, vi } from 'vitest';
-import { LIFE_AGES } from '../engine/chapterLife.ts';
-import { createChapterProgress, isChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { ARRIVAL_TEST_MARKET } from '../data/chapterMarkets.ts';
+import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
+import { LIFE_AGES } from '../engine/chapterLife.ts';
+import { openChapterMarket } from '../engine/chapterMarket.ts';
+import { advanceChapter, chooseChapterLife, createChapterProgress, isChapterProgress,
+  startArrivedChapter, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { chapterMarketVersion } from '../engine/checkpoints.ts';
 import { CHAPTER_TRADE_RULES, buy, investProfit, sell } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
@@ -159,6 +164,50 @@ it.each(['goal', 'deadline'] as const)('과거 %s 정산의 선택과 도착을 
     expect(write).toHaveBeenCalledTimes(1);
     expect(resumedArrival.stage.progress.history[0]).toMatchObject(savedChoice.settlement);
     expect(await resumedArrival.stage.start()).toMatchObject({ ok: true, session: { game: { life: { age: 35 } } } });
+    expect(write).toHaveBeenCalledTimes(2);
+  } finally {
+    load.mockRestore();
+    write.mockRestore();
+  }
+});
+
+it('2029년 검수용 저장의 두 번째 장을 복구해 구 시세 규격으로 45세를 시작한다', async () => {
+  const original = openChapterMarket(firstMarket, HOLIDAYS);
+  const firstGame = newGame('이전 검수 저장', firstMarket.entryDate, original.world);
+  const first = createChapterProgress('old-review', { market: firstMarket, age: 29, target: 0 }, firstGame.account);
+  const firstSettlement = advanceChapter(first, original, firstGame.clock.game);
+  if (!firstSettlement.ok) throw Error(firstSettlement.reason);
+
+  const { seed, startDate, entryDate } = ARRIVAL_TEST_MARKET;
+  const candidateMarket = { seed, startDate, entryDate, dataVersion: chapterMarketVersion(seed, startDate, HOLIDAYS) };
+  const candidate = openChapterMarket(candidateMarket, HOLIDAYS);
+  const oldGame = newGame(firstGame.name, entryDate, candidate.world);
+  oldGame.clock.speed = 4;
+  const oldArrival = chooseChapterLife(firstSettlement.next, { id: 'one', cost: 0 }, cash => {
+    oldGame.account.cash = oldGame.account.base = cash;
+    return { ...candidate, market: candidateMarket, age: 32, target: 0, account: oldGame.account };
+  });
+  if (!oldArrival.ok) throw Error(oldArrival.reason);
+  const oldPlaying = startArrivedChapter(oldArrival.next);
+  if (!oldPlaying.ok) throw Error(oldPlaying.reason);
+  const oldSettlement = advanceChapter(oldPlaying.next, candidate, oldGame.clock.game);
+  if (!oldSettlement.ok) throw Error(oldSettlement.reason);
+
+  const savedChoice = { ...oldSettlement.next, play: playState(oldGame) };
+  const load = vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: savedChoice });
+  const write = vi.spyOn(chapterStore, 'saveChapter').mockImplementation(async (_cursor, next) => ({ ok: true, progress: next }));
+  try {
+    const resumed = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!resumed.ok || resumed.stage?.phase !== 'choice') throw Error('검수용 정산 복구 실패');
+    expect(resumed.stage.progress.age).toBe(35);
+    const arrived = await enterNextAge(resumed.stage);
+    if (!arrived.ok) throw Error(arrived.reason);
+    const next = arrived.stage.progress;
+    expect(next).toMatchObject({ age: 45, chapter: 3, startCash: oldSettlement.next.account.cash,
+      market: { entryDate: '2042-01-13' }, play: { clock: { speed: 4 } } });
+    expect(next.market.dataVersion).toBe(chapterMarketVersion(next.market.seed, next.market.startDate, HOLIDAYS));
+    expect(next.history[1]?.market).toEqual(candidateMarket);
+    expect(await arrived.stage.start()).toMatchObject({ ok: true, session: { game: { life: { age: 45 } } } });
     expect(write).toHaveBeenCalledTimes(2);
   } finally {
     load.mockRestore();

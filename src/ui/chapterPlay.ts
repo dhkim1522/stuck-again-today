@@ -14,7 +14,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
 import { blindDateFinalFacts } from './blindDate.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
-import { firstMarket, lifeMarkets, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
+import { firstMarket, lifeMarkets, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applySkipToday } from './skipToday.ts';
 import { commitLifeDecision, newGame, now, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
@@ -336,13 +336,14 @@ export async function resumeChapter(onProblem: OnProblem) {
 }
 
 function firstChapter(name: string, life: boolean) {
-  const market = openChapterMarket(firstMarket, HOLIDAYS);
-  const game = newGame(name, firstMarket.entryDate, market.world);
+  const settings = life ? lifeMarkets[0]! : firstMarket;
+  const market = openChapterMarket(settings, HOLIDAYS);
+  const game = newGame(name, settings.entryDate, market.world);
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;
   if (life) game.account.lifeEventAge = age;
-  const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target: life ? 0 : target, age }, game.account);
+  const chapter = createChapterProgress(crypto.randomUUID(), { market: settings, target: life ? 0 : target, age }, game.account);
   const next = { ...chapter, ...(life ? { facts: [] } : {}), play: playState(game) };
   return { game, next, market };
 }
@@ -364,7 +365,7 @@ export type LifeStage = NonNullable<Extract<Awaited<ReturnType<typeof resumeChap
 
 export async function enterNextAge(stage: Extract<LifeStage, {phase: 'choice'}>) {
   const p = stage.progress;
-  const market = lifeMarkets[p.chapter];
+  const market = nextLifeMarket(p.market, p.chapter);
   const age = LIFE_AGES[p.chapter];
   if (!market || !age) return { ok: false, reason: 'unsupportedChapter' } as const;
   const opened = openChapterMarket(market, HOLIDAYS);

@@ -1,3 +1,4 @@
+import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import type { HOLIDAYS } from '../data/holidays.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from './calendar.ts';
 import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
@@ -28,14 +29,20 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
   checkDate(market.startDate);
   checkDate(market.entryDate);
   for (const holiday of holidays) checkDate(holiday.date);
-  const dataVersion = chapterMarketVersion(market.seed, market.startDate, holidays);
-  if (dataVersion !== market.dataVersion) throw new Error('Chapter market data version mismatch');
+  const dataVersion = market.dataVersion;
+  const balanced = dataVersion === chapterMarketVersion(market.seed, market.startDate, holidays, true);
+  if (!balanced && dataVersion !== chapterMarketVersion(market.seed, market.startDate, holidays)) {
+    throw new Error('Chapter market data version mismatch');
+  }
   const calendar = new Calendar(market.startDate, holidays);
   if (calendar.dateOf(0) !== market.startDate) throw new RangeError('Market start date is closed');
   const entryDay = calendar.indexOf(market.entryDate);
   if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
 
-  const world = new World({ seed: market.seed, calendar, events: createEventSource(undefined, 'barClose') });
+  const world = new World({
+    seed: market.seed, calendar, events: createEventSource(undefined, 'barClose', balanced),
+    balance: balanced ? CHAPTER_VOLATILITY : undefined,
+  });
   if (saved) {
     const days = checkpointDays(entryDay);
     if (saved.dataVersion !== dataVersion || saved.entryDate !== market.entryDate ||

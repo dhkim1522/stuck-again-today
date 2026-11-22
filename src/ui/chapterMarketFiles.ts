@@ -9,8 +9,8 @@ import { chapterMarketVersion } from '../engine/checkpoints.ts';
 const urls = import.meta.glob<string>('@chapter-market-assets/arrival-test.json', { eager: true, query: '?url', import: 'default' });
 const hashes = import.meta.glob<string>('@chapter-market-assets/arrival-test.integrity', { eager: true, query: '?raw', import: 'default' });
 
-function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVersion'>): ChapterMarket {
-  return { seed, startDate, entryDate, dataVersion: chapterMarketVersion(seed, startDate, HOLIDAYS) };
+function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVersion'>, balanced = false): ChapterMarket {
+  return { seed, startDate, entryDate, dataVersion: chapterMarketVersion(seed, startDate, HOLIDAYS, balanced) };
 }
 
 function sameMarket(a: ChapterMarket, b: ChapterMarket): boolean {
@@ -19,13 +19,23 @@ function sameMarket(a: ChapterMarket, b: ChapterMarket): boolean {
 
 export const firstMarket = withVersion(FIRST_CHAPTER);
 // 각 시대는 해당 해 1월 둘째 월요일에 시작한다. 첫 장 이후의 시장은 같은 시드에서 재현한다.
-export const lifeMarkets = [firstMarket, ...[2032, 2042, 2052, 2064].map(year => {
+const lifeMarketDates = [FIRST_CHAPTER, ...[2032, 2042, 2052, 2064].map(year => {
   const jan = new Date(Date.UTC(year, 0, 1));
   const monday = 1 + (8 - jan.getUTCDay()) % 7;
   const date = (day: number) => new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10);
-  return withVersion({ seed: 'life-' + year, startDate: date(monday), entryDate: date(monday + 7) });
+  return { seed: 'life-' + year, startDate: date(monday), entryDate: date(monday + 7) };
 })];
+export const lifeMarkets = lifeMarketDates.map(market => withVersion(market, true));
+const previousLifeMarkets = lifeMarketDates.map(market => withVersion(market));
 const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
+
+/** 이미 시작한 판은 다음 나이에서도 시작할 때의 시장 규격을 쓴다. */
+export function nextLifeMarket(current: ChapterMarket, chapter: number): ChapterMarket | undefined {
+  if (lifeMarkets.some(known => sameMarket(current, known))) return lifeMarkets[chapter];
+  if (sameMarket(current, candidateMarket) || previousLifeMarkets.some(known => sameMarket(current, known))) {
+    return previousLifeMarkets[chapter];
+  }
+}
 
 type MarketFiles = { holidays: typeof HOLIDAYS; checkpoints?: ChapterCheckpoints };
 export type ResolveChapterMarket = (market: ChapterMarket) => MarketFiles | Promise<MarketFiles>;
@@ -49,7 +59,8 @@ async function fetchCandidate(): Promise<MarketFiles> {
 
 /** 첫 장은 즉시 연다. 검수용 다음 장의 자료는 그 시장을 요청할 때만 읽는다. */
 export function loadChapterMarketFiles(market: ChapterMarket): MarketFiles | Promise<MarketFiles> {
-  if (lifeMarkets.some(known => sameMarket(market, known))) return { holidays: HOLIDAYS };
+  if (lifeMarkets.some(known => sameMarket(market, known)) ||
+      previousLifeMarkets.some(known => sameMarket(market, known))) return { holidays: HOLIDAYS };
   if (!sameMarket(market, candidateMarket)) throw new Error('Unsupported market');
   loadingCandidate ??= fetchCandidate().finally(() => { loadingCandidate = undefined; });
   return loadingCandidate;

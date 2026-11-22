@@ -13,7 +13,7 @@
 
 import { MARKET } from '../data/market.ts';
 import { TIME } from '../data/time.ts';
-import { CHARACTERS } from '../data/characters.ts';
+import { CHARACTERS, type Character, type CharacterId } from '../data/characters.ts';
 import type { StockDef } from '../data/stocks.ts';
 import { Rng } from './rng.ts';
 import { priceLimits, roundToTick } from './ticks.ts';
@@ -162,7 +162,7 @@ function ouStep(x: number, halfLife: number, sd: number, dt: number, z: number):
 
 // ───────────────────────── 세력 ─────────────────────────
 
-function pumpDayStart(p: PumpState, def: StockDef, rng: Rng): void {
+function pumpDayStart(p: PumpState, ch: Character, rng: Rng): void {
   const P = MARKET.pump;
   const next = (phase: PumpPhase, days: number, target: number) => {
     p.phase = phase;
@@ -178,7 +178,6 @@ function pumpDayStart(p: PumpState, def: StockDef, rng: Rng): void {
     range[0] + Math.floor(u * (range[1] - range[0] + 1));
 
   if (p.phase === 'idle') {
-    const ch = CHARACTERS[def.character];
     if (ch.pumpChance > 0 && r[0] < ch.pumpChance) {
       next('accumulate', days(P.accumulate.days, r[1]), lerp(P.accumulate.rise, r[2]));
     }
@@ -189,7 +188,7 @@ function pumpDayStart(p: PumpState, def: StockDef, rng: Rng): void {
     return;
   }
   if (p.dayInPhase < p.days) return;
-  if (p.phase === 'accumulate') next('pump', days(P.pump.days, r[1]), p.level + lerp(CHARACTERS[def.character].pumpRise, r[2]));
+  if (p.phase === 'accumulate') next('pump', days(P.pump.days, r[1]), p.level + lerp(ch.pumpRise, r[2]));
   else if (p.phase === 'pump') next('dump', days(P.dump.days, r[1]), lerp(P.dump.to, r[2]));
   else if (p.phase === 'dump') next('fade', 0, 0);
 }
@@ -210,6 +209,11 @@ export interface DayContext {
   closedDays: number;
   stocks: StockDef[];
   impulses: ScheduledImpulse[];
+  balance?: {
+    characters: Partial<Record<CharacterId, Partial<Character>>>;
+    stockMoodHalfLife: number;
+    pumpVolBoost: number;
+  };
 }
 
 /**
@@ -217,8 +221,10 @@ export interface DayContext {
  * 같은 (seed, day, 시작 상태, 충격 목록)이면 항상 같은 결과가 나온다.
  */
 export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
-  const { seed, day, stocks } = ctx;
+  const { seed, day, stocks, balance } = ctx;
   const M = MARKET;
+  const stockMoodHalfLife = balance?.stockMoodHalfLife ?? M.stockMood.halfLife;
+  const pumpVolBoost = balance?.pumpVolBoost ?? M.pump.volBoost;
 
   const marketRng = Rng.of(seed, 'market-mood', day);
   for (const def of stocks) if (!(def.sector in state.sectorMood)) state.sectorMood[def.sector] = 0;
@@ -243,6 +249,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
   // 하루 시작: 세력 단계 정하기, 상·하한가 계산
   const per: {
     def: StockDef;
+    ch: Character;
     s: StockState;
     rng: Rng;
     out: StockDay;
@@ -256,10 +263,13 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
     }
     if (!(def.sector in state.sectorMood)) state.sectorMood[def.sector] = 0;
     const s = state.stocks[def.id]!;
-    pumpDayStart(s.pump, def, Rng.of(seed, 'pump', def.id, day));
+    const base = CHARACTERS[def.character];
+    const ch = balance ? { ...base, ...balance.characters[def.character] } : base;
+    pumpDayStart(s.pump, ch, Rng.of(seed, 'pump', def.id, day));
     const { upper, lower } = priceLimits(s.base, M.priceLimit);
     per.push({
       def,
+      ch,
       s,
       rng: Rng.of(seed, 'stock', def.id, day),
       goal: pumpDayGoal(s.pump),
@@ -290,8 +300,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       state.sectorMood[id] = ouStep(state.sectorMood[id]!, M.sectorMood.halfLife, M.sectorMood.sd, dt, sectorRng[id]!.normal());
     }
     for (const p of per) {
-      const { def, s, rng } = p;
-      const ch = CHARACTERS[def.character];
+      const { def, ch, s, rng } = p;
       const z1 = rng.normal();
       const z2 = rng.normal();
       const z3 = rng.normal();
@@ -313,8 +322,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
 
       // 2겹. 종목 분위기 (세력이 띄우고 던질 때는 더 크게 흔들림)
       const pumping = s.pump.phase === 'pump' || s.pump.phase === 'dump';
-      const msd = ch.moodSd * (pumping ? M.pump.volBoost : 1);
-      s.mood = ouStep(s.mood, M.stockMood.halfLife, msd, dt, z2);
+      const msd = ch.moodSd * (pumping ? pumpVolBoost : 1);
+      s.mood = ouStep(s.mood, stockMoodHalfLife, msd, dt, z2);
 
       // 3겹. 선반영
       let antic = 0;

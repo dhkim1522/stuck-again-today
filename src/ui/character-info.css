@@ -1,16 +1,5 @@
-#stage .character-info {
-  --character-top: calc(90px + var(--speed-touch));
-  top: var(--character-top);
-  height: auto;
-  max-height: calc(100% - var(--character-top) - 12px);
-  overflow: hidden;
-}
-
 .character-info-content {
   padding: 12px 12px 14px;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .character-info-card {
@@ -29,10 +18,13 @@
   background: linear-gradient(#3b4b61, #263148);
 }
 
-.character-info-portrait img {
-  display: block;
+.character-info-portrait > :is(img, .character-portrait) {
   width: 100%;
   height: clamp(140px, calc(var(--stage-height) - 368px), 214px);
+}
+
+.character-info-portrait > img {
+  display: block;
   object-fit: contain;
 }
 
@@ -55,7 +47,8 @@
 }
 
 .character-info-card dd:last-child { margin-bottom: 0; }
-.character-info-card .character-age { color: var(--sun); font-size: 26px; }
+.character-info-card .character-age { color: var(--sun); }
+.character-info-card time { white-space: nowrap; }
 
 .character-day {
   box-sizing: border-box;

@@ -3,15 +3,19 @@
 // 게임 시계는 저장하지 않고 계산한다: 마지막으로 맞춘 (게임 시각, 현실 시각) + 그사이 흐른 현실 시간 × 배속.
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
+import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition } from '../edition.ts';
+import type { CharacterAppearance } from '../data/characterAppearance.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
-import { advance, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
+import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
+import type { GameCommands } from './gameCommands.ts';
+import type { ChapterBreaking } from './chapterBreaking.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
 import { WORLD_NOTICE } from '../data/guide.ts';
 import { EVENTS } from '../data/events.ts';
@@ -26,21 +30,17 @@ import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
-/** 배속: 위쪽 시계 아래 단추에서 1·2·4배 순환. 테스트 도구에서는 더 빠르게도 */
+/** 위쪽 시계 아래 단추에서 기존 판은 1·2·4배 순환, 2.0은 1~5배에서 선택. */
 export type Speed = 1 | 2 | 4;
 export const SPEEDS: Speed[] = [1, 2, 4];
+export const CHAPTER_SPEEDS = [1, 2, 3, 4, 5] as const;
+export const TEST_SPEEDS = [10, 60, 600] as const;
 
 /**
  * 설정에서 실제 테스트 도구(시간 넘기기, 빠르게 감기)를 실행할 수 있다. 공개 판에서는 별도 테스트 판 주소로 안내한다.
- * 공개 판(npm run build:public, vite --mode public)만 끈다. 사용자 테스트 판(build:test)·플레이 아티팩트(build)·개발 서버는 켠다
+ * 기존 판의 사용자 테스트판(build:test)·플레이 아티팩트(build)·개발 서버에서 켠다.
  */
-export const TEST_TOOLS = (() => {
-  try {
-    return import.meta.env?.MODE !== 'public';
-  } catch {
-    return true;
-  }
-})();
+export const TEST_TOOLS = !chapterEdition && import.meta.env?.MODE !== 'public';
 
 /** 테스트 배포에서만 열며, 체험의 매매와 선택은 이 창에서만 보관한다. */
 export const firstDayTrial = import.meta.env.MODE === 'testing' && new URLSearchParams(location.search).get('first-day') === '1';
@@ -51,7 +51,7 @@ interface Clock {
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
-  /** 배속 (위쪽의 1배·2배·4배, 테스트 탭은 더 빠르게도). 창을 닫아 둔 동안도 이 배속으로 흐른다 */
+  /** 현재 배속. 창을 닫아 둔 동안도 이 배속으로 흐른다. */
   speed: number;
 }
 
@@ -113,6 +113,16 @@ export interface GuideState {
 }
 
 export interface Game {
+  commands?: GameCommands;
+  appearance?: CharacterAppearance;
+  life?: {
+    chapter: number;
+    age: number;
+    startCash: number;
+    deadline: GameTime;
+    readonly facts: readonly LifeFact[];
+    commit(fact: Omit<LifeFact, 'chapter' | 'age'>, apply?: (draft: Game) => void | false): Promise<boolean>;
+  };
   world: GameWorld;
   persist?: () => Promise<boolean>;
   name: string;
@@ -129,6 +139,8 @@ export interface Game {
   note?: NoteState;
   calls?: Call[];
   firstDayPhase?: FirstDayPhase;
+  /** 이 거래일 실제 자동으로 연 속보. 2.0 진행 저장과 함께 보존한다. */
+  breaking?: ChapterBreaking;
   /** 다음 소식까지 감는 중 (fastForward.ts, 저장하지 않는다) */
   ff?: FastForward;
 }
@@ -473,7 +485,7 @@ function devCredit(g: Game): void {
 
 export function newGame(name: string, startDate: string, market = world): Game {
   const account = newAccount(market, startDate);
-  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
+  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: chapterEdition ? 2 : 1 }, seen: [], guide: newGuide() };
 }
 
 /** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */
@@ -520,7 +532,7 @@ export function restoreSave(data: string): Game | null {
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
-  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase };
+  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking };
 }
 
 export function saveData(g: Game): string {
@@ -565,12 +577,16 @@ export function markSeen(g: Game, id: string): void {
 
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
-  if (g.ff) return ffAt(g.ff, realMs);
+  if (g.ff) return capTime(g, ffAt(g.ff, realMs));
   if (frozenAt != null) {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
     return devSpeed ? advance(at, realMsToGameMinutes(Math.max(0, realMs - devStart), devSpeed)) : at;
   }
-  return advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed));
+  return capTime(g, advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed)));
+}
+
+function capTime(g: Game, at: GameTime): GameTime {
+  return g.life && compareTime(at, g.life.deadline) >= 0 ? { ...g.life.deadline } : at;
 }
 
 /** 지금까지 지나간 일을 정산한다. 바뀐 것이 있으면 저장 */
@@ -611,7 +627,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
     minutes = MILESTONES.find((m) => m.id === decision.id)![decision.pick].minutes ?? 0;
   }
   const cash = g.account.cash - before;
-  const to = advance(from, minutes);
+  const to = capTime(g, advance(from, minutes));
   if (minutes) {
     g.clock = { ...g.clock, game: to, real: Date.now() };
     if (frozenAt != null) {
@@ -679,7 +695,7 @@ export function fastForwardDone(g: Game, realMs = Date.now()): boolean {
 export function skipMinutes(g: Game, minutes: number): void {
   endFastForward(g);
   const t = now(g);
-  g.clock = { ...g.clock, game: advance(t, minutes), real: Date.now() };
+  g.clock = { ...g.clock, game: capTime(g, advance(t, minutes)), real: Date.now() };
   save(g);
 }
 
@@ -692,7 +708,7 @@ export function skipTo(g: Game, minute: number): void {
 /** 시험용: 잠자기 연출 없이 다음 거래일 07:00으로 */
 export function skipToMorning(g: Game): void {
   endFastForward(g);
-  g.clock = { ...g.clock, game: sleep(now(g)), real: Date.now() };
+  g.clock = { ...g.clock, game: capTime(g, sleep(now(g))), real: Date.now() };
   save(g);
 }
 
@@ -726,7 +742,8 @@ export function canChooseWeekend(g: Game, t: GameTime): boolean {
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace }): GameTime | undefined {
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
-  const next = sleep(t);
+  const next = capTime(g, sleep(t));
+  if (compareTime(t, next) === 0) return;
   const weekendPlace = decision?.weekendPlace;
   g.weekendVisit = weekendPlace && canChooseWeekend(g, t)
     ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }

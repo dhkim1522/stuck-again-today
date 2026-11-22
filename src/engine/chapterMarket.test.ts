@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
+import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
 import { openChapterMarket, prepareChapterCheckpoints } from './chapterMarket.ts';
 import { createChapterProgress, advanceChapter } from './chapterProgress.ts';
 import { chapterMarketVersion } from './checkpoints.ts';
 import { createEventSource } from './events.ts';
+import { historyDay } from './marketHistory.ts';
 import { newAccount, sync } from './player.ts';
 import { World } from './world.ts';
 
@@ -17,6 +19,7 @@ const market = { seed, startDate, entryDate: '2026-01-12', dataVersion: chapterM
 describe('장별 시장 진입', () => {
   it('서로 다른 두 진입일을 JSON에서 열어도 개장 전부터 다음 거래일까지 같은 시세·뉴스를 쓴다', () => {
     const direct = new World({ seed, calendar: new Calendar(startDate, holidays), events: createEventSource() });
+    const chapter = openChapterMarket(market, holidays).world;
     for (const entryDate of [market.entryDate, '2026-01-15']) {
       const setup = { ...market, entryDate };
       const saved = JSON.parse(JSON.stringify(prepareChapterCheckpoints(setup, holidays)));
@@ -26,7 +29,9 @@ describe('장별 시장 진입', () => {
       expect(entryDay).toBe(direct.calendar.indexOf(entryDate));
       for (const day of [entryDay, entryDay + 1]) {
         expect(world.calendar.dateOf(day)).toBe(direct.calendar.dateOf(day));
-        expect(world.day(day).news).toEqual(direct.day(day).news);
+        expect(world.day(day).stocks).toEqual(direct.day(day).stocks);
+        expect(world.day(day).impulses).toEqual(direct.day(day).impulses);
+        expect(world.day(day).news).toEqual(chapter.day(day).news);
         expect(world.storyAt(day)).toEqual(direct.storyAt(day));
         for (const stock of direct.listedOn(entryDate)) {
           for (const minute of [TIME.wakeMinute, TIME.regularClose, TIME.afterClose]) {
@@ -40,6 +45,68 @@ describe('장별 시장 진입', () => {
       sync(progress.account, world, at);
       expect(advanceChapter(progress, opened, at).ok).toBe(true);
     }
+  });
+
+  it('공식 발표의 즉시 충격과 소문의 점진 반영을 같은 시드에서 충격만 뺀 시세와 비교한다', () => {
+    const source = createEventSource();
+    const date = '2026-01-12';
+    const setup = { seed: TIME.worldSeed, startDate, entryDate: date, dataVersion: chapterMarketVersion(TIME.worldSeed, startDate, HOLIDAYS) };
+    const { world, entryDay: day } = openChapterMarket(setup, HOLIDAYS);
+    for (const [id, stock, diffAfter] of [
+      ['2026-01-12-c0:announce', 'ppik-pay', 0],
+      ['2026-01-12-c3:rumor', 'mirae-chips', 3],
+    ] as const) {
+      const article = world.day(day).news.find(n => n.id === id)!;
+      const before = article.minute - 1;
+      const without = new World({ seed: setup.seed, events: {
+        ...source,
+        planDay(state, ctx) {
+          const plan = source.planDay(state, ctx);
+          // 이 두 시각에는 해당 기사 한 건의 충격만 있다.
+          return { ...plan, impulses: plan.impulses.filter(i => i.minute !== before) };
+        },
+      } });
+      without.addCheckpoints([world.checkpoint(day)]);
+      for (let minute = before; minute < article.minute + diffAfter; minute++) {
+        expect(world.price(stock, { day, minute })).toBe(without.price(stock, { day, minute }));
+      }
+      const at = { day, minute: article.minute + diffAfter };
+      expect(world.price(stock, at)).toBeGreaterThan(without.price(stock, at));
+    }
+  });
+
+  it('개장 첫 분과 마지막 분의 충격은 해당 분봉이 끝날 때 공개하고 장 밖 기사는 원 시각을 쓴다', () => {
+    const source = createEventSource(undefined, 'barClose');
+    const state = source.initial();
+    const minutes = [479, 480, 1199, 1199, 1200, 1201];
+    state.active = minutes.map((minute, i) => ({
+      id: 'boundary-' + i, template: 'earnings', stage: 'rumor', stock: 'mirae-chips',
+      step: 0, startedOn: startDate, dueDay: 0, dueMinute: minute,
+    }));
+    const ctx = { seed, date: startDate, day: 0, stocks: STOCKS, closedDates: [] };
+    const plan = source.planDay(state, ctx);
+    const articles = plan.news.filter(n => n.story.startsWith('boundary-') && n.stage === 'rumor');
+    expect(articles.map(n => n.id)).toEqual(minutes.map((_, i) => 'boundary-' + i + ':rumor'));
+    expect(articles.map(n => n.minute)).toEqual([479, 481, 1200, 1200, 1200, 1201]);
+    const impacts = plan.impulses.filter(i => i.kind === 'anticipate' && i.key.startsWith('boundary-'));
+    expect(impacts.map(i => i.minute)).toEqual([479, 480, 1199, 1199]);
+  });
+
+  it('옛 아침 상태와 과거 기사 시각을 복구하면 새 자료와 같은 뉴스를 한 번만 정렬한다', () => {
+    const direct = new World({ seed, calendar: new Calendar(startDate, holidays), events: createEventSource() });
+    const saved = prepareChapterCheckpoints(market, holidays);
+    const history = saved.history!;
+    const old = structuredClone(saved);
+    old.list = saved.list.map(c => direct.checkpoint(c.day));
+    old.history!.format = 1;
+    old.history!.days.forEach((d, i) => { d.news = direct.day(history.firstDay + i).news; });
+    const upgraded = openChapterMarket(market, holidays, old);
+    const current = openChapterMarket(market, holidays, saved);
+    for (let i = history.firstDay; i < current.entryDay; i++) {
+      expect(historyDay(upgraded.world, i)).toEqual(historyDay(current.world, i));
+      expect(historyDay(current.world, i)!.news).toEqual(current.world.day(i).news);
+    }
+    expect(upgraded.world.day(upgraded.entryDay)).toEqual(current.world.day(current.entryDay));
   });
 
   it('시드·시작일·휴장표·자료 버전·진입일 또는 아침 번호가 맞지 않으면 거부한다', () => {

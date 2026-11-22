@@ -11,6 +11,7 @@ import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
 import type { GameTime } from './clock.ts';
 import {
+  BAR_DURATION_MINUTES,
   MINUTES_PER_DAY,
   cloneMarketState,
   initialMarketState,
@@ -162,7 +163,7 @@ export class World<S = null, N = never> {
 
   /** 게임 시각의 체결가. 장이 열리기 전이면 전날 마지막 가격, 끝난 뒤면 20:00 가격 */
   price(stockId: string, t: GameTime): number {
-    const idx = Math.floor(t.minute - TIME.preOpen) - 1;
+    const idx = Math.floor(t.minute - TIME.preOpen) - BAR_DURATION_MINUTES;
     if (idx < 0) {
       if (t.day === 0) return this.stocks.find((s) => s.id === stockId)!.price;
       return this.day(t.day - 1).stocks[stockId]!.close;

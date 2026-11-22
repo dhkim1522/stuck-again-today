@@ -3,9 +3,10 @@
 
 import { useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { newsTag, pct, tone } from './format.ts';
+import { dateLabel, newsTag, pct, tone } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
+import { CompactFilterButton } from './UiChrome.tsx';
 import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
 
 export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (e: NewsEntry) => void }) {
@@ -22,13 +23,9 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
     <div className="pane news-feed">
       <div className="news-feed-head">
         <h2 className="t14">뉴스</h2>
-        <div className="chips pane-chips" role="group" aria-label="소식 범위">
-          <button type="button" className="chip t9 px6" aria-pressed={!mine} onClick={() => setMine(false)}>
-            전체
-          </button>
-          <button type="button" className="chip t9 px6" aria-pressed={mine} onClick={() => setMine(true)}>
-            내 종목만
-          </button>
+        <div className="ui-filter-group" role="group" aria-label="소식 범위">
+          <CompactFilterButton selected={!mine} onClick={() => setMine(false)}>전체</CompactFilterButton>
+          <CompactFilterButton selected={mine} onClick={() => setMine(true)}>내 종목만</CompactFilterButton>
         </div>
       </div>
       {groups.length === 0 && (
@@ -38,7 +35,16 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
       )}
       {groups.map((g) => (
         <div key={g.date} className="news-day">
-          <div className="t9 sub day">{g.label}</div>
+          <h3 className="day">
+            {g.label === '오늘' || g.label === '어제' ? (
+              <>
+                <span>{g.label}</span>
+                <time className="news-date-detail" dateTime={g.date}>{dateLabel(g.date)}</time>
+              </>
+            ) : (
+              <time dateTime={g.date}>{g.label}</time>
+            )}
+          </h3>
           {g.items.map((e) => {
             const m = newsMove(e, t, game.world);
             return (

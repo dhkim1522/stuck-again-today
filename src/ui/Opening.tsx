@@ -11,13 +11,19 @@ import './onboard.css';
 
 const DEFAULT_AT = [0.4, 1.4];
 
-export function Opening({ name, from = 0, still = false, onDone }: { name: string; from?: number; still?: boolean; onDone: () => void }) {
+export function Opening({ name, from = 0, still = false, onDone }: {
+  name: string;
+  from?: number;
+  still?: boolean;
+  onDone?: () => void | Promise<boolean>;
+}) {
   const [idx, setIdx] = useState(from);
   /** 지금 컷에서 나타난 줄 수, 제목이 떴나, 다 나왔나 */
   const [shown, setShown] = useState(0);
   const [title, setTitle] = useState(false);
   const [full, setFull] = useState(false);
   const [veil, setVeil] = useState<{ on: boolean; ms: number }>({ on: false, ms: 300 });
+  const [saveFailed, setSaveFailed] = useState(false);
   const busy = useRef(false);
   const cut = OPENING[idx]!;
   const lines = cut.lines.map((l) => l.replace('{name}', name));
@@ -108,10 +114,20 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
       return;
     }
     if (idx < OPENING.length - 1) through(300, 450, () => setIdx(idx + 1));
-    else through(600, 0, onDone, true);
+    else finish(600);
   };
+  const finish = (ms: number) => through(ms, 0, () => {
+    busy.current = true;
+    setSaveFailed(false);
+    const retry = () => {
+      setVeil({ on: false, ms: 300 });
+      busy.current = false;
+      setSaveFailed(true);
+    };
+    void onDone?.()?.then(saved => { if (!saved) retry(); }, retry);
+  }, true);
   const skip = () => {
-    if (!still) through(400, 0, onDone, true);
+    if (!still) finish(400);
   };
 
   return (
@@ -161,6 +177,7 @@ export function Opening({ name, from = 0, still = false, onDone }: { name: strin
       >
         계속 <Icon name="r" size={18} />
       </button>
+      {saveFailed && <p className="opening-save-error px6 t9" role="alert">기록을 저장하지 못했어요. 다시 눌러 주세요.</p>}
       <div className={`veil${veil.on ? ' on' : ''}`} style={{ transitionDuration: `${veil.ms}ms` }} />
     </div>
   );

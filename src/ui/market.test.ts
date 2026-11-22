@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newAccount } from '../engine/player.ts';
+import { CHAPTER_TRADE_RULES, newAccount, portfolio, sell } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { world } = await import('./game.ts');
@@ -22,6 +22,30 @@ it('같은 날 같은 종목을 두 방식으로 팔아도 반대매매 결과�
 });
 
 describe('증권 앱이 보여 주는 값', () => {
+  it('평가 손익은 남은 종목의 손익 합과 매수원가를 기준으로 계산한다', () => {
+    const t = { day: fri, minute: 10 * 60 };
+    const other = 'geongangjeup-nara';
+    const winningAverage = world.price(id, t) - 20;
+    const losingAverage = world.price(other, t) + 100;
+    const a = newAccount(world, world.calendar.dateOf(fri));
+    a.at = t;
+    a.holdings = { [id]: { avg: winningAverage, qty: 10 }, [other]: { avg: losingAverage, qty: 20 } };
+    a.realized = 3_000;
+    a.credit = { debt: 50_000, paidThrough: 0, interest: 500 };
+
+    expect(M.holdingEvaluation(portfolio(a, world, t))).toEqual({
+      pnl: -1_800,
+      rate: -1_800 / (winningAverage * 10 + losingAverage * 20),
+    });
+
+    expect(sell(a, world, t, other, 20, CHAPTER_TRADE_RULES)).toMatchObject({ ok: true, pnl: -2_000 });
+    expect(M.holdingEvaluation(portfolio(a, world, t))).toEqual({ pnl: 200, rate: 200 / (winningAverage * 10) });
+
+    expect(sell(a, world, t, id, 10, CHAPTER_TRADE_RULES)).toMatchObject({ ok: true, pnl: 200 });
+    expect(a.realized).toBe(1_200);
+    expect(M.holdingEvaluation(portfolio(a, world, t))).toEqual({ pnl: 0, rate: 0 });
+  });
+
   it('장중 값과 오늘 등락은 전날 정규장 종가(15:30)에서 잰다', () => {
     const t = { day: fri, minute: 10 * 60 };
     const q = M.quote(id, t);

@@ -1,5 +1,7 @@
 // 서버의 수치. 코드와 따로 둔다(기획서 7장 "V3 세부 기획").
 
+import { NOTIFICATION_POLICY } from '../../src/data/notificationPolicy.ts';
+
 /** 즉석 복권: 금액과 확률 (합 1). 평균 약 1만 4천 원 */
 export const LOTTERY: { prize: number; p: number }[] = [
   { prize: 0, p: 0.5 },
@@ -97,10 +99,7 @@ export const RATE: Record<'message' | 'messageHour' | 'lookup' | 'friend', [numb
  * - subsPerUser: 한 사람의 기기 수
  */
 export const PUSH = {
-  day: 4,
-  news: 2,
-  nightFrom: 23 * 60,
-  nightTo: 7 * 60,
+  ...NOTIFICATION_POLICY,
   staleMs: 30 * 60_000,
   ttlSec: 4 * 3600,
   items: 80,

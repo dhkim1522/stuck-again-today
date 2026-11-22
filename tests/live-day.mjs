@@ -113,9 +113,9 @@ try {
   await tapEl('.bubble .bnext', 0, 900);
   check((await bubble()).includes('결산해 줘요'), '시계 단계', await bubble());
   await tapEl('.bubble .bnext', 0, 900);
-  check((await bubble()).includes('개미증권을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
+  check((await bubble()).includes('주식을 닫으면'), '폰이 열려 있으면 폰 닫기 안내(말없이 멈추지 않음)', await bubble());
   await snap('05-close', '폰 닫기 안내', await bubble());
-  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 1000); // 강조된 닫기 버튼
+  await tapEl('.sheet.open button[aria-label="주식 닫기"]', 0, 1000); // 강조된 닫기 버튼
   check((await bubble()).includes('x1 → x2 → x4'), '폰을 닫으면 배속 단계', await bubble());
   await setRegularSpeed(4);
   await tapEl('.bubble .bnext', 0, 400);
@@ -136,7 +136,7 @@ try {
         await snap('07-call', '기업 속보', t);
         await tapEl('.news-related', 0, 900);
         if (!await has('.stock-detail .act.buy:not([disabled])')) {
-          await c.eval(`document.querySelector('[aria-label="개미증권 닫기"]')?.click()`);
+          await c.eval(`document.querySelector('[aria-label="주식 닫기"]')?.click()`);
           continue;
         }
         const nmE = await c.eval(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent`);
@@ -275,7 +275,7 @@ try {
   await snap('06-repay', '갚기 화면', rp);
   await c.eval(`document.querySelector('[aria-label="내 주식으로"]')?.click()`);
   await sleep(500);
-  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 1000);
+  await tapEl('.sheet.open button[aria-label="주식 닫기"]', 0, 1000);
   await testTab('19:59');
   check(await until(`!!document.querySelector('.settle-modal')`, 60000, 500), '이튿날 20:00 결산');
   await sleep(1200);

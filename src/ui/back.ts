@@ -75,7 +75,7 @@ export interface BackSummary {
   spent: number;
   spentDetail: string;
   /** 돌아옴: 크게 움직인 내 종목 */
-  movers: { stock: string; change: number }[];
+  movers: { stock: string; change: number; pnl?: number }[];
   /** 주말: 다음 장이 열리면 움직일 내 종목과 그 소식 (장이 쉬어 아직 값에 반영되지 않았다) */
   watch: { stock: string; why: string; entry: NewsEntry }[];
   happened: ({ tag: string; kind: 'life'; text: string } | { kind: 'news'; entry: NewsEntry })[];
@@ -162,8 +162,12 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
 
   const p = portfolio(a, game.world, to);
   const after = p.total;
-  const movers = Object.keys(a.holdings)
-    .map((stock) => ({ stock, change: game.world.price(stock, to) / game.world.price(stock, away.from) - 1 }))
+  const movers = Object.entries(a.holdings)
+    .map(([stock, holding]) => {
+      const before = game.world.price(stock, away.from);
+      const after = game.world.price(stock, to);
+      return { stock, change: after / before - 1, pnl: game.life ? holding.qty * (after - before) : undefined };
+    })
     .sort((x, y) => Math.abs(y.change) - Math.abs(x.change))
     .slice(0, 3);
 
@@ -173,16 +177,24 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   }
   const inGap = (day: number, minute: number) => compareTime({ day, minute }, away.from) > 0 && compareTime({ day, minute }, to) <= 0;
   const ledger = a.ledger.filter((x) => inGap(x.day, x.minute));
+  const cashFlows: BackSummary['happened'] = [];
+  const recordCash = game.life ? cashFlows : happened;
+  const cardFlows: BackSummary['happened'] = [];
   // 신용 반대매매 (비운 사이에 강제로 팔렸으면 맨 앞에)
   const forced = ledger.filter((e) => e.kind === 'sell' && e.forced);
   if (forced.length) happened.unshift({ tag: '신용', kind: 'life', text: `반대매매 ${[...new Set(forced.map((e) => stockOf(e.stock!).name))].join(', ')}` });
   for (const e of ledger) {
-    if (e.kind === 'salary') happened.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
-    if (e.kind === 'rent') happened.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
+    if (e.kind === 'salary') recordCash.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
+    if (e.kind === 'rent') recordCash.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
     if (e.kind === 'card') {
       const card = LIFE_CARDS.find((c) => c.id === e.card);
-      if (card) happened.push({ tag: '생활', kind: 'life', text: `${card.title.replaceAll('{stock}', '')} ${e.amount < 0 ? '-' : '+'}${won(Math.abs(e.amount))}원` });
+      const label = card?.title.replaceAll('{stock}', '') ?? (e.card === 'blind-date' ? e.note : undefined);
+      if (label) (game.life ? cardFlows : happened).push({ tag: '생활', kind: 'life', text: `${label} ${e.amount < 0 ? '-' : '+'}${won(Math.abs(e.amount))}원` });
     }
+  }
+  if (game.life && !away.weekend) {
+    const living = ledger.reduce((total, e) => e.kind === 'living' ? total - e.amount : total, 0);
+    if (living > 0) cashFlows.push({ tag: '생활', kind: 'life', text: `생활비 -${won(living)}원` });
   }
 
   // 주말: 장이 쉬었으니 자산 변화 대신 쉰 날 동안 나간 돈.
@@ -200,7 +212,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
         spent += e.amount;
         // 이름: 확인만 하는 카드는 돈 한 줄의 이름표("축의금"), 고르는 카드는 카드 제목 (선택지 이름은 "10만 원"처럼 금액이라)
         const card = LIFE_CARDS.find((c) => c.id === e.card);
-        const name = e.kind === 'rent' ? '월세' : (card?.label ?? card?.title.replaceAll('{stock}', '').trim());
+        const name = e.kind === 'rent' ? '월세' : (card?.label ?? card?.title.replaceAll('{stock}', '').trim() ?? (e.card === 'blind-date' ? e.note : undefined));
         if (name && !parts.includes(name)) parts.push(name);
       }
     }
@@ -257,7 +269,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     spentDetail: parts.join(' · '),
     movers,
     watch,
-    happened: happened.slice(0, 4),
+    happened: [...cashFlows, ...cardFlows, ...happened].slice(0, 4),
     ongoing: ongoingHeadline(a, cond.events.ongoing, news, to, game.world),
     line: line?.line ?? null,
     nextDay,

@@ -1,6 +1,6 @@
 import { SECTORS } from '../data/sectors.ts';
 import { MINUTES_PER_DAY, type MarketDay, type StockDay } from './market.ts';
-import type { NewsItem } from './events.ts';
+import { upgradeChapterNewsTimes, type NewsItem } from './events.ts';
 import type { GameWorld } from './player.ts';
 
 export const HISTORY_DAYS = 63;
@@ -23,8 +23,8 @@ export interface HistoryDay {
 }
 
 export interface MarketHistory {
-  /** 15분 표본 순서나 거래일 자료 형식이 바뀌면 올린다. */
-  format: 1;
+  /** 1은 사건 발생 시각, 2는 기사 공개 시각을 저장한다. */
+  format: 1 | 2;
   dataVersion: string;
   entryDate: string;
   firstDay: number;
@@ -57,12 +57,17 @@ function validHistoryDay(world: GameWorld, day: HistoryDay, date: string) {
 
 export function attachHistory(world: GameWorld, dataVersion: string, entryDay: number, history: MarketHistory) {
   const first = Math.max(0, entryDay - HISTORY_DAYS);
-  if (history?.format !== 1 || history.dataVersion !== dataVersion || history.entryDate !== world.calendar.dateOf(entryDay) ||
+  if ((history?.format !== 1 && history?.format !== 2) || history.dataVersion !== dataVersion || history.entryDate !== world.calendar.dateOf(entryDay) ||
       history.firstDay !== first || !Array.isArray(history.days) || history.days.length !== entryDay - first ||
       !history.days.every((d, i) => validHistoryDay(world, d, world.calendar.dateOf(first + i)))) {
     throw new Error('Chapter history mismatch');
   }
-  byWorld.set(world, structuredClone(history));
+  const copy = structuredClone(history);
+  if (copy.format === 1) {
+    for (const day of copy.days) day.news = upgradeChapterNewsTimes(day.news, day.date, world.listedOn(day.date));
+    copy.format = 2;
+  }
+  byWorld.set(world, copy);
 }
 
 export function historyDay(world: GameWorld, day: number): HistoryDay | undefined {

@@ -186,6 +186,7 @@ music.push(await measureSong('evening', '곡 evening', { ...base, minute: 18 * 6
 music.push(await measureSong('evening', '곡 evening 비', { ...base, minute: 18 * 60 + 20, rain: true }));
 music.push(await measureSong('evening', '곡 evening 눈', { ...base, minute: 18 * 60 + 20, snow: true }));
 music.push(await measureSong('home', '곡 home', { ...base, minute: 20 * 60 }));
+music.push(await measureSong('ending', '곡 ending', { ...base, minute: 20 * 60 }));
 for (const id of Object.keys(STINGERS)) music.push(await measureStinger(id));
 
 // 판정

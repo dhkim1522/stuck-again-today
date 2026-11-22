@@ -13,7 +13,7 @@ import { devFlags } from './game.ts';
 import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 import { eventImageUrl } from './watercolor.ts';
 import './event-layout.css';
 
@@ -63,27 +63,27 @@ export function LifeCardModal({
   const [leaving, close] = useLeave(onClose, shown);
   const showCosts = card.choices?.some((choice) => choice.cash !== 0);
   const actions = (
-    <div className="btns">
+    <ActionRow>
       {card.choices && picked == null ? (
         card.choices.map((choice, i) => (
-          <button key={choice.label} type="button" className="btn ui-action t11" onClick={() => choose(i as 0 | 1)}>
+          <ActionButton key={choice.label} onClick={() => choose(i as 0 | 1)}>
             {choice.label}
             {duration.perChoice && <ChoiceDuration minutes={choice.minutes} />}
             {showCosts && !/^[\d,]+(?:만)?\s*원$/.test(choice.label) && <span className={`life-choice-cost ${tone(choice.cash) || 'sub'}`}>{signedWon(choice.cash)}</span>}
-          </button>
+          </ActionButton>
         ))
       ) : (
-        <button type="button" className="btn main ui-action t11b" onClick={close}>
+        <ActionButton variant="primary" onClick={close}>
           확인
-        </button>
+        </ActionButton>
       )}
-    </div>
+    </ActionRow>
   );
 
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className={`modal card-modal scene-event-card ui-panel${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
+      <Panel className={`modal card-modal scene-event-card${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
         <PanelHeader title="생활" icon="wallet" />
         <div className="scene-event-content">
           <div className="top">
@@ -111,7 +111,7 @@ export function LifeCardModal({
           {!hasArt && actions}
         </div>
         {hasArt && actions}
-      </div>
+      </Panel>
     </div>
   );
 }

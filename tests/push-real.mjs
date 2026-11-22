@@ -195,7 +195,7 @@ try {
     const { readFileSync } = await import('node:fs');
     const { sendPush } = await import('../server/src/push.ts');
     const k = JSON.parse(readFileSync(process.env.VAPID_FILE, 'utf8'));
-    const status = await sendPush({ endpoint: subJson.endpoint, p256dh: subJson.keys.p256dh, auth: subJson.keys.auth }, { title: '오늘도 물렸다', body: '[개미증권] 바로 보낸 시험 알림', tag: 'direct' }, { publicKey: k.public, privateKey: k.private, subject: ORIGIN }, Date.now());
+    const status = await sendPush({ endpoint: subJson.endpoint, p256dh: subJson.keys.p256dh, auth: subJson.keys.auth }, { title: '오늘도 물렸다', body: '[주식] 바로 보낸 시험 알림', tag: 'direct' }, { publicKey: k.public, privateKey: k.private, subject: ORIGIN }, Date.now());
     check(status === 201, '푸시 서비스가 받았다 (암호·VAPID 서명)', String(status));
     const list = await waitFor((x) => x.tag === 'direct', 3);
     check(!!list?.some((x) => x.tag === 'direct'), '창을 닫은 채 바로 보낸 알림이 떴다', JSON.stringify(list));
@@ -208,7 +208,7 @@ try {
   const got = await waitFor((x) => x.body.includes(want), minutes);
   const mine = got?.filter((x) => x.tag !== 'direct') ?? [];
   check(mine.some((x) => x.body.includes(want)), `창을 닫은 채 서버 알림이 왔다 (${Math.round((Date.now() - closedAt) / 1000)}초 뒤)`, JSON.stringify(got));
-  check(mine.length > 0 && mine.every((x) => x.body.startsWith('[개미증권] ') && x.title === '오늘도 물렸다'), '알림 글: "[개미증권] …", 제목 "오늘도 물렸다"');
+  check(mine.length > 0 && mine.every((x) => x.body.startsWith('[주식] ') && x.title === '오늘도 물렸다'), '알림 글: "[주식] …", 제목 "오늘도 물렸다"');
 
   // 알림을 누른 것처럼: 서비스 워커의 notificationclick → 게임 창이 열린다
   const { targetInfos } = await send('Target.getTargets');

@@ -1,6 +1,6 @@
 // 속보는 기사를 바로 열고, 새 기사 묶음의 첫 소식에 신호음을 한 번 낸다.
 // 주문과 무관한 소식은 위쪽 알림 한 줄로 표시한다.
-// 속보에서는 기사를 읽고, 관련 종목은 개미증권에서 확인한다.
+// 속보에서는 기사를 읽고, 관련 종목은 주식에서 확인한다.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
@@ -13,7 +13,7 @@ import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { play } from './sound.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
 import './console-dialogs.css';
 
@@ -170,7 +170,7 @@ export function EventModal({
       inert={covered}
     >
       <div className="scrim" onClick={close} />
-      <div ref={dialog} className={`modal nw ui-panel ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
+      <Panel ref={dialog} className={`modal nw ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
         <PanelHeader title="속보" icon="radio" />
         <div className="band">
           <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
@@ -197,18 +197,18 @@ export function EventModal({
         </div>
         <div className="news-actions">
           {onRelated && (
-            <button type="button" className="btn ui-action t11b main news-related" onClick={() => {
+            <ActionButton variant="primary" className="news-related" onClick={() => {
               related.current = true;
               onRelated();
             }}>
               관련 종목 보기
-            </button>
+            </ActionButton>
           )}
-          <button type="button" className={`btn ui-action ${onRelated ? 't11' : 'main t11b'}`} onClick={close}>
+          <ActionButton variant={onRelated ? 'secondary' : 'primary'} onClick={close}>
             {onRelated ? '닫기' : '요약으로'}
-          </button>
+          </ActionButton>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -220,7 +220,7 @@ export interface TopAlertItem {
   life?: boolean;
   /** 친구 딱지 (친구가 시작했을 때, V3-3. 새 메시지, 2026-11-16) */
   friend?: boolean;
-  /** 딱지 옆 작은 이름 (없으면 앱 이름 "개미증권". 친구 메시지는 "메시지") */
+  /** 딱지 옆 작은 이름 (없으면 앱 이름 "주식". 친구 메시지는 "메시지") */
   app?: string;
   open?: () => void;
 }
@@ -231,7 +231,7 @@ export function TopAlert({ item }: { item: TopAlertItem }) {
     <>
       <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
       <span className="tt col">
-        {item.open && <span className="t9 app-name">{item.app ?? '개미증권'}</span>}
+        {item.open && <span className="t9 app-name">{item.app ?? '주식'}</span>}
         <span className="t9 ttl-line">{item.title}</span>
       </span>
       {item.open && <Icon name="r" size={18} />}

@@ -26,18 +26,21 @@ export function noteOf(g: Game): NoteState {
 
 /** 일기에 아직 보지 않은 결산이 있다 (수첩 버튼과 일기 딱지의 빨간 점) */
 export function hasNewDiary(g: Game): boolean {
+  if (g.life) return false;
   const last = g.account.days.at(-1);
   return !!last && last.day > noteOf(g).diary;
 }
 
 /** 수첩을 열 때의 칸: 새 일기가 있으면 일기, 아니면 마지막에 본 칸 */
 export function openingTab(g: Game): NoteTab {
+  if (g.life) return 'home';
   if (hasNewDiary(g)) return 'diary';
   return noteOf(g).tab;
 }
 
 /** 칸을 봤다. 일기면 지금까지의 결산을 본 것으로 */
 export function seeNoteTab(g: Game, tab: NoteTab): void {
+  if (g.life) return;
   const n = noteOf(g);
   const last = g.account.days.at(-1)?.day ?? -1;
   const diary = tab === 'diary' ? Math.max(n.diary, last) : n.diary;

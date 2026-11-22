@@ -13,7 +13,7 @@ const fresh = (items: PushItem[]): PlanState => ({ items, done: [], date: '', se
 describe('웹 푸시 암호', () => {
   it('브라우저 열쇠로 잠근 글을 브라우저가 푼다 (RFC 8291)', async () => {
     const b = await fakeBrowser();
-    const text = JSON.stringify({ title: '오늘도 물렸다', body: '[개미증권] 20:00 결산 도착. 오늘 +12,000원', tag: 's:3' });
+    const text = JSON.stringify({ title: '오늘도 물렸다', body: '[주식] 20:00 결산 도착. 오늘 +12,000원', tag: 's:3' });
     const sealed = await encryptPayload(new TextEncoder().encode(text), b.p256dh, b.auth);
     expect(await b.open(sealed)).toBe(text);
     // 같은 글도 매번 다르게 잠긴다
@@ -100,8 +100,10 @@ describe('알림 계획 (켜 둔 동안의 알림과 같은 규칙)', () => {
   });
 
   it('밤(23:00~07:00)에는 모았다가 아침에 "밤사이 소식 N개" 하나', () => {
-    const items = [item('s:1', K(23, 30)), item('m:a', K(1, 0, 17), 'move'), item('n:1', K(3, 0, 17), 'news')];
-    let r = runPlan(fresh(items), K(23, 31));
+    const items = [item('day', K(22, 59)), item('s:1', K(23)), item('m:a', K(1, 0, 17), 'move'), item('n:1', K(3, 0, 17), 'news')];
+    let r = runPlan(fresh(items), K(22, 59));
+    expect(r.send.map((m) => m.tag)).toEqual(['day']);
+    r = runPlan(r.state, K(23));
     expect(r.send).toEqual([]);
     expect(r.state.quiet).toBe(1);
     expect(r.nextDue).toBe(K(1, 0, 17));
@@ -110,6 +112,8 @@ describe('알림 계획 (켜 둔 동안의 알림과 같은 규칙)', () => {
     expect(r.send).toEqual([]);
     expect(r.state.quiet).toBe(3);
     expect(r.nextDue).toBe(K(7, 0, 17));
+    r = runPlan(r.state, K(6, 59, 17));
+    expect(r.send).toEqual([]);
     r = runPlan(r.state, K(7, 0, 17));
     expect(r.send.map((m) => m.body)).toEqual([NOTICES.prefix + fillNotice(NOTICES.night, { count: 3 })]);
     expect(r.state).toMatchObject({ quiet: 0, sent: 1 });

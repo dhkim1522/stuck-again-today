@@ -11,7 +11,7 @@ import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT, type EventLayer, type 
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
-import type { ScheduledImpulse } from './market.ts';
+import { BAR_DURATION_MINUTES, type ScheduledImpulse } from './market.ts';
 import { Rng } from './rng.ts';
 import type { EventSource, PlanContext } from './world.ts';
 
@@ -113,7 +113,13 @@ function openNext(stage: EventStage, date: string): { to: string; p: number }[] 
   return rest > 0 ? open.map((n) => ({ to: n.to, p: (n.p * total) / rest })) : [];
 }
 
-export function createEventSource(templates: EventTemplate[] = EVENTS): EventSource<EventState, NewsItem> {
+/** 분봉의 종가가 주문에 쓰이기 시작하는 시각에 해당 장중 기사를 연다. */
+function publicationMinute(minute: number, date: string, tradingDate: string, impulses: ScheduledImpulse[]) {
+  return date === tradingDate && impulses.length && minute >= TIME.preOpen && minute < TIME.afterClose
+    ? minute + BAR_DURATION_MINUTES : minute;
+}
+
+export function createEventSource(templates: EventTemplate[] = EVENTS, timing: 'scheduled' | 'barClose' = 'scheduled'): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
   const groupOf = (id: string) => byId.get(id)?.group ?? id;
 
@@ -162,7 +168,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS): EventSou
           title: fill(text.title, target, person),
           body: fill(text.body, target, person),
           date,
-          minute: newsMinute,
+          minute: timing === 'barClose' ? publicationMinute(newsMinute, date, ctx.date, out) : newsMinute,
           stock: story.stock,
           sectors,
           direction: Math.sign(dir),
@@ -350,7 +356,7 @@ export function fitsPick(tpl: EventTemplate, s: StockDef): boolean {
 }
 
 /** 한 단계의 주가 충격. 영향표 × 단계 배수 × 종목 성격의 뉴스 반응 배수 */
-function stageImpulses(tpl: EventTemplate, stage: EventStage, story: ActiveStory, stocks: StockDef[]): ScheduledImpulse[] {
+function stageImpulses(tpl: EventTemplate, stage: EventStage, story: Pick<ActiveStory, 'stock' | 'id'>, stocks: StockDef[]): ScheduledImpulse[] {
   const out: ScheduledImpulse[] = [];
   const imp = tpl.impact;
   for (const s of stocks) {
@@ -373,6 +379,19 @@ function stageImpulses(tpl: EventTemplate, stage: EventStage, story: ActiveStory
     if (imp.market) out.push({ kind: 'mood', scope: 'market', size: imp.market * EVENT_STRENGTH * stage.shock, minute: 0 });
   }
   return out;
+}
+
+/** 2.0 기사는 충격을 받은 분봉의 체결가와 함께 공개한다. 저장된 옛 기사에도 같은 규칙을 적용한다. */
+export function upgradeChapterNewsTimes(news: NewsItem[], date: string, stocks: StockDef[]): NewsItem[] {
+  return news.map(item => {
+    if (item.date !== date || item.minute < TIME.preOpen || item.minute >= TIME.afterClose ||
+        item.template === PUMP_EVENT.id) return item;
+    const template = BY_ID.get(item.template);
+    const stage = template?.stages[item.stage];
+    if (!template || !stage) return item;
+    const impulses = stageImpulses(template, stage, { id: item.story, stock: item.stock }, stocks);
+    return { ...item, minute: publicationMinute(item.minute, item.date, date, impulses) };
+  }).sort(byTime);
 }
 
 export function sectorName(id: SectorId): string {

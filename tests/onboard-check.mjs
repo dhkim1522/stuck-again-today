@@ -100,10 +100,10 @@ try {
   check(await c.eval(`!!document.querySelector('.hud .speed') && !document.querySelector('.guide')`), '배속 단추가 보이고, 따라 하기 동안 처음 안내 한 줄은 기다림');
   await snap('work', '1 출근하기');
   await tapEl('.sleep.work', 0, 4500);
-  check(await waitBubble('화면 아래 개미증권을'), '출근하면 총 자산에서 개미증권 열기 단계');
-  await snap('phone', '2 총 자산에서 개미증권 열기');
+  check(await waitBubble('화면 아래 총 자산을 누르면 주식이 열려요.'), '출근하면 총 자산에서 주식 열기 단계');
+  await snap('phone', '2 총 자산에서 주식 열기');
   await tapEl('.sheet .peek-row', 0, 900);
-  check(await waitBubble('발견에'), '개미증권을 열면 발견 단계');
+  check(await waitBubble('발견에'), '주식을 열면 발견 단계');
   await tapEl('.sheet .tabs button', 1, 900);
   check(await waitBubble('끌리는 종목'), '발견을 열면 종목 고르기 단계');
   await snap('pick', '3 종목 고르기');
@@ -131,9 +131,9 @@ try {
   check(await waitBubble('결산해 줘요'), '다음을 누르면 시계 단계');
   await tapEl('.bubble .bnext', 0, 900);
   // 폰이 열려 있으면 배속 단추가 안 보이니 말없이 기다리지 않고 폰 닫기를 안내한다
-  check(await waitBubble('개미증권을 닫으면 배속'), '폰이 열려 있으면 폰 닫기 안내');
+  check(await waitBubble('주식을 닫으면 배속'), '폰이 열려 있으면 폰 닫기 안내');
   await snap('close', '5 폰 닫기');
-  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 900); // 강조된 닫기 버튼을 누른다
+  await tapEl('.sheet.open button[aria-label="주식 닫기"]', 0, 900); // 강조된 닫기 버튼을 누른다
   check(await waitBubble('x1 → x2 → x4'), '폰을 닫으면 배속 단계');
   await snap('speed', '5 배속');
   await tapEl('.hud .speed-toggle', 0, 400);
@@ -159,7 +159,7 @@ try {
   await tap(250, 830, 900);
   check(await waitBubble('잠자기 버튼이 보여요'), '결산 뒤 폰이 열려 있으면 폰 닫기 안내');
   await snap('closeSleep', '7 폰 닫기');
-  await tapEl('.sheet.open button[aria-label="개미증권 닫기"]', 0, 900);
+  await tapEl('.sheet.open button[aria-label="주식 닫기"]', 0, 900);
   check(await waitBubble('자고 싶을 때', 8000), '폰을 닫으면 다시 잠자기 단계');
   await snap('sleep', '7 잠자기');
   await tapEl('.sleep:not(.work)', 0, 1000);

@@ -3,6 +3,7 @@
 // 무엇을 띄울지는 firstDay.ts가 지금 화면으로 고르고, 여기서는 그 단계의 빛낼 곳을 화면(DOM)에서 재어 그린다.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { chapterEdition } from '../edition.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { Icon } from './art.tsx';
 import { endFirstDay, passStep, skipWaitIfGone, stepNow, stepOf, type Screen, type StepId } from './firstDay.ts';
@@ -91,7 +92,7 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
       return one('.hud .clock');
     case 'close':
     case 'closeSleep':
-      return one('.sheet.open button[aria-label="개미증권 닫기"]');
+      return one('.sheet.open button[aria-label="주식 닫기"]');
     case 'speed':
       return rectOf(all('.hud .speed-toggle'));
     case 'settle':
@@ -210,6 +211,7 @@ export function FirstDayCoach({
 
   if (!step || !rect) return null;
   const s = stepOf(step);
+  const message = chapterEdition && step === 'phone' ? '화면 아래 주식 띠를 누르면 주식이 열려요.' : s.text;
   const below = rect.y + rect.h / 2 < height / 2;
   const top = even(Math.max(12, Math.min(height - bh - 12, below ? rect.y + rect.h + 26 : rect.y - 26 - bh)));
   const tail = even(Math.max(28, Math.min(358 - 28 - 16, rect.x + rect.w / 2 - 16 - 8)));
@@ -245,7 +247,7 @@ export function FirstDayCoach({
             </button>
           </div>
           <div className="bmessage">
-            <span className="t9 btxt">{s.text}</span>
+            <span className="t9 btxt">{message}</span>
             {s.tap && <button type="button" className="bnext px6 t9" onClick={next}>다음</button>}
           </div>
         </div>

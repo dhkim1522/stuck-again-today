@@ -19,6 +19,8 @@ import { Rng } from './rng.ts';
 import { priceLimits, roundToTick } from './ticks.ts';
 
 export const MINUTES_PER_DAY = TIME.afterClose - TIME.preOpen; // 720
+/** 분봉은 해당 분이 끝날 때부터 체결가로 조회된다. */
+export const BAR_DURATION_MINUTES = 1;
 /** 정규장 마지막 분의 칸 번호 (15:29~15:30) */
 export const REGULAR_CLOSE_INDEX = TIME.regularClose - TIME.preOpen - 1;
 

@@ -13,7 +13,7 @@ import { stockOf } from './market.ts';
 import { useLeave } from './motion.ts';
 import { drawLifeIcon } from './pixel.ts';
 import type { JoinReward } from './social.ts';
-import { PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 
 /** 받은 보상과 받은 때 (카드에 쓰는 값) */
 export interface JoinShown {
@@ -40,7 +40,7 @@ export function JoinCard({ shown, t, onClose, onStock }: { shown: JoinShown; t: 
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <div className="modal card-modal scene-event-card ui-panel" role="dialog" aria-label={`친구: ${title}`} inert={leaving}>
+      <Panel className="modal card-modal scene-event-card" role="dialog" aria-label={`친구: ${title}`} inert={leaving}>
         <PanelHeader title="친구" icon="messages" />
         <div className="scene-event-content">
           <div className="top">
@@ -62,16 +62,16 @@ export function JoinCard({ shown, t, onClose, onStock }: { shown: JoinShown; t: 
             </span>
             <span className="t11">{won(shown.price)}원</span>
           </div>
-          <div className="btns">
-            <button type="button" className="btn ui-action t11" onClick={close}>
+          <ActionRow>
+            <ActionButton onClick={close}>
               확인
-            </button>
-            <button type="button" className="btn main ui-action t11b" onClick={() => onStock(s.id)}>
+            </ActionButton>
+            <ActionButton variant="primary" onClick={() => onStock(s.id)}>
               종목 보기
-            </button>
-          </div>
+            </ActionButton>
+          </ActionRow>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

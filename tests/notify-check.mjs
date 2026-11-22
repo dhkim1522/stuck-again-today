@@ -49,7 +49,7 @@ try {
   console.log(day.map((n) => `  - ${n.body}`).join('\n'));
   check(day.length > 0, '창이 숨어 있으면 알림이 온다(20시 결산)');
   check(day.length <= 4, '하루 합쳐 4개까지', `${day.length}개`);
-  check(day.every((n) => n.body.startsWith('[개미증권]')), '글이 "[개미증권] …"으로 시작');
+  check(day.every((n) => n.body.startsWith('[주식]')), '글이 "[주식] …"으로 시작');
   check(day.filter((n) => /소문|공식 발표/.test(n.body)).length <= 2, '소문·공식 발표는 하루 2개까지');
   check(day.some((n) => n.body.includes('20:00 결산')), '20:00 결산 도착 알림이 온다');
 

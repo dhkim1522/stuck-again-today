@@ -7,8 +7,8 @@ import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { chapterEdition } from '../edition.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { availableCash, buy, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, sell, toggleWatch,
-  TRADE_FAIL_TEXT, type PayMode } from '../engine/player.ts';
+import { availableCash, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, toggleWatch,
+  TRADE_FAIL_TEXT, type PayMode, type TradeResult } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
@@ -17,8 +17,8 @@ import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { useBackStep } from './backstep.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
-import { traded } from './calls.ts';
+import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
+import { applyOrder } from './gameCommands.ts';
 import { firstDayOn } from './firstDay.ts';
 
 const CW = 175;
@@ -172,19 +172,18 @@ export function StockDetail({
           }
           leading={<IconButton icon="back" label="종목 목록으로" className="ic" onClick={onBack} />}
           actions={
-            <button
-              type="button"
-              className="ic star ui-icon-button"
+            <IconButton
+              icon="star"
+              label="관심 종목"
+              iconOn={watched}
+              className="ic star"
               aria-pressed={watched}
-              aria-label="관심 종목"
               onClick={() => {
                 toggleWatch(a, id);
                 save(game);
                 onChange();
               }}
-            >
-              <Icon name="star" size={20} on={watched} />
-            </button>
+            />
           }
         />
         <div className="scroll stock-detail-scroll">
@@ -209,9 +208,9 @@ export function StockDetail({
           <Chart data={data} name={q.stock.name} />
           <div className="range" role="group" aria-label="기간">
             {RANGES.map((r) => (
-              <button key={r.id} type="button" className="t9 px6" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
+              <CompactFilterButton key={r.id} selected={range === r.id} onClick={() => setRange(r.id)}>
                 {r.name}
-              </button>
+              </CompactFilterButton>
             ))}
           </div>
           <section className="hold stock-hold" aria-label="내 보유">
@@ -263,17 +262,17 @@ export function StockDetail({
         <div className="acts">
           {open ? (
             <>
-              <button type="button" className="act sell ui-action t11b" disabled={!h || noSell} onClick={() => setOrder('sell')}>
+              <ActionButton variant="sell" disabled={!h || noSell} onClick={() => setOrder('sell')}>
                 매도
-              </button>
-              <button type="button" className="act buy ui-action t11b" disabled={noBuy} onClick={() => setOrder('buy')}>
+              </ActionButton>
+              <ActionButton variant="buy" disabled={noBuy} onClick={() => setOrder('buy')}>
                 매수
-              </button>
+              </ActionButton>
             </>
           ) : (
-            <button type="button" className="act ui-action t9" disabled>
+            <ActionButton variant="trade" textSize="small" disabled>
               {closedText(t, game.world)}
-            </button>
+            </ActionButton>
           )}
         </div>
       </div>
@@ -396,19 +395,25 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const go = async () => {
     if (!ready || placing.current) return;
     input.current?.blur();
-    const r = isBuy ? buy(a, game.world, t, id, qty, pay, tradeRules) : sell(a, game.world, t, id, qty, tradeRules);
+    const order = { stock: id, side, qty, pay, at: t, news: sourceNews };
+    placing.current = true;
+    if (game.commands) setSaving(true);
+    let r: TradeResult | undefined;
+    try {
+      if (game.commands) {
+        r = await game.commands.trade(order);
+      } else {
+        r = applyOrder(game, order, tradeRules);
+        if (r.ok) save(game);
+      }
+    } finally {
+      placing.current = false;
+      if (input.current) setSaving(false);
+    }
+    if (!r || !input.current) return;
     if (!r.ok) {
       setFail(TRADE_FAIL_TEXT[r.reason]);
       return;
-    }
-    traded(game, id, side, r.price, t, sourceNews);
-    const committed = save(game);
-    if (committed) {
-      placing.current = true;
-      setSaving(true);
-      if (!await committed) return;
-      placing.current = false;
-      setSaving(false);
     }
     play(isBuy ? 'buy' : 'sell');
     track('trade', credit ? { side, credit: true } : { side });
@@ -573,10 +578,10 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
         )}
       </div>
       <div className="acts">
-        <button type="button" className="act ui-action t11b order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</button>
-        <button type="button" className={`act ui-action t11b ${side}`} disabled={saving || !ready} onPointerDown={keepInputFocus} onClick={go}>
+        <ActionButton variant="trade" className="order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</ActionButton>
+        <ActionButton variant={side} disabled={saving || !ready} onPointerDown={keepInputFocus} onClick={go}>
           {qty ? `${won(qty)}주 ${name}` : name}
-        </button>
+        </ActionButton>
       </div>
     </div>
   );
@@ -602,9 +607,9 @@ function DoneView({ done, onOk }: { done: Done; onOk: () => void }) {
         </span>
       )}
       <div className="acts">
-        <button type="button" className="act ok ui-action t11b" onClick={onOk}>
+        <ActionButton variant="tradeConfirm" onClick={onOk}>
           확인
-        </button>
+        </ActionButton>
       </div>
     </div>
   );

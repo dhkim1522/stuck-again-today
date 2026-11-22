@@ -1,0 +1,54 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { ActionButton, ActionLink, CompactFilterButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
+
+describe('공통 화면 부품', () => {
+  it('일반 버튼, 제출 버튼, 링크의 원래 HTML 의미를 보존한다', () => {
+    const button = renderToStaticMarkup(createElement(ActionButton, { children: '닫기' }));
+    const form = renderToStaticMarkup(createElement(Panel, { as: 'form' },
+      createElement(ActionButton, { type: 'submit', variant: 'primary', disabled: true, children: '시작하기' }),
+    ));
+    const link = renderToStaticMarkup(createElement(ActionLink, { href: '/test', children: '테스트 도구' }));
+
+    expect(button).toContain('type="button"');
+    expect(form).toMatch(/^<form\b/);
+    expect(form).toContain('type="submit"');
+    expect(form).toContain('disabled=""');
+    expect(link).toMatch(/^<a\b/);
+    expect(link).toContain('href="/test"');
+  });
+
+  it('탭, 탐색, 토글의 선택 상태를 각각 알린다', () => {
+    const tabs = renderToStaticMarkup(createElement(TabBar, { 'aria-label': '검수' },
+      createElement(TabButton, { selected: true, children: '설정' }),
+    ));
+    const nav = renderToStaticMarkup(createElement(TabBar, { mode: 'navigation' },
+      createElement(TabButton, { mode: 'page', selected: true, children: '뉴스' }),
+      createElement(TabButton, { mode: 'page', selected: false, children: '발견' }),
+    ));
+    const toggle = renderToStaticMarkup(createElement(CompactFilterButton, { selected: false, children: '전체' }));
+
+    expect(tabs).toContain('role="tablist"');
+    expect(tabs).toContain('role="tab" aria-selected="true"');
+    expect(nav).toMatch(/^<nav\b/);
+    expect(nav.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(toggle).toContain('aria-pressed="false"');
+  });
+
+  it('화면은 공통 스타일을 직접 지정하는 대신 공통 부품을 사용한다', () => {
+    const folder = new URL('./', import.meta.url);
+    const commonClass = /(?<![\w-])(?:ui-action|ui-icon-button|ui-panel|ui-tabs|ui-filter-button|ui-text-button|btn|btns|act|go|sleep|hbtn)(?![\w-])/;
+    const classAttributes = /\bclassName\s*=\s*(?:"[^"]*"|'[^']*'|\{`[^`]*`\}|\{[^}]*\})/g;
+    const files = readdirSync(folder).filter(file => file.endsWith('.tsx') && file !== 'UiChrome.tsx');
+    const violations = files.flatMap(file => {
+      const source = readFileSync(new URL(file, folder), 'utf8');
+      return (source.match(classAttributes) ?? [])
+        .filter(attribute => commonClass.test(attribute))
+        .map(attribute => `${file}: ${attribute}`);
+    });
+
+    expect(violations).toEqual([]);
+  });
+});

@@ -1,6 +1,8 @@
+import { completedLife, type CompletedLife } from '../engine/chapterLife.ts';
 import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { chapterTestMode } from '../edition.ts';
 
-const DATABASE = 'stuck-again-today-chapters';
+const DATABASE = chapterTestMode ? 'stuck-again-today-chapters-test' : 'stuck-again-today-chapters';
 const STORE = 'progress';
 const SLOT = 'current';
 
@@ -9,11 +11,14 @@ type StoreResult = { ok: true; progress: ChapterProgress | null } | StoreFailure
 type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean };
 
 function allowedWrite(current: ChapterProgress | null, { expected, next, restart }: Write): boolean {
+  const startsRun = next.revision === 0 && next.chapter === 1 && (next.phase === 'prologue' || next.phase === 'playing');
   if (!current || !expected) {
-    return current === null && expected === null && next.revision === 0 && next.chapter === 1 && next.phase === 'playing';
+    return current === null && expected === null && startsRun;
   }
-  if (restart) return next.runId !== current.runId && next.revision === 0 && next.chapter === 1 && next.phase === 'playing';
+  if (restart) return next.runId !== current.runId && startsRun;
   if (next.runId !== current.runId || next.revision !== current.revision + 1) return false;
+  if (current.phase === 'prologue') return next.phase === 'appearance';
+  if (current.phase === 'appearance') return next.chapter === 1 && next.phase === 'playing' && next.appearance !== undefined;
   if (current.phase === 'choice') return next.chapter === current.chapter + 1 && next.phase === 'arrival';
   return next.chapter === current.chapter && (next.phase === 'playing' || (current.phase === 'playing' && next.phase === 'choice'));
 }
@@ -57,6 +62,9 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
         return;
       }
       try {
+        const play = (write.next as ChapterProgress & { play?: { name: string } }).play;
+        const record = play && completedLife(write.next, play.name);
+        if (record) store.put(record, ['completed', record.runId]);
         store.put(write.next, SLOT);
         result = { ok: true, progress: write.next };
       } catch {
@@ -66,7 +74,7 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
   });
 }
 
-async function access(write?: Write): Promise<StoreResult> {
+async function withStore<T>(read: (db: IDBDatabase) => Promise<T>): Promise<T | StoreFailure> {
   let open: IDBOpenDBRequest;
   try {
     if (!globalThis.indexedDB) return { ok: false, reason: 'unavailable' };
@@ -88,7 +96,7 @@ async function access(write?: Write): Promise<StoreResult> {
     open.onsuccess = async () => {
       const db = open.result;
       try {
-        if (!blocked) resolve(await readSlot(db, write));
+        if (!blocked) resolve(await read(db));
       } catch {
         resolve({ ok: false, reason: 'storageFailure' });
       } finally {
@@ -99,7 +107,7 @@ async function access(write?: Write): Promise<StoreResult> {
 }
 
 export function loadChapter(): Promise<StoreResult> {
-  return access();
+  return withStore(db => readSlot(db));
 }
 
 /** 첫 생성에는 null, 그 뒤에는 화면이 마지막으로 읽은 커서를 넘긴다. 충돌하면 loadChapter로 다시 읽는다. */
@@ -107,8 +115,19 @@ export async function saveChapter(expected: ChapterCursor | null, next: ChapterP
   try {
     const write = structuredClone({ expected, next, restart });
     if (!isChapterProgress(write.next)) return { ok: false, reason: 'invalidProgress' };
-    return await access(write);
+    return await withStore(db => readSlot(db, write));
   } catch {
     return { ok: false, reason: 'invalidProgress' };
   }
+}
+
+export async function loadCompletedLives(): Promise<CompletedLife[]> {
+  const result = await withStore(db => new Promise<CompletedLife[]>((resolve, reject) => {
+    const tx = db.transaction(STORE);
+    const request = tx.objectStore(STORE).getAll(IDBKeyRange.bound(['completed'], ['completed', []]));
+    tx.oncomplete = () => resolve(request.result as CompletedLife[]);
+    tx.onabort = () => reject(tx.error);
+  }));
+  if (!Array.isArray(result)) throw new Error(result.reason);
+  return result.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
 }

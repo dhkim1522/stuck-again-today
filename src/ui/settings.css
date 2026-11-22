@@ -19,6 +19,14 @@
 .set-sc::-webkit-scrollbar { display: none; }
 .set-pane { display: flex; flex-direction: column; }
 .set-pane .set-lobby { flex: none; margin-top: 10px; font-size: 18px; }
+.chapter-more-settings .set-lobby {
+  margin-top: 16px;
+  padding-bottom: 0;
+  background: transparent;
+  border: 1px solid var(--edge);
+  box-shadow: none;
+}
+.chapter-more-settings .set-lobby:active { background: var(--card); }
 
 /* 한 줄: 왼쪽 이름, 오른쪽 둘 중 하나 고르기 */
 .srow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 70px; box-sizing: border-box; padding: 12px 0 14px; box-shadow: inset 0 -2px 0 var(--line); }

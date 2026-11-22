@@ -24,14 +24,14 @@ import { isMuted, onMuteChange, setMuted } from './sound.ts';
 import { social } from './social.ts';
 import { useSocial } from './Friends.tsx';
 import { TestPane } from './TestPanel.tsx';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionLink, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './settings.css';
 
 const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '계정', test: '테스트 도구' };
 
 /** 설정이 열려 있으면 눌린 모양(pressed). 누르면 열리고, 열린 채 다시 누르면 닫힌다(App.tsx pressSettings) */
 export function SettingsButton({ pressed, onPress }: { pressed: boolean; onPress: () => void }) {
-  return <IconButton icon="gear" label="설정" iconSize={26} className="hbtn" aria-pressed={pressed} onClick={onPress} />;
+  return <IconButton icon="gear" label="설정" placement="hud" aria-pressed={pressed} onClick={onPress} />;
 }
 
 /** 테스트로 빠르게 감는 중(위쪽 배속 1·2·4배보다 빠름)이면 아이콘 아래에 딱지. 누르면 설정의 테스트 탭 */
@@ -128,8 +128,6 @@ export function Settings({
   }, [tab]);
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
-  useEffect(() => onMuteChange(changed), []);
-  useEffect(() => onBgmChange(changed), []);
   const touched = () => {
     changed();
     onChange();
@@ -146,21 +144,21 @@ export function Settings({
   return (
     <>
       <div className={`set-shade${shadeMove}`} ref={shade} onClick={close} />
-      <div className={`set-win ui-panel${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }} inert={openRecords}>
+      <Panel className={`set-win${move}`} ref={win} role="dialog" aria-modal="true" aria-label="설정" style={{ height: h }} inert={openRecords}>
         <div className="set-grab" ref={grab} aria-hidden="true" />
         <PanelHeader title="설정" icon="gear" className="set-head" closeClassName="wclose" closeLabel="설정 닫기" onClose={close} />
-        <div className="stabs ui-tabs" role="tablist" aria-label="설정 탭">
+        <TabBar className="stabs" aria-label="설정 탭">
           {SET_TABS.map((k) => (
-            <button key={k} type="button" className="stab t9" role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>
+            <TabButton key={k} className="stab t9" selected={tab === k} onClick={() => onTab(k)}>
               {TAB_NAME[k]}
-            </button>
+            </TabButton>
           ))}
-        </div>
+        </TabBar>
         <div className="set-sc" ref={sc}>
           {tab === 'game' && <GamePane game={game} onChange={touched} onLobby={onLobby} />}
-          {tab === 'sound' && <SoundPane />}
+          {tab === 'sound' && <section className="set-pane" role="tabpanel" aria-label="소리"><SoundSettings /></section>}
           {tab === 'record' && <AccountPane game={game} inspect={inspect} onInspect={record && me ? () => setInspecting(me.code) : undefined} />}
-          {tab === 'test' && (
+          {!chapterEdition && tab === 'test' && (
             TEST_TOOLS ? (
               <TestPane
                 game={game}
@@ -174,12 +172,12 @@ export function Settings({
             ) : (
               <section className="set-pane test-entry" role="tabpanel" aria-label="테스트 도구">
                 <p>테스트판의 계정과 플레이 기록은 공개판과 따로 저장돼요.</p>
-                <a className="tb ui-action t9" href={TEST_PAGE}>별도 테스트판 열기</a>
+                <ActionLink className="tb" href={TEST_PAGE}>별도 테스트판 열기</ActionLink>
               </section>
             )
           )}
         </div>
-      </div>
+      </Panel>
       {openRecords && stage && record && createPortal(
         <SaveRecords mine={saveData(game)} theirs={record} onClose={closeRecords} />,
         stage,
@@ -203,9 +201,9 @@ function Seg({ label, names, value, onPick }: { label: string; names: [string, s
   return (
     <span className="seg px6" role="group" aria-label={label}>
       {names.map((n, i) => (
-        <button key={n} type="button" className="ui-action t9" aria-pressed={value === i} onClick={() => onPick(i as 0 | 1)}>
+        <ActionButton key={n} variant="bare" textSize="small" aria-pressed={value === i} onClick={() => onPick(i as 0 | 1)}>
           {n}
-        </button>
+        </ActionButton>
       ))}
     </span>
   );
@@ -258,23 +256,36 @@ function GamePane({ game, onChange, onLobby }: { game: Game; onChange: () => voi
           )}
         </>
       )}
-      <button type="button" className="btn ui-action t11 set-lobby" onClick={onLobby}>
-        로비로
-      </button>
+      <LobbyButton onLobby={onLobby} />
     </section>
   );
 }
 
-function SoundPane() {
+function LobbyButton({ onLobby, label = '로비로' }: { onLobby: () => void; label?: string }) {
+  return <ActionButton className="set-lobby" onClick={onLobby}>{label}</ActionButton>;
+}
+
+function SoundSettings() {
+  const bgmOn = useSyncExternalStore(onBgmChange, isBgmOn);
+  const muted = useSyncExternalStore(onMuteChange, isMuted);
   return (
-    <section className="set-pane" role="tabpanel" aria-label="소리">
+    <>
       <Row name="배경음">
-        <Seg label="배경음" names={OFF_ON} value={isBgmOn() ? 1 : 0} onPick={(v) => setBgmOn(v === 1)} />
+        <Seg label="배경음" names={OFF_ON} value={bgmOn ? 1 : 0} onPick={(v) => setBgmOn(v === 1)} />
       </Row>
       <Row name="효과음">
-        <Seg label="효과음" names={OFF_ON} value={isMuted() ? 0 : 1} onPick={(v) => setMuted(v === 0)} />
+        <Seg label="효과음" names={OFF_ON} value={muted ? 0 : 1} onPick={(v) => setMuted(v === 0)} />
       </Row>
-    </section>
+    </>
+  );
+}
+
+export function ChapterSettings({ onLobby }: { onLobby: () => void }) {
+  return (
+    <div className="set-pane chapter-more-settings">
+      <SoundSettings />
+      <LobbyButton onLobby={onLobby} label="게임 나가기" />
+    </div>
   );
 }
 
@@ -301,9 +312,9 @@ function AccountPane({ game, inspect, onInspect }: { game: Game; inspect: RefObj
       {me ? (
         <div className="rec acct">
           <span className="t11">계정 · {me.name}</span>
-          <button type="button" className="btn ui-action t11" onClick={() => setAsking(true)}>
+          <ActionButton onClick={() => setAsking(true)}>
             로그아웃
-          </button>
+          </ActionButton>
         </div>
       ) : (
         <div className="rec t9 sub">로그인한 계정 없음</div>
@@ -311,7 +322,7 @@ function AccountPane({ game, inspect, onInspect }: { game: Game; inspect: RefObj
       {onInspect && (
         <div className="rec">
           <span className="t11">저장 기록</span>
-          <button type="button" className="btn ui-action t11" ref={inspect} onClick={onInspect}>확인</button>
+          <ActionButton ref={inspect} onClick={onInspect}>확인</ActionButton>
         </div>
       )}
       {asking &&
@@ -335,20 +346,20 @@ export function Confirm({ id, title, yes, children, onNo, onYes }: { id: string;
   return (
     <div className={`event-layer set-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" onClick={() => close()} />
-      <div className="modal set-confirm ui-panel" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <Panel className="modal set-confirm" role="dialog" aria-modal="true" aria-labelledby={id}>
         <span className="t14 title" id={id}>
           {title}
         </span>
         <span className="t9 sub txt">{children}</span>
-        <div className="btns">
-          <button type="button" className="btn ui-action t11" ref={no} onClick={() => close()}>
+        <ActionRow>
+          <ActionButton ref={no} onClick={() => close()}>
             그만두기
-          </button>
-          <button type="button" className="btn main ui-action t11b" onClick={onYes}>
+          </ActionButton>
+          <ActionButton variant="primary" onClick={onYes}>
             {yes}
-          </button>
-        </div>
-      </div>
+          </ActionButton>
+        </ActionRow>
+      </Panel>
     </div>
   );
 }

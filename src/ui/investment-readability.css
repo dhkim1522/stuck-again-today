@@ -1,4 +1,4 @@
-/* 개미증권에서 비교할 숫자는 같은 자리에, 선택 버튼은 목록과 주문 아래에 둔다. */
+/* 주식 화면에서 비교할 숫자는 같은 자리에, 선택 버튼은 목록과 주문 아래에 둔다. */
 #stage:has(.sheet.open) { --phone-grip: var(--ui-title-size, 52px); }
 .sheet .portfolio-header {
   position: absolute;
@@ -18,20 +18,18 @@
   align-items: stretch;
   justify-content: center;
   gap: 4px;
-  min-height: 106px;
-  padding: 6px 0 10px;
+  min-height: 116px;
+  padding: 6px 20px 20px;
   box-sizing: border-box;
+  touch-action: pan-x pinch-zoom;
 }
-.broker-open-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: var(--sub);
-  font-size: 16px;
-  line-height: 22px;
+.broker-peek-handle {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-block: 9px;
+  background: var(--grip);
 }
-.broker-open-label .icon { transform: rotate(180deg); }
 .broker-peek-totals {
   display: flex;
   justify-content: space-between;
@@ -58,8 +56,8 @@
 }
 .mine-overview > .sub { font-size: 16px; line-height: 20px; }
 .mine-overview > .total { font-size: 33px; line-height: 38px; overflow-wrap: anywhere; }
-.today-metric { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 16px; line-height: 22px; }
-.today-metric strong { font-size: 18px; overflow-wrap: anywhere; }
+.evaluation-metric { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; font-size: 16px; line-height: 22px; }
+.evaluation-metric strong { font-size: 18px; overflow-wrap: anywhere; }
 
 .sheet .account-summary {
   display: grid;
@@ -74,9 +72,10 @@
   font-size: 16px;
   text-align: left;
 }
+.sheet .account-summary.order-available { box-sizing: border-box; grid-template-columns: auto minmax(0, 1fr); }
 .account-summary strong { font-size: 18px; overflow-wrap: anywhere; }
 .account-summary-action { display: flex; align-items: center; gap: 3px; }
-.account-summary:active { background: var(--card); }
+button.account-summary:active { background: var(--card); }
 .account-summary[aria-expanded="true"] .icon { transform: rotate(180deg); }
 
 .sheet .investment-breakdown {
@@ -105,16 +104,6 @@
   padding-bottom: 4px;
   border-bottom: 1px solid var(--line);
 }
-.sheet .mine-list-controls .chips { height: auto; gap: 4px; margin: 0; }
-.sheet :is(.mine-list-controls, .news-feed-head) .chip {
-  min-width: var(--ui-touch);
-  height: var(--ui-touch);
-  padding-inline: 9px;
-  border-radius: var(--ui-radius);
-  clip-path: none;
-  font-size: 16px;
-}
-.sheet :is(.mine-list-controls, .news-feed-head) .chip[aria-pressed="true"] { background: var(--ui-focus); color: var(--bg); }
 .sheet .mine-list .numhead { height: auto; margin: 0 0 0 auto; }
 .sheet .mine-list .numhead button, .sheet :is(.mine-list, .discover-list) .sort {
   min-width: var(--ui-touch);
@@ -128,7 +117,7 @@
   font-size: 16px;
 }
 .sheet .mine-list .numhead button:active, .sheet :is(.mine-list, .discover-list) .sort:active { background: var(--card); }
-.mine-list-controls .chips + .sort { margin-left: auto; }
+.mine-list-controls .ui-filter-group + .sort { margin-left: auto; }
 .num-swap { color: var(--sub); font-size: 18px; }
 .sort .sort-up { transform: rotate(180deg); }
 
@@ -150,12 +139,12 @@
 .sheet :is(.mine-list, .discover-list) .row .pr { max-width: 53%; text-align: right; overflow-wrap: anywhere; }
 .sheet :is(.mine-list, .discover-list) .row .pr > :first-child { font-size: 19px; line-height: 23px; }
 .sheet :is(.mine-list, .discover-list) .row :is(.pr, .nm) > :last-child { font-size: 16px; line-height: 20px; }
-.sheet .discover-list :is(.findbar, .findbox, .findbox input, .sectors button) { height: var(--ui-touch); }
+#stage .discover-list .stick.flat { padding-block-start: 8px; }
+.sheet .discover-list :is(.findbar, .findbox, .findbox input) { height: var(--ui-touch); }
 .sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
 .sheet .discover-list .findbox input { padding-block: 0; font-size: 19px; }
 .sheet .discover-list .findbox:focus-within { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 .discover-list .sectors { position: relative; margin-top: 4px; }
-.sheet .discover-list .sectors button { min-width: var(--ui-touch); font-size: 16px; }
 .discover-results {
   display: flex;
   align-items: center;
@@ -182,7 +171,6 @@
 .stock-detail .price { padding-top: 4px; }
 .stock-detail .chartbox { height: clamp(104px, calc(var(--stage-height) * 0.23 - 31px), 192px); }
 .stock-detail .chart { width: 100%; height: 100%; }
-.stock-detail .range button { height: max(44px, var(--touch-size, 44px)); }
 .stock-detail .stock-hold { padding: 9px 12px; gap: 4px; }
 .stock-detail .stock-hold .kv { gap: 8px; }
 .stock-detail .stock-hold .kv > :last-child { font-size: 18px; line-height: 22px; text-align: right; }
@@ -192,9 +180,26 @@
 .stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
 
 .news-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--sheet); }
-.news-feed-head h2 { margin: 0; font-size: 23px; }
-.news-feed-head .pane-chips { margin: 0; height: auto; }
-.news-feed .day { height: auto; padding: 8px 0 5px; font-size: 16px; }
+.news-feed-head h2 { margin: 0; font-size: 23px; line-height: 1.2; }
+.news-feed .day {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  margin-inline-start: -8px;
+  padding: 5px 10px 5px 6px;
+  background: #2a3851;
+  border-radius: 3px;
+  color: #f8e8cb;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.news-feed-head + .news-day .day { margin-top: 5px; }
+.news-date-detail { color: #c3cfe0; font-size: 14px; font-weight: 500; }
 .news-feed .news {
   min-height: var(--ui-touch);
   margin: 0;

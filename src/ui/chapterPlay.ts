@@ -1,14 +1,23 @@
+import { chapterTestMode } from '../edition.ts';
+import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
+import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
+import type { CharacterAppearance } from '../data/characterAppearance.ts';
+import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { sync } from '../engine/player.ts';
+import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
-  type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
+  type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
+import { blindDateFinalFacts } from './blindDate.ts';
+import { validChapterBreaking } from './chapterBreaking.ts';
 import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
-import { firstMarket, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
-import { newGame, now, playState, SPEEDS, type Game } from './game.ts';
+import { firstMarket, lifeMarkets, loadChapterMarketFiles, type ResolveChapterMarket } from './chapterMarketFiles.ts';
+import { applyOrder } from './gameCommands.ts';
+import { applySkipToday } from './skipToday.ts';
+import { commitLifeDecision, newGame, now, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
 type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
@@ -16,11 +25,13 @@ type OnProblem = (reason: ChapterProblem) => void;
 
 function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is PlayState {
   const clock = p?.clock;
+  const speed = clock?.speed;
+  const validSpeed = CHAPTER_SPEEDS.some(s => s === speed) || (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
   const strings = (v: unknown) => Array.isArray(v) && v.every(s => typeof s === 'string');
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
   return !!p && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
-    at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && SPEEDS.some(s => s === clock.speed) &&
+    at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
     strings(p.seen) && !!p.guide && strings(p.guide.seen) && Number.isSafeInteger(p.guide.opens) &&
     typeof p.guide.usedFull === 'boolean' && (!p.guide.firstDay || strings(p.guide.firstDay.done)) &&
     (!p.calls || (Array.isArray(p.calls) && p.calls.every(c => c && typeof c.stock === 'string' && Number.isFinite(c.price)))) &&
@@ -29,13 +40,46 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
     (!p.moments || (typeof p.moments === 'object' && Object.values(p.moments).every(Number.isSafeInteger))) &&
     (!p.momentShots || (typeof p.momentShots === 'object' && Object.values(p.momentShots).every(s => s && typeof s.scene === 'string'))) &&
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
-      ['home', 'park'].includes(p.weekendVisit.weekendPlace))) &&
-    (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total)));
+      ['home', 'park', 'blind-date'].includes(p.weekendVisit.weekendPlace))) &&
+    (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
+    (p.breaking === undefined || (!!p.breaking && validChapterBreaking(p.breaking, startDay)));
 }
 
 type Writer = typeof saveChapter;
 type Initialize = Parameters<typeof chooseChapterLife>[2];
 export type { ResolveChapterMarket } from './chapterMarketFiles.ts';
+
+type IntroStage = {
+  phase: 'intro';
+  progress: ChapterIntroProgress;
+  name: string;
+  finishPrologue: () => Promise<StoreFailure | { ok: true; stage: IntroStage }>;
+  start: (appearance: CharacterAppearance) => Promise<StoreFailure | { ok: true; session: PlayingSession }>;
+};
+
+function introStage(progress: ChapterIntroProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer): IntroStage {
+  return {
+    phase: 'intro',
+    progress: structuredClone(progress),
+    name: play.name,
+    async finishPrologue() {
+      if (progress.phase !== 'prologue') return { ok: false, reason: 'invalidProgress' };
+      const next = { ...progress, phase: 'appearance' as const, revision: progress.revision + 1, play };
+      const saved = await write(chapterCursor(progress), next);
+      return saved.ok ? { ok: true, stage: introStage(next, play, market, onProblem, write) } : saved;
+    },
+    async start(appearance) {
+      if (progress.phase !== 'appearance') return { ok: false, reason: 'invalidProgress' };
+      const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
+      game.clock.real = Date.now();
+      const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, appearance, play: playState(game) };
+      const saved = await write(chapterCursor(progress), next);
+      if (!saved.ok) return saved;
+      game.clock.real = Date.now();
+      return { ok: true, session: playingSession(game, next, onProblem, write) };
+    },
+  };
+}
 
 function arrivalStage(progress: ChapterProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer) {
   return {
@@ -67,7 +111,7 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
       const { seen, opens, usedFull } = play.guide;
       game.guide = { seen, opens, usedFull };
       game.dex = play.dex;
-      if (play.note) game.note = { tab: play.note.tab, diary: -1 };
+      if (!chosen.next.facts && play.note) game.note = { tab: play.note.tab, diary: -1 };
       const next = { ...chosen.next, play: playState(game) };
       const saved = await write(chapterCursor(progress), next);
       if (!saved.ok) return saved;
@@ -78,36 +122,128 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
 
 /** 일반 저장과 정산을 호출 순서대로 처리한다. 전환 뒤에는 이전 Game의 저장을 닫는다. */
 export function playingSession(game: Game, initial: ChapterProgress, onProblem: OnProblem, write = saveChapter) {
-  let current = initial;
+  let current = structuredClone(initial);
+  const { appearance } = current;
+  if (appearance?.face === 'glasses') {
+    const rounded = { hair: appearance.hair, face: 'rounded' } as const;
+    current.appearance = rounded;
+    game.appearance = rounded;
+  } else {
+    game.appearance = appearance;
+  }
   const market = { world: game.world, dataVersion: initial.market.dataVersion };
   let pending = Promise.resolve();
   let stopped: ChapterProblem | undefined;
+  let facts = initial.facts && structuredClone(initial.facts);
+  let pendingTransitions = 0;
+  let committedPlay = structuredClone(playState(game));
+
+  function canAct() {
+    return !stopped && pendingTransitions === 0 && current.phase === 'playing' &&
+      (!game.life || compareTime(now(game), game.life.deadline) < 0);
+  }
+
+  // 클릭 시점에 초안을 적용하고 그 순서대로 저장한다. 쓰기 완료를 기다린 뒤 예전 초안을
+  // 덮어쓰면 그 사이 발생한 틱·다음 선택·열람 기록을 잃게 된다.
+  async function commitCommand<T extends { ok: boolean }>(
+    apply: (draft: Game) => T | undefined, fact?: LifeFact,
+  ): Promise<T | undefined> {
+    if (!canAct()) return;
+    let draft: Game;
+    let result: T | undefined;
+    try {
+      draft = {
+        ...structuredClone({ ...playState(game), account: game.account }), world: game.world,
+        life: game.life, persist: async () => true,
+      };
+      result = apply(draft);
+    } catch {
+      await enqueue(() => failed('invalidProgress'));
+      return;
+    }
+    if (!result?.ok) return result;
+    Object.assign(game, playState(draft), { account: draft.account });
+    if (fact && facts) facts = [...facts, fact];
+    return await game.persist!() ? result : undefined;
+  }
+
+  game.commands = {
+    trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES)),
+    skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed)),
+    async decide(decision) {
+      const result = await commitCommand(draft => {
+        const receipt = commitLifeDecision(draft, decision);
+        if (receipt) return { ok: true, receipt };
+      });
+      return result?.receipt;
+    },
+  };
+  if (facts) {
+    const cutoff = chapterDeadline(game.world.calendar, game.account.startDay);
+    const lifeEvents = { lifeEventAge: initial.age, lifeEventDays: cutoff.day - game.account.startDay + 1 };
+    for (const account of [game.account, current.account]) {
+      Object.assign(account, lifeEvents);
+      account.realized ??= realizedFromLedger(account);
+    }
+    // 기한이 없던 구판에서 이미 체결된 거래까지 정산한 경우 그 계좌의 마지막 시각을 보존한다.
+    const deadline = compareTime(initial.account.at, cutoff) > 0 ? { ...initial.account.at } : cutoff;
+    if (compareTime(initial.account.at, cutoff) > 0) {
+      game.clock = { ...game.clock, game: deadline, real: Date.now() };
+    }
+    game.life = {
+      chapter: initial.chapter, age: initial.age, startCash: initial.startCash, deadline,
+      get facts() { return facts ?? []; },
+      async commit(input, apply) {
+        if (!canAct() || !facts) return false;
+        if (facts.some(fact => fact.id === input.id)) return enqueue(() => !stopped);
+        const fact: LifeFact = { ...input, chapter: initial.chapter, age: initial.age };
+        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, fact);
+      },
+    };
+  }
   function enqueue<T>(operation: () => T | Promise<T>) {
     const result = pending.then(operation);
     pending = result.then(() => {}, () => {});
     return result;
   }
   function failed(reason: ChapterProblem) {
+    if (stopped) return false;
     stopped = reason;
+    Object.assign(game, structuredClone(committedPlay), { account: structuredClone(current.account) });
+    facts = current.facts && structuredClone(current.facts);
     onProblem(reason);
     return false;
   }
+  function includeCardChoices() {
+    if (!facts) return;
+    for (const card of game.account.cards) {
+      if (card.pending || card.missed || card.choice === undefined) continue;
+      const id = 'life-card-' + card.key;
+      if (facts.some(fact => fact.id === id)) continue;
+      const definition = LIFE_CARDS.find(c => c.id === card.card);
+      const choice = definition?.choices?.[card.choice];
+      if (choice && definition) facts = [...facts, { id, storyId: card.card, kind: 'choice', chapter: initial.chapter,
+        age: initial.age, date: game.world.calendar.dateOf(card.chosenDay ?? card.day), text: definition.title + ' · ' + choice.label }];
+    }
+  }
   game.persist = () => {
-    if (stopped || current.phase !== 'playing') return Promise.resolve(false);
-    let snapshot: { play: PlayState; account: Game['account'] };
+    if (stopped || pendingTransitions > 0 || current.phase !== 'playing') return Promise.resolve(false);
+    let snapshot: { play: PlayState; account: Game['account']; facts?: LifeFact[] };
     try {
-      snapshot = structuredClone({ play: playState(game), account: game.account });
+      includeCardChoices();
+      snapshot = structuredClone({ play: playState(game), account: game.account, facts });
     } catch {
-      return Promise.resolve(failed('invalidProgress'));
+      return enqueue(() => failed('invalidProgress'));
     }
     return enqueue(async () => {
       if (stopped || current.phase !== 'playing') return false;
       const update = updatePlayingAccount(current, snapshot.account);
       if (!update.ok) return failed('invalidProgress');
-      const next = { ...update.next, play: snapshot.play };
+      const next = { ...update.next, facts: snapshot.facts, play: snapshot.play };
       const result = await write(chapterCursor(current), next);
       if (!result.ok) return failed(result.reason);
       current = next;
+      committedPlay = snapshot.play;
       return true;
     }).catch(() => failed('storageFailure'));
   };
@@ -118,12 +254,21 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     });
   }
   function advance() {
-    const snapshot = structuredClone({ at: now(game), account: game.account, play: playState(game) });
+    includeCardChoices();
+    const at = now(game);
+    const finalFacts = facts && [...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id))];
+    const snapshot = structuredClone({ at, account: game.account, play: playState(game), facts: finalFacts });
+    pendingTransitions++;
     return enqueue(async () => {
       if (stopped) return { ok: false, reason: stopped } as const;
-      const result = advanceChapter({ ...current, account: snapshot.account }, market, snapshot.at);
+      const result = advanceChapter({ ...current, facts: snapshot.facts, account: snapshot.account }, market, snapshot.at);
       if (!result.ok) return result;
       const next = { ...result.next, play: snapshot.play };
+      if (next.facts && next.age === 67 && next.phase === 'choice') next.settlement.completedAt = Date.now();
+      if (next.facts && next.age === 55 && next.phase === 'choice') {
+        next.facts.push({ id: 'career.retired', storyId: 'career', chapter: next.chapter, age: next.age,
+          date: next.settlement.date, kind: 'result', text: '같은 직장에서 보낸 세월을 마치고 은퇴했다.' });
+      }
       const saved = await write(chapterCursor(current), next);
       if (!saved.ok) {
         if (saved.reason === 'conflict') failed(saved.reason);
@@ -131,19 +276,34 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
       current = next;
       return { ok: true, stage: choiceStage(next, next.play, onProblem, write) } as const;
-    });
+    }).finally(() => { pendingTransitions--; });
   }
-  return { phase: 'playing' as const, game, cursor: () => chapterCursor(current), status, advance };
+  async function finishLife() {
+    if (pendingTransitions > 0) return { ok: false, reason: 'wrongPhase' } as const;
+    return advance();
+  }
+  return { phase: 'playing' as const, game, startCash: initial.startCash, cursor: () => chapterCursor(current), status, advance, finishLife };
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 
-export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket = loadChapterMarketFiles) {
+export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket = loadChapterMarketFiles, life = false) {
   const result = await loadChapter();
   if (!result.ok) return result;
-  const p = result.progress;
+  let p = result.progress;
   if (!p) return { ok: true, stage: null } as const;
   const play = (p as ChapterProgress & { play?: Partial<PlayState> }).play;
   if (!validPlay(play, p.account.startDay)) return { ok: false, reason: 'corrupt' } as const;
+  if (life && !p.facts) {
+    const age = LIFE_AGES[p.chapter - 1];
+    if (age === undefined) return { ok: false, reason: 'unsupportedChapter' } as const;
+    const facts: LifeFact[] = [];
+    for (const h of p.history) {
+      if (!['one', 'two'].includes(h.choice.id)) continue;
+      facts.push({ id: 'housing-' + h.chapter, storyId: 'housing', kind: 'choice', chapter: h.chapter,
+        age: h.age, date: h.date, text: h.choice.id === 'two' ? '살던 원룸을 떠나 투룸으로 이사했다.' : '살던 원룸에 머물렀다.' });
+    }
+    p = { ...p, age, facts, target: p.phase === 'choice' ? p.target : 0 };
+  }
   if (p.phase === 'choice') return { ok: true, stage: choiceStage(p, play, onProblem, saveChapter) } as const;
   let opened: ReturnType<typeof openChapterMarket>;
   try {
@@ -153,6 +313,11 @@ export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: Re
     return { ok: false, reason: 'unsupportedChapter' } as const;
   }
   if (opened.entryDay !== p.account.startDay) return { ok: false, reason: 'corrupt' } as const;
+  if (p.phase === 'prologue' || p.phase === 'appearance') {
+    if (play.clock.game.day !== opened.entryDay || play.clock.game.minute !== TIME.wakeMinute)
+      return { ok: false, reason: 'corrupt' } as const;
+    return { ok: true, stage: introStage(p, play, opened, onProblem, saveChapter) } as const;
+  }
   if (p.phase === 'arrival') {
     if (play.clock.game.day !== opened.entryDay || play.clock.game.minute !== TIME.wakeMinute)
       return { ok: false, reason: 'corrupt' } as const;
@@ -170,14 +335,52 @@ export async function resumeChapter(onProblem: OnProblem) {
   return { ok: true, session: result.stage } as const;
 }
 
-export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
-  const { world } = openChapterMarket(firstMarket, HOLIDAYS);
-  const game = newGame(name, firstMarket.entryDate, world);
+function firstChapter(name: string, life: boolean) {
+  const market = openChapterMarket(firstMarket, HOLIDAYS);
+  const game = newGame(name, firstMarket.entryDate, market.world);
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;
-  const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target, age }, game.account);
-  const next = { ...chapter, play: playState(game) };
+  if (life) game.account.lifeEventAge = age;
+  const chapter = createChapterProgress(crypto.randomUUID(), { market: firstMarket, target: life ? 0 : target, age }, game.account);
+  const next = { ...chapter, ...(life ? { facts: [] } : {}), play: playState(game) };
+  return { game, next, market };
+}
+
+export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life = false) {
+  const { game, next } = firstChapter(name, life);
   const result = await saveChapter(previous, next, previous !== null);
   return result.ok ? { ok: true, session: playingSession(game, next, onProblem) } as const : result;
+}
+
+export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
+  const { next, market } = firstChapter(name, true);
+  const intro = { ...next, phase: 'prologue' as const };
+  const saved = await saveChapter(previous, intro, previous !== null);
+  return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;
+}
+
+export type LifeStage = NonNullable<Extract<Awaited<ReturnType<typeof resumeChapterStage>>, {ok: true}>['stage']>;
+
+export async function enterNextAge(stage: Extract<LifeStage, {phase: 'choice'}>) {
+  const p = stage.progress;
+  const market = lifeMarkets[p.chapter];
+  const age = LIFE_AGES[p.chapter];
+  if (!market || !age) return { ok: false, reason: 'unsupportedChapter' } as const;
+  const opened = openChapterMarket(market, HOLIDAYS);
+  return stage.choose({ id: 'years-pass', cost: 0 }, cash => {
+    const game = newGame('', market.entryDate, opened.world);
+    const account = game.account;
+    account.cash = account.base = cash;
+    account.retired = age === 67;
+    account.lifeEventAge = age;
+    account.watch = [...p.account.watch];
+    account.forks = p.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
+    return { ...opened, account, market, age, target: p.facts ? 0 : Math.max(0, Math.ceil(cash / 5)) };
+  });
+}
+
+export function endingFor(stage: LifeStage) {
+  if (stage.phase !== 'choice') return;
+  return completedLife(stage.progress, (stage.progress as ChapterProgress & { play: PlayState }).play.name);
 }

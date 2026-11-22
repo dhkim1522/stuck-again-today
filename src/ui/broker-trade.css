@@ -12,7 +12,6 @@
   height: clamp(108px, calc(var(--stage-height) * .23 - 31px), 192px);
   background: var(--bg);
 }
-.stock-detail .range button { border-radius: var(--ui-radius); clip-path: none; }
 
 .stock-detail .stock-hold {
   padding: 10px 12px;

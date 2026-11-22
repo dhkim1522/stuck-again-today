@@ -1,7 +1,7 @@
 // 게임 화면. 로비에서 시작하거나 이어서 하루를 보내고 밤에 잠든다.
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
-import { chapterEdition } from '../edition.ts';
+import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
@@ -10,11 +10,12 @@ import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { advance, formatMinute } from '../engine/clock.ts';
-import { buy, cardText, conditionsFor, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
+import { advance, compareTime, formatMinute } from '../engine/clock.ts';
+import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, strongest, verdictOf } from './breaking.ts';
+import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
 import { track } from './metrics.ts';
@@ -26,19 +27,22 @@ import { Opening } from './Opening.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
+import { ActionButton, ActionRow, Panel, SceneActionButton } from './UiChrome.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
 import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
+import { BlindDateCard } from './BlindDateCard.tsx';
+import { blindDateCard, blindDateCardDetails, blindDateUrgent, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, type BlindDateCard as BlindDateCardId } from './blindDate.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
 import { pushTick, startPush } from './push.ts';
-import { nextCard, settleSeen, unseenSettle } from './popups.ts';
+import { dueSettlement, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
@@ -52,7 +56,7 @@ import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } fr
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
-import { CharacterInfo, CharacterInfoButton } from './CharacterInfo.tsx';
+import { ChapterMore, ChapterMoreButton, type ChapterMoreTab } from './ChapterMore.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
@@ -222,7 +226,7 @@ interface Frame {
  * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
  * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
  */
-function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string; framePhase?: string }) {
+export function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string; framePhase?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -250,7 +254,12 @@ function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, onContinue, onStart }: { game: Game | null; onContinue: () => void; onStart: (name: string, restart: boolean) => boolean | Promise<boolean> }) {
+export function StartView({ game, onContinue, onStart, onRecords }: {
+  game: Game | null;
+  onContinue: () => void;
+  onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
+  onRecords?: () => void;
+}) {
   const [step, setStep] = useState<'confirm' | 'start' | 'restart' | null>(null);
   const [name, setName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -299,7 +308,7 @@ export function StartView({ game, onContinue, onStart }: { game: Game | null; on
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
       {enterName ? (
-        <form className="lobby-actions lobby-name ui-panel" onSubmit={submit} onKeyDown={(e) => {
+        <Panel as="form" className="lobby-actions lobby-name" onSubmit={submit} onKeyDown={(e) => {
           if (!busy && e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
         }}>
           <label className="t11b" htmlFor="player-name">이름</label>
@@ -317,10 +326,10 @@ export function StartView({ game, onContinue, onStart }: { game: Game | null; on
           />
           {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
           <div className="lobby-form-buttons">
-            <button type="button" className="btn ui-action t11" disabled={busy} onClick={backToLobby}>뒤로</button>
-            <button type="submit" className="btn main go ui-action t11b" disabled={busy || !name.trim()}>시작하기</button>
+            <ActionButton disabled={busy} onClick={backToLobby}>뒤로</ActionButton>
+            <ActionButton type="submit" variant="start" disabled={busy || !name.trim()}>시작하기</ActionButton>
           </div>
-        </form>
+        </Panel>
       ) : (
         <div className="lobby-actions" inert={confirming}>
           {game && lastSeen && (
@@ -331,19 +340,20 @@ export function StartView({ game, onContinue, onStart }: { game: Game | null; on
           )}
           {game ? (
             <>
-              <button type="button" className="btn main lobby-continue ui-action t11b" onClick={onContinue}>이어하기</button>
-              <button type="button" className="btn lobby-restart ui-action t11b" ref={launcher} onClick={() => setStep('confirm')}>새로하기</button>
+              <ActionButton variant="primary" className="lobby-continue" onClick={onContinue}>이어하기</ActionButton>
+              <ActionButton textSize="strong" className="lobby-restart" ref={launcher} onClick={() => setStep('confirm')}>새로하기</ActionButton>
             </>
           ) : (
-            <button type="button" className="btn main lobby-start ui-action t11b" ref={launcher} onClick={() => setStep('start')}>게임 시작</button>
+            <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
           )}
+          {onRecords && <ActionButton textSize="strong" onClick={onRecords}>완주 기록</ActionButton>}
         </div>
       )}
       {confirming && (
         <div className="event-layer set-layer">
           <div className="scrim" onClick={backToLobby} />
-          <div
-            className="modal set-confirm ui-panel"
+          <Panel
+            className="modal set-confirm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="lobby-restart-title"
@@ -359,11 +369,11 @@ export function StartView({ game, onContinue, onStart }: { game: Game | null; on
           >
             <h2 className="t14 title" id="lobby-restart-title">새로 시작할까요?</h2>
             <p className="t9 sub txt" id="lobby-restart-description">이름을 입력하고 시작하면<br />지금 플레이 기록이 사라져요.</p>
-            <div className="btns">
-              <button type="button" className="btn ui-action t11" ref={cancel} onClick={backToLobby}>취소</button>
-              <button type="button" className="btn main ui-action t11b" onClick={() => setStep('restart')}>새로하기</button>
-            </div>
-          </div>
+            <ActionRow>
+              <ActionButton ref={cancel} onClick={backToLobby}>취소</ActionButton>
+              <ActionButton variant="primary" onClick={() => setStep('restart')}>새로하기</ActionButton>
+            </ActionRow>
+          </Panel>
         </div>
       )}
     </main>
@@ -472,7 +482,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
-type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean };
+type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -563,7 +573,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   const [resumedTrade] = useState(() => game.firstDayPhase === 'trade' && t.day === game.account.startDay && t.minute < TIME.afterClose ? firstDayRumor(game) : undefined);
   // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
-  useState(() => (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
+  useState(() => !game.life && (devFlags.includes('seen') || devFlags.includes('dex')) && !devFlags.includes('empty') && seedDex(game, t));
   useState(() => devFlags.includes('shot') && devShot(game));
   // 친구·계정·보상(social.ts)이 바뀌면 다시 그린다
   const socialVer = useSocial();
@@ -588,6 +598,25 @@ export function Play({ game, firstMorning, onLobby }: {
     weekendAwayFor(game, t) ?? (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
+  const [skipWarning, setSkipWarning] = useState<{ day: number; text: string } | null>(null);
+  const [skipPending, setSkipPending] = useState(false);
+  const skipping = useRef(false);
+  const skipLauncher = useRef<HTMLButtonElement>(null);
+  const skipCancel = useRef<HTMLButtonElement>(null);
+  const restoreSkipFocus = useRef(false);
+  const cancelSkip = () => {
+    if (skipping.current) return;
+    restoreSkipFocus.current = true;
+    setSkipWarning(null);
+  };
+  useBackStep(!!skipWarning, 3, cancelSkip);
+  useLayoutEffect(() => {
+    if (skipWarning) skipCancel.current?.focus({ preventScroll: true });
+    else if (restoreSkipFocus.current) {
+      restoreSkipFocus.current = false;
+      skipLauncher.current?.focus({ preventScroll: true });
+    }
+  }, [skipWarning]);
   const weekendOpen = weekendDay === t.day;
   const sleepButton = useRef<HTMLButtonElement>(null);
   const restoreSleepFocus = useRef(false);
@@ -653,21 +682,27 @@ export function Play({ game, firstMorning, onLobby }: {
   }, [game]);
   const [, redraw] = useState(0);
   // 수첩: 열린 칸 (닫혀 있으면 null). 폰·설정과 동시에 열리지 않는다.
-  // 화면 확인용 -note-home·-note-diary·-note-dex, -dex(도감 칸)
-  const [note, setNote] = useState<NoteTab | null>(() =>
-    devFlags.includes('dex') ? 'dex' : devFlags.includes('note') ? (NOTE_TABS.find((k) => devFlags.includes(k)) ?? 'home') : null,
-  );
+  // 화면 확인용 -note. 이전 수첩은 -note-diary·-dex로 칸을 바로 펼칠 수 있다.
+  const [note, setNote] = useState<NoteTab | null>(() => {
+    if (chapterEdition) return null;
+    if (devFlags.includes('dex')) return 'dex';
+    return devFlags.includes('note') ? (NOTE_TABS.find(k => devFlags.includes(k)) ?? 'home') : null;
+  });
   const [noteIn, setNoteIn] = useState(false);
   // 수첩 ↔ 설정을 아이콘으로 바로 바꿨다: 덮개는 이미 덮여 있어 다시 어두워지지 않고 창만 들어온다
   const [swapIn, setSwapIn] = useState(false);
   const noteCloser = useRef<(() => void) | null>(null);
   const setCloser = useRef<(() => void) | null>(null);
-  const [characterInfo, setCharacterInfo] = useState(false);
-  const characterInfoCloser = useRef<(() => void) | null>(null);
-  const characterInfoButton = useRef<HTMLButtonElement>(null);
-  const closeCharacterInfo = () => {
-    setCharacterInfo(false);
-    characterInfoButton.current?.focus({ preventScroll: true });
+  const [moreTab, setMoreTab] = useState<ChapterMoreTab | null>(() => {
+    if (!chapterEdition) return null;
+    if (devFlags.includes('note')) return 'assets';
+    return devFlags.includes('set') ? 'settings' : null;
+  });
+  const moreCloser = useRef<(() => void) | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const closeMore = () => {
+    setMoreTab(null);
+    moreButton.current?.focus({ preventScroll: true });
   };
   const openNote = (swap = false) => {
     setNoteIn(!devFlags.includes('still'));
@@ -675,15 +710,12 @@ export function Play({ game, firstMorning, onLobby }: {
     setNote(openingTab(game));
   };
   // 설정: 열린 탭 (닫혀 있으면 null). 화면 확인용 -set-game·-set-sound·-set-record·-set-test(-tools도)·-logout(로그아웃 확인)
-  const [settings, setSettings] = useState<SetTab | null>(() =>
-    devFlags.includes('logout')
-      ? 'record'
-      : (toolsRequested || devFlags.includes('tools'))
-        ? 'test'
-        : devFlags.includes('set')
-          ? (SET_TABS.find((k) => devFlags.includes(k)) ?? lastSetTab())
-          : null,
-  );
+  const [settings, setSettings] = useState<SetTab | null>(() => {
+    if (chapterEdition) return null;
+    if (devFlags.includes('logout')) return 'record';
+    if (toolsRequested || devFlags.includes('tools')) return 'test';
+    return devFlags.includes('set') ? (SET_TABS.find((k) => devFlags.includes(k)) ?? lastSetTab()) : null;
+  });
   const [setIn, setSetIn] = useState(false);
   const openSettings = (tab?: SetTab, swap = false) => {
     setSetIn(!devFlags.includes('still'));
@@ -700,14 +732,14 @@ export function Play({ game, firstMorning, onLobby }: {
     setFw(start);
   };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => !note && !settings && !fw && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
+  const [open, setOpenState] = useState(() => !note && !settings && !fw && !moreTab && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
     if (v) {
       setNote(null);
       setSettings(null);
       setFw(null);
-      setCharacterInfo(false);
+      setMoreTab(null);
     } else if (game.firstDayPhase === 'trade') {
       setFirstDayPhase(game, 'dinner');
     }
@@ -730,22 +762,17 @@ export function Play({ game, firstMorning, onLobby }: {
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
-  useBackStep(characterInfo, 1, () => (characterInfoCloser.current ?? closeCharacterInfo)());
-  // 오른쪽 위 아이콘 둘은 늘 보인다(사용자 결정 2026-11-15). 열린 쪽을 다시 누르면 닫히고(열 때 들어온 길로),
-  // 다른 쪽을 누르면 그쪽으로 바로 바뀐다(수첩 ↔ 설정). 폰이 열려 있으면 폰은 내려가고 누른 쪽이 열린다.
-  const pressCharacterInfo = () => {
-    if (characterInfo) return (characterInfoCloser.current ?? closeCharacterInfo)();
-    setSwapIn(note != null || settings != null || fw != null);
+  useBackStep(moreTab != null, 1, () => (moreCloser.current ?? closeMore)());
+  // 2.0 더보기는 폰을 접고 내 정보부터 연다. 다시 누르면 같은 경로로 닫는다.
+  const pressMore = () => {
+    if (moreTab) return (moreCloser.current ?? closeMore)();
     if (open) setOpen(false);
-    setNote(null);
-    setSettings(null);
-    setFw(null);
-    setCharacterInfo(true);
+    setMoreTab('info');
   };
+  // 기존판 상단 아이콘은 누른 창을 바로 열고 같은 아이콘을 다시 누르면 닫는다.
   const pressNote = () => {
     if (note) return noteCloser.current?.();
-    const swap = settings != null || fw != null || characterInfo;
-    setCharacterInfo(false);
+    const swap = settings != null || fw != null;
     if (open) setOpen(false);
     setSettings(null);
     setFw(null);
@@ -753,8 +780,7 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   const pressSettings = () => {
     if (settings) return setCloser.current?.();
-    const swap = note != null || fw != null || characterInfo;
-    setCharacterInfo(false);
+    const swap = note != null || fw != null;
     if (open) setOpen(false);
     setNote(null);
     setFw(null);
@@ -763,8 +789,8 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 친구 아이콘 (수첩과 설정 사이). 알림 한 줄에서 열면 그 대화로 */
   const pressFriends = (start?: FriendStart) => {
     if (fw && !start) return fwCloser.current?.();
-    const swap = note != null || settings != null || characterInfo;
-    setCharacterInfo(false);
+    const swap = note != null || settings != null;
+    setMoreTab(null);
     if (open) setOpen(false);
     setNote(null);
     setSettings(null);
@@ -775,15 +801,37 @@ export function Play({ game, firstMorning, onLobby }: {
   const [queue, setQueue] = useState<NewsEntry[]>([]);
   const [orderStock, setOrderStock] = useState<string | null>(null);
   const ordering = !anim && open && view.kind === 'stock' && orderStock === view.id ? orderStock : null;
-  const readyNews = ordering ? queue.filter((e) => affectsOrder(e.item, ordering)) : queue;
-  const orderNotice = ordering ? queue.find((e) => !affectsOrder(e.item, ordering))?.item : undefined;
+  const chapterPacing = !!game.life;
+  const dueNews = chapterPacing ? canOpenChapterBreaking(game, t)
+    ? queue.filter(entry => inChapterBreakingQueue(game, entry, t)) : [] : queue;
+  const readyNews = ordering ? dueNews.filter(entry => affectsOrder(entry.item, ordering)) : dueNews;
+  const orderNotice = !chapterPacing && ordering ? queue.find(e => !affectsOrder(e.item, ordering))?.item : undefined;
+  const enqueueNews = (entries: NewsEntry[]) => setQueue(items => {
+    if (!chapterPacing) return [...items, ...entries];
+    const unique = new Map(items.map(entry => [entry.item.id, entry]));
+    for (const entry of entries) if (!game.seen.includes(entry.item.id)) unique.set(entry.item.id, entry);
+    return [...unique.values()];
+  });
   // 화면 확인용 -calls: 그날 판단 셋을 고른 계좌 (결산의 오늘의 판단)
   useState(() => devFlags.includes('calls') && devCalls(game));
-  const [shown, setShown] = useState<Shown | null>(() => devEvent(game, t));
+  const [newsView, setShown] = useState<Shown | null>(() => devEvent(game, t));
+  const shown = newsView?.automatic && newsView.entry.day !== t.day ? null : newsView;
   // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
   const quietNews = useRef(new Set<string>());
-  const [alert, setAlert] = useState<TopAlertItem | null>(null);
-  const [card, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
+  const [notification, setAlert] = useState<(TopAlertItem & { day?: number }) | null>(null);
+  const alert = notification?.day !== undefined && notification.day !== t.day ? null : notification;
+  const [lifeView, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
+  const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
+    && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
+  const [story, setStory] = useState<BlindDateCardId | null>(null);
+  const deciding = useRef(false);
+  const [pendingStory, setPendingStory] = useState(false);
+  const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
+  const storyId = blindDateCard(game, t);
+  const storyKey = storyId ? `story-dismissed:${storyId}` : undefined;
+  const storyDismissed = !!storyKey && game.seen.includes(storyKey);
+  const storyOpen = story != null && (story === storyId || pendingStory);
+  const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
   const [join, setJoin] = useState<JoinShown | null>(null);
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
@@ -795,7 +843,7 @@ export function Play({ game, firstMorning, onLobby }: {
   >(null);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
-    if (!document.hidden && !away && !anim && !choice) touch(game, t);
+    if (!document.hidden && !away && !anim && !choice && !skipping.current) touch(game, t);
   }, [t, away, anim, choice, game]);
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
@@ -826,7 +874,7 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = weekendOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || characterInfo || coaching || ffShow;
+  const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || moreTab || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -838,6 +886,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const prev = useRef(t);
   useEffect(() => {
     const visibility = () => {
+      if (skipping.current) return;
       if (document.hidden) {
         save(game);
         return;
@@ -863,7 +912,7 @@ export function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || open || note || settings || fw || characterInfo || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || queue.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || moreTab || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -931,20 +980,25 @@ export function Play({ game, firstMorning, onLobby }: {
     // 다음 소식까지 감는 중: 멈출 자리가 첫 소식이라 그사이 소식은 없다. 멈출 때 그 분의 소식을 띄운다(ffFinish)
     if (game.ff) return;
     // 창을 닫았다 열었거나 잠든 사이(10분 넘게 건너뜀)의 소식은 뉴스 탭에만 쌓인다
-    if (t.day !== p.day || t.minute - p.minute > 10) return;
+    const jumped = t.day !== p.day || t.minute - p.minute > 10;
+    if (chapterPacing && (jumped || nextChapterBreakingAt(game, t.day) === undefined)) {
+      setQueue(q => q.length ? [] : q);
+    }
+    if (jumped) return;
     const hidden = document.hidden;
-    if (!hidden || !game.lastSeen || !isAway(game.lastSeen.at, t)) {
+    if (chapterPacing ? !hidden && nextChapterBreakingAt(game, t.day) !== undefined
+      : !hidden || !game.lastSeen || !isAway(game.lastSeen.at, t)) {
       const fresh = newsBetween(p, t, game.world);
-      if (fresh.length) setQueue((q) => [...q, ...fresh]);
+      if (fresh.length) enqueueNews(fresh);
     }
     if (!chapterEdition) notifyBetween(game, p, t, hidden);
   }, [t]);
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
   useEffect(() => chapterEdition ? undefined : startPush(game), [game]);
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
-  // 한 번에 하나씩: 생활 카드 → 새 소식 → 20시 결산. 폰이 열려 있으면 카드와 소식은 위쪽 알림 한 줄로
+  // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || weekendOpen || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = chapterEdition ? undefined : pendingFork(game.account);
     if (f) {
@@ -990,7 +1044,7 @@ export function Play({ game, firstMorning, onLobby }: {
         return;
       }
     }
-    // 신용 반대매매가 된 날: 폰이 닫혀 있어도 개미증권 알림 한 줄(credit.ts). 누르면 내 주식
+    // 신용 반대매매가 된 날: 폰이 닫혀 있어도 주식 알림 한 줄(credit.ts). 누르면 내 주식
     const mc = unseenMarginCall(game, t);
     if (mc) {
       markSeen(game, mc.key);
@@ -1007,9 +1061,42 @@ export function Play({ game, firstMorning, onLobby }: {
       });
       return;
     }
-    const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
-    if (c && (!open || !alerted.current.has(c.key))) {
+    const showSettlement = () => {
+      const record = dueSettlement(game, t, crossedSettlement.current);
+      if (!record) return false;
+      crossedSettlement.current = undefined;
+      play('settle');
+      setSettle(record);
+      return true;
+    };
+    const showNews = () => {
+      const first = readyNews[0];
+      if (!first) return false;
+      let entry = first;
+      const audible = chapterPacing || !quietNews.current.has(entry.item.id);
+      if (audible) {
+        entry = readyNews[strongest(readyNews, game.account, t, game.world)]!;
+        if (!chapterPacing) for (const other of readyNews) if (other !== entry) quietNews.current.add(other.item.id);
+      }
+      if (chapterPacing && !recordChapterBreaking(game, entry, now(game))) return false;
+      quietNews.current.delete(entry.item.id);
+      setQueue(items => items.filter(item => item.item.id !== entry.item.id));
+      markSeen(game, entry.item.id);
+      recordDex(game, entry);
+      setShown({ entry, audible, automatic: chapterPacing });
+      return true;
+    };
+    const showStory = () => {
+      if (!storyId || storyDismissed || open || note || settings || moreTab || ffShow) return false;
+      play('life');
+      setStory(storyId);
+      return true;
+    };
+    const showLife = () => {
+      const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
+      if (!c || (open && alerted.current.has(c.key))) return false;
       const openCard = () => {
+        if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== t.day) return;
         markSeen(game, `card:${c.key}`);
         setAlert(null);
         setCard(c);
@@ -1017,30 +1104,19 @@ export function Play({ game, firstMorning, onLobby }: {
       play('life');
       if (open) {
         alerted.current.add(c.key); // 알림을 놓치면 폰을 닫을 때 모달로 뜬다
-        setAlert({ tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
+        setAlert({ day: chapterPacing ? t.day : undefined, tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
       } else openCard();
-      return;
-    }
-    // 주문과 무관해 기다리는 기사는 큐에 둔 채, 지금 열 수 있는 소식만 고른다.
-    if (readyNews.length) {
-      let e = readyNews[0]!;
-      const audible = !quietNews.current.has(e.item.id);
-      if (audible) {
-        e = readyNews[strongest(readyNews, game.account, t, game.world)]!;
-        for (const x of readyNews) if (x !== e) quietNews.current.add(x.item.id);
-      }
-      quietNews.current.delete(e.item.id);
-      setQueue(queue.filter((x) => x !== e));
-      markSeen(game, e.item.id);
-      recordDex(game, e);
-      setShown({ entry: e, audible });
-      return;
-    }
-    const rec = crossedSettlement.current ?? unseenSettle(game, t);
-    if (rec && (rec.day < t.day || t.minute >= TIME.afterClose)) {
-      crossedSettlement.current = undefined;
-      play('settle');
-      setSettle(rec);
+      return true;
+    };
+    const deadline = game.life?.deadline;
+    const paused = !!deadline && !!(note || settings || fw || moreTab || ffShow || compareTime(now(game), deadline) >= 0);
+    const showPopup = { settlement: showSettlement, story: showStory, news: showNews, life: showLife };
+    for (const popup of scheduledPopupOrder(deadline && {
+      paused,
+      ordering: !!ordering,
+      urgentStory: !paused && !!ordering && blindDateUrgent(game, t),
+    })) {
+      if (showPopup[popup]()) return;
     }
   });
   // 새 메시지 (사용자 결정 2026-11-16): 친구 아이콘의 빨간 점과, 게임을 켜 둔 동안 위쪽 알림 한 줄 "은빈: 나 또 물렸어"(폰 푸시는 없다).
@@ -1089,7 +1165,10 @@ export function Play({ game, firstMorning, onLobby }: {
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
-    const id = setInterval(() => setT(tick(game)), 1000);
+    const id = setInterval(() => {
+      // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
+      if (!deciding.current && !skipping.current) setT(tick(game));
+    }, 1000);
     return () => clearInterval(id);
   }, [game]);
 
@@ -1106,13 +1185,13 @@ export function Play({ game, firstMorning, onLobby }: {
     }
   }, [t, anim, choice, weekendDay]);
 
-  // 잠드는 연출이 시작되면 수첩·설정(과 그 위의 카드 미리보기)은 닫힌다
+  // 잠드는 연출이 시작되면 상단 메뉴와 카드 미리보기를 닫는다.
   useEffect(() => {
     if (anim) {
       setNote(null);
       setSettings(null);
       setFw(null);
-      setCharacterInfo(false);
+      setMoreTab(null);
       setCardPv(null);
     }
   }, [anim]);
@@ -1147,7 +1226,9 @@ export function Play({ game, firstMorning, onLobby }: {
     };
   }, [anim]);
 
-  const cond = conditionsFor(game.account, game.world, t);
+  const sceneConditions = conditionsFor(game.account, game.world, t);
+  const retired = !!game.account.retired;
+  const cond = retired ? { ...sceneConditions, place: 'home' as const, placeName: '집' } : sceneConditions;
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
@@ -1169,17 +1250,20 @@ export function Play({ game, firstMorning, onLobby }: {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !note && !settings && !fw && !characterInfo && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settings && !fw && !moreTab && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
-  const canWork = !anim && !away && !open && !note && !settings && !fw && !characterInfo && canGoToWork(t);
+  const canWork = !anim && !away && !open && !note && !settings && !fw && !moreTab && canGoToWork(t);
+  const life = game.life;
+  const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
+  const canSkipToday = canWork && !!life && !!game.commands && !ffShow;
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
   const special = !anim && moment && rule?.moment ? moment : undefined;
   setMusic({
     // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
     // 다음 소식까지 감는 동안은 누른 때의 곡 그대로 (시간대마다 곡이 빠르게 바뀌지 않게)
-    song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
-    duck: !!(weekendOpen || shown || card || settle || fork || join),
+    song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away || (retired && t.minute >= TIME.preOpen) ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
+    duck: !!(weekendOpen || storyOpen || shown || card || settle || fork || join),
     ctx: {
       day: t.day,
       minute: t.minute,
@@ -1393,9 +1477,7 @@ export function Play({ game, firstMorning, onLobby }: {
     }
   }
 
-  const startSleep = (weekendPlace?: WeekendPlace) => {
-    const from = goToSleep(game, { day: t.day, weekendPlace });
-    if (!from) return;
+  const showSleep = (from: GameTime) => {
     track('sleep');
     sleepAway(from);
     weekendAway.current = weekendAwayFor(game, now(game)) ?? weekendAway.current;
@@ -1404,11 +1486,61 @@ export function Play({ game, firstMorning, onLobby }: {
     prev.current = now(game);
     setT(prev.current);
   };
+  const startSleep = (weekendPlace?: WeekendPlace) => {
+    const from = goToSleep(game, { day: t.day, weekendPlace });
+    if (from) showSleep(from);
+  };
+  const chooseWeekend = async (place?: WeekendPlace) => {
+    if (pendingStory) return;
+    if (!weekendAppointment) {
+      if (place === 'blind-date') return;
+      setWeekendDay(null);
+      startSleep(place);
+      return;
+    }
+    setPendingStory(true);
+    try {
+      const from = await chooseBlindDateWeekend(game, place);
+      if (from) {
+        setWeekendDay(null);
+        showSleep(from);
+      }
+    } finally {
+      setPendingStory(false);
+    }
+  };
   const sleepNow = () => {
     const at = now(game);
     if (at.day !== t.day) return;
     if (canChooseWeekend(game, at)) setWeekendDay(at.day);
     else startSleep();
+  };
+
+  const skipToday = async (day: number, confirmed = false) => {
+    if (!game.commands || skipping.current) return;
+    skipping.current = true;
+    setSkipPending(true);
+    try {
+      const result = await game.commands.skipToday(day, confirmed);
+      if (!result?.ok) {
+        setSkipWarning(result ? { day, text: result.warning } : null);
+        return;
+      }
+      const { at, from, fromTotal, deadline } = result;
+      setSkipWarning(null);
+      watched.current = at;
+      prev.current = at;
+      crossedSettlement.current = undefined;
+      weekendAway.current = null;
+      quietNews.current.clear();
+      setQueue([]);
+      setAlert(null);
+      if (!deadline) setAway({ from, fromTotal });
+      setT(at);
+    } finally {
+      skipping.current = false;
+      setSkipPending(false);
+    }
   };
 
   /** 출근하기: 08:00으로 넘어가며 출근길을 스쳐 간다. 기기 설정이 움직임 줄이기면 연출 없이 바로 */
@@ -1426,7 +1558,7 @@ export function Play({ game, firstMorning, onLobby }: {
     watched.current = now(game);
     prev.current = now(game);
     setT(prev.current);
-    if (reducedMotion() && freeze == null) return;
+    if (retired || (reducedMotion() && freeze == null)) return;
     setAnim({
       t0: performance.now(),
       u0: 0,
@@ -1440,13 +1572,20 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   /** 감기를 끝낸다 (다 감았거나 stopped: 눌러서 멈춤). 그 분에 온 소식·카드·결산은 평소처럼 창으로 */
   const ffFinish = (stopped: boolean) => {
+    const from = game.ff?.from;
     const at = endFastForward(game);
     setFfShow(null);
     if (!at) return;
     if (stopped) ffStopped.current = performance.now();
     ffOut.current = performance.now();
     // 감는 동안은 소식을 모으지 않았다(그사이에는 없다). 멈춘 그 분의 소식이 창으로 뜨게
-    watched.current = { day: at.day, minute: at.minute - 1 };
+    if (chapterPacing && from) {
+      if (nextChapterBreakingAt(game, at.day) !== undefined) {
+        const fresh = newsBetween(from, at, game.world);
+        if (fresh.length) enqueueNews(fresh);
+      }
+      watched.current = at;
+    } else watched.current = { day: at.day, minute: at.minute - 1 };
     setT(tick(game));
   };
   /** ▶▶| 다음 소식까지 감기. 감는 중에 누르면 멈춘다. 기기 설정이 움직임 줄이기면 연출 없이 바로 그 시각으로 */
@@ -1454,7 +1593,7 @@ export function Play({ game, firstMorning, onLobby }: {
     if (game.ff) return ffFinish(true);
     if (performance.now() - ffStopped.current < 400) return; // 방금 이 단추를 눌러 멈췄다
     const from = tick(game);
-    const stop = nextStop(game, from);
+    const stop = nextStop(game, from, queue);
     if (!stop) return;
     const minutes = stop.at.minute - from.minute;
     track('ff', { why: stop.why, minutes });
@@ -1477,7 +1616,7 @@ export function Play({ game, firstMorning, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ffShow]);
   // 그사이 새로 다른 것이 뜨면(친구 메시지·선물, 폰을 엶 등) 거기서 멈춘다. 누를 때 이미 떠 있던 위쪽 알림 한 줄 같은 것은 빼고
-  const ffBlocks = [anim, away, shown, alert, card, settle, fork, askNotify, cardPv, join, open, note, settings, fw].map(Boolean);
+  const ffBlocks = [anim, away, shown, alert, card, storyOpen, settle, fork, askNotify, cardPv, join, open, note, settings, fw, moreTab].map(Boolean);
   const ffBase = useRef<boolean[]>([]);
   useEffect(() => {
     if (!ffShow) {
@@ -1502,18 +1641,10 @@ export function Play({ game, firstMorning, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const decide = (decision: LifeDecision) => {
-    const guided = !!firstDayPhase;
-    const result = commitLifeDecision(game, decision);
-    setCard(null);
-    setFork(null);
-    if (!result) {
-      setT(tick(game));
-      return;
-    }
-    if (result.minutes && !guided) {
+  const showReceipt = (result: ChoiceReceipt) => {
+    if (result.minutes && !firstDayPhase) {
       const fresh = newsDuringChoice(watched.current, result.to, game.world);
-      if (fresh.length) setQueue((q) => [...q, ...fresh]);
+      if (fresh.length) enqueueNews(fresh);
     }
     if (result.to.day > result.from.day) crossedSettlement.current = unseenSettle(game, result.from);
     watched.current = result.to;
@@ -1526,8 +1657,56 @@ export function Play({ game, firstMorning, onLobby }: {
     }
     setT(result.to);
   };
+  useLayoutEffect(() => () => { deciding.current = false; }, [game]);
+  const decide = async (decision: LifeDecision) => {
+    if (deciding.current) return;
+    deciding.current = true;
+    try {
+      const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
+      if (!deciding.current) return;
+      setCard(null);
+      setFork(null);
+      if (result) showReceipt(result);
+      else setT(tick(game));
+    } finally {
+      deciding.current = false;
+    }
+  };
+  const dismissStory = () => {
+    if (storyKey) markSeen(game, storyKey);
+    setStory(null);
+  };
+  const chooseStory = async (accept: boolean) => {
+    if (!story || pendingStory) return;
+    setPendingStory(true);
+    try {
+      const result = await chooseBlindDateCard(game, story, accept);
+      setStory(null);
+      if (result) {
+        showReceipt(result);
+        const text = accept && blindDateCardDetails(story).after;
+        if (text) setStoryResult({ day: result.to.day, text });
+      } else setT(tick(game));
+    } finally {
+      setPendingStory(false);
+    }
+  };
+  const storyAlert = storyId && !ordering && !guideCovered && (open || storyDismissed)
+    ? { tag: '생활', life: true, title: blindDateCardDetails(storyId).title, open: () => {
+      if (blindDateCard(game, now(game)) === storyId) setStory(storyId);
+    } }
+    : null;
+  const visibleAlert = alert ?? storyAlert;
 
-  const guideNote = visibleFollowUp ? (
+  const guideNote = storyResult?.day === t.day && !guideCovered && !open ? (
+    <GuideNote
+      key={`blind-date-result:${t.day}`}
+      line={{ id: 'blind-date-result', text: storyResult.text, tag: '생활' }}
+      placement="scene"
+      onClose={() => setStoryResult(null)}
+      closeLabel="생활 이야기 닫기"
+    />
+  ) : visibleFollowUp ? (
     <GuideNote
       key={followUpId}
       line={{ id: followUpId, text: visibleFollowUp, tag: '생활' }}
@@ -1545,9 +1724,24 @@ export function Play({ game, firstMorning, onLobby }: {
     />
   ) : null;
 
+  const updateTestClock = (jumped = false) => {
+    const at = tick(game);
+    // 건너뛴 동안 나온 소식은 기사 창으로 띄우지 않고 뉴스 탭에서 읽는다.
+    watched.current = at;
+    prev.current = at;
+    if (jumped) setQueue([]);
+    setT(at);
+    redraw((n) => n + 1);
+  };
+  const previewTestEvent = (entry: NewsEntry) => setShown({ entry, preview: true, audible: true });
+  const previewTestLifeCard = (sample: CardShown) => {
+    play('life');
+    setCard({ ...sample, preview: true });
+  };
+
   return (
     <>
-      <div className="play-surface" inert={!!choice || weekendOpen}>
+      <div className="play-surface" inert={!!choice || weekendOpen || storyOpen || !!skipWarning || skipPending}>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
@@ -1568,7 +1762,7 @@ export function Play({ game, firstMorning, onLobby }: {
           {showSpeed && (
             <SpeedSeg
               game={game}
-              disabled={!!(note || settings || fw || characterInfo || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
+              disabled={!!(note || settings || fw || moreTab || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1579,29 +1773,36 @@ export function Play({ game, firstMorning, onLobby }: {
         <div className="ff px6 t11" ref={ffRef} hidden aria-hidden="true">
           ▶▶
         </div>
-        {/* 오른쪽 위의 수첩·친구·설정은 열린 쪽을 눌린 모양으로 표시하고 잠드는 연출 중에만 숨긴다.
-            테스트 딱지는 폰·수첩·설정이 열리면 숨는다(창과 시트 머리에 겹친다) */}
+        {/* 잠드는 연출 동안에는 상단 메뉴를 숨긴다. */}
         {!anim && (
           <div className="hud-right">
-            <div className="row2">
-              {chapterEdition && <CharacterInfoButton buttonRef={characterInfoButton} pressed={characterInfo} onPress={pressCharacterInfo} />}
-              <NoteButton game={game} pressed={note != null} onPress={pressNote} />
-              {!chapterEdition && <FriendButton pressed={fw != null} onPress={() => pressFriends()} />}
-              <SettingsButton pressed={settings != null} onPress={pressSettings} />
-            </div>
-            {!open && !note && !settings && !fw && !characterInfo && <FastChip game={game} onOpen={() => openSettings('test')} />}
+            {chapterEdition ? (
+              <ChapterMoreButton buttonRef={moreButton} pressed={moreTab != null} onPress={pressMore} />
+            ) : (
+              <div className="row2">
+                <NoteButton game={game} pressed={note != null} onPress={pressNote} />
+                <FriendButton pressed={fw != null} onPress={() => pressFriends()} />
+                <SettingsButton pressed={settings != null} onPress={pressSettings} />
+              </div>
+            )}
+            {!chapterEdition && !open && !note && !settings && !fw && <FastChip game={game} onOpen={() => openSettings('test')} />}
           </div>
         )}
       </div>
       {canSleep && (
-        <button type="button" className="sleep px6 t11b" ref={sleepButton} onClick={sleepNow}>
+        <SceneActionButton ref={sleepButton} onClick={sleepNow}>
           잠자기
-        </button>
+        </SceneActionButton>
       )}
-      {canWork && (
-        <button type="button" className="sleep work px6 t11b" onClick={() => goWork()}>
-          출근하기
-        </button>
+      {canSkipToday ? (
+        <div className="morning-actions">
+          <ActionButton ref={skipLauncher} onClick={() => void skipToday(t.day)}>오늘 넘기기</ActionButton>
+          <SceneActionButton className="work" onClick={() => goWork()}>{workLabel}</SceneActionButton>
+        </div>
+      ) : canWork && (
+        <SceneActionButton className="work" onClick={() => goWork()}>
+          {workLabel}
+        </SceneActionButton>
       )}
       {away && !anim && (
         <BackView
@@ -1624,11 +1825,31 @@ export function Play({ game, firstMorning, onLobby }: {
       )}
       {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
       <div className="phone-area">
-        {orderNotice ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} /> : alert && <TopAlert item={alert} />}
+        {orderNotice ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} /> : visibleAlert && <TopAlert item={visibleAlert} />}
         {!open && guideNote}
         {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
       </div>
-      {!anim && characterInfo && <CharacterInfo game={game} t={t} swap={swapIn} closer={characterInfoCloser} onClose={closeCharacterInfo} />}
+      {!anim && moreTab && (
+        <ChapterMore
+          game={game} t={t} tab={moreTab} onTab={setMoreTab} closer={moreCloser} onClose={closeMore} onLobby={onLobby}
+          testTools={chapterTestMode ? {
+            onChange: updateTestClock,
+            canFastForward: canFastForward(t),
+            onFastForward: () => {
+              setMoreTab(null);
+              ffGo();
+            },
+            onTestEvent: (entry) => {
+              setMoreTab(null);
+              previewTestEvent(entry);
+            },
+            onTestLifeCard: (sample) => {
+              setMoreTab(null);
+              previewTestLifeCard(sample);
+            },
+          } : undefined}
+        />
+      )}
       {!anim && note && (
         <Notebook
           game={game}
@@ -1661,20 +1882,14 @@ export function Play({ game, firstMorning, onLobby }: {
           onTestEvent={(entry) => {
             if (!TEST_TOOLS) return;
             setSettings(null);
-            setShown({ entry, preview: true, audible: true });
+            previewTestEvent(entry);
           }}
           onTestLifeCard={(sample) => {
             if (!TEST_TOOLS) return;
             setSettings(null);
-            play('life');
-            setCard({ ...sample, preview: true });
+            previewTestLifeCard(sample);
           }}
-          onChange={() => {
-            watched.current = now(game); // 테스트로 넘긴 사이의 소식은 창으로 쏟아지지 않게(뉴스 탭에는 쌓인다)
-            prev.current = now(game);
-            setT(tick(game));
-            redraw((n) => n + 1);
-          }}
+          onChange={() => updateTestClock()}
         />
       )}
       {!anim && fw && <FriendWindow game={game} t={t} start={fw} enter={fwIn} swap={swapIn} closer={fwCloser} onClose={() => setFw(null)} />}
@@ -1684,6 +1899,7 @@ export function Play({ game, firstMorning, onLobby }: {
         <LifeCardModal t={t} shown={card} preview={card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {
+            if (deciding.current) return;
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
             setCard(null);
           }}
@@ -1729,7 +1945,7 @@ export function Play({ game, firstMorning, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || characterInfo || join || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || moreTab || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,
@@ -1771,14 +1987,33 @@ export function Play({ game, firstMorning, onLobby }: {
         />
       )}
       </div>
+      {skipWarning && (
+        <div className="event-layer set-layer">
+          <div className="scrim" onClick={cancelSkip} />
+          <Panel className="modal set-confirm" role="dialog" aria-modal="true" aria-labelledby="skip-today-title"
+            aria-describedby="skip-today-description" onKeyDown={e => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                cancelSkip();
+              } else keepTabInside(e.currentTarget, e.nativeEvent);
+            }}>
+            <h2 className="t14 title" id="skip-today-title">오늘을 넘길까요?</h2>
+            <p className="t9 sub txt" id="skip-today-description">{skipWarning.text}</p>
+            <ActionRow>
+              <ActionButton ref={skipCancel} disabled={skipPending} onClick={cancelSkip}>취소</ActionButton>
+              <ActionButton variant="primary" disabled={skipPending} onClick={() => void skipToday(skipWarning.day, true)}>넘기기</ActionButton>
+            </ActionRow>
+          </Panel>
+        </div>
+      )}
+      {storyOpen && story && <BlindDateCard key={story} id={story} pending={pendingStory} cash={game.account.cash} onChoose={accept => void chooseStory(accept)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}
           moved={variants.home === 'tworoom'}
-          onChoose={(place) => {
-            setWeekendDay(null);
-            startSleep(place);
-          }}
+          appointment={weekendAppointment && { ...weekendAppointment, affordable: game.account.cash >= weekendAppointment.cost }}
+          pending={pendingStory}
+          onChoose={(place) => void chooseWeekend(place)}
           onDismiss={() => {
             restoreSleepFocus.current = true;
             setWeekendDay(null);

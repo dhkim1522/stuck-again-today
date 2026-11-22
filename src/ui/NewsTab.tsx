@@ -6,6 +6,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { dateLabel, newsTag, pct, tone } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
+import { CompactFilterButton } from './UiChrome.tsx';
 import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
 
 export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (e: NewsEntry) => void }) {
@@ -22,13 +23,9 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
     <div className="pane news-feed">
       <div className="news-feed-head">
         <h2 className="t14">뉴스</h2>
-        <div className="chips pane-chips" role="group" aria-label="소식 범위">
-          <button type="button" className="chip t9 px6" aria-pressed={!mine} onClick={() => setMine(false)}>
-            전체
-          </button>
-          <button type="button" className="chip t9 px6" aria-pressed={mine} onClick={() => setMine(true)}>
-            내 종목만
-          </button>
+        <div className="ui-filter-group" role="group" aria-label="소식 범위">
+          <CompactFilterButton selected={!mine} onClick={() => setMine(false)}>전체</CompactFilterButton>
+          <CompactFilterButton selected={mine} onClick={() => setMine(true)}>내 종목만</CompactFilterButton>
         </div>
       </div>
       {groups.length === 0 && (

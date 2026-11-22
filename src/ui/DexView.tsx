@@ -11,7 +11,7 @@ import { WcCut } from './EventModal.tsx';
 import { dateLabel, newsTag } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { eventImageUrl, loadLegacyScene, type WcScene } from './watercolor.ts';
 import './dex.css';
 import { useLeave } from './motion.ts';
@@ -139,11 +139,11 @@ export function DexView({ game }: { game: Game }) {
           <i style={{ width: fill16(p.seen, p.total) }} />
         </div>
       </div>
-      <div className="dex-chips ui-tabs" role="group" aria-label="사건 묶음">
+      <div className="dex-chips" role="group" aria-label="사건 묶음">
         {(['', ...LAYERS] as const).map((L) => (
-          <button key={L} type="button" className="t9" aria-pressed={filter === L} onClick={() => setFilter(L)}>
+          <CompactFilterButton key={L} selected={filter === L} onClick={() => setFilter(L)}>
             {L ? LAYER[L] : '전체'}
-          </button>
+          </CompactFilterButton>
         ))}
       </div>
       {seenLayers.length === 0 && <div className="t9 nb-empty">아직 본 사건이 없어요</div>}

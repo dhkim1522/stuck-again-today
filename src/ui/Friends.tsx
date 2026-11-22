@@ -22,7 +22,7 @@ import { LotteryModal } from './Lottery.tsx';
 import { reducedMotion, useCloser, useLeave } from './motion.ts';
 import { Confirm } from './Settings.tsx';
 import { cleanCode, social, type Friend, type FriendSnapshot, type Profile, type SendResult, type Ticket } from './social.ts';
-import { IconButton, PanelHeader } from './UiChrome.tsx';
+import { CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import './friends.css';
 
 /** social의 동기 값(내 계정, 친구, 남은 복권, 메시지)이 바뀌면 다시 그린다 */
@@ -815,13 +815,13 @@ function Detail({ f, s, view, className, onView }: { f: Friend; s: FriendSnapsho
             </div>
           )}
           <div className="fw-chips" role="group" aria-label="보기">
-            <button type="button" className="px6 t9" aria-pressed={!chat} onClick={() => onView('hold')}>
+            <CompactFilterButton selected={!chat} onClick={() => onView('hold')}>
               보유 {s?.holdings.length ?? 0}
-            </button>
-            <button type="button" className="px6 t9" aria-pressed={chat} onClick={() => onView('chat')}>
+            </CompactFilterButton>
+            <CompactFilterButton selected={chat} onClick={() => onView('chat')}>
               <span>메시지</span>
               {f.unread > 0 && !chat && <i className="fw-dot" />}
-            </button>
+            </CompactFilterButton>
           </div>
         </>
       ) : (

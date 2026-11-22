@@ -95,8 +95,6 @@ button.fw-row:active { background: var(--card); }
 .fw-sum .big small { text-shadow: none; letter-spacing: 0; font-family: GameUI, sans-serif; font-size: 18px; margin-left: 2px; }
 .fw-priv { background: var(--card); padding: 14px; display: flex; align-items: center; gap: 12px; margin-top: 6px; color: var(--sub); flex: none; }
 .fw-chips { display: flex; gap: 8px; margin: 12px 0 8px; flex: none; }
-.fw-chips button { height: var(--ui-touch); padding: 0 14px; background: var(--card); color: var(--sub); display: flex; align-items: center; gap: 8px; border-radius: var(--ui-radius); }
-.fw-chips button[aria-pressed="true"] { background: var(--ui-focus); color: var(--bg); }
 .fw-dpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fw-chat.priv { margin-top: 12px; }
 .fw-scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; }

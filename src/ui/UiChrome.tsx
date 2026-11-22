@@ -17,6 +17,14 @@ export function IconButton({ icon, label, iconSize = 20, className, children, ty
   );
 }
 
+type CompactFilterButtonProps = Omit<ComponentPropsWithRef<'button'>, 'type' | 'aria-pressed'> & {
+  selected: boolean;
+};
+
+export function CompactFilterButton({ selected, className, ...button }: CompactFilterButtonProps) {
+  return <button {...button} type="button" className={className ? `ui-filter-button ${className}` : 'ui-filter-button'} aria-pressed={selected} />;
+}
+
 type PanelHeaderProps = {
   title: ReactNode;
   icon?: IconName;

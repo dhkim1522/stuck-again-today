@@ -73,7 +73,6 @@ const ICON_PATHS = {
   notebook: 'M7 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M3 7h4 M3 12h4 M3 17h4 M10 7h6 M10 11h6',
   messages: 'M4 4h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M12 18h4l4 3v-3h1a1 1 0 0 0 1-1v-6 M7 8h7 M7 11h5',
   'chevron-down': 'm6 9 6 6 6-6',
-  'sheet-expand': 'M1 15l8-6h6l8 6',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   radio: 'M8 8a6 6 0 0 0 0 8 M16 8a6 6 0 0 1 0 8 M5 5a10 10 0 0 0 0 14 M19 5a10 10 0 0 1 0 14 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',

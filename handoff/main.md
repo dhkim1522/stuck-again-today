@@ -1,16 +1,17 @@
 # 메인 세션 인수인계
 
-- 서브에이전트 인수인계: 개발 [engine.md](engine.md), 디자인 [design.md](design.md), 테스트 [test.md](test.md).
-- 게임 플레이 주소(비공개 아티팩트, 개발 서브에이전트가 최신 빌드로 올림): https://claude.ai/artifact/8PeSN9mo8ZTKsPtAb2Nw8E
-- 배포 주소: 공개판 https://stuck-again-today.dhplay.workers.dev · 테스트판 https://stuck-again-today-test.dhplay.workers.dev/?tools=1. 공개판 설정의 `테스트 도구`에서 분리된 테스트판을 열 수 있다. 계정과 저장은 각 서버에 따로 둔다. 다시 올리기: 게임 `npm run deploy:public` / `npm run deploy:test`, 서버 `npm run server:deploy` / `npm run server:deploy:test` (자세히는 engine.md "지금 할 일" 3)
+## 다음 세션 시작
 
-## 지금 할 일
+- 2026-11-22 세션 종료 시점에 연간 진행, 생활 일정, 변동성, 랭킹 시안, 위임 규칙 PR이 모두 병합됐다. 이어서 작업할 때 먼저 최신 `origin/main`에서 별도 워크트리를 열고 요청 범위를 확인한다. 배포 버전과 검수 근거는 [최신 배포 기록](../HANDOFF.md#2026-11-22-20-생활-일정주가-변동성), 위임·검수 방식은 [AGENTS.md](../AGENTS.md)를 따른다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/)은 기본 2배속, 1~5배속 선택, 아침의 오늘 넘기기를 제공한다. 각 장은 1주년 직전 마지막 거래일 20시에 결산한다. 더보기에서 남은 거래일·자산·확정 약속을 볼 수 있다. 새 판은 조정된 종목별 변동성을 쓰고 기존 판은 기존 시장으로 이어진다. [연간 전환](features/annual-chapter-pacing.md) · [생활 일정](features/life-schedule.md) · [주가 변동성](features/stock-volatility-balance.md)
+- 로컬 확인은 `npm run build:chapters`와 `npm run build:chapters:local`로 두 빌드를 만든 후 `npm run preview:chapters:local`을 실행한다. [일반 로컬](http://127.0.0.1:5180/)과 [로컬 테스트](http://127.0.0.1:5180/test/)의 저장은 분리돼 있다. 테스트 탭은 로컬 `/test/`의 더보기에서 설정 오른쪽에 표시한다. 기존 5180 미리보기가 실행 중이면 그 인스턴스를 먼저 확인한다.
+- 실제 랭킹과 서버 집계는 구현 전이다. 엔딩 자산·랭킹 시안은 서버가 검증한 최종 순자산 기준이며 시장 규격이 다른 기록은 집계를 분리한다. 업적은 별도 세션에서 진행하기로 했다. [랭킹 기획·시안 인수인계](features/ranking-icons.md) · [이야기·엔딩 인수인계](life-stories-ending.md)
+- 병렬 작업과 독립 검수는 유지한다. 위임할 때 해당 기능의 결정과 관련 파일만 넘기고, 확인한 빌드의 검수 결과와 캡처를 재사용한다. GitHub PR 작업용 `gh`는 `~/personal` 아래 저장소에서 실행하면 기존 개인 계정 설정이 적용된다.
 
-### 게임 2.0 인생 챕터
+서브에이전트 인수인계는 [개발](engine.md), [디자인](design.md), [검수](test.md)에서 해당 부분만 참고한다.
 
-- 이야기 카드와 엔딩의 별도 브랜치에서 이어갈 작업은 [이야기·엔딩 인수인계](life-stories-ending.md)에 있다.
-- 공개 2.0은 새 게임을 2배속으로 시작한다. 오른쪽 위 더보기의 `내 정보`에서 남은 거래일을 확인하고, `자산`에서 총 자산과 이번 달 수입·지출을 본다. 장마다 입장 1주년 직전 마지막 거래일 20시에 결산한다. [연간 전환과 아침 넘기기](features/annual-chapter-pacing.md) · [내 투자와 자산](features/investment-asset-layout.md)
-- 2.0 자산 랭킹의 집계 기준은 서버가 확인한 완주 기록의 최종 순자산이다. 원하는 플레이어가 엔딩에서 최종 순자산을 공개하고, 로비에서 순위를 본다. 엔딩의 자산 내역에는 한 판 전체의 투자 손익과 생활 수지도 표시한다. [자산 랭킹 기획](../docs/game-2.0/ranking-design.md) · [로비와 기록 공개 시안](../docs/screens/game-2.0/ranking/index.html)
+## 이전 2.0 개발·검수 기록
+
 - 초기 2.0 시안에서는 금액 목표를 채운 뒤 주식을 정리하고 다음 장으로 넘어가는 두 경로를 검수했다. 장중에는 수첩 목표 A안과 장면 상단 B안을 비교했고, 양쪽 모두 20시 결산에서 진행할 수 있었다. [기획](../docs/game-2.0/game-design.md) · [시스템 설계](../docs/game-2.0/system-design.md) · [개발 계획](../docs/game-2.0/delivery-plan.md) · [버튼 위치 비교](../docs/screens/game-2.0/advance-entry/index.html)
 - 사용자가 버전 구분은 저장소에서 관리하고 공개 주소의 루트에는 한 버전만 제공하기로 정했다. 2.0 공개 전환 시 기존 공개 주소에 2.0 빌드를 올리고 기존 저장을 보존한다. [배포 계획](../docs/game-2.0/delivery-plan.md)
 - 2026-11-21 사용자 결정으로 2.0은 가격 변동 한도에서도 매수·매도하고 신용 매수는 제거한다. 생활비로 현금이 마이너스면 사용 가능한 현금은 0원이며 보유 주식은 팔 수 있다. `다음 장으로`는 누른 시점의 체결가로 정리하고 20시부터 당일 장후 최종가를 사용한다. 기존 검증판의 신용은 정리 시 상환한다. [2.0 거래 규칙](../docs/game-2.0/game-design.md#20-거래-규칙) · [정산 모듈](../src/engine/chapterSettlement.ts)

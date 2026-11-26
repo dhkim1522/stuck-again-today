@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 export const CHROME = process.env.CHROME ?? [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].find((p) => existsSync(p));
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,7 +66,34 @@ export async function launch({ width = 500, height = 900, port = 9333 } = {}) {
       if (targets.some((t) => t.type === 'page')) break;
     } catch {}
   }
-  const page = targets.find((t) => t.type === 'page');
+  const pages = new Set();
+  const close = () => {
+    for (const page of pages) page.disconnect();
+    try { if (process.platform === 'win32') execSync(`taskkill /pid ${proc.pid} /T /F`, { stdio: 'ignore' }); else proc.kill(); } catch {}
+    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  };
+  try {
+    const main = await connectPage(targets?.find((t) => t.type === 'page'), width, height);
+    pages.add(main);
+    return {
+      ...main,
+      async newWindow() {
+        const { targetId } = await main.send('Target.createTarget', { url: 'about:blank', newWindow: true });
+        const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+        const page = await connectPage(list.find((t) => t.id === targetId), width, height);
+        pages.add(page);
+        return page;
+      },
+      close,
+    };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
+async function connectPage(page, width, height) {
+  if (!page) throw new Error('Chrome debugging page not found');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0;
@@ -119,11 +147,7 @@ export async function launch({ width = 500, height = 900, port = 9333 } = {}) {
       return ok;
     },
     async text() { return api.eval('document.body.innerText'); },
-    close() {
-      try { ws.close(); } catch {}
-      try { if (process.platform === 'win32') execSync(`taskkill /pid ${proc.pid} /T /F`, { stdio: 'ignore' }); else proc.kill(); } catch {}
-      try { rmSync(dir, { recursive: true, force: true }); } catch {}
-    },
+    disconnect() { ws.close(); },
   };
   return api;
 }

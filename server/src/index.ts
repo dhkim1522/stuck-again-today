@@ -9,6 +9,7 @@ import { registerFriendRoutes } from './routes/friends.ts';
 import { registerPushRoutes } from './routes/push.ts';
 import { registerSaveRoutes, registerSnapshotRoutes } from './routes/records.ts';
 import { registerRewardRoutes } from './routes/rewards.ts';
+import { registerVerifiedLives } from './routes/verifiedLives.ts';
 import { kst } from './time.ts';
 
 const routes: [string, RegExp, Handler][] = [];
@@ -21,6 +22,7 @@ registerPasskeyRoutes(on);
 registerFriendRoutes(on);
 registerSnapshotRoutes(on);
 registerRewardRoutes(on);
+registerVerifiedLives(on);
 registerPushRoutes(on);
 
 export default {

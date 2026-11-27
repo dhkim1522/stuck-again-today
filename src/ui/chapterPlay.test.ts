@@ -162,6 +162,9 @@ it('속보 주문은 판단과 장부를 한 번 쓰고 저장 대기 중 바뀐
   expect(await bought).toMatchObject({ ok: true, qty: 1, price: game.world.price(stock, at) });
   expect(await sold).toMatchObject({ ok: true, qty: 1 });
   expect(write).toHaveBeenCalledTimes(2);
+  expect(write.mock.calls.map(call => call[3])).toEqual([
+    { kind: 'buy', at, stock, qty: 1 }, { kind: 'sell', at: { ...at, minute: at.minute + 1 }, stock, qty: 1 },
+  ]);
   const [first, second] = write.mock.calls.map(([, next]) => next);
   expect(first).toMatchObject({ account: { holdings: { [stock]: { qty: 1 } } },
     play: { calls: [{ news: item.id, kind: 'buy', done: true }], seen: [] } });

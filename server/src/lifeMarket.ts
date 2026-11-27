@@ -1,0 +1,45 @@
+import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { HOLIDAYS } from '../../src/data/holidays.ts';
+import { Calendar } from '../../src/engine/calendar.ts';
+import type { EventState, NewsItem } from '../../src/engine/events.ts';
+import { MINUTES_PER_DAY } from '../../src/engine/market.ts';
+import { World, type WorldDay } from '../../src/engine/world.ts';
+
+export function marketPath(chapter: number, day: number) {
+  return '/' + lifeMarkets[chapter - 1]!.dataVersion + '/' + day + '.bin';
+}
+
+export type RecordedDay = { day: WorldDay<NewsItem>; story: EventState };
+
+/** JSON header padded to eight bytes, then exact Float64 columns in header order. */
+export function decodeDay(bytes: ArrayBuffer): RecordedDay {
+  const headerSize = new DataView(bytes).getUint32(0, true);
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, headerSize))) as RecordedDay;
+  let offset = Math.ceil((headerSize + 4) / 8) * 8;
+  const column = () => {
+    const values = new Float64Array(bytes, offset, MINUTES_PER_DAY);
+    offset += values.byteLength;
+    return values;
+  };
+  header.day.marketMood = column();
+  for (const stock of Object.values(header.day.stocks)) stock.prices = column();
+  return header;
+}
+
+export class RecordedWorld extends World<EventState, NewsItem> {
+  private readonly records = new Map<number, RecordedDay>();
+
+  constructor(chapter: number) {
+    const market = lifeMarkets[chapter - 1]!;
+    super({ seed: market.seed, calendar: new Calendar(market.startDate, HOLIDAYS) });
+  }
+
+  use(records: RecordedDay[]) {
+    this.records.clear();
+    for (const r of records) this.records.set(r.day.day, r);
+    return this;
+  }
+
+  override day(day: number) { return this.records.get(day)!.day; }
+  override storyAt(day: number) { return this.records.get(day)!.story; }
+}

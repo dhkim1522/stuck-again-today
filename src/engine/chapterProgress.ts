@@ -43,6 +43,7 @@ interface FinishedChapter extends ChapterSetup, Settlement {
 }
 
 interface ChapterState extends ChapterSetup {
+  verification?: { token: string; seq: number };
   version: 1;
   runId: string;
   revision: number;
@@ -299,7 +300,7 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
       market: incoming.market, account: incoming.account, startCash, facts: progress.facts,
-      appearance: progress.appearance, history: [...progress.history, finished] };
+      appearance: progress.appearance, verification: progress.verification, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
     return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;
   } catch {

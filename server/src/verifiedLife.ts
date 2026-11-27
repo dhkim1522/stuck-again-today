@@ -1,0 +1,177 @@
+import { HOLIDAYS } from '../../src/data/holidays.ts';
+import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
+import { MILESTONES } from '../../src/data/milestones.ts';
+import { TIME } from '../../src/data/time.ts';
+import { Calendar } from '../../src/engine/calendar.ts';
+import { FIRST, TEA, blindDateFactId, blindDateWindows } from '../../src/engine/blindDateWindows.ts';
+import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
+import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
+import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
+import type { LifeInput } from '../../src/engine/lifeVerification.ts';
+import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
+import { fail } from './http.ts';
+import { RecordedWorld } from './lifeMarket.ts';
+
+const markets = lifeMarkets.map(market => {
+  const calendar = new Calendar(market.startDate, HOLIDAYS);
+  const start = calendar.indexOf(market.entryDate);
+  return { market, start, deadline: chapterDeadline(calendar, start) };
+});
+const reject = (): never => fail(422, 'bad-request');
+
+export interface VerifiedLife {
+  chapter: number;
+  phase: 'ready' | 'playing' | 'complete';
+  account: Account;
+  stories: string[];
+  clock: GameTime;
+  real: number;
+  speed: number;
+}
+
+export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
+  const { market, start, deadline } = markets[chapter - 1]!;
+  const account = newAccount(new RecordedWorld(chapter), market.entryDate);
+  account.lifeEventAge = LIFE_AGES[chapter - 1]!;
+  account.lifeEventDays = deadline.day - start + 1;
+  if (previous) {
+    account.cash = account.base = previous.account.cash;
+    account.retired = account.lifeEventAge === 67;
+    account.forks = previous.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: start }));
+    account.watch = previous.account.watch;
+  } else {
+    account.firstDayDinner = account.firstWeekStories = true;
+  }
+  return { chapter, account, stories: previous?.stories ?? [], phase: 'ready', real: 0,
+    clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 2 };
+}
+
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+const keys = (v: Record<string, unknown>, names: string[]) => Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k));
+const speed = (s: unknown) => Number.isInteger(s) && Number(s) >= 1 && Number(s) <= 5;
+const id = (s: unknown) => typeof s === 'string' && s.length > 0 && s.length <= 120;
+
+export function validInput(v: unknown): v is LifeInput {
+  if (!object(v)) return false;
+  if (v.kind === 'start') return keys(v, ['kind', 'speed']) && speed(v.speed);
+  const at = v.at;
+  if (!object(at) || !keys(at, ['day', 'minute']) || !Number.isSafeInteger(at.day) || Number(at.day) < 0 ||
+    typeof at.minute !== 'number' || !(at.minute >= TIME.wakeMinute && at.minute < TIME.forcedSleepMinute)) return false;
+  const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
+  switch (v.kind) {
+    case 'speed': return fields('speed') && speed(v.speed);
+    case 'sleep': case 'skip': case 'work': return fields();
+    case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
+    case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
+    case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
+    case 'story': return fields('step', 'accept') && id(v.step) && typeof v.accept === 'boolean';
+    case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
+    default: return false;
+  }
+}
+
+const linear = (at: GameTime) => at.day * (TIME.forcedSleepMinute - TIME.wakeMinute) + at.minute;
+const cap = (at: GameTime, end: GameTime) => compareTime(at, end) < 0 ? at : end;
+
+/** Orders must reach the server at the recorded game clock (10s transport allowance).
+ * Jump destinations are derived from the public controls. Preserve fractional clock skew
+ * when changing anchors so repeated speed changes cannot accumulate the allowance. */
+export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
+  if (input.kind === 'start') {
+    if (run.phase !== 'ready') reject();
+    return;
+  }
+  if (run.phase !== 'playing') reject();
+  const deadline = markets[run.chapter - 1]!.deadline;
+  const at = input.at;
+  if (compareTime(at, run.account.at) < 0 || compareTime(at, deadline) > 0) reject();
+  const elapsed = (now - run.real) * run.speed / TIME.realMsPerGameMinuteAt1x;
+  const rawClock = linear(run.clock) + elapsed;
+  const expected = input.kind === 'settle' ? Math.min(linear(deadline), rawClock) : rawClock;
+  const delta = Math.abs(linear(at) - expected);
+  if (delta > run.speed / 6 || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
+}
+
+export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameWorld, now: number): VerifiedLife {
+  const a = run.account;
+  const { deadline } = markets[run.chapter - 1]!;
+  if (input.kind === 'start') {
+    run.phase = 'playing';
+    run.real = now;
+    run.speed = input.speed;
+    sync(a, world, run.clock);
+    return run;
+  }
+  const at = input.at;
+  sync(a, world, at);
+  let to = at;
+  let nextSpeed = run.speed;
+  switch (input.kind) {
+    case 'speed': nextSpeed = input.speed; break;
+    case 'work':
+      if (at.minute >= TIME.preOpen) reject();
+      to = { day: at.day, minute: TIME.preOpen };
+      break;
+    case 'skip': case 'sleep':
+      if (input.kind === 'skip' ? at.minute >= TIME.preOpen : at.minute < TIME.afterClose) reject();
+      to = cap(sleep(at), deadline);
+      break;
+    case 'buy': case 'sell': {
+      if (!world.stocks.some(s => s.id === input.stock)) reject();
+      const trade = input.kind === 'buy' ? buy(a, world, at, input.stock, input.qty, 'cash', CHAPTER_TRADE_RULES)
+        : sell(a, world, at, input.stock, input.qty, CHAPTER_TRADE_RULES);
+      if (!trade.ok) reject();
+      break;
+    }
+    case 'card': {
+      const card = a.cards.find(c => c.key === input.key);
+      if (!card || !chooseCard(a, input.key, input.pick, at)) return reject();
+      const minutes = LIFE_CARDS.find(c => c.id === card.card)!.choices![input.pick].minutes ?? 0;
+      to = cap(advance(at, minutes), deadline);
+      break;
+    }
+    case 'fork': {
+      if (!chooseFork(a, world, input.id, input.pick, at)) reject();
+      to = cap(advance(at, MILESTONES.find(m => m.id === input.id)![input.pick].minutes ?? 0), deadline);
+      break;
+    }
+    case 'story': {
+      const window = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories)
+        .find(w => compareTime(at, w.from) >= 0 && compareTime(at, w.until) < 0);
+      if (!window || window.step !== input.step) reject();
+      const meeting = input.step === 'weekend' ? FIRST : ['tea', 'reunion'].includes(input.step) ? TEA : undefined;
+      const cost = input.accept ? meeting?.cost ?? 0 : 0;
+      if (cost && a.cash < cost) reject();
+      if (input.step === 'weekend') to = cap(sleep(at), deadline);
+      else if (input.accept && meeting) {
+        to = advance(at, meeting.minutes);
+        if (compareTime(to, deadline) >= 0) reject();
+      }
+      if (input.step === 'weekend') sync(a, world, to);
+      if (cost) {
+        a.cash -= cost;
+        a.flow -= cost;
+        a.ledger.push({ ...(input.step === 'weekend' ? to : at), kind: 'card', card: 'blind-date', amount: -cost });
+      }
+      run.stories.push(blindDateFactId(input.step, input.accept ? 'yes' : 'no'));
+      break;
+    }
+    case 'settle': {
+      const settled = prepareChapterSettlement(a, world, deadline, 0, sellForChapterTransition, true);
+      if (!settled.ok || settled.account.cash !== input.expectedCash) return reject();
+      run.account = settled.account;
+      if (run.chapter < LIFE_AGES.length) return freshLife(run.chapter + 1, run);
+      run.phase = 'complete';
+      return run;
+    }
+  }
+  sync(a, world, to);
+  if (compareTime(to, at) || nextSpeed !== run.speed) {
+    const inputReal = run.real + (linear(at) - linear(run.clock)) * TIME.realMsPerGameMinuteAt1x / run.speed;
+    run.clock = to;
+    run.real = inputReal;
+    run.speed = nextSpeed;
+  }
+  return run;
+}

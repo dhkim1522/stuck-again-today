@@ -1,0 +1,97 @@
+/** Local-only API/D1 integration. Set DEV_CLOCK=1 on a disposable Wrangler dev server. */
+import assert from 'node:assert/strict';
+import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { HOLIDAYS } from '../../src/data/holidays.ts';
+import { TIME } from '../../src/data/time.ts';
+import { chapterDeadline } from '../../src/engine/chapterLife.ts';
+import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
+import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
+import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
+import { buy, CHAPTER_TRADE_RULES, chooseCard, newAccount, sellForChapterTransition, sync } from '../../src/engine/player.ts';
+
+const base = new URL(process.argv[2] || 'http://127.0.0.1:8787');
+assert(['127.0.0.1', 'localhost'].includes(base.hostname));
+let now = Date.now();
+let token = '';
+let seq = 0;
+let chapter = 1;
+const post = (path: string, body: unknown) => fetch(new URL(path, base), { method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-Dev-Now': String(now), Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+assert.equal((await post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: ['old-market'] })).status, 400);
+const created = await post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: lifeMarkets.map(m => m.dataVersion) });
+assert.equal(created.status, 201);
+const enrolled = await created.json();
+token = enrolled.token;
+const path = '/api/life-runs/' + enrolled.runId + '/inputs';
+const send = async (input: LifeInput, number = seq + 1) => {
+  let response: Response;
+  let failures = 0;
+  for (;;) {
+    try { response = await post(path, { seq: number, chapter, input }); }
+    catch (err) { if (++failures > 3) throw err; continue; }
+    if (response.status !== 202) break;
+    await response.arrayBuffer();
+  }
+  return response;
+};
+async function accept(input: LifeInput) {
+  const res = await send(input);
+  assert.equal(res.status, 200, await res.clone().text());
+  seq++;
+  return res.json();
+}
+let cash: number | undefined;
+for (const market of lifeMarkets) {
+  const { world, entryDay } = openChapterMarket(market, HOLIDAYS);
+  const deadline = chapterDeadline(world.calendar, entryDay);
+  const a = newAccount(world, market.entryDate);
+  a.lifeEventAge = [29, 35, 45, 55, 67][chapter - 1];
+  a.lifeEventDays = deadline.day - entryDay + 1;
+  if (cash !== undefined) a.cash = a.base = cash;
+  else a.firstDayDinner = a.firstWeekStories = true;
+  a.retired = chapter === 5;
+  const start = { day: entryDay, minute: TIME.wakeMinute };
+  const before = performance.now();
+  await accept({ kind: 'start', speed: 2 });
+  console.log('Chapter', chapter, 'first input ms', Math.round(performance.now() - before));
+  sync(a, world, start);
+  if (chapter === 1) {
+    assert.equal((await send({ kind: 'settle', at: start, expectedCash: a.cash })).status, 422);
+    assert.equal((await send({ kind: 'settle', at: deadline, expectedCash: a.cash })).status, 422);
+    const work = { kind: 'work', at: start } as const;
+    await accept(work);
+    assert.equal((await send(work, seq)).status, 200);
+    assert.equal((await send({ kind: 'skip', at: start }, seq)).status, 409);
+    const open = { day: entryDay, minute: TIME.preOpen };
+    const stock = world.stocks[0]!.id;
+    assert(buy(a, world, open, stock, 1, 'cash', CHAPTER_TRADE_RULES).ok);
+    await accept({ kind: 'buy', at: open, stock, qty: 1 });
+    const dinner = { day: entryDay, minute: 18 * 60 + 30 };
+    now += (dinner.minute - open.minute) * 30_000;
+    sync(a, world, dinner);
+    const card = a.cards.find(card => card.pending)!;
+    assert(chooseCard(a, card.key, 1, dinner));
+    await accept({ kind: 'card', at: dinner, key: card.key, pick: 1 });
+  }
+  // Simulate real absence only via the local Worker clock. All market days, life
+  // events, holding sales and chapter deadline still use the production engine.
+  now += 370 * 86_400_000;
+  const settled = prepareChapterSettlement(a, world, deadline, 0, sellForChapterTransition, true);
+  assert(settled.ok);
+  cash = settled.account.cash;
+  const settle = { kind: 'settle', at: deadline, expectedCash: cash } as const;
+  if (chapter < 5) await accept(settle);
+  else {
+    assert.equal((await send({ ...settle, expectedCash: cash + 1 })).status, 422);
+    const pair = await Promise.all([send(settle), send(settle)]);
+    for (const response of pair) {
+      assert.equal(response.status, 200, await response.clone().text());
+      assert.equal((await response.json()).finalNetWorth, cash);
+    }
+    seq++;
+    assert.equal((await send({ ...settle, expectedCash: cash + 1 }, seq)).status, 409);
+    assert.equal((await send({ kind: 'start', speed: 2 })).status, 409);
+  }
+  console.log('Settled chapter', chapter++, cash);
+}
+console.log('Verified ending', enrolled.runId, 'seq', seq, 'net worth', cash);

@@ -1,0 +1,128 @@
+import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
+import { TIME } from '../../../src/data/time.ts';
+import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
+import { sync } from '../../../src/engine/player.ts';
+import { newToken, tokenHash } from '../crypto.ts';
+import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
+import { decodeDay, marketPath, RecordedWorld, type RecordedDay } from '../lifeMarket.ts';
+import { applyLifeInput, checkClock, freshLife, validInput, type VerifiedLife } from '../verifiedLife.ts';
+
+const marketSet = JSON.stringify(lifeMarkets);
+interface Row {
+  state: string; ruleset: string; markets: string; seq: number; revision: number;
+  pending: string | null; pending_at: number | null; final_net_worth: number | null;
+}
+
+function enabled(c: Ctx) {
+  if (c.env.VERIFY_LIVES !== '1' || !c.env.LIFE_MARKETS) fail(404, 'not-found');
+  const origin = c.req.headers.get('Origin');
+  if (origin && !(origin === 'https://' + c.env.RP_ID || (c.env.DEV_CLOCK === '1' &&
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)))) fail(403, 'bad-request');
+}
+
+const dayCache = new Map<string, RecordedDay>();
+const worlds = new Map<number, RecordedWorld>();
+async function loadDays(c: Ctx, chapter: number, from: number, to: number) {
+  let world = worlds.get(chapter);
+  if (!world) {
+    world = new RecordedWorld(chapter);
+    worlds.set(chapter, world);
+  }
+  const records = await Promise.all(Array.from({ length: to - from + 1 }, async (_, i) => {
+    const path = marketPath(chapter, from + i);
+    const cached = dayCache.get(path);
+    if (cached) return cached;
+    const res = await c.env.LIFE_MARKETS!.fetch('https://private.invalid' + path);
+    if (!res.ok || !res.body) throw new Error('Missing generated market ' + path);
+    const bytes = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const record = decodeDay(bytes);
+    dayCache.set(path, record);
+    if (dayCache.size > 8) dayCache.delete(dayCache.keys().next().value!);
+    return record;
+  }));
+  return { world, records };
+}
+
+const sameKeys = (value: Record<string, unknown>, names: string[]) =>
+  Object.keys(value).length === names.length && names.every(k => Object.hasOwn(value, k));
+
+function canonical(chapter: number, input: LifeInput) {
+  const sorted = Object.fromEntries(Object.entries(input).sort(([a], [b]) => a.localeCompare(b)));
+  if ('at' in input) sorted.at = { day: input.at.day, minute: input.at.minute };
+  return JSON.stringify({ chapter, input: sorted });
+}
+
+export function registerVerifiedLives(on: RegisterRoute) {
+  on('POST', '/api/life-runs', async c => {
+    enabled(c);
+    const body = await readJson(c.req, 512);
+    if (!sameKeys(body, ['ruleset', 'marketVersions']) || body.ruleset !== LIFE_RULESET ||
+      JSON.stringify(body.marketVersions) !== JSON.stringify(lifeMarkets.map(m => m.dataVersion))) return fail(400, 'bad-request');
+    const runId = crypto.randomUUID();
+    const token = newToken();
+    await c.db.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
+      .bind(runId, await tokenHash(token), LIFE_RULESET, marketSet, JSON.stringify(freshLife()), c.now).run();
+    return json({ runId, token, ruleset: LIFE_RULESET }, 201);
+  });
+
+  on('POST', '/api/life-runs/:run/inputs', async (c, [id]) => {
+    enabled(c);
+    const token = bearer(c.req);
+    if (!token || !id || id.length !== 36) return fail(404, 'not-found');
+    const body = await readJson(c.req, 2048);
+    const { seq, chapter, input } = body;
+    if (!sameKeys(body, ['seq', 'chapter', 'input']) || typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 1 ||
+      typeof chapter !== 'number' || !Number.isInteger(chapter) || chapter < 1 || chapter > lifeMarkets.length || !validInput(input))
+      return fail(400, 'bad-request');
+    const row = await c.db.prepare('SELECT state,ruleset,markets,seq,revision,pending,pending_at,final_net_worth FROM verified_lives WHERE id=? AND token_hash=?')
+      .bind(id, await tokenHash(token)).first<Row>();
+    if (!row) return fail(404, 'not-found');
+    const encoded = canonical(chapter, input);
+    if (seq <= row.seq) {
+      const prior = await c.db.prepare('SELECT input FROM verified_life_inputs WHERE run_id=? AND seq=?').bind(id, seq).first<string>('input');
+      if (prior !== encoded) return fail(409, 'conflict');
+      return json({ seq, finalNetWorth: row.final_net_worth });
+    }
+    if (seq !== row.seq + 1 || row.final_net_worth !== null || row.ruleset !== LIFE_RULESET ||
+      row.markets !== marketSet || (row.pending !== null && row.pending !== encoded)) return fail(409, 'conflict');
+    let run: VerifiedLife = JSON.parse(row.state);
+    if (run.chapter !== chapter) return fail(409, 'conflict');
+    const received = row.pending_at ?? c.now;
+    checkClock(run, input, received);
+    const at = 'at' in input ? input.at : run.clock;
+    // Long real absences settle one day per request. Lock this exact input/time
+    // throughout the retry loop; a competing action cannot replace the catch-up.
+    const from = run.account.at;
+    const partial = at.day > from.day;
+    const last = partial ? from.day + 1 : at.day;
+    // Natural catch-up stops at next day's 07:00. Its holdings use today's
+    // closing quote. No tomorrow minute bars are consulted by sleep/skip.
+    const preOpenTrade = !partial && (input.kind === 'buy' || input.kind === 'sell') && at.minute < TIME.preOpen + 1;
+    // Newly issued accounts have no credit. Before 08:01 only a direct order reads yesterday’s quote.
+    const crossesMidnight = !partial && (input.kind === 'card' || input.kind === 'fork') && at.minute >= TIME.afterClose;
+    const endDay = run.account.startDay + run.account.lifeEventDays! - 1;
+    const firstFile = Math.max(0, from.day - Number(preOpenTrade));
+    const lastFile = input.kind === 'start' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));
+    const loaded = await loadDays(c, chapter, firstFile, lastFile);
+    // No awaits while using this view. Concurrent requests retain their own day references.
+    const world = loaded.world.use(loaded.records);
+    try {
+      if (partial) sync(run.account, world, { day: last, minute: TIME.wakeMinute });
+      else run = applyLifeInput(run, input, world, received);
+    } catch (error) {
+      if (error instanceof HttpError && row.pending !== null) {
+        await c.db.prepare('UPDATE verified_lives SET pending=NULL,pending_at=NULL,revision=revision+1 WHERE id=? AND revision=?')
+          .bind(id, row.revision).run();
+      }
+      throw error;
+    }
+    const complete = run.phase === 'complete';
+    const commit = await c.db.prepare(`UPDATE verified_lives SET state=?,seq=?,revision=revision+1,
+      pending=?,pending_at=?,last_input=?,completed_at=?,final_net_worth=? WHERE id=? AND revision=?`)
+      .bind(JSON.stringify(run), partial ? row.seq : seq, partial ? encoded : null, partial ? received : null,
+        partial ? null : encoded, complete ? c.now : null, complete ? run.account.cash : null, id, row.revision).run();
+    // Retry after concurrent commit. The next read identifies a matching duplicate or conflict.
+    if (!commit.meta.changes || partial) return json({ retry: true }, 202);
+    return json({ seq, finalNetWorth: complete ? run.account.cash : null });
+  });
+}

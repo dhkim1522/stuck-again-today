@@ -1,6 +1,6 @@
 # 오늘도 물렸다 서버 (Cloudflare Workers + D1, 무료 범위). 게임(Cloudflare Pages)과 따로 올린다.
 # 로컬: npm run db:local (처음 한 번) → npm run dev  → http://localhost:8787
-# 로컬에서는 .dev.vars가 아래 [vars]를 덮는다 (RP_ID=localhost, DEV_CLOCK=1).
+# 로컬 시간 검수는 .dev.vars의 DEV_CLOCK=1로만 활성화한다.
 
 name = "stuck-again-today-api"
 main = "src/index.ts"
@@ -13,7 +13,13 @@ database_name = "stuck-again-today"
 database_id = "941d7918-eeb9-425f-8f8e-d30d78952259"
 migrations_dir = "migrations"
 
+[assets]
+directory = ".life-markets"
+binding = "LIFE_MARKETS"
+run_worker_first = true
+
 [vars]
+VERIFY_LIVES = "1"
 # 패스키의 RP ID = 게임 주소의 도메인 (게임 화면 공개 판, wrangler.public.jsonc)
 RP_ID = "stuck-again-today.dhplay.workers.dev"
 RP_NAME = "오늘도 물렸다"

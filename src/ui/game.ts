@@ -113,6 +113,7 @@ export interface GuideState {
 }
 
 export interface Game {
+  recordTime?: (input: import('../engine/lifeVerification.ts').LifeInput) => void;
   commands?: GameCommands;
   appearance?: CharacterAppearance;
   life?: {
@@ -121,7 +122,7 @@ export interface Game {
     startCash: number;
     deadline: GameTime;
     readonly facts: readonly LifeFact[];
-    commit(fact: Omit<LifeFact, 'chapter' | 'age'>, apply?: (draft: Game) => void | false): Promise<boolean>;
+    commit(fact: Omit<LifeFact, 'chapter' | 'age'>, apply?: (draft: Game) => void | false, input?: import('../engine/lifeVerification.ts').LifeInput): Promise<boolean>;
   };
   world: GameWorld;
   persist?: () => Promise<boolean>;
@@ -660,6 +661,7 @@ export function setFirstDayPhase(g: Game, phase: FirstDayPhase | undefined, minu
 export function setSpeed(g: Game, speed: number): void {
   endFastForward(g);
   const t = now(g);
+  g.recordTime?.({ kind: 'speed', at: t, speed });
   g.clock = { game: t, real: Date.now(), speed };
   save(g);
 }
@@ -724,6 +726,7 @@ export function canGoToWork(t: GameTime): boolean {
 export function goToWork(g: Game): GameTime {
   const t = tick(g);
   if (!canGoToWork(t)) return t;
+  g.recordTime?.({ kind: 'work', at: t });
   const next = { day: t.day, minute: TIME.preOpen };
   // 화면 확인 주소(#0710 …)는 시계가 세운 시각에 멈춰 있으므로 그만큼 앞으로 민다
   if (frozenAt != null) devWorkSkip += next.minute - t.minute;
@@ -744,6 +747,7 @@ export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: Week
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
   const next = capTime(g, sleep(t));
   if (compareTime(t, next) === 0) return;
+  g.recordTime?.({ kind: 'sleep', at: t });
   const weekendPlace = decision?.weekendPlace;
   g.weekendVisit = weekendPlace && canChooseWeekend(g, t)
     ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }

@@ -1,19 +1,16 @@
 import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
 import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import messageArt from '../assets/events/lifeMessages.jpg';
-import { TIME } from '../data/time.ts';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { epochDayToDate } from '../engine/calendar.ts';
 import { advance, compareTime, type GameTime } from '../engine/clock.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
-import { BLIND_DATE_DAYS as D } from '../engine/chapterEvents.ts';
+import { FIRST, TEA, blindDateFactId as factId, blindDateWindows } from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
 import { canChooseWeekend, goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 
 export const BLIND_DATE_ID = 'blind-date';
 const PERSON_ID = 'blind-date-match';
-const FIRST = { cost: 18_000, minutes: 120 };
-const TEA = { cost: 12_000, minutes: 60 };
 
 const CARDS = {
   offer: {
@@ -70,7 +67,6 @@ export function blindDateCardDetails(id: BlindDateCard): Card { return CARDS[id]
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 type Result = 'yes' | 'no' | 'missed';
 type Step = BlindDateCard | 'weekend';
-const factId = (step: Step, result: Result) => `${BLIND_DATE_ID}-${step}-${result}`;
 
 function has(game: Game, step: Step, result: Result): boolean {
   return game.life?.facts.some(f => f.id === factId(step, result)) ?? false;
@@ -80,39 +76,9 @@ function fact(step: Step, result: Result, kind: Fact['kind'], date: string, text
   return { id: factId(step, result), storyId: BLIND_DATE_ID, personId: PERSON_ID, date, kind, text };
 }
 
-interface Window {
-  step: Step;
-  from: GameTime;
-  until: GameTime;
-  missed: string;
-  promised?: boolean;
-}
-
-function openWindows(game: Game): Window[] {
+function openWindows(game: Game) {
   const life = game.life;
-  if (!life) return [];
-  const start = game.account.startDay;
-  const at = (offset: number, minute: number): GameTime => ({ day: start + offset, minute });
-  const windows: Window[] = [];
-  if (life.age === 29) {
-    windows.push({ step: 'offer', from: at(D.offer, 12 * 60 + 30), until: at(D.weekend, TIME.afterClose),
-      missed: '소개팅 제안은 확인하지 못한 채 지나갔다.' });
-    if (has(game, 'offer', 'yes')) windows.push({ step: 'weekend', from: at(D.weekend, TIME.afterClose), until: at(D.contact, TIME.wakeMinute),
-      missed: '주말에 만나기로 했지만 약속은 이루어지지 않았다.', promised: true });
-    if (has(game, 'weekend', 'yes')) windows.push({ step: 'contact', from: at(D.contact, TIME.preOpen), until: at(D.tea, 18 * 60),
-      missed: '첫 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.' });
-    if (has(game, 'contact', 'yes')) windows.push({ step: 'tea', from: at(D.tea, 18 * 60), until: at(D.tea, TIME.afterClose),
-      missed: '다시 만나기로 했지만 약속은 이루어지지 않았다.', promised: true });
-    if (has(game, 'tea', 'yes')) windows.push({ step: 'continue', from: at(D.followUp, TIME.preOpen), until: life.deadline,
-      missed: '두 번째 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.' });
-  }
-  if (life.age === 35 && has(game, 'weekend', 'yes') && !has(game, 'contact', 'no') && !has(game, 'continue', 'no')) {
-    windows.push({ step: 'reconnect', from: at(D.reconnect, TIME.preOpen), until: at(D.reunion, 18 * 60),
-      missed: '오랜만에 온 연락은 확인하지 못한 채 지나갔다.' });
-    if (has(game, 'reconnect', 'yes')) windows.push({ step: 'reunion', from: at(D.reunion, 18 * 60), until: at(D.reunion, TIME.afterClose),
-      missed: '오랜만에 만나기로 한 약속은 이루어지지 않았다.', promised: true });
-  }
-  return windows.filter(({ step }) => !has(game, step, 'yes') && !has(game, step, 'no'));
+  return life ? blindDateWindows(life.age, game.account.startDay, life.deadline, life.facts.map(f => f.id)) : [];
 }
 
 function activeWindow(game: Game, t: GameTime) {
@@ -198,7 +164,7 @@ export async function chooseBlindDateCard(game: Game, id: BlindDateCard, accept:
     pay(draft, from, cost, def.title);
     draft.clock = { ...draft.clock, game: to, real: Date.now() };
     sync(draft.account, draft.world, to);
-  } : undefined);
+  } : undefined, { kind: 'story', at: from, step: id, accept });
   if (accepted) return { from, to, minutes, cash: cost ? -cost : 0 };
 }
 
@@ -216,6 +182,6 @@ export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): 
     slept = goToSleep(draft, { day: from.day, weekendPlace: place });
     if (!slept) return false;
     if (meet) pay(draft, draft.clock.game, FIRST.cost, '소개팅');
-  });
+  }, { kind: 'story', at: from, step: 'weekend', accept: meet });
   if (accepted) return slept;
 }

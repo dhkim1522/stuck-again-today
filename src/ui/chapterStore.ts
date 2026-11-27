@@ -2,13 +2,16 @@ import { completedLife, type CompletedLife } from '../engine/chapterLife.ts';
 import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterTestMode } from '../edition.ts';
 
+import type { LifeInput } from '../engine/lifeVerification.ts';
+import { lifeServerUrl } from '../net/lifeVerification.ts';
+
 const DATABASE = chapterTestMode ? 'stuck-again-today-chapters-test' : 'stuck-again-today-chapters';
 const STORE = 'progress';
 const SLOT = 'current';
 
 export type StoreFailure = { ok: false; reason: 'unavailable' | 'storageFailure' | 'unsupportedVersion' | 'corrupt' | 'conflict' | 'invalidProgress' };
 type StoreResult = { ok: true; progress: ChapterProgress | null } | StoreFailure;
-type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean };
+type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean; input?: LifeInput };
 
 function allowedWrite(current: ChapterProgress | null, { expected, next, restart }: Write): boolean {
   const startsRun = next.revision === 0 && next.chapter === 1 && (next.phase === 'prologue' || next.phase === 'playing');
@@ -65,6 +68,15 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
         const play = (write.next as ChapterProgress & { play?: { name: string } }).play;
         const record = play && completedLife(write.next, play.name);
         if (record) store.put(record, ['completed', record.runId]);
+        if (write.input && current?.verification && write.next.verification) {
+          const seq = current.verification.seq + 1;
+          write.next.verification.seq = seq;
+          const entry = { runId: current.runId, seq, chapter: current.chapter, input: write.input, token: current.verification.token };
+          const disabled = store.get(['unverified', current.runId]);
+          disabled.onsuccess = () => {
+            if (!disabled.result) store.put(entry, ['input', current.runId, seq]);
+          };
+        }
         store.put(write.next, SLOT);
         result = { ok: true, progress: write.next };
       } catch {
@@ -111,11 +123,16 @@ export function loadChapter(): Promise<StoreResult> {
 }
 
 /** 첫 생성에는 null, 그 뒤에는 화면이 마지막으로 읽은 커서를 넘긴다. 충돌하면 loadChapter로 다시 읽는다. */
-export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress, restart = false): Promise<StoreResult> {
+export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress, restart = false, input?: LifeInput): Promise<StoreResult> {
   try {
-    const write = structuredClone({ expected, next, restart });
+    const write = structuredClone({ expected, next, restart, input });
     if (!isChapterProgress(write.next)) return { ok: false, reason: 'invalidProgress' };
-    return await withStore(db => readSlot(db, write));
+    const result = await withStore(db => readSlot(db, write));
+    if (result.ok && result.progress?.verification && next.verification) {
+      next.verification.seq = result.progress.verification.seq;
+      if (input) flushLifeInputs();
+    }
+    return result;
   } catch {
     return { ok: false, reason: 'invalidProgress' };
   }
@@ -130,4 +147,64 @@ export async function loadCompletedLives(): Promise<CompletedLife[]> {
   }));
   if (!Array.isArray(result)) throw new Error(result.reason);
   return result.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+}
+
+interface QueuedInput {
+  runId: string; seq: number; chapter: number; token: string; input: LifeInput;
+}
+let draining = false;
+let scheduled = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
+
+async function nextInput(): Promise<QueuedInput | undefined> {
+  const result = await withStore(db => new Promise<QueuedInput | undefined>((resolve, reject) => {
+    const request = db.transaction(STORE).objectStore(STORE).openCursor(IDBKeyRange.bound(['input'], ['input', []]));
+    request.onsuccess = () => resolve(request.result?.value);
+    request.onerror = () => reject(request.error);
+  }));
+  return result && 'runId' in result ? result : undefined;
+}
+
+async function acknowledge(entry: QueuedInput, rejected: boolean) {
+  const result = await withStore(db => new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    if (rejected) {
+      store.put(true, ['unverified', entry.runId]);
+      store.delete(IDBKeyRange.bound(['input', entry.runId], ['input', entry.runId, []]));
+    } else store.delete(['input', entry.runId, entry.seq]);
+    tx.oncomplete = () => resolve(true);
+    tx.onabort = () => reject(tx.error);
+  }));
+  if (result !== true) throw new Error('Verification queue unavailable');
+}
+
+/** Local progress and its input enter IndexedDB atomically. Lost responses are
+ * retried with the same sequence, including a final input after a restart. */
+export function flushLifeInputs() {
+  const base = lifeServerUrl();
+  if (!base) return;
+  scheduled = true;
+  if (draining) return;
+  draining = true;
+  clearTimeout(retry);
+  void (async () => {
+    do {
+      scheduled = false;
+      let entry: QueuedInput | undefined;
+      while ((entry = await nextInput())) {
+        const { runId, token, seq, chapter, input } = entry;
+        const res = await fetch(base + '/api/life-runs/' + runId + '/inputs', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seq, chapter, input }), signal: AbortSignal.timeout(12000) });
+        if (res.status === 202) {
+          await res.arrayBuffer();
+          continue;
+        }
+        if (res.status >= 500 || res.status === 429) throw new Error('Temporary verification failure');
+        if (res.ok && (await res.json()).seq !== seq) throw new Error('Invalid verification response');
+        await acknowledge(entry, !res.ok);
+      }
+    } while (scheduled);
+  })().catch(() => { retry = setTimeout(flushLifeInputs, 5000); }).finally(() => { draining = false; });
 }

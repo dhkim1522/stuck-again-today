@@ -1,3 +1,5 @@
+import { enrollLife } from '../net/lifeVerification.ts';
+import type { LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -13,7 +15,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { blindDateFinalFacts } from './blindDate.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
-import { loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
+import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { firstMarket, lifeMarkets, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applySkipToday } from './skipToday.ts';
@@ -73,7 +75,7 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
       game.clock.real = Date.now();
       const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, appearance, play: playState(game) };
-      const saved = await write(chapterCursor(progress), next);
+      const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed });
       if (!saved.ok) return saved;
       game.clock.real = Date.now();
       return { ok: true, session: playingSession(game, next, onProblem, write) };
@@ -92,7 +94,7 @@ function arrivalStage(progress: ChapterProgress, play: PlayState, market: Chapte
       game.clock.real = Date.now();
       sync(game.account, game.world, game.clock.game);
       const next = { ...started.next, account: game.account, play: playState(game) };
-      const saved = await write(chapterCursor(progress), next);
+      const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed });
       if (!saved.ok) return saved;
       return { ok: true, session: playingSession(game, next, onProblem, write) } as const;
     },
@@ -136,6 +138,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   let stopped: ChapterProblem | undefined;
   let facts = initial.facts && structuredClone(initial.facts);
   let pendingTransitions = 0;
+  let nextInput: LifeInput | undefined;
+  game.recordTime = input => { nextInput = input; };
   let committedPlay = structuredClone(playState(game));
 
   function canAct() {
@@ -146,7 +150,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   // 클릭 시점에 초안을 적용하고 그 순서대로 저장한다. 쓰기 완료를 기다린 뒤 예전 초안을
   // 덮어쓰면 그 사이 발생한 틱·다음 선택·열람 기록을 잃게 된다.
   async function commitCommand<T extends { ok: boolean }>(
-    apply: (draft: Game) => T | undefined, fact?: LifeFact,
+    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, fact?: LifeFact,
   ): Promise<T | undefined> {
     if (!canAct()) return;
     let draft: Game;
@@ -164,17 +168,20 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     if (!result?.ok) return result;
     Object.assign(game, playState(draft), { account: draft.account });
     if (fact && facts) facts = [...facts, fact];
+    nextInput = record(result);
     return await game.persist!() ? result : undefined;
   }
 
   game.commands = {
-    trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES)),
-    skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed)),
+    trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
+      () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty })),
+    skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
+      result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {
       const result = await commitCommand(draft => {
         const receipt = commitLifeDecision(draft, decision);
         if (receipt) return { ok: true, receipt };
-      });
+      }, result => ({ ...decision, at: result.receipt.from }));
       return result?.receipt;
     },
   };
@@ -193,11 +200,11 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     game.life = {
       chapter: initial.chapter, age: initial.age, startCash: initial.startCash, deadline,
       get facts() { return facts ?? []; },
-      async commit(input, apply) {
+      async commit(input, apply, record) {
         if (!canAct() || !facts) return false;
         if (facts.some(fact => fact.id === input.id)) return enqueue(() => !stopped);
         const fact: LifeFact = { ...input, chapter: initial.chapter, age: initial.age };
-        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, fact);
+        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, fact);
       },
     };
   }
@@ -228,6 +235,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   }
   game.persist = () => {
     if (stopped || pendingTransitions > 0 || current.phase !== 'playing') return Promise.resolve(false);
+    const input = nextInput;
+    nextInput = undefined;
     let snapshot: { play: PlayState; account: Game['account']; facts?: LifeFact[] };
     try {
       includeCardChoices();
@@ -240,7 +249,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       const update = updatePlayingAccount(current, snapshot.account);
       if (!update.ok) return failed('invalidProgress');
       const next = { ...update.next, facts: snapshot.facts, play: snapshot.play };
-      const result = await write(chapterCursor(current), next);
+      const result = await write(chapterCursor(current), next, false, input);
       if (!result.ok) return failed(result.reason);
       current = next;
       committedPlay = snapshot.play;
@@ -269,7 +278,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         next.facts.push({ id: 'career.retired', storyId: 'career', chapter: next.chapter, age: next.age,
           date: next.settlement.date, kind: 'result', text: '같은 직장에서 보낸 세월을 마치고 은퇴했다.' });
       }
-      const saved = await write(chapterCursor(current), next);
+      const saved = await write(chapterCursor(current), next, false, { kind: 'settle', at: snapshot.at, expectedCash: next.account.cash });
       if (!saved.ok) {
         if (saved.reason === 'conflict') failed(saved.reason);
         return saved;
@@ -287,6 +296,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
 export type PlayingSession = ReturnType<typeof playingSession>;
 
 export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket = loadChapterMarketFiles, life = false) {
+  flushLifeInputs();
   const result = await loadChapter();
   if (!result.ok) return result;
   let p = result.progress;
@@ -356,7 +366,8 @@ export async function beginChapter(name: string, previous: ChapterCursor | null,
 
 export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
   const { next, market } = firstChapter(name, true);
-  const intro = { ...next, phase: 'prologue' as const };
+  const enrollment = await enrollLife();
+  const intro = { ...next, ...(enrollment && { runId: enrollment.runId, verification: { token: enrollment.token, seq: 0 } }), phase: 'prologue' as const };
   const saved = await saveChapter(previous, intro, previous !== null);
   return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;
 }

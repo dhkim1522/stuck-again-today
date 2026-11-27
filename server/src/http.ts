@@ -4,6 +4,8 @@ import type { ErrorCode } from '../../src/net/types.ts';
 
 export interface Env {
   DB: D1Database;
+  VERIFY_LIVES?: string;
+  LIFE_MARKETS?: Fetcher;
   /** 패스키의 RP ID = 게임 주소의 도메인 (예: stuck-again-today.pages.dev, 로컬은 localhost) */
   RP_ID: string;
   RP_NAME?: string;

@@ -4,13 +4,18 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "prepare:life-markets": "tsx scripts/lifeMarkets.ts",
+    "predev": "npm run prepare:life-markets",
+    "predeploy": "npm run prepare:life-markets",
+    "preflow": "npm run prepare:life-markets",
     "dev": "wrangler dev",
     "db:local": "wrangler d1 migrations apply stuck-again-today --local",
     "deploy": "wrangler d1 migrations apply stuck-again-today --remote && wrangler deploy",
     "deploy:test": "wrangler d1 migrations apply stuck-again-today-test --remote --env test && wrangler deploy --env test",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run --config vitest.config.ts",
-    "flow": "tsx test/flow.ts"
+    "flow": "tsx test/flow.ts",
+    "flow:life": "tsx test/verifiedLifeFlow.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261028.1",

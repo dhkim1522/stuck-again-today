@@ -1,41 +1,12 @@
-import { ARRIVAL_TEST_MARKET } from '../data/chapterMarkets.ts';
-import { FIRST_CHAPTER } from '../data/firstChapter.ts';
+import { candidateMarket, lifeMarkets, previousLifeMarkets, sameMarket } from '../data/lifeMarkets.ts';
+export { firstMarket, lifeMarkets, nextLifeMarket } from '../data/lifeMarkets.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import type { ChapterCheckpoints } from '../engine/chapterMarket.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
-import { chapterMarketVersion } from '../engine/checkpoints.ts';
 
 // 주소만 번들에 넣고, JSON은 요청할 때 별도 파일로 받는다.
 const urls = import.meta.glob<string>('@chapter-market-assets/arrival-test.json', { eager: true, query: '?url', import: 'default' });
 const hashes = import.meta.glob<string>('@chapter-market-assets/arrival-test.integrity', { eager: true, query: '?raw', import: 'default' });
-
-function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVersion'>, balanced = false): ChapterMarket {
-  return { seed, startDate, entryDate, dataVersion: chapterMarketVersion(seed, startDate, HOLIDAYS, balanced) };
-}
-
-function sameMarket(a: ChapterMarket, b: ChapterMarket): boolean {
-  return a.seed === b.seed && a.startDate === b.startDate && a.entryDate === b.entryDate && a.dataVersion === b.dataVersion;
-}
-
-export const firstMarket = withVersion(FIRST_CHAPTER);
-// 각 시대는 해당 해 1월 둘째 월요일에 시작한다. 첫 장 이후의 시장은 같은 시드에서 재현한다.
-const lifeMarketDates = [FIRST_CHAPTER, ...[2032, 2042, 2052, 2064].map(year => {
-  const jan = new Date(Date.UTC(year, 0, 1));
-  const monday = 1 + (8 - jan.getUTCDay()) % 7;
-  const date = (day: number) => new Date(Date.UTC(year, 0, day)).toISOString().slice(0, 10);
-  return { seed: 'life-' + year, startDate: date(monday), entryDate: date(monday + 7) };
-})];
-export const lifeMarkets = lifeMarketDates.map(market => withVersion(market, true));
-const previousLifeMarkets = lifeMarketDates.map(market => withVersion(market));
-const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
-
-/** 이미 시작한 판은 다음 나이에서도 시작할 때의 시장 규격을 쓴다. */
-export function nextLifeMarket(current: ChapterMarket, chapter: number): ChapterMarket | undefined {
-  if (lifeMarkets.some(known => sameMarket(current, known))) return lifeMarkets[chapter];
-  if (sameMarket(current, candidateMarket) || previousLifeMarkets.some(known => sameMarket(current, known))) {
-    return previousLifeMarkets[chapter];
-  }
-}
 
 type MarketFiles = { holidays: typeof HOLIDAYS; checkpoints?: ChapterCheckpoints };
 export type ResolveChapterMarket = (market: ChapterMarket) => MarketFiles | Promise<MarketFiles>;

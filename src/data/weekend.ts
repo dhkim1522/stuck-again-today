@@ -13,7 +13,7 @@ export const WEEKEND_PLACES = {
   'blind-date': {
     title: '소개팅 나가기',
     description: '동기가 소개해 준 사람과 만나기',
-    result: '약속 장소에 먼저 도착했다. 메뉴판을 세 번 읽고 나서야 상대가 들어왔다.',
+    result: '약속 장소에 먼저 도착했다. 메뉴판을 세 번 읽고 나서야 상대가 들어왔다. 상대에게 메뉴판을 세 번 읽었다고 하자, 둘이 웃었다.',
   },
 } as const;
 

@@ -2,8 +2,8 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>나이 전환 움직임 비교</title>
 <style>
 @font-face{font-family:agePreview;src:url('../../../../src/assets/fonts/PretendardVariable.woff2')}
-#age-preview{--ink:#f1e7d4;--sun:#f3d295;color:var(--ink);font:16px/1.45 agePreview,'Malgun Gothic',sans-serif;max-width:820px;margin:auto;padding:20px;box-sizing:border-box}#age-preview *{box-sizing:border-box}body{margin:0;background:#101522}#age-preview h1{font-size:24px;margin:0 0 6px}#age-preview p{margin:8px 0;color:#bac4d2}#age-preview .controls{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}#age-preview button{font:inherit;cursor:pointer}#age-preview .controls button{min-height:44px;padding:8px 12px;border:1px solid #596780;background:#222c43;color:var(--ink);border-radius:4px}#age-preview .controls button[aria-pressed=true],#age-preview .controls .play{background:var(--sun);color:#171f32;border-color:var(--sun);font-weight:bold}#age-preview .columns{display:flex;gap:10px;align-items:start}#age-preview .col{width:390px;min-width:0;flex:1}#age-preview .label{padding:8px 12px;background:#243046;color:var(--sun);font-weight:bold}#age-preview .phone{position:relative;aspect-ratio:390/844;overflow:hidden;background:#141a29}#age-preview .scene{position:absolute;inset:0;background-position:center;background-size:cover;image-rendering:auto}#age-preview .night{background-image:url('../../../../src/assets/redesign/scenes/homeNight.png')}#age-preview .morning{background-image:url('../../../../src/assets/redesign/scenes/wakeMorning.png');opacity:0}#age-preview .old-scene{background-image:url('../../../../src/assets/redesign/scenes/morningSubway.png')}#age-preview .shade{position:absolute;inset:0;background:#0b1021;opacity:0;pointer-events:none}#age-preview .light{position:absolute;inset:0;background:linear-gradient(130deg,transparent 25%,#ffdb9e88 48%,transparent 70%);opacity:0;pointer-events:none}#age-preview .hud,#age-preview .asset,#age-preview .speed,#age-preview .menu{position:absolute;background:#151e30eb;border-radius:4px}#age-preview .hud{left:4%;top:2%;padding:8px 10px;line-height:1.2}#age-preview .hud strong{font-size:clamp(19px,3vw,25px)}#age-preview .hud small{display:block;margin-top:4px;font-size:13px}#age-preview .menu{right:4%;top:2%;padding:8px 12px;font-size:22px}#age-preview .speed{left:4%;top:12%;padding:6px}#age-preview .asset{bottom:0;left:0;right:0;padding:12px;font-size:14px}#age-preview .asset b{float:right}#age-preview .action{position:absolute;right:4%;bottom:12%;min-height:48px;padding:0 18px;border:0;border-radius:4px;background:var(--sun);color:#171f32;font-size:20px;font-weight:bold}#age-preview .panel{position:absolute;left:6%;right:6%;bottom:4%;padding:16px;background:#171f32;box-shadow:inset 0 0 0 1px #526078;border-radius:6px}#age-preview .panel h2{font-size:clamp(20px,3vw,28px);margin:0 0 8px}#age-preview .panel p{font-size:16px;margin:0 0 10px;color:var(--ink)}#age-preview .panel .date{color:var(--sun)}#age-preview .settle{border-top:1px solid #526078;padding-top:8px;font-size:15px}#age-preview .settle dl{display:grid;grid-template-columns:1fr auto;gap:2px;margin:4px 0 10px}#age-preview .settle dt{color:#b6c0d0}#age-preview .settle dd{margin:0}#age-preview .panel button{width:100%;min-height:48px;background:var(--sun);border:0;border-radius:4px;font-size:19px;font-weight:bold;color:#171f32}#age-preview .reveal{position:absolute;top:25%;left:10%;right:10%;padding:13px;background:#182135ed;text-align:center;border:1px solid #68758d;border-radius:4px;font-size:17px}#age-preview .reveal strong{display:block;color:var(--sun);font-size:24px}#age-preview [hidden]{display:none!important}#age-preview .animating .shade{animation:age-dark 2.6s both}#age-preview .animating .morning{animation:age-morning 2.6s both}#age-preview .animating .light{animation:age-light 2.6s both}#age-preview .animating .game-ui{visibility:hidden}@keyframes age-dark{0%{opacity:0}32%,48%{opacity:1}100%{opacity:0}}@keyframes age-morning{0%,38%{opacity:0}65%,100%{opacity:1}}@keyframes age-light{0%,45%{opacity:0}70%{opacity:.8}100%{opacity:0}}#age-preview .arrived .morning{opacity:1}#age-preview .caption{font-size:14px}#age-preview .status{min-height:24px}@media(max-width:700px){#age-preview{padding:14px 10px}#age-preview .columns{display:flex;flex-direction:column}#age-preview .col{width:100%;margin-bottom:16px}#age-preview .col:last-child{order:-1}}@media(max-width:700px) and (max-height:650px){#age-preview .action{bottom:16%}}@media(prefers-reduced-motion:reduce){#age-preview .animating .shade,#age-preview .animating .morning,#age-preview .animating .light{animation-duration:1ms}}
-</style></head><body><div id="age-preview"><header><h1>나이 전환 움직임 비교</h1><p>같은 하루의 끝에서 현재 화면과 새 아침을 비교합니다. 시안에는 소리가 없습니다.</p></header><div class="controls" aria-label="전환 선택"><button data-index="0" aria-pressed="true">29 → 35세</button><button data-index="1" aria-pressed="false">35 → 45세</button><button data-index="2" aria-pressed="false">45 → 55세</button><button data-index="3" aria-pressed="false">55 → 67세</button><button class="play" data-play>한 번 재생</button></div><p class="status" data-status aria-live="polite">재생을 누르면 하루의 끝부터 시작합니다.</p><div class="columns"><section class="col"><div class="label">현재 · 결산 후 다음 아침</div><div class="phone"><div class="scene old-scene"></div><div class="panel"><h2 data-old-title></h2><p class="date" data-old-date></p><p data-old-story>다시 만나기로 했지만 약속은 이루어지지 않았다.</p><div class="settle">1년 결산<dl><dt>투자 손익</dt><dd>+1,200,000원</dd><dt>생활 수지</dt><dd>+8,400,000원</dd><dt>이어 온 돈</dt><dd>14,600,000원</dd></dl></div><button type="button" data-old-next>다음 아침</button></div></div></section><section class="col"><div class="label">추천 · 새 아침에서 발견</div><div class="phone" data-phone><div class="scene night"></div><div class="scene morning"></div><div class="light"></div><div class="shade"></div><div class="game-ui"><div class="hud"><strong data-clock>20:00</strong> · 집<small data-day>1월 11일 월</small><small data-alarm hidden>알람 ♪</small></div><div class="menu">☰</div><div class="speed">▶▶ x2</div><button type="button" class="action" data-wake hidden>기상하기</button><div class="reveal" data-reveal hidden><span data-date></span><strong data-age></strong></div><div class="asset">내 투자 0원 <b>오늘 손익 0원　⌃</b></div></div></div></section></div><p class="caption">오른쪽의 선택과 재생은 비교를 위한 조작입니다. 재생 후 07:00의 방에서 기상하기를 누르면 날짜와 나이가 나타납니다. 67세의 아침에는 출근 알람이 없습니다. 왼쪽 결산 수치는 비교용 예시입니다.</p></div><script>
+#age-preview{--ink:#f1e7d4;--sun:#f3d295;color:var(--ink);font:16px/1.45 agePreview,'Malgun Gothic',sans-serif;max-width:820px;margin:auto;padding:20px;box-sizing:border-box}#age-preview *{box-sizing:border-box}body{margin:0;background:#101522}#age-preview h1{font-size:24px;margin:0 0 6px}#age-preview p{margin:8px 0;color:#bac4d2}#age-preview .controls{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}#age-preview button{font:inherit;cursor:pointer}#age-preview .controls button{min-height:44px;padding:8px 12px;border:1px solid #596780;background:#222c43;color:var(--ink);border-radius:4px}#age-preview .controls button[aria-pressed=true],#age-preview .controls .play{background:var(--sun);color:#171f32;border-color:var(--sun);font-weight:bold}#age-preview .columns{display:flex;gap:10px;align-items:start}#age-preview .col{width:390px;min-width:0;flex:1}#age-preview .label{padding:8px 12px;background:#243046;color:var(--sun);font-weight:bold}#age-preview .phone{position:relative;aspect-ratio:390/844;overflow:hidden;background:#141a29}#age-preview .scene{position:absolute;inset:0;background-position:center;background-size:cover;image-rendering:auto}#age-preview .night{background-image:url('../../../../src/assets/redesign/scenes/homeNight.png')}#age-preview .morning{background-image:url('../../../../src/assets/redesign/scenes/wakeMorning.png');opacity:0}#age-preview .old-scene{background-image:url('../../../../src/assets/redesign/scenes/morningSubway.png')}#age-preview .shade{position:absolute;inset:0;background:#0b1021;opacity:0;pointer-events:none}#age-preview .light{position:absolute;inset:0;background:linear-gradient(130deg,transparent 25%,#ffdb9e88 48%,transparent 70%);opacity:0;pointer-events:none}#age-preview .hud,#age-preview .asset,#age-preview .speed,#age-preview .menu{position:absolute;background:#151e30eb;border-radius:4px}#age-preview .hud{left:4%;top:2%;padding:8px 10px;line-height:1.2}#age-preview .hud strong{font-size:clamp(19px,3vw,25px)}#age-preview .hud small{display:block;margin-top:4px;font-size:13px}#age-preview .menu{right:4%;top:2%;padding:8px 12px;font-size:22px}#age-preview .speed{left:4%;top:12%;padding:6px}#age-preview .asset{bottom:0;left:0;right:0;padding:12px;font-size:14px}#age-preview .asset b{float:right}#age-preview .action{position:absolute;right:4%;bottom:12%;min-height:48px;padding:0 18px;border:0;border-radius:4px;background:var(--sun);color:#171f32;font-size:20px;font-weight:bold}#age-preview .panel{position:absolute;left:6%;right:6%;bottom:4%;padding:16px;background:#171f32;box-shadow:inset 0 0 0 1px #526078;border-radius:6px}#age-preview .panel h2{font-size:clamp(20px,3vw,28px);margin:0 0 8px}#age-preview .panel p{font-size:16px;margin:0 0 10px;color:var(--ink)}#age-preview .panel .date{color:var(--sun)}#age-preview .settle{border-top:1px solid #526078;padding-top:8px;font-size:15px}#age-preview .settle dl{display:grid;grid-template-columns:1fr auto;gap:2px;margin:4px 0 10px}#age-preview .settle dt{color:#b6c0d0}#age-preview .settle dd{margin:0}#age-preview .panel button{width:100%;min-height:48px;background:var(--sun);border:0;border-radius:4px;font-size:19px;font-weight:bold;color:#171f32}#age-preview .reveal{position:absolute;top:25%;left:10%;right:10%;padding:13px;background:#182135ed;text-align:center;border:1px solid #68758d;border-radius:4px;font-size:17px}#age-preview .reveal strong{display:block;color:var(--sun);font-size:24px}#age-preview .reveal{top:20%;left:6%;right:6%;padding:14px 16px;text-align:left}#age-preview .reveal .close{position:absolute;right:8px;top:6px;width:44px;height:44px;background:transparent;border:0;color:var(--ink);font-size:28px}#age-preview .reveal .settle{margin-top:8px}#age-preview .reveal dl{margin-bottom:0}#age-preview .comic{position:absolute;inset:0;background:#121826;display:flex;align-items:center;justify-content:center;padding:7%;z-index:3}#age-preview .comic-card{position:relative;width:100%;background:#f4ead5;border:5px solid #e9c979;padding:8px;box-shadow:0 5px 18px #0008;color:#25232a}#age-preview .comic-image{height:auto;aspect-ratio:4/5;background-position:center;background-size:cover;image-rendering:pixelated;border:2px solid #322b29}#age-preview .comic-card.turn{animation:comic-turn 190ms ease-out both}@keyframes comic-turn{from{opacity:.35;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}#age-preview .comic-caption{position:absolute;left:10px;right:10px;top:50%;transform:translateY(-50%);padding:13px 12px;background:#101522c9;text-align:center;font-weight:bold;font-size:17px;line-height:1.4;color:#fff8e9}#age-preview [hidden]{display:none!important}#age-preview .animating .shade{animation:age-dark 7.8s both}#age-preview .animating .morning{animation:age-morning 7.8s both}#age-preview .animating .light{animation:age-light 7.8s both}#age-preview .animating .game-ui{visibility:hidden}@keyframes age-dark{0%{opacity:0}7%,91%{opacity:1}100%{opacity:0}}@keyframes age-morning{0%,88%{opacity:0}96%,100%{opacity:1}}@keyframes age-light{0%,90%{opacity:0}96%{opacity:.8}100%{opacity:0}}#age-preview .arrived .morning{opacity:1}#age-preview .caption{font-size:14px}#age-preview .status{min-height:24px}@media(max-width:700px){#age-preview{padding:14px 10px}#age-preview .columns{display:flex;flex-direction:column}#age-preview .col{width:100%;margin-bottom:16px}#age-preview .col:last-child{order:-1}}@media(max-width:700px) and (max-height:650px){#age-preview .action{bottom:16%}}@media(prefers-reduced-motion:reduce){#age-preview .comic-card.turn{animation:none}#age-preview .animating .shade,#age-preview .animating .morning,#age-preview .animating .light{animation-duration:1ms}}
+</style></head><body><div id="age-preview"><header><h1>나이 전환 움직임 비교</h1><p>같은 하루의 끝에서 현재 화면과 새 아침을 비교합니다. 시안에는 소리가 없습니다.</p></header><div class="controls" aria-label="전환 선택"><button data-index="0" aria-pressed="true">29 → 35세</button><button data-index="1" aria-pressed="false">35 → 45세</button><button data-index="2" aria-pressed="false">45 → 55세</button><button data-index="3" aria-pressed="false">55 → 67세</button><button class="play" data-play>한 번 재생</button></div><div class="controls" aria-label="직장 갈래 예시 저장"><span>직장 갈래 예시</span><button data-save="0" aria-pressed="true">이어 간 판</button><button data-save="1" aria-pressed="false">놓친 판</button></div><p class="status" data-status aria-live="polite">재생을 누르면 하루의 끝부터 시작합니다.</p><div class="columns"><section class="col"><div class="label">현재 · 결산 후 다음 아침</div><div class="phone"><div class="scene old-scene"></div><div class="panel"><h2 data-old-title></h2><p class="date" data-old-date></p><p data-old-story></p><div class="settle">1년 결산<dl><dt>투자 손익</dt><dd>+1,200,000원</dd><dt>생활 수지</dt><dd>+8,400,000원</dd><dt>이어 온 돈</dt><dd>14,600,000원</dd></dl></div><button type="button" data-old-next>다음 아침</button></div></div></section><section class="col"><div class="label">추천 · 새 아침에서 발견</div><div class="phone" data-phone><div class="scene night"></div><div class="scene morning"></div><div class="light"></div><div class="shade"></div><div class="comic" data-comic hidden><div class="comic-card"><div class="comic-image" data-comic-image></div><div class="comic-caption" data-comic-caption></div></div></div><div class="game-ui"><div class="hud"><strong data-clock>20:00</strong> · 집<small data-day>1월 11일 월</small><small data-alarm hidden>알람 ♪</small></div><div class="menu">☰</div><div class="speed">▶▶ x2</div><button type="button" class="action" data-wake hidden>출근하기</button><div class="reveal" data-reveal role="dialog" aria-labelledby="age-summary-title" hidden><button type="button" class="close" data-close aria-label="결산 닫기">×</button><span data-date></span><strong id="age-summary-title" data-age></strong><span data-gap></span><div class="settle">지난 결산<dl><dt>투자 손익</dt><dd>+1,200,000원</dd><dt>생활 수지</dt><dd>+8,400,000원</dd><dt>이어 온 돈</dt><dd>14,600,000원</dd></dl></div></div><div class="asset">내 투자 0원 <b>오늘 손익 0원　⌃</b></div></div></div></section></div><p class="caption">오른쪽의 선택과 재생은 비교를 위한 조작입니다. 직장 갈래 예시는 나이별로 공통 그림 세 컷을 쓰고, 저장 상태에 따라 문장이 달라집니다. 07:00에 방이 열리고 날짜와 나이, 지난 결산이 나타납니다. 결산을 닫으면 아침을 시작할 수 있습니다. 67세의 아침에는 출근 알람이 없습니다. 왼쪽 결산 수치는 비교용 예시입니다.</p></div><script>
 (() => {
   const root = document.getElementById('age-preview');
   const q = selector => root.querySelector(selector);
@@ -13,12 +13,38 @@
     {from:45,to:55,date:'2052년 1월 8일', isoDate:'2052.01.08',day:'2043년 1월 12일 월',label:'마지막 겨울의 출근길',gap:'약 9년 뒤', image:'subwayGrip.png'},
     {from:55,to:67,date:'2064년 1월 14일', isoDate:'2064.01.14',day:'2053년 1월 7일 화',label:'출근 알람이 사라진 집',gap:'약 11년 뒤', image:'wakeMorning.png'}
   ];
-  let selected = 0, timer;
+  // 나이 전환별 공통 장면, 저장 상태별 실제 선택과 결과 문장.
+  const scenes = [
+    ['dayOffice.png', 'deskSneak.png', 'morningSubway.png'],
+    ['dayOffice.png', 'deskSneak.png', 'nightRain.png'],
+    ['dayOffice.png', 'officeStall.png', 'subwayGrip.png'],
+    ['dayOffice.png', 'homeNight.png', 'wakeMorning.png']
+  ];
+  const stories = [
+    [
+      ['초안을 공유 폴더에 올렸다.', '동료가 빈 줄 하나를 찾아냈다.', '다음 작업에도 팀은 그 폴더를 열었다.'],
+      ['초안을 보내기로 한 날이 지났다.', '팀은 각자의 방식으로 마감했다.', '폴더에는 예전 파일이 남았다.']
+    ],
+    [
+      ['함께 준비한 자료로 발표했다.', '계절이 바뀌어도 표를 함께 살폈다.', '후배가 확인 항목 하나를 더했다.'],
+      ['토요일 발표 준비를 놓쳤다.', '팀은 확인해 둔 자료로 발표했다.', '뒤늦게 함께 숫자를 다시 맞췄다.']
+    ],
+    [
+      ['보고를 마치고 새 보직을 맡았다.', '다른 사람의 표를 살피는 날이 쌓였다.', '공유 폴더에는 최신 파일이 남았다.'],
+      ['보직 제안에 답하지 못했다.', '자기 검산표를 다시 열었다.', '마지막까지 맡은 일을 챙겼다.']
+    ],
+    [
+      ['후배에게 문서를 넘겨주었다.', '알람 없는 아침에 계절이 바뀌었다.', '넘겨받은 파일에 새 메모가 더해졌다.'],
+      ['인계할 때를 놓쳤다.', '팀은 남은 자료로 일을 마무리했다.', '조용한 집에 저녁빛이 들었다.']
+    ]
+  ];
+  let selected = 0, save = 0, timers = [], generation = 0;
+  function later(fn, delay, run) { timers.push(setTimeout(() => { if (run === generation) fn(); }, delay)); }
   const phone = q('[data-phone]');
   function reset() {
-    clearTimeout(timer); phone.classList.remove('animating','arrived');
+    generation++; timers.forEach(clearTimeout); timers = []; phone.classList.remove('animating','arrived');
     q('[data-clock]').textContent = '20:00'; q('[data-day]').textContent = transitions[selected].day;
-    q('[data-wake]').hidden = true; q('[data-reveal]').hidden = true; q('[data-alarm]').hidden = true;
+    q('[data-wake]').hidden = true; q('[data-reveal]').hidden = true; q('[data-alarm]').hidden = true; q('[data-comic]').hidden = true;
     q('[data-status]').textContent = '재생을 누르면 하루의 끝부터 시작합니다.';
   }
   function select(index) {
@@ -27,22 +53,45 @@
     q('.old-scene').style.backgroundImage = `url('../../../../src/assets/redesign/scenes/${item.image}')`;
     q('[data-old-title]').textContent = `${item.to}세 · ${item.label}`;
     q('[data-old-date]').textContent = `${item.isoDate} · ${item.gap}`;
-    q('[data-old-story]').hidden = index !== 0;
-    q('[data-date]').textContent = item.date; q('[data-age]').textContent = `${item.to}세의 아침`;
+    q('[data-old-story]').textContent = stories[index][save][0];
+    q('[data-date]').textContent = item.date; q('[data-age]').textContent = `${item.to}세의 아침`; q('[data-gap]').textContent = item.gap; q('[data-wake]').textContent = item.to === 67 ? '하루 시작하기' : '출근하기';
   }
   function play() {
     reset(); if (matchMedia('(max-width: 700px)').matches) phone.scrollIntoView({block:'start', behavior:'instant'}); void phone.offsetWidth; phone.classList.add('animating');
     q('[data-status]').textContent = '하루가 지나고 있습니다.';
-    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 2600;
-    timer = setTimeout(() => {
-      phone.classList.remove('animating'); phone.classList.add('arrived');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = 7800;
+    const run = generation;
+    stories[selected][save].forEach((caption, index) => later(() => {
+      const image = scenes[selected][index];
+      const comicImage = q('[data-comic-image]');
+      comicImage.style.backgroundImage = `url('../../../../src/assets/redesign/scenes/${image}')`;
+      comicImage.style.backgroundSize = ['cover', '145% auto', 'cover'][index];
+      comicImage.style.backgroundPosition = ['center 42%', '58% 55%', 'center 60%'][index];
+      q('[data-comic-caption]').textContent = caption;
+      const card = q('.comic-card'); card.classList.remove('turn'); void card.offsetWidth; card.classList.add('turn');
+      q('[data-comic]').hidden = false;
+    }, reduced ? index * 2400 : 600 + index * 2200, run));
+    later(() => {
+      q('[data-comic]').hidden = true; phone.classList.remove('animating'); phone.classList.add('arrived');
       q('[data-clock]').textContent = '07:00'; q('[data-day]').textContent = '아침';
-      q('[data-wake]').hidden = false; q('[data-alarm]').hidden = transitions[selected].to === 67; q('[data-status]').textContent = '기상하기를 눌러 아침을 시작하세요.';
-    }, duration);
+      q('[data-alarm]').hidden = transitions[selected].to === 67;
+      q('[data-status]').textContent = '새 아침이 열렸습니다.';
+      later(() => { q('[data-alarm]').hidden = true; }, 1200, run);
+      later(() => { q('[data-reveal]').hidden = false; q('[data-close]').focus(); }, reduced ? 0 : 400, run);
+    }, duration, run);
+  }
+  function closeSummary() {
+    if (q('[data-reveal]').hidden) return;
+    q('[data-reveal]').hidden = true; q('[data-wake]').hidden = false;
+    q('[data-wake]').focus(); q('[data-status]').textContent = '새 아침이 열렸습니다.';
   }
   root.querySelectorAll('[data-index]').forEach(button => button.addEventListener('click', () => select(Number(button.dataset.index))));
+  root.querySelectorAll('[data-save]').forEach(button => button.addEventListener('click', () => { save = Number(button.dataset.save); root.querySelectorAll('[data-save]').forEach(b => b.setAttribute('aria-pressed', String(b === button))); select(selected); }));
   q('[data-play]').addEventListener('click', play);
-  q('[data-wake]').addEventListener('click', () => { q('[data-wake]').hidden = true; q('[data-alarm]').hidden = true; q('[data-reveal]').hidden = false; q('[data-status]').textContent = '새 아침이 열렸습니다.'; });
+  q('[data-close]').addEventListener('click', closeSummary);
+  root.addEventListener('keydown', event => { if (event.key === 'Escape') closeSummary(); });
+  q('[data-wake]').addEventListener('click', () => { q('[data-status]').textContent = transitions[selected].to === 67 ? '하루를 시작합니다.' : '출근합니다.'; });
   q('[data-old-next]').addEventListener('click', () => { q('[data-status]').textContent = '현재 화면의 다음 아침 버튼입니다.'; });
   select(0);
 })();

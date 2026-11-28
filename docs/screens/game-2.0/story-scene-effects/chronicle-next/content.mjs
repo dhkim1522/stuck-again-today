@@ -74,7 +74,7 @@ export const clips = [
   { id: 'family-shared', age: 45, area: '돌봄', priority: 32, story: 'family-hospital',
     outcome: 'family-hospital-visit:share', copy: '가족과 통화해 병원에 함께 갈 사람을 정했다.', asset: 'message' },
   { id: 'revised-checks', age: 45, area: '직장', priority: 25, story: 'monthly-checks',
-    outcome: 'career-revise-together', copy: '회사에서는 후배와 월말 검산 순서를 고쳤다.', asset: 'demonstrate' },
+    outcome: 'career-revise-together', copy: '회사에서 후배와 월말 검산 순서를 고쳤다.', asset: 'demonstrate' },
   { id: 'retirement-walk', age: 55, area: '관계', priority: 24, story: 'retirement-contact',
     outcome: 'blind-date-retirement-walk-walk', copy: '은퇴를 앞두고 오랫동안 만난 사람과 평일 오전에 동네를 걸었다.', asset: 'weekend' },
   { id: 'retirement-message', age: 55, area: '관계', priority: 22, story: 'retirement-contact',
@@ -120,27 +120,27 @@ const changes = {
 };
 const fact = (id, age, date) => ({id,age,date});
 const met = fact('blind-date-weekend-yes',29,'2026-01-17');
-const dated = fact('blind-date-relationship-dating',35,'2032-02-02');
+const dated = fact('blind-date-relationship-dating',35,'2032-01-19');
 const april = fact('blind-date-april-yes',45,'2042-04-02');
 const view = fact('blind-date-housing-view',45,'2042-04-03');
-const attempt = fact('career-handover-accepted',55,'2052-12-03');
+const attempt = fact('career-handover-accepted',55,'2052-12-17');
 const fixture = (label, age, facts, current = base[age]) => ({
   label,age,facts,original:currentArt[age].map((asset,index)=>({asset,text:current[index]})),
 });
 const replace = (age,index,line)=>base[age].map((current,i)=>i===index?line:current);
 
 export const fixtures = [
-  fixture('45 → 55세 · 가족 진료 동행과 회사 검산',45,[
-    fact('career-coworker-checked',35,'2032-03-02'),
+  fixture('45 → 55세 · 회사 검산과 가족 진료 동행',45,[
+    fact('career-coworker-checked',35,'2032-03-22'),
     fact('family-hospital-visit:accompany',45,'2042-06-10'),
-    fact('career-revise-together',45,'2042-07-08'),
+    fact('career-revise-together',45,'2042-05-20'),
   ],replace(45,1,'가족과 병원에 다녀왔다.')),
   fixture('29 → 35세 · 소개팅 사양, 월세와 월말 업무',29,[
     fact('blind-date-offer-no',29,'2026-01-13'),
-    fact('household-first-pay:plan',29,'2026-01-25'),
-    fact('career-month-end-documented',29,'2026-02-05'),
+    fact('household-first-pay:plan',29,'2026-01-23'),
+    fact('career-month-end-documented',29,'2026-02-20'),
   ],replace(29,1,'월말 표의 검산 순서를 적어 팀 폴더에 공유했다.')),
-  fixture('29 → 35세 · 첫 만남과 다음 달 월세 계획',29,[met,fact('household-first-pay:plan',29,'2026-01-25')],
+  fixture('29 → 35세 · 첫 만남과 다음 달 월세 계획',29,[met,fact('household-first-pay:plan',29,'2026-01-23')],
     ['소개로 만난 사람과 메뉴판을 사이에 두고 웃는다. 집에 돌아와서도 그 장면이 떠오른다.',
       '일상으로 돌아온 뒤에도 가끔 카페 앞을 지나친다. 창가에는 늘 다른 빛이 들어온다.',
       '몇 해 뒤에도 그날의 웃음은 문득 생각난다. 나는 따뜻한 컵을 두 손으로 감싼다.']),
@@ -148,11 +148,11 @@ export const fixtures = [
     met,fact('blind-date-contact-yes',29,'2026-01-19'),fact('blind-date-tea-missed',29,'2026-01-21'),
   ],changes.missed),
   fixture('35 → 45세 · 재회 후 교제와 회사에서의 검산',35,[
-    met,fact('blind-date-reunion-yes',35,'2032-01-19'),fact('blind-date-reunion-weekend-walk',35,'2032-02-01'),
-    dated,fact('career-coworker-checked',35,'2032-03-02'),
+    met,fact('blind-date-reunion-yes',35,'2032-01-15'),fact('blind-date-reunion-weekend-walk',35,'2032-01-17'),
+    dated,fact('career-coworker-checked',35,'2032-03-22'),
   ],changes.dating),
   fixture('35 → 45세 · 재회 뒤 관계를 마침',35,[
-    met,fact('blind-date-reunion-yes',35,'2032-01-19'),fact('blind-date-reunion-follow-up-end',35,'2032-01-20'),
+    met,fact('blind-date-reunion-yes',35,'2032-01-15'),fact('blind-date-reunion-follow-up-end',35,'2032-01-16'),
   ],changes.ended),
   fixture('45 → 55세 · 교제를 이어가며 각자의 집 유지',45,[
     met,dated,april,fact('blind-date-housing-apart',45,'2042-04-03'),
@@ -165,14 +165,14 @@ export const fixtures = [
     met,dated,april,view,fact('blind-date-housing-follow-up-defer',45,'2042-04-04'),
   ],changes.apartment),
   fixture('55 → 67세 · 함께 산책하고 직접 인계',55,[
-    dated,april,attempt,fact('blind-date-retirement-walk-walk',55,'2052-12-26'),
-    fact('career-handover-demonstrate',55,'2053-01-06'),
+    dated,april,attempt,fact('blind-date-retirement-walk-walk',55,'2052-12-27'),
+    fact('career-handover-demonstrate',55,'2053-01-07'),
   ],['마지막 날, 후배가 옆자리에서 검산을 해 봤다.','나란히 걷던 골목을 다시 지나다가 시계를 본다. 이제는 걸음을 재촉하지 않아도 된다.',base[55][2]]),
   fixture('55 → 67세 · 지출 계획과 파일 공유',55,[
-    attempt,fact('household-last-pay:plan',55,'2052-12-25'),fact('career-handover-share',55,'2053-01-06'),
+    attempt,fact('household-last-pay:plan',55,'2052-12-25'),fact('career-handover-share',55,'2053-01-07'),
   ],['마지막 날, 월말 파일을 올리고 후배와 함께 열어 봤다.','마지막 월급을 확인하고 은퇴 뒤의 지출 계획을 적었다.',base[55][2]]),
   fixture('55 → 67세 · 인계를 놓치고 은퇴',55,[
-    attempt,fact('career-handover-missed',55,'2053-01-06'),
+    attempt,fact('career-handover-missed',55,'2053-01-07'),
   ],replace(55,0,'마지막 날의 인계는 놓쳤고, 팀이 기존 자료로 마무리했다.')),
   fixture('55 → 67세 · 별도 선택 기록이 없는 판',55,[]),
 ];

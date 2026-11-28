@@ -92,6 +92,7 @@ function arrivalStage(progress: ChapterProgress, play: PlayState, market: Chapte
   return {
     phase: 'arrival' as const,
     progress: structuredClone(progress),
+    world: market.world,
     async start() {
       const started = startArrivedChapter(progress);
       if (!started.ok) return started;

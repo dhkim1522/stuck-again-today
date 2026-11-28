@@ -19,7 +19,7 @@ vi.stubGlobal('location', { hash: '' });
 const { newGame, now, playState } = await import('./game.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { careerAppointment, careerCardDetails, chooseCareerCard } = await import('./careerStory.ts');
-const { chapterInterludeStory } = await import('./chapterInterludeStory.ts');
+const { chapterInterludeShots } = await import('./chapterInterludeStory.ts');
 const { lifeStoryEnding } = await import('./lifeStoryEnding.ts');
 
 const worlds = new Map(LIFE_AGES.map((age, index) => [age, openChapterMarket(lifeMarkets[index]!, HOLIDAYS)]));
@@ -173,7 +173,7 @@ it.each(['demonstrate', 'share'] as const)('%s 인계를 예약하고 다시 들
   const byStory = secondSession.game.life!.facts.filter(f => f.storyId === 'career');
   expect(byStory.map(f => f.id)).toEqual([CAREER_HANDOVER_ACCEPTED, 'career-handover-' + outcome]);
   expect(byStory[1]!.text).toBe(CAREER_CURRENT_OWNER_CARDS['career-handover'].actions.find(action => action.choice === outcome)?.fact);
-  expect(chapterInterludeStory(55, byStory)[0]).toBe(CAREER_INTERLUDE[outcome]);
+  expect(chapterInterludeShots(55, byStory)[1].text).toBe(CAREER_INTERLUDE[outcome]);
   expect(lifeStoryEnding(byStory)).toBe(CAREER_ENDING_MEMORIES[outcome]);
 }, 20_000);
 
@@ -213,7 +213,7 @@ it.each(['18시 정상 경과', '20시까지 오늘 넘기기', '20시 결산으
   expect(facts.filter(f => f.storyId === 'career').map(f => f.id)).toEqual([
     CAREER_HANDOVER_ACCEPTED, 'career-handover-missed', 'career.retired',
   ]);
-  expect(chapterInterludeStory(55, facts)[0]).toBe(CAREER_INTERLUDE.missed);
+  expect(chapterInterludeShots(55, facts)[1].text).toBe(CAREER_INTERLUDE.missed);
   await expect(session.finishLife()).resolves.toEqual({ ok: false, reason: 'wrongPhase' });
 });
 

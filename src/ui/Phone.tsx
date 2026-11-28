@@ -130,7 +130,16 @@ export interface PhoneNav {
   setDiscoverSector: (sector?: SectorId) => void;
 }
 
-export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Game; t: GameTime; nav: PhoneNav; onNews: (e: NewsEntry) => void; onOrderStock: (id: string | null) => void; guide?: ReactNode }) {
+export function Phone({ game, t, nav, onNews, onOrderStock, placingOrder, leaving, guide }: {
+  game: Game;
+  t: GameTime;
+  nav: PhoneNav;
+  onNews: (e: NewsEntry) => void;
+  onOrderStock: (id: string | null) => void;
+  placingOrder: { current: boolean };
+  leaving: boolean;
+  guide?: ReactNode;
+}) {
   const { open, setOpen, tab, setTab, view, setView, discover, setDiscoverSector } = nav;
   const [, redraw] = useState(0);
   const changed = () => redraw((n) => n + 1);
@@ -146,10 +155,11 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
   const sheet = useRef<HTMLDivElement>(null);
   const grip = useRef<HTMLButtonElement>(null);
-  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open);
+  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open && !leaving);
 
+  const sheetClass = `sheet${open ? ' open' : ' px-top'}${chapterEdition ? ' chapter-phone' : ''}${leaving ? ' phone-leaving' : ''}`;
   return (
-    <Panel framed={open} className={`sheet${open ? ' open' : ' px-top'}`} ref={sheet}>
+    <Panel framed={open} className={sheetClass} ref={sheet} inert={open && leaving}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
         <PanelHeader className="portfolio-header" title="주식" icon="chart" closeLabel="주식 닫기" onClose={() => setOpen(false)} />
@@ -159,7 +169,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, guide }: { game: Gam
       </button>
       {!open && <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} placingOrder={placingOrder} />
       )}
       {open && !detail && (
         <>

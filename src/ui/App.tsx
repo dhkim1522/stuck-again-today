@@ -56,7 +56,7 @@ import { dateLabel, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
-import { reducedMotion } from './motion.ts';
+import { reducedMotion, useLeave } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
 import { ChapterMore, ChapterMoreButton, ChapterTestPanel, type ChapterMoreTab } from './ChapterMore.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
@@ -741,9 +741,12 @@ export function Play({ game, firstMorning, onLobby }: {
     setFw(start);
   };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
+  const placingOrder = useRef(false);
   const [open, setOpenState] = useState(() => !note && !settings && !fw && !chapterPanel && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
-  const setOpen = (v: boolean) => {
+  const [closedFromBackdrop, setClosedFromBackdrop] = useState(false);
+  const setOpen = (v: boolean, fromBackdrop = false) => {
     setOpenState(v);
+    setClosedFromBackdrop(!v && fromBackdrop);
     if (v) {
       setNote(null);
       setSettings(null);
@@ -754,6 +757,7 @@ export function Play({ game, firstMorning, onLobby }: {
     }
     if (!devMode) saveOpen(v);
   };
+  const [phoneLeaving, leavePhone] = useLeave(() => setOpen(false, true), open);
   const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('discover') ? 'discover' : 'mine'));
   const [view, setView] = useState<PhoneView>(() => {
     if (resumedTrade?.item.stock) return { kind: 'stock', id: resumedTrade.item.stock, news: resumedTrade };
@@ -1858,11 +1862,21 @@ export function Play({ game, firstMorning, onLobby }: {
           }}
         />
       )}
-      {!anim && open && <div className="shade" onClick={() => setOpen(false)} />}
+      {!anim && open && (
+        <div
+          className={chapterEdition ? 'shade chapter-phone-shade' : 'shade'}
+          aria-hidden="true"
+          onPointerDown={chapterEdition ? (event) => event.preventDefault() : undefined}
+          onClick={() => {
+            if (!chapterEdition) setOpen(false);
+            else if (!placingOrder.current) leavePhone();
+          }}
+        />
+      )}
       <div className="phone-area">
         {orderNotice ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} /> : visibleAlert && <TopAlert item={visibleAlert} />}
         {!open && guideNote}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} placingOrder={placingOrder} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
       </div>
       {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
         <ChapterTestPanel game={game} t={t} closer={moreCloser} onClose={closeChapterPanel}

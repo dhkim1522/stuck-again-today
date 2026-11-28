@@ -36,8 +36,9 @@ import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
-import { blindDateCard, blindDateCardDetails, blindDateUrgent, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, rescheduleBlindDateWeekend, type BlindDateCard as BlindDateCardId } from './blindDate.ts';
-import type { BlindDateChoice } from '../engine/blindDateWindows.ts';
+import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
+import { missedCareerFact } from './careerStory.ts';
+import { chooseLifeStoryCard, lifeStoryCardDetails, lifeStoryUrgent, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -832,12 +833,12 @@ export function Play({ game, firstMorning, onLobby }: {
   const [lifeView, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
   const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
-  const [story, setStory] = useState<BlindDateCardId | null>(null);
+  const [story, setStory] = useState<LifeStoryCardId | null>(null);
   const deciding = useRef(false);
   const decidingStory = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
-  const storyDetails = blindDateCardDetails(game, t);
+  const storyDetails = lifeStoryCardDetails(game, t);
   const storyId = storyDetails?.id;
   const storyKey = storyDetails ? `story-dismissed:${storyDetails.id}:${storyDetails.from.day}` : undefined;
   const retrying = storyId && game.life?.facts.some(fact => fact.id === `blind-date-${storyId}-reschedule`);
@@ -887,6 +888,9 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
+  useEffect(() => {
+    if (missedCareerFact(game, t)) void save(game);
+  }, [game, t]);
   const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
@@ -1127,7 +1131,7 @@ export function Play({ game, firstMorning, onLobby }: {
     for (const popup of scheduledPopupOrder(deadline && {
       paused,
       ordering: !!ordering,
-      urgentStory: !paused && !!ordering && blindDateUrgent(game, t),
+      urgentStory: !paused && !!ordering && lifeStoryUrgent(game, t),
     })) {
       if (showPopup[popup]()) return;
     }
@@ -1707,12 +1711,12 @@ export function Play({ game, firstMorning, onLobby }: {
     if (storyKey) markSeen(game, storyKey);
     setStory(null);
   };
-  const chooseStory = async (choice: BlindDateChoice) => {
+  const chooseStory = async (choice: LifeStoryChoice) => {
     if (!story || decidingStory.current) return;
     decidingStory.current = true;
     setPendingStory(true);
     try {
-      const result = await chooseBlindDateCard(game, story, choice);
+      const result = await chooseLifeStoryCard(game, story, choice);
       setStory(null);
       if (result) {
         showReceipt(result);
@@ -1725,15 +1729,15 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   const storyAlert = storyId && storyDetails && !ordering && !guideCovered && (open || storyDismissed)
     ? { tag: '생활', life: true, title: storyDetails.title, open: () => {
-      if (blindDateCard(game, now(game)) === storyId) setStory(storyId);
+      if (lifeStoryCardDetails(game, now(game))?.id === storyId) setStory(storyId);
     } }
     : null;
   const visibleAlert = alert ?? storyAlert;
 
   const guideNote = storyResult?.day === t.day && !guideCovered && !open ? (
     <GuideNote
-      key={`blind-date-result:${t.day}`}
-      line={{ id: 'blind-date-result', text: storyResult.text, tag: '생활' }}
+      key={`life-story-result:${t.day}`}
+      line={{ id: 'life-story-result', text: storyResult.text, tag: '생활' }}
       placement="scene"
       onClose={() => setStoryResult(null)}
       closeLabel="생활 이야기 닫기"

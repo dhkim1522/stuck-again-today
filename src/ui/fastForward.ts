@@ -9,7 +9,7 @@ import { loadAccount, saveAccount, sync } from '../engine/player.ts';
 import type { Game } from './game.ts';
 import { newsBetween, type NewsEntry } from './news.ts';
 import { inChapterBreakingQueue, nextChapterBreakingAt } from './chapterBreaking.ts';
-import { nextBlindDateMinute } from './blindDate.ts';
+import { nextLifeStoryMinute } from './lifeStoryCards.ts';
 
 /** 어디서 멈추나: 새 소식(사건 창), 생활 카드, 20:00 결산 */
 export type FfStop = 'news' | 'card' | 'settle';
@@ -43,7 +43,7 @@ export function nextStop(g: Game, t: GameTime, queued: readonly NewsEntry[] = []
     .filter((c) => c.day === t.day && c.minute > t.minute)
     .sort((a, b) => a.minute - b.minute)[0];
   if (card && card.minute < best.at.minute) best = { at: { day: t.day, minute: card.minute }, why: 'card' };
-  const story = nextBlindDateMinute(g, t);
+  const story = nextLifeStoryMinute(g, t);
   if (story !== undefined && story < best.at.minute) best = { at: { day: t.day, minute: story }, why: 'card' };
   return best;
 }

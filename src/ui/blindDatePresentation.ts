@@ -35,7 +35,8 @@ export function blindDateTransition(age: number, facts: readonly LifeFact[]): st
     if (has('housing', 'apart') && !has('april', 'occasional') && has('april', 'yes')) {
       return '45세에 각자의 집에서 살기로 했다.';
     }
-    const decision = find('housing', 'apart') ?? find('housing', 'view') ??
+    const decision = find('housing-follow-up', 'quote') ?? find('housing-follow-up', 'defer') ??
+      find('housing-follow-up', 'missed') ?? find('housing', 'apart') ?? find('housing', 'view') ??
       find('april', 'end') ?? find('april', 'occasional') ?? find('april', 'yes');
     if (decision) return decision.text;
   }

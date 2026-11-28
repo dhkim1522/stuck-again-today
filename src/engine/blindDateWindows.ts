@@ -13,11 +13,11 @@ const EVENING = 18 * 60;
 const STEPS = [
   'offer', 'weekend', 'contact', 'tea', 'continue', 'weekend-walk', 'connection',
   'reconnect', 'reunion', 'reunion-follow-up', 'reunion-weekend', 'relationship',
-  'april', 'housing', 'retirement', 'retirement-walk', 'closing', 'closing-visit',
+  'april', 'housing', 'housing-follow-up', 'retirement', 'retirement-walk', 'closing', 'closing-visit',
 ] as const;
 const OPTIONS = [
   'first', 'tea', 'walk', 'weekend', 'reschedule', 'occasional', 'dating', 'end', 'message',
-  'apart', 'view', 'together', 'alone',
+  'apart', 'view', 'quote', 'defer', 'together', 'alone',
 ] as const;
 export type BlindDateStep = typeof STEPS[number];
 export type BlindDateOption = typeof OPTIONS[number];
@@ -31,15 +31,15 @@ export const blindDateFactId = (step: BlindDateStep, result: string) => `blind-d
 
 const hasFact = (ids: readonly string[], step: BlindDateStep, result: string) => ids.includes(blindDateFactId(step, result));
 
-export function blindDateRelationship(ids: readonly string[], age?: number): BlindDateRelationship {
+export function blindDateRelationship(ids: readonly string[]): BlindDateRelationship {
   const has = (step: BlindDateStep, result: string) => hasFact(ids, step, result);
   if (!has('weekend', 'yes')) return 'none';
   if (has('contact', 'no') || has('continue', 'no') || has('connection', 'end') ||
       has('reunion-follow-up', 'end') || has('relationship', 'end') || has('april', 'end')) return 'ended';
-  if (has('relationship', 'dating') && !has('april', 'occasional') &&
-      ((age ?? 35) <= 45 || has('april', 'yes'))) return 'dating';
+  if (has('april', 'occasional')) return 'occasional';
+  if (has('relationship', 'dating')) return 'dating';
   if (has('continue', 'occasional') || has('connection', 'occasional') || has('reconnect', 'no') ||
-      has('reunion-follow-up', 'occasional') || has('relationship', 'occasional') || has('april', 'occasional')) return 'occasional';
+      has('reunion-follow-up', 'occasional') || has('relationship', 'occasional')) return 'occasional';
   return 'met';
 }
 
@@ -93,6 +93,7 @@ const MISSED: Record<BlindDateStep, string> = {
   relationship: '앞으로 어떤 사이로 지낼지 정하지 못했다.',
   april: '4월에는 앞으로 어떻게 지낼지 이야기를 나누지 못했다.',
   housing: '4월에는 집에 관한 결정을 내리지 않았다.',
+  'housing-follow-up': '함께 살 집에 대한 결정을 내리지 못했다.',
   retirement: '마지막 월급을 받은 뒤 새로운 일정을 잡지 않았다.',
   'retirement-walk': '은퇴를 앞두고 함께 걷기로 한 약속은 이루어지지 않았다.',
   closing: '카페의 마지막 영업 소식에 답하지 못했다.',
@@ -150,7 +151,7 @@ export function blindDateWindows(
     }
   }
 
-  const relationship = blindDateRelationship(ids, age);
+  const relationship = blindDateRelationship(ids);
   if (age === 35 && relationship !== 'none' && relationship !== 'ended') {
     const reunion = evening(start + D.reunion);
     add('reconnect', { from: at(D.reconnect, TIME.preOpen), until: reunion.from }, [true, 'tea', 'walk', false]);
@@ -183,6 +184,7 @@ export function blindDateWindows(
     if (relationship === 'met' || relationship === 'ended' || has('april', 'yes') || has('april', 'occasional')) {
       add('housing', { from, until }, relationship === 'dating' ? ['apart', 'view'] : ['apart']);
     }
+    if (has('housing', 'view')) add('housing-follow-up', { from, until }, ['quote', 'defer']);
   }
   if (age === 55 && (relationship === 'dating' || relationship === 'occasional')) {
     let payday = deadline.day;
@@ -198,7 +200,7 @@ export function blindDateWindows(
   if (age === 67) {
     const from = playerStart(calendar, `${year}-11-01`);
     const visit = evening(playerStart(calendar, `${year}-11-16`).day);
-    const options: readonly BlindDateChoice[] = relationship === 'dating' ? ['together', 'walk', 'message', false]
+    const options: readonly BlindDateChoice[] = relationship === 'dating' ? ['together', 'alone', 'walk', 'message', false]
       : relationship === 'ended' ? ['alone', false] : ['alone', 'message', false];
     add('closing', { from, until: visit.from }, options);
     const plan = (['together', 'alone', 'walk'] as const).find(choice => has('closing', choice));

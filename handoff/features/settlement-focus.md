@@ -16,3 +16,13 @@
 - `npm run typecheck`, `npm test`, `npm run build:chapters`
 - `npm run prepare:chapter-markets` 뒤 `node tests/chapter-settlement-focus-check.mjs`를 실행한다. 29세 첫 거래일 19:59에 이어하기로 들어간 뒤 20시까지 시간을 흘려 제목 초점, 양방향 Tab, 두 닫기 버튼, Escape, 브라우저 뒤로 가기, 잠자기와 다음 날 저장을 Chrome에서 확인한다. 주식 상세를 펼친 채 결산을 닫는 경로와 돌아옴 요약이 덮는 경로도 포함한다. [브라우저 검사](../../tests/chapter-settlement-focus-check.mjs)
 - 개발 서버 검수에 `SETTLEMENT_FIXTURE` 파일 경로를 주면 19:59 저장을 내보낸다. 같은 파일과 `BASE`의 주소를 지정하면 정적 빌드에서 같은 경로를 검사한다. `SETTLEMENT_SHOTS`를 지정하면 390×844와 320×568 결산 화면을 저장한다.
+
+## 검수 결과
+
+- 타입 검사와 Vitest 52파일·525개가 통과했다. 2.0 정적 빌드와 개발 서버에서 결산 Chrome 재현을 통과했다. 정적 빌드에서 돌아옴 요약을 포함한 네 경로를 세 번 반복했다.
+- 같은 정적 빌드의 기존 주문창·뉴스 복귀 Chrome 검사도 통과했다. 스크린 리더와 실제 기기의 하드웨어 뒤로 버튼은 별도 확인이 필요하다.
+
+## 공개 반영
+
+- 독립 Chrome에서 최종 정적 빌드 `index-CwQELie5.js`의 네 경로를 확인했다. [320×568 결산](../../docs/screens/game-2.0/settlement-focus/settlement-320.png)
+- `bcdd210`을 공개 Worker `407d13a4-c868-482c-a3a6-5bd9e81e370a`로 배포했다. 공개 HTML·JS 두 개·CSS 두 개·서비스 워커가 정적 빌드와 일치했다. 공개 주소에 같은 격리 저장을 넣고 두 화면 크기의 결산 키보드 동작, 다음 아침 저장, 열린 종목으로 초점 복귀와 돌아옴 요약 우선 처리를 재생했다.

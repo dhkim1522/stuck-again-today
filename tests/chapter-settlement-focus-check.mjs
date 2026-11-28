@@ -91,6 +91,7 @@ async function beginEvening(page, base, fixture) {
 async function openSettlement(page) {
   await page.eval('window.settlementClock += 65_000');
   await waitFor(page, focused(title), '20시 결산 제목 초점');
+  await waitFor(page, `${select('.clock .crow .t14')}?.textContent === '20:00'`, '장면 시계가 20시 표시');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-modal')`), 'true');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-labelledby')`), await page.eval(`${select(title)}.id`));
   assert.equal(await page.eval(`${select(`${dialog} .pnl > :last-child`)}.textContent`), '0.0%', '첫날 투자 손익률에 어제 비교 문구가 없어야 함');

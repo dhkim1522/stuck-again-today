@@ -1,6 +1,6 @@
 import {
-  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_WEEKENDS,
-  type BlindDateCardId, type StoryAction,
+  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
+  type BlindDateCardId,
 } from '../data/blindDateCards.ts';
 import parkArt from '../assets/weekend/park.png';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
@@ -71,12 +71,7 @@ function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
   if (step === 'april' && !window.options.includes(true)) {
     return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
   }
-  if (step === 'housing' && !window.options.includes('view')) {
-    return {
-      ...copy, text: '지금 사는 집의 계약을 갱신할 때가 됐다. 갱신하면 이 동네에서 조금 더 지낼 수 있다.',
-      actions: [{ choice: 'apart', label: '지금 집에 계속 산다', fact: '지금 살고 있는 집의 계약을 갱신했다.' }] satisfies StoryAction[],
-    };
-  }
+  if (step === 'housing' && !window.options.includes('view')) return BLIND_DATE_SOLO_HOUSING;
   return copy;
 }
 

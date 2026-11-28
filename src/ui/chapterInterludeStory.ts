@@ -1,4 +1,6 @@
+import { CAREER_INTERLUDE } from '../data/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
+import { CAREER_STORY_ID, careerOutcome } from '../engine/careerStory.ts';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
 
 type Story = readonly [string, string, string];
@@ -67,10 +69,14 @@ export function chapterInterludeStory(age: number, facts: readonly LifeFact[]): 
     '그날 우리는 계속 만나기로 했다.',
     '몇 해 뒤 봄이 오면 그날 나눈 이야기가 떠오른다.',
   ];
-  if (age === 55 && has('retirement-walk', 'walk')) return [
-    '마지막으로 책상을 정리하고 가방을 든다. 곧 함께 걷기로 한 길이 떠오른다.',
-    '나란히 걷던 골목에서 시계를 본다. 이제는 걸음을 재촉하지 않아도 된다.',
-    '몇 번의 겨울이 지나고 아침에 차를 내린다. 찻잎이 천천히 펴지는 동안 창밖을 바라본다.',
-  ];
+  if (age === 55) {
+    const outcome = careerOutcome(facts.filter(fact => fact.storyId === CAREER_STORY_ID).map(fact => fact.id));
+    const retirement: Story = has('retirement-walk', 'walk') ? [
+      '마지막으로 책상을 정리하고 가방을 든다. 함께 걸었던 길이 떠오른다.',
+      '나란히 걷던 골목을 다시 지나다가 시계를 본다. 이제는 걸음을 재촉하지 않아도 된다.',
+      '몇 번의 겨울이 지나고 아침에 차를 내린다. 찻잎이 천천히 펴지는 동안 창밖을 바라본다.',
+    ] : ordinary[55]!;
+    return outcome ? [CAREER_INTERLUDE[outcome], retirement[1], retirement[2]] : retirement;
+  }
   return ordinary[age] ?? ordinary[29]!;
 }

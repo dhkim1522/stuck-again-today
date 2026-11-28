@@ -1,18 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import parkArt from '../assets/weekend/park.png';
-import type { BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { useBackStep } from './backstep.ts';
-import type { blindDateCardDetails } from './blindDate.ts';
+import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import { won } from './format.ts';
 import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 
 export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
-  card: NonNullable<ReturnType<typeof blindDateCardDetails>>;
+  card: LifeStoryCardDetails;
   pending: boolean;
   cash: number;
-  onChoose: (choice: BlindDateChoice) => void;
+  onChoose: (choice: LifeStoryChoice) => void;
   onDismiss: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);

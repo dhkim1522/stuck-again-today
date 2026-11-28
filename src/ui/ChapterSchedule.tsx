@@ -1,10 +1,14 @@
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { blindDateAppointments } from './blindDate.ts';
+import { careerAppointment } from './careerStory.ts';
 import type { Game } from './game.ts';
 
 export function ChapterSchedule({ game, t }: { game: Game; t: GameTime }) {
-  const appointments = blindDateAppointments(game, t);
+  const blindDates = blindDateAppointments(game, t);
+  const career = careerAppointment(game, t);
+  const appointments = career ? [...blindDates, career]
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.minute ?? 0) - (b.minute ?? 0)) : blindDates;
   const today = game.world.calendar.dateOf(t.day);
 
   return (

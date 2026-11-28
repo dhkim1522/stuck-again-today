@@ -7,6 +7,7 @@ import { Calendar } from '../../src/engine/calendar.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
+import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
 import type { LifeInput } from '../../src/engine/lifeVerification.ts';
@@ -68,6 +69,7 @@ export function validInput(v: unknown): v is LifeInput {
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
     case 'story': return isBlindDateStep(v.step) && ((fields('step', 'accept') && typeof v.accept === 'boolean') ||
       (fields('step', 'option') && isBlindDateOption(v.option)));
+    case 'career': return fields('choice') && isCareerChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -98,6 +100,12 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
 export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameWorld, now: number): VerifiedLife {
   const a = run.account;
   const { deadline } = markets[run.chapter - 1]!;
+  const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
+  function recordMissedCareer(at: GameTime) {
+    if (a.lifeEventAge !== 55) return;
+    const missed = missedCareerHandover(career(), at);
+    if (missed) run.stories.push(missed.id);
+  }
   if (input.kind === 'start') {
     run.phase = 'playing';
     run.real = now;
@@ -154,11 +162,20 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       run.stories.push(decision.id);
       break;
     }
+    case 'career': {
+      const window = career();
+      const decision = window && resolveCareerChoice(window, input.choice, at, deadline);
+      if (!decision) return reject();
+      run.stories.push(decision.id);
+      to = decision.to;
+      break;
+    }
     case 'settle': {
       const settled = prepareChapterSettlement(a, world, deadline, 0, sellForChapterTransition, true);
       if (!settled.ok || settled.account.cash !== input.expectedCash) return reject();
       const windows = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
       run.stories.push(...blindDateMissedWindows(windows, at).map(w => blindDateFactId(w.step, 'missed')));
+      recordMissedCareer(at);
       run.account = settled.account;
       if (run.chapter < LIFE_AGES.length) return freshLife(run.chapter + 1, run);
       run.phase = 'complete';
@@ -166,6 +183,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
   }
   sync(a, world, to);
+  recordMissedCareer(to);
   if (compareTime(to, at) || nextSpeed !== run.speed) {
     const inputReal = run.real + (linear(at) - linear(run.clock)) * TIME.realMsPerGameMinuteAt1x / run.speed;
     run.clock = to;

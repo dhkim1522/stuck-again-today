@@ -120,7 +120,7 @@ describe('blind date over the five chapters', () => {
     if (route === 'missed') {
       expect(s.window('closing-visit')).toBeUndefined();
       expect(s.ids).toContain('blind-date-tea-missed');
-      expect(blindDateRelationship(s.ids, 67)).toBe('occasional');
+      expect(blindDateRelationship(s.ids)).toBe('occasional');
     } else {
       const visit = s.choose('closing-visit', true, cash);
       expect(visit).toMatchObject({ result: ending, kind: 'activity', minutes: 60 });
@@ -170,16 +170,62 @@ describe('blind date over the five chapters', () => {
     expect(calendar.dateOf(window!.until.day)).toBe('2026-01-26');
   });
 
-  it('keeps a past dating decision without opening a current dating invitation after a skipped April', () => {
+  it('keeps dating invitations after a skipped April and still accepts a legacy solo visit', () => {
     const s = play();
-    s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
+    s.ids.push('blind-date-weekend-yes', 'blind-date-connection-occasional', 'blind-date-relationship-dating');
     s.next();
     s.next();
     expect(s.window('april')).toBeDefined();
     s.next();
-    expect(s.window('retirement')).toBeUndefined();
+    expect(s.ids).toContain('blind-date-april-missed');
+    expect(s.window('retirement')?.options).toContain('walk');
     s.next();
-    expect(s.window('closing')!.options).not.toContain('together');
-    expect(s.ids).toContain('blind-date-relationship-dating');
+    expect(s.window('closing')?.options).toEqual(['together', 'alone', 'walk', 'message', false]);
+    s.choose('closing', 'alone', 12_000);
+    expect(s.window('closing')).toBeUndefined();
+    expect(s.choose('closing-visit', true, 12_000)).toMatchObject({ result: 'alone', kind: 'activity', cost: 12_000 });
+    expect(blindDateRelationship(s.ids)).toBe('dating');
+  });
+
+  it.each([
+    { decision: 'occasional', later: 'occasional', retirement: ['message', false], closing: ['alone', 'message', false] },
+    { decision: 'end', later: 'ended', retirement: undefined, closing: ['alone', false] },
+  ] as const)('honors the explicit April decision $decision over an earlier relationship', ({ decision, later, retirement, closing }) => {
+    const s = play();
+    s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
+    s.next();
+    s.next();
+    s.choose('april', decision);
+    expect(s.window('housing')?.options).toEqual(['apart']);
+    s.choose('housing', 'apart');
+    s.next();
+    expect(s.window('retirement')?.options).toEqual(retirement);
+    s.next();
+    expect(s.window('closing')?.options).toEqual(closing);
+    expect(blindDateRelationship(s.ids)).toBe(later);
+  });
+
+  it.each(['quote', 'defer'] as const)('records a %s after looking at homes with no expense or housing commitment', choice => {
+    const s = play();
+    s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
+    s.next();
+    s.next();
+    s.choose('april', true);
+    expect(s.window('housing-follow-up')).toBeUndefined();
+    s.choose('housing', 'view', -1);
+    const follow = s.window('housing-follow-up')!;
+    expect(follow.options).toEqual(['quote', 'defer']);
+    expect(s.decide('housing-follow-up', choice, -1, follow.until)).toBeUndefined();
+    const decision = s.choose('housing-follow-up', choice, -1);
+    expect(decision).toMatchObject({
+      id: 'blind-date-housing-follow-up-' + choice, cost: 0, requiredCash: 0,
+      minutes: 0, kind: 'choice', to: follow.from,
+    });
+    expect(s.window('housing-follow-up')).toBeUndefined();
+    expect(s.ids).not.toContain('blind-date-housing-apart');
+    s.next();
+    expect(s.window('housing-follow-up')).toBeUndefined();
+    expect(s.window('retirement')?.options).toContain('walk');
+    expect(blindDateRelationship(s.ids)).toBe('dating');
   });
 });

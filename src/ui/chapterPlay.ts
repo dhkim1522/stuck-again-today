@@ -15,6 +15,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { blindDateFinalFacts } from './blindDate.ts';
+import { missedCareerFact } from './careerStory.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
@@ -243,6 +244,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     let snapshot: { play: PlayState; account: Game['account']; facts?: LifeFact[] };
     try {
       includeCardChoices();
+      const missed = missedCareerFact(game, game.account.at);
+      if (missed && facts) facts = [...facts, missed];
       snapshot = structuredClone({ play: playState(game), account: game.account, facts });
     } catch {
       return enqueue(() => failed('invalidProgress'));
@@ -270,6 +273,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     const at = now(game);
     const finishToken = initial.age === 67 && current.verification && lifeServerUrl() ? getToken() ?? undefined : undefined;
     const finalFacts = facts && [...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id))];
+    const missed = missedCareerFact(game, at);
+    if (missed) finalFacts?.push(missed);
     const snapshot = structuredClone({ at, account: game.account, play: playState(game), facts: finalFacts });
     pendingTransitions++;
     return enqueue(async () => {

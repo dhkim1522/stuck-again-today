@@ -36,6 +36,8 @@ const OUTDOOR_CLOSING = '문 닫기 전, 함께 가게 앞까지 걸었다.';
 const TOGETHER_CLOSING = '문 닫기 전, 함께 메뉴판을 다시 펼쳤다.';
 const ALONE_CLOSING = '문 닫기 전, 혼자 차를 마시며 첫날을 떠올렸다.';
 const MESSAGE_CLOSING = '카페 소식을 전하고 안부를 주고받았다.';
+const HOUSING_QUOTE = '함께 살 집의 보증금과 월세 견적을 확인했다.';
+const HOUSING_DEFERRED = '함께 살 집에 대한 결정은 미뤘다.';
 
 export const CLOSING_MEMORIES = {
   'closing-visit-together': TOGETHER_CLOSING,
@@ -147,9 +149,18 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
       { choice: 'view', label: '함께 살 집을 알아본다', fact: '함께 살 만한 집을 알아보기로 했다.' },
     ],
   },
+  'housing-follow-up': {
+    title: '집을 알아본 뒤',
+    text: '함께 살 집으로 찾아본 곳은 보증금 2,000만 원에 월세 85만 원이다. 화면을 돌려 보여 주자 둘 다 잠깐 말이 없다.',
+    art: messageArt,
+    actions: [
+      { choice: 'quote', label: '견적을 확인한다', fact: HOUSING_QUOTE, after: HOUSING_QUOTE },
+      { choice: 'defer', label: '지금은 보류한다', fact: HOUSING_DEFERRED, after: HOUSING_DEFERRED },
+    ],
+  },
   retirement: {
-    title: '은퇴 뒤의 첫 산책',
-    text: '마지막 월급을 받고 나니 평일 오전이 조금 낯설다. 함께 동네를 한 바퀴 걸어 볼까.',
+    title: '은퇴를 앞둔 산책',
+    text: '마지막 출근을 앞두고 있다. 그 전에 함께 동네를 한 바퀴 걸어 볼까.',
     art: parkArt,
     actions: [
       { choice: 'walk', label: '산책을 제안한다', fact: '마지막 월급을 받은 뒤 함께 산책하기로 했다.' },
@@ -190,6 +201,13 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
       { ...decline, fact: '카페가 문을 닫기 전에 만나기로 했지만 그날은 가지 못했다.' },
     ],
   },
+};
+
+export const BLIND_DATE_SOLO_HOUSING: StoryCard = {
+  title: '앞으로 지낼 집',
+  text: '지금 사는 집의 계약을 갱신할 때가 됐다. 갱신하면 이 동네에서 조금 더 지낼 수 있다.',
+  art: houseArt,
+  actions: [{ choice: 'apart', label: '지금 집에 계속 산다', fact: '지금 살고 있는 집의 계약을 갱신했다.' }],
 };
 
 export const BLIND_DATE_CLOSING_VISITS: Record<'alone' | 'walk', StoryCard> = {

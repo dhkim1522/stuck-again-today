@@ -25,7 +25,7 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
 }
 
 const turningPoints = new Set([
-  'career.retired', HOUSEHOLD_FINAL, 'career-handover-demonstrate', 'career-handover-share',
+  'career.retired', 'career-handover-demonstrate', 'career-handover-share',
   'career-month-end-documented', 'career-coworker-checked', 'career-revise-together', 'career-revise-alone',
   'family-hospital-visit:accompany', 'family-hospital-visit:share', 'neighbor-meeting:meet',
   blindDateFactId('relationship', 'dating'), blindDateFactId('relationship', 'occasional'),
@@ -34,10 +34,21 @@ const turningPoints = new Set([
 
 function importance(fact: LifeFact): number {
   if (turningPoints.has(fact.id)) return 0;
-  if (fact.kind === 'activity' || fact.kind === 'result' && !/[-:]missed$/.test(fact.id)) return 1;
+  if (lateLifeMemories.has(fact.id) || fact.kind === 'activity' ||
+    fact.kind === 'result' && !/[-:]missed$/.test(fact.id)) return 1;
   return 2;
 }
 
 export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
-  return facts.slice().sort((a, b) => importance(a) - importance(b) || a.date.localeCompare(b.date));
+  const byChapter = new Map<number, LifeFact[]>();
+  const chronological = facts.slice().sort((a, b) => a.chapter - b.chapter || a.date.localeCompare(b.date));
+  for (const fact of chronological) {
+    const entries = byChapter.get(fact.chapter);
+    if (entries) entries.push(fact);
+    else byChapter.set(fact.chapter, [fact]);
+  }
+  return [...byChapter.values()].flatMap(entries => {
+    const first = entries.reduce((best, fact, index) => importance(fact) < importance(entries[best]!) ? index : best, 0);
+    return [...entries.splice(first, 1), ...entries];
+  });
 }

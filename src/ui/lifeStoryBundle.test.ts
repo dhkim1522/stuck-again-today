@@ -190,6 +190,21 @@ it('살림 카드가 실제 월세·현금·손익을 읽고 마지막 주 주�
   const visit: LifeFact = { ...result, id: 'neighbor-meeting:meet', storyId: 'neighbor', kind: 'activity', date: '2064-11-25', text: '이웃을 만났다.' };
   expect(lifeStoryEnding([handover, ...last.game.life!.facts, visit, after])).toBe(visit.text);
   expect(lifeStoryTimeline([...last.game.life!.facts, visit, after]).map(fact => fact.id)).toEqual([
-    visit.id, HOUSEHOLD_FINAL, 'household-final-week:check',
+    visit.id, 'household-final-week:check', HOUSEHOLD_FINAL,
   ]);
+});
+
+it.each([true, false])('67세에 이웃 만남이 %s일 때 핵심 한 건 뒤에 같은 날짜의 입력 순서와 마지막 정산을 지킨다', met => {
+  const oldAge = { chapter: 5, age: 67, text: '기록' };
+  const early: LifeFact = { ...oldAge, id: 'life-card-early', storyId: 'life-card', kind: 'choice', date: '2064-02-02' };
+  const family: LifeFact = { ...oldAge, id: 'family-own-appointment:ask', storyId: 'family-care', kind: 'choice', date: '2064-05-12' };
+  const book: LifeFact = { ...oldAge, id: NEIGHBOR_BOOKED, storyId: 'neighbor', kind: 'choice', date: '2064-11-03' };
+  const sameDay: LifeFact = { ...book, id: 'life-card-1', storyId: 'life-card' };
+  const visit: LifeFact = { ...book, id: 'neighbor-meeting:meet', kind: 'activity', date: '2064-11-25' };
+  const last: LifeFact = { ...oldAge, id: HOUSEHOLD_FINAL, storyId: 'household', kind: 'result', date: '2065-01-13' };
+  const handover: LifeFact = { ...oldAge, chapter: 4, age: 55, id: 'career-handover-share', storyId: 'career', kind: 'activity', date: '2053-01-07' };
+  const earlier: LifeFact = { ...handover, id: 'family-check-in:reply', storyId: 'family-care', date: '2052-09-09' };
+  const facts = [last, sameDay, earlier, family, book, handover, early, ...(met ? [visit] : [])];
+  const oldAgeTimeline = met ? [visit, early, family, sameDay, book, last] : [family, early, sameDay, book, last];
+  expect(lifeStoryTimeline(facts)).toEqual([handover, earlier, ...oldAgeTimeline]);
 });

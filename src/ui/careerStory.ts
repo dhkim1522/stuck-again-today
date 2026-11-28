@@ -1,0 +1,101 @@
+import {
+  CAREER_CARDS, CAREER_CONTACT_MESSAGES, CAREER_HANDOVER_RESULTS, CAREER_HANDOVER_TITLE, CAREER_HANDOVER_WARNING,
+} from '../data/careerStory.ts';
+import type { LifeFact } from '../engine/chapterLife.ts';
+import { compareTime, type GameTime } from '../engine/clock.ts';
+import {
+  CAREER_PERSON_ID, CAREER_STORY_ID, careerWindow, missedCareerHandover, resolveCareerChoice, type CareerChoice, type CareerStep, type CareerWindow,
+} from '../engine/careerStory.ts';
+import { sync } from '../engine/player.ts';
+import { now, type ChoiceReceipt, type Game } from './game.ts';
+
+function openWindow(game: Game) {
+  const life = game.life;
+  if (life?.age === 55 || life?.age === 67) return careerWindow(life.age, game.account.startDay, life.deadline, life.facts.map(fact => fact.id), game.world.calendar);
+}
+
+function activeWindow(game: Game, at: GameTime) {
+  const window = openWindow(game);
+  if (window && compareTime(at, window.from) >= 0 && compareTime(at, window.until) < 0) return window;
+}
+
+function cardCopy(window: CareerWindow) {
+  if (window.step === 'career-contact') {
+    return { ...CAREER_CARDS[window.step], text: CAREER_CONTACT_MESSAGES[window.outcome] };
+  }
+  return CAREER_CARDS[window.step];
+}
+
+export function careerCardDetails(game: Game, at: GameTime) {
+  const window = activeWindow(game, at);
+  if (!window || !game.life) return;
+  const { title, art, actions, text } = cardCopy(window);
+  const deadline = game.life.deadline;
+  return {
+    id: window.step, from: window.from, title, art, text,
+    actions: actions.flatMap(action => {
+      const decision = resolveCareerChoice(window, action.choice, at, deadline);
+      return decision ? [{ ...action, minutes: decision.minutes, cost: 0, requiredCash: 0 }] : [];
+    }),
+  };
+}
+
+export function careerUrgent(game: Game, at: GameTime) {
+  return activeWindow(game, at)?.step === 'career-handover';
+}
+
+export function careerAppointment(game: Game, at: GameTime) {
+  const window = openWindow(game);
+  if (window?.step === 'career-handover' && compareTime(at, window.until) < 0) {
+    return { id: window.step, date: game.world.calendar.dateOf(window.from.day),
+      title: CAREER_HANDOVER_TITLE, minute: window.from.minute };
+  }
+}
+
+export function careerSkipWarning(game: Game, from: GameTime, to: GameTime) {
+  const window = openWindow(game);
+  if (window?.step === 'career-handover' && from.day === window.from.day && compareTime(to, window.until) >= 0) {
+    return CAREER_HANDOVER_WARNING;
+  }
+}
+
+export function nextCareerMinute(game: Game, at: GameTime) {
+  const from = openWindow(game)?.from;
+  if (from?.day === at.day && from.minute > at.minute) return from.minute;
+}
+
+type Fact = Omit<LifeFact, 'chapter' | 'age'>;
+
+function careerFact(id: string, kind: Fact['kind'], day: number, text: string, game: Game): Fact {
+  return { id, storyId: CAREER_STORY_ID, personId: CAREER_PERSON_ID, kind, date: game.world.calendar.dateOf(day), text };
+}
+
+export function missedCareerFact(game: Game, at: GameTime): LifeFact | undefined {
+  const life = game.life;
+  const missed = life && missedCareerHandover(openWindow(game), at);
+  if (life && missed) {
+    return { ...careerFact(missed.id, 'result', missed.at.day, CAREER_HANDOVER_RESULTS.missed, game),
+      chapter: life.chapter, age: life.age };
+  }
+}
+
+export async function chooseCareerCard(game: Game, step: CareerStep, choice: CareerChoice):
+Promise<(ChoiceReceipt & { after: string }) | undefined> {
+  const life = game.life;
+  const from = now(game);
+  const window = activeWindow(game, from);
+  if (!life || window?.step !== step) return;
+  const decision = resolveCareerChoice(window, choice, from, life.deadline);
+  const action = CAREER_CARDS[step].actions.find(action => action.choice === choice);
+  if (!decision || !action) return;
+
+  const text = window.step === 'career-contact' ? CAREER_CONTACT_MESSAGES[window.outcome] + ' ' + action.fact : action.fact;
+  const accepted = await life.commit(careerFact(decision.id, decision.kind, from.day, text, game), draft => {
+    sync(draft.account, draft.world, from);
+    if (decision.minutes) {
+      draft.clock = { ...draft.clock, game: decision.to, real: Date.now() };
+      sync(draft.account, draft.world, decision.to);
+    }
+  }, { kind: 'career', at: from, choice });
+  if (accepted) return { from, to: decision.to, minutes: decision.minutes, cash: 0, after: action.fact };
+}

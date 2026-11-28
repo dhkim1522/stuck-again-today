@@ -113,6 +113,7 @@ export function StockDetail({
   onChange,
   onNews,
   onOrderStock,
+  placingOrder,
 }: {
   game: Game;
   t: GameTime;
@@ -123,12 +124,12 @@ export function StockDetail({
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
   onOrderStock: (id: string | null) => void;
+  placingOrder: { current: boolean };
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
   const [order, setOrder] = useState<Side | null>(() => !sourceNews && devFlags.includes('buy') ? 'buy' : null);
   const [done, setDone] = useState<Done | null>(null);
-  const placing = useRef(false);
   // 주문과 체결 확인이 끝나거나 이 종목 화면이 닫힐 때까지 속보에 주문 종목을 알려 준다.
   useLayoutEffect(() => {
     if (!order) return;
@@ -137,7 +138,7 @@ export function StockDetail({
   }, [id, onOrderStock, order]);
   // 뒤로 가기: 체결 화면·주문 화면 → 종목 화면 (backstep.ts)
   useBackStep(!!order, 3, () => {
-    if (placing.current) return;
+    if (placingOrder.current) return;
     setDone(null);
     setOrder(null);
   });
@@ -283,7 +284,7 @@ export function StockDetail({
           t={t}
           id={id}
           side={order}
-          placing={placing}
+          placing={placingOrder}
           sourceNews={sourceNews}
           onBack={() => setOrder(null)}
           onDone={(r) => {
@@ -578,7 +579,9 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
         )}
       </div>
       <div className="acts">
-        <ActionButton variant="trade" className="order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</ActionButton>
+        {!chapterEdition && (
+          <ActionButton variant="trade" className="order-cancel" onPointerDown={keepInputFocus} onClick={cancel}>주문 취소</ActionButton>
+        )}
         <ActionButton variant={side} disabled={saving || !ready} onPointerDown={keepInputFocus} onClick={go}>
           {qty ? `${won(qty)}주 ${name}` : name}
         </ActionButton>

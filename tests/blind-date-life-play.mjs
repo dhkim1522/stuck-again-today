@@ -20,9 +20,9 @@ const shots = resolve('out/blind-date-life-ui');
 const options = '.blind-date-options';
 const expected = {
   A: ['weekend-yes', 'tea-yes', 'weekend-walk-walk', 'connection-occasional', 'reunion-yes',
-    'reunion-weekend-walk', 'relationship-dating', 'april-yes', 'housing-apart', 'retirement-walk-walk'],
+    'reunion-weekend-walk', 'relationship-dating', 'april-yes', 'housing-view', 'housing-follow-up-quote', 'retirement-walk-walk'],
   B: ['weekend-yes', 'contact-no', 'housing-apart'],
-  D: ['weekend-yes', 'tea-walk', 'continue-occasional', 'reconnect-walk', 'reunion-walk', 'reunion-weekend-walk', 'relationship-dating', 'april-yes', 'housing-apart', 'retirement-walk-walk'],
+  D: ['weekend-yes', 'tea-walk', 'continue-occasional', 'reconnect-walk', 'reunion-walk', 'reunion-weekend-walk', 'relationship-dating', 'april-missed', 'retirement-walk-walk'],
   C: ['weekend-yes', 'tea-missed', 'reunion-yes', 'reunion-follow-up-occasional',
     'april-occasional', 'housing-apart', 'retirement-message'],
 };
@@ -100,15 +100,22 @@ try {
     await transition(route, 35, 45);
 
     console.log(route, '45 relationship and housing');
-    if (route !== 'B') await choose('april', '오랜만에 꺼낸 이야기', continuesDating ? '계속 만난다' : '가끔 안부',
-      continuesDating ? 'april-yes' : 'april-occasional');
-    await choose('housing', '앞으로 지낼 집', continuesDating ? '각자 집을 유지한다' : '지금 집에 계속 산다', 'housing-apart');
+    if (route === 'A') {
+      await choose('april', '오랜만에 꺼낸 이야기', '계속 만난다', 'april-yes');
+      await choose('housing', '앞으로 지낼 집', '함께 살 집을 알아본다', 'housing-view');
+      const beforeQuote = (await progress()).living;
+      await choose('housing-follow-up', '집을 알아본 뒤', '견적을 확인한다', 'housing-follow-up-quote', 'A-45-housing');
+      assert.deepEqual((await progress()).living, beforeQuote);
+    } else if (route !== 'D') {
+      if (route === 'C') await choose('april', '오랜만에 꺼낸 이야기', '가끔 안부', 'april-occasional');
+      await choose('housing', '앞으로 지낼 집', '지금 집에 계속 산다', 'housing-apart');
+    }
     totals.push((await progress()).charges);
     await transition(route, 45, 55);
 
     console.log(route, '55 retirement');
     if (continuesDating) {
-      await choose('retirement', '은퇴 뒤의 첫 산책', '산책을 제안한다', 'retirement-walk');
+      await choose('retirement', '은퇴를 앞둔 산책', '산책을 제안한다', 'retirement-walk', route + '-55-retirement');
       assert.equal((await progress()).ids.includes('blind-date-retirement-walk-walk'), false);
       await choose('retirement-walk', '같이 동네 한 바퀴', '같이 걷는다', 'retirement-walk-walk');
     } else if (route === 'C') {
@@ -163,7 +170,7 @@ async function arrive(step) {
   }
 }
 
-async function choose(step, title, label, fact) {
+async function choose(step, title, label, fact, capture) {
   await arrive(step);
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
@@ -171,6 +178,7 @@ async function choose(step, title, label, fact) {
     await dismissIntervening();
     return false;
   }, title);
+  if (capture) await chrome.shot(resolve(shots, capture + '.png'));
   await tap(label, options);
   await waitFact(fact);
   console.log('  selected', fact);
@@ -236,7 +244,7 @@ async function complete(route) {
     C: ['안부를 전한다', 'message', null, null, '카페 소식을 전하고 안부를 주고받았다.'],
   };
   const [button, plan, title, action, memory] = cases[route];
-  await choose('closing', '문 닫기 전, 그 카페', button, 'closing-' + plan);
+  await choose('closing', '문 닫기 전, 그 카페', button, 'closing-' + plan, route === 'A' ? 'A-67-closing' : undefined);
   let state = await progress();
   assert.deepEqual(state.charges, []);
   assert.equal(state.ids.some(id => id.includes('closing-visit-')), false);
@@ -339,9 +347,10 @@ async function setStoryClock(day, minute) {
 }
 
 async function readProgress() {
-  const [{ loadChapter }, { Calendar }, { HOLIDAYS }, { chapterDeadline }, { blindDateWindows }] = await Promise.all([
+  const [{ loadChapter }, { Calendar }, { HOLIDAYS }, { chapterDeadline }, { blindDateWindows },
+    { livingCosts, sceneVariants }] = await Promise.all([
     import('/src/ui/chapterStore.ts'), import('/src/engine/calendar.ts'), import('/src/data/holidays.ts'),
-    import('/src/engine/chapterLife.ts'), import('/src/engine/blindDateWindows.ts'),
+    import('/src/engine/chapterLife.ts'), import('/src/engine/blindDateWindows.ts'), import('/src/engine/player.ts'),
   ]);
   const { progress } = await loadChapter();
   const calendar = new Calendar(progress.market.startDate, HOLIDAYS);
@@ -349,6 +358,7 @@ async function readProgress() {
   const ids = progress.facts.map(f => f.id);
   return { age: progress.age, phase: progress.phase, ids, deadline, clock: progress.play.clock.game,
     runId: progress.runId, charges: progress.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount),
+    living: { cash: progress.account.cash, ...livingCosts(progress.account), ...sceneVariants(progress.account) },
     windows: blindDateWindows(progress.age, progress.account.startDay, deadline, ids, calendar) };
 }
 

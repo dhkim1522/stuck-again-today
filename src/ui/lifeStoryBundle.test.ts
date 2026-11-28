@@ -76,6 +76,12 @@ it.each([['accompany', 120, '함께 병원에 다녀왔던'], ['share', 30, '통
   '45세 돌봄 %s 선택과 실제 활동은 한 트랜잭션으로 저장되고 노년엔 자기 진료만 다룬다', async (answer, minutes, memory) => {
     const first = fixture(45);
     const hospital = first.window('family-hospital-visit')!;
+    const morning = { ...hospital.from, minute: TIME.wakeMinute };
+    first.go(morning);
+    await expect(first.game.commands!.skipToday(morning.day, false)).resolves.toEqual({
+      ok: false, warning: '오늘 가족의 병원 일정에 시간을 낼 수 있어요.',
+    });
+    expect(first.writes).toHaveLength(0);
     first.go(hospital.from);
     const before = structuredClone(first.game.account);
     await expect(chooseBundleCard(first.game, hospital.step, answer)).resolves.toMatchObject({ minutes, cash: 0 });
@@ -125,13 +131,19 @@ it.each(['meet', 'skip', 'decline', 'greet'] as const)('67세 이웃의 %s 경�
   await chooseBundleCard(game, invitation.step, 'schedule');
   expect(game.life!.facts.at(-1)).toMatchObject({ id: NEIGHBOR_BOOKED, kind: 'choice' });
   const appointment = window('neighbor-meeting')!;
-  expect(bundleAppointments(reopen(writes.at(-1)!), invitation.from)).toMatchObject([{ id: 'neighbor-meeting', minute: 990 }]);
+  const scheduled = [{ id: 'neighbor-meeting', title: '이웃과 만나기', minute: 16 * 60 + 30 }];
+  expect(bundleAppointments(reopen(writes.at(-1)!), invitation.from)).toMatchObject(scheduled);
   const morning = { ...appointment.from, minute: TIME.wakeMinute };
   go(morning);
   if (route === 'skip') {
     const commands = game.commands!;
-    await expect(commands.skipToday(morning.day, false)).resolves.toMatchObject({ ok: false, warning: expect.stringContaining('이웃') });
+    const scheduledWriteCount = writes.length;
+    await expect(commands.skipToday(morning.day, false)).resolves.toEqual({ ok: false, warning: '오늘 16:30 · 이웃과 만나기' });
+    expect(game.clock.game).toEqual(morning);
+    expect(writes).toHaveLength(scheduledWriteCount);
+    expect(bundleAppointments(game, morning)).toMatchObject(scheduled);
     await expect(commands.skipToday(morning.day, true)).resolves.toMatchObject({ ok: true });
+    expect(bundleAppointments(game, game.clock.game)).toEqual([]);
     expect(game.life!.facts.at(-1)).toMatchObject({ id: 'neighbor-meeting:missed', kind: 'result' });
     await game.persist!();
     expect(game.life!.facts.filter(fact => fact.id === 'neighbor-meeting:missed')).toHaveLength(1);

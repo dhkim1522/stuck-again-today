@@ -99,9 +99,9 @@ function MineRow({ q, position, metric, onOpen }: {
   );
 }
 
-function DiscoverRow({ q, held, onOpen }: { q: Quote; held?: number; onOpen: () => void }) {
+function DiscoverRow({ q, held, onOpen }: { q: Quote; held?: number; onOpen: (row: HTMLButtonElement) => void }) {
   return (
-    <button type="button" className="row" onClick={onOpen}>
+    <button type="button" className="row" onClick={(event) => onOpen(event.currentTarget)}>
       <Logo stock={q.stock} />
       <span className="nm">
         <span className="t11">{q.stock.name}</span>
@@ -276,11 +276,12 @@ export function MineList({
 }
 
 /** 발견 탭: 모든 종목. 이름(일부나 첫소리)과 업종으로 좁히고, 오늘 등락률로 늘어놓는다(버튼 하나로 상승률순 ↔ 하락률순) */
-export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen }: {
+export function DiscoverList({ game, t, sector, related, hidden, onSectorChange, onOpen }: {
   game: Game;
   t: GameTime;
   sector?: SectorId;
   related: readonly SectorId[];
+  hidden: boolean;
   onSectorChange: (sector?: SectorId) => void;
   onOpen: (id: string) => void;
 }) {
@@ -288,6 +289,7 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
   const [up, setUp] = useState(() => !devFlags.includes('down'));
   const scroll = useRef<HTMLDivElement>(null);
   const sectorBar = useRef<HTMLDivElement>(null);
+  const lastStock = useRef<HTMLButtonElement>(null);
   const filters = [
     ...related.map((id) => SECTORS.find((s) => s.id === id)).filter((s) => s !== undefined),
     ...SECTORS.filter((s) => !related.includes(s.id)),
@@ -297,6 +299,11 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
     const active = bar?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
     if (bar && active) bar.scrollLeft = Math.max(0, active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2);
   }, [sector]);
+  useLayoutEffect(() => {
+    if (hidden) return;
+    lastStock.current?.focus({ preventScroll: true });
+    lastStock.current = null;
+  }, [hidden]);
   const heldQty = new Map(Object.entries(game.account.holdings).map(([id, h]) => [id, h.qty]));
   const toTop = () => {
     if (scroll.current) scroll.current.scrollTop = 0;
@@ -306,7 +313,7 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
     .sort((x, y) => (up ? y.change - x.change : x.change - y.change));
 
   return (
-    <div className="scroll discover-list" ref={scroll}>
+    <div className="scroll discover-list" ref={scroll} hidden={hidden}>
       <div className="stick flat">
         <div className="findbar">
           <label className="findbox px6">
@@ -345,7 +352,12 @@ export function DiscoverList({ game, t, sector, related, onSectorChange, onOpen 
       </div>
       <div className="list">
         {hit.length ? (
-          hit.map((q) => <DiscoverRow key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={() => onOpen(q.stock.id)} />)
+          hit.map((q) => (
+            <DiscoverRow key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={(row) => {
+              lastStock.current = row;
+              onOpen(q.stock.id);
+            }} />
+          ))
         ) : (
           <Empty icon="find" title="검색 결과 없음" text="이름을 다시 확인해 주세요" />
         )}

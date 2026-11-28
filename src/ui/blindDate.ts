@@ -1,5 +1,6 @@
 import {
-  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
+  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES,
+  BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
 import parkArt from '../assets/weekend/park.png';
@@ -25,7 +26,8 @@ function isWeekend(step: BlindDateStep): step is WeekendStep {
 }
 
 function fact(id: string, kind: Fact['kind'], date: string, text: string): Fact {
-  return { id, storyId: BLIND_DATE_ID, personId: PERSON_ID, date, kind, text };
+  const reflection = id === blindDateFactId('retirement-reflection', 'yes') || id === blindDateFactId('retirement-reflection', 'missed');
+  return { id, storyId: BLIND_DATE_ID, ...(reflection ? {} : { personId: PERSON_ID }), date, kind, text };
 }
 
 function openWindows(game: Game) {
@@ -65,8 +67,22 @@ function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
       : '동네를 지나다가 처음 소개팅했던 카페의 폐점 안내를 봤다.';
     return { ...copy, text };
   }
-  if (step === 'retirement' && !window.options.includes('walk')) {
-    return { ...copy, title: '마지막 월급날의 안부', text: '마지막 월급이 들어왔다. 오랜만에 은퇴 소식을 전할까.' };
+  if (step === 'retirement') {
+    const walks = window.options.includes('walk');
+    const retirementCopy = BLIND_DATE_RETIREMENT_COPY;
+    const memory = window.housingMemory && BLIND_DATE_RETIREMENT_MEMORIES[window.housingMemory].contact;
+    return {
+      ...copy, title: walks ? copy.title : retirementCopy.messageTitle,
+      text: memory ? `${memory} ${walks ? retirementCopy.walkAfterMemory : retirementCopy.messageAfterMemory}`
+        : walks ? copy.text : retirementCopy.messageText,
+    };
+  }
+  if (step === 'retirement-reflection') {
+    const memory = window.housingMemory && BLIND_DATE_RETIREMENT_MEMORIES[window.housingMemory];
+    const action = copy.actions[0]!;
+    const text = memory ? `${BLIND_DATE_RETIREMENT_COPY.reflectionOpening} ${memory.reflection}` : copy.text;
+    const fact = memory?.fact ?? action.fact;
+    return { ...copy, text, actions: [{ ...action, fact, after: fact }] };
   }
   if (step === 'april' && !window.options.includes(true)) {
     return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
@@ -142,6 +158,7 @@ export function blindDateSkipWarning(game: Game, from: GameTime, to: GameTime): 
   if (windows.some(w => w.step === 'weekend')) return '주말에 소개팅 약속이 있어요.';
   if (windows.some(w => isWeekend(w.step))) return '주말에 함께 걷기로 했어요.';
   if (windows.some(w => w.promised)) return '오늘 만나기로 한 약속이 있어요.';
+  if (windows.some(w => w.step === 'retirement-reflection')) return BLIND_DATE_RETIREMENT_COPY.reflectionWarning;
   if (windows.length) return '소개팅 이야기에서 고를 수 있는 선택이 있어요.';
 }
 

@@ -2,6 +2,7 @@ import { CAREER_INTERLUDE } from '../data/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { CAREER_STORY_ID, careerOutcome } from '../engine/careerStory.ts';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
+import { FAMILY_SHARE, FAMILY_VISIT, NEIGHBOR_CONTACT } from '../data/lifeStoryBundle.ts';
 
 type Story = readonly [string, string, string];
 
@@ -28,9 +29,19 @@ const ordinary: Record<number, Story> = {
   ],
 };
 
+const transitionFacts: Record<number, readonly string[]> = {
+  29: ['career-month-end-documented', 'household-first-pay:plan', 'coworker-dinner-message:reply'],
+  35: ['career-coworker-checked', 'household-renewal:inspect'],
+  45: [FAMILY_VISIT, FAMILY_SHARE, 'career-revise-together', 'career-revise-alone', 'household-book-and-account:record'],
+  55: [blindDateFactId('retirement-reflection', 'yes'), 'family-check-in:reply', NEIGHBOR_CONTACT, 'household-last-pay:plan'],
+};
+
 export function chapterInterludeStory(age: number, facts: readonly LifeFact[]): Story {
   const has = (step: BlindDateStep, result: string) =>
     facts.some(fact => fact.storyId === 'blind-date' && fact.id === blindDateFactId(step, result));
+
+  const sameAge = facts.filter(fact => fact.age === age);
+  const memory = transitionFacts[age]?.map(id => sameAge.find(fact => fact.id === id)).find(Boolean)?.text;
 
   if (age === 29) {
     if (has('contact', 'no') || has('continue', 'no') || has('connection', 'end')) return [
@@ -66,7 +77,7 @@ export function chapterInterludeStory(age: number, facts: readonly LifeFact[]): 
   ];
   if (age === 45 && has('april', 'yes')) return [
     '집 계약 갱신을 앞두고 서로 앞으로 어떻게 지낼지 이야기한다.',
-    '그날 우리는 계속 만나기로 했다.',
+    memory ?? '그날 우리는 계속 만나기로 했다.',
     '몇 해 뒤 봄이 오면 그날 나눈 이야기가 떠오른다.',
   ];
   if (age === 55) {
@@ -76,7 +87,9 @@ export function chapterInterludeStory(age: number, facts: readonly LifeFact[]): 
       '나란히 걷던 골목을 다시 지나다가 시계를 본다. 이제는 걸음을 재촉하지 않아도 된다.',
       '몇 번의 겨울이 지나고 아침에 차를 내린다. 찻잎이 천천히 펴지는 동안 창밖을 바라본다.',
     ] : ordinary[55]!;
-    return outcome ? [CAREER_INTERLUDE[outcome], retirement[1], retirement[2]] : retirement;
+    return [outcome ? CAREER_INTERLUDE[outcome] : retirement[0],
+      has('retirement-walk', 'walk') ? retirement[1] : memory ?? retirement[1], retirement[2]];
   }
-  return ordinary[age] ?? ordinary[29]!;
+  const baseline = ordinary[age] ?? ordinary[29]!;
+  return memory ? [baseline[0], memory, baseline[2]] : baseline;
 }

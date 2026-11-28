@@ -38,7 +38,8 @@ import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { chooseLifeStoryCard, lifeStoryCardDetails, lifeStoryUrgent, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { bundleMissedFacts } from './lifeStoryBundle.ts';
+import { chooseLifeStoryCard, lifeStoryCardCandidates, type LifeStoryCardDetails, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -842,13 +843,17 @@ export function Play({ game, firstMorning, onLobby }: {
   const decidingStory = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
-  const storyDetails = lifeStoryCardDetails(game, t);
+  const storyCandidates = lifeStoryCardCandidates(game, t);
+  const storyKeyOf = (details: LifeStoryCardDetails) => `story-dismissed:${details.id}:${details.from.day}`;
+  const isStoryDismissed = (details: LifeStoryCardDetails) => game.seen.includes(storyKeyOf(details)) ||
+    (game.seen.includes(`story-dismissed:${details.id}`) &&
+      !game.life?.facts.some(fact => fact.id === `blind-date-${details.id}-reschedule`));
+  const openedStory = storyCandidates.find(details => details.id === story);
+  const nextStory = storyCandidates.find(details => !isStoryDismissed(details));
+  const storyDetails = openedStory ?? nextStory ?? storyCandidates[0];
   const storyId = storyDetails?.id;
-  const storyKey = storyDetails ? `story-dismissed:${storyDetails.id}:${storyDetails.from.day}` : undefined;
-  const retrying = storyId && game.life?.facts.some(fact => fact.id === `blind-date-${storyId}-reschedule`);
-  const storyDismissed = !!storyKey && (game.seen.includes(storyKey) ||
-    (!retrying && game.seen.includes(`story-dismissed:${storyId}`)));
-  const storyOpen = story != null && (story === storyId || pendingStory);
+  const storyKey = storyDetails && storyKeyOf(storyDetails);
+  const storyOpen = story != null && (!!openedStory || pendingStory);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
   const [join, setJoin] = useState<JoinShown | null>(null);
@@ -893,7 +898,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
   useEffect(() => {
-    if (missedCareerFact(game, t)) void save(game);
+    if (missedCareerFact(game, t) || bundleMissedFacts(game, t).length) void save(game);
   }, [game, t]);
   const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
@@ -1108,9 +1113,9 @@ export function Play({ game, firstMorning, onLobby }: {
       return true;
     };
     const showStory = () => {
-      if (!storyId || storyDismissed || open || note || settings || chapterPanel || ffShow) return false;
+      if (!nextStory || open || note || settings || chapterPanel || ffShow) return false;
       play('life');
-      setStory(storyId);
+      setStory(nextStory.id);
       return true;
     };
     const showLife = () => {
@@ -1135,7 +1140,7 @@ export function Play({ game, firstMorning, onLobby }: {
     for (const popup of scheduledPopupOrder(deadline && {
       paused,
       ordering: !!ordering,
-      urgentStory: !paused && !!ordering && lifeStoryUrgent(game, t),
+      urgentStory: !paused && !!ordering && !!nextStory?.priority,
     })) {
       if (showPopup[popup]()) return;
     }
@@ -1725,15 +1730,20 @@ export function Play({ game, firstMorning, onLobby }: {
       if (result) {
         showReceipt(result);
         if (result.after) setStoryResult({ day: result.to.day, text: result.after });
+        if ('openInvestment' in result && result.openInvestment) {
+          setTab('mine');
+          setView({ kind: 'list' });
+          setOpen(true);
+        }
       } else setT(tick(game));
     } finally {
       decidingStory.current = false;
       setPendingStory(false);
     }
   };
-  const storyAlert = storyId && storyDetails && !ordering && !guideCovered && (open || storyDismissed)
+  const storyAlert = storyId && storyDetails && !ordering && !guideCovered && (open || isStoryDismissed(storyDetails))
     ? { tag: '생활', life: true, title: storyDetails.title, open: () => {
-      if (lifeStoryCardDetails(game, now(game))?.id === storyId) setStory(storyId);
+      if (lifeStoryCardCandidates(game, now(game)).some(details => details.id === storyId)) setStory(storyId);
     } }
     : null;
   const visibleAlert = alert ?? storyAlert;

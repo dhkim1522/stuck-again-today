@@ -1,7 +1,11 @@
 export const CAREER_SCHEDULE = {
-  offerDaysBeforeHandover: 3,
+  offerDaysBeforeHandover: 15,
   handoverMinute: 17 * 60,
   handoverMinutes: 60,
-  contactFrom: '06-01',
-  contactUntil: '07-01',
+  contact: { from: '06-01', until: '07-01' },
+  work: {
+    29: { from: '02-20', until: '03-01' },
+    35: { from: '03-20', until: '04-01' },
+    45: { from: '05-20', until: '06-01' },
+  },
 } as const;

@@ -110,6 +110,7 @@ describe('blind date over the five chapters', () => {
       expect(s.window('retirement-walk')).toBeUndefined();
     } else {
       expect(s.window('retirement')).toBeUndefined();
+      expect(s.window('retirement-reflection')).toBeUndefined();
     }
     s.next();
     expect(s.dates().calendar.dateOf(s.window('closing')!.from.day)).toMatch(/^2064-11-/);
@@ -200,6 +201,16 @@ describe('blind date over the five chapters', () => {
     s.choose('housing', 'apart');
     s.next();
     expect(s.window('retirement')?.options).toEqual(retirement);
+    if (decision === 'end') {
+      expect(s.window('retirement-reflection')).toMatchObject({ options: [true], housingMemory: undefined });
+      expect(s.decide('retirement-reflection', 'message')).toBeUndefined();
+      expect(s.decide('retirement-reflection', 'walk')).toBeUndefined();
+      expect(s.choose('retirement-reflection', true, -1)).toMatchObject({ cost: 0, minutes: 0, kind: 'choice' });
+      expect(s.window('retirement-reflection')).toBeUndefined();
+      expect(s.window('retirement-walk')).toBeUndefined();
+    } else {
+      expect(s.window('retirement')?.housingMemory).toBeUndefined();
+    }
     s.next();
     expect(s.window('closing')?.options).toEqual(closing);
     expect(blindDateRelationship(s.ids)).toBe(later);
@@ -226,6 +237,19 @@ describe('blind date over the five chapters', () => {
     s.next();
     expect(s.window('housing-follow-up')).toBeUndefined();
     expect(s.window('retirement')?.options).toContain('walk');
+    expect(s.window('retirement')?.housingMemory).toBe(choice);
     expect(blindDateRelationship(s.ids)).toBe('dating');
+  });
+
+  it('does not recall a quote that the player only planned to look at', () => {
+    const s = play();
+    s.ids.push('blind-date-weekend-yes', 'blind-date-relationship-dating');
+    s.next();
+    s.next();
+    s.choose('april', true);
+    s.choose('housing', 'view');
+    s.next();
+    expect(s.ids).toContain('blind-date-housing-follow-up-missed');
+    expect(s.window('retirement')?.housingMemory).toBeUndefined();
   });
 });

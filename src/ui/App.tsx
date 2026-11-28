@@ -56,7 +56,7 @@ import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } fr
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
-import { ChapterMore, ChapterMoreButton, type ChapterMoreTab } from './ChapterMore.tsx';
+import { ChapterMore, ChapterMoreButton, ChapterTestPanel, type ChapterMoreTab } from './ChapterMore.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
@@ -693,16 +693,18 @@ export function Play({ game, firstMorning, onLobby }: {
   const [swapIn, setSwapIn] = useState(false);
   const noteCloser = useRef<(() => void) | null>(null);
   const setCloser = useRef<(() => void) | null>(null);
-  const [moreTab, setMoreTab] = useState<ChapterMoreTab | null>(() => {
+  const [chapterPanel, setChapterPanel] = useState<ChapterMoreTab | 'test' | null>(() => {
     if (!chapterEdition) return null;
     if (devFlags.includes('note')) return 'assets';
     return devFlags.includes('set') ? 'settings' : null;
   });
   const moreCloser = useRef<(() => void) | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const closeMore = () => {
-    setMoreTab(null);
-    moreButton.current?.focus({ preventScroll: true });
+  const testButton = useRef<HTMLButtonElement>(null);
+  const testPanelOpen = chapterPanel === 'test';
+  const closeChapterPanel = () => {
+    setChapterPanel(null);
+    (testPanelOpen ? testButton : moreButton).current?.focus({ preventScroll: true });
   };
   const openNote = (swap = false) => {
     setNoteIn(!devFlags.includes('still'));
@@ -732,14 +734,14 @@ export function Play({ game, firstMorning, onLobby }: {
     setFw(start);
   };
   // 폰을 열어 둔 채로 나갔으면 다음에도 열린 채로 시작한다 (폰 모드 버튼 대신, 사용자 결정 2026-11-14)
-  const [open, setOpenState] = useState(() => !note && !settings && !fw && !moreTab && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
+  const [open, setOpenState] = useState(() => !note && !settings && !fw && !chapterPanel && (!!resumedTrade || devFlags.includes('open') || (!devMode && loadOpen())));
   const setOpen = (v: boolean) => {
     setOpenState(v);
     if (v) {
       setNote(null);
       setSettings(null);
       setFw(null);
-      setMoreTab(null);
+      setChapterPanel(null);
     } else if (game.firstDayPhase === 'trade') {
       setFirstDayPhase(game, 'dinner');
     }
@@ -762,12 +764,12 @@ export function Play({ game, firstMorning, onLobby }: {
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
-  useBackStep(moreTab != null, 1, () => (moreCloser.current ?? closeMore)());
-  // 2.0 더보기는 폰을 접고 내 정보부터 연다. 다시 누르면 같은 경로로 닫는다.
-  const pressMore = () => {
-    if (moreTab) return (moreCloser.current ?? closeMore)();
+  useBackStep(chapterPanel != null, 1, () => (moreCloser.current ?? closeChapterPanel)());
+  // 2.0의 장면 위 버튼은 폰을 접고 해당 창을 바로 연다. 같은 창은 닫는다.
+  const pressChapterPanel = (panel: 'info' | 'test') => {
+    if (chapterPanel && testPanelOpen === (panel === 'test')) return (moreCloser.current ?? closeChapterPanel)();
     if (open) setOpen(false);
-    setMoreTab('info');
+    setChapterPanel(panel);
   };
   // 기존판 상단 아이콘은 누른 창을 바로 열고 같은 아이콘을 다시 누르면 닫는다.
   const pressNote = () => {
@@ -790,7 +792,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const pressFriends = (start?: FriendStart) => {
     if (fw && !start) return fwCloser.current?.();
     const swap = note != null || settings != null;
-    setMoreTab(null);
+    setChapterPanel(null);
     if (open) setOpen(false);
     setNote(null);
     setSettings(null);
@@ -874,7 +876,7 @@ export function Play({ game, firstMorning, onLobby }: {
   /** 눌러서 멈춘 때 (그 누름이 ▶▶| 단추였으면 다시 감지 않는다) */
   const ffStopped = useRef(-1e9);
   const activeGuide = guideLine;
-  const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || moreTab || coaching || ffShow;
+  const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -912,7 +914,7 @@ export function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || moreTab || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  const sceneBusy = !!(weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1087,7 +1089,7 @@ export function Play({ game, firstMorning, onLobby }: {
       return true;
     };
     const showStory = () => {
-      if (!storyId || storyDismissed || open || note || settings || moreTab || ffShow) return false;
+      if (!storyId || storyDismissed || open || note || settings || chapterPanel || ffShow) return false;
       play('life');
       setStory(storyId);
       return true;
@@ -1109,7 +1111,7 @@ export function Play({ game, firstMorning, onLobby }: {
       return true;
     };
     const deadline = game.life?.deadline;
-    const paused = !!deadline && !!(note || settings || fw || moreTab || ffShow || compareTime(now(game), deadline) >= 0);
+    const paused = !!deadline && !!(note || settings || fw || chapterPanel || ffShow || compareTime(now(game), deadline) >= 0);
     const showPopup = { settlement: showSettlement, story: showStory, news: showNews, life: showLife };
     for (const popup of scheduledPopupOrder(deadline && {
       paused,
@@ -1191,7 +1193,7 @@ export function Play({ game, firstMorning, onLobby }: {
       setNote(null);
       setSettings(null);
       setFw(null);
-      setMoreTab(null);
+      setChapterPanel(null);
       setCardPv(null);
     }
   }, [anim]);
@@ -1250,9 +1252,9 @@ export function Play({ game, firstMorning, onLobby }: {
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
-  const canSleep = !anim && !open && !note && !settings && !fw && !moreTab && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
-  const canWork = !anim && !away && !open && !note && !settings && !fw && !moreTab && canGoToWork(t);
+  const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
   const life = game.life;
   const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
   const canSkipToday = canWork && !!life && !!game.commands && !ffShow;
@@ -1616,7 +1618,7 @@ export function Play({ game, firstMorning, onLobby }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ffShow]);
   // 그사이 새로 다른 것이 뜨면(친구 메시지·선물, 폰을 엶 등) 거기서 멈춘다. 누를 때 이미 떠 있던 위쪽 알림 한 줄 같은 것은 빼고
-  const ffBlocks = [anim, away, shown, alert, card, storyOpen, settle, fork, askNotify, cardPv, join, open, note, settings, fw, moreTab].map(Boolean);
+  const ffBlocks = [anim, away, shown, alert, card, storyOpen, settle, fork, askNotify, cardPv, join, open, note, settings, fw, chapterPanel].map(Boolean);
   const ffBase = useRef<boolean[]>([]);
   useEffect(() => {
     if (!ffShow) {
@@ -1762,7 +1764,7 @@ export function Play({ game, firstMorning, onLobby }: {
           {showSpeed && (
             <SpeedSeg
               game={game}
-              disabled={!!(note || settings || fw || moreTab || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
+              disabled={!!(note || settings || fw || chapterPanel || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
               onChange={() => {
                 setT(tick(game));
                 redraw((n) => n + 1);
@@ -1777,7 +1779,10 @@ export function Play({ game, firstMorning, onLobby }: {
         {!anim && (
           <div className="hud-right">
             {chapterEdition ? (
-              <ChapterMoreButton buttonRef={moreButton} pressed={moreTab != null} onPress={pressMore} />
+              <>
+                <ChapterMoreButton buttonRef={moreButton} pressed={chapterPanel != null && !testPanelOpen} onPress={() => pressChapterPanel('info')} />
+                {chapterTestMode && <ChapterMoreButton buttonRef={testButton} pressed={testPanelOpen} onPress={() => pressChapterPanel('test')} tools />}
+              </>
             ) : (
               <div className="row2">
                 <NoteButton game={game} pressed={note != null} onPress={pressNote} />
@@ -1829,27 +1834,25 @@ export function Play({ game, firstMorning, onLobby }: {
         {!open && guideNote}
         {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} guide={open ? guideNote : null} />}
       </div>
-      {!anim && moreTab && (
-        <ChapterMore
-          game={game} t={t} tab={moreTab} onTab={setMoreTab} closer={moreCloser} onClose={closeMore} onLobby={onLobby}
-          testTools={chapterTestMode ? {
-            onChange: updateTestClock,
-            canFastForward: canFastForward(t),
-            onFastForward: () => {
-              setMoreTab(null);
-              ffGo();
-            },
-            onTestEvent: (entry) => {
-              setMoreTab(null);
-              previewTestEvent(entry);
-            },
-            onTestLifeCard: (sample) => {
-              setMoreTab(null);
-              previewTestLifeCard(sample);
-            },
-          } : undefined}
+      {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
+        <ChapterTestPanel game={game} t={t} closer={moreCloser} onClose={closeChapterPanel}
+          onChange={updateTestClock} canFastForward={canFastForward(t)}
+          onFastForward={() => {
+            setChapterPanel(null);
+            ffGo();
+          }}
+          onTestEvent={(entry) => {
+            setChapterPanel(null);
+            previewTestEvent(entry);
+          }}
+          onTestLifeCard={(sample) => {
+            setChapterPanel(null);
+            previewTestLifeCard(sample);
+          }}
         />
-      )}
+      ) : (
+        <ChapterMore game={game} t={t} tab={chapterPanel} onTab={setChapterPanel} closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby} />
+      ))}
       {!anim && note && (
         <Notebook
           game={game}
@@ -1945,7 +1948,7 @@ export function Play({ game, firstMorning, onLobby }: {
           still={devFlags.includes('still')}
           onShow={setCoaching}
           base={{
-            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || moreTab || join || cardPv || ffShow || visibleFollowUp),
+            blocked: !!(weekendOpen || choice || anim || away || shown || card || fork || askNotify || note || settings || fw || chapterPanel || join || cardPv || ffShow || visibleFollowUp),
             canWork,
             canSleep,
             settle: !!settle,

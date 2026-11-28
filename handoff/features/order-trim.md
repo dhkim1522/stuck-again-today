@@ -19,4 +19,9 @@
 - `node tests/chapter-order-conflict-check.mjs`에서 두 창 중 한 건만 체결되고 충돌 창에서 이어하기 뒤 장부가 보존되는 것을 확인했다. 기존판 390×844의 `#1040-open-s0-buy-still`에서 하단 주문 취소로 종목 상세에 돌아갔다.
 - 재실행은 `ORDER_FIXTURE=/tmp/order-fixture.json node tests/chapter-order-drawer-check.mjs`로 검수용 첫 장 09:30 저장을 만든 뒤, `BASE=<2.0 정적 주소> ORDER_FIXTURE=/tmp/order-fixture.json node tests/chapter-order-drawer-check.mjs`로 진행한다. `ORDER_SHOTS=<폴더>`로 화면 세 장을 남길 수 있다.
 
-실제 휴대폰의 OS 키보드와 공개 배포 뒤 검수는 이 개발 기록에 포함되지 않았다.
+- [390×844 주문 캡처](../../docs/screens/game-2.0/order-trim/buy-390.png). 실제 휴대폰의 OS 키보드는 확인하지 않았다.
+
+## 공개 반영
+
+- 스토리 PR #70과 주문 PR #71이 모두 들어간 `702b2a7`에서 2.0을 다시 빌드했다. 앱 50파일 481개, 정적 Chrome의 신규 주문창 검사와 독립 320×568 터치·매수·매도, 45세 견적과 55세 인계 예약·다시 열기를 확인했다.
+- Worker `da752486-e6f6-48c5-9140-2adc4f13f42e`로 배포했다. 공개 HTML·JS 두 개·CSS 두 개·서비스 워커가 통합 빌드와 일치했다. 격리한 공개판 Chrome에서 390×844·320×568 주문 화면, 바깥 탭과 실제 하강, 체결 저장 대기·1주 매수·1주 매도, 키보드 높이 모사와 움직임 줄이기를 검수했다. 알림 위치는 검수용 버튼을 같은 CSS로 띄워 클릭 차단과 하강을 확인했다.

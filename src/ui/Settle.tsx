@@ -2,12 +2,15 @@
 // 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
+import { chapterEdition } from '../edition.ts';
 import { Logo } from './art.tsx';
+import { useBackStep } from './backstep.ts';
+import { keepTabInside } from './dialogFocus.ts';
 import { newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { daySells, stockOf } from './market.ts';
@@ -35,7 +38,9 @@ const LIFE_TAG = { background: '#346a58', color: 'var(--ink)' };
 /** 신용 딱지: 마이너스 통장·등락 색과 겹치지 않게 어두운 판에 노란 글자 */
 const CREDIT_TAG = { background: 'var(--line)', color: 'var(--sun)' };
 
-export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime; rec: DayRecord; onClose: () => void }) {
+export function SettleModal({ game, t, rec, covered, onClose }: {
+  game: Game; t: GameTime; rec: DayRecord; covered: boolean; onClose: () => void;
+}) {
   const ed = dateToEpochDay(rec.date);
   const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
@@ -82,13 +87,45 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
   const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
 
   const [leaving, close] = useLeave(onClose, rec);
+  const layer = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLSpanElement>(null);
+  const titleId = useId();
+  const active = chapterEdition && !covered;
+  useBackStep(active && !leaving, 5, () => {
+    const root = layer.current;
+    if (root && !root.closest('[inert]')) close();
+  }, chapterEdition);
+  useLayoutEffect(() => {
+    if (active) (leaving ? layer.current : title.current)?.focus({ preventScroll: true });
+  }, [active, leaving]);
+  useLayoutEffect(() => {
+    if (!active) return;
+    const root = layer.current!;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!leaving) close();
+        return;
+      }
+      keepTabInside(root, event);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [active, leaving, close]);
 
   return (
-    <div className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
+    <div ref={layer} className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
+      tabIndex={chapterEdition ? -1 : undefined} inert={chapterEdition && covered}>
       <div className="scrim" />
-      <Panel className="modal settle-modal console-dialog" role="dialog" aria-label="오늘의 결산" inert={leaving}>
-        <PanelHeader title="오늘의 결산" icon="chart" closeLabel="결산 닫기" onClose={close} />
-        <div className="body console-dialog-content">
+      <Panel className="modal settle-modal console-dialog" role="dialog" aria-modal={chapterEdition || undefined}
+        aria-labelledby={chapterEdition ? titleId : undefined} aria-label={chapterEdition ? undefined : '오늘의 결산'} inert={leaving}>
+        <PanelHeader
+          title={chapterEdition ? <span ref={title} id={titleId} role="heading" aria-level={2} tabIndex={-1}>오늘의 결산</span> : '오늘의 결산'}
+          icon="chart" closeLabel="결산 닫기" onClose={close}
+        />
+        <div className="body console-dialog-content" tabIndex={chapterEdition ? 0 : undefined}
+          role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
           <div className="top">
             <span className="t9 sub">
               {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · 장 마감
@@ -101,7 +138,7 @@ export function SettleModal({ game, t, rec, onClose }: { game: Game; t: GameTime
               {won(Math.abs(rec.pnl))}
               <small>원</small>
             </span>
-            {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>어제보다 {pct(rec.pnlRate)}</span>}
+            {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>{!chapterEdition && '어제보다 '}{pct(rec.pnlRate)}</span>}
           </div>
           {forced.length > 0 && (
             <section className="box px6" aria-label="반대매매">

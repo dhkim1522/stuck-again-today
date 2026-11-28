@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
+import { chapterEdition } from '../edition.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { backSummary, totalNow, type Away } from './back.ts';
@@ -44,8 +45,8 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
   const hasNext = viewing && cardIndex + 1 < sum.cards.length;
   const action = useRef<HTMLButtonElement>(null);
   const articleTrigger = useRef<HTMLButtonElement>(null);
-  useBackStep(!covered, 4, onDone);
-  useBackStep(viewing && !covered, 5, () => setCardIndex(-1));
+  useBackStep(!covered, 4, onDone, chapterEdition);
+  useBackStep(viewing && !covered, 5, () => setCardIndex(-1), chapterEdition);
   useLayoutEffect(() => {
     if (!covered) action.current?.focus({ preventScroll: true });
   }, [viewing, hasNext, covered]);

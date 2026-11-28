@@ -877,6 +877,9 @@ export function Play({ game, firstMorning, onLobby }: {
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
+  const beforeSettlement = useRef<HTMLElement | null>(null);
+  const restoreSettlementFocus = useRef(false);
+  const sceneControls = useRef<HTMLDivElement>(null);
   // 결산 카드 미리보기는 화면 확인 주소에서 연다.
   // -card(-share도): 결산 위에 미리보기, -note-diary-card: 일기의 맨 위 하루 미리보기
   const devCard = devFlags.includes('card') || devFlags.includes('share');
@@ -1097,6 +1100,7 @@ export function Play({ game, firstMorning, onLobby }: {
       const record = dueSettlement(game, t, crossedSettlement.current);
       if (!record) return false;
       crossedSettlement.current = undefined;
+      if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       play('settle');
       setSettle(record);
       return true;
@@ -1795,9 +1799,43 @@ export function Play({ game, firstMorning, onLobby }: {
     setCard({ ...sample, preview: true });
   };
 
+  const playBlocked = !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending;
+  const summaryOpen = !!away && !anim;
+  const settlementCovered = playBlocked || summaryOpen || !!shown || !!cardPv;
+  useEffect(() => {
+    if (!chapterEdition || settle || !restoreSettlementFocus.current) return;
+    // 열릴 차례인 팝업과 같은 화면 갱신에서 초점이 뒤의 조작으로 옮겨 가지 않게 한다.
+    const frame = window.requestAnimationFrame(() => {
+      restoreSettlementFocus.current = false;
+      const previous = beforeSettlement.current;
+      beforeSettlement.current = null;
+      if (settlementCovered || document.activeElement !== document.body) return;
+      const scene = sceneControls.current;
+      if (!scene) return;
+      if (card) {
+        scene.querySelector<HTMLElement>('.life .card-modal')?.focus({ preventScroll: true });
+        return;
+      }
+      sleepButton.current?.focus({ preventScroll: true });
+      if (document.activeElement !== document.body) return;
+      if (previous && scene.contains(previous)) previous.focus({ preventScroll: true });
+      if (document.activeElement !== document.body) return;
+      const fallback = open
+        ? scene.querySelector<HTMLElement>('.stock-detail [aria-label$="목록으로"]')
+          ?? scene.querySelector<HTMLElement>('.sheet.open .portfolio-header button')
+        : chapterPanel
+          ? scene.querySelector<HTMLElement>('.chapter-more [aria-selected="true"]')
+            ?? scene.querySelector<HTMLElement>('.chapter-more .ui-icon-button')
+          : scene.querySelector<HTMLElement>('.sheet .peek-row');
+      fallback?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [settle, settlementCovered, card, open, chapterPanel]);
+
   return (
     <>
-      <div className="play-surface" inert={!!choice || weekendOpen || storyOpen || !!skipWarning || skipPending}>
+      <div className="play-surface" inert={playBlocked}>
+      <div className="play-surface" ref={sceneControls} inert={chapterEdition && !!settle && !summaryOpen}>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
       <div className="cover" ref={coverRef} />
       <div className="night" ref={nightRef} />
@@ -1985,11 +2023,13 @@ export function Play({ game, firstMorning, onLobby }: {
           }}
         />
       )}
+      </div>
       {settle && (
         <SettleModal
           game={game}
           t={t}
           rec={settle}
+          covered={settlementCovered}
           onClose={() => {
             if (firstDayPhase) {
               setFirstDayPhase(game, undefined);
@@ -1999,6 +2039,7 @@ export function Play({ game, firstMorning, onLobby }: {
             track('settle');
             // 첫날 따라 하기: 산 뒤 처음 본 결산을 닫았다
             if (firstDayOn(game) && game.account.everBought) passStep(game, 'settle');
+            if (chapterEdition) restoreSettlementFocus.current = true;
             setSettle(null);
           }}
         />

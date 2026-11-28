@@ -24,3 +24,9 @@ BASE=http://127.0.0.1:5328/ NEWS_FIXTURE=/tmp/discover-return-progress.json NEWS
 - 일반 탭 이동과 업종·거시 뉴스의 진입, 기업 뉴스에서 상세·주문을 거쳐 뉴스 목록으로 복귀하는 흐름도 같은 브라우저 검사에 포함한다.
 - 정적 빌드 `index-Cwv3KEeN.js`에서 Chrome 390×844 재생 검사와 기존 [주문창 검사](../../tests/chapter-order-drawer-check.mjs)를 통과했다. 주문창 검사는 390×844의 주문 뒤로가기·바깥 탭·저장 대기와 320×568의 매도·키보드 높이에서의 터치·움직임 줄이기·장부를 포함한다.
 - `npm run typecheck`, `npm test` 525개, `npm run build:chapters`, `git diff --check`가 통과했다.
+
+## 독립 검수와 공개 배포
+
+- Chrome 320×568 모바일 터치에서 검색어·업종·정렬을 고르고 미래칩스 상세를 연 뒤 화면 화살표로 돌아왔다. 긴 목록을 스와이프한 뒤 브라우저 뒤로가기로 457px 위치에 복귀했다. 바깥 장면을 눌러 주식창을 닫고 하단 띠로 다시 열었다. 캡처는 `/private/tmp/discover-touch-04-detail.png`, `/private/tmp/stuck-discover-root-touch-320.png`, `/private/tmp/discover-touch-close-reopen-320.png`에서 확인했다.
+- [기능 PR #84](https://github.com/dhkim1522/stuck-again-today/pull/84)의 병합 커밋 `40c6996`을 [공개 2.0](https://stuck-again-today.dhplay.workers.dev/)에 배포했다. Worker 버전은 `c4ccef74-7f8b-421d-ad7b-4e1fc5c1241d`다. 공개 HTML·서비스 워커·JS 두 개·CSS 두 개를 정적 빌드와 대조했다.
+- 공개 Chrome 390×844와 320×568에서 다시 조작했다. 미래칩스 검색·업종·하락률순은 화면 화살표로 돌아와도 동일했다. 브라우저 뒤로가기로 각각 550px, 457px의 목록 위치를 되찾았다. 320×568에서 바깥 탭으로 닫기와 하단 띠를 눌러 재열기도 통과했다.

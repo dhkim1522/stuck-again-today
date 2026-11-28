@@ -1,0 +1,86 @@
+#story-scene-effects { --screen: 390px; --ratio: 390 / 844; color: light-dark(#212733, #e2e8f0); }
+#story-scene-effects[data-size="320"] { --screen: 320px; --ratio: 320 / 568; }
+#story-scene-effects .effects-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-bottom: 12px; }
+#story-scene-effects .effects-controls label { display: grid; gap: 4px; }
+#story-scene-effects .effects-controls .effects-check { display: flex; align-items: center; min-height: 44px; }
+#story-scene-effects .effects-controls select, #story-scene-effects .effects-controls button {
+  box-sizing: border-box; min-height: 44px; max-width: 100%; padding: 6px 10px; border: 1px solid light-dark(#a0a9b7, #616d7f);
+  border-radius: 8px; background: light-dark(#fff, #262e3c); color: inherit; font: inherit;
+}
+#story-scene-effects .effects-controls button:disabled { opacity: .5; }
+#story-scene-effects .effects-play { align-items: center; }
+#story-scene-effects .effects-grid { display: grid; grid-template-columns: repeat(2, minmax(0, var(--screen))); gap: 14px; }
+#story-scene-effects figure { display: grid; gap: 6px; min-width: 0; margin: 0; }
+#story-scene-effects figcaption { font-weight: 500; }
+#story-scene-effects .effect-screen {
+  container-type: inline-size; position: relative; isolation: isolate; aspect-ratio: var(--ratio); overflow: hidden;
+  width: 100%; background: #101722; color: #f9f4e9; border-radius: 12px; font-family: system-ui, sans-serif;
+}
+#story-scene-effects .effect-screen p, #story-scene-effects .effect-screen h2 { margin: 0; }
+#story-scene-effects .effect-screen img.backdrop, #story-scene-effects .effect-screen img.light {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated;
+}
+#story-scene-effects .effect-screen img.classic {
+  inset: auto; left: 50%; bottom: -3%; width: auto; height: max(calc(100cqw * 844 / 390), 106%); max-width: none;
+  transform: translateX(-50%) scale(1.04);
+}
+#story-scene-effects[data-playing="true"] .effect-screen img.classic { animation: effects-drift 18s ease-in-out infinite alternate; }
+@keyframes effects-drift { from { transform: translateX(-50%) scale(1.02); } to { transform: translateX(-50%) scale(1.09); } }
+#story-scene-effects .effect-screen img.light { opacity: 0; animation: effects-lights .69s .6s ease both; }
+@keyframes effects-lights { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+#story-scene-effects .shade { position: absolute; inset: 0; background: linear-gradient(#070c1660, #080c1580 48%, #070c16a1); }
+#story-scene-effects .copy {
+  position: absolute; inset: 0; display: grid; align-items: center; padding: 0 7cqw; text-align: center; word-break: keep-all;
+  text-wrap: balance; text-shadow: 0 2px 5px #000, 0 4px 25px #000; font: 6.4cqw/1.8 "Nanum Myeongjo", Batang, AppleMyungjo, serif;
+}
+#story-scene-effects .shot-controls {
+  position: absolute; inset: auto 4cqw 6cqw; display: flex; gap: 4cqw; align-items: center; justify-content: center;
+  font-size: 3.6cqw; text-shadow: 0 2px 8px #000;
+}
+#story-scene-effects .shot-controls span { background: #101722c7; padding: 3cqw 2cqw; }
+#story-scene-effects .shot-controls b { display: flex; gap: 1.8cqw; }
+#story-scene-effects .shot-controls i { display: block; background: #ffffff60; width: 5.6cqw; height: 2px; }
+#story-scene-effects .shot-controls i[data-active="true"] { background: #f2d29a; }
+#story-scene-effects .clock {
+  position: absolute; top: 4cqw; left: 4cqw; padding: 2cqw 3cqw; background: #0d1525f0; border-radius: 4px;
+  font-size: 5.5cqw; font-weight: 700;
+}
+#story-scene-effects .clock span { font-size: 3.8cqw; color: #c8ced7; }
+#story-scene-effects .summary-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 5cqw; background: #0b102046; }
+#story-scene-effects .summary, #story-scene-effects .news {
+  box-sizing: border-box; width: 100%; background: #172137; border: 1px solid #5e6b82; padding: 5cqw;
+  border-radius: 6px; display: grid; gap: 2.4cqw; font-size: 4.1cqw;
+}
+#story-scene-effects .summary time, #story-scene-effects .summary small { color: #f2d29a; font-size: 4.1cqw; }
+#story-scene-effects .summary h2 { font-size: 6cqw; }
+#story-scene-effects .summary dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2cqw; }
+#story-scene-effects .summary dd { margin: 0; text-align: right; }
+#story-scene-effects .summary strong { border-top: 1px solid #5e6b82; padding-top: 2cqw; }
+#story-scene-effects .ui-button {
+  display: inline-grid; place-items: center; min-height: max(32px, 11cqw); box-sizing: border-box; padding: 2cqw 3cqw;
+  border: 1px solid #5e6b82; border-radius: 5px; color: #f9f4e9; background: #182238eb; font: inherit;
+}
+#story-scene-effects .ui-button.primary { background: #f4d397; border-color: #f4d397; color: #191c24; font-weight: 650; }
+#story-scene-effects .ending-shade { position: absolute; inset: 0; background: linear-gradient(transparent 45%, #11192be8 95%); }
+#story-scene-effects .ending {
+  position: absolute; inset: auto 6cqw 4cqw; display: grid; justify-items: center; gap: 2cqw; text-align: center;
+  word-break: keep-all; font-size: 4.6cqw; text-shadow: 0 2px 5px #000;
+}
+#story-scene-effects .ending h2 { font-size: 6.9cqw; }
+#story-scene-effects .ending .ui-button { margin-top: 3cqw; text-shadow: none; font-size: 4.1cqw; }
+#story-scene-effects .news-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 4cqw; background: #080c1585; }
+#story-scene-effects .news { gap: 3cqw; padding: 4cqw; }
+#story-scene-effects .news h2 { font-size: 5cqw; line-height: 1.45; word-break: keep-all; }
+#story-scene-effects .news p { font-size: 3.8cqw; line-height: 1.55; word-break: keep-all; }
+#story-scene-effects .news .tag { width: fit-content; border-radius: 4px; padding: 1cqw 2cqw; background: #344568; font-size: 3.6cqw; }
+#story-scene-effects .news .cut { position: relative; display: grid; overflow: hidden; }
+#story-scene-effects .news .cut img { grid-area: 1/1; width: 100%; height: auto; }
+#story-scene-effects .news .cut .seal { animation: effects-seal .46s ease-out both; }
+@keyframes effects-seal { 0% { opacity: 1; transform: translateY(-4.5%); } 48% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-3%); } }
+#story-scene-effects .news-actions { display: grid; grid-template-columns: 1fr auto; gap: 2cqw; }
+#story-scene-effects[data-playing="false"] .effect-screen img,
+#story-scene-effects[data-paused="true"] .effect-screen img { animation-play-state: paused; }
+#story-scene-effects[data-reduced="true"] .effect-screen img { animation: none; }
+@media (max-width: 500px) {
+  #story-scene-effects .effects-grid { grid-template-columns: minmax(0, var(--screen)); }
+}

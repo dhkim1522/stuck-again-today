@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘도 물렸다 · 일대기 전환</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0 auto; padding: 20px 12px; max-width: 860px; font-family: system-ui, sans-serif; }
+</style>
+<link rel="stylesheet" href="./screen.css">
+<section id="life-chronicle" aria-label="나이 전환 애니메이션 비교">
+  <div class="chronicle-settings">
+    <label>플레이 결과 <select data-route></select></label>
+    <label>모바일 크기 <select data-size><option value="390">390 × 844</option><option value="320">320 × 568</option></select></label>
+    <label class="chronicle-toggle"><input type="checkbox" data-reduced> 움직임 줄이기</label>
+  </div>
+  <div class="chronicle-controls">
+    <button type="button" data-play>처음부터 재생</button>
+    <button type="button" data-pause>일시정지</button>
+    <button type="button" data-prev>이전 컷</button>
+    <button type="button" data-next>다음 컷</button>
+    <output data-count aria-live="polite"></output>
+  </div>
+  <div class="chronicle-pair">
+    <figure><figcaption>현재 게임 연출</figcaption><div class="chronicle-film" data-original></div></figure>
+    <figure><figcaption>일대기 애니메이션</figcaption><div class="chronicle-film" data-chronicle></div></figure>
+  </div>
+</section>
+<script src="./scenes.js"></script>
+<script src="./replay.js"></script>
+</html>

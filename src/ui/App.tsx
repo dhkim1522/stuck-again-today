@@ -230,7 +230,13 @@ interface Frame {
  * 장면 캔버스. frame(ms)가 그때그때 그릴 장면을 알려 준다(시계 같은 장면 위 표시도 그때 함께 고친다).
  * 장면 그림은 1초에 12장(도트)이지만, 그림 위에 덮는 막(장면 바뀜·잠들 때 어두워짐)은 UI 움직임이라 overlay(ms)로 화면 갱신마다 부드럽게 고친다.
  */
-export function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms: number) => Frame; overlay?: (ms: number) => void; label: string; framePhase?: string }) {
+export function SceneCanvas({ frame, overlay, label, framePhase, still = false }: {
+  frame: (ms: number) => Frame;
+  overlay?: (ms: number) => void;
+  label: string;
+  framePhase?: string;
+  still?: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -244,7 +250,7 @@ export function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms:
       if (ms - last >= frameMs()) {
         last = ms;
         const f = frameRef.current(ms);
-        paintPixelScene(g, f.name, ms / 1000, f.opt);
+        paintPixelScene(g, f.name, still ? 0 : ms / 1000, f.opt);
         overlayRef.current?.(ms);
       } else if (!reducedMotion()) overlayRef.current?.(ms);
       raf = requestAnimationFrame(loop);
@@ -252,7 +258,7 @@ export function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms:
     if (framePhase === 'payment') loop(performance.now());
     else raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [framePhase]);
+  }, [framePhase, still]);
   return <canvas id="scene" ref={ref} width={195} height={422} role="img" aria-label={label} />;
 }
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘도 물렸다 · 장면 연출 비교</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { margin: 0 auto; padding: 24px 16px; max-width: 880px; }
+</style>
+<link rel="stylesheet" href="./preview.css">
+<section id="story-scene-effects" aria-label="장면 연출 비교">
+  <div class="effects-controls">
+    <label>장면 <select data-scene></select></label>
+    <label>플레이 기록 <select data-path></select></label>
+    <label>모바일 화면 <select data-size><option value="390">390 × 844</option><option value="320">320 × 568</option></select></label>
+    <label class="effects-check"><input type="checkbox" data-reduce> 움직임 줄이기</label>
+  </div>
+  <div class="effects-controls effects-play">
+    <button type="button" data-replay>이 컷 재생</button>
+    <button type="button" data-first>처음부터</button>
+    <button type="button" data-pause>일시정지</button>
+    <button type="button" data-next>다음 컷</button>
+    <span data-status aria-live="polite"></span>
+  </div>
+  <div class="effects-grid">
+    <figure><figcaption>현재</figcaption><div class="effect-screen" data-current></div></figure>
+    <figure><figcaption>추천</figcaption><div class="effect-screen" data-proposed></div></figure>
+  </div>
+</section>
+<script src="./preview-data.js"></script>
+<script src="./preview.js"></script>
+</html>

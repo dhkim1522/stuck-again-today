@@ -1,54 +1,43 @@
-.chapter-interlude,
-.chapter-interlude-morning { background: #101722; isolation: isolate; }
+.chapter-interlude { background: #101722; isolation: isolate; }
 
 .chapter-interlude-pictures,
 .chapter-interlude-shade { position: absolute; inset: 0; pointer-events: none; }
+.chapter-interlude-pictures { background-position: center; background-size: cover; }
 .chapter-interlude-pictures img {
   position: absolute;
-  left: 50%;
-  bottom: -3%;
-  width: auto;
-  height: max(844px, 106%);
-  max-width: none;
-  translate: -50% 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   opacity: 0;
   image-rendering: pixelated;
 }
-.chapter-interlude-pictures img.current { opacity: 1; }
-.chapter-interlude .chapter-interlude-pictures img {
-  transition: opacity 1.5s ease;
-  animation: chapter-interlude-drift 18s ease-in-out infinite alternate;
+.chapter-interlude-pictures img[data-ready="true"] { opacity: 1; }
+.chapter-interlude[data-frozen="false"] img[data-kind="still"][data-ready="true"] {
+  animation: chapter-interlude-picture .42s var(--ease-out);
 }
-.chapter-interlude[data-paused="true"] img { animation-play-state: paused; }
-@keyframes chapter-interlude-drift {
-  from { transform: scale(1.02) translate3d(-0.5%, 0, 0); }
-  to { transform: scale(1.09) translate3d(0.5%, -0.5%, 0); }
+@keyframes chapter-interlude-picture {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .chapter-interlude-shade {
-  background: linear-gradient(180deg, #070c1660, #080c1580 48%, #070c16a1);
+  background: linear-gradient(transparent 42%, #0b112019 58%, #0b1120ce 89%, #0b1120ee);
 }
 .chapter-interlude-copy {
   position: absolute;
-  inset: 0;
-  display: grid;
-  align-items: center;
-  padding: 70px 28px;
+  inset: auto 0 calc(42px + var(--touch-size, 44px));
+  padding-inline: 27px;
   pointer-events: none;
 }
 .chapter-interlude-copy p {
   margin: 0;
   color: #f9f4e9;
-  font: 25px/1.8 "Nanum Myeongjo", Batang, "AppleMyungjo", serif;
-  letter-spacing: -0.045em;
-  word-break: keep-all;
-  text-wrap: balance;
+  font: 560 22px/1.5 GameUI, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   text-align: center;
-  text-shadow: 0 2px 5px #000, 0 4px 25px #000, 0 0 42px #000;
-  animation: chapter-interlude-words 0.65s ease both;
-}
-@keyframes chapter-interlude-words {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  text-shadow: 0 2px 4px #000, 0 3px 19px #000;
 }
 .chapter-interlude-controls {
   position: absolute;
@@ -107,6 +96,5 @@
 .chapter-settlement dd { margin: 0; text-align: right; }
 
 @media (prefers-reduced-motion: reduce) {
-  .chapter-interlude .chapter-interlude-pictures img,
-  .chapter-interlude-copy p { animation: none; transition: none; }
+  .chapter-interlude[data-frozen="false"] img[data-kind="still"][data-ready="true"] { animation: none; }
 }

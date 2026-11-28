@@ -5,8 +5,8 @@ import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
 import { lifeServerUrl } from '../net/lifeVerification.ts';
 import { Play, Stage, StartView, useAudioUnlock } from './App.tsx';
-import { ChapterInterlude, ChapterInterludeMorning } from './ChapterInterlude.tsx';
-import { chapterInterludeStory } from './chapterInterludeStory.ts';
+import { ChapterInterlude } from './ChapterInterlude.tsx';
+import { chapterInterludeShots } from './chapterInterludeStory.ts';
 import ChapterEnding from './ChapterEnding.tsx';
 import { ChapterRanking } from './ChapterRanking.tsx';
 import { flushLifeRanks, watchLifeRanks } from './chapterRanking.ts';
@@ -242,12 +242,15 @@ export default function ChapterApp() {
       <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {
         if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }
       }} />
-    ) : screen === 'transition' && stage?.phase === 'choice' ? (
-      <ChapterInterlude key={stage.progress.chapter} age={stage.progress.age}
-        story={chapterInterludeStory(stage.progress.age, stage.progress.facts?.filter(fact => fact.chapter === stage.progress.chapter) ?? [])}
-        pending={moving} failed={moveFailed} onComplete={finishInterlude} />
-    ) : screen === 'transition' && stage?.phase === 'arrival' ? (
-      <ChapterInterludeMorning progress={stage.progress} pending={moving} failed={moveFailed} onClose={closeArrival} />
+    ) : screen === 'transition' && (stage?.phase === 'choice' || stage?.phase === 'arrival') ? (
+      <ChapterInterlude
+        key={`${stage.progress.runId}:${stage.progress.chapter - (stage.phase === 'arrival' ? 1 : 0)}`}
+        shots={chapterInterludeShots(
+          stage.phase === 'choice' ? stage.progress.age : stage.progress.history.at(-1)?.age ?? stage.progress.age,
+          stage.progress.facts ?? [],
+        )}
+        arrival={stage.phase === 'arrival' ? stage : undefined}
+        pending={moving} failed={moveFailed} onComplete={finishInterlude} onClose={closeArrival} />
     ) : screen === 'ending' && ending ? (
       <ChapterEnding key={ending.runId} record={ending} rankingBase={rankingBase} initialStep={rereading ? 'story' : 'scene'}
         onDone={() => setScreen(rereading ? 'records' : 'lobby')} />

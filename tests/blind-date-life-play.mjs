@@ -1,13 +1,14 @@
-// node tests/blind-date-life-play.mjs [A|B|C|D|ABCD]
-// 비밀이나 기존 저장 없이 임시 Vite와 Chrome 프로필에서 단계별 65초 안에 검사한다.
+// node tests/blind-date-life-play.mjs [A|B|C|D|AC|ABCD]
+// STORY_BUILD=out/chapters를 지정하면 일반 2.0 정적 빌드에서 같은 경로를 검사한다.
+// 기존 저장과 분리된 Chrome 프로필에서 단계별 65초 안에 검사한다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 둘 다 닫는다.
-// 첫 제안 시점의 빈 29세 저장, D의 시작 현금, 이벤트 사이 시계만 검수용으로 설정한다.
-// 모든 이야기와 전환은 실제 UI를 누르고 나온 저장, 지출, 일대기와 창가 문장을 확인한다.
+// 29세 시작 저장, A의 보유 주식 한 주, D의 시작 현금, 이벤트 사이 시계를 검수용으로 설정한다.
+// 실제 UI에서 이야기를 선택하고 전환의 컷·결산·재접속, 지출, 엔딩과 일대기를 확인한다.
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { access, mkdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
-import { createServer } from 'vite';
+import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 
 const requestedRoutes = process.argv[2] ?? 'ABCD';
@@ -18,6 +19,9 @@ assert.ok(configuredPort === undefined || (Number.isInteger(requestedPort) && re
   'STORY_CDP_PORT는 1~65535 정수여야 한다.');
 const shots = resolve('out/blind-date-life-ui');
 const options = '.blind-date-options';
+const controls = '.chapter-interlude-controls';
+const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
+const morning = '.chapter-interlude-morning';
 const expected = {
   A: ['weekend-yes', 'tea-yes', 'weekend-walk-walk', 'connection-occasional', 'reunion-yes',
     'reunion-weekend-walk', 'relationship-dating', 'april-yes', 'housing-view', 'housing-follow-up-quote', 'retirement-walk-walk'],
@@ -27,34 +31,50 @@ const expected = {
     'april-occasional', 'housing-apart', 'retirement-message'],
 };
 await mkdir(shots, { recursive: true });
-const server = await createServer({
-  mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
-  plugins: [{ name: 'blank-story-fixture', configureServer(vite) {
-    vite.middlewares.use('/fixture', (_req, res) => {
-      res.setHeader('Content-Type', 'text/html');
-      res.end('<!doctype html><title>Fixture</title>');
-    });
-  } }],
-});
-let chrome;
+const build = process.env.STORY_BUILD && resolve(process.env.STORY_BUILD);
+const address = { host: '127.0.0.1', port: 0 };
+let chrome, source, built;
 let errorStatus = 0;
 try {
-  await server.listen();
-  const url = server.resolvedUrls.local[0];
+  if (build) await access(resolve(build, 'index.html'));
+  source = await createServer({
+    mode: 'chapters', logLevel: 'error',
+    server: { ...address, middlewareMode: Boolean(build), hmr: false, watch: null, ...(build && { ws: false }) },
+    plugins: [{ name: 'blank-story-fixture', configureServer(vite) {
+      vite.middlewares.use('/fixture', (_req, res) => {
+        res.setHeader('Content-Type', 'text/html');
+        res.end('<!doctype html><title>Fixture</title>');
+      });
+    } }],
+  });
+  if (build) {
+    built = await preview({
+      mode: 'chapters', logLevel: 'error', build: { outDir: build }, preview: address,
+      plugins: [{ name: 'story-fixture-on-preview-origin', configurePreviewServer(vite) {
+        // 게임 페이지와 번들은 preview가, 검수용 빈 페이지와 저장을 읽는 모듈만 Vite가 응답한다.
+        vite.middlewares.use((req, res, next) => {
+          if (/^\/(?:fixture(?:\?|$)|src\/|node_modules\/|@)/.test(req.url)) source.middlewares(req, res, next);
+          else next();
+        });
+      } }],
+    });
+  } else {
+    await source.listen();
+  }
+  const url = (built ?? source).resolvedUrls.local[0];
   const browserPort = await openPort(requestedPort);
-  console.log('Fixture URL', url, 'Chrome port', browserPort);
+  console.log(build ? 'Static preview' : 'Vite', url, 'Chrome port', browserPort);
   chrome = await launch({ width: 390, height: 844, port: browserPort });
   await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installClock.toString()})()` });
   const routes = ['A', 'B', 'C', 'D'].filter(key => requestedRoutes.includes(key));
   for (const route of routes) {
     const continuesDating = route === 'A' || route === 'D';
     const totals = [];
     await chrome.goto(url + 'fixture', 100);
+    await chrome.eval('window.setStoryOffset(0)');
     await chrome.eval('(' + seed.toString() + ')(' + JSON.stringify(route) + ')');
     await chrome.goto(url, 500);
-    await chrome.eval(
-      'window.__storyRealNow = Date.now.bind(Date); window.__storyOffset = 0;' +
-      'Date.now = () => window.__storyRealNow() + window.__storyOffset;');
     await tap('이어하기', '.lobby');
     console.log(route, '29 offer');
     await choose('offer', '동기가 소개팅을 제안했다', '나간다', 'offer-yes');
@@ -74,6 +94,7 @@ try {
       const oldTea = (await progress()).windows.find(window => window.step === 'tea');
       await jump(oldTea.until.day, oldTea.until.minute + 5);
     }
+    if (route === 'A') await chooseStory('career-month-end', '월말 표의 마지막 줄', '순서를 적어 공유한다', 'career-month-end-documented');
     totals.push((await progress()).charges);
     await transition(route, 29, 35);
     if (route === 'C') await waitFact('tea-missed');
@@ -96,6 +117,7 @@ try {
         assert.equal((await progress()).ids.includes('blind-date-tea-missed'), true);
       }
     }
+    if (route === 'A') await chooseStory('career-coworker', '후배와 월말 표', '함께 검산한다', 'career-coworker-checked');
     totals.push((await progress()).charges);
     await transition(route, 35, 45);
 
@@ -110,10 +132,12 @@ try {
       if (route === 'C') await choose('april', '오랜만에 꺼낸 이야기', '가끔 안부', 'april-occasional');
       await choose('housing', '앞으로 지낼 집', '지금 집에 계속 산다', 'housing-apart');
     }
+    if (route === 'A') await chooseStory('family-hospital-visit', '병원에 가는 날', '역할을 나눈다', 'family-hospital-visit:share');
     totals.push((await progress()).charges);
     await transition(route, 45, 55);
 
     console.log(route, '55 retirement');
+    if (route === 'A') await chooseStory('career-offer', '마지막 날의 인계', '17시에 인계하기로 한다', 'career-handover-accepted');
     if (continuesDating) {
       await choose('retirement', '은퇴를 앞둔 산책', '산책을 제안한다', 'retirement-walk', route + '-55-retirement');
       assert.equal((await progress()).ids.includes('blind-date-retirement-walk-walk'), false);
@@ -121,6 +145,8 @@ try {
     } else if (route === 'C') {
       await choose('retirement', '마지막 월급날의 안부', '은퇴 소식을 전한다', 'retirement-message');
     }
+    if (route === 'A') await chooseStory('career-handover', '마지막으로 넘기는 월말 표', '직접 보여 준다', 'career-handover-demonstrate');
+    if (route === 'C') await chooseStory('household-last-pay', '마지막 월급', '지출 계획을 적는다', 'household-last-pay:plan');
     totals.push((await progress()).charges);
     await transition(route, 55, 67);
     const final = await progress();
@@ -137,7 +163,7 @@ try {
   if (chrome?.logs.length) console.error(chrome.logs);
 } finally {
   chrome?.close();
-  await Promise.race([server.close(), sleep(2500)]);
+  await Promise.race([Promise.all([built?.close(), source?.close()]), sleep(2500)]);
 }
 process.exit(errorStatus);
 
@@ -157,7 +183,10 @@ async function progress() {
 }
 
 async function waitFact(suffix) {
-  const id = 'blind-date-' + suffix;
+  return waitStoredFact('blind-date-' + suffix);
+}
+
+async function waitStoredFact(id) {
   return poll(async () => (await progress()).ids.includes(id), id);
 }
 
@@ -171,53 +200,204 @@ async function arrive(step) {
 }
 
 async function choose(step, title, label, fact, capture) {
+  await chooseStory(step, title, label, 'blind-date-' + fact, capture);
+}
+
+async function chooseStory(step, title, label, id, capture) {
   await arrive(step);
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
     if (top === title) return true;
-    await dismissIntervening();
+    await dismissIntervening(Boolean(top));
     return false;
   }, title);
   if (capture) await chrome.shot(resolve(shots, capture + '.png'));
   await tap(label, options);
-  await waitFact(fact);
-  console.log('  selected', fact);
+  await waitStoredFact(id);
+  console.log('  selected', id);
 }
 
 async function weekend(step, label, fact) {
   await arrive(step);
-  await tap('잠자기', '.play-surface', dismissIntervening);
+  await tap('잠자기', '.play-surface', () => dismissIntervening(true));
   await tap(label, '.weekend-places');
   await waitFact(fact);
   console.log('  completed', fact);
 }
 
 async function transition(route, from, next) {
-  const { deadline } = await progress();
-  await jump(deadline.day, deadline.minute + 1);
-  await poll(() => chrome.eval('!!document.querySelector(".chapter-interlude-copy p")'), from + ' interlude');
-  assert.ok(await chrome.eval('!document.querySelector(".chapter-arrival")'), '재생 중에는 도착 나이가 표시되지 않는다.');
-  assert.equal((await progress()).phase, 'choice');
-  await tap('일시정지', '.chapter-interlude-controls');
-  const story = [];
-  for (let shot = 0; shot < 3; shot++) {
-    story.push(await poll(() => chrome.eval('document.querySelector(".chapter-interlude-copy p")?.textContent'), 'interlude text'));
-    await tap('다음 ›', '.chapter-interlude-controls');
+  const before = await progress();
+  const { deadline } = before;
+  const financialCheck = route === 'A' && from === 29;
+  if (financialCheck) {
+    assert.equal(before.holdings['mirae-chips']?.qty, 1);
+    assert.deepEqual(before.charges, [-18_000, -12_000]);
+    await jump(deadline.day, deadline.minute - 1);
+    await poll(() => chrome.eval('document.querySelector(".hud .clock .crow .t14")?.textContent === "19:59"'), '마지막 거래일 19:59');
+    assert.equal((await progress()).phase, 'playing');
   }
-  assert.equal(new Set(story).size, 3, '세 컷의 이야기를 확인한다.');
-  await poll(() => chrome.eval('document.querySelector(".chapter-arrival h1")?.innerText.startsWith(' + JSON.stringify(next + '세') + ')'),
-    from + ' -> ' + next + ' transition');
-  assert.ok(await chrome.eval('document.querySelector(".chapter-interlude-morning .clock").textContent.includes("07:00")'));
+  await jump(deadline.day, deadline.minute + 1);
+  const first = await poll(() => chrome.eval(caption), from + ' 첫 컷');
+  assert.ok(await chrome.eval(`!document.querySelector('${morning}, .chapter-arrival')`));
+  const settled = await progress();
+  assert.equal(settled.phase, 'choice');
+  assert.equal(settled.age, from);
+  if (financialCheck) {
+    assert.deepEqual(settled.holdings, {});
+    assert.deepEqual(settled.settlement.quote.at, deadline);
+    const sales = settled.settlement.quote.sales;
+    assert.equal(sales.length, 1);
+    assert.equal(sales[0].stock, 'mirae-chips');
+    assert.equal(sales[0].qty, 1);
+  }
+
+  await tap('일시정지', controls);
+  await waitStill(from, 1);
+  if (financialCheck) await chrome.shot(resolve(shots, `A-${from}-${next}-cut1.png`));
+  const second = await nextCaption(first, from + ' 두 번째 컷');
+  await waitStill(from, 2);
+  if (route === 'A' && from === 45) await chrome.shot(resolve(shots, `A-${from}-${next}-cut2.png`));
+  if (financialCheck) {
+    await reload();
+    assert.equal(await poll(() => chrome.eval(caption), '회고 새로고침 후 첫 컷'), first);
+    assert.deepEqual(await progress(), settled, '회고 재접속은 확정한 결산을 다시 저장하지 않는다.');
+    await tap('일시정지', controls);
+    assert.equal(await nextCaption(first, '회고 재접속 후 두 번째 컷'), second);
+  }
+  assert.ok(await chrome.eval(`!document.querySelector('${morning}, .chapter-arrival')`));
+  const third = await nextCaption(second, next + ' 새 아침 컷');
+  assert.equal(new Set([first, second, third]).size, 3, '세 컷의 이야기를 확인한다.');
+  assertTransitionCopy(route, from, [first, second, third]);
   const arrived = await progress();
   assert.equal(arrived.phase, 'arrival');
+  assert.equal(arrived.age, next);
   assert.equal(arrived.clock.minute, 7 * 60);
+  assert.equal(arrived.revision, settled.revision + 1);
+  assert.equal(arrived.history.length, settled.history.length + 1);
+  assert.deepEqual(arrived.history.at(-1).quote, settled.settlement.quote);
+  assert.deepEqual(arrived.ids, settled.ids);
+  assert.equal(arrived.living.cash, settled.settlement.quote.cashAfter);
+  assert.deepEqual(arrived.livingDebits, []);
+  assert.ok(await chrome.eval('!document.querySelector(".chapter-arrival")'));
+  assert.deepEqual(await chrome.eval(`(() => {
+    const clock = document.querySelector('${morning} .clock');
+    return { time: clock?.querySelector('strong')?.textContent, date: clock?.querySelector('time')?.dateTime,
+      age: clock?.textContent.includes('${next}세') };
+  })()`), { time: '07:00', date: arrived.entryDate, age: true });
+  await waitMorningRoom(next);
+  if (route === 'A' || route === 'C') await chrome.shot(resolve(shots, `${route}-${from}-${next}-cut3.png`));
+
+  await tap('다음 ›', controls);
+  await waitSummary(next);
+  await assertSummary(arrived);
+  if (financialCheck || (route === 'C' && from === 55)) {
+    await reload();
+    await waitSummary(next);
+    assert.ok(await chrome.eval(`!(${caption})`), '도착 저장을 다시 열면 결산부터 시작한다.');
+    await assertSummary(arrived);
+  }
   if (from === 29 || from === 55) {
+    await waitMorningRoom(next);
     await chrome.shot(resolve(shots, route + '-' + from + '-' + next + '.png'));
   }
   await tap('닫기', '.chapter-arrival');
-  await poll(async () => (await progress()).phase === 'playing' &&
-    await chrome.eval('!document.querySelector(".chapter-interlude-morning") && !!document.querySelector(".hud .clock")'), next + ' morning');
-  console.log('  entered', next);
+  const started = await poll(async () => {
+    const current = await progress();
+    return current.phase === 'playing' && await chrome.eval(`!document.querySelector('${morning}') && !!document.querySelector('.hud .clock')`) && current;
+  }, next + ' morning');
+  assert.equal(started.age, next);
+  assert.equal(started.clock.minute, 7 * 60);
+  assert.deepEqual(started.history, arrived.history);
+  assert.deepEqual(started.ids, arrived.ids);
+  if (financialCheck) {
+    assert.deepEqual(started.livingDebits, [-25_000]);
+    assert.equal(started.living.cash, arrived.living.cash - 25_000);
+    assert.deepEqual(started.holdings, {});
+  }
+  console.log('  entered', next, [first, second, third]);
+}
+
+function assertTransitionCopy(route, age, story) {
+  const expected = {
+    A: {
+      29: ['주말에 함께 걷고 나서 가끔 서로의 안부를 묻기로 했다.', '회사에서 월말 검산 순서를 정리해 팀에 공유했다.'],
+      35: ['소개로 만났던 사람과 다시 만났다. 주말에 함께 걷고 우리는 연인이 됐다.', '회사에서는 후배와 월말 표를 한 줄씩 검산했다.'],
+      45: ['함께 살 집의 보증금과 월세 견적을 확인했다.', '가족과 통화해 병원에 함께 갈 사람을 정했다.'],
+      55: ['은퇴를 앞두고 오랫동안 만난 사람과 평일 오전에 동네를 걸었다.', '마지막 날, 옆자리에 앉은 담당자가 검산을 해 봤다.'],
+    },
+    C: {
+      29: ['첫 만남 뒤 다시 보기로 했지만 두 번째 약속은 이루어지지 않았다.', '그해에도 아침 전철은 늘 붐볐다.'],
+      35: ['오랜만에 다시 만난 사람과 가끔 서로의 안부를 묻기로 했다.', '일하는 날과 집으로 돌아오는 저녁이 이어졌다.'],
+      45: ['앞으로는 가끔 서로의 안부를 묻기로 했다.', '지금 살고 있는 집의 계약을 갱신했다.'],
+      55: ['마지막 월급을 확인하고 은퇴 뒤의 지출 계획을 적었다.', '은퇴 소식을 전한 뒤 짧게 안부를 주고받았다.'],
+    },
+  }[route]?.[age] ?? [];
+  assert.deepEqual(story.slice(0, expected.length), expected, `${route} ${age}세 실제 선택 회고`);
+  const morningCopy = {
+    29: '몇 해가 지나 서른다섯의 아침을 맞았다.',
+    35: '시간이 흘러 마흔다섯의 아침이 왔다.',
+    45: '몇 해가 더 지나 쉰다섯의 아침을 맞았다.',
+    55: '예순일곱의 아침이다. 이제 평일 아침이 내 시간이다.',
+  };
+  assert.equal(story[2], morningCopy[age]);
+}
+
+async function waitStill(age, shot) {
+  await poll(() => chrome.eval(
+    'document.querySelector(".chapter-interlude-pictures img[data-kind=still][data-ready=true]")?.naturalWidth > 0'),
+  `${age}세 ${shot}번 컷 정지 그림`);
+  assert.ok(await chrome.eval('!document.querySelector(".chapter-interlude-pictures img[data-kind=motion]")'));
+}
+
+async function waitMorningRoom(age) {
+  await poll(() => chrome.eval(`(() => {
+    const canvas = document.querySelector('${morning} canvas[role=img]');
+    if (!canvas) return false;
+    const row = canvas.getContext('2d').getImageData(0, Math.floor(canvas.height / 3), canvas.width, 1).data;
+    return row[3] > 0 && row.some((value, index) => value !== row[index % 4]);
+  })()`), age + '세 아침 방 그림');
+}
+
+async function nextCaption(previous, description) {
+  await tap('다음 ›', controls);
+  return poll(async () => {
+    const next = await chrome.eval(caption);
+    return next !== previous && next;
+  }, description);
+}
+
+async function waitSummary(age) {
+  return poll(() => chrome.eval(`document.querySelector('.chapter-arrival h1')?.innerText === '${age}세의 아침'`), age + ' 결산');
+}
+
+async function reload() {
+  const timeOrigin = await chrome.eval('performance.timeOrigin');
+  await chrome.send('Page.reload', { ignoreCache: true });
+  await poll(async () => {
+    try {
+      return await chrome.eval('performance.timeOrigin') !== timeOrigin;
+    } catch (error) {
+      if (/context|navigated/i.test(error.message)) return false;
+      throw error;
+    }
+  }, '페이지 새로고침');
+}
+
+async function assertSummary(arrived) {
+  const { quote, startCash, realized } = arrived.history.at(-1);
+  const investment = Math.round(realized ?? quote.realized);
+  const ko = amount => amount.toLocaleString('ko-KR');
+  const signed = amount => (amount > 0 ? '+' : amount < 0 ? '-' : '') + ko(Math.abs(amount)) + '원';
+  assert.deepEqual(await chrome.eval(`(() => {
+    const summary = document.querySelector('.chapter-arrival');
+    return { time: document.querySelector('${morning} .clock strong')?.textContent,
+      date: summary.querySelector('time')?.dateTime,
+      totals: [...summary.querySelectorAll('.chapter-settlement dd')].map(el => el.textContent) };
+  })()`), {
+    time: '07:00', date: arrived.entryDate,
+    totals: [signed(investment), signed(quote.cashAfter - startCash - investment), ko(arrived.living.cash) + '원'],
+  });
+  assert.deepEqual(await progress(), arrived, '결산을 보는 동안 장부와 저장 단계가 그대로다.');
 }
 
 async function chooseWalkAtTea() {
@@ -225,7 +405,8 @@ async function chooseWalkAtTea() {
   await poll(async () => {
     const paidDisabled = await chrome.eval('[...document.querySelectorAll(".blind-date-options button")].find(btn => btn.textContent.includes("같이 차 마시기"))?.disabled');
     if (paidDisabled) return true;
-    await dismissIntervening();
+    const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
+    await dismissIntervening(Boolean(top && top !== '같이 차 마시기'));
     return false;
   }, '29 paid tea disabled');
   await tap('밖에서 걸을까요', options);
@@ -301,8 +482,8 @@ async function press(point) {
   }
 }
 
-async function dismissIntervening() {
-  const point = await chrome.eval('(' + popupClose.toString() + ')()');
+async function dismissIntervening(allowOtherStory = false) {
+  const point = await chrome.eval(`(${popupClose.toString()})(${allowOtherStory})`);
   if (point) { await press(point); await sleep(330); }
 }
 
@@ -310,7 +491,7 @@ async function jump(day, minute) {
   await chrome.eval('(' + setStoryClock.toString() + ')(' + day + ',' + minute + ')');
 }
 
-function popupClose() {
+function popupClose(allowOtherStory) {
   const labels = [
     '결산 닫기', '복귀 요약 닫기', '지난 소식 그림 닫기', '속보 닫기', '뉴스 닫기',
     '생활 이야기 닫기', '알림 닫기', '새 세상 알림 닫기', '생활 카드 닫기',
@@ -318,7 +499,7 @@ function popupClose() {
   const story = document.querySelector('.blind-date-options');
   for (const label of labels) {
     for (const btn of document.querySelectorAll('button[aria-label="' + label + '"]')) {
-      if (story && btn.closest('.scene-event-card')?.contains(story)) continue;
+      if (!allowOtherStory && story && btn.closest('.scene-event-card')?.contains(story)) continue;
       const r = btn.getBoundingClientRect();
       const x = r.x + r.width / 2, y = r.y + r.height / 2;
       if (btn.contains(document.elementFromPoint(x, y))) return { x, y };
@@ -338,38 +519,59 @@ function popupClose() {
   }
 }
 
+function installClock() {
+  if (location.hostname !== '127.0.0.1') return;
+  const realNow = Date.now.bind(Date);
+  const key = 'story-clock-offset';
+  let offset = Number(sessionStorage.getItem(key) ?? 0);
+  Date.now = () => realNow() + offset;
+  window.setStoryOffset = value => {
+    offset = value;
+    sessionStorage.setItem(key, String(value));
+  };
+}
+
 async function setStoryClock(day, minute) {
   const { progress } = await (await import('/src/ui/chapterStore.ts')).loadChapter();
   const { TIME } = await import('/src/data/time.ts');
   const { game, real, speed } = progress.play.clock;
   const delta = (day - game.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + minute - game.minute;
-  window.__storyOffset = real + delta * TIME.realMsPerGameMinuteAt1x / speed - window.__storyRealNow();
+  const offset = Number(sessionStorage.getItem('story-clock-offset') ?? 0);
+  window.setStoryOffset(offset + real + delta * TIME.realMsPerGameMinuteAt1x / speed - Date.now());
 }
 
 async function readProgress() {
   const [{ loadChapter }, { Calendar }, { HOLIDAYS }, { chapterDeadline }, { blindDateWindows },
-    { livingCosts, sceneVariants }] = await Promise.all([
+    { livingCosts, sceneVariants }, { careerWindow }, { bundleWindows }] = await Promise.all([
     import('/src/ui/chapterStore.ts'), import('/src/engine/calendar.ts'), import('/src/data/holidays.ts'),
     import('/src/engine/chapterLife.ts'), import('/src/engine/blindDateWindows.ts'), import('/src/engine/player.ts'),
+    import('/src/engine/careerStory.ts'), import('/src/engine/lifeStoryBundle.ts'),
   ]);
   const { progress } = await loadChapter();
   const calendar = new Calendar(progress.market.startDate, HOLIDAYS);
   const deadline = chapterDeadline(calendar, progress.account.startDay);
   const ids = progress.facts.map(f => f.id);
+  const career = careerWindow(progress.age, progress.account.startDay, deadline, ids, calendar);
   return { age: progress.age, phase: progress.phase, ids, deadline, clock: progress.play.clock.game,
-    runId: progress.runId, charges: progress.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount),
+    entryDate: progress.market.entryDate, history: progress.history, revision: progress.revision,
+    settlement: progress.settlement, runId: progress.runId, holdings: progress.account.holdings,
+    charges: progress.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount),
+    livingDebits: progress.account.ledger.filter(e => e.kind === 'living').map(e => e.amount),
     living: { cash: progress.account.cash, ...livingCosts(progress.account), ...sceneVariants(progress.account) },
-    windows: blindDateWindows(progress.age, progress.account.startDay, deadline, ids, calendar) };
+    windows: [...blindDateWindows(progress.age, progress.account.startDay, deadline, ids, calendar),
+      ...bundleWindows(progress.age, progress.account, deadline, ids, calendar), ...(career ? [career] : []),
+    ].map(({ step, from, until }) => ({ step, from, until })) };
 }
 
 async function seed(route) {
-  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
-    { newGame, playState }, { sync }, { chapterDeadline }] = await Promise.all([
+  const [{ lifeMarkets, previousLifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
+    { newGame, playState }, { buy, CHAPTER_TRADE_RULES, sync }, { chapterDeadline }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
     import('/src/engine/chapterLife.ts'),
   ]);
-  const market = lifeMarkets[0];
+  // C는 이전 시장 규격으로 시작되어 있던 정상 저장을 그대로 이어간다.
+  const market = (route === 'C' ? previousLifeMarkets : lifeMarkets)[0];
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('소개팅연속검수', market.entryDate, world);
   if (route === 'D') {
@@ -386,6 +588,10 @@ async function seed(route) {
   }
   const start = createChapterProgress('story-ui-29-55-' + route, { market, age: 29, target: 0 }, game.account);
   const at = { day: game.account.startDay + 1, minute: 12 * 60 + 34 };
+  if (route === 'A') {
+    const order = buy(game.account, world, at, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES);
+    if (!order.ok) throw Error('Invalid holding fixture');
+  }
   sync(game.account, world, at);
   game.clock = { game: at, real: Date.now(), speed: 1 };
   game.lastSeen = { at, total: game.account.cash };

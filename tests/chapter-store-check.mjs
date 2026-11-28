@@ -142,17 +142,19 @@ async function exercise() {
   check(firstMorning.phase === 'playing' && firstMorning.game.clock.game.minute === 420 && firstMorning.game.account.ledger.length === 0 &&
     JSON.stringify(firstMorning.game.appearance) === JSON.stringify(winningSession.game.appearance), '저장된 외형과 07:00 첫날 복귀');
 
-  const rawPut = value => new Promise((resolve, reject) => {
+  const rawTransaction = (readwrite, action) => new Promise((resolve, reject) => {
     const r = indexedDB.open('stuck-again-today-chapters', 1);
     r.onerror = () => reject(r.error);
     r.onsuccess = () => {
       const db = r.result;
-      const tx = db.transaction('progress', 'readwrite');
-      tx.objectStore('progress').put(value, 'current');
-      tx.oncomplete = () => { db.close(); resolve(); };
+      const tx = db.transaction('progress', readwrite ? 'readwrite' : 'readonly');
+      const request = action(tx.objectStore('progress'));
+      tx.oncomplete = () => { db.close(); resolve(request?.result); };
       tx.onabort = () => { db.close(); reject(tx.error); };
     };
   });
+  const rawPut = (value, key = 'current') => rawTransaction(true, object => object.put(value, key));
+  const rawGet = key => rawTransaction(false, object => object.get(key));
   const previousAppearance = { hair: 'wavy', face: 'glasses' };
   const saved = (await store.loadChapter()).progress;
   await rawPut({ ...saved, appearance: previousAppearance });
@@ -163,6 +165,77 @@ async function exercise() {
   check((await store.loadChapter()).progress.appearance.face === 'glasses', '읽기만 할 때 기존 저장 보존');
   check(await migrated.stage.game.persist(), '둥근 얼굴로 다음 플레이 저장');
   check((await store.loadChapter()).progress.appearance.face === 'rounded', '새 저장에는 둥근 얼굴 ID 기록');
+
+  const { LIFE_AGES, completedLife } = await import('/src/engine/chapterLife.ts');
+  const dates = ['2026-01-12', '2027-01-12', '2028-01-12', '2029-01-12', '2030-01-14'];
+  const testMarket = (index, cash) => setup(dates[index], LIFE_AGES[index], cash);
+  let market = testMarket(0, 5_000_000);
+  let current = engine.createChapterProgress('claim-test', market, market.account);
+  let finish;
+  for (const index of LIFE_AGES.keys()) {
+    finish = engine.advanceChapter(current, market, { day: market.account.startDay, minute: 420 }).next;
+    if (index === LIFE_AGES.length - 1) break;
+    const arrival = engine.chooseChapterLife(finish, { id: 'next', cost: 0 }, cash => {
+      market = testMarket(index + 1, cash);
+      return market;
+    }).next;
+    current = engine.startArrivedChapter(arrival).next;
+  }
+  const testProof = 'test-proof-for-separate-claim-record';
+  const play = { name: '완주 검수' };
+  const playingLife = { ...current, facts: [], play, verification: { token: testProof, seq: 0 } };
+  const completed = { ...finish, facts: [], play, verification: { token: testProof, seq: 0 } };
+  await rawPut(playingLife);
+  try {
+    IDBObjectStore.prototype.put = function(value, key) {
+      const req = put.call(this, value, key);
+      if (Array.isArray(key) && key[0] === 'claim-proof') req.onsuccess = () => this.transaction.abort();
+      return req;
+    };
+    check((await store.saveChapter(engine.chapterCursor(playingLife), completed)).reason === 'storageFailure' &&
+      (await store.loadChapter()).progress.phase === 'playing' && !(await rawGet(['completed', completed.runId])),
+      '완주 확인 자료 저장 중단 시 결산과 완주 기록을 함께 되돌림');
+  } finally {
+    IDBObjectStore.prototype.put = put;
+  }
+  check((await store.saveChapter(engine.chapterCursor(playingLife), completed)).ok &&
+    (await rawGet(['claim-proof', completed.runId])) === testProof &&
+    !JSON.stringify(await store.loadCompletedLives()).includes(testProof), '완주 기록과 확인 자료를 별도 키에 함께 저장');
+  check((await store.saveChapter(engine.chapterCursor(completed), { ...initial, runId: 'later-run' }, true)).ok &&
+    (await other.loadLifeClaimProof(completed.runId)).token === testProof, '새 판 시작 뒤 다른 탭에서 지난 완주 확인 자료 읽기');
+  await store.rememberLifeClaim(completed.runId, 42);
+  check((await other.loadLifeClaimProof(completed.runId)).claimedBy === 42, '다른 탭에서 서버 보관 확인 계정 복원');
+
+  const oldComplete = { ...completed, runId: 'saved-by-old-version' };
+  await rawPut(oldComplete);
+  await rawPut(completedLife(oldComplete, play.name), ['completed', oldComplete.runId]);
+  check((await store.loadLifeClaimProof(oldComplete.runId)).token === testProof &&
+    (await rawGet(['claim-proof', oldComplete.runId])) === testProof, '이전 버전의 현재 완주 기록을 읽을 때 확인 자료 보존');
+
+  const previousComplete = { ...oldComplete, runId: 'replaced-old-record' };
+  await rawPut(previousComplete);
+  await rawPut(completedLife(previousComplete, play.name), ['completed', previousComplete.runId]);
+  check((await store.saveChapter(engine.chapterCursor(previousComplete), { ...initial, runId: 'newest-run' }, true)).ok &&
+    (await store.loadLifeClaimProof(previousComplete.runId)).token === testProof, '읽기 전에 이전 버전 완주를 교체해도 확인 자료 보존');
+
+  const historical = { ...oldComplete, runId: 'displaced-verification-queue' };
+  await rawPut(completedLife(historical, play.name), ['completed', historical.runId]);
+  check(!await store.loadLifeClaimProof(historical.runId), '확인 자료가 없는 지난 완주 기록은 기기에 보관');
+  await rawPut({ runId: historical.runId, token: testProof, seq: 1 }, ['input', historical.runId, 1]);
+  check((await store.loadLifeClaimProof(historical.runId)).token === testProof, '지난 완주 기록의 대기 입력에서 확인 자료 복원');
+  const fetchReal = window.fetch;
+  try {
+    window.fetch = async () => new Response(JSON.stringify({ error: 'conflict' }), { status: 409 });
+    store.flushLifeInputs();
+    for (let i = 0; i < 100 && !await rawGet(['unverified', historical.runId]); i++) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    check(await rawGet(['unverified', historical.runId]) && !await store.loadLifeClaimProof(historical.runId) &&
+      (await store.loadCompletedLives()).some(row => row.runId === historical.runId),
+      '확인 거절된 기록은 보관할 수 없으며 결산은 기기에서 열림');
+  } finally {
+    window.fetch = fetchReal;
+  }
 
   for (const [value, reason] of [[{ version: 99 }, 'unsupportedVersion'], [undefined, 'corrupt']]) {
     await rawPut(value);

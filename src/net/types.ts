@@ -182,6 +182,7 @@ export type ErrorCode =
   | 'need-login'
   | 'need-signup'
   | 'not-found'
+  | 'not-completed'
   | 'self'
   | 'already-friends'
   | 'conflict'

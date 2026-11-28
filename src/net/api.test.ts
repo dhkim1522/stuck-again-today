@@ -1,6 +1,8 @@
 // 서버 없이 부르는 쪽만 본다(가짜 fetch). 서버와 함께 끝까지는 server/test/flow.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as net from './index.ts';
+import { setToken } from './client.ts';
+import { claimLifeRun } from './lifeVerification.ts';
 
 const calls: { url: string; init: RequestInit }[] = [];
 let reply: (url: string, init: RequestInit) => { status: number; body: unknown } = () => ({ status: 200, body: {} });
@@ -50,6 +52,23 @@ describe('src/net', () => {
     reply = () => ({ status: 401, body: { error: 'need-login' } });
     await expect(net.friends()).rejects.toMatchObject({ code: 'need-login', status: 401 });
     expect(net.loggedIn()).toBe(false);
+  });
+
+  it('완주 기록 확인과 보관에 확인한 계정의 세션을 사용한다', async () => {
+    const connection = { base: 'http://life.local', token: 'confirmed-member' };
+    reply = () => ({ status: 200, body: me });
+    await expect(net.me(connection)).resolves.toMatchObject({ id: me.id });
+    setToken('new-member');
+    reply = () => ({ status: 409, body: { error: 'not-completed' } });
+    await expect(claimLifeRun('test-run', 'run-proof', connection)).rejects.toMatchObject({ code: 'not-completed' });
+    expect(calls.map(call => [call.url, (call.init.headers as Record<string, string>).Authorization])).toEqual([
+      ['http://life.local/api/me', 'Bearer confirmed-member'],
+      ['http://life.local/api/life-runs/test-run/claim', 'Bearer confirmed-member'],
+    ]);
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ token: 'run-proof' });
+    reply = () => ({ status: 401, body: { error: 'need-login' } });
+    await expect(claimLifeRun('test-run', 'run-proof', connection)).rejects.toMatchObject({ code: 'need-login' });
+    expect(net.getToken()).toBe('new-member');
   });
 
   it('오류 이름표와 칸 아래 글', async () => {

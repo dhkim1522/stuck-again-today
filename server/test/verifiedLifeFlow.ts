@@ -15,8 +15,9 @@ let now = Date.now();
 let token = '';
 let seq = 0;
 let chapter = 1;
-const post = (path: string, body: unknown) => fetch(new URL(path, base), { method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'X-Dev-Now': String(now), Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+const post = (path: string, body: unknown, authorization = token) => fetch(new URL(path, base), { method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-Dev-Now': String(now), ...(authorization && { Authorization: 'Bearer ' + authorization }) },
+  body: JSON.stringify(body) });
 assert.equal((await post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: ['old-market'] })).status, 400);
 const created = await post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: lifeMarkets.map(m => m.dataVersion) });
 assert.equal(created.status, 201);
@@ -91,7 +92,24 @@ for (const market of lifeMarkets) {
     seq++;
     assert.equal((await send({ ...settle, expectedCash: cash + 1 }, seq)).status, 409);
     assert.equal((await send({ kind: 'start', speed: 2 })).status, 409);
+
+    const claimPath = '/api/life-runs/' + enrolled.runId + '/claim';
+    assert.equal((await post(claimPath, { token }, '')).status, 401);
+    const signup = await post('/api/signup', {
+      loginId: 'life_' + crypto.randomUUID().slice(0, 8), nickname: '완주검수', password: 'verified-life-flow1',
+    }, '');
+    assert.equal(signup.status, 200, await signup.clone().text());
+    const member = await signup.json();
+    for (const response of await Promise.all([
+      post(claimPath, { token }, member.token), post(claimPath, { token }, member.token),
+    ])) {
+      assert.equal(response.status, 200, await response.clone().text());
+      assert.deepEqual(await response.json(), { runId: enrolled.runId, finalNetWorth: cash });
+    }
+    const replayed = await send(settle, seq);
+    assert.equal(replayed.status, 200);
+    assert.deepEqual(await replayed.json(), { seq, finalNetWorth: cash });
   }
   console.log('Settled chapter', chapter++, cash);
 }
-console.log('Verified ending', enrolled.runId, 'seq', seq, 'net worth', cash);
+console.log('Verified and claimed ending', enrolled.runId, 'seq', seq, 'net worth', cash);

@@ -2,7 +2,7 @@
 // 길과 규칙은 server/src/index.ts.
 
 import { TIME } from '../data/time.ts';
-import { getToken, request, setToken } from './client.ts';
+import { getToken, request, setToken, type RequestOptions } from './client.ts';
 import type {
   Friend,
   FriendList,
@@ -36,18 +36,18 @@ const keep = <T extends Session>(s: T): T => {
  * 초대 링크로 들어온 손님이면 같은 계정에 아이디가 붙는다(받은 선물·친구 그대로).
  * 오류: 'bad-login-id' 'login-id-taken' 'bad-nickname' 'bad-password' 'password-same-as-id' (칸 아래 글은 validate.ts의 fieldTextOf)
  */
-export async function signup(loginId: string, nickname: string, password: string, gameDate?: string): Promise<SignupResult> {
-  return keep(await request<SignupResult>('POST', '/api/signup', { loginId, nickname, password, gameDate }));
+export async function signup(loginId: string, nickname: string, password: string, gameDate?: string, options?: RequestOptions): Promise<SignupResult> {
+  return keep(await request<SignupResult>('POST', '/api/signup', { loginId, nickname, password, gameDate }, options));
 }
 
 /** 그 아이디를 쓸 수 있나 (규칙에 맞고 겹치지 않나). 가입 창이 입력하는 동안 묻는다 */
-export async function loginIdAvailable(loginId: string): Promise<boolean> {
-  return (await request<{ available: boolean }>('GET', `/api/login-id/${encodeURIComponent(loginId)}`)).available;
+export async function loginIdAvailable(loginId: string, options?: RequestOptions): Promise<boolean> {
+  return (await request<{ available: boolean }>('GET', `/api/login-id/${encodeURIComponent(loginId)}`, undefined, options)).available;
 }
 
 /** 로그인 (다른 기기에서 이어 하기). 아이디는 대소문자 상관없음. 오류: 'wrong-login' 'too-many-tries'(15분) */
-export async function login(loginId: string, password: string): Promise<Session> {
-  return keep(await request<Session>('POST', '/api/login', { loginId, password }));
+export async function login(loginId: string, password: string, options?: RequestOptions): Promise<Session> {
+  return keep(await request<Session>('POST', '/api/login', { loginId, password }, options));
 }
 
 export async function logout(): Promise<void> {
@@ -60,8 +60,8 @@ export async function logout(): Promise<void> {
 
 /** 복구 코드로 비밀번호 다시 정하기 (띄어쓰기·하이픈은 상관없음). 다른 기기의 로그인은 끊긴다.
  *  오류: 'wrong-code' 'bad-password' 'password-same-as-id' 'too-many-tries' */
-export async function recover(loginId: string, recoveryCode: string, newPassword: string): Promise<Session> {
-  return keep(await request<Session>('POST', '/api/recover', { loginId, recoveryCode, newPassword }));
+export async function recover(loginId: string, recoveryCode: string, newPassword: string, options?: RequestOptions): Promise<Session> {
+  return keep(await request<Session>('POST', '/api/recover', { loginId, recoveryCode, newPassword }, options));
 }
 
 /** 손님 계정 (초대 링크로 들어와 가입 없이 시작한 사람). nickname은 시작 화면에서 쓴 이름(규칙에 안 맞으면 비워 둔다) */
@@ -69,7 +69,7 @@ export async function guest(nickname?: string): Promise<Session> {
   return keep(await request<Session>('POST', '/api/guest', { nickname }));
 }
 
-export const me = (): Promise<Me> => request<Me>('GET', '/api/me');
+export const me = (options?: RequestOptions): Promise<Me> => request<Me>('GET', '/api/me', undefined, options);
 
 /** 아바타 색 고르기 (0~7) */
 export const setColor = (color: number): Promise<Me> => request<Me>('PUT', '/api/me', { color });

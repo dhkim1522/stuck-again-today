@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
+import { lifeServerUrl } from '../net/lifeVerification.ts';
+import { AccountFlow } from './Account.tsx';
 import { blindDateEnding } from './blindDatePresentation.ts';
+import { chapterAccount } from './chapterAccount.ts';
+import { ChapterLifeClaim } from './ChapterLifeClaim.tsx';
 import { tone, won } from './format.ts';
 import { setMusic } from './music.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
@@ -34,6 +38,8 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
   const [step, setStep] = useState<Step>(initialStep);
   const [autoplay, setAutoplay] = useState(initialStep === 'scene');
   const [artReady, setArtReady] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountVersion, setAccountVersion] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const lastChapter = record.chapters.at(-1);
   const ages = `${record.chapters[0]?.age ?? 29}세부터 ${lastChapter?.age ?? 67}세까지`;
@@ -81,8 +87,13 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
   const story = step === 'story';
   const totalProfit = record.chapters.reduce((total, chapter) => total + chapter.investmentProfit, 0);
   const facts = [...record.facts].sort((a, b) => a.date.localeCompare(b.date));
-  return (
-    <Panel as="main" className="view life-ending life-ending-panel" aria-labelledby="life-ending-heading">
+  const accountBase = lifeServerUrl();
+  const closeAccount = () => {
+    setAccountOpen(false);
+    setAccountVersion(version => version + 1);
+  };
+  return <>
+    <Panel as="main" className="view life-ending life-ending-panel" aria-labelledby="life-ending-heading" inert={accountOpen}>
       <header className="life-ending-header">
         <p>{story ? ages : '한 편의 삶을 마치며'}</p>
         <h1 id="life-ending-heading" ref={heading} tabIndex={-1}>{story ? '나의 일대기' : '나의 투자 기록'}</h1>
@@ -119,7 +130,9 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
             <div><dt>생애 투자 손익</dt><dd><Amount amount={totalProfit} signed /></dd></div>
             <div><dt>최종 순자산</dt><dd><Amount amount={record.finalCash} /></dd></div>
           </dl>
-          <p className="life-ending-saved">완주 기록이 저장되었습니다.</p>
+          <p className="life-ending-saved">이 기기에 완주 기록을 저장했어요.</p>
+          {accountBase && <ChapterLifeClaim runId={record.runId} base={accountBase} accountVersion={accountVersion}
+            onOpenAccount={() => setAccountOpen(true)} />}
           <details>
             <summary>나이별 투자 성적</summary>
             <div className="life-ending-results">
@@ -145,5 +158,6 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
         </ActionButton>
       </div>
     </Panel>
-  );
+    {accountOpen && <AccountFlow start="login" account={chapterAccount} onClose={closeAccount} onDone={closeAccount} />}
+  </>;
 }

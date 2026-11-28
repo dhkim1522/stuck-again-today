@@ -2,6 +2,7 @@ import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
 import { TIME } from '../../../src/data/time.ts';
 import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
+import { requireMember } from '../auth.ts';
 import { newToken, tokenHash } from '../crypto.ts';
 import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
 import { decodeDay, marketPath, RecordedWorld, type RecordedDay } from '../lifeMarket.ts';
@@ -11,6 +12,12 @@ const marketSet = JSON.stringify(lifeMarkets);
 interface Row {
   state: string; ruleset: string; markets: string; seq: number; revision: number;
   pending: string | null; pending_at: number | null; final_net_worth: number | null;
+}
+
+interface ClaimRow {
+  completed_at: number | null;
+  final_net_worth: number | null;
+  claimed_user_id: number | null;
 }
 
 function enabled(c: Ctx) {
@@ -124,5 +131,30 @@ export function registerVerifiedLives(on: RegisterRoute) {
     // Retry after concurrent commit. The next read identifies a matching duplicate or conflict.
     if (!commit.meta.changes || partial) return json({ retry: true }, 202);
     return json({ seq, finalNetWorth: complete ? run.account.cash : null });
+  });
+
+  on('POST', '/api/life-runs/:run/claim', async (c, [id]) => {
+    enabled(c);
+    const user = await requireMember(c);
+    const body = await readJson(c.req, 512);
+    const { token } = body;
+    if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+      !sameKeys(body, ['token']) || typeof token !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(token))
+      return fail(400, 'bad-request');
+
+    const proof = await tokenHash(token);
+    // Read the result in the same D1 transaction as the claim, even on a retry.
+    const [, result] = await c.db.batch<ClaimRow>([
+      c.db.prepare(`UPDATE verified_lives SET claimed_user_id=?,claimed_at=?
+        WHERE id=? AND token_hash=? AND claimed_at IS NULL AND completed_at IS NOT NULL AND final_net_worth IS NOT NULL`)
+        .bind(user.id, c.now, id, proof),
+      c.db.prepare('SELECT completed_at,final_net_worth,claimed_user_id FROM verified_lives WHERE id=? AND token_hash=?')
+        .bind(id, proof),
+    ]);
+    const row = result?.results[0];
+    if (!row) return fail(404, 'not-found');
+    if (row.completed_at === null || row.final_net_worth === null) return fail(409, 'not-completed');
+    if (row.claimed_user_id !== user.id) return fail(409, 'conflict');
+    return json({ runId: id, finalNetWorth: row.final_net_worth });
   });
 }

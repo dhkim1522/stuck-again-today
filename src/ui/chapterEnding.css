@@ -111,6 +111,41 @@
   margin: 18px 0 4px;
 }
 
+.life-ending-claim {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 12px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.life-ending-claim h2,
+.life-ending-claim p {
+  margin: 0;
+  font-size: 18px;
+}
+
+.life-ending-claim p {
+  color: var(--sub);
+}
+
+.life-ending-claim p + p {
+  margin-top: 4px;
+}
+
+.life-ending-claim strong {
+  color: var(--ink);
+}
+
+.life-ending-claim .life-ending-change-account {
+  min-height: var(--ui-touch);
+  justify-self: start;
+}
+
 .life-ending-amounts summary {
   box-sizing: border-box;
   min-height: var(--ui-touch);

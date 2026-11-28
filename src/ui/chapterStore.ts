@@ -1,4 +1,4 @@
-import { completedLife, type CompletedLife } from '../engine/chapterLife.ts';
+import { completedLife, LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
 import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterTestMode } from '../edition.ts';
 
@@ -12,6 +12,21 @@ const SLOT = 'current';
 export type StoreFailure = { ok: false; reason: 'unavailable' | 'storageFailure' | 'unsupportedVersion' | 'corrupt' | 'conflict' | 'invalidProgress' };
 type StoreResult = { ok: true; progress: ChapterProgress | null } | StoreFailure;
 type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean; input?: LifeInput };
+
+function completedProof(progress: ChapterProgress | null): string | undefined {
+  const token = progress?.verification?.token;
+  if (progress?.phase === 'choice' && progress.chapter === LIFE_AGES.length && progress.facts &&
+      typeof token === 'string' && token) return token;
+}
+
+function keepCompletedProof(store: IDBObjectStore, progress: ChapterProgress) {
+  const proof = completedProof(progress);
+  if (!proof) return;
+  const rejected = store.get(['unverified', progress.runId]);
+  rejected.onsuccess = () => {
+    if (!rejected.result) store.put(proof, ['claim-proof', progress.runId]);
+  };
+}
 
 function allowedWrite(current: ChapterProgress | null, { expected, next, restart }: Write): boolean {
   const startsRun = next.revision === 0 && next.chapter === 1 && (next.phase === 'prologue' || next.phase === 'playing');
@@ -67,7 +82,12 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
       try {
         const play = (write.next as ChapterProgress & { play?: { name: string } }).play;
         const record = play && completedLife(write.next, play.name);
-        if (record) store.put(record, ['completed', record.runId]);
+        if (record) {
+          store.put(record, ['completed', record.runId]);
+          keepCompletedProof(store, write.next);
+        }
+        // 이전 버전에서 끝낸 판은 현재 기록이 바뀌기 전에 확인 자료를 보존한다.
+        if (write.restart && current) keepCompletedProof(store, current);
         if (write.input && current?.verification && write.next.verification) {
           const seq = current.verification.seq + 1;
           write.next.verification.seq = seq;
@@ -149,6 +169,57 @@ export async function loadCompletedLives(): Promise<CompletedLife[]> {
   return result.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
 }
 
+export type LifeClaimProof = { token: string; claimedBy?: number };
+
+/** 완주 화면에 쓰는 기록과 확인 자료를 별도 키에 보관한다. */
+export async function loadLifeClaimProof(runId: string): Promise<LifeClaimProof | undefined> {
+  const result = await withStore(db => new Promise<LifeClaimProof | undefined>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const completed = store.get(['completed', runId]);
+    const rejected = store.get(['unverified', runId]);
+    const claimed = store.get(['claimed', runId]);
+    const proof = store.get(['claim-proof', runId]);
+    let token: string | undefined;
+    const backfill = (value: unknown) => {
+      if (typeof value === 'string' && value) {
+        token = value;
+        store.put(value, ['claim-proof', runId]);
+      }
+    };
+    proof.onsuccess = () => {
+      if (!completed.result || rejected.result) return;
+      if (typeof proof.result === 'string' && proof.result) {
+        token = proof.result;
+        return;
+      }
+      const current = store.get(SLOT);
+      current.onsuccess = () => {
+        const progress: unknown = current.result;
+        if (isChapterProgress(progress) && progress.runId === runId) backfill(completedProof(progress));
+        if (token) return;
+        // 이전 판이 이미 교체됐어도 아직 보내지 못한 입력에 확인 자료가 남아 있을 수 있다.
+        const queued = store.openCursor(IDBKeyRange.bound(['input', runId], ['input', runId, []]));
+        queued.onsuccess = () => backfill(queued.result?.value?.token);
+      };
+    };
+    tx.oncomplete = () => resolve(token ? { token, claimedBy: claimed.result } : undefined);
+    tx.onabort = () => reject(tx.error);
+  }));
+  if (result && 'reason' in result) throw new Error(result.reason);
+  return result;
+}
+
+/** 서버에서 성공을 확인한 계정만 이후 다시 열 때 보관 상태를 복원한다. */
+export async function rememberLifeClaim(runId: string, accountId: number): Promise<void> {
+  await withStore(db => new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(accountId, ['claimed', runId]);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+
 interface QueuedInput {
   runId: string; seq: number; chapter: number; token: string; input: LifeInput;
 }
@@ -171,8 +242,16 @@ async function acknowledge(entry: QueuedInput, rejected: boolean) {
     const store = tx.objectStore(STORE);
     if (rejected) {
       store.put(true, ['unverified', entry.runId]);
+      store.delete(['claim-proof', entry.runId]);
       store.delete(IDBKeyRange.bound(['input', entry.runId], ['input', entry.runId, []]));
-    } else store.delete(['input', entry.runId, entry.seq]);
+    } else {
+      store.delete(['input', entry.runId, entry.seq]);
+      const completed = store.get(['completed', entry.runId]);
+      const unverified = store.get(['unverified', entry.runId]);
+      unverified.onsuccess = () => {
+        if (completed.result && !unverified.result) store.put(entry.token, ['claim-proof', entry.runId]);
+      };
+    }
     tx.oncomplete = () => resolve(true);
     tx.onabort = () => reject(tx.error);
   }));

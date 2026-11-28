@@ -1,7 +1,7 @@
 // 패스키("이 기기에서는 지문으로 로그인", 선택). 서버와는 JSON(base64url 글)으로 주고받고,
 // 브라우저(navigator.credentials)와는 바이트로 주고받는다. 기기는 바꿔 끼울 수 있다(시험에서는 코드로 만든 인증기).
 
-import { request, setToken } from './client.ts';
+import { request, setToken, type RequestOptions } from './client.ts';
 import type { Me, Session } from './types.ts';
 
 /** 서버가 주는 등록 문제 (WebAuthn creation options, 바이트는 base64url 글) */
@@ -124,17 +124,17 @@ export async function passkeyAvailable(): Promise<boolean> {
 // ───────────── 서버와 ─────────────
 
 /** 로그인한 계정에 이 기기의 패스키를 더한다 (가입 직후 "좋아요") */
-export async function registerPasskey(device: PasskeyDevice = browserDevice): Promise<Me> {
-  const options = await request<RegisterOptionsJSON>('POST', '/api/passkey/register/options', {});
+export async function registerPasskey(device: PasskeyDevice = browserDevice, connection?: RequestOptions): Promise<Me> {
+  const options = await request<RegisterOptionsJSON>('POST', '/api/passkey/register/options', {}, connection);
   const cred = await device.create(options);
-  return request<Me>('POST', '/api/passkey/register', cred);
+  return request<Me>('POST', '/api/passkey/register', cred, connection);
 }
 
 /** 패스키로 로그인 ("지문으로 로그인"). 아이디를 주면 그 사람의 키만, 안 주면 기기에 있는 키 아무거나 */
-export async function loginWithPasskey(loginId?: string, device: PasskeyDevice = browserDevice): Promise<Session> {
-  const options = await request<LoginOptionsJSON>('POST', '/api/passkey/login/options', { loginId });
+export async function loginWithPasskey(loginId?: string, device: PasskeyDevice = browserDevice, connection?: RequestOptions): Promise<Session> {
+  const options = await request<LoginOptionsJSON>('POST', '/api/passkey/login/options', { loginId }, connection);
   const cred = await device.get(options);
-  const s = await request<Session>('POST', '/api/passkey/login', cred);
+  const s = await request<Session>('POST', '/api/passkey/login', cred, connection);
   setToken(s.token);
   return s;
 }

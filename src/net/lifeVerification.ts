@@ -1,12 +1,18 @@
 import { lifeMarkets } from '../data/lifeMarkets.ts';
 import { LIFE_RULESET, type LifeEnrollment } from '../engine/lifeVerification.ts';
+import { request } from './client.ts';
 
 /** Separate from the legacy social API and its account token. */
 export function lifeServerUrl() {
   if (import.meta.env?.MODE !== 'chapters' || !globalThis.location) return '';
   const host = location.hostname;
-  if (host === 'localhost' || host === '127.0.0.1') return import.meta.env.VITE_SERVER_URL || 'http://' + host + ':8787';
+  if (host === 'localhost' || host === '127.0.0.1') return import.meta.env.VITE_SERVER_URL?.replace(/\/+$/, '') || 'http://' + host + ':8787';
   return host === 'stuck-again-today.dhplay.workers.dev' ? 'https://stuck-again-today-api.dhplay.workers.dev' : '';
+}
+
+export function claimLifeRun(runId: string, proof: string, connection: { base: string; token: string }) {
+  return request<{ runId: string; finalNetWorth: number }>('POST', '/api/life-runs/' + encodeURIComponent(runId) + '/claim',
+    { token: proof }, connection);
 }
 
 export async function enrollLife(): Promise<LifeEnrollment | undefined> {

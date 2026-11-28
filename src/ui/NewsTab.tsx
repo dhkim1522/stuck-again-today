@@ -1,7 +1,7 @@
 // 뉴스 탭: 지난 소식이 날짜별로 쌓인다. 누르면 그때의 모달을 다시 본다. 시안: docs/pixel/phone.src.html
 // 열어 보지 않은 소식에는 빨간 점. "내 종목만"은 가진 종목과 그 업종, 시장 전체 소식.
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
 import { dateLabel, newsTag, pct, tone } from './format.ts';
 import type { Game } from './game.ts';
@@ -9,8 +9,12 @@ import { stockOf } from './market.ts';
 import { CompactFilterButton } from './UiChrome.tsx';
 import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
 
-export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: (e: NewsEntry) => void }) {
+export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; onOpen: (e: NewsEntry) => void; hidden: boolean }) {
   const [mine, setMine] = useState(false);
+  const lastArticle = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!hidden && lastArticle.current?.isConnected) lastArticle.current.focus({ preventScroll: true });
+  }, [hidden]);
   const held = Object.keys(game.account.holdings);
   const heldSectors = new Set(held.map((id) => stockOf(id).sector));
   const relevant = (e: NewsEntry) =>
@@ -20,7 +24,7 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
     .filter((g) => g.items.length);
 
   return (
-    <div className="pane news-feed">
+    <div className="pane news-feed" hidden={hidden}>
       <div className="news-feed-head">
         <h2 className="t14">뉴스</h2>
         <div className="ui-filter-group" role="group" aria-label="소식 범위">
@@ -48,7 +52,10 @@ export function NewsTab({ game, t, onOpen }: { game: Game; t: GameTime; onOpen: 
           {g.items.map((e) => {
             const m = newsMove(e, t, game.world);
             return (
-              <button key={e.item.id} type="button" className="news" onClick={() => onOpen(e)}>
+              <button key={e.item.id} type="button" className="news" onClick={event => {
+                lastArticle.current = event.currentTarget;
+                onOpen(e);
+              }}>
                 <span className="news-feed-title-row">
                   <span className="news-feed-title">{e.item.title}</span>
                   {!game.seen.includes(e.item.id) && <i className="new" role="img" aria-label="새 소식" />}

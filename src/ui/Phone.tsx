@@ -21,9 +21,14 @@ import './investment-readability.css';
 import './broker-trade.css';
 
 /** n은 같은 종목의 상세를 다시 열 때 주문 상태까지 초기화하는 표시다. */
-export type PhoneView = { kind: 'list' } | { kind: 'stock'; id: string; news?: NewsEntry; n?: number };
+type PhoneStockView = { kind: 'stock'; id: string; news?: NewsEntry; n?: number; fromNewsTab?: boolean };
+export type PhoneView = { kind: 'list' } | PhoneStockView;
 export type PhoneTab = 'mine' | 'discover' | 'news';
 export type DiscoverRoute = { revision: number; related: readonly SectorId[]; sector?: SectorId };
+
+export function isPhoneStockDetail(view: PhoneView, tab: PhoneTab): view is PhoneStockView {
+  return view.kind === 'stock' && (tab !== 'news' || view.fromNewsTab === true);
+}
 
 const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
   { id: 'mine', name: '내 주식', icon: 'bag' },
@@ -130,11 +135,12 @@ export interface PhoneNav {
   setDiscoverSector: (sector?: SectorId) => void;
 }
 
-export function Phone({ game, t, nav, onNews, onOrderStock, placingOrder, leaving, guide }: {
+export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, placingOrder, leaving, guide }: {
   game: Game;
   t: GameTime;
   nav: PhoneNav;
   onNews: (e: NewsEntry) => void;
+  onNewsListArticle: (e: NewsEntry) => void;
   onOrderStock: (id: string | null) => void;
   placingOrder: { current: boolean };
   leaving: boolean;
@@ -150,7 +156,7 @@ export function Phone({ game, t, nav, onNews, onOrderStock, placingOrder, leavin
   const [repay, setRepay] = useState(() => devFlags.includes('repay'));
   const { stocks, total } = portfolio(game.account, game.world, t);
   const today = todayPnl(game.account, t, game.world).rate;
-  const detail = (tab === 'mine' || tab === 'discover') && view.kind === 'stock';
+  const detail = isPhoneStockDetail(view, tab);
   const repaying = !detail && tab === 'mine' && repay;
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
   const sheet = useRef<HTMLDivElement>(null);
@@ -168,8 +174,10 @@ export function Phone({ game, t, nav, onNews, onOrderStock, placingOrder, leavin
         <i />
       </button>
       {!open && <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />}
+      {/* 뉴스에서 열린 상세 뒤에는 목록을 숨겨 두어 필터와 스크롤을 유지한다. */}
+      {(open || detail) && tab === 'news' && <NewsTab game={game} t={t} onOpen={onNewsListArticle} hidden={!open || detail} />}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} placingOrder={placingOrder} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} backLabel={view.fromNewsTab ? '뉴스 목록으로' : undefined} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} placingOrder={placingOrder} />
       )}
       {open && !detail && (
         <>
@@ -199,7 +207,6 @@ export function Phone({ game, t, nav, onNews, onOrderStock, placingOrder, leavin
               onOpen={(id) => setView({ kind: 'stock', id })}
             />
           )}
-          {tab === 'news' && <NewsTab game={game} t={t} onOpen={onNews} />}
           {!repaying && guide}
           <TabBar mode="navigation" className="tabs" aria-label="주식 메뉴" inert={repaying}>
             {TABS.map((b) => (

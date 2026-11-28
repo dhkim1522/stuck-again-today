@@ -2,7 +2,7 @@
 // 주문 화면 → 종목 화면 → 목록 → 폰 닫기. 열린 것이 있는 동안만 방문 기록에 한 칸을 얹어 두고,
 // 뒤로 가기로 그 칸이 빠지면 가장 깊은 단계를 닫은 뒤 아직 열린 것이 있으면 다시 한 칸을 얹는다.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 interface Step {
   /** 깊이: 클수록 먼저 닫는다 (폰·수첩·설정 1, 종목 화면 2, 주문 화면 3) */
@@ -41,11 +41,11 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** active인 동안 뒤로 가기가 close를 부르게 한다 */
-export function useBackStep(active: boolean, level: number, close: () => void): void {
+/** active인 동안 뒤로 가기가 close를 부르게 한다. 겹친 창은 새 초점과 같은 커밋에 등록할 수 있다. */
+export function useBackStep(active: boolean, level: number, close: () => void, beforePaint = false): void {
   const ref = useRef(close);
   ref.current = close;
-  useEffect(() => {
+  const register = () => {
     if (!active) return;
     const step: Step = { level, close: () => ref.current() };
     steps.push(step);
@@ -57,5 +57,11 @@ export function useBackStep(active: boolean, level: number, close: () => void): 
       // 같은 순간에 여럿이 닫히면(폰을 닫으면 종목 화면도) 한 번만 정리한다
       queueMicrotask(sync);
     };
-  }, [active, level]);
+  };
+  useLayoutEffect(() => {
+    if (beforePaint) return register();
+  }, [active, level, beforePaint]);
+  useEffect(() => {
+    if (!beforePaint) return register();
+  }, [active, level, beforePaint]);
 }

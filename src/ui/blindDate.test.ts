@@ -11,7 +11,7 @@ import { sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { backSummary, weekendAwayFor } = await import('./back.ts');
-const { blindDateAppointments, blindDateCard, blindDateCardDetails, blindDateWeekend, chooseBlindDateCard,
+const { blindDateAppointments, blindDateCard, blindDateCardDetails, blindDateSkipWarning, blindDateWeekend, chooseBlindDateCard,
   chooseBlindDateWeekend, rescheduleBlindDateWeekend } = await import('./blindDate.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { enterNextAge, playingSession } = await import('./chapterPlay.ts');
@@ -121,11 +121,19 @@ it('오늘 넘기기를 확정하면 지난 평일 약속이 일정에서 빠진
   at(game, 5, TIME.preOpen);
   await chooseBlindDateCard(game, 'contact', true);
   const morning = at(game, 7, TIME.wakeMinute);
-  expect(blindDateAppointments(game, morning)).toMatchObject([{ id: 'tea' }]);
+  const appointment = [{ id: 'tea', title: '같이 차 마시기', minute: 18 * 60 }];
+  expect(blindDateAppointments(game, morning)).toMatchObject(appointment);
+
+  const before = { day: morning.day - 1, minute: TIME.wakeMinute };
+  const end = { day: morning.day, minute: TIME.afterClose };
+  expect(blindDateSkipWarning(game, before, { ...end, minute: end.minute - 1 })).toBeUndefined();
+  expect(blindDateSkipWarning(game, before, end)).toBe('1월 21일 수요일 18:00 · 같이 차 마시기');
+  expect(blindDateSkipWarning(game, end, { day: end.day + 1, minute: TIME.wakeMinute })).toBeUndefined();
 
   await expect(game.commands!.skipToday(morning.day, false))
-    .resolves.toMatchObject({ ok: false, warning: '오늘 만나기로 한 약속이 있어요.' });
-  expect(blindDateAppointments(game, now(game))).toMatchObject([{ id: 'tea' }]);
+    .resolves.toEqual({ ok: false, warning: '오늘 18:00 · 같이 차 마시기' });
+  expect(now(game)).toEqual(morning);
+  expect(blindDateAppointments(game, now(game))).toMatchObject(appointment);
 
   await expect(game.commands!.skipToday(morning.day, true))
     .resolves.toMatchObject({ ok: true, at: { day: morning.day + 1, minute: TIME.wakeMinute } });
@@ -155,7 +163,9 @@ it('새로 잡은 주말 산책은 한 번만 옮기고 현금이 마이너스�
   await chooseBlindDateCard(game, 'tea', 'walk');
   at(game, 8, TIME.preOpen);
   await chooseBlindDateCard(game, 'continue', 'weekend');
-  expect(blindDateAppointments(game, now(game))).toMatchObject([{ id: 'weekend-walk', date: '2026-01-24' }]);
+  expect(blindDateAppointments(game, now(game))).toEqual([{ id: 'weekend-walk', date: '2026-01-24', title: '같이 걷는다' }]);
+  const morning = at(game, 9, TIME.wakeMinute);
+  await expect(game.commands!.skipToday(morning.day, false)).resolves.toEqual({ ok: false, warning: '주말 · 같이 걷는다' });
   at(game, 9, TIME.afterClose);
   await expect(rescheduleBlindDateWeekend(game)).resolves.toBe(true);
   expect(blindDateAppointments(game, now(game))).toMatchObject([{ id: 'weekend-walk', date: '2026-01-31' }]);

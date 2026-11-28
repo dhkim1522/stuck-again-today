@@ -12,6 +12,7 @@ import {
   type BlindDateChoice, type BlindDateDecision, type BlindDateStep, type BlindDateWindow,
 } from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
+import { appointmentSkipLabel } from './format.ts';
 import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 
 export const BLIND_DATE_ID = 'blind-date';
@@ -127,20 +128,23 @@ export function blindDateWeekend(game: Game, t: GameTime) {
   };
 }
 
+function blindDateAppointment(game: Game, window: BlindDateWindow) {
+  const { step, from, weekendDate } = window;
+  const date = game.world.calendar.dateOf(from.day);
+  if (isWeekend(step)) return {
+    id: step, date: weekendDate ?? date,
+    title: WEEKEND_PLACES[BLIND_DATE_WEEKENDS[step].place].title,
+  };
+  const card = cardCopy(step, window);
+  const title = step === 'closing-visit' ? card.actions[0]!.label : card.title;
+  return { id: step, date, title, minute: from.minute };
+}
+
 /** 확정된 만남만 실제 활동을 열 수 있는 기간 동안 일정에 올린다. */
 export function blindDateAppointments(game: Game, t: GameTime) {
   return openWindows(game)
     .filter(window => window.promised && compareTime(t, window.until) < 0)
-    .map(window => {
-      const { step, from, weekendDate } = window;
-      if (isWeekend(step)) return {
-        id: step, date: weekendDate ?? game.world.calendar.dateOf(from.day),
-        title: WEEKEND_PLACES[BLIND_DATE_WEEKENDS[step].place].title,
-      };
-      const card = cardCopy(step, window);
-      const title = step === 'closing-visit' ? card.actions[0]!.label : card.title;
-      return { id: step, date: game.world.calendar.dateOf(from.day), title, minute: from.minute };
-    })
+    .map(window => blindDateAppointment(game, window))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.minute ?? 0) - (b.minute ?? 0));
 }
 
@@ -155,9 +159,8 @@ export function nextBlindDateMinute(game: Game, from: GameTime): number | undefi
 export function blindDateSkipWarning(game: Game, from: GameTime, to: GameTime): string | undefined {
   const windows = openWindows(game).filter(w => compareTime(from, w.until) < 0 &&
     (compareTime(w.from, to) < 0 && w.from.day === from.day || compareTime(w.until, to) <= 0));
-  if (windows.some(w => w.step === 'weekend')) return '주말에 소개팅 약속이 있어요.';
-  if (windows.some(w => isWeekend(w.step))) return '주말에 함께 걷기로 했어요.';
-  if (windows.some(w => w.promised)) return '오늘 만나기로 한 약속이 있어요.';
+  const appointment = windows.find(w => w.step === 'weekend') ?? windows.find(w => isWeekend(w.step)) ?? windows.find(w => w.promised);
+  if (appointment) return appointmentSkipLabel(blindDateAppointment(game, appointment), game.world.calendar.dateOf(from.day));
   if (windows.some(w => w.step === 'retirement-reflection')) return BLIND_DATE_RETIREMENT_COPY.reflectionWarning;
   if (windows.length) return '소개팅 이야기에서 고를 수 있는 선택이 있어요.';
 }

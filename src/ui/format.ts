@@ -1,6 +1,7 @@
 // 화면에 쓰는 숫자·날짜 모양
 
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
+import { formatMinute } from '../engine/clock.ts';
 
 /** 1234567 → '1,234,567' */
 export function won(n: number): string {
@@ -38,4 +39,10 @@ export function newsTag(tag: string): string {
 export function dateLabel(date: string): string {
   const [, m, d] = date.split('-').map(Number) as [number, number, number];
   return `${m}월 ${d}일 ${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]}`;
+}
+
+export function appointmentSkipLabel({ date, title, minute }: { date: string; title: string; minute?: number }, today: string): string {
+  if (minute === undefined) return `주말 · ${title}`;
+  const day = date === today ? '오늘' : `${dateLabel(date)}요일`;
+  return `${day} ${formatMinute(minute)} · ${title}`;
 }

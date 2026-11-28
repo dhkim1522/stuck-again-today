@@ -36,7 +36,7 @@ function morning(date: string = FIRST_CHAPTER.entryDate, facts: LifeFact[] = [],
 it('첫날 약속은 확인하고, 경고만 닫으면 날짜와 장부가 그대로다', async () => {
   const { game, day, write } = morning();
   const original = structuredClone(game.account);
-  await expect(game.commands!.skipToday(day, false)).resolves.toMatchObject({ ok: false, warning: expect.stringContaining('동기') });
+  await expect(game.commands!.skipToday(day, false)).resolves.toEqual({ ok: false, warning: '오늘 저녁에 동기와 약속이 있어요.' });
   expect(game.account).toEqual(original);
   expect(write).not.toHaveBeenCalled();
   await expect(game.commands!.skipToday(day, true)).resolves.toMatchObject({ ok: true, at: { day: day + 1, minute: TIME.wakeMinute } });
@@ -46,14 +46,23 @@ it('첫날 약속은 확인하고, 경고만 닫으면 날짜와 장부가 그�
 it('주말 소개팅을 알리고 오늘 넘기기를 확정하면 지난 약속은 일정에서 빠진다', async () => {
   const { game, day, write } = morning('2026-01-16', [{ id: 'blind-date-offer-yes', storyId: 'blind-date',
     kind: 'choice', chapter: 1, age: 29, date: '2026-01-13', text: '주말에 만나기로 했다.' }]);
-  const appointment = [{ id: 'weekend', date: '2026-01-17' }];
+  const appointment = [{ id: 'weekend', date: '2026-01-17', title: '소개팅 나가기' }];
   expect(blindDateAppointments(game, game.clock.game)).toMatchObject(appointment);
-  await expect(game.commands!.skipToday(day, false)).resolves.toMatchObject({ ok: false, warning: expect.stringContaining('주말') });
+  await expect(game.commands!.skipToday(day, false)).resolves.toEqual({ ok: false, warning: '주말 · 소개팅 나가기' });
   expect(write).not.toHaveBeenCalled();
   expect(blindDateAppointments(game, game.clock.game)).toMatchObject(appointment);
   await expect(game.commands!.skipToday(day, true))
     .resolves.toMatchObject({ ok: true, at: { day: day + 1, minute: TIME.wakeMinute } });
   expect(blindDateAppointments(game, game.clock.game)).toEqual([]);
+});
+
+it('약속 확정 전에는 일반 선택 경고를 표시한다', async () => {
+  const { game, day, write } = morning('2026-01-13');
+  await expect(game.commands!.skipToday(day, false)).resolves.toEqual({
+    ok: false, warning: '소개팅 이야기에서 고를 수 있는 선택이 있어요.',
+  });
+  expect(blindDateAppointments(game, game.clock.game)).toEqual([]);
+  expect(write).not.toHaveBeenCalled();
 });
 
 it('중요한 새 결정이 없으면 확인 없이 다음 거래일 아침으로 이동한다', async () => {

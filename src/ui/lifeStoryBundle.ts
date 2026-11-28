@@ -10,7 +10,7 @@ import {
   bundleActive, bundleWindows, missedBundleWindows, resolveBundleChoice, type BundleChoice, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
-import { won } from './format.ts';
+import { appointmentSkipLabel, won } from './format.ts';
 import { now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
 
@@ -69,16 +69,20 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
   });
 }
 
+function bundleAppointment(game: Game, { step, from, card }: BundleWindow) {
+  return { id: step, date: game.world.calendar.dateOf(from.day), title: card.title, minute: from.minute };
+}
+
 export function bundleAppointments(game: Game, at: GameTime) {
-  return openWindows(game).filter(w => w.card.appointment && compareTime(at, w.until) < 0).map(w => ({
-    id: w.step, date: game.world.calendar.dateOf(w.from.day), title: w.card.title, minute: w.from.minute,
-  }));
+  return openWindows(game).filter(w => w.card.appointment && compareTime(at, w.until) < 0).map(w => bundleAppointment(game, w));
 }
 
 export function bundleSkipWarning(game: Game, from: GameTime, to: GameTime) {
   const windows = openWindows(game).filter(w => w.card.warning && from.day >= w.from.day &&
     compareTime(from, w.until) < 0 && compareTime(to, w.until) >= 0);
-  return (windows.find(w => w.card.appointment) ?? windows[0])?.card.warning;
+  const appointment = windows.find(w => w.card.appointment);
+  if (appointment) return appointmentSkipLabel(bundleAppointment(game, appointment), game.world.calendar.dateOf(from.day));
+  return windows[0]?.card.warning;
 }
 
 export function nextBundleMinute(game: Game, at: GameTime) {

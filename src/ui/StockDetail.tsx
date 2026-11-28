@@ -109,6 +109,7 @@ export function StockDetail({
   t,
   id,
   sourceNews,
+  backLabel = '종목 목록으로',
   onBack,
   onChange,
   onNews,
@@ -120,6 +121,7 @@ export function StockDetail({
   id: string;
   /** 기업 속보에서 열린 상세에서 체결되면 결산에 그 판단을 남긴다. */
   sourceNews?: NewsEntry;
+  backLabel?: string;
   onBack: () => void;
   onChange: () => void;
   onNews: (e: NewsEntry) => void;
@@ -171,7 +173,7 @@ export function StockDetail({
               <span className="t9 sub">{sectorName(q.stock)}</span>
             </span>
           }
-          leading={<IconButton icon="back" label="종목 목록으로" className="ic" onClick={onBack} />}
+          leading={<IconButton icon="back" label={backLabel} className="ic" onClick={onBack} />}
           actions={
             <IconButton
               icon="star"

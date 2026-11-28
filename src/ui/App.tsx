@@ -53,7 +53,7 @@ import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
-import { Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
+import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
@@ -491,7 +491,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
-type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean };
+type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean; fromNewsTab?: boolean };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -773,7 +773,7 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   // 뒤로 가기(브라우저·안드로이드): 종목 화면 → 목록 → 폰 닫기, 수첩·설정 닫기. 게임 페이지를 떠나지 않는다 (backstep.ts)
   useBackStep(open, 1, () => setOpen(false));
-  useBackStep(open && view.kind === 'stock' && (tab === 'mine' || tab === 'discover'), 2, () => setView({ kind: 'list' }));
+  useBackStep(open && isPhoneStockDetail(view, tab), 2, () => setView({ kind: 'list' }));
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
@@ -1182,11 +1182,11 @@ export function Play({ game, firstMorning, onLobby }: {
     return () => clearTimeout(id);
   }, [alert]);
   /** 지난 소식을 다시 본다 (뉴스 탭, 종목 화면, 알림에서) */
-  const openNews = (e: NewsEntry) => {
+  const openNews = (e: NewsEntry, fromNewsTab = false) => {
     recordDex(game, e);
     markSeen(game, e.item.id);
     setAlert(null);
-    setShown({ entry: e });
+    setShown({ entry: e, fromNewsTab });
   };
 
   // 시계: 현실 1초마다 지금 게임 시각으로
@@ -1890,7 +1890,7 @@ export function Play({ game, firstMorning, onLobby }: {
       <div className="phone-area">
         {orderNotice ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} /> : visibleAlert && <TopAlert item={visibleAlert} />}
         {!open && guideNote}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onOrderStock={setOrderStock} placingOrder={placingOrder} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onNewsListArticle={entry => openNews(entry, true)} onOrderStock={setOrderStock} placingOrder={placingOrder} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
       </div>
       {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
         <ChapterTestPanel game={game} t={t} closer={moreCloser} onClose={closeChapterPanel}
@@ -2033,8 +2033,9 @@ export function Play({ game, firstMorning, onLobby }: {
             setShown(null);
             setOpen(true);
             if (item.stock) {
-              setTab('mine');
-              setView({ kind: 'stock', id: item.stock, news: shown.preview ? undefined : shown.entry, n: Date.now() });
+              const fromNewsTab = chapterEdition && shown.fromNewsTab && open && tab === 'news';
+              if (!fromNewsTab) setTab('mine');
+              setView({ kind: 'stock', id: item.stock, news: shown.preview ? undefined : shown.entry, n: Date.now(), fromNewsTab });
             } else {
               setTab('discover');
               setView({ kind: 'list' });

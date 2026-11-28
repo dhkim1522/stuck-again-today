@@ -3,6 +3,7 @@ import { compareTime, sleep, type GameTime } from '../engine/clock.ts';
 import { portfolio, sync } from '../engine/player.ts';
 import { blindDateSkipWarning } from './blindDate.ts';
 import { careerSkipWarning } from './careerStory.ts';
+import { bundleSkipWarning } from './lifeStoryBundle.ts';
 import { canGoToWork, now, type Game } from './game.ts';
 
 export type SkipTodayResult =
@@ -27,7 +28,7 @@ export function applySkipToday(game: Game, expectedDay: number, confirmed: boole
 
   if (!confirmed) {
     const todaysChoices = account.cards.filter(card => card.day === from.day && compareTime(card, at) <= 0 && (card.pending || card.missed));
-    const warning = careerSkipWarning(game, from, at) ?? blindDateSkipWarning(game, from, at) ?? (todaysChoices.some(card => card.card === COWORKER_DINNER_ID)
+    const warning = careerSkipWarning(game, from, at) ?? blindDateSkipWarning(game, from, at) ?? bundleSkipWarning(game, from, at) ?? (todaysChoices.some(card => card.card === COWORKER_DINNER_ID)
       ? '오늘 저녁에 동기와 약속이 있어요.'
       : todaysChoices.length > 0
         ? '오늘 직접 고를 수 있는 생활 이벤트가 있어요.'

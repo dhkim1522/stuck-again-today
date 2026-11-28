@@ -1,6 +1,7 @@
 import type { GameTime } from './clock.ts';
 import type { BlindDateOption, BlindDateStep } from './blindDateWindows.ts';
 import type { CareerChoice } from './careerStory.ts';
+import type { BundleChoice, BundleStep } from './lifeStoryBundle.ts';
 
 /** Increment when cash, clock, or settlement rules change. Market fingerprints are separate. */
 export const LIFE_RULESET = 'life-cash-annual-v1';
@@ -15,6 +16,7 @@ export type LifeInput =
   | { kind: 'story'; at: GameTime; step: BlindDateStep; accept: boolean }
   | { kind: 'story'; at: GameTime; step: BlindDateStep; option: BlindDateOption }
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
+  | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice }
   | { kind: 'settle'; at: GameTime; expectedCash: number };
 
 export interface LifeEnrollment {

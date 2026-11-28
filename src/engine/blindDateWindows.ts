@@ -13,7 +13,7 @@ const EVENING = 18 * 60;
 const STEPS = [
   'offer', 'weekend', 'contact', 'tea', 'continue', 'weekend-walk', 'connection',
   'reconnect', 'reunion', 'reunion-follow-up', 'reunion-weekend', 'relationship',
-  'april', 'housing', 'housing-follow-up', 'retirement', 'retirement-walk', 'closing', 'closing-visit',
+  'april', 'housing', 'housing-follow-up', 'retirement', 'retirement-walk', 'retirement-reflection', 'closing', 'closing-visit',
 ] as const;
 const OPTIONS = [
   'first', 'tea', 'walk', 'weekend', 'reschedule', 'occasional', 'dating', 'end', 'message',
@@ -23,6 +23,7 @@ export type BlindDateStep = typeof STEPS[number];
 export type BlindDateOption = typeof OPTIONS[number];
 export type BlindDateChoice = boolean | BlindDateOption;
 export type BlindDateRelationship = 'none' | 'met' | 'occasional' | 'dating' | 'ended';
+export type BlindDateHousingMemory = 'quote' | 'defer' | 'apart';
 type VisitPlan = 'together' | 'alone' | 'walk';
 
 export const isBlindDateStep = (step: unknown): step is BlindDateStep => STEPS.some(id => id === step);
@@ -57,6 +58,7 @@ export interface BlindDateWindow extends Dates {
   plan?: VisitPlan;
   retry?: Dates;
   bookingUntil?: GameTime;
+  housingMemory?: BlindDateHousingMemory;
 }
 
 /**
@@ -96,6 +98,7 @@ const MISSED: Record<BlindDateStep, string> = {
   'housing-follow-up': '함께 살 집에 대한 결정을 내리지 못했다.',
   retirement: '마지막 월급을 받은 뒤 새로운 일정을 잡지 않았다.',
   'retirement-walk': '은퇴를 앞두고 함께 걷기로 한 약속은 이루어지지 않았다.',
+  'retirement-reflection': '예전 이야기를 돌아볼 기회가 지나갔다.',
   closing: '카페의 마지막 영업 소식에 답하지 못했다.',
   'closing-visit': '폐점 전에 가기로 한 약속을 지키지 못했다.',
 };
@@ -109,7 +112,7 @@ export function blindDateWindows(
   const windows: BlindDateWindow[] = [];
 
   function add(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[],
-    extra: Pick<BlindDateWindow, 'promised' | 'retry' | 'bookingUntil' | 'plan'> = {}) {
+    extra: Pick<BlindDateWindow, 'promised' | 'retry' | 'bookingUntil' | 'plan' | 'housingMemory'> = {}) {
     const resolved = options.some(choice => choice !== 'reschedule' &&
       has(step, blindDateResult(step, choice, extra.plan))) || has(step, 'missed');
     if (resolved) return;
@@ -186,15 +189,21 @@ export function blindDateWindows(
     }
     if (has('housing', 'view')) add('housing-follow-up', { from, until }, ['quote', 'defer']);
   }
-  if (age === 55 && (relationship === 'dating' || relationship === 'occasional')) {
+  if (age === 55 && (relationship === 'dating' || relationship === 'occasional' || has('april', 'end'))) {
     let payday = deadline.day;
     while (payday >= start && !specialDaysOf(calendar, payday, start).includes('payday')) payday--;
     if (payday >= start) {
       const walkDay = payday + 2;
       const walk = { from: { day: walkDay, minute: TIME.regularOpen }, until: { day: walkDay, minute: 12 * 60 } };
-      add('retirement', { from: { day: payday, minute: MONEY.morningMinute }, until: walk.from },
-        relationship === 'dating' ? ['walk', 'message', false] : ['message', false]);
-      if (has('retirement', 'walk')) promised('retirement-walk', walk, ['walk', 'reschedule', false]);
+      const dates = { from: { day: payday, minute: MONEY.morningMinute }, until: walk.from };
+      const housingMemory = has('housing-follow-up', 'quote') ? 'quote' : has('housing-follow-up', 'defer') ? 'defer'
+        : has('april', 'yes') && has('housing', 'apart') ? 'apart' : undefined;
+      if (relationship === 'ended') {
+        add('retirement-reflection', dates, [true], { housingMemory });
+      } else {
+        add('retirement', dates, relationship === 'dating' ? ['walk', 'message', false] : ['message', false], { housingMemory });
+        if (has('retirement', 'walk')) promised('retirement-walk', walk, ['walk', 'reschedule', false]);
+      }
     }
   }
   if (age === 67) {

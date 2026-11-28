@@ -165,7 +165,7 @@ const chronicleRoutes = [
         "text": "동기가 소개팅을 제안했다."
       },
       {
-        "asset": "early/separate",
+        "asset": "alley",
         "text": "이번엔 사양했다."
       },
       {
@@ -355,7 +355,7 @@ const chronicleRoutes = [
         "text": "이번에는 함께 살 집을 알아봤다. 보증금과 월세 앞에서 둘 다 잠깐 조용해졌다."
       },
       {
-        "asset": "early/separate",
+        "asset": "early/walk",
         "text": "그해에는 견적을 확인하는 데까지 갔다."
       }
     ]

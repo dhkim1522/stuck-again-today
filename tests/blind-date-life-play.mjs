@@ -127,6 +127,7 @@ try {
 } catch (error) {
   errorStatus = 1;
   console.error(error);
+  if (chrome?.logs.length) console.error(chrome.logs);
 } finally {
   chrome?.close();
   await Promise.race([server.close(), sleep(2500)]);
@@ -186,15 +187,28 @@ async function weekend(step, label, fact) {
 async function transition(route, from, next) {
   const { deadline } = await progress();
   await jump(deadline.day, deadline.minute + 1);
+  await poll(() => chrome.eval('!!document.querySelector(".chapter-interlude-copy p")'), from + ' interlude');
+  assert.ok(await chrome.eval('!document.querySelector(".chapter-arrival")'), '재생 중에는 도착 나이가 표시되지 않는다.');
+  assert.equal((await progress()).phase, 'choice');
+  await tap('일시정지', '.chapter-interlude-controls');
+  const story = [];
+  for (let shot = 0; shot < 3; shot++) {
+    story.push(await poll(() => chrome.eval('document.querySelector(".chapter-interlude-copy p")?.textContent'), 'interlude text'));
+    await tap('다음 ›', '.chapter-interlude-controls');
+  }
+  assert.equal(new Set(story).size, 3, '세 컷의 이야기를 확인한다.');
   await poll(() => chrome.eval('document.querySelector(".chapter-arrival h1")?.innerText.startsWith(' + JSON.stringify(next + '세') + ')'),
     from + ' -> ' + next + ' transition');
+  assert.ok(await chrome.eval('document.querySelector(".chapter-interlude-morning .clock").textContent.includes("07:00")'));
+  const arrived = await progress();
+  assert.equal(arrived.phase, 'arrival');
+  assert.equal(arrived.clock.minute, 7 * 60);
   if (from === 29 || from === 55) {
-    await poll(async () => await chrome.eval('(' + canvasReady.toString() + ')()'), 'transition canvas');
     await chrome.shot(resolve(shots, route + '-' + from + '-' + next + '.png'));
   }
-  await tap('다음 아침', '.chapter-arrival');
-  await poll(async () => (await progress()).age === next &&
-    await chrome.eval('!!document.querySelector(".hud .clock")'), next + ' morning');
+  await tap('닫기', '.chapter-arrival');
+  await poll(async () => (await progress()).phase === 'playing' &&
+    await chrome.eval('!document.querySelector(".chapter-interlude-morning") && !!document.querySelector(".hud .clock")'), next + ' morning');
   console.log('  entered', next);
 }
 
@@ -288,13 +302,6 @@ async function jump(day, minute) {
   await chrome.eval('(' + setStoryClock.toString() + ')(' + day + ',' + minute + ')');
 }
 
-function canvasReady() {
-  const canvas = document.querySelector('.chapter-landscape #scene');
-  if (!canvas) return false;
-  const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-  return pixels.some((value, i) => i % 4 === 0 && Math.abs(value - pixels[0]) > 50 && pixels[i + 3] === 255);
-}
-
 function popupClose() {
   const labels = [
     '결산 닫기', '복귀 요약 닫기', '지난 소식 그림 닫기', '속보 닫기', '뉴스 닫기',
@@ -340,7 +347,7 @@ async function readProgress() {
   const calendar = new Calendar(progress.market.startDate, HOLIDAYS);
   const deadline = chapterDeadline(calendar, progress.account.startDay);
   const ids = progress.facts.map(f => f.id);
-  return { age: progress.age, ids, deadline, clock: progress.play.clock.game,
+  return { age: progress.age, phase: progress.phase, ids, deadline, clock: progress.play.clock.game,
     runId: progress.runId, charges: progress.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount),
     windows: blindDateWindows(progress.age, progress.account.startDay, deadline, ids, calendar) };
 }

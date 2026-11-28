@@ -1,42 +1,4 @@
 .chapter-record-list { max-height: calc(100% - 52px); overflow-y: auto; }
 .chapter-save-status { padding: 12px; text-align: center; }
 .chapter-save-status p { margin: 0; word-break: keep-all; }
-.chapter-landscape .lobby-actions p, .chapter-landscape h1 { margin: 0; }
-.chapter-landscape .chapter-arrival {
-  gap: 9px;
-  max-height: calc(100% - 46px);
-  overflow-y: auto;
-  background: var(--sheet);
-}
-.chapter-arrival h1 {
-  font-size: 24px;
-  line-height: 30px;
-  word-break: keep-all;
-}
-.chapter-arrival-note {
-  display: grid;
-  gap: 6px;
-  padding: 11px 12px;
-  border: 1px solid var(--edge);
-  background: #263249;
-  font-size: 18px;
-  line-height: 24px;
-  word-break: keep-all;
-}
-.chapter-arrival-note .chapter-arrival-date {
-  color: var(--sun);
-  font-size: 16px;
-  line-height: 21px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.chapter-arrival-morning { color: #d2d7dc; }
-.chapter-arrival .chapter-settlement :is(h2, dl) { font-size: 16px; line-height: 20px; }
-.chapter-arrival .btn { font-size: 20px; }
-
-.chapter-settlement { padding-top: 8px; border-top: 1px solid var(--line); }
-.chapter-settlement h2 { margin: 0 0 6px; }
-.chapter-settlement dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
-.chapter-settlement dt { color: var(--sub); }
-.chapter-settlement dd { margin: 0; text-align: right; }
 .chapter-record-list button small { display: block; margin-top: 4px; color: var(--sub); }

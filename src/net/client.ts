@@ -22,15 +22,17 @@ export interface TokenStore {
   set(token: string | null): void;
 }
 
-const TOKEN_KEY = 'stuck-again-today:session';
+export const TOKEN_KEY = 'stuck-again-today:session';
 
 /** 브라우저 저장 (막혀 있으면 이번 창에서만 기억) */
 function browserStore(): TokenStore {
   let mem: string | null = null;
+  let memoryOnly = false;
   return {
     get() {
+      if (memoryOnly) return mem;
       try {
-        return localStorage.getItem(TOKEN_KEY) ?? mem;
+        return localStorage.getItem(TOKEN_KEY);
       } catch {
         return mem;
       }
@@ -40,8 +42,10 @@ function browserStore(): TokenStore {
       try {
         if (token) localStorage.setItem(TOKEN_KEY, token);
         else localStorage.removeItem(TOKEN_KEY);
+        memoryOnly = false;
       } catch {
         // 저장이 막혔으면 이번 창에서만
+        memoryOnly = true;
       }
     },
   };
@@ -76,12 +80,17 @@ export function setDevNow(ms: number | null): void {
 
 const TIMEOUT_MS = 10_000;
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const base = serverUrl();
+export interface RequestOptions {
+  base?: string;
+  token?: string | null;
+}
+
+export async function request<T>(method: string, path: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  const base = options?.base ?? serverUrl();
   if (!base) throw new NetError('offline');
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const token = getToken();
+  const token = options?.token === undefined ? getToken() : options.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (devNow != null) headers['X-Dev-Now'] = String(devNow);
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -103,7 +112,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   if (!res.ok) {
     const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
     // 서버가 토큰을 모르면(만료·로그아웃) 버린다
-    if (res.status === 401 && d.error === 'need-login') setToken(null);
+    if (res.status === 401 && d.error === 'need-login' && token === getToken()) setToken(null);
     throw new NetError((d.error as ErrorCode) ?? 'server', res.status, d);
   }
   return data as T;

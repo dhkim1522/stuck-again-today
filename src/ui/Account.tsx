@@ -4,16 +4,18 @@
 // 가입하면 복구 코드를 한 번 보여 주고, 브라우저에서 지문 로그인(패스키)을 쓸 수 있으면 권한다.
 // 서버 쪽 일은 social.ts만 부른다.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { normalizeLoginId, checkPasswordConfirm, checkLoginId, checkNickname, checkPassword, FIELD_TEXT } from '../net/validate.ts';
 import { Icon } from './art.tsx';
 import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
-import { social, type LoginResult, type NetTrouble } from './social.ts';
+import { social, type LoginResult, type NetTrouble, type SocialApi } from './social.ts';
 import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TextButton } from './UiChrome.tsx';
 
 export type AccountStep = 'signup' | 'recovery' | 'passkey' | 'login' | 'reset';
 
+export type AccountActions = Pick<SocialApi, 'idAvailable' | 'signup' | 'login' | 'canPasskey' | 'hasPasskey' |
+  'addPasskey' | 'loginPasskey' | 'resetPassword'>;
 
 /** 복구 코드 "K7QM2X9PW4TB" → "K7QM 2X9P W4TB" */
 const spaced = (c: string) => c.replace(/(.{4})(?=.)/g, '$1 ');
@@ -25,9 +27,16 @@ const DEV_RECOVERY = 'K7QM2X9PW4TB';
  * 계정 창. start부터 시작해 다 되면 onDone(가입·로그인 뒤 처음 누르려던 곳으로), 닫으면 onClose.
  * 가입 → 복구 코드 → (지문 권유) → 끝. 로그인 → 끝, 비밀번호를 잊었어요 → 새 비밀번호 → 로그인.
  */
-export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; onDone: () => void; onClose: () => void }) {
+export function AccountFlow({ start, onDone, onClose, account }: {
+  start: AccountStep; onDone: () => void; onClose: () => void; account?: AccountActions;
+}) {
+  const actions = account ?? social;
   const [step, setStep] = useState<AccountStep>(start);
   const [recovery, setRecovery] = useState(DEV_RECOVERY);
+  const dialog = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (account) dialog.current?.focus({ preventScroll: true });
+  }, [account, step]);
   // 닫기(X·덮개)와 끝(가입·로그인 뒤)은 같은 길로 사라진 뒤 부른다
   const after = useRef(onClose);
   const [leaving, leave] = useLeave(() => after.current());
@@ -42,7 +51,7 @@ export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; on
   const still = devFlags.includes('still');
   // 지문 권유는 이 기기가 쓸 수 있을 때만
   const afterRecovery = async () => {
-    if (await social.canPasskey()) setStep('passkey');
+    if (await actions.canPasskey()) setStep('passkey');
     else finish();
   };
   // 복구 코드를 보는 동안은 덮개를 눌러도 닫히지 않는다 (한 번만 보여 준다)
@@ -52,16 +61,20 @@ export function AccountFlow({ start, onDone, onClose }: { start: AccountStep; on
     close();
   };
   let body: ReactNode;
-  if (step === 'signup') body = <Signup onClose={close} onLogin={() => setStep('login')} onDone={(r) => (setRecovery(r), setStep('recovery'))} />;
+  if (step === 'signup') body = <Signup actions={actions} nicknameNote={account ? undefined : '친구에게 보이는 이름'}
+    onClose={close} onLogin={() => setStep('login')} onDone={(r) => (setRecovery(r), setStep('recovery'))} />;
   else if (step === 'recovery') body = <Recovery code={recovery} onDone={() => void afterRecovery()} />;
-  else if (step === 'passkey') body = <Passkey onDone={finish} />;
-  else if (step === 'login') body = <Login onClose={close} onReset={() => setStep('reset')} onDone={finish} />;
-  else body = <Reset onBack={() => setStep('login')} />;
+  else if (step === 'passkey') body = <Passkey actions={actions} onDone={finish} />;
+  else if (step === 'login') body = <Login actions={actions} onClose={close} onReset={() => setStep('reset')} onDone={finish}
+    onSignup={account ? () => setStep('signup') : undefined} />;
+  else body = <Reset actions={actions} onBack={() => setStep('login')} />;
   const label = { signup: '간단 가입', recovery: '복구 코드', passkey: '지문 로그인', login: '로그인', reset: '비밀번호 다시 정하기' }[step];
   return (
-    <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}>
+    <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}
+      onKeyDown={account ? event => { if (event.key === 'Escape') scrim(); } : undefined}>
       <div className="scrim" onClick={scrim} />
-      <Panel key={step} className={`modal ac-modal${step === 'passkey' ? ' passkey' : ''}`} role="dialog" aria-label={label}>
+      <Panel key={step} ref={dialog} className={`modal ac-modal${step === 'passkey' ? ' passkey' : ''}`}
+        role="dialog" aria-label={label} aria-modal={account ? true : undefined} tabIndex={account ? -1 : undefined}>
         {body}
       </Panel>
     </div>
@@ -92,7 +105,9 @@ const Warn = ({ text }: { text: string | null }) => (text ? <span className="t9 
  * 간단 가입: 아이디(로그인용, 남에게 안 보임)·닉네임(친구에게 보이는 이름)·비밀번호·비밀번호 확인.
  * 칸마다 입력하는 동안 바로 검사해 틀리면 칸 아래에 짧게(빈 칸은 아직 묻지 않는다). 모두 맞을 때만 가입 단추가 눌린다.
  */
-function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: () => void; onDone: (recovery: string) => void }) {
+function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
+  actions: AccountActions; nicknameNote?: string; onClose: () => void; onLogin: () => void; onDone: (recovery: string) => void;
+}) {
   const [id, setId] = useState(devFlags.includes('taken') ? 'eunbin' : '');
   const [nick, setNick] = useState('');
   const [pw, setPw] = useState('');
@@ -107,12 +122,12 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
     setFree(undefined);
     if (!id || checkLoginId(id)) return;
     let alive = true;
-    const timer = setTimeout(() => void social.idAvailable(id).then((ok) => alive && setFree(ok)), 250);
+    const timer = setTimeout(() => void actions.idAvailable(id).then((ok) => alive && setFree(ok)), 250);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [id]);
+  }, [actions, id]);
   useEffect(() => setOffline(false), [id, nick, pw, pw2]);
   const nickErr = nick ? checkNickname(nick) : null;
   const pwErr = pw ? checkPassword(pw, id) : null;
@@ -121,7 +136,7 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
   const go = async () => {
     if (!ok) return;
     setBusy(true);
-    const r = await social.signup(id, nick, pw);
+    const r = await actions.signup(id, nick, pw);
     setBusy(false);
     if (r.ok) onDone(r.recovery);
     else if (r.reason === 'offline') setOffline(true);
@@ -149,7 +164,7 @@ function Signup({ onClose, onLogin, onDone }: { onClose: () => void; onLogin: ()
         onChange={(e) => setId(normalizeLoginId(e.target.value).replace(/\s/g, ''))}
       />
       <Warn text={idErr ?? (free === false ? FIELD_TEXT.loginIdTaken : null)} />
-      <Lab name="닉네임" note="친구에게 보이는 이름" />
+      <Lab name="닉네임" note={nicknameNote} />
       <input className="ac-field px6 t11" maxLength={12} placeholder="이름" autoComplete="nickname" aria-label="닉네임" value={nick} onChange={(e) => setNick(e.target.value)} />
       <Warn text={nickErr} />
       <Lab name="비밀번호" />
@@ -197,7 +212,7 @@ function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
   );
 }
 
-function Passkey({ onDone }: { onDone: () => void }) {
+function Passkey({ actions, onDone }: { actions: AccountActions; onDone: () => void }) {
   return (
     <>
       <Icon name="fingerprint" size={64} className="ac-fp" />
@@ -210,7 +225,7 @@ function Passkey({ onDone }: { onDone: () => void }) {
         <ActionButton onClick={onDone}>
           나중에
         </ActionButton>
-        <ActionButton variant="primary" onClick={() => void social.addPasskey().then(onDone)}>
+        <ActionButton variant="primary" onClick={() => void actions.addPasskey().then(onDone)}>
           좋아요
         </ActionButton>
       </ActionRow>
@@ -218,13 +233,15 @@ function Passkey({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () => void; onDone: () => void }) {
+function Login({ actions, onClose, onReset, onDone, onSignup }: {
+  actions: AccountActions; onClose: () => void; onReset: () => void; onDone: () => void; onSignup?: () => void;
+}) {
   const [id, setId] = useState(devFlags.includes('login') ? 'donghyun' : '');
   const [pw, setPw] = useState('');
   // 틀렸거나(wrong) 서버 사정(offline·locked). 고치면 지운다
   const [wrong, setWrong] = useState<Exclude<LoginResult, 'ok'> | false>(devFlags.includes('wrong') ? 'wrong' : false);
   const go = async () => {
-    const r = await social.login(id, pw);
+    const r = await actions.login(id, pw);
     if (r === 'ok') onDone();
     else setWrong(r);
   };
@@ -245,8 +262,8 @@ function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () 
       <ActionButton type="submit" variant="primary" className="ac-go" disabled={!id.trim() || !pw}>
         로그인
       </ActionButton>
-      {social.hasPasskey() && (
-        <ActionButton className="ac-fpbtn" onClick={() => void social.loginPasskey().then((ok) => ok && onDone())}>
+      {actions.hasPasskey() && (
+        <ActionButton className="ac-fpbtn" onClick={() => void actions.loginPasskey().then((ok) => ok && onDone())}>
           <Icon name="fingerprint" size={26} />
           지문으로 로그인
         </ActionButton>
@@ -254,11 +271,12 @@ function Login({ onClose, onReset, onDone }: { onClose: () => void; onReset: () 
       <TextButton onClick={onReset}>
         비밀번호를 잊었어요
       </TextButton>
+      {onSignup && <TextButton onClick={onSignup}>간단 가입</TextButton>}
     </form>
   );
 }
 
-function Reset({ onBack }: { onBack: () => void }) {
+function Reset({ actions, onBack }: { actions: AccountActions; onBack: () => void }) {
   const [id, setId] = useState('');
   const [code, setCode] = useState('');
   const [pw, setPw] = useState('');
@@ -266,7 +284,7 @@ function Reset({ onBack }: { onBack: () => void }) {
   const ok = id.trim().length > 0 && code.replace(/\s/g, '').length === 12 && !checkPassword(pw, id);
   const go = async () => {
     if (!ok) return;
-    const r = await social.resetPassword(id, code, pw);
+    const r = await actions.resetPassword(id, code, pw);
     if (r === 'ok') onBack();
     else setWrong(r);
   };

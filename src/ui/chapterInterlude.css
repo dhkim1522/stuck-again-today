@@ -1,0 +1,112 @@
+.chapter-interlude,
+.chapter-interlude-morning { background: #101722; isolation: isolate; }
+
+.chapter-interlude-pictures,
+.chapter-interlude-shade { position: absolute; inset: 0; pointer-events: none; }
+.chapter-interlude-pictures img {
+  position: absolute;
+  left: 50%;
+  bottom: -3%;
+  width: auto;
+  height: max(844px, 106%);
+  max-width: none;
+  translate: -50% 0;
+  opacity: 0;
+  image-rendering: pixelated;
+}
+.chapter-interlude-pictures img.current { opacity: 1; }
+.chapter-interlude .chapter-interlude-pictures img {
+  transition: opacity 1.5s ease;
+  animation: chapter-interlude-drift 18s ease-in-out infinite alternate;
+}
+.chapter-interlude[data-paused="true"] img { animation-play-state: paused; }
+@keyframes chapter-interlude-drift {
+  from { transform: scale(1.02) translate3d(-0.5%, 0, 0); }
+  to { transform: scale(1.09) translate3d(0.5%, -0.5%, 0); }
+}
+.chapter-interlude-shade {
+  background: linear-gradient(180deg, #070c1660, #080c1580 48%, #070c16a1);
+}
+.chapter-interlude-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  padding: 70px 28px;
+  pointer-events: none;
+}
+.chapter-interlude-copy p {
+  margin: 0;
+  color: #f9f4e9;
+  font: 25px/1.8 "Nanum Myeongjo", Batang, "AppleMyungjo", serif;
+  letter-spacing: -0.045em;
+  word-break: keep-all;
+  text-wrap: balance;
+  text-align: center;
+  text-shadow: 0 2px 5px #000, 0 4px 25px #000, 0 0 42px #000;
+  animation: chapter-interlude-words 0.65s ease both;
+}
+@keyframes chapter-interlude-words {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.chapter-interlude-controls {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  color: #fff;
+  font-size: 14px;
+  text-shadow: 0 2px 8px #000;
+}
+.chapter-interlude-controls button {
+  min-width: var(--touch-size, 44px);
+  min-height: var(--touch-size, 44px);
+  border: 0;
+  padding: 0 9px;
+  background: #101722c7;
+  color: inherit;
+  font: inherit;
+}
+.chapter-interlude-progress { display: flex; gap: 7px; }
+.chapter-interlude-progress i { width: 22px; height: 2px; background: #ffffff60; }
+.chapter-interlude-progress .current { background: var(--sun); }
+
+.chapter-interlude-summary {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px 22px;
+  background: #0b102046;
+}
+.chapter-interlude-morning .chapter-arrival {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.chapter-arrival :is(h1, p) { margin: 0; }
+.chapter-arrival h1 { font-size: 24px; line-height: 30px; word-break: keep-all; }
+.chapter-interlude-morning .chapter-arrival-date { color: var(--sun); }
+.chapter-interlude-morning .btn { min-height: var(--touch-size, 44px); }
+.chapter-settlement { padding-top: 8px; border-top: 1px solid var(--line); }
+.chapter-settlement h2 { margin: 0 0 6px; font-size: 16px; }
+.chapter-settlement dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+.chapter-settlement dt { color: var(--sub); }
+.chapter-settlement dd { margin: 0; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-interlude .chapter-interlude-pictures img,
+  .chapter-interlude-copy p { animation: none; transition: none; }
+}

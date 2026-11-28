@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DEFAULT_APPEARANCE, type CharacterAppearance } from '../data/characterAppearance.ts';
-import { LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
-import { nextLifeMarket } from '../data/lifeMarkets.ts';
-import { dateToEpochDay } from '../engine/calendar.ts';
+import type { CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
 import { lifeServerUrl } from '../net/lifeVerification.ts';
-import { Play, SceneCanvas, Stage, StartView, useAudioUnlock } from './App.tsx';
-import { blindDateTransition } from './blindDatePresentation.ts';
+import { Play, Stage, StartView, useAudioUnlock } from './App.tsx';
+import { ChapterInterlude, ChapterInterludeMorning } from './ChapterInterlude.tsx';
+import { chapterInterludeStory } from './chapterInterludeStory.ts';
 import ChapterEnding from './ChapterEnding.tsx';
 import { ChapterRanking } from './ChapterRanking.tsx';
 import { flushLifeRanks, watchLifeRanks } from './chapterRanking.ts';
@@ -16,17 +15,10 @@ import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type Ch
 import { CharacterSetup } from './CharacterSetup.tsx';
 import { loadCompletedLives } from './chapterStore.ts';
 import { now } from './game.ts';
-import { signedWon, won } from './format.ts';
+import { won } from './format.ts';
 import { saveOpen } from './phoneMode.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterJourney.css';
-
-const LANDSCAPES: Record<number, { name: string; label: string; morning: string }> = {
-  35: { name: 'morningSubwayWinter', label: '출근길 전철 창가', morning: '오늘은 출근길 전철에 오른다.' },
-  45: { name: 'dayOffice', label: '볕이 드는 회사 책상', morning: '오늘은 지금 살고 있는 집에서 아침을 시작한다.' },
-  55: { name: 'subwayGripWinter', label: '마지막 겨울의 출근길', morning: '오늘도 집 열쇠를 챙겨 출근한다.' },
-  67: { name: 'wakeMorningWinter', label: '출근 알람이 사라진 집', morning: '오늘은 출근 알람 없이 아침을 맞는다.' },
-};
 
 type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records' | 'ranking';
 
@@ -41,6 +33,8 @@ export default function ChapterApp() {
   const [appearanceDraft, setAppearanceDraft] = useState<{ runId: string; value: CharacterAppearance }>();
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceSaveFailed, setAppearanceSaveFailed] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [moveFailed, setMoveFailed] = useState(false);
   const appearanceHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const firstMorning = useRef(false);
@@ -68,6 +62,7 @@ export default function ChapterApp() {
   }, [screen]);
 
   const settled = useCallback((next: LifeStage) => {
+    setMoveFailed(false);
     setStage(next);
     const record = endingFor(next);
     if (record) {
@@ -191,47 +186,41 @@ export default function ChapterApp() {
     }
   };
 
-  const nextMorning = async () => {
-    if (!stage || stage.phase === 'playing' || stage.phase === 'intro' || busy.current) return;
+  const finishInterlude = useCallback(async () => {
+    if (stage?.phase !== 'choice' || busy.current) return;
     busy.current = true;
+    setMoving(true);
+    setMoveFailed(false);
     try {
-      let arrival = stage;
-      if (arrival.phase === 'choice') {
-        const moved = await enterNextAge(arrival);
-        if (!moved.ok) { setProblem(moved.reason === 'conflict' ? 'conflict' : 'storageFailure'); return; }
-        arrival = moved.stage;
-        setStage(arrival);
+      const result = await enterNextAge(stage);
+      if (result.ok) setStage(result.stage);
+      else if (result.reason === 'conflict') setProblem('conflict');
+      else if (result.reason === 'unsupportedChapter') setProblem(result.reason);
+      else setMoveFailed(true);
+    } catch { setMoveFailed(true); }
+    finally { setMoving(false); busy.current = false; }
+  }, [stage]);
+
+  const closeArrival = async () => {
+    if (stage?.phase !== 'arrival' || busy.current) return;
+    busy.current = true;
+    setMoving(true);
+    setMoveFailed(false);
+    try {
+      const result = await stage.start();
+      if (!result.ok) {
+        if (result.reason === 'conflict') setProblem('conflict');
+        else setMoveFailed(true);
+        return;
       }
-      const result = await arrival.start();
-      if (!result.ok) { setProblem(result.reason === 'conflict' ? 'conflict' : 'storageFailure'); return; }
       firstMorning.current = false;
       setStage(result.session);
       setScreen('playing');
-    } catch { setProblem('storageFailure'); }
-    finally { busy.current = false; }
+    } catch { setMoveFailed(true); }
+    finally { setMoving(false); busy.current = false; }
   };
 
   const session = stage?.phase === 'playing' ? stage : null;
-  const transition = stage && stage.phase !== 'playing' && stage.phase !== 'intro' ? stage.progress : null;
-  const age = transition && (transition.phase === 'choice' ? LIFE_AGES[transition.chapter] : transition.age);
-  const scene = age && LANDSCAPES[age];
-  const previous = transition?.history.at(-1);
-  const summary = transition?.phase === 'choice' ? {
-    reason: transition.settlement.reason, annual: transition.settlement.annual, startCash: transition.startCash,
-    investment: Math.round((transition.account.realized ?? transition.settlement.quote.realized) - (transition.account.credit?.interest ?? 0)),
-  } : previous && {
-    reason: previous.reason, annual: previous.annual, startCash: previous.startCash,
-    investment: Math.round(previous.realized ?? previous.quote.realized),
-  };
-  const pastChapter = transition && (transition.phase === 'choice' ? transition.chapter : transition.chapter - 1);
-  const pastAge = transition && (transition.phase === 'choice' ? transition.age : previous?.age);
-  const pastFacts = transition?.facts?.filter(fact => fact.chapter === pastChapter) ?? [];
-  const memory = pastAge ? blindDateTransition(pastAge, pastFacts) ?? pastFacts.at(-1)?.text : undefined;
-  const arrivalDate = transition && (transition.phase === 'choice'
-    ? nextLifeMarket(transition.market, transition.chapter)?.entryDate : transition.market.entryDate);
-  const settledDate = transition?.phase === 'choice' ? transition.settlement.date : previous?.date;
-  const years = arrivalDate && settledDate
-    ? Math.round((dateToEpochDay(arrivalDate) - dateToEpochDay(settledDate)) / 365.2425) : undefined;
   return <Stage>
     {problem || screen === 'loading' ? (
       <main className="view lobby"><Panel className="lobby-actions chapter-save-status">
@@ -253,32 +242,12 @@ export default function ChapterApp() {
       <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {
         if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }
       }} />
-    ) : screen === 'transition' && scene && transition ? (
-      <main className="view chapter-landscape">
-        <SceneCanvas frame={() => ({ name: scene.name })} label={scene.label} />
-        <Panel className="lobby-actions lobby-name chapter-arrival">
-          <h1>{age}세 · {scene.label}</h1>
-          <div className="chapter-arrival-note">
-            {arrivalDate && <p className="chapter-arrival-date">
-              <time dateTime={arrivalDate}>{arrivalDate.replaceAll('-', '.')}</time>
-              {years ? ` · 약 ${years}년 뒤` : ''}
-            </p>}
-            {memory && <p>{memory}</p>}
-            <p className="chapter-arrival-morning">{scene.morning}</p>
-          </div>
-          {summary && <section className="chapter-settlement" aria-labelledby="chapter-settlement-heading">
-            <h2 className="t9" id="chapter-settlement-heading">{summary.annual ? '1년 결산' :
-              summary.reason === 'deadline' ? '10거래일째 저녁 8시 결산' :
-              summary.reason === 'goal' ? '투자 수익 20% 달성' : '지난 장 결산'}</h2>
-            <dl className="t9">
-              <dt>투자 손익</dt><dd>{signedWon(summary.investment)}</dd>
-              <dt>생활 수지</dt><dd>{signedWon(transition.account.cash - summary.startCash - summary.investment)}</dd>
-              <dt>이어 온 돈</dt><dd>{won(transition.account.cash)}원</dd>
-            </dl>
-          </section>}
-          <ActionButton variant="primary" onClick={() => void nextMorning()}>다음 아침</ActionButton>
-        </Panel>
-      </main>
+    ) : screen === 'transition' && stage?.phase === 'choice' ? (
+      <ChapterInterlude key={stage.progress.chapter} age={stage.progress.age}
+        story={chapterInterludeStory(stage.progress.age, stage.progress.facts?.filter(fact => fact.chapter === stage.progress.chapter) ?? [])}
+        pending={moving} failed={moveFailed} onComplete={finishInterlude} />
+    ) : screen === 'transition' && stage?.phase === 'arrival' ? (
+      <ChapterInterludeMorning progress={stage.progress} pending={moving} failed={moveFailed} onClose={closeArrival} />
     ) : screen === 'ending' && ending ? (
       <ChapterEnding key={ending.runId} record={ending} rankingBase={rankingBase} initialStep={rereading ? 'story' : 'scene'}
         onDone={() => setScreen(rereading ? 'records' : 'lobby')} />

@@ -39,15 +39,16 @@ export function AccountFlow({ start, onDone, onClose, account }: {
   }, [account, step]);
   // 닫기(X·덮개)와 끝(가입·로그인 뒤)은 같은 길로 사라진 뒤 부른다
   const after = useRef(onClose);
+  const dismissing = useRef(false);
   const [leaving, leave] = useLeave(() => after.current());
-  const close = () => {
-    after.current = onClose;
+  const dismiss = (next: () => void) => {
+    if (dismissing.current) return;
+    dismissing.current = true;
+    after.current = next;
     leave();
   };
-  const finish = () => {
-    after.current = onDone;
-    leave();
-  };
+  const close = () => dismiss(onClose);
+  const finish = () => dismiss(onDone);
   const still = devFlags.includes('still');
   // 지문 권유는 이 기기가 쓸 수 있을 때만
   const afterRecovery = async () => {
@@ -240,10 +241,24 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
   const [pw, setPw] = useState('');
   // 틀렸거나(wrong) 서버 사정(offline·locked). 고치면 지운다
   const [wrong, setWrong] = useState<Exclude<LoginResult, 'ok'> | false>(devFlags.includes('wrong') ? 'wrong' : false);
-  const go = async () => {
-    const r = await actions.login(id, pw);
-    if (r === 'ok') onDone();
-    else setWrong(r);
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const go = async (passkey = false) => {
+    if (pending.current || (!passkey && (!id.trim() || !pw))) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      if (passkey) {
+        if (await actions.loginPasskey()) onDone();
+      } else {
+        const result = await actions.login(id, pw);
+        if (result === 'ok') onDone();
+        else setWrong(result);
+      }
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   };
   return (
     <form
@@ -259,19 +274,19 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
       <Lab name="비밀번호" />
       <input className="ac-field px6 t11" type="password" autoComplete="current-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 비밀번호가 달라요' : TROUBLE[wrong]}</span>}
-      <ActionButton type="submit" variant="primary" className="ac-go" disabled={!id.trim() || !pw}>
+      <ActionButton type="submit" variant="primary" className="ac-go" disabled={busy || !id.trim() || !pw}>
         로그인
       </ActionButton>
       {actions.hasPasskey() && (
-        <ActionButton className="ac-fpbtn" onClick={() => void actions.loginPasskey().then((ok) => ok && onDone())}>
+        <ActionButton className="ac-fpbtn" disabled={busy} onClick={() => void go(true)}>
           <Icon name="fingerprint" size={26} />
           지문으로 로그인
         </ActionButton>
       )}
-      <TextButton onClick={onReset}>
+      <TextButton disabled={busy} onClick={onReset}>
         비밀번호를 잊었어요
       </TextButton>
-      {onSignup && <TextButton onClick={onSignup}>간단 가입</TextButton>}
+      {onSignup && <TextButton disabled={busy} onClick={onSignup}>간단 가입</TextButton>}
     </form>
   );
 }

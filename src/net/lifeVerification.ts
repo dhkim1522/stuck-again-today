@@ -10,9 +10,55 @@ export function lifeServerUrl() {
   return host === 'stuck-again-today.dhplay.workers.dev' ? 'https://stuck-again-today-api.dhplay.workers.dev' : '';
 }
 
+export interface LifeRankingEntry {
+  rank: number;
+  nickname: string;
+  finalNetWorth: number;
+}
+
+export interface LifeRankings {
+  total: number;
+  entries: LifeRankingEntry[];
+  me: LifeRankingEntry | null;
+}
+
 export function claimLifeRun(runId: string, proof: string, connection: { base: string; token: string }) {
   return request<{ runId: string; finalNetWorth: number }>('POST', '/api/life-runs/' + encodeURIComponent(runId) + '/claim',
     { token: proof }, connection);
+}
+
+export function rankLifeRun(runId: string, proof: string, connection: { base: string; token: string }) {
+  return request<{ runId: string; finalNetWorth: number }>('POST', '/api/life-runs/' + encodeURIComponent(runId) + '/rank',
+    { token: proof }, connection);
+}
+
+export async function lifeRankStatus(base: string, runId: string, proof: string) {
+  const status = await request<{ completed: boolean; claimed: boolean; ranked: boolean }>('POST',
+    '/api/life-runs/' + encodeURIComponent(runId) + '/rank-status', { token: proof }, { base, token: null });
+  if (typeof status?.completed !== 'boolean' || typeof status.claimed !== 'boolean' || typeof status.ranked !== 'boolean') {
+    throw new Error('Invalid rank status');
+  }
+  return status;
+}
+
+function isRankingEntry(row: LifeRankingEntry) {
+  return row && Number.isSafeInteger(row.rank) && row.rank > 0 && typeof row.nickname === 'string' &&
+    Number.isSafeInteger(row.finalNetWorth);
+}
+
+export async function fetchLifeRankings(base: string, token: string | null) {
+  const ranking = await request<LifeRankings>('GET', '/api/life-rankings', undefined, { base, token });
+  if (!ranking || !Number.isSafeInteger(ranking.total) || ranking.total < 0 || !Array.isArray(ranking.entries) ||
+      !ranking.entries.every(isRankingEntry) || (ranking.me !== null && !isRankingEntry(ranking.me))) {
+    throw new Error('Invalid ranking response');
+  }
+  return ranking;
+}
+
+/** Pending publication binds to this exact session without storing another copy of its token. */
+export async function lifeRankSession(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export async function enrollLife(): Promise<LifeEnrollment | undefined> {

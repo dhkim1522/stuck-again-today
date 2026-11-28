@@ -16,6 +16,8 @@ type Session = { token: string; me: Me };
 const now = 1_800_000_000_000;
 const replay = { seq: 1, chapter: 5, input: { kind: 'start', speed: 2 } };
 const historical = { runId: randomUUID(), token: newToken() };
+const privateBeforeRanking = { runId: randomUUID(), token: newToken() };
+const currentMarketSet = JSON.stringify(lifeMarkets);
 const migrations = new URL('../migrations/', import.meta.url);
 let dir: string | undefined;
 let platform: PlatformProxy<Pick<Env, 'DB'>> | undefined;
@@ -40,16 +42,37 @@ function post(path: string, body: unknown, session?: string, headers?: Record<st
 const claim = (run: Run, session?: Session, headers?: Record<string, string>) =>
   post(`/api/life-runs/${run.runId}/claim`, { token: run.token }, session?.token, headers);
 
+const rank = (run: Run, session?: Session, headers?: Record<string, string>) =>
+  post(`/api/life-runs/${run.runId}/rank`, { token: run.token }, session?.token, headers);
+
+const status = (run: Run) => post(`/api/life-runs/${run.runId}/rank-status`, { token: run.token });
+
+function rankings(session?: Session, headers?: Record<string, string>, bindings = env) {
+  return worker.fetch(new Request('https://api.example.test/api/life-rankings', {
+    headers: {
+      'X-Dev-Now': String(now),
+      ...(session && { Authorization: 'Bearer ' + session.token }),
+      ...headers,
+    },
+  }), bindings);
+}
+
+async function getRankings(session?: Session) {
+  const response = await rankings(session);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  return response.json();
+}
+
 async function expectError(response: Response, status: number, code: string) {
   expect(response.status).toBe(status);
   expect(await response.json()).toEqual({ error: code, message: code });
 }
 
-async function seedResult(run: Run, completed: number | null, amount: number | null) {
-  // Use a retired ruleset to exercise completion claims without replaying legacy markets.
+async function seedResult(run: Run, completed: number | null, amount: number | null, ruleset = 'old', markets = '[]') {
   await env.DB.prepare(`INSERT INTO verified_lives
-    (id,token_hash,ruleset,markets,state,created_at,seq,completed_at,final_net_worth) VALUES (?,?,'old','[]','{}',?,1,?,?)`)
-    .bind(run.runId, await tokenHash(run.token), now - 100, completed, amount).run();
+    (id,token_hash,ruleset,markets,state,created_at,seq,completed_at,final_net_worth) VALUES (?,?,?,?,'{}',?,1,?,?)`)
+    .bind(run.runId, await tokenHash(run.token), ruleset, markets, now - 100, completed, amount).run();
 }
 
 const saved = (run: Run) => env.DB.prepare(`SELECT completed_at,final_net_worth,seq,claimed_user_id,claimed_at
@@ -80,20 +103,26 @@ beforeAll(async () => {
     const statements = unstable_splitSqlQuery(await readFile(new URL(file, migrations), 'utf8'));
     await env.DB.batch(statements.map(statement => env.DB.prepare(statement)));
     if (file === '0005_verified_lives.sql') {
+      // Use a retired ruleset to exercise completion claims without replaying legacy markets.
       await seedResult(historical, now - 50, 1_234_567);
       await env.DB.prepare('INSERT INTO verified_life_inputs VALUES(?,?,?)')
         .bind(historical.runId, replay.seq, JSON.stringify({ chapter: replay.chapter, input: replay.input })).run();
     }
+    if (file === '0006_verified_life_claim.sql') {
+      const responses = [
+        await post('/api/signup', { ...login, nickname: '완주자' }),
+        await post('/api/signup', { loginId: 'claim_other', password: 'one-ledger-at-a-time2', nickname: '다른회원' }),
+        await post('/api/guest', { nickname: '손님' }),
+      ];
+      for (const response of responses) {
+        if (!response.ok) throw new Error(`Test account creation failed: ${await response.text()}`);
+      }
+      [owner, other, guest] = await Promise.all(responses.map(response => response.json()));
+      await seedResult(privateBeforeRanking, now - 50, 2_000_000, LIFE_RULESET, currentMarketSet);
+      await env.DB.prepare('UPDATE verified_lives SET claimed_user_id=?,claimed_at=? WHERE id=?')
+        .bind(owner.me.id, now - 25, privateBeforeRanking.runId).run();
+    }
   }
-  const responses = [
-    await post('/api/signup', { ...login, nickname: '완주자' }),
-    await post('/api/signup', { loginId: 'claim_other', password: 'one-ledger-at-a-time2', nickname: '다른회원' }),
-    await post('/api/guest', { nickname: '손님' }),
-  ];
-  for (const response of responses) {
-    if (!response.ok) throw new Error(`Test account creation failed: ${await response.text()}`);
-  }
-  [owner, other, guest] = await Promise.all(responses.map(response => response.json()));
 }, 15_000);
 
 afterAll(async () => {
@@ -198,5 +227,138 @@ describe('claiming a verified life using D1', () => {
     expect(await saved(run)).toMatchObject({
       claimed_at: now, claimed_user_id: null, completed_at: now - 1, final_net_worth: 20_000,
     });
+  });
+});
+
+describe('ranking a verified life using D1', () => {
+  it('requires member and proof for ranking and accepts anonymous proof for completion status', async () => {
+    const path = `/api/life-runs/${privateBeforeRanking.runId}/rank`;
+    const proof = { token: privateBeforeRanking.token };
+    await expectError(await rank(privateBeforeRanking), 401, 'need-login');
+    await expectError(await rank(privateBeforeRanking, guest), 403, 'need-signup');
+    await expectError(await rank(privateBeforeRanking, other), 409, 'conflict');
+    await expectError(await rank({ ...privateBeforeRanking, runId: 'invalid' }, owner), 400, 'bad-request');
+    await expectError(await rank({ ...privateBeforeRanking, runId: randomUUID() }, owner), 404, 'not-found');
+    await expectError(await rank({ ...privateBeforeRanking, token: newToken() }, owner), 404, 'not-found');
+    await expectError(await post(path, { ...proof, score: 200_000 }, owner.token), 400, 'bad-request');
+    await expectError(await rank(privateBeforeRanking, owner, { Origin: 'https://other.example.test' }), 403, 'bad-request');
+    await expectError(await post(path, proof, owner.token, {}, { ...env, VERIFY_LIVES: '0' }), 404, 'not-found');
+
+    const statusPath = path + '-status';
+    const response = await status(privateBeforeRanking);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ completed: true, claimed: true, ranked: false });
+    await expectError(await status({ ...privateBeforeRanking, token: newToken() }), 404, 'not-found');
+    await expectError(await post(statusPath, {}, undefined), 400, 'bad-request');
+    await expectError(await post(statusPath, proof, undefined, { Origin: 'https://other.example.test' }), 403, 'bad-request');
+
+    for (const [completedAt, amount] of [[now, null], [null, 0]] as const) {
+      const pending = { runId: randomUUID(), token: newToken() };
+      await seedResult(pending, completedAt, amount, LIFE_RULESET, currentMarketSet);
+      await expectError(await rank(pending, owner), 409, 'not-completed');
+      expect(await (await status(pending)).json()).toEqual({ completed: false, claimed: false, ranked: false });
+    }
+  });
+
+  it('makes ownership and first ranking atomic across accounts and retries', async () => {
+    const run = { runId: randomUUID(), token: newToken() };
+    await seedResult(run, now - 50, -200);
+    const [a, b] = await Promise.all([rank(run, owner), rank(run, other)]);
+    const winner = a.ok ? owner : other;
+    const expected = { runId: run.runId, finalNetWorth: -200 };
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(await (a.ok ? a : b).json()).toEqual(expected);
+    await expectError(a.ok ? b : a, 409, 'conflict');
+    const retry = await rank(run, winner, { 'X-Dev-Now': String(now + 20) });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual(expected);
+    expect(await env.DB.prepare('SELECT claimed_user_id,claimed_at,ranked_at FROM verified_lives WHERE id=?')
+      .bind(run.runId).first()).toEqual({ claimed_user_id: winner.me.id, claimed_at: now, ranked_at: now });
+    expect(await (await status(run)).json()).toEqual({ completed: true, claimed: true, ranked: true });
+    expect(await env.DB.prepare(`SELECT user_id,run_id,ranked_at FROM verified_life_rankings WHERE run_id=?`)
+      .bind(run.runId).first()).toEqual({ user_id: winner.me.id, run_id: run.runId, ranked_at: now });
+  });
+
+  it('lists only explicitly ranked current results, one best per member, with stable ties and own placement beyond the cap', async () => {
+    const empty = { total: 0, entries: [], me: null };
+    expect(await getRankings()).toEqual(empty);
+    expect(await getRankings(owner)).toEqual(empty);
+    expect(await getRankings(guest)).toEqual(empty);
+    expect(await getRankings({ ...owner, token: newToken() })).toEqual(empty);
+    expect((await rankings(undefined, { Origin: 'https://game.example.test' })).status).toBe(200);
+    await expectError(await rankings(undefined, { Origin: 'https://other.example.test' }), 403, 'bad-request');
+    await expectError(await rankings(undefined, {}, { ...env, VERIFY_LIVES: '0' }), 404, 'not-found');
+
+    const zeroSignup = await post('/api/signup', { loginId: 'rank_zero', nickname: '제로점수', password: 'settle-with-zero1' });
+    const negativeSignup = await post('/api/signup', { loginId: 'rank_negative', nickname: '손실기록', password: 'settle-with-loss1' });
+    expect(zeroSignup.status).toBe(200);
+    expect(negativeSignup.status).toBe(200);
+    const zero: Session = await zeroSignup.json();
+    const negative: Session = await negativeSignup.json();
+    const record = async (amount: number, id = randomUUID(), ruleset = LIFE_RULESET, markets = currentMarketSet) => {
+      const run = { runId: id, token: newToken() };
+      await seedResult(run, now - 50, amount, ruleset, markets);
+      return run;
+    };
+    const privateAfterRanking = await record(1_000_000);
+    expect((await claim(privateAfterRanking, owner)).status).toBe(200);
+    expect(await getRankings(owner)).toEqual(empty);
+    const otherTie = await record(40, '00000000-0000-0000-0000-000000000002');
+    const ownerTie = await record(40, '00000000-0000-0000-0000-000000000001');
+    const ownerLaterId = await record(40, '00000000-0000-0000-0000-000000000003');
+    const otherMarket = await record(900_000, randomUUID(), LIFE_RULESET, '[]');
+    const otherRules = await record(800_000, randomUUID(), 'other-rules');
+    const negativeRun = await record(-10);
+    const posted = [
+      [otherTie, other], [ownerTie, owner], [ownerLaterId, owner],
+      [await record(30), owner], [await record(0), zero], [negativeRun, negative],
+      [otherMarket, zero], [otherRules, negative],
+    ] as const;
+    for (const [run, member] of posted) expect((await rank(run, member)).status).toBe(200);
+    expect(await env.DB.prepare('SELECT run_id FROM verified_life_rankings WHERE user_id=? AND ruleset=? AND markets=?')
+      .bind(owner.me.id, LIFE_RULESET, currentMarketSet).first()).toEqual({ run_id: ownerTie.runId });
+    const entries = [
+      { rank: 1, nickname: '완주자', finalNetWorth: 40 },
+      { rank: 1, nickname: '다른회원', finalNetWorth: 40 },
+      { rank: 3, nickname: '제로점수', finalNetWorth: 0 },
+      { rank: 4, nickname: '손실기록', finalNetWorth: -10 },
+    ];
+    expect(await getRankings()).toEqual({ total: 4, entries, me: null });
+    expect(await getRankings(other)).toEqual({ total: 4, entries, me: entries[1] });
+
+    const earlierTie = await record(40);
+    expect((await rank(earlierTie, other, { 'X-Dev-Now': String(now - 1) })).status).toBe(200);
+    expect((await getRankings()).entries).toEqual([entries[1], entries[0], ...entries.slice(2)]);
+
+    const published = await rank(privateBeforeRanking, owner);
+    expect(published.status).toBe(200);
+    expect(await published.json()).toEqual({ runId: privateBeforeRanking.runId, finalNetWorth: 2_000_000 });
+    expect(await env.DB.prepare('SELECT claimed_at,ranked_at FROM verified_lives WHERE id=?')
+      .bind(privateBeforeRanking.runId).first()).toEqual({ claimed_at: now - 25, ranked_at: now });
+    expect((await getRankings(other)).me).toEqual({ ...entries[1], rank: 2 });
+
+    // Fill a tie across the cutoff through the same D1 ranking trigger.
+    await env.DB.batch([
+      env.DB.prepare(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<51)
+        INSERT INTO users(login_id,nickname,code,created_at)
+        SELECT 'rankfixture' || n, '순위' || n, 'rank-fixture-' || n, ? FROM seq`).bind(now),
+      env.DB.prepare(`INSERT INTO verified_lives
+        (id,token_hash,ruleset,markets,state,created_at,completed_at,claimed_at,claimed_user_id,final_net_worth)
+        SELECT code,'hash',?,?,'{}',?,?,?,id,80 FROM users WHERE code LIKE 'rank-fixture-%'`)
+        .bind(LIFE_RULESET, currentMarketSet, now, now, now),
+      env.DB.prepare("UPDATE verified_lives SET ranked_at=? WHERE id LIKE 'rank-fixture-%'").bind(now),
+    ]);
+    const capped = await getRankings(negative);
+    expect(capped.total).toBe(55);
+    expect(capped.entries).toHaveLength(50);
+    expect(capped.entries[0]).toEqual({ rank: 1, nickname: '완주자', finalNetWorth: 2_000_000 });
+    expect(capped.entries.slice(1).every((entry: { rank: number }) => entry.rank === 2)).toBe(true);
+    expect(capped.me).toEqual({ ...entries[3], rank: 55 });
+
+    await env.DB.prepare('DELETE FROM users WHERE id=?').bind(negative.me.id).run();
+    const afterDeletion = await getRankings(negative);
+    expect(afterDeletion.total).toBe(54);
+    expect(afterDeletion.me).toBeNull();
+    await expectError(await rank(negativeRun, other), 409, 'conflict');
   });
 });

@@ -17,6 +17,8 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
 import { blindDateFinalFacts } from './blindDate.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
+import { getToken } from '../net/client.ts';
+import { lifeServerUrl } from '../net/lifeVerification.ts';
 import { firstMarket, lifeMarkets, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applySkipToday } from './skipToday.ts';
@@ -266,6 +268,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   function advance() {
     includeCardChoices();
     const at = now(game);
+    const finishToken = initial.age === 67 && current.verification && lifeServerUrl() ? getToken() ?? undefined : undefined;
     const finalFacts = facts && [...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id))];
     const snapshot = structuredClone({ at, account: game.account, play: playState(game), facts: finalFacts });
     pendingTransitions++;
@@ -279,7 +282,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         next.facts.push({ id: 'career.retired', storyId: 'career', chapter: next.chapter, age: next.age,
           date: next.settlement.date, kind: 'result', text: '같은 직장에서 보낸 세월을 마치고 은퇴했다.' });
       }
-      const saved = await write(chapterCursor(current), next, false, { kind: 'settle', at: snapshot.at, expectedCash: next.account.cash });
+      const saved = await write(chapterCursor(current), next, false, { kind: 'settle', at: snapshot.at, expectedCash: next.account.cash }, finishToken);
       if (!saved.ok) {
         if (saved.reason === 'conflict') failed(saved.reason);
         return saved;

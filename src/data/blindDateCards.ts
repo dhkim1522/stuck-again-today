@@ -1,0 +1,237 @@
+import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
+import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
+import messageArt from '../assets/events/lifeMessages.jpg';
+import houseArt from '../assets/events/lifeForkApartment.webp';
+import parkArt from '../assets/weekend/park.png';
+import type { BlindDateChoice, BlindDateStep } from '../engine/blindDateWindows.ts';
+import { WEEKEND_PLACES } from './weekend.ts';
+
+export type BlindDateCardId = Exclude<BlindDateStep, 'weekend' | 'weekend-walk' | 'reunion-weekend'>;
+
+export interface StoryAction {
+  choice: BlindDateChoice;
+  label: string;
+  fact: string;
+  after?: string;
+  confirmWalk?: boolean;
+}
+
+interface StoryCard {
+  title: string;
+  text: string;
+  art?: string;
+  actions: readonly StoryAction[];
+}
+
+const tea = { choice: true, label: '같이 차 마시기' } as const;
+const bookTea = { choice: 'tea', label: '다시 만난다' } as const;
+const reserveWalk = { choice: 'walk', label: '밖에서 걸을까요' } as const;
+const walk = { ...reserveWalk, confirmWalk: true } as const;
+const postpone = { choice: 'reschedule', label: '날짜를 바꾼다', fact: '다른 날로 일정을 다시 잡았다.', after: '다른 날로 일정을 다시 잡았다.' } as const;
+const decline = { choice: false, label: '오늘은 못 간다' } as const;
+const occasional = { choice: 'occasional', label: '가끔 안부', fact: '서로 가끔 안부를 주고받기로 했다.' } as const;
+const end = { choice: 'end', label: '관계를 마친다', fact: '서로 이야기를 나누고 관계를 마쳤다.' } as const;
+
+const OUTDOOR_CLOSING = '문 닫기 전, 함께 가게 앞까지 걸었다.';
+const TOGETHER_CLOSING = '문 닫기 전, 함께 메뉴판을 다시 펼쳤다.';
+const ALONE_CLOSING = '문 닫기 전, 혼자 차를 마시며 첫날을 떠올렸다.';
+const MESSAGE_CLOSING = '카페 소식을 전하고 안부를 주고받았다.';
+
+export const CLOSING_MEMORIES = {
+  'closing-visit-together': TOGETHER_CLOSING,
+  'closing-visit-alone': ALONE_CLOSING,
+  'closing-visit-walk': OUTDOOR_CLOSING,
+  'closing-message': MESSAGE_CLOSING,
+} as const;
+
+export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
+  offer: {
+    title: '동기가 소개팅을 제안했다',
+    text: '점심을 먹고 나오는데 동기가 아는 사람을 소개해 주겠다고 한다. 이번 주말에 시간이 있냐고 묻는다.',
+    art: offerArt,
+    actions: [
+      { choice: 'first', label: '나간다', fact: '동기의 소개로 주말에 만나기로 했다.' },
+      { choice: false, label: '사양한다', fact: '동기의 소개팅 제안을 사양했다.' },
+    ],
+  },
+  contact: {
+    title: '잘 들어갔냐는 연락이 왔다',
+    text: '주말에 만난 사람에게 메시지가 왔다. 다음에는 천천히 차라도 마시자고 한다.',
+    art: messageArt,
+    actions: [
+      { ...bookTea, fact: '소개로 만난 사람과 다시 만나기로 했다.' },
+      { ...reserveWalk, fact: '차 대신 밖에서 함께 걷기로 했다.' },
+      { choice: false, label: '인사하고 마친다', fact: '첫 만남 뒤 인사를 건네고 연락을 마쳤다.' },
+    ],
+  },
+  tea: {
+    title: '같이 차 마시기',
+    text: '주말에 만난 사람과 차를 마시기로 한 저녁이다.',
+    art: meetArt,
+    actions: [
+      { ...tea, fact: '소개로 만난 사람과 다시 차를 마셨다.', after: '지난번에 못 다 한 얘기를 이어 갔다. 차가 식은 것도 모르고 한참 앉아 있었다.' },
+      { ...walk, fact: '소개로 만난 사람과 차 대신 동네를 걸었다.', after: '차 대신 둘이서 한 시간쯤 동네를 걸었다.' },
+      postpone,
+      { ...decline, fact: '다시 만나기로 했지만 그날은 가지 못했다.' },
+    ],
+  },
+  continue: {
+    title: '다음 주말, 같이 걸을까',
+    text: '지난번에 못 다 한 이야기가 생각나던 참에 메시지가 왔다. 다음에는 주말에 한 바퀴 걷자고 한다.',
+    art: messageArt,
+    actions: [
+      { choice: 'weekend', label: '다시 약속한다', fact: '다음 주말에 만나 함께 걷기로 했다.' },
+      occasional,
+      { choice: false, label: '여기서 마친다', fact: '두 번째 만남 뒤 연락을 마쳤다.' },
+    ],
+  },
+  connection: {
+    title: '가끔 안부를 묻기로',
+    text: '함께 걷고 헤어지는 길에 서로 어떻게 지내는지 가끔 묻자고 한다.',
+    art: messageArt,
+    actions: [occasional, end],
+  },
+  reconnect: {
+    title: '오랜만에 안부가 왔다',
+    text: '예전에 만난 사람에게 메시지가 왔다. “오늘 그 카페 앞을 지나는데 메뉴판을 세 번 읽었다던 얘기가 생각났어요. 오랜만에 차 한잔할래요?”',
+    art: messageArt,
+    actions: [
+      { ...bookTea, label: '시간을 낸다', fact: '오랜만에 온 연락에 답하고 다시 만나기로 했다.' },
+      { ...reserveWalk, fact: '오랜만에 온 연락에 답하고 함께 걷기로 했다.' },
+      { choice: false, label: '안부만 전한다', fact: '오랜만에 온 연락에 안부를 전했다.' },
+    ],
+  },
+  reunion: {
+    title: '오랜만에 차 한 잔',
+    text: '다시 차를 마시기로 한 저녁이다. 약속 장소는 예전에 갔던 카페다.',
+    art: meetArt,
+    actions: [
+      { ...tea, fact: '예전에 소개로 만났던 사람과 오랜만에 차를 마셨다.', after: '오래 지나 다시 마주 앉았다. 메뉴판은 그대로였다.' },
+      { ...walk, fact: '예전에 소개로 만났던 사람과 오랜만에 동네를 걸었다.', after: '오래 지나 다시 만난 사람과 나란히 동네를 걸었다.' },
+      postpone,
+      { ...decline, fact: '다시 잡은 약속에 가지 못했다.' },
+    ],
+  },
+  'reunion-follow-up': {
+    title: '이번 주말에 한 번 더',
+    text: '헤어지고 나서 짧은 연락이 왔다. 이번 주말에도 시간이 있냐고 묻는다.',
+    art: messageArt,
+    actions: [
+      { choice: 'weekend', label: '다시 약속한다', fact: '주말에 만나 함께 걷기로 했다.' },
+      occasional,
+      end,
+    ],
+  },
+  relationship: {
+    title: '앞으로도 만날까요',
+    text: '산책을 마치고 잠시 서 있다. 앞으로 어떻게 만나고 싶은지 서로 마음을 묻는다.',
+    art: messageArt,
+    actions: [{ choice: 'dating', label: '교제하기', fact: '서로 교제하기로 했다.' }, occasional, end],
+  },
+  april: {
+    title: '오랜만에 꺼낸 이야기',
+    text: '집 계약을 갱신할 때가 됐다. 앞으로 어떻게 지내고 싶은지 오랜만에 둘이 이야기한다.',
+    art: houseArt,
+    actions: [
+      { choice: true, label: '계속 만난다', fact: '서로 이야기를 나누고 계속 만나기로 했다.' },
+      occasional,
+      end,
+    ],
+  },
+  housing: {
+    title: '앞으로 지낼 집',
+    text: '계약을 갱신하기 전에 앞으로 지낼 집을 생각해 본다.',
+    art: houseArt,
+    actions: [
+      { choice: 'apart', label: '각자 집을 유지한다', fact: '서로 각자의 집에서 지내기로 했다.' },
+      { choice: 'view', label: '함께 살 집을 알아본다', fact: '함께 살 만한 집을 알아보기로 했다.' },
+    ],
+  },
+  retirement: {
+    title: '은퇴 뒤의 첫 산책',
+    text: '마지막 월급을 받고 나니 평일 오전이 조금 낯설다. 함께 동네를 한 바퀴 걸어 볼까.',
+    art: parkArt,
+    actions: [
+      { choice: 'walk', label: '산책을 제안한다', fact: '마지막 월급을 받은 뒤 함께 산책하기로 했다.' },
+      { choice: 'message', label: '은퇴 소식을 전한다', fact: '은퇴 소식을 전하고 짧게 안부를 주고받았다.' },
+      { choice: false, label: '오늘은 쉰다', fact: '은퇴를 앞두고 혼자 보낼 오전을 생각했다.' },
+    ],
+  },
+  'retirement-walk': {
+    title: '같이 동네 한 바퀴',
+    text: '같이 걷기로 한 날이다. 익숙한 길을 평일 오전에 함께 걸어 본다.',
+    art: parkArt,
+    actions: [
+      { choice: 'walk', label: '같이 걷는다', fact: '은퇴를 앞두고 함께 동네를 걸었다.', after: '은퇴를 앞두고 함께 동네를 걸었다.' },
+      postpone,
+      { ...decline, fact: '동네를 함께 걷기로 했지만 그날은 만나지 못했다.' },
+    ],
+  },
+  closing: {
+    title: '문 닫기 전, 그 카페',
+    text: '처음 만났던 카페가 이번 달에 문을 닫는다.',
+    art: messageArt,
+    actions: [
+      { choice: 'together', label: '같이 가자고 한다', fact: '카페가 문을 닫기 전에 함께 차를 마시기로 했다.' },
+      { choice: 'alone', label: '혼자 들르기로 한다', fact: '문 닫기 전에 혼자 카페에 들르기로 했다.' },
+      { choice: 'walk', label: '산책을 제안한다', fact: '문 닫기 전에 함께 가게 앞까지 걷기로 했다.' },
+      { choice: 'message', label: '안부를 전한다', fact: MESSAGE_CLOSING, after: MESSAGE_CLOSING },
+      { choice: false, label: '그대로 지나친다', fact: '처음 만난 카페의 폐점 소식을 들었다.' },
+    ],
+  },
+  'closing-visit': {
+    title: '다시 펼친 메뉴판',
+    text: '문을 닫기 전에, 처음 마주 앉았던 카페에서 함께 차를 마시기로 한 날이다.',
+    art: meetArt,
+    actions: [
+      { choice: true, label: '함께 차 마시기', fact: TOGETHER_CLOSING, after: TOGETHER_CLOSING },
+      { ...walk, label: '산책을 제안한다', fact: OUTDOOR_CLOSING, after: OUTDOOR_CLOSING },
+      postpone,
+      { ...decline, fact: '카페가 문을 닫기 전에 만나기로 했지만 그날은 가지 못했다.' },
+    ],
+  },
+};
+
+export const BLIND_DATE_CLOSING_VISITS: Record<'alone' | 'walk', StoryCard> = {
+  alone: {
+    title: '마지막으로 들른 카페',
+    text: '폐점 안내문이 붙은 카페에 혼자 들르기로 한 날이다. 처음 긴장해서 읽던 메뉴판이 떠오른다.',
+    art: meetArt,
+    actions: [
+      { choice: true, label: '혼자 차 마시기', fact: ALONE_CLOSING, after: ALONE_CLOSING },
+      postpone,
+      { ...decline, fact: '카페가 문을 닫기 전에 들르기로 했지만 그날은 가지 못했다.' },
+    ],
+  },
+  walk: {
+    title: '가게 앞까지 걸을까',
+    text: '카페가 문을 닫기 전에 가게 앞까지 함께 걷기로 한 날이다.',
+    art: parkArt,
+    actions: [
+      { choice: true, label: '가게 앞까지 걷는다', fact: OUTDOOR_CLOSING, after: OUTDOOR_CLOSING },
+      postpone,
+      { ...decline, fact: '가게 앞까지 함께 걷기로 했지만 그날은 만나지 못했다.' },
+    ],
+  },
+};
+
+export const BLIND_DATE_WEEKENDS = {
+  weekend: {
+    place: 'blind-date',
+    art: meetArt,
+    done: '소개로 한 사람을 만났다.',
+    declined: '예정된 소개팅에는 나가지 않고 주말을 보냈다.',
+  },
+  'weekend-walk': {
+    place: 'blind-date-walk',
+    art: parkArt,
+    done: WEEKEND_PLACES['blind-date-walk'].result,
+    declined: '함께 걷기로 한 주말에 다른 일을 했다.',
+  },
+  'reunion-weekend': {
+    place: 'blind-date-walk',
+    art: parkArt,
+    done: WEEKEND_PLACES['blind-date-walk'].result,
+    declined: '다시 만나 함께 걷기로 한 주말에 다른 일을 했다.',
+  },
+} as const;

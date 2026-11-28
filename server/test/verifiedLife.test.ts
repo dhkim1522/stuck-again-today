@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
+import { TIME } from '../../src/data/time.ts';
+import { blindDateWindows, type BlindDateChoice, type BlindDateStep } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
+import type { GameTime } from '../../src/engine/clock.ts';
+import type { LifeInput } from '../../src/engine/lifeVerification.ts';
 import { applyLifeInput, checkClock, freshLife, validInput } from '../src/verifiedLife.ts';
 
 describe('verified life inputs', () => {
@@ -45,5 +49,73 @@ describe('verified life inputs', () => {
       { kind: 'card', at: open, key: 'missing', pick: 1 },
       { kind: 'story', at: open, step: 'reunion', accept: true },
     ] as const) expect(() => applyLifeInput(run, invalid, world, now)).toThrow();
+  });
+
+  it('accepts both story input formats without accepting cash, dates or extra fields', () => {
+    expect(validInput({ kind: 'story', at, step: 'tea', accept: true })).toBe(true);
+    expect(validInput({ kind: 'story', at, step: 'tea', option: 'walk' })).toBe(true);
+    for (const invalid of [
+      { step: 'tea', accept: true, option: 'walk' },
+      { step: 'unknown', option: 'walk' },
+      { step: 'tea', option: 'unknown' },
+      { step: 'tea', option: 'walk', cost: 0 },
+      { step: 'tea', option: 'reschedule', day: at.day + 1 },
+    ]) expect(validInput({ kind: 'story', at, ...invalid })).toBe(false);
+  });
+
+  function timedStory() {
+    const run = start();
+    const deadline = chapterDeadline(world.calendar, entryDay);
+    const window = (step: BlindDateStep) => blindDateWindows(29, entryDay, deadline, run.stories, world.calendar)
+      .find(w => w.step === step);
+    const choose = (step: BlindDateStep, choice: BlindDateChoice, at: GameTime = window(step)!.from) => {
+      const input: LifeInput = typeof choice === 'boolean' ? { kind: 'story', step, accept: choice, at }
+        : { kind: 'story', step, option: choice, at };
+      const length = TIME.forcedSleepMinute - TIME.wakeMinute;
+      const minutes = (at.day - run.clock.day) * length + at.minute - run.clock.minute;
+      const received = run.real + minutes * TIME.realMsPerGameMinuteAt1x / run.speed;
+      checkClock(run, input, received);
+      return applyLifeInput(run, input, world, received);
+    };
+    choose('offer', true);
+    choose('weekend', true);
+    return { run, window, choose };
+  }
+
+  it('replays legacy paid decisions, retaining their original fact ids and settlement timestamps', () => {
+    const { run, window, choose } = timedStory();
+    expect(world.calendar.dateOf(run.clock.day)).toBe('2026-01-19');
+    expect(run.clock.minute).toBe(TIME.wakeMinute);
+    choose('contact', true);
+    const tea = window('tea')!.from;
+    choose('tea', true);
+    expect(run.clock).toEqual({ ...tea, minute: tea.minute + 60 });
+    choose('continue', true, { day: entryDay + 28, minute: TIME.preOpen });
+    expect(run.stories).toEqual([
+      'blind-date-offer-yes', 'blind-date-weekend-yes', 'blind-date-contact-yes', 'blind-date-tea-yes',
+      'blind-date-continue-yes',
+    ]);
+    expect(run.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount)).toEqual([-18_000, -12_000]);
+    expect(window('weekend-walk')).toBeUndefined();
+  });
+
+  it('checks real time and money on a rebooked activity and records a negative-cash walk exactly once', () => {
+    const { run, window, choose } = timedStory();
+    choose('contact', true);
+    const first = window('tea')!;
+    expect(() => choose('tea', 'reschedule', { ...first.from, minute: first.from.minute - 1 })).toThrow();
+    choose('tea', 'reschedule', { ...first.until, minute: first.until.minute - 0.1 });
+    expect(() => choose('tea', 'reschedule', first.until)).toThrow();
+    const retry = window('tea')!.from;
+    expect(retry.day).toBe(first.from.day + 1);
+    expect(() => choose('tea', 'reschedule', retry)).toThrow();
+    run.account.cash = -8_000;
+    expect(() => choose('tea', true, retry)).toThrow();
+    choose('tea', 'walk', retry);
+    expect(run.account.cash).toBe(-8_000);
+    expect(run.clock).toEqual({ ...retry, minute: retry.minute + 60 });
+    expect(() => choose('tea', 'walk', run.clock)).toThrow();
+    expect(run.stories.filter(id => id.startsWith('blind-date-tea-'))).toEqual(['blind-date-tea-reschedule', 'blind-date-tea-walk']);
+    expect(run.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount)).toEqual([-18_000]);
   });
 });

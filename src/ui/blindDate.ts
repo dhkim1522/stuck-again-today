@@ -1,187 +1,234 @@
-import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
-import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
-import messageArt from '../assets/events/lifeMessages.jpg';
+import {
+  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_WEEKENDS,
+  type BlindDateCardId, type StoryAction,
+} from '../data/blindDateCards.ts';
+import parkArt from '../assets/weekend/park.png';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
-import { epochDayToDate } from '../engine/calendar.ts';
-import { advance, compareTime, type GameTime } from '../engine/clock.ts';
+import { compareTime, type GameTime } from '../engine/clock.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
-import { FIRST, TEA, blindDateFactId as factId, blindDateWindows } from '../engine/blindDateWindows.ts';
+import {
+  blindDateFactId, blindDateMissedWindows, blindDateWindows, resolveBlindDateChoice,
+  type BlindDateChoice, type BlindDateDecision, type BlindDateStep, type BlindDateWindow,
+} from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
-import { canChooseWeekend, goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
+import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 
 export const BLIND_DATE_ID = 'blind-date';
 const PERSON_ID = 'blind-date-match';
 
-const CARDS = {
-  offer: {
-    title: '동기가 소개팅을 제안했다',
-    text: '점심을 먹고 나오는데 동기가 아는 사람을 소개해 주겠다고 한다. 이번 주말에 시간이 있냐고 묻는다.',
-    art: offerArt,
-    yes: '나간다', no: '사양한다',
-    accepted: '동기의 소개로 주말에 만나기로 했다.', declined: '동기의 소개팅 제안을 사양했다.',
-  },
-  contact: {
-    title: '잘 들어갔냐는 연락이 왔다',
-    text: '주말에 만난 사람에게 메시지가 왔다. 다음에는 천천히 차라도 마시자고 한다.',
-    art: messageArt,
-    yes: '다시 만난다', no: '인사하고 마친다',
-    accepted: '소개로 만난 사람과 다시 만나기로 했다.', declined: '첫 만남 뒤 인사를 건네고 연락을 마쳤다.',
-  },
-  tea: {
-    title: '같이 차 마시기',
-    text: '주말에 만난 사람과 차를 마시기로 한 저녁이다.',
-    art: meetArt,
-    yes: '같이 차 마시기', no: '오늘은 못 간다',
-    accepted: '소개로 만난 사람과 다시 차를 마셨다.', declined: '다시 만나기로 했지만 그날은 가지 못했다.',
-    after: '지난번에 못 다 한 얘기를 이어 갔다. 차가 식은 것도 모르고 한참 앉아 있었다.',
-    ...TEA,
-  },
-  continue: {
-    title: '다음 주말에도 볼까',
-    text: '지난번에 못 다 한 이야기가 생각나던 참에 메시지가 왔다. 다음에 또 보자고 한다.',
-    art: messageArt,
-    yes: '다시 약속한다', no: '여기서 마친다',
-    accepted: '차를 마신 뒤에도 다시 만나기로 했다.', declined: '두 번째 만남 뒤 연락을 마쳤다.',
-  },
-  reconnect: {
-    title: '오랜만에 안부가 왔다',
-    text: '예전에 만난 사람에게 메시지가 왔다. “오늘 그 카페 앞을 지나는데 메뉴판을 세 번 읽었다던 얘기가 생각났어요. 오랜만에 차 한잔할래요?”',
-    yes: '시간을 낸다', no: '안부만 전한다',
-    accepted: '오랜만에 온 연락에 답하고 다시 만나기로 했다.', declined: '오랜만에 온 연락에 안부를 전했다.',
-  },
-  reunion: {
-    title: '오랜만에 차 한 잔',
-    text: '다시 차를 마시기로 한 저녁이다. 약속 장소는 예전에 갔던 카페다.',
-    art: meetArt,
-    yes: '같이 차 마시기', no: '오늘은 못 간다',
-    accepted: '예전에 소개로 만났던 사람과 오랜만에 차를 마셨다.', declined: '다시 잡은 약속에 가지 못했다.',
-    after: '오래 지나 다시 마주 앉았다. 메뉴판은 그대로였다.',
-    ...TEA,
-  },
-} as const;
-
-export type BlindDateCard = keyof typeof CARDS;
-type Card = { title: string; text: string; art?: string; yes: string; no: string; accepted: string; declined: string; after?: string; cost?: number; minutes?: number };
-export function blindDateCardDetails(id: BlindDateCard): Card { return CARDS[id]; }
-
+export type BlindDateCard = BlindDateCardId;
+type WeekendStep = keyof typeof BLIND_DATE_WEEKENDS;
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
-type Result = 'yes' | 'no' | 'missed';
-type Step = BlindDateCard | 'weekend';
 
-function has(game: Game, step: Step, result: Result): boolean {
-  return game.life?.facts.some(f => f.id === factId(step, result)) ?? false;
+function isWeekend(step: BlindDateStep): step is WeekendStep {
+  return Object.hasOwn(BLIND_DATE_WEEKENDS, step);
 }
 
-function fact(step: Step, result: Result, kind: Fact['kind'], date: string, text: string): Fact {
-  return { id: factId(step, result), storyId: BLIND_DATE_ID, personId: PERSON_ID, date, kind, text };
+function fact(id: string, kind: Fact['kind'], date: string, text: string): Fact {
+  return { id, storyId: BLIND_DATE_ID, personId: PERSON_ID, date, kind, text };
 }
 
 function openWindows(game: Game) {
   const life = game.life;
-  return life ? blindDateWindows(life.age, game.account.startDay, life.deadline, life.facts.map(f => f.id)) : [];
+  return life ? blindDateWindows(life.age, game.account.startDay, life.deadline,
+    life.facts.map(f => f.id), game.world.calendar) : [];
 }
 
-function activeWindow(game: Game, t: GameTime) {
-  return openWindows(game).find(w => compareTime(t, w.from) >= 0 && compareTime(t, w.until) < 0);
+function active(window: BlindDateWindow, t: GameTime) {
+  return compareTime(t, window.from) >= 0 && compareTime(t, window.until) < 0;
+}
+
+function cardWindow(game: Game, t: GameTime): (BlindDateWindow & { step: BlindDateCard }) | undefined {
+  return openWindows(game).find((window): window is BlindDateWindow & { step: BlindDateCard } =>
+    !isWeekend(window.step) && active(window, t));
 }
 
 export function blindDateCard(game: Game, t: GameTime): BlindDateCard | undefined {
-  const step = activeWindow(game, t)?.step;
-  if (step !== 'weekend') return step;
+  return cardWindow(game, t)?.step;
+}
+
+function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
+  const copy = BLIND_DATE_CARDS[step];
+  if (step === 'closing-visit' && window.plan && window.plan !== 'together') {
+    return BLIND_DATE_CLOSING_VISITS[window.plan];
+  }
+  if ((step === 'tea' || step === 'reunion') && window.plan === 'walk') {
+    return {
+      ...copy, title: '같이 동네 한 바퀴', text: '차 대신 밖에서 만나기로 한 저녁이다. 함께 동네를 걸을까.',
+      art: parkArt, actions: copy.actions.filter(action => action.choice !== true).map(action => action.choice === 'walk'
+        ? { ...action, label: '같이 걷는다', confirmWalk: false } : action),
+    };
+  }
+  if (step === 'closing') {
+    const text = window.options.includes('together')
+      ? '처음 만났던 카페의 폐점 안내 사진이 왔다. 문을 닫기 전에 함께 들를까.'
+      : '동네를 지나다가 처음 소개팅했던 카페의 폐점 안내를 봤다.';
+    return { ...copy, text };
+  }
+  if (step === 'retirement' && !window.options.includes('walk')) {
+    return { ...copy, title: '마지막 월급날의 안부', text: '마지막 월급이 들어왔다. 오랜만에 은퇴 소식을 전할까.' };
+  }
+  if (step === 'april' && !window.options.includes(true)) {
+    return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
+  }
+  if (step === 'housing' && !window.options.includes('view')) {
+    return {
+      ...copy, text: '지금 사는 집의 계약을 갱신할 때가 됐다. 갱신하면 이 동네에서 조금 더 지낼 수 있다.',
+      actions: [{ choice: 'apart', label: '지금 집에 계속 산다', fact: '지금 살고 있는 집의 계약을 갱신했다.' }] satisfies StoryAction[],
+    };
+  }
+  return copy;
+}
+
+export function blindDateCardDetails(game: Game, t: GameTime) {
+  const window = cardWindow(game, t);
+  if (!window || !game.life) return;
+  const copy = cardCopy(window.step, window);
+  const deadline = game.life.deadline;
+  const actions = copy.actions.flatMap(action => {
+    const decision = resolveBlindDateChoice(window, action.choice, t, deadline, Infinity);
+    return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes }] : [];
+  });
+  return { ...copy, id: window.step, from: window.from, actions };
 }
 
 export function blindDateUrgent(game: Game, t: GameTime): boolean {
-  const window = activeWindow(game, t);
-  return window !== undefined && window.step !== 'weekend' &&
-    window.until.day === t.day && window.until.minute - t.minute <= 60;
+  const window = cardWindow(game, t);
+  return window !== undefined && window.until.day === t.day && window.until.minute - t.minute <= 60;
+}
+
+function weekendWindow(game: Game, t: GameTime): (BlindDateWindow & { step: WeekendStep }) | undefined {
+  return openWindows(game).find((window): window is BlindDateWindow & { step: WeekendStep } =>
+    isWeekend(window.step) && active(window, t));
 }
 
 export function blindDateWeekend(game: Game, t: GameTime) {
-  if (activeWindow(game, t)?.step === 'weekend') return { ...FIRST, art: meetArt };
-}
-
-function weekendDate(game: Game, day: number): string {
-  return epochDayToDate(game.world.calendar.epochDayOf(day) + 1);
+  const window = weekendWindow(game, t);
+  if (!window || !game.life) return;
+  const choice = window.step === 'weekend' ? true : 'walk';
+  const decision = resolveBlindDateChoice(window, choice, t, game.life.deadline, Infinity);
+  if (!decision) return;
+  const { art, place } = BLIND_DATE_WEEKENDS[window.step];
+  return {
+    art, place, cost: decision.cost, minutes: decision.minutes,
+    affordable: !decision.requiredCash || game.account.cash >= decision.requiredCash,
+    canReschedule: window.options.includes('reschedule'),
+  };
 }
 
 /** 확정된 만남만 실제 활동을 열 수 있는 기간 동안 일정에 올린다. */
 export function blindDateAppointments(game: Game, t: GameTime) {
-  const life = game.life;
-  if (!life || compareTime(t, life.deadline) >= 0) return [];
   return openWindows(game)
-    .filter(window => window.promised && !has(game, window.step, 'missed') &&
-      compareTime(t, window.until) < 0 && compareTime(window.from, life.deadline) < 0 &&
-      (window.step !== 'weekend' || canChooseWeekend(game, window.from)))
-    .map(({ step, from }) => step === 'weekend'
-      ? { id: step, date: weekendDate(game, from.day), title: WEEKEND_PLACES[BLIND_DATE_ID].title }
-      : { id: step, date: game.world.calendar.dateOf(from.day), title: CARDS[step].title, minute: from.minute })
+    .filter(window => window.promised && compareTime(t, window.until) < 0)
+    .map(window => {
+      const { step, from, weekendDate } = window;
+      if (isWeekend(step)) return {
+        id: step, date: weekendDate ?? game.world.calendar.dateOf(from.day),
+        title: WEEKEND_PLACES[BLIND_DATE_WEEKENDS[step].place].title,
+      };
+      const card = cardCopy(step, window);
+      const title = step === 'closing-visit' ? card.actions[0]!.label : card.title;
+      return { id: step, date: game.world.calendar.dateOf(from.day), title, minute: from.minute };
+    })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.minute ?? 0) - (b.minute ?? 0));
 }
 
 /** 감기가 같은 날의 예정된 이야기 시각을 지나치지 않게 한다. */
 export function nextBlindDateMinute(game: Game, from: GameTime): number | undefined {
-  return openWindows(game).find(w => w.step !== 'weekend' && w.from.day === from.day && w.from.minute > from.minute)?.from.minute;
+  const minutes = openWindows(game).filter(w => !isWeekend(w.step) && w.from.day === from.day && w.from.minute > from.minute)
+    .map(w => w.from.minute);
+  if (minutes.length) return Math.min(...minutes);
 }
 
 /** 오늘 열리거나 도착 시각까지 닫히는 선택. 남은 날에도 고를 수 있는 제안은 반복해서 알리지 않는다. */
 export function blindDateSkipWarning(game: Game, from: GameTime, to: GameTime): string | undefined {
-  const window = openWindows(game).find(w => compareTime(from, w.until) < 0 &&
+  const windows = openWindows(game).filter(w => compareTime(from, w.until) < 0 &&
     (compareTime(w.from, to) < 0 && w.from.day === from.day || compareTime(w.until, to) <= 0));
-  if (window?.step === 'weekend') return '주말에 소개팅 약속이 있어요.';
-  if (window?.promised) return '오늘 만나기로 한 약속이 있어요.';
-  if (window) return '소개팅 이야기에서 고를 수 있는 선택이 있어요.';
+  if (windows.some(w => w.step === 'weekend')) return '주말에 소개팅 약속이 있어요.';
+  if (windows.some(w => isWeekend(w.step))) return '주말에 함께 걷기로 했어요.';
+  if (windows.some(w => w.promised)) return '오늘 만나기로 한 약속이 있어요.';
+  if (windows.length) return '소개팅 이야기에서 고를 수 있는 선택이 있어요.';
 }
 
 /** 장을 떠날 때 기회가 지나갔다는 결과만 남긴다. */
 export function blindDateFinalFacts(game: Game, t: GameTime): LifeFact[] {
   const life = game.life;
   if (!life) return [];
-  return openWindows(game).filter(w => w.promised || compareTime(t, w.from) >= 0).map(w => ({
-    ...fact(w.step, 'missed', 'result', game.world.calendar.dateOf(Math.min(t.day, w.until.day)), w.missed),
+  return blindDateMissedWindows(openWindows(game), t).map(w => ({
+    ...fact(blindDateFactId(w.step, 'missed'), 'result',
+      w.weekendDate ?? game.world.calendar.dateOf(Math.min(t.day, w.until.day)), w.missed),
     chapter: life.chapter, age: life.age,
   }));
 }
 
-function pay(game: Game, t: GameTime, cost: number, label: string) {
+function pay(game: Game, { cost, payAt }: BlindDateDecision, label: string) {
   game.account.cash -= cost;
   game.account.flow -= cost;
-  game.account.ledger.push({ ...t, kind: 'card', amount: -cost, card: BLIND_DATE_ID, note: label });
+  game.account.ledger.push({ ...payAt, kind: 'card', amount: -cost, card: BLIND_DATE_ID, note: label });
 }
 
-export async function chooseBlindDateCard(game: Game, id: BlindDateCard, accept: boolean): Promise<ChoiceReceipt | undefined> {
-  const from = now(game);
-  if (!game.life || blindDateCard(game, from) !== id) return;
-  const def = blindDateCardDetails(id);
-  const cost = accept ? def.cost ?? 0 : 0;
-  const minutes = accept ? def.minutes ?? 0 : 0;
-  const to = advance(from, minutes);
-  if (cost > 0 && compareTime(to, game.life.deadline) >= 0) return;
+function storyInput(step: BlindDateStep, at: GameTime, choice: BlindDateChoice) {
+  return typeof choice === 'boolean' ? { kind: 'story' as const, at, step, accept: choice }
+    : { kind: 'story' as const, at, step, option: choice };
+}
 
-  const accepted = await game.life.commit(fact(id, accept ? 'yes' : 'no', minutes ? 'activity' : 'choice',
-    game.world.calendar.dateOf(from.day), accept ? def.accepted : def.declined), minutes ? draft => {
+export async function chooseBlindDateCard(game: Game, id: BlindDateCard, choice: BlindDateChoice):
+Promise<(ChoiceReceipt & { after?: string }) | undefined> {
+  const from = now(game);
+  const life = game.life;
+  const window = cardWindow(game, from);
+  if (!life || window?.step !== id) return;
+  const copy = cardCopy(id, window);
+  const legacyChoice = choice === true && id === 'offer' ? 'first'
+    : choice === true && (id === 'contact' || id === 'reconnect') ? 'tea' : choice;
+  const action = copy.actions.find(item => item.choice === legacyChoice);
+  const legacyContinue = id === 'continue' && choice === true;
+  if (!action && !legacyContinue) return;
+  const decision = resolveBlindDateChoice(window, choice, from, life.deadline, game.account.cash);
+  if (!decision) return;
+
+  const text = action?.fact ?? '차를 마신 뒤에도 다시 만나기로 했다.';
+  const accepted = await life.commit(fact(decision.id, decision.kind, game.world.calendar.dateOf(from.day), text), draft => {
     sync(draft.account, draft.world, from);
-    if (draft.account.cash < cost) return false;
-    pay(draft, from, cost, def.title);
-    draft.clock = { ...draft.clock, game: to, real: Date.now() };
-    sync(draft.account, draft.world, to);
-  } : undefined, { kind: 'story', at: from, step: id, accept });
-  if (accepted) return { from, to, minutes, cash: cost ? -cost : 0 };
+    if (decision.requiredCash && draft.account.cash < decision.requiredCash) return false;
+    if (decision.cost) pay(draft, decision, action?.label ?? copy.title);
+    if (decision.minutes) {
+      draft.clock = { ...draft.clock, game: decision.to, real: Date.now() };
+      sync(draft.account, draft.world, decision.to);
+    }
+  }, storyInput(id, from, choice));
+  if (accepted) return { from, to: decision.to, minutes: decision.minutes, cash: decision.cost ? -decision.cost : 0, after: action?.after };
 }
 
 export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): Promise<GameTime | undefined> {
   const life = game.life;
   const from = now(game);
-  if (!life || !blindDateWeekend(game, from)) return;
-  const meet = place === BLIND_DATE_ID;
-  if (meet && game.account.cash < FIRST.cost) return;
-  const saturday = weekendDate(game, from.day);
-  const text = meet ? '소개로 한 사람을 만났다.' : '예정된 소개팅에는 나가지 않고 주말을 보냈다.';
+  const window = weekendWindow(game, from);
+  if (!life || !window) return;
+  const copy = BLIND_DATE_WEEKENDS[window.step];
+  const meet = place === copy.place;
+  if (!meet && (place === 'blind-date' || place === 'blind-date-walk')) return;
+  const choice = meet ? window.step === 'weekend' ? true : 'walk' : false;
+  const decision = resolveBlindDateChoice(window, choice, from, life.deadline, game.account.cash);
+  if (!decision?.weekend) return;
+  const date = meet && decision.date ? decision.date : game.world.calendar.dateOf(from.day);
   let slept: GameTime | undefined;
-  const accepted = await life.commit(fact('weekend', meet ? 'yes' : 'no', meet ? 'activity' : 'choice',
-    meet ? saturday : game.world.calendar.dateOf(from.day), text), draft => {
-    slept = goToSleep(draft, { day: from.day, weekendPlace: place });
+  const accepted = await life.commit(fact(decision.id, decision.kind, date, meet ? copy.done : copy.declined), draft => {
+    sync(draft.account, draft.world, from);
+    if (decision.requiredCash && draft.account.cash < decision.requiredCash) return false;
+    slept = goToSleep(draft, { day: from.day, weekendPlace: place, weekendAppointment: true });
     if (!slept) return false;
-    if (meet) pay(draft, draft.clock.game, FIRST.cost, '소개팅');
-  }, { kind: 'story', at: from, step: 'weekend', accept: meet });
+    if (decision.cost) pay(draft, decision, '소개팅');
+  }, storyInput(window.step, from, choice));
   if (accepted) return slept;
+}
+
+export async function rescheduleBlindDateWeekend(game: Game): Promise<boolean> {
+  const life = game.life;
+  const from = now(game);
+  const window = weekendWindow(game, from);
+  if (!life || !window) return false;
+  const decision = resolveBlindDateChoice(window, 'reschedule', from, life.deadline, game.account.cash);
+  return !!decision && life.commit(fact(decision.id, decision.kind, game.world.calendar.dateOf(from.day),
+    '다음 주말에 걷기로 일정을 다시 잡았다.'), undefined, storyInput(window.step, from, 'reschedule'));
 }

@@ -188,6 +188,12 @@
   font-size: 27px;
 }
 
+.life-ending-scene-line .life-ending-scene-memory {
+  margin: 12px 0 0;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
 .life-ending-skip {
   z-index: 3;
   margin-bottom: calc(15px + env(safe-area-inset-bottom, 0px));

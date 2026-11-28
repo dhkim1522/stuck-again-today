@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DEFAULT_APPEARANCE, type CharacterAppearance } from '../data/characterAppearance.ts';
 import { LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
+import { nextLifeMarket } from '../data/lifeMarkets.ts';
+import { dateToEpochDay } from '../engine/calendar.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
 import { Play, SceneCanvas, Stage, StartView, useAudioUnlock } from './App.tsx';
+import { blindDateTransition } from './blindDatePresentation.ts';
 import ChapterEnding from './ChapterEnding.tsx';
 import { Opening } from './Opening.tsx';
 import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
@@ -15,11 +18,11 @@ import { saveOpen } from './phoneMode.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterJourney.css';
 
-const LANDSCAPES: Record<number, { name: string; label: string }> = {
-  35: { name: 'morningSubwayWinter', label: '출근길 전철 창가' },
-  45: { name: 'dayOffice', label: '볕이 드는 회사 책상' },
-  55: { name: 'subwayGripWinter', label: '마지막 겨울의 출근길' },
-  67: { name: 'wakeMorningWinter', label: '출근 알람이 사라진 집' },
+const LANDSCAPES: Record<number, { name: string; label: string; morning: string }> = {
+  35: { name: 'morningSubwayWinter', label: '출근길 전철 창가', morning: '오늘은 출근길 전철에 오른다.' },
+  45: { name: 'dayOffice', label: '볕이 드는 회사 책상', morning: '오늘은 지금 살고 있는 집에서 아침을 시작한다.' },
+  55: { name: 'subwayGripWinter', label: '마지막 겨울의 출근길', morning: '오늘도 집 열쇠를 챙겨 출근한다.' },
+  67: { name: 'wakeMorningWinter', label: '출근 알람이 사라진 집', morning: '오늘은 출근 알람 없이 아침을 맞는다.' },
 };
 
 type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records';
@@ -195,7 +198,15 @@ export default function ChapterApp() {
     reason: previous.reason, annual: previous.annual, startCash: previous.startCash,
     investment: Math.round(previous.realized ?? previous.quote.realized),
   };
-  const latest = transition?.facts?.filter(f => f.chapter === (transition.phase === 'choice' ? transition.chapter : transition.chapter - 1)).at(-1);
+  const pastChapter = transition && (transition.phase === 'choice' ? transition.chapter : transition.chapter - 1);
+  const pastAge = transition && (transition.phase === 'choice' ? transition.age : previous?.age);
+  const pastFacts = transition?.facts?.filter(fact => fact.chapter === pastChapter) ?? [];
+  const memory = pastAge ? blindDateTransition(pastAge, pastFacts) ?? pastFacts.at(-1)?.text : undefined;
+  const arrivalDate = transition && (transition.phase === 'choice'
+    ? nextLifeMarket(transition.market, transition.chapter)?.entryDate : transition.market.entryDate);
+  const settledDate = transition?.phase === 'choice' ? transition.settlement.date : previous?.date;
+  const years = arrivalDate && settledDate
+    ? Math.round((dateToEpochDay(arrivalDate) - dateToEpochDay(settledDate)) / 365.2425) : undefined;
   return <Stage>
     {problem || screen === 'loading' ? (
       <main className="view lobby"><Panel className="lobby-actions chapter-save-status">
@@ -220,9 +231,16 @@ export default function ChapterApp() {
     ) : screen === 'transition' && scene && transition ? (
       <main className="view chapter-landscape">
         <SceneCanvas frame={() => ({ name: scene.name })} label={scene.label} />
-        <Panel className="lobby-actions lobby-name">
-          <h1 className="t14">{age}세 · {scene.label}</h1>
-          {latest && <p className="t11">{latest.text}</p>}
+        <Panel className="lobby-actions lobby-name chapter-arrival">
+          <h1>{age}세 · {scene.label}</h1>
+          <div className="chapter-arrival-note">
+            {arrivalDate && <p className="chapter-arrival-date">
+              <time dateTime={arrivalDate}>{arrivalDate.replaceAll('-', '.')}</time>
+              {years ? ` · 약 ${years}년 뒤` : ''}
+            </p>}
+            {memory && <p>{memory}</p>}
+            <p className="chapter-arrival-morning">{scene.morning}</p>
+          </div>
           {summary && <section className="chapter-settlement" aria-labelledby="chapter-settlement-heading">
             <h2 className="t9" id="chapter-settlement-heading">{summary.annual ? '1년 결산' :
               summary.reason === 'deadline' ? '10거래일째 저녁 8시 결산' :

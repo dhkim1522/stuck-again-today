@@ -742,14 +742,14 @@ export function canChooseWeekend(g: Game, t: GameTime): boolean {
 }
 
 /** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
-export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace }): GameTime | undefined {
+export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace; weekendAppointment?: boolean }): GameTime | undefined {
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
   const next = capTime(g, sleep(t));
   if (compareTime(t, next) === 0) return;
   g.recordTime?.({ kind: 'sleep', at: t });
   const weekendPlace = decision?.weekendPlace;
-  g.weekendVisit = weekendPlace && canChooseWeekend(g, t)
+  g.weekendVisit = weekendPlace && (canChooseWeekend(g, t) || decision?.weekendAppointment)
     ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }
     : undefined;
   g.clock = { ...g.clock, game: next, real: Date.now() };

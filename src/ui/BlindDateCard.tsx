@@ -1,49 +1,78 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import parkArt from '../assets/weekend/park.png';
+import type { BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { useBackStep } from './backstep.ts';
-import { blindDateCardDetails, type BlindDateCard as CardId } from './blindDate.ts';
+import type { blindDateCardDetails } from './blindDate.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import { won } from './format.ts';
 import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
 
-export function BlindDateCard({ id, pending, cash, onChoose, onDismiss }: {
-  id: CardId;
+export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
+  card: NonNullable<ReturnType<typeof blindDateCardDetails>>;
   pending: boolean;
   cash: number;
-  onChoose: (accept: boolean) => void;
+  onChoose: (choice: BlindDateChoice) => void;
   onDismiss: () => void;
 }) {
-  const card = blindDateCardDetails(id);
   const panel = useRef<HTMLDivElement>(null);
-  const affordable = !card.cost || cash >= card.cost;
-  useBackStep(true, 4, () => { if (!pending) onDismiss(); });
+  const [confirmWalk, setConfirmWalk] = useState(false);
+  const walkAction = card.actions.find(action => action.confirmWalk);
+  const confirming = !!walkAction && confirmWalk;
+  const underfunded = card.actions.some(action => action.requiredCash > 0 && cash < action.requiredCash);
+  const walkAvailable = card.actions.some(action => action.choice === 'walk');
+  const mainChoice = card.actions.find(action => !action.requiredCash || cash >= action.requiredCash)?.choice;
+  const title = confirming ? '같이 걸을까' : card.title;
+  const art = confirming ? parkArt : card.art;
+  const close = () => {
+    if (pending) return;
+    if (confirming) setConfirmWalk(false);
+    else onDismiss();
+  };
+  useBackStep(true, 4, close);
   useLayoutEffect(() => {
     panel.current?.focus({ preventScroll: true });
-  }, [id]);
+  }, [confirming]);
 
   return (
     <div className="event-layer life">
       <div className="scrim" />
       <Panel ref={panel} className="modal card-modal scene-event-card has-life-art" role="dialog" aria-modal="true"
-        aria-label={`생활: ${card.title}`} tabIndex={-1} onKeyDown={event => {
+        aria-label={`생활: ${title}`} tabIndex={-1} onKeyDown={event => {
           if (event.key === 'Escape') {
+            event.preventDefault();
             event.stopPropagation();
-            if (!pending) onDismiss();
+            close();
           } else keepTabInside(event.currentTarget, event.nativeEvent);
         }}>
-        <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={pending ? undefined : onDismiss} />
+        <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={pending ? undefined : close} />
         <div className="scene-event-content">
-          <h1 className="t14 title">{card.title}</h1>
-          <p className="t9 txt">{card.text}</p>
-          {card.art && <img className="life-illustration" src={card.art} alt="" decoding="async" />}
-          {!affordable && <p className="t9 warn-t">현금이 부족해요.</p>}
+          <h1 className="t14 title">{title}</h1>
+          <p className="t9 txt">{confirming ? '밖에서 걷자고 하니 상대도 좋다고 한다. 같이 걸을까요?' : card.text}</p>
+          {art && <img className="life-illustration" src={art} alt="" decoding="async" />}
+          {!confirming && underfunded && <p className="t9 warn-t">{card.id === 'offer'
+            ? '지금 가진 돈으로는 소개팅 비용을 내기 어렵다.'
+            : `지금 가진 돈으로는 차를 마시기 어렵다.${walkAvailable ? ' 밖에서 걸을 수 있을지 물어볼까?' : ''}`}
+          </p>}
         </div>
-        <ActionRow>
-          <ActionButton variant="primary" disabled={pending || !affordable} onClick={() => onChoose(true)}>
-            {card.yes}
-            {card.cost && <span className="life-choice-cost">{won(card.cost)}원 · <ChoiceDuration minutes={card.minutes} /></span>}
-          </ActionButton>
-          <ActionButton disabled={pending} onClick={() => onChoose(false)}>{card.no}</ActionButton>
+        <ActionRow className={`blind-date-options${!confirming && card.actions.length > 2 ? ' blind-date-options-grid' : ''}`}>
+          {confirming ? <>
+            <ActionButton variant="primary" disabled={pending} onClick={() => onChoose(walkAction.choice)}>
+              같이 걷는다
+              <span className="life-choice-cost">무료 · <ChoiceDuration minutes={walkAction.minutes} /></span>
+            </ActionButton>
+            <ActionButton disabled={pending} onClick={close}>이전</ActionButton>
+          </> : card.actions.map(action => (
+            <ActionButton key={String(action.choice)} variant={action.choice === mainChoice ? 'primary' : 'secondary'}
+              disabled={pending || (action.requiredCash > 0 && cash < action.requiredCash)}
+              onClick={() => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice)}>
+              {action.label}
+              {(action.requiredCash > 0 || action.minutes > 0) && <span className="life-choice-cost">
+                {action.requiredCash ? `${action.cost ? '' : '예정 '}${won(action.requiredCash)}원` : '무료'}
+                {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
+              </span>}
+            </ActionButton>
+          ))}
         </ActionRow>
       </Panel>
     </div>

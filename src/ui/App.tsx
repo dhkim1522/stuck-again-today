@@ -35,7 +35,8 @@ import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
 import { loadOpen, saveOpen } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
-import { blindDateCard, blindDateCardDetails, blindDateUrgent, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, type BlindDateCard as BlindDateCardId } from './blindDate.ts';
+import { blindDateCard, blindDateCardDetails, blindDateUrgent, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, rescheduleBlindDateWeekend, type BlindDateCard as BlindDateCardId } from './blindDate.ts';
+import type { BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -827,11 +828,15 @@ export function Play({ game, firstMorning, onLobby }: {
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
   const [story, setStory] = useState<BlindDateCardId | null>(null);
   const deciding = useRef(false);
+  const decidingStory = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
-  const storyId = blindDateCard(game, t);
-  const storyKey = storyId ? `story-dismissed:${storyId}` : undefined;
-  const storyDismissed = !!storyKey && game.seen.includes(storyKey);
+  const storyDetails = blindDateCardDetails(game, t);
+  const storyId = storyDetails?.id;
+  const storyKey = storyDetails ? `story-dismissed:${storyDetails.id}:${storyDetails.from.day}` : undefined;
+  const retrying = storyId && game.life?.facts.some(fact => fact.id === `blind-date-${storyId}-reschedule`);
+  const storyDismissed = !!storyKey && (game.seen.includes(storyKey) ||
+    (!retrying && game.seen.includes(`story-dismissed:${storyId}`)));
   const storyOpen = story != null && (story === storyId || pendingStory);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
@@ -1493,13 +1498,14 @@ export function Play({ game, firstMorning, onLobby }: {
     if (from) showSleep(from);
   };
   const chooseWeekend = async (place?: WeekendPlace) => {
-    if (pendingStory) return;
+    if (decidingStory.current) return;
     if (!weekendAppointment) {
-      if (place === 'blind-date') return;
+      if (place === 'blind-date' || place === 'blind-date-walk') return;
       setWeekendDay(null);
       startSleep(place);
       return;
     }
+    decidingStory.current = true;
     setPendingStory(true);
     try {
       const from = await chooseBlindDateWeekend(game, place);
@@ -1508,13 +1514,30 @@ export function Play({ game, firstMorning, onLobby }: {
         showSleep(from);
       }
     } finally {
+      decidingStory.current = false;
+      setPendingStory(false);
+    }
+  };
+  const rescheduleWeekend = async () => {
+    if (decidingStory.current) return;
+    decidingStory.current = true;
+    setPendingStory(true);
+    try {
+      if (await rescheduleBlindDateWeekend(game)) {
+        restoreSleepFocus.current = true;
+        setWeekendDay(null);
+        setStoryResult({ day: t.day, text: '다음 주말에 걷기로 일정을 다시 잡았다.' });
+      }
+      setT(tick(game));
+    } finally {
+      decidingStory.current = false;
       setPendingStory(false);
     }
   };
   const sleepNow = () => {
     const at = now(game);
     if (at.day !== t.day) return;
-    if (canChooseWeekend(game, at)) setWeekendDay(at.day);
+    if (canChooseWeekend(game, at) || blindDateWeekend(game, at)) setWeekendDay(at.day);
     else startSleep();
   };
 
@@ -1678,23 +1701,24 @@ export function Play({ game, firstMorning, onLobby }: {
     if (storyKey) markSeen(game, storyKey);
     setStory(null);
   };
-  const chooseStory = async (accept: boolean) => {
-    if (!story || pendingStory) return;
+  const chooseStory = async (choice: BlindDateChoice) => {
+    if (!story || decidingStory.current) return;
+    decidingStory.current = true;
     setPendingStory(true);
     try {
-      const result = await chooseBlindDateCard(game, story, accept);
+      const result = await chooseBlindDateCard(game, story, choice);
       setStory(null);
       if (result) {
         showReceipt(result);
-        const text = accept && blindDateCardDetails(story).after;
-        if (text) setStoryResult({ day: result.to.day, text });
+        if (result.after) setStoryResult({ day: result.to.day, text: result.after });
       } else setT(tick(game));
     } finally {
+      decidingStory.current = false;
       setPendingStory(false);
     }
   };
-  const storyAlert = storyId && !ordering && !guideCovered && (open || storyDismissed)
-    ? { tag: '생활', life: true, title: blindDateCardDetails(storyId).title, open: () => {
+  const storyAlert = storyId && storyDetails && !ordering && !guideCovered && (open || storyDismissed)
+    ? { tag: '생활', life: true, title: storyDetails.title, open: () => {
       if (blindDateCard(game, now(game)) === storyId) setStory(storyId);
     } }
     : null;
@@ -2009,13 +2033,14 @@ export function Play({ game, firstMorning, onLobby }: {
           </Panel>
         </div>
       )}
-      {storyOpen && story && <BlindDateCard key={story} id={story} pending={pendingStory} cash={game.account.cash} onChoose={accept => void chooseStory(accept)} onDismiss={dismissStory} />}
+      {storyOpen && story === storyId && storyDetails && <BlindDateCard key={storyKey} card={storyDetails} pending={pendingStory} cash={game.account.cash} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}
           moved={variants.home === 'tworoom'}
-          appointment={weekendAppointment && { ...weekendAppointment, affordable: game.account.cash >= weekendAppointment.cost }}
+          appointment={weekendAppointment}
           pending={pendingStory}
+          onReschedule={weekendAppointment?.canReschedule ? () => void rescheduleWeekend() : undefined}
           onChoose={(place) => void chooseWeekend(place)}
           onDismiss={() => {
             restoreSleepFocus.current = true;

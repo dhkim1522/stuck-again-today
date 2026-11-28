@@ -3,7 +3,7 @@
 // 기존 저장과 분리된 Chrome 프로필에서 단계별 65초 안에 검사한다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 둘 다 닫는다.
 // 29세 시작 저장, A의 보유 주식 한 주, D의 시작 현금, 이벤트 사이 시계를 검수용으로 설정한다.
-// 실제 UI에서 이야기를 선택하고 전환의 컷·결산·재접속, 지출, 엔딩과 일대기를 확인한다.
+// 실제 UI에서 이야기를 선택하고 전환의 컷·기상 알람·결산·재접속, 지출, 엔딩과 일대기를 확인한다.
 import assert from 'node:assert/strict';
 import { access, mkdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
@@ -67,6 +67,7 @@ try {
   chrome = await launch({ width: 390, height: 844, port: browserPort });
   await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installClock.toString()})()` });
+  await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${observeAlarm.toString()})()` });
   const routes = ['A', 'B', 'C', 'D'].filter(key => requestedRoutes.includes(key));
   for (const route of routes) {
     const continuesDating = route === 'A' || route === 'D';
@@ -236,9 +237,11 @@ async function transition(route, from, next) {
     await poll(() => chrome.eval('document.querySelector(".hud .clock .crow .t14")?.textContent === "19:59"'), '마지막 거래일 19:59');
     assert.equal((await progress()).phase, 'playing');
   }
+  let previousAlarmNotes = (await alarmNotes()).length;
   await jump(deadline.day, deadline.minute + 1);
   const first = await poll(() => chrome.eval(caption), from + ' 첫 컷');
   assert.ok(await chrome.eval(`!document.querySelector('${morning}, .chapter-arrival')`));
+  assert.equal((await alarmNotes()).length, previousAlarmNotes, '첫 컷에서는 알람이 울리지 않는다.');
   const settled = await progress();
   assert.equal(settled.phase, 'choice');
   assert.equal(settled.age, from);
@@ -260,11 +263,14 @@ async function transition(route, from, next) {
   if (financialCheck) {
     await reload();
     assert.equal(await poll(() => chrome.eval(caption), '회고 새로고침 후 첫 컷'), first);
+    assert.equal((await alarmNotes()).length, 0, '회고 첫 컷에서 복원할 때 알람이 울리지 않는다.');
+    previousAlarmNotes = 0;
     assert.deepEqual(await progress(), settled, '회고 재접속은 확정한 결산을 다시 저장하지 않는다.');
     await tap('일시정지', controls);
     assert.equal(await nextCaption(first, '회고 재접속 후 두 번째 컷'), second);
   }
   assert.ok(await chrome.eval(`!document.querySelector('${morning}, .chapter-arrival')`));
+  assert.equal((await alarmNotes()).length, previousAlarmNotes, '두 번째 컷에서는 알람이 울리지 않는다.');
   const third = await nextCaption(second, next + ' 새 아침 컷');
   assert.equal(new Set([first, second, third]).size, 3, '세 컷의 이야기를 확인한다.');
   assertTransitionCopy(route, from, [first, second, third]);
@@ -285,15 +291,22 @@ async function transition(route, from, next) {
       age: clock?.textContent.includes('${next}세') };
   })()`), { time: '07:00', date: arrived.entryDate, age: true });
   await waitMorningRoom(next);
+  const arrivalAlarm = (await alarmNotes()).slice(previousAlarmNotes);
+  assert.equal(arrivalAlarm.length, 4, '세 번째 컷에서 기상 알람 한 번이 네 음을 낸다.');
+  assert.ok(arrivalAlarm.every(note => note.morning), '알람을 예약할 때 07:00 컷을 표시한다.');
+  previousAlarmNotes += arrivalAlarm.length;
   if (route === 'A' || route === 'C') await chrome.shot(resolve(shots, `${route}-${from}-${next}-cut3.png`));
 
   await tap('다음 ›', controls);
   await waitSummary(next);
+  assert.equal((await alarmNotes()).length, previousAlarmNotes, '결산이 열려도 알람이 다시 울리지 않는다.');
   await assertSummary(arrived);
   if (financialCheck || (route === 'C' && from === 55)) {
     await reload();
     await waitSummary(next);
     assert.ok(await chrome.eval(`!(${caption})`), '도착 저장을 다시 열면 결산부터 시작한다.');
+    assert.equal((await alarmNotes()).length, 0, '결산에서 복원할 때 알람이 울리지 않는다.');
+    previousAlarmNotes = 0;
     await assertSummary(arrived);
   }
   if (from === 29 || from === 55) {
@@ -305,6 +318,7 @@ async function transition(route, from, next) {
     const current = await progress();
     return current.phase === 'playing' && await chrome.eval(`!document.querySelector('${morning}') && !!document.querySelector('.hud .clock')`) && current;
   }, next + ' morning');
+  assert.equal((await alarmNotes()).length, previousAlarmNotes, '결산을 닫아도 알람이 다시 울리지 않는다.');
   assert.equal(started.age, next);
   assert.equal(started.clock.minute, 7 * 60);
   assert.deepEqual(started.history, arrived.history);
@@ -529,6 +543,30 @@ function installClock() {
     offset = value;
     sessionStorage.setItem(key, String(value));
   };
+}
+
+function observeAlarm() {
+  const frequencies = new WeakMap();
+  const setValueAtTime = AudioParam.prototype.setValueAtTime;
+  const start = OscillatorNode.prototype.start;
+  window.storyAlarmNotes = [];
+  AudioParam.prototype.setValueAtTime = function (value, time) {
+    frequencies.set(this, value);
+    return setValueAtTime.call(this, value, time);
+  };
+  OscillatorNode.prototype.start = function (...args) {
+    if (frequencies.get(this.frequency) === 1760) {
+      window.storyAlarmNotes.push({
+        morning: document.querySelector('.chapter-interlude-morning .clock strong')?.textContent === '07:00' &&
+          !document.querySelector('.chapter-arrival'),
+      });
+    }
+    return start.apply(this, args);
+  };
+}
+
+async function alarmNotes() {
+  return chrome.eval('window.storyAlarmNotes');
 }
 
 async function setStoryClock(day, minute) {

@@ -12,6 +12,7 @@ import { signedWon, won } from './format.ts';
 import { reducedMotion } from './motion.ts';
 import { setMusic } from './music.ts';
 import { PXScenes } from './pixel.ts';
+import { play } from './sound.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterInterlude.css';
 
@@ -68,7 +69,9 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
   const retry = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const restoreNextFocus = useRef(false);
+  const playedMorningAlarm = useRef(false);
   const shot = arrival ? ARRIVAL_SHOT : memoryShot;
+  const showingMorning = shot === ARRIVAL_SHOT && !showSummary;
   const currentShot = shots[shot];
   const waiting = saving && !arrival;
   const frozen = paused || reduce || waiting || showSummary;
@@ -88,6 +91,11 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
   }, [arrival, failed, pending, showSummary, waiting]);
 
   useEffect(() => setMusic({ song: null, duck: false, ctx: { day: 0, minute: 0 } }), []);
+  useEffect(() => {
+    if (!showingMorning || playedMorningAlarm.current) return;
+    playedMorningAlarm.current = true;
+    play('alarm');
+  }, [showingMorning]);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => setReduce(preference.matches);

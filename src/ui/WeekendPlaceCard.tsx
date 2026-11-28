@@ -12,15 +12,17 @@ import { won } from './format.ts';
 import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './weekend-place.css';
 
-export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false, onChoose, onDismiss }: {
+export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false, onChoose, onDismiss, onReschedule }: {
   nextDay: string;
   moved: boolean;
-  appointment?: { art: string; cost: number; minutes: number; affordable: boolean };
+  appointment?: { place: WeekendPlace; art: string; cost: number; minutes: number; affordable: boolean };
   pending?: boolean;
   onChoose: (place?: WeekendPlace) => void;
   onDismiss: () => void;
+  onReschedule?: () => void;
 }) {
   const first = useRef<HTMLButtonElement>(null);
+  const activity = appointment && WEEKEND_PLACES[appointment.place];
   useBackStep(true, 4, () => { if (!pending) onDismiss(); });
   useLayoutEffect(() => first.current?.focus({ preventScroll: true }), []);
 
@@ -39,13 +41,14 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false,
         <PanelHeader title="주말" />
         <div className="weekend-places">
           <h2 className="t11b" id="weekend-question">이번 주말, 어디에서 보낼까요?</h2>
-          {appointment && (
-            <ActionButton variant="bare" className="weekend-place" disabled={pending || !appointment.affordable} onClick={() => onChoose('blind-date')}>
+          {appointment && activity && (
+            <ActionButton ref={appointment.affordable ? first : undefined} variant="bare" className="weekend-place"
+              disabled={pending || !appointment.affordable} onClick={() => onChoose(appointment.place)}>
               <span className="weekend-place-art"><img src={appointment.art} alt="" /></span>
               <span className="weekend-place-copy">
-                <span className="t11b">{WEEKEND_PLACES['blind-date'].title}</span>
-                <span className="t9 sub">{WEEKEND_PLACES['blind-date'].description}</span>
-                <span className="t9 sub">{won(appointment.cost)}원 · <ChoiceDuration minutes={appointment.minutes} /></span>
+                <span className="t11b">{activity.title}</span>
+                <span className="t9 sub">{activity.description}</span>
+                <span className="t9 sub">{appointment.cost ? `${won(appointment.cost)}원` : '무료'} · <ChoiceDuration minutes={appointment.minutes} /></span>
                 {!appointment.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
               </span>
               <Icon name="r" size={16} />
@@ -54,7 +57,7 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false,
           {(['home', 'park'] as const).map((place) => {
             const { title, description } = WEEKEND_PLACES[place];
             return (
-              <ActionButton key={place} ref={place === 'home' ? first : undefined} disabled={pending} variant="bare" className="weekend-place" onClick={() => onChoose(place)}>
+              <ActionButton key={place} ref={place === 'home' && !appointment?.affordable ? first : undefined} disabled={pending} variant="bare" className="weekend-place" onClick={() => onChoose(place)}>
                 <span className="weekend-place-art">
                   <img src={place === 'park' ? park : moved ? twoRoom : home} alt="" />
                 </span>
@@ -68,6 +71,7 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false,
           })}
         </div>
         <div className="weekend-place-actions">
+          {onReschedule && <ActionButton disabled={pending} onClick={onReschedule}>날짜를 바꾼다</ActionButton>}
           <ActionButton disabled={pending} onClick={() => onChoose()}>
             {nextDay}요일로 넘기기
           </ActionButton>

@@ -8,6 +8,7 @@ import type { CharacterAppearance } from '../data/characterAppearance.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
+import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.ts';
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
@@ -42,7 +43,7 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
     (!p.moments || (typeof p.moments === 'object' && Object.values(p.moments).every(Number.isSafeInteger))) &&
     (!p.momentShots || (typeof p.momentShots === 'object' && Object.values(p.momentShots).every(s => s && typeof s.scene === 'string'))) &&
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
-      ['home', 'park', 'blind-date'].includes(p.weekendVisit.weekendPlace))) &&
+      Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace))) &&
     (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
     (p.breaking === undefined || (!!p.breaking && validChapterBreaking(p.breaking, startDay)));
 }

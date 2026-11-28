@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
+import { blindDateEnding } from './blindDatePresentation.ts';
 import { tone, won } from './format.ts';
 import { setMusic } from './music.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
@@ -36,6 +37,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
   const heading = useRef<HTMLHeadingElement>(null);
   const lastChapter = record.chapters.at(-1);
   const ages = `${record.chapters[0]?.age ?? 29}세부터 ${lastChapter?.age ?? 67}세까지`;
+  const cafeMemory = blindDateEnding(record.facts);
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -68,6 +70,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene' }:
           <h1 id="life-ending-heading" ref={heading} tabIndex={-1}>
             알람이 울리지 않는 아침.<br />창밖을 한참 바라본다.
           </h1>
+          {cafeMemory && <p className="life-ending-scene-memory">{cafeMemory}</p>}
         </div>
         <ActionButton variant="bare" className="life-ending-skip" onClick={toStory}>일대기 보기</ActionButton>
         <div className="life-ending-veil" aria-hidden="true" />

@@ -1,41 +1,261 @@
+import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
+import { epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { BLIND_DATE_DAYS as D } from './chapterEvents.ts';
-import type { GameTime } from './clock.ts';
+import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
+import { specialDaysOf } from './conditions.ts';
 
 export const FIRST = { cost: 18_000, minutes: 120 };
 export const TEA = { cost: 12_000, minutes: 60 };
-export type BlindDateStep = 'offer' | 'weekend' | 'contact' | 'tea' | 'continue' | 'reconnect' | 'reunion';
+export const WALK = { cost: 0, minutes: 60 };
+const EVENING = 18 * 60;
+
+const STEPS = [
+  'offer', 'weekend', 'contact', 'tea', 'continue', 'weekend-walk', 'connection',
+  'reconnect', 'reunion', 'reunion-follow-up', 'reunion-weekend', 'relationship',
+  'april', 'housing', 'retirement', 'retirement-walk', 'closing', 'closing-visit',
+] as const;
+const OPTIONS = [
+  'first', 'tea', 'walk', 'weekend', 'reschedule', 'occasional', 'dating', 'end', 'message',
+  'apart', 'view', 'together', 'alone',
+] as const;
+export type BlindDateStep = typeof STEPS[number];
+export type BlindDateOption = typeof OPTIONS[number];
+export type BlindDateChoice = boolean | BlindDateOption;
+export type BlindDateRelationship = 'none' | 'met' | 'occasional' | 'dating' | 'ended';
+type VisitPlan = 'together' | 'alone' | 'walk';
+
+export const isBlindDateStep = (step: unknown): step is BlindDateStep => STEPS.some(id => id === step);
+export const isBlindDateOption = (option: unknown): option is BlindDateOption => OPTIONS.some(id => id === option);
 export const blindDateFactId = (step: BlindDateStep, result: string) => `blind-date-${step}-${result}`;
-interface Window {
-  step: BlindDateStep;
-  from: GameTime;
-  until: GameTime;
-  missed: string;
-  promised?: boolean;
+
+const hasFact = (ids: readonly string[], step: BlindDateStep, result: string) => ids.includes(blindDateFactId(step, result));
+
+export function blindDateRelationship(ids: readonly string[], age?: number): BlindDateRelationship {
+  const has = (step: BlindDateStep, result: string) => hasFact(ids, step, result);
+  if (!has('weekend', 'yes')) return 'none';
+  if (has('contact', 'no') || has('continue', 'no') || has('connection', 'end') ||
+      has('reunion-follow-up', 'end') || has('relationship', 'end') || has('april', 'end')) return 'ended';
+  if (has('relationship', 'dating') && !has('april', 'occasional') &&
+      ((age ?? 35) <= 45 || has('april', 'yes'))) return 'dating';
+  if (has('continue', 'occasional') || has('connection', 'occasional') || has('reconnect', 'no') ||
+      has('reunion-follow-up', 'occasional') || has('relationship', 'occasional') || has('april', 'occasional')) return 'occasional';
+  return 'met';
 }
 
-export function blindDateWindows(age: number, start: number, deadline: GameTime, ids: readonly string[]): Window[] {
-  const has = (step: BlindDateStep, result: string) => ids.includes(blindDateFactId(step, result));
+interface Dates {
+  from: GameTime;
+  until: GameTime;
+  weekendDate?: string;
+}
 
+export interface BlindDateWindow extends Dates {
+  step: BlindDateStep;
+  missed: string;
+  options: readonly BlindDateChoice[];
+  promised?: boolean;
+  plan?: VisitPlan;
+  retry?: Dates;
+  bookingUntil?: GameTime;
+}
+
+/**
+ * A weekend activity belongs to the trade-day break that contains its Saturday.
+ * A holiday on Friday can open the activity at Thursday's close.
+ */
+function weekendAfter(calendar: Calendar, first: number): Dates {
+  for (let day = first; ; day++) {
+    const today = calendar.epochDayOf(day);
+    const saturday = today + (6 - weekday(today));
+    if (saturday < calendar.epochDayOf(day + 1)) {
+      return { from: { day, minute: TIME.afterClose }, until: sleep({ day, minute: TIME.afterClose }),
+        weekendDate: epochDayToDate(saturday) };
+    }
+  }
+}
+
+function nextTradingWindow(window: Dates): Dates {
+  return { from: { ...window.from, day: window.from.day + 1 }, until: { ...window.until, day: window.until.day + 1 } };
+}
+
+const MISSED: Record<BlindDateStep, string> = {
+  offer: '소개팅 제안은 확인하지 못한 채 지나갔다.',
+  weekend: '주말에 만나기로 했지만 약속은 이루어지지 않았다.',
+  contact: '첫 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.',
+  tea: '다시 만나기로 했지만 약속은 이루어지지 않았다.',
+  continue: '두 번째 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.',
+  'weekend-walk': '다시 걷기로 한 주말은 함께 보내지 못했다.',
+  connection: '다음에 어떻게 지낼지 답하지 못했다.',
+  reconnect: '오랜만에 온 연락은 확인하지 못한 채 지나갔다.',
+  reunion: '오랜만에 만나기로 한 약속은 이루어지지 않았다.',
+  'reunion-follow-up': '다시 만난 뒤 온 연락은 확인하지 못한 채 지나갔다.',
+  'reunion-weekend': '재회 뒤 같이 걷기로 한 주말 약속을 지키지 못했다.',
+  relationship: '앞으로 어떤 사이로 지낼지 정하지 못했다.',
+  april: '4월에는 앞으로 어떻게 지낼지 이야기를 나누지 못했다.',
+  housing: '4월에는 집에 관한 결정을 내리지 않았다.',
+  retirement: '마지막 월급을 받은 뒤 새로운 일정을 잡지 않았다.',
+  'retirement-walk': '은퇴를 앞두고 함께 걷기로 한 약속은 이루어지지 않았다.',
+  closing: '카페의 마지막 영업 소식에 답하지 못했다.',
+  'closing-visit': '폐점 전에 가기로 한 약속을 지키지 못했다.',
+};
+
+export function blindDateWindows(
+  age: number, start: number, deadline: GameTime, ids: readonly string[], calendar?: Calendar,
+): BlindDateWindow[] {
+  const has = (step: BlindDateStep, result: string) => hasFact(ids, step, result);
   const at = (offset: number, minute: number): GameTime => ({ day: start + offset, minute });
-  const windows: Window[] = [];
+  const evening = (day: number): Dates => ({ from: { day, minute: EVENING }, until: { day, minute: TIME.afterClose } });
+  const windows: BlindDateWindow[] = [];
+
+  function add(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[],
+    extra: Pick<BlindDateWindow, 'promised' | 'retry' | 'bookingUntil' | 'plan'> = {}) {
+    const resolved = options.some(choice => choice !== 'reschedule' &&
+      has(step, blindDateResult(step, choice, extra.plan))) || has(step, 'missed');
+    if (resolved) return;
+    const retried = has(step, 'reschedule');
+    const retry = extra.retry && compareTime(extra.retry.until, deadline) <= 0 ? extra.retry : undefined;
+    const windowDates = retried ? retry : dates;
+    if (!windowDates || compareTime(windowDates.from, deadline) >= 0) return;
+    const until = compareTime(windowDates.until, deadline) > 0 ? deadline : windowDates.until;
+    windows.push({ ...extra, ...windowDates, until, step, missed: MISSED[step],
+      retry: retried ? undefined : retry, options: options.filter(choice => choice !== 'reschedule' || (!retried && retry)) });
+  }
+  function promised(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[], plan?: VisitPlan) {
+    const retry = dates.weekendDate && calendar ? weekendAfter(calendar, dates.until.day) : nextTradingWindow(dates);
+    add(step, dates, options, { promised: true, retry, plan });
+  }
+
   if (age === 29) {
-    windows.push({ step: 'offer', from: at(D.offer, 12 * 60 + 30), until: at(D.weekend, TIME.afterClose),
-      missed: '소개팅 제안은 확인하지 못한 채 지나갔다.' });
-    if (has('offer', 'yes')) windows.push({ step: 'weekend', from: at(D.weekend, TIME.afterClose), until: at(D.contact, TIME.wakeMinute),
-      missed: '주말에 만나기로 했지만 약속은 이루어지지 않았다.', promised: true });
-    if (has('weekend', 'yes')) windows.push({ step: 'contact', from: at(D.contact, TIME.preOpen), until: at(D.tea, 18 * 60),
-      missed: '첫 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.' });
-    if (has('contact', 'yes')) windows.push({ step: 'tea', from: at(D.tea, 18 * 60), until: at(D.tea, TIME.afterClose),
-      missed: '다시 만나기로 했지만 약속은 이루어지지 않았다.', promised: true });
-    if (has('tea', 'yes')) windows.push({ step: 'continue', from: at(D.followUp, TIME.preOpen), until: deadline,
-      missed: '두 번째 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.' });
+    const firstWeekend = calendar ? weekendAfter(calendar, start + D.offer)
+      : { from: at(D.weekend, TIME.afterClose), until: at(D.contact, TIME.wakeMinute) };
+    const tea = evening(start + D.tea);
+    add('offer', { from: at(D.offer, 12 * 60 + 30), until: firstWeekend.from }, [true, 'first', false]);
+    if (has('offer', 'yes')) add('weekend', firstWeekend, [true, false], { promised: true });
+    if (has('weekend', 'yes')) add('contact', { from: at(D.contact, TIME.preOpen), until: tea.from }, [true, 'tea', 'walk', false]);
+    if (has('contact', 'yes') || has('contact', 'walk')) {
+      const walking = has('contact', 'walk');
+      promised('tea', tea, walking ? ['walk', 'reschedule', false] : [true, 'walk', 'reschedule', false], walking ? 'walk' : undefined);
+    }
+    if (has('tea', 'yes') || has('tea', 'walk')) {
+      // The old boolean recorded interest in keeping in touch, with no appointment date.
+      const nextWeekend = calendar && weekendAfter(calendar, start + D.followUp);
+      add('continue', { from: at(D.followUp, TIME.preOpen), until: deadline },
+        nextWeekend ? ['weekend', 'occasional', false, true] : ['occasional', false, true],
+        { bookingUntil: nextWeekend ? nextWeekend.from : undefined });
+      if (nextWeekend && has('continue', 'weekend')) {
+        promised('weekend-walk', nextWeekend, ['walk', 'reschedule', false]);
+        const end = has('weekend-walk', 'reschedule') ? weekendAfter(calendar!, nextWeekend.until.day).until : nextWeekend.until;
+        if (has('weekend-walk', 'walk')) add('connection', { from: { day: end.day, minute: TIME.preOpen }, until: deadline }, ['occasional', 'end']);
+      }
+    }
   }
-  if (age === 35 && has('weekend', 'yes') && !has('contact', 'no') && !has('continue', 'no')) {
-    windows.push({ step: 'reconnect', from: at(D.reconnect, TIME.preOpen), until: at(D.reunion, 18 * 60),
-      missed: '오랜만에 온 연락은 확인하지 못한 채 지나갔다.' });
-    if (has('reconnect', 'yes')) windows.push({ step: 'reunion', from: at(D.reunion, 18 * 60), until: at(D.reunion, TIME.afterClose),
-      missed: '오랜만에 만나기로 한 약속은 이루어지지 않았다.', promised: true });
+
+  const relationship = blindDateRelationship(ids, age);
+  if (age === 35 && relationship !== 'none' && relationship !== 'ended') {
+    const reunion = evening(start + D.reunion);
+    add('reconnect', { from: at(D.reconnect, TIME.preOpen), until: reunion.from }, [true, 'tea', 'walk', false]);
+    if (has('reconnect', 'yes') || has('reconnect', 'walk')) {
+      const walking = has('reconnect', 'walk');
+      promised('reunion', reunion, walking ? ['walk', 'reschedule', false] : [true, 'walk', 'reschedule', false], walking ? 'walk' : undefined);
+    }
+    if (calendar && (has('reunion', 'yes') || has('reunion', 'walk'))) {
+      const nextDay = reunion.from.day + (has('reunion', 'reschedule') ? 2 : 1);
+      const nextWeekend = weekendAfter(calendar, nextDay);
+      add('reunion-follow-up', { from: { day: nextDay, minute: TIME.preOpen }, until: deadline },
+        ['weekend', 'occasional', 'end'], { bookingUntil: nextWeekend.from });
+      if (has('reunion-follow-up', 'weekend')) {
+        promised('reunion-weekend', nextWeekend, ['walk', 'reschedule', false]);
+        const end = has('reunion-weekend', 'reschedule') ? weekendAfter(calendar, nextWeekend.until.day).until : nextWeekend.until;
+        if (has('reunion-weekend', 'walk')) add('relationship', { from: { day: end.day, minute: TIME.preOpen }, until: deadline },
+          ['dating', 'occasional', 'end']);
+      }
+    }
   }
-  return windows.filter(({ step }) => !has(step, 'yes') && !has(step, 'no'));
+  if (!calendar || relationship === 'none') return windows;
+
+  const year = calendar.dateOf(start).slice(0, 4);
+  if (age === 45) {
+    const from = { day: playerStart(calendar, `${year}-04-01`).day, minute: EVENING };
+    const until = playerStart(calendar, `${year}-05-01`);
+    if (relationship === 'dating' || relationship === 'occasional') {
+      add('april', { from, until }, relationship === 'dating' ? [true, 'occasional', 'end'] : ['occasional', 'end']);
+    }
+    if (relationship === 'met' || relationship === 'ended' || has('april', 'yes') || has('april', 'occasional')) {
+      add('housing', { from, until }, relationship === 'dating' ? ['apart', 'view'] : ['apart']);
+    }
+  }
+  if (age === 55 && (relationship === 'dating' || relationship === 'occasional')) {
+    let payday = deadline.day;
+    while (payday >= start && !specialDaysOf(calendar, payday, start).includes('payday')) payday--;
+    if (payday >= start) {
+      const walkDay = payday + 2;
+      const walk = { from: { day: walkDay, minute: TIME.regularOpen }, until: { day: walkDay, minute: 12 * 60 } };
+      add('retirement', { from: { day: payday, minute: MONEY.morningMinute }, until: walk.from },
+        relationship === 'dating' ? ['walk', 'message', false] : ['message', false]);
+      if (has('retirement', 'walk')) promised('retirement-walk', walk, ['walk', 'reschedule', false]);
+    }
+  }
+  if (age === 67) {
+    const from = playerStart(calendar, `${year}-11-01`);
+    const visit = evening(playerStart(calendar, `${year}-11-16`).day);
+    const options: readonly BlindDateChoice[] = relationship === 'dating' ? ['together', 'walk', 'message', false]
+      : relationship === 'ended' ? ['alone', false] : ['alone', 'message', false];
+    add('closing', { from, until: visit.from }, options);
+    const plan = (['together', 'alone', 'walk'] as const).find(choice => has('closing', choice));
+    if (plan) promised('closing-visit', visit, plan === 'together' ? [true, 'walk', 'reschedule', false] : [true, 'reschedule', false], plan);
+  }
+  return windows;
+}
+
+function blindDateResult(step: BlindDateStep, choice: BlindDateChoice, plan?: VisitPlan): string {
+  if (choice === false) return 'no';
+  if (choice === true && step === 'closing-visit' && plan) return plan;
+  return choice === true || choice === 'first' || choice === 'tea' ? 'yes' : choice;
+}
+
+export function blindDateMissedWindows(windows: readonly BlindDateWindow[], at: GameTime) {
+  return windows.filter(window => compareTime(window.from, at) < 0 && compareTime(window.until, at) <= 0);
+}
+
+export interface BlindDateDecision {
+  id: string;
+  result: string;
+  kind: 'choice' | 'activity';
+  cost: number;
+  requiredCash: number;
+  minutes: number;
+  weekend: boolean;
+  date?: string;
+  to: GameTime;
+  payAt: GameTime;
+}
+
+/** Resolve the same validated choice for the player draft and the server replay. */
+export function resolveBlindDateChoice(
+  window: BlindDateWindow, choice: BlindDateChoice, at: GameTime, deadline: GameTime, cash: number,
+): BlindDateDecision | undefined {
+  const { step, from, until, options, weekendDate, plan, bookingUntil } = window;
+  if (!options.includes(choice) || compareTime(at, from) < 0 || compareTime(at, until) >= 0 || compareTime(at, deadline) >= 0) return;
+  if (choice === 'weekend' && (!bookingUntil || compareTime(at, bookingUntil) >= 0)) return;
+
+  const result = blindDateResult(step, choice, plan);
+  const weekend = (step === 'weekend' || !!weekendDate) && choice !== 'reschedule';
+  let activity: typeof WALK | undefined;
+  if (step === 'weekend' && choice === true) activity = FIRST;
+  if ((step === 'tea' || step === 'reunion') && choice === true) activity = TEA;
+  if ((step === 'tea' || step === 'reunion' || step === 'weekend-walk' || step === 'reunion-weekend' ||
+      step === 'retirement-walk') && choice === 'walk') activity = WALK;
+  if (step === 'april' && choice === true) activity = WALK;
+  if (step === 'closing-visit' && (choice === true || choice === 'walk')) activity = result === 'walk' ? WALK : TEA;
+
+  const cost = activity?.cost ?? 0;
+  const paidPlan = choice === 'tea' || (step === 'closing' && (choice === 'together' || choice === 'alone'));
+  const requiredCash = choice === 'first' ? FIRST.cost : paidPlan ? TEA.cost : cost;
+  if (requiredCash > 0 && cash < requiredCash) return;
+  const minutes = activity?.minutes ?? 0;
+  let to = weekend ? sleep(at) : advance(at, minutes);
+  if (weekend && compareTime(to, deadline) > 0) to = deadline;
+  if (!weekend && activity && compareTime(to, deadline) >= 0) return;
+  return { id: blindDateFactId(step, result), result, kind: activity ? 'activity' : 'choice',
+    cost, requiredCash, minutes, weekend, date: weekendDate, to, payAt: weekend ? to : at };
 }

@@ -4,7 +4,7 @@ import { createChapterProgress } from '../engine/chapterProgress.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { backSummary, weekendAwayFor } = await import('./back.ts');
-const { blindDateAppointments, blindDateCard, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend } = await import('./blindDate.ts');
+const { blindDateAppointments, blindDateCard, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, rescheduleBlindDateWeekend } = await import('./blindDate.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { enterNextAge, playingSession } = await import('./chapterPlay.ts');
 const { newGame, now, tick } = await import('./game.ts');
@@ -133,4 +133,34 @@ it('다른 주말 활동을 고른 판에는 지나간 일정이나 새 만남�
   await chooseBlindDateWeekend(game, 'park');
   expect(blindDateAppointments(game, now(game))).toEqual([]);
   expect(blindDateAppointments(game, at(game, 5, 8 * 60))).toEqual([]);
+});
+
+it('새로 잡은 주말 산책은 한 번만 옮기고 현금이 마이너스여도 실제로 나갈 수 있다', async () => {
+  const { game } = start();
+  at(game, 1, 12 * 60 + 30);
+  await chooseBlindDateCard(game, 'offer', 'first');
+  at(game, 4, TIME.afterClose);
+  await chooseBlindDateWeekend(game, 'blind-date');
+  at(game, 5, TIME.preOpen);
+  await chooseBlindDateCard(game, 'contact', 'walk');
+  at(game, 7, 18 * 60);
+  await chooseBlindDateCard(game, 'tea', 'walk');
+  at(game, 8, TIME.preOpen);
+  await chooseBlindDateCard(game, 'continue', 'weekend');
+  expect(blindDateAppointments(game, now(game))).toMatchObject([{ id: 'weekend-walk', date: '2026-01-24' }]);
+  at(game, 9, TIME.afterClose);
+  await expect(rescheduleBlindDateWeekend(game)).resolves.toBe(true);
+  expect(blindDateAppointments(game, now(game))).toMatchObject([{ id: 'weekend-walk', date: '2026-01-31' }]);
+
+  const saturday = '2026-01-31';
+  at(game, 14, TIME.afterClose);
+  game.account.cash = -1000;
+  expect(blindDateWeekend(game, now(game))).toMatchObject({ place: 'blind-date-walk', cost: 0, affordable: true, canReschedule: false });
+  await Promise.all([chooseBlindDateWeekend(game, 'blind-date-walk'), chooseBlindDateWeekend(game, 'blind-date-walk')]);
+  expect(game.life!.facts.filter(fact => fact.id === 'blind-date-weekend-walk-walk')).toMatchObject([
+    { kind: 'activity', date: saturday },
+  ]);
+  expect(game.account.ledger.filter(entry => entry.card === 'blind-date')).toMatchObject([{ amount: -18_000 }]);
+  expect(backSummary(game, weekendAwayFor(game, now(game))!, now(game))).toMatchObject({ weekendPlace: 'blind-date-walk' });
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
 });

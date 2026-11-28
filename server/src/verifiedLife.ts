@@ -4,7 +4,8 @@ import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
 import { TIME } from '../../src/data/time.ts';
 import { Calendar } from '../../src/engine/calendar.ts';
-import { FIRST, TEA, blindDateFactId, blindDateWindows } from '../../src/engine/blindDateWindows.ts';
+import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
+  resolveBlindDateChoice } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
@@ -43,7 +44,7 @@ export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
-  return { chapter, account, stories: previous?.stories ?? [], phase: 'ready', real: 0,
+  return { chapter, account, stories: previous ? [...previous.stories] : [], phase: 'ready', real: 0,
     clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 2 };
 }
 
@@ -65,7 +66,8 @@ export function validInput(v: unknown): v is LifeInput {
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
-    case 'story': return fields('step', 'accept') && id(v.step) && typeof v.accept === 'boolean';
+    case 'story': return isBlindDateStep(v.step) && ((fields('step', 'accept') && typeof v.accept === 'boolean') ||
+      (fields('step', 'option') && isBlindDateOption(v.option)));
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -137,29 +139,26 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       break;
     }
     case 'story': {
-      const window = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories)
-        .find(w => compareTime(at, w.from) >= 0 && compareTime(at, w.until) < 0);
-      if (!window || window.step !== input.step) reject();
-      const meeting = input.step === 'weekend' ? FIRST : ['tea', 'reunion'].includes(input.step) ? TEA : undefined;
-      const cost = input.accept ? meeting?.cost ?? 0 : 0;
-      if (cost && a.cash < cost) reject();
-      if (input.step === 'weekend') to = cap(sleep(at), deadline);
-      else if (input.accept && meeting) {
-        to = advance(at, meeting.minutes);
-        if (compareTime(to, deadline) >= 0) reject();
+      const window = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar)
+        .find(w => w.step === input.step);
+      const choice = 'option' in input ? input.option : input.accept;
+      const decision = window && resolveBlindDateChoice(window, choice, at, deadline, a.cash);
+      if (!decision) return reject();
+      to = decision.to;
+      if (decision.weekend) sync(a, world, to);
+      if (decision.cost) {
+        a.cash -= decision.cost;
+        a.flow -= decision.cost;
+        a.ledger.push({ ...decision.payAt, kind: 'card', card: 'blind-date', amount: -decision.cost });
       }
-      if (input.step === 'weekend') sync(a, world, to);
-      if (cost) {
-        a.cash -= cost;
-        a.flow -= cost;
-        a.ledger.push({ ...(input.step === 'weekend' ? to : at), kind: 'card', card: 'blind-date', amount: -cost });
-      }
-      run.stories.push(blindDateFactId(input.step, input.accept ? 'yes' : 'no'));
+      run.stories.push(decision.id);
       break;
     }
     case 'settle': {
       const settled = prepareChapterSettlement(a, world, deadline, 0, sellForChapterTransition, true);
       if (!settled.ok || settled.account.cash !== input.expectedCash) return reject();
+      const windows = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
+      run.stories.push(...blindDateMissedWindows(windows, at).map(w => blindDateFactId(w.step, 'missed')));
       run.account = settled.account;
       if (run.chapter < LIFE_AGES.length) return freshLife(run.chapter + 1, run);
       run.phase = 'complete';

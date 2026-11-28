@@ -50,5 +50,5 @@
 }
 .weekend-place > .icon { color: var(--sub); }
 
-.weekend-place-actions { display: flex; padding: 0 14px 14px; }
+.weekend-place-actions { display: flex; gap: 8px; padding: 0 14px 14px; }
 #stage .weekend-place-actions .btn { min-height: var(--ui-touch); height: auto; }

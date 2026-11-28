@@ -182,6 +182,10 @@ async function exercise() {
     current = engine.startArrivedChapter(arrival).next;
   }
   const testProof = 'test-proof-for-separate-claim-record';
+  const finishToken = 'test-member-session-at-finish';
+  const { lifeRankSession } = await import('/src/net/lifeVerification.ts');
+  const finishSession = await lifeRankSession(finishToken);
+  const otherSession = await lifeRankSession('different-member-session');
   const play = { name: '완주 검수' };
   const playingLife = { ...current, facts: [], play, verification: { token: testProof, seq: 0 } };
   const completed = { ...finish, facts: [], play, verification: { token: testProof, seq: 0 } };
@@ -192,17 +196,26 @@ async function exercise() {
       if (Array.isArray(key) && key[0] === 'claim-proof') req.onsuccess = () => this.transaction.abort();
       return req;
     };
-    check((await store.saveChapter(engine.chapterCursor(playingLife), completed)).reason === 'storageFailure' &&
-      (await store.loadChapter()).progress.phase === 'playing' && !(await rawGet(['completed', completed.runId])),
-      '완주 확인 자료 저장 중단 시 결산과 완주 기록을 함께 되돌림');
+    check((await store.saveChapter(engine.chapterCursor(playingLife), completed, false, undefined, finishToken)).reason === 'storageFailure' &&
+      (await store.loadChapter()).progress.phase === 'playing' && !(await rawGet(['completed', completed.runId])) &&
+      !(await store.loadPendingLifeRanks(finishSession)).length,
+      '완주 확인 자료 저장 중단 시 결산과 완주 기록, 랭킹 요청을 함께 되돌림');
   } finally {
     IDBObjectStore.prototype.put = put;
   }
-  check((await store.saveChapter(engine.chapterCursor(playingLife), completed)).ok &&
+  check((await store.saveChapter(engine.chapterCursor(playingLife), completed, false, undefined, finishToken)).ok &&
     (await rawGet(['claim-proof', completed.runId])) === testProof &&
     !JSON.stringify(await store.loadCompletedLives()).includes(testProof), '완주 기록과 확인 자료를 별도 키에 함께 저장');
   check((await store.saveChapter(engine.chapterCursor(completed), { ...initial, runId: 'later-run' }, true)).ok &&
     (await other.loadLifeClaimProof(completed.runId)).token === testProof, '새 판 시작 뒤 다른 탭에서 지난 완주 확인 자료 읽기');
+  const intents = await other.loadPendingLifeRanks(finishSession);
+  check(intents.length === 1 && intents[0].runId === completed.runId && intents[0].source === 'finish' &&
+    !(await other.loadPendingLifeRanks(otherSession)).length && !(await other.bindGuestLifeRank(completed.runId, otherSession)) &&
+    !JSON.stringify(await rawGet(['rank-intent', completed.runId])).includes(finishToken),
+    '새 판과 다른 탭에서도 완주 당시 세션만 랭킹 요청 재개');
+  await other.closeLifeRank(intents[0]);
+  check(!(await store.loadPendingLifeRanks(finishSession)).length && (await store.loadLifeClaimProof(completed.runId)).rankBound,
+    '등록 종료 후 대기열에서 빠지고 다른 계정에 다시 연결되지 않음');
   await store.rememberLifeClaim(completed.runId, 42);
   check((await other.loadLifeClaimProof(completed.runId)).claimedBy === 42, '다른 탭에서 서버 보관 확인 계정 복원');
 
@@ -211,6 +224,12 @@ async function exercise() {
   await rawPut(completedLife(oldComplete, play.name), ['completed', oldComplete.runId]);
   check((await store.loadLifeClaimProof(oldComplete.runId)).token === testProof &&
     (await rawGet(['claim-proof', oldComplete.runId])) === testProof, '이전 버전의 현재 완주 기록을 읽을 때 확인 자료 보존');
+  const bound = await Promise.all([
+    store.bindGuestLifeRank(oldComplete.runId, finishSession), other.bindGuestLifeRank(oldComplete.runId, otherSession),
+  ]);
+  check(bound.filter(Boolean).length === 1 &&
+    (await store.loadPendingLifeRanks(finishSession)).length + (await store.loadPendingLifeRanks(otherSession)).length === 1,
+    '두 탭에서 같은 게스트 기록을 동시에 선택해도 세션 하나만 연결');
 
   const previousComplete = { ...oldComplete, runId: 'replaced-old-record' };
   await rawPut(previousComplete);

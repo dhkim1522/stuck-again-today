@@ -3,7 +3,7 @@ import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterP
 import { chapterTestMode } from '../edition.ts';
 
 import type { LifeInput } from '../engine/lifeVerification.ts';
-import { lifeServerUrl } from '../net/lifeVerification.ts';
+import { lifeRankSession, lifeServerUrl } from '../net/lifeVerification.ts';
 
 const DATABASE = chapterTestMode ? 'stuck-again-today-chapters-test' : 'stuck-again-today-chapters';
 const STORE = 'progress';
@@ -11,7 +11,10 @@ const SLOT = 'current';
 
 export type StoreFailure = { ok: false; reason: 'unavailable' | 'storageFailure' | 'unsupportedVersion' | 'corrupt' | 'conflict' | 'invalidProgress' };
 type StoreResult = { ok: true; progress: ChapterProgress | null } | StoreFailure;
-type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean; input?: LifeInput };
+type Write = { expected: ChapterCursor | null; next: ChapterProgress; restart?: boolean; input?: LifeInput; rankSession?: string };
+
+export type LifeRankIntent = { runId: string; session: string; source: 'finish' | 'guest'; closed?: true };
+const rankIntentKey = (runId: string) => ['rank-intent', runId];
 
 function completedProof(progress: ChapterProgress | null): string | undefined {
   const token = progress?.verification?.token;
@@ -19,12 +22,17 @@ function completedProof(progress: ChapterProgress | null): string | undefined {
       typeof token === 'string' && token) return token;
 }
 
-function keepCompletedProof(store: IDBObjectStore, progress: ChapterProgress) {
+function keepCompletedProof(store: IDBObjectStore, progress: ChapterProgress, rankSession?: string) {
   const proof = completedProof(progress);
   if (!proof) return;
   const rejected = store.get(['unverified', progress.runId]);
   rejected.onsuccess = () => {
-    if (!rejected.result) store.put(proof, ['claim-proof', progress.runId]);
+    if (rejected.result) return;
+    store.put(proof, ['claim-proof', progress.runId]);
+    if (rankSession) {
+      const intent: LifeRankIntent = { runId: progress.runId, session: rankSession, source: 'finish' };
+      store.add(intent, rankIntentKey(progress.runId));
+    }
   };
 }
 
@@ -84,7 +92,7 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
         const record = play && completedLife(write.next, play.name);
         if (record) {
           store.put(record, ['completed', record.runId]);
-          keepCompletedProof(store, write.next);
+          keepCompletedProof(store, write.next, write.rankSession);
         }
         // 이전 버전에서 끝낸 판은 현재 기록이 바뀌기 전에 확인 자료를 보존한다.
         if (write.restart && current) keepCompletedProof(store, current);
@@ -143,11 +151,14 @@ export function loadChapter(): Promise<StoreResult> {
 }
 
 /** 첫 생성에는 null, 그 뒤에는 화면이 마지막으로 읽은 커서를 넘긴다. 충돌하면 loadChapter로 다시 읽는다. */
-export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress, restart = false, input?: LifeInput): Promise<StoreResult> {
+export async function saveChapter(expected: ChapterCursor | null, next: ChapterProgress, restart = false, input?: LifeInput,
+  finishToken?: string): Promise<StoreResult> {
   try {
     const write = structuredClone({ expected, next, restart, input });
     if (!isChapterProgress(write.next)) return { ok: false, reason: 'invalidProgress' };
-    const result = await withStore(db => readSlot(db, write));
+    const rankSession = finishToken && completedProof(write.next)
+      ? await lifeRankSession(finishToken).catch(() => undefined) : undefined;
+    const result = await withStore(db => readSlot(db, { ...write, rankSession }));
     if (result.ok && result.progress?.verification && next.verification) {
       next.verification.seq = result.progress.verification.seq;
       if (input) flushLifeInputs();
@@ -169,7 +180,7 @@ export async function loadCompletedLives(): Promise<CompletedLife[]> {
   return result.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
 }
 
-export type LifeClaimProof = { token: string; claimedBy?: number };
+export type LifeClaimProof = { token: string; claimedBy?: number; rankBound?: true };
 
 /** 완주 화면에 쓰는 기록과 확인 자료를 별도 키에 보관한다. */
 export async function loadLifeClaimProof(runId: string): Promise<LifeClaimProof | undefined> {
@@ -179,6 +190,7 @@ export async function loadLifeClaimProof(runId: string): Promise<LifeClaimProof 
     const completed = store.get(['completed', runId]);
     const rejected = store.get(['unverified', runId]);
     const claimed = store.get(['claimed', runId]);
+    const rankIntent = store.get(rankIntentKey(runId));
     const proof = store.get(['claim-proof', runId]);
     let token: string | undefined;
     const backfill = (value: unknown) => {
@@ -203,7 +215,7 @@ export async function loadLifeClaimProof(runId: string): Promise<LifeClaimProof 
         queued.onsuccess = () => backfill(queued.result?.value?.token);
       };
     };
-    tx.oncomplete = () => resolve(token ? { token, claimedBy: claimed.result } : undefined);
+    tx.oncomplete = () => resolve(token ? { token, claimedBy: claimed.result, ...(rankIntent.result && { rankBound: true }) } : undefined);
     tx.onabort = () => reject(tx.error);
   }));
   if (result && 'reason' in result) throw new Error(result.reason);
@@ -218,6 +230,59 @@ export async function rememberLifeClaim(runId: string, accountId: number): Promi
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
   }));
+}
+
+/** Only the first explicit guest sign-in can bind a locally owned, unpublished run. */
+export async function bindGuestLifeRank(runId: string, session: string): Promise<boolean> {
+  const result = await withStore(db => new Promise<boolean>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const completed = store.get(['completed', runId]);
+    const rejected = store.get(['unverified', runId]);
+    const claimed = store.get(['claimed', runId]);
+    const proof = store.get(['claim-proof', runId]);
+    const pending = store.get(rankIntentKey(runId));
+    let bound = false;
+    pending.onsuccess = () => {
+      if (!completed.result || !proof.result || rejected.result || claimed.result !== undefined || pending.result) return;
+      const intent: LifeRankIntent = { runId, session, source: 'guest' };
+      store.add(intent, rankIntentKey(runId));
+      bound = true;
+    };
+    tx.oncomplete = () => resolve(bound);
+    tx.onabort = () => reject(tx.error);
+  }));
+  if (typeof result !== 'boolean') throw new Error(result.reason);
+  return result;
+}
+
+export async function loadPendingLifeRanks(session: string): Promise<LifeRankIntent[]> {
+  const result = await withStore(db => new Promise<LifeRankIntent[]>((resolve, reject) => {
+    const tx = db.transaction(STORE);
+    const request = tx.objectStore(STORE).getAll(IDBKeyRange.bound(['rank-intent'], ['rank-intent', []]));
+    tx.oncomplete = () => resolve((request.result as LifeRankIntent[]).filter(intent => intent.session === session && !intent.closed));
+    tx.onabort = () => reject(tx.error);
+  }));
+  if (!Array.isArray(result)) throw new Error(result.reason);
+  return result;
+}
+
+export async function closeLifeRank(intent: LifeRankIntent, releaseToGuest = false): Promise<void> {
+  const result = await withStore(db => new Promise<true>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const key = rankIntentKey(intent.runId);
+    const request = store.get(key);
+    request.onsuccess = () => {
+      const current = request.result as LifeRankIntent | undefined;
+      if (current?.session !== intent.session || current.closed) return;
+      if (releaseToGuest) store.delete(key);
+      else store.put({ ...current, closed: true }, key);
+    };
+    tx.oncomplete = () => resolve(true);
+    tx.onabort = () => reject(tx.error);
+  }));
+  if (result !== true) throw new Error(result.reason);
 }
 
 interface QueuedInput {

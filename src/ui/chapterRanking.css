@@ -1,0 +1,120 @@
+.life-ranking {
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.life-rank-header {
+  display: grid;
+  grid-template-columns: var(--ui-touch) minmax(0, 1fr) var(--ui-touch);
+  padding: 7px 8px;
+}
+
+.life-rank-header h1 {
+  margin: 0;
+  text-align: center;
+  font-size: 24px;
+  line-height: 1.35;
+}
+
+.life-rank-header h1:focus { outline: none; }
+
+.life-rank-body {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+}
+
+.life-rank-body h2,
+.life-rank-body p { margin: 0; }
+
+.life-rank-own {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+  overflow-wrap: anywhere;
+}
+
+.life-rank-own-label,
+.life-rank-list-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  color: var(--sub);
+  font-size: 15px;
+}
+
+.life-rank-own-label h2 { font-size: inherit; font-weight: 600; }
+
+.life-rank-placement { font-size: 28px; }
+.life-rank-nickname,
+.life-rank-status { color: var(--sub); font-size: 16px; }
+.life-rank-no-own { font-size: 19px; font-weight: 700; }
+.life-rank-own > .ui-action { margin-top: 4px; }
+
+.life-rank-list-label {
+  justify-content: space-between;
+  padding-bottom: 8px;
+}
+
+.life-rank-list-label h2 { font-size: 19px; color: var(--ink); }
+
+.life-rank-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.life-rank-row {
+  display: grid;
+  grid-template-columns: minmax(24px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 68px;
+  padding: 8px 4px 8px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.life-rank-row[data-rank="1"] { background: linear-gradient(90deg, #f3d29519, transparent 80%); }
+.life-rank-number { font-weight: 700; color: var(--sun); }
+.life-rank-name { min-width: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.life-rank-name .icon { display: inline-block; vertical-align: text-bottom; margin-left: 4px; color: var(--sun); }
+.life-rank-row[data-rank="2"] .icon { color: #c6d1df; }
+.life-rank-row[data-rank="3"] .icon { color: #d4a371; }
+
+.life-rank-amount { font-size: 18px; white-space: nowrap; }
+.life-rank-amount span { font-size: 0.88em; }
+.life-rank-row .life-rank-amount { text-align: right; }
+
+.life-rank-empty {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--sub);
+  font-size: 18px;
+}
+
+.life-rank-error { display: grid; gap: 10px; }
+.life-rank-error .ui-action { justify-self: center; }
+
+.life-rank-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.life-rank-launch .icon { color: var(--sun); }
+
+@media (max-width: 360px) {
+  .life-rank-row { gap: 6px; padding-inline: 5px; }
+  .life-rank-row .life-rank-amount { font-size: 16px; }
+}

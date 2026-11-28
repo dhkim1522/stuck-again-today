@@ -5,9 +5,12 @@ import { nextLifeMarket } from '../data/lifeMarkets.ts';
 import { dateToEpochDay } from '../engine/calendar.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
+import { lifeServerUrl } from '../net/lifeVerification.ts';
 import { Play, SceneCanvas, Stage, StartView, useAudioUnlock } from './App.tsx';
 import { blindDateTransition } from './blindDatePresentation.ts';
 import ChapterEnding from './ChapterEnding.tsx';
+import { ChapterRanking } from './ChapterRanking.tsx';
+import { flushLifeRanks, watchLifeRanks } from './chapterRanking.ts';
 import { Opening } from './Opening.tsx';
 import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
 import { CharacterSetup } from './CharacterSetup.tsx';
@@ -25,7 +28,7 @@ const LANDSCAPES: Record<number, { name: string; label: string; morning: string 
   67: { name: 'wakeMorningWinter', label: '출근 알람이 사라진 집', morning: '오늘은 출근 알람 없이 아침을 맞는다.' },
 };
 
-type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records';
+type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records' | 'ranking';
 
 export default function ChapterApp() {
   const [stage, setStage] = useState<LifeStage | null>(null);
@@ -41,12 +44,34 @@ export default function ChapterApp() {
   const appearanceHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const firstMorning = useRef(false);
+  const rankingButton = useRef<HTMLButtonElement>(null);
+  const returnFromRanking = useRef(false);
+  const rankingBase = lifeServerUrl();
   useAudioUnlock();
+
+  useEffect(() => {
+    if (!rankingBase) return;
+    flushLifeRanks();
+    const refresh = watchLifeRanks(flushLifeRanks);
+    document.addEventListener('visibilitychange', flushLifeRanks);
+    return () => {
+      refresh();
+      document.removeEventListener('visibilitychange', flushLifeRanks);
+    };
+  }, [rankingBase]);
+
+  useLayoutEffect(() => {
+    if (screen === 'lobby' && returnFromRanking.current) {
+      returnFromRanking.current = false;
+      rankingButton.current?.focus({ preventScroll: true });
+    }
+  }, [screen]);
 
   const settled = useCallback((next: LifeStage) => {
     setStage(next);
     const record = endingFor(next);
     if (record) {
+      flushLifeRanks();
       setRecords(list => [record, ...list.filter(other => other.runId !== record.runId)]);
       setEnding(record);
       setRereading(false);
@@ -255,7 +280,8 @@ export default function ChapterApp() {
         </Panel>
       </main>
     ) : screen === 'ending' && ending ? (
-      <ChapterEnding key={ending.runId} record={ending} initialStep={rereading ? 'story' : 'scene'} onDone={() => setScreen(rereading ? 'records' : 'lobby')} />
+      <ChapterEnding key={ending.runId} record={ending} rankingBase={rankingBase} initialStep={rereading ? 'story' : 'scene'}
+        onDone={() => setScreen(rereading ? 'records' : 'lobby')} />
     ) : screen === 'records' ? (
       <main className="view lobby"><Panel className="lobby-actions lobby-name chapter-record-list">
         <h1 className="t14">완주 기록</h1>
@@ -265,9 +291,12 @@ export default function ChapterApp() {
           {record.completedAt && <small>{new Date(record.completedAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })} 완주</small>}</ActionButton>)}
         <ActionButton onClick={() => setScreen('lobby')}>로비로</ActionButton>
       </Panel></main>
+    ) : screen === 'ranking' && rankingBase ? (
+      <ChapterRanking base={rankingBase} onBack={() => { returnFromRanking.current = true; setScreen('lobby'); }} />
     ) : (
       <StartView game={session?.game ?? null} onContinue={() => setScreen('playing')} onStart={start}
-        onRecords={records.length ? () => setScreen('records') : undefined} />
+        onRecords={records.length ? () => setScreen('records') : undefined}
+        onRanking={rankingBase ? () => setScreen('ranking') : undefined} rankingButton={rankingButton} />
     )}
   </Stage>;
 }

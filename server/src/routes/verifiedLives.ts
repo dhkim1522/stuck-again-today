@@ -2,7 +2,7 @@ import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
 import { TIME } from '../../../src/data/time.ts';
 import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
-import { requireMember } from '../auth.ts';
+import { requireMember, userOf } from '../auth.ts';
 import { newToken, tokenHash } from '../crypto.ts';
 import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
 import { decodeDay, marketPath, RecordedWorld, type RecordedDay } from '../lifeMarket.ts';
@@ -14,10 +14,18 @@ interface Row {
   pending: string | null; pending_at: number | null; final_net_worth: number | null;
 }
 
-interface ClaimRow {
+interface CompletionRow {
   completed_at: number | null;
   final_net_worth: number | null;
   claimed_user_id: number | null;
+  claimed_at: number | null;
+  ranked_at: number | null;
+}
+
+interface RankingEntry {
+  rank: number;
+  nickname: string;
+  finalNetWorth: number;
 }
 
 function enabled(c: Ctx) {
@@ -57,6 +65,78 @@ function canonical(chapter: number, input: LifeInput) {
   const sorted = Object.fromEntries(Object.entries(input).sort(([a], [b]) => a.localeCompare(b)));
   if ('at' in input) sorted.at = { day: input.at.day, minute: input.at.minute };
   return JSON.stringify({ chapter, input: sorted });
+}
+
+async function runProof(c: Ctx, id: string | undefined) {
+  const body = await readJson(c.req, 512);
+  const { token } = body;
+  if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+    !sameKeys(body, ['token']) || typeof token !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(token))
+    return fail(400, 'bad-request');
+  return tokenHash(token);
+}
+
+function provedCompletion(c: Ctx, id: string | undefined, proof: string) {
+  return c.db.prepare(`SELECT completed_at,final_net_worth,claimed_user_id,claimed_at,ranked_at
+    FROM verified_lives WHERE id=? AND token_hash=?`).bind(id, proof);
+}
+
+function completed(row: CompletionRow) {
+  return row.completed_at !== null && row.final_net_worth !== null;
+}
+
+async function linkCompletion(c: Ctx, id: string | undefined, rank: boolean) {
+  enabled(c);
+  const user = await requireMember(c);
+  const proof = await runProof(c, id);
+  const update = rank
+    ? `UPDATE verified_lives SET claimed_user_id=?3, claimed_at=COALESCE(claimed_at,?4), ranked_at=?4
+      WHERE ranked_at IS NULL AND (claimed_at IS NULL OR claimed_user_id=?3)`
+    : `UPDATE verified_lives SET claimed_user_id=?3, claimed_at=?4 WHERE claimed_at IS NULL`;
+  // The ranking trigger and the result read share the same D1 transaction as the ownership update.
+  const [, result] = await c.db.batch<CompletionRow>([
+    c.db.prepare(`${update} AND id=?1 AND token_hash=?2 AND completed_at IS NOT NULL AND final_net_worth IS NOT NULL`)
+      .bind(id, proof, user.id, c.now),
+    provedCompletion(c, id, proof),
+  ]);
+  const row = result?.results[0];
+  if (!row) return fail(404, 'not-found');
+  if (!completed(row)) return fail(409, 'not-completed');
+  if (row.claimed_user_id !== user.id) return fail(409, 'conflict');
+  return json({ runId: id, finalNetWorth: row.final_net_worth });
+}
+
+async function loadRankings(c: Ctx) {
+  enabled(c);
+  const user = await userOf(c);
+  const userId = user?.login_id != null ? user.id : null;
+  const [counts, leaders, own] = await c.db.batch<{ total: number } | RankingEntry>([
+    c.db.prepare('SELECT COUNT(*) AS total FROM verified_life_rankings WHERE ruleset=? AND markets=?')
+      .bind(LIFE_RULESET, marketSet),
+    c.db.prepare(`SELECT RANK() OVER (ORDER BY top.final_net_worth DESC) AS rank,
+        u.nickname, top.final_net_worth AS finalNetWorth
+      FROM (
+        SELECT user_id,final_net_worth,ranked_at,run_id FROM verified_life_rankings
+        WHERE ruleset=? AND markets=?
+        ORDER BY final_net_worth DESC, ranked_at, run_id LIMIT 50
+      ) AS top
+      JOIN users AS u ON u.id=top.user_id
+      ORDER BY top.final_net_worth DESC, top.ranked_at, top.run_id`)
+      .bind(LIFE_RULESET, marketSet),
+    c.db.prepare(`SELECT 1 + (
+        SELECT COUNT(*) FROM verified_life_rankings
+        WHERE ruleset=?1 AND markets=?2 AND final_net_worth>mine.final_net_worth
+      ) AS rank, u.nickname, mine.final_net_worth AS finalNetWorth
+      FROM verified_life_rankings AS mine JOIN users AS u ON u.id=mine.user_id
+      WHERE mine.ruleset=?1 AND mine.markets=?2 AND mine.user_id=?3`)
+      .bind(LIFE_RULESET, marketSet, userId),
+  ]);
+  const count = counts?.results[0];
+  return json({
+    total: count && 'total' in count ? count.total : 0,
+    entries: leaders?.results ?? [],
+    me: own?.results[0] ?? null,
+  });
 }
 
 export function registerVerifiedLives(on: RegisterRoute) {
@@ -133,28 +213,14 @@ export function registerVerifiedLives(on: RegisterRoute) {
     return json({ seq, finalNetWorth: complete ? run.account.cash : null });
   });
 
-  on('POST', '/api/life-runs/:run/claim', async (c, [id]) => {
+  on('POST', '/api/life-runs/:run/claim', (c, [id]) => linkCompletion(c, id, false));
+  on('POST', '/api/life-runs/:run/rank', (c, [id]) => linkCompletion(c, id, true));
+  on('POST', '/api/life-runs/:run/rank-status', async (c, [id]) => {
     enabled(c);
-    const user = await requireMember(c);
-    const body = await readJson(c.req, 512);
-    const { token } = body;
-    if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
-      !sameKeys(body, ['token']) || typeof token !== 'string' || !/^[A-Za-z0-9_-]{20,100}$/.test(token))
-      return fail(400, 'bad-request');
-
-    const proof = await tokenHash(token);
-    // Read the result in the same D1 transaction as the claim, even on a retry.
-    const [, result] = await c.db.batch<ClaimRow>([
-      c.db.prepare(`UPDATE verified_lives SET claimed_user_id=?,claimed_at=?
-        WHERE id=? AND token_hash=? AND claimed_at IS NULL AND completed_at IS NOT NULL AND final_net_worth IS NOT NULL`)
-        .bind(user.id, c.now, id, proof),
-      c.db.prepare('SELECT completed_at,final_net_worth,claimed_user_id FROM verified_lives WHERE id=? AND token_hash=?')
-        .bind(id, proof),
-    ]);
-    const row = result?.results[0];
+    const proof = await runProof(c, id);
+    const row = await provedCompletion(c, id, proof).first<CompletionRow>();
     if (!row) return fail(404, 'not-found');
-    if (row.completed_at === null || row.final_net_worth === null) return fail(409, 'not-completed');
-    if (row.claimed_user_id !== user.id) return fail(409, 'conflict');
-    return json({ runId: id, finalNetWorth: row.final_net_worth });
+    return json({ completed: completed(row), claimed: row.claimed_at !== null, ranked: row.ranked_at !== null });
   });
+  on('GET', '/api/life-rankings', loadRankings);
 }

@@ -2,7 +2,7 @@
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
 import { chapterEdition, chapterTestMode } from '../edition.ts';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { STOCKS } from '../data/stocks.ts';
@@ -28,6 +28,7 @@ import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
 import { ActionButton, ActionRow, Panel, SceneActionButton } from './UiChrome.tsx';
+import { Icon } from './art.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -255,11 +256,13 @@ export function SceneCanvas({ frame, overlay, label, framePhase }: { frame: (ms:
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, onContinue, onStart, onRecords }: {
+export function StartView({ game, onContinue, onStart, onRecords, onRanking, rankingButton }: {
   game: Game | null;
   onContinue: () => void;
   onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
   onRecords?: () => void;
+  onRanking?: () => void;
+  rankingButton?: Ref<HTMLButtonElement>;
 }) {
   const [step, setStep] = useState<'confirm' | 'start' | 'restart' | null>(null);
   const [name, setName] = useState('');
@@ -347,6 +350,9 @@ export function StartView({ game, onContinue, onStart, onRecords }: {
           ) : (
             <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
           )}
+          {onRanking && <ActionButton textSize="strong" className="life-rank-launch" ref={rankingButton} onClick={onRanking}>
+            <Icon name="crown" size={20} />랭킹
+          </ActionButton>}
           {onRecords && <ActionButton textSize="strong" onClick={onRecords}>완주 기록</ActionButton>}
         </div>
       )}

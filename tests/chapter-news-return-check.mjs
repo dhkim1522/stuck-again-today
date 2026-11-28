@@ -12,6 +12,9 @@ const select = selector => `document.querySelector(${JSON.stringify(selector)})`
 const exists = selector => `!!${select(selector)}`;
 const feed = select('.news-feed');
 const newsRow = '.news-feed button.news';
+const discover = select('.discover-list');
+const discoverRow = '.discover-list button.row';
+const discoverSearch = '.discover-list input[type="search"]';
 const related = '.news-actions .news-related';
 const newsBack = '.stock-detail [aria-label="뉴스 목록으로"]';
 const stockBack = '.stock-detail [aria-label="종목 목록으로"]';
@@ -122,6 +125,48 @@ async function verifyNewsReturn(page, before, filter) {
   assert.deepEqual(result, { sameFeed: true, focused: true, top: before.top, filter, unread: false, newsTab: '뉴스' });
 }
 
+function discoverState() {
+  const list = document.querySelector('.discover-list');
+  const sectors = list.querySelector('.sectors');
+  return {
+    query: list.querySelector('input').value,
+    sort: list.querySelector('.sort').textContent,
+    sector: sectors.querySelector('[aria-pressed="true"]').textContent,
+    top: list.scrollTop,
+    left: sectors.scrollLeft,
+  };
+}
+
+async function openDiscoverStock(page, keyboard = false) {
+  const candidate = await point(page, discoverRow);
+  const name = await page.eval(`(() => {
+    const row = document.elementFromPoint(${candidate.x}, ${candidate.y}).closest('button.row');
+    window.discoverReturnContext = { list: ${discover}, row };
+    return row.querySelector('.nm .t11').textContent;
+  })()`);
+  const before = await page.eval(`(${discoverState})()`);
+  if (keyboard) {
+    assert.equal(await page.eval(`(() => {
+      const row = window.discoverReturnContext.row;
+      row.focus({ preventScroll: true });
+      return document.activeElement === row;
+    })()`), true, '스크롤을 유지하며 보이는 종목에 초점');
+    for (const type of ['keyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+    }
+  } else await click(page, candidate);
+  await waitFor(page, `${select('.stock-detail .bar .nm .t11b')}?.textContent === ${JSON.stringify(name)}`, '선택한 종목 상세');
+  assert.equal(await page.eval(`${discover}?.hidden === true && !${discover}.getClientRects().length`), true, '상세에서는 숨겨진 발견 목록');
+  return before;
+}
+
+async function verifyDiscoverReturn(page, before) {
+  await waitFor(page, `${discover} && !${discover}.hidden && !${select('.stock-detail')}`, '발견 목록으로 복귀');
+  assert.deepEqual(await page.eval(`(${discoverState})()`), before, '검색어·정렬·업종·가로와 세로 스크롤 복원');
+  assert.equal(await page.eval(`${discover} === window.discoverReturnContext?.list &&
+    document.activeElement === window.discoverReturnContext.row`), true, '같은 목록에서 선택한 종목에 초점 복원');
+}
+
 async function readScope(page, subjects) {
   const subject = await page.eval(`(() => {
     const row = [...document.querySelectorAll(${JSON.stringify(newsRow)})].find(el =>
@@ -211,6 +256,37 @@ try {
   await verifyNewsReturn(page, trade, '내 종목만');
   console.log('PASS 뉴스에서 열린 종목의 주문 브라우저 뒤로, 실제 1주 체결과 확인 뒤 뉴스 목록 복귀');
 
+  await tab(page, '발견');
+  await tap(page, '.discover-list .sectors button', '반도체·AI');
+  await tap(page, '.discover-list .sort', '상승률순');
+  await tap(page, discoverSearch);
+  await page.send('Input.insertText', { text: '미래' });
+  await waitFor(page, `${select(`${discoverRow} .nm .t11`)}?.textContent === '미래칩스'`, '업종 안에서 검색한 미래칩스');
+  const filtered = await openDiscoverStock(page);
+  assert.deepEqual(filtered, { query: '미래', sort: '하락률순', sector: '반도체·AI', top: 0, left: 0 });
+  await tap(page, stockBack);
+  await verifyDiscoverReturn(page, filtered);
+  await capture(page, 'discover-filtered-return-390.png');
+
+  await tap(page, '.discover-list .sectors button', '모든 업종');
+  await tap(page, discoverSearch);
+  await page.eval('document.activeElement.select()');
+  await page.send('Input.insertText', { text: 'ㄱ' });
+  await waitFor(page, `${select(discoverSearch)}?.value === 'ㄱ'`, '여러 종목을 찾는 초성 검색');
+  const { x, y } = await point(page, '.discover-list .sectors');
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 180, deltaY: 0 });
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 190, y: 570, deltaX: 0, deltaY: 550 });
+  await waitFor(page, `${discover}.scrollTop >= 500 && ${select('.discover-list .sectors')}.scrollLeft > 0`, '발견 목록과 업종 줄의 실제 스크롤');
+  const scrolled = await openDiscoverStock(page, true);
+  await browserBack(page);
+  await verifyDiscoverReturn(page, scrolled);
+  await capture(page, 'discover-scrolled-return-390.png');
+
+  await tab(page, '내 주식');
+  await tab(page, '발견');
+  assert.deepEqual(await page.eval(`(${discoverState})()`), { query: '', sort: '상승률순', sector: '모든 업종', top: 0, left: 0 });
+  console.log('PASS 발견 검색·정렬·업종·양방향 스크롤, 상단·브라우저 뒤로에서 선택한 종목 초점, 일반 탭 이동');
+
   // 16:00에는 당일 업종 기사와 장중 거시 기사가 모두 목록에 있다.
   await initGame(page, fixture, 960);
   if (!(await page.eval(exists('.sheet.open')))) await tap(page, '.sheet .peek-row');
@@ -219,7 +295,14 @@ try {
     const subject = await readScope(page, subjects);
     const expected = subject === '시장 전체' ? '모든 업종' : subject;
     await waitFor(page, `${select('.discover-list .sectors [aria-pressed="true"]')}?.textContent === ${JSON.stringify(expected)}`, '관련 업종이 선택된 발견 목록');
-    if (subject !== '시장 전체') await tab(page, '뉴스');
+    const { query, sort, top } = await page.eval(`(${discoverState})()`);
+    assert.deepEqual({ query, sort, top }, { query: '', sort: '상승률순', top: 0 }, '관련 종목으로 들어온 발견 목록은 기본 검색과 정렬로 시작');
+    if (subject !== '시장 전체') {
+      await tap(page, '.discover-list .sort', '상승률순');
+      await tap(page, discoverSearch);
+      await page.send('Input.insertText', { text: '미래' });
+      await tab(page, '뉴스');
+    }
   }
   await tap(page, '.discover-list button.row');
   await tap(page, stockBack);

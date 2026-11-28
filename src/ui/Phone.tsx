@@ -157,6 +157,7 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   const { stocks, total } = portfolio(game.account, game.world, t);
   const today = todayPnl(game.account, t, game.world).rate;
   const detail = isPhoneStockDetail(view, tab);
+  const showDiscover = open && tab === 'discover' && (chapterEdition || !detail);
   const repaying = !detail && tab === 'mine' && repay;
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
   const sheet = useRef<HTMLDivElement>(null);
@@ -174,8 +175,20 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
         <i />
       </button>
       {!open && <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />}
-      {/* 뉴스에서 열린 상세 뒤에는 목록을 숨겨 두어 필터와 스크롤을 유지한다. */}
+      {/* 상세 뒤에는 열던 목록을 숨겨 두어 필터와 스크롤을 유지한다. */}
       {(open || detail) && tab === 'news' && <NewsTab game={game} t={t} onOpen={onNewsListArticle} hidden={!open || detail} />}
+      {showDiscover && (
+        <DiscoverList
+          key={discover.revision}
+          game={game}
+          t={t}
+          sector={discover.sector}
+          related={discover.related}
+          hidden={detail}
+          onSectorChange={setDiscoverSector}
+          onOpen={(id) => setView({ kind: 'stock', id })}
+        />
+      )}
       {open && detail && (
         <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} backLabel={view.fromNewsTab ? '뉴스 목록으로' : undefined} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} placingOrder={placingOrder} />
       )}
@@ -195,17 +208,6 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
                 onRepay={() => setRepay(true)}
               />
             </div>
-          )}
-          {tab === 'discover' && (
-            <DiscoverList
-              key={discover.revision}
-              game={game}
-              t={t}
-              sector={discover.sector}
-              related={discover.related}
-              onSectorChange={setDiscoverSector}
-              onOpen={(id) => setView({ kind: 'stock', id })}
-            />
           )}
           {!repaying && guide}
           <TabBar mode="navigation" className="tabs" aria-label="주식 메뉴" inert={repaying}>

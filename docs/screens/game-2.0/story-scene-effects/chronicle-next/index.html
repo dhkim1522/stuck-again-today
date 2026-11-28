@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>오늘도 물렸다 · 인생 기록 비교</title>
+  <link rel="stylesheet" href="./screen.css">
+</head>
+<body>
+  <main id="life-chronicle" aria-labelledby="title">
+    <h1 id="title">나이 전환 비교</h1>
+    <div class="settings">
+      <label>플레이 결과 <select data-route></select></label>
+      <label>화면 크기 <select data-size><option value="390">390 × 844</option><option value="320">320 × 568</option></select></label>
+      <label class="toggle"><input type="checkbox" data-reduced> 움직임 줄이기</label>
+    </div>
+    <div class="controls">
+      <button type="button" data-play>처음부터 재생</button>
+      <button type="button" data-pause disabled>일시정지</button>
+      <button type="button" data-prev>이전 컷</button>
+      <button type="button" data-next>다음 컷</button>
+      <output data-count aria-live="polite"></output>
+    </div>
+    <div class="comparison">
+      <figure><figcaption>현재 게임 연출 (재구성)</figcaption><div class="film" data-original></div></figure>
+      <figure><figcaption>새 인생 기록 편집본</figcaption><div class="film" data-chronicle></div></figure>
+    </div>
+  </main>
+  <script type="module" src="./replay.mjs"></script>
+</body>
+</html>

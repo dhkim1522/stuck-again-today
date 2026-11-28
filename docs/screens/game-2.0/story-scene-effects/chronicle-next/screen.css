@@ -1,0 +1,121 @@
+@font-face {
+  font-family: Pretendard;
+  src: url('../../../../../src/assets/fonts/PretendardVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  background: #111726;
+  color: #f1e7d4;
+  font-family: Pretendard, system-ui, sans-serif;
+}
+
+body { margin: 0; }
+
+#life-chronicle {
+  --film-width: 390px;
+  --film-ratio: 390 / 844;
+  box-sizing: content-box;
+  max-width: 794px;
+  margin-inline: auto;
+  padding: 20px 12px;
+}
+
+#life-chronicle[data-size='320'] { --film-width: 320px; --film-ratio: 320 / 568; }
+h1 { margin: 0 0 16px; font-size: 24px; }
+.settings, .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-block-end: 12px; }
+.settings label { display: grid; gap: 5px; min-width: 0; }
+.settings label:has([data-route]) { width: min(100%, 340px); }
+.settings .toggle { display: flex; align-items: center; min-height: 44px; }
+.controls { align-items: center; margin-block-end: 18px; }
+select, button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #596780;
+  border-radius: 5px;
+  background: #222c43;
+  color: inherit;
+  font: inherit;
+}
+
+button:not(:disabled), select, input { cursor: pointer; }
+button:disabled { opacity: .48; }
+button[data-play] { border-color: transparent; background: #f3d295; color: #171f32; font-weight: 680; }
+output { color: #c7cada; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comparison { display: grid; grid-template-columns: repeat(2, minmax(0, var(--film-width))); gap: 14px; }
+figure { min-width: 0; margin: 0; }
+figcaption { margin-block-end: 6px; font-weight: 600; }
+
+.film {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: var(--film-ratio);
+  border-radius: 6px;
+  background: #101722;
+  color: #faf4e8;
+  container-type: inline-size;
+}
+
+.shot, .shot img, .shot::after { position: absolute; inset: 0; }
+.shot { isolation: isolate; }
+.shot img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.shot::after {
+  z-index: 0;
+  content: '';
+  background: linear-gradient(#0c132314, #0b112060 46%, #0b1120c0);
+  pointer-events: none;
+}
+
+.caption, .arrival { z-index: 1; position: absolute; }
+.caption {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 10cqw 7cqw;
+  text-align: center;
+  text-wrap: pretty;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font: 6.2cqw / 1.65 "Nanum Myeongjo", Batang, AppleMyungjo, serif;
+  text-shadow: 0 2px 4px #000, 0 3px 19px #000;
+}
+
+[data-chronicle] .shot::after { background: linear-gradient(transparent 46%, #0b112019 60%, #0b1120ce 89%, #0b1120ee); }
+[data-chronicle] .caption { inset: auto 0 8%; padding: 0 7cqw; font: 560 5.5cqw / 1.5 Pretendard, system-ui, sans-serif; }
+.arrival {
+  inset: 5cqw auto auto 5cqw;
+  display: grid;
+  gap: 1cqw;
+  box-sizing: border-box;
+  max-width: 90cqw;
+  padding: 2cqw 3cqw;
+  border-radius: 4px;
+  background: #171f32e8;
+  font-size: 4.9cqw;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrival-details { display: flex; flex-wrap: wrap; gap: 0 1.4cqw; font-size: 4.2cqw; }
+
+.enter { animation: fade .42s ease-out both; }
+[data-original] .enter { animation-duration: 1.5s; }
+[data-moving='true'][data-reduced='false'] .drift { animation: drift 6s ease-out both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes drift { from { transform: scale(1.01); } to { transform: scale(1.07); } }
+
+@media (max-width: 600px) {
+  .comparison { grid-template-columns: minmax(0, var(--film-width)); }
+}
+
+@media (max-width: 414px) {
+  #life-chronicle { padding-inline: 0; }
+  h1, .settings, .controls, figcaption { margin-inline: 12px; }
+}

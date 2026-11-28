@@ -1,0 +1,210 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
+import { HOLIDAYS } from '../data/holidays.ts';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
+import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { HOUSEHOLD_FINAL, NEIGHBOR_BOOKED } from '../data/lifeStoryBundle.ts';
+import { TIME } from '../data/time.ts';
+import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
+import { openChapterMarket } from '../engine/chapterMarket.ts';
+import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
+import type { GameTime } from '../engine/clock.ts';
+import { bundleWindows, type BundleStep } from '../engine/lifeStoryBundle.ts';
+import { sync } from '../engine/player.ts';
+
+vi.stubGlobal('location', { hash: '' });
+const { newGame, playState } = await import('./game.ts');
+const { playingSession } = await import('./chapterPlay.ts');
+const { bundleAppointments, bundleCardDetails, chooseBundleCard, finalHouseholdFact } = await import('./lifeStoryBundle.ts');
+const { lifeStoryCardCandidates } = await import('./lifeStoryCards.ts');
+const { lifeStoryEnding, lifeStoryTimeline } = await import('./lifeStoryEnding.ts');
+
+afterEach(() => vi.restoreAllMocks());
+const worlds = new Map(LIFE_AGES.map((age, index) => [age, openChapterMarket(lifeMarkets[index]!, HOLIDAYS)]));
+
+function fixture(age: (typeof LIFE_AGES)[number], facts: LifeFact[] = []) {
+  vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  const market = lifeMarkets[LIFE_AGES.indexOf(age)]!;
+  const { world } = worlds.get(age)!;
+  const game = newGame('검수', market.entryDate, world);
+  game.account.retired = age === 67;
+  game.account.firstDayDinner = age === 29;
+  const initial = { ...createChapterProgress('bundle-test', { age, target: 0, market }, game.account), facts };
+  const writes: ChapterProgress[] = [];
+  const write = async (_: unknown, progress: ChapterProgress) => {
+    writes.push(progress);
+    return { ok: true, progress } as const;
+  };
+  const session = playingSession(game, initial, vi.fn(), write);
+  function go(at: GameTime) {
+    if (game.account.at.day < at.day) {
+      game.account.at = { day: at.day, minute: TIME.wakeMinute - 1 };
+      game.account.livingPaidThrough = world.calendar.epochDayOf(at.day) - 1;
+    }
+    sync(game.account, world, at);
+    game.clock = { ...game.clock, real: Date.now(), game: at };
+  }
+  function window(step: BundleStep) {
+    return bundleWindows(age, game.account, game.life!.deadline, game.life!.facts.map(fact => fact.id), world.calendar)
+      .find(window => window.step === step);
+  }
+  function reopen(saved: ChapterProgress & { play?: unknown }) {
+    const play = saved.play as ReturnType<typeof playState>;
+    return playingSession({ ...structuredClone(play), account: structuredClone(saved.account), world }, saved, vi.fn(), write).game;
+  }
+  return { game, session, go, window, writes, reopen };
+}
+
+it.each([0, 1, undefined] as const)('실제 첫 저녁 참석 선택(%s)만 다음 동기 연락을 열고 두 번째 식사 비용은 없다', async pick => {
+  const { game, go, window } = fixture(29);
+  go({ day: game.account.startDay, minute: COWORKER_DINNER_MINUTE });
+  const dinner = game.account.cards.find(card => card.card === COWORKER_DINNER_ID)!;
+  if (pick !== undefined) await game.commands!.decide({ kind: 'card', key: dinner.key, pick });
+  else go({ day: game.account.startDay + 1, minute: TIME.wakeMinute });
+
+  const followUp = window('coworker-dinner-message');
+  expect(!!followUp).toBe(pick === 0);
+  if (!followUp) return;
+  go(followUp.from);
+  const before = structuredClone(game.account);
+  await expect(chooseBundleCard(game, followUp.step, 'reply')).resolves.toMatchObject({ minutes: 0, cash: 0 });
+  expect(game.account).toEqual(before);
+  expect(game.life!.facts.at(-1)?.id).toBe('coworker-dinner-message:reply');
+});
+
+it.each([['accompany', 120, '함께 병원에 다녀왔던'], ['share', 30, '통화로 정했던']] as const)(
+  '45세 돌봄 %s 선택과 실제 활동은 한 트랜잭션으로 저장되고 노년엔 자기 진료만 다룬다', async (answer, minutes, memory) => {
+    const first = fixture(45);
+    const hospital = first.window('family-hospital-visit')!;
+    first.go(hospital.from);
+    const before = structuredClone(first.game.account);
+    await expect(chooseBundleCard(first.game, hospital.step, answer)).resolves.toMatchObject({ minutes, cash: 0 });
+    expect(first.writes).toHaveLength(1);
+    expect(first.game.account.cash).toEqual(before.cash);
+    expect(first.game.account.ledger).toEqual(before.ledger);
+    expect(first.game.life!.facts.map(fact => [fact.id, fact.kind])).toEqual([
+      [`family-hospital-visit-selection:${answer}`, 'choice'], [`family-hospital-visit:${answer}`, 'activity'],
+    ]);
+    expect(first.reopen(first.writes[0]!).life!.facts).toEqual(first.game.life!.facts);
+    await expect(chooseBundleCard(first.game, hospital.step, answer)).resolves.toBeUndefined();
+
+    const next = fixture(55, [...first.game.life!.facts]);
+    const checkIn = next.window('family-check-in')!;
+    next.go(checkIn.from);
+    expect(bundleCardDetails(next.game, checkIn.from).find(card => card.id === checkIn.step)?.text).toContain(memory);
+    await chooseBundleCard(next.game, checkIn.step, 'reply');
+    expect(next.game.life!.facts.at(-1)).toMatchObject({ id: 'family-check-in:reply', kind: 'activity' });
+
+    const oldAge = fixture(67, [...next.game.life!.facts]);
+    const own = oldAge.window('family-own-appointment')!;
+    oldAge.go(own.from);
+    await chooseBundleCard(oldAge.game, own.step, answer === 'share' ? 'note' : 'ask');
+    const ownFact = oldAge.game.life!.facts.at(-1)!;
+    expect(ownFact.kind).toBe('choice');
+    expect(ownFact.text).not.toContain('다녀왔다');
+    expect(bundleAppointments(oldAge.game, own.from)).toEqual([]);
+  },
+);
+
+it.each(['meet', 'skip', 'decline', 'greet'] as const)('67세 이웃의 %s 경로에서 예약과 실제 방문을 구분한다', async route => {
+  const earlier = fixture(55);
+  const intro = earlier.window('neighbor-introduction')!;
+  earlier.go(intro.from);
+  if (route !== 'greet') await chooseBundleCard(earlier.game, intro.step, 'exchange');
+  const { game, go, window, reopen, writes } = fixture(67, [...earlier.game.life!.facts]);
+
+  const invitation = window(route === 'greet' ? 'neighbor-greeting' : 'neighbor-contact')!;
+  go(invitation.from);
+  expect(bundleAppointments(game, invitation.from)).toEqual([]);
+  if (route === 'greet' || route === 'decline') {
+    await chooseBundleCard(game, invitation.step, route === 'greet' ? 'greet' : 'pass');
+    expect(window('neighbor-meeting')).toBeUndefined();
+    return;
+  }
+  expect(bundleCardDetails(game, invitation.from).find(card => card.id === invitation.step)?.text).toMatch(/11월 \d+일/);
+  await chooseBundleCard(game, invitation.step, 'schedule');
+  expect(game.life!.facts.at(-1)).toMatchObject({ id: NEIGHBOR_BOOKED, kind: 'choice' });
+  const appointment = window('neighbor-meeting')!;
+  expect(bundleAppointments(reopen(writes.at(-1)!), invitation.from)).toMatchObject([{ id: 'neighbor-meeting', minute: 990 }]);
+  const morning = { ...appointment.from, minute: TIME.wakeMinute };
+  go(morning);
+  if (route === 'skip') {
+    const commands = game.commands!;
+    await expect(commands.skipToday(morning.day, false)).resolves.toMatchObject({ ok: false, warning: expect.stringContaining('이웃') });
+    await expect(commands.skipToday(morning.day, true)).resolves.toMatchObject({ ok: true });
+    expect(game.life!.facts.at(-1)).toMatchObject({ id: 'neighbor-meeting:missed', kind: 'result' });
+    await game.persist!();
+    expect(game.life!.facts.filter(fact => fact.id === 'neighbor-meeting:missed')).toHaveLength(1);
+    return;
+  }
+  go(appointment.from);
+  expect(lifeStoryCardCandidates(game, appointment.from)[0]?.id).toBe(appointment.step);
+  const before = game.account.cash;
+  await chooseBundleCard(game, appointment.step, 'meet');
+  expect(game.account.cash).toBe(before);
+  expect(game.life!.facts.at(-1)).toMatchObject({ id: 'neighbor-meeting:meet', kind: 'activity' });
+  expect(bundleAppointments(game, appointment.from)).toEqual([]);
+});
+
+it('살림 카드가 실제 월세·현금·손익을 읽고 마지막 주 주문과 결과는 실제 장부를 읽는다', async () => {
+  const { game, go, window } = fixture(45);
+  const budgeting = window('household-book-and-account')!;
+  go(budgeting.from);
+  game.account.forks = [{ id: 'move-tworoom', choice: 'yes', day: game.account.startDay, pending: false }];
+  game.account.cash = -123_000;
+  const card = () => bundleCardDetails(game, budgeting.from).find(item => item.id === budgeting.step)?.text;
+  expect(card()).toMatch(/850,000원.*−123,000원.*매매한 기록/);
+  game.account.everBought = true;
+  game.account.realized = -23_000;
+  expect(card()).toContain('23,000원 손실');
+  game.account.realized = 14_500;
+  expect(card()).toContain('14,500원 수익');
+  game.account.realized = 0;
+  expect(card()).toContain('투자 손익은 0원');
+
+  const last = fixture(67);
+  const finalWeek = last.window('household-final-week')!;
+  expect(finalWeek.from.day).toBe(last.game.life!.deadline.day - 4);
+  last.go(finalWeek.from);
+  const account = structuredClone(last.game.account);
+  await expect(chooseBundleCard(last.game, finalWeek.step, 'check')).resolves.toMatchObject({ cash: 0, openInvestment: true });
+  expect(last.game.account).toEqual(account);
+  expect(last.game.life!.facts.at(-1)?.id).toBe('household-final-week:check');
+
+  const deadline = last.game.life!.deadline;
+  const result = finalHouseholdFact(last.game, account, { ...account, cash: -22_000 }, deadline.day)!;
+  expect(result.text).toContain('직접 체결한 주문은 없었다.');
+  expect(result.text).toContain('매매 없이');
+  expect(result.text).toContain('−22,000원');
+
+  const receipt = { ...finalWeek.from, kind: 'buy' as const, amount: -100, stock: 'mirae-chips', qty: 1 };
+  account.ledger.push(receipt);
+  const after = finalHouseholdFact(last.game, account, { ...account, everBought: true, realized: 120, cash: 115_000 }, deadline.day)!;
+  expect(after.text).toContain('1건의 주문이 체결됐다.');
+  expect(after.text).toContain('투자 손익 120원, 정산 후 순자산 115,000원');
+  expect(lifeStoryEnding([after])).toBe(after.text);
+  const handover: LifeFact = { ...after, id: 'career-handover-share', storyId: 'career',
+    chapter: 4, age: 55, date: '2053-01-07' };
+  expect(lifeStoryEnding([handover, after])).toBe(CAREER_ENDING_MEMORIES.share);
+  expect(lifeStoryTimeline([handover, after])).toContain(after);
+  const visit: LifeFact = { ...result, id: 'neighbor-meeting:meet', storyId: 'neighbor', kind: 'activity', date: '2064-11-25', text: '이웃을 만났다.' };
+  expect(lifeStoryEnding([handover, ...last.game.life!.facts, visit, after])).toBe(visit.text);
+  expect(lifeStoryTimeline([...last.game.life!.facts, visit, after]).map(fact => fact.id)).toEqual([
+    visit.id, 'household-final-week:check', HOUSEHOLD_FINAL,
+  ]);
+});
+
+it.each([true, false])('67세에 이웃 만남이 %s일 때 핵심 한 건 뒤에 같은 날짜의 입력 순서와 마지막 정산을 지킨다', met => {
+  const oldAge = { chapter: 5, age: 67, text: '기록' };
+  const early: LifeFact = { ...oldAge, id: 'life-card-early', storyId: 'life-card', kind: 'choice', date: '2064-02-02' };
+  const family: LifeFact = { ...oldAge, id: 'family-own-appointment:ask', storyId: 'family-care', kind: 'choice', date: '2064-05-12' };
+  const book: LifeFact = { ...oldAge, id: NEIGHBOR_BOOKED, storyId: 'neighbor', kind: 'choice', date: '2064-11-03' };
+  const sameDay: LifeFact = { ...book, id: 'life-card-1', storyId: 'life-card' };
+  const visit: LifeFact = { ...book, id: 'neighbor-meeting:meet', kind: 'activity', date: '2064-11-25' };
+  const last: LifeFact = { ...oldAge, id: HOUSEHOLD_FINAL, storyId: 'household', kind: 'result', date: '2065-01-13' };
+  const handover: LifeFact = { ...oldAge, chapter: 4, age: 55, id: 'career-handover-share', storyId: 'career', kind: 'activity', date: '2053-01-07' };
+  const earlier: LifeFact = { ...handover, id: 'family-check-in:reply', storyId: 'family-care', date: '2052-09-09' };
+  const facts = [last, sameDay, earlier, family, book, handover, early, ...(met ? [visit] : [])];
+  const oldAgeTimeline = met ? [visit, early, family, sameDay, book, last] : [family, early, sameDay, book, last];
+  expect(lifeStoryTimeline(facts)).toEqual([handover, earlier, ...oldAgeTimeline]);
+});

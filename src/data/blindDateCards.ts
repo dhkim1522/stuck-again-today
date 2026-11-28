@@ -3,7 +3,7 @@ import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import messageArt from '../assets/events/lifeMessages.jpg';
 import houseArt from '../assets/events/lifeForkApartment.webp';
 import parkArt from '../assets/weekend/park.png';
-import type { BlindDateChoice, BlindDateStep } from '../engine/blindDateWindows.ts';
+import type { BlindDateChoice, BlindDateHousingMemory, BlindDateStep } from '../engine/blindDateWindows.ts';
 import { WEEKEND_PLACES } from './weekend.ts';
 
 export type BlindDateCardId = Exclude<BlindDateStep, 'weekend' | 'weekend-walk' | 'reunion-weekend'>;
@@ -45,6 +45,33 @@ export const CLOSING_MEMORIES = {
   'closing-visit-walk': OUTDOOR_CLOSING,
   'closing-message': MESSAGE_CLOSING,
 } as const;
+
+export const BLIND_DATE_RETIREMENT_MEMORIES = {
+  quote: {
+    contact: '그때 함께 살 집의 견적을 살펴봤던 이야기가 나왔다.',
+    reflection: '한때 함께 살 집의 견적을 살펴보던 때가 떠오른다.',
+    fact: '함께 살 집의 견적을 살펴봤던 때를 잠시 돌아봤다.',
+  },
+  defer: {
+    contact: '함께 살 집 이야기를 미뤘던 때가 떠올랐다.',
+    reflection: '한때 함께 살 집에 대한 결정을 미뤄 뒀던 날이 떠오른다.',
+    fact: '함께 살 집에 대한 결정을 미뤘던 날을 잠시 돌아봤다.',
+  },
+  apart: {
+    contact: '각자의 집에서 지내기로 했던 이야기가 나왔다.',
+    reflection: '각자의 집에서 지내기로 했던 때가 떠오른다.',
+    fact: '각자의 집에서 지내기로 했던 때를 잠시 돌아봤다.',
+  },
+} satisfies Record<BlindDateHousingMemory, { contact: string; reflection: string; fact: string }>;
+
+export const BLIND_DATE_RETIREMENT_COPY = {
+  messageTitle: '마지막 월급날의 안부',
+  messageText: '마지막 월급이 들어왔다. 오랜만에 은퇴 소식을 전할까.',
+  messageAfterMemory: '은퇴 소식과 함께 안부를 전할까.',
+  walkAfterMemory: '은퇴 전에 함께 동네를 한 바퀴 걸어 볼까.',
+  reflectionOpening: '마지막 월급이 들어왔다.',
+  reflectionWarning: '마지막 월급날 돌아볼 이야기가 있어요.',
+};
 
 export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   offer: {
@@ -177,6 +204,12 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
       postpone,
       { ...decline, fact: '동네를 함께 걷기로 했지만 그날은 만나지 못했다.' },
     ],
+  },
+  'retirement-reflection': {
+    title: '그때의 집 이야기',
+    text: '마지막 월급이 들어왔다. 한때 함께 앞날을 이야기하던 날들이 떠오른다.',
+    art: houseArt,
+    actions: [{ choice: true, label: '잠시 돌아본다', fact: '은퇴를 앞두고 예전에 관계를 마쳤던 때를 잠시 돌아봤다.' }],
   },
   closing: {
     title: '문 닫기 전, 그 카페',

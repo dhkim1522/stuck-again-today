@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
 import { Icon } from './art.tsx';
-import { lifeStoryEnding } from './lifeStoryEnding.ts';
+import { lifeStoryEnding, lifeStoryTimeline } from './lifeStoryEnding.ts';
 import { ChapterRanking } from './ChapterRanking.tsx';
 import { tone, won } from './format.ts';
 import { setMusic } from './music.ts';
@@ -92,7 +92,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
 
   const story = step === 'story';
   const totalProfit = record.chapters.reduce((total, chapter) => total + chapter.investmentProfit, 0);
-  const facts = [...record.facts].sort((a, b) => a.date.localeCompare(b.date));
+  const facts = lifeStoryTimeline(record.facts);
   if (rankingOpen && rankingBase) return <ChapterRanking base={rankingBase} runId={record.runId} onBack={() => {
     returnFromRanking.current = true;
     setRankingOpen(false);

@@ -16,6 +16,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { blindDateFinalFacts } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
+import { bundleMissedFacts, bundleSelectionFact, finalHouseholdFact } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
@@ -154,7 +155,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   // 클릭 시점에 초안을 적용하고 그 순서대로 저장한다. 쓰기 완료를 기다린 뒤 예전 초안을
   // 덮어쓰면 그 사이 발생한 틱·다음 선택·열람 기록을 잃게 된다.
   async function commitCommand<T extends { ok: boolean }>(
-    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, fact?: LifeFact,
+    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, newFacts: readonly LifeFact[] = [],
   ): Promise<T | undefined> {
     if (!canAct()) return;
     let draft: Game;
@@ -171,7 +172,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     }
     if (!result?.ok) return result;
     Object.assign(game, playState(draft), { account: draft.account });
-    if (fact && facts) facts = [...facts, fact];
+    if (newFacts.length && facts) facts = [...facts, ...newFacts];
     nextInput = record(result);
     return await game.persist!() ? result : undefined;
   }
@@ -207,8 +208,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       async commit(input, apply, record) {
         if (!canAct() || !facts) return false;
         if (facts.some(fact => fact.id === input.id)) return enqueue(() => !stopped);
-        const fact: LifeFact = { ...input, chapter: initial.chapter, age: initial.age };
-        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, fact);
+        const selected = record?.kind === 'bundle' && bundleSelectionFact(game, record.step, record.choice, record.at);
+        const newFacts = (selected ? [selected, input] : [input])
+          .map(fact => ({ ...fact, chapter: initial.chapter, age: initial.age }));
+        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, newFacts);
       },
     };
   }
@@ -245,7 +248,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     try {
       includeCardChoices();
       const missed = missedCareerFact(game, game.account.at);
-      if (missed && facts) facts = [...facts, missed];
+      if (facts) facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
       snapshot = structuredClone({ play: playState(game), account: game.account, facts });
     } catch {
       return enqueue(() => failed('invalidProgress'));
@@ -272,7 +275,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     includeCardChoices();
     const at = now(game);
     const finishToken = initial.age === 67 && current.verification && lifeServerUrl() ? getToken() ?? undefined : undefined;
-    const finalFacts = facts && [...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id))];
+    const finalFacts = facts && [
+      ...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id)), ...bundleMissedFacts(game, at),
+    ];
     const missed = missedCareerFact(game, at);
     if (missed) finalFacts?.push(missed);
     const snapshot = structuredClone({ at, account: game.account, play: playState(game), facts: finalFacts });
@@ -282,7 +287,11 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       const result = advanceChapter({ ...current, facts: snapshot.facts, account: snapshot.account }, market, snapshot.at);
       if (!result.ok) return result;
       const next = { ...result.next, play: snapshot.play };
-      if (next.facts && next.age === 67 && next.phase === 'choice') next.settlement.completedAt = Date.now();
+      if (next.facts && next.age === 67 && next.phase === 'choice') {
+        next.settlement.completedAt = Date.now();
+        const household = finalHouseholdFact(game, snapshot.account, next.account, snapshot.at.day);
+        if (household) next.facts.push(household);
+      }
       if (next.facts && next.age === 55 && next.phase === 'choice') {
         next.facts.push({ id: 'career.retired', storyId: 'career', chapter: next.chapter, age: next.age,
           date: next.settlement.date, kind: 'result', text: '같은 직장에서 보낸 세월을 마치고 은퇴했다.' });

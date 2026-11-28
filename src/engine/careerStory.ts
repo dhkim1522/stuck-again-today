@@ -5,7 +5,21 @@ import { advance, compareTime, playerStart, type GameTime } from './clock.ts';
 
 export const CAREER_STORY_ID = 'career';
 export const CAREER_PERSON_ID = 'career-coworker';
+export const CAREER_CURRENT_OWNER_ID = 'career-current-owner';
 export const CAREER_HANDOVER_ACCEPTED = 'career-handover-accepted';
+const FIRST_WORK_IDS = {
+  'document-checks': 'career-month-end-documented',
+  'finish-work': 'career-month-end-finished',
+} as const;
+const COWORKER_IDS = {
+  'check-together': 'career-coworker-checked',
+  'work-separately': 'career-coworker-separate',
+} as const;
+const REVISE_IDS = {
+  together: 'career-revise-together',
+  alone: 'career-revise-alone',
+  kept: 'career-revise-kept',
+} as const;
 const RESULT_IDS = {
   demonstrate: 'career-handover-demonstrate',
   share: 'career-handover-share',
@@ -18,16 +32,28 @@ const CONTACT_IDS = {
 
 export type CareerOutcome = keyof typeof RESULT_IDS;
 export type CareerContactChoice = keyof typeof CONTACT_IDS;
-export type CareerChoice = 'schedule-handover' | Exclude<CareerOutcome, 'missed'> | CareerContactChoice;
-export type CareerStep = 'career-offer' | 'career-handover' | 'career-contact';
+const CAREER_CHOICES = [
+  'document-checks', 'finish-work', 'check-together', 'work-separately', 'revise-checks', 'keep-working',
+  'schedule-handover', 'demonstrate', 'share', 'reply', 'read',
+] as const;
+const CAREER_STEPS = [
+  'career-month-end', 'career-coworker', 'career-revise', 'career-offer', 'career-handover', 'career-contact',
+] as const;
+export type CareerChoice = typeof CAREER_CHOICES[number];
+export type CareerStep = typeof CAREER_STEPS[number];
+
+export const isCareerChoice = (choice: unknown): choice is CareerChoice => CAREER_CHOICES.some(value => value === choice);
+export const isCareerStep = (step: unknown): step is CareerStep => CAREER_STEPS.some(value => value === step);
 
 interface Window {
   from: GameTime;
   until: GameTime;
 }
 export type CareerWindow = Window & (
-  | { step: 'career-offer' | 'career-handover' }
-  | { step: 'career-contact'; outcome: CareerOutcome }
+  | { step: 'career-month-end' }
+  | { step: 'career-coworker'; sharedChecks: boolean }
+  | { step: 'career-revise' | 'career-offer' | 'career-handover'; returningCoworker: boolean }
+  | { step: 'career-contact'; outcome: CareerOutcome; returningCoworker: boolean }
 );
 
 export function careerOutcome(ids: readonly string[]): CareerOutcome | undefined {
@@ -39,61 +65,84 @@ export function careerContactChoice(id: string): CareerContactChoice | undefined
   if (id === CONTACT_IDS.read) return 'read';
 }
 
-const contactDates = new WeakMap<Calendar, Map<number, Window>>();
+const datesByCalendar = new WeakMap<Calendar, Map<string, Window>>();
 
-function contactWindow(calendar: Calendar, start: number) {
-  let dates = contactDates.get(calendar);
+function datedWindow(calendar: Calendar, start: number, datesOfYear: { from: string; until: string }) {
+  let dates = datesByCalendar.get(calendar);
   if (!dates) {
     dates = new Map();
-    contactDates.set(calendar, dates);
+    datesByCalendar.set(calendar, dates);
   }
-  const stored = dates.get(start);
-  if (stored) return stored;
   const year = calendar.dateOf(start).slice(0, 4);
+  const first = `${year}-${datesOfYear.from}`;
+  const stored = dates.get(first);
+  if (stored) return stored;
   const window = {
-    from: playerStart(calendar, `${year}-${CAREER_SCHEDULE.contactFrom}`),
-    until: playerStart(calendar, `${year}-${CAREER_SCHEDULE.contactUntil}`),
+    from: playerStart(calendar, first),
+    until: playerStart(calendar, `${year}-${datesOfYear.until}`),
   };
-  dates.set(start, window);
+  dates.set(first, window);
   return window;
 }
 
 export function careerWindow(
   age: number, start: number, deadline: GameTime, ids: readonly string[], calendar: Calendar,
 ): CareerWindow | undefined {
+  const workedWithCoworker = ids.includes(COWORKER_IDS['check-together']) || ids.includes(COWORKER_IDS['work-separately']);
+  if (age === 29 || age === 35 || age === 45) {
+    const window = datedWindow(calendar, start, CAREER_SCHEDULE.work[age]);
+    if (window.from.day < start || compareTime(window.until, deadline) > 0) return;
+    if (age === 29 && !Object.values(FIRST_WORK_IDS).some(id => ids.includes(id))) {
+      return { step: 'career-month-end', ...window };
+    }
+    if (age === 35 && !workedWithCoworker) {
+      return { step: 'career-coworker', sharedChecks: ids.includes(FIRST_WORK_IDS['document-checks']), ...window };
+    }
+    if (age === 45 && !Object.values(REVISE_IDS).some(id => ids.includes(id))) {
+      return { step: 'career-revise', returningCoworker: workedWithCoworker, ...window };
+    }
+    return;
+  }
+
+  const returningCoworker = workedWithCoworker || ids.includes(REVISE_IDS.together);
   if (age === 55) {
     if (careerOutcome(ids)) return;
     const day = deadline.day;
     if (ids.includes(CAREER_HANDOVER_ACCEPTED)) {
       const from = { day, minute: CAREER_SCHEDULE.handoverMinute };
       const until = advance(from, CAREER_SCHEDULE.handoverMinutes);
-      return { step: 'career-handover', from, until };
+      return { step: 'career-handover', returningCoworker, from, until };
     }
     const from = { day: Math.max(start, day - CAREER_SCHEDULE.offerDaysBeforeHandover), minute: TIME.preOpen };
     const until = { day, minute: TIME.wakeMinute };
-    if (compareTime(from, until) < 0) return { step: 'career-offer', from, until };
+    if (compareTime(from, until) < 0) return { step: 'career-offer', returningCoworker, from, until };
     return;
   }
 
   if (age === 67 && !ids.some(careerContactChoice)) {
     const outcome = careerOutcome(ids);
     if (!outcome) return;
-    const window = contactWindow(calendar, start);
+    const window = datedWindow(calendar, start, CAREER_SCHEDULE.contact);
     if (window.from.day >= start && compareTime(window.until, deadline) <= 0) {
-      return { step: 'career-contact', outcome, ...window };
+      return { step: 'career-contact', outcome, returningCoworker, ...window };
     }
   }
-}
-
-export function isCareerChoice(choice: unknown): choice is CareerChoice {
-  return choice === 'schedule-handover' || choice === 'demonstrate' || choice === 'share' ||
-    choice === 'reply' || choice === 'read';
 }
 
 export function resolveCareerChoice(
   window: CareerWindow, choice: CareerChoice, at: GameTime, deadline: GameTime,
 ): { id: string; kind: 'choice' | 'activity'; to: GameTime; minutes: number } | undefined {
   if (compareTime(at, window.from) < 0 || compareTime(at, window.until) >= 0 || compareTime(at, deadline) >= 0) return;
+  if (window.step === 'career-month-end' && (choice === 'document-checks' || choice === 'finish-work')) {
+    return { id: FIRST_WORK_IDS[choice], kind: 'choice', to: at, minutes: 0 };
+  }
+  if (window.step === 'career-coworker' && (choice === 'check-together' || choice === 'work-separately')) {
+    return { id: COWORKER_IDS[choice], kind: 'choice', to: at, minutes: 0 };
+  }
+  if (window.step === 'career-revise' && (choice === 'revise-checks' || choice === 'keep-working')) {
+    const id = choice === 'keep-working' ? REVISE_IDS.kept : window.returningCoworker ? REVISE_IDS.together : REVISE_IDS.alone;
+    return { id, kind: 'choice', to: at, minutes: 0 };
+  }
   if (window.step === 'career-offer' && choice === 'schedule-handover') {
     return { id: CAREER_HANDOVER_ACCEPTED, kind: 'choice', to: at, minutes: 0 };
   }

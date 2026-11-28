@@ -1,18 +1,21 @@
-import { isCareerChoice, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
-import type { BlindDateChoice } from '../engine/blindDateWindows.ts';
-import type { GameTime } from '../engine/clock.ts';
+import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
+import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
+import { compareTime, type GameTime } from '../engine/clock.ts';
+import { isBundleChoice, isBundleStep, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import {
   blindDateCardDetails, blindDateUrgent, chooseBlindDateCard, nextBlindDateMinute, type BlindDateCard,
 } from './blindDate.ts';
 import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } from './careerStory.ts';
 import type { Game } from './game.ts';
+import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeStoryBundle.ts';
 
-export type LifeStoryCardId = BlindDateCard | CareerStep;
-export type LifeStoryChoice = BlindDateChoice | CareerChoice;
+export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep;
+export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice;
 
 export interface LifeStoryCardDetails {
   id: LifeStoryCardId;
   from: GameTime;
+  priority?: number;
   title: string;
   text: string;
   art?: string;
@@ -26,27 +29,28 @@ export interface LifeStoryCardDetails {
   }[];
 }
 
-export function lifeStoryCardDetails(game: Game, at: GameTime): LifeStoryCardDetails | undefined {
-  return careerCardDetails(game, at) ?? blindDateCardDetails(game, at);
-}
-
-export function lifeStoryUrgent(game: Game, at: GameTime) {
-  return careerUrgent(game, at) || blindDateUrgent(game, at);
+export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCardDetails[] {
+  const career = careerCardDetails(game, at);
+  const blindDate = blindDateCardDetails(game, at);
+  const cards = bundleCardDetails(game, at);
+  if (career) cards.push({ ...career, priority: careerUrgent(game, at) ? 1 : 0 });
+  if (blindDate) cards.push({ ...blindDate, priority: blindDateUrgent(game, at) ? 1 : 0 });
+  return cards.filter(card => card.actions.length > 0)
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 
 export function chooseLifeStoryCard(game: Game, id: LifeStoryCardId, choice: LifeStoryChoice) {
-  switch (id) {
-    case 'career-offer': case 'career-handover': case 'career-contact':
-      if (isCareerChoice(choice)) return chooseCareerCard(game, id, choice);
-      break;
-    default:
-      if (!isCareerChoice(choice)) return chooseBlindDateCard(game, id, choice);
+  if (isCareerStep(id)) {
+    if (isCareerChoice(choice)) return chooseCareerCard(game, id, choice);
+  } else if (isBundleStep(id)) {
+    if (isBundleChoice(id, choice)) return chooseBundleCard(game, id, choice);
+  } else if (typeof choice === 'boolean' || isBlindDateOption(choice)) {
+    return chooseBlindDateCard(game, id, choice);
   }
 }
 
 export function nextLifeStoryMinute(game: Game, at: GameTime) {
-  const career = nextCareerMinute(game, at);
-  const blindDate = nextBlindDateMinute(game, at);
-  if (career === undefined || blindDate === undefined) return career ?? blindDate;
-  return Math.min(career, blindDate);
+  const minutes = [nextCareerMinute(game, at), nextBlindDateMinute(game, at), nextBundleMinute(game, at)]
+    .filter(minute => minute !== undefined);
+  if (minutes.length) return Math.min(...minutes);
 }

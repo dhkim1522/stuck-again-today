@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { CAREER_SCHEDULE } from '../../src/data/careerSchedule.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { TIME } from '../../src/data/time.ts';
@@ -51,7 +52,7 @@ it.each(['demonstrate', 'share', 'missed-after-18', 'missed-by-skip', 'missed-by
   '%s 경로가 서버에서 55세 20시 결산과 67세 생활비·연락 사실로 이어진다', path => {
     const run = applyLifeInput(freshLife(4), { kind: 'start', speed: 2 }, working, now);
     const deadline = chapterDeadline(working.calendar, run.account.startDay);
-    const booking = { day: deadline.day - 3, minute: TIME.preOpen };
+    const booking = { day: deadline.day - CAREER_SCHEDULE.offerDaysBeforeHandover, minute: TIME.preOpen };
     if (path !== 'no-booking') {
       accountMorning(run, booking);
       expect(() => replay(run, { kind: 'career', at: { ...booking, minute: booking.minute - 1 },

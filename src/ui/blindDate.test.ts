@@ -1,10 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { BLIND_DATE_RETIREMENT_MEMORIES } from '../data/blindDateCards.ts';
+import { HOLIDAYS } from '../data/holidays.ts';
+import { lifeMarkets } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
+import { blindDateWindows } from '../engine/blindDateWindows.ts';
+import type { LifeFact } from '../engine/chapterLife.ts';
+import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress } from '../engine/chapterProgress.ts';
+import { sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { backSummary, weekendAwayFor } = await import('./back.ts');
-const { blindDateAppointments, blindDateCard, blindDateWeekend, chooseBlindDateCard, chooseBlindDateWeekend, rescheduleBlindDateWeekend } = await import('./blindDate.ts');
+const { blindDateAppointments, blindDateCard, blindDateCardDetails, blindDateWeekend, chooseBlindDateCard,
+  chooseBlindDateWeekend, rescheduleBlindDateWeekend } = await import('./blindDate.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { enterNextAge, playingSession } = await import('./chapterPlay.ts');
 const { newGame, now, tick } = await import('./game.ts');
@@ -163,4 +171,50 @@ it('새로 잡은 주말 산책은 한 번만 옮기고 현금이 마이너스�
   expect(game.account.ledger.filter(entry => entry.card === 'blind-date')).toMatchObject([{ amount: -18_000 }]);
   expect(backSummary(game, weekendAwayFor(game, now(game))!, now(game))).toMatchObject({ weekendPlace: 'blind-date-walk' });
   expect(blindDateAppointments(game, now(game))).toEqual([]);
+});
+
+function retirementCard(ids: string[]) {
+  const market = lifeMarkets[3]!;
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('봄', market.entryDate, world);
+  const facts: LifeFact[] = ids.map(id => ({ id, kind: 'choice', chapter: 1, age: 45, date: '2042-04-07', storyId: 'blind-date', text: id }));
+  const progress = createChapterProgress('match-retirement', { age: 55, target: 0, market }, game.account);
+  playingSession(game, { ...progress, facts }, vi.fn(), async (_expected, next) => ({ ok: true, progress: next }));
+  const window = blindDateWindows(55, game.account.startDay, game.life!.deadline, ids, world.calendar)
+    .find(window => window.step === 'retirement' || window.step === 'retirement-reflection')!;
+  game.account.at = { day: window.from.day, minute: TIME.wakeMinute - 1 };
+  game.account.livingPaidThrough = world.calendar.epochDayOf(window.from.day) - 1;
+  sync(game.account, world, window.from);
+  game.clock = { ...game.clock, game: window.from, real: Date.now() };
+  return game;
+}
+
+it.each([
+  ['quote', 'blind-date-housing-follow-up-quote'],
+  ['defer', 'blind-date-housing-follow-up-defer'],
+  ['apart', 'blind-date-housing-apart'],
+] as const)('45세의 %s 실제 결과가 55세의 기존 산책 제안에 이어진다', (memory, id) => {
+  const game = retirementCard(['blind-date-weekend-yes', 'blind-date-relationship-dating', 'blind-date-april-yes', id]);
+  const details = blindDateCardDetails(game, now(game));
+  expect(details).toMatchObject({ id: 'retirement', text: expect.stringContaining(BLIND_DATE_RETIREMENT_MEMORIES[memory].contact) });
+  expect(details?.actions.map(action => action.choice)).toEqual(['walk', 'message', false]);
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
+});
+
+it.each([true, false])('45세 종료 뒤 실제 견적 기록이 %s이면 55세에 그 기록만 혼자 돌아본다', async quoted => {
+  const ids = ['blind-date-weekend-yes', 'blind-date-relationship-dating', 'blind-date-april-end'];
+  if (quoted) ids.push('blind-date-housing-follow-up-quote');
+  const game = retirementCard(ids);
+  const details = blindDateCardDetails(game, now(game));
+  expect(details).toMatchObject({ id: 'retirement-reflection', title: '그때의 집 이야기', actions: [{ choice: true, label: '잠시 돌아본다' }] });
+  expect(details?.text.includes('견적')).toBe(quoted);
+  expect(await chooseBlindDateCard(game, 'retirement-reflection', 'message')).toBeUndefined();
+  const account = structuredClone(game.account);
+  await expect(chooseBlindDateCard(game, 'retirement-reflection', true)).resolves.toMatchObject({ cash: 0, minutes: 0 });
+  expect(game.account).toEqual(account);
+  expect(game.life!.facts.at(-1)).toMatchObject({ id: 'blind-date-retirement-reflection-yes', kind: 'choice' });
+  expect(game.life!.facts.at(-1)?.personId).toBeUndefined();
+  expect(game.life!.facts.at(-1)?.text.includes('견적')).toBe(quoted);
+  expect(blindDateAppointments(game, now(game))).toEqual([]);
+  await expect(chooseBlindDateCard(game, 'retirement-reflection', true)).resolves.toBeUndefined();
 });

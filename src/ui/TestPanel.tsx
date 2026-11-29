@@ -7,6 +7,7 @@ import { LIFE_CARDS, type LifeCard } from '../data/lifeCards.ts';
 import { PEOPLE } from '../data/people.ts';
 import type { SectorId } from '../data/sectors.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
+import { LIFE_AGES } from '../engine/chapterLife.ts';
 import type { CardShown, GameWorld } from '../engine/player.ts';
 import { setSpeed, skipMinutes, skipTo, skipToMorning, TEST_SPEEDS, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
@@ -33,6 +34,7 @@ export interface TestPaneProps {
   embedded?: boolean;
   canFastForward: boolean;
   onFastForward: () => void;
+  onAgeDeadline?: () => void;
   onTestEvent: (entry: NewsEntry) => void;
   onTestLifeCard: (card: CardShown) => void;
 }
@@ -80,11 +82,12 @@ function lifeSample(card: LifeCard, t: GameTime, world: GameWorld): CardShown {
   return { key: `preview:${card.id}`, card: card.id, day: t.day, minute: t.minute, stock, pending: !!card.choices };
 }
 
-export function TestPane({ game, t, onChange, canFastForward, onFastForward, onTestEvent, onTestLifeCard, embedded = false }: TestPaneProps) {
+export function TestPane({ game, t, onChange, canFastForward, onFastForward, onAgeDeadline, onTestEvent, onTestLifeCard, embedded = false }: TestPaneProps) {
   const [template, setTemplate] = useState(DEFAULT_EVENT);
   const [stage, setStage] = useState(template.start);
   const [lifeCard, setLifeCard] = useState(LIFE_CARDS[0]!);
   const usingTestSpeed = chapterEdition ? TEST_SPEEDS.some((speed) => speed === game.clock.speed) : game.clock.speed > 4;
+  const { life } = game;
   const run = (f: () => void, jumped = false) => {
     f();
     onChange(jumped);
@@ -168,6 +171,11 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onT
         <button type="button" className="tb px6 t9 wide" onClick={() => run(() => skipToMorning(game), true)}>
           다음 날 아침
         </button>
+        {onAgeDeadline && life && (
+          <button type="button" className="tb px6 t9 wide" onClick={onAgeDeadline}>
+            {life.age === LIFE_AGES.at(-1) ? '엔딩 전환점으로' : '나이 전환점으로'} · {game.world.calendar.dateOf(life.deadline.day).replaceAll('-', '.')} {formatMinute(life.deadline.minute)}
+          </button>
+        )}
       </div>
     </section>
   );

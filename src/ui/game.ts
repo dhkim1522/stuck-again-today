@@ -4,7 +4,7 @@
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
 import type { LifeFact } from '../engine/chapterLife.ts';
-import { chapterEdition } from '../edition.ts';
+import { chapterEdition, chapterTestMode } from '../edition.ts';
 import type { CharacterAppearance } from '../data/characterAppearance.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
@@ -712,6 +712,17 @@ export function skipToMorning(g: Game): void {
   endFastForward(g);
   g.clock = { ...g.clock, game: capTime(g, sleep(now(g))), real: Date.now() };
   save(g);
+}
+
+/** 로컬 2.0 시험용: 장 마감 시각까지 진행하면 본편이 결산과 전환을 처리한다. */
+export function skipToAgeDeadline(g: Game): boolean {
+  const deadline = g.life?.deadline;
+  if (!chapterTestMode || !deadline || compareTime(now(g), deadline) >= 0) return false;
+  endFastForward(g);
+  g.clock = { ...g.clock, game: { ...deadline }, real: Date.now() };
+  sync(g.account, g.world, deadline);
+  save(g);
+  return true;
 }
 
 /** 화면 확인 주소에서 출근하기로 민 분 (세운 시각에 더한다) */

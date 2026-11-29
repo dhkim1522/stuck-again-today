@@ -55,7 +55,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, won } from './format.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
@@ -1793,6 +1793,12 @@ export function Play({ game, firstMorning, onLobby }: {
     setT(at);
     redraw((n) => n + 1);
   };
+  const jumpToTestAgeDeadline = () => {
+    if (!testPanelOpen || placingOrder.current || deciding.current || decidingStory.current || skipping.current) return;
+    if (!skipToAgeDeadline(game)) return;
+    closeChapterPanel();
+    updateTestClock(true);
+  };
   const previewTestEvent = (entry: NewsEntry) => setShown({ entry, preview: true, audible: true });
   const previewTestLifeCard = (sample: CardShown) => {
     play('life');
@@ -1939,6 +1945,7 @@ export function Play({ game, firstMorning, onLobby }: {
       {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
         <ChapterTestPanel game={game} t={t} closer={moreCloser} onClose={closeChapterPanel}
           onChange={updateTestClock} canFastForward={canFastForward(t)}
+          onAgeDeadline={jumpToTestAgeDeadline}
           onFastForward={() => {
             setChapterPanel(null);
             ffGo();

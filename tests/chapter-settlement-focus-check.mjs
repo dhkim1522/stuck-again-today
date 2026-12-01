@@ -86,11 +86,12 @@ async function beginEvening(page, base, fixture) {
   await waitFor(page, '!window.settlementReadyForReload', '검수 저장으로 새 문서 로드');
   await tap(page, '.lobby-continue', '이어하기');
   await waitFor(page, exists('.sheet .peek-row'), '19:59 집');
-  await page.eval('window.settlementSamePage = true');
+  const { msPerMinute, speed } = (await page.eval(slot())).play.clock;
+  await page.eval(`window.settlementMsPerMinute = ${(msPerMinute ?? 60_000) / speed}; window.settlementSamePage = true`);
 }
 
 async function openSettlement(page) {
-  await page.eval('window.settlementClock += 65_000');
+  await page.eval('window.settlementClock += window.settlementMsPerMinute');
   await waitFor(page, focused(title), '20시 결산 제목 초점');
   await waitFor(page, `${select('.clock .crow .t14')}?.textContent === '20:00'`, '장면 시계가 20시 표시');
   assert.equal(await page.eval(`${select(dialog)}.getAttribute('aria-modal')`), 'true');
@@ -202,7 +203,7 @@ try {
   await page.eval(`(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true });
     document.dispatchEvent(new Event('visibilitychange'));
-    window.settlementClock += 61 * 60_000;
+    window.settlementClock += 61 * window.settlementMsPerMinute;
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     document.dispatchEvent(new Event('visibilitychange'));
     delete document.hidden;

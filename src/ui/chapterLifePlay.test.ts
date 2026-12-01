@@ -248,19 +248,31 @@ it('열흘 기한 전에 저장한 진행 중 계좌를 1년으로 연장하고 
   const tradeAt = { day: game.account.startDay, minute: TIME.regularOpen };
   expect(buy(game.account, game.world, tradeAt, 'mirae-chips', 2, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
   game.clock.game = { day: game.account.startDay + 9, minute: TIME.afterClose };
-  game.clock.real = Date.now();
+  game.clock.speed = 4;
+  game.clock.real = Date.now() - 30 * 60_000;
   const initial = createChapterProgress('old-playing', { market: firstMarket, age: 29, target: 0 }, game.account);
   const old = { ...initial, facts: [], play: playState(game) };
   const load = vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: old });
-  const write = vi.spyOn(chapterStore, 'saveChapter');
+  const write = vi.spyOn(chapterStore, 'saveChapter').mockImplementation(async (_cursor, next) => ({ ok: true, progress: next }));
   try {
     const resumed = await resumeChapterStage(vi.fn(), undefined, true);
     if (!resumed.ok || resumed.stage?.phase !== 'playing') throw Error('이전 진행 복귀 실패');
     const restored = resumed.stage.game;
     expect(restored.world.calendar.dateOf(restored.life!.deadline.day)).toBe('2027-01-11');
+    expect(restored.clock.game.day).toBe(game.clock.game.day);
+    expect(restored.clock.game.minute - game.clock.game.minute).toBeCloseTo(120, 0);
+    expect(now(restored, restored.clock.real + 1_000).minute - restored.clock.game.minute).toBeCloseTo(4);
     expect(restored.account).toEqual({ ...old.account, lifeEventAge: 29, lifeEventDays: 245 });
     expect(await resumed.stage.finishLife()).toEqual({ ok: false, reason: 'beforeDeadline' });
-    expect(write).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledTimes(1);
+    const migrated = write.mock.calls[0]![1];
+    expect(migrated).toMatchObject({ account: old.account, revision: old.revision + 1 });
+    expect(write.mock.calls[0]![3]).toMatchObject({ kind: 'clockUpgrade', at: restored.clock.game });
+    load.mockResolvedValue({ ok: true, progress: migrated });
+    const again = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!again.ok || again.stage?.phase !== 'playing') throw Error('전환된 시계 복귀 실패');
+    expect(again.stage.game.clock).toEqual(restored.clock);
+    expect(write).toHaveBeenCalledTimes(1);
   } finally {
     load.mockRestore();
     write.mockRestore();

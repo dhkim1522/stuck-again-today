@@ -35,6 +35,41 @@ describe('verified life inputs', () => {
       at: { ...end, minute: end.minute - 0.1 } }, now + 400 * 86400000)).toThrow();
   });
 
+  it('changes an existing clock exactly once using its old anchor and keeps the ten-second transport window', () => {
+    const run = start();
+    const upgradedAt = now + 30 * 60_000;
+    const upgrade = { kind: 'clockUpgrade', at: { ...at, minute: 480 } } as const;
+    expect(validInput(upgrade)).toBe(true);
+    expect(() => checkClock(run, upgrade, now)).toThrow();
+    checkClock(run, upgrade, upgradedAt + 7 * 86_400_000);
+    checkClock(run, upgrade, upgradedAt + 8_000);
+    applyLifeInput(run, upgrade, world, upgradedAt + 8_000);
+    expect(run.real).toBeCloseTo(upgradedAt);
+    expect(() => checkClock(run, upgrade, upgradedAt)).toThrow();
+    const change = { kind: 'speed', speed: 5, at: { ...at, minute: 484 } } as const;
+    checkClock(run, change, upgradedAt + 12_000);
+    expect(() => checkClock(run, change, upgradedAt + 13_000)).toThrow();
+    applyLifeInput(run, change, world, upgradedAt + 12_000);
+    expect(run.real).toBe(upgradedAt + 2_000);
+    checkClock(run, { ...change, at: { ...at, minute: 489 } }, upgradedAt + 3_000);
+    expect(() => checkClock(run, { ...change, at: { ...at, minute: 550 } }, upgradedAt + 3_000)).toThrow();
+  });
+
+  it('defaults to 1x and carries the chosen speed to the next chapter', () => {
+    expect(freshLife().speed).toBe(1);
+    expect(freshLife(2, start()).speed).toBe(2);
+  });
+
+  it.each([1, 2, 3, 4, 5])('starts new clocks at %i game minutes per second', speed => {
+    const begin = { kind: 'start', speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x } as const;
+    expect(validInput(begin)).toBe(true);
+    expect(validInput({ ...begin, msPerMinute: 1 })).toBe(false);
+    const run = applyLifeInput(freshLife(), begin, world, now);
+    const action = { kind: 'speed', speed: 1, at: { ...at, minute: at.minute + 30 * speed } } as const;
+    checkClock(run, action, now + 30_000);
+    expect(() => checkClock(run, action, now + 5_000)).toThrow();
+  });
+
   it('rechecks stock, cash, card eligibility and story order', () => {
     const run = start();
     const open = { ...at, minute: 480 };

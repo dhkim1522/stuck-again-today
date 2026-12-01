@@ -180,7 +180,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
     // Long real absences settle one day per request. Lock this exact input/time
     // throughout the retry loop; a competing action cannot replace the catch-up.
     const from = run.account.at;
-    const partial = at.day > from.day;
+    const partial = input.kind !== 'clockUpgrade' && at.day > from.day;
     const last = partial ? from.day + 1 : at.day;
     // Natural catch-up stops at next day's 07:00. Its holdings use today's
     // closing quote. No tomorrow minute bars are consulted by sleep/skip.
@@ -189,7 +189,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
     const crossesMidnight = !partial && (input.kind === 'card' || input.kind === 'fork') && at.minute >= TIME.afterClose;
     const endDay = run.account.startDay + run.account.lifeEventDays! - 1;
     const firstFile = Math.max(0, from.day - Number(preOpenTrade));
-    const lastFile = input.kind === 'start' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));
+    const lastFile = input.kind === 'start' || input.kind === 'clockUpgrade' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));
     const loaded = await loadDays(c, chapter, firstFile, lastFile);
     // No awaits while using this view. Concurrent requests retain their own day references.
     const world = loaded.world.use(loaded.records);

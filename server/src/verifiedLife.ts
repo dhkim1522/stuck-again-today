@@ -31,6 +31,7 @@ export interface VerifiedLife {
   clock: GameTime;
   real: number;
   speed: number;
+  msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x;
 }
 
 export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
@@ -46,8 +47,8 @@ export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
-  return { chapter, account, stories: previous ? [...previous.stories] : [], phase: 'ready', real: 0,
-    clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 2 };
+  return { chapter, account, stories: previous ? [...previous.stories] : [], phase: 'ready', real: 0, msPerMinute: previous?.msPerMinute,
+    clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 1 };
 }
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -57,14 +58,15 @@ const id = (s: unknown) => typeof s === 'string' && s.length > 0 && s.length <= 
 
 export function validInput(v: unknown): v is LifeInput {
   if (!object(v)) return false;
-  if (v.kind === 'start') return keys(v, ['kind', 'speed']) && speed(v.speed);
+  if (v.kind === 'start') return speed(v.speed) && (keys(v, ['kind', 'speed']) ||
+    (keys(v, ['kind', 'speed', 'msPerMinute']) && v.msPerMinute === TIME.chapterMsPerGameMinuteAt1x));
   const at = v.at;
   if (!object(at) || !keys(at, ['day', 'minute']) || !Number.isSafeInteger(at.day) || Number(at.day) < 0 ||
     typeof at.minute !== 'number' || !(at.minute >= TIME.wakeMinute && at.minute < TIME.forcedSleepMinute)) return false;
   const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
   switch (v.kind) {
     case 'speed': return fields('speed') && speed(v.speed);
-    case 'sleep': case 'skip': case 'work': return fields();
+    case 'clockUpgrade': case 'sleep': case 'skip': case 'work': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
@@ -85,18 +87,25 @@ const cap = (at: GameTime, end: GameTime) => compareTime(at, end) < 0 ? at : end
  * when changing anchors so repeated speed changes cannot accumulate the allowance. */
 export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
   if (input.kind === 'start') {
-    if (run.phase !== 'ready') reject();
+    if (run.phase !== 'ready' || (run.msPerMinute !== undefined && input.msPerMinute !== run.msPerMinute)) reject();
     return;
   }
   if (run.phase !== 'playing') reject();
   const deadline = markets[run.chapter - 1]!.deadline;
   const at = input.at;
   if (compareTime(at, run.account.at) < 0 || compareTime(at, deadline) > 0) reject();
-  const elapsed = (now - run.real) * run.speed / TIME.realMsPerGameMinuteAt1x;
+  if (input.kind === 'clockUpgrade' && run.msPerMinute !== undefined) reject();
+  const msPerMinute = run.msPerMinute ?? TIME.realMsPerGameMinuteAt1x;
+  const elapsed = (now - run.real) * run.speed / msPerMinute;
   const rawClock = linear(run.clock) + elapsed;
   const expected = input.kind === 'settle' ? Math.min(linear(deadline), rawClock) : rawClock;
-  const delta = Math.abs(linear(at) - expected);
-  if (delta > run.speed / 6 || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
+  // The automatic upgrade may have waited offline behind earlier inputs. Its
+  // instant must be reachable using the old rate, after the last accepted
+  // action. Unlike an order it can arrive late: it moves no cash or game time.
+  // inputReal below pins the new slope to that instant, never to receipt time.
+  const difference = linear(at) - expected;
+  const delta = input.kind === 'clockUpgrade' ? difference : Math.abs(difference);
+  if (delta > 10_000 * run.speed / msPerMinute || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
 }
 
 export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameWorld, now: number): VerifiedLife {
@@ -113,10 +122,19 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     run.phase = 'playing';
     run.real = now;
     run.speed = input.speed;
+    run.msPerMinute = input.msPerMinute;
     sync(a, world, run.clock);
     return run;
   }
   const at = input.at;
+  const msPerMinute = run.msPerMinute ?? TIME.realMsPerGameMinuteAt1x;
+  const inputReal = run.real + (linear(at) - linear(run.clock)) * msPerMinute / run.speed;
+  if (input.kind === 'clockUpgrade') {
+    run.real = inputReal;
+    run.clock = at;
+    run.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+    return run;
+  }
   sync(a, world, at);
   let to = at;
   let nextSpeed = run.speed;
@@ -197,7 +215,6 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   sync(a, world, to);
   recordMissed(to);
   if (compareTime(to, at) || nextSpeed !== run.speed) {
-    const inputReal = run.real + (linear(at) - linear(run.clock)) * TIME.realMsPerGameMinuteAt1x / run.speed;
     run.clock = to;
     run.real = inputReal;
     run.speed = nextSpeed;

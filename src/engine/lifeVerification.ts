@@ -1,13 +1,15 @@
+import type { TIME } from '../data/time.ts';
 import type { GameTime } from './clock.ts';
 import type { BlindDateOption, BlindDateStep } from './blindDateWindows.ts';
 import type { CareerChoice } from './careerStory.ts';
 import type { BundleChoice, BundleStep } from './lifeStoryBundle.ts';
 
-/** Increment when cash, clock, or settlement rules change. Market fingerprints are separate. */
+/** Cash and settlement ruleset for comparable rankings. Clock rates are versioned per run. */
 export const LIFE_RULESET = 'life-cash-annual-v1';
 
 export type LifeInput =
-  | { kind: 'start'; speed: number }
+  | { kind: 'start'; speed: number; msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x }
+  | { kind: 'clockUpgrade'; at: GameTime }
   | { kind: 'work' | 'sleep' | 'skip'; at: GameTime }
   | { kind: 'speed'; at: GameTime; speed: number }
   | { kind: 'buy' | 'sell'; at: GameTime; stock: string; qty: number }

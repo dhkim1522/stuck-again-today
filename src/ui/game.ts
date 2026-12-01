@@ -48,6 +48,7 @@ export const firstDayTrial = import.meta.env.MODE === 'testing' && new URLSearch
 export type FirstDayPhase = 'work' | 'rumor' | 'trade' | 'dinner' | 'settle';
 
 interface Clock {
+  msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x;
   game: GameTime;
   /** game 시각이었던 현실 시각 (ms) */
   real: number;
@@ -486,7 +487,7 @@ function devCredit(g: Game): void {
 
 export function newGame(name: string, startDate: string, market = world): Game {
   const account = newAccount(market, startDate);
-  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: chapterEdition ? 2 : 1 }, seen: [], guide: newGuide() };
+  return { world: market, name, account, clock: { game: { day: account.startDay, minute: TIME.wakeMinute }, real: Date.now(), speed: 1 }, seen: [], guide: newGuide() };
 }
 
 /** 화면 확인이나 세상 갱신. tutorial이면 기존 저장과 같은 단계별 안내를 켠다. */
@@ -532,7 +533,7 @@ export function restoreSave(data: string): Game | null {
 /** 저장 글 (브라우저에 두는 것, 이어 하기로 올리는 것) */
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
-  const clock = g.ff ? { game: now(g), real: Date.now(), speed: g.clock.speed } : g.clock;
+  const clock = g.ff ? { ...g.clock, game: now(g), real: Date.now() } : g.clock;
   return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking };
 }
 
@@ -583,7 +584,7 @@ export function now(g: Game, realMs = Date.now()): GameTime {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
     return devSpeed ? advance(at, realMsToGameMinutes(Math.max(0, realMs - devStart), devSpeed)) : at;
   }
-  return capTime(g, advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed)));
+  return capTime(g, advance(g.clock.game, realMsToGameMinutes(Math.max(0, realMs - g.clock.real), g.clock.speed, g.clock.msPerMinute)));
 }
 
 function capTime(g: Game, at: GameTime): GameTime {
@@ -662,7 +663,7 @@ export function setSpeed(g: Game, speed: number): void {
   endFastForward(g);
   const t = now(g);
   g.recordTime?.({ kind: 'speed', at: t, speed });
-  g.clock = { game: t, real: Date.now(), speed };
+  g.clock = { ...g.clock, game: t, real: Date.now(), speed };
   save(g);
 }
 

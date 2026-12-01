@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkNameForm } from './lib/name-form-layout.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 
 const { BASE, CHROME_PORT, LAYOUT_SHOTS } = process.env;
@@ -73,13 +74,14 @@ function stubLifeApi() {
 async function play(page, base, width, height) {
   const viewport = `${width}×${height}`;
   let step = 0;
-  const check = async (label, root, options = {}) => {
+  const check = async (label, root, options = {}, checkExtra) => {
     step += 1;
     const fullLabel = `${viewport} ${label}`;
     try {
       await waitFor(page, `!!document.querySelector(${JSON.stringify(root)})`, root);
       await page.eval('document.fonts.ready.then(() => true)');
       await checkLayout(page, fullLabel, { root, ...options });
+      await checkExtra?.(fullLabel);
       console.log(`통과 · ${fullLabel}`);
     } catch (error) {
       failures.push(error);
@@ -94,7 +96,10 @@ async function play(page, base, width, height) {
   await check('로비', '.lobby', { targets: ['.lobby-title'], touch: ['.lobby-actions button'] });
 
   await tap(page, '.lobby-start');
-  await check('이름 입력', '.lobby-name', { touch: ['#player-name', '.lobby-form-buttons button'] });
+  await check('이름 입력과 넓은 입력칸', '.lobby-name', { touch: ['#player-name', '.lobby-form-buttons button'] }, async label => {
+    await checkNameForm(page, label);
+    await checkNameForm(page, `${label} · 기본 너비 확대`, { enlarge: true });
+  });
   await tap(page, '#player-name');
   await page.send('Input.insertText', { text: '테스트이름칸' });
   await tap(page, '.lobby-name [type=submit]');

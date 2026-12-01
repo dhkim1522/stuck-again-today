@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 const checks = [
   { title: '주요 화면 · 320×568 / 390×844', script: 'chapter-ui-layout-check.mjs' },
   { title: '오늘의 결산과 복귀 요약', script: 'chapter-settlement-focus-check.mjs' },
-  { title: '생활 선택부터 엔딩 · 320×568', script: 'blind-date-life-play.mjs', route: 'AD', width: '320' },
+  { title: '생활 선택부터 엔딩 · 320×568', script: 'blind-date-life-play.mjs', route: 'A', width: '320' },
+  { title: '비용 부족과 대체 선택 · 320×568', script: 'blind-date-life-play.mjs', route: 'D', width: '320' },
   { title: '생활 선택부터 엔딩 · 390×844', script: 'blind-date-life-play.mjs', route: 'A', width: '390' },
 ];
 

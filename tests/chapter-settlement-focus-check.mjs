@@ -5,6 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkLayout } from './lib/ui-layout.mjs';
 
 const { BASE, SETTLEMENT_FIXTURE, SETTLEMENT_SHOTS, CHROME_PORT } = process.env;
 const dialog = '.settle-modal';
@@ -104,6 +105,15 @@ async function checkFocusCycle(page) {
   }
 }
 
+async function checkSettlementLayout(page, width) {
+  await checkLayout(page, `${width}px 일일 결산`, {
+    root: dialog,
+    targets: ['.ui-header', '.settle-btns'],
+    touch: ['.ui-header button', '.settle-btns button'],
+    scroll: ['.console-dialog-content'],
+  });
+}
+
 async function checkClosed(page, day, selector) {
   await waitFor(page, `!${select(dialog)} && ${focused(selector)}`, `결산을 닫고 ${selector}로 초점 복귀`);
   assert.equal(await page.eval('window.settlementSamePage'), true, '브라우저가 게임 문서를 유지');
@@ -159,6 +169,8 @@ try {
   await beginEvening(page, base, fixture);
   await openSettlement(page);
   await capture(page, 'settlement-390.png');
+  await sleep(325);
+  await checkSettlementLayout(page, 390);
   await checkFocusCycle(page);
   assert.equal(await page.eval(`!!${select('.hud-right button')}.closest('[inert]')`), true, '결산 뒤 메뉴가 비활성화됨');
   await key(page, 'Escape', 27);
@@ -196,6 +208,12 @@ try {
     delete document.hidden;
   })()`);
   await waitFor(page, '!!document.activeElement.closest(".view.back")', '탭 복귀 시 위에 열린 요약 초점');
+  await checkLayout(page, '복귀 요약', {
+    root: '.view.back .sum',
+    targets: ['.ui-header', '.back-summary-actions'],
+    touch: ['.ui-header button', '.back-summary-actions button'],
+    scroll: ['.back-body'],
+  });
   await key(page, 'Escape', 27);
   assert.equal(await page.eval(`!!${select(dialog)}.closest('[inert]')`), true, '요약이 열리면 뒤의 결산은 조작할 수 없음');
   assert.equal(await page.eval(`!!${select(dialog)}.closest('.out')`), false, 'Escape가 뒤의 결산을 닫지 않음');
@@ -209,6 +227,7 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await beginEvening(page, base, fixture);
   await openSettlement(page);
+  await checkSettlementLayout(page, 320);
   await checkFocusCycle(page);
   await capture(page, 'settlement-320.png');
   await tap(page, footerClose, '닫기');

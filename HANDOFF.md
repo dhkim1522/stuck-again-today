@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-01 2.0 모바일 이름 입력
+
+- 브라우저가 이름 입력칸의 기본 너비를 크게 잡아도 `시작하기` 버튼이 패널 안에 들어온다. 320×568 브라우저 회귀 검사에서 수정 전 CSS는 실패했고 수정 후 통과했다. [기능 PR #89](https://github.com/dhkim1522/stuck-again-today/pull/89) · [검수 및 재현](handoff/features/ios-name-form.md)
+- 병합 커밋 `58e9b9f`를 [공개 2.0](https://stuck-again-today.dhplay.workers.dev/)에 배포했다. Worker 버전은 `6d5250ed-b782-414d-9929-ada7898c81f1`이다. HTML·서비스 워커·시작 화면 JS와 CSS가 검수 빌드와 일치했다. 공개판 WebKit 320×568와 390×844에서 기본·확대 글꼴의 이름 폼과 제출 후 오프닝을 확인했다. iOS Chrome 실기기 검수는 남았다.
+
 ## 2026-11-28 2.0 나이 전환 기상 알람
 
 - 나이 전환의 세 번째 컷에 07:00이 나타나면 평소 기상 알람을 한 번 재생한다. 효과음 설정과 결산부터 이어하기를 반영하고 앞의 두 컷과 결산에서 알람을 반복하지 않는다. [기능 PR #86](https://github.com/dhkim1522/stuck-again-today/pull/86) · [기능 인수인계](handoff/features/age-transition-alarm.md)

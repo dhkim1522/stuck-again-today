@@ -2,6 +2,7 @@
 // STORY_BUILD=out/chapters를 지정하면 일반 2.0 정적 빌드에서 같은 경로를 검사한다.
 // 기존 저장과 분리된 Chrome 프로필에서 단계별 65초 안에 검사한다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 둘 다 닫는다.
+// STORY_WIDTH=320이면 320×568에서 검사하고, 기본은 390×844다.
 // 29세 시작 저장, A의 보유 주식 한 주, D의 시작 현금, 이벤트 사이 시계를 검수용으로 설정한다.
 // 실제 UI에서 이야기를 선택하고 전환의 컷·기상 알람·결산·재접속, 지출, 엔딩과 일대기를 확인한다.
 import assert from 'node:assert/strict';
@@ -10,6 +11,7 @@ import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkLayout } from './lib/ui-layout.mjs';
 
 const requestedRoutes = process.argv[2] ?? 'ABCD';
 assert.ok(process.argv.length <= 3 && /^[ABCD]+$/.test(requestedRoutes), '검수 경로는 A, B, C, D 중에서 골라야 한다.');
@@ -17,7 +19,10 @@ const configuredPort = process.env.STORY_CDP_PORT;
 const requestedPort = Number(configuredPort ?? 0);
 assert.ok(configuredPort === undefined || (Number.isInteger(requestedPort) && requestedPort >= 1 && requestedPort <= 65535),
   'STORY_CDP_PORT는 1~65535 정수여야 한다.');
-const shots = resolve('out/blind-date-life-ui');
+const width = Number(process.env.STORY_WIDTH ?? 390);
+assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
+const height = width === 320 ? 568 : 844;
+const shots = resolve('out/blind-date-life-ui', width === 320 ? '320' : '.');
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -63,8 +68,8 @@ try {
   }
   const url = (built ?? source).resolvedUrls.local[0];
   const browserPort = await openPort(requestedPort);
-  console.log(build ? 'Static preview' : 'Vite', url, 'Chrome port', browserPort);
-  chrome = await launch({ width: 390, height: 844, port: browserPort });
+  console.log(build ? 'Static preview' : 'Vite', url, 'Chrome port', browserPort, `${width}×${height}`);
+  chrome = await launch({ width, height, port: browserPort });
   await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installClock.toString()})()` });
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${observeAlarm.toString()})()` });
@@ -212,15 +217,32 @@ async function chooseStory(step, title, label, id, capture) {
     await dismissIntervening(Boolean(top));
     return false;
   }, title);
+  await checkStoryCard(title);
   if (capture) await chrome.shot(resolve(shots, capture + '.png'));
   await tap(label, options);
   await waitStoredFact(id);
   console.log('  selected', id);
 }
 
+async function checkStoryCard(title) {
+  await checkLayout(chrome, `생활 카드 · ${title}`, {
+    root: '.scene-event-card[role="dialog"]',
+    targets: ['h1', '.blind-date-options'],
+    touch: ['.ui-header button', '.blind-date-options button'],
+    scroll: ['.scene-event-content'],
+  });
+}
+
 async function weekend(step, label, fact) {
   await arrive(step);
   await tap('잠자기', '.play-surface', () => dismissIntervening(true));
+  await poll(() => chrome.eval('!!document.querySelector(".weekend-place-modal")'), '주말 장소 선택');
+  await checkLayout(chrome, '주말 장소 선택', {
+    root: '.weekend-place-modal',
+    targets: ['.weekend-places button'],
+    touch: ['.weekend-place-actions button'],
+    scroll: ['.weekend-places'],
+  });
   await tap(label, '.weekend-places');
   await waitFact(fact);
   console.log('  completed', fact);
@@ -256,6 +278,11 @@ async function transition(route, from, next) {
 
   await tap('일시정지', controls);
   await waitStill(from, 1);
+  await checkLayout(chrome, `${from}세에서 ${next}세로 넘어가는 회고`, {
+    root: '.chapter-interlude',
+    targets: ['.chapter-interlude-copy', controls],
+    touch: [`${controls} button`],
+  });
   if (financialCheck) await chrome.shot(resolve(shots, `A-${from}-${next}-cut1.png`));
   const second = await nextCaption(first, from + ' 두 번째 컷');
   await waitStill(from, 2);
@@ -291,6 +318,11 @@ async function transition(route, from, next) {
       age: clock?.textContent.includes('${next}세') };
   })()`), { time: '07:00', date: arrived.entryDate, age: true });
   await waitMorningRoom(next);
+  await checkLayout(chrome, `${next}세의 07:00 아침`, {
+    root: morning,
+    targets: ['.clock', '.chapter-interlude-copy', controls],
+    touch: [`${controls} button`],
+  });
   const arrivalAlarm = (await alarmNotes()).slice(previousAlarmNotes);
   assert.equal(arrivalAlarm.length, 4, '세 번째 컷에서 기상 알람 한 번이 네 음을 낸다.');
   assert.ok(arrivalAlarm.every(note => note.morning), '알람을 예약할 때 07:00 컷을 표시한다.');
@@ -299,6 +331,11 @@ async function transition(route, from, next) {
 
   await tap('다음 ›', controls);
   await waitSummary(next);
+  await checkLayout(chrome, `${next}세 지난 장 결산`, {
+    root: '.chapter-arrival',
+    targets: ['h1', '.chapter-settlement'],
+    touch: ['button'],
+  });
   assert.equal((await alarmNotes()).length, previousAlarmNotes, '결산이 열려도 알람이 다시 울리지 않는다.');
   await assertSummary(arrived);
   if (financialCheck || (route === 'C' && from === 55)) {
@@ -423,8 +460,10 @@ async function chooseWalkAtTea() {
     await dismissIntervening(Boolean(top && top !== '같이 차 마시기'));
     return false;
   }, '29 paid tea disabled');
+  await checkStoryCard('비용이 부족한 차 약속');
   await tap('밖에서 걸을까요', options);
   await poll(async () => await chrome.eval('document.querySelector(".scene-event-card h1")?.innerText === "같이 걸을까"'), 'walking confirmation');
+  await checkStoryCard('산책 제안 확인');
   assert.equal((await progress()).ids.includes('blind-date-tea-walk'), false);
   await tap('같이 걷는다', options);
   await waitFact('tea-walk');
@@ -453,13 +492,35 @@ async function complete(route) {
   await jump(state.deadline.day, state.deadline.minute + 1);
   await poll(async () => await chrome.eval('document.querySelector(".life-ending-scene")?.dataset.ready === "true"'), 'ending window');
   assert.equal(await chrome.eval('document.querySelector(".life-ending-scene-memory")?.innerText'), memory);
+  await checkLayout(chrome, '엔딩 장면', {
+    root: '.life-ending-scene',
+    targets: ['.life-ending-scene-line'],
+    touch: ['.life-ending-skip'],
+  });
   await chrome.shot(resolve(shots, route + '-ending.png'));
   await tap('일대기 보기', '.life-ending-scene');
   await poll(async () => (await chrome.text()).includes(memory), 'ending memoir');
+  await checkEndingPanel('일대기');
   await tap('투자 성적 보기', '.life-ending-nav');
   await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
+  await checkEndingPanel('투자 성적');
   const saved = await chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()");
   assert.equal(saved.facts.filter(fact => fact.id === 'blind-date-' + endingFact).length, 1);
+  await tap('완료', '.life-ending-nav');
+  await tap('완주 기록', '.lobby');
+  await checkLayout(chrome, '완주 기록 목록', {
+    root: '.chapter-record-list',
+    touch: ['button'],
+  });
+}
+
+async function checkEndingPanel(label) {
+  await checkLayout(chrome, label, {
+    root: '.life-ending-panel',
+    targets: ['.life-ending-header', '.life-ending-nav'],
+    touch: ['.life-ending-nav button'],
+    scroll: ['.life-ending-body'],
+  });
 }
 
 async function poll(check, reason) {

@@ -19,6 +19,8 @@
     "server:deploy:test": "npm --prefix server run deploy:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:ui": "node tests/chapter-ui-layout-check.mjs",
+    "test:ui:full": "node tests/chapter-ui-layout-suite.mjs",
     "sim": "tsx src/tools/simulate.ts",
     "checkpoints": "tsx src/tools/checkpoints.ts",
     "server:dev": "npm --prefix server run dev",

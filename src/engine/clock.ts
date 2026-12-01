@@ -89,8 +89,8 @@ export function advance(t: GameTime, gameMinutes: number): GameTime {
 }
 
 /** 현실 시간(ms) × 배속 → 게임 분 */
-export function realMsToGameMinutes(realMs: number, speed: number): number {
-  return (realMs * speed) / TIME.realMsPerGameMinuteAt1x;
+export function realMsToGameMinutes(realMs: number, speed: number, msPerMinute: number = TIME.realMsPerGameMinuteAt1x): number {
+  return (realMs * speed) / msPerMinute;
 }
 
 export function compareTime(a: GameTime, b: GameTime): number {

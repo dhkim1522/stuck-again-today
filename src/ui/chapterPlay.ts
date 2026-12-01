@@ -38,6 +38,7 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
   return !!p && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
+    (clock.msPerMinute === undefined || clock.msPerMinute === TIME.chapterMsPerGameMinuteAt1x) &&
     at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
     strings(p.seen) && !!p.guide && strings(p.guide.seen) && Number.isSafeInteger(p.guide.opens) &&
     typeof p.guide.usedFull === 'boolean' && (!p.guide.firstDay || strings(p.guide.firstDay.done)) &&
@@ -79,10 +80,10 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
       if (progress.phase !== 'appearance') return { ok: false, reason: 'invalidProgress' };
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
       game.clock.real = Date.now();
+      game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
       const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, appearance, play: playState(game) };
-      const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed });
+      const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x });
       if (!saved.ok) return saved;
-      game.clock.real = Date.now();
       return { ok: true, session: playingSession(game, next, onProblem, write) };
     },
   };
@@ -98,9 +99,10 @@ function arrivalStage(progress: ChapterProgress, play: PlayState, market: Chapte
       if (!started.ok) return started;
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(started.next.account) };
       game.clock.real = Date.now();
+      game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
       sync(game.account, game.world, game.clock.game);
       const next = { ...started.next, account: game.account, play: playState(game) };
-      const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed });
+      const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x });
       if (!saved.ok) return saved;
       return { ok: true, session: playingSession(game, next, onProblem, write) } as const;
     },
@@ -315,6 +317,13 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
 export type PlayingSession = ReturnType<typeof playingSession>;
 
 export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket = loadChapterMarketFiles, life = false) {
+  const result = await readChapterStage(onProblem, resolveMarket, life);
+  // 두 탭이 같은 이전 저장을 열었으면 먼저 전환한 탭의 확정본을 다시 읽는다.
+  if (!result.ok && result.reason === 'conflict') return readChapterStage(onProblem, resolveMarket, life);
+  return result;
+}
+
+async function readChapterStage(onProblem: OnProblem, resolveMarket: ResolveChapterMarket, life: boolean) {
   flushLifeInputs();
   const result = await loadChapter();
   if (!result.ok) return result;
@@ -353,6 +362,20 @@ export async function resumeChapterStage(onProblem: OnProblem, resolveMarket: Re
     return { ok: true, stage: arrivalStage(p, play, opened, onProblem, saveChapter) } as const;
   }
   const game = { ...structuredClone(play), world: opened.world, account: structuredClone(p.account) };
+  if (game.clock.msPerMinute === undefined) {
+    const real = Date.now();
+    const oldTime = now(game, real);
+    const at = compareTime(oldTime, game.account.at) < 0 ? game.account.at : oldTime;
+    const deadline = chapterDeadline(opened.world.calendar, game.account.startDay);
+    // 이미 기한에 닿았으면 기존 규칙으로 정산하고 다음 장의 아침부터 전환한다.
+    if (compareTime(at, deadline) < 0) {
+      game.clock = { ...game.clock, game: { ...at }, real, msPerMinute: TIME.chapterMsPerGameMinuteAt1x };
+      const next = { ...p, revision: p.revision + 1, play: playState(game) };
+      const saved = await saveChapter(chapterCursor(p), next, false, { kind: 'clockUpgrade', at });
+      if (!saved.ok) return saved;
+      p = next;
+    }
+  }
   return { ok: true, stage: playingSession(game, p, onProblem) } as const;
 }
 
@@ -368,6 +391,7 @@ function firstChapter(name: string, life: boolean) {
   const settings = life ? lifeMarkets[0]! : firstMarket;
   const market = openChapterMarket(settings, HOLIDAYS);
   const game = newGame(name, settings.entryDate, market.world);
+  game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
   game.account.firstDayDinner = true;
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;

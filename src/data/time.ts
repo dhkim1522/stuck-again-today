@@ -23,6 +23,7 @@ export const TIME = {
   regularClose: 15 * 60 + 30, // 15:30 정규장 마감 (이 가격이 다음 날 상·하한가 기준)
   afterClose: 20 * 60, // 20:00 애프터장 마감
 
-  /** 1배속에서 게임 1분이 현실 몇 밀리초인가. 확정: 현실과 같은 속도 (2배속은 절반, 4배속은 4분의 1) */
+  /** 기존 판 및 전환 전 저장에서 게임 1분에 해당하는 현실 시간. */
   realMsPerGameMinuteAt1x: 60_000,
+  chapterMsPerGameMinuteAt1x: 1_000,
 } as const;

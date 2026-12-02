@@ -151,7 +151,8 @@ it('다음 할 일의 구버전 입력은 원래 시각을, 새 입력은 보유
     accountMorning(at);
     const input = { kind: 'dailyStop', at, watch: [], ...(storySet && { storySet }) } as const;
     expect(validInput(input)).toBe(true);
-    expect(validInput({ ...input, storySet: 4 })).toBe(false);
+    expect(validInput({ ...input, storySet: 4 })).toBe(true);
+    expect(validInput({ ...input, storySet: 5 })).toBe(false);
     replay(input);
     expect(run.clock.minute === from.minute).toBe(storySet === 3);
   }

@@ -2,6 +2,7 @@ import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
 import { SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLDER_STORY } from '../data/shareholderStory.ts';
 import { shareholderStoryCopy } from '../data/shareholderStoryCopy.ts';
 import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
+import { ROMANCE_ENDING_COPY } from '../data/romanceStoryCopy.ts';
 import { blindDateFactId } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
@@ -21,6 +22,11 @@ const lateLifeMemories = new Set([
 
 export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined {
   const recent = facts.slice().reverse().filter(fact => fact.age === 67).sort((a, b) => b.date.localeCompare(a.date));
+  const romanceMemories = recent.slice().reverse().flatMap(fact => {
+    const id = fact.id as keyof typeof ROMANCE_ENDING_COPY;
+    return fact.kind === 'activity' && Object.hasOwn(ROMANCE_ENDING_COPY, id) ? [ROMANCE_ENDING_COPY[id]] : [];
+  });
+  if (romanceMemories.length) return romanceMemories.join(' ');
   const cafeFacts = recent.filter(fact => fact.storyId === 'blind-date');
   const visit = cafeFacts.find(fact => fact.kind === 'activity' && cafeVisits.includes(fact.id));
   if (visit) return blindDateEnding([visit]);

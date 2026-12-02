@@ -1,5 +1,5 @@
 import { enrollLife } from '../net/lifeVerification.ts';
-import type { LifeInput } from '../engine/lifeVerification.ts';
+import { CURRENT_LIFE_STORY_SET, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -18,7 +18,7 @@ import { validRaceResult } from '../engine/weekendRace.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleSelectionFact, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
@@ -203,7 +203,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return result?.race;
     },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
-      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: 3 })),
+      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {
@@ -272,7 +272,13 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     try {
       includeCardChoices();
       const missed = missedCareerFact(game, game.account.at);
-      if (facts) facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
+      if (facts) {
+        const visit = game.weekendVisit;
+        const selectedWeekend = input && (input.kind === 'sleep' || input.kind === 'story' || input.kind === 'bundle' || input.kind === 'race') &&
+          visit && visit.from.day === input.at.day && game.account.at.day > input.at.day;
+        if (selectedWeekend) facts = [...facts, ...bundleWeekendDeclineFacts(game, input.at)];
+        facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
+      }
       snapshot = structuredClone({ play: playState(game), account: game.account, facts });
     } catch {
       return enqueue(() => failed('invalidProgress'));

@@ -53,7 +53,7 @@ describe('saved daily play', () => {
     expect(game.account).toEqual(natural);
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ next: { account: natural, play: { clock: { game: result!.stop.at }, dailyArrival: result!.stop } },
-      input: { kind: 'dailyStop', at: result!.from, watch: [news.stock!], storySet: 3 } });
+      input: { kind: 'dailyStop', at: result!.from, watch: [news.stock!], storySet: 4 } });
     expect(problems).not.toHaveBeenCalled();
     expect(await game.commands!.dailyStop(before.day + 1)).toBeUndefined();
     expect(writes).toHaveLength(1);

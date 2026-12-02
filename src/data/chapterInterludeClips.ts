@@ -37,10 +37,14 @@ import alley from '../assets/redesign/scenes/dayAlley.webp';
 import desk from '../assets/redesign/scenes/deskSneak.png';
 import office from '../assets/redesign/scenes/dayOffice.png';
 import rain from '../assets/redesign/scenes/nightRain.png';
+import running from '../assets/events/lifeRomanceRunning.webp';
+import reunionWedding from '../assets/events/lifeRomanceReunion.webp';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
 import { CAREER_HANDOVER_ACCEPTED, CAREER_STORY_ID } from '../engine/careerStory.ts';
 import { CAREER_INTERLUDE } from './careerStory.ts';
 import { FAMILY_SHARE, FAMILY_VISIT, NEIGHBOR_CONTACT } from './lifeStoryBundle.ts';
+import { REUNION_DATING, REUNION_DISTANCE_FRIEND, REUNION_FRIEND, REUNION_STORY,
+  RUNNING_DATING, RUNNING_ENDED, RUNNING_FRIEND, RUNNING_STORY } from './romanceStoryCopy.ts';
 
 const image = (still: string, alt: string, motion?: string) => ({
   still, alt, ...(motion ? { motion } : {}),
@@ -64,7 +68,9 @@ export const INTERLUDE_ART = {
   office: image(office, '내 자리에서 보는 사무실'),
   platform: image(platform, '눈앞의 승강장과 열차', platformMotion),
   rain: image(rain, '비 오는 퇴근길'),
+  reunionWedding: image(reunionWedding, '동기의 결혼식장에서 다시 만난 해원'),
   retire: image(retire, '이불 속에서 바라보는 아침 창가', retireMotion),
+  running: image(running, '함께 달린 뒤 공원에서 마주한 지안'),
   separate: image(separate, '골목 끝으로 멀어지는 상대', separateMotion),
   share: image(share, '담당자 옆에서 함께 열어 본 팀 폴더', shareMotion),
   walk: image(walk, '저녁 골목을 함께 걷는 상대', walkMotion),
@@ -131,6 +137,22 @@ function everyday(id: string, age: InterludeAge, area: Area, story: string, prio
 }
 
 export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
+  everyday('running-first-run:yes', 29, 'relationship', RUNNING_STORY, 30, 'running', '동네 달리기 모임에서 지안을 처음 만났다.'),
+  everyday('running-second-run:yes', 29, 'relationship', RUNNING_STORY, 31, 'running', '지안과 다시 달렸다. 이번에는 서로의 속도를 알았다.'),
+  everyday('running-walk:yes', 29, 'relationship', RUNNING_STORY, 32, 'alley', '지안과 시간을 맞춰 동네 길을 천천히 걸었다.'),
+  everyday(RUNNING_FRIEND, 29, 'relationship', RUNNING_STORY, 33, 'message', '함께 달리던 지안과 친구로 지내기로 했다.'),
+  everyday(RUNNING_DATING, 29, 'relationship', RUNNING_STORY, 38, 'message', '지안과 서로의 마음을 확인하고 교제를 시작했다.'),
+  everyday('running-reconnect:reply', 35, 'relationship', RUNNING_STORY, 25, 'message', '오랜만에 온 지안의 연락에 답장을 보냈다.'),
+  everyday(RUNNING_ENDED, 35, 'relationship', RUNNING_STORY, 36, 'message', '지안과 이야기를 나누고 교제를 마무리했다.'),
+  everyday('reunion-wedding:yes', 35, 'relationship', REUNION_STORY, 30, 'reunionWedding', '동기의 결혼식에서 오랜 친구 해원을 다시 만났다.'),
+  everyday('reunion-walk:yes', 35, 'relationship', REUNION_STORY, 31, 'alley', '결혼식에서 다시 만난 해원과 동네를 걸었다.'),
+  everyday(REUNION_DISTANCE_FRIEND, 35, 'relationship', REUNION_STORY, 32, 'message', '해원과 가끔 안부를 나누기로 했다.'),
+  everyday(REUNION_FRIEND, 35, 'relationship', REUNION_STORY, 33, 'message', '오래 알고 지낸 해원과 친구로 지내기로 했다.'),
+  everyday(REUNION_DATING, 35, 'relationship', REUNION_STORY, 38, 'message', '오랜 친구 해원과 서로의 마음을 확인하고 교제를 시작했다.'),
+  everyday('running-midlife:send', 45, 'relationship', RUNNING_STORY, 28, 'message', '예전 공원의 벤치가 바뀐 일을 지안에게 전했다.'),
+  everyday('reunion-midlife:send', 45, 'relationship', REUNION_STORY, 28, 'message', '해원에게 예전 동기들이 모인다는 소식을 전했다.'),
+  everyday('running-retirement:send', 55, 'relationship', RUNNING_STORY, 28, 'message', '지안에게 마지막 월급을 받았다고 전했다.'),
+  everyday('reunion-retirement:send', 55, 'relationship', REUNION_STORY, 28, 'message', '해원에게 마지막 월급을 받았다고 전했다.'),
   everyday('photo-outing:solo', 29, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-outing:solo']!),
   everyday('photo-outing:group', 29, 'hobby', 'photo-walk', 27, 'weekend', NEW_LIFE_INTERLUDE_COPY['photo-outing:group']!),
   everyday('photo-outing:missed', 29, 'hobby', 'photo-walk', 23, 'invitation', NEW_LIFE_INTERLUDE_COPY['photo-outing:missed']!),

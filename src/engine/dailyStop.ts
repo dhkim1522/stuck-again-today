@@ -4,7 +4,9 @@ import { NEW_LIFE_CARDS } from '../data/newLifeStoryCopy.ts';
 import { blindDateWindows, resolveBlindDateChoice } from './blindDateWindows.ts';
 import { CAREER_CHOICES, careerWindow, resolveCareerChoice } from './careerStory.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { bundleWindows, isBundleChoice, resolveBundleChoice } from './lifeStoryBundle.ts';
+import { bundleWindows, resolveBundleChoice } from './lifeStoryBundle.ts';
+import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
+import { isRomanceBundle } from './romanceRelationships.ts';
 import { chapterDayNews } from './shareholderStory.ts';
 import { isFirstWeekCard, nextFirstWeekCard, sync, type Account, type GameWorld } from './player.ts';
 
@@ -16,7 +18,7 @@ export function followedStock(account: Account, stock?: string) {
 
 /** Called by the player and the verifier with accounts synced to the departure time. */
 export function nextDailyStop(account: Account, world: GameWorld, from: GameTime, deadline: GameTime,
-  facts: readonly string[], storySet: 1 | 2 | 3 = 3): DailyStop | undefined {
+  facts: readonly string[], storySet: LifeStorySet = CURRENT_LIFE_STORY_SET): DailyStop | undefined {
   const age = account.lifeEventAge;
   if (age === undefined || compareTime(from, deadline) >= 0 || from.minute >= TIME.afterClose) return;
   const day = from.day;
@@ -49,10 +51,11 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
   }
   for (const w of bundleWindows(age, account, deadline, facts, world.calendar)) {
     if (w.weekendDate || (storySet < 2 && Object.hasOwn(NEW_LIFE_CARDS, w.step)) ||
-      (storySet < 3 && w.card.story === SHAREHOLDER_STORY)) continue;
+        (storySet < 3 && w.card.story === SHAREHOLDER_STORY) ||
+        (storySet < 4 && isRomanceBundle(w.card.story))) continue;
     const at = activeAt(w, !!w.card.appointment);
-    if (at && Object.keys(w.card.choices).some(choice => {
-      const decision = isBundleChoice(w.step, choice) && resolveBundleChoice(w, choice, at, deadline, account);
+    if (at && w.choices.some(choice => {
+      const decision = resolveBundleChoice(w, choice, at, deadline, account);
       return decision && (decision.cost === 0 || account.cash >= decision.cost);
     }))
       consider(at.minute, 'story', w.step);

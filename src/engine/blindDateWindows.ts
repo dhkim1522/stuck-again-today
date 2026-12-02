@@ -4,6 +4,7 @@ import { epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { BLIND_DATE_DAYS as D } from './chapterEvents.ts';
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
+import { canStartRelationship } from './romanceRelationships.ts';
 
 export const FIRST = { cost: 18_000, minutes: 120 };
 export const TEA = { cost: 12_000, minutes: 60 };
@@ -122,7 +123,9 @@ export function blindDateWindows(
     if (!windowDates || compareTime(windowDates.from, deadline) >= 0) return;
     const until = compareTime(windowDates.until, deadline) > 0 ? deadline : windowDates.until;
     windows.push({ ...extra, ...windowDates, until, step, missed: MISSED[step],
-      retry: retried ? undefined : retry, options: options.filter(choice => choice !== 'reschedule' || (!retried && retry)) });
+      retry: retried ? undefined : retry,
+      options: options.filter(choice => (choice !== 'reschedule' || (!retried && retry)) &&
+        (choice !== 'dating' || canStartRelationship('blind-date', ids))) });
   }
   function promised(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[], plan?: VisitPlan) {
     const retry = dates.weekendDate && calendar ? weekendAfter(calendar, dates.until.day) : nextTradingWindow(dates);

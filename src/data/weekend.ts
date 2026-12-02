@@ -50,6 +50,41 @@ export const WEEKEND_PLACES = {
     description: '집을 보러 가지 않고 느긋하게 보내기',
     result: '집을 둘러보러 가지 않고 그 주말은 집에서 쉬었다.',
   },
+  'running-first-run': {
+    title: '동네에서 함께 달리기',
+    description: '주말 아침 동네 모임에 가 보기',
+    result: '동네 달리기 모임에서 지안을 만났다. 지안과 나란히 달리고, 끝나고 나서 함께 물을 마셨다.',
+  },
+  'running-second-run': {
+    title: '지안과 다시 달리기',
+    description: '지난번 함께 달린 지안과 공원 한 바퀴',
+    result: '다시 만난 지안과 달렸다. 뛰고 나서도 벤치에 앉아 한참 이야기했다.',
+  },
+  'running-walk': {
+    title: '지안과 천천히 걷기',
+    description: '달리기 대신 시간을 맞춰 동네 걷기',
+    result: '시간을 맞춰 지안과 동네를 걸었다. 달리기보다 느리게 걸으니 지난번에는 못 들은 이야기가 들렸다.',
+  },
+  'running-old-walk': {
+    title: '지안과 예전 공원 걷기',
+    description: '함께 달리던 공원 길을 천천히 걷기',
+    result: '지안과 예전 공원 길을 걸었다. 쉬어 가고 싶은 벤치를 둘 다 먼저 알아봤다.',
+  },
+  'reunion-wedding': {
+    title: '동기의 결혼식에 가기',
+    description: '오랜만에 동기들을 만나는 자리',
+    result: '동기를 축하하고 나오다 예전에 함께 수업을 들었던 해원을 만났다. 번호가 그대로냐며 서로 웃었다.',
+  },
+  'reunion-walk': {
+    title: '오랜 친구 해원과 걷기',
+    description: '결혼식에서 다시 만난 해원과 동네 걷기',
+    result: '해원과 동네를 걸었다. 옛날 이야기를 하다가 요즘의 서로가 더 궁금해졌다.',
+  },
+  'reunion-old-photos': {
+    title: '해원과 오래된 사진 보기',
+    description: '오래전 결혼식 사진 속 이름 맞혀 보기',
+    result: '해원과 오래된 사진을 함께 봤다. 서로 기억하는 이름을 하나씩 맞춰 봤다.',
+  },
 } as const;
 
 export type WeekendPlace = keyof typeof WEEKEND_PLACES;

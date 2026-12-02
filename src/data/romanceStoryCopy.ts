@@ -236,4 +236,3 @@ export const ROMANCE_ENDING_COPY = {
   'running-old-walk:yes': '지안과 다시 걸은 공원 길이 떠오른다. 이제는 쉬어 갈 벤치도 서로 먼저 알아본다.',
   'reunion-old-photos:yes': '해원과 오래된 사진을 들여다봤다. 사진 속에서 먼저 웃기 시작한 사람이 누구였는지는 아직도 의견이 다르다.',
 } as const;
-

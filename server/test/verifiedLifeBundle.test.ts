@@ -2,7 +2,10 @@ import { expect, it } from 'vitest';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { FAMILY_VISIT, NEIGHBOR_BOOKED, NEIGHBOR_CONTACT } from '../../src/data/lifeStoryBundle.ts';
-import { REUNION_DATING, RUNNING_DATING, RUNNING_ENDED } from '../../src/data/romanceStoryCopy.ts';
+import {
+  REUNION_DATING, REUNION_FOLLOW_UP, REUNION_FOLLOW_UP_FRIEND, REUNION_RELATIONSHIP_MISSED, RUNNING_DATING, RUNNING_ENDED,
+  RUNNING_FOLLOW_UP, RUNNING_FOLLOW_UP_DATING,
+} from '../../src/data/romanceStoryCopy.ts';
 import { SHAREHOLDER_BOOKED, SHAREHOLDER_ATTENDED, SHAREHOLDER_READ, SHAREHOLDER_STOCK } from '../../src/data/shareholderStory.ts';
 import { TIME } from '../../src/data/time.ts';
 import { blindDateWindows } from '../../src/engine/blindDateWindows.ts';
@@ -35,6 +38,7 @@ function fixture(chapter: number, ids: string[] = []) {
   }
 
   function replay(input: Exclude<LifeInput, { kind: 'start' }>) {
+    if (!validInput(input)) throw new Error('Invalid life input');
     const { at } = input;
     const minutes = (at.day - run.clock.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + at.minute - run.clock.minute;
     const received = run.real + minutes * TIME.realMsPerGameMinuteAt1x / run.speed;
@@ -145,7 +149,7 @@ it('살펴보지 않거나 약속만 잡은 45세는 비교할 수 없으며 실
   }
 });
 
-it('다음 할 일의 구버전 입력은 원래 시각을, 3·4번 입력은 보유가 없어도 주총 공시 시각을 쓴다', { timeout: 20_000 }, () => {
+it('다음 할 일의 구버전 입력은 원래 시각을, 3~5번 입력은 보유가 없어도 주총 공시 시각을 쓴다', { timeout: 20_000 }, () => {
   for (const storySet of [undefined, 2, 3, 4] as const) {
     const { run, window, accountMorning, replay } = fixture(2);
     const { from } = window('shareholder-reservation')!;
@@ -154,13 +158,13 @@ it('다음 할 일의 구버전 입력은 원래 시각을, 3·4번 입력은 �
     const input = { kind: 'dailyStop', at, watch: [], ...(storySet && { storySet }) } as const;
     expect(validInput(input)).toBe(true);
     expect(validInput({ ...input, storySet: 4 })).toBe(true);
-    expect(validInput({ ...input, storySet: 5 })).toBe(false);
+    expect(validInput({ ...input, storySet: 6 })).toBe(false);
     replay(input);
-    expect(run.clock.minute === from.minute).toBe(storySet === 3 || storySet === 4);
+    expect(run.clock.minute === from.minute).toBe((storySet ?? 1) >= 3);
   }
 });
 
-it('러닝 제안은 4번 다음 할 일 입력에서만 도착점이 된다', { timeout: 30_000 }, () => {
+it('러닝 제안은 4~5번 다음 할 일 입력에서 도착점이 된다', { timeout: 30_000 }, () => {
   for (const storySet of [undefined, 2, 3, 4] as const) {
     const { run, window, accountMorning, replay } = fixture(1);
     const { from } = window('running-offer')!;
@@ -169,7 +173,7 @@ it('러닝 제안은 4번 다음 할 일 입력에서만 도착점이 된다', {
     const input = { kind: 'dailyStop', at, watch: [], ...(storySet && { storySet }) } as const;
     expect(validInput(input)).toBe(true);
     replay(input);
-    expect(run.clock.minute === from.minute).toBe(storySet === 4);
+    expect(run.clock.minute === from.minute).toBe((storySet ?? 1) >= 4);
   }
 });
 
@@ -252,7 +256,102 @@ it('지안과 교제 중인 서버 저장에서는 소개팅과 해원의 교제
     expect(run.stories).toContain(RUNNING_ENDED);
     const relationship = window('reunion-relationship')!;
     accountMorning(relationship.from);
-    replay({ kind: 'bundle', step: relationship.step, choice: 'dating', at: relationship.from });
+    replay({ kind: 'bundle', step: relationship.step, choice: 'dating', at: relationship.from, storySet: 5 });
     expect(run.stories).toContain(REUNION_DATING);
     expect(run.stories).not.toContain('blind-date-relationship-dating');
   });
+
+it.each([
+  [4, '2032-09-20', 1080],
+  [5, '2032-09-20', TIME.afterClose],
+  [4, '2032-10-01', TIME.afterClose],
+  [5, '2032-10-01', 1080],
+] as const)('다음 할 일 v%s는 %s에 거래일별 관계 시각을 독립적으로 재생한다', { timeout: 30_000 }, (storySet, date, minute) => {
+  const { run, world, accountMorning, replay } = fixture(2, ['reunion-distance:yes']);
+  const at = { day: world.calendar.indexOf(date), minute: 1079 };
+  accountMorning(at);
+  replay({ kind: 'dailyStop', at, watch: [], storySet });
+  expect(run.clock).toEqual({ day: at.day, minute });
+});
+
+it('구판의 9월 마지막 응답과 확정 사실을 그대로 재생한다', () => {
+  const { run, world, accountMorning, replay, window } = fixture(2, ['reunion-distance:yes']);
+  const at = { day: world.calendar.indexOf('2032-09-30'), minute: TIME.afterClose - 1 };
+  const choice = { kind: 'bundle', step: 'reunion-relationship', choice: 'dating', at } as const;
+  accountMorning(at);
+  expect(() => replay({ ...choice, storySet: 5 })).toThrow();
+  replay(choice);
+  expect(run.stories).toContain(REUNION_DATING);
+  expect(window('reunion-relationship')).toBeUndefined();
+  expect(window(REUNION_FOLLOW_UP)).toBeUndefined();
+});
+
+it.each([false, true])('클라이언트와 검증본의 기존 놓침이 다를 때 10/1에 맞는 다음 할 일을 재생한다 (%s)', legacyReunionMissed => {
+  const { run, world, accountMorning, replay } = fixture(2, [
+    'reunion-distance:yes', ...(!legacyReunionMissed ? [REUNION_RELATIONSHIP_MISSED] : []),
+  ]);
+  const at = { day: world.calendar.indexOf('2032-10-01'), minute: 1079 };
+  const input = { kind: 'dailyStop', at, watch: [], storySet: 5 } as const;
+  expect(validInput({ ...input, storySet: 4, legacyReunionMissed: true })).toBe(false);
+  accountMorning(at);
+  replay({ ...input, ...(legacyReunionMissed && { legacyReunionMissed: true }) });
+  expect(run.clock).toEqual({ day: at.day, minute: legacyReunionMissed ? TIME.afterClose : 1080 });
+  if (!legacyReunionMissed) {
+    replay({ kind: 'bundle', step: 'reunion-relationship', at: run.clock, choice: 'dating', storySet: 5 });
+    expect(run.stories.filter(id => id.startsWith('reunion-relationship:'))).toEqual([REUNION_DATING]);
+  }
+});
+
+it.each(['friend', 'missed'] as const)('해원의 재대화 %s 입력은 보류와 달리 한 번만 기록한다', { timeout: 30_000 }, outcome => {
+  const { run, world, accountMorning, replay, window } = fixture(2, [
+    'reunion-distance:yes', RUNNING_FOLLOW_UP_DATING,
+  ]);
+  const first = window('reunion-relationship')!;
+  const beforeExpiry = { ...first.until, minute: first.until.minute - 1 };
+  accountMorning(beforeExpiry);
+  expect(window(REUNION_FOLLOW_UP)).toBeUndefined();
+  const defer = { kind: 'bundle', step: first.step, choice: 'defer', at: beforeExpiry } as const;
+  expect(() => replay(defer)).toThrow();
+  replay({ ...defer, storySet: 5 });
+  const second = window(REUNION_FOLLOW_UP)!;
+  expect(second.choices).toEqual(['friend', 'end']);
+  expect(world.calendar.dateOf(second.from.day)).toBe('2032-10-25');
+  const at = { ...second.from, minute: 1079 };
+  accountMorning(at);
+  replay({ kind: 'dailyStop', at, watch: [], storySet: 5 });
+  const input = { kind: 'bundle', step: second.step, choice: 'friend', at: second.from, storySet: 5 } as const;
+  expect(validInput(input)).toBe(true);
+  expect(validInput({ kind: 'bundle', step: input.step, choice: input.choice, at: input.at })).toBe(false);
+  expect(run.clock).toEqual(input.at);
+  expect(() => replay({ ...input, choice: 'dating' })).toThrow();
+  const expected = structuredClone(run.account);
+  if (outcome === 'friend') {
+    replay(input);
+    expect(run.account).toEqual(expected);
+    expect(run.clock).toEqual(input.at);
+    expect(run.stories).toContain(REUNION_FOLLOW_UP_FRIEND);
+    expect(() => replay(input)).toThrow();
+  } else {
+    accountMorning(second.until);
+    expect(() => replay({ ...input, at: second.until })).toThrow();
+    replay({ kind: 'speed', at: second.until, speed: 3 });
+    expect(run.stories).toContain(REUNION_FOLLOW_UP + ':missed');
+  }
+  expect(run.stories.filter(id => id.startsWith(second.step))).toHaveLength(1);
+  expect(run.stories).not.toContain(REUNION_DATING);
+  expect(window(REUNION_FOLLOW_UP)).toBeUndefined();
+});
+
+it('기존 러닝의 보류 입력은 호환되고 v5에서만 재대화가 다음 할 일로 열린다', () => {
+  for (const storySet of [4, 5] as const) {
+    const { run, accountMorning, replay, window } = fixture(1, ['running-walk:yes']);
+    const first = window('running-relationship')!;
+    accountMorning(first.from);
+    replay({ kind: 'bundle', step: first.step, choice: 'defer', at: first.from });
+    const followUp = window(RUNNING_FOLLOW_UP)!;
+    const at = { ...followUp.from, minute: 1079 };
+    accountMorning(at);
+    replay({ kind: 'dailyStop', at, watch: [], storySet });
+    expect(run.clock.minute).toBe(storySet === 5 ? 1080 : TIME.afterClose);
+  }
+});

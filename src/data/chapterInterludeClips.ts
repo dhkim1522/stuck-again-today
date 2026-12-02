@@ -43,8 +43,12 @@ import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.
 import { CAREER_HANDOVER_ACCEPTED, CAREER_STORY_ID } from '../engine/careerStory.ts';
 import { CAREER_INTERLUDE } from './careerStory.ts';
 import { FAMILY_SHARE, FAMILY_VISIT, NEIGHBOR_CONTACT } from './lifeStoryBundle.ts';
-import { REUNION_DATING, REUNION_DISTANCE_FRIEND, REUNION_FRIEND, REUNION_STORY,
-  RUNNING_DATING, RUNNING_ENDED, RUNNING_FRIEND, RUNNING_STORY } from './romanceStoryCopy.ts';
+import {
+  REUNION_DATING, REUNION_DISTANCE_FRIEND, REUNION_FOLLOW_UP_DATING, REUNION_FOLLOW_UP_ENDED, REUNION_FOLLOW_UP_FRIEND,
+  REUNION_FRIEND, REUNION_STORY, ROMANCE_FOLLOW_UP_INTERLUDE_COPY as followUpCopy,
+  RUNNING_DATING, RUNNING_ENDED, RUNNING_FOLLOW_UP_DATING, RUNNING_FOLLOW_UP_ENDED, RUNNING_FOLLOW_UP_FRIEND,
+  RUNNING_FRIEND, RUNNING_STORY,
+} from './romanceStoryCopy.ts';
 
 const image = (still: string, alt: string, motion?: string) => ({
   still, alt, ...(motion ? { motion } : {}),
@@ -142,6 +146,9 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
   everyday('running-walk:yes', 29, 'relationship', RUNNING_STORY, 32, 'alley', '지안과 시간을 맞춰 동네 길을 천천히 걸었다.'),
   everyday(RUNNING_FRIEND, 29, 'relationship', RUNNING_STORY, 33, 'message', '함께 달리던 지안과 친구로 지내기로 했다.'),
   everyday(RUNNING_DATING, 29, 'relationship', RUNNING_STORY, 38, 'message', '지안과 서로의 마음을 확인하고 교제를 시작했다.'),
+  everyday(RUNNING_FOLLOW_UP_FRIEND, 29, 'relationship', RUNNING_STORY, 33, 'message', followUpCopy[RUNNING_FOLLOW_UP_FRIEND]),
+  everyday(RUNNING_FOLLOW_UP_DATING, 29, 'relationship', RUNNING_STORY, 38, 'message', followUpCopy[RUNNING_FOLLOW_UP_DATING]),
+  everyday(RUNNING_FOLLOW_UP_ENDED, 29, 'relationship', RUNNING_STORY, 33, 'message', followUpCopy[RUNNING_FOLLOW_UP_ENDED]),
   everyday('running-reconnect:reply', 35, 'relationship', RUNNING_STORY, 25, 'message', '오랜만에 온 지안의 연락에 답장을 보냈다.'),
   everyday(RUNNING_ENDED, 35, 'relationship', RUNNING_STORY, 36, 'message', '지안과 이야기를 나누고 교제를 마무리했다.'),
   everyday('reunion-wedding:yes', 35, 'relationship', REUNION_STORY, 30, 'reunionWedding', '동기의 결혼식에서 오랜 친구 해원을 다시 만났다.'),
@@ -149,6 +156,9 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
   everyday(REUNION_DISTANCE_FRIEND, 35, 'relationship', REUNION_STORY, 32, 'message', '해원과 가끔 안부를 나누기로 했다.'),
   everyday(REUNION_FRIEND, 35, 'relationship', REUNION_STORY, 33, 'message', '오래 알고 지낸 해원과 친구로 지내기로 했다.'),
   everyday(REUNION_DATING, 35, 'relationship', REUNION_STORY, 38, 'message', '오랜 친구 해원과 서로의 마음을 확인하고 교제를 시작했다.'),
+  everyday(REUNION_FOLLOW_UP_FRIEND, 35, 'relationship', REUNION_STORY, 33, 'message', followUpCopy[REUNION_FOLLOW_UP_FRIEND]),
+  everyday(REUNION_FOLLOW_UP_DATING, 35, 'relationship', REUNION_STORY, 38, 'message', followUpCopy[REUNION_FOLLOW_UP_DATING]),
+  everyday(REUNION_FOLLOW_UP_ENDED, 35, 'relationship', REUNION_STORY, 33, 'message', followUpCopy[REUNION_FOLLOW_UP_ENDED]),
   everyday('running-midlife:send', 45, 'relationship', RUNNING_STORY, 28, 'message', '예전 공원의 벤치가 바뀐 일을 지안에게 전했다.'),
   everyday('reunion-midlife:send', 45, 'relationship', REUNION_STORY, 28, 'message', '해원에게 예전 동기들이 모인다는 소식을 전했다.'),
   everyday('running-retirement:send', 55, 'relationship', RUNNING_STORY, 28, 'message', '지안에게 마지막 월급을 받았다고 전했다.'),

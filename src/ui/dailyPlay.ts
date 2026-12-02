@@ -1,3 +1,4 @@
+import { REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../data/romanceStoryCopy.ts';
 import { SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -23,5 +24,7 @@ export function applyDailyStop(game: Game, expectedDay: number) {
     : [];
   game.dailyArrival = articles.length ? { ...stop, articles } : stop;
   touch(game, stop.at);
-  return { ok: true as const, stop, from, watch: [...game.account.watch] };
+  const legacyReunionMissed = life.age === 35 && game.world.calendar.dateOf(from.day).slice(5) === REUNION_RELATIONSHIP_DATE &&
+    life.facts.some(fact => fact.id === REUNION_RELATIONSHIP_MISSED && fact.date.slice(5) < REUNION_RELATIONSHIP_DATE);
+  return { ok: true as const, stop, from, watch: [...game.account.watch], legacyReunionMissed };
 }

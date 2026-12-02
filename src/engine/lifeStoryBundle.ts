@@ -8,8 +8,9 @@ import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
 import { dateToEpochDay, epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
-import { weekendAfter } from './blindDateWindows.ts';
+import { blindDateRelationship, weekendAfter } from './blindDateWindows.ts';
 import { specialDaysOf } from './conditions.ts';
+import { canStartRelationship, isRomanceBundle } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
@@ -20,8 +21,8 @@ export type BundleChoice = {
 type BundleCard = (typeof BUNDLE_CARD_LIST)[BundleStep];
 type BundleAction = BundleCard['choices'][string];
 
-type Timing = { from: GameTime; until: GameTime; weekendDate?: string };
-export type BundleWindow = Timing & { step: BundleStep; card: BundleCard; canReserve?: boolean };
+type Timing = { from: GameTime; until: GameTime; weekendDate?: string; bookingDate?: string };
+export type BundleWindow = Timing & { step: BundleStep; card: BundleCard; choices: readonly BundleChoice[]; canReserve?: boolean };
 export type BundleDecision = {
   id: string; selectionId?: string; minutes: number; to: GameTime; action: BundleAction; cost: number; moves: boolean;
 };
@@ -61,7 +62,8 @@ export function bundleFactId(step: BundleStep, outcome: BundleChoice | 'missed')
   return `${step}:${outcome}`;
 }
 
-function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string } | { fixed: string }>, startDay: number, deadline: GameTime, calendar: Calendar): number {
+function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string } | { beforeWeekend: string } |
+  { afterWeekend: string } | { fixed: string }>, startDay: number, deadline: GameTime, calendar: Calendar): number {
   if ('afterStart' in start) return startDay + start.afterStart;
   if ('beforeDeadline' in start) return Math.max(startDay, deadline.day - start.beforeDeadline);
   if ('date' in start) {
@@ -76,6 +78,33 @@ function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string 
   return deadline.day + 1;
 }
 
+function calendarWeekend(calendar: Calendar, startDay: number, date: string) {
+  const year = calendar.dateOf(startDay).slice(0, 4);
+  const epochDay = dateToEpochDay(`${year}-${date}`);
+  const saturday = epochDayToDate(epochDay + 6 - weekday(epochDay));
+  const prior = playerStart(calendar, saturday).day - 1;
+  if (prior < startDay) return weekendAfter(calendar, startDay);
+  const from = { day: prior, minute: TIME.afterClose };
+  return { from, until: sleep(from), weekendDate: saturday };
+}
+
+function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar): Timing {
+  const { start, minute, days, booking } = card;
+  if ('fixed' in start) return {
+    from: { day: calendar.indexOf(start.fixed), minute },
+    until: { day: calendar.indexOf(start.end), minute: card.untilMinute ?? TIME.afterClose },
+  };
+  if ('weekendAfter' in start) return calendarWeekend(calendar, startDay, start.weekendAfter);
+  if ('beforeWeekend' in start) {
+    const { from, weekendDate } = calendarWeekend(calendar, startDay, start.beforeWeekend);
+    return { from: { day: Math.max(startDay, from.day - days), minute }, until: from, bookingDate: weekendDate };
+  }
+  const day = 'afterWeekend' in start ? calendarWeekend(calendar, startDay, start.afterWeekend).until.day
+    : bundleStart(start, startDay, deadline, calendar);
+  return { from: { day, minute }, until: { day: day + days, minute: card.untilMinute ?? TIME.afterClose },
+    ...(booking ? { bookingDate: calendarWeekend(calendar, startDay, booking).weekendDate } : {}) };
+}
+
 function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar) {
   let dates = timings.get(calendar);
   if (!dates) {
@@ -85,27 +114,8 @@ function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, dead
   const key = `${step}:${startDay}:${deadline.day}:${deadline.minute}`;
   const saved = dates.get(key);
   if (saved) return saved;
-  if ('weekendAfter' in card.start) {
-    const year = calendar.dateOf(startDay).slice(0, 4);
-    const startEpoch = dateToEpochDay(`${year}-${card.start.weekendAfter}`);
-    const saturday = startEpoch + 6 - weekday(startEpoch);
-    const firstClose = playerStart(calendar, epochDayToDate(saturday)).day - 1;
-    const from = { day: firstClose, minute: TIME.afterClose };
-    const datesForWeekend = firstClose < startDay ? weekendAfter(calendar, startDay)
-      : { from, until: sleep(from), weekendDate: epochDayToDate(saturday) };
-    const until = compareTime(datesForWeekend.until, deadline) <= 0 ? datesForWeekend.until : deadline;
-    const timing = { ...datesForWeekend, until };
-    dates.set(key, timing);
-    return timing;
-  }
-  const day = 'fixed' in card.start ? calendar.indexOf(card.start.fixed) : bundleStart(card.start, startDay, deadline, calendar);
-  const from = { day, minute: card.minute };
-  const end = {
-    day: 'fixed' in card.start ? calendar.indexOf(card.start.end) : day + card.days,
-    minute: card.untilMinute ?? TIME.afterClose,
-  };
-  const until = compareTime(end, deadline) <= 0 ? end : deadline;
-  const timing = { from, until };
+  const timing = pickTiming(card, startDay, deadline, calendar);
+  if (compareTime(timing.until, deadline) > 0) timing.until = deadline;
   dates.set(key, timing);
   return timing;
 }
@@ -125,7 +135,14 @@ export function bundleWindows(
         ids.some(id => id.startsWith(step + ':'))) return [];
     const timing = bundleTiming(step, card, account.startDay, deadline, calendar);
     if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) return [];
-    return [{ step, card, ...timing, ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }) }];
+    const choices = Object.keys(card.choices).filter((choice): choice is BundleChoice => {
+      const action = card.choices[choice]!;
+      return (!action.requires || action.requires.every(id => ids.includes(id))) &&
+        !(choice === 'no' && timing.weekendDate && isRomanceBundle(card.story)) &&
+        (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
+    });
+    return [{ step, card, ...timing, choices,
+      ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }) }];
   });
 }
 
@@ -136,7 +153,7 @@ export function bundleActive(window: BundleWindow, at: GameTime): boolean {
 export function resolveBundleChoice(
   window: BundleWindow, choice: BundleChoice, at: GameTime, deadline: GameTime, account?: Pick<Account, 'forks'>,
 ): BundleDecision | undefined {
-  if (!bundleActive(window, at) || !Object.hasOwn(window.card.choices, choice)) return;
+  if (!bundleActive(window, at) || !window.choices.includes(choice)) return;
   if (window.step === 'shareholder-reservation' && choice === 'reserve' && !window.canReserve) return;
   if (window.step === 'household-renewal' && choice === 'view' && account && livesInTwoRoom(account)) return;
   const moves = window.step === 'lease-contract' && choice === 'move';
@@ -166,4 +183,12 @@ export function missedBundleWindows(windows: readonly BundleWindow[], at: GameTi
   return windows.flatMap(window => window.card.missed && compareTime(at, window.until) >= 0
     ? [{ window, id: bundleFactId(window.step, 'missed'), at: window.until, text: window.card.missed }]
     : []);
+}
+
+export function declinedRomanceWeekends(windows: readonly BundleWindow[], at: GameTime) {
+  return windows.flatMap(window => {
+    const action = window.card.choices.no;
+    return window.weekendDate && action && isRomanceBundle(window.card.story) && bundleActive(window, at)
+      ? [{ window, id: bundleFactId(window.step, 'no'), text: action.fact }] : [];
+  });
 }

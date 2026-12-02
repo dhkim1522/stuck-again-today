@@ -761,11 +761,12 @@ export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: Week
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
   const next = capTime(g, sleep(t));
   if (compareTime(t, next) === 0) return;
-  g.recordTime?.({ kind: 'sleep', at: t });
   const weekendPlace = decision?.weekendPlace;
   g.weekendVisit = weekendPlace && (canChooseWeekend(g, t) || decision?.weekendAppointment)
     ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }
     : undefined;
+  const alternative = g.weekendVisit && (weekendPlace === 'home' || weekendPlace === 'park');
+  g.recordTime?.({ kind: 'sleep', at: t, ...(alternative && { weekendAlternative: true }) });
   g.clock = { ...g.clock, game: next, real: Date.now() };
   sync(g.account, g.world, next);
   save(g);

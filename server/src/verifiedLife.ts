@@ -8,14 +8,14 @@ import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
 import { Calendar } from '../../src/engine/calendar.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
-  resolveBlindDateChoice } from '../../src/engine/blindDateWindows.ts';
+  resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { CURRENT_LIFE_STORY_SET, type LifeInput } from '../../src/engine/lifeVerification.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
-import type { LifeInput } from '../../src/engine/lifeVerification.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
 import { RecordedWorld } from './lifeMarket.ts';
@@ -71,16 +71,19 @@ export function validInput(v: unknown): v is LifeInput {
     typeof at.minute !== 'number' || !(at.minute >= TIME.wakeMinute && at.minute < TIME.forcedSleepMinute)) return false;
   const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
   switch (v.kind) {
-    case 'dailyStop': return (fields('watch') || fields('watch', 'storySet') && (v.storySet === 2 || v.storySet === 3)) &&
+    case 'dailyStop': return (fields('watch') ||
+      fields('watch', 'storySet') && (v.storySet === 2 || v.storySet === 3 || v.storySet === CURRENT_LIFE_STORY_SET)) &&
       Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed);
-    case 'clockUpgrade': case 'sleep': case 'skip': case 'work': return fields();
+    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
+    case 'clockUpgrade': case 'skip': case 'work': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
     case 'story': return isBlindDateStep(v.step) && ((fields('step', 'accept') && typeof v.accept === 'boolean') ||
-      (fields('step', 'option') && isBlindDateOption(v.option)));
+      (fields('step', 'option') && isBlindDateOption(v.option)) ||
+      (fields('step', 'accept', 'weekendAlternative') && v.accept === false && v.weekendAlternative === true));
     case 'career': return fields('choice') && isCareerChoice(v.choice);
     case 'bundle': return fields('step', 'choice') && isBundleStep(v.step) && isBundleChoice(v.step, v.choice);
     case 'race': return fields('choice') && validRaceChoice(v.choice);
@@ -148,6 +151,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   sync(a, world, at);
   let to = at;
   let nextSpeed = run.speed;
+  let selectedWeekend = false;
   switch (input.kind) {
     case 'dailyStop': {
       a.watch = [...input.watch];
@@ -163,6 +167,10 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       break;
     case 'skip': case 'sleep':
       if (input.kind === 'skip' ? at.minute >= TIME.preOpen : at.minute < TIME.afterClose) reject();
+      if (input.kind === 'sleep' && input.weekendAlternative) {
+        if (weekendAfter(world.calendar, at.day).from.day !== at.day) reject();
+        selectedWeekend = true;
+      }
       to = cap(sleep(at), deadline);
       break;
     case 'buy': case 'sell': {
@@ -193,7 +201,10 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       const choice = 'option' in input ? input.option : input.accept;
       const decision = window && resolveBlindDateChoice(window, choice, at, deadline, a.cash);
       if (!decision) return reject();
+      const alternative = 'weekendAlternative' in input && input.weekendAlternative;
+      if (alternative && !decision.weekend) return reject();
       to = decision.to;
+      selectedWeekend = decision.weekend && (decision.kind === 'activity' || !!alternative);
       if (decision.weekend) sync(a, world, to);
       if (decision.cost) {
         a.cash -= decision.cost;
@@ -218,6 +229,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;
+      selectedWeekend = !!window.weekendDate && !!decision.action.place;
       break;
     }
     case 'race': {
@@ -225,6 +237,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (!window || !settleWeekendRace(a, world, at, input.choice)) return reject();
       if (window.declined) run.stories.push(window.declined);
       to = window.to;
+      selectedWeekend = true;
       break;
     }
     case 'settle': {
@@ -240,6 +253,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
   }
   sync(a, world, to);
+  if (selectedWeekend && to.day > at.day) run.stories.push(...declinedRomanceWeekends(bundle(), at).map(result => result.id));
   recordMissed(to);
   if (compareTime(to, at) || nextSpeed !== run.speed) {
     run.clock = to;

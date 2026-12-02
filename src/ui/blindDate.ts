@@ -234,6 +234,9 @@ export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): 
   const decision = resolveBlindDateChoice(window, choice, from, life.deadline, game.account.cash);
   if (!decision?.weekend) return;
   const date = meet && decision.date ? decision.date : game.world.calendar.dateOf(from.day);
+  const record = !meet && (place === 'home' || place === 'park')
+    ? { kind: 'story' as const, step: window.step, at: from, accept: false as const, weekendAlternative: true as const }
+    : storyInput(window.step, from, choice);
   let slept: GameTime | undefined;
   const accepted = await life.commit(fact(decision.id, decision.kind, date, meet ? copy.done : copy.declined), draft => {
     sync(draft.account, draft.world, from);
@@ -241,7 +244,7 @@ export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): 
     slept = goToSleep(draft, { day: from.day, weekendPlace: place, weekendAppointment: true });
     if (!slept) return false;
     if (decision.cost) pay(draft, decision, '소개팅');
-  }, storyInput(window.step, from, choice));
+  }, record);
   if (accepted) return slept;
 }
 

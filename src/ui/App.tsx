@@ -39,7 +39,7 @@ import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, isBundleWeekendPlace } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend } from './lifeStoryBundle.ts';
 import { chooseLifeStoryCard, lifeStoryCardCandidates, type LifeStoryCardDetails, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
@@ -1635,12 +1635,14 @@ export function Play({ game, firstMorning, onLobby }: {
     setT(prev.current);
   };
   const startSleep = (weekendPlace?: WeekendPlace) => {
-    const from = goToSleep(game, { day: t.day, weekendPlace });
+    const from = goToSleep(game, { day: t.day, weekendPlace,
+      weekendAppointment: !!weekendPlace && hasBundleWeekend(game, now(game)) });
     if (from) showSleep(from);
   };
   const chooseWeekend = async (place?: WeekendPlace) => {
     if (decidingStory.current) return;
-    const bundlePlace = isBundleWeekendPlace(place) ? place : place === 'home' && !weekendAppointment ? bundleWeekendRest(game, now(game)) : undefined;
+    const bundlePlace = weekendActivities.some(activity => activity.place === place) ? place
+      : place === 'home' && !weekendAppointment ? bundleWeekendRest(game, now(game)) : undefined;
     if (!weekendAppointment && !bundlePlace) {
       if (place === 'blind-date' || place === 'blind-date-walk') return;
       setWeekendDay(null);
@@ -2022,6 +2024,7 @@ export function Play({ game, firstMorning, onLobby }: {
     if (weekendAppointment?.place === 'blind-date-walk') appointmentNotices.push('경주를 확정하면 이번 주말 산책 약속을 거절해요.');
     if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('경주를 확정하면 이번 주말 사진 나들이를 놓쳐요.');
     if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('경주를 확정하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
+    if (weekendActivities.some(plan => plan.romanceAppointment)) appointmentNotices.push('경주를 확정하면 이번 주말 만남에 가지 않아요.');
     return <WeekendRace cash={game.account.cash} appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }

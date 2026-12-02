@@ -21,9 +21,9 @@ export const NEW_LIFE_CARDS = {
     warning: '이번 주말에 동네 사진을 찍기로 했어요.',
     missed: '토요일에 사진을 찍으러 가기로 했지만 그 약속은 지나갔다.',
     choices: {
-      solo: { label: '혼자 골목을 찍는다', fact: '토요일에 혼자 골목과 가게를 사진으로 남겼다.', kind: 'activity', minutes: 60 },
-      group: { label: '모임과 함께 걷는다', fact: '토요일에 사진 모임과 골목을 걸으며 가게를 찍었다.', kind: 'activity', minutes: 60 },
-      rest: { label: '집에서 쉰다', fact: '사진을 찍으러 가기로 했던 토요일에 집에서 쉬었다.' },
+      solo: { label: '혼자 골목을 찍는다', fact: '토요일에 혼자 골목과 가게를 사진으로 남겼다.', kind: 'activity', minutes: 60, place: 'photo-solo' },
+      group: { label: '모임과 함께 걷는다', fact: '토요일에 사진 모임과 골목을 걸으며 가게를 찍었다.', kind: 'activity', minutes: 60, place: 'photo-group' },
+      rest: { label: '집에서 쉰다', fact: '사진을 찍으러 가기로 했던 토요일에 집에서 쉬었다.', place: 'photo-rest' },
     },
   },
   'photo-return': {
@@ -74,8 +74,8 @@ export const NEW_LIFE_CARDS = {
     warning: '이번 주말에 집을 보러 가기로 했어요.',
     missed: '집을 보러 가기로 한 주말은 그대로 지나갔다.',
     choices: {
-      visit: { label: '집을 보러 간다', fact: '주말에 다른 집을 직접 둘러봤다.', kind: 'activity', minutes: 60 },
-      rest: { label: '집에서 쉰다', fact: '집을 보러 가기로 했던 주말에 집에서 쉬었다.' },
+      visit: { label: '집을 보러 간다', fact: '주말에 다른 집을 직접 둘러봤다.', kind: 'activity', minutes: 60, place: 'lease-visit' },
+      rest: { label: '집에서 쉰다', fact: '집을 보러 가기로 했던 주말에 집에서 쉬었다.', place: 'lease-rest' },
     },
   },
   'lease-contract': {

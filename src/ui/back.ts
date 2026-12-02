@@ -10,6 +10,9 @@ import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceResult } from '../data/weekendRace.ts';
+import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
+import { isBundleStep } from '../engine/lifeStoryBundle.ts';
+import { isRomanceBundle } from '../engine/romanceRelationships.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
@@ -185,6 +188,17 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const cashFlows: BackSummary['happened'] = [];
   const recordCash = game.life ? cashFlows : happened;
   const cardFlows: BackSummary['happened'] = [];
+  if (game.life && to.day > away.from.day) {
+    const fromDate = game.world.calendar.dateOf(away.from.day);
+    const toDate = game.world.calendar.dateOf(to.day);
+    for (const fact of game.life.facts) {
+      const [step, result] = fact.id.split(':');
+      if (fact.age === game.life.age && isRomanceBundle(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
+          (result === 'no' || result === 'missed') && isBundleStep(step) && BUNDLE_CARD_LIST[step].appointment) {
+        cardFlows.push({ tag: '생활', kind: 'life', text: fact.text });
+      }
+    }
+  }
   // 신용 반대매매 (비운 사이에 강제로 팔렸으면 맨 앞에)
   const forced = ledger.filter((e) => e.kind === 'sell' && e.forced);
   if (forced.length) happened.unshift({ tag: '신용', kind: 'life', text: `반대매매 ${[...new Set(forced.map((e) => stockOf(e.stock!).name))].join(', ')}` });

@@ -1,9 +1,11 @@
 import { TIME } from './time.ts';
 import { NEW_LIFE_CARDS } from './newLifeStoryCopy.ts';
+import { REUNION_STORY, ROMANCE_CARDS, RUNNING_STORY } from './romanceStoryCopy.ts';
 import { SHAREHOLDER_CARDS, SHAREHOLDER_STORY } from './shareholderStory.ts';
+import type { WeekendPlace } from './weekend.ts';
 
 type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
-  { weekendAfter: string } | { fixed: string; end: string };
+  { weekendAfter: string } | { beforeWeekend: string } | { afterWeekend: string } | { fixed: string; end: string };
 type ResultKind = 'choice' | 'activity' | 'result';
 
 interface BundleAction {
@@ -13,11 +15,14 @@ interface BundleAction {
   minutes?: number;
   cost?: number;
   selected?: string;
+  requires?: readonly string[];
+  place?: WeekendPlace;
 }
 
 interface BundleCard {
   age: number;
-  story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease' | typeof SHAREHOLDER_STORY;
+  story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease' |
+    typeof SHAREHOLDER_STORY | typeof RUNNING_STORY | typeof REUNION_STORY;
   person?: string;
   start: Start;
   minute: number;
@@ -25,11 +30,13 @@ interface BundleCard {
   untilMinute?: number;
   title: string;
   text: string;
-  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' | 'shareholder-meeting' | 'shareholder-cinema';
+  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
+    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];
   dinner?: true;
+  booking?: string;
   appointment?: true;
   appointmentTitle?: string;
   weekend?: true;
@@ -48,6 +55,7 @@ export const COWORKER_DINNER_ATTENDED = 'coworker-dinner:attended';
 export const BUNDLE_CARDS = {
   ...NEW_LIFE_CARDS,
   ...SHAREHOLDER_CARDS,
+  ...ROMANCE_CARDS,
   'household-first-pay': {
     age: 29, story: 'household', start: { payday: 'first' }, minute: 19 * 60, days: 4,
     title: '첫 월급과 월세',

@@ -19,7 +19,7 @@ export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]
   const today = calendar.dateOf(at.day);
   const career = careerAppointment(game, at);
   const appointments = [...blindDateAppointments(game, at), ...bundleAppointments(game, at), ...(career ? [career] : [])]
-    .filter(item => item.date === today)
+    .filter(item => item.date === today || ('availableDate' in item && item.availableDate === today))
     .sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))
     .map(item => {
       const when = { day: at.day, minute: Math.max(at.minute, item.minute ?? 0) };
@@ -54,7 +54,8 @@ export function DailyAttention({ game, at, stories, close, next }: {
       <span className="t9 sub">오늘 신경 쓸 일</span>
       <h2 className="t14 title" ref={title} tabIndex={-1} id="daily-title">어떤 하루를 보낼까요?</h2>
       {appointments.length ? appointments.map(item => <p key={item.id} className="t11">
-        {item.minute !== undefined && formatMinute(item.minute) + ' · '}{item.title}
+        {item.date !== game.world.calendar.dateOf(at.day) ? dateLabel(item.date) + ' · '
+          : item.minute !== undefined && formatMinute(item.minute) + ' · '}{item.title}
         {item.action && <small>{won(item.action.cost)}원 · <ChoiceDuration minutes={item.action.minutes} /></small>}
       </p>) : <p className="t11">확정된 약속이 없어요.</p>}
       {news && <p className="t11">{news}</p>}

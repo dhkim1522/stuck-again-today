@@ -55,6 +55,7 @@ export interface MonthBudget {
     amount: number;
     count: number;
   };
+  race: { income: number; expense: number; wins: number; losses: number; watches: number };
   /** 이번 달 초대 복권 당첨금 (V3-3) */
   lottery: {
     amount: number;
@@ -81,6 +82,7 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     living: { amount: 0, days: 0 },
     card: { amount: 0, count: 0 },
     lottery: { amount: 0, count: 0 },
+    race: { income: 0, expense: 0, wins: 0, losses: 0, watches: 0 },
     interest: { amount: 0, days: 0 },
   };
   for (const e of a.ledger) {
@@ -100,6 +102,10 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     else if (e.kind === 'card') {
       b.card.amount += e.amount;
       b.card.count++;
+    } else if (e.kind === 'race') {
+      if (e.amount > 0) { b.race.income += e.amount; b.race.wins++; }
+      else if (e.amount < 0) { b.race.expense += e.amount; b.race.losses++; }
+      else b.race.watches++;
     } else if (e.kind === 'lottery') {
       b.lottery.amount += e.amount;
       b.lottery.count++;

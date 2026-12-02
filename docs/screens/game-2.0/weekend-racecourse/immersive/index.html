@@ -280,6 +280,9 @@
       .modal p {
         margin: 8px 0;
       }
+      .modal .summary-confirm {
+        width: 100%;
+      }
       .summary {
         background: #29344a;
         padding: 12px;
@@ -436,7 +439,7 @@
             : selected === 0
               ? Math.floor(amount * 2.4) - amount
               : -amount;
-          app.innerHTML = `<div class="hud">07:00 <small>집<br>1월 19일 월</small></div><div class="modal"><h2>주말 요약</h2><p>1월 17일 토 ~ 18일 일</p><div class="summary"><strong>경마장 가기</strong><p>경마장에서 한 경주를 ${watch ? "관전했다" : "보고 돌아왔다"}.</p><div class="pair"><span>경주 순손익</span><b class="${net > 0 ? "positive" : net < 0 ? "negative" : ""}">${net > 0 ? "+" : net < 0 ? "−" : ""}${Math.abs(net).toLocaleString()}원</b></div></div><p>주말이 지나고 월요일 아침이 되었다.</p>${btn("확인", "show('morning')", true)}</div>`;
+          app.innerHTML = `<div class="hud">07:00 <small>집<br>1월 19일 월</small></div><div class="modal"><h2>주말 요약</h2><p>1월 17일 토 ~ 18일 일</p><div class="summary"><strong>경마장 가기</strong><p>경마장에서 한 경주를 ${watch ? "관전했다" : "보고 돌아왔다"}.</p><div class="pair"><span>경주 순손익</span><b class="${net > 0 ? "positive" : net < 0 ? "negative" : ""}">${net > 0 ? "+" : net < 0 ? "−" : ""}${Math.abs(net).toLocaleString()}원</b></div></div><p>주말이 지나고 월요일 아침이 되었다.</p><button class="btn primary summary-confirm" onclick="show('morning')">확인</button></div>`;
           return;
         }
         if (s === "morning") {

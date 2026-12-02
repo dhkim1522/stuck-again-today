@@ -8,6 +8,7 @@ import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
+import type { RaceChoice, RaceResult } from '../data/weekendRace.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
@@ -41,6 +42,8 @@ import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, isBundleWeekendPlace } from './lifeStoryBundle.ts';
 import { chooseLifeStoryCard, lifeStoryCardCandidates, type LifeStoryCardDetails, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
+import { WeekendRace } from './WeekendRace.tsx';
+import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
@@ -647,7 +650,12 @@ export function Play({ game, firstMorning, onLobby }: {
   firstMorning: boolean;
   onLobby: () => void;
 }) {
-  const [t, setT] = useState<GameTime>(() => tick(game));
+  const [t, setT] = useState<GameTime>(() => {
+    const visit = game.weekendVisit;
+    // 미확인 경주는 저장된 아침 거래일의 영수증부터 보여 준다.
+    if (visit?.race) return { day: visit.from.day + 1, minute: TIME.wakeMinute };
+    return tick(game);
+  });
   const [anim, setAnim] = useState<SleepAnim | null>(() => initialAnim(game, firstMorning));
   const [resumedTrade] = useState(() => game.firstDayPhase === 'trade' && t.day === game.account.startDay && t.minute < TIME.afterClose ? firstDayRumor(game) : undefined);
   // 화면 확인용(-seen, -dex): 지난 8거래일의 소식을 본 것으로 도감 칸을 연다 (-empty면 0개)
@@ -676,6 +684,12 @@ export function Play({ game, firstMorning, onLobby }: {
     weekendAwayFor(game, t) ?? (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
+  const [raceDay, setRaceDay] = useState<number | null>(null);
+  const [focusRacePlace, setFocusRacePlace] = useState(false);
+  const [raceResumedAt] = useState(() => game.weekendVisit?.race ? now(game) : undefined);
+  const raceOpen = raceDay !== null;
+  const raceSummaryOpen = !!away?.race;
+  const lateRaceReturn = raceSummaryOpen && raceResumedAt && raceResumedAt.day > t.day ? raceResumedAt : undefined;
   const [skipWarning, setSkipWarning] = useState<{ day: number; text: string } | null>(null);
   const [attentionDay, setAttentionDay] = useState<number | null>(null);
   const attentionOpen = attentionDay === t.day && t.minute < TIME.afterClose;
@@ -944,8 +958,8 @@ export function Play({ game, firstMorning, onLobby }: {
   >(null);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
-    if (!document.hidden && !away && !anim && !choice && !skipping.current) touch(game, t);
-  }, [t, away, anim, choice, game]);
+    if (!document.hidden && !away && !anim && !choice && !raceOpen && !skipping.current) touch(game, t);
+  }, [t, away, anim, choice, raceOpen, game]);
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
@@ -981,7 +995,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => {
     if (missedCareerFact(game, t) || bundleMissedFacts(game, t).length) void save(game);
   }, [game, t]);
-  const guideCovered = attentionOpen || weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
+  const guideCovered = attentionOpen || weekendOpen || raceOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -993,7 +1007,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const prev = useRef(t);
   useEffect(() => {
     const visibility = () => {
-      if (skipping.current) return;
+      if (skipping.current || raceOpen || raceSummaryOpen) return;
       if (document.hidden) {
         save(game);
         return;
@@ -1018,8 +1032,8 @@ export function Play({ game, firstMorning, onLobby }: {
     };
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
-  }, [game]);
-  const sceneBusy = !!(attentionOpen || weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  }, [game, raceOpen, raceSummaryOpen]);
+  const sceneBusy = !!(attentionOpen || weekendOpen || raceOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1105,7 +1119,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || attentionOpen || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || attentionOpen || weekendOpen || raceOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // A requested arrival is already saved. Reopen its article until dismissed, even after a reload.
     const arrival = game.dailyArrival;
     if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
@@ -1262,7 +1276,7 @@ export function Play({ game, firstMorning, onLobby }: {
       const l = f.last;
       if (!l || msgSeen.current.has(l.id)) continue;
       msgSeen.current.add(l.id);
-      if (l.at < openedAt.current - 60_000 || anim || fw || weekendOpen) continue;
+      if (l.at < openedAt.current - 60_000 || anim || fw || weekendOpen || raceOpen || raceSummaryOpen) continue;
       play('life');
       setAlert({
         tag: '친구',
@@ -1298,12 +1312,13 @@ export function Play({ game, firstMorning, onLobby }: {
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
+    if (raceOpen || raceSummaryOpen) return;
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
       if (!deciding.current && !skipping.current) setT(tick(game));
     }, 1000);
     return () => clearInterval(id);
-  }, [game]);
+  }, [game, raceOpen, raceSummaryOpen]);
 
   // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 바로 어두워진다
   useEffect(() => {
@@ -1395,7 +1410,7 @@ export function Play({ game, firstMorning, onLobby }: {
   setMusic({
     // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
     // 다음 소식까지 감는 동안은 누른 때의 곡 그대로 (시간대마다 곡이 빠르게 바뀌지 않게)
-    song: anim ? (anim.work ? songAt(anim.fromMinute) : null) : away || (retired && t.minute >= TIME.preOpen) ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
+    song: raceOpen ? null : anim ? (anim.work ? songAt(anim.fromMinute) : null) : away || (retired && t.minute >= TIME.preOpen) ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
     duck: !!(weekendOpen || storyOpen || shown || card || settle || fork || join),
     ctx: {
       day: t.day,
@@ -1664,8 +1679,44 @@ export function Play({ game, firstMorning, onLobby }: {
   const sleepNow = () => {
     const at = now(game);
     if (at.day !== t.day) return;
+    setFocusRacePlace(false);
     if (canChooseWeekend(game, at) || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
+  };
+  const openWeekendRace = () => {
+    const at = now(game);
+    if (decidingStory.current || at.day !== weekendDay || !canRaceWeekend(game, at)) return;
+    void preparePixelDesign(homeScene('wakeMorning'));
+    setRaceDay(at.day);
+  };
+  const closeWeekendRace = () => {
+    const at = tick(game);
+    setFocusRacePlace(at.day === raceDay && canRaceWeekend(game, at));
+    setRaceDay(null);
+    setT(at);
+  };
+  const commitWeekendRace = async (choice: RaceChoice) => {
+    const at = now(game);
+    if (at.day !== raceDay || !canRaceWeekend(game, at)) return 'expired' as const;
+    const result = await chooseRaceWeekend(game, raceDay, choice);
+    if (result) track('sleep');
+    return result;
+  };
+  const finishWeekendRace = (race: RaceResult) => {
+    const visit = game.weekendVisit;
+    if (!visit) return;
+    const arrival = { day: visit.from.day + 1, minute: TIME.wakeMinute };
+    prev.current = arrival;
+    watched.current = arrival;
+    crossedSettlement.current = undefined;
+    weekendAway.current = null;
+    quietNews.current.clear();
+    setQueue([]);
+    setAlert(null);
+    setAway({ ...visit, weekend: true, race });
+    setWeekendDay(null);
+    setRaceDay(null);
+    setT(arrival);
   };
 
   const finishDailyArticle = () => {
@@ -1932,7 +1983,7 @@ export function Play({ game, firstMorning, onLobby }: {
     setCard({ ...sample, preview: true });
   };
 
-  const playBlocked = attentionOpen || !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending;
+  const playBlocked = attentionOpen || !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending || raceSummaryOpen;
   const summaryOpen = !!away && !anim;
   const settlementCovered = playBlocked || summaryOpen || !!shown || !!cardPv;
   useEffect(() => {
@@ -1965,6 +2016,45 @@ export function Play({ game, firstMorning, onLobby }: {
     return () => window.cancelAnimationFrame(frame);
   }, [settle, settlementCovered, card, open, chapterPanel]);
 
+  if (raceOpen) {
+    const appointmentNotices: string[] = [];
+    if (weekendAppointment?.place === 'blind-date') appointmentNotices.push('경주를 확정하면 이번 주말 소개팅을 거절해요.');
+    if (weekendAppointment?.place === 'blind-date-walk') appointmentNotices.push('경주를 확정하면 이번 주말 산책 약속을 거절해요.');
+    if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('경주를 확정하면 이번 주말 사진 나들이를 놓쳐요.');
+    if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('경주를 확정하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
+    return <WeekendRace cash={game.account.cash} appointmentNotices={appointmentNotices}
+      onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
+  }
+
+  const backView = away && !anim && (
+    <BackView
+      key={`${away.from.day}:${away.from.minute}:${!!away.weekend}`}
+      game={game}
+      t={t}
+      away={away}
+      covered={false}
+      raceResumedAt={lateRaceReturn}
+      onRead={(entry) => {
+        recordDex(game, entry);
+        markSeen(game, entry.item.id);
+      }}
+      onDone={() => {
+        setAway(null);
+        if (away.weekendPlace) game.weekendVisit = undefined;
+        if (away.race) {
+          const at = tick(game);
+          prev.current = at;
+          watched.current = at;
+          setT(at);
+          touch(game, at);
+        } else {
+          touch(game, t);
+        }
+        save(game);
+      }}
+    />
+  );
+
   return (
     <>
       <div className="play-surface" inert={playBlocked}>
@@ -1977,7 +2067,7 @@ export function Play({ game, firstMorning, onLobby }: {
         <span className="t14">Z</span>
         <span className="t14">Z</span>
       </div>
-      <div className="hud">
+      <div className="hud" style={lateRaceReturn ? { visibility: 'hidden' } : undefined}>
         <div className="hud-left">
           <div className="clock px6">
             <span className="crow">
@@ -2045,25 +2135,7 @@ export function Play({ game, firstMorning, onLobby }: {
           {workLabel}
         </SceneActionButton>
       )}
-      {away && !anim && (
-        <BackView
-          key={`${away.from.day}:${away.from.minute}:${!!away.weekend}`}
-          game={game}
-          t={t}
-          away={away}
-          covered={false}
-          onRead={(entry) => {
-            recordDex(game, entry);
-            markSeen(game, entry.item.id);
-          }}
-          onDone={() => {
-            setAway(null);
-            if (away.weekendPlace) game.weekendVisit = undefined;
-            touch(game, t);
-            save(game);
-          }}
-        />
-      )}
+      {!raceSummaryOpen && backView}
       {!anim && open && (
         <div
           className={chapterEdition ? 'shade chapter-phone-shade' : 'shade'}
@@ -2243,6 +2315,7 @@ export function Play({ game, firstMorning, onLobby }: {
         />
       )}
       </div>
+      {raceSummaryOpen && backView}
       {attentionOpen && <DailyAttention game={game} at={t} stories={cond.events.ongoing} close={closeAttention} next={() => void dailyStop()} />}
       {skipWarning && (
         <div className="event-layer set-layer">
@@ -2271,6 +2344,8 @@ export function Play({ game, firstMorning, onLobby }: {
           appointment={weekendAppointment}
           activities={weekendActivities}
           pending={pendingStory}
+          focusRace={focusRacePlace}
+          onRace={canRaceWeekend(game, t) ? openWeekendRace : undefined}
           onReschedule={weekendAppointment?.canReschedule ? () => void rescheduleWeekend() : undefined}
           onChoose={(place) => void chooseWeekend(place)}
           onDismiss={() => {

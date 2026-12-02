@@ -3,16 +3,17 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
+import { RACE_HORSES } from '../data/weekendRace.ts';
 import { chapterEdition } from '../edition.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
-import type { GameTime } from '../engine/clock.ts';
-import { backSummary, totalNow, type Away } from './back.ts';
+import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
+import { backDate, backSummary, totalNow, type Away } from './back.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import './back.css';
 import { EventModal, WcCut } from './EventModal.tsx';
 import { Icon } from './art.tsx';
-import { newsTag, pct, tone, won } from './format.ts';
+import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsWhen, type NewsEntry } from './news.ts';
@@ -22,16 +23,17 @@ const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
 
 /** 화면 확인용: 주소에 -weekend를 붙이면 전 거래일 23:40에 잠든 주말 요약으로 본다 (예: #0930-d5-back-weekend-summary-still) */
 function devAway(game: Game, t: GameTime, away: Away): Away {
-  if (!devFlags.includes('weekend')) return away;
+  if (away.race || !devFlags.includes('weekend')) return away;
   const from = { day: t.day - 1, minute: 23 * 60 + 40 };
   return { from, fromTotal: totalNow(game, from), weekend: true };
 }
 
-export function BackView({ game, t, away, covered, onRead, onDone }: {
+export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone }: {
   game: Game;
   t: GameTime;
   away: Away;
   covered: boolean;
+  raceResumedAt?: GameTime;
   onRead: (entry: NewsEntry) => void;
   onDone: () => void;
 }) {
@@ -64,11 +66,14 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
 
   const diff = sum.after - sum.before;
   const activity = sum.weekendPlace ? WEEKEND_PLACES[sum.weekendPlace] : undefined;
+  const winner = RACE_HORSES.find(horse => horse.number === sum.race?.order[0]);
+  const picked = RACE_HORSES.find(horse => horse.number === sum.race?.choice.horse);
+  const dateAndTime = (at: GameTime) => `${dateLabel(backDate(at, game.world))}요일 ${formatMinute(at.minute)}`;
   return (
     <div className={`view back${devFlags.includes('still') ? ' still' : ''}`} inert={covered} onKeyDown={(e) => {
       if (!article) keepTabInside(e.currentTarget, e.nativeEvent);
     }}>
-      <div className="dim" style={{ background: 'rgba(13,11,26,0.78)' }} />
+      <div className="dim" style={{ background: sum.race ? 'rgba(13,11,26,0.65)' : 'rgba(13,11,26,0.78)' }} />
       {card && art ? (
         <Panel className="card" role="dialog" aria-modal="true" aria-label="지난 소식 그림">
           <PanelHeader title="지난 소식 그림" icon="news" closeLabel="지난 소식 그림 닫기" onClose={() => setCardIndex(-1)} />
@@ -99,15 +104,30 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
           </ActionRow>
         </Panel>
       ) : (
-        <Panel className="sum" role="dialog" aria-modal="true" aria-label="그동안 있었던 일" inert={!!article}>
+        <Panel className="sum" role="dialog" aria-modal="true" aria-label={sum.race ? '주말 요약' : '그동안 있었던 일'} inert={!!article}>
           <PanelHeader title={sum.weekend ? '주말 요약' : '그동안'} icon="notebook" closeLabel="복귀 요약 닫기" onClose={onDone} />
           <span className="m">
             <span className="t9 sub">{sum.when}</span>
           </span>
           <div className="back-body" role="region" aria-label="복귀 요약 본문" tabIndex={0}>
+            {sum.race && winner && (
+              <div className="box px6 back-race-result">
+                <div className="back-race-heading">
+                  <strong className="t11b">경마장</strong>
+                  <span className="t9 sub">{sum.race.choice.horse === null ? '관전' : sum.race.choice.horse === winner.number ? '적중' : '낙첨'}</span>
+                </div>
+                <dl className="back-race-lines">
+                  <div><dt>1등 말</dt><dd>{winner.number}번 {winner.name}</dd></div>
+                  {picked && picked.number !== winner.number && (
+                    <div><dt>고른 말</dt><dd>{picked.number}번 {picked.name} · {sum.race.order.indexOf(picked.number) + 1}위</dd></div>
+                  )}
+                  <div><dt>경주 순손익</dt><dd className={tone(sum.race.net)}>{signedWon(sum.race.net)}</dd></div>
+                </dl>
+              </div>
+            )}
             {sum.weekend ? (
               <div className="col">
-                <span className="t9 sub">주말에 나간 돈</span>
+                <span className="t9 sub">{sum.race ? '주말 생활 지출' : '주말에 나간 돈'}</span>
                 <span className={`t14 big ${tone(sum.spent)}`}>
                   {sum.spent < 0 ? '-' : ''}
                   {won(Math.abs(sum.spent))}
@@ -128,7 +148,18 @@ export function BackView({ game, t, away, covered, onRead, onDone }: {
                 </span>
               </div>
             )}
-            {activity && (
+            {sum.race && (
+              <div className="box px6">
+                <dl className="back-race-lines">
+                  <div><dt>{raceResumedAt ? '경주 도착' : '다음 거래일'}</dt><dd>{dateAndTime(t)}</dd></div>
+                  {compareTime(game.account.at, t) <= 0 && (
+                    <div><dt>{raceResumedAt ? '도착 당시 현금' : '아침 현금 잔액'}</dt><dd className={sum.cash < 0 ? 'down' : undefined}>{won(sum.cash)}원</dd></div>
+                  )}
+                  {raceResumedAt && <div><dt>다시 연 시각</dt><dd>{dateAndTime(raceResumedAt)}</dd></div>}
+                </dl>
+              </div>
+            )}
+            {activity && !sum.race && (
               <div className="box px6">
                 <span className="t9 sub">{activity.title}</span>
                 <span className="t11">{activity.result}</span>

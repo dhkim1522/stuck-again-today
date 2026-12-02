@@ -97,7 +97,7 @@ function setup(v: unknown): v is ChapterSetup {
 
 function ledgerEntry(e: unknown) {
   return object(e) && count(e.day) && finite(e.minute) && typeof e.kind === 'string' &&
-    ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest'].includes(e.kind) &&
+    ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest', 'race'].includes(e.kind) &&
     integer(e.amount) && (e.stock === undefined || named(e.stock)) && (e.qty === undefined || count(e.qty)) &&
     (e.price === undefined || count(e.price)) && (e.pnl === undefined || finite(e.pnl)) &&
     (e.debt === undefined || integer(e.debt)) && (e.forced === undefined || typeof e.forced === 'boolean') &&

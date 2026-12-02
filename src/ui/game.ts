@@ -60,6 +60,7 @@ interface WeekendVisit {
   from: GameTime;
   fromTotal: number;
   weekendPlace: WeekendPlace;
+  race?: import('../data/weekendRace.ts').RaceResult;
 }
 
 function readWeekendVisit(visit?: WeekendVisit): WeekendVisit | undefined {

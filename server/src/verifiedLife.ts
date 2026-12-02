@@ -70,7 +70,7 @@ export function validInput(v: unknown): v is LifeInput {
     typeof at.minute !== 'number' || !(at.minute >= TIME.wakeMinute && at.minute < TIME.forcedSleepMinute)) return false;
   const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
   switch (v.kind) {
-    case 'dailyStop': return (fields('watch') || fields('watch', 'storySet') && v.storySet === 2) &&
+    case 'dailyStop': return (fields('watch') || fields('watch', 'storySet') && (v.storySet === 2 || v.storySet === 3)) &&
       Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed);
@@ -149,7 +149,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   switch (input.kind) {
     case 'dailyStop': {
       a.watch = [...input.watch];
-      const stop = nextDailyStop(a, world, at, deadline, run.stories, input.storySet === 2);
+      const stop = nextDailyStop(a, world, at, deadline, run.stories, input.storySet ?? 1);
       if (!stop) return reject();
       to = stop.at;
       break;

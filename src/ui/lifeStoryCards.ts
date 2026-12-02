@@ -18,6 +18,8 @@ export interface LifeStoryCardDetails {
   priority?: number;
   title: string;
   text: string;
+  details?: readonly { label: string; value: string; emphasis?: boolean }[];
+  status?: string;
   art?: string;
   actions: readonly {
     choice: LifeStoryChoice;

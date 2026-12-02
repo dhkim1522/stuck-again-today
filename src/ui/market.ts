@@ -6,6 +6,7 @@ import { STOCKS, type StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
+import { chapterDayNews } from '../engine/shareholderStory.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
 import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay } from '../engine/marketHistory.ts';
@@ -209,7 +210,7 @@ export function latestNews(id: string, t: GameTime, world = legacyWorld): StockN
   const date = world.calendar.dateOf(t.day);
   for (const n of [t.day, t.day - 1]) {
     if (n < 0) continue;
-    const list = (historyDay(world, n) ?? world.day(n)).news.filter((x) => x.stock === id && (n < t.day || x.date < date || x.minute <= t.minute));
+    const list = chapterDayNews(world, n, historyDay(world, n)?.news).filter((x) => x.stock === id && (n < t.day || x.date < date || x.minute <= t.minute));
     const item = list[list.length - 1];
     if (item) return { item, day: n, when: n === t.day && item.date === date ? formatMinute(item.minute) : '어제' };
   }

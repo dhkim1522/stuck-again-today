@@ -4,6 +4,9 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { lifeMarkets } from '../data/lifeMarkets.ts';
 import { HOUSEHOLD_FINAL, NEIGHBOR_BOOKED } from '../data/lifeStoryBundle.ts';
+import { SHAREHOLDER_ATTENDED, SHAREHOLDER_BOOKED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLDER_STOCK,
+  SHAREHOLDER_STORY, SHAREHOLDER_TEMPLATE, shareholderDates } from '../data/shareholderStory.ts';
+import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStoryCopy.ts';
 import { TIME } from '../data/time.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
@@ -17,6 +20,9 @@ vi.stubGlobal('location', { hash: '' });
 const { newGame, playState } = await import('./game.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { bundleAppointments, bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend, finalHouseholdFact } = await import('./lifeStoryBundle.ts');
+const { dailyAttention } = await import('./DailyAttention.tsx');
+const { latestNews } = await import('./market.ts');
+const { newsBetween, recentNews } = await import('./news.ts');
 const { lifeStoryCardCandidates } = await import('./lifeStoryCards.ts');
 const { lifeStoryEnding, lifeStoryTimeline } = await import('./lifeStoryEnding.ts');
 
@@ -79,7 +85,7 @@ it('사진 예약은 토요일에 찍은 사진으로 저장하고 쉬는 판은
 
 it('월 첫날이 토요일이고 직전 금요일이 휴장해도 실제 첫 토요일을 예약한다', () => {
   const calendar = new Calendar('2031-01-01', [{ date: '2031-02-28', name: '검수 휴장' }]);
-  const windows = bundleWindows(29, { startDay: 0, cards: [] }, { day: 200, minute: 1200 }, ['photo-invitation:plan'], calendar);
+  const windows = bundleWindows(29, { startDay: 0, cards: [], holdings: {}, ledger: [] }, { day: 200, minute: 1200 }, ['photo-invitation:plan'], calendar);
   const outing = windows.find(window => window.step === 'photo-outing')!;
   expect(outing.weekendDate).toBe('2031-03-01');
   expect(calendar.dateOf(outing.from.day)).toBe('2031-02-27');
@@ -318,4 +324,148 @@ it.each([true, false])('67세에 이웃 만남이 %s일 때 장과 날짜 순서
   const facts = [last, sameDay, earlier, family, book, handover, early, ...(met ? [visit] : [])];
   const oldAgeTimeline = [early, family, sameDay, book, ...(met ? [visit] : []), last];
   expect(lifeStoryTimeline(facts)).toEqual([earlier, handover, ...oldAgeTimeline]);
+});
+
+it('공개일 직전 1주로 예약하고 90분을 써서 참석한 결과를 복귀 후에도 보존한다', async () => {
+  const { game, go, window, writes, reopen } = fixture(35);
+  const offer = window('shareholder-reservation')!;
+  const tradeAt = { ...offer.from, minute: offer.from.minute - 1 };
+  go(tradeAt);
+  await expect(game.commands!.trade({ at: tradeAt, stock: SHAREHOLDER_STOCK, qty: 1, side: 'buy', pay: 'cash' }))
+    .resolves.toMatchObject({ ok: true });
+  expect(game.life!.facts).toEqual([]);
+
+  const result = await game.commands!.dailyStop(offer.from.day);
+  expect(result?.stop).toMatchObject({ kind: 'news', at: offer.from, id: `${SHAREHOLDER_TEMPLATE}:announcement` });
+  const arrived = reopen(writes.at(-1)!);
+  expect(arrived.dailyArrival).toMatchObject({ at: offer.from, articles: [`${SHAREHOLDER_TEMPLATE}:announcement`] });
+  expect(recentNews(offer.from, 1, game.world).flatMap(group => group.items)
+    .filter(entry => entry.item.template === SHAREHOLDER_TEMPLATE)).toHaveLength(1);
+  const choices = bundleCardDetails(game, offer.from).find(card => card.id === offer.step)!;
+  expect(choices.actions.map(action => action.choice)).toEqual(['reserve', 'read', 'skip']);
+  expect(choices.text).toBe(shareholderCopy.reservation.text);
+  expect(choices.details).toEqual([
+    { label: '주총 일시', value: '4월 12일(월) 10:00', emphasis: true },
+    { label: '참석 조건', value: '4월 5일(월) 10:00 직전 영화공장 1주 이상' },
+  ]);
+  expect(choices.status).toBeUndefined();
+  expect(bundleAppointments(game, offer.from)).toEqual([]);
+  await chooseBundleCard(game, offer.step, 'reserve');
+  expect(game.life!.facts).toMatchObject([{
+    id: SHAREHOLDER_BOOKED, kind: 'choice', text: expect.stringContaining('주총 일시 4월 12일(월) 10:00'),
+  }]);
+  const meeting = window('shareholder-meeting')!;
+  const booked = reopen(writes.at(-1)!);
+  expect(bundleAppointments(booked, offer.from)).toContainEqual({
+    id: meeting.step, date: shareholderDates.meeting.date, title: shareholderCopy.meeting.appointmentTitle, minute: 600,
+  });
+  const morning = { ...meeting.from, minute: TIME.wakeMinute };
+  go(morning);
+  expect(dailyAttention(game, morning, []).appointments).toMatchObject([
+    { id: meeting.step, action: { cost: 0, minutes: 90 } },
+  ]);
+  const leap = await game.commands!.dailyStop(morning.day);
+  expect(leap?.stop).toMatchObject({ id: meeting.step, at: meeting.from });
+  const cash = game.account.cash;
+  await expect(chooseBundleCard(game, meeting.step, 'attend')).resolves.toMatchObject({
+    to: { ...meeting.from, minute: 690 }, minutes: 90, cash: 0, after: expect.stringContaining(shareholderCopy.meeting.answer),
+  });
+  expect(game.account.cash).toBe(cash);
+  expect(game.account.ledger.some(entry => entry.card === meeting.step)).toBe(false);
+  expect(bundleAppointments(reopen(writes.at(-1)!), meeting.from)).toEqual([]);
+  await expect(chooseBundleCard(game, meeting.step, 'attend')).resolves.toBeUndefined();
+
+  const earnings = window('shareholder-earnings')!;
+  go(earnings.from);
+  const card = bundleCardDetails(game, earnings.from).find(item => item.id === earnings.step);
+  expect(card?.text).toContain(shareholderCopy.earningsNews.questioned);
+  expect(card?.text).not.toContain(shareholderCopy.earningsNews.read);
+  await chooseBundleCard(game, earnings.step, 'acknowledge');
+  const older = fixture(45, [...game.life!.facts]);
+  const compare = older.window('shareholder-comparison')!;
+  older.go(compare.from);
+  expect(bundleCardDetails(older.game, compare.from).find(item => item.id === compare.step)?.text)
+    .toContain(shareholderCopy.earningsNews.questioned);
+  await chooseBundleCard(older.game, compare.step, 'compare');
+  expect(lifeStoryTimeline(older.game.life!.facts).map(fact => fact.id)).toEqual([SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED]);
+});
+
+it.each(['skip', 'missed', 'declined'] as const)('주총 안내나 약속을 %s한 판도 공개 자료를 읽을 수 있다', async outcome => {
+  const { game, go, window, writes, reopen } = fixture(35);
+  const offer = window('shareholder-reservation')!;
+  if (outcome !== 'skip') {
+    const before = { ...offer.from, minute: 599 };
+    go(before);
+    await game.commands!.trade({ at: before, stock: SHAREHOLDER_STOCK, qty: 1, side: 'buy', pay: 'cash' });
+  }
+  go(offer.from);
+  await chooseBundleCard(game, offer.step, outcome === 'skip' ? 'skip' : 'reserve');
+  const meeting = window('shareholder-meeting');
+  if (outcome === 'declined') {
+    go(meeting!.from);
+    await chooseBundleCard(game, meeting!.step, 'skip');
+  }
+  if (outcome === 'skip') expect(meeting).toBeUndefined();
+
+  const reading = window('shareholder-reading')!;
+  const lastStart = { ...reading.until, minute: reading.until.minute - 1 };
+  go(lastStart);
+  await game.persist!();
+  expect(window('shareholder-earnings')).toBeUndefined();
+  expect(game.life!.facts.some(fact => fact.id === 'shareholder-meeting:missed')).toBe(outcome === 'missed');
+  const cash = game.account.cash;
+  await expect(chooseBundleCard(game, reading.step, 'read')).resolves.toMatchObject({
+    minutes: 15, cash: 0, to: { ...lastStart, minute: lastStart.minute + 15 },
+  });
+  expect(game.account.cash).toBe(cash);
+  const resumed = reopen(writes.at(-1)!);
+  expect(resumed.life!.facts.some(fact => fact.id === SHAREHOLDER_READ[1])).toBe(true);
+  expect(resumed.account.days.some(day => day.day === lastStart.day)).toBe(true);
+  const earnings = window('shareholder-earnings')!;
+  expect(bundleCardDetails(game, game.account.at).find(card => card.id === earnings.step)?.text).toContain(shareholderCopy.earningsNews.read);
+  expect(fixture(45, [...game.life!.facts]).window('shareholder-comparison')).toBeDefined();
+  expect(lifeStoryTimeline(game.life!.facts).map(fact => fact.id)).toEqual([SHAREHOLDER_READ[1]]);
+});
+
+it('자격 기준 시각의 주문은 예약을 열지 않으며 선택 없이 넘긴 판은 후속과 일대기가 비어 있다', async () => {
+  const { game, go, window } = fixture(35);
+  const offer = window('shareholder-reservation')!;
+  go(offer.from);
+  const choices = bundleCardDetails(game, offer.from).find(card => card.id === offer.step)!;
+  expect(choices.actions.map(action => action.choice)).toEqual(['read', 'skip']);
+  expect(choices.text).toBe(shareholderCopy.reservation.text);
+  expect(choices.status).toBe(shareholderCopy.reservation.ineligible);
+  await expect(game.commands!.trade({ at: offer.from, stock: SHAREHOLDER_STOCK, qty: 1, side: 'buy', pay: 'cash' }))
+    .resolves.toMatchObject({ ok: true });
+  expect(bundleCardDetails(game, offer.from).find(card => card.id === offer.step)?.actions.some(a => a.choice === 'reserve')).toBe(false);
+  await expect(chooseBundleCard(game, offer.step, 'reserve')).resolves.toBeUndefined();
+
+  const reading = window('shareholder-reading')!;
+  go(reading.until);
+  await game.persist!();
+  expect(game.life!.facts.map(fact => fact.id)).toEqual(['shareholder:trade:35:buy']);
+  expect(lifeStoryTimeline(game.life!.facts).map(fact => fact.text)).toEqual([shareholderCopy.retrospect.trade('영화공장', 1, 'buy')]);
+  expect(fixture(45, [...game.life!.facts]).window('shareholder-comparison')).toBeUndefined();
+  expect(lifeStoryTimeline([])).toEqual([]);
+});
+
+it('같은 날 공개되는 실적은 거래·활동이나 시장 시세와 독립적이며 오후 일반 공시 순서도 지킨다', () => {
+  const { game } = fixture(35);
+  const day = game.world.calendar.indexOf(shareholderDates.earnings.date);
+  const at = { day, minute: shareholderDates.earnings.minute };
+  const before = { ...at, minute: at.minute - 1 };
+  const original = game.world.day(day);
+  const afternoon = { ...original.news[0]!, stock: SHAREHOLDER_STOCK, id: 'market-afternoon', date: original.date, minute: 900 };
+  const realDay = game.world.day.bind(game.world);
+  const priced = game.world.price(SHAREHOLDER_STOCK, at);
+  vi.spyOn(game.world, 'day').mockImplementation(n => n === day ? { ...original, news: [afternoon] } : realDay(n));
+  expect(recentNews(before, 1, game.world).flatMap(group => group.items)).toEqual([]);
+  expect(newsBetween(before, at, game.world).map(entry => entry.item)).toMatchObject([
+    { id: `${SHAREHOLDER_TEMPLATE}:earnings`, title: shareholderCopy.earningsNews.title, body: shareholderCopy.earningsNews.text },
+  ]);
+  expect(latestNews(SHAREHOLDER_STOCK, { day, minute: 899 }, game.world)?.item.id).toBe(`${SHAREHOLDER_TEMPLATE}:earnings`);
+  expect(latestNews(SHAREHOLDER_STOCK, { day, minute: 900 }, game.world)?.item).toEqual(afternoon);
+  expect(game.world.day(day).news).toEqual([afternoon]);
+  expect(game.world.price(SHAREHOLDER_STOCK, at)).toBe(priced);
+  expect(game.life!.facts.filter(fact => fact.storyId === SHAREHOLDER_STORY)).toEqual([]);
 });

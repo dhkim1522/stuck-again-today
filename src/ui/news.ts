@@ -3,6 +3,7 @@
 import { SECTORS } from '../data/sectors.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
+import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { historyDay } from '../engine/marketHistory.ts';
 import { epochDayToDate, dateToEpochDay } from '../engine/calendar.ts';
 import type { GameWorld } from '../engine/player.ts';
@@ -19,8 +20,7 @@ export interface NewsEntry {
 /** 거래일 n에 딸린 소식 중 t 시각까지 나온 것 */
 function shownOn(n: number, t: GameTime, world: GameWorld): NewsEntry[] {
   const date = world.calendar.dateOf(n);
-  return (historyDay(world, n) ?? world.day(n))
-    .news.filter((x) => n < t.day || x.date < date || x.minute <= t.minute)
+  return chapterDayNews(world, n, historyDay(world, n)?.news).filter((x) => n < t.day || x.date < date || x.minute <= t.minute)
     .map((item) => ({ item, day: n }));
 }
 
@@ -28,9 +28,7 @@ function shownOn(n: number, t: GameTime, world: GameWorld): NewsEntry[] {
 export function newsBetween(from: GameTime, to: GameTime, world = legacyWorld): NewsEntry[] {
   if (from.day !== to.day || compareTime(to, from) <= 0) return [];
   const date = world.calendar.dateOf(to.day);
-  return world
-    .day(to.day)
-    .news.filter((x) => x.date === date && x.minute > from.minute && x.minute <= to.minute)
+  return chapterDayNews(world, to.day).filter((x) => x.date === date && x.minute > from.minute && x.minute <= to.minute)
     .sort((a, b) => a.minute - b.minute)
     .map((item) => ({ item, day: to.day }));
 }

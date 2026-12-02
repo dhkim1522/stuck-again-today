@@ -1,8 +1,9 @@
 import { TIME } from './time.ts';
 import { NEW_LIFE_CARDS } from './newLifeStoryCopy.ts';
+import { SHAREHOLDER_CARDS, SHAREHOLDER_STORY } from './shareholderStory.ts';
 
 type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
-  { weekendAfter: string };
+  { weekendAfter: string } | { fixed: string; end: string };
 type ResultKind = 'choice' | 'activity' | 'result';
 
 interface BundleAction {
@@ -16,7 +17,7 @@ interface BundleAction {
 
 interface BundleCard {
   age: number;
-  story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease';
+  story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease' | typeof SHAREHOLDER_STORY;
   person?: string;
   start: Start;
   minute: number;
@@ -24,12 +25,13 @@ interface BundleCard {
   untilMinute?: number;
   title: string;
   text: string;
-  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story';
+  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' | 'shareholder-meeting' | 'shareholder-cinema';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];
   dinner?: true;
   appointment?: true;
+  appointmentTitle?: string;
   weekend?: true;
   missed?: string;
   warning?: string;
@@ -45,6 +47,7 @@ export const COWORKER_DINNER_ATTENDED = 'coworker-dinner:attended';
 
 export const BUNDLE_CARDS = {
   ...NEW_LIFE_CARDS,
+  ...SHAREHOLDER_CARDS,
   'household-first-pay': {
     age: 29, story: 'household', start: { payday: 'first' }, minute: 19 * 60, days: 4,
     title: '첫 월급과 월세',

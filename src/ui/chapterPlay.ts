@@ -15,7 +15,10 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
+import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
+import { designatedDriveReceipt } from '../engine/designatedDriver.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
+import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
@@ -33,13 +36,24 @@ type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
 type OnProblem = (reason: ChapterProblem) => void;
 
-function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is PlayState {
+function validPlay(p: Partial<PlayState> | undefined, account: Game['account']): p is PlayState {
+  const { startDay } = account;
   const clock = p?.clock;
   const speed = clock?.speed;
   const validSpeed = CHAPTER_SPEEDS.some(s => s === speed) || (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
   const strings = (v: unknown) => Array.isArray(v) && v.every(s => typeof s === 'string');
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
+  const drive = p?.designatedDrive;
+  const validDrive = drive === undefined || (() => {
+    if (!at(drive) || drive.minute < TIME.afterClose || drive.minute >= DESIGNATED_DRIVER.cutoffMinute ||
+      !clock?.game || p?.weekendVisit?.race) return false;
+    const { to } = designatedDriveReceipt(drive);
+    return compareTime(to, clock.game) <= 0 && compareTime(to, account.at) <= 0 &&
+      (drive.day < (account.days[0]?.day ?? startDay) ||
+        account.ledger.some(entry => entry.kind === 'designatedDrive' &&
+          entry.amount === DESIGNATED_DRIVER.pay && compareTime(entry, to) === 0));
+  })();
   return !!p && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
     (clock.msPerMinute === undefined || clock.msPerMinute === TIME.chapterMsPerGameMinuteAt1x) &&
     at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
@@ -53,6 +67,7 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
       Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace) &&
       (p.weekendVisit.weekendPlace !== 'racecourse' || validRaceResult(p.weekendVisit.race)))) &&
+    validDrive &&
     (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
     (!p.dailyArrival || (at(p.dailyArrival.at) &&
       ['settlement', 'news', 'card', 'story'].includes(p.dailyArrival.kind) &&
@@ -160,6 +175,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
 
   function canAct() {
     return !stopped && pendingTransitions === 0 && current.phase === 'playing' &&
+      !game.designatedDrive && !game.confirmingDesignatedDrive &&
       (!game.life || compareTime(now(game), game.life.deadline) < 0);
   }
 
@@ -201,6 +217,21 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
           return declined ? [{ ...declined, chapter: initial.chapter, age: initial.age }] : [];
         });
       return result?.race;
+    },
+    async drive(expectedDay) {
+      const result = await commitCommand(draft => applyDesignatedDrive(draft, expectedDay),
+        ({ receipt }) => ({ kind: 'designatedDrive', at: receipt.from }));
+      return result?.receipt;
+    },
+    async confirmDrive() {
+      if (!game.designatedDrive || game.confirmingDesignatedDrive) return false;
+      game.confirmingDesignatedDrive = true;
+      game.designatedDrive = undefined;
+      try {
+        return await game.persist!();
+      } finally {
+        game.confirmingDesignatedDrive = false;
+      }
     },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
       result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET })),
@@ -302,6 +333,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     });
   }
   function advance() {
+    if (game.designatedDrive || game.confirmingDesignatedDrive) {
+      return Promise.resolve({ ok: false, reason: 'wrongPhase' } as const);
+    }
     includeCardChoices();
     const at = now(game);
     const finishToken = initial.age === 67 && current.verification && lifeServerUrl() ? getToken() ?? undefined : undefined;
@@ -357,7 +391,7 @@ async function readChapterStage(onProblem: OnProblem, resolveMarket: ResolveChap
   let p = result.progress;
   if (!p) return { ok: true, stage: null } as const;
   const play = (p as ChapterProgress & { play?: Partial<PlayState> }).play;
-  if (!validPlay(play, p.account.startDay)) return { ok: false, reason: 'corrupt' } as const;
+  if (!validPlay(play, p.account)) return { ok: false, reason: 'corrupt' } as const;
   if (life && !p.facts) {
     const age = LIFE_AGES[p.chapter - 1];
     if (age === undefined) return { ok: false, reason: 'unsupportedChapter' } as const;

@@ -18,6 +18,8 @@ export interface GameCommands {
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
   race(expectedDay: number, choice: import('../data/weekendRace.ts').RaceChoice): Promise<import('../data/weekendRace.ts').RaceResult | undefined>;
+  drive(expectedDay: number): Promise<ChoiceReceipt | undefined>;
+  confirmDrive(): Promise<boolean>;
   dailyStop(expectedDay: number): Promise<ReturnType<typeof import('./dailyPlay.ts').applyDailyStop>>;
   skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }

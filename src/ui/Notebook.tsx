@@ -1,6 +1,7 @@
 // 생애 수첩에는 자산 내역을 보여 준다. 기존 수첩에서는 보던 칸과 일기 열람 상태를 기억한다.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
+import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
@@ -176,7 +177,7 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const cardIn = b.card.count > 0 && b.card.amount > 0;
   const cardOut = b.card.count > 0 && b.card.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
-  const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0) + (lottery ? b.lottery.amount : 0) + b.race.income;
+  const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0) + (lottery ? b.lottery.amount : 0) + b.race.income + b.designatedDrive.amount;
   // 기존 수첩에서는 빌린 돈에 붙는 신용 이자도 지출로 보여 준다.
   const interest = !chapter && b.interest.amount < 0;
   const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense;
@@ -259,7 +260,8 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         {cardIn && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
         {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
         {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}
-        {chapter && a.retired && !cardIn && !lottery && !b.race.wins && <div className="nb-empty">수입 내역 없음</div>}
+        {b.designatedDrive.count > 0 && <Ledger name={DESIGNATED_DRIVER.label} amount={b.designatedDrive.amount} left={`${b.designatedDrive.count}건`} />}
+        {chapter && a.retired && !cardIn && !lottery && !b.race.wins && !b.designatedDrive.count && <div className="nb-empty">수입 내역 없음</div>}
       </div>
       <div className="nb-budget-details" {...detailsProps('expense')}>
         {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid}

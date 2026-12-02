@@ -15,6 +15,7 @@ import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts'
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
 import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeInput } from '../../src/engine/lifeVerification.ts';
+import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
@@ -77,7 +78,7 @@ export function validInput(v: unknown): v is LifeInput {
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed);
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
-    case 'clockUpgrade': case 'skip': case 'work': return fields();
+    case 'clockUpgrade': case 'skip': case 'work': case 'designatedDrive': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
@@ -238,6 +239,12 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (window.declined) run.stories.push(window.declined);
       to = window.to;
       selectedWeekend = true;
+      break;
+    }
+    case 'designatedDrive': {
+      const receipt = completeDesignatedDrive(a, at, deadline);
+      if (!receipt) return reject();
+      to = receipt.to;
       break;
     }
     case 'settle': {

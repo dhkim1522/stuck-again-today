@@ -34,3 +34,10 @@
 - 이전 결산 초점 회귀와 주말 경마장 브라우저 흐름을 다시 확인했다.
 - 실제 빌드 화면 [퇴근 후 선택](../../docs/screens/game-2.0/weekday-designated-driver/offer-390.png) · [비 오는 밤 주행](../../docs/screens/game-2.0/weekday-designated-driver/drive-320.png) · [대리운전 정산](../../docs/screens/game-2.0/weekday-designated-driver/receipt-390.png)
 - 재실행은 `npm test`, `npm --prefix server test`, `npm run build:chapters`, `node tests/designated-driver-play.mjs`, `node tests/weekend-race-play.mjs`로 한다. 로컬 Workers/D1 검수는 `server`에서 `DEV_CLOCK=1`인 Worker를 띄운 뒤 `npm run flow:life -- http://127.0.0.1:<포트>`로 실행한다.
+
+## 공개 반영
+
+- [기능 PR #115](https://github.com/dhkim1522/stuck-again-today/pull/115)의 병합 커밋은 `6bb3f3c`이다. 검증 API Worker `63051ef7-b7bc-4ab2-84b4-ef449fe494db`와 게임 Worker `dab4e0a3-404b-4c88-81e3-68d2181974d1` 순으로 올렸다.
+- 독립 Chrome의 최종 빌드에서 390×844·320×568 실사용 흐름과 캡처를 확인했다. 출발 0.9초 간격에서 운전석과 앞유리 장면이 움직였고, 늦은 복귀에서는 기존 복귀 요약이 잠자기보다 먼저 초점을 받았다.
+- 공개 시간 API 200, 배포된 HTML·서비스 워커·화면 코드와 두 에셋의 해시가 검수 빌드와 일치했다.
+- 공개 Chrome 390×844·320×568에서도 20시 결산 뒤 같은 콜을 받고 두 날씨의 주행, 30분과 보수 정산, 가계부, 다시 열기, 금요일 선택을 재현했다.

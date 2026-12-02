@@ -22,6 +22,33 @@ describe('verified life inputs', () => {
     expect(validInput({ kind: 'settle', at, expectedCash: Infinity })).toBe(false);
   });
 
+  it('derives daily arrivals from public market data, preferences and unresolved choices', () => {
+    const run = start();
+    const open = { ...at, minute: TIME.preOpen };
+    applyLifeInput(run, { kind: 'work', at }, world, now);
+    const item = world.day(at.day).news.find(n => n.stock && n.date === world.calendar.dateOf(at.day) &&
+      n.minute > open.minute && n.minute < 1110)!;
+    const input = { kind: 'dailyStop' as const, at: open, watch: [item.stock!] };
+    expect(validInput(input)).toBe(true);
+    for (const bad of [{ watch: ['undefined-stock'] }, { watch: [item.stock, item.stock] }, { to: at }, { cash: 1 }])
+      expect(validInput({ ...input, ...bad })).toBe(false);
+    checkClock(run, input, now);
+    applyLifeInput(run, input, world, now);
+    expect(run.clock).toEqual({ ...at, minute: item.minute });
+    const cash = run.account.cash;
+    applyLifeInput(run, { ...input, at: run.clock, watch: [] }, world, now);
+    const card = run.account.cards.find(c => c.pending)!;
+    expect(run.clock).toEqual({ ...at, minute: 1110 });
+    applyLifeInput(run, { ...input, at: run.clock, watch: [] }, world, now);
+    expect(run.clock.minute).toBe(1110);
+    applyLifeInput(run, { kind: 'card', at: run.clock, key: card.key, pick: 1 }, world, now);
+    applyLifeInput(run, { ...input, at: run.clock, watch: [] }, world, now);
+    expect(run.clock.minute).toBe(TIME.afterClose);
+    expect(run.account.cash).toBe(cash);
+    expect(run.account.days.filter(d => d.day === at.day)).toHaveLength(1);
+    expect(() => applyLifeInput(run, { ...input, at: run.clock }, world, now)).toThrow();
+  });
+
   it('enforces server time and prevents transport tolerance accumulating across changes of speed', () => {
     const run = start();
     const first = { kind: 'speed', speed: 3, at: { ...at, minute: 420.3 } } as const;

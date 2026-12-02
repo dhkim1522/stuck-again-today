@@ -23,6 +23,7 @@ import { getToken } from '../net/client.ts';
 import { lifeServerUrl } from '../net/lifeVerification.ts';
 import { firstMarket, lifeMarkets, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
+import { applyDailyStop } from './dailyPlay.ts';
 import { applySkipToday } from './skipToday.ts';
 import { commitLifeDecision, newGame, now, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
@@ -50,6 +51,10 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
       Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace))) &&
     (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
+    (!p.dailyArrival || (at(p.dailyArrival.at) &&
+      ['settlement', 'news', 'card', 'story'].includes(p.dailyArrival.kind) &&
+      (p.dailyArrival.articles === undefined || strings(p.dailyArrival.articles)) &&
+      (p.dailyArrival.kind === 'settlement' || typeof p.dailyArrival.id === 'string'))) &&
     (p.breaking === undefined || (!!p.breaking && validChapterBreaking(p.breaking, startDay)));
 }
 
@@ -183,6 +188,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   game.commands = {
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
       () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty })),
+    dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
+      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {

@@ -127,7 +127,7 @@ function whyText(stock: string, title: string): string {
   return title.slice(name.length).replace(/^[,\s]+/, '') || title;
 }
 
-function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime, world: GameWorld): BackStory | null {
+export function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime, world: GameWorld): BackStory | null {
   const held = new Set(Object.keys(a.holdings));
   const watch = new Set(a.watch);
   const relevant = stories.filter((s): s is OngoingStory & { stock: string } => !!s.stock && (held.has(s.stock) || watch.has(s.stock)));

@@ -12,6 +12,7 @@ import {
   type BlindDateChoice, type BlindDateDecision, type BlindDateStep, type BlindDateWindow,
 } from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
+import { blindDateReconnectMemory } from './blindDatePresentation.ts';
 import { appointmentSkipLabel } from './format.ts';
 import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
 
@@ -101,7 +102,8 @@ export function blindDateCardDetails(game: Game, t: GameTime) {
     const decision = resolveBlindDateChoice(window, action.choice, t, deadline, Infinity);
     return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes }] : [];
   });
-  return { ...copy, id: window.step, from: window.from, actions };
+  const memory = window.step === 'reconnect' && blindDateReconnectMemory(game.life.facts);
+  return { ...copy, text: memory ? `${memory} ${copy.text}` : copy.text, id: window.step, from: window.from, actions };
 }
 
 export function blindDateUrgent(game: Game, t: GameTime): boolean {

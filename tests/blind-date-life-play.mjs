@@ -88,8 +88,10 @@ try {
     await weekend('weekend', '소개팅 나가기', 'weekend-yes');
     assert.deepEqual((await progress()).charges, [-18_000]);
     await choose('contact', '잘 들어갔냐는 연락이 왔다', route === 'B' ? '인사하고 마친다' : '다시 만난다', route === 'B' ? 'contact-no' : 'contact-yes');
+    const teaDay = (await progress()).windows.find(window => window.step === 'tea')?.from.day;
     if (route === 'A') {
       await choose('tea', '같이 차 마시기', '같이 차 마시기', 'tea-yes');
+      await checkTeaSettlement(route, teaDay, '같이 차를 마셨어요', '차 12,000원 지출 · 1시간');
       await choose('continue', '다음 주말, 같이 걸을까', '다시 약속한다', 'continue-weekend');
       await weekend('weekend-walk', '같이 걷는다', 'weekend-walk-walk');
       await choose('connection', '가끔 안부를 묻기로', '가끔 안부', 'connection-occasional');
@@ -97,9 +99,9 @@ try {
       await chooseWalkAtTea();
       await choose('continue', '다음 주말, 같이 걸을까', '가끔 안부', 'continue-occasional');
     } else if (route === 'C') {
-      const oldTea = (await progress()).windows.find(window => window.step === 'tea');
-      await jump(oldTea.until.day, oldTea.until.minute + 5);
+      await checkTeaSettlement(route, teaDay, '약속 시간 안에 만나지 못했어요', '지출 없음');
     }
+    if (route === 'A' || route === 'C') await checkRentHistory(route);
     if (route === 'A') await chooseStory('career-month-end', '월말 표의 마지막 줄', '순서를 적어 공유한다', 'career-month-end-documented');
     totals.push((await progress()).charges);
     await transition(route, 29, 35);
@@ -111,7 +113,8 @@ try {
         await choose('reconnect', '오랜만에 안부가 왔다', '밖에서 걸을까요', 'reconnect-walk');
         await choose('reunion', '같이 동네 한 바퀴', '같이 걷는다', 'reunion-walk');
       } else {
-        await choose('reconnect', '오랜만에 안부가 왔다', '시간을 낸다', 'reconnect-yes');
+        const earlier = route === 'A' ? '29세에 이 사람과 다시 차를 마셨다.' : '29세에 다시 만나기로 했지만 약속 시간이 지나 그날 만나지 못했다.';
+        await chooseStory('reconnect', '오랜만에 안부가 왔다', '시간을 낸다', 'blind-date-reconnect-yes', route + '-35-reconnect', earlier);
         await choose('reunion', '오랜만에 차 한 잔', '같이 차 마시기', 'reunion-yes');
       }
       if (continuesDating) {
@@ -209,7 +212,7 @@ async function choose(step, title, label, fact, capture) {
   await chooseStory(step, title, label, 'blind-date-' + fact, capture);
 }
 
-async function chooseStory(step, title, label, id, capture) {
+async function chooseStory(step, title, label, id, capture, text) {
   await arrive(step);
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
@@ -218,10 +221,58 @@ async function chooseStory(step, title, label, id, capture) {
     return false;
   }, title);
   await checkStoryCard(title);
+  if (text) assert.ok((await chrome.eval('document.querySelector(".scene-event-card[role=dialog] .txt")?.innerText')).includes(text));
   if (capture) await chrome.shot(resolve(shots, capture + '.png'));
   await tap(label, options);
   await waitStoredFact(id);
   console.log('  selected', id);
+}
+
+async function checkTeaSettlement(route, day, result, details) {
+  assert.ok(Number.isInteger(day));
+  await jump(day, 20 * 60 + 5);
+  const body = await poll(async () => {
+    const text = await chrome.eval('document.querySelector(".event-layer.settle:not([inert]) .life-continuity")?.innerText');
+    if (text) return text;
+    await dismissIntervening(true);
+  }, '차 약속 결산');
+  assert.ok(body.includes(result), body);
+  assert.ok(body.includes(details), body);
+  assert.ok(body.includes('2월 2일 월 · 월세 650,000원 예정'), body);
+  await checkLayout(chrome, '차 약속 결산', {
+    root: '.settle-modal', targets: ['.life-continuity-result', '.life-continuity-rent'],
+    touch: ['.ui-header button', '.settle-btns button'], scroll: ['.console-dialog-content'],
+  });
+  await chrome.eval('document.querySelector(".life-continuity").scrollIntoView({ block: "nearest" })');
+  await chrome.shot(resolve(shots, route + '-29-tea-settle.png'));
+  await tap('결산 닫기', '.settle-modal');
+  const state = await progress();
+  assert.equal(state.ids.includes('blind-date-tea-missed'), false);
+  assert.deepEqual(state.charges, route === 'A' ? [-18_000, -12_000] : [-18_000]);
+}
+
+async function checkRentHistory(route) {
+  const day = await chrome.eval(`(async () => {
+    const { progress } = await (await import('/src/ui/chapterStore.ts')).loadChapter();
+    const { Calendar } = await import('/src/engine/calendar.ts');
+    const { HOLIDAYS } = await import('/src/data/holidays.ts');
+    return new Calendar(progress.market.startDate, HOLIDAYS).indexOf('2026-02-02');
+  })()`);
+  await jump(day, 7 * 60 + 5);
+  await poll(() => chrome.eval('document.querySelector(".hud .clock > .sub")?.textContent === "2월 2일 월"'), '2월 2일 월세 날짜');
+  await tap('메뉴', '.hud', () => dismissIntervening(true));
+  await tap('자산', '.chapter-more-tabs');
+  const detail = await poll(() => chrome.eval('document.querySelector(".nb-previous-choice")?.innerText'), '월세 전 생활 기록');
+  assert.ok(detail.includes('1월 21일 수 · 소개팅 이야기'), detail);
+  assert.ok(detail.includes(route === 'A' ? '차 12,000원 지출' : '지출 없음'), detail);
+  const rent = await chrome.eval('document.querySelector(".nb-previous-choice").previousElementSibling.innerText');
+  assert.ok(rent.includes('월세') && rent.includes('650,000원') && rent.includes('2월 2일 월 · 납부'), rent);
+  await checkLayout(chrome, '2월 월세와 지난 생활 기록', {
+    root: '.chapter-more', targets: ['.nb-previous-choice'], touch: ['.chapter-more-header button'], scroll: ['.nb-page'],
+  });
+  await chrome.eval('document.querySelector(".nb-previous-choice").scrollIntoView({ block: "nearest" })');
+  await chrome.shot(resolve(shots, route + '-29-rent-history.png'));
+  await tap('메뉴 닫기', '.chapter-more-header');
 }
 
 async function checkStoryCard(title) {
@@ -255,7 +306,7 @@ async function transition(route, from, next) {
   if (financialCheck) {
     assert.equal(before.holdings['mirae-chips']?.qty, 1);
     assert.deepEqual(before.charges, [-18_000, -12_000]);
-    await jump(deadline.day, deadline.minute - 1);
+    await jump(deadline.day, deadline.minute - 1, true);
     await poll(() => chrome.eval('document.querySelector(".hud .clock .crow .t14")?.textContent === "19:59"'), '마지막 거래일 19:59');
     assert.equal((await progress()).phase, 'playing');
   }
@@ -490,6 +541,7 @@ async function complete(route) {
     assert.deepEqual(state.charges, route === 'D' ? [] : [-12_000]);
   }
   await jump(state.deadline.day, state.deadline.minute + 1);
+  assert.equal(await chrome.eval('Number.isSafeInteger(Date.now())'), true, '완주 날짜의 현실 시각은 정수 밀리초여야 한다.');
   await poll(async () => await chrome.eval('document.querySelector(".life-ending-scene")?.dataset.ready === "true"'), 'ending window');
   assert.equal(await chrome.eval('document.querySelector(".life-ending-scene-memory")?.innerText'), memory);
   await checkLayout(chrome, '엔딩 장면', {
@@ -535,8 +587,9 @@ async function poll(check, reason) {
 
 async function tap(text, scope, onBlocked) {
   const selector = scope + ' button';
+  const label = JSON.stringify(text);
   const target = '(() => { const entry = [...document.querySelectorAll(' + JSON.stringify(selector) +
-    ')].find(btn => !btn.disabled && btn.textContent.trim().includes(' + JSON.stringify(text) + '));' +
+    ')].find(btn => !btn.disabled && (btn.textContent.trim().includes(' + label + ') || btn.getAttribute("aria-label") === ' + label + '));' +
     'if (!entry) return null; const r = entry.getBoundingClientRect(); const x=r.x+r.width/2,y=r.y+r.height/2;' +
     'return entry.contains(document.elementFromPoint(x,y)) ? {x,y} : null; })()';
   const point = await poll(async () => {
@@ -562,8 +615,8 @@ async function dismissIntervening(allowOtherStory = false) {
   if (point) { await press(point); await sleep(330); }
 }
 
-async function jump(day, minute) {
-  await chrome.eval('(' + setStoryClock.toString() + ')(' + day + ',' + minute + ')');
+async function jump(day, minute, hold = false) {
+  await chrome.eval('(' + setStoryClock.toString() + ')(' + day + ',' + minute + ',' + hold + ')');
 }
 
 function popupClose(allowOtherStory) {
@@ -599,10 +652,18 @@ function installClock() {
   const realNow = Date.now.bind(Date);
   const key = 'story-clock-offset';
   let offset = Number(sessionStorage.getItem(key) ?? 0);
-  Date.now = () => realNow() + offset;
+  let heldTime;
+  Date.now = () => heldTime ?? realNow() + offset;
   window.setStoryOffset = value => {
     offset = value;
+    heldTime = undefined;
     sessionStorage.setItem(key, String(value));
+  };
+  window.setStoryTime = (time, hold) => {
+    // Date.now()는 정수 ms이고, 완주 기록도 이 계약을 검사한다.
+    const stamp = Math.ceil(time);
+    window.setStoryOffset(stamp - realNow());
+    if (hold) heldTime = stamp;
   };
 }
 
@@ -630,13 +691,12 @@ async function alarmNotes() {
   return chrome.eval('window.storyAlarmNotes');
 }
 
-async function setStoryClock(day, minute) {
+async function setStoryClock(day, minute, hold) {
   const { progress } = await (await import('/src/ui/chapterStore.ts')).loadChapter();
   const { TIME } = await import('/src/data/time.ts');
-  const { game, real, speed } = progress.play.clock;
+  const { game, real, speed, msPerMinute = TIME.realMsPerGameMinuteAt1x } = progress.play.clock;
   const delta = (day - game.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + minute - game.minute;
-  const offset = Number(sessionStorage.getItem('story-clock-offset') ?? 0);
-  window.setStoryOffset(offset + real + delta * TIME.realMsPerGameMinuteAt1x / speed - Date.now());
+  window.setStoryTime(real + delta * msPerMinute / speed, hold);
 }
 
 async function readProgress() {

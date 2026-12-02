@@ -73,6 +73,28 @@ export const BLIND_DATE_RETIREMENT_COPY = {
   reflectionWarning: '마지막 월급날 돌아볼 이야기가 있어요.',
 };
 
+export const BLIND_DATE_TEA_OUTCOMES = {
+  yes: { title: '같이 차를 마셨어요', memory: '29세에 이 사람과 다시 차를 마셨다.' },
+  walk: { title: '함께 동네를 걸었어요', memory: '29세에 이 사람과 차 대신 동네를 걸었다.' },
+  no: {
+    title: '오늘은 못 간다고 답했어요',
+    memory: '29세에 다시 만나기로 했지만 그날은 못 간다고 답했다.',
+  },
+  missed: {
+    title: '약속 시간 안에 만나지 못했어요',
+    memory: '29세에 다시 만나기로 했지만 약속 시간이 지나 그날 만나지 못했다.',
+  },
+  reschedule: {
+    title: '약속 날짜를 바꿨어요',
+    memory: '29세에 다시 만나기로 하고 약속 날짜를 한 번 바꿨다.',
+  },
+} as const;
+
+export const BLIND_DATE_RECONNECT_MEMORIES = {
+  booked: '29세에 이 사람과 다시 만나기로 약속했다.',
+  introduced: '29세에 동기의 소개로 이 사람을 처음 만났다.',
+};
+
 export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   offer: {
     title: '동기가 소개팅을 제안했다',

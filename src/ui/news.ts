@@ -3,13 +3,13 @@
 import { SECTORS } from '../data/sectors.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
-import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { historyDay } from '../engine/marketHistory.ts';
 import { epochDayToDate, dateToEpochDay } from '../engine/calendar.ts';
 import type { GameWorld } from '../engine/player.ts';
 import { dateLabel, pct } from './format.ts';
 import { world as legacyWorld } from './game.ts';
 import { quote, stockOf } from './market.ts';
+import { publishedDayNews } from './marketNews.ts';
 
 /** 소식과, 그 소식이 주가에 반영된 거래일 (주말 소식은 다음 개장일) */
 export interface NewsEntry {
@@ -19,16 +19,14 @@ export interface NewsEntry {
 
 /** 거래일 n에 딸린 소식 중 t 시각까지 나온 것 */
 function shownOn(n: number, t: GameTime, world: GameWorld): NewsEntry[] {
-  const date = world.calendar.dateOf(n);
-  return chapterDayNews(world, n, historyDay(world, n)?.news).filter((x) => n < t.day || x.date < date || x.minute <= t.minute)
-    .map((item) => ({ item, day: n }));
+  return publishedDayNews(world, n, n === t.day ? t.minute : Infinity).map((item) => ({ item, day: n }));
 }
 
 /** from 뒤로 to까지 나온 그날의 새 소식 (지켜보는 동안 뜬 것). 날이 바뀌었으면 없음 */
 export function newsBetween(from: GameTime, to: GameTime, world = legacyWorld): NewsEntry[] {
   if (from.day !== to.day || compareTime(to, from) <= 0) return [];
   const date = world.calendar.dateOf(to.day);
-  return chapterDayNews(world, to.day).filter((x) => x.date === date && x.minute > from.minute && x.minute <= to.minute)
+  return publishedDayNews(world, to.day, to.minute).filter((x) => x.date === date && x.minute > from.minute)
     .sort((a, b) => a.minute - b.minute)
     .map((item) => ({ item, day: to.day }));
 }

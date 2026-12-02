@@ -13,7 +13,6 @@ import type { RaceResult } from '../data/weekendRace.ts';
 import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
 import { isBundleStep } from '../engine/lifeStoryBundle.ts';
 import { isRomanceBundle } from '../engine/romanceRelationships.ts';
-import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
@@ -21,6 +20,7 @@ import { conditionsFor, pickScreenLine, portfolio, type Account, type GameWorld 
 import { dateLabel, won } from './format.ts';
 import { world as legacyWorld, type Game } from './game.ts';
 import { stockOf } from './market.ts';
+import { publishedDayNews } from './marketNews.ts';
 import { recentNews, type NewsEntry } from './news.ts';
 
 /** 이만큼(게임 분) 넘게 비웠으면 요약을 보여 준다 */
@@ -53,12 +53,10 @@ export function newsSince(from: GameTime, to: GameTime, world = legacyWorld): Ne
   if (compareTime(to, from) <= 0) return [];
   const out: NewsEntry[] = [];
   const fromDate = world.calendar.dateOf(from.day);
-  const toDate = world.calendar.dateOf(to.day);
   for (let n = Math.max(from.day, to.day - MAX_DAYS); n <= to.day; n++) {
-    for (const item of chapterDayNews(world, n)) {
+    for (const item of publishedDayNews(world, n, n === to.day ? to.minute : Infinity)) {
       const after = n > from.day ? true : item.date === fromDate && item.minute > from.minute;
-      const before = n < to.day || item.date < toDate || item.minute <= to.minute;
-      if (after && before) out.push({ item, day: n });
+      if (after) out.push({ item, day: n });
     }
   }
   const real = (e: NewsEntry) => dateToEpochDay(e.item.date) * 1440 + e.item.minute;

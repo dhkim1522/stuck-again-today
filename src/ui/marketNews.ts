@@ -1,0 +1,45 @@
+import { MARKET_CLOSE_COPY, MARKET_CLOSE_MOVE_COPY } from '../data/marketCloseCopy.ts';
+import { TIME } from '../data/time.ts';
+import type { NewsItem } from '../engine/events.ts';
+import { historyDay } from '../engine/marketHistory.ts';
+import type { GameWorld } from '../engine/player.ts';
+import { chapterDayNews } from '../engine/shareholderStory.ts';
+import { pct, won } from './format.ts';
+
+const publicationMinute = TIME.regularClose + 1;
+
+/** 기사 화면의 공개 목록. 거래·계좌 검증은 기존 시장 기사로 같은 상태를 재생한다. */
+export function publishedDayNews(world: GameWorld, day: number, through = Infinity): readonly NewsItem[] {
+  const market = historyDay(world, day) ?? world.day(day);
+  const { date } = market;
+  const published = chapterDayNews(world, day, market.news)
+    .filter(item => item.date < date || (item.date === date && item.minute <= through));
+  if (through < publicationMinute || day === 0) return published;
+
+  const reports = new Map<string, NewsItem>();
+  for (const source of market.news) {
+    const copy = MARKET_CLOSE_COPY[source.template]?.[source.stage];
+    if (!copy || !source.stock || source.date !== date || source.minute >= TIME.regularClose || reports.has(source.story)) continue;
+    const stock = world.stocks.find(({ id }) => id === source.stock);
+    const prices = market.stocks[source.stock];
+    if (!stock || !prices || (stock.since && stock.since > world.calendar.dateOf(day - 1))) continue;
+
+    const { base, regularClose } = prices;
+    const delta = regularClose - base;
+    const move = MARKET_CLOSE_MOVE_COPY[delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat']
+      .replace('{close}', won(regularClose))
+      .replace('{delta}', won(Math.abs(delta)))
+      .replace('{change}', pct(regularClose / base - 1));
+    reports.set(source.story, {
+      ...source,
+      id: `${source.id}:market-close`,
+      tag: '후속 보도',
+      minute: publicationMinute,
+      title: copy.title.replaceAll('{stock}', stock.name),
+      body: `${copy.lead} ${move}`,
+      direction: 0,
+    });
+  }
+  if (!reports.size) return published;
+  return [...published, ...reports.values()].sort((a, b) => a.date.localeCompare(b.date) || a.minute - b.minute);
+}

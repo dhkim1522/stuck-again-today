@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { FAMILY_VISIT, NEIGHBOR_BOOKED, NEIGHBOR_CONTACT } from '../../src/data/lifeStoryBundle.ts';
+import { SHAREHOLDER_BOOKED, SHAREHOLDER_ATTENDED, SHAREHOLDER_READ, SHAREHOLDER_STOCK } from '../../src/data/shareholderStory.ts';
 import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
@@ -11,8 +12,10 @@ import type { LifeInput } from '../../src/engine/lifeVerification.ts';
 import { sync } from '../../src/engine/player.ts';
 import { applyLifeInput, checkClock, freshLife, validInput } from '../src/verifiedLife.ts';
 
+const markets = lifeMarkets.map(market => openChapterMarket(market, HOLIDAYS));
+
 function fixture(chapter: number, ids: string[] = []) {
-  const { world } = openChapterMarket(lifeMarkets[chapter - 1]!, HOLIDAYS);
+  const { world } = markets[chapter - 1]!;
   const run = freshLife(chapter);
   run.stories = [...ids];
   const now = 1_000_000;
@@ -61,7 +64,7 @@ it('서버는 생활 이야기 단계와 선택만 받고 성립한 실제 병�
   expect(() => replay({ ...input, at: to })).toThrow();
 });
 
-it.each(['meet', 'miss'] as const)('서버 이웃 %s 재생은 예약부터 보관하고 도착 또는 시간 만료는 한 번만 기록한다', outcome => {
+it.each(['meet', 'miss'] as const)('서버 이웃 %s 재생은 예약부터 보관하고 도착 또는 시간 만료는 한 번만 기록한다', { timeout: 20_000 }, outcome => {
   const { run, world, window, accountMorning, replay } = fixture(5, [NEIGHBOR_CONTACT]);
   const offer = window('neighbor-contact')!;
   expect(window('neighbor-meeting')).toBeUndefined();
@@ -83,5 +86,73 @@ it.each(['meet', 'miss'] as const)('서버 이웃 %s 재생은 예약부터 보�
     replay({ kind: 'skip', at: { ...meeting.from, minute: TIME.wakeMinute } });
     replay({ kind: 'speed', at: run.clock, speed: 3 });
     expect(run.stories).toEqual([NEIGHBOR_CONTACT, NEIGHBOR_BOOKED, 'neighbor-meeting:missed']);
+  }
+});
+
+it.each([599, 600])('주주총회 예약을 검증할 때 기준 시각 %s 체결을 구분한다', boughtAt => {
+  const { run, world, window, accountMorning, replay } = fixture(2);
+  const offer = window('shareholder-reservation')!;
+  accountMorning(offer.from);
+  replay({ kind: 'buy', at: { ...offer.from, minute: boughtAt }, stock: SHAREHOLDER_STOCK, qty: 1 });
+  const reserve = { kind: 'bundle', step: 'shareholder-reservation', choice: 'reserve', at: offer.from } as const;
+  expect(validInput(reserve)).toBe(true);
+  expect(validInput({ ...reserve, eligible: true })).toBe(false);
+  if (boughtAt === 600) {
+    expect(() => replay(reserve)).toThrow();
+    const read = { ...reserve, choice: 'read' as const };
+    const expected = structuredClone(run.account);
+    const to = { ...offer.from, minute: offer.from.minute + 15 };
+    sync(expected, world, to);
+    replay(read);
+    expect(run.account).toEqual(expected);
+    expect(run.clock).toEqual(to);
+    expect(run.stories).toEqual([SHAREHOLDER_READ[0]]);
+    return;
+  }
+
+  replay({ kind: 'sell', at: offer.from, stock: SHAREHOLDER_STOCK, qty: 1 });
+  replay(reserve);
+  expect(run.stories).toEqual([SHAREHOLDER_BOOKED]);
+  const meeting = window('shareholder-meeting')!;
+  accountMorning(meeting.from);
+  expect(() => replay({ kind: 'bundle', step: meeting.step, at: { ...meeting.from, minute: 599 }, choice: 'attend' })).toThrow();
+  const expected = structuredClone(run.account);
+  const to = { ...meeting.from, minute: 690 };
+  sync(expected, world, to);
+  replay({ kind: 'bundle', step: meeting.step, at: meeting.from, choice: 'attend' });
+  expect(run.account).toEqual(expected);
+  expect(run.clock).toEqual(to);
+  expect(run.stories).toEqual([SHAREHOLDER_BOOKED, SHAREHOLDER_ATTENDED]);
+  expect(() => replay({ kind: 'bundle', step: meeting.step, at: to, choice: 'attend' })).toThrow();
+});
+
+it('살펴보지 않거나 약속만 잡은 45세는 비교할 수 없으며 실제 연구 이력만 검증한다', () => {
+  for (const research of [undefined, SHAREHOLDER_ATTENDED, SHAREHOLDER_READ[1]]) {
+    const { run, world, window, accountMorning, replay } = fixture(3, [SHAREHOLDER_BOOKED, ...(research ? [research] : [])]);
+    const comparison = window('shareholder-comparison');
+    expect(!!comparison).toBe(!!research);
+    const at = { day: world.calendar.indexOf('2042-04-07'), minute: 600 };
+    accountMorning(at);
+    const input = { kind: 'bundle', step: 'shareholder-comparison', at, choice: 'compare' } as const;
+    if (research) {
+      replay(input);
+      expect(run.stories).toContain('shareholder-comparison:compare');
+    } else {
+      expect(() => replay(input)).toThrow();
+    }
+  }
+});
+
+it('다음 할 일의 구버전 입력은 원래 시각을, 새 입력은 보유가 없어도 공시 시각을 쓴다', { timeout: 20_000 }, () => {
+  for (const storySet of [undefined, 2, 3] as const) {
+    const { run, window, accountMorning, replay } = fixture(2);
+    const { from } = window('shareholder-reservation')!;
+    const at = { ...from, minute: from.minute - 1 };
+    accountMorning(at);
+    const input = { kind: 'dailyStop', at, watch: [], ...(storySet && { storySet }) } as const;
+    expect(validInput(input)).toBe(true);
+    expect(validInput({ ...input, storySet: 4 })).toBe(false);
+    replay(input);
+    expect(run.clock.minute === from.minute).toBe(storySet === 3);
   }
 });

@@ -10,6 +10,7 @@ import { dateToEpochDay, epochDayToDate, weekday, type Calendar } from './calend
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { weekendAfter } from './blindDateWindows.ts';
 import { specialDaysOf } from './conditions.ts';
+import { shareholderEligible } from './shareholderStory.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
 export type BundleChoice = {
@@ -20,7 +21,7 @@ type BundleCard = (typeof BUNDLE_CARD_LIST)[BundleStep];
 type BundleAction = BundleCard['choices'][string];
 
 type Timing = { from: GameTime; until: GameTime; weekendDate?: string };
-export type BundleWindow = Timing & { step: BundleStep; card: BundleCard };
+export type BundleWindow = Timing & { step: BundleStep; card: BundleCard; canReserve?: boolean };
 export type BundleDecision = {
   id: string; selectionId?: string; minutes: number; to: GameTime; action: BundleAction; cost: number; moves: boolean;
 };
@@ -60,7 +61,7 @@ export function bundleFactId(step: BundleStep, outcome: BundleChoice | 'missed')
   return `${step}:${outcome}`;
 }
 
-function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string }>, startDay: number, deadline: GameTime, calendar: Calendar): number {
+function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string } | { fixed: string }>, startDay: number, deadline: GameTime, calendar: Calendar): number {
   if ('afterStart' in start) return startDay + start.afterStart;
   if ('beforeDeadline' in start) return Math.max(startDay, deadline.day - start.beforeDeadline);
   if ('date' in start) {
@@ -97,9 +98,12 @@ function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, dead
     dates.set(key, timing);
     return timing;
   }
-  const day = bundleStart(card.start, startDay, deadline, calendar);
+  const day = 'fixed' in card.start ? calendar.indexOf(card.start.fixed) : bundleStart(card.start, startDay, deadline, calendar);
   const from = { day, minute: card.minute };
-  const end = { day: day + card.days, minute: card.untilMinute ?? TIME.afterClose };
+  const end = {
+    day: 'fixed' in card.start ? calendar.indexOf(card.start.end) : day + card.days,
+    minute: card.untilMinute ?? TIME.afterClose,
+  };
   const until = compareTime(end, deadline) <= 0 ? end : deadline;
   const timing = { from, until };
   dates.set(key, timing);
@@ -112,7 +116,7 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
 }
 
 export function bundleWindows(
-  age: number, account: Pick<Account, 'startDay' | 'cards' | 'forks'>, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  age: number, account: Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger'>, deadline: GameTime, ids: readonly string[], calendar: Calendar,
 ): BundleWindow[] {
   return steps.flatMap(step => {
     const card = BUNDLE_CARD_LIST[step];
@@ -120,7 +124,8 @@ export function bundleWindows(
         card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
         ids.some(id => id.startsWith(step + ':'))) return [];
     const timing = bundleTiming(step, card, account.startDay, deadline, calendar);
-    return timing.from.day >= account.startDay && compareTime(timing.from, timing.until) < 0 ? [{ step, card, ...timing }] : [];
+    if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) return [];
+    return [{ step, card, ...timing, ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }) }];
   });
 }
 
@@ -132,6 +137,7 @@ export function resolveBundleChoice(
   window: BundleWindow, choice: BundleChoice, at: GameTime, deadline: GameTime, account?: Pick<Account, 'forks'>,
 ): BundleDecision | undefined {
   if (!bundleActive(window, at) || !Object.hasOwn(window.card.choices, choice)) return;
+  if (window.step === 'shareholder-reservation' && choice === 'reserve' && !window.canReserve) return;
   if (window.step === 'household-renewal' && choice === 'view' && account && livesInTwoRoom(account)) return;
   const moves = window.step === 'lease-contract' && choice === 'move';
   if (moves && account && livesInTwoRoom(account)) return;

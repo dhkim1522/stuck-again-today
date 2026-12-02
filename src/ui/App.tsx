@@ -52,6 +52,7 @@ import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
+import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { dateLabel, won } from './format.ts';
@@ -1118,7 +1119,7 @@ export function Play({ game, firstMorning, onLobby }: {
         if (candidate) { play('life'); setStory(candidate.id); return; }
       }
       if (nextArticle) {
-        const item = game.world.day(t.day).news.find(n => n.id === nextArticle && n.minute <= t.minute);
+        const item = chapterDayNews(game.world, t.day).find(n => n.id === nextArticle && n.minute <= t.minute);
         if (item) {
           game.dailyArrival = { kind: 'news', at: arrival.at, id: nextArticle, articles };
           const entry = { day: t.day, item };

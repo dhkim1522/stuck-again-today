@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import parkArt from '../assets/weekend/park.png';
 import { useBackStep } from './backstep.ts';
 import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
@@ -48,6 +48,15 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
         <div className="scene-event-content">
           <h1 className="t14 title">{title}</h1>
           <p className="t9 txt">{confirming ? '밖에서 걷자고 하니 상대도 좋다고 한다. 같이 걸을까요?' : card.text}</p>
+          {!confirming && card.details && <dl className="life-card-details">
+            {card.details.map(({ label, value, emphasis }) => (
+              <Fragment key={label}>
+                <dt className="t9">{label}</dt>
+                <dd className={emphasis ? 't11b life-card-detail-emphasis' : 't9'}>{value}</dd>
+              </Fragment>
+            ))}
+          </dl>}
+          {!confirming && card.status && <p className="t9 txt warn-t">{card.status}</p>}
           {art && <img className="life-illustration" src={art} alt="" decoding="async" />}
           {!confirming && underfunded && <p className="t9 warn-t">{card.id === 'offer'
             ? '지금 가진 돈으로는 소개팅 비용을 내기 어렵다.'

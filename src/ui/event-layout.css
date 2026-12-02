@@ -141,6 +141,20 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+#stage .life-card-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 10px;
+  background: var(--card);
+  border-radius: var(--ui-radius);
+  font-variant-numeric: tabular-nums;
+}
+#stage .life-card-details dt { color: var(--sub); white-space: nowrap; }
+#stage .life-card-details dd { margin: 0; line-height: 1.36; word-break: keep-all; overflow-wrap: anywhere; }
+#stage .life-card-detail-emphasis { color: var(--sun); }
 #stage .has-life-art .life-illustration {
   display: block;
   align-self: center;

@@ -9,6 +9,7 @@ import { eventArtFor } from '../data/eventArt.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
+import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
@@ -49,7 +50,7 @@ export function newsSince(from: GameTime, to: GameTime, world = legacyWorld): Ne
   const fromDate = world.calendar.dateOf(from.day);
   const toDate = world.calendar.dateOf(to.day);
   for (let n = Math.max(from.day, to.day - MAX_DAYS); n <= to.day; n++) {
-    for (const item of world.day(n).news) {
+    for (const item of chapterDayNews(world, n)) {
       const after = n > from.day ? true : item.date === fromDate && item.minute > from.minute;
       const before = n < to.day || item.date < toDate || item.minute <= to.minute;
       if (after && before) out.push({ item, day: n });

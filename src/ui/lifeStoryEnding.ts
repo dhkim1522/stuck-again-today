@@ -1,4 +1,6 @@
 import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
+import { SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLDER_STORY } from '../data/shareholderStory.ts';
+import { shareholderStoryCopy } from '../data/shareholderStoryCopy.ts';
 import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
 import { blindDateFactId } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
@@ -53,5 +55,16 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
 }
 
 export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
-  return facts.slice().sort((a, b) => a.chapter - b.chapter || a.date.localeCompare(b.date));
+  const copy = shareholderStoryCopy.retrospect;
+  const memories = new Map<string, string>([
+    [SHAREHOLDER_ATTENDED, copy.attended], [SHAREHOLDER_READ[0], copy.read], [SHAREHOLDER_READ[1], copy.read],
+    [SHAREHOLDER_COMPARED, copy.compared],
+  ]);
+  return facts.flatMap(fact => {
+    if (fact.storyId !== SHAREHOLDER_STORY) return [fact];
+    if (fact.kind !== 'activity') return [];
+    if (fact.id.startsWith(`${SHAREHOLDER_STORY}:trade:`)) return [fact];
+    const memory = memories.get(fact.id);
+    return memory ? [{ ...fact, text: memory }] : [];
+  }).sort((a, b) => a.chapter - b.chapter || a.date.localeCompare(b.date));
 }

@@ -7,6 +7,14 @@
 [클릭 시안과 현재 화면 비교](../../docs/screens/game-2.0/weekend-racecourse/index.html)
 [390×844 비교 캡처](../../docs/screens/game-2.0/weekend-racecourse/comparison.webp) · [320×568 약속이 있는 주말](../../docs/screens/game-2.0/weekend-racecourse/appointment-320.png)
 
+## 에셋 검토 시안
+
+사용자 요청으로 기존 경마장 카드의 임시 색 띠를 실제 도트 그림으로 교체했다. 관중석 앞의 굽은 흙길과 흰 펜스, 말과 기수 두 팀을 중심으로 잡았다. 경주 화면은 같은 장소를 옆에서 보며, 상단의 관중석과 나무를 줄여 아래 네 줄에 말과 번호를 놓을 자리를 확보했다. 선택한 말은 번호 배지로 표시한다.
+
+[카드와 경주 화면 비교](../../docs/screens/game-2.0/weekend-racecourse/assets-in-context.webp) · [320px 주말 카드](../../docs/screens/game-2.0/weekend-racecourse/places-320.png) · [에셋 출처와 프롬프트](../../docs/screens/game-2.0/weekend-racecourse/assets/README.md)
+
+화면 시안에서 하단 `경주 에셋` 버튼으로 달리는 자세를 멈춰 볼 수 있다. 390×844에서 카드 그림은 106×112px, 320×568에서는 88×92px다. 경주는 말과 기수 한 자세를 네 줄에 반복한 동작 시안이다. 방향 승인 뒤 기수 색 구분과 주행 프레임, 실제 게임 이식 상태를 확인한다.
+
 ## 추천안
 
 기존 `주말` 패널의 집·공원 뒤에 `경마장` 행을 하나 붙인다. 약속이 있는 주말의 첫 행은 기존 약속이며 `날짜를 바꾼다`와 다음 거래일로 넘기는 버튼은 목록 아래에 고정한다. 주말에 무엇을 할지 정하는 자리에서 경마장을 발견하고, 경마에 관심 없는 플레이어도 익숙한 자리에서 기존 행동을 고를 수 있다.

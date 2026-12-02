@@ -111,10 +111,12 @@
           grid-template-columns: 88px minmax(0, 1fr) 16px;
           min-height: 92px;
         }
-        .places .row img,
-        .places .row .tracksmall {
+        .places .row img {
           width: 88px;
           height: 92px;
+        }
+        .places .row .sub {
+          word-break: keep-all;
         }
       }
       .head {
@@ -154,8 +156,7 @@
         min-height: 112px;
         margin-bottom: 8px;
       }
-      .row img,
-      .row .tracksmall {
+      .row img {
         width: 106px;
         height: 112px;
         object-fit: cover;
@@ -164,15 +165,6 @@
       .row strong,
       .row span {
         display: block;
-      }
-      .tracksmall {
-        background: linear-gradient(
-          0deg,
-          #805d46 0 30%,
-          #d8c59a 30% 34%,
-          #53816b 34% 55%,
-          #a6c5c0 55%
-        );
       }
       .actions {
         display: flex;
@@ -273,57 +265,88 @@
         color: #f3d295;
       }
       .race {
+        --scenery-height: 31%;
         height: 180px;
-        background: repeating-linear-gradient(
-          0deg,
-          #79664c 0 29px,
-          #bca580 30px 32px
-        );
+        background: #79664c;
         position: relative;
         overflow: hidden;
         margin: 12px 0;
-        border: 4px solid #617e68;
+        border: 2px solid #617e68;
+        image-rendering: pixelated;
+      }
+      .race::before,
+      .race::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        background-image: url("./assets/racecourse-track.webp");
+        background-repeat: no-repeat;
+      }
+      .race::before {
+        top: 0;
+        height: var(--scenery-height);
+        background-position: center top;
+        background-size: 100% 169%;
+      }
+      .race::after {
+        top: var(--scenery-height);
+        bottom: 0;
+        background-position: center bottom;
+        background-size: 100% 244%;
       }
       .horse {
+        --finish: 76%;
         position: absolute;
+        z-index: 1;
+        top: 30.5%;
         font-size: 14px;
         font-weight: bold;
-        color: #f3d295;
         display: flex;
         align-items: center;
-        gap: 5px;
-        left: 4%;
+        gap: 2px;
+        left: 3%;
         animation: run 3s ease-in forwards;
       }
-      .horse::after {
-        content: "";
-        display: block;
-        width: 27px;
-        height: 10px;
-        background: #2a2025;
-        box-shadow:
-          5px -5px 0 -1px #2a2025,
-          18px 6px 0 -3px #2a2025,
-          3px 6px 0 -3px #2a2025;
+      .horse img {
+        width: 48px;
+        height: 32px;
+        object-fit: contain;
+        image-rendering: pixelated;
+      }
+      .lane-number {
+        display: grid;
+        place-items: center;
+        width: 19px;
+        height: 19px;
+        background: #202538;
+        color: #f1e7d4;
+      }
+      .horse[data-selected="true"] .lane-number {
+        background: #f3d295;
+        color: #25212b;
       }
       .horse:nth-child(2) {
-        top: 36px;
+        top: 47.75%;
         animation-duration: 3.4s;
-        --finish: 70%;
+        --finish: 65%;
       }
       .horse:nth-child(3) {
-        top: 72px;
+        top: 65%;
         animation-duration: 3.7s;
-        --finish: 62%;
+        --finish: 55%;
       }
       .horse:nth-child(4) {
-        top: 108px;
+        top: 82.25%;
         animation-duration: 4s;
-        --finish: 54%;
+        --finish: 48%;
+      }
+      .race.preview .horse {
+        left: calc(var(--finish) - 16%);
+        animation: none;
       }
       @keyframes run {
         to {
-          left: var(--finish, 78%);
+          left: min(var(--finish), calc(100% - 69px));
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -416,6 +439,7 @@
         </button>
         <button onclick="setScenario('appointment')">약속 있음/없음</button>
         <button onclick="setScenario('cash')">현금 부족/보통</button>
+        <button onclick="compare('design');show('race-preview')">경주 에셋</button>
       </div>
     </main>
     <script>
@@ -462,7 +486,28 @@
         T.textContent =
           s === "places" ? "주말" : s === "summary" ? "주말 요약" : "경마장";
         if (s === "places") {
-          C.innerHTML = `<h2>이번 주말, 어디에서 보낼까요?</h2>${appointment ? `<button class="row" onclick="show('other')"><img src="../../../../src/assets/weekend/park.png" alt=""><span><strong>소개팅 나가기</strong><span class="sub small">동기가 소개해 준 사람과 만나기<br>30,000원 · 2시간</span></span><span>›</span></button>` : ""}<button class="row" onclick="show('other')"><img src="../../../../src/assets/redesign/scenes/homeNight.png" alt=""><span><strong>집에서 쉬기</strong><span class="sub small">느긋하게 주말 보내기</span></span><span>›</span></button><button class="row" onclick="show('other')"><img src="../../../../src/assets/weekend/park.png" alt=""><span><strong>공원 가기</strong><span class="sub small">가까운 동네 산책하기</span></span><span>›</span></button><button id="raceplace" class="row" onclick="show('card')"><span class="tracksmall"></span><span><strong>경마장 가기</strong><span class="sub small">경주를 보고 응원하기</span></span><span>›</span></button>`;
+          C.innerHTML = `
+            <h2>이번 주말, 어디에서 보낼까요?</h2>
+            ${appointment ? `<button class="row" onclick="show('other')">
+              <img src="../../../../src/assets/weekend/park.png" alt="">
+              <span><strong>소개팅 나가기</strong><span class="sub small">동기가 소개해 준 사람과 만나기<br>30,000원 · 2시간</span></span>
+              <span>›</span>
+            </button>` : ""}
+            <button class="row" onclick="show('other')">
+              <img src="../../../../src/assets/redesign/scenes/homeNight.png" alt="">
+              <span><strong>집에서 쉬기</strong><span class="sub small">느긋하게 주말 보내기</span></span>
+              <span>›</span>
+            </button>
+            <button class="row" onclick="show('other')">
+              <img src="../../../../src/assets/weekend/park.png" alt="">
+              <span><strong>공원 가기</strong><span class="sub small">가까운 동네 산책하기</span></span>
+              <span>›</span>
+            </button>
+            <button id="raceplace" class="row" onclick="show('card')">
+              <img src="./assets/racecourse-card.webp" alt="">
+              <span><strong>경마장 가기</strong><span class="sub small">경주를 보고 응원하기</span></span>
+              <span>›</span>
+            </button>`;
           A.innerHTML = btn("월요일로 넘기기", "show('other')");
           if (back)
             requestAnimationFrame(() => {
@@ -482,14 +527,29 @@
           A.innerHTML =
             btn("뒤로", "show('card')") +
             `<button class="btn primary" ${amount === null ? "disabled" : ""} onclick="show('race')">${amount === null ? "금액을 골라 주세요" : amount.toLocaleString() + "원 베팅하기"}</button>`;
-        } else if (s === "race") {
-          if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        } else if (s === "race" || s === "race-preview") {
+          const preview = s === "race-preview";
+          if (!preview && matchMedia("(prefers-reduced-motion: reduce)").matches) {
             show("result");
             return;
           }
-          C.innerHTML = `<h2>경주가 시작됐어요</h2><p class="sub small">${watch ? "이번 경주는 관전해요." : `${selected + 1}번 ${horses[selected][0]} 응원 중`}</p><div class="race"><div class="horse">1</div><div class="horse">2</div><div class="horse">3</div><div class="horse">4</div></div><p class="hint">말들이 마지막 직선을 달린다.</p>`;
-          A.innerHTML = btn("결과 바로 보기", "show('result')", "primary");
-          timer = setTimeout(() => show("result"), 4500);
+          const activeHorse = preview ? 0 : watch ? null : selected;
+          const raceNote = activeHorse === null
+            ? "이번 경주는 관전해요."
+            : `${activeHorse + 1}번 ${horses[activeHorse][0]} 응원 중`;
+          C.innerHTML = `
+            <h2>경주가 시작됐어요</h2>
+            <p class="sub small">${raceNote}</p>
+            <div class="race${preview ? ' preview' : ''}" role="img" aria-label="황토 주로를 달리는 경주마 네 마리">
+              ${horses.map((_, index) => `<div class="horse" data-selected="${activeHorse === index}">
+                <span class="lane-number">${index + 1}</span>
+                <img src="./assets/racehorse.png" alt="">
+              </div>`).join("")}
+            </div>`;
+          A.innerHTML = preview
+            ? btn("장소 선택 시안으로", "show('places')")
+            : btn("결과 바로 보기", "show('result')", "primary");
+          if (!preview) timer = setTimeout(() => show("result"), 4500);
         } else if (s === "result") {
           let won = selected === 0 && !watch,
             payout = won ? Math.floor(amount * horses[selected][2]) : 0,
@@ -512,7 +572,7 @@
         }
       }
       show(
-        ["places", "card"].includes(location.hash.slice(1))
+        ["places", "card", "race-preview"].includes(location.hash.slice(1))
           ? location.hash.slice(1)
           : "places",
       );

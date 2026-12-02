@@ -75,6 +75,24 @@ const fixtures: Fixture[] = [
     art: ['emptyCafe.webp', 'platform.webp'],
   },
   {
+    label: '차 대신 걸은 뒤 가끔 안부를 묻기로 함',
+    age: 29, facts: [...met, relation('tea-walk', 29, '2026-01-21', 'activity'), relation('continue-occasional', 29, '2026-01-22')],
+    text: ['차 대신 함께 동네를 걸었다. 그 뒤로 가끔 안부를 묻기로 했다.', '그해에도 아침 전철은 늘 붐볐다.'],
+    art: ['walk.webp', 'platform.webp'],
+  },
+  {
+    label: '차 대신 걸은 뒤 연락을 마침',
+    age: 29, facts: [...met, relation('tea-walk', 29, '2026-01-21', 'activity'), relation('continue-no', 29, '2026-01-22')],
+    text: ['차 대신 함께 동네를 걸었다. 그 만남을 끝으로 연락을 마쳤다.', '그해에도 아침 전철은 늘 붐볐다.'],
+    art: ['walk.webp', 'platform.webp'],
+  },
+  {
+    label: '실제로 차를 마신 판에서는 산책을 회상하지 않음',
+    age: 29, facts: [...met, relation('tea-yes', 29, '2026-01-21', 'activity'), relation('continue-occasional', 29, '2026-01-22')],
+    text: ['소개로 만난 사람과 한 번 더 시간을 보냈다. 가끔 서로의 안부를 묻기로 했다.', '그해에도 아침 전철은 늘 붐볐다.'],
+    art: ['message.webp', 'platform.webp'],
+  },
+  {
     label: '재회와 교제 확정, 회사에서의 검산',
     age: 35, facts: [...dated, check],
     text: ['소개로 만났던 사람과 다시 만났다. 주말에 함께 걷고 우리는 연인이 됐다.', '회사에서는 후배와 월말 표를 한 줄씩 검산했다.'],

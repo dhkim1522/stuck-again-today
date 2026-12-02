@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>하루 플레이 흐름 비교</title>
+    <style>
+      @font-face {
+        font-family: pret;
+        src: url("../../../../../src/assets/fonts/PretendardVariable.woff2");
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #111b2b;
+        color: #f6f1e5;
+        font-family: pret, "Malgun Gothic", sans-serif;
+      }
+      header {
+        max-width: 900px;
+        margin: auto;
+        padding: 24px 18px 12px;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0 0 8px;
+      }
+      header p {
+        color: #bdcbd9;
+        font-size: 14px;
+        line-height: 1.5;
+        margin: 5px 0;
+      }
+      .scenarios {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 16px 0 4px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      .scenarios button {
+        min-height: 44px;
+        padding: 0 13px;
+        color: #e9eef4;
+        background: #26364b;
+        border: 1px solid #64748a;
+        border-radius: 7px;
+      }
+      .scenarios button.active {
+        background: #f3ca71;
+        color: #292117;
+        border-color: #f3ca71;
+        font-weight: 700;
+      }
+      .comparison {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 22px;
+        padding: 10px 16px 40px;
+        flex-wrap: wrap;
+      }
+      .column {
+        width: min(390px, 100%);
+      }
+      .label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 0 2px 8px;
+        font-size: 17px;
+        font-weight: 800;
+      }
+      .label span {
+        font-size: 12px;
+        font-weight: 500;
+        color: #b8c8d5;
+      }
+      .phone {
+        position: relative;
+        width: 100%;
+        height: 844px;
+        max-height: calc(100vw * 2.165);
+        min-height: 690px;
+        overflow: hidden;
+        background: #1a2838;
+        border: 2px solid #52647a;
+        border-radius: 8px;
+        box-shadow: 0 12px 30px #0006;
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        background-size: cover;
+        background-position: center;
+        image-rendering: pixelated;
+      }
+      .shade {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          #101827a6,
+          transparent 35%,
+          #11162233 65%,
+          #0d1324d9
+        );
+      }
+      .hud {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+      }
+      .clock {
+        background: #11182dd9;
+        padding: 9px 12px;
+        border: 1px solid #71809a;
+        border-radius: 6px;
+        line-height: 1.4;
+      }
+      .clock strong {
+        font-size: 25px;
+      }
+      .clock small {
+        display: block;
+        font-size: 12px;
+      }
+      .more {
+        background: #11182dd9;
+        border: 1px solid #71809a;
+        border-radius: 6px;
+        padding: 10px;
+      }
+      .speed {
+        position: absolute;
+        top: 92px;
+        left: 14px;
+        min-height: 44px;
+        background: #19273cdf;
+        color: white;
+        border: 1px solid #98a8bb;
+        border-radius: 6px;
+        padding: 0 13px;
+      }
+      .actions {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 110px;
+        display: grid;
+        gap: 8px;
+      }
+      .morning-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .actions button,
+      .modal button {
+        min-height: 46px;
+        border: 0;
+        border-radius: 5px;
+        font-weight: 700;
+      }
+      .primary {
+        background: #f4c75d;
+        color: #251d13;
+        box-shadow: 0 3px #b98736;
+      }
+      .secondary {
+        background: #e9e4d8;
+        color: #273142;
+        box-shadow: 0 3px #a49d8f;
+      }
+      .outline {
+        background: #26364bef;
+        color: #fff;
+        border: 1px solid #a8b6c8 !important;
+      }
+      .asset {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: #11182def;
+        padding: 11px 16px 16px;
+        border-top: 1px solid #73819a;
+      }
+      .asset .up {
+        text-align: center;
+        color: #dbbd78;
+        font-size: 12px;
+      }
+      .asset .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 13px;
+      }
+      .asset b {
+        font-size: 16px;
+      }
+      .hint {
+        font-size: 12px;
+        line-height: 1.4;
+        color: #d6dfeb;
+        text-align: center;
+        text-shadow: 0 1px 3px #000;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        background: #0d0b1abf;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .modal {
+        width: 100%;
+        max-height: 90%;
+        overflow: auto;
+        background: #f5efe1;
+        color: #252938;
+        border: 3px solid #536079;
+        border-radius: 7px;
+        padding: 17px;
+        box-shadow: 0 5px 0 #182235;
+      }
+      .tag {
+        font-size: 12px;
+        color: #6f5a32;
+        font-weight: 700;
+      }
+      .modal h2 {
+        font-size: 21px;
+        margin: 8px 0;
+      }
+      .modal p {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .modal .buttons {
+        display: grid;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .modal .buttons.two {
+        grid-template-columns: 1fr 1fr;
+      }
+      .modal img {
+        width: 100%;
+        max-height: 115px;
+        object-fit: cover;
+      }
+      .modal .stat {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid #d1c7b5;
+        padding: 10px 0;
+      }
+      .muted {
+        color: #667183;
+        font-size: 12px;
+      }
+      .modal .secondary {
+        box-shadow: none;
+        border: 1px solid #b9b2a3;
+      }
+      .modal .primary {
+        box-shadow: none;
+      }
+      button:focus-visible {
+        outline: 3px solid #ff8d47;
+        outline-offset: 2px;
+      }
+      @media (max-width: 430px) {
+        header {
+          padding-top: 18px;
+        }
+        .comparison {
+          padding: 8px 0 30px;
+        }
+        .column {
+          width: 100%;
+        }
+        .label {
+          padding: 0 12px;
+        }
+        .phone {
+          border-radius: 0;
+          border-left: 0;
+          border-right: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>하루를 어떻게 이어 갈까요?</h1>
+      <p>
+        같은 하루를 각각 조작해 보세요. 시나리오를 바꾸면 양쪽이 같은 아침으로
+        돌아갑니다.
+      </p>
+      <p>
+        현재 화면은 실제 흐름을 재구성한 시안이며, 시세와 거래는 비교를 위한
+        모사입니다. 비교를 위해 창이 열린 동안 시계를 잠시 멈춥니다.
+      </p>
+      <div class="scenarios" aria-label="하루 시나리오">
+        <button data-scenario="quiet">조용한 날</button
+        ><button data-scenario="news">소식만 있는 날</button
+        ><button data-scenario="both">소식과 확정 약속</button>
+      </div>
+    </header>
+    <main class="comparison">
+      <section class="column">
+        <div class="label">현재 <span>아침 이동과 장중 배속</span></div>
+        <div class="phone" id="current"></div>
+      </section>
+      <section class="column">
+        <div class="label">추천 <span>선택해서 다음 할 일까지</span></div>
+        <div class="phone" id="proposed"></div>
+      </section>
+    </main>
+    <script>
+      const asset = "../../../../../src/assets/";
+      let scenario = "both";
+      const states = {};
+      function reset() {
+        for (const k of ["current", "proposed"])
+          states[k] = {
+            t: 420,
+            speed: 1,
+            modal: "",
+            seen: [],
+            cash: 710000,
+            shares: 0,
+            expense: 0,
+            appointment: false,
+            settled: false,
+            attention: false,
+          };
+        document
+          .querySelectorAll("[data-scenario]")
+          .forEach((b) =>
+            b.classList.toggle("active", b.dataset.scenario === scenario),
+          );
+        renderAll();
+      }
+      function time(t) {
+        let h = Math.floor(t / 60),
+          m = Math.floor(t % 60);
+        return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+      }
+      function events(s) {
+        let e = [];
+        if (scenario !== "quiet") {
+          if (!s.seen.includes("rumor")) e.push([640, "rumor"]);
+          if (!s.seen.includes("report")) e.push([795, "report"]);
+        }
+        if (scenario === "both" && !s.appointment)
+          e.push([1080, "appointment"]);
+        if (!s.settled) e.push([1200, "settle"]);
+        return e.filter((x) => x[0] > s.t).sort((a, b) => a[0] - b[0]);
+      }
+      function move(k, to, natural = false) {
+        let s = states[k],
+          previous = s.t,
+          e = events(s).find((x) => x[0] <= to);
+        if (e) {
+          s.t = e[0];
+          s.modal = e[1];
+          if (e[1] === "rumor" || e[1] === "report") s.seen.push(e[1]);
+          if (e[1] === "appointment") s.appointment = true;
+          if (e[1] === "settle") s.settled = true;
+        } else s.t = to;
+        const crossedScene = [480, 1020, 1200].some(
+          (boundary) => previous < boundary && s.t >= boundary,
+        );
+        if (!natural || e || crossedScene) render(k);
+        else
+          document.querySelector(`#${k} .clock strong`).textContent = time(s.t);
+      }
+      function act(k, a) {
+        let s = states[k];
+        if (a === "work") {
+          s.t = 480;
+          s.modal = "";
+        } else if (a === "skip") {
+          if (scenario === "both") s.modal = "skip";
+          else {
+            s.modal = "skipped";
+            s.appointment = true;
+            s.settled = true;
+          }
+        } else if (a === "confirmSkip") {
+          s.modal = "skipped";
+          s.appointment = true;
+          s.settled = true;
+        } else if (a === "speed") {
+          s.speed = (s.speed % 5) + 1;
+        } else if (a === "attention") {
+          s.modal = "attention";
+        } else if (a === "close") {
+          s.modal = "";
+        } else if (a === "next") {
+          s.modal = "";
+          let e = events(s)[0];
+          if (e) move(k, e[0]);
+          return;
+        } else if (a === "trade") {
+          s.modal = "trade";
+        } else if (a === "buy") {
+          s.cash -= 10000;
+          s.shares++;
+          s.modal = "traded";
+        } else if (a === "meet") {
+          s.cash -= 12000;
+          s.expense += 12000;
+          s.modal = "";
+          move(k, 1140);
+          return;
+        } else if (a === "miss") {
+          s.modal = "";
+        } else if (a === "sleep") {
+          s.modal = "end";
+        }
+        render(k);
+      }
+      function modal(k, s) {
+        let a = (name, label, cls = "primary") =>
+          `<button class="${cls}" onclick="act('${k}','${name}')">${label}</button>`;
+        let content = "";
+        switch (s.modal) {
+          case "attention":
+            content = `<div class="tag">오늘 신경 쓸 일</div><h2>어떤 하루를 보낼까요?</h2><p>${scenario === "both" ? "18:00 차 약속이 있어요.<br>12,000원 · 1시간" : "확정된 약속이 없어요."}</p><p class="muted">소식은 도착하면 알려 드려요. 약속과 결산에서도 멈춥니다.</p><div class="buttons">${a("next", "다음 할 일까지")}${a("close", "직접 시간 보내기", "secondary")}</div>`;
+            break;
+          case "skip":
+            content = `<div class="tag">오늘 넘기기</div><h2>오늘을 넘길까요?</h2><p>오늘을 건너뛰고 다음 거래일 07:00으로 갑니다.${scenario === "both" ? "<br>18시 약속에 가지 못합니다." : ""}</p><div class="buttons two">${a("close", "돌아가기", "secondary")}${a("confirmSkip", "오늘 넘기기")}</div>`;
+            break;
+          case "rumor":
+          case "report":
+            content = `<div class="tag">속보 · ${time(s.t)} · ${s.modal === "rumor" ? "소문" : "발표"}</div><h2>${s.modal === "rumor" ? "미래칩스 신제품 관련 소문" : "미래칩스 신제품 발표"}</h2><p>${s.modal === "rumor" ? "미래칩스의 신제품을 둘러싼 이야기가 돌고 있다. 아직 확인된 내용은 없다." : "미래칩스가 신제품 계획을 발표했다."}</p><p class="muted">시안용 소식과 시세입니다.</p><div class="buttons two">${a("trade", "관련 종목 보기")}${a("close", "닫기", "secondary")}</div>`;
+            break;
+          case "trade":
+            content = `<div class="tag">개미증권 · 모의 거래</div><h2>미래칩스</h2><p>현재가 10,000원<br>보유 ${s.shares}주 · 주문 가능 ${s.cash.toLocaleString()}원</p><div class="buttons">${a("buy", "1주 매수 · 10,000원")}${a("close", "돌아가기", "secondary")}</div>`;
+            break;
+          case "traded":
+            content = `<h2>1주를 샀어요</h2><p>미래칩스 ${s.shares}주 보유 · 현금 ${s.cash.toLocaleString()}원</p><div class="buttons">${a("close", "돌아가기")}</div>`;
+            break;
+          case "appointment":
+            content = `<div class="tag">생활 · 18:00 · 1시간</div><h2>차 마시기로 한 날</h2><p>약속 장소로 갈 시간이다.</p><div class="buttons two">${a("meet", "약속에 가기<br>12,000원")}${a("miss", "가지 않기", "secondary")}</div>`;
+            break;
+          case "settle":
+            content = `<div class="tag">1월 21일 수요일 · 20:00</div><h2>오늘의 결산</h2><div class="stat"><span>투자 손익</span><b>0원 <small>0.0%</small></b></div><div class="stat"><span>생활 지출</span><b>${s.expense.toLocaleString()}원</b></div><div class="stat"><span>남은 현금</span><b>${s.cash.toLocaleString()}원</b></div><p class="muted">2월 2일 월세 650,000원</p><div class="buttons">${a("close", "닫기")}</div>`;
+            break;
+          case "skipped":
+            content = `<div class="tag">다음 거래일 · 07:00</div><h2>다음 날 아침</h2><p>오늘을 넘겼어요. 비교를 다시 시작하려면 위에서 시나리오를 선택하세요.</p>`;
+            break;
+          case "end":
+            content = `<h2>하루가 끝났어요</h2><p>시나리오를 다시 선택하면 아침부터 비교할 수 있어요.</p><div class="buttons">${a("close", "닫기")}</div>`;
+        }
+        return content
+          ? `<div class="overlay"><div class="modal" role="dialog" aria-modal="true">${content}</div></div>`
+          : "";
+      }
+      function render(k) {
+        let s = states[k],
+          morning = s.t < 480,
+          done = s.settled;
+        let scene = morning
+          ? "wakeMorning.png"
+          : s.t < 1020
+            ? "dayOffice.png"
+            : s.t < 1200
+              ? "nightClear.png"
+              : "homeNight.png";
+        let buttons = done
+          ? `<button class="primary" onclick="act('${k}','sleep')">잠자기</button>`
+          : morning
+            ? `<div class="morning-row"><button class="secondary" onclick="act('${k}','skip')">오늘 넘기기</button><button class="primary" onclick="act('${k}','work')">출근하기</button></div>${k === "proposed" ? `<button class="outline" onclick="act('${k}','attention')">오늘 신경 쓸 일</button>` : ""}`
+            : k === "proposed"
+              ? `<div class="hint">소식이나 약속, 결산에서 멈춰요</div><button class="primary" onclick="act('${k}','next')">다음 할 일까지</button><button class="outline" onclick="act('${k}','attention')">오늘 신경 쓸 일</button>`
+              : `<div class="hint">시간이 흐르고 있어요</div>`;
+        document.getElementById(k).innerHTML =
+          `<div class="scene" style="background-image:url('${asset}redesign/scenes/${scene}')"></div><div class="shade"></div><div class="hud"><div class="clock"><strong>${time(s.t)}</strong> <small>1월 21일 수 · ${morning ? "집" : s.t < 1020 ? "회사" : "퇴근길"} · 29세</small></div><div class="more">☰</div></div><button class="speed" onclick="act('${k}','speed')">▶▶ x${s.speed}</button><div class="actions">${buttons}</div><div class="asset"><div class="up">▲ 개미증권</div><div class="row"><span>내 투자<br><b>${(s.shares * 10000).toLocaleString()}원</b></span><span>오늘 손익<br><b>0.0%</b></span></div></div>${modal(k, s)}`;
+      }
+      function renderAll() {
+        render("current");
+        render("proposed");
+      }
+      document.querySelectorAll("[data-scenario]").forEach((b) =>
+        b.addEventListener("click", () => {
+          scenario = b.dataset.scenario;
+          reset();
+        }),
+      );
+      setInterval(() => {
+        for (const k of ["current", "proposed"]) {
+          let s = states[k];
+          if (!s.modal && !s.settled)
+            move(k, Math.min(1200, s.t + s.speed), true);
+        }
+      }, 1000);
+      reset();
+      if (new URLSearchParams(location.search).get("preview") === "intraday") {
+        states.current.t = 480;
+        states.proposed.t = 480;
+        renderAll();
+      }
+    </script>
+  </body>
+</html>

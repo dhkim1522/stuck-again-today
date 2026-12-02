@@ -53,6 +53,7 @@ try {
   await press('잠자기');
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '출전표 열기');
+  await waitForRaceArt();
   await browser.shot(resolve(shots, 'entries-390.png'));
   await press('뒤로', race, true);
   await waitFor('document.activeElement?.classList.contains("weekend-race-place")', '경마장 행 포커스 복귀');
@@ -108,6 +109,7 @@ try {
   await press('잠자기');
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '320px 관전 진입');
+  await waitForRaceArt();
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
   await press('바람결', race, true);
   assert.equal(await browser.eval(`Array.from(document.querySelectorAll('${race} button')).find(button => button.innerText.trim() === '금액 정하기')?.disabled`), true);
@@ -211,6 +213,18 @@ async function waitForMorningScene() {
     const colors = scene.getContext('2d').getImageData(25, 70, 24, 24).data;
     return colors.some((channel, index) => index % 4 !== 3 && channel > 45);
   })()`, '본편 아침 장면 로드');
+}
+
+async function waitForRaceArt() {
+  await browser.eval(`(async () => {
+    const scene = document.querySelector('.weekend-race-scene');
+    const styled = getComputedStyle(scene).backgroundImage;
+    if (!styled.startsWith('url("') || !styled.endsWith('")')) throw new Error('경마장 배경을 찾지 못했어요.');
+    const image = new Image();
+    image.src = styled.slice(5, -2);
+    await image.decode();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  })()`);
 }
 
 async function start(url, runId, cash = null) {

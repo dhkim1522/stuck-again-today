@@ -102,6 +102,8 @@ function dateFact(step: BlindDateStep, result: string, age?: InterludeAge): Fact
 const firstMeeting = dateFact('weekend', 'yes', 29);
 const secondBooking: FactMatch = { storyId: dateStory, ids: [blindDateFactId('contact', 'yes'), blindDateFactId('contact', 'walk')], age: 29 };
 const secondMeeting: FactMatch = { storyId: dateStory, ids: [blindDateFactId('tea', 'yes'), blindDateFactId('tea', 'walk')], age: 29 };
+const secondTea = dateFact('tea', 'yes', 29);
+const secondWalk = dateFact('tea', 'walk', 29);
 const reunionBooking: FactMatch = { storyId: dateStory, ids: [blindDateFactId('reconnect', 'yes'), blindDateFactId('reconnect', 'walk')], age: 35 };
 const reunion: FactMatch = { storyId: dateStory, ids: [blindDateFactId('reunion', 'yes'), blindDateFactId('reunion', 'walk')], age: 35 };
 const dating = dateFact('relationship', 'dating', 35);
@@ -147,9 +149,13 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
   relation('second-meeting-walk', 29, 'tea', 'walk', 27, 'walk',
     '소개로 만난 사람과 두 번째 만남에서는 동네를 함께 걸었다.', [firstMeeting]),
   relation('second-goodbye', 29, 'continue', 'no', 32, 'message',
-    '소개로 만난 사람과 한 번 더 시간을 보냈다. 두 번째 만남 뒤 연락을 마쳤다.', [firstMeeting, secondMeeting]),
+    '소개로 만난 사람과 한 번 더 시간을 보냈다. 두 번째 만남 뒤 연락을 마쳤다.', [firstMeeting, secondTea]),
   relation('second-occasional', 29, 'continue', 'occasional', 32, 'message',
-    '소개로 만난 사람과 한 번 더 시간을 보냈다. 가끔 서로의 안부를 묻기로 했다.', [firstMeeting, secondMeeting]),
+    '소개로 만난 사람과 한 번 더 시간을 보냈다. 가끔 서로의 안부를 묻기로 했다.', [firstMeeting, secondTea]),
+  relation('second-walk-goodbye', 29, 'continue', 'no', 32, 'walk',
+    '차 대신 함께 동네를 걸었다. 그 만남을 끝으로 연락을 마쳤다.', [firstMeeting, secondWalk]),
+  relation('second-walk-occasional', 29, 'continue', 'occasional', 32, 'walk',
+    '차 대신 함께 동네를 걸었다. 그 뒤로 가끔 안부를 묻기로 했다.', [firstMeeting, secondWalk]),
   relation('weekend-walk-missed', 29, 'weekend-walk', 'missed', 32, 'invitation',
     '다음 주말에 함께 걷기로 했지만 그 약속은 이루어지지 않았다.', [firstMeeting, dateFact('continue', 'weekend', 29)]),
   relation('weekend-walk-declined', 29, 'weekend-walk', 'no', 32, 'invitation',

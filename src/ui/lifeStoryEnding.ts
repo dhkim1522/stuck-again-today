@@ -1,54 +1,54 @@
 import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
-import { HOUSEHOLD_FINAL } from '../data/lifeStoryBundle.ts';
 import { blindDateFactId } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { blindDateEnding } from './blindDatePresentation.ts';
 
 const cafeMessage = blindDateFactId('closing', 'message');
-const cafeVisits = (['together', 'alone', 'walk'] as const).map(result => blindDateFactId('closing-visit', result));
+const cafePlans = ['together', 'alone', 'walk'] as const;
+const cafeBookings = cafePlans.map(result => blindDateFactId('closing', result));
+const cafeVisits = cafePlans.map(result => blindDateFactId('closing-visit', result));
+const cafeVisitMissed = blindDateFactId('closing-visit', 'missed');
+const cafeVisitDeclined = blindDateFactId('closing-visit', 'no');
+const cafeNoticeMissed = blindDateFactId('closing', 'missed');
+const firstMeetingId = blindDateFactId('weekend', 'yes');
 const lateLifeMemories = new Set([
   'family-own-appointment:ask', 'family-own-appointment:note', 'neighbor-meeting:meet', 'neighbor-greeting:greet',
 ]);
 
 export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined {
   const recent = facts.slice().reverse().filter(fact => fact.age === 67).sort((a, b) => b.date.localeCompare(a.date));
-  for (const fact of recent) {
-    if (fact.storyId === 'blind-date' &&
-      (fact.id === cafeMessage || fact.kind === 'activity' && cafeVisits.includes(fact.id))) return blindDateEnding([fact]);
-    if (fact.storyId === CAREER_STORY_ID && careerContactChoice(fact.id) || lateLifeMemories.has(fact.id)) return fact.text;
+  const cafeFacts = recent.filter(fact => fact.storyId === 'blind-date');
+  const visit = cafeFacts.find(fact => fact.kind === 'activity' && cafeVisits.includes(fact.id));
+  if (visit) return blindDateEnding([visit]);
+
+  const firstMeeting = facts.find(fact => fact.age === 29 && fact.storyId === 'blind-date' &&
+    fact.kind === 'activity' && fact.id === firstMeetingId);
+  if (firstMeeting) {
+    const missedVisit = cafeFacts.find(fact => (fact.kind === 'result' && fact.id === cafeVisitMissed ||
+      fact.kind === 'choice' && fact.id === cafeVisitDeclined) &&
+      cafeFacts.some(booking => booking.kind === 'choice' && cafeBookings.includes(booking.id) &&
+        firstMeeting.date <= booking.date && booking.date <= fact.date));
+    if (missedVisit?.id === cafeVisitMissed) {
+      return '문 닫기 전 가기로 했던 카페에 끝내 가지 못했다. 처음 마주 앉았던 날이 떠오른다.';
+    }
+    if (missedVisit?.id === cafeVisitDeclined) {
+      return '문 닫기 전 가기로 했던 카페에는 가지 않기로 했다. 처음 마주 앉았던 날이 떠오른다.';
+    }
+    if (cafeFacts.some(fact => fact.kind === 'result' && fact.id === cafeNoticeMissed && firstMeeting.date <= fact.date)) {
+      return '그 카페의 마지막 영업 소식에는 답하지 못했다.';
+    }
   }
 
+  const message = cafeFacts.find(fact => fact.id === cafeMessage);
+  if (message) return blindDateEnding([message]);
+  const contact = recent.find(fact => fact.storyId === CAREER_STORY_ID && careerContactChoice(fact.id));
+  if (contact) return contact.text;
   const outcome = careerOutcome(facts.filter(fact => fact.age === 55 && fact.storyId === CAREER_STORY_ID).map(fact => fact.id));
   if (outcome) return CAREER_ENDING_MEMORIES[outcome];
-  return recent.find(fact => fact.id === HOUSEHOLD_FINAL)?.text ?? blindDateEnding(facts);
-}
-
-const turningPoints = new Set([
-  'career.retired', 'career-handover-demonstrate', 'career-handover-share',
-  'career-month-end-documented', 'career-coworker-checked', 'career-revise-together', 'career-revise-alone',
-  'family-hospital-visit:accompany', 'family-hospital-visit:share', 'neighbor-meeting:meet',
-  blindDateFactId('relationship', 'dating'), blindDateFactId('relationship', 'occasional'),
-  blindDateFactId('relationship', 'end'), blindDateFactId('closing-visit', 'together'),
-]);
-
-function importance(fact: LifeFact): number {
-  if (turningPoints.has(fact.id)) return 0;
-  if (lateLifeMemories.has(fact.id) || fact.kind === 'activity' ||
-    fact.kind === 'result' && !/[-:]missed$/.test(fact.id)) return 1;
-  return 2;
+  return recent.find(fact => lateLifeMemories.has(fact.id))?.text ?? '오늘은 천천히 하루를 시작해도 된다.';
 }
 
 export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
-  const byChapter = new Map<number, LifeFact[]>();
-  const chronological = facts.slice().sort((a, b) => a.chapter - b.chapter || a.date.localeCompare(b.date));
-  for (const fact of chronological) {
-    const entries = byChapter.get(fact.chapter);
-    if (entries) entries.push(fact);
-    else byChapter.set(fact.chapter, [fact]);
-  }
-  return [...byChapter.values()].flatMap(entries => {
-    const first = entries.reduce((best, fact, index) => importance(fact) < importance(entries[best]!) ? index : best, 0);
-    return [...entries.splice(first, 1), ...entries];
-  });
+  return facts.slice().sort((a, b) => a.chapter - b.chapter || a.date.localeCompare(b.date));
 }

@@ -264,8 +264,6 @@ it('인계를 확정한 사실이 없는 55세, 이미 은퇴했던 67세 저장
   const age67 = fixture(67, result.stage.progress.facts);
   const june = { day: age67.game.world.calendar.indexOf('2064-06-09'), minute: TIME.wakeMinute };
   expect(careerCardDetails(age67.game, june)).toBeUndefined();
-  expect(lifeStoryEnding(age67.game.life!.facts)).toBeUndefined();
-  const cafeMissed = fact('blind-date-closing-visit-missed', 67, '2064-11-17', '카페 약속을 놓쳤다.', 'blind-date', 'result');
-  expect(lifeStoryEnding([...age67.game.life!.facts, cafeMissed])).toBe('그 카페의 마지막 날은 평소처럼 지나갔다.');
+  expect(lifeStoryEnding(age67.game.life!.facts)).toBe('오늘은 천천히 하루를 시작해도 된다.');
   expect(careerAppointment(game, deadline)).toBeUndefined();
 });

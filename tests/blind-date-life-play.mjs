@@ -433,6 +433,9 @@ function assertTransitionCopy(route, age, story) {
       45: ['앞으로는 가끔 서로의 안부를 묻기로 했다.', '지금 살고 있는 집의 계약을 갱신했다.'],
       55: ['마지막 월급을 확인하고 은퇴 뒤의 지출 계획을 적었다.', '은퇴 소식을 전한 뒤 짧게 안부를 주고받았다.'],
     },
+    D: {
+      29: ['차 대신 함께 동네를 걸었다. 그 뒤로 가끔 안부를 묻기로 했다.'],
+    },
   }[route]?.[age] ?? [];
   assert.deepEqual(story.slice(0, expected.length), expected, `${route} ${age}세 실제 선택 회고`);
   const morningCopy = {
@@ -557,6 +560,7 @@ async function complete(route) {
   await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
   await checkEndingPanel('투자 성적');
   const saved = await chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()");
+  assert.ok(Number.isSafeInteger(saved?.completedAt), '정수 밀리초의 완주 날짜가 실제 보관함에 남는다.');
   assert.equal(saved.facts.filter(fact => fact.id === 'blind-date-' + endingFact).length, 1);
   await tap('완료', '.life-ending-nav');
   await tap('완주 기록', '.lobby');

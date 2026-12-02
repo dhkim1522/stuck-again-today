@@ -204,6 +204,33 @@ it.each(['act', 'alternative', 'skip'] as const)('러닝 예약 이후 %s가 계
     expect(run.clock).toEqual(until);
   });
 
+it.each([
+  [1, 'running-offer', 'running-first-run', 'running-second-offer'],
+  [2, 'reunion-offer', 'reunion-wedding', 'reunion-contact'],
+] as const)('%s장의 경마 재생은 같은 주말 인연 예약을 다른 활동 선택으로 한 번 기록한다',
+  { timeout: 30_000 }, (chapter, offered, appointment, followUp) => {
+    const { run, world, window, accountMorning, replay } = fixture(chapter);
+    const start = window(offered)!.from;
+    accountMorning(start);
+    replay({ kind: 'bundle', step: offered, choice: 'yes', at: start });
+    const { from, until } = window(appointment)!;
+    accountMorning(from);
+    run.account.cash = 3_000;
+    const before = structuredClone(run.account);
+    sync(before, world, from);
+    expect(() => replay({ kind: 'race', at: from, choice: { horse: 3, stake: 5_000 } })).toThrow();
+    expect(run.account).toEqual(before);
+    expect(window(appointment)).toBeTruthy();
+    const action = { kind: 'race', at: from, choice: { horse: null, stake: 0 } } as const;
+    expect(validInput(action)).toBe(true);
+    replay(action);
+    expect(run.stories.filter(id => id.startsWith(`${appointment}:`))).toEqual([`${appointment}:no`]);
+    expect(window(followUp)).toBeUndefined();
+    expect(run.clock).toEqual(until);
+    expect(run.account.ledger.filter(entry => entry.kind === 'race')).toEqual([{ ...until, kind: 'race', amount: 0 }]);
+    expect(() => replay(action)).toThrow();
+  });
+
 it('지안과 교제 중인 서버 저장에서는 소개팅과 해원의 교제 입력을 차단하고 정리 이후 해원 교제를 검증한다',
   { timeout: 30_000 }, () => {
     const blindDate = ['blind-date-weekend-yes', 'blind-date-reconnect-walk', 'blind-date-reunion-walk',

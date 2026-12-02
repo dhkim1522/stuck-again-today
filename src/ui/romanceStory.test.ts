@@ -21,6 +21,7 @@ const { goToSleep, newGame, playState } = await import('./game.ts');
 const { chapterInterludeShots } = await import('./chapterInterludeStory.ts');
 const { bundleAppointments, bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend } = await import('./lifeStoryBundle.ts');
 const { lifeStoryEnding, lifeStoryTimeline } = await import('./lifeStoryEnding.ts');
+const { canRaceWeekend, chooseRaceWeekend } = await import('./weekendRace.ts');
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -146,6 +147,45 @@ it.each(['park', undefined] as const)('예약일에 %s를 선택한 판은 다�
     .toContainEqual(expect.objectContaining({ text: expect.stringContaining(place ? '다른 주말 활동' : '첫 주말은 지나갔다') }));
   expect(scenario(35, reopened.life!.facts).window('running-reconnect')).toBeUndefined();
 });
+
+it.each([
+  [29, 'running-offer', 'running-first-run', 'running-second-offer'],
+  [35, 'reunion-offer', 'reunion-wedding', 'reunion-contact'],
+] as const)('%s세 예약 주말에는 경마가 함께 열리며 확정한 경주만 다른 활동으로 저장된다',
+  async (age, offered, appointment, followUp) => {
+    const run = scenario(age);
+    await run.choose(offered, 'yes');
+    const { game } = run;
+    const { from, until } = run.window(appointment)!;
+    run.at(from);
+    game.account.cash = 3_000;
+    const cashBefore = game.account.cash;
+    const writesBefore = run.writes.length;
+    expect(bundleWeekendOptions(game, from)).toMatchObject([{ place: appointment, romanceAppointment: true }]);
+    expect(canRaceWeekend(game, from)).toBe(true);
+    expect(await chooseRaceWeekend(game, from.day, { horse: 3, stake: 5_000 })).toBeUndefined();
+    expect(run.writes).toHaveLength(writesBefore);
+    expect(game.account.cash).toBe(cashBefore);
+    expect(bundleAppointments(game, from).some(entry => entry.id === appointment)).toBe(true);
+    expect(game.account.ledger.some(entry => entry.kind === 'race')).toBe(false);
+
+    const choice = { horse: null, stake: 0 } as const;
+    const result = await chooseRaceWeekend(game, from.day, choice);
+    expect(result).toMatchObject({ net: 0 });
+    expect(run.writes.at(-1)?.input).toEqual({ kind: 'race', at: from, choice });
+    expect(await chooseRaceWeekend(game, from.day, choice)).toBeUndefined();
+    const after = run.reopen();
+    expect(after.weekendVisit).toMatchObject({ weekendPlace: 'racecourse', race: result });
+    expect(after.clock.game).toEqual(until);
+    expect(after.life!.facts.filter(fact => fact.id.startsWith(`${appointment}:`)).map(fact => fact.id))
+      .toEqual([`${appointment}:no`]);
+    expect(bundleAppointments(after, until).some(entry => entry.id === appointment)).toBe(false);
+    expect(run.window(followUp)).toBeUndefined();
+    expect(after.account.ledger.filter(entry => entry.kind === 'race')).toEqual([{ ...until, kind: 'race', amount: 0 }]);
+    const summary = backSummary(after, weekendAwayFor(after, until)!, until);
+    expect(summary.race).toEqual(result);
+    expect(summary.happened).toContainEqual(expect.objectContaining({ text: expect.stringContaining('다른 주말 활동을 골랐다') }));
+  });
 
 it('35세 해원과 실제 결혼식과 산책 뒤에만 거리 조율로 이어지고 지안과 사귀어도 친구가 될 수 있다', async () => {
   const dated = lifeFact(RUNNING_DATING, RUNNING_STORY, 29, '2026-08-10');

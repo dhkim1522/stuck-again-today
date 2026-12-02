@@ -180,21 +180,48 @@ export function Stage({ children }: { children: ReactNode }) {
     const stage = ref.current!;
     const root = stage.parentElement!;
     const viewport = window.visualViewport;
+    const touchPointer = window.matchMedia('(pointer: coarse)');
+    let resting: { width: number; height: number; visibleHeight: number } | undefined;
+    let nameKeyboard = false;
     const fit = () => {
       // 핀치로 확대할 때는 게임 크기를 다시 맞추지 않아야 브라우저 확대가 그대로 동작한다.
       if (viewport && viewport.scale > 1.01) return;
       const { clientWidth, clientHeight } = document.documentElement;
-      const portrait = clientWidth <= 600 && clientHeight > clientWidth;
-      const screenHeight = portrait ? (viewport?.height || clientHeight) : clientHeight;
-      const fitScale = Math.min(clientWidth / 390, clientHeight / 844);
+      const visibleHeight = viewport?.height || clientHeight;
+      const nameFocused = document.activeElement?.id === 'player-name' && stage.contains(document.activeElement);
+      const keyboardViewport = clientWidth <= 600 || touchPointer.matches || clientHeight - visibleHeight >= 100;
+      const editingName = keyboardViewport && (nameFocused || nameKeyboard);
+      const live = { width: clientWidth, height: clientHeight, visibleHeight };
+      if (!resting || resting.width !== clientWidth) {
+        resting = live;
+        if (editingName && CSS.supports('height', '100svh')) {
+          // 회전 중 키보드가 열려 있으면 새 방향에서 주소창을 포함한 화면 높이를 먼저 잰다.
+          root.style.height = '100svh';
+          const smallHeight = root.clientHeight;
+          resting = {
+            width: clientWidth,
+            height: Math.max(clientHeight, smallHeight),
+            visibleHeight: Math.max(visibleHeight, smallHeight),
+          };
+        }
+      }
+      // 주소창 높이 변화와 키보드를 구분한다. 열리는 도중에는 줄기 전 크기를 기억한다.
+      const uncoveredHeight = Math.min(resting.height, resting.visibleHeight);
+      const exposedHeight = Math.min(clientHeight, visibleHeight);
+      nameKeyboard = editingName && uncoveredHeight - exposedHeight >= 100;
+      if (!nameKeyboard && (!nameFocused || exposedHeight >= uncoveredHeight)) resting = live;
+      const layout = nameKeyboard ? resting : live;
+      const portrait = layout.width <= 600 && layout.height > layout.width;
+      const screenHeight = portrait ? layout.visibleHeight : layout.height;
+      const fitScale = Math.min(layout.width / 390, layout.height / 844);
       const desktopMargin = 16;
       const fitWithMargins = Math.min(
-        (clientWidth - desktopMargin * 2) / 390,
-        (clientHeight - desktopMargin * 2) / 844,
+        (layout.width - desktopMargin * 2) / 390,
+        (layout.height - desktopMargin * 2) / 844,
       );
       // 작은 창은 여백 없이 맞추고, 원래 크기가 들어가면 1배는 확보한다.
       const desktopScale = Math.max(Math.min(1, fitScale), Math.min(1.5, fitWithMargins));
-      const scale = portrait ? clientWidth / 390 : desktopScale;
+      const scale = portrait ? layout.width / 390 : desktopScale;
       if (scale <= 0) return;
       const height = portrait ? screenHeight / scale : 844;
 
@@ -202,15 +229,34 @@ export function Stage({ children }: { children: ReactNode }) {
       stage.style.setProperty('--touch-size', `${44 / scale}px`);
       stage.style.transform = `scale(${scale})`;
       stage.toggleAttribute('data-compact', portrait && height < 780);
-      if (portrait) root.style.height = `${screenHeight}px`;
+      stage.toggleAttribute('data-name-keyboard', nameKeyboard);
+      if (portrait || nameKeyboard) root.style.height = `${screenHeight}px`;
       else root.style.removeProperty('height');
+
+      if (nameKeyboard) {
+        // iOS가 입력칸에 맞춰 화면을 밀면 배경과 제목의 화면상 위치를 보정한다.
+        const stageTop = (screenHeight - height * scale) / 2;
+        const pan = (viewport?.offsetTop ?? 0) + stageTop - stage.getBoundingClientRect().top;
+        stage.style.transform = `translateY(${pan}px) scale(${scale})`;
+        const keyboardInset = Math.max(0, (stageTop + height * scale - visibleHeight) / scale);
+        stage.style.setProperty('--lobby-keyboard-inset', `${keyboardInset}px`);
+      } else {
+        stage.style.removeProperty('--lobby-keyboard-inset');
+      }
+    };
+    const followKeyboard = () => {
+      if (nameKeyboard) fit();
     };
     fit();
     window.addEventListener('resize', fit);
+    window.addEventListener('scroll', followKeyboard);
     viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', followKeyboard);
     return () => {
       window.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', followKeyboard);
       viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', followKeyboard);
       root.style.removeProperty('height');
     };
   }, []);

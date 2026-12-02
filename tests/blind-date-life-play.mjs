@@ -43,7 +43,7 @@ let errorStatus = 0;
 try {
   if (build) await access(resolve(build, 'index.html'));
   source = await createServer({
-    mode: 'chapters', logLevel: 'error',
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve('out/vite-story-cache'),
     server: { ...address, middlewareMode: Boolean(build), hmr: false, watch: null, ...(build && { ws: false }) },
     plugins: [{ name: 'blank-story-fixture', configureServer(vite) {
       vite.middlewares.use('/fixture', (_req, res) => {

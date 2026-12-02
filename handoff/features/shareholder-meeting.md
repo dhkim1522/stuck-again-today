@@ -31,3 +31,5 @@
 - 앱 전체 54개 파일 550개, 서버 전체 6개 파일 63개와 양쪽 타입 검사를 통과했다. 앱 테스트는 35세 무참여, 예약 후 놓침, 돈을 쓰지 않는 참석·읽기, 45세 후속 조건, 관련 실제 주문 및 공시 시간순을 확인했다.
 - 일일 시간 이동의 이전 입력과 새 공시를 포함하는 입력을 서버에서 재생했다. 10:00 직전 보유 판과 10:00에 처음 산 판의 예약 자격을 구분했다.
 - 320px에서도 읽을 수 있게 예약 본문 아래에 주총 일시와 참석 조건을 나누고, 자격 상태를 따로 표시했다.
+- 같은 Chrome 320×568 기준 [이전 예약 카드](../../docs/screens/game-2.0/shareholder-meeting/before-320.png)와 [변경한 예약 카드](../../docs/screens/game-2.0/shareholder-meeting/after-320.png)를 비교했다. 일시가 한 줄에 나오고 조건이 다음 행에서 읽힌다.
+- 수채화는 [주총 접수대](../../src/assets/events/lifeShareholderMeeting.webp)와 [극장 매표대](../../src/assets/events/lifeShareholderCinema.webp) 두 장이다.

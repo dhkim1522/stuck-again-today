@@ -14,6 +14,7 @@ import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
 import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
 import type { LifeInput } from '../../src/engine/lifeVerification.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
@@ -82,6 +83,7 @@ export function validInput(v: unknown): v is LifeInput {
       (fields('step', 'option') && isBlindDateOption(v.option)));
     case 'career': return fields('choice') && isCareerChoice(v.choice);
     case 'bundle': return fields('step', 'choice') && isBundleStep(v.step) && isBundleChoice(v.step, v.choice);
+    case 'race': return fields('choice') && validRaceChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -216,6 +218,13 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;
+      break;
+    }
+    case 'race': {
+      const window = raceWeekendWindow(a, world, at, deadline, run.stories);
+      if (!window || !settleWeekendRace(a, world, at, input.choice)) return reject();
+      if (window.declined) run.stories.push(window.declined);
+      to = window.to;
       break;
     }
     case 'settle': {

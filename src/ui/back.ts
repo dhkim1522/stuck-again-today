@@ -9,6 +9,7 @@ import { eventArtFor } from '../data/eventArt.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { MONEY } from '../data/money.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
+import type { RaceResult } from '../data/weekendRace.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
@@ -31,6 +32,7 @@ export interface Away {
   /** 주말을 건너뛰고 일어난 아침인가 (요약의 딱지가 달라진다) */
   weekend?: boolean;
   weekendPlace?: WeekendPlace;
+  race?: RaceResult;
 }
 
 /** 장소를 고른 뒤 다시 열면, 다음 거래일에 한해 주말 요약을 복원한다. */
@@ -68,6 +70,8 @@ export interface BackSummary {
   /** 주말인가 (장이 쉰 날이 있다) */
   weekend: boolean;
   weekendPlace?: WeekendPlace;
+  race?: RaceResult;
+  cash: number;
   /** 딱지 옆 때: 돌아옴은 "6월 16일 화 · 나흘 만에", 주말은 쉰 날들 "6월 13일 토 ~ 14일 일" */
   when: string;
   before: number;
@@ -206,9 +210,16 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const parts: string[] = [];
   if (weekend) {
     let living = 0;
+    let coveredDays = 0;
     for (const e of ledger) {
       if (e.amount >= 0) continue;
-      if (e.kind === 'living') living += Math.max(e.amount, -MONEY.livingPerDay * closed.length);
+      if (e.kind === 'living') {
+        const days = Math.max(1, Number(e.note?.match(/^(\d+)일치/)?.[1]) || Math.round(-e.amount / MONEY.livingPerDay));
+        const through = game.world.calendar.epochDayOf(e.day);
+        const overlap = closed.filter(day => day > through - days && day <= through).length;
+        living += Math.round(e.amount * overlap / days);
+        coveredDays += overlap;
+      }
       if (e.kind === 'rent' || e.kind === 'card') {
         spent += e.amount;
         // 이름: 확인만 하는 카드는 돈 한 줄의 이름표("축의금"), 고르는 카드는 카드 제목 (선택지 이름은 "10만 원"처럼 금액이라)
@@ -218,7 +229,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
       }
     }
     spent += living;
-    if (living < 0) parts.unshift(`생활비 ${daysText(Math.round(-living / MONEY.livingPerDay))}`);
+    if (coveredDays > 0) parts.unshift(`생활비 ${daysText(coveredDays)}`);
   }
 
   // 주말: 쉬는 동안 나온 소식 중 내 종목에 닿는 것, 많아야 셋.
@@ -263,6 +274,8 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     gap: gapText(away.from, to, game.world),
     weekend,
     weekendPlace: weekend ? away.weekendPlace : undefined,
+    race: weekend ? away.race : undefined,
+    cash: p.cash,
     when: weekend ? rangeText(closed) : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,
     before: base,
     after,
@@ -274,7 +287,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     ongoing: ongoingHeadline(a, cond.events.ongoing, news, to, game.world),
     line: line?.line ?? null,
     nextDay,
-    ok: weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',
+    ok: away.race ? '확인' : weekend ? `${nextDay}요일 시작하기` : '하루 시작하기',
   };
 }
 

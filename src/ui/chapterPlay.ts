@@ -14,7 +14,9 @@ import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.
 import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
-import { blindDateFinalFacts } from './blindDate.ts';
+import { validRaceResult } from '../engine/weekendRace.ts';
+import { applyRaceWeekend } from './weekendRace.ts';
+import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleSelectionFact, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
@@ -49,7 +51,8 @@ function validPlay(p: Partial<PlayState> | undefined, startDay: number): p is Pl
     (!p.moments || (typeof p.moments === 'object' && Object.values(p.moments).every(Number.isSafeInteger))) &&
     (!p.momentShots || (typeof p.momentShots === 'object' && Object.values(p.momentShots).every(s => s && typeof s.scene === 'string'))) &&
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
-      Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace))) &&
+      Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace) &&
+      (p.weekendVisit.weekendPlace !== 'racecourse' || validRaceResult(p.weekendVisit.race)))) &&
     (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
     (!p.dailyArrival || (at(p.dailyArrival.at) &&
       ['settlement', 'news', 'card', 'story'].includes(p.dailyArrival.kind) &&
@@ -190,6 +193,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
       () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty }),
       result => result.ok ? shareholderTradeFacts(game, order.at, order.stock, result.qty, order.side) : []),
+    async race(expectedDay, choice) {
+      const result = await commitCommand(draft => applyRaceWeekend(draft, expectedDay, choice),
+        receipt => ({ kind: 'race', at: receipt.from, choice: receipt.race.choice }),
+        receipt => {
+          const declined = receipt.declined && declinedWeekendFact(game, receipt.from, receipt.declined);
+          return declined ? [{ ...declined, chapter: initial.chapter, age: initial.age }] : [];
+        });
+      return result?.race;
+    },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
       result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: 3 })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),

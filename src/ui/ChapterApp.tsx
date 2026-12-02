@@ -14,13 +14,18 @@ import { Opening } from './Opening.tsx';
 import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
 import { CharacterSetup } from './CharacterSetup.tsx';
 import { loadCompletedLives } from './chapterStore.ts';
-import { now } from './game.ts';
+import { now, type Game } from './game.ts';
 import { won } from './format.ts';
 import { saveOpen } from './phoneMode.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterJourney.css';
 
 type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending' | 'records' | 'ranking';
+
+function readyToFinish(game: Game): boolean {
+  const deadline = game.life?.deadline;
+  return !!deadline && !game.weekendVisit?.race && compareTime(now(game), deadline) >= 0;
+}
 
 export default function ChapterApp() {
   const [stage, setStage] = useState<LifeStage | null>(null);
@@ -99,7 +104,7 @@ export default function ChapterApp() {
       const next = result.stage;
       setStage(next);
       if (next?.phase === 'intro') setScreen('intro');
-      else if (next?.phase === 'playing' && next.game.life && compareTime(now(next.game), next.game.life.deadline) >= 0) {
+      else if (next?.phase === 'playing' && readyToFinish(next.game)) {
         await finish(next);
       } else if (next && endingFor(next)) setScreen('lobby');
       else if (next && next.phase !== 'playing') settled(next);
@@ -111,7 +116,7 @@ export default function ChapterApp() {
   useEffect(() => {
     if (stage?.phase !== 'playing' || problem || screen === 'loading') return;
     const check = () => {
-      if (stage.game.life && compareTime(now(stage.game), stage.game.life.deadline) >= 0) void finish(stage);
+      if (readyToFinish(stage.game)) void finish(stage);
     };
     const timer = window.setInterval(check, 350);
     document.addEventListener('visibilitychange', check);

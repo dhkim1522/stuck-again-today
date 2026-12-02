@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import home from '../assets/redesign/scenes/homeNight.png';
 import twoRoom from '../assets/redesign/scenes/homeNightTwo.png';
 import park from '../assets/weekend/park.png';
+import racecourse from '../assets/weekend/racecourse-card.webp';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { Icon } from './art.tsx';
@@ -14,7 +15,7 @@ import './weekend-place.css';
 
 type WeekendActivity = { place: WeekendPlace; art: string; cost: number; minutes: number; affordable: boolean };
 
-export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, onChoose, onDismiss, onReschedule }: {
+export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, onChoose, onDismiss, onReschedule, onRace, focusRace = false }: {
   nextDay: string;
   moved: boolean;
   appointment?: WeekendActivity;
@@ -23,12 +24,18 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [],
   onChoose: (place?: WeekendPlace) => void;
   onDismiss: () => void;
   onReschedule?: () => void;
+  onRace?: () => void;
+  focusRace?: boolean;
 }) {
   const first = useRef<HTMLButtonElement>(null);
+  const race = useRef<HTMLButtonElement>(null);
   const plans = appointment ? [appointment, ...activities] : activities;
   const firstPlan = plans.find(plan => plan.affordable);
-  useBackStep(true, 4, () => { if (!pending) onDismiss(); });
-  useLayoutEffect(() => first.current?.focus({ preventScroll: true }), []);
+  useBackStep(true, 4, () => { if (!pending) onDismiss(); }, true);
+  useLayoutEffect(() => {
+    if (focusRace && race.current) race.current.focus();
+    else first.current?.focus({ preventScroll: true });
+  }, [focusRace]);
 
   return (
     <div className={`event-layer life weekend-place-layer${devFlags.includes('still') ? ' still' : ''}`}>
@@ -73,6 +80,16 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [],
               </ActionButton>
             );
           })}
+          {onRace && (
+            <ActionButton variant="bare" ref={race} disabled={pending} className="weekend-place weekend-race-place" onClick={onRace}>
+              <span className="weekend-place-art"><img src={racecourse} alt="" /></span>
+              <span className="weekend-place-copy">
+                <span className="t11b">{WEEKEND_PLACES.racecourse.title}</span>
+                <span className="t9 sub">{WEEKEND_PLACES.racecourse.description}</span>
+              </span>
+              <Icon name="r" size={16} />
+            </ActionButton>
+          )}
         </div>
         <div className="weekend-place-actions">
           {onReschedule && <ActionButton disabled={pending} onClick={onReschedule}>날짜를 바꾼다</ActionButton>}

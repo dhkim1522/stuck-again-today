@@ -217,6 +217,11 @@ Promise<(ChoiceReceipt & { after?: string }) | undefined> {
   if (accepted) return { from, to: decision.to, minutes: decision.minutes, cash: decision.cost ? -decision.cost : 0, after: action?.after };
 }
 
+export function declinedWeekendFact(game: Game, at: GameTime, id: string) {
+  const window = weekendWindow(game, at);
+  if (window) return fact(id, 'choice', game.world.calendar.dateOf(at.day), BLIND_DATE_WEEKENDS[window.step].declined);
+}
+
 export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): Promise<GameTime | undefined> {
   const life = game.life;
   const from = now(game);

@@ -1,0 +1,281 @@
+// npm run build:chapters && node tests/weekend-race-play.mjs
+// TEST_BUILD may point to another 2.0 build. RACE_SITE can check a deployed build with the same local fixtures.
+// Both paths use fresh, isolated Chrome storage with no ranking enrollment.
+import assert from 'node:assert/strict';
+import { access } from 'node:fs/promises';
+import { createServer as createPortProbe } from 'node:net';
+import { resolve } from 'node:path';
+import { createServer, preview } from 'vite';
+import { launch, sleep } from './lib/chrome.mjs';
+
+const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
+const shots = resolve(process.env.RACE_SHOTS ?? 'out/weekend-race-check');
+const endpoint = { host: '127.0.0.1', port: 0 };
+const race = '.weekend-race';
+const receipt = '.back-race-result';
+const database = 'stuck-again-today-chapters';
+let browser;
+let app;
+let fixtures;
+let fixtureUrl;
+const elapsedKey = 'weekend-race-test-elapsed';
+
+try {
+  await access(resolve(build, 'index.html'));
+  fixtures = await createServer({
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve('out/vite-race-check'),
+    server: { ...endpoint, middlewareMode: true, hmr: false, watch: null, ws: false },
+    plugins: [{ name: 'race-fixture-page', configureServer(vite) {
+      vite.middlewares.use('/fixture', (_request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end('<!doctype html><title>Weekend race test fixture</title>');
+      });
+    } }],
+  });
+  app = await preview({
+    mode: 'chapters', logLevel: 'error', build: { outDir: build }, preview: endpoint,
+    plugins: [{ name: 'serve-race-fixtures-on-game-origin', configurePreviewServer(vite) {
+      vite.middlewares.use((request, response, next) => {
+        if (/^\/(?:fixture(?:\?|$)|src\/|node_modules\/|@)/.test(request.url)) fixtures.middlewares(request, response, next);
+        else next();
+      });
+    } }],
+  });
+  fixtureUrl = app.resolvedUrls.local[0];
+  const url = process.env.RACE_SITE ? new URL(process.env.RACE_SITE).href : fixtureUrl;
+  browser = await launch({ width: 390, height: 844, port: await freePort() });
+  const now = Date.now();
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `Date.now = () => ${now} + Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0)`,
+  });
+
+  const normal = await start(url, 'race-ticket');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '출전표 열기');
+  await browser.shot(resolve(shots, 'entries-390.png'));
+  await press('뒤로', race, true);
+  await waitFor('document.activeElement?.classList.contains("weekend-race-place")', '경마장 행 포커스 복귀');
+  const abandoned = await storedProgress();
+  assert.equal(abandoned.account.cash, normal.cash);
+  assert.equal(abandoned.play.clock.game.day, normal.day);
+  await press('경마장 가기', '.weekend-places', true);
+  await press('푸른별', race, true);
+  await press('금액 정하기', race);
+  await press('5,000원', race);
+  await press('5,000원 베팅하기', race);
+  await waitFor(`!!document.querySelector('${race}[data-phase="running"]')`, '경주 시작');
+  assert.equal(await browser.eval('document.querySelectorAll(".weekend-race-runner[data-horse]").length'), 4);
+  await browser.shot(resolve(shots, 'race-390.png'));
+  // 확정된 경주는 애니메이션 도중 재접속해도 새로 시작하지 않는다.
+  await browser.goto(url, 200);
+  await press('이어하기');
+  await waitFor(`!!document.querySelector('${receipt}')`, '이어하기에서 주말 경마 요약');
+  const after = await storedProgress();
+  assert.equal(after.play.clock.game.day, normal.day + 1);
+  assert.equal(after.play.clock.game.minute, 420);
+  const result = after.play.weekendVisit?.race;
+  assert.ok(result);
+  assert.deepEqual(result.choice, { horse: 3, stake: 5000 });
+  assert.equal(result.payout, 20500);
+  assert.equal(result.net, 15500);
+  assert.equal(after.account.cash, normal.nextCash + result.net);
+  assert.equal(after.account.ledger.filter(entry => entry.kind === 'race').length, 1);
+  assert.match(await browser.eval(`document.querySelector('${receipt}').innerText`), /15,500원/);
+  await checkConfirmation();
+  await waitForMorningScene();
+  await browser.shot(resolve(shots, 'settlement-390.png'));
+  await press('확인', '.back');
+  await waitFor(`!document.querySelector('${receipt}')`, '정산 닫기');
+  assert.equal((await storedProgress()).account.cash, after.account.cash);
+
+  const losing = await start(url, 'race-loss');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await press('바람결', race, true);
+  await press('금액 정하기', race);
+  await press('5,000원', race);
+  await press('5,000원 베팅하기', race);
+  await waitFor(`!!document.querySelector('${receipt}')`, '경주가 끝난 뒤 자동 복귀');
+  assert.match(await browser.eval(`document.querySelector('${receipt}').innerText`), /5,000원/);
+  const lost = await storedProgress();
+  assert.equal(lost.play.weekendVisit?.race?.net, -5000);
+  assert.equal(lost.account.cash, losing.nextCash - 5000);
+
+  await browser.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+  await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const lowCash = await start(url, 'race-watch', 3_000);
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '320px 관전 진입');
+  assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
+  await press('바람결', race, true);
+  assert.equal(await browser.eval(`Array.from(document.querySelectorAll('${race} button')).find(button => button.innerText.trim() === '금액 정하기')?.disabled`), true);
+  await browser.shot(resolve(shots, 'entries-320.png'));
+  await press('관전만 하기', race);
+  await waitFor(`!!document.querySelector('${receipt}')`, '움직임 줄이기의 관전 정산');
+  const watched = await storedProgress();
+  assert.deepEqual(watched.play.weekendVisit?.race?.choice, { horse: null, stake: 0 });
+  assert.equal(watched.account.cash, lowCash.nextCash);
+  await checkConfirmation();
+  await waitForMorningScene();
+  await browser.shot(resolve(shots, 'settlement-320.png'));
+  await browser.eval(`sessionStorage.setItem(${JSON.stringify(elapsedKey)}, '1350000')`);
+  await browser.goto(url, 200);
+  await press('이어하기');
+  await waitFor(`!!document.querySelector('${receipt}')`, '다음 거래일이 지난 뒤 미확인 경주 요약');
+  assert.match(await browser.text(), /다시 연 시각/);
+  assert.equal((await storedProgress()).account.ledger.filter(entry => entry.kind === 'race').length, 1);
+  await press('확인', '.back');
+  await waitFor(`!document.querySelector('${receipt}')`, '지난 경주의 정산 닫기');
+  await waitFor('document.querySelector(".hud .clock")?.innerText.includes("1월 20일")', '늦게 열린 판의 현재 날짜 복귀');
+
+  await browser.eval(`sessionStorage.removeItem(${JSON.stringify(elapsedKey)})`);
+  await start(url, 'race-before-chapter-close');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await press('관전만 하기', race);
+  await waitFor(`!!document.querySelector('${receipt}')`, '장 마감 복귀 검수의 경주 확정');
+  await browser.eval(`sessionStorage.setItem(${JSON.stringify(elapsedKey)}, '400000000')`);
+  await browser.goto(url, 200);
+  await press('이어하기');
+  await waitFor(`!!document.querySelector('${receipt}')`, '장 마감 때 미확인 경주 요약 우선');
+  await press('확인', '.back');
+  await waitFor('!!document.querySelector(".chapter-interlude")', '경주 요약을 읽은 뒤 나이 전환');
+  console.log('주말 경마장 390×844 및 320×568 통과 (뒤로, 손익, 시간, 새로고침, 장시간 복귀, 관전, 확인 버튼)');
+} finally {
+  browser?.close();
+  await app?.close();
+  await fixtures?.close();
+}
+
+async function freePort() {
+  const probe = createPortProbe();
+  return new Promise((done, fail) => {
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(error => error ? fail(error) : done(port));
+    });
+  });
+}
+
+async function waitFor(expression, label) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const result = await browser.eval(expression);
+    if (result) return result;
+    await sleep(100);
+  }
+  throw new Error(`${label}\n${(await browser.text()).slice(0, 1400)}`);
+}
+
+async function press(label, scope = '#stage, #root', partial = false) {
+  const point = await waitFor(`(${buttonPoint})(${JSON.stringify({ label, scope, partial })})`, label);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await browser.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+}
+
+function buttonPoint({ label, scope, partial }) {
+  const controls = [...document.querySelectorAll(scope)].flatMap(root => [...root.querySelectorAll('button')]);
+  const button = controls.find(el => {
+    const text = el.getAttribute('aria-label') || el.innerText.trim();
+    return !el.disabled && el.getClientRects().length && (partial ? text.includes(label) : text === label);
+  });
+  if (!button) return null;
+  button.scrollIntoView({ block: 'nearest' });
+  const box = button.getBoundingClientRect();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+}
+
+async function checkConfirmation() {
+  const size = await browser.eval(`(() => {
+    const row = document.querySelector('.back-summary-actions');
+    const button = [...row.querySelectorAll('button')].find(button => button.innerText.trim() === '확인');
+    const box = button.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(row);
+    const scale = row.getBoundingClientRect().width / row.offsetWidth;
+    const contentWidth = (row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) * scale;
+    return { width: box.width, height: box.height, contentWidth };
+  })()`);
+  assert.ok(size.height >= 44 && Math.abs(size.contentWidth - size.width) <= 1, JSON.stringify(size));
+}
+
+async function waitForMorningScene() {
+  await waitFor(`(() => {
+    const scene = document.querySelector('#scene');
+    const cover = document.querySelector('.cover');
+    if (!scene || !cover || Number(getComputedStyle(cover).opacity) > 0.01) return false;
+    const colors = scene.getContext('2d').getImageData(25, 70, 24, 24).data;
+    return colors.some((channel, index) => index % 4 !== 3 && channel > 45);
+  })()`, '본편 아침 장면 로드');
+}
+
+async function start(url, runId, cash = null) {
+  await browser.goto(fixtureUrl + 'fixture', 150);
+  const state = await browser.eval(`(${seed})(${JSON.stringify(database)}, ${JSON.stringify(runId)}, ${JSON.stringify(cash)}, (${slot}))`);
+  if (url !== fixtureUrl) {
+    const isolatedSave = await storedProgress();
+    await browser.goto(url, 300);
+    await browser.eval(`(${slot})(${JSON.stringify(database)}, ${JSON.stringify(isolatedSave)})`);
+  }
+  await browser.goto(url, 200);
+  await press('이어하기');
+  return state;
+}
+
+function storedProgress() {
+  return browser.eval(`(${slot})(${JSON.stringify(database)})`);
+}
+
+async function slot(database, value) {
+  const db = await new Promise((done, fail) => {
+    const request = indexedDB.open(database, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('progress');
+    request.onsuccess = () => done(request.result);
+    request.onerror = () => fail(request.error);
+  });
+  try {
+    return await new Promise((done, fail) => {
+      const transaction = db.transaction('progress', value ? 'readwrite' : 'readonly');
+      const store = transaction.objectStore('progress');
+      const result = value ? store.put(value, 'current') : store.get('current');
+      transaction.oncomplete = () => done(result.result);
+      transaction.onabort = () => fail(transaction.error);
+      transaction.onerror = () => fail(transaction.error);
+    });
+  } finally { db.close(); }
+}
+
+async function seed(database, runId, cash, writeSlot) {
+  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress },
+    { newGame, playState }, { sync }, { weekday }, { chapterDeadline }] = await Promise.all([
+    import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
+    import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
+    import('/src/engine/calendar.ts'), import('/src/engine/chapterLife.ts'),
+  ]);
+  const market = lifeMarkets[0];
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('경마장 검수', market.entryDate, world);
+  const cutoff = chapterDeadline(world.calendar, game.account.startDay);
+  game.account.lifeEventAge = 29;
+  game.account.lifeEventDays = cutoff.day - game.account.startDay + 1;
+  let day = game.account.startDay;
+  while (weekday(world.calendar.epochDayOf(day)) !== 5) day++;
+  const at = { day, minute: 21 * 60 };
+  sync(game.account, world, at);
+  if (cash !== null) {
+    game.account.base += cash - game.account.cash;
+    game.account.cash = cash;
+  }
+  const start = createChapterProgress(runId, { market, age: 29, target: 0 }, game.account);
+  game.clock = { game: at, real: Date.now(), speed: 1 };
+  game.lastSeen = { at, total: game.account.cash };
+  game.seen.push(...game.account.days.map(day => `settle:${day.day}`));
+  const forecast = structuredClone(game.account);
+  sync(forecast, world, { day: day + 1, minute: 420 });
+  await writeSlot(database, { ...start, account: game.account, facts: [], play: playState(game) });
+  return { day, cash: game.account.cash, nextCash: forecast.cash };
+}

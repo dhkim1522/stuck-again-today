@@ -1,3 +1,4 @@
+import type { RaceChoice } from '../data/weekendRace.ts';
 import type { TIME } from '../data/time.ts';
 import type { GameTime } from './clock.ts';
 import type { BlindDateOption, BlindDateStep } from './blindDateWindows.ts';
@@ -20,6 +21,7 @@ export type LifeInput =
   | { kind: 'story'; at: GameTime; step: BlindDateStep; option: BlindDateOption }
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice }
+  | { kind: 'race'; at: GameTime; choice: RaceChoice }
   | { kind: 'settle'; at: GameTime; expectedCash: number };
 
 export interface LifeEnrollment {

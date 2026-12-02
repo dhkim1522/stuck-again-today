@@ -5,6 +5,7 @@ import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
+import { settleWeekendRace } from '../../src/engine/weekendRace.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
@@ -83,6 +84,16 @@ for (const market of lifeMarkets) {
     const card = a.cards.find(card => card.pending)!;
     assert(chooseCard(a, card.key, 1, dinner));
     await accept({ kind: 'card', at: dinner, key: card.key, pick: 1 });
+    const friday = { day: entryDay + 4, minute: TIME.afterClose };
+    const elapsed = (friday.day - dinner.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + friday.minute - dinner.minute;
+    now += elapsed * TIME.realMsPerGameMinuteAt1x / 2;
+    const race = { kind: 'race', at: friday, choice: { horse: 3, stake: 5000 } } as const;
+    sync(a, world, friday);
+    assert.equal(settleWeekendRace(a, world, friday, race.choice)?.net, 15500);
+    await accept(race);
+    assert.equal((await send(race, seq)).status, 200);
+    assert.equal((await send({ ...race, choice: { horse: null, stake: 0 } }, seq)).status, 409);
+    assert.equal((await send(race)).status, 422);
   }
   // Simulate real absence only via the local Worker clock. All market days, life
   // events, holding sales and chapter deadline still use the production engine.

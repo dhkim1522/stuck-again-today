@@ -21,3 +21,7 @@
 그림은 기존 시험실과 물류센터 수채화를 참고해 ImageGen으로 제작했다. [결말 네 컷](../../docs/screens/game-2.0/market-news-watercolors/four-outcomes.webp) · [제작 프롬프트](../../docs/screens/game-2.0/market-news-watercolors/prompts.txt)
 - 독립 Chrome에서 15:30과 15:31의 경계를 비교했다. 마감 기사는 15:31에 한 건만 노출됐다. 기사에서 종목을 열어 정규장 종가와 애프터 가격을 따로 읽고 키보드로 차트의 15:30 봉을 선택해 두 종목의 종가를 다시 대조했다. 결말 네 가지 모두 이미지 디코딩, 대체 설명, 종목 진입과 뉴스 복귀를 통과했다.
 - 구판 실플레이에서 같은 사건의 대표 그림과 ‘공식 발표’ 도장을 다시 열었고 도감에 ‘결말 2개 중 1개’가 유지됐다. [브라우저 재현](../../tests/chapter-market-news-watercolors-check.mjs) · [320px 마감 기사](../../docs/screens/game-2.0/market-news-watercolors/close-report-jan29-320.png) · [390px 마감 기사](../../docs/screens/game-2.0/market-news-watercolors/close-report-feb27-390.png)
+
+## 공개 반영
+
+2026-12-03 병합 커밋 `8d76849`를 [공개 게임](https://stuck-again-today.dhplay.workers.dev/)에 배포했다. Worker 버전은 `9ca7f19c-8ad7-4195-91b2-329cea6eb066`이다. 공개 Chrome 320×568·390×844에서 네 결말의 15:31 마감 기사, 수채화와 대체 설명, 관련 종목 상세, 뉴스 복귀를 재현했다. 15:30 이전 중복·조기 노출은 없었고 1월 29일과 2월 27일 기사에 기재된 종가가 해당 15:30 분봉과 일치했다.

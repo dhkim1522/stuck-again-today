@@ -23,6 +23,16 @@
       "verification": { "native_scale_reviewed": true, "in_engine_reviewed": false, "technical_checks_passed": true, "approved_by": "" }
     },
     {
+      "id": "racecourse-portrait",
+      "role": "세로 전체 화면 경마장 배경",
+      "path": "racecourse-portrait.webp",
+      "status": "review",
+      "technical": { "dimensions": "390x845", "alpha": false, "anchor": "center", "frames": 1, "filtering": "nearest" },
+      "visual_locks": ["화면 전체 채움", "수평 울타리", "황토 주로", "낮 풍경"],
+      "source": { "kind": "generated", "url_or_tool": "OpenAI ImageGen", "created_at": "2026-12-02", "license": "배포 단계 확인 예정", "prompt_or_source_record": "README.md#전체-화면-세로-배경-2026-12-02" },
+      "verification": { "native_scale_reviewed": true, "in_engine_reviewed": false, "technical_checks_passed": true, "approved_by": "" }
+    },
+    {
       "id": "racehorse",
       "role": "말과 기수 대표 자세",
       "path": "racehorse.png",

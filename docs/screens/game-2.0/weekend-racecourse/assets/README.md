@@ -29,3 +29,11 @@
 > Use case: stylized-concept. Asset type: single transparent 2D pixel-art game sprite, intended at approximately 48×32 pixels. Reference image establishes warm chestnut horse and bright jockey colors, sunny pixel art style. One galloping chestnut racehorse with jockey leaning forward, exact side profile facing right, entire silhouette visible with a little transparent margin. Clear simple recognizable horse anatomy and four legs in motion, vivid blue and yellow jockey. Consistent crisp pixel clusters, no ground, no shadow, no scenery, no text, no number, no border, no watermark. Transparent background.
 
 참조: 위 카드 시안. 생성 도구의 투명 배경 옵션 사용.
+
+### 전체 화면 세로 배경 (2026-12-02)
+
+`racecourse-portrait.webp`는 390×845 RGB 무손실 WebP이며 9:19.5 비율의 전체 화면 시안이다. OpenAI 내장 ImageGen으로 생성한 852×1846 원본을 크롭 없이 nearest-neighbor 축소했다. `asset_report.py --expect-size 390x845 --json` 통과. `racecourse-portrait-native-check.png`에서 320×693과 390×845 실제 표시 크기를 나란히 확인했다. 풍경과 레일은 상단 약 37%, 수평 주로는 하단 약 63%를 차지한다. 생성 그림 특유의 중간색이 존재하므로 엄격한 단일 도트 격자 에셋은 아니다. 사용자 승인과 실제 게임에서 말·UI 중첩 검수 전 시안이다.
+
+참조: `racecourse-track.webp`, `racecourse-card.webp`, 사용자 확정 `dayAlley` 렌더. 사전 생성 AI 그림으로, 제품 반영과 라이선스 적합성은 프로젝트 배포 절차에서 확인한다.
+
+> Use case: stylized-concept. Asset: full-bleed portrait mobile game racetrack background, approximately 9:19.5. Images 1 and 2 are the existing racecourse palette and mood; image 3 is the game's approved pixel-art style reference. Create a sunny Korean racecourse viewed straight from the side. Restrict blue sky, layered distant hills, trees and grandstand to the top 32–38% of the image; a white horizontal rail separates them from the track. The lower 60% is a broad, uninterrupted ochre dirt racetrack with subtle horizontal texture. All racing lanes and rails run perfectly horizontally from left edge to right edge, with no curved perspective, so independently overlaid horses can run across them. Keep top and bottom edges visually calm for UI safe areas. Rich crisp pixel clusters, sunny warm daylight, distant cool blue-green depth, consistent with references. The background fills every edge. No horses, people in track, numbers, letters, signage, logos, UI, boxes, panels, frames, borders or watermark.

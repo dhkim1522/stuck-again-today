@@ -27,6 +27,7 @@ export type LifeInput =
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }
+  | { kind: 'designatedDrive'; at: GameTime }
   | { kind: 'settle'; at: GameTime; expectedCash: number };
 
 export interface LifeEnrollment {

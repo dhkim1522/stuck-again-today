@@ -24,7 +24,8 @@ type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending
 
 function readyToFinish(game: Game): boolean {
   const deadline = game.life?.deadline;
-  return !!deadline && !game.weekendVisit?.race && compareTime(now(game), deadline) >= 0;
+  return !!deadline && !game.weekendVisit?.race && !game.designatedDrive && !game.confirmingDesignatedDrive &&
+    compareTime(now(game), deadline) >= 0;
 }
 
 export default function ChapterApp() {

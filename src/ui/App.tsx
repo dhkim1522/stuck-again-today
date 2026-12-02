@@ -2,7 +2,7 @@
 // 시안: docs/pixel/flow.src.html(처음 시작, 취침), day.src.html(하루 흐름), settings.src.html(장면 위 아이콘·설정), notebook.src.html(수첩)
 
 import { chapterEdition, chapterTestMode } from '../edition.ts';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import { STOCKS } from '../data/stocks.ts';
@@ -10,6 +10,7 @@ import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceChoice, RaceResult } from '../data/weekendRace.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
+import { designatedDriveReceipt } from '../engine/designatedDriver.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
@@ -44,6 +45,8 @@ import { chooseLifeStoryCard, lifeStoryCardCandidates, type LifeStoryCardDetails
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
+import { canDriveTonight } from './designatedDriver.ts';
+import { DesignatedDriverOffer, DesignatedDriverReceipt, DesignatedDriverScene } from './DesignatedDriver.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
@@ -650,7 +653,14 @@ export function Play({ game, firstMorning, onLobby }: {
   firstMorning: boolean;
   onLobby: () => void;
 }) {
+  const [driveReceipt, setDriveReceipt] = useState<ChoiceReceipt | undefined>(() =>
+    game.designatedDrive && designatedDriveReceipt(game.designatedDrive));
+  const [driveSaving, setDriveSaving] = useState(false);
+  const [driving, setDriving] = useState(false);
+  const driveBusy = !!driveReceipt || driveSaving;
+  const endDriving = useCallback(() => setDriving(false), []);
   const [t, setT] = useState<GameTime>(() => {
+    if (driveReceipt) return driveReceipt.to;
     const visit = game.weekendVisit;
     // 미확인 경주는 저장된 아침 거래일의 영수증부터 보여 준다.
     if (visit?.race) return { day: visit.from.day + 1, minute: TIME.wakeMinute };
@@ -681,7 +691,8 @@ export function Play({ game, firstMorning, onLobby }: {
     return () => document.removeEventListener('visibilitychange', vis);
   }, [game]);
   const [away, setAway] = useState<Away | null>(() =>
-    weekendAwayFor(game, t) ?? (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
+    driveReceipt ? null : weekendAwayFor(game, t) ??
+      (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
   const [raceDay, setRaceDay] = useState<number | null>(null);
@@ -721,10 +732,10 @@ export function Play({ game, firstMorning, onLobby }: {
   const sleepButton = useRef<HTMLButtonElement>(null);
   const restoreSleepFocus = useRef(false);
   useLayoutEffect(() => {
-    if (weekendOpen || !restoreSleepFocus.current) return;
+    if (weekendOpen || driveBusy || !restoreSleepFocus.current) return;
     restoreSleepFocus.current = false;
-    sleepButton.current?.focus({ preventScroll: true });
-  }, [weekendOpen]);
+    if (!away) sleepButton.current?.focus({ preventScroll: true });
+  }, [weekendOpen, driveBusy, away]);
   /** 잠자는 사이 주말·공휴일을 건너뛰면 아침에 주마등 */
   const weekendAway = useRef<Away | null>(null);
   const sleepAway = (from: GameTime) => {
@@ -958,8 +969,8 @@ export function Play({ game, firstMorning, onLobby }: {
   >(null);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
-    if (!document.hidden && !away && !anim && !choice && !raceOpen && !skipping.current) touch(game, t);
-  }, [t, away, anim, choice, raceOpen, game]);
+    if (!document.hidden && !away && !anim && !choice && !raceOpen && !driveBusy && !skipping.current) touch(game, t);
+  }, [t, away, anim, choice, raceOpen, driveBusy, game]);
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
@@ -995,7 +1006,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => {
     if (missedCareerFact(game, t) || bundleMissedFacts(game, t).length) void save(game);
   }, [game, t]);
-  const guideCovered = attentionOpen || weekendOpen || raceOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
+  const guideCovered = attentionOpen || weekendOpen || raceOpen || driveBusy || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -1005,35 +1016,38 @@ export function Play({ game, firstMorning, onLobby }: {
   }, [open, game]);
   const watched = useRef(t);
   const prev = useRef(t);
+  const returnToCurrentTime = useCallback(() => {
+    const last = game.lastSeen;
+    const at = tick(game);
+    if (last && isAway(last.at, at)) {
+      // 비운 동안의 기사는 요약과 뉴스 탭으로 읽고, 장면은 돌아온 시각에서 이어 간다.
+      watched.current = at;
+      prev.current = at;
+      setQueue([]);
+      quietNews.current.clear();
+      const weekend = weekendAway.current ?? weekendAwayFor(game, at);
+      weekendAway.current = null;
+      setAway(current => {
+        if (current && (!current.weekend || at.day === current.from.day + 1)) return current;
+        if (weekend && at.day === weekend.from.day + 1) return weekend;
+        return { from: last.at, fromTotal: last.total };
+      });
+    }
+    setT(at);
+  }, [game]);
   useEffect(() => {
     const visibility = () => {
-      if (skipping.current || raceOpen || raceSummaryOpen) return;
+      if (skipping.current || raceOpen || raceSummaryOpen || game.designatedDrive || game.confirmingDesignatedDrive) return;
       if (document.hidden) {
         save(game);
         return;
       }
-      const last = game.lastSeen;
-      const at = tick(game);
-      if (last && isAway(last.at, at)) {
-        // 비운 동안의 기사는 요약과 뉴스 탭으로 읽고, 장면은 돌아온 시각에서 이어 간다.
-        watched.current = at;
-        prev.current = at;
-        setQueue([]);
-        quietNews.current.clear();
-        const weekend = weekendAway.current ?? weekendAwayFor(game, at);
-        weekendAway.current = null;
-        setAway((current) => {
-          if (current && (!current.weekend || at.day === current.from.day + 1)) return current;
-          if (weekend && at.day === weekend.from.day + 1) return weekend;
-          return { from: last.at, fromTotal: last.total };
-        });
-      }
-      setT(at);
+      returnToCurrentTime();
     };
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
-  }, [game, raceOpen, raceSummaryOpen]);
-  const sceneBusy = !!(attentionOpen || weekendOpen || raceOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  }, [game, raceOpen, raceSummaryOpen, returnToCurrentTime]);
+  const sceneBusy = !!(attentionOpen || weekendOpen || raceOpen || driveBusy || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1119,7 +1133,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || attentionOpen || weekendOpen || raceOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || attentionOpen || weekendOpen || raceOpen || driveBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // A requested arrival is already saved. Reopen its article until dismissed, even after a reload.
     const arrival = game.dailyArrival;
     if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
@@ -1312,13 +1326,13 @@ export function Play({ game, firstMorning, onLobby }: {
 
   // 시계: 현실 1초마다 지금 게임 시각으로
   useEffect(() => {
-    if (raceOpen || raceSummaryOpen) return;
+    if (raceOpen || raceSummaryOpen || driveBusy) return;
     const id = setInterval(() => {
       // 생활 선택의 영수증에서 출발과 도착 사이 소식을 먼저 모은다.
-      if (!deciding.current && !skipping.current) setT(tick(game));
+      if (!deciding.current && !skipping.current && !game.designatedDrive && !game.confirmingDesignatedDrive) setT(tick(game));
     }, 1000);
     return () => clearInterval(id);
-  }, [game, raceOpen, raceSummaryOpen]);
+  }, [game, raceOpen, raceSummaryOpen, driveBusy]);
 
   // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 바로 어두워진다
   useEffect(() => {
@@ -1399,6 +1413,8 @@ export function Play({ game, firstMorning, onLobby }: {
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
+  const canDrive = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
+    !activeGuide && !coaching && canDriveTonight(game, t);
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
   const life = game.life;
@@ -1411,7 +1427,7 @@ export function Play({ game, firstMorning, onLobby }: {
     // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
     // 다음 소식까지 감는 동안은 누른 때의 곡 그대로 (시간대마다 곡이 빠르게 바뀌지 않게)
     song: raceOpen ? null : anim ? (anim.work ? songAt(anim.fromMinute) : null) : away || (retired && t.minute >= TIME.preOpen) ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
-    duck: !!(weekendOpen || storyOpen || shown || card || settle || fork || join),
+    duck: !!(weekendOpen || storyOpen || shown || card || settle || fork || join || (driveReceipt && !driving)),
     ctx: {
       day: t.day,
       minute: t.minute,
@@ -1679,11 +1695,37 @@ export function Play({ game, firstMorning, onLobby }: {
     }
   };
   const sleepNow = () => {
+    if (game.designatedDrive || game.confirmingDesignatedDrive) return;
     const at = now(game);
     if (at.day !== t.day) return;
     setFocusRacePlace(false);
     if (canChooseWeekend(game, at) || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
+  };
+  const takeDesignatedDrive = async () => {
+    if (!canDrive || !game.commands || driveSaving) return;
+    setDriveSaving(true);
+    try {
+      const receipt = await game.commands.drive(t.day);
+      if (!receipt) return;
+      setT(receipt.to);
+      setDriving(!reducedMotion());
+      setDriveReceipt(receipt);
+    } finally {
+      setDriveSaving(false);
+    }
+  };
+  const confirmDesignatedDrive = async () => {
+    if (!driveReceipt || driveSaving || !game.commands) return;
+    setDriveSaving(true);
+    try {
+      if (!await game.commands.confirmDrive()) return;
+      restoreSleepFocus.current = true;
+      setDriveReceipt(undefined);
+      returnToCurrentTime();
+    } finally {
+      setDriveSaving(false);
+    }
   };
   const openWeekendRace = () => {
     const at = now(game);
@@ -1985,7 +2027,7 @@ export function Play({ game, firstMorning, onLobby }: {
     setCard({ ...sample, preview: true });
   };
 
-  const playBlocked = attentionOpen || !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending || raceSummaryOpen;
+  const playBlocked = attentionOpen || !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending || raceSummaryOpen || driveBusy;
   const summaryOpen = !!away && !anim;
   const settlementCovered = playBlocked || summaryOpen || !!shown || !!cardPv;
   useEffect(() => {
@@ -2117,6 +2159,7 @@ export function Play({ game, firstMorning, onLobby }: {
           잠자기
         </SceneActionButton>
       )}
+      {canDrive && <DesignatedDriverOffer rain={cond.weather === 'rain'} onTake={() => void takeDesignatedDrive()} />}
       {life && game.commands && t.minute < TIME.afterClose && !firstDayPhase && !sceneBusy ? (
         <div className="daily-actions">
           {canSkipToday ? <div className="morning-actions">
@@ -2319,6 +2362,10 @@ export function Play({ game, firstMorning, onLobby }: {
       )}
       </div>
       {raceSummaryOpen && backView}
+      {driveReceipt && (driving
+        ? <DesignatedDriverScene receipt={driveReceipt} rain={cond.weather === 'rain'}
+          date={dateLabel(game.world.calendar.dateOf(driveReceipt.from.day))} onDone={endDriving} />
+        : <DesignatedDriverReceipt receipt={driveReceipt} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />)}
       {attentionOpen && <DailyAttention game={game} at={t} stories={cond.events.ongoing} close={closeAttention} next={() => void dailyStop()} />}
       {skipWarning && (
         <div className="event-layer set-layer">

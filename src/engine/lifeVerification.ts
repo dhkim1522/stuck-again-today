@@ -7,16 +7,17 @@ import type { BundleChoice, BundleStep } from './lifeStoryBundle.ts';
 
 /** Cash and settlement ruleset for comparable rankings. Clock rates are versioned per run. */
 export const LIFE_RULESET = 'life-cash-annual-v1';
-export const CURRENT_LIFE_STORY_SET = 4;
+export const CURRENT_LIFE_STORY_SET = 5;
 
-export type LifeStorySet = 1 | 2 | 3 | typeof CURRENT_LIFE_STORY_SET;
+export type LifeStorySet = 1 | 2 | 3 | 4 | 5;
 
 export type LifeInput =
   | { kind: 'start'; speed: number; msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x }
   | { kind: 'clockUpgrade'; at: GameTime }
   | { kind: 'work' | 'skip'; at: GameTime }
   | { kind: 'sleep'; at: GameTime; weekendAlternative?: true }
-  | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet?: Exclude<LifeStorySet, 1> }
+  | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet?: 2 | 3 | 4 }
+  | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet: 5; legacyReunionMissed?: true }
   | { kind: 'speed'; at: GameTime; speed: number }
   | { kind: 'buy' | 'sell'; at: GameTime; stock: string; qty: number }
   | { kind: 'card'; at: GameTime; key: string; pick: 0 | 1 }
@@ -25,7 +26,7 @@ export type LifeInput =
   | { kind: 'story'; at: GameTime; step: BlindDateStep; accept: false; weekendAlternative: true }
   | { kind: 'story'; at: GameTime; step: BlindDateStep; option: BlindDateOption }
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
-  | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice }
+  | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice; storySet?: 5 }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }
   | { kind: 'designatedDrive'; at: GameTime }
   | { kind: 'settle'; at: GameTime; expectedCash: number };

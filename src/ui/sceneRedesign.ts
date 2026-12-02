@@ -4,6 +4,7 @@ const sources = import.meta.glob([
   '../assets/redesign/scenes/*.{png,webp}',
   '!../assets/redesign/scenes/dayAlley.png',
   '!../assets/redesign/scenes/deskSneak.png',
+  '!../assets/redesign/scenes/nightClearCar.png',
   '!../assets/redesign/scenes/specialLimitUp.png',
 ], {
   query: '?url',
@@ -12,6 +13,10 @@ const sources = import.meta.glob([
 }) as Record<string, string>;
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, path.lastIndexOf('.'));
 const sceneImages = new Map(Object.entries(sources).map(([path, url]) => [nameOf(path), url]));
+
+// 퇴근길과 대리운전은 맑은 날 차 안 그림을 함께 쓴다.
+export const clearNightCarImage = import.meta.env.BASE_URL + 'assets/designated-driver-night-clear.webp';
+sceneImages.set('nightClearCar', clearNightCarImage);
 
 const SCENE_FAMILIES: [RegExp, string][] = [
   [/^special(?:LimitUp|Payday).*Car$/, 'nightClearCar'],
@@ -109,11 +114,29 @@ function shadeScene(g: CanvasRenderingContext2D, scene: string): void {
   }
 }
 
-// 390×844 원화에서 빗방울이 보이는 유리 영역. 창틀과 실내 소품 위에는 그리지 않는다.
-const WEATHER_WINDOWS: Record<string, ReadonlyArray<readonly [number, number, number, number]>> = {
-  dayOffice: [[0, 170, 32, 210], [54, 195, 64, 167], [132, 238, 76, 102]],
-  homeNight: [[82, 158, 238, 170]],
-  homeNightTwo: [[87, 198, 94, 148], [193, 198, 98, 154]],
+// 390×844 원화의 유리 영역. 창틀, 실내 소품과 자동차의 거울은 제외한다.
+type Point = readonly [x: number, y: number];
+type Glass = readonly [Point, Point, Point, ...Point[]];
+const pane = (left: number, top: number, right: number, bottom: number): Glass =>
+  [[left, top], [right, top], [right, bottom], [left, bottom]];
+
+const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
+  dayOffice: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
+  wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
+  wakeMorningTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
+  homeNight: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
+    [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
+  homeNightTwo: [
+    [[87, 198], [181, 198], [181, 376], [116, 376], [106, 360], [97, 352], [87, 349]],
+    pane(193, 198, 289, 377),
+  ],
+  subwayGrip: [[[190, 255], [389, 187], [389, 405], [190, 387]]],
+  morningSubway: [[[0, 220], [117, 225], [120, 348], [0, 359]]],
+  morningSubwayCar: [[[22, 177], [51, 161], [348, 151], [348, 169], [295, 177], [286, 194],
+    [287, 224], [389, 228], [389, 494], [118, 509], [42, 521], [24, 476], [12, 397], [13, 220]]],
+  nightClearCar: [[[62, 168], [95, 152], [339, 135], [339, 160], [309, 171], [296, 182],
+    [294, 213], [307, 225], [389, 224], [389, 506], [73, 524], [60, 497], [47, 277]]],
+  nightRainCar: [[[53, 151], [267, 140], [267, 224], [389, 224], [389, 503], [63, 519], [51, 480]]],
 };
 
 function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, t: number): void {
@@ -133,16 +156,25 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
   if (!snow && !rain && !petals && !leaves) return;
   const { width: w, height: h } = g.canvas;
   const windows = WEATHER_WINDOWS[asset];
-  const indoor = !!windows || /^wakeMorning|^morningSubway|^subwayGrip/.test(scene) || scene.endsWith('Car');
+  let bottom = h;
   if (windows) {
+    const scaleX = w / 390;
+    const scaleY = h / 844;
+    bottom = 0;
     g.save();
     g.beginPath();
-    for (const [x, y, width, height] of windows) {
-      g.rect(x * w / 390, y * h / 844, width * w / 390, height * h / 844);
+    for (const [[startX, startY], ...points] of windows) {
+      g.moveTo(startX * scaleX, startY * scaleY);
+      bottom = Math.max(bottom, startY);
+      for (const [x, y] of points) {
+        g.lineTo(x * scaleX, y * scaleY);
+        bottom = Math.max(bottom, y);
+      }
+      g.closePath();
     }
     g.clip();
+    bottom = Math.ceil(bottom * scaleY);
   }
-  const bottom = indoor ? Math.round(h * (windows ? 0.45 : 0.39)) : h;
   g.fillStyle = snow ? '#e2ecff9e' : rain ? '#b9d6f859' : petals ? '#fec3db9e' : '#e2b479a8';
   const count = rain ? 112 : snow ? 64 : 26;
   for (let i = 0; i < count; i++) {
@@ -154,7 +186,7 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
     if (rain && i % 3 === 0) g.fillRect(x - 1, y + 4, 1, 2);
   }
   if (windows) g.restore();
-  if (!rain || indoor) return;
+  if (!rain || windows) return;
   for (let i = 0; i < 14; i++) {
     const phase = (t * (0.7 + i % 3 * 0.19) + i * 0.27) % 1;
     if (phase > 0.64) continue;

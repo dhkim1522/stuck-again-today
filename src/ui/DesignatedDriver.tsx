@@ -5,6 +5,7 @@ import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { signedWon } from './format.ts';
 import { reducedMotion } from './motion.ts';
+import { clearNightCarImage } from './sceneRedesign.ts';
 import type { ChoiceReceipt } from './game.ts';
 import { ActionButton, ActionRow, Panel } from './UiChrome.tsx';
 import './designated-driver.css';
@@ -12,7 +13,7 @@ import './designated-driver.css';
 const DRIVE_MS = 3500;
 
 function driveArt(rain: boolean) {
-  return import.meta.env.BASE_URL + (rain ? 'assets/designated-driver-night.webp' : 'assets/designated-driver-night-clear.webp');
+  return rain ? import.meta.env.BASE_URL + 'assets/designated-driver-night.webp' : clearNightCarImage;
 }
 
 export function DesignatedDriverOffer({ rain, onTake }: { rain: boolean; onTake: () => void }) {

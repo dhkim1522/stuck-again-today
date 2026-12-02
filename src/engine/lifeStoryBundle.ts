@@ -3,6 +3,7 @@ import {
 } from '../data/lifeStoryBundle.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
+import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -10,7 +11,8 @@ import { dateToEpochDay, epochDayToDate, weekday, type Calendar } from './calend
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { blindDateRelationship, weekendAfter } from './blindDateWindows.ts';
 import { specialDaysOf } from './conditions.ts';
-import { canStartRelationship, isRomanceBundle } from './romanceRelationships.ts';
+import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
+import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
@@ -88,8 +90,8 @@ function calendarWeekend(calendar: Calendar, startDay: number, date: string) {
   return { from, until: sleep(from), weekendDate: saturday };
 }
 
-function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar): Timing {
-  const { start, minute, days, booking } = card;
+function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar, start = card.start): Timing {
+  const { minute, days, booking } = card;
   if ('fixed' in start) return {
     from: { day: calendar.indexOf(start.fixed), minute },
     until: { day: calendar.indexOf(start.end), minute: card.untilMinute ?? TIME.afterClose },
@@ -105,16 +107,18 @@ function pickTiming(card: BundleCard, startDay: number, deadline: GameTime, cale
     ...(booking ? { bookingDate: calendarWeekend(calendar, startDay, booking).weekendDate } : {}) };
 }
 
-function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar) {
+function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, deadline: GameTime, calendar: Calendar,
+  legacyReunion: boolean,
+) {
   let dates = timings.get(calendar);
   if (!dates) {
     dates = new Map();
     timings.set(calendar, dates);
   }
-  const key = `${step}:${startDay}:${deadline.day}:${deadline.minute}`;
+  const key = `${step}:${startDay}:${deadline.day}:${deadline.minute}${legacyReunion ? ':legacy' : ''}`;
   const saved = dates.get(key);
   if (saved) return saved;
-  const timing = pickTiming(card, startDay, deadline, calendar);
+  const timing = pickTiming(card, startDay, deadline, calendar, legacyReunion ? LEGACY_REUNION_RELATIONSHIP_START : card.start);
   if (compareTime(timing.until, deadline) > 0) timing.until = deadline;
   dates.set(key, timing);
   return timing;
@@ -127,17 +131,18 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
 
 export function bundleWindows(
   age: number, account: Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger'>, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  storySet: LifeStorySet = CURRENT_LIFE_STORY_SET,
 ): BundleWindow[] {
   return steps.flatMap(step => {
     const card = BUNDLE_CARD_LIST[step];
-    if (card.age !== age || card.requires && !card.requires.some(id => ids.includes(id)) ||
+    if (card.age !== age || (storySet < 5 && isRomanceFollowUp(step)) || card.requires && !card.requires.some(id => ids.includes(id)) ||
         card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
         ids.some(id => id.startsWith(step + ':'))) return [];
-    const timing = bundleTiming(step, card, account.startDay, deadline, calendar);
+    const timing = bundleTiming(step, card, account.startDay, deadline, calendar, step === REUNION_RELATIONSHIP && storySet < 5);
     if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) return [];
     const choices = Object.keys(card.choices).filter((choice): choice is BundleChoice => {
       const action = card.choices[choice]!;
-      return (!action.requires || action.requires.every(id => ids.includes(id))) &&
+      return (!action.requires || action.requires.some(id => ids.includes(id))) &&
         !(choice === 'no' && timing.weekendDate && isRomanceBundle(card.story)) &&
         (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
     });

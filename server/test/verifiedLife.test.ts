@@ -25,7 +25,8 @@ describe('verified life inputs', () => {
     expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 2 })).toBe(true);
     expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 3 })).toBe(true);
     expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 4 })).toBe(true);
-    expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 5 })).toBe(false);
+    expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 5 })).toBe(true);
+    expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 6 })).toBe(false);
   });
 
   it('verifies weekend house viewing and a single affordable lease, keeping the new rent in the next chapter', { timeout: 20_000 }, () => {

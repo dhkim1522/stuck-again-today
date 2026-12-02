@@ -1,4 +1,4 @@
-// 종목 화면과 주문: 지금 값, 선 차트(1일·1주·1달·3달), 내 보유, 최근 소식 한 줄, 매도·매수.
+// 종목 화면과 주문: 지금 값, 차트, 내 보유, 최근 소식 한 줄, 매도·매수.
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
 // 시안: docs/pixel/stock.src.html. 매매 제한은 각 판의 거래 규칙을 따른다.
 
@@ -20,6 +20,7 @@ import { useBackStep } from './backstep.ts';
 import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { applyOrder } from './gameCommands.ts';
 import { firstDayOn } from './firstDay.ts';
+import { StockChart, type ChartEvent } from './StockChart.tsx';
 
 const CW = 175;
 const CH = 96;
@@ -145,7 +146,7 @@ export function StockDetail({
     setOrder(null);
   });
   const q = quote(id, t, game.world);
-  const data = series(id, range, t, game.world);
+  const data = chapterEdition ? null : series(id, range, t, game.world);
   const h = a.holdings[id];
   const heldValue = h ? h.qty * q.price : 0;
   const heldPnl = h ? (q.price - h.avg) * h.qty : 0;
@@ -153,13 +154,37 @@ export function StockDetail({
   const open = isMarketOpen(t.minute);
   const news = latestNews(id, t, game.world);
   const watched = a.watch.includes(id);
+  const chartEvents: ChartEvent[] = [];
+  if (chapterEdition) {
+    if (news) {
+      chartEvents.push({ date: news.item.date, minute: news.item.minute, kind: 'news', text: news.item.title });
+    }
+    const filled = new Set<string>();
+    for (let index = a.ledger.length - 1; index >= 0 && filled.size < 2; index--) {
+      const fill = a.ledger[index]!;
+      const { day, minute, kind, price } = fill;
+      if (day < t.day - 1) break;
+      if (fill.stock !== id || (kind !== 'buy' && kind !== 'sell') || price === undefined ||
+        filled.has(kind) || day > t.day || (day === t.day && minute > t.minute)) continue;
+      chartEvents.push({
+        date: game.world.calendar.dateOf(day),
+        minute: Math.floor(minute),
+        kind,
+        text: (kind === 'buy' ? '매수' : '매도') + ' ' + won(price) + '원',
+      });
+      filled.add(kind);
+    }
+  }
 
   // 큰 값과 등락은 정규장 종가 기준(15:30 뒤·장 열기 전에는 종가에 멈춤), 그 뒤 움직임은 아래 "애프터" 줄 (사용자 결정 2026-11-16)
-  const d = q.shown - data.base;
+  const base = data?.base ?? q.base;
+  const d = q.shown - base;
   const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
   const noBuy = lock === 'upper';
   const noSell = lock === 'lower';
-  const closeLabel = t.minute < TIME.preOpen ? '어제 종가' : t.minute >= TIME.regularClose ? '종가' : '';
+  const closeLabel = t.minute < TIME.preOpen ? '어제 종가'
+    : t.minute >= TIME.regularClose ? (chapterEdition ? '정규장 종가' : '종가') : '';
+  const afterLabel = !chapterEdition ? '애프터' : open ? '애프터 현재가' : '애프터 종가';
 
   return (
     <>
@@ -190,32 +215,41 @@ export function StockDetail({
           }
         />
         <div className="scroll stock-detail-scroll">
-          <div className="price">
+          <div className={chapterEdition ? 'price stock-chart-detail-price' : 'price'}>
             <div className="trade-main-price">
+              {chapterEdition && <span className="stock-chart-price-label">{closeLabel || '현재가'}</span>}
               <span className="t14 total">
                 {won(q.shown)}
                 <small>원</small>
               </span>
-              <span className="t9 sub">{closeLabel || '현재가'}</span>
+              {!chapterEdition && <span className="t9 sub">{closeLabel || '현재가'}</span>}
             </div>
-            <span className={`t11 ${tone(d / data.base)}`}>
-              {signedWon(d)} ({plainPct(d / data.base)}) <span className="t9 sub">{data.label} 등락</span>
-              {q.limit && range === 'd' && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
+            <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
+              <span>{signedWon(d)} ({plainPct(d / base)})</span>
+              <span className="t9 sub">{data ? data.label + ' 등락' : '전일 정규장 종가 대비'}</span>
+              {q.limit && (chapterEdition || range === 'd') && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
             </span>
             {q.after && (
               <span className="t9 after">
-                <span className="sub">애프터</span> {won(q.after.price)}원 <span className={tone(q.after.change)}>{pct(q.after.change)}</span>
+                <span className="sub">{afterLabel}</span> {won(q.after.price)}원 <span className={tone(q.after.change)}>{pct(q.after.change)}</span>
               </span>
             )}
           </div>
-          <Chart data={data} name={q.stock.name} />
-          <div className="range" role="group" aria-label="기간">
-            {RANGES.map((r) => (
-              <CompactFilterButton key={r.id} selected={range === r.id} onClick={() => setRange(r.id)}>
-                {r.name}
-              </CompactFilterButton>
-            ))}
-          </div>
+          {data ? (
+            <>
+              <Chart data={data} name={q.stock.name} />
+              <div className="range" role="group" aria-label="기간">
+                {RANGES.map((r) => (
+                  <CompactFilterButton key={r.id} selected={range === r.id} onClick={() => setRange(r.id)}>
+                    {r.name}
+                  </CompactFilterButton>
+                ))}
+              </div>
+            </>
+          ) : (
+            <StockChart key={id} id={id} name={q.stock.name} t={t} world={game.world} events={chartEvents}
+              upToday={q.price >= q.base} covered={!!order} />
+          )}
           <section className="hold stock-hold" aria-label="내 보유">
             <h2 className="t11b">내 보유</h2>
             {h ? (

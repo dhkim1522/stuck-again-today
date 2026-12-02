@@ -188,7 +188,8 @@ export function registerVerifiedLives(on: RegisterRoute) {
     // Newly issued accounts have no credit. Before 08:01 only a direct order reads yesterday’s quote.
     const crossesMidnight = !partial && (input.kind === 'card' || input.kind === 'fork') && at.minute >= TIME.afterClose;
     const endDay = run.account.startDay + run.account.lifeEventDays! - 1;
-    const firstFile = Math.max(0, from.day - Number(preOpenTrade));
+    const preOpenStop = !partial && input.kind === 'dailyStop' && at.minute < TIME.preOpen + 1;
+    const firstFile = Math.max(0, from.day - Number(preOpenTrade || preOpenStop));
     const lastFile = input.kind === 'start' || input.kind === 'clockUpgrade' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));
     const loaded = await loadDays(c, chapter, firstFile, lastFile);
     // No awaits while using this view. Concurrent requests retain their own day references.

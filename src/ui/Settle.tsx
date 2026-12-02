@@ -10,9 +10,11 @@ import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
 import { Logo } from './art.tsx';
 import { useBackStep } from './backstep.ts';
+import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { keepTabInside } from './dialogFocus.ts';
-import { newsTag, pct, signedWon, tone, won } from './format.ts';
+import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
+import { nearbyRent, teaResultAtClose } from './lifeContinuity.ts';
 import { daySells, stockOf } from './market.ts';
 import { recentNews } from './news.ts';
 import { useLeave } from './motion.ts';
@@ -22,6 +24,7 @@ import { ratioText } from './credit.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
+import './lifeContinuity.css';
 
 /** 공유 카드와 같은 결산 영수증 */
 function StatementIcon({ bad }: { bad: boolean }) {
@@ -44,6 +47,8 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const ed = dateToEpochDay(rec.date);
   const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
+  const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
+  const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string }[] = [];
@@ -160,6 +165,23 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
               <span className="t9 sub">생활 지출{includesClosedDays && ' (휴장일 포함)'}</span>
               <span className="t11 down">{signedWon(livingExpenses)}</span>
             </div>
+          )}
+          {livingResult && (
+            <section className="life-continuity" aria-label="오늘의 생활">
+              <div className="life-continuity-result">
+                <span className="t9 sub">오늘의 생활</span>
+                <strong>{livingResult.title}</strong>
+                <p className="t9 sub">
+                  {livingResult.amount !== undefined && (livingResult.amount < 0
+                    ? <>차 {won(-livingResult.amount)}원 지출</> : '지출 없음')}
+                  {livingResult.amount !== undefined && livingResult.minutes > 0 && ' · '}
+                  <ChoiceDuration minutes={livingResult.minutes} />
+                </p>
+              </div>
+              {rent && <p className="t9 sub life-continuity-rent">
+                <time dateTime={rent.date}>{dateLabel(rent.date)}</time> · 월세 {won(rent.amount)}원 예정
+              </p>}
+            </section>
           )}
           <div className="say px6">
             <StatementIcon bad={rec.pnl < 0} />

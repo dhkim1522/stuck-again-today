@@ -32,7 +32,7 @@ const CONTACT_IDS = {
 
 export type CareerOutcome = keyof typeof RESULT_IDS;
 export type CareerContactChoice = keyof typeof CONTACT_IDS;
-const CAREER_CHOICES = [
+export const CAREER_CHOICES = [
   'document-checks', 'finish-work', 'check-together', 'work-separately', 'revise-checks', 'keep-working',
   'schedule-handover', 'demonstrate', 'share', 'reply', 'read',
 ] as const;

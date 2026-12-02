@@ -11,12 +11,14 @@ import { monthBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
 import type { Game } from './game.ts';
+import { rentAndPreviousChoice } from './lifeContinuity.ts';
 import { holdingEvaluation } from './market.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './notebook.css';
+import './lifeContinuity.css';
 
 const TAB: Record<NoteTab, string> = {
   home: '가계부',
@@ -169,6 +171,8 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const costs = livingCosts(a);
   const got = b.salary.received;
   const paid = b.rent.paid;
+  const rent = chapter && paid ? rentAndPreviousChoice(game, t, b.month) : undefined;
+  const previous = rent?.previous;
   const cardIn = b.card.count > 0 && b.card.amount > 0;
   const cardOut = b.card.count > 0 && b.card.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
@@ -257,7 +261,15 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         {chapter && a.retired && !cardIn && !lottery && <div className="nb-empty">수입 내역 없음</div>}
       </div>
       <div className="nb-budget-details" {...detailsProps('expense')}>
-        {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid} left="매달 1일" right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />}
+        {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid}
+          left={rent ? `${dateLabel(rent.date)} · 납부` : '매달 1일'} right={paid ? undefined : b.rent.nextMonth ? '다음 달부터' : '예정'} />}
+        {previous && <aside className="life-continuity-result nb-previous-choice" aria-label="월세 전 생활 기록">
+          <span className="t9 sub"><time dateTime={previous.date}>{dateLabel(previous.date)}</time> · 소개팅 이야기</span>
+          <strong>{previous.title}</strong>
+          {previous.amount !== undefined && <p className="t9 sub">
+            {previous.amount < 0 ? `차 ${won(-previous.amount)}원 지출` : '지출 없음'}
+          </p>}
+        </aside>}
         {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount} left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />}
         {cardOut && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
         {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}

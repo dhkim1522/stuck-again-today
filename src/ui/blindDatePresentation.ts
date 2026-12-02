@@ -1,6 +1,27 @@
-import { CLOSING_MEMORIES } from '../data/blindDateCards.ts';
+import { BLIND_DATE_RECONNECT_MEMORIES, BLIND_DATE_TEA_OUTCOMES, CLOSING_MEMORIES } from '../data/blindDateCards.ts';
 import { blindDateFactId, type BlindDateStep } from '../engine/blindDateWindows.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
+
+type TeaOutcome = keyof typeof BLIND_DATE_TEA_OUTCOMES;
+const teaOutcomes = Object.keys(BLIND_DATE_TEA_OUTCOMES) as TeaOutcome[];
+
+export function blindDateTeaOutcome(facts: readonly LifeFact[]) {
+  for (const fact of [...facts].reverse()) {
+    if (fact.age !== 29 || fact.storyId !== 'blind-date') continue;
+    const outcome = teaOutcomes.find(result => fact.id === blindDateFactId('tea', result));
+    if (outcome) return outcome;
+  }
+}
+
+export function blindDateReconnectMemory(facts: readonly LifeFact[]) {
+  const firstChapter = facts.filter(fact => fact.age === 29 && fact.storyId === 'blind-date');
+  const outcome = blindDateTeaOutcome(firstChapter);
+  if (outcome) return BLIND_DATE_TEA_OUTCOMES[outcome].memory;
+  if (firstChapter.some(fact => fact.id === blindDateFactId('contact', 'yes') || fact.id === blindDateFactId('contact', 'walk'))) {
+    return BLIND_DATE_RECONNECT_MEMORIES.booked;
+  }
+  if (firstChapter.some(fact => fact.id === blindDateFactId('weekend', 'yes'))) return BLIND_DATE_RECONNECT_MEMORIES.introduced;
+}
 
 export function blindDateTransition(age: number, facts: readonly LifeFact[]): string | undefined {
   const find = (step: BlindDateStep, result: string) => facts.find(fact =>

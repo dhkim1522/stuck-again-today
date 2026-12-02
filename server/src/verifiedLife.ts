@@ -3,6 +3,8 @@ import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
 import { TIME } from '../../src/data/time.ts';
+import { nextDailyStop } from '../../src/engine/dailyStop.ts';
+import { STOCKS } from '../../src/data/stocks.ts';
 import { Calendar } from '../../src/engine/calendar.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice } from '../../src/engine/blindDateWindows.ts';
@@ -65,6 +67,8 @@ export function validInput(v: unknown): v is LifeInput {
     typeof at.minute !== 'number' || !(at.minute >= TIME.wakeMinute && at.minute < TIME.forcedSleepMinute)) return false;
   const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
   switch (v.kind) {
+    case 'dailyStop': return fields('watch') && Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
+      new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed);
     case 'clockUpgrade': case 'sleep': case 'skip': case 'work': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
@@ -139,6 +143,13 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   let to = at;
   let nextSpeed = run.speed;
   switch (input.kind) {
+    case 'dailyStop': {
+      a.watch = [...input.watch];
+      const stop = nextDailyStop(a, world, at, deadline, run.stories);
+      if (!stop) return reject();
+      to = stop.at;
+      break;
+    }
     case 'speed': nextSpeed = input.speed; break;
     case 'work':
       if (at.minute >= TIME.preOpen) reject();

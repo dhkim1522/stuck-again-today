@@ -17,6 +17,7 @@ export interface TradeOrder {
 export interface GameCommands {
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
+  dailyStop(expectedDay: number): Promise<ReturnType<typeof import('./dailyPlay.ts').applyDailyStop>>;
   skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }
 

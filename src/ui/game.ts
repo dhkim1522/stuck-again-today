@@ -114,6 +114,7 @@ export interface GuideState {
 }
 
 export interface Game {
+  dailyArrival?: import('../engine/dailyStop.ts').DailyStop & { articles?: string[] };
   recordTime?: (input: import('../engine/lifeVerification.ts').LifeInput) => void;
   commands?: GameCommands;
   appearance?: CharacterAppearance;
@@ -534,7 +535,7 @@ export function restoreSave(data: string): Game | null {
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { ...g.clock, game: now(g), real: Date.now() } : g.clock;
-  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking };
+  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival };
 }
 
 export function saveData(g: Game): string {

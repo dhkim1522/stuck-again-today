@@ -6,6 +6,7 @@ import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
+import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, newAccount, sellForChapterTransition, sync } from '../../src/engine/player.ts';
 
@@ -68,8 +69,17 @@ for (const market of lifeMarkets) {
     assert(buy(a, world, open, stock, 1, 'cash', CHAPTER_TRADE_RULES).ok);
     await accept({ kind: 'buy', at: open, stock, qty: 1 });
     const dinner = { day: entryDay, minute: 18 * 60 + 30 };
-    now += (dinner.minute - open.minute) * 30_000;
-    sync(a, world, dinner);
+    a.watch = ['mirae-chips'];
+    let departure = open;
+    while (departure.minute < dinner.minute) {
+      const input: LifeInput = { kind: 'dailyStop', at: departure, watch: [...a.watch] };
+      const stop = nextDailyStop(a, world, departure, deadline, [])!;
+      assert(stop.at.minute > departure.minute && stop.at.minute <= dinner.minute);
+      await accept(input);
+      assert.equal((await send(input, seq)).status, 200);
+      sync(a, world, stop.at);
+      departure = stop.at;
+    }
     const card = a.cards.find(card => card.pending)!;
     assert(chooseCard(a, card.key, 1, dinner));
     await accept({ kind: 'card', at: dinner, key: card.key, pick: 1 });

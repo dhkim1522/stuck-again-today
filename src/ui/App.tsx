@@ -76,6 +76,8 @@ import { cloudCheck, cloudPush, cloudRestore, resetCloudBase } from './cloud.ts'
 import { captureEntryInvite, clearEntryInvite, followInvite, pendingInvite, rememberInvite } from './invite.ts';
 import { songAt } from './score.ts';
 import './lobby.css';
+import './daily-play.css';
+import { DailyAttention } from './DailyAttention.tsx';
 
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
@@ -614,6 +616,14 @@ export function Play({ game, firstMorning, onLobby }: {
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
   const [skipWarning, setSkipWarning] = useState<{ day: number; text: string } | null>(null);
+  const [attentionDay, setAttentionDay] = useState<number | null>(null);
+  const attentionOpen = attentionDay === t.day && t.minute < TIME.afterClose;
+  const attentionLauncher = useRef<HTMLButtonElement>(null);
+  const closeAttention = () => {
+    setAttentionDay(null);
+    requestAnimationFrame(() => attentionLauncher.current?.focus({ preventScroll: true }));
+  };
+  useBackStep(attentionOpen, 3, closeAttention);
   const [skipPending, setSkipPending] = useState(false);
   const skipping = useRef(false);
   const skipLauncher = useRef<HTMLButtonElement>(null);
@@ -909,7 +919,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => {
     if (missedCareerFact(game, t) || bundleMissedFacts(game, t).length) void save(game);
   }, [game, t]);
-  const guideCovered = weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
+  const guideCovered = attentionOpen || weekendOpen || storyOpen || choice || anim || away || skipWarning || skipPending || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -947,7 +957,7 @@ export function Play({ game, firstMorning, onLobby }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game]);
-  const sceneBusy = !!(weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  const sceneBusy = !!(attentionOpen || weekendOpen || choice || anim || away || skipWarning || skipPending || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t);
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
@@ -1033,7 +1043,32 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || attentionOpen || weekendOpen || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || skipWarning || skipping.current || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    // A requested arrival is already saved. Reopen its article until dismissed, even after a reload.
+    const arrival = game.dailyArrival;
+    if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
+      game.dailyArrival = undefined;
+    } else if (arrival && t.minute >= arrival.at.minute && !open && !chapterPanel && !note && !settings && !fw && !ffShow) {
+      const articles = arrival.articles ?? (arrival.kind === 'news' ? [arrival.id] : []);
+      const nextArticle = articles[0];
+      if (arrival.kind === 'story') {
+        const candidate = storyCandidates.find(c => c.id === arrival.id);
+        game.dailyArrival = nextArticle ? { kind: 'news', at: arrival.at, id: nextArticle, articles } : undefined;
+        if (candidate) { play('life'); setStory(candidate.id); return; }
+      }
+      if (nextArticle) {
+        const item = game.world.day(t.day).news.find(n => n.id === nextArticle && n.minute <= t.minute);
+        if (item) {
+          game.dailyArrival = { kind: 'news', at: arrival.at, id: nextArticle, articles };
+          const entry = { day: t.day, item };
+          recordDex(game, entry);
+          markSeen(game, item.id);
+          setShown({ entry, audible: true, automatic: true });
+          return;
+        }
+      }
+      game.dailyArrival = undefined;
+    }
     // 갈림길: 고를 때까지 (폰이 열려 있어도 카드로)
     const f = chapterEdition ? undefined : pendingFork(game.account);
     if (f) {
@@ -1570,6 +1605,35 @@ export function Play({ game, firstMorning, onLobby }: {
     else startSleep();
   };
 
+  const finishDailyArticle = () => {
+    const arrival = game.dailyArrival;
+    if (arrival?.kind === 'news' && arrival.id === shown?.entry.item.id) {
+      const articles = arrival.articles?.slice(1);
+      game.dailyArrival = articles?.[0] ? { kind: 'news', at: arrival.at, id: articles[0], articles } : undefined;
+      void save(game);
+    }
+  };
+
+  const dailyStop = async () => {
+    if (!game.commands || skipping.current || placingOrder.current || open || deciding.current || decidingStory.current) return;
+    skipping.current = true;
+    setSkipPending(true);
+    setAttentionDay(null);
+    try {
+      const result = await game.commands.dailyStop(t.day);
+      if (!result) return;
+      const { at } = result.stop;
+      watched.current = at;
+      prev.current = at;
+      setQueue([]);
+      quietNews.current.clear();
+      setT(at);
+    } finally {
+      skipping.current = false;
+      setSkipPending(false);
+    }
+  };
+
   const skipToday = async (day: number, confirmed = false) => {
     if (!game.commands || skipping.current) return;
     skipping.current = true;
@@ -1805,7 +1869,7 @@ export function Play({ game, firstMorning, onLobby }: {
     setCard({ ...sample, preview: true });
   };
 
-  const playBlocked = !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending;
+  const playBlocked = attentionOpen || !!choice || weekendOpen || storyOpen || !!skipWarning || skipPending;
   const summaryOpen = !!away && !anim;
   const settlementCovered = playBlocked || summaryOpen || !!shown || !!cardPv;
   useEffect(() => {
@@ -1897,12 +1961,23 @@ export function Play({ game, firstMorning, onLobby }: {
           잠자기
         </SceneActionButton>
       )}
-      {canSkipToday ? (
+      {life && game.commands && t.minute < TIME.afterClose && !firstDayPhase && !sceneBusy ? (
+        <div className="daily-actions">
+          {canSkipToday ? <div className="morning-actions">
+            <ActionButton ref={skipLauncher} onClick={() => void skipToday(t.day)}>오늘 넘기기</ActionButton>
+            <SceneActionButton className="work" onClick={() => goWork()}>{workLabel}</SceneActionButton>
+          </div> : <>
+            <span className="daily-hint t9">소식이나 약속, 결산에서 멈춰요</span>
+            <ActionButton variant="primary" onClick={() => void dailyStop()}>다음 할 일까지</ActionButton>
+          </>}
+          <ActionButton className="daily-outline" ref={attentionLauncher} onClick={() => setAttentionDay(t.day)}>오늘 신경 쓸 일</ActionButton>
+        </div>
+      ) : canSkipToday && !attentionOpen ? (
         <div className="morning-actions">
           <ActionButton ref={skipLauncher} onClick={() => void skipToday(t.day)}>오늘 넘기기</ActionButton>
           <SceneActionButton className="work" onClick={() => goWork()}>{workLabel}</SceneActionButton>
         </div>
-      ) : canWork && (
+      ) : canWork && !attentionOpen && (
         <SceneActionButton className="work" onClick={() => goWork()}>
           {workLabel}
         </SceneActionButton>
@@ -2078,10 +2153,12 @@ export function Play({ game, firstMorning, onLobby }: {
           audible={shown.audible}
           covered={!!away}
           onClose={() => {
+            finishDailyArticle();
             if (firstDayNews) setFirstDayPhase(game, 'dinner');
             setShown(null);
           }}
           onRelated={() => {
+            finishDailyArticle();
             const { item } = shown.entry;
             if (firstDayNews) setFirstDayPhase(game, 'trade');
             setShown(null);
@@ -2103,6 +2180,7 @@ export function Play({ game, firstMorning, onLobby }: {
         />
       )}
       </div>
+      {attentionOpen && <DailyAttention game={game} at={t} stories={cond.events.ongoing} close={closeAttention} next={() => void dailyStop()} />}
       {skipWarning && (
         <div className="event-layer set-layer">
           <div className="scrim" onClick={cancelSkip} />

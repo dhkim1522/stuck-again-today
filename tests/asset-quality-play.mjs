@@ -1,0 +1,335 @@
+// Verify the updated defense-export watercolor in the actual 2.0 build.
+//   npm run build:chapters
+//   node tests/asset-quality-play.mjs
+// ASSET_SITE can point at a deployed 2.0 URL; ASSET_SHOTS selects the screenshot folder.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { createServer as createPortProbe } from 'node:net';
+import { resolve } from 'node:path';
+import { createServer, preview } from 'vite';
+import { launch, sleep } from './lib/chrome.mjs';
+
+const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
+const shots = resolve(process.env.ASSET_SHOTS ?? 'tests/out/asset-quality');
+const endpoint = { host: '127.0.0.1', port: 0 };
+const title = '철벽방산, 전차 400대 9조 원 수출 계약';
+const database = 'stuck-again-today-chapters';
+let source, app, browser, fixtureUrl, gameUrl;
+
+async function slot(dbName, value) {
+  const db = await new Promise((resolveDb, reject) => {
+    const request = indexedDB.open(dbName, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('progress');
+    request.onsuccess = () => resolveDb(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  try {
+    return await new Promise((resolveValue, reject) => {
+      const transaction = db.transaction('progress', value ? 'readwrite' : 'readonly');
+      const request = value ? transaction.objectStore('progress').put(value, 'current')
+        : transaction.objectStore('progress').get('current');
+      transaction.oncomplete = () => resolveValue(request.result);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally { db.close(); }
+}
+
+async function waitFor(expression, label) {
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const result = await browser.eval(expression);
+    if (result) return result;
+    await sleep(80);
+  }
+  throw new Error(`${label}\n${(await browser.text()).slice(0, 1200)}`);
+}
+
+async function press(selector, match) {
+  const point = await waitFor(`(() => {
+    const el = [...document.querySelectorAll(${JSON.stringify(selector)})]
+      .find(candidate => candidate.getClientRects().length && ${JSON.stringify(match)}.every(text => candidate.innerText.includes(text)));
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    return el.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+  })()`, `누를 화면 요소: ${match.join(' ')}`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await browser.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+}
+
+async function installAndContinue(progress, label) {
+  await browser.goto(gameUrl, 180);
+  await browser.eval(`(${slot.toString()})(${JSON.stringify(database)}, ${JSON.stringify(progress)})`);
+  await browser.goto(gameUrl, 180);
+  await waitFor('!!document.querySelector(".lobby-continue")', `${label}: 이어하기 로비`);
+  await press('.lobby-continue', ['이어하기']);
+  await waitFor('!!document.querySelector("#scene")', `${label}: 실제 장면 캔버스`);
+  if (await browser.eval('!!document.querySelector(".sheet.open")')) {
+    await press('.sheet.open button[aria-label="주식 닫기"]', []);
+  }
+  if (await browser.eval('!!document.querySelector(".blind-date-options")')) {
+    await press('.blind-date-options button', ['사양한다']);
+  }
+}
+
+async function canvasWeatherDiff(polygons, label, assetName) {
+  assert.equal(await browser.eval('matchMedia("(prefers-reduced-motion: reduce)").matches'), false,
+    `${label}: 움직임 줄이기 꺼짐`);
+  await waitFor('document.querySelector("#scene")?.width === 195 && document.querySelector("#scene")?.height === 422',
+    `${label}: 픽셀 장면 로드`);
+  await waitFor(`performance.getEntriesByType('resource').some(entry => entry.name.includes(${JSON.stringify(assetName)}))`,
+    `${label}: ${assetName} 그림 응답`);
+  const sceneReady = await waitFor(`(() => {
+    const data = document.querySelector('#scene').getContext('2d').getImageData(0, 0, 195, 422).data;
+    const colors = new Set();
+    let visible = 0;
+    for (let y = 2; y < 422; y += 5) for (let x = 2; x < 195; x += 5) {
+      const i = (y * 195 + x) * 4;
+      colors.add(data[i] + ',' + data[i + 1] + ',' + data[i + 2]);
+      if (data[i] + data[i + 1] + data[i + 2] > 45) visible++;
+    }
+    return colors.size > 300 && visible > 300 ? { colors: colors.size, visible } : null;
+  })()`, `${label}: 배경 그림이 그려진 장면`);
+  assert.ok(sceneReady.colors > 300, `${label}: 장면 캔버스 색상 다양성`);
+  await browser.eval('window.__weatherFrameBefore = new Uint8ClampedArray(document.querySelector("#scene").getContext("2d").getImageData(0, 0, 195, 422).data)');
+  const compare = `(() => {
+    const now = document.querySelector('#scene').getContext('2d').getImageData(0, 0, 195, 422).data;
+    const previous = window.__weatherFrameBefore;
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = 195; maskCanvas.height = 422;
+    const maskContext = maskCanvas.getContext('2d');
+    for (const polygon of ${JSON.stringify(polygons)}) {
+      maskContext.beginPath();
+      maskContext.moveTo(...polygon[0]);
+      for (const point of polygon.slice(1)) maskContext.lineTo(...point);
+      maskContext.closePath();
+      maskContext.fill();
+    }
+    const mask = maskContext.getImageData(0, 0, 195, 422).data;
+    let changed = 0, changedInside = 0, changedOutside = 0;
+    const outsidePoints = [];
+    for (let pixel = 0; pixel < 195 * 422; pixel++) {
+      const i = pixel * 4;
+      if (now[i] === previous[i] && now[i + 1] === previous[i + 1] && now[i + 2] === previous[i + 2]) continue;
+      changed++;
+      const x = pixel % 195 + .5, y = Math.floor(pixel / 195) + .5;
+      if (mask[i + 3] > 0) changedInside++;
+      else { changedOutside++; if (outsidePoints.length < 12) outsidePoints.push({ at: [x, y], before: [...previous.slice(i, i + 3)], after: [...now.slice(i, i + 3)] }); }
+    }
+    return { changed, changedInside, changedOutside, outsidePoints };
+  })()`;
+  let diff;
+  for (let attempt = 0; attempt < 32; attempt++) {
+    await sleep(250);
+    diff = await browser.eval(compare);
+    if (diff.changedOutside === 0 && diff.changedInside > 0) break;
+    await browser.eval('window.__weatherFrameBefore = new Uint8ClampedArray(document.querySelector("#scene").getContext("2d").getImageData(0, 0, 195, 422).data)');
+  }
+  assert.ok(diff.changed > 0 && diff.changedInside > 0, `${label}: 두 프레임 사이 창 안 강수 변화 ${JSON.stringify(diff)}`);
+  assert.equal(diff.changedOutside, 0, `${label}: 강수 픽셀은 창 마스크 안에만 있음 ${JSON.stringify(diff)}`);
+  return diff;
+}
+
+try {
+  await mkdir(shots, { recursive: true });
+  source = await createServer({
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve('out/vite-asset-quality'),
+    server: { ...endpoint, middlewareMode: true, hmr: false, watch: null, ws: false },
+    plugins: [{ name: 'asset-quality-fixture', configureServer(vite) {
+      vite.middlewares.use('/fixture', (_request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end('<!doctype html><title>Asset quality fixture</title>');
+      });
+    } }],
+  });
+  app = await preview({
+    mode: 'chapters', logLevel: 'error', build: { outDir: build }, preview: endpoint,
+    plugins: [{ name: 'serve-asset-fixture', configurePreviewServer(vite) {
+      vite.middlewares.use((request, response, next) => {
+        if (/^\/(?:fixture(?:\?|$)|src\/|node_modules\/|@)/.test(request.url)) source.middlewares(request, response, next);
+        else next();
+      });
+    } }],
+  });
+
+  fixtureUrl = app.resolvedUrls.local[0];
+  gameUrl = process.env.ASSET_SITE ? new URL(process.env.ASSET_SITE).href : fixtureUrl;
+  const portProbe = createPortProbe();
+  const chromePort = await new Promise((resolvePort, reject) => {
+    portProbe.once('error', reject);
+    portProbe.listen(0, endpoint.host, () => {
+      const port = portProbe.address().port;
+      portProbe.close(error => error ? reject(error) : resolvePort(port));
+    });
+  });
+  browser = await launch({ width: 390, height: 844, port: chromePort });
+  await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  const frozenNow = Date.now();
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${frozenNow}` });
+
+  await browser.goto(fixtureUrl + 'fixture', 100);
+  const prepared = await browser.eval(`(async () => {
+    const { beginChapter } = await import('/src/ui/chapterPlay.ts');
+    const { sync } = await import('/src/engine/player.ts');
+    const { save } = await import('/src/ui/game.ts');
+    const result = await beginChapter('방산 수출 그림 검수', null, reason => { throw new Error(reason); }, true);
+    if (!result.ok) throw new Error(result.reason);
+    const { game } = result.session;
+    const at = { day: 21, minute: 13 * 60 + 29 };
+    sync(game.account, game.world, at);
+    for (const card of game.account.cards) card.pending = false;
+    game.clock.game = at;
+    game.clock.real = Date.now();
+    game.lastSeen = { at, total: game.account.cash };
+    const item = game.world.day(at.day).news.find(entry => entry.title.includes('전차 400대 9조 원 수출 계약'));
+    if (!item) throw new Error('해당 날짜의 방산 수출 기사를 찾지 못함');
+    if (!await save(game)) throw new Error('검수 저장을 만들지 못함');
+    const stored = await (await import('/src/ui/chapterStore.ts')).loadChapter();
+    if (!stored.ok || stored.progress.phase !== 'playing') throw new Error('이어하기 저장이 올바르지 않음');
+    return { date: game.world.calendar.dateOf(at.day), title: item.title, progress: stored.progress };
+  })()`);
+  assert.match(prepared.title, /전차 400대 9조 원 수출 계약/);
+  assert.equal(prepared.date, '2026-02-02');
+
+  if (gameUrl !== fixtureUrl) {
+    await browser.goto(gameUrl, 250);
+    await browser.eval(`(${slot.toString()})(${JSON.stringify(database)}, ${JSON.stringify(prepared.progress)})`);
+    await browser.goto(gameUrl, 250);
+    await waitFor('!!document.querySelector(".lobby-continue")', '공개 2.0 이어하기 로비');
+  }
+  await browser.goto(gameUrl, 200);
+  await waitFor('!!document.querySelector(".lobby-continue")', '이어하기 로비');
+  await press('.lobby-continue', ['이어하기']);
+  if (await browser.eval('!!document.querySelector(".card-modal")')) {
+    await press('.card-modal button', ['흘려듣는다']);
+  }
+  await waitFor('!!document.querySelector(".sheet:not(.open) .peek-row")', '이어한 장중 게임');
+  await press('.sheet:not(.open) .peek-row', []);
+  await waitFor('!!document.querySelector(".sheet.open")', '주식 화면');
+  await press('.sheet.open .tabs button', ['뉴스']);
+  await waitFor(`!![...document.querySelectorAll('.news-feed button.news')].find(button => button.innerText.includes(${JSON.stringify(title)}))`, '방산 수출 기사');
+  await press('.news-feed button.news', [title]);
+  await waitFor('!!document.querySelector(".modal.nw")', '방산 수출 기사 상세');
+  await waitFor(`(() => {
+    const image = document.querySelector('.modal.nw img');
+    const labeled = document.querySelector('.modal.nw [role="img"]');
+    return image?.naturalWidth > 0 && image.src.includes('tankDock') &&
+      (image.alt || labeled?.getAttribute('aria-label'))?.includes('군수 장비를 화물선 갑판 위로');
+  })()`, '그림과 대체텍스트');
+  const evidence = await browser.eval(`(() => {
+    const image = document.querySelector('.modal.nw img');
+    const labeled = document.querySelector('.modal.nw [role="img"]');
+    return { title: document.querySelector('.modal.nw .hd')?.innerText, src: image?.src,
+      alt: image?.alt || labeled?.getAttribute('aria-label'), imageWidth: image?.naturalWidth,
+      imageHeight: image?.naturalHeight };
+  })()`);
+  assert.match(evidence.src, /tankDock/);
+  assert.deepEqual([evidence.imageWidth, evidence.imageHeight], [716, 320]);
+  assert.match(evidence.alt, /군수 장비.*화물선 갑판.*정장.*군인/);
+  await browser.shot(resolve(shots, 'defense-export-news-390.png'));
+
+  // Rebuild ordinary saved game states from the same Chapter 2.0 source fixture,
+  // then load each through the real lobby Continue button in this static build.
+  await browser.goto(fixtureUrl + 'fixture', 120);
+  await browser.eval(`new Promise(resolve => { const request = indexedDB.deleteDatabase(${JSON.stringify(database)}); request.onsuccess = request.onerror = request.onblocked = () => resolve(true); })`);
+  await browser.goto(fixtureUrl + 'fixture', 120);
+  const weatherFixtures = await browser.eval(`(async () => {
+    const { beginChapter } = await import('/src/ui/chapterPlay.ts');
+    const { chooseFork, conditionsFor, sync } = await import('/src/engine/player.ts');
+    const { pickScene } = await import('/src/engine/scenes.ts');
+    const { playState } = await import('/src/ui/game.ts');
+    const { loadChapter } = await import('/src/ui/chapterStore.ts');
+    const started = await beginChapter('창밖 날씨 장면 검수', null, reason => { throw new Error(reason); }, true);
+    if (!started.ok) throw new Error(started.reason);
+    const base = started.session.game;
+    base.account.cash += 60_000_000;
+    base.account.forks = [{ id: 'buy-car', day: base.account.startDay, pending: true }];
+    if (!chooseFork(base.account, base.world, 'buy-car', 'yes', { day: base.account.startDay, minute: 485 })) {
+      throw new Error('자가용 갈림길 선택 실패');
+    }
+    const variants = { commute: 'car' };
+    const samples = {
+      rainHome: { day: 48, minute: 7 * 60 + 10, expectedScene: 'wakeMorningRainSpring' },
+      rainCar: { day: 27, minute: 18 * 60 + 30, expectedScene: 'nightRainWinter' },
+      clearCar: { day: 8, minute: 18 * 60 + 30, expectedScene: 'nightWinter' },
+    };
+    const initial = await loadChapter();
+    if (!initial.ok || initial.progress.phase !== 'playing') throw new Error('날씨 fixture 기준 저장을 찾지 못함');
+    const output = {};
+    for (const [key, sample] of Object.entries(samples)) {
+      const account = structuredClone(base.account);
+      const at = { day: sample.day, minute: sample.minute };
+      sync(account, base.world, at);
+      for (const card of account.cards) card.pending = false;
+      const weather = conditionsFor(account, base.world, at).weather;
+      const rule = pickScene(conditionsFor(account, base.world, at), undefined, variants);
+      if (!rule || rule.scene !== sample.expectedScene) throw new Error(key + ' scene mismatch: ' + rule?.scene);
+      if (key === 'rainHome' && weather !== 'rain') throw new Error('day48 07:10 is not rainy: ' + weather);
+      if (key === 'rainCar' && weather !== 'rain') throw new Error('day27 18:30 is not rainy: ' + weather);
+      if (key === 'clearCar' && weather === 'rain') throw new Error('day8 18:30 should be clear');
+      const atState = { ...base, account, clock: { ...base.clock, game: at, real: Date.now(), speed: 1 },
+        lastSeen: { at, total: account.cash }, seen: [], weekendVisit: undefined, designatedDrive: undefined };
+      const progress = structuredClone(initial.progress);
+      progress.account = account;
+      progress.play = playState(atState);
+      output[key] = { date: base.world.calendar.dateOf(at.day), scene: rule.scene, weather, progress };
+    }
+    return output;
+  })()`);
+  assert.equal(weatherFixtures.rainHome.scene, 'wakeMorningRainSpring');
+  assert.equal(weatherFixtures.rainHome.weather, 'rain');
+  assert.equal(weatherFixtures.rainCar.scene, 'nightRainWinter');
+  assert.equal(weatherFixtures.clearCar.scene, 'nightWinter');
+
+  await installAndContinue(weatherFixtures.rainHome.progress, '비 오는 아침');
+  await waitFor('document.querySelector(".clock")?.innerText.includes("07:10")', 'day48 07:10 원룸 장면');
+  const wakeWindow = [[[83, 87], [126, 87], [126, 110.5], [83, 110.5]],
+    [[134.5, 87], [170, 87], [170, 95], [134.5, 95]], [[134.5, 95], [151.5, 95], [151.5, 110.5], [134.5, 110.5]]];
+  const homeDiff = await canvasWeatherDiff(wakeWindow, 'wakeMorningRainSpring', 'wakeMorning-');
+  await browser.shot(resolve(shots, 'rain-window-home-390.png'));
+
+  const carRainWindow = [[[26.5, 75.5], [133.5, 70], [133.5, 112], [194.5, 112], [194.5, 251.5], [31.5, 259.5], [25.5, 240]]];
+  await installAndContinue(weatherFixtures.rainCar.progress, '비 오는 자가용 퇴근길');
+  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', 'day27 18:30 자가용 장면');
+  const carDiff = await canvasWeatherDiff(carRainWindow, 'nightRainWinterCar', 'nightRainCar-');
+  await sleep(400);
+  await browser.shot(resolve(shots, 'rain-car-commute-390.png'));
+
+  await installAndContinue(weatherFixtures.clearCar.progress, '맑은 자가용 퇴근길');
+  await waitFor('document.querySelector(".clock")?.innerText.includes("18:30")', 'day8 18:30 자가용 장면');
+  await browser.shot(resolve(shots, 'clear-car-commute-390.png'));
+  const clearCarProof = await browser.eval(`(() => {
+    const ctx = document.querySelector('#scene').getContext('2d');
+    const data = ctx.getImageData(0, 0, 195, 422).data;
+    return { title: document.querySelector('.clock')?.innerText,
+      image: performance.getEntriesByType('resource').map(entry => entry.name)
+        .find(name => name.includes('designated-driver-night-clear.webp')),
+      visiblePixels: Array.from({ length: data.length / 4 }, (_, pixel) => data[pixel * 4] + data[pixel * 4 + 1] + data[pixel * 4 + 2])
+        .filter(value => value > 45).length };
+  })()`);
+  assert.match(clearCarProof.image, /designated-driver-night-clear\.webp/);
+  assert.ok(clearCarProof.visiblePixels > 1_000, JSON.stringify(clearCarProof));
+  console.log(`맑은 차 장면 에셋 ${clearCarProof.image}`);
+
+  const manifestResponse = await fetch(new URL('manifest.webmanifest', gameUrl));
+  assert.equal(manifestResponse.status, 200, '홈 화면 manifest 응답');
+  const manifest = await manifestResponse.json();
+  const icon = manifest.icons.find(item => item.purpose === 'maskable');
+  assert.ok(icon && /maskable/.test(icon.purpose));
+  const iconResponse = await fetch(new URL(icon.src, gameUrl));
+  assert.equal(iconResponse.status, 200, 'maskable 아이콘 응답');
+  const png = new Uint8Array(await iconResponse.arrayBuffer());
+  assert.deepEqual([...png.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'maskable 아이콘 PNG');
+  assert.equal(new DataView(png.buffer).getUint32(16), 512, '아이콘 너비');
+  assert.equal(new DataView(png.buffer).getUint32(20), 512, '아이콘 높이');
+  assert.equal(browser.logs.filter(line => /^(error|EXCEPTION)/.test(line)).length, 0, '브라우저 콘솔 오류 없음');
+  console.log(`통과 · 실제 2.0 ${gameUrl} · ${prepared.date} 이어하기 → ${evidence.title} → tankDock ${evidence.imageWidth}×${evidence.imageHeight} · maskable 512×512 · 390×844`);
+  console.log(`통과 · day48 ${weatherFixtures.rainHome.date} ${weatherFixtures.rainHome.scene} rain frames ${homeDiff.changed} changed / ${homeDiff.changedOutside} outside`);
+  console.log(`통과 · day27 ${weatherFixtures.rainCar.date} ${weatherFixtures.rainCar.scene}Car rain frames ${carDiff.changed} changed / ${carDiff.changedOutside} outside · day8 맑은 ${weatherFixtures.clearCar.scene}Car`);
+} finally {
+  browser?.close();
+  await app?.close();
+  await source?.close();
+}

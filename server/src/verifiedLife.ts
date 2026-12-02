@@ -1,6 +1,7 @@
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
+import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
 import { TIME } from '../../src/data/time.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
@@ -12,7 +13,7 @@ import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { bundleWindows, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
 import type { LifeInput } from '../../src/engine/lifeVerification.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
@@ -30,6 +31,7 @@ export interface VerifiedLife {
   phase: 'ready' | 'playing' | 'complete';
   account: Account;
   stories: string[];
+  dinnerEvidenceChecked?: true;
   clock: GameTime;
   real: number;
   speed: number;
@@ -49,7 +51,8 @@ export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
-  return { chapter, account, stories: previous ? [...previous.stories] : [], phase: 'ready', real: 0, msPerMinute: previous?.msPerMinute,
+  return { chapter, account, stories: previous ? [...previous.stories] : [], dinnerEvidenceChecked: previous?.dinnerEvidenceChecked ?? (!previous ? true : undefined),
+    phase: 'ready', real: 0, msPerMinute: previous?.msPerMinute,
     clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 1 };
 }
 
@@ -67,7 +70,8 @@ export function validInput(v: unknown): v is LifeInput {
     typeof at.minute !== 'number' || !(at.minute >= TIME.wakeMinute && at.minute < TIME.forcedSleepMinute)) return false;
   const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
   switch (v.kind) {
-    case 'dailyStop': return fields('watch') && Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
+    case 'dailyStop': return (fields('watch') || fields('watch', 'storySet') && v.storySet === 2) &&
+      Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed);
     case 'clockUpgrade': case 'sleep': case 'skip': case 'work': return fields();
@@ -145,7 +149,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   switch (input.kind) {
     case 'dailyStop': {
       a.watch = [...input.watch];
-      const stop = nextDailyStop(a, world, at, deadline, run.stories);
+      const stop = nextDailyStop(a, world, at, deadline, run.stories, input.storySet === 2);
       if (!stop) return reject();
       to = stop.at;
       break;
@@ -171,6 +175,9 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (!card || !chooseCard(a, input.key, input.pick, at)) return reject();
       const minutes = LIFE_CARDS.find(c => c.id === card.card)!.choices![input.pick].minutes ?? 0;
       to = cap(advance(at, minutes), deadline);
+      if (a.lifeEventAge === 29 && attendedCoworkerDinner(a) && !run.stories.includes(COWORKER_DINNER_ATTENDED)) {
+        run.stories.push(COWORKER_DINNER_ATTENDED);
+      }
       break;
     }
     case 'fork': {
@@ -204,8 +211,8 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
     case 'bundle': {
       const window = bundle().find(item => item.step === input.step);
-      const decision = window && resolveBundleChoice(window, input.choice, at, deadline);
-      if (!decision) return reject();
+      const decision = window && resolveBundleChoice(window, input.choice, at, deadline, a);
+      if (!decision || !applyBundleEffect(a, input.step, decision, at)) return reject();
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;

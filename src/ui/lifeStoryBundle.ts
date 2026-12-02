@@ -1,26 +1,34 @@
 import billsArt from '../assets/events/lifeBills.jpg';
 import messagesArt from '../assets/events/lifeMessages.jpg';
 import parkArt from '../assets/weekend/park.png';
+import photoStoryArt from '../assets/events/lifePhotoStory.webp';
+import leaseStoryArt from '../assets/events/lifeLeaseStory.webp';
+import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
+import type { WeekendPlace } from '../data/weekend.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import {
-  bundleActive, bundleWindows, missedBundleWindows, resolveBundleChoice, type BundleChoice, type BundleStep, type BundleWindow,
+  applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, leaseMoveTerms, livesInTwoRoom, missedBundleWindows, resolveBundleChoice,
+  type BundleChoice, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
 import { appointmentSkipLabel, won } from './format.ts';
-import { now, type Game } from './game.ts';
+import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
 
-const art = { bills: billsArt, messages: messagesArt, park: parkArt };
+const art = {
+  bills: billsArt, messages: messagesArt, park: parkArt,
+  'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
+};
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 
 function openWindows(game: Game, pendingFact?: string) {
   const life = game.life;
   if (!life) return [];
-  const ids = life.facts.map(fact => fact.id);
+  const ids = bundleFactIds(life.facts);
   if (pendingFact) ids.push(pendingFact);
   return bundleWindows(life.age, game.account, life.deadline, ids, game.world.calendar);
 }
@@ -52,25 +60,28 @@ function householdDetails(game: Game, at: GameTime, step: BundleStep) {
 export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const life = game.life;
   if (!life) return [];
-  return openWindows(game).filter(window => bundleActive(window, at)).map(window => {
+  return openWindows(game).filter(window => !window.weekendDate && bundleActive(window, at)).map(window => {
     const { card, from, step } = window;
     const detail = card.story === 'household' ? householdDetails(game, at, step)
       : step === 'family-check-in' ? FAMILY_CHECK_IN_MEMORY[life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share'] : '';
     const meetingDate = step === 'neighbor-contact' && neighborMeetingDate(game);
-    const offer = meetingDate ? neighborBookingCopy.offer(meetingDate) : '';
+    const offer = meetingDate ? neighborBookingCopy.offer(meetingDate) : step === 'lease-contract' && !livesInTwoRoom(game.account)
+      ? `이사비 ${amount(leaseMoveTerms.cost)}. 이사 후 월세·관리비 ${amount(livingCosts(game.account).rent + leaseMoveTerms.rentIncrease)}.`
+      : '';
     return {
       id: step, from, priority: card.appointment ? 1 : 0,
       title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
       actions: (Object.entries(card.choices) as [BundleChoice, (typeof card.choices)[string]][]).flatMap(([choice, action]) => {
-        const decision = resolveBundleChoice(window, choice, at, life.deadline);
-        return decision ? [{ choice, label: action.label, minutes: decision.minutes, cost: 0, requiredCash: 0 }] : [];
+        const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
+        return decision ? [{ choice, label: action.label, minutes: decision.minutes, cost: decision.cost, requiredCash: decision.cost }] : [];
       }),
     };
   });
 }
 
-function bundleAppointment(game: Game, { step, from, card }: BundleWindow) {
-  return { id: step, date: game.world.calendar.dateOf(from.day), title: card.title, minute: from.minute };
+function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
+  return { id: step, date: weekendDate ?? game.world.calendar.dateOf(from.day), title: card.title,
+    ...(weekendDate ? {} : { minute: from.minute }) };
 }
 
 export function bundleAppointments(game: Game, at: GameTime) {
@@ -86,7 +97,7 @@ export function bundleSkipWarning(game: Game, from: GameTime, to: GameTime) {
 }
 
 export function nextBundleMinute(game: Game, at: GameTime) {
-  const minutes = openWindows(game).filter(w => w.from.day === at.day && w.from.minute > at.minute).map(w => w.from.minute);
+  const minutes = openWindows(game).filter(w => !w.weekendDate && w.from.day === at.day && w.from.minute > at.minute).map(w => w.from.minute);
   if (minutes.length) return Math.min(...minutes);
 }
 
@@ -98,13 +109,14 @@ export function bundleMissedFacts(game: Game, at: GameTime): LifeFact[] {
   const life = game.life;
   if (!life) return [];
   return missedBundleWindows(openWindows(game), at).map(missed => ({
-    ...bundleFact(game, missed.window, missed.id, 'result', missed.at.day, missed.text), chapter: life.chapter, age: life.age,
+    ...bundleFact(game, missed.window, missed.id, 'result', missed.at.day, missed.text),
+    date: missed.window.weekendDate ?? game.world.calendar.dateOf(missed.at.day), chapter: life.chapter, age: life.age,
   }));
 }
 
 export function bundleSelectionFact(game: Game, step: BundleStep, choice: BundleChoice, at: GameTime): Fact | undefined {
   const window = openWindows(game).find(window => window.step === step);
-  const decision = window && game.life && resolveBundleChoice(window, choice, at, game.life.deadline);
+  const decision = window && game.life && resolveBundleChoice(window, choice, at, game.life.deadline, game.account);
   if (window && decision && decision.selectionId && decision.action.selected) {
     return bundleFact(game, window, decision.selectionId, 'choice', at.day, decision.action.selected);
   }
@@ -113,9 +125,9 @@ export function bundleSelectionFact(game: Game, step: BundleStep, choice: Bundle
 export async function chooseBundleCard(game: Game, step: BundleStep, choice: BundleChoice, selectedAt = now(game)) {
   const life = game.life;
   const window = openWindows(game).find(window => window.step === step);
-  if (!life || !window) return;
+  if (!life || !window || window.weekendDate) return;
   const from = selectedAt;
-  const decision = resolveBundleChoice(window, choice, from, life.deadline);
+  const decision = resolveBundleChoice(window, choice, from, life.deadline, game.account);
   if (!decision) return;
   const { action, id, to, minutes } = decision;
   const meetingDate = id === NEIGHBOR_BOOKED && neighborMeetingDate(game);
@@ -123,13 +135,68 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
   const fact = bundleFact(game, window, id, action.kind ?? 'choice', to.day, text);
   const accepted = await life.commit(fact, draft => {
     sync(draft.account, draft.world, from);
+    if (!applyBundleEffect(draft.account, step, decision, from)) return false;
     if (minutes) {
       draft.clock = { ...draft.clock, game: to, real: Date.now() };
       sync(draft.account, draft.world, to);
     }
   }, { kind: 'bundle', at: from, step, choice });
-  if (accepted) return { from, to, minutes, cash: 0, after: text,
+  if (accepted) return { from, to, minutes, cash: -decision.cost || 0, after: text,
     openInvestment: step === HOUSEHOLD_FINAL_CARD && choice === 'check' };
+}
+
+const weekendActions = {
+  'photo-solo': { step: 'photo-outing', choice: 'solo' },
+  'photo-group': { step: 'photo-outing', choice: 'group' },
+  'photo-rest': { step: 'photo-outing', choice: 'rest' },
+  'lease-visit': { step: 'lease-visit', choice: 'visit' },
+  'lease-rest': { step: 'lease-visit', choice: 'rest' },
+} as const satisfies Partial<Record<WeekendPlace, { step: BundleStep; choice: BundleChoice }>>;
+type BundleWeekendPlace = keyof typeof weekendActions;
+const weekendPlaces = ['photo-solo', 'photo-group', 'lease-visit'] as const;
+
+export function isBundleWeekendPlace(place: WeekendPlace | undefined): place is BundleWeekendPlace {
+  return !!place && Object.hasOwn(weekendActions, place);
+}
+
+export function bundleWeekendOptions(game: Game, at: GameTime) {
+  const life = game.life;
+  if (!life) return [];
+  const windows = openWindows(game).filter(window => window.weekendDate && bundleActive(window, at));
+  return weekendPlaces.flatMap(place => {
+    const { step, choice } = weekendActions[place];
+    const window = windows.find(item => item.step === step);
+    const decision = window && resolveBundleChoice(window, choice, at, life.deadline, game.account);
+    return window && decision ? [{ place, art: art[window.card.art], minutes: decision.minutes, cost: decision.cost,
+      affordable: game.account.cash >= decision.cost || decision.cost === 0 }] : [];
+  });
+}
+
+export function bundleWeekendRest(game: Game, at: GameTime): BundleWeekendPlace | undefined {
+  const window = openWindows(game).find(item => item.weekendDate && bundleActive(item, at));
+  if (window?.step === 'photo-outing') return 'photo-rest';
+  if (window?.step === 'lease-visit') return 'lease-rest';
+}
+
+export async function chooseBundleWeekend(game: Game, place: BundleWeekendPlace): Promise<GameTime | undefined> {
+  const life = game.life;
+  const from = now(game);
+  const { step, choice } = weekendActions[place];
+  const window = openWindows(game).find(item => item.step === step && item.weekendDate);
+  if (!life || !window || !window.weekendDate) return;
+  const decision = resolveBundleChoice(window, choice, from, life.deadline, game.account);
+  if (!decision) return;
+  const { action, id } = decision;
+  let slept: GameTime | undefined;
+  const accepted = await life.commit({
+    ...bundleFact(game, window, id, action.kind ?? 'choice', from.day, action.fact), date: window.weekendDate,
+  }, draft => {
+    sync(draft.account, draft.world, from);
+    if (!applyBundleEffect(draft.account, step, decision, from)) return false;
+    slept = goToSleep(draft, { day: from.day, weekendPlace: place, weekendAppointment: true });
+    if (!slept) return false;
+  }, { kind: 'bundle', at: from, step, choice });
+  return accepted ? slept : undefined;
 }
 
 export function finalHouseholdFact(game: Game, before: Account, settled: Account, day: number): LifeFact | undefined {

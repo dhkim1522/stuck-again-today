@@ -1,6 +1,8 @@
 import { TIME } from './time.ts';
+import { NEW_LIFE_CARDS } from './newLifeStoryCopy.ts';
 
-type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number };
+type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
+  { weekendAfter: string };
 type ResultKind = 'choice' | 'activity' | 'result';
 
 interface BundleAction {
@@ -8,12 +10,13 @@ interface BundleAction {
   fact: string;
   kind?: ResultKind;
   minutes?: number;
+  cost?: number;
   selected?: string;
 }
 
 interface BundleCard {
   age: number;
-  story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor';
+  story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease';
   person?: string;
   start: Start;
   minute: number;
@@ -21,12 +24,13 @@ interface BundleCard {
   untilMinute?: number;
   title: string;
   text: string;
-  art: 'bills' | 'messages' | 'park';
+  art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];
   dinner?: true;
   appointment?: true;
+  weekend?: true;
   missed?: string;
   warning?: string;
 }
@@ -37,8 +41,10 @@ export const NEIGHBOR_CONTACT = 'neighbor-introduction:exchange';
 export const NEIGHBOR_BOOKED = 'neighbor-contact:schedule';
 export const HOUSEHOLD_FINAL_CARD = 'household-final-week';
 export const HOUSEHOLD_FINAL = 'household-final-settlement';
+export const COWORKER_DINNER_ATTENDED = 'coworker-dinner:attended';
 
 export const BUNDLE_CARDS = {
+  ...NEW_LIFE_CARDS,
   'household-first-pay': {
     age: 29, story: 'household', start: { payday: 'first' }, minute: 19 * 60, days: 4,
     title: '첫 월급과 월세',
@@ -67,6 +73,7 @@ export const BUNDLE_CARDS = {
     choices: {
       inspect: { label: '고칠 곳을 살펴본다', fact: '갱신 봉투를 열어 보고 집에서 고칠 곳을 살펴봤다.', kind: 'activity', minutes: 30 },
       keep: { label: '지금대로 둔다', fact: '갱신 봉투를 읽고 집을 지금대로 쓰기로 했다.' },
+      view: { label: '주말에 집을 보러 간다', fact: '주말에 다른 집을 살펴보기로 했다.' },
     },
   },
   'family-hospital-visit': {

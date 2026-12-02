@@ -12,17 +12,21 @@ import { won } from './format.ts';
 import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './weekend-place.css';
 
-export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false, onChoose, onDismiss, onReschedule }: {
+type WeekendActivity = { place: WeekendPlace; art: string; cost: number; minutes: number; affordable: boolean };
+
+export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, onChoose, onDismiss, onReschedule }: {
   nextDay: string;
   moved: boolean;
-  appointment?: { place: WeekendPlace; art: string; cost: number; minutes: number; affordable: boolean };
+  appointment?: WeekendActivity;
+  activities?: readonly WeekendActivity[];
   pending?: boolean;
   onChoose: (place?: WeekendPlace) => void;
   onDismiss: () => void;
   onReschedule?: () => void;
 }) {
   const first = useRef<HTMLButtonElement>(null);
-  const activity = appointment && WEEKEND_PLACES[appointment.place];
+  const plans = appointment ? [appointment, ...activities] : activities;
+  const firstPlan = plans.find(plan => plan.affordable);
   useBackStep(true, 4, () => { if (!pending) onDismiss(); });
   useLayoutEffect(() => first.current?.focus({ preventScroll: true }), []);
 
@@ -41,23 +45,23 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, pending = false,
         <PanelHeader title="주말" />
         <div className="weekend-places">
           <h2 className="t11b" id="weekend-question">이번 주말, 어디에서 보낼까요?</h2>
-          {appointment && activity && (
-            <ActionButton ref={appointment.affordable ? first : undefined} variant="bare" className="weekend-place"
-              disabled={pending || !appointment.affordable} onClick={() => onChoose(appointment.place)}>
-              <span className="weekend-place-art"><img src={appointment.art} alt="" /></span>
+          {plans.map(plan => (
+            <ActionButton key={plan.place} ref={plan === firstPlan ? first : undefined} variant="bare" className="weekend-place"
+              disabled={pending || !plan.affordable} onClick={() => onChoose(plan.place)}>
+              <span className="weekend-place-art"><img src={plan.art} alt="" /></span>
               <span className="weekend-place-copy">
-                <span className="t11b">{activity.title}</span>
-                <span className="t9 sub">{activity.description}</span>
-                <span className="t9 sub">{appointment.cost ? `${won(appointment.cost)}원` : '무료'} · <ChoiceDuration minutes={appointment.minutes} /></span>
-                {!appointment.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
+                <span className="t11b">{WEEKEND_PLACES[plan.place].title}</span>
+                <span className="t9 sub">{WEEKEND_PLACES[plan.place].description}</span>
+                <span className="t9 sub">{plan.cost ? `${won(plan.cost)}원` : '무료'}{plan.minutes > 0 && <> · <ChoiceDuration minutes={plan.minutes} /></>}</span>
+                {!plan.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
               </span>
               <Icon name="r" size={16} />
             </ActionButton>
-          )}
+          ))}
           {(['home', 'park'] as const).map((place) => {
             const { title, description } = WEEKEND_PLACES[place];
             return (
-              <ActionButton key={place} ref={place === 'home' && !appointment?.affordable ? first : undefined} disabled={pending} variant="bare" className="weekend-place" onClick={() => onChoose(place)}>
+              <ActionButton key={place} ref={place === 'home' && !firstPlan ? first : undefined} disabled={pending} variant="bare" className="weekend-place" onClick={() => onChoose(place)}>
                 <span className="weekend-place-art">
                   <img src={place === 'park' ? park : moved ? twoRoom : home} alt="" />
                 </span>

@@ -1,4 +1,6 @@
 import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
+import { COWORKER_DINNER_ID } from '../../../src/data/lifeCards.ts';
+import { COWORKER_DINNER_ATTENDED } from '../../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../../src/data/time.ts';
 import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
@@ -174,6 +176,18 @@ export function registerVerifiedLives(on: RegisterRoute) {
       row.markets !== marketSet || (row.pending !== null && row.pending !== encoded)) return fail(409, 'conflict');
     let run: VerifiedLife = JSON.parse(row.state);
     if (run.chapter !== chapter) return fail(409, 'conflict');
+    if (chapter > 1 && !run.dinnerEvidenceChecked) {
+      if (!run.stories.includes(COWORKER_DINNER_ATTENDED)) {
+        // The accepted first dinner input remains available in old runs even
+        // when the player never opened the next message about the meal.
+        const attendance = await c.db.prepare(`SELECT 1 AS attended FROM verified_life_inputs
+          WHERE run_id=? AND json_extract(input,'$.chapter')=1 AND json_extract(input,'$.input.kind')='card'
+            AND json_extract(input,'$.input.key')=? AND json_extract(input,'$.input.pick')=0 LIMIT 1`)
+          .bind(id, `${lifeMarkets[0]!.entryDate}:${COWORKER_DINNER_ID}`).first<number>('attended');
+        if (attendance === 1) run.stories.push(COWORKER_DINNER_ATTENDED);
+      }
+      run.dinnerEvidenceChecked = true;
+    }
     const received = row.pending_at ?? c.now;
     checkClock(run, input, received);
     const at = 'at' in input ? input.at : run.clock;

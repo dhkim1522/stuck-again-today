@@ -11,7 +11,7 @@ export type LifeInput =
   | { kind: 'start'; speed: number; msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x }
   | { kind: 'clockUpgrade'; at: GameTime }
   | { kind: 'work' | 'sleep' | 'skip'; at: GameTime }
-  | { kind: 'dailyStop'; at: GameTime; watch: string[] }
+  | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet?: 2 }
   | { kind: 'speed'; at: GameTime; speed: number }
   | { kind: 'buy' | 'sell'; at: GameTime; stock: string; qty: number }
   | { kind: 'card'; at: GameTime; key: string; pick: 0 | 1 }

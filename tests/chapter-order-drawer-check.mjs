@@ -262,7 +262,7 @@ try {
   await enterQuantity(page);
   await capture(page, 'sell-320.png');
   await page.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 440, deviceScaleFactor: 1, mobile: false });
-  await waitFor(page, exists(`${order}[data-keyboard]`), '수량 포커스에서 키보드가 열린 높이로 축소');
+  await waitFor(page, exists('#stage[data-keyboard-panel="order"] .trade-order'), '수량 포커스에서 키보드가 열린 높이로 축소');
   assert.equal(await page.eval(`document.activeElement === ${select(input)}`), true);
   await capture(page, 'keyboard-320.png');
   await touch(page, await point(page, '.hud .clock', undefined, '.chapter-phone-shade'));

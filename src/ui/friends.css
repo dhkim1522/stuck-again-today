@@ -192,11 +192,15 @@ button.fw-row:active { background: var(--card); }
 /* ───────── 간단 가입·복구 코드·지문·이어 하기·새 비밀번호 ───────── */
 .modal.ac-modal { padding: 20px; gap: 12px; }
 .modal.ac-modal.passkey { --modal-anchor: 248px; text-align: center; align-items: stretch; }
+#stage[data-keyboard-panel="account"] .ac-modal:has(.ac-form input) {
+  --modal-top: 8px;
+  max-height: max(0px, calc(var(--keyboard-available-height) - 16px));
+}
 .ac-form { display: flex; flex-direction: column; gap: 12px; }
 .ac-head { margin: -20px -20px 0; }
 .ac-lab { display: flex; justify-content: space-between; align-items: flex-end; margin: 4px 0 -4px; }
 .ac-lab .ac-note { color: var(--dim); }
-.ac-field { width: 100%; height: 52px; background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; font-family: GameUI, sans-serif; }
+.ac-field { width: 100%; height: 52px; min-height: var(--ui-touch); background: var(--bg); color: var(--ink); border: 0; padding: 0 14px 4px; box-sizing: border-box; outline: none; font-family: GameUI, sans-serif; font-size: max(22px, calc(var(--touch-size) * 16 / 44)); }
 .ac-field::placeholder { color: var(--dim); }
 .ac-field:focus-visible { box-shadow: inset 0 0 0 2px var(--sun); }
 .ac-field.code { letter-spacing: 4px; }

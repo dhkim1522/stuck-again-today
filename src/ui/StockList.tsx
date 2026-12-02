@@ -313,7 +313,7 @@ export function DiscoverList({ game, t, sector, related, hidden, onSectorChange,
     .sort((x, y) => (up ? y.change - x.change : x.change - y.change));
 
   return (
-    <div className="scroll discover-list" ref={scroll} hidden={hidden}>
+    <div className="scroll discover-list" ref={scroll} hidden={hidden} data-keyboard-inputs="search" data-keyboard-scroll>
       <div className="stick flat">
         <div className="findbar">
           <label className="findbox px6">

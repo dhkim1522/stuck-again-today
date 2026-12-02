@@ -142,7 +142,7 @@ button.account-summary:active { background: var(--card); }
 #stage .discover-list .stick.flat { padding-block-start: 8px; }
 .sheet .discover-list :is(.findbar, .findbox, .findbox input) { height: var(--ui-touch); }
 .sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
-.sheet .discover-list .findbox input { padding-block: 0; font-size: 19px; }
+.sheet .discover-list .findbox input { padding-block: 0; font-size: max(19px, calc(var(--touch-size) * 16 / 44)); }
 .sheet .discover-list .findbox:focus-within { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 .discover-list .sectors { position: relative; margin-top: 4px; }
 .discover-results {
@@ -153,6 +153,22 @@ button.account-summary:active { background: var(--card); }
   border-bottom: 1px solid var(--line);
 }
 .sheet .discover-results .count { margin: 0; height: auto; font-size: 16px; }
+
+/* 검색창과 결과가 키보드 위에 오도록 탐색 중인 목록만 줄인다. */
+#stage[data-keyboard-panel="search"] .phone-area:has(> .sheet.open > .discover-list:not([hidden])) { display: contents; }
+#stage[data-keyboard-panel="search"] .phone-area:has(> .sheet.open > .discover-list:not([hidden])) > .alert {
+  position: absolute;
+  inset: var(--alert-top) 16px auto;
+  margin: 0;
+}
+#stage[data-keyboard-panel="search"] .phone-area > .sheet.open:has(> .discover-list:not([hidden])) {
+  --phone-top: min(96px, max(0px, calc(var(--keyboard-available-height) - 304px)));
+  position: absolute;
+  inset: var(--phone-top) 0 calc(var(--stage-height) - var(--keyboard-available-height));
+  z-index: 4;
+}
+[data-keyboard-panel="search"] .sheet:has(> .discover-list:not([hidden])) > .tabs { display: none; }
+[data-keyboard-panel="search"] .discover-list .stick { position: static; }
 
 .sheet .stock-detail { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sheet .stock-detail-scroll { padding-bottom: 10px; }

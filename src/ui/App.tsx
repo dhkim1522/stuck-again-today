@@ -182,19 +182,22 @@ export function Stage({ children }: { children: ReactNode }) {
     const viewport = window.visualViewport;
     const touchPointer = window.matchMedia('(pointer: coarse)');
     let resting: { width: number; height: number; visibleHeight: number } | undefined;
-    let nameKeyboard = false;
+    let keyboardPanel: string | undefined;
     const fit = () => {
       // 핀치로 확대할 때는 게임 크기를 다시 맞추지 않아야 브라우저 확대가 그대로 동작한다.
       if (viewport && viewport.scale > 1.01) return;
       const { clientWidth, clientHeight } = document.documentElement;
       const visibleHeight = viewport?.height || clientHeight;
-      const nameFocused = document.activeElement?.id === 'player-name' && stage.contains(document.activeElement);
+      const active = document.activeElement;
+      const input = active instanceof HTMLInputElement && stage.contains(active) ? active : undefined;
+      const focusedPanel = input?.closest<HTMLElement>('[data-keyboard-inputs]')?.dataset.keyboardInputs;
       const keyboardViewport = clientWidth <= 600 || touchPointer.matches || clientHeight - visibleHeight >= 100;
-      const editingName = keyboardViewport && (nameFocused || nameKeyboard);
+      // 버튼을 누르며 입력 초점이 먼저 빠져도 키보드가 접힐 때까지 패널을 유지한다.
+      const editingPanel = keyboardViewport ? focusedPanel ?? keyboardPanel : undefined;
       const live = { width: clientWidth, height: clientHeight, visibleHeight };
       if (!resting || resting.width !== clientWidth) {
         resting = live;
-        if (editingName && CSS.supports('height', '100svh')) {
+        if (editingPanel && CSS.supports('height', '100svh')) {
           // 회전 중 키보드가 열려 있으면 새 방향에서 주소창을 포함한 화면 높이를 먼저 잰다.
           root.style.height = '100svh';
           const smallHeight = root.clientHeight;
@@ -208,9 +211,9 @@ export function Stage({ children }: { children: ReactNode }) {
       // 주소창 높이 변화와 키보드를 구분한다. 열리는 도중에는 줄기 전 크기를 기억한다.
       const uncoveredHeight = Math.min(resting.height, resting.visibleHeight);
       const exposedHeight = Math.min(clientHeight, visibleHeight);
-      nameKeyboard = editingName && uncoveredHeight - exposedHeight >= 100;
-      if (!nameKeyboard && (!nameFocused || exposedHeight >= uncoveredHeight)) resting = live;
-      const layout = nameKeyboard ? resting : live;
+      keyboardPanel = uncoveredHeight - exposedHeight >= 100 ? editingPanel : undefined;
+      if (!keyboardPanel && (!focusedPanel || exposedHeight >= uncoveredHeight)) resting = live;
+      const layout = keyboardPanel ? resting : live;
       const portrait = layout.width <= 600 && layout.height > layout.width;
       const screenHeight = portrait ? layout.visibleHeight : layout.height;
       const fitScale = Math.min(layout.width / 390, layout.height / 844);
@@ -229,34 +232,45 @@ export function Stage({ children }: { children: ReactNode }) {
       stage.style.setProperty('--touch-size', `${44 / scale}px`);
       stage.style.transform = `scale(${scale})`;
       stage.toggleAttribute('data-compact', portrait && height < 780);
-      stage.toggleAttribute('data-name-keyboard', nameKeyboard);
-      if (portrait || nameKeyboard) root.style.height = `${screenHeight}px`;
+      if (portrait || keyboardPanel) root.style.height = `${screenHeight}px`;
       else root.style.removeProperty('height');
 
-      if (nameKeyboard) {
-        // iOS가 입력칸에 맞춰 화면을 밀면 배경과 제목의 화면상 위치를 보정한다.
+      if (keyboardPanel) {
+        // 브라우저가 입력칸에 맞춰 화면을 밀면 게임 화면의 원래 위치를 보정한다.
         const stageTop = (screenHeight - height * scale) / 2;
         const pan = (viewport?.offsetTop ?? 0) + stageTop - stage.getBoundingClientRect().top;
         stage.style.transform = `translateY(${pan}px) scale(${scale})`;
-        const keyboardInset = Math.max(0, (stageTop + height * scale - visibleHeight) / scale);
-        stage.style.setProperty('--lobby-keyboard-inset', `${keyboardInset}px`);
+        const availableHeight = Math.max(0, Math.min(height, (exposedHeight - stageTop) / scale));
+        stage.dataset.keyboardPanel = keyboardPanel;
+        stage.style.setProperty('--keyboard-available-height', `${availableHeight}px`);
+        // 문서 대신 입력칸이 들어 있는 패널 안에서만 필요할 만큼 스크롤한다.
+        const scroll = input?.closest<HTMLElement>('[data-keyboard-scroll]');
+        if (input && scroll) {
+          const field = input.getBoundingClientRect();
+          const panel = scroll.getBoundingClientRect();
+          const offset = field.top < panel.top ? field.top - panel.top : Math.max(0, field.bottom - panel.bottom);
+          if (offset) scroll.scrollTop += offset / scale;
+        }
       } else {
-        stage.style.removeProperty('--lobby-keyboard-inset');
+        delete stage.dataset.keyboardPanel;
+        stage.style.removeProperty('--keyboard-available-height');
       }
     };
     const followKeyboard = () => {
-      if (nameKeyboard) fit();
+      if (keyboardPanel) fit();
     };
     fit();
     window.addEventListener('resize', fit);
     window.addEventListener('scroll', followKeyboard);
     viewport?.addEventListener('resize', fit);
     viewport?.addEventListener('scroll', followKeyboard);
+    stage.addEventListener('focusin', followKeyboard);
     return () => {
       window.removeEventListener('resize', fit);
       window.removeEventListener('scroll', followKeyboard);
       viewport?.removeEventListener('resize', fit);
       viewport?.removeEventListener('scroll', followKeyboard);
+      stage.removeEventListener('focusin', followKeyboard);
       root.style.removeProperty('height');
     };
   }, []);
@@ -368,7 +382,7 @@ export function StartView({ game, onContinue, onStart, onRecords, onRanking, ran
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
       </header>
       {enterName ? (
-        <Panel as="form" className="lobby-actions lobby-name" onSubmit={submit} onKeyDown={(e) => {
+        <Panel as="form" className="lobby-actions lobby-name" data-keyboard-inputs="name" onSubmit={submit} onKeyDown={(e) => {
           if (!busy && e.key === 'Escape' && !e.nativeEvent.isComposing) backToLobby();
         }}>
           <label className="t11b" htmlFor="player-name">이름</label>

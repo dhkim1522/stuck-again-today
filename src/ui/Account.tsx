@@ -75,6 +75,7 @@ export function AccountFlow({ start, onDone, onClose, account }: {
       onKeyDown={account ? event => { if (event.key === 'Escape') scrim(); } : undefined}>
       <div className="scrim" onClick={scrim} />
       <Panel key={step} ref={dialog} className={`modal ac-modal${step === 'passkey' ? ' passkey' : ''}`}
+        data-keyboard-inputs="account" data-keyboard-scroll
         role="dialog" aria-label={label} aria-modal={account ? true : undefined} tabIndex={account ? -1 : undefined}>
         {body}
       </Panel>

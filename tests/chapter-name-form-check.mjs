@@ -46,7 +46,7 @@ function measure() {
     controls: [input, ...form.querySelectorAll('button')].map(bounds),
     backgroundSize: getComputedStyle(lobby).backgroundSize,
     backgroundPosition: getComputedStyle(lobby).backgroundPosition,
-    keyboard: stage.hasAttribute('data-name-keyboard'),
+    keyboard: stage.dataset.keyboardPanel === 'name',
     availableHeight: height,
     fontPixels: parseFloat(getComputedStyle(input).fontSize) * bounds(stage).width / stage.offsetWidth,
     scrolls: form.scrollHeight > form.clientHeight,

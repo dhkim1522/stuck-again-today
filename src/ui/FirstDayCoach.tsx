@@ -34,7 +34,7 @@ function phoneView(base: ScreenBase): Screen['view'] {
   if (!over) return base.stockId ? 'stock' : 'list';
   const action = over.querySelector<HTMLButtonElement>('.trade-order > .acts .act.buy');
   if (!action) return 'other';
-  if (over.hasAttribute('data-keyboard')) return 'other';
+  if (over.closest('#stage[data-keyboard-panel="order"]')) return 'other';
   return action.disabled ? 'qty0' : 'qty';
 }
 

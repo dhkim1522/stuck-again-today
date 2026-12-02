@@ -5,10 +5,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
+import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { LIFE_RULESET } from '../../src/engine/lifeVerification.ts';
 import type { Me } from '../../src/net/types.ts';
 import { newToken, tokenHash } from '../src/crypto.ts';
 import type { Env } from '../src/http.ts';
+import { freshLife, type VerifiedLife } from '../src/verifiedLife.ts';
 import worker from '../src/index.ts';
 
 type Run = { runId: string; token: string };
@@ -128,6 +131,29 @@ beforeAll(async () => {
 afterAll(async () => {
   await platform?.dispose();
   if (dir) await rm(dir, { force: true, recursive: true });
+});
+
+it.each([0, 1] as const)('recovers old first-dinner evidence only when the replay accepted attendance (%s)', async pick => {
+  const run = { runId: randomUUID(), token: newToken() };
+  const state = freshLife(2);
+  delete state.dinnerEvidenceChecked;
+  state.phase = 'playing';
+  state.real = now;
+  await env.DB.prepare(`INSERT INTO verified_lives
+    (id,token_hash,ruleset,markets,state,created_at,seq) VALUES (?,?,?,?,?,?,1)`)
+    .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, currentMarketSet, JSON.stringify(state), now - 100).run();
+  await env.DB.prepare('INSERT INTO verified_life_inputs VALUES(?,?,?)').bind(run.runId, 1, JSON.stringify({
+    chapter: 1, input: { kind: 'card', at: { day: 0, minute: 1110 }, key: `${lifeMarkets[0]!.entryDate}:${COWORKER_DINNER_ID}`, pick },
+  })).run();
+  const response = await post(`/api/life-runs/${run.runId}/inputs`, {
+    seq: 2, chapter: 2, input: { kind: 'clockUpgrade', at: state.clock },
+  }, run.token);
+  expect(response.status).toBe(200);
+  const stored = await env.DB.prepare('SELECT state FROM verified_lives WHERE id=?').bind(run.runId).first<string>('state');
+  expect(stored).toBeTruthy();
+  const updated: VerifiedLife = JSON.parse(stored!);
+  expect(updated.dinnerEvidenceChecked).toBe(true);
+  expect(updated.stories.includes(COWORKER_DINNER_ATTENDED)).toBe(pick === 0);
 });
 
 describe('claiming a verified life using D1', () => {

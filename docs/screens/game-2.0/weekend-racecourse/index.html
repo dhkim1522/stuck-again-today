@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>주말 경마장 시안</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #151b27;
+        color: #f1e7d4;
+        font:
+          16px/1.4 Pretendard,
+          "Malgun Gothic",
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #f3d295;
+        outline-offset: 2px;
+      }
+      .stage {
+        position: relative;
+        width: min(100%, 420px);
+        margin-inline: auto;
+        height: 100dvh;
+        overflow: hidden;
+        background:
+          linear-gradient(#11182770, #11182799),
+          url("../../../../src/assets/redesign/scenes/homeNight.png")
+            center/cover;
+        image-rendering: pixelated;
+      }
+      .hud {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        background: #0e1624dd;
+        padding: 8px 12px;
+        font-size: 24px;
+        line-height: 1.2;
+        font-weight: bold;
+        text-shadow: 1px 2px #000;
+      }
+      .hud small {
+        font-size: 16px;
+      }
+      .speed {
+        position: absolute;
+        top: 83px;
+        left: 0;
+        background: #0e1624dd;
+        padding: 9px;
+        font-size: 16px;
+        white-space: nowrap;
+      }
+      .menu {
+        position: absolute;
+        right: 18px;
+        top: 18px;
+        background: #222c43;
+        padding: 10px;
+        border-radius: 4px;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: #0d0b1aa8;
+      }
+      .modal {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: clamp(12px, calc(100% - 604px), 240px);
+        height: min(490px, calc(100% - 28px));
+        display: flex;
+        flex-direction: column;
+        background: #171f32;
+        border: 2px solid #39465f;
+        box-shadow: 0 5px 0 #0b0f19;
+        image-rendering: auto;
+      }
+      @media (min-height: 700px) {
+        .modal.places {
+          top: clamp(12px, calc(100% - 638px), 206px);
+          height: min(524px, calc(100% - 28px));
+        }
+      }
+      @media (max-width: 340px) {
+        .modal.places {
+          top: 72px;
+          height: min(452px, calc(100% - 84px));
+        }
+        .places .body h2 {
+          font-size: 17px;
+          word-break: keep-all;
+        }
+        .places .row {
+          grid-template-columns: 88px minmax(0, 1fr) 16px;
+          min-height: 92px;
+        }
+        .places .row img,
+        .places .row .tracksmall {
+          width: 88px;
+          height: 92px;
+        }
+      }
+      .head {
+        background: #222c43;
+        padding: 12px 14px;
+        font-size: 20px;
+        font-weight: 700;
+        border-bottom: 2px solid #39465f;
+      }
+      .body {
+        padding: 12px 14px;
+        overflow: auto;
+        overscroll-behavior: contain;
+        flex: 1;
+        min-height: 0;
+      }
+      .body h2 {
+        font-size: 20px;
+        margin: 0 0 12px;
+      }
+      .sub {
+        color: #b6bdc9;
+      }
+      .small {
+        font-size: 14px;
+      }
+      .row {
+        width: 100%;
+        border: 0;
+        background: #222c43;
+        display: grid;
+        grid-template-columns: 106px 1fr 16px;
+        text-align: left;
+        align-items: center;
+        gap: 12px;
+        padding: 0 12px 0 0;
+        min-height: 112px;
+        margin-bottom: 8px;
+      }
+      .row img,
+      .row .tracksmall {
+        width: 106px;
+        height: 112px;
+        object-fit: cover;
+        image-rendering: pixelated;
+      }
+      .row strong,
+      .row span {
+        display: block;
+      }
+      .tracksmall {
+        background: linear-gradient(
+          0deg,
+          #805d46 0 30%,
+          #d8c59a 30% 34%,
+          #53816b 34% 55%,
+          #a6c5c0 55%
+        );
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        padding: 0 14px 14px;
+      }
+      .btn {
+        border: 0;
+        background: #354159;
+        min-height: 46px;
+        padding: 9px 12px;
+        font-weight: 700;
+        flex: 1;
+      }
+      .primary {
+        background: #f3d295;
+        color: #25212b;
+      }
+      .btn:disabled {
+        background: #364052;
+        color: #89909e;
+        cursor: default;
+      }
+      .entry {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        border: 2px solid transparent;
+        background: #29344a;
+        padding: 6px 10px;
+        margin: 0 0 6px;
+        min-height: 54px;
+      }
+      .entry.selected {
+        border-color: #f3d295;
+        background: #364159;
+      }
+      .number {
+        background: #f3d295;
+        color: #242130;
+        font-weight: bold;
+        padding: 4px 8px;
+      }
+      .entry .info {
+        flex: 1;
+      }
+      .entry strong,
+      .entry small {
+        display: block;
+      }
+      .odds {
+        font-weight: bold;
+        color: #f3d295;
+      }
+      .amounts {
+        display: flex;
+        gap: 6px;
+        margin: 10px 0;
+      }
+      .amounts button {
+        flex: 1;
+        min-height: 44px;
+        border: 1px solid #66718a;
+        background: #29344a;
+      }
+      .amounts button.on {
+        background: #f3d295;
+        color: #211c28;
+      }
+      .money {
+        width: 100%;
+        background: #0e1525;
+        border: 1px solid #66718a;
+        color: #fff;
+        padding: 10px;
+        min-height: 44px;
+      }
+      .box {
+        background: #29344a;
+        padding: 12px;
+        margin: 12px 0;
+      }
+      .pair {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 5px 0;
+      }
+      .positive {
+        color: #ff9e95;
+      }
+      .negative {
+        color: #9bbdf5;
+      }
+      .warn {
+        color: #f3d295;
+      }
+      .race {
+        height: 180px;
+        background: repeating-linear-gradient(
+          0deg,
+          #79664c 0 29px,
+          #bca580 30px 32px
+        );
+        position: relative;
+        overflow: hidden;
+        margin: 12px 0;
+        border: 4px solid #617e68;
+      }
+      .horse {
+        position: absolute;
+        font-size: 14px;
+        font-weight: bold;
+        color: #f3d295;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        left: 4%;
+        animation: run 3s ease-in forwards;
+      }
+      .horse::after {
+        content: "";
+        display: block;
+        width: 27px;
+        height: 10px;
+        background: #2a2025;
+        box-shadow:
+          5px -5px 0 -1px #2a2025,
+          18px 6px 0 -3px #2a2025,
+          3px 6px 0 -3px #2a2025;
+      }
+      .horse:nth-child(2) {
+        top: 36px;
+        animation-duration: 3.4s;
+        --finish: 70%;
+      }
+      .horse:nth-child(3) {
+        top: 72px;
+        animation-duration: 3.7s;
+        --finish: 62%;
+      }
+      .horse:nth-child(4) {
+        top: 108px;
+        animation-duration: 4s;
+        --finish: 54%;
+      }
+      @keyframes run {
+        to {
+          left: var(--finish, 78%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .horse {
+          animation: none;
+          left: 70%;
+        }
+      }
+      .hint {
+        font-size: 13px;
+        color: #bbc3ce;
+      }
+      #current {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        background: #111;
+      }
+      #current img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .previewbar button {
+        font-size: 11px;
+        background: #354159;
+        border: 0;
+        padding: 5px;
+        color: #fff;
+      }
+      .previewbar button[aria-pressed="true"] {
+        background: #f3d295;
+        color: #222;
+      }
+      .amounts button:disabled {
+        opacity: 0.4;
+      }
+      .previewbar {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        text-align: center;
+        background: #111c;
+        color: #ddd;
+        font-size: 12px;
+        padding: 4px;
+      }
+      .hidden {
+        display: none;
+      }
+      a {
+        color: #f3d295;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <div class="hud">
+        00:34 <small>집</small><br /><small>1월 16일 금</small>
+        <div class="speed">▶▶ x1</div>
+      </div>
+      <div class="menu">☰</div>
+      <div class="scrim"></div>
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="title"
+      >
+        <div class="head" id="title">주말</div>
+        <div class="body" id="content"></div>
+        <div class="actions" id="actions"></div>
+      </section>
+      <picture id="current" hidden
+        ><source media="(max-width: 340px)" srcset="current-320.webp" />
+        <img src="current.webp" alt="현재 주말 화면"
+      /></picture>
+      <div class="previewbar">
+        <button
+          id="currentTab"
+          aria-pressed="false"
+          onclick="compare('current')"
+        >
+          현재
+        </button>
+        <button id="designTab" aria-pressed="true" onclick="compare('design')">
+          권장 시안
+        </button>
+        <button onclick="setScenario('appointment')">약속 있음/없음</button>
+        <button onclick="setScenario('cash')">현금 부족/보통</button>
+      </div>
+    </main>
+    <script>
+      const horses = [
+        ["바람결", "최근 2위 · 1위 · 3위", 2.4],
+        ["노을빛", "최근 1위 · 3위 · 2위", 3.2],
+        ["푸른별", "최근 3위 · 2위 · 1위", 4.1],
+        ["달려라 밤", "최근 4위 · 4위 · 2위", 6.5],
+      ];
+      let selected = null,
+        amount = null,
+        balance = 48000,
+        watch = false,
+        appointment = false,
+        timer;
+      const C = document.getElementById("content"),
+        A = document.getElementById("actions"),
+        T = document.getElementById("title");
+      const btn = (s, fn, cls = "") =>
+        `<button class="btn ${cls}" onclick="${fn}">${s}</button>`;
+      function setScenario(k) {
+        if (k === "appointment") appointment = !appointment;
+        else balance = balance === 48000 ? 3000 : 48000;
+        selected = null;
+        amount = null;
+        show("places");
+      }
+      function compare(k) {
+        document.getElementById("current").hidden = k !== "current";
+        document
+          .getElementById("currentTab")
+          .setAttribute("aria-pressed", k === "current");
+        document
+          .getElementById("designTab")
+          .setAttribute("aria-pressed", k === "design");
+      }
+      function show(s, back = false) {
+        clearTimeout(timer);
+        location.hash = s;
+        C.scrollTop = 0;
+        document
+          .querySelector(".modal")
+          .classList.toggle("places", s === "places");
+        T.textContent =
+          s === "places" ? "주말" : s === "summary" ? "주말 요약" : "경마장";
+        if (s === "places") {
+          C.innerHTML = `<h2>이번 주말, 어디에서 보낼까요?</h2>${appointment ? `<button class="row" onclick="show('other')"><img src="../../../../src/assets/weekend/park.png" alt=""><span><strong>소개팅 나가기</strong><span class="sub small">동기가 소개해 준 사람과 만나기<br>30,000원 · 2시간</span></span><span>›</span></button>` : ""}<button class="row" onclick="show('other')"><img src="../../../../src/assets/redesign/scenes/homeNight.png" alt=""><span><strong>집에서 쉬기</strong><span class="sub small">느긋하게 주말 보내기</span></span><span>›</span></button><button class="row" onclick="show('other')"><img src="../../../../src/assets/weekend/park.png" alt=""><span><strong>공원 가기</strong><span class="sub small">가까운 동네 산책하기</span></span><span>›</span></button><button id="raceplace" class="row" onclick="show('card')"><span class="tracksmall"></span><span><strong>경마장 가기</strong><span class="sub small">경주를 보고 응원하기</span></span><span>›</span></button>`;
+          A.innerHTML = btn("월요일로 넘기기", "show('other')");
+          if (back)
+            requestAnimationFrame(() => {
+              document.getElementById("raceplace").focus();
+              document
+                .getElementById("raceplace")
+                .scrollIntoView({ block: "nearest" });
+            });
+        } else if (s === "card") {
+          C.innerHTML = `<h2>오늘의 출전표</h2><p class="sub small">한 경주에서 1등을 맞혀요.</p>${horses.map((h, i) => `<button class="entry ${selected === i ? "selected" : ""}" aria-pressed="${selected === i}" onclick="selected=${i};show('card');document.querySelectorAll('.entry')[${i}].focus()"><span class="number">${i + 1}</span><span class="info"><strong>${h[0]} ${selected === i ? "· 선택됨" : ""}</strong><small class="sub">${h[1]}</small></span><span class="odds">${h[2]}배</span></button>`).join("")}<button class="btn" style="width:100%" onclick="watch=true;show('race')">관전만 하기</button><p class="hint">배당은 맞혔을 때 받는 총액의 배수예요.</p>`;
+          A.innerHTML =
+            btn("뒤로", "show('places',true)") +
+            `<button class="btn primary" ${selected === null ? "disabled" : ""} onclick="watch=false;show('bet')">금액 정하기</button>`;
+        } else if (s === "bet") {
+          let h = horses[selected];
+          C.innerHTML = `<h2>${selected + 1}번 ${h[0]} · ${h[2]}배</h2><div class="pair"><span class="sub">보유 현금</span><strong>${balance.toLocaleString()}원</strong></div><p class="sub small">베팅 금액을 골라 주세요.</p><div class="amounts">${[5000, 10000, 20000].map((v) => `<button aria-pressed="${amount === v}" class="${amount === v ? "on" : ""}" ${v > balance ? "disabled" : ""} onclick="amount=${v};show('bet');document.querySelector('.amounts .on').focus()">${v === 5000 ? "5천원" : v / 10000 + "만원"}${amount === v ? " ✓" : ""}</button>`).join("")}</div>${balance < 5000 ? '<p class="warn small">현금이 부족해요. 관전은 할 수 있어요.</p>' : ""}<div class="box"><div class="pair"><span>1등이면 받는 총액</span><strong>${amount === null ? "—" : Math.floor(amount * h[2]).toLocaleString() + "원"}</strong></div><div class="pair"><span>맞히지 못하면</span><strong class="negative">${amount === null ? "—" : "−" + amount.toLocaleString() + "원"}</strong></div></div>`;
+          A.innerHTML =
+            btn("뒤로", "show('card')") +
+            `<button class="btn primary" ${amount === null ? "disabled" : ""} onclick="show('race')">${amount === null ? "금액을 골라 주세요" : amount.toLocaleString() + "원 베팅하기"}</button>`;
+        } else if (s === "race") {
+          if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            show("result");
+            return;
+          }
+          C.innerHTML = `<h2>경주가 시작됐어요</h2><p class="sub small">${watch ? "이번 경주는 관전해요." : `${selected + 1}번 ${horses[selected][0]} 응원 중`}</p><div class="race"><div class="horse">1</div><div class="horse">2</div><div class="horse">3</div><div class="horse">4</div></div><p class="hint">말들이 마지막 직선을 달린다.</p>`;
+          A.innerHTML = btn("결과 바로 보기", "show('result')", "primary");
+          timer = setTimeout(() => show("result"), 4500);
+        } else if (s === "result") {
+          let won = selected === 0 && !watch,
+            payout = won ? Math.floor(amount * horses[selected][2]) : 0,
+            net = watch ? 0 : won ? payout - amount : -amount;
+          C.innerHTML = `<h2>1등은 1번 바람결</h2><p class="sub">${watch ? "경주를 끝까지 지켜봤다." : `${selected + 1}번 ${horses[selected][0]} · ${selected + 1}위`}</p><div class="box"><div class="pair"><span>받은 금액</span><strong>${payout.toLocaleString()}원</strong></div><div class="pair"><span>순손익</span><strong class="${net > 0 ? "positive" : "negative"}">${net > 0 ? "+" : net < 0 ? "−" : ""}${Math.abs(net).toLocaleString()}원</strong></div><div class="pair"><span>남은 현금</span><strong>${(balance + net).toLocaleString()}원</strong></div></div>`;
+          A.innerHTML = btn("주말 마치기", "show('summary')", "primary");
+        } else if (s === "summary") {
+          let won = selected === 0 && !watch,
+            net = watch
+              ? 0
+              : won
+                ? Math.floor(amount * horses[selected][2]) - amount
+                : -amount;
+          C.innerHTML = `<p class="sub small">1월 17일 토 ~ 18일 일</p><div class="sub small">주말에 나간 돈</div><h2 class="negative">−50,000원</h2><p class="small sub">생활비 이틀</p><div class="box"><span class="sub small">경마장 가기</span><p>경마장에서 한 경주를 ${watch ? "관전했다" : "보고 돌아왔다"}.</p><div class="pair"><span>경주 순손익</span><strong class="${net >= 0 ? "positive" : "negative"}">${net > 0 ? "+" : net < 0 ? "−" : ""}${Math.abs(net).toLocaleString()}원</strong></div></div><p class="small">주말은 지나갔다. 다음 장은 월요일이다.</p>`;
+          A.innerHTML = btn("월요일 시작하기", "show('places')", "primary");
+        } else {
+          C.innerHTML =
+            '<h2>기존 주말 흐름</h2><p class="sub">이 시안은 경마장 경로를 보여 줍니다.</p>';
+          A.innerHTML = btn("돌아가기", "show('places')");
+        }
+      }
+      show(
+        ["places", "card"].includes(location.hash.slice(1))
+          ? location.hash.slice(1)
+          : "places",
+      );
+    </script>
+  </body>
+</html>

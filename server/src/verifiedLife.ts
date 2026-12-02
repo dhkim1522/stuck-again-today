@@ -3,6 +3,7 @@ import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
+import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../../src/data/romanceStoryCopy.ts';
 import { TIME } from '../../src/data/time.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
@@ -14,7 +15,8 @@ import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
 import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
-import { CURRENT_LIFE_STORY_SET, type LifeInput } from '../../src/engine/lifeVerification.ts';
+import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
+import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
@@ -73,7 +75,8 @@ export function validInput(v: unknown): v is LifeInput {
   const fields = (...extra: string[]) => keys(v, ['kind', 'at', ...extra]);
   switch (v.kind) {
     case 'dailyStop': return (fields('watch') ||
-      fields('watch', 'storySet') && (v.storySet === 2 || v.storySet === 3 || v.storySet === CURRENT_LIFE_STORY_SET)) &&
+      fields('watch', 'storySet') && (v.storySet === 2 || v.storySet === 3 || v.storySet === 4 || v.storySet === CURRENT_LIFE_STORY_SET) ||
+      fields('watch', 'storySet', 'legacyReunionMissed') && v.storySet === CURRENT_LIFE_STORY_SET && v.legacyReunionMissed === true) &&
       Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed);
@@ -86,7 +89,9 @@ export function validInput(v: unknown): v is LifeInput {
       (fields('step', 'option') && isBlindDateOption(v.option)) ||
       (fields('step', 'accept', 'weekendAlternative') && v.accept === false && v.weekendAlternative === true));
     case 'career': return fields('choice') && isCareerChoice(v.choice);
-    case 'bundle': return fields('step', 'choice') && isBundleStep(v.step) && isBundleChoice(v.step, v.choice);
+    case 'bundle': return isBundleStep(v.step) && isBundleChoice(v.step, v.choice) &&
+      (fields('step', 'choice') && !isRomanceFollowUp(v.step) ||
+        fields('step', 'choice', 'storySet') && v.storySet === CURRENT_LIFE_STORY_SET && isVersionedRomanceChoice(v.step));
     case 'race': return fields('choice') && validRaceChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
@@ -126,7 +131,8 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   const a = run.account;
   const { deadline } = markets[run.chapter - 1]!;
   const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
-  const bundle = () => bundleWindows(a.lifeEventAge!, a, deadline, run.stories, world.calendar);
+  const bundle = (storySet: LifeStorySet = CURRENT_LIFE_STORY_SET, facts = run.stories) =>
+    bundleWindows(a.lifeEventAge!, a, deadline, facts, world.calendar, storySet);
   function recordMissed(at: GameTime) {
     const missed = missedCareerHandover(career(), at);
     if (missed) run.stories.push(missed.id);
@@ -156,7 +162,18 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   switch (input.kind) {
     case 'dailyStop': {
       a.watch = [...input.watch];
-      const stop = nextDailyStop(a, world, at, deadline, run.stories, input.storySet ?? 1);
+      const reunionOpening = a.lifeEventAge === 35 && world.calendar.dateOf(at.day).slice(5) === REUNION_RELATIONSHIP_DATE;
+      let facts = run.stories;
+      if (input.storySet === CURRENT_LIFE_STORY_SET) {
+        if (input.legacyReunionMissed && (!reunionOpening || !facts.includes('reunion-distance:yes'))) return reject();
+        if (reunionOpening) {
+          // Older clients could save an expired card without sending an input, so the
+          // two saves can differ on this single fact at the new opening time.
+          facts = facts.filter(id => id !== REUNION_RELATIONSHIP_MISSED);
+          if (input.legacyReunionMissed) facts.push(REUNION_RELATIONSHIP_MISSED);
+        }
+      }
+      const stop = nextDailyStop(a, world, at, deadline, facts, input.storySet ?? 1);
       if (!stop) return reject();
       to = stop.at;
       break;
@@ -224,9 +241,14 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       break;
     }
     case 'bundle': {
-      const window = bundle().find(item => item.step === input.step);
+      const storySet = isVersionedRomanceChoice(input.step) ? input.storySet ?? 4 : CURRENT_LIFE_STORY_SET;
+      const currentReunion = input.step === REUNION_RELATIONSHIP && storySet === CURRENT_LIFE_STORY_SET;
+      // A v5 choice inside the new window supersedes a v4 expiry recorded by the verifier alone.
+      const facts = currentReunion ? run.stories.filter(id => id !== REUNION_RELATIONSHIP_MISSED) : run.stories;
+      const window = bundle(storySet, facts).find(item => item.step === input.step);
       const decision = window && resolveBundleChoice(window, input.choice, at, deadline, a);
       if (!decision || !applyBundleEffect(a, input.step, decision, at)) return reject();
+      run.stories = facts;
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;

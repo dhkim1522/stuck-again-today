@@ -49,7 +49,7 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
       w.options.some(choice => resolveBlindDateChoice(w, choice, at, deadline, account.cash)))
       consider(at.minute, 'story', w.step);
   }
-  for (const w of bundleWindows(age, account, deadline, facts, world.calendar)) {
+  for (const w of bundleWindows(age, account, deadline, facts, world.calendar, storySet)) {
     if (w.weekendDate || (storySet < 2 && Object.hasOwn(NEW_LIFE_CARDS, w.step)) ||
         (storySet < 3 && w.card.story === SHAREHOLDER_STORY) ||
         (storySet < 4 && isRomanceBundle(w.card.story))) continue;

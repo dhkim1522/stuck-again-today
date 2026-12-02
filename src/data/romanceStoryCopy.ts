@@ -9,16 +9,32 @@ export const REUNION_PERSON = 'haewon';
 export const RUNNING_DATING = 'running-relationship:dating';
 export const RUNNING_FRIEND = 'running-relationship:friend';
 export const RUNNING_ENDED = 'running-reconnect:end';
+export const RUNNING_DEFERRED = 'running-relationship:defer';
+export const RUNNING_FOLLOW_UP = 'running-relationship-follow-up';
+export const RUNNING_FOLLOW_UP_DATING = 'running-relationship-follow-up:dating';
+export const RUNNING_FOLLOW_UP_FRIEND = 'running-relationship-follow-up:friend';
+export const RUNNING_FOLLOW_UP_ENDED = 'running-relationship-follow-up:end';
 export const REUNION_DATING = 'reunion-relationship:dating';
 export const REUNION_FRIEND = 'reunion-relationship:friend';
 export const REUNION_DISTANCE_FRIEND = 'reunion-distance:friend';
+export const REUNION_RELATIONSHIP = 'reunion-relationship';
+export const REUNION_RELATIONSHIP_MISSED = 'reunion-relationship:missed';
+export const REUNION_RELATIONSHIP_DATE = '10-01';
+export const REUNION_DEFERRED = 'reunion-relationship:defer';
+export const REUNION_FOLLOW_UP = 'reunion-relationship-follow-up';
+export const REUNION_FOLLOW_UP_DATING = 'reunion-relationship-follow-up:dating';
+export const REUNION_FOLLOW_UP_FRIEND = 'reunion-relationship-follow-up:friend';
+export const REUNION_FOLLOW_UP_ENDED = 'reunion-relationship-follow-up:end';
 
 const running = { story: RUNNING_STORY, person: RUNNING_PERSON, art: 'romance-running' } as const;
 const reunion = { story: REUNION_STORY, person: REUNION_PERSON, art: 'romance-reunion' } as const;
-const runningRelationship = [RUNNING_FRIEND, RUNNING_DATING];
-const reunionRelationship = [REUNION_FRIEND, REUNION_DATING, REUNION_DISTANCE_FRIEND];
-const runningLate = { ...running, requires: runningRelationship, excludes: [RUNNING_ENDED] } as const;
-const reunionLate = { ...reunion, requires: reunionRelationship } as const;
+export const RUNNING_DATING_FACTS = [RUNNING_DATING, RUNNING_FOLLOW_UP_DATING] as const;
+export const REUNION_DATING_FACTS = [REUNION_DATING, REUNION_FOLLOW_UP_DATING] as const;
+const runningRelationship = [RUNNING_FRIEND, RUNNING_FOLLOW_UP_FRIEND, ...RUNNING_DATING_FACTS];
+const reunionRelationship = [REUNION_FRIEND, REUNION_FOLLOW_UP_FRIEND, REUNION_DISTANCE_FRIEND, ...REUNION_DATING_FACTS];
+const runningClosed = [RUNNING_ENDED, RUNNING_FOLLOW_UP_ENDED] as const;
+const runningLate = { ...running, requires: runningRelationship, excludes: runningClosed } as const;
+const reunionLate = { ...reunion, requires: reunionRelationship, excludes: [REUNION_FOLLOW_UP_ENDED] } as const;
 
 const firstRun = '07-18';
 const secondRun = '07-25';
@@ -30,6 +46,16 @@ const oldPhotos = '10-13';
 
 const evening = 18 * 60;
 const contact = { art: 'messages', minute: evening, days: 4 } as const;
+const runningDecision = {
+  dating: { label: '서로 교제하기로 한다', fact: '지안과 마음을 확인하고 교제를 시작했다.' },
+  friend: { label: '친구로 지낸다', fact: '함께 달리던 지안과 친구로 지내기로 했다.' },
+} as const;
+const reunionDecision = {
+  dating: { label: '서로 교제하기로 한다', fact: '오랜 친구 해원과 마음을 확인하고 교제를 시작했다.' },
+  friend: { label: '친구로 지낸다', fact: '오래 알고 지낸 해원과 친구로 지내기로 했다.' },
+} as const;
+
+export const LEGACY_REUNION_RELATIONSHIP_START = { afterWeekend: reunionWalk } as const;
 
 function weekend(date: string, requires: string, place: WeekendPlace, minutes: number, declined: string, missed: string) {
   const { title, description, result } = WEEKEND_PLACES[place];
@@ -95,9 +121,19 @@ export const ROMANCE_CARDS = {
     requires: ['running-walk:yes'],
     missed: '지안과 앞으로 어떻게 지낼지 답하지 못했다.',
     choices: {
-      dating: { label: '서로 교제하기로 한다', fact: '지안과 마음을 확인하고 교제를 시작했다.' },
-      friend: { label: '친구로 지낸다', fact: '함께 달리던 지안과 친구로 지내기로 했다.' },
-      defer: { label: '지금은 생각해 본다', fact: '지안에게 마음을 정리할 시간이 필요하다고 말했다.' },
+      ...runningDecision,
+      defer: { label: '지금은 생각해 본다', fact: '지안에게 마음을 정리할 시간이 필요하다며 다음에 다시 이야기하자고 말했다.' },
+    },
+  },
+  [RUNNING_FOLLOW_UP]: {
+    ...running, ...contact, age: 29, start: { date: '08-24' }, days: 8,
+    title: '공원 길을 떠올리며',
+    text: '지안이 함께 달리고 걷던 공원 길이 생각난다며 연락했다. 지난번 미뤄 둔 마음을 다시 이야기해 볼까.',
+    requires: [RUNNING_DEFERRED],
+    missed: '지안과 미뤄 둔 마음을 다시 이야기할 기회를 놓쳤다.',
+    choices: {
+      ...runningDecision,
+      end: { label: '여기까지만 한다', fact: '지안과 앞으로의 관계를 더 이어 가지 않기로 했다.' },
     },
   },
   'running-reconnect': {
@@ -105,11 +141,12 @@ export const ROMANCE_CARDS = {
     title: '지안의 안부',
     text: '지안이 예전에 함께 뛰던 공원 길을 지나갔다며 안부를 묻는다.',
     requires: ['running-second-run:yes'],
+    excludes: runningClosed,
     missed: '지안의 오랜만이라는 안부에는 답하지 못했다.',
     choices: {
       reply: { label: '답장을 보낸다', fact: '예전에 함께 달렸던 지안에게 답장을 보냈다.', kind: 'activity' },
       pass: { label: '이번에는 답하지 않는다', fact: '지안이 전한 안부를 읽어 뒀다.' },
-      end: { label: '교제를 정리한다', fact: '지안과 이야기를 나누고 교제를 마무리했다.', requires: [RUNNING_DATING] },
+      end: { label: '교제를 정리한다', fact: '지안과 이야기를 나누고 교제를 마무리했다.', requires: RUNNING_DATING_FACTS },
     },
   },
   'running-midlife': {
@@ -185,16 +222,26 @@ export const ROMANCE_CARDS = {
       friend: { label: '가끔 안부를 나눈다', fact: '오랜 친구 해원과 가끔 안부를 나누며 지내기로 했다.' },
     },
   },
-  'reunion-relationship': {
-    ...reunion, ...contact, age: 35, start: { afterWeekend: reunionWalk }, days: 8,
+  [REUNION_RELATIONSHIP]: {
+    ...reunion, ...contact, age: 35, start: { date: REUNION_RELATIONSHIP_DATE }, days: 8,
     title: '멀어져도 이어 가고 싶다',
     text: '해원이 어느 곳에 있더라도 서로 시간을 맞춰 보고 싶다고 한다. 두 사람의 마음을 이야기해 볼까.',
     requires: ['reunion-distance:yes'],
     missed: '해원과 앞으로 어떻게 지낼지 답하지 못했다.',
     choices: {
-      dating: { label: '서로 교제하기로 한다', fact: '오랜 친구 해원과 마음을 확인하고 교제를 시작했다.' },
-      friend: { label: '친구로 지낸다', fact: '오래 알고 지낸 해원과 친구로 지내기로 했다.' },
-      defer: { label: '지금은 생각해 본다', fact: '해원에게 마음을 정리할 시간이 필요하다고 말했다.' },
+      ...reunionDecision,
+      defer: { label: '지금은 생각해 본다', fact: '해원에게 마음을 정리할 시간이 필요하다며 다음에 다시 이야기하자고 말했다.' },
+    },
+  },
+  [REUNION_FOLLOW_UP]: {
+    ...reunion, ...contact, age: 35, start: { date: '10-25' }, days: 8,
+    title: '해원에게 다시 온 연락',
+    text: '해원이 일자리 제안을 아직 고민하고 있다며 연락했다. 서로 시간을 맞춰 보기로 했던 이야기에 이어, 미뤄 둔 마음을 다시 이야기해 볼까.',
+    requires: [REUNION_DEFERRED],
+    missed: '해원과 미뤄 둔 마음을 다시 이야기할 기회를 놓쳤다.',
+    choices: {
+      ...reunionDecision,
+      end: { label: '여기까지만 한다', fact: '해원과 앞으로의 관계를 더 이어 가지 않기로 했다.' },
     },
   },
   'reunion-midlife': {
@@ -230,6 +277,15 @@ export const ROMANCE_CARDS = {
     ...reunion, age: 67, ...weekend(oldPhotos, 'reunion-old-offer:yes', 'reunion-old-photos', 60,
       '해원과 사진을 보기로 했던 주말에 다른 활동을 골랐다.', '해원과 오래된 사진을 보기로 한 주말이 지나갔다.'),
   },
+} as const;
+
+export const ROMANCE_FOLLOW_UP_INTERLUDE_COPY = {
+  [RUNNING_FOLLOW_UP_DATING]: '지안과 미뤄 둔 마음을 다시 이야기하고 교제를 시작했다.',
+  [RUNNING_FOLLOW_UP_FRIEND]: '지안과 미뤄 둔 이야기를 나누고 친구로 지내기로 했다.',
+  [RUNNING_FOLLOW_UP_ENDED]: '지안과 미뤄 둔 이야기를 나누고 관계는 여기까지로 했다.',
+  [REUNION_FOLLOW_UP_DATING]: '해원과 미뤄 둔 마음을 다시 이야기하고 교제를 시작했다.',
+  [REUNION_FOLLOW_UP_FRIEND]: '해원과 미뤄 둔 이야기를 나누고 친구로 지내기로 했다.',
+  [REUNION_FOLLOW_UP_ENDED]: '해원과 미뤄 둔 이야기를 나누고 관계는 여기까지로 했다.',
 } as const;
 
 export const ROMANCE_ENDING_COPY = {

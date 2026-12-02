@@ -118,8 +118,21 @@
         height: 25px;
         margin-right: 5px;
       }
+      .entry-heading {
+        display: grid;
+        grid-template-columns: 25px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+      }
+      .entry-heading .num {
+        margin: 0;
+      }
+      .horse-name {
+        font-size: 14px;
+      }
       .odds {
-        float: right;
+        font-size: 14px;
         color: #f3d295;
         font-weight: bold;
       }
@@ -399,7 +412,7 @@
           return;
         }
         if (s === "card") {
-          app.innerHTML = `<div class="top"><button class="back" onclick="show('places',true)">‹ 뒤로</button><h1 class="title">오늘의 출전표</h1><p class="sub">한 경주에서 1등을 맞혀요.</p></div><div class="bottom"><div class="entries">${horses.map((h, i) => `<button class="entry ${selected === i ? "on" : ""}" aria-pressed="${selected === i}" onclick="selected=${i};show('card')"><b><span class="num">${i + 1}</span>${h[0]}<span class="odds">${h[2]}배</span></b><small>${h[1]}</small></button>`).join("")}</div><div class="buttons">${btn("관전만 하기", "watch=true;show('race')")}${btn("금액 정하기", "watch=false;show('bet')", true, selected === null)}</div></div>`;
+          app.innerHTML = `<div class="top"><button class="back" onclick="show('places',true)">‹ 뒤로</button><h1 class="title">오늘의 출전표</h1><p class="sub">한 경주에서 1등을 맞혀요.</p></div><div class="bottom"><div class="entries">${horses.map((h, i) => `<button class="entry ${selected === i ? "on" : ""}" aria-pressed="${selected === i}" onclick="selected=${i};show('card')"><b class="entry-heading"><span class="num">${i + 1}</span><span class="horse-name">${h[0]}</span><span class="odds">${h[2]}배</span></b><small>${h[1]}</small></button>`).join("")}</div><div class="buttons">${btn("관전만 하기", "watch=true;show('race')")}${btn("금액 정하기", "watch=false;show('bet')", true, selected === null)}</div></div>`;
           return;
         }
         if (s === "bet") {

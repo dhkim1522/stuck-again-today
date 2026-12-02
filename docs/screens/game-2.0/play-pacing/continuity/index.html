@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>선택이 남는 시간 비교</title>
+    <style>
+      @font-face {
+        font-family: Pretendard;
+        src: url("../../../../../src/assets/fonts/PretendardVariable.woff2");
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101725;
+        color: #f1e7d4;
+        font:
+          15px/1.5 Pretendard,
+          "Malgun Gothic",
+          sans-serif;
+      }
+      header,
+      .wrap {
+        max-width: 900px;
+        margin: auto;
+        padding: 20px 16px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 6px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 6px 0;
+      }
+      .hint,
+      .sub {
+        color: #bac8d9;
+        font-size: 13px;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin: 12px 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        min-height: 44px;
+        border: 1px solid #65738b;
+        border-radius: 3px;
+        background: #293751;
+        color: #f1e7d4;
+        padding: 8px 13px;
+      }
+      button[aria-pressed="true"],
+      button.primary {
+        background: #f3d295;
+        color: #172032;
+        font-weight: 750;
+      }
+      button:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 2px;
+      }
+      .wrap {
+        display: flex;
+        gap: 20px;
+        padding-top: 0;
+        align-items: flex-start;
+      }
+      .column {
+        flex: 1;
+        min-width: 0;
+      }
+      .phone {
+        height: 660px;
+        position: relative;
+        overflow: auto;
+        background: #101829
+          url("../../../../../src/assets/redesign/scenes/homeNight.png")
+          center/cover;
+        border: 1px solid #586780;
+      }
+      .shade {
+        position: absolute;
+        inset: 0;
+        background: #0a1022b8;
+        min-height: 100%;
+      }
+      .screen {
+        position: relative;
+        margin: 68px 12px 20px;
+        background: #171f32;
+        border: 1px solid #596b84;
+        box-shadow: 0 5px 15px #0007;
+      }
+      .head {
+        background: #222c43;
+        padding: 12px 15px;
+        border-bottom: 1px solid #52617b;
+        font-size: 19px;
+        font-weight: 750;
+      }
+      .body {
+        padding: 16px;
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid #53617b;
+        color: #bac8d9;
+        font-size: 13px;
+      }
+      .tabs span {
+        flex: 1;
+        text-align: center;
+        padding: 10px 0;
+      }
+      .tabs .on {
+        color: #f3d295;
+        border-bottom: 3px solid #f3d295;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 9px 0;
+      }
+      .row b {
+        text-align: right;
+      }
+      .sum {
+        font-size: 23px;
+        font-weight: 750;
+      }
+      .section {
+        margin: 18px 0 8px;
+        color: #bdcadb;
+        font-size: 13px;
+      }
+      .card {
+        background: #25334a;
+        padding: 12px;
+        margin: 8px 0;
+        border-radius: 3px;
+      }
+      .card strong {
+        display: block;
+        font-size: 16px;
+      }
+      .card p {
+        font-size: 14px;
+      }
+      .blue {
+        color: #8ab6f3;
+      }
+      .gold {
+        color: #f3d295;
+      }
+      .foot {
+        border-top: 1px solid #4a5c77;
+        padding: 12px;
+      }
+      .foot button {
+        width: 100%;
+      }
+      .clock {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: #111a29e8;
+        border: 1px solid #52617b;
+        padding: 5px 9px;
+        font-size: 12px;
+      }
+      .clock b {
+        display: block;
+        font-size: 19px;
+      }
+      .compare {
+        min-height: 40px;
+      }
+      .notice {
+        border-left: 3px solid #f3d295;
+        padding-left: 10px;
+      }
+      .caption {
+        font-size: 12px;
+        color: #bac8d9;
+        margin-top: 8px;
+      }
+      @media (max-width: 700px) {
+        .wrap {
+          display: block;
+          padding: 0 12px;
+        }
+        .column {
+          margin-bottom: 24px;
+        }
+        .phone {
+          height: 700px;
+        }
+        .compare {
+          min-height: 0;
+        }
+        header {
+          padding: 16px 12px;
+        }
+        .controls button {
+          flex: 1 1 auto;
+        }
+      }
+      @media (max-width: 340px) {
+        .body {
+          padding: 12px;
+        }
+        .screen {
+          margin-left: 8px;
+          margin-right: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>하루의 선택이 남는 자리</h1>
+      <p class="hint">
+        29세, 1월 21일 수요일 18:00. 다시 만나기로 한 차 약속이 있습니다. 같은
+        선택을 양쪽에 적용합니다.
+      </p>
+      <div class="controls" aria-label="선택">
+        <button data-choice="attend" aria-pressed="true">같이 차 마시기</button
+        ><button data-choice="miss" aria-pressed="false">오늘은 못 간다</button>
+      </div>
+      <p class="hint">
+        아래는 실제 시간 이동이 아닌 시안의 장면 이동입니다. 월세 이외 장부
+        항목은 비교에서 생략했습니다.
+      </p>
+      <div class="controls" aria-label="비교 시점">
+        <button data-stage="schedule" aria-pressed="true">약속 전 일정</button
+        ><button data-stage="settle" aria-pressed="false">그날 20시 결산</button
+        ><button data-stage="budget" aria-pressed="false">2월 2일 가계부</button
+        ><button data-stage="later" aria-pressed="false">35세와 일대기</button>
+      </div>
+    </header>
+    <main class="wrap" id="app"></main>
+    <script>
+      let choice = "attend",
+        stage = "schedule",
+        closed = false;
+      const row = (a, b) =>
+        `<div class="row"><span>${a}</span><b>${b}</b></div>`;
+      const tab = (active) =>
+        `<div class="tabs">${["가계부", "목표", "일기", "도감"].map((x) => `<span class="${x === active ? "on" : ""}">${x}</span>`).join("")}</div>`;
+      function screen(recommended) {
+        const yes = choice === "attend";
+        if (stage === "settle" && closed)
+          return `<div class="head">결산을 닫았어요</div><div class="body"><p>오늘의 결산을 확인했어요.</p><button data-reopen>결산 다시 보기</button></div>`;
+        if (stage === "schedule")
+          return `<div class="head">다가오는 일정</div><div class="body"><div class="card"><strong>1월 21일 수요일</strong><p>같이 차 마시기<br><span class="sub">오늘 · 18:00부터</span></p></div>${recommended ? '<p class="sub">다시 만나기로 한 약속이에요. 실제 만남은 활동을 고르면 기록됩니다.</p>' : ""}</div>`;
+        if (stage === "settle")
+          return `<div class="head">오늘의 결산</div><div class="body"><p class="sub">1월 21일 수요일 · 20:00</p><div class="section">투자 손익</div><div class="sum">0원</div><div class="section">총자산</div><div class="sum">${yes ? "698,000" : "710,000"}원</div>${yes ? '<div class="section">생활 지출</div><div class="sum blue">−12,000원</div>' : ""}${recommended ? `<div class="section">오늘의 생활</div><div class="card"><strong>${yes ? "같이 차를 마셨어요" : "오늘은 만나지 못했어요"}</strong><p>${yes ? "차 12,000원 지출 · 1시간" : "다시 만나기로 했던 약속은 미이행으로 남아요."}</p></div><p class="sub">2월 2일 월세 650,000원 예정</p>` : ""}</div><div class="foot"><button class="primary" data-close>확인</button></div>`;
+        if (stage === "budget")
+          return `<div class="head">수첩</div>${tab("가계부")}<div class="body"><p class="sub">2월 가계부 · 예시</p><div class="section">지출 내역</div><div class="card">${row("2월 2일 월세", '<span class="blue">−650,000원</span>')}</div>${recommended ? `<div class="section">지난달 선택</div><div class="card"><strong>${yes ? "1월 21일 차 마시기" : "1월 21일 약속 미이행"}</strong><p>${yes ? "차 12,000원 지출 후 월세를 냈어요." : "차 비용은 나가지 않았어요. 실제 만남은 기록되지 않았어요."}</p></div>` : ""}</div>`;
+        return `<div class="head">35세 · 새로운 연락</div><div class="body"><p class="sub">시안 이동 · 몇 년이 지난 뒤</p><div class="card"><strong>오랜만에 안부가 왔다</strong><p>소개로 만났던 사람에게 연락이 왔다. 이번 주에 차라도 마시자고 한다.</p>${recommended ? `<p class="notice">${yes ? "29세에 이 사람과 다시 차를 마셨어요." : "29세에 다시 만나기로 했지만 그날 만나지 못했어요."}</p>` : ""}<p class="sub">새 연락과 약속은 여기서 따로 선택해요.</p></div><div class="section">완주 후 일대기에서 · 29세</div><p>${yes ? "소개로 만난 사람과 다시 차를 마셨다." : "다시 만나기로 약속했다. 그날은 만나지 못했다."}</p></div>`;
+      }
+      function draw() {
+        document.querySelector("#app").innerHTML = [false, true]
+          .map(
+            (rec) =>
+              `<section class="column"><h2>${rec ? "추천 · 생활의 연결" : "현재 · 각 자리에서 확인"}</h2><p class="hint compare">${rec ? "결산에서 오늘을 짚고, 가계부와 다음 장에서 이어 봅니다." : "결산은 투자와 생활 지출 합계, 일정은 예정만 보여 줍니다."}</p><div class="phone"><div class="shade"></div><div class="clock"><b>${stage === "schedule" ? "18:00" : stage === "settle" ? "20:00" : "—"}</b>${stage === "budget" ? "2월 2일" : stage === "later" ? "시안 이동" : "1월 21일 수"}</div><div class="screen">${screen(rec)}</div></div><p class="caption">${stage === "schedule" ? "이미 다시 만나기로 동의한 상태입니다." : stage === "budget" ? "다른 수입·지출과 2월 현금 잔액은 생략했습니다." : stage === "later" ? "35세 연락은 별도 제안이며, 일대기는 완주 후 화면입니다." : "출발 현금 710,000원 · 투자 변동 없음 가정"}</p></section>`,
+          )
+          .join("");
+      }
+      document.addEventListener("click", (e) => {
+        let b = e.target.closest("button");
+        if (!b) return;
+        if (b.hasAttribute("data-close")) closed = true;
+        if (b.hasAttribute("data-reopen")) closed = false;
+        if (b.dataset.choice) {
+          choice = b.dataset.choice;
+          closed = false;
+          document
+            .querySelectorAll("[data-choice]")
+            .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        }
+        if (b.dataset.stage) {
+          stage = b.dataset.stage;
+          closed = false;
+          document
+            .querySelectorAll("[data-stage]")
+            .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        }
+        draw();
+      });
+      draw();
+    </script>
+  </body>
+</html>

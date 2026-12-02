@@ -20,6 +20,7 @@ import {
   type MarketDay,
   type MarketState,
   type ScheduledImpulse,
+  type StockDay,
 } from './market.ts';
 
 /** 이벤트 엔진이 지키는 약속. 매일 아침 그날 일어날 일(주가 충격과 뉴스)을 정한다 */
@@ -66,6 +67,10 @@ export interface WorldDay<N> extends MarketDay {
   impulses: ScheduledImpulse[];
 }
 
+export type DailyStockPrices = Pick<StockDay, 'open' | 'high' | 'low' | 'close'>;
+/** 월봉 12개를 조회할 때 필요한 최근 거래일의 요약을 남긴다. */
+export const DAILY_PRICE_HISTORY_LIMIT = 300;
+
 export interface WorldOptions<S, N> {
   seed: string;
   stocks?: StockDef[];
@@ -84,6 +89,7 @@ export class World<S = null, N = never> {
   private readonly starts = new Map<number, DayStart<S>>();
   /** 최근에 만든 날 몇 개 */
   private readonly recent = new Map<number, WorldDay<N>>();
+  private readonly dailyPrices = new Map<number, Record<string, DailyStockPrices>>();
 
   constructor(opts: WorldOptions<S, N>) {
     this.seed = opts.seed;
@@ -137,6 +143,26 @@ export class World<S = null, N = never> {
     return result;
   }
 
+  /** 이미 계산한 거래일 요약. 조회만 요청하면 오래된 시장을 다시 재생하지 않는다. */
+  stockDayPrices(n: number, simulate = false): Readonly<Record<string, DailyStockPrices>> | undefined {
+    const summary = this.dailyPrices.get(n);
+    if (summary || !simulate) return summary;
+    const { stocks } = this.day(n);
+    return this.rememberDailyPrices(n, stocks);
+  }
+
+  private rememberDailyPrices(n: number, stocks: MarketDay['stocks']) {
+    const cached = this.dailyPrices.get(n);
+    if (cached) return cached;
+    const summary: Record<string, DailyStockPrices> = {};
+    for (const [id, { open, high, low, close }] of Object.entries(stocks)) {
+      summary[id] = { open, high, low, close };
+    }
+    this.dailyPrices.set(n, summary);
+    if (this.dailyPrices.size > DAILY_PRICE_HISTORY_LIMIT) this.dailyPrices.delete(this.dailyPrices.keys().next().value!);
+    return summary;
+  }
+
   /** n번째 거래일 아침 상태에서 하루를 돌린다. record면 다음 날 아침 상태를 기억한다 */
   private runDay(n: number, record: boolean): WorldDay<N> {
     const start = this.starts.get(n)!;
@@ -162,6 +188,7 @@ export class World<S = null, N = never> {
       balance: this.balance,
     });
     const news = this.events.afterDay ? this.events.afterDay(story, ctx, md, start.market, plan.news) : plan.news;
+    this.rememberDailyPrices(n, md.stocks);
     if (record && !this.starts.has(n + 1)) this.starts.set(n + 1, { market, story });
     return { ...md, day: n, date, news, impulses: plan.impulses };
   }

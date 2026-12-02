@@ -1,0 +1,173 @@
+.stock-detail .stock-chart-detail-price {
+  gap: 3px;
+  padding-top: 8px;
+}
+.stock-chart-detail-price .trade-main-price {
+  align-items: start;
+  flex-direction: column;
+  gap: 2px;
+}
+.stock-chart-price-label {
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 17px;
+}
+.stock-detail .stock-chart-detail-price .total {
+  white-space: nowrap;
+  font-size: clamp(28px, 9vw, 38px);
+  line-height: 1;
+}
+.stock-chart-detail-price .total small {
+  margin-inline-start: 3px;
+  font-size: 17px;
+}
+.stock-chart-quote-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 6px;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 650;
+}
+.stock-chart-quote-line .sub { font-size: 13px; font-weight: 500; }
+.stock-chart-detail-price .after { font-size: 14px; line-height: 18px; }
+.stock-chart-detail-price .lim { font-size: 13px; line-height: 17px; }
+
+.stock-chart { margin: 13px 20px 0; }
+.stock-chart-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 7px;
+}
+.stock-chart-caption h2 { margin: 0; font-size: 16px; line-height: 21px; }
+.stock-chart-running {
+  margin-inline-start: 6px;
+  color: var(--sun);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.stock-chart-caption > span { color: var(--sub); font-size: 13px; white-space: nowrap; }
+
+.stock-chart-plot {
+  position: relative;
+  height: clamp(110px, calc(var(--stage-height) * .36 - 45px), 250px);
+  border-radius: var(--ui-radius);
+  background: var(--bg);
+  isolation: isolate;
+}
+.stock-chart-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.stock-chart-canvas:focus-visible { outline: 2px solid var(--sun); outline-offset: -2px; }
+.stock-chart-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0 12px;
+  color: var(--sub);
+  font-size: 14px;
+  text-align: center;
+}
+.stock-chart-point {
+  position: absolute;
+  inset: 6px auto auto 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  max-width: calc(100% - 12px);
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--sheet);
+  font-size: 12px;
+  line-height: 15px;
+  pointer-events: none;
+}
+.stock-chart-point-events {
+  flex-basis: 100%;
+  max-width: 250px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.stock-chart-legend {
+  position: absolute;
+  bottom: 4px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  font-size: 11px;
+  line-height: 12px;
+  pointer-events: none;
+}
+.stock-chart-legend [data-kind="news"] { color: var(--sun); }
+.stock-chart-legend [data-kind="buy"] { color: var(--up); }
+.stock-chart-legend [data-kind="sell"] { color: var(--down); }
+
+.stock-chart-periods {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, 1fr);
+  gap: 6px;
+  margin-block-start: 7px;
+}
+.stock-chart-picker { position: relative; }
+.stock-chart-minute { width: 100%; background: var(--card); }
+.stock-chart-periods button {
+  min-width: max(44px, var(--touch-size, 44px));
+  min-height: max(44px, var(--touch-size, 44px));
+  border-radius: var(--ui-radius);
+  color: var(--sub);
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.stock-chart-periods button[aria-pressed="true"],
+.stock-chart-periods button[data-current="true"] {
+  background: var(--card);
+  color: var(--sun);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.stock-chart-chevron {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 5px;
+  vertical-align: 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.stock-chart-minute[aria-expanded="true"] .stock-chart-chevron {
+  transform: translateY(3px) rotate(225deg);
+}
+.stock-chart-options {
+  position: absolute;
+  z-index: 2;
+  inset: auto auto calc(100% + 4px) 0;
+  display: grid;
+  min-width: 104px;
+  padding: 3px;
+  border: 1px solid var(--edge);
+  border-radius: var(--ui-radius);
+  background: var(--sheet);
+  box-shadow: 0 4px 14px #0008;
+}
+.stock-chart-options button { padding-inline: 12px; text-align: start; }
+
+[data-compact] .stock-chart { margin-block-start: 8px; }
+[data-compact] .stock-chart-plot {
+  height: clamp(100px, calc(var(--stage-height) * .30 - 26px), 154px);
+}
+[data-compact] .stock-chart-caption { margin-block-end: 4px; }
+[data-compact] .stock-chart-periods { margin-block-start: 5px; }

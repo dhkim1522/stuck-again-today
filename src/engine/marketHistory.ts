@@ -2,17 +2,28 @@ import { SECTORS } from '../data/sectors.ts';
 import { MINUTES_PER_DAY, type MarketDay, type StockDay } from './market.ts';
 import { upgradeChapterNewsTimes, type NewsItem } from './events.ts';
 import type { GameWorld } from './player.ts';
+import type { DailyStockPrices } from './world.ts';
 
 export const HISTORY_DAYS = 63;
 export const SAMPLE_MINUTES = 15;
 
-function sampleStock(stock: StockDay) {
-  const samples: number[] = [];
-  for (let i = SAMPLE_MINUTES - 1; i < stock.prices.length; i += SAMPLE_MINUTES) samples.push(stock.prices[i]!);
-  return { base: stock.base, regularClose: stock.regularClose, close: stock.close, samples };
+interface HistoryStock {
+  base: number;
+  regularClose: number;
+  close: number;
+  samples: number[];
+  /** 예전 시장 파일에는 일봉의 시가·고가·저가가 없다. */
+  range?: Omit<DailyStockPrices, 'close'>;
 }
 
-export function sampleStocks(stocks: MarketDay['stocks']): Record<string, ReturnType<typeof sampleStock>> {
+function sampleStock(stock: StockDay): HistoryStock {
+  const samples: number[] = [];
+  for (let i = SAMPLE_MINUTES - 1; i < stock.prices.length; i += SAMPLE_MINUTES) samples.push(stock.prices[i]!);
+  const { base, regularClose, close, open, high, low } = stock;
+  return { base, regularClose, close, samples, range: { open, high, low } };
+}
+
+export function sampleStocks(stocks: MarketDay['stocks']): Record<string, HistoryStock> {
   return Object.fromEntries(Object.entries(stocks).map(([id, stock]) => [id, sampleStock(stock)]));
 }
 
@@ -45,6 +56,13 @@ function validHistoryDay(world: GameWorld, day: HistoryDay, date: string) {
     if (!s || !validPrice(s.base) || !validPrice(s.regularClose) || !validPrice(s.close) ||
         !Array.isArray(s.samples) || s.samples.length !== MINUTES_PER_DAY / SAMPLE_MINUTES ||
         !s.samples.every(validPrice) || s.samples.at(-1) !== s.close) return false;
+    if (s.range !== undefined) {
+      const range = s.range;
+      if (!range || !validPrice(range.low) || !validPrice(range.high) ||
+          !validPrice(range.open) || ![range.open, s.regularClose, ...s.samples].every(
+            price => price >= range.low && price <= range.high,
+          )) return false;
+    }
   }
   return day.news.every(n => {
     if (!n || !Array.isArray(n.sectors) || !n.sectors.every(s => sectorIds.has(s))) return false;

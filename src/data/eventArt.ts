@@ -449,6 +449,9 @@ const SAGA_CURE: EventArt = { ...DRUG, stages: { frenzy: FRENZY, boom: { scene: 
 const SAGA_STONE: EventArt = { ...CHIP, stages: { frenzy: FRENZY, boom: BOARD, bust: ELEVATOR } };
 
 export const EVENT_ART: Record<string, EventArt> = {
+  'shareholder-disclosure': {
+    scene: 'lifeShareholderCinema', alt: '극장 매표대에서 할인권을 건네는 손.', stages: { comparison: STAGE },
+  },
   // 열애설 (전용 그림)
   'idol-dating': ROMANCE,
   // 유가 (전용 그림)

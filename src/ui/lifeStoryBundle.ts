@@ -3,25 +3,31 @@ import messagesArt from '../assets/events/lifeMessages.jpg';
 import parkArt from '../assets/weekend/park.png';
 import photoStoryArt from '../assets/events/lifePhotoStory.webp';
 import leaseStoryArt from '../assets/events/lifeLeaseStory.webp';
+import shareholderMeetingArt from '../assets/events/lifeShareholderMeeting.webp';
+import shareholderCinemaArt from '../assets/events/lifeShareholderCinema.webp';
+import { SHAREHOLDER_ATTENDED, SHAREHOLDER_BOOKED, SHAREHOLDER_STORY, shareholderDates } from '../data/shareholderStory.ts';
+import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStoryCopy.ts';
 import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
-import { compareTime, type GameTime } from '../engine/clock.ts';
+import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import {
   applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, leaseMoveTerms, livesInTwoRoom, missedBundleWindows, resolveBundleChoice,
   type BundleChoice, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
+import { shareholderTradeStock } from '../engine/shareholderStory.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
-import { appointmentSkipLabel, won } from './format.ts';
+import { appointmentSkipLabel, dateLabel, won } from './format.ts';
 import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
 
 const art = {
   bills: billsArt, messages: messagesArt, park: parkArt,
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
+  'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 
@@ -57,20 +63,39 @@ function householdDetails(game: Game, at: GameTime, step: BundleStep) {
     step === HOUSEHOLD_FINAL_CARD ? shortfall : ''].filter(Boolean).join(' ');
 }
 
+function shareholderTime({ date, minute }: { date: string; minute: number }) {
+  const day = dateLabel(date).replace(/ (\S+)$/, '($1)');
+  return `${day} ${formatMinute(minute)}`;
+}
+
+function shareholderBasis(game: Game) {
+  return game.life?.facts.some(fact => fact.id === SHAREHOLDER_ATTENDED)
+    ? shareholderCopy.earningsNews.questioned : shareholderCopy.earningsNews.read;
+}
+
 export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const life = game.life;
   if (!life) return [];
   return openWindows(game).filter(window => !window.weekendDate && bundleActive(window, at)).map(window => {
     const { card, from, step } = window;
     const detail = card.story === 'household' ? householdDetails(game, at, step)
-      : step === 'family-check-in' ? FAMILY_CHECK_IN_MEMORY[life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share'] : '';
+      : step === 'family-check-in' ? FAMILY_CHECK_IN_MEMORY[life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share']
+      : step === 'shareholder-earnings' || step === 'shareholder-comparison' ? shareholderBasis(game) : '';
     const meetingDate = step === 'neighbor-contact' && neighborMeetingDate(game);
+    const reservation = step === 'shareholder-reservation' ? shareholderCopy.reservation : undefined;
     const offer = meetingDate ? neighborBookingCopy.offer(meetingDate) : step === 'lease-contract' && !livesInTwoRoom(game.account)
       ? `이사비 ${amount(leaseMoveTerms.cost)}. 이사 후 월세·관리비 ${amount(livingCosts(game.account).rent + leaseMoveTerms.rentIncrease)}.`
       : '';
     return {
       id: step, from, priority: card.appointment ? 1 : 0,
       title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
+      ...(reservation && {
+        details: [
+          { label: reservation.dateLabel, value: shareholderTime(shareholderDates.meeting), emphasis: true },
+          { label: reservation.conditionLabel, value: reservation.condition(shareholderTime(shareholderDates.announcement)) },
+        ],
+        status: window.canReserve ? undefined : reservation.ineligible,
+      }),
       actions: (Object.entries(card.choices) as [BundleChoice, (typeof card.choices)[string]][]).flatMap(([choice, action]) => {
         const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
         return decision ? [{ choice, label: action.label, minutes: decision.minutes, cost: decision.cost, requiredCash: decision.cost }] : [];
@@ -80,7 +105,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
 }
 
 function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
-  return { id: step, date: weekendDate ?? game.world.calendar.dateOf(from.day), title: card.title,
+  return { id: step, date: weekendDate ?? game.world.calendar.dateOf(from.day), title: card.appointmentTitle ?? card.title,
     ...(weekendDate ? {} : { minute: from.minute }) };
 }
 
@@ -131,7 +156,10 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
   if (!decision) return;
   const { action, id, to, minutes } = decision;
   const meetingDate = id === NEIGHBOR_BOOKED && neighborMeetingDate(game);
-  const text = meetingDate ? neighborBookingCopy.booked(meetingDate) : action.fact;
+  const text = meetingDate ? neighborBookingCopy.booked(meetingDate)
+    : id === SHAREHOLDER_BOOKED ? `${action.fact} ${shareholderCopy.reservation.dateLabel} ${shareholderTime(shareholderDates.meeting)}`
+    : step === 'shareholder-earnings' ? `${shareholderBasis(game)} ${action.fact}`
+    : action.fact;
   const fact = bundleFact(game, window, id, action.kind ?? 'choice', to.day, text);
   const accepted = await life.commit(fact, draft => {
     sync(draft.account, draft.world, from);
@@ -197,6 +225,18 @@ export async function chooseBundleWeekend(game: Game, place: BundleWeekendPlace)
     if (!slept) return false;
   }, { kind: 'bundle', at: from, step, choice });
   return accepted ? slept : undefined;
+}
+
+export function shareholderTradeFacts(game: Game, at: GameTime, stock: string, qty: number, side: 'buy' | 'sell'): LifeFact[] {
+  const life = game.life;
+  if (!life || shareholderTradeStock(life.age, at, game.world.calendar) !== stock) return [];
+  const id = `${SHAREHOLDER_STORY}:trade:${life.age}:${side}`;
+  const company = game.world.stocks.find(item => item.id === stock);
+  if (!company || life.facts.some(fact => fact.id === id)) return [];
+  return [{
+    id, storyId: SHAREHOLDER_STORY, kind: 'activity', chapter: life.chapter, age: life.age,
+    date: game.world.calendar.dateOf(at.day), text: shareholderCopy.retrospect.trade(company.name, qty, side),
+  }];
 }
 
 export function finalHouseholdFact(game: Game, before: Account, settled: Account, day: number): LifeFact | undefined {

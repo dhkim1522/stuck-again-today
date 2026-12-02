@@ -16,7 +16,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { blindDateFinalFacts } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleSelectionFact, finalHouseholdFact } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleSelectionFact, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
@@ -163,7 +163,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   // 클릭 시점에 초안을 적용하고 그 순서대로 저장한다. 쓰기 완료를 기다린 뒤 예전 초안을
   // 덮어쓰면 그 사이 발생한 틱·다음 선택·열람 기록을 잃게 된다.
   async function commitCommand<T extends { ok: boolean }>(
-    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, newFacts: readonly LifeFact[] = [],
+    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, newFacts: readonly LifeFact[] | ((result: T) => readonly LifeFact[]) = [],
   ): Promise<T | undefined> {
     if (!canAct()) return;
     let draft: Game;
@@ -180,16 +180,18 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     }
     if (!result?.ok) return result;
     Object.assign(game, playState(draft), { account: draft.account });
-    if (newFacts.length && facts) facts = [...facts, ...newFacts];
+    const additions = typeof newFacts === 'function' ? newFacts(result) : newFacts;
+    if (additions.length && facts) facts = [...facts, ...additions];
     nextInput = record(result);
     return await game.persist!() ? result : undefined;
   }
 
   game.commands = {
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
-      () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty })),
+      () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty }),
+      result => result.ok ? shareholderTradeFacts(game, order.at, order.stock, result.qty, order.side) : []),
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
-      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: 2 })),
+      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: 3 })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {

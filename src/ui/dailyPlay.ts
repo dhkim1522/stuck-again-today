@@ -1,3 +1,5 @@
+import { SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
+import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { compareTime } from '../engine/clock.ts';
 import { followedStock, nextDailyStop } from '../engine/dailyStop.ts';
 import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
@@ -16,8 +18,8 @@ export function applyDailyStop(game: Game, expectedDay: number) {
   game.clock = { ...game.clock, real, game: stop.at };
   // Ties retain all directly relevant headlines in market order after an arriving story.
   const articles = stop.kind !== 'settlement' && stop.at.minute > from.minute
-    ? game.world.day(from.day).news.filter(item => item.date === game.world.calendar.dateOf(from.day) &&
-      item.minute === stop.at.minute && followedStock(game.account, item.stock)).map(item => item.id)
+    ? chapterDayNews(game.world, from.day).filter(item => item.date === game.world.calendar.dateOf(from.day) &&
+      item.minute === stop.at.minute && (item.template === SHAREHOLDER_TEMPLATE || followedStock(game.account, item.stock))).map(item => item.id)
     : [];
   game.dailyArrival = articles.length ? { ...stop, articles } : stop;
   touch(game, stop.at);

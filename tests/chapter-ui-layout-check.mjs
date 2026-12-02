@@ -1,5 +1,6 @@
 // npm run build:chapters && node tests/chapter-ui-layout-check.mjs
 // BASE로 정적 빌드 주소를 지정할 수 있다. LAYOUT_SHOTS가 있으면 실패 화면을 저장한다.
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
@@ -43,6 +44,82 @@ async function tap(page, selector, label = null) {
   const point = await waitFor(page, `(${tapPoint})(${JSON.stringify({ selector, label })})`, label ?? selector);
   await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+const settle = page => page.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+
+function stageGeometry() {
+  const { offsetTop } = window.visualViewport;
+  return ['#stage', '#scene', '.hud .clock'].map(selector => {
+    const e = document.querySelector(selector);
+    if (!e) return null;
+    const { left, top, width, height } = e.getBoundingClientRect();
+    return [left, top - offsetTop, width, height].map(value => Math.round(value));
+  });
+}
+
+async function keyboard(page, width, height, panel, kind, run) {
+  const size = async h => {
+    await page.send('Emulation.setDeviceMetricsOverride', { width, height: h, deviceScaleFactor: 1, mobile: true });
+    await settle(page);
+  };
+  const available = width === 320 ? 244 : 352;
+  const before = await page.eval(`(${stageGeometry})()`);
+  try {
+    if (kind === 'layout') await size(available);
+    else {
+      await page.eval(`Object.defineProperties(window.visualViewport, {
+        height: { value: ${available}, configurable: true },
+        offsetTop: { value: 40, configurable: true }
+      }); window.visualViewport.dispatchEvent(new Event('resize'));`);
+      await settle(page);
+    }
+    assert.equal(await page.eval('document.querySelector("#stage").dataset.keyboardPanel'), panel);
+    assert.deepEqual(await page.eval(`(${stageGeometry})()`), before, `${panel}: 게임과 배경의 크기와 위치 유지`);
+    await run();
+  } finally {
+    if (kind === 'layout') await size(height);
+    else {
+      await page.eval(`delete window.visualViewport.height; delete window.visualViewport.offsetTop;
+        window.visualViewport.dispatchEvent(new Event('resize'));`);
+      await settle(page);
+    }
+  }
+  assert.ok(!await page.eval('document.querySelector("#stage").hasAttribute("data-keyboard-panel")'), `${panel}: 키보드 닫기 복귀`);
+  assert.deepEqual(await page.eval(`(${stageGeometry})()`), before, `${panel}: 키보드를 닫아도 게임 배치 유지`);
+}
+
+function controlAboveKeyboard(selector) {
+  const field = document.querySelector(selector);
+  if (!field) return null;
+  const { top, bottom, left, width } = field.getBoundingClientRect();
+  const { height, offsetTop } = window.visualViewport;
+  const center = document.elementFromPoint(left + width / 2, (top + bottom) / 2);
+  if (top < offsetTop - 1 || bottom > offsetTop + height + 1 || !field.contains(center)) return null;
+  return field instanceof HTMLInputElement
+    ? parseFloat(getComputedStyle(field).fontSize) * document.querySelector('#stage').getBoundingClientRect().width / 390
+    : true;
+}
+
+async function visibleAboveKeyboard(page, selector) {
+  const result = await page.eval(`(${controlAboveKeyboard})(${JSON.stringify(selector)})`);
+  assert.ok(result === true || result >= 15.99, `${selector}: 키보드 위에서 읽고 누를 수 있는 조작부`);
+}
+
+async function accountKeyboard(page, width, height, kind) {
+  const labels = await page.eval('Array.from(document.querySelectorAll(".ac-form input"), input => input.ariaLabel)');
+  const field = label => `.ac-form input[aria-label="${label}"]`;
+  const focus = selector => page.eval(`document.querySelector(${JSON.stringify(selector)}).focus({ preventScroll: true })`);
+  await focus(field(labels[0]));
+  await keyboard(page, width, height, 'account', kind, async () => {
+    for (const label of labels) {
+      // 이미 키보드가 열린 채로 다음 입력칸으로 옮겨도 그 칸이 가려지지 않아야 한다.
+      await focus(field(label));
+      await visibleAboveKeyboard(page, field(label));
+    }
+    await page.eval('document.querySelector(".ac-modal").scrollTop = document.querySelector(".ac-modal").scrollHeight');
+    await visibleAboveKeyboard(page, '.ac-form .ac-go');
+  });
 }
 
 async function backToDiscover(page) {
@@ -141,7 +218,16 @@ async function play(page, base, width, height) {
   await page.eval('document.querySelector(".discover-list").scrollTop = 0');
   await tap(page, search);
   await page.send('Input.insertText', { text: '미래' });
-  await tap(page, '.discover-list .list button.row');
+  const result = '.discover-list .list button.row';
+  await keyboard(page, width, height, 'search', 'visual', async () => {
+    await visibleAboveKeyboard(page, search);
+    await visibleAboveKeyboard(page, result);
+  });
+  await keyboard(page, width, height, 'search', 'layout', async () => {
+    await visibleAboveKeyboard(page, search);
+    await visibleAboveKeyboard(page, result);
+    await tap(page, result);
+  });
   await check('종목 상세', '.stock-detail', {
     touch: ['.trade-header button', '.acts button'], scroll: ['.stock-detail-scroll'],
   });
@@ -151,14 +237,41 @@ async function play(page, base, width, height) {
   });
   await tap(page, `${order} .trade-quantity input`);
   await page.send('Input.insertText', { text: '1' });
-  await tap(page, `${order} .acts button`);
+  await keyboard(page, width, height, 'order', 'visual', async () => {
+    await visibleAboveKeyboard(page, `${order} input`);
+    await visibleAboveKeyboard(page, `${order} .trade-order-values .kv:nth-last-child(2) strong`);
+    await visibleAboveKeyboard(page, `${order} .acts button`);
+  });
+  assert.ok(await page.eval('document.querySelector(".order-shortcuts").getClientRects().length'), '키보드를 닫으면 빠른 수량 복귀');
+  await keyboard(page, width, height, 'order', 'layout', async () => {
+    await visibleAboveKeyboard(page, `${order} input`);
+    await visibleAboveKeyboard(page, `${order} .acts button`);
+    await tap(page, `${order} .acts button`);
+  });
   await check('매수 완료', '.trade-done', { touch: ['.acts button'] });
   await tap(page, '.trade-done .acts button');
   await tap(page, '.stock-detail .act.sell');
   await check('매도 주문', order, {
     touch: ['.trade-header button', '.trade-quantity input', '.acts button'], scroll: ['.trade-order-scroll'],
   });
-  await tap(page, `${order} .trade-header [aria-label="종목 화면으로"]`);
+  await tap(page, `${order} .trade-quantity input`);
+  await page.send('Input.insertText', { text: '1' });
+  await keyboard(page, width, height, 'order', 'visual', async () => {
+    const back = `${order} .trade-header [aria-label="종목 화면으로"]`;
+    await visibleAboveKeyboard(page, back);
+    await visibleAboveKeyboard(page, `${order} input`);
+    await visibleAboveKeyboard(page, `${order} .acts button`);
+    await tap(page, back);
+  });
+  await tap(page, '.stock-detail .act.sell');
+  await tap(page, `${order} .trade-quantity input`);
+  await page.send('Input.insertText', { text: '1' });
+  await keyboard(page, width, height, 'order', 'layout', async () => {
+    await visibleAboveKeyboard(page, `${order} .acts button`);
+    await tap(page, `${order} .acts button`, '1주 매도');
+  });
+  await waitFor(page, 'document.querySelector(".trade-done")?.textContent.includes("1주를 매도했어요")', '키보드 위 매도 버튼으로 체결');
+  await tap(page, '.trade-done .acts button');
   await backToDiscover(page);
   await tap(page, `${sheet} ${stockClose}`);
   await tap(page, '.chapter-more-button');
@@ -186,15 +299,18 @@ async function play(page, base, width, height) {
   await check('랭킹 계정 · 로그인', account, {
     targets: ['.ac-form button'], touch: ['.ac-head button', '.ac-field'],
   });
+  await accountKeyboard(page, width, height, 'visual');
   await tap(page, `${account} button`, '비밀번호를 잊었어요');
   await check('랭킹 계정 · 비밀번호 재설정', account, {
     targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],
   });
+  await accountKeyboard(page, width, height, 'layout');
   await tap(page, `${account} [aria-label="뒤로"]`);
   await tap(page, `${account} button`, '간단 가입');
   await check('랭킹 계정 · 가입', account, {
     targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],
   });
+  await accountKeyboard(page, width, height, 'visual');
 }
 
 let server, page;

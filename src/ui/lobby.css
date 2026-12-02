@@ -62,8 +62,8 @@
   min-height: var(--ui-touch);
   font-size: max(22px, calc(var(--touch-size, 44px) * 16 / 44));
 }
-#stage[data-name-keyboard] form.lobby-name {
-  --lobby-form-bottom: max(var(--lobby-action-gap), calc(var(--lobby-keyboard-inset) + 8px));
+#stage[data-keyboard-panel="name"] form.lobby-name {
+  --lobby-form-bottom: max(var(--lobby-action-gap), calc(var(--stage-height) - var(--keyboard-available-height) + 8px));
   box-sizing: border-box;
   bottom: var(--lobby-form-bottom);
   max-height: max(0px, calc(var(--stage-height) - var(--lobby-form-bottom) - 8px));

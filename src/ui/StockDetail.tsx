@@ -324,33 +324,19 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const [atMax, setAtMax] = useState(false);
   const [fail, setFail] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const [editHeight, setEditHeight] = useState<number | null>(null);
-  const [keyboard, setKeyboard] = useState(false);
-  useLayoutEffect(() => {
-    if (keyboard) input.current?.closest('.trade-order-scroll')?.scrollTo(0, 0);
-  }, [keyboard]);
   useEffect(() => {
-    if (editHeight === null) return;
-    const viewport = window.visualViewport;
-    const size = () => setKeyboard(!!viewport && viewport.scale <= 1.01 && editHeight - viewport.height >= 100);
-    size();
-    viewport?.addEventListener('resize', size);
-    window.addEventListener('resize', size);
     // 다른 팝업을 여는 바로가기를 누르거나 결산이 뜨면 키보드를 닫는다.
     const surface = input.current?.closest('.play-surface');
     const stage = input.current?.closest('#stage');
     const overlay = new MutationObserver(() => {
       const selector = ':scope > .event-layer:not(.out)';
-      if (surface?.querySelector(selector) || stage?.querySelector(selector)) input.current?.blur();
+      const field = input.current;
+      if (field && field === document.activeElement && (surface?.querySelector(selector) || stage?.querySelector(selector))) field.blur();
     });
     if (surface) overlay.observe(surface, { childList: true });
     if (stage) overlay.observe(stage, { childList: true });
-    return () => {
-      viewport?.removeEventListener('resize', size);
-      window.removeEventListener('resize', size);
-      overlay.disconnect();
-    };
-  }, [editHeight]);
+    return () => overlay.disconnect();
+  }, []);
   // 신용은 현금을 먼저 쓰고 모자란 만큼 빌린다.
   const [mode, setMode] = useState<PayMode>(() => (devFlags.includes('credit') ? 'credit' : 'cash'));
   const q = quote(id, t, game.world);
@@ -444,14 +430,14 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const repay = !isBuy ? Math.min(debt, cost) : 0;
   const after = a.cash + (isBuy ? loan - cost : cost - repay);
   return (
-    <div className="over trade-order" inert={saving} aria-busy={saving} data-keyboard={keyboard || undefined}>
+    <div className="over trade-order" inert={saving} aria-busy={saving} data-keyboard-inputs="order">
       <PanelHeader
         className="bar trade-header"
         title={<span className="t11b">{q.stock.name} {name}</span>}
-        leading={<IconButton icon="back" label="종목 화면으로" className="ic" onClick={cancel} />}
+        leading={<IconButton icon="back" label="종목 화면으로" className="ic" onPointerDown={keepInputFocus} onClick={cancel} />}
         actions={<span className="t9 sub trade-price">1주 {won(q.price)}원</span>}
       />
-      <div className="scroll trade-order-scroll">
+      <div className="scroll trade-order-scroll" data-keyboard-scroll>
         {canCredit && (
           <div className="order-options order-pay">
             <div className="pay" role="group" aria-label="매수에 쓰는 돈">
@@ -494,11 +480,6 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
                   edit('');
                   setFail('수량은 정수로 입력해 주세요.');
                 }
-              }}
-              onFocus={() => setEditHeight(Math.max(window.innerHeight, window.visualViewport?.height ?? 0))}
-              onBlur={() => {
-                setEditHeight(null);
-                setKeyboard(false);
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

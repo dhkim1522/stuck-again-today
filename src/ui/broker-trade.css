@@ -128,6 +128,7 @@
   border: 2px solid var(--edge);
   border-radius: var(--ui-radius);
   font-variant-numeric: tabular-nums;
+  font-size: max(28px, calc(var(--touch-size) * 16 / 44));
 }
 .trade-quantity-field input[aria-invalid="true"] { border-color: var(--sun); }
 .trade-quantity-field input::placeholder { color: var(--sub); }
@@ -200,16 +201,18 @@
 }
 
 /* 실제 키보드 때문에 짧아진 화면에서만 수량과 금액을 앞으로 모은다. */
-#stage .phone-area:has(> .sheet.open > .trade-order[data-keyboard]):not(:has(> .alert)) {
-  --trade-top: min(calc(var(--trade-alert-top) + var(--ui-touch) + 4px), max(88px, calc(var(--stage-height) - 278px)));
+#stage[data-keyboard-panel="order"] .phone-area > .sheet.open:has(> .trade-order) {
+  --phone-top: min(var(--trade-top), max(0px, calc(var(--keyboard-available-height) - 278px)));
+  bottom: calc(var(--stage-height) - var(--keyboard-available-height));
+  z-index: 4;
 }
-.trade-order[data-keyboard] .trade-order-scroll { gap: 5px; padding-block: 4px 2px; }
-.trade-order[data-keyboard] :is(.order-pay, .order-shortcuts) { display: none; }
-.trade-order[data-keyboard] .trade-keyboard-pay { display: inline; }
-.trade-order[data-keyboard] .trade-quantity-field input { height: var(--ui-touch); }
-.trade-order[data-keyboard] .trade-order-summary { padding-block: 6px; }
-.trade-order[data-keyboard] .trade-risk { margin-bottom: 0; }
-.trade-order[data-keyboard] .trade-risk > .trade-risk-note { min-height: 30px; }
+[data-keyboard-panel="order"] .trade-order-scroll { gap: 5px; padding-block: 4px 2px; }
+[data-keyboard-panel="order"] .trade-order :is(.order-pay, .order-shortcuts) { display: none; }
+[data-keyboard-panel="order"] .trade-keyboard-pay { display: inline; }
+[data-keyboard-panel="order"] .trade-quantity-field input { height: var(--ui-touch); }
+[data-keyboard-panel="order"] .trade-order-summary { padding-block: 6px; }
+[data-keyboard-panel="order"] .trade-risk { margin-bottom: 0; }
+[data-keyboard-panel="order"] .trade-risk > .trade-risk-note { min-height: 30px; }
 
 .trade-repay-scroll { padding: 6px 16px; }
 .trade-repay-scroll .sum {

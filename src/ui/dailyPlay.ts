@@ -1,5 +1,6 @@
 import { compareTime } from '../engine/clock.ts';
 import { followedStock, nextDailyStop } from '../engine/dailyStop.ts';
+import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { sync } from '../engine/player.ts';
 import { now, touch, type Game } from './game.ts';
 
@@ -9,7 +10,7 @@ export function applyDailyStop(game: Game, expectedDay: number) {
   const life = game.life;
   if (!life || from.day !== expectedDay || compareTime(from, game.account.at) < 0) return;
   sync(game.account, game.world, from);
-  const stop = nextDailyStop(game.account, game.world, from, life.deadline, life.facts.map(f => f.id));
+  const stop = nextDailyStop(game.account, game.world, from, life.deadline, bundleFactIds(life.facts));
   if (!stop) return;
   sync(game.account, game.world, stop.at);
   game.clock = { ...game.clock, real, game: stop.at };

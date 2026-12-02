@@ -1,4 +1,5 @@
 import cafe from '../assets/chapter-interlude/cafe.webp';
+import { NEW_LIFE_INTERLUDE_COPY } from './newLifeStoryCopy.ts';
 import cafeMotion from '../assets/chapter-interlude/cafe-motion.webp';
 import demonstrate from '../assets/chapter-interlude/demonstrate.webp';
 import demonstrateMotion from '../assets/chapter-interlude/demonstrate-motion.webp';
@@ -72,7 +73,7 @@ export const INTERLUDE_ART = {
 
 type Art = keyof typeof INTERLUDE_ART;
 export type InterludeAge = 29 | 35 | 45 | 55;
-type Area = 'work' | 'home' | 'relationship' | 'care' | 'neighborhood';
+type Area = 'work' | 'home' | 'relationship' | 'care' | 'neighborhood' | 'hobby';
 
 interface FactMatch {
   storyId: string;
@@ -130,6 +131,21 @@ function everyday(id: string, age: InterludeAge, area: Area, story: string, prio
 }
 
 export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
+  everyday('photo-outing:solo', 29, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-outing:solo']!),
+  everyday('photo-outing:group', 29, 'hobby', 'photo-walk', 27, 'weekend', NEW_LIFE_INTERLUDE_COPY['photo-outing:group']!),
+  everyday('photo-outing:missed', 29, 'hobby', 'photo-walk', 23, 'invitation', NEW_LIFE_INTERLUDE_COPY['photo-outing:missed']!),
+  everyday('photo-return:shoot', 35, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-return:shoot']!),
+  everyday('photo-closing:shoot', 45, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-closing:shoot']!),
+  everyday('photo-last-commute:shoot', 55, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-last-commute:shoot']!),
+  everyday('lease-visit:visit', 35, 'home', 'home-lease', 24, 'listing', NEW_LIFE_INTERLUDE_COPY['lease-visit:visit']!),
+  everyday('lease-visit:missed', 35, 'home', 'home-lease', 22, 'invitation', NEW_LIFE_INTERLUDE_COPY['lease-visit:missed']!),
+  everyday('lease-contract:move', 35, 'home', 'home-lease', 35, 'doors', NEW_LIFE_INTERLUDE_COPY['lease-contract:move']!),
+  everyday('lease-contract:stay', 35, 'home', 'home-lease', 27, 'ledger', NEW_LIFE_INTERLUDE_COPY['lease-contract:stay']!),
+  everyday('lease-midlife:arrange', 45, 'home', 'home-lease', 24, 'housing', NEW_LIFE_INTERLUDE_COPY['lease-midlife:arrange']!),
+  everyday('lease-retirement:tidy', 55, 'home', 'home-lease', 24, 'retire', NEW_LIFE_INTERLUDE_COPY['lease-retirement:tidy']!),
+  everyday('dinner-reconnect:reply', 35, 'relationship', 'coworker-dinner', 24, 'message', NEW_LIFE_INTERLUDE_COPY['dinner-reconnect:reply']!),
+  everyday('dinner-midlife:send', 45, 'relationship', 'coworker-dinner', 24, 'message', NEW_LIFE_INTERLUDE_COPY['dinner-midlife:send']!),
+  everyday('dinner-retirement:message', 55, 'relationship', 'coworker-dinner', 24, 'message', NEW_LIFE_INTERLUDE_COPY['dinner-retirement:message']!),
   relation('first-offer-declined', 29, 'offer', 'no', 10, 'office', '동기가 소개팅을 제안했다. 이번에는 사양했다.'),
   relation('first-meeting-declined', 29, 'weekend', 'no', 18, 'invitation',
     '동기의 소개로 주말에 만나기로 했지만, 그 약속에는 나가지 않았다.', [dateFact('offer', 'yes', 29)]),

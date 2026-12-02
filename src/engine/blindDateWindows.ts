@@ -65,7 +65,7 @@ export interface BlindDateWindow extends Dates {
  * A weekend activity belongs to the trade-day break that contains its Saturday.
  * A holiday on Friday can open the activity at Thursday's close.
  */
-function weekendAfter(calendar: Calendar, first: number): Dates {
+export function weekendAfter(calendar: Calendar, first: number): Dates {
   for (let day = first; ; day++) {
     const today = calendar.epochDayOf(day);
     const saturday = today + (6 - weekday(today));

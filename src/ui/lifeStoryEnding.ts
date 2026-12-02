@@ -1,4 +1,5 @@
 import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
+import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
 import { blindDateFactId } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
@@ -44,6 +45,8 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
   if (message) return blindDateEnding([message]);
   const contact = recent.find(fact => fact.storyId === CAREER_STORY_ID && careerContactChoice(fact.id));
   if (contact) return contact.text;
+  const newStory = recent.find(fact => Object.hasOwn(NEW_LIFE_ENDING_COPY, fact.id));
+  if (newStory) return NEW_LIFE_ENDING_COPY[newStory.id];
   const outcome = careerOutcome(facts.filter(fact => fact.age === 55 && fact.storyId === CAREER_STORY_ID).map(fact => fact.id));
   if (outcome) return CAREER_ENDING_MEMORIES[outcome];
   return recent.find(fact => lateLifeMemories.has(fact.id))?.text ?? '오늘은 천천히 하루를 시작해도 된다.';

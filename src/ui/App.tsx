@@ -38,7 +38,7 @@ import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, isBundleWeekendPlace } from './lifeStoryBundle.ts';
 import { chooseLifeStoryCard, lifeStoryCardCandidates, type LifeStoryCardDetails, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
@@ -917,6 +917,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const storyKey = storyDetails && storyKeyOf(storyDetails);
   const storyOpen = story != null && (!!openedStory || pendingStory);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
+  const weekendActivities = weekendOpen ? bundleWeekendOptions(game, t) : [];
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
   const [join, setJoin] = useState<JoinShown | null>(null);
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
@@ -1609,7 +1610,8 @@ export function Play({ game, firstMorning, onLobby }: {
   };
   const chooseWeekend = async (place?: WeekendPlace) => {
     if (decidingStory.current) return;
-    if (!weekendAppointment) {
+    const bundlePlace = isBundleWeekendPlace(place) ? place : place === 'home' && !weekendAppointment ? bundleWeekendRest(game, now(game)) : undefined;
+    if (!weekendAppointment && !bundlePlace) {
       if (place === 'blind-date' || place === 'blind-date-walk') return;
       setWeekendDay(null);
       startSleep(place);
@@ -1618,7 +1620,7 @@ export function Play({ game, firstMorning, onLobby }: {
     decidingStory.current = true;
     setPendingStory(true);
     try {
-      const from = await chooseBlindDateWeekend(game, place);
+      const from = bundlePlace ? await chooseBundleWeekend(game, bundlePlace) : await chooseBlindDateWeekend(game, place);
       if (from) {
         setWeekendDay(null);
         showSleep(from);
@@ -1647,7 +1649,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const sleepNow = () => {
     const at = now(game);
     if (at.day !== t.day) return;
-    if (canChooseWeekend(game, at) || blindDateWeekend(game, at)) setWeekendDay(at.day);
+    if (canChooseWeekend(game, at) || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
   };
 
@@ -2252,6 +2254,7 @@ export function Play({ game, firstMorning, onLobby }: {
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}
           moved={variants.home === 'tworoom'}
           appointment={weekendAppointment}
+          activities={weekendActivities}
           pending={pendingStory}
           onReschedule={weekendAppointment?.canReschedule ? () => void rescheduleWeekend() : undefined}
           onChoose={(place) => void chooseWeekend(place)}

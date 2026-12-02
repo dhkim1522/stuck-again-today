@@ -189,7 +189,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
       () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty })),
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
-      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch })),
+      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: 2 })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {

@@ -51,6 +51,8 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
           {art && <img className="life-illustration" src={art} alt="" decoding="async" />}
           {!confirming && underfunded && <p className="t9 warn-t">{card.id === 'offer'
             ? '지금 가진 돈으로는 소개팅 비용을 내기 어렵다.'
+            : card.id === 'lease-contract' ? '지금 가진 현금으로는 이사비를 내기 어려워요.'
+            : card.id === 'dinner-later' ? '지금 가진 현금으로는 저녁 비용을 내기 어려워요. 안부는 전할 수 있어요.'
             : `지금 가진 돈으로는 차를 마시기 어렵다.${walkAvailable ? ' 밖에서 걸을 수 있을지 물어볼까?' : ''}`}
           </p>}
         </div>

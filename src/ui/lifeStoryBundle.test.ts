@@ -9,13 +9,14 @@ import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { bundleWindows, type BundleStep } from '../engine/lifeStoryBundle.ts';
-import { sync } from '../engine/player.ts';
+import { bundleFactIds, bundleWindows, leaseMoveTerms, type BundleStep } from '../engine/lifeStoryBundle.ts';
+import { livingCosts, sceneVariants, sync } from '../engine/player.ts';
+import { Calendar } from '../engine/calendar.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { newGame, playState } = await import('./game.ts');
 const { playingSession } = await import('./chapterPlay.ts');
-const { bundleAppointments, bundleCardDetails, chooseBundleCard, finalHouseholdFact } = await import('./lifeStoryBundle.ts');
+const { bundleAppointments, bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend, finalHouseholdFact } = await import('./lifeStoryBundle.ts');
 const { lifeStoryCardCandidates } = await import('./lifeStoryCards.ts');
 const { lifeStoryEnding, lifeStoryTimeline } = await import('./lifeStoryEnding.ts');
 
@@ -45,7 +46,7 @@ function fixture(age: (typeof LIFE_AGES)[number], facts: LifeFact[] = []) {
     game.clock = { ...game.clock, real: Date.now(), game: at };
   }
   function window(step: BundleStep) {
-    return bundleWindows(age, game.account, game.life!.deadline, game.life!.facts.map(fact => fact.id), world.calendar)
+    return bundleWindows(age, game.account, game.life!.deadline, bundleFactIds(game.life!.facts), world.calendar)
       .find(window => window.step === step);
   }
   function reopen(saved: ChapterProgress & { play?: unknown }) {
@@ -54,6 +55,104 @@ function fixture(age: (typeof LIFE_AGES)[number], facts: LifeFact[] = []) {
   }
   return { game, session, go, window, writes, reopen };
 }
+
+it('사진 예약은 토요일에 찍은 사진으로 저장하고 쉬는 판은 다시 찍을 기회만 연다', async () => {
+  const { game, go, window, writes, reopen } = fixture(29);
+  const invite = window('photo-invitation')!;
+  go(invite.from);
+  await chooseBundleCard(game, invite.step, 'plan');
+  const outing = window('photo-outing')!;
+  expect(outing.weekendDate).toBe('2026-03-07');
+  expect(bundleAppointments(game, invite.from)).toContainEqual({ id: 'photo-outing', date: '2026-03-07', title: outing.card.title });
+  go(outing.from);
+  expect(bundleCardDetails(game, outing.from).some(card => card.id === outing.step)).toBe(false);
+  expect(bundleWeekendOptions(game, outing.from).map(option => option.place)).toEqual(['photo-solo', 'photo-group']);
+  await expect(chooseBundleWeekend(game, 'photo-solo')).resolves.toEqual(outing.from);
+  expect(game.life!.facts.at(-1)).toMatchObject({ id: 'photo-outing:solo', date: '2026-03-07', kind: 'activity' });
+  expect(reopen(writes.at(-1)!).weekendVisit?.weekendPlace).toBe('photo-solo');
+  const continued = fixture(35, [...game.life!.facts]);
+  expect(continued.window('photo-return')).toBeTruthy();
+  const rested = fixture(35, game.life!.facts.filter(fact => fact.id === 'photo-invitation:plan'));
+  expect(rested.window('photo-return')).toBeTruthy();
+  expect(fixture(45, [...rested.game.life!.facts]).window('photo-closing')).toBeUndefined();
+});
+
+it('월 첫날이 토요일이고 직전 금요일이 휴장해도 실제 첫 토요일을 예약한다', () => {
+  const calendar = new Calendar('2031-01-01', [{ date: '2031-02-28', name: '검수 휴장' }]);
+  const windows = bundleWindows(29, { startDay: 0, cards: [] }, { day: 200, minute: 1200 }, ['photo-invitation:plan'], calendar);
+  const outing = windows.find(window => window.step === 'photo-outing')!;
+  expect(outing.weekendDate).toBe('2031-03-01');
+  expect(calendar.dateOf(outing.from.day)).toBe('2031-02-27');
+  expect(calendar.dateOf(outing.until.day)).toBe('2031-03-03');
+});
+
+it('집을 살펴본 뒤 실제 계약에서만 이사비와 월세가 확정되고 구 투룸 저장에는 중복 표시되지 않는다', async () => {
+  const { game, go, window, writes, reopen } = fixture(35);
+  const rent = livingCosts(game.account).rent;
+  const renewal = window('household-renewal')!;
+  go(renewal.from);
+  await chooseBundleCard(game, renewal.step, 'view');
+  const visit = window('lease-visit')!;
+  go(visit.from);
+  await chooseBundleWeekend(game, 'lease-visit');
+  expect(livingCosts(game.account).rent).toBe(rent);
+  expect(sceneVariants(game.account).home).toBeUndefined();
+  const contract = window('lease-contract')!;
+  go(contract.from);
+  game.account.cash = leaseMoveTerms.cost - 1;
+  const cash = game.account.cash;
+  await expect(chooseBundleCard(game, contract.step, 'move')).resolves.toBeUndefined();
+  expect(game.account.cash).toBe(cash);
+  game.account.cash = leaseMoveTerms.cost * 2;
+  await expect(chooseBundleCard(game, contract.step, 'move')).resolves.toMatchObject({ cash: -leaseMoveTerms.cost });
+  expect(livingCosts(game.account).rent).toBe(rent + leaseMoveTerms.rentIncrease);
+  expect(sceneVariants(reopen(writes.at(-1)!).account).home).toBe('tworoom');
+  expect(game.account.ledger.filter(entry => entry.card === 'lease-contract')).toHaveLength(1);
+  await expect(chooseBundleCard(game, contract.step, 'move')).resolves.toBeUndefined();
+  const older = fixture(35);
+  older.go(renewal.from);
+  older.game.account.forks = [{ id: 'move-tworoom', day: older.game.account.startDay, choice: 'yes', pending: false }];
+  expect(bundleCardDetails(older.game, renewal.from).find(card => card.id === renewal.step)?.actions.map(a => a.choice))
+    .toEqual(['inspect', 'keep']);
+});
+
+it.each([0, 1] as const)('첫날 동기와 실제 저녁을 먹은 이력만 35세의 오랜 연락을 연다 (%s)', async pick => {
+  const first = fixture(29);
+  const dinnerAt = { day: first.game.account.startDay, minute: COWORKER_DINNER_MINUTE };
+  first.go(dinnerAt);
+  const dinner = first.game.account.cards.find(card => card.card === COWORKER_DINNER_ID)!;
+  await first.game.commands!.decide({ kind: 'card', key: dinner.key, pick });
+  const older = fixture(35, [...first.game.life!.facts]);
+  expect(!!older.window('dinner-reconnect')).toBe(pick === 0);
+});
+
+it('동기와 실제로 다시 저녁을 먹으면 비용이 한 번 남고 다른 새 사건과 일대기에 함께 이어진다', async () => {
+  const contacts: LifeFact[] = [
+    { id: 'dinner-retirement:message', storyId: 'coworker-dinner', kind: 'choice', age: 55, chapter: 1, date: '2052-11-11', text: '은퇴 소식을 전했다.' },
+    { id: 'career-handover-demonstrate', storyId: 'career', kind: 'activity', age: 55, chapter: 1, date: '2053-01-07', text: '일을 인계했다.' },
+    { id: 'lease-contract:stay', storyId: 'home-lease', kind: 'choice', age: 35, chapter: 1, date: '2032-04-24', text: '집에 남기로 했다.' },
+    { id: 'photo-outing:solo', storyId: 'photo-walk', kind: 'activity', age: 29, chapter: 1, date: '2026-03-07', text: '골목을 찍었다.' },
+  ];
+  const last = fixture(67, contacts);
+  const dinner = last.window('dinner-later')!;
+  last.go(dinner.from);
+  last.game.account.cash = 17_999;
+  await expect(chooseBundleCard(last.game, dinner.step, 'meet')).resolves.toBeUndefined();
+  expect(last.game.account.cash).toBe(17_999);
+  last.game.account.cash = 50_000;
+  await expect(chooseBundleCard(last.game, dinner.step, 'meet')).resolves.toMatchObject({ cash: -18_000, minutes: 60 });
+  expect(last.game.account.cash).toBe(32_000);
+  expect(last.game.account.ledger.filter(entry => entry.card === 'dinner-later')).toHaveLength(1);
+  const lease = last.window('lease-morning')!;
+  last.go(lease.from);
+  await chooseBundleCard(last.game, lease.step, 'tea');
+  const trip = last.window('photo-old-place')!;
+  last.go(trip.from);
+  await chooseBundleCard(last.game, trip.step, 'revisit');
+  expect(lifeStoryEnding(last.game.life!.facts)).toContain('두 사진을 나란히');
+  expect(lifeStoryTimeline(last.game.life!.facts).filter(fact => fact.age === 67).map(fact => fact.id))
+    .toEqual(['dinner-later:meet', 'lease-morning:tea', 'photo-old-place:revisit']);
+});
 
 it.each([0, 1, undefined] as const)('실제 첫 저녁 참석 선택(%s)만 다음 동기 연락을 열고 두 번째 식사 비용은 없다', async pick => {
   const { game, go, window } = fixture(29);

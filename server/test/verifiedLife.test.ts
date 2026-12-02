@@ -7,6 +7,8 @@ import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import type { GameTime } from '../../src/engine/clock.ts';
 import type { LifeInput } from '../../src/engine/lifeVerification.ts';
+import { bundleWindows, leaseMoveTerms } from '../../src/engine/lifeStoryBundle.ts';
+import { livingCosts, sceneVariants } from '../../src/engine/player.ts';
 import { applyLifeInput, checkClock, freshLife, validInput } from '../src/verifiedLife.ts';
 
 describe('verified life inputs', () => {
@@ -20,6 +22,44 @@ describe('verified life inputs', () => {
     for (const extra of [{ price: 0 }, { cash: 30 }, { history: [] }])
       expect(validInput({ kind: 'buy', at, stock: world.stocks[0]!.id, qty: 2, ...extra })).toBe(false);
     expect(validInput({ kind: 'settle', at, expectedCash: Infinity })).toBe(false);
+    expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 2 })).toBe(true);
+    expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 3 })).toBe(false);
+  });
+
+  it('verifies weekend house viewing and a single affordable lease, keeping the new rent in the next chapter', { timeout: 20_000 }, () => {
+    const run = freshLife(2);
+    const laterWorld = openChapterMarket(lifeMarkets[1]!, HOLIDAYS).world;
+    applyLifeInput(run, { kind: 'start', speed: 1 }, laterWorld, now);
+    const deadline = chapterDeadline(laterWorld.calendar, run.account.startDay);
+    const window = (step: string) => bundleWindows(35, run.account, deadline, run.stories, laterWorld.calendar)
+      .find(item => item.step === step)!;
+    function atMorning(gameTime: GameTime) {
+      run.account.at = { day: gameTime.day, minute: TIME.wakeMinute };
+      run.account.livingPaidThrough = laterWorld.calendar.epochDayOf(gameTime.day);
+    }
+    const renewal = window('household-renewal');
+    atMorning(renewal.from);
+    applyLifeInput(run, { kind: 'bundle', at: renewal.from, step: 'household-renewal', choice: 'view' }, laterWorld, now);
+    const weekend = window('lease-visit');
+    atMorning(weekend.from);
+    applyLifeInput(run, { kind: 'bundle', at: weekend.from, step: 'lease-visit', choice: 'visit' }, laterWorld, now);
+    expect(run.clock).toEqual(weekend.until);
+    const rent = livingCosts(run.account).rent;
+    const contract = window('lease-contract');
+    const move = { kind: 'bundle', at: contract.from, step: 'lease-contract', choice: 'move' } as const;
+    run.account.at = contract.from;
+    run.account.cash = leaseMoveTerms.cost - 1;
+    expect(validInput(move)).toBe(true);
+    expect(() => applyLifeInput(run, move, laterWorld, now)).toThrow();
+    expect(run.account.cash).toBe(leaseMoveTerms.cost - 1);
+    expect(livingCosts(run.account).rent).toBe(rent);
+    run.account.cash = leaseMoveTerms.cost * 2;
+    applyLifeInput(run, move, laterWorld, now);
+    expect(run.account.cash).toBe(leaseMoveTerms.cost);
+    expect(livingCosts(run.account).rent).toBe(rent + leaseMoveTerms.rentIncrease);
+    expect(sceneVariants(freshLife(3, run).account).home).toBe('tworoom');
+    expect(() => applyLifeInput(run, move, laterWorld, now)).toThrow();
+    expect(run.account.ledger.filter(entry => entry.card === 'lease-contract')).toHaveLength(1);
   });
 
   it('derives daily arrivals from public market data, preferences and unresolved choices', () => {

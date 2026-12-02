@@ -234,7 +234,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
     },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
-      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET })),
+      result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET,
+        ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
     skipToday: (expectedDay, confirmed) => commitCommand(draft => applySkipToday(draft, expectedDay, confirmed),
       result => result.ok ? { kind: 'skip', at: result.from } : undefined),
     async decide(decision) {

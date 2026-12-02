@@ -15,6 +15,7 @@ import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
+import { CURRENT_LIFE_STORY_SET } from '../engine/lifeVerification.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import {
   applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, declinedRomanceWeekends, leaseMoveTerms, livesInTwoRoom, missedBundleWindows, resolveBundleChoice,
@@ -22,7 +23,7 @@ import {
 } from '../engine/lifeStoryBundle.ts';
 import { shareholderTradeStock } from '../engine/shareholderStory.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
-import { isRomanceBundle } from '../engine/romanceRelationships.ts';
+import { isRomanceBundle, isVersionedRomanceChoice } from '../engine/romanceRelationships.ts';
 import { appointmentSkipLabel, dateLabel, won } from './format.ts';
 import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
@@ -187,7 +188,8 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
       draft.clock = { ...draft.clock, game: to, real: Date.now() };
       sync(draft.account, draft.world, to);
     }
-  }, { kind: 'bundle', at: from, step, choice });
+  }, { kind: 'bundle', at: from, step, choice,
+    ...(isVersionedRomanceChoice(step) && { storySet: CURRENT_LIFE_STORY_SET }) });
   if (accepted) return { from, to, minutes, cash: -decision.cost || 0, after: text,
     openInvestment: step === HOUSEHOLD_FINAL_CARD && choice === 'check' };
 }

@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-03 안경 아래의 가는 눈물 자국
+
+- 매우 슬픈 정지 얼굴에 눈가부터 뺨까지 가는 눈물 한 줄이 처음부터 보인다. 내 정보와 옷장의 아홉 차림이 같은 투명 그림을 공유한다. [전후 비교](docs/screens/game-2.0/tear-flow/before-after.png) · [게임 화면과 검수](handoff/features/tear-flow.md) · [PR #128](https://github.com/dhkim1522/stuck-again-today/pull/128)
+- 공개 2.0 병합 커밋 c31743e, Worker 버전 31e60094-48b5-4d64-86e6-c7e3c4292ade. 공개 Chrome에서 격리된 손실 5만 원 저장을 이어 열어 눈물의 전체 표시와 정지 상태를 확인했다. 공개 HTML·서비스 워커·앱 번들·감정 그림이 검수 빌드와 일치했다.
+
 ## 2026-12-03 매우 슬픔의 눈물
 
 - 오늘 투자 손실이 5만 원 이상이면 내 정보와 옷장에서 주인공의 안경 아래 뺨에 눈물이 보인다. 세 의상과 세 액세서리 조합에 반영했다. [전후 비교](docs/screens/game-2.0/portrait-tears/before-after.png) · [모바일 검수](handoff/features/portrait-tears.md) · [PR #126](https://github.com/dhkim1522/stuck-again-today/pull/126)

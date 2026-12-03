@@ -11,7 +11,7 @@ const PORTRAITS = { 'very-happy': veryHappy, happy, calm, sad, 'very-sad': veryS
 
 const CELL_WIDTH = 1024 / ACCESSORIES.length;
 const CELL_HEIGHT = 1536 / OUTFITS.length;
-const TEAR_WIDTH = 3;
+const TEAR_WIDTH = 15;
 
 // 매우 슬픔 시트의 칸별 눈물 시작점이다. 시트 전체의 픽셀 좌표다.
 const TEAR_ORIGINS = {

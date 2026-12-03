@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-03 매우 슬픔의 눈물
+
+- 오늘 투자 손실이 5만 원 이상이면 내 정보와 옷장에서 주인공의 안경 아래 뺨에 눈물이 보인다. 세 의상과 세 액세서리 조합에 반영했다. [전후 비교](docs/screens/game-2.0/portrait-tears/before-after.png) · [모바일 검수](handoff/features/portrait-tears.md) · [PR #126](https://github.com/dhkim1522/stuck-again-today/pull/126)
+- 공개 2.0 병합 커밋 6c8189b을 Worker 758cea8d-4490-47c2-8e9a-12cb3e9f16dd에 배포했다. 공개 Chrome의 격리된 저장에서 새 게임, 손실 경계 5만 원, 이어하기와 내 정보의 매우 슬픔 그림을 확인했다. 공개 HTML·서비스 워커·앱 번들·다섯 감정 그림을 검수 빌드와 대조했다.
+
 ## 2026-12-03 내 정보의 투자 기분과 로비 옷장
 
 - 내 정보의 주인공이 오늘 투자 손익에 따라 매우 좋음·약간 좋음·보통·약간 슬픔·매우 슬픔의 다섯 자세를 취한다. 강한 반응은 수익과 손실 각각 5만 원부터다. 세 가지 옷과 세 가지 액세서리 조합을 모두 지원한다. 로비에는 확정한 차림과 퇴근길 자세를 보여 준다. [다섯 기분 비교](docs/screens/game-2.0/lobby-wardrobe/verified/mood-strip.png) · [기능과 검수](handoff/features/lobby-wardrobe-sync.md) · [PR #124](https://github.com/dhkim1522/stuck-again-today/pull/124)

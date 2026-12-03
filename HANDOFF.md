@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-03 뺨을 따라 번진 눈물
+
+- 매우 슬픔에서 안경 밑의 물기가 뺨을 따라 비스듬히 내려오며 피부색이 비친다. 정지 그림을 아홉 차림에 맞춰 표시한다. [전후 비교](docs/screens/game-2.0/cheek-tear/before-after.png) · [게임 화면과 검수](handoff/features/cheek-tear.md) · [PR #130](https://github.com/dhkim1522/stuck-again-today/pull/130)
+- 공개 병합 커밋 9aadd1c, Worker 84254ed8-1606-48be-b808-33c9ab8f4074. 공개 Chrome에서 매우 슬픔을 재현하여 15×17 그림이 검수한 PNG와 바이트 단위로 같고 눈물이 정지 상태로 보이는 것을 확인했다.
+
 ## 2026-12-03 안경 아래의 가는 눈물 자국
 
 - 매우 슬픈 정지 얼굴에 눈가부터 뺨까지 가는 눈물 한 줄이 처음부터 보인다. 내 정보와 옷장의 아홉 차림이 같은 투명 그림을 공유한다. [전후 비교](docs/screens/game-2.0/tear-flow/before-after.png) · [게임 화면과 검수](handoff/features/tear-flow.md) · [PR #128](https://github.com/dhkim1522/stuck-again-today/pull/128)

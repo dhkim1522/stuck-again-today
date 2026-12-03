@@ -9,3 +9,5 @@
 안경 아래에서 볼 안으로 휘는 15×17픽셀의 투명 그림을 아홉 차림에 사용한다. [왼쪽 기존과 오른쪽 수정안](../../docs/screens/game-2.0/cheek-tear/before-after.png)
 
 최종 빌드를 Chrome의 320×568과 390×844에서 확인했다. 매우 슬픔에서는 자국이 뺨 안에 머물고, 눈물 가운데로 피부색이 보인다. 작은 화면에서는 은은하며 확대하면 폭과 물길을 뚜렷하게 볼 수 있다. 아홉 조합의 정지 표시, 보통 표정과 로비 복귀를 통과했다. 타입 검사와 게임 테스트 589개가 통과했다. [320 화면](../../docs/screens/game-2.0/cheek-tear/in-game-320.png) · [390 화면](../../docs/screens/game-2.0/cheek-tear/in-game-390.png)
+
+[공개 게임](https://stuck-again-today.dhplay.workers.dev/)에서 손실 기록을 이어 열어 그림과 정지 상태를 확인했다. [공개 버전 기록](../../HANDOFF.md#2026-12-03-뺨을-따라-번진-눈물)

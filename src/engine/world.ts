@@ -143,6 +143,14 @@ export class World<S = null, N = never> {
     return result;
   }
 
+  /** 가까운 아침 상태에서 재현할 수 있는 날만 읽는다. */
+  dayIfReachable(n: number, maxReplayDays: number): WorldDay<N> | undefined {
+    const earliest = Math.max(0, n - maxReplayDays);
+    for (let start = n; start >= earliest; start--) {
+      if (this.starts.has(start)) return this.day(n);
+    }
+  }
+
   /** 이미 계산한 거래일 요약. 조회만 요청하면 오래된 시장을 다시 재생하지 않는다. */
   stockDayPrices(n: number, simulate = false): Readonly<Record<string, DailyStockPrices>> | undefined {
     const summary = this.dailyPrices.get(n);

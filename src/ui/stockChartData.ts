@@ -7,6 +7,7 @@ import type { GameWorld } from '../engine/player.ts';
 import { DAILY_PRICE_HISTORY_LIMIT, type DailyStockPrices } from '../engine/world.ts';
 
 export const MINUTE_INTERVALS = [1, 5, 15, 30, 60] as const;
+export const MINUTE_CHART_SLOTS = 25;
 type MinuteInterval = (typeof MINUTE_INTERVALS)[number];
 type CalendarInterval = 'd' | 'w' | 'm';
 export type ChartInterval = MinuteInterval | CalendarInterval;
@@ -18,12 +19,15 @@ export interface ChartBar extends DailyStockPrices {
   endDate: string;
   endMinute: number;
   partial: boolean;
+  /** 1분봉의 직전 실제 공개가. 첫 거래이거나 자료가 없으면 생략한다. */
+  previousClose?: number;
   /** 이 기간의 앞쪽에 있는 시세가 로드된 시장 자료에 없을 때. */
   incomplete?: boolean;
 }
 
-const MINUTE_BARS = 30;
-const CALENDAR_BARS = { d: 30, w: 24, m: 12 };
+const CALENDAR_BARS = { d: 22, w: 24, m: 12 };
+// 첫 장의 준비 기간만큼만 재현한다. 먼 과거는 시장 파일에 저장된 실제 자료를 읽는다.
+const MAX_REPLAY_DAYS = 6;
 const sessionStops = [TIME.preOpen, TIME.regularOpen, TIME.regularClose, TIME.afterClose];
 
 function spanPrices(prices: Float64Array, start: number, end: number): DailyStockPrices {
@@ -38,28 +42,53 @@ function spanPrices(prices: Float64Array, start: number, end: number): DailyStoc
   return { open, high, low, close: prices[end - 1]! };
 }
 
-function minuteBars(id: string, interval: MinuteInterval, day: number, count: number, world: GameWorld): ChartBar[] {
-  const prices = world.day(day).stocks[id]?.prices;
-  if (!prices) return [];
-  const date = world.calendar.dateOf(day);
-  const bars: ChartBar[] = [];
-  for (let session = sessionStops.length - 1; session > 0 && bars.length < MINUTE_BARS; session--) {
+function appendMinuteBars(
+  bars: ChartBar[], id: string, interval: MinuteInterval, day: number, count: number, world: GameWorld,
+): boolean {
+  const row = world.dayIfReachable(day, MAX_REPLAY_DAYS);
+  const prices = row?.stocks[id]?.prices;
+  if (!row || !prices) return false;
+  for (let session = sessionStops.length - 1; session > 0 && bars.length < MINUTE_CHART_SLOTS; session--) {
     const sessionStart = sessionStops[session - 1]! - TIME.preOpen;
     const sessionEnd = sessionStops[session]! - TIME.preOpen;
     const publishedEnd = Math.min(count, sessionEnd);
     const lastStart = sessionStart + Math.floor((publishedEnd - 1 - sessionStart) / interval) * interval;
-    for (let start = lastStart; start >= sessionStart && bars.length < MINUTE_BARS; start -= interval) {
+    for (let start = lastStart; start >= sessionStart && bars.length < MINUTE_CHART_SLOTS; start -= interval) {
       const fullEnd = Math.min(start + interval, sessionEnd);
       const end = Math.min(publishedEnd, fullEnd);
-      bars.push({
+      const bar: ChartBar = {
         ...spanPrices(prices, start, end),
-        date,
+        date: row.date,
         minute: TIME.preOpen + start + BAR_DURATION_MINUTES,
-        endDate: date,
+        endDate: row.date,
         endMinute: TIME.preOpen + end,
         partial: end < fullEnd,
-      });
+      };
+      if (interval === 1) {
+        const previousClose = start > 0 ? prices[start - 1] : previousDayClose(id, day, world);
+        if (previousClose !== undefined) bar.previousClose = previousClose;
+      }
+      bars.push(bar);
     }
+  }
+  return true;
+}
+
+function previousDayClose(id: string, day: number, world: GameWorld): number | undefined {
+  if (day === 0) return undefined;
+  const before = day - 1;
+  const recorded = historyDay(world, before)?.stocks ?? world.stockDayPrices(before);
+  return recorded ? recorded[id]?.close : world.dayIfReachable(before, MAX_REPLAY_DAYS)?.stocks[id]?.close;
+}
+
+function minuteBars(
+  id: string, interval: MinuteInterval, day: number, count: number, world: GameWorld, listedSince?: string,
+): ChartBar[] {
+  const bars: ChartBar[] = [];
+  for (let d = day; d >= 0 && bars.length < MINUTE_CHART_SLOTS; d--) {
+    if (listedSince && world.calendar.dateOf(d) < listedSince) break;
+    const published = d === day ? count : MINUTES_PER_DAY;
+    if (!appendMinuteBars(bars, id, interval, d, published, world)) break;
   }
   return bars.reverse();
 }
@@ -68,13 +97,18 @@ function dailyPrices(
   id: string, day: number, count: number, world: GameWorld, latest: boolean,
 ): DailyStockPrices | undefined {
   if (count < MINUTES_PER_DAY) {
-    const prices = world.day(day).stocks[id]?.prices;
+    const prices = world.dayIfReachable(day, MAX_REPLAY_DAYS)?.stocks[id]?.prices;
     return prices && spanPrices(prices, 0, count);
   }
   const history = historyDay(world, day);
   const stored = history?.stocks[id];
   if (stored?.range) return { ...stored.range, close: stored.close };
-  return history && !stored ? undefined : world.stockDayPrices(day, latest)?.[id];
+  const recorded = world.stockDayPrices(day)?.[id];
+  if (recorded || !latest) return recorded;
+  const actual = world.dayIfReachable(day, MAX_REPLAY_DAYS)?.stocks[id];
+  if (!actual) return undefined;
+  const { open, high, low, close } = actual;
+  return { open, high, low, close };
 }
 
 function periodOf(calendar: Calendar, day: number, date: string, interval: CalendarInterval): number | string {
@@ -134,6 +168,6 @@ export function stockChartData(id: string, interval: ChartInterval, t: GameTime,
   if (day < 0 || !stock) return [];
   const published = count > 0 ? count : MINUTES_PER_DAY;
   return typeof interval === 'number'
-    ? minuteBars(id, interval, day, published, world)
+    ? minuteBars(id, interval, day, published, world, stock.since)
     : calendarBars(id, interval, day, published, world, stock.since);
 }

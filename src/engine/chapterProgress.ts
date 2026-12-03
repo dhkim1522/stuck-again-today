@@ -1,6 +1,6 @@
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
-import { isStoredCharacterAppearance, isWardrobe, type StoredCharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
+import { isStoredCharacterAppearance, isWardrobe, restoreWardrobe, type StoredCharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -215,6 +215,16 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
   }
   return v.settlement === undefined && (v.phase === 'playing' ||
     (v.phase === 'arrival' && previous !== undefined && freshAccount(v.account, v.startCash, v.market)));
+}
+
+/** 구형 옷차림을 읽을 때만 보완한다. 판의 커서와 저장된 원본은 그대로 둔다. */
+export function restoreChapterProgress(value: unknown): ChapterProgress | undefined {
+  if (object(value) && value.wardrobe !== undefined && !isWardrobe(value.wardrobe)) {
+    const wardrobe = restoreWardrobe(value.wardrobe);
+    if (!wardrobe) return;
+    value = { ...value, wardrobe };
+  }
+  if (isChapterProgress(value)) return value;
 }
 
 function follows(previous: FinishedChapter, next: ChapterSetup, startCash: number) {

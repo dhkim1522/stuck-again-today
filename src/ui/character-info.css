@@ -88,7 +88,7 @@
 }
 
 .character-wardrobe-preview {
-  height: clamp(100px, calc(var(--stage-height) - 490px), 245px);
+  height: clamp(110px, calc(var(--stage-height) - 580px), 245px);
   background: linear-gradient(#3b4b61, #263148);
   border: 1px solid var(--line);
   border-radius: var(--ui-radius);

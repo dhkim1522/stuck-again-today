@@ -167,12 +167,28 @@ async function exercise() {
   check((await store.loadChapter()).progress.appearance.face === 'rounded', '새 저장에는 둥근 얼굴 ID 기록');
 
   const { DEFAULT_WARDROBE } = await import('/src/data/characterAppearance.ts');
-  const wardrobe = { outfit: 'suit', accessory: 'scarf' };
+  const wardrobe = { hair: 'brown', outfit: 'suit', bottom: 'chinos', accessory: 'scarf' };
   const game = migrated.stage.game;
   const beforeWardrobe = (await store.loadChapter()).progress;
-  const sameStyle = value => value?.outfit === wardrobe.outfit && value.accessory === wardrobe.accessory;
-  check(game.wardrobe.outfit === DEFAULT_WARDROBE.outfit && game.wardrobe.accessory === DEFAULT_WARDROBE.accessory,
-    '이전 외형 저장에서 기본 옷과 액세서리 표시');
+  const sameStyle = (value, style = wardrobe) =>
+    value?.hair === style.hair && value.outfit === style.outfit && value.bottom === style.bottom && value.accessory === style.accessory;
+  check(sameStyle(game.wardrobe, DEFAULT_WARDROBE), '이전 외형 저장에서 네 부위의 기본 차림 표시');
+
+  for (const [outfit, bottom] of [['puffer', 'jeans'], ['suit', 'slacks'], ['cardigan', 'jeans']]) {
+    const legacyWardrobe = { outfit, accessory: 'scarf' };
+    await rawPut({ ...beforeWardrobe, wardrobe: legacyWardrobe });
+    const restored = (await other.loadChapter()).progress;
+    check(sameStyle(restored.wardrobe, { ...legacyWardrobe, hair: 'black', bottom }) &&
+      restored.revision === beforeWardrobe.revision &&
+      !Object.hasOwn((await rawGet('current')).wardrobe, 'hair'),
+      '옛 옷의 바지 색과 액세서리를 원본 쓰기 없이 복원 · ' + outfit);
+  }
+  const legacyResume = await introApi.resumeChapterStage(fail);
+  check(await legacyResume.stage.game.persist() && sameStyle((await rawGet('current')).wardrobe,
+    { hair: 'black', outfit: 'cardigan', bottom: 'jeans', accessory: 'scarf' }), '다음 쓰기에 네 부위의 옷차림을 함께 저장');
+  await rawPut({ ...beforeWardrobe, wardrobe: { ...wardrobe, bottom: 'invalid' } });
+  check((await store.loadChapter()).reason === 'corrupt', '새 저장에 들어간 잘못된 옷 품목 거절');
+  await rawPut(beforeWardrobe);
   try {
     IDBObjectStore.prototype.put = function(...args) {
       const req = put.apply(this, args);
@@ -197,8 +213,8 @@ async function exercise() {
   const concurrent = await introApi.resumeChapterStage(reason => conflicts.push(reason));
   const competing = await otherIntroApi.resumeChapterStage(reason => conflicts.push(reason));
   const changes = await Promise.all([
-    concurrent.stage.game.commands.wear({ outfit: 'cardigan', accessory: 'none' }),
-    competing.stage.game.commands.wear({ outfit: 'puffer', accessory: 'scarf' }),
+    concurrent.stage.game.commands.wear({ ...wardrobe, hair: 'black' }),
+    competing.stage.game.commands.wear({ ...wardrobe, bottom: 'jeans' }),
   ]);
   check(changes.filter(Boolean).length === 1 && conflicts.join() === 'conflict', '두 탭에서 갈아입기 중 한 건만 저장');
   const latest = (await store.loadChapter()).progress;

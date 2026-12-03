@@ -10,9 +10,14 @@
 
 .character-portrait-cell {
   position: relative;
-  width: min(100cqw, calc(100cqh * 2 / 3));
-  aspect-ratio: 2 / 3;
-  background-size: 300% 300%;
+  width: min(100cqw, calc(100cqh * 328 / 512));
+  aspect-ratio: 328 / 512;
+}
+
+.character-portrait-layer {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 500%;
   background-repeat: no-repeat;
 }
 

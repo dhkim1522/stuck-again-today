@@ -1,5 +1,5 @@
 import { completedLife, LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
-import { isChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { isChapterProgress, restoreChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterTestMode } from '../edition.ts';
 
 import type { LifeInput } from '../engine/lifeVerification.ts';
@@ -69,11 +69,12 @@ function readSlot(db: IDBDatabase, write?: Write): Promise<StoreResult> {
           result = { ok: false, reason: 'unsupportedVersion' };
           return;
         }
-        if (!isChapterProgress(value)) {
+        const progress = restoreChapterProgress(value);
+        if (!progress) {
           result = { ok: false, reason: 'corrupt' };
           return;
         }
-        current = value;
+        current = progress;
       }
       if (!write) {
         result = { ok: true, progress: current };
@@ -208,8 +209,8 @@ export async function loadLifeClaimProof(runId: string): Promise<LifeClaimProof 
       }
       const current = store.get(SLOT);
       current.onsuccess = () => {
-        const progress: unknown = current.result;
-        if (isChapterProgress(progress) && progress.runId === runId) backfill(completedProof(progress));
+        const progress = restoreChapterProgress(current.result);
+        if (progress?.runId === runId) backfill(completedProof(progress));
         if (token) return;
         // 이전 판이 이미 교체됐어도 아직 보내지 못한 입력에 확인 자료가 남아 있을 수 있다.
         const queued = store.openCursor(IDBKeyRange.bound(['input', runId], ['input', runId, []]));

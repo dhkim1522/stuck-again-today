@@ -1,44 +1,66 @@
-import { ACCESSORIES, OUTFITS, type CharacterMood, type Wardrobe } from '../data/characterAppearance.ts';
-import veryHappy from '../assets/wardrobe/portraits/very-happy.webp';
-import happy from '../assets/wardrobe/portraits/happy.webp';
-import calm from '../assets/wardrobe/portraits/calm.webp';
-import sad from '../assets/wardrobe/portraits/sad.webp';
-import verySad from '../assets/wardrobe/portraits/very-sad.webp';
+import type { CharacterMood, Wardrobe } from '../data/characterAppearance.ts';
+import body from '../assets/wardrobe/layers/portrait/body.webp';
+import jeans from '../assets/wardrobe/layers/portrait/bottom-jeans.webp';
+import slacks from '../assets/wardrobe/layers/portrait/bottom-slacks.webp';
+import chinos from '../assets/wardrobe/layers/portrait/bottom-chinos.webp';
+import puffer from '../assets/wardrobe/layers/portrait/outfit-puffer.webp';
+import suit from '../assets/wardrobe/layers/portrait/outfit-suit.webp';
+import cardigan from '../assets/wardrobe/layers/portrait/outfit-cardigan.webp';
+import black from '../assets/wardrobe/layers/portrait/hair-black.webp';
+import brown from '../assets/wardrobe/layers/portrait/hair-brown.webp';
+import headset from '../assets/wardrobe/layers/portrait/accessory-headset.webp';
+import scarf from '../assets/wardrobe/layers/portrait/accessory-scarf.webp';
 import tear from '../assets/wardrobe/portraits/tear.png';
 import './character-portrait.css';
 
-const PORTRAITS = { 'very-happy': veryHappy, happy, calm, sad, 'very-sad': verySad };
+const BOTTOMS = { jeans, slacks, chinos };
+const OUTFITS = { puffer, suit, cardigan };
+const HAIR = { black, brown };
+const ACCESSORIES = { headset, none: undefined, scarf };
 
-const CELL_WIDTH = 1024 / ACCESSORIES.length;
-const CELL_HEIGHT = 1536 / OUTFITS.length;
+const MOOD_POSITION = {
+  'very-happy': '0%',
+  happy: '25%',
+  calm: '50%',
+  sad: '75%',
+  'very-sad': '100%',
+} satisfies Record<CharacterMood, string>;
+
+const CELL_WIDTH = 328;
+const CELL_HEIGHT = 512;
 const TEAR_WIDTH = 15;
+const TEAR_X = 147;
+const TEAR_Y = 141;
 
-// 매우 슬픔 시트의 칸별 눈물 시작점이다. 시트 전체의 픽셀 좌표다.
-const TEAR_ORIGINS = {
-  puffer: { headset: [149, 146], none: [477, 147], scarf: [805, 147] },
-  suit: { headset: [149, 650], none: [477, 651], scarf: [805, 651] },
-  cardigan: { headset: [149, 1156], none: [477, 1157], scarf: [805, 1157] },
-} satisfies Record<Wardrobe['outfit'], Record<Wardrobe['accessory'], [x: number, y: number]>>;
-
-export function CharacterPortrait({ wardrobe, mood = 'calm', label }: {
+export function CharacterPortrait({ wardrobe: { hair, outfit, bottom, accessory }, mood = 'calm', label }: {
   wardrobe: Wardrobe;
   mood?: CharacterMood;
   label?: string;
 }) {
-  const column = ACCESSORIES.indexOf(wardrobe.accessory);
-  const row = OUTFITS.indexOf(wardrobe.outfit);
-  const [tearX, tearY] = TEAR_ORIGINS[wardrobe.outfit][wardrobe.accessory];
+  const layers = [
+    ['bottom', BOTTOMS[bottom]],
+    ['outfit', OUTFITS[outfit]],
+    // 얼굴과 이마를 짚는 손이 옷보다 앞에 보인다.
+    ['body', body],
+    ['hair', HAIR[hair]],
+    ['accessory', ACCESSORIES[accessory]],
+  ] as const;
+
   return (
-    <span className="character-portrait" data-mood={mood} data-outfit={wardrobe.outfit} data-accessory={wardrobe.accessory}
+    <span className="character-portrait" data-mood={mood} data-hair={hair} data-outfit={outfit}
+      data-bottom={bottom} data-accessory={accessory}
       role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      <span className="character-portrait-cell" style={{
-        backgroundImage: `url(${PORTRAITS[mood]})`,
-        backgroundPosition: `${column * 50}% ${row * 50}%`,
-      }}>
+      <span className="character-portrait-cell">
+        {layers.map(([layer, image]) => image && (
+          <span key={layer} className="character-portrait-layer" data-layer={layer} style={{
+            backgroundImage: `url(${image})`,
+            backgroundPositionY: MOOD_POSITION[mood],
+          }} />
+        ))}
         {mood === 'very-sad' && (
-          <img className="character-portrait-tear" src={tear} alt="" style={{
-            left: `${100 * (tearX / CELL_WIDTH - column)}%`,
-            top: `${100 * (tearY / CELL_HEIGHT - row)}%`,
+          <img className="character-portrait-tear" data-layer="tear" src={tear} alt="" style={{
+            left: `${100 * TEAR_X / CELL_WIDTH}%`,
+            top: `${100 * TEAR_Y / CELL_HEIGHT}%`,
             width: `${100 * TEAR_WIDTH / CELL_WIDTH}%`,
           }} />
         )}

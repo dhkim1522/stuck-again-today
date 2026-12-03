@@ -23,6 +23,10 @@
   overflow: hidden;
 }
 
+#stage .chapter-more:has(.character-wardrobe) {
+  --chapter-more-top: clamp(18px, calc(var(--stage-height) - 610px), var(--alert-top));
+}
+
 .chapter-more-header {
   display: grid;
   flex: none;

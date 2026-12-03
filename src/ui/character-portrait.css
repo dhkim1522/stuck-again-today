@@ -19,14 +19,4 @@
 .character-portrait-tear {
   position: absolute;
   pointer-events: none;
-  animation: portrait-tear-flow 1.6s cubic-bezier(.42, 0, .74, 1) both;
-}
-
-@keyframes portrait-tear-flow {
-  from { clip-path: inset(0 0 100% 0); }
-  to { clip-path: inset(0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .character-portrait-tear { animation: none; }
 }

@@ -23,3 +23,7 @@
 - 타입 검사와 전체 테스트 604개, Chrome 320×568·390×844의 화면 검사 54개가 통과했다. 장 시작·마감, 휴일을 사이에 둔 거래일, 주·월 전환과 구형 과거 자료의 범위는 [시세 회귀 검사](../../src/ui/stockChartData.test.ts)로 확인한다.
 - 독립 Chrome에서 10월 28일 은빛항공우주의 11:00 현재가 61,100원을 여덟 간격 및 매수 주문창과 대조했다. 실제 게임 시간이 09:31에서 09:33으로 진행될 때 1분 시세가 갱신됐다. 터치와 키보드 조회, 빈 영역을 누를 때 선택 유지, 매수·매도와 저장 후 이어하기가 통과했다.
 - [390px 1분봉](../../docs/screens/game-2.0/chart-interval-scale/verified/chart-1m-390.png) · [같은 시각 60분봉](../../docs/screens/game-2.0/chart-interval-scale/verified/chart-60m-390.png) · [320px 60분봉과 주문 버튼](../../docs/screens/game-2.0/chart-interval-scale/verified/chart-60m-320.png). 모바일 화면은 Chrome 에뮬레이션에서 검수했다.
+
+## 공개 배포
+
+[공개 게임](https://stuck-again-today.dhplay.workers.dev/)의 Cloudflare 버전은 `145a88b7-e3ab-40a5-af9f-67b44ff13509`다. 기능 PR #136의 병합 트리와 일치하는 검수본을 배포하고 공개 파일 226개의 SHA-256을 확인했다. 공개 Chrome 390×844·320×568에서 여덟 간격 모두 종가 61,100원, 분봉 각각 25개를 확인했다. 격리한 저장에서 매수·매도 뒤 페이지를 새로 열고 이어하기로 돌아와 현금·보유·거래 장부와 차트를 확인했다.

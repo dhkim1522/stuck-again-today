@@ -4,7 +4,7 @@ import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
 import { chapterDeadline } from './chapterLife.ts';
 import { chooseChapterLife, advanceChapter, chapterStatus, createChapterProgress, isChapterProgress,
-  startArrivedChapter, updatePlayingAccount, type ChapterProgress } from './chapterProgress.ts';
+  restoreChapterProgress, startArrivedChapter, updatePlayingAccount, type ChapterProgress } from './chapterProgress.ts';
 import { createEventSource } from './events.ts';
 import { newAccount, sync } from './player.ts';
 import { World } from './world.ts';
@@ -37,6 +37,34 @@ function choiceFixture(): ChapterProgress {
   if (!result.ok) throw new Error(result.reason);
   return result.next;
 }
+
+describe('옷차림 저장 읽기', () => {
+  it.each([
+    ['puffer', 'headset', 'jeans'],
+    ['suit', 'none', 'slacks'],
+    ['cardigan', 'scarf', 'jeans'],
+  ])('이전 저장의 %s 차림을 복원한다', (outfit, accessory, bottom) => {
+    const { p } = playingFixture();
+    expect(restoreChapterProgress({ ...p, wardrobe: { outfit, accessory } })?.wardrobe)
+      .toEqual({ hair: 'black', outfit, bottom, accessory });
+  });
+
+  it('새 옷을 네 부위로 저장한 차림을 복원한다', () => {
+    const { p } = playingFixture();
+    const wardrobe = { hair: 'brown', outfit: 'hoodie', bottom: 'light-jeans', accessory: 'beanie' };
+    expect(restoreChapterProgress({ ...p, wardrobe })?.wardrobe).toEqual(wardrobe);
+  });
+
+  it.each([
+    { outfit: 'hoodie', accessory: 'scarf' },
+    { outfit: 'puffer', accessory: 'beanie' },
+    { hair: 'brown', outfit: 'puffer', accessory: 'scarf' },
+    { outfit: 'suit', bottom: 'light-jeans', accessory: 'headset' },
+  ])('일부 부위만 저장된 새 형식 차림을 복원하지 않는다 (%j)', wardrobe => {
+    const { p } = playingFixture();
+    expect(restoreChapterProgress({ ...p, wardrobe })).toBeUndefined();
+  });
+});
 
 describe('장 전환', () => {
   it('2.0은 1주년 직전 거래일에 금액 조건 없이 연간 결산한다', () => {

@@ -3,20 +3,23 @@ import body from '../assets/wardrobe/layers/portrait/body.webp';
 import jeans from '../assets/wardrobe/layers/portrait/bottom-jeans.webp';
 import slacks from '../assets/wardrobe/layers/portrait/bottom-slacks.webp';
 import chinos from '../assets/wardrobe/layers/portrait/bottom-chinos.webp';
+import lightJeans from '../assets/wardrobe/layers/portrait/bottom-light-jeans.webp';
 import puffer from '../assets/wardrobe/layers/portrait/outfit-puffer.webp';
 import suit from '../assets/wardrobe/layers/portrait/outfit-suit.webp';
 import cardigan from '../assets/wardrobe/layers/portrait/outfit-cardigan.webp';
+import hoodie from '../assets/wardrobe/layers/portrait/outfit-hoodie.webp';
 import black from '../assets/wardrobe/layers/portrait/hair-black.webp';
 import brown from '../assets/wardrobe/layers/portrait/hair-brown.webp';
 import headset from '../assets/wardrobe/layers/portrait/accessory-headset.webp';
 import scarf from '../assets/wardrobe/layers/portrait/accessory-scarf.webp';
+import beanie from '../assets/wardrobe/layers/portrait/accessory-beanie.webp';
 import tear from '../assets/wardrobe/portraits/tear.png';
 import './character-portrait.css';
 
-const BOTTOMS = { jeans, slacks, chinos };
-const OUTFITS = { puffer, suit, cardigan };
+const BOTTOMS = { jeans, slacks, chinos, 'light-jeans': lightJeans };
+const OUTFITS = { puffer, suit, cardigan, hoodie };
 const HAIR = { black, brown };
-const ACCESSORIES = { headset, none: undefined, scarf };
+const ACCESSORIES = { headset, none: undefined, scarf, beanie };
 
 const MOOD_POSITION = {
   'very-happy': '0%',

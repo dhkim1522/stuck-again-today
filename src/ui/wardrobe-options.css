@@ -15,7 +15,7 @@
 
 .wardrobe-choices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -24,8 +24,14 @@
 }
 
 .wardrobe-choices .ui-filter-button {
-  padding-inline: 4px;
+  padding-inline: 2px;
   font-size: 14px;
+  white-space: normal;
   word-break: keep-all;
   text-align: center;
+  text-wrap: balance;
+}
+
+.wardrobe-choices .ui-filter-button::before {
+  height: 38px;
 }

@@ -3,9 +3,9 @@ import { CompactFilterButton } from './UiChrome.tsx';
 import './wardrobe-options.css';
 
 const HAIR_LABELS = { black: '검은 머리', brown: '밤갈색 머리' };
-const OUTFIT_LABELS = { puffer: '노란 패딩', suit: '정장 재킷', cardigan: '가디건' };
-const BOTTOM_LABELS = { jeans: '청바지', slacks: '정장 바지', chinos: '면바지' };
-const ACCESSORY_LABELS = { headset: '빨간 헤드셋', none: '없음', scarf: '남색 목도리' };
+const OUTFIT_LABELS = { puffer: '노란 패딩', suit: '정장 재킷', cardigan: '가디건', hoodie: '회색 후드 집업' };
+const BOTTOM_LABELS = { jeans: '청바지', slacks: '정장 바지', chinos: '면바지', 'light-jeans': '연청바지' };
+const ACCESSORY_LABELS = { headset: '빨간 헤드셋', none: '없음', scarf: '남색 목도리', beanie: '주황 비니' };
 
 export function wardrobeLabel({ hair, outfit, bottom, accessory }: Wardrobe) {
   const labels = [HAIR_LABELS[hair], OUTFIT_LABELS[outfit], BOTTOM_LABELS[bottom]];

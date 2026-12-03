@@ -10,3 +10,5 @@
 - Chrome 320×568과 390×844의 내 정보에서 투자 손실 5만 원을 재현하고 옷장에서 아홉 차림을 확인했다. 첫 시안에서 흐리게 보이던 눈물의 폭과 끝에 고인 방울을 키운 뒤 두 화면에서 다시 확인했다. [320 화면](../../docs/screens/game-2.0/portrait-tears/in-game-320.png) · [390 화면](../../docs/screens/game-2.0/portrait-tears/in-game.png) · [아홉 차림 비교](../../docs/screens/game-2.0/portrait-tears/actual-scale-comparison.png)
 - 최종 그림은 245,318바이트다. 챕터 빌드와 타입 검사, 게임 자동 테스트 589개가 통과했다. 모바일 크기는 데스크톱 Chrome으로 확인했다.
 - 320 화면에서 정장과 남색 목도리를 선택해 손실 기록을 다시 열었다. 로비에서 같은 차림과 웅덩이 반사를 확인했고, 이어하기 후 내 정보에서 눈물이 보였다.
+
+[공개 2.0](https://stuck-again-today.dhplay.workers.dev/)에서 손실 5만 원 기록을 이어 열어 매우 슬픔과 최신 그림을 확인했다. 배포 버전과 공개 파일 대조 결과는 [공개 인수인계](../../HANDOFF.md#2026-12-03-매우-슬픔의-눈물)에 있다.

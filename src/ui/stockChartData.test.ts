@@ -7,8 +7,10 @@ import { Calendar } from '../engine/calendar.ts';
 import { openChapterMarket, prepareChapterCheckpoints } from '../engine/chapterMarket.ts';
 import { createEventSource } from '../engine/events.ts';
 import { buy, CHAPTER_TRADE_RULES, newAccount } from '../engine/player.ts';
+import { tickSize } from '../engine/ticks.ts';
 import { World } from '../engine/world.ts';
-import { MINUTE_INTERVALS, stockChartData } from './stockChartData.ts';
+import { MINUTE_INTERVALS, stockChartData, type ChartBar } from './stockChartData.ts';
+import { candlePrices, chartColumns, chartPriceScale } from './stockChartScale.ts';
 
 const id = 'mirae-chips';
 const market = lifeMarkets[0]!;
@@ -17,6 +19,47 @@ const stock = STOCKS.find(stock => stock.id === id)!;
 const smallWorld = (startDate: string = TIME.startDate, since?: string) => new World({
   seed: market.seed, calendar: new Calendar(startDate, HOLIDAYS),
   stocks: [{ ...stock, since }], events: createEventSource(),
+});
+
+describe('차트 표시', () => {
+  const bar: ChartBar = {
+    date: '2026-11-02', minute: 581, endDate: '2026-11-02', endMinute: 581, partial: false,
+    open: 71000, high: 71000, low: 71000, close: 71000,
+  };
+
+  it('1분봉은 직전 공개가와 현재 공개가만 사용하고 첫 시세를 별도로 표시한다', () => {
+    expect(candlePrices(bar, 1)).toEqual({ open: 71000, close: 71000, high: 71000, low: 71000, singlePrice: true });
+    expect(candlePrices({ ...bar, previousClose: 71000 }, 1)).toMatchObject({ high: 71000, low: 71000, singlePrice: false });
+    expect(candlePrices({ ...bar, previousClose: 71100 }, 1)).toMatchObject({ open: 71100, high: 71100, low: 71000 });
+    expect(candlePrices({ ...bar, previousClose: 70900 }, 1)).toMatchObject({ open: 70900, high: 71000, low: 70900 });
+    expect(candlePrices({ ...bar, open: 70900, high: 71200, low: 70800 }, 5))
+      .toEqual({ open: 70900, close: 71000, high: 71200, low: 70800, singlePrice: false });
+  });
+
+  it('좁은 가격대와 호가 단위가 바뀌는 가격대에서 실제 고저를 표시한다', () => {
+    const minute = chartPriceScale([candlePrices({ ...bar, previousClose: 70900 }, 1)]);
+    expect(minute.low).toBeLessThan(70900);
+    expect(minute.high).toBeGreaterThan(71000);
+    expect(minute.high - minute.low).toBeLessThan(200);
+    expect(minute.ticks).toEqual([70900, 71000]);
+    const flat = chartPriceScale([{ low: 1, high: 1 }]);
+    expect(flat).toMatchObject({ low: 0, ticks: [1, 2] });
+    const crossesTickBoundary = chartPriceScale([{ low: 199800, high: 200500 }]);
+    expect(crossesTickBoundary.ticks.length).toBeGreaterThan(1);
+    expect(crossesTickBoundary.ticks.every(price => price % tickSize(price) === 0)).toBe(true);
+  });
+
+  it('봉 수에 관계없이 마지막 봉을 같은 곳에 두고 왼쪽 빈 칸에서는 선택하지 않는다', () => {
+    const single = chartColumns(8, 258, 1);
+    const full = chartColumns(8, 258, 25);
+    expect(single.center(0)).toBe(full.center(24));
+    expect(single.indexAt(247)).toBe(-1);
+    expect(single.indexAt(248)).toBe(0);
+    expect(single.indexAt(258)).toBe(0);
+    expect(single.indexAt(259)).toBe(-1);
+    expect(full.indexAt(full.center(0))).toBe(0);
+    expect(full.indexAt(full.center(24))).toBe(24);
+  });
 });
 
 describe('종목 차트', () => {

@@ -15,3 +15,7 @@
 최종 빌드 `ChapterApp-DJ7bUPrQ.js`를 Chrome 320×568, 390×844에서 검수했다. 새 게임과 옷장에서 각 부위를 골라 입고 취소·확정, 로비 복귀, 새로고침과 이어하기를 확인했다. [320px 옷장](../../docs/screens/game-2.0/weekend-wardrobe/review-closet.png) · [390px 로비](../../docs/screens/game-2.0/weekend-wardrobe/review-lobby.png)
 
 다섯 자세는 130px로 띄운 세 개의 혼합 차림에서 확인했다. 매우 슬픔에는 기존 머리 테두리의 금빛 선이 목 뒤에 조금 보인다. 실제 게임의 격리된 손실 저장에서 손과 비니 위치, 15×17 정지 눈물을 확인했다. 타입 검사와 단위 테스트 597개, 기존 저장 복원 검사를 통과했다.
+
+## 공개 반영
+
+[공개 게임](https://stuck-again-today.dhplay.workers.dev/)에 병합 커밋 74acaf2을 배포했다. Worker 버전은 4fdcc1dc-c9d8-4b03-80e0-7d5c4ca37ecb이다. 공개 파일 39개 대조와 착용·복귀·손실일의 매우 슬픔 확인을 마쳤다.

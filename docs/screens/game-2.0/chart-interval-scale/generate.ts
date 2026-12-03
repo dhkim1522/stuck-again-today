@@ -1,0 +1,11 @@
+import { HOLIDAYS } from '../../../../src/data/holidays.ts';
+import { lifeMarkets } from '../../../../src/data/lifeMarkets.ts';
+import { openChapterMarket } from '../../../../src/engine/chapterMarket.ts';
+import { stockChartData } from '../../../../src/ui/stockChartData.ts';
+import { writeFileSync } from 'node:fs';
+const {world}=openChapterMarket(lifeMarkets[0]!,HOLIDAYS);
+const day=world.calendar.indexOf('2026-11-02'); const t={day,minute: 13*60+30}; const id='mirae-chips';
+const data=Object.fromEntries(([1,5,15,30,60,'d','w','m'] as const).map(i=>[i,stockChartData(id,i,t,world)]));
+const previous=Object.fromEntries(([5,15,30,60] as const).map(i=>[i,[4,3,2,1].flatMap(offset=>stockChartData(id,i,{day:day-offset,minute:1200},world))]));
+const prior=world.day(day).stocks[id]!.prices[t.minute-480-26];
+writeFileSync('docs/screens/game-2.0/chart-interval-scale/data.js','const DATA='+JSON.stringify({date:world.calendar.dateOf(day),time:'13:30',name:world.stocks.find(s=>s.id===id)!.name,prior,data,previous})+';');

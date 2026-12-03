@@ -1,7 +1,10 @@
+const LEGACY_OUTFITS = ['puffer', 'suit', 'cardigan'] as const;
+const LEGACY_ACCESSORIES = ['headset', 'none', 'scarf'] as const;
+
 export const HAIR_COLORS = ['black', 'brown'] as const;
-export const OUTFITS = ['puffer', 'suit', 'cardigan'] as const;
-export const BOTTOMS = ['jeans', 'slacks', 'chinos'] as const;
-export const ACCESSORIES = ['headset', 'none', 'scarf'] as const;
+export const OUTFITS = [...LEGACY_OUTFITS, 'hoodie'] as const;
+export const BOTTOMS = ['jeans', 'slacks', 'chinos', 'light-jeans'] as const;
+export const ACCESSORIES = [...LEGACY_ACCESSORIES, 'beanie'] as const;
 
 export interface Wardrobe {
   readonly hair: typeof HAIR_COLORS[number];
@@ -15,14 +18,10 @@ export const DEFAULT_WARDROBE: Wardrobe = { hair: 'black', outfit: 'puffer', bot
 export type CharacterMood = 'very-happy' | 'happy' | 'calm' | 'sad' | 'very-sad';
 export const STRONG_MOOD_PNL = 50_000;
 
-function hasOutfitAndAccessory(value: unknown): value is Pick<Wardrobe, 'outfit' | 'accessory'> {
+export function isWardrobe(value: unknown): value is Wardrobe {
   return typeof value === 'object' && value !== null &&
     'outfit' in value && OUTFITS.some(outfit => outfit === value.outfit) &&
-    'accessory' in value && ACCESSORIES.some(accessory => accessory === value.accessory);
-}
-
-export function isWardrobe(value: unknown): value is Wardrobe {
-  return hasOutfitAndAccessory(value) &&
+    'accessory' in value && ACCESSORIES.some(accessory => accessory === value.accessory) &&
     'hair' in value && HAIR_COLORS.some(hair => hair === value.hair) &&
     'bottom' in value && BOTTOMS.some(bottom => bottom === value.bottom);
 }
@@ -30,8 +29,11 @@ export function isWardrobe(value: unknown): value is Wardrobe {
 /** 이전 판에서 한 벌로 저장한 차림을 같은 모습의 네 부위로 복원한다. */
 export function restoreWardrobe(value: unknown): Wardrobe | undefined {
   if (isWardrobe(value)) return value;
-  if (!hasOutfitAndAccessory(value) || 'hair' in value || 'bottom' in value) return;
-  const { outfit, accessory } = value;
+  if (typeof value !== 'object' || value === null || 'hair' in value || 'bottom' in value ||
+    !('outfit' in value) || !('accessory' in value)) return;
+  const outfit = LEGACY_OUTFITS.find(outfit => outfit === value.outfit);
+  const accessory = LEGACY_ACCESSORIES.find(accessory => accessory === value.accessory);
+  if (!outfit || !accessory) return;
   return { hair: 'black', outfit, bottom: outfit === 'suit' ? 'slacks' : 'jeans', accessory };
 }
 

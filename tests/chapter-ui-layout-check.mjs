@@ -14,8 +14,8 @@ const menuClose = '[aria-label="메뉴 닫기"]';
 const wardrobe = '.chapter-more[aria-label="옷장"]';
 const wardrobeOpen = '.character-info-wardrobe';
 const portrait = '.character-info-portrait .character-portrait';
-const setupLook = '[data-hair="brown"][data-outfit="suit"][data-bottom="chinos"][data-accessory="none"]';
-const savedLook = '[data-hair="black"][data-outfit="cardigan"][data-bottom="slacks"][data-accessory="scarf"]';
+const setupLook = '[data-hair="brown"][data-outfit="suit"][data-bottom="light-jeans"][data-accessory="none"]';
+const savedLook = '[data-hair="black"][data-outfit="hoodie"][data-bottom="light-jeans"][data-accessory="beanie"]';
 const pane = '.chapter-more-content:not([hidden])';
 const sheet = '.sheet.open';
 const brokerTabs = '.tabs button';
@@ -207,7 +207,7 @@ async function play(page, base, width, height) {
     touch: ['.character-setup-start', '.wardrobe-choices button'], scroll: ['.character-setup-form'],
   });
   await tap(page, '.wardrobe-choices button', '밤갈색 머리');
-  await tap(page, '.wardrobe-choices button', '면바지');
+  await tap(page, '.wardrobe-choices button', '연청바지');
   await tap(page, '.wardrobe-choices button', '정장 재킷');
   await tap(page, '.wardrobe-choices button', '없음');
   await waitFor(page, wardrobeLayers(`.character-setup-preview .character-portrait${setupLook}`, 'hair', 'outfit', 'bottom'),
@@ -225,9 +225,10 @@ async function play(page, base, width, height) {
     touch: ['.ui-header-actions button', '.wardrobe-choices button', '.character-wardrobe > button'], scroll: [pane],
   }, async () => assert.equal(await page.eval('document.activeElement?.ariaLabel'), '옷장 닫기'));
   await tap(page, `${wardrobe} .wardrobe-choices button`, '검은 머리');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '가디건');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '정장 바지');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '남색 목도리');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '회색 후드 집업');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '면바지');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '연청바지');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '주황 비니');
   await waitFor(page, wardrobeLayers(`${wardrobe} .character-portrait${savedLook}`, 'hair', 'outfit', 'bottom', 'accessory'),
     '머리·상의·하의·액세서리 미리보기');
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe.png`));
@@ -236,9 +237,9 @@ async function play(page, base, width, height) {
   assert.ok(await page.eval(`document.activeElement?.matches('${wardrobeOpen}')`), '옷장 취소 뒤 열기 버튼에 초점 복귀');
   await tap(page, wardrobeOpen);
   await tap(page, `${wardrobe} .wardrobe-choices button`, '검은 머리');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '가디건');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '정장 바지');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '남색 목도리');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '회색 후드 집업');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '연청바지');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '주황 비니');
   await tap(page, `${wardrobe} .character-wardrobe button[type=submit]`);
   await waitFor(page, wardrobeLayers(`${portrait}${savedLook}[data-mood="calm"]`, 'hair', 'outfit', 'bottom', 'accessory'),
     '내 정보의 네 부위 착용 확정');
@@ -333,7 +334,8 @@ async function play(page, base, width, height) {
   await tap(page, '.chapter-more-settings .set-lobby');
   await waitFor(page, '!!document.querySelector(".lobby-continue")', '이어하기 로비');
   const lobbyWardrobe = `.lobby-wardrobe${savedLook}`;
-  const wardrobeVisible = wardrobeLayers(lobbyWardrobe, 'hair', 'outfit', 'bottom', 'accessory', 'reflection-outfit', 'reflection-bottom');
+  const wardrobeVisible = wardrobeLayers(lobbyWardrobe,
+    'hair', 'outfit', 'bottom', 'hoodie-collar', 'accessory', 'reflection-outfit', 'reflection-bottom');
   await waitFor(page, wardrobeVisible, '로비의 네 부위 선택과 웅덩이 반사');
   await page.send('Page.reload', { ignoreCache: true });
   await waitFor(page, wardrobeVisible, '새로고침 후 로비 착용 유지');

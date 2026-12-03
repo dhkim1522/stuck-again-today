@@ -1,9 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { TIME } from '../data/time.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { GameWorld } from '../engine/player.ts';
 import { useBackStep } from './backstep.ts';
 import { won } from './format.ts';
 import { MINUTE_INTERVALS, stockChartData, type ChartBar, type ChartInterval } from './stockChartData.ts';
+import { candlePrices, chartColumns, chartPriceScale } from './stockChartScale.ts';
 import './stock-chart.css';
 
 export interface ChartEvent {
@@ -17,22 +19,53 @@ const DAY_INTERVALS = [['d', '일'], ['w', '주'], ['m', '월']] as const;
 const EVENT_ICONS = { news: '◆', buy: '▲', sell: '▼' };
 const EVENT_LABELS = { news: '소식', buy: '매수', sell: '매도' };
 const shortDate = (date: string) => date.slice(5).replace('-', '/');
+const fullDate = (date: string) => date.replaceAll('-', '/');
 const barKey = (bar: ChartBar) => bar.date + ':' + bar.minute;
 
 function pointText(bar: ChartBar, interval: ChartInterval) {
-  if (interval === 1) return formatMinute(bar.minute);
+  const date = shortDate(bar.date);
   if (typeof interval === 'number') {
     const start = formatMinute(bar.minute);
     const end = formatMinute(bar.endMinute);
-    return start === end ? start : start + '–' + end;
+    return date + ' ' + (start === end ? start : start + '–' + end);
   }
-  return bar.date === bar.endDate ? shortDate(bar.date) : shortDate(bar.date) + '–' + shortDate(bar.endDate);
+  if (bar.date === bar.endDate) return date;
+  const format = bar.date.slice(0, 4) === bar.endDate.slice(0, 4) ? shortDate : fullDate;
+  return format(bar.date) + '–' + format(bar.endDate);
 }
 
-function axisText(bar: ChartBar, interval: ChartInterval) {
-  if (typeof interval === 'number') return formatMinute(bar.minute);
-  if (interval === 'm') return bar.date.slice(0, 7).replace('-', '/');
-  return shortDate(bar.date);
+function rangeText(bars: ChartBar[], interval: ChartInterval) {
+  const first = bars[0]!;
+  const last = bars.at(-1)!;
+  const dates = first.date.slice(0, 4) === last.endDate.slice(0, 4) ? shortDate : fullDate;
+  const start = dates(first.date);
+  const end = dates(last.endDate);
+  if (typeof interval !== 'number') return start === end ? start : start + '–' + end;
+  const from = start + ' ' + formatMinute(first.minute);
+  const to = formatMinute(last.endMinute);
+  if (bars.length === 1 && first.minute === last.endMinute) return from;
+  return from + '–' + (first.date === last.endDate ? '' : end + ' ') + to;
+}
+
+function timeTicks(bars: ChartBar[], interval: ChartInterval) {
+  const lastIndex = bars.length - 1;
+  if (interval === 'd' || interval === 60) {
+    return bars.flatMap((bar, index) => {
+      const spaced = index % 5 === 0 && index <= lastIndex - 4;
+      if (index !== 0 && index !== lastIndex && !spaced) return [];
+      return [{ index, label: interval === 'd' ? shortDate(bar.date) : formatMinute(bar.endMinute) }];
+    });
+  }
+  const intraday = typeof interval === 'number';
+  const cadence = interval === 1 ? 5 : interval === 5 ? 30 : 60;
+  const ticks = bars.flatMap((bar, index) => {
+    const month = bar.date.slice(0, 7);
+    if (intraday) return bar.endMinute % cadence === 0 ? [{ index, label: formatMinute(bar.endMinute) }] : [];
+    const monthStarts = index === 0 || month !== bars[index - 1]!.date.slice(0, 7);
+    return monthStarts ? [{ index, label: interval === 'm' ? month.replace('-', '/') : shortDate(bar.date) }] : [];
+  });
+  if (intraday && !ticks.length) ticks.push({ index: lastIndex, label: formatMinute(bars[lastIndex]!.endMinute) });
+  return ticks;
 }
 
 function barEvents(bars: ChartBar[], events: ChartEvent[]) {
@@ -49,16 +82,6 @@ function barEvents(bars: ChartBar[], events: ChartEvent[]) {
   return byBar;
 }
 
-function niceStep(span: number) {
-  const unit = 10 ** Math.floor(Math.log10(Math.max(1, span / 3)));
-  return Math.round(([1, 2, 2.5, 5, 10].find(value => value * unit >= span / 3) ?? 10) * unit);
-}
-
-interface Plot {
-  timeLeft: number;
-  timeRight: number;
-}
-
 function drawChart(
   canvas: HTMLCanvasElement,
   bars: ChartBar[],
@@ -66,7 +89,7 @@ function drawChart(
   selected: number,
   events: Map<number, ChartEvent[]>,
   upToday: boolean,
-): Plot | null {
+) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height || !bars.length) return null;
@@ -79,7 +102,7 @@ function drawChart(
   if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
   ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  ctx.font = '13px GameUI, sans-serif';
+  ctx.font = '12px GameUI, sans-serif';
   ctx.textBaseline = 'middle';
 
   const style = getComputedStyle(canvas);
@@ -91,22 +114,17 @@ function drawChart(
   const axis = style.getPropertyValue('--line').trim();
   const panel = style.getPropertyValue('--bg').trim();
   const movement = upToday ? up : down;
-  const price = bars[bars.length - 1]!.close;
-  const min = Math.min(...bars.map(bar => bar.low));
-  const max = Math.max(...bars.map(bar => bar.high));
-  const air = Math.max((max - min) * 0.12, max === min ? Math.ceil(max * 0.002) : 1);
-  const step = niceStep(max - min + air * 2);
-  const low = Math.max(0, Math.floor((min - air) / step) * step);
-  const high = Math.ceil((max + air) / step) * step;
-  const top = 14;
-  const bottom = height - (events.size ? 43 : 28);
-  const axisWidth = Math.ceil(ctx.measureText(won(high)).width) + 18;
+  const candles = bars.map(bar => candlePrices(bar, interval));
+  const price = candles.at(-1)!.close;
+  const { low, high, ticks } = chartPriceScale(candles);
+  const spansDays = typeof interval === 'number' && bars[0]!.date !== bars.at(-1)!.date;
+  const top = spansDays ? 23 : 12;
+  const bottom = height - (events.size ? 39 : 24);
+  const axisWidth = Math.ceil(ctx.measureText(won(high)).width) + 14;
   const edge = width - axisWidth;
-  const left = 12;
-  const right = edge - 9;
-  const spacing = (right - left) / Math.max(1, interval === 1 ? bars.length - 1 : bars.length);
-  const x = (index: number) => bars.length === 1 ? (left + right) / 2
-    : left + (index + (interval === 1 ? 0 : 0.5)) * spacing;
+  const left = 8;
+  const columns = chartColumns(left, edge - 3, bars.length);
+  const { spacing, center: x } = columns;
   const y = (value: number) => bottom - (value - low) / (high - low) * (bottom - top);
 
   function line(fromX: number, fromY: number, toX: number, toY: number) {
@@ -116,14 +134,27 @@ function drawChart(
     ctx!.stroke();
   }
 
+  function labels(items: { column: number; label: string }[], row: number, color: string) {
+    ctx!.textAlign = 'center';
+    ctx!.fillStyle = color;
+    let bound = edge;
+    for (const { column, label } of [...items].reverse()) {
+      const half = ctx!.measureText(label).width / 2;
+      const center = Math.min(edge - half, Math.max(left + half, column));
+      if (center + half > bound) continue;
+      ctx!.fillText(label, center, row);
+      bound = center - half - 8;
+    }
+  }
+
   const priceY = y(price);
   ctx.textAlign = 'right';
   ctx.lineWidth = 1;
-  for (let tick = low; tick <= high; tick += step) {
+  for (const tick of ticks) {
     const row = y(tick);
     ctx.strokeStyle = axis;
-    ctx.globalAlpha = 0.42;
-    line(0, row, edge, row);
+    ctx.globalAlpha = 0.65;
+    line(left, row, edge, row);
     ctx.globalAlpha = 1;
     if (Math.abs(row - priceY) > 15) {
       ctx.fillStyle = sub;
@@ -131,75 +162,60 @@ function drawChart(
     }
   }
   ctx.strokeStyle = axis;
-  line(edge, 0, edge, bottom);
+  line(edge, top, edge, bottom);
 
-  const major = bars.length === 1 ? [0] : bars.length < 5
-    ? [0, bars.length - 1] : [0, Math.floor((bars.length - 1) / 2), bars.length - 1];
-  major.forEach((index, position) => {
-    const point = x(index);
-    ctx.strokeStyle = axis;
-    ctx.globalAlpha = 0.33;
-    line(point, top, point, bottom);
+  if (typeof interval === 'number') {
+    const dates = [{ column: x(0), label: shortDate(bars[0]!.date) }];
+    for (let index = 1; index < bars.length; index++) {
+      const bar = bars[index]!;
+      const newDay = bar.date !== bars[index - 1]!.date;
+      if (!newDay && bar.minute !== TIME.regularOpen + 1 && bar.minute !== TIME.regularClose + 1) continue;
+      const boundary = x(index) - spacing / 2;
+      ctx.strokeStyle = newDay ? sun : sub;
+      ctx.globalAlpha = newDay ? 0.65 : 0.4;
+      ctx.setLineDash(newDay ? [2, 3] : [1, 4]);
+      line(boundary, top, boundary, bottom);
+      if (newDay) dates.push({ column: boundary, label: shortDate(bar.date) });
+    }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = sub;
-    ctx.textAlign = position === 0 ? 'left' : position === major.length - 1 ? 'right' : 'center';
-    ctx.fillText(axisText(bars[index]!, interval), point, height - 11);
+    ctx.setLineDash([]);
+    if (spansDays) labels(dates, 11, sun);
+  }
+  const axisTicks = timeTicks(bars, interval).map(({ index, label }) => ({ column: x(index), label }));
+  labels(axisTicks, height - 10, sub);
+
+  ctx.strokeStyle = movement;
+  ctx.globalAlpha = 0.75;
+  ctx.setLineDash([4, 3]);
+  line(left, priceY, edge, priceY);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  const bodyWidth = Math.min(8, spacing * 0.66);
+  candles.forEach((bar, index) => {
+    const column = x(index);
+    const open = y(bar.open);
+    const close = y(bar.close);
+    const color = bar.close > bar.open ? up : bar.close < bar.open ? down : sub;
+    ctx.fillStyle = ctx.strokeStyle = color;
+    if (bar.singlePrice) {
+      ctx.beginPath();
+      ctx.arc(column, close, 2, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (interval !== 1 && bar.high > bar.low) line(column, y(bar.high), column, y(bar.low));
+    const bodyHeight = Math.max(2, Math.abs(open - close));
+    const bodyTop = (open + close - bodyHeight) / 2;
+    if (bars[index]!.partial && bodyWidth >= 4 && bodyHeight >= 4) {
+      ctx.fillStyle = panel;
+      ctx.fillRect(column - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
+      ctx.strokeRect(column - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
+    } else {
+      ctx.fillRect(column - bodyWidth / 2, bodyTop, bodyWidth, bodyHeight);
+    }
   });
 
-  if (interval === 1) {
-    ctx.beginPath();
-    bars.forEach((bar, index) => {
-      const column = x(index);
-      const row = y(bar.close);
-      if (index === 0) ctx.moveTo(column, row);
-      else ctx.lineTo(column, row);
-    });
-    ctx.lineTo(x(bars.length - 1), bottom);
-    ctx.lineTo(x(0), bottom);
-    ctx.closePath();
-    const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-    gradient.addColorStop(0, movement + '33');
-    gradient.addColorStop(1, movement + '00');
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    ctx.beginPath();
-    bars.forEach((bar, index) => {
-      if (index === 0) ctx.moveTo(x(index), y(bar.close));
-      else ctx.lineTo(x(index), y(bar.close));
-    });
-    ctx.strokeStyle = movement;
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(x(bars.length - 1), priceY, 3, 0, Math.PI * 2);
-    ctx.fillStyle = movement;
-    ctx.fill();
-  } else {
-    const body = Math.max(2, Math.min(14, spacing * 0.66));
-    bars.forEach((bar, index) => {
-      const column = x(index);
-      const rising = bar.close >= bar.open;
-      ctx.fillStyle = ctx.strokeStyle = rising ? up : down;
-      ctx.lineWidth = 1;
-      line(column, y(bar.high), column, y(bar.low));
-      const bodyY = y(Math.max(bar.open, bar.close));
-      const bodyHeight = Math.max(2, Math.abs(y(bar.open) - y(bar.close)));
-      if ((!rising || bar.partial) && body >= 5 && bodyHeight > 3) {
-        ctx.fillStyle = panel;
-        ctx.fillRect(column - body / 2, bodyY, body, bodyHeight);
-        ctx.strokeRect(column - body / 2, bodyY, body, bodyHeight);
-      } else {
-        ctx.fillRect(column - body / 2, bodyY, body, bodyHeight);
-      }
-    });
-  }
-
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = movement;
-  ctx.setLineDash([3, 3]);
-  line(0, priceY, edge, priceY);
-  ctx.setLineDash([]);
   ctx.fillStyle = movement;
   ctx.fillRect(edge, priceY - 9, axisWidth, 18);
   ctx.fillStyle = panel;
@@ -212,7 +228,7 @@ function drawChart(
     for (const [offset, kind] of kinds.entries()) {
       ctx.fillStyle = kind === 'news' ? sun : kind === 'buy' ? up : down;
       const column = x(index) + (offset - (kinds.length - 1) / 2) * 9;
-      ctx.fillText(EVENT_ICONS[kind], Math.min(edge - 5, Math.max(6, column)), bottom + 9);
+      ctx.fillText(EVENT_ICONS[kind], Math.min(edge - 5, Math.max(6, column)), bottom + 8);
     }
   }
 
@@ -222,14 +238,14 @@ function drawChart(
     ctx.strokeStyle = sub;
     ctx.setLineDash([2, 3]);
     line(column, top, column, bottom);
-    line(0, row, edge, row);
+    if (row !== priceY) line(left, row, edge, row);
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.arc(column, row, 3, 0, Math.PI * 2);
     ctx.fillStyle = ink;
     ctx.fill();
   }
-  return { timeLeft: x(0), timeRight: x(bars.length - 1) };
+  return columns;
 }
 
 function ChartPlot({ name, bars, interval, events, upToday }: {
@@ -240,10 +256,11 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
   upToday: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const plot = useRef<Plot | null>(null);
+  const plot = useRef<ReturnType<typeof drawChart>>(null);
   const [selection, setSelection] = useState<string | null>(null);
   const selectedIndex = selection === null ? -1 : bars.findIndex(bar => barKey(bar) === selection);
-  const bar = bars[selectedIndex < 0 ? bars.length - 1 : selectedIndex];
+  const last = bars.at(-1);
+  const bar = selectedIndex < 0 ? last : bars[selectedIndex];
   const markers = barEvents(bars, events);
   const snap = selectedIndex < 0 ? [] : markers.get(selectedIndex) ?? [];
   const shownKinds = [...new Set([...markers.values()].flatMap(items => items.map(item => item.kind)))];
@@ -260,13 +277,13 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
   }, [bars, interval, markers, selectedIndex, upToday]);
 
   const readAt = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (!plot.current || !bars.length) return;
+    if (!plot.current) return false;
     const rect = event.currentTarget.getBoundingClientRect();
     const pointer = (event.clientX - rect.left) * event.currentTarget.clientWidth / rect.width;
-    const { timeLeft, timeRight } = plot.current;
-    const position = timeLeft === timeRight ? 0 : (pointer - timeLeft) / (timeRight - timeLeft);
-    const index = Math.max(0, Math.min(bars.length - 1, Math.round(position * (bars.length - 1))));
+    const index = plot.current.indexAt(pointer);
+    if (index < 0) return false;
     setSelection(barKey(bars[index]!));
+    return true;
   };
 
   const onKey = (event: KeyboardEvent<HTMLCanvasElement>) => {
@@ -285,16 +302,29 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
     event.preventDefault();
     setSelection(barKey(bars[next]!));
   };
-  const values = bar && (interval === 1
-    ? won(bar.close) + '원'
-    : '시 ' + won(bar.open) + ' · 고 ' + won(bar.high) + ' · 저 ' + won(bar.low) + ' · 종 ' + won(bar.close));
-  const spokenValues = bar && (interval === 1 ? values
-    : `시가 ${won(bar.open)}원, 고가 ${won(bar.high)}원, 저가 ${won(bar.low)}원, 종가 ${won(bar.close)}원`);
+  const values: { label: string; spoken?: string; price: number }[] = !bar ? [] : interval === 1
+    ? [
+        ...(bar.previousClose !== undefined ? [{ label: '직전가', price: bar.previousClose }] : []),
+        { label: '현재가', price: bar.close },
+      ]
+    : [
+        { label: '시', spoken: '시가', price: bar.open },
+        { label: '고', spoken: '고가', price: bar.high },
+        { label: '저', spoken: '저가', price: bar.low },
+        { label: '종', spoken: '종가', price: bar.close },
+      ];
+  const spokenValues = values.map(({ label, spoken, price }) => (spoken ?? label) + ' ' + won(price) + '원').join(', ');
   const detail = bar?.partial ? '진행 중' : bar?.incomplete ? '일부 기간' : '';
 
-  return (
+  if (!bar || !last) return (
     <div className="stock-chart-plot">
-      {bar ? (
+      <p className="stock-chart-empty">표시할 시세가 아직 없어요.</p>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="stock-chart-plot">
         <canvas
           ref={canvas}
           className="stock-chart-canvas"
@@ -306,34 +336,40 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
           aria-valuemax={bars.length}
           aria-valuenow={selectedIndex < 0 ? bars.length : selectedIndex + 1}
           aria-valuetext={[pointText(bar, interval), spokenValues, detail].filter(Boolean).join(' ')}
-          data-last-price={bars[bars.length - 1]!.close}
-          data-last-minute={bars[bars.length - 1]!.endMinute}
-          data-last-partial={bars[bars.length - 1]!.partial}
+          data-last-price={last.close}
+          data-last-minute={last.endMinute}
+          data-last-partial={last.partial}
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            readAt(event);
+            if (readAt(event)) event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) readAt(event); }}
           onKeyDown={onKey}
         />
-      ) : <p className="stock-chart-empty">표시할 시세가 아직 없어요.</p>}
-      {bar && selectedIndex >= 0 && (
-        <div className="stock-chart-point" id={detailId}>
+      </div>
+      <div className="stock-chart-point">
+        <div className="stock-chart-point-time">
           <strong>{pointText(bar, interval)}</strong>
-          <span>{values}</span>
-          {detail && <span className="sub">{detail}</span>}
-          {snap.length > 0 && (
-            <span className="stock-chart-point-events">{snap.map(event => event.text).join(' · ')}</span>
-          )}
+          {detail && <span className="stock-chart-status">{detail}</span>}
         </div>
-      )}
-      {shownKinds.length > 0 && (
-        <div className="stock-chart-legend">
-          {shownKinds.map(kind => <span key={kind} data-kind={kind}>{EVENT_ICONS[kind]} {EVENT_LABELS[kind]}</span>)}
+        <div className="stock-chart-point-values">
+          {values.map(({ label, price }) => (
+            <span key={label}>{label} <b>{won(price)}{interval === 1 && '원'}</b></span>
+          ))}
         </div>
+      </div>
+      {snap.length > 0 && (
+        <div className="stock-chart-point-events" id={detailId}>{snap.map(event => event.text).join(' · ')}</div>
       )}
-    </div>
+      <div className="stock-chart-summary">
+        <span className="stock-chart-range">{rangeText(bars, interval)} · {bars.length}개</span>
+        {shownKinds.length > 0 && (
+          <div className="stock-chart-legend">
+            {shownKinds.map(kind => <span key={kind} data-kind={kind}>{EVENT_ICONS[kind]} {EVENT_LABELS[kind]}</span>)}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -354,10 +390,9 @@ export function StockChart({ name, id, t, world, events, upToday, covered }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const firstOption = useRef<HTMLButtonElement>(null);
   const intraday = typeof interval === 'number';
-  const title = interval === 1 ? '최근 30분' : intraday ? interval + '분봉'
+  const title = intraday ? interval + '분봉'
     : DAY_INTERVALS.find(([value]) => value === interval)?.[1] + '봉';
   const bars = stockChartData(id, interval, t, world);
-  const running = bars.at(-1)?.partial;
   const closePicker = () => {
     setExpanded(false);
     trigger.current?.focus({ preventScroll: true });
@@ -381,7 +416,7 @@ export function StockChart({ name, id, t, world, events, upToday, covered }: {
   return (
     <section className="stock-chart" aria-label="시세 차트">
       <div className="stock-chart-caption">
-        <h2>{title}{running && <span className="stock-chart-running">진행 중</span>}</h2>
+        <h2>{title}</h2>
         <span>게임 시각 <time>{formatMinute(t.minute)}</time></span>
       </div>
       <ChartPlot key={interval} name={name} bars={bars} interval={interval} events={intraday ? events : []} upToday={upToday} />

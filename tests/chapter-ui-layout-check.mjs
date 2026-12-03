@@ -222,6 +222,8 @@ async function play(page, base, width, height) {
   await check('설정 조작', '.chapter-more-settings', { touch: ['.seg button', '.set-lobby'] });
   await tap(page, `${menu} ${menuClose}`);
   await tap(page, '.morning-actions .work');
+  // 장면과 HUD가 출근을 그린 뒤 키보드 검사에서 비교할 배치를 읽는다.
+  await waitFor(page, 'document.querySelector(".hud .clock .crow .sub")?.textContent === "회사"', '출근 후 시계 장소 갱신');
   await tap(page, '.sheet:not(.open) .peek-row');
 
   await check('증권 · 내 주식', sheet, { touch: [brokerTabs, stockClose], scroll: ['.mine-list'] });

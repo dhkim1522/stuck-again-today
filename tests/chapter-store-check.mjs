@@ -166,6 +166,49 @@ async function exercise() {
   check(await migrated.stage.game.persist(), '둥근 얼굴로 다음 플레이 저장');
   check((await store.loadChapter()).progress.appearance.face === 'rounded', '새 저장에는 둥근 얼굴 ID 기록');
 
+  const { DEFAULT_WARDROBE } = await import('/src/data/characterAppearance.ts');
+  const wardrobe = { outfit: 'suit', accessory: 'scarf' };
+  const game = migrated.stage.game;
+  const beforeWardrobe = (await store.loadChapter()).progress;
+  const sameStyle = value => value?.outfit === wardrobe.outfit && value.accessory === wardrobe.accessory;
+  check(game.wardrobe.outfit === DEFAULT_WARDROBE.outfit && game.wardrobe.accessory === DEFAULT_WARDROBE.accessory,
+    '이전 외형 저장에서 기본 옷과 액세서리 표시');
+  try {
+    IDBObjectStore.prototype.put = function(...args) {
+      const req = put.apply(this, args);
+      req.onsuccess = () => this.transaction.abort();
+      return req;
+    };
+    check(!await game.commands.wear(wardrobe) && !sameStyle(game.wardrobe) &&
+      !(await store.loadChapter()).progress.wardrobe, '착용 저장 실패 뒤 기존 옷 유지');
+  } finally {
+    IDBObjectStore.prototype.put = put;
+  }
+  check(await game.commands.wear(wardrobe) && sameStyle(game.wardrobe), '옷장 그대로 다시 입기 성공');
+  const afterWardrobe = (await store.loadChapter()).progress;
+  check(afterWardrobe.revision === beforeWardrobe.revision + 1 &&
+    JSON.stringify(afterWardrobe.account) === JSON.stringify(beforeWardrobe.account) &&
+    JSON.stringify(afterWardrobe.play) === JSON.stringify(beforeWardrobe.play) &&
+    JSON.stringify(afterWardrobe.verification) === JSON.stringify(beforeWardrobe.verification),
+    '착용만 저장하고 계좌·시계·랭킹 검증 입력을 보존');
+  const resumedWardrobe = await otherIntroApi.resumeChapterStage(fail);
+  check(sameStyle(resumedWardrobe.stage.game.wardrobe), '다른 탭에서 선택한 옷으로 이어하기');
+  const conflicts = [];
+  const concurrent = await introApi.resumeChapterStage(reason => conflicts.push(reason));
+  const competing = await otherIntroApi.resumeChapterStage(reason => conflicts.push(reason));
+  const changes = await Promise.all([
+    concurrent.stage.game.commands.wear({ outfit: 'cardigan', accessory: 'none' }),
+    competing.stage.game.commands.wear({ outfit: 'puffer', accessory: 'scarf' }),
+  ]);
+  check(changes.filter(Boolean).length === 1 && conflicts.join() === 'conflict', '두 탭에서 갈아입기 중 한 건만 저장');
+  const latest = (await store.loadChapter()).progress;
+  const restart = await introApi.beginChapterIntro('다시 시작', engine.chapterCursor(latest), fail);
+  const setupAgain = (await restart.stage.finishPrologue()).stage;
+  check(!setupAgain.progress.wardrobe && !setupAgain.progress.appearance, '새 게임에 이전 판의 옷과 외형을 물려주지 않음');
+  const dressedStart = await setupAgain.start(wardrobe);
+  check(dressedStart.ok && sameStyle(dressedStart.session.game.wardrobe) &&
+    sameStyle((await store.loadChapter()).progress.wardrobe), '새 게임의 첫 옷차림을 시작과 함께 저장');
+
   const { LIFE_AGES, completedLife } = await import('/src/engine/chapterLife.ts');
   const dates = ['2026-01-12', '2027-01-12', '2028-01-12', '2029-01-12', '2030-01-14'];
   const testMarket = (index, cash) => setup(dates[index], LIFE_AGES[index], cash);

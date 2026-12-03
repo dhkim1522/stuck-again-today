@@ -5,7 +5,7 @@
 
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition, chapterTestMode } from '../edition.ts';
-import type { CharacterAppearance } from '../data/characterAppearance.ts';
+import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
@@ -122,6 +122,7 @@ export interface Game {
   recordTime?: (input: import('../engine/lifeVerification.ts').LifeInput) => void;
   commands?: GameCommands;
   appearance?: CharacterAppearance;
+  wardrobe?: Wardrobe;
   life?: {
     chapter: number;
     age: number;

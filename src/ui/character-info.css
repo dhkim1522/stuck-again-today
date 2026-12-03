@@ -13,19 +13,24 @@
 
 .character-info-portrait {
   display: grid;
-  place-items: center;
-  padding: 10px 6px 13px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 3px;
+  height: clamp(174px, calc(var(--stage-height) - 339px), 247px);
+  margin: 0;
+  padding: 8px 6px 10px;
   background: linear-gradient(#3b4b61, #263148);
 }
 
-.character-info-portrait > :is(img, .character-portrait) {
-  width: 100%;
-  height: clamp(140px, calc(var(--stage-height) - 368px), 214px);
+.character-info-mood {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.character-info-portrait > img {
-  display: block;
-  object-fit: contain;
+.character-info-wardrobe {
+  width: 100%;
+  margin-top: 10px;
 }
 
 .character-info-card dl {
@@ -74,4 +79,22 @@
   font-weight: 700;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+.character-wardrobe {
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px 14px;
+}
+
+.character-wardrobe-preview {
+  height: clamp(100px, calc(var(--stage-height) - 490px), 245px);
+  background: linear-gradient(#3b4b61, #263148);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius);
+}
+
+.character-wardrobe > .ui-action {
+  min-height: var(--ui-touch);
+  margin-top: 3px;
 }

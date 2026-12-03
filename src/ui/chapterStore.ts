@@ -44,7 +44,8 @@ function allowedWrite(current: ChapterProgress | null, { expected, next, restart
   if (restart) return next.runId !== current.runId && startsRun;
   if (next.runId !== current.runId || next.revision !== current.revision + 1) return false;
   if (current.phase === 'prologue') return next.phase === 'appearance';
-  if (current.phase === 'appearance') return next.chapter === 1 && next.phase === 'playing' && next.appearance !== undefined;
+  if (current.phase === 'appearance') return next.chapter === 1 && next.phase === 'playing' &&
+    (next.wardrobe !== undefined || next.appearance !== undefined);
   if (current.phase === 'choice') return next.chapter === current.chapter + 1 && next.phase === 'arrival';
   return next.chapter === current.chapter && (next.phase === 'playing' || (current.phase === 'playing' && next.phase === 'choice'));
 }

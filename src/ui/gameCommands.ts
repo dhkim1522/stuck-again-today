@@ -1,3 +1,4 @@
+import type { Wardrobe } from '../data/characterAppearance.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { buy, sell, type CHAPTER_TRADE_RULES, type PayMode, type TradeResult } from '../engine/player.ts';
 import { traded } from './calls.ts';
@@ -15,6 +16,7 @@ export interface TradeOrder {
 }
 
 export interface GameCommands {
+  wear(wardrobe: Wardrobe): Promise<boolean>;
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
   race(expectedDay: number, choice: import('../data/weekendRace.ts').RaceChoice): Promise<import('../data/weekendRace.ts').RaceResult | undefined>;

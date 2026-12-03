@@ -4,7 +4,7 @@ import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import type { CharacterAppearance } from '../data/characterAppearance.ts';
+import { DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
@@ -85,7 +85,7 @@ type IntroStage = {
   progress: ChapterIntroProgress;
   name: string;
   finishPrologue: () => Promise<StoreFailure | { ok: true; stage: IntroStage }>;
-  start: (appearance: CharacterAppearance) => Promise<StoreFailure | { ok: true; session: PlayingSession }>;
+  start: (selection: Wardrobe | CharacterAppearance) => Promise<StoreFailure | { ok: true; session: PlayingSession }>;
 };
 
 function introStage(progress: ChapterIntroProgress, play: PlayState, market: ChapterWorld, onProblem: OnProblem, write: Writer): IntroStage {
@@ -99,12 +99,15 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
       const saved = await write(chapterCursor(progress), next);
       return saved.ok ? { ok: true, stage: introStage(next, play, market, onProblem, write) } : saved;
     },
-    async start(appearance) {
+    async start(selection) {
       if (progress.phase !== 'appearance') return { ok: false, reason: 'invalidProgress' };
+      const wardrobe = isWardrobe(selection) ? { outfit: selection.outfit, accessory: selection.accessory } : undefined;
+      const appearance = !wardrobe && isStoredCharacterAppearance(selection) ? selection : undefined;
+      if (!wardrobe && !appearance) return { ok: false, reason: 'invalidProgress' };
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
       game.clock.real = Date.now();
       game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
-      const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, appearance, play: playState(game) };
+      const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, wardrobe, appearance, play: playState(game) };
       const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x });
       if (!saved.ok) return saved;
       return { ok: true, session: playingSession(game, next, onProblem, write) };
@@ -164,6 +167,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   } else {
     game.appearance = appearance;
   }
+  game.wardrobe = current.wardrobe ?? DEFAULT_WARDROBE;
   const market = { world: game.world, dataVersion: initial.market.dataVersion };
   let pending = Promise.resolve();
   let stopped: ChapterProblem | undefined;
@@ -206,6 +210,22 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   }
 
   game.commands = {
+    wear(selection) {
+      if (!canAct() || !isWardrobe(selection)) return Promise.resolve(false);
+      const wardrobe = { outfit: selection.outfit, accessory: selection.accessory };
+      return enqueue(async () => {
+        if (stopped || current.phase !== 'playing') return false;
+        const previous = current.wardrobe ?? DEFAULT_WARDROBE;
+        if (previous.outfit === wardrobe.outfit && previous.accessory === wardrobe.accessory) return true;
+        // 이전 쓰기의 확정본에 옷만 보탠다. 시계와 거래 입력은 일반 저장이 맡는다.
+        const next = { ...current, revision: current.revision + 1, wardrobe };
+        const saved = await write(chapterCursor(current), next);
+        if (!saved.ok) return saved.reason === 'conflict' ? failed(saved.reason) : false;
+        current = next;
+        game.wardrobe = wardrobe;
+        return true;
+      }).catch(() => false);
+    },
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
       () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty }),
       result => result.ok ? shareholderTradeFacts(game, order.at, order.stock, result.qty, order.side) : []),

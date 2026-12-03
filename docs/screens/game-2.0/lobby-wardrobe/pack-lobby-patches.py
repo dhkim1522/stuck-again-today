@@ -104,7 +104,7 @@ def main():
     root = folder.parents[3]
     base = Image.open(root / "src/assets/lobby/rain.webp").convert("RGB")
     assert base.size == (852, 1557)
-    output = folder / "patches"
+    output = folder.parents[3] / "src/assets/wardrobe/lobby"
     output.mkdir(exist_ok=True)
 
     for source in sorted((folder / "street").glob("*.png")):

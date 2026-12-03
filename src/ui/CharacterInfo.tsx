@@ -1,34 +1,42 @@
-import calm from '../assets/redesign/character-info/calm.webp';
-import happy from '../assets/redesign/character-info/happy.webp';
-import sad from '../assets/redesign/character-info/sad.webp';
+import type { RefObject } from 'react';
+import { DEFAULT_WARDROBE, type CharacterMood } from '../data/characterAppearance.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { CharacterPortrait } from './CharacterPortrait.tsx';
-import { characterAge, characterDay } from './characterDay.ts';
+import { characterAge } from './characterDay.ts';
 import type { Game } from './game.ts';
+import { ActionButton } from './UiChrome.tsx';
+import { wardrobeLabel } from './WardrobeOptions.tsx';
 import './character-info.css';
 
-const PORTRAITS = {
-  calm: { image: calm, alt: '평온한 표정의 캐릭터' },
-  happy: { image: happy, alt: '웃는 표정의 캐릭터' },
-  sad: { image: sad, alt: '울먹이는 표정의 캐릭터' },
+const MOOD_LABELS: Record<CharacterMood, string> = {
+  'very-happy': '매우 좋음',
+  happy: '약간 좋음',
+  calm: '보통',
+  sad: '약간 슬픔',
+  'very-sad': '매우 슬픔',
 };
 
-export function CharacterInfo({ game, t }: { game: Game; t: GameTime }) {
+export function CharacterInfo({ game, t, mood, line, onOpenWardrobe, wardrobeButton }: {
+  game: Game;
+  t: GameTime;
+  mood: CharacterMood;
+  line: string;
+  onOpenWardrobe: () => void;
+  wardrobeButton: RefObject<HTMLButtonElement | null>;
+}) {
+  const wardrobe = game.wardrobe ?? DEFAULT_WARDROBE;
   const date = game.world.calendar.dateOf(t.day);
   const [year, month, day] = date.split('-').map(Number);
   const deadline = game.life?.deadline;
   const daysLeft = deadline ? deadline.day - t.day : 0;
-  const { mood, line } = characterDay(game.account, game.world, t);
-  const { image, alt } = PORTRAITS[mood];
 
   return (
     <div className="character-info-content">
       <div className="character-info-card">
-        <div className="character-info-portrait">
-          {game.appearance
-            ? <CharacterPortrait appearance={game.appearance} mood={mood} label={alt} />
-            : <img src={image} alt={alt} />}
-        </div>
+        <figure className="character-info-portrait">
+          <CharacterPortrait wardrobe={wardrobe} mood={mood} label={wardrobeLabel(wardrobe)} />
+          <figcaption className="character-info-mood">{MOOD_LABELS[mood]}</figcaption>
+        </figure>
         <dl>
           <dt>오늘 날짜</dt>
           <dd><time dateTime={date}>{year}년 {month}월 {day}일</time></dd>
@@ -42,6 +50,8 @@ export function CharacterInfo({ game, t }: { game: Game; t: GameTime }) {
           </>}
         </dl>
       </div>
+      <ActionButton className="character-info-wardrobe" textSize="small" ref={wardrobeButton} aria-haspopup="dialog"
+        onClick={onOpenWardrobe}>옷장 열기</ActionButton>
       <section className="character-day">
         <h2>오늘의 한줄평</h2>
         <p>{line}</p>

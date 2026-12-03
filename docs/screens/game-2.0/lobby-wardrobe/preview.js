@@ -20,8 +20,8 @@ function update() {
   const position = item => ({headset:'0%', none:'50%', scarf:'100%'})[item.accessory] + ' ' + ({puffer:'0%', suit:'50%', cardigan:'100%'})[item.outfit];
   portrait.style.backgroundPosition = position(state);
   document.querySelector('.closet-portrait').style.backgroundPosition = position(selection);
-  if (state.outfit === 'puffer') reflectionPatch.removeAttribute('href'); else reflectionPatch.setAttribute('href', `patches/reflection-${state.outfit}.webp`);
-  if (state.outfit === 'puffer' && state.accessory === 'headset') lobbyPatch.removeAttribute('href'); else lobbyPatch.setAttribute('href', `patches/${state.outfit}-${state.accessory}.webp`);
+  if (state.outfit === 'puffer') reflectionPatch.removeAttribute('href'); else reflectionPatch.setAttribute('href', `../../../../src/assets/wardrobe/lobby/reflection-${state.outfit}.webp`);
+  if (state.outfit === 'puffer' && state.accessory === 'headset') lobbyPatch.removeAttribute('href'); else lobbyPatch.setAttribute('href', `../../../../src/assets/wardrobe/lobby/${state.outfit}-${state.accessory}.webp`);
 }
 document.querySelectorAll('#outfits button').forEach(button => button.addEventListener('click', () => { state.outfit = button.dataset.value; update(); }));
 document.querySelectorAll('#accessories button').forEach(button => button.addEventListener('click', () => { state.accessory = button.dataset.value; update(); }));

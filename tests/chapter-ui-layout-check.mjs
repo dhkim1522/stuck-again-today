@@ -11,6 +11,9 @@ const { BASE, CHROME_PORT, LAYOUT_SHOTS } = process.env;
 const menu = '.chapter-more[aria-label="메뉴"]';
 const tabs = '.chapter-more-tabs button';
 const menuClose = '[aria-label="메뉴 닫기"]';
+const wardrobe = '.chapter-more[aria-label="옷장"]';
+const wardrobeOpen = '.character-info-wardrobe';
+const portrait = '.character-info-portrait .character-portrait';
 const pane = '.chapter-more-content:not([hidden])';
 const sheet = '.sheet.open';
 const brokerTabs = '.tabs button';
@@ -183,14 +186,35 @@ async function play(page, base, width, height) {
   await check('오프닝', '.opening', { targets: ['.cap'], touch: ['.skip', '.cut-next'] });
   await tap(page, '.opening .skip');
   await check('외형 선택', '.character-setup', {
-    targets: ['.character-setup-preview', '.character-setup-choices'],
-    touch: ['.character-setup-start'], scroll: ['.character-setup-form'],
+    targets: ['.character-setup-preview', '.wardrobe-choices'],
+    touch: ['.character-setup-start', '.wardrobe-choices button'], scroll: ['.character-setup-form'],
   });
+  await tap(page, '.wardrobe-choices button', '정장');
+  await tap(page, '.wardrobe-choices button', '없음');
   await tap(page, '.character-setup-start');
   await waitFor(page, '!!document.querySelector(".morning-actions")', '아침');
   await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.morning-actions button'] });
 
   await tap(page, '.chapter-more-button');
+  await waitFor(page, `!!document.querySelector('${portrait}[data-outfit="suit"][data-accessory="none"][data-mood="calm"]')`, '첫날 선택한 정장과 평온한 표정');
+  await tap(page, wardrobeOpen);
+  await check('옷장', wardrobe, {
+    targets: ['.character-wardrobe-preview'],
+    touch: ['.ui-header-actions button', '.wardrobe-choices button', '.character-wardrobe > button'], scroll: [pane],
+  }, async () => assert.equal(await page.eval('document.activeElement?.ariaLabel'), '옷장 닫기'));
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '가디건');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '남색 목도리');
+  await waitFor(page, `!!document.querySelector('${wardrobe} .character-portrait[data-outfit="cardigan"][data-accessory="scarf"]')`, '가디건과 목도리 미리보기');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe.png`));
+  await page.eval('history.back()');
+  await waitFor(page, `!!document.querySelector('${portrait}[data-outfit="suit"][data-accessory="none"]')`, '뒤로 가기에서 착용 취소');
+  assert.ok(await page.eval(`document.activeElement?.matches('${wardrobeOpen}')`), '옷장 취소 뒤 열기 버튼에 초점 복귀');
+  await tap(page, wardrobeOpen);
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '가디건');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '남색 목도리');
+  await tap(page, `${wardrobe} .character-wardrobe button[type=submit]`);
+  await waitFor(page, `!!document.querySelector('${portrait}[data-outfit="cardigan"][data-accessory="scarf"][data-mood="calm"]')`, '내 정보의 착용 확정');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-character-info.png`));
   for (const label of ['내 정보', '자산', '일정', '설정']) {
     await tap(page, `${menu} ${tabs}`, label);
     await check(`메뉴 · ${label}`, menu, { touch: [tabs, menuClose], scroll: [pane] });
@@ -278,7 +302,13 @@ async function play(page, base, width, height) {
   await tap(page, `${menu} ${tabs}`, '설정');
   await tap(page, '.chapter-more-settings .set-lobby');
   await waitFor(page, '!!document.querySelector(".lobby-continue")', '이어하기 로비');
+  const lobbyWardrobe = '.lobby-wardrobe[data-outfit="cardigan"][data-accessory="scarf"]';
+  const wardrobeVisible = `document.querySelector('${lobbyWardrobe}')?.querySelectorAll('image').length === 3`;
+  await waitFor(page, wardrobeVisible, '로비의 가디건과 목도리, 웅덩이 반사');
+  await page.send('Page.reload', { ignoreCache: true });
+  await waitFor(page, wardrobeVisible, '새로고침 후 로비 착용 유지');
   await check('이어하기 로비', '.lobby', { touch: ['.lobby-actions button'] });
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-lobby.png`));
   await tap(page, '.lobby-restart');
   await check('새로하기 확인', '.set-confirm', { touch: ['.btns button'] });
   await tap(page, '.set-confirm button', '취소');

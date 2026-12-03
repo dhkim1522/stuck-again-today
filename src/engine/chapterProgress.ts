@@ -1,6 +1,6 @@
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
-import { isStoredCharacterAppearance, type StoredCharacterAppearance } from '../data/characterAppearance.ts';
+import { isStoredCharacterAppearance, isWardrobe, type StoredCharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -52,7 +52,9 @@ interface ChapterState extends ChapterSetup {
   account: Account;
   history: FinishedChapter[];
   facts?: LifeFact[];
+  /** 이전 버전에서 저장한 머리와 얼굴 */
   appearance?: StoredCharacterAppearance;
+  wardrobe?: Wardrobe;
 }
 
 export type ChapterProgress = ChapterState & (
@@ -181,6 +183,7 @@ function freshAccount(a: Account, cash: number, market: ChapterMarket) {
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
     (v.appearance !== undefined && !isStoredCharacterAppearance(v.appearance)) ||
+    (v.wardrobe !== undefined && !isWardrobe(v.wardrobe)) ||
     !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
   const life = v.facts !== undefined;
@@ -207,7 +210,8 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
   }
   if (v.phase === 'prologue' || v.phase === 'appearance') {
     return v.chapter === 1 && v.revision === (v.phase === 'prologue' ? 0 : 1) &&
-      v.appearance === undefined && v.settlement === undefined && freshAccount(v.account, v.startCash, v.market);
+      v.appearance === undefined && v.wardrobe === undefined && v.settlement === undefined &&
+      freshAccount(v.account, v.startCash, v.market);
   }
   return v.settlement === undefined && (v.phase === 'playing' ||
     (v.phase === 'arrival' && previous !== undefined && freshAccount(v.account, v.startCash, v.market)));
@@ -300,7 +304,8 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
       market: incoming.market, account: incoming.account, startCash, facts: progress.facts,
-      appearance: progress.appearance, verification: progress.verification, history: [...progress.history, finished] };
+      appearance: progress.appearance, wardrobe: progress.wardrobe,
+      verification: progress.verification, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
     return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;
   } catch {

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 interface Step {
   /** 깊이: 클수록 먼저 닫는다 (폰·수첩·설정 1, 종목 화면 2, 주문 화면 3) */
   level: number;
-  close: () => void;
+  close: () => void | boolean;
 }
 
 const steps: Step[] = [];
@@ -36,13 +36,14 @@ if (typeof window !== 'undefined') {
     if (!steps.length) return;
     const top = steps.reduce((a, b) => (b.level >= a.level ? b : a));
     steps.splice(steps.indexOf(top), 1);
-    top.close();
+    // 저장 중 닫기를 보류한 창에는 다음 뒤로 가기도 연결한다.
+    if (top.close() === false) steps.push(top);
     sync();
   });
 }
 
 /** active인 동안 뒤로 가기가 close를 부르게 한다. 겹친 창은 새 초점과 같은 커밋에 등록할 수 있다. */
-export function useBackStep(active: boolean, level: number, close: () => void, beforePaint = false): void {
+export function useBackStep(active: boolean, level: number, close: () => void | boolean, beforePaint = false): void {
   const ref = useRef(close);
   ref.current = close;
   const register = () => {

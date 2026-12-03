@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { DEFAULT_APPEARANCE, type CharacterAppearance } from '../data/characterAppearance.ts';
+import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -36,7 +36,7 @@ export default function ChapterApp() {
   const [records, setRecords] = useState<CompletedLife[]>([]);
   const [ending, setEnding] = useState<CompletedLife | null>(null);
   const [rereading, setRereading] = useState(false);
-  const [appearanceDraft, setAppearanceDraft] = useState<{ runId: string; value: CharacterAppearance }>();
+  const [wardrobeDraft, setWardrobeDraft] = useState<{ runId: string; value: Wardrobe }>();
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceSaveFailed, setAppearanceSaveFailed] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -125,7 +125,7 @@ export default function ChapterApp() {
   }, [stage, problem, screen, finish]);
 
   const intro = stage?.phase === 'intro' ? stage : null;
-  const appearance = appearanceDraft && appearanceDraft.runId === intro?.progress.runId ? appearanceDraft.value : DEFAULT_APPEARANCE;
+  const wardrobe = wardrobeDraft && wardrobeDraft.runId === intro?.progress.runId ? wardrobeDraft.value : DEFAULT_WARDROBE;
   const chooseAppearance = screen === 'intro' && intro?.progress.phase === 'appearance' && !problem;
   useLayoutEffect(() => {
     if (chooseAppearance) appearanceHeading.current?.focus({ preventScroll: true });
@@ -146,7 +146,7 @@ export default function ChapterApp() {
         return false;
       }
       saveOpen(false);
-      setAppearanceDraft(undefined);
+      setWardrobeDraft(undefined);
       setAppearanceSaveFailed(false);
       setStage(result.stage);
       setScreen('intro');
@@ -176,7 +176,7 @@ export default function ChapterApp() {
     setSavingAppearance(true);
     setAppearanceSaveFailed(false);
     try {
-      const result = await intro.start(appearance);
+      const result = await intro.start(wardrobe);
       if (!result.ok) {
         checkStartProblem(result.reason);
         setAppearanceSaveFailed(true);
@@ -241,7 +241,7 @@ export default function ChapterApp() {
       </Panel></main>
     ) : intro && screen === 'intro' ? (
       intro.progress.phase === 'prologue' ? <Opening name={intro.name} onDone={finishPrologue} /> : (
-        <CharacterSetup appearance={appearance} onChange={value => setAppearanceDraft({ runId: intro.progress.runId, value })}
+        <CharacterSetup wardrobe={wardrobe} onChange={value => setWardrobeDraft({ runId: intro.progress.runId, value })}
           onStart={startFirstMorning} busy={savingAppearance} saveFailed={appearanceSaveFailed} heading={appearanceHeading} />
       )
     ) : session && screen === 'playing' ? (
@@ -272,7 +272,9 @@ export default function ChapterApp() {
     ) : screen === 'ranking' && rankingBase ? (
       <ChapterRanking base={rankingBase} onBack={() => { returnFromRanking.current = true; setScreen('lobby'); }} />
     ) : (
-      <StartView game={session?.game ?? null} onContinue={() => setScreen('playing')} onStart={start}
+      <StartView game={session?.game ?? null}
+        wardrobe={session?.game.wardrobe ?? (stage?.phase === 'choice' ? stage.progress.wardrobe : DEFAULT_WARDROBE)}
+        onContinue={() => setScreen('playing')} onStart={start}
         onRecords={records.length ? () => setScreen('records') : undefined}
         onRanking={rankingBase ? () => setScreen('ranking') : undefined} rankingButton={rankingButton} />
     )}

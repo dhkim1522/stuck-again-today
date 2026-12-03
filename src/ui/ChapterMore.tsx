@@ -1,6 +1,10 @@
-import { lazy, Suspense, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
 import type { GameTime } from '../engine/clock.ts';
+import { useBackStep } from './backstep.ts';
 import { CharacterInfo } from './CharacterInfo.tsx';
+import { CharacterWardrobe } from './CharacterWardrobe.tsx';
+import { characterDay } from './characterDay.ts';
 import { ChapterSchedule } from './ChapterSchedule.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import type { Game } from './game.ts';
@@ -30,20 +34,22 @@ interface ChapterDialogProps {
   onClose: () => void;
 }
 
-function ChapterDialog({ label, closer, onClose, children }: ChapterDialogProps & {
+function ChapterDialog({ label, closer, onClose, onDismiss, children }: ChapterDialogProps & {
   label: string;
+  onDismiss?: () => void;
   children: (close: () => void) => ReactNode;
 }) {
   const [leaving, close] = useLeave(onClose);
-  useCloser(closer, close);
+  const dismiss = onDismiss ?? close;
+  useCloser(closer, dismiss);
   return (
     <>
-      <div className={`nb-shade ${leaving ? 'out' : 'in'}`} aria-hidden="true" onClick={close} />
+      <div className={`nb-shade ${leaving ? 'out' : 'in'}`} aria-hidden="true" onClick={dismiss} />
       <Panel className={`nb chapter-more ${leaving ? 'out' : 'in'}`} role="dialog" aria-modal="true"
         aria-label={label} inert={leaving} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.stopPropagation();
-            close();
+            dismiss();
           } else {
             keepTabInside(event.currentTarget, event.nativeEvent);
           }
@@ -76,9 +82,55 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: C
 }) {
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
+  const wardrobeButton = useRef<HTMLButtonElement>(null);
+  const wardrobeCloseButton = useRef<HTMLButtonElement>(null);
+  const restoreWardrobeFocus = useRef(false);
+  const submitting = useRef(false);
+  const [draft, setDraft] = useState<Wardrobe | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [wearFailed, setWearFailed] = useState(false);
+  const wardrobeOpen = draft !== null;
+  const day = tab === 'info' ? characterDay(game.account, game.world, t) : undefined;
+
   useLayoutEffect(() => {
-    tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
-  }, []);
+    if (wardrobeOpen) wardrobeCloseButton.current?.focus({ preventScroll: true });
+    else if (restoreWardrobeFocus.current) {
+      restoreWardrobeFocus.current = false;
+      wardrobeButton.current?.focus({ preventScroll: true });
+    } else {
+      tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    }
+  }, [wardrobeOpen]);
+
+  const openWardrobe = () => {
+    setWearFailed(false);
+    setDraft(game.wardrobe ?? DEFAULT_WARDROBE);
+  };
+  const closeWardrobe = () => {
+    restoreWardrobeFocus.current = true;
+    setDraft(null);
+  };
+  const dismissWardrobe = () => {
+    if (submitting.current) return false;
+    closeWardrobe();
+  };
+  useBackStep(wardrobeOpen, 2, dismissWardrobe);
+
+  const wear = async () => {
+    if (!draft || submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    setWearFailed(false);
+    try {
+      if (await game.commands?.wear?.(draft)) closeWardrobe();
+      else setWearFailed(true);
+    } catch {
+      setWearFailed(true);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  };
 
   const moveTab = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const end = TABS.length - 1;
@@ -96,8 +148,16 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: C
   };
 
   return (
-    <ChapterDialog label="메뉴" closer={closer} onClose={onClose}>
-      {close => <>
+    <ChapterDialog label={wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
+      onDismiss={wardrobeOpen ? dismissWardrobe : undefined}>
+      {close => draft && day ? <>
+        <PanelHeader title="옷장" actions={<IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton}
+          disabled={saving} onClick={dismissWardrobe} />} />
+        <div className="chapter-more-content">
+          <CharacterWardrobe wardrobe={draft} mood={day.mood} onChange={setDraft}
+            onWear={wear} saving={saving} failed={wearFailed} />
+        </div>
+      </> : <>
         <header className="chapter-more-header">
           <TabBar className="chapter-more-tabs" ref={tabs} aria-label="메뉴 탭">
             {TABS.map(([key, label], index) => (
@@ -113,7 +173,8 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: C
         {TABS.map(([key]) => (
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
             className="chapter-more-content" hidden={key !== tab} tabIndex={0}>
-            {key === 'info' && <CharacterInfo game={game} t={t} />}
+            {key === 'info' && day && <CharacterInfo game={game} t={t} {...day}
+              wardrobeButton={wardrobeButton} onOpenWardrobe={openWardrobe} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} />}
             {key === 'settings' && <ChapterSettings onLobby={onLobby} />}

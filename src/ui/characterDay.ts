@@ -1,11 +1,12 @@
+import { STRONG_MOOD_PNL, type CharacterMood } from '../data/characterAppearance.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { cardText, dailyRecord, lifeFollowUp, portfolio, type Account, type GameWorld } from '../engine/player.ts';
-import { STOCK_BY_ID } from './market.ts';
+import { cardText, dailyRecord, lifeFollowUp, type Account, type GameWorld } from '../engine/player.ts';
+import { STOCK_BY_ID, todayPnl } from './market.ts';
 
-const MOOD_THRESHOLD = 5_000;
+const INVESTMENT_LINE_THRESHOLD = 5_000;
 
 export function characterAge(date: string): number {
   const start = FIRST_CHAPTER.entryDate;
@@ -18,10 +19,12 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
   const record = dailyRecord(account, t.day);
   const entries = account.ledger.filter(e => e.day === t.day && e.minute <= t.minute);
   const interest = entries.reduce((total, e) => total + (e.kind === 'interest' ? e.debt ?? 0 : 0), 0);
-  const stockPnl = record
-    ? record.pnl + (record.credit?.interest ?? 0)
-    : portfolio(account, world, t).total - account.base - account.flow + interest;
-  const mood = stockPnl >= MOOD_THRESHOLD ? 'happy' : stockPnl <= -MOOD_THRESHOLD ? 'sad' : 'calm';
+  const stockPnl = todayPnl(account, t, world).pnl + (record ? record.credit?.interest ?? 0 : interest);
+  let mood: CharacterMood = 'calm';
+  if (stockPnl >= STRONG_MOOD_PNL) mood = 'very-happy';
+  else if (stockPnl <= -STRONG_MOOD_PNL) mood = 'very-sad';
+  else if (stockPnl > 0) mood = 'happy';
+  else if (stockPnl < 0) mood = 'sad';
 
   const choice = account.cards.slice().reverse().find(c => !c.pending && !c.missed &&
     (c.chosenDay ?? c.day) === t.day && (c.chosenDay !== undefined || c.minute <= t.minute));
@@ -35,9 +38,9 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
   let line: string;
   if (entries.some(e => e.forced)) {
     line = record?.flags.includes('marginCall') ? record.line : '내 주식이 나보다 먼저 출근했다. 증권사가 팔았다.';
-  } else if (mood === 'happy') {
+  } else if (stockPnl >= INVESTMENT_LINE_THRESHOLD) {
     line = stockPnl < 15_000 ? '점심값만큼 벌었다. 오늘 커피는 괜히 더 맛있었다.' : '계좌가 빨갛다. 오늘은 숫자를 한 번 더 보고 싶다.';
-  } else if (mood === 'sad') {
+  } else if (stockPnl <= -INVESTMENT_LINE_THRESHOLD) {
     line = t.minute >= TIME.regularClose ? '계좌를 열었다가 바로 닫았다. 오늘은 그 숫자면 충분하다.' : '잠깐 사이 주식이 내렸다. 차트를 내려놓고 물을 한 잔 마셨다.';
   } else if (lifeLine) {
     line = lifeLine;

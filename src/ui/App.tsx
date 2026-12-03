@@ -5,6 +5,7 @@ import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
+import type { Wardrobe } from '../data/characterAppearance.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
@@ -26,6 +27,7 @@ import { markMoment, momentPhone, specialMoment, type Moment } from './moments.t
 import { pendingWorldNotice } from './guide.ts';
 import { GuideNote } from './GuideNote.tsx';
 import { Opening } from './Opening.tsx';
+import { LobbyWardrobe } from './LobbyWardrobe.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
@@ -333,8 +335,9 @@ export function SceneCanvas({ frame, overlay, label, framePhase, still = false }
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, onContinue, onStart, onRecords, onRanking, rankingButton }: {
+export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRanking, rankingButton }: {
   game: Game | null;
+  wardrobe?: Wardrobe;
   onContinue: () => void;
   onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
   onRecords?: () => void;
@@ -382,8 +385,9 @@ export function StartView({ game, onContinue, onStart, onRecords, onRanking, ran
   };
   const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
   return (
-    <main className={`view lobby${scene ? ' lobby-scene' : ''}`}>
-      {scene && <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />}
+    <main className={`view lobby${scene ? ' lobby-scene' : wardrobe ? ' lobby-dressed' : ''}${game ? ' lobby-with-save' : ''}`}>
+      {scene ? <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />
+        : wardrobe && <LobbyWardrobe wardrobe={wardrobe} />}
       <header className="lobby-title" inert={confirming}>
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>로비와 내 정보 옷장 시안</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="preview">
+  <header class="intro">
+    <p class="eyebrow">오늘도 물렸다 · 외형 시안</p>
+    <h1>내 옷이 로비에도 보이도록</h1>
+    <p>의상과 액세서리를 선택하면 두 화면에 함께 적용됩니다.</p>
+  </header>
+  <section class="controls" aria-label="의상 선택">
+    <fieldset>
+      <legend>의상</legend>
+      <div class="options" id="outfits">
+        <button type="button" data-value="puffer" aria-pressed="true">노란 패딩</button>
+        <button type="button" data-value="suit" aria-pressed="false">정장</button>
+        <button type="button" data-value="cardigan" aria-pressed="false">가디건</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>액세서리</legend>
+      <div class="options" id="accessories">
+        <button type="button" data-value="headset" aria-pressed="true">빨간 헤드셋</button>
+        <button type="button" data-value="none" aria-pressed="false">없음</button>
+        <button type="button" data-value="scarf" aria-pressed="false">남색 목도리</button>
+      </div>
+    </fieldset>
+  </section>
+  <section class="comparison" aria-label="화면 비교">
+    <div class="column">
+      <div class="column-heading"><p>현재</p><h2>로비와 내 정보</h2></div>
+      <div class="screens">
+        <figure><figcaption>로비</figcaption><div class="phone lobby original"><div class="logo">오늘도 물렸다<small>직장인 주식 인생</small></div><div class="actions"><span>이어하기</span><span>새로하기</span></div></div></figure>
+        <figure><figcaption>내 정보</figcaption><div class="phone current-info"><img src="../shared-ui-components/menu-320.png" alt="현재 내 정보 화면"><div class="tabs current-tabs"><span class="selected">내 정보</span><span>자산</span><span>일정</span><span>설정</span><span>×</span></div></div></figure>
+      </div>
+    </div>
+    <div class="column recommended">
+      <div class="column-heading"><p>추천</p><h2>같은 주인공의 옷장</h2></div>
+      <div class="screens">
+        <figure><figcaption>로비</figcaption><div class="phone lobby result-lobby"><svg class="lobby-art" viewBox="0 0 852 1557" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="../../../../src/assets/lobby/rain.webp" width="852" height="1557"></image><image id="lobby-patch" x="490" y="894" width="221" height="440"></image><image id="reflection-patch" x="567" y="1373" width="90" height="184"></image></svg><div class="logo">오늘도 물렸다<small>직장인 주식 인생</small></div><div class="actions"><span>이어하기</span><span>새로하기</span></div></div></figure>
+        <figure><figcaption>내 정보</figcaption><div class="phone info">
+
+          <div class="infopanel"><div class="tabs"><span class="selected">내 정보</span><span>자산</span><span>일정</span><span>설정</span><span>×</span></div>
+            <div class="profile"><div class="portrait"><img id="portrait" src="portrait/puffer-headset.png" alt="선택한 옷을 입은 주인공"></div><dl><dt>오늘 날짜</dt><dd>2026년<br>1월 12일</dd><dt>나이</dt><dd class="age">29세</dd><dt>지금의 삶</dt><dd>직장 생활 중</dd><dt>남은 거래일</dt><dd>9일</dd></dl></div>
+            <button class="wardrobe" type="button" id="openWardrobe">옷장 열기</button>
+            <div class="day"><b>오늘의 한줄평</b><p>오늘은 아직 별일이 없다.</p></div>
+          </div>
+          <div class="closet" id="closet" hidden><div class="closet-inner"><div class="closet-head"><strong>옷장</strong><button id="closeWardrobe" type="button" aria-label="옷장 닫기">×</button></div><div class="closet-portrait" role="img" aria-label="선택한 옷 미리보기"></div><p>의상</p><div class="closet-options"><button type="button" data-outfit="puffer">노란 패딩</button><button type="button" data-outfit="suit">정장</button><button type="button" data-outfit="cardigan">가디건</button></div><p>액세서리</p><div class="closet-options"><button type="button" data-accessory="headset">헤드셋</button><button type="button" data-accessory="none">없음</button><button type="button" data-accessory="scarf">목도리</button></div><button class="done" id="doneWardrobe" type="button">입기</button></div></div>
+        </div></figure>
+      </div>
+    </div>
+  </section>
+  <p class="footnote">화면 배치와 착용 모습을 살펴보는 시안입니다.</p>
+</main>
+<script src="preview.js"></script>
+</body>
+</html>

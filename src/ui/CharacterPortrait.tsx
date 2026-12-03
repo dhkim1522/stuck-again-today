@@ -1,37 +1,27 @@
-import type { CharacterAppearance } from '../data/characterAppearance.ts';
-import body from '../assets/redesign/character-setup/body.png';
-import hairParted from '../assets/redesign/character-setup/hair-parted.png';
-import hairNatural from '../assets/redesign/character-setup/hair-natural.png';
-import hairWavy from '../assets/redesign/character-setup/hair-wavy.png';
-import hairShort from '../assets/redesign/character-setup/hair-short.png';
-import faceBasicCalm from '../assets/redesign/character-setup/face-basic-calm.png';
-import faceBasicHappy from '../assets/redesign/character-setup/face-basic-happy.png';
-import faceBasicSad from '../assets/redesign/character-setup/face-basic-sad.png';
-import faceCalmCalm from '../assets/redesign/character-setup/face-calm-calm.png';
-import faceCalmHappy from '../assets/redesign/character-setup/face-calm-happy.png';
-import faceCalmSad from '../assets/redesign/character-setup/face-calm-sad.png';
-import faceRoundedCalm from '../assets/redesign/character-setup/face-rounded-calm.png';
-import faceRoundedHappy from '../assets/redesign/character-setup/face-rounded-happy.png';
-import faceRoundedSad from '../assets/redesign/character-setup/face-rounded-sad.png';
+import { ACCESSORIES, OUTFITS, type CharacterMood, type Wardrobe } from '../data/characterAppearance.ts';
+import veryHappy from '../assets/wardrobe/portraits/very-happy.webp';
+import happy from '../assets/wardrobe/portraits/happy.webp';
+import calm from '../assets/wardrobe/portraits/calm.webp';
+import sad from '../assets/wardrobe/portraits/sad.webp';
+import verySad from '../assets/wardrobe/portraits/very-sad.webp';
 import './character-portrait.css';
 
-const HAIR = { parted: hairParted, natural: hairNatural, wavy: hairWavy, short: hairShort };
-const FACE = {
-  basic: { calm: faceBasicCalm, happy: faceBasicHappy, sad: faceBasicSad },
-  calm: { calm: faceCalmCalm, happy: faceCalmHappy, sad: faceCalmSad },
-  rounded: { calm: faceRoundedCalm, happy: faceRoundedHappy, sad: faceRoundedSad },
-};
+const PORTRAITS = { 'very-happy': veryHappy, happy, calm, sad, 'very-sad': verySad };
 
-export function CharacterPortrait({ appearance, mood, label }: {
-  appearance: CharacterAppearance;
-  mood: keyof typeof FACE.basic;
+export function CharacterPortrait({ wardrobe, mood = 'calm', label }: {
+  wardrobe: Wardrobe;
+  mood?: CharacterMood;
   label?: string;
 }) {
+  const column = ACCESSORIES.indexOf(wardrobe.accessory);
+  const row = OUTFITS.indexOf(wardrobe.outfit);
   return (
-    <span className="character-portrait" role={label ? 'img' : undefined} aria-label={label}>
-      <img src={body} alt="" />
-      <img src={FACE[appearance.face][mood]} alt="" />
-      <img src={HAIR[appearance.hair]} alt="" />
+    <span className="character-portrait" data-mood={mood} data-outfit={wardrobe.outfit} data-accessory={wardrobe.accessory}
+      role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <span className="character-portrait-cell" style={{
+        backgroundImage: `url(${PORTRAITS[mood]})`,
+        backgroundPosition: `${column * 50}% ${row * 50}%`,
+      }} />
     </span>
   );
 }

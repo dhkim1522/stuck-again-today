@@ -11,3 +11,7 @@
 ## 검수
 
 최종 빌드 `ChapterApp-BqOh84YI.js`를 Chrome 320×568, 390×844에서 확인했다. 새 게임, 옷장 착용 취소·확정, 로비 복귀, 새로고침과 이어하기, 구형 저장 복원 검사를 통과했다. 차트 변경을 통합한 뒤 착용·복귀와 매수·매도 흐름을 다시 확인했다. 아트 브랜치에서 단위 테스트 597개, 통합 빌드에서 타입 검사를 통과했다. [실제 옷장](../../docs/screens/game-2.0/hoodie-fit/closet.png) · [같은 차림의 로비](../../docs/screens/game-2.0/hoodie-fit/lobby.png)
+
+## 공개 반영
+
+[공개 게임](https://stuck-again-today.dhplay.workers.dev/)에 2be914c를 배포했다. Worker 버전은 ec4fda95-52e8-4f57-94e9-c804ee5aeadd이다. 실제 옷장 착용과 이어하기, 매우 슬픈 자세와 정지 눈물을 확인했고 공개 파일 39개가 검수본과 일치했다.

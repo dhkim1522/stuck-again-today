@@ -31,7 +31,7 @@ function start(cash: number, appearance?: ChapterProgress['appearance']) {
 it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하고, 은퇴 뒤 월급 없이 완주한다', async () => {
   const appearance = { hair: 'short', face: 'rounded' } as const;
   let { session } = start(5_000_000, appearance);
-  const wardrobe = { outfit: 'suit', accessory: 'scarf' } as const;
+  const wardrobe = { hair: 'brown', outfit: 'suit', bottom: 'jeans', accessory: 'scarf' } as const;
   expect(await session.game.commands!.wear(wardrobe)).toBe(true);
   session.game.clock.speed = 5;
   const dates = [
@@ -99,7 +99,7 @@ it('적자로 시작한 판도 기한에 정산한 잔액으로 다음 장에 �
 it('착용과 일반 저장을 연달아 해도 옷과 실제 계좌 기록을 각각 한 번 저장한다', async () => {
   const { session, writes } = start(5_000_000);
   const { game } = session;
-  const wardrobe = { outfit: 'cardigan', accessory: 'none' } as const;
+  const wardrobe = { hair: 'brown', outfit: 'cardigan', bottom: 'chinos', accessory: 'none' } as const;
   const at = { day: game.account.startDay, minute: TIME.preOpen + 15 };
   const order = game.commands!.trade({ stock: 'mirae-chips', side: 'buy', qty: 1, pay: 'cash', at });
   const dress = game.commands!.wear(wardrobe);
@@ -113,6 +113,13 @@ it('착용과 일반 저장을 연달아 해도 옷과 실제 계좌 기록을 �
   expect(writes[1]!.account).toEqual(writes[0]!.account);
   expect(game.account.ledger.filter(entry => entry.kind === 'buy')).toHaveLength(1);
   expect(game.wardrobe).toEqual(wardrobe);
+
+  const hairChanged = { ...wardrobe, hair: 'black' } as const;
+  const bottomChanged = { ...hairChanged, bottom: 'slacks' } as const;
+  expect(await game.commands!.wear(hairChanged)).toBe(true);
+  expect(await game.commands!.wear(bottomChanged)).toBe(true);
+  expect(writes.slice(3).map(({ wardrobe: clothes }) => clothes)).toEqual([hairChanged, bottomChanged]);
+  expect(game.wardrobe).toEqual(bottomChanged);
 });
 
 it('같은 사건을 두 번 눌러도 선택, 지출과 장부가 한 번의 쓰기에 남는다', async () => {

@@ -273,7 +273,7 @@ export default function ChapterApp() {
       <ChapterRanking base={rankingBase} onBack={() => { returnFromRanking.current = true; setScreen('lobby'); }} />
     ) : (
       <StartView game={session?.game ?? null}
-        wardrobe={session?.game.wardrobe ?? (stage?.phase === 'choice' ? stage.progress.wardrobe : DEFAULT_WARDROBE)}
+        wardrobe={session?.game.wardrobe ?? (stage?.phase === 'choice' ? stage.progress.wardrobe : undefined) ?? DEFAULT_WARDROBE}
         onContinue={() => setScreen('playing')} onStart={start}
         onRecords={records.length ? () => setScreen('records') : undefined}
         onRanking={rankingBase ? () => setScreen('ranking') : undefined} rankingButton={rankingButton} />

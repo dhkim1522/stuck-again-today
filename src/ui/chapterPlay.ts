@@ -101,7 +101,9 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
     },
     async start(selection) {
       if (progress.phase !== 'appearance') return { ok: false, reason: 'invalidProgress' };
-      const wardrobe = isWardrobe(selection) ? { outfit: selection.outfit, accessory: selection.accessory } : undefined;
+      const wardrobe = isWardrobe(selection)
+        ? { hair: selection.hair, outfit: selection.outfit, bottom: selection.bottom, accessory: selection.accessory }
+        : undefined;
       const appearance = !wardrobe && isStoredCharacterAppearance(selection) ? selection : undefined;
       if (!wardrobe && !appearance) return { ok: false, reason: 'invalidProgress' };
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
@@ -212,11 +214,12 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   game.commands = {
     wear(selection) {
       if (!canAct() || !isWardrobe(selection)) return Promise.resolve(false);
-      const wardrobe = { outfit: selection.outfit, accessory: selection.accessory };
+      const { hair, outfit, bottom, accessory } = selection;
+      const wardrobe = { hair, outfit, bottom, accessory };
       return enqueue(async () => {
         if (stopped || current.phase !== 'playing') return false;
         const previous = current.wardrobe ?? DEFAULT_WARDROBE;
-        if (previous.outfit === wardrobe.outfit && previous.accessory === wardrobe.accessory) return true;
+        if (previous.hair === hair && previous.outfit === outfit && previous.bottom === bottom && previous.accessory === accessory) return true;
         // 이전 쓰기의 확정본에 옷만 보탠다. 시계와 거래 입력은 일반 저장이 맡는다.
         const next = { ...current, revision: current.revision + 1, wardrobe };
         const saved = await write(chapterCursor(current), next);

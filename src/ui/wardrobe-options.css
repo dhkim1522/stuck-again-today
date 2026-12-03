@@ -19,6 +19,10 @@
   gap: 6px;
 }
 
+.wardrobe-options[data-slot="hair"] .wardrobe-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .wardrobe-choices .ui-filter-button {
   padding-inline: 4px;
   font-size: 14px;

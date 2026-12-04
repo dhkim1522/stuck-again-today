@@ -116,14 +116,14 @@ function drawChart(
   const movement = upToday ? up : down;
   const candles = bars.map(bar => candlePrices(bar, interval));
   const price = candles.at(-1)!.close;
-  const { low, high, ticks } = chartPriceScale(candles);
   const spansDays = typeof interval === 'number' && bars[0]!.date !== bars.at(-1)!.date;
   const top = spansDays ? 23 : 12;
   const bottom = height - (events.size ? 39 : 24);
+  const { low, high, ticks } = chartPriceScale(candles, price, bottom - top);
   const axisWidth = Math.ceil(ctx.measureText(won(high)).width) + 14;
   const edge = width - axisWidth;
   const left = 8;
-  const columns = chartColumns(left, edge - 3, bars.length);
+  const columns = chartColumns(left, edge - 3, bars.length, interval);
   const { spacing, center: x } = columns;
   const y = (value: number) => bottom - (value - low) / (high - low) * (bottom - top);
 
@@ -156,10 +156,8 @@ function drawChart(
     ctx.globalAlpha = 0.65;
     line(left, row, edge, row);
     ctx.globalAlpha = 1;
-    if (Math.abs(row - priceY) > 15) {
-      ctx.fillStyle = sub;
-      ctx.fillText(won(tick), width - 7, row);
-    }
+    ctx.fillStyle = sub;
+    ctx.fillText(won(tick), width - 7, row);
   }
   ctx.strokeStyle = axis;
   line(edge, top, edge, bottom);
@@ -258,8 +256,9 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const plot = useRef<ReturnType<typeof drawChart>>(null);
   const [selection, setSelection] = useState<string | null>(null);
-  const selectedIndex = selection === null ? -1 : bars.findIndex(bar => barKey(bar) === selection);
-  const last = bars.at(-1);
+  const lastIndex = bars.length - 1;
+  const selectedIndex = selection === 'latest' ? lastIndex : bars.findIndex(bar => barKey(bar) === selection);
+  const last = bars[lastIndex];
   const bar = selectedIndex < 0 ? last : bars[selectedIndex];
   const markers = barEvents(bars, events);
   const snap = selectedIndex < 0 ? [] : markers.get(selectedIndex) ?? [];
@@ -276,36 +275,37 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
     return () => observer.disconnect();
   }, [bars, interval, markers, selectedIndex, upToday]);
 
+  const select = (index: number) => setSelection(index === lastIndex ? 'latest' : barKey(bars[index]!));
   const readAt = (event: PointerEvent<HTMLCanvasElement>) => {
     if (!plot.current) return false;
     const rect = event.currentTarget.getBoundingClientRect();
     const pointer = (event.clientX - rect.left) * event.currentTarget.clientWidth / rect.width;
     const index = plot.current.indexAt(pointer);
     if (index < 0) return false;
-    setSelection(barKey(bars[index]!));
+    select(index);
     return true;
   };
 
   const onKey = (event: KeyboardEvent<HTMLCanvasElement>) => {
-    const position = selectedIndex < 0 ? bars.length - 1 : selectedIndex;
+    const position = selectedIndex < 0 ? lastIndex : selectedIndex;
     let next: number;
     switch (event.key) {
       case 'ArrowLeft':
       case 'ArrowDown': next = Math.max(0, position - 1); break;
       case 'ArrowRight':
-      case 'ArrowUp': next = Math.min(bars.length - 1, position + 1); break;
+      case 'ArrowUp': next = Math.min(lastIndex, position + 1); break;
       case 'Home': next = 0; break;
-      case 'End': next = bars.length - 1; break;
+      case 'End': next = lastIndex; break;
       case 'Escape': setSelection(null); event.stopPropagation(); return;
       default: return;
     }
     event.preventDefault();
-    setSelection(barKey(bars[next]!));
+    select(next);
   };
   const values: { label: string; spoken?: string; price: number }[] = !bar ? [] : interval === 1
     ? [
         ...(bar.previousClose !== undefined ? [{ label: '직전가', price: bar.previousClose }] : []),
-        { label: '현재가', price: bar.close },
+        { label: bar === last ? '현재가' : '선택가', price: bar.close },
       ]
     : [
         { label: '시', spoken: '시가', price: bar.open },

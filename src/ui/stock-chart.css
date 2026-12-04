@@ -158,6 +158,14 @@
 }
 .stock-chart-options button { padding-inline: 12px; text-align: start; }
 
+@media (max-width: 390px) {
+  .stock-chart-options {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .stock-chart-options button { text-align: center; }
+}
+
 [data-compact] .stock-chart { margin-block-start: 8px; }
 [data-compact] .stock-chart-plot {
   height: clamp(100px, calc(var(--stage-height) * .30 - 26px), 154px);

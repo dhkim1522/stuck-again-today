@@ -37,21 +37,22 @@ describe('차트 표시', () => {
   });
 
   it('좁은 가격대와 호가 단위가 바뀌는 가격대에서 실제 고저를 표시한다', () => {
-    const minute = chartPriceScale([candlePrices({ ...bar, previousClose: 70900 }, 1)]);
+    const minute = chartPriceScale([candlePrices({ ...bar, previousClose: 70900 }, 1)], 71000, 118);
     expect(minute.low).toBeLessThan(70900);
     expect(minute.high).toBeGreaterThan(71000);
     expect(minute.high - minute.low).toBeLessThan(200);
-    expect(minute.ticks).toEqual([70900, 71000]);
-    const flat = chartPriceScale([{ low: 1, high: 1 }]);
-    expect(flat).toMatchObject({ low: 0, ticks: [1, 2] });
-    const crossesTickBoundary = chartPriceScale([{ low: 199800, high: 200500 }]);
+    expect(minute.ticks).toEqual([70900]);
+    const flat = chartPriceScale([{ low: 1, high: 1 }], 1, 118);
+    expect(flat).toMatchObject({ low: 0, ticks: [2] });
+    expect(chartPriceScale([{ low: 71000, high: 71000 }], 71000, 118).ticks).toEqual([70900, 71100]);
+    const crossesTickBoundary = chartPriceScale([{ low: 199800, high: 200500 }], 200000, 118);
     expect(crossesTickBoundary.ticks.length).toBeGreaterThan(1);
     expect(crossesTickBoundary.ticks.every(price => price % tickSize(price) === 0)).toBe(true);
   });
 
   it('봉 수에 관계없이 마지막 봉을 같은 곳에 두고 왼쪽 빈 칸에서는 선택하지 않는다', () => {
-    const single = chartColumns(8, 258, 1);
-    const full = chartColumns(8, 258, 25);
+    const single = chartColumns(8, 258, 1, 1);
+    const full = chartColumns(8, 258, 25, 60);
     expect(single.center(0)).toBe(full.center(24));
     expect(single.indexAt(247)).toBe(-1);
     expect(single.indexAt(248)).toBe(0);
@@ -59,6 +60,46 @@ describe('차트 표시', () => {
     expect(single.indexAt(259)).toBe(-1);
     expect(full.indexAt(full.center(0))).toBe(0);
     expect(full.indexAt(full.center(24))).toBe(24);
+  });
+
+  it('실제 열 달 시세의 월봉을 12칸에 놓고 좁은 화면에도 현재가 위아래 눈금을 표시한다', () => {
+    const monthly = chartColumns(8, 248, 10, 'm');
+    expect(monthly.spacing).toBe(20);
+    expect(monthly.indexAt(47)).toBe(-1);
+    expect(monthly.indexAt(48)).toBe(0);
+    expect(monthly.center(9)).toBe(chartColumns(8, 248, 12, 'm').center(11));
+    expect(chartColumns(8, 258, 22, 'd').spacing).toBe(10);
+    expect(chartColumns(8, 258, 24, 'w').spacing).toBe(10);
+
+    const { world } = createWorld();
+    const t = { day: world.calendar.indexOf('2026-10-28'), minute: 660 };
+    world.checkpoint(t.day);
+    const bars = stockChartData('eunbit-aero', 'm', t, world);
+    expect(bars).toHaveLength(10);
+    const price = bars.at(-1)!.close;
+    expect(price).toBe(61100);
+    for (const plotHeight of [118, 214]) {
+      const { low, high, ticks } = chartPriceScale(bars, price, plotHeight);
+      expect(ticks[0]).toBeLessThan(price);
+      expect(ticks.at(-1)).toBeGreaterThan(price);
+      const rows = [...ticks, price].sort((a, b) => a - b);
+      for (let i = 1; i < rows.length; i++) {
+        expect((rows[i]! - rows[i - 1]!) / (high - low) * plotHeight).toBeGreaterThanOrEqual(18);
+      }
+    }
+  });
+
+  it('극단적으로 큰 변동에서도 가격 범위를 유지하며 유효한 호가 눈금을 제한한다', () => {
+    const { low, high, ticks } = chartPriceScale([{ low: 1, high: 1_000_000_000 }], 1_000_000_000, 118);
+    expect(low).toBe(0);
+    expect(high).toBeCloseTo(1_099_999_999.9);
+    expect(ticks.length).toBeGreaterThanOrEqual(2);
+    expect(ticks.length).toBeLessThanOrEqual(5);
+    for (const price of ticks) {
+      expect(price).toBeGreaterThan(0);
+      expect(price).toBeLessThan(1_000_000_000);
+      expect(price % tickSize(price)).toBe(0);
+    }
   });
 });
 

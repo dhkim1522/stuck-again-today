@@ -38,8 +38,8 @@ export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]
   return { appointments, news, bills };
 }
 
-export function DailyAttention({ game, at, stories, close, next }: {
-  game: Game; at: GameTime; stories: OngoingStory[]; close(): void; next(): void;
+export function DailyAttention({ game, at, stories, close }: {
+  game: Game; at: GameTime; stories: OngoingStory[]; close(): void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
@@ -60,11 +60,8 @@ export function DailyAttention({ game, at, stories, close, next }: {
       </p>) : <p className="t11">확정된 약속이 없어요.</p>}
       {news && <p className="t11">{news}</p>}
       {bills.map(bill => <p key={bill} className="t9">{bill}</p>)}
-      <p className="t9 sub">소식은 도착하면 알려 드려요. 약속과 결산에서도 멈춥니다.</p>
-      <div className="daily-buttons">
-        <ActionButton variant="primary" onClick={next}>다음 할 일까지</ActionButton>
-        <ActionButton onClick={close}>직접 시간 보내기</ActionButton>
-      </div>
+      <p className="t9 sub">소식은 도착하면 알려 드려요.<br />약속과 결산도 시간에 맞춰 알려 드려요.</p>
+      <ActionButton className="daily-close" onClick={close}>닫기</ActionButton>
     </Panel>
   </div>;
 }

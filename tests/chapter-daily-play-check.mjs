@@ -13,6 +13,7 @@ const exists = selector => `!!${select(selector)}`;
 const clock = '.hud .clock .crow .t14';
 const attention = '.daily-attention';
 const agenda = '.daily-agenda';
+const menu = '.chapter-more-button';
 const work = '.daily-work';
 const breaking = '.event-layer.brk .modal.nw';
 const settlement = '.settle-modal';
@@ -96,17 +97,23 @@ async function checkNoTimeControls() {
 }
 
 async function checkAgendaLayout(width, morning = false) {
-  await checkLayout(page, `${width}px 달력 아이콘`, { root: '#stage', touch: morning ? [agenda, work] : [agenda] });
+  await checkLayout(page, `${width}px 오른쪽 상단 버튼`, { root: '#stage', touch: morning ? [agenda, menu, work] : [agenda, menu] });
   const layout = await page.eval(`(() => {
     const stage = ${select('#stage')}.getBoundingClientRect();
     const button = ${select(agenda)};
     const bounds = button.getBoundingClientRect();
-    const icon = button.querySelector('svg').getBoundingClientRect();
+    const menuBounds = ${select(menu)}.getBoundingClientRect();
+    const clockBounds = ${select('.hud .clock')}.getBoundingClientRect();
+    const speedBounds = ${select('.hud .speed-toggle')}.getBoundingClientRect();
+    const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const workBounds = ${select(work)}?.getBoundingClientRect();
     return {
       scale: stage.width / 390, width: bounds.width, height: bounds.height,
-      center: bounds.top + bounds.height / 2 - (stage.top + stage.height / 2),
-      right: stage.right - bounds.right, iconWidth: icon.width, iconHeight: icon.height,
+      menuWidth: menuBounds.width, menuHeight: menuBounds.height,
+      menuTop: menuBounds.top - stage.top, menuRight: stage.right - menuBounds.right,
+      topOffset: bounds.top - menuBounds.top, gap: menuBounds.left - bounds.right,
+      clockOverlap: overlaps(bounds, clockBounds) || overlaps(menuBounds, clockBounds),
+      speedOverlap: overlaps(bounds, speedBounds) || overlaps(menuBounds, speedBounds),
       workLeft: workBounds && workBounds.left - stage.left,
       workRight: workBounds && stage.right - workBounds.right,
       count: document.querySelectorAll('button[aria-label="오늘 신경 쓸 일"]').length,
@@ -117,18 +124,36 @@ async function checkAgendaLayout(width, morning = false) {
   assert.equal(layout.title, '오늘 신경 쓸 일');
   assert.equal(layout.popup, 'dialog');
   const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1, `${width}px ${label}: ${actual}`);
-  const expectedButton = Math.max(44, 52 * layout.scale);
-  near(layout.width, expectedButton, '버튼 가로');
-  near(layout.height, expectedButton, '버튼 세로');
-  near(layout.center, 0, '화면 세로 중앙');
-  near(layout.right, 16 * layout.scale, '오른쪽 여백');
-  near(layout.iconWidth, 24 * layout.scale, '아이콘 가로');
-  near(layout.iconHeight, 24 * layout.scale, '아이콘 세로');
+  for (const size of [layout.width, layout.height, layout.menuWidth, layout.menuHeight]) {
+    assert.ok(size >= 44 - 0.1, `${width}px 최소 터치 크기: ${size}`);
+  }
+  near(layout.width, layout.menuWidth, '메뉴와 같은 가로 크기');
+  near(layout.height, layout.menuHeight, '메뉴와 같은 세로 크기');
+  near(layout.topOffset, 0, '메뉴와 같은 높이에 배치');
+  near(layout.gap, 4 * layout.scale, '달력 오른쪽에서 메뉴까지 간격');
+  near(layout.menuTop, 16 * layout.scale, '메뉴 위쪽 여백');
+  near(layout.menuRight, 16 * layout.scale, '메뉴 오른쪽 여백');
+  assert.equal(layout.clockOverlap, false, `${width}px 시계와 상단 버튼이 겹치지 않음`);
+  assert.equal(layout.speedOverlap, false, `${width}px 배속과 상단 버튼이 겹치지 않음`);
   if (morning) {
     near(layout.workLeft, 16 * layout.scale, '출근 버튼 왼쪽 여백');
     near(layout.workRight, 16 * layout.scale, '출근 버튼 오른쪽 여백');
   }
   await checkNoTimeControls();
+}
+
+const menuPosition = `(() => {
+  const { top, right } = ${select(menu)}.getBoundingClientRect();
+  return { top, right };
+})()`;
+
+async function checkMenu(touch = false) {
+  const position = await page.eval(menuPosition);
+  await tap(menu, undefined, touch);
+  await waitFor(exists('.chapter-more[aria-label="메뉴"]'));
+  assert.equal(await page.eval(exists(agenda)), false, '메뉴 동안 아이콘 숨김');
+  assert.deepEqual(await page.eval(menuPosition), position, '달력이 사라져도 메뉴 위치 고정');
+  await tap('[aria-label="메뉴 닫기"]', undefined, touch);
 }
 
 async function resize(width, height) {
@@ -186,10 +211,7 @@ try {
   await waitFor(exists(agenda));
   await checkAgendaLayout(390, true);
   await capture('morning-390');
-  await tap('.chapter-more-button');
-  await waitFor(exists('.chapter-more[aria-label="메뉴"]'));
-  assert.equal(await page.eval(exists(agenda)), false, '메뉴 동안 아이콘 숨김');
-  await tap('[aria-label="메뉴 닫기"]');
+  await checkMenu();
   await tap(agenda);
   await waitFor(`document.activeElement === ${select(attention + ' .title')}`);
   assert.equal(await page.eval(exists(agenda)), false, '일정 팝업 동안 아이콘 숨김');
@@ -205,6 +227,7 @@ try {
   await resize(320, 568);
   await checkAgendaLayout(320, true);
   await capture('morning-320');
+  await checkMenu(true);
   await tap(agenda, undefined, true);
   await waitFor(`document.activeElement === ${select(attention + ' .title')}`);
   await checkLayout(page, '320px 오늘 신경 쓸 일', { root: attention, touch: ['.daily-close'] });
@@ -285,7 +308,7 @@ try {
   await waitFor(`${select(breaking + ' .hd')}?.textContent === ${JSON.stringify(item.title)}`, '기존 저장 기사 복구');
   await tap(`${breaking} button`, '닫기');
   await waitFor(`${slot()}.then(saved => !saved.play.dailyArrival)`);
-  console.log('PASS 320·390px 아침·장중 달력 아이콘, 일정 팝업과 초점 복귀, 메뉴·속보·종목·생활·결산 중 숨김, 출근·2배속·잠자기, 이어하기와 기존 기사 복구');
+  console.log('PASS 320·390px 아침·장중 달력과 메뉴 상단 정렬·터치·시계/배속 비겹침, 일정 팝업과 초점 복귀, 메뉴 위치 고정·속보·종목·생활·결산 중 숨김, 출근·2배속·잠자기, 이어하기와 기존 기사 복구');
 } finally {
   page?.close();
   await app?.close();

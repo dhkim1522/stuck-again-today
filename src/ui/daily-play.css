@@ -1,17 +1,24 @@
-.daily-actions {
+.hbtn.daily-agenda {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 132px;
-  display: grid;
-  gap: 7px;
+  top: 50%;
+  right: calc(var(--ui-gutter) + env(safe-area-inset-right, 0px));
+  translate: 0 -50%;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--ui-radius);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
-.daily-actions .morning-actions { position: static; display: grid; grid-template-columns: 1fr 1fr; }
-.daily-actions .btn, .daily-actions .sleep { min-height: var(--ui-touch); height: auto; justify-content: center; }
-.daily-actions .daily-outline { background: var(--hud); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
-.daily-actions .daily-hint { justify-self: end; padding: 4px 8px; background: var(--hud); color: var(--ink); }
+.hbtn.daily-agenda:active { background: var(--line); }
+.hbtn.daily-agenda .icon { width: 24px; height: 24px; }
+.sleep.daily-work {
+  left: var(--ui-gutter);
+  bottom: 184px;
+  justify-content: center;
+}
 .modal.daily-attention { width: calc(100% - 32px); max-height: calc(100% - 36px); padding: 20px; overflow: auto; }
 .daily-attention .title { margin: 6px 0 14px; }
 .daily-attention p { margin: 10px 0; line-height: 1.45; }
 .daily-attention small { display: block; color: var(--sub); }
-.daily-buttons { display: grid; gap: 7px; margin-top: 16px; }
+.daily-attention .daily-close { width: 100%; margin-top: 16px; }

@@ -213,8 +213,8 @@ async function play(page, base, width, height) {
   await waitFor(page, wardrobeLayers(`.character-setup-preview .character-portrait${setupLook}`, 'hair', 'outfit', 'bottom'),
     '새 게임에서 상의와 하의를 독립으로 미리보기');
   await tap(page, '.character-setup-start');
-  await waitFor(page, '!!document.querySelector(".morning-actions")', '아침');
-  await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.morning-actions button'] });
+  await waitFor(page, '!!document.querySelector(".daily-work")', '아침');
+  await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.daily-work'] });
 
   await tap(page, '.chapter-more-button');
   await waitFor(page, wardrobeLayers(`${portrait}${setupLook}[data-mood="calm"]`, 'hair', 'outfit', 'bottom'),
@@ -250,7 +250,7 @@ async function play(page, base, width, height) {
   }
   await check('설정 조작', '.chapter-more-settings', { touch: ['.seg button', '.set-lobby'] });
   await tap(page, `${menu} ${menuClose}`);
-  await tap(page, '.morning-actions .work');
+  await tap(page, '.daily-work');
   // 장면과 HUD가 출근을 그린 뒤 키보드 검사에서 비교할 배치를 읽는다.
   await waitFor(page, 'document.querySelector(".hud .clock .crow .sub")?.textContent === "회사"', '출근 후 시계 장소 갱신');
   await tap(page, '.sheet:not(.open) .peek-row');

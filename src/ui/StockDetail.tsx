@@ -225,7 +225,7 @@ export function StockDetail({
               {!chapterEdition && <span className="t9 sub">{closeLabel || '현재가'}</span>}
             </div>
             <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
-              <span>{signedWon(d)} ({plainPct(d / base)})</span>
+              <span>{signedWon(d)} ({chapterEdition ? pct(d / base) : plainPct(d / base)})</span>
               <span className="t9 sub">{data ? data.label + ' 등락' : '전일 정규장 종가 대비'}</span>
               {q.limit && (chapterEdition || range === 'd') && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
             </span>

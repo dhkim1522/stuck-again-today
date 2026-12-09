@@ -3,7 +3,7 @@
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
 import { useId, useLayoutEffect, useRef } from 'react';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
@@ -51,7 +51,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
-  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string }[] = [];
+  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
   for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
     if (g.date !== rec.date) continue;
@@ -75,6 +75,15 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
     }
   }
   for (const c of game.account.cards.filter((x) => (x.chosenDay ?? x.day) === rec.day)) {
+    if (chapterEdition && isFirstDay && c.card === COWORKER_DINNER_ID) {
+      if (c.pending || c.missed || (c.choice !== 0 && c.choice !== 1)) continue;
+      const cost = c.choice === 0
+        ? ledger.find((e) => e.kind === 'card' && e.card === c.card && e.amount < 0)?.amount
+        : undefined;
+      // 첫날에 직접 고른 저녁은 다른 소식으로 줄이 줄어도 보인다.
+      events.unshift({ tag: '생활', kind: 'life', text: COWORKER_DINNER_SETTLEMENT[c.choice], cost });
+      continue;
+    }
     const card = LIFE_CARDS.find((x) => x.id === c.card);
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
@@ -291,6 +300,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
                       {e.tag}
                     </span>
                     <span className="t9 nm">{e.text}</span>
+                    {e.cost !== undefined && <span className="t9 down">{signedWon(e.cost)}</span>}
                   </div>
                 ))}
               </div>

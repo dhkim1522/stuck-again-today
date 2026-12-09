@@ -91,9 +91,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .ff { background: var(--hud); height: 44px; padding: 0 12px; display: flex; align-items: center; color: var(--sun); letter-spacing: 2px; }
 .sleep { position: absolute; right: 16px; bottom: 132px; height: 56px; padding: 0 16px 4px; background: var(--sun); color: #191f31; box-shadow: inset 0 -4px 0 var(--sun-deep); display: flex; align-items: center; gap: 8px; }
 .sleep:active { box-shadow: none; padding-bottom: 0; }
-.morning-actions { position: absolute; right: 16px; bottom: 132px; display: flex; align-items: stretch; gap: 8px; }
-.morning-actions .sleep { position: static; }
-.morning-actions .btn { min-height: 56px; padding-inline: 14px; }
 
 /* 폰 시트 (닫힌 모습: 내 투자 한 줄만 보인다) */
 .sheet { position: absolute; left: 0; right: 0; --phone-top: 96px; top: var(--phone-top); bottom: 0; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(calc(var(--stage-height) - 116px - var(--phone-top))); transition: transform var(--sheet-move); will-change: transform; }

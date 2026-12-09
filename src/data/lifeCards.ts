@@ -67,6 +67,7 @@ export interface LifeCard {
 
 export const COWORKER_DINNER_ID = 'coworker-dinner';
 export const COWORKER_DINNER_MINUTE = 18 * 60 + 30;
+export const COWORKER_DINNER_SETTLEMENT = ['동기와 저녁을 먹었다', '저녁은 집에서 먹었다'] as const;
 export const COWORKER_DINNER_FOLLOW_UP = [
   '동기가 책상 위에 김밥을 놓고 갔다. 지난번 저녁값은 묻지 않았다.',
   '동기가 고기 사진을 보여 줬다. 나는 점심 메뉴를 바꿨다.',

@@ -2079,7 +2079,16 @@ export function Play({ game, firstMorning, onLobby }: {
           <div className="hud-right">
             {chapterEdition ? (
               <>
-                <ChapterMoreButton buttonRef={moreButton} pressed={chapterPanel != null && !testPanelOpen} onPress={() => pressChapterPanel('info')} />
+                <div className="row2">
+                  {showDailyAttention && (
+                    <IconButton
+                      icon="calendar" iconSize={24} placement="hud" className="daily-agenda"
+                      label="오늘 신경 쓸 일" title="오늘 신경 쓸 일" aria-haspopup="dialog"
+                      ref={attentionLauncher} onClick={() => setAttentionDay(t.day)}
+                    />
+                  )}
+                  <ChapterMoreButton buttonRef={moreButton} pressed={chapterPanel != null && !testPanelOpen} onPress={() => pressChapterPanel('info')} />
+                </div>
                 {chapterTestMode && <ChapterMoreButton buttonRef={testButton} pressed={testPanelOpen} onPress={() => pressChapterPanel('test')} tools />}
               </>
             ) : (
@@ -2099,13 +2108,6 @@ export function Play({ game, firstMorning, onLobby }: {
         </SceneActionButton>
       )}
       {canDrive && <DesignatedDriverOffer rain={cond.weather === 'rain'} onTake={() => void takeDesignatedDrive()} />}
-      {showDailyAttention && (
-        <IconButton
-          icon="calendar" iconSize={24} placement="hud" className="daily-agenda"
-          label="오늘 신경 쓸 일" title="오늘 신경 쓸 일" aria-haspopup="dialog"
-          ref={attentionLauncher} onClick={() => setAttentionDay(t.day)}
-        />
-      )}
       {showWork && (
         <SceneActionButton className={life && game.commands && !ffShow ? 'work daily-work' : 'work'} onClick={() => goWork()}>
           {workLabel}

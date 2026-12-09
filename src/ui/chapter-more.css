@@ -1,11 +1,11 @@
-.hbtn:is(.chapter-more-button, .chapter-test-button) {
+.hbtn:is(.daily-agenda, .chapter-more-button, .chapter-test-button) {
   min-width: var(--ui-touch);
   min-height: var(--ui-touch);
   border-radius: var(--ui-radius);
   color: var(--ink);
 }
 
-.hbtn:is(.chapter-more-button, .chapter-test-button) .icon {
+.hbtn:is(.daily-agenda, .chapter-more-button, .chapter-test-button) .icon {
   width: 24px;
   height: 24px;
 }

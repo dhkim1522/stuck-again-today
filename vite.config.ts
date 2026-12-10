@@ -24,8 +24,9 @@ function linkPreview(mode: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), linkPreview(mode)],
+export default defineConfig(({ command, mode }) => ({
+  // 2.0 공개 빌드는 기존 공개 주소의 루트에서 제공한다.
+  plugins: [react(), linkPreview(command === 'build' && mode === 'chapters' ? 'public' : mode)],
   resolve: {
     alias: {
       // 2.0 전용 빌드에서만 생성된 시장 파일을 찾는다.

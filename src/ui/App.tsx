@@ -3,7 +3,7 @@
 
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
-import rankingTrophy from '../assets/lobby/ranking-trophy.png';
+import rankingCrown from '../assets/lobby/ranking-crown.png';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import type { Wardrobe } from '../data/characterAppearance.ts';
@@ -392,8 +392,8 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
         {onRanking && !enterName && (
-          <ActionButton variant="bare" className="lobby-rank-trophy" aria-label="자산 랭킹" ref={rankingButton} onClick={onRanking}>
-            <img src={rankingTrophy} alt="" width={32} height={32} />
+          <ActionButton variant="bare" className="lobby-ranking-button" aria-label="자산 랭킹" ref={rankingButton} onClick={onRanking}>
+            <img src={rankingCrown} alt="" width={32} height={32} />
           </ActionButton>
         )}
       </header>

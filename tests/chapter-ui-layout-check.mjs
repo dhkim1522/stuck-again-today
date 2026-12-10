@@ -23,6 +23,7 @@ const stockClose = '[aria-label="주식 닫기"]';
 const order = '.trade-order';
 const discover = '.discover-list:not([hidden])';
 const search = `${discover} input[type="search"]`;
+const rankingTrophy = '.lobby-rank-trophy';
 const failures = [];
 
 async function waitFor(page, expression, label) {
@@ -64,6 +65,35 @@ async function tap(page, selector, label = null) {
   const point = await waitFor(page, `(${tapPoint})(${JSON.stringify({ selector, label })})`, label ?? selector);
   await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function pressKey(page, key, windowsVirtualKeyCode) {
+  const event = { key, code: key, windowsVirtualKeyCode };
+  await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown', text: key === 'Enter' ? '\r' : undefined });
+  await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+}
+
+async function checkRankingTrophy(page) {
+  const trophy = await page.eval(`(() => {
+    const button = document.querySelector('${rankingTrophy}');
+    const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
+    const { bottom: subtitleBottom, right: subtitleRight } = document.querySelector('.lobby-subtitle').getBoundingClientRect();
+    const actions = document.querySelector('.lobby-actions');
+    const actionBounds = actions.getBoundingClientRect();
+    const art = button.querySelector('img');
+    return {
+      label: button.ariaLabel,
+      visibleText: button.textContent.trim(),
+      art: [art.getAttribute('alt'), art.naturalWidth, art.naturalHeight],
+      aboveActionsOnRight: top >= subtitleBottom && left >= subtitleRight && bottom < actionBounds.top &&
+        Math.abs(right - actionBounds.right) <= 1,
+      touchSize: width >= 43.99 && height >= 43.99,
+      oldButton: actions.textContent.includes('랭킹'),
+    };
+  })()`);
+  assert.deepEqual(trophy, {
+    label: '자산 랭킹', visibleText: '', art: ['', 32, 32], aboveActionsOnRight: true, touchSize: true, oldButton: false,
+  });
 }
 
 const settle = page => page.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
@@ -190,10 +220,20 @@ async function play(page, base, width, height) {
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
   await page.goto(base, 100);
   await waitFor(page, '!!document.querySelector(".lobby-start")', '로비');
-  await check('로비', '.lobby', { targets: ['.lobby-title'], touch: ['.lobby-actions button'] });
+  const lobbyLayout = { targets: ['.lobby-title'], touch: [rankingTrophy, '.lobby-actions button'] };
+  const focusedTrophy = `document.activeElement?.matches('${rankingTrophy}')`;
+  await check('로비', '.lobby', lobbyLayout, () => checkRankingTrophy(page));
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-lobby.png`));
+  await pressKey(page, 'Tab', 9);
+  await waitFor(page, `${focusedTrophy} && document.activeElement.matches(':focus-visible')`, '트로피 키보드 포커스');
+  await pressKey(page, 'Enter', 13);
+  await waitFor(page, 'document.activeElement?.id === "life-rank-heading"', '저장 없는 로비에서 랭킹 열기');
+  await pressKey(page, 'Escape', 27);
+  await waitFor(page, focusedTrophy, '랭킹 닫고 트로피로 복귀');
 
   await tap(page, '.lobby-start');
   await check('이름 입력과 넓은 입력칸', '.lobby-name', { touch: ['#player-name', '.lobby-form-buttons button'] }, async label => {
+    assert.ok(await page.eval(`!document.querySelector('${rankingTrophy}')`), '이름 입력에서 트로피 숨김');
     await checkNameForm(page, label);
     await checkNameForm(page, `${label} · 기본 너비 확대`, { enlarge: true });
   });
@@ -339,12 +379,14 @@ async function play(page, base, width, height) {
   await waitFor(page, wardrobeVisible, '로비의 네 부위 선택과 웅덩이 반사');
   await page.send('Page.reload', { ignoreCache: true });
   await waitFor(page, wardrobeVisible, '새로고침 후 로비 착용 유지');
-  await check('이어하기 로비', '.lobby', { touch: ['.lobby-actions button'] });
+  await check('이어하기 로비', '.lobby', lobbyLayout, () => checkRankingTrophy(page));
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-lobby.png`));
   await tap(page, '.lobby-restart');
-  await check('새로하기 확인', '.set-confirm', { touch: ['.btns button'] });
+  await check('새로하기 확인', '.set-confirm', { touch: ['.btns button'] }, async () => {
+    assert.ok(await page.eval(`!!document.querySelector('${rankingTrophy}')?.closest('[inert]')`), '확인 창에서 트로피 조작 차단');
+  });
   await tap(page, '.set-confirm button', '취소');
-  await tap(page, '.life-rank-launch');
+  await tap(page, rankingTrophy);
   await waitFor(page, '!!document.querySelector(".life-rank-error")', '랭킹 오류 상태');
   await check('자산 랭킹 · 다시 시도', '.life-ranking', {
     touch: ['.life-rank-header button', '.life-rank-error button'], scroll: ['.life-rank-body'],
@@ -373,6 +415,9 @@ async function play(page, base, width, height) {
     targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],
   });
   await accountKeyboard(page, width, height, 'visual');
+  await tap(page, `${account} [aria-label="닫기"]`);
+  await tap(page, '.life-rank-header [aria-label="뒤로"]');
+  await waitFor(page, `${focusedTrophy} && !!document.querySelector('.lobby-continue')`, '이어하기 로비의 트로피로 복귀');
 }
 
 let server, page;

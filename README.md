@@ -7,6 +7,7 @@
 | [CLAUDE.md](CLAUDE.md) | 작업 방식과 시작 절차 |
 | [TEAM.md](TEAM.md) | 메인 세션과 서브에이전트 규칙 |
 | [ROADMAP.md](ROADMAP.md) | 버전별 계획 |
+| [2.0 앱 출시 인수인계](handoff/features/mobile-launch-plan.md) | 새 PC 설정, 포팅 순서, 출시 체크리스트 |
 | [GAME_DESIGN.md](GAME_DESIGN.md) | 기획서 |
 | [handoff/](handoff/) | 역할별 지금 할 일 |
 

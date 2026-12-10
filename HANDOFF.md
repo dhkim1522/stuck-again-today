@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-10 2.0 로비 트로피
+
+- 로비 하단의 랭킹 버튼을 오른쪽 위 컬러 도트 트로피로 옮겼다. 화면에는 트로피만 표시하고 접근 이름은 `자산 랭킹`이다. 공개 2.0 병합 커밋 `8c78e5d`, Cloudflare Worker `dd69f0b3-7c89-42f2-9d48-a2dbba89657f`. [기능 인수인계](handoff/features/lobby-ranking-trophy.md) · [PR #149](https://github.com/dhkim1522/stuck-again-today/pull/149)
+- Vitest 609개와 독립 Chrome 320×568·390×844 검수가 통과했다. 공개 루트에서 검수 빌드의 HTML·진입 JS·CSS·서비스 워커와 일치함을 확인했다. 두 크기에서 실제 순위표 열기, 초점 복귀, 이름 입력에서 트로피 숨김을 확인했다.
+
 ## 2026-12-10 2.0 공개 링크 미리보기
 
 - 공개 게임 링크를 공유하면 미리보기가 기존 빗속 표지를 읽도록 `og:url`, `og:image`, `twitter:image`를 2.0 공개 빌드에서 자동 생성한다. 빌드 검사에서 세 절대 주소와 표지 파일을 확인한다. [기능 인수인계](handoff/features/web-share-preview.md) · [PR #146](https://github.com/dhkim1522/stuck-again-today/pull/146)

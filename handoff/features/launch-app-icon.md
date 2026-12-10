@@ -30,3 +30,11 @@
 - 재현: `uv run docs/pixel/launch-icon-preview/export-final.py --out <웹과 비교판 출력 폴더> --native <네이티브 출력 폴더>`. 이미지 생성 출처와 프롬프트는 위 매니페스트의 `v2-rain`, `v2-rain-tab` 이력에 있다.
 - asset_report `--json` 크기·전경 알파 검사 통과, ICO 포함 16/32/48 확인. 비교판과 contact sheet를 직접 열어 48/60px 원형 및 안전 원을 확인했다. [비교판](/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/final-icon-review.png). 홈 화면은 모사이고 실제 기기·브라우저 적용은 미검증이다.
 - PWA 설명 제안: **주식과 일상 선택으로 이어지는 직장인 인생 시뮬레이션**.
+
+## 공개 2.0 웹 적용 (2026-12-10)
+
+- 브라우저 탭과 홈 화면에 추가할 때 A ‘비 오는 퇴근길’이 표시된다. 홈 화면에서 열면 기존 2.0 로비의 새 게임 또는 이어하기로 들어간다. 16·32px 탭 PNG를 지정하고 구형 호환용 16·32·48px ICO, iOS용 180px Apple touch, 설치용 192·512px와 전용 512px maskable을 연결했다. [HTML](../../index.html) · [설치 매니페스트](../../public/manifest.webmanifest)
+- 기존 HTTP 캐시와 구분할 수 있도록 HTML과 웹 매니페스트의 관련 링크에 `?v=launch-rain`을 붙였다. `./` 실행 주소와 범위, 실행 주소 기반 앱 ID를 유지한다. 매니페스트 설명은 승인 에셋 기록의 제안을 반영했다.
+- `npm run typecheck`, `npm test` 61파일·609개, `npm run build:chapters` 통과. 빌드에 포함된 아이콘 검사로 웹 경로, 7개 이미지의 크기·포맷·불투명 여부, maskable 목적과 기존 설치 주소를 확인했다. Vite 미리보기 URL에서도 같은 버전 쿼리로 파일을 받았다. [재실행 검사](../../tests/chapter-app-icons-check.mjs)
+- `out/chapters`를 직전 기준과 SHA-256으로 대조했다. 226개 중 219개는 게임 JS/CSS·시장 데이터·공유 그림·서비스 워커를 포함해 동일했다. HTML, 매니페스트와 기존 아이콘 5개가 바뀌었으며 16px PNG 및 ICO가 추가됐다.
+- 독립 검수에서 빌드의 브라우저 탭과 설치 진입, 다시 열기의 저장 복귀를 확인한다. iPhone Safari와 Android Chrome의 실제 홈 화면 표시는 기기 검수가 필요하다. 배포 후 `CHAPTER_ICON_SITE=https://stuck-again-today.dhplay.workers.dev/ node tests/chapter-app-icons-check.mjs`로 버전 쿼리가 붙은 공개 에셋과 설치 경로를 반복 검사한다.

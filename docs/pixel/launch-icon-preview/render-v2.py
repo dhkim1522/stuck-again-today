@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 parser = argparse.ArgumentParser()
 parser.add_argument("--improved", type=Path, required=True)
 parser.add_argument("--rain", type=Path, required=True)
+parser.add_argument("--rain-tab", type=Path, required=True)
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument("--font", default="/System/Library/Fonts/AppleSDGothicNeo.ttc")
 args = parser.parse_args()
@@ -28,10 +29,13 @@ def square(path):
 old = Image.open("public/icon-512.png").convert("RGB")
 improved = square(args.improved)
 rain = square(args.rain)
+rain_tab = square(args.rain_tab)
 for label, icon in [("improved", improved), ("rain", rain)]:
     icon.save(args.out / f"{label}-icon-1024.png")
     for size in (16, 32):
-        icon.resize((size, size), R).save(args.out / f"{label}-favicon-{size}.png")
+        (rain_tab if label == "rain" else icon).resize((size, size), R).save(
+            args.out / f"{label}-favicon-{size}.png"
+        )
     # One file per candidate with the same iOS and Android masks at 60px.
     preview = Image.new("RGB", (180, 100), "#eeeae3")
     for i, shape in enumerate(("ios", "android")):
@@ -64,7 +68,13 @@ for idx, (x, title, icon) in enumerate(
     text(x, 125, title, 24)
     sheet.paste(icon.resize((240, 240), R), (x, 168))
     text(x, 438, "브라우저 탭 · 실제 크기", 18)
-    tab = Image.open("public/favicon-32.png").convert("RGB") if idx == 0 else icon
+    tab = (
+        Image.open("public/favicon-32.png").convert("RGB")
+        if idx == 0
+        else rain_tab
+        if idx == 2
+        else icon
+    )
     for j, bg in enumerate(("#ffffff", "#202737")):
         bx = x + j * 140
         d.rounded_rectangle((bx, 470, bx + 125, 539), radius=7, fill=bg)
@@ -102,7 +112,7 @@ for idx, (x, title, icon) in enumerate(
 text(
     45,
     1050,
-    "홈 화면은 마스크 모사입니다. 흰 선은 Android 안전 영역 표시입니다.",
+    "A 탭은 소형 전용 그림 · 홈 화면은 마스크 모사 · 흰 선은 Android 안전 영역",
     16,
     "#677080",
 )

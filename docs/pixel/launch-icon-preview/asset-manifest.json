@@ -137,6 +137,37 @@
         "approved_by": "",
         "notes": "asset_report --json 1024, 32, 16 크기 통과. 다색 생성 래스터로 1024 색상 수 >65535. 실제 기기 미확인; 마스크 안전 영역 재구성 필요."
       }
+    },
+    {
+      "id": "v2-rain-tab",
+      "role": "A 소형 전용 16/32 탭 시안",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-favicon-16.png",
+      "additional_paths": [
+        "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-favicon-32.png"
+      ],
+      "status": "preview-unapproved",
+      "technical": {
+        "dimensions": "16x16, 32x32",
+        "alpha": false,
+        "frames": 1,
+        "filtering": "Lanczos 축소"
+      },
+      "source": {
+        "kind": "ai-generated",
+        "url_or_tool": "OpenAI image_gen.imagegen",
+        "creator": "OpenAI 이미지 생성, 메인 에이전트 프롬프트",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토",
+        "reference": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "original": "docs/pixel/launch-icon-preview/originals/rain-tab.png",
+        "prompt_or_source_record": "Use case: stylized-concept. EDIT AND SIMPLIFY the attached polished rainy commute hero app icon into a production browser favicon artwork. Keep the same character identity and the same four visual cues: one indigo umbrella, a dark-haired young Korean office worker in black glasses with a burnt orange shoulder, head tilted toward a DISTINCT light cyan phone to the lower left of the face. Rebuild it as a purpose-designed very-low-resolution mark (native working grid 32x32) delivered as one large opaque square PNG, with the feel of polished vintage pixel-game inventory art rather than a reduction of a busy illustration. Use only 8-12 visibly distinct solid color tones on the same navy #11182e ground. Render broad connected angular color clusters with a single unbroken warm edge on the umbrella, large simple warm face silhouette, one dark line as glasses, and a separate bold 4–5-pixel cyan handset. Draw as a tight head and shoulder bust, compact and centered; keep all primary shapes inside the inner 26x26. Think of the 16px reading: one curved gold/blue arch, one gold-peach face, one copper jacket patch, one bright cyan rectangle. Maximum bold value contrast. No rain strokes, droplets, background scenery, textures, lettering, framing, badge, rounded app template, extra details, reticle, outline of a physical square tile, or additional icon copies. Output one full-bleed square icon artwork, nearest-neighbor pixel grid appearance."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "",
+        "notes": "16/32 asset_report 크기 검사 통과. 밝고 어두운 탭 및 확대 contact sheet 확인. 16px에서 안경 세부 소실, 청색 폰과 우산·얼굴 대비 확인."
+      }
     }
   ]
 }

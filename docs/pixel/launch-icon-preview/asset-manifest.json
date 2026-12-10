@@ -84,7 +84,7 @@
       "id": "v2-rain",
       "role": "비 오는 퇴근길 시안",
       "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-icon-1024.png",
-      "status": "preview-unapproved",
+      "status": "approved-direction",
       "technical": {
         "dimensions": "1024x1024",
         "alpha": false,
@@ -105,7 +105,7 @@
         "native_scale_reviewed": true,
         "in_engine_reviewed": false,
         "technical_checks_passed": true,
-        "approved_by": "",
+        "approved_by": "사용자, 2026-12-10",
         "notes": "asset_report --json 1024, 32, 16 크기 통과. 다색 생성 래스터로 1024 색상 수 >65535. 실제 기기 미확인; 마스크 안전 영역 재구성 필요."
       }
     },
@@ -145,7 +145,7 @@
       "additional_paths": [
         "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-favicon-32.png"
       ],
-      "status": "preview-unapproved",
+      "status": "approved-direction",
       "technical": {
         "dimensions": "16x16, 32x32",
         "alpha": false,
@@ -165,8 +165,238 @@
         "native_scale_reviewed": true,
         "in_engine_reviewed": false,
         "technical_checks_passed": true,
-        "approved_by": "",
+        "approved_by": "사용자, 2026-12-10",
         "notes": "16/32 asset_report 크기 검사 통과. 밝고 어두운 탭 및 확대 contact sheet 확인. 16px에서 안경 세부 소실, 청색 폰과 우산·얼굴 대비 확인."
+      }
+    },
+    {
+      "id": "web-16",
+      "role": "소형 전용 favicon",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/favicon-16.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "16x16",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain-tab.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "web-32",
+      "role": "소형 전용 favicon",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/favicon-32.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "32x32",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain-tab.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "web-180",
+      "role": "Apple touch",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/apple-touch-icon.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "180x180",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "web-192",
+      "role": "PWA 일반",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/icon-192.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "192x192",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "web-512",
+      "role": "PWA 일반",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/icon-512.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "512x512",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "web-mask",
+      "role": "PWA maskable",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/icon-maskable-512.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "512x512",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "ios",
+      "role": "iOS AppIcon",
+      "path": "assets/app-icons/ios-app-icon-1024.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "play",
+      "role": "Google Play",
+      "path": "assets/app-icons/android-play-icon-512.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "512x512",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "android-bg",
+      "role": "Android adaptive 배경",
+      "path": "assets/app-icons/android-adaptive-background-432.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "432x432",
+        "alpha": false,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
+      }
+    },
+    {
+      "id": "android-fg",
+      "role": "Android adaptive 전경",
+      "path": "assets/app-icons/android-adaptive-foreground-432.png",
+      "status": "approved-direction-exported",
+      "technical": {
+        "dimensions": "432x432",
+        "alpha": true,
+        "filtering": "Lanczos"
+      },
+      "source": {
+        "kind": "ai-generated-derived",
+        "url_or_tool": "docs/pixel/launch-icon-preview/export-final.py",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "사용자 방향 승인 2026-12-10; 플랫폼 실기기 검수 대기"
       }
     }
   ]

@@ -21,3 +21,12 @@
 - 다음: 사용자가 시안을 고르면 크기별 아이콘과 maskable 구도를 별도로 다듬고 실제 기기에서 검사한다. 제품 적용 전이다.
 
 - A 탭은 대표 그림과 별도로 생성한 소형 전용 원화 `docs/pixel/launch-icon-preview/originals/rain-tab.png`를 16/32px로 축소해 사용한다. 정확한 프롬프트와 출처는 매니페스트 참고. 두 크기의 asset_report 통과 및 밝고 어두운 탭과 contact sheet를 직접 확인했다. 16px에서는 청색 폰·우산·얼굴이 대비되지만 안경의 세부는 사라진다. 대표 그림과 홈 화면은 변경하지 않았다.
+
+## 승인된 A안 출시 에셋 (2026-12-10)
+
+- 사용자가 A ‘비 오는 퇴근길’을 승인했다. 웹 최종 출력은 `/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/web/`: favicon-16/32.png 및 16/32/48 멀티 `favicon.ico`는 소형 전용 원화, apple-touch-icon.png 180과 icon-192.png·icon-512.png는 대표 원화, icon-maskable-512.png는 대표 원화 기반의 안전 영역 구성이다. `favicon-48.png`도 보조 출력이다. 제품 파일 연결은 개발 담당이다.
+- 네이티브 승인 원화 출력은 `assets/app-icons/`: iOS `ios-app-icon-1024.png` (불투명 RGB), Play `android-play-icon-512.png`, Android 108dp @4× `android-adaptive-foreground-432.png` (투명 RGBA)와 `android-adaptive-background-432.png` (불투명 RGB). 합성 확인용 `android-adaptive-composite-preview-432.png`도 함께 둔다. Android 리소스 연결 및 실기기 테스트는 이후 구현에서 한다.
+- 마스크용은 원화를 각각 82% PWA, 76% Android로 줄이고 가장자리를 어두운 블러 배경에 부드럽게 합성했다. 중앙 얼굴과 청색 폰의 시각적 무게를 각각 반지름 40%, 반지름 33/108에 두었다. [W3C manifest](https://www.w3.org/TR/appmanifest/#icon-masks)와 [Android adaptive icon](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive)의 기준을 참고했다. 장식 일부는 안전 영역 밖에 있다.
+- 재현: `uv run docs/pixel/launch-icon-preview/export-final.py --out <웹과 비교판 출력 폴더> --native <네이티브 출력 폴더>`. 이미지 생성 출처와 프롬프트는 위 매니페스트의 `v2-rain`, `v2-rain-tab` 이력에 있다.
+- asset_report `--json` 크기·전경 알파 검사 통과, ICO 포함 16/32/48 확인. 비교판과 contact sheet를 직접 열어 48/60px 원형 및 안전 원을 확인했다. [비교판](/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/final/final-icon-review.png). 홈 화면은 모사이고 실제 기기·브라우저 적용은 미검증이다.
+- PWA 설명 제안: **주식과 일상 선택으로 이어지는 직장인 인생 시뮬레이션**.

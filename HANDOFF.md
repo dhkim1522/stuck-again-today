@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-10 2.0 로비 랭킹 왕관
+
+- 로비 오른쪽 위의 자산 랭킹 버튼에 새 금빛 도트 왕관을 적용했다. 기존 트로피 원본은 후속 업적 기능을 위해 `src/assets/achievements/trophy.png`에 보관했다. 공개 2.0 병합 커밋 `e8832b5`, Cloudflare Worker `720d9494-d5a0-4d1d-bdcc-0764f9fb5f64`. [기능 인수인계](handoff/features/lobby-ranking-crown.md) · [PR #151](https://github.com/dhkim1522/stuck-again-today/pull/151)
+- Vitest 609개와 독립 Chrome 320×568·390×844 검수를 통과했다. 공개 주소에서 검수한 왕관 PNG와 HTML·진입 JS·CSS·서비스 워커가 일치했고, 실제 랭킹 응답과 로비 포커스 복귀를 확인했다.
+
 ## 2026-12-10 2.0 로비 트로피
 
 - 로비 하단의 랭킹 버튼을 오른쪽 위 컬러 도트 트로피로 옮겼다. 화면에는 트로피만 표시하고 접근 이름은 `자산 랭킹`이다. 공개 2.0 병합 커밋 `8c78e5d`, Cloudflare Worker `dd69f0b3-7c89-42f2-9d48-a2dbba89657f`. [기능 인수인계](handoff/features/lobby-ranking-trophy.md) · [PR #149](https://github.com/dhkim1522/stuck-again-today/pull/149)

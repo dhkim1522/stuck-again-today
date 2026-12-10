@@ -38,3 +38,9 @@
 - `npm run typecheck`, `npm test` 61파일·609개, `npm run build:chapters` 통과. 빌드에 포함된 아이콘 검사로 웹 경로, 7개 이미지의 크기·포맷·불투명 여부, maskable 목적과 기존 설치 주소를 확인했다. Vite 미리보기 URL에서도 같은 버전 쿼리로 파일을 받았다. [재실행 검사](../../tests/chapter-app-icons-check.mjs)
 - `out/chapters`를 직전 기준과 SHA-256으로 대조했다. 226개 중 219개는 게임 JS/CSS·시장 데이터·공유 그림·서비스 워커를 포함해 동일했다. HTML, 매니페스트와 기존 아이콘 5개가 바뀌었으며 16px PNG 및 ICO가 추가됐다.
 - 독립 검수에서 빌드의 브라우저 탭과 설치 진입, 다시 열기의 저장 복귀를 확인한다. iPhone Safari와 Android Chrome의 실제 홈 화면 표시는 기기 검수가 필요하다. 배포 후 `CHAPTER_ICON_SITE=https://stuck-again-today.dhplay.workers.dev/ node tests/chapter-app-icons-check.mjs`로 버전 쿼리가 붙은 공개 에셋과 설치 경로를 반복 검사한다.
+
+## 공개 배포와 최종 검수
+
+- 최종 병합 `01631e7`에서 `npm run build:chapters`, Vitest 609개, 320×568·390×844 독립 Chrome `npm run test:ui`를 통과했다. 기존 판의 자산 랭킹 왕관, 새 게임, 매수·매도, 이어하기를 다시 확인했다.
+- 모바일 Chrome에서 매니페스트 `id`, `start_url`, `scope`가 기존 루트로 해석됐고 승인 에셋 7개의 응답과 내용이 일치했다. 공개 Worker `569475c8-d5e1-4642-a028-7fa1037f279d`에서도 아이콘 7개, 매니페스트, 기존 공유 표지·서비스 워커, 로비 JS·CSS, 루트·초대 HTML을 검수용 빌드와 대조했다. `CHAPTER_ICON_SITE=https://stuck-again-today.dhplay.workers.dev/ node tests/chapter-app-icons-check.mjs`로 공개 규격 검사를 재실행할 수 있다.
+- iOS 1024px는 Xcode 16.4의 iOS 18 시뮬레이터용 `actool`로 universal 아이콘 카탈로그를 컴파일했다. Android adaptive 전경·배경과 브라우저용 maskable은 마스크 모사에서 확인했다. 앱 프로젝트에 가져오는 일과 두 플랫폼 실기기 설치 화면 확인은 포팅 단계에 진행한다. [배포 기록](../../HANDOFF.md#2026-12-10-20-비-오는-퇴근길-아이콘)

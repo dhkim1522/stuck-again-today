@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-10 2.0 비 오는 퇴근길 아이콘
+
+- 사용자 선택 A안을 브라우저 탭, iPhone 홈 화면, PWA 일반·마스크형 아이콘에 적용했다. 작은 탭에는 16·32px 전용 그림을 사용한다. 설치 설명을 “주식과 일상 선택으로 이어지는 직장인 인생 시뮬레이션”으로 갱신했다. iOS 1024px, Google Play 512px, Android adaptive 전경·배경도 준비했다. [기능 인수인계](handoff/features/launch-app-icon.md) · [PR #148](https://github.com/dhkim1522/stuck-again-today/pull/148)
+- 공개 2.0 병합 커밋 `01631e7`, Cloudflare Worker `569475c8-d5e1-4642-a028-7fa1037f279d`. 최신 로비 왕관 공개 빌드와 비교해 아이콘·HTML·매니페스트 9개만 바뀌었다. 공개 루트와 초대 쿼리, 아이콘 7개, 매니페스트, 기존 공유 이미지, 진입 JS·CSS·서비스 워커가 검수본과 일치했다.
+- 최종 병합 빌드에서 Vitest 609개, 독립 Chrome 320×568·390×844의 새 게임·매매·이어하기·왕관 경로를 확인했다. iOS 아이콘 카탈로그는 Xcode 16.4에서 컴파일을 통과했다. iOS·Android 실기기 홈 화면은 미검증이며 앱 포팅에서 확인한다.
+
 ## 2026-12-10 2.0 로비 랭킹 왕관
 
 - 로비 오른쪽 위의 자산 랭킹 버튼에 새 금빛 도트 왕관을 적용했다. 기존 트로피 원본은 후속 업적 기능을 위해 `src/assets/achievements/trophy.png`에 보관했다. 공개 2.0 병합 커밋 `e8832b5`, Cloudflare Worker `720d9494-d5a0-4d1d-bdcc-0764f9fb5f64`. [기능 인수인계](handoff/features/lobby-ranking-crown.md) · [PR #151](https://github.com/dhkim1522/stuck-again-today/pull/151)

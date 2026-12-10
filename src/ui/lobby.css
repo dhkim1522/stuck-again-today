@@ -45,6 +45,19 @@
   color: var(--ink);
   text-shadow: 0 2px 4px var(--bg);
 }
+.lobby-title .lobby-rank-trophy {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  margin: 8px 8px 0 0;
+  width: 48px;
+  height: 48px;
+  min-width: var(--ui-touch);
+  background: var(--hud);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.lobby-title .lobby-rank-trophy:active { background: var(--line); }
+.lobby-rank-trophy img { image-rendering: pixelated; }
 .lobby-actions {
   --lobby-action-gap: 30px;
   position: absolute;

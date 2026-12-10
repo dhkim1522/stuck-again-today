@@ -3,6 +3,7 @@
 
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import rankingTrophy from '../assets/lobby/ranking-trophy.png';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import type { Wardrobe } from '../data/characterAppearance.ts';
@@ -32,7 +33,6 @@ import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
 import { ActionButton, ActionRow, IconButton, Panel, SceneActionButton } from './UiChrome.tsx';
-import { Icon } from './art.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -391,6 +391,11 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
       <header className="lobby-title" inert={confirming}>
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>
+        {onRanking && !enterName && (
+          <ActionButton variant="bare" className="lobby-rank-trophy" aria-label="자산 랭킹" ref={rankingButton} onClick={onRanking}>
+            <img src={rankingTrophy} alt="" width={32} height={32} />
+          </ActionButton>
+        )}
       </header>
       {enterName ? (
         <Panel as="form" className="lobby-actions lobby-name" data-keyboard-inputs="name" onSubmit={submit} onKeyDown={(e) => {
@@ -431,9 +436,6 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
           ) : (
             <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
           )}
-          {onRanking && <ActionButton textSize="strong" className="life-rank-launch" ref={rankingButton} onClick={onRanking}>
-            <Icon name="crown" size={20} />랭킹
-          </ActionButton>}
           {onRecords && <ActionButton textSize="strong" onClick={onRecords}>완주 기록</ActionButton>}
         </div>
       )}

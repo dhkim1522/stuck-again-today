@@ -1,5 +1,7 @@
 # 출시 앱 아이콘 비교 시안
 
+## 첫 비교 시안
+
 - 범위: 사용자 선택 전 비교 시안. 제품 에셋과 코드는 바꾸지 않았다.
 - 방향: A는 로비의 비 오는 퇴근길, 우산·주황 외투와 폰. B는 우산 아래 큰 청색 하락 차트. 추천 A: 로비 주인공의 실루엣이 먼저 보여 게임의 정체성을 더 잘 전한다.
 - 출처: 프로젝트 `src/assets/lobby/rain.webp`와 `docs/pixel/scene-night-rain.js`를 시각 참고한 코드 수작업 도트. 외부 소스나 이미지 생성 없음. 현행 비교는 `public/favicon-32.png`, `icon-512.png`, `apple-touch-icon.png`, `icon-maskable-512.png`를 사용. 프로젝트 내 자체 시안이며 신규 외부 라이선스 없음.
@@ -13,9 +15,9 @@
 ## v2 고해상도 원화 비교 (사용자 재요청)
 
 - 현행 개선안은 폰·하락 차트·가방을 유지하며 입체감을 더했고, A는 로비의 주인공과 우산을 가까이 잡았다. 선택 전 시안이다. [비교판](/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/comparison-v2.png)은 16/32 탭과 48/60 홈 화면, 안전 영역을 같은 조건으로 보여 준다. 홈 화면은 기기 캡처가 아닌 마스크 모사다.
-- 원화 1254×1254 RGB 두 장은 `docs/pixel/launch-icon-preview/originals/`에 보관한다. AI 생성 도구, 참조, 정확한 프롬프트와 검사는 에셋 매니페스트에 남겼다. 외부 이미지 검색 소스 없음. 생성 원화는 다양한 색과 부드러운 경계를 포함해 실제 균일 픽셀 격자라고 단정할 수 없다.
-- `uv run docs/pixel/launch-icon-preview/render-v2.py --rain docs/pixel/launch-icon-preview/originals/rain.png --rain-tab docs/pixel/launch-icon-preview/originals/rain-tab.png --improved docs/pixel/launch-icon-preview/originals/improved.png --out <폴더>`로 원화 중심 정사각형을 1024로 축소하고 16/32 및 마스크 비교를 재생성한다. 축소는 Lanczos. 원화 파일과 출력은 시각화 v2 폴더에도 있다.
-- `asset_report.py --json` 1024·32·16 크기 통과. contact sheet와 비교판을 직접 열었다. A의 16px에서는 폰과 손의 세부가 잘 읽히지 않는다. A의 폰과 개선안의 가방 일부가 Android의 66/108 안전 영역 밖에 있으므로 선택 후 maskable 전용 재구성과 실제 기기 검수가 필요하다. 원형 미리보기는 안전 영역 밖 잘림 가능성까지 보장하지 않는다.
+- 1254×1254 RGB 대표 원화 두 장과 A 파비콘 전용 원화는 `docs/pixel/launch-icon-preview/originals/`에 보관한다. AI 생성 도구, 참조, 정확한 프롬프트와 검사는 에셋 매니페스트에 남겼다. 외부 이미지 검색 소스 없음. 생성 원화는 다양한 색과 부드러운 경계를 포함해 실제 균일 픽셀 격자라고 단정할 수 없다.
+- `uv run docs/pixel/launch-icon-preview/render-v2.py --rain docs/pixel/launch-icon-preview/originals/rain.png --rain-tab docs/pixel/launch-icon-preview/originals/rain-tab.png --improved docs/pixel/launch-icon-preview/originals/improved.png --out <폴더>`로 원화 중심 정사각형을 1024로 축소하고 16/32 및 마스크 비교를 재생성한다. 축소는 Lanczos. 원화와 출력은 시각화 v2 폴더에도 있다. 비교판과 크기별 출력 9개가 재생성 결과와 바이트 단위로 일치했다.
+- `asset_report.py --json` 1024·32·16 크기 통과. contact sheet와 비교판을 직접 열었다. 대표 A안의 폰과 개선안의 가방 일부가 Android의 66/108 안전 영역 밖에 있으므로 선택 후 maskable 전용 재구성과 실제 기기 검수가 필요하다. 원형 미리보기는 안전 영역 밖 잘림 가능성까지 보장하지 않는다.
 - 다음: 사용자가 시안을 고르면 크기별 아이콘과 maskable 구도를 별도로 다듬고 실제 기기에서 검사한다. 제품 적용 전이다.
 
 - A 탭은 대표 그림과 별도로 생성한 소형 전용 원화 `docs/pixel/launch-icon-preview/originals/rain-tab.png`를 16/32px로 축소해 사용한다. 정확한 프롬프트와 출처는 매니페스트 참고. 두 크기의 asset_report 통과 및 밝고 어두운 탭과 contact sheet를 직접 확인했다. 16px에서는 청색 폰·우산·얼굴이 대비되지만 안경의 세부는 사라진다. 대표 그림과 홈 화면은 변경하지 않았다.

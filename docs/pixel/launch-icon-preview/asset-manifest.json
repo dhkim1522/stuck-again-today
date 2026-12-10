@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "handoff/features/launch-app-icon.md",
+  "assets": [
+    {
+      "id": "A",
+      "role": "로비 우산과 직장인 아이콘 시안",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/launch-icon-A.png",
+      "status": "preview-unapproved",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "docs/pixel/launch-icon-preview/render.py",
+        "creator": "프로젝트 디자인 작업",
+        "license": "프로젝트 자체 제작",
+        "prompt_or_source_record": "src/assets/lobby/rain.webp 및 docs/pixel/scene-night-rain.js 시각 참고; 외부 소스와 생성 이미지 없음"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "",
+        "notes": "asset_report --json 크기 및 48색 이하 통과; 시안 상태"
+      }
+    },
+    {
+      "id": "B",
+      "role": "우산과 하락 차트 아이콘 시안",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/launch-icon-B.png",
+      "status": "preview-unapproved",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "docs/pixel/launch-icon-preview/render.py",
+        "creator": "프로젝트 디자인 작업",
+        "license": "프로젝트 자체 제작",
+        "prompt_or_source_record": "src/assets/lobby/rain.webp 및 docs/pixel/scene-night-rain.js 시각 참고; 외부 소스와 생성 이미지 없음"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "",
+        "notes": "asset_report --json 크기 및 48색 이하 통과; 시안 상태"
+      }
+    },
+    {
+      "id": "A-16",
+      "role": "A안 16px 탭 전용 도트 시안",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/launch-icon-A-favicon-16-preview.png",
+      "status": "preview-unapproved",
+      "technical": {
+        "dimensions": "16x16",
+        "alpha": false,
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "authored",
+        "url_or_tool": "docs/pixel/launch-icon-preview/render.py",
+        "creator": "프로젝트 디자인 작업",
+        "license": "프로젝트 자체 제작",
+        "prompt_or_source_record": "src/assets/lobby/rain.webp 및 docs/pixel/scene-night-rain.js 시각 참고; 외부 소스와 생성 이미지 없음"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "",
+        "notes": "asset_report --json 크기 및 48색 이하 통과; 시안 상태"
+      }
+    }
+  ]
+}

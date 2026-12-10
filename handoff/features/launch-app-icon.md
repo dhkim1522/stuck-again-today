@@ -7,3 +7,5 @@
 - 비교: `/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/launch-icon-comparison.png`; 개별 `launch-icon-A.png`, `launch-icon-B.png`, `launch-icon-A-favicon-16-preview.png`, `launch-icon-contact.png` 같은 폴더. `uv run docs/pixel/launch-icon-preview/render.py --out <출력 폴더>`로 재현한다. macOS 기본 글꼴 대신 `--font <글꼴 경로>`를 지정할 수 있다. 임시 출력 네 파일을 고정 시안과 바이트 비교해 동일함을 확인했다.
 - QA: asset_report `--json --expect-size 1024x1024 --max-colors 48` A/B 통과; 16px도 `--expect-size 16x16 --max-colors 48` 통과. 스킬 contact sheet와 비교판을 직접 열었다. Android 원형과 iOS 둥근 사각은 실제 기기가 아닌 잘림 모사다.
 - 다음 행동: 사용자 선택 후 선택안의 최종 크기별 에셋을 만들고 실제 탭·홈 화면에서 검수한다. Android 66/108 안전 영역을 모사한 흰 선에서 A의 우산 가장자리와 발이 벗어난다. maskable 전용으로 구도를 조정하고 실제 기기와 다양한 마스크에서 확인한다. A의 16px 수작업 판을 favicon 산출에 반영한다. 최종 파일 출처와 검사 결과를 다시 기록한다.
+
+- 시안별 출처·규격·검수 상태: [에셋 매니페스트](../../docs/pixel/launch-icon-preview/asset-manifest.json). 세 에셋 모두 미승인 시안이다.

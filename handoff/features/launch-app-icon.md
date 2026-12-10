@@ -9,3 +9,11 @@
 - 다음 행동: 사용자 선택 후 선택안의 최종 크기별 에셋을 만들고 실제 탭·홈 화면에서 검수한다. Android 66/108 안전 영역을 모사한 흰 선에서 A의 우산 가장자리와 발이 벗어난다. maskable 전용으로 구도를 조정하고 실제 기기와 다양한 마스크에서 확인한다. A의 16px 수작업 판을 favicon 산출에 반영한다. 최종 파일 출처와 검사 결과를 다시 기록한다.
 
 - 시안별 출처·규격·검수 상태: [에셋 매니페스트](../../docs/pixel/launch-icon-preview/asset-manifest.json). 세 에셋 모두 미승인 시안이다.
+
+## v2 고해상도 원화 비교 (사용자 재요청)
+
+- 현행 개선안은 폰·하락 차트·가방을 유지하며 입체감을 더했고, A는 로비의 주인공과 우산을 가까이 잡았다. 선택 전 시안이다. [비교판](/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/comparison-v2.png)은 16/32 탭과 48/60 홈 화면, 안전 영역을 같은 조건으로 보여 준다. 홈 화면은 기기 캡처가 아닌 마스크 모사다.
+- 원화 1254×1254 RGB 두 장은 `docs/pixel/launch-icon-preview/originals/`에 보관한다. AI 생성 도구, 참조, 정확한 프롬프트와 검사는 에셋 매니페스트에 남겼다. 외부 이미지 검색 소스 없음. 생성 원화는 다양한 색과 부드러운 경계를 포함해 실제 균일 픽셀 격자라고 단정할 수 없다.
+- `uv run docs/pixel/launch-icon-preview/render-v2.py --rain docs/pixel/launch-icon-preview/originals/rain.png --improved docs/pixel/launch-icon-preview/originals/improved.png --out <폴더>`로 원화 중심 정사각형을 1024로 축소하고 16/32 및 마스크 비교를 재생성한다. 축소는 Lanczos. 원화 파일과 출력은 시각화 v2 폴더에도 있다.
+- `asset_report.py --json` 1024·32·16 크기 통과. contact sheet와 비교판을 직접 열었다. A의 16px에서는 폰과 손의 세부가 잘 읽히지 않는다. A의 폰과 개선안의 가방 일부가 Android의 66/108 안전 영역 밖에 있으므로 선택 후 maskable 전용 재구성과 실제 기기 검수가 필요하다. 원형 미리보기는 안전 영역 밖 잘림 가능성까지 보장하지 않는다.
+- 다음: 사용자가 시안을 고르면 크기별 아이콘과 maskable 구도를 별도로 다듬고 실제 기기에서 검사한다. 제품 적용 전이다.

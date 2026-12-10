@@ -79,6 +79,64 @@
         "approved_by": "",
         "notes": "asset_report --json 크기 및 48색 이하 통과; 시안 상태"
       }
+    },
+    {
+      "id": "v2-rain",
+      "role": "비 오는 퇴근길 시안",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/rain-icon-1024.png",
+      "status": "preview-unapproved",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "frames": 1,
+        "filtering": "Lanczos 축소 (원화는 생성된 픽셀풍 래스터; 고정 도트 격자 보장 안 됨)"
+      },
+      "source": {
+        "kind": "ai-generated",
+        "url_or_tool": "OpenAI image_gen.imagegen",
+        "creator": "OpenAI 이미지 생성, 메인 에이전트 프롬프트",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토",
+        "reference": "src/assets/lobby/rain.webp",
+        "original": "docs/pixel/launch-icon-preview/originals/rain.png",
+        "original_dimensions": "1254x1254 RGB",
+        "prompt_or_source_record": "Use case: stylized-concept. Create ONE polished square 1024x1024 production app icon asset for the Korean indie pixel-art life sim 오늘도 물렸다. The provided game lobby is a CHARACTER AND PALETTE REFERENCE only. Recompose from scratch as a punchy chest-up close-up of this same tired young Korean office worker, slightly messy dark hair, black glasses, rust orange jacket, a small red headphone detail, shoulders hunched, looking down at a clearly visible pale cyan smartphone in a naturally posed hand; a recognizable curved navy umbrella canopy frames the character across the top. His cheek, hand and phone form one big readable central silhouette. The blue rainy evening is reduced to a very quiet deep midnight-indigo field with a few rain strokes and a single warm shop light glow at the edge. Finely crafted true pixel-art illustration like a premium 32-bit indie game cover, about a 128–160 pixel art working grid with crisp intentional square pixel clusters, structured tonal ramps and modeled lighting on face, wet fabric, and umbrella; reserve detail for the face, not the backdrop. Amber rim light and cool blue phone-light contrast. Hero takes up most of the icon, central core (face, hand, phone and upper torso) inside the central 65% for app masking. Readable at 48px and 32px. Full-bleed opaque square background. Output just the single icon, no presentation sheet, frame, rounded app tile, typography, captions, signatures, logos, border, realistic painting, CGI gloss, full body, street vista, or extra figures."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "",
+        "notes": "asset_report --json 1024, 32, 16 크기 통과. 다색 생성 래스터로 1024 색상 수 >65535. 실제 기기 미확인; 마스크 안전 영역 재구성 필요."
+      }
+    },
+    {
+      "id": "v2-improved",
+      "role": "현행 폰·차트·가방 개선 시안",
+      "path": "/Users/dhkim1522/.codex/visualizations/2026/12/10/01a25da4-b767-7b60-9a80-02f870368128/v2/improved-icon-1024.png",
+      "status": "preview-unapproved",
+      "technical": {
+        "dimensions": "1024x1024",
+        "alpha": false,
+        "frames": 1,
+        "filtering": "Lanczos 축소 (원화는 생성된 픽셀풍 래스터; 고정 도트 격자 보장 안 됨)"
+      },
+      "source": {
+        "kind": "ai-generated",
+        "url_or_tool": "OpenAI image_gen.imagegen",
+        "creator": "OpenAI 이미지 생성, 메인 에이전트 프롬프트",
+        "license": "프로젝트 생성 원화; 출시 전 AI 생성물 고지 검토",
+        "reference": "public/icon-512.png",
+        "original": "docs/pixel/launch-icon-preview/originals/improved.png",
+        "original_dimensions": "1254x1254 RGB",
+        "prompt_or_source_record": "Use case: stylized-concept. Repaint and refine the attached current app icon as ONE high-quality square 1024x1024 production app icon for the same Korean indie pixel-art stock and life simulation game. The attached icon is the design target: faithfully keep its visual idea and read: one big slightly tilted light warm ivory smartphone with a dark navy screen showing a single thick electric blue jagged chart stepping clearly down from upper left to lower right, and the one small golden leather office briefcase overlapping the phone’s lower right corner. Those are the only subjects. Retain their bold silhouettes, dramatic scale and approximate original relationship. Craft the objects with subtle volume: phone metal bevel with warm reflection, glass depth, and a briefcase with a rounded handle and simple strong clasp; expressive premium pixel art, finely hand-placed square pixel clusters at about 128–160 grid, meaningful shading and clean coherent edges. Use the midnight navy, warm cream, amber gold, and clear cyan-blue of the original. A calm flat midnight-indigo full-bleed background. Keep the entire chart, handle and bag clasp readable inside the central 65% square for app masking. Maintain strong high contrast at actual 32px and 48px with one dominant bold chart. Output the opaque icon tile only. No text, labels, money symbols, extra technologies, superfluous objects, an additional screen, rounded icon template, border, UI mockup, realistic painting, or CGI gloss."
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": false,
+        "technical_checks_passed": true,
+        "approved_by": "",
+        "notes": "asset_report --json 1024, 32, 16 크기 통과. 다색 생성 래스터로 1024 색상 수 >65535. 실제 기기 미확인; 마스크 안전 영역 재구성 필요."
+      }
     }
   ]
 }

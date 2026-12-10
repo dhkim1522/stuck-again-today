@@ -1,0 +1,57 @@
+# 오늘도 물렸다 2.0 앱 출시 인수인계
+
+2026-12-10 기준. **다음 작업은 Android 에뮬레이터 첫 빌드다.** `out/chapters`의 게임을 Capacitor 앱에 포함하고 A안 아이콘을 적용한다. Android에서 **설치 → 비행기 모드 → 새 게임 → 첫 아침 → 앱 강제 종료 → 이어하기**를 확인한다. 같은 흐름을 iPhone 시뮬레이터에서도 재현하면 첫 포팅 단계가 끝난다.
+
+## 완료한 것과 이어받을 파일
+
+| 상태 | 작업 | 이어받을 근거 |
+|---|---|---|
+| 완료 | 공개 2.0 공유 이미지 복구 | 기존 공개 루트에 OG·Twitter 태그와 빗속 표지 연결. [공유 기능 인수인계](web-share-preview.md) |
+| 완료 | A안 ‘비 오는 퇴근길’ 웹 적용 | 16·32px 파비콘, ICO, Apple touch, PWA 일반·maskable 공개 적용. 브라우저에서 새 게임·매매·이어하기 검수. [배포 기록](../../HANDOFF.md#2026-12-10-20-비-오는-퇴근길-아이콘) |
+| 완료 | 네이티브 아이콘 에셋 준비 | [iOS 1024px](../../assets/app-icons/ios-app-icon-1024.png), [Google Play 512px](../../assets/app-icons/android-play-icon-512.png), Android adaptive [전경](../../assets/app-icons/android-adaptive-foreground-432.png)·[배경](../../assets/app-icons/android-adaptive-background-432.png). iOS 카탈로그 컴파일과 마스크 모사까지 검수. [아이콘 인수인계](launch-app-icon.md#공개-배포와-최종-검수) |
+| 대기 | Android·iOS 앱 프로젝트와 스토어 테스트 | `android/`·`ios/` 프로젝트 생성부터 시작. 두 플랫폼의 실제 홈 화면 설치 검수도 남아 있다. |
+
+공개 게임은 [기존 Cloudflare 주소](https://stuck-again-today.dhplay.workers.dev/)의 루트에서 2.0을 제공한다. 스토어 첫 공개 범위는 **한국어·한국 스토어·무료**를 권장한다. 출시 국가와 과금 범위는 제출 전에 사용자와 확정한다.
+
+## 새 작업 PC에서 시작하기
+
+1. GitHub의 [저장소](https://github.com/dhkim1522/stuck-again-today)에 접근할 수 있는 계정으로 최신 `origin/main`을 받는다. Git 원격 인증은 새 PC에서 설정한다. 아래는 처음 받는 경우의 예시다. 기존 체크아웃이 있으면 `git fetch origin main`부터 실행한다. 이미 포팅 작업 브랜치가 원격에 있으면 해당 인수인계에서 브랜치와 이어갈 검사를 먼저 찾는다. [공통 작업 지침](../../AGENTS.md)
+
+   ```sh
+   git clone git@github.com:dhkim1522/stuck-again-today.git
+   cd stuck-again-today
+   git fetch origin main
+   git worktree add -b codex/mobile-app-bootstrap ../stuck-again-mobile-app origin/main
+   cd ../stuck-again-mobile-app
+   npm ci
+   npm run build:chapters
+   npm run test:ui
+   ```
+
+2. **공통 환경**은 Git, Node.js 22.12 이상과 npm, 브라우저 회귀 검사용 Chrome이다. Chrome 위치가 기본 경로와 다르면 `CHROME` 환경 변수에 실행 파일 경로를 지정한다. `npm run build:chapters`가 `out/chapters/`를 생성하고 공유·아이콘 검사도 실행한다. 이 폴더가 첫 앱에 넣을 2.0 웹 번들이다. [빌드 명령](../../package.json) · [Chrome 검사 도구](../../tests/lib/chrome.mjs)
+3. **Android**는 Android Studio에서 Android SDK 36 이상, Platform-Tools, Emulator 및 시스템 이미지를 준비하고 Device Manager에서 가상 기기를 띄운다. 이전 작업 Mac에는 SDK 36과 가상 기기가 설치돼 있었다. 새 PC에서는 `emulator -list-avds`와 `adb devices`로 확인하거나 Device Manager를 사용한다. Google Play 제출 시점에 대상 API 요건을 다시 확인한다. [Android Emulator](https://developer.android.com/studio/run/emulator) · [Google Play 대상 API](https://support.google.com/googleplay/android-developer/answer/11926878)
+4. **iOS**는 Mac에서 Xcode 26 이상과 시뮬레이터 런타임을 준비한다. 이전 작업 Mac은 macOS 15.5·Xcode 16.4여서 macOS를 최소 15.6으로 올리고 그 OS와 호환되는 Xcode 26 계열을 설치해야 한다. 새 Mac은 `sw_vers -productVersion`, `xcodebuild -version`, `xcrun simctl list devices available`로 확인한다. Capacitor 8과 App Store Connect용 iOS 26 SDK 요구를 충족하는 조합을 쓴다. [Capacitor 환경](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)
+
+## 1. 첫 앱 빌드
+
+- [ ] **Android 먼저 실행.** Capacitor 8의 공통 설정과 `android/` 프로젝트를 만들고 `webDir`에 `out/chapters`를 지정한다. 공개판과 같은 2.0 게임 파일을 앱에 포함한다. 두 플랫폼의 앱 ID와 표시 이름은 첫 스토어 등록 전에 배포 계정과 함께 확정한다. 첫 로컬 빌드에서 쓴 명령과 필요한 SDK를 기능 인수인계에 남긴다. [Capacitor 시작 문서](https://capacitorjs.com/docs/v8/getting-started)
+- [ ] **iOS에서도 같은 흐름 재생.** 호환 Xcode의 `ios/` 프로젝트에 같은 게임 번들과 iOS 아이콘을 넣어 iPhone 시뮬레이터에서 설치한다. Android는 adaptive 전경·배경을 연결한다. 시스템이 씌우는 마스크에서 우산 아래 얼굴과 휴대폰을 확인한다.
+- [ ] **완료 기준.** 두 플랫폼에서 설치 후 오프라인으로 첫 아침까지 진행하고, 강제 종료 후 `이어하기`로 같은 플레이어·날짜·현금에 돌아온다. Android 뒤로가기가 열린 창부터 닫는지, 화면 위아래가 시스템 영역에 가려지지 않는지, 앱을 접었다 복귀할 때 시간·소리·저장이 정상인지 확인한다. 네트워크가 필요한 기능이 실패해도 본편 진입과 저장을 계속할 수 있어야 한다.
+
+## 2. 웹 저장 이전과 온라인 기능
+
+- [ ] **웹 → 앱 저장 이전.** 현재 2.0의 진행은 브라우저의 IndexedDB에 저장되며 순위표 계정은 진행 기록을 동기화하지 않는다. 첫 출시에는 사용자가 웹에서 저장을 내보내고 앱에서 가져오는 방식을 권장한다. 기존 웹 저장과 앱에 이미 있는 기록을 보존하고, 버전이 다르거나 손상된 파일·취소·재시도도 다룬다. 내보내는 파일에는 로그인 자격 증명을 담지 않는다. 첫날 매매 직후와 나이 전환 직전의 저장을 각각 옮겨 현금·주식·장부·약속을 대조한다. [2.0 저장](../../src/ui/chapterStore.ts) · [2.0 순위표 계정](../../src/ui/chapterAccount.ts)
+- [ ] **순위표와 로그인.** 현재 2.0 순위 API 주소는 웹 호스트를 기준으로 결정된다. 앱에서 명시적으로 API 환경을 연결하고 인증·패스키의 도메인 및 플랫폼 연결을 점검한다. 오프라인 게스트, 연결 복구, 로그인 완주, 순위 등록을 각각 확인한다. 웹에서 가져온 판의 순위 등록 조건도 기존 검증 기록에 맞춰 정한다. [2.0 순위 API](../../src/net/lifeVerification.ts) · [랭킹 인수인계](asset-ranking.md)
+- [ ] **실기기 회귀.** iPhone·Android에서 첫 설치 및 앱 업데이트 후 저장, 시스템 공유와 게임 링크 복귀, 음향·화면 안전 영역을 확인한다. iPhone Safari·Android Chrome 홈 화면 아이콘과 카카오톡·문자 링크 미리보기는 웹 실기기 검수에 함께 넣는다. [2.0 플레이 흐름 검수 기준](../../docs/game-2.0/play-flow-guidelines.md)
+
+## 3. 빌드와 병행할 스토어 준비
+
+- [ ] **개발자 계정.** Apple Developer와 Google Play Console의 계정 소유자·개인/조직 유형·앱 ID·서명 권한을 확인한다. 새 개인 Google Play 계정의 기기 인증 조건이 표시되면 계정 소유자가 실제 Android 기기로 진행한다. 신규 개인 계정의 공개 테스트 요건이 적용되면 테스터 12명의 연속 14일 비공개 테스트를 일정에 포함한다. 서명 키와 계정 토큰은 승인된 보관처로 이동하고 저장소에는 재발급·접근 절차를 남긴다. [Apple Developer](https://developer.apple.com/programs/) · [Google 기기 인증](https://support.google.com/googleplay/android-developer/answer/14316361) · [Google 비공개 테스트](https://support.google.com/googleplay/android-developer/answer/14151465)
+- [ ] **한국 등급분류.** 제출판에 포함되는 가상 주식 매매와 주말 경마의 게임 원화 베팅·배당을 영상과 재화 흐름으로 정리한다. 실제 콘텐츠 기준으로 스토어 설문에 답하고 웹·iOS·Android의 한국 등급분류 경로와 등급분류번호 필요 여부를 확인한다. [주말 경마 설계](../../docs/game-2.0/game-design.md#주말-경마장) · [Apple 한국 등급 기준](https://developer.apple.com/kr/help/app-store-connect/reference/app-information/app-and-compliance-information/) · [Google Play 한국 배포 요건](https://support.google.com/googleplay/android-developer/answer/6223646)
+- [ ] **개인정보와 지원.** 최종 앱에서 실제 수집하는 계정·닉네임·순위·분석 데이터를 확인해 개인정보처리방침, 문의처, Apple 앱 개인정보와 Google Play 데이터 보안을 일치시킨다. 가입을 제공하는 출시판은 앱 내 계정 삭제를 준비하고, Google Play용 웹 삭제 요청 경로를 공개한다. 검수는 계정 생성부터 삭제 및 관련 데이터 처리까지 포함한다. [Apple 앱 개인정보](https://developer.apple.com/app-store/app-privacy-details/) · [Apple 계정 삭제](https://developer.apple.com/go/?id=ar-ad-support) · [Google 계정 삭제](https://support.google.com/googleplay/android-developer/answer/13327111)
+- [ ] **등록과 테스트 배포.** A안 아이콘, 출시 후보 화면의 스크린샷, Google Play 홍보 그래픽, 한국어 소개와 심사 메모를 준비한다. 스토어 콘솔에서 연령 등급과 Google Play의 타깃 연령·광고 여부·금융 기능 양식을 실제 앱에 맞춰 작성한다. 서명한 Android AAB를 Play 내부 테스트와 필요한 비공개 트랙으로, iOS 빌드를 TestFlight로 배포한다. 게임의 첫날·매매·결산·이어하기와 계정 기능을 실제 배포 후보에서 재검수하고, 통과한 빌드를 제출한다. [Apple 심사 준비](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review) · [Google Play 등록 이미지](https://support.google.com/googleplay/android-developer/answer/9866151) · [Google Play 금융 기능 양식](https://support.google.com/googleplay/android-developer/answer/13849271)
+
+## 작업 PC를 다시 바꿀 때
+
+- 해당 기능 인수인계에 브랜치·커밋·PR, 설치와 빌드 명령, 테스트한 플랫폼·기기·빌드, 통과·실패·미검증, 바로 다음 작업을 남겨 원격에 푸시한다. 기기 캡처는 다음 PC에서도 열 수 있도록 프로젝트나 접근 가능한 PR에 연결한다.
+- 기능마다 최신 `origin/main`의 별도 워크트리에서 작업한다. 웹 배포 상태와 변경 이력은 [HANDOFF.md](../../HANDOFF.md), 전체 우선순위는 [메인 인수인계](../main.md)에서 확인한다.

@@ -32,6 +32,48 @@ const CURRENCY_SWAP: EventTemplate = {
   },
 };
 
+const CURRENCY_SWAP_WITH_FOLLOW_UPS: EventTemplate = {
+  ...CURRENCY_SWAP,
+  stages: {
+    swap: { ...CURRENCY_SWAP.stages.swap!, next: [{ to: 'funding', p: 1 }] },
+    funding: {
+      headline: true,
+      tag: '후속 보도',
+      title: '은행·증권 외화 조달 숨통',
+      body: '은행·증권의 외화 조달이 나아졌다. 항공주는 숨을 고른다.',
+      after: [1, 1],
+      tradingMinute: 10 * 60 + 40,
+      impactOverride: {
+        sectors: { finance: 0.023 },
+        stocks: {
+          'hanmaeum-sec': 0.046, 'eutteum-bank': 0.032, 'dundeun-bank': 0.028,
+          'jebi-air': -0.028, 'blue-sky-air': -0.023, 'hannuri-air': -0.018,
+        },
+      },
+      shock: 0.78,
+      impact: 0.5,
+      next: [{ to: 'exchange-rate', p: 1 }],
+    },
+    'exchange-rate': {
+      headline: true,
+      tag: '후속 보도',
+      title: '원화 강세에 업종별 희비',
+      body: '원화 강세로 항공·수입 유통의 비용은 줄고 수출주는 역풍을 맞았다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 5,
+      impactOverride: {
+        stocks: {
+          'jebi-air': 0.067, 'blue-sky-air': 0.052, 'hannuri-air': 0.046,
+          'myeonse-kingdom': 0.059, 'keun-mart': 0.052,
+          'hanbit-semi': -0.041, 'mirae-chips': -0.063, 'himchan-motor': -0.045, 'mulgwang-cosmetic': -0.048,
+        },
+      },
+      shock: 0.82,
+      impact: 0.7,
+    },
+  },
+};
+
 const CREDIT_CRUNCH: EventTemplate = {
   id: 'credit-crunch',
   name: '신용 경색',
@@ -462,8 +504,53 @@ const EMERGENCY_MARKET_REOPEN: EventTemplate = {
   },
 };
 
+const LATE_BATTERY_ORDERS: EventTemplate = {
+  ...BATTERY_ORDERS,
+  stages: {
+    ...BATTERY_ORDERS.stages,
+    approval: {
+      ...BATTERY_ORDERS.stages.approval!,
+      impactOverride: {
+        ...BATTERY_ORDERS.stages.approval!.impactOverride,
+        stocks: { 'beongae-battery': 0.081, 'yanggeuk-material': 0.087 },
+      },
+      impact: 4.2,
+    },
+    order: {
+      ...BATTERY_ORDERS.stages.order!,
+      impactOverride: {
+        ...BATTERY_ORDERS.stages.order!.impactOverride,
+        stocks: { 'beongae-battery': 0.127, 'yanggeuk-material': 0.132 },
+      },
+    },
+  },
+};
+
+const CREDIT_CRUNCH_START = { template: CREDIT_CRUNCH.id, date: '2032-03-08', minute: 10 * 60 + 10 };
+const TRAVEL_REOPENING_START = { template: TRAVEL_REOPENING.id, date: '2042-03-04', minute: 10 * 60 + 20 };
+const OIL_SUPPLY_SHOCK_START = { template: OIL_SUPPLY_SHOCK.id, date: '2052-03-05', minute: 10 * 60 + 40 };
+const FUND_LIQUIDATION_START = { template: FUND_LIQUIDATION.id, date: '2064-03-06', minute: 11 * 60 + 15 };
+const LATE_EMERGENCY_CLOSURE = { date: '2064-08-28', name: '거래소 임시 휴장' };
+const LATE_EMERGENCY_MARKET_REOPEN: EventTemplate = {
+  ...EMERGENCY_MARKET_REOPEN,
+  stages: {
+    ...EMERGENCY_MARKET_REOPEN.stages,
+    recovery: {
+      ...EMERGENCY_MARKET_REOPEN.stages.recovery!,
+      closedDay: { date: LATE_EMERGENCY_CLOSURE.date, minute: 12 * 60 },
+    },
+    reopen: {
+      ...EMERGENCY_MARKET_REOPEN.stages.reopen!,
+      impactOverride: {
+        sectors: { travel: -0.139, consumer: -0.055 },
+        stocks: { 'jebi-air': -0.120, 'keun-mart': -0.087, 'pureun-gas': 0.099, 'gureum-storage': 0.089 },
+      },
+    },
+  },
+};
+
 /** 29세부터 67세까지 장마다 추가되는 사건, 일정, 거래소 임시 휴장 자료. */
-export const LIFE_MARKET_SERIES_EVENTS: readonly [
+export const PREVIOUS_LIFE_MARKET_SERIES_EVENTS: readonly [
   LifeMarketSeriesEvents, LifeMarketSeriesEvents, LifeMarketSeriesEvents, LifeMarketSeriesEvents, LifeMarketSeriesEvents,
 ] = [
   {
@@ -474,7 +561,7 @@ export const LIFE_MARKET_SERIES_EVENTS: readonly [
   {
     templates: [CREDIT_CRUNCH, BATTERY_ORDERS],
     schedule: [
-      { template: CREDIT_CRUNCH.id, date: '2032-03-08', minute: 10 * 60 + 10 },
+      CREDIT_CRUNCH_START,
       { template: BATTERY_ORDERS.id, date: '2032-07-06', minute: 10 * 60 + 30 },
     ],
     closures: [],
@@ -482,7 +569,7 @@ export const LIFE_MARKET_SERIES_EVENTS: readonly [
   {
     templates: [TRAVEL_REOPENING, EXPORT_PERMITS],
     schedule: [
-      { template: TRAVEL_REOPENING.id, date: '2042-03-04', minute: 10 * 60 + 20 },
+      TRAVEL_REOPENING_START,
       { template: EXPORT_PERMITS.id, date: '2042-07-08', minute: 11 * 60 + 10 },
     ],
     closures: [],
@@ -490,7 +577,7 @@ export const LIFE_MARKET_SERIES_EVENTS: readonly [
   {
     templates: [OIL_SUPPLY_SHOCK, INDEX_INCLUSION],
     schedule: [
-      { template: OIL_SUPPLY_SHOCK.id, date: '2052-03-05', minute: 10 * 60 + 40 },
+      OIL_SUPPLY_SHOCK_START,
       { template: INDEX_INCLUSION.id, date: '2052-07-09', minute: 10 * 60 + 15 },
     ],
     closures: [],
@@ -498,9 +585,40 @@ export const LIFE_MARKET_SERIES_EVENTS: readonly [
   {
     templates: [FUND_LIQUIDATION, EMERGENCY_MARKET_REOPEN],
     schedule: [
-      { template: FUND_LIQUIDATION.id, date: '2064-03-06', minute: 11 * 60 + 15 },
+      FUND_LIQUIDATION_START,
       { template: EMERGENCY_MARKET_REOPEN.id, date: '2064-07-07', minute: 14 * 60 + 20 },
     ],
     closures: [{ date: '2064-07-08', name: '거래소 임시 휴장' }],
+  },
+];
+
+const [, creditMarket, travelMarket, oilMarket] = PREVIOUS_LIFE_MARKET_SERIES_EVENTS;
+
+export const LIFE_MARKET_SERIES_EVENTS: typeof PREVIOUS_LIFE_MARKET_SERIES_EVENTS = [
+  {
+    templates: [CURRENCY_SWAP_WITH_FOLLOW_UPS],
+    schedule: [{ template: CURRENCY_SWAP_WITH_FOLLOW_UPS.id, date: '2026-07-13', minute: 11 * 60 + 20 }],
+    closures: [],
+  },
+  {
+    ...creditMarket,
+    templates: [CREDIT_CRUNCH, LATE_BATTERY_ORDERS],
+    schedule: [CREDIT_CRUNCH_START, { template: LATE_BATTERY_ORDERS.id, date: '2032-08-23', minute: 10 * 60 + 30 }],
+  },
+  {
+    ...travelMarket,
+    schedule: [TRAVEL_REOPENING_START, { template: EXPORT_PERMITS.id, date: '2042-09-02', minute: 11 * 60 + 10 }],
+  },
+  {
+    ...oilMarket,
+    schedule: [OIL_SUPPLY_SHOCK_START, { template: INDEX_INCLUSION.id, date: '2052-08-26', minute: 10 * 60 + 15 }],
+  },
+  {
+    templates: [FUND_LIQUIDATION, LATE_EMERGENCY_MARKET_REOPEN],
+    schedule: [
+      FUND_LIQUIDATION_START,
+      { template: LATE_EMERGENCY_MARKET_REOPEN.id, date: '2064-08-27', minute: 14 * 60 + 20 },
+    ],
+    closures: [LATE_EMERGENCY_CLOSURE],
   },
 ];

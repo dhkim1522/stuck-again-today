@@ -1,4 +1,4 @@
-import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousSeriesLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import type { EventState, NewsItem } from '../../src/engine/events.ts';
@@ -8,6 +8,7 @@ import { World, type WorldDay } from '../../src/engine/world.ts';
 export const currentMarketManifest = JSON.stringify(lifeMarkets);
 export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket[]> = new Map([
   [currentMarketManifest, lifeMarkets],
+  [JSON.stringify(previousSeriesLifeMarkets), previousSeriesLifeMarkets],
   [JSON.stringify(previousAiLifeMarkets), previousAiLifeMarkets],
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);

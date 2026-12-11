@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
-import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousSeriesLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../src/data/time.ts';
@@ -39,6 +39,7 @@ const privateBeforeRanking = { runId: randomUUID(), token: newToken() };
 const currentMarketSet = JSON.stringify(lifeMarkets);
 const aiMarketSet = JSON.stringify(previousAiLifeMarkets);
 const previousMarketSet = JSON.stringify(previousBalancedLifeMarkets);
+const previousSeriesMarketSet = JSON.stringify(previousSeriesLifeMarkets);
 const migrations = new URL('../migrations/', import.meta.url);
 let dir: string | undefined;
 let platform: PlatformProxy<Pick<Env, 'DB'>> | undefined;
@@ -163,22 +164,28 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const balancedCreated = await newRun(previousBalancedLifeMarkets);
   expect(balancedCreated.status).toBe(201);
   const balancedClient: Run = await balancedCreated.json();
+  const seriesCreated = await newRun(previousSeriesLifeMarkets);
+  expect(seriesCreated.status).toBe(201);
+  const seriesClient: Run = await seriesCreated.json();
   await expectError(await newRun([lifeMarkets[0]!, ...previousAiLifeMarkets.slice(1)]), 400, 'bad-request');
+  await expectError(await newRun([lifeMarkets[0]!, ...previousSeriesLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun(previousLifeMarkets), 400, 'bad-request');
 
   const previous = { runId: randomUUID(), token: newToken() };
   const unknown = { runId: randomUUID(), token: newToken() };
   const altered = [{ ...previousBalancedLifeMarkets[0]!, entryDate: '2026-01-13' }, ...previousBalancedLifeMarkets.slice(1)];
   const fresh = freshLife();
-  const savedPrevious = freshLife(1, undefined, previousBalancedLifeMarkets[0]!);
-  for (const [run, manifest] of [[previous, previousMarketSet], [unknown, JSON.stringify(altered)]] as const) {
+  const savedPrevious = freshLife(1, undefined, previousSeriesLifeMarkets[0]!);
+  for (const [run, manifest] of [[previous, previousSeriesMarketSet], [unknown, JSON.stringify(altered)]] as const) {
     await env.DB.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
       .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, manifest, JSON.stringify(savedPrevious), now).run();
   }
 
   const stock = 'mirae-chips';
   const at = { day: fresh.clock.day, minute: TIME.preOpen + 1 };
-  const fixtures = [lifeMarkets[0]!, previousBalancedLifeMarkets[0]!, previousAiLifeMarkets[0]!].map(market => {
+  const editions = [lifeMarkets, previousSeriesLifeMarkets, previousBalancedLifeMarkets, previousAiLifeMarkets];
+  const fixtures = editions.map(([market]) => {
+    if (!market) throw new Error('Market fixture is empty');
     const { world } = openChapterMarket(market, HOLIDAYS);
     const day = world.day(at.day);
     const stocks = Object.fromEntries(Object.entries(day.stocks).map(([id, { prices: _prices, ...quote }]) => [id, quote]));
@@ -211,7 +218,7 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
 
   const buy = { kind: 'buy', at, stock, qty: 1 };
   // The previously persisted run and a stale client enrolling during rollout use the same asset.
-  for (const [run, index] of [[current, 0], [previous, 1], [balancedClient, 1], [aiClient, 2]] as const) {
+  for (const [run, index] of [[current, 0], [previous, 1], [seriesClient, 1], [balancedClient, 2], [aiClient, 3]] as const) {
     const fixture = fixtures[index]!;
     expect((await submit(run, 1, start)).status).toBe(200);
     expect((await submit(run, 2, { kind: 'work', at: fresh.clock })).status).toBe(200);
@@ -220,7 +227,7 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
     expect(await (await submit(run, 3, buy)).json()).toEqual({ seq: 3, finalNetWorth: null });
     const stored = await env.DB.prepare('SELECT state,markets FROM verified_lives WHERE id=?')
       .bind(run.runId).first<{ state: string; markets: string }>();
-    expect(stored?.markets).toBe([currentMarketSet, previousMarketSet, aiMarketSet][index]);
+    expect(stored?.markets).toBe(JSON.stringify(editions[index]));
     const updated: VerifiedLife = JSON.parse(stored!.state);
     expect(updated.account.seed).toBe(fixture.seed);
     expect(updated.account.ledger.at(-1)).toMatchObject({ kind: 'buy', stock, price: fixture.price, qty: 1 });
@@ -429,18 +436,21 @@ describe('ranking a verified life using D1', () => {
     const ownerLaterId = await record(40, '00000000-0000-0000-0000-000000000003');
     const otherMarket = await record(900_000, randomUUID(), LIFE_RULESET, previousMarketSet);
     const aiMarket = await record(800_000, randomUUID(), LIFE_RULESET, aiMarketSet);
+    const seriesMarket = await record(1_100_000, randomUUID(), LIFE_RULESET, previousSeriesMarketSet);
     const otherRules = await record(800_000, randomUUID(), 'other-rules');
     const negativeRun = await record(-10);
     const posted = [
       [otherTie, other], [ownerTie, owner], [ownerLaterId, owner],
       [await record(30), owner], [await record(0), zero], [negativeRun, negative],
-      [aiMarket, owner], [otherMarket, zero], [otherRules, negative],
+      [aiMarket, owner], [otherMarket, zero], [seriesMarket, owner], [otherRules, negative],
     ] as const;
     for (const [run, member] of posted) expect((await rank(run, member)).status).toBe(200);
     expect(await env.DB.prepare('SELECT markets FROM verified_life_rankings WHERE run_id=?')
       .bind(otherMarket.runId).first('markets')).toBe(previousMarketSet);
     expect(await env.DB.prepare('SELECT markets FROM verified_life_rankings WHERE run_id=?')
       .bind(aiMarket.runId).first('markets')).toBe(aiMarketSet);
+    expect(await env.DB.prepare('SELECT markets FROM verified_life_rankings WHERE run_id=?')
+      .bind(seriesMarket.runId).first('markets')).toBe(previousSeriesMarketSet);
     expect(await env.DB.prepare('SELECT run_id FROM verified_life_rankings WHERE user_id=? AND ruleset=? AND markets=?')
       .bind(owner.me.id, LIFE_RULESET, currentMarketSet).first()).toEqual({ run_id: ownerTie.runId });
     const entries = [

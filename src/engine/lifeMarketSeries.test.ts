@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { eventArtFor } from '../data/eventArt.ts';
 import { lifeMarkets } from '../data/lifeMarkets.ts';
 import { nextChapterBreakingAt } from '../ui/chapterBreaking.ts';
 import { detailedNewsAffectsStock } from '../ui/newsImpact.ts';
+import { chapterDeadline } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { todayConditions } from './conditions.ts';
 
@@ -9,7 +11,8 @@ vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const { newsBetween, recentNews } = await import('../ui/news.ts');
 
-const worlds = lifeMarkets.map(market => openChapterMarket(market).world);
+const chapters = lifeMarkets.map(market => openChapterMarket(market));
+const worlds = chapters.map(chapter => chapter.world);
 type ChapterWorld = (typeof worlds)[number];
 type StageTime = readonly [date: string, hour: number, minute: number, stage: string];
 
@@ -25,6 +28,7 @@ function checkStages(chapter: number, template: string, stages: readonly StageTi
     expect(headline, date).toHaveLength(1);
     const item = headline[0]!;
     expect(item).toMatchObject({ template, date, stage, minute: at.minute });
+    expect(source.news.filter(other => other.date === date && other.minute === at.minute)).toEqual([item]);
     expect(newsBetween(before, at, world).map(entry => entry.item)).toContainEqual(item);
     expect(recentNews(before, 1, world).flatMap(group => group.items).some(entry => entry.item.id === item.id)).toBe(false);
     const queue = { world, seen: [], breaking: { day, minute: 7 * 60, ids: ['earlier-news'] } };
@@ -47,8 +51,10 @@ function earlierClose(world: ChapterWorld, stock: string, day: number) {
 }
 
 describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
-  it('2. 통화스와프는 전 업종을 끌어올리고 금융·여행·유통에 더 크게 반영된다', () => {
-    const [swap] = checkStages(0, 'currency-swap', [['2026-04-07', 11, 20, 'swap']]);
+  it('2. 통화스와프 급등 뒤 금융권 조달과 환율 후속 보도에 업종별로 반응한다', () => {
+    const [swap, funding, exchangeRate] = checkStages(0, 'currency-swap', [
+      ['2026-07-13', 11, 20, 'swap'], ['2026-07-14', 10, 40, 'funding'], ['2026-07-16', 11, 5, 'exchange-rate'],
+    ]);
     const shifts = worlds[0]!.stocks.map(stock => swap!.shift(stock.id)).sort((a, b) => a - b);
     expect(shifts.filter(change => change > 0).length).toBeGreaterThan(90);
     expect(shifts[50]).toBeGreaterThan(0.04);
@@ -56,6 +62,20 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
     expect(swap!.shift('jebi-air')).toBeGreaterThan(0.18);
     expect(swap!.shift('keun-mart')).toBeGreaterThan(0.08);
     expect(swap!.shift('hanbit-semi')).toBeLessThan(0.04);
+    expect(funding!.at.day - swap!.at.day).toBe(1);
+    expect(exchangeRate!.at.day - swap!.at.day).toBe(3);
+    expect(funding!.shift('hanmaeum-sec')).toBeGreaterThan(0.04);
+    expect(funding!.shift('eutteum-bank')).toBeGreaterThan(0.025);
+    expect(funding!.shift('jebi-air')).toBeLessThan(-0.01);
+    expect(funding!.shift('jebi-air')).toBeGreaterThan(-0.04);
+    expect(exchangeRate!.shift('jebi-air')).toBeGreaterThan(0.04);
+    expect(exchangeRate!.shift('myeonse-kingdom')).toBeGreaterThan(0.04);
+    expect(exchangeRate!.shift('mirae-chips')).toBeLessThan(-0.04);
+    expect(eventArtFor(swap!.item.template, swap!.item.stage)?.scene).toBe('govBrief');
+    for (const { item } of [funding!, exchangeRate!]) {
+      expect(eventArtFor(item.template, item.stage)?.scene).toBe('marketBoard');
+    }
+    expect(exchangeRate!.item.impact?.stocks).toMatchObject({ 'jebi-air': 1, 'myeonse-kingdom': 1, 'mirae-chips': -1 });
   });
 
   it('3. 연체에서 파산까지 저축은행 낙폭이 커지고 대출 문턱 보도에서 유통도 내린다', () => {
@@ -78,7 +98,7 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
   it('4. 시범 평가 뒤 양산과 발주 때 공급주가 앞서며 발주의 가치 반영은 여러 날 이어진다', () => {
     const world = worlds[1]!;
     const [trial, approval, order] = checkStages(1, 'battery-orders', [
-      ['2032-07-06', 10, 30, 'trial'], ['2032-07-08', 11, 30, 'approval'], ['2032-07-13', 10, 20, 'order'],
+      ['2032-08-23', 10, 30, 'trial'], ['2032-08-25', 11, 30, 'approval'], ['2032-08-30', 10, 20, 'order'],
     ]);
     const battery = 'beongae-battery';
     const material = 'yanggeuk-material';
@@ -109,7 +129,7 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
   });
 
   it('6. 수출 허가 재개는 출하 대기 기업의 주가에 즉시 반영된다', () => {
-    const [permit] = checkStages(2, 'export-permits', [['2042-07-08', 11, 10, 'permit']]);
+    const [permit] = checkStages(2, 'export-permits', [['2042-09-02', 11, 10, 'permit']]);
     expect(permit!.shift('hanbit-semi')).toBeGreaterThan(0.13);
     expect(permit!.shift('mirae-chips')).toBeGreaterThan(0.20);
     expect(permit!.shift('himchan-motor')).toBeGreaterThan(0.12);
@@ -132,8 +152,8 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
   it('8. 첫 편입과 최종 편입이 모두 대상 종목을 올리고 이후 수급이 잦아든다', () => {
     const world = worlds[3]!;
     const [announcement, first, final, settled] = checkStages(3, 'index-inclusion', [
-      ['2052-07-09', 10, 15, 'announcement'], ['2052-07-11', 14, 10, 'first'],
-      ['2052-07-16', 14, 10, 'final'], ['2052-07-17', 10, 20, 'settled'],
+      ['2052-08-26', 10, 15, 'announcement'], ['2052-08-28', 14, 10, 'first'],
+      ['2052-09-02', 14, 10, 'final'], ['2052-09-03', 10, 20, 'settled'],
     ]);
     for (const id of ['woozu-elec', 'gureum-storage', 'pyeonuijeom-24']) {
       expect(announcement!.shift(id)).toBeGreaterThan(0.02);
@@ -164,15 +184,15 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
   it('10. 휴장 기사가 날짜를 유지하고 재개장 첫 분에 피해주와 복구 관련주가 엇갈린다', () => {
     const world = worlds[4]!;
     const [closure, reopen] = checkStages(4, 'emergency-market-reopen', [
-      ['2064-07-07', 14, 20, 'closure'], ['2064-07-09', 8, 0, 'reopen'],
+      ['2064-08-27', 14, 20, 'closure'], ['2064-08-29', 8, 0, 'reopen'],
     ]);
-    expect(world.calendar.indexOf('2064-07-08')).toBe(-1);
+    expect(world.calendar.indexOf('2064-08-28')).toBe(-1);
     expect(reopen!.at.day).toBe(closure!.at.day + 1);
     const morning = { day: reopen!.at.day, minute: 7 * 60 };
     const articles = recentNews(morning, 2, world).flatMap(group => group.items);
     expect(articles.filter(({ item }) => item.template === reopen!.item.template)).toMatchObject([
-      { item: { story: closure!.item.story, stage: 'recovery', date: '2064-07-08', minute: 12 * 60, impact: { direction: 0 } } },
-      { item: { story: closure!.item.story, stage: 'closure', date: '2064-07-07' } },
+      { item: { story: closure!.item.story, stage: 'recovery', date: '2064-08-28', minute: 12 * 60, impact: { direction: 0 } } },
+      { item: { story: closure!.item.story, stage: 'closure', date: '2064-08-27' } },
     ]);
     expect(reopen!.shift('jebi-air')).toBeLessThan(-0.05);
     expect(reopen!.shift('keun-mart')).toBeLessThan(-0.05);
@@ -184,5 +204,18 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
     expect(dailyChange('keun-mart')).toBeLessThan(-0.06);
     expect(dailyChange('pureun-gas')).toBeGreaterThan(0.035);
     expect(dailyChange('gureum-storage')).toBeGreaterThan(0.06);
+  });
+
+  it.each(chapters.map((_chapter, i) => i))('장 %i에서 큰 기사 없는 기간은 125거래일 이하다', { timeout: 30_000 }, index => {
+    const { world, entryDay } = chapters[index]!;
+    const deadline = chapterDeadline(world.calendar, entryDay).day;
+    let gap = 0;
+    let longest = 0;
+    for (let day = entryDay; day <= deadline; day++) {
+      const { date, news } = world.day(day);
+      gap = news.some(item => item.headline && item.date === date) ? 0 : gap + 1;
+      longest = Math.max(longest, gap);
+    }
+    expect(longest).toBeLessThanOrEqual(125);
   });
 });

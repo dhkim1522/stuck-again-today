@@ -1,6 +1,7 @@
 // npm run build:chapters && node tests/chapter-market-shock-series-check.mjs
 // NEWS_SITE targets a deployed 2.0 build. NEWS_BUILD and NEWS_SHOTS override local paths.
 // NEWS_QUICK=1 covers currency swap and the full holiday route. A series id selects just that series.
+// NEWS_PREVIOUS_SERIES=1 replays the July closure in a save made before the schedule changed.
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
@@ -11,7 +12,8 @@ import { launch, sleep } from './lib/chrome.mjs';
 const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/market-shock-series');
 const site = process.env.NEWS_SITE ? new URL(process.env.NEWS_SITE).href : null;
-const quick = process.env.NEWS_QUICK;
+const previousSeries = process.env.NEWS_PREVIOUS_SERIES === '1';
+const quick = previousSeries ? 'emergency-market-reopen' : process.env.NEWS_QUICK;
 const endpoint = { host: '127.0.0.1', port: 0 };
 const initialReal = 1_800_000_000_000;
 const clockKey = 'market-shock-series-check-time';
@@ -22,32 +24,35 @@ const chart = '.stock-chart-canvas';
 const article = '.modal.nw';
 const database = 'stuck-again-today-chapters';
 const marketClosure = 'emergency-market-reopen';
-const closureAnchor = '2064-07-07';
-const closedDate = '2064-07-08';
-const reopenedDate = '2064-07-09';
+const closureAnchor = previousSeries ? '2064-07-07' : '2064-08-27';
+const closedDate = previousSeries ? '2064-07-08' : '2064-08-28';
+const reopenedDate = previousSeries ? '2064-07-09' : '2064-08-29';
+const koreanDate = date => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
 
 const events = [
-  { id: 'currency-swap', chapter: 1, anchor: '2026-04-07', stages: [
+  { id: 'currency-swap', chapter: 1, anchor: '2026-07-13', stages: [
     { offset: 0, at: 680, title: '통화스와프 전격 발표', art: 'govBrief', stocks: { 동현증권: 1, 제비항공: 1, 미래칩스: 0 } },
+    { offset: 1, at: 640, title: '은행·증권 외화 조달 숨통', art: 'marketBoard', stocks: { 동현증권: 1, 제비항공: -1 } },
+    { offset: 3, at: 665, title: '원화 강세에 업종별 희비', art: 'marketBoard', stocks: { 제비항공: 1, 면세왕국: 1, 미래칩스: -1 } },
   ] },
   { id: 'credit-crunch', chapter: 2, anchor: '2032-03-08', stages: [
     { offset: 4, at: 790, title: '비상장 금융사 파산', art: 'earningsMiss', stocks: { 금고저축은행: -1, 든든금융: -1 } },
   ] },
-  { id: 'battery-orders', chapter: 2, anchor: '2032-07-06', stages: [
+  { id: 'battery-orders', chapter: 2, anchor: '2032-08-23', stages: [
     { offset: 5, at: 620, title: '완성차 업체, 공급 발주 확정', art: 'flagSite', stocks: { 번개배터리: 1, 양극소재: 1 } },
   ] },
   { id: 'travel-reopening', chapter: 3, anchor: '2042-03-04', stages: [
     { offset: 2, at: 705, title: '이동 제한 조치 발표', art: 'govBrief', stocks: { 제비항공: -1, 진단키트나라: 1 } },
     { offset: 10, at: 680, title: '여행·공연 예약 다시 늘어', art: 'vacationCalendar', stocks: { 제비항공: 1, 진단키트나라: -1 } },
   ] },
-  { id: 'export-permits', chapter: 3, anchor: '2042-07-08', stages: [
+  { id: 'export-permits', chapter: 3, anchor: '2042-09-02', stages: [
     { offset: 0, at: 670, title: '수출 허가 전격 재개', art: 'memoryShipment', stocks: { 미래칩스: 1, 힘찬자동차: 1 } },
   ] },
   { id: 'oil-supply-shock', chapter: 4, anchor: '2052-03-05', stages: [
     { offset: 2, at: 685, title: '기상 악화로 원유 터미널 중단', art: 'oilSign', stocks: { 큰바다정유: 1, 푸른하늘항공: -1 } },
     { offset: 5, at: 780, title: '비축유 방출 발표', art: 'govBrief', stocks: { 큰바다정유: -1, 푸른하늘항공: 1 } },
   ] },
-  { id: 'index-inclusion', chapter: 4, anchor: '2052-07-09', stages: [
+  { id: 'index-inclusion', chapter: 4, anchor: '2052-08-26', stages: [
     { offset: 2, at: 850, title: '지수 첫 편입 진행', art: 'marketBoard', stocks: { 우주전자: 1, 구름저장소: 1 } },
     { offset: 5, at: 850, title: '지수 최종 편입 진행', art: 'marketBoard', stocks: { 우주전자: 1, 구름저장소: 1 } },
   ] },
@@ -93,13 +98,22 @@ try {
   await fixture.goto(local + 'fixture', 150);
   await browser.send('Page.bringToFront');
   await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `Date.now = () => Number(sessionStorage.getItem(${JSON.stringify(clockKey)}) ?? ${initialReal})`,
+    source: `const liveFetch = window.fetch.bind(window);
+      window.fetch = (request, ...options) => {
+        const target = new URL(typeof request === 'string' || request instanceof URL ? request : request.url, location.href);
+        return target.pathname.startsWith('/api/life-')
+          ? Promise.resolve(new Response('{}', { status: 503 }))
+          : liveFetch(request, ...options);
+      };
+      Date.now = () => Number(sessionStorage.getItem(${JSON.stringify(clockKey)}) ?? ${initialReal});`,
   });
   await resize(390);
 
+  if (!quick || quick === '1') await checkNewGame();
   for (const event of events.filter(({ id }) => selected(id))) {
     for (const stage of event.stages) await checkSession(event, stage);
   }
+  if (selected('currency-swap')) await checkSwapDecision();
   if (selected(marketClosure)) await checkClosure();
   console.log(`시장 급등·급락 출시 빌드 브라우저 검사 통과 (${url})`);
 } catch (error) {
@@ -109,6 +123,27 @@ try {
   browser?.close();
   await app?.close();
   await source?.close();
+}
+
+async function checkNewGame() {
+  step = '새 게스트 게임과 최초 출근';
+  const expected = await fixture.eval(`import('/src/data/lifeMarkets.ts').then(({ lifeMarkets }) => lifeMarkets[0])`);
+  await browser.goto(url, 250);
+  await press('.lobby-start');
+  await press('#player-name');
+  await browser.send('Input.insertText', { text: '시장검수' });
+  await press('.lobby-name [type=submit]');
+  await press('.opening .skip');
+  await press('.character-setup-start');
+  await clock(420, '1월 12일');
+  await press('button.daily-work');
+  await clock(480, '1월 12일');
+  const progress = await stored();
+  assert.equal(progress.age, 29);
+  assert.deepEqual(progress.market, expected, '새 게스트는 변경된 시장 일정에서 시작한다');
+  assert.deepEqual(orders(progress), []);
+  await shotBoth('new-game-first-office');
+  console.log(`29세 새 게스트 최초 출근 · ${progress.market.dataVersion}`);
 }
 
 async function checkSession(event, stage) {
@@ -122,10 +157,11 @@ async function checkSession(event, stage) {
   // The timed announcement can appear as a breaking-news dialog before the player enters the feed.
   await dismissArticle(stage.title);
   await readFeedArticle(stage, state.date);
-  if (event.id === 'currency-swap') await shotBoth('currency-swap-article');
+  if (event.id === 'currency-swap') await shotBoth(`currency-swap-${stage.offset}-article`);
   const quotes = await relatedQuotes(stage.stocks, stage.at + 1);
-  if (event.id === 'currency-swap') {
+  if (event.id === 'currency-swap' && stage.offset === 0) {
     assert.ok(quotes.동현증권 > quotes.미래칩스 && quotes.제비항공 > quotes.미래칩스, '금융·여행 반응이 수출 종목보다 크다');
+    assert.ok(quotes.동현증권 >= .10 && quotes.제비항공 >= .10, '첫 기사에서 금융·항공이 두 자릿수로 오른다');
     await openStock('제비항공');
     await shotBoth('currency-swap-airline');
   }
@@ -133,20 +169,70 @@ async function checkSession(event, stage) {
   console.log(`${state.age}세 ${state.date} ${timeText(stage.at + 1)} ${stage.title} · ${moves(quotes)}`);
 }
 
+async function checkSwapDecision() {
+  const swap = events.find(({ id }) => id === 'currency-swap');
+  const [, funding, currency] = swap.stages;
+  const startAt = funding.at + 1;
+  const followupAt = currency.at + 1;
+  for (const buy of [true, false]) {
+    step = `29세 외화 조달 기사 이후 제비항공 ${buy ? '1주 매수' : '관망'} 후 이어하기`;
+    const state = await start({
+      id: swap.id, chapter: swap.chapter, anchor: swap.anchor, offset: funding.offset, minute: startAt,
+    });
+    await openNews();
+    await readFeedArticle(funding, state.date);
+    await relatedQuotes(funding.stocks, startAt);
+    await openStock('제비항공');
+    const entryPrice = await stockPrice(startAt);
+    if (buy) await buyOne(entryPrice);
+    const order = { day: state.day, minute: startAt, kind: 'buy', stock: 'jebi-air', qty: 1, price: entryPrice, amount: -entryPrice };
+    assert.deepEqual(orders(await stored()), buy ? [order] : []);
+
+    // The game clock runs from 07:00 to 26:00 per trading day. Advancing the guest clock
+    // through the intermediate day exercises the ordinary return summary and settlement.
+    await advanceMinutes((currency.offset - funding.offset) * 19 * 60 + followupAt - startAt);
+    await resume();
+    await clock(followupAt, '7월 16일');
+    if (await browser.eval('!!document.querySelector(".back-summary-actions")')) {
+      await press('.back-summary-actions button:last-child');
+    }
+    if (await browser.eval('!!document.querySelector(".settle-btns")')) {
+      await press('.settle-btns button', '닫기');
+    }
+    await openNews();
+    await readFeedArticle(currency, '2026-07-16');
+    await relatedQuotes(currency.stocks, followupAt);
+    await openStock('제비항공');
+    const followupPrice = await stockPrice(followupAt);
+    const returned = await stored();
+    assert.ok(returned.account.days.some(day => day.day === state.day + 1), '그사이 거래일의 결산을 이어 받는다');
+    assert.deepEqual(orders(returned), buy ? [order] : []);
+    assert.equal(returned.account.holdings['jebi-air']?.qty ?? 0, buy ? 1 : 0);
+    if (buy) {
+      const pnl = (followupPrice - entryPrice).toLocaleString('ko-KR');
+      const priceText = (await present(detail)).replaceAll('−', '-');
+      assert.ok(priceText.includes(pnl + '원'), '후속 기사 시세가 보유 평가 손익에 반영된다');
+    }
+    await browser.eval(`document.querySelector('${detail} .stock-hold')?.scrollIntoView({ block: 'nearest' })`);
+    await shotBoth(`currency-swap-${buy ? 'holding' : 'watching'}`);
+    console.log(`29세 외화 조달 보도 뒤 ${buy ? '1주 매수' : '관망'} · ${entryPrice}원 → ${followupPrice}원 · 이어하기 및 손익 확인`);
+  }
+}
+
 async function checkClosure() {
   const options = { id: marketClosure, chapter: 5, anchor: closureAnchor, offset: 0, closedDate };
-  step = '67세 7/7 임시 휴장 예고';
+  step = `67세 ${closureAnchor} 임시 휴장 예고`;
   await start({ ...options, minute: 861 });
   await openNews();
   await readFeedArticle(closureNotice, closureAnchor);
   assert.match(await browser.eval(`document.querySelector('${article} .txt').textContent`), /내일 하루 임시 휴장/);
   await dismissArticle(closureNotice.title);
 
-  step = '67세 7/7 결산과 잠자기 → 7/9 07:00 휴장 요약';
+  step = `67세 ${closureAnchor} 결산과 잠자기 → ${reopenedDate} 07:00 휴장 요약`;
   const previous = await start({ ...options, minute: 1200, holding: 'jebi-air', settlement: true });
-  assert.equal(previous.closedIndex, -1, '7/8은 거래일 번호가 없다');
-  assert.equal(previous.following, reopenedDate, '7/7 다음 거래일은 7/9');
-  await clock(1200, '7월 7일');
+  assert.equal(previous.closedIndex, -1, '임시 휴장일은 거래일 번호가 없다');
+  assert.equal(previous.following, reopenedDate, '휴장일을 건너뛰고 재개장한다');
+  await clock(1200, koreanDate(closureAnchor));
   const settlement = await present('.settle-modal');
   assert.match(settlement, /제비항공/);
   await press('.settle-btns button', '닫기');
@@ -155,9 +241,9 @@ async function checkClosure() {
   await press('button.sleep', '잠자기');
   const summary = '.back [aria-label="휴장 요약"]';
   await present(summary);
-  await clock(420, '7월 9일');
+  await clock(420, koreanDate(reopenedDate));
   const summaryHeader = await present(summary + ' .m');
-  assert.match(summaryHeader, /7월 8일/);
+  assert.ok(summaryHeader.includes(koreanDate(closedDate)), '휴장 요약에 실제 휴장일이 나온다');
   assert.equal(previous.closedReason, '거래소 임시 휴장');
   assert.match(summaryHeader, /거래소 임시 휴장/);
   await shotBoth('market-closure-summary');
@@ -168,7 +254,7 @@ async function checkClosure() {
   await waitFor(`!document.querySelector('${article}')`, '휴장 기사에서 요약으로');
   await press('.back-summary-actions button:last-child');
 
-  step = '67세 7/9 07:00 개장 전과 08:01 재개장';
+  step = `67세 ${reopenedDate} 07:00 개장 전과 08:01 재개장`;
   const morning = await stored();
   assert.equal(morning.play.clock.game.day, previous.day + 1);
   assert.equal(morning.play.clock.game.minute, 420);
@@ -185,20 +271,43 @@ async function checkClosure() {
   await press(`${detail} .trade-header button:first-child`);
   await closeSheet();
   await press('button', '하루 시작하기');
-  await clock(480, '7월 9일');
+  await clock(480, koreanDate(reopenedDate));
   await openNews();
   assert.equal(await browser.eval(`(${findNews})(${JSON.stringify(reopening.title)})?.date`), undefined, '08:00에는 첫 분봉이 아직 공개되지 않았다');
   await advanceMinutes(1);
-  await clock(481, '7월 9일');
+  await clock(481, koreanDate(reopenedDate));
   await dismissArticle(reopening.title);
   await readFeedArticle(reopening, reopenedDate);
   await shotBoth('market-reopen-article');
 
-  step = '67세 7/9 실제 체결과 재접속·결산';
+  step = `67세 ${reopenedDate} 실제 체결과 재접속·결산`;
   const quotes = await relatedQuotes({ 제비항공: -1, 푸른가스: 1 }, 481);
   assert.ok(Object.values(quotes).some(move => move > 0) && Object.values(quotes).some(move => move < 0), '재개장 첫 거래가에서 업종별 방향이 갈린다');
   await openStock('제비항공');
   const price = await stockPrice(481);
+  await buyOne(price, 'market-reopen-bought');
+  const bought = await stored();
+  const expectedOrder = { day: previous.day + 1, minute: 481, kind: 'buy', stock: 'jebi-air', qty: 1, price, amount: -price };
+  assert.deepEqual(orders(bought), [...orders(morning), expectedOrder]);
+  assert.equal(bought.account.cash, morning.account.cash - price);
+  assert.equal(bought.account.holdings['jebi-air'].qty, 2);
+  await resume();
+  await clock(481, koreanDate(reopenedDate));
+  const reconnected = await stored();
+  assert.deepEqual(orders(reconnected), orders(bought));
+  assert.deepEqual(reconnected.account.holdings, bought.account.holdings);
+  assert.equal(reconnected.account.cash, bought.account.cash);
+  await advanceMinutes(1200 - 481);
+  await clock(1200, koreanDate(reopenedDate));
+  assert.match(await present('.settle-modal'), /제비항공/);
+  const closed = await stored();
+  const reopeningSettlement = closed.account.days.find(day => day.day === previous.day + 1);
+  assert.equal(reopeningSettlement.holdings.find(item => item.stock === 'jebi-air').qty, 2);
+  assert.deepEqual(orders(closed), orders(bought));
+  console.log(`67세 ${closedDate} ${previous.closedReason} → ${reopenedDate} 08:01 ${moves(quotes)} · 제비항공 1주 ${price}원 체결 및 이어하기·결산`);
+}
+
+async function buyOne(price, screenshot) {
   await press(`${detail} .acts button`, '매수');
   await press('.trade-order input');
   await browser.send('Input.insertText', { text: '1' });
@@ -206,27 +315,8 @@ async function checkClosure() {
   const receipt = await present('.trade-done');
   assert.match(receipt, /1주를 매수했어요/);
   assert.ok(receipt.includes(price.toLocaleString('ko-KR') + '원'), '시세와 실제 체결가가 같다');
-  await shotBoth('market-reopen-bought');
+  if (screenshot) await shotBoth(screenshot);
   await press('.trade-done .acts button', '확인');
-  const bought = await stored();
-  const expectedOrder = { day: previous.day + 1, minute: 481, kind: 'buy', stock: 'jebi-air', qty: 1, price, amount: -price };
-  assert.deepEqual(orders(bought), [...orders(morning), expectedOrder]);
-  assert.equal(bought.account.cash, morning.account.cash - price);
-  assert.equal(bought.account.holdings['jebi-air'].qty, 2);
-  await resume();
-  await clock(481, '7월 9일');
-  const reconnected = await stored();
-  assert.deepEqual(orders(reconnected), orders(bought));
-  assert.deepEqual(reconnected.account.holdings, bought.account.holdings);
-  assert.equal(reconnected.account.cash, bought.account.cash);
-  await advanceMinutes(1200 - 481);
-  await clock(1200, '7월 9일');
-  assert.match(await present('.settle-modal'), /제비항공/);
-  const closed = await stored();
-  const julyNinth = closed.account.days.find(day => day.day === previous.day + 1);
-  assert.equal(julyNinth.holdings.find(item => item.stock === 'jebi-air').qty, 2);
-  assert.deepEqual(orders(closed), orders(bought));
-  console.log(`67세 ${closedDate} ${previous.closedReason} → ${reopenedDate} 08:01 ${moves(quotes)} · 제비항공 1주 ${price}원 체결 및 이어하기·결산`);
 }
 
 async function relatedQuotes(stocks, minute) {
@@ -348,7 +438,7 @@ async function shotBoth(name) {
 }
 
 async function start(options) {
-  const { progress, ...info } = await fixture.eval(`(${seed})(${JSON.stringify(options)}, ${initialReal})`);
+  const { progress, ...info } = await fixture.eval(`(${seed})(${JSON.stringify({ ...options, previousSeries })}, ${initialReal})`);
   await browser.goto(site ?? local + 'fixture', 180);
   if (site) await waitFor('!!document.querySelector(".lobby-start, .lobby-continue")', 'NEWS_SITE 진입');
   await browser.eval(`sessionStorage.removeItem(${JSON.stringify(clockKey)})`);
@@ -368,14 +458,15 @@ function stored() {
 }
 
 async function seed(options, real) {
-  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
+  const [{ lifeMarkets, previousSeriesLifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
     { newGame, playState }, { sync, buy, CHAPTER_TRADE_RULES }, { chapterDeadline, LIFE_AGES }, { dateToEpochDay }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
     import('/src/engine/chapterLife.ts'), import('/src/engine/calendar.ts'),
   ]);
   const { anchor, chapter, closedDate, holding, id, minute, offset, settlement } = options;
-  const market = lifeMarkets[chapter - 1];
+  const markets = options.previousSeries ? previousSeriesLifeMarkets : lifeMarkets;
+  const market = markets[chapter - 1];
   const age = LIFE_AGES[chapter - 1];
   const { world } = openChapterMarket(market, HOLIDAYS);
   const calendar = world.calendar;
@@ -384,7 +475,7 @@ async function seed(options, real) {
   const at = { day, minute };
   const date = calendar.dateOf(day);
   const startCash = chapter === 5 ? 50_000_000 : game.account.cash;
-  const history = lifeMarkets.slice(0, chapter - 1).map((previous, index) => {
+  const history = markets.slice(0, chapter - 1).map((previous, index) => {
     const opened = openChapterMarket(previous, HOLIDAYS);
     const cutoff = chapterDeadline(opened.world.calendar, opened.entryDay);
     return {

@@ -490,7 +490,10 @@ export const EVENT_ART: Record<string, EventArt> = {
       },
     },
   },
-  'currency-swap': SERIES_GOV_BRIEF,
+  'currency-swap': {
+    ...SERIES_GOV_BRIEF,
+    stages: { funding: SERIES_MARKET_BOARD, 'exchange-rate': SERIES_MARKET_BOARD },
+  },
   'credit-crunch': {
     scene: 'centralBank',
     alt: '중앙은행 회의장에서 총재가 의사봉을 들고 있다.',

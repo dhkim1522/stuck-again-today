@@ -20,3 +20,9 @@
 - `node tests/chapter-intraday-announcements-check.mjs`로 390×844의 14:21 매수 및 14:22 매도와 320×568의 관망 경로를 재생한다. 실제 주식 화면에서 체결한 뒤 IndexedDB 커밋을 확인하고 다음 분을 진행한다. 속보 한도가 찬 상태의 종목·달력 링크, 원본 그림, 하단 조작, 이어하기와 뉴스 복귀를 확인한다. `NEWS_SITE`로 공개판, `NEWS_SHOTS`로 캡처 경로를 지정한다.
 - `node tests/chapter-scheduled-company-news-check.mjs`로 새 게임 진입과 미래칩스 자정 공개 및 아침 개장을 확인한다. `node tests/chapter-market-news-watercolors-check.mjs`로 선행 일반 기사, AI 예약 헤드라인과 합성 마감 기사 경로를 확인한다. [단위 검사](../../src/ui/scheduledCompanyNews.test.ts)에는 주가 규격과 다른 나이, 장부가 정리된 계좌, 관심 범위, 정규장 외 경계가 포함된다.
 - Node 22의 타입·단위 검사 640건, 출시 빌드와 독립 Chrome 390×844 매수·매도, 320×568 관망을 확인했다. 강철정밀을 별도로 재생해 10:54의 5주 매수와 10:55의 +4,500원 평가 손익, 정정된 본문을 확인했다. [발표 1분 전](../../docs/screens/game-2.0/intraday-announcements/delivery-pending-390.png) · [320px 배달이요](../../docs/screens/game-2.0/intraday-announcements/delivery-release-320.png) · [390px 강철정밀](../../docs/screens/game-2.0/intraday-announcements/steel-release-390.png)
+
+## 공개 반영
+
+- 시장 사건 열 편을 포함한 최신 `main`에서 Vitest 64개 파일 661건, 타입, 정적 빌드, 독립 Chrome의 양쪽 배달이요 경로, 강철정밀, 미래칩스, 29~67세 시장 사건의 장중 속보와 임시 휴장·재개·실제 주문을 확인했다. 세 장의 검수 캡처는 통합 빌드에서 재현한 화면과 바이트 단위로 같았다.
+- 2026-12-11 [PR #163](https://github.com/dhkim1522/stuck-again-today/pull/163)의 병합 커밋 `c79448f`를 [공개 2.0](https://stuck-again-today.dhplay.workers.dev/)에 배포했다. Worker 버전은 `10ea4adb-a10b-48d6-8614-8a0b4b8f2b03`이다. 공개 HTML·서비스 워커·매니페스트·주요 JS·CSS·실적 수채화 두 장을 검수 빌드와 대조했다.
+- 공개 주소에서 배달이요의 390×844 매수·매도, 320×568 관망과 기사 링크·이어하기·뉴스 복귀, 강철정밀 390×844에서 43,300원 5주와 발표 시점 44,200원·+4,500원 및 기사 본문을 확인했다. 실기기와 실제 소리 청감은 미검증이다.

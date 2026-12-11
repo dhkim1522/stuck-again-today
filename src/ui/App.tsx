@@ -63,7 +63,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
-import { dateLabel, won } from './format.ts';
+import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, unlock } from './sound.ts';
@@ -793,6 +793,8 @@ export function Play({ game, firstMorning, onLobby }: {
     return devFlags.includes('set') ? 'settings' : null;
   });
   const [scheduleReturn, setScheduleReturn] = useState<string>();
+  // The menu temporarily unmounts while an article is open.
+  const [readInSchedule, setReadInSchedule] = useState<string[]>([]);
   const moreCloser = useRef<(() => void) | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const testButton = useRef<HTMLButtonElement>(null);
@@ -800,6 +802,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const closeChapterPanel = () => {
     setChapterPanel(null);
     setScheduleReturn(undefined);
+    setReadInSchedule([]);
     (testPanelOpen ? testButton : moreButton).current?.focus({ preventScroll: true });
   };
   const openNote = (swap = false) => {
@@ -923,6 +926,7 @@ export function Play({ game, firstMorning, onLobby }: {
     if (chapterPanel && testPanelOpen === (panel === 'test')) return (moreCloser.current ?? closeChapterPanel)();
     if (open && (panel !== 'info' || !menuOverStockAvailable)) setOpen(false);
     setScheduleReturn(undefined);
+    setReadInSchedule([]);
     setChapterPanel(panel);
   };
   // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
@@ -1350,6 +1354,7 @@ export function Play({ game, firstMorning, onLobby }: {
       setSettings(null);
       setFw(null);
       setChapterPanel(null);
+      setReadInSchedule([]);
       setCardPv(null);
     }
   }, [anim]);
@@ -1446,6 +1451,8 @@ export function Play({ game, firstMorning, onLobby }: {
     stinger: special ? { id: special, key: `${special}:${t.day}` } : undefined,
   });
 
+  const chapterDate = chapterEdition ? gameCalendarDate(game.world.calendar, t) : undefined;
+
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
   const live = useRef({ sceneName, opt: undefined as ReturnType<typeof storyPropOptions>, clock: '', place: '', anim, homeScene, ff: ffShow });
   live.current = {
@@ -1453,7 +1460,7 @@ export function Play({ game, firstMorning, onLobby }: {
     opt: moment && rule?.moment ? storyPropOptions(game, t, moment, sceneName) : undefined,
     homeScene,
     clock: formatMinute(t.minute),
-    place: `${dateLabel(cond.date)} · ${place}`,
+    place: `${dateLabel(chapterDate ?? cond.date)} · ${place}`,
     anim,
     ff: ffShow,
   };
@@ -1497,6 +1504,12 @@ export function Play({ game, firstMorning, onLobby }: {
   const clockRef = useRef<HTMLSpanElement>(null);
   const placeRef = useRef<HTMLSpanElement>(null);
   const dateRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (!chapterDate || anim || choice || ffShow) return;
+    // Keep the HUD in sync with the schedule even between canvas frames.
+    if (clockRef.current) clockRef.current.textContent = formatMinute(t.minute);
+    if (dateRef.current) dateRef.current.textContent = dateLabel(chapterDate);
+  }, [chapterDate, t.minute, anim, choice, ffShow, raceOpen]);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
   const nightRef = useRef<HTMLDivElement>(null);
@@ -1520,6 +1533,7 @@ export function Play({ game, firstMorning, onLobby }: {
     let opt: unknown = L.opt;
     let clock = L.clock;
     let placeText = L.place;
+    let animatedDate: string | undefined;
     let ff = false;
     let zn = 0;
     if (choice?.phase === 'clock') {
@@ -1530,7 +1544,9 @@ export function Play({ game, firstMorning, onLobby }: {
         opt = choice.opt;
         placeText = choice.place;
       }
-      clock = formatMinute(advance(choice.receipt.from, choice.receipt.minutes * f).minute);
+      const at = advance(choice.receipt.from, choice.receipt.minutes * f);
+      clock = formatMinute(at.minute);
+      if (chapterEdition) animatedDate = gameCalendarDate(game.world.calendar, at);
       cut.current = { name, at: -1e9 };
     } else if (choice) {
       clock = formatMinute(choice.receipt.to.minute);
@@ -1540,7 +1556,9 @@ export function Play({ game, firstMorning, onLobby }: {
       name = L.ff.scene;
       opt = L.ff.opt;
       placeText = L.ff.place;
-      clock = formatMinute(now(game).minute);
+      const at = now(game);
+      clock = formatMinute(at.minute);
+      if (chapterEdition) animatedDate = gameCalendarDate(game.world.calendar, at);
       cut.current = { name, at: -1e9 };
     } else if (a?.work) {
       // 출근하기: 누른 장면 → (어두워짐) → 출근길, 시계가 08:00까지 빨리 감김 → (어두워짐) → 08:00 장면
@@ -1572,6 +1590,8 @@ export function Play({ game, firstMorning, onLobby }: {
       if (u < 7) {
         clock = formatMinute(m);
         placeText = `${dateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
+        if (chapterEdition) animatedDate = m === wake || a.fromDate === a.toDate
+          ? a.toDate : calendarDateTime(a.fromDate, m).date;
       }
       ff = u >= 2.4 && u <= 6.2;
       zn = u >= 2.4 && u < 5.6 ? 1 + (Math.floor((u - 2.4) / 0.42) % 3) : 0;
@@ -1597,7 +1617,7 @@ export function Play({ game, firstMorning, onLobby }: {
     const dot = placeText.indexOf(' · ');
     placeRef.current!.textContent = L.ff && !a ? '▶▶' : dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
     placeRef.current!.classList.toggle('ffing', !!L.ff && !a);
-    dateRef.current!.textContent = dot < 0 ? placeText : placeText.slice(0, dot);
+    dateRef.current!.textContent = animatedDate ? dateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
     return { name, opt };
@@ -2175,9 +2195,15 @@ export function Play({ game, firstMorning, onLobby }: {
           }}
         />
       ) : (
-        <ChapterMore game={game} t={t} tab={chapterPanel} stories={cond.events.ongoing} scheduleReturn={scheduleReturn}
+        <ChapterMore game={game} t={t} tab={chapterPanel} stories={cond.events.ongoing}
+          scheduleReturn={scheduleReturn} readInSchedule={readInSchedule}
           onTab={tab => { setScheduleReturn(undefined); setChapterPanel(tab); }}
-          onScheduleArticle={entry => openNews(entry, false, t.day)} onScheduleStock={openAnnouncementStock}
+          onScheduleArticle={(entry, missed) => {
+            if (missed && !readInSchedule.includes(entry.item.id)) {
+              setReadInSchedule([...readInSchedule, entry.item.id]);
+            }
+            openNews(entry, false, t.day);
+          }} onScheduleStock={openAnnouncementStock}
           closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby} />
       ))}
       {!anim && note && (

@@ -2,11 +2,12 @@ import {
   COMPANY_NEWS_SCHEDULE_RULES, FIXED_COMPANY_NEWS, INTRADAY_COMPANY_NEWS_BODY, type ScheduledCompanyNews,
 } from '../data/scheduledCompanyNews.ts';
 import { TIME } from '../data/time.ts';
-import { dateToEpochDay, epochDayToDate, weekday, WEEKDAY_NAMES } from '../engine/calendar.ts';
+import { dateToEpochDay, weekday, WEEKDAY_NAMES } from '../engine/calendar.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import { historyDay } from '../engine/marketHistory.ts';
 import type { Account, GameWorld, Holding } from '../engine/player.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
+import { calendarDateTime, gameCalendarDate } from './format.ts';
 import type { NewsEntry } from './news.ts';
 
 interface PublicationTime {
@@ -14,16 +15,8 @@ interface PublicationTime {
   minute: number;
 }
 
-function calendarTime(date: string, minute: number): PublicationTime {
-  return { date: epochDayToDate(dateToEpochDay(date) + Math.floor(minute / 1440)), minute: Math.floor(minute) % 1440 };
-}
-
-export function announcementDate(world: GameWorld, at: GameTime): string {
-  return calendarTime(world.calendar.dateOf(at.day), at.minute).date;
-}
-
 export function publicationTime({ item }: NewsEntry): PublicationTime {
-  return calendarTime(item.date, item.minute);
+  return calendarDateTime(item.date, item.minute);
 }
 
 export function publicationLabel({ date, minute }: PublicationTime): string {
@@ -68,7 +61,7 @@ function articlesOn(world: GameWorld, day: number): readonly NewsEntry[] {
 
 function isPublished(world: GameWorld, entry: NewsEntry, at: GameTime): boolean {
   if (entry.day > at.day) return false;
-  const today = calendarTime(world.calendar.dateOf(at.day), at.minute);
+  const today = calendarDateTime(world.calendar.dateOf(at.day), at.minute);
   const released = publicationTime(entry);
   return released.date < today.date || (released.date === today.date && released.minute <= today.minute);
 }
@@ -129,7 +122,7 @@ type AnnouncementScope = { stock?: string; following?: readonly string[]; public
 export function scheduledAnnouncements(
   world: GameWorld, seen: readonly string[], at: GameTime, scope: AnnouncementScope = {},
 ): Announcement[] {
-  const today = announcementDate(world, at);
+  const today = gameCalendarDate(world.calendar, at);
   const announcements: Announcement[] = [];
   const relevant = (id: string, stock: string) => scope.stock ? scope.stock === stock
     : seen.includes(id) || scope.following?.includes(stock);
@@ -168,6 +161,38 @@ export function scheduledAnnouncements(
   });
 }
 
+export function missedAnnouncements(
+  world: GameWorld, seen: readonly string[], at: GameTime, readInSchedule: readonly string[] = [],
+): NewsEntry[] {
+  const calendar = world.calendar;
+  const tradingDate = calendar.dateOf(at.day);
+  const today = gameCalendarDate(calendar, at);
+  const firstDay = today === tradingDate ? Math.max(0, at.day - 1) : at.day;
+  const firstDate = calendar.dateOf(firstDay);
+  const missed: NewsEntry[] = [];
+
+  // The preceding trading day's after-midnight publication can land on the first calendar date.
+  for (let day = Math.max(0, firstDay - 1); day <= at.day; day++) {
+    for (const entry of articlesOn(world, day)) {
+      const { item } = entry;
+      if (item.layer !== 'company' || item.tag !== '공식 발표' || !item.stock) continue;
+      const { date } = publicationTime(entry);
+      if (date < firstDate || date >= today || (seen.includes(item.id) && !readInSchedule.includes(item.id))) continue;
+      const rule = COMPANY_NEWS_SCHEDULE_RULES.get(item.template);
+      const schedule = fixedResultSchedule(world, entry) ?? (rule?.results.includes(item.stage)
+        ? findPreviousSchedule(world, entry, rule.maxTradingDays) : undefined);
+      if (schedule?.result.id === item.id && announcementSource(world, schedule, { day, minute: item.minute })) {
+        missed.push(entry);
+      }
+    }
+  }
+
+  return missed.sort((a, b) => {
+    const first = publicationTime(a), second = publicationTime(b);
+    return second.date.localeCompare(first.date) || second.minute - first.minute;
+  });
+}
+
 export function announcementSource(world: GameWorld, schedule: ScheduledCompanyNews, at: GameTime): NewsEntry | undefined {
   return articleFor(world, schedule, 'notice', at);
 }
@@ -178,7 +203,7 @@ export function nextPublicAnnouncement(world: GameWorld, at: GameTime): Schedule
 }
 
 export function minutesToAnnouncement(world: GameWorld, at: GameTime, when: PublicationTime): number | undefined {
-  const today = calendarTime(world.calendar.dateOf(at.day), at.minute);
+  const today = calendarDateTime(world.calendar.dateOf(at.day), at.minute);
   return today.date === when.date && today.minute < when.minute ? when.minute - today.minute : undefined;
 }
 
@@ -259,17 +284,21 @@ export function intradayAnnouncementResult(world: GameWorld, account: Account, e
   if (!world.dayIfReachable(day, noticeWindow + 1)?.stocks[stock]) return;
   const price = world.price(stock, { day, minute: item.minute });
   const previousPrice = world.price(stock, { day, minute: item.minute - 1 });
-  const previous = calendarTime(item.date, item.minute - 1);
+  const previous = calendarDateTime(item.date, item.minute - 1);
   const holding = holdingBefore(account, stock, { day, minute: item.minute });
   return { price, previousPrice, previous, holding };
+}
+
+function fixedResultSchedule(world: GameWorld, { item, day }: NewsEntry) {
+  return FIXED_COMPANY_NEWS.find(schedule => schedule.seed === world.seed &&
+    schedule.result.id === item.id && schedule.result.date === world.calendar.dateOf(day) && schedule.stock === item.stock);
 }
 
 /** Scheduled disclosures outside regular trading use the next regular opening snapshot. */
 export function scheduledResult(world: GameWorld, account: Account, entry: NewsEntry, at: GameTime) {
   if (regularPublication(world, entry)) return;
-  const { item, day } = entry;
-  const fixed = FIXED_COMPANY_NEWS.find(schedule => schedule.seed === world.seed &&
-    schedule.result.id === item.id && schedule.result.date === world.calendar.dateOf(day) && schedule.stock === item.stock);
+  const { item } = entry;
+  const fixed = fixedResultSchedule(world, entry);
   const rule = COMPANY_NEWS_SCHEDULE_RULES.get(item.template);
   if (!fixed && !rule?.results.includes(item.stage)) return;
   const schedule = fixed ?? findPreviousSchedule(world, entry, rule!.maxTradingDays);

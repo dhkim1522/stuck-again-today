@@ -3,12 +3,12 @@ import type { OngoingStory } from '../engine/conditions.ts';
 import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { dailyAttention } from './DailyAttention.tsx';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
-import { dateLabel, won } from './format.ts';
+import { dateLabel, gameCalendarDate, won } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { EmptyState } from './UiChrome.tsx';
-import { announcementDate, announcementSource, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
+import { announcementSource, missedAnnouncements, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 type Appointment = ReturnType<typeof dailyAttention>['appointments'][number] |
   ReturnType<typeof dailyAttention>['upcomingAppointments'][number];
@@ -30,20 +30,22 @@ function AppointmentRow({ item, isToday }: { item: Appointment; isToday?: boolea
   );
 }
 
-export function ChapterSchedule({ game, t, stories, onArticle, onStock }: {
+export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, onStock }: {
   game: Game;
   t: GameTime;
   stories: OngoingStory[];
-  onArticle(entry: NewsEntry): void;
+  readInSchedule: readonly string[];
+  onArticle(entry: NewsEntry, missed?: boolean): void;
   onStock(stock: string): void;
 }) {
-  const today = announcementDate(game.world, t);
+  const today = gameCalendarDate(game.world.calendar, t);
   const { appointments, upcomingAppointments, headline, bills } = dailyAttention(game, t, stories);
   const announcements = scheduledAnnouncements(game.world, game.seen, t, {
     following: [...Object.keys(game.account.holdings), ...game.account.watch],
     publicOnDate: true,
   });
-  const shownArticleIds = new Set<string>();
+  const missed = missedAnnouncements(game.world, game.seen, t, readInSchedule);
+  const shownArticleIds = new Set(missed.map(({ item }) => item.id));
   const rows = announcements.map(({ schedule, result }) => {
     const { date, minute } = result ? publicationTime(result) : schedule.scheduled;
     const subject = stockOf(schedule.stock).name;
@@ -100,6 +102,20 @@ export function ChapterSchedule({ game, t, stories, onArticle, onStock }: {
       )}
       {headlineText && <p className="chapter-schedule-headline">{headlineText}</p>}
       {!todayRows.length && !headlineArticle && !headlineText && <EmptyState icon="calendar" title="오늘 일정 없음" />}
+      {missed.length > 0 && (
+        <>
+          <h2>놓친 발표</h2>
+          <ul className="chapter-schedule-list chapter-schedule-missed">
+            {missed.map(entry => (
+              <li key={entry.item.id}>
+                <AnnouncementArticle entry={entry} title={`${stockOf(entry.item.stock!).name} · ${entry.item.tag}`}
+                  actionLabel={readInSchedule.includes(entry.item.id) ? '확인함' : '확인하기'}
+                  onOpen={entry => onArticle(entry, true)} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <h2>다가오는 일정</h2>
       {upcomingRows.length ? (
         <ul className="chapter-schedule-list">{upcomingRows.map(({ row }) => row)}</ul>

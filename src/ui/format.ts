@@ -1,7 +1,7 @@
 // 화면에 쓰는 숫자·날짜 모양
 
-import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
-import { formatMinute } from '../engine/clock.ts';
+import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday, type Calendar } from '../engine/calendar.ts';
+import { formatMinute, type GameTime } from '../engine/clock.ts';
 
 /** 1234567 → '1,234,567' */
 export function won(n: number): string {
@@ -33,6 +33,18 @@ export function tone(n: number): string {
 /** 소식 딱지의 모양: 공식 발표는 어디서나 밝은 바탕(사건 창과 같게, UI_RULES 딱지), 나머지는 노랑 */
 export function newsTag(tag: string): string {
   return tag === '공식 발표' ? ' official' : '';
+}
+
+/** 화면에 쓰는 달력 시각. 거래일의 24:00 이후는 달력의 다음 날짜다. */
+export function calendarDateTime(date: string, minute: number): { date: string; minute: number } {
+  return {
+    date: minute < 1440 ? date : epochDayToDate(dateToEpochDay(date) + Math.floor(minute / 1440)),
+    minute: Math.floor(minute) % 1440,
+  };
+}
+
+export function gameCalendarDate(calendar: Calendar, { day, minute }: GameTime): string {
+  return calendarDateTime(calendar.dateOf(day), minute).date;
 }
 
 /** '2026-11-16' → '11월 16일 월' */

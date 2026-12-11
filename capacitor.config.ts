@@ -8,8 +8,12 @@ const config: CapacitorConfig = {
   server: {
     hostname: 'stuck-again-today.invalid',
     androidScheme: 'https',
+    iosScheme: 'capacitor',
   },
   android: {
+    backgroundColor: '#0d0b1a',
+  },
+  ios: {
     backgroundColor: '#0d0b1a',
   },
   plugins: {

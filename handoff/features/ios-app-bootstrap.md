@@ -39,8 +39,15 @@ xcrun simctl launch "$SIM" "$APP"
 
 오프라인 검수에는 실기기의 네트워크를 끄거나, 같은 Capacitor 버전으로 복사한 검수 셸의 WKWebView에 HTTP(S) 요청을 막는 `WKContentRuleList`를 로드 전에 적용한다. 로컬 `capacitor://` 파일은 그대로 읽는다. 이번 검수용 셸은 별도 앱 ID `com.dhplay.stuckagaintoday.ios8offlineqa`를 쓰며, WebKit 로그의 차단 규칙 설치와 동일 규칙 목록의 진단 표시, 앱 내부 출처와 로컬 리소스 로드를 확인할 수 있다. `xcrun simctl spawn "$SIM" log show --last 10m --style compact --predicate 'eventMessage CONTAINS "iOS QA"'`로 진단을 조회한다.
 
+### XCUITest 재실행
+
+1. 테스트에 사용할 Xcode 프로젝트에 UI Testing Bundle 타깃을 추가하고 대상 앱을 `App`으로 고른다. [GameSmokeUITests.swift](../../tests/ios/GameSmokeUITests.swift)를 UI 테스트 타깃의 소스에 추가한 다음 스킴의 Test 목록에 이 타깃을 넣는다.
+2. 테스트 기본 앱 ID는 HTTP(S) 차단을 건 검수용 `com.dhplay.stuckagaintoday.ios8offlineqa`다. 정상 앱에서 같은 흐름을 검사할 때는 테스트 복사본의 `XCUIApplication(bundleIdentifier:)`를 `com.dhplay.stuckagaintoday.debug`로 바꾼다. 오프라인 검수용 복사본은 `WKContentRuleListStore`에서 URL 패턴 `^https?://`에 `block` 규칙을 컴파일한 뒤, `GameViewController.webView(with:configuration:)`에 전달된 최종 `configuration.userContentController`에 등록하고 시작한다.
+3. 새 검수용 기기에서 Xcode의 Product → Test를 실행한다. 테스트는 화면의 이름 입력과 버튼 조작으로 진행하며, 첫 아침과 앱 종료 후 복구 화면의 1월 12일·4,975,000원 및 로비의 `iOSQA`를 확인한다. 캡처 8장은 Xcode 테스트 결과 또는 `xcresulttool export attachments`에서 확인할 수 있다.
+
 ## 개발 확인과 남은 검수
 
 - macOS 15.5, Xcode 16.4(16F6), iOS 18.5 SDK에서 Capacitor 8.6.3을 바꾸지 않고 `npm run build:ios`를 완료했다. 프로젝트·앱 plist와 아이콘 카탈로그, 화면 안전 영역 소스와 시작 스토리보드를 확인했다. 정상 앱과 오프라인 검수 앱의 228개 게임 파일은 `out/chapters`와 바이트 단위로 일치한다. Capacitor가 두 브리지 자리표시 파일을 추가한다.
 - Node.js 22.24.0에서 `npm run typecheck`, `npm test` 609개, `npm run test:ui` 54개 화면(320×568·390×844), `node tests/chapter-store-check.mjs` 97개 판정을 통과했다. `build:chapters`의 공개 링크 미리보기와 웹 탭·홈 화면 아이콘 검사도 통과했다.
+- iPhone 16 Pro 시뮬레이터(iOS 18.6)의 Capacitor 8.6.3 HTTP(S) 차단 검수 앱에서 XCUITest 1개를 통과했다. 새 게임에서 이름 입력과 외형 확인을 거쳐 1월 12일 첫 아침에 도착했다. 앱 프로세스 종료 후 `이어하기`로 이름과 날짜, 4,975,000원 현금이 복원됐다. 첫 아침과 복구 후 자산 캡처에서 상태 표시줄과 홈 인디케이터 안쪽에 조작부가 표시되는 것을 확인했다. 이 테스트는 기본 외형으로 진행했으며 별도 외형 선택과 업데이트 설치 후 복구는 남아 있다.
 - Xcode 16.4 결과는 현재 Mac의 시뮬레이터 검수에 사용한다. Capacitor 8의 공식 지원 환경 및 App Store Connect 제출 요건은 Xcode 26 이상이다. Xcode 26과 iOS 26 SDK에서 다시 빌드해 iPhone에서 오프라인 첫 아침·종료 후 이어하기, 업데이트 후 기록, iOS 최소 지원 버전과 음향을 확인한다. 스토어용 ID와 서명을 확정한 후 물리 기기 설치와 TestFlight를 검수한다. [Capacitor 공식 환경](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)

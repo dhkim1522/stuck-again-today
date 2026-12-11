@@ -139,6 +139,8 @@ try {
 
   await tap(menu);
   await checkMenu();
+  await tap(`${menuDialog} button[aria-label="메뉴 닫기"]`);
+  await waitFor(`!${select(menuDialog)}`);
   await openTools();
   assert.equal(await chrome.eval(exists(menuDialog)), false);
   assert.equal(await chrome.eval(`${select(wrench)}.getAttribute('aria-expanded')`), 'true');
@@ -161,13 +163,11 @@ try {
   await waitFor('history.state?.inGame');
   await chrome.eval('history.back()');
   await closeTools();
-  await openTools();
   await tap(menu);
   await checkMenu();
   assert.equal(await chrome.eval(exists(dialog)), false);
-  await openTools();
-  await tap(wrench);
-  await closeTools();
+  await tap(`${menuDialog} button[aria-label="메뉴 닫기"]`);
+  await waitFor(`!${select(menuDialog)}`);
 
   await openTools();
   const time = () => chrome.eval(`${select(`${dialog} .tnow`)}.textContent.match(/(\\d+):(\\d+)/).slice(1).reduce((h, m) => h * 60 + +m, 0)`);

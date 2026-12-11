@@ -42,3 +42,10 @@
 390×844 같은 세션에서 1월 23일 15:30에 실제로 깨비AI 630주를 7,930원에 매수하고 저장을 확인했다. 20시 결산에 630주와 투자 손실 107,100원이 표시됐다. 새로고침 뒤 이어하기로 같은 결산을 열고 계좌가 동일한지 대조했다. 해당 화면에서 월급·월세 생활 카드를 만나는 것도 확인했다. 일반 다음 거래일·이어하기는 같은 빌드의 하루 흐름 회귀에서 통과했다.
 
 재현에는 `node tests/chapter-market-news-watercolors-check.mjs`, `node tests/chapter-daily-play-check.mjs`와 새 시장의 격리된 저장을 사용한다. 증거 캡처는 로컬 `tests/out/market-news-earnings/`의 실적·취소·결산·이어하기에 있다.
+
+## 공개 반영
+
+- 2026-12-11에 미래칩스 발표 일정 기능이 들어간 최신 main과 통합했다. 통합 후보 `8552051`에서 게임 627개, 타입 검사와 출시 빌드, 미래칩스 및 AI 기사 Chrome 자동 재현, 두 크기의 독립 화면 검수를 통과했다. 시장 규격과 API 코드는 통합 전과 같다.
+- [PR #157](https://github.com/dhkim1522/stuck-again-today/pull/157) 병합 커밋 `6b00621`의 공개 게임 Worker는 `1c093064-ca6a-4f4d-9a9b-fbcfa8fdce26`, 공개 API Worker는 `e304bec3-f966-4e3d-8b5a-3cc18b0d41b4`다. 새 시장 식별값은 `16b4f-1d7e9f23196647b77bf5c2220ab9c84b`다.
+- 공개 루트 HTML, 서비스 워커, 두 스크립트와 취소 수채화가 출시 후보와 정확히 일치했다. 공개 API의 시각과 최신 시장 랭킹 조회가 응답했다.
+- 공개 Chrome에서 `NEWS_SITE`를 지정한 `chapter-market-news-watercolors-check.mjs`와 `chapter-scheduled-company-news-check.mjs`를 모두 통과했다. AI 공개 경계, 관련 종목, 수채화와 분봉, 미래칩스 실제 매수·관망, 잠자기와 이어하기를 확인했다. 로컬 증거는 `tests/out/market-shock-public/`과 `tests/out/market-shock-public-company/`에 있다. 실기기 브라우저와 소리의 청감은 별도 검수 항목이다.

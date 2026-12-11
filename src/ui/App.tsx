@@ -2138,7 +2138,9 @@ export function Play({ game, firstMorning, onLobby }: {
         />
       )}
       <div className="phone-area">
-        {orderNotice ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} /> : visibleAlert && <TopAlert item={visibleAlert} />}
+        {orderNotice
+          ? <TopAlert item={orderNotice} phoneOpen={open} />
+          : visibleAlert && <TopAlert item={visibleAlert} phoneOpen={open} />}
         {!open && guideNote}
         {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onNewsListArticle={entry => openNews(entry, true)} onOrderStock={setOrderStock} placingOrder={placingOrder} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
       </div>

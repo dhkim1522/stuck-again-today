@@ -17,7 +17,7 @@ import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { newsWhen, type NewsEntry } from './news.ts';
-import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
 
 const LIFE_TAG = { background: '#2e6b58', color: 'var(--ink)' };
 
@@ -81,7 +81,9 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
           <WcCut key={card.item.id} scene={art.scene} alt={art.alt} />
           <span className="cap">
             <span className="m">
-              <span className={`tag px6 t9${newsTag(card.item.tag)}`}>{card.item.tag}</span>
+              {chapterEdition
+                ? <StatusBadge label={card.item.tag} />
+                : <span className={`tag px6 t9${newsTag(card.item.tag)}`}>{card.item.tag}</span>}
               <span className="t9 sub">
                 {WEEKDAY_NAMES[weekday(dateToEpochDay(card.item.date))]} {newsWhen(card)}
               </span>
@@ -197,12 +199,16 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
                 <span className="t9 sub">그동안 있었던 일</span>
                 {sum.happened.map((h, k) => h.kind === 'news' ? newsRow(h.entry, (
                   <>
-                    <span className={`tag px6 t9${newsTag(h.entry.item.tag)}`}>{h.entry.item.tag}</span>
+                    {chapterEdition
+                      ? <StatusBadge label={h.entry.item.tag} />
+                      : <span className={`tag px6 t9${newsTag(h.entry.item.tag)}`}>{h.entry.item.tag}</span>}
                     <span className="t9 back-headline">{h.entry.item.title}</span>
                   </>
                 )) : (
                   <div key={k} className="r">
-                    <span className="tag px6 t9" style={LIFE_TAG}>{h.tag}</span>
+                    {chapterEdition
+                      ? <StatusBadge label={h.tag} tone="life" />
+                      : <span className="tag px6 t9" style={LIFE_TAG}>{h.tag}</span>}
                     <span className="t9 back-headline">{h.text}</span>
                   </div>
                 ))}

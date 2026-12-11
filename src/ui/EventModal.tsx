@@ -19,7 +19,7 @@ import { play } from './sound.ts';
 import {
   intradayAnnouncementResult, intradayCompanyNewsBody, publicationDateTime, publicationLabel, publicationTime, scheduledNotice, scheduledResult,
 } from './scheduledCompanyNews.ts';
-import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
 import './event-layout.css';
 import './console-dialogs.css';
 
@@ -126,7 +126,6 @@ export function EventModal({
   const result = publication && scheduledResult(game.world, game.account, entry, at);
   const intraday = publication && intradayAnnouncementResult(game.world, game.account, entry, at);
   const ownBadge = !result && !intraday && own && (subject?.kind === 'stock' && own.startsWith('보유 ') ? '보유 종목' : own);
-  const rumor = item.tag === '소문';
   const titleSubject = subject && findTitleSubject(item.title, subject.name, subject.kind === 'sector');
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다
   const [leaving, close] = useLeave(onClose, entry);
@@ -176,7 +175,9 @@ export function EventModal({
 
   const articleMetadata = (
     <div className="band">
-      <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
+      {chapterEdition
+        ? <StatusBadge label={item.tag} />
+        : <span className={`t9 stg px6${item.tag === '소문' ? ' rumor' : ''}`}>{item.tag}</span>}
       {vText && <span className="t11b vd">{vText}</span>}
       {subject && !titleSubject && (
         <span className="t9 stg px6 news-subject">{subject.kind === 'stock' ? '종목' : '업종'} · {subject.name}</span>
@@ -236,7 +237,7 @@ export function EventModal({
   );
 }
 
-/** 폰 위쪽 한 줄. 열기 동작이 지정된 알림만 누를 수 있다. */
+/** 폰 위쪽 알림. 열 수 있는 상태에서만 버튼으로 표시한다. */
 export interface TopAlertItem {
   tag: string;
   title: string;
@@ -248,9 +249,16 @@ export interface TopAlertItem {
   open?: () => void;
 }
 
-export function TopAlert({ item }: { item: TopAlertItem }) {
+export function TopAlert({ item, phoneOpen }: { item: TopAlertItem; phoneOpen: boolean }) {
+  const open = chapterEdition && phoneOpen ? undefined : item.open;
   const cls = `alert px6${devFlags.includes('still') ? ' still' : ''}`;
-  const content = (
+  const content = chapterEdition ? (
+    <>
+      <StatusBadge label={item.tag} />
+      <span className="ttl-line">{item.title}</span>
+      {open && <Icon name="r" size={18} />}
+    </>
+  ) : (
     <>
       <span className={`tag px6 t9${item.life ? ' life' : ''}${item.friend ? ' friend' : ''}${item.tag === '공식 발표' ? ' official' : ''}`}>{item.tag}</span>
       <span className="tt col">
@@ -260,9 +268,9 @@ export function TopAlert({ item }: { item: TopAlertItem }) {
       {item.open && <Icon name="r" size={18} />}
     </>
   );
-  if (!item.open) return <div className={cls} role="status">{content}</div>;
+  if (!open) return <div className={cls} role="status">{content}</div>;
   return (
-    <button type="button" className={cls} aria-label={`${item.tag} · ${item.title} 보기`} onClick={item.open}>
+    <button type="button" className={cls} aria-label={`${item.tag} · ${item.title} 보기`} onClick={open}>
       {content}
     </button>
   );

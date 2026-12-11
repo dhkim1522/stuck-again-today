@@ -19,7 +19,7 @@ import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { minutesToAnnouncement, regularPublication, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 import { useBackStep } from './backstep.ts';
-import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, CompactFilterButton, IconButton, PanelHeader, StatusBadge } from './UiChrome.tsx';
 import { applyOrder } from './gameCommands.ts';
 import { firstDayOn } from './firstDay.ts';
 import { StockChart, type ChartEvent } from './StockChart.tsx';
@@ -289,7 +289,9 @@ export function StockDetail({
               <button type="button" className="newsrow" onClick={() => onNews({ item: news.item, day: news.day })}>
                 <span className="stock-news-story">
                   <span className="stock-news-meta">
-                    <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>
+                    {chapterEdition
+                      ? <StatusBadge label={news.item.tag} />
+                      : <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>}
                     <span className="t9 sub">{news.when}</span>
                   </span>
                   <span className="t9 tt">{news.item.title}</span>

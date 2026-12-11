@@ -637,6 +637,11 @@ function popupClose(allowOtherStory) {
       if (btn.contains(document.elementFromPoint(x, y))) return { x, y };
     }
   }
+  for (const button of document.querySelectorAll('.event-layer.brk:not(.out) .news-actions button:last-child')) {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    const point = { x: x + width / 2, y: y + height / 2 };
+    if (button.contains(document.elementFromPoint(point.x, point.y))) return point;
+  }
   // 소개팅 이외의 생활 카드가 약속 앞에 있으면 확인하거나 마지막 선택을 누른다.
   const dialogs = [...document.querySelectorAll('.event-layer.life .scene-event-card[role=dialog]')]
     .filter(dialog => !dialog.querySelector('.blind-date-options') && !dialog.inert);

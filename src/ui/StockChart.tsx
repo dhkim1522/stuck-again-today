@@ -373,6 +373,20 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
   );
 }
 
+/** 주식 본문에서만 필요한 만큼 스크롤한다. */
+function revealChartControl(control: HTMLElement) {
+  const scroll = control.closest<HTMLElement>('.stock-detail-scroll');
+  if (!scroll) return;
+  const viewport = scroll.getBoundingClientRect();
+  const bounds = control.getBoundingClientRect();
+  const scale = viewport.height / scroll.offsetHeight;
+  if (viewport.height <= 0 || !scale) return;
+  const over = bounds.bottom - viewport.bottom;
+  const under = bounds.top - viewport.top;
+  if (over > 0) scroll.scrollTop += Math.ceil(over / scale);
+  else if (under < 0) scroll.scrollTop += Math.floor(under / scale);
+}
+
 export function StockChart({ name, id, t, world, events, upToday, covered }: {
   name: string;
   id: string;
@@ -386,28 +400,40 @@ export function StockChart({ name, id, t, world, events, upToday, covered }: {
   const [minuteInterval, setMinuteInterval] = useState<(typeof MINUTE_INTERVALS)[number]>(1);
   const [expanded, setExpanded] = useState(false);
   const expansionId = useId();
-  const minutePicker = useRef<HTMLDivElement>(null);
+  const minuteOptions = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const firstOption = useRef<HTMLButtonElement>(null);
+  const activeOption = useRef<HTMLButtonElement>(null);
   const intraday = typeof interval === 'number';
   const title = intraday ? interval + '분봉'
     : DAY_INTERVALS.find(([value]) => value === interval)?.[1] + '봉';
   const bars = stockChartData(id, interval, t, world);
   const closePicker = () => {
     setExpanded(false);
-    trigger.current?.focus({ preventScroll: true });
+    if (trigger.current) {
+      trigger.current.focus({ preventScroll: true });
+      revealChartControl(trigger.current);
+    }
   };
+  const isMinuteControl = (target: Node) => trigger.current?.contains(target) || minuteOptions.current?.contains(target);
   useBackStep(expanded && !covered, 3, closePicker);
 
   useEffect(() => {
     if (covered) setExpanded(false);
   }, [covered]);
 
+  useLayoutEffect(() => {
+    if (!expanded || !activeOption.current || !minuteOptions.current) return;
+    activeOption.current.focus({ preventScroll: true });
+    const options = minuteOptions.current;
+    const active = activeOption.current;
+    revealChartControl(options);
+    revealChartControl(active);
+  }, [expanded]);
+
   useEffect(() => {
     if (!expanded) return;
-    firstOption.current?.focus({ preventScroll: true });
     const outside = (event: globalThis.PointerEvent) => {
-      if (event.target instanceof Node && !minutePicker.current?.contains(event.target)) setExpanded(false);
+      if (event.target instanceof Node && !isMinuteControl(event.target)) setExpanded(false);
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -420,46 +446,43 @@ export function StockChart({ name, id, t, world, events, upToday, covered }: {
         <span>게임 시각 <time>{formatMinute(t.minute)}</time></span>
       </div>
       <ChartPlot key={interval} name={name} bars={bars} interval={interval} events={intraday ? events : []} upToday={upToday} />
-      <div className="stock-chart-periods" role="group" aria-label="차트 간격">
-        <div
-          ref={minutePicker}
-          className="stock-chart-picker"
-          onBlur={(event) => {
-            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape' || !expanded) return;
-            event.preventDefault();
-            event.stopPropagation();
-            closePicker();
-          }}
+      <div className="stock-chart-periods" role="group" aria-label="차트 간격"
+        onBlur={event => {
+          if (expanded && event.relatedTarget && !isMinuteControl(event.relatedTarget)) setExpanded(false);
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || !expanded) return;
+          event.preventDefault();
+          event.stopPropagation();
+          closePicker();
+        }}
+      >
+        <button
+          ref={trigger}
+          type="button"
+          className="stock-chart-minute"
+          aria-label={`${minuteInterval}분, 분봉 간격`}
+          aria-expanded={expanded}
+          aria-controls={expansionId}
+          data-current={intraday}
+          onClick={() => setExpanded(!expanded)}
         >
-          <button
-            ref={trigger}
-            type="button"
-            className="stock-chart-minute"
-            aria-expanded={expanded}
-            aria-controls={expansionId}
-            data-current={intraday}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {minuteInterval}분 <span className="stock-chart-chevron" aria-hidden="true" />
-          </button>
-          <div className="stock-chart-options" id={expansionId} hidden={!expanded} role="group" aria-label="분봉 간격">
-            {MINUTE_INTERVALS.map(minute => (
-              <button
-                key={minute}
-                ref={minute === minuteInterval ? firstOption : undefined}
-                type="button"
-                aria-pressed={interval === minute}
-                onClick={() => {
-                  setInterval(minute);
-                  setMinuteInterval(minute);
-                  closePicker();
-                }}
-              >{minute}분</button>
-            ))}
-          </div>
+          {minuteInterval}분 <span className="stock-chart-chevron" aria-hidden="true" />
+        </button>
+        <div ref={minuteOptions} className="stock-chart-options" id={expansionId} hidden={!expanded} role="group" aria-label="분봉 간격">
+          {MINUTE_INTERVALS.map(minute => (
+            <button
+              key={minute}
+              ref={minute === minuteInterval ? activeOption : undefined}
+              type="button"
+              aria-pressed={interval === minute}
+              onClick={() => {
+                setInterval(minute);
+                setMinuteInterval(minute);
+                closePicker();
+              }}
+            >{minute}분</button>
+          ))}
         </div>
         {DAY_INTERVALS.map(([period, label]) => (
           <button key={period} type="button" aria-pressed={interval === period} onClick={() => {

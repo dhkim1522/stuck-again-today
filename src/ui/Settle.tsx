@@ -26,7 +26,7 @@ import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
-import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
 import './lifeContinuity.css';
 
 /** 공유 카드와 같은 결산 영수증 */
@@ -321,9 +321,11 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
               <div className="rows">
                 {events.slice(0, eventRows).map((e, i) => (
                   <div key={i} className="r">
-                    <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
-                      {e.tag}
-                    </span>
+                    {chapterEdition ? <StatusBadge label={e.tag} /> : (
+                      <span className={`tag px6 t9${e.kind === 'life' || e.kind === 'credit' ? '' : newsTag(e.tag)}`} style={e.kind === 'life' ? LIFE_TAG : e.kind === 'credit' ? CREDIT_TAG : undefined}>
+                        {e.tag}
+                      </span>
+                    )}
                     <span className="t9 nm">{e.text}</span>
                     {e.cost !== undefined && <span className="t9 down">{signedWon(e.cost)}</span>}
                   </div>

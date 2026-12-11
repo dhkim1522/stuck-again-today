@@ -8,12 +8,12 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { availableCash, portfolio, type Portfolio } from '../engine/player.ts';
-import { Icon, Logo, type IconName } from './art.tsx';
+import { Icon, Logo } from './art.tsx';
 import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { holdingEvaluation, LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
-import { ActionButton, CompactFilterButton } from './UiChrome.tsx';
+import { CompactFilterButton, EmptyState } from './UiChrome.tsx';
 
 export type MineFilter = 'hold' | 'watch';
 
@@ -115,21 +115,6 @@ function DiscoverRow({ q, held, onOpen }: { q: Quote; held?: number; onOpen: (ro
       </span>
       <TodayNumbers q={q} />
     </button>
-  );
-}
-
-function Empty({ icon, title, text, go, onGo }: { icon: IconName; title: string; text?: string; go?: string; onGo?: () => void }) {
-  return (
-    <div className="empty">
-      <Icon name={icon} size={48} className="dimmed" />
-      <span className="t11">{title}</span>
-      {text && <span className="t9 sub">{text}</span>}
-      {go && (
-        <ActionButton variant="go" onClick={onGo}>
-          {go}
-        </ActionButton>
-      )}
-    </div>
   );
 }
 
@@ -270,7 +255,9 @@ export function MineList({
         {shown.length ? shown.map((q) => (
           <MineRow key={q.stock.id} q={q} position={positions.get(q.stock.id)} metric={metric} onOpen={() => onOpen(q.stock.id)} />
         )) : (
-          <Empty icon={filter === 'hold' ? 'bag' : 'star'} title={filter === 'hold' ? '보유 종목 없음' : '관심 종목 없음'} go="발견으로" onGo={onDiscover} />
+          <EmptyState icon={filter === 'hold' ? 'bag' : 'star'}
+            title={filter === 'hold' ? '보유 종목 없음' : '관심 종목 없음'}
+            action={{ label: '발견으로', onClick: onDiscover }} />
         )}
       </div>
     </div>
@@ -289,6 +276,7 @@ export function DiscoverList({ game, t, sector, related, article, hidden, onSect
   onOpen: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
   const [up, setUp] = useState(() => !devFlags.includes('down'));
   const scroll = useRef<HTMLDivElement>(null);
   const sectorBar = useRef<HTMLDivElement>(null);
@@ -311,6 +299,11 @@ export function DiscoverList({ game, t, sector, related, article, hidden, onSect
   const toTop = () => {
     if (scroll.current) scroll.current.scrollTop = 0;
   };
+  const clearQuery = () => {
+    setQuery('');
+    toTop();
+    searchInput.current?.focus({ preventScroll: true });
+  };
   const impact = article?.item.impact;
   const hit = movers(t, game.world)
     .filter((q) => (!impact || detailedNewsAffectsStock(impact, q.stock)) &&
@@ -324,6 +317,7 @@ export function DiscoverList({ game, t, sector, related, article, hidden, onSect
           <label className="findbox px6">
             <Icon name="find" size={21} />
             <input
+              ref={searchInput}
               type="search"
               placeholder="종목 이름 또는 초성"
               autoComplete="off"
@@ -365,7 +359,9 @@ export function DiscoverList({ game, t, sector, related, article, hidden, onSect
             }} />
           ))
         ) : (
-          <Empty icon="find" title="검색 결과 없음" text="이름을 다시 확인해 주세요" />
+          <EmptyState icon="find" title="검색 결과 없음"
+            text={chapterEdition ? undefined : '이름을 다시 확인해 주세요'}
+            action={chapterEdition && query.trim() ? { label: '검색어 지우기', onClick: clearQuery } : undefined} />
         )}
       </div>
     </div>

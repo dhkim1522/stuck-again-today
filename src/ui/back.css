@@ -12,7 +12,7 @@
 .back .back-summary-actions > .btn, .back .back-card-actions > .btn { height: 56px; }
 .back .back-headline { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .back .back-news { min-height: max(44px, var(--touch-size, 44px)); text-align: left; }
-.back .back-news > .icon, .back .r > .tag { flex: none; }
+.back .back-news > .icon, .back .r > :is(.tag, .ui-status-badge) { flex: none; }
 .back .back-news > .icon { color: var(--sub); }
 .back .back-news:hover { color: var(--sun); }
 .back .back-card-actions { padding: 0 18px 18px; }

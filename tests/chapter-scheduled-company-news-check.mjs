@@ -255,7 +255,7 @@ async function firstDay(width, buy) {
     assert.ok(radio.bounds.every(value => Math.abs(value - 18) < 1), '320px 속보 머리줄의 실제 아이콘 크기는 약 18px');
     console.log(`PASS 320px 흰 전파 아이콘 · ${radio.bounds.map(value => value.toFixed(1)).join('×')}px`);
     await checkReading({ label: 'news', root: article, body: '.news-article', footer: '.news-actions',
-      fonts: [['.hd', 20, 25], ['.why .txt', 16, 23], ['.stg', 14], ['.company-announcement strong', 16]] });
+      fonts: [['.hd', 20, 25], ['.why .txt', 16, 23], ['.ui-status-badge', 14], ['.company-announcement strong', 16]] });
   }
 
   if (buy) {
@@ -321,6 +321,9 @@ async function firstDay(width, buy) {
   await checkLayout(browser, `${width}px 메뉴 열기`, { root: '#stage', touch: [menu] });
   await openAttention();
   await waitFor(includes(`${attention} .company-announcement`, planned));
+  assert.equal(await browser.eval(`${select(`${attention} > h2 + .ui-empty-state`)}?.textContent`), '오늘 일정 없음');
+  assert.equal(await browser.eval(`[...${select(attention)}.querySelectorAll('.company-announcement')].filter(row =>
+    row.textContent.includes(${JSON.stringify(rumor)})).length`), 1, '같은 소문은 다가오는 공시에 한 번만 표시');
   assert.equal(await browser.eval(`${select(scheduleTab)}.getAttribute('aria-selected')`), 'true');
   await checkLayout(browser, `${width}px 일정 탭`, { root: '.chapter-more[aria-label="메뉴"]', touch: [scheduleTab] });
   await browser.shot(resolve(shots, `attention-waiting-${width}.png`));

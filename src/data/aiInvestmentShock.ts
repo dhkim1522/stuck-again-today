@@ -19,6 +19,7 @@ export const AI_INVESTMENT_SHOCK: EventTemplate = {
       next: [{ to: 'earnings', p: 1 }],
     },
     earnings: {
+      headline: true,
       tag: '공식 발표',
       title: 'AI 구독 늘자 서버 사용량도 증가',
       body: '클라우드 업체의 AI 서비스 구독 매출과 서버 사용량이 늘었다. 추가 설비 발주는 아직 계약되지 않았다.',

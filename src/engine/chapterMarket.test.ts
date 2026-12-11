@@ -214,6 +214,7 @@ describe('29세 신규 시장의 AI 투자 사건', () => {
       const day = world.day(d);
       const [article] = day.news.filter(item => item.template === template);
       expect(article).toMatchObject({ date, minute: minute + 1, stage, template, tag: '공식 발표' });
+      expect(article?.headline).toBe(stage === 'order' ? undefined : true);
       expect(day.impulses.some(i => i.kind === 'mood' && i.minute === minute && i.scope === 'stock' && i.stock === 'kkaebi-ai')).toBe(true);
       expect(baseline.day(d).news.some(item => item.template === template)).toBe(false);
       expect(day.stocks['mirae-chips']).toEqual(baseline.day(d).stocks['mirae-chips']);

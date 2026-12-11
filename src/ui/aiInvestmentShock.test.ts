@@ -82,6 +82,26 @@ describe('새 29세 판의 AI 기사와 주문', () => {
     expect(backSummary(game, away, at).cards).toContainEqual({ day, item: article });
   });
 
+  it('1월 22일 09:45·10:53보다 늦은 실적 기사도 현금 보유 판의 두 번째 속보로 표시한다', () => {
+    const game = newGame('검수', market.entryDate, world);
+    const day = tradeDay('2026-01-22');
+    const before = { day, minute: 670 };
+    const at = { day, minute: 671 };
+    game.life = { age: 29, chapter: 1, startCash: 5_000_000,
+      deadline: { day: day + 15, minute: TIME.afterClose }, facts: [], commit: async () => false };
+    const [first, second] = newsBetween({ day, minute: TIME.regularOpen }, before, world);
+    expect(first?.item.minute).toBe(585);
+    expect(second?.item.minute).toBe(653);
+    expect(recordChapterBreaking(game, first!, { day, minute: 585 })).toBe(true);
+    expect(recordChapterBreaking(game, second!, { day, minute: 653 })).toBe(false);
+    expect(nextChapterBreakingAt(game, day)).toBe(at.minute);
+    const [earnings] = newsBetween(before, at, world).filter(isEpisode);
+    expect(earnings?.item).toMatchObject({ stage: 'earnings', headline: true, minute: at.minute });
+    expect(recordChapterBreaking(game, earnings!, before)).toBe(false);
+    expect(recordChapterBreaking(game, earnings!, at)).toBe(true);
+    expect(game.breaking?.ids).toEqual([first!.item.id, earnings!.item.id]);
+  });
+
   it('복귀 때 진행 중인 실적은 실제 관련 관심 종목으로 표시하고 최종 발표 뒤에는 이야기를 닫는다', () => {
     const game = newGame('검수', market.entryDate, world);
     const earningsDay = tradeDay('2026-01-22');

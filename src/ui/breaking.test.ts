@@ -41,6 +41,15 @@ describe('속보: 호재·악재', () => {
     expect(all.some((e) => B.verdictOf(e.item) === 'bad')).toBe(true);
   });
 
+  it('직접 영향이 엇갈리면 중립으로 표시하고 시장 전체 영향이 있으면 대표 방향을 쓴다', () => {
+    const impact = { market: false, direction: 1, sectors: [], stocks: { 'jebi-air': -1, 'gureum-storage': 1 } };
+    const item = { ...all[0]!.item, tag: '공식 발표' as const, impact };
+    expect(B.verdictOf(item)).toBe('none');
+    expect(B.verdictText(item)).toBe('');
+    expect(B.verdictText({ ...item, impact: { ...impact, market: true } })).toBe('▲ 호재');
+    expect(B.verdictText({ ...item, impact: { ...impact, market: true, direction: -1 } })).toBe('▼ 악재');
+    expect(B.verdictText({ ...item, impact: { ...impact, stocks: { 'gureum-storage': 1 } } })).toBe('▲ 호재');
+  });
 });
 
 describe('속보: 표시 우선순위', () => {

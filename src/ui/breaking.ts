@@ -22,7 +22,14 @@ const STRONG_MARKET_IMPACT = 0.025;
  * 영향표가 빈 사건(세력 소식)은 방향만.
  */
 export function verdictOf(item: NewsItem): Verdict {
-  if (item.impact) return item.impact.direction > 0 ? 'good' : item.impact.direction < 0 ? 'bad' : 'none';
+  if (item.impact) {
+    const { direction, market, stocks } = item.impact;
+    if (!market) {
+      const directions = Object.values(stocks);
+      if (directions.some(value => value > 0) && directions.some(value => value < 0)) return 'none';
+    }
+    return direction > 0 ? 'good' : direction < 0 ? 'bad' : 'none';
+  }
   const imp = TPL.get(item.template)?.impact ?? {};
   let base: number | undefined;
   if (item.layer === 'company') base = imp.target;

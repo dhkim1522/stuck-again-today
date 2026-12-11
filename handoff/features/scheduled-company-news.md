@@ -20,5 +20,10 @@
 - [단위 검사](../../src/ui/scheduledCompanyNews.test.ts)는 소문 전후, 계획보다 이른 실제 공개, 개장 전 노출 차단, 매수·관망·개장 전 매도, 개장 후 주문, 이전 시장 저장의 숫자를 확인한다.
 - [브라우저 재생](../../tests/chapter-scheduled-company-news-check.mjs)은 출시 빌드에서 새 게임을 두 번 연다. 390×844의 5주 주문과 320×568의 관망 경로, 결산·예정·실제 시각, 잠자기 및 이어하기, 그림 크기와 종목·뉴스 복귀를 확인한다. `NEWS_SHOTS`로 캡처 경로를 바꾸고 `NEWS_SITE`로 같은 검사를 공개 주소에서 실행할 수 있다.
 - 320×568에서도 그림 전체와 하단 버튼이 보인다. 출시 빌드의 두 그림은 기존 원본과 바이트 단위로 일치한다. [320px 소문과 발표 예정](../../docs/screens/game-2.0/scheduled-company-news/rumor-320.png) · [390px 개장과 5주 손익](../../docs/screens/game-2.0/scheduled-company-news/opening-390.png)
+
+## 공개 반영
+
+- 2026-12-11 [PR #158](https://github.com/dhkim1522/stuck-again-today/pull/158)의 병합 커밋 `a216944`를 [공개 2.0](https://stuck-again-today.dhplay.workers.dev/)에 배포했다. Worker 버전은 `41baeb7e-66c0-4cce-b699-429f275be550`이다. 공개 HTML, 서비스 워커, 매니페스트, 주요 JS·CSS와 수채화 두 장은 검수 빌드와 일치했다.
+- 공개 주소의 격리 Chrome에서 390×844 5주 매수와 320×568 관망을 다시 재생했다. 00:25/00:26, 08:59/09:00 경계, 밤사이 생활 카드와 잠자기, 이어하기, 종목과 뉴스 복귀를 통과했다. 실제 소리와 실기기 브라우저는 미검증이다.
 - 같은 출시 후보에서 390×844 매수와 320×568 관망을 모두 통과했다. 두 화면의 소문·공시 캡처에서 그림과 본문의 폭이 같고 원본 비율을 유지했으며, 그림 전체와 고정된 하단 조작을 확인했다.
 - `node tests/chapter-news-return-check.mjs`, `node tests/chapter-daily-play-check.mjs`, `node tests/chapter-market-news-watercolors-check.mjs` 통과. 뉴스 복귀 검사는 저장된 2.0 배속으로 08:21에서 08:22까지 1분을 진행하도록 맞췄다.

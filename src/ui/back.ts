@@ -71,6 +71,7 @@ export interface BackSummary {
   gap: string;
   /** 주말인가 (장이 쉰 날이 있다) */
   weekend: boolean;
+  weekdayClosure: boolean;
   weekendPlace?: WeekendPlace;
   race?: RaceResult;
   cash: number;
@@ -179,16 +180,17 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     return impact ? [...held].some(id => detailedNewsAffectsStock(impact, stockOf(id))) : !!item.stock && held.has(item.stock);
   };
   const major = ({ item }: NewsEntry) => item.headline || (item.impact ? item.impact.market : item.layer === 'macro');
+  const notable = ({ item }: NewsEntry) => item.headline || item.tag === '공식 발표';
   // 그림 카드: 주요 발표와 보유 종목을 먼저 고르고, 다섯 개까지 본래 시간 순으로 보여 준다.
-  const official = news.filter((e) => e.item.tag === '공식 발표' && eventArtFor(e.item.template, e.item.stage));
+  const illustrated = news.filter(e => notable(e) && eventArtFor(e.item.template, e.item.stage));
   const ranked = [
-    ...official.filter(e => e.item.headline),
-    ...official.filter(e => !e.item.headline && mine(e)),
-    ...official.filter(e => !mine(e) && !e.item.headline && major(e)),
-    ...official.filter(e => !mine(e) && !major(e)),
+    ...illustrated.filter(e => e.item.headline),
+    ...illustrated.filter(e => !e.item.headline && mine(e)),
+    ...illustrated.filter(e => !mine(e) && !e.item.headline && major(e)),
+    ...illustrated.filter(e => !mine(e) && !major(e)),
   ];
   const picked = new Set(ranked.slice(0, 5));
-  const cards = official.filter((e) => picked.has(e));
+  const cards = illustrated.filter((e) => picked.has(e));
 
   const p = portfolio(a, game.world, to);
   const after = p.total;
@@ -203,7 +205,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
 
   const happened: BackSummary['happened'] = [];
   for (const e of [...news.filter(mine), ...news.filter((x) => !mine(x) && major(x))]) {
-    if (e.item.tag === '공식 발표' || mine(e)) happened.push({ kind: 'news', entry: e });
+    if (notable(e) || mine(e)) happened.push({ kind: 'news', entry: e });
   }
   const inGap = (day: number, minute: number) => compareTime({ day, minute }, away.from) > 0 && compareTime({ day, minute }, to) <= 0;
   const ledger = a.ledger.filter((x) => inGap(x.day, x.minute));
@@ -242,6 +244,8 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   // 생활비는 깨어난 아침에 그날 몫까지 한꺼번에 나가므로 쉰 날 수만큼만 친다. 들어온 돈(월급)은 "있었던 일"에만 둔다
   const closed = away.weekend ? closedDays(away.from, to, game.world) : [];
   const weekend = closed.length > 0;
+  const weekdayClosure = weekend && closed.every(day => weekday(day) !== 0 && weekday(day) !== 6);
+  const reasons = weekdayClosure ? [...new Set(closed.map(day => game.world.calendar.closedReason(day)).filter(Boolean))] : [];
   let spent = 0;
   const parts: string[] = [];
   if (weekend) {
@@ -314,10 +318,11 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     cards,
     gap: gapText(away.from, to, game.world),
     weekend,
+    weekdayClosure,
     weekendPlace: weekend ? away.weekendPlace : undefined,
     race: weekend ? away.race : undefined,
     cash: p.cash,
-    when: weekend ? rangeText(closed) : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,
+    when: weekend ? [rangeText(closed), ...reasons].join(' · ') : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,
     before: base,
     after,
     spent,

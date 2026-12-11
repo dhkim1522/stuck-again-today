@@ -6,6 +6,7 @@ import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
+import { LIFE_MARKET_SERIES_EVENTS } from './lifeMarketSeriesEvents.ts';
 import { lifeIllustrations } from './lifeIllustrations.ts';
 import { FIRST_DAY, GUIDE, OPENING } from './guide.ts';
 import { MILESTONES } from './milestones.ts';
@@ -216,10 +217,14 @@ describe('사건 도감 이름', () => {
 
 it('예약 사건은 기존 추첨과 겹치지 않고 모든 기사에 실제 그림과 대체 설명이 있다', () => {
   const stockIds = new Set(STOCKS.map(stock => stock.id));
-  for (const event of FIRST_LIFE_MARKET_EVENTS.templates) {
+  const chapters = [FIRST_LIFE_MARKET_EVENTS, ...LIFE_MARKET_SERIES_EVENTS];
+  const scheduledIds = new Set<string>();
+  for (const { templates, schedule } of chapters) for (const event of templates) {
     expect(events.has(event.id), event.id).toBe(false);
     expect(event.weight, event.id).toBe(0);
-    expect(FIRST_LIFE_MARKET_EVENTS.schedule.some(start => start.template === event.id), event.id).toBe(true);
+    expect(scheduledIds.has(event.id), event.id).toBe(false);
+    scheduledIds.add(event.id);
+    expect(schedule.filter(start => start.template === event.id), event.id).toHaveLength(1);
     for (const [key, stage] of Object.entries(event.stages)) {
       expect(stage.title.trim(), key).toBeTruthy();
       expect(width(stage.title), key).toBeLessThanOrEqual(28.5);

@@ -1,6 +1,5 @@
-import { lifeMarkets, previousBalancedLifeMarkets } from '../../src/data/lifeMarkets.ts';
-import { HOLIDAYS } from '../../src/data/holidays.ts';
-import { Calendar } from '../../src/engine/calendar.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import type { EventState, NewsItem } from '../../src/engine/events.ts';
 import { MINUTES_PER_DAY } from '../../src/engine/market.ts';
@@ -9,6 +8,7 @@ import { World, type WorldDay } from '../../src/engine/world.ts';
 export const currentMarketManifest = JSON.stringify(lifeMarkets);
 export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket[]> = new Map([
   [currentMarketManifest, lifeMarkets],
+  [JSON.stringify(previousAiLifeMarkets), previousAiLifeMarkets],
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);
 
@@ -37,7 +37,7 @@ export class RecordedWorld extends World<EventState, NewsItem> {
   private readonly records = new Map<number, RecordedDay>();
 
   constructor(market: ChapterMarket) {
-    super({ seed: market.seed, calendar: new Calendar(market.startDate, HOLIDAYS) });
+    super({ seed: market.seed, calendar: chapterMarketCalendar(market) });
   }
 
   use(records: RecordedDay[]) {

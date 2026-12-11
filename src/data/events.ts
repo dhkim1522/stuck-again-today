@@ -18,6 +18,7 @@
 // - after: 앞 단계 뒤 며칠(거래일) 뒤에 일어나나 [최소, 최대]. 첫 단계는 무시
 // - headline: 주요 장중 발표에 기존 자동 속보의 한 자리를 남겨 둔다
 // - tradingMinute: 하루 이상 늦게 이어지는 단계의 장중 반영 시각. 비우면 기존 규칙으로 시각을 고른다
+// - closedDay: 달력에서 쉰 날짜에만 이어지는 보도. 그 다음 거래일이 후속 단계의 after 1일차다
 // - hype: 영향표의 몇 배를 "기대감"으로 미리 반영 (선반영). 소문 단계에서 쓴다
 // - unwind: 그동안 쌓인 기대감을 걷어 낸다 (발표·해명 때)
 // - impact: 영향표의 몇 배가 실제 가치에 반영되나 (서서히). 음수면 반대로
@@ -71,6 +72,7 @@ export interface EventStage {
   body: string;
   after?: [number, number];
   tradingMinute?: number;
+  closedDay?: { date: string; minute: number };
   headline?: true;
   hype?: number;
   unwind?: boolean;

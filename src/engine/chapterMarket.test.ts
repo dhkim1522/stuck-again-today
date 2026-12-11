@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { AI_INVESTMENT_SHOCK } from '../data/aiInvestmentShock.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { candidateMarket, lifeMarkets, nextLifeMarket, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
+import { candidateMarket, lifeMarkets, nextLifeMarket, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
-import { Calendar } from './calendar.ts';
-import { openChapterMarket, prepareChapterCheckpoints } from './chapterMarket.ts';
+import { Calendar, dateToEpochDay } from './calendar.ts';
+import { chapterMarketCalendar, openChapterMarket, prepareChapterCheckpoints } from './chapterMarket.ts';
 import { createChapterProgress, advanceChapter } from './chapterProgress.ts';
 import { chapterMarketVersion } from './checkpoints.ts';
 import { createEventSource } from './events.ts';
@@ -233,7 +233,8 @@ describe('29세 신규 시장의 AI 투자 사건', () => {
     expect(nextLifeMarket(previous, 1)).toEqual(previousBalancedLifeMarkets[1]);
     expect(nextLifeMarket(previousLifeMarkets[0]!, 1)).toEqual(previousLifeMarkets[1]);
     expect(nextLifeMarket(candidateMarket, 1)).toEqual(previousLifeMarkets[1]);
-    expect(lifeMarkets.slice(1)).toEqual(previousBalancedLifeMarkets.slice(1));
+    expect(nextLifeMarket(previousAiLifeMarkets[0]!, 1)).toEqual(previousAiLifeMarkets[1]);
+    expect(previousAiLifeMarkets.slice(1)).toEqual(previousBalancedLifeMarkets.slice(1));
   });
 
   it('수주와 실적의 장중 주도 종목이 바뀌고 취소일은 종가까지 테마주의 낙폭이 더 크다', () => {
@@ -268,5 +269,55 @@ describe('29세 신규 시장의 AI 투자 사건', () => {
     expect(circuit.closing).toBeLessThan(0);
     expect(circuit.closing - kkaebi.closing).toBeGreaterThan(0.10);
     expect(robot.closing).toBeLessThan(circuit.closing - 0.10);
+  });
+});
+
+describe('시장 사건 시리즈 규격', () => {
+  it('공개판의 시드와 날짜를 공유하고 새 저장은 다섯 장의 새 규격으로 이어진다', () => {
+    const legacyVersions = [
+      '16b4f-1d7e9f23196647b77bf5c2220ab9c84b',
+      '166e7-6700123b17b8bc7e9ef877584b9a5729',
+      '166e7-2678218902c898ff3491b7176e9564b5',
+      '166e7-79f4e0d6c3f3404636375511c8627eda',
+      '166e7-bb8f77a2a1fd6c17bfb61ae77604cbbc',
+    ];
+    expect(previousAiLifeMarkets.map(market => market.dataVersion)).toEqual(legacyVersions);
+    for (const [i, market] of lifeMarkets.entries()) {
+      expect({ ...market, dataVersion: legacyVersions[i] }).toEqual(previousAiLifeMarkets[i]);
+      expect(market.dataVersion).not.toBe(legacyVersions[i]);
+      expect(nextLifeMarket(market, i + 1)).toEqual(lifeMarkets[i + 1]);
+      expect(nextLifeMarket(previousAiLifeMarkets[i]!, i + 1)).toEqual(previousAiLifeMarkets[i + 1]);
+    }
+
+    const first = '2026-01-20';
+    const { world } = openChapterMarket(lifeMarkets[0]!);
+    const { world: legacyAi } = openChapterMarket(previousAiLifeMarkets[0]!);
+    const day = world.calendar.indexOf(first);
+    expect(world.day(day)).toEqual(legacyAi.day(day));
+  });
+
+  it('67세 새 시장은 임시 휴장 다음 거래일부터 같은 달력으로 체크포인트를 복구한다', { timeout: 15_000 }, () => {
+    const date = '2064-07-08';
+    const market = lifeMarkets[4]!;
+    const oldMarket = previousAiLifeMarkets[4]!;
+    const calendar = chapterMarketCalendar(market);
+    const oldCalendar = chapterMarketCalendar(oldMarket);
+    expect(oldCalendar.indexOf(date)).toBeGreaterThanOrEqual(0);
+    expect(calendar.indexOf(date)).toBe(-1);
+    const entryDate = '2064-07-09';
+    const day = calendar.indexOf(entryDate);
+    expect(calendar.dateOf(day - 1)).toBe('2064-07-07');
+    expect(calendar.closedDaysBefore(day)).toEqual([dateToEpochDay(date)]);
+    expect(oldCalendar.indexOf(entryDate)).toBe(day + 1);
+    expect(() => openChapterMarket({ ...market, entryDate: date })).toThrow(/trading day/);
+
+    const settings = { ...market, entryDate };
+    const { world } = openChapterMarket(settings);
+    const saved = JSON.parse(JSON.stringify(prepareChapterCheckpoints(settings)));
+    const restored = openChapterMarket(settings, HOLIDAYS, saved);
+    expect(restored.entryDay).toBe(day);
+    expect(restored.world.day(day)).toEqual(world.day(day));
+    expect(restored.world.day(day + 1)).toEqual(world.day(day + 1));
+    expect(() => openChapterMarket({ ...oldMarket, entryDate }, HOLIDAYS, saved)).toThrow(/checkpoint/);
   });
 });

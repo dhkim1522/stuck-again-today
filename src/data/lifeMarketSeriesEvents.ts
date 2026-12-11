@@ -5,6 +5,7 @@ export interface LifeMarketSeriesEvents {
   templates: readonly EventTemplate[];
   schedule: readonly ScheduledEventStart[];
   closures: readonly { date: string; name: string }[];
+  nextChapterVersion?: string;
 }
 
 const CURRENCY_SWAP: EventTemplate = {
@@ -180,6 +181,43 @@ const CREDIT_CRUNCH: EventTemplate = {
       },
       shock: 0.75,
       impact: 0.9,
+    },
+  },
+};
+
+const HEATWAVE_COLD_DELIVERY: EventTemplate = {
+  id: 'heatwave-cold-delivery',
+  name: '냉동식품 특수',
+  layer: 'industry',
+  weight: 0,
+  days: 3,
+  impact: {},
+  start: 'surge',
+  stages: {
+    surge: {
+      headline: true,
+      tag: '공식 발표',
+      title: '이른 폭염에 냉동식품 주문 급증',
+      body: '아이스크림과 냉동식품 주문이 몰리자 새벽배송이 임시 냉동차를 투입했다. 은빈제과의 아이스크림 납품도 늘었다.',
+      impactOverride: {
+        stocks: { 'saebyeok-delivery': 0.054, 'dalkom-confect': 0.037 },
+      },
+      shock: 0.8,
+      impact: 0.3,
+      next: [{ to: 'costs', p: 1 }],
+    },
+    costs: {
+      headline: true,
+      tag: '후속 보도',
+      title: '폭염 특수, 엇갈린 비용',
+      body: '은빈제과는 기존 생산 여력으로 추가 주문을 소화했다. 새벽배송은 임시 냉동차와 추가 인력 비용이 늘었다.',
+      after: [2, 2],
+      tradingMinute: 13 * 60 + 10,
+      impactOverride: {
+        stocks: { 'saebyeok-delivery': -0.062, 'dalkom-confect': 0.061 },
+      },
+      shock: 0.8,
+      impact: 0.28,
     },
   },
 };
@@ -565,6 +603,7 @@ const LATE_BATTERY_ORDERS: EventTemplate = {
 };
 
 const CREDIT_CRUNCH_START = { template: CREDIT_CRUNCH.id, date: '2032-03-08', minute: 10 * 60 + 10 };
+const LATE_BATTERY_ORDERS_START = { template: LATE_BATTERY_ORDERS.id, date: '2032-08-23', minute: 10 * 60 + 30 };
 const TRAVEL_REOPENING_START = { template: TRAVEL_REOPENING.id, date: '2042-03-04', minute: 10 * 60 + 20 };
 const OIL_SUPPLY_SHOCK_START = { template: OIL_SUPPLY_SHOCK.id, date: '2052-03-05', minute: 10 * 60 + 40 };
 const FUND_LIQUIDATION_START = { template: FUND_LIQUIDATION.id, date: '2064-03-06', minute: 11 * 60 + 15 };
@@ -641,7 +680,7 @@ export const PACED_LIFE_MARKET_SERIES_EVENTS: typeof PREVIOUS_LIFE_MARKET_SERIES
   {
     ...creditMarket,
     templates: [CREDIT_CRUNCH, LATE_BATTERY_ORDERS],
-    schedule: [CREDIT_CRUNCH_START, { template: LATE_BATTERY_ORDERS.id, date: '2032-08-23', minute: 10 * 60 + 30 }],
+    schedule: [CREDIT_CRUNCH_START, LATE_BATTERY_ORDERS_START],
   },
   {
     ...travelMarket,
@@ -663,7 +702,7 @@ export const PACED_LIFE_MARKET_SERIES_EVENTS: typeof PREVIOUS_LIFE_MARKET_SERIES
 
 const [pacedFirstChapter, ...laterChapters] = PACED_LIFE_MARKET_SERIES_EVENTS;
 
-export const LIFE_MARKET_SERIES_EVENTS: typeof PACED_LIFE_MARKET_SERIES_EVENTS = [
+export const FUNDING_LIFE_MARKET_SERIES_EVENTS: typeof PACED_LIFE_MARKET_SERIES_EVENTS = [
   {
     ...pacedFirstChapter,
     templates: [FUNDING_COST, ...pacedFirstChapter.templates],
@@ -673,4 +712,20 @@ export const LIFE_MARKET_SERIES_EVENTS: typeof PACED_LIFE_MARKET_SERIES_EVENTS =
     ],
   },
   ...laterChapters,
+];
+
+const [fundingMarket, pacedCreditMarket, ...sharedMarkets] = FUNDING_LIFE_MARKET_SERIES_EVENTS;
+
+export const LIFE_MARKET_SERIES_EVENTS: typeof FUNDING_LIFE_MARKET_SERIES_EVENTS = [
+  fundingMarket,
+  {
+    ...pacedCreditMarket,
+    templates: [CREDIT_CRUNCH, HEATWAVE_COLD_DELIVERY, LATE_BATTERY_ORDERS],
+    schedule: [
+      CREDIT_CRUNCH_START,
+      { template: HEATWAVE_COLD_DELIVERY.id, date: '2032-06-02', minute: 10 * 60 + 30 },
+      LATE_BATTERY_ORDERS_START,
+    ],
+  },
+  ...sharedMarkets,
 ];

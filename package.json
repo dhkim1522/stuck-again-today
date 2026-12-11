@@ -8,6 +8,7 @@
     "dev:chapters": "vite --mode chapters --port 5174 --strictPort",
     "prepare:chapter-markets": "tsx src/tools/chapter-markets.ts",
     "build:chapters": "npm run prepare:chapter-markets && tsc --noEmit && vite build --mode chapters --outDir out/chapters --emptyOutDir && node tests/chapter-link-preview-check.mjs && node tests/chapter-app-icons-check.mjs",
+    "build:android": "npm run build:chapters && cap sync android && node src/tools/assemble-android.mjs",
     "build:chapters:local": "npm run prepare:chapter-markets && tsc --noEmit && vite build --mode chapters-local --outDir out/chapters-local --emptyOutDir",
     "preview:chapters:local": "node src/tools/preview-chapters-local.mjs",
     "build": "tsx src/tools/checkpoints.ts && tsc --noEmit && vite build",
@@ -27,11 +28,14 @@
     "server:test": "npm --prefix server run typecheck && npm --prefix server test && npm --prefix server run flow"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "posthog-js": "1.444.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

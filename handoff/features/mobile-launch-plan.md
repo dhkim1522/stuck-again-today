@@ -1,6 +1,6 @@
 # 오늘도 물렸다 2.0 앱 출시 인수인계
 
-2026-12-10 기준. **다음 작업은 Android 에뮬레이터 첫 빌드다.** `out/chapters`의 게임을 Capacitor 앱에 포함하고 A안 아이콘을 적용한다. Android에서 **설치 → 비행기 모드 → 새 게임 → 첫 아침 → 앱 강제 종료 → 이어하기**를 확인한다. 같은 흐름을 iPhone 시뮬레이터에서도 재현하면 첫 포팅 단계가 끝난다.
+2026-12-11 기준. Android에서 **설치 → 비행기 모드 → 새 게임 → 첫 아침 → 앱 강제 종료 → 이어하기**를 확인했다. **다음 작업은 Xcode 26 환경에서 iOS 프로젝트를 추가하고 iPhone 시뮬레이터로 같은 경로를 재현하는 일이다.** 현재 Android 빌드는 `npm run build:android`로 다시 만들 수 있다. [Android 빌드와 검수](mobile-app-bootstrap.md)
 
 ## 완료한 것과 이어받을 파일
 
@@ -9,7 +9,8 @@
 | 완료 | 공개 2.0 공유 이미지 복구 | 기존 공개 루트에 OG·Twitter 태그와 빗속 표지 연결. [공유 기능 인수인계](web-share-preview.md) |
 | 완료 | A안 ‘비 오는 퇴근길’ 웹 적용 | 16·32px 파비콘, ICO, Apple touch, PWA 일반·maskable 공개 적용. 브라우저에서 새 게임·매매·이어하기 검수. [배포 기록](../../HANDOFF.md#2026-12-10-20-비-오는-퇴근길-아이콘) |
 | 완료 | 네이티브 아이콘 에셋 준비 | [iOS 1024px](../../assets/app-icons/ios-app-icon-1024.png), [Google Play 512px](../../assets/app-icons/android-play-icon-512.png), Android adaptive [전경](../../assets/app-icons/android-adaptive-foreground-432.png)·[배경](../../assets/app-icons/android-adaptive-background-432.png). iOS 카탈로그 컴파일과 마스크 모사까지 검수. [아이콘 인수인계](launch-app-icon.md#공개-배포와-최종-검수) |
-| 대기 | Android·iOS 앱 프로젝트와 스토어 테스트 | `android/`·`ios/` 프로젝트 생성부터 시작. 두 플랫폼의 실제 홈 화면 설치 검수도 남아 있다. |
+| 완료 | Android 첫 앱 빌드 | `android/`와 디버그 APK 빌드 명령 추가. Pixel 7 API 36에서 A안 실행기 아이콘과 오프라인 저장 복구 검수. [재현 절차](mobile-app-bootstrap.md#android-검수-경로) |
+| 대기 | iOS 첫 앱 빌드와 스토어 테스트 | Xcode 26 환경과 `ios/` 프로젝트를 준비한다. 두 플랫폼의 물리 기기 검수와 스토어 등록은 후속 작업이다. |
 
 공개 게임은 [기존 Cloudflare 주소](https://stuck-again-today.dhplay.workers.dev/)의 루트에서 2.0을 제공한다. 스토어 첫 공개 범위는 **한국어·한국 스토어·무료**를 권장한다. 출시 국가와 과금 범위는 제출 전에 사용자와 확정한다.
 
@@ -21,8 +22,8 @@
    git clone git@github.com:dhkim1522/stuck-again-today.git
    cd stuck-again-today
    git fetch origin main
-   git worktree add -b codex/mobile-app-bootstrap ../stuck-again-mobile-app origin/main
-   cd ../stuck-again-mobile-app
+   git worktree add -b codex/ios-app-bootstrap ../stuck-again-ios-app origin/main
+   cd ../stuck-again-ios-app
    npm ci
    npm run build:chapters
    npm run test:ui
@@ -34,7 +35,7 @@
 
 ## 1. 첫 앱 빌드
 
-- [ ] **Android 먼저 실행.** Capacitor 8의 공통 설정과 `android/` 프로젝트를 만들고 `webDir`에 `out/chapters`를 지정한다. 공개판과 같은 2.0 게임 파일을 앱에 포함한다. 두 플랫폼의 앱 ID와 표시 이름은 첫 스토어 등록 전에 배포 계정과 함께 확정한다. 첫 로컬 빌드에서 쓴 명령과 필요한 SDK를 기능 인수인계에 남긴다. [Capacitor 시작 문서](https://capacitorjs.com/docs/v8/getting-started)
+- [x] **Android 첫 앱 실행.** Capacitor 8의 공통 설정과 `android/` 프로젝트에서 `out/chapters`를 묶어 실행했다. A안 앱 아이콘과 오프라인 첫 아침, 강제 종료 후 이어하기를 Pixel 7 API 36에서 확인했다. 스토어용 앱 ID와 서명은 등록 전에 배포 계정과 함께 확정한다. [Android 빌드 환경](mobile-app-bootstrap.md#새-pc에서-빌드)
 - [ ] **iOS에서도 같은 흐름 재생.** 호환 Xcode의 `ios/` 프로젝트에 같은 게임 번들과 iOS 아이콘을 넣어 iPhone 시뮬레이터에서 설치한다. Android는 adaptive 전경·배경을 연결한다. 시스템이 씌우는 마스크에서 우산 아래 얼굴과 휴대폰을 확인한다.
 - [ ] **완료 기준.** 두 플랫폼에서 설치 후 오프라인으로 첫 아침까지 진행하고, 강제 종료 후 `이어하기`로 같은 플레이어·날짜·현금에 돌아온다. Android 뒤로가기가 열린 창부터 닫는지, 화면 위아래가 시스템 영역에 가려지지 않는지, 앱을 접었다 복귀할 때 시간·소리·저장이 정상인지 확인한다. 네트워크가 필요한 기능이 실패해도 본편 진입과 저장을 계속할 수 있어야 한다.
 

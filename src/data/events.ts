@@ -8,6 +8,7 @@
 // - target: 대상 종목 (개별 기업 이벤트)
 // - market: 시장 전체
 // - sectors: 업종별
+// - stocks: 종목 ID별. 대상 종목·업종·시장 효과와 함께 적용된다.
 // 종목마다 성격의 뉴스 반응 배수(eventScale)가 곱해진다. 꿈주는 2배, 방어주는 0.4배.
 // days: 실제 가치가 며칠에 걸쳐 반영되는지.
 //
@@ -15,9 +16,12 @@
 // - tag: 화면 딱지 ('소문', '공식 발표', '후속 보도', '해명', '종결')
 // - title, body: {stock}은 대상 종목 이름, {person}은 숨은 이름(people.ts) 중 한 명으로 바뀐다
 // - after: 앞 단계 뒤 며칠(거래일) 뒤에 일어나나 [최소, 최대]. 첫 단계는 무시
+// - headline: 주요 장중 발표에 기존 자동 속보의 한 자리를 남겨 둔다
+// - tradingMinute: 하루 이상 늦게 이어지는 단계의 장중 반영 시각. 비우면 기존 규칙으로 시각을 고른다
 // - hype: 영향표의 몇 배를 "기대감"으로 미리 반영 (선반영). 소문 단계에서 쓴다
 // - unwind: 그동안 쌓인 기대감을 걷어 낸다 (발표·해명 때)
 // - impact: 영향표의 몇 배가 실제 가치에 반영되나 (서서히). 음수면 반대로
+// - impactOverride: 이 단계에서 사건의 기본 영향표 대신 사용하는 표
 // - shock: 영향표의 몇 배만큼 분위기가 즉시 출렁이나 (과잉 반응. 며칠에 걸쳐 되돌아옴)
 // - next: 다음 단계 후보와 확률. 확률 합이 1보다 작으면 나머지는 여기서 끝
 //   since: 'YYYY-MM-DD'를 붙인 후보는 그날부터만 열린다. 그 전에는 그 후보의 확률을 나머지 후보가 나눠 가진다
@@ -54,14 +58,24 @@ import type { SectorId } from './sectors.ts';
 export type EventLayer = 'macro' | 'industry' | 'company';
 export type StageTag = '소문' | '공식 발표' | '후속 보도' | '해명' | '종결';
 
+export interface EventImpact {
+  target?: number;
+  market?: number;
+  sectors?: Partial<Record<SectorId, number>>;
+  stocks?: Record<string, number>;
+}
+
 export interface EventStage {
   tag: StageTag;
   title: string;
   body: string;
   after?: [number, number];
+  tradingMinute?: number;
+  headline?: true;
   hype?: number;
   unwind?: boolean;
   impact?: number;
+  impactOverride?: EventImpact;
   shock?: number;
   next?: { to: string; p: number; since?: string }[];
   /** 같은 단계의 다른 글. 이야기마다 하나를 고른다 (맨 위 설명) */
@@ -82,7 +96,7 @@ export interface EventTemplate {
   since?: string;
   /** 개별 기업 이벤트가 고를 수 있는 종목 (비우면 아무 종목) */
   pick?: { sectors?: SectorId[]; characters?: CharacterId[]; tags?: string[] };
-  impact: { target?: number; market?: number; sectors?: Partial<Record<SectorId, number>> };
+  impact: EventImpact;
   days: number;
   start: string;
   stages: Record<string, EventStage>;

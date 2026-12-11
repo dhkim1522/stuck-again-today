@@ -12,6 +12,7 @@ import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay
 import { portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
 import { publishedDayNews } from './marketNews.ts';
+import { detailedNewsAffectsStock } from './newsImpact.ts';
 
 export const STOCK_BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
 
@@ -210,7 +211,8 @@ export function latestNews(id: string, t: GameTime, world = legacyWorld): StockN
   const date = world.calendar.dateOf(t.day);
   for (const n of [t.day, t.day - 1]) {
     if (n < 0) continue;
-    const item = publishedDayNews(world, n, n === t.day ? t.minute : Infinity).filter((x) => x.stock === id).at(-1);
+    const item = publishedDayNews(world, n, n === t.day ? t.minute : Infinity)
+      .filter((x) => x.impact ? detailedNewsAffectsStock(x.impact, stockOf(id)) : x.stock === id).at(-1);
     if (item) return { item, day: n, when: n === t.day && item.date === date ? formatMinute(item.minute) : '어제' };
   }
   return undefined;

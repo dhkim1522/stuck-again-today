@@ -18,6 +18,7 @@ import { devFlags, type Game } from './game.ts';
 import { nearbyRent, teaResultAtClose } from './lifeContinuity.ts';
 import { daySells, stockOf } from './market.ts';
 import { recentNews } from './news.ts';
+import { detailedNewsAffectsStock } from './newsImpact.ts';
 import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
 import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
@@ -59,7 +60,11 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
     if (g.date !== rec.date) continue;
     for (const e of g.items) {
-      if ((e.item.stock && held.has(e.item.stock)) || e.item.layer === 'macro') {
+      const { impact } = e.item;
+      const relevant = impact
+        ? impact.market || [...held].some(id => detailedNewsAffectsStock(impact, stockOf(id)))
+        : (e.item.stock && held.has(e.item.stock)) || e.item.layer === 'macro';
+      if (e.item.headline || relevant) {
         events.push({ tag: e.item.tag, kind: e.item.tag === '소문' ? 'rumor' : 'off', text: e.item.title });
       }
     }

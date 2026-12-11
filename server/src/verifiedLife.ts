@@ -11,6 +11,7 @@ import { Calendar } from '../../src/engine/calendar.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
+import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
@@ -23,10 +24,11 @@ import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sel
 import { fail } from './http.ts';
 import { RecordedWorld } from './lifeMarket.ts';
 
+// Verified market versions share chapter dates and holidays. Only the market replay varies.
 const markets = lifeMarkets.map(market => {
   const calendar = new Calendar(market.startDate, HOLIDAYS);
   const start = calendar.indexOf(market.entryDate);
-  return { market, start, deadline: chapterDeadline(calendar, start) };
+  return { start, deadline: chapterDeadline(calendar, start) };
 });
 const reject = (): never => fail(422, 'bad-request');
 
@@ -42,9 +44,9 @@ export interface VerifiedLife {
   msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x;
 }
 
-export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
-  const { market, start, deadline } = markets[chapter - 1]!;
-  const account = newAccount(new RecordedWorld(chapter), market.entryDate);
+export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMarkets[chapter - 1]!): VerifiedLife {
+  const { start, deadline } = markets[chapter - 1]!;
+  const account = newAccount(new RecordedWorld(market), market.entryDate);
   account.lifeEventAge = LIFE_AGES[chapter - 1]!;
   account.lifeEventDays = deadline.day - start + 1;
   if (previous) {
@@ -127,7 +129,8 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
   if (delta > 10_000 * run.speed / msPerMinute || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
 }
 
-export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameWorld, now: number): VerifiedLife {
+export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameWorld, now: number,
+  marketSequence: readonly ChapterMarket[] = lifeMarkets): VerifiedLife {
   const a = run.account;
   const { deadline } = markets[run.chapter - 1]!;
   const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
@@ -276,7 +279,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       run.stories.push(...blindDateMissedWindows(windows, at).map(w => blindDateFactId(w.step, 'missed')));
       recordMissed(at);
       run.account = settled.account;
-      if (run.chapter < LIFE_AGES.length) return freshLife(run.chapter + 1, run);
+      if (run.chapter < LIFE_AGES.length) return freshLife(run.chapter + 1, run, marketSequence[run.chapter]!);
       run.phase = 'complete';
       return run;
     }

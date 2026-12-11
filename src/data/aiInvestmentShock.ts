@@ -1,0 +1,46 @@
+import type { EventTemplate } from './events.ts';
+
+export const AI_INVESTMENT_SHOCK: EventTemplate = {
+  id: 'ai-investment-shock',
+  name: 'AI 투자 열풍과 발주 취소',
+  layer: 'industry',
+  weight: 0,
+  days: 8,
+  impact: {},
+  start: 'order',
+  stages: {
+    order: {
+      tag: '공식 발표',
+      title: '생각회로, AI 가속기 공급 계약',
+      body: '해외 클라우드 업체가 생각회로의 AI 가속기 1차 공급 계약을 확정했다.',
+      impactOverride: { stocks: { 'saenggak-circuit': 0.115, 'kkaebi-ai': 0.025, 'robot-chingu': 0.019 } },
+      impact: 0.4,
+      shock: 0.5,
+      next: [{ to: 'earnings', p: 1 }],
+    },
+    earnings: {
+      headline: true,
+      tag: '공식 발표',
+      title: 'AI 구독 늘자 서버 사용량도 증가',
+      body: '클라우드 업체의 AI 서비스 구독 매출과 서버 사용량이 늘었다. 추가 설비 발주는 아직 계약되지 않았다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 10,
+      impactOverride: { stocks: { 'kkaebi-ai': 0.20, 'robot-chingu': 0.105, 'saenggak-circuit': 0.03 } },
+      hype: 1.0,
+      shock: 0.68,
+      next: [{ to: 'cancelled', p: 1 }],
+    },
+    cancelled: {
+      headline: true,
+      tag: '공식 발표',
+      title: '클라우드 업체, 2차 설비 발주 철회',
+      body: '업체가 서버 가동률을 이유로 2차 설비 발주 계획을 접었다. 생각회로의 1차 공급은 이어진다.',
+      after: [1, 1],
+      tradingMinute: 13 * 60 + 20,
+      impactOverride: { stocks: { 'kkaebi-ai': -0.26, 'robot-chingu': -0.17, 'saenggak-circuit': -0.055 } },
+      unwind: true,
+      impact: 0.60,
+      shock: 0.8,
+    },
+  },
+};

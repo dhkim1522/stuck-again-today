@@ -12,6 +12,8 @@
 // 적지 않은 단계는 바깥의 대표 그림(scene)을 쓴다. 대표 그림은 사건 도감의 칸에도 보인다.
 // 화면에서는 eventArtFor(template, stage)로 고른다.
 
+import { AI_INVESTMENT_SHOCK } from './aiInvestmentShock.ts';
+
 export interface EventArt {
   /** WCScenes 열쇠 */
   scene: string;
@@ -457,6 +459,16 @@ const SAGA_CURE: EventArt = { ...DRUG, stages: { frenzy: FRENZY, boom: { scene: 
 const SAGA_STONE: EventArt = { ...CHIP, stages: { frenzy: FRENZY, boom: BOARD, bust: ELEVATOR } };
 
 export const EVENT_ART: Record<string, EventArt> = {
+  [AI_INVESTMENT_SHOCK.id]: {
+    ...CHIP,
+    stages: {
+      earnings: EARN,
+      cancelled: {
+        scene: 'ai-order-cancelled',
+        alt: '데이터센터의 빈 증설 서버 랙 옆으로 포장된 장비가 손수레에 실려 출구로 향한다. 뒤편의 기존 서버에는 불이 켜져 있다.',
+      },
+    },
+  },
   'shareholder-disclosure': {
     scene: 'lifeShareholderCinema', alt: '극장 매표대에서 할인권을 건네는 손.', stages: { comparison: STAGE },
   },

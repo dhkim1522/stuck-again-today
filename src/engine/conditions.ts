@@ -18,6 +18,7 @@ import {
   type WeatherId,
 } from '../data/conditions.ts';
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
+import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, epochDayToDate, weekday } from './calendar.ts';
 import { sessionAt, type GameTime, type Session } from './clock.ts';
@@ -217,7 +218,8 @@ export function specialDaysOf(calendar: Calendar, day: number, playerStartDay = 
   return out;
 }
 
-const TERMINAL = new Set(EVENTS.flatMap((e) => Object.entries(e.stages).filter(([, s]) => !s.next?.length).map(([k]) => `${e.id}:${k}`)));
+const KNOWN_TEMPLATES = [...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates];
+const TERMINAL = new Set(KNOWN_TEMPLATES.flatMap((e) => Object.entries(e.stages).filter(([, s]) => !s.next?.length).map(([k]) => `${e.id}:${k}`)));
 
 // ───────────────────────── 한 번에 ─────────────────────────
 
@@ -274,7 +276,7 @@ export function todayConditions(
   };
 }
 
-const LAYER_BY_TEMPLATE = new Map(EVENTS.map((e) => [e.id, e.layer]));
+const LAYER_BY_TEMPLATE = new Map(KNOWN_TEMPLATES.map((e) => [e.id, e.layer]));
 function layerOf(template: string): EventLayer {
   return LAYER_BY_TEMPLATE.get(template) ?? 'company';
 }

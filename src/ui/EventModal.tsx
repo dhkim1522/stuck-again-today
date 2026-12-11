@@ -121,7 +121,7 @@ export function EventModal({
   const publication = game.life && item.layer === 'company' && item.tag === '공식 발표' ? publicationTime(entry) : undefined;
   const pending = game.life && scheduledNotice(game.world, entry, at);
   const result = publication && scheduledResult(game.world, game.account, entry, at);
-  const ownBadge = !result && own && (subject?.kind === 'stock' ? '보유 종목' : own);
+  const ownBadge = !result && own && (subject?.kind === 'stock' && own.startsWith('보유 ') ? '보유 종목' : own);
   const rumor = item.tag === '소문';
   const titleSubject = subject && findTitleSubject(item.title, subject.name, subject.kind === 'sector');
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다

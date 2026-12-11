@@ -8,7 +8,7 @@
 import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import { CHARACTERS } from '../data/characters.ts';
 import { PEOPLE } from '../data/people.ts';
-import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
+import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT, type EventImpact, type EventLayer, type EventStage, type EventTemplate, type StageTag } from '../data/events.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -30,12 +30,32 @@ export interface NewsItem {
   date: string;
   /** 그날 0시부터 센 분 */
   minute: number;
+  /** 자동 속보가 이 장중 발표를 위해 한 자리를 남겨 둔다. */
+  headline?: true;
   /** 개별 기업 이야기의 대상 종목 */
   stock?: string;
   /** 영향표에 있는 업종 (크게 움직이는 순) */
   sectors: SectorId[];
   /** 이 단계가 영향표 방향으로 움직이나(+1), 반대로 움직이나(-1), 기대감만 걷어 내나(0) */
   direction: number;
+  /** 단계별 영향표나 명시 종목을 쓰는 기사의 실제 호재·악재 방향과 직접 영향 종목별 방향 */
+  impact?: {
+    direction: number;
+    stocks: Record<string, number>;
+    /** 종목별 직접 효과와 별도로 업종이나 시장 전체에 영향이 있는 경우 */
+    sectors: SectorId[];
+    market: boolean;
+  };
+}
+
+export interface ScheduledEventStart {
+  /** 시장 달력의 거래일. 휴장일의 예약은 실행되지 않는다. */
+  date: string;
+  /** 그날 0시부터 센 충격 반영 시각. 기사는 시장의 기존 공개 시각 규칙을 따른다. */
+  minute: number;
+  template: string;
+  /** 기업 이야기의 대상 종목. 영향표의 명시 종목과 별도로 주인공을 고정할 때 사용한다. */
+  stock?: string;
 }
 
 export interface ActiveStory {
@@ -51,6 +71,8 @@ export interface ActiveStory {
   lastTag?: StageTag;
   dueDay: number;
   dueMinute: number;
+  /** 영향 대상이 바뀌는 뒤 단계에서도 같은 이야기의 기대감을 걷어 낼 수 있게 남긴다. */
+  anticipatedStocks?: string[];
 }
 
 export interface EventState {
@@ -120,9 +142,48 @@ function publicationMinute(minute: number, date: string, tradingDate: string, im
     ? minute + BAR_DURATION_MINUTES : minute;
 }
 
-export function createEventSource(templates: EventTemplate[] = EVENTS, timing: 'scheduled' | 'barClose' = 'scheduled', balanced = false): EventSource<EventState, NewsItem> {
+function isTradingMinute(minute: number): boolean {
+  return Number.isInteger(minute) && minute >= TIME.preOpen && minute < TIME.afterClose;
+}
+
+export function createEventSource(
+  templates: EventTemplate[] = EVENTS,
+  timing: 'scheduled' | 'barClose' = 'scheduled',
+  balanced = false,
+  schedule: readonly ScheduledEventStart[] = [],
+): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
   const groupOf = (id: string) => byId.get(id)?.group ?? id;
+  const changingImpact = new Set<string>();
+  for (const tpl of templates) {
+    for (const [key, stage] of Object.entries(tpl.stages)) {
+      if (stage.impactOverride) changingImpact.add(tpl.id);
+      if (stage.tradingMinute !== undefined &&
+          (key === tpl.start || (stage.after?.[0] ?? 1) < 1 || !isTradingMinute(stage.tradingMinute))) {
+        throw new RangeError(`Invalid trading minute for event stage: ${tpl.id}.${key}`);
+      }
+    }
+  }
+  const scheduledTemplates = new Set<string>();
+  const scheduledDates = new Map<string, Map<string, ScheduledEventStart>>();
+  for (const start of schedule) {
+    const tpl = byId.get(start.template);
+    if (!tpl || tpl.id === PUMP_EVENT.id || (tpl.since && start.date < tpl.since)) {
+      throw new RangeError(`Invalid scheduled event: ${start.template} on ${start.date}`);
+    }
+    if (!isTradingMinute(start.minute)) {
+      throw new RangeError(`Invalid scheduled event minute: ${start.minute}`);
+    }
+    const date = new Date(`${start.date}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== start.date) {
+      throw new RangeError(`Invalid scheduled event date: ${start.date}`);
+    }
+    const starts = scheduledDates.get(start.date) ?? new Map<string, ScheduledEventStart>();
+    if (starts.has(tpl.id)) throw new RangeError(`Duplicate scheduled event: ${tpl.id} on ${start.date}`);
+    starts.set(tpl.id, { ...start });
+    scheduledDates.set(start.date, starts);
+    scheduledTemplates.add(tpl.id);
+  }
 
   return {
     initial: () => ({ active: [], carry: [], cooldown: {} }),
@@ -135,7 +196,10 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
       // 등장일이 지난 이벤트만 (나중에 더한 이벤트가 지난 날짜를 바꾸지 않게)
       const byLayer: Record<EventLayer, EventTemplate[]> = { macro: [], industry: [], company: [] };
       // weight 0(세력 소식처럼 엔진이 직접 붙이는 것)은 뽑지 않는다. 뽑을 확률이 0이라 빼도 다른 뽑기는 그대로다
-      for (const t of templates) if ((!t.since || t.since <= ctx.date) && t.weight > 0) byLayer[t.layer].push(t);
+      // 예약된 정의는 이 시장에서 추첨하지 않는다.
+      for (const t of templates) {
+        if ((!t.since || t.since <= ctx.date) && t.weight > 0 && !scheduledTemplates.has(t.id)) byLayer[t.layer].push(t);
+      }
       for (const [k, until] of Object.entries(state.cooldown)) if (until <= ctx.day) delete state.cooldown[k];
 
       /** 한 단계를 터뜨린다. effectMinute: 주가에 반영될 시각 */
@@ -143,16 +207,28 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
         const tpl = byId.get(story.template)!;
         const stage = tpl.stages[story.stage]!;
         const target = story.stock ? stockById.get(story.stock) : undefined;
-        const decisive = balanced ? decisiveReaction(tpl, stage, target, ctx.seed, story.id) : undefined;
+        const impact = stage.impactOverride ?? tpl.impact;
+        const changing = changingImpact.has(tpl.id);
+        const detailed = changing || !!impact.stocks;
+        const decisive = balanced ? decisiveReaction(tpl, stage, impact, target, ctx.seed, story.id) : undefined;
         // 재료가 확정되는 큰 발표는 정규장에서 발표와 시세를 함께 볼 수 있게 한다.
         const startsOnAnotherDay = story.step === 0 || (stage.after?.[0] ?? 1) > 0;
-        if (decisive !== undefined && date === ctx.date && startsOnAnotherDay &&
+        const fixedMinute = stage.tradingMinute !== undefined || (story.step === 0 && scheduledTemplates.has(tpl.id));
+        if (!fixedMinute && decisive !== undefined && date === ctx.date && startsOnAnotherDay &&
             (newsMinute < TIME.regularOpen || newsMinute >= TIME.regularClose)) {
           const minutesBeforeLateSession = TIME.regularClose - TIME.regularOpen - 60;
           newsMinute = TIME.regularOpen + 10 + newsMinute % minutesBeforeLateSession;
           effectMinute = newsMinute;
         }
-        const out = stageImpulses(tpl, stage, story, ctx.stocks, balanced, decisive);
+        const out = stageImpulses(tpl, stage, impact, story, ctx.stocks, balanced, decisive);
+        if (changing) {
+          if (stage.unwind) delete story.anticipatedStocks;
+          else if (stage.hype) {
+            const anticipated = new Set(story.anticipatedStocks);
+            for (const impulse of out) if (impulse.kind === 'anticipate') anticipated.add(impulse.stock);
+            if (anticipated.size) story.anticipatedStocks = [...anticipated];
+          }
+        }
         if (effectMinute >= TIME.afterClose) {
           for (const imp of out) {
             const { minute: _m, ...rest } = imp;
@@ -161,11 +237,20 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
         } else {
           for (const imp of out) impulses.push({ ...imp, minute: effectMinute });
         }
-        const sectors = Object.entries(tpl.impact.sectors ?? {})
+        const sectors = Object.entries(impact.sectors ?? {})
+          .filter(([, strength]) => !detailed || !!strength)
           .sort((a, b) => Math.abs(b[1]!) - Math.abs(a[1]!))
           .map(([k]) => k as SectorId);
-        if (target && !sectors.includes(target.sector)) sectors.unshift(target.sector);
         const dir = stage.impact ?? stage.shock ?? stage.hype ?? 0;
+        const affected = detailed ? describeImpact(tpl.layer, impact, story.stock, ctx.stocks, sectors, dir) : undefined;
+        const stock = !affected || (target && Object.hasOwn(affected.stocks, target.id)) ? story.stock : undefined;
+        if (target && stock && !sectors.includes(target.sector)) sectors.unshift(target.sector);
+        if (affected) {
+          for (const id of Object.keys(affected.stocks)) {
+            const sector = stockById.get(id)!.sector;
+            if (!sectors.includes(sector)) sectors.push(sector);
+          }
+        }
         const person = Rng.of(ctx.seed, 'person', story.id).pick(PEOPLE);
         const text = stageText(ctx.seed, story.id, stage);
         news.push({
@@ -179,9 +264,11 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
           body: fill(text.body, target, person),
           date,
           minute: timing === 'barClose' ? publicationMinute(newsMinute, date, ctx.date, out) : newsMinute,
-          stock: story.stock,
+          ...(stage.headline && { headline: true as const }),
+          stock,
           sectors,
           direction: Math.sign(dir),
+          ...(affected && { impact: affected }),
         });
 
         story.lastTag = stage.tag;
@@ -202,7 +289,7 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
         const [a, b] = next.after ?? [1, 1];
         let delay = rng.int(a, b);
         const nowMinute = date === ctx.date ? newsMinute : PRE_OPEN;
-        let minute = pickMinute(rng);
+        let minute = next.tradingMinute ?? pickMinute(rng);
         if (delay === 0) {
           if (nowMinute > 23 * 60) delay = 1;
           else minute = pickMinute(rng, nowMinute);
@@ -275,8 +362,24 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
         }
       }
 
-      // 2) 오늘 새 이야기
+      // 2) 오늘 새 이야기. 쉬는 날에는 추첨 이야기만 만든다.
       state.active.push(...spawn(ctx.date, false));
+      for (const start of scheduledDates.get(ctx.date)?.values() ?? []) {
+        if (start.stock !== undefined && !stockById.has(start.stock)) {
+          throw new RangeError(`Scheduled event stock is not listed: ${start.stock} on ${start.date}`);
+        }
+        const tpl = byId.get(start.template)!;
+        state.active.push({
+          id: `${ctx.date}-fixed-${tpl.id}`,
+          template: tpl.id,
+          stock: start.stock,
+          stage: tpl.start,
+          step: 0,
+          startedOn: ctx.date,
+          dueDay: ctx.day,
+          dueMinute: start.minute,
+        });
+      }
 
       // 3) 오늘 차례인 단계를 시각 순서대로 터뜨린다 (같은 날 다음 단계가 이어질 수 있음)
       for (;;) {
@@ -308,12 +411,14 @@ export function createEventSource(templates: EventTemplate[] = EVENTS, timing: '
         let storyId = '';
         let at = -1;
         if (was === 'accumulate' && d.pumpPhase === 'pump') {
-          const mine = news.filter((n) => n.stock === s.id);
-          // 진행 중인 이 종목 이야기가 좋은 쪽(영향표 +)이면 오를 이유가 있는 셈, 나쁜 쪽이면 거꾸로 오르는 날
-          const going = state.active.filter((a) => a.stock === s.id && a.lastTag).map((a) => byId.get(a.template)?.impact.target ?? 0);
+          const mine = news.map((n) => n.impact ? n.impact.stocks[s.id] ?? 0 : n.stock === s.id ? n.direction : 0);
+          // 진행 중인 기존 종목 이야기가 좋은 쪽(영향표 +)이면 오를 이유가 있는 셈, 나쁜 쪽이면 거꾸로 오르는 날
+          const going = state.active
+            .filter((a) => a.stock === s.id && a.lastTag && !changingImpact.has(a.template))
+            .map((a) => byId.get(a.template)?.impact.target ?? 0);
           // 오를 소식이나 이야기가 있는 날은 이유가 있으니 붙이지 않는다
-          if (d.high < d.base * (1 + PUMP_EVENT.minRise) || mine.some((n) => n.direction > 0) || going.some((x) => x > 0)) continue;
-          stage = mine.some((n) => n.direction < 0) || going.some((x) => x < 0) ? 'against' : 'pump';
+          if (d.high < d.base * (1 + PUMP_EVENT.minRise) || mine.some((x) => x > 0) || going.some((x) => x > 0)) continue;
+          stage = mine.some((x) => x < 0) || going.some((x) => x < 0) ? 'against' : 'pump';
           storyId = `${ctx.date}-f-${s.id}`;
           pumps[s.id] = storyId;
           const half = d.base + (d.high - d.base) / 2;
@@ -366,35 +471,62 @@ export function fitsPick(tpl: EventTemplate, s: StockDef): boolean {
 }
 
 /** 큰 재료는 같은 사건의 시드와 종목 성격으로 반응 폭을 정한다. */
-function decisiveReaction(tpl: EventTemplate, stage: EventStage, stock: StockDef | undefined, seed: string, storyId: string): number | undefined {
-  const ch = stock?.character;
-  if (ch !== 'theme' && ch !== 'dream') return;
+function decisiveReaction(tpl: EventTemplate, stage: EventStage, impact: EventImpact, stock: StockDef | undefined, seed: string, storyId: string): number | undefined {
+  if (!stock || (stock.character !== 'theme' && stock.character !== 'dream')) return;
+  const ch = stock.character;
   if (!stage.shock || (stage.tag !== '공식 발표' && stage.tag !== '해명')) return;
   const ids: readonly string[] = CHAPTER_VOLATILITY.decisive[ch];
   if (!ids.includes(tpl.id)) return;
   const [min, max] = CHAPTER_VOLATILITY.decisiveShock[ch];
   const magnitude = min + (max - min) * Rng.of(seed, 'decisive', storyId).next();
   const amount = magnitude + (CHAPTER_VOLATILITY.decisiveBoost[tpl.id] ?? 0);
-  return amount * Math.sign((tpl.impact.target ?? 0) * stage.shock);
+  return amount * Math.sign(directImpact(impact, stock.id, stock.id) * stage.shock);
+}
+
+function directImpact(impact: EventImpact, target: string | undefined, stock: string): number {
+  return (target === stock ? impact.target ?? 0 : 0) + (impact.stocks?.[stock] ?? 0);
+}
+
+function describeImpact(
+  layer: EventLayer, impact: EventImpact, target: string | undefined, stocks: StockDef[],
+  sectors: readonly SectorId[], multiplier: number,
+): NonNullable<NewsItem['impact']> {
+  const direction = (strength: number) => Math.sign(strength * multiplier) || 0;
+  const directlyAffected = stocks.map(stock => ({ stock, strength: directImpact(impact, target, stock.id) }))
+    .filter(({ strength }) => strength !== 0)
+    .sort((a, b) => Math.abs(b.strength) - Math.abs(a.strength));
+  const sectorStrength = sectors[0] ? impact.sectors?.[sectors[0]] : undefined;
+  const broadStrength = layer === 'macro' ? impact.market : layer === 'industry' ? sectorStrength : undefined;
+  const primaryStrength = broadStrength || directlyAffected[0]?.strength || sectorStrength || impact.market || 0;
+  return {
+    direction: direction(primaryStrength),
+    stocks: Object.fromEntries(directlyAffected.map(({ stock, strength }) => [stock.id, direction(strength)])),
+    sectors: [...sectors],
+    market: !!impact.market,
+  };
 }
 
 /** 한 단계의 주가 충격. 영향표 × 단계 배수 × 종목 성격의 뉴스 반응 배수 */
-function stageImpulses(tpl: EventTemplate, stage: EventStage, story: Pick<ActiveStory, 'stock' | 'id'>, stocks: StockDef[], balanced = false, decisive?: number): ScheduledImpulse[] {
+function stageImpulses(
+  tpl: EventTemplate, stage: EventStage, imp: EventImpact,
+  story: Pick<ActiveStory, 'stock' | 'id' | 'anticipatedStocks'>, stocks: StockDef[], balanced = false, decisive?: number,
+): ScheduledImpulse[] {
   const out: ScheduledImpulse[] = [];
-  const imp = tpl.impact;
+  const anticipated = stage.unwind && story.anticipatedStocks ? new Set(story.anticipatedStocks) : undefined;
   for (const s of stocks) {
     const ch = CHARACTERS[s.character];
-    const raw = (story.stock === s.id ? (imp.target ?? 0) : 0) + (imp.sectors?.[s.sector] ?? 0) + (imp.market ?? 0) * ch.marketBeta;
-    if (raw === 0) continue;
+    const direct = directImpact(imp, story.stock, s.id);
+    const raw = direct + (imp.sectors?.[s.sector] ?? 0) + (imp.market ?? 0) * ch.marketBeta;
     const base = raw * ch.eventScale * EVENT_STRENGTH;
-    if (stage.hype) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: base * stage.hype, minute: 0 });
-    if (stage.unwind) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: 0, minute: 0 });
-    if (stage.impact) out.push({ kind: 'value', stock: s.id, size: base * stage.impact, days: tpl.days, minute: 0 });
-    if (stage.shock && story.stock === s.id && imp.target) {
-      let size = imp.target * ch.eventScale * EVENT_STRENGTH * stage.shock;
+    if (raw !== 0 && stage.hype) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: base * stage.hype, minute: 0 });
+    if (stage.unwind && (raw !== 0 || anticipated?.has(s.id))) out.push({ kind: 'anticipate', stock: s.id, key: story.id, level: 0, minute: 0 });
+    if (raw !== 0 && stage.impact) out.push({ kind: 'value', stock: s.id, size: base * stage.impact, days: tpl.days, minute: 0 });
+    if (stage.shock && direct && (raw !== 0 || stage.impactOverride || imp.stocks)) {
+      let size = direct * ch.eventScale * EVENT_STRENGTH * stage.shock;
       if (balanced && tpl.group !== 'saga') {
         const { shockScale, shockCap } = CHAPTER_VOLATILITY.characters[s.character];
-        size = decisive ?? Math.sign(size) * Math.min(shockCap, Math.abs(size) * shockScale);
+        const limited = Math.sign(size) * Math.min(shockCap, Math.abs(size) * shockScale);
+        size = story.stock === s.id ? decisive ?? limited : limited;
       }
       out.push({ kind: 'mood', scope: 'stock', stock: s.id, size, minute: 0 });
     }
@@ -402,7 +534,7 @@ function stageImpulses(tpl: EventTemplate, stage: EventStage, story: Pick<Active
   // 업종·시장 분위기는 종목마다가 아니라 한 번만 (종목은 업종·시장 민감도만큼 따라간다)
   if (stage.shock) {
     for (const [sector, size] of Object.entries(imp.sectors ?? {})) {
-      out.push({ kind: 'mood', scope: 'sector', sector, size: size! * EVENT_STRENGTH * stage.shock, minute: 0 });
+      if (size) out.push({ kind: 'mood', scope: 'sector', sector, size: size * EVENT_STRENGTH * stage.shock, minute: 0 });
     }
     if (imp.market) out.push({ kind: 'mood', scope: 'market', size: imp.market * EVENT_STRENGTH * stage.shock, minute: 0 });
   }
@@ -417,7 +549,7 @@ export function upgradeChapterNewsTimes(news: NewsItem[], date: string, stocks: 
     const template = BY_ID.get(item.template);
     const stage = template?.stages[item.stage];
     if (!template || !stage) return item;
-    const impulses = stageImpulses(template, stage, { id: item.story, stock: item.stock }, stocks);
+    const impulses = stageImpulses(template, stage, stage.impactOverride ?? template.impact, { id: item.story, stock: item.stock }, stocks);
     return { ...item, minute: publicationMinute(item.minute, item.date, date, impulses) };
   }).sort(byTime);
 }

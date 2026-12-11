@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { AI_INVESTMENT_SHOCK } from '../data/aiInvestmentShock.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
+import { candidateMarket, lifeMarkets, nextLifeMarket, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
@@ -185,5 +187,86 @@ describe('장별 시장 진입', () => {
     const closed = '2026-01-09';
     expect(() => openChapterMarket({ ...market, startDate: closed, dataVersion: chapterMarketVersion(seed, closed, holidays) },
       holidays)).toThrow(/closed/);
+  });
+});
+
+describe('29세 신규 시장의 AI 투자 사건', () => {
+  const market = lifeMarkets[0]!;
+  const previous = previousBalancedLifeMarkets[0]!;
+  const template = AI_INVESTMENT_SHOCK.id;
+  const dates = [
+    ['2026-01-20', 10 * 60 + 20, 'order'],
+    ['2026-01-22', 11 * 60 + 10, 'earnings'],
+    ['2026-01-23', 13 * 60 + 20, 'cancelled'],
+  ] as const;
+
+  it('같은 이야기로 세 거래일의 충격과 다음 분 공개를 재생하며, 기존 시장과 체크포인트가 섞이지 않는다', () => {
+    const { world, entryDay } = openChapterMarket(market, HOLIDAYS);
+    const { world: baseline } = openChapterMarket(previous, HOLIDAYS);
+    expect(previous.dataVersion).toBe('166e2-efc02c62ef752cc974847f28d65ecd88');
+    expect(previousLifeMarkets[0]!.dataVersion).toBe('162c0-214dc80e6f4ca6b24ed404ddb2eb2f2b');
+    expect(market.dataVersion).not.toBe(previous.dataVersion);
+    expect(world.day(entryDay + 5)).toEqual(baseline.day(entryDay + 5));
+
+    const seen = [];
+    for (const [date, minute, stage] of dates) {
+      const d = world.calendar.indexOf(date);
+      const day = world.day(d);
+      const [article] = day.news.filter(item => item.template === template);
+      expect(article).toMatchObject({ date, minute: minute + 1, stage, template, tag: '공식 발표' });
+      expect(article?.headline).toBe(stage === 'order' ? undefined : true);
+      expect(day.impulses.some(i => i.kind === 'mood' && i.minute === minute && i.scope === 'stock' && i.stock === 'kkaebi-ai')).toBe(true);
+      expect(baseline.day(d).news.some(item => item.template === template)).toBe(false);
+      expect(day.stocks['mirae-chips']).toEqual(baseline.day(d).stocks['mirae-chips']);
+      seen.push(article?.story);
+    }
+    expect(seen[0]).toBeDefined();
+    expect(new Set(seen).size).toBe(1);
+    expect([6, 8, 9].map(offset => world.calendar.dateOf(entryDay + offset))).toEqual(dates.map(([date]) => date));
+
+    const later = { ...market, entryDate: dates[1][0] };
+    const checkpoint = JSON.parse(JSON.stringify(prepareChapterCheckpoints(later, HOLIDAYS)));
+    const restored = openChapterMarket(later, HOLIDAYS, checkpoint);
+    expect(restored.world.day(restored.entryDay + 1)).toEqual(world.day(restored.entryDay + 1));
+    expect(() => openChapterMarket({ ...previous, entryDate: later.entryDate }, HOLIDAYS, checkpoint)).toThrow(/checkpoint/);
+    expect(nextLifeMarket(market, 1)).toEqual(lifeMarkets[1]);
+    expect(nextLifeMarket(previous, 1)).toEqual(previousBalancedLifeMarkets[1]);
+    expect(nextLifeMarket(previousLifeMarkets[0]!, 1)).toEqual(previousLifeMarkets[1]);
+    expect(nextLifeMarket(candidateMarket, 1)).toEqual(previousLifeMarkets[1]);
+    expect(lifeMarkets.slice(1)).toEqual(previousBalancedLifeMarkets.slice(1));
+  });
+
+  it('수주와 실적의 장중 주도 종목이 바뀌고 취소일은 종가까지 테마주의 낙폭이 더 크다', () => {
+    const { world } = openChapterMarket(market, HOLIDAYS);
+    const { world: baseline } = openChapterMarket(previous, HOLIDAYS);
+    const comparison = 'saenggak-circuit';
+    const representative = 'kkaebi-ai';
+    const themeStock = 'robot-chingu';
+    const changes = (date: string, minute: number, stock: string) => {
+      const day = world.calendar.indexOf(date);
+      const prices = world.day(day).stocks[stock]!;
+      const previousPrices = baseline.day(day).stocks[stock]!;
+      return {
+        instant: world.price(stock, { day, minute: minute + 1 }) / world.price(stock, { day, minute }) - 1,
+        closing: prices.regularClose / prices.base - 1,
+        baseline: previousPrices.regularClose / previousPrices.base - 1,
+        againstBaseline: prices.regularClose / previousPrices.regularClose - 1,
+      };
+    };
+    const [order, earnings, cancelled] = dates;
+    expect(changes(order[0], order[1], comparison).instant - changes(order[0], order[1], representative).instant).toBeGreaterThan(0.05);
+    expect(changes(earnings[0], earnings[1], representative).instant - changes(earnings[0], earnings[1], comparison).instant).toBeGreaterThan(0.08);
+    expect(changes(earnings[0], earnings[1], representative).closing).toBeGreaterThan(0);
+    const kkaebi = changes(cancelled[0], cancelled[1], representative);
+    const circuit = changes(cancelled[0], cancelled[1], comparison);
+    const robot = changes(cancelled[0], cancelled[1], themeStock);
+    expect(kkaebi.closing).toBeLessThanOrEqual(-0.20);
+    expect(kkaebi.closing).toBeGreaterThanOrEqual(-0.30);
+    expect(kkaebi.baseline - kkaebi.closing).toBeGreaterThan(0.15);
+    expect(kkaebi.againstBaseline).toBeLessThan(0);
+    expect(kkaebi.instant).toBeLessThan(-0.15);
+    expect(circuit.closing).toBeLessThan(0);
+    expect(circuit.closing - kkaebi.closing).toBeGreaterThan(0.10);
+    expect(robot.closing).toBeLessThan(circuit.closing - 0.10);
   });
 });

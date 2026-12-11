@@ -4,6 +4,8 @@
 import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import { CHARACTERS } from '../data/characters.ts';
 import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT } from '../data/events.ts';
+import { FIRST_CHAPTER } from '../data/firstChapter.ts';
+import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { MARKET } from '../data/market.ts';
 import { PEOPLE } from '../data/people.ts';
@@ -28,9 +30,17 @@ export function dataFingerprint(seed: string): string {
 }
 
 /** 장 안의 날짜가 달라도 같은 시장은 같은 버전. 시세·뉴스 생성 알고리즘이 바뀌면 규격 번호를 올린다. */
-export function chapterMarketVersion(seed: string, startDate: string, holidays: typeof HOLIDAYS, balanced = false): string {
+export function chapterMarketVersion(seed: string, startDate: string, holidays: typeof HOLIDAYS, balanced = false, extra: readonly unknown[] = []): string {
   return fingerprint(seed, startDate, holidays, [
     'chapter-world-v1', PUMP_EVENT, PEOPLE, TIME.wakeMinute, TIME.preOpen, TIME.regularOpen, TIME.regularClose, TIME.afterClose,
     ...(balanced ? ['volatility-v1', CHAPTER_VOLATILITY] : []),
+    ...extra,
+  ]);
+}
+
+/** 새 29세 시장만 예약 사건과 그 일정을 체크포인트 꼬리표에 포함한다. */
+export function firstLifeMarketVersion(holidays: typeof HOLIDAYS): string {
+  return chapterMarketVersion(FIRST_CHAPTER.seed, FIRST_CHAPTER.startDate, holidays, true, [
+    'scheduled-events-v1', FIRST_LIFE_MARKET_EVENTS,
   ]);
 }

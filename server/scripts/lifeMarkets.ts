@@ -3,13 +3,13 @@ import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
-import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
-import { marketPath } from '../src/lifeMarket.ts';
+import { marketPath, verifiedMarketManifests } from '../src/lifeMarket.ts';
 
 const directory = fileURLToPath(new URL('../.life-markets/', import.meta.url));
-for (const [index, market] of lifeMarkets.entries()) {
+async function generateMarket(market: ChapterMarket, chapter: number) {
   const { world, entryDay } = openChapterMarket(market, HOLIDAYS);
   const end = chapterDeadline(world.calendar, entryDay).day;
   await mkdir(join(directory, market.dataVersion), { recursive: true });
@@ -22,7 +22,16 @@ for (const [index, market] of lifeMarkets.entries()) {
     header.copy(prefix, 4);
     const columns = [day.marketMood, ...Object.values(day.stocks).map(stock => stock.prices)];
     const bytes = Buffer.concat([prefix, ...columns.map(values => Buffer.from(values.buffer, values.byteOffset, values.byteLength))]);
-    await writeFile(join(directory, marketPath(index + 1, n)), gzipSync(bytes, { level: 1 }));
+    await writeFile(join(directory, marketPath(market, n)), gzipSync(bytes, { level: 1 }));
   }
-  console.log('Generated chapter', index + 1, market.dataVersion, end - entryDay + 2, 'days');
+  console.log('Generated chapter', chapter, market.dataVersion, end - Math.max(0, entryDay - 1) + 1, 'days');
+}
+
+const generated = new Set<string>();
+for (const markets of verifiedMarketManifests.values()) {
+  for (const [index, market] of markets.entries()) {
+    if (generated.has(market.dataVersion)) continue;
+    await generateMarket(market, index + 1);
+    generated.add(market.dataVersion);
+  }
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eventImageUrl } from '../ui/watercolor.ts';
+import { eventArtFor } from './eventArt.ts';
+import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
 import { DAILY_LINES } from './dailyLines.ts';
 import { EVENTS } from './events.ts';
@@ -210,4 +212,22 @@ describe('사건 도감 이름', () => {
   it('종목 이름이 들어가지 않는다', () => {
     for (const e of EVENTS) for (const s of STOCKS) expect(e.name, e.id).not.toContain(s.name);
   });
+});
+
+it('예약 사건은 기존 추첨과 겹치지 않고 모든 기사에 실제 그림과 대체 설명이 있다', () => {
+  const stockIds = new Set(STOCKS.map(stock => stock.id));
+  for (const event of FIRST_LIFE_MARKET_EVENTS.templates) {
+    expect(events.has(event.id), event.id).toBe(false);
+    expect(event.weight, event.id).toBe(0);
+    expect(FIRST_LIFE_MARKET_EVENTS.schedule.some(start => start.template === event.id), event.id).toBe(true);
+    for (const [key, stage] of Object.entries(event.stages)) {
+      expect(stage.title.trim(), key).toBeTruthy();
+      expect(width(stage.title), key).toBeLessThanOrEqual(28.5);
+      expect(stage.body.trim(), key).toBeTruthy();
+      for (const stock of Object.keys(stage.impactOverride?.stocks ?? {})) expect(stockIds.has(stock), key).toBe(true);
+      const art = eventArtFor(event.id, key);
+      expect(art?.alt.trim(), key).toBeTruthy();
+      expect(art && eventImageUrl(art.scene), key).toBeTruthy();
+    }
+  }
 });

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS, PUMP_EVENT } from '../data/events.ts';
+import { EVENTS, PUMP_EVENT, type EventTemplate } from '../data/events.ts';
 import { STOCKS, type StockDef } from '../data/stocks.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
+import { BAR_DURATION_MINUTES } from './market.ts';
 import { createEventSource, stageText, type NewsItem } from './events.ts';
 import { World } from './world.ts';
 
@@ -129,6 +130,128 @@ describe('이벤트 엔진', () => {
       }
       active.set(n.stock!, n.story);
     }
+  });
+});
+
+describe('시장 일정과 단계별 영향표', () => {
+  const orderDate = '2026-01-09';
+  const orderMinute = 10 * 60 + 20;
+  const reportMinute = 11 * 60 + 10;
+  const cancelMinute = 13 * 60 + 20;
+  const supplier = 'mirae-chips';
+  const theme = 'kkaebi-ai';
+  const energy = 'black-gold';
+  const unrelated = 'hanbit-semi';
+  const stocks = STOCKS.filter(s => [supplier, theme, energy, unrelated].includes(s.id));
+  const template: EventTemplate = {
+    id: 'fixed-test', layer: 'industry', weight: 100,
+    impact: { sectors: { oil: 0.015 }, stocks: { [supplier]: 0.07, [theme]: 0.05 } },
+    days: 3, start: 'order',
+    stages: {
+      order: { tag: '소문', title: '수주', body: '수주 소식', shock: 1, hype: 0.7, next: [{ to: 'report', p: 1 }] },
+      report: {
+        tag: '공식 발표', title: '실적', body: '실적 발표', after: [2, 2], tradingMinute: reportMinute,
+        impactOverride: { stocks: { [supplier]: 0.1 } }, impact: 1, shock: 1, next: [{ to: 'cancel', p: 1 }],
+      },
+      cancel: {
+        tag: '공식 발표', title: '취소', body: '발주 취소', after: [1, 1], tradingMinute: cancelMinute,
+        impactOverride: { stocks: { [supplier]: 0.04, [theme]: -0.25 } }, shock: 1, unwind: true,
+      },
+    },
+  };
+  const fixed = { date: orderDate, minute: orderMinute, template: template.id };
+  const calendar = new Calendar('2026-01-09', [{ date: '2026-01-12', name: '검사용 휴장' }]);
+  const open = (event = template, timing: 'barClose' | 'scheduled' = 'barClose') => new World({
+    seed: 'fixed-stage-impacts', stocks, calendar,
+    events: createEventSource([event], timing, false, [
+      fixed, { ...fixed, date: '2026-01-10' }, { ...fixed, date: '2026-01-12' },
+    ]),
+  });
+
+  it('휴장일 일정과 추첨 중복 없이 예약 순서와 거래일 간격을 지킨다', () => {
+    const world = open();
+    const news = Array.from({ length: 50 }, (_, day) => world.day(day).news).flat();
+    expect(news.map(({ date, minute, stage }) => ({ date, minute, stage }))).toEqual([
+      { date: '2026-01-09', minute: orderMinute + BAR_DURATION_MINUTES, stage: 'order' },
+      { date: '2026-01-14', minute: reportMinute + BAR_DURATION_MINUTES, stage: 'report' },
+      { date: '2026-01-15', minute: cancelMinute + BAR_DURATION_MINUTES, stage: 'cancel' },
+    ]);
+    expect(new Set(news.map(n => n.story)).size).toBe(1);
+    expect(new Set(news.map(n => n.id)).size).toBe(3);
+    expect(news[0]!.impact).toEqual({
+      direction: 1, stocks: { [supplier]: 1, [theme]: 1 }, sectors: ['oil'], market: false,
+    });
+    expect(news[1]).toMatchObject({ sectors: ['semi'], impact: { direction: 1, stocks: { [supplier]: 1 }, sectors: [] } });
+    expect(news[2]).toMatchObject({ impact: { direction: -1, stocks: { [supplier]: 1, [theme]: -1 }, sectors: [] } });
+
+    const drawn = new World({ seed: world.seed, stocks, calendar, events: createEventSource([template]) });
+    expect(Array.from({ length: 50 }, (_, day) => drawn.day(day).news).flat().length).toBeGreaterThan(0);
+  });
+
+  it('선택한 영향표로 방향이 갈리고 같은 이야기에서 쌓인 기대감은 영향표를 바꿔도 걷는다', () => {
+    const world = open();
+    const cancel = template.stages.cancel!;
+    const control = open({
+      ...template, stages: { ...template.stages, cancel: { ...cancel, impactOverride: {}, shock: 0, unwind: false } },
+    });
+    const reportImpulses = world.day(2).impulses;
+    expect(reportImpulses).toHaveLength(2);
+    expect(reportImpulses.every(i => i.minute === reportMinute && 'stock' in i && i.stock === supplier)).toBe(true);
+
+    const day = 3;
+    const eventPrices = world.day(day);
+    const mood = eventPrices.impulses.filter(i => i.kind === 'mood');
+    expect(mood).toEqual([
+      { kind: 'mood', scope: 'stock', stock: supplier, minute: cancelMinute, size: expect.any(Number) },
+      { kind: 'mood', scope: 'stock', stock: theme, minute: cancelMinute, size: expect.any(Number) },
+    ]);
+    const unwind = eventPrices.impulses.filter(i => i.kind === 'anticipate');
+    expect(unwind.map(i => i.stock)).toEqual([supplier, theme, energy]);
+    expect(unwind.every(i => i.key === eventPrices.news[0]!.story && i.level === 0)).toBe(true);
+
+    const before = { day, minute: cancelMinute };
+    const published = { day, minute: cancelMinute + BAR_DURATION_MINUTES };
+    const compared = (id: string, at: typeof published) => world.price(id, at) - control.price(id, at);
+    expect(eventPrices.news[0]!.minute).toBe(published.minute);
+    expect([supplier, theme, unrelated].map(id => compared(id, before))).toEqual([0, 0, 0]);
+    expect(compared(supplier, published)).toBeGreaterThan(0);
+    expect(compared(theme, published)).toBeLessThan(0);
+    expect(compared(unrelated, published)).toBe(0);
+    expect(open(template, 'scheduled').day(day).news[0]!.minute).toBe(cancelMinute);
+  });
+
+  it('보정판에서도 예약된 마지막 애프터 분봉에 반영한 뒤 20시에 기사를 공개한다', () => {
+    const event: EventTemplate = {
+      id: 'ai-assistant', layer: 'company', weight: 0,
+      impact: { target: -0.1 }, days: 1, start: 'announce',
+      stages: { announce: { tag: '공식 발표', title: '결과', body: '발표', shock: 1 } },
+    };
+    const minute = TIME.afterClose - BAR_DURATION_MINUTES;
+    const source = createEventSource([event], 'barClose', true, [
+      { ...fixed, template: event.id, minute, stock: theme },
+    ]);
+    const world = new World({ seed: 'fixed-late-trading-minute', stocks, calendar, events: source });
+    const { impulses, news } = world.day(0);
+    expect(impulses).toEqual([{ kind: 'mood', scope: 'stock', stock: theme, minute, size: expect.any(Number) }]);
+    expect(news[0]).toMatchObject({ stock: theme, minute: TIME.afterClose });
+  });
+
+  it('같은 시장의 아침 상태를 저장했다가 복구해도 후속 뉴스와 분봉이 같다', () => {
+    const world = open();
+    const restored = open();
+    const checkpoint = JSON.parse(JSON.stringify(world.checkpoint(2)));
+    expect(checkpoint.story.active[0].dueMinute).toBe(reportMinute);
+    restored.addCheckpoints([checkpoint]);
+    expect(restored.day(2)).toEqual(world.day(2));
+    expect(restored.day(3)).toEqual(world.day(3));
+  });
+
+  it('중복 예약과 당일 연결에 고정 분이 지정된 정의를 거부한다', () => {
+    expect(() => createEventSource([template], 'barClose', false, [fixed, fixed])).toThrow(/Duplicate scheduled event/);
+    const withSameDayMinute = {
+      ...template, stages: { ...template.stages, report: { ...template.stages.report!, after: [0, 1] as [number, number] } },
+    };
+    expect(() => createEventSource([withSameDayMinute])).toThrow(/Invalid trading minute for event stage/);
   });
 });
 

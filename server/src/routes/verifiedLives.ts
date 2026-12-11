@@ -2,15 +2,18 @@ import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../../src/data/time.ts';
+import type { ChapterMarket } from '../../../src/engine/chapterProgress.ts';
 import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
 import { requireMember, userOf } from '../auth.ts';
 import { newToken, tokenHash } from '../crypto.ts';
 import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
-import { decodeDay, marketPath, RecordedWorld, type RecordedDay } from '../lifeMarket.ts';
+import { currentMarketManifest, decodeDay, marketPath, RecordedWorld, verifiedMarketManifests, type RecordedDay } from '../lifeMarket.ts';
 import { applyLifeInput, checkClock, freshLife, validInput, type VerifiedLife } from '../verifiedLife.ts';
 
-const marketSet = JSON.stringify(lifeMarkets);
+const enrollableMarketVersions = new Map(Array.from(verifiedMarketManifests, ([manifest, markets]) => [
+  JSON.stringify(markets.map(market => market.dataVersion)), { manifest, markets },
+] as const));
 interface Row {
   state: string; ruleset: string; markets: string; seq: number; revision: number;
   pending: string | null; pending_at: number | null; final_net_worth: number | null;
@@ -38,15 +41,15 @@ function enabled(c: Ctx) {
 }
 
 const dayCache = new Map<string, RecordedDay>();
-const worlds = new Map<number, RecordedWorld>();
-async function loadDays(c: Ctx, chapter: number, from: number, to: number) {
-  let world = worlds.get(chapter);
+const worlds = new Map<string, RecordedWorld>();
+async function loadDays(c: Ctx, market: ChapterMarket, from: number, to: number) {
+  let world = worlds.get(market.dataVersion);
   if (!world) {
-    world = new RecordedWorld(chapter);
-    worlds.set(chapter, world);
+    world = new RecordedWorld(market);
+    worlds.set(market.dataVersion, world);
   }
   const records = await Promise.all(Array.from({ length: to - from + 1 }, async (_, i) => {
-    const path = marketPath(chapter, from + i);
+    const path = marketPath(market, from + i);
     const cached = dayCache.get(path);
     if (cached) return cached;
     const res = await c.env.LIFE_MARKETS!.fetch('https://private.invalid' + path);
@@ -114,7 +117,7 @@ async function loadRankings(c: Ctx) {
   const userId = user?.login_id != null ? user.id : null;
   const [counts, leaders, own] = await c.db.batch<{ total: number } | RankingEntry>([
     c.db.prepare('SELECT COUNT(*) AS total FROM verified_life_rankings WHERE ruleset=? AND markets=?')
-      .bind(LIFE_RULESET, marketSet),
+      .bind(LIFE_RULESET, currentMarketManifest),
     c.db.prepare(`SELECT RANK() OVER (ORDER BY top.final_net_worth DESC) AS rank,
         u.nickname, top.final_net_worth AS finalNetWorth
       FROM (
@@ -124,14 +127,14 @@ async function loadRankings(c: Ctx) {
       ) AS top
       JOIN users AS u ON u.id=top.user_id
       ORDER BY top.final_net_worth DESC, top.ranked_at, top.run_id`)
-      .bind(LIFE_RULESET, marketSet),
+      .bind(LIFE_RULESET, currentMarketManifest),
     c.db.prepare(`SELECT 1 + (
         SELECT COUNT(*) FROM verified_life_rankings
         WHERE ruleset=?1 AND markets=?2 AND final_net_worth>mine.final_net_worth
       ) AS rank, u.nickname, mine.final_net_worth AS finalNetWorth
       FROM verified_life_rankings AS mine JOIN users AS u ON u.id=mine.user_id
       WHERE mine.ruleset=?1 AND mine.markets=?2 AND mine.user_id=?3`)
-      .bind(LIFE_RULESET, marketSet, userId),
+      .bind(LIFE_RULESET, currentMarketManifest, userId),
   ]);
   const count = counts?.results[0];
   return json({
@@ -145,12 +148,13 @@ export function registerVerifiedLives(on: RegisterRoute) {
   on('POST', '/api/life-runs', async c => {
     enabled(c);
     const body = await readJson(c.req, 512);
-    if (!sameKeys(body, ['ruleset', 'marketVersions']) || body.ruleset !== LIFE_RULESET ||
-      JSON.stringify(body.marketVersions) !== JSON.stringify(lifeMarkets.map(m => m.dataVersion))) return fail(400, 'bad-request');
+    const enrollment = enrollableMarketVersions.get(JSON.stringify(body.marketVersions));
+    if (!sameKeys(body, ['ruleset', 'marketVersions']) || body.ruleset !== LIFE_RULESET || !enrollment) return fail(400, 'bad-request');
     const runId = crypto.randomUUID();
     const token = newToken();
+    const state = freshLife(1, undefined, enrollment.markets[0]!);
     await c.db.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
-      .bind(runId, await tokenHash(token), LIFE_RULESET, marketSet, JSON.stringify(freshLife()), c.now).run();
+      .bind(runId, await tokenHash(token), LIFE_RULESET, enrollment.manifest, JSON.stringify(state), c.now).run();
     return json({ runId, token, ruleset: LIFE_RULESET }, 201);
   });
 
@@ -172,8 +176,10 @@ export function registerVerifiedLives(on: RegisterRoute) {
       if (prior !== encoded) return fail(409, 'conflict');
       return json({ seq, finalNetWorth: row.final_net_worth });
     }
+    const markets = verifiedMarketManifests.get(row.markets);
+    const market = markets?.[chapter - 1];
     if (seq !== row.seq + 1 || row.final_net_worth !== null || row.ruleset !== LIFE_RULESET ||
-      row.markets !== marketSet || (row.pending !== null && row.pending !== encoded)) return fail(409, 'conflict');
+      !markets || !market || (row.pending !== null && row.pending !== encoded)) return fail(409, 'conflict');
     let run: VerifiedLife = JSON.parse(row.state);
     if (run.chapter !== chapter) return fail(409, 'conflict');
     if (chapter > 1 && !run.dinnerEvidenceChecked) {
@@ -183,7 +189,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
         const attendance = await c.db.prepare(`SELECT 1 AS attended FROM verified_life_inputs
           WHERE run_id=? AND json_extract(input,'$.chapter')=1 AND json_extract(input,'$.input.kind')='card'
             AND json_extract(input,'$.input.key')=? AND json_extract(input,'$.input.pick')=0 LIMIT 1`)
-          .bind(id, `${lifeMarkets[0]!.entryDate}:${COWORKER_DINNER_ID}`).first<number>('attended');
+          .bind(id, `${markets[0]!.entryDate}:${COWORKER_DINNER_ID}`).first<number>('attended');
         if (attendance === 1) run.stories.push(COWORKER_DINNER_ATTENDED);
       }
       run.dinnerEvidenceChecked = true;
@@ -205,12 +211,12 @@ export function registerVerifiedLives(on: RegisterRoute) {
     const preOpenStop = !partial && input.kind === 'dailyStop' && at.minute < TIME.preOpen + 1;
     const firstFile = Math.max(0, from.day - Number(preOpenTrade || preOpenStop));
     const lastFile = input.kind === 'start' || input.kind === 'clockUpgrade' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));
-    const loaded = await loadDays(c, chapter, firstFile, lastFile);
+    const loaded = await loadDays(c, market, firstFile, lastFile);
     // No awaits while using this view. Concurrent requests retain their own day references.
     const world = loaded.world.use(loaded.records);
     try {
       if (partial) sync(run.account, world, { day: last, minute: TIME.wakeMinute });
-      else run = applyLifeInput(run, input, world, received);
+      else run = applyLifeInput(run, input, world, received, markets);
     } catch (error) {
       if (error instanceof HttpError && row.pending !== null) {
         await c.db.prepare('UPDATE verified_lives SET pending=NULL,pending_at=NULL,revision=revision+1 WHERE id=? AND revision=?')

@@ -22,6 +22,7 @@ import { world as legacyWorld, type Game } from './game.ts';
 import { stockOf } from './market.ts';
 import { publishedDayNews } from './marketNews.ts';
 import { recentNews, type NewsEntry } from './news.ts';
+import { detailedNewsAffectsStock } from './newsImpact.ts';
 
 /** 이만큼(게임 분) 넘게 비웠으면 요약을 보여 준다 */
 export const AWAY_MINUTES = 60;
@@ -136,18 +137,32 @@ function whyText(stock: string, title: string): string {
 export function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime, world: GameWorld): BackStory | null {
   const held = new Set(Object.keys(a.holdings));
   const watch = new Set(a.watch);
-  const relevant = stories.filter((s): s is OngoingStory & { stock: string } => !!s.stock && (held.has(s.stock) || watch.has(s.stock)));
+  if (!held.size && !watch.size) return null;
+  const scoped = new Set(stories.filter(s => !s.stock).map(s => s.story));
+  const recent = scoped.size ? recentNews(to, undefined, world).flatMap(group => group.items) : undefined;
+  const scopedArticles = new Map<string, NewsEntry>();
+  for (const entry of [...missed].reverse().concat(recent ?? [])) {
+    const { story, impact } = entry.item;
+    if (impact && scoped.has(story) && !scopedArticles.has(story)) scopedArticles.set(story, entry);
+  }
+  const relevant = stories.flatMap(story => {
+    const impact = scopedArticles.get(story.story)?.item.impact;
+    const matches = (stock: string) => impact ? detailedNewsAffectsStock(impact, stockOf(stock)) : story.stock === stock;
+    const owned = [...held].find(matches);
+    const stock = owned ?? [...watch].find(matches);
+    return stock ? [{ ...story, stock, owned: !!owned }] : [];
+  });
   if (!relevant.length) return null;
 
   // 보유 종목을 먼저 살피고, 같은 범위 안에서는 실제로 가장 최근에 나온 제목을 쓴다.
-  const owned = relevant.filter((s) => held.has(s.stock));
+  const owned = relevant.filter(s => s.owned);
   const candidates = owned.length ? owned : relevant;
-  const ids = new Set(candidates.map((s) => s.story));
+  const ids = new Set(candidates.map(s => s.story));
   for (let i = missed.length - 1; i >= 0; i--) {
     const entry = missed[i]!;
     if (ids.has(entry.item.story)) return { text: entry.item.title, entry };
   }
-  const latest = recentNews(to, undefined, world).flatMap((d) => d.items).find((e) => ids.has(e.item.story));
+  const latest = (recent ?? recentNews(to, undefined, world).flatMap(group => group.items)).find(e => ids.has(e.item.story));
   if (latest) return { text: latest.item.title, entry: latest };
 
   // 최근 기록 밖이면 공개된 제목을 대신 만들어 내지 않고 종목만 알린다.
@@ -159,10 +174,19 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   const a = game.account;
   const news = newsSince(away.from, to, game.world);
   const held = new Set(Object.keys(a.holdings));
-  const mine = (e: NewsEntry) => !!e.item.stock && held.has(e.item.stock);
-  // 그림 카드: 공식 발표 중에서 내 종목 → 시장 전체 → 그림이 있는 것 차례로, 다섯 개까지. 본래 시간 순으로 보여 준다
+  const mine = ({ item }: NewsEntry) => {
+    const impact = item.impact;
+    return impact ? [...held].some(id => detailedNewsAffectsStock(impact, stockOf(id))) : !!item.stock && held.has(item.stock);
+  };
+  const major = ({ item }: NewsEntry) => item.headline || (item.impact ? item.impact.market : item.layer === 'macro');
+  // 그림 카드: 주요 발표와 보유 종목을 먼저 고르고, 다섯 개까지 본래 시간 순으로 보여 준다.
   const official = news.filter((e) => e.item.tag === '공식 발표' && eventArtFor(e.item.template, e.item.stage));
-  const ranked = [...official.filter(mine), ...official.filter((e) => !mine(e) && e.item.layer === 'macro'), ...official.filter((e) => !mine(e) && e.item.layer !== 'macro')];
+  const ranked = [
+    ...official.filter(e => e.item.headline),
+    ...official.filter(e => !e.item.headline && mine(e)),
+    ...official.filter(e => !mine(e) && !e.item.headline && major(e)),
+    ...official.filter(e => !mine(e) && !major(e)),
+  ];
   const picked = new Set(ranked.slice(0, 5));
   const cards = official.filter((e) => picked.has(e));
 
@@ -178,7 +202,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     .slice(0, 3);
 
   const happened: BackSummary['happened'] = [];
-  for (const e of [...news.filter(mine), ...news.filter((x) => !mine(x) && x.item.layer === 'macro')]) {
+  for (const e of [...news.filter(mine), ...news.filter((x) => !mine(x) && major(x))]) {
     if (e.item.tag === '공식 발표' || mine(e)) happened.push({ kind: 'news', entry: e });
   }
   const inGap = (day: number, minute: number) => compareTime({ day, minute }, away.from) > 0 && compareTime({ day, minute }, to) <= 0;
@@ -251,6 +275,11 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     const found = Object.keys(a.holdings).flatMap((stock) => {
       const sector = stockOf(stock).sector;
       const score = (e: NewsEntry) => {
+        const impact = e.item.impact;
+        if (impact) {
+          if (Object.hasOwn(impact.stocks, stock)) return e.item.tag === '공식 발표' ? 4 : 3;
+          return impact.sectors.includes(sector) ? 2 : impact.market ? 1 : 0;
+        }
         if (e.item.stock) return e.item.stock === stock ? (e.item.tag === '공식 발표' ? 4 : 3) : 0;
         return e.item.sectors[0] === sector ? 2 : e.item.sectors.includes(sector) ? 1 : 0;
       };

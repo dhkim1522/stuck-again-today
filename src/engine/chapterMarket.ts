@@ -1,8 +1,11 @@
+import { EVENTS } from '../data/events.ts';
+import { FIRST_CHAPTER } from '../data/firstChapter.ts';
+import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import type { HOLIDAYS } from '../data/holidays.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from './calendar.ts';
 import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
-import { chapterMarketVersion } from './checkpoints.ts';
+import { chapterMarketVersion, firstLifeMarketVersion } from './checkpoints.ts';
 import { createEventSource, type EventState } from './events.ts';
 import { attachHistory, HISTORY_DAYS, sampleStocks, type HistoryDay, type MarketHistory } from './marketHistory.ts';
 import { World, type Checkpoint } from './world.ts';
@@ -30,7 +33,9 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
   checkDate(market.entryDate);
   for (const holiday of holidays) checkDate(holiday.date);
   const dataVersion = market.dataVersion;
-  const balanced = dataVersion === chapterMarketVersion(market.seed, market.startDate, holidays, true);
+  const scheduled = market.seed === FIRST_CHAPTER.seed && market.startDate === FIRST_CHAPTER.startDate &&
+    dataVersion === firstLifeMarketVersion(holidays);
+  const balanced = scheduled || dataVersion === chapterMarketVersion(market.seed, market.startDate, holidays, true);
   if (!balanced && dataVersion !== chapterMarketVersion(market.seed, market.startDate, holidays)) {
     throw new Error('Chapter market data version mismatch');
   }
@@ -40,7 +45,10 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
   if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
 
   const world = new World({
-    seed: market.seed, calendar, events: createEventSource(undefined, 'barClose', balanced),
+    seed: market.seed, calendar,
+    events: scheduled
+      ? createEventSource([...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates], 'barClose', true, FIRST_LIFE_MARKET_EVENTS.schedule)
+      : createEventSource(undefined, 'barClose', balanced),
     balance: balanced ? CHAPTER_VOLATILITY : undefined,
   });
   if (saved) {

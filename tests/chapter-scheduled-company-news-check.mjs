@@ -67,6 +67,15 @@ function accountSlot() {
 }
 const slot = `(${accountSlot})()`;
 
+async function chooseFirstWeekCard(title, button, id, offset) {
+  const card = `.card-modal[aria-label="생활: ${title}"]`;
+  await press(`${card} button`, button);
+  await waitFor(`${slot}.then(saved => saved?.account.cards.some(card =>
+    card.card === ${JSON.stringify(id)} && card.choice === 1 && !card.pending && !card.missed &&
+    (card.chosenDay ?? card.day) === saved.account.startDay + ${offset}))`, `${button} 선택 저장`);
+  await waitFor(`!${exists(card)}`, `${title} 카드 닫힘`);
+}
+
 async function availablePort() {
   const probe = createServer();
   return await new Promise((resolve, reject) => {
@@ -172,7 +181,7 @@ async function firstDay(width, buy) {
 
   await advance(10 * 60 + 7, '18:29');
   await advance(1, '18:30');
-  await press('.card-modal button', '집에 간다');
+  await chooseFirstWeekCard('동기가 저녁을 먹자고 했다', '집에 간다', 'coworker-dinner', 0);
   await advance(90, '20:00');
   await waitFor(includes(`${settle} .company-announcement`, planned));
   await browser.shot(resolve(shots, `settlement-${width}.png`));
@@ -219,10 +228,12 @@ try {
 
     const holding = buy ? 5 : 0;
     await advance(60, '08:00');
-    await press('.card-modal button', '흘려듣는다');
+    await chooseFirstWeekCard('동료가 종목을 찍어 줬다', '흘려듣는다', 'tip', 1);
     await advance(4 * 60 + 30, '12:30');
-    await press('.modal[aria-label="생활: 동기가 소개팅을 제안했다"] button', '사양한다');
-    await waitFor(`!${exists('.modal[aria-label="생활: 동기가 소개팅을 제안했다"]')}`);
+    const offer = '.modal[aria-label="생활: 동기가 소개팅을 제안했다"]';
+    await press(`${offer} button`, '사양한다');
+    await waitFor(`${slot}.then(saved => saved?.facts?.some(fact => fact.id === 'blind-date-offer-no'))`, '소개팅 사양 저장');
+    await waitFor(`!${exists(offer)}`, '소개팅 제안 카드 닫힘');
     await advance(19 * 60 + 11 * 60 + 55, '00:25');
     await press(`${settle} [aria-label="결산 닫기"]`);
     await openAttention();

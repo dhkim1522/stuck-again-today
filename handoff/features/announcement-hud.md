@@ -23,3 +23,7 @@
 - `node tests/chapter-daily-play-check.mjs`에서 두 모바일 폭의 실제 터치, 배속 순환과 저장, 일정 메뉴의 닫기·Escape·뒤로 가기를 확인한다. `node tests/chapter-scheduled-company-news-check.mjs`에서 00:26의 앞당겨진 공개, 09:00 개장, 움직임 줄이기와 좁은 화면의 큰 글자를 확인한다.
 - [390px 왼쪽 발표 표식](../../docs/screens/game-2.0/announcement-hud/announcement-390.png) · [320px 통합 일정](../../docs/screens/game-2.0/announcement-hud/schedule-320.png)
 - 1.x 첫날 안내의 기존 스크립트 `tests/onboard-check.mjs`는 변경판과 기준 커밋 `b9d3a3f`에서 같은 6개 항목이 실패했다. 2.0 새 게임 진입과 1.x 배속·감기는 각각 실제 빌드에서 통과했다.
+
+- 최종 엔트리 `assets/index-BXGCZf79.js`에서 독립 Chrome의 320px·390px 실제 흐름과 화면을 확인했다. 등장 한 번, 움직임 줄이기, 메뉴·종목 복귀 후 재등장하지 않음, 원문과 기존 기사 복귀를 재생했다. 예약된 1월 21일 차 약속은 320px의 다가오는 일정과 390px 당일 일정에서 각각 한 번만 확인했다.
+- 2026-12-12 [PR #172](https://github.com/dhkim1522/stuck-again-today/pull/172)의 병합 커밋 `37e19da`를 [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) Worker `c98452b8-d6a4-463c-862b-b5267a083b40`로 배포했다. 공개 HTML, 서비스 워커, 매니페스트, 주요 JS·CSS 네 개 및 실적 이미지 두 장이 검수한 정적 자산과 일치한다.
+- 공개 주소에서 배달이요 390px 매수 후 발표·매도와 320px 관망, 미래칩스 새 게임·00:26 실제 공개·09:00 개장 및 이어하기와 뉴스·일정 복귀를 통과했다. 배포 직후의 자산 불일치는 다시 확인해 해소됐다. 실기기 터치, 스크린리더 낭독과 실제 음향은 검수하지 않았다.

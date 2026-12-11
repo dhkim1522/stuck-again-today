@@ -75,13 +75,14 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress, tools = false }
   );
 }
 
-export function ChapterMore({ game, t, tab, stories, scheduleReturn, onTab, onScheduleArticle, onScheduleStock, closer, onClose, onLobby }: ChapterDialogProps & {
+export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSchedule, onTab, onScheduleArticle, onScheduleStock, closer, onClose, onLobby }: ChapterDialogProps & {
   game: Game;
   t: GameTime;
   tab: ChapterMoreTab;
   stories: OngoingStory[];
   scheduleReturn?: string;
-  onScheduleArticle(entry: NewsEntry): void;
+  readInSchedule: readonly string[];
+  onScheduleArticle(entry: NewsEntry, missed?: boolean): void;
   onScheduleStock(stock: string): void;
   onTab: (tab: ChapterMoreTab) => void;
   onLobby: () => void;
@@ -187,7 +188,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, onTab, onSc
               wardrobeButton={wardrobeButton} onOpenWardrobe={openWardrobe} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
-              onArticle={onScheduleArticle} onStock={onScheduleStock} />}
+              readInSchedule={readInSchedule} onArticle={onScheduleArticle} onStock={onScheduleStock} />}
             {key === 'settings' && <ChapterSettings onLobby={onLobby} />}
           </div>
         ))}

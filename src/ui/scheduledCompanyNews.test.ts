@@ -4,9 +4,10 @@ import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previo
 import { SHAREHOLDER_STOCK, shareholderDates } from '../data/shareholderStory.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { buy, CHAPTER_TRADE_RULES, dailyRecord, loadAccount, newAccount, sell, sync } from '../engine/player.ts';
+import { gameCalendarDate } from './format.ts';
 import { publishedDayNews } from './marketNews.ts';
 import {
-  announcementSource, intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, nextPublicAnnouncement, publicationLabel, publicationTime,
+  announcementSource, intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, missedAnnouncements, nextPublicAnnouncement, publicationLabel, publicationTime,
   scheduledAnnouncements, scheduledNotice, scheduledResult,
 } from './scheduledCompanyNews.ts';
 
@@ -99,6 +100,63 @@ function articleOn(market: typeof world, date: string, test: (item: ReturnType<t
 const delivery = 'baedal-iyo';
 const deliveryNoticeId = '2026-01-14-c0:rumor';
 const deliveryResultId = '2026-01-14-c0:miss';
+
+describe('일정에서 놓친 공식 발표', () => {
+  const includesResult = (
+    market: typeof world, date: string, minute: number, id = deliveryResultId, seen: string[] = [], readInSchedule: string[] = [],
+  ) => missedAnnouncements(market, seen, { day: market.calendar.indexOf(date), minute }, readInSchedule)
+    .some(entry => entry.item.id === id);
+
+  it('금요일 23:59에는 오늘, 토요일 00:00부터 월요일까지는 놓친 발표에 나온다', () => {
+    const friday = world.calendar.indexOf('2026-01-16');
+    expect(gameCalendarDate(world.calendar, { day: friday, minute: 1439.99 })).toBe('2026-01-16');
+    expect(gameCalendarDate(world.calendar, { day: friday, minute: 1440 })).toBe('2026-01-17');
+    expect(gameCalendarDate(world.calendar, { day: friday, minute: 1445 })).toBe('2026-01-17');
+    expect(gameCalendarDate(world.calendar, { day: friday + 1, minute: 420 })).toBe('2026-01-19');
+    for (const [date, minute, expected] of [
+      ['2026-01-16', 861, false],
+      ['2026-01-16', 1439, false],
+      ['2026-01-16', 1440, true],
+      ['2026-01-16', 1445, true],
+      ['2026-01-19', 420, true],
+      ['2026-01-19', 1439, true],
+      ['2026-01-19', 1440, false],
+      ['2026-01-20', 420, false],
+    ] as const) {
+      expect(includesResult(world, date, minute), `${date} ${minute}`).toBe(expected);
+    }
+    expect(includesResult(world, '2026-01-19', 420, deliveryNoticeId)).toBe(false);
+  });
+
+  it('예고 기사만 읽었다면 결과를 남기고, 이번 메뉴에서 읽은 결과는 메뉴를 닫을 때 정리한다', () => {
+    expect(includesResult(world, '2026-01-19', 420, deliveryResultId, [deliveryNoticeId])).toBe(true);
+    expect(includesResult(world, '2026-01-19', 420, deliveryResultId, [deliveryResultId])).toBe(false);
+    expect(includesResult(world, '2026-01-19', 420, deliveryResultId, [deliveryResultId], [deliveryResultId])).toBe(true);
+    expect(includesResult(world, '2026-01-20', 420, deliveryResultId, [deliveryResultId], [deliveryResultId])).toBe(false);
+  });
+
+  it('00:26 공시의 달력 날짜를 기준으로 오늘과 놓친 발표를 나눈다', () => {
+    const id = result.item.id;
+    expect(publicationTime(result)).toEqual({ date: '2026-01-15', minute: 26 });
+    expect(includesResult(world, '2026-01-14', 1465, id)).toBe(false);
+    expect(includesResult(world, '2026-01-14', 1466, id)).toBe(false);
+    expect(includesResult(world, '2026-01-15', 420, id)).toBe(false);
+    expect(includesResult(world, '2026-01-15', 1440, id)).toBe(true);
+    expect(includesResult(world, '2026-01-16', 420, id)).toBe(true);
+    expect(includesResult(world, '2026-01-19', 420, id)).toBe(false);
+  });
+
+  it('평일 휴장까지 이어지면 직전 거래일 날짜의 결과를 다음 플레이 아침까지 보관한다', () => {
+    const id = '2026-05-30-c1:beat';
+    const last = world.calendar.indexOf('2026-06-02');
+    expect(world.calendar.indexOf('2026-06-03')).toBe(-1);
+    expect(world.calendar.indexOf('2026-06-04')).toBe(last + 1);
+    expect(gameCalendarDate(world.calendar, { day: last, minute: 1440 })).toBe('2026-06-03');
+    expect(includesResult(world, '2026-06-02', 1440, id)).toBe(true);
+    expect(includesResult(world, '2026-06-04', 420, id)).toBe(true);
+    expect(includesResult(world, '2026-06-05', 420, id)).toBe(false);
+  });
+});
 
 describe('개별 기업의 장중 발표', () => {
   it('읽음과 관심 없이 오늘의 이미 공개된 발표 하나를 고르고 실제 결과를 일정에서 이어 본다', () => {

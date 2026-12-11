@@ -24,8 +24,8 @@ export function AnnouncementPending({ schedule, subject, showSource, minutesLeft
   return <div className="company-announcement">{pending}</div>;
 }
 
-export function AnnouncementArticle({ entry, title, onOpen }: {
-  entry: NewsEntry; title: string; onOpen(entry: NewsEntry): void;
+export function AnnouncementArticle({ entry, title, actionLabel, onOpen }: {
+  entry: NewsEntry; title: string; actionLabel?: string; onOpen(entry: NewsEntry): void;
 }) {
   const publication = publicationTime(entry);
   return <button type="button" className="company-announcement company-announcement-link"
@@ -34,7 +34,9 @@ export function AnnouncementArticle({ entry, title, onOpen }: {
       <strong className="t9">{title}</strong>
       <time className="t9 sub" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
     </span>
-    <Icon name="r" size={20} />
+    {actionLabel ? <span className="company-announcement-action">
+      {actionLabel}<Icon name="r" size={20} />
+    </span> : <Icon name="r" size={20} />}
   </button>;
 }
 

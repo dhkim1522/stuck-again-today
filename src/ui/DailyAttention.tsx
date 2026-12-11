@@ -9,10 +9,15 @@ import { careerAppointment } from './careerStory.ts';
 import { bundleAppointments } from './lifeStoryBundle.ts';
 import { lifeStoryCardCandidates } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
+import { AnnouncementPending } from './CompanyAnnouncement.tsx';
+import { Icon } from './art.tsx';
 import { dateLabel, won } from './format.ts';
 import type { Game } from './game.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import { keepTabInside } from './dialogFocus.ts';
+import { stockOf } from './market.ts';
+import type { NewsEntry } from './news.ts';
+import { publicationDateTime, publicationLabel, publicationTime, type scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]) {
   const calendar = game.world.calendar;
@@ -38,8 +43,11 @@ export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]
   return { appointments, news, bills };
 }
 
-export function DailyAttention({ game, at, stories, close }: {
-  game: Game; at: GameTime; stories: OngoingStory[]; close(): void;
+export function DailyAttention({ game, at, stories, announcements, openArticle, close }: {
+  game: Game; at: GameTime; stories: OngoingStory[];
+  announcements: ReturnType<typeof scheduledAnnouncements>;
+  openArticle(entry: NewsEntry): void;
+  close(): void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
@@ -58,6 +66,19 @@ export function DailyAttention({ game, at, stories, close }: {
           : item.minute !== undefined && formatMinute(item.minute) + ' · '}{item.title}
         {item.action && <small>{won(item.action.cost)}원 · <ChoiceDuration minutes={item.action.minutes} /></small>}
       </p>) : <p className="t11">확정된 약속이 없어요.</p>}
+      {announcements.map(({ schedule, result }) => {
+        const subject = stockOf(schedule.stock).name;
+        if (!result) return <AnnouncementPending key={schedule.notice.id} schedule={schedule} subject={subject} />;
+        const publication = publicationTime(result);
+        return <button type="button" className="company-announcement" key={schedule.result.id}
+          aria-haspopup="dialog" onClick={() => openArticle(result)}>
+          <span>
+            <strong className="t9">{subject} · {result.item.tag}</strong>
+            <time className="t9 sub" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
+          </span>
+          <Icon name="r" size={20} />
+        </button>;
+      })}
       {news && <p className="t11">{news}</p>}
       {bills.map(bill => <p key={bill} className="t9">{bill}</p>)}
       <p className="t9 sub">소식은 도착하면 알려 드려요.<br />약속과 결산도 시간에 맞춰 알려 드려요.</p>

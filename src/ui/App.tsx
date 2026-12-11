@@ -87,6 +87,7 @@ import { songAt } from './score.ts';
 import './lobby.css';
 import './daily-play.css';
 import { DailyAttention } from './DailyAttention.tsx';
+import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
@@ -572,7 +573,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
-type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean; fromNewsTab?: boolean };
+type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean; fromNewsTab?: boolean; fromAttention?: GameTime };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -707,11 +708,13 @@ export function Play({ game, firstMorning, onLobby }: {
   const raceOpen = raceDay !== null;
   const raceSummaryOpen = !!away?.race;
   const lateRaceReturn = raceSummaryOpen && raceResumedAt && raceResumedAt.day > t.day ? raceResumedAt : undefined;
-  const [attentionDay, setAttentionDay] = useState<number | null>(null);
-  const attentionOpen = attentionDay === t.day && t.minute < TIME.afterClose;
+  const [attentionAt, setAttentionAt] = useState<GameTime | null>(null);
+  const companyAnnouncements = game.life ? scheduledAnnouncements(game.world, game.seen, t) : [];
+  const attentionOpen = attentionAt?.day === t.day &&
+    (t.minute < TIME.afterClose || attentionAt.minute >= TIME.afterClose);
   const attentionLauncher = useRef<HTMLButtonElement>(null);
   const closeAttention = () => {
-    setAttentionDay(null);
+    setAttentionAt(null);
     requestAnimationFrame(() => attentionLauncher.current?.focus({ preventScroll: true }));
   };
   useBackStep(attentionOpen, 3, closeAttention);
@@ -1304,11 +1307,12 @@ export function Play({ game, firstMorning, onLobby }: {
     return () => clearTimeout(id);
   }, [alert]);
   /** 지난 소식을 다시 본다 (뉴스 탭, 종목 화면, 알림에서) */
-  const openNews = (e: NewsEntry, fromNewsTab = false) => {
+  const openNews = (e: NewsEntry, fromNewsTab = false, fromAttention?: GameTime) => {
+    if (fromAttention) setAttentionAt(null);
     recordDex(game, e);
     markSeen(game, e.item.id);
     setAlert(null);
-    setShown({ entry: e, fromNewsTab });
+    setShown({ entry: e, fromNewsTab, fromAttention });
   };
 
   // 시계: 현실 1초마다 지금 게임 시각으로
@@ -1406,7 +1410,8 @@ export function Play({ game, firstMorning, onLobby }: {
   const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
   const life = game.life;
   const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
-  const showDailyAttention = !!life && !!game.commands && t.minute < TIME.afterClose && !firstDayPhase && !sceneBusy && !storyOpen;
+  const showDailyAttention = !!life && !!game.commands && !firstDayPhase && !sceneBusy && !storyOpen &&
+    (t.minute < TIME.afterClose || companyAnnouncements.length > 0);
   const showWork = canWork && !attentionOpen;
 
   // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
@@ -2086,7 +2091,7 @@ export function Play({ game, firstMorning, onLobby }: {
                     <IconButton
                       icon="calendar" iconSize={24} placement="hud" className="daily-agenda"
                       label="오늘 신경 쓸 일" title="오늘 신경 쓸 일" aria-haspopup="dialog"
-                      ref={attentionLauncher} onClick={() => setAttentionDay(t.day)}
+                      ref={attentionLauncher} onClick={() => setAttentionAt(t)}
                     />
                   )}
                   <ChapterMoreButton buttonRef={moreButton} pressed={chapterPanel != null && !testPanelOpen} onPress={() => pressChapterPanel('info')} />
@@ -2265,11 +2270,13 @@ export function Play({ game, firstMorning, onLobby }: {
           key={shown.entry.item.id}
           game={game}
           entry={shown.entry}
+          at={t}
           audible={shown.audible}
           covered={!!away}
           onClose={() => {
             finishDailyArticle();
             if (firstDayNews) setFirstDayPhase(game, 'dinner');
+            if (shown.fromAttention?.day === t.day) setAttentionAt(shown.fromAttention);
             setShown(null);
           }}
           onRelated={() => {
@@ -2300,7 +2307,8 @@ export function Play({ game, firstMorning, onLobby }: {
         ? <DesignatedDriverScene receipt={driveReceipt} rain={cond.weather === 'rain'}
           date={dateLabel(game.world.calendar.dateOf(driveReceipt.from.day))} onDone={endDriving} />
         : <DesignatedDriverReceipt receipt={driveReceipt} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />)}
-      {attentionOpen && <DailyAttention game={game} at={t} stories={cond.events.ongoing} close={closeAttention} />}
+      {attentionOpen && <DailyAttention game={game} at={t} stories={cond.events.ongoing}
+        announcements={companyAnnouncements} openArticle={entry => openNews(entry, false, t)} close={closeAttention} />}
       {storyOpen && story === storyId && storyDetails && <BlindDateCard key={storyKey} card={storyDetails} pending={pendingStory} cash={game.account.cash} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard

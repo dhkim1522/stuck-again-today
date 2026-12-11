@@ -27,4 +27,4 @@
 
 - `npm run build:chapters`와 `node tests/chapter-ui-polish-check.mjs`로 320×568와 390×844의 알림, 뉴스, 주문, 검색과 분봉 선택을 재생한다. `BASE`를 지정하면 같은 검사를 공개 후보에 실행할 수 있다.
 - `npm run test:ui`와 `node tests/chapter-settlement-focus-check.mjs`에서 기존 기사·생활·결산·주문과 돌아옴 요약을 확인한다.
-- `tests/blind-date-life-play.mjs`는 실제 속보 하단의 닫기 버튼을 사용해 선행 기사를 넘긴다. 기준 빌드의 320px 비용 부족 경로는 속보를 닫지 못했을 때 67세 생활 선택 직전에서 멈췄다.
+- 320px의 비용 부족 장기 재생(`blind-date-life-play.mjs D`)은 기준 `ea103f6`과 UI 수정 후보에서 67세 `가게 앞까지 걸을까` 카드 대기에서 멈췄다. 새 UI 회귀와는 별도로 기록하며 해당 장기 경로의 엔딩까지는 미검증이다.

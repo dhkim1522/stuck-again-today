@@ -3,6 +3,8 @@
 // 기존 저장과 분리된 Chrome 프로필에서 단계별 65초 안에 검사한다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 둘 다 닫는다.
 // STORY_WIDTH=320이면 320×568에서 검사하고, 기본은 390×844다.
+// STORY_PREVIOUS_SERIES=1이면 67세 7월 8일 임시 휴장이 있는 이전 연재 시장을 사용한다.
+// STORY_CALENDAR_AUDIT=1이면 D에서 휴장과 이웃 약속을 함께 검사한다.
 // 29세 시작 저장, A의 보유 주식 한 주, D의 시작 현금, 이벤트 사이 시계를 검수용으로 설정한다.
 // 실제 UI에서 이야기를 선택하고 전환의 컷·기상 알람·결산·재접속, 지출, 엔딩과 일대기를 확인한다.
 import assert from 'node:assert/strict';
@@ -22,7 +24,10 @@ assert.ok(configuredPort === undefined || (Number.isInteger(requestedPort) && re
 const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
-const shots = resolve('out/blind-date-life-ui', width === 320 ? '320' : '.');
+const previousSeries = process.env.STORY_PREVIOUS_SERIES === '1';
+const calendarAudit = previousSeries || process.env.STORY_CALENDAR_AUDIT === '1';
+const shotSeries = previousSeries ? 'previous-series' : calendarAudit ? 'calendar-audit' : '.';
+const shots = resolve('out/blind-date-life-ui', shotSeries, width === 320 ? '320' : '.');
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -79,7 +84,7 @@ try {
     const totals = [];
     await chrome.goto(url + 'fixture', 100);
     await chrome.eval('window.setStoryOffset(0)');
-    await chrome.eval('(' + seed.toString() + ')(' + JSON.stringify(route) + ')');
+    await chrome.eval(`(${seed.toString()})(${JSON.stringify(route)}, ${previousSeries})`);
     await chrome.goto(url, 500);
     await tap('이어하기', '.lobby');
     console.log(route, '29 offer');
@@ -147,6 +152,9 @@ try {
 
     console.log(route, '55 retirement');
     if (route === 'A') await chooseStory('career-offer', '마지막 날의 인계', '17시에 인계하기로 한다', 'career-handover-accepted');
+    if (route === 'D' && calendarAudit) {
+      await chooseStory('neighbor-introduction', '이웃의 초대', '연락처를 받는다', 'neighbor-introduction:exchange');
+    }
     if (continuesDating) {
       await choose('retirement', '은퇴를 앞둔 산책', '산책을 제안한다', 'retirement-walk', route + '-55-retirement');
       assert.equal((await progress()).ids.includes('blind-date-retirement-walk-walk'), false);
@@ -187,8 +195,8 @@ function openPort(port) {
   });
 }
 
-async function progress() {
-  return chrome.eval('(' + readProgress.toString() + ')()');
+async function progress(dates = []) {
+  return chrome.eval(`(${readProgress.toString()})(${JSON.stringify(dates)})`);
 }
 
 async function waitFact(suffix) {
@@ -535,7 +543,13 @@ async function complete(route) {
     C: ['안부를 전한다', 'message', null, null, '카페 소식을 전하고 안부를 주고받았다.'],
   };
   const [button, plan, title, action, memory] = cases[route];
+  const checkCalendar = route === 'D' && calendarAudit;
+  if (checkCalendar) await checkMarketClosure();
   await choose('closing', '문 닫기 전, 그 카페', button, 'closing-' + plan, route === 'A' ? 'A-67-closing' : undefined);
+  if (checkCalendar) {
+    await chooseStory('neighbor-contact', '이웃의 연락', '만날 일정을 잡는다', 'neighbor-contact:schedule');
+    await checkAppointment('이웃과 만나기', ['2064-11-25', '2064-11-25T16:30'], 'D-67-neighbor-schedule');
+  }
   let state = await progress();
   assert.deepEqual(state.charges, []);
   assert.equal(state.ids.some(id => id.includes('closing-visit-')), false);
@@ -546,7 +560,7 @@ async function complete(route) {
     assert.ok(visit, '예약을 확정하면 방문 가능 시간이 생긴다.');
     const visitMinute = visit.from.minute + 4;
     if (route === 'D') {
-      await checkClosingWalkSchedule(action);
+      await checkAppointment(action, ['2064-11-17', '2064-11-17T18:00'], 'D-67-closing-schedule');
       await jump(visit.from.day, visitMinute, true);
       await poll(() => chrome.eval(`
         document.querySelector('.hud .clock > .sub')?.textContent === '11월 17일 월' &&
@@ -568,9 +582,26 @@ async function complete(route) {
       assert.equal(state.windows.some(window => window.step === 'closing-visit'), false, '방문을 마치면 같은 약속을 다시 진행할 수 없다.');
     }
   }
+  const meetingFact = previousSeries ? 'neighbor-meeting:missed' : 'neighbor-meeting:meet';
+  if (checkCalendar) {
+    if (previousSeries) {
+      const meeting = state.windows.find(window => window.step === 'neighbor-meeting');
+      assert.ok(meeting, '예약을 확정하면 이웃 약속이 열린다.');
+      await jump(meeting.until.day, meeting.until.minute + 1);
+      await waitStoredFact(meetingFact);
+    } else {
+      await chooseStory('neighbor-meeting', '이웃과 만나기', '이웃을 만나러 간다', meetingFact, 'D-67-neighbor-visit');
+    }
+    await chooseStory('household-final-week', '마지막 주문 전', '오늘은 그대로 둔다', 'household-final-week:keep');
+    state = await progress();
+  }
+  assert.equal(state.deadlineDate, '2065-01-13');
   await jump(state.deadline.day, state.deadline.minute + 1);
   assert.equal(await chrome.eval('Number.isSafeInteger(Date.now())'), true, '완주 날짜의 현실 시각은 정수 밀리초여야 한다.');
   await poll(async () => await chrome.eval('document.querySelector(".life-ending-scene")?.dataset.ready === "true"'), 'ending window');
+  const { settlement } = await progress();
+  assert.equal(settlement.date, '2065-01-13');
+  assert.deepEqual(settlement.quote.at, { day: state.deadline.day, minute: 20 * 60 });
   assert.equal(await chrome.eval('document.querySelector(".life-ending-scene-memory")?.innerText'), memory);
   await checkLayout(chrome, '엔딩 장면', {
     root: '.life-ending-scene',
@@ -591,12 +622,35 @@ async function complete(route) {
     assert.equal(visitDate, '2064-11-17');
     await chrome.shot(resolve(shots, 'D-memoir.png'));
   }
+  if (checkCalendar) {
+    const neighborMemory = previousSeries ? '공원에서 이웃과 만나기로 했지만 약속 시간에 가지 못했다.'
+      : '약속한 날 공원에서 이웃을 만나 이야기를 나눴다.';
+    const neighborDate = await chrome.eval(`(() => {
+      const entry = [...document.querySelectorAll('.life-ending-chapter li')]
+        .find(row => row.querySelector('p')?.textContent === ${JSON.stringify(neighborMemory)});
+      entry?.scrollIntoView({ block: 'center' });
+      return entry?.querySelector('time')?.dateTime;
+    })()`);
+    assert.equal(neighborDate, '2064-11-25');
+    await chrome.shot(resolve(shots, 'D-neighbor-memoir.png'));
+  }
   await tap('투자 성적 보기', '.life-ending-nav');
   await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
   await checkEndingPanel('투자 성적');
   const saved = await chrome.eval("(async()=> (await (await import('/src/ui/chapterStore.ts')).loadCompletedLives()).find(record => record.runId === " + JSON.stringify(state.runId) + "))()");
   assert.ok(Number.isSafeInteger(saved?.completedAt), '정수 밀리초의 완주 날짜가 실제 보관함에 남는다.');
   assert.equal(saved.facts.filter(fact => fact.id === 'blind-date-' + endingFact).length, 1);
+  assert.equal(saved.chapters.at(-1).date, '2065-01-13');
+  if (checkCalendar) {
+    const dates = saved.facts.filter(({ id }) => ['neighbor-meeting:meet', 'neighbor-meeting:missed', 'household-final-week:keep', 'household-final-settlement'].includes(id))
+      .map(({ id, date }) => [id, date]);
+    assert.deepEqual(dates, [
+      [meetingFact, '2064-11-25'],
+      ['household-final-week:keep', '2065-01-07'],
+      ['household-final-settlement', '2065-01-13'],
+    ]);
+    console.log('  67세 일대기와 마지막 정산', dates);
+  }
   await tap('완료', '.life-ending-nav');
   await tap('완주 기록', '.lobby');
   await checkLayout(chrome, '완주 기록 목록', {
@@ -605,17 +659,42 @@ async function complete(route) {
   });
 }
 
-async function checkClosingWalkSchedule(action) {
+async function checkAppointment(title, dates, capture) {
   await tap('메뉴', '.hud', () => dismissIntervening(true));
   await tap('일정', '.chapter-more-tabs');
   const scheduled = await poll(() => chrome.eval(`(() => {
     const appointment = [...document.querySelectorAll('.chapter-schedule-item')]
-      .find(row => row.querySelector('h3')?.textContent === ${JSON.stringify(action)});
+      .find(row => row.querySelector('h3')?.textContent === ${JSON.stringify(title)});
+    appointment?.scrollIntoView({ block: 'nearest' });
     return appointment && [...appointment.querySelectorAll('time')].map(time => time.dateTime);
-  })()`), '일정에 저장된 폐점 산책 약속');
-  assert.deepEqual(scheduled, ['2064-11-17', '2064-11-17T18:00']);
-  await chrome.shot(resolve(shots, 'D-67-closing-schedule.png'));
+  })()`), '일정에 저장된 약속 · ' + title);
+  assert.deepEqual(scheduled, dates);
+  await chrome.shot(resolve(shots, capture + '.png'));
   await tap('메뉴 닫기', '.chapter-more-header');
+}
+
+async function checkMarketClosure() {
+  const dates = previousSeries ? ['2064-07-07', '2064-07-08', '2064-07-09'] : ['2064-08-27', '2064-08-28', '2064-08-29'];
+  const { tradeDays: [lastOpen, closed, nextOpen] } = await progress(dates);
+  assert.ok(lastOpen >= 0);
+  assert.equal(closed, -1);
+  assert.equal(nextOpen, lastOpen + 1);
+
+  await jump(lastOpen, 20 * 60 + 5, true);
+  await tap('잠자기', '.play-surface', () => dismissIntervening(true));
+  const summary = '.back [aria-label="휴장 요약"]';
+  const period = await poll(() => chrome.eval(`document.querySelector('${summary} .m')?.textContent`), '휴장 요약');
+  const [, month, day] = dates[1].split('-').map(Number);
+  assert.match(period, new RegExp(`${month}월 ${day}일 .*거래소 임시 휴장`));
+  await chrome.shot(resolve(shots, 'D-67-market-closure.png'));
+  await tap('복귀 요약 닫기', summary);
+  const morning = await progress();
+  assert.deepEqual(morning.clock, { day: nextOpen, minute: 7 * 60 });
+  assert.equal(morning.date, dates[2]);
+  const reopenedLabel = previousSeries ? '7월 9일 수' : '8월 29일 금';
+  await poll(() => chrome.eval(`document.querySelector('.hud .clock > .sub')?.textContent === ${JSON.stringify(reopenedLabel)} &&
+    document.querySelector('.hud .clock .crow .t14')?.textContent === '07:00'`), '재개장 아침');
+  console.log(`  67세 ${dates[1]} 휴장 → ${morning.date} 07:00`);
 }
 
 async function checkEndingPanel(label) {
@@ -751,7 +830,7 @@ async function setStoryClock(day, minute, hold) {
   window.setStoryTime(real + delta * msPerMinute / speed, hold);
 }
 
-async function readProgress() {
+async function readProgress(dates) {
   const [{ loadChapter }, { chapterMarketCalendar }, { chapterDeadline }, { blindDateWindows },
     { livingCosts, sceneVariants }, { careerWindow }, { bundleWindows }] = await Promise.all([
     import('/src/ui/chapterStore.ts'), import('/src/engine/chapterMarket.ts'),
@@ -764,6 +843,8 @@ async function readProgress() {
   const ids = progress.facts.map(f => f.id);
   const career = careerWindow(progress.age, progress.account.startDay, deadline, ids, calendar);
   return { age: progress.age, phase: progress.phase, ids, deadline, clock: progress.play.clock.game,
+    date: calendar.dateOf(progress.play.clock.game.day), deadlineDate: calendar.dateOf(deadline.day),
+    tradeDays: dates.map(date => calendar.indexOf(date)),
     entryDate: progress.market.entryDate, history: progress.history, revision: progress.revision,
     settlement: progress.settlement, runId: progress.runId, holdings: progress.account.holdings,
     closingFacts: progress.facts.filter(fact => fact.id.startsWith('blind-date-closing-'))
@@ -776,15 +857,16 @@ async function readProgress() {
     ].map(({ step, from, until }) => ({ step, from, until })) };
 }
 
-async function seed(route) {
-  const [{ lifeMarkets, previousLifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
+async function seed(route, previousSeries) {
+  const [{ lifeMarkets, previousLifeMarkets, previousSeriesLifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
     { newGame, playState }, { buy, CHAPTER_TRADE_RULES, sync }, { chapterDeadline }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
     import('/src/engine/chapterLife.ts'),
   ]);
-  // C는 이전 시장 규격으로 시작되어 있던 정상 저장을 그대로 이어간다.
-  const market = (route === 'C' ? previousLifeMarkets : lifeMarkets)[0];
+  // 기본 C는 임시 휴장이 없는 이전 저장을, 이전 연재판은 7월 임시 휴장이 있는 저장을 이어 간다.
+  const sequence = previousSeries ? previousSeriesLifeMarkets : route === 'C' ? previousLifeMarkets : lifeMarkets;
+  const market = sequence[0];
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('소개팅연속검수', market.entryDate, world);
   if (route === 'D') {

@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-11 2.0 미래칩스 발표 일정과 개장 결과
+
+- 첫 주 미래칩스 소문과 종목 상세·결산·달력에서 `1월 15일(목) 00:30` 발표 예정 시각을 확인한다. `00:26` 공시부터 달력과 뉴스에서 실제 공개 시각을 읽고, `09:00`부터 개장가와 개장 직전 보유에 따른 손익을 본다. 일반 기업 공식 발표에도 실제 공개 시각을 표시한다. [기능 인수인계와 화면](handoff/features/scheduled-company-news.md) · [PR #158](https://github.com/dhkim1522/stuck-again-today/pull/158)
+- 병합 커밋 `a216944`의 정적 2.0 빌드를 [공개 게임](https://stuck-again-today.dhplay.workers.dev/) Worker `41baeb7e-66c0-4cce-b699-429f275be550`으로 배포했다. 공개 HTML·서비스 워커·매니페스트·주요 JS·CSS와 수채화 두 장이 검수 빌드와 일치했다.
+- Vitest 613건과 독립 Chrome 390×844 매수·320×568 관망, 기존 뉴스·하루 진행 회귀를 확인했다. 공개 주소에서도 같은 두 경로의 공시·개장 경계, 잠자기와 이어하기, 종목 상세와 뉴스 복귀를 재생했다. 실기기와 실제 소리는 미검증이다.
+
 ## 2026-12-11 2.0 Android 첫 앱 빌드
 
 - Android용 `npm run build:android`로 기존 2.0 전체를 디버그 APK에 포함했다. 앱 목록에 A안 ‘비 오는 퇴근길’이 표시된다. [새 PC 빌드와 확인](handoff/features/mobile-app-bootstrap.md) · [실행기](docs/screens/game-2.0/mobile-app/android-launcher.jpg)

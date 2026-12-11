@@ -104,8 +104,9 @@ async function availablePort() {
   });
 }
 
-async function resume() {
-  await browser.send('Page.reload', { ignoreCache: true });
+async function resume(returnUrl) {
+  if (returnUrl) await browser.goto(returnUrl, 350);
+  else await browser.send('Page.reload', { ignoreCache: true });
   await press('.lobby-continue', '이어하기');
   await waitFor(`${exists(lifeCard)} || ${exists('.sheet.open, .sheet .peek-row')}`, '이어하기 뒤 생활 카드 또는 증권 앱');
   const back = '.back-summary-actions button:last-child';
@@ -504,8 +505,12 @@ try {
     await waitFor(`document.activeElement === document.querySelector('${noticeLink}')`, 'Escape로 원문 링크에 초점 복귀');
     await press('.chapter-more [aria-label="메뉴 닫기"]');
 
+    await waitFor(`!${exists('.chapter-more')}`, '메뉴를 닫은 뒤 재접속');
     await waitFor(`${saved}.then(progress => progress?.play.seen.includes('2026-01-14-c0:miss'))`, '공시 읽음이 저장됨');
-    await resume();
+    // 메뉴를 닫을 때의 화면 내 뒤로 가기와 구분해 새 방문으로 재접속한다.
+    const returnUrl = new URL(url);
+    returnUrl.searchParams.set('intraday-resume', String(width));
+    await resume(returnUrl.href);
     await openPhone('뉴스');
     await press(`${feed} button.news`, result);
     await waitFor(has(`${article} .company-intraday`, buy ? '-11,750원' : '0주'), '이어하기 뒤에도 공시 당시 평가 손익 유지');

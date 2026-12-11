@@ -48,9 +48,11 @@ export function firstLifeMarketVersion(holidays: typeof HOLIDAYS): string {
 
 /** 시리즈 규격은 각 장의 전체 예약 사건과 그 장의 실제 달력을 담는다. */
 export function lifeMarketSeriesVersion(
-  seed: string, startDate: string, holidays: typeof HOLIDAYS, { closures, templates, schedule }: LifeMarketSeriesEvents,
+  seed: string, startDate: string, holidays: typeof HOLIDAYS,
+  { closures, templates, schedule, nextChapterVersion }: LifeMarketSeriesEvents,
 ): string {
   return chapterMarketVersion(seed, startDate, [...holidays, ...closures], true, [
     'scheduled-events-v2', { templates, schedule },
+    ...(nextChapterVersion === undefined ? [] : [{ nextChapterVersion }]),
   ]);
 }

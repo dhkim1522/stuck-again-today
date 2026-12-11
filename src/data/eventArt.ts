@@ -107,6 +107,10 @@ const BANK: EventArt = {
   scene: 'centralBank',
   alt: '중앙은행 회의장. 총재가 의사봉을 치켜들고, 뒤의 판에는 기준금리 3.50%와 위아래 화살표가 나란히 표시돼 있다. 앞에는 기자들이 앉아 있다.',
 };
+const ROBOT_FLEET = {
+  scene: 'robotFleet',
+  alt: '새벽 물류센터 통로에서 주황색 운반 로봇 여러 대가 상자를 나른다.',
+};
 const EARN: EventArt = {
   scene: 'earningsDesk',
   alt: '밤의 책상. 계산기에서 숫자가 찍힌 종이 띠가 길게 풀려 나와 있고, 보고서에는 빨간 "분기 실적" 도장이 찍혀 있다. 옆의 커피잔에서 김이 오른다.',
@@ -223,7 +227,7 @@ const ROBOT: EventArt = {
   scene: 'robotNight',
   alt: '새벽 물류센터 통로를 찍은 영상 한 장면(모서리 틀, ● REC, 03:42:17). 사람은 없고 납작한 주황 로봇들이 상자를 이고 다닌다. 맨 앞 로봇이 크고 파란 불빛이 바닥에 깔렸으며, 뒤로 작은 로봇들이 선반 사이로 멀어진다. 통로 끝 벽시계는 3시 40분, 기둥의 안내판 "로봇 구역 / 사람 출입 금지".',
   stages: {
-    signed: { scene: 'robotFleet', alt: '새벽 물류센터 통로에서 주황색 운반 로봇 여러 대가 상자를 나른다.' },
+    signed: ROBOT_FLEET,
     test: { scene: 'robotTrialReturn', alt: '빈 통로에 주황색 운반 로봇 한 대와 열어 놓은 반환 상자가 있다.' },
   },
 };
@@ -491,6 +495,7 @@ export const EVENT_ART: Record<string, EventArt> = {
     },
   },
   'funding-cost': SERIES_MARKET_BOARD,
+  'heatwave-cold-delivery': { ...ROBOT_FLEET, stages: { costs: EARN } },
   'currency-swap': {
     ...SERIES_GOV_BRIEF,
     stages: { funding: SERIES_MARKET_BOARD, 'exchange-rate': SERIES_MARKET_BOARD },

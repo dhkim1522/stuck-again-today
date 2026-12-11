@@ -3,14 +3,19 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
-import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import {
+  lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
+  previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+} from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../src/data/time.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
+import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
+import type { GameTime } from '../../src/engine/clock.ts';
 import { LIFE_RULESET } from '../../src/engine/lifeVerification.ts';
 import type { Me } from '../../src/net/types.ts';
 import { newToken, tokenHash } from '../src/crypto.ts';
@@ -18,17 +23,6 @@ import type { Env } from '../src/http.ts';
 import { marketPath } from '../src/lifeMarket.ts';
 import { freshLife, type VerifiedLife } from '../src/verifiedLife.ts';
 import worker from '../src/index.ts';
-
-// Distinguish the new version’s first-day quote from the previous editions.
-vi.mock(import('../../src/data/lifeMarkets.ts'), async importOriginal => {
-  const markets = await importOriginal();
-  const { HOLIDAYS } = await import('../../src/data/holidays.ts');
-  const { chapterMarketVersion } = await import('../../src/engine/checkpoints.ts');
-  const first = markets.lifeMarkets[0]!;
-  const seed = 'market-version-fixture';
-  const dataVersion = chapterMarketVersion(seed, first.startDate, HOLIDAYS, true);
-  return { ...markets, lifeMarkets: [{ ...first, seed, dataVersion }, ...markets.lifeMarkets.slice(1)] };
-});
 
 type Run = { runId: string; token: string };
 type Session = { token: string; me: Me };
@@ -40,7 +34,7 @@ const currentMarketSet = JSON.stringify(lifeMarkets);
 const aiMarketSet = JSON.stringify(previousAiLifeMarkets);
 const previousMarketSet = JSON.stringify(previousBalancedLifeMarkets);
 const previousSeriesMarketSet = JSON.stringify(previousSeriesLifeMarkets);
-const previousPacedMarketSet = JSON.stringify(previousPacedLifeMarkets);
+const previousFundingMarketSet = JSON.stringify(previousFundingLifeMarkets);
 const migrations = new URL('../migrations/', import.meta.url);
 let dir: string | undefined;
 let platform: PlatformProxy<Pick<Env, 'DB'>> | undefined;
@@ -153,9 +147,36 @@ afterAll(async () => {
   if (dir) await rm(dir, { force: true, recursive: true });
 });
 
+const newRun = (markets: typeof lifeMarkets) =>
+  post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: markets.map(market => market.dataVersion) });
+
+function marketFixture(market: ChapterMarket, world: ReturnType<typeof openChapterMarket>['world'], at: GameTime, stock: string) {
+  const day = world.day(at.day);
+  const stocks = Object.fromEntries(Object.entries(day.stocks).map(([id, { prices: _prices, ...quote }]) => [id, quote]));
+  const header = Buffer.from(JSON.stringify({ day: { ...day, stocks, marketMood: undefined }, story: world.storyAt(day.day) }));
+  const prefix = Buffer.alloc(Math.ceil((header.length + 4) / 8) * 8);
+  prefix.writeUInt32LE(header.length);
+  header.copy(prefix, 4);
+  const columns = [day.marketMood, ...Object.values(day.stocks).map(quote => quote.prices)];
+  const bytes = Buffer.concat([prefix, ...columns.map(values => Buffer.from(values.buffer, values.byteOffset, values.byteLength))]);
+  return { path: marketPath(market, day.day), body: new Uint8Array(gzipSync(bytes)), price: world.price(stock, at), seed: market.seed };
+}
+
+function recordedMarketBindings(fixtures: ReturnType<typeof marketFixture>[]) {
+  const fetched: string[] = [];
+  const bindings: Env = { ...env, LIFE_MARKETS: {
+    async fetch(url) {
+      const path = new URL(String(url)).pathname;
+      fetched.push(path);
+      const fixture = fixtures.find(file => file.path === path);
+      return fixture ? new Response(fixture.body) : new Response(null, { status: 404 });
+    },
+    connect() { throw new Error('Unexpected socket'); },
+  } };
+  return { fetched, bindings };
+}
+
 it('replays each stored market manifest with its own quotes and rejects unknown manifests', async () => {
-  const newRun = (markets: typeof lifeMarkets) =>
-    post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: markets.map(market => market.dataVersion) });
   const created = await newRun(lifeMarkets);
   expect(created.status).toBe(201);
   const current: Run = await created.json();
@@ -168,9 +189,14 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const seriesCreated = await newRun(previousSeriesLifeMarkets);
   expect(seriesCreated.status).toBe(201);
   const seriesClient: Run = await seriesCreated.json();
+  const fundingCreated = await newRun(previousFundingLifeMarkets);
+  expect(fundingCreated.status).toBe(201);
+  const fundingClient: Run = await fundingCreated.json();
   const pacedCreated = await newRun(previousPacedLifeMarkets);
   expect(pacedCreated.status).toBe(201);
   const pacedClient: Run = await pacedCreated.json();
+  await expectError(await newRun([lifeMarkets[0]!, ...previousFundingLifeMarkets.slice(1)]), 400, 'bad-request');
+  await expectError(await newRun([previousFundingLifeMarkets[0]!, ...lifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun([lifeMarkets[0]!, ...previousAiLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun([lifeMarkets[0]!, ...previousSeriesLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun(previousLifeMarkets), 400, 'bad-request');
@@ -179,40 +205,23 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const unknown = { runId: randomUUID(), token: newToken() };
   const altered = [{ ...previousBalancedLifeMarkets[0]!, entryDate: '2026-01-13' }, ...previousBalancedLifeMarkets.slice(1)];
   const fresh = freshLife();
-  const savedPrevious = freshLife(1, undefined, previousPacedLifeMarkets[0]!);
-  for (const [run, manifest] of [[previous, previousPacedMarketSet], [unknown, JSON.stringify(altered)]] as const) {
+  const savedPrevious = freshLife(1, undefined, previousFundingLifeMarkets[0]!);
+  for (const [run, manifest] of [[previous, previousFundingMarketSet], [unknown, JSON.stringify(altered)]] as const) {
     await env.DB.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
       .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, manifest, JSON.stringify(savedPrevious), now).run();
   }
 
   const stock = 'mirae-chips';
   const at = { day: fresh.clock.day, minute: TIME.preOpen + 1 };
-  const editions = [lifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, previousBalancedLifeMarkets, previousAiLifeMarkets];
+  const editions = [lifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+    previousBalancedLifeMarkets, previousAiLifeMarkets];
   const fixtures = editions.map(([market]) => {
     if (!market) throw new Error('Market fixture is empty');
-    const { world } = openChapterMarket(market, HOLIDAYS);
-    const day = world.day(at.day);
-    const stocks = Object.fromEntries(Object.entries(day.stocks).map(([id, { prices: _prices, ...quote }]) => [id, quote]));
-    const header = Buffer.from(JSON.stringify({ day: { ...day, stocks, marketMood: undefined }, story: world.storyAt(day.day) }));
-    const prefix = Buffer.alloc(Math.ceil((header.length + 4) / 8) * 8);
-    prefix.writeUInt32LE(header.length);
-    header.copy(prefix, 4);
-    const columns = [day.marketMood, ...Object.values(day.stocks).map(quote => quote.prices)];
-    const bytes = Buffer.concat([prefix, ...columns.map(values => Buffer.from(values.buffer, values.byteOffset, values.byteLength))]);
-    return { path: marketPath(market, day.day), body: new Uint8Array(gzipSync(bytes)), price: world.price(stock, at), seed: market.seed };
+    return marketFixture(market, openChapterMarket(market, HOLIDAYS).world, at, stock);
   });
-  expect(fixtures[0]!.price).not.toBe(fixtures[1]!.price);
-
-  const fetched: string[] = [];
-  const bindings: Env = { ...env, LIFE_MARKETS: {
-    async fetch(url) {
-      const path = new URL(String(url)).pathname;
-      fetched.push(path);
-      const fixture = fixtures.find(file => file.path === path);
-      return fixture ? new Response(fixture.body) : new Response(null, { status: 404 });
-    },
-    connect() { throw new Error('Unexpected socket'); },
-  } };
+  expect(fixtures[0]!.price).toBe(fixtures[1]!.price);
+  expect(fixtures[0]!.path).not.toBe(fixtures[1]!.path);
+  const { fetched, bindings } = recordedMarketBindings(fixtures);
   const start = { kind: 'start', speed: 1 };
   const submit = (run: Run, seq: number, input: object, received = now) =>
     post(`/api/life-runs/${run.runId}/inputs`, { seq, chapter: 1, input }, run.token, { 'X-Dev-Now': String(received) }, bindings);
@@ -222,7 +231,9 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
 
   const buy = { kind: 'buy', at, stock, qty: 1 };
   // The previously persisted run and a stale client enrolling during rollout use the same asset.
-  for (const [run, index] of [[current, 0], [previous, 1], [pacedClient, 1], [seriesClient, 2], [balancedClient, 3], [aiClient, 4]] as const) {
+  for (const [run, index] of [
+    [current, 0], [previous, 1], [fundingClient, 1], [pacedClient, 2], [seriesClient, 3], [balancedClient, 4], [aiClient, 5],
+  ] as const) {
     const fixture = fixtures[index]!;
     expect((await submit(run, 1, start)).status).toBe(200);
     expect((await submit(run, 2, { kind: 'work', at: fresh.clock })).status).toBe(200);
@@ -237,6 +248,36 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
     expect(updated.account.ledger.at(-1)).toMatchObject({ kind: 'buy', stock, price: fixture.price, qty: 1 });
   }
   expect(fetched).toEqual(fixtures.map(fixture => fixture.path));
+});
+
+it.each([
+  { edition: 'current', markets: lifeMarkets, price: 20_300 },
+  { edition: 'previous', markets: previousFundingLifeMarkets, price: 19_140 },
+])('replays a 35-year-old order using the $edition enrolled market', { timeout: 15_000 }, async ({ markets, price }) => {
+  const created = await newRun(markets);
+  expect(created.status).toBe(201);
+  const run: Run = await created.json();
+  const market = markets[1]!;
+  const { world } = openChapterMarket(market);
+  const stock = 'saebyeok-delivery';
+  const at = { day: world.calendar.indexOf('2032-06-02'), minute: 10 * 60 + 31 };
+  const state = freshLife(2, undefined, market);
+  state.phase = 'playing';
+  state.clock = state.account.at = at;
+  state.real = now;
+  await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?').bind(JSON.stringify(state), run.runId).run();
+
+  const fixture = marketFixture(market, world, at, stock);
+  const { fetched, bindings } = recordedMarketBindings([fixture]);
+  const response = await post(`/api/life-runs/${run.runId}/inputs`, {
+    seq: 1, chapter: 2, input: { kind: 'buy', at, stock, qty: 1 },
+  }, run.token, undefined, bindings);
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(fetched).toEqual([fixture.path]);
+  const stored = await env.DB.prepare('SELECT state FROM verified_lives WHERE id=?')
+    .bind(run.runId).first<string>('state');
+  const updated: VerifiedLife = JSON.parse(stored!);
+  expect(updated.account.ledger.at(-1)).toMatchObject({ kind: 'buy', stock, price, qty: 1 });
 });
 
 it.each([0, 1] as const)('recovers old first-dinner evidence only when the replay accepted attendance (%s)', async pick => {

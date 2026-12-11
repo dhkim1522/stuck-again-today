@@ -127,6 +127,39 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
     expect(credit!.shift('keun-mart')).toBeLessThan(credit!.shift('hanbit-semi') - 0.04);
   });
 
+  it('35세 폭염 첫 분봉은 함께 오르고 비용 공개에서는 새벽배송과 은빈제과가 엇갈린다', () => {
+    const world = worlds[1]!;
+    const [surge, costs] = checkStages(1, 'heatwave-cold-delivery', [
+      ['2032-06-02', 10, 30, 'surge'], ['2032-06-04', 13, 10, 'costs'],
+    ]);
+    const delivery = 'saebyeok-delivery';
+    const confectionery = 'dalkom-confect';
+    expect(surge!.item).toMatchObject({
+      title: '이른 폭염에 냉동식품 주문 급증',
+      body: '아이스크림과 냉동식품 주문이 몰리자 새벽배송이 임시 냉동차를 투입했다. 은빈제과의 아이스크림 납품도 늘었다.',
+      layer: 'industry', sectors: ['consumer'],
+      impact: { market: false, sectors: [], stocks: { [delivery]: 1, [confectionery]: 1 } },
+    });
+    expect(costs!.item).toMatchObject({
+      title: '폭염 특수, 엇갈린 비용',
+      body: '은빈제과는 기존 생산 여력으로 추가 주문을 소화했다. 새벽배송은 임시 냉동차와 추가 인력 비용이 늘었다.',
+      layer: 'industry', sectors: ['consumer'],
+      impact: { market: false, sectors: [], stocks: { [delivery]: -1, [confectionery]: 1 } },
+    });
+    expect(eventArtFor(surge!.item.template, surge!.item.stage)?.scene).toBe('robotFleet');
+    expect(eventArtFor(costs!.item.template, costs!.item.stage)?.scene).toBe('earningsDesk');
+    expect(costs!.at.day - surge!.at.day).toBe(2);
+    for (const [change, low, high] of [
+      [surge!.shift(delivery), 0.05, 0.07], [surge!.shift(confectionery), 0.02, 0.03],
+      [costs!.shift(delivery), -0.08, -0.05], [costs!.shift(confectionery), 0.03, 0.05],
+    ] as const) {
+      expect(change).toBeGreaterThanOrEqual(low);
+      expect(change).toBeLessThanOrEqual(high);
+    }
+    expect(world.price(delivery, costs!.at)).toBeLessThan(world.price(delivery, surge!.at));
+    expect(world.price(confectionery, costs!.at)).toBeGreaterThan(world.price(confectionery, surge!.at));
+  });
+
   it('4. 시범 평가 뒤 양산과 발주 때 공급주가 앞서며 발주의 가치 반영은 여러 날 이어진다', () => {
     const world = worlds[1]!;
     const [trial, approval, order] = checkStages(1, 'battery-orders', [

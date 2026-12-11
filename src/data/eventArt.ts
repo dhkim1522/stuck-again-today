@@ -458,6 +458,27 @@ const SAGA_CURE: EventArt = { ...DRUG, stages: { frenzy: FRENZY, boom: { scene: 
 // 공중에 뜬 돌: 깨끗한 방 → 과열은 국밥집 → 검증 통과는 시세판 / 붕괴는 엘리베이터
 const SAGA_STONE: EventArt = { ...CHIP, stages: { frenzy: FRENZY, boom: BOARD, bust: ELEVATOR } };
 
+const SERIES_GOV_BRIEF = {
+  scene: 'govBrief',
+  alt: '정부 브리핑실에서 발표자가 도표를 가리키고 기자들이 받아 적는다.',
+};
+const SERIES_MARKET_BOARD = {
+  scene: 'marketBoard',
+  alt: '증권사 시세판 앞에서 사람들이 엇갈린 표정과 자세로 시세를 바라본다.',
+};
+const SERIES_AIR_GATE = {
+  scene: 'airGate',
+  alt: '공항 출발 안내판에 탑승 중과 지연, 결항이 함께 표시돼 있다.',
+};
+const SERIES_OIL_SIGN = {
+  scene: 'oilSign',
+  alt: '주유소 가격판을 올려다보는 사람과 주유를 기다리는 차들이 보인다.',
+};
+const MARKET_REOPEN = {
+  scene: 'emergency-market-reopen',
+  alt: '물이 빠진 거리에서 작업자들이 배수구와 상점을 정비하고, 뒤편 건물에 불이 켜져 있다.',
+};
+
 export const EVENT_ART: Record<string, EventArt> = {
   [AI_INVESTMENT_SHOCK.id]: {
     ...CHIP,
@@ -468,6 +489,53 @@ export const EVENT_ART: Record<string, EventArt> = {
         alt: '데이터센터의 빈 증설 서버 랙 옆으로 포장된 장비가 손수레에 실려 출구로 향한다. 뒤편의 기존 서버에는 불이 켜져 있다.',
       },
     },
+  },
+  'currency-swap': SERIES_GOV_BRIEF,
+  'credit-crunch': {
+    scene: 'centralBank',
+    alt: '중앙은행 회의장에서 총재가 의사봉을 들고 있다.',
+    stages: {
+      losses: { scene: 'earningsMiss', alt: '적자 실적이 표시된 서류가 책상 위에 놓여 있다.' },
+      failure: { scene: 'earningsMiss', alt: '적자 도장이 찍힌 실적 서류와 계산기가 놓여 있다.' },
+      credit: SERIES_MARKET_BOARD,
+    },
+  },
+  'battery-orders': {
+    scene: 'torchCell',
+    alt: '불꽃 위에서 배터리 시험이 진행되고 있다.',
+    stages: {
+      order: { scene: 'flagSite', alt: '공장 부지의 깃발을 안전모를 쓴 사람이 사진으로 찍는다.' },
+    },
+  },
+  'travel-reopening': {
+    ...SERIES_AIR_GATE,
+    stages: {
+      restrictions: SERIES_GOV_BRIEF,
+      bookings: { scene: 'vacationCalendar', alt: '휴가 메모가 붙은 달력 옆으로 항공권 화면을 든 손이 보인다.' },
+    },
+  },
+  'export-permits': {
+    scene: 'memoryShipment',
+    alt: '작업자가 메모리 모듈 트레이를 출하 상자에 넣는다.',
+  },
+  'oil-supply-shock': {
+    ...SERIES_OIL_SIGN,
+    stages: { release: SERIES_GOV_BRIEF },
+  },
+  'index-inclusion': {
+    ...SERIES_MARKET_BOARD,
+    stages: {
+      settled: { scene: 'earningsDesk', alt: '책상 위에 기업 실적 서류와 계산기가 놓여 있다.' },
+    },
+  },
+  'fund-liquidation': {
+    scene: 'filingScreen',
+    alt: '공시 화면을 돋보기로 살펴보고 있다.',
+    stages: { complete: SERIES_MARKET_BOARD },
+  },
+  'emergency-market-reopen': {
+    ...SERIES_GOV_BRIEF,
+    stages: { recovery: MARKET_REOPEN, reopen: MARKET_REOPEN },
   },
   'shareholder-disclosure': {
     scene: 'lifeShareholderCinema', alt: '극장 매표대에서 할인권을 건네는 손.', stages: { comparison: STAGE },

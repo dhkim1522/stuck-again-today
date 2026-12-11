@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from '../engine/calendar.ts';
@@ -62,32 +62,36 @@ describe('차트 표시', () => {
     expect(full.indexAt(full.center(24))).toBe(24);
   });
 
-  it('실제 열 달 시세의 월봉을 12칸에 놓고 좁은 화면에도 현재가 위아래 눈금을 표시한다', () => {
-    const monthly = chartColumns(8, 248, 10, 'm');
-    expect(monthly.spacing).toBe(20);
-    expect(monthly.indexAt(47)).toBe(-1);
-    expect(monthly.indexAt(48)).toBe(0);
-    expect(monthly.center(9)).toBe(chartColumns(8, 248, 12, 'm').center(11));
-    expect(chartColumns(8, 258, 22, 'd').spacing).toBe(10);
-    expect(chartColumns(8, 258, 24, 'w').spacing).toBe(10);
+  it.each([
+    { edition: '기존 AI 시장', settings: previousAiLifeMarkets[0]!, expectedPrice: 61100 },
+    { edition: '새 시장', settings: market, expectedPrice: 62100 },
+  ])('$edition의 실제 열 달 시세를 12칸에 놓고 좁은 화면에도 현재가 위아래 눈금을 표시한다',
+    ({ settings, expectedPrice }) => {
+      const monthly = chartColumns(8, 248, 10, 'm');
+      expect(monthly.spacing).toBe(20);
+      expect(monthly.indexAt(47)).toBe(-1);
+      expect(monthly.indexAt(48)).toBe(0);
+      expect(monthly.center(9)).toBe(chartColumns(8, 248, 12, 'm').center(11));
+      expect(chartColumns(8, 258, 22, 'd').spacing).toBe(10);
+      expect(chartColumns(8, 258, 24, 'w').spacing).toBe(10);
 
-    const { world } = createWorld();
-    const t = { day: world.calendar.indexOf('2026-10-28'), minute: 660 };
-    world.checkpoint(t.day);
-    const bars = stockChartData('eunbit-aero', 'm', t, world);
-    expect(bars).toHaveLength(10);
-    const price = bars.at(-1)!.close;
-    expect(price).toBe(61100);
-    for (const plotHeight of [118, 214]) {
-      const { low, high, ticks } = chartPriceScale(bars, price, plotHeight);
-      expect(ticks[0]).toBeLessThan(price);
-      expect(ticks.at(-1)).toBeGreaterThan(price);
-      const rows = [...ticks, price].sort((a, b) => a - b);
-      for (let i = 1; i < rows.length; i++) {
-        expect((rows[i]! - rows[i - 1]!) / (high - low) * plotHeight).toBeGreaterThanOrEqual(18);
+      const { world } = openChapterMarket(settings, HOLIDAYS);
+      const t = { day: world.calendar.indexOf('2026-10-28'), minute: 660 };
+      world.checkpoint(t.day);
+      const bars = stockChartData('eunbit-aero', 'm', t, world);
+      expect(bars).toHaveLength(10);
+      const price = bars.at(-1)!.close;
+      expect(price).toBe(expectedPrice);
+      for (const plotHeight of [118, 214]) {
+        const { low, high, ticks } = chartPriceScale(bars, price, plotHeight);
+        expect(ticks[0]).toBeLessThan(price);
+        expect(ticks.at(-1)).toBeGreaterThan(price);
+        const rows = [...ticks, price].sort((a, b) => a - b);
+        for (let i = 1; i < rows.length; i++) {
+          expect((rows[i]! - rows[i - 1]!) / (high - low) * plotHeight).toBeGreaterThanOrEqual(18);
+        }
       }
-    }
-  });
+    });
 
   it('극단적으로 큰 변동에서도 가격 범위를 유지하며 유효한 호가 눈금을 제한한다', () => {
     const { low, high, ticks } = chartPriceScale([{ low: 1, high: 1_000_000_000 }], 1_000_000_000, 118);

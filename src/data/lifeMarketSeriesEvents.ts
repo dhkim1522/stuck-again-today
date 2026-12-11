@@ -7,13 +7,500 @@ export interface LifeMarketSeriesEvents {
   closures: readonly { date: string; name: string }[];
 }
 
+const CURRENCY_SWAP: EventTemplate = {
+  id: 'currency-swap',
+  name: '통화스와프',
+  layer: 'macro',
+  weight: 0,
+  days: 6,
+  impact: {},
+  start: 'swap',
+  stages: {
+    swap: {
+      headline: true,
+      tag: '공식 발표',
+      title: '통화스와프 전격 발표',
+      body: '외화 조달 통로가 열리면서 금융·항공·유통주가 일제히 반등했다. 수출주는 상대적으로 차분한 움직임을 보였다.',
+      impactOverride: {
+        market: 0.075,
+        sectors: { finance: 0.082, travel: 0.078, consumer: 0.055, semi: -0.035 },
+        stocks: { 'hanmaeum-sec': 0.08, 'jebi-air': 0.105, 'myeonse-kingdom': 0.072 },
+      },
+      shock: 0.85,
+      impact: 0.25,
+    },
+  },
+};
+
+const CREDIT_CRUNCH: EventTemplate = {
+  id: 'credit-crunch',
+  name: '신용 경색',
+  layer: 'macro',
+  weight: 0,
+  days: 8,
+  impact: {},
+  start: 'arrears',
+  stages: {
+    arrears: {
+      headline: true,
+      tag: '공식 발표',
+      title: '저축은행 연체율 상승',
+      body: '대출 연체가 늘면서 금고저축은행을 비롯한 금융주에 매물이 나왔다. 금융지주 든든금융에도 불안이 번지고 있다.',
+      impactOverride: {
+        sectors: { finance: -0.022 },
+        stocks: { 'geumgo-savings': -0.048, 'dundeun-bank': -0.014, 'moheom-invest': -0.028 },
+      },
+      shock: 0.7,
+      impact: 0.65,
+      next: [{ to: 'losses', p: 1 }],
+    },
+    losses: {
+      headline: true,
+      tag: '공식 발표',
+      title: '금융사 손실 규모 공개',
+      body: '연체 대출의 손실이 공개되자 금융사들의 자금 사정에 시선이 쏠렸다. 금고저축은행과 든든금융의 낙폭은 엇갈렸다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 20,
+      impactOverride: {
+        market: -0.008,
+        sectors: { finance: -0.030 },
+        stocks: { 'geumgo-savings': -0.075, 'dundeun-bank': -0.023, 'moheom-invest': -0.050 },
+      },
+      shock: 0.8,
+      impact: 0.8,
+      next: [{ to: 'failure', p: 1 }],
+    },
+    failure: {
+      headline: true,
+      tag: '공식 발표',
+      title: '비상장 금융사 파산',
+      body: '연체 대출을 감당하지 못한 비상장 금융사가 파산했다. 시장은 다른 금융사의 손실 가능성도 살피고 있다.',
+      after: [2, 2],
+      tradingMinute: 13 * 60 + 10,
+      impactOverride: {
+        market: -0.019,
+        sectors: { finance: -0.044, consumer: -0.008 },
+        stocks: { 'geumgo-savings': -0.106, 'dundeun-bank': -0.030, 'moheom-invest': -0.066 },
+      },
+      shock: 0.96,
+      impact: 0.8,
+      next: [{ to: 'credit', p: 1 }],
+    },
+    credit: {
+      headline: true,
+      tag: '후속 보도',
+      title: '대출 문턱 높아진다',
+      body: '금융사들이 대출을 줄이면서 소비와 시공사의 자금 조달에도 여파가 번졌다. 기업들은 지출과 사업 계획을 다시 살피고 있다.',
+      after: [2, 2],
+      tradingMinute: 10 * 60 + 20,
+      impactOverride: {
+        market: -0.012,
+        sectors: { finance: -0.019, consumer: -0.037 },
+        stocks: { 'geumgo-savings': -0.036, 'dundeun-bank': -0.012, 'miso-card': -0.025, 'keun-mart': -0.041 },
+      },
+      shock: 0.75,
+      impact: 0.9,
+    },
+  },
+};
+
+const BATTERY_ORDERS: EventTemplate = {
+  id: 'battery-orders',
+  name: '배터리 공급',
+  layer: 'industry',
+  weight: 0,
+  days: 9,
+  impact: {},
+  start: 'trial',
+  stages: {
+    trial: {
+      headline: true,
+      tag: '공식 발표',
+      title: '새 배터리 시범 평가 시작',
+      body: '완성차 업체가 새 배터리의 시범 평가에 들어갔다. 공급사가 정해지기 전 배터리 업종 전반에 기대가 번졌다.',
+      impactOverride: {
+        sectors: { battery: 0.022 },
+        stocks: { 'beongae-battery': 0.012, 'yanggeuk-material': 0.012, 'jeongoche-lab': 0.007 },
+      },
+      shock: 0.7,
+      impact: 0.3,
+      next: [{ to: 'approval', p: 1 }],
+    },
+    approval: {
+      headline: true,
+      tag: '공식 발표',
+      title: '번개배터리 양산 승인',
+      body: '시범 평가를 마친 번개배터리가 양산 승인을 받았다. 함께 공급할 양극소재 업체에도 관심이 모인다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 30,
+      impactOverride: {
+        sectors: { battery: 0.012 },
+        stocks: { 'beongae-battery': 0.081, 'yanggeuk-material': 0.050 },
+      },
+      shock: 0.82,
+      impact: 0.75,
+      next: [{ to: 'order', p: 1 }],
+    },
+    order: {
+      headline: true,
+      tag: '공식 발표',
+      title: '완성차 업체, 공급 발주 확정',
+      body: '완성차 업체가 번개배터리와 양극소재 공급사에 발주를 확정했다. 실제 공급 물량이 정해지며 관련 기업의 매출 기대가 커졌다.',
+      after: [3, 3],
+      tradingMinute: 10 * 60 + 20,
+      impactOverride: {
+        sectors: { battery: 0.010 },
+        stocks: { 'beongae-battery': 0.127, 'yanggeuk-material': 0.104 },
+      },
+      shock: 0.88,
+      impact: 1.45,
+    },
+  },
+};
+
+const TRAVEL_REOPENING: EventTemplate = {
+  id: 'travel-reopening',
+  name: '이동 제한과 회복',
+  layer: 'macro',
+  weight: 0,
+  days: 6,
+  impact: {},
+  start: 'cutbacks',
+  stages: {
+    cutbacks: {
+      headline: true,
+      tag: '공식 발표',
+      title: '항공편·공연 잇따라 축소',
+      body: '감염 확산 우려로 항공편과 공연 일정이 줄었다. 여행과 공연 업계는 예약 취소를 살피고 있다.',
+      impactOverride: {
+        market: -0.006,
+        sectors: { travel: -0.044, ent: -0.025 },
+        stocks: { 'jebi-air': -0.040, 'hansori-music': -0.042, 'kit-nara': 0.044, 'molabogi-ott': 0.027 },
+      },
+      shock: 0.76,
+      impact: 0.55,
+      next: [{ to: 'restrictions', p: 1 }],
+    },
+    restrictions: {
+      headline: true,
+      tag: '공식 발표',
+      title: '이동 제한 조치 발표',
+      body: '이동 제한이 시행되면서 여행·공연 일정이 더 줄었다. 진단과 비대면 플랫폼에는 수요가 몰리고 있다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 45,
+      impactOverride: {
+        market: -0.026,
+        sectors: { travel: -0.082, ent: -0.060, bio: 0.025, platform: 0.040 },
+        stocks: {
+          'jebi-air': -0.089, 'hansori-music': -0.074, 'kit-nara': 0.143,
+          'molabogi-ott': 0.096, 'baedal-iyo': 0.057,
+        },
+      },
+      shock: 0.94,
+      impact: 0.85,
+      next: [{ to: 'easing', p: 1 }],
+    },
+    easing: {
+      headline: true,
+      tag: '공식 발표',
+      title: '이동 제한 일부 해제',
+      body: '일부 이동 제한이 풀리면서 여행과 공연 재개를 준비하고 있다. 실제 예약이 얼마나 돌아올지는 아직 지켜봐야 한다.',
+      after: [5, 5],
+      tradingMinute: 10 * 60 + 20,
+      impactOverride: {
+        market: 0.011,
+        sectors: { travel: 0.045, ent: 0.032, bio: -0.010, platform: -0.013 },
+        stocks: { 'jebi-air': 0.040, 'hansori-music': 0.035, 'kit-nara': -0.080, 'molabogi-ott': -0.048 },
+      },
+      shock: 0.8,
+      impact: 0.4,
+      next: [{ to: 'bookings', p: 1 }],
+    },
+    bookings: {
+      headline: true,
+      tag: '후속 보도',
+      title: '여행·공연 예약 다시 늘어',
+      body: '제한이 일부 풀린 뒤 항공권과 공연 예약이 늘기 시작했다. 업계는 늘어난 예약에 맞춰 일정을 조정하고 있다.',
+      after: [3, 3],
+      tradingMinute: 11 * 60 + 20,
+      impactOverride: {
+        sectors: { travel: 0.056, ent: 0.040 },
+        stocks: { 'jebi-air': 0.073, 'hansori-music': 0.063, 'kit-nara': -0.046, 'molabogi-ott': -0.020 },
+      },
+      shock: 0.9,
+      impact: 0.95,
+    },
+  },
+};
+
+const EXPORT_PERMITS: EventTemplate = {
+  id: 'export-permits',
+  name: '수출 허가 재개',
+  layer: 'macro',
+  weight: 0,
+  days: 7,
+  impact: {},
+  start: 'permit',
+  stages: {
+    permit: {
+      headline: true,
+      tag: '공식 발표',
+      title: '수출 허가 전격 재개',
+      body: '중단됐던 수출 허가가 다시 나왔다. 출하를 기다리던 반도체와 자동차 주문이 움직이면서 재고와 계약을 확보한 기업이 주목받고 있다.',
+      impactOverride: {
+        market: 0.025,
+        sectors: { semi: 0.072, battery: 0.054 },
+        stocks: { 'hanbit-semi': 0.150, 'mirae-chips': 0.100, 'himchan-motor': 0.140, 'gulleoga-parts': 0.049 },
+      },
+      shock: 0.94,
+      impact: 0.65,
+    },
+  },
+};
+
+const OIL_SUPPLY_SHOCK: EventTemplate = {
+  id: 'oil-supply-shock',
+  name: '원유 공급 차질',
+  layer: 'industry',
+  weight: 0,
+  days: 5,
+  impact: {},
+  start: 'inventory',
+  stages: {
+    inventory: {
+      headline: true,
+      tag: '공식 발표',
+      title: '원유 재고 감소 소식',
+      body: '원유 재고가 줄었다는 소식에 유가가 들썩였다. 재고를 확보한 정유사와 연료비를 걱정하는 항공사의 표정이 엇갈린다.',
+      impactOverride: {
+        sectors: { oil: 0.037, travel: -0.030 },
+        stocks: { 'keunbada-oil': 0.045, 'black-gold': 0.026, 'blue-sky-air': -0.034 },
+      },
+      shock: 0.72,
+      impact: 0.4,
+      next: [{ to: 'terminal', p: 1 }],
+    },
+    terminal: {
+      headline: true,
+      tag: '공식 발표',
+      title: '기상 악화로 원유 터미널 중단',
+      body: '거친 날씨로 원유 터미널 운영이 멈췄다. 공급 우려가 커지며 정유와 항공 업종이 반대 방향으로 움직였다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 25,
+      impactOverride: {
+        sectors: { oil: 0.078, travel: -0.066 },
+        stocks: { 'keunbada-oil': 0.106, 'black-gold': 0.066, 'blue-sky-air': -0.095, 'jebi-air': -0.050 },
+      },
+      shock: 0.92,
+      impact: 0.55,
+      next: [{ to: 'release', p: 1 }],
+    },
+    release: {
+      headline: true,
+      tag: '공식 발표',
+      title: '비축유 방출 발표',
+      body: '공급 불안을 덜기 위한 비축유 방출이 발표됐다. 유가 상승 기대가 누그러지며 정유와 항공주의 방향도 바뀌었다.',
+      after: [3, 3],
+      tradingMinute: 13 * 60,
+      impactOverride: {
+        sectors: { oil: -0.057, travel: 0.049 },
+        stocks: { 'keunbada-oil': -0.085, 'black-gold': -0.056, 'blue-sky-air': 0.083, 'jebi-air': 0.048 },
+      },
+      shock: 0.88,
+      impact: 0.4,
+    },
+  },
+};
+
+const INDEX_INCLUSION: EventTemplate = {
+  id: 'index-inclusion',
+  name: '지수 편입',
+  layer: 'macro',
+  weight: 0,
+  days: 1,
+  impact: {},
+  start: 'announcement',
+  stages: {
+    announcement: {
+      headline: true,
+      tag: '공식 발표',
+      title: '지수 편입 대상 공개',
+      body: '새 지수에 들어갈 기업 명단이 공개됐다. 업종이 다른 기업들에 지수를 추종하는 자금이 들어올 것으로 예상된다.',
+      impactOverride: {
+        stocks: { 'woozu-elec': 0.050, 'gureum-storage': 0.048, 'pyeonuijeom-24': 0.040 },
+      },
+      hype: 0.85,
+      shock: 0.62,
+      next: [{ to: 'first', p: 1 }],
+    },
+    first: {
+      headline: true,
+      tag: '공식 발표',
+      title: '지수 첫 편입 진행',
+      body: '공개된 명단의 첫 편입이 진행되며 대상 기업에 매수 주문이 들어왔다. 이번 움직임은 기업 실적보다 지수 편입에 따른 수급의 영향이다.',
+      after: [2, 2],
+      tradingMinute: 14 * 60 + 10,
+      impactOverride: {
+        stocks: { 'woozu-elec': 0.119, 'gureum-storage': 0.107, 'pyeonuijeom-24': 0.088 },
+      },
+      shock: 0.88,
+      next: [{ to: 'final', p: 1 }],
+    },
+    final: {
+      headline: true,
+      tag: '공식 발표',
+      title: '지수 최종 편입 진행',
+      body: '남은 편입이 진행되며 대상 기업에 두 번째 매수 자금이 들어왔다. 정해진 편입 절차는 이번으로 마무리된다.',
+      after: [3, 3],
+      tradingMinute: 14 * 60 + 10,
+      impactOverride: {
+        stocks: { 'woozu-elec': 0.092, 'gureum-storage': 0.080, 'pyeonuijeom-24': 0.110 },
+      },
+      shock: 0.9,
+      next: [{ to: 'settled', p: 1 }],
+    },
+    settled: {
+      headline: true,
+      tag: '종결',
+      title: '편입 수급 마무리',
+      body: '지수 편입에 따른 매수가 끝나자 추가 수급에 대한 기대가 가라앉았다. 시장의 시선은 다시 각 기업의 실적으로 향한다.',
+      after: [1, 1],
+      tradingMinute: 10 * 60 + 20,
+      impactOverride: {
+        stocks: { 'woozu-elec': -0.047, 'gureum-storage': -0.043, 'pyeonuijeom-24': -0.041 },
+      },
+      unwind: true,
+      shock: 0.78,
+    },
+  },
+};
+
+const FUND_LIQUIDATION: EventTemplate = {
+  id: 'fund-liquidation',
+  name: '긴급 자산 매각',
+  layer: 'macro',
+  weight: 0,
+  days: 4,
+  impact: {},
+  start: 'disclosure',
+  stages: {
+    disclosure: {
+      headline: true,
+      tag: '공식 발표',
+      title: '대형 투자자 긴급 매도 공시',
+      body: '환매 압박을 받은 대형 펀드의 긴급 매도 계획이 공시됐다. 반도체와 금융을 포함한 여러 업종에 매물이 쏟아지며 주가가 함께 내렸다.',
+      impactOverride: {
+        market: -0.107,
+        sectors: { semi: -0.051, finance: -0.043, battery: -0.026, platform: -0.019 },
+        stocks: { 'hanbit-semi': -0.096, 'eutteum-bank': -0.101, 'himchan-motor': -0.070, 'onnuri-portal': -0.065 },
+      },
+      shock: 0.96,
+      next: [{ to: 'complete', p: 1 }],
+    },
+    complete: {
+      headline: true,
+      tag: '후속 보도',
+      title: '긴급 매도 종료 확인',
+      body: '대형 펀드의 매각이 끝난 것으로 확인됐다. 매도 압력이 줄자 일부 종목이 반등했고, 시장은 기업별 실적을 다시 살피고 있다.',
+      after: [2, 2],
+      tradingMinute: 10 * 60 + 30,
+      impactOverride: {
+        market: 0.012,
+        sectors: { semi: 0.013, finance: 0.010 },
+        stocks: { 'hanbit-semi': 0.081, 'eutteum-bank': 0.077, 'himchan-motor': 0.032 },
+      },
+      shock: 0.87,
+    },
+  },
+};
+
+const EMERGENCY_MARKET_REOPEN: EventTemplate = {
+  id: 'emergency-market-reopen',
+  name: '침수와 거래 재개',
+  layer: 'macro',
+  weight: 0,
+  days: 6,
+  impact: {},
+  start: 'closure',
+  stages: {
+    closure: {
+      headline: true,
+      tag: '공식 발표',
+      title: '광역 침수로 내일 임시 휴장',
+      body: '광역 침수로 거래와 통신 설비 점검이 필요해졌다. 거래소는 내일 하루 임시 휴장하고 복구 상황을 알리기로 했다.',
+      impactOverride: {
+        market: -0.030,
+        sectors: { travel: -0.022, consumer: -0.018 },
+        stocks: { 'jebi-air': -0.025, 'keun-mart': -0.020 },
+      },
+      shock: 0.75,
+      next: [{ to: 'recovery', p: 1 }],
+    },
+    recovery: {
+      headline: true,
+      tag: '후속 보도',
+      title: '휴장 중 복구 작업 이어져',
+      body: '침수 지역의 배수와 설비 점검이 진행되고 있다. 거래소는 복구 상황을 확인한 뒤 거래 재개 일정을 안내할 예정이다.',
+      closedDay: { date: '2064-07-08', minute: 12 * 60 },
+      impactOverride: {},
+      next: [{ to: 'reopen', p: 1 }],
+    },
+    reopen: {
+      headline: true,
+      tag: '공식 발표',
+      title: '오늘 거래 재개',
+      body: '거래 설비 점검이 끝나 오늘 장이 다시 열린다. 시장은 여행·유통과 복구 관련 기업의 서로 다른 영향을 살피고 있다.',
+      after: [1, 1],
+      tradingMinute: 8 * 60,
+      impactOverride: {
+        sectors: { travel: -0.057, consumer: -0.038 },
+        stocks: { 'jebi-air': -0.070, 'keun-mart': -0.055, 'pureun-gas': 0.099, 'gureum-storage': 0.089 },
+      },
+      shock: 0.86,
+      impact: 0.55,
+    },
+  },
+};
+
 /** 29세부터 67세까지 장마다 추가되는 사건, 일정, 거래소 임시 휴장 자료. */
 export const LIFE_MARKET_SERIES_EVENTS: readonly [
   LifeMarketSeriesEvents, LifeMarketSeriesEvents, LifeMarketSeriesEvents, LifeMarketSeriesEvents, LifeMarketSeriesEvents,
 ] = [
-  { templates: [], schedule: [], closures: [] },
-  { templates: [], schedule: [], closures: [] },
-  { templates: [], schedule: [], closures: [] },
-  { templates: [], schedule: [], closures: [] },
-  { templates: [], schedule: [], closures: [] },
+  {
+    templates: [CURRENCY_SWAP],
+    schedule: [{ template: CURRENCY_SWAP.id, date: '2026-04-07', minute: 11 * 60 + 20 }],
+    closures: [],
+  },
+  {
+    templates: [CREDIT_CRUNCH, BATTERY_ORDERS],
+    schedule: [
+      { template: CREDIT_CRUNCH.id, date: '2032-03-08', minute: 10 * 60 + 10 },
+      { template: BATTERY_ORDERS.id, date: '2032-07-06', minute: 10 * 60 + 30 },
+    ],
+    closures: [],
+  },
+  {
+    templates: [TRAVEL_REOPENING, EXPORT_PERMITS],
+    schedule: [
+      { template: TRAVEL_REOPENING.id, date: '2042-03-04', minute: 10 * 60 + 20 },
+      { template: EXPORT_PERMITS.id, date: '2042-07-08', minute: 11 * 60 + 10 },
+    ],
+    closures: [],
+  },
+  {
+    templates: [OIL_SUPPLY_SHOCK, INDEX_INCLUSION],
+    schedule: [
+      { template: OIL_SUPPLY_SHOCK.id, date: '2052-03-05', minute: 10 * 60 + 40 },
+      { template: INDEX_INCLUSION.id, date: '2052-07-09', minute: 10 * 60 + 15 },
+    ],
+    closures: [],
+  },
+  {
+    templates: [FUND_LIQUIDATION, EMERGENCY_MARKET_REOPEN],
+    schedule: [
+      { template: FUND_LIQUIDATION.id, date: '2064-03-06', minute: 11 * 60 + 15 },
+      { template: EMERGENCY_MARKET_REOPEN.id, date: '2064-07-07', minute: 14 * 60 + 20 },
+    ],
+    closures: [{ date: '2064-07-08', name: '거래소 임시 휴장' }],
+  },
 ];

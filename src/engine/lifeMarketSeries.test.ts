@@ -1,0 +1,188 @@
+import { describe, expect, it, vi } from 'vitest';
+import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { nextChapterBreakingAt } from '../ui/chapterBreaking.ts';
+import { detailedNewsAffectsStock } from '../ui/newsImpact.ts';
+import { openChapterMarket } from './chapterMarket.ts';
+import { todayConditions } from './conditions.ts';
+
+vi.stubGlobal('location', { hash: '' });
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
+const { newsBetween, recentNews } = await import('../ui/news.ts');
+
+const worlds = lifeMarkets.map(market => openChapterMarket(market).world);
+type ChapterWorld = (typeof worlds)[number];
+type StageTime = readonly [date: string, hour: number, minute: number, stage: string];
+
+function checkStages(chapter: number, template: string, stages: readonly StageTime[]) {
+  const world = worlds[chapter]!;
+  const articles = stages.map(([date, hour, minute, stage], index) => {
+    const day = world.calendar.indexOf(date);
+    expect(day, date).toBeGreaterThanOrEqual(0);
+    const before = { day, minute: hour * 60 + minute };
+    const at = { day, minute: before.minute + 1 };
+    const source = world.day(day);
+    const headline = source.news.filter(item => item.date === date && item.headline);
+    expect(headline, date).toHaveLength(1);
+    const item = headline[0]!;
+    expect(item).toMatchObject({ template, date, stage, minute: at.minute });
+    expect(newsBetween(before, at, world).map(entry => entry.item)).toContainEqual(item);
+    expect(recentNews(before, 1, world).flatMap(group => group.items).some(entry => entry.item.id === item.id)).toBe(false);
+    const queue = { world, seen: [], breaking: { day, minute: 7 * 60, ids: ['earlier-news'] } };
+    expect(nextChapterBreakingAt(queue, day)).toBe(at.minute);
+    expect(todayConditions(world, at).events.ongoing.some(story => story.story === item.story))
+      .toBe(index < stages.length - 1);
+    for (const stock of Object.values(source.stocks)) {
+      expect(stock.low, date).toBeGreaterThanOrEqual(stock.lower);
+      expect(stock.high, date).toBeLessThanOrEqual(stock.upper);
+    }
+    const shift = (stock: string) => world.price(stock, at) / world.price(stock, before) - 1;
+    return { item, shift, at };
+  });
+  expect(new Set(articles.map(({ item }) => item.story)).size).toBe(1);
+  return articles;
+}
+
+function earlierClose(world: ChapterWorld, stock: string, day: number) {
+  return world.day(day - 1).stocks[stock]!.regularClose;
+}
+
+describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
+  it('2. 통화스와프는 전 업종을 끌어올리고 금융·여행·유통에 더 크게 반영된다', () => {
+    const [swap] = checkStages(0, 'currency-swap', [['2026-04-07', 11, 20, 'swap']]);
+    const shifts = worlds[0]!.stocks.map(stock => swap!.shift(stock.id)).sort((a, b) => a - b);
+    expect(shifts.filter(change => change > 0).length).toBeGreaterThan(90);
+    expect(shifts[50]).toBeGreaterThan(0.04);
+    expect(swap!.shift('hanmaeum-sec')).toBeGreaterThan(0.18);
+    expect(swap!.shift('jebi-air')).toBeGreaterThan(0.18);
+    expect(swap!.shift('keun-mart')).toBeGreaterThan(0.08);
+    expect(swap!.shift('hanbit-semi')).toBeLessThan(0.04);
+  });
+
+  it('3. 연체에서 파산까지 저축은행 낙폭이 커지고 대출 문턱 보도에서 유통도 내린다', () => {
+    const world = worlds[1]!;
+    const [arrears, losses, failure, credit] = checkStages(1, 'credit-crunch', [
+      ['2032-03-08', 10, 10, 'arrears'], ['2032-03-10', 11, 20, 'losses'],
+      ['2032-03-12', 13, 10, 'failure'], ['2032-03-16', 10, 20, 'credit'],
+    ]);
+    const savings = 'geumgo-savings';
+    const bank = 'dundeun-bank';
+    expect(arrears!.shift(savings)).toBeLessThan(-0.045);
+    expect(losses!.shift(savings)).toBeLessThan(arrears!.shift(savings) - 0.02);
+    expect(failure!.shift(savings)).toBeLessThan(losses!.shift(savings) - 0.045);
+    expect(failure!.shift(savings)).toBeLessThan(failure!.shift(bank) - 0.08);
+    expect(world.price(savings, failure!.at) / earlierClose(world, savings, arrears!.at.day) - 1).toBeLessThan(-0.18);
+    expect(credit!.shift('keun-mart')).toBeLessThan(-0.05);
+    expect(credit!.shift('keun-mart')).toBeLessThan(credit!.shift('hanbit-semi') - 0.04);
+  });
+
+  it('4. 시범 평가 뒤 양산과 발주 때 공급주가 앞서며 발주의 가치 반영은 여러 날 이어진다', () => {
+    const world = worlds[1]!;
+    const [trial, approval, order] = checkStages(1, 'battery-orders', [
+      ['2032-07-06', 10, 30, 'trial'], ['2032-07-08', 11, 30, 'approval'], ['2032-07-13', 10, 20, 'order'],
+    ]);
+    const battery = 'beongae-battery';
+    const material = 'yanggeuk-material';
+    expect(trial!.shift('lithium-mine')).toBeGreaterThan(0.01);
+    expect(approval!.shift(battery) - approval!.shift('lithium-mine')).toBeGreaterThan(0.07);
+    for (const stock of [battery, material]) {
+      expect(order!.shift(stock)).toBeGreaterThan(0.11);
+      expect(world.price(stock, order!.at) / earlierClose(world, stock, trial!.at.day) - 1).toBeGreaterThan(0.20);
+      expect(world.day(order!.at.day).impulses).toContainEqual(expect.objectContaining({ kind: 'value', stock, days: 9 }));
+    }
+    expect(order!.shift('jeongoche-lab')).toBeLessThan(0.03);
+  });
+
+  it('5. 이동 제한의 피해주와 수혜주가 엇갈리고 해제와 예약 회복이 다른 날 반영된다', () => {
+    const [cutbacks, restrictions, easing, bookings] = checkStages(2, 'travel-reopening', [
+      ['2042-03-04', 10, 20, 'cutbacks'], ['2042-03-06', 11, 45, 'restrictions'],
+      ['2042-03-13', 10, 20, 'easing'], ['2042-03-18', 11, 20, 'bookings'],
+    ]);
+    expect(cutbacks!.shift('jebi-air')).toBeLessThan(-0.05);
+    expect(restrictions!.shift('jebi-air')).toBeLessThan(-0.15);
+    expect(restrictions!.shift('hansori-music')).toBeLessThan(-0.11);
+    expect(restrictions!.shift('kit-nara')).toBeGreaterThan(0.14);
+    expect(restrictions!.shift('molabogi-ott')).toBeGreaterThan(0.11);
+    expect(easing!.shift('jebi-air')).toBeGreaterThan(0.06);
+    expect(easing!.shift('kit-nara')).toBeLessThan(-0.05);
+    expect(bookings!.shift('jebi-air')).toBeGreaterThan(easing!.shift('jebi-air') + 0.03);
+    expect(bookings!.shift('hansori-music')).toBeGreaterThan(0.08);
+  });
+
+  it('6. 수출 허가 재개는 출하 대기 기업의 주가에 즉시 반영된다', () => {
+    const [permit] = checkStages(2, 'export-permits', [['2042-07-08', 11, 10, 'permit']]);
+    expect(permit!.shift('hanbit-semi')).toBeGreaterThan(0.13);
+    expect(permit!.shift('mirae-chips')).toBeGreaterThan(0.20);
+    expect(permit!.shift('himchan-motor')).toBeGreaterThan(0.12);
+    expect(permit!.shift('mirae-chips') - permit!.shift('kkaebi-ai')).toBeGreaterThan(0.07);
+    expect(permit!.shift('himchan-motor') - permit!.shift('jayul-lab')).toBeGreaterThan(0.05);
+  });
+
+  it('7. 원유 운송 중단 때 정유와 항공이 엇갈리고 비축유 발표에서 뒤집힌다', () => {
+    const [inventory, terminal, release] = checkStages(3, 'oil-supply-shock', [
+      ['2052-03-05', 10, 40, 'inventory'], ['2052-03-07', 11, 25, 'terminal'], ['2052-03-12', 13, 0, 'release'],
+    ]);
+    expect(inventory!.shift('keunbada-oil')).toBeGreaterThan(0.04);
+    expect(inventory!.shift('blue-sky-air')).toBeLessThan(-0.03);
+    expect(terminal!.shift('keunbada-oil')).toBeGreaterThan(0.11);
+    expect(terminal!.shift('blue-sky-air')).toBeLessThan(-0.12);
+    expect(release!.shift('keunbada-oil')).toBeLessThan(-0.08);
+    expect(release!.shift('blue-sky-air')).toBeGreaterThan(0.10);
+  });
+
+  it('8. 첫 편입과 최종 편입이 모두 대상 종목을 올리고 이후 수급이 잦아든다', () => {
+    const world = worlds[3]!;
+    const [announcement, first, final, settled] = checkStages(3, 'index-inclusion', [
+      ['2052-07-09', 10, 15, 'announcement'], ['2052-07-11', 14, 10, 'first'],
+      ['2052-07-16', 14, 10, 'final'], ['2052-07-17', 10, 20, 'settled'],
+    ]);
+    for (const id of ['woozu-elec', 'gureum-storage', 'pyeonuijeom-24']) {
+      expect(announcement!.shift(id)).toBeGreaterThan(0.02);
+      expect(first!.shift(id)).toBeGreaterThan(0.07);
+      expect(final!.shift(id)).toBeGreaterThan(0.07);
+      expect(settled!.shift(id)).toBeLessThan(-0.025);
+      const stock = world.stocks.find(stock => stock.id === id)!;
+      expect(detailedNewsAffectsStock(final!.item.impact!, stock)).toBe(true);
+    }
+    expect(Math.abs(final!.shift('hanbit-semi'))).toBeLessThan(0.01);
+    expect(detailedNewsAffectsStock(final!.item.impact!, world.stocks.find(stock => stock.id === 'hanbit-semi')!)).toBe(false);
+  });
+
+  it('9. 긴급 매도에서 여러 업종이 동반 하락하고 종료 때 대표주가 일부 반등한다', () => {
+    const world = worlds[4]!;
+    const [disclosure, complete] = checkStages(4, 'fund-liquidation', [
+      ['2064-03-06', 11, 15, 'disclosure'], ['2064-03-10', 10, 30, 'complete'],
+    ]);
+    expect(world.stocks.filter(stock => disclosure!.shift(stock.id) < -0.04).length).toBeGreaterThan(85);
+    expect(disclosure!.shift('hanbit-semi')).toBeLessThan(-0.14);
+    expect(disclosure!.shift('eutteum-bank')).toBeLessThan(-0.14);
+    expect(disclosure!.shift('onnuri-portal')).toBeLessThan(-0.10);
+    expect(complete!.shift('hanbit-semi')).toBeGreaterThan(0.07);
+    expect(complete!.shift('eutteum-bank')).toBeGreaterThan(0.07);
+    expect(complete!.shift('onnuri-portal')).toBeLessThan(0.03);
+  });
+
+  it('10. 휴장 기사가 날짜를 유지하고 재개장 첫 분에 피해주와 복구 관련주가 엇갈린다', () => {
+    const world = worlds[4]!;
+    const [closure, reopen] = checkStages(4, 'emergency-market-reopen', [
+      ['2064-07-07', 14, 20, 'closure'], ['2064-07-09', 8, 0, 'reopen'],
+    ]);
+    expect(world.calendar.indexOf('2064-07-08')).toBe(-1);
+    expect(reopen!.at.day).toBe(closure!.at.day + 1);
+    const morning = { day: reopen!.at.day, minute: 7 * 60 };
+    const articles = recentNews(morning, 2, world).flatMap(group => group.items);
+    expect(articles.filter(({ item }) => item.template === reopen!.item.template)).toMatchObject([
+      { item: { story: closure!.item.story, stage: 'recovery', date: '2064-07-08', minute: 12 * 60, impact: { direction: 0 } } },
+      { item: { story: closure!.item.story, stage: 'closure', date: '2064-07-07' } },
+    ]);
+    expect(reopen!.shift('jebi-air')).toBeLessThan(-0.05);
+    expect(reopen!.shift('keun-mart')).toBeLessThan(-0.05);
+    expect(reopen!.shift('pureun-gas')).toBeGreaterThan(0.05);
+    expect(reopen!.shift('gureum-storage')).toBeGreaterThan(0.07);
+    const stocks = world.day(reopen!.at.day).stocks;
+    const dailyChange = (stock: string) => world.price(stock, reopen!.at) / stocks[stock]!.base - 1;
+    expect(dailyChange('jebi-air')).toBeLessThan(-0.15);
+    expect(dailyChange('keun-mart')).toBeLessThan(-0.06);
+    expect(dailyChange('pureun-gas')).toBeGreaterThan(0.035);
+    expect(dailyChange('gureum-storage')).toBeGreaterThan(0.06);
+  });
+});

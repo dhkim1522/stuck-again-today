@@ -19,6 +19,7 @@ import {
 } from '../data/conditions.ts';
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
+import { LIFE_MARKET_SERIES_EVENTS } from '../data/lifeMarketSeriesEvents.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, epochDayToDate, weekday } from './calendar.ts';
 import { sessionAt, type GameTime, type Session } from './clock.ts';
@@ -218,7 +219,7 @@ export function specialDaysOf(calendar: Calendar, day: number, playerStartDay = 
   return out;
 }
 
-const KNOWN_TEMPLATES = [...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates];
+const KNOWN_TEMPLATES = [...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates, ...LIFE_MARKET_SERIES_EVENTS.flatMap(chapter => chapter.templates)];
 const TERMINAL = new Set(KNOWN_TEMPLATES.flatMap((e) => Object.entries(e.stages).filter(([, s]) => !s.next?.length).map(([k]) => `${e.id}:${k}`)));
 
 // ───────────────────────── 한 번에 ─────────────────────────

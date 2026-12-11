@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-11 2.0 Android 첫 앱 빌드
+
+- Android용 `npm run build:android`로 기존 2.0 전체를 디버그 APK에 포함했다. 앱 목록에 A안 ‘비 오는 퇴근길’이 표시된다. [새 PC 빌드와 확인](handoff/features/mobile-app-bootstrap.md) · [실행기](docs/screens/game-2.0/mobile-app/android-launcher.jpg)
+- Pixel 7 API 36에서 비행기 모드로 첫 아침까지 진행했고, 강제 종료 후 `이어하기`로 동일 이름·게임 날짜·현금·외형을 확인했다. 기존 웹 공유·아이콘, Chrome 화면 54개, IndexedDB 검사, Node 22에서 Vitest 609개를 통과했다. [첫 아침](docs/screens/game-2.0/mobile-app/android-first-morning.jpg) · [강제 종료 뒤 로비](docs/screens/game-2.0/mobile-app/android-continue.jpg)
+- 다음은 Xcode 26에서 iPhone 시뮬레이터 첫 앱 빌드다. 스토어 계정 설정·서명, 웹 저장 이전 및 Android 실기기 검수는 [앱 출시 계획](handoff/features/mobile-launch-plan.md)에 남겼다.
+
 ## 2026-12-10 2.0 비 오는 퇴근길 아이콘
 
 - 사용자 선택 A안을 브라우저 탭, iPhone 홈 화면, PWA 일반·마스크형 아이콘에 적용했다. 작은 탭에는 16·32px 전용 그림을 사용한다. 설치 설명을 “주식과 일상 선택으로 이어지는 직장인 인생 시뮬레이션”으로 갱신했다. iOS 1024px, Google Play 512px, Android adaptive 전경·배경도 준비했다. [기능 인수인계](handoff/features/launch-app-icon.md) · [PR #148](https://github.com/dhkim1522/stuck-again-today/pull/148)

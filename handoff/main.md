@@ -2,7 +2,7 @@
 
 ## 다음 세션 시작
 
-- **앱 출시 준비는 Android 에뮬레이터 첫 빌드부터.** 웹 공유 이미지와 A안 출시 아이콘은 반영됐다. 새 PC 설정, iOS 포팅, 웹 저장 이전과 스토어 심사 순서는 [2.0 앱 출시 인수인계](features/mobile-launch-plan.md)를 따른다.
+- **앱 출시 준비의 다음 작업은 iOS 첫 빌드다.** Android는 에뮬레이터에서 오프라인 실행과 강제 종료 후 이어하기를 확인했다. 새 PC에서는 [Android 빌드와 검수](features/mobile-app-bootstrap.md)를 재현할 수 있다. Xcode 26 환경, iOS 포팅, 웹 저장 이전과 스토어 심사 순서는 [2.0 앱 출시 인수인계](features/mobile-launch-plan.md)를 따른다.
 
 - 2.0의 아침과 장중에 오른쪽 위 메뉴 왼쪽의 달력으로 `오늘 신경 쓸 일`을 열어 일정과 소식을 읽는다. `오늘 넘기기`와 `다음 할 일까지`를 플레이 화면에서 제거해 설정한 배속으로 속보와 생활 선택을 만난다. 29세 차 약속의 실제 결과는 결산·자산 장부·35세 연락에 이어진다. [일정 버튼 배치](features/agenda-hud-alignment.md) · [생활 기록 인수인계](features/play-pacing.md)
 

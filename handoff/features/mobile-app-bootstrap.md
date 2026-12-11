@@ -55,4 +55,10 @@ adb -s "$SERIAL" shell am start -n "$APP/$ACTIVITY"
 - Java 21 · Android 36의 첫 `:app:assembleDebug`와 Node.js 22.24.0의 `npm run build:android`가 같은 결과를 냈다. QA APK는 41,555,568바이트이고 SHA-256은 `43d3f1135783667ffd6ff0637f7a9e969d6a4fdd3cfda0366c6d928eeed9b3e4`다. `aapt dump badging`으로 표시 이름, 앱 ID, min API 24·target API 36을, `apksigner verify`로 Android 디버그 서명을 확인했다.
 - `out/chapters`의 228개 파일이 APK의 `assets/public/`와 바이트 단위로 일치했다. Capacitor가 생성한 브리지 파일 2개가 추가된다. `npm run typecheck`, `npm run build:chapters`, `npm test` 609개(Node.js 22.24.0), 320×568·390×844 `npm run test:ui` 54개 화면, `node tests/chapter-store-check.mjs`를 통과했다. Node.js 26.13.0의 첫 전체 검사에서 기존 1.x 계정 백업 테스트가 저장 시각 1ms 차이로 한 번 실패했고, 해당 파일을 단독으로 재실행해 이 브랜치와 기준 브랜치에서 각각 20개를 통과했다.
 - `npm audit`은 기존 `posthog-js → dompurify`와 새 개발용 `@capacitor/cli@8.6.3 → tar@7.5.24`를 표시한다. Capacitor 8의 공식 의존 범위 `^7.5.3`에는 수정된 tar 릴리스가 없다. tar는 개발 도구 의존성이며 APK에 들어가지 않는다.
-- 독립 Android 재생 검수는 메인에서 기록한다. 물리 Android 기기 및 최소 지원 API 24, iOS 포팅, 웹 저장 이전, 앱 계정·랭킹과 스토어 제출은 후속 검증 범위다.
+## 독립 Android 에뮬레이터 검수 (2026-12-11)
+
+- 고정 SHA의 APK를 Pixel 7 API 36 AVD에 설치했다. 비행기 모드에서 Wi-Fi·모바일 데이터가 꺼졌고 Android 기본 네트워크가 없음을 확인했다. [A안 실행기](../../docs/screens/game-2.0/mobile-app/android-launcher.jpg) · [오프라인 첫 아침](../../docs/screens/game-2.0/mobile-app/android-first-morning.jpg)
+- `QATest`로 시작해 2026-01-12, 현금 4,975,000원과 선택 외형을 저장했다. `am force-stop` 뒤 다시 실행해 `이어하기`를 눌렀고 같은 날짜·현금·이름·외형으로 복귀했다. [강제 종료 뒤 이어하기](../../docs/screens/game-2.0/mobile-app/android-continue.jpg)
+- 실제 터치로 메뉴를 연 뒤 Android 시스템 뒤로가기로 닫았다. 홈 화면으로 이동한 뒤 앱으로 복귀해 이름·날짜·현금의 유지도 확인했다.
+- 앱을 빠져나간 직후 Chromium 렌더러 종료 로그가 한 번 나타났다. AndroidRuntime 치명 오류나 재현되는 플레이 중단은 관찰되지 않았고, 재실행과 저장 복구는 정상 동작했다.
+- Android 실기기와 최소 지원 API 24, 실제 음향, 긴 백그라운드 대기 및 중첩 주문 뒤로가기, iOS 포팅, 웹 저장 이전, 앱 계정·랭킹과 스토어 제출은 후속 검수 범위다.

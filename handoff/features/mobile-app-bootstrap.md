@@ -25,11 +25,28 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 npm run build:android
 ```
 
+Play 내부 테스트 준비용 무서명 AAB는 APK 빌드로 웹 자산을 동기화한 뒤 만든다.
+
+```sh
+(cd android && ./gradlew --no-daemon :app:bundleRelease)
+```
+
+산출물은 `android/app/build/outputs/bundle/release/app-release.aab`다. 실제 Play 트랙에 넣을 때는 팀의 패키지 ID·버전을 확인하고 업로드 키로 서명한다. [Android 서명](https://developer.android.com/studio/publish/app-signing)
+
 Android Studio에서 열려면 먼저 `npm run build:android`를 실행하고 `android/`를 프로젝트로 연다. 브랜치에는 APK, 복사된 2.0 번들, 로컬 SDK 설정, 서명 키가 포함되지 않는다.
 
 ## Android 검수 경로
 
-전용 검수 AVD를 시작하고 `adb devices -l`에서 그 기기만 선택한다. 아래 `SERIAL` 값은 검수 AVD의 실제 ID로 바꾼다.
+새 전용 검수 AVD를 시작하고 `adb devices -l`에서 그 기기만 선택한다. 아래 명령은 adb로 앱 설치·비행기 모드·홈·프로세스 종료를 제어하고, Debug 앱의 WebView에서 UI를 조작하고 표시된 화면을 확인한다. 에뮬레이터의 상태와 캡처를 다음 검수에 넘기려면 캡처 폴더를 보존한다. 아래 `SERIAL`은 전용 AVD의 ID로 바꾼다.
+
+```sh
+SERIAL=emulator-5554
+adb -s "$SERIAL" shell getprop sys.boot_completed
+node tests/android/mobile-smoke.mjs "$SERIAL" \
+  android/app/build/outputs/apk/debug/app-debug.apk out/android-smoke
+```
+
+수동으로 확인할 때는 아래 명령으로 시작한다.
 
 ```sh
 SERIAL=emulator-5554
@@ -62,3 +79,10 @@ adb -s "$SERIAL" shell am start -n "$APP/$ACTIVITY"
 - 실제 터치로 메뉴를 연 뒤 Android 시스템 뒤로가기로 닫았다. 홈 화면으로 이동한 뒤 앱으로 복귀해 이름·날짜·현금의 유지도 확인했다.
 - 앱을 빠져나간 직후 Chromium 렌더러 종료 로그가 한 번 나타났다. AndroidRuntime 치명 오류나 재현되는 플레이 중단은 관찰되지 않았고, 재실행과 저장 복구는 정상 동작했다.
 - Android 실기기와 최소 지원 API 24, 실제 음향, 긴 백그라운드 대기 및 중첩 주문 뒤로가기, iOS 포팅, 웹 저장 이전, 앱 계정·랭킹과 스토어 제출은 후속 검수 범위다.
+
+
+## 최신 Android 후보
+
+- 웹 기준은 `ea103f6`다. JDK 21과 SDK 36에서 `npm run build:android` 및 `:app:bundleRelease`를 완료했다. APK의 디버그 서명을 검증했고, AAB는 무서명이며 `bundletool validate`를 통과했다. Android 파일의 2.0 웹 자산 230개가 iOS 앱과 같은 `out/chapters`에 일치했다. [산출물 경로와 재생성](mobile-readiness.md#산출물-재생성)
+- `npm run typecheck`, Chrome 320×568·390×844 화면 54개, 실제 IndexedDB 97개 판정을 통과했다. Android 앱은 [전용 AVD 검사](#android-검수-경로)로 빌드별 실행을 기록한다.
+- Pixel 7 API 36 전용 AVD에서 adb와 Debug WebView 검사로 일반 로비, 비행기 모드 첫 아침, 메뉴의 시스템 뒤로가기와 홈 복귀를 확인했다. 강제 종료 후 `이어하기`에서 `AndQA`·1월 12일·4,975,000원과 선택한 외형을 복구했다. 같은 APK를 덮어쓴 뒤에도 같은 기록을 열었다. 검수 후 전용 AVD를 종료하고 삭제했다. [오프라인 첫 아침](../../docs/screens/game-2.0/mobile-app/android-readiness-first-morning.jpg) · [복구한 자산](../../docs/screens/game-2.0/mobile-app/android-readiness-restored-assets.jpg)

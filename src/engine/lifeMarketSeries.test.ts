@@ -287,14 +287,14 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
       age: '55세', chapter: 3, template: 'clinical-safety-review', gap: 3, layer: 'company', sector: 'bio',
       stages: [['2052-06-03', 10, 40, 'efficacy'], ['2052-06-06', 12, 50, 'safety']],
       titles: ['새싹바이오, 항암 후보 효능 공개', '새싹바이오, 안전성 자료 추가 요청'],
-      art: ['drugVial', 'drugVial'], target: 'saessak-bio',
+      art: ['drugVial', 'marketBoard'], target: 'saessak-bio',
       reactions: [{ stock: 'saessak-bio', first: [0.05, 0.08], follow: [-0.10, -0.06], heldDirection: -1 }],
     },
     {
       age: '67세', chapter: 4, template: 'grocery-coupon-pilot', gap: 2, layer: 'industry', sector: 'consumer', target: undefined,
       stages: [['2064-06-05', 10, 10, 'pilot'], ['2064-06-09', 13, 40, 'merchants']],
       titles: ['장보기 쿠폰 시범안 발표…가맹 기준 예고', '장보기 쿠폰 사용처 공개…큰마트 제외'],
-      art: ['govBrief', 'queueShop'],
+      art: ['govBrief', 'govBrief'],
       reactions: [
         { stock: 'keun-mart', first: [0.04, 0.06], follow: [-0.08, -0.05], heldDirection: -1 },
         { stock: 'pyeonuijeom-24', first: [0.02, 0.04], follow: [0.04, 0.06], heldDirection: 1 },

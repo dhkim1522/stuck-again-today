@@ -497,8 +497,8 @@ export const EVENT_ART: Record<string, EventArt> = {
   'funding-cost': SERIES_MARKET_BOARD,
   'heatwave-cold-delivery': { ...ROBOT_FLEET, stages: { costs: EARN } },
   'ad-budget-shift': APP,
-  'clinical-safety-review': DRUG,
-  'grocery-coupon-pilot': { ...SERIES_GOV_BRIEF, stages: { merchants: QUEUE } },
+  'clinical-safety-review': { ...DRUG, stages: { safety: SERIES_MARKET_BOARD } },
+  'grocery-coupon-pilot': SERIES_GOV_BRIEF,
   'currency-swap': {
     ...SERIES_GOV_BRIEF,
     stages: { funding: SERIES_MARKET_BOARD, 'exchange-rate': SERIES_MARKET_BOARD },

@@ -52,11 +52,11 @@ const midchapterEvents = [
   ] },
   { id: 'clinical-safety-review', chapter: 4, anchor: '2052-06-03', resultDate: '2052-06-06', stages: [
     { offset: 0, at: 640, title: '새싹바이오, 항암 후보 효능 공개', art: 'drugVial', stocks: { 새싹바이오: 1 } },
-    { offset: 3, at: 770, title: '새싹바이오, 안전성 자료 추가 요청', art: 'drugVial', stocks: { 새싹바이오: -1 } },
+    { offset: 3, at: 770, title: '새싹바이오, 안전성 자료 추가 요청', art: 'marketBoard', stocks: { 새싹바이오: -1 } },
   ], choices: [{ id: 'saessak-bio', name: '새싹바이오', direction: -1 }] },
   { id: 'grocery-coupon-pilot', chapter: 5, anchor: '2064-06-05', resultDate: '2064-06-09', stages: [
     { offset: 0, at: 610, title: '장보기 쿠폰 시범안 발표…가맹 기준 예고', art: 'govBrief', stocks: { 큰마트: 1, 편의점24: 1 } },
-    { offset: 2, at: 820, title: '장보기 쿠폰 사용처 공개…큰마트 제외', art: 'queueShop', stocks: { 큰마트: -1, 편의점24: 1 } },
+    { offset: 2, at: 820, title: '장보기 쿠폰 사용처 공개…큰마트 제외', art: 'govBrief', stocks: { 큰마트: -1, 편의점24: 1 } },
   ], choices: [
     { id: 'keun-mart', name: '큰마트', direction: -1 },
     { id: 'pyeonuijeom-24', name: '편의점24', direction: 1 },

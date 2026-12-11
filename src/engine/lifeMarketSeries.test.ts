@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eventArtFor } from '../data/eventArt.ts';
 import { lifeMarkets } from '../data/lifeMarkets.ts';
-import { nextChapterBreakingAt } from '../ui/chapterBreaking.ts';
+import { inChapterBreakingQueue, nextChapterBreakingAt } from '../ui/chapterBreaking.ts';
 import { detailedNewsAffectsStock } from '../ui/newsImpact.ts';
 import { chapterDeadline } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
@@ -28,11 +28,12 @@ function checkStages(chapter: number, template: string, stages: readonly StageTi
     expect(headline, date).toHaveLength(1);
     const item = headline[0]!;
     expect(item).toMatchObject({ template, date, stage, minute: at.minute });
-    expect(source.news.filter(other => other.date === date && other.minute === at.minute)).toEqual([item]);
-    expect(newsBetween(before, at, world).map(entry => entry.item)).toContainEqual(item);
+    const published = newsBetween(before, at, world);
+    expect(published).toContainEqual({ day, item });
     expect(recentNews(before, 1, world).flatMap(group => group.items).some(entry => entry.item.id === item.id)).toBe(false);
     const queue = { world, seen: [], breaking: { day, minute: 7 * 60, ids: ['earlier-news'] } };
     expect(nextChapterBreakingAt(queue, day)).toBe(at.minute);
+    expect(published.filter(entry => inChapterBreakingQueue(queue, entry, at))).toEqual([{ day, item }]);
     expect(todayConditions(world, at).events.ongoing.some(story => story.story === item.story))
       .toBe(index < stages.length - 1);
     for (const stock of Object.values(source.stocks)) {
@@ -271,7 +272,64 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
     expect(dailyChange('gureum-storage')).toBeGreaterThan(0.06);
   });
 
-  it.each(chapters.map((_chapter, i) => i))('장 %i에서 큰 기사 없는 기간은 125거래일 이하다', { timeout: 30_000 }, index => {
+  it.each([
+    {
+      age: '45세', chapter: 2, template: 'ad-budget-shift', gap: 2, layer: 'industry', sector: 'platform', target: undefined,
+      stages: [['2042-06-09', 11, 20, 'tracking'], ['2042-06-11', 14, 10, 'shift']],
+      titles: ['앱 간 광고 추적 제한…검색 광고는 유지', '광고비 검색으로 이동…짤방 계약 일부 유지'],
+      art: ['appScreen', 'appScreen'],
+      reactions: [
+        { stock: 'jjal-sns', first: [-0.06, -0.04], follow: [0.02, 0.04], heldDirection: 1 },
+        { stock: 'onnuri-portal', first: [0.02, 0.04], follow: [0.03, 0.05], heldDirection: 1 },
+      ],
+    },
+    {
+      age: '55세', chapter: 3, template: 'clinical-safety-review', gap: 3, layer: 'company', sector: 'bio',
+      stages: [['2052-06-03', 10, 40, 'efficacy'], ['2052-06-06', 12, 50, 'safety']],
+      titles: ['새싹바이오, 항암 후보 효능 공개', '새싹바이오, 안전성 자료 추가 요청'],
+      art: ['drugVial', 'drugVial'], target: 'saessak-bio',
+      reactions: [{ stock: 'saessak-bio', first: [0.05, 0.08], follow: [-0.10, -0.06], heldDirection: -1 }],
+    },
+    {
+      age: '67세', chapter: 4, template: 'grocery-coupon-pilot', gap: 2, layer: 'industry', sector: 'consumer', target: undefined,
+      stages: [['2064-06-05', 10, 10, 'pilot'], ['2064-06-09', 13, 40, 'merchants']],
+      titles: ['장보기 쿠폰 시범안 발표…가맹 기준 예고', '장보기 쿠폰 사용처 공개…큰마트 제외'],
+      art: ['govBrief', 'queueShop'],
+      reactions: [
+        { stock: 'keun-mart', first: [0.04, 0.06], follow: [-0.08, -0.05], heldDirection: -1 },
+        { stock: 'pyeonuijeom-24', first: [0.02, 0.04], follow: [0.04, 0.06], heldDirection: 1 },
+      ],
+    },
+  ] as const)('$age 첫 기사와 후속 기사에 관련 종목이 반응하고 기사 사이 보유 손익도 갈린다', ({
+    chapter, template, gap, layer, sector, target, stages, titles, art, reactions,
+  }) => {
+    const [first, follow] = checkStages(chapter, template, stages);
+    const world = worlds[chapter]!;
+    expect(follow!.at.day - first!.at.day).toBe(gap);
+    expect([first!.item.title, follow!.item.title]).toEqual(titles);
+    expect([first!.item.tag, follow!.item.tag]).toEqual(['공식 발표', '후속 보도']);
+    expect([first!, follow!].map(({ item }) => eventArtFor(item.template, item.stage)?.scene)).toEqual(art);
+
+    for (const [article, bounds] of [[first!, 'first'], [follow!, 'follow']] as const) {
+      const affectedStocks = Object.fromEntries(reactions.map(reaction => [reaction.stock, Math.sign(reaction[bounds][0])]));
+      expect(article.item).toMatchObject({
+        layer, stock: target, sectors: [sector], impact: { stocks: affectedStocks, market: false, sectors: [] },
+      });
+      for (const reaction of reactions) {
+        const [low, high] = reaction[bounds];
+        expect(article.shift(reaction.stock)).toBeGreaterThanOrEqual(low);
+        expect(article.shift(reaction.stock)).toBeLessThanOrEqual(high);
+      }
+    }
+    const heldReturns = reactions.map(({ stock, heldDirection }) => {
+      const change = world.price(stock, follow!.at) / world.price(stock, first!.at) - 1;
+      expect(Math.sign(change)).toBe(heldDirection);
+      return change;
+    });
+    if (heldReturns.length === 2) expect(Math.abs(heldReturns[0]! - heldReturns[1]!)).toBeGreaterThan(0.02);
+  });
+
+  it.each(chapters.map((_chapter, i) => i))('장 %i에서 큰 기사 없는 기간은 125거래일 이하다', { timeout: 60_000 }, index => {
     const { world, entryDay } = chapters[index]!;
     const deadline = chapterDeadline(world.calendar, entryDay).day;
     let gap = 0;

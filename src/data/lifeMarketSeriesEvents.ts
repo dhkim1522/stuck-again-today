@@ -716,7 +716,7 @@ export const FUNDING_LIFE_MARKET_SERIES_EVENTS: typeof PACED_LIFE_MARKET_SERIES_
 
 const [fundingMarket, pacedCreditMarket, ...sharedMarkets] = FUNDING_LIFE_MARKET_SERIES_EVENTS;
 
-export const LIFE_MARKET_SERIES_EVENTS: typeof FUNDING_LIFE_MARKET_SERIES_EVENTS = [
+export const HEATWAVE_LIFE_MARKET_SERIES_EVENTS: typeof FUNDING_LIFE_MARKET_SERIES_EVENTS = [
   fundingMarket,
   {
     ...pacedCreditMarket,
@@ -728,4 +728,135 @@ export const LIFE_MARKET_SERIES_EVENTS: typeof FUNDING_LIFE_MARKET_SERIES_EVENTS
     ],
   },
   ...sharedMarkets,
+];
+
+const AD_BUDGET_SHIFT: EventTemplate = {
+  id: 'ad-budget-shift',
+  name: '광고비 이동',
+  layer: 'industry',
+  weight: 0,
+  days: 3,
+  impact: {},
+  start: 'tracking',
+  stages: {
+    tracking: {
+      headline: true,
+      tag: '공식 발표',
+      title: '앱 간 광고 추적 제한…검색 광고는 유지',
+      body: '앱을 넘나드는 광고 추적이 제한된다. 영상 주제에 맞춘 광고와 검색어 광고는 계속할 수 있다.',
+      impactOverride: {
+        stocks: { 'jjal-sns': -0.055, 'onnuri-portal': 0.032 },
+      },
+      shock: 0.8,
+      impact: 0.3,
+      next: [{ to: 'shift', p: 1 }],
+    },
+    shift: {
+      headline: true,
+      tag: '후속 보도',
+      title: '광고비 검색으로 이동…짤방 계약 일부 유지',
+      body: '광고주들이 예산 일부를 검색 광고로 옮긴다. 짤방SNS는 영상 주제 광고 계약 일부를 유지했다.',
+      after: [2, 2],
+      tradingMinute: 14 * 60 + 10,
+      impactOverride: {
+        stocks: { 'jjal-sns': 0.035, 'onnuri-portal': 0.042 },
+      },
+      shock: 0.8,
+      impact: 0.3,
+    },
+  },
+};
+
+const CLINICAL_SAFETY_REVIEW: EventTemplate = {
+  id: 'clinical-safety-review',
+  name: '안전성 심사',
+  layer: 'company',
+  weight: 0,
+  days: 3,
+  impact: {},
+  start: 'efficacy',
+  stages: {
+    efficacy: {
+      headline: true,
+      tag: '공식 발표',
+      title: '새싹바이오, 항암 후보 효능 공개',
+      body: '새싹바이오가 항암 후보의 효능을 공개했다. 안전성 자료 검토는 아직 남아 있다.',
+      impactOverride: { target: 0.054 },
+      shock: 0.8,
+      impact: 0.3,
+      next: [{ to: 'safety', p: 1 }],
+    },
+    safety: {
+      headline: true,
+      tag: '후속 보도',
+      title: '새싹바이오, 안전성 자료 추가 요청',
+      body: '심사 기관이 추가 안전성 자료를 요청했다. 자료 확인에 시간이 더 걸려 심사 일정이 연장된다.',
+      after: [3, 3],
+      tradingMinute: 12 * 60 + 50,
+      impactOverride: { target: -0.073 },
+      shock: 0.8,
+      impact: 0.3,
+    },
+  },
+};
+
+const GROCERY_COUPON_PILOT: EventTemplate = {
+  id: 'grocery-coupon-pilot',
+  name: '장보기 쿠폰',
+  layer: 'industry',
+  weight: 0,
+  days: 3,
+  impact: {},
+  start: 'pilot',
+  stages: {
+    pilot: {
+      headline: true,
+      tag: '공식 발표',
+      title: '장보기 쿠폰 시범안 발표…가맹 기준 예고',
+      body: '장보기 쿠폰 시범안이 발표됐다. 참여 가맹점 선정 기준과 명단은 추후 공개된다.',
+      impactOverride: {
+        stocks: { 'keun-mart': 0.053, 'pyeonuijeom-24': 0.032 },
+      },
+      shock: 0.8,
+      impact: 1.7,
+      next: [{ to: 'merchants', p: 1 }],
+    },
+    merchants: {
+      headline: true,
+      tag: '후속 보도',
+      title: '장보기 쿠폰 사용처 공개…큰마트 제외',
+      body: '편의점24 가맹점 일부가 명단에 올랐다. 대형 직영점 중심인 큰마트는 제외됐다.',
+      after: [2, 2],
+      tradingMinute: 13 * 60 + 40,
+      impactOverride: {
+        stocks: { 'keun-mart': -0.069, 'pyeonuijeom-24': 0.057 },
+      },
+      shock: 0.8,
+      impact: 0.3,
+    },
+  },
+};
+
+const [heatwaveFirstMarket, heatwaveSecondMarket, exportMarket, indexMarket, reopenMarket] = HEATWAVE_LIFE_MARKET_SERIES_EVENTS;
+
+export const LIFE_MARKET_SERIES_EVENTS: typeof HEATWAVE_LIFE_MARKET_SERIES_EVENTS = [
+  heatwaveFirstMarket,
+  heatwaveSecondMarket,
+  {
+    ...exportMarket,
+    templates: [...exportMarket.templates, AD_BUDGET_SHIFT],
+    schedule: [...exportMarket.schedule, { template: AD_BUDGET_SHIFT.id, date: '2042-06-09', minute: 11 * 60 + 20 }],
+  },
+  {
+    ...indexMarket,
+    templates: [...indexMarket.templates, CLINICAL_SAFETY_REVIEW],
+    schedule: [...indexMarket.schedule, {
+      template: CLINICAL_SAFETY_REVIEW.id, stock: 'saessak-bio', date: '2052-06-03', minute: 10 * 60 + 40,
+    }],
+  },
+  {
+    ...reopenMarket,
+    templates: [...reopenMarket.templates, GROCERY_COUPON_PILOT],
+    schedule: [...reopenMarket.schedule, { template: GROCERY_COUPON_PILOT.id, date: '2064-06-05', minute: 10 * 60 + 10 }],
+  },
 ];

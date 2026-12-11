@@ -1,6 +1,7 @@
 // npm run build:chapters && node tests/chapter-market-shock-series-check.mjs
 // NEWS_SITE targets a deployed 2.0 build. NEWS_BUILD and NEWS_SHOTS override local paths.
-// NEWS_QUICK=1 covers currency swap and the full holiday route. A series id selects just that series.
+// NEWS_QUICK=1 covers currency swap and the full holiday route. "midchapter" checks the three late-age additions.
+// A series id selects just that series.
 // NEWS_PREVIOUS_SERIES=1 replays the July closure in a save made before the schedule changed.
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
@@ -41,9 +42,35 @@ const heatwaveEvent = {
     { offset: 2, at: 790, title: '폭염 특수, 엇갈린 비용', art: 'earningsDesk', stocks: { 새벽배송: -1, 은빈제과: 1 } },
   ],
 };
+const midchapterEvents = [
+  { id: 'ad-budget-shift', chapter: 3, anchor: '2042-06-09', resultDate: '2042-06-11', stages: [
+    { offset: 0, at: 680, title: '앱 간 광고 추적 제한…검색 광고는 유지', art: 'appScreen', stocks: { 짤방SNS: -1, 온누리포털: 1 } },
+    { offset: 2, at: 850, title: '광고비 검색으로 이동…짤방 계약 일부 유지', art: 'appScreen', stocks: { 짤방SNS: 1, 온누리포털: 1 } },
+  ], choices: [
+    { id: 'jjal-sns', name: '짤방SNS' },
+    { id: 'onnuri-portal', name: '온누리포털' },
+  ] },
+  { id: 'clinical-safety-review', chapter: 4, anchor: '2052-06-03', resultDate: '2052-06-06', stages: [
+    { offset: 0, at: 640, title: '새싹바이오, 항암 후보 효능 공개', art: 'drugVial', stocks: { 새싹바이오: 1 } },
+    { offset: 3, at: 770, title: '새싹바이오, 안전성 자료 추가 요청', art: 'drugVial', stocks: { 새싹바이오: -1 } },
+  ], choices: [{ id: 'saessak-bio', name: '새싹바이오', direction: -1 }] },
+  { id: 'grocery-coupon-pilot', chapter: 5, anchor: '2064-06-05', resultDate: '2064-06-09', stages: [
+    { offset: 0, at: 610, title: '장보기 쿠폰 시범안 발표…가맹 기준 예고', art: 'govBrief', stocks: { 큰마트: 1, 편의점24: 1 } },
+    { offset: 2, at: 820, title: '장보기 쿠폰 사용처 공개…큰마트 제외', art: 'queueShop', stocks: { 큰마트: -1, 편의점24: 1 } },
+  ], choices: [
+    { id: 'keun-mart', name: '큰마트', direction: -1 },
+    { id: 'pyeonuijeom-24', name: '편의점24', direction: 1 },
+  ] },
+];
+const investmentEvents = [{
+  ...heatwaveEvent, resultDate: '2032-06-04', choices: [
+    { id: 'saebyeok-delivery', name: '새벽배송', direction: -1 },
+    { id: 'dalkom-confect', name: '은빈제과', direction: 1 },
+  ],
+}, ...midchapterEvents];
 const events = [
   fundingEvent,
-  heatwaveEvent,
+  ...investmentEvents,
   { id: 'currency-swap', chapter: 1, anchor: '2026-07-13', stages: [
     { offset: 0, at: 680, title: '통화스와프 전격 발표', art: 'govBrief', stocks: { 동현증권: 1, 제비항공: 1, 미래칩스: 0 } },
     { offset: 1, at: 640, title: '은행·증권 외화 조달 숨통', art: 'marketBoard', stocks: { 동현증권: 1, 제비항공: -1 } },
@@ -78,14 +105,16 @@ const events = [
 const closureNotice = { title: '광역 침수로 내일 임시 휴장', art: 'govBrief' };
 const recovery = { title: '휴장 중 복구 작업 이어져', art: marketClosure, alt: /배수구.*상점/ };
 const reopening = { title: '오늘 거래 재개', art: marketClosure, alt: /배수구.*상점/ };
-const selected = id => !quick || quick === id || quick === '1' && ['currency-swap', marketClosure].includes(id);
+const selected = id => !quick || quick === id ||
+  quick === '1' && ['currency-swap', marketClosure].includes(id) ||
+  quick === 'midchapter' && midchapterEvents.some(event => event.id === id);
 
 let source, app, browser, fixture, local, url;
 let real = initialReal;
 let step = '실행 준비';
 
 try {
-  assert.ok(!quick || quick === '1' || [...events.map(event => event.id), marketClosure].includes(quick),
+  assert.ok(!quick || ['1', 'midchapter'].includes(quick) || [...events.map(event => event.id), marketClosure].includes(quick),
     `알 수 없는 NEWS_QUICK 값 ${quick}`);
   if (!site) await access(resolve(build, 'index.html'));
   source = await createServer({
@@ -123,12 +152,12 @@ try {
   });
   await resize(390);
 
-  if (!quick || quick === '1' || [fundingEvent.id, heatwaveEvent.id].includes(quick)) await checkNewGame();
+  if (!quick || ['1', 'midchapter', fundingEvent.id, ...investmentEvents.map(event => event.id)].includes(quick)) await checkNewGame();
   for (const event of events.filter(({ id }) => selected(id))) {
     for (const stage of event.stages) await checkSession(event, stage);
   }
   if (selected(fundingEvent.id)) await checkFundingDecisions();
-  if (selected(heatwaveEvent.id)) await checkHeatwaveDecisions();
+  for (const event of investmentEvents.filter(({ id }) => selected(id))) await checkInvestmentDecisions(event);
   if (selected('currency-swap')) await checkSwapDecision();
   if (selected(marketClosure)) await checkClosure();
   console.log(`시장 급등·급락 출시 빌드 브라우저 검사 통과 (${url})`);
@@ -173,7 +202,7 @@ async function checkSession(event, stage) {
   // The timed announcement can appear as a breaking-news dialog before the player enters the feed.
   await dismissArticle(stage.title);
   await readFeedArticle(stage, state.date);
-  if ([fundingEvent.id, heatwaveEvent.id, 'currency-swap'].includes(event.id)) await shotBoth(`${event.id}-${stage.offset}-article`);
+  if ([fundingEvent.id, 'currency-swap', ...investmentEvents.map(({ id }) => id)].includes(event.id)) await shotBoth(`${event.id}-${stage.offset}-article`);
   const quotes = await relatedQuotes(stage.stocks, stage.at + 1);
   if (event.id === 'currency-swap' && stage.offset === 0) {
     assert.ok(quotes.동현증권 > quotes.미래칩스 && quotes.제비항공 > quotes.미래칩스, '금융·여행 반응이 수출 종목보다 크다');
@@ -268,27 +297,26 @@ async function checkFundingDecisions() {
   }
 }
 
-async function checkHeatwaveDecisions() {
-  const [ordersNews, costNews] = heatwaveEvent.stages;
+async function checkInvestmentDecisions(event) {
+  const [firstNews, resultNews] = event.stages;
   const budget = 1_000_000;
-  const startAt = ordersNews.at + 1;
-  const followupAt = costNews.at + 1;
-  const stocks = [
-    { id: 'saebyeok-delivery', name: '새벽배송' },
-    { id: 'dalkom-confect', name: '은빈제과' },
-  ];
+  const startAt = firstNews.at + 1;
+  const followupAt = resultNews.at + 1;
+  const stocks = event.choices;
   let reference;
   for (const stock of [...stocks, undefined]) {
     const choice = stock?.id ?? 'watch';
-    step = `35세 이른 폭염 · ${choice}`;
+    step = `${event.id} · ${choice}`;
     const state = await start({
-      id: heatwaveEvent.id, chapter: heatwaveEvent.chapter, anchor: heatwaveEvent.anchor,
-      offset: ordersNews.offset, minute: startAt,
+      id: event.id, chapter: event.chapter, anchor: event.anchor,
+      offset: firstNews.offset, minute: startAt,
     });
     await openNews();
-    await readFeedArticle(ordersNews, state.date);
-    const movesAtRelease = await relatedQuotes(ordersNews.stocks, startAt);
-    assert.ok(movesAtRelease.새벽배송 > movesAtRelease.은빈제과, '첫 기사에서 새벽배송이 더 크게 오른다');
+    await readFeedArticle(firstNews, state.date);
+    const movesAtRelease = await relatedQuotes(firstNews.stocks, startAt);
+    if (event.id === heatwaveEvent.id) {
+      assert.ok(movesAtRelease.새벽배송 > movesAtRelease.은빈제과, '첫 기사에서 새벽배송이 더 크게 오른다');
+    }
     const before = await stored();
     assert.deepEqual(orders(before), []);
     assert.equal(Object.keys(before.account.holdings).length, 0);
@@ -298,7 +326,7 @@ async function checkHeatwaveDecisions() {
     for (const item of stocks) {
       await openStock(item.name);
       entry[item.id] = await stockPrice(startAt);
-      await press(`${detail} .trade-header button:first-child`);
+      if (stocks.length > 1) await press(`${detail} .trade-header button:first-child`);
     }
     const price = stock ? entry[stock.id] : null;
     const quantity = stock ? Math.floor(budget / price) : 0;
@@ -306,34 +334,36 @@ async function checkHeatwaveDecisions() {
     const expectedOrders = stock ? [
       { day: state.day, minute: startAt, kind: 'buy', stock: stock.id, qty: quantity, price, amount: -spent },
     ] : [];
+    const screenshotPrefix = event.id === heatwaveEvent.id ? 'heatwave' : event.id;
     if (stock) {
       await openStock(stock.name);
-      await tradeShares('buy', quantity, price, `heatwave-bought-${choice}`);
+      await tradeShares('buy', quantity, price, `${screenshotPrefix}-bought-${choice}`);
     }
     const afterOrder = await stored();
     assert.deepEqual(orders(afterOrder), expectedOrders);
     assert.equal(afterOrder.account.cash, before.account.cash - spent);
 
-    await advanceMinutes(costNews.offset * 19 * 60 + followupAt - startAt);
+    await advanceMinutes(resultNews.offset * 19 * 60 + followupAt - startAt);
     await resume();
-    await clock(followupAt, '6월 4일');
+    await clock(followupAt, koreanDate(event.resultDate));
     await dismissReturnSummary();
     await openNews();
-    await readFeedArticle(costNews, '2032-06-04');
-    await relatedQuotes(costNews.stocks, followupAt);
+    await readFeedArticle(resultNews, event.resultDate);
+    await relatedQuotes(resultNews.stocks, followupAt);
     const result = {};
     for (const item of stocks) {
       await openStock(item.name);
       result[item.id] = await stockPrice(followupAt);
-      await press(`${detail} .trade-header button:first-child`);
+      if (stocks.length > 1) await press(`${detail} .trade-header button:first-child`);
     }
     const returned = await stored();
     assert.deepEqual(orders(returned), expectedOrders);
     assert.ok(returned.account.days.some(day => day.day === state.day + 1), '사이 거래일의 결산을 이어 받는다');
     assert.equal(Object.keys(returned.account.holdings).length, stock ? 1 : 0);
     if (stock) assert.equal(returned.account.holdings[stock.id]?.qty, quantity);
-    assert.ok(result['saebyeok-delivery'] < entry['saebyeok-delivery'], '첫 기사에 산 새벽배송은 비용 집계 때 내린다');
-    assert.ok(result['dalkom-confect'] > entry['dalkom-confect'], '첫 기사에 산 은빈제과는 비용 집계 때 오른다');
+    for (const { id, name, direction } of stocks) {
+      if (direction) assert.equal(Math.sign(result[id] - entry[id]), direction, `${name} 첫 기사부터 결과 기사까지의 방향`);
+    }
 
     const sameConditions = { startingCash: before.account.cash, cashWithoutTrade: returned.account.cash + spent, entry, result };
     if (reference) assert.deepEqual(sameConditions, reference, '비교 세 판의 시작 자산, 생활비와 시세가 같다');
@@ -345,16 +375,16 @@ async function checkHeatwaveDecisions() {
     if (stock) assert.ok(holdingText.includes(pnl.toLocaleString('ko-KR') + '원'), '실제 보유 손익');
     else assert.match(holdingText, /보유 주식이 없어요/);
     await browser.eval(`document.querySelector('${detail} .stock-hold')?.scrollIntoView({ block: 'nearest' })`);
-    await shotBoth(`heatwave-result-${choice}`);
+    await shotBoth(`${screenshotPrefix}-result-${choice}`);
 
     await advanceMinutes(1200 - followupAt);
-    await clock(1200, '6월 4일');
+    await clock(1200, koreanDate(event.resultDate));
     await present('.settle-modal');
     const settlement = await stored();
-    assert.ok(settlement.account.days.some(day => day.day === state.day + costNews.offset), '후속 기사 당일 결산');
+    assert.ok(settlement.account.days.some(day => day.day === state.day + resultNews.offset), '후속 기사 당일 결산');
     assert.deepEqual(orders(settlement), expectedOrders);
     console.log(JSON.stringify({
-      choice, startingCash: before.account.cash, budget, quantity, spent, cashLeft: budget - spent,
+      event: event.id, choice, startingCash: before.account.cash, budget, quantity, spent, cashLeft: budget - spent,
       price, lastPrice, pnl, budgetReturnPercent: pnl / budget * 100,
     }));
   }
@@ -527,10 +557,14 @@ async function tradeShares(side, quantity, price, screenshot) {
 
 async function relatedQuotes(stocks, minute) {
   await press(article + ' .news-related');
-  await present(discovery);
-  assert.match(await present(discovery + ' .sectors [aria-pressed="true"]'), /관련 종목/);
+  const openPanel = await waitFor(`
+    document.querySelector('${detail} .bar .nm .t11b') ? 'stock'
+      : document.querySelector('${discovery} .sectors [aria-pressed="true"]')?.textContent.includes('관련 종목') ? 'related' : null
+  `, '관련 종목 탭 또는 단일 종목 상세');
   const moves = {};
-  for (const [name, direction] of Object.entries(stocks)) {
+  const entries = Object.entries(stocks);
+  if (openPanel === 'stock') assert.equal(entries.length, 1, '단일 관련 종목도 기사에서 바로 열린다');
+  for (const [name, direction] of entries) {
     await openStock(name);
     const price = await stockPrice(minute);
     const chartLabel = await browser.eval(`document.querySelector('${chart}').getAttribute('aria-valuetext')`);
@@ -539,14 +573,15 @@ async function relatedQuotes(stocks, minute) {
     const change = price / prior - 1;
     if (direction) assert.equal(Math.sign(change), direction, `${name}: ${prior} → ${price}`);
     moves[name] = change;
-    await press(`${detail} .trade-header button:first-child`);
+    if (openPanel === 'related') await press(`${detail} .trade-header button:first-child`);
   }
   return moves;
 }
 
 async function openStock(name) {
-  await press(discovery + ' button.row', name, '.nm .t11');
-  await waitFor(`document.querySelector('${detail} .bar .nm .t11b')?.textContent === ${JSON.stringify(name)}`, `${name} 상세`);
+  const opened = `document.querySelector('${detail} .bar .nm .t11b')?.textContent === ${JSON.stringify(name)}`;
+  if (!await browser.eval(opened)) await press(discovery + ' button.row', name, '.nm .t11');
+  await waitFor(opened, `${name} 상세`);
 }
 
 async function stockPrice(minute) {

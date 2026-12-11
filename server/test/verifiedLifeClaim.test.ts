@@ -8,7 +8,7 @@ import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wr
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import {
   lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
-  previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+  previousHeatwaveLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
@@ -34,7 +34,7 @@ const currentMarketSet = JSON.stringify(lifeMarkets);
 const aiMarketSet = JSON.stringify(previousAiLifeMarkets);
 const previousMarketSet = JSON.stringify(previousBalancedLifeMarkets);
 const previousSeriesMarketSet = JSON.stringify(previousSeriesLifeMarkets);
-const previousFundingMarketSet = JSON.stringify(previousFundingLifeMarkets);
+const previousHeatwaveMarketSet = JSON.stringify(previousHeatwaveLifeMarkets);
 const migrations = new URL('../migrations/', import.meta.url);
 let dir: string | undefined;
 let platform: PlatformProxy<Pick<Env, 'DB'>> | undefined;
@@ -176,7 +176,7 @@ function recordedMarketBindings(fixtures: ReturnType<typeof marketFixture>[]) {
   return { fetched, bindings };
 }
 
-it('replays each stored market manifest with its own quotes and rejects unknown manifests', async () => {
+it('replays each stored market manifest with its own quotes and rejects unknown manifests', { timeout: 15_000 }, async () => {
   const created = await newRun(lifeMarkets);
   expect(created.status).toBe(201);
   const current: Run = await created.json();
@@ -189,6 +189,9 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const seriesCreated = await newRun(previousSeriesLifeMarkets);
   expect(seriesCreated.status).toBe(201);
   const seriesClient: Run = await seriesCreated.json();
+  const heatwaveCreated = await newRun(previousHeatwaveLifeMarkets);
+  expect(heatwaveCreated.status).toBe(201);
+  const heatwaveClient: Run = await heatwaveCreated.json();
   const fundingCreated = await newRun(previousFundingLifeMarkets);
   expect(fundingCreated.status).toBe(201);
   const fundingClient: Run = await fundingCreated.json();
@@ -197,6 +200,8 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const pacedClient: Run = await pacedCreated.json();
   await expectError(await newRun([lifeMarkets[0]!, ...previousFundingLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun([previousFundingLifeMarkets[0]!, ...lifeMarkets.slice(1)]), 400, 'bad-request');
+  await expectError(await newRun([...lifeMarkets.slice(0, 2), ...previousHeatwaveLifeMarkets.slice(2)]), 400, 'bad-request');
+  await expectError(await newRun([...previousHeatwaveLifeMarkets.slice(0, 2), ...lifeMarkets.slice(2)]), 400, 'bad-request');
   await expectError(await newRun([lifeMarkets[0]!, ...previousAiLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun([lifeMarkets[0]!, ...previousSeriesLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun(previousLifeMarkets), 400, 'bad-request');
@@ -205,15 +210,15 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const unknown = { runId: randomUUID(), token: newToken() };
   const altered = [{ ...previousBalancedLifeMarkets[0]!, entryDate: '2026-01-13' }, ...previousBalancedLifeMarkets.slice(1)];
   const fresh = freshLife();
-  const savedPrevious = freshLife(1, undefined, previousFundingLifeMarkets[0]!);
-  for (const [run, manifest] of [[previous, previousFundingMarketSet], [unknown, JSON.stringify(altered)]] as const) {
+  const savedPrevious = freshLife(1, undefined, previousHeatwaveLifeMarkets[0]!);
+  for (const [run, manifest] of [[previous, previousHeatwaveMarketSet], [unknown, JSON.stringify(altered)]] as const) {
     await env.DB.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
       .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, manifest, JSON.stringify(savedPrevious), now).run();
   }
 
   const stock = 'mirae-chips';
   const at = { day: fresh.clock.day, minute: TIME.preOpen + 1 };
-  const editions = [lifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+  const editions = [lifeMarkets, previousHeatwaveLifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
     previousBalancedLifeMarkets, previousAiLifeMarkets];
   const fixtures = editions.map(([market]) => {
     if (!market) throw new Error('Market fixture is empty');
@@ -232,7 +237,8 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const buy = { kind: 'buy', at, stock, qty: 1 };
   // The previously persisted run and a stale client enrolling during rollout use the same asset.
   for (const [run, index] of [
-    [current, 0], [previous, 1], [fundingClient, 1], [pacedClient, 2], [seriesClient, 3], [balancedClient, 4], [aiClient, 5],
+    [current, 0], [previous, 1], [heatwaveClient, 1], [fundingClient, 2], [pacedClient, 3],
+    [seriesClient, 4], [balancedClient, 5], [aiClient, 6],
   ] as const) {
     const fixture = fixtures[index]!;
     expect((await submit(run, 1, start)).status).toBe(200);
@@ -251,17 +257,30 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
 });
 
 it.each([
-  { edition: 'current', markets: lifeMarkets, price: 20_300 },
-  { edition: 'previous', markets: previousFundingLifeMarkets, price: 19_140 },
-])('replays a 35-year-old order using the $edition enrolled market', { timeout: 15_000 }, async ({ markets, price }) => {
+  {
+    age: 35, chapter: 2, date: '2032-06-02', minute: 10 * 60 + 31, stock: 'saebyeok-delivery',
+    edition: 'current', markets: lifeMarkets, price: 20_300,
+  },
+  {
+    age: 35, chapter: 2, date: '2032-06-02', minute: 10 * 60 + 31, stock: 'saebyeok-delivery',
+    edition: 'before heatwave', markets: previousFundingLifeMarkets, price: 19_140,
+  },
+  {
+    age: 45, chapter: 3, date: '2042-06-09', minute: 11 * 60 + 21, stock: 'jjal-sns',
+    edition: 'current', markets: lifeMarkets, price: 7_260,
+  },
+  {
+    age: 45, chapter: 3, date: '2042-06-09', minute: 11 * 60 + 21, stock: 'jjal-sns',
+    edition: 'heatwave', markets: previousHeatwaveLifeMarkets, price: 7_630,
+  },
+])('replays an age $age order using the $edition enrolled market', { timeout: 30_000 }, async ({ chapter, date, minute, stock, markets, price }) => {
   const created = await newRun(markets);
   expect(created.status).toBe(201);
   const run: Run = await created.json();
-  const market = markets[1]!;
+  const market = markets[chapter - 1]!;
   const { world } = openChapterMarket(market);
-  const stock = 'saebyeok-delivery';
-  const at = { day: world.calendar.indexOf('2032-06-02'), minute: 10 * 60 + 31 };
-  const state = freshLife(2, undefined, market);
+  const at = { day: world.calendar.indexOf(date), minute };
+  const state = freshLife(chapter, undefined, market);
   state.phase = 'playing';
   state.clock = state.account.at = at;
   state.real = now;
@@ -270,7 +289,7 @@ it.each([
   const fixture = marketFixture(market, world, at, stock);
   const { fetched, bindings } = recordedMarketBindings([fixture]);
   const response = await post(`/api/life-runs/${run.runId}/inputs`, {
-    seq: 1, chapter: 2, input: { kind: 'buy', at, stock, qty: 1 },
+    seq: 1, chapter, input: { kind: 'buy', at, stock, qty: 1 },
   }, run.token, undefined, bindings);
   expect(response.status, await response.clone().text()).toBe(200);
   expect(fetched).toEqual([fixture.path]);

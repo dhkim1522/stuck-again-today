@@ -1,45 +1,103 @@
-import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
-import { blindDateAppointments } from './blindDate.ts';
-import { careerAppointment } from './careerStory.ts';
-import { bundleAppointments } from './lifeStoryBundle.ts';
+import type { OngoingStory } from '../engine/conditions.ts';
+import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
+import { dailyAttention } from './DailyAttention.tsx';
+import { ChoiceDuration } from './ChoiceDuration.tsx';
+import { dateLabel, won } from './format.ts';
 import type { Game } from './game.ts';
+import { stockOf } from './market.ts';
+import type { NewsEntry } from './news.ts';
+import { announcementDate, announcementSource, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
-export function ChapterSchedule({ game, t }: { game: Game; t: GameTime }) {
-  const blindDates = blindDateAppointments(game, t);
-  const career = careerAppointment(game, t);
-  const appointments = [...blindDates, ...bundleAppointments(game, t), ...(career ? [career] : [])]
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.minute ?? 0) - (b.minute ?? 0));
-  const today = game.world.calendar.dateOf(t.day);
+type Appointment = ReturnType<typeof dailyAttention>['appointments'][number] |
+  ReturnType<typeof dailyAttention>['upcomingAppointments'][number];
+
+function AppointmentRow({ item, isToday }: { item: Appointment; isToday?: boolean }) {
+  return (
+    <li className="chapter-schedule-item">
+      <div>
+        <h3>{item.title}</h3>
+        {'action' in item && item.action && <p>{won(item.action.cost)}원 · <ChoiceDuration minutes={item.action.minutes} /></p>}
+      </div>
+      <div className="chapter-schedule-date">
+        <time dateTime={item.date}>{dateLabel(item.date)}</time>
+        {item.minute === undefined ? '시간 미정'
+          : <time dateTime={publicationDateTime({ date: item.date, minute: item.minute })}>{formatMinute(item.minute)}부터</time>}
+        {isToday && 'availableDate' in item && item.availableDate !== item.date && <span>오늘 선택 가능</span>}
+      </div>
+    </li>
+  );
+}
+
+export function ChapterSchedule({ game, t, stories, onArticle, onStock }: {
+  game: Game;
+  t: GameTime;
+  stories: OngoingStory[];
+  onArticle(entry: NewsEntry): void;
+  onStock(stock: string): void;
+}) {
+  const today = announcementDate(game.world, t);
+  const { appointments, upcomingAppointments, headline, bills } = dailyAttention(game, t, stories);
+  const announcements = scheduledAnnouncements(game.world, game.seen, t, {
+    following: [...Object.keys(game.account.holdings), ...game.account.watch],
+    publicOnDate: true,
+  });
+  const shownArticleIds = new Set<string>();
+  const rows = announcements.map(({ schedule, result }) => {
+    const { date, minute } = result ? publicationTime(result) : schedule.scheduled;
+    const subject = stockOf(schedule.stock).name;
+    const notice = announcementSource(game.world, schedule, t);
+    if (notice) shownArticleIds.add(notice.item.id);
+    if (result) shownArticleIds.add(result.item.id);
+    return {
+      date, minute,
+      row: (
+        <li key={schedule.notice.id} className="chapter-schedule-announcement">
+          {result
+            ? <AnnouncementArticle entry={result} title={`${subject} · ${result.item.tag}`} onOpen={onArticle} />
+            : <AnnouncementPending schedule={schedule} subject={subject} onStock={onStock} />}
+          {notice && <AnnouncementArticle entry={notice} title={notice.item.title} onOpen={onArticle} />}
+        </li>
+      ),
+    };
+  });
+  rows.push(
+    ...appointments.map(item => ({
+      date: today, minute: item.minute ?? 0, row: <AppointmentRow key={item.id} item={item} isToday />,
+    })),
+    ...upcomingAppointments.map(item => ({
+      date: item.date, minute: item.minute ?? 0, row: <AppointmentRow key={item.id} item={item} />,
+    })),
+  );
+  for (const { date, minute, title, amount } of bills) {
+    rows.push({
+      date, minute,
+      row: (
+        <li className="chapter-schedule-item" key={`${date}-${title}`}>
+          <div><h3>{title}</h3><p>{amount}</p></div>
+          <time className="chapter-schedule-date" dateTime={date}>{dateLabel(date)}</time>
+        </li>
+      ),
+    });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.minute - b.minute);
+  const todayRows = rows.filter(({ date }) => date <= today);
+  const upcomingRows = rows.filter(({ date }) => date > today);
 
   return (
     <section className="chapter-schedule">
+      <h2>오늘 <time dateTime={today}>{dateLabel(today)}</time></h2>
+      <ul className="chapter-schedule-list">
+        {todayRows.map(({ row }) => row)}
+        {headline?.entry && !shownArticleIds.has(headline.entry.item.id) &&
+          <li><AnnouncementArticle entry={headline.entry} title={headline.text} onOpen={onArticle} /></li>}
+      </ul>
+      {!appointments.length && <p className="chapter-schedule-empty">확정된 생활 약속이 없어요.</p>}
+      {headline && !headline.entry && <p className="chapter-schedule-headline">{headline.text}</p>}
       <h2>다가오는 일정</h2>
-      {appointments.length === 0 ? (
-        <p className="chapter-schedule-empty">예정된 일정이 없어요.</p>
-      ) : (
-        <ol className="chapter-schedule-list">
-          {appointments.map(({ id, date, title, minute }) => {
-            const [, month, day] = date.split('-').map(Number);
-            return (
-              <li key={id} className="chapter-schedule-item">
-                <time className="chapter-schedule-date" dateTime={date}>
-                  <span>{month}월</span>{' '}
-                  <strong>{day}<span className="chapter-schedule-unit">일</span></strong>{' '}
-                  <span>{WEEKDAY_NAMES[weekday(dateToEpochDay(date))]}요일</span>
-                </time>
-                <div>
-                  <h3>{title}</h3>
-                  <p>
-                    {date === today && '오늘 · '}
-                    {minute === undefined ? '시간 미정' : `${formatMinute(minute)}부터`}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {upcomingRows.length ? (
+        <ul className="chapter-schedule-list">{upcomingRows.map(({ row }) => row)}</ul>
+      ) : <p className="chapter-schedule-empty">예정된 일정이 없어요.</p>}
     </section>
   );
 }

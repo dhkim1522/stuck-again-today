@@ -18,7 +18,10 @@ const planned = '1월 16일(금) 14:22';
 const detail = '.stock-detail';
 const article = '.modal.nw';
 const feed = '.news-feed';
-const agenda = '.daily-attention';
+const agenda = '.chapter-schedule';
+const menu = '.chapter-more-button';
+const scheduleTab = '.chapter-more [role="tab"][id$="-schedule-tab"]';
+const marker = '.announcement-marker:not([hidden])';
 const lifeCard = '.modal[aria-label^="생활:"]';
 const closeArticle = () => press(`${article} .news-actions button:last-child`);
 const textAt = (selector) => `document.querySelector(${JSON.stringify(selector)})?.textContent`;
@@ -117,10 +120,20 @@ async function openPhone(tab) {
   if (!await browser.eval(exists('.sheet.open'))) await press('.sheet:not(.open) .peek-row');
   await press('.sheet.open .tabs button', tab);
 }
-async function openStock() {
-  await openPhone('발견');
-  await press('.discover-list button.row', stock);
-  await waitFor(has(detail + ' .bar .nm', stock), '배달이요 종목 상세');
+async function captureScene(name) {
+  await waitFor(`(() => {
+    const context = document.querySelector('#scene')?.getContext('2d');
+    if (!context || Number(getComputedStyle(document.querySelector('#stage .cover')).opacity) > 0) return false;
+    const row = context.getImageData(0, 180, 195, 1).data;
+    return row.some((value, i) => value !== row[i % 4]);
+  })()`, '장면 배경 그리기');
+  await browser.shot(resolve(shots, name + '.png'));
+}
+
+async function openSchedule() {
+  await press(menu);
+  await press(scheduleTab);
+  await waitFor(exists(agenda));
 }
 async function closePhone() {
   await press('.sheet.open [aria-label="주식 닫기"]');
@@ -244,6 +257,10 @@ try {
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `
     Date.now = () => Number(sessionStorage.intradayCheckClock ?? ${baseTime});
+    window.markerEntrances = 0;
+    document.addEventListener('animationstart', event => {
+      if (event.animationName === 'announcement-marker-in') window.markerEntrances++;
+    });
     const originalFetch = fetch.bind(window);
     window.fetch = (input, init) => String(input).includes('/api/life-') ? Promise.resolve(new Response('{}', { status: 503 })) : originalFetch(input, init);
   ` });
@@ -260,22 +277,77 @@ try {
   await waitFor(has(`${detail} .company-announcement`, planned));
   await press(`${detail} [aria-label="뉴스 목록으로"]`);
   await waitFor(exists(feed), '관련 종목에서 뉴스 목록으로 복귀');
+  await closePhone();
 
   for (const [width, buy] of [[390, true], [320, false]]) {
+    await browser.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: buy ? 'no-preference' : 'reduce' }],
+    });
     await loadScenario(scenarios.before, width);
+    if (await browser.eval(exists('.sheet.open'))) await closePhone();
+    await waitFor(`${exists(marker)} || ${exists(lifeCard)}`, '남아 있는 생활 카드 또는 발표 예정 표식');
+    await dismissLifeCards();
+    const initial = await browser.eval(saved);
+    assert.equal(initial.play.seen.includes('2026-01-14-c0:rumor'), false);
+    assert.equal(initial.account.watch.includes(stockId), false);
+    assert.equal(initial.account.holdings[stockId], undefined);
+    await waitFor(has(marker, '14:22'), '읽거나 관심을 등록하기 전에도 당일 공개 일정 표시');
+    if (buy) {
+      await waitFor('window.markerEntrances === 1', '표식이 다가올 때 한 번 등장');
+      await waitFor(`!${exists(marker + '.entering')}`, '표식 등장 완료');
+    } else {
+      assert.equal(await browser.eval(`getComputedStyle(document.querySelector('${marker}')).animationName`), 'none', '동작 줄이기');
+      assert.equal(await browser.eval('window.markerEntrances'), 0);
+    }
+    const layout = await browser.eval(`(() => {
+      const marker = document.querySelector('${marker}').getBoundingClientRect();
+      const clock = document.querySelector('.hud .clock').getBoundingClientRect();
+      const menu = document.querySelector('${menu}').getBoundingClientRect();
+      return { width: marker.width, height: marker.height, left: marker.left - clock.left,
+        gap: marker.top - clock.bottom, belowMenu: marker.top > menu.bottom };
+    })()`);
+    assert.ok(Math.abs(layout.width - 220) < 1 && layout.height >= 47.9 && Math.abs(layout.left) < 1);
+    assert.ok(layout.gap > 0 && layout.belowMenu, '시계 왼쪽 맞춤과 상단 조작 비겹침');
+    await captureScene(`hud-pending-${width}`);
+    if (width === 320) {
+      assert.equal(await browser.eval(`(() => {
+        const root = document.documentElement;
+        root.style.fontSize = '150%';
+        const marker = document.querySelector('${marker}');
+        const rect = marker.getBoundingClientRect();
+        const fits = rect.left >= 0 && rect.right <= visualViewport.width && marker.scrollWidth <= marker.clientWidth;
+        root.style.removeProperty('font-size');
+        return fits;
+      })()`), true, '320px 150% 읽기 설정에서 표식이 화면을 넘지 않음');
+    }
+    await openSchedule();
+    await waitFor(has(agenda, rumor), '공개 일정을 알린 원문 헤드라인');
+    assert.equal(await browser.eval(has(agenda, result) + ' || false'), false);
+    await browser.shot(resolve(shots, `schedule-pending-${width}.png`));
+    if (buy) {
+      await press(`${agenda} .company-announcement-link:not([data-news-id])`, stock);
+      await waitFor(`${has(detail + ' .bar .nm', stock)} && !${exists(agenda)}`, '일정에서 종목 상세로 전환');
+      await press(`${detail} .trade-header button:first-child`);
+      await waitFor(`!${exists(detail)}`);
+      await closePhone();
+    } else {
+      await press('.chapter-more [aria-label="메뉴 닫기"]');
+    }
     await openPhone('뉴스');
     await waitFor(exists(feed));
     assert.equal(await browser.eval(has(feed, result) + ' || false'), false, '14:21 뉴스 탭에 실적 결과 미공개');
-    await openStock();
+    await closePhone();
+    if (buy) {
+      await waitFor(exists(marker));
+      assert.equal(await browser.eval('window.markerEntrances'), 1, '메뉴와 주식을 다녀와도 등장을 반복하지 않음');
+    }
+    await press(marker);
+    await waitFor(has(detail + ' .bar .nm', stock), '표식에서 배달이요 종목 상세로 바로 이동');
     await waitFor(has(`${detail} .company-announcement`, planned));
     await waitFor(has(`${detail} .company-announcement`, '발표까지 1분'));
     await waitFor(has(`${detail} .trade-main-price`, '35,450'));
     await browser.shot(resolve(shots, `pending-${width}.png`));
     if (buy) await trade('buy', 861, 35_450);
-    else {
-      await press(`${detail} [aria-label="관심 종목"]`);
-      await waitFor(`${saved}.then(progress => progress?.account.watch.includes(${JSON.stringify(stockId)}))`);
-    }
 
     await browser.eval(`sessionStorage.intradayCheckClock = ${baseTime + 1000}`);
     await waitFor(`${textAt(clock)} === '14:22'`);
@@ -290,15 +362,24 @@ try {
     await closeArticle();
     await waitFor(`!${exists(article)}`);
     await closePhone();
-    await waitFor(`${exists(lifeCard)} || ${exists('.daily-agenda')}`, '달력 또는 남아 있는 생활 카드');
     await dismissLifeCards();
-    await press('.daily-agenda');
-    await waitFor(has(`${agenda} .company-announcement-link`, stock));
-    await press(`${agenda} .company-announcement-link`, stock);
+    assert.equal(await browser.eval(exists('.announcement-marker')), false, '당일 발표가 공개되면 표식 제거');
+    await captureScene(`hud-released-${width}`);
+    await openSchedule();
+    const resultLink = `${agenda} [data-news-id="2026-01-14-c0:miss"]`;
+    const noticeLink = `${agenda} [data-news-id="2026-01-14-c0:rumor"]`;
+    await waitFor(has(resultLink, stock));
+    await press(resultLink);
     await waitFor(has(`${article} .company-intraday`, buy ? '-11,750원' : '0주'));
-    await closeArticle();
-    await waitFor(exists(agenda), '공시를 닫으면 달력으로 복귀');
-    await press(`${agenda} .daily-close`, '닫기');
+    if (buy) await closeArticle();
+    else await browser.eval('void history.back()');
+    await waitFor(`document.activeElement === document.querySelector('${resultLink}')`, '기사를 닫으면 일정의 해당 링크로 초점 복귀');
+    await press(noticeLink);
+    await waitFor(has(`${article} .hd`, rumor));
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape' });
+    await waitFor(`document.activeElement === document.querySelector('${noticeLink}')`, 'Escape로 원문 링크에 초점 복귀');
+    await press('.chapter-more [aria-label="메뉴 닫기"]');
 
     await waitFor(`${saved}.then(progress => progress?.play.seen.includes('2026-01-14-c0:miss'))`, '공시 읽음이 저장됨');
     await resume();
@@ -309,7 +390,7 @@ try {
     await waitFor(has(`${detail} .bar .nm`, stock));
     await press(`${detail} [aria-label="뉴스 목록으로"]`);
     await waitFor(`${exists(feed)} && !${exists(detail)}`);
-    console.log(`PASS ${width}px ${buy ? '14:21 5주 매수·14:22 매도' : '관망'} · 자동 속보 한도 · 달력과 종목의 기사 링크 · 이어하기와 뉴스 복귀`);
+    console.log(`PASS ${width}px ${buy ? '14:21 5주 매수·14:22 매도' : '관망'} · 자동 속보 한도 · 장면과 일정에서 종목 열기 · 원문과 결과 기사 복귀 · 이어하기와 뉴스 복귀`);
   }
   console.log(`캡처 ${shots}`);
 } finally {

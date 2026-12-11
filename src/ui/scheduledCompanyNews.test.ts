@@ -6,7 +6,7 @@ import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { buy, CHAPTER_TRADE_RULES, dailyRecord, loadAccount, newAccount, sell, sync } from '../engine/player.ts';
 import { publishedDayNews } from './marketNews.ts';
 import {
-  intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, publicationLabel, publicationTime,
+  announcementSource, intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, nextPublicAnnouncement, publicationLabel, publicationTime,
   scheduledAnnouncements, scheduledNotice, scheduledResult,
 } from './scheduledCompanyNews.ts';
 
@@ -40,6 +40,15 @@ describe('공개된 기업 발표 일정과 개장 결과', () => {
     expect(scheduledNotice(world, rumor, publish)).toBeUndefined();
     expect(publicationLabel(publicationTime(result))).toBe('1월 15일(목) 00:26');
     expect(scheduledNotice(world, { ...rumor, item: { ...rumor.item, id: '다른 소문' } }, rumorAt)).toBeUndefined();
+  });
+
+  it('자정 이후 당일 일정만 보여 주고 예정보다 이른 실제 공시에 표식을 내린다', () => {
+    expect(nextPublicAnnouncement(world, close)?.stock).not.toBe(stock);
+    expect(nextPublicAnnouncement(world, beforePublish)).toMatchObject({
+      stock, scheduled: { date: '2026-01-15', minute: 30 },
+    });
+    expect(nextPublicAnnouncement(world, publish)?.stock).not.toBe(stock);
+    expect(nextPublicAnnouncement(world, morning)?.stock).not.toBe(stock);
   });
 
   it('개장 전에는 시세를 읽지 않고, 관망한 계좌에는 개장 때 0주와 소문 당시 가격을 읽는다', () => {
@@ -92,6 +101,25 @@ const deliveryNoticeId = '2026-01-14-c0:rumor';
 const deliveryResultId = '2026-01-14-c0:miss';
 
 describe('개별 기업의 장중 발표', () => {
+  it('읽음과 관심 없이 오늘의 이미 공개된 발표 하나를 고르고 실제 결과를 일정에서 이어 본다', () => {
+    const notice = articleOn(world, '2026-01-14', item => item.id === deliveryNoticeId);
+    const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);
+    const beforeNotice = { day: notice.day, minute: notice.item.minute - 1 };
+    const before = { day: result.day, minute: result.item.minute - 1 };
+    const released = { ...before, minute: result.item.minute };
+    const publicScope = { publicOnDate: true };
+    expect(scheduledAnnouncements(world, [], beforeNotice, publicScope).some(({ schedule }) => schedule.stock === delivery)).toBe(false);
+    expect(scheduledAnnouncements(world, [], { day: notice.day, minute: notice.item.minute }, publicScope)
+      .some(({ schedule }) => schedule.stock === delivery)).toBe(false);
+    const pending = nextPublicAnnouncement(world, before)!;
+    expect(pending).toMatchObject({ stock: delivery, scheduled: { date: '2026-01-16', minute: 862 } });
+    expect(announcementSource(world, pending, beforeNotice)).toBeUndefined();
+    expect(announcementSource(world, pending, before)).toEqual(notice);
+    expect(scheduledAnnouncements(world, [], before)).not.toContainEqual({ schedule: pending });
+    expect(scheduledAnnouncements(world, [], released, publicScope)).toContainEqual({ schedule: pending, result });
+    expect(nextPublicAnnouncement(world, released)?.stock).not.toBe(delivery);
+  });
+
   it('공개된 예고와 관심 범위를 확인하고 14:22에 결과 링크로 전환한다', () => {
     const notice = articleOn(world, '2026-01-14', item => item.id === deliveryNoticeId);
     const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);

@@ -30,7 +30,7 @@ import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
-/** 위쪽 시계 아래 단추에서 기존 판은 1·2·4배 순환, 2.0은 1~5배에서 선택. */
+/** 배속 단추에서 기존 판은 1·2·4배, 2.0은 1~5배로 순환한다. */
 export type Speed = 1 | 2 | 4;
 export const SPEEDS: Speed[] = [1, 2, 4];
 export const CHAPTER_SPEEDS = [1, 2, 3, 4, 5] as const;

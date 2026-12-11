@@ -3,6 +3,7 @@
 // 무엇을 띄울지는 firstDay.ts가 지금 화면으로 고르고, 여기서는 그 단계의 빛낼 곳을 화면(DOM)에서 재어 그린다.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CHAPTER_SPEED_GUIDE } from '../data/guide.ts';
 import { chapterEdition } from '../edition.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { Icon } from './art.tsx';
@@ -211,7 +212,9 @@ export function FirstDayCoach({
 
   if (!step || !rect) return null;
   const s = stepOf(step);
-  const message = chapterEdition && step === 'phone' ? '화면 아래 주식 띠를 누르면 주식이 열려요.' : s.text;
+  let message = s.text;
+  if (chapterEdition && step === 'phone') message = '화면 아래 주식 띠를 누르면 주식이 열려요.';
+  if (chapterEdition && step === 'speed') message = CHAPTER_SPEED_GUIDE;
   const below = rect.y + rect.h / 2 < height / 2;
   const top = even(Math.max(12, Math.min(height - bh - 12, below ? rect.y + rect.h + 26 : rect.y - 26 - bh)));
   const tail = even(Math.max(28, Math.min(358 - 28 - 16, rect.x + rect.w / 2 - 16 - 8)));

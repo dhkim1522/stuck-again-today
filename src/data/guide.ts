@@ -89,3 +89,5 @@ export const FIRST_DAY: FirstDayStep[] = [
   { id: 'closeSleep', stage: 7, when: '결산을 닫았는데 주식이 열려 있어 잠자기 단추가 안 보일 때', target: '주식 닫기', text: '주식을 닫으면 잠자기 버튼이 보여요.', until: '주식을 닫음. 그러면 잠자기 단계' },
   { id: 'sleep', stage: 7, when: '결산을 닫은 뒤 잠자기 단추가 보일 때(알림 받을까요 창이 뜨면 그 뒤)', target: '잠자기 단추', text: '자고 싶을 때 누르면 내일 아침 7시예요.', until: '잠자기를 누름, 또는 02:00에 저절로 잠듦. 여기서 따라 하기 끝' },
 ];
+
+export const CHAPTER_SPEED_GUIDE = '오른쪽 위 버튼을 누르면 1배부터 5배까지 바뀌어요.';

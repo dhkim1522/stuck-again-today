@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
 import { MONEY } from '../data/money.ts';
-import { formatMinute, type GameTime } from '../engine/clock.ts';
+import type { GameTime } from '../engine/clock.ts';
 import { specialDaysOf, type OngoingStory } from '../engine/conditions.ts';
 import { livingCosts } from '../engine/player.ts';
 import { ongoingHeadline } from './back.ts';
@@ -8,72 +7,33 @@ import { blindDateAppointments } from './blindDate.ts';
 import { careerAppointment } from './careerStory.ts';
 import { bundleAppointments } from './lifeStoryBundle.ts';
 import { lifeStoryCardCandidates } from './lifeStoryCards.ts';
-import { ChoiceDuration } from './ChoiceDuration.tsx';
-import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
-import { dateLabel, won } from './format.ts';
+import { won } from './format.ts';
 import type { Game } from './game.ts';
-import { ActionButton, Panel } from './UiChrome.tsx';
-import { keepTabInside } from './dialogFocus.ts';
-import { stockOf } from './market.ts';
-import type { NewsEntry } from './news.ts';
-import type { scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]) {
   const calendar = game.world.calendar;
   const today = calendar.dateOf(at.day);
   const career = careerAppointment(game, at);
-  const appointments = [...blindDateAppointments(game, at), ...bundleAppointments(game, at), ...(career ? [career] : [])]
-    .filter(item => item.date === today || ('availableDate' in item && item.availableDate === today))
+  const booked = [...blindDateAppointments(game, at), ...bundleAppointments(game, at), ...(career ? [career] : [])];
+  const upcoming = [...new Map(booked.map(item => [item.id, item])).values()];
+  const todayItems = upcoming.filter(item => item.date === today || ('availableDate' in item && item.availableDate === today));
+  const upcomingAppointments = upcoming.filter(item => !todayItems.includes(item));
+  const appointments = todayItems
     .sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))
     .map(item => {
       const when = { day: at.day, minute: Math.max(at.minute, item.minute ?? 0) };
       const action = lifeStoryCardCandidates(game, when).find(card => card.id === item.id)?.actions.find(a => a.minutes > 0);
       return { ...item, action };
     });
-  const news = ongoingHeadline(game.account, stories, [], at, game.world)?.text;
+  const headline = ongoingHeadline(game.account, stories, [], at, game.world);
   // The next working week uses the same adjusted pay and rent dates as the ledger.
-  const bills: string[] = [];
-  for (let day = at.day; day <= Math.min(at.day + 5, game.life!.deadline.day); day++) {
-    const date = day === at.day ? '오늘' : dateLabel(calendar.dateOf(day));
+  const bills: { date: string; minute: number; title: string; amount: string }[] = [];
+  const lastDay = Math.min(at.day + 5, game.life?.deadline.day ?? at.day);
+  for (let day = at.day; day <= lastDay; day++) {
+    const date = calendar.dateOf(day);
     const days = specialDaysOf(calendar, day, game.account.startDay);
-    if (days.includes('payday') && !game.account.retired) bills.push(`${date} · 월급 ${won(MONEY.salary)}원`);
-    if (days.includes('rentday')) bills.push(`${date} · 월세 ${won(livingCosts(game.account).rent)}원`);
+    if (days.includes('payday') && !game.account.retired) bills.push({ date, minute: MONEY.morningMinute, title: '월급', amount: `${won(MONEY.salary)}원` });
+    if (days.includes('rentday')) bills.push({ date, minute: MONEY.morningMinute, title: '월세', amount: `${won(livingCosts(game.account).rent)}원` });
   }
-  return { appointments, news, bills };
-}
-
-export function DailyAttention({ game, at, stories, announcements, openArticle, close }: {
-  game: Game; at: GameTime; stories: OngoingStory[];
-  announcements: ReturnType<typeof scheduledAnnouncements>;
-  openArticle(entry: NewsEntry): void;
-  close(): void;
-}) {
-  const title = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
-  const { appointments, news, bills } = dailyAttention(game, at, stories);
-  return <div className="event-layer set-layer">
-    <div className="scrim" onClick={close} />
-    <Panel className="modal daily-attention" role="dialog" aria-modal="true" aria-labelledby="daily-title"
-      onKeyDown={event => {
-        if (event.key === 'Escape') { event.preventDefault(); close(); }
-        else keepTabInside(event.currentTarget, event.nativeEvent);
-      }}>
-      <span className="t9 sub">오늘 신경 쓸 일</span>
-      <h2 className="t14 title" ref={title} tabIndex={-1} id="daily-title">어떤 하루를 보낼까요?</h2>
-      {appointments.length ? appointments.map(item => <p key={item.id} className="t11">
-        {item.date !== game.world.calendar.dateOf(at.day) ? dateLabel(item.date) + ' · '
-          : item.minute !== undefined && formatMinute(item.minute) + ' · '}{item.title}
-        {item.action && <small>{won(item.action.cost)}원 · <ChoiceDuration minutes={item.action.minutes} /></small>}
-      </p>) : <p className="t11">확정된 약속이 없어요.</p>}
-      {announcements.map(({ schedule, result }) => {
-        const subject = stockOf(schedule.stock).name;
-        if (!result) return <AnnouncementPending key={schedule.notice.id} schedule={schedule} subject={subject} />;
-        return <AnnouncementArticle key={schedule.result.id} entry={result} title={`${subject} · ${result.item.tag}`} onOpen={openArticle} />;
-      })}
-      {news && <p className="t11">{news}</p>}
-      {bills.map(bill => <p key={bill} className="t9">{bill}</p>)}
-      <p className="t9 sub">소식은 도착하면 알려 드려요.<br />약속과 결산도 시간에 맞춰 알려 드려요.</p>
-      <ActionButton className="daily-close" onClick={close}>닫기</ActionButton>
-    </Panel>
-  </div>;
+  return { appointments, upcomingAppointments, headline, bills };
 }

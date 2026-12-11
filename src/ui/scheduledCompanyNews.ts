@@ -18,6 +18,10 @@ function calendarTime(date: string, minute: number): PublicationTime {
   return { date: epochDayToDate(dateToEpochDay(date) + Math.floor(minute / 1440)), minute: Math.floor(minute) % 1440 };
 }
 
+export function announcementDate(world: GameWorld, at: GameTime): string {
+  return calendarTime(world.calendar.dateOf(at.day), at.minute).date;
+}
+
 export function publicationTime({ item }: NewsEntry): PublicationTime {
   return calendarTime(item.date, item.minute);
 }
@@ -120,22 +124,26 @@ export function scheduledNotice(world: GameWorld, entry: NewsEntry, at: GameTime
 }
 
 type Announcement = { schedule: ScheduledCompanyNews; result?: NewsEntry };
-type AnnouncementScope = { stock?: string; following?: readonly string[] };
+type AnnouncementScope = { stock?: string; following?: readonly string[]; publicOnDate?: boolean };
 
 export function scheduledAnnouncements(
   world: GameWorld, seen: readonly string[], at: GameTime, scope: AnnouncementScope = {},
 ): Announcement[] {
-  const today = calendarTime(world.calendar.dateOf(at.day), at.minute).date;
+  const today = announcementDate(world, at);
   const announcements: Announcement[] = [];
   const relevant = (id: string, stock: string) => scope.stock ? scope.stock === stock
     : seen.includes(id) || scope.following?.includes(stock);
   const add = (schedule: ScheduledCompanyNews, followed: boolean, showUnfollowedResult = false) => {
     const result = articleFor(world, schedule, 'result', at);
     if (result) {
-      if ((followed || showUnfollowedResult || seen.includes(result.item.id)) && publicationTime(result).date === today) {
+      const publicToday = scope.publicOnDate && schedule.scheduled.date === today && announcementSource(world, schedule, at);
+      if ((followed || showUnfollowedResult || publicToday || seen.includes(result.item.id)) && publicationTime(result).date === today) {
         announcements.push({ schedule, result });
       }
-    } else if (followed && articleFor(world, schedule, 'notice', at)) announcements.push({ schedule });
+    } else if ((followed || scope.publicOnDate && minutesToAnnouncement(world, at, schedule.scheduled) !== undefined) &&
+        announcementSource(world, schedule, at)) {
+      announcements.push({ schedule });
+    }
   };
   for (const schedule of FIXED_COMPANY_NEWS) {
     if (schedule.seed !== world.seed || (scope.stock && scope.stock !== schedule.stock)) continue;
@@ -148,7 +156,7 @@ export function scheduledAnnouncements(
       if (!stock || !rule || !isPublished(world, entry, at)) continue;
       const followed = !!relevant(id, stock);
       const readResult = !scope.stock && rule.results.some(stage => seen.includes(`${story}:${stage}`));
-      if (!followed && !readResult) continue;
+      if (!followed && !readResult && !scope.publicOnDate) continue;
       const schedule = recurringSchedule(world, entry);
       if (schedule) add(schedule, followed);
     }
@@ -158,6 +166,15 @@ export function scheduledAnnouncements(
     const first = timeOf(a), second = timeOf(b);
     return first.date.localeCompare(second.date) || first.minute - second.minute;
   });
+}
+
+export function announcementSource(world: GameWorld, schedule: ScheduledCompanyNews, at: GameTime): NewsEntry | undefined {
+  return articleFor(world, schedule, 'notice', at);
+}
+
+export function nextPublicAnnouncement(world: GameWorld, at: GameTime): ScheduledCompanyNews | undefined {
+  return scheduledAnnouncements(world, [], at, { publicOnDate: true }).find(({ schedule, result }) =>
+    !result && minutesToAnnouncement(world, at, schedule.scheduled) !== undefined)?.schedule;
 }
 
 export function minutesToAnnouncement(world: GameWorld, at: GameTime, when: PublicationTime): number | undefined {

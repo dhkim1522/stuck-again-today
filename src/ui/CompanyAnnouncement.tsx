@@ -6,15 +6,22 @@ import type { NewsEntry } from './news.ts';
 import { publicationDateTime, publicationLabel, publicationTime, type intradayAnnouncementResult, type scheduledResult } from './scheduledCompanyNews.ts';
 import './company-announcement.css';
 
-export function AnnouncementPending({ schedule, subject, showSource, minutesLeft }: {
+export function AnnouncementPending({ schedule, subject, showSource, minutesLeft, onStock }: {
   schedule: ScheduledCompanyNews; subject?: string; showSource?: boolean; minutesLeft?: number;
+  onStock?(stock: string): void;
 }) {
-  return <div className="company-announcement">
+  const pending = <>
     <span className="t9 sub">{subject && `${subject} · `}{schedule.title}</span>
     <strong className="t9">발표 예정 <time dateTime={publicationDateTime(schedule.scheduled)}>{publicationLabel(schedule.scheduled)}</time></strong>
     {minutesLeft !== undefined && <span className="t9 sub">발표까지 {minutesLeft}분</span>}
     {showSource && <span className="t9 sub">{schedule.source}</span>}
-  </div>;
+  </>;
+  if (onStock) return <button type="button" className="company-announcement company-announcement-link"
+    onClick={() => onStock(schedule.stock)}>
+    <span>{pending}</span>
+    <Icon name="r" size={20} />
+  </button>;
+  return <div className="company-announcement">{pending}</div>;
 }
 
 export function AnnouncementArticle({ entry, title, onOpen }: {
@@ -22,7 +29,7 @@ export function AnnouncementArticle({ entry, title, onOpen }: {
 }) {
   const publication = publicationTime(entry);
   return <button type="button" className="company-announcement company-announcement-link"
-    aria-haspopup="dialog" onClick={() => onOpen(entry)}>
+    data-news-id={entry.item.id} aria-haspopup="dialog" onClick={() => onOpen(entry)}>
     <span>
       <strong className="t9">{title}</strong>
       <time className="t9 sub" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>

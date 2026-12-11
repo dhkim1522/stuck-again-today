@@ -11,7 +11,9 @@ import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute }
 import { currentMarketManifest, decodeDay, marketPath, RecordedWorld, verifiedMarketManifests, type RecordedDay } from '../lifeMarket.ts';
 import { applyLifeInput, checkClock, freshLife, validInput, type VerifiedLife } from '../verifiedLife.ts';
 
-const currentMarketVersions = JSON.stringify(lifeMarkets.map(market => market.dataVersion));
+const enrollableMarketVersions = new Map(Array.from(verifiedMarketManifests, ([manifest, markets]) => [
+  JSON.stringify(markets.map(market => market.dataVersion)), { manifest, markets },
+] as const));
 interface Row {
   state: string; ruleset: string; markets: string; seq: number; revision: number;
   pending: string | null; pending_at: number | null; final_net_worth: number | null;
@@ -146,12 +148,13 @@ export function registerVerifiedLives(on: RegisterRoute) {
   on('POST', '/api/life-runs', async c => {
     enabled(c);
     const body = await readJson(c.req, 512);
-    if (!sameKeys(body, ['ruleset', 'marketVersions']) || body.ruleset !== LIFE_RULESET ||
-      JSON.stringify(body.marketVersions) !== currentMarketVersions) return fail(400, 'bad-request');
+    const enrollment = enrollableMarketVersions.get(JSON.stringify(body.marketVersions));
+    if (!sameKeys(body, ['ruleset', 'marketVersions']) || body.ruleset !== LIFE_RULESET || !enrollment) return fail(400, 'bad-request');
     const runId = crypto.randomUUID();
     const token = newToken();
+    const state = freshLife(1, undefined, enrollment.markets[0]!);
     await c.db.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
-      .bind(runId, await tokenHash(token), LIFE_RULESET, currentMarketManifest, JSON.stringify(freshLife()), c.now).run();
+      .bind(runId, await tokenHash(token), LIFE_RULESET, enrollment.manifest, JSON.stringify(state), c.now).run();
     return json({ runId, token, ruleset: LIFE_RULESET }, 201);
   });
 
@@ -213,7 +216,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
     const world = loaded.world.use(loaded.records);
     try {
       if (partial) sync(run.account, world, { day: last, minute: TIME.wakeMinute });
-      else run = applyLifeInput(run, input, world, received);
+      else run = applyLifeInput(run, input, world, received, markets);
     } catch (error) {
       if (error instanceof HttpError && row.pending !== null) {
         await c.db.prepare('UPDATE verified_lives SET pending=NULL,pending_at=NULL,revision=revision+1 WHERE id=? AND revision=?')

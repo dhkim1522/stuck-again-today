@@ -156,15 +156,19 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const created = await newRun(lifeMarkets);
   expect(created.status).toBe(201);
   const current: Run = await created.json();
-  await expectError(await newRun(previousBalancedLifeMarkets), 400, 'bad-request');
+  const previousCreated = await newRun(previousBalancedLifeMarkets);
+  expect(previousCreated.status).toBe(201);
+  const oldClient: Run = await previousCreated.json();
+  await expectError(await newRun([lifeMarkets[0]!, previousBalancedLifeMarkets[0]!, ...lifeMarkets.slice(2)]), 400, 'bad-request');
 
   const previous = { runId: randomUUID(), token: newToken() };
   const unknown = { runId: randomUUID(), token: newToken() };
   const altered = [{ ...previousBalancedLifeMarkets[0]!, entryDate: '2026-01-13' }, ...previousBalancedLifeMarkets.slice(1)];
   const fresh = freshLife();
+  const savedPrevious = freshLife(1, undefined, previousBalancedLifeMarkets[0]!);
   for (const [run, manifest] of [[previous, previousMarketSet], [unknown, JSON.stringify(altered)]] as const) {
     await env.DB.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
-      .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, manifest, JSON.stringify(fresh), now).run();
+      .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, manifest, JSON.stringify(savedPrevious), now).run();
   }
 
   const stock = 'mirae-chips';
@@ -179,7 +183,7 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
     header.copy(prefix, 4);
     const columns = [day.marketMood, ...Object.values(day.stocks).map(quote => quote.prices)];
     const bytes = Buffer.concat([prefix, ...columns.map(values => Buffer.from(values.buffer, values.byteOffset, values.byteLength))]);
-    return { path: marketPath(market, day.day), body: new Uint8Array(gzipSync(bytes)), price: world.price(stock, at) };
+    return { path: marketPath(market, day.day), body: new Uint8Array(gzipSync(bytes)), price: world.price(stock, at), seed: market.seed };
   });
   expect(fixtures[0]!.price).not.toBe(fixtures[1]!.price);
 
@@ -188,7 +192,8 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
     async fetch(url) {
       const path = new URL(String(url)).pathname;
       fetched.push(path);
-      return new Response(fixtures.find(file => file.path === path)?.body, { status: fixtures.some(file => file.path === path) ? 200 : 404 });
+      const fixture = fixtures.find(file => file.path === path);
+      return fixture ? new Response(fixture.body) : new Response(null, { status: 404 });
     },
     connect() { throw new Error('Unexpected socket'); },
   } };
@@ -200,14 +205,19 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   expect(fetched).toEqual([]);
 
   const buy = { kind: 'buy', at, stock, qty: 1 };
-  for (const [run, fixture] of [[current, fixtures[0]!], [previous, fixtures[1]!]] as const) {
+  // The previously persisted run and a stale client enrolling during rollout use the same asset.
+  for (const [run, index] of [[current, 0], [previous, 1], [oldClient, 1]] as const) {
+    const fixture = fixtures[index]!;
     expect((await submit(run, 1, start)).status).toBe(200);
     expect((await submit(run, 2, { kind: 'work', at: fresh.clock })).status).toBe(200);
     const response = await submit(run, 3, buy, now + TIME.realMsPerGameMinuteAt1x);
     expect(response.status, await response.clone().text()).toBe(200);
     expect(await (await submit(run, 3, buy)).json()).toEqual({ seq: 3, finalNetWorth: null });
-    const stored = await env.DB.prepare('SELECT state FROM verified_lives WHERE id=?').bind(run.runId).first<string>('state');
-    const updated: VerifiedLife = JSON.parse(stored!);
+    const stored = await env.DB.prepare('SELECT state,markets FROM verified_lives WHERE id=?')
+      .bind(run.runId).first<{ state: string; markets: string }>();
+    expect(stored?.markets).toBe(index === 0 ? currentMarketSet : previousMarketSet);
+    const updated: VerifiedLife = JSON.parse(stored!.state);
+    expect(updated.account.seed).toBe(fixture.seed);
     expect(updated.account.ledger.at(-1)).toMatchObject({ kind: 'buy', stock, price: fixture.price, qty: 1 });
   }
   expect(fetched).toEqual(fixtures.map(fixture => fixture.path));

@@ -29,7 +29,14 @@ const closedDate = previousSeries ? '2064-07-08' : '2064-08-28';
 const reopenedDate = previousSeries ? '2064-07-09' : '2064-08-29';
 const koreanDate = date => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
 
+const fundingEvent = {
+  id: 'funding-cost', chapter: 1, anchor: '2026-04-15', stages: [
+    { offset: 0, at: 635, title: '외화 조달 비용 상승, 금융주 동반 하락', art: 'marketBoard', stocks: { 든든금융: -1, 금고저축은행: -1 } },
+    { offset: 2, at: 665, title: '든든금융 차환 성공, 금고저축은행 지연', art: 'marketBoard', stocks: { 든든금융: 1, 금고저축은행: -1 } },
+  ],
+};
 const events = [
+  fundingEvent,
   { id: 'currency-swap', chapter: 1, anchor: '2026-07-13', stages: [
     { offset: 0, at: 680, title: '통화스와프 전격 발표', art: 'govBrief', stocks: { 동현증권: 1, 제비항공: 1, 미래칩스: 0 } },
     { offset: 1, at: 640, title: '은행·증권 외화 조달 숨통', art: 'marketBoard', stocks: { 동현증권: 1, 제비항공: -1 } },
@@ -109,10 +116,11 @@ try {
   });
   await resize(390);
 
-  if (!quick || quick === '1') await checkNewGame();
+  if (!quick || quick === '1' || quick === fundingEvent.id) await checkNewGame();
   for (const event of events.filter(({ id }) => selected(id))) {
     for (const stage of event.stages) await checkSession(event, stage);
   }
+  if (selected(fundingEvent.id)) await checkFundingDecisions();
   if (selected('currency-swap')) await checkSwapDecision();
   if (selected(marketClosure)) await checkClosure();
   console.log(`시장 급등·급락 출시 빌드 브라우저 검사 통과 (${url})`);
@@ -157,7 +165,7 @@ async function checkSession(event, stage) {
   // The timed announcement can appear as a breaking-news dialog before the player enters the feed.
   await dismissArticle(stage.title);
   await readFeedArticle(stage, state.date);
-  if (event.id === 'currency-swap') await shotBoth(`currency-swap-${stage.offset}-article`);
+  if ([fundingEvent.id, 'currency-swap'].includes(event.id)) await shotBoth(`${event.id}-${stage.offset}-article`);
   const quotes = await relatedQuotes(stage.stocks, stage.at + 1);
   if (event.id === 'currency-swap' && stage.offset === 0) {
     assert.ok(quotes.동현증권 > quotes.미래칩스 && quotes.제비항공 > quotes.미래칩스, '금융·여행 반응이 수출 종목보다 크다');
@@ -167,6 +175,98 @@ async function checkSession(event, stage) {
   }
   if (event.id === 'credit-crunch') assert.ok(quotes.금고저축은행 < quotes.든든금융, '저축은행 낙폭이 금융지주보다 크다');
   console.log(`${state.age}세 ${state.date} ${timeText(stage.at + 1)} ${stage.title} · ${moves(quotes)}`);
+}
+
+async function checkFundingDecisions() {
+  const [cost, refinancing] = fundingEvent.stages;
+  const stocks = [
+    { id: 'dundeun-bank', name: '든든금융' },
+    { id: 'geumgo-savings', name: '금고저축은행' },
+  ];
+  const startAt = cost.at + 1;
+  const followupAt = refinancing.at + 1;
+  let marketQuotes;
+  for (const choice of ['sell', 'hold', 'watch']) {
+    step = `29세 외화 조달 비용 · ${choice}`;
+    const state = await start({
+      id: fundingEvent.id, chapter: fundingEvent.chapter, anchor: fundingEvent.anchor, offset: cost.offset, minute: startAt,
+      positions: choice === 'watch' ? [] : stocks.map(({ id }) => id),
+    });
+    await openNews();
+    await readFeedArticle(cost, state.date);
+    await relatedQuotes(cost.stocks, startAt);
+    const initialOrders = orders(await stored());
+    assert.equal(initialOrders.length, choice === 'watch' ? 0 : stocks.length);
+    const openingPrices = {};
+    const followupPrices = {};
+
+    for (const stock of stocks) {
+      await openStock(stock.name);
+      const price = await stockPrice(startAt);
+      openingPrices[stock.id] = price;
+      if (choice === 'sell') await tradeOne('sell', price, `funding-cost-sold-${stock.id}`);
+      await press(`${detail} .trade-header button:first-child`);
+    }
+    const sales = choice === 'sell' ? stocks.map(({ id }) => {
+      const price = openingPrices[id];
+      const cost = initialOrders.find(order => order.stock === id).price;
+      return { day: state.day, minute: startAt, kind: 'sell', stock: id, qty: 1, price, amount: price, pnl: price - cost };
+    }) : [];
+    assert.deepEqual(orders(await stored()), [...initialOrders, ...sales]);
+
+    await advanceMinutes(refinancing.offset * 19 * 60 + followupAt - startAt);
+    await resume();
+    await clock(followupAt, '4월 17일');
+    await dismissReturnSummary();
+    await openNews();
+    await readFeedArticle(refinancing, '2026-04-17');
+    await relatedQuotes(refinancing.stocks, followupAt);
+    const returned = await stored();
+    assert.deepEqual(orders(returned), [...initialOrders, ...sales], '확정 주문이 이어하기에 유지된다');
+    assert.ok(returned.account.days.some(day => day.day === state.day + 1), '사이 거래일의 결산이 이어진다');
+
+    const results = [];
+    for (const stock of stocks) {
+      await openStock(stock.name);
+      const price = await stockPrice(followupAt);
+      followupPrices[stock.id] = price;
+      const initial = initialOrders.find(order => order.stock === stock.id)?.price;
+      const holding = returned.account.holdings[stock.id]?.qty ?? 0;
+      assert.equal(holding, choice === 'hold' ? 1 : 0, `${stock.name} 보유`);
+      const outcome = choice === 'hold' ? price : openingPrices[stock.id];
+      const pnl = initial === undefined ? 0 : outcome - initial;
+      const sinceDecision = choice === 'hold' ? price - openingPrices[stock.id] : 0;
+      const holdingText = (await present(`${detail} .stock-hold`)).replaceAll('−', '-');
+      if (choice === 'hold') assert.ok(holdingText.includes(pnl.toLocaleString('ko-KR') + '원'), '실제 보유 손익');
+      if (choice === 'watch') assert.match(holdingText, /보유 주식이 없어요/);
+      await browser.eval(`document.querySelector('${detail} .stock-hold')?.scrollIntoView({ block: 'nearest' })`);
+      await shotBoth(`funding-cost-${choice}-${stock.id}`);
+      results.push({ stock: stock.name, before: initial ?? null, first: openingPrices[stock.id], followup: price, pnl, sinceDecision });
+      await press(`${detail} .trade-header button:first-child`);
+    }
+    assert.ok(followupPrices['dundeun-bank'] > openingPrices['dundeun-bank'], '든든금융은 첫 기사 대비 반등한다');
+    assert.ok(followupPrices['geumgo-savings'] < openingPrices['geumgo-savings'], '금고저축은행은 첫 기사 대비 추가 하락한다');
+    const quotes = { openingPrices, followupPrices };
+    if (marketQuotes) assert.deepEqual(quotes, marketQuotes, '모든 선택을 같은 시장과 가격으로 비교한다');
+    marketQuotes = quotes;
+
+    await advanceMinutes(1200 - followupAt);
+    await clock(1200, '4월 17일');
+    await present('.settle-modal');
+    const settlement = await stored();
+    assert.ok(settlement.account.days.some(day => day.day === state.day + refinancing.offset), '후속 기사 당일 결산');
+    assert.deepEqual(orders(settlement), [...initialOrders, ...sales]);
+    console.log(JSON.stringify({ choice, results }));
+  }
+}
+
+async function dismissReturnSummary() {
+  if (await browser.eval('!!document.querySelector(".back-summary-actions")')) {
+    await press('.back-summary-actions button:last-child');
+  }
+  if (await browser.eval('!!document.querySelector(".settle-btns")')) {
+    await press('.settle-btns button', '닫기');
+  }
 }
 
 async function checkSwapDecision() {
@@ -193,12 +293,7 @@ async function checkSwapDecision() {
     await advanceMinutes((currency.offset - funding.offset) * 19 * 60 + followupAt - startAt);
     await resume();
     await clock(followupAt, '7월 16일');
-    if (await browser.eval('!!document.querySelector(".back-summary-actions")')) {
-      await press('.back-summary-actions button:last-child');
-    }
-    if (await browser.eval('!!document.querySelector(".settle-btns")')) {
-      await press('.settle-btns button', '닫기');
-    }
+    await dismissReturnSummary();
     await openNews();
     await readFeedArticle(currency, '2026-07-16');
     await relatedQuotes(currency.stocks, followupAt);
@@ -308,12 +403,17 @@ async function checkClosure() {
 }
 
 async function buyOne(price, screenshot) {
-  await press(`${detail} .acts button`, '매수');
+  await tradeOne('buy', price, screenshot);
+}
+
+async function tradeOne(side, price, screenshot) {
+  const action = side === 'buy' ? '매수' : '매도';
+  await press(`${detail} .acts button`, action);
   await press('.trade-order input');
   await browser.send('Input.insertText', { text: '1' });
-  await press('.trade-order .acts button', '1주 매수');
+  await press('.trade-order .acts button', `1주 ${action}`);
   const receipt = await present('.trade-done');
-  assert.match(receipt, /1주를 매수했어요/);
+  assert.ok(receipt.includes(`1주를 ${action}했어요`), '한 주 체결');
   assert.ok(receipt.includes(price.toLocaleString('ko-KR') + '원'), '시세와 실제 체결가가 같다');
   if (screenshot) await shotBoth(screenshot);
   await press('.trade-done .acts button', '확인');
@@ -493,6 +593,10 @@ async function seed(options, real) {
   if (holding) {
     const trade = buy(game.account, world, { day, minute: 780 }, holding, 1, 'cash', CHAPTER_TRADE_RULES);
     if (!trade.ok) throw new Error('휴장 전 보유 종목 fixture 실패');
+  }
+  for (const stock of options.positions ?? []) {
+    const trade = buy(game.account, world, { day, minute: minute - 1 }, stock, 1, 'cash', CHAPTER_TRADE_RULES);
+    if (!trade.ok) throw new Error('첫 기사 직전 보유 종목 fixture 실패');
   }
   sync(game.account, world, at);
   game.clock = { game: at, real, speed: 1, msPerMinute: 1000 };

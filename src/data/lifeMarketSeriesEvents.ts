@@ -74,6 +74,44 @@ const CURRENCY_SWAP_WITH_FOLLOW_UPS: EventTemplate = {
   },
 };
 
+const FUNDING_COST: EventTemplate = {
+  id: 'funding-cost',
+  name: '외화 조달 비용',
+  layer: 'industry',
+  weight: 0,
+  days: 3,
+  impact: {},
+  start: 'cost',
+  stages: {
+    cost: {
+      headline: true,
+      tag: '공식 발표',
+      title: '외화 조달 비용 상승, 금융주 동반 하락',
+      body: '든든금융과 금고저축은행의 외화 만기가 다가왔다. 저축은행 쪽의 단기 조달 비중이 더 높다.',
+      impactOverride: {
+        sectors: { finance: -0.019 },
+        stocks: { 'dundeun-bank': -0.045, 'geumgo-savings': -0.055 },
+      },
+      shock: 0.8,
+      impact: 0.22,
+      next: [{ to: 'rollover', p: 1 }],
+    },
+    rollover: {
+      headline: true,
+      tag: '후속 보도',
+      title: '든든금융 차환 성공, 금고저축은행 지연',
+      body: '든든금융은 만기 자금을 새로 마련했다. 금고저축은행은 자금 조달이 늦어지고 있다.',
+      after: [2, 2],
+      tradingMinute: 11 * 60 + 5,
+      impactOverride: {
+        stocks: { 'dundeun-bank': 0.089, 'geumgo-savings': -0.075 },
+      },
+      shock: 0.8,
+      impact: 0.25,
+    },
+  },
+};
+
 const CREDIT_CRUNCH: EventTemplate = {
   id: 'credit-crunch',
   name: '신용 경색',
@@ -594,7 +632,7 @@ export const PREVIOUS_LIFE_MARKET_SERIES_EVENTS: readonly [
 
 const [, creditMarket, travelMarket, oilMarket] = PREVIOUS_LIFE_MARKET_SERIES_EVENTS;
 
-export const LIFE_MARKET_SERIES_EVENTS: typeof PREVIOUS_LIFE_MARKET_SERIES_EVENTS = [
+export const PACED_LIFE_MARKET_SERIES_EVENTS: typeof PREVIOUS_LIFE_MARKET_SERIES_EVENTS = [
   {
     templates: [CURRENCY_SWAP_WITH_FOLLOW_UPS],
     schedule: [{ template: CURRENCY_SWAP_WITH_FOLLOW_UPS.id, date: '2026-07-13', minute: 11 * 60 + 20 }],
@@ -621,4 +659,18 @@ export const LIFE_MARKET_SERIES_EVENTS: typeof PREVIOUS_LIFE_MARKET_SERIES_EVENT
     ],
     closures: [LATE_EMERGENCY_CLOSURE],
   },
+];
+
+const [pacedFirstChapter, ...laterChapters] = PACED_LIFE_MARKET_SERIES_EVENTS;
+
+export const LIFE_MARKET_SERIES_EVENTS: typeof PACED_LIFE_MARKET_SERIES_EVENTS = [
+  {
+    ...pacedFirstChapter,
+    templates: [FUNDING_COST, ...pacedFirstChapter.templates],
+    schedule: [
+      { template: FUNDING_COST.id, date: '2026-04-15', minute: 10 * 60 + 35 },
+      ...pacedFirstChapter.schedule,
+    ],
+  },
+  ...laterChapters,
 ];

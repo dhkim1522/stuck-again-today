@@ -82,7 +82,7 @@ async function initGame(page, fixture, minute) {
   const at = { day: saved.account.startDay, minute };
   saved.runId = `${saved.runId}-${minute}`;
   saved.account.at = at;
-  saved.play.clock = { game: at, real: saved.play.clock.real, speed: 1 };
+  saved.play.clock = { ...saved.play.clock, game: at, speed: 1 };
   saved.play.lastSeen.at = at;
   await progress(page, saved);
   await page.send('Page.reload', { ignoreCache: true });
@@ -323,7 +323,7 @@ try {
   await initGame(page, fixture, 501);
   if (await page.eval(exists('.sheet.open'))) await tap(page, '.sheet.open [aria-label="주식 닫기"]');
   await waitFor(page, '!document.querySelector(".sheet.open, .event-layer.brk")', '08:21 장면에 속보 없음');
-  await page.eval('window.newsClock += 120_000');
+  await page.eval(`window.newsClock += ${fixture.play.clock.msPerMinute ?? 1000}`);
   await waitFor(page, `${select('.modal.nw[data-scope="company"] .hd')}?.textContent.includes('미래칩스')`, '장면에서 08:22에 자동으로 뜬 기업 속보');
   await tap(page, related);
   await waitFor(page, `${select('.stock-detail .bar .nm .t11b')}?.textContent === '미래칩스'`);

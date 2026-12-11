@@ -1,0 +1,46 @@
+# 오늘도 물렸다 2.0 iOS 첫 빌드
+
+## 플레이 흐름
+
+- 홈 화면의 ‘오늘도 물렸다’를 열면 승인된 A안 ‘비 오는 퇴근길’ 이미지가 시작 화면에 보인다. 로비에서 `게임 시작 → 이름 입력 → 오프닝 → 외형 선택 → 첫 아침`으로 간다. 같은 2.0 번들의 장면·시장 데이터·글꼴을 앱 내부에서 읽는다. WebView를 iOS 안전 영역에 맞춰 상태 표시줄, 다이내믹 아일랜드, 홈 인디케이터가 조작부를 가리지 않게 했다.
+- 외형을 확정하면 기존 2.0 흐름에서 첫 아침의 계좌와 외형이 저장된다. 앱을 종료했다 다시 열면 로비의 `이어하기`로 같은 이름·날짜·현금·외형에 돌아간다. 이후 `출근하기`와 시장 거래는 같은 2.0 게임 흐름을 따른다. [저장 구현](../../src/ui/chapterStore.ts) · [플레이 흐름 기준](../../docs/game-2.0/play-flow-guidelines.md)
+- WebView에서 `capacitor://stuck-again-today.invalid`로 앱 내부 파일을 제공한다. 디버그 앱 ID `com.dhplay.stuckagaintoday.debug`와 이 출처를 업데이트 중 유지해야 해당 앱의 IndexedDB 저장을 읽을 수 있다. 앱 삭제는 로컬 저장도 지운다. 웹 저장 이전, iOS 랭킹·계정 서버와 스토어용 앱 ID·서명은 출시 계획에서 이어서 다룬다. Release 설정의 `com.dhplay.stuckagaintoday`는 작업 값이다. [앱 출시 계획](mobile-launch-plan.md) · [Capacitor 설정](../../capacitor.config.ts)
+
+## 새 Mac에서 빌드
+
+Node.js 22.12 이상, 해당 macOS에서 실행 가능한 Xcode 26 이상과 iOS 시뮬레이터 런타임을 준비한다. Swift Package Manager가 Capacitor와 Cordova의 Swift 패키지를 8.6.3으로 받는다. [Capacitor 공식 환경](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Xcode 시스템 요구 사항](https://developer.apple.com/xcode/system-requirements/)
+
+```sh
+npm ci
+npm run build:ios
+```
+
+이 명령은 `build:chapters → cap sync ios → xcodebuild`를 실행한다. 서명 없는 Debug 시뮬레이터 앱은 `ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app`에 생성된다. Xcode에서 실행할 때는 `npm run sync:ios`로 웹 자산을 먼저 갱신하고 `ios/App/App.xcodeproj`의 `App` 스킴을 연다. A안 아이콘과 시작 화면 카탈로그는 저장소의 [승인 원본 PNG](../../assets/app-icons/ios-app-icon-1024.png)를 참조한다. 번들 복사본과 빌드 파일, 개인 Xcode 설정·서명 키는 Git에서 제외한다.
+
+## 시뮬레이터 검수 절차
+
+```sh
+xcrun simctl list devicetypes
+xcrun simctl list runtimes
+# 준비한 iOS 런타임과 iPhone 식별자로 새 검수용 시뮬레이터를 만든다.
+SIM=$(xcrun simctl create 'Stuck Again iOS QA' '<device-type-id>' '<runtime-id>')
+APP=com.dhplay.stuckagaintoday.debug
+APP_PATH=ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl boot "$SIM"
+xcrun simctl bootstatus "$SIM" -b
+xcrun simctl install "$SIM" "$APP_PATH"
+xcrun simctl launch "$SIM" "$APP"
+```
+
+1. 실행기와 시작 화면의 A안 그림, 앱 이름과 로비 위아래 조작부를 본다. 이름 입력 화면에서 소프트 키보드를 띄우고 `시작하기`에 닿는지 확인한다.
+2. 오프닝을 진행하거나 건너뛰고 기본값과 다른 외형으로 첫 아침에 도착한다. 날짜와 `메뉴 → 내 정보 → 자산`의 이름·외형·현금을 기록한다. 홈으로 이동했다 앱을 다시 열어 화면과 시간이 이어지는지 본다.
+3. `xcrun simctl terminate "$SIM" "$APP"`와 `xcrun simctl launch "$SIM" "$APP"`로 앱 프로세스를 다시 띄운다. 로비에서 `이어하기`를 눌러 같은 이름·날짜·현금·외형을 대조한다. 설치 덮어쓰기 검수는 앱을 지우기 전에 같은 ID로 `simctl install`을 한 번 더 실행한다.
+4. 캡처는 `xcrun simctl io "$SIM" screenshot first-morning.png`처럼 남긴다. 끝난 뒤 이번에 만든 기기만 `xcrun simctl shutdown "$SIM"` 및 `xcrun simctl delete "$SIM"`로 정리한다.
+
+오프라인 검수에는 실기기의 네트워크를 끄거나, 같은 Capacitor 버전으로 복사한 검수 셸의 WKWebView에 HTTP(S) 요청을 막는 `WKContentRuleList`를 로드 전에 적용한다. 로컬 `capacitor://` 파일은 그대로 읽는다. 이번 검수용 셸은 별도 앱 ID `com.dhplay.stuckagaintoday.ios8offlineqa`를 쓰며, WebKit 로그의 차단 규칙 설치와 동일 규칙 목록의 진단 표시, 앱 내부 출처와 로컬 리소스 로드를 확인할 수 있다. `xcrun simctl spawn "$SIM" log show --last 10m --style compact --predicate 'eventMessage CONTAINS "iOS QA"'`로 진단을 조회한다.
+
+## 개발 확인과 남은 검수
+
+- macOS 15.5, Xcode 16.4(16F6), iOS 18.5 SDK에서 Capacitor 8.6.3을 바꾸지 않고 `npm run build:ios`를 완료했다. 프로젝트·앱 plist와 아이콘 카탈로그, 화면 안전 영역 소스와 시작 스토리보드를 확인했다. 정상 앱과 오프라인 검수 앱의 228개 게임 파일은 `out/chapters`와 바이트 단위로 일치한다. Capacitor가 두 브리지 자리표시 파일을 추가한다.
+- Node.js 22.24.0에서 `npm run typecheck`, `npm test` 609개, `npm run test:ui` 54개 화면(320×568·390×844), `node tests/chapter-store-check.mjs` 97개 판정을 통과했다. `build:chapters`의 공개 링크 미리보기와 웹 탭·홈 화면 아이콘 검사도 통과했다.
+- Xcode 16.4 결과는 현재 Mac의 시뮬레이터 검수에 사용한다. Capacitor 8의 공식 지원 환경 및 App Store Connect 제출 요건은 Xcode 26 이상이다. Xcode 26과 iOS 26 SDK에서 다시 빌드해 iPhone에서 오프라인 첫 아침·종료 후 이어하기, 업데이트 후 기록, iOS 최소 지원 버전과 음향을 확인한다. 스토어용 ID와 서명을 확정한 후 물리 기기 설치와 TestFlight를 검수한다. [Capacitor 공식 환경](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)

@@ -1,4 +1,38 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+function inspectIcon(selector, source) {
+  const svg = document.querySelector(selector);
+  const path = svg?.querySelector('path');
+  if (!path) return null;
+  const asset = new DOMParser().parseFromString(source, 'image/svg+xml').querySelector('path');
+  const style = getComputedStyle(path);
+  const { width, height } = svg.getBoundingClientRect();
+  return {
+    matchesAsset: asset.getAttributeNames().every(name => path.getAttribute(name) === asset.getAttribute(name)),
+    viewBox: svg.getAttribute('viewBox'),
+    size: [Number(svg.getAttribute('width')), Number(svg.getAttribute('height'))],
+    hidden: svg.getAttribute('aria-hidden'),
+    on: svg.getAttribute('data-on'),
+    bounds: [width, height],
+    color: style.color,
+    paint: [style.fill, style.stroke],
+    currentPaint: ['fill', 'stroke'].map(name => asset.getAttribute(name) === 'currentColor' ? style.color : 'none'),
+  };
+}
+
+export async function checkIcon(page, selector, asset, { size, on, color } = {}) {
+  const source = await readFile(new URL(`../../src/assets/ui-icons/${asset}.svg`, import.meta.url), 'utf8');
+  const icon = await page.eval(`(${inspectIcon})(${JSON.stringify(selector)}, ${JSON.stringify(source)})`);
+  assert.ok(icon?.matchesAsset && icon.bounds.every(value => value > 0), `${selector}: 표시한 SVG가 ${asset}.svg와 일치`);
+  assert.equal(icon.viewBox, '0 0 24 24');
+  assert.equal(icon.hidden, 'true');
+  assert.equal(icon.on, String(on));
+  assert.deepEqual(icon.size, [size, size]);
+  assert.deepEqual(icon.paint, icon.currentPaint, `${asset}.svg: 현재 글자색을 적용`);
+  if (color) assert.equal(icon.color, color);
+  return icon;
+}
 
 function inspectLayout({ root, targets, touch, scroll }) {
   const issues = [];

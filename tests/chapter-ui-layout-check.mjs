@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkNameForm } from './lib/name-form-layout.mjs';
-import { checkLayout } from './lib/ui-layout.mjs';
+import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
 
 const { BASE, CHROME_PORT, LAYOUT_SHOTS } = process.env;
 const menu = '.chapter-more[aria-label="메뉴"]';
@@ -21,6 +21,8 @@ const sheet = '.sheet.open';
 const brokerTabs = '.tabs button';
 const stockClose = '[aria-label="주식 닫기"]';
 const order = '.trade-order';
+const watch = '.stock-detail [aria-label="관심 종목"]';
+const speedToggle = '.speed-toggle';
 const discover = '.discover-list:not([hidden])';
 const search = `${discover} input[type="search"]`;
 const rankingButton = '.lobby-ranking-button';
@@ -94,6 +96,28 @@ async function checkRankingButton(page) {
   assert.deepEqual(ranking, {
     label: '자산 랭킹', visibleText: '', art: ['', 32, 32], aboveActionsOnRight: true, touchSize: true, oldButton: false,
   });
+}
+
+async function checkWatchIcon(page, width) {
+  const icon = `${watch} .icon`;
+  await checkIcon(page, icon, 'star', { size: 20, on: false });
+  await tap(page, watch);
+  await waitFor(page, `document.querySelector('${watch}').getAttribute('aria-pressed') === 'true'`, '관심 종목 선택');
+  await checkIcon(page, icon, 'star-on', { size: 20, on: true, color: 'rgb(243, 210, 149)' });
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-watch-on.png`));
+  await page.eval(`document.querySelector('${watch}').focus()`);
+  await pressKey(page, 'Enter', 13);
+  await waitFor(page, `document.querySelector('${watch}').getAttribute('aria-pressed') === 'false'`, '키보드로 관심 종목 선택 해제');
+  await checkIcon(page, icon, 'star', { size: 20, on: false });
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-watch-off.png`));
+}
+
+async function checkOrderButton(page, selector, label) {
+  const state = await page.eval(`(() => {
+    const button = document.querySelector(${JSON.stringify(selector)});
+    return [button.textContent.trim(), !!button.querySelector('svg')];
+  })()`);
+  assert.deepEqual(state, [label, false]);
 }
 
 const settle = page => page.eval('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
@@ -254,7 +278,14 @@ async function play(page, base, width, height) {
     '새 게임에서 상의와 하의를 독립으로 미리보기');
   await tap(page, '.character-setup-start');
   await waitFor(page, '!!document.querySelector(".daily-work")', '아침');
-  await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.daily-work'] });
+  await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.daily-work', speedToggle] },
+    () => checkIcon(page, `${speedToggle} .icon`, 'fast-forward', { size: 20 }));
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-speed.png`));
+  await tap(page, speedToggle);
+  await tap(page, '.speed-choice[aria-label="2배속"]');
+  await waitFor(page, `document.querySelector('${speedToggle}').ariaLabel === '배속 2배'`, '배속 설정 반영');
+  await tap(page, speedToggle);
+  await tap(page, '.speed-choice[aria-label="1배속"]');
 
   await tap(page, '.chapter-more-button');
   await waitFor(page, wardrobeLayers(`${portrait}${setupLook}[data-mood="calm"]`, 'hair', 'outfit', 'bottom'),
@@ -297,7 +328,11 @@ async function play(page, base, width, height) {
 
   await check('증권 · 내 주식', sheet, { touch: [brokerTabs, stockClose], scroll: ['.mine-list'] });
   await tap(page, `${sheet} ${brokerTabs}`, '뉴스');
-  await check('증권 · 뉴스', sheet, { touch: [brokerTabs, stockClose], scroll: ['.news-feed'] });
+  await check('증권 · 뉴스', sheet, { touch: [brokerTabs, stockClose], scroll: ['.news-feed'] }, async () => {
+    await checkIcon(page, '.tabs button[aria-current="page"] .icon', 'news', { size: 24, on: true });
+    await checkIcon(page, `${stockClose} .icon`, 'x', { size: 20 });
+  });
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-news-tab.png`));
   await tap(page, `${sheet} ${brokerTabs}`, '발견');
   await check('증권 · 발견과 검색', sheet, {
     touch: [brokerTabs, stockClose, search], targets: ['.discover-list .sectors'], scroll: ['.discover-list'],
@@ -325,10 +360,17 @@ async function play(page, base, width, height) {
   });
   await check('종목 상세', '.stock-detail', {
     touch: ['.trade-header button', '.acts button'], scroll: ['.stock-detail-scroll'],
+  }, async () => {
+    await checkIcon(page, '.stock-detail [aria-label="종목 목록으로"] .icon', 'back', { size: 20 });
+    await checkOrderButton(page, '.stock-detail .act.sell', '매도');
+    await checkOrderButton(page, '.stock-detail .act.buy', '매수');
+    await checkWatchIcon(page, width);
   });
   await tap(page, '.stock-detail .act.buy');
   await check('매수 주문', order, {
     touch: ['.trade-header button', '.trade-quantity input', '.acts button'], scroll: ['.trade-order-scroll'],
+  }, async () => {
+    await checkOrderButton(page, `${order} .acts button`, '매수');
   });
   await tap(page, `${order} .trade-quantity input`);
   await page.send('Input.insertText', { text: '1' });
@@ -348,6 +390,8 @@ async function play(page, base, width, height) {
   await tap(page, '.stock-detail .act.sell');
   await check('매도 주문', order, {
     touch: ['.trade-header button', '.trade-quantity input', '.acts button'], scroll: ['.trade-order-scroll'],
+  }, async () => {
+    await checkOrderButton(page, `${order} .acts button`, '매도');
   });
   await tap(page, `${order} .trade-quantity input`);
   await page.send('Input.insertText', { text: '1' });
@@ -398,11 +442,17 @@ async function play(page, base, width, height) {
     targets: ['.life-rank-row', '.life-rank-name', '.life-rank-amount'],
     touch: ['.life-rank-header button', '.life-rank-own button'], scroll: ['.life-rank-body'],
   });
+  // 등록된 패스키가 있는 브라우저에서 보이는 로그인 조작을 검사한다.
+  await page.eval('localStorage.setItem("stuck-again-today-chapters:account-passkey", "layout-tester")');
   await tap(page, '.life-rank-own button', '로그인');
   const account = '.ac-modal';
   await check('랭킹 계정 · 로그인', account, {
-    targets: ['.ac-form button'], touch: ['.ac-head button', '.ac-field'],
+    targets: ['.ac-form button'], touch: ['.ac-head button', '.ac-field', '.ac-fpbtn'],
+  }, async () => {
+    await checkIcon(page, '.ac-fpbtn .icon', 'fingerprint', { size: 26 });
+    assert.equal(await page.eval('document.querySelector(".ac-fpbtn").textContent.trim()'), '지문으로 로그인');
   });
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-passkey.png`));
   await accountKeyboard(page, width, height, 'visual');
   await tap(page, `${account} button`, '비밀번호를 잊었어요');
   await check('랭킹 계정 · 비밀번호 재설정', account, {

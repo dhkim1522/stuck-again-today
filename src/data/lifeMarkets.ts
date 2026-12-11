@@ -2,7 +2,7 @@ import { ARRIVAL_TEST_MARKET } from './chapterMarkets.ts';
 import { FIRST_CHAPTER } from './firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { HOLIDAYS } from './holidays.ts';
-import { LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents } from './lifeMarketSeriesEvents.ts';
+import { LIFE_MARKET_SERIES_EVENTS, PREVIOUS_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents } from './lifeMarketSeriesEvents.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from '../engine/checkpoints.ts';
 
@@ -30,22 +30,29 @@ export const previousAiLifeMarkets = [
 export const previousLifeMarkets = lifeMarketDates.map(market => withVersion(market));
 export const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
 
-const seriesProfiles = LIFE_MARKET_SERIES_EVENTS.map((chapter, index) => {
-  const events: LifeMarketSeriesEvents = index === 0 ? {
-    ...chapter,
-    templates: [...FIRST_LIFE_MARKET_EVENTS.templates, ...chapter.templates],
-    schedule: [...FIRST_LIFE_MARKET_EVENTS.schedule, ...chapter.schedule],
-  } : chapter;
-  const { seed, startDate, entryDate } = lifeMarketDates[index]!;
-  const dataVersion = lifeMarketSeriesVersion(seed, startDate, HOLIDAYS, events);
-  return { market: { seed, startDate, entryDate, dataVersion }, events };
-});
+function seriesProfilesFor(chapters: typeof LIFE_MARKET_SERIES_EVENTS) {
+  return chapters.map((chapter, index) => {
+    const events: LifeMarketSeriesEvents = index === 0 ? {
+      ...chapter,
+      templates: [...FIRST_LIFE_MARKET_EVENTS.templates, ...chapter.templates],
+      schedule: [...FIRST_LIFE_MARKET_EVENTS.schedule, ...chapter.schedule],
+    } : chapter;
+    const { seed, startDate, entryDate } = lifeMarketDates[index]!;
+    const dataVersion = lifeMarketSeriesVersion(seed, startDate, HOLIDAYS, events);
+    return { market: { seed, startDate, entryDate, dataVersion }, events };
+  });
+}
+
+const seriesProfiles = seriesProfilesFor(LIFE_MARKET_SERIES_EVENTS);
+const previousSeriesProfiles = seriesProfilesFor(PREVIOUS_LIFE_MARKET_SERIES_EVENTS);
+const allSeriesProfiles = [...seriesProfiles, ...previousSeriesProfiles];
 export const lifeMarkets = seriesProfiles.map(profile => profile.market);
-export const lifeMarketSequences = [lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets];
+export const previousSeriesLifeMarkets = previousSeriesProfiles.map(profile => profile.market);
+export const lifeMarketSequences = [lifeMarkets, previousSeriesLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets];
 
 /** 자료 생성은 같은 세계의 다른 진입일도 열 수 있다. */
 export function lifeMarketSeriesEvents(market: ChapterMarket): LifeMarketSeriesEvents | undefined {
-  return seriesProfiles.find(({ market: known }) =>
+  return allSeriesProfiles.find(({ market: known }) =>
     known.dataVersion === market.dataVersion && known.seed === market.seed && known.startDate === market.startDate)?.events;
 }
 

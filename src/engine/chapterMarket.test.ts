@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AI_INVESTMENT_SHOCK } from '../data/aiInvestmentShock.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { candidateMarket, lifeMarkets, nextLifeMarket, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
+import { candidateMarket, lifeMarkets, nextLifeMarket, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay } from './calendar.ts';
@@ -281,11 +281,21 @@ describe('시장 사건 시리즈 규격', () => {
       '166e7-79f4e0d6c3f3404636375511c8627eda',
       '166e7-bb8f77a2a1fd6c17bfb61ae77604cbbc',
     ];
+    const previousSeriesVersions = [
+      '16d4f-dabf77a137238a4c4b3215f40e987f0a',
+      '171e7-d794c20e1faf884ad44ba410275bd22b',
+      '16ff5-037c6cf396c329877ca6cc4d202bf52f',
+      '1715f-99920260e661b079240a9e8537a809e3',
+      '16f3f-1bc42771763a3e0b15a2683f1dad5e9a',
+    ];
     expect(previousAiLifeMarkets.map(market => market.dataVersion)).toEqual(legacyVersions);
+    expect(previousSeriesLifeMarkets.map(market => market.dataVersion)).toEqual(previousSeriesVersions);
     for (const [i, market] of lifeMarkets.entries()) {
       expect({ ...market, dataVersion: legacyVersions[i] }).toEqual(previousAiLifeMarkets[i]);
       expect(market.dataVersion).not.toBe(legacyVersions[i]);
+      expect(market.dataVersion).not.toBe(previousSeriesVersions[i]);
       expect(nextLifeMarket(market, i + 1)).toEqual(lifeMarkets[i + 1]);
+      expect(nextLifeMarket(previousSeriesLifeMarkets[i]!, i + 1)).toEqual(previousSeriesLifeMarkets[i + 1]);
       expect(nextLifeMarket(previousAiLifeMarkets[i]!, i + 1)).toEqual(previousAiLifeMarkets[i + 1]);
     }
 
@@ -296,17 +306,20 @@ describe('시장 사건 시리즈 규격', () => {
     expect(world.day(day)).toEqual(legacyAi.day(day));
   });
 
-  it('67세 새 시장은 임시 휴장 다음 거래일부터 같은 달력으로 체크포인트를 복구한다', { timeout: 15_000 }, () => {
-    const date = '2064-07-08';
-    const market = lifeMarkets[4]!;
+  it.each([
+    { market: lifeMarkets[4]!, notice: '2064-08-27', date: '2064-08-28', entryDate: '2064-08-29', otherClosure: '2064-07-08' },
+    { market: previousSeriesLifeMarkets[4]!, notice: '2064-07-07', date: '2064-07-08', entryDate: '2064-07-09', otherClosure: '2064-08-28' },
+  ])('67세 시장은 $date 임시 휴장 다음 거래일부터 같은 달력으로 체크포인트를 복구한다', { timeout: 30_000 }, ({
+    market, notice, date, entryDate, otherClosure,
+  }) => {
     const oldMarket = previousAiLifeMarkets[4]!;
     const calendar = chapterMarketCalendar(market);
     const oldCalendar = chapterMarketCalendar(oldMarket);
     expect(oldCalendar.indexOf(date)).toBeGreaterThanOrEqual(0);
     expect(calendar.indexOf(date)).toBe(-1);
-    const entryDate = '2064-07-09';
+    expect(calendar.indexOf(otherClosure)).toBeGreaterThanOrEqual(0);
     const day = calendar.indexOf(entryDate);
-    expect(calendar.dateOf(day - 1)).toBe('2064-07-07');
+    expect(calendar.dateOf(day - 1)).toBe(notice);
     expect(calendar.closedDaysBefore(day)).toEqual([dateToEpochDay(date)]);
     expect(oldCalendar.indexOf(entryDate)).toBe(day + 1);
     expect(() => openChapterMarket({ ...market, entryDate: date })).toThrow(/trading day/);
@@ -319,5 +332,16 @@ describe('시장 사건 시리즈 규격', () => {
     expect(restored.world.day(day)).toEqual(world.day(day));
     expect(restored.world.day(day + 1)).toEqual(world.day(day + 1));
     expect(() => openChapterMarket({ ...oldMarket, entryDate }, HOLIDAYS, saved)).toThrow(/checkpoint/);
+  });
+
+  it('이전 시리즈의 29세 판을 열면 4월 통화스와프 기사와 공개 분봉 가격이 유지된다', { timeout: 15_000 }, () => {
+    const { world } = openChapterMarket(previousSeriesLifeMarkets[0]!);
+    const date = '2026-04-07';
+    const day = world.calendar.indexOf(date);
+    const minute = 11 * 60 + 21;
+    expect(world.day(day).news.filter(item => item.headline)).toMatchObject([
+      { template: 'currency-swap', stage: 'swap', date, minute, title: '통화스와프 전격 발표' },
+    ]);
+    expect(world.price('hanmaeum-sec', { day, minute })).toBe(13_410);
   });
 });

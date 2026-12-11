@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lifeMarkets, previousAiLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousSeriesLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { TIME } from '../../src/data/time.ts';
 import { blindDateWindows, type BlindDateChoice, type BlindDateStep } from '../../src/engine/blindDateWindows.ts';
@@ -226,16 +226,21 @@ describe('verified life inputs', () => {
   });
 });
 
-it('uses the saved market calendar for the last chapter’s clock and settlement after a closure', () => {
-  const market = lifeMarkets[4]!;
+it.each([
+  { markets: lifeMarkets, closed: '2064-08-28', reopen: '2064-08-29', otherClosure: '2064-07-08' },
+  { markets: previousSeriesLifeMarkets, closed: '2064-07-08', reopen: '2064-07-09', otherClosure: '2064-08-28' },
+])('uses the saved market calendar for orders and settlement after $closed', { timeout: 30_000 }, ({
+  markets, closed, reopen, otherClosure,
+}) => {
+  const market = markets[4]!;
   const previousMarket = previousAiLifeMarkets[4]!;
   const live = openChapterMarket(market);
   const recorded = new RecordedWorld(market);
   const previous = new RecordedWorld(previousMarket);
-  const date = '2064-07-08';
-  expect(recorded.calendar.indexOf(date)).toBe(live.world.calendar.indexOf(date));
-  expect(recorded.calendar.indexOf(date)).toBe(-1);
-  expect(previous.calendar.indexOf(date)).toBeGreaterThanOrEqual(0);
+  expect(recorded.calendar.indexOf(closed)).toBe(live.world.calendar.indexOf(closed));
+  expect(recorded.calendar.indexOf(closed)).toBe(-1);
+  expect(recorded.calendar.indexOf(otherClosure)).toBeGreaterThanOrEqual(0);
+  expect(previous.calendar.indexOf(closed)).toBeGreaterThanOrEqual(0);
 
   const now = 1_000_000;
   function advanceFrom55(markets: typeof lifeMarkets) {
@@ -249,13 +254,27 @@ it('uses the saved market calendar for the last chapter’s clock and settlement
     expect(settled).toMatchObject({ chapter: 5, phase: 'ready', account: { retired: true, watch: ['mirae-chips'] } });
     return JSON.parse(JSON.stringify(settled)) as VerifiedLife;
   }
-  const run = advanceFrom55(lifeMarkets);
+  const run = advanceFrom55(markets);
   const legacyRun = advanceFrom55(previousAiLifeMarkets);
   const deadline = verifiedLifeDeadline(run);
   const legacyDeadline = verifiedLifeDeadline(legacyRun);
   expect(deadline).toEqual(chapterDeadline(live.world.calendar, live.entryDay));
   expect(legacyDeadline.day).toBe(deadline.day + 1);
   expect(recorded.calendar.dateOf(deadline.day)).toBe(previous.calendar.dateOf(legacyDeadline.day));
+
+  const day = recorded.calendar.indexOf(reopen);
+  const at = { day, minute: TIME.preOpen + 1 };
+  const stock = 'jebi-air';
+  const order = { kind: 'buy', at, stock, qty: 1 } as const;
+  recorded.use([{ day: live.world.day(day), story: live.world.storyAt(day) }]);
+  const reopened = structuredClone(run);
+  reopened.phase = 'playing';
+  reopened.clock = at;
+  reopened.real = now;
+  reopened.account.at = at;
+  checkClock(reopened, order, now);
+  const bought = applyLifeInput(reopened, order, recorded, now, markets);
+  expect(bought.account.ledger.at(-1)).toMatchObject({ kind: 'buy', stock, price: live.world.price(stock, at), qty: 1 });
 
   for (const [current, cutoff, world] of [[run, deadline, recorded], [legacyRun, legacyDeadline, previous]] as const) {
     current.phase = 'playing';

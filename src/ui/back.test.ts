@@ -78,23 +78,24 @@ describe('돌아왔을 때', () => {
     expect(B.backSummary(player, before, after).ongoing).toBeNull();
   });
 
-  it('평일 임시 휴장 이유와 당일 기사 날짜를 개장 전 복귀 요약과 뉴스에 표시한다', () => {
+  it.each([true, undefined] as const)('휴장일 후속 보도의 중요 표시(%s)를 복귀 요약에 반영한다', headline => {
     const noticeDate = '2064-07-07';
     const closedDate = '2064-07-08';
     const world = new World({
       seed: 'closure-summary',
       calendar: new Calendar(noticeDate, [{ date: closedDate, name: '침수로 임시 휴장' }]),
       events: createEventSource([{
-        id: 'closure', layer: 'macro', weight: 0, impact: { market: 0.05 }, days: 1, start: 'notice',
+        id: 'strait-tension', layer: 'macro', weight: 0, impact: { market: 0.05 }, days: 1, start: 'notice',
         stages: {
           notice: { tag: '공식 발표', title: '임시 휴장 공지', body: '', next: [{ to: 'report', p: 1 }] },
           report: {
-            tag: '공식 발표', headline: true, title: '거래소 복구 진행', body: '', closedDay: { date: closedDate, minute: 11 * 60 },
+            tag: '후속 보도', headline, title: '휴장 중 복구 작업 이어져', body: '',
+            closedDay: { date: closedDate, minute: 12 * 60 }, impactOverride: {},
             next: [{ to: 'reopen', p: 1 }],
           },
           reopen: { tag: '공식 발표', title: '거래 재개', body: '', tradingMinute: TIME.preOpen, shock: 1 },
         },
-      }], 'barClose', false, [{ date: noticeDate, minute: 14 * 60 + 20, template: 'closure' }]),
+      }], 'barClose', false, [{ date: noticeDate, minute: 14 * 60 + 20, template: 'strait-tension' }]),
     });
     const game = G.newGame('물개', noticeDate, world);
     const from = { day: 0, minute: TIME.afterClose };
@@ -102,11 +103,16 @@ describe('돌아왔을 때', () => {
     sync(game.account, world, from);
     const fromTotal = B.totalNow(game, from);
     sync(game.account, world, to);
-    const report = { day: 1, item: { date: closedDate, minute: 11 * 60, stage: 'report', title: '거래소 복구 진행' } };
+    const report = { day: 1, item: { date: closedDate, minute: 12 * 60, stage: 'report', tag: '후속 보도' } };
     const weekend = B.backSummary(game, { from, fromTotal, weekend: true }, to);
     expect(weekend).toMatchObject({ weekdayClosure: true, when: '7월 8일 화 · 침수로 임시 휴장', ok: '수요일 시작하기' });
-    expect(weekend.happened).toContainEqual({ kind: 'news', entry: expect.objectContaining({ ...report, item: expect.objectContaining(report.item) }) });
-    expect(B.backSummary(game, { from, fromTotal }, to).happened).toEqual(expect.arrayContaining(weekend.happened.filter(e => e.kind === 'news')));
+    const expectedCards = headline ? [report] : [];
+    const expectedNews = headline ? [{ kind: 'news', entry: report }] : [];
+    const resumed = B.backSummary(game, { from, fromTotal }, to);
+    for (const summary of [weekend, resumed]) {
+      expect(summary.cards).toMatchObject(expectedCards);
+      expect(summary.happened.filter(e => e.kind === 'news')).toMatchObject(expectedNews);
+    }
     expect(recentNews(to, 2, world).find(g => g.date === closedDate)?.items).toMatchObject([report]);
     expect(B.newsSince(from, { day: 1, minute: TIME.preOpen }, world).map(e => e.item.stage)).toEqual(['report']);
     expect(B.newsSince(from, { day: 1, minute: TIME.preOpen + 1 }, world).map(e => e.item.stage)).toEqual(['report', 'reopen']);

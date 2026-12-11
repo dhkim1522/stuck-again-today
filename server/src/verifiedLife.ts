@@ -23,6 +23,7 @@ import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sel
 import { fail } from './http.ts';
 import { RecordedWorld } from './lifeMarket.ts';
 
+// Verified market versions share chapter dates and holidays. Only the market replay varies.
 const markets = lifeMarkets.map(market => {
   const calendar = new Calendar(market.startDate, HOLIDAYS);
   const start = calendar.indexOf(market.entryDate);
@@ -44,7 +45,7 @@ export interface VerifiedLife {
 
 export function freshLife(chapter = 1, previous?: VerifiedLife): VerifiedLife {
   const { market, start, deadline } = markets[chapter - 1]!;
-  const account = newAccount(new RecordedWorld(chapter), market.entryDate);
+  const account = newAccount(new RecordedWorld(market), market.entryDate);
   account.lifeEventAge = LIFE_AGES[chapter - 1]!;
   account.lifeEventDays = deadline.day - start + 1;
   if (previous) {

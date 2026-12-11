@@ -10,14 +10,14 @@ import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { availableCash, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, toggleWatch,
   TRADE_FAIL_TEXT, type PayMode, type TradeResult } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
-import { AnnouncementPending } from './CompanyAnnouncement.tsx';
+import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { track } from './metrics.ts';
 import { play } from './sound.ts';
-import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
+import { minutesToAnnouncement, regularPublication, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 import { useBackStep } from './backstep.ts';
 import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { applyOrder } from './gameCommands.ts';
@@ -155,8 +155,8 @@ export function StockDetail({
   const heldRate = h ? q.price / h.avg - 1 : 0;
   const open = isMarketOpen(t.minute);
   const news = latestNews(id, t, game.world);
-  const announcements = game.life ? scheduledAnnouncements(game.world, game.seen, t)
-    .filter(({ schedule, result }) => schedule.stock === id && !result) : [];
+  const announcements = game.life ? scheduledAnnouncements(game.world, game.seen, t, { stock: id })
+    .filter(({ result }) => !result || regularPublication(game.world, result)) : [];
   const watched = a.watch.includes(id);
   const chartEvents: ChartEvent[] = [];
   if (chapterEdition) {
@@ -239,7 +239,10 @@ export function StockDetail({
               </span>
             )}
           </div>
-          {announcements.map(({ schedule }) => <AnnouncementPending key={schedule.notice.id} schedule={schedule} />)}
+          {announcements.map(({ schedule, result }) => result
+            ? <AnnouncementArticle key={schedule.result.id} entry={result} title={`${schedule.title} 기사 보기`} onOpen={onNews} />
+            : <AnnouncementPending key={schedule.notice.id} schedule={schedule}
+              minutesLeft={minutesToAnnouncement(game.world, t, schedule.scheduled)} />)}
           {data ? (
             <>
               <Chart data={data} name={q.stock.name} />

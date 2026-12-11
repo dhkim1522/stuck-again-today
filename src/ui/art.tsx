@@ -48,53 +48,50 @@ export function paintRows(c: HTMLCanvasElement, rows: string[], pal: Record<stri
     }),
   );
 }
-/** 공통 조작부의 24칸 윤곽. 장면용 도트 그림과 별도로 현재 글자색을 따른다. */
-const ICON_PATHS = {
-  chart: 'M4 4v16h16 M7 15l4-5 4 3 5-7',
-  news: 'M20 18V5H6v13a2 2 0 0 1-4 0V9h4 M4 20h14a2 2 0 0 0 2-2 M9 8h7 M9 11h4 M9 14h7 M9 17h4',
-  find: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l5 5',
-  star: 'm12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z',
-  bag: 'M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z M8 8V7a4 4 0 0 1 8 0v1 M8 12v1 M16 12v1',
-  back: 'm14 6-6 6 6 6',
-  arrow: 'M19 12H5m0 0 6-6m-6 6 6 6',
-  x: 'm6 6 12 12M18 6 6 18',
-  share: 'M7 10H4v10h16V10h-3 M12 14V3m-4 4 4-4 4 4',
-  image: 'M3 5h18v14H3z M3 16l5-5 5 5 3-3 5 5 M16 9h.01',
-  download: 'M4 15v5h16v-5 M12 3v12m-4-4 4 4 4-4',
-  l: 'm14 6-6 6 6 6',
-  r: 'm10 6 6 6-6 6',
-  plus: 'M12 5v14m-7-7h14',
-  check: 'm5 12 4 4 10-10',
-  gear: 'm9.6 3-.8 2.5-2.4 1-2.4-1.1-2 3.4L4.1 11v2L2 15.2l2 3.4 2.4-1.1 2.4 1 .8 2.5h4.8l.8-2.5 2.4-1 2.4 1.1 2-3.4L19.9 13v-2L22 8.8l-2-3.4-2.4 1.1-2.4-1-.8-2.5z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 11v5 m0-8h.01',
-  'fast-forward': 'M3 5 11 12 3 19Z M13 5 21 12 13 19Z',
-  warning: 'M10.3 4.3 2.7 18a1.7 1.7 0 0 0 1.5 2.5h15.6a1.7 1.7 0 0 0 1.5-2.5L13.7 4.3a1.9 1.9 0 0 0-3.4 0Z M12 9v4 m0 4h.01',
-  person: 'M15.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z M5 20v-1a7 7 0 0 1 14 0v1Z',
-  calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M8 3v4 M16 3v4 M4 9h16 M8 13h3 M8 16h5',
-  notebook: 'M7 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M3 7h4 M3 12h4 M3 17h4 M10 7h6 M10 11h6',
-  messages: 'M4 4h13a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M12 18h4l4 3v-3h1a1 1 0 0 0 1-1v-6 M7 8h7 M7 11h5',
-  'chevron-down': 'm6 9 6 6 6-6',
-  crown: 'm3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Z M5 20h14',
-  medal: 'M17 10a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z M9 14l-2 7 5-2 5 2-2-7',
-  more: 'M5 12h.01 M12 12h.01 M19 12h.01',
-  menu: 'M4 6h16 M4 12h16 M4 18h16',
-  wrench: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a5.5 5.5 0 0 1-7.3 7.3l-7 7a2.1 2.1 0 0 1-3-3l7-7a5.5 5.5 0 0 1 7.3-7.3z',
-  radio: 'M8 8a6 6 0 0 0 0 8 M16 8a6 6 0 0 1 0 8 M5 5a10 10 0 0 0 0 14 M19 5a10 10 0 0 1 0 14 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
-  receipt: 'M5 3h14v18l-2.3-1.5-2.35 1.5L12 19.5 9.65 21 7.3 19.5 5 21V3Zm3 4h8M8 12l2.5 2.5L16 9',
-  wallet: 'M4 5h14a2 2 0 0 1 2 2v2 M4 5a2 2 0 0 0 0 4h16a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7 M22 12h-5a1.5 1.5 0 0 0 0 3h5 M17 13.5h.01',
-  lock: 'M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z M8 10V7a4 4 0 0 1 8 0v3 M12 15h.01',
-  message: 'M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V7a2 2 0 0 1 2-2Z M7 9h10 M7 13h7',
-  ticket: 'M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z M15 8h.01 m0 4h.01 m0 4h.01',
-  fingerprint: 'M4 11a8 8 0 0 1 16 0v4 M7 16v-5a5 5 0 0 1 10 0v5c0 2-.5 3.5-1 4 M10 21c1-2 1-4 1-6v-4a1 1 0 0 1 2 0v5c0 2-.3 4-1 6 M7 19l-.4 1 M4 14v3',
-} as const;
+const ICON_ASSET_NAMES = [
+  'chart', 'news', 'find', 'star', 'bag', 'back', 'arrow', 'x', 'share', 'image', 'download',
+  'l', 'r', 'plus', 'check', 'gear', 'info', 'fast-forward', 'warning', 'person', 'calendar',
+  'notebook', 'messages', 'chevron-down', 'crown', 'medal', 'more', 'menu', 'wrench',
+  'radio', 'receipt', 'wallet', 'lock', 'message', 'ticket', 'fingerprint', 'star-on',
+] as const;
 
-export type IconName = keyof typeof ICON_PATHS;
+type IconAssetName = typeof ICON_ASSET_NAMES[number];
+export type IconName = Exclude<IconAssetName, 'star-on'>;
+
+const iconFiles = import.meta.glob<string>('../assets/ui-icons/*.svg', {
+  eager: true, import: 'default', query: '?raw',
+});
+
+/** 로컬 SVG의 한 path와 표시 속성을 한 번 읽어 인라인 SVG로 그린다. */
+function readIcon(name: IconAssetName) {
+  const source = iconFiles[`../assets/ui-icons/${name}.svg`];
+  if (!source) throw new Error(`Missing UI icon: ${name}.svg`);
+
+  const svg = source.trim().match(/^<svg\b[^<>]*\bviewBox="0 0 24 24"[^<>]*>\s*<path\b([^<>]*)\/>\s*<\/svg>$/);
+  if (!svg?.[1]) throw new Error(`Invalid UI icon: ${name}.svg`);
+  const attributes: Record<string, string> = Object.fromEntries(Array.from(
+    svg[1].matchAll(/([a-z-]+)="([^"]+)"/g), match => [match[1], match[2]],
+  ));
+  const {
+    d, fill, stroke, 'stroke-width': width, 'stroke-linecap': strokeLinecap,
+    'stroke-linejoin': strokeLinejoin, ...extra
+  } = attributes;
+  const strokeWidth = Number(width);
+  if (!d || (fill !== 'none' && fill !== 'currentColor') ||
+    (stroke !== 'none' && stroke !== 'currentColor') || !Number.isFinite(strokeWidth) || strokeWidth <= 0 ||
+    strokeLinecap !== 'round' || strokeLinejoin !== 'round' || Object.keys(extra).length) {
+    throw new Error(`Invalid path in UI icon: ${name}.svg`);
+  }
+  return { d, fill, stroke, strokeWidth, strokeLinecap, strokeLinejoin } as const;
+}
+
+const iconPaths = new Map(ICON_ASSET_NAMES.map(name => [name, readIcon(name)]));
 
 export function Icon({ name, on, size = 24, className }: { name: IconName; on?: unknown; size?: number; className?: string }) {
-  const fastForward = name === 'fast-forward';
+  const asset = name === 'star' && on ? 'star-on' : name;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className ? `icon ${className}` : 'icon'} aria-hidden="true" data-on={String(on)}>
-      <path d={ICON_PATHS[name]} fill={fastForward || (name === 'star' && on) ? 'currentColor' : 'none'} stroke={fastForward ? 'none' : 'currentColor'} strokeWidth={name === 'more' ? 3 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
+      <path {...iconPaths.get(asset)} />
     </svg>
   );
 }

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
-import { checkLayout } from './lib/ui-layout.mjs';
+import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
 
 const local = { host: '127.0.0.1', port: 0 };
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/scheduled-company-news');
@@ -250,8 +250,10 @@ async function firstDay(width, buy) {
   await waitFor(includes(`${article} .company-announcement`, planned));
   assert.equal(await browser.eval(includes(article, official) + ' || false'), false);
   await checkArtwork(width, 'rumor', 'heatCam');
+  const radio = await checkIcon(browser, `${article} .ui-header .icon`, 'radio', { size: 22, color: 'rgb(255, 255, 255)' });
   if (width === 320) {
-    assert.equal(await browser.eval(`getComputedStyle(${select(`${article} .ui-header .icon`)}).color`), 'rgb(255, 255, 255)');
+    assert.ok(radio.bounds.every(value => Math.abs(value - 18) < 1), '320px 속보 머리줄의 실제 아이콘 크기는 약 18px');
+    console.log(`PASS 320px 흰 전파 아이콘 · ${radio.bounds.map(value => value.toFixed(1)).join('×')}px`);
     await checkReading({ label: 'news', root: article, body: '.news-article', footer: '.news-actions',
       fonts: [['.hd', 20, 25], ['.why .txt', 16, 23], ['.stg', 14], ['.company-announcement strong', 16]] });
   }
@@ -297,6 +299,7 @@ async function firstDay(width, buy) {
   await advance(1, '18:30');
   if (width === 320) {
     await waitFor(exists(life));
+    await checkIcon(browser, `${life} .ui-header .icon`, 'wallet', { size: 22 });
     if (process.env.NEWS_SHOTS) await browser.shot(resolve(shots, 'life-320.png'));
     await checkReading({ label: 'life', root: life, body: '.scene-event-content', footer: '.btns',
       fonts: [['.title', 20, 25], ['.txt', 16, 23], ['.choice-duration', 14], ['.life-choice-cost', 14]],
@@ -305,14 +308,16 @@ async function firstDay(width, buy) {
   await chooseFirstWeekCard('동기가 저녁을 먹자고 했다', '집에 간다', 'coworker-dinner', 0);
   await advance(90, '20:00');
   await waitFor(includes(`${settle} .company-announcement`, planned));
+  await checkIcon(browser, `${settle} .ui-header-title .icon`, 'receipt', { size: 22 });
   await browser.shot(resolve(shots, `settlement-${width}.png`));
   if (width === 320) {
-    assert.match(await browser.eval(`${select(`${settle} .ui-header-title .icon path`)}.getAttribute('d')`),
-      /^M5 3h14v18.+M8 12l2\.5 2\.5L16 9$/);
     await checkReading({ label: 'settlement', root: settle, body: '.body', footer: '.settle-btns',
       fonts: [['.pnl .big', 24], ['.lab', 16], ['.settle-total > :last-child', 20], ['.say .tx > :last-child', 16]] });
   }
   await press(`${settle} [aria-label="결산 닫기"]`);
+  await waitFor(exists(agenda));
+  await checkIcon(browser, `${agenda} .icon`, 'calendar', { size: 24 });
+  await checkLayout(browser, `${width}px 일정 단추`, { root: '#stage', touch: [agenda] });
   await openAttention();
   await waitFor(includes(`${attention} .company-announcement`, planned));
   await browser.shot(resolve(shots, `attention-waiting-${width}.png`));

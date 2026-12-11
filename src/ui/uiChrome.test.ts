@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Icon, type IconName } from './art.tsx';
 import { ActionButton, ActionLink, CompactFilterButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
 
 describe('공통 화면 부품', () => {
@@ -35,6 +36,20 @@ describe('공통 화면 부품', () => {
     expect(nav).toMatch(/^<nav\b/);
     expect(nav.match(/aria-current="page"/g)).toHaveLength(1);
     expect(toggle).toContain('aria-pressed="false"');
+  });
+
+  it('보조 아이콘에 승인된 SVG와 기존 표시 속성을 적용한다', () => {
+    const render = (name: IconName) => renderToStaticMarkup(createElement(Icon, { name, size: 18, className: 'custom-icon' }));
+    const back = render('back');
+    expect(render('l')).toBe(back);
+    expect(back).toMatch(/<svg width="18" height="18" viewBox="0 0 24 24" class="icon custom-icon" aria-hidden="true" data-on="undefined">/);
+    expect(render('more')).toContain('stroke-width="3"');
+    for (const name of ['gear', 'messages'] as const) {
+      const source = readFileSync(new URL(`../assets/ui-icons/${name}.svg`, import.meta.url), 'utf8');
+      const path = source.match(/<path d="[^"]+"/)?.[0];
+      expect(path).toBeDefined();
+      expect(render(name)).toContain(path);
+    }
   });
 
   it('화면은 공통 스타일을 직접 지정하는 대신 공통 부품을 사용한다', () => {

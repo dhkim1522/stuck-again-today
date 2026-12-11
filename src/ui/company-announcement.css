@@ -1,0 +1,39 @@
+#stage .company-announcement {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: start;
+  color: var(--ink);
+  background: var(--card);
+  border-radius: var(--ui-radius);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#stage .company-announcement .t9,
+#stage .news-published-time {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+#stage .company-announcement time { display: inline-block; }
+#stage .company-announcement :is(time, .company-opening-metrics dd) { font-variant-numeric: tabular-nums; }
+#stage .news-article > .company-announcement { margin-top: 10px; }
+#stage .stock-detail-scroll > .company-announcement { margin: 0 16px 8px; }
+#stage .company-opening-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  margin: 4px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+#stage .company-opening-metrics dt { color: var(--sub); }
+#stage .company-opening-metrics dd { margin: 0; text-align: end; }
+#stage .daily-attention .company-announcement { margin-block: 8px; }
+#stage .daily-attention button.company-announcement {
+  width: 100%;
+  min-height: 44px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+#stage .daily-attention button.company-announcement span { display: block; }

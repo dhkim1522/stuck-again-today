@@ -11,6 +11,7 @@ import { chapterEdition } from '../edition.ts';
 import { Logo } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
+import { AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
@@ -20,6 +21,7 @@ import { recentNews } from './news.ts';
 import { detailedNewsAffectsStock } from './newsImpact.ts';
 import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
+import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
 import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { MONEY } from '../data/money.ts';
@@ -50,6 +52,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const held = new Set(rec.holdings.map((h) => h.stock));
   const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
+  const waiting = game.life ? scheduledAnnouncements(game.world, game.seen, t).filter(({ result }) => !result) : [];
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number }[] = [];
@@ -159,6 +162,8 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
             </span>
             {!firstRumor && <span className={`t11 ${tone(rec.pnl)}`}>{!chapterEdition && '어제보다 '}{pct(rec.pnlRate)}</span>}
           </div>
+          {waiting.map(({ schedule }) => <AnnouncementPending key={schedule.notice.id}
+            schedule={schedule} subject={stockOf(schedule.stock).name} />)}
           {forced.length > 0 && (
             <section className="box px6" aria-label="반대매매">
               <span className="t9 warn-t">반대매매</span>

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { createServer } from 'node:net';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkLayout } from './lib/ui-layout.mjs';
 
 const local = { host: '127.0.0.1', port: 0 };
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/scheduled-company-news');
@@ -14,6 +15,8 @@ const attention = '.daily-attention';
 const article = '.modal.nw';
 const timer = '.hud .clock .crow .t14';
 const settle = '.settle-modal';
+const life = '.life-choice-dialog[aria-label="생활: 동기가 저녁을 먹자고 했다"]';
+const order = '.trade-order';
 const feed = '.news-feed';
 const official = '미래칩스, 큰나라 AI 회사에 메모리 5년 독점 공급';
 const rumor = '미래칩스, 큰나라 AI 회사와 차세대 메모리 공급 협상';
@@ -87,10 +90,91 @@ async function availablePort() {
   });
 }
 
-async function viewAt(width) {
+async function viewAt(width, height = width === 320 ? 568 : 844) {
   await browser.send('Emulation.setDeviceMetricsOverride', {
-    width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: true,
+    width, height, deviceScaleFactor: 1, mobile: true,
   });
+  if (await browser.eval(exists('#stage'))) {
+    await waitFor(`Math.abs(${select('#stage')}.getBoundingClientRect().height - ${height}) < 1`, `${width}×${height} 장면 배치`);
+  }
+}
+
+async function checkReading({ label, root, body, footer, fonts, stress }) {
+  const scroll = select(`${root} ${body}`);
+  const bounds = `[...${select(root)}.querySelectorAll(${JSON.stringify(footer + ' button')})].map(button => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return { x, y, width, height };
+  })`;
+  const checkActions = async (state) => {
+    await checkLayout(browser, `${label} · ${state}`, { root, touch: [`${footer} button`], scroll: [body] });
+    const buttons = await browser.eval(bounds);
+    assert.ok(buttons.every(({ width, height }) => width >= 44 && height >= 44), `${label}: 44px 터치 영역`);
+    if (root === order) {
+      const readable = await browser.eval(`(() => {
+        const title = ${select(`${order} .trade-header .t11b`)};
+        const header = title.closest('.trade-header').getBoundingClientRect();
+        const price = ${select(`${order} .trade-price`)}.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        return [...range.getClientRects()].every(line => line.top >= header.top && line.bottom <= header.bottom &&
+          line.left >= header.left && line.right <= price.left);
+      })()`);
+      assert.ok(readable, `주문 제목이 머리줄 안에서 단가와 겹치지 않음 · ${state}`);
+    }
+    return buttons;
+  };
+
+  await checkActions('320×568 기본');
+  for (const [selector, minSize, minLine] of fonts) {
+    const [size, line] = await browser.eval(`(() => {
+      const stage = ${select('#stage')};
+      const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
+      const style = getComputedStyle(${select(`${root} ${selector}`)});
+      return [parseFloat(style.fontSize) * scale, parseFloat(style.lineHeight) * scale];
+    })()`);
+    assert.ok(size >= minSize - .05 && (!minLine || line >= minLine - .05), `${label} ${selector}: ${size}px / ${line}px`);
+  }
+
+  // 원래 화면을 먼저 확인하고, 150% 글자와 더 짧은 화면에서 스크롤이 생기는 상황을 따로 검증한다.
+  await browser.eval("document.documentElement.style.fontSize = '150%'");
+  let addedContent = false;
+  try {
+    await viewAt(320, 390);
+    if (stress && !await browser.eval(`${scroll}.scrollHeight > ${scroll}.clientHeight`)) {
+      // 짧은 원문도 긴 카드로 재현할 수 있게 본문만 일시적으로 늘린다. 게임 저장에는 쓰지 않는다.
+      await browser.eval(`(() => {
+        const clone = ${select(`${root} ${stress}`)}.cloneNode(true);
+        clone.dataset.readingStress = '';
+        clone.textContent = clone.textContent.repeat(10);
+        ${scroll}.append(clone);
+      })()`);
+      addedContent = true;
+    }
+    const before = await checkActions('320×390 · 글자 150%');
+    if (root === settle) await waitFor(exists(`${settle} .settle-more`), '아래에 결산 내용이 있을 때 표시');
+    const scrolled = await browser.eval(`(() => {
+      const area = ${scroll};
+      area.scrollTop = area.scrollHeight;
+      const panel = ${select(root)};
+      panel.scrollTop = panel.scrollHeight;
+      return {
+        reachedEnd: area.scrollHeight - area.clientHeight - area.scrollTop < 2,
+        scrollTop: area.scrollTop,
+        panelScrollTop: panel.scrollTop,
+      };
+    })()`);
+    assert.ok(scrolled.reachedEnd && scrolled.scrollTop > 0, `${label}: 본문이 끝까지 스크롤됨`);
+    assert.equal(scrolled.panelScrollTop, 0, `${label}: 바깥 패널은 스크롤되지 않음`);
+    assert.deepEqual(await checkActions('본문 끝'), before, `${label}: 스크롤 앞뒤에 버튼 위치 고정`);
+    if (root === settle) await waitFor(`!${exists(`${settle} .settle-more`)}`, '결산 마지막 줄에서 표시 제거');
+    if (process.env.NEWS_SHOTS) await browser.shot(resolve(shots, `${label}-expanded-320.png`));
+  } finally {
+    await browser.eval(`document.querySelector('[data-reading-stress]')?.remove();
+      document.documentElement.style.removeProperty('font-size');
+      ${scroll}.scrollTop = 0;`);
+    await viewAt(320);
+  }
+  console.log(`PASS ${label} · 320px 글자 크기, 본문 스크롤, 하단 44px 조작, 가로 넘침과 가림 검사${addedContent ? ' (확대에서 본문 길이를 늘려 검증)' : ''}`);
 }
 
 async function advance(minutes, clock) {
@@ -128,6 +212,7 @@ async function checkArtwork(width, name, scene) {
       expectedRatio: image.naturalWidth / image.naturalHeight,
       ratio: bounds.width / bounds.height,
       width: bounds.width, textWidth: text.getBoundingClientRect().width,
+      artworkVisible: bounds.top >= text.getBoundingClientRect().top && bounds.bottom <= actions.getBoundingClientRect().top,
       actionsBottom: actions.getBoundingClientRect().bottom,
       buttons: [...actions.querySelectorAll('button')].map(button => button.getBoundingClientRect().height),
     };
@@ -135,6 +220,7 @@ async function checkArtwork(width, name, scene) {
   assert.match(layout.scene, new RegExp(scene));
   assert.ok(Math.abs(layout.width - layout.textWidth) < 1, '원래 기사 본문 폭');
   assert.ok(Math.abs(layout.ratio - layout.expectedRatio) < 0.02, '원본 종횡비');
+  if (name === 'rumor') assert.ok(layout.artworkVisible, '짧은 소문은 그림 전체를 처음부터 표시');
   assert.ok(layout.buttons.every(height => height >= 44), '하단 버튼 터치 높이');
   assert.ok(layout.actionsBottom < (width === 320 ? 568 : 844), '하단 버튼이 화면 안에 있음');
   await browser.shot(resolve(shots, `${name}-${width}.png`));
@@ -159,6 +245,11 @@ async function firstDay(width, buy) {
   await waitFor(includes(`${article} .company-announcement`, planned));
   assert.equal(await browser.eval(includes(article, official) + ' || false'), false);
   await checkArtwork(width, 'rumor', 'heatCam');
+  if (width === 320) {
+    assert.equal(await browser.eval(`getComputedStyle(${select(`${article} .ui-header .icon`)}).color`), 'rgb(255, 255, 255)');
+    await checkReading({ label: 'news', root: article, body: '.news-article', footer: '.news-actions',
+      fonts: [['.hd', 20, 25], ['.why .txt', 16, 23], ['.stg', 14], ['.company-announcement strong', 16]] });
+  }
 
   if (buy) {
     await press('.news-related');
@@ -175,16 +266,47 @@ async function firstDay(width, buy) {
     assert.equal(paid.price, 40_300);
     assert.equal(paid.qty, 5);
     await closePhone();
+  } else if (width === 320) {
+    await press('.news-related');
+    await press('.stock-detail .act.buy');
+    await press(`${order} .trade-quantity input`);
+    await browser.send('Input.insertText', { text: '999999' });
+    await waitFor(includes(`${order} [role="status"]`, '현금이 모자라요.'));
+    assert.equal(await browser.eval(`${select(`${order} .acts button`)}.disabled`), true);
+    await browser.eval(`${select(`${order} .trade-quantity input`)}.select()`);
+    await browser.send('Input.insertText', { text: '5' });
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await waitFor(includes(`${order} .trade-estimate strong`, '201,500원'));
+    await checkReading({ label: 'order', root: order, body: '.trade-order-scroll', footer: '.acts',
+      fonts: [['.trade-header .t11b', 18], ['.trade-quantity-label .t9', 15], ['.trade-estimate strong', 24],
+        ['.trade-order-values .kv:last-child > :last-child', 15]] });
+    if (process.env.NEWS_SHOTS) await browser.shot(resolve(shots, 'order-320.png'));
+    await press(`${order} [aria-label="종목 화면으로"]`);
+    await closePhone();
   } else {
     await closeArticle();
   }
 
   await advance(10 * 60 + 7, '18:29');
   await advance(1, '18:30');
+  if (width === 320) {
+    await waitFor(exists(life));
+    if (process.env.NEWS_SHOTS) await browser.shot(resolve(shots, 'life-320.png'));
+    await checkReading({ label: 'life', root: life, body: '.scene-event-content', footer: '.btns',
+      fonts: [['.title', 20, 25], ['.txt', 16, 23], ['.choice-duration', 14], ['.life-choice-cost', 14]],
+      stress: '.scene-event-content .txt' });
+  }
   await chooseFirstWeekCard('동기가 저녁을 먹자고 했다', '집에 간다', 'coworker-dinner', 0);
   await advance(90, '20:00');
   await waitFor(includes(`${settle} .company-announcement`, planned));
   await browser.shot(resolve(shots, `settlement-${width}.png`));
+  if (width === 320) {
+    assert.match(await browser.eval(`${select(`${settle} .ui-header-title .icon path`)}.getAttribute('d')`),
+      /^M5 3h14v18.+M8 12l2\.5 2\.5L16 9$/);
+    await checkReading({ label: 'settlement', root: settle, body: '.body', footer: '.settle-btns',
+      fonts: [['.pnl .big', 24], ['.lab', 16], ['.settle-total > :last-child', 20], ['.say .tx > :last-child', 16]] });
+  }
   await press(`${settle} [aria-label="결산 닫기"]`);
   await openAttention();
   await waitFor(includes(`${attention} .company-announcement`, planned));

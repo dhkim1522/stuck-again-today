@@ -86,6 +86,7 @@ import { captureEntryInvite, clearEntryInvite, followInvite, pendingInvite, reme
 import { songAt } from './score.ts';
 import './lobby.css';
 import './daily-play.css';
+import './reading-layout.css';
 import { DailyAttention } from './DailyAttention.tsx';
 import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
@@ -240,6 +241,8 @@ export function Stage({ children }: { children: ReactNode }) {
 
       stage.style.setProperty('--stage-height', `${height}px`);
       stage.style.setProperty('--touch-size', `${44 / scale}px`);
+      if (chapterEdition && portrait && scale < 1) stage.style.setProperty('--reading-scale', String(1 / scale));
+      else stage.style.removeProperty('--reading-scale');
       stage.style.transform = `scale(${scale})`;
       stage.toggleAttribute('data-compact', portrait && height < 780);
       if (portrait || keyboardPanel) root.style.height = `${screenHeight}px`;
@@ -285,7 +288,7 @@ export function Stage({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
-    <div id="stage" ref={ref}>
+    <div id="stage" ref={ref} data-chapter-edition={chapterEdition || undefined}>
       {children}
     </div>
   );

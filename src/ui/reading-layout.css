@@ -1,0 +1,263 @@
+/* 세로 화면에서 390칸을 줄여도 이 네 화면의 읽기 크기는 보이는 픽셀을 기준으로 잡는다. */
+#stage[data-chapter-edition] {
+  --reading-title: max(1.375rem, calc(1.25rem * var(--reading-scale, 1)));
+  --reading-body: max(1.125rem, calc(1rem * var(--reading-scale, 1)));
+  --reading-item: max(1.0625rem, calc(.9375rem * var(--reading-scale, 1)));
+  --reading-meta: max(.9375rem, calc(.875rem * var(--reading-scale, 1)));
+  --reading-amount: max(1.75rem, calc(1.5rem * var(--reading-scale, 1)));
+  /* 변환 전 소수점 반올림 뒤에도 보이는 높이가 44px 이상이어야 한다. */
+  --reading-touch: max(44px, calc(var(--touch-size, 44px) + .125px));
+}
+
+#stage[data-chapter-edition] :is(.nw, .life-choice-dialog, .settle-modal) > .ui-header .ui-header-title {
+  font-size: var(--reading-title);
+  overflow-wrap: anywhere;
+}
+
+#stage[data-chapter-edition] :is(.nw .news-article, .life-choice-dialog .scene-event-content, .settle-modal .body):focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: -2px;
+}
+
+/* 속보 */
+#stage[data-chapter-edition] .nw > .ui-header .icon { color: #fff; }
+#stage[data-chapter-edition] .nw .band {
+  padding: 0;
+  margin-block-end: 5px;
+}
+#stage[data-chapter-edition] .nw .band > * {
+  max-inline-size: 100%;
+  font-size: var(--reading-meta);
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .nw .why { gap: 9px; }
+#stage[data-chapter-edition] .nw .why .hd,
+#stage[data-chapter-edition] .life-choice-dialog .title {
+  font-size: var(--reading-title);
+  line-height: 1.25;
+}
+#stage[data-chapter-edition] :is(.nw .why, .life-choice-dialog) .txt {
+  font-size: var(--reading-body);
+  line-height: 1.45;
+}
+#stage[data-chapter-edition] .nw .why .txt { color: var(--ink); }
+#stage[data-chapter-edition] :is(.nw, .settle-modal) .company-announcement .t9 {
+  font-size: var(--reading-item);
+  line-height: 1.35;
+}
+#stage[data-chapter-edition] :is(.nw, .settle-modal) .company-announcement strong.t9 {
+  font-size: var(--reading-body);
+  font-weight: 700;
+}
+#stage[data-chapter-edition] :is(.nw, .settle-modal) .company-announcement time { display: inline; }
+#stage[data-chapter-edition] .nw .company-opening-metrics { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+#stage[data-chapter-edition] .nw .company-announcement .t11b { font-size: var(--reading-title); line-height: 1.25; }
+#stage[data-chapter-edition] .nw .company-intraday-price span { font-size: var(--reading-item); }
+
+/* 생활 선택 */
+#stage[data-chapter-edition] .life-choice-dialog {
+  overflow: hidden;
+}
+#stage[data-chapter-edition] .life-choice-dialog .scene-event-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#stage[data-chapter-edition] .life-choice-dialog .scene-event-content > * { flex: none; }
+#stage[data-chapter-edition] .life-choice-dialog .life-illustration {
+  /* 그림이 들어오는 동안 선택 버튼이 움직이지 않도록 자리를 먼저 잡는다. */
+  width: 100%;
+  aspect-ratio: 9 / 4;
+  object-fit: contain;
+}
+#stage[data-chapter-edition] .life-choice-dialog .life-card-details {
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+}
+#stage[data-chapter-edition] .life-choice-dialog .life-card-details dt {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .life-choice-dialog :is(.life-card-details .t9, .money .t9, .scene-event-content > .warn-t) {
+  font-size: var(--reading-item);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .life-choice-dialog :is(.money .t11, .life-card-detail-emphasis) {
+  font-size: var(--reading-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .life-choice-dialog :is(.choice-meta .sub, .choice-duration, .life-choice-cost) {
+  font-size: var(--reading-meta);
+  line-height: 1.25;
+}
+#stage[data-chapter-edition] .life-choice-dialog .choice-duration {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+#stage[data-chapter-edition] .life-choice-dialog > .btns {
+  flex: none;
+  padding: 8px 14px 12px;
+  border-block-start: 1px solid var(--line);
+  background: var(--ui-header);
+}
+#stage[data-chapter-edition] :is(.nw .news-actions, .life-choice-dialog > .btns, .settle-modal .settle-btns) .ui-action {
+  min-width: 0;
+  min-height: var(--reading-touch);
+  height: auto;
+  padding: 6px 4px 8px;
+  font-size: var(--reading-item);
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 20시 결산 */
+#stage[data-chapter-edition] .settle-modal {
+  inset-inline: 12px;
+  overflow: hidden;
+}
+#stage[data-chapter-edition] .settle-modal .body {
+  padding: 12px 18px 16px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .settle-modal .t9 {
+  font-size: var(--reading-item);
+  line-height: 1.3;
+}
+#stage[data-chapter-edition] .settle-modal .top .sub,
+#stage[data-chapter-edition] .settle-modal :is(.tag, .choice-duration) { font-size: var(--reading-meta); }
+#stage[data-chapter-edition] .settle-modal .pnl .big {
+  font-size: var(--reading-amount);
+  line-height: 1.1;
+}
+#stage[data-chapter-edition] .settle-modal .pnl .big small { font-size: .8em; }
+#stage[data-chapter-edition] .settle-modal :is(.settle-pnl-label, .lab, .box > .warn-t) {
+  color: var(--ink);
+  font-size: var(--reading-body);
+  font-weight: 700;
+}
+#stage[data-chapter-edition] .settle-modal .box > .warn-t { color: var(--sun); }
+#stage[data-chapter-edition] .settle-modal :is(.say, .box) {
+  border-radius: var(--ui-radius);
+  clip-path: none;
+}
+#stage[data-chapter-edition] .settle-modal .say {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+  padding: 10px;
+}
+#stage[data-chapter-edition] .settle-modal .say canvas { width: 20px; height: auto; }
+#stage[data-chapter-edition] .settle-modal .say .tx { display: contents; }
+#stage[data-chapter-edition] .settle-modal .say .tx > :last-child {
+  grid-column: 1 / -1;
+  font-size: var(--reading-body);
+  line-height: 1.4;
+}
+#stage[data-chapter-edition] .settle-modal .settle-group { display: grid; gap: 3px; }
+#stage[data-chapter-edition] .settle-modal .r { gap: 6px; min-height: 28px; }
+#stage[data-chapter-edition] .settle-modal .r .nm { white-space: normal; }
+#stage[data-chapter-edition] .settle-modal .r > :last-child:not(.nm) {
+  max-inline-size: 62%;
+  white-space: normal;
+  text-align: end;
+}
+#stage[data-chapter-edition] .settle-modal :is(.r .t11, .forced-sale .t11, .settle-expense .t11, .pnl .t11, .life-continuity strong) {
+  font-size: var(--reading-body);
+  line-height: 1.3;
+}
+#stage[data-chapter-edition] .settle-modal .judgment-rate { font-size: var(--reading-body); font-weight: 700; }
+#stage[data-chapter-edition] .settle-modal .settle-assets {
+  gap: 4px;
+  padding: 9px 0 2px;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+#stage[data-chapter-edition] .settle-modal .kv { gap: 4px 10px; }
+#stage[data-chapter-edition] .settle-modal .kv > span:first-child { flex: 1; margin: 0; white-space: normal; }
+#stage[data-chapter-edition] .settle-modal .kv > span:last-child { max-inline-size: 72%; text-align: end; }
+#stage[data-chapter-edition] .settle-modal .settle-total .t11 {
+  font-size: var(--reading-title);
+  font-weight: 750;
+  line-height: 1.15;
+}
+.settle-content-end { height: 1px; margin-block-start: -12px; }
+#stage[data-chapter-edition] .settle-modal .settle-btns { position: relative; }
+.settle-btns:has(> .settle-more)::before {
+  content: '';
+  position: absolute;
+  inset: auto 1px 100%;
+  height: 28px;
+  background: linear-gradient(transparent, var(--sheet) 85%);
+  pointer-events: none;
+}
+.settle-more {
+  position: absolute;
+  inset-inline-start: calc(50% - 8px);
+  bottom: 100%;
+  color: var(--sub);
+  pointer-events: none;
+}
+
+/* 매수·매도 주문 */
+#stage[data-chapter-edition] .sheet > .trade-order > .trade-header { height: auto; }
+#stage[data-chapter-edition] .trade-order .trade-header .t11b {
+  font-size: max(1.25rem, calc(1.125rem * var(--reading-scale, 1)));
+  line-height: 1.2;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .trade-order .trade-header .ui-header-actions { max-inline-size: 42%; }
+#stage[data-chapter-edition] .trade-order .trade-price { text-align: end; white-space: normal; }
+#stage[data-chapter-edition] .trade-order :is(.trade-price, .trade-quantity-field > span) {
+  font-size: var(--reading-meta);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .trade-order :is(.trade-quantity-label .t9, .order-options button, .trade-risk .t9) {
+  font-size: var(--reading-item);
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .trade-order .trade-quantity-label > span:first-child { color: var(--ink); font-weight: 700; }
+#stage[data-chapter-edition] .trade-order .trade-quantity-field input { font-size: var(--reading-title); }
+#stage[data-chapter-edition] .trade-order-summary .kv > span {
+  font-size: var(--reading-item);
+  font-weight: 500;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .trade-order-summary .kv > :first-child { flex: 1; }
+#stage[data-chapter-edition] .trade-order-summary .kv > :last-child { max-inline-size: 69%; }
+#stage[data-chapter-edition] .trade-order-summary .trade-estimate {
+  margin-block-end: 2px;
+  padding-block-end: 6px;
+  border-block-end: 1px solid var(--line);
+}
+#stage[data-chapter-edition] .trade-order-summary .trade-estimate > span { color: var(--ink); }
+#stage[data-chapter-edition] .trade-order-summary .trade-estimate strong {
+  font-size: var(--reading-amount);
+  line-height: 1.1;
+}
+#stage[data-chapter-edition] .trade-order-summary .qwarn {
+  margin-top: 4px;
+  font-size: var(--reading-item);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#stage[data-chapter-edition] .sheet > .trade-order > .acts .act {
+  min-height: var(--reading-touch);
+  height: auto;
+  padding-block: 8px;
+  font-size: var(--reading-body);
+  line-height: 1.25;
+}

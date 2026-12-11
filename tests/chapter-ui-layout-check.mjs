@@ -334,7 +334,7 @@ async function play(page, base, width, height) {
   await page.send('Input.insertText', { text: '1' });
   await keyboard(page, width, height, 'order', 'visual', async () => {
     await visibleAboveKeyboard(page, `${order} input`);
-    await visibleAboveKeyboard(page, `${order} .trade-order-values .kv:nth-last-child(2) strong`);
+    await visibleAboveKeyboard(page, `${order} .trade-estimate strong`);
     await visibleAboveKeyboard(page, `${order} .acts button`);
   });
   assert.ok(await page.eval('document.querySelector(".order-shortcuts").getClientRects().length'), '키보드를 닫으면 빠른 수량 복귀');

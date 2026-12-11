@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { lifeIllustrations } from '../data/lifeIllustrations.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
+import { chapterEdition } from '../edition.ts';
 import { cardText, type CardShown } from '../engine/player.ts';
 import { signedWon, tone } from './format.ts';
 import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
@@ -83,9 +84,9 @@ export function LifeCardModal({
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <Panel className={`modal card-modal scene-event-card${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
+      <Panel className={`modal card-modal scene-event-card life-choice-dialog${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
         <PanelHeader title="생활" icon="wallet" />
-        <div className="scene-event-content">
+        <div className="scene-event-content" tabIndex={chapterEdition ? 0 : undefined}>
           <div className="top">
             {!hasArt && <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />}
             <div className="meta choice-meta">
@@ -108,9 +109,9 @@ export function LifeCardModal({
               <span className="t11">{stockOf(shown.stock).name}</span>
             </div>
           )}
-          {!hasArt && actions}
+          {!chapterEdition && !hasArt && actions}
         </div>
-        {hasArt && actions}
+        {(chapterEdition || hasArt) && actions}
       </Panel>
     </div>
   );

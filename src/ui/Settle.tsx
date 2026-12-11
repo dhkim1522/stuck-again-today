@@ -2,13 +2,13 @@
 // 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 가진 종목의 하루, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
-import { Logo } from './art.tsx';
+import { Icon, Logo } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { AnnouncementPending } from './CompanyAnnouncement.tsx';
@@ -113,8 +113,21 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const [leaving, close] = useLeave(onClose, rec);
   const layer = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLSpanElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLSpanElement>(null);
+  const [hasMore, setHasMore] = useState(false);
   const titleId = useId();
   const active = chapterEdition && !covered;
+  useLayoutEffect(() => {
+    if (!chapterEdition || !body.current || !end.current) return;
+    const observer = new IntersectionObserver(([last]) => {
+      if (last) setHasMore(!last.isIntersecting);
+    }, {
+      root: body.current,
+    });
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, []);
   useBackStep(active && !leaving, 5, () => {
     const root = layer.current;
     if (root && !root.closest('[inert]')) close();
@@ -146,9 +159,9 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
         aria-labelledby={chapterEdition ? titleId : undefined} aria-label={chapterEdition ? undefined : '오늘의 결산'} inert={leaving}>
         <PanelHeader
           title={chapterEdition ? <span ref={title} id={titleId} role="heading" aria-level={2} tabIndex={-1}>오늘의 결산</span> : '오늘의 결산'}
-          icon="chart" closeLabel="결산 닫기" onClose={close}
+          icon={chapterEdition ? 'receipt' : 'chart'} closeLabel="결산 닫기" onClose={close}
         />
-        <div className="body console-dialog-content" tabIndex={chapterEdition ? 0 : undefined}
+        <div ref={body} className="body console-dialog-content" tabIndex={chapterEdition ? 0 : undefined}
           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
           <div className="top">
             <span className="t9 sub">
@@ -156,7 +169,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
             </span>
           </div>
           <div className="pnl">
-            <span className="t9 sub">투자 손익</span>
+            <span className="t9 sub settle-pnl-label">투자 손익</span>
             <span className={`t14 big ${tone(rec.pnl)}`}>
               {rec.pnl > 0 ? '+' : rec.pnl < 0 ? '-' : ''}
               {won(Math.abs(rec.pnl))}
@@ -212,7 +225,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
             </span>
           </div>
           {calls.length > 0 && (
-            <>
+            <div className="settle-group">
               <span className="t9 sub lab">오늘의 판단</span>
               <div className="rows">
                 {calls.map((c) => c.firstRumor ? (
@@ -236,10 +249,10 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           )}
-          <div className="box px6">
-            <div className="kv">
+          <div className="box px6 settle-assets">
+            <div className="kv settle-total">
               <span className="t9 sub">총자산</span>
               <span className="t11">{won(rec.total)}원</span>
             </div>
@@ -265,7 +278,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
             )}
           </div>
           {(otherHoldings.length > 0 || noHoldings) && (
-            <>
+            <div className="settle-group">
               <span className="t9 sub lab">가진 종목의 하루</span>
               <div className="rows">
                 {noHoldings && <span className="t9 sub">가진 종목이 없었어요</span>}
@@ -280,10 +293,10 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
                     </div>
                   ))}
               </div>
-            </>
+            </div>
           )}
           {sold.length > 0 && (
-            <>
+            <div className="settle-group">
               <span className="t9 sub lab">오늘 판 종목</span>
               <div className="rows">
                 {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
@@ -300,10 +313,10 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           )}
           {events.length > 0 && (
-            <>
+            <div className="settle-group">
               <span className="t9 sub lab">오늘 있었던 일</span>
               <div className="rows">
                 {events.slice(0, eventRows).map((e, i) => (
@@ -316,10 +329,12 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           )}
+          {chapterEdition && <span ref={end} className="settle-content-end" aria-hidden="true" />}
         </div>
         <ActionRow className="settle-btns">
+          {hasMore && <Icon name="chevron-down" size={16} className="settle-more" />}
           <ActionButton variant="primary" onClick={close}>
             닫기
           </ActionButton>

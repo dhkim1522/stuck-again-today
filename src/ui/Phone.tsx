@@ -24,7 +24,7 @@ import './broker-trade.css';
 type PhoneStockView = { kind: 'stock'; id: string; news?: NewsEntry; n?: number; fromNewsTab?: boolean };
 export type PhoneView = { kind: 'list' } | PhoneStockView;
 export type PhoneTab = 'mine' | 'discover' | 'news';
-export type DiscoverRoute = { revision: number; related: readonly SectorId[]; sector?: SectorId };
+export type DiscoverRoute = { revision: number; related: readonly SectorId[]; sector?: SectorId; article?: NewsEntry };
 
 export function isPhoneStockDetail(view: PhoneView, tab: PhoneTab): view is PhoneStockView {
   return view.kind === 'stock' && (tab !== 'news' || view.fromNewsTab === true);
@@ -184,9 +184,10 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
           t={t}
           sector={discover.sector}
           related={discover.related}
+          article={discover.article}
           hidden={detail}
           onSectorChange={setDiscoverSector}
-          onOpen={(id) => setView({ kind: 'stock', id })}
+          onOpen={(id) => setView({ kind: 'stock', id, news: discover.article })}
         />
       )}
       {open && detail && (

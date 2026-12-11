@@ -113,7 +113,7 @@ export function EventModal({
   const verdict = verdictOf(item);
   const vText = verdictText(item);
   const own = ownText(item, game.account);
-  const ownBadge = own && (subject?.kind === 'stock' ? '보유 종목' : own);
+  const ownBadge = own && (subject?.kind === 'stock' && own.startsWith('보유 ') ? '보유 종목' : own);
   const rumor = item.tag === '소문';
   const titleSubject = subject && findTitleSubject(item.title, subject.name, subject.kind === 'sector');
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다

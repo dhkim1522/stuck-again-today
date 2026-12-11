@@ -31,7 +31,8 @@ export function nextStop(g: Game, t: GameTime, queued: readonly NewsEntry[] = []
   if (first !== undefined) {
     const candidates = newsBetween(t, end, g.world);
     const waiting = g.life && queued.some(entry => inChapterBreakingQueue(g, entry, t));
-    const news = g.life ? candidates.find(entry => !g.seen.includes(entry.item.id)) : candidates[0];
+    const news = g.life ? candidates.find(entry =>
+      inChapterBreakingQueue(g, entry, { day: t.day, minute: entry.item.minute })) : candidates[0];
     const minute = waiting
       ? Math.max(first, Math.floor(t.minute) + 1)
       : Math.max(first, news?.item.minute ?? Infinity);

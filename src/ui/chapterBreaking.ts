@@ -12,12 +12,20 @@ export interface ChapterBreaking {
   ids: string[];
 }
 
-type Playback = Pick<Game, 'breaking' | 'life' | 'seen'>;
+type Playback = Pick<Game, 'breaking' | 'life' | 'seen' | 'world'>;
+
+function reservedHeadline(game: Playback, day: number) {
+  if (game.breaking?.day !== day || game.breaking.ids.length !== DAILY_LIMIT - 1) return;
+  const { date, news } = game.world.day(day);
+  return news.find(item => item.headline && item.date === date && !game.seen.includes(item.id) &&
+    (!game.life || compareTime({ day, minute: item.minute }, game.life.deadline) < 0));
+}
 
 export function nextChapterBreakingAt(game: Playback, day: number): number | undefined {
   const used = game.breaking?.day === day ? game.breaking : undefined;
   if (used && used.ids.length >= DAILY_LIMIT) return;
-  const minute = used ? used.minute + MIN_GAP : TIME.wakeMinute;
+  const headline = reservedHeadline(game, day);
+  const minute = Math.max(used ? used.minute + MIN_GAP : TIME.wakeMinute, headline?.minute ?? 0);
   const limit = game.life?.deadline;
   if (minute >= TIME.forcedSleepMinute || (limit && compareTime({ day, minute }, limit) >= 0)) return;
   return minute;
@@ -31,8 +39,10 @@ export function validChapterBreaking(v: ChapterBreaking, startDay: number): bool
 }
 
 export function inChapterBreakingQueue(game: Playback, entry: NewsEntry, at: GameTime): boolean {
-  return entry.day === at.day && entry.item.minute <= at.minute && !game.seen.includes(entry.item.id) &&
-    !(game.breaking?.day === at.day && game.breaking.ids.includes(entry.item.id));
+  if (entry.day !== at.day || entry.item.minute > at.minute || game.seen.includes(entry.item.id) ||
+      (game.breaking?.day === at.day && game.breaking.ids.includes(entry.item.id))) return false;
+  const headline = reservedHeadline(game, at.day);
+  return !headline || headline.id === entry.item.id;
 }
 
 export function canOpenChapterBreaking(game: Playback, at: GameTime): boolean {

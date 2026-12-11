@@ -10,6 +10,7 @@ import { dateLabel, pct } from './format.ts';
 import { world as legacyWorld } from './game.ts';
 import { quote, stockOf } from './market.ts';
 import { publishedDayNews } from './marketNews.ts';
+import { primaryNewsStock } from './newsImpact.ts';
 
 /** 소식과, 그 소식이 주가에 반영된 거래일 (주말 소식은 다음 개장일) */
 export interface NewsEntry {
@@ -81,7 +82,8 @@ function average(ids: string[], n: number, t: GameTime, world: GameWorld): numbe
 /** 소식과 함께 보여 줄 움직임 한 줄: 대상 종목, 업종, 시장 전체 */
 export function newsMove(e: NewsEntry, t: GameTime, world = legacyWorld): { label: string; change: number } {
   const { item, day } = e;
-  if (item.stock) return { label: stockOf(item.stock).name, change: changeOn(item.stock, day, t, world) ?? 0 };
+  const stock = primaryNewsStock(item);
+  if (stock) return { label: stockOf(stock).name, change: changeOn(stock, day, t, world) ?? 0 };
   const listed = world.listedOn(world.calendar.dateOf(day));
   if (item.layer === 'industry' && item.sectors[0]) {
     const sec = item.sectors[0];

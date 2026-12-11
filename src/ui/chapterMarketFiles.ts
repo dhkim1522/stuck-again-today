@@ -1,4 +1,4 @@
-import { candidateMarket, lifeMarkets, previousLifeMarkets, sameMarket } from '../data/lifeMarkets.ts';
+import { candidateMarket, lifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, sameMarket } from '../data/lifeMarkets.ts';
 export { firstMarket, lifeMarkets, nextLifeMarket } from '../data/lifeMarkets.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import type { ChapterCheckpoints } from '../engine/chapterMarket.ts';
@@ -31,6 +31,7 @@ async function fetchCandidate(): Promise<MarketFiles> {
 /** 첫 장은 즉시 연다. 검수용 다음 장의 자료는 그 시장을 요청할 때만 읽는다. */
 export function loadChapterMarketFiles(market: ChapterMarket): MarketFiles | Promise<MarketFiles> {
   if (lifeMarkets.some(known => sameMarket(market, known)) ||
+      previousBalancedLifeMarkets.some(known => sameMarket(market, known)) ||
       previousLifeMarkets.some(known => sameMarket(market, known))) return { holidays: HOLIDAYS };
   if (!sameMarket(market, candidateMarket)) throw new Error('Unsupported market');
   loadingCandidate ??= fetchCandidate().finally(() => { loadingCandidate = undefined; });

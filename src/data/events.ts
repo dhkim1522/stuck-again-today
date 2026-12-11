@@ -16,6 +16,7 @@
 // - tag: 화면 딱지 ('소문', '공식 발표', '후속 보도', '해명', '종결')
 // - title, body: {stock}은 대상 종목 이름, {person}은 숨은 이름(people.ts) 중 한 명으로 바뀐다
 // - after: 앞 단계 뒤 며칠(거래일) 뒤에 일어나나 [최소, 최대]. 첫 단계는 무시
+// - headline: 주요 장중 발표에 기존 자동 속보의 한 자리를 남겨 둔다
 // - tradingMinute: 하루 이상 늦게 이어지는 단계의 장중 반영 시각. 비우면 기존 규칙으로 시각을 고른다
 // - hype: 영향표의 몇 배를 "기대감"으로 미리 반영 (선반영). 소문 단계에서 쓴다
 // - unwind: 그동안 쌓인 기대감을 걷어 낸다 (발표·해명 때)
@@ -70,6 +71,7 @@ export interface EventStage {
   body: string;
   after?: [number, number];
   tradingMinute?: number;
+  headline?: true;
   hype?: number;
   unwind?: boolean;
   impact?: number;

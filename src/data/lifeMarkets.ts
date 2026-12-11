@@ -2,7 +2,7 @@ import { ARRIVAL_TEST_MARKET } from '../data/chapterMarkets.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
-import { chapterMarketVersion } from '../engine/checkpoints.ts';
+import { chapterMarketVersion, firstLifeMarketVersion } from '../engine/checkpoints.ts';
 
 function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVersion'>, balanced = false): ChapterMarket {
   return { seed, startDate, entryDate, dataVersion: chapterMarketVersion(seed, startDate, HOLIDAYS, balanced) };
@@ -21,7 +21,10 @@ const lifeMarketDates = [FIRST_CHAPTER, ...[2032, 2042, 2052, 2064].map(year => 
   return { seed: 'life-' + year, startDate: date(monday), entryDate: date(monday + 7) };
 })];
 export const previousBalancedLifeMarkets = lifeMarketDates.map(market => withVersion(market, true));
-export const lifeMarkets = [...previousBalancedLifeMarkets];
+export const lifeMarkets = [
+  { ...previousBalancedLifeMarkets[0]!, dataVersion: firstLifeMarketVersion(HOLIDAYS) },
+  ...previousBalancedLifeMarkets.slice(1),
+];
 export const previousLifeMarkets = lifeMarketDates.map(market => withVersion(market));
 export const candidateMarket = withVersion(ARRIVAL_TEST_MARKET);
 

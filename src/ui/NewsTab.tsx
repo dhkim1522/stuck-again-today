@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
 import { dateLabel, newsTag, pct, tone } from './format.ts';
 import type { Game } from './game.ts';
-import { stockOf } from './market.ts';
+import { affectsOrder } from './breaking.ts';
 import { CompactFilterButton } from './UiChrome.tsx';
 import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
 
@@ -16,9 +16,10 @@ export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; 
     if (!hidden && lastArticle.current?.isConnected) lastArticle.current.focus({ preventScroll: true });
   }, [hidden]);
   const held = Object.keys(game.account.holdings);
-  const heldSectors = new Set(held.map((id) => stockOf(id).sector));
-  const relevant = (e: NewsEntry) =>
-    e.item.stock ? held.includes(e.item.stock) : e.item.layer === 'macro' || e.item.sectors.some((s) => heldSectors.has(s));
+  const relevant = (e: NewsEntry) => {
+    if (!e.item.impact && e.item.layer === 'macro' && !e.item.stock) return true;
+    return held.some((id) => affectsOrder(e.item, id));
+  };
   const groups = recentNews(t, undefined, game.world)
     .map((g) => ({ ...g, items: mine ? g.items.filter(relevant) : g.items }))
     .filter((g) => g.items.length);

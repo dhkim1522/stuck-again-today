@@ -30,6 +30,8 @@ export interface NewsItem {
   date: string;
   /** 그날 0시부터 센 분 */
   minute: number;
+  /** 자동 속보가 이 장중 발표를 위해 한 자리를 남겨 둔다. */
+  headline?: true;
   /** 개별 기업 이야기의 대상 종목 */
   stock?: string;
   /** 영향표에 있는 업종 (크게 움직이는 순) */
@@ -262,6 +264,7 @@ export function createEventSource(
           body: fill(text.body, target, person),
           date,
           minute: timing === 'barClose' ? publicationMinute(newsMinute, date, ctx.date, out) : newsMinute,
+          ...(stage.headline && { headline: true as const }),
           stock,
           sectors,
           direction: Math.sign(dir),

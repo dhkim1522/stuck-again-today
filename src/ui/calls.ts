@@ -1,11 +1,13 @@
 // 첫날에 본 소문과 기업 속보에서 체결한 주문을 20시 결산의 "오늘의 판단"에 보여 준다.
 // 이전 저장의 매수·매도 선택과 지켜봄 기록도 같은 형식으로 읽는다.
 
+import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { firstDayRumor } from './firstDay.ts';
 import { save, type Game } from './game.ts';
 import type { NewsEntry } from './news.ts';
+import { detailedNewsAffectsStock } from './newsImpact.ts';
 
 export type CallKind = 'buy' | 'sell' | 'watch';
 
@@ -26,14 +28,16 @@ export interface Call {
 const KEEP_DAYS = 10;
 
 function saveCall(g: Game, call: Call): void {
-  const rest = (g.calls ?? []).filter((c) => c.news !== call.news && c.day > call.day - KEEP_DAYS);
+  const rest = (g.calls ?? []).filter((c) => (c.news !== call.news || c.stock !== call.stock) && c.day > call.day - KEEP_DAYS);
   g.calls = [...rest, call];
   save(g);
 }
 
 /** 체결 뒤 오늘의 판단을 남긴다. 이전 저장에 있던 미체결 판단도 체결가를 반영한다. */
 export function traded(g: Game, stock: string, side: 'buy' | 'sell', price: number, t: GameTime, news?: NewsEntry): void {
-  if (news?.item.stock === stock && news.day === t.day) {
+  const details = news?.item.impact;
+  const tradedStock = details && STOCKS.find(s => s.id === stock);
+  if (news?.day === t.day && (details && tradedStock ? detailedNewsAffectsStock(details, tradedStock) : news.item.stock === stock)) {
     saveCall(g, { day: t.day, news: news.item.id, stock, kind: side, price, done: true });
     return;
   }

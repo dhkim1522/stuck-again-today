@@ -10,6 +10,7 @@ import type { Account } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
 import { quote, stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
+import { detailedNewsAffectsStock } from './newsImpact.ts';
 
 export type Verdict = 'good' | 'bad' | 'none';
 const TPL = new Map(EVENTS.map((e) => [e.id, e]));
@@ -21,6 +22,7 @@ const STRONG_MARKET_IMPACT = 0.025;
  * 영향표가 빈 사건(세력 소식)은 방향만.
  */
 export function verdictOf(item: NewsItem): Verdict {
+  if (item.impact) return item.impact.direction > 0 ? 'good' : item.impact.direction < 0 ? 'bad' : 'none';
   const imp = TPL.get(item.template)?.impact ?? {};
   let base: number | undefined;
   if (item.layer === 'company') base = imp.target;
@@ -40,14 +42,12 @@ export function verdictText(item: NewsItem): string {
 /** 이 사건으로 움직이는 내 종목 (종목 사건은 그 종목, 업종 사건은 영향표의 업종들, 시장 전체는 가진 것 모두) */
 function myStocks(item: NewsItem, a: Account): string[] {
   const held = Object.keys(a.holdings).filter((id) => (a.holdings[id]?.qty ?? 0) > 0);
-  if (item.stock) return held.filter((id) => id === item.stock);
-  if (item.layer === 'macro') return held;
-  return held.filter((id) => item.sectors.includes(stockOf(id).sector));
+  return held.filter((id) => affectsOrder(item, id));
 }
 
 /** 머리띠 오른쪽 끝 보유 딱지: "보유 12주" / "내 종목 1개" / 없으면 빈 글 */
 export function ownText(item: NewsItem, a: Account): string {
-  if (item.stock) {
+  if (item.stock && (!item.impact || !item.impact.market && !item.impact.sectors.length && Object.keys(item.impact.stocks).length === 1)) {
     const q = a.holdings[item.stock]?.qty ?? 0;
     return q > 0 ? `보유 ${q.toLocaleString('ko-KR')}주` : '';
   }
@@ -57,6 +57,7 @@ export function ownText(item: NewsItem, a: Account): string {
 
 /** 종목 직접 소식, 관련 업종 소식, 시장 전체 소식은 주문에 영향을 줄 수 있다. */
 export function affectsOrder(item: NewsItem, stock: string): boolean {
+  if (item.impact) return detailedNewsAffectsStock(item.impact, stockOf(stock));
   if (item.stock) return item.stock === stock;
   return item.layer === 'macro' || item.sectors.includes(stockOf(stock).sector);
 }
@@ -72,6 +73,7 @@ export function subjectOf(item: NewsItem): { kind: 'stock' | 'sector'; name: str
 /** 표시 우선순위: 큰 사건, 보유 종목과 관련된 소식, 그 밖의 사건 순서. */
 export function newsPriority(e: NewsEntry, a: Account, t: GameTime, world = legacyWorld): 1 | 2 | 3 {
   const { item } = e;
+  if (item.headline) return 3;
   if (item.tag === '공식 발표' && item.layer === 'macro') {
     const template = TPL.get(item.template);
     const stage = template?.stages[item.stage];

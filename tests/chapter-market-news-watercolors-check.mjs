@@ -1,4 +1,4 @@
-// Verify the market close reports and four watercolor outcomes in the chapter release build.
+// Verify market close reports, watercolor outcomes, and the AI investment story in the chapter release build.
 //   npm run build:chapters
 //   node tests/chapter-market-news-watercolors-check.mjs
 // NEWS_SITE=<deployed 2.0 URL> repeats against that origin; NEWS_SHOTS selects captures (defaults to tests/out).
@@ -108,7 +108,7 @@ async function launchState(date, minute, width) {
 
 const outcomes = [
   { date: '2026-01-29', stock: '우주전자', title: '우주전자, 발열 시험 탈락 발표 뒤 마감', body: '종가는 133,800원으로 전 거래일보다 13,700원(-9.3%) 내렸다.', change: '-9.3%', close: 133800, scene: 'memoryReturn', alt: /붉은 꼬리표.*반송/ },
-  { date: '2026-02-27', stock: '로봇친구', title: '로봇친구, 로봇 500대 수주한 날 마감', body: '종가는 13,440원으로 전 거래일보다 2,720원(+25.4%) 올랐다.', change: '+25.4%', close: 13440, scene: 'robotFleet', alt: /물류센터.*운반 로봇/ },
+  { date: '2026-02-27', stock: '로봇친구', title: '로봇친구, 로봇 500대 수주한 날 마감', body: '종가는 12,410원으로 전 거래일보다 2,510원(+25.4%) 올랐다.', change: '+25.4%', close: 12410, scene: 'robotFleet', alt: /물류센터.*운반 로봇/ },
   { date: '2026-07-31', stock: '미래칩스', title: '미래칩스, 메모리 공급 계약 발표 뒤 마감', scene: 'memoryShipment', alt: /메모리 모듈 트레이.*출하 상자/ },
   { date: '2026-08-28', stock: '로봇친구', title: '로봇친구, 시범 운행 해명 뒤 마감', scene: 'robotTrialReturn', alt: /빈 통로.*로봇 한 대.*반환 상자/ },
 ];
@@ -136,12 +136,12 @@ try {
     const loaded = await loadChapter();
     if (!loaded.ok || loaded.progress.phase !== 'playing') throw new Error('뉴스 검수 저장 상태 오류');
     const calendar = result.session.game.world.calendar;
-    const dates = ['2026-01-14', '2026-01-29', '2026-02-27', '2026-07-31', '2026-08-28'];
+    const dates = ['2026-01-14', '2026-01-20', '2026-01-22', '2026-01-23', '2026-01-29', '2026-02-27', '2026-07-31', '2026-08-28'];
     return { progress: loaded.progress, dayIndexes: Object.fromEntries(dates.map(date => [date, calendar.indexOf(date)])) };
   })()`);
   fixtureProgress = fixture.progress;
   dayIndexes = fixture.dayIndexes;
-  await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: 'Date.now = () => 1800000000000;' });
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: 'Date.now = () => Number(sessionStorage.newsCheckTime ?? 1800000000000);' });
 
   // 15:30 has no report; at 15:31 the matching close report appears exactly once.
   for (const entry of [outcomes[0], outcomes[1]]) {
@@ -193,6 +193,49 @@ try {
     }
     await press('.stock-detail [aria-label="뉴스 목록으로"]');
     await waitFor('!!document.querySelector(".news-feed") && !document.querySelector(".stock-detail")', '뉴스 목록 복귀');
+  }
+
+  const aiArticles = [
+    { date: '2026-01-20', minute: 621, width: 390, title: '생각회로, AI 가속기 공급 계약', scene: 'cleanRoom', direction: '▲ 호재' },
+    { date: '2026-01-22', minute: 671, width: 390, title: 'AI 구독 늘자 서버 사용량도 증가', scene: 'earningsDesk', direction: '▲ 호재' },
+    { date: '2026-01-23', minute: 801, width: 320, title: '클라우드 업체, 2차 설비 발주 철회', scene: 'ai-order-cancelled', direction: '▼ 악재' },
+  ];
+  for (const entry of aiArticles) {
+    const cancelling = entry.scene === 'ai-order-cancelled';
+    await launchState(entry.date, entry.minute - Number(cancelling), entry.width);
+    if (cancelling) {
+      const matchingTitle = `[...document.querySelectorAll('.news-feed-title')].some(node => node.textContent === ${JSON.stringify(entry.title)})`;
+      assert.equal(await browser.eval(matchingTitle), false, '13:20에는 취소 기사를 공개하지 않음');
+      await browser.eval('sessionStorage.newsCheckTime = "1800000001000"');
+      await waitFor(`document.querySelector('.modal.nw .hd')?.textContent === ${JSON.stringify(entry.title)}`, '13:21 자동 취소 속보');
+      await press('.modal.nw .news-actions button', ['닫기']);
+      await waitFor('!document.querySelector(".modal.nw")', '자동 속보 닫기');
+      await waitFor(matchingTitle, '취소 기사가 뉴스 탭에도 남음');
+    }
+    await press('.news-feed button.news', [entry.title]);
+    const image = await waitFor(`(() => {
+      const img = document.querySelector('.modal.nw img');
+      return img?.complete && img.naturalWidth > 0 ? { src: img.currentSrc, alt: img.alt } : null;
+    })()`, `${entry.title} 수채화 디코딩`);
+    assert.match(image.src, new RegExp(entry.scene));
+    assert.equal(await browser.eval("document.querySelector('.modal.nw .vd')?.textContent"), entry.direction);
+    if (!cancelling) continue;
+    assert.match(image.alt, /빈 증설 서버 랙.*기존 서버/);
+    const body = await browser.eval("document.querySelector('.modal.nw .txt')?.textContent");
+    assert.match(body, /생각회로의 1차 공급은 이어진다/);
+    await browser.shot(resolve(shots, 'ai-order-cancelled-320.png'));
+
+    await press('.news-related');
+    await waitFor('!!document.querySelector(".discover-list .row")', '취소 기사 관련 종목 목록');
+    const names = await browser.eval(`[...document.querySelectorAll('.discover-list .row .nm .t11')].map(node => node.textContent).sort()`);
+    assert.deepEqual(names, ['깨비AI', '로봇친구', '생각회로']);
+    await browser.shot(resolve(shots, 'ai-order-affected-stocks-320.png'));
+    await press('.discover-list button.row', ['깨비AI']);
+    await waitFor("document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === '깨비AI'", '깨비AI 종목 상세');
+    assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastPrice"), '8470');
+    assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastMinute"), '801');
+    assert.equal(await browser.eval("document.querySelector('.stock-news .tt')?.textContent"), entry.title);
+    await browser.eval('sessionStorage.removeItem("newsCheckTime")');
   }
 
   // The Jan 14 disclosure is after midnight, so there is no same-day close report.

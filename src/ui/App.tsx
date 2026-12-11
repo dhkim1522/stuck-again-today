@@ -858,7 +858,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const [discover, setDiscover] = useState<DiscoverRoute>({ revision: 0, related: [] });
   const nav: PhoneNav = {
     open, setOpen, tab, setTab, view, setView, discover,
-    setDiscoverSector: (sector) => setDiscover((last) => ({ ...last, sector })),
+    setDiscoverSector: (sector) => setDiscover((last) => ({ ...last, sector, article: undefined })),
   };
   // 뒤로 가기(브라우저·안드로이드): 종목 화면 → 목록 → 폰 닫기, 수첩·설정 닫기. 게임 페이지를 떠나지 않는다 (backstep.ts)
   useBackStep(open, 1, () => setOpen(false));
@@ -2278,7 +2278,7 @@ export function Play({ game, firstMorning, onLobby }: {
             if (firstDayNews) setFirstDayPhase(game, 'trade');
             setShown(null);
             setOpen(true);
-            if (item.stock) {
+            if (item.stock && !item.impact) {
               const fromNewsTab = chapterEdition && shown.fromNewsTab && open && tab === 'news';
               if (!fromNewsTab) setTab('mine');
               setView({ kind: 'stock', id: item.stock, news: shown.preview ? undefined : shown.entry, n: Date.now(), fromNewsTab });
@@ -2288,7 +2288,8 @@ export function Play({ game, firstMorning, onLobby }: {
               setDiscover((last) => ({
                 revision: last.revision + 1,
                 related: item.sectors,
-                sector: item.layer === 'industry' ? item.sectors[0] : undefined,
+                sector: item.layer === 'industry' && !item.impact ? item.sectors[0] : undefined,
+                article: item.impact ? shown.entry : undefined,
               }));
             }
           }}

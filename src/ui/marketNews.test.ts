@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eventArtFor } from '../data/eventArt.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
 import { openChapterMarket, prepareChapterCheckpoints } from '../engine/chapterMarket.ts';
 import { nextDailyStop } from '../engine/dailyStop.ts';
@@ -25,12 +25,14 @@ const findReports = (news: readonly NewsItem[]) => news.filter(item => item.id.e
 
 describe('결과가 발표된 거래일의 마감 보도', () => {
   const market = lifeMarkets[0]!;
-  const { world, entryDay } = openChapterMarket(market, HOLIDAYS);
+  const { world } = openChapterMarket(market, HOLIDAYS);
 
   it.each([
-    ['2026-01-29', 'woozu-elec', '2026-01-23-c2:lost', 468, 147_500, 133_800, 134_300, '13,700원(-9.3%) 내렸다'],
-    ['2026-02-27', 'robot-chingu', '2026-02-21-c0:signed', 571, 10_720, 13_440, 13_280, '2,720원(+25.4%) 올랐다'],
-  ] as const)('공개 시각 이후에만 표시하고 같은 날짜 %s의 정규장 종가를 인용한다', (date, stock, id, minute, base, price, after, move) => {
+    ['2026-01-29', 'woozu-elec', '2026-01-23-c2:lost', 468, 147_500, 133_800, 134_300, '13,700원(-9.3%) 내렸다', market],
+    ['2026-02-27', 'robot-chingu', '2026-02-21-c0:signed', 571, 9_900, 12_410, 12_270, '2,510원(+25.4%) 올랐다', market],
+    ['2026-02-27', 'robot-chingu', '2026-02-21-c0:signed', 571, 10_720, 13_440, 13_280, '2,720원(+25.4%) 올랐다', previousBalancedLifeMarkets[0]!],
+  ] as const)('공개 시각 이후에만 표시하고 같은 날짜 %s의 정규장 종가를 인용한다', (date, stock, id, minute, base, price, after, move, settings) => {
+    const { world, entryDay } = openChapterMarket(settings, HOLIDAYS);
     const day = world.calendar.indexOf(date);
     const before = { day, minute: close };
     const at = { day, minute: publish };

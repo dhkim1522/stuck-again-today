@@ -49,3 +49,5 @@
 - [PR #157](https://github.com/dhkim1522/stuck-again-today/pull/157) 병합 커밋 `6b00621`의 공개 게임 Worker는 `1c093064-ca6a-4f4d-9a9b-fbcfa8fdce26`, 공개 API Worker는 `e304bec3-f966-4e3d-8b5a-3cc18b0d41b4`다. 새 시장 식별값은 `16b4f-1d7e9f23196647b77bf5c2220ab9c84b`다.
 - 공개 루트 HTML, 서비스 워커, 두 스크립트와 취소 수채화가 출시 후보와 정확히 일치했다. 공개 API의 시각과 최신 시장 랭킹 조회가 응답했다.
 - 공개 Chrome에서 `NEWS_SITE`를 지정한 `chapter-market-news-watercolors-check.mjs`와 `chapter-scheduled-company-news-check.mjs`를 모두 통과했다. AI 공개 경계, 관련 종목, 수채화와 분봉, 미래칩스 실제 매수·관망, 잠자기와 이어하기를 확인했다. 로컬 증거는 `tests/out/market-shock-public/`과 `tests/out/market-shock-public-company/`에 있다. 실기기 브라우저와 소리의 청감은 별도 검수 항목이다.
+
+후속 사건 2~10의 공개 반영과 현재 새 시장의 일정은 [시장 사건 열 편 인수인계](market-shock-series.md)를 참고한다. 이 문서의 AI 단독 시장은 기존 저장에서 재현한다.

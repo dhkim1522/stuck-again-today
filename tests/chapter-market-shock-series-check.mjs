@@ -1,0 +1,486 @@
+// npm run build:chapters && node tests/chapter-market-shock-series-check.mjs
+// NEWS_SITE targets a deployed 2.0 build. NEWS_BUILD and NEWS_SHOTS override local paths.
+// NEWS_QUICK=1 covers currency swap and the full holiday route. A series id selects just that series.
+import assert from 'node:assert/strict';
+import { access } from 'node:fs/promises';
+import { createServer as createPortProbe } from 'node:net';
+import { resolve } from 'node:path';
+import { createServer, preview } from 'vite';
+import { launch, sleep } from './lib/chrome.mjs';
+
+const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
+const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/market-shock-series');
+const site = process.env.NEWS_SITE ? new URL(process.env.NEWS_SITE).href : null;
+const quick = process.env.NEWS_QUICK;
+const endpoint = { host: '127.0.0.1', port: 0 };
+const initialReal = 1_800_000_000_000;
+const clockKey = 'market-shock-series-check-time';
+const news = '.news-feed:not([hidden])';
+const discovery = '.discover-list:not([hidden])';
+const detail = '.stock-detail';
+const chart = '.stock-chart-canvas';
+const article = '.modal.nw';
+const database = 'stuck-again-today-chapters';
+const marketClosure = 'emergency-market-reopen';
+const closureAnchor = '2064-07-07';
+const closedDate = '2064-07-08';
+const reopenedDate = '2064-07-09';
+
+const events = [
+  { id: 'currency-swap', chapter: 1, anchor: '2026-04-07', stages: [
+    { offset: 0, at: 680, title: '통화스와프 전격 발표', art: 'govBrief', stocks: { 동현증권: 1, 제비항공: 1, 미래칩스: 0 } },
+  ] },
+  { id: 'credit-crunch', chapter: 2, anchor: '2032-03-08', stages: [
+    { offset: 4, at: 790, title: '비상장 금융사 파산', art: 'earningsMiss', stocks: { 금고저축은행: -1, 든든금융: -1 } },
+  ] },
+  { id: 'battery-orders', chapter: 2, anchor: '2032-07-06', stages: [
+    { offset: 5, at: 620, title: '완성차 업체, 공급 발주 확정', art: 'flagSite', stocks: { 번개배터리: 1, 양극소재: 1 } },
+  ] },
+  { id: 'travel-reopening', chapter: 3, anchor: '2042-03-04', stages: [
+    { offset: 2, at: 705, title: '이동 제한 조치 발표', art: 'govBrief', stocks: { 제비항공: -1, 진단키트나라: 1 } },
+    { offset: 10, at: 680, title: '여행·공연 예약 다시 늘어', art: 'vacationCalendar', stocks: { 제비항공: 1, 진단키트나라: -1 } },
+  ] },
+  { id: 'export-permits', chapter: 3, anchor: '2042-07-08', stages: [
+    { offset: 0, at: 670, title: '수출 허가 전격 재개', art: 'memoryShipment', stocks: { 미래칩스: 1, 힘찬자동차: 1 } },
+  ] },
+  { id: 'oil-supply-shock', chapter: 4, anchor: '2052-03-05', stages: [
+    { offset: 2, at: 685, title: '기상 악화로 원유 터미널 중단', art: 'oilSign', stocks: { 큰바다정유: 1, 푸른하늘항공: -1 } },
+    { offset: 5, at: 780, title: '비축유 방출 발표', art: 'govBrief', stocks: { 큰바다정유: -1, 푸른하늘항공: 1 } },
+  ] },
+  { id: 'index-inclusion', chapter: 4, anchor: '2052-07-09', stages: [
+    { offset: 2, at: 850, title: '지수 첫 편입 진행', art: 'marketBoard', stocks: { 우주전자: 1, 구름저장소: 1 } },
+    { offset: 5, at: 850, title: '지수 최종 편입 진행', art: 'marketBoard', stocks: { 우주전자: 1, 구름저장소: 1 } },
+  ] },
+  { id: 'fund-liquidation', chapter: 5, anchor: '2064-03-06', stages: [
+    { offset: 0, at: 675, title: '대형 투자자 긴급 매도 공시', art: 'filingScreen', stocks: { 한빛반도체: -1, 으뜸은행: -1 } },
+    { offset: 2, at: 630, title: '긴급 매도 종료 확인', art: 'marketBoard', stocks: { 한빛반도체: 1, 으뜸은행: 1 } },
+  ] },
+];
+const closureNotice = { title: '광역 침수로 내일 임시 휴장', art: 'govBrief' };
+const recovery = { title: '휴장 중 복구 작업 이어져', art: marketClosure, alt: /배수구.*상점/ };
+const reopening = { title: '오늘 거래 재개', art: marketClosure, alt: /배수구.*상점/ };
+const selected = id => !quick || quick === id || quick === '1' && ['currency-swap', marketClosure].includes(id);
+
+let source, app, browser, fixture, local, url;
+let real = initialReal;
+let step = '실행 준비';
+
+try {
+  assert.ok(!quick || quick === '1' || [...events.map(event => event.id), marketClosure].includes(quick),
+    `알 수 없는 NEWS_QUICK 값 ${quick}`);
+  if (!site) await access(resolve(build, 'index.html'));
+  source = await createServer({
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve('out/vite-market-shock-series-check'),
+    server: { ...endpoint, middlewareMode: true, hmr: false, watch: null, ws: false },
+  });
+  app = await preview({
+    mode: 'chapters', logLevel: 'error', build: { outDir: site ? 'public' : build }, preview: endpoint,
+    plugins: [{ name: 'market-shock-fixture', configurePreviewServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.url === '/fixture') {
+          response.setHeader('Content-Type', 'text/html');
+          response.end('<!doctype html><title>Market shock fixture</title>');
+        } else if (/^\/(?:src\/|node_modules\/|@)/.test(request.url)) {
+          source.middlewares(request, response, next);
+        } else next();
+      });
+    } }],
+  });
+  local = app.resolvedUrls.local[0];
+  url = site ?? local;
+  browser = await launch({ width: 390, height: 844, port: await browserPort() });
+  fixture = await browser.newWindow();
+  await fixture.goto(local + 'fixture', 150);
+  await browser.send('Page.bringToFront');
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `Date.now = () => Number(sessionStorage.getItem(${JSON.stringify(clockKey)}) ?? ${initialReal})`,
+  });
+  await resize(390);
+
+  for (const event of events.filter(({ id }) => selected(id))) {
+    for (const stage of event.stages) await checkSession(event, stage);
+  }
+  if (selected(marketClosure)) await checkClosure();
+  console.log(`시장 급등·급락 출시 빌드 브라우저 검사 통과 (${url})`);
+} catch (error) {
+  if (browser) await browser.shot(resolve(shots, 'failure.png')).catch(() => {});
+  throw new Error(step, { cause: error });
+} finally {
+  browser?.close();
+  await app?.close();
+  await source?.close();
+}
+
+async function checkSession(event, stage) {
+  step = `${event.id} · ${stage.title}`;
+  const state = await start({ id: event.id, chapter: event.chapter, anchor: event.anchor, offset: stage.offset, minute: stage.at });
+  await openNews();
+  assert.equal(await browser.eval(`(${findNews})(${JSON.stringify(stage.title)})?.date`), undefined, '첫 공개 분봉 전에는 기사가 없다');
+  await advanceMinutes(1);
+  await clock(stage.at + 1);
+
+  // The timed announcement can appear as a breaking-news dialog before the player enters the feed.
+  await dismissArticle(stage.title);
+  await readFeedArticle(stage, state.date);
+  if (event.id === 'currency-swap') await shotBoth('currency-swap-article');
+  const quotes = await relatedQuotes(stage.stocks, stage.at + 1);
+  if (event.id === 'currency-swap') {
+    assert.ok(quotes.동현증권 > quotes.미래칩스 && quotes.제비항공 > quotes.미래칩스, '금융·여행 반응이 수출 종목보다 크다');
+    await openStock('제비항공');
+    await shotBoth('currency-swap-airline');
+  }
+  if (event.id === 'credit-crunch') assert.ok(quotes.금고저축은행 < quotes.든든금융, '저축은행 낙폭이 금융지주보다 크다');
+  console.log(`${state.age}세 ${state.date} ${timeText(stage.at + 1)} ${stage.title} · ${moves(quotes)}`);
+}
+
+async function checkClosure() {
+  const options = { id: marketClosure, chapter: 5, anchor: closureAnchor, offset: 0, closedDate };
+  step = '67세 7/7 임시 휴장 예고';
+  await start({ ...options, minute: 861 });
+  await openNews();
+  await readFeedArticle(closureNotice, closureAnchor);
+  assert.match(await browser.eval(`document.querySelector('${article} .txt').textContent`), /내일 하루 임시 휴장/);
+  await dismissArticle(closureNotice.title);
+
+  step = '67세 7/7 결산과 잠자기 → 7/9 07:00 휴장 요약';
+  const previous = await start({ ...options, minute: 1200, holding: 'jebi-air', settlement: true });
+  assert.equal(previous.closedIndex, -1, '7/8은 거래일 번호가 없다');
+  assert.equal(previous.following, reopenedDate, '7/7 다음 거래일은 7/9');
+  await clock(1200, '7월 7일');
+  const settlement = await present('.settle-modal');
+  assert.match(settlement, /제비항공/);
+  await press('.settle-btns button', '닫기');
+  await closeSheet();
+  const before = await stored();
+  await press('button.sleep', '잠자기');
+  const summary = '.back [aria-label="휴장 요약"]';
+  await present(summary);
+  await clock(420, '7월 9일');
+  const summaryHeader = await present(summary + ' .m');
+  assert.match(summaryHeader, /7월 8일/);
+  assert.equal(previous.closedReason, '거래소 임시 휴장');
+  assert.match(summaryHeader, /거래소 임시 휴장/);
+  await shotBoth('market-closure-summary');
+  await press(summary + ' .back-news', recovery.title, '.back-headline');
+  await checkArticle(recovery);
+  await shotBoth('market-closure-recovery');
+  await press(article + ' .news-actions button', '요약으로');
+  await waitFor(`!document.querySelector('${article}')`, '휴장 기사에서 요약으로');
+  await press('.back-summary-actions button:last-child');
+
+  step = '67세 7/9 07:00 개장 전과 08:01 재개장';
+  const morning = await stored();
+  assert.equal(morning.play.clock.game.day, previous.day + 1);
+  assert.equal(morning.play.clock.game.minute, 420);
+  assert.deepEqual(orders(morning), orders(before), '휴장 중 거래가 기록되지 않는다');
+  assert.deepEqual(morning.account.holdings, before.account.holdings, '휴장 전 보유가 유지된다');
+  await openNews();
+  await readFeedArticle(recovery, closedDate);
+  await dismissArticle(recovery.title);
+  assert.equal(await browser.eval(`(${findNews})(${JSON.stringify(reopening.title)})?.date`), undefined, '07:00에는 재개장 기사가 없다');
+  await press('.sheet.open .tabs button', '발견');
+  await openStock('제비항공');
+  const blocked = await browser.eval(`[...document.querySelectorAll('${detail} .acts button')].map(button => [button.innerText, button.disabled])`);
+  assert.ok(blocked.length === 1 && blocked[0][1], `07:00 주문 제한 ${JSON.stringify(blocked)}`);
+  await press(`${detail} .trade-header button:first-child`);
+  await closeSheet();
+  await press('button', '하루 시작하기');
+  await clock(480, '7월 9일');
+  await openNews();
+  assert.equal(await browser.eval(`(${findNews})(${JSON.stringify(reopening.title)})?.date`), undefined, '08:00에는 첫 분봉이 아직 공개되지 않았다');
+  await advanceMinutes(1);
+  await clock(481, '7월 9일');
+  await dismissArticle(reopening.title);
+  await readFeedArticle(reopening, reopenedDate);
+  await shotBoth('market-reopen-article');
+
+  step = '67세 7/9 실제 체결과 재접속·결산';
+  const quotes = await relatedQuotes({ 제비항공: -1, 푸른가스: 1 }, 481);
+  assert.ok(Object.values(quotes).some(move => move > 0) && Object.values(quotes).some(move => move < 0), '재개장 첫 거래가에서 업종별 방향이 갈린다');
+  await openStock('제비항공');
+  const price = await stockPrice(481);
+  await press(`${detail} .acts button`, '매수');
+  await press('.trade-order input');
+  await browser.send('Input.insertText', { text: '1' });
+  await press('.trade-order .acts button', '1주 매수');
+  const receipt = await present('.trade-done');
+  assert.match(receipt, /1주를 매수했어요/);
+  assert.ok(receipt.includes(price.toLocaleString('ko-KR') + '원'), '시세와 실제 체결가가 같다');
+  await shotBoth('market-reopen-bought');
+  await press('.trade-done .acts button', '확인');
+  const bought = await stored();
+  const expectedOrder = { day: previous.day + 1, minute: 481, kind: 'buy', stock: 'jebi-air', qty: 1, price, amount: -price };
+  assert.deepEqual(orders(bought), [...orders(morning), expectedOrder]);
+  assert.equal(bought.account.cash, morning.account.cash - price);
+  assert.equal(bought.account.holdings['jebi-air'].qty, 2);
+  await resume();
+  await clock(481, '7월 9일');
+  const reconnected = await stored();
+  assert.deepEqual(orders(reconnected), orders(bought));
+  assert.deepEqual(reconnected.account.holdings, bought.account.holdings);
+  assert.equal(reconnected.account.cash, bought.account.cash);
+  await advanceMinutes(1200 - 481);
+  await clock(1200, '7월 9일');
+  assert.match(await present('.settle-modal'), /제비항공/);
+  const closed = await stored();
+  const julyNinth = closed.account.days.find(day => day.day === previous.day + 1);
+  assert.equal(julyNinth.holdings.find(item => item.stock === 'jebi-air').qty, 2);
+  assert.deepEqual(orders(closed), orders(bought));
+  console.log(`67세 ${closedDate} ${previous.closedReason} → ${reopenedDate} 08:01 ${moves(quotes)} · 제비항공 1주 ${price}원 체결 및 이어하기·결산`);
+}
+
+async function relatedQuotes(stocks, minute) {
+  await press(article + ' .news-related');
+  await present(discovery);
+  assert.match(await present(discovery + ' .sectors [aria-pressed="true"]'), /관련 종목/);
+  const moves = {};
+  for (const [name, direction] of Object.entries(stocks)) {
+    await openStock(name);
+    const price = await stockPrice(minute);
+    const chartLabel = await browser.eval(`document.querySelector('${chart}').getAttribute('aria-valuetext')`);
+    const prior = Number(chartLabel.match(/직전가 ([\d,]+)원/)?.[1]?.replaceAll(',', ''));
+    assert.ok(prior > 0, `${name} 직전 분봉 가격 ${chartLabel}`);
+    const change = price / prior - 1;
+    if (direction) assert.equal(Math.sign(change), direction, `${name}: ${prior} → ${price}`);
+    moves[name] = change;
+    await press(`${detail} .trade-header button:first-child`);
+  }
+  return moves;
+}
+
+async function openStock(name) {
+  await press(discovery + ' button.row', name, '.nm .t11');
+  await waitFor(`document.querySelector('${detail} .bar .nm .t11b')?.textContent === ${JSON.stringify(name)}`, `${name} 상세`);
+}
+
+async function stockPrice(minute) {
+  const price = await waitFor(`(() => {
+    const bar = document.querySelector('${chart}');
+    return bar?.dataset.lastMinute === '${minute}' && Number(bar.dataset.lastPrice);
+  })()`, `시세 마지막 1분봉 ${timeText(minute)}`);
+  const shown = Number((await present(detail + ' .trade-main-price .total')).replace(/\D/g, ''));
+  assert.equal(shown, price, '종목 현재가와 차트 끝 가격이 같다');
+  return price;
+}
+
+async function readFeedArticle(stage, date) {
+  const row = await waitFor(`(${findNews})(${JSON.stringify(stage.title)})`, `뉴스 목록 ${stage.title}`);
+  assert.equal(row.count, 1, '기사가 중복 표시되지 않는다');
+  assert.equal(row.date, date, '뉴스 목록에 실제 기사 날짜가 표시된다');
+  await press(news + ' button.news', stage.title, '.news-feed-title');
+  await checkArticle(stage);
+}
+
+function findNews(title) {
+  const entries = [...document.querySelectorAll('.news-feed:not([hidden]) button.news')].filter(
+    row => row.querySelector('.news-feed-title')?.textContent === title);
+  if (entries.length) return { count: entries.length, date: entries[0].closest('.news-day').querySelector('time')?.dateTime };
+}
+
+async function checkArticle(stage) {
+  const content = await waitFor(`(() => {
+    const el = document.querySelector('${article}');
+    const img = el?.querySelector('img');
+    if (el?.querySelector('.hd')?.textContent !== ${JSON.stringify(stage.title)} || !img?.complete || !img.naturalWidth) return null;
+    return { src: img.currentSrc, alt: img.alt, body: el.querySelector('.txt')?.textContent };
+  })()`, `기사 본문과 수채화 ${stage.title}`);
+  assert.ok(new URL(content.src).pathname.includes(stage.art), content.src);
+  assert.ok(content.body?.length > 20 && content.alt.length > 15, '본문과 그림 대체 설명을 제공한다');
+  if (stage.alt) assert.match(content.alt, stage.alt);
+}
+
+async function dismissArticle(expectedTitle) {
+  if (!await browser.eval(`!!document.querySelector('${article}')`)) return;
+  const title = await present(article + ' .hd');
+  assert.equal(title, expectedTitle, '장중 속보 선택');
+  await press(article + ' .news-actions button', '닫기');
+  await waitFor(`!document.querySelector('${article}')`, '속보가 닫힌다');
+}
+
+async function openNews() {
+  await waitFor('!!document.querySelector(".sheet .peek-row, .sheet.open .tabs")', '개미증권 진입');
+  if (await browser.eval('!document.querySelector(".sheet.open .tabs")')) await press('.sheet .peek-row');
+  await press('.sheet.open .tabs button', '뉴스');
+  await present(news);
+}
+
+async function closeSheet() {
+  if (await browser.eval('!!document.querySelector(".sheet.open")')) {
+    await press('.sheet.open .portfolio-header button', '주식 닫기');
+  }
+}
+
+function moves(quotes) {
+  return Object.entries(quotes).map(([name, change]) => `${name} ${(100 * change).toFixed(2)}%`).join(', ');
+}
+
+function orders(progress) {
+  return progress.account.ledger.filter(entry => entry.kind === 'buy' || entry.kind === 'sell');
+}
+
+function timeText(minute) {
+  return [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':');
+}
+
+function clock(minute, date) {
+  return waitFor(`document.querySelector('.hud .clock .crow .t14')?.textContent === '${timeText(minute)}' &&
+    ${date ? `document.querySelector('.hud .clock > .sub')?.textContent.includes(${JSON.stringify(date)})` : 'true'}`,
+  `게임 시각 ${date ?? ''} ${timeText(minute)}`);
+}
+
+async function advanceMinutes(minutes) {
+  real += minutes * 1000;
+  await browser.eval(`sessionStorage.setItem(${JSON.stringify(clockKey)}, ${real})`);
+}
+
+async function resize(width) {
+  await browser.send('Emulation.setDeviceMetricsOverride', {
+    width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: true,
+  });
+}
+
+async function shotBoth(name) {
+  for (const width of [320, 390]) {
+    await resize(width);
+    await sleep(300);
+    await browser.shot(resolve(shots, `${name}-${width}.png`));
+  }
+}
+
+async function start(options) {
+  const { progress, ...info } = await fixture.eval(`(${seed})(${JSON.stringify(options)}, ${initialReal})`);
+  await browser.goto(site ?? local + 'fixture', 180);
+  if (site) await waitFor('!!document.querySelector(".lobby-start, .lobby-continue")', 'NEWS_SITE 진입');
+  await browser.eval(`sessionStorage.removeItem(${JSON.stringify(clockKey)})`);
+  real = initialReal;
+  await browser.eval(`(${slot})(${JSON.stringify(database)}, ${JSON.stringify(progress)})`);
+  await resume();
+  return info;
+}
+
+async function resume() {
+  await browser.goto(url, 250);
+  await press('.lobby-continue', '이어하기');
+}
+
+function stored() {
+  return browser.eval(`(${slot})(${JSON.stringify(database)})`);
+}
+
+async function seed(options, real) {
+  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
+    { newGame, playState }, { sync, buy, CHAPTER_TRADE_RULES }, { chapterDeadline, LIFE_AGES }, { dateToEpochDay }] = await Promise.all([
+    import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
+    import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
+    import('/src/engine/chapterLife.ts'), import('/src/engine/calendar.ts'),
+  ]);
+  const { anchor, chapter, closedDate, holding, id, minute, offset, settlement } = options;
+  const market = lifeMarkets[chapter - 1];
+  const age = LIFE_AGES[chapter - 1];
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const calendar = world.calendar;
+  const game = newGame('시장 사건 검수', market.entryDate, world);
+  const day = calendar.indexOf(anchor) + offset;
+  const at = { day, minute };
+  const date = calendar.dateOf(day);
+  const startCash = chapter === 5 ? 50_000_000 : game.account.cash;
+  const history = lifeMarkets.slice(0, chapter - 1).map((previous, index) => {
+    const opened = openChapterMarket(previous, HOLIDAYS);
+    const cutoff = chapterDeadline(opened.world.calendar, opened.entryDay);
+    return {
+      chapter: index + 1, age: LIFE_AGES[index], market: previous, startCash, target: 0,
+      date: opened.world.calendar.dateOf(cutoff.day), reason: 'deadline', annual: true,
+      quote: { at: cutoff, target: 0, cashBefore: startCash, cashAfter: startCash, proceeds: 0, repaid: 0, realized: 0, sales: [] },
+      choice: { id: 'keep', cost: 0 },
+    };
+  });
+  game.account.cash = game.account.base = startCash;
+  game.account.lifeEventAge = age;
+  game.account.lifeEventDays = chapterDeadline(calendar, game.account.startDay).day - game.account.startDay + 1;
+  game.account.retired = chapter === 5;
+  const start = createChapterProgress('market-shock-check-' + id, { market, age, target: 0 }, game.account);
+  if (holding) {
+    const trade = buy(game.account, world, { day, minute: 780 }, holding, 1, 'cash', CHAPTER_TRADE_RULES);
+    if (!trade.ok) throw new Error('휴장 전 보유 종목 fixture 실패');
+  }
+  sync(game.account, world, at);
+  game.clock = { game: at, real, speed: 1, msPerMinute: 1000 };
+  game.lastSeen = { at, total: game.account.cash };
+  game.seen.push(...game.account.days.filter(rec => !settlement || rec.day < day).map(rec => 'settle:' + rec.day));
+  const progress = { ...start, chapter, history, revision: history.length * 3, account: game.account, facts: [], play: playState(game) };
+  if (!isChapterProgress(progress)) throw new Error('시장 사건 fixture 무효 ' + id);
+  let closure;
+  if (closedDate) {
+    closure = {
+      closedIndex: calendar.indexOf(closedDate), following: calendar.dateOf(day + 1),
+      closedReason: calendar.closedReason(dateToEpochDay(closedDate)),
+    };
+  }
+  return { progress, day, date, age, ...closure };
+}
+
+async function slot(database, value) {
+  const db = await new Promise((done, fail) => {
+    const request = indexedDB.open(database, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('progress');
+    request.onsuccess = () => done(request.result);
+    request.onerror = () => fail(request.error);
+  });
+  try {
+    return await new Promise((done, fail) => {
+      const transaction = db.transaction('progress', value ? 'readwrite' : 'readonly');
+      const store = transaction.objectStore('progress');
+      const request = value ? store.put(value, 'current') : store.get('current');
+      transaction.oncomplete = () => done(request.result);
+      transaction.onabort = transaction.onerror = () => fail(transaction.error);
+    });
+  } finally { db.close(); }
+}
+
+function browserPort() {
+  return new Promise((ready, fail) => {
+    const probe = createPortProbe();
+    probe.once('error', fail);
+    probe.listen(0, endpoint.host, () => {
+      const { port } = probe.address();
+      probe.close(error => error ? fail(error) : ready(port));
+    });
+  });
+}
+
+async function waitFor(expression, label) {
+  for (let attempt = 0; attempt < 150; attempt++) {
+    const value = await browser.eval(expression);
+    if (value) return value;
+    await sleep(80);
+  }
+  throw new Error(`${label}\n${(await browser.text()).slice(0, 1500)}`);
+}
+
+function present(selector) {
+  return waitFor(`document.querySelector(${JSON.stringify(selector)})?.innerText.trim()`, selector);
+}
+
+async function press(selector, text, content) {
+  const point = await waitFor(`(${buttonPoint})(${JSON.stringify({ selector, text, content })})`, `화면 조작 ${text ?? selector}`);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await browser.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+}
+
+async function buttonPoint({ selector, text, content }) {
+  const button = [...document.querySelectorAll(selector)].find(node => {
+    if (node.disabled || node.closest('[inert]') || !node.getClientRects().length) return false;
+    const label = content ? node.querySelector(content)?.textContent : node.getAttribute('aria-label') ?? node.innerText;
+    return !text || label?.trim() === text;
+  });
+  if (!button) return null;
+  button.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const start = button.getBoundingClientRect();
+  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const box = button.getBoundingClientRect();
+  if (!button.isConnected || Math.abs(start.top - box.top) > 0.5 || Math.abs(start.left - box.left) > 0.5) return null;
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+}

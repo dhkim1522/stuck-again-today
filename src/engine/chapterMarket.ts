@@ -2,10 +2,11 @@ import { EVENTS } from '../data/events.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
-import type { HOLIDAYS } from '../data/holidays.ts';
+import { HOLIDAYS } from '../data/holidays.ts';
+import { lifeMarketSeriesEvents } from '../data/lifeMarkets.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from './calendar.ts';
 import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
-import { chapterMarketVersion, firstLifeMarketVersion } from './checkpoints.ts';
+import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from './checkpoints.ts';
 import { createEventSource, type EventState } from './events.ts';
 import { attachHistory, HISTORY_DAYS, sampleStocks, type HistoryDay, type MarketHistory } from './marketHistory.ts';
 import { World, type Checkpoint } from './world.ts';
@@ -27,27 +28,42 @@ function checkpointDays(entryDay: number) {
   return entryDay === 0 ? [0] : [entryDay - 1, entryDay];
 }
 
-/** 저장한 장의 설정과 현재 자료가 일치할 때만 거래에 쓸 세계를 연다. */
-export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDAYS, saved?: ChapterCheckpoints) {
-  checkDate(market.startDate);
-  checkDate(market.entryDate);
-  for (const holiday of holidays) checkDate(holiday.date);
-  const dataVersion = market.dataVersion;
-  const scheduled = market.seed === FIRST_CHAPTER.seed && market.startDate === FIRST_CHAPTER.startDate &&
+function resolveChapterMarket(market: ChapterMarket, holidays: typeof HOLIDAYS) {
+  const { seed, startDate, entryDate, dataVersion } = market;
+  checkDate(startDate);
+  checkDate(entryDate);
+  const series = lifeMarketSeriesEvents(market);
+  const effectiveHolidays = series?.closures.length ? [...holidays, ...series.closures] : holidays;
+  for (const holiday of effectiveHolidays) checkDate(holiday.date);
+  const legacyAi = !series && seed === FIRST_CHAPTER.seed && startDate === FIRST_CHAPTER.startDate &&
     dataVersion === firstLifeMarketVersion(holidays);
-  const balanced = scheduled || dataVersion === chapterMarketVersion(market.seed, market.startDate, holidays, true);
-  if (!balanced && dataVersion !== chapterMarketVersion(market.seed, market.startDate, holidays)) {
+  const scheduled = series ?? (legacyAi ? FIRST_LIFE_MARKET_EVENTS : undefined);
+  const balanced = !!scheduled || dataVersion === chapterMarketVersion(seed, startDate, holidays, true);
+  if ((series && holidays !== HOLIDAYS && dataVersion !== lifeMarketSeriesVersion(seed, startDate, holidays, series)) ||
+      (!balanced && dataVersion !== chapterMarketVersion(seed, startDate, holidays))) {
     throw new Error('Chapter market data version mismatch');
   }
-  const calendar = new Calendar(market.startDate, holidays);
-  if (calendar.dateOf(0) !== market.startDate) throw new RangeError('Market start date is closed');
-  const entryDay = calendar.indexOf(market.entryDate);
-  if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
 
+  const calendar = new Calendar(startDate, effectiveHolidays);
+  if (calendar.dateOf(0) !== startDate) throw new RangeError('Market start date is closed');
+  const entryDay = calendar.indexOf(entryDate);
+  if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
+  return { calendar, entryDay, balanced, scheduled };
+}
+
+/** 녹화한 시장도 실제 플레이와 동일한 버전의 거래일을 사용한다. */
+export function chapterMarketCalendar(market: ChapterMarket): Calendar {
+  return resolveChapterMarket(market, HOLIDAYS).calendar;
+}
+
+/** 저장한 장의 설정과 현재 자료가 일치할 때만 거래에 쓸 세계를 연다. */
+export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, saved?: ChapterCheckpoints) {
+  const { dataVersion } = market;
+  const { calendar, entryDay, balanced, scheduled } = resolveChapterMarket(market, holidays);
   const world = new World({
     seed: market.seed, calendar,
     events: scheduled
-      ? createEventSource([...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates], 'barClose', true, FIRST_LIFE_MARKET_EVENTS.schedule)
+      ? createEventSource([...EVENTS, ...scheduled.templates], 'barClose', true, scheduled.schedule)
       : createEventSource(undefined, 'barClose', balanced),
     balance: balanced ? CHAPTER_VOLATILITY : undefined,
   });
@@ -64,7 +80,7 @@ export function openChapterMarket(market: ChapterMarket, holidays: typeof HOLIDA
 }
 
 /** 배포 자료를 만들 때 호출한다. 개장 전 가격은 전 거래일의 애프터장 마감가를 쓴다. */
-export function prepareChapterCheckpoints(market: ChapterMarket, holidays: typeof HOLIDAYS): ChapterCheckpoints {
+export function prepareChapterCheckpoints(market: ChapterMarket, holidays = HOLIDAYS): ChapterCheckpoints {
   const { world, entryDay, dataVersion } = openChapterMarket(market, holidays);
   const list = checkpointDays(entryDay).map(day => world.checkpoint(day));
   const firstDay = Math.max(0, entryDay - HISTORY_DAYS);

@@ -9,7 +9,7 @@ import { requireMember, userOf } from '../auth.ts';
 import { newToken, tokenHash } from '../crypto.ts';
 import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
 import { currentMarketManifest, decodeDay, marketPath, RecordedWorld, verifiedMarketManifests, type RecordedDay } from '../lifeMarket.ts';
-import { applyLifeInput, checkClock, freshLife, validInput, type VerifiedLife } from '../verifiedLife.ts';
+import { applyLifeInput, checkClock, freshLife, validInput, verifiedLifeDeadline, type VerifiedLife } from '../verifiedLife.ts';
 
 const enrollableMarketVersions = new Map(Array.from(verifiedMarketManifests, ([manifest, markets]) => [
   JSON.stringify(markets.map(market => market.dataVersion)), { manifest, markets },
@@ -207,7 +207,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
     const preOpenTrade = !partial && (input.kind === 'buy' || input.kind === 'sell') && at.minute < TIME.preOpen + 1;
     // Newly issued accounts have no credit. Before 08:01 only a direct order reads yesterday’s quote.
     const crossesMidnight = !partial && (input.kind === 'card' || input.kind === 'fork') && at.minute >= TIME.afterClose;
-    const endDay = run.account.startDay + run.account.lifeEventDays! - 1;
+    const endDay = verifiedLifeDeadline(run).day;
     const preOpenStop = !partial && input.kind === 'dailyStop' && at.minute < TIME.preOpen + 1;
     const firstFile = Math.max(0, from.day - Number(preOpenTrade || preOpenStop));
     const lastFile = input.kind === 'start' || input.kind === 'clockUpgrade' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));

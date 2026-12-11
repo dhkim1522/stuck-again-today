@@ -1,4 +1,3 @@
-import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
@@ -7,7 +6,6 @@ import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_M
 import { TIME } from '../../src/data/time.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
-import { Calendar } from '../../src/engine/calendar.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
@@ -24,12 +22,6 @@ import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sel
 import { fail } from './http.ts';
 import { RecordedWorld } from './lifeMarket.ts';
 
-// Verified market versions share chapter dates and holidays. Only the market replay varies.
-const markets = lifeMarkets.map(market => {
-  const calendar = new Calendar(market.startDate, HOLIDAYS);
-  const start = calendar.indexOf(market.entryDate);
-  return { start, deadline: chapterDeadline(calendar, start) };
-});
 const reject = (): never => fail(422, 'bad-request');
 
 export interface VerifiedLife {
@@ -45,8 +37,10 @@ export interface VerifiedLife {
 }
 
 export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMarkets[chapter - 1]!): VerifiedLife {
-  const { start, deadline } = markets[chapter - 1]!;
-  const account = newAccount(new RecordedWorld(market), market.entryDate);
+  const world = new RecordedWorld(market);
+  const account = newAccount(world, market.entryDate);
+  const start = account.startDay;
+  const deadline = chapterDeadline(world.calendar, start);
   account.lifeEventAge = LIFE_AGES[chapter - 1]!;
   account.lifeEventDays = deadline.day - start + 1;
   if (previous) {
@@ -100,6 +94,11 @@ export function validInput(v: unknown): v is LifeInput {
   }
 }
 
+/** 검증 계좌를 시작할 때 해당 시장의 달력으로 계산해 저장한 마지막 거래일. */
+export function verifiedLifeDeadline({ account }: VerifiedLife): GameTime {
+  return { day: account.startDay + account.lifeEventDays! - 1, minute: TIME.afterClose };
+}
+
 const linear = (at: GameTime) => at.day * (TIME.forcedSleepMinute - TIME.wakeMinute) + at.minute;
 const cap = (at: GameTime, end: GameTime) => compareTime(at, end) < 0 ? at : end;
 
@@ -112,7 +111,7 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
     return;
   }
   if (run.phase !== 'playing') reject();
-  const deadline = markets[run.chapter - 1]!.deadline;
+  const deadline = verifiedLifeDeadline(run);
   const at = input.at;
   if (compareTime(at, run.account.at) < 0 || compareTime(at, deadline) > 0) reject();
   if (input.kind === 'clockUpgrade' && run.msPerMinute !== undefined) reject();
@@ -132,7 +131,7 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
 export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameWorld, now: number,
   marketSequence: readonly ChapterMarket[] = lifeMarkets): VerifiedLife {
   const a = run.account;
-  const { deadline } = markets[run.chapter - 1]!;
+  const deadline = verifiedLifeDeadline(run);
   const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
   const bundle = (storySet: LifeStorySet = CURRENT_LIFE_STORY_SET, facts = run.stories) =>
     bundleWindows(a.lifeEventAge!, a, deadline, facts, world.calendar, storySet);

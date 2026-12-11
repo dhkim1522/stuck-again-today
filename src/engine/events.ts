@@ -142,6 +142,11 @@ function publicationMinute(minute: number, date: string, tradingDate: string, im
     ? minute + BAR_DURATION_MINUTES : minute;
 }
 
+function isCalendarDate(date: string): boolean {
+  const midnight = new Date(`${date}T00:00:00Z`);
+  return Number.isFinite(midnight.getTime()) && midnight.toISOString().slice(0, 10) === date;
+}
+
 function isTradingMinute(minute: number): boolean {
   return Number.isInteger(minute) && minute >= TIME.preOpen && minute < TIME.afterClose;
 }
@@ -155,9 +160,18 @@ export function createEventSource(
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
   const groupOf = (id: string) => byId.get(id)?.group ?? id;
   const changingImpact = new Set<string>();
+  let hasClosedStages = false;
   for (const tpl of templates) {
     for (const [key, stage] of Object.entries(tpl.stages)) {
       if (stage.impactOverride) changingImpact.add(tpl.id);
+      if (stage.closedDay) {
+        const { date, minute } = stage.closedDay;
+        if (key === tpl.start || stage.after || stage.tradingMinute !== undefined || !isCalendarDate(date) ||
+            !Number.isInteger(minute) || minute < 0 || minute >= 24 * 60) {
+          throw new RangeError(`Invalid closed day for event stage: ${tpl.id}.${key}`);
+        }
+        hasClosedStages = true;
+      }
       if (stage.tradingMinute !== undefined &&
           (key === tpl.start || (stage.after?.[0] ?? 1) < 1 || !isTradingMinute(stage.tradingMinute))) {
         throw new RangeError(`Invalid trading minute for event stage: ${tpl.id}.${key}`);
@@ -174,8 +188,7 @@ export function createEventSource(
     if (!isTradingMinute(start.minute)) {
       throw new RangeError(`Invalid scheduled event minute: ${start.minute}`);
     }
-    const date = new Date(`${start.date}T00:00:00Z`);
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== start.date) {
+    if (!isCalendarDate(start.date)) {
       throw new RangeError(`Invalid scheduled event date: ${start.date}`);
     }
     const starts = scheduledDates.get(start.date) ?? new Map<string, ScheduledEventStart>();
@@ -184,6 +197,8 @@ export function createEventSource(
     scheduledDates.set(start.date, starts);
     scheduledTemplates.add(tpl.id);
   }
+
+  const closedDayOf = (story: ActiveStory) => byId.get(story.template)?.stages[story.stage]?.closedDay;
 
   return {
     initial: () => ({ active: [], carry: [], cooldown: {} }),
@@ -286,17 +301,24 @@ export function createEventSource(
         }
         if (!nextKey || !tpl.stages[nextKey]) return null;
         const next = tpl.stages[nextKey]!;
+        if (next.closedDay) {
+          if (next.closedDay.date <= date) return null;
+          story.stage = nextKey;
+          story.step += 1;
+          story.dueMinute = next.closedDay.minute;
+          return story;
+        }
         const [a, b] = next.after ?? [1, 1];
         let delay = rng.int(a, b);
         const nowMinute = date === ctx.date ? newsMinute : PRE_OPEN;
         let minute = next.tradingMinute ?? pickMinute(rng);
-        if (delay === 0) {
+        if (delay === 0 && !stage.closedDay) {
           if (nowMinute > 23 * 60) delay = 1;
           else minute = pickMinute(rng, nowMinute);
         }
         story.stage = nextKey;
         story.step += 1;
-        story.dueDay = ctx.day + delay;
+        story.dueDay = ctx.day + (stage.closedDay ? Math.max(0, delay - 1) : delay);
         story.dueMinute = minute;
         return story;
       };
@@ -354,15 +376,30 @@ export function createEventSource(
         return created;
       };
 
-      // 1) 쉬는 날 생긴 이야기: 그날 날짜로 뉴스가 나오고, 주가에는 오늘 개장 직전에 반영
+      // 1) 쉬는 날 생긴 이야기와 예약 보도: 그날 날짜로 뉴스가 나오고, 주가에는 오늘 개장 직전에 반영
       for (const date of ctx.closedDates) {
+        if (hasClosedStages) {
+          for (const due of state.active.filter(s => closedDayOf(s)?.date === date)) {
+            state.active = state.active.filter(s => s !== due);
+            const kept = fire(due, date, due.dueMinute, PRE_OPEN);
+            if (kept) state.active.push(kept);
+          }
+        }
         for (const story of spawn(date, true)) {
           const kept = fire(story, date, story.dueMinute, PRE_OPEN);
           if (kept) state.active.push(kept);
         }
       }
 
-      // 2) 오늘 새 이야기. 쉬는 날에는 추첨 이야기만 만든다.
+      // 달력에서 실제로 쉰 날짜에만 예약 보도를 낸다. 그날 장이 열렸다면 이어지는 단계도 끝낸다.
+      if (hasClosedStages) {
+        state.active = state.active.filter(s => {
+          const closed = closedDayOf(s);
+          return !closed || closed.date > ctx.date;
+        });
+      }
+
+      // 2) 오늘 새 이야기.
       state.active.push(...spawn(ctx.date, false));
       for (const start of scheduledDates.get(ctx.date)?.values() ?? []) {
         if (start.stock !== undefined && !stockById.has(start.stock)) {
@@ -384,7 +421,7 @@ export function createEventSource(
       // 3) 오늘 차례인 단계를 시각 순서대로 터뜨린다 (같은 날 다음 단계가 이어질 수 있음)
       for (;;) {
         const due = state.active
-          .filter((s) => s.dueDay <= ctx.day)
+          .filter((s) => s.dueDay <= ctx.day && (!hasClosedStages || !closedDayOf(s)))
           .sort((a, b) => a.dueMinute - b.dueMinute || (a.id < b.id ? -1 : 1))[0];
         if (!due) break;
         state.active = state.active.filter((s) => s !== due);

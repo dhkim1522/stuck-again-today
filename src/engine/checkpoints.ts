@@ -7,6 +7,7 @@ import { EVENTS, EVENT_RATES, EVENT_STRENGTH, PUMP_EVENT } from '../data/events.
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
+import type { LifeMarketSeriesEvents } from '../data/lifeMarketSeriesEvents.ts';
 import { MARKET } from '../data/market.ts';
 import { PEOPLE } from '../data/people.ts';
 import { SECTORS } from '../data/sectors.ts';
@@ -38,9 +39,18 @@ export function chapterMarketVersion(seed: string, startDate: string, holidays: 
   ]);
 }
 
-/** 새 29세 시장만 예약 사건과 그 일정을 체크포인트 꼬리표에 포함한다. */
+/** 공개한 AI 투자 시장이 사용하던 체크포인트 꼬리표. */
 export function firstLifeMarketVersion(holidays: typeof HOLIDAYS): string {
   return chapterMarketVersion(FIRST_CHAPTER.seed, FIRST_CHAPTER.startDate, holidays, true, [
     'scheduled-events-v1', FIRST_LIFE_MARKET_EVENTS,
+  ]);
+}
+
+/** 시리즈 규격은 각 장의 전체 예약 사건과 그 장의 실제 달력을 담는다. */
+export function lifeMarketSeriesVersion(
+  seed: string, startDate: string, holidays: typeof HOLIDAYS, { closures, templates, schedule }: LifeMarketSeriesEvents,
+): string {
+  return chapterMarketVersion(seed, startDate, [...holidays, ...closures], true, [
+    'scheduled-events-v2', { templates, schedule },
   ]);
 }

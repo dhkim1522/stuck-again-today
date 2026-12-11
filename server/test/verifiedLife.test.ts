@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { TIME } from '../../src/data/time.ts';
 import { blindDateWindows, type BlindDateChoice, type BlindDateStep } from '../../src/engine/blindDateWindows.ts';
@@ -9,7 +9,8 @@ import type { GameTime } from '../../src/engine/clock.ts';
 import type { LifeInput } from '../../src/engine/lifeVerification.ts';
 import { bundleWindows, leaseMoveTerms } from '../../src/engine/lifeStoryBundle.ts';
 import { livingCosts, sceneVariants } from '../../src/engine/player.ts';
-import { applyLifeInput, checkClock, freshLife, validInput } from '../src/verifiedLife.ts';
+import { RecordedWorld } from '../src/lifeMarket.ts';
+import { applyLifeInput, checkClock, freshLife, validInput, verifiedLifeDeadline, type VerifiedLife } from '../src/verifiedLife.ts';
 
 describe('verified life inputs', () => {
   const { world, entryDay } = openChapterMarket(lifeMarkets[0]!, HOLIDAYS);
@@ -223,4 +224,49 @@ describe('verified life inputs', () => {
     expect(run.stories.filter(id => id.startsWith('blind-date-tea-'))).toEqual(['blind-date-tea-reschedule', 'blind-date-tea-walk']);
     expect(run.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount)).toEqual([-18_000]);
   });
+});
+
+it('uses the saved market calendar for the last chapter’s clock and settlement after a closure', () => {
+  const market = lifeMarkets[4]!;
+  const previousMarket = previousAiLifeMarkets[4]!;
+  const live = openChapterMarket(market);
+  const recorded = new RecordedWorld(market);
+  const previous = new RecordedWorld(previousMarket);
+  const date = '2064-07-08';
+  expect(recorded.calendar.indexOf(date)).toBe(live.world.calendar.indexOf(date));
+  expect(recorded.calendar.indexOf(date)).toBe(-1);
+  expect(previous.calendar.indexOf(date)).toBeGreaterThanOrEqual(0);
+
+  const now = 1_000_000;
+  function advanceFrom55(markets: typeof lifeMarkets) {
+    const market = markets[3]!;
+    const run = freshLife(4, undefined, market);
+    run.phase = 'playing';
+    const at = verifiedLifeDeadline(run);
+    run.account.at = at;
+    run.account.watch = ['mirae-chips'];
+    const settled = applyLifeInput(run, { kind: 'settle', at, expectedCash: run.account.cash }, new RecordedWorld(market), now, markets);
+    expect(settled).toMatchObject({ chapter: 5, phase: 'ready', account: { retired: true, watch: ['mirae-chips'] } });
+    return JSON.parse(JSON.stringify(settled)) as VerifiedLife;
+  }
+  const run = advanceFrom55(lifeMarkets);
+  const legacyRun = advanceFrom55(previousAiLifeMarkets);
+  const deadline = verifiedLifeDeadline(run);
+  const legacyDeadline = verifiedLifeDeadline(legacyRun);
+  expect(deadline).toEqual(chapterDeadline(live.world.calendar, live.entryDay));
+  expect(legacyDeadline.day).toBe(deadline.day + 1);
+  expect(recorded.calendar.dateOf(deadline.day)).toBe(previous.calendar.dateOf(legacyDeadline.day));
+
+  for (const [current, cutoff, world] of [[run, deadline, recorded], [legacyRun, legacyDeadline, previous]] as const) {
+    current.phase = 'playing';
+    current.clock = cutoff;
+    current.account.at = cutoff;
+    current.real = now;
+    const settle = { kind: 'settle', at: cutoff, expectedCash: current.account.cash } as const;
+    checkClock(current, settle, current.real);
+    expect(() => checkClock(current, {
+      ...settle, at: { ...cutoff, day: cutoff.day + 1 },
+    }, current.real)).toThrow();
+    expect(applyLifeInput(current, settle, world, now).phase).toBe('complete');
+  }
 });

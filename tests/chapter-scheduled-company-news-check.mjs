@@ -10,8 +10,10 @@ import { checkLayout } from './lib/ui-layout.mjs';
 const local = { host: '127.0.0.1', port: 0 };
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/scheduled-company-news');
 const start = '.lobby-start';
-const agenda = '.daily-agenda';
-const attention = '.daily-attention';
+const menu = '.chapter-more-button';
+const scheduleTab = '.chapter-more [role="tab"][id$="-schedule-tab"]';
+const attention = '.chapter-schedule';
+const marker = '.announcement-marker[aria-label*="미래칩스"]';
 const article = '.modal.nw';
 const timer = '.hud .clock .crow .t14';
 const settle = '.settle-modal';
@@ -186,8 +188,11 @@ async function resume() {
   await browser.send('Page.reload', { ignoreCache: true });
   await press('.lobby-continue', '이어하기');
 }
-const openAttention = () => press(agenda);
-const closeAttention = () => press(`${attention} .daily-close`);
+async function openAttention() {
+  await press(menu);
+  await press(scheduleTab);
+}
+const closeAttention = () => press('.chapter-more [aria-label="메뉴 닫기"]');
 const closeArticle = () => press(`${article} .news-actions button:last-child`);
 const reopenFromAttention = () => press(`${attention} button.company-announcement`, '미래칩스 · 공식 발표');
 const closePhone = () => press('.sheet.open [aria-label="주식 닫기"]');
@@ -318,7 +323,7 @@ async function firstDay(width, buy) {
 
 async function closeSummaryIfPresent() {
   const confirm = '.back .back-summary-actions button:last-child';
-  await waitFor(`${exists(confirm)} || ${exists(agenda)}`, '아침 장면 또는 밤 사이 요약');
+  await waitFor(`${exists(confirm)} || ${exists(menu)}`, '아침 장면 또는 밤 사이 요약');
   if (await browser.eval(exists(confirm))) await press(confirm);
 }
 
@@ -358,9 +363,10 @@ try {
     await waitFor(`!${exists(offer)}`, '소개팅 제안 카드 닫힘');
     await advance(19 * 60 + 11 * 60 + 55, '00:25');
     await press(`${settle} [aria-label="결산 닫기"]`);
+    await waitFor(includes(`${marker}:not([hidden])`, '00:30'), '00:25 장면에 예정 시각 00:30이 보임');
     await openAttention();
     await waitFor(includes(`${attention} .company-announcement`, planned));
-    assert.equal(await browser.eval(exists(`${attention} button.company-announcement`)), false);
+    assert.equal(await browser.eval(includes(attention, '미래칩스 · 공식 발표') + ' || false'), false);
     assert.equal(await browser.eval(includes(attention, official) + ' || false'), false);
     await closeAttention();
     await openNewsTab();
@@ -371,6 +377,7 @@ try {
     await advance(1, '00:26');
     await waitFor(includes(`${attention} button.company-announcement`, published));
     assert.equal(await browser.eval(includes(attention, planned)), false, '공개 직후 예정 문구 제거');
+    assert.equal(await browser.eval(exists(marker)), false, '00:30이 되기 전 실제 공개 00:26에 표식 제거');
     await reopenFromAttention();
     await waitFor(includes(`${article} .hd`, official));
     await waitFor(includes(`${article} .news-published-time`, published));

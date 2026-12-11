@@ -293,7 +293,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 
 /* 알림은 시계와 배속 아래. 폰이 열려 있으면 손잡이까지 밀어 알림 자리를 확보한다. */
 #stage { --speed-touch: max(44px, var(--touch-size, 44px)); --alert-top: 100px; --alert-height: 64px; }
-#stage:has(.hud .speed) { --alert-top: calc(108px + var(--speed-touch)); }
+#stage:not([data-chapter-edition]):has(.hud .speed) { --alert-top: calc(108px + var(--speed-touch)); }
 .phone-area { display: contents; }
 .phone-area:has(> .alert):has(> .sheet.open):not(:has(> .sheet .over:not(.done))) { position: absolute; inset: var(--alert-top) 0 0; display: flex; flex-direction: column; pointer-events: none; }
 .phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }

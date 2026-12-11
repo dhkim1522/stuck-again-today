@@ -83,6 +83,10 @@ describe('saved daily play', () => {
     expect(booked.appointments).toEqual(expect.arrayContaining([expect.objectContaining({
       id: 'tea', minute: 1080, action: expect.objectContaining({ cost: 12000, minutes: 60 }),
     })]));
+    expect(booked.upcomingAppointments.some(item => item.id === 'tea')).toBe(false);
+    const previous = dailyAttention(game, { ...morning, day: morning.day - 1 }, []);
+    expect(previous.appointments.some(item => item.id === 'tea')).toBe(false);
+    expect(previous.upcomingAppointments.filter(item => item.id === 'tea')).toHaveLength(1);
     const late = { day: morning.day, minute: 1079 };
     sync(game.account, world, late);
     expect(nextDailyStop(game.account, world, late, deadline, ids)).toMatchObject({
@@ -92,6 +96,18 @@ describe('saved daily play', () => {
     expect(nextDailyStop(game.account, world, after, deadline, ids)?.at).toEqual(after);
     expect(nextDailyStop(game.account, world, after, deadline, [...ids, blindDateFactId('tea', 'no')])).not.toMatchObject({ id: 'tea' });
     expect(dailyAttention(setup(7).game, morning, []).appointments).toEqual([]);
+  });
+
+  it('uses the adjusted payroll and rent dates in the schedule', () => {
+    const { game } = setup();
+    const at = { day: world.calendar.indexOf('2026-01-23'), minute: TIME.preOpen };
+    expect(dailyAttention(game, at, []).bills).toMatchObject([
+      { date: '2026-01-23', title: '월급', amount: '2,500,000원' },
+    ]);
+    const endOfMonth = { ...at, day: world.calendar.indexOf('2026-01-30') };
+    expect(dailyAttention(game, endOfMonth, []).bills).toContainEqual({
+      date: '2026-02-02', minute: 420, title: '월세', amount: '650,000원',
+    });
   });
 
   it('stops at the last settlement and refuses another jump across the chapter', () => {

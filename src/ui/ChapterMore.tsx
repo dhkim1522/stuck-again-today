@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
 import type { GameTime } from '../engine/clock.ts';
+import type { OngoingStory } from '../engine/conditions.ts';
 import { useBackStep } from './backstep.ts';
 import { CharacterInfo } from './CharacterInfo.tsx';
 import { CharacterWardrobe } from './CharacterWardrobe.tsx';
@@ -10,6 +11,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import type { Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { NotebookSummary } from './Notebook.tsx';
+import type { NewsEntry } from './news.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
 import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
@@ -73,15 +75,20 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress, tools = false }
   );
 }
 
-export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: ChapterDialogProps & {
+export function ChapterMore({ game, t, tab, stories, scheduleReturn, onTab, onScheduleArticle, onScheduleStock, closer, onClose, onLobby }: ChapterDialogProps & {
   game: Game;
   t: GameTime;
   tab: ChapterMoreTab;
+  stories: OngoingStory[];
+  scheduleReturn?: string;
+  onScheduleArticle(entry: NewsEntry): void;
+  onScheduleStock(stock: string): void;
   onTab: (tab: ChapterMoreTab) => void;
   onLobby: () => void;
 }) {
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
+  const schedule = useRef<HTMLDivElement>(null);
   const wardrobeButton = useRef<HTMLButtonElement>(null);
   const wardrobeCloseButton = useRef<HTMLButtonElement>(null);
   const restoreWardrobeFocus = useRef(false);
@@ -98,9 +105,12 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: C
       restoreWardrobeFocus.current = false;
       wardrobeButton.current?.focus({ preventScroll: true });
     } else {
-      tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+      const article = scheduleReturn && schedule.current
+        ?.querySelector<HTMLButtonElement>(`[data-news-id="${CSS.escape(scheduleReturn)}"]`);
+      if (article) article.focus();
+      else tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
     }
-  }, [wardrobeOpen]);
+  }, [wardrobeOpen, scheduleReturn]);
 
   const openWardrobe = () => {
     setWearFailed(false);
@@ -172,11 +182,12 @@ export function ChapterMore({ game, t, tab, onTab, closer, onClose, onLobby }: C
         </header>
         {TABS.map(([key]) => (
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
-            className="chapter-more-content" hidden={key !== tab} tabIndex={0}>
+            className="chapter-more-content" hidden={key !== tab} tabIndex={0} ref={key === 'schedule' ? schedule : undefined}>
             {key === 'info' && day && <CharacterInfo game={game} t={t} {...day}
               wardrobeButton={wardrobeButton} onOpenWardrobe={openWardrobe} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
-            {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} />}
+            {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
+              onArticle={onScheduleArticle} onStock={onScheduleStock} />}
             {key === 'settings' && <ChapterSettings onLobby={onLobby} />}
           </div>
         ))}

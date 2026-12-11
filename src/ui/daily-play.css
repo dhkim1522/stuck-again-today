@@ -3,8 +3,3 @@
   bottom: 184px;
   justify-content: center;
 }
-.modal.daily-attention { width: calc(100% - 32px); max-height: calc(100% - 36px); padding: 20px; overflow: auto; }
-.daily-attention .title { margin: 6px 0 14px; }
-.daily-attention p { margin: 10px 0; line-height: 1.45; }
-.daily-attention small { display: block; color: var(--sub); }
-.daily-attention .daily-close { width: 100%; margin-top: 16px; }

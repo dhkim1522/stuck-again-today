@@ -34,7 +34,6 @@
   line-height: 1.2;
 }
 #stage .company-intraday-price span { font-size: 1rem; }
-#stage .daily-attention .company-announcement { margin-block: 8px; }
 #stage .company-announcement-link {
   width: 100%;
   min-height: 44px;

@@ -490,6 +490,7 @@ export const EVENT_ART: Record<string, EventArt> = {
       },
     },
   },
+  'funding-cost': SERIES_MARKET_BOARD,
   'currency-swap': {
     ...SERIES_GOV_BRIEF,
     stages: { funding: SERIES_MARKET_BOARD, 'exchange-rate': SERIES_MARKET_BOARD },

@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
-import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousSeriesLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../src/data/time.ts';
@@ -19,7 +19,7 @@ import { marketPath } from '../src/lifeMarket.ts';
 import { freshLife, type VerifiedLife } from '../src/verifiedLife.ts';
 import worker from '../src/index.ts';
 
-// Distinguish the new version's first-day quote from both older versions.
+// Distinguish the new version’s first-day quote from the previous editions.
 vi.mock(import('../../src/data/lifeMarkets.ts'), async importOriginal => {
   const markets = await importOriginal();
   const { HOLIDAYS } = await import('../../src/data/holidays.ts');
@@ -40,6 +40,7 @@ const currentMarketSet = JSON.stringify(lifeMarkets);
 const aiMarketSet = JSON.stringify(previousAiLifeMarkets);
 const previousMarketSet = JSON.stringify(previousBalancedLifeMarkets);
 const previousSeriesMarketSet = JSON.stringify(previousSeriesLifeMarkets);
+const previousPacedMarketSet = JSON.stringify(previousPacedLifeMarkets);
 const migrations = new URL('../migrations/', import.meta.url);
 let dir: string | undefined;
 let platform: PlatformProxy<Pick<Env, 'DB'>> | undefined;
@@ -167,6 +168,9 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const seriesCreated = await newRun(previousSeriesLifeMarkets);
   expect(seriesCreated.status).toBe(201);
   const seriesClient: Run = await seriesCreated.json();
+  const pacedCreated = await newRun(previousPacedLifeMarkets);
+  expect(pacedCreated.status).toBe(201);
+  const pacedClient: Run = await pacedCreated.json();
   await expectError(await newRun([lifeMarkets[0]!, ...previousAiLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun([lifeMarkets[0]!, ...previousSeriesLifeMarkets.slice(1)]), 400, 'bad-request');
   await expectError(await newRun(previousLifeMarkets), 400, 'bad-request');
@@ -175,15 +179,15 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const unknown = { runId: randomUUID(), token: newToken() };
   const altered = [{ ...previousBalancedLifeMarkets[0]!, entryDate: '2026-01-13' }, ...previousBalancedLifeMarkets.slice(1)];
   const fresh = freshLife();
-  const savedPrevious = freshLife(1, undefined, previousSeriesLifeMarkets[0]!);
-  for (const [run, manifest] of [[previous, previousSeriesMarketSet], [unknown, JSON.stringify(altered)]] as const) {
+  const savedPrevious = freshLife(1, undefined, previousPacedLifeMarkets[0]!);
+  for (const [run, manifest] of [[previous, previousPacedMarketSet], [unknown, JSON.stringify(altered)]] as const) {
     await env.DB.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
       .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, manifest, JSON.stringify(savedPrevious), now).run();
   }
 
   const stock = 'mirae-chips';
   const at = { day: fresh.clock.day, minute: TIME.preOpen + 1 };
-  const editions = [lifeMarkets, previousSeriesLifeMarkets, previousBalancedLifeMarkets, previousAiLifeMarkets];
+  const editions = [lifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, previousBalancedLifeMarkets, previousAiLifeMarkets];
   const fixtures = editions.map(([market]) => {
     if (!market) throw new Error('Market fixture is empty');
     const { world } = openChapterMarket(market, HOLIDAYS);
@@ -218,7 +222,7 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
 
   const buy = { kind: 'buy', at, stock, qty: 1 };
   // The previously persisted run and a stale client enrolling during rollout use the same asset.
-  for (const [run, index] of [[current, 0], [previous, 1], [seriesClient, 1], [balancedClient, 2], [aiClient, 3]] as const) {
+  for (const [run, index] of [[current, 0], [previous, 1], [pacedClient, 1], [seriesClient, 2], [balancedClient, 3], [aiClient, 4]] as const) {
     const fixture = fixtures[index]!;
     expect((await submit(run, 1, start)).status).toBe(200);
     expect((await submit(run, 2, { kind: 'work', at: fresh.clock })).status).toBe(200);

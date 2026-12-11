@@ -2,7 +2,7 @@ import { ARRIVAL_TEST_MARKET } from './chapterMarkets.ts';
 import { FIRST_CHAPTER } from './firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { HOLIDAYS } from './holidays.ts';
-import { LIFE_MARKET_SERIES_EVENTS, PREVIOUS_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents } from './lifeMarketSeriesEvents.ts';
+import { LIFE_MARKET_SERIES_EVENTS, PACED_LIFE_MARKET_SERIES_EVENTS, PREVIOUS_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents } from './lifeMarketSeriesEvents.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from '../engine/checkpoints.ts';
 
@@ -44,11 +44,13 @@ function seriesProfilesFor(chapters: typeof LIFE_MARKET_SERIES_EVENTS) {
 }
 
 const seriesProfiles = seriesProfilesFor(LIFE_MARKET_SERIES_EVENTS);
+const pacedSeriesProfiles = seriesProfilesFor(PACED_LIFE_MARKET_SERIES_EVENTS);
 const previousSeriesProfiles = seriesProfilesFor(PREVIOUS_LIFE_MARKET_SERIES_EVENTS);
-const allSeriesProfiles = [...seriesProfiles, ...previousSeriesProfiles];
+const allSeriesProfiles = [...seriesProfiles, ...pacedSeriesProfiles, ...previousSeriesProfiles];
 export const lifeMarkets = seriesProfiles.map(profile => profile.market);
+export const previousPacedLifeMarkets = pacedSeriesProfiles.map(profile => profile.market);
 export const previousSeriesLifeMarkets = previousSeriesProfiles.map(profile => profile.market);
-export const lifeMarketSequences = [lifeMarkets, previousSeriesLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets];
+export const lifeMarketSequences = [lifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets];
 
 /** 자료 생성은 같은 세계의 다른 진입일도 열 수 있다. */
 export function lifeMarketSeriesEvents(market: ChapterMarket): LifeMarketSeriesEvents | undefined {

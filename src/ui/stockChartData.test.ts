@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, previousAiLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from '../engine/calendar.ts';
@@ -65,6 +65,7 @@ describe('차트 표시', () => {
   it.each([
     { edition: '기존 AI 시장', settings: previousAiLifeMarkets[0]!, expectedPrice: 61_100 },
     { edition: '이전 시리즈 시장', settings: previousSeriesLifeMarkets[0]!, expectedPrice: 62_100 },
+    { edition: '직전 공개 시장', settings: previousPacedLifeMarkets[0]!, expectedPrice: 62_200 },
     { edition: '새 시장', settings: market, expectedPrice: 62_200 },
   ])('$edition 에서 열 달 시세를 12칸에 놓고 좁은 화면에도 현재가 위아래 눈금을 표시한다',
     ({ settings, expectedPrice }) => {

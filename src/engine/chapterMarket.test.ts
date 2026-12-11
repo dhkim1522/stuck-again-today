@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AI_INVESTMENT_SHOCK } from '../data/aiInvestmentShock.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { candidateMarket, lifeMarkets, nextLifeMarket, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
+import { candidateMarket, lifeMarkets, nextLifeMarket, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay } from './calendar.ts';
@@ -273,7 +273,7 @@ describe('29세 신규 시장의 AI 투자 사건', () => {
 });
 
 describe('시장 사건 시리즈 규격', () => {
-  it('공개판의 시드와 날짜를 공유하고 새 저장은 다섯 장의 새 규격으로 이어진다', () => {
+  it('새 저장은 29세 시장만 새 규격으로 열고 이후 나이는 직전 공개판 시장으로 이어진다', () => {
     const legacyVersions = [
       '16b4f-1d7e9f23196647b77bf5c2220ab9c84b',
       '166e7-6700123b17b8bc7e9ef877584b9a5729',
@@ -288,6 +288,16 @@ describe('시장 사건 시리즈 규격', () => {
       '1715f-99920260e661b079240a9e8537a809e3',
       '16f3f-1bc42771763a3e0b15a2683f1dad5e9a',
     ];
+    const previousPacedVersions = [
+      '17085-4b4ec114d0cab0321a939749771932f0',
+      '171e7-a92e0f4d946ef4ef6214a8d3b011d2a6',
+      '16ff5-bf30528e339f1788bda53cd10cf2856e',
+      '1715f-549c81d2f76de88896d4b6a522f68325',
+      '16f3f-f839d57a4fbcbc9c9f5c3933793f7dd5',
+    ];
+    expect(lifeMarkets[0]!.dataVersion).not.toBe(previousPacedVersions[0]);
+    expect(lifeMarkets.slice(1)).toEqual(previousPacedLifeMarkets.slice(1));
+    expect(previousPacedLifeMarkets.map(market => market.dataVersion)).toEqual(previousPacedVersions);
     expect(previousAiLifeMarkets.map(market => market.dataVersion)).toEqual(legacyVersions);
     expect(previousSeriesLifeMarkets.map(market => market.dataVersion)).toEqual(previousSeriesVersions);
     for (const [i, market] of lifeMarkets.entries()) {
@@ -295,6 +305,7 @@ describe('시장 사건 시리즈 규격', () => {
       expect(market.dataVersion).not.toBe(legacyVersions[i]);
       expect(market.dataVersion).not.toBe(previousSeriesVersions[i]);
       expect(nextLifeMarket(market, i + 1)).toEqual(lifeMarkets[i + 1]);
+      expect(nextLifeMarket(previousPacedLifeMarkets[i]!, i + 1)).toEqual(previousPacedLifeMarkets[i + 1]);
       expect(nextLifeMarket(previousSeriesLifeMarkets[i]!, i + 1)).toEqual(previousSeriesLifeMarkets[i + 1]);
       expect(nextLifeMarket(previousAiLifeMarkets[i]!, i + 1)).toEqual(previousAiLifeMarkets[i + 1]);
     }
@@ -332,6 +343,22 @@ describe('시장 사건 시리즈 규격', () => {
     expect(restored.world.day(day)).toEqual(world.day(day));
     expect(restored.world.day(day + 1)).toEqual(world.day(day + 1));
     expect(() => openChapterMarket({ ...oldMarket, entryDate }, HOLIDAYS, saved)).toThrow(/checkpoint/);
+  });
+
+  it.each([
+    { market: lifeMarkets[0]!, articles: ['cost', 'rollover'], prices: [51_000, 52_600] },
+    { market: previousPacedLifeMarkets[0]!, articles: [], prices: [52_900, 50_600] },
+  ])('29세 시장 $market.dataVersion 저장에서 기사와 공개 가격을 복구한다', { timeout: 20_000 }, ({
+    market, articles, prices,
+  }) => {
+    const settings = { ...market, entryDate: '2026-04-16' };
+    const saved = JSON.parse(JSON.stringify(prepareChapterCheckpoints(settings)));
+    const { world, entryDay } = openChapterMarket(settings, HOLIDAYS, saved);
+    const days = [entryDay - 1, entryDay + 1];
+    expect(days.flatMap(day => world.day(day).news.filter(item => item.template === 'funding-cost').map(item => item.stage)))
+      .toEqual(articles);
+    expect(days.map((day, index) => world.price('dundeun-bank', { day, minute: index === 0 ? 636 : 666 })))
+      .toEqual(prices);
   });
 
   it('이전 시리즈의 29세 판을 열면 4월 통화스와프 기사와 공개 분봉 가격이 유지된다', { timeout: 15_000 }, () => {

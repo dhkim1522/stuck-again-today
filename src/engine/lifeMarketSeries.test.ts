@@ -51,6 +51,38 @@ function earlierClose(world: ChapterWorld, stock: string, day: number) {
 }
 
 describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
+  it('29세 금융주가 조달 비용 보도에 함께 내리고 두 거래일 뒤 차환 결과에 엇갈린다', () => {
+    const [cost, rollover] = checkStages(0, 'funding-cost', [
+      ['2026-04-15', 10, 35, 'cost'], ['2026-04-17', 11, 5, 'rollover'],
+    ]);
+    const bank = 'dundeun-bank';
+    const savings = 'geumgo-savings';
+    const world = worlds[0]!;
+    expect(cost!.item).toMatchObject({
+      title: '외화 조달 비용 상승, 금융주 동반 하락',
+      body: '든든금융과 금고저축은행의 외화 만기가 다가왔다. 저축은행 쪽의 단기 조달 비중이 더 높다.',
+      layer: 'industry', sectors: ['finance'],
+      impact: { market: false, sectors: ['finance'], stocks: { [bank]: -1, [savings]: -1 } },
+    });
+    expect(rollover!.item).toMatchObject({
+      title: '든든금융 차환 성공, 금고저축은행 지연',
+      body: '든든금융은 만기 자금을 새로 마련했다. 금고저축은행은 자금 조달이 늦어지고 있다.',
+      layer: 'industry', sectors: ['finance'],
+      impact: { market: false, sectors: [], stocks: { [bank]: 1, [savings]: -1 } },
+    });
+    expect(rollover!.at.day - cost!.at.day).toBe(2);
+    for (const [stock, direction] of [[bank, 1], [savings, -1]] as const) {
+      expect(cost!.shift(stock)).toBeLessThanOrEqual(-0.03);
+      expect(cost!.shift(stock)).toBeGreaterThanOrEqual(-0.08);
+      expect(rollover!.shift(stock) * direction).toBeGreaterThanOrEqual(0.03);
+      expect(rollover!.shift(stock) * direction).toBeLessThanOrEqual(0.09);
+      expect((world.price(stock, rollover!.at) - world.price(stock, cost!.at)) * direction).toBeGreaterThan(0);
+    }
+    for (const { item } of [cost!, rollover!]) {
+      expect(eventArtFor(item.template, item.stage)?.scene).toBe('marketBoard');
+    }
+  });
+
   it('2. 통화스와프 급등 뒤 금융권 조달과 환율 후속 보도에 업종별로 반응한다', () => {
     const [swap, funding, exchangeRate] = checkStages(0, 'currency-swap', [
       ['2026-07-13', 11, 20, 'swap'], ['2026-07-14', 10, 40, 'funding'], ['2026-07-16', 11, 5, 'exchange-rate'],

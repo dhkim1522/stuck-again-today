@@ -1,6 +1,6 @@
 # 오늘도 물렸다 2.0 앱 출시 인수인계
 
-2026-12-11 기준. Android에서 **설치 → 비행기 모드 → 새 게임 → 첫 아침 → 앱 강제 종료 → 이어하기**를 확인했다. **다음 작업은 Xcode 26 환경에서 iOS 프로젝트를 추가하고 iPhone 시뮬레이터로 같은 경로를 재현하는 일이다.** 현재 Android 빌드는 `npm run build:android`로 다시 만들 수 있다. [Android 빌드와 검수](mobile-app-bootstrap.md)
+2026-12-11 기준. Android에 이어 iOS 18.6 시뮬레이터에서도 **오프라인 새 게임 → 첫 아침 → 앱 강제 종료 → 이어하기**를 확인했다. iOS 소스는 현재 Mac의 Xcode 16.4에서 빌드했다. **다음 작업은 Capacitor 8의 공식 Xcode 26 환경에서 `npm run build:ios`와 같은 플레이 검수를 재실행하는 일이다.** [Android 빌드와 검수](mobile-app-bootstrap.md) · [iOS 빌드와 검수](ios-app-bootstrap.md)
 
 ## 완료한 것과 이어받을 파일
 
@@ -10,19 +10,20 @@
 | 완료 | A안 ‘비 오는 퇴근길’ 웹 적용 | 16·32px 파비콘, ICO, Apple touch, PWA 일반·maskable 공개 적용. 브라우저에서 새 게임·매매·이어하기 검수. [배포 기록](../../HANDOFF.md#2026-12-10-20-비-오는-퇴근길-아이콘) |
 | 완료 | 네이티브 아이콘 에셋 준비 | [iOS 1024px](../../assets/app-icons/ios-app-icon-1024.png), [Google Play 512px](../../assets/app-icons/android-play-icon-512.png), Android adaptive [전경](../../assets/app-icons/android-adaptive-foreground-432.png)·[배경](../../assets/app-icons/android-adaptive-background-432.png). iOS 카탈로그 컴파일과 마스크 모사까지 검수. [아이콘 인수인계](launch-app-icon.md#공개-배포와-최종-검수) |
 | 완료 | Android 첫 앱 빌드 | `android/`와 디버그 APK 빌드 명령 추가. Pixel 7 API 36에서 A안 실행기 아이콘과 오프라인 저장 복구 검수. [재현 절차](mobile-app-bootstrap.md#android-검수-경로) |
-| 대기 | iOS 첫 앱 빌드와 스토어 테스트 | Xcode 26 환경과 `ios/` 프로젝트를 준비한다. 두 플랫폼의 물리 기기 검수와 스토어 등록은 후속 작업이다. |
+| 시뮬레이터 검수 완료 | iOS 첫 앱 빌드 | `ios/`와 `npm run build:ios`를 추가했다. iPhone 16 Pro iOS 18.6에서 외부 웹 요청을 차단하고 첫 아침·강제 종료 복구를 확인했다. [iOS 인수인계](ios-app-bootstrap.md) |
+| 대기 | Xcode 26, 실기기, 스토어 테스트 | 호환 Mac에서 Xcode 26과 iOS 26 SDK로 다시 빌드한다. 두 플랫폼의 물리 기기 검수와 스토어 등록을 이어간다. |
 
 공개 게임은 [기존 Cloudflare 주소](https://stuck-again-today.dhplay.workers.dev/)의 루트에서 2.0을 제공한다. 스토어 첫 공개 범위는 **한국어·한국 스토어·무료**를 권장한다. 출시 국가와 과금 범위는 제출 전에 사용자와 확정한다.
 
 ## 새 작업 PC에서 시작하기
 
-1. GitHub의 [저장소](https://github.com/dhkim1522/stuck-again-today)에 접근할 수 있는 계정으로 최신 `origin/main`을 받는다. Git 원격 인증은 새 PC에서 설정한다. 아래는 처음 받는 경우의 예시다. 기존 체크아웃이 있으면 `git fetch origin main`부터 실행한다. 이미 포팅 작업 브랜치가 원격에 있으면 해당 인수인계에서 브랜치와 이어갈 검사를 먼저 찾는다. [공통 작업 지침](../../AGENTS.md)
+1. GitHub의 [저장소](https://github.com/dhkim1522/stuck-again-today)에 접근할 수 있는 계정으로 최신 `origin/main`을 받는다. Git 원격 인증은 새 PC에서 설정한다. 아래는 처음 받는 경우의 예시다. 기존 체크아웃이 있으면 `git fetch origin`부터 실행한다. 이미 로컬 브랜치가 있으면 그 작업 트리를 열고 인수인계에서 이어갈 검사를 확인한다. [공통 작업 지침](../../AGENTS.md)
 
    ```sh
    git clone git@github.com:dhkim1522/stuck-again-today.git
    cd stuck-again-today
-   git fetch origin main
-   git worktree add -b codex/ios-app-bootstrap ../stuck-again-ios-app origin/main
+   git fetch origin
+   git worktree add --track -b codex/ios-app-bootstrap ../stuck-again-ios-app origin/codex/ios-app-bootstrap
    cd ../stuck-again-ios-app
    npm ci
    npm run build:chapters
@@ -36,7 +37,7 @@
 ## 1. 첫 앱 빌드
 
 - [x] **Android 첫 앱 실행.** Capacitor 8의 공통 설정과 `android/` 프로젝트에서 `out/chapters`를 묶어 실행했다. A안 앱 아이콘과 오프라인 첫 아침, 강제 종료 후 이어하기를 Pixel 7 API 36에서 확인했다. 스토어용 앱 ID와 서명은 등록 전에 배포 계정과 함께 확정한다. [Android 빌드 환경](mobile-app-bootstrap.md#새-pc에서-빌드)
-- [ ] **iOS에서도 같은 흐름 재생.** 호환 Xcode의 `ios/` 프로젝트에 같은 게임 번들과 iOS 아이콘을 넣어 iPhone 시뮬레이터에서 설치한다. Android는 adaptive 전경·배경을 연결한다. 시스템이 씌우는 마스크에서 우산 아래 얼굴과 휴대폰을 확인한다.
+- [x] **iOS에서도 같은 흐름 재생.** iPhone 16 Pro iOS 18.6에서 A안 아이콘이 담긴 앱을 실행하고 외부 HTTP(S)를 차단한 검수 빌드에서 첫 아침과 강제 종료 후 이어하기를 확인했다. 출시용 Xcode 26 빌드를 통과한 뒤 시뮬레이터와 실기기에서 다시 확인한다. [iOS 검수 기록](ios-app-bootstrap.md)
 - [ ] **완료 기준.** 두 플랫폼에서 설치 후 오프라인으로 첫 아침까지 진행하고, 강제 종료 후 `이어하기`로 같은 플레이어·날짜·현금에 돌아온다. Android 뒤로가기가 열린 창부터 닫는지, 화면 위아래가 시스템 영역에 가려지지 않는지, 앱을 접었다 복귀할 때 시간·소리·저장이 정상인지 확인한다. 네트워크가 필요한 기능이 실패해도 본편 진입과 저장을 계속할 수 있어야 한다.
 
 ## 2. 웹 저장 이전과 온라인 기능

@@ -2,7 +2,9 @@
 
 ## 다음 세션 시작
 
-- **앱 출시 준비의 다음 작업은 iOS 첫 빌드다.** Android는 에뮬레이터에서 오프라인 실행과 강제 종료 후 이어하기를 확인했다. 새 PC에서는 [Android 빌드와 검수](features/mobile-app-bootstrap.md)를 재현할 수 있다. Xcode 26 환경, iOS 포팅, 웹 저장 이전과 스토어 심사 순서는 [2.0 앱 출시 인수인계](features/mobile-launch-plan.md)를 따른다.
+- **모바일 통합 후보의 다음 단계는 실기기와 내부 테스트 트랙이다.** 45·55·67세 사건을 포함한 Android와 iOS 후보에서 오프라인 첫 아침과 강제 종료 뒤 이어하기를 검수했다. iPhone QA 프로비저닝과 Xcode 26 이상, Android 실제 기기와 Play 업로드 키가 필요하다. 무료 한국어 게스트판 등록 문구와 등급분류 준비를 모바일 초안 PR에 남겼다. [모바일 후보 및 스토어 초안 PR #182](https://github.com/dhkim1522/stuck-again-today/pull/182)
+
+- 45·55·67세의 6월 시장 사건을 공개했다. 새 게임부터 적용되며, 직전 저장의 장 순서와 체결은 시작한 시장 규격으로 이어진다. [시장 사건 설계·공개 검수](features/midchapter-market-series.md)
 
 - 2.0의 발표 예정 표식은 왼쪽 시계 아래에 한 건이 표시되고 해당 종목으로 연결된다. 우측 상단의 배속 버튼은 1~5배로 순환하며 메뉴의 `일정`에서 공개 발표와 생활 약속을 함께 확인한다. 29세 차 약속의 실제 결과는 결산·자산 장부·35세 연락에 이어진다. [발표 표식 인수인계](features/announcement-hud.md) · [생활 기록 인수인계](features/play-pacing.md)
 

@@ -315,11 +315,14 @@ async function firstDay(width, buy) {
       fonts: [['.pnl .big', 24], ['.lab', 16], ['.settle-total > :last-child', 20], ['.say .tx > :last-child', 16]] });
   }
   await press(`${settle} [aria-label="결산 닫기"]`);
-  await waitFor(exists(agenda));
-  await checkIcon(browser, `${agenda} .icon`, 'calendar', { size: 24 });
-  await checkLayout(browser, `${width}px 일정 단추`, { root: '#stage', touch: [agenda] });
+  await waitFor(exists(menu));
+  assert.equal(await browser.eval(`${select(menu)}.ariaLabel`), '메뉴');
+  await checkIcon(browser, `${menu} .icon`, 'menu', { size: 24 });
+  await checkLayout(browser, `${width}px 메뉴 열기`, { root: '#stage', touch: [menu] });
   await openAttention();
   await waitFor(includes(`${attention} .company-announcement`, planned));
+  assert.equal(await browser.eval(`${select(scheduleTab)}.getAttribute('aria-selected')`), 'true');
+  await checkLayout(browser, `${width}px 일정 탭`, { root: '.chapter-more[aria-label="메뉴"]', touch: [scheduleTab] });
   await browser.shot(resolve(shots, `attention-waiting-${width}.png`));
   await closeAttention();
   await press('.sleep:not(.work)', '잠자기');

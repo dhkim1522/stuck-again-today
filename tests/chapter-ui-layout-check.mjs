@@ -281,11 +281,13 @@ async function play(page, base, width, height) {
   await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.daily-work', speedToggle] },
     () => checkIcon(page, `${speedToggle} .icon`, 'fast-forward', { size: 20 }));
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-speed.png`));
-  await tap(page, speedToggle);
-  await tap(page, '.speed-choice[aria-label="2배속"]');
-  await waitFor(page, `document.querySelector('${speedToggle}').ariaLabel === '배속 2배'`, '배속 설정 반영');
-  await tap(page, speedToggle);
-  await tap(page, '.speed-choice[aria-label="1배속"]');
+  assert.equal(await page.eval(`document.querySelector('${speedToggle}').ariaLabel`), '배속 1배, 누르면 2배');
+  for (const speed of [2, 3, 4, 5, 1]) {
+    await tap(page, speedToggle);
+    const label = `배속 ${speed}배, 누르면 ${speed === 5 ? 1 : speed + 1}배`;
+    await waitFor(page, `document.querySelector('${speedToggle}').ariaLabel === ${JSON.stringify(label)}`, label);
+    assert.equal(await page.eval(`document.querySelector('${speedToggle}').textContent.trim()`), `x${speed}`);
+  }
 
   await tap(page, '.chapter-more-button');
   await waitFor(page, wardrobeLayers(`${portrait}${setupLook}[data-mood="calm"]`, 'hair', 'outfit', 'bottom'),

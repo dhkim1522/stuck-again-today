@@ -23,6 +23,11 @@
 
 [00:05 일정 320px](../../docs/screens/game-2.0/overnight-schedule/midnight-320.png) · [월요일 일정 320px](../../docs/screens/game-2.0/overnight-schedule/monday-schedule-320.png) · [월요일에 다시 연 기사 390px](../../docs/screens/game-2.0/overnight-schedule/monday-result-390.png)
 
+## 공개 반영
+
+- 2026-12-12 병합 `8bc84f3`의 빌드를 공개 Worker `43d033bd-d9e7-496c-a993-b32d966a3bdc`에 배포했다. 공개 엔트리는 `assets/index-X7TVmbYM.js`다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/) · [PR #185](https://github.com/dhkim1522/stuck-again-today/pull/185)
+- 독립 검수와 공개 브라우저 재현은 320×568·390×844에서 통과했다. 메인은 별도 공개 Chrome에서 금요일 23:59 저장과 검수 시계를 사용해 00:00 근처부터 실제 버튼으로 `잠자기`, `월요일로 넘기기`, `월요일 시작하기`, `일정`을 조작했다. 월요일 07:00에 배달이요의 발표가 33,100원(−6.6%), 미보유 0주·손익 0원과 함께 열렸다. 닫기 뒤 `확인함`과 행 초점, 메뉴 재열기 뒤 읽은 행이 정리되는 것을 확인했다. 브라우저 검수는 모바일 화면 크기를 사용했다.
+
 ## 개발 검수
 
 - `npm run typecheck`, 일정 단위 검사 24건, `git diff --check`를 통과했다. 같은 출시 후보의 기존 주식 화면·기사 회귀는 메인에서 확인했다.

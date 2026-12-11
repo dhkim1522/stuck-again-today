@@ -214,6 +214,10 @@ async function choose(step, title, label, fact, capture) {
 
 async function chooseStory(step, title, label, id, capture, text) {
   await arrive(step);
+  await chooseVisibleStory(title, label, id, capture, text);
+}
+
+async function chooseVisibleStory(title, label, id, capture, text) {
   await poll(async () => {
     const top = await chrome.eval('document.querySelector(".scene-event-card[role=dialog] h1")?.innerText');
     if (top === title) return true;
@@ -254,9 +258,8 @@ async function checkTeaSettlement(route, day, result, details) {
 async function checkRentHistory(route) {
   const day = await chrome.eval(`(async () => {
     const { progress } = await (await import('/src/ui/chapterStore.ts')).loadChapter();
-    const { Calendar } = await import('/src/engine/calendar.ts');
-    const { HOLIDAYS } = await import('/src/data/holidays.ts');
-    return new Calendar(progress.market.startDate, HOLIDAYS).indexOf('2026-02-02');
+    const { chapterMarketCalendar } = await import('/src/engine/chapterMarket.ts');
+    return chapterMarketCalendar(progress.market).indexOf('2026-02-02');
   })()`);
   await jump(day, 7 * 60 + 5);
   await poll(() => chrome.eval('document.querySelector(".hud .clock > .sub")?.textContent === "2월 2일 월"'), '2월 2일 월세 날짜');
@@ -539,9 +542,31 @@ async function complete(route) {
   let endingFact = 'closing-message';
   if (title) {
     endingFact = 'closing-visit-' + plan;
-    await choose('closing-visit', title, action, endingFact);
+    const visit = state.windows.find(window => window.step === 'closing-visit');
+    assert.ok(visit, '예약을 확정하면 방문 가능 시간이 생긴다.');
+    const visitMinute = visit.from.minute + 4;
+    if (route === 'D') {
+      await checkClosingWalkSchedule(action);
+      await jump(visit.from.day, visitMinute, true);
+      await poll(() => chrome.eval(`
+        document.querySelector('.hud .clock > .sub')?.textContent === '11월 17일 월' &&
+        document.querySelector('.hud .clock .crow .t14')?.textContent === '18:04'
+      `), '폐점 산책을 시작한 실제 날짜와 시각');
+      await chooseVisibleStory(title, action, 'blind-date-' + endingFact, 'D-67-closing-visit');
+    } else {
+      await choose('closing-visit', title, action, endingFact);
+    }
     state = await progress();
     assert.deepEqual(state.charges, route === 'D' ? [] : [-12_000]);
+    if (route === 'D') {
+      assert.equal(state.clock.day, visit.from.day);
+      assert.equal(Math.floor(state.clock.minute), visitMinute + 60, '무료 산책에 한 시간이 지난다.');
+      assert.deepEqual(state.closingFacts, [
+        { id: 'blind-date-closing-walk', kind: 'choice', date: '2064-11-03' },
+        { id: 'blind-date-closing-visit-walk', kind: 'activity', date: '2064-11-17' },
+      ]);
+      assert.equal(state.windows.some(window => window.step === 'closing-visit'), false, '방문을 마치면 같은 약속을 다시 진행할 수 없다.');
+    }
   }
   await jump(state.deadline.day, state.deadline.minute + 1);
   assert.equal(await chrome.eval('Number.isSafeInteger(Date.now())'), true, '완주 날짜의 현실 시각은 정수 밀리초여야 한다.');
@@ -556,6 +581,16 @@ async function complete(route) {
   await tap('일대기 보기', '.life-ending-scene');
   await poll(async () => (await chrome.text()).includes(memory), 'ending memoir');
   await checkEndingPanel('일대기');
+  if (route === 'D') {
+    const visitDate = await chrome.eval(`(() => {
+      const entry = [...document.querySelectorAll('.life-ending-chapter li')]
+        .find(row => row.querySelector('p')?.textContent === ${JSON.stringify(memory)});
+      entry?.scrollIntoView({ block: 'center' });
+      return entry?.querySelector('time')?.dateTime;
+    })()`);
+    assert.equal(visitDate, '2064-11-17');
+    await chrome.shot(resolve(shots, 'D-memoir.png'));
+  }
   await tap('투자 성적 보기', '.life-ending-nav');
   await poll(async () => await chrome.eval('!!document.querySelector(".life-ending-saved")'), 'completed record');
   await checkEndingPanel('투자 성적');
@@ -568,6 +603,19 @@ async function complete(route) {
     root: '.chapter-record-list',
     touch: ['button'],
   });
+}
+
+async function checkClosingWalkSchedule(action) {
+  await tap('메뉴', '.hud', () => dismissIntervening(true));
+  await tap('일정', '.chapter-more-tabs');
+  const scheduled = await poll(() => chrome.eval(`(() => {
+    const appointment = [...document.querySelectorAll('.chapter-schedule-item')]
+      .find(row => row.querySelector('h3')?.textContent === ${JSON.stringify(action)});
+    return appointment && [...appointment.querySelectorAll('time')].map(time => time.dateTime);
+  })()`), '일정에 저장된 폐점 산책 약속');
+  assert.deepEqual(scheduled, ['2064-11-17', '2064-11-17T18:00']);
+  await chrome.shot(resolve(shots, 'D-67-closing-schedule.png'));
+  await tap('메뉴 닫기', '.chapter-more-header');
 }
 
 async function checkEndingPanel(label) {
@@ -704,20 +752,22 @@ async function setStoryClock(day, minute, hold) {
 }
 
 async function readProgress() {
-  const [{ loadChapter }, { Calendar }, { HOLIDAYS }, { chapterDeadline }, { blindDateWindows },
+  const [{ loadChapter }, { chapterMarketCalendar }, { chapterDeadline }, { blindDateWindows },
     { livingCosts, sceneVariants }, { careerWindow }, { bundleWindows }] = await Promise.all([
-    import('/src/ui/chapterStore.ts'), import('/src/engine/calendar.ts'), import('/src/data/holidays.ts'),
+    import('/src/ui/chapterStore.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterLife.ts'), import('/src/engine/blindDateWindows.ts'), import('/src/engine/player.ts'),
     import('/src/engine/careerStory.ts'), import('/src/engine/lifeStoryBundle.ts'),
   ]);
   const { progress } = await loadChapter();
-  const calendar = new Calendar(progress.market.startDate, HOLIDAYS);
+  const calendar = chapterMarketCalendar(progress.market);
   const deadline = chapterDeadline(calendar, progress.account.startDay);
   const ids = progress.facts.map(f => f.id);
   const career = careerWindow(progress.age, progress.account.startDay, deadline, ids, calendar);
   return { age: progress.age, phase: progress.phase, ids, deadline, clock: progress.play.clock.game,
     entryDate: progress.market.entryDate, history: progress.history, revision: progress.revision,
     settlement: progress.settlement, runId: progress.runId, holdings: progress.account.holdings,
+    closingFacts: progress.facts.filter(fact => fact.id.startsWith('blind-date-closing-'))
+      .map(({ id, kind, date }) => ({ id, kind, date })),
     charges: progress.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount),
     livingDebits: progress.account.ledger.filter(e => e.kind === 'living').map(e => e.amount),
     living: { cash: progress.account.cash, ...livingCosts(progress.account), ...sceneVariants(progress.account) },

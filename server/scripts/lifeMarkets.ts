@@ -2,7 +2,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOLIDAYS } from '../../src/data/holidays.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
@@ -10,7 +9,7 @@ import { marketPath, verifiedMarketManifests } from '../src/lifeMarket.ts';
 
 const directory = fileURLToPath(new URL('../.life-markets/', import.meta.url));
 async function generateMarket(market: ChapterMarket, chapter: number) {
-  const { world, entryDay } = openChapterMarket(market, HOLIDAYS);
+  const { world, entryDay } = openChapterMarket(market);
   const end = chapterDeadline(world.calendar, entryDay).day;
   await mkdir(join(directory, market.dataVersion), { recursive: true });
   for (let n = Math.max(0, entryDay - 1); n <= end; n++) {

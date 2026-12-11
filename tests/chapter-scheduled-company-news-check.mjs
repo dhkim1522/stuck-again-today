@@ -262,6 +262,11 @@ async function firstDay(width, buy) {
     await press('.news-related');
     await waitFor(includes('.stock-detail .bar', '미래칩스'));
     await waitFor(includes('.stock-detail .company-announcement', planned));
+    await press(menu);
+    await waitFor(`${select('.chapter-more [aria-selected="true"][id$="-info-tab"]')} !== null`, '첫날의 종목 상세에서 내 정보 열기');
+    await press('.chapter-more [aria-label="메뉴 닫기"]');
+    await waitFor(includes('.sheet.open:not(.phone-covered) .stock-detail .bar', '미래칩스'), '첫날 메뉴 닫기 뒤 같은 종목으로 돌아옴');
+    assert.equal(await browser.eval(content(timer)), '08:22', '메뉴를 다녀와도 첫날 거래 차례 유지');
     await browser.shot(resolve(shots, 'stock-waiting-390.png'));
     await press('.stock-detail .act.buy');
     await press('.trade-quantity input');

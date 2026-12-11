@@ -118,6 +118,7 @@ export function StockDetail({
   onNews,
   onOrderStock,
   placingOrder,
+  covered,
 }: {
   game: Game;
   t: GameTime;
@@ -130,6 +131,7 @@ export function StockDetail({
   onNews: (e: NewsEntry) => void;
   onOrderStock: (id: string | null) => void;
   placingOrder: { current: boolean };
+  covered: boolean;
 }) {
   const a = game.account;
   const [range, setRange] = useState<Range>('d');
@@ -256,7 +258,7 @@ export function StockDetail({
             </>
           ) : (
             <StockChart key={id} id={id} name={q.stock.name} t={t} world={game.world} events={chartEvents}
-              upToday={q.price >= q.base} covered={!!order} />
+              upToday={q.price >= q.base} covered={!!order || covered} />
           )}
           <section className="hold stock-hold" aria-label="내 보유">
             <h2 className="t11b">내 보유</h2>

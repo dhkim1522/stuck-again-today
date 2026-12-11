@@ -859,19 +859,9 @@ export function Play({ game, firstMorning, onLobby }: {
     setDiscoverSector: (sector) => setDiscover((last) => ({ ...last, sector, article: undefined })),
   };
   // 뒤로 가기(브라우저·안드로이드): 종목 화면 → 목록 → 폰 닫기, 수첩·설정 닫기. 게임 페이지를 떠나지 않는다 (backstep.ts)
-  useBackStep(open, 1, () => setOpen(false));
-  useBackStep(open && isPhoneStockDetail(view, tab), 2, () => setView({ kind: 'list' }));
   useBackStep(note != null, 1, () => (noteCloser.current ? noteCloser.current() : setNote(null)));
   useBackStep(settings != null, 1, () => (setCloser.current ? setCloser.current() : setSettings(null)));
   useBackStep(fw != null, 1, () => (fwCloser.current ? fwCloser.current() : setFw(null)));
-  useBackStep(chapterPanel != null, 1, () => (moreCloser.current ?? closeChapterPanel)());
-  // 2.0의 장면 위 버튼은 폰을 접고 해당 창을 바로 연다. 같은 창은 닫는다.
-  const pressChapterPanel = (panel: 'info' | 'test') => {
-    if (chapterPanel && testPanelOpen === (panel === 'test')) return (moreCloser.current ?? closeChapterPanel)();
-    if (open) setOpen(false);
-    setScheduleReturn(undefined);
-    setChapterPanel(panel);
-  };
   // 기존판 상단 아이콘은 누른 창을 바로 열고 같은 아이콘을 다시 누르면 닫는다.
   const pressNote = () => {
     if (note) return noteCloser.current?.();
@@ -919,6 +909,22 @@ export function Play({ game, firstMorning, onLobby }: {
   useState(() => devFlags.includes('calls') && devCalls(game));
   const [newsView, setShown] = useState<Shown | null>(() => devEvent(game, t));
   const shown = newsView?.automatic && newsView.entry.day !== t.day ? null : newsView;
+  const stockDetailOpen = open && isPhoneStockDetail(view, tab);
+  const menuOverStockAvailable = chapterEdition && stockDetailOpen && !ordering && !phoneLeaving;
+  const phoneCovered = chapterEdition && open && (chapterPanel !== null || shown?.fromSchedule !== undefined);
+  useBackStep(open, 1, () => {
+    // 메뉴가 닫히는 중에 다시 뒤로 가기를 눌러도 상세를 함께 닫지 않는다.
+    if (phoneCovered) return false;
+    setOpen(false);
+  });
+  useBackStep(stockDetailOpen && !phoneCovered, 2, () => setView({ kind: 'list' }), true);
+  useBackStep(chapterPanel != null, phoneCovered ? 2 : 1, () => (moreCloser.current ?? closeChapterPanel)(), true);
+  const pressChapterPanel = (panel: 'info' | 'test') => {
+    if (chapterPanel && testPanelOpen === (panel === 'test')) return (moreCloser.current ?? closeChapterPanel)();
+    if (open && (panel !== 'info' || !menuOverStockAvailable)) setOpen(false);
+    setScheduleReturn(undefined);
+    setChapterPanel(panel);
+  };
   // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
   const quietNews = useRef(new Set<string>());
   const [notification, setAlert] = useState<(TopAlertItem & { day?: number }) | null>(null);
@@ -981,7 +987,7 @@ export function Play({ game, firstMorning, onLobby }: {
   // 첫날 따라 하기가 말풍선을 띄우고 있다 (그동안 처음 안내 한 줄은 기다린다)
   const [coaching, setCoaching] = useState(false);
   // 수첩·설정·친구가 열려도 배속 버튼의 자리를 유지한다.
-  const showSpeed = !anim && !open;
+  const showSpeed = !anim && (!open || phoneCovered);
   // 다음 소식까지 감기 (fastForward.ts): 감는 동안 장면은 누른 때 그대로 두고 옅게 덮고, 위쪽 시계만 빨리 돈다(장소 자리에 ▶▶)
   const [ffShow, setFfShow] = useState<FfShow | null>(null);
   /** 감기가 끝난 때 (옅은 덮개가 걷힌다) */
@@ -1411,9 +1417,12 @@ export function Play({ game, firstMorning, onLobby }: {
   const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
   const announcement = chapterEdition && life && game.commands && !firstDayPhase ? nextPublicAnnouncement(game.world, t) : undefined;
   const openAnnouncementStock = (id: string) => {
-    setOpen(true);
-    setTab('mine');
-    setView({ kind: 'stock', id });
+    if (phoneCovered && view.kind === 'stock' && view.id === id) closeChapterPanel();
+    else {
+      setOpen(true);
+      setTab('mine');
+      setView({ kind: 'stock', id });
+    }
     requestAnimationFrame(() => {
       sceneControls.current?.querySelector<HTMLButtonElement>('.stock-detail .trade-header button')?.focus({ preventScroll: true });
     });
@@ -2128,8 +2137,11 @@ export function Play({ game, firstMorning, onLobby }: {
       {!raceSummaryOpen && backView}
       {!anim && open && (
         <div
-          className={chapterEdition ? 'shade chapter-phone-shade' : 'shade'}
+          className={chapterEdition
+            ? `shade chapter-phone-shade${menuOverStockAvailable && !phoneCovered ? ' stock-menu-shade' : ''}`
+            : 'shade'}
           aria-hidden="true"
+          inert={phoneCovered}
           onPointerDown={chapterEdition ? (event) => event.preventDefault() : undefined}
           onClick={() => {
             if (!chapterEdition) setOpen(false);
@@ -2137,12 +2149,13 @@ export function Play({ game, firstMorning, onLobby }: {
           }}
         />
       )}
-      <div className="phone-area">
+      <div className="phone-area" inert={phoneCovered}>
         {orderNotice
-          ? <TopAlert item={orderNotice} phoneOpen={open} />
+          ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} phoneOpen={open} />
           : visibleAlert && <TopAlert item={visibleAlert} phoneOpen={open} />}
         {!open && guideNote}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onNewsListArticle={entry => openNews(entry, true)} onOrderStock={setOrderStock} placingOrder={placingOrder} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
+        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onNewsListArticle={entry => openNews(entry, true)} onOrderStock={setOrderStock} placingOrder={placingOrder}
+          covered={phoneCovered} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
       </div>
       {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
         <ChapterTestPanel game={game} t={t} closer={moreCloser} onClose={closeChapterPanel}
@@ -2302,8 +2315,12 @@ export function Play({ game, firstMorning, onLobby }: {
             setOpen(true);
             if (item.stock && !item.impact) {
               const fromNewsTab = chapterEdition && shown.fromNewsTab && open && tab === 'news';
-              if (!fromNewsTab) setTab('mine');
-              setView({ kind: 'stock', id: item.stock, news: shown.preview ? undefined : shown.entry, n: Date.now(), fromNewsTab });
+              const news = shown.preview ? undefined : shown.entry;
+              if (phoneCovered && view.kind === 'stock' && view.id === item.stock) setView({ ...view, news });
+              else {
+                if (!fromNewsTab) setTab('mine');
+                setView({ kind: 'stock', id: item.stock, news, n: Date.now(), fromNewsTab });
+              }
             } else {
               setTab('discover');
               setView({ kind: 'list' });

@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-12 2.0 iOS 개발용 포팅과 모바일 검수
+
+- 2.0 웹 번들을 포함한 iOS 앱 프로젝트·아이콘과 로컬 빌드 명령을 추가했다. Android 에뮬레이터와 iPhone 시뮬레이터에서 첫 아침 생성, 외형·현금 표시와 강제 종료 후 이어하기를 검수하는 절차를 남겼다. [PR #182](https://github.com/dhkim1522/stuck-again-today/pull/182) · [iOS 프로젝트](handoff/features/ios-app-bootstrap.md)
+- Android 설치용 디버그 APK와 무서명 AAB, iOS 시뮬레이터와 무서명 기기용 후보를 확인했다. 공개 웹의 주요 HTML·JS·CSS·서비스 워커와 설치 자산이 후보 웹 빌드와 바이트 단위로 일치했다.
+- 실제 기기에서 개발 서명 앱을 설치하고 TestFlight·Play 내부 테스트 트랙으로 내려받는 경로는 후속 단계다. iPhone 개발 계정과 호환 Xcode, Android 실기기 연결 및 스토어 계정·서명을 확인한다. [실기기 검수와 배포 재개 조건](handoff/features/mobile-device-internal-qa.md)
+
 ## 2026-12-12 2.0 자정의 날짜와 놓친 발표
 
 - 상단 시계와 일정이 같은 게임 달력을 사용한다. 금요일 23:59 다음 분에 둘 다 토요일로 바뀐다. 못 읽은 배달이요 금요일 14:22 발표는 토요일 00:05와 주말을 건너뛴 월요일 07:00 일정의 `놓친 발표`에서 원래 날짜로 열린다. 기사를 닫으면 해당 행에 `확인함`이 뜨고, 일정을 새로 열면 읽은 행이 정리된다. [기능 인수인계](handoff/features/overnight-schedule.md) · [PR #185](https://github.com/dhkim1522/stuck-again-today/pull/185)

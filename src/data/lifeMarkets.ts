@@ -3,7 +3,7 @@ import { FIRST_CHAPTER } from './firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { HOLIDAYS } from './holidays.ts';
 import {
-  FUNDING_LIFE_MARKET_SERIES_EVENTS, LIFE_MARKET_SERIES_EVENTS, PACED_LIFE_MARKET_SERIES_EVENTS,
+  FUNDING_LIFE_MARKET_SERIES_EVENTS, HEATWAVE_LIFE_MARKET_SERIES_EVENTS, LIFE_MARKET_SERIES_EVENTS, PACED_LIFE_MARKET_SERIES_EVENTS,
   PREVIOUS_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents,
 } from './lifeMarketSeriesEvents.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
@@ -44,24 +44,34 @@ function seriesProfileFor(chapter: LifeMarketSeriesEvents, index: number) {
   return { market: { seed, startDate, entryDate, dataVersion }, events };
 }
 
-const [firstChapter, secondChapter, ...laterChapters] = LIFE_MARKET_SERIES_EVENTS;
-const secondChapterProfile = seriesProfileFor(secondChapter, 1);
-const seriesProfiles = [
-  // 첫 장의 시세가 같아도 새로 시작한 판은 새 두 번째 장으로 이어져야 한다.
-  seriesProfileFor({ ...firstChapter, nextChapterVersion: secondChapterProfile.market.dataVersion }, 0),
-  secondChapterProfile,
+// 같은 시세를 쓰는 장도 다음 장의 버전을 담아 시작한 판의 일정을 이어 간다.
+const seriesProfiles = LIFE_MARKET_SERIES_EVENTS.reduceRight<ReturnType<typeof seriesProfileFor>[]>((profiles, chapter, index) => {
+  const next = profiles[0];
+  const events = next ? { ...chapter, nextChapterVersion: next.market.dataVersion } : chapter;
+  return [seriesProfileFor(events, index), ...profiles];
+}, []);
+
+const [firstChapter, secondChapter, ...laterChapters] = HEATWAVE_LIFE_MARKET_SERIES_EVENTS;
+const heatwaveSecondProfile = seriesProfileFor(secondChapter, 1);
+const heatwaveSeriesProfiles = [
+  // 직전 공개판은 첫 장의 버전에만 다음 장을 기록했다.
+  seriesProfileFor({ ...firstChapter, nextChapterVersion: heatwaveSecondProfile.market.dataVersion }, 0),
+  heatwaveSecondProfile,
   ...laterChapters.map((chapter, index) => seriesProfileFor(chapter, index + 2)),
 ];
 const fundingSeriesProfiles = FUNDING_LIFE_MARKET_SERIES_EVENTS.map(seriesProfileFor);
 const pacedSeriesProfiles = PACED_LIFE_MARKET_SERIES_EVENTS.map(seriesProfileFor);
 const previousSeriesProfiles = PREVIOUS_LIFE_MARKET_SERIES_EVENTS.map(seriesProfileFor);
-const allSeriesProfiles = [...seriesProfiles, ...fundingSeriesProfiles, ...pacedSeriesProfiles, ...previousSeriesProfiles];
+const allSeriesProfiles = [
+  ...seriesProfiles, ...heatwaveSeriesProfiles, ...fundingSeriesProfiles, ...pacedSeriesProfiles, ...previousSeriesProfiles,
+];
 export const lifeMarkets = seriesProfiles.map(profile => profile.market);
+export const previousHeatwaveLifeMarkets = heatwaveSeriesProfiles.map(profile => profile.market);
 export const previousFundingLifeMarkets = fundingSeriesProfiles.map(profile => profile.market);
 export const previousPacedLifeMarkets = pacedSeriesProfiles.map(profile => profile.market);
 export const previousSeriesLifeMarkets = previousSeriesProfiles.map(profile => profile.market);
 export const lifeMarketSequences = [
-  lifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+  lifeMarkets, previousHeatwaveLifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
   previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets,
 ];
 

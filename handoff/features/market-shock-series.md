@@ -58,4 +58,10 @@
 - 다섯 장에 승인한 사건을 순서대로 연결했다. 새 기사 25건 중 24건은 영향이 반영된 첫 체결 분에 열리고, 7월 8일 복구 보도는 그 휴장일 날짜로 복귀 요약과 뉴스에 기록된다. 발표 한도 안의 주요 속보 표시를 활용한다. 시장 전반 효과 없이 종목별 영향이 엇갈리는 기사에는 호재·악재 딱지를 생략한다.
 - `npm run build:chapters`, `npm test -- --maxWorkers 5` 647개, 서버 타입 검사 및 서버 테스트 89개 통과. 최종 시장 바이너리를 사용한 격리 Worker/D1의 다섯 장 완주와 등록을 확인했다. 이전에 진행 중인 시장과 새 시장의 등록·시세·랭킹 키를 구분한다.
 - 최종 출시 빌드 `node tests/chapter-market-shock-series-check.mjs`에서 아홉 사건의 핵심 기사 15건을 Chrome 320×568·390×844로 읽고 관련 종목과 실제 공개 분봉을 확인했다. 독립 Chrome에서 7월 7일 잠자기, 7월 8일 휴장 요약과 복구 기사, 7월 9일 08:01 제비항공 1주 5,080원 체결, 보유·현금·장부 이어하기 및 결산을 확인했다. 최종 빌드에서 휴장 예고와 재개장 카드의 방향 표시도 비교했다.
-- 같은 제품 코드의 기존 AI 사건 기사, 차트, 15:30과 15:31 경계는 `chapter-market-news-watercolors-check.mjs`에서도 통과했다. 캡처는 로컬 `tests/out/market-shock-series-final/`, `tests/out/market-shock-series-independent/`, `tests/out/market-shock-series-ai-baseline/`에 있다.
+- 방향 표시 보완 전 후보의 기존 AI 사건 기사, 차트, 15:30과 15:31 경계는 `chapter-market-news-watercolors-check.mjs`에서도 통과했다. 캡처는 로컬 `tests/out/market-shock-series-final/`, `tests/out/market-shock-series-independent/`, `tests/out/market-shock-series-ai-baseline/`에 있다.
+
+## 공개 반영
+
+- 2026-12-11 [PR #161](https://github.com/dhkim1522/stuck-again-today/pull/161)의 병합 커밋 `e077a47`를 공개했다. 게임 Worker `9686884c-a332-4a04-a3d1-4d6e8ec6e87e`, API Worker `35c3f9fb-3557-4603-af7d-a57c176f2529`.
+- 공개 API에서 시각과 새 기본 순위 조회가 응답했다. 새 시장·이전 AI·균형판의 입력을 구분해 기록하고, 초기 2.0은 클라이언트에서 해당 시장을 복구한다.
+- 공개 주소에서 `chapter-market-shock-series-check.mjs` 전 경로와 기존 `chapter-market-news-watercolors-check.mjs`를 통과했다. 공개판의 핵심 기사 15건, 기존 AI 실적·취소, 첫 분봉, 7월 8일 휴장과 7월 9일 실제 주문·20시 결산·이어하기를 재생했다. 공개 HTML·서비스 워커·주요 스크립트 두 개·수채화는 출시 후보와 바이트가 일치했다. 로컬 공개판 캡처는 `tests/out/market-shock-series-public/`과 `tests/out/market-shock-series-public-ai/`에 있다. 실기기 브라우저와 소리 청감은 미검증이다.

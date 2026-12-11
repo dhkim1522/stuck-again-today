@@ -1,16 +1,52 @@
 import type { ScheduledCompanyNews } from '../data/scheduledCompanyNews.ts';
+import { formatMinute } from '../engine/clock.ts';
+import { Icon } from './art.tsx';
 import { pct, signedWon, tone, won } from './format.ts';
-import { publicationDateTime, publicationLabel, type scheduledResult } from './scheduledCompanyNews.ts';
+import type { NewsEntry } from './news.ts';
+import { publicationDateTime, publicationLabel, publicationTime, type intradayAnnouncementResult, type scheduledResult } from './scheduledCompanyNews.ts';
 import './company-announcement.css';
 
-export function AnnouncementPending({ schedule, subject, showSource }: {
-  schedule: ScheduledCompanyNews; subject?: string; showSource?: boolean;
+export function AnnouncementPending({ schedule, subject, showSource, minutesLeft }: {
+  schedule: ScheduledCompanyNews; subject?: string; showSource?: boolean; minutesLeft?: number;
 }) {
   return <div className="company-announcement">
     <span className="t9 sub">{subject && `${subject} · `}{schedule.title}</span>
     <strong className="t9">발표 예정 <time dateTime={publicationDateTime(schedule.scheduled)}>{publicationLabel(schedule.scheduled)}</time></strong>
+    {minutesLeft !== undefined && <span className="t9 sub">발표까지 {minutesLeft}분</span>}
     {showSource && <span className="t9 sub">{schedule.source}</span>}
   </div>;
+}
+
+export function AnnouncementArticle({ entry, title, onOpen }: {
+  entry: NewsEntry; title: string; onOpen(entry: NewsEntry): void;
+}) {
+  const publication = publicationTime(entry);
+  return <button type="button" className="company-announcement company-announcement-link"
+    aria-haspopup="dialog" onClick={() => onOpen(entry)}>
+    <span>
+      <strong className="t9">{title}</strong>
+      <time className="t9 sub" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
+    </span>
+    <Icon name="r" size={20} />
+  </button>;
+}
+
+export function AnnouncementIntraday({ result }: {
+  result: NonNullable<ReturnType<typeof intradayAnnouncementResult>>;
+}) {
+  const { price, previousPrice, previous, holding } = result;
+  const change = price / previousPrice - 1;
+  const pnl = holding ? (price - holding.avg) * holding.qty : 0;
+  return <section className="company-announcement company-intraday" aria-label="발표 직후 시세와 평가 손익">
+    <span className="t9 sub">발표 시점 현재가</span>
+    <strong className="t11b company-intraday-price">{won(price)}원 <span className={tone(change)}>{pct(change)}</span></strong>
+    <span className="t9 sub"><time dateTime={publicationDateTime(previous)}>{formatMinute(previous.minute)}</time> 발표 직전 {won(previousPrice)}원 대비</span>
+    {holding && <dl className="company-opening-metrics t9">
+      <dt>발표 직전 내 보유</dt><dd>{won(holding.qty)}주</dd>
+      {holding.qty > 0 && <><dt>평균 매수가</dt><dd>{won(holding.avg)}원</dd></>}
+      <dt>평가 손익</dt><dd className={tone(pnl)}>{signedWon(pnl)}</dd>
+    </dl>}
+  </section>;
 }
 
 export function AnnouncementOpening({ result }: {

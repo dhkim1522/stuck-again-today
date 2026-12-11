@@ -9,15 +9,14 @@ import { careerAppointment } from './careerStory.ts';
 import { bundleAppointments } from './lifeStoryBundle.ts';
 import { lifeStoryCardCandidates } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
-import { AnnouncementPending } from './CompanyAnnouncement.tsx';
-import { Icon } from './art.tsx';
+import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { dateLabel, won } from './format.ts';
 import type { Game } from './game.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import { stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
-import { publicationDateTime, publicationLabel, publicationTime, type scheduledAnnouncements } from './scheduledCompanyNews.ts';
+import type { scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]) {
   const calendar = game.world.calendar;
@@ -69,15 +68,7 @@ export function DailyAttention({ game, at, stories, announcements, openArticle, 
       {announcements.map(({ schedule, result }) => {
         const subject = stockOf(schedule.stock).name;
         if (!result) return <AnnouncementPending key={schedule.notice.id} schedule={schedule} subject={subject} />;
-        const publication = publicationTime(result);
-        return <button type="button" className="company-announcement" key={schedule.result.id}
-          aria-haspopup="dialog" onClick={() => openArticle(result)}>
-          <span>
-            <strong className="t9">{subject} · {result.item.tag}</strong>
-            <time className="t9 sub" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
-          </span>
-          <Icon name="r" size={20} />
-        </button>;
+        return <AnnouncementArticle key={schedule.result.id} entry={result} title={`${subject} · ${result.item.tag}`} onOpen={openArticle} />;
       })}
       {news && <p className="t11">{news}</p>}
       {bills.map(bill => <p key={bill} className="t9">{bill}</p>)}

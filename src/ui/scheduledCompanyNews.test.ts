@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
+import { SHAREHOLDER_STOCK, shareholderDates } from '../data/shareholderStory.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { buy, CHAPTER_TRADE_RULES, loadAccount, newAccount, sell, sync } from '../engine/player.ts';
-import { publicationLabel, publicationTime, scheduledAnnouncements, scheduledNotice, scheduledResult } from './scheduledCompanyNews.ts';
+import { buy, CHAPTER_TRADE_RULES, dailyRecord, loadAccount, newAccount, sell, sync } from '../engine/player.ts';
+import { publishedDayNews } from './marketNews.ts';
+import {
+  intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, publicationLabel, publicationTime,
+  scheduledAnnouncements, scheduledNotice, scheduledResult,
+} from './scheduledCompanyNews.ts';
 
 const { world, entryDay } = openChapterMarket(lifeMarkets[0]!, HOLIDAYS);
 const stock = 'mirae-chips';
@@ -72,5 +77,164 @@ describe('공개된 기업 발표 일정과 개장 결과', () => {
     expect(scheduledResult(old, account, result, openAt)?.market).toEqual({
       price: 41_950, base: 41_250, holding: { qty: 0, avg: 41_000 }, noticePrice: 41_000,
     });
+  });
+});
+
+function articleOn(market: typeof world, date: string, test: (item: ReturnType<typeof publishedDayNews>[number]) => boolean) {
+  const day = market.calendar.indexOf(date);
+  const item = publishedDayNews(market, day).find(test);
+  if (!item) throw new Error(`Missing article on ${date}`);
+  return { day, item };
+}
+
+const delivery = 'baedal-iyo';
+const deliveryNoticeId = '2026-01-14-c0:rumor';
+const deliveryResultId = '2026-01-14-c0:miss';
+
+describe('개별 기업의 장중 발표', () => {
+  it('공개된 예고와 관심 범위를 확인하고 14:22에 결과 링크로 전환한다', () => {
+    const notice = articleOn(world, '2026-01-14', item => item.id === deliveryNoticeId);
+    const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);
+    const atNotice = { day: notice.day, minute: notice.item.minute };
+    const atBeforeRelease = { day: result.day, minute: 861 };
+    const atRelease = { day: result.day, minute: 862 };
+    const scope = { stock: delivery };
+    expect(scheduledNotice(world, notice, { ...atNotice, minute: atNotice.minute - 1 })).toBeUndefined();
+    expect(scheduledAnnouncements(world, [], { ...atNotice, minute: atNotice.minute - 1 }, scope)).toEqual([]);
+    const announcement = scheduledAnnouncements(world, [], atNotice, scope)[0]!;
+    expect(announcement.schedule).toMatchObject({ title: '실적 발표', scheduled: { date: '2026-01-16', minute: 862 } });
+    expect(announcement.result).toBeUndefined();
+    expect(scheduledAnnouncements(world, [], atNotice)).not.toContainEqual(announcement);
+    expect(scheduledAnnouncements(world, [], atNotice, { following: [delivery] })).toContainEqual(announcement);
+    expect(scheduledAnnouncements(world, [notice.item.id], atNotice)).toContainEqual(announcement);
+    expect(minutesToAnnouncement(world, atNotice, announcement.schedule.scheduled)).toBeUndefined();
+    expect(minutesToAnnouncement(world, atBeforeRelease, announcement.schedule.scheduled)).toBe(1);
+    expect(scheduledNotice(world, notice, atBeforeRelease)).toEqual(announcement.schedule);
+    expect(intradayAnnouncementResult(world, firstAccount(), result, atBeforeRelease)).toBeUndefined();
+    expect(scheduledNotice(world, notice, atRelease)).toBeUndefined();
+    expect(scheduledAnnouncements(world, [], atRelease, scope)).toEqual([{ schedule: announcement.schedule, result }]);
+    expect(scheduledAnnouncements(world, [notice.item.id], atRelease)).toContainEqual({ schedule: announcement.schedule, result });
+    expect(scheduledAnnouncements(world, [result.item.id], atRelease)).toContainEqual({ schedule: announcement.schedule, result });
+  });
+
+  it('매수와 관망을 실제 1분 체결가로 비교하며 발표 분에 체결된 주문은 소급하지 않는다', () => {
+    const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);
+    const at = { day: result.day, minute: 862 };
+    const before = { ...at, minute: at.minute - 1 };
+    const expected = { price: 33_100, previousPrice: 35_450, previous: { date: '2026-01-16', minute: 861 } };
+    expect(intradayAnnouncementResult(world, firstAccount(), result, at)).toEqual({
+      ...expected, holding: { qty: 0, avg: 0 },
+    });
+    const account = firstAccount();
+    expect(buy(account, world, before, delivery, 5, 'cash', CHAPTER_TRADE_RULES)).toMatchObject({ ok: true, price: 35_450 });
+    expect(sell(account, world, at, delivery, 5, CHAPTER_TRADE_RULES)).toMatchObject({ ok: true, price: 33_100 });
+    expect(buy(account, world, { ...at, minute: 863 }, delivery, 2, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+    const restored = loadAccount(JSON.stringify(account));
+    const actual = intradayAnnouncementResult(world, restored, result, { ...at, minute: 864 })!;
+    expect(actual).toEqual({ ...expected, holding: { qty: 5, avg: 35_450 } });
+    expect((actual.price - actual.holding!.avg) * actual.holding!.qty).toBe(-11_750);
+  });
+
+  it.each([
+    [lifeMarkets[0]!, '2026-01-21', '2026-01-26', 'gangcheol-precision', 655, 43_300, 44_200],
+    [lifeMarkets[1]!, '2032-01-23', '2032-01-28', 'metaverse-land', 814, 3_785, 3_885],
+    [lifeMarkets[4]!, '2064-01-08', '2064-01-15', 'quantum-leap', 898, 6_870, 7_000],
+    [previousAiLifeMarkets[0]!, '2026-01-14', '2026-01-16', delivery, 862, 35_450, 33_100],
+    [previousLifeMarkets[0]!, '2026-01-14', '2026-01-16', delivery, 862, 34_600, 33_500],
+    [previousBalancedLifeMarkets[0]!, '2026-01-14', '2026-01-16', delivery, 862, 35_450, 33_100],
+  ] as const)('종목, 나이, 시작 시장에 맞는 기존 실제 발표를 사용한다 (%s, %s, %s, %s)', (
+    profile, noticeDate, releaseDate, stockId, minute, previousPrice, price,
+  ) => {
+    const market = openChapterMarket(profile, HOLIDAYS).world;
+    const result = articleOn(market, releaseDate, item => item.stock === stockId && item.template === 'earnings' && item.tag === '공식 발표');
+    const notice = articleOn(market, noticeDate, item => item.story === result.item.story && item.stage === 'rumor');
+    const at = { day: result.day, minute };
+    expect(scheduledNotice(market, notice, { day: notice.day, minute: notice.item.minute })?.scheduled).toEqual({ date: releaseDate, minute });
+    expect(intradayAnnouncementResult(market, newAccount(market, profile.entryDate), result, at)).toMatchObject({ price, previousPrice });
+  });
+
+  it('영화공장 주총 공시에서 공개한 실적 날짜는 해당 기사에 연결한다', () => {
+    const profile = lifeMarkets[1]!;
+    const market = openChapterMarket(profile, HOLIDAYS).world;
+    const notice = articleOn(market, shareholderDates.announcement.date, item => item.id === 'shareholder-disclosure:announcement');
+    const result = articleOn(market, shareholderDates.earnings.date, item => item.id === 'shareholder-disclosure:earnings');
+    const at = { day: result.day, minute: shareholderDates.earnings.minute };
+    expect(scheduledNotice(market, notice, { day: notice.day, minute: notice.item.minute })?.scheduled).toEqual(shareholderDates.earnings);
+    expect(scheduledAnnouncements(market, [], { ...at, minute: at.minute - 1 }, { stock: SHAREHOLDER_STOCK })[0]?.result).toBeUndefined();
+    expect(scheduledAnnouncements(market, [], at, { stock: SHAREHOLDER_STOCK })[0]?.result).toEqual(result);
+    expect(intradayAnnouncementResult(market, newAccount(market, profile.entryDate), result, at)?.holding).toEqual({ qty: 0, avg: 0 });
+  });
+
+  it('실제 분봉과 함께 읽는 호실적 기사에서는 단정 대신 기존 사실을 쓰고 원본은 보존한다', () => {
+    const steel = articleOn(world, '2026-01-26', item => item.id === '2026-01-21-c0:beat').item;
+    expect(steel.body).toContain('주가는 내린다');
+    expect(intradayCompanyNewsBody(steel)).toBe('보고서가 맞았다. 소문이 먼저 돌고 실적이 뒤따랐다.');
+    const delivery = articleOn(world, '2026-01-16', item => item.id === deliveryResultId).item;
+    expect(intradayCompanyNewsBody(delivery)).toBe(delivery.body);
+  });
+
+  it('장중의 돌발 공식 발표에는 사후 요약만 붙이며 합성 마감과 복수 종목 기사에는 붙이지 않는다', () => {
+    let shock: ReturnType<typeof articleOn> | undefined;
+    for (let day = entryDay; !shock && day <= entryDay + 35; day++) {
+      const item = world.day(day).news.find(item => item.template === 'earnings-shock' && item.minute >= 541 && item.minute <= 930);
+      if (item) shock = { day, item };
+    }
+    expect(shock).toBeDefined();
+    const at = { day: shock!.day, minute: shock!.item.minute };
+    expect(scheduledNotice(world, shock!, at)).toBeUndefined();
+    expect(scheduledResult(world, firstAccount(), shock!, at)).toBeUndefined();
+    expect(intradayAnnouncementResult(world, firstAccount(), shock!, at)).toBeDefined();
+    const marketClose = articleOn(world, '2026-01-29', item => item.id.endsWith(':market-close'));
+    const broad = articleOn(world, '2026-01-23', item => item.stage === 'cancelled' && item.headline === true);
+    for (const article of [marketClose, broad]) {
+      const when = { day: article.day, minute: article.item.minute };
+      expect(scheduledNotice(world, article, when)).toBeUndefined();
+      expect(intradayAnnouncementResult(world, firstAccount(), article, when)).toBeUndefined();
+    }
+  });
+
+  it('마감 뒤 예고형 발표는 실제 기사 시각만 먼저 공개하고 다음 개장을 기다린다', () => {
+    const notice = articleOn(world, '2026-01-14', item => item.id === '2026-01-14-c3:rumor');
+    const result = articleOn(world, '2026-01-20', item => item.id === '2026-01-14-c3:beat');
+    const at = { day: result.day, minute: result.item.minute };
+    expect(scheduledNotice(world, notice, { day: notice.day, minute: notice.item.minute })?.scheduled).toEqual({ date: '2026-01-20', minute: 1206 });
+    expect(intradayAnnouncementResult(world, firstAccount(), result, at)).toBeUndefined();
+    expect(scheduledResult(world, firstAccount(), result, at)).toEqual({ open: { date: '2026-01-21', minute: 540 } });
+  });
+
+  it('이전 장부가 정리된 뒤에도 이후 매수·전량 매도를 역산하고 기준 구간이 사라지면 생략한다', () => {
+    const account = firstAccount();
+    const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);
+    const at = { day: result.day, minute: result.item.minute };
+    const buyAt = { day: at.day - 2, minute: 600 };
+    expect(buy(account, world, buyAt, delivery, 5, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+    const avg = account.holdings[delivery]!.avg;
+    sync(account, world, at);
+    account.days = [dailyRecord(account, at.day - 1)!];
+    account.ledger = account.ledger.filter(line => line.day >= at.day - 1);
+    expect(intradayAnnouncementResult(world, account, result, at)?.holding).toEqual({ qty: 5, avg });
+    expect(buy(account, world, at, delivery, 2, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+    const later = { ...at, minute: 863 };
+    expect(sell(account, world, later, delivery, 7, CHAPTER_TRADE_RULES).ok).toBe(true);
+    const recovered = intradayAnnouncementResult(world, account, result, later)?.holding;
+    expect(recovered?.qty).toBe(5);
+    expect(recovered?.avg).toBeCloseTo(avg, 5);
+    delete account.ledger.filter(line => line.kind === 'sell').at(-1)!.pnl;
+    expect(intradayAnnouncementResult(world, account, result, later)).toMatchObject({ price: 33_100, holding: undefined });
+    sync(account, world, { day: at.day + 2, minute: 420 });
+    account.days = [dailyRecord(account, at.day + 1)!];
+    expect(intradayAnnouncementResult(world, account, result, { day: at.day + 2, minute: 420 })?.holding).toBeUndefined();
+  });
+
+  it('같은 장중 화면을 다시 읽을 때 발표 예고 때문에 시장을 다시 생성하지 않는다', () => {
+    const market = openChapterMarket(lifeMarkets[0]!, HOLIDAYS).world;
+    const at = { day: market.calendar.indexOf('2026-01-16'), minute: 860 };
+    const scope = { stock: delivery };
+    scheduledAnnouncements(market, [], at, scope);
+    const day = vi.spyOn(market, 'day');
+    const storyAt = vi.spyOn(market, 'storyAt');
+    expect(scheduledAnnouncements(market, [], { ...at, minute: 861 }, scope)[0]?.schedule.scheduled.minute).toBe(862);
+    expect(day).not.toHaveBeenCalled();
+    expect(storyAt).not.toHaveBeenCalled();
   });
 });

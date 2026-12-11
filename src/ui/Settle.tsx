@@ -52,7 +52,9 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const held = new Set(rec.holdings.map((h) => h.stock));
   const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
-  const waiting = game.life ? scheduledAnnouncements(game.world, game.seen, t).filter(({ result }) => !result) : [];
+  const waiting = game.life ? scheduledAnnouncements(game.world, game.seen, t, {
+    following: [...held, ...game.account.watch],
+  }).filter(({ result }) => !result) : [];
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number }[] = [];

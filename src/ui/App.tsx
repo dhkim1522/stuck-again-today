@@ -709,9 +709,12 @@ export function Play({ game, firstMorning, onLobby }: {
   const raceSummaryOpen = !!away?.race;
   const lateRaceReturn = raceSummaryOpen && raceResumedAt && raceResumedAt.day > t.day ? raceResumedAt : undefined;
   const [attentionAt, setAttentionAt] = useState<GameTime | null>(null);
-  const companyAnnouncements = game.life ? scheduledAnnouncements(game.world, game.seen, t) : [];
   const attentionOpen = attentionAt?.day === t.day &&
     (t.minute < TIME.afterClose || attentionAt.minute >= TIME.afterClose);
+  const companyAnnouncements = game.life && (attentionOpen || t.minute >= TIME.afterClose)
+    ? scheduledAnnouncements(game.world, game.seen, t, {
+      following: [...Object.keys(game.account.holdings), ...game.account.watch],
+    }) : [];
   const attentionLauncher = useRef<HTMLButtonElement>(null);
   const closeAttention = () => {
     setAttentionAt(null);

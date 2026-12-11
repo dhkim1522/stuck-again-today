@@ -5,7 +5,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { AnnouncementOpening, AnnouncementPending } from './CompanyAnnouncement.tsx';
+import { AnnouncementIntraday, AnnouncementOpening, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { Icon } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { ownText, subjectOf, verdictOf, verdictText } from './breaking.ts';
@@ -15,7 +15,9 @@ import type { NewsEntry } from './news.ts';
 import { eventImageUrl, loadLegacyScene } from './watercolor.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { play } from './sound.ts';
-import { publicationDateTime, publicationLabel, publicationTime, scheduledNotice, scheduledResult } from './scheduledCompanyNews.ts';
+import {
+  intradayAnnouncementResult, intradayCompanyNewsBody, publicationDateTime, publicationLabel, publicationTime, scheduledNotice, scheduledResult,
+} from './scheduledCompanyNews.ts';
 import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './event-layout.css';
 import './console-dialogs.css';
@@ -121,7 +123,8 @@ export function EventModal({
   const publication = game.life && item.layer === 'company' && item.tag === '공식 발표' ? publicationTime(entry) : undefined;
   const pending = game.life && scheduledNotice(game.world, entry, at);
   const result = publication && scheduledResult(game.world, game.account, entry, at);
-  const ownBadge = !result && own && (subject?.kind === 'stock' && own.startsWith('보유 ') ? '보유 종목' : own);
+  const intraday = publication && intradayAnnouncementResult(game.world, game.account, entry, at);
+  const ownBadge = !result && !intraday && own && (subject?.kind === 'stock' && own.startsWith('보유 ') ? '보유 종목' : own);
   const rumor = item.tag === '소문';
   const titleSubject = subject && findTitleSubject(item.title, subject.name, subject.kind === 'sector');
   // 닫을 때는 살짝 내려가며 사라진 뒤 닫힌다
@@ -202,7 +205,8 @@ export function EventModal({
                 </>
               ) : item.title}
             </h2>
-            <p className="t9 txt">{item.body}</p>
+            {intraday && <AnnouncementIntraday result={intraday} />}
+            <p className="t9 txt">{intraday ? intradayCompanyNewsBody(item) : item.body}</p>
           </div>
           {pending && <AnnouncementPending schedule={pending} showSource />}
           {art && <WcCut scene={art.scene} alt={art.alt} />}

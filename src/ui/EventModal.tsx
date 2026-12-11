@@ -4,6 +4,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
+import { chapterEdition } from '../edition.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { AnnouncementIntraday, AnnouncementOpening, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { Icon } from './art.tsx';
@@ -173,6 +174,20 @@ export function EventModal({
     return () => document.removeEventListener('keydown', onKey, true);
   }, [covered, leaving, close]);
 
+  const articleMetadata = (
+    <div className="band">
+      <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
+      {vText && <span className="t11b vd">{vText}</span>}
+      {subject && !titleSubject && (
+        <span className="t9 stg px6 news-subject">{subject.kind === 'stock' ? '종목' : '업종'} · {subject.name}</span>
+      )}
+      {publication && (
+        <time className="news-published-time" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
+      )}
+      {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
+    </div>
+  );
+
   return (
     <div
       ref={layer}
@@ -183,18 +198,9 @@ export function EventModal({
       <div className="scrim" onClick={close} />
       <Panel ref={dialog} className={`modal nw ${verdict}`} data-scope={item.layer} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} inert={leaving}>
         <PanelHeader title="속보" icon="radio" />
-        <div className="band">
-          <span className={`t9 stg px6${rumor ? ' rumor' : ''}`}>{item.tag}</span>
-          {vText && <span className="t11b vd">{vText}</span>}
-          {subject && !titleSubject && (
-            <span className="t9 stg px6 news-subject">{subject.kind === 'stock' ? '종목' : '업종'} · {subject.name}</span>
-          )}
-          {publication && (
-            <time className="news-published-time" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
-          )}
-          {ownBadge && <span className="t9 own px6">{ownBadge}</span>}
-        </div>
+        {!chapterEdition && articleMetadata}
         <div className="news-article" role="region" aria-label="기사 본문" tabIndex={0}>
+          {chapterEdition && articleMetadata}
           <div className="why">
             <h2 className="t11b hd" id={titleId}>
               {titleSubject ? (

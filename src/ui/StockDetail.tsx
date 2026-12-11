@@ -567,16 +567,16 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
         </div>
         <div className="sum trade-order-summary">
           <div className="trade-order-values">
+            <div className="kv trade-estimate">
+              <span className="t9 sub">예상 금액</span>
+              <strong className="t11b">{qty && Number.isSafeInteger(cost) ? `${won(cost)}원` : '—'}</strong>
+            </div>
             {chapterEdition && isBuy && (
               <div className="kv">
                 <span className="t9 sub">사용 가능한 현금</span>
                 <span className="t9">{won(availableCash(a))}원</span>
               </div>
             )}
-            <div className="kv">
-              <span className="t9 sub">예상 금액</span>
-              <strong className="t11b">{qty && Number.isSafeInteger(cost) ? `${won(cost)}원` : '—'}</strong>
-            </div>
             <div className="kv">
               <span className="t9 sub">{credit ? '신용으로 빌리는 돈' : '주문 후 잔액'}</span>
               <span className="t9">{over || blocked || invalid ? '—' : `${won(credit ? loan : after)}원`}</span>

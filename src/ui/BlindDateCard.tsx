@@ -36,7 +36,7 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
   return (
     <div className="event-layer life">
       <div className="scrim" />
-      <Panel ref={panel} className="modal card-modal scene-event-card has-life-art" role="dialog" aria-modal="true"
+      <Panel ref={panel} className="modal card-modal scene-event-card life-choice-dialog has-life-art" role="dialog" aria-modal="true"
         aria-label={`생활: ${title}`} tabIndex={-1} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.preventDefault();
@@ -45,7 +45,7 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
           } else keepTabInside(event.currentTarget, event.nativeEvent);
         }}>
         <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={pending ? undefined : close} />
-        <div className="scene-event-content">
+        <div className="scene-event-content" tabIndex={0}>
           <h1 className="t14 title">{title}</h1>
           <p className="t9 txt">{confirming ? '밖에서 걷자고 하니 상대도 좋다고 한다. 같이 걸을까요?' : card.text}</p>
           {!confirming && card.details && <dl className="life-card-details">

@@ -32,6 +32,7 @@
   align-items: baseline;
   gap: 4px 12px;
 }
+.settle-modal .settle-group { display: contents; }
 .settle-modal .forced-sale {
   display: flex;
   flex-direction: column;

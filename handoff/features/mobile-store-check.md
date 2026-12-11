@@ -7,13 +7,14 @@
 | 항목 | 한국어 초안 |
 | --- | --- |
 | 이름 | 오늘도 물렸다 |
-| 짧은 소개 | 29세부터 67세까지, 직장과 생활비 사이에서 투자하는 인생 시뮬레이션 |
+| App Store 부제 | 월급과 생활비 사이의 투자 인생 |
+| Google Play 짧은 소개 | 장중 속보를 읽고 가상 주식을 거래하며, 일과 살림 사이에서 은퇴를 준비하세요. |
 | 카테고리 | 게임 · 시뮬레이션 |
 | 설명 | 29세 첫 출근부터 67세 은퇴까지, 월급으로 살림을 꾸리고 가상 종목을 거래합니다. 장중 속보를 읽고 다시 살지, 팔지, 기다릴지 고르세요. 주거비와 생활 속 선택은 다음 장의 통장에 남습니다. 오프라인에서 새 게임을 시작하고 같은 기기에서 이어할 수 있습니다. |
 | 심사 메모 | 기기에서 앱을 열고 `새 게임`을 누른 뒤 게임에서 사용할 이름과 외형을 정하면 첫 출근을 시작합니다. 가상 주식과 주말 경마장은 게임 안의 원화 잔액으로 진행합니다. 게임 원화는 현금으로 교환하거나 실제 종목 거래에 사용할 수 없습니다. 심사용 로그인은 필요 없습니다. |
 | 이미지 | 스토어 아이콘은 비 오는 퇴근길 원본을 사용한다. 최종 서명 후보에서 로비, 첫 아침, 장중 기사와 주문, 결산을 촬영한다. 한국 등급 심사용 별도 자료에 주말 경마의 출전표·가상 베팅·결과·가계부를 담는다. |
 
-스토어 이미지 크기와 앱 아이콘 원본은 제출하는 기기 유형·지역을 기준으로 선택한다. [iOS 스크린샷 규격](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/) · [Google Play 등록 이미지](https://support.google.com/googleplay/android-developer/answer/9866151) · [아이콘 원본과 검수](launch-app-icon.md)
+App Store 부제는 30자 이내, Google Play 짧은 소개는 80자 이내로 작성했다. 스토어 이미지 크기와 앱 아이콘 원본은 제출하는 기기 유형·지역을 기준으로 선택한다. [App Store 등록 문구](https://developer.apple.com/app-store/product-page/) · [Google Play 등록 문구](https://support.google.com/googleplay/android-developer/answer/13393723) · [iOS 스크린샷 규격](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications) · [Google Play 등록 이미지](https://support.google.com/googleplay/android-developer/answer/9866151) · [아이콘 원본과 검수](launch-app-icon.md)
 
 ## 개인정보와 한국 등급분류
 

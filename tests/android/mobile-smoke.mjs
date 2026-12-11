@@ -140,7 +140,7 @@ async function connect() {
         await waitFor(() => evaluate(`!${visible(selector)}`), `closed ${selector}`);
       },
       async text(text) {
-        await waitFor(() => evaluate(`document.body.innerText.includes(${JSON.stringify(text)})`), text);
+        await waitFor(() => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)}) ?? false`), text);
       },
       async typeName() {
         await evaluate(`(() => {

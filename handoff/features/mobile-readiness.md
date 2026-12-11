@@ -1,6 +1,6 @@
 # 2.0 모바일 검수와 출시 준비
 
-2026-12-12. 포팅과 검수의 웹 게임 기준 커밋은 `ea103f6481d8500e6934b565fcdf4df55d23c242`다. `codex/mobile-readiness`의 iOS 셸은 이전 작업의 `5bc3e27`과 `fb34abb`를 가져왔고, 공유 `chapters` 번들과 저장 형식은 해당 기준을 사용한다. 이후 시장 사건 변경이 합쳐지면 아래 명령으로 통합 커밋에서 앱을 다시 빌드하고 모바일 경로를 재검수한다.
+2026-12-12. iOS 포팅과 첫 모바일 검수는 웹 기준 `ea103f6`에서 진행했다. `codex/mobile-readiness`의 통합 모바일 후보 `eda479d`는 45·55·67세 기사까지 반영한 공개 시장 병합 `7eb4537`의 웹 번들을 포함한다. 앱 기동과 저장의 재현 절차는 아래에 기록했다. 이후 다른 웹 변경을 출시판에 넣을 때는 그 커밋으로 다시 빌드하고 동일 경로를 확인한다.
 
 ## 플레이 흐름
 
@@ -37,9 +37,13 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-이번 APK·AAB·iOS 두 앱의 2.0 자산 각각 230개가 `out/chapters`와 SHA-256으로 일치했다. Capacitor는 Cordova 자리표시 파일 두 개를 덧붙인다. Android 파일에는 JNI 라이브러리(`.so`)가 없다. iOS 두 빌드에 Capacitor와 Cordova 프레임워크의 개인정보 매니페스트가 들어 있다. 최종 스토어 후보에서 SDK·권한과 실제 네트워크 처리를 대조한다.
+통합 APK·AAB·iOS 두 앱의 2.0 자산 각각 230개가 `7eb4537` 출시 빌드와 SHA-256으로 일치했다. Capacitor는 Cordova 자리표시 파일 두 개를 덧붙인다. Android AAB는 `bundletool validate`를 통과했고 대상 API는 36이다. iOS 두 빌드에 Capacitor와 Cordova 프레임워크의 개인정보 매니페스트가 들어 있다. 최종 스토어 후보에서 SDK·권한과 실제 네트워크 처리를 대조한다.
 
 ## 모바일 검수
+
+- 통합 빌드 독립 검수에서 iPhone 16 Pro iOS 18.6의 HTTP(S) 차단 첫 실행·홈 복귀·강제 종료 뒤 이어하기와 일반 실행을 통과했다. 캡처에서 키보드와 이름 폼·시작 버튼, 상단 시계와 하단 투자 영역을 확인했다. Pixel 7 API 36에서는 비행기 모드 첫 아침, 메뉴 뒤로가기·홈 복귀, 강제 종료와 동일 APK 덮어쓰기 뒤 이름·날짜·현금·외형 복원을 통과했다. 별도의 실제 터치와 시스템 뒤로가기에서도 메뉴가 닫히고 게임이 이어졌다. 중첩 주문에서 단계별 뒤로가기와 배포 버전 간 업데이트는 미검증이다.
+- Android 검수 도구는 재실행 직후 DOM이 생길 때까지 기다리도록 조정했다. Node 22.24.0으로 이 경로를 재실행해 통과했다.
+- 통합 산출물은 로컬 아티팩트 폴더의 `integrated/`에 보존했다. `SHA256SUMS`로 네 빌드의 파일을 확인할 수 있다. 독립 iOS 테스트 결과와 Android 재생 및 캡처는 `integrated/qa/`에 있다.
 
 - iPhone 16 Pro, iOS 18.6 시뮬레이터. XCUITest로 WKWebView의 HTTP(S)를 막은 상태에서 이름과 네 부위 외형을 정하고 첫 아침에 도착했다. 홈 복귀, 강제 종료 후 이름·날짜·현금·외형 복구, 일반 모드의 이어하기를 통과했다. [iOS 재현 절차와 화면](ios-app-bootstrap.md#전용-iphone-시뮬레이터에서-재현)
 - Android Pixel 7 AVD, API 36. 일반 로비와 비행기 모드(활성 기본 네트워크 없음)의 첫 아침을 확인했다. 뒤로가기로 메뉴 닫기, 홈 복귀, 강제 종료 후 이어하기 및 같은 APK 덮어쓰기 뒤 이름·날짜·현금·외형 복구를 통과했다. [재현과 화면](mobile-app-bootstrap.md#최신-android-후보)

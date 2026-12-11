@@ -135,7 +135,7 @@ export interface PhoneNav {
   setDiscoverSector: (sector?: SectorId) => void;
 }
 
-export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, placingOrder, leaving, guide }: {
+export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, placingOrder, covered, leaving, guide }: {
   game: Game;
   t: GameTime;
   nav: PhoneNav;
@@ -143,6 +143,7 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   onNewsListArticle: (e: NewsEntry) => void;
   onOrderStock: (id: string | null) => void;
   placingOrder: { current: boolean };
+  covered: boolean;
   leaving: boolean;
   guide?: ReactNode;
 }) {
@@ -162,10 +163,12 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   // 열린 폰은 맨 윗줄(손잡이)을 잡고 아래로 끌어 닫는다
   const sheet = useRef<HTMLDivElement>(null);
   const grip = useRef<HTMLButtonElement>(null);
-  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open && !leaving);
+  useDragClose(grip, sheet, 'sheet', () => setOpen(false), undefined, open && !leaving && !covered);
 
-  const sheetClass = `sheet${open ? ' open' : ' px-top'}${chapterEdition ? ' chapter-phone' : ''}${leaving ? ' phone-leaving' : ''}`;
-  return (
+  const sheetClass = `sheet${open ? ' open' : ' px-top'}${chapterEdition ? ' chapter-phone' : ''}${leaving ? ' phone-leaving' : ''}${covered ? ' phone-covered' : ''}`;
+  const peek = <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />;
+  return (<>
+    {covered && <Panel framed={false} className="sheet px-top chapter-phone phone-menu-preview">{peek}</Panel>}
     <Panel framed={open} className={sheetClass} ref={sheet} inert={open && leaving}>
       {/* 맨 윗줄(48px)은 앱 이름·손잡이 전용. 아래 내용과 겹치지 않는다 */}
       {open && (
@@ -174,7 +177,7 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
       <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
-      {!open && <StockPeek amount={chapterEdition ? stocks : total} today={today} onOpen={() => setOpen(true)} />}
+      {!open && peek}
       {/* 상세 뒤에는 열던 목록을 숨겨 두어 필터와 스크롤을 유지한다. */}
       {(open || detail) && tab === 'news' && <NewsTab game={game} t={t} onOpen={onNewsListArticle} hidden={!open || detail} />}
       {showDiscover && (
@@ -191,7 +194,7 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
         />
       )}
       {open && detail && (
-        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} backLabel={view.fromNewsTab ? '뉴스 목록으로' : undefined} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} placingOrder={placingOrder} />
+        <StockDetail key={view.n ?? view.id} game={game} t={t} id={view.id} sourceNews={view.news} backLabel={view.fromNewsTab ? '뉴스 목록으로' : undefined} onBack={() => setView({ kind: 'list' })} onChange={changed} onNews={onNews} onOrderStock={onOrderStock} placingOrder={placingOrder} covered={covered} />
       )}
       {open && !detail && (
         <>
@@ -233,5 +236,5 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
         </>
       )}
     </Panel>
-  );
+  </>);
 }

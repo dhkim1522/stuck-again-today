@@ -38,7 +38,7 @@
 }
 .stock-news-story { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .stock-news-meta { display: flex; align-items: center; gap: 8px; }
-.stock-news-meta > span { font-size: 15px; line-height: 19px; }
+.stock-news-meta > span:not(.ui-status-badge) { font-size: 15px; line-height: 19px; }
 .stock-news .newsrow .tt { white-space: normal; word-break: keep-all; }
 .stock-news .newsrow > .icon { color: var(--sub); }
 .stock-detail > .acts .act { border-radius: var(--ui-radius); }

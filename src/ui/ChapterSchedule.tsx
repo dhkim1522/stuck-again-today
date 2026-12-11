@@ -7,6 +7,7 @@ import { dateLabel, won } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
+import { EmptyState } from './UiChrome.tsx';
 import { announcementDate, announcementSource, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 type Appointment = ReturnType<typeof dailyAttention>['appointments'][number] |
@@ -83,21 +84,26 @@ export function ChapterSchedule({ game, t, stories, onArticle, onStock }: {
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.minute - b.minute);
   const todayRows = rows.filter(({ date }) => date <= today);
   const upcomingRows = rows.filter(({ date }) => date > today);
+  const headlineArticle = headline?.entry && !shownArticleIds.has(headline.entry.item.id)
+    ? <li><AnnouncementArticle entry={headline.entry} title={headline.text} onOpen={onArticle} /></li>
+    : null;
+  const headlineText = headline && !headline.entry ? headline.text : null;
 
   return (
     <section className="chapter-schedule">
       <h2>오늘 <time dateTime={today}>{dateLabel(today)}</time></h2>
-      <ul className="chapter-schedule-list">
-        {todayRows.map(({ row }) => row)}
-        {headline?.entry && !shownArticleIds.has(headline.entry.item.id) &&
-          <li><AnnouncementArticle entry={headline.entry} title={headline.text} onOpen={onArticle} /></li>}
-      </ul>
-      {!appointments.length && <p className="chapter-schedule-empty">확정된 생활 약속이 없어요.</p>}
-      {headline && !headline.entry && <p className="chapter-schedule-headline">{headline.text}</p>}
+      {(todayRows.length > 0 || headlineArticle) && (
+        <ul className="chapter-schedule-list">
+          {todayRows.map(({ row }) => row)}
+          {headlineArticle}
+        </ul>
+      )}
+      {headlineText && <p className="chapter-schedule-headline">{headlineText}</p>}
+      {!todayRows.length && !headlineArticle && !headlineText && <EmptyState icon="calendar" title="오늘 일정 없음" />}
       <h2>다가오는 일정</h2>
       {upcomingRows.length ? (
         <ul className="chapter-schedule-list">{upcomingRows.map(({ row }) => row)}</ul>
-      ) : <p className="chapter-schedule-empty">예정된 일정이 없어요.</p>}
+      ) : <EmptyState icon="calendar" title="예정된 일정 없음" />}
     </section>
   );
 }

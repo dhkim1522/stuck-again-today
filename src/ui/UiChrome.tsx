@@ -141,3 +141,35 @@ export function PanelHeader({ title, icon, className, closeLabel = '닫기', clo
     </header>
   );
 }
+
+type StatusTone = 'rumor' | 'official' | 'life' | 'warning' | 'friend' | 'neutral';
+
+const statusTones: Partial<Record<string, StatusTone>> = {
+  소문: 'rumor',
+  '공식 발표': 'official',
+  생활: 'life',
+  신용: 'warning',
+  친구: 'friend',
+};
+
+export function StatusBadge({ label, tone = statusTones[label] ?? 'neutral' }: { label: string; tone?: StatusTone }) {
+  return <span className="ui-status-badge" data-tone={tone}>{label}</span>;
+}
+
+type EmptyStateProps = {
+  icon: IconName;
+  title: string;
+  text?: string;
+  action?: { label: string; onClick: () => void };
+};
+
+export function EmptyState({ icon, title, text, action }: EmptyStateProps) {
+  return (
+    <div className="empty ui-empty-state">
+      <Icon name={icon} size={48} className="dimmed" />
+      <span className="t11">{title}</span>
+      {text && <span className="t9 sub">{text}</span>}
+      {action && <ActionButton variant="go" onClick={action.onClick}>{action.label}</ActionButton>}
+    </div>
+  );
+}

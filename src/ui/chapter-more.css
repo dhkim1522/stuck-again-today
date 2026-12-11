@@ -80,7 +80,7 @@
 .chapter-schedule h2:not(:first-child) { margin-top: 14px; }
 .chapter-schedule h2 time { margin-left: 4px; font-weight: 500; }
 
-.chapter-schedule-empty, .chapter-schedule-headline {
+.chapter-schedule-headline {
   margin: 8px 0 0;
   color: var(--sub);
   font-size: 15px;

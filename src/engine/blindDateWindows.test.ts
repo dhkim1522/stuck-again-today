@@ -8,6 +8,7 @@ import {
   type BlindDateChoice, type BlindDateStep,
 } from './blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
+import { chapterMarketCalendar } from './chapterMarket.ts';
 import type { GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
 
@@ -16,7 +17,7 @@ function play() {
   let chapter = 0;
   function dates() {
     const market = lifeMarkets[chapter]!;
-    const calendar = new Calendar(market.startDate, HOLIDAYS);
+    const calendar = chapterMarketCalendar(market);
     const start = calendar.indexOf(market.entryDate);
     return { calendar, start, deadline: chapterDeadline(calendar, start) };
   }
@@ -117,15 +118,28 @@ describe('blind date over the five chapters', () => {
     if (route === 'ended') {
       expect(s.window('closing')!.options).toEqual(['alone', false]);
     }
-    s.choose('closing', ending as BlindDateChoice, cash);
+    const closingCash = route === 'free' ? 9_000 : cash;
+    if (route === 'free') {
+      expect(s.decide('closing', 'together', closingCash)).toBeUndefined();
+      expect(s.decide('closing', 'alone', closingCash)).toBeUndefined();
+    }
+    expect(s.choose('closing', ending as BlindDateChoice, closingCash)).toMatchObject({
+      kind: 'choice', cost: 0, minutes: 0,
+    });
     if (route === 'missed') {
       expect(s.window('closing-visit')).toBeUndefined();
       expect(s.ids).toContain('blind-date-tea-missed');
       expect(blindDateRelationship(s.ids)).toBe('occasional');
     } else {
-      const visit = s.choose('closing-visit', true, cash);
-      expect(visit).toMatchObject({ result: ending, kind: 'activity', minutes: 60 });
-      spent += visit.cost;
+      const visit = s.window('closing-visit')!;
+      expect(s.dates().calendar.dateOf(visit.from.day)).toBe('2064-11-17');
+      expect(s.decide('closing-visit', true, closingCash, { ...visit.from, minute: visit.from.minute - 1 })).toBeUndefined();
+      expect(s.decide('closing-visit', true, closingCash, visit.until)).toBeUndefined();
+      expect(blindDateMissedWindows([visit], visit.until)).toEqual([visit]);
+      const activity = s.choose('closing-visit', true, closingCash);
+      expect(activity).toMatchObject({ result: ending, kind: 'activity', minutes: 60 });
+      expect(s.window('closing-visit')).toBeUndefined();
+      spent += activity.cost;
     }
     expect(spent).toBe(cost);
   });

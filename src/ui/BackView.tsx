@@ -65,6 +65,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
   );
 
   const diff = sum.after - sum.before;
+  const summaryTitle = sum.weekdayClosure ? '휴장 요약' : sum.weekend ? '주말 요약' : '그동안';
   const activity = sum.weekendPlace ? WEEKEND_PLACES[sum.weekendPlace] : undefined;
   const winner = RACE_HORSES.find(horse => horse.number === sum.race?.order[0]);
   const picked = RACE_HORSES.find(horse => horse.number === sum.race?.choice.horse);
@@ -104,8 +105,8 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
           </ActionRow>
         </Panel>
       ) : (
-        <Panel className="sum" role="dialog" aria-modal="true" aria-label={sum.race ? '주말 요약' : '그동안 있었던 일'} inert={!!article}>
-          <PanelHeader title={sum.weekend ? '주말 요약' : '그동안'} icon="notebook" closeLabel="복귀 요약 닫기" onClose={onDone} />
+        <Panel className="sum" role="dialog" aria-modal="true" aria-label={sum.race || sum.weekdayClosure ? summaryTitle : '그동안 있었던 일'} inert={!!article}>
+          <PanelHeader title={summaryTitle} icon="notebook" closeLabel="복귀 요약 닫기" onClose={onDone} />
           <span className="m">
             <span className="t9 sub">{sum.when}</span>
           </span>
@@ -127,7 +128,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             )}
             {sum.weekend ? (
               <div className="col">
-                <span className="t9 sub">{sum.race ? '주말 생활 지출' : '주말에 나간 돈'}</span>
+                <span className="t9 sub">{sum.race ? '주말 생활 지출' : sum.weekdayClosure ? '휴장일에 나간 돈' : '주말에 나간 돈'}</span>
                 <span className={`t14 big ${tone(sum.spent)}`}>
                   {sum.spent < 0 ? '-' : ''}
                   {won(Math.abs(sum.spent))}

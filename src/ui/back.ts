@@ -71,6 +71,7 @@ export interface BackSummary {
   gap: string;
   /** 주말인가 (장이 쉰 날이 있다) */
   weekend: boolean;
+  weekdayClosure: boolean;
   weekendPlace?: WeekendPlace;
   race?: RaceResult;
   cash: number;
@@ -242,6 +243,8 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   // 생활비는 깨어난 아침에 그날 몫까지 한꺼번에 나가므로 쉰 날 수만큼만 친다. 들어온 돈(월급)은 "있었던 일"에만 둔다
   const closed = away.weekend ? closedDays(away.from, to, game.world) : [];
   const weekend = closed.length > 0;
+  const weekdayClosure = weekend && closed.every(day => weekday(day) !== 0 && weekday(day) !== 6);
+  const reasons = weekdayClosure ? [...new Set(closed.map(day => game.world.calendar.closedReason(day)).filter(Boolean))] : [];
   let spent = 0;
   const parts: string[] = [];
   if (weekend) {
@@ -314,10 +317,11 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     cards,
     gap: gapText(away.from, to, game.world),
     weekend,
+    weekdayClosure,
     weekendPlace: weekend ? away.weekendPlace : undefined,
     race: weekend ? away.race : undefined,
     cash: p.cash,
-    when: weekend ? rangeText(closed) : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,
+    when: weekend ? [rangeText(closed), ...reasons].join(' · ') : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,
     before: base,
     after,
     spent,

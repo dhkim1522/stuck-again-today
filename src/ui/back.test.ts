@@ -1,4 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TIME } from '../data/time.ts';
+import { Calendar } from '../engine/calendar.ts';
+import { createEventSource } from '../engine/events.ts';
+import { World } from '../engine/world.ts';
 
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
@@ -6,6 +10,7 @@ const G = await import('./game.ts');
 const B = await import('./back.ts');
 const { buy, sync } = await import('../engine/player.ts');
 const { DAILY_LINES } = await import('../data/dailyLines.ts');
+const { recentNews } = await import('./news.ts');
 
 describe('돌아왔을 때', () => {
   vi.useFakeTimers();
@@ -73,6 +78,40 @@ describe('돌아왔을 때', () => {
     expect(B.backSummary(player, before, after).ongoing).toBeNull();
   });
 
+  it('평일 임시 휴장 이유와 당일 기사 날짜를 개장 전 복귀 요약과 뉴스에 표시한다', () => {
+    const noticeDate = '2064-07-07';
+    const closedDate = '2064-07-08';
+    const world = new World({
+      seed: 'closure-summary',
+      calendar: new Calendar(noticeDate, [{ date: closedDate, name: '침수로 임시 휴장' }]),
+      events: createEventSource([{
+        id: 'closure', layer: 'macro', weight: 0, impact: { market: 0.05 }, days: 1, start: 'notice',
+        stages: {
+          notice: { tag: '공식 발표', title: '임시 휴장 공지', body: '', next: [{ to: 'report', p: 1 }] },
+          report: {
+            tag: '공식 발표', headline: true, title: '거래소 복구 진행', body: '', closedDay: { date: closedDate, minute: 11 * 60 },
+            next: [{ to: 'reopen', p: 1 }],
+          },
+          reopen: { tag: '공식 발표', title: '거래 재개', body: '', tradingMinute: TIME.preOpen, shock: 1 },
+        },
+      }], 'barClose', false, [{ date: noticeDate, minute: 14 * 60 + 20, template: 'closure' }]),
+    });
+    const game = G.newGame('물개', noticeDate, world);
+    const from = { day: 0, minute: TIME.afterClose };
+    const to = { day: 1, minute: TIME.wakeMinute };
+    sync(game.account, world, from);
+    const fromTotal = B.totalNow(game, from);
+    sync(game.account, world, to);
+    const report = { day: 1, item: { date: closedDate, minute: 11 * 60, stage: 'report', title: '거래소 복구 진행' } };
+    const weekend = B.backSummary(game, { from, fromTotal, weekend: true }, to);
+    expect(weekend).toMatchObject({ weekdayClosure: true, when: '7월 8일 화 · 침수로 임시 휴장', ok: '수요일 시작하기' });
+    expect(weekend.happened).toContainEqual({ kind: 'news', entry: expect.objectContaining({ ...report, item: expect.objectContaining(report.item) }) });
+    expect(B.backSummary(game, { from, fromTotal }, to).happened).toEqual(expect.arrayContaining(weekend.happened.filter(e => e.kind === 'news')));
+    expect(recentNews(to, 2, world).find(g => g.date === closedDate)?.items).toMatchObject([report]);
+    expect(B.newsSince(from, { day: 1, minute: TIME.preOpen }, world).map(e => e.item.stage)).toEqual(['report']);
+    expect(B.newsSince(from, { day: 1, minute: TIME.preOpen + 1 }, world).map(e => e.item.stage)).toEqual(['report', 'reopen']);
+  });
+
   it('주말: 쉰 날들, 쉰 날 몫의 생활비, 다음 장에 움직일 내 종목', () => {
     // d0 = 1월 5일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
     const fri = { day: d0 + 4, minute: 10 * 60 };
@@ -85,6 +124,7 @@ describe('돌아왔을 때', () => {
     sync(g.account, G.world, to);
     const s = B.backSummary(g, { from, fromTotal: B.totalNow(g, from), weekend: true }, to);
     expect(s.weekend).toBe(true);
+    expect(s.weekdayClosure).toBe(false);
     expect(s.when).toBe('1월 10일 토 ~ 11일 일');
     expect(s.nextDay).toBe('월');
     expect(s.ok).toBe('월요일 시작하기');

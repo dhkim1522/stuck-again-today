@@ -5,6 +5,7 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
 import { BAR_DURATION_MINUTES } from './market.ts';
+import { buy, CHAPTER_TRADE_RULES, loadAccount, newAccount, saveAccount, sync } from './player.ts';
 import { createEventSource, stageText, type NewsItem } from './events.ts';
 import { World } from './world.ts';
 
@@ -253,6 +254,97 @@ describe('시장 일정과 단계별 영향표', () => {
     };
     expect(() => createEventSource([withSameDayMinute])).toThrow(/Invalid trading minute for event stage/);
   });
+});
+
+describe('지정 휴장일에 이어지는 시장 기사', () => {
+  const noticeDate = '2064-07-07';
+  const closedDate = '2064-07-08';
+  const reopenDate = '2064-07-09';
+  const noticeMinute = 14 * 60 + 20;
+  const reportMinute = 23 * 60 + 59;
+  const stock = STOCKS.find(s => s.id === 'mirae-chips')!;
+  const template: EventTemplate = {
+    id: 'fixed-closure-test', layer: 'macro', weight: 0, impact: { stocks: { [stock.id]: 0.15 } }, days: 3,
+    start: 'notice',
+    stages: {
+      notice: { tag: '공식 발표', title: '휴장 공지', body: '', next: [{ to: 'report', p: 1 }] },
+      report: {
+        tag: '공식 발표', title: '복구 진행', body: '', closedDay: { date: closedDate, minute: reportMinute },
+        next: [{ to: 'reopen', p: 1 }],
+      },
+      reopen: { tag: '공식 발표', title: '거래 재개', body: '', tradingMinute: TIME.preOpen, shock: 1 },
+    },
+  };
+  const start = { date: noticeDate, minute: noticeMinute, template: template.id };
+  const open = (closed = true, schedule = [start], event = template) => new World({
+    seed: 'fixed-closure', stocks: [stock],
+    calendar: new Calendar(noticeDate, closed ? [{ date: closedDate, name: '임시 휴장' }] : []),
+    events: createEventSource([event], 'barClose', false, schedule),
+  });
+
+  it('휴장일 분봉 없이 실제 발행 날짜를 보존하고 첫 공개 체결가와 재개 기사를 맞춘다', () => {
+    const world = open();
+    const noEvent = open(true, []);
+    expect(world.calendar.indexOf(closedDate)).toBe(-1);
+    expect(world.calendar.dateOf(1)).toBe(reopenDate);
+    const first = world.day(0);
+    const reopened = world.day(1);
+    expect(first.news[0]).toMatchObject({ date: noticeDate, minute: noticeMinute, stage: 'notice' });
+    expect(reopened.news.map(({ date, minute, stage }) => ({ date, minute, stage }))).toEqual([
+      { date: closedDate, minute: reportMinute, stage: 'report' },
+      { date: reopenDate, minute: TIME.preOpen + BAR_DURATION_MINUTES, stage: 'reopen' },
+    ]);
+    expect(new Set([first.news[0]!.story, ...reopened.news.map(n => n.story)]).size).toBe(1);
+    expect(first.impulses).toEqual([]);
+    expect(reopened.impulses).toEqual([
+      { kind: 'mood', scope: 'stock', stock: stock.id, minute: TIME.preOpen, size: expect.any(Number) },
+    ]);
+    const beforeOpen = { day: 1, minute: TIME.preOpen - 1 };
+    const openMinute = { day: 1, minute: TIME.preOpen };
+    const publication = { day: 1, minute: reopened.news[1]!.minute };
+    const previousClose = first.stocks[stock.id]!.close;
+    expect(world.price(stock.id, openMinute)).toBe(previousClose);
+    expect(world.price(stock.id, publication)).toBe(reopened.stocks[stock.id]!.prices[0]);
+    expect(world.price(stock.id, publication)).toBeGreaterThan(noEvent.price(stock.id, publication));
+
+    const account = newAccount(world, noticeDate);
+    expect(buy(account, world, { day: 0, minute: noticeMinute }, stock.id, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+    const continued = loadAccount(saveAccount(account));
+    expect(buy(continued, world, beforeOpen, stock.id, 1, 'cash', CHAPTER_TRADE_RULES)).toEqual({ ok: false, reason: 'closed' });
+    expect(continued.holdings[stock.id]?.qty).toBe(1);
+    expect(buy(continued, world, publication, stock.id, 1, 'cash', CHAPTER_TRADE_RULES))
+      .toMatchObject({ ok: true, price: reopened.stocks[stock.id]!.prices[0] });
+    sync(continued, world, { day: 2, minute: TIME.wakeMinute });
+    const trades = continued.ledger.filter(e => e.kind === 'buy');
+    expect(trades.map(e => world.calendar.dateOf(e.day))).toEqual([noticeDate, reopenDate]);
+    expect(continued.holdings[stock.id]?.qty).toBe(2);
+  });
+
+  it('휴장과 다른 날짜의 거래일에는 보도나 충격을 옮기지 않는다', () => {
+    const world = open(false);
+    const noEvent = open(false, []);
+    expect(world.calendar.indexOf(closedDate)).toBe(1);
+    for (const day of [1, 2]) expect(world.day(day)).toEqual(noEvent.day(day));
+    expect(world.storyAt(2).active).toEqual([]);
+  });
+
+  it('아침 상태를 저장했다 복구하거나 같은 날짜를 다시 조회해도 기사가 중복되지 않는다', () => {
+    const world = open();
+    const restored = open();
+    restored.addCheckpoints([JSON.parse(JSON.stringify(world.checkpoint(1)))]);
+    expect(restored.day(1)).toEqual(world.day(1));
+    expect(restored.day(2).news).toEqual([]);
+    for (let day = 3; day <= 12; day++) restored.day(day);
+    expect(restored.day(1)).toEqual(world.day(1));
+    expect(new Set(restored.day(1).news.map(n => n.id)).size).toBe(2);
+  });
+
+  it.each([{ date: '2064-02-30', minute: 660 }, { date: closedDate, minute: 1440 }])(
+    '유효하지 않은 휴장일 기사 날짜와 시각을 거부한다 (%o)', closedDay => {
+      const report = { ...template.stages.report!, closedDay };
+      expect(() => open(true, [start], { ...template, stages: { ...template.stages, report } })).toThrow(/Invalid closed day/);
+    },
+  );
 });
 
 describe('개별 기업 사건은 회사의 주력 사업에 맞는 종목에만 붙는다 (pick 조건)', () => {

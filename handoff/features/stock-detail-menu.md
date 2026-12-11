@@ -26,3 +26,8 @@
 - 이전 독립 검수의 마지막 내 정보에서 35세 2032-01-16이 보고됐다. 이 날짜에는 두 시장 자료 모두에 해당 기사가 없다. 그 검수 창이 35세에 도달한 경로는 확인되지 않았다.
 
 [공개판 23:55](../../docs/screens/game-2.0/stock-detail-menu/schedule-2355-320.png) · [공개판 00:05](../../docs/screens/game-2.0/stock-detail-menu/schedule-0005-320.png)
+
+## 공개 반영
+
+- 2026-12-12 병합 커밋 `a70daf2`를 공개 Worker `57645948-6fc2-478c-9fcb-743288bdecb4`에 배포했다. 공개 HTML과 서비스 워커, 매니페스트, 진입 및 장 화면 JS·CSS의 7개 파일이 검수한 빌드와 동일하다. [PR #178](https://github.com/dhkim1522/stuck-again-today/pull/178) · [공개 게임](https://stuck-again-today.dhplay.workers.dev/)
+- 두 브라우저 검사에 `NEWS_SITE`를 공개 주소로 지정해 320×568·390×844에서 종목 메뉴 첫 터치, 일정과 기사 복귀, 매수·매도와 관망, 첫날과 결산, 이어하기를 재검수했다. 실기기 터치와 스크린리더 낭독은 검수 범위 밖이었다.

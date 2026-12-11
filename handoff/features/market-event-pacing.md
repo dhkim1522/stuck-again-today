@@ -36,3 +36,8 @@
 - 신판 67세는 8월 28일에 쉬고 29일 08:01에 제비항공 1주를 5,200원에 샀다. 직전판 저장으로 이어서는 7월 8일에 쉬고 9일 08:01에 5,080원에 샀다. 재접속과 20시 결산까지 두 달력의 휴장과 주문을 확인했다.
 - 게임 Vitest 669개, 서버 타입 검사와 테스트 90개를 통과했다. 직전 배포판 다섯 장의 서버 바이너리 1,296개를 다시 생성해 기존 배포 자료와 전부 바이트 대조했다.
 - 출시용 2.0 빌드의 전체 시장 사건 브라우저 검사와 별도 독립 검수에서 새 게임·매수·관망·휴장·재개장·이어하기를 확인했다. 두 모바일 화면 크기의 캡처는 `tests/out/market-event-pacing-final/`과 `tests/out/market-event-pacing-independent/`에 있다. 첫날은 정상 UI에서 출근하고 이후 사건은 검수 시계를 이동했다. 실기기 터치와 소리 청감은 이번 범위 밖이다.
+
+## 공개 반영
+
+- [PR #165](https://github.com/dhkim1522/stuck-again-today/pull/165)의 병합 커밋 `32c68ca`를 2026-12-11에 공개했다. 게임 Worker `9569a51b-47a0-431f-bd78-35248b9cd93d`, API Worker `e502b666-18c2-4aea-b625-96ecaf3ddafe`다. 공개 8개 정적 파일과 출시 후보가 일치했고 API 시각과 기본 랭킹이 응답했다.
+- 공개판 Chrome에서 새 게임, 다섯 장 사건, 29세 매수와 관망 뒤 이어하기, 신·구판 휴장과 첫 주문·20시 결산을 다시 통과했다. 기존 AI 사건의 자동 속보와 정규장 15:30/15:31 뉴스 회귀도 통과했다. 캡처는 `tests/out/market-event-pacing-public/`, `tests/out/market-event-pacing-public-previous/`, `tests/out/market-event-pacing-public-ai/`에 있다.

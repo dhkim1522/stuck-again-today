@@ -2,23 +2,26 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
-import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousBalancedLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
 import { HOUSEHOLD_FINAL, NEIGHBOR_BOOKED } from '../data/lifeStoryBundle.ts';
 import { SHAREHOLDER_ATTENDED, SHAREHOLDER_BOOKED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLDER_STOCK,
   SHAREHOLDER_STORY, SHAREHOLDER_TEMPLATE, shareholderDates } from '../data/shareholderStory.ts';
 import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStoryCopy.ts';
 import { TIME } from '../data/time.ts';
-import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
-import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { chapterDeadline, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
+import { chapterMarketCalendar, openChapterMarket } from '../engine/chapterMarket.ts';
+import { createChapterProgress, isChapterProgress, type ChapterMarket, type ChapterProgress } from '../engine/chapterProgress.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { bundleFactIds, bundleWindows, leaseMoveTerms, type BundleStep } from '../engine/lifeStoryBundle.ts';
-import { livingCosts, sceneVariants, sync } from '../engine/player.ts';
+import { dailyRecord, livingCosts, sceneVariants, sync } from '../engine/player.ts';
 import { Calendar } from '../engine/calendar.ts';
 
 vi.stubGlobal('location', { hash: '' });
-const { newGame, playState } = await import('./game.ts');
-const { playingSession } = await import('./chapterPlay.ts');
+const { goToSleep, newGame, playState } = await import('./game.ts');
+const { backSummary, totalNow } = await import('./back.ts');
+const { blindDateAppointments, chooseBlindDateCard } = await import('./blindDate.ts');
+const { endingFor, playingSession, resumeChapterStage } = await import('./chapterPlay.ts');
+const chapterStore = await import('./chapterStore.ts');
 const { bundleAppointments, bundleCardDetails, bundleWeekendOptions, chooseBundleCard, chooseBundleWeekend, finalHouseholdFact } = await import('./lifeStoryBundle.ts');
 const { dailyAttention } = await import('./DailyAttention.tsx');
 const { latestNews } = await import('./market.ts');
@@ -29,14 +32,31 @@ const { lifeStoryEnding, lifeStoryTimeline } = await import('./lifeStoryEnding.t
 afterEach(() => vi.restoreAllMocks());
 const worlds = new Map(LIFE_AGES.map((age, index) => [age, openChapterMarket(lifeMarkets[index]!, HOLIDAYS)]));
 
-function fixture(age: (typeof LIFE_AGES)[number], facts: LifeFact[] = []) {
+function fixture(age: (typeof LIFE_AGES)[number], facts: LifeFact[] = [], marketSequence?: readonly ChapterMarket[]) {
   vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
-  const market = lifeMarkets[LIFE_AGES.indexOf(age)]!;
-  const { world } = worlds.get(age)!;
+  const index = LIFE_AGES.indexOf(age);
+  const market = (marketSequence ?? lifeMarkets)[index]!;
+  const { world } = market === lifeMarkets[index] ? worlds.get(age)! : openChapterMarket(market);
   const game = newGame('검수', market.entryDate, world);
   game.account.retired = age === 67;
   game.account.firstDayDinner = age === 29;
   const initial = { ...createChapterProgress('bundle-test', { age, target: 0, market }, game.account), facts };
+  if (marketSequence) {
+    // 앞선 장을 완료한 이력을 가진 저장으로 현재 나이를 연다.
+    const cash = initial.startCash;
+    initial.history = marketSequence.slice(0, index).map((market, index) => {
+      const calendar = chapterMarketCalendar(market);
+      const at = chapterDeadline(calendar, calendar.indexOf(market.entryDate));
+      return {
+        chapter: index + 1, age: LIFE_AGES[index]!, market, target: 0, startCash: cash, date: calendar.dateOf(at.day),
+        choice: { id: 'continue', cost: 0 },
+        quote: { at, target: 0, cashBefore: cash, cashAfter: cash, sales: [], proceeds: 0, repaid: 0, realized: 0 },
+      };
+    });
+    initial.chapter = index + 1;
+    initial.revision = index * 3;
+    game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  }
   const writes: ChapterProgress[] = [];
   const write = async (_: unknown, progress: ChapterProgress) => {
     writes.push(progress);
@@ -325,6 +345,93 @@ it.each([true, false])('67세에 이웃 만남이 %s일 때 장과 날짜 순서
   const oldAgeTimeline = [early, family, sameDay, book, ...(met ? [visit] : []), last];
   expect(lifeStoryTimeline(facts)).toEqual([earlier, handover, ...oldAgeTimeline]);
 });
+
+it.each([
+  { markets: lifeMarkets, eve: '2064-08-27', next: '2064-08-29', closure: '2064-08-28', deadlineDay: 265, cafe: 'visit' },
+  { markets: previousSeriesLifeMarkets, eve: '2064-07-07', next: '2064-07-09', closure: '2064-07-08', deadlineDay: 265, cafe: 'miss' },
+  { markets: previousBalancedLifeMarkets, eve: '2064-08-27', next: '2064-08-28', closure: undefined, deadlineDay: 266, cafe: 'decline' },
+] as const)('67세 $eve → $next 뒤에도 약속과 마지막 20시 정산을 그 저장의 시장 달력으로 잇는다', async ({
+  markets, eve, next, closure, deadlineDay, cafe,
+}) => {
+  const { game, session, go, writes, reopen } = fixture(67, [
+    { id: 'blind-date-weekend-yes', storyId: 'blind-date', kind: 'activity', chapter: 1, age: 29, date: '2026-01-17', text: '서로 만났다.' },
+    { id: 'neighbor-introduction:exchange', storyId: 'neighbor', kind: 'choice', chapter: 4, age: 55, date: '2052-10-14', text: '연락처를 받았다.' },
+  ], markets);
+  const { calendar } = game.world;
+  const dateAt = (date: string, minute: number) => ({ day: calendar.indexOf(date), minute });
+  const beforeClose = dateAt(eve, TIME.afterClose - 1);
+  const close = { ...beforeClose, minute: TIME.afterClose };
+  go(beforeClose);
+  expect(dailyRecord(game.account, close.day)).toBeUndefined();
+  await expect(game.commands!.dailyStop(close.day)).resolves.toMatchObject({ stop: { kind: 'settlement', at: close } });
+  expect(dailyRecord(game.account, close.day)?.date).toBe(eve);
+  const fromTotal = totalNow(game, close);
+  expect(goToSleep(game, { day: close.day })).toEqual(close);
+  await game.persist!();
+  const wake = dateAt(next, TIME.wakeMinute);
+  vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: writes.at(-1)! });
+  const reopened = await resumeChapterStage(vi.fn(), undefined, true);
+  if (!reopened.ok || reopened.stage?.phase !== 'playing') throw new Error('67세 저장 복귀 실패');
+  expect(reopened.stage.game.clock.game).toEqual(wake);
+  expect(reopened.stage.game.world.calendar.dateOf(wake.day)).toBe(next);
+  expect(game.account.days.filter(day => day.date === eve)).toHaveLength(1);
+  if (closure) {
+    expect(calendar.indexOf(closure)).toBe(-1);
+    expect(backSummary(game, { from: close, fromTotal, weekend: true }, wake)).toMatchObject({
+      weekdayClosure: true, when: expect.stringContaining('거래소 임시 휴장'),
+    });
+  }
+
+  const invitations = dateAt('2064-11-03', 9 * 60);
+  go(invitations);
+  expect(await chooseBlindDateCard(game, 'closing', 'alone')).toBeTruthy();
+  expect(await chooseBundleCard(game, 'neighbor-contact', 'schedule')).toBeTruthy();
+  const resumed = reopen(writes.at(-1)!);
+  expect(blindDateAppointments(resumed, invitations)).toEqual([expect.objectContaining({ id: 'closing-visit', date: '2064-11-17', minute: 1080 })]);
+  expect(bundleAppointments(resumed, invitations)).toEqual([expect.objectContaining({ id: 'neighbor-meeting', date: '2064-11-25', minute: 990 })]);
+
+  const visit = dateAt('2064-11-17', 1080);
+  if (cafe !== 'miss') {
+    go(visit);
+    if (cafe === 'visit') {
+      expect(await chooseBlindDateCard(game, 'closing-visit', 'reschedule')).toMatchObject({ cash: 0 });
+      expect(blindDateAppointments(reopen(writes.at(-1)!), visit)).toEqual([
+        expect.objectContaining({ id: 'closing-visit', date: '2064-11-18', minute: 1080 }),
+      ]);
+      go(dateAt('2064-11-18', 1080));
+    }
+    expect(await chooseBlindDateCard(game, 'closing-visit', cafe === 'visit')).toMatchObject({ cash: cafe === 'visit' ? -12_000 : 0 });
+  }
+  const neighbor = dateAt('2064-11-25', TIME.wakeMinute);
+  go(neighbor);
+  expect(blindDateAppointments(game, neighbor)).toEqual([]);
+  await expect(game.commands!.skipToday(neighbor.day, false)).resolves.toEqual({ ok: false, warning: '오늘 16:30 · 이웃과 만나기' });
+  await expect(game.commands!.skipToday(neighbor.day, true)).resolves.toMatchObject({ ok: true, at: dateAt('2064-11-26', TIME.wakeMinute) });
+  expect(reopen(writes.at(-1)!).life!.facts.at(-1)).toMatchObject({ id: 'neighbor-meeting:missed', kind: 'result', date: '2064-11-25' });
+
+  const deadline = dateAt('2065-01-13', TIME.afterClose);
+  expect(game.life!.deadline).toEqual({ day: deadlineDay, minute: TIME.afterClose });
+  go({ ...deadline, minute: TIME.afterClose - 1 });
+  await expect(session.finishLife()).resolves.toEqual({ ok: false, reason: 'beforeDeadline' });
+  go(deadline);
+  expect(dailyRecord(game.account, deadline.day)?.date).toBe('2065-01-13');
+  const result = await session.finishLife();
+  if (!result.ok) throw new Error(result.reason);
+  const { progress } = result.stage;
+  expect(isChapterProgress(progress)).toBe(true);
+  expect(progress).toMatchObject({ settlement: { date: '2065-01-13', quote: { at: deadline } } });
+  const ending = endingFor(result.stage)!;
+  expect(ending.chapters.map(chapter => chapter.age)).toEqual(LIFE_AGES);
+  expect(ending.chapters.at(-1)?.date).toBe('2065-01-13');
+  const cafeId = { visit: 'alone', miss: 'missed', decline: 'no' }[cafe];
+  const timeline = lifeStoryTimeline(ending.facts);
+  expect(timeline.slice(-3)).toMatchObject([
+    { id: `blind-date-closing-visit-${cafeId}`, date: cafe === 'visit' ? '2064-11-18' : '2064-11-17' },
+    { id: 'neighbor-meeting:missed', date: '2064-11-25' },
+    { id: HOUSEHOLD_FINAL, date: '2065-01-13' },
+  ]);
+  expect(lifeStoryEnding(ending.facts)).toContain({ visit: '혼자 차를 마시며', miss: '끝내 가지 못했다', decline: '가지 않기로 했다' }[cafe]);
+}, 60_000);
 
 it('공개일 직전 1주로 예약하고 90분을 써서 참석한 결과를 복귀 후에도 보존한다', async () => {
   const { game, go, window, writes, reopen } = fixture(35);

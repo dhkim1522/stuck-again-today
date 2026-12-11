@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
 import { SHAREHOLDER_STOCK, shareholderDates } from '../data/shareholderStory.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { buy, CHAPTER_TRADE_RULES, dailyRecord, loadAccount, newAccount, sell, sync } from '../engine/player.ts';
@@ -139,6 +139,7 @@ describe('개별 기업의 장중 발표', () => {
     [lifeMarkets[0]!, '2026-01-21', '2026-01-26', 'gangcheol-precision', 655, 43_300, 44_200],
     [lifeMarkets[1]!, '2032-01-23', '2032-01-28', 'metaverse-land', 814, 3_785, 3_885],
     [lifeMarkets[4]!, '2064-01-08', '2064-01-15', 'quantum-leap', 898, 6_870, 7_000],
+    [previousAiLifeMarkets[0]!, '2026-01-14', '2026-01-16', delivery, 862, 35_450, 33_100],
     [previousLifeMarkets[0]!, '2026-01-14', '2026-01-16', delivery, 862, 34_600, 33_500],
     [previousBalancedLifeMarkets[0]!, '2026-01-14', '2026-01-16', delivery, 862, 35_450, 33_100],
   ] as const)('종목, 나이, 시작 시장에 맞는 기존 실제 발표를 사용한다 (%s, %s, %s, %s)', (

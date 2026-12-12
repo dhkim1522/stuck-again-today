@@ -21,6 +21,7 @@ const feed = '.news-feed';
 const agenda = '.chapter-schedule';
 const menu = '.chapter-more-button';
 const scheduleTab = '.chapter-more [role="tab"][id$="-schedule-tab"]';
+const settingsTab = '.chapter-more [role="tab"][id$="-settings-tab"]';
 const menuClose = '.chapter-more [aria-label="메뉴 닫기"]';
 const marker = '.announcement-marker:not([hidden])';
 const lifeCard = '.modal[aria-label^="생활:"]';
@@ -181,12 +182,15 @@ async function checkStockMenu(width) {
   await touchCenter(menu);
   await waitFor(`${exists('.chapter-more [aria-selected="true"][id$="-info-tab"]')} &&
     document.activeElement?.matches('.chapter-more [aria-selected="true"]')`, '종목 상세에서 첫 터치로 내 정보와 포커스');
-  assert.equal(await browser.eval(exists('.speed-toggle:disabled')), true, '장면 메뉴와 같은 자리에 기존 비활성 배속 표시');
+  assert.equal(await browser.eval(exists('.hud .speed-toggle')), false, '종목 상세에서 메뉴를 열어도 HUD에 배속 없음');
   await waitFor(`window.stockBeforeMenu?.closest('[inert]') && getComputedStyle(window.stockBeforeMenu).visibility === 'hidden'`,
     '메뉴 아래에서 종목 상세는 같은 DOM을 유지하며 숨김과 비활성 상태');
   const menuArrived = `getComputedStyle(document.querySelector('.chapter-more')).opacity === '1'`;
   await waitFor(menuArrived, '내 정보 열기 연출 완료');
   await browser.shot(resolve(shots, `stock-menu-info-${width}.png`));
+  await press(settingsTab);
+  await waitFor(`${exists('.chapter-more [role="tabpanel"]:not([hidden]) .speed-toggle')} && !!window.stockBeforeMenu?.closest('[inert]')`,
+    '종목 상세에서도 메뉴 설정의 진행 속도와 뒤에 보던 종목 유지');
   await press(scheduleTab);
   await press(resultLink);
   await waitFor(`${has(`${article} .hd`, result)} && !!window.stockBeforeMenu?.closest('[inert]')`, '일정 기사와 숨겨진 종목 상세');
@@ -441,12 +445,6 @@ try {
       await waitFor(`${exists('.sheet.open .tabs')} && !${exists(detail)}`, '선택한 종목의 뒤로 가기는 주식 목록으로 이동');
     }
     await closePhone();
-    const speedBefore = await waitFor(`(() => {
-      const button = document.querySelector('.speed-toggle');
-      if (!button) return null;
-      const rect = button.getBoundingClientRect();
-      return { label: button.textContent, x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
-    })()`, '장면의 배속 좌표');
     if (buy) {
       await waitFor(exists(marker));
       assert.equal(await browser.eval('window.markerEntrances'), 1, '메뉴와 주식을 다녀와도 등장을 반복하지 않음');
@@ -457,11 +455,7 @@ try {
     await waitFor(has(`${detail} .company-announcement`, '발표까지 1분'));
     await waitFor(has(`${detail} .trade-main-price`, '35,450'));
     await browser.shot(resolve(shots, `pending-${width}.png`));
-    assert.equal(await browser.eval(exists('.speed-toggle')), false, '배속은 기존 종목 상세에서 숨김');
-    assert.equal(await browser.eval(`document.elementFromPoint(${speedBefore.x}, ${speedBefore.y})?.classList.contains('chapter-phone-shade')`), true);
-    await touchAt(speedBefore.x, speedBefore.y);
-    await waitFor(`!${exists('.sheet.open, .chapter-more')}`, '배속 좌표는 기존처럼 종목 상세를 접음');
-    assert.equal(await browser.eval(textAt('.speed-toggle')), speedBefore.label);
+    await closePhone();
     await press(marker);
     await press(`${detail} .act.buy`);
     await press('.trade-quantity input');
@@ -518,7 +512,7 @@ try {
     await waitFor(has(`${detail} .bar .nm`, stock));
     await press(`${detail} [aria-label="뉴스 목록으로"]`);
     await waitFor(`${exists(feed)} && !${exists(detail)}`);
-    console.log(`PASS ${width}px ${buy ? '14:21 5주 매수·14:22 매도' : '관망'} · 종목 메뉴 첫 터치·기사 및 차트 복귀·주문 입력과 배속 회귀 · 자동 속보 한도 · 장면과 일정에서 종목 열기 · 원문과 결과 기사 복귀 · 이어하기와 뉴스 복귀`);
+    console.log(`PASS ${width}px ${buy ? '14:21 5주 매수·14:22 매도' : '관망'} · 종목 메뉴 첫 터치·설정·기사 및 차트 복귀·주문 입력 · 자동 속보 한도 · 장면과 일정에서 종목 열기 · 원문과 결과 기사 복귀 · 이어하기와 뉴스 복귀`);
   }
   console.log(`캡처 ${shots}`);
 } finally {

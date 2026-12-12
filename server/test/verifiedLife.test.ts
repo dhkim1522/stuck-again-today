@@ -131,6 +131,34 @@ describe('verified life inputs', () => {
     expect(freshLife(2, start()).speed).toBe(2);
   });
 
+  it.each([3, 4, 5])('replays a legacy %ix run moving to 2x after offline clock migration', legacy => {
+    const run = freshLife();
+    applyLifeInput(run, { kind: 'start', speed: legacy }, world, now);
+    const change = { ...at, minute: TIME.regularOpen };
+    const changeReal = now + (change.minute - at.minute) * TIME.realMsPerGameMinuteAt1x / legacy;
+    const received = changeReal + 86_400_000;
+    const upgrade = { kind: 'clockUpgrade', at: change } as const;
+    checkClock(run, upgrade, received);
+    applyLifeInput(run, upgrade, world, received);
+
+    const migration = { kind: 'speed', at: change, speed: 2, migration: true } as const;
+    expect(validInput(migration)).toBe(true);
+    expect(validInput({ ...migration, speed: 3 })).toBe(false);
+    expect(validInput({ ...migration, migration: false })).toBe(false);
+    expect(() => checkClock(run, { ...migration, at: { ...change, minute: change.minute - 1 } }, received)).toThrow();
+    expect(() => checkClock(run, { ...migration, at: { ...change, minute: change.minute + 60 } }, changeReal)).toThrow();
+    expect(() => checkClock(run, { ...migration, at: verifiedLifeDeadline(run) }, received)).toThrow();
+    expect(() => checkClock(run, { kind: 'speed', at: change, speed: 2 }, received)).toThrow();
+    checkClock(run, migration, received);
+    applyLifeInput(run, migration, world, received);
+    expect(run).toMatchObject({ speed: 2, clock: change, account: { at: change } });
+    expect(run.real).toBeCloseTo(changeReal);
+    expect(() => checkClock(run, migration, received)).toThrow();
+    const trade = { kind: 'buy', at: { ...change, minute: change.minute + 4 }, stock: world.stocks[0]!.id, qty: 1 } as const;
+    checkClock(run, trade, changeReal + 2_000);
+    expect(() => checkClock(run, trade, received)).toThrow();
+  });
+
   it.each([1, 2, 3, 4, 5])('starts new clocks at %i game minutes per second', speed => {
     const begin = { kind: 'start', speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x } as const;
     expect(validInput(begin)).toBe(true);

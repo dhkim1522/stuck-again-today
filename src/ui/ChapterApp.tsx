@@ -246,7 +246,16 @@ export default function ChapterApp() {
       )
     ) : session && screen === 'playing' ? (
       <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {
-        if (await session.game.persist?.()) { firstMorning.current = false; setScreen('lobby'); }
+        if (busy.current) return false;
+        busy.current = true;
+        try {
+          if (!await session.flush()) return false;
+          firstMorning.current = false;
+          setScreen('lobby');
+          return true;
+        } finally {
+          busy.current = false;
+        }
       }} />
     ) : screen === 'transition' && (stage?.phase === 'choice' || stage?.phase === 'arrival') ? (
       <ChapterInterlude

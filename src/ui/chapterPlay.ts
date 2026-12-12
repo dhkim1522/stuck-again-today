@@ -36,11 +36,22 @@ type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
 type OnProblem = (reason: ChapterProblem) => void;
 
+const LEGACY_CHAPTER_SPEEDS = [3, 4, 5] as const;
+const legacyChapterSpeed = (speed: unknown) => LEGACY_CHAPTER_SPEEDS.some(value => value === speed);
+const resumeSpeed = (speed: number) => legacyChapterSpeed(speed) ? 2 : speed;
+
+function prepareLifeAccount(account: Game['account'], age: number, cutoffDay: number) {
+  account.lifeEventAge = age;
+  account.lifeEventDays = cutoffDay - account.startDay + 1;
+  account.realized ??= realizedFromLedger(account);
+}
+
 function validPlay(p: Partial<PlayState> | undefined, account: Game['account']): p is PlayState {
   const { startDay } = account;
   const clock = p?.clock;
   const speed = clock?.speed;
-  const validSpeed = CHAPTER_SPEEDS.some(s => s === speed) || (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
+  const validSpeed = CHAPTER_SPEEDS.some(s => s === speed) || legacyChapterSpeed(speed) ||
+    (chapterTestMode && TEST_SPEEDS.some(s => s === speed));
   const strings = (v: unknown) => Array.isArray(v) && v.every(s => typeof s === 'string');
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
@@ -108,6 +119,7 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
       if (!wardrobe && !appearance) return { ok: false, reason: 'invalidProgress' };
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(progress.account) };
       game.clock.real = Date.now();
+      game.clock.speed = resumeSpeed(game.clock.speed);
       game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
       const next = { ...progress, phase: 'playing' as const, revision: progress.revision + 1, wardrobe, appearance, play: playState(game) };
       const saved = await write(chapterCursor(progress), next, false, { kind: 'start', speed: game.clock.speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x });
@@ -127,6 +139,7 @@ function arrivalStage(progress: ChapterProgress, play: PlayState, market: Chapte
       if (!started.ok) return started;
       const game: Game = { ...structuredClone(play), world: market.world, account: structuredClone(started.next.account) };
       game.clock.real = Date.now();
+      game.clock.speed = resumeSpeed(game.clock.speed);
       game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
       sync(game.account, game.world, game.clock.game);
       const next = { ...started.next, account: game.account, play: playState(game) };
@@ -145,7 +158,7 @@ function choiceStage(progress: ChapterProgress, play: PlayState, onProblem: OnPr
       const chosen = chooseChapterLife(progress, choice, initialize);
       if (!chosen.ok) return chosen;
       const game = newGame(play.name, chosen.next.market.entryDate, chosen.opened.world);
-      game.clock.speed = play.clock.speed;
+      game.clock.speed = resumeSpeed(play.clock.speed);
       const { seen, opens, usedFull } = play.guide;
       game.guide = { seen, opens, usedFull };
       game.dex = play.dex;
@@ -271,10 +284,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   };
   if (facts) {
     const cutoff = chapterDeadline(game.world.calendar, game.account.startDay);
-    const lifeEvents = { lifeEventAge: initial.age, lifeEventDays: cutoff.day - game.account.startDay + 1 };
     for (const account of [game.account, current.account]) {
-      Object.assign(account, lifeEvents);
-      account.realized ??= realizedFromLedger(account);
+      prepareLifeAccount(account, initial.age, cutoff.day);
     }
     // 기한이 없던 구판에서 이미 체결된 거래까지 정산한 경우 그 계좌의 마지막 시각을 보존한다.
     const deadline = compareTime(initial.account.at, cutoff) > 0 ? { ...initial.account.at } : cutoff;
@@ -319,7 +330,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         age: initial.age, date: game.world.calendar.dateOf(card.chosenDay ?? card.day), text: definition.title + ' · ' + choice.label }];
     }
   }
-  game.persist = () => {
+  function persist(retryStorage = false): Promise<boolean> {
     if (stopped || pendingTransitions > 0 || current.phase !== 'playing') return Promise.resolve(false);
     const input = nextInput;
     nextInput = undefined;
@@ -344,12 +355,22 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       if (!update.ok) return failed('invalidProgress');
       const next = { ...update.next, facts: snapshot.facts, play: snapshot.play };
       const result = await write(chapterCursor(current), next, false, input);
-      if (!result.ok) return failed(result.reason);
+      if (!result.ok) {
+        if (retryStorage && (result.reason === 'storageFailure' || result.reason === 'unavailable')) return false;
+        return failed(result.reason);
+      }
       current = next;
       committedPlay = snapshot.play;
       return true;
-    }).catch(() => failed('storageFailure'));
-  };
+    }).catch(() => retryStorage ? false : failed('storageFailure'));
+  }
+  game.persist = persist;
+
+  function flush() {
+    if (stopped || pendingTransitions > 0 || current.phase !== 'playing') return Promise.resolve(false);
+    sync(game.account, game.world, now(game));
+    return persist(true);
+  }
   function status() {
     return enqueue(() => {
       if (stopped) return { ok: false, reason: stopped } as const;
@@ -397,7 +418,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     if (pendingTransitions > 0) return { ok: false, reason: 'wrongPhase' } as const;
     return advance();
   }
-  return { phase: 'playing' as const, game, startCash: initial.startCash, cursor: () => chapterCursor(current), status, advance, finishLife };
+  return { phase: 'playing' as const, game, startCash: initial.startCash, cursor: () => chapterCursor(current), status, advance, finishLife, flush };
 }
 export type PlayingSession = ReturnType<typeof playingSession>;
 
@@ -447,7 +468,9 @@ async function readChapterStage(onProblem: OnProblem, resolveMarket: ResolveChap
     return { ok: true, stage: arrivalStage(p, play, opened, onProblem, saveChapter) } as const;
   }
   const game = { ...structuredClone(play), world: opened.world, account: structuredClone(p.account) };
-  if (game.clock.msPerMinute === undefined) {
+  const upgradeClock = game.clock.msPerMinute === undefined;
+  const limitSpeed = legacyChapterSpeed(game.clock.speed);
+  if (upgradeClock || limitSpeed) {
     const real = Date.now();
     const oldTime = now(game, real);
     const at = compareTime(oldTime, game.account.at) < 0 ? game.account.at : oldTime;
@@ -455,10 +478,21 @@ async function readChapterStage(onProblem: OnProblem, resolveMarket: ResolveChap
     // 이미 기한에 닿았으면 기존 규칙으로 정산하고 다음 장의 아침부터 전환한다.
     if (compareTime(at, deadline) < 0) {
       game.clock = { ...game.clock, game: { ...at }, real, msPerMinute: TIME.chapterMsPerGameMinuteAt1x };
-      const next = { ...p, revision: p.revision + 1, play: playState(game) };
-      const saved = await saveChapter(chapterCursor(p), next, false, { kind: 'clockUpgrade', at });
-      if (!saved.ok) return saved;
-      p = next;
+      if (upgradeClock) {
+        const next = { ...p, revision: p.revision + 1, play: playState(game) };
+        const saved = await saveChapter(chapterCursor(p), next, false, { kind: 'clockUpgrade', at });
+        if (!saved.ok) return saved;
+        p = next;
+      }
+      if (limitSpeed) {
+        game.clock = { ...game.clock, speed: 2 };
+        if (p.facts) prepareLifeAccount(game.account, p.age, deadline.day);
+        sync(game.account, game.world, at);
+        const next = { ...p, account: game.account, revision: p.revision + 1, play: playState(game) };
+        const saved = await saveChapter(chapterCursor(p), next, false, { kind: 'speed', at, speed: 2, migration: true });
+        if (!saved.ok) return saved;
+        p = next;
+      }
     }
   }
   return { ok: true, stage: playingSession(game, p, onProblem) } as const;

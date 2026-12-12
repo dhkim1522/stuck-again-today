@@ -1,6 +1,6 @@
 // 설정 (기획서 7장 "수첩과 설정", 사용자 결정 2026-11-15). 시안: docs/pixel/settings.src.html
 // 화면 오른쪽 위 톱니 아이콘으로 연다. 테스트 도구의 실제 조작은 사용자 테스트판에 있다.
-// 배속은 2026-11-17부터 시계 아래(SpeedSeg.tsx)로 옮겼다(사용자 결정).
+// 1.x의 배속은 시계 아래, 2.0의 진행 속도는 메뉴의 설정에서 바꾼다.
 // 수첩·친구와 같은 콘솔 패널에 게임, 소리, 계정, 테스트 도구 탭을 표시한다.
 // 설명하는 줄은 두지 않는다(CONTENT_RULES.md 3장): 항목 이름과 고르기만.
 
@@ -22,6 +22,7 @@ import { iosTab } from './push.ts';
 import { SET_TABS, TEST_PAGE, keepSetTab, type SetTab } from './settings.ts';
 import { isMuted, onMuteChange, setMuted } from './sound.ts';
 import { social } from './social.ts';
+import { SpeedSeg } from './SpeedSeg.tsx';
 import { useSocial } from './Friends.tsx';
 import { TestPane } from './TestPanel.tsx';
 import { ActionButton, ActionLink, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
@@ -280,11 +281,19 @@ function SoundSettings() {
   );
 }
 
-export function ChapterSettings({ onLobby }: { onLobby: () => void }) {
+export function ChapterSettings({ game, onSpeedChange, exitButton, onRequestExit }: {
+  game: Game;
+  onSpeedChange: () => void;
+  exitButton: RefObject<HTMLButtonElement | null>;
+  onRequestExit: () => void;
+}) {
   return (
     <div className="set-pane chapter-more-settings">
+      <Row name="진행 속도">
+        <SpeedSeg game={game} disabled={false} onChange={onSpeedChange} />
+      </Row>
       <SoundSettings />
-      <LobbyButton onLobby={onLobby} label="게임 나가기" />
+      <ActionButton className="set-lobby" ref={exitButton} aria-haspopup="dialog" onClick={onRequestExit}>게임 나가기</ActionButton>
     </div>
   );
 }

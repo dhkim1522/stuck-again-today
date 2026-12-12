@@ -18,7 +18,8 @@ export type LifeInput =
   | { kind: 'sleep'; at: GameTime; weekendAlternative?: true }
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet?: 2 | 3 | 4 }
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet: 5; legacyReunionMissed?: true }
-  | { kind: 'speed'; at: GameTime; speed: number }
+  | { kind: 'speed'; at: GameTime; speed: number; migration?: never }
+  | { kind: 'speed'; at: GameTime; speed: 2; migration: true }
   | { kind: 'buy' | 'sell'; at: GameTime; stock: string; qty: number }
   | { kind: 'card'; at: GameTime; key: string; pick: 0 | 1 }
   | { kind: 'fork'; at: GameTime; id: string; pick: 'yes' | 'no' }

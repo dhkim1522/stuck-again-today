@@ -22,11 +22,11 @@
 .chapter-more-settings .set-lobby {
   margin-top: 16px;
   padding-bottom: 0;
-  background: transparent;
-  border: 1px solid var(--edge);
+  background: #593b39;
+  border: 1px solid #9b6a5b;
   box-shadow: none;
 }
-.chapter-more-settings .set-lobby:active { background: var(--card); }
+.chapter-more-settings .set-lobby:active { background: #482e2e; }
 
 /* 한 줄: 왼쪽 이름, 오른쪽 둘 중 하나 고르기 */
 .srow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 70px; box-sizing: border-box; padding: 12px 0 14px; box-shadow: inset 0 -2px 0 var(--line); }
@@ -56,6 +56,9 @@
 .set-confirm .btns { align-self: stretch; display: flex; gap: 10px; margin-top: 12px; }
 .event-layer.set-layer .scrim { animation: fade 320ms var(--ease-out) both; }
 .event-layer.set-layer .modal { animation: rise 320ms var(--ease-out) both; }
+.event-layer.exit-layer { z-index: 8; }
+.exit-confirm [role="alert"] { margin: 0; color: var(--sun); }
+.reduce-motion .exit-layer :is(.scrim, .modal) { animation: none; }
 
 /* 움직임: 폰 시트처럼 0.28초에 걸쳐 부드럽게 위에서 아래로 펼쳐지고 닫으면 거꾸로 말려 올라간다(수첩은 통째로 내려앉음). 탭 바꾸기는 바로 */
 .set-shade.in { animation: fade var(--sheet-move) both; }

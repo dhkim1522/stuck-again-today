@@ -662,7 +662,7 @@ export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].lengt
 export function Play({ game, firstMorning, onLobby }: {
   game: Game;
   firstMorning: boolean;
-  onLobby: () => void;
+  onLobby: () => void | Promise<boolean>;
 }) {
   const [driveReceipt, setDriveReceipt] = useState<ChoiceReceipt | undefined>(() =>
     game.designatedDrive && designatedDriveReceipt(game.designatedDrive));
@@ -793,6 +793,7 @@ export function Play({ game, firstMorning, onLobby }: {
     if (devFlags.includes('note')) return 'assets';
     return devFlags.includes('set') ? 'settings' : null;
   });
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [scheduleReturn, setScheduleReturn] = useState<string>();
   // The menu temporarily unmounts while an article is open.
   const [readInSchedule, setReadInSchedule] = useState<string[]>([]);
@@ -992,7 +993,7 @@ export function Play({ game, firstMorning, onLobby }: {
   // 첫날 따라 하기가 말풍선을 띄우고 있다 (그동안 처음 안내 한 줄은 기다린다)
   const [coaching, setCoaching] = useState(false);
   // 수첩·설정·친구가 열려도 배속 버튼의 자리를 유지한다.
-  const showSpeed = !anim && (!open || phoneCovered);
+  const showSpeed = !chapterEdition && !anim && !open;
   // 다음 소식까지 감기 (fastForward.ts): 감는 동안 장면은 누른 때 그대로 두고 옅게 덮고, 위쪽 시계만 빨리 돈다(장소 자리에 ▶▶)
   const [ffShow, setFfShow] = useState<FfShow | null>(null);
   /** 감기가 끝난 때 (옅은 덮개가 걷힌다) */
@@ -1130,7 +1131,7 @@ export function Play({ game, firstMorning, onLobby }: {
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || weekendOpen || raceOpen || driveBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || exitConfirmOpen || weekendOpen || raceOpen || driveBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // Reopen articles from older saves until dismissed, even after a reload.
     const arrival = game.dailyArrival;
     if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
@@ -1337,7 +1338,7 @@ export function Play({ game, firstMorning, onLobby }: {
 
   // 02:00 강제 취침: 보고 있는 중에 날이 넘어가면 바로 어두워진다
   useEffect(() => {
-    if (choice) return;
+    if (choice || exitConfirmOpen) return;
     const p = prev.current;
     prev.current = t;
     if (weekendDay !== null && weekendDay !== t.day) setWeekendDay(null);
@@ -1346,7 +1347,7 @@ export function Play({ game, firstMorning, onLobby }: {
       sleptFirstDay(p.day);
       setAnim({ t0: performance.now(), u0: 1.6, fromMinute: p.minute, fromDate: game.world.calendar.dateOf(p.day), toDate: game.world.calendar.dateOf(t.day) });
     }
-  }, [t, anim, choice, weekendDay]);
+  }, [t, anim, choice, exitConfirmOpen, weekendDay]);
 
   // 잠드는 연출이 시작되면 상단 메뉴와 카드 미리보기를 닫는다.
   useEffect(() => {
@@ -1987,14 +1988,15 @@ export function Play({ game, firstMorning, onLobby }: {
     />
   ) : null;
 
+  const updateSpeed = () => {
+    setT(tick(game));
+    redraw(n => n + 1);
+  };
   const speedControl = showSpeed && (
     <SpeedSeg
       game={game}
       disabled={!!(note || settings || fw || chapterPanel || away || shown || card || settle || fork || askNotify || cardPv || join || ffShow)}
-      onChange={() => {
-        setT(tick(game));
-        redraw(n => n + 1);
-      }}
+      onChange={updateSpeed}
     />
   );
 
@@ -2094,7 +2096,7 @@ export function Play({ game, firstMorning, onLobby }: {
 
   return (
     <>
-      <div className="play-surface" inert={playBlocked}>
+      <div className="play-surface" inert={playBlocked || exitConfirmOpen}>
       <div className="play-surface" ref={sceneControls} inert={chapterEdition && !!settle && !summaryOpen}>
       <SceneCanvas frame={frame} overlay={overlay} label={`${place} 장면`} framePhase={choice?.phase} />
       <div className="cover" ref={coverRef} />
@@ -2113,7 +2115,7 @@ export function Play({ game, firstMorning, onLobby }: {
             </span>
             <span className="t9 sub" ref={dateRef} />
           </div>
-          {!chapterEdition && speedControl}
+          {speedControl}
           {announcement && (
             <AnnouncementMarker key={announcement.notice.id} schedule={announcement}
               hidden={sceneBusy || storyOpen || coaching} onStock={openAnnouncementStock} />
@@ -2128,7 +2130,6 @@ export function Play({ game, firstMorning, onLobby }: {
             {chapterEdition ? (
               <>
                 <div className="row2">
-                  {speedControl}
                   <ChapterMoreButton buttonRef={moreButton} pressed={chapterPanel != null && !testPanelOpen} onPress={() => pressChapterPanel('info')} />
                 </div>
                 {chapterTestMode && <ChapterMoreButton buttonRef={testButton} pressed={testPanelOpen} onPress={() => pressChapterPanel('test')} tools />}
@@ -2205,7 +2206,8 @@ export function Play({ game, firstMorning, onLobby }: {
             }
             openNews(entry, false, t.day);
           }} onScheduleStock={openAnnouncementStock}
-          closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby} />
+          closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby}
+          exitOpen={exitConfirmOpen} onExitChange={setExitConfirmOpen} onSpeedChange={updateSpeed} />
       ))}
       {!anim && note && (
         <Notebook

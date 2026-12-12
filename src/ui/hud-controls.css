@@ -13,21 +13,17 @@
   background: var(--hud);
 }
 
-/* 2.0의 배속과 햄버거는 오른쪽 위에서 나란히 자리한다. */
-.chapter-hud .row2 {
-  gap: calc(5px * var(--reading-scale, 1));
-}
 .chapter-hud .hud-left {
   position: relative;
 }
-#stage .chapter-hud .speed-toggle {
+#stage .chapter-more-settings .speed-toggle {
   min-width: calc(64px * var(--reading-scale, 1));
   gap: calc(4px * var(--reading-scale, 1));
   padding-inline: 8px;
   font-size: calc(18px * var(--reading-scale, 1));
   box-shadow: inset 0 0 0 2px #53627c;
 }
-.chapter-hud .speed-toggle .icon {
+.chapter-more-settings .speed-toggle .icon {
   width: calc(20px * var(--reading-scale, 1));
   height: calc(20px * var(--reading-scale, 1));
 }

@@ -9,7 +9,7 @@ import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { advanceChapter, chooseChapterLife, createChapterProgress, isChapterProgress,
   startArrivedChapter, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterMarketVersion } from '../engine/checkpoints.ts';
-import { CHAPTER_TRADE_RULES, buy, investProfit, sell } from '../engine/player.ts';
+import { CHAPTER_TRADE_RULES, buy, investProfit, sell, sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { newGame, now, playState, skipMinutes, tick } = await import('./game.ts');
@@ -33,7 +33,7 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
   let { session } = start(5_000_000, appearance);
   const wardrobe = { hair: 'brown', outfit: 'suit', bottom: 'jeans', accessory: 'scarf' } as const;
   expect(await session.game.commands!.wear(wardrobe)).toBe(true);
-  session.game.clock.speed = 5;
+  session.game.clock.speed = 2;
   const dates = [
     ['2026-01-12', '2027-01-11'], ['2032-01-12', '2033-01-11'], ['2042-01-13', '2043-01-12'],
     ['2052-01-08', '2053-01-07'], ['2064-01-14', '2065-01-13'],
@@ -44,7 +44,7 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
     expect(game.life?.age).toBe(age);
     expect(game.appearance).toEqual(appearance);
     expect(game.wardrobe).toEqual(wardrobe);
-    expect(game.clock.speed).toBe(5);
+    expect(game.clock.speed).toBe(2);
     expect(game.world.calendar.dateOf(game.account.startDay)).toBe(entryDate);
     const bought = buy(game.account, game.world, { day: game.account.startDay, minute: 600 }, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES);
     expect(bought.ok).toBe(true);
@@ -238,12 +238,17 @@ it('2029년 검수용 저장의 두 번째 장을 복구해 구 시세 규격으
     expect(resumed.stage.progress.age).toBe(35);
     const arrived = await enterNextAge(resumed.stage);
     if (!arrived.ok) throw Error(arrived.reason);
-    const next = arrived.stage.progress;
+    const next = arrived.stage.progress as ChapterProgress & { play: ReturnType<typeof playState> };
     expect(next).toMatchObject({ age: 45, chapter: 3, startCash: oldSettlement.next.account.cash,
-      market: { entryDate: '2042-01-13' }, play: { clock: { speed: 4 } } });
+      market: { entryDate: '2042-01-13' }, play: { clock: { speed: 2 } } });
     expect(next.market.dataVersion).toBe(chapterMarketVersion(next.market.seed, next.market.startDate, HOLIDAYS));
     expect(next.history[1]?.market).toEqual(candidateMarket);
-    expect(await arrived.stage.start()).toMatchObject({ ok: true, session: { game: { life: { age: 45 } } } });
+    const oldNext = { ...next, play: { ...next.play, clock: { ...next.play.clock, speed: 5 } } };
+    load.mockResolvedValue({ ok: true, progress: oldNext });
+    const restored = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!restored.ok || restored.stage?.phase !== 'arrival') throw Error('이전 장 도착 복구 실패');
+    expect(await restored.stage.start()).toMatchObject({ ok: true, session: { game: { life: { age: 45 }, clock: { speed: 2 } } } });
+    expect(write.mock.calls[1]![3]).toMatchObject({ kind: 'start', speed: 2 });
     expect(write).toHaveBeenCalledTimes(2);
   } finally {
     load.mockRestore();
@@ -295,20 +300,91 @@ it('열흘 기한 전에 저장한 진행 중 계좌를 1년으로 연장하고 
     expect(restored.world.calendar.dateOf(restored.life!.deadline.day)).toBe('2027-01-11');
     expect(restored.clock.game.day).toBe(game.clock.game.day);
     expect(restored.clock.game.minute - game.clock.game.minute).toBeCloseTo(120, 0);
-    expect(now(restored, restored.clock.real + 1_000).minute - restored.clock.game.minute).toBeCloseTo(4);
-    expect(restored.account).toEqual({ ...old.account, lifeEventAge: 29, lifeEventDays: 245 });
+    expect(now(restored, restored.clock.real + 1_000).minute - restored.clock.game.minute).toBeCloseTo(2);
+    expect(restored.account.holdings).toEqual(old.account.holdings);
+    expect(restored.account.ledger.filter(e => e.kind === 'buy')).toEqual(old.account.ledger.filter(e => e.kind === 'buy'));
+    expect(restored.account).toMatchObject({ at: restored.clock.game, lifeEventAge: 29, lifeEventDays: 245 });
     expect(await resumed.stage.finishLife()).toEqual({ ok: false, reason: 'beforeDeadline' });
-    expect(write).toHaveBeenCalledTimes(1);
-    const migrated = write.mock.calls[0]![1];
-    expect(migrated).toMatchObject({ account: old.account, revision: old.revision + 1 });
+    expect(write).toHaveBeenCalledTimes(2);
+    const upgraded = write.mock.calls[0]![1];
+    expect(upgraded).toMatchObject({ account: old.account, revision: old.revision + 1 });
     expect(write.mock.calls[0]![3]).toMatchObject({ kind: 'clockUpgrade', at: restored.clock.game });
+    const migrated = write.mock.calls[1]![1];
+    expect(migrated).toMatchObject({ account: restored.account, revision: old.revision + 2 });
+    expect(write.mock.calls[1]![3]).toEqual({ kind: 'speed', at: restored.clock.game, speed: 2, migration: true });
     load.mockResolvedValue({ ok: true, progress: migrated });
     const again = await resumeChapterStage(vi.fn(), undefined, true);
     if (!again.ok || again.stage?.phase !== 'playing') throw Error('전환된 시계 복귀 실패');
     expect(again.stage.game.clock).toEqual(restored.clock);
-    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(2);
   } finally {
     load.mockRestore();
+    write.mockRestore();
+  }
+});
+
+it.each([3, 4, 5])('%i배로 지난 장 마감과 밤을 정산한 다음 2배로 이어간다', async speed => {
+  const market = openChapterMarket(firstMarket, HOLIDAYS);
+  const game = newGame('이전 배속', firstMarket.entryDate, market.world);
+  const startDay = game.account.startDay;
+  const trade = buy(game.account, game.world, { day: startDay, minute: TIME.regularOpen }, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES);
+  expect(trade.ok).toBe(true);
+  const before = { day: startDay, minute: TIME.afterClose - 20 };
+  const at = { day: startDay + 1, minute: TIME.preOpen };
+  const real = 1_800_000_000_000;
+  const elapsed = TIME.forcedSleepMinute - before.minute + at.minute - TIME.wakeMinute;
+  game.clock = { game: before, real: real - elapsed * 1_000 / speed, speed, msPerMinute: TIME.chapterMsPerGameMinuteAt1x };
+  const progress = createChapterProgress('old-speed', { market: firstMarket, age: 29, target: 0 }, game.account);
+  const old = { ...progress, facts: [], play: playState(game) };
+  const expected = structuredClone(game.account);
+  expected.lifeEventAge = 29;
+  expected.lifeEventDays = 245;
+  sync(expected, market.world, at);
+  const date = vi.spyOn(Date, 'now').mockReturnValue(real);
+  const load = vi.spyOn(chapterStore, 'loadChapter').mockResolvedValue({ ok: true, progress: old });
+  const write = vi.spyOn(chapterStore, 'saveChapter').mockImplementation(async (_cursor, next) => ({ ok: true, progress: next }));
+  try {
+    const resumed = await resumeChapterStage(vi.fn(), undefined, true);
+    if (!resumed.ok || resumed.stage?.phase !== 'playing') throw Error('이전 배속 복구 실패');
+    const restored = resumed.stage.game;
+    expect(restored.clock.speed).toBe(2);
+    expect(restored.clock.game.day).toBe(at.day);
+    expect(restored.clock.game.minute).toBeCloseTo(at.minute, 6);
+    expect(now(restored, real + 3_000).minute).toBeCloseTo(at.minute + 6, 6);
+    expect(restored.account.cash).toBe(expected.cash);
+    expect(restored.account.ledger).toEqual(expected.ledger);
+    expect(restored.account.days).toEqual(expected.days);
+    expect(restored.account.holdings).toEqual(expected.holdings);
+    expect(restored.world.price('mirae-chips', at)).toEqual(market.world.price('mirae-chips', at));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0]![3]).toMatchObject({ kind: 'speed', at: restored.clock.game, speed: 2, migration: true });
+  } finally {
+    date.mockRestore();
+    load.mockRestore();
+    write.mockRestore();
+  }
+});
+
+it('나가기 저장이 일시적으로 실패하면 같은 판에서 다시 저장한다', async () => {
+  const market = openChapterMarket(firstMarket, HOLIDAYS);
+  const game = newGame('재시도', firstMarket.entryDate, market.world);
+  game.clock = { ...game.clock, game: { day: game.account.startDay, minute: TIME.afterClose }, real: Date.now(), speed: 2 };
+  const progress = createChapterProgress('exit-retry', { market: firstMarket, age: 29, target: 0 }, game.account);
+  const onProblem = vi.fn();
+  const write = vi.spyOn(chapterStore, 'saveChapter').mockResolvedValueOnce({ ok: false, reason: 'storageFailure' })
+    .mockImplementation(async (_cursor, next) => ({ ok: true, progress: next }));
+  try {
+    const initial = { ...progress, facts: [], play: playState(game) };
+    const session = playingSession(game, initial, onProblem);
+    expect(await session.flush()).toBe(false);
+    expect(onProblem).not.toHaveBeenCalled();
+    expect(session.cursor().revision).toBe(progress.revision);
+    expect(await session.flush()).toBe(true);
+    expect(session.cursor().revision).toBe(progress.revision + 1);
+    expect(write.mock.calls[1]![1]).toMatchObject({ account: { days: game.account.days, cash: game.account.cash } });
+    expect(game.account.days).toHaveLength(1);
+    expect(game.clock.speed).toBe(2);
+  } finally {
     write.mockRestore();
   }
 });

@@ -30,10 +30,10 @@ import type { Call } from './calls.ts';
 
 const KEY = 'stuck-again-today';
 
-/** 배속 단추에서 기존 판은 1·2·4배, 2.0은 1~5배로 순환한다. */
+/** 배속 단추에서 기존 판은 1·2·4배, 2.0은 1·2배로 순환한다. */
 export type Speed = 1 | 2 | 4;
 export const SPEEDS: Speed[] = [1, 2, 4];
-export const CHAPTER_SPEEDS = [1, 2, 3, 4, 5] as const;
+export const CHAPTER_SPEEDS = [1, 2] as const;
 export const TEST_SPEEDS = [10, 60, 600] as const;
 
 /**
@@ -667,9 +667,11 @@ export function setFirstDayPhase(g: Game, phase: FirstDayPhase | undefined, minu
 
 export function setSpeed(g: Game, speed: number): void {
   endFastForward(g);
-  const t = now(g);
+  const real = Date.now();
+  const t = now(g, real);
+  if (g.life && compareTime(t, g.life.deadline) >= 0) return;
   g.recordTime?.({ kind: 'speed', at: t, speed });
-  g.clock = { ...g.clock, game: t, real: Date.now(), speed };
+  g.clock = { ...g.clock, game: t, real, speed };
   save(g);
 }
 

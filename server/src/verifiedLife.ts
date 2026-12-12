@@ -75,7 +75,8 @@ export function validInput(v: unknown): v is LifeInput {
       fields('watch', 'storySet', 'legacyReunionMissed') && v.storySet === CURRENT_LIFE_STORY_SET && v.legacyReunionMissed === true) &&
       Array.isArray(v.watch) && v.watch.length <= STOCKS.length &&
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
-    case 'speed': return fields('speed') && speed(v.speed);
+    case 'speed': return fields('speed') && speed(v.speed) ||
+      fields('speed', 'migration') && v.speed === 2 && v.migration === true;
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
     case 'clockUpgrade': case 'skip': case 'work': case 'designatedDrive': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
@@ -115,16 +116,18 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
   const at = input.at;
   if (compareTime(at, run.account.at) < 0 || compareTime(at, deadline) > 0) reject();
   if (input.kind === 'clockUpgrade' && run.msPerMinute !== undefined) reject();
+  const speedMigration = input.kind === 'speed' && input.migration === true;
+  if (speedMigration && (run.speed < 3 || run.speed > 5 || compareTime(at, run.clock) < 0)) reject();
   const msPerMinute = run.msPerMinute ?? TIME.realMsPerGameMinuteAt1x;
   const elapsed = (now - run.real) * run.speed / msPerMinute;
   const rawClock = linear(run.clock) + elapsed;
   const expected = input.kind === 'settle' ? Math.min(linear(deadline), rawClock) : rawClock;
-  // The automatic upgrade may have waited offline behind earlier inputs. Its
+  // Automatic clock upgrades and legacy speed limits may have waited offline behind earlier inputs. Their
   // instant must be reachable using the old rate, after the last accepted
   // action. Unlike an order it can arrive late: it moves no cash or game time.
   // inputReal below pins the new slope to that instant, never to receipt time.
   const difference = linear(at) - expected;
-  const delta = input.kind === 'clockUpgrade' ? difference : Math.abs(difference);
+  const delta = input.kind === 'clockUpgrade' || speedMigration ? difference : Math.abs(difference);
   if (delta > 10_000 * run.speed / msPerMinute || (input.kind === 'settle' ? compareTime(at, deadline) !== 0 : compareTime(at, deadline) >= 0)) reject();
 }
 

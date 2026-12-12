@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
@@ -14,7 +15,7 @@ import { NotebookSummary } from './Notebook.tsx';
 import type { NewsEntry } from './news.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
-import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
+import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './chapter-more.css';
 
 const TABS = [
@@ -75,7 +76,8 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress, tools = false }
   );
 }
 
-export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSchedule, onTab, onScheduleArticle, onScheduleStock, closer, onClose, onLobby }: ChapterDialogProps & {
+export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSchedule, onTab, onScheduleArticle, onScheduleStock,
+  closer, onClose, onLobby, exitOpen, onExitChange, onSpeedChange }: ChapterDialogProps & {
   game: Game;
   t: GameTime;
   tab: ChapterMoreTab;
@@ -85,7 +87,10 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   onScheduleArticle(entry: NewsEntry, missed?: boolean): void;
   onScheduleStock(stock: string): void;
   onTab: (tab: ChapterMoreTab) => void;
-  onLobby: () => void;
+  onLobby: () => void | Promise<boolean>;
+  exitOpen: boolean;
+  onExitChange: (open: boolean) => void;
+  onSpeedChange: () => void;
 }) {
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
@@ -99,6 +104,44 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const [wearFailed, setWearFailed] = useState(false);
   const wardrobeOpen = draft !== null;
   const day = tab === 'info' ? characterDay(game.account, game.world, t) : undefined;
+  const exitButton = useRef<HTMLButtonElement>(null);
+  const restoreExitFocus = useRef(false);
+  const cancelExit = useRef<HTMLButtonElement>(null);
+  const confirmExit = useRef<HTMLButtonElement>(null);
+  const exitDialog = useRef<HTMLDivElement>(null);
+  const leavingGame = useRef(false);
+  const [exitState, setExitState] = useState<'ready' | 'saving' | 'failed'>('ready');
+  const stage = document.getElementById('stage');
+
+  useLayoutEffect(() => {
+    if (exitOpen) {
+      const target = exitState === 'saving' ? exitDialog : exitState === 'failed' ? confirmExit : cancelExit;
+      target.current?.focus({ preventScroll: true });
+    } else if (restoreExitFocus.current) {
+      restoreExitFocus.current = false;
+      exitButton.current?.focus({ preventScroll: true });
+    }
+  }, [exitOpen, exitState]);
+
+  const dismissExit = () => {
+    if (leavingGame.current) return false;
+    restoreExitFocus.current = true;
+    onExitChange(false);
+  };
+  useBackStep(exitOpen, 4, dismissExit, true);
+
+  const leaveGame = async () => {
+    if (leavingGame.current) return;
+    leavingGame.current = true;
+    setExitState('saving');
+    try {
+      if (await onLobby()) return;
+    } catch {
+      // Keep the current settings open so the same save can be retried.
+    }
+    leavingGame.current = false;
+    setExitState('failed');
+  };
 
   useLayoutEffect(() => {
     if (wardrobeOpen) wardrobeCloseButton.current?.focus({ preventScroll: true });
@@ -158,9 +201,9 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
     tabs.current?.querySelectorAll('button')[next]?.focus();
   };
 
-  return (
+  return (<>
     <ChapterDialog label={wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
-      onDismiss={wardrobeOpen ? dismissWardrobe : undefined}>
+      onDismiss={exitOpen ? dismissExit : wardrobeOpen ? dismissWardrobe : undefined}>
       {close => draft && day ? <>
         <PanelHeader title="옷장" actions={<IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton}
           disabled={saving} onClick={dismissWardrobe} />} />
@@ -189,12 +232,34 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
               readInSchedule={readInSchedule} onArticle={onScheduleArticle} onStock={onScheduleStock} />}
-            {key === 'settings' && <ChapterSettings onLobby={onLobby} />}
+            {key === 'settings' && <ChapterSettings game={game} onSpeedChange={onSpeedChange}
+              exitButton={exitButton} onRequestExit={() => { setExitState('ready'); onExitChange(true); }} />}
           </div>
         ))}
       </>}
     </ChapterDialog>
-  );
+    {exitOpen && stage && createPortal(
+      <div className="event-layer set-layer exit-layer">
+        <div className="scrim" aria-hidden="true" onClick={dismissExit} />
+        <Panel ref={exitDialog} className="modal set-confirm exit-confirm" role="dialog" aria-modal="true"
+          aria-labelledby={`${id}-exit-title`} aria-describedby={`${id}-exit-description`} tabIndex={-1}
+          aria-busy={exitState === 'saving'} onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              dismissExit();
+            } else keepTabInside(event.currentTarget, event.nativeEvent);
+          }}>
+          <h2 className="t14 title" id={`${id}-exit-title`}>게임에서 나가시겠어요?</h2>
+          <p className="t9 sub txt" id={`${id}-exit-description`}>진행을 저장하고 로비로 돌아가요.</p>
+          {exitState === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
+          <ActionRow>
+            <ActionButton ref={cancelExit} disabled={exitState === 'saving'} onClick={dismissExit}>계속하기</ActionButton>
+            <ActionButton ref={confirmExit} variant="primary" disabled={exitState === 'saving'} onClick={leaveGame}>로비로 나가기</ActionButton>
+          </ActionRow>
+        </Panel>
+      </div>, stage)}
+  </>);
 }
 
 export function ChapterTestPanel({ closer, onClose, ...tools }: ChapterDialogProps & Omit<TestPaneProps, 'embedded'>) {

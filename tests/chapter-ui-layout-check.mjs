@@ -22,7 +22,11 @@ const brokerTabs = '.tabs button';
 const stockClose = '[aria-label="주식 닫기"]';
 const order = '.trade-order';
 const watch = '.stock-detail [aria-label="관심 종목"]';
-const speedToggle = '.speed-toggle';
+const settings = '.chapter-more-settings';
+const settingsTab = `${tabs}[id$="-settings-tab"]`;
+const speedToggle = `${settings} .speed-toggle`;
+const exitButton = `${settings} .set-lobby`;
+const exitConfirm = '.exit-confirm[role="dialog"][aria-labelledby]';
 const discover = '.discover-list:not([hidden])';
 const search = `${discover} input[type="search"]`;
 const rankingButton = '.lobby-ranking-button';
@@ -278,16 +282,10 @@ async function play(page, base, width, height) {
     '새 게임에서 상의와 하의를 독립으로 미리보기');
   await tap(page, '.character-setup-start');
   await waitFor(page, '!!document.querySelector(".daily-work")', '아침');
-  await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.daily-work', speedToggle] },
-    () => checkIcon(page, `${speedToggle} .icon`, 'fast-forward', { size: 20 }));
-  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-speed.png`));
-  assert.equal(await page.eval(`document.querySelector('${speedToggle}').ariaLabel`), '배속 1배, 누르면 2배');
-  for (const speed of [2, 3, 4, 5, 1]) {
-    await tap(page, speedToggle);
-    const label = `배속 ${speed}배, 누르면 ${speed === 5 ? 1 : speed + 1}배`;
-    await waitFor(page, `document.querySelector('${speedToggle}').ariaLabel === ${JSON.stringify(label)}`, label);
-    assert.equal(await page.eval(`document.querySelector('${speedToggle}').textContent.trim()`), `x${speed}`);
-  }
+  await check('아침 화면', '#stage', { targets: ['.clock'], touch: ['.chapter-more-button', '.daily-work'] }, async () => {
+    assert.equal(await page.eval(`document.querySelector('.hud .speed, .hud .speed-toggle, .hud button[aria-label^="배속"]') === null`), true,
+      'HUD에 진행 속도 조작 없음');
+  });
 
   await tap(page, '.chapter-more-button');
   await waitFor(page, wardrobeLayers(`${portrait}${setupLook}[data-mood="calm"]`, 'hair', 'outfit', 'bottom'),
@@ -321,7 +319,29 @@ async function play(page, base, width, height) {
     await tap(page, `${menu} ${tabs}`, label);
     await check(`메뉴 · ${label}`, menu, { touch: [tabs, menuClose], scroll: [pane] });
   }
-  await check('설정 조작', '.chapter-more-settings', { touch: ['.seg button', '.set-lobby'] });
+  await check('설정 조작', settings, { touch: ['.speed-toggle', '.seg button', '.set-lobby'] }, async () => {
+    await checkIcon(page, `${speedToggle} .icon`, 'fast-forward', { size: 20 });
+    assert.equal(await page.eval(`(() => {
+      const row = document.querySelector('${settings} .srow');
+      const label = row?.firstElementChild;
+      const button = row?.querySelector('.speed-toggle');
+      if (!label || !button) return false;
+      const text = label.getBoundingClientRect(), control = button.getBoundingClientRect();
+      return label.textContent === '진행 속도' && row.querySelectorAll('button').length === 1 &&
+        text.right <= control.left && text.top >= control.top && text.bottom <= control.bottom;
+    })()`), true, '설정 첫 줄에 진행 속도 이름과 조작 하나가 나란히 표시됨');
+    for (const [index, speed] of [1, 2, 1].entries()) {
+      if (index) await tap(page, speedToggle);
+      const label = `배속 ${speed}배, 누르면 ${speed === 1 ? 2 : 1}배`;
+      await waitFor(page, `document.querySelector('${speedToggle}').ariaLabel === ${JSON.stringify(label)}`, label);
+      assert.equal(await page.eval(`document.querySelector('${speedToggle}').textContent.trim()`), `x${speed}`);
+      if (LAYOUT_SHOTS && index < 2) {
+        // 크롬의 일시적인 터치 강조가 지나간 뒤 읽을 화면을 남긴다.
+        await sleep(350);
+        await page.shot(join(LAYOUT_SHOTS, `${width}-settings-x${speed}.png`));
+      }
+    }
+  });
   await tap(page, `${menu} ${menuClose}`);
   await tap(page, '.daily-work');
   // 장면과 HUD가 출근을 그린 뒤 키보드 검사에서 비교할 배치를 읽는다.
@@ -416,8 +436,42 @@ async function play(page, base, width, height) {
   await backToDiscover(page);
   await tap(page, `${sheet} ${stockClose}`);
   await tap(page, '.chapter-more-button');
-  await tap(page, `${menu} ${tabs}`, '설정');
-  await tap(page, '.chapter-more-settings .set-lobby');
+  await tap(page, settingsTab);
+  const askToLeave = async () => {
+    await tap(page, exitButton, '게임 나가기');
+    await waitFor(page, `document.activeElement?.closest(${JSON.stringify(exitConfirm)}) &&
+      document.activeElement.textContent.trim() === '계속하기'`, '나가기 확인창의 기본 초점은 계속하기');
+    assert.equal(await page.eval(`(() => {
+      const dialog = document.querySelector(${JSON.stringify(exitConfirm)});
+      return document.getElementById(dialog.getAttribute('aria-labelledby'))?.textContent.trim();
+    })()`), '게임에서 나가시겠어요?');
+    assert.equal(await page.eval('!!document.querySelector(".lobby-continue")'), false, '확인 전에는 게임에 머무름');
+  };
+  const stillInSettings = () => waitFor(page, `!document.querySelector(${JSON.stringify(exitConfirm)}) &&
+    document.querySelector('${settingsTab}')?.getAttribute('aria-selected') === 'true' &&
+    document.activeElement === document.querySelector('${exitButton}')`, '나가기를 취소한 뒤 설정 탭과 게임 나가기 버튼 초점에 복귀');
+  await askToLeave();
+  await check('게임 나가기 확인', exitConfirm, { targets: ['h2'], touch: ['button'] }, async () => {
+    assert.ok(await page.eval(`document.querySelector('${exitButton}').closest('[inert]') !== null`), '확인창 뒤 설정 조작 차단');
+    await pressKey(page, 'Tab', 9);
+    assert.equal(await page.eval('document.activeElement.textContent.trim()'), '로비로 나가기');
+    await pressKey(page, 'Tab', 9);
+    assert.equal(await page.eval('document.activeElement.textContent.trim()'), '계속하기');
+  });
+  if (LAYOUT_SHOTS) {
+    await sleep(350);
+    await page.shot(join(LAYOUT_SHOTS, `${width}-exit-confirm.png`));
+  }
+  await tap(page, `${exitConfirm} button`, '계속하기');
+  await stillInSettings();
+  await askToLeave();
+  await pressKey(page, 'Escape', 27);
+  await stillInSettings();
+  await askToLeave();
+  await page.eval('void history.back()');
+  await stillInSettings();
+  await askToLeave();
+  await tap(page, `${exitConfirm} button`, '로비로 나가기');
   await waitFor(page, '!!document.querySelector(".lobby-continue")', '이어하기 로비');
   const lobbyWardrobe = `.lobby-wardrobe${savedLook}`;
   const wardrobeVisible = wardrobeLayers(lobbyWardrobe,

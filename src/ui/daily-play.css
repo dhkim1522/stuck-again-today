@@ -1,5 +1,5 @@
 .sleep.daily-work {
   left: var(--ui-gutter);
-  bottom: 184px;
+  bottom: calc(var(--phone-peek-height) + 24px);
   justify-content: center;
 }

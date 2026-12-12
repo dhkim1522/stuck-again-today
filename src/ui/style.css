@@ -34,7 +34,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 #root { display: flex; align-items: center; justify-content: center; overflow: hidden; }
-#stage { --stage-height: 844px; --phone-grip: 48px; --order-top: 220px; position: relative; flex: none; width: 390px; height: var(--stage-height); overflow: hidden; background: var(--sheet); }
+#stage { --stage-height: 844px; --phone-peek-height: 116px; --phone-grip: 48px; --order-top: 220px; position: relative; flex: none; width: 390px; height: var(--stage-height); overflow: hidden; background: var(--sheet); }
 /* 짧은 화면은 인물과 바닥이 있는 아래쪽을 남기고, 긴 화면은 비율을 유지하며 확대한다. */
 #scene { position: absolute; left: 50%; bottom: 0; height: max(844px, 100%); width: auto; aspect-ratio: 195 / 422; translate: -50% 0; image-rendering: pixelated; image-rendering: crisp-edges; }
 .cover { position: absolute; inset: 0; background: #0b0e17; opacity: 0; pointer-events: none; }
@@ -93,10 +93,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .sleep:active { box-shadow: none; padding-bottom: 0; }
 
 /* 폰 시트 (닫힌 모습: 내 투자 한 줄만 보인다) */
-.sheet { position: absolute; left: 0; right: 0; --phone-top: 96px; top: var(--phone-top); bottom: 0; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(calc(var(--stage-height) - 116px - var(--phone-top))); transition: transform var(--sheet-move); will-change: transform; }
+.sheet { position: absolute; left: 0; right: 0; --phone-top: 96px; top: var(--phone-top); bottom: 0; background: var(--sheet); display: flex; flex-direction: column; transform: translateY(calc(var(--stage-height) - var(--phone-peek-height) - var(--phone-top))); transition: transform var(--sheet-move); will-change: transform; }
 /* 폰을 열고 닫는 움직임은 부드럽게 (사용자: 끊는 판은 프레임이 낮아 보인다, 2026-11-14). 다른 움직임은 UI_RULES대로 끊는다 */
 .sheet.open { transform: translateY(0); }
-.chapter-phone.phone-leaving { transform: translateY(calc(var(--stage-height) - 116px - var(--phone-top))); }
+.chapter-phone.phone-leaving { transform: translateY(calc(var(--stage-height) - var(--phone-peek-height) - var(--phone-top))); }
 /* 주문·알림에서 시트 위치가 달라도 접힌 높이로 이어지게 한다. */
 .chapter-phone.phone-leaving, .chapter-phone:not(.open) { transition-property: transform, top; }
 /* 바깥 탭으로 이미 접힌 시트는 다음에 열릴 때까지 이동을 끝낸 상태다. */
@@ -476,7 +476,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 @keyframes blinkdark { 0% { opacity: 0; } 45% { opacity: 1; } 55% { opacity: 1; } 100% { opacity: 0; } }
 .reduce-motion .blink-dark { animation: none; }
 /* 짧은 알림 한 줄 (PC에서 초대장을 복사했을 때): 수첩 바로 아래 가운데에 잠깐 */
-.toast { position: absolute; left: 50%; top: calc(100% - 116px); transform: translateX(-50%); z-index: 9; background: #191f31; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 16px 12px; white-space: nowrap; pointer-events: none; animation: toastin 1800ms var(--ease-out) both; }
+.toast { position: absolute; left: 50%; top: calc(100% - var(--phone-peek-height)); transform: translateX(-50%); z-index: 9; background: #191f31; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 10px 16px 12px; white-space: nowrap; pointer-events: none; animation: toastin 1800ms var(--ease-out) both; }
 @keyframes toastin { 0% { opacity: 0; transform: translate(-50%, 12px); } 14% { opacity: 1; transform: translate(-50%, 0); } 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 0); } }
 .reduce-motion .toast { animation: none; }
 /* 끌어 닫는 손잡이: 끄는 동안 브라우저가 화면을 밀지 않게 */

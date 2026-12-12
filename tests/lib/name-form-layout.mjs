@@ -20,6 +20,7 @@ function measureNameForm(enlarge) {
   try {
     return {
       form: bounds(form),
+      belowSubtitle: form.getBoundingClientRect().top >= document.querySelector('.lobby-subtitle').getBoundingClientRect().bottom,
       clientWidth: form.clientWidth,
       scrollWidth: form.scrollWidth,
       input: bounds(input),
@@ -36,8 +37,9 @@ function measureNameForm(enlarge) {
 }
 
 export async function checkNameForm(page, label, { enlarge = false } = {}) {
-  const { form, clientWidth, scrollWidth, input, buttons } = await page.eval(`(${measureNameForm})(${enlarge})`);
+  const { form, belowSubtitle, clientWidth, scrollWidth, input, buttons } = await page.eval(`(${measureNameForm})(${enlarge})`);
   assert.equal(buttons.length, 2, label);
+  assert.ok(belowSubtitle, `${label}: 로비 부제와 이름 입력 패널 간격`);
   assert.equal(scrollWidth, clientWidth, `${label}: 이름 입력 패널의 가로 넘침`);
   for (const { left, right } of [input, ...buttons]) {
     assert.ok(form.left <= left && left < right && right <= form.right, `${label}: 패널 안의 입력칸과 버튼`);

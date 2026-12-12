@@ -124,12 +124,16 @@ async function checkHudLayout(width, morning = false) {
     const clockBounds = ${select('.hud .clock')}.getBoundingClientRect();
     const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const workBounds = ${select(work)}?.getBoundingClientRect();
+    const peekTop = ${select('.chapter-phone:not(.open)')}?.getBoundingClientRect().top;
     return {
       scale: stage.width / 390,
       menuTop: menuBounds.top - stage.top, menuRight: stage.right - menuBounds.right,
       clockOverlap: overlaps(menuBounds, clockBounds),
       workLeft: workBounds && workBounds.left - stage.left,
       workRight: workBounds && stage.right - workBounds.right,
+      workHeight: workBounds?.height,
+      workGap: workBounds && peekTop - workBounds.bottom,
+      peekHeight: stage.bottom - peekTop,
       oldCalendar: !!document.querySelector('.daily-agenda, .daily-attention, [aria-label="오늘 신경 쓸 일"]'),
     };
   })()`);
@@ -142,6 +146,9 @@ async function checkHudLayout(width, morning = false) {
   if (morning) {
     near(layout.workLeft, 16 * layout.scale, '출근 버튼 왼쪽 여백');
     near(layout.workRight, 16 * layout.scale, '출근 버튼 오른쪽 여백');
+    near(layout.workHeight, 56 * layout.scale, '출근 버튼 높이');
+    near(layout.workGap, 24 * layout.scale, '출근 버튼과 접힌 주식 시트 간격');
+    near(layout.peekHeight, 116 * layout.scale, '접힌 주식 시트 높이');
   }
   await checkNoTimeControls();
 }

@@ -18,7 +18,7 @@
   align-items: stretch;
   justify-content: center;
   gap: 4px;
-  min-height: 116px;
+  min-height: var(--phone-peek-height);
   padding: 6px 20px 20px;
   box-sizing: border-box;
   touch-action: pan-x pinch-zoom;

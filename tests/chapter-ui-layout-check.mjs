@@ -81,9 +81,13 @@ async function pressKey(page, key, windowsVirtualKeyCode) {
 
 async function checkRankingButton(page) {
   const ranking = await page.eval(`(() => {
+    const stage = document.querySelector('#stage');
+    const header = document.querySelector('.lobby-title');
+    const title = header.querySelector('.logo-title').getBoundingClientRect();
+    const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
     const button = document.querySelector('${rankingButton}');
     const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
-    const { bottom: subtitleBottom, right: subtitleRight } = document.querySelector('.lobby-subtitle').getBoundingClientRect();
+    const subtitle = header.querySelector('.lobby-subtitle').getBoundingClientRect();
     const actions = document.querySelector('.lobby-actions');
     const actionBounds = actions.getBoundingClientRect();
     const art = button.querySelector('img');
@@ -91,14 +95,17 @@ async function checkRankingButton(page) {
       label: button.ariaLabel,
       visibleText: button.textContent.trim(),
       art: [art.getAttribute('alt'), art.naturalWidth, art.naturalHeight],
-      aboveActionsOnRight: top >= subtitleBottom && left >= subtitleRight && bottom < actionBounds.top &&
+      loweredTitle: Math.abs(title.top - header.getBoundingClientRect().top - 17 * scale) < 1,
+      subtitleUnderTitle: Math.abs(subtitle.top - title.bottom - 6 * scale) < 1,
+      besideSubtitle: top >= title.bottom && left >= subtitle.right && bottom < actionBounds.top &&
         Math.abs(right - actionBounds.right) <= 1,
       touchSize: width >= 43.99 && height >= 43.99,
       oldButton: actions.textContent.includes('랭킹'),
     };
   })()`);
   assert.deepEqual(ranking, {
-    label: '자산 랭킹', visibleText: '', art: ['', 32, 32], aboveActionsOnRight: true, touchSize: true, oldButton: false,
+    label: '자산 랭킹', visibleText: '', art: ['', 32, 32],
+    loweredTitle: true, subtitleUnderTitle: true, besideSubtitle: true, touchSize: true, oldButton: false,
   });
 }
 
@@ -486,6 +493,12 @@ async function play(page, base, width, height) {
     assert.ok(await page.eval(`!!document.querySelector('${rankingButton}')?.closest('[inert]')`), '확인 창에서 랭킹 버튼 조작 차단');
   });
   await tap(page, '.set-confirm button', '취소');
+  await tap(page, '.lobby-restart');
+  await tap(page, '.set-confirm button', '새로 시작');
+  await check('저장이 있는 이름 입력', '.lobby-name', { touch: ['#player-name', '.lobby-form-buttons button'] }, async label => {
+    await checkNameForm(page, label);
+  });
+  await tap(page, '.lobby-form-buttons button', '뒤로');
   await tap(page, rankingButton);
   await waitFor(page, '!!document.querySelector(".life-rank-error")', '랭킹 오류 상태');
   await check('자산 랭킹 · 다시 시도', '.life-ranking', {

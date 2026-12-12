@@ -45,6 +45,9 @@
   color: var(--ink);
   text-shadow: 0 2px 4px var(--bg);
 }
+#stage[data-chapter-edition] .lobby-title :is(.logo-title, .lobby-subtitle) {
+  translate: 0 17px;
+}
 .lobby-title .lobby-ranking-button {
   display: grid;
   place-items: center;

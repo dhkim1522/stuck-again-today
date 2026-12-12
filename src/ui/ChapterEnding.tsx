@@ -5,7 +5,7 @@ import { Icon } from './art.tsx';
 import { lifeStoryEnding, lifeStoryTimeline } from './lifeStoryEnding.ts';
 import { ChapterRanking } from './ChapterRanking.tsx';
 import { tone, won } from './format.ts';
-import { setMusic } from './music.ts';
+import { useMusic } from './music.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterEnding.css';
 
@@ -63,11 +63,11 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
     return () => window.clearTimeout(timeout);
   }, [step, autoplay, artReady]);
   const quiet = step !== 'scene';
-  useEffect(() => setMusic({
+  useMusic({
     song: 'ending',
     ctx: { day: 0, minute: 20 * 60, melody: 'on' },
     duck: quiet,
-  }), [quiet]);
+  });
 
   if (step === 'scene') {
     const toStory = () => {

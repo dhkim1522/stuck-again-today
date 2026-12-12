@@ -4,8 +4,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LOSS_SUMMARY_MS, OPENING } from '../data/guide.ts';
+import { TIME } from '../data/time.ts';
 import { Icon } from './art.tsx';
 import { reducedMotion } from './motion.ts';
+import { useMusic } from './music.ts';
 import { paintPixelScene, preparePixelDesign } from './pixel.ts';
 import './onboard.css';
 
@@ -29,6 +31,7 @@ export function Opening({ name, from = 0, still = false, onDone }: {
   const lines = cut.lines.map((l) => l.replace('{name}', name));
   const at = cut.at ?? DEFAULT_AT;
   const reduce = reducedMotion() || still;
+  useMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, opening: true } });
 
   // 장면: 1초에 12장 (움직임 줄이기면 1초에 한 장), 컷이 시작된 때부터 t = 0
   const cv = useRef<HTMLCanvasElement>(null);

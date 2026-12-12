@@ -5,6 +5,7 @@ import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { signedWon, won } from './format.ts';
 import { reducedMotion } from './motion.ts';
+import { play } from './sound.ts';
 import { ActionButton } from './UiChrome.tsx';
 import './weekend-race.css';
 
@@ -92,9 +93,11 @@ export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFini
       complete();
       return;
     }
+    const stopStart = play('raceStart');
     const timer = window.setTimeout(complete, firstFinish + finishGap * (result.order.length - 1) + finishHold);
     motion.addEventListener('change', motionChanged);
     return () => {
+      stopStart();
       window.clearTimeout(timer);
       motion.removeEventListener('change', motionChanged);
     };

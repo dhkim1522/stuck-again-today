@@ -1,10 +1,16 @@
 // 배경음 악보가 말이 되는지 본다. 실제 크기·딸깍은 src/tools/soundcheck.ts로 잰다.
 import { describe, expect, it } from 'vitest';
-import { SONGS, STINGERS, midi, type SongId } from '../data/music.ts';
+import { SONGS, STINGERS, hz, midi, type SongId } from '../data/music.ts';
 import { barSec, barTones, chord, loopBars, parseMelody, songAt, stinger } from './score.ts';
 
 const IDS = Object.keys(SONGS) as SongId[];
-const at = (id: SongId) => ({ lobby: 7 * 60, morning: 7 * 60 + 30, office: 15 * 60, evening: 18 * 60 + 20, home: 20 * 60, ending: 20 * 60 })[id];
+const at = (id: SongId) => ({
+  lobby: 7 * 60, morning: 7 * 60 + 30, office: 15 * 60, evening: 18 * 60 + 20,
+  home: 20 * 60, ending: 20 * 60, weekend: 11 * 60, interlude: 20 * 60,
+})[id];
+const kick = (xs: ReturnType<typeof barTones>) => xs.some(x => x.to === 45);
+const pitch = (xs: ReturnType<typeof barTones>, note: string) =>
+  xs.some(x => x.at < 0.02 && Math.abs(x.freq - hz(note)) < hz(note) * 0.002);
 
 describe('배경음 악보', () => {
   it('시간대마다 곡: 아침 07~08, 회사 08~18, 퇴근길 18~19, 밤의 집 19~02', () => {
@@ -34,11 +40,11 @@ describe('배경음 악보', () => {
     expect(n[3]).toMatchObject({ bar: 1, beat: 2, note: midi('A4') });
   });
 
-  it('곡마다 한 바퀴는 1분 반~2분 남짓, 모든 마디의 음이 말이 된다', () => {
+  it('긴 곡과 회고 곡의 모든 마디에서 음과 길이가 말이 된다', () => {
     for (const id of IDS) {
       const s = SONGS[id];
       const loop = loopBars(s) * barSec(s);
-      expect(loop, id).toBeGreaterThan(85);
+      expect(loop, id).toBeGreaterThanOrEqual(id === 'interlude' ? 80 : 85);
       expect(loop, id).toBeLessThan(135);
       for (let b = 0; b < loopBars(s); b++) {
         for (const x of barTones(id, b, 0, { day: 5, minute: at(id), melody: 'on' })) {
@@ -56,22 +62,38 @@ describe('배경음 악보', () => {
     const c = { day: 9, minute: 20 * 60 };
     expect(barTones('home', 3, 1, c)).toEqual(barTones('home', 3, 1, c));
     const melodySecs = (loop: number) =>
-      [0, 8, 16, 24].filter((b) => barTones('home', b, loop, c).some((x) => x.wave === 'sine')).length;
+      [0, 8, 16, 24].filter(b => pitch(barTones('home', b, loop, c), b === 16 ? 'Eb4' : 'G4')).length;
     const counts = Array.from({ length: 40 }, (_, i) => melodySecs(i));
     const avg = counts.reduce((a, b) => a + b, 0) / counts.length;
     expect(avg).toBeGreaterThan(1.2);
     expect(avg).toBeLessThan(2.8);
   });
 
-  it('점심엔 회사 곡의 북이 빠지고, 밤늦게는 북과 멜로디가 빠진다', () => {
-    const kick = (xs: ReturnType<typeof barTones>) => xs.some((x) => x.to === 45);
-    expect(kick(barTones('office', 0, 0, { day: 1, minute: 10 * 60 }))).toBe(true);
-    expect(kick(barTones('office', 0, 0, { day: 1, minute: 12 * 60 + 30 }))).toBe(false);
-    expect(kick(barTones('home', 0, 0, { day: 1, minute: 21 * 60 }))).toBe(true);
-    expect(kick(barTones('home', 0, 0, { day: 1, minute: 22 * 60 + 10 }))).toBe(false);
-    const sine = (m: number) => barTones('home', 0, 0, { day: 1, minute: m, melody: 'on' }).some((x) => x.wave === 'sine');
-    expect(sine(23 * 60)).toBe(true);
-    expect(sine(25 * 60 + 10)).toBe(false);
+  it('회사 곡은 오전·점심·오후·정규장 마감 뒤 악기와 박자를 달리한다', () => {
+    const office = (minute: number, loop = 0) => barTones('office', 0, loop, { day: 1, minute, melody: 'on' });
+    const morning = office(10 * 60);
+    const lunch = office(12 * 60 + 30);
+    const afternoon = office(14 * 60);
+    const close = office(15 * 60 + 30);
+    expect(kick(morning)).toBe(true);
+    expect(kick(lunch)).toBe(false);
+    expect(kick(afternoon)).toBe(true);
+    expect(kick(close)).toBe(false);
+    expect(Math.max(...morning.map(x => x.freq))).toBeLessThan(Math.max(...afternoon.map(x => x.freq)));
+    expect(close).toHaveLength(close.filter(x => x.freq < 200 || x.freq === 0).length + 3);
+    expect(close.length).toBeLessThan(lunch.length);
+    expect(pitch(office(14 * 60, 1), 'E5')).toBe(true);
+    expect(pitch(afternoon, 'E5')).toBe(false);
+  });
+
+  it('로비와 집에서는 첫 선율이 나고 결산과 깊은 밤에는 음악이 엷어진다', () => {
+    const home = (minute: number, options = {}) => barTones('home', 0, 0, { day: 5, minute, ...options });
+    expect(pitch(barTones('lobby', 0, 0, { day: 1, minute: 7 * 60 }), 'G5')).toBe(true);
+    expect(pitch(home(19 * 60), 'G4')).toBe(true);
+    expect(kick(home(19 * 60))).toBe(true);
+    expect(kick(home(20 * 60, { settling: true }))).toBe(false);
+    expect(pitch(home(19 * 60, { bad: true }), 'G4')).toBe(false);
+    expect(pitch(home(25 * 60 + 10, { melody: 'on' }), 'G4')).toBe(false);
   });
 
   it('비 오는 퇴근길은 북 대신 빗소리, 물린 날은 멜로디 없이', () => {
@@ -86,9 +108,12 @@ describe('배경음 악보', () => {
     const ctx = { day: 1, minute: 7 * 60 };
     const dry = barTones('lobby', 0, 0, ctx);
     const rainy = barTones('lobby', 0, 0, { ...ctx, rain: true });
-    const rain = rainy.slice(dry.length);
-    expect(rainy.slice(0, dry.length)).toEqual(dry);
+    const rain = rainy.filter(tone => tone.rain);
+    expect(rainy.filter(tone => !tone.rain)).toEqual(dry);
     expect(rain).toHaveLength(8);
+    const opening = barTones('lobby', 0, 0, { ...ctx, opening: true });
+    expect(opening.length).toBeLessThan(dry.length);
+    expect(pitch(opening, 'G5')).toBe(true);
     const evening = barTones('evening', 0, 0, { ...ctx, rain: true }).filter((tone) => tone.wave === 'noise' && tone.dur === 0.5);
     expect(rain.every((tone) => tone.wave === 'noise' && tone.dur === 0.5 && tone.vol < evening[0]!.vol)).toBe(true);
   });

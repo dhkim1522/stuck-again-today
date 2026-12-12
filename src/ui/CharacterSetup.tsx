@@ -1,5 +1,7 @@
 import type { FormEvent, RefObject } from 'react';
 import type { Wardrobe } from '../data/characterAppearance.ts';
+import { TIME } from '../data/time.ts';
+import { useMusic } from './music.ts';
 import { CharacterPortrait } from './CharacterPortrait.tsx';
 import { ActionButton } from './UiChrome.tsx';
 import { wardrobeLabel, WardrobeOptions } from './WardrobeOptions.tsx';
@@ -13,6 +15,7 @@ export function CharacterSetup({ wardrobe, onChange, onStart, busy, saveFailed, 
   saveFailed: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
+  useMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, opening: true } });
   return (
     <main className="view character-setup">
       <form className="character-setup-form" aria-labelledby="character-setup-title" onSubmit={onStart}>

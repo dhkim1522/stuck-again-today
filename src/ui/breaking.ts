@@ -4,6 +4,7 @@
 import { EVENTS } from '../data/events.ts';
 import { SECTORS } from '../data/sectors.ts';
 import { TIME } from '../data/time.ts';
+import type { SoundId } from '../data/sounds.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { NewsItem } from '../engine/events.ts';
 import type { Account } from '../engine/player.ts';
@@ -92,6 +93,13 @@ export function newsPriority(e: NewsEntry, a: Account, t: GameTime, world = lega
   // 프리장 전에 표시되는 전날 종가로 오늘 종목의 상·하한가를 판정하지 않는다.
   if (item.stock && related.length && e.day === t.day && t.minute >= TIME.preOpen && quote(item.stock, t, world).limit) return 3;
   return related.length ? 2 : 1;
+}
+
+/** 처음 표시하는 기사에 현재 속보 규칙과 같은 기준으로 신호를 붙인다. */
+export function newsCue(entry: NewsEntry, account: Account, at: GameTime, world = legacyWorld): SoundId {
+  if (entry.item.tag === '소문') return 'rumor';
+  if (newsPriority(entry, account, at, world) === 3) return 'breaking';
+  return entry.item.tag === '공식 발표' ? 'official' : 'rumor';
 }
 
 /** 같이 온 소식에서 우선순위가 높은 기사의 위치. 같으면 먼저 온 것을 고른다. */

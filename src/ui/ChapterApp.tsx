@@ -245,7 +245,7 @@ export default function ChapterApp() {
           onStart={startFirstMorning} busy={savingAppearance} saveFailed={appearanceSaveFailed} heading={appearanceHeading} />
       )
     ) : session && screen === 'playing' ? (
-      <Play key={session.cursor().chapter} game={session.game} firstMorning={firstMorning.current} onLobby={async () => {
+      <Play key={session.cursor().chapter} game={session.game} audioRunId={session.cursor().runId} firstMorning={firstMorning.current} onLobby={async () => {
         if (busy.current) return false;
         busy.current = true;
         try {

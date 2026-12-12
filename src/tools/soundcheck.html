@@ -16,12 +16,13 @@
      배경음(src/data/music.ts): 곡마다 한 바퀴(멜로디를 늘 넣은 판과 비·눈·차 판)와 특별 장면의 한 소절을 게임과 같은 사슬(MUSIC_VOLUME)로 만들어 잰다.
        크기   효과음 가운데값보다 12dB 작게(±3dB). 소리끼리 섞여도 효과음이 또렷하게.
        최대   0.15 아래.
-       딸깍   0. -->
+       딸깍   0.
+     겹침: 장중 BGM 위에 큰 속보 뒤 매수와, 매도 중 반대매매 경고를 실제 감쇠로 합친다. -->
 <pre id="out">검사 중</pre>
 <script type="module">
 import { SOUNDS } from '../data/sounds.ts';
 import { MUSIC_VOLUME, SONGS, STINGERS } from '../data/music.ts';
-import { schedule } from '../ui/sound.ts';
+import { afterCue, cueLength, duckForWarning, schedule } from '../ui/sound.ts';
 import { barSec, barTones, loopBars, stinger } from '../ui/score.ts';
 
 const rate = 44100;
@@ -122,17 +123,37 @@ async function renderMusic(id, len, put) {
   return analyse(id, (await c.startRendering()).getChannelData(0), null, 25);
 }
 
-async function measureSong(id, label, ctx) {
+async function measureSong(id, label, ctx, n = loopBars(SONGS[id]), loop = 0) {
   const s = SONGS[id];
-  const n = loopBars(s);
   return renderMusic(label, n * barSec(s), (c, g, lead) => {
-    for (let b = 0; b < n; b++) schedule(c, g, { tones: barTones(id, b, 0, ctx) }, lead + b * barSec(s));
+    for (let b = 0; b < n; b++) schedule(c, g, { tones: barTones(id, b, loop, ctx) }, lead + b * barSec(s));
   });
 }
 
 async function measureStinger(id) {
   const { tones, length } = stinger(id);
   return renderMusic(`한소절 ${id}`, length, (c, g, lead) => schedule(c, g, { tones }, lead));
+}
+
+async function measureMix(label, warning, confirmation, beginsWithWarning) {
+  const c = new OfflineAudioContext(1, 2 * rate, rate);
+  const warningBus = c.createGain();
+  const musicBus = c.createGain();
+  const confirmationBus = c.createGain();
+  musicBus.gain.value = MUSIC_VOLUME * 0.5;
+  musicBus.connect(warningBus).connect(c.destination);
+  confirmationBus.connect(c.destination);
+
+  const firstCue = 0.07;
+  const warningAt = beginsWithWarning ? firstCue : firstCue + 0.03;
+  const warningEnd = warningAt + cueLength(SOUNDS[warning]);
+  const confirmedAt = beginsWithWarning ? afterCue(firstCue, warningEnd) : firstCue;
+  duckForWarning(warningBus.gain, warningAt - 0.01, warningEnd);
+  if (!beginsWithWarning) duckForWarning(confirmationBus.gain, warningAt - 0.01, warningEnd);
+  schedule(c, musicBus, { tones: barTones('office', 0, 0, { day: 3, minute: 14 * 60 }) }, 0.05);
+  schedule(c, c.destination, SOUNDS[warning], warningAt);
+  schedule(c, confirmationBus, SOUNDS[confirmation], confirmedAt);
+  return analyse(label, (await c.startRendering()).getChannelData(0), null, 25);
 }
 
 function analyse(id, d, period, span = 10) {
@@ -178,16 +199,28 @@ for (const [id, def] of Object.entries(SOUNDS)) results.push(await measure(id, d
 const music = [];
 const base = { day: 3, minute: 15 * 60, melody: 'on' };
 music.push(await measureSong('lobby', '곡 lobby', { ...base, minute: 7 * 60 }));
+music.push(await measureSong('lobby', '곡 opening', { ...base, minute: 7 * 60, opening: true }, 8));
 music.push(await measureSong('lobby', '곡 lobby 비', { ...base, minute: 7 * 60, rain: true }));
 music.push(await measureSong('morning', '곡 morning', { ...base, minute: 7 * 60 + 30 }));
 music.push(await measureSong('morning', '곡 morning 차', { ...base, minute: 7 * 60 + 30, car: true }));
-music.push(await measureSong('office', '곡 office', base));
+music.push(await measureSong('office', '곡 office 오후', base));
+music.push(await measureSong('office', '곡 office 오전', { ...base, minute: 9 * 60 }, 8));
+music.push(await measureSong('office', '곡 office 점심', { ...base, minute: 12 * 60 }, 8, 1));
+music.push(await measureSong('office', '곡 office 마감', { ...base, minute: 15 * 60 + 30 }, 8, 2));
 music.push(await measureSong('evening', '곡 evening', { ...base, minute: 18 * 60 + 20 }));
 music.push(await measureSong('evening', '곡 evening 비', { ...base, minute: 18 * 60 + 20, rain: true }));
 music.push(await measureSong('evening', '곡 evening 눈', { ...base, minute: 18 * 60 + 20, snow: true }));
-music.push(await measureSong('home', '곡 home', { ...base, minute: 20 * 60 }));
+music.push(await measureSong('home', '곡 home', { ...base, minute: 19 * 60 }));
+music.push(await measureSong('home', '곡 home 결산', { ...base, minute: 20 * 60, settling: true }, 8));
+music.push(await measureSong('weekend', '곡 weekend', base));
+music.push(await measureSong('interlude', '곡 interlude', base, 3));
 music.push(await measureSong('ending', '곡 ending', { ...base, minute: 20 * 60 }));
 for (const id of Object.keys(STINGERS)) music.push(await measureStinger(id));
+
+const mixed = [
+  await measureMix('속보 → 매수·회사', 'breaking', 'buy', true),
+  await measureMix('매도 중 반대매매·회사', 'marginCall', 'sell', false),
+];
 
 // 판정
 const dbs = results.map((r) => r.loudDb).sort((a, b) => a - b);
@@ -214,11 +247,21 @@ for (const r of music) {
   r.bad = bad;
 }
 
+for (const r of mixed) {
+  const bad = [];
+  if (r.peak > 0.3) bad.push('너무 셈');
+  if (Math.abs(r.loudDb - mid) > 3) bad.push('효과음 기준 벗어남');
+  if (r.clicks > 0) bad.push('딸깍');
+  r.ok = bad.length === 0;
+  r.bad = bad;
+}
+
 const line = (r) =>
   `${r.id.padEnd(9)} 최대 ${r.peak.toFixed(3)}  크기 ${r.loudDb.toFixed(1).padStart(6)}dB  길이 ${r.length.toFixed(2)}초${r.period ? ` (한 바퀴 ${r.period}초)` : ''}  딸깍 ${r.clicks}  ${r.ok ? '좋음' : r.bad.join(', ') + '!'}`;
 const rows = results.map(line);
 rows.push('', `배경음 (기준: 효과음 가운데값 - 12dB = ${musicTarget.toFixed(1)}dB ±3, 최대 0.15 아래, 딸깍 0)`, ...music.map(line));
-results.push(...music);
+rows.push('', '겹침 (효과음 가운데값 ±3dB, 최대 0.3 아래, 딸깍 0)', ...mixed.map(line));
+results.push(...music, ...mixed);
 rows.push('', `검사기 확인: 일부러 딸깍 낸 음에서 딸깍 ${probe} ${probe > 0 ? '(잘 잡음)' : '(못 잡음! 검사기 고장)'}`);
 if (probe === 0) results.push({ id: '검사기', ok: false });
 rows.push(`크기 가운데값 ${mid.toFixed(1)}dB, 가장 큰 것과 작은 것 차이 ${(dbs[dbs.length - 1] - dbs[0]).toFixed(1)}dB`);

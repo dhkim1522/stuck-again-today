@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-12 2.0 로비와 아침 출근 버튼
+
+- 320×568에서 로비의 제목과 부제를 약 14px 내렸다. 아침의 출근 버튼과 접힌 주식 시트 사이 간격을 58px에서 약 20px로 줄였다. 390×844에서 버튼과 시트 사이 간격은 24px이다. [변경과 검수 경로](handoff/features/lobby-commute-spacing.md) · [PR #197](https://github.com/dhkim1522/stuck-again-today/pull/197)
+- 병합 커밋 `23f1d77`을 공개 게임 Worker `a4ec7e85-e0e1-4c0d-85d0-d5b53c4f3222`로 배포했다. 공개 HTML·서비스 워커·매니페스트·주요 JS와 CSS 파일 7개가 빌드와 일치했다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/)
+- 빌드, 타입 검사, 단위 테스트 706개와 독립 Chrome 검수를 통과했다. 배포 뒤 두 폭의 레이아웃 58개와 출근·주식 팝업·주문·생활·결산·잠자기·저장 재시도·이어하기를 다시 확인했다. 실제 휴대폰은 이번 검수 범위 밖이다. [320px 로비](docs/screens/game-2.0/lobby-commute-spacing/lobby-320.png) · [320px 아침](docs/screens/game-2.0/lobby-commute-spacing/morning-320.png)
+
 ## 2026-12-12 2.0 플레이어 문구 정리
 
 - 검토표의 문구 68건을 반영했다. 복귀 요약의 `지난 소식 다시 보기`에서 기사 제목·날짜·그림을 보고 `다음 소식`으로 넘긴다. 주문과 공시의 용어를 정리하고 생활 이야기에서는 스스로 가지 않은 경우와 약속을 놓친 경우를 구분한다. [기능 인수인계](handoff/features/player-copy-review.md) · [320px 지난 소식](docs/screens/game-2.0/player-copy-review/recap-320.png)

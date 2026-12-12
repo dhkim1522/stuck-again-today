@@ -1,6 +1,6 @@
 # 오늘도 물렸다 2.0 앱 출시 인수인계
 
-2026-12-12 기준. 최신 2.0 번들을 Android와 iOS 앱에 묶었다. iPhone 시뮬레이터에서 오프라인 새 게임의 첫 아침과 강제 종료 뒤 이어하기를 확인했다. 스토어 제출은 iOS의 호환 Xcode·서명과 두 플랫폼의 실제 출시 후보 검수가 남아 있다. [이번 작업 결과](mobile-readiness.md) · [Android](mobile-app-bootstrap.md) · [iOS](ios-app-bootstrap.md)
+2026-12-12 기준. 최신 2.0 번들을 Android와 iOS 앱에 묶었다. iPhone 시뮬레이터에서 오프라인 새 게임의 첫 아침과 강제 종료 뒤 이어하기를 확인했다. 스토어 제출은 iOS 서명과 두 플랫폼의 실제 출시 후보 검수가 남아 있다. [이번 작업 결과](mobile-readiness.md) · [Android](mobile-app-bootstrap.md) · [iOS](ios-app-bootstrap.md)
 
 ## 완료한 것과 이어받을 파일
 
@@ -10,8 +10,8 @@
 | 완료 | A안 ‘비 오는 퇴근길’ 웹 적용 | 16·32px 파비콘, ICO, Apple touch, PWA 일반·maskable 공개 적용. 브라우저에서 새 게임·매매·이어하기 검수. [배포 기록](../../HANDOFF.md#2026-12-10-20-비-오는-퇴근길-아이콘) |
 | 완료 | 네이티브 아이콘 에셋 준비 | [iOS 1024px](../../assets/app-icons/ios-app-icon-1024.png), [Google Play 512px](../../assets/app-icons/android-play-icon-512.png), Android adaptive [전경](../../assets/app-icons/android-adaptive-foreground-432.png)·[배경](../../assets/app-icons/android-adaptive-background-432.png). iOS 카탈로그 컴파일과 마스크 모사까지 검수. [아이콘 인수인계](launch-app-icon.md#공개-배포와-최종-검수) |
 | 완료 | Android 첫 앱 빌드 | `android/`와 디버그 APK 빌드 명령 추가. Pixel 7 API 36에서 A안 실행기 아이콘과 오프라인 저장 복구 검수. [재현 절차](mobile-app-bootstrap.md#android-검수-경로) |
-| 완료 | iOS 프로젝트와 시뮬레이터 검수 | `npm run build:ios`로 같은 2.0을 설치한다. iPhone 16 Pro iOS 18.6에서 오프라인 첫 아침과 저장 복구를 확인했다. [iOS 빌드와 검수](ios-app-bootstrap.md) |
-| 대기 | 실기기·스토어 트랙 | iOS는 Xcode 26 및 iOS SDK 26 이상과 로컬 QA 프로비저닝, Android는 검수용 실기기와 Play 업로드 서명이 필요하다. [작업별 차단 항목](mobile-readiness.md#스토어-준비) |
+| 완료 | iOS 프로젝트와 시뮬레이터 검수 | `npm run build:ios`로 같은 2.0을 설치한다. iPhone 16 Pro iOS 27.2에서 오프라인 첫 아침과 저장 복구를 확인했다. [iOS 27.2 빌드와 검수](ios-27-2-qa.md) |
+| 대기 | 실기기·스토어 트랙 | iOS는 로컬 QA 프로비저닝과 스토어 배포 서명, Android는 검수용 실기기와 Play 업로드 서명이 필요하다. [작업별 차단 항목](mobile-readiness.md#스토어-준비) |
 
 공개 게임은 [기존 Cloudflare 주소](https://stuck-again-today.dhplay.workers.dev/)의 루트에서 2.0을 제공한다. 스토어 첫 공개 범위는 **한국어·한국 스토어·무료**를 권장한다. 출시 국가와 과금 범위는 제출 전에 사용자와 확정한다.
 
@@ -32,7 +32,7 @@
 
 2. **공통 환경**은 Git, Node.js 22.12 이상과 npm, 브라우저 회귀 검사용 Chrome이다. Chrome 위치가 기본 경로와 다르면 `CHROME` 환경 변수에 실행 파일 경로를 지정한다. `npm run build:chapters`가 `out/chapters/`를 생성하고 공유·아이콘 검사도 실행한다. 이 폴더가 첫 앱에 넣을 2.0 웹 번들이다. [빌드 명령](../../package.json) · [Chrome 검사 도구](../../tests/lib/chrome.mjs)
 3. **Android**는 Android Studio에서 Android SDK 36 이상, Platform-Tools, Emulator 및 시스템 이미지를 준비하고 Device Manager에서 가상 기기를 띄운다. 이전 작업 Mac에는 SDK 36과 가상 기기가 설치돼 있었다. 새 PC에서는 `emulator -list-avds`와 `adb devices`로 확인하거나 Device Manager를 사용한다. Google Play 제출 시점에 대상 API 요건을 다시 확인한다. [Android Emulator](https://developer.android.com/studio/run/emulator) · [Google Play 대상 API](https://support.google.com/googleplay/android-developer/answer/11926878)
-4. **iOS**는 Mac에서 Xcode 26 이상과 시뮬레이터 런타임을 준비한다. 이번 Mac의 macOS 15.5와 Xcode 16.4는 로컬 시뮬레이터에서 사용했다. iOS 출시 작업은 macOS 15.6 이상에서 해당 OS와 호환되는 Xcode 26 계열을 준비한다. 새 Mac은 `sw_vers -productVersion`, `xcodebuild -version`, `xcrun simctl list devices available`로 확인한다. Capacitor 8과 App Store Connect용 iOS 26 SDK 요구를 충족하는 조합을 쓴다. [Capacitor 환경](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)
+4. **iOS**는 Mac에서 Xcode 26 이상과 시뮬레이터 런타임을 준비한다. 현재 작업 Mac의 조합은 macOS 27.2.1·Xcode 27.2·iOS SDK와 시뮬레이터 런타임 27.2다. 새 Mac에서 Xcode를 처음 열면 사용 약관을 확인하고 초기 설치를 마친다. `sw_vers -productVersion`, `xcodebuild -version`, `xcodebuild -showsdks`, `xcrun simctl list runtimes`로 확인한다. Capacitor 8과 App Store Connect용 iOS 26 SDK 요구를 충족하는 조합을 쓴다. [Capacitor 환경](https://capacitorjs.com/docs/v8/getting-started/environment-setup) · [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)
 
 ## 1. 첫 앱 빌드
 

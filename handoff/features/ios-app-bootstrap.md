@@ -43,6 +43,8 @@ xcrun simctl delete "$QA_SIM"
 
 ## 최신 검수와 남은 일
 
+- 최신 main `c9de0fd`를 Xcode 27.2로 빌드했다. iPhone 16 Pro iOS 27.2에서 WebView의 HTTP(S)를 차단하고 첫 아침, 홈 복귀, 강제 종료 뒤 이어하기, 일반 재실행을 통과했다. [iOS 27.2 검수](ios-27-2-qa.md)
+
 - 기준 `ea103f6`에 iOS 프로젝트를 포팅했다. macOS 15.5, Xcode 16.4, SDK 18.5에서 빌드했으며 iPhone 16 Pro iOS 18.6에서 오프라인·일반 실행, 선택 외형, 홈 복귀 및 강제 종료 후 이어하기를 1개 XCUITest로 통과했다. 상태 표시줄과 홈 인디케이터 위쪽에 주요 조작부가 보이는 것을 확인했다. [오프라인 첫 아침](../../docs/screens/game-2.0/mobile-app/ios-first-morning.jpg) · [강제 종료 후 복구한 자산](../../docs/screens/game-2.0/mobile-app/ios-restored-assets.jpg)
 - 연결된 iPhone은 개발자 모드와 개발자 서비스를 사용할 수 있었다. 별도 검수 ID를 수동 서명하려 했으며, Xcode가 `"App" requires a provisioning profile`을 반환했다. 해당 프로필이 준비되면 iPhone에 별도 QA 빌드를 설치해 비행기 모드, 강제 종료·이어하기, 실제 음향과 업데이트 후 저장을 확인한다.
-- App Store Connect에 올리는 빌드는 Xcode 26 이상과 iOS 26 SDK 이상이 필요하다. 이 Mac의 macOS 15.5는 Xcode 26을 실행하려면 먼저 호환되는 macOS로 올려야 한다. 서명용 ID·팀·프로필을 확정한 뒤 Xcode 26 계열에서 스토어 아카이브와 기기 테스트를 진행한다. iOS 15 최소 지원과 iPad 레이아웃·캡처는 출시 후보에서 검사한다. [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)
+- App Store Connect에 올리는 빌드는 Xcode 26 이상과 iOS 26 SDK 이상이 필요하다. 현재 작업 Mac은 macOS 27.2.1과 Xcode 27.2·iOS SDK 27.2를 사용한다. 서명용 ID·팀·프로필을 확정한 뒤 스토어 아카이브와 기기 테스트를 진행한다. iOS 15 최소 지원과 iPad 레이아웃·캡처는 출시 후보에서 검사한다. [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) · [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/)

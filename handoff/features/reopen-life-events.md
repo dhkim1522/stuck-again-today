@@ -13,7 +13,8 @@
 ## 구현과 검수
 
 - `src/ui/App.tsx`와 `src/ui/LifeCard.tsx`에서 배너·자동 선택창·메뉴 선택창을 연결한다. `src/ui/popups.ts`와 `src/ui/scheduledLifeEvents.ts`에서 발생·선택 가능 여부와 정확한 카드 식별자를 읽는다. `src/ui/ChapterSchedule.tsx` 및 `src/ui/ChapterMore.tsx`는 기존 일정 및 복귀 초점을 사용한다.
-- `npm run typecheck`, `npm test`, `npm run build:chapters`. 공개 빌드의 기본 경로는 `out/chapters`다. 독립 검수와 겹친 뒤 최종 패치는 `out/chapters-reopen-final`에도 같은 `chapters` 모드로 빌드해 검사했다.
+- 타입 검사, 단위 테스트 719개, 2.0 공개 빌드가 통과했다. 최초 검수는 `out/chapters`, 확인 기록 보존을 포함한 최종 검수는 `out/chapters-reopen-final`에서 진행했다.
 - `node tests/chapter-reopen-life-events-check.mjs`는 공개 정적 빌드에서 실제 브라우저로 첫날 저녁을 닫고 배너에서 확인한 뒤, 일정에서 다시 열어 한 번 선택한다. 90분과 28,000원 한 건, 20시 결산, 브라우저 뒤로 가기와 같은 행의 초점 복귀를 확인한다. 폰 위의 12초와 미확인 상태에서 폰을 접을 때의 최초 자동 표시, 이어하기, 일반 카드와 장기 이야기의 클릭 순간 만료, 동시에 열린 이야기 두 장과 일반 카드를 확인한다. 확인 뒤 310개 읽음 기록을 쌓은 저장으로 이어하기했을 때도, 같은 카드는 일정에 남고 이전 배너나 자동 선택창이 다시 뜨지 않는다. 390px에서 다시 실행하려면 `LIFE_WIDTH=390 CHROME_PORT=19656 node tests/chapter-reopen-life-events-check.mjs`를 쓴다.
 - `node tests/chapter-daily-play-check.mjs`에서 두 화면 폭의 기존 HUD와 일정, 장중 주문·속보, 첫날 생활 카드와 결산, 저장 실패 재시도 및 이어하기를 확인했다. `node tests/chapter-order-conflict-check.mjs`에서 두 창 사이 주문 중복 방지와 이어하기를 확인했다.
-- 320px 집중 캡처는 [보류한 저녁 카드](../../docs/screens/game-2.0/reopen-life-events/pending-dinner-320.png)와 [동시에 열린 카드](../../docs/screens/game-2.0/reopen-life-events/multiple-stories-320.png)에서 본다. 390px 실행 캡처는 `out/reopen-life-events/390`에 저장한다. 독립 검수, 병합과 공개 배포는 메인에서 기록한다.
+- 독립 Chrome 검수에서 두 화면 폭의 기존 레이아웃, 29세에서 67세까지 이어지는 A·D 경로와 최종 320px 재열기·복귀·마감을 확인했다. 실제 휴대폰은 이번 검수 범위 밖이다.
+- [320px 보류한 저녁 카드](../../docs/screens/game-2.0/reopen-life-events/pending-dinner-320.png) · [320px 동시 생활 이벤트](../../docs/screens/game-2.0/reopen-life-events/multiple-stories-320.png) · [PR #201](https://github.com/dhkim1522/stuck-again-today/pull/201)

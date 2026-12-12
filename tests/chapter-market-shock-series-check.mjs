@@ -488,6 +488,31 @@ async function checkClosure() {
   assert.equal(previous.closedReason, '거래소 임시 휴장');
   assert.match(summaryHeader, /거래소 임시 휴장/);
   await shotBoth('market-closure-summary');
+  await press('.back-summary-actions button', '지난 소식 다시 보기');
+  const recap = '.back [role="dialog"][aria-label="지난 소식"]';
+  await present(recap);
+  const headline = recap + ' .cap .t11b';
+  const firstHeadline = await present(headline);
+  for (const width of [320, 390]) {
+    await resize(width);
+    await sleep(340);
+    assert.equal(await browser.eval(`(() => {
+      const card = document.querySelector('${recap}');
+      const controls = card.querySelectorAll('.ui-header, .ui-header button, .cap .t11b, .back-card-actions button');
+      return controls.length >= 5 && [...controls].every(control => {
+        const {top, bottom, left, right} = control.getBoundingClientRect();
+        return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
+      });
+    })()`), true, `${width}px에서 지난 소식 제목·기사명과 조작부가 화면 안에 있음`);
+    await browser.shot(resolve(shots, `market-closure-recap-${width}.png`));
+  }
+  await press(recap + ' button', '다음 소식');
+  await waitFor(`(() => {
+    const next = document.querySelector('${headline}')?.textContent.trim();
+    return !!next && next !== ${JSON.stringify(firstHeadline)};
+  })()`, '다음 소식으로 전환');
+  await press(recap + ' button', '요약으로');
+  await present(summary);
   await press(summary + ' .back-news', recovery.title, '.back-headline');
   await checkArticle(recovery);
   await shotBoth('market-closure-recovery');
@@ -519,6 +544,7 @@ async function checkClosure() {
   await clock(481, koreanDate(reopenedDate));
   await dismissArticle(reopening.title);
   await readFeedArticle(reopening, reopenedDate);
+  assert.match(await browser.eval(`document.querySelector('${article} .txt').textContent`), /거래소가 설비 점검을 마치고 오늘 장을 다시 연다/);
   await shotBoth('market-reopen-article');
 
   step = `67세 ${reopenedDate} 실제 체결과 재접속·결산`;
@@ -836,7 +862,11 @@ async function buttonPoint({ selector, text, content }) {
     return !text || label?.trim() === text;
   });
   if (!button) return null;
-  button.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const current = button.getBoundingClientRect();
+  // 이미 누를 수 있는 버튼을 중앙으로 옮기면 게임 틀 자체가 스크롤될 수 있다.
+  if (!button.contains(document.elementFromPoint(current.left + current.width / 2, current.top + current.height / 2))) {
+    button.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
   const start = button.getBoundingClientRect();
   await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
   const box = button.getBoundingClientRect();

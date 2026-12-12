@@ -30,10 +30,10 @@ describe('간단 가입 검사 (기획서 7장 계정)', () => {
   });
 
   it('칸 아래 글은 기획서 문구', () => {
-    expect(FIELD_TEXT.loginId).toBe('4~16자 영문 소문자·숫자');
+    expect(FIELD_TEXT.loginId).toBe('영문자로 시작하는 4~16자. 영문자·숫자·밑줄을 쓸 수 있어요.');
     expect(FIELD_TEXT.loginIdTaken).toBe('이미 있는 아이디');
     expect(FIELD_TEXT.nickname).toBe('2~10자 한글·영문·숫자');
-    expect(FIELD_TEXT.password).toBe('8자 이상, 영문과 숫자');
+    expect(FIELD_TEXT.password).toBe('영문자와 숫자를 모두 넣어 8~64자로 입력해 주세요.');
     expect(FIELD_TEXT.passwordConfirm).toBe('비밀번호가 달라요');
     expect(fieldTextOf('login-id-taken')).toBe('이미 있는 아이디');
     expect(fieldTextOf('wrong-login')).toBeNull();

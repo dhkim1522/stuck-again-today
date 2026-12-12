@@ -4,10 +4,9 @@ import {
 import { TIME } from '../data/time.ts';
 import { dateToEpochDay, weekday, WEEKDAY_NAMES } from '../engine/calendar.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
-import { historyDay } from '../engine/marketHistory.ts';
 import type { Account, GameWorld, Holding } from '../engine/player.ts';
-import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { calendarDateTime, gameCalendarDate } from './format.ts';
+import { sourceDayNews } from './marketNews.ts';
 import type { NewsEntry } from './news.ts';
 
 interface PublicationTime {
@@ -49,7 +48,7 @@ function articlesOn(world: GameWorld, day: number): readonly NewsEntry[] {
   const { articles, schedules } = cacheFor(world);
   const cached = articles.get(day);
   if (cached) return cached;
-  const entries = chapterDayNews(world, day, historyDay(world, day)?.news).map(item => ({ day, item }));
+  const entries = sourceDayNews(world, day).map(item => ({ day, item }));
   articles.set(day, entries);
   if (articles.size > 3 * (noticeWindow + 1)) {
     const oldest = articles.keys().next().value!;

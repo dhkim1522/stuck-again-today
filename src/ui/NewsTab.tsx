@@ -1,5 +1,5 @@
 // 뉴스 탭: 지난 소식이 날짜별로 쌓인다. 누르면 그때의 모달을 다시 본다. 시안: docs/pixel/phone.src.html
-// 열어 보지 않은 소식에는 빨간 점. "내 종목만"은 가진 종목과 그 업종, 시장 전체 소식.
+// 열어 보지 않은 소식에는 빨간 점. "내 종목 관련"은 가진 종목과 그 업종, 시장 전체 소식.
 
 import { chapterEdition } from '../edition.ts';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -37,7 +37,7 @@ export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; 
         <h2 className="t14">뉴스</h2>
         <div className="ui-filter-group" role="group" aria-label="소식 범위">
           <CompactFilterButton ref={allNewsButton} selected={!mine} onClick={() => setMine(false)}>전체</CompactFilterButton>
-          <CompactFilterButton selected={mine} onClick={() => setMine(true)}>내 종목만</CompactFilterButton>
+          <CompactFilterButton selected={mine} onClick={() => setMine(true)}>내 종목 관련</CompactFilterButton>
         </div>
       </div>
       {groups.length === 0 && (chapterEdition

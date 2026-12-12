@@ -47,7 +47,7 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
         <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={pending ? undefined : close} />
         <div className="scene-event-content" tabIndex={0}>
           <h1 className="t14 title">{title}</h1>
-          <p className="t9 txt">{confirming ? '밖에서 걷자고 하니 상대도 좋다고 한다. 같이 걸을까요?' : card.text}</p>
+          <p className="t9 txt">{confirming ? '밖에서 걷자는 말에 상대도 좋다고 했다.' : card.text}</p>
           {!confirming && card.details && <dl className="life-card-details">
             {card.details.map(({ label, value, emphasis }) => (
               <Fragment key={label}>
@@ -61,8 +61,8 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
           {!confirming && underfunded && <p className="t9 warn-t">{card.id === 'offer'
             ? '지금 가진 돈으로는 소개팅 비용을 내기 어렵다.'
             : card.id === 'lease-contract' ? '지금 가진 현금으로는 이사비를 내기 어려워요.'
-            : card.id === 'dinner-later' ? '지금 가진 현금으로는 저녁 비용을 내기 어려워요. 안부는 전할 수 있어요.'
-            : `지금 가진 돈으로는 차를 마시기 어렵다.${walkAvailable ? ' 밖에서 걸을 수 있을지 물어볼까?' : ''}`}
+            : card.id === 'dinner-later' ? '저녁값이 부족해요. 안부는 전할 수 있어요.'
+            : `찻값이 부족해요.${walkAvailable ? ' 산책을 제안할 수 있어요.' : ''}`}
           </p>}
         </div>
         <ActionRow className={`blind-date-options${!confirming && card.actions.length > 2 ? ' blind-date-options-grid' : ''}`}>

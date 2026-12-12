@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eventArtFor } from '../data/eventArt.ts';
+import { EVENTS } from '../data/events.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { lifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
@@ -8,13 +9,14 @@ import { nextDailyStop } from '../engine/dailyStop.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { newAccount, sync } from '../engine/player.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
+import { displayMarketArticle } from './marketArticle.ts';
 
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const { dexOf, recordDex } = await import('./dex.ts');
 const { newGame, world: legacyWorld } = await import('./game.ts');
 const { latestNews, quote } = await import('./market.ts');
-const { publishedDayNews } = await import('./marketNews.ts');
+const { publishedDayNews, sourceDayNews } = await import('./marketNews.ts');
 const { newsBetween, newsMove, recentNews } = await import('./news.ts');
 const { eventImageUrl } = await import('./watercolor.ts');
 
@@ -22,6 +24,52 @@ const close = TIME.regularClose;
 const publish = close + 1;
 const suffix = ':market-close';
 const findReports = (news: readonly NewsItem[]) => news.filter(item => item.id.endsWith(suffix));
+
+describe('기존 시장 기사의 표시 문구', () => {
+  it('기록된 과거 기사는 원문을 보존하고 뉴스 목록과 속보에 새 본문을 사용한다', () => {
+    const market = { ...lifeMarkets[0]!, entryDate: '2026-01-30' };
+    const saved = prepareChapterCheckpoints(market, HOLIDAYS);
+    const { world } = openChapterMarket(market, HOLIDAYS, structuredClone(saved));
+    const day = world.calendar.indexOf('2026-01-20');
+    const original = saved.history!.days[day - saved.history!.firstDay]!.news
+      .find(item => item.template === 'ev-subsidy' && item.stage === 'rumor')!;
+    const adjusted = { ...original, body: '예산안 초안이 나왔다. 전기차 보조금이 늘었다는 말도, 줄었다는 말도 돈다.' };
+    expect(original.body).toContain('새 나온 예산안');
+    expect(recentNews({ day, minute: original.minute }, 1, world).flatMap(group => group.items))
+      .toContainEqual({ day, item: adjusted });
+    expect(newsBetween({ day, minute: original.minute - 1 }, { day, minute: original.minute }, world))
+      .toContainEqual({ day, item: adjusted });
+  });
+
+  it('실제 상장 연기 기사에서 결과의 주체가 투자받은 AI 회사임을 밝힌다', () => {
+    const { world } = openChapterMarket(lifeMarkets[0]!, HOLIDAYS);
+    const day = world.calendar.indexOf('2026-02-26');
+    const original = world.day(day).news.find(item => item.template === 'vc-ipo' && item.stage === 'delay')!;
+    const adjusted = { ...original, title: '모험투자가 투자한 AI 회사, 상장 무기한 연기' };
+    expect(sourceDayNews(world, day)).toContainEqual(adjusted);
+    expect(latestNews('moheom-invest', { day, minute: original.minute }, world)?.item).toEqual(adjusted);
+    expect(original.title).toBe('모험투자 투자사, 상장 무기한 연기');
+  });
+
+  it.each([
+    ['튼튼백신', '튼튼백신이'],
+    ['모험투자', '모험투자가'],
+  ])('연구소 기사의 %s에 조사를 붙이고 같은 단계의 다른 기사를 그대로 표시한다', (name, subject) => {
+    const stage = EVENTS.find(event => event.id === 'saga-stone')!.stages.clue!;
+    const entry = (title: string) => ({ template: 'saga-stone', stage: 'clue', title: title.replace('{stock}', name) });
+    expect(displayMarketArticle(entry(stage.title), name).title).toBe(`${subject} 투자한 연구소, "공중에 뜨는 돌" 영상`);
+    const variant = entry(stage.versions![0]!.title);
+    expect(displayMarketArticle(variant, name)).toBe(variant);
+  });
+
+  it('상장 첫날 공식 발표는 투자받은 회사의 상장 성과를 전한다', () => {
+    const stage = EVENTS.find(event => event.id === 'vc-ipo')!.stages.ipo!;
+    const article = { template: 'vc-ipo', stage: 'ipo', title: stage.title.replace('{stock}', '모험투자'), body: stage.body };
+    expect(displayMarketArticle(article, '모험투자')).toEqual({
+      ...article, title: '모험투자가 투자한 AI 회사, 큰나라 상장 첫날 두 배',
+    });
+  });
+});
 
 describe('결과가 발표된 거래일의 마감 보도', () => {
   const market = lifeMarkets[0]!;

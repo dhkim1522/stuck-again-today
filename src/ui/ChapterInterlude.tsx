@@ -149,7 +149,7 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
       {waiting ? failed && !pending ? <>
         <span role="status">기록을 저장할 수 없어요.</span>
         <button type="button" ref={retry} onClick={() => { restoreNextFocus.current = true; onComplete(); }}>다시 저장</button>
-      </> : <span role="status">기록을 옮기고 있어요.</span> : <>
+      </> : <span role="status">새 기록을 저장하고 있어요.</span> : <>
         <button type="button" onClick={() => setPaused(value => !value)}>{paused ? '계속 재생' : '일시정지'}</button>
         <span className="chapter-interlude-progress" aria-hidden="true">
           {shots.map((_, index) => <i key={index} className={index === shot ? 'current' : undefined} />)}
@@ -187,7 +187,7 @@ function MorningSummary({ progress, pending, failed, onClose, close }: {
             <dt>투자 손익</dt><dd>{signedWon(investment)}</dd>
             <dt>생활 수지</dt><dd>{signedWon(last.quote.cashAfter - last.startCash - investment)}</dd>
           </>}
-          <dt>이어 온 돈</dt><dd>{won(progress.account.cash)}원</dd>
+          <dt>이번 장 시작 현금</dt><dd>{won(progress.account.cash)}원</dd>
         </dl>
       </section>
       {failed && <p role="status">아침 기록을 저장할 수 없어요.</p>}

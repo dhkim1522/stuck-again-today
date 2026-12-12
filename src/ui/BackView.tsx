@@ -1,4 +1,4 @@
-// 돌아왔을 때와 주말 요약. 지난 소식의 수채화는 요약에서 선택하고 다음 그림을 직접 넘긴다.
+// 돌아왔을 때와 주말 요약. 지난 소식은 요약에서 선택하고 한 건씩 넘겨 본다.
 
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
@@ -76,8 +76,8 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
     }}>
       <div className="dim" style={{ background: sum.race ? 'rgba(13,11,26,0.65)' : 'rgba(13,11,26,0.78)' }} />
       {card && art ? (
-        <Panel className="card" role="dialog" aria-modal="true" aria-label="지난 소식 그림">
-          <PanelHeader title="지난 소식 그림" icon="news" closeLabel="지난 소식 그림 닫기" onClose={() => setCardIndex(-1)} />
+        <Panel className="card" role="dialog" aria-modal="true" aria-label="지난 소식">
+          <PanelHeader title="지난 소식" icon="news" closeLabel="지난 소식 닫기" onClose={() => setCardIndex(-1)} />
           <WcCut key={card.item.id} scene={art.scene} alt={art.alt} />
           <span className="cap">
             <span className="m">
@@ -90,7 +90,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             </span>
             <span className="t11b">{card.item.title}</span>
           </span>
-          <span className="prog" role="img" aria-label={`${sum.cards.length}장 중 ${cardIndex + 1}번째`}>
+          <span className="prog" role="img" aria-label={`${sum.cards.length}건 중 ${cardIndex + 1}번째`}>
             {sum.cards.map((c, k) => (
               <i key={c.item.id} className={k <= cardIndex ? 'on' : ''} />
             ))}
@@ -101,7 +101,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             </ActionButton>
             {hasNext && (
               <ActionButton variant="primary" onClick={() => setCardIndex(cardIndex + 1)}>
-                다음 그림
+                다음 소식
               </ActionButton>
             )}
           </ActionRow>
@@ -154,11 +154,11 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             {sum.race && (
               <div className="box px6">
                 <dl className="back-race-lines">
-                  <div><dt>{raceResumedAt ? '경주 도착' : '다음 거래일'}</dt><dd>{dateAndTime(t)}</dd></div>
+                  <div><dt>{raceResumedAt ? '경주 뒤 첫 거래일' : '다음 거래일'}</dt><dd>{dateAndTime(t)}</dd></div>
                   {compareTime(game.account.at, t) <= 0 && (
-                    <div><dt>{raceResumedAt ? '도착 당시 현금' : '아침 현금 잔액'}</dt><dd className={sum.cash < 0 ? 'down' : undefined}>{won(sum.cash)}원</dd></div>
+                    <div><dt>{raceResumedAt ? '그날 아침 현금' : '아침 현금 잔액'}</dt><dd className={sum.cash < 0 ? 'down' : undefined}>{won(sum.cash)}원</dd></div>
                   )}
-                  {raceResumedAt && <div><dt>다시 연 시각</dt><dd>{dateAndTime(raceResumedAt)}</dd></div>}
+                  {raceResumedAt && <div><dt>게임을 다시 연 시각</dt><dd>{dateAndTime(raceResumedAt)}</dd></div>}
                 </dl>
               </div>
             )}
@@ -171,7 +171,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             {sum.weekend
               ? sum.watch.length > 0 && (
                   <div className="box px6">
-                    <span className="t9 sub">{sum.nextDay}요일 장이 열리면 움직일 내 종목</span>
+                    <span className="t9 sub">{sum.weekdayClosure ? '내 종목 관련 휴장일 소식' : '내 종목 관련 주말 소식'}</span>
                     {sum.watch.map((w) => newsRow(w.entry, (
                       <>
                         <span className="t11 nm fix">{stockOf(w.stock).name}</span>
@@ -227,7 +227,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
           <div className="back-summary-actions">
             {sum.cards.length > 0 && (
               <ActionButton onClick={() => setCardIndex(0)}>
-                지난 소식 그림 보기
+                지난 소식 다시 보기
               </ActionButton>
             )}
             <ActionButton variant="primary" ref={action} onClick={onDone}>

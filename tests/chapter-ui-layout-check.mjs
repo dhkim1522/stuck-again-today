@@ -482,7 +482,7 @@ async function play(page, base, width, height) {
   await check('이어하기 로비', '.lobby', lobbyLayout, () => checkRankingButton(page));
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-lobby.png`));
   await tap(page, '.lobby-restart');
-  await check('새로하기 확인', '.set-confirm', { touch: ['.btns button'] }, async () => {
+  await check('새로 시작 확인', '.set-confirm', { touch: ['.btns button'] }, async () => {
     assert.ok(await page.eval(`!!document.querySelector('${rankingButton}')?.closest('[inert]')`), '확인 창에서 랭킹 버튼 조작 차단');
   });
   await tap(page, '.set-confirm button', '취소');
@@ -506,7 +506,7 @@ async function play(page, base, width, height) {
     targets: ['.ac-form button'], touch: ['.ac-head button', '.ac-field', '.ac-fpbtn'],
   }, async () => {
     await checkIcon(page, '.ac-fpbtn .icon', 'fingerprint', { size: 26 });
-    assert.equal(await page.eval('document.querySelector(".ac-fpbtn").textContent.trim()'), '지문으로 로그인');
+    assert.equal(await page.eval('document.querySelector(".ac-fpbtn").textContent.trim()'), '기기 인증으로 로그인');
   });
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-passkey.png`));
   await accountKeyboard(page, width, height, 'visual');

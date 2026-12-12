@@ -1,5 +1,5 @@
 // 20시 결산 모달. 시안: docs/pixel/daily.src.html
-// 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 가진 종목의 하루, 오늘 있었던 일.
+// 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 보유 종목 등락, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -98,7 +98,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
 
-  // 오늘 판 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
+  // 오늘 매도한 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
   const forced = daySells(game.account, rec.day, true);
   const sold = daySells(game.account, rec.day, false).slice(0, 3);
   // 오늘의 판단 (판단 카드): 많아야 셋. 신용 줄(빌린 돈·담보 비율)이 있으면 한 줄 더. 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
@@ -279,7 +279,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
           </div>
           {(otherHoldings.length > 0 || noHoldings) && (
             <div className="settle-group">
-              <span className="t9 sub lab">가진 종목의 하루</span>
+              <span className="t9 sub lab">보유 종목 등락</span>
               <div className="rows">
                 {noHoldings && <span className="t9 sub">가진 종목이 없었어요</span>}
                 {otherHoldings
@@ -297,7 +297,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
           )}
           {sold.length > 0 && (
             <div className="settle-group">
-              <span className="t9 sub lab">오늘 판 종목</span>
+              <span className="t9 sub lab">오늘 매도한 종목</span>
               <div className="rows">
                 {/* 이름 줄과 값 줄을 나눈다 (한 줄에 수량·판 손익까지 넣으면 이름이 한두 글자로 잘려서). 오른쪽은 판 손익률 */}
                 {sold.map((s) => (

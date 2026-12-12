@@ -1,7 +1,7 @@
-// 돌아왔을 때와 주말 요약. 지난 소식 그림은 요약에서 선택해 본다.
+// 돌아왔을 때와 주말 요약. 지난 소식은 요약에서 선택해 본다.
 // 게임을 한 시간(게임 시간) 넘게 닫아 두었다 열거나, 잠자는 사이 주말·공휴일을 건너뛰면 보여 준다.
 // 두 경우는 같은 화면이고 담는 것만 다르다.
-//   주말: 장이 쉬었으니 자산 대신 쉰 날 동안 나간 돈, 다음 장이 열리면 움직일 내 종목.
+//   주말: 장이 쉬었으니 자산 대신 쉰 날 동안 나간 돈, 내 보유 종목과 관련된 소식.
 //   돌아옴: 비운 날만큼 장이 돌았으니 자산 변화와 크게 움직인 내 종목.
 
 import type { DailyFlag } from '../data/dailyLines.ts';
@@ -65,7 +65,7 @@ export function newsSince(from: GameTime, to: GameTime, world = legacyWorld): Ne
 }
 
 export interface BackSummary {
-  /** 지난 소식 그림 카드 (많아야 다섯) */
+  /** 지난 소식 카드 (많아야 다섯) */
   cards: NewsEntry[];
   /** "6월 15일 월 · 사흘 만에" 의 뒷부분 */
   gap: string;
@@ -84,7 +84,7 @@ export interface BackSummary {
   spentDetail: string;
   /** 돌아옴: 크게 움직인 내 종목 */
   movers: { stock: string; change: number; pnl?: number }[];
-  /** 주말: 다음 장이 열리면 움직일 내 종목과 그 소식 (장이 쉬어 아직 값에 반영되지 않았다) */
+  /** 주말: 내 보유 종목과 관련된 소식 */
   watch: { stock: string; why: string; entry: NewsEntry }[];
   happened: ({ tag: string; kind: 'life'; text: string } | { kind: 'news'; entry: NewsEntry })[];
   /** 보유·관심 종목에 남은 이야기에서 이미 공개된 소식 하나 */
@@ -130,9 +130,9 @@ function rangeText(days: number[]): string {
 
 /** 소식 제목 앞에 붙은 종목 이름을 뗀다 ("별빛엔터, 열애 인정" → "열애 인정") */
 function whyText(stock: string, title: string): string {
-  const name = stockOf(stock).name;
-  if (!title.startsWith(name)) return title;
-  return title.slice(name.length).replace(/^[,\s]+/, '') || title;
+  const prefix = `${stockOf(stock).name},`;
+  if (!title.startsWith(prefix)) return title;
+  return title.slice(prefix.length).trimStart() || title;
 }
 
 export function ongoingHeadline(a: Account, stories: OngoingStory[], missed: NewsEntry[], to: GameTime, world: GameWorld): BackStory | null {

@@ -95,10 +95,10 @@ try {
   // ───────── 2. 총 자산, 3. 보유 숫자 ─────────
   await pair('#1410-hold-still', 'band', '아래 띠', '"총 자산"');
   check((await txt('.peek-row')).includes('총 자산'), '아래 띠 이름이 "총 자산"');
-  await pair('#1410-open-hold-still', 'mine', '내 주식 탭', '총 자산 · 주식 평가 금액 · 주문 가능, 보유 숫자는 평가 손익');
+  await pair('#1410-open-hold-still', 'mine', '내 주식 탭', '총 자산 · 주식 평가 금액 · 주문에 쓸, 보유 숫자는 평가 손익');
   const head = await txt('.scroll .head');
   check(head.includes('총 자산'), '내 주식 머리가 "총 자산"', head.split('\n')[0]);
-  check((await txt('.account-summary')).includes('주문 가능'), '머리 아래에 주문 가능 현금');
+  check((await txt('.account-summary')).includes('주문에 쓸'), '머리 아래에 주문에 쓸 현금');
   const account = await center('.account-summary');
   await tap(account[0], account[1]);
   const cash = await txt('.cash');

@@ -199,7 +199,7 @@ try {
   const stockName = await c.eval(`document.querySelector('.sheet .bar .t11b, .sheet .bar')?.textContent?.trim()??''`);
   note(`첫 종목: ${stockName}`);
   await step('buy', '매수를 눌러요', '.sheet .act.buy');
-  await step('qty', '몇 주 살지', '.sheet .over .pct', { press: false });
+  await step('qty', '매수할 수량', '.sheet .over .pct', { press: false });
   // 테 가운데는 25%·50% 사이일 수 있으니, 첫 사람이 고를 10%를 누른다(말풍선 권유)
   await T.tapEl('.sheet .over .pct button', 0, 900);
   await step('confirm', '바로 체결', '.sheet .over .acts .act.buy', { wait: 1200 });

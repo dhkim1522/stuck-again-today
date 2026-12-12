@@ -3,7 +3,7 @@ import { SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLD
 import { shareholderStoryCopy } from '../data/shareholderStoryCopy.ts';
 import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
 import { ROMANCE_ENDING_COPY } from '../data/romanceStoryCopy.ts';
-import { blindDateFactId } from '../engine/blindDateWindows.ts';
+import { blindDateClosingMissedCopy, blindDateFactId, blindDateRelationship } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { blindDateEnding } from './blindDatePresentation.ts';
@@ -45,7 +45,7 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
       return '문 닫기 전 가기로 했던 카페에는 가지 않기로 했다. 처음 마주 앉았던 날이 떠오른다.';
     }
     if (cafeFacts.some(fact => fact.kind === 'result' && fact.id === cafeNoticeMissed && firstMeeting.date <= fact.date)) {
-      return '그 카페의 마지막 영업 소식에는 답하지 못했다.';
+      return blindDateClosingMissedCopy(blindDateRelationship(facts.map(fact => fact.id)));
     }
   }
 

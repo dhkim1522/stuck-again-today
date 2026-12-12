@@ -10,6 +10,7 @@ import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { LIFE_AGES } from '../engine/chapterLife.ts';
 import type { CardShown, GameWorld } from '../engine/player.ts';
 import { setSpeed, skipMinutes, skipTo, skipToMorning, TEST_SPEEDS, type Game } from './game.ts';
+import { displayMarketArticle } from './marketArticle.ts';
 import type { NewsEntry } from './news.ts';
 
 const SKIPS: [string, number][] = [
@@ -58,7 +59,7 @@ function eventSample(template: EventTemplate, stageId: string, t: GameTime, worl
   const story = `preview.${template.id}`;
   return {
     day: t.day,
-    item: {
+    item: displayMarketArticle({
       id: `${story}:${stageId}`,
       story,
       template: template.id,
@@ -72,8 +73,18 @@ function eventSample(template: EventTemplate, stageId: string, t: GameTime, worl
       stock: stock?.id,
       sectors,
       direction: Math.sign(stage.impact ?? stage.shock ?? stage.hype ?? 0),
-    },
+    }, stock?.name),
   };
+}
+
+function stageOption(template: string, stage: string, title: string): string {
+  const stockName = '○○';
+  const item = displayMarketArticle({
+    template,
+    stage,
+    title: title.replaceAll('{stock}', stockName).replaceAll('{person}', PEOPLE[0]!),
+  }, stockName);
+  return item.title.replace(/^○○[, ]+/, '');
 }
 
 function lifeSample(card: LifeCard, t: GameTime, world: GameWorld): CardShown {
@@ -114,7 +125,7 @@ export function TestPane({ game, t, onChange, canFastForward, onFastForward, onA
           <span>보도 단계</span>
           <select aria-label="보도 단계" value={stage} onChange={(event) => setStage(event.currentTarget.value)}>
             {Object.entries(template.stages).map(([id, step]) => (
-              <option key={id} value={id}>{step.tag} · {step.title.replace(/^\{stock\}[, ]+/, '').replaceAll('{person}', PEOPLE[0]!)}</option>
+              <option key={id} value={id}>{step.tag} · {stageOption(template.id, id, step.title)}</option>
             ))}
           </select>
         </label>

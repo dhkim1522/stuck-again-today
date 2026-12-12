@@ -200,7 +200,7 @@ try {
   await sleep(800);
   const hd = await T.txt('.scroll .head');
   check(hd.includes('총 자산'), '내 주식 머리 "총 자산"', hd.split('\n')[0]);
-  check((await T.txt('.account-summary')).includes('주문 가능'), '주문 가능 현금');
+  check((await T.txt('.account-summary')).includes('주문에 쓸'), '주문에 쓸 현금');
   await T.eval(`document.querySelector('.account-summary').click()`);
   await sleep(300);
   const cash = await T.txt('.cash');

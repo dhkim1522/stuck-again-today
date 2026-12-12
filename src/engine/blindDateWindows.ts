@@ -45,6 +45,11 @@ export function blindDateRelationship(ids: readonly string[]): BlindDateRelation
   return 'met';
 }
 
+export function blindDateClosingMissedCopy(relationship: BlindDateRelationship): string {
+  return relationship === 'ended' ? '카페가 문을 닫기 전에 들를 기회를 놓쳤다.'
+    : '카페가 문을 닫기 전에 연락할 기회를 놓쳤다.';
+}
+
 interface Dates {
   from: GameTime;
   until: GameTime;
@@ -81,26 +86,25 @@ function nextTradingWindow(window: Dates): Dates {
   return { from: { ...window.from, day: window.from.day + 1 }, until: { ...window.until, day: window.until.day + 1 } };
 }
 
-const MISSED: Record<BlindDateStep, string> = {
+const MISSED: Record<Exclude<BlindDateStep, 'closing'>, string> = {
   offer: '소개팅 제안은 확인하지 못한 채 지나갔다.',
-  weekend: '주말에 만나기로 했지만 약속은 이루어지지 않았다.',
+  weekend: '주말에 만나기로 했지만 약속한 날 만나지 못했다.',
   contact: '첫 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.',
-  tea: '다시 만나기로 했지만 약속은 이루어지지 않았다.',
+  tea: '다시 만나기로 했지만 약속한 날 만나지 못했다.',
   continue: '두 번째 만남 뒤에 온 연락은 확인하지 못한 채 지나갔다.',
-  'weekend-walk': '다시 걷기로 한 주말은 함께 보내지 못했다.',
+  'weekend-walk': '다시 걷기로 한 주말에 함께 걷지 못했다.',
   connection: '다음에 어떻게 지낼지 답하지 못했다.',
   reconnect: '오랜만에 온 연락은 확인하지 못한 채 지나갔다.',
-  reunion: '오랜만에 만나기로 한 약속은 이루어지지 않았다.',
+  reunion: '오랜만에 다시 만나기로 했지만 약속한 날 만나지 못했다.',
   'reunion-follow-up': '다시 만난 뒤 온 연락은 확인하지 못한 채 지나갔다.',
-  'reunion-weekend': '재회 뒤 같이 걷기로 한 주말 약속을 지키지 못했다.',
+  'reunion-weekend': '다시 만난 뒤 주말에 산책을 약속했지만 그날 함께 걷지 못했다.',
   relationship: '앞으로 어떤 사이로 지낼지 정하지 못했다.',
   april: '4월에는 앞으로 어떻게 지낼지 이야기를 나누지 못했다.',
   housing: '4월에는 집에 관한 결정을 내리지 않았다.',
   'housing-follow-up': '함께 살 집에 대한 결정을 내리지 못했다.',
   retirement: '마지막 월급을 받은 뒤 새로운 일정을 잡지 않았다.',
-  'retirement-walk': '은퇴를 앞두고 함께 걷기로 한 약속은 이루어지지 않았다.',
+  'retirement-walk': '은퇴를 앞두고 산책을 약속했지만 그날 함께 걷지 못했다.',
   'retirement-reflection': '예전 이야기를 돌아볼 기회가 지나갔다.',
-  closing: '카페의 마지막 영업 소식에 답하지 못했다.',
   'closing-visit': '폐점 전에 가기로 한 약속을 지키지 못했다.',
 };
 
@@ -110,6 +114,7 @@ export function blindDateWindows(
   const has = (step: BlindDateStep, result: string) => hasFact(ids, step, result);
   const at = (offset: number, minute: number): GameTime => ({ day: start + offset, minute });
   const evening = (day: number): Dates => ({ from: { day, minute: EVENING }, until: { day, minute: TIME.afterClose } });
+  const relationship = blindDateRelationship(ids);
   const windows: BlindDateWindow[] = [];
 
   function add(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[],
@@ -122,7 +127,8 @@ export function blindDateWindows(
     const windowDates = retried ? retry : dates;
     if (!windowDates || compareTime(windowDates.from, deadline) >= 0) return;
     const until = compareTime(windowDates.until, deadline) > 0 ? deadline : windowDates.until;
-    windows.push({ ...extra, ...windowDates, until, step, missed: MISSED[step],
+    const missed = step === 'closing' ? blindDateClosingMissedCopy(relationship) : MISSED[step];
+    windows.push({ ...extra, ...windowDates, until, step, missed,
       retry: retried ? undefined : retry,
       options: options.filter(choice => (choice !== 'reschedule' || (!retried && retry)) &&
         (choice !== 'dating' || canStartRelationship('blind-date', ids))) });
@@ -157,7 +163,6 @@ export function blindDateWindows(
     }
   }
 
-  const relationship = blindDateRelationship(ids);
   if (age === 35 && relationship !== 'none' && relationship !== 'ended') {
     const reunion = evening(start + D.reunion);
     add('reconnect', { from: at(D.reconnect, TIME.preOpen), until: reunion.from }, [true, 'tea', 'walk', false]);

@@ -1,7 +1,17 @@
-// 화면에 쓰는 숫자·날짜 모양
+// 화면에 쓰는 숫자·날짜·조사 모양
 
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday, type Calendar } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
+
+/** 받침이 있으면 withBatchim, 없으면 withoutBatchim을 붙인다. */
+export function josa(name: string, withBatchim: string, withoutBatchim: string): string {
+  const ending = name.charCodeAt(name.length - 1) - 0xac00;
+  return name + (ending >= 0 && ending < 11172 && ending % 28 !== 0 ? withBatchim : withoutBatchim);
+}
+
+export function iGa(name: string): string {
+  return josa(name, '이', '가').slice(-1);
+}
 
 /** 1234567 → '1,234,567' */
 export function won(n: number): string {

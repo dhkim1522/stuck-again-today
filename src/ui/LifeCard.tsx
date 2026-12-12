@@ -105,7 +105,7 @@ export function LifeCardModal({
           {ch && ch.cash !== 0 && <Money label={ch.cash < 0 ? '나간 돈' : '들어온 돈'} cash={ch.cash} />}
           {ch && ch.cash === 0 && ch.effect === 'watchTip' && shown.stock && (
             <div className="money px6">
-              <span className="t9 sub">관심 종목에 담음</span>
+              <span className="t9 sub">관심 종목에 추가했어요.</span>
               <span className="t11">{stockOf(shown.stock).name}</span>
             </div>
           )}

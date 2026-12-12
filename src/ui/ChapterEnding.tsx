@@ -100,7 +100,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
   return (
     <Panel as="main" className="view life-ending life-ending-panel" aria-labelledby="life-ending-heading">
       <header className="life-ending-header">
-        <p>{story ? ages : '한 편의 삶을 마치며'}</p>
+        <p>{ages}</p>
         <h1 id="life-ending-heading" ref={heading} tabIndex={-1}>{story ? '나의 일대기' : '나의 투자 기록'}</h1>
       </header>
       {story ? (

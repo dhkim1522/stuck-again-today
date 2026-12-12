@@ -1,7 +1,7 @@
 {
   "name": "오늘도 물렸다",
   "short_name": "오늘도 물렸다",
-  "description": "주식과 일상 선택으로 이어지는 직장인 인생 시뮬레이션",
+  "description": "출근하고 월급 받고 주식도 하는 직장인 인생 시뮬레이션",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

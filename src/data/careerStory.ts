@@ -48,7 +48,7 @@ export const CAREER_CARDS = {
     art: handoverArt,
     actions: [
       { choice: 'document-checks', label: '순서를 적어 공유한다', fact: '월말 표의 검산 순서를 적어 팀 폴더에 공유했다.' },
-      { choice: 'finish-work', label: '기존 업무를 마친다', fact: '맡은 월말 업무를 마쳤다.' },
+      { choice: 'finish-work', label: '맡은 일만 마친다', fact: '맡은 월말 업무를 마쳤다.' },
     ],
   },
   'career-coworker': {
@@ -89,7 +89,7 @@ export const CAREER_CARDS = {
     art: messageArt,
     actions: [
       { choice: 'reply', label: '답장을 보낸다', fact: CAREER_CONTACT_RESULTS.reply },
-      { choice: 'read', label: '읽고 둔다', fact: CAREER_CONTACT_RESULTS.read },
+      { choice: 'read', label: '읽고 넘긴다', fact: CAREER_CONTACT_RESULTS.read },
     ],
   },
 } satisfies Record<CareerStep, { title: string; text?: string; art: string; actions: readonly CareerAction[] }>;

@@ -47,11 +47,11 @@ export function AnnouncementIntraday({ result }: {
   const change = price / previousPrice - 1;
   const pnl = holding ? (price - holding.avg) * holding.qty : 0;
   return <section className="company-announcement company-intraday" aria-label="발표 직후 시세와 평가 손익">
-    <span className="t9 sub">발표 시점 현재가</span>
+    <span className="t9 sub">발표 당시 주가</span>
     <strong className="t11b company-intraday-price">{won(price)}원 <span className={tone(change)}>{pct(change)}</span></strong>
     <span className="t9 sub"><time dateTime={publicationDateTime(previous)}>{formatMinute(previous.minute)}</time> 발표 직전 {won(previousPrice)}원 대비</span>
     {holding && <dl className="company-opening-metrics t9">
-      <dt>발표 직전 내 보유</dt><dd>{won(holding.qty)}주</dd>
+      <dt>발표 직전 보유 수량</dt><dd>{won(holding.qty)}주</dd>
       {holding.qty > 0 && <><dt>평균 매수가</dt><dd>{won(holding.avg)}원</dd></>}
       <dt>평가 손익</dt><dd className={tone(pnl)}>{signedWon(pnl)}</dd>
     </dl>}
@@ -77,7 +77,7 @@ export function AnnouncementOpening({ result }: {
     <span className="t9 sub">전일 정규장 종가 {won(base)}원 대비</span>
     <dl className="company-opening-metrics t9">
       {holding && <>
-        <dt>개장 직전 내 보유</dt><dd>{won(holding.qty)}주</dd>
+        <dt>개장 직전 보유 수량</dt><dd>{won(holding.qty)}주</dd>
         <dt>개장가 기준 평가 손익</dt><dd className={tone(holdingPnl)}>{signedWon(holdingPnl)}</dd>
       </>}
       {difference !== undefined && comparisonPrice !== undefined && <>

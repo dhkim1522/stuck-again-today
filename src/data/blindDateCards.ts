@@ -48,7 +48,7 @@ export const CLOSING_MEMORIES = {
 
 export const BLIND_DATE_RETIREMENT_MEMORIES = {
   quote: {
-    contact: '그때 함께 살 집의 견적을 살펴봤던 이야기가 나왔다.',
+    contact: '그때 같이 살 집의 견적을 알아봤던 얘기가 나왔다.',
     reflection: '한때 함께 살 집의 견적을 살펴보던 때가 떠오른다.',
     fact: '함께 살 집의 견적을 살펴봤던 때를 잠시 돌아봤다.',
   },
@@ -123,7 +123,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
       { ...tea, fact: '소개로 만난 사람과 다시 차를 마셨다.', after: '지난번에 못 다 한 얘기를 이어 갔다. 차가 식은 것도 모르고 한참 앉아 있었다.' },
       { ...walk, fact: '소개로 만난 사람과 차 대신 동네를 걸었다.', after: '차 대신 둘이서 한 시간쯤 동네를 걸었다.' },
       postpone,
-      { ...decline, fact: '다시 만나기로 했지만 그날은 가지 못했다.' },
+      { ...decline, fact: '다시 만나기로 했지만 그날은 못 간다고 답했다.' },
     ],
   },
   continue: {
@@ -160,7 +160,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
       { ...tea, fact: '예전에 소개로 만났던 사람과 오랜만에 차를 마셨다.', after: '오래 지나 다시 마주 앉았다. 메뉴판은 그대로였다.' },
       { ...walk, fact: '예전에 소개로 만났던 사람과 오랜만에 동네를 걸었다.', after: '오래 지나 다시 만난 사람과 나란히 동네를 걸었다.' },
       postpone,
-      { ...decline, fact: '다시 잡은 약속에 가지 못했다.' },
+      { ...decline, fact: '다시 잡은 약속에는 못 간다고 답했다.' },
     ],
   },
   'reunion-follow-up': {
@@ -224,7 +224,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
     actions: [
       { choice: 'walk', label: '같이 걷는다', fact: '은퇴를 앞두고 함께 동네를 걸었다.', after: '은퇴를 앞두고 함께 동네를 걸었다.' },
       postpone,
-      { ...decline, fact: '동네를 함께 걷기로 했지만 그날은 만나지 못했다.' },
+      { ...decline, fact: '동네를 함께 걷기로 했지만 그날은 못 간다고 답했다.' },
     ],
   },
   'retirement-reflection': {

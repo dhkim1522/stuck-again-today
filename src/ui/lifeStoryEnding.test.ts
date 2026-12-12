@@ -37,8 +37,11 @@ it.each([
   expect(lifeStoryEnding([booking, skipped, neighbor])).toBe(neighbor.text);
 });
 
-it('폐점 소식에 답하지 못한 판을 방문 약속을 놓친 판과 구분한다', () => {
-  const unnoticed = cafeFact('closing', 'missed', 'result', '2064-11-17');
-  expect(lifeStoryEnding([firstMeeting, unnoticed, settlement])).toBe('그 카페의 마지막 영업 소식에는 답하지 못했다.');
+it('폐점 전 연락할 기회를 놓친 판을 방문 약속을 놓친 판과 구분한다', () => {
+  const unnoticed = { ...cafeFact('closing', 'missed', 'result', '2064-11-17'), text: '카페의 마지막 영업 소식에 답하지 못했다.' };
+  expect(lifeStoryEnding([firstMeeting, unnoticed, settlement])).toBe('카페가 문을 닫기 전에 연락할 기회를 놓쳤다.');
+  expect(lifeStoryTimeline([firstMeeting, unnoticed, settlement])).toContainEqual(unnoticed);
+  const ended = cafeFact('contact', 'no', 'choice', '2026-01-19', 29);
+  expect(lifeStoryEnding([firstMeeting, ended, unnoticed, settlement])).toBe('카페가 문을 닫기 전에 들를 기회를 놓쳤다.');
   expect(lifeStoryEnding([firstMeeting, booking, settlement])).toBe('오늘은 천천히 하루를 시작해도 된다.');
 });

@@ -220,7 +220,7 @@ try {
   await tap(page, '.sheet .peek-row');
   await tab(page, '뉴스');
   let allCount;
-  for (const filter of ['전체', '내 종목만']) {
+  for (const filter of ['전체', '내 종목 관련']) {
     await tap(page, '.news-feed .ui-filter-group button', filter);
     const count = await page.eval(`document.querySelectorAll(${JSON.stringify(newsRow)}).length`);
     if (filter === '전체') allCount = count;
@@ -239,7 +239,7 @@ try {
     await verifyNewsReturn(page, second, filter);
     await capture(page, filter === '전체' ? 'all-return-390.png' : 'filtered-return-390.png');
   }
-  console.log('PASS Chrome 390×844 전체·내 종목만, 실제 스크롤, 상단·브라우저 뒤로, 동일 문서와 기사 읽음·초점');
+  console.log('PASS Chrome 390×844 전체·내 종목 관련, 실제 스크롤, 상단·브라우저 뒤로, 동일 문서와 기사 읽음·초점');
 
   const trade = await readCompany(page);
   await tap(page, '.stock-detail .act.buy');
@@ -254,7 +254,7 @@ try {
   await tap(page, '.trade-done button', '확인');
   assert.equal((await progress(page)).account.ledger.filter(entry => entry.kind === 'buy').length, 1, '1주 매수 기록');
   await tap(page, newsBack);
-  await verifyNewsReturn(page, trade, '내 종목만');
+  await verifyNewsReturn(page, trade, '내 종목 관련');
   console.log('PASS 뉴스에서 열린 종목의 주문 브라우저 뒤로, 실제 1주 체결과 확인 뒤 뉴스 목록 복귀');
 
   await tab(page, '발견');

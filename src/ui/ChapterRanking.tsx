@@ -119,7 +119,7 @@ export function ChapterRanking({ base, runId, onBack }: { base: string; runId?: 
             {(view.pending || view.waitingProof) && <p className="life-rank-status" role="status">완주 기록을 확인하고 있어요.</p>}
             {view.guest && !view.checkingProof && !view.waitingProof && !view.proofError &&
               <ActionButton variant={view.guestRun ? 'primary' : 'secondary'} textSize="small"
-              onClick={() => openAccount(view.guestRun)}>{view.guestRun ? '기록하기' : '로그인'}</ActionButton>}
+              onClick={() => openAccount(view.guestRun)}>{view.guestRun ? '랭킹에 올리기' : '로그인'}</ActionButton>}
             {view.proofError && <div className="life-rank-error">
               <p className="life-rank-status" role="alert">완주 기록을 확인할 수 없어요.</p>
               <ActionButton textSize="small" onClick={retry}>다시 시도</ActionButton>

@@ -118,7 +118,34 @@ describe('돌아왔을 때', () => {
     expect(B.newsSince(from, { day: 1, minute: TIME.preOpen + 1 }, world).map(e => e.item.stage)).toEqual(['report', 'reopen']);
   });
 
-  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 다음 장에 움직일 내 종목', () => {
+  it.each([
+    ['{stock}가 투자한 AI 회사, 큰나라 증시 상장 추진', '모험투자가 투자한 AI 회사, 큰나라 증시 상장 추진'],
+    ['{stock} 투자 기업, 큰나라 증시 상장 추진', '모험투자 투자 기업, 큰나라 증시 상장 추진'],
+    ['{stock},  투자 기업 상장 추진', '투자 기업 상장 추진'],
+  ])('주말 관련 기사 제목에서 쉼표로 구분된 종목명만 뺀다: %s', (title, why) => {
+    const stock = 'moheom-invest';
+    const friday = '2026-01-09';
+    const saturday = '2026-01-10';
+    const world = new World({
+      seed: 'weekend-company-summary',
+      calendar: new Calendar(friday, []),
+      events: createEventSource([{
+        id: 'company-weekend', layer: 'company', weight: 0, impact: { target: 0.02 }, days: 1, start: 'notice',
+        stages: {
+          notice: { tag: '소문', title: '{stock}, 투자 기업 관련 소문', body: '', next: [{ to: 'report', p: 1 }] },
+          report: { tag: '공식 발표', title, body: '', closedDay: { date: saturday, minute: 12 * 60 } },
+        },
+      }], 'barClose', false, [{ date: friday, minute: 14 * 60, template: 'company-weekend', stock }]),
+    });
+    const game = G.newGame('물개', friday, world);
+    const from = { day: 0, minute: TIME.afterClose };
+    const to = { day: 1, minute: TIME.wakeMinute };
+    expect(buy(game.account, world, { day: 0, minute: 10 * 60 }, stock, 1).ok).toBe(true);
+    const summary = B.backSummary(game, { from, fromTotal: B.totalNow(game, from), weekend: true }, to);
+    expect(summary.watch).toMatchObject([{ stock, why, entry: { item: { date: saturday } } }]);
+  });
+
+  it('주말: 쉰 날들, 쉰 날 몫의 생활비, 내 종목 관련 소식', () => {
     // d0 = 1월 5일 월. 금요일(d0+4) 10시에 사 두고 23:40에 잠들어 월요일(d0+5) 07:00에 깬다
     const fri = { day: d0 + 4, minute: 10 * 60 };
     sync(g.account, G.world, fri);

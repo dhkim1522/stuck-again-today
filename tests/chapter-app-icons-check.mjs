@@ -52,7 +52,7 @@ const htmlIcons = [
 assert.deepEqual(links.filter(link => ['apple-touch-icon', 'icon'].includes(link.rel)), htmlIcons);
 
 const manifest = JSON.parse(await readAsset(manifestUrl));
-assert.equal(manifest.description, '주식과 일상 선택으로 이어지는 직장인 인생 시뮬레이션');
+assert.equal(manifest.description, '출근하고 월급 받고 주식도 하는 직장인 인생 시뮬레이션');
 assert.equal(manifest.start_url, './', '기존 앱 실행 주소');
 assert.equal(manifest.scope, './', '기존 앱 범위');
 assert.equal(manifest.id, undefined, '기존 시작 주소 기반 앱 ID');

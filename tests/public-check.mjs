@@ -119,9 +119,9 @@ try {
   await type('input[aria-label="비밀번호 확인"]', '1234');
   let w = await warns();
   await snap('04-signup-bad', '가입 검사: 잘못 넣은 모습', w.join(' / '));
-  check(w.some((x) => x.includes('4~16자 영문 소문자')), '아이디 "ab" → 4~16자 안내', w.join(' | '));
+  check(w.some((x) => x.includes('영문자로 시작하는 4~16자')), '아이디 "ab" → 4~16자 안내', w.join(' | '));
   check(w.some((x) => x.includes('2~10자')), '닉네임 "a b"(공백) → 2~10자 안내');
-  check(w.some((x) => x.includes('8자 이상, 영문과 숫자')), '비밀번호 숫자만 → 영문과 숫자 안내');
+  check(w.some((x) => x.includes('영문자와 숫자를 모두 넣어 8~64자로')), '비밀번호 숫자만 → 영문과 숫자 안내');
   check(w.some((x) => x.includes('달라요')), '확인 칸 다름 → 안내');
   check(await goDisabled(), '틀린 칸이 있으면 가입 단추 비활성');
   await type('input[aria-label="아이디"]', ID);

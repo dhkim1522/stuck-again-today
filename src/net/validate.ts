@@ -9,10 +9,10 @@ export const PASSWORD = { min: 8, max: 64 };
 
 /** 칸 아래에 띄우는 짧은 글 */
 export const FIELD_TEXT = {
-  loginId: '4~16자 영문 소문자·숫자',
+  loginId: '영문자로 시작하는 4~16자. 영문자·숫자·밑줄을 쓸 수 있어요.',
   loginIdTaken: '이미 있는 아이디',
   nickname: '2~10자 한글·영문·숫자',
-  password: '8자 이상, 영문과 숫자',
+  password: '영문자와 숫자를 모두 넣어 8~64자로 입력해 주세요.',
   passwordSameAsId: '아이디와 다르게',
   passwordConfirm: '비밀번호가 달라요',
 } as const;

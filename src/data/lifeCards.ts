@@ -175,7 +175,7 @@ export const LIFE_CARDS: LifeCard[] = [
     employedOnly: true,
     pic: 'coins',
     title: '연말 성과급이 들어왔다',
-    text: '부장님은 "다 여러분 덕"이라고 했다. 금액을 보니 정말 우리 덕만큼이다.',
+    text: '부장님은 “다 여러분 덕”이라고 했다. 금액을 보니 우리가 한 일이 별로 없었나 보다.',
     label: '성과급',
     cash: 500000,
     when: { special: ['yearEnd'] },

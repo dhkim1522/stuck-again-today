@@ -118,6 +118,8 @@ describe('blind date over the five chapters', () => {
     if (route === 'ended') {
       expect(s.window('closing')!.options).toEqual(['alone', false]);
     }
+    expect(s.window('closing')!.missed).toBe(route === 'ended' ? '카페가 문을 닫기 전에 들를 기회를 놓쳤다.'
+      : '카페가 문을 닫기 전에 연락할 기회를 놓쳤다.');
     const closingCash = route === 'free' ? 9_000 : cash;
     if (route === 'free') {
       expect(s.decide('closing', 'together', closingCash)).toBeUndefined();

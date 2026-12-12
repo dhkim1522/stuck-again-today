@@ -61,7 +61,7 @@ import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
-import { chapterDayNews } from '../engine/shareholderStory.ts';
+import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
@@ -436,7 +436,7 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
           {game ? (
             <>
               <ActionButton variant="primary" className="lobby-continue" onClick={onContinue}>이어하기</ActionButton>
-              <ActionButton textSize="strong" className="lobby-restart" ref={launcher} onClick={() => setStep('confirm')}>새로하기</ActionButton>
+              <ActionButton textSize="strong" className="lobby-restart" ref={launcher} onClick={() => setStep('confirm')}>새로 시작</ActionButton>
             </>
           ) : (
             <ActionButton variant="primary" className="lobby-start" ref={launcher} onClick={() => setStep('start')}>게임 시작</ActionButton>
@@ -463,10 +463,10 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
             }}
           >
             <h2 className="t14 title" id="lobby-restart-title">새로 시작할까요?</h2>
-            <p className="t9 sub txt" id="lobby-restart-description">이름을 입력하고 시작하면<br />지금 플레이 기록이 사라져요.</p>
+            <p className="t9 sub txt" id="lobby-restart-description">새로 시작하면 진행 중인 게임 기록이 지워져요.</p>
             <ActionRow>
               <ActionButton ref={cancel} onClick={backToLobby}>취소</ActionButton>
-              <ActionButton variant="primary" onClick={() => setStep('restart')}>새로하기</ActionButton>
+              <ActionButton variant="primary" onClick={() => setStep('restart')}>새로 시작</ActionButton>
             </ActionRow>
           </Panel>
         </div>
@@ -1145,7 +1145,7 @@ export function Play({ game, firstMorning, onLobby }: {
         if (candidate) { play('life'); setStory(candidate.id); return; }
       }
       if (nextArticle) {
-        const item = chapterDayNews(game.world, t.day).find(n => n.id === nextArticle && n.minute <= t.minute);
+        const item = sourceDayNews(game.world, t.day).find(n => n.id === nextArticle && n.minute <= t.minute);
         if (item) {
           game.dailyArrival = { kind: 'news', at: arrival.at, id: nextArticle, articles };
           const entry = { day: t.day, item };
@@ -1418,7 +1418,7 @@ export function Play({ game, firstMorning, onLobby }: {
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const canDrive = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && canDriveTonight(game, t);
-  // 출근하기: 아침 07:00~08:00, 누르면 08:00(장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
+  // 출근하기: 아침 07:00~08:00, 누르면 08:00(프리장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
   const life = game.life;
   const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
@@ -2056,11 +2056,11 @@ export function Play({ game, firstMorning, onLobby }: {
 
   if (raceOpen) {
     const appointmentNotices: string[] = [];
-    if (weekendAppointment?.place === 'blind-date') appointmentNotices.push('경주를 확정하면 이번 주말 소개팅을 거절해요.');
-    if (weekendAppointment?.place === 'blind-date-walk') appointmentNotices.push('경주를 확정하면 이번 주말 산책 약속을 거절해요.');
-    if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('경주를 확정하면 이번 주말 사진 나들이를 놓쳐요.');
-    if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('경주를 확정하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
-    if (weekendActivities.some(plan => plan.romanceAppointment)) appointmentNotices.push('경주를 확정하면 이번 주말 만남에 가지 않아요.');
+    if (weekendAppointment?.place === 'blind-date') appointmentNotices.push('베팅하거나 관전하면 이번 주말 소개팅에 가지 않아요.');
+    if (weekendAppointment?.place === 'blind-date-walk') appointmentNotices.push('베팅하거나 관전하면 이번 주말 산책 약속에 가지 않아요.');
+    if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 사진 나들이를 놓쳐요.');
+    if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
+    if (weekendActivities.some(plan => plan.romanceAppointment)) appointmentNotices.push('베팅하거나 관전하면 이번 주말 만남에 가지 않아요.');
     return <WeekendRace cash={game.account.cash} appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }

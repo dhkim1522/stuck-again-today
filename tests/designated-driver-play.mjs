@@ -5,6 +5,7 @@ import { access } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
+import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
 
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
@@ -54,7 +55,7 @@ try {
   });
   browser = await launch({ width: 390, height: 844, port });
   await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `Date.now = () => ${Date.now()} + Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0)`,
+    source: `(${observeAudio})(); Date.now = () => ${Date.now()} + Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0)`,
   });
 
   const normal = await start({ runId: 'friday-drive', showSettlement: true, appointment: true });
@@ -73,11 +74,13 @@ try {
   await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '주행 그림이 내려받아짐');
   assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
     normal.rain ? /designated-driver-night\.webp/ : /designated-driver-night-clear\.webp/);
+  await waitFor('audioNotes.filter(n => n.kind === "effect" && n.rate === 520 && n.scene === "drive").length === 1', '주행 그림이 뜬 뒤 한 번만 깜빡이');
   await waitFor('document.activeElement?.innerText === "정산 바로 보기"', '주행 건너뛰기 초점');
   await waitFor(`!document.querySelector('${drive} .clock').innerText.startsWith('20:00')`, '주행 중 게임 시계 경과');
   await browser.shot(resolve(shots, 'drive-390.png'));
   await press('정산 바로 보기', drive);
   await verifyReceipt(normal, '390');
+  assert.equal(await cueCount(1047, 'drive-receipt'), 1, '실제로 들어온 대리운전 입금을 한 번 확인');
   await press('확인', receipt);
   await waitFor('document.activeElement?.innerText === "잠자기"', '정산 뒤 잠자기 초점');
   assert.equal(await browser.eval(`!!document.querySelector('${offer}')`), false);
@@ -121,6 +124,8 @@ try {
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
   await reopen();
   await verifyReceipt(narrow, undefined, '새로고침 후 미확인 정산');
+  assert.equal(await cueCount(1047), 0, '다시 연 대리운전 영수증은 입금음을 반복하지 않음');
+  assert.equal(await cueCount(520), 0, '다시 연 대리운전 영수증에는 깜빡이가 없음');
   await browser.eval(`sessionStorage.setItem('${elapsedKey}', '1450000')`);
   await reopen();
   await verifyReceipt(narrow, undefined, '다음 거래일 복귀 때 미확인 정산');
@@ -146,6 +151,8 @@ try {
   await press('대리운전 한 건', offer);
   await verifyReceipt(late, undefined, '동작 줄이기에서 즉시 정산');
   assert.equal(await browser.eval(`!!document.querySelector('${drive}')`), false);
+  assert.equal(await cueCount(520), 0, '동작 줄이기로 주행 장면을 건너뛰면 깜빡이가 없음');
+  assert.equal(await cueCount(1047, 'drive-receipt'), 1, '동작 줄이기에서도 확정 입금음');
   await browser.eval(`sessionStorage.setItem('${elapsedKey}', '400000000')`);
   await reopen();
   await verifyReceipt(late, undefined, '장 마감 전환보다 미확인 정산 우선');
@@ -173,6 +180,10 @@ try {
   browser?.close();
   await app?.close();
   await fixtures?.close();
+}
+
+async function cueCount(rate, scene) {
+  return browser.eval(`audioNotes.filter(note => note.kind === 'effect' && note.rate === ${rate} ${scene ? `&& note.scene === ${JSON.stringify(scene)}` : ''}).length`);
 }
 
 async function waitFor(expression, label) {

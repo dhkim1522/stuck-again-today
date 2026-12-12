@@ -7,6 +7,8 @@ import { investProfit, ownStocks, portfolio } from '../engine/player.ts';
 import { world, type Game } from './game.ts';
 import type { ChatMessage, Friend, FriendSnapshot } from './social.ts';
 
+export { iGa, josa } from './format.ts';
+
 /** 아바타 바탕색 8가지 (서버는 번호 0~7로 준다) */
 export const AVATAR_COLORS = ['#f6aaa2', '#a8dcae', '#9ccbec', '#fcd58e', '#e8b4dc', '#cdbcf0', '#f0c4a0', '#b8e0d8'];
 
@@ -79,16 +81,4 @@ export function threadOf(list: ChatMessage[], now = Date.now()): ({ day: string 
 export function friendOrder(list: Friend[]): Friend[] {
   const rank = (f: Friend) => (!f.pub ? 3 : f.online ? 0 : f.seen != null ? 1 : 2);
   return [...list].sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? b.seen! - a.seen! : 0) || a.added - b.added);
-}
-
-/** 받침이 있으면 a, 없으면 b ("은빈과"/"건우와", "은빈을"/"건우를") */
-export function josa(name: string, a: string, b: string): string {
-  const c = name.charCodeAt(name.length - 1) - 0xac00;
-  return name + (c >= 0 && c < 11172 && c % 28 ? a : b);
-}
-
-/** 이름 뒤의 이/가 (받침이 있으면 이) */
-export function iGa(name: string): string {
-  const c = name.charCodeAt(name.length - 1) - 0xac00;
-  return c >= 0 && c < 11172 && c % 28 !== 0 ? '이' : '가';
 }

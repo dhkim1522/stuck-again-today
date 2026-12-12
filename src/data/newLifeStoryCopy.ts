@@ -19,7 +19,7 @@ export const NEW_LIFE_CARDS = {
     text: '가게 앞에서 골목을 향해 휴대폰을 든다. 안내에 적힌 모임 사람들과 걸어도, 혼자 찍어도 된다.',
     art: 'photo-story', weekend: true, appointment: true, requires: ['photo-invitation:plan'],
     warning: '이번 주말에 동네 사진을 찍기로 했어요.',
-    missed: '토요일에 사진을 찍으러 가기로 했지만 그 약속은 지나갔다.',
+    missed: '사진을 찍으러 가지 못한 채 토요일이 지나갔다.',
     choices: {
       solo: { label: '혼자 골목을 찍는다', fact: '토요일에 혼자 골목과 가게를 사진으로 남겼다.', kind: 'activity', minutes: 60, place: 'photo-solo' },
       group: { label: '모임과 함께 걷는다', fact: '토요일에 사진 모임과 골목을 걸으며 가게를 찍었다.', kind: 'activity', minutes: 60, place: 'photo-group' },
@@ -62,7 +62,7 @@ export const NEW_LIFE_CARDS = {
     text: '휴대폰을 정리하다 예전에 남긴 동네 사진을 발견한다. 지금의 골목은 어떤 모습일까.',
     art: 'photo-story', requires: ['photo-outing:solo', 'photo-outing:group', 'photo-return:shoot'],
     choices: {
-      revisit: { label: '골목에 다시 가 찍는다', fact: '예전 사진을 찍었던 골목에서 한 장을 더 찍고 두 사진을 나란히 봤다.', kind: 'activity', minutes: 60 },
+      revisit: { label: '골목에 다시 가서 사진을 찍는다', fact: '예전 사진을 찍었던 골목에서 한 장을 더 찍고 두 사진을 나란히 봤다.', kind: 'activity', minutes: 60 },
       look: { label: '사진을 더 살펴본다', fact: '예전에 찍어 둔 동네 사진을 천천히 살펴봤다.', kind: 'activity', minutes: 15 },
     },
   },
@@ -122,12 +122,12 @@ export const NEW_LIFE_CARDS = {
   'dinner-reconnect': {
     age: 35, story: 'coworker-dinner', person: 'first-day-coworker',
     start: { date: '05-09' }, minute: 18 * 60, days: 5, requires: ['coworker-dinner:attended'],
-    title: '다시 온 저녁 연락',
+    title: '동기에게 온 연락',
     text: '예전에 같이 저녁을 먹었던 동기에게 연락이 온다. 그날 불판 사진을 아직 가지고 있느냐고 묻는다.',
     art: 'dinner-story',
     choices: {
       reply: { label: '안부를 보낸다', fact: '예전에 같이 저녁을 먹은 동기와 오랜만에 안부를 나눴다.' },
-      read: { label: '읽고 둔다', fact: '예전에 같이 저녁을 먹은 동기의 연락을 읽어 뒀다.' },
+      read: { label: '읽고 넘긴다', fact: '예전에 같이 저녁을 먹은 동기의 연락을 읽어 뒀다.' },
     },
   },
   'dinner-midlife': {
@@ -155,13 +155,13 @@ export const NEW_LIFE_CARDS = {
   'dinner-later': {
     age: 67, story: 'coworker-dinner', person: 'first-day-coworker',
     start: { date: '06-12' }, minute: 18 * 60, days: 5,
-    title: '한 번 더 저녁',
+    title: '다시 저녁을 먹을까',
     text: '예전에 저녁을 함께 먹었던 동기에게서 연락이 온다. 오랜만에 식탁에 마주 앉거나 짧게 안부를 전할 수 있다.',
     art: 'dinner-story', requires: ['dinner-retirement:message', 'dinner-midlife:send'],
     choices: {
       meet: { label: '함께 저녁을 먹는다', fact: '오래전 동기와 다시 식탁에 마주 앉아 저녁을 먹었다.', kind: 'activity', minutes: 60, cost: 18_000 },
       message: { label: '안부를 전한다', fact: '오래전 동기에게 짧게 안부를 전했다.' },
-      read: { label: '읽고 둔다', fact: '오래전 동기의 연락을 읽어 두었다.' },
+      read: { label: '읽고 넘긴다', fact: '오래전 동기의 연락을 읽어 두었다.' },
     },
   },
 } as const;
@@ -169,7 +169,7 @@ export const NEW_LIFE_CARDS = {
 export const NEW_LIFE_INTERLUDE_COPY: Record<string, string> = {
   'photo-outing:solo': '토요일에 혼자 골목을 걸으며 가게를 사진에 담았다.',
   'photo-outing:group': '사진 모임과 골목을 걸으며 가게를 찍었다.',
-  'photo-outing:missed': '사진을 찍으러 가기로 했던 토요일은 지나갔다.',
+  'photo-outing:missed': '사진을 찍으러 가지 못한 채 토요일이 지나갔다.',
   'photo-return:shoot': '달라진 골목에 다시 서서 지금의 풍경을 찍었다.',
   'photo-closing:shoot': '문을 닫기 전, 동네 가게를 사진으로 남겼다.',
   'photo-last-commute:shoot': '마지막 출근을 앞두고 익숙한 골목을 다시 사진에 담았다.',

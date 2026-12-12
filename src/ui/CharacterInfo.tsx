@@ -9,10 +9,10 @@ import { wardrobeLabel } from './WardrobeOptions.tsx';
 import './character-info.css';
 
 const MOOD_LABELS: Record<CharacterMood, string> = {
-  'very-happy': '매우 좋음',
-  happy: '약간 좋음',
-  calm: '보통',
-  sad: '약간 슬픔',
+  'very-happy': '매우 기쁨',
+  happy: '기쁨',
+  calm: '평온',
+  sad: '슬픔',
   'very-sad': '매우 슬픔',
 };
 
@@ -53,7 +53,7 @@ export function CharacterInfo({ game, t, mood, line, onOpenWardrobe, wardrobeBut
       <ActionButton className="character-info-wardrobe" textSize="small" ref={wardrobeButton} aria-haspopup="dialog"
         onClick={onOpenWardrobe}>옷장 열기</ActionButton>
       <section className="character-day">
-        <h2>오늘의 한줄평</h2>
+        <h2>오늘의 한 줄 평</h2>
         <p>{line}</p>
       </section>
     </div>

@@ -74,18 +74,18 @@ export interface FirstDayStep {
 }
 
 export const FIRST_DAY: FirstDayStep[] = [
-  { id: 'work', stage: 1, when: '오프닝 뒤 처음 아침 연출이 끝나고 출근하기 단추가 보일 때(07:00~08:00)', target: '출근하기 단추', text: '출근하기를 누르면 장이 열리는 8시로 가요.', until: '출근하기를 누름. 누르지 않고 08:00이 지나도 다음으로' },
+  { id: 'work', stage: 1, when: '오프닝 뒤 처음 아침 연출이 끝나고 출근하기 단추가 보일 때(07:00~08:00)', target: '출근하기 단추', text: '‘출근하기’를 누르면 오전 8시로 넘어가요.', until: '출근하기를 누름. 누르지 않고 08:00이 지나도 다음으로' },
   { id: 'phone', stage: 2, when: '장이 열려 있고 주식이 닫혀 있을 때', target: '화면 아래 총 자산 영역', text: '화면 아래 총 자산을 누르면 주식이 열려요.', until: '주식이 열림' },
   { id: 'discover', stage: 3, when: '폰이 열렸고 발견 탭이 아닐 때', target: '아래 탭의 발견', text: '발견에 종목 100개가 모여 있어요.', until: '발견 탭을 엶' },
   { id: 'pick', stage: 3, when: '발견 탭의 목록', target: '목록 맨 위 세 줄', text: '끌리는 종목을 하나 눌러요. 이름만 보고 골라도 돼요.', until: '종목 화면이 열림(찾기로 연 종목도)' },
   { id: 'buy', stage: 4, when: '종목 화면, 첫 매수 전', target: '매수 단추', text: '매수를 눌러요. 생애 첫 매수예요.', until: '주문 화면이 열림' },
-  { id: 'qty', stage: 4, when: '주문 화면, 살 수량이 비어 있거나 주문할 수 없을 때', target: '수량 입력과 10% · 25% · 50% · 최대 줄', text: '몇 주 살지 입력해요. 10%처럼 빠른 수량을 골라도 돼요.', until: '매수할 수 있는 수량을 고름' },
+  { id: 'qty', stage: 4, when: '주문 화면, 살 수량이 비어 있거나 주문할 수 없을 때', target: '수량 입력과 10% · 25% · 50% · 최대 줄', text: '매수할 수량을 입력하거나 최대 수량의 10%·25%·50%를 골라요.', until: '매수할 수 있는 수량을 고름' },
   { id: 'confirm', stage: 4, when: '주문 화면, 수량 1주 이상', target: '아래 "N주 매수" 단추', text: '누르면 바로 체결돼요.', until: '체결(체결 화면의 확인은 따라 하기 없이 그대로)' },
-  { id: 'wait', stage: 5, when: '체결 화면을 닫고 돌아온 종목 화면', target: '내 보유 카드', text: '샀어요. 이제 기다리면 돼요.', until: '다음 버튼을 누름', tap: true },
+  { id: 'wait', stage: 5, when: '체결 화면을 닫고 돌아온 종목 화면', target: '보유 현황 카드', text: '샀어요. 이제 기다리면 돼요.', until: '다음 버튼을 누름', tap: true },
   { id: 'clock', stage: 5, when: 'wait 바로 다음', target: '왼쪽 위 시계', text: '저녁 8시가 되면 오늘 하루를 결산해 줘요.', until: '다음 버튼을 누름', tap: true },
   { id: 'close', stage: 5, when: '배속 단계 차례인데 주식이 열려 있을 때', target: '주식 닫기', text: '주식을 닫으면 배속 버튼이 보여요.', until: '주식을 닫음. 그러면 배속 단계' },
   { id: 'speed', stage: 5, when: 'clock 다음, 장면에서 배속 단추가 보일 때', target: '시계 아래 배속 단추', text: '이 버튼을 누르면 x1 → x2 → x4로 바뀌어요.', until: '다음 버튼을 누름. 그 뒤 결산까지 말풍선 없음', tap: true },
-  { id: 'settle', stage: 6, when: '첫 매수 뒤 처음 뜬 20:00 결산', target: '오늘의 한 줄 칸', text: '오늘의 한 줄은 게임이 써 줘요. 다 보면 닫아요.', until: '결산을 닫음' },
+  { id: 'settle', stage: 6, when: '첫 매수 뒤 처음 뜬 20:00 결산', target: '오늘의 한 줄 칸', text: '다 봤으면 ‘닫기’를 눌러요.', until: '결산을 닫음' },
   { id: 'closeSleep', stage: 7, when: '결산을 닫았는데 주식이 열려 있어 잠자기 단추가 안 보일 때', target: '주식 닫기', text: '주식을 닫으면 잠자기 버튼이 보여요.', until: '주식을 닫음. 그러면 잠자기 단계' },
   { id: 'sleep', stage: 7, when: '결산을 닫은 뒤 잠자기 단추가 보일 때(알림 받을까요 창이 뜨면 그 뒤)', target: '잠자기 단추', text: '자고 싶을 때 누르면 내일 아침 7시예요.', until: '잠자기를 누름, 또는 02:00에 저절로 잠듦. 여기서 따라 하기 끝' },
 ];

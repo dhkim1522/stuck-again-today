@@ -2,7 +2,7 @@
 export const shareholderStoryCopy = {
   announcement: {
     title: '영화공장, 할인 상영 관객 증가',
-    text: '영화공장이 할인 상영 관객이 늘어난 것으로 잠정 집계됐다고 밝혔다. 주주총회 일정도 공개됐다.',
+    text: '영화공장은 잠정 집계에서 할인 상영 관객이 늘었다고 밝혔다. 주주총회 일정도 공개했다.',
   },
   reservation: {
     title: '주총에 가는 날',
@@ -10,10 +10,10 @@ export const shareholderStoryCopy = {
     dateLabel: '주총 일시',
     conditionLabel: '참석 조건',
     ineligible: '참석 조건 미충족',
-    choices: { reserve: '주총 시간 예약', skip: '넘기기' },
-    reserved: '주총 시간을 예약했다.',
+    choices: { reserve: '주총 참석 예약', skip: '넘기기' },
+    reserved: '주총 참석을 예약했다.',
     skipped: '이번 주총은 예약하지 않았다.',
-    condition: (date: string) => `${date} 직전 영화공장 1주 이상`,
+    condition: (date: string) => `${date} 직전에 영화공장 1주 이상 보유`,
   },
   meeting: {
     title: '주총 접수대 앞에서',

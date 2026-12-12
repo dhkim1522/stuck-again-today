@@ -5,14 +5,22 @@ import { historyDay } from '../engine/marketHistory.ts';
 import type { GameWorld } from '../engine/player.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { pct, won } from './format.ts';
+import { displayMarketNews } from './marketArticle.ts';
 
 const publicationMinute = TIME.regularClose + 1;
+
+/** 원 기사와 주주 공시를 읽는 화면에서 쓰는 기사. 마감 후속 보도는 이 목록에 합성하지 않는다. */
+export function sourceDayNews(
+  world: GameWorld, day: number, news = (historyDay(world, day) ?? world.day(day)).news,
+): readonly NewsItem[] {
+  return chapterDayNews(world, day, news).map(item => displayMarketNews(item, world));
+}
 
 /** 기사 화면의 공개 목록. 거래·계좌 검증은 기존 시장 기사로 같은 상태를 재생한다. */
 export function publishedDayNews(world: GameWorld, day: number, through = Infinity): readonly NewsItem[] {
   const market = historyDay(world, day) ?? world.day(day);
   const { date } = market;
-  const published = chapterDayNews(world, day, market.news)
+  const published = sourceDayNews(world, day, market.news)
     .filter(item => item.date < date || (item.date === date && item.minute <= through));
   if (through < publicationMinute || day === 0) return published;
 

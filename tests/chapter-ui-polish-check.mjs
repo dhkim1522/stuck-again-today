@@ -201,7 +201,7 @@ async function checkEmptyAndNews(page, width, fixture, at) {
     await tap(page, '.news-actions button', '닫기');
     await waitFor(page, `!${select('.modal.nw')}`, '뉴스로 복귀');
   }
-  await tap(page, '.news-feed .ui-filter-group button', '내 종목만');
+  await tap(page, '.news-feed .ui-filter-group button', '내 종목 관련');
   await capture(page, `${width}-empty-news-filter`);
   await tap(page, `.news-feed ${empty} button`, '전체 뉴스 보기');
   assert.equal(await page.eval(`document.activeElement.textContent.trim() === '전체' &&

@@ -24,7 +24,7 @@ function AppointmentRow({ item, isToday }: { item: Appointment; isToday?: boolea
         <time dateTime={item.date}>{dateLabel(item.date)}</time>
         {item.minute === undefined ? '시간 미정'
           : <time dateTime={publicationDateTime({ date: item.date, minute: item.minute })}>{formatMinute(item.minute)}부터</time>}
-        {isToday && 'availableDate' in item && item.availableDate !== item.date && <span>오늘 선택 가능</span>}
+        {isToday && 'availableDate' in item && item.availableDate !== item.date && <span>오늘 밤에 선택 가능</span>}
       </div>
     </li>
   );

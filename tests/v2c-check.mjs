@@ -36,7 +36,7 @@ try {
   }
   for (const h of ['#1930-moment-bigloss-open-still', '#1930-moment-bigwin-open-still']) {
     const t = await one(h, h.split('-')[2] + '-open', 1800, 2500);
-    const i = t.indexOf('주문 가능');
+    const i = t.indexOf('주문에 쓸 현금');
     console.log('==', h, i >= 0 ? t.slice(i, i + 40) : t.slice(0, 300));
   }
   for (const [h, n] of [['#0745-drive-still', 'drive-0745'], ['#1830-drive-d1-hold-still', 'drive-1830-hold'], ['#0745-d12-drive-still', 'drive-winter'], ['#1830-drive-d1-still', 'drive-1830']]) {

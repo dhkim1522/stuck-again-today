@@ -2,7 +2,7 @@
 export const WEEKEND_PLACES = {
   racecourse: {
     title: '경마장 가기',
-    description: '한 경주에 참여하거나 관전하기',
+    description: '한 경주에 베팅하거나 관전하기',
     result: '경마장에서 한 경주를 보고 돌아왔다.',
   },
   home: {

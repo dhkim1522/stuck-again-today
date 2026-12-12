@@ -67,7 +67,7 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
       expect(ending.facts.map(f => f.id).sort()).toEqual([
         'blind-date-offer-missed', 'career.retired', HOUSEHOLD_FINAL, 'reunion-offer:missed', 'running-offer:missed',
       ]);
-      expect(ending.facts.at(-1)?.text).toContain('마지막 주간에 직접 체결한 주문은 없었다.');
+      expect(ending.facts.at(-1)?.text).toContain('마지막 주에 직접 체결한 주문은 없었다.');
       expect(ending.chapters.map(c => c.date)).toEqual(dates.map(([, lastDate]) => lastDate));
       return;
     }

@@ -1,7 +1,7 @@
-// 간단 가입·복구 코드·지문 로그인 권유·로그인·새 비밀번호 (V3-3, 기획서 7장 "계정", 시안 docs/pixel/lottery.src.html #signup …).
+// 간단 가입·복구 코드·기기 인증 로그인 권유·로그인·새 비밀번호 (V3-3, 기획서 7장 "계정", 시안 docs/pixel/lottery.src.html #signup …).
 // 처음엔 로그인 없이 시작하고, 친구 칸·친구 추가를 처음 누를 때 간단 가입: 아이디(로그인용)·닉네임(친구에게 보이는 이름)·비밀번호, 이메일 없음.
 // 검사 규칙은 src/net/validate.ts(서버와 같은 규칙).
-// 가입하면 복구 코드를 한 번 보여 주고, 브라우저에서 지문 로그인(패스키)을 쓸 수 있으면 권한다.
+// 가입하면 복구 코드를 한 번 보여 주고, 브라우저에서 기기 인증(패스키)을 쓸 수 있으면 권한다.
 // 서버 쪽 일은 social.ts만 부른다.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -25,7 +25,7 @@ const DEV_RECOVERY = 'K7QM2X9PW4TB';
 
 /**
  * 계정 창. start부터 시작해 다 되면 onDone(가입·로그인 뒤 처음 누르려던 곳으로), 닫으면 onClose.
- * 가입 → 복구 코드 → (지문 권유) → 끝. 로그인 → 끝, 비밀번호를 잊었어요 → 새 비밀번호 → 로그인.
+ * 가입 → 복구 코드 → (기기 인증 권유) → 끝. 로그인 → 끝, 비밀번호를 잊었어요 → 새 비밀번호 → 로그인.
  */
 export function AccountFlow({ start, onDone, onClose, account }: {
   start: AccountStep; onDone: () => void; onClose: () => void; account?: AccountActions;
@@ -69,7 +69,7 @@ export function AccountFlow({ start, onDone, onClose, account }: {
   else if (step === 'login') body = <Login actions={actions} onClose={close} onReset={() => setStep('reset')} onDone={finish}
     onSignup={account ? () => setStep('signup') : undefined} />;
   else body = <Reset actions={actions} onBack={() => setStep('login')} />;
-  const label = { signup: '간단 가입', recovery: '복구 코드', passkey: '지문 로그인', login: '로그인', reset: '비밀번호 다시 정하기' }[step];
+  const label = { signup: '간단 가입', recovery: '복구 코드', passkey: '기기 인증으로 로그인', login: '로그인', reset: '비밀번호 다시 정하기' }[step];
   return (
     <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}
       onKeyDown={account ? event => { if (event.key === 'Escape') scrim(); } : undefined}>
@@ -98,7 +98,10 @@ function Lab({ name, note }: { name: string; note?: string }) {
 }
 
 /** 서버 사정을 알리는 짧은 글 (결과를 알리는 말) */
-const TROUBLE: Record<NetTrouble, string> = { offline: '연결이 안 돼요 · 잠시 뒤에 다시', locked: '여러 번 틀려서 15분 동안 막혔어요' };
+const TROUBLE: Record<NetTrouble, string> = {
+  offline: '연결할 수 없어요. 잠시 후 다시 시도해 주세요.',
+  locked: '입력 시도가 너무 많아요. 15분 후 다시 시도해 주세요.',
+};
 
 /** 칸 아래 짧은 오류 글 (없으면 자리를 차지하지 않는다) */
 const Warn = ({ text }: { text: string | null }) => (text ? <span className="t9 ac-warn">{text}</span> : null);
@@ -170,7 +173,7 @@ function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
       <input className="ac-field px6 t11" maxLength={12} placeholder="이름" autoComplete="nickname" aria-label="닉네임" value={nick} onChange={(e) => setNick(e.target.value)} />
       <Warn text={nickErr} />
       <Lab name="비밀번호" />
-      <input className="ac-field px6 t11" type="password" placeholder="8자 이상" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} />
+      <input className="ac-field px6 t11" type="password" placeholder="8~64자" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} />
       <Warn text={pwErr} />
       <Lab name="비밀번호 확인" />
       <input className="ac-field px6 t11" type="password" autoComplete="new-password" aria-label="비밀번호 확인" value={pw2} onChange={(e) => setPw2(e.target.value)} />
@@ -219,9 +222,7 @@ function Passkey({ actions, onDone }: { actions: AccountActions; onDone: () => v
     <>
       <Icon name="fingerprint" size={64} className="ac-fp" />
       <h1 className="t11b title">
-        이 기기에서는 지문으로
-        <br />
-        로그인할까요?
+        다음부터 기기 인증으로 로그인할까요?
       </h1>
       <ActionRow className="ac-btns">
         <ActionButton onClick={onDone}>
@@ -281,7 +282,7 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
       {actions.hasPasskey() && (
         <ActionButton className="ac-fpbtn" disabled={busy} onClick={() => void go(true)}>
           <Icon name="fingerprint" size={26} />
-          지문으로 로그인
+          기기 인증으로 로그인
         </ActionButton>
       )}
       <TextButton disabled={busy} onClick={onReset}>
@@ -327,7 +328,7 @@ function Reset({ actions, onBack }: { actions: AccountActions; onBack: () => voi
         onChange={(e) => (setCode(spaced(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 12))), setWrong(false))}
       />
       <Lab name="비밀번호" />
-      <input className="ac-field px6 t11" type="password" placeholder="8자 이상" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
+      <input className="ac-field px6 t11" type="password" placeholder="8~64자" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       <Warn text={pw ? checkPassword(pw, id) : null} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 복구 코드가 달라요' : TROUBLE[wrong]}</span>}
       <ActionButton type="submit" variant="primary" className="ac-go" disabled={!ok}>

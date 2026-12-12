@@ -1,5 +1,5 @@
-// 내 주식 탭(내 투자, 주문 가능, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
-// 내 투자와 주문 가능은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
+// 내 주식 탭(내 투자, 주문에 쓸 현금, 보유·관심)과 발견 탭(찾기, 업종 줄, 모든 종목)의 목록.
+// 내 투자와 주문에 쓸 현금은 목록과 함께 밀려 올라가고, 고르기 줄은 위에 붙어 남는다.
 
 import type { NewsEntry } from './news.ts';
 import { detailedNewsAffectsStock } from './newsImpact.ts';
@@ -132,7 +132,7 @@ function SortButton({ up, byReturn, onClick }: { up: boolean; byReturn?: boolean
   );
 }
 
-/** 내 주식 탭: 내 것만 (내 투자, 주문 가능, 보유·관심). 모든 종목은 발견 탭 */
+/** 내 주식 탭: 내 것만 (내 투자, 주문에 쓸 현금, 보유·관심). 모든 종목은 발견 탭 */
 export function MineList({
   game,
   t,
@@ -196,7 +196,7 @@ export function MineList({
 
   const orderAvailable = (
     <>
-      <span className="sub">주문 가능</span>
+      <span className="sub">주문에 쓸 현금</span>
       <strong>{won(availableCash(a))}원</strong>
     </>
   );

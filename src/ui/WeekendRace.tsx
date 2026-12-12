@@ -134,7 +134,7 @@ export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFini
       </ul>}
       <div className="weekend-race-status" role="status" aria-live="polite">
         {pending ? '경주를 저장하고 있어요.' : failure === 'save' ? '경주를 저장하지 못했어요. 다시 선택해 주세요.' :
-          failure === 'expired' ? '주말 선택이 끝났어요. 뒤로 가면 현재 시각으로 돌아가요.' : null}
+          failure === 'expired' ? '주말이 지나 경주를 시작할 수 없어요. ‘뒤로’를 눌러 주세요.' : null}
       </div>
     </>
   );

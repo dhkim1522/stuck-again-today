@@ -115,7 +115,7 @@ try {
   await tapEl('.sheet button.row', 0, 900);
   await waitBubble('매수를 눌러요');
   await tapEl('.sheet .act.buy', 0, 900);
-  check(await waitBubble('몇 주 살지'), '주문 화면이면 수량 단계');
+  check(await waitBubble('매수할 수량'), '주문 화면이면 수량 단계');
   await snap('qty', '4 수량');
   check(await c.eval(`!document.querySelector('.sheet .over .pay')`), '따라 하기 동안 주문 화면에 신용 고르기 없음');
   await c.eval(`[...document.querySelectorAll('.sheet .over .pct button')][0].click()`);

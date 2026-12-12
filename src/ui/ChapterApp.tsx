@@ -231,13 +231,13 @@ export default function ChapterApp() {
     {problem || screen === 'loading' ? (
       <main className="view lobby"><Panel className="lobby-actions chapter-save-status">
         <p className="t11" role={problem ? 'alert' : 'status'}>
-          {!problem ? '기록을 읽고 있어요.' : problem === 'conflict' ? '더 최근에 저장된 기록이 있어요.' :
+          {!problem ? '저장 기록을 불러오고 있어요.' : problem === 'conflict' ? '더 최근에 저장된 기록이 있어요.' :
             problem === 'corrupt' || problem === 'unsupportedChapter' || problem === 'unsupportedVersion'
               ? '이 버전에서 기록을 열 수 없어요.' : '기록을 저장하거나 읽을 수 없어요.'}
         </p>
         {problem && <ActionButton onClick={() => {
           setProblem(null); setStage(null); setScreen('loading'); setAttempt(n => n + 1);
-        }}>{problem === 'conflict' ? '최신 기록 불러오기' : '기록 다시 읽기'}</ActionButton>}
+        }}>{problem === 'conflict' ? '최신 기록 불러오기' : '기록 다시 불러오기'}</ActionButton>}
       </Panel></main>
     ) : intro && screen === 'intro' ? (
       intro.progress.phase === 'prologue' ? <Opening name={intro.name} onDone={finishPrologue} /> : (

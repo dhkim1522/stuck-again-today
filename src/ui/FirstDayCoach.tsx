@@ -213,7 +213,7 @@ export function FirstDayCoach({
   if (!step || !rect) return null;
   const s = stepOf(step);
   let message = s.text;
-  if (chapterEdition && step === 'phone') message = '화면 아래 주식 띠를 누르면 주식이 열려요.';
+  if (chapterEdition && step === 'phone') message = '화면 아래 ‘내 투자’를 누르면 주식이 열려요.';
   if (chapterEdition && step === 'speed') message = CHAPTER_SPEED_GUIDE;
   const below = rect.y + rect.h / 2 < height / 2;
   const top = even(Math.max(12, Math.min(height - bh - 12, below ? rect.y + rect.h + 26 : rect.y - 26 - bh)));

@@ -11,6 +11,7 @@ import { WcCut } from './EventModal.tsx';
 import { dateLabel, newsTag } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
+import { displayMarketArticle } from './marketArticle.ts';
 import { CompactFilterButton, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
 import { eventImageUrl, loadLegacyScene, type WcScene } from './watercolor.ts';
 import './dex.css';
@@ -252,7 +253,7 @@ function DexDetail({ id, d, onClose }: { id: string; d: DexEntry; onClose: () =>
                   {seen ? (
                     <>
                       <span className={`tag px6 t9${newsTag(en.tag)}`}>{en.tag}</span>
-                      <span className="t9 tt">{fill(en.title)}</span>
+                      <span className="t9 tt">{displayMarketArticle({ template: id, stage: en.k, title: fill(en.title) }, stock || '○○').title}</span>
                     </>
                   ) : (
                     <span className="t9 tt dim-t">아직 못 본 결말</span>

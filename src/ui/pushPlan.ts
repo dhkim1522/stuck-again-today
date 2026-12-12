@@ -15,6 +15,7 @@ import type { PushItem } from '../net/types.ts';
 import { pct, won } from './format.ts';
 import { now, world, type Game } from './game.ts';
 import { quote, stockOf } from './market.ts';
+import { displayMarketArticle } from './marketArticle.ts';
 import { marginCallText, marginShortText } from './credit.ts';
 
 /** 얼마나 앞까지: 현실 시간(시간)과 거래일 수 중 먼저 닿는 쪽, 줄 수 (서버 rules.ts PUSH.items보다 작게) */
@@ -58,7 +59,9 @@ export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
       for (const x of world.day(d).news) {
         if (x.date !== date || !x.stock || !held.includes(x.stock) || (x.tag !== '소문' && x.tag !== '공식 발표')) continue;
         if (x.minute <= TIME.wakeMinute || x.minute >= TIME.forcedSleepMinute) continue;
-        add({ day: d, minute: x.minute }, `n:${x.id}`, 'news', fillNotice(NOTICES.news, { stock: stockOf(x.stock).name, tag: x.tag, title: x.title }));
+        const stock = stockOf(x.stock).name;
+        const { title } = displayMarketArticle(x, stock);
+        add({ day: d, minute: x.minute }, `n:${x.id}`, 'news', fillNotice(NOTICES.news, { stock, tag: x.tag, title }));
       }
       // 보유 종목 ±10%·상한가·하한가: 장이 열린 동안 처음 닿은 때
       for (const id of held) {

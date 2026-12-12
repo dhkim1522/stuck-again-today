@@ -71,7 +71,7 @@ const fixtures: Fixture[] = [
   {
     label: '첫 만남 뒤 두 번째 약속을 놓침',
     age: 29, facts: [...met, relation('contact-yes', 29, '2026-01-19'), relation('tea-missed', 29, '2026-01-21', 'result')],
-    text: ['첫 만남 뒤 다시 보기로 했지만 두 번째 약속은 이루어지지 않았다.', '그해에도 아침 전철은 늘 붐볐다.'],
+    text: ['첫 만남 뒤 다시 보기로 했지만 약속한 날 만나지 못했다.', '그해에도 아침 전철은 늘 붐볐다.'],
     art: ['emptyCafe.webp', 'platform.webp'],
   },
   {

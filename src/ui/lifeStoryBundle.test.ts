@@ -293,9 +293,9 @@ it('살림 카드가 실제 월세·현금·손익을 읽고 마지막 주 주�
   expect(card()).toMatch(/850,000원.*−123,000원.*매매한 기록/);
   game.account.everBought = true;
   game.account.realized = -23_000;
-  expect(card()).toContain('23,000원 손실');
+  expect(card()).toContain('이번 장에서 투자로 23,000원을 잃었다.');
   game.account.realized = 14_500;
-  expect(card()).toContain('14,500원 수익');
+  expect(card()).toContain('이번 장에서 투자로 14,500원을 벌었다.');
   game.account.realized = 0;
   expect(card()).toContain('투자 손익은 0원');
 
@@ -317,7 +317,7 @@ it('살림 카드가 실제 월세·현금·손익을 읽고 마지막 주 주�
   const receipt = { ...finalWeek.from, kind: 'buy' as const, amount: -100, stock: 'mirae-chips', qty: 1 };
   account.ledger.push(receipt);
   const after = finalHouseholdFact(last.game, account, { ...account, everBought: true, realized: 120, cash: 115_000 }, deadline.day)!;
-  expect(after.text).toContain('1건의 주문이 체결됐다.');
+  expect(after.text).toContain('마지막 주에 주문 1건이 체결됐다.');
   expect(after.text).toContain('투자 손익 120원, 정산 후 순자산 115,000원');
   expect(lifeStoryEnding([after])).toBe('오늘은 천천히 하루를 시작해도 된다.');
   const handover: LifeFact = { ...after, id: 'career-handover-share', storyId: 'career',
@@ -447,19 +447,24 @@ it('공개일 직전 1주로 예약하고 90분을 써서 참석한 결과를 �
   const arrived = reopen(writes.at(-1)!);
   expect(arrived.dailyArrival).toMatchObject({ at: offer.from, articles: [`${SHAREHOLDER_TEMPLATE}:announcement`] });
   expect(recentNews(offer.from, 1, game.world).flatMap(group => group.items)
-    .filter(entry => entry.item.template === SHAREHOLDER_TEMPLATE)).toHaveLength(1);
+    .filter(entry => entry.item.template === SHAREHOLDER_TEMPLATE)).toMatchObject([{
+    item: {
+      body: '영화공장은 잠정 집계에서 할인 상영 관객이 늘었다고 밝혔다. 주주총회 일정도 공개했다.',
+    },
+  }]);
   const choices = bundleCardDetails(game, offer.from).find(card => card.id === offer.step)!;
   expect(choices.actions.map(action => action.choice)).toEqual(['reserve', 'read', 'skip']);
+  expect(choices.actions[0]).toMatchObject({ label: '주총 참석 예약' });
   expect(choices.text).toBe(shareholderCopy.reservation.text);
   expect(choices.details).toEqual([
     { label: '주총 일시', value: '4월 12일(월) 10:00', emphasis: true },
-    { label: '참석 조건', value: '4월 5일(월) 10:00 직전 영화공장 1주 이상' },
+    { label: '참석 조건', value: '4월 5일(월) 10:00 직전에 영화공장 1주 이상 보유' },
   ]);
   expect(choices.status).toBeUndefined();
   expect(bundleAppointments(game, offer.from)).toEqual([]);
   await chooseBundleCard(game, offer.step, 'reserve');
   expect(game.life!.facts).toMatchObject([{
-    id: SHAREHOLDER_BOOKED, kind: 'choice', text: expect.stringContaining('주총 일시 4월 12일(월) 10:00'),
+    id: SHAREHOLDER_BOOKED, kind: 'choice', text: expect.stringContaining('주총 참석을 예약했다. 주총 일시 4월 12일(월) 10:00'),
   }]);
   const meeting = window('shareholder-meeting')!;
   const booked = reopen(writes.at(-1)!);

@@ -1,4 +1,4 @@
-// 종목 화면과 주문: 지금 값, 차트, 내 보유, 최근 소식 한 줄, 매도·매수.
+// 종목 화면과 주문: 지금 값, 차트, 보유 현황, 최근 소식 한 줄, 매도·매수.
 // 매수·매도를 누르면 같은 시트 위로 주문 화면이 덮인다. 예약 주문 없이 지금 값에 바로 체결된다.
 // 시안: docs/pixel/stock.src.html. 매매 제한은 각 판의 거래 규칙을 따른다.
 
@@ -260,8 +260,8 @@ export function StockDetail({
             <StockChart key={id} id={id} name={q.stock.name} t={t} world={game.world} events={chartEvents}
               upToday={q.price >= q.base} covered={!!order || covered} />
           )}
-          <section className="hold stock-hold" aria-label="내 보유">
-            <h2 className="t11b">내 보유</h2>
+          <section className="hold stock-hold" aria-label="보유 현황">
+            <h2 className="t11b">보유 현황</h2>
             {h ? (
               <div className="holding-metrics">
                 <div className="kv">
@@ -466,7 +466,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
     fail ||
     (minus ? '현금이 부족해 매수할 수 없어요.' : '') ||
     zeroText ||
-    (invalid ? '수량은 정수로 입력해 주세요.' : '') ||
+    (invalid ? '1주 단위로 입력해 주세요.' : '') ||
     (over ? (isBuy ? `${credit ? '신용 한도가' : '현금이'} 모자라요.` : '보유 수량보다 많아요.') : '') ||
     (!isBuy && mx === 0 ? '매도할 주식이 없어요.' : '');
   const cost = qty * q.price;
@@ -524,7 +524,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
                 if (/[\r\n]/.test(event.clipboardData.getData('text').trim())) {
                   event.preventDefault();
                   edit('');
-                  setFail('수량은 정수로 입력해 주세요.');
+                  setFail('1주 단위로 입력해 주세요.');
                 }
               }}
               onKeyDown={(event) => {
@@ -545,7 +545,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
               </button>
             </div>
           ) : (
-            <div className="pct" role="group" aria-label="빠른 수량">
+            <div className="pct" role="group" aria-label="최대 수량 기준으로 고르기">
               {[
                 [0.1, '10%'],
                 [0.25, '25%'],

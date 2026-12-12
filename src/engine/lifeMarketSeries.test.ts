@@ -14,11 +14,11 @@ const { newsBetween, recentNews } = await import('../ui/news.ts');
 const chapters = lifeMarkets.map(market => openChapterMarket(market));
 const worlds = chapters.map(chapter => chapter.world);
 type ChapterWorld = (typeof worlds)[number];
-type StageTime = readonly [date: string, hour: number, minute: number, stage: string];
+type StageTime = readonly [date: string, hour: number, minute: number, stage: string, displayBody?: string];
 
 function checkStages(chapter: number, template: string, stages: readonly StageTime[]) {
   const world = worlds[chapter]!;
-  const articles = stages.map(([date, hour, minute, stage], index) => {
+  const articles = stages.map(([date, hour, minute, stage, displayBody], index) => {
     const day = world.calendar.indexOf(date);
     expect(day, date).toBeGreaterThanOrEqual(0);
     const before = { day, minute: hour * 60 + minute };
@@ -28,12 +28,14 @@ function checkStages(chapter: number, template: string, stages: readonly StageTi
     expect(headline, date).toHaveLength(1);
     const item = headline[0]!;
     expect(item).toMatchObject({ template, date, stage, minute: at.minute });
+    if (displayBody) expect(item.body).not.toBe(displayBody);
+    const entry = { day, item: { ...item, body: displayBody ?? item.body } };
     const published = newsBetween(before, at, world);
-    expect(published).toContainEqual({ day, item });
+    expect(published).toContainEqual(entry);
     expect(recentNews(before, 1, world).flatMap(group => group.items).some(entry => entry.item.id === item.id)).toBe(false);
     const queue = { world, seen: [], breaking: { day, minute: 7 * 60, ids: ['earlier-news'] } };
     expect(nextChapterBreakingAt(queue, day)).toBe(at.minute);
-    expect(published.filter(entry => inChapterBreakingQueue(queue, entry, at))).toEqual([{ day, item }]);
+    expect(published.filter(entry => inChapterBreakingQueue(queue, entry, at))).toEqual([entry]);
     expect(todayConditions(world, at).events.ongoing.some(story => story.story === item.story))
       .toBe(index < stages.length - 1);
     for (const stock of Object.values(source.stocks)) {
@@ -181,7 +183,8 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
   it('5. 이동 제한의 피해주와 수혜주가 엇갈리고 해제와 예약 회복이 다른 날 반영된다', () => {
     const [cutbacks, restrictions, easing, bookings] = checkStages(2, 'travel-reopening', [
       ['2042-03-04', 10, 20, 'cutbacks'], ['2042-03-06', 11, 45, 'restrictions'],
-      ['2042-03-13', 10, 20, 'easing'], ['2042-03-18', 11, 20, 'bookings'],
+      ['2042-03-13', 10, 20, 'easing', '이동 제한이 일부 풀리면서 여행·공연 업체들이 영업 재개를 준비하고 있다. 예약이 얼마나 늘지는 아직 알 수 없다.'],
+      ['2042-03-18', 11, 20, 'bookings'],
     ]);
     expect(cutbacks!.shift('jebi-air')).toBeLessThan(-0.05);
     expect(restrictions!.shift('jebi-air')).toBeLessThan(-0.15);
@@ -250,7 +253,8 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
   it('10. 휴장 기사가 날짜를 유지하고 재개장 첫 분에 피해주와 복구 관련주가 엇갈린다', () => {
     const world = worlds[4]!;
     const [closure, reopen] = checkStages(4, 'emergency-market-reopen', [
-      ['2064-08-27', 14, 20, 'closure'], ['2064-08-29', 8, 0, 'reopen'],
+      ['2064-08-27', 14, 20, 'closure'],
+      ['2064-08-29', 8, 0, 'reopen', '거래소가 설비 점검을 마치고 오늘 장을 다시 연다. 투자자들은 여행·유통업체와 복구 관련 업체가 각각 어떤 영향을 받을지 살피고 있다.'],
     ]);
     expect(world.calendar.indexOf('2064-08-28')).toBe(-1);
     expect(reopen!.at.day).toBe(closure!.at.day + 1);

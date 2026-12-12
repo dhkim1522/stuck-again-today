@@ -107,7 +107,7 @@ export const BUNDLE_CARDS = {
   'household-book-and-account': {
     age: 45, story: 'household', start: { date: '09-07' }, minute: 18 * 60, days: 4,
     title: '장부와 계좌',
-    text: '장부와 계좌를 나란히 켜 둔다.',
+    text: '장부를 펼치고 주식 계좌를 열어 둔다.',
     art: 'bills',
     choices: {
       record: { label: '두 숫자를 적는다', fact: '생활비와 투자 손익을 장부에 따로 적었다.' },
@@ -122,7 +122,7 @@ export const BUNDLE_CARDS = {
     requires: [FAMILY_VISIT, FAMILY_SHARE],
     choices: {
       reply: { label: '안부를 나눈다', fact: '다시 온 연락에 가족과 안부를 나눴다.', kind: 'activity', minutes: 15 },
-      read: { label: '읽고 둔다', fact: '가족이 보낸 안부를 읽어 뒀다.' },
+      read: { label: '읽고 넘긴다', fact: '가족이 보낸 안부를 읽어 뒀다.' },
     },
   },
   'neighbor-introduction': {
@@ -164,7 +164,7 @@ export const BUNDLE_CARDS = {
     requires: [NEIGHBOR_CONTACT],
     choices: {
       schedule: { label: '만날 일정을 잡는다', fact: '이웃과 공원에서 만나기로 했다.' },
-      read: { label: '읽고 둔다', fact: '공원에서 보자는 이웃의 연락을 읽고 일정을 잡지 않았다.' },
+      read: { label: '읽고 넘긴다', fact: '공원에서 보자는 이웃의 연락을 읽고 일정을 잡지 않았다.' },
       pass: { label: '이번에는 사양한다', fact: '공원에서 보자는 이웃의 연락에 이번에는 어렵다고 답했다.' },
     },
   },
@@ -182,7 +182,7 @@ export const BUNDLE_CARDS = {
   'neighbor-meeting': {
     age: 67, story: 'neighbor', person: 'neighbor', start: { date: '11-25' }, minute: 16 * 60 + 30, days: 0, untilMinute: 18 * 60 + 30,
     title: '이웃과 만나기',
-    text: '공원에서 이웃과 만나기로 한 날이다. 약속한 쪽으로 걸으면 화단 앞 벤치가 나온다.',
+    text: '오늘은 공원 화단 앞 벤치에서 이웃을 만나기로 한 날이다.',
     art: 'park',
     requires: [NEIGHBOR_BOOKED],
     appointment: true,
@@ -195,7 +195,7 @@ export const BUNDLE_CARDS = {
   [HOUSEHOLD_FINAL_CARD]: {
     age: 67, story: 'household', start: { beforeDeadline: 4 }, minute: TIME.preOpen, days: 4,
     title: '마지막 주문 전',
-    text: '정산을 앞두고 장부를 펼친다. 이번 달 지출을 적어 둔 옆에 주식 계좌를 열 수 있다.',
+    text: '정산을 앞두고 장부를 펼친다. 이번 달 지출과 주식 계좌를 볼까?',
     art: 'bills',
     warning: '오늘 저녁에 마지막 정산이 있어요.',
     choices: {
@@ -221,10 +221,10 @@ export const householdCopy = {
   costs: (rent: string, daily: string, cash: string) => `월세 ${rent}, 하루 생활비 ${daily}, 남은 현금 ${cash}.`,
   noTrade: '이 장에서 매매한 기록은 아직 없다.',
   flat: '이 장의 투자 손익은 0원이다.',
-  profit: (amount: string) => `이 장의 투자 손익은 ${amount} 수익이다.`,
-  loss: (amount: string) => `이 장의 투자 손익은 ${amount} 손실이다.`,
+  profit: (amount: string) => `이번 장에서 투자로 ${amount}을 벌었다.`,
+  loss: (amount: string) => `이번 장에서 투자로 ${amount}을 잃었다.`,
   shortfall: '지금 현금으로는 다음 달 월세와 생활비를 모두 내기 어렵다.',
-  orders: (count: number) => count ? `마지막 주간에 ${count}건의 주문이 체결됐다.` : '마지막 주간에 직접 체결한 주문은 없었다.',
+  orders: (count: number) => count ? `마지막 주에 주문 ${count}건이 체결됐다.` : '마지막 주에 직접 체결한 주문은 없었다.',
   final: (cash: string, trades: boolean, pnl: string) => trades
     ? `마지막 정산을 마쳤다. 투자 손익 ${pnl}, 정산 후 순자산 ${cash}.`
     : `67세에는 매매 없이 마지막 정산을 마쳤다. 정산 후 순자산 ${cash}.`,

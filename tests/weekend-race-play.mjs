@@ -126,7 +126,8 @@ try {
   await browser.goto(url, 200);
   await press('이어하기');
   await waitFor(`!!document.querySelector('${receipt}')`, '다음 거래일이 지난 뒤 미확인 경주 요약');
-  assert.match(await browser.text(), /다시 연 시각/);
+  assert.match(await browser.text(), /경주 뒤 첫 거래일/);
+  assert.match(await browser.text(), /게임을 다시 연 시각/);
   assert.equal((await storedProgress()).account.ledger.filter(entry => entry.kind === 'race').length, 1);
   await press('확인', '.back');
   await waitFor(`!document.querySelector('${receipt}')`, '지난 경주의 정산 닫기');

@@ -4,6 +4,7 @@
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import rankingCrown from '../assets/lobby/ranking-crown.png';
+import { BREAKING_COMPANY_SUBJECTS } from '../data/breakingSubjects.ts';
 import { eventArtFor } from '../data/eventArt.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts';
 import type { Wardrobe } from '../data/characterAppearance.ts';
@@ -2336,24 +2337,28 @@ export function Play({ game, firstMorning, onLobby }: {
           onRelated={() => {
             finishDailyArticle();
             const { item } = shown.entry;
+            const stock = item.stock ?? BREAKING_COMPANY_SUBJECTS.get(`${item.template}:${item.stage}`);
             if (firstDayNews) setFirstDayPhase(game, 'trade');
             setShown(null);
             setOpen(true);
-            if (item.stock && !item.impact) {
+            if (stock) {
               const fromNewsTab = chapterEdition && shown.fromNewsTab && open && tab === 'news';
               const news = shown.preview ? undefined : shown.entry;
-              if (phoneCovered && view.kind === 'stock' && view.id === item.stock) setView({ ...view, news });
+              if (phoneCovered && view.kind === 'stock' && view.id === stock) setView({ ...view, news });
               else {
                 if (!fromNewsTab) setTab('mine');
-                setView({ kind: 'stock', id: item.stock, news, n: Date.now(), fromNewsTab });
+                setView({ kind: 'stock', id: stock, news, n: Date.now(), fromNewsTab });
               }
             } else {
               setTab('discover');
               setView({ kind: 'list' });
+              // 여러 업종에 직접 영향이 있는 상세 기사는 한 업종으로 좁히지 않는다.
+              const sector = item.layer === 'industry' && (!item.impact || item.sectors.length === 1)
+                ? item.sectors[0] : undefined;
               setDiscover((last) => ({
                 revision: last.revision + 1,
                 related: item.sectors,
-                sector: item.layer === 'industry' && !item.impact ? item.sectors[0] : undefined,
+                sector,
                 article: item.impact ? shown.entry : undefined,
               }));
             }

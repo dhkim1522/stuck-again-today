@@ -20,4 +20,4 @@
 - `node tests/chapter-daily-play-check.mjs`로 두 크기의 출근 버튼과 접힌 시트 사이 간격, 버튼과 시트 높이, 출근 뒤 장중 주문과 결산·잠자기, 저장 실패 및 재시도 후 이어하기를 확인했다.
 - `node tests/chapter-name-form-check.mjs <미리보기 주소>`로 이름 폼의 글꼴·입력칸 확대, 키보드와 회전, 한글 제출을 확인했다.
 - 두 폭의 새 게임·이어하기 로비와 아침 캡처를 열어 확인했다. 320×568 아침 캡처의 버튼과 시트 사이 중앙에 20px의 배경이 보인다. [320px 로비](../../docs/screens/game-2.0/lobby-commute-spacing/lobby-320.png) · [320px 아침](../../docs/screens/game-2.0/lobby-commute-spacing/morning-320.png)
-- 다음 단계는 같은 빌드의 독립 검수다. 공개 배포는 병합 후 진행한다.
+- 독립 Chrome 검수에서 같은 빌드로 두 폭의 로비·이름 입력·출근·주식 패널·결산·잠자기·이어하기를 재생했다. 별도 실기기와 소리 청감은 이번 검수 범위 밖이다. [변경 PR](https://github.com/dhkim1522/stuck-again-today/pull/197)

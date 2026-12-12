@@ -226,8 +226,9 @@ try {
     if (filter === '전체') allCount = count;
     else assert.ok(count > 5 && count < allCount, '보유 종목 필터로 표시하는 기사 수가 줄어듦');
     const deltaY = filter === '전체' ? 125 : 110;
+    const targetTop = await page.eval(`Math.min(${feed}.scrollTop + ${deltaY}, ${feed}.scrollHeight - ${feed}.clientHeight)`);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 190, y: 570, deltaX: 0, deltaY });
-    await waitFor(page, `${feed}.scrollTop >= ${deltaY}`);
+    await waitFor(page, `${feed}.scrollTop >= ${targetTop - 1}`, '휠 입력이 반영된 뉴스 목록');
     const first = await readCompany(page);
     if (filter === '전체') assert.equal(first.unread, true, '처음 여는 기사에 읽지 않음 표시가 있었음');
     await capture(page, filter === '전체' ? 'detail-390.png' : 'filtered-detail-390.png');

@@ -25,4 +25,6 @@ Debug 시뮬레이터 빌드와 서명 없는 arm64 기기용 Release 빌드가 
 
 ## 출시 검수
 
-다음 작업은 iPhone 개발 서명과 실기기 설치다. 별도 검수 앱에서 비행기 모드·거래와 결산·앱 업데이트 뒤 저장을 확인하고, 운영 Apple Developer 팀으로 서명한 TestFlight 내부 빌드도 같은 흐름으로 확인한다. [실기기와 내부 테스트 인수인계](mobile-device-internal-qa.md)
+개발 서명 QA 앱을 iPhone 16 Pro에 설치해 비행기 모드 새 게임과 강제 종료 뒤 이어하기를 확인했다. [실기기 검수 결과](ios-physical-smoke.md)
+
+다음 단계는 운영 Apple Developer 팀의 TestFlight 배포 서명과 내부 테스트다. 거래·결산·앱 업데이트 뒤 저장을 확인한다. [실기기와 내부 테스트 인수인계](mobile-device-internal-qa.md)

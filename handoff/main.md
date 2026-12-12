@@ -2,7 +2,7 @@
 
 ## 다음 세션 시작
 
-- **모바일의 다음 단계는 실기기 검수와 내부 테스트 배포다.** iOS 개발용 프로젝트와 두 플랫폼의 로컬 빌드·저장 검수 절차는 PR #182로 반영했다. Mac에 macOS 27.2.1과 Xcode 27.2를 준비하고 iOS 27.2에서 오프라인 새 게임과 강제 종료 뒤 이어하기를 검수했다. iPhone 개발 서명, Android 실기기 및 양쪽 스토어 계정 접근이 필요하다. 무료 한국어 게스트판의 등록 초안과 서명·배포 재개 조건을 기능 인수인계에 기록했다. [iOS 27.2 검수](features/ios-27-2-qa.md) · [실기기와 내부 테스트](features/mobile-device-internal-qa.md) · [PR #182](https://github.com/dhkim1522/stuck-again-today/pull/182)
+- **모바일의 다음 단계는 Android 실기기 검수와 두 플랫폼의 내부 테스트 배포다.** iPhone 16 Pro의 개발 서명 앱에서 비행기 모드 새 게임과 강제 종료 뒤 이어하기를 확인했다. TestFlight 배포 서명, Android 실기기 및 양쪽 스토어 계정 접근이 필요하다. 무료 한국어 게스트판의 등록 초안과 서명·배포 재개 조건을 기능 인수인계에 기록했다. [iPhone 실기기 검수](features/ios-physical-smoke.md) · [실기기와 내부 테스트](features/mobile-device-internal-qa.md) · [PR #182](https://github.com/dhkim1522/stuck-again-today/pull/182)
 
 - 45·55·67세의 6월 시장 사건을 공개했다. 새 게임부터 적용되며, 직전 저장의 장 순서와 체결은 시작한 시장 규격으로 이어진다. [시장 사건 설계·공개 검수](features/midchapter-market-series.md)
 

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "assets": [{
+    "id": "google-play-feature-graphic",
+    "role": "Google Play feature graphic draft",
+    "path": "docs/mobile-store/media/google-play-feature-graphic.png",
+    "status": "draft; store submission not yet approved",
+    "technical": {"dimensions": "1024x500", "format": "PNG", "mode": "RGB", "alpha": false},
+    "source": {
+      "kind": "existing-project-art",
+      "url_or_tool": "public/og-rain.png",
+      "creator": "existing project asset; original creator not recorded here",
+      "license": "Existing project asset; no new external asset added. Original rights record not independently verified.",
+      "attribution": "handoff/design.md: approved lobby A and existing share cover; docs/art/redesign/commute.png is the approved lobby original",
+      "prompt_or_source_record": "Existing title and subtitle in public/og-rain.png, itself based on the approved rainy commute lobby A. No new generation or separately inserted icon."
+    },
+    "edit_history": "Crop public/og-rain.png to (0,0,1200,586), then Lanczos resize to 1024x500 RGB. The bottom 44 source pixels are omitted; all remaining image and title content is retained.",
+    "verification": {"native_scale_reviewed": true, "in_engine_reviewed": false, "technical_checks_passed": true, "approved_by": "Existing source approved; this store crop awaits review", "notes": "Opened 1024x500, 512x250 and simulated center 75% crop at 384x250; title, umbrella and convenience store remain recognizable. This is not a Play Console or device preview."}
+  }]
+}

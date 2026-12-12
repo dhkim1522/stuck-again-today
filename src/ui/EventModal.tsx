@@ -3,6 +3,7 @@
 // 속보에서는 기사를 읽고, 관련 종목은 주식에서 확인한다.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { SoundId } from '../data/sounds.ts';
 import { eventArtFor } from '../data/eventArt.ts';
 import { chapterEdition } from '../edition.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -99,7 +100,7 @@ export function EventModal({
   game,
   entry,
   at,
-  audible,
+  cue,
   covered = false,
   returnFocus,
   onClose,
@@ -108,7 +109,7 @@ export function EventModal({
   game: Game;
   entry: NewsEntry;
   at: GameTime;
-  audible?: boolean;
+  cue?: SoundId;
   covered?: boolean;
   returnFocus?: HTMLElement | null;
   onClose: () => void;
@@ -133,9 +134,16 @@ export function EventModal({
   const layer = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const related = useRef(false);
-  const cue = audible ? (item.tag === '공식 발표' ? 'official' : 'rumor') : null;
   useLayoutEffect(() => {
-    if (cue) return play(cue);
+    if (!cue || covered) return;
+    let active = true;
+    let stop: (() => void) | undefined;
+    // 개발판에서 화면을 다시 연결해도 표시된 기사 한 건에만 신호를 붙인다.
+    queueMicrotask(() => { if (active) stop = play(cue); });
+    return () => {
+      active = false;
+      stop?.();
+    };
   }, [cue, item.id]);
   useBackStep(!covered && !leaving, 5, close);
 

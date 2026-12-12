@@ -63,6 +63,10 @@ describe('속보: 표시 우선순위', () => {
     expect(at({ ...tariff, tag: '공식 발표' })).toBe(3);
     expect(at({ ...neutral, tag: '공식 발표' })).toBe(1);
     expect(at({ ...tariff, tag: '소문' })).toBe(1);
+    const cue = (item: NewsEntry['item']) => B.newsCue({ day: D, item }, account, t);
+    expect(cue({ ...tariff, tag: '공식 발표' })).toBe('breaking');
+    expect(cue({ ...neutral, tag: '공식 발표' })).toBe('official');
+    expect(cue({ ...tariff, tag: '소문', headline: true })).toBe('rumor');
   });
 
   it('당일 보유 종목의 상·하한가 소식을 우선해서 연다', () => {

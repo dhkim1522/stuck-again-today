@@ -10,7 +10,7 @@ import { SceneCanvas } from './App.tsx';
 import type { InterludeShot } from './chapterInterludeStory.ts';
 import { signedWon, won } from './format.ts';
 import { reducedMotion } from './motion.ts';
-import { setMusic } from './music.ts';
+import { useMusic } from './music.ts';
 import { PXScenes } from './pixel.ts';
 import { play } from './sound.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
@@ -90,11 +90,16 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
     }
   }, [arrival, failed, pending, showSummary, waiting]);
 
-  useEffect(() => setMusic({ song: null, duck: false, ctx: { day: 0, minute: 0 } }), []);
+  useMusic({
+    song: arrival || waiting ? null : 'interlude',
+    duck: false,
+    quietNow: !!arrival || waiting,
+    ctx: { day: 0, minute: 0, melody: 'on' },
+  });
   useEffect(() => {
     if (!showingMorning || playedMorningAlarm.current) return;
     playedMorningAlarm.current = true;
-    play('alarm');
+    return play('alarm');
   }, [showingMorning]);
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');

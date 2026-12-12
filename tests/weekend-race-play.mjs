@@ -6,6 +6,7 @@ import { access } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
+import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
 
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
@@ -46,7 +47,7 @@ try {
   browser = await launch({ width: 390, height: 844, port: await freePort() });
   const now = Date.now();
   await browser.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `Date.now = () => ${now} + Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0)`,
+    source: `(${observeAudio})(); Date.now = () => ${now} + Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0)`,
   });
 
   const normal = await start(url, 'race-ticket');
@@ -54,6 +55,7 @@ try {
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '출전표 열기');
   await waitForRaceArt();
+  assert.equal(await raceCues(), 0, '출전표를 보기만 하면 출발음 없음');
   await browser.shot(resolve(shots, 'entries-390.png'));
   await press('뒤로', race, true);
   await waitFor('document.activeElement?.classList.contains("weekend-race-place")', '경마장 행 포커스 복귀');
@@ -67,11 +69,14 @@ try {
   await press('5,000원 베팅하기', race);
   await waitFor(`!!document.querySelector('${race}[data-phase="running"]')`, '경주 시작');
   assert.equal(await browser.eval('document.querySelectorAll(".weekend-race-runner[data-horse]").length'), 4);
+  await waitFor('audioNotes.filter(n => n.kind === "effect" && n.rate === 660 && n.scene === "running").length === 1', '경주 장면에 출발음 한 번');
   await browser.shot(resolve(shots, 'race-390.png'));
   // 확정된 경주는 애니메이션 도중 재접속해도 새로 시작하지 않는다.
   await browser.goto(url, 200);
   await press('이어하기');
   await waitFor(`!!document.querySelector('${receipt}')`, '이어하기에서 주말 경마 요약');
+  assert.equal(await raceCues(), 0, '이어하기에서 복원한 경주의 출발음 없음');
+  assert.equal(await resultCues(), 0, '이어하기에서 복원한 경주의 결과음 없음');
   const after = await storedProgress();
   assert.equal(after.play.clock.game.day, normal.day + 1);
   assert.equal(after.play.clock.game.minute, 420);
@@ -99,6 +104,7 @@ try {
   await press('5,000원 베팅하기', race);
   await waitFor(`!!document.querySelector('${receipt}')`, '경주가 끝난 뒤 자동 복귀');
   assert.match(await browser.eval(`document.querySelector('${receipt}').innerText`), /5,000원/);
+  assert.equal(await resultCues(), 1, '경주가 끝난 뒤 결과음 한 번');
   const lost = await storedProgress();
   assert.equal(lost.play.weekendVisit?.race?.net, -5000);
   assert.equal(lost.account.cash, losing.nextCash - 5000);
@@ -116,6 +122,8 @@ try {
   await browser.shot(resolve(shots, 'entries-320.png'));
   await press('관전만 하기', race);
   await waitFor(`!!document.querySelector('${receipt}')`, '움직임 줄이기의 관전 정산');
+  assert.equal(await raceCues(), 0, '경주 장면 없이 결과를 바로 보면 출발음 없음');
+  assert.equal(await resultCues(), 1, '관전의 바로 보기에도 같은 결과음');
   const watched = await storedProgress();
   assert.deepEqual(watched.play.weekendVisit?.race?.choice, { horse: null, stake: 0 });
   assert.equal(watched.account.cash, lowCash.nextCash);
@@ -150,6 +158,14 @@ try {
   browser?.close();
   await app?.close();
   await fixtures?.close();
+}
+
+function resultCues() {
+  return browser.eval(`audioNotes.filter(n => n.kind === 'effect' && n.rate === 330 && n.wave === 'square').length`);
+}
+
+function raceCues() {
+  return browser.eval(`audioNotes.filter(n => n.kind === 'effect' && n.rate === 660).length`);
 }
 
 async function freePort() {

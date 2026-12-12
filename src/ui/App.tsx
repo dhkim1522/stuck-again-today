@@ -10,6 +10,7 @@ import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts
 import type { Wardrobe } from '../data/characterAppearance.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
+import type { SoundId } from '../data/sounds.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceChoice, RaceResult } from '../data/weekendRace.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
@@ -19,7 +20,7 @@ import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
-import { affectsOrder, strongest, verdictOf } from './breaking.ts';
+import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
 import { devCalls } from './calls.ts';
 import { isAway, totalNow, weekendAwayFor, type Away } from './back.ts';
@@ -67,14 +68,14 @@ import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type Phon
 import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
-import { play, playFor, unlock } from './sound.ts';
+import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
 import { ChapterMore, ChapterMoreButton, ChapterTestPanel, type ChapterMoreTab } from './ChapterMore.tsx';
 import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
-import { setMusic } from './music.ts';
+import { useMusic } from './music.ts';
 import { FriendButton, FriendWindow, useSocial, type FriendStart } from './Friends.tsx';
 import { devIncoming } from './socialLocal.ts';
 import { mySnapshot } from './friends.ts';
@@ -168,7 +169,6 @@ export function App() {
             resetCloudBase();
             if (restart) saveOpen(false);
             track('start');
-            setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute } });
             setGame(next);
             setOpening(name);
             setPlaying(true);
@@ -375,7 +375,7 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
   }, [confirming, enterName, restarting]);
   // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
   const scene = /^#start-(winter|snow|spring)(-|$)/.test(location.hash) ? startScene() : null;
-  setMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, rain: !scene } });
+  useMusic({ song: 'lobby', duck: false, ctx: { day: 0, minute: TIME.wakeMinute, rain: !scene } });
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || submitting.current) return;
@@ -577,7 +577,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
-type Shown = { entry: NewsEntry; preview?: boolean; audible?: boolean; automatic?: boolean; fromNewsTab?: boolean; fromSchedule?: number };
+type Shown = { entry: NewsEntry; preview?: boolean; cue?: SoundId; automatic?: boolean; fromNewsTab?: boolean; fromSchedule?: number };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -659,17 +659,24 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-export function Play({ game, firstMorning, onLobby }: {
+export function Play({ game, firstMorning, onLobby, audioRunId }: {
   game: Game;
+  audioRunId?: string;
   firstMorning: boolean;
   onLobby: () => void | Promise<boolean>;
 }) {
   const [driveReceipt, setDriveReceipt] = useState<ChoiceReceipt | undefined>(() =>
     game.designatedDrive && designatedDriveReceipt(game.designatedDrive));
   const [driveSaving, setDriveSaving] = useState(false);
+  const freshDrive = useRef<ChoiceReceipt | undefined>(undefined);
   const [driving, setDriving] = useState(false);
   const driveBusy = !!driveReceipt || driveSaving;
   const endDriving = useCallback(() => setDriving(false), []);
+  useLayoutEffect(() => {
+    if (!driveReceipt || driving || freshDrive.current !== driveReceipt) return;
+    freshDrive.current = undefined;
+    if (driveReceipt.cash > 0) play('income');
+  }, [driveReceipt, driving]);
   const [t, setT] = useState<GameTime>(() => {
     if (driveReceipt) return driveReceipt.to;
     const visit = game.weekendVisit;
@@ -972,6 +979,9 @@ export function Play({ game, firstMorning, onLobby }: {
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
+  useLayoutEffect(() => {
+    if (settle) playOnce('settle', `settle:${audioRunId ?? game.account.startDay}:${game.life?.chapter ?? 0}:${settle.day}`);
+  }, [settle, audioRunId, game]);
   const beforeSettlement = useRef<HTMLElement | null>(null);
   const restoreSettlementFocus = useRef(false);
   const sceneControls = useRef<HTMLDivElement>(null);
@@ -1149,9 +1159,10 @@ export function Play({ game, firstMorning, onLobby }: {
         if (item) {
           game.dailyArrival = { kind: 'news', at: arrival.at, id: nextArticle, articles };
           const entry = { day: t.day, item };
+          const cue = game.seen.includes(item.id) ? undefined : newsCue(entry, game.account, t, game.world);
           recordDex(game, entry);
           markSeen(game, item.id);
-          setShown({ entry, audible: true, automatic: true });
+          setShown({ entry, cue, automatic: true });
           return;
         }
       }
@@ -1206,7 +1217,7 @@ export function Play({ game, firstMorning, onLobby }: {
     const mc = unseenMarginCall(game, t);
     if (mc) {
       markSeen(game, mc.key);
-      play('official');
+      play('marginCall');
       setAlert({
         tag: '신용',
         title: mc.text,
@@ -1224,7 +1235,6 @@ export function Play({ game, firstMorning, onLobby }: {
       if (!record) return false;
       crossedSettlement.current = undefined;
       if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      play('settle');
       setSettle(record);
       return true;
     };
@@ -1240,9 +1250,10 @@ export function Play({ game, firstMorning, onLobby }: {
       if (chapterPacing && !recordChapterBreaking(game, entry, now(game))) return false;
       quietNews.current.delete(entry.item.id);
       setQueue(items => items.filter(item => item.item.id !== entry.item.id));
+      const cue = audible && !game.seen.includes(entry.item.id) ? newsCue(entry, game.account, t, game.world) : undefined;
       markSeen(game, entry.item.id);
       recordDex(game, entry);
-      setShown({ entry, audible, automatic: chapterPacing });
+      setShown({ entry, cue, automatic: chapterPacing });
       return true;
     };
     const showStory = () => {
@@ -1378,16 +1389,16 @@ export function Play({ game, firstMorning, onLobby }: {
     if (!anim || anim.freeze != null || anim.work) return;
     const u = anim.u0 + (performance.now() - anim.t0) / 1000;
     const timers: number[] = [];
-    let stopAlarm = () => {};
+    const stops: (() => void)[] = [];
     const at = (sec: number, f: () => void) => {
       if (sec >= u - 0.05) timers.push(window.setTimeout(f, Math.max(0, (sec - u) * 1000)));
     };
-    at(1.6, () => play('sleep'));
-    at(5.4, () => play('dawn'));
-    at(7, () => (stopAlarm = playFor('alarm', (anim.end ?? SLEEP_END) - 7)));
+    at(1.6, () => stops.push(play('sleep')));
+    at(5.4, () => stops.push(play('dawn')));
+    at(7, () => stops.push(playFor('alarm', (anim.end ?? SLEEP_END) - 7)));
     return () => {
       timers.forEach(clearTimeout);
-      stopAlarm();
+      stops.forEach(stop => stop());
     };
   }, [anim]);
 
@@ -1435,21 +1446,33 @@ export function Play({ game, firstMorning, onLobby }: {
     });
   };
 
-  // 배경음: 시간대마다 곡(잠드는 연출 중에는 조용히, 돌아옴 요약은 밤의 집). 모달이 떠 있으면 절반, 특별 장면이 처음 나오면 한 소절
-  const special = !anim && moment && rule?.moment ? moment : undefined;
-  setMusic({
-    // 출근하기 연출 동안은 아침 곡 그대로, 끝나면 회사 곡으로 넘어간다
-    // 다음 소식까지 감는 동안은 누른 때의 곡 그대로 (시간대마다 곡이 빠르게 바뀌지 않게)
-    song: raceOpen ? null : anim ? (anim.work ? songAt(anim.fromMinute) : null) : away || (retired && t.minute >= TIME.preOpen) ? 'home' : songAt(ffShow ? ffShow.from : t.minute),
+  // 선택·빠르게 감기 중에는 실제 보이는 출발 장면을 따라간다.
+  const startingChoice = choice?.phase === 'clock' ? choice : undefined;
+  const audioMinute = anim?.work ? anim.fromMinute : ffShow?.from ?? startingChoice?.receipt.from.minute ?? t.minute;
+  const audioDay = startingChoice?.receipt.from.day ?? t.day;
+  const audioScene = ffShow?.scene ?? startingChoice?.scene ?? sceneName;
+  const weather = audioMinute === t.minute && audioDay === t.day ? cond.weather
+    : conditionsFor(game.account, game.world, { day: audioDay, minute: audioMinute }).weather;
+  const weekendPlace = away?.weekendPlace;
+  const weekendMusic = weekendPlace === 'home' || weekendPlace === 'park';
+  const special = !anim && !choice && !ffShow && !away && !raceOpen && !driveBusy && !weekendOpen &&
+    moment && moment !== 'marginCall' && rule?.moment ? moment : undefined;
+  const silentActivity = raceOpen || !!driveReceipt;
+  const gameSong = away ? (weekendMusic ? 'weekend' : raceSummaryOpen ? null : 'home')
+    : retired && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
+  useMusic({
+    song: silentActivity || anim && !anim.work ? null : gameSong,
     duck: !!(weekendOpen || storyOpen || shown || card || settle || fork || join || (driveReceipt && !driving)),
     ctx: {
-      day: t.day,
-      minute: t.minute,
-      car: sceneName.endsWith('Car'),
-      rain: cond.weather === 'rain',
-      snow: cond.weather === 'snow',
-      bad: sceneName.endsWith('Bad') || moment === 'bigLoss' || moment === 'marginCall',
+      day: audioDay,
+      minute: audioMinute,
+      car: audioScene.endsWith('Car') || !!anim?.work && variants.commute === 'car',
+      rain: weather === 'rain',
+      snow: weather === 'snow',
+      bad: audioScene.endsWith('Bad') || special === 'bigLoss' || moment === 'marginCall',
+      settling: !!settle,
     },
+    // 월급을 보여 주는 기존 장면에서는 입금 소절 하나가 금액 표시를 맡는다.
     stinger: special ? { id: special, key: `${special}:${t.day}` } : undefined,
   });
 
@@ -1482,6 +1505,7 @@ export function Play({ game, firstMorning, onLobby }: {
     };
     const id = window.setTimeout(() => {
       if (!destination || document.hidden) {
+        if (choice.phase === 'clock' && choice.receipt.cash > 0) play('income');
         setChoice(null);
         return;
       }
@@ -1738,6 +1762,7 @@ export function Play({ game, firstMorning, onLobby }: {
       const receipt = await game.commands.drive(t.day);
       if (!receipt) return;
       setT(receipt.to);
+      freshDrive.current = receipt;
       setDriving(!reducedMotion());
       setDriveReceipt(receipt);
     } finally {
@@ -1787,6 +1812,7 @@ export function Play({ game, firstMorning, onLobby }: {
     setQueue([]);
     setAlert(null);
     setAway({ ...visit, weekend: true, race });
+    play('settle');
     setWeekendDay(null);
     setRaceDay(null);
     setT(arrival);
@@ -1912,7 +1938,7 @@ export function Play({ game, firstMorning, onLobby }: {
     } else if (result.cash < 0) {
       setChoice({ receipt: result, phase: result.minutes ? 'arrival' : 'payment', start: performance.now() });
       if (!result.minutes) play('payment');
-    }
+    } else if (result.cash > 0) play('income');
     setT(result.to);
   };
   useLayoutEffect(() => () => { deciding.current = false; }, [game]);
@@ -2015,7 +2041,7 @@ export function Play({ game, firstMorning, onLobby }: {
     closeChapterPanel();
     updateTestClock(true);
   };
-  const previewTestEvent = (entry: NewsEntry) => setShown({ entry, preview: true, audible: true });
+  const previewTestEvent = (entry: NewsEntry) => setShown({ entry, preview: true, cue: newsCue(entry, game.account, t, game.world) });
   const previewTestLifeCard = (sample: CardShown) => {
     play('life');
     setCard({ ...sample, preview: true });
@@ -2323,7 +2349,7 @@ export function Play({ game, firstMorning, onLobby }: {
           game={game}
           entry={shown.entry}
           at={t}
-          audible={shown.audible}
+          cue={shown.cue}
           covered={!!away}
           onClose={() => {
             finishDailyArticle();

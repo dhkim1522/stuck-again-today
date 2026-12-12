@@ -3,6 +3,7 @@
 
 import { midi, REST_BARS, SONGS, STINGERS, type Part, type Song, type SongId, type StingerId } from '../data/music.ts';
 import type { Tone, Wave } from '../data/sounds.ts';
+import { TIME } from '../data/time.ts';
 
 /** 마디를 늘어놓을 때 보는 지금 모습 */
 export interface ScoreCtx {
@@ -16,6 +17,8 @@ export interface ScoreCtx {
   snow?: boolean;
   /** 물린 날 (퇴근길·밤의 집: 멜로디 없이) */
   bad?: boolean;
+  opening?: boolean;
+  settling?: boolean;
   /** 멜로디를 바퀴와 상관없이 늘 넣거나 뺀다 (검사용) */
   melody?: 'on' | 'off';
 }
@@ -80,7 +83,10 @@ interface Ev {
   hz?: number;
   /** 소리가 올라오는 시간(초) */
   attack?: number;
+  rain?: boolean;
 }
+
+export type ScoreTone = Tone & { rain?: boolean };
 
 /** 멜로디 글 → [박, 음, 길이(박)] */
 export function parseMelody(text: string): { bar: number; beat: number; note: number; len: number }[] {
@@ -99,10 +105,12 @@ export function parseMelody(text: string): { bar: number; beat: number; note: nu
 }
 
 /** 구역과 그 안의 마디 (쉼이면 null) */
-function where(s: Song, bar: number): { name: string; index: number; inBar: number } | null {
+function where(s: Song, bar: number, loop: number): { name: string; index: number; inBar: number } | null {
   const k = Math.floor(bar / 8);
   if (k >= s.form.length) return null;
-  return { name: s.form[k]!, index: k, inBar: bar % 8 };
+  // 회사는 두 번째 바퀴부터 같은 화음의 구역도 서로 다른 자리에서 만난다.
+  const index = s === SONGS.office ? (k + loop % s.form.length) % s.form.length : k;
+  return { name: s.form[index]!, index: k, inBar: bar % 8 };
 }
 
 /** 그 박에 울리는 화음 */
@@ -115,11 +123,11 @@ function chordAt(chords: string[], inBar: number, beat: number) {
  * 한 마디의 음. at은 마디 시작부터 센 초.
  * bar는 바퀴 안의 마디(0부터), loop는 몇 번째 바퀴(멜로디가 나오는 바퀴를 정한다).
  */
-export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): Tone[] {
+export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): ScoreTone[] {
   const s = SONGS[id];
   const beat = beatSec(s);
   const ev: Ev[] = [];
-  const w = where(s, bar);
+  const w = where(s, bar, loop);
   const r = (...k: (number | string)[]) => rand(id, c.day, loop, bar, ...k);
   const crackles = s.crackle[0] + Math.floor(r('crackle') * (s.crackle[1] - s.crackle[0] + 1));
   for (let i = 0; i < crackles; i++) ev.push({ beat: r('crackle', i) * 4, wave: 'noise', note: 0, len: 0.004, sec: true, vol: 0.04, plain: true });
@@ -127,12 +135,16 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
   if (w) {
     const sec = s.sections[w.name]!;
     const mute = new Set<Part>(sec.mute ?? []);
-    // 시간과 날씨, 그날에 따라 빼는 것
-    const noDrums = (id === 'office' && c.minute >= 12 * 60 && c.minute < 13 * 60) || (id === 'evening' && (c.rain || c.snow)) || (id === 'home' && c.minute >= 22 * 60);
-    if (noDrums) mute.add('drums');
-    const noMelody = c.melody === 'off' || ((id === 'evening' || id === 'home') && c.bad) || (id === 'home' && c.minute >= 25 * 60);
-    // 질리지 않게: 멜로디는 바퀴마다 절반쯤의 구역에서만
-    const melodyOn = !noMelody && (c.melody === 'on' || rand(id, c.day, loop, w.index, 'melody') < 0.5);
+    const office = id === 'office';
+    const lunch = office && c.minute >= 12 * 60 && c.minute < 13 * 60;
+    const afterMarket = office && c.minute >= TIME.regularClose;
+    const eveningAtHome = id === 'home' && (c.settling || c.minute >= TIME.afterClose);
+    if (lunch || afterMarket || (id === 'evening' && (c.rain || c.snow)) || eveningAtHome || c.opening) mute.add('drums');
+    if ((eveningAtHome && (c.settling || c.minute >= 22 * 60)) || c.opening) mute.add('arp');
+    const noMelody = c.melody === 'off' || ((id === 'evening' || id === 'home') && c.bad) ||
+      (id === 'home' && c.minute >= 25 * 60);
+    const theme = loop === 0 && w.index === 0 && (id === 'lobby' || id === 'home' || id === 'weekend');
+    const melodyOn = !noMelody && (c.melody === 'on' || theme || rand(id, c.day, loop, w.index, 'melody') < 0.5);
     if (!melodyOn) mute.add('melody');
 
     const bassRoot = (b: number) => 36 + chordAt(sec.chords, w.inBar, b).root;
@@ -142,7 +154,8 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
     if (!mute.has('bass')) {
       const v = s.bass.vol;
       const add = (b: number, n: number, len: number) => ev.push({ beat: b, wave: 'triangle', note: n, len, vol: v });
-      if (s.bass.style === 'pulse') {
+      if (afterMarket) add(0, bassRoot(0), 4);
+      else if (s.bass.style === 'pulse') {
         add(0, bassRoot(0), 1.5);
         add(1.5, fifth(1.5), 1.5);
         add(3, bassRoot(3) + 12, 1);
@@ -155,7 +168,7 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
         const split = sec.chords[w.inBar % sec.chords.length]!.includes(' ');
         const a = chordAt(sec.chords, w.inBar, 0);
         const nextBar = bar + 1;
-        const nw = where(s, nextBar);
+        const nw = where(s, nextBar, loop);
         const nextRoot = 36 + (nw ? chordAt(s.sections[nw.name]!.chords, nw.inBar, 0).root : a.root);
         add(0, 36 + a.root, 1);
         if (split) {
@@ -184,9 +197,10 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
 
     // 건반 (세 음)
     if (s.keys && !mute.has('keys')) {
-      for (const b of s.keys.at) {
+      const keysAt = afterMarket || c.opening ? s.keys.at.slice(0, 1) : s.keys.at;
+      for (const b of keysAt) {
         const k = chordAt(sec.chords, w.inBar, b);
-        const base = 60 + k.root - (k.root > 6 ? 12 : 0);
+        const base = (office && c.minute < 12 * 60 ? 48 : 60) + k.root - (k.root > 6 ? 12 : 0);
         for (const iv of k.tones.slice(1, 4)) ev.push({ beat: b, wave: 'triangle', note: base + iv, len: s.keys.dur, sec: true, vol: s.keys.vol });
       }
     }
@@ -220,7 +234,7 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
       if (c.car) for (let i = 0; i < 4; i++) ev.push({ beat: i, wave: 'square', note: 0, hz: 1200, len: 0.02, sec: true, vol: 0.06, plain: true });
       else for (const d of [0, 0.15]) ev.push({ beat: 2 + d / beat, wave: 'noise', note: 0, len: 0.05, sec: true, vol: 0.08, plain: true });
     }
-    if (s.extra === 'typing') {
+    if (s.extra === 'typing' && !lunch && !afterMarket) {
       const n = Math.floor(r('typing') * 4);
       for (let i = 0; i < n; i++) ev.push({ beat: Math.floor(r('typing', i) * 16) / 4, wave: 'noise', note: 0, len: 0.01, sec: true, vol: 0.03, plain: true });
     }
@@ -229,7 +243,7 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
       // 로비에서는 악기 박자와 떨어진 곳에서 소리가 서서히 번진다.
       const offset = id === 'lobby' ? 0.19 : 0;
       const attack = id === 'lobby' ? 0.06 : undefined;
-      for (let i = 0; i < 8; i++) ev.push({ beat: (i * 0.5 + offset) / beat, wave: 'noise', note: 0, len: 0.5, sec: true, vol, attack, plain: true });
+      for (let i = 0; i < 8; i++) ev.push({ beat: (i * 0.5 + offset) / beat, wave: 'noise', note: 0, len: 0.5, sec: true, vol, attack, plain: true, rain: true });
     }
     if (id === 'evening' && c.snow && w.inBar % 2 === 0) {
       ev.push({ beat: Math.floor(r('snow') * 8) / 2, wave: 'triangle', note: midi(r('snowNote') < 0.5 ? 'E6' : 'B6'), len: 0.3, sec: true, vol: 0.05 });
@@ -237,21 +251,23 @@ export function barTones(id: SongId, bar: number, loop: number, c: ScoreCtx): To
   }
 
   const barLen = barSec(s);
+  const swing = id !== 'office' || (c.minute >= 13 * 60 && c.minute < TIME.regularClose) ? 1 / 6 : 0;
   return ev
     .map((e, i) => {
       // 스윙: 8분음표 뒷박은 1/6박 늦게. 흔들림: 음마다 ±3센트
-      const swung = Math.abs((e.beat % 1) - 0.5) < 1e-6 ? e.beat + 1 / 6 : e.beat;
+      const swung = Math.abs((e.beat % 1) - 0.5) < 1e-6 ? e.beat + swing : e.beat;
       const cents = e.wave === 'noise' || e.plain ? 0 : (r('wow', i) * 2 - 1) * 3;
       const f = (e.hz ?? (e.wave === 'noise' ? 0 : freqOf(e.note))) * 2 ** (cents / 1200);
       const dur = e.sec ? e.len : e.len * beat * 0.95;
       const tonal = e.wave !== 'noise' && !e.hz;
       // 사람이 치듯 음마다 0~10ms 늦게 (한 박에 여러 음이 한꺼번에 시작해도 튀지 않게)
       const late = tonal ? r('late', i) * 0.01 : 0;
-      const tone: Tone = { wave: e.wave, freq: f, at: swung * beat + late, dur, vol: e.vol * s.gain };
+      const tone: ScoreTone = { wave: e.wave, freq: f, at: swung * beat + late, dur, vol: e.vol * s.gain };
       // 음은 부드럽게 올린다. 북·잡음은 짧게 그대로
       if (e.attack != null) tone.attack = e.attack;
       else if (tonal) tone.attack = Math.min(0.08, dur / 4);
       else if (e.to) tone.attack = 0.02; // 킥
+      if (e.rain) tone.rain = true;
       if (e.to) tone.to = e.hz ? e.to : freqOf(e.to);
       return tone;
     })

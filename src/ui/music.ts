@@ -7,10 +7,11 @@
 //
 // 소리 사슬: 곡마다 bus → songs(한 소절 동안 30%) → master(켬·끔, 모달 절반, MUSIC_VOLUME) → 스피커. 한 소절은 master로 바로.
 
+import { useLayoutEffect } from 'react';
 import { preferenceKey } from '../edition.ts';
 import { MUSIC_VOLUME, SONGS, type SongId, type StingerId } from '../data/music.ts';
 import { barSec, barTones, loopBars, stinger, type ScoreCtx } from './score.ts';
-import { audio, onAudioReady, schedule } from './sound.ts';
+import { audio, currentWarningEnd, duckForWarning, onAudioReady, onWarning, schedule } from './sound.ts';
 
 const KEY = preferenceKey('bgm');
 const PLAYED_KEY = preferenceKey('stinger');
@@ -50,29 +51,54 @@ export interface MusicScene {
   ctx: ScoreCtx;
   /** 모달이 떠 있다 (절반으로) */
   duck: boolean;
+  /** 07:00 도착처럼 다음 장면 소리를 위해 바로 음악을 비운다. */
+  quietNow?: boolean;
   /** 특별 장면이 나와 있다: 그 한 소절과 하루 한 번을 가리는 열쇠(예 'payday:123') */
   stinger?: { id: StingerId; key: string };
 }
 
 let want: MusicScene = { song: null, ctx: { day: 0, minute: 0 }, duck: false };
-let timer: ReturnType<typeof setInterval> | null = null;
+let owner: object | undefined;
+let timer: ReturnType<typeof setInterval> | undefined;
+let unlistenAudio: (() => void) | undefined;
+let unlistenWarning: (() => void) | undefined;
 
-/** 화면이 지금 모습을 알려 준다. 반환한 함수는 그 화면이 고른 곡을 회수한다. */
-export function setMusic(s: MusicScene): () => void {
+/** 같은 화면의 다음 렌더와 화면 사이를 오갈 때는 곡을 재시작하지 않는다. */
+export function useMusic(s: MusicScene): void {
+  useLayoutEffect(() => setMusic(s));
+}
+
+function setMusic(s: MusicScene): () => void {
+  const lease = {};
+  owner = lease;
   want = s;
-  if (!timer && typeof window !== 'undefined') {
+  if (!timer) {
     timer = setInterval(step, 500);
-    document.addEventListener('visibilitychange', step);
-    onAudioReady(step);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    unlistenAudio = onAudioReady(step);
+    unlistenWarning = onWarning((from, until) => {
+      if (warningBus) duckForWarning(warningBus.gain, from, until);
+    });
   }
-  return () => {
-    if (want === s) want = { song: null, ctx: s.ctx, duck: false };
-  };
+  step();
+  return () => queueMicrotask(() => {
+    if (owner !== lease) return;
+    owner = undefined;
+    want = { song: null, ctx: s.ctx, duck: false };
+    step();
+    clearInterval(timer);
+    timer = undefined;
+    document.removeEventListener('visibilitychange', visibilityChanged);
+    unlistenAudio?.();
+    unlistenWarning?.();
+  });
 }
 
 interface Playing {
   id: SongId;
   bus: GainNode;
+  rain: GainNode;
+  rainOn: boolean;
   nodes: Set<AudioScheduledSourceNode>;
   bar: number;
   loop: number;
@@ -82,9 +108,13 @@ interface Playing {
 
 let master: GainNode | null = null;
 let songs: GainNode | null = null;
+let warningBus: GainNode | null = null;
+const fading = new Map<Playing, ReturnType<typeof setTimeout>>();
 let cur: Playing | null = null;
 let masterTarget = -1;
 let stingerNodes: AudioScheduledSourceNode[] = [];
+let stingerKey: string | undefined;
+let stingerBus: GainNode | undefined;
 
 function played(): string[] {
   try {
@@ -95,10 +125,10 @@ function played(): string[] {
 }
 const playedNow: string[] = played();
 
-function stopNodes(nodes: Iterable<AudioScheduledSourceNode>): void {
+function stopNodes(nodes: Iterable<AudioScheduledSourceNode>, at?: number): void {
   for (const n of nodes) {
     try {
-      n.stop();
+      n.stop(at);
     } catch {
       // 이미 멈춘 소리
     }
@@ -106,8 +136,11 @@ function stopNodes(nodes: Iterable<AudioScheduledSourceNode>): void {
 }
 
 function ramp(p: AudioParam, c: BaseAudioContext, to: number, sec: number, from = c.currentTime): void {
-  p.cancelScheduledValues(from);
-  p.setValueAtTime(p.value, from);
+  if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(from);
+  else {
+    p.cancelScheduledValues(from);
+    p.setValueAtTime(p.value, from);
+  }
   p.linearRampToValueAtTime(to, from + sec);
 }
 
@@ -119,33 +152,58 @@ function updateMasterVolume(c: AudioContext, live: boolean, sec: number): void {
   masterTarget = target;
 }
 
+function stopSong(p: Playing, c?: AudioContext): void {
+  clearTimeout(fading.get(p));
+  fading.delete(p);
+  const disconnect = () => {
+    p.rain.disconnect();
+    p.bus.disconnect();
+  };
+  if (!c) {
+    stopNodes(p.nodes);
+    disconnect();
+    return;
+  }
+  // 설정을 끄거나 새 아침에 이르면 다음 마디까지 기다리지 않고 파형만 부드럽게 닫는다.
+  ramp(p.bus.gain, c, 0, 0.02);
+  stopNodes(p.nodes, c.currentTime + 0.02);
+  setTimeout(disconnect, 40);
+}
+
 /** 곡을 줄이고 멈춘다 */
 function fadeOut(p: Playing, c: AudioContext, sec: number): void {
   ramp(p.bus.gain, c, 0, sec);
-  setTimeout(() => {
-    stopNodes(p.nodes);
-    p.bus.disconnect();
-  }, sec * 1000 + 100);
+  fading.set(p, setTimeout(() => stopSong(p), sec * 1000 + 100));
 }
 
 function startSong(id: SongId, c: AudioContext, wait: number): Playing {
   const bus = c.createGain();
-  bus.connect(songs!);
+  const rain = c.createGain();
+  rain.connect(bus).connect(songs!);
   const at = c.currentTime + wait;
+  const fade = id === 'interlude' ? 0.35 : 2;
   bus.gain.setValueAtTime(0, c.currentTime);
   bus.gain.setValueAtTime(0, at);
-  bus.gain.linearRampToValueAtTime(1, at + 2);
-  return { id, bus, nodes: new Set(), bar: 0, loop: 0, next: at };
+  bus.gain.linearRampToValueAtTime(1, at + fade);
+  return { id, bus, rain, rainOn: true, nodes: new Set(), bar: 0, loop: 0, next: at };
 }
 
 /** 다음 한 마디까지 미리 걸어 둔다 */
 function fill(p: Playing, c: AudioContext): void {
   const s = SONGS[p.id];
   const len = barSec(s);
+  const rainOn = !!want.ctx.rain;
+  if (p.rainOn !== rainOn) {
+    ramp(p.rain.gain, c, rainOn ? 1 : 0, 0.6);
+    p.rainOn = rainOn;
+  }
   // 창이 오래 멈췄다 돌아오면(타이머가 늦으면) 밀린 마디는 건너뛰고 지금부터
   if (p.next < c.currentTime) p.next = c.currentTime + 0.1;
-  while (p.next < c.currentTime + len + 0.6) {
-    for (const n of schedule(c, p.bus, { tones: barTones(p.id, p.bar, p.loop, want.ctx) }, p.next)) {
+  while (p.next < c.currentTime + 1.1) {
+    const tones = barTones(p.id, p.bar, p.loop, want.ctx);
+    const plain = schedule(c, p.bus, { tones: tones.filter(t => !t.rain) }, p.next);
+    const weather = schedule(c, p.rain, { tones: tones.filter(t => t.rain) }, p.next);
+    for (const n of [...plain, ...weather]) {
       p.nodes.add(n);
       n.onended = () => p.nodes.delete(n);
     }
@@ -158,32 +216,58 @@ function fill(p: Playing, c: AudioContext): void {
   }
 }
 
+function visibilityChanged(): void {
+  if (document.hidden) step();
+  else requestAnimationFrame(step);
+}
+
 function step(): void {
   const c = audio();
+  const live = on && !document.hidden;
+  if (!live || want.quietNow) {
+    if (cur) stopSong(cur, c ?? undefined);
+    cur = null;
+    for (const p of fading.keys()) stopSong(p, c ?? undefined);
+  }
+  const st = want.stinger;
+  if ((!live || stingerKey !== st?.key) && stingerBus) {
+    const out = stingerBus;
+    if (c) {
+      ramp(out.gain, c, 0, 0.02);
+      stopNodes(stingerNodes, c.currentTime + 0.02);
+      setTimeout(() => out.disconnect(), 40);
+    } else {
+      // 앱을 숨길 때 컨텍스트부터 멈춘 브라우저에서도 이전 한 소절을 버린다.
+      out.disconnect();
+      stopNodes(stingerNodes);
+    }
+    if (songs) ramp(songs.gain, out.context, 1, 0.15);
+    stingerNodes = [];
+    stingerKey = undefined;
+    stingerBus = undefined;
+  }
   if (!c) return;
-  if (!master || !songs) {
+  if (!master || !songs || !warningBus) {
+    warningBus = c.createGain();
+    warningBus.connect(c.destination);
     master = c.createGain();
     master.gain.value = 0;
-    master.connect(c.destination);
+    master.connect(warningBus);
     songs = c.createGain();
     songs.connect(master);
+    if (currentWarningEnd() > c.currentTime) duckForWarning(warningBus.gain, c.currentTime, currentWarningEnd());
   }
-  const live = on && !document.hidden;
+  if (document.hidden) ramp(warningBus.gain, c, 1, 0.1);
   updateMasterVolume(c, live, live ? 0.4 : 0.15);
-  const song = live ? want.song : null;
+  const song = live && !want.quietNow ? want.song : null;
   if ((cur?.id ?? null) !== song) {
     const had = !!cur;
-    if (cur) fadeOut(cur, c, !live ? 0.2 : song == null ? 2 : 1.5);
-    cur = song ? startSong(song, c, had ? 1 : 0.1) : null;
+    if (cur) fadeOut(cur, c, song == null ? 2 : 1.5);
+    cur = song ? startSong(song, c, had && song !== 'interlude' ? 1 : 0.1) : null;
   }
   if (cur) fill(cur, c);
 
-  // 특별 장면의 한 소절: 그 장면이 처음 나올 때 하루 한 번
-  if (!live && stingerNodes.length) {
-    stopNodes(stingerNodes);
-    stingerNodes = [];
-  }
-  const st = want.stinger;
+  // 특별 장면의 한 소절은 보여 주는 동안 하루에 한 번.
   if (live && st && !playedNow.includes(st.key)) {
     playedNow.push(st.key);
     try {
@@ -193,7 +277,10 @@ function step(): void {
     }
     const { tones, length } = stinger(st.id);
     const at = c.currentTime + 0.3;
-    stingerNodes = schedule(c, master, { tones }, at);
+    stingerKey = st.key;
+    stingerBus = c.createGain();
+    stingerBus.connect(master);
+    stingerNodes = schedule(c, stingerBus, { tones }, at);
     ramp(songs.gain, c, 0.3, 0.3);
     songs.gain.setValueAtTime(0.3, at + length);
     songs.gain.linearRampToValueAtTime(1, at + length + 1.5);

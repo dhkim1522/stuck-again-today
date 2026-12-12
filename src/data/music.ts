@@ -23,7 +23,7 @@
 
 import type { Tone, Wave } from './sounds.ts';
 
-export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home' | 'ending';
+export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home' | 'ending' | 'weekend' | 'interlude';
 export type StingerId = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
 export type Part = 'bass' | 'arp' | 'keys' | 'melody' | 'drums';
 type Hit = [beat: number, vol: number];
@@ -68,8 +68,8 @@ export const SONGS: Record<SongId, Song> = {
     bpm: 66,
     form: ['A', 'A', 'B', 'A'],
     sections: {
-      A: { chords: ['Gmaj7', 'Bm7', 'Cmaj7', 'D6'], melody: 'B4 - D5 - | F#5 - - D5 | E5 - G5 - | F#5 - - -' },
-      B: { chords: ['Em7', 'Cmaj7', 'Am7', 'D7sus4'], melody: 'G5 - F#5 E5 | E5 - D5 - | C5 - B4 A4 | A4 - - -' },
+      A: { chords: ['Ebmaj7', 'Cm7', 'Abmaj7', 'Bb7sus4'], melody: 'G5 - - - | F5 Eb5 - - | C5 - - - | D5 - - -' },
+      B: { chords: ['Abmaj7', 'Gm7', 'Fm7', 'Bb7'], melody: 'Eb5 - C5 - | Bb4 - - - | Ab4 - C5 - | Bb4 - - -' },
     },
     gain: 0.64,
     bass: { style: 'whole', vol: 0.45 },
@@ -102,9 +102,9 @@ export const SONGS: Record<SongId, Song> = {
     bpm: 76,
     form: ['A', 'A2', 'B', 'R'],
     sections: {
-      A: { chords: ['Am9', 'D9', 'Fmaj7', 'E7sus4 E7'] },
+      A: { chords: ['Am9', 'D9', 'Fmaj7', 'E7sus4 E7'], mute: ['melody'] },
       A2: { chords: ['Am9', 'D9', 'Fmaj7', 'E7sus4 E7'], melody: 'E5 - - . | D5 C5 A4 . | C5 - - . | B4 - . .' },
-      B: { chords: ['Fmaj7', 'G6', 'Em7', 'Am7'] },
+      B: { chords: ['Fmaj7', 'G6', 'Em7', 'Am7'], melody: 'E5 - - . | D5 C5 - . | A4 - - . | B4 - - .' },
       R: { chords: ['Am9', 'D9', 'Fmaj7', 'E7sus4 E7'], mute: ['drums', 'melody'] },
     },
     gain: 0.9,
@@ -115,7 +115,7 @@ export const SONGS: Record<SongId, Song> = {
     crackle: [0, 1],
     extra: 'typing',
   },
-  /** 퇴근길 "노을 신호등" (18:00~19:00): 따뜻하고 그리운. 비·눈 오는 날은 북을 빼고, 물린 날은 멜로디를 뺀다 */
+  /** 퇴근길 "노을 신호등" (18:00~19:00): 느슨한 베이스. 비·눈 오는 날은 북을 빼고, 물린 날은 멜로디를 뺀다 */
   evening: {
     name: '노을 신호등',
     bpm: 84,
@@ -125,7 +125,7 @@ export const SONGS: Record<SongId, Song> = {
       B: { chords: ['Bbmaj7', 'Am7', 'Gm7', 'C7sus4'], melody: 'F5 - E5 D5 | C5 - - A4 | Bb4 A4 G4 - | E4 - - -' },
     },
     gain: 0.62,
-    bass: { style: 'walk', vol: 0.55 },
+    bass: { style: 'half', vol: 0.55 },
     melody: { wave: 'triangle', vol: 0.3, echo: { delay: 3 / 8, wave: 'square', vol: 0.05 } },
     drums: { kick: [[0, 0.5]], snare: [[2, 0.08]], hat: eighths(0.06, 0.08) },
     crackle: [1, 2],
@@ -135,13 +135,30 @@ export const SONGS: Record<SongId, Song> = {
     name: '컵라면 불 끄고',
     bpm: 68,
     form: ['A', 'A', 'B', 'A'],
-    sections: homeSections,
-    gain: 0.59,
+    sections: {
+      A: { ...homeSections.A!, melody: 'G4 - - - | F4 Eb4 - - | C4 - - - | D4 - - -' },
+      B: { ...homeSections.B!, melody: 'Eb4 - C4 - | Bb3 - - - | Ab3 - C4 - | Bb3 - - -' },
+    },
+    gain: 0.7,
     bass: { style: 'whole', vol: 0.55 },
-    arp: { vol: 0.2 },
+    keys: { vol: 0.08, at: [1.5, 3], dur: 0.6 },
     melody: { wave: 'sine', vol: 0.22 },
     drums: { kick: [[0, 0.3]], hat: [[2, 0.06]] },
     crackle: [3, 6],
+  },
+  /** 주말 집·공원 공용: 집 선율을 성긴 건반으로. */
+  weekend: {
+    name: '느린 주말', bpm: 72, form: ['A', 'B', 'A', 'B'], sections: homeSections,
+    gain: 0.59, bass: { style: 'whole', vol: 0.5 },
+    keys: { vol: 0.12, at: [0, 2.5], dur: 1.4 },
+    melody: { wave: 'triangle', vol: 0.2 }, drums: { hat: [[2, 0.04]] }, crackle: [1, 3],
+  },
+  /** 나이 전환 첫 두 컷 회고. 세 번째 아침 컷 전에 재생 측에서 끊는다. */
+  interlude: {
+    name: '돌아보는 창', bpm: 56, form: ['A', 'B'], sections: homeSections,
+    gain: 0.43, bass: { style: 'whole', vol: 0.42 },
+    keys: { vol: 0.12, at: [0], dur: 2.1 },
+    melody: { wave: 'sine', vol: 0.25 }, drums: {}, crackle: [0, 0],
   },
   /** 집의 멜로디를 느린 건반과 짧은 사각파 잔향으로 연주한다. */
   ending: {

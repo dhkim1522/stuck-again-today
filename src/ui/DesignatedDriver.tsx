@@ -6,6 +6,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import { signedWon } from './format.ts';
 import { reducedMotion } from './motion.ts';
 import { clearNightCarImage } from './sceneRedesign.ts';
+import { play } from './sound.ts';
 import type { ChoiceReceipt } from './game.ts';
 import { ActionButton, ActionRow, Panel } from './UiChrome.tsx';
 import './designated-driver.css';
@@ -36,6 +37,19 @@ export function DesignatedDriverScene({ receipt, rain, date, onDone }: {
   receipt: ChoiceReceipt; rain: boolean; date: string; onDone: () => void;
 }) {
   const skip = useRef<HTMLButtonElement>(null);
+  const signal = useRef<{ frame: number; stop?: () => void }>({ frame: 0 });
+  useEffect(() => () => {
+    cancelAnimationFrame(signal.current.frame);
+    signal.current.stop?.();
+    signal.current.frame = 0;
+  }, []);
+  const onArtLoad = () => {
+    if (signal.current.frame || signal.current.stop || reducedMotion() || document.hidden) return;
+    signal.current.frame = requestAnimationFrame(() => {
+      signal.current.frame = 0;
+      signal.current.stop = play('turnSignal');
+    });
+  };
   const [elapsed, setElapsed] = useState(0);
   useBackStep(true, 5, onDone, true);
   useLayoutEffect(() => skip.current?.focus({ preventScroll: true }), []);
@@ -69,7 +83,7 @@ export function DesignatedDriverScene({ receipt, rain, date, onDone }: {
         } else keepTabInside(event.currentTarget, event.nativeEvent);
       }}>
       <div className="designated-drive-art" aria-hidden="true">
-        <img src={art} alt="" onError={onDone} />
+        <img src={art} alt="" onLoad={onArtLoad} onError={onDone} />
         <div className="designated-drive-windshield"><img src={art} alt="" /></div>
       </div>
       <div className="hud" aria-hidden="true">

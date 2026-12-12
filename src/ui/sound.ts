@@ -6,6 +6,15 @@ import { preferenceKey } from '../edition.ts';
 import { MASTER_VOLUME, SOUNDS, type SoundDef, type SoundId } from '../data/sounds.ts';
 
 const KEY = preferenceKey('sound');
+const PLAYED_KEY = preferenceKey('first-cues');
+const played = new Set<string>();
+
+try {
+  const saved: unknown = JSON.parse(localStorage.getItem(PLAYED_KEY) ?? '[]');
+  if (Array.isArray(saved)) for (const key of saved) if (typeof key === 'string') played.add(key);
+} catch {
+  // 저장을 읽지 못해도 이번 방문 동안은 한 번만 재생한다.
+}
 let ctx: AudioContext | null = null;
 /** 컨텍스트마다 쉬익 소리 한 벌 (검사용 OfflineAudioContext도 소리마다 새로 만들지 않게) */
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -60,6 +69,7 @@ export function unlock(): void {
     ctx = new AC();
     ctx.onstatechange = () => {
       if (ctx?.state === 'running') ready.forEach((f) => f());
+      else stopAll();
     };
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) stopAll();
@@ -117,6 +127,10 @@ export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0:
       src = o;
     }
     src.connect(g);
+    src.addEventListener('ended', () => {
+      src.disconnect();
+      g.disconnect();
+    }, { once: true });
     src.start(start);
     src.stop(end + 0.02);
     nodes.push(src);
@@ -124,17 +138,57 @@ export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0:
   return nodes;
 }
 
-const playing = new Set<AudioScheduledSourceNode>();
+// 재생 중 경고가 끼어들면 일반 알림은 줄여 끝내고, 확정음은 작게 남긴다.
+export function duckForWarning(gain: AudioParam, from: number, until: number): void {
+  gain.cancelScheduledValues(from);
+  gain.setValueAtTime(gain.value, from);
+  gain.linearRampToValueAtTime(0.32, from + 0.025);
+  gain.setValueAtTime(0.32, Math.max(until, from + 0.025));
+  gain.linearRampToValueAtTime(1, Math.max(until, from + 0.025) + 0.18);
+}
+
+const warningListeners = new Set<(from: number, until: number) => void>();
+let warningUntil = 0;
+
+export function onWarning(f: (from: number, until: number) => void): () => void {
+  warningListeners.add(f);
+  return () => warningListeners.delete(f);
+}
+
+export function currentWarningEnd(): number {
+  return warningUntil;
+}
+
+type Priority = 'warning' | 'confirmation' | 'notice' | 'transition';
+
+function priorityOf(id: SoundId): Priority {
+  if (id === 'breaking' || id === 'marginCall') return 'warning';
+  if (id === 'buy' || id === 'sell' || id === 'payment' || id === 'income' || id === 'settle') return 'confirmation';
+  if (id === 'sleep' || id === 'dawn' || id === 'alarm') return 'transition';
+  return 'notice';
+}
+
+interface PlayingCue {
+  priority: Priority;
+  end: number;
+  bus: GainNode;
+  stop: () => void;
+}
+
+const playing = new Set<PlayingCue>();
+const cueGap = 0.025;
 
 function stopAll(): void {
-  for (const n of playing) {
-    try {
-      n.stop();
-    } catch {
-      // 이미 멈춘 소리
-    }
-  }
-  playing.clear();
+  for (const cue of playing) cue.stop();
+  warningUntil = 0;
+}
+
+export function cueLength(def: SoundDef): number {
+  return Math.max(...def.tones.map(tone => tone.at + tone.dur));
+}
+
+export function afterCue(now: number, end: number): number {
+  return Math.max(now, end + cueGap);
 }
 
 /** 한 번 낸다. 멈추는 함수를 돌려준다 */
@@ -143,29 +197,86 @@ export function play(id: SoundId): () => void {
   return playFor(id, def.period ?? 1);
 }
 
+/** 다시 열린 결과 화면이 같은 거래일의 확정음을 내지 않도록 소리 설정과 함께 기억한다. */
+export function playOnce(id: SoundId, recordKey: string): void {
+  if (played.has(recordKey)) return;
+  played.add(recordKey);
+  if (played.size > 32) played.delete(played.values().next().value!);
+  try {
+    localStorage.setItem(PLAYED_KEY, JSON.stringify([...played]));
+  } catch {
+    // 이번 방문 동안은 기억한다.
+  }
+  play(id);
+}
+
 /** 되풀이하는 소리(알람)를 seconds초 동안. 멈추는 함수를 돌려준다 */
 export function playFor(id: SoundId, seconds: number): () => void {
-  const def: SoundDef = SOUNDS[id];
   const c = audio();
   if (muted || !c || document.hidden || seconds <= 0) return () => {};
+
+  const def: SoundDef = SOUNDS[id];
+  const priority = priorityOf(id);
+  const now = c.currentTime;
+  let start = now + 0.01;
+  for (const cue of playing) {
+    if (cue.end <= now || cue.priority === 'transition') continue;
+    if (priority === 'notice') return () => {};
+    if (cue.priority === 'warning' && (priority === 'confirmation' || priority === 'warning') ||
+        cue.priority === 'confirmation' && priority === 'confirmation') {
+      start = afterCue(start, cue.end);
+    }
+    if ((priority === 'warning' || priority === 'confirmation') && cue.priority === 'notice') cue.stop();
+  }
+
   const period = def.period ?? seconds;
-  const mine: AudioScheduledSourceNode[] = [];
-  const start = c.currentTime + 0.01;
-  for (let at = 0; at < seconds; at += period) {
-    for (const n of schedule(c, c.destination, def, start + at)) {
-      mine.push(n);
-      playing.add(n);
-      n.onended = () => playing.delete(n);
+  const end = start + (Math.ceil(seconds / period) - 1) * period + cueLength(def);
+  if (priority === 'warning') {
+    warningUntil = end;
+    for (const cue of playing) {
+      if (cue.priority === 'confirmation' && cue.end > start) duckForWarning(cue.bus.gain, now, end);
+    }
+    warningListeners.forEach(f => f(now, end));
+  }
+
+  const bus = c.createGain();
+  bus.connect(c.destination);
+  const nodes = new Set<AudioScheduledSourceNode>();
+  const cue: PlayingCue = {
+    priority,
+    end,
+    bus,
+    stop: () => {
+      if (!playing.delete(cue)) return;
+      const now = c.currentTime;
+      const audible = c.state === 'running';
+      const release = audible ? now + 0.015 : now;
+      if (audible) {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(bus.gain.value, now);
+        bus.gain.linearRampToValueAtTime(0, release);
+      } else bus.disconnect();
+      for (const n of nodes) {
+        try {
+          n.stop(release);
+        } catch {
+          // 이미 끝난 음의 ended 이벤트가 아직 오지 않을 수 있다.
+        }
+      }
+    },
+  };
+  playing.add(cue);
+  for (let offset = 0; offset < seconds; offset += period) {
+    for (const n of schedule(c, bus, def, start + offset)) {
+      nodes.add(n);
+      n.addEventListener('ended', () => {
+        nodes.delete(n);
+        if (nodes.size === 0) {
+          playing.delete(cue);
+          bus.disconnect();
+        }
+      }, { once: true });
     }
   }
-  return () => {
-    for (const n of mine) {
-      if (!playing.delete(n)) continue;
-      try {
-        n.stop();
-      } catch {
-        // 이미 멈춘 소리
-      }
-    }
-  };
+  return cue.stop;
 }

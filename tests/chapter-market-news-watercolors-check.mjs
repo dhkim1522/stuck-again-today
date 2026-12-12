@@ -203,7 +203,7 @@ try {
   }
 
   const aiArticles = [
-    { date: '2026-01-20', minute: 621, width: 390, title: '생각회로, AI 가속기 공급 계약', scene: 'cleanRoom', direction: '▲ 호재' },
+    { date: '2026-01-20', minute: 621, width: 390, title: '생각회로, AI 가속기 공급 계약', scene: 'cleanRoom', direction: '▲ 호재', subject: '생각회로' },
     { date: '2026-01-22', minute: 671, width: 390, title: 'AI 구독 늘자 서버 사용량도 증가', scene: 'earningsDesk', direction: '▲ 호재' },
     { date: '2026-01-23', minute: 801, width: 320, title: '클라우드 업체, 2차 설비 발주 철회', scene: 'ai-order-cancelled', direction: '▼ 악재' },
   ];
@@ -246,24 +246,35 @@ try {
     if (earnings) {
       assert.match(await browser.eval("document.querySelector('.modal.nw .txt')?.textContent"), /추가 설비 발주는 아직 계약되지 않았다/);
       await browser.shot(resolve(shots, 'ai-investment-earnings-390.png'));
-      await browser.eval('sessionStorage.removeItem("newsCheckTime")');
     }
-    if (!cancelling) continue;
-    assert.match(image.alt, /빈 증설 서버 랙.*기존 서버/);
-    const body = await browser.eval("document.querySelector('.modal.nw .txt')?.textContent");
-    assert.match(body, /생각회로의 1차 공급은 이어진다/);
-    await browser.shot(resolve(shots, 'ai-order-cancelled-320.png'));
+    if (cancelling) {
+      assert.match(image.alt, /빈 증설 서버 랙.*기존 서버/);
+      const body = await browser.eval("document.querySelector('.modal.nw .txt')?.textContent");
+      assert.match(body, /생각회로의 1차 공급은 이어진다/);
+      await browser.shot(resolve(shots, 'ai-order-cancelled-320.png'));
+    }
 
-    await press('.news-related');
-    await waitFor('!!document.querySelector(".discover-list .row")', '취소 기사 관련 종목 목록');
-    const names = await browser.eval(`[...document.querySelectorAll('.discover-list .row .nm .t11')].map(node => node.textContent).sort()`);
-    assert.deepEqual(names, ['깨비AI', '로봇친구', '생각회로']);
-    await browser.shot(resolve(shots, 'ai-order-affected-stocks-320.png'));
-    await press('.discover-list button.row', ['깨비AI']);
-    await waitFor("document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === '깨비AI'", '깨비AI 종목 상세');
-    assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastPrice"), '8470');
-    assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastMinute"), '801');
-    assert.equal(await browser.eval("document.querySelector('.stock-news .tt')?.textContent"), entry.title);
+    await press('.news-related', ['관련 종목 보기']);
+    if (entry.subject) {
+      await waitFor(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === ${JSON.stringify(entry.subject)}`, '공급 계약의 당사자 종목 상세');
+      await sleep(300);
+      await browser.shot(resolve(shots, 'ai-contract-company-390.png'));
+      await press('.stock-detail [aria-label="뉴스 목록으로"]');
+      await waitFor('!!document.querySelector(".news-feed:not([hidden])")', '계약 기사에서 뉴스 목록 복귀');
+    } else {
+      await waitFor(`document.querySelector('.discover-list .sectors [aria-pressed="true"]')?.textContent === '반도체·AI'`, '업종 기사는 반도체·AI가 선택된 발견으로 이동');
+      const names = await browser.eval(`[...document.querySelectorAll('.discover-list .row .nm .t11')].map(node => node.textContent)`);
+      for (const stock of ['깨비AI', '로봇친구', '생각회로', '미래칩스']) assert.ok(names.includes(stock), `반도체·AI 목록에 ${stock} 있음`);
+      if (cancelling) {
+        await sleep(300);
+        await browser.shot(resolve(shots, 'ai-order-affected-stocks-320.png'));
+        await press('.discover-list button.row', ['깨비AI']);
+        await waitFor("document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === '깨비AI'", '깨비AI 종목 상세');
+        assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastPrice"), '8470');
+        assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastMinute"), '801');
+        assert.equal(await browser.eval("document.querySelector('.stock-news .tt')?.textContent"), entry.title);
+      }
+    }
     await browser.eval('sessionStorage.removeItem("newsCheckTime")');
   }
 

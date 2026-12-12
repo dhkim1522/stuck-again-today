@@ -31,30 +31,30 @@ const reopenedDate = previousSeries ? '2064-07-09' : '2064-08-29';
 const koreanDate = date => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일`;
 
 const fundingEvent = {
-  id: 'funding-cost', chapter: 1, anchor: '2026-04-15', stages: [
+  id: 'funding-cost', chapter: 1, anchor: '2026-04-15', sector: '금융', stages: [
     { offset: 0, at: 635, title: '외화 조달 비용 상승, 금융주 동반 하락', art: 'marketBoard', stocks: { 든든금융: -1, 금고저축은행: -1 } },
     { offset: 2, at: 665, title: '든든금융 차환 성공, 금고저축은행 지연', art: 'marketBoard', stocks: { 든든금융: 1, 금고저축은행: -1 } },
   ],
 };
 const heatwaveEvent = {
-  id: 'heatwave-cold-delivery', chapter: 2, anchor: '2032-06-02', stages: [
+  id: 'heatwave-cold-delivery', chapter: 2, anchor: '2032-06-02', sector: '식품·유통', stages: [
     { offset: 0, at: 630, title: '이른 폭염에 냉동식품 주문 급증', art: 'robotFleet', stocks: { 새벽배송: 1, 은빈제과: 1 } },
     { offset: 2, at: 790, title: '폭염 특수, 엇갈린 비용', art: 'earningsDesk', stocks: { 새벽배송: -1, 은빈제과: 1 } },
   ],
 };
 const midchapterEvents = [
-  { id: 'ad-budget-shift', chapter: 3, anchor: '2042-06-09', resultDate: '2042-06-11', stages: [
+  { id: 'ad-budget-shift', chapter: 3, anchor: '2042-06-09', resultDate: '2042-06-11', sector: '플랫폼', stages: [
     { offset: 0, at: 680, title: '앱 간 광고 추적 제한…검색 광고는 유지', art: 'appScreen', stocks: { 짤방SNS: -1, 온누리포털: 1 } },
     { offset: 2, at: 850, title: '광고비 검색으로 이동…짤방 계약 일부 유지', art: 'appScreen', stocks: { 짤방SNS: 1, 온누리포털: 1 } },
   ], choices: [
     { id: 'jjal-sns', name: '짤방SNS' },
     { id: 'onnuri-portal', name: '온누리포털' },
   ] },
-  { id: 'clinical-safety-review', chapter: 4, anchor: '2052-06-03', resultDate: '2052-06-06', stages: [
+  { id: 'clinical-safety-review', chapter: 4, anchor: '2052-06-03', resultDate: '2052-06-06', subject: '새싹바이오', stages: [
     { offset: 0, at: 640, title: '새싹바이오, 항암 후보 효능 공개', art: 'drugVial', stocks: { 새싹바이오: 1 } },
     { offset: 3, at: 770, title: '새싹바이오, 안전성 자료 추가 요청', art: 'marketBoard', stocks: { 새싹바이오: -1 } },
   ], choices: [{ id: 'saessak-bio', name: '새싹바이오', direction: -1 }] },
-  { id: 'grocery-coupon-pilot', chapter: 5, anchor: '2064-06-05', resultDate: '2064-06-09', stages: [
+  { id: 'grocery-coupon-pilot', chapter: 5, anchor: '2064-06-05', resultDate: '2064-06-09', sector: '식품·유통', stages: [
     { offset: 0, at: 610, title: '장보기 쿠폰 시범안 발표…가맹 기준 예고', art: 'govBrief', stocks: { 큰마트: 1, 편의점24: 1 } },
     { offset: 2, at: 820, title: '장보기 쿠폰 사용처 공개…큰마트 제외', art: 'govBrief', stocks: { 큰마트: -1, 편의점24: 1 } },
   ], choices: [
@@ -79,7 +79,8 @@ const events = [
   { id: 'credit-crunch', chapter: 2, anchor: '2032-03-08', stages: [
     { offset: 4, at: 790, title: '비상장 금융사 파산', art: 'earningsMiss', stocks: { 금고저축은행: -1, 든든금융: -1 } },
   ] },
-  { id: 'battery-orders', chapter: 2, anchor: '2032-08-23', stages: [
+  { id: 'battery-orders', chapter: 2, anchor: '2032-08-23', sector: '2차전지·자동차', stages: [
+    { offset: 2, at: 690, title: '번개배터리 양산 승인', art: 'torchCell', stocks: { 번개배터리: 1 }, subject: '번개배터리' },
     { offset: 5, at: 620, title: '완성차 업체, 공급 발주 확정', art: 'flagSite', stocks: { 번개배터리: 1, 양극소재: 1 } },
   ] },
   { id: 'travel-reopening', chapter: 3, anchor: '2042-03-04', stages: [
@@ -203,7 +204,22 @@ async function checkSession(event, stage) {
   await dismissArticle(stage.title);
   await readFeedArticle(stage, state.date);
   if ([fundingEvent.id, 'currency-swap', ...investmentEvents.map(({ id }) => id)].includes(event.id)) await shotBoth(`${event.id}-${stage.offset}-article`);
-  const quotes = await relatedQuotes(stage.stocks, stage.at + 1);
+  const destination = stage.subject ? stage : event;
+  const quotes = await relatedQuotes(stage.stocks, stage.at + 1, destination);
+  if (destination.subject) {
+    await shotBoth(`${event.id}-${stage.offset}-company-destination`);
+    await press(`${detail} [aria-label="뉴스 목록으로"]`);
+    await present(news);
+  }
+  if (event === fundingEvent && stage.offset) {
+    await shotBoth('funding-cost-sector-destination');
+    await press(`${discovery} .sectors button`, '반도체·AI');
+    await checkSector('반도체·AI');
+    await press(`${discovery} .sectors button`, '모든 업종');
+    assert.equal(await present(`${discovery} .sectors [aria-pressed="true"]`), '모든 업종');
+    const labels = await browser.eval(`[...document.querySelectorAll('${discovery} .row .nm .sub')].map(el => el.textContent)`);
+    for (const sector of ['반도체·AI', '금융']) assert.ok(labels.some(label => label.startsWith(sector)), `모든 업종에 ${sector} 표시`);
+  }
   if (event.id === 'currency-swap' && stage.offset === 0) {
     assert.ok(quotes.동현증권 > quotes.미래칩스 && quotes.제비항공 > quotes.미래칩스, '금융·여행 반응이 수출 종목보다 크다');
     assert.ok(quotes.동현증권 >= .10 && quotes.제비항공 >= .10, '첫 기사에서 금융·항공이 두 자릿수로 오른다');
@@ -231,7 +247,7 @@ async function checkFundingDecisions() {
     });
     await openNews();
     await readFeedArticle(cost, state.date);
-    await relatedQuotes(cost.stocks, startAt);
+    await relatedQuotes(cost.stocks, startAt, fundingEvent);
     const initialOrders = orders(await stored());
     assert.equal(initialOrders.length, choice === 'watch' ? 0 : stocks.length);
     const openingPrices = {};
@@ -257,7 +273,7 @@ async function checkFundingDecisions() {
     await dismissReturnSummary();
     await openNews();
     await readFeedArticle(refinancing, '2026-04-17');
-    await relatedQuotes(refinancing.stocks, followupAt);
+    await relatedQuotes(refinancing.stocks, followupAt, fundingEvent);
     const returned = await stored();
     assert.deepEqual(orders(returned), [...initialOrders, ...sales], '확정 주문이 이어하기에 유지된다');
     assert.ok(returned.account.days.some(day => day.day === state.day + 1), '사이 거래일의 결산이 이어진다');
@@ -313,7 +329,7 @@ async function checkInvestmentDecisions(event) {
     });
     await openNews();
     await readFeedArticle(firstNews, state.date);
-    const movesAtRelease = await relatedQuotes(firstNews.stocks, startAt);
+    const movesAtRelease = await relatedQuotes(firstNews.stocks, startAt, event);
     if (event.id === heatwaveEvent.id) {
       assert.ok(movesAtRelease.새벽배송 > movesAtRelease.은빈제과, '첫 기사에서 새벽배송이 더 크게 오른다');
     }
@@ -349,7 +365,7 @@ async function checkInvestmentDecisions(event) {
     await dismissReturnSummary();
     await openNews();
     await readFeedArticle(resultNews, event.resultDate);
-    await relatedQuotes(resultNews.stocks, followupAt);
+    await relatedQuotes(resultNews.stocks, followupAt, event);
     const result = {};
     for (const item of stocks) {
       await openStock(item.name);
@@ -555,15 +571,24 @@ async function tradeShares(side, quantity, price, screenshot) {
   await press('.trade-done .acts button', '확인');
 }
 
-async function relatedQuotes(stocks, minute) {
-  await press(article + ' .news-related');
-  const openPanel = await waitFor(`
-    document.querySelector('${detail} .bar .nm .t11b') ? 'stock'
-      : document.querySelector('${discovery} .sectors [aria-pressed="true"]')?.textContent.includes('관련 종목') ? 'related' : null
-  `, '관련 종목 탭 또는 단일 종목 상세');
+async function checkSector(sector, directlyAffected = 0) {
+  assert.equal(await present(`${discovery} .sectors [aria-pressed="true"]`), sector);
+  const rows = await browser.eval(`[...document.querySelectorAll('${discovery} .row .nm .sub')].map(el => el.textContent)`);
+  assert.ok(rows.length > directlyAffected && rows.every(label => label.startsWith(sector)), `${sector} 업종 전체 목록`);
+}
+
+async function relatedQuotes(stocks, minute, { sector, subject } = {}) {
+  await press(article + ' .news-related', '관련 종목 보기');
   const moves = {};
   const entries = Object.entries(stocks);
-  if (openPanel === 'stock') assert.equal(entries.length, 1, '단일 관련 종목도 기사에서 바로 열린다');
+  if (subject) {
+    assert.equal(await present(`${detail} .bar .nm .t11b`), subject, '기사의 주인공 종목 상세로 바로 이동');
+    assert.deepEqual(Object.keys(stocks), [subject]);
+  } else if (sector) {
+    await checkSector(sector, entries.length);
+  } else {
+    assert.equal(await present(`${discovery} .sectors [aria-pressed="true"]`), '관련 종목', '거시·복수 업종 기사에 영향 종목 목록 유지');
+  }
   for (const [name, direction] of entries) {
     await openStock(name);
     const price = await stockPrice(minute);
@@ -573,7 +598,7 @@ async function relatedQuotes(stocks, minute) {
     const change = price / prior - 1;
     if (direction) assert.equal(Math.sign(change), direction, `${name}: ${prior} → ${price}`);
     moves[name] = change;
-    if (openPanel === 'related') await press(`${detail} .trade-header button:first-child`);
+    if (!subject) await press(`${detail} .trade-header button:first-child`);
   }
   return moves;
 }

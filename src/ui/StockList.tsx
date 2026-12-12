@@ -304,7 +304,7 @@ export function DiscoverList({ game, t, sector, related, article, hidden, onSect
     toTop();
     searchInput.current?.focus({ preventScroll: true });
   };
-  const impact = article?.item.impact;
+  const impact = sector ? undefined : article?.item.impact;
   const hit = movers(t, game.world)
     .filter((q) => (!impact || detailedNewsAffectsStock(impact, q.stock)) &&
       (!sector || q.stock.sector === sector) && match(q.stock.name, query))

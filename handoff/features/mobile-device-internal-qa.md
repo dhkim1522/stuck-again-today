@@ -16,13 +16,15 @@
 
 개발용 소스를 반영하기 전 같은 웹 번들을 새 iPhone 16 Pro iOS 18.6 시뮬레이터의 XCUITest로 재생했다. HTTP(S) 요청을 막고 새 게임·이름·외형·첫 아침·홈 복귀·강제 종료 뒤 같은 저장의 이어하기를 확인한 뒤 일반 실행에서도 같은 저장을 열었다. 결과와 캡처는 `out/device-internal-qa/merge-ios/`에 보존했다.
 
+이후 main `c9de0fd`를 Xcode 27.2로 빌드하고 iPhone 16 Pro iOS 27.2 시뮬레이터에서 오프라인 새 게임·홈 복귀·강제 종료 뒤 이어하기를 다시 통과했다. [iOS 27.2 검수와 재현](ios-27-2-qa.md)
+
 ## 실기기와 스토어 재개 조건
 
 | 경로 | 확인한 상태 | 재개할 때 |
 | --- | --- | --- |
 | iPhone 실기기 | iPhone 16 Pro iOS 27.2.1이 페어링됐고 개발자 모드가 켜져 있다. Xcode 16.4 자동 개발 서명은 `No Accounts`와 프로비저닝 프로필 없음으로 멈췄다. | Xcode의 Apple 계정을 확인하고 기존 앱과 분리한 개발 서명으로 같은 기기에 설치한다. 개발 서비스 연결이 되지 않으면 잠금 해제 상태에서 USB 신뢰와 호환 Xcode를 확인한다. |
 | Android 실기기 | 실제 단말이 ADB 목록에 나타나지 않았다. | USB 디버깅을 허용한 단말을 지정한다. 기존 앱 설치 여부를 먼저 확인하고 QA 앱으로 오프라인 첫날·거래/결산·재시작·메뉴 뒤로가기를 조작한다. |
-| TestFlight 내부 | App Store Connect는 로그인 화면이다. 이 Mac의 macOS 15.5·Xcode 16.4·SDK 18.5는 제출에 쓸 수 없다. | 운영 Apple Developer 팀을 연결하고, iOS 27.2 계열 기기까지 함께 검수할 수 있는 macOS와 Xcode에서 빌드를 아카이브한다. 내부 전용으로 내보내 업로드하고 승인된 내부 테스터 계정에서 설치한다. |
+| TestFlight 내부 | 이 Mac에 macOS 27.2.1·Xcode 27.2·iOS SDK 27.2를 준비했다. 운영 App Store Connect 팀 연결과 배포 서명이 필요하다. | 운영 Apple Developer 팀을 연결하고 배포용 앱 ID로 빌드를 아카이브한다. 내부 전용으로 내보내 업로드하고 승인된 내부 테스터 계정에서 설치한다. |
 | Play 내부 | 현재 로그인 계정은 개발자 등록 화면으로 이동한다. 업로드 키와 앱 레코드는 확인되지 않았다. | 운영 Play Console 계정으로 접근한 뒤 앱 레코드와 업로드 키의 일치 여부, 이미 올린 빌드 번호를 확인한다. 서명 AAB를 내부 테스트 트랙에만 올리고 승인된 테스트 계정으로 설치한다. |
 
 내부 테스트 빌드에서 첫 설치와 직전 빌드 위 업데이트, 비행기 모드, 체결 및 20시 결산, 강제 종료 뒤 이어하기, 화면과 음향을 확인한다. 증거에는 기기·OS, 파일 SHA-256, 앱 및 빌드 버전, 재생 경로와 확인한 저장을 남긴다. 계정·인증값은 트래킹 문서와 Git에 저장하지 않는다. [기존 모바일 검수](mobile-readiness.md) · [등록 문구와 심사 준비](mobile-store-check.md) · [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) · [Apple 업로드 요건](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a) · [Play 테스트 트랙](https://support.google.com/googleplay/android-developer/answer/9845334)

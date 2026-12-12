@@ -57,7 +57,7 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
 
 | 항목 | 현재 상태와 다음 작업 |
 |---|---|
-| iOS 툴체인과 물리 기기 | 이 Mac은 macOS 15.5·Xcode 16.4·SDK 18.5다. App Store Connect는 Xcode 26 이상으로 빌드한 SDK 26 이상을 요구한다. 호환 macOS 또는 Mac을 준비하고, 별도 QA ID가 포함된 로컬 프로비저닝과 실기기 검수를 진행한 뒤 스토어용 앱 ID와 팀으로 아카이브한다. [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/) · [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) |
+| iOS 툴체인과 물리 기기 | 현재 Mac에 macOS 27.2.1·Xcode 27.2·iOS SDK 27.2를 준비했다. 별도 QA ID의 개발 프로비저닝으로 실기기 검수를 진행한 뒤 스토어용 앱 ID와 팀으로 아카이브한다. [Apple 제출 요건](https://developer.apple.com/support/upcoming-requirements/) · [Xcode 호환표](https://developer.apple.com/xcode/system-requirements/) |
 | Android API와 업로드 키 | 대상 API 36은 현재 새 앱 요건을 충족한다. 실제 검수 기기, Play Console 계정·권한, 확정 패키지 ID·버전 및 Play App Signing 업로드 서명이 필요하다. 계정에서 요구하는 기기 인증과 비공개 테스트 일정도 확인한다. [대상 API](https://support.google.com/googleplay/android-developer/answer/11926878) · [Android 서명](https://developer.android.com/studio/publish/app-signing) |
 | 스토어 문구·개인정보·지원·한국 등급 | [등록 및 심사 초안](mobile-store-check.md)에 문구와 자료를 모았다. 최종 후보의 동작과 화면, 운영자 연락처·공개 개인정보 및 지원 URL, 실제 네트워크 사용과 한국 등급분류 결과를 확정해야 한다. |
 | 내부 테스트와 배포 | 사용 중인 실제 스토어 계정의 역할과 앱 등록을 확인한다. 서명한 후보에 대해 Google Play 내부 테스트 및 TestFlight 설치·오프라인·업데이트 검증을 진행한다. [모바일 출시 계획](mobile-launch-plan.md#3-빌드와-병행할-스토어-준비) |

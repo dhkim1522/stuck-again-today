@@ -13,7 +13,7 @@ import type { WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
 import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
-import { accountSnapshot, buy, chooseCard, chooseFork, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
+import { accountSnapshot, buy, chooseCard, chooseFork, isFirstWeekCard, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
 import type { GameCommands } from './gameCommands.ts';
 import type { ChapterBreaking } from './chapterBreaking.ts';
 import { seasonOf, specialDaysOf, WeatherBook } from '../engine/conditions.ts';
@@ -27,6 +27,7 @@ import type { DexEntry } from './dex.ts';
 import type { Moment, MomentShot } from './moments.ts';
 import type { NoteState } from './note.ts';
 import type { Call } from './calls.ts';
+import { lifeAlertKey, lifeCardKey } from './popups.ts';
 
 const KEY = 'stuck-again-today';
 
@@ -576,10 +577,24 @@ export function markWorldNoticeShown(g: Game): void {
   save(g);
 }
 
-/** 소식을 열어 봤다 (최근 300개만 기억) */
+/** 소식을 열어 봤다. 오래 열린 생활 선택의 열람도 기존 300개 기록 안에 남긴다. */
 export function markSeen(g: Game, id: string): void {
   if (g.seen.includes(id)) return;
-  g.seen = [...g.seen, id].slice(-300);
+  const seen = [...g.seen, id];
+  const limit = 300;
+  if (seen.length > limit && g.life && compareTime(now(g), g.life.deadline) < 0) {
+    const pendingFirstWeek = new Set(g.account.cards
+      .filter(card => card.pending && isFirstWeekCard(g.account, card))
+      .flatMap(card => [lifeCardKey(card), lifeAlertKey(card)]));
+    // 이야기는 한 장에 몇 개만 열리고, 다음 나이의 새 Game은 빈 seen으로 시작한다.
+    const keep = (key: string) => pendingFirstWeek.has(key) ||
+      key.startsWith('story-read:') || key.startsWith('story-dismissed:');
+    const reserved = seen.filter(keep).slice(-limit);
+    const recent = seen.filter(key => !keep(key));
+    g.seen = [...reserved, ...recent.slice(Math.max(0, recent.length - (limit - reserved.length)))];
+  } else {
+    g.seen = seen.slice(-limit);
+  }
   save(g);
 }
 

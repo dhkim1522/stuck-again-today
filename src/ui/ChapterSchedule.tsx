@@ -3,15 +3,28 @@ import type { OngoingStory } from '../engine/conditions.ts';
 import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { dailyAttention } from './DailyAttention.tsx';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
+import { Icon } from './art.tsx';
 import { dateLabel, gameCalendarDate, won } from './format.ts';
 import type { Game } from './game.ts';
 import { stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { EmptyState } from './UiChrome.tsx';
+import { scheduledLifeEvents } from './scheduledLifeEvents.ts';
 import { announcementSource, missedAnnouncements, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 type Appointment = ReturnType<typeof dailyAttention>['appointments'][number] |
   ReturnType<typeof dailyAttention>['upcomingAppointments'][number];
+
+function AppointmentTime({ item, isToday }: { item: Appointment; isToday?: boolean }) {
+  return (
+    <span className="chapter-schedule-date">
+      <time dateTime={item.date}>{dateLabel(item.date)}</time>
+      {item.minute === undefined ? '시간 미정'
+        : <time dateTime={publicationDateTime({ date: item.date, minute: item.minute })}>{formatMinute(item.minute)}부터</time>}
+      {isToday && 'availableDate' in item && item.availableDate !== item.date && <span>오늘 밤에 선택 가능</span>}
+    </span>
+  );
+}
 
 function AppointmentRow({ item, isToday }: { item: Appointment; isToday?: boolean }) {
   return (
@@ -20,26 +33,26 @@ function AppointmentRow({ item, isToday }: { item: Appointment; isToday?: boolea
         <h3>{item.title}</h3>
         {'action' in item && item.action && <p>{won(item.action.cost)}원 · <ChoiceDuration minutes={item.action.minutes} /></p>}
       </div>
-      <div className="chapter-schedule-date">
-        <time dateTime={item.date}>{dateLabel(item.date)}</time>
-        {item.minute === undefined ? '시간 미정'
-          : <time dateTime={publicationDateTime({ date: item.date, minute: item.minute })}>{formatMinute(item.minute)}부터</time>}
-        {isToday && 'availableDate' in item && item.availableDate !== item.date && <span>오늘 밤에 선택 가능</span>}
-      </div>
+      <AppointmentTime item={item} isToday={isToday} />
     </li>
   );
 }
 
-export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, onStock }: {
+export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, onStock, onLife }: {
   game: Game;
   t: GameTime;
   stories: OngoingStory[];
   readInSchedule: readonly string[];
   onArticle(entry: NewsEntry, missed?: boolean): void;
   onStock(stock: string): void;
+  onLife(key: string): void;
 }) {
   const today = gameCalendarDate(game.world.calendar, t);
   const { appointments, upcomingAppointments, headline, bills } = dailyAttention(game, t, stories);
+  const lifeEvents = scheduledLifeEvents(game, t);
+  const appointmentsById = new Map<string, Appointment>([...appointments, ...upcomingAppointments].map(item => [item.id, item]));
+  const appointmentActions = new Map<string, (typeof appointments)[number]["action"]>(appointments.map(item => [item.id, item.action]));
+  const sameAppointment = new Set<string>(lifeEvents.flatMap(event => event.kind === 'story' ? [event.card.id] : []));
   const announcements = scheduledAnnouncements(game.world, game.seen, t, {
     following: [...Object.keys(game.account.holdings), ...game.account.watch],
     publicOnDate: true,
@@ -65,10 +78,10 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
     };
   });
   rows.push(
-    ...appointments.map(item => ({
+    ...appointments.filter(item => !sameAppointment.has(item.id)).map(item => ({
       date: today, minute: item.minute ?? 0, row: <AppointmentRow key={item.id} item={item} isToday />,
     })),
-    ...upcomingAppointments.map(item => ({
+    ...upcomingAppointments.filter(item => !sameAppointment.has(item.id)).map(item => ({
       date: item.date, minute: item.minute ?? 0, row: <AppointmentRow key={item.id} item={item} />,
     })),
   );
@@ -93,15 +106,43 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
 
   return (
     <section className="chapter-schedule">
-      <h2>오늘 <time dateTime={today}>{dateLabel(today)}</time></h2>
-      {(todayRows.length > 0 || headlineArticle) && (
-        <ul className="chapter-schedule-list">
-          {todayRows.map(({ row }) => row)}
-          {headlineArticle}
-        </ul>
+      {lifeEvents.length > 0 && (
+        <>
+          <h2>선택 가능한 생활 이벤트</h2>
+          <ul className="chapter-schedule-list">
+            {lifeEvents.map(event => {
+              const { key, title } = event;
+              const appointment = event.kind === 'story' ? appointmentsById.get(event.card.id) : undefined;
+              const action = appointment && appointmentActions.get(appointment.id);
+              return (
+                <li key={key}>
+                  <button type="button" className="chapter-schedule-item chapter-schedule-life"
+                    data-life-id={key} aria-haspopup="dialog" onClick={() => onLife(key)}>
+                    <span><strong>{title}</strong>
+                      {action && <span className="chapter-schedule-action">{won(action.cost)}원 · <ChoiceDuration minutes={action.minutes} /></span>}
+                    </span>
+                    {appointment && <AppointmentTime item={appointment} />}
+                    <Icon name="r" size={20} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
-      {headlineText && <p className="chapter-schedule-headline">{headlineText}</p>}
-      {!todayRows.length && !headlineArticle && !headlineText && <EmptyState icon="calendar" title="오늘 일정 없음" />}
+      {(!lifeEvents.length || todayRows.length > 0 || headlineArticle || headlineText) && (
+        <>
+          <h2>오늘 <time dateTime={today}>{dateLabel(today)}</time></h2>
+          {(todayRows.length > 0 || headlineArticle) && (
+            <ul className="chapter-schedule-list">
+              {todayRows.map(({ row }) => row)}
+              {headlineArticle}
+            </ul>
+          )}
+          {headlineText && <p className="chapter-schedule-headline">{headlineText}</p>}
+          {!todayRows.length && !headlineArticle && !headlineText && <EmptyState icon="calendar" title="오늘 일정 없음" />}
+        </>
+      )}
       {missed.length > 0 && (
         <>
           <h2>놓친 발표</h2>

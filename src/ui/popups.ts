@@ -2,7 +2,7 @@
 // 본 것은 game.seen에 'card:날짜:카드', 'settle:거래일'로 기억한다.
 
 import { TIME } from '../data/time.ts';
-import type { GameTime } from '../engine/clock.ts';
+import { compareTime, type GameTime } from '../engine/clock.ts';
 import { isFirstWeekCard, nextFirstWeekCard, type CardShown, type DayRecord } from '../engine/player.ts';
 import type { Game } from './game.ts';
 
@@ -23,12 +23,34 @@ export function scheduledPopupOrder(chapter?: ChapterPopupState): readonly Sched
   return chapter.urgentStory ? ['story', 'news', 'story', 'news'] : ['news', 'story', 'news'];
 }
 
-/** 밀린 첫 주 이야기나 오늘의 아직 보지 못한 생활 카드. */
-export function nextCard(game: Game, t: GameTime): CardShown | undefined {
+function lifeCardsToday(game: Game, at: GameTime) {
+  return game.account.cards.filter(card => card.day === at.day && card.minute <= at.minute &&
+    !isFirstWeekCard(game.account, card));
+}
+
+export function lifeCardKey(card: CardShown) {
+  return `card:${card.key}`;
+}
+
+export function lifeAlertKey(card: CardShown) {
+  return `life-alerted:${lifeCardKey(card)}`;
+}
+
+/** 자동 표시 여부와 별개로 지금 선택할 수 있는 카드. 첫 주 카드는 엔진이 고른 한 장부터 보여 준다. */
+export function availableLifeCards(game: Game, at: GameTime): CardShown[] {
+  if (game.life && compareTime(at, game.life.deadline) >= 0) return [];
+  const first = nextFirstWeekCard(game.account, at);
+  const today = lifeCardsToday(game, at).filter(card => card.pending);
+  return first ? [first, ...today] : today;
+}
+
+/** 밀린 첫 주 이야기나 오늘의 생활 카드. 2.0에서 한 번 표시한 카드는 일정에 남는다. */
+export function nextCard(game: Game, t: GameTime, deferSeen = false): CardShown | undefined {
   const { account, seen } = game;
-  return nextFirstWeekCard(account, t) ?? account.cards.find((c) =>
-    c.day === t.day && c.minute <= t.minute && !isFirstWeekCard(account, c) && (c.pending || !seen.includes(`card:${c.key}`)),
-  );
+  const isUnseen = (card: CardShown) => !seen.includes(lifeCardKey(card));
+  const first = nextFirstWeekCard(account, t);
+  if (first && (!deferSeen || isUnseen(first))) return first;
+  return lifeCardsToday(game, t).find(card => (!deferSeen && card.pending) || isUnseen(card));
 }
 
 /** 오늘 결산이 나왔는데 아직 보지 않았나 */

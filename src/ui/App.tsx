@@ -45,7 +45,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend } from './lifeStoryBundle.ts';
-import { chooseLifeStoryCard, lifeStoryCardCandidates, type LifeStoryCardDetails, type LifeStoryCardId, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { chooseLifeStoryCard, isLifeStoryDismissed, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -56,7 +56,7 @@ import { ForkCard } from './ForkCard.tsx';
 import { notifyBetween } from './notify.ts';
 import { NotifyAsk } from './NotifyAsk.tsx';
 import { pushTick, startPush } from './push.ts';
-import { dueSettlement, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
+import { availableLifeCards, dueSettlement, lifeAlertKey, lifeCardKey, nextCard, scheduledPopupOrder, settleSeen, unseenSettle } from './popups.ts';
 import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
@@ -91,6 +91,7 @@ import './daily-play.css';
 import './reading-layout.css';
 import { AnnouncementMarker } from './AnnouncementMarker.tsx';
 import { nextPublicAnnouncement } from './scheduledCompanyNews.ts';
+import { lifeStoryEventKey, scheduledLifeEvents } from './scheduledLifeEvents.ts';
 
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
@@ -923,7 +924,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const shown = newsView?.automatic && newsView.entry.day !== t.day ? null : newsView;
   const stockDetailOpen = open && isPhoneStockDetail(view, tab);
   const menuOverStockAvailable = chapterEdition && stockDetailOpen && !ordering && !phoneLeaving;
-  const phoneCovered = chapterEdition && open && (chapterPanel !== null || shown?.fromSchedule !== undefined);
+  const lifeFromSchedule = useRef<{ key: string; day: number } | null>(null);
+  const phoneCovered = chapterEdition && open && (chapterPanel !== null || shown?.fromSchedule !== undefined || lifeFromSchedule.current !== null);
   useBackStep(open, 1, () => {
     // 메뉴가 닫히는 중에 다시 뒤로 가기를 눌러도 상세를 함께 닫지 않는다.
     if (phoneCovered) return false;
@@ -940,27 +942,25 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   };
   // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
   const quietNews = useRef(new Set<string>());
-  const [notification, setAlert] = useState<(TopAlertItem & { day?: number }) | null>(null);
-  const alert = notification?.day !== undefined && notification.day !== t.day ? null : notification;
+  const [notification, setAlert] = useState<(TopAlertItem & { day?: number; lifeKey?: string }) | null>(null);
+  const lifeChoices = chapterEdition ? availableLifeCards(game, t) : [];
+  const alert = (notification?.day !== undefined && notification.day !== t.day) ||
+    (notification?.lifeKey && !lifeChoices.some(card => lifeCardKey(card) === notification.lifeKey))
+    ? null : notification;
   const [lifeView, setCard] = useState<(CardShown & { preview?: boolean }) | null>(null);
   const card = chapterPacing && lifeView && !lifeView.preview && lifeView.day !== t.day
     && !isFirstWeekCard(game.account, lifeView) ? null : lifeView;
-  const [story, setStory] = useState<LifeStoryCardId | null>(null);
+  const [story, setStory] = useState<string | null>(null);
   const deciding = useRef(false);
   const decidingStory = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
   const storyCandidates = lifeStoryCardCandidates(game, t);
-  const storyKeyOf = (details: LifeStoryCardDetails) => `story-dismissed:${details.id}:${details.from.day}`;
-  const isStoryDismissed = (details: LifeStoryCardDetails) => game.seen.includes(storyKeyOf(details)) ||
-    (game.seen.includes(`story-dismissed:${details.id}`) &&
-      !game.life?.facts.some(fact => fact.id === `blind-date-${details.id}-reschedule`));
-  const openedStory = storyCandidates.find(details => details.id === story);
-  const nextStory = storyCandidates.find(details => !isStoryDismissed(details));
-  const storyDetails = openedStory ?? nextStory ?? storyCandidates[0];
-  const storyId = storyDetails?.id;
-  const storyKey = storyDetails && storyKeyOf(storyDetails);
+  const openedStory = storyCandidates.find(details => lifeStoryEventKey(details) === story);
+  const nextStory = storyCandidates.find(details => !isLifeStoryDismissed(game, details));
   const storyOpen = story != null && (!!openedStory || pendingStory);
+  const lifeCardExpired = chapterEdition && !!card?.pending && !card.preview &&
+    !lifeChoices.some(candidate => candidate.key === card.key);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
   const weekendActivities = weekendOpen ? bundleWeekendOptions(game, t) : [];
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
@@ -1056,7 +1056,17 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game, raceOpen, raceSummaryOpen, returnToCurrentTime]);
   const sceneBusy = !!(weekendOpen || raceOpen || driveBusy || choice || anim || away || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
-  const nextLife = nextCard(game, t);
+  const nextLife = nextCard(game, t, chapterEdition);
+  const showLifeAlert = (card: CardShown) => {
+    const key = lifeCardKey(card);
+    if (game.seen.includes(lifeAlertKey(card)) || !availableLifeCards(game, now(game)).some(candidate => candidate.key === card.key)) return false;
+    markSeen(game, lifeAlertKey(card));
+    setAlert({
+      lifeKey: key, tag: '생활', life: true, title: cardText(card, id => stockOf(id).name).title,
+      open: () => openScheduledLife(key, false),
+    });
+    return true;
+  };
   const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
   const followUpId = `life-follow-up:${t.day}`;
   const sawFollowUp = game.seen.includes(followUpId) || game.seen.includes(`dinner-follow-up:${t.day}`);
@@ -1085,7 +1095,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       return;
     }
     if (sceneBusy || document.hidden || t.minute < TIME.preOpen) return;
-    if (firstDayDinner && !firstDayDinner.pending) {
+    if (firstDayDinner && (!firstDayDinner.pending ||
+      (chapterEdition && game.seen.includes(lifeCardKey(firstDayDinner))))) {
       setFirstDayPhase(game, 'settle');
       setT(now(game));
       return;
@@ -1152,7 +1163,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       if (arrival.kind === 'story') {
         const candidate = storyCandidates.find(c => c.id === arrival.id);
         game.dailyArrival = nextArticle ? { kind: 'news', at: arrival.at, id: nextArticle, articles } : undefined;
-        if (candidate) { play('life'); setStory(candidate.id); return; }
+        if (candidate && (!chapterEdition || !isLifeStoryDismissed(game, candidate))) {
+          play('life');
+          setStory(lifeStoryEventKey(candidate));
+          return;
+        }
       }
       if (nextArticle) {
         const item = sourceDayNews(game.world, t.day).find(n => n.id === nextArticle && n.minute <= t.minute);
@@ -1259,23 +1274,26 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     const showStory = () => {
       if (!nextStory || open || note || settings || chapterPanel || ffShow) return false;
       play('life');
-      setStory(nextStory.id);
+      setStory(lifeStoryEventKey(nextStory));
       return true;
     };
     const showLife = () => {
-      const c = firstDayDinner?.pending ? firstDayDinner : nextLife;
+      const c = firstDayDinner?.pending && (!chapterEdition || !game.seen.includes(lifeCardKey(firstDayDinner)))
+        ? firstDayDinner : nextLife;
       if (!c || (open && alerted.current.has(c.key))) return false;
       const openCard = () => {
-        if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== t.day) return;
-        markSeen(game, `card:${c.key}`);
+        if (chapterPacing && !isFirstWeekCard(game.account, c) && now(game).day !== c.day) return;
+        markSeen(game, lifeCardKey(c));
         setAlert(null);
         setCard(c);
       };
-      play('life');
-      if (open) {
+      if (open && chapterEdition && c.pending) {
+        if (!showLifeAlert(c)) return false;
+      } else if (open) {
         alerted.current.add(c.key); // 알림을 놓치면 폰을 닫을 때 모달로 뜬다
-        setAlert({ day: chapterPacing ? t.day : undefined, tag: '생활', life: true, title: cardText(c, (id) => stockOf(id).name).title, open: openCard });
+        setAlert({ day: chapterPacing ? t.day : undefined, tag: '생활', life: true, title: cardText(c, id => stockOf(id).name).title, open: openCard });
       } else openCard();
+      play('life');
       return true;
     };
     const deadline = game.life?.deadline;
@@ -1322,7 +1340,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   }, []);
   useEffect(() => {
     if (!alert || devFlags.includes('alert')) return;
-    const id = setTimeout(() => setAlert(null), 6000);
+    const id = setTimeout(() => setAlert(null), chapterEdition && alert.life ? 12_000 : 6000);
     return () => clearTimeout(id);
   }, [alert]);
   /** 지난 소식을 다시 본다 (뉴스 탭, 종목 화면, 알림에서) */
@@ -1942,14 +1960,64 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     setT(result.to);
   };
   useLayoutEffect(() => () => { deciding.current = false; }, [game]);
+  const clearLifeAlert = (key: string) => {
+    setAlert(current => current?.lifeKey === key ? null : current);
+  };
+  const openScheduledLife = (key: string, fromSchedule: boolean) => {
+    if (ordering || placingOrder.current || deciding.current || decidingStory.current) return;
+    const at = tick(game);
+    setT(at);
+    const event = scheduledLifeEvents(game, at).find(candidate => candidate.key === key);
+    clearLifeAlert(key);
+    if (!event) return;
+    if (fromSchedule) {
+      lifeFromSchedule.current = { key, day: at.day };
+      setScheduleReturn(undefined);
+      setChapterPanel(null);
+      play('life');
+    }
+    if (event.kind === 'card') {
+      markSeen(game, key);
+      markSeen(game, lifeAlertKey(event.card));
+      setCard(event.card);
+    } else {
+      markSeen(game, lifeStoryDismissedKey(event.card));
+      if (chapterEdition) markSeen(game, lifeStoryReadKey(event.card));
+      setStory(key);
+    }
+  };
+  const leaveLife = (returnToSchedule: boolean) => {
+    const previous = lifeFromSchedule.current;
+    lifeFromSchedule.current = null;
+    if (!returnToSchedule || !previous) return;
+    const at = now(game);
+    if (previous.day !== at.day || (game.life && compareTime(at, game.life.deadline) >= 0)) return;
+    setScheduleReturn(previous.key);
+    setChapterPanel('schedule');
+  };
+  useEffect(() => {
+    if ((story !== null && !storyOpen) || ((lifeView && !card) || lifeCardExpired)) {
+      setStory(null);
+      setCard(null);
+      leaveLife(true);
+    }
+  }, [story, storyOpen, lifeView, card, lifeCardExpired]);
   const decide = async (decision: LifeDecision) => {
     if (deciding.current) return;
+    if (chapterEdition && decision.kind === 'card' &&
+      !availableLifeCards(game, now(game)).some(candidate => candidate.key === decision.key)) {
+      setCard(null);
+      leaveLife(true);
+      setT(tick(game));
+      return;
+    }
     deciding.current = true;
     try {
       const result = game.commands ? await game.commands.decide(decision) : commitLifeDecision(game, decision);
       if (!deciding.current) return;
       setCard(null);
       setFork(null);
+      leaveLife(!result);
       if (result) showReceipt(result);
       else setT(tick(game));
     } finally {
@@ -1957,16 +2025,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     }
   };
   const dismissStory = () => {
-    if (storyKey) markSeen(game, storyKey);
+    if (openedStory) markSeen(game, lifeStoryDismissedKey(openedStory));
     setStory(null);
+    leaveLife(true);
   };
   const chooseStory = async (choice: LifeStoryChoice) => {
-    if (!story || decidingStory.current) return;
+    if (!openedStory || decidingStory.current) return;
     decidingStory.current = true;
     setPendingStory(true);
     try {
-      const result = await chooseLifeStoryCard(game, story, choice);
+      const result = await chooseLifeStoryCard(game, openedStory.id, choice);
       setStory(null);
+      leaveLife(!result);
       if (result) {
         showReceipt(result);
         if (result.after) setStoryResult({ day: result.to.day, text: result.after });
@@ -1981,13 +2051,16 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       setPendingStory(false);
     }
   };
-  const storyAlert = storyId && storyDetails && !ordering && !guideCovered && (open || isStoryDismissed(storyDetails))
-    ? { tag: '생활', life: true, title: storyDetails.title, open: () => {
-      if (lifeStoryCardCandidates(game, now(game)).some(details => details.id === storyId)) setStory(storyId);
-    } }
-    : null;
+  const storyForAlert = !ordering && !guideCovered
+    ? (open ? nextStory : undefined) ?? storyCandidates.find(details =>
+      isLifeStoryDismissed(game, details) && (!chapterEdition || !game.seen.includes(lifeStoryReadKey(details))),
+    )
+    : undefined;
+  const storyAlert = storyForAlert && {
+    tag: '생활', life: true, title: storyForAlert.title,
+    open: () => openScheduledLife(lifeStoryEventKey(storyForAlert), false),
+  };
   const visibleAlert = alert ?? storyAlert;
-
   const guideNote = storyResult?.day === t.day && !guideCovered && !open ? (
     <GuideNote
       key={`life-story-result:${t.day}`}
@@ -2231,7 +2304,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
               setReadInSchedule([...readInSchedule, entry.item.id]);
             }
             openNews(entry, false, t.day);
-          }} onScheduleStock={openAnnouncementStock}
+          }} onScheduleStock={openAnnouncementStock} onScheduleLife={key => openScheduledLife(key, true)}
           closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby}
           exitOpen={exitConfirmOpen} onExitChange={setExitConfirmOpen} onSpeedChange={updateSpeed} />
       ))}
@@ -2280,13 +2353,16 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       {!anim && fw && <FriendWindow game={game} t={t} start={fw} enter={fwIn} swap={swapIn} closer={fwCloser} onClose={() => setFw(null)} />}
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
-      {card && (
-        <LifeCardModal t={t} shown={card} preview={card.preview}
+      {card && !lifeCardExpired && (
+        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview}
+          dismissible={chapterEdition && !!card.pending && !card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {
             if (deciding.current) return;
             if (card === firstDayDinner && !card.pending) setFirstDayPhase(game, 'settle');
+            if (chapterEdition && card.pending && !card.preview) showLifeAlert(card);
             setCard(null);
+            leaveLife(true);
           }}
         />
       )}
@@ -2399,7 +2475,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
         ? <DesignatedDriverScene receipt={driveReceipt} rain={cond.weather === 'rain'}
           date={dateLabel(game.world.calendar.dateOf(driveReceipt.from.day))} onDone={endDriving} />
         : <DesignatedDriverReceipt receipt={driveReceipt} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />)}
-      {storyOpen && story === storyId && storyDetails && <BlindDateCard key={storyKey} card={storyDetails} pending={pendingStory} cash={game.account.cash} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
+      {storyOpen && openedStory && <BlindDateCard key={story!} card={openedStory} pending={pendingStory} cash={game.account.cash} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}

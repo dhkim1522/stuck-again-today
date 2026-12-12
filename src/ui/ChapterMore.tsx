@@ -76,7 +76,7 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress, tools = false }
   );
 }
 
-export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSchedule, onTab, onScheduleArticle, onScheduleStock,
+export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSchedule, onTab, onScheduleArticle, onScheduleStock, onScheduleLife,
   closer, onClose, onLobby, exitOpen, onExitChange, onSpeedChange }: ChapterDialogProps & {
   game: Game;
   t: GameTime;
@@ -86,6 +86,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   readInSchedule: readonly string[];
   onScheduleArticle(entry: NewsEntry, missed?: boolean): void;
   onScheduleStock(stock: string): void;
+  onScheduleLife(key: string): void;
   onTab: (tab: ChapterMoreTab) => void;
   onLobby: () => void | Promise<boolean>;
   exitOpen: boolean;
@@ -149,9 +150,10 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
       restoreWardrobeFocus.current = false;
       wardrobeButton.current?.focus({ preventScroll: true });
     } else {
-      const article = scheduleReturn && schedule.current
-        ?.querySelector<HTMLButtonElement>(`[data-news-id="${CSS.escape(scheduleReturn)}"]`);
-      if (article) article.focus();
+      const rowId = scheduleReturn && CSS.escape(scheduleReturn);
+      const row = rowId && schedule.current
+        ?.querySelector<HTMLButtonElement>(`[data-news-id="${rowId}"], [data-life-id="${rowId}"]`);
+      if (row) row.focus();
       else tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
     }
   }, [wardrobeOpen, scheduleReturn]);
@@ -231,7 +233,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
               wardrobeButton={wardrobeButton} onOpenWardrobe={openWardrobe} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
-              readInSchedule={readInSchedule} onArticle={onScheduleArticle} onStock={onScheduleStock} />}
+              readInSchedule={readInSchedule} onArticle={onScheduleArticle} onStock={onScheduleStock} onLife={onScheduleLife} />}
             {key === 'settings' && <ChapterSettings game={game} onSpeedChange={onSpeedChange}
               exitButton={exitButton} onRequestExit={() => { setExitState('ready'); onExitChange(true); }} />}
           </div>

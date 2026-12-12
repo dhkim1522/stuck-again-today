@@ -8,6 +8,8 @@ import { lifeIllustrations } from '../data/lifeIllustrations.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { chapterEdition } from '../edition.ts';
 import { cardText, type CardShown } from '../engine/player.ts';
+import { useBackStep } from './backstep.ts';
+import { keepTabInside } from './dialogFocus.ts';
 import { signedWon, tone } from './format.ts';
 import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
 import { devFlags } from './game.ts';
@@ -33,13 +35,16 @@ export function LifeCardModal({
   shown,
   onClose,
   preview = false,
+  dismissible = false,
 }: {
   onChoose: (i: 0 | 1) => void;
   t: GameTime;
   shown: CardShown;
   onClose: () => void;
   preview?: boolean;
+  dismissible?: boolean;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
   const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
   const { title, text } = cardText(shown, (id) => stockOf(id).name);
   // 고른 선택지 (고르는 카드). 이미 골랐던 카드면 그 결과부터
@@ -62,6 +67,10 @@ export function LifeCardModal({
   const ch = picked != null ? card.choices?.[picked] : undefined;
   const fill = (s: string) => s.replaceAll('{stock}', shown.stock ? stockOf(shown.stock).name : '');
   const [leaving, close] = useLeave(onClose, shown);
+  useBackStep(dismissible && !leaving, 4, close);
+  useLayoutEffect(() => {
+    if (dismissible) panel.current?.focus({ preventScroll: true });
+  }, [dismissible]);
   const showCosts = card.choices?.some((choice) => choice.cash !== 0);
   const actions = (
     <ActionRow>
@@ -84,8 +93,16 @@ export function LifeCardModal({
   return (
     <div className={`event-layer life${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
       <div className="scrim" />
-      <Panel className={`modal card-modal scene-event-card life-choice-dialog${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`생활: ${title}`} tabIndex={0} inert={leaving}>
-        <PanelHeader title="생활" icon="wallet" />
+      <Panel ref={panel} className={`modal card-modal scene-event-card life-choice-dialog${hasArt ? ' has-life-art' : ''}`}
+        role="dialog" aria-label={`생활: ${title}`} aria-modal={dismissible || undefined} tabIndex={dismissible ? -1 : 0}
+        inert={leaving} onKeyDown={dismissible ? event => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          } else keepTabInside(event.currentTarget, event.nativeEvent);
+        } : undefined}>
+        <PanelHeader title="생활" icon="wallet" closeLabel="생활 카드 닫기" onClose={dismissible ? close : undefined} />
         <div className="scene-event-content" tabIndex={chapterEdition ? 0 : undefined}>
           <div className="top">
             {!hasArt && <canvas ref={pic} className="pic px6" width={32} height={32} aria-hidden="true" />}

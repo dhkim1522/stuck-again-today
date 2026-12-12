@@ -31,6 +31,24 @@ export interface LifeStoryCardDetails {
   }[];
 }
 
+export function lifeStoryWindowKey(card: LifeStoryCardDetails) {
+  return `${card.id}:${card.from.day}`;
+}
+
+export function lifeStoryDismissedKey(card: LifeStoryCardDetails) {
+  return `story-dismissed:${lifeStoryWindowKey(card)}`;
+}
+
+export function lifeStoryReadKey(card: LifeStoryCardDetails) {
+  return `story-read:${lifeStoryWindowKey(card)}`;
+}
+
+export function isLifeStoryDismissed(game: Game, card: LifeStoryCardDetails) {
+  return game.seen.includes(lifeStoryDismissedKey(card)) ||
+    (game.seen.includes(`story-dismissed:${card.id}`) &&
+      !game.life?.facts.some(fact => fact.id === `blind-date-${card.id}-reschedule`));
+}
+
 export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const career = careerCardDetails(game, at);
   const blindDate = blindDateCardDetails(game, at);

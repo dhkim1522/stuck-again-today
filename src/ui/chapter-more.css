@@ -106,6 +106,21 @@
   border-radius: var(--ui-radius);
 }
 
+.chapter-schedule-life {
+  width: 100%;
+  color: var(--ink);
+  text-align: left;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.chapter-schedule-life:has(.chapter-schedule-date) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+#stage .chapter-schedule-life:active {
+  background: var(--line);
+}
+
 .chapter-schedule-date {
   display: grid;
   gap: 2px;
@@ -115,7 +130,7 @@
   white-space: nowrap;
 }
 
-.chapter-schedule-item h3 {
+.chapter-schedule-item :is(h3, strong) {
   margin: 0;
   font-size: 16px;
   line-height: 1.25;
@@ -123,7 +138,8 @@
   overflow-wrap: anywhere;
 }
 
-.chapter-schedule-item p {
+.chapter-schedule-item :is(p, .chapter-schedule-action) {
+  display: block;
   margin: 3px 0 0;
   color: var(--sub);
   font-size: 14px;

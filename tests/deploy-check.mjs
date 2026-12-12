@@ -146,8 +146,8 @@ try {
   await T.start(`${TEST}#start`, '물개', false);
   await T.until(`(document.querySelector('.hud .clock .t14')?.innerText??'')==='07:00'`, 15_000);
   check((await clock(T)) === '07:00', '첫날: 아침 연출 뒤 07:00', await clock(T));
-  const guideOk = await T.until(`(document.querySelector('.bubble.on .btxt')?.innerText??'').includes('출근하기를 누르면')`, 8000);
-  check(guideOk, '첫날 따라 하기 첫 단계 "출근하기를 누르면…"', await T.txt('.bubble .btxt'));
+  const guideOk = await T.until(`(document.querySelector('.bubble.on .btxt')?.innerText??'').includes('오전 8시로 넘어가요.')`, 8000);
+  check(guideOk, '첫날 따라 하기 첫 단계의 출근 안내', await T.txt('.bubble .btxt'));
   check(await T.has('.hud .speed'), '시계 아래 배속 단추');
   await T.snap('first-0700', '첫날 07:00, 따라 하기와 출근하기 단추');
   check(await T.c.clickExact('출근하기'), '첫날 이불 속 출근하기 단추');
@@ -260,7 +260,7 @@ try {
   await P.until(`(document.querySelector('.hud .clock .t14')?.innerText??'')==='07:00'`, 15_000);
   check((await clock(P)) === '07:00', '공개 판: 처음 시작 → 07:00', await clock(P));
   await P.until(`!!document.querySelector('button.hbtn[aria-label^="친구"]')&&!!document.querySelector('.bubble.on .btxt')`, 20_000);
-  check((await P.txt('.bubble .btxt')).includes('출근하기를 누르면'), '공개 판: 첫날 따라 하기', await P.txt('.bubble .btxt'));
+  check((await P.txt('.bubble .btxt')).includes('오전 8시로 넘어가요.'), '공개 판: 첫날 따라 하기', await P.txt('.bubble .btxt'));
   check(await P.has('.hud .speed'), '공개 판: 시계 아래 배속 단추');
   check(await P.has('button.hbtn[aria-label^="친구"]'), '공개 판: 위쪽 친구 아이콘');
   await P.snap('pub-0700', '공개 판 첫 아침');

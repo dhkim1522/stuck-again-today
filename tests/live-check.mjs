@@ -188,7 +188,7 @@ try {
   check(sv?.world === '2026-01-02' && sv?.clock?.game?.day === 0, '저장: 세상 2026-01-02, 첫날', `${sv?.world} day ${sv?.clock?.game?.day}`);
 
   // ── 첫날 따라 하기: 빛나는 테 가운데를 누른다 ──
-  await step('work', '출근하기를 누르면', '.sleep.work', { wait: 4500 });
+  await step('work', '오전 8시로 넘어가요.', '.sleep.work', { wait: 4500 });
   const clk1 = await T.clock();
   check(/08:0\d/.test(clk1), '출근하기 → 08:00', clk1);
   await step('phone', '화면 아래 총 자산을 누르면 주식이 열려요.', '.sheet .peek-row', { wait: 1200 });

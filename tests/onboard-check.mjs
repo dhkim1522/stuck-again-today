@@ -95,7 +95,7 @@ try {
   check(!(await c.eval(`!!document.querySelector('.opening')`)), '마지막 컷 뒤 처음 아침으로');
 
   // ── 첫날 따라 하기 ──
-  check(await waitBubble('출근하기를 누르면'), '처음 아침 연출이 끝나면 출근하기 단계');
+  check(await waitBubble('오전 8시로 넘어가요.'), '처음 아침 연출이 끝나면 출근하기 단계');
   check(await c.eval(`document.querySelector('.bubble.on .btag')?.textContent === '도움말'`), '따라 하기 말풍선에 도움말 표시');
   check(await c.eval(`!!document.querySelector('.hud .speed') && !document.querySelector('.guide')`), '배속 단추가 보이고, 따라 하기 동안 처음 안내 한 줄은 기다림');
   await snap('work', '1 출근하기');
@@ -150,7 +150,7 @@ try {
   await c.clickExact('테스트 도구');
   await c.clickExact('19:59');
   await tapEl('.hbtn[aria-label="설정"]', 0, 900);
-  check(await waitBubble('오늘의 한 줄은', 40000), '산 뒤 첫 결산이면 결산 단계');
+  check(await waitBubble('다 봤으면 ‘닫기’를 눌러요.', 40000), '산 뒤 첫 결산이면 결산 단계');
   await snap('settle', '6 결산');
   await c.clickExact('닫기');
   await sleep(800);

@@ -5,24 +5,50 @@ import jeans from '../assets/wardrobe/layers/portrait/bottom-jeans.webp';
 import slacks from '../assets/wardrobe/layers/portrait/bottom-slacks.webp';
 import chinos from '../assets/wardrobe/layers/portrait/bottom-chinos.webp';
 import lightJeans from '../assets/wardrobe/layers/portrait/bottom-light-jeans.webp';
+import khakiWidePants from '../assets/wardrobe/layers/portrait/bottom-khaki-wide-pants.webp';
+import blueGrayJoggers from '../assets/wardrobe/layers/portrait/bottom-blue-gray-joggers.webp';
 import puffer from '../assets/wardrobe/layers/portrait/outfit-puffer.webp';
 import suit from '../assets/wardrobe/layers/portrait/outfit-suit.webp';
 import cardigan from '../assets/wardrobe/layers/portrait/outfit-cardigan.webp';
 import hoodie from '../assets/wardrobe/layers/portrait/outfit-hoodie.webp';
+import sageSweatshirt from '../assets/wardrobe/layers/portrait/outfit-sage-sweatshirt.webp';
+import burgundyCoach from '../assets/wardrobe/layers/portrait/outfit-burgundy-coach.webp';
+import camelTrench from '../assets/wardrobe/layers/portrait/outfit-camel-trench.webp';
+import charcoalKnitVest from '../assets/wardrobe/layers/portrait/outfit-charcoal-knit-vest.webp';
+import creamStripedKnit from '../assets/wardrobe/layers/portrait/outfit-cream-striped-knit.webp';
+import tealShortCoat from '../assets/wardrobe/layers/portrait/outfit-teal-short-coat.webp';
+import oliveWindbreaker from '../assets/wardrobe/layers/portrait/outfit-olive-windbreaker.webp';
 import black from '../assets/wardrobe/layers/portrait/hair-black.webp';
 import brown from '../assets/wardrobe/layers/portrait/hair-brown.webp';
 import headset from '../assets/wardrobe/layers/portrait/accessory-headset.webp';
 import scarf from '../assets/wardrobe/layers/portrait/accessory-scarf.webp';
 import beanie from '../assets/wardrobe/layers/portrait/accessory-beanie.webp';
+import beigeCap from '../assets/wardrobe/layers/portrait/accessory-beige-cap.webp';
+import brickBucketHat from '../assets/wardrobe/layers/portrait/accessory-brick-bucket-hat.webp';
+import yellowCheckScarf from '../assets/wardrobe/layers/portrait/accessory-yellow-check-scarf.webp';
 import tear from '../assets/wardrobe/portraits/tear.png';
 import { characterAgeArt } from './characterAgeArt.ts';
 import { wardrobeLabel } from './WardrobeOptions.tsx';
 import './character-portrait.css';
 
-const BOTTOMS = { jeans, slacks, chinos, 'light-jeans': lightJeans };
-const OUTFITS = { puffer, suit, cardigan, hoodie };
+const BOTTOMS: Record<Wardrobe['bottom'], string> = {
+  jeans, slacks, chinos, 'light-jeans': lightJeans, 'khaki-wide-pants': khakiWidePants, 'blue-gray-joggers': blueGrayJoggers,
+};
+const OUTFITS: Record<Wardrobe['outfit'], string> = {
+  puffer, suit, cardigan, hoodie,
+  'sage-sweatshirt': sageSweatshirt,
+  'burgundy-coach': burgundyCoach,
+  'camel-trench': camelTrench,
+  'charcoal-knit-vest': charcoalKnitVest,
+  'cream-striped-knit': creamStripedKnit,
+  'teal-short-coat': tealShortCoat,
+  'olive-windbreaker': oliveWindbreaker,
+};
 const HAIR = { black, brown };
-const ACCESSORIES = { headset, none: undefined, scarf, beanie };
+const ACCESSORIES: Record<Wardrobe['accessory'], string | undefined> = {
+  headset, none: undefined, scarf, beanie,
+  'beige-cap': beigeCap, 'brick-bucket-hat': brickBucketHat, 'yellow-check-scarf': yellowCheckScarf,
+};
 
 const MOOD_POSITION = {
   'very-happy': '0%',
@@ -42,7 +68,7 @@ function portraitFrame(wardrobe: Wardrobe, age: number, mood: CharacterMood) {
   const { hair, outfit, bottom, accessory } = wardrobe;
   const agedBody = characterAgeArt(age)?.portrait[hair];
   const accessoryImage = ACCESSORIES[accessory];
-  const scarfBehindFace = mood === 'very-sad' && accessory === 'scarf';
+  const scarfBehindFace = mood === 'very-sad' && (accessory === 'scarf' || accessory === 'yellow-check-scarf');
   const layers = [
     ['bottom', BOTTOMS[bottom]],
     ['outfit', OUTFITS[outfit]],

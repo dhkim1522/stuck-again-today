@@ -1,3 +1,4 @@
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { RaceChoice } from '../data/weekendRace.ts';
 import type { TIME } from '../data/time.ts';
 import type { GameTime } from './clock.ts';
@@ -21,6 +22,7 @@ export type LifeInput =
   | { kind: 'speed'; at: GameTime; speed: number; migration?: never }
   | { kind: 'speed'; at: GameTime; speed: 2; migration: true }
   | { kind: 'buy' | 'sell'; at: GameTime; stock: string; qty: number }
+  | { kind: 'wardrobePurchase'; at: GameTime; item: WardrobeShopItemId }
   | { kind: 'card'; at: GameTime; key: string; pick: 0 | 1 }
   | { kind: 'fork'; at: GameTime; id: string; pick: 'yes' | 'no' }
   | { kind: 'story'; at: GameTime; step: BlindDateStep; accept: boolean }

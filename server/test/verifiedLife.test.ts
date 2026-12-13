@@ -30,6 +30,32 @@ describe('verified life inputs', () => {
     expect(validInput({ kind: 'dailyStop', at, watch: [], storySet: 6 })).toBe(false);
   });
 
+  it('locks young and later-age wardrobes during server replay and carries only paid ownership', () => {
+    const premature = { kind: 'wardrobePurchase', at, item: 'sage-sweatshirt' } as const;
+    const first = start();
+    delete first.account.lifeEventAge;
+    expect(validInput(premature)).toBe(true);
+    expect(validInput({ ...premature, item: 'unknown' })).toBe(false);
+    expect(() => applyLifeInput(first, premature, world, now)).toThrow();
+    expect(first.ownedWardrobe).toBeUndefined();
+
+    const run = freshLife(2);
+    const laterWorld = openChapterMarket(lifeMarkets[1]!, HOLIDAYS).world;
+    applyLifeInput(run, { kind: 'start', speed: 1 }, laterWorld, now);
+    const input = { ...premature, at: run.clock };
+    expect(() => applyLifeInput(run, { ...input, item: 'khaki-wide-pants' }, laterWorld, now)).toThrow();
+    const before = run.account.cash;
+    const purchased = applyLifeInput(run, input, laterWorld, now);
+    expect(purchased.account.cash).toBe(before - 25_000);
+    const third = freshLife(3, purchased);
+    expect(third.account.cash).toBe(before - 25_000);
+    expect(third.ownedWardrobe).toEqual([input.item]);
+    const followingWorld = openChapterMarket(lifeMarkets[2]!, HOLIDAYS).world;
+    applyLifeInput(third, { kind: 'start', speed: 1 }, followingWorld, now);
+    expect(() => applyLifeInput(third, { ...input, at: third.clock }, followingWorld, now)).toThrow();
+    expect(freshLife().ownedWardrobe).toBeUndefined();
+  });
+
   it('verifies weekend house viewing and a single affordable lease, keeping the new rent in the next chapter', { timeout: 20_000 }, () => {
     const run = freshLife(2);
     const laterWorld = openChapterMarket(lifeMarkets[1]!, HOLIDAYS).world;

@@ -23,7 +23,7 @@
   overflow: hidden;
 }
 
-#stage .chapter-more:has(.character-wardrobe) {
+#stage .chapter-more:has(:is(.character-wardrobe, .wardrobe-shop-catalog)) {
   --chapter-more-top: clamp(18px, calc(var(--stage-height) - 610px), var(--alert-top));
 }
 

@@ -180,7 +180,8 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0) + (lottery ? b.lottery.amount : 0) + b.race.income + b.designatedDrive.amount;
   // 기존 수첩에서는 빌린 돈에 붙는 신용 이자도 지출로 보여 준다.
   const interest = !chapter && b.interest.amount < 0;
-  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense;
+  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense
+    + b.wardrobePurchases.reduce((sum, purchase) => sum + purchase.amount, 0);
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
 
   function moveTab(event: KeyboardEvent<HTMLDivElement>) {
@@ -278,7 +279,11 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
         {b.race.expense < 0 && <Ledger name="경마 손실" amount={b.race.expense} left={`${b.race.losses}번 낙첨`} />}
         {b.race.watches > 0 && <Ledger name="경마 관전" amount={0} left={`${b.race.watches}번 관전`} />}
-        {chapter && !paid && b.living.amount === 0 && !cardOut && !b.race.losses && !b.race.watches && <div className="nb-empty">지출 내역 없음</div>}
+        {b.wardrobePurchases.map(purchase => (
+          <Ledger key={purchase.item} name={purchase.label} amount={purchase.amount} left={dateLabel(purchase.date)} />
+        ))}
+        {chapter && !paid && b.living.amount === 0 && !cardOut && !b.race.losses && !b.race.watches &&
+          !b.wardrobePurchases.length && <div className="nb-empty">지출 내역 없음</div>}
       </div>
     </>
   );

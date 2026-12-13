@@ -1,6 +1,7 @@
+import { wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
-import { isStoredCharacterAppearance, isWardrobe, restoreWardrobe, type StoredCharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
+import { canWearWardrobe, isStoredCharacterAppearance, isWardrobe, restoreWardrobe, type StoredCharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -55,6 +56,7 @@ interface ChapterState extends ChapterSetup {
   /** 이전 버전에서 저장한 머리와 얼굴 */
   appearance?: StoredCharacterAppearance;
   wardrobe?: Wardrobe;
+  ownedWardrobe?: readonly WardrobeShopItemId[];
 }
 
 export type ChapterProgress = ChapterState & (
@@ -98,7 +100,12 @@ function setup(v: unknown): v is ChapterSetup {
 }
 
 function ledgerEntry(e: unknown) {
-  return object(e) && count(e.day) && finite(e.minute) && typeof e.kind === 'string' &&
+  if (!object(e) || !count(e.day) || !finite(e.minute)) return false;
+  if (e.kind === 'wardrobePurchase') {
+    const item = wardrobeShopItem(e.wardrobeItem);
+    return !!item && e.amount === -item.price && e.note === item.label;
+  }
+  return typeof e.kind === 'string' && e.wardrobeItem === undefined &&
     ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest', 'race', 'designatedDrive'].includes(e.kind) &&
     integer(e.amount) && (e.stock === undefined || named(e.stock)) && (e.qty === undefined || count(e.qty)) &&
     (e.price === undefined || count(e.price)) && (e.pnl === undefined || finite(e.pnl)) &&
@@ -179,13 +186,29 @@ function freshAccount(a: Account, cash: number, market: ChapterMarket) {
     Object.keys(a.holdings).length === 0 && debtOf(a) === 0 && a.ledger.length === 0 && a.days.length === 0;
 }
 
+function validOwnedWardrobe(value: unknown, age: number): value is readonly WardrobeShopItemId[] | undefined {
+  if (value === undefined) return true;
+  if (!Array.isArray(value)) return false;
+  const owned = new Set(value);
+  return owned.size === value.length && [...owned].every(id => {
+    const item = wardrobeShopItem(id);
+    return item !== undefined && item.age <= age;
+  });
+}
+
 /** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
     (v.appearance !== undefined && !isStoredCharacterAppearance(v.appearance)) ||
-    (v.wardrobe !== undefined && !isWardrobe(v.wardrobe)) ||
-    !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) || !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
+    !integer(v.startCash) || (v.facts === undefined && v.startCash < 0) || !setup(v) ||
+    !validOwnedWardrobe(v.ownedWardrobe, v.age) ||
+    (v.wardrobe !== undefined && (!isWardrobe(v.wardrobe) || !canWearWardrobe(v.wardrobe, v.ownedWardrobe))) ||
+    !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
+  const owned = v.ownedWardrobe ?? [];
+  const purchases = v.account.ledger.filter(entry => entry.kind === 'wardrobePurchase');
+  if (purchases.some(entry => !entry.wardrobeItem || !owned.includes(entry.wardrobeItem)) ||
+    new Set(purchases.map(entry => entry.wardrobeItem)).size !== purchases.length) return false;
   const life = v.facts !== undefined;
   if (life && (!Array.isArray(v.facts) || !v.facts.every(f => object(f) && named(f.id) && named(f.storyId) &&
     named(f.text) && date(f.date) && (f.personId === undefined || named(f.personId)) && count(f.age) && count(f.chapter) &&
@@ -314,7 +337,7 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
     const next: ChapterProgress = { version: 1, runId: progress.runId, revision: progress.revision + 1,
       chapter: progress.chapter + 1, phase: 'arrival', age: incoming.age, target: incoming.target,
       market: incoming.market, account: incoming.account, startCash, facts: progress.facts,
-      appearance: progress.appearance, wardrobe: progress.wardrobe,
+      appearance: progress.appearance, wardrobe: progress.wardrobe, ownedWardrobe: progress.ownedWardrobe,
       verification: progress.verification, history: [...progress.history, finished] };
     if (!isChapterProgress(next)) return { ok: false, reason: 'invalidNextChapter' } as const;
     return { ok: true, next: structuredClone(next), opened: { world: incoming.world, dataVersion: incoming.dataVersion } } as const;

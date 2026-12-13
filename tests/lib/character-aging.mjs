@@ -84,9 +84,13 @@ async function leaveToLobby(tap) {
 
 export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dismissIntervening, shot }, age, wardrobe) {
   const current = wardrobe ?? DEFAULT_LOOK;
-  const next = {
+  const previewLook = {
     ...current,
     hair: current.hair === 'black' ? 'brown' : 'black',
+    accessory: 'beanie',
+  };
+  const next = {
+    ...previewLook,
     outfit: 'hoodie',
     bottom: 'slacks',
   };
@@ -102,17 +106,22 @@ export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dis
   await openCloset();
   await changeHair();
   await tap('주황 비니', `${CLOSET} [data-slot="accessory"]`);
-  await checkLook(chrome, poll, preview, age, { ...current, hair: next.hair, accessory: 'beanie' });
+  await checkLook(chrome, poll, preview, age, previewLook);
+  const waitForWardrobe = (expected, reason) => poll(async () => {
+    const { wardrobe: saved } = await progress();
+    return Object.entries(expected).every(([slot, value]) => saved?.[slot] === value);
+  }, reason);
+  await waitForWardrobe(previewLook, `${age}세 옷장을 닫기 전에 착용 기록 저장`);
   await shot(`${age}-wardrobe-preview`);
   await tap('옷장 닫기', CLOSET);
-  await checkLook(chrome, poll, INFO, age, current);
-  assert.deepEqual((await progress()).wardrobe, wardrobe, `${age}세 취소 뒤 저장 차림`);
+  await checkLook(chrome, poll, INFO, age, previewLook);
+  assert.deepEqual((await progress()).wardrobe, previewLook, `${age}세 X로 닫아도 착용 기록 유지`);
 
   await openCloset();
-  await changeHair();
   if (current.outfit !== next.outfit) await tap('회색 후드 집업', `${CLOSET} [data-slot="outfit"]`);
   if (current.bottom !== next.bottom) await tap('정장 바지', `${CLOSET} [data-slot="bottom"]`);
-  await tap('입기', CLOSET);
+  await chrome.eval(`document.querySelector('${CLOSET} .character-wardrobe > button').scrollIntoView({ block: 'nearest' })`);
+  await tap('닫기', `${CLOSET} .character-wardrobe`);
   await checkLook(chrome, poll, INFO, age, next);
   await shot(`${age}-info-${next.hair}`);
   assert.deepEqual((await progress()).wardrobe, next, `${age}세 착용 저장`);

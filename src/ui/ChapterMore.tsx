@@ -99,11 +99,12 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const wardrobeButton = useRef<HTMLButtonElement>(null);
   const wardrobeCloseButton = useRef<HTMLButtonElement>(null);
   const restoreWardrobeFocus = useRef(false);
-  const submitting = useRef(false);
-  const [draft, setDraft] = useState<Wardrobe | null>(null);
-  const [saving, setSaving] = useState(false);
+  const latestWear = useRef<Wardrobe | null>(null);
+  const closeAfterWear = useRef(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [pendingWardrobe, setPendingWardrobe] = useState<Wardrobe | null>(null);
+  const [closingWardrobe, setClosingWardrobe] = useState(false);
   const [wearFailed, setWearFailed] = useState(false);
-  const wardrobeOpen = draft !== null;
   const day = tab === 'info' ? characterDay(game.account, game.world, t) : undefined;
   const age = game.life?.age ?? characterAge(game.world.calendar.dateOf(t.day));
   const exitButton = useRef<HTMLButtonElement>(null);
@@ -161,31 +162,47 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
 
   const openWardrobe = () => {
     setWearFailed(false);
-    setDraft(game.wardrobe ?? DEFAULT_WARDROBE);
+    setWardrobeOpen(true);
   };
   const closeWardrobe = () => {
+    closeAfterWear.current = false;
+    setClosingWardrobe(false);
     restoreWardrobeFocus.current = true;
-    setDraft(null);
+    setWardrobeOpen(false);
   };
   const dismissWardrobe = () => {
-    if (submitting.current) return false;
+    if (latestWear.current) {
+      closeAfterWear.current = true;
+      setClosingWardrobe(true);
+      return false;
+    }
     closeWardrobe();
   };
-  useBackStep(wardrobeOpen, 2, dismissWardrobe);
+  useBackStep(wardrobeOpen, 3, dismissWardrobe, true);
 
-  const wear = async () => {
-    if (!draft || submitting.current) return;
-    submitting.current = true;
-    setSaving(true);
+  const wear = async (selection: Wardrobe, slot: keyof Wardrobe) => {
+    const current = latestWear.current ?? game.wardrobe ?? DEFAULT_WARDROBE;
+    if (current[slot] === selection[slot]) return;
+    const requested = { ...current, [slot]: selection[slot] };
+    latestWear.current = requested;
+    setPendingWardrobe(requested);
     setWearFailed(false);
+    let saved = false;
     try {
-      if (await game.commands?.wear?.(draft)) closeWardrobe();
-      else setWearFailed(true);
+      saved = await game.commands?.wear(requested) ?? false;
     } catch {
+      // Keep the most recent committed wardrobe available for a retry.
+    }
+    // The session commits each choice in order. A superseded result cannot repaint the preview.
+    if (latestWear.current !== requested) return;
+    latestWear.current = null;
+    setPendingWardrobe(null);
+    if (saved) {
+      if (closeAfterWear.current) closeWardrobe();
+    } else {
+      closeAfterWear.current = false;
+      setClosingWardrobe(false);
       setWearFailed(true);
-    } finally {
-      submitting.current = false;
-      setSaving(false);
     }
   };
 
@@ -207,12 +224,15 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   return (<>
     <ChapterDialog label={wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
       onDismiss={exitOpen ? dismissExit : wardrobeOpen ? dismissWardrobe : undefined}>
-      {close => draft && day ? <>
-        <PanelHeader title="옷장" actions={<IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton}
-          disabled={saving} onClick={dismissWardrobe} />} />
+      {close => wardrobeOpen && day ? <>
+        <PanelHeader title="옷장" actions={<>
+          {closingWardrobe && <span className="character-wardrobe-saving" role="status">저장 중…</span>}
+          <IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton} onClick={dismissWardrobe} />
+        </>} />
+        {wearFailed && <p className="character-wardrobe-error" role="alert">옷차림을 저장할 수 없어요. 항목을 다시 골라 주세요.</p>}
         <div className="chapter-more-content">
-          <CharacterWardrobe wardrobe={draft} age={age} mood={day.mood} onChange={setDraft}
-            onWear={wear} saving={saving} failed={wearFailed} />
+          <CharacterWardrobe wardrobe={pendingWardrobe ?? game.wardrobe ?? DEFAULT_WARDROBE} age={age} mood={day.mood}
+            onChange={wear} onClose={dismissWardrobe} />
         </div>
       </> : <>
         <header className="chapter-more-header">

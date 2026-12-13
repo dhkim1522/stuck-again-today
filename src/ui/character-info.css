@@ -98,3 +98,17 @@
   min-height: var(--ui-touch);
   margin-top: 3px;
 }
+
+.character-wardrobe-saving {
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.character-wardrobe-error {
+  margin: 0;
+  padding: 8px 14px 0;
+  color: var(--sun);
+  font-size: 15px;
+  line-height: 1.35;
+  word-break: keep-all;
+}

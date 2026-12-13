@@ -1,10 +1,8 @@
-import type { RefObject } from 'react';
-import { DEFAULT_WARDROBE, type CharacterMood } from '../data/characterAppearance.ts';
+import type { ReactNode, RefObject } from 'react';
+import type { CharacterMood } from '../data/characterAppearance.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
-import { CharacterPortrait } from './CharacterPortrait.tsx';
 import type { Game } from './game.ts';
 import { ActionButton } from './UiChrome.tsx';
-import { wardrobeLabel } from './WardrobeOptions.tsx';
 import './character-info.css';
 
 const MOOD_LABELS: Record<CharacterMood, string> = {
@@ -15,16 +13,16 @@ const MOOD_LABELS: Record<CharacterMood, string> = {
   'very-sad': '매우 슬픔',
 };
 
-export function CharacterInfo({ game, t, age, mood, line, onOpenWardrobe, wardrobeButton }: {
+export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardrobe, wardrobeButton }: {
   game: Game;
   t: GameTime;
   age: number;
   mood: CharacterMood;
   line: string;
+  portrait: ReactNode;
   onOpenWardrobe: () => void;
   wardrobeButton: RefObject<HTMLButtonElement | null>;
 }) {
-  const wardrobe = game.wardrobe ?? DEFAULT_WARDROBE;
   const date = game.world.calendar.dateOf(t.day);
   const [year, month, day] = date.split('-').map(Number);
   const deadline = game.life?.deadline;
@@ -34,7 +32,7 @@ export function CharacterInfo({ game, t, age, mood, line, onOpenWardrobe, wardro
     <div className="character-info-content">
       <div className="character-info-card">
         <figure className="character-info-portrait">
-          <CharacterPortrait wardrobe={wardrobe} age={age} mood={mood} label={wardrobeLabel(wardrobe)} />
+          {portrait}
           <figcaption className="character-info-mood">{MOOD_LABELS[mood]}</figcaption>
         </figure>
         <dl>

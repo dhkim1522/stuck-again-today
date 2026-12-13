@@ -98,6 +98,7 @@ async function connectPage(page, width, height) {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0;
   const waiting = new Map();
+  const listeners = new Map();
   const logs = [];
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
@@ -107,6 +108,7 @@ async function connectPage(page, width, height) {
       d.error ? rej(new Error(d.error.message)) : res(d.result);
     } else if (d.method === 'Runtime.consoleAPICalled') logs.push(`${d.params.type}: ${d.params.args.map((a) => a.value ?? a.description).join(' ')}`);
     else if (d.method === 'Runtime.exceptionThrown') logs.push(`EXCEPTION: ${d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text}`);
+    for (const listener of listeners.get(d.method) ?? []) listener(d.params);
   };
   const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; waiting.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable');
@@ -116,6 +118,12 @@ async function connectPage(page, width, height) {
   const api = {
     logs,
     send,
+    on(method, listener) {
+      const subscribers = listeners.get(method) ?? new Set();
+      subscribers.add(listener);
+      listeners.set(method, subscribers);
+      return () => subscribers.delete(listener);
+    },
     /** 주소를 연다. #만 다른 이동도 새로 불러온다 */
     async goto(url, wait = 1800) {
       await send('Page.navigate', { url });

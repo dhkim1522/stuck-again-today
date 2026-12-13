@@ -31,7 +31,9 @@ async function inspectLook(selector) {
 }
 
 async function checkLook(chrome, poll, selector, age, look) {
-  const result = await poll(() => chrome.eval(`(${inspectLook})(${JSON.stringify(selector)})`), `${age}세 ${selector}`);
+  const expected = Object.entries({ age, ...look }).map(([key, value]) => `[data-${key}="${value}"]`).join('');
+  const result = await poll(() => chrome.eval(`(${inspectLook})(${JSON.stringify(selector + expected)})`),
+    `${age}세 ${selector}`);
   assert.equal(result.age, age);
   assert.deepEqual(result.look, look);
   const { hair, outfit, bottom, accessory } = look;

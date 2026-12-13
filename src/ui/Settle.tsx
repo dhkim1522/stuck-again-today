@@ -5,7 +5,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
-import type { GameTime } from '../engine/clock.ts';
+import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
 import { Icon, Logo } from './art.tsx';
@@ -57,7 +57,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   }).filter(({ result }) => !result) : [];
 
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
-  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number }[] = [];
+  const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
   for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
     if (g.date !== rec.date) continue;
@@ -73,13 +73,19 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   }
   // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
   const isFirstDay = rec.day === game.account.startDay;
-  const ledger = game.account.ledger.filter((e) => e.day === rec.day && e.minute <= TIME.afterClose && (!isFirstDay || e.minute > MONEY.morningMinute));
+  const todayLedger = game.account.ledger.filter(e => e.day === rec.day);
   let livingExpenses = 0;
   let includesClosedDays = false;
-  for (const e of ledger) {
+  for (const e of todayLedger) {
+    if (e.minute > TIME.afterClose) continue;
+    // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
+    if (chapterEdition && e.minute === TIME.afterClose &&
+        !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
+    const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
+    if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
     if (e.kind === 'salary') events.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
     if (e.kind === 'rent') events.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
-    if (e.amount < 0 && (e.kind === 'living' || e.kind === 'rent' || e.kind === 'card' || e.kind === 'fork')) {
+    if (e.amount < 0 && (e.kind === 'living' || e.kind === 'rent' || e.kind === 'card' || e.kind === 'fork' || wardrobePurchase)) {
       livingExpenses += e.amount;
       if (e.kind === 'living' && Number.parseInt(e.note ?? '', 10) > 1) includesClosedDays = true;
     }
@@ -87,11 +93,14 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   for (const c of game.account.cards.filter((x) => (x.chosenDay ?? x.day) === rec.day)) {
     if (chapterEdition && isFirstDay && c.card === COWORKER_DINNER_ID) {
       if (c.pending || c.missed || (c.choice !== 0 && c.choice !== 1)) continue;
-      const cost = c.choice === 0
-        ? ledger.find((e) => e.kind === 'card' && e.card === c.card && e.amount < 0)?.amount
+      const payment = c.choice === 0
+        ? todayLedger.find(e => e.kind === 'card' && e.card === c.card && e.amount < 0)
         : undefined;
       // 첫날에 직접 고른 저녁은 다른 소식으로 줄이 줄어도 보인다.
-      events.unshift({ tag: '생활', kind: 'life', text: COWORKER_DINNER_SETTLEMENT[c.choice], cost });
+      events.unshift({
+        tag: '생활', kind: 'life', text: COWORKER_DINNER_SETTLEMENT[c.choice], cost: payment?.amount,
+        costMinute: payment && payment.minute >= TIME.afterClose ? payment.minute : undefined,
+      });
       continue;
     }
     const card = LIFE_CARDS.find((x) => x.id === c.card);
@@ -165,7 +174,7 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
           <div className="top">
             <span className="t9 sub">
-              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · 장 마감
+              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
             </span>
           </div>
           <div className="pnl">
@@ -327,7 +336,9 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
                       </span>
                     )}
                     <span className="t9 nm">{e.text}</span>
-                    {e.cost !== undefined && <span className="t9 down">{signedWon(e.cost)}</span>}
+                    {e.cost !== undefined && <span className="t9 down">
+                      {e.costMinute !== undefined && `${formatMinute(e.costMinute)} · `}{signedWon(e.cost)}
+                    </span>}
                   </div>
                 ))}
               </div>

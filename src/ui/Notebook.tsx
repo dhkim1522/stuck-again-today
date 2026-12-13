@@ -174,13 +174,15 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const paid = b.rent.paid;
   const rent = chapter && paid ? rentAndPreviousChoice(game, t, b.month) : undefined;
   const previous = rent?.previous;
-  const cardIn = b.card.count > 0 && b.card.amount > 0;
-  const cardOut = b.card.count > 0 && b.card.amount < 0;
+  const incomeCard = chapter ? b.card.income : b.card;
+  const expenseCard = chapter ? b.card.expense : b.card;
+  const cardIn = incomeCard.amount > 0;
+  const cardOut = expenseCard.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
-  const inSum = (got ? b.salary.amount : 0) + (cardIn ? b.card.amount : 0) + (lottery ? b.lottery.amount : 0) + b.race.income + b.designatedDrive.amount;
+  const inSum = (got ? b.salary.amount : 0) + (cardIn ? incomeCard.amount : 0) + (lottery ? b.lottery.amount : 0) + b.race.income + b.designatedDrive.amount;
   // 기존 수첩에서는 빌린 돈에 붙는 신용 이자도 지출로 보여 준다.
   const interest = !chapter && b.interest.amount < 0;
-  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? b.card.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense
+  const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? expenseCard.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense
     + b.wardrobePurchases.reduce((sum, purchase) => sum + purchase.amount, 0);
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
 
@@ -258,7 +260,7 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
           left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
           right={got ? undefined : '예정'}
         />}
-        {cardIn && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
+        {cardIn && <Ledger name="생활 카드" amount={incomeCard.amount} left={`${incomeCard.count}번`} />}
         {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
         {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}
         {b.designatedDrive.count > 0 && <Ledger name={DESIGNATED_DRIVER.label} amount={b.designatedDrive.amount} left={`${b.designatedDrive.count}건`} />}
@@ -275,7 +277,7 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
           </p>}
         </aside>}
         {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount} left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />}
-        {cardOut && <Ledger name="생활 카드" amount={b.card.amount} left={`${b.card.count}번`} />}
+        {cardOut && <Ledger name="생활 카드" amount={expenseCard.amount} left={`${expenseCard.count}번`} />}
         {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
         {b.race.expense < 0 && <Ledger name="경마 손실" amount={b.race.expense} left={`${b.race.losses}번 낙첨`} />}
         {b.race.watches > 0 && <Ledger name="경마 관전" amount={0} left={`${b.race.watches}번 관전`} />}

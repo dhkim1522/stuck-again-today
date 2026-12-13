@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MONEY } from '../data/money.ts';
-import { buy, newAccount, sell, sync } from '../engine/player.ts';
+import { buy, loadAccount, newAccount, saveAccount, sell, sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { world } = await import('./game.ts');
@@ -46,7 +46,34 @@ describe('이번 달 살림', () => {
     expect(b.living).toEqual({ amount: -4 * MONEY.livingPerDay, days: 4 });
     expect(b.salary).toEqual({ amount: 0, received: false, nextMonth: false, daysLeft: 21 });
     const cards = a.ledger.filter((e) => e.kind === 'card' && world.calendar.dateOf(e.day).startsWith('2027-01'));
-    expect(b.card).toEqual({ amount: cards.reduce((s, e) => s + e.amount, 0), count: cards.length });
+    expect(b.card).toMatchObject({ amount: cards.reduce((s, e) => s + e.amount, 0), count: cards.length });
+  });
+  it.each([-170_000, -290_000])('생활 카드 수입·지출과 횟수를 각각 센다 (두 번째 지출 %d원)', expense => {
+    const a = newAccount(world, '2026-01-12');
+    const t = at('2026-02-19');
+    a.ledger = [
+      { ...at('2026-01-30'), kind: 'card', amount: -80_000 },
+      { ...at('2026-02-04'), kind: 'card', amount: 320_000 },
+      { ...at('2026-02-05'), kind: 'card', amount: 0 },
+      { ...at('2026-02-13'), kind: 'card', amount: -30_000 },
+      { ...t, kind: 'card', amount: expense },
+      { ...at('2026-03-03'), kind: 'card', amount: 40_000 },
+    ];
+    const restored = loadAccount(saveAccount(a));
+    const february = {
+      amount: 290_000 + expense,
+      count: 4,
+      income: { amount: 320_000, count: 1 },
+      expense: { amount: expense - 30_000, count: 2 },
+    };
+    expect(monthBudget(a, world.calendar, t).card).toEqual(february);
+    expect(monthBudget(restored, world.calendar, t).card).toEqual(february);
+    expect(monthBudget(restored, world.calendar, at('2026-03-03')).card).toEqual({
+      amount: 40_000,
+      count: 1,
+      income: { amount: 40_000, count: 1 },
+      expense: { amount: 0, count: 0 },
+    });
   });
   it('달이 지나도 생활비 날 수는 그달의 날짜와 같다', () => {
     for (const date of ['2026-12-01', '2026-12-14', '2027-01-29', '2027-02-26']) {

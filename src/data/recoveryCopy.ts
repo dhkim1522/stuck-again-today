@@ -44,11 +44,14 @@ export const RECOVERY_COPY = {
   saveFailed: '결산을 저장하지 못했어요. 다시 확인해 주세요.',
   shopShift: {
     title: '가게 마감 돕기',
+    place: '동네 가게',
     done: '가게 마감을 마쳤어요.',
     nextMorning: '어젯밤 가게 마감을 마치고 받은 돈을 확인했다.',
   },
   budgetWeek: {
     title: '일주일 절약',
+    start: '일주일 절약 시작',
+    racePreview: '경마는 관전만',
     done: '지출을 줄이기로 했어요.',
     race: '유료 경마 쉬기',
     raceBlocked: '절약 기간에는 관전만 할 수 있어요.',

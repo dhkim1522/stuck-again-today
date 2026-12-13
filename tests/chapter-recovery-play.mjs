@@ -20,12 +20,21 @@ const viewports = rebuyOnly ? [[390, 844]] : [[320, 568], [390, 844]];
 const panel = '.recovery-settlement';
 const menu = '.chapter-more-button';
 const assets = '.chapter-more [id$="-assets"]:not([hidden])';
-const actions = '.recovery-evening';
+const lifeButton = 'button[aria-label="생활하기"]';
 const sleepButton = 'button.sleep';
 const assetStrip = '.sheet .peek-row';
-const action = kind => `${actions} button[data-recovery-action="${kind}"]`;
+const evening = '.evening-life-panel[role="dialog"]';
+const detail = evening + ' .evening-life-detail';
+const startButton = detail + ' .evening-life-start';
+const closeButton = evening + ' button[aria-label="닫기"]';
+const backButton = evening + ' button[aria-label="목록으로"]';
+const tabs = evening + ' [role="tab"]';
+const cards = evening + ' button[data-evening-action]';
+const action = kind => `${cards}[data-evening-action="${kind}"]`;
+const resultOf = kind => `${evening} .recovery-evening-result[data-recovery-action="${kind}"]`;
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
+const focused = selector => `document.activeElement === ${query(selector)}`;
 const cueCount = rate => `audioNotes.filter(note => note.kind === 'effect' && note.rate === ${rate}).length`;
 const settlementCues = cueCount(330);
 const shiftCues = cueCount(1047);
@@ -33,6 +42,7 @@ const stored = `(${recoverySlot})()`;
 const won = amount => amount.toLocaleString('ko-KR') + '원';
 const compact = amount => amount && amount % 10_000 === 0 ? `${(amount / 10_000).toLocaleString('ko-KR')}만 원` : won(amount);
 const signed = amount => amount > 0 ? '+' + won(amount) : won(amount);
+const clockText = at => [Math.floor(at / 60), at % 60].map(n => String(n).padStart(2, '0')).join(':');
 let browser, source, app, site, phase = '초기화', size;
 const report = [];
 const layoutIssues = [];
@@ -73,6 +83,17 @@ async function tap(selector, label) {
   })()`, label ?? selector);
   await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function key(name, windowsVirtualKeyCode, modifiers = 0) {
+  const params = { key: name, code: name, windowsVirtualKeyCode, modifiers };
+  await browser.send('Input.dispatchKeyEvent', { ...params, type: 'rawKeyDown' });
+  await browser.send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
+}
+
+async function back() {
+  await waitFor('history.state?.inGame', '생활 창의 브라우저 뒤로 가기 단계');
+  await browser.eval('history.back()');
 }
 
 async function navigate(url) {
@@ -177,29 +198,62 @@ async function fit(root, selectors) {
   assert.deepEqual(issues, [], '패널 또는 문구가 화면 너비를 넘음');
 }
 
-async function orderedButtons(selectors) {
+async function checkButtons(selectors, layout = 'dialog') {
+  // Scaled 44px controls can return a subpixel measurement such as 43.99998px.
+  const minimumTouchSize = 44 - 0.001;
   const bounds = await browser.eval(`[...${JSON.stringify(selectors)}].map(selector => {
     const el = document.querySelector(selector);
     if (!el) return null;
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right,
-      height: r.height, hit: el.contains(hit), width: innerWidth, screen: innerHeight };
+    const style = getComputedStyle(el);
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height,
+      background: style.backgroundColor, color: style.color,
+      hit: el.contains(hit), width: innerWidth, screen: innerHeight };
   })`);
   for (const [index, r] of bounds.entries()) {
-    if (!r || r.height < 44 || r.right - r.left < 44 || r.top < -1 || r.bottom > r.screen + 1 ||
+    if (!r || r.height < minimumTouchSize || r.right - r.left < minimumTouchSize || r.top < -1 || r.bottom > r.screen + 1 ||
         r.left < -1 || r.right > r.width + 1 || !r.hit) {
       layoutIssues.push({ size, phase, selector: selectors[index], reason: '가시 영역과 실제 44px 터치 크기', bounds });
     }
-    if (index && r && bounds[index - 1]?.bottom > r.top + 0.5) {
-      layoutIssues.push({ size, phase, selector: selectors[index], reason: '저녁 조작 영역 겹침', bounds });
+  }
+  for (const [index, first] of bounds.entries()) {
+    for (const second of bounds.slice(index + 1)) {
+      if (first && second && Math.min(first.right, second.right) - Math.max(first.left, second.left) > 0.5 &&
+          Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top) > 0.5) {
+        layoutIssues.push({ size, phase, reason: '저녁 조작 영역 겹침', bounds });
+      }
     }
   }
-  const peek = await waitFor(`${query(assetStrip)}?.closest('.sheet').getBoundingClientRect().top`, '장면 하단 자산 띠');
-  if (bounds.at(-1)?.bottom > peek + 0.5) {
-    layoutIssues.push({ size, phase, reason: '잠자기와 하단 자산 띠 겹침', bounds, assetStripTop: peek });
+  if (layout === 'scene') {
+    const peek = await waitFor(`${query(assetStrip)}?.closest('.sheet').getBoundingClientRect().top`, '장면 하단 자산 띠');
+    if (bounds.some(r => r?.bottom > peek + 0.5)) {
+      layoutIssues.push({ size, phase, reason: '저녁 버튼과 하단 자산 띠 겹침', bounds, assetStripTop: peek });
+    }
+    if (bounds.length > 1 && bounds.every(Boolean)) {
+      const [life, sleep] = bounds;
+      assert.ok(life.right <= sleep.left && Math.abs(life.top - sleep.top) <= 1, '생활하기와 잠자기가 왼쪽부터 한 줄에 표시됨');
+    }
   }
   return bounds;
+}
+
+function luminance(color) {
+  const [red, green, blue] = color.match(/[\d.]+/g).slice(0, 3).map(value => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function checkButtonColors(button, light) {
+  const [red, green, blue] = button.background.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const background = luminance(button.background);
+  const text = luminance(button.color);
+  assert.ok(light ? red > green && green > blue && red > 185 : blue > green && green > red && blue < 130,
+    `단추 바탕색 ${button.background}`);
+  assert.ok((Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05) >= 4.5,
+    `단추 글자 대비 ${button.color} / ${button.background}`);
 }
 
 async function openMenuTab(tab = 'assets', label = '자산') {
@@ -334,46 +388,210 @@ async function confirmBankruptcy(fixtures, capture = '67-bankruptcy') {
   return dismissed;
 }
 
-async function verifyEveningOptions() {
-  await waitFor(exists(action('budgetWeek')), '두 저녁 행동 선택지');
-  assert.match(await browser.eval(`${query(action('shopShift'))}.innerText`), /120분.*\+8만 원/s);
-  assert.match(await browser.eval(`${query(action('budgetWeek'))}.innerText`), /30분.*7일간 하루 1만 원 절약.*유료 경마/s);
-  await fit(actions, 'button, button strong, button span');
-  const bounds = await orderedButtons([action('shopShift'), action('budgetWeek'), sleepButton]);
+async function expectTab(label, items) {
+  await waitFor(`${query(tabs + '[aria-selected="true"]')}?.innerText.trim() === ${JSON.stringify(label)}`, label + ' 탭 선택');
+  assert.deepEqual(await browser.eval(
+    `[...document.querySelectorAll(${JSON.stringify(cards)})].map(card => card.dataset.eveningAction)`), items);
+}
+
+async function expectUnchanged(fixture) {
+  const saved = await browser.eval(stored);
+  assert.deepEqual(saved.play.clock.game, fixture.play.clock.game, '활동을 시작하기 전 게임 시계 건너뛰기 없음');
+  assert.equal(await browser.eval(`${query('.hud .clock .crow .t14')}?.innerText`),
+    clockText(fixture.play.clock.game.minute), '둘러보기 동안 화면 시계에 활동 시간이 더해지지 않음');
+  assert.deepEqual(saved.account.ledger, fixture.account.ledger, '활동을 시작하기 전 장부 변화 없음');
+  assert.deepEqual(saved.account.recovery, fixture.account.recovery);
+  assert.equal(saved.account.cash, fixture.account.cash);
+}
+
+async function openEvening() {
+  await tap(lifeButton, '생활하기');
+  await waitFor(`${query(evening)}?.contains(document.activeElement)`, '생활 창 안쪽 첫 초점');
+}
+
+async function verifyEveningOptions(fixture) {
+  const kinds = ['shopShift', 'budgetWeek'];
+  await waitFor(focused(sleepButton), '결산 뒤 잠자기에 초점');
+  const scene = await checkButtons([lifeButton, sleepButton], 'scene');
+  for (const [index, button] of scene.entries()) checkButtonColors(button, index === 1);
   await shot('67-evening-actions');
+  // The asset strip should still accept its own hit with two adjacent evening buttons.
+  await tap(assetStrip);
+  await waitFor(exists('.sheet.open'), '저녁 하단 자산 띠에서 주식 열기');
+  await tap('.sheet.open [aria-label="주식 닫기"]');
+
+  await openEvening();
+  await expectTab('오늘', kinds);
+  await fit(evening, 'button, button strong, button span');
+  assert.match(await browser.eval(`${query(action('shopShift'))}.innerText`), /(?:2시간|120분).*\+8만 원/s);
+  assert.match(await browser.eval(`${query(action('budgetWeek'))}.innerText`), /30분.*하루 1만 원 절약/s);
+  const tabButtons = [1, 2, 3].map(position => tabs + ':nth-of-type(' + position + ')');
+  const list = await checkButtons([closeButton, ...tabButtons, ...kinds.map(action)]);
+  checkButtonColors(list[1], true);
+  checkButtonColors(list[2], false);
+  await sleep(300);
+  await shot('67-evening-today');
+
+  const keyboardFocus = await browser.eval(`(() => {
+    const panel = ${query(evening)};
+    return [...panel.querySelectorAll('button')].filter(el => el.tabIndex >= 0 && !el.disabled).length;
+  })()`);
+  for (let index = 0; index <= keyboardFocus; index++) {
+    await key('Tab', 9);
+    assert.equal(await browser.eval(`${query(evening)}.contains(document.activeElement)`), true, 'Tab 순환이 생활 창 안에 머묾');
+  }
+  await key('Tab', 9, 8);
+  assert.equal(await browser.eval(`${query(evening)}.contains(document.activeElement)`), true, 'Shift+Tab도 생활 창 안에 머묾');
+  await tap(tabs, '부업');
+  await expectTab('부업', ['shopShift']);
+  await shot('67-evening-jobs');
+  await tap(action('shopShift'));
+  const shift = await verifyDetail('shopShift', '20:00', '22:00');
+  await tap(backButton, '목록으로');
+  await expectTab('부업', ['shopShift']);
+  await waitFor(focused(action('shopShift')), '가게 마감 상세 뒤로 뒤 부업 카드에 초점');
+
+  await tap(tabs, '절약');
+  await expectTab('절약', ['budgetWeek']);
+  await shot('67-evening-savings');
+  await tap(action('budgetWeek'));
+  const budget = await verifyDetail('budgetWeek', '20:00', '20:30');
+  await tap(backButton, '목록으로');
+  await expectTab('절약', ['budgetWeek']);
+  await waitFor(focused(action('budgetWeek')), '절약 취소 뒤 절약 카드에 초점');
+  await expectUnchanged(fixture);
+
+  await tap(action('budgetWeek'));
+  await key('Escape', 27);
+  await expectTab('절약', ['budgetWeek']);
+  await waitFor(focused(action('budgetWeek')), 'Escape 뒤 절약 카드에 초점');
+  await tap(action('budgetWeek'));
+  await back();
+  await expectTab('절약', ['budgetWeek']);
+  await waitFor(focused(action('budgetWeek')), '브라우저 뒤로 뒤 절약 카드에 초점');
+  await back();
+  await waitFor(`!${query(evening)} && ${focused(lifeButton)}`, '목록에서 브라우저 뒤로 뒤 생활하기에 초점');
+  await openEvening();
+  await expectTab('오늘', kinds);
+  await tap(action('shopShift'));
+  await tap(closeButton, '닫기');
+  await waitFor(`!${query(evening)} && ${focused(lifeButton)}`, '상세 닫기 뒤 생활하기에 초점');
+  await expectUnchanged(fixture);
+  return { scene, list, shift, budget };
+}
+
+async function verifyDetail(kind, from, to, capture) {
+  const content = await waitFor(`${query(detail)}?.innerText`, kind + ' 상세');
+  assert.match(content, new RegExp(`${from}\\s*→\\s*${to}`));
+  if (kind === 'shopShift') {
+    assert.match(content, /가게 마감 돕기[\s\S]*보수[\s\S]*\+80,000원/);
+  } else {
+    assert.match(content, /일주일 절약[\s\S]*하루 절약액[\s\S]*10,000원/);
+    assert.match(content, /7일간 절약액[\s\S]*70,000원/);
+    assert.match(content, /경마는 관전만/);
+  }
+  await fit(evening, '.evening-life-detail, dt, dd, p, button');
+  const bounds = await checkButtons([backButton, closeButton, startButton]);
+  checkButtonColors(bounds[2], true);
+  if (capture) await shot(capture);
   return bounds;
 }
 
 async function verifyAction(fixture, kind, minutes, amount, capture = '67-evening-') {
   const { day, minute } = fixture.play.clock.game;
+  await openEvening();
+  await tap(tabs, kind === 'shopShift' ? '부업' : '절약');
   await tap(action(kind));
-  const result = `${actions} .recovery-evening-result[data-recovery-action="${kind}"]`;
+  await verifyDetail(kind, clockText(minute), clockText(minute + minutes), capture + kind + '-detail');
+  await expectUnchanged(fixture);
+  await tap(startButton);
+  const result = resultOf(kind);
   await waitFor(exists(result), kind + ' 완료');
   await fit(result, 'strong, span');
   const receiptBounds = await browser.eval(`(() => {
     const receipt = ${query(result)};
     const card = receipt.getBoundingClientRect();
-    const parent = receipt.parentElement.getBoundingClientRect();
-    return { card: [card.left, card.right], parent: [parent.left, parent.right] };
+    const completion = receipt.parentElement;
+    const parent = completion.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(completion);
+    return { card: [card.left, card.right],
+      content: [parent.left + parseFloat(paddingLeft), parent.right - parseFloat(paddingRight)] };
   })()`);
-  assert.ok(receiptBounds.card.every((edge, index) => Math.abs(edge - receiptBounds.parent[index]) <= 1),
-    '완료 영수증 좌우 여백: ' + JSON.stringify(receiptBounds));
+  assert.ok(receiptBounds.card.every((edge, index) => Math.abs(edge - receiptBounds.content[index]) <= 1),
+    '완료 영수증이 본문 폭을 채움 ' + JSON.stringify(receiptBounds));
   const saved = await saveWith(`progress.account.ledger.some(entry => entry.kind === "${kind}")`, kind + ' 장부 저장');
   assert.deepEqual(saved.play.clock.game, { day, minute: minute + minutes });
   const entries = saved.account.ledger.filter(entry => ['shopShift', 'budgetWeek', 'designatedDrive'].includes(entry.kind));
   assert.deepEqual(entries.map(entry => [entry.kind, entry.day, entry.minute, entry.amount]), [[kind, day, minute + minutes, amount]]);
   assert.equal(saved.account.cash, fixture.account.cash + amount);
   assert.deepEqual(saved.account.days.at(-1), fixture.account.days.at(-1), '20시 결산을 저녁 행동으로 다시 계산하지 않음');
-  assert.equal(await browser.eval(`document.querySelectorAll('${actions} button').length`), 0);
-  await orderedButtons([sleepButton]);
+  assert.equal(await browser.eval(exists(cards)), false, '완료 뒤 그날 다른 활동을 선택할 수 없음');
   await shot(capture + kind);
   if (kind === 'shopShift') await waitFor(`${shiftCues} === 1`, '가게 마감 효과음 한 번');
+  await tap(evening + ' button', '확인');
+  await waitFor(`!${query(evening)} && ${focused(sleepButton)}`, '완료를 확인하면 잠자기에 초점');
+  await checkButtons([lifeButton, sleepButton], 'scene');
+  await openEvening();
+  await waitFor(exists(result), kind + ' 같은 저녁 완료 확인');
+  assert.equal(await browser.eval(exists(cards)), false, '같은 저녁 완료 재열기에서 중복 선택 차단');
+  await tap(closeButton, '닫기');
   await reload();
+  await openEvening();
   await waitFor(exists(result), kind + ' 저장 뒤 재접속');
-  assert.equal(await browser.eval(`document.querySelectorAll('${actions} button').length`), 0, '같은 저녁 중복 선택 차단');
+  assert.equal(await browser.eval(exists(cards)), false, '저장 뒤 재접속에서도 중복 선택 차단');
   assert.equal(await browser.eval(shiftCues), 0, '가게 마감 영수증을 재확인할 때 같은 효과음 반복 없음');
   assert.deepEqual((await browser.eval(stored)).account.ledger, saved.account.ledger);
+  await tap(evening + ' button', '확인');
   return saved;
+}
+
+async function verifyEveningCutoff(fixture) {
+  await resume(fixture);
+  const clock = fixture.play.clock;
+  await passTime(clock, 22 * 60 + 58);
+  await openEvening();
+  await tap(action('budgetWeek'));
+  await verifyDetail('budgetWeek', '22:58', '23:28');
+  await passTime(clock, 22 * 60 + 59);
+  await verifyDetail('budgetWeek', '22:59', '23:29');
+  await passTime(clock, 23 * 60);
+  await waitFor(`!${query(evening)} && !${query(lifeButton)} && ${focused(sleepButton)}`, '23시에는 활동을 시작할 수 없고 잠자기로 복귀');
+  const morning = await wakeAfterSleep(clock.game.day + 1);
+  const kinds = ['shopShift', 'budgetWeek', 'designatedDrive'];
+  assert.deepEqual(morning.account.ledger.filter(entry => kinds.includes(entry.kind)),
+    fixture.account.ledger.filter(entry => kinds.includes(entry.kind)), '활동 마감까지 상세만 본 뒤 잠자면 새 활동 기록 없음');
+}
+
+async function verifyBudgetRace(fixture) {
+  const race = '.weekend-race[data-phase="entries"]';
+  const wager = race + ' .weekend-race-actions button:last-child';
+  const openRace = async () => {
+    await tap(sleepButton, '잠자기');
+    await tap('.weekend-places .weekend-race-place');
+    await tap(race + ' .weekend-race-entry[data-horse="1"]');
+  };
+  await resume(fixture);
+  assert.ok(fixture.account.cash >= 20_000, '보유 현금으로 베팅할 수 있는 비교 저장');
+  await openRace();
+  assert.equal(await browser.eval(`${query(wager)}?.disabled`), false, '절약 계획 전에는 말 선택 뒤 베팅 가능');
+
+  await resume(fixture);
+  await openEvening();
+  await tap(tabs, '절약');
+  await tap(action('budgetWeek'));
+  await verifyDetail('budgetWeek', '20:00', '20:30');
+  await tap(startButton);
+  await waitFor(exists(resultOf('budgetWeek')), '금요일 절약 완료');
+  await tap(evening + ' button', '확인');
+  await openRace();
+  assert.equal(await browser.eval(`${query(wager)}?.disabled`), true, '같은 저녁에 계획을 확정하면 그 주말 유료 경마 차단');
+  assert.match(await browser.eval(`${query(race + ' .weekend-race-notice')}.innerText`), /절약 기간에는 관전만 할 수 있어요/);
+  await sleep(300);
+  await browser.shot(resolve(shots, `${size}-67-budget-race-restricted.png`));
+  await tap(race + ' button', '관전만 하기');
+  await waitFor(exists('.back-race-result'), '절약 기간 무료 관전 완료');
+  const saved = await saveWith('progress.play.weekendVisit?.race', '절약 기간 무료 관전 저장');
+  assert.deepEqual(saved.play.weekendVisit.race.choice, { horse: null, stake: 0 });
 }
 
 async function ledgerRow(tab, label, amount, screenshot) {
@@ -398,7 +616,7 @@ async function wakeAfterSleep(day) {
 async function passTime(clock, minute) {
   const elapsed = clock.real - real + (minute - clock.game.minute) * clock.msPerMinute / clock.speed;
   await browser.eval(`sessionStorage.recoveryFixtureElapsed = ${elapsed}`);
-  const displayed = [Math.floor(minute / 60), minute % 60].map(n => String(n).padStart(2, '0')).join(':');
+  const displayed = clockText(minute);
   await waitFor(`${query('.hud .clock .crow .t14')}?.innerText === "${displayed}"`, displayed + ' 시계');
 }
 
@@ -539,13 +757,19 @@ try {
     phase = '67세 마지막 유예 → 파산';
     const bankrupt = await confirmBankruptcy(fixtures);
     phase = '67세 가게 마감';
-    const bounds = await verifyEveningOptions();
+    const bounds = await verifyEveningOptions(bankrupt);
     const shift = await verifyAction(bankrupt, 'shopShift', 120, 80_000);
     await ledgerRow('income', '가게 마감', '+80,000원', '67-shop-ledger');
     phase = '67세 일주일 절약과 잠자기';
     await resume(bankrupt);
     const budget = await verifyAction(bankrupt, 'budgetWeek', 30, 0);
     await sleepAndCheckBudget(budget);
+    if (width === 390) {
+      phase = '67세 저녁 활동 마감과 잠자기';
+      await verifyEveningCutoff(bankrupt);
+      phase = '67세 절약 기간 주말 경마';
+      await verifyBudgetRace(fixtures.race);
+    }
     phase = '효과음 끔';
     await verifyMutedGrace(fixtures);
     const rebuy = width === 390 ? await verifyFirstRebuy(fixtures.rebuy) : undefined;

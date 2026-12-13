@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘도 물렸다 · 통합 UI/UX 비교와 적용 범위</title>
+<style>
+@import url('../../src/ui/fontSubsets.css');
+:root{color-scheme:dark;--ink:#f1e7d4;--sub:#bdc8dc;--sun:#f3d295;--line:#3c4a65;--panel:#1a2439;--mint:#80dfbf;--red:#ff9298;--blue:#96baff;--orange:#ffb479}
+*{box-sizing:border-box}body{margin:0;background:#101728;color:var(--ink);font:16px/1.58 GameUI,'Apple SD Gothic Neo',sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{max-width:1170px;margin:auto;padding:38px 4vw 64px}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(27px,4vw,44px);letter-spacing:-.04em;line-height:1.24}h2{font-size:23px;letter-spacing:-.025em;line-height:1.4}
+header small,small{color:var(--sun);font-weight:700;display:block;margin-bottom:6px}p{color:var(--sub)}header p{max-width:820px}
+a{color:var(--blue);text-underline-offset:4px}
+nav,.bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:16px 0}
+button,input,select,nav a{font:inherit;border-radius:6px;border:1px solid #52617b;background:#202c44;color:var(--ink);padding:9px 13px;min-height:44px;text-decoration:none;max-width:100%;min-width:0}
+button,select{cursor:pointer}button:hover,nav a:hover{border-color:var(--sun)}button[aria-pressed=true],.cta{background:var(--sun);color:#191f31;border-color:transparent;font-weight:700}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}section{margin-top:33px}article,.panel{background:var(--panel);border:1px solid #35425b;padding:17px;border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;margin:16px 0}article p,.panel p{font-size:15px;margin:5px 0 0}
+article strong{font-size:19px}article a{display:inline-block;margin-top:6px;font-size:14px}
+.red{color:var(--red)}.blue{color:var(--blue)}.mint{color:var(--mint)}.gold{color:var(--sun)}.orange{color:var(--orange)}
+figure{margin:0;text-align:center;padding:12px;background:#0b1120;border-radius:8px}figure img{display:block;margin:auto;max-width:100%;max-height:720px;height:auto;width:auto}figcaption{padding:12px 4px 2px;color:var(--sub);font-size:15px}
+#album{margin:12px 0}#album button{font-size:15px}#album+figure a{display:block}
+details{border-top:1px solid var(--line);padding:13px 0}summary{cursor:pointer;color:var(--sun);font-weight:650}details p{margin:9px 0}details img{width:48%;max-width:390px}
+#search{flex:1 1 200px}#count{font-size:14px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px}thead th{position:sticky;top:0;background:#26334e;color:var(--sun)}
+td,th{padding:12px 10px;vertical-align:top;border-bottom:1px solid var(--line)}
+tbody th{width:24%;font-size:16px}tbody td{width:33%}tbody td:nth-child(2){color:var(--sub)}tbody td:last-child{width:10%;font-size:14px}tbody tr:nth-child(even){background:#151e31}tbody small{font-size:13px}td a{display:block;padding:2px 0}
+footer{margin-top:22px;color:var(--sub);font-size:14px}
+@media(max-width:780px){main{padding:22px 14px 44px}thead{display:none}table,tbody,td,th{display:block}tbody tr{margin-bottom:10px;background:var(--panel);display:block;padding:14px;border-radius:7px}tbody th,tbody td,tbody td:last-child{width:100%;border:none;padding:4px 0}tbody td:nth-child(2)::before{content:"현재　";font-weight:bold}tbody td:nth-child(3)::before{content:"권장　";color:var(--mint);font-weight:bold}td a{display:inline-block;margin-right:10px}select{flex:1 1 125px}#search{flex-basis:100%}figure{padding:5px}nav a,button{padding:9px 11px;font-size:15px}}
+</style>
+<main>
+<header>
+<small>오늘도 물렸다　·　공개 2.0 조사　/　2026.12.13</small>
+<h1>선택할 때 본 조건이 기록까지 이어지도록</h1>
+<p>생활과 투자에서 같은 금액을 어떻게 읽는지, 선택한 뒤 시간과 돈이 어떻게 바뀌는지 비교했다. 아래 화면은 적용 전 시안이며 실제 게임과 저장에는 영향을 주지 않는다.</p>
+<nav><a class="cta" href="../screens/game-2.0/ui-unification/activity/index.html">생활하기 직접 열기 ↗</a><a href="#list">전체 135항목</a><a href="#test">적용 전 확인 사항</a><a href="money-audit.html">기존 금액 조사</a></nav>
+</header>
+<div class="grid">
+<article><small>먼저 바로잡을 표시　02</small><strong>자정의 날짜와 선택별 시간</strong><p>자정 뒤에도 내 정보에는 전날 날짜가 남는다. 동기와 식사할 때만 드는 90분은 두 선택지 위에 공통으로 붙는다.</p></article>
+<article><small>공통으로 맞출 표시　19</small><strong>단위, 용어, 조작과 결과</strong><p>금액 외에는 요일·시간, 버튼의 의미, 빈 화면, 진행 상태와 실패 후 복구 등을 같은 기준으로 읽게 한다.</p></article>
+<article><small>의미를 살려 유지할 차이　15</small><strong>도트 장면과 투자 화면의 역할</strong><p>매수·매도 위치, 차트 간격과 눈금, 이야기 속 자연스러운 단위, 새 장으로 넘어가는 연출은 보존한다.</p></article>
+</div>
+<section><h2>같은 조건에서 비교하기</h2>
+<p>왼쪽은 현재, 오른쪽은 권장안이다. 이미지를 누르면 원본 크기로 열린다.</p>
+<nav id="album" aria-label="비교 화면"></nav>
+<figure><a id="full" target="_blank" rel="noopener"><img id="shot" alt="저녁 약속 현재와 권장안" src="../screens/game-2.0/ui-unification/dinner/dinner-320.png"></a><figcaption id="caption"></figcaption></figure>
+<details><summary>자정에 동시에 보인 서로 다른 날짜 · 같은 저장, 390×844</summary>
+<p>1월 17일 토요일 00:00에 시계와 일정은 17일, 내 정보의 오늘 날짜는 16일이다. 01:59에도 같은 현상이 보였다. 거래일 기록은 유지하고 ‘오늘 날짜’만 달력에 맞추는 안이다.</p>
+<a href="../screens/game-2.0/ui-unification/midnight/0000-info-390.png"><img loading="lazy" alt="시계 17일, 내 정보 16일" src="../screens/game-2.0/ui-unification/midnight/0000-info-390.png"></a>
+<a href="../screens/game-2.0/ui-unification/midnight/0000-schedule-390.png"><img loading="lazy" alt="시계와 일정 모두 17일" src="../screens/game-2.0/ui-unification/midnight/0000-schedule-390.png"></a>
+<p>01:59 캡처　<a href="../screens/game-2.0/ui-unification/midnight/0159-info-390.png">내 정보</a>　<a href="../screens/game-2.0/ui-unification/midnight/0159-schedule-390.png">일정</a></p></details>
+<details><summary>생활하기 시안의 범위와 다시 보는 법</summary><p>1월 22일 20:00의 67세 은퇴 후 예시다. 생활하기에서 부업이나 절약을 고른 뒤 조건을 읽고 취소하거나 완료할 수 있다. 완료 뒤에는 같은 날 다른 행동을 고를 수 없다. 새로고침으로 되돌릴 수 있다. 실제 시간 진행과 저장, 잠자기, 주식 거래는 시안에 연결하지 않았다.</p>
+<p><a href="../screens/game-2.0/ui-unification/activity/index.html?view=today">오늘의 선택지</a>　<a href="../screens/game-2.0/ui-unification/activity/index.html?view=save">절약 조건</a>　<a href="../screens/game-2.0/ui-unification/activity/activity-320.png">320px 절약 캡처</a></p></details></section>
+<section><h2>금액 99항목에 적용할 기준</h2>
+<div class="grid">
+<article><small>투자 손익</small><strong class="red">+32,000원</strong>　<strong class="blue">−12,000원</strong><p>상승·수익은 빨강, 하락·손실은 파랑. 매도 대금과 실현 손익을 분리한다.</p></article>
+<article><small>생활 수입과 지출</small><strong class="blue">+80,000원</strong>　<strong class="red">−28,000원</strong><p>같은 화면에 주식과 생활이 나오면 두 영역의 이름과 부호를 항상 남긴다.</p></article>
+<article><small>절약과 잔액</small><strong class="mint">10,000원 절약</strong><p><b class="gold">보유 현금 500,000원</b> · <b class="orange">미납 60,000원</b><br>절약액과 감면액에는 입금 기호를 붙이지 않는다.</p></article>
+</div>
+<p>일반 가격은 크림색이다. 예상·예정에는 설명과 회색을 붙인다. 부족액은 주황색을 우선한다. 실제 0은 회색, 계산할 수 없으면 —를 쓴다. 만 원 단축형은 도트 소품과 문장에 한정한다.</p>
+</section>
+<section id="list"><h2>적용 목록</h2><p>기존 금액 99개와 추가 점검 36개를 한곳에서 볼 수 있다. 행 수는 화면 수나 버그 수와 다르다. ‘근거’ 링크는 조사한 시점의 코드로 연결된다.</p>
+<div class="bar"><select aria-label="종류" id="kind"><option value="">모든 분류</option></select><select aria-label="영역" id="group"><option value="">전체 영역</option></select><input type="search" id="search" aria-label="검색" placeholder="예시　저녁, 잔액, 터치"><button id="reset">초기화</button><button id="export">CSV 저장</button></div>
+<p id="count" role="status"></p>
+<table><thead><tr><th>영역과 항목</th><th>현재 표시</th><th>통합안 또는 유지할 이유</th><th>근거</th></tr></thead><tbody id="tbody"></tbody></table></section>
+<section id="test"><h2>일괄 적용 전 확인할 것</h2>
+<div class="panel"><strong>공통 표기 → 화면 연결 → 같은 빌드에서 회귀 검사</strong>
+<p>① 금액의 의미·확정 상태·부호·단위와 시간 형식을 공통으로 정한다. 주식 방향색을 일괄 반전하지 않는다.</p>
+<p>② 생활 카드, 부업, 경마, 거래, 가계부, 결산과 엔딩을 연결한다. 기존 저장과 잔액·시간·선택 판정은 유지한다. 도트 휴대폰과 차트 캔버스도 별도로 확인한다.</p>
+<p>③ 320×568과 390×844에서 0원, 큰 금액, 음수, 반올림, 무료 선택, 미보유, 주문 중 속보, 저장 실패 후 재시도와 재접속을 검사한다. 생활비·보수·채무가 한 번만 반영돼야 한다.</p>
+<p>④ 자정·월말·연말·02:00 취침·20:00 결산·23:00 마감·휴장·장 전환을 재생한다. 변경 전후의 거래 원장과 저장 복원 결과를 비교한다. 날짜와 기사 가격 검증은 각각 통과해야 한다.</p></div>
+<details><summary>조사 근거와 검증 한계</summary>
+<p>기준은 공개 2.0의 index-BXvv8oqS.js, index-52DRZnkb.css와 저장소 478f38c다. src/ui 아래 TSX 파일의 표시 경로와 연관 스타일·데이터·도트 장면을 확인했다. 앞선 금액 조사에 더해 생활 카드와 새벽의 날짜를 브라우저에서 재현했다. 보관된 실제 공개판 캡처와 비교판을 사용했으며 모든 조합을 새로 플레이하지는 않았다.</p>
+<p>구판 전용 화면, 개발 도구, 현재 공개되지 않은 기능과 그림 속 장식 문자는 제외했다. 새 화면은 승인용이며 실기기·스크린리더·전체 저장 호환성 검사는 제품 적용 시 다시 수행한다.</p>
+<p>야간 일정 자동 검사의 원본은 이전 시장 시세를 기대해 실패했다. 현재 시장에서 재계산한 34,450원 → 32,150원(−6.7%)과 기사 표시가 일치했다. 임시 복사본에서 이 세 값만 바꾸자 320×568과 390×844에서 야간 일정, 취침, 월요일 복귀, 이어하기와 기사 확인 검사가 통과했다. 원본 테스트는 변경하지 않았다.</p></details>
+</section><footer>오늘도 물렸다　·　공통 UI/UX 검토안　·　제품 반영 전</footer></main>
+<script>
+const byId=id=>document.getElementById(id);
+const album=[
+ ['저녁 약속','dinner/dinner-320.png','320×568 · 90분과 28,000원이 드는 선택을 고르기 전에 구별한다.'],
+ ['생활하기','activity/activity-390.png','390×844 · 메인에서 제안을 묶고, 부업 상세에서 시작과 도착 시각, 확정 보수를 읽는다.'],
+ ['가계부','compare-320.png','320×568 · 절약과 수입을 분리한다. 미납과 음수 잔액이 같은 주황색으로 이어진다.'],
+ ['파산 결산','compare-390.png','390×844 · 주식 손실은 파랑, 생활 지출은 빨강이다. 정리 대금과 감면액에는 수입 기호를 붙이지 않는다.'],
+ ['새 아침','investment/arrival-390.png','390×844 · 지난 장의 투자와 생활을 구분하고, 이번 장 시작 현금과 실제 이월금을 같은 단위로 표시한다.']
+];
+for(const [title,file,caption] of album){
+ const b=document.createElement('button');b.textContent=title;byId('album').append(b);
+ b.onclick=()=>{for(const t of byId('album').children)t.setAttribute('aria-pressed',String(t===b));
+ byId('full').href=byId('shot').src='../screens/game-2.0/ui-unification/'+file;byId('shot').alt=title+' 현재와 권장안';byId('caption').textContent=caption};
+}
+byId('album').firstChild.click();
+const data=[
+["날짜·시간", "수정", "자정의 오늘 날짜", "00:00에 시계·일정은 1월 17일, 내 정보는 1월 16일로 갈린다.", "화면의 오늘 날짜는 달력 날짜로 일치시킨다. 거래·결산의 귀속일과 저장 값은 그대로 둔다.", ["src/ui/CharacterInfo.tsx#L30", "src/ui/ChapterSchedule.tsx#L50"]],
+["날짜·시간", "통합", "월말의 가계부", "수첩은 거래일의 월을 쓰고 메인은 자정 이후 새 달을 표시할 수 있다.", "장부에 집계 대상 월을 명시한다. 월말에 표시를 바꿔도 기록을 다른 달로 옮기지 않는다.", ["src/ui/budget.ts#L89", "src/ui/Notebook.tsx#L249"]],
+["날짜·시간", "통합", "요일의 세 가지 표기", "시계는 ‘1월 22일 화’, 발표는 ‘1월 22일(화)’, 결산은 ‘1월 22일 화요일’이다.", "정보 줄은 ‘1월 22일 화’와 24시간제 HH:MM으로 맞춘다. 문장에서는 화요일을 유지한다.", ["src/ui/format.ts#L61", "src/ui/scheduledCompanyNews.ts#L21", "src/ui/Settle.tsx#L213"]],
+["날짜·시간", "통합", "나이 전환과 일대기", "새 아침은 2064.01.14, 내 정보와 엔딩은 년·월·일을 쓴다.", "장과 연도가 바뀌는 화면은 ‘2064년 1월 14일’처럼 연도까지 쓴다.", ["src/ui/ChapterInterlude.tsx#L188", "src/ui/ChapterEnding.tsx#L23"]],
+["날짜·시간", "유지", "차트 시각과 거래 간격", "차트는 축에 01/22 등 짧은 표기와 1·5·15·30·60분 간격을 쓴다.", "공간이 좁은 눈금은 단축형을 유지한다. 선택 시점에는 전체 날짜나 시각이 확인돼야 한다.", ["src/ui/StockChart.tsx#L21", "src/ui/StockChart.tsx#L464"]],
+["날짜·시간", "유지", "실제 저장 시간", "완주 기록의 시각은 기기 시각, 이야기의 날짜는 게임 속 날짜다.", "완주 시각에는 ‘완주’를 유지한다. 기기 시각을 게임 날짜로 바꾸지 않는다.", ["src/ui/ChapterApp.tsx#L283", "src/ui/ChapterEnding.tsx#L28"]],
+["날짜·시간", "통합", "날짜 범위와 남은 기간", "복귀는 같은 달을 생략하고 절약은 두 날짜를 모두 쓰며 남은 거래일과 달력 일수가 섞인다.", "범위는 ‘1월 23일 ~ 1월 29일’. 거래일 수, 달력 일수, 완료일을 구별한다.", ["src/ui/back.ts#L126", "src/ui/RecoveryEvening.tsx#L34", "src/ui/CharacterInfo.tsx#L51"]],
+["생활 선택", "수정", "동기와 저녁·친구 모임", "90분과 0분 중 양수만 모아 공통 ‘1시간 30분’을 붙인다. 실제 소요는 다르다.", "모든 선택의 소요가 같을 때만 공통 표시한다. 다르면 해당 버튼에 ‘90분’과 ‘추가 시간 없음’을 표시한다.", ["src/ui/ChoiceDuration.tsx#L2", "src/ui/LifeCard.tsx#L113", "src/data/lifeCards.ts#L325", "src/data/lifeCards.ts#L119"]],
+["생활 선택", "통합", "소요 시간과 도착 시각", "약속은 시간·분, 부업은 120분, 대리운전은 도착 시각까지 보여 준다.", "비교하는 선택지는 N분으로 통일한다. 행동 상세에서 출발 → 도착 시각을 병기하고 자정 뒤엔 다음 날을 붙인다.", ["src/ui/ChoiceDuration.tsx#L10", "src/ui/RecoveryEvening.tsx#L23", "src/ui/DesignatedDriver.tsx#L121"]],
+["생활 선택", "통합", "복수 행동과 메인 화면", "가능한 행동이 늘면 장면 위에 제안이 쌓인다.", "생활하기 한 곳에서 오늘·부업·절약을 열고, 잠자기는 바로 누를 수 있게 둔다. 진행 가능한 조건만 보여 준다.", ["src/ui/App.tsx#L2313", "src/ui/App.tsx#L1468"]],
+["생활 선택", "유지", "활동 자격과 마감", "가게 마감은 67세 은퇴 후, 절약은 중복 기간 제한, 세 저녁 활동은 하루 한 번을 공유한다.", "기존 엔진의 자격과 시간을 그대로 읽는다. 마감 직전에는 확정 시점에 다시 검사한다. 새 부업을 임의로 만들지 않는다.", ["src/engine/recovery.ts#L142", "src/data/recovery.ts#L2"]],
+["생활 선택", "통합", "영수증과 내역", "대리운전은 영수증, 가게 마감과 절약은 장면 위에 결과가 남는다.", "제안 → 확인 → 완료 → 내역에서 같은 이름을 쓴다. 완료 뒤 다시 열면 확정된 결과가 보인다.", ["src/ui/DesignatedDriver.tsx#L120", "src/ui/RecoveryEvening.tsx#L29"]],
+["생활 선택", "통합", "무료·비용 없음·미입력", "약속은 무료, 생활 카드는 0원, 주문과 상점은 —를 쓴다.", "선택 전 무료, 실제 결과 0원, 계산 불가 —로 구분한다. 유료와 무료를 비교하는 버튼에는 0원을 허용한다.", ["src/ui/BlindDateCard.tsx#L81", "src/ui/WeekendPlaceCard.tsx#L62", "src/ui/StockDetail.tsx#L577"]],
+["생활 선택", "유지", "보류한 생활 선택", "카드를 닫아도 선택 기한 안에는 일정에서 다시 열 수 있다.", "닫기는 보류다. 결정 완료·기한 만료 후 다시 표시하지 않는다. 일정에서 열었으면 해당 행으로 돌아간다.", ["src/ui/App.tsx#L2063", "src/ui/ChapterSchedule.tsx#L119"]],
+["투자·거래 정보", "통합", "금액과 비율의 부호", "목록·체결은 괄호 속 부호가 없고 상세와 일부 결산은 둘 다 붙인다.", "비율도 독립적으로 읽히게 부호를 표시한다. 가격·주식 수·거래 총액에는 +를 넣지 않는다.", ["src/ui/StockList.tsx#L75", "src/ui/StockDetail.tsx#L235", "src/ui/StockDetail.tsx#L639"]],
+["투자·거래 정보", "통합", "보합과 반올림", "손익이 −1,200원인데 0.0%도 파랑이다. 현재가가 기준가와 같으면 차트 표식은 빨강이다.", "금액과 비율을 각각 반올림하고 보이는 0은 회색으로 처리한다. 실제 손익액은 그대로 보인다.", ["src/ui/Settle.tsx#L225", "src/ui/StockDetail.tsx#L262", "src/ui/StockChart.tsx#L217"]],
+["투자·거래 정보", "유지", "매도와 매수", "왼쪽 매도 파랑, 오른쪽 매수 빨강. 현금이 들어오는 매도가 실제로는 손실일 수도 있다.", "주문 방향과 실현 손익은 독립적이다. 매도 대금을 생활 수입으로 표시하지 않는다.", ["src/ui/StockDetail.tsx#L315", "src/ui/StockDetail.tsx#L631"]],
+["투자·거래 정보", "통합", "자산과 현금 이름", "‘총 자산’과 ‘총자산’, ‘주문에 쓸 현금’과 ‘사용 가능한 현금’이 섞인다.", "총자산·주문 가능 현금으로 통일한다. 보유 현금·순자산·내 투자는 서로 다른 지표로 보존한다.", ["src/ui/Notebook.tsx#L229", "src/ui/StockList.tsx#L199", "src/ui/StockDetail.tsx#L581"]],
+["투자·거래 정보", "유지", "수량과 단위", "주식은 주, 검색 결과는 개, 활동은 건·번, 경마는 배를 쓴다.", "단위의 의미를 유지하고 큰 수량은 쉼표를 쓴다. 배속은 진행 속도, 배당률은 경마로 제목을 붙인다.", ["src/ui/StockList.tsx#L349", "src/ui/WeekendRace.tsx#L204", "src/ui/SpeedSeg.tsx#L20"]],
+["투자·거래 정보", "통합", "예정과 실제 발표", "시계 아래 예정 시각, 일정의 발표, 기사 속 발표 결과와 다음 개장가가 다르다.", "같은 발표명과 시각을 따라간다. 예정·발표 당시·개장 결과의 기준 시점을 생략하지 않는다.", ["src/ui/AnnouncementMarker.tsx#L21", "src/ui/CompanyAnnouncement.tsx#L51", "src/ui/CompanyAnnouncement.tsx#L76"]],
+["조작·이동", "통합", "탭·필터와 선택 표시", "메뉴·가계부는 밑줄, 종목 필터·설정은 채움, 목록은 별도 선택색을 쓴다.", "탭은 밑줄, 필터·단일 선택은 채움으로 구분한다. 색상만으로 판별하지 않게 선택 상태도 전달한다.", ["src/ui/Notebook.tsx#L264", "src/ui/console-ui.css#L103", "src/ui/settings.css#L37"]],
+["조작·이동", "유지", "뒤로·닫기·취소", "기사에서 종목으로 갔다가 돌아오기, 창 닫기, 구매 취소는 결과가 다르다.", "뒤로는 직전 목록과 위치 복구, ×는 창 닫기, 취소는 미확정 행동 취소. 결산·필수 선택은 임의로 닫지 않는다.", ["src/ui/Phone.tsx#L197", "src/ui/WardrobeShop.tsx#L184", "src/ui/ChapterMore.tsx#L56"]],
+["조작·이동", "통합", "결정 버튼의 문구", "주문은 수량을 포함하고, 구매는 ‘구매’, 부업은 제안에서 바로 실행된다.", "최종 버튼 이름에 실제 행동을 넣는다. 되돌릴 수 없는 결정은 비용과 결과를 바로 위에서 확인한다.", ["src/ui/StockDetail.tsx#L615", "src/ui/WardrobeShop.tsx#L185", "src/ui/App.tsx#L2314"]],
+["조작·이동", "유지", "시작·이어하기·나가기", "이어하기와 새로 시작은 분리되고, 게임 나가기는 저장 후 로비로 이동한다.", "시작·이어하기와 초기화 경고를 구별한다. 저장 중 중복 실행을 막고 실패 시 복귀 경로를 유지한다.", ["src/ui/App.tsx#L443", "src/ui/ChapterMore.tsx#L302"]],
+["조작·이동", "유지", "나이와 현재 생활", "직장 생활 중에는 출근, 은퇴 시 하루 시작, 마지막 출근은 전용 문구다.", "같은 위치에서 현재 삶의 맥락에 맞는 행동을 유지한다. 완료 기록은 나이 순으로 잇는다.", ["src/ui/App.tsx#L1473", "src/ui/CharacterInfo.tsx#L48", "src/ui/ChapterEnding.tsx#L110"]],
+["알림·상태", "유지", "읽을 수 있는 알림과 열 수 있는 알림", "주식이 열렸을 때 생활 소식은 상태 표시다. 즉시 여는 배너는 버튼이다.", "눌러 열 수 있을 때만 화살표와 접근 이름을 준다. 주문 입력 중 수량과 버튼은 움직이지 않는다.", ["src/ui/EventModal.tsx#L281", "src/ui/App.tsx#L1359"]],
+["알림·상태", "통합", "딱지·새 소식·주의", "소문은 금색, 공식 발표는 크림, 생활은 녹색 배지다. 새 소식은 작은 점이다.", "분류는 글자가 있는 배지, 미확인은 점과 접근 이름, 금전 위험은 주황과 사유로 구분한다. 절약 민트는 금액에만 쓴다.", ["src/ui/UiChrome.tsx#L147", "src/ui/NewsTab.tsx#L68", "src/ui/console-ui.css#L161"]],
+["알림·상태", "통합", "진행 불가", "매매 불가·현금 부족·절약 중 유료 경마 제한은 각각 다른 위치에서 설명한다.", "비활성 조작 바로 곁에 사유를 둔다. 현금 부족, 마감, 보유 없음, 상환 중을 구분한다.", ["src/ui/StockDetail.tsx#L309", "src/ui/WardrobeShop.tsx#L59", "src/ui/WeekendRace.tsx#L225"]],
+["알림·상태", "통합", "빈 목록과 불러오기", "검색·일정은 빈 상태 부품, 상점·랭킹은 문장과 별도 대기 표시를 쓴다.", "기록 없음·검색 결과 없음·불러오는 중·연결 실패를 구별한다. 다시 시도와 필터 지우기를 알맞게 제공한다.", ["src/ui/StockList.tsx#L364", "src/ui/ChapterSchedule.tsx#L143", "src/ui/ChapterRanking.tsx#L145"]],
+["알림·상태", "통합", "저장·실패·재시도", "‘저장 중…’, ‘저장하고 있어요’, ‘다시 시도’, ‘다시 저장’이 함께 쓰인다.", "대기에는 대상과 진행 상태, 실패에는 원인과 다시 할 동작을 표시한다. 최신 기록 충돌은 일반 실패와 분리한다.", ["src/ui/ChapterMore.tsx#L252", "src/ui/ChapterInterlude.tsx#L158", "src/ui/ChapterApp.tsx#L244"]],
+["알림·상태", "유지", "파산 예상·확정·상환", "같은 정리 계산표가 결산을 닫기 전후에 쓰인다.", "제목에 예상과 확정을 유지한다. 남은 채무·감면액·상환 완료·재매수 가능 시점을 분리한다.", ["src/ui/RecoverySettlement.tsx#L23", "src/ui/RecoverySettlement.tsx#L59"]],
+["가독성·접근성", "통합", "서체·크기·간격", "기본 18·22·28px 체계와 작은 화면용 보정, 경마·파산 등 전용 크기가 공존한다.", "기본 한글은 기존 GameUI를 쓴다. 작은 화면에서 본문 약 16px를 목표로 숫자와 원을 한 덩어리로 정렬한다.", ["src/ui/style.css#L43", "src/ui/reading-layout.css#L93", "src/ui/recovery-settlement.css#L21"]],
+["가독성·접근성", "유지", "도트와 그림·장면 전환", "도트 속 휴대폰, 경마장, 수채화 이야기, 장 전환에는 고유한 장면 표현이 있다.", "배경과 삽화 비율, 고유 연출을 보존한다. 금액의 뜻과 조작 위치만 맞춘다. 좁은 도트에는 단축 단위를 허용한다.", ["src/ui/sceneRedesign.ts#L91", "src/ui/ChapterInterlude.tsx#L155", "src/ui/WeekendRace.tsx#L193"]],
+["가독성·접근성", "유지", "터치·키보드·닫은 뒤 초점", "공통 아이콘은 최소 44px이고 메뉴는 Tab과 Escape를 처리한다.", "작은 폰에서도 실제 터치 44×44px, 닫은 뒤 직전 조작으로 복귀, 모달 뒤 조작 차단을 통과 조건으로 둔다.", ["src/ui/console-ui.css#L57", "src/ui/ChapterMore.tsx#L56", "src/ui/UiChrome.tsx#L98"]],
+["가독성·접근성", "유지", "좁은 폭과 긴 내용", "주문·생활 카드·일대기에는 별도 스크롤과 하단 조작이 있다.", "320×568, 390×844, 큰 글자·키보드에서 긴 금액을 줄이지 않고 읽을 수 있는지 확인한다.", ["src/ui/ChapterEnding.tsx#L110", "src/ui/StockDetail.tsx#L512", "src/ui/LifeCard.tsx#L104"]],
+["가독성·접근성", "유지", "움직임·소리", "기기 움직임 줄이기 설정과 배경음·효과음 선택이 독립적이다.", "소리와 애니메이션을 꺼도 결제와 완료 여부가 기록·텍스트로 남게 한다. 효과음을 중복 재생하지 않는다.", ["src/ui/motion.ts#L9", "src/ui/App.tsx#L1808", "src/ui/Settings.tsx#L205"]],
+["주식·시세", "금액", "메인 하단 · 내 투자", "기본  /  주식 평가액만 원 단위로 표시. 원 글자는 작게 표시한다.", "투자 원금·평가액·평균가는 크림, 0원은 회색. 현금과 분리한다.", ["src/ui/Phone.tsx#L114"]],
+["주식·시세", "금액", "메인 하단 · 오늘 손익률", "빨강 파랑 기본  /  부호와 소수 한 자리 %. 보합은 0.0%.", "주식 등락률 +빨강, −파랑, 0.0% 회색. 소수 한 자리.", ["src/ui/Phone.tsx#L120"]],
+["주식·시세", "금액", "내 주식 · 내 투자 합계", "기본  /  보유 주식 평가액. 보유 현금을 더하지 않는다.", "투자 원금·평가액·평균가는 크림, 0원은 회색. 현금과 분리한다.", ["src/ui/StockList.tsx#L208"]],
+["주식·시세", "금액", "내 주식 · 합산 평가 손익과 수익률", "빨강 파랑 기본  /  손익액 기준. +금액 또는 -금액 뒤 괄호 속 비율에는 부호가 없다. 0일 때 비율은 회색.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/StockList.tsx#L211"]],
+["주식·시세", "금액", "내 주식 · 주문에 쓸 현금", "기본  /  실제 현금이 음수여도 주문 가능액은 0원이다.", "‘주문 가능 현금’ 또는 ‘베팅 가능 현금’으로 용도 명시. 잔액과 구별해 크림, 최솟값 0원은 회색.", ["src/ui/StockList.tsx#L200"]],
+["주식·시세", "금액", "내 주식·발견 · 현재가와 오늘 등락률", "기본 빨강 파랑 기본  /  현재가는 원 단위. 비율과 상·하한가 글자에 방향색이 붙는다.", "시세는 크림, 비교 기준은 회색. 주식 변동과 손익만 +빨강, −파랑. 0은 회색.", ["src/ui/StockList.tsx#L64"]],
+["주식·시세", "금액", "보유·관심 목록 · 평가액과 평가 손익", "기본 빨강 파랑 기본  /  보유 평가액은 기본색, 손익과 비율은 수익률의 색을 따른다. 괄호 속 비율은 절댓값이다.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/StockList.tsx#L73"]],
+["주식·시세", "금액", "종목 상세 · 현재가·정규장 종가", "기본  /  큰 숫자와 작은 원 단위. 장이 끝나면 종가를 기준으로 한다.", "단가·정가·거래 총액은 부호 없이 크림. 일반 가격은 원 표기, 차트의 좁은 가격 칸은 단위를 한 번만 표기.", ["src/ui/StockDetail.tsx#L229"]],
+["주식·시세", "금액", "종목 상세 · 전일 대비 금액·비율", "빨강 파랑 기본  /  금액과 괄호 속 비율 모두 부호가 붙는다. 상·하한가는 색 바탕에 어두운 글자.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/StockDetail.tsx#L235"]],
+["주식·시세", "금액", "종목 상세 · 애프터 현재가·종가", "기본 빨강 파랑 기본  /  가격은 기본색, 이름은 회색. 등락률만 부호와 방향색을 쓴다.", "시세는 크림, 비교 기준은 회색. 주식 변동과 손익만 +빨강, −파랑. 0은 회색.", ["src/ui/StockDetail.tsx#L241"]],
+["주식·시세", "금액", "종목 상세 · 보유 평가액·평균 매수가", "기본  /  원 단위와 수량을 따로 표기한다.", "투자 원금·평가액·평균가는 크림, 0원은 회색. 현금과 분리한다.", ["src/ui/StockDetail.tsx#L274"]],
+["주식·시세", "금액", "종목 상세 · 보유 평가 손익", "빨강 파랑 기본  /  금액에 부호, 괄호 속 수익률은 절댓값. 색은 수익률 기준이다.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/StockDetail.tsx#L270"]],
+["주식·시세", "금액", "차트 · 가격 눈금", "회색  /  천 단위 쉼표를 쓰고 원은 생략한다.", "차트 눈금은 회색으로 유지. 축에 원 단위 명시. 같은 숫자를 음성으로 읽을 때도 원을 붙인다.", ["src/ui/StockChart.tsx#L160"]],
+["주식·시세", "금액", "차트 · 현재가 표식과 수평선", "빨강 파랑  /  가격 표식은 어두운 글자. 당일 가격이 기준가 이상이면 배경과 선이 빨강이라 보합도 빨갛다.", "기준가와 동일하면 회색, 위는 빨강, 아래는 파랑. 캔들 방향과 현재가 기준을 구분한다.", ["src/ui/StockChart.tsx#L217", "src/ui/StockDetail.tsx#L262"]],
+["주식·시세", "금액", "차트 · 봉의 시가·종가 관계", "빨강 파랑 회색  /  시가보다 높으면 빨강, 낮으면 파랑, 같으면 회색이다.", "유지. 봉은 시가 대비 종가로 색을 정한다. 보합은 가로획과 회색.", ["src/ui/StockChart.tsx#L197"]],
+["주식·시세", "금액", "차트 · 직전가·선택가·시가·고가·저가·종가", "기본  /  1분은 원을 붙이고 다른 간격은 숫자만 쓴다. 음성 안내는 모두 원을 붙인다.", "단가·정가·거래 총액은 부호 없이 크림. 일반 가격은 원 표기, 차트의 좁은 가격 칸은 단위를 한 번만 표기.", ["src/ui/StockChart.tsx#L357"]],
+["주식·시세", "금액", "차트 · 체결 지점의 단가", "회색 빨강 파랑  /  매수·매도 단가는 회색 글자. 매수 표시는 빨강, 매도 표시는 파랑이다. 이 색은 주문 방향을 뜻한다.", "매수 빨강·매도 파랑 표식과 거래 명칭 유지. 체결가는 손익과 구별한다.", ["src/ui/StockDetail.tsx#L179", "src/ui/StockChart.tsx#L227"]],
+["주식·시세", "금액", "뉴스 탭 · 관련 종목 등락률", "빨강 파랑 기본  /  종목별로 부호와 소수 한 자리 %를 표시한다.", "주식 등락률 +빨강, −파랑, 0.0% 회색. 소수 한 자리.", ["src/ui/NewsTab.tsx#L73"]],
+["주식·시세", "금액", "기업 발표 · 발표 당시 주가·직전가·평균 매수가", "기본 회색 빨강 파랑 기본  /  직전가는 회색. 변동률과 평가 손익은 각각 부호와 방향색을 쓴다.", "시세는 크림, 비교 기준은 회색. 주식 변동과 손익만 +빨강, −파랑. 0은 회색.", ["src/ui/CompanyAnnouncement.tsx#L51"]],
+["주식·시세", "금액", "기업 발표 · 개장가·전일 종가·평가 손익", "기본 회색 빨강 파랑 기본  /  전일 종가는 회색. 평균 매수가 또는 소문 당시 시세 대비 차액과 비율 모두 부호를 쓴다.", "시세는 크림, 비교 기준은 회색. 주식 변동과 손익만 +빨강, −파랑. 0은 회색.", ["src/ui/CompanyAnnouncement.tsx#L76"]],
+["주식·시세", "금액", "기사·속보 · 종가·차액, 기사 속 금액", "본문색  /  종가와 차액은 문장 안에 원 단위로 나온다. 상승·하락은 말로 설명한다. 기업 수익·비용도 본문에 포함된다.", "서술형 문장과 기사에는 자연스러운 한글 단위와 본문색 유지. 별도 정산 숫자에만 공통 규칙 적용.", ["src/data/marketCloseCopy.ts#L26", "src/data/shareholderStoryCopy.ts#L43"]],
+["주문·체결", "금액", "주문 입력 · 한 주 가격", "회색  /  주문 창 상단에 1주 가격을 원 단위로 표시한다.", "단가·정가·거래 총액은 부호 없이 크림. 일반 가격은 원 표기, 차트의 좁은 가격 칸은 단위를 한 번만 표기.", ["src/ui/StockDetail.tsx#L485"]],
+["주문·체결", "금액", "주문 입력 · 예상 체결 총액", "기본  /  단가 × 수량. 유효한 수량이 없으면 —. 현금이 부족해도 총액은 계산될 수 있다.", "아직 확정되지 않은 값은 ‘예상’ 또는 ‘예정’과 회색. 미입력·계산 불가는 —, 실제 0원과 구분.", ["src/ui/StockDetail.tsx#L577"]],
+["주문·체결", "금액", "매수 주문 · 주문 가능 현금", "기본  /  매수할 때 표시하며 실제 잔액이 음수여도 0원이다.", "‘주문 가능 현금’ 또는 ‘베팅 가능 현금’으로 용도 명시. 잔액과 구별해 크림, 최솟값 0원은 회색.", ["src/ui/StockDetail.tsx#L582"]],
+["주문·체결", "금액", "매수·매도 주문 · 주문 후 잔액", "기본  /  예상 잔액을 원 단위로 표시한다. 초과·차단·입력 오류 시 —.", "아직 확정되지 않은 값은 ‘예상’ 또는 ‘예정’과 회색. 미입력·계산 불가는 —, 실제 0원과 구분.", ["src/ui/StockDetail.tsx#L587"]],
+["주문·체결", "금액", "체결 확인 · 한 주 체결가와 총액", "회색  /  1주 가격과 총 거래액 모두 부호가 없다. 매도 대금과 수익을 분리한다.", "단가·정가·거래 총액은 부호 없이 크림. 일반 가격은 원 표기, 차트의 좁은 가격 칸은 단위를 한 번만 표기.", ["src/ui/StockDetail.tsx#L631"]],
+["주문·체결", "금액", "매도 체결 · 실현 손익·수익률", "빨강 파랑 기본  /  금액만 부호를 쓴다. 괄호 안은 비율의 절댓값. 색은 실현 수익률 기준이다.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/StockDetail.tsx#L639"]],
+["일정·생활", "금액", "일정 · 예정 월급·월세", "회색  /  둘 다 부호 없이 원 단위로 표시한다. 월급은 은퇴 전만 나온다.", "아직 확정되지 않은 값은 ‘예상’ 또는 ‘예정’과 회색. 미입력·계산 불가는 —, 실제 0원과 구분.", ["src/ui/DailyAttention.tsx#L35", "src/ui/ChapterSchedule.tsx#L93"]],
+["일정·생활", "금액", "일정 · 약속·생활 행동 비용", "회색  /  금액 뒤에 소요 시간을 붙인다. 결제 전이라 음수 부호가 없다.", "아직 확정되지 않은 값은 ‘예상’ 또는 ‘예정’과 회색. 미입력·계산 불가는 —, 실제 0원과 구분.", ["src/ui/ChapterSchedule.tsx#L34", "src/ui/ChapterSchedule.tsx#L122"]],
+["일정·생활", "금액", "생활 카드 · 선택지의 예상 수입·지출", "빨강 파랑 회색  /  금액이 달라지는 선택이 섞이면 무료 선택은 회색 0원. 모두 0원이면 금액을 생략한다.", "생활 수입 +파랑, 지출 −빨강, 0원 회색. 수입과 지출을 문구로도 구분한다.", ["src/ui/LifeCard.tsx#L82"]],
+["일정·생활", "금액", "생활 카드 · 선택지 이름이 금액인 경우", "버튼색  /  ‘5만 원’처럼 문구에 금액이 있으면 부호와 색이 붙은 별도 금액을 숨긴다.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/data/lifeCards.ts#L107", "src/ui/LifeCard.tsx#L82"]],
+["일정·생활", "금액", "생활 카드 · 들어온 돈·나간 돈", "빨강 파랑 기본  /  고정 카드와 선택 결과에 부호를 붙인다. 선택 결과가 0원이면 금액 행을 숨긴다.", "생활 수입 +파랑, 지출 −빨강, 0원 회색. 수입과 지출을 문구로도 구분한다.", ["src/ui/LifeCard.tsx#L27", "src/ui/LifeCard.tsx#L121"]],
+["일정·생활", "금액", "약속·이야기 · 필요 현금·예정 비용", "버튼색  /  필요액에 따라 ‘예정’, 원 단위 금액, ‘무료’를 표시한다. 강조 버튼은 금색 바탕에 어두운 글자다.", "필요 금액은 크림, 미래 청구는 ‘예정’ 회색. ‘무료’는 비용 없는 선택, 결제 후에는 −빨강.", ["src/ui/BlindDateCard.tsx#L81"]],
+["일정·생활", "금액", "살림·이사 이야기 · 월세·하루 생활비·현금·손익·이사비", "본문색  /  숫자는 문장 색을 따른다. 적자 현금은 −, 손익은 절댓값과 문장으로 구분한다.", "서술형 문장과 기사에는 자연스러운 한글 단위와 본문색 유지. 별도 정산 숫자에만 공통 규칙 적용.", ["src/ui/lifeStoryBundle.ts#L59", "src/ui/lifeStoryBundle.ts#L93"]],
+["일정·생활", "금액", "소개팅 이야기 · 집 보증금·월세", "본문색  /  ‘보증금 2,000만 원에 월세 85만 원’처럼 이야기의 조건으로 등장한다.", "서술형 문장과 기사에는 자연스러운 한글 단위와 본문색 유지. 별도 정산 숫자에만 공통 규칙 적용.", ["src/data/blindDateCards.ts#L203"]],
+["일정·생활", "금액", "선택 직후 · 즉시 결제 연출", "파랑  /  결제 연출이 뜨면 큰 −금액이 위로 사라진다. 수입에는 이 연출이 없다.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/ui/App.tsx#L2568", "src/ui/life-choice.css#L26"]],
+["일정·생활", "금액", "주말 장소 · 활동 비용", "회색  /  원 단위 비용 또는 ‘무료’와 걸리는 시간을 함께 표시한다.", "필요 금액은 크림, 미래 청구는 ‘예정’ 회색. ‘무료’는 비용 없는 선택, 결제 후에는 −빨강.", ["src/ui/WeekendPlaceCard.tsx#L62"]],
+["부업·절약", "금액", "저녁 행동 · 가게 마감 제안", "금색  /  120분 · +8만 원. 시간과 예상 보수가 같은 색이다.", "확정 단가를 ‘보수’와 +파랑으로 표시. 소요 시간은 별도 표기. 장부에는 완료 후에만 반영한다.", ["src/ui/RecoveryEvening.tsx#L23", "src/ui/recovery-evening.css#L50"]],
+["부업·절약", "금액", "저녁 행동 · 가게 마감 완료", "금색  /  +80,000원. 제안 때와 단위가 달라지며 가계부에선 빨강이다.", "받은 보수·입금은 +파랑. 실제 금액에 쉼표와 원을 쓴다. 도트 휴대폰 안에서만 줄인 만 단위를 허용한다.", ["src/ui/RecoveryEvening.tsx#L31"]],
+["부업·절약", "금액", "저녁 행동 · 일주일 절약 제안", "회색  /  7일간 하루 1만 원 절약. 30분만 금색이다. 즉시 입금되는 금액은 없다.", "민트 ‘하루 10,000원 절약’. 시작일·종료일 표시. 장부에서는 실제 절약액만 표시하고 +를 붙이지 않는다.", ["src/ui/RecoveryEvening.tsx#L26"]],
+["부업·절약", "금액", "저녁 행동 · 절약 시작", "회색  /  시작일과 종료일만 표시한다. 7만 원을 미리 수입으로 잡지 않는다.", "민트 ‘하루 10,000원 절약’. 시작일·종료일 표시. 장부에서는 실제 절약액만 표시하고 +를 붙이지 않는다.", ["src/ui/RecoveryEvening.tsx#L34"]],
+["부업·절약", "금액", "대리운전 · 제안 보수", "회색  /  30분 · +20,000원. 제안 단계부터 부호와 원 단위를 쓴다.", "확정 단가를 ‘보수’와 +파랑으로 표시. 소요 시간은 별도 표기. 장부에는 완료 후에만 반영한다.", ["src/ui/DesignatedDriver.tsx#L30", "src/ui/designated-driver.css#L32"]],
+["부업·절약", "금액", "대리운전 · 완료 영수증", "빨강  /  +20,000원을 크게 표시하고 소요 시간과 도착 시각을 분리한다.", "받은 보수·입금은 +파랑. 실제 금액에 쉼표와 원을 쓴다. 도트 휴대폰 안에서만 줄인 만 단위를 허용한다.", ["src/ui/DesignatedDriver.tsx#L120", "src/ui/designated-driver.css#L109"]],
+["상점·경마", "금액", "의상 상점 · 보유 현금", "금색  /  원 단위 잔액. 음수도 같은 색 규칙을 쓴다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/WardrobeShop.tsx#L120", "src/ui/wardrobe-shop.css#L25"]],
+["상점·경마", "금액", "의상 상점 · 목록 가격·구매 확인 정가", "금색  /  부호 없이 표시한다. 이미 가진 옷은 ‘보유’로 바뀐다.", "단가·정가·거래 총액은 부호 없이 크림. 일반 가격은 원 표기, 차트의 좁은 가격 칸은 단위를 한 번만 표기.", ["src/ui/WardrobeShop.tsx#L149", "src/ui/WardrobeShop.tsx#L173"]],
+["상점·경마", "금액", "의상 상점 · 구매 후 현금", "기본  /  예상 잔액이 음수면 —. 부족 안내 문구는 금색이다.", "아직 확정되지 않은 값은 ‘예상’ 또는 ‘예정’과 회색. 미입력·계산 불가는 —, 실제 0원과 구분.", ["src/ui/WardrobeShop.tsx#L179"]],
+["상점·경마", "금액", "경마 출전표 · 사용 가능 현금", "연회색  /  원 단위 금액. 현금이 음수면 0원으로 표시한다.", "‘주문 가능 현금’ 또는 ‘베팅 가능 현금’으로 용도 명시. 잔액과 구별해 크림, 최솟값 0원은 회색.", ["src/ui/WeekendRace.tsx#L193", "src/ui/WeekendRace.tsx#L52"]],
+["상점·경마", "금액", "경마 출전표 · 배당률", "금색  /  목록에서는 금색 숫자와 배 단위. 선택 후 제목은 경마 화면 기본색이다.", "배당률과 베팅 단가는 기본색. 선택은 금색 바탕과 선택 표시로, 베팅 불가는 사유로 구분한다.", ["src/ui/WeekendRace.tsx#L188", "src/ui/weekend-race.css#L163"]],
+["상점·경마", "금액", "경마 베팅 · 금액 선택·확정", "버튼색  /  5,000원·10,000원·20,000원. 선택과 확정은 밝은 금색 바탕이다. 제한 상태에서는 비활성화된다.", "배당률과 베팅 단가는 기본색. 선택은 금색 바탕과 선택 표시로, 베팅 불가는 사유로 구분한다.", ["src/ui/WeekendRace.tsx#L224"]],
+["상점·경마", "금액", "경마 베팅 · 적중 시 받는 총액", "금색  /  원금이 포함된 예상 총액이라 +를 붙이지 않는다. 미선택은 —.", "적중 시 총액과 가정별 순손익을 분리한다. 결과 전엔 회색, 순손익에만 + 또는 −를 쓴다.", ["src/ui/WeekendRace.tsx#L232"]],
+["상점·경마", "금액", "경마 베팅 · 적중 시 순손익·낙첨 손실", "금색  /  순손익과 낙첨 손실에 모두 금색을 쓰고 부호만 다르다.", "적중 시 총액과 가정별 순손익을 분리한다. 결과 전엔 회색, 순손익에만 + 또는 −를 쓴다.", ["src/ui/WeekendRace.tsx#L233", "src/ui/weekend-race.css#L204"]],
+["자산·가계부", "금액", "수첩 자산 · 총자산", "기본 파랑  /  원 단위 잔액. 음수일 때만 파랑이며 원 글자는 작다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/Notebook.tsx#L230"]],
+["자산·가계부", "금액", "수첩 자산 · 투자 원금·현재 금액", "기본  /  같은 크기의 원 단위 숫자로 비교한다.", "투자 원금·평가액·평균가는 크림, 0원은 회색. 현금과 분리한다.", ["src/ui/Notebook.tsx#L151"]],
+["자산·가계부", "금액", "수첩 자산 · 평가 손익", "빨강 파랑 회색  /  현재 금액에서 원금을 뺀 값에 부호를 붙인다. 0원은 회색이다.", "평가·실현·생애 투자 손익은 +빨강, −파랑, 0원 회색. ‘투자’ 제목을 유지한다.", ["src/ui/Notebook.tsx#L153"]],
+["자산·가계부", "금액", "수첩 자산 · 보유 현금", "기본 파랑  /  주문에 쓸 현금과 달리 음수도 그대로 표시하고 파랑으로 바꾼다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/Notebook.tsx#L159"]],
+["자산·가계부", "금액", "가계부 · 이번 달 수입·지출 합계", "빨강 파랑 회색  /  실제로 반영된 수입은 +, 지출은 -. 미수령 월급과 채무 조정은 수입 합계에서 제외한다.", "생활 수입 +파랑, 지출 −빨강, 0원 회색. 수입과 지출을 문구로도 구분한다.", ["src/ui/Notebook.tsx#L186", "src/ui/Notebook.tsx#L270"]],
+["자산·가계부", "금액", "가계부 수입 · 월급 예정·입금", "회색 빨강  /  예정액에도 +2,500,000원처럼 부호를 붙인다. 입금 전에는 회색이고 ‘예정’이 붙는다. 입금되면 빨강으로 바뀐다.", "입금 예정은 회색과 ‘예정’, 실제 입금은 +파랑. 두 번 합산하지 않는다.", ["src/ui/Notebook.tsx#L275", "src/ui/Notebook.tsx#L327"]],
+["자산·가계부", "금액", "가계부 수입 · 생활 카드·대리운전·가게 마감", "빨강  /  항목별 누적액에 +를 붙이고 건수 또는 완료 횟수를 분리한다.", "받은 보수·입금은 +파랑. 실제 금액에 쉼표와 원을 쓴다. 도트 휴대폰 안에서만 줄인 만 단위를 허용한다.", ["src/ui/Notebook.tsx#L282"]],
+["자산·가계부", "금액", "가계부 수입·지출 · 경마 수익·손실·관전", "빨강 파랑 회색  /  경주 순손익을 수익과 손실로 나눠 합산한다. 관전은 회색 0원이다.", "생활 수입 +파랑, 지출 −빨강, 0원 회색. 수입과 지출을 문구로도 구분한다.", ["src/ui/Notebook.tsx#L284", "src/ui/Notebook.tsx#L304"]],
+["자산·가계부", "금액", "가계부 지출 · 월세·생활비·생활 카드·의상", "파랑  /  실제 차감액에 -를 붙인다. 월세는 납부 후, 의상은 구매별로 표시한다.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/ui/Notebook.tsx#L291", "src/ui/Notebook.tsx#L306"]],
+["자산·가계부", "금액", "가계부 지출 · 생활비 하루 단가와 실제 절약액", "회색  /  ‘하루 25,000원 · 10일’과 ‘10,000원 절약’처럼 부호 없이 병기한다. 지출 합계에 이미 반영된다.", "민트 ‘하루 10,000원 절약’. 시작일·종료일 표시. 장부에서는 실제 절약액만 표시하고 +를 붙이지 않는다.", ["src/ui/Notebook.tsx#L300", "src/ui/budget.ts#L124"]],
+["자산·가계부", "금액", "가계부 지출 · 월세 전 소개팅 기록", "회색  /  차에 쓴 금액의 절댓값 뒤에 ‘지출’을 붙인다. 무료면 ‘지출 없음’.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/ui/Notebook.tsx#L296"]],
+["자산·가계부", "금액", "가계부 별도 항목 · 이번 달 채무 조정", "빨강  /  줄어든 채무가 +금액으로 표시된다. 별도 구역이며 수입으로 더하지 않는다.", "‘채무 감면’과 ‘주식 정리 대금’은 + 없이 크림. 수입 또는 매매 손익과 분리한다.", ["src/ui/Notebook.tsx#L312", "src/ui/Notebook.tsx#L327"]],
+["예산·파산", "금액", "55세 은퇴 준비 · 한 해 기본 지출·현재 정리 예상액", "기본  /  0이 아닌 1만 원 배수는 만 원으로, 나머지는 원으로 쓴다.", "예상 금액은 회색, 확정된 기준 비용은 크림, 부족 예상은 주황. 계산식의 더하기·빼기는 부호와 분리한다.", ["src/ui/RecoveryBudget.tsx#L20"]],
+["예산·파산", "금액", "55세 은퇴 준비 · 계산 근거", "회색  /  현금 + 주식 평가 − 신용 잔액. 신용 잔액이 있을 때만 차감 항목을 쓴다.", "예상 금액은 회색, 확정된 기준 비용은 크림, 부족 예상은 주황. 계산식의 더하기·빼기는 부호와 분리한다.", ["src/ui/RecoveryBudget.tsx#L25"]],
+["예산·파산", "금액", "67세의 아침 · 남은 기본 지출·실제 이월금", "기본  /  55세 때의 예상액과 구분해 실제로 넘어온 금액을 표시한다.", "실제 이월금은 금색, 남은 지출 예상은 회색. 둘 다 천 단위 쉼표와 원을 쓴다.", ["src/ui/ChapterInterlude.tsx#L201", "src/ui/RecoveryBudget.tsx#L21"]],
+["예산·파산", "금액", "55세·67세 예산 · 부족액·여유액", "파랑 기본  /  부족은 파랑, 여유는 기본색. 숫자는 모두 절댓값이라 항목명이 방향을 알려 준다.", "부족액은 주황, 여유액은 크림, 0원은 회색. 항목명과 절댓값을 같이 쓴다.", ["src/ui/RecoveryBudget.tsx#L23"]],
+["예산·파산", "금액", "앞으로의 살림 · 필수 지출·예정 월급·부족 예상", "기본 파랑  /  예정 지출과 월급은 기본색. 부족할 때만 부족액이 파랑으로 나온다. 0은 0원이다.", "예상 금액은 회색, 확정된 기준 비용은 크림, 부족 예상은 주황. 계산식의 더하기·빼기는 부호와 분리한다.", ["src/ui/RecoveryBudget.tsx#L38"]],
+["예산·파산", "금액", "수첩 납부 상태 · 생활비 미납·남은 채무", "기본  /  갚아야 할 금액의 크기를 양수로 쓴다. +를 붙이지 않는다.", "미납·남은 채무는 주황과 절댓값. 다 갚은 경우 0원은 회색. 음수 현금과 의미를 구분한다.", ["src/ui/Notebook.tsx#L240"]],
+["예산·파산", "금액", "수첩 납부 상태 · 순자산", "기본  /  음수도 기본색이다. 같은 화면에서 맨 위 총자산과 현금은 음수일 때 파랑이다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/Notebook.tsx#L241"]],
+["예산·파산", "금액", "결산 미납·유예 · 생활비 미납·총자산", "기본  /  미납은 양수 크기, 총자산은 부호 있는 금액이다. 두 값 모두 같은 글자색이다.", "미납은 주황 절댓값. 총자산은 금색, 음수면 −주황. 0원은 회색.", ["src/ui/RecoverySettlement.tsx#L48"]],
+["예산·파산", "금액", "파산 예상·확정 · 정리 전 미납·남은 채무", "기본  /  상환할 금액의 크기를 표시한다. 예상과 확정은 패널 제목과 안내로 구분한다.", "미납·남은 채무는 주황과 절댓값. 다 갚은 경우 0원은 회색. 음수 현금과 의미를 구분한다.", ["src/ui/RecoverySettlement.tsx#L23"]],
+["예산·파산", "금액", "파산 예상·확정 · 주식 정리·채무 조정", "기본  /  +금액과 0원을 같은 색으로 쓴다. 매각 대금과 줄어든 빚은 항목명으로 구분한다.", "‘채무 감면’과 ‘주식 정리 대금’은 + 없이 크림. 수입 또는 매매 손익과 분리한다.", ["src/ui/RecoverySettlement.tsx#L24"]],
+["예산·파산", "금액", "결산 상환 중 · 남은 채무", "기본  /  마이너스 현금의 절댓값을 쓰며, 다 갚았으면 0원이다.", "미납·남은 채무는 주황과 절댓값. 다 갚은 경우 0원은 회색. 음수 현금과 의미를 구분한다.", ["src/ui/RecoverySettlement.tsx#L58"]],
+["결산·복귀", "금액", "20시 결산 · 투자 손익·수익률", "빨강 파랑 기본  /  둘 다 부호를 쓰고 색은 손익액 기준이다. 손실이 작으면 파란 0.0%도 나온다. 첫 소문 판단이 있으면 비율을 숨긴다.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/Settle.tsx#L220"]],
+["결산·복귀", "금액", "20시 결산 · 오늘의 판단·보유 종목 등락", "빨강 파랑 기본  /  각 등락률의 부호와 소수 한 자리 %로 표시한다.", "주식 등락률 +빨강, −파랑, 0.0% 회색. 소수 한 자리.", ["src/ui/Settle.tsx#L283", "src/ui/Settle.tsx#L339"]],
+["결산·복귀", "금액", "20시 결산 · 판 종목의 실현 손익과 비율", "빨강 파랑 기본  /  금액과 비율에 각각 부호를 붙이고 비율을 기준으로 색을 정한다.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/Settle.tsx#L356"]],
+["결산·복귀", "금액", "20시 결산 · 생활 지출", "파랑  /  생활비·월세·카드·의상 등 해당 시점까지 나간 돈을 음수로 합산한다. 지출이 없으면 숨긴다.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/ui/Settle.tsx#L92", "src/ui/Settle.tsx#L247"]],
+["결산·복귀", "금액", "20시 결산 · 차 비용·월세 예고", "회색  /  차 비용은 ‘지출’, 월세는 ‘예정’을 붙인 양수 금액이다.", "실제 차 비용은 −빨강, 아직 내지 않은 월세는 ‘예정’ 회색.", ["src/ui/Settle.tsx#L257", "src/ui/Settle.tsx#L263"]],
+["결산·복귀", "금액", "20시 결산 · 총자산·그중 현금", "기본 파랑  /  총자산은 음수도 기본색, 현금은 음수만 파랑이다. 파산 결과에서는 정리 전 수치를 보여 준다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/Settle.tsx#L304", "src/ui/Settle.tsx#L308"]],
+["결산·복귀", "금액", "오늘 있었던 일 · 월급·월세", "본문색  /  문장 안에 월급 +금액, 월세 -금액을 넣는다. 숫자만 따로 강조하지 않는다.", "생활 수입 +파랑, 지출 −빨강, 0원 회색. 수입과 지출을 문구로도 구분한다.", ["src/ui/Settle.tsx#L90", "src/ui/Settle.tsx#L376"]],
+["결산·복귀", "금액", "오늘 있었던 일 · 선택에 쓴 돈", "파랑  /  비용이 별도 행에 있으면 -금액을 쓴다. 경우에 따라 결제 시각도 붙는다.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/ui/Settle.tsx#L378"]],
+["결산·복귀", "금액", "복귀 요약 · 내 자산 변동과 전후 금액", "빨강 파랑 기본  /  변동액은 부호가 있다. 시작액 → 현재액도 차액 기준으로 한꺼번에 색이 바뀐다.", "생활·투자를 합친 변동은 부호와 ‘증가·감소’로 구분해 중립색. 전후 잔액은 각각 잔액 규칙 적용.", ["src/ui/BackView.tsx#L142"]],
+["결산·복귀", "금액", "복귀 요약 · 크게 움직인 종목", "빨강 파랑 기본  /  손익액이 있으면 등락률과 함께 부호를 쓴다. 색은 등락률 기준이다.", "주식 손익은 +빨강, −파랑. 금액과 비율에 각각 부호를 쓰고 반올림 후 각 값의 색을 따로 정한다.", ["src/ui/BackView.tsx#L189"]],
+["결산·복귀", "금액", "주말·휴장 요약 · 생활 지출", "파랑 기본  /  지출은 -금액, 0은 기본색. 경마 순손익과 분리한다.", "지출은 −빨강과 원 단위로 한 번만 표시. 같은 결제를 별도 수입이나 중복 비용으로 보이지 않게 한다.", ["src/ui/BackView.tsx#L134"]],
+["결산·복귀", "금액", "경마 결과 · 확정 순손익·아침 현금", "빨강 파랑 기본 기본  /  순손익은 부호와 방향색이 있다. 잔액은 음수일 때만 파랑이다.", "경마 순수익은 +파랑, 손실은 −빨강. 다음 아침 현금은 금색, 음수는 −주황.", ["src/ui/BackView.tsx#L127", "src/ui/BackView.tsx#L159"]],
+["결산·복귀", "금액", "그동안 있었던 일 · 월급·월세·생활비·카드", "본문색  /  금액 앞에 부호를 붙이되 문장 안에서 따로 색을 주지 않는다.", "생활 수입 +파랑, 지출 −빨강, 0원 회색. 수입과 지출을 문구로도 구분한다.", ["src/ui/back.ts#L230", "src/ui/BackView.tsx#L210"]],
+["도트 연출·인생 기록", "금액", "월급날 책상 · 입금 알림", "초록  /  휴대폰에 +250만으로 등장한다. 이 장면에서는 ‘원’을 생략한다.", "받은 보수·입금은 +파랑. 실제 금액에 쉼표와 원을 쓴다. 도트 휴대폰 안에서만 줄인 만 단위를 허용한다.", ["docs/pixel/scene-special.js#L190", "src/ui/moments.ts#L126"]],
+["도트 연출·인생 기록", "금액", "월급날 책상 · 다음 월세 예고", "보라  /  1일 월세를 -○만으로 예고한다. 잔액에서 즉시 차감하지 않는다.", "아직 확정되지 않은 값은 ‘예상’ 또는 ‘예정’과 회색. 미입력·계산 불가는 —, 실제 0원과 구분.", ["docs/pixel/scene-special.js#L182"]],
+["도트 연출·인생 기록", "금액", "월급날 책상 · 움직이는 현금 잔액", "초록 연크림 보라  /  입금 직후 잠시 초록으로 바뀌고 연크림으로 돌아온다. 원 단위 글자는 연보라다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["docs/pixel/scene-special.js#L204"]],
+["도트 연출·인생 기록", "금액", "크게 물린 날 · 손익·수익률·종목 등락", "진파랑 보라  /  특별 장면의 짧은 계좌 요약이다. 손익과 종목 숫자는 고정 파랑이고 원 글자는 연보라다.", "도트 연출도 주식 방향을 따른다. 전체 손실은 파랑, 개별 종목은 각자의 부호에 맞춰 구별한다.", ["docs/pixel/scene-special.js#L274", "docs/pixel/scene-special.js#L297"]],
+["도트 연출·인생 기록", "금액", "장 전환 · 지난 장 투자 손익·생활 수지", "기본  /  두 금액 모두 + 또는 -를 붙이지만 이익과 손실의 글자색은 같다.", "투자 손익은 +빨강·−파랑, 생활 수지는 +파랑·−빨강. 구분 이름을 생략하지 않는다.", ["src/ui/ChapterInterlude.tsx#L195"]],
+["도트 연출·인생 기록", "금액", "장 전환 · 이번 장 시작 현금", "기본  /  원 단위 잔액으로 표기한다. 양수에는 +를 붙이지 않는다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/ChapterInterlude.tsx#L198"]],
+["도트 연출·인생 기록", "금액", "나이별 일대기 · 정산 현금·거래 성과", "본문색  /  회고 문장에 원 단위 금액이 포함된다. 음수에 −를 붙인다.", "서술형 문장과 기사에는 자연스러운 한글 단위와 본문색 유지. 별도 정산 숫자에만 공통 규칙 적용.", ["src/ui/lifeStoryBundle.ts#L259", "src/ui/ChapterEnding.tsx#L120"]],
+["도트 연출·인생 기록", "금액", "나이별 일대기 · 부업 누계·실제 절약·채무 조정·남은 빚", "본문색  /  활동 횟수와 금액을 문장에 적는다. 절약액은 비용이 실제로 줄어든 기록에서 가져온다.", "서술형 문장과 기사에는 자연스러운 한글 단위와 본문색 유지. 별도 정산 숫자에만 공통 규칙 적용.", ["src/ui/recoveryMemories.ts#L62", "src/ui/recoveryMemories.ts#L69"]],
+["도트 연출·인생 기록", "금액", "엔딩 성적 · 생애·나이별 투자 손익", "빨강 파랑 기본  /  양수는 +, 음수는 −를 쓰며 손익에 따라 색을 준다.", "평가·실현·생애 투자 손익은 +빨강, −파랑, 0원 회색. ‘투자’ 제목을 유지한다.", ["src/ui/ChapterEnding.tsx#L139", "src/ui/ChapterEnding.tsx#L152"]],
+["도트 연출·인생 기록", "금액", "엔딩 성적 · 최종·나이별 정산 후 순자산", "빨강 파랑 기본  /  양수면 + 없이 빨강, 음수면 −와 파랑이다. 누적 잔액에도 방향색을 쓴다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/ChapterEnding.tsx#L34", "src/ui/ChapterEnding.tsx#L140"]],
+["도트 연출·인생 기록", "금액", "완주 기록 목록 · 이름 옆 최종 금액", "버튼색  /  이름 뒤에 원 단위 최종 금액을 적는다. 금액 부호에 따른 색 변화가 없다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/ChapterApp.tsx#L282"]],
+["도트 연출·인생 기록", "금액", "랭킹 · 내 기록·전체 순위의 최종 순자산", "기본  /  양수에 +가 없고 음수에는 −가 붙는다. 순위 숫자만 금색을 쓴다.", "총자산·순자산·보유 현금은 금색, 음수는 −주황, 0원은 회색. 금액에 +를 붙이지 않는다.", ["src/ui/ChapterRanking.tsx#L19", "src/ui/ChapterRanking.tsx#L142"]]
+];
+const src='https://github.com/dhkim1522/stuck-again-today/blob/478f38ce042d92fae0140daf19c833500d3e930a/';
+const kind=byId('kind'),group=byId('group'),search=byId('search');
+let visible=[];
+for(const v of new Set(data.map(r=>r[1])))kind.add(new Option(v,v));
+function groups(){group.length=1;for(const v of new Set(data.filter(r=>!kind.value||r[1]===kind.value).map(r=>r[0])))group.add(new Option(v,v));}
+function draw(){
+ visible=data.filter(r=>(!kind.value||r[1]===kind.value)&&(!group.value||r[0]===group.value)&&search.value.trim().toLowerCase().split(/\s+/).every(w=>r.join(' ').toLowerCase().includes(w)));
+ const tb=byId('tbody');tb.replaceChildren();
+ for(const [g,k,f,c,p,refs] of visible){
+  const tr=tb.insertRow(),th=document.createElement('th'),small=document.createElement('small');th.scope='row';small.textContent=k+' · '+g;th.append(small,f);tr.append(th);
+  tr.insertCell().textContent=c;tr.insertCell().textContent=p;const t=tr.insertCell();
+  for(const ref of refs){const a=document.createElement('a');a.href=src+ref;a.textContent=ref.split('/').pop().replace('#L',' · ');a.target='_blank';a.rel='noopener';t.append(a)}
+ }
+ byId('count').textContent=visible.length+'개 표시 / 전체 '+data.length+'개';byId('export').disabled=!visible.length;
+}
+kind.onchange=()=>{groups();draw()};group.onchange=search.oninput=draw;
+byId('reset').onclick=()=>{search.value=kind.value='';groups();draw()};
+byId('export').onclick=()=>{
+ const rows=[['영역','분류','항목','현재','권장','근거'],...visible.map(([g,k,f,c,p,refs])=>[g,k,f,c,p,refs.map(s=>src+s).join(' ')])];
+ const a=document.createElement('a');a.download='오늘도물렸다-통합검토.csv';a.href=URL.createObjectURL(new Blob(['\uFEFF',rows.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+groups();draw();
+</script></html>

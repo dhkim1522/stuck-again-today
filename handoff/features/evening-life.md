@@ -43,3 +43,19 @@ RECOVERY_KEEP_SW=1 RECOVERY_COMPAT_OLD_BUILD="$OLD_BUILD" node tests/chapter-rec
 | --- | --- | --- | --- | --- |
 | 320×568 | [집](../../docs/screens/game-2.0/evening-life/home-320.png) | [목록](../../docs/screens/game-2.0/evening-life/today-320.png) | [가게 마감](../../docs/screens/game-2.0/evening-life/job-320.png) | [일주일 절약](../../docs/screens/game-2.0/evening-life/save-320.png) |
 | 390×844 | [집](../../docs/screens/game-2.0/evening-life/home-390.png) | [목록](../../docs/screens/game-2.0/evening-life/today-390.png) | [가게 마감](../../docs/screens/game-2.0/evening-life/job-390.png) | [일주일 절약](../../docs/screens/game-2.0/evening-life/save-390.png) |
+
+## 공개 반영
+
+[PR #224](https://github.com/dhkim1522/stuck-again-today/pull/224)의 제품 커밋 `51ce478`과 병합 `ad43df0`의 트리가 같다. 제작과 분리된 검수자가 두 크기의 캡처를 직접 열어 원 시안과 대조하고 취소·뒤로·일대기·저장 복귀와 효과음 재생 근거를 확인했다. 필수 경로 실패는 없었다.
+
+기존 [공개판](https://stuck-again-today.dhplay.workers.dev/) 루트의 웹 Worker `7893ba4e-a60a-497e-946a-935c9c70923f`에 파일 4개를 교체하고 293개를 재사용했다. 서비스 워커와 매니페스트를 포함한 297개 파일의 SHA-256이 검수본과 일치했다. API와 별도 테스트판은 유지했다.
+
+```sh
+site=https://stuck-again-today.dhplay.workers.dev/
+RECOVERY_SITE="$site" RECOVERY_SHOTS=out/evening-life/public node tests/chapter-recovery-play.mjs
+DRIVE_SITE="$site" DRIVE_SHOTS=out/evening-life/public-drive node tests/designated-driver-play.mjs
+```
+
+공개판 Chrome 159에서도 두 크기의 저녁 진입과 목록·상세·취소, 확정 장부와 재접속, 대리운전 날씨와 영수증, 잠자기와 효과음 재생 검사가 통과했다. 집·목록·상세 캡처 8장을 로컬 결과와 바이트 단위로 비교해 모두 일치했다. 390px에서는 23시 마감, 절약 중 주말 관전과 상환 후 재매수까지 통과했다. 배치 문제는 0건이었다. 검수용 저장은 격리했다.
+
+필수 검증은 마쳤다. 이 작업의 결과는 작업 트리의 `out/evening-life/public/summary.json`, `live-drive.log`, `live-files.log`, `independent/report.md`에 있다. 다음 화면 검토는 위 두 크기의 실제 플레이 캡처를 기준으로 한다.

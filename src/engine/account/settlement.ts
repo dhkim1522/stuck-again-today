@@ -1,3 +1,4 @@
+import { resolveRecoveryAtClose } from '../recovery.ts';
 import { DAILY_LINES, RETIRED_DAILY_LINES, type DailyFlag, type DailyLineRule, type DailyLineScreen } from '../../data/dailyLines.ts';
 import { LIFE_CARDS } from '../../data/lifeCards.ts';
 import { CREDIT, DAILY_LINE_MEMORY } from '../../data/money.ts';
@@ -157,6 +158,7 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
     }),
     ...(debt > 0 || interest > 0 ? { credit: { debt, ratio: Number.isFinite(ratio) ? ratio : 0, interest, short: flags.includes('marginShort') } } : {}),
   });
+  resolveRecoveryAtClose(a, date, t, p.total);
   a.base = p.total;
   a.flow = 0;
   trimHistory(a, day);

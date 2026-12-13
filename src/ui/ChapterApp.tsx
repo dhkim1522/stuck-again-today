@@ -18,6 +18,7 @@ import { loadCompletedLives } from './chapterStore.ts';
 import { now, type Game } from './game.ts';
 import { won } from './format.ts';
 import { saveOpen } from './phoneMode.ts';
+import { unreadBankruptcyClose } from './recoveryPlay.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterJourney.css';
 
@@ -25,8 +26,9 @@ type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending
 
 function readyToFinish(game: Game): boolean {
   const deadline = game.life?.deadline;
+  const at = now(game);
   return !!deadline && !game.weekendVisit?.race && !game.designatedDrive && !game.confirmingDesignatedDrive &&
-    compareTime(now(game), deadline) >= 0;
+    compareTime(at, deadline) >= 0 && !unreadBankruptcyClose(game, at);
 }
 
 export default function ChapterApp() {
@@ -265,6 +267,7 @@ export default function ChapterApp() {
         shots={chapterInterludeShots(
           stage.phase === 'choice' ? stage.progress.age : stage.progress.history.at(-1)?.age ?? stage.progress.age,
           stage.progress.facts ?? [],
+          stage.progress.account.recovery,
         )}
         arrival={stage.phase === 'arrival' ? stage : undefined}
         pending={moving} failed={moveFailed} onComplete={finishInterlude} onClose={closeArrival} />

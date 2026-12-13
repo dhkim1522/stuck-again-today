@@ -1,3 +1,4 @@
+import { initializeRecovery, confirmRecoveryClose, completeRecoveryEvening } from '../../src/engine/recovery.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
@@ -42,6 +43,7 @@ export interface VerifiedLife {
 export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMarkets[chapter - 1]!): VerifiedLife {
   const world = new RecordedWorld(market);
   const account = newAccount(world, market.entryDate);
+  initializeRecovery(account, market, previous?.account);
   const start = account.startDay;
   const deadline = chapterDeadline(world.calendar, start);
   account.lifeEventAge = LIFE_AGES[chapter - 1]!;
@@ -82,6 +84,7 @@ export function validInput(v: unknown): v is LifeInput {
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
+    case 'recoveryClose': case 'shopShift': case 'budgetWeek': return fields();
     case 'clockUpgrade': case 'skip': case 'work': case 'designatedDrive': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'wardrobePurchase': return fields('item') && wardrobeShopItem(v.item) !== undefined;
@@ -278,6 +281,16 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (window.declined) run.stories.push(window.declined);
       to = window.to;
       selectedWeekend = true;
+      break;
+    }
+    case 'recoveryClose': {
+      if (!confirmRecoveryClose(a, world, at)) return reject();
+      break;
+    }
+    case 'shopShift': case 'budgetWeek': {
+      const receipt = completeRecoveryEvening(a, world, at, deadline, input.kind);
+      if (!receipt) return reject();
+      to = receipt.to;
       break;
     }
     case 'designatedDrive': {

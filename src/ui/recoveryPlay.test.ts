@@ -1,0 +1,116 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
+import { RECOVERY } from '../data/recovery.ts';
+import { TIME } from '../data/time.ts';
+import { openChapterMarket } from '../engine/chapterMarket.ts';
+import { createChapterProgress } from '../engine/chapterProgress.ts';
+import { sync } from '../engine/player.ts';
+import type { saveChapter } from './chapterStore.ts';
+
+vi.stubGlobal('location', { hash: '' });
+const { newGame } = await import('./game.ts');
+const { playingSession } = await import('./chapterPlay.ts');
+const { recoverySettlementNotice } = await import('./RecoverySettlement.tsx');
+const { canChooseRecoveryEvening, recoveryMorning, sameEveningResult, unreadBankruptcyClose } = await import('./recoveryPlay.ts');
+const market = recoveryLifeMarkets[4]!;
+const { world } = openChapterMarket(market);
+
+afterEach(() => vi.restoreAllMocks());
+
+function recoverySession(cash: number, write = vi.fn<typeof saveChapter>().mockImplementation(async (_cursor, progress) => ({ ok: true, progress }))) {
+  vi.spyOn(Date, 'now').mockReturnValue(1_801_000_000_000);
+  const game = newGame('검수', market.entryDate, world);
+  game.account.retired = true;
+  const initial = {
+    ...createChapterProgress('recovery-run', { age: 67, target: 0, market }, game.account), facts: [],
+  };
+  game.account.cash = game.account.base = cash;
+  const failed = vi.fn();
+  playingSession(game, initial, failed, write);
+  const evening = (day: number) => {
+    const at = { day, minute: TIME.afterClose };
+    game.clock.game = at;
+    sync(game.account, world, at);
+    return at;
+  };
+  return { game, write, firstDay: game.account.startDay, evening, failed };
+}
+
+it('실제 당일 확인을 한 번만 저장하고 유예 마지막 결산의 정리 예상과 확정을 구분한다', async () => {
+  const { game, write, firstDay, evening } = recoverySession(-8_000_000);
+  const stock = world.stocks[0]!.id;
+  game.account.holdings[stock] = { qty: 1, avg: 1_000 };
+  const first = evening(firstDay);
+  const firstRecord = game.account.days.at(-1)!;
+  expect(recoverySettlementNotice(game, first, firstRecord)).toMatchObject({ phase: 'grace' });
+  expect(game.account.recovery!.remaining).toBeNull();
+  expect(write).not.toHaveBeenCalled();
+
+  const accepted = game.commands!.confirmRecoveryClose(firstDay);
+  const duplicate = game.commands!.confirmRecoveryClose(firstDay);
+  expect(await Promise.all([accepted, duplicate])).toEqual([true, false]);
+  expect(game.account.recovery!.remaining).toBe(RECOVERY.graceCloses);
+  evening(firstDay + 4);
+  expect(await game.commands!.confirmRecoveryClose(firstDay)).toBe(false);
+  expect(game.account.recovery!.remaining).toBe(RECOVERY.graceCloses);
+
+  for (let day = firstDay + 4; day < firstDay + 8; day++) {
+    evening(day);
+    expect(await game.commands!.confirmRecoveryClose(day)).toBe(true);
+  }
+  const last = evening(firstDay + 8);
+  const lastRecord = game.account.days.at(-1)!;
+  const preview = recoverySettlementNotice(game, last, lastRecord);
+  expect(preview?.phase).toBe('preview');
+  expect(preview?.line).toBeUndefined();
+  expect(game.account.holdings[stock]?.qty).toBe(1);
+  expect(await game.commands!.confirmRecoveryClose(last.day)).toBe(true);
+  expect(recoverySettlementNotice(game, last, lastRecord)).toMatchObject({
+    phase: 'bankrupt', rows: preview!.rows, line: expect.stringContaining('장부에 남은 채무'),
+  });
+  expect(game.account.holdings).toEqual({});
+  expect(game.account.recovery!.events.filter(e => e.kind === 'bankrupt')).toHaveLength(1);
+  expect(write.mock.calls.map(call => call[3]?.kind)).toEqual(Array(6).fill('recoveryClose'));
+
+  const next = evening(last.day + 1);
+  expect(unreadBankruptcyClose(game, next)?.day).toBe(last.day);
+  expect(write.mock.calls.at(-1)![1]).toMatchObject({ play: { unreadRecoveryClose: { day: last.day, date: lastRecord.date } } });
+  game.account.days = game.account.days.filter(rec => rec.day > last.day);
+  expect(unreadBankruptcyClose(game, next)?.day).toBe(last.day);
+  game.seen.push(`settle:${last.day}`);
+  expect(unreadBankruptcyClose(game, next)).toBeUndefined();
+});
+
+it('저장 충돌로 확정하지 못한 유예는 적용하거나 읽음으로 남기지 않는다', async () => {
+  const fallback = vi.fn<typeof saveChapter>().mockResolvedValue({ ok: false, reason: 'conflict' });
+  const { game, firstDay, evening, failed } = recoverySession(-8_000_000, fallback);
+  evening(firstDay);
+  expect(await game.commands!.confirmRecoveryClose(firstDay)).toBe(false);
+  expect(game.account.recovery).toMatchObject({ phase: 'normal', remaining: null, events: [] });
+  expect(game.seen).toEqual([]);
+  expect(failed).toHaveBeenCalledExactlyOnceWith('conflict');
+});
+
+it('가게 마감은 결산 뒤에 선택하며 완료 시각의 보수와 다음 아침 이야기만 남긴다', async () => {
+  const { game, write, firstDay, evening } = recoverySession(1_000_000);
+  const at = evening(firstDay);
+  const closingCash = game.account.cash;
+  expect(await game.commands!.recoveryEvening(firstDay, 'shopShift')).toBeUndefined();
+  expect(write).not.toHaveBeenCalled();
+  game.seen.push(`settle:${firstDay}`);
+
+  const work = game.commands!.recoveryEvening(firstDay, 'shopShift');
+  const duplicate = game.commands!.recoveryEvening(firstDay, 'budgetWeek');
+  const to = { day: firstDay, minute: at.minute + RECOVERY.shiftMinutes };
+  expect(await work).toEqual({ from: at, to, minutes: RECOVERY.shiftMinutes, cash: RECOVERY.shiftPay });
+  expect(await duplicate).toBeUndefined();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0]![3]).toEqual({ kind: 'shopShift', at });
+  expect(game.account.days.at(-1)!.cash).toBe(closingCash);
+  expect(game.account.cash).toBe(closingCash + RECOVERY.shiftPay);
+  expect(game.account.ledger.filter(e => e.kind === 'shopShift')).toEqual([{ ...to, kind: 'shopShift', amount: RECOVERY.shiftPay }]);
+  expect(sameEveningResult(game, to)).toMatchObject({ kind: 'shopShift', amount: RECOVERY.shiftPay });
+  expect(canChooseRecoveryEvening(game, to, 'shopShift')).toBe(false);
+  expect(recoveryMorning(game, { day: firstDay + 1, minute: TIME.wakeMinute })).toContain('가게 마감');
+  expect(recoveryMorning(game, { day: firstDay + 2, minute: TIME.wakeMinute })).toBeUndefined();
+});

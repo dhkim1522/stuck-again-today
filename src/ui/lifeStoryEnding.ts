@@ -16,6 +16,7 @@ const cafeVisitMissed = blindDateFactId('closing-visit', 'missed');
 const cafeVisitDeclined = blindDateFactId('closing-visit', 'no');
 const cafeNoticeMissed = blindDateFactId('closing', 'missed');
 const firstMeetingId = blindDateFactId('weekend', 'yes');
+export const ordinaryEndingMemory = '오늘은 천천히 하루를 시작해도 된다.';
 const lateLifeMemories = new Set([
   'family-own-appointment:ask', 'family-own-appointment:note', 'neighbor-meeting:meet', 'neighbor-greeting:greet',
 ]);
@@ -57,7 +58,7 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
   if (newStory) return NEW_LIFE_ENDING_COPY[newStory.id];
   const outcome = careerOutcome(facts.filter(fact => fact.age === 55 && fact.storyId === CAREER_STORY_ID).map(fact => fact.id));
   if (outcome) return CAREER_ENDING_MEMORIES[outcome];
-  return recent.find(fact => lateLifeMemories.has(fact.id))?.text ?? '오늘은 천천히 하루를 시작해도 된다.';
+  return recent.find(fact => lateLifeMemories.has(fact.id))?.text ?? ordinaryEndingMemory;
 }
 
 export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {

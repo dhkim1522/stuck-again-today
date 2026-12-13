@@ -28,3 +28,6 @@ export const CHAPTER_VOLATILITY = {
   decisiveBoost: { 'space-launch': 0.065 } as Readonly<Record<string, number>>,
   decisiveShock: { theme: [0.19, 0.27], dream: [0.23, 0.35] },
 } as const;
+
+/** 새 생애 시장의 단기 종목 심리 반감기(거래일). */
+export const RECOVERY_STOCK_MOOD_HALF_LIFE = 6;

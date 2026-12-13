@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import racehorseArt from '../assets/weekend/racehorse.png';
+import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { RACE_HORSES, RACE_STAKES, type RaceChoice, type RaceHorseNumber, type RaceResult, type RaceStake } from '../data/weekendRace.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
@@ -16,8 +17,9 @@ const midRacePositions = [48, 40, 52, 43];
 
 type RacePhase = 'entries' | 'stake' | 'running';
 
-export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFinish }: {
+export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack, onCommit, onFinish }: {
   cash: number;
+  budgetRestricted?: boolean;
   appointmentNotices: readonly string[];
   onBack: () => void;
   onCommit: (choice: RaceChoice) => Promise<RaceResult | 'expired' | undefined>;
@@ -48,8 +50,8 @@ export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFini
 
   const selectedHorse = RACE_HORSES.find(horse => horse.number === selected);
   const availableCash = Math.max(0, cash);
-  const canBet = availableCash >= RACE_STAKES[0];
-  const chosenStake = stake !== null && stake <= availableCash ? stake : null;
+  const canBet = !budgetRestricted && availableCash >= RACE_STAKES[0];
+  const chosenStake = !budgetRestricted && stake !== null && stake <= availableCash ? stake : null;
   const gross = chosenStake === null || !selectedHorse ? null : Math.round(chosenStake * selectedHorse.odds);
   const watchedHorse = RACE_HORSES.find(horse => horse.number === result?.choice.horse);
   const unableToCommit = pending || failure === 'expired';
@@ -105,7 +107,7 @@ export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFini
 
   const startRace = async (choice: RaceChoice) => {
     if (busy.current || result || failure === 'expired') return;
-    if (choice.stake > availableCash) return;
+    if (choice.stake > availableCash || (choice.stake > 0 && budgetRestricted)) return;
     commitButton.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     busy.current = true;
     setPending(true);
@@ -204,7 +206,8 @@ export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFini
                   </ActionButton>
                 ))}
               </div>
-              {!canBet && <p className="weekend-race-notice">베팅할 현금이 부족해요. 경주는 관전할 수 있어요.</p>}
+              {!canBet && <p className="weekend-race-notice">{budgetRestricted
+                ? RECOVERY_COPY.budgetWeek.raceBlocked : '베팅할 현금이 부족해요. 경주는 관전할 수 있어요.'}</p>}
               {notices}
               <div className="weekend-race-actions">
                 <ActionButton disabled={unableToCommit} onClick={() => void startRace({ horse: null, stake: 0 })}>관전만 하기</ActionButton>
@@ -220,7 +223,7 @@ export function WeekendRace({ cash, appointmentNotices, onBack, onCommit, onFini
               <div className="weekend-race-stakes" role="group" aria-label="베팅 금액">
                 {RACE_STAKES.map(amount => (
                   <ActionButton key={amount} variant={stake === amount ? 'primary' : 'secondary'}
-                    aria-pressed={stake === amount} disabled={unableToCommit || amount > availableCash} onClick={() => setStake(amount)}>
+                    aria-pressed={stake === amount} disabled={unableToCommit || budgetRestricted || amount > availableCash} onClick={() => setStake(amount)}>
                     {won(amount)}원
                   </ActionButton>
                 ))}

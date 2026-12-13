@@ -1,6 +1,6 @@
 import {
-  lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
-  previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+  previousRetirementLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
+  previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, recoveryLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
@@ -8,9 +8,10 @@ import type { EventState, NewsItem } from '../../src/engine/events.ts';
 import { MINUTES_PER_DAY } from '../../src/engine/market.ts';
 import { World, type WorldDay } from '../../src/engine/world.ts';
 
-export const currentMarketManifest = JSON.stringify(lifeMarkets);
+export const currentMarketManifest = JSON.stringify(recoveryLifeMarkets);
 export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket[]> = new Map([
-  [currentMarketManifest, lifeMarkets],
+  [currentMarketManifest, recoveryLifeMarkets],
+  [JSON.stringify(previousRetirementLifeMarkets), previousRetirementLifeMarkets],
   [JSON.stringify(previousHeatwaveLifeMarkets), previousHeatwaveLifeMarkets],
   [JSON.stringify(previousFundingLifeMarkets), previousFundingLifeMarkets],
   [JSON.stringify(previousPacedLifeMarkets), previousPacedLifeMarkets],
@@ -18,6 +19,8 @@ export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket
   [JSON.stringify(previousAiLifeMarkets), previousAiLifeMarkets],
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);
+
+export const marketSequencesForRecording = [...verifiedMarketManifests.values()];
 
 export function marketPath(market: ChapterMarket, day: number) {
   return '/' + market.dataVersion + '/' + day + '.bin';

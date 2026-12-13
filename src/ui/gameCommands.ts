@@ -3,6 +3,7 @@ import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { WardrobePurchase } from '../engine/wardrobePurchase.ts';
 import type { StoreFailure } from './chapterStore.ts';
 import type { GameTime } from '../engine/clock.ts';
+import type { RecoveryEvening } from '../engine/recovery.ts';
 import { buy, sell, type CHAPTER_TRADE_RULES, type PayMode, type TradeResult } from '../engine/player.ts';
 import { traded } from './calls.ts';
 import type { ChoiceReceipt, Game, LifeDecision } from './game.ts';
@@ -26,6 +27,8 @@ export interface GameCommands {
   race(expectedDay: number, choice: import('../data/weekendRace.ts').RaceChoice): Promise<import('../data/weekendRace.ts').RaceResult | undefined>;
   drive(expectedDay: number): Promise<ChoiceReceipt | undefined>;
   confirmDrive(): Promise<boolean>;
+  confirmRecoveryClose(expectedDay: number): Promise<boolean>;
+  recoveryEvening(expectedDay: number, action: RecoveryEvening): Promise<ChoiceReceipt | undefined>;
   dailyStop(expectedDay: number): Promise<ReturnType<typeof import('./dailyPlay.ts').applyDailyStop>>;
   skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }

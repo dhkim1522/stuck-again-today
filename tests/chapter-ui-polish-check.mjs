@@ -14,8 +14,8 @@ const order = '.trade-order';
 const select = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `!!${select(selector)}`;
 
-async function waitFor(page, expression, description) {
-  const limit = Date.now() + 10_000;
+async function waitFor(page, expression, description, timeoutMs = 10_000) {
+  const limit = Date.now() + timeoutMs;
   do {
     const value = await page.eval(expression);
     if (value) return value;
@@ -41,9 +41,10 @@ async function tap(page, selector, label = null, hitSelector = selector) {
 }
 
 async function press(page, key, code, modifiers = 0) {
-  for (const type of ['keyDown', 'keyUp']) {
-    await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, modifiers });
-  }
+  const event = { key, code: key, windowsVirtualKeyCode: code, modifiers };
+  // Chrome이 Enter의 기본 버튼 클릭을 실행하도록 키 입력 문자를 함께 보낸다.
+  await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown', text: key === 'Enter' ? '\r' : undefined });
+  await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
 }
 
 function setProgress(value, phoneOpen) {
@@ -151,7 +152,8 @@ async function checkOrder(page, width, fixture, at) {
   const withAlert = await page.eval(`(${layout})()`);
   assert.ok(await page.eval(`${select(alert)}.getBoundingClientRect().bottom <= ${select(order)}.getBoundingClientRect().top`));
   await capture(page, `${width}-order-alert`);
-  await waitFor(page, `!${select(alert)}`, '같은 주문에서 생활 알림 시간 만료');
+  // 생활 알림은 12초 뒤 실제로 사라지고, 빠르게 주문을 열면 그 시간을 대부분 기다려야 한다.
+  await waitFor(page, `!${select(alert)}`, '같은 주문에서 생활 알림 시간 만료', 15_000);
   assert.deepEqual(await page.eval(`(${layout})()`), withAlert, '알림 유무에 따라 주문과 수량, 매수 버튼이 움직이지 않음');
 }
 

@@ -163,7 +163,7 @@ type Priority = 'warning' | 'confirmation' | 'notice' | 'transition';
 
 function priorityOf(id: SoundId): Priority {
   if (id === 'breaking' || id === 'marginCall') return 'warning';
-  if (id === 'buy' || id === 'sell' || id === 'payment' || id === 'income' || id === 'settle') return 'confirmation';
+  if (id === 'buy' || id === 'sell' || id === 'payment' || id === 'income' || id === 'settle' || id === 'recoverySettle') return 'confirmation';
   if (id === 'sleep' || id === 'dawn' || id === 'alarm') return 'transition';
   return 'notice';
 }

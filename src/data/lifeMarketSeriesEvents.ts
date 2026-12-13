@@ -6,6 +6,7 @@ export interface LifeMarketSeriesEvents {
   schedule: readonly ScheduledEventStart[];
   closures: readonly { date: string; name: string }[];
   nextChapterVersion?: string;
+  stockMoodHalfLife?: number;
 }
 
 const CURRENCY_SWAP: EventTemplate = {
@@ -858,5 +859,70 @@ export const LIFE_MARKET_SERIES_EVENTS: typeof HEATWAVE_LIFE_MARKET_SERIES_EVENT
     ...reopenMarket,
     templates: [...reopenMarket.templates, GROCERY_COUPON_PILOT],
     schedule: [...reopenMarket.schedule, { template: GROCERY_COUPON_PILOT.id, date: '2064-06-05', minute: 10 * 60 + 10 }],
+  },
+];
+
+const [recoveryFirst, recoverySecond, recoveryThird, recoveryFourth, recoveryFifth] = LIFE_MARKET_SERIES_EVENTS;
+
+/** 새 판의 후반 발표 일정. 날짜를 옮겨도 앞 단계의 ID와 분봉 공개 규칙은 같다. */
+export const RECOVERY_LIFE_MARKET_SERIES_EVENTS: typeof LIFE_MARKET_SERIES_EVENTS = [
+  {
+    ...recoveryFirst,
+    templates: [FUNDING_COST, {
+      ...CURRENCY_SWAP_WITH_FOLLOW_UPS,
+      stages: {
+        ...CURRENCY_SWAP_WITH_FOLLOW_UPS.stages,
+        funding: {
+          ...CURRENCY_SWAP_WITH_FOLLOW_UPS.stages.funding!,
+          body: CURRENCY_SWAP_WITH_FOLLOW_UPS.stages.funding!.body +
+            ' 환율 변화가 업종별 비용과 수출에 미칠 영향은 10월 말에 살펴볼 예정이다.',
+        },
+        'exchange-rate': {
+          ...CURRENCY_SWAP_WITH_FOLLOW_UPS.stages['exchange-rate']!,
+          after: [71, 71], // 7월 14일 조달 후속 → 2026-10-28
+        },
+      },
+    }],
+  },
+  {
+    ...recoverySecond,
+    templates: [CREDIT_CRUNCH, HEATWAVE_COLD_DELIVERY, {
+      ...LATE_BATTERY_ORDERS,
+      stages: {
+        ...LATE_BATTERY_ORDERS.stages,
+        approval: {
+          ...LATE_BATTERY_ORDERS.stages.approval!,
+          body: LATE_BATTERY_ORDERS.stages.approval!.body +
+            ' 완성차 업체는 공급 물량을 검토한 뒤 11월 초 발주 결과를 발표할 예정이다.',
+        },
+        order: { ...LATE_BATTERY_ORDERS.stages.order!, after: [49, 49] }, // 8월 25일 양산 승인 → 2032-11-02
+      },
+    }],
+  },
+  {
+    ...recoveryThird,
+    schedule: recoveryThird.schedule.map(start => start.template === EXPORT_PERMITS.id
+      ? { ...start, date: '2042-10-27' }
+      : start),
+  },
+  {
+    ...recoveryFourth,
+    templates: [...indexMarket.templates, {
+      ...CLINICAL_SAFETY_REVIEW,
+      stages: {
+        ...CLINICAL_SAFETY_REVIEW.stages,
+        safety: { ...CLINICAL_SAFETY_REVIEW.stages.safety!, after: [106, 106] }, // 6월 3일 효능 발표 → 2052-10-29
+      },
+    }],
+  },
+  {
+    ...recoveryFifth,
+    templates: [...reopenMarket.templates, {
+      ...GROCERY_COUPON_PILOT,
+      stages: {
+        ...GROCERY_COUPON_PILOT.stages,
+        merchants: { ...GROCERY_COUPON_PILOT.stages.merchants!, after: [104, 104] }, // 6월 5일 시범안 → 2064-10-30
+      },
+    }],
   },
 ];

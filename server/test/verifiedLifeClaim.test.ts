@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import {
-  lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
+  lifeMarkets, recoveryLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
   previousHeatwaveLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
@@ -16,7 +16,8 @@ import { TIME } from '../../src/data/time.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import type { GameTime } from '../../src/engine/clock.ts';
-import { LIFE_RULESET } from '../../src/engine/lifeVerification.ts';
+import { CHAPTER_TRADE_RULES, maxBuy, sync } from '../../src/engine/player.ts';
+import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
 import type { Me } from '../../src/net/types.ts';
 import { newToken, tokenHash } from '../src/crypto.ts';
 import type { Env } from '../src/http.ts';
@@ -30,7 +31,8 @@ const now = 1_800_000_000_000;
 const replay = { seq: 1, chapter: 5, input: { kind: 'start', speed: 2 } };
 const historical = { runId: randomUUID(), token: newToken() };
 const privateBeforeRanking = { runId: randomUUID(), token: newToken() };
-const currentMarketSet = JSON.stringify(lifeMarkets);
+const currentMarketSet = JSON.stringify(recoveryLifeMarkets);
+const retirementMarketSet = JSON.stringify(lifeMarkets);
 const aiMarketSet = JSON.stringify(previousAiLifeMarkets);
 const previousMarketSet = JSON.stringify(previousBalancedLifeMarkets);
 const previousSeriesMarketSet = JSON.stringify(previousSeriesLifeMarkets);
@@ -180,6 +182,10 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const created = await newRun(lifeMarkets);
   expect(created.status).toBe(201);
   const current: Run = await created.json();
+  const recoveryCreated = await newRun(recoveryLifeMarkets);
+  expect(recoveryCreated.status).toBe(201);
+  const recoveryClient: Run = await recoveryCreated.json();
+  await expectError(await newRun([recoveryLifeMarkets[0]!, ...lifeMarkets.slice(1)]), 400, 'bad-request');
   const aiCreated = await newRun(previousAiLifeMarkets);
   expect(aiCreated.status).toBe(201);
   const aiClient: Run = await aiCreated.json();
@@ -219,7 +225,7 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   const stock = 'mirae-chips';
   const at = { day: fresh.clock.day, minute: TIME.preOpen + 1 };
   const editions = [lifeMarkets, previousHeatwaveLifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
-    previousBalancedLifeMarkets, previousAiLifeMarkets];
+    previousBalancedLifeMarkets, previousAiLifeMarkets, recoveryLifeMarkets];
   const fixtures = editions.map(([market]) => {
     if (!market) throw new Error('Market fixture is empty');
     return marketFixture(market, openChapterMarket(market, HOLIDAYS).world, at, stock);
@@ -238,7 +244,7 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   // The previously persisted run and a stale client enrolling during rollout use the same asset.
   for (const [run, index] of [
     [current, 0], [previous, 1], [heatwaveClient, 1], [fundingClient, 2], [pacedClient, 3],
-    [seriesClient, 4], [balancedClient, 5], [aiClient, 6],
+    [seriesClient, 4], [balancedClient, 5], [aiClient, 6], [recoveryClient, 7],
   ] as const) {
     const fixture = fixtures[index]!;
     expect((await submit(run, 1, start)).status).toBe(200);
@@ -255,6 +261,82 @@ it('replays each stored market manifest with its own quotes and rejects unknown 
   }
   expect(fetched).toEqual(fixtures.map(fixture => fixture.path));
 });
+
+it('restores a retired account through D1 retries, five direct closes, work and the first cash order', async () => {
+  const chapter = 5;
+  const market = recoveryLifeMarkets[chapter - 1]!;
+  const { world, entryDay } = openChapterMarket(market);
+  const stock = 'geumgo-savings';
+  const created = await newRun(recoveryLifeMarkets);
+  expect(created.status).toBe(201);
+  const run: Run = await created.json();
+  // An already insolvent retirement save keeps this route test independent of a trading strategy.
+  const state = freshLife(chapter, undefined, market);
+  state.phase = 'playing';
+  state.real = now;
+  state.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  state.account.retired = true;
+  sync(state.account, world, state.clock);
+  state.account.cash = state.account.base = -35_000;
+  state.account.holdings[stock] = { qty: 1, avg: 1_000 };
+  await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?').bind(JSON.stringify(state), run.runId).run();
+  const fixtures = Array.from({ length: 45 }, (_, index) =>
+    marketFixture(market, world, { day: entryDay - 1 + index, minute: TIME.regularOpen }, stock));
+  const { bindings } = recordedMarketBindings(fixtures);
+  const readState = async (): Promise<VerifiedLife> => JSON.parse((await env.DB.prepare(
+    'SELECT state FROM verified_lives WHERE id=?').bind(run.runId).first<string>('state'))!);
+  let seq = 0;
+  const submit = async (input: LifeInput & { at: GameTime }, number = seq + 1) => {
+    const saved = await readState();
+    const elapsed = (input.at.day - saved.clock.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) +
+      input.at.minute - saved.clock.minute;
+    const received = saved.real + elapsed * TIME.chapterMsPerGameMinuteAt1x;
+    for (let retry = 0; retry < 25; retry++) {
+      const result = await post(`/api/life-runs/${run.runId}/inputs`, { seq: number, chapter, input }, run.token,
+        { 'X-Dev-Now': String(received) }, bindings);
+      if (result.status !== 202) return result;
+    }
+    throw new Error('Catch-up did not finish');
+  };
+  const accept = async (input: LifeInput & { at: GameTime }) => {
+    const response = await submit(input);
+    expect(response.status, await response.clone().text()).toBe(200);
+    seq++;
+    expect((await submit(input, seq)).status).toBe(200);
+  };
+  const close = (offset: number) => ({ day: entryDay + offset, minute: TIME.afterClose });
+  await accept({ kind: 'recoveryClose', at: close(0) });
+  await expectError(await submit({ kind: 'recoveryClose', at: close(0) }), 422, 'bad-request');
+  await accept({ kind: 'budgetWeek', at: close(0) });
+  await accept({ kind: 'speed', speed: 1, at: close(5) });
+  const afterAbsence = (await readState()).account.recovery!;
+  expect(afterAbsence.remaining).toBe(5);
+  expect(afterAbsence.saved).toBe(70_000);
+  for (let offset = 5; offset <= 9; offset++) {
+    await accept({ kind: 'recoveryClose', at: close(offset) });
+    if (offset >= 8) await accept({ kind: 'shopShift', at: close(offset) });
+  }
+  const bankrupt = (await readState()).account;
+  expect(bankrupt.holdings).toEqual({});
+  expect(bankrupt.recovery!.phase).toBe('repaying');
+  expect(bankrupt.recovery!.adjusted).toBeGreaterThan(0);
+  expect(bankrupt.ledger.filter(entry => entry.kind === 'recoveryAdjustment')).toHaveLength(1);
+  const morningOrder = (offset: number) => ({ kind: 'buy' as const,
+    at: { day: entryDay + offset, minute: TIME.regularOpen }, stock, qty: 1 });
+  await expectError(await submit(morningOrder(10)), 422, 'bad-request');
+  let offset = 10;
+  let canRebuy = false;
+  do {
+    await accept({ kind: 'shopShift', at: close(offset++) });
+    expect(offset).toBeLessThan(43);
+    const forecast = (await readState()).account;
+    canRebuy = maxBuy(forecast, world, morningOrder(offset).at, stock, 'cash', CHAPTER_TRADE_RULES) > 0;
+  } while (!canRebuy);
+  await accept(morningOrder(offset));
+  const account = (await readState()).account;
+  expect(account.holdings[stock]?.qty).toBe(1);
+  expect(account.recovery!.events.filter(event => event.kind === 'rebuy')).toHaveLength(1);
+}, 30_000);
 
 it.each([
   {
@@ -359,7 +441,7 @@ it.each([0, 1] as const)('recovers old first-dinner evidence only when the repla
   state.real = now;
   await env.DB.prepare(`INSERT INTO verified_lives
     (id,token_hash,ruleset,markets,state,created_at,seq) VALUES (?,?,?,?,?,?,1)`)
-    .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, currentMarketSet, JSON.stringify(state), now - 100).run();
+    .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, retirementMarketSet, JSON.stringify(state), now - 100).run();
   await env.DB.prepare('INSERT INTO verified_life_inputs VALUES(?,?,?)').bind(run.runId, 1, JSON.stringify({
     chapter: 1, input: { kind: 'card', at: { day: 0, minute: 1110 }, key: `${lifeMarkets[0]!.entryDate}:${COWORKER_DINNER_ID}`, pick },
   })).run();
@@ -551,6 +633,7 @@ describe('ranking a verified life using D1', () => {
     const ownerTie = await record(40, '00000000-0000-0000-0000-000000000001');
     const ownerLaterId = await record(40, '00000000-0000-0000-0000-000000000003');
     const otherMarket = await record(900_000, randomUUID(), LIFE_RULESET, previousMarketSet);
+    const retirementMarket = await record(2_000_000, randomUUID(), LIFE_RULESET, retirementMarketSet);
     const aiMarket = await record(800_000, randomUUID(), LIFE_RULESET, aiMarketSet);
     const seriesMarket = await record(1_100_000, randomUUID(), LIFE_RULESET, previousSeriesMarketSet);
     const otherRules = await record(800_000, randomUUID(), 'other-rules');
@@ -558,7 +641,7 @@ describe('ranking a verified life using D1', () => {
     const posted = [
       [otherTie, other], [ownerTie, owner], [ownerLaterId, owner],
       [await record(30), owner], [await record(0), zero], [negativeRun, negative],
-      [aiMarket, owner], [otherMarket, zero], [seriesMarket, owner], [otherRules, negative],
+      [retirementMarket, owner], [aiMarket, owner], [otherMarket, zero], [seriesMarket, owner], [otherRules, negative],
     ] as const;
     for (const [run, member] of posted) expect((await rank(run, member)).status).toBe(200);
     expect(await env.DB.prepare('SELECT markets FROM verified_life_rankings WHERE run_id=?')

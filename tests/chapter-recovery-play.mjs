@@ -1,0 +1,577 @@
+// npm run build:chapters && node tests/chapter-recovery-play.mjs
+// RECOVERY_SITE uses a deployed build with isolated storage and blocked API requests.
+// RECOVERY_BUILD and RECOVERY_SHOTS override the static build and evidence directories.
+// RECOVERY_REBUY_ONLY=1 runs just the low-debt recovery and first cash purchase.
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createServer as portProbe } from 'node:net';
+import { resolve } from 'node:path';
+import { createServer, preview } from 'vite';
+import { observeAudio } from './lib/audio.mjs';
+import { launch, sleep } from './lib/chrome.mjs';
+import { recoveryFixtures, recoverySlot } from './lib/recovery-fixtures.mjs';
+
+const shots = resolve(process.env.RECOVERY_SHOTS ?? 'out/life-recovery/integrated/recovery');
+const build = resolve(process.env.RECOVERY_BUILD ?? 'out/chapters');
+const host = '127.0.0.1';
+const real = 1_800_000_000_000;
+const rebuyOnly = process.env.RECOVERY_REBUY_ONLY === '1';
+const viewports = rebuyOnly ? [[390, 844]] : [[320, 568], [390, 844]];
+const panel = '.recovery-settlement';
+const menu = '.chapter-more-button';
+const assets = '.chapter-more [id$="-assets"]:not([hidden])';
+const actions = '.recovery-evening';
+const sleepButton = 'button.sleep';
+const assetStrip = '.sheet .peek-row';
+const action = kind => `${actions} button[data-recovery-action="${kind}"]`;
+const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
+const exists = selector => `Boolean(${query(selector)})`;
+const cueCount = rate => `audioNotes.filter(note => note.kind === 'effect' && note.rate === ${rate}).length`;
+const settlementCues = cueCount(330);
+const shiftCues = cueCount(1047);
+const stored = `(${recoverySlot})()`;
+const won = amount => amount.toLocaleString('ko-KR') + '원';
+const compact = amount => amount && amount % 10_000 === 0 ? `${(amount / 10_000).toLocaleString('ko-KR')}만 원` : won(amount);
+const signed = amount => amount > 0 ? '+' + won(amount) : won(amount);
+let browser, source, app, site, phase = '초기화', size;
+const report = [];
+const layoutIssues = [];
+const network = { blocked: [], errors: [] };
+
+function freePort() {
+  const probe = portProbe();
+  return new Promise((resolve, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, host, () => {
+      const { port } = probe.address();
+      probe.close(error => error ? reject(error) : resolve(port));
+    });
+  });
+}
+
+async function waitFor(expr, label, timeout = 12_000) {
+  const until = Date.now() + timeout;
+  do {
+    const value = await browser.eval(expr).catch(() => undefined);
+    if (value) return value;
+    await sleep(70);
+  } while (Date.now() < until);
+  throw new Error(`${label}\n${(await browser.text()).slice(0, 1350)}\n${browser.logs.slice(-4).join('\n')}`);
+}
+
+async function tap(selector, label) {
+  const point = await waitFor(`(() => {
+    const label = ${JSON.stringify(label ?? null)};
+    const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(node =>
+      !node.disabled && node.getAttribute('aria-disabled') !== 'true' && !node.closest('[inert]') &&
+      node.getClientRects().length && (!label || node.innerText.trim() === label || node.getAttribute('aria-label') === label));
+    if (!el) return null;
+    el.scrollIntoView({ block: 'nearest' });
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const point = { x: x + width / 2, y: y + height / 2 };
+    return el.contains(document.elementFromPoint(point.x, point.y)) ? point : null;
+  })()`, label ?? selector);
+  await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+async function navigate(url) {
+  await browser.send('Page.navigate', { url });
+  await waitFor(`location.href === ${JSON.stringify(url)} && document.readyState !== 'loading'`, url);
+}
+
+async function isolateNetwork() {
+  const origin = new URL(site).origin;
+  await browser.send('Network.enable');
+  await browser.send('Network.setBypassServiceWorker', { bypass: true });
+  browser.on('Fetch.requestPaused', async ({ requestId, request }) => {
+    const url = new URL(request.url);
+    try {
+      if (url.origin === origin && url.pathname === '/__recovery_fixture__') {
+        await browser.send('Fetch.fulfillRequest', {
+          requestId, responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
+          body: Buffer.from('<!doctype html><title>재기 검수 저장</title>').toString('base64'),
+        });
+      } else if (url.origin !== origin || !['GET', 'HEAD'].includes(request.method) ||
+        /(?:^|\/)(api|account|rankings?|life-runs)(?:\/|$)/i.test(url.pathname)) {
+        network.blocked.push(`${request.method} ${url.origin}${url.pathname}`);
+        await browser.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
+      } else {
+        await browser.send('Fetch.continueRequest', { requestId });
+      }
+    } catch (error) {
+      // Chrome dismisses paused subresources when a navigation replaces their document.
+      if (error.message !== 'Invalid InterceptionId.') network.errors.push(error.message);
+    }
+  });
+  await browser.send('Fetch.enable', { patterns: [{ urlPattern: 'http*' }] });
+  // Prevent the worker from initiating its own requests outside the inspected page target.
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `if (navigator.serviceWorker) ServiceWorkerContainer.prototype.register = async () => { throw new DOMException('Browser check', 'NotAllowedError'); };`,
+  });
+}
+
+async function resume(fixture) {
+  await navigate(new URL('/__recovery_fixture__', site).href);
+  await browser.eval(`sessionStorage.removeItem('recoveryFixtureElapsed'); localStorage.removeItem('stuck-again-today-chapters:open');
+    (${recoverySlot})(${JSON.stringify(fixture)})`);
+  await navigate(site);
+  await continueGame();
+}
+
+async function continueGame() {
+  await tap('.lobby-continue', '이어하기');
+  await waitFor(exists('.hud .clock'), '이어하기 뒤 시계');
+}
+
+async function reload() {
+  await browser.send('Page.reload', { ignoreCache: true });
+  await continueGame();
+}
+
+async function saveWith(predicate, label) {
+  return waitFor(`${stored}.then(progress => progress && (${predicate}) && progress)`, label);
+}
+
+async function shot(name) {
+  await browser.eval("document.fonts.ready.then(() => true)");
+  await waitFor(`(() => {
+    const canvas = document.querySelector('#scene');
+    if (!canvas) return false;
+    const fades = canvas.parentElement.querySelectorAll(':scope > .cover, :scope > .night');
+    if ([...fades].some(el => Number(getComputedStyle(el).opacity) > 0.05)) return false;
+    const { width, height } = canvas;
+    const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+    const colors = new Set();
+    for (let offset = 0; offset < pixels.length; offset += 137 * 4) {
+      colors.add(pixels[offset] * 65536 + pixels[offset + 1] * 256 + pixels[offset + 2]);
+    }
+    return colors.size >= 12;
+  })()`, '실제 도트 장면 디코딩과 캔버스 렌더링');
+  return browser.shot(resolve(shots, `${size}-${name}.png`));
+}
+
+async function rows(selector) {
+  return browser.eval(`[...${query(selector)}.querySelectorAll('dt')].map(el => [el.innerText.trim(), el.nextElementSibling.innerText.trim()])`);
+}
+
+async function showPanel(state) {
+  const selector = `${panel}[data-phase="${state}"]`;
+  await waitFor(exists(selector), state + ' 결산');
+  await fit(selector, 'h3, dl > div, p');
+  return selector;
+}
+
+async function fit(root, selectors) {
+  const issues = await browser.eval(`(() => {
+    const root = ${query(root)};
+    const nodes = [root, ...root.querySelectorAll(${JSON.stringify(selectors)})];
+    return nodes.flatMap(el => {
+      const r = el.getBoundingClientRect();
+      const horizontallyVisible = r.left >= -1 && r.right <= innerWidth + 1;
+      const fits = el.scrollWidth <= el.clientWidth + 1;
+      return horizontallyVisible && fits ? [] : [el.innerText.slice(0, 50)];
+    });
+  })()`);
+  assert.deepEqual(issues, [], '패널 또는 문구가 화면 너비를 넘음');
+}
+
+async function orderedButtons(selectors) {
+  const bounds = await browser.eval(`[...${JSON.stringify(selectors)}].map(selector => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right,
+      height: r.height, hit: el.contains(hit), width: innerWidth, screen: innerHeight };
+  })`);
+  for (const [index, r] of bounds.entries()) {
+    if (!r || r.height < 44 || r.right - r.left < 44 || r.top < -1 || r.bottom > r.screen + 1 ||
+        r.left < -1 || r.right > r.width + 1 || !r.hit) {
+      layoutIssues.push({ size, phase, selector: selectors[index], reason: '가시 영역과 실제 44px 터치 크기', bounds });
+    }
+    if (index && r && bounds[index - 1]?.bottom > r.top + 0.5) {
+      layoutIssues.push({ size, phase, selector: selectors[index], reason: '저녁 조작 영역 겹침', bounds });
+    }
+  }
+  const peek = await waitFor(`${query(assetStrip)}?.closest('.sheet').getBoundingClientRect().top`, '장면 하단 자산 띠');
+  if (bounds.at(-1)?.bottom > peek + 0.5) {
+    layoutIssues.push({ size, phase, reason: '잠자기와 하단 자산 띠 겹침', bounds, assetStripTop: peek });
+  }
+  return bounds;
+}
+
+async function openMenuTab(tab = 'assets', label = '자산') {
+  await tap(menu);
+  await tap(`.chapter-more-tabs [id$="-${tab}-tab"]`, label);
+}
+
+async function dismissSettlement() {
+  await tap('.settle-modal [aria-label="결산 닫기"]');
+  await waitFor(`!${query('.settle-modal')}`, '직접 닫은 결산');
+  await waitFor(exists(sleepButton), '결산 뒤 잠자기');
+}
+
+async function planAt55(fixtures) {
+  await resume(fixtures.plan);
+  await openMenuTab();
+  const selector = '.nb-retirement-plan';
+  await waitFor(exists(selector), '55세 은퇴 준비');
+  await browser.eval(`${query(selector)}.scrollIntoView({block:'nearest'})`);
+  await fit(selector, 'h2, dt, dd, p');
+  const actual = await rows(selector);
+  const { cash, stocks, debt } = fixtures.assets;
+  const { expenses } = fixtures.retirement;
+  assert.ok(stocks > 0 && expenses > 0);
+  const available = cash + stocks - debt;
+  const balance = available - expenses;
+  assert.deepEqual(actual, [
+    ['67세 한 해 기본 지출', compact(expenses)], ['현재 정리 예상액', compact(available)],
+    [balance < 0 ? '예상 부족액' : '예상 여유액', compact(Math.abs(balance))],
+  ]);
+  assert.match(await browser.eval(`${query(selector)}.innerText`), /현금.*주식 평가.*지금 기준 예상/s);
+  await shot('55-plan');
+  return actual;
+}
+
+async function openGrace(fixtures) {
+  await resume(fixtures.grace);
+  const selector = await showPanel('grace');
+  const close = fixtures.grace.account.days.at(-1);
+  const actual = await rows(selector);
+  assert.deepEqual(actual, [['미납 생활비', won(-close.cash)], ['순자산', signed(close.total)], ['남은 유예', '거래일 5일']]);
+  assert.match(await browser.eval(`${query('.settle-modal .top')}.innerText`), /20:00/);
+  assert.equal((await browser.eval(stored)).account.recovery.phase, 'normal', '열린 결산에서는 아직 유예가 시작되지 않음');
+  await shot('67-grace');
+  await waitFor(`${settlementCues} === 1`, '위기 결산 효과음 한 번');
+  await dismissSettlement();
+  const graceDay = close.day;
+  const saved = await saveWith(`progress.play.seen.includes("settle:${graceDay}") &&
+    progress.account.recovery.lastConfirmed === ${graceDay}`, '첫 유예 직접 닫기 저장');
+  assert.equal(saved.account.recovery.remaining, 5);
+  assert.equal(saved.account.recovery.events.filter(event => event.kind === 'grace').length, 1);
+  await reload();
+  await waitFor(exists(sleepButton), '유예는 다시 닫지 않아도 저녁으로 복귀');
+  assert.equal(await browser.eval(`Boolean(${query('.settle-modal')})`), false);
+  assert.deepEqual((await browser.eval(stored)).account.recovery, saved.account.recovery);
+  return actual;
+}
+
+async function checkSnapshotLabels(confirmed, capture) {
+  const prefix = confirmed ? '정리 전 ' : '';
+  const totalName = prefix + '총자산';
+  const holdingsName = prefix + '보유 종목 등락';
+  const body = '.settle-modal .body';
+  const holdings = `[...${query(body)}.querySelectorAll('.settle-group > .lab')]
+    .find(label => label.innerText === ${JSON.stringify(holdingsName)})`;
+  assert.equal(await browser.eval(`${query(body + ' .settle-total > .sub')}?.innerText`), totalName);
+  assert.ok(await browser.eval(`Boolean(${holdings})`), holdingsName);
+  if (!confirmed) return;
+  const visible = await browser.eval(`(() => {
+    const body = ${query(body)};
+    const total = body.querySelector('.settle-total > .sub');
+    const holding = ${holdings};
+    const scroll = body.getBoundingClientRect();
+    const heading = holding.getBoundingClientRect();
+    const scale = scroll.height / body.offsetHeight;
+    body.scrollTop += (heading.top - scroll.top) / scale - body.clientHeight / 2;
+    const modal = body.closest('.settle-modal').getBoundingClientRect();
+    const boxes = [total, holding].map(label => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const r = range.getBoundingClientRect();
+      return r.left >= scroll.left - 1 && r.right <= scroll.right + 1 &&
+        r.top >= scroll.top - 1 && r.bottom <= scroll.bottom + 1;
+    });
+    const footer = document.querySelector('.settle-btns button').getBoundingClientRect();
+    const footerHit = document.elementFromPoint(footer.x + footer.width / 2, footer.y + footer.height / 2);
+    return { boxes, horizontal: body.scrollWidth <= body.clientWidth + 1,
+      modal: modal.top >= 0 && modal.bottom <= innerHeight + 1,
+      footer: footer.bottom <= innerHeight && Boolean(footerHit?.closest('.settle-btns')) };
+  })()`);
+  assert.deepEqual(visible, { boxes: [true, true], horizontal: true, modal: true, footer: true }, '정리 전 기록이 본문 안에 읽히고 닫기에 닿음');
+  if (capture) await shot(capture + '-snapshot-labels');
+  await browser.eval(`${query(body)}.scrollTo({ top: 0, behavior: 'instant' }); true`);
+}
+
+async function confirmBankruptcy(fixtures, capture = '67-bankruptcy') {
+  await resume(fixtures.preview);
+  const selector = await showPanel('preview');
+  const { before, liquidated, adjusted, remaining } = fixtures.expected;
+  assert.equal((await browser.eval(stored)).account.recovery.remaining, 1);
+  const expectedRows = [
+    ['정리 전 미납', won(before)], ['주식 정리', signed(liquidated)],
+    ['채무 조정', signed(adjusted)], ['남은 채무', won(remaining)],
+  ];
+  assert.deepEqual(await rows(selector), expectedRows);
+  await checkSnapshotLabels(false);
+  await shot(capture + '-preview');
+  await waitFor(`${settlementCues} === 1`, '마지막 유예 결산 효과음 한 번');
+  await tap('.settle-btns button', '정리 내역 확인');
+  const result = await showPanel('bankrupt');
+  assert.deepEqual(await rows(result), expectedRows);
+  const saved = await saveWith('progress.account.recovery.phase === "repaying"', '파산 확정 저장');
+  const matches = entry => entry.kind === 'recoveryAdjustment' || entry.kind === 'sell';
+  const entries = saved.account.ledger.filter(matches);
+  assert.equal(saved.account.cash, -remaining);
+  assert.deepEqual(saved.account.holdings, {});
+  assert.deepEqual(entries.map(entry => [entry.kind, entry.amount]), [['sell', liquidated], ['recoveryAdjustment', adjusted]]);
+  assert.equal(saved.account.recovery.events.filter(event => event.kind === 'bankrupt').length, 1);
+  await shot(capture + '-result');
+  await checkSnapshotLabels(true, capture);
+  assert.equal(await browser.eval(settlementCues), 1, '정리 확정 때 같은 결산 효과음 반복 없음');
+  await reload();
+  await showPanel('bankrupt');
+  assert.deepEqual(await rows(result), expectedRows, '정리 결과를 읽기 전에 재접속해도 같은 금액 표시');
+  await checkSnapshotLabels(true);
+  assert.equal(await browser.eval(settlementCues), 0, '같은 결산은 새로고침 뒤 효과음 반복 없음');
+  assert.deepEqual((await browser.eval(stored)).account.ledger.filter(matches), entries, '재접속 중 파산과 조정 중복 방지');
+  await dismissSettlement();
+  const day = saved.play.clock.game.day;
+  const dismissed = await saveWith(`progress.play.seen.includes("settle:${day}")`, '파산 보고 닫기 저장');
+  assert.deepEqual(dismissed.account.ledger.filter(matches), entries);
+  return dismissed;
+}
+
+async function verifyEveningOptions() {
+  await waitFor(exists(action('budgetWeek')), '두 저녁 행동 선택지');
+  assert.match(await browser.eval(`${query(action('shopShift'))}.innerText`), /120분.*\+8만 원/s);
+  assert.match(await browser.eval(`${query(action('budgetWeek'))}.innerText`), /30분.*7일간 하루 1만 원 절약.*유료 경마/s);
+  await fit(actions, 'button, button strong, button span');
+  const bounds = await orderedButtons([action('shopShift'), action('budgetWeek'), sleepButton]);
+  await shot('67-evening-actions');
+  return bounds;
+}
+
+async function verifyAction(fixture, kind, minutes, amount, capture = '67-evening-') {
+  const { day, minute } = fixture.play.clock.game;
+  await tap(action(kind));
+  const result = `${actions} .recovery-evening-result[data-recovery-action="${kind}"]`;
+  await waitFor(exists(result), kind + ' 완료');
+  await fit(result, 'strong, span');
+  const receiptBounds = await browser.eval(`(() => {
+    const receipt = ${query(result)};
+    const card = receipt.getBoundingClientRect();
+    const parent = receipt.parentElement.getBoundingClientRect();
+    return { card: [card.left, card.right], parent: [parent.left, parent.right] };
+  })()`);
+  assert.ok(receiptBounds.card.every((edge, index) => Math.abs(edge - receiptBounds.parent[index]) <= 1),
+    '완료 영수증 좌우 여백: ' + JSON.stringify(receiptBounds));
+  const saved = await saveWith(`progress.account.ledger.some(entry => entry.kind === "${kind}")`, kind + ' 장부 저장');
+  assert.deepEqual(saved.play.clock.game, { day, minute: minute + minutes });
+  const entries = saved.account.ledger.filter(entry => ['shopShift', 'budgetWeek', 'designatedDrive'].includes(entry.kind));
+  assert.deepEqual(entries.map(entry => [entry.kind, entry.day, entry.minute, entry.amount]), [[kind, day, minute + minutes, amount]]);
+  assert.equal(saved.account.cash, fixture.account.cash + amount);
+  assert.deepEqual(saved.account.days.at(-1), fixture.account.days.at(-1), '20시 결산을 저녁 행동으로 다시 계산하지 않음');
+  assert.equal(await browser.eval(`document.querySelectorAll('${actions} button').length`), 0);
+  await orderedButtons([sleepButton]);
+  await shot(capture + kind);
+  if (kind === 'shopShift') await waitFor(`${shiftCues} === 1`, '가게 마감 효과음 한 번');
+  await reload();
+  await waitFor(exists(result), kind + ' 저장 뒤 재접속');
+  assert.equal(await browser.eval(`document.querySelectorAll('${actions} button').length`), 0, '같은 저녁 중복 선택 차단');
+  assert.equal(await browser.eval(shiftCues), 0, '가게 마감 영수증을 재확인할 때 같은 효과음 반복 없음');
+  assert.deepEqual((await browser.eval(stored)).account.ledger, saved.account.ledger);
+  return saved;
+}
+
+async function ledgerRow(tab, label, amount, screenshot) {
+  await openMenuTab();
+  await tap(`${assets} [id$="-${tab}-tab"]`);
+  const rows = `${assets} .nb-budget-details:not([hidden]) .nb-led`;
+  const findRow = `[...document.querySelectorAll(${JSON.stringify(rows)})]
+    .find(row => row.innerText.startsWith(${JSON.stringify(label)}))`;
+  const text = await waitFor(`(${findRow})?.innerText`, label + ' 장부 항목');
+  assert.ok(text.includes(amount), text);
+  await browser.eval(`(${findRow}).scrollIntoView({ block: 'nearest' }); true`);
+  await shot(screenshot);
+  await tap('.chapter-more [aria-label="메뉴 닫기"]');
+}
+
+async function wakeAfterSleep(day) {
+  await tap(sleepButton, '잠자기');
+  await waitFor(`${query('.hud .clock .crow .t14')}?.innerText === '07:00'`, '잠자기 뒤 07시 아침', 18_000);
+  return saveWith(`progress.play.clock.game.day === ${day} && progress.play.clock.game.minute === 420`, '아침 저장');
+}
+
+async function passTime(clock, minute) {
+  const elapsed = clock.real - real + (minute - clock.game.minute) * clock.msPerMinute / clock.speed;
+  await browser.eval(`sessionStorage.recoveryFixtureElapsed = ${elapsed}`);
+  const displayed = [Math.floor(minute / 60), minute % 60].map(n => String(n).padStart(2, '0')).join(':');
+  await waitFor(`${query('.hud .clock .crow .t14')}?.innerText === "${displayed}"`, displayed + ' 시계');
+}
+
+async function openStock(stock) {
+  if (!await browser.eval(exists('.sheet.open .tabs'))) await tap(assetStrip);
+  await tap('.sheet.open .tabs button', '발견');
+  const list = '.discover-list:not([hidden])';
+  await tap(list + ' input[type="search"]');
+  await browser.send('Input.insertText', { text: stock.name });
+  await browser.eval('document.activeElement?.blur()');
+  await waitFor(`${query(list + ' button.row .nm .t11')}?.innerText === ${JSON.stringify(stock.name)}`, stock.name + ' 검색');
+  await tap(list + ' button.row');
+  await waitFor(`${query('.stock-detail .bar .nm .t11b')}?.innerText === ${JSON.stringify(stock.name)}`, stock.name + ' 상세');
+}
+
+async function verifyFirstRebuy(fixture) {
+  phase = '67세 소액 채무 파산 및 가게 마감';
+  await browser.eval("localStorage.removeItem('stuck-again-today-chapters:sound')");
+  const bankrupt = await confirmBankruptcy(fixture, '67-rebuy-bankruptcy');
+  assert.equal(bankrupt.account.cash, -15_000);
+  const paid = await verifyAction(bankrupt, 'shopShift', 120, 80_000, '67-rebuy-evening-');
+  assert.equal(paid.account.cash, 65_000);
+  assert.equal(paid.account.recovery.phase, 'repaying');
+
+  phase = '67세 정규장 매수 제한';
+  const day = paid.play.clock.game.day + 1;
+  const nextMorning = await wakeAfterSleep(day);
+  assert.ok(nextMorning.account.cash > 0);
+  assert.equal(nextMorning.account.recovery.phase, 'repaying');
+  await passTime(nextMorning.play.clock, 540);
+  const stock = fixture.cheapest;
+  await openStock(stock);
+  const buyButton = '.stock-detail .acts button:last-child';
+  assert.ok(await browser.eval(`${query(buyButton)}?.disabled`), '현금이 양수이고 정규장이어도 결산 전 매수 제한');
+  assert.match(await browser.eval(`${query('.stock-detail [role="status"]')}.innerText`), /미납을 갚고 결산을 마치면 매수/);
+  await shot('67-rebuy-blocked');
+  await tap('.stock-detail [aria-label="종목 목록으로"]');
+  await tap('.sheet.open [aria-label="주식 닫기"]');
+
+  phase = '67세 상환 완료 결산';
+  await passTime(nextMorning.play.clock, 1200);
+  await showPanel('recovered');
+  await shot('67-rebuy-cleared');
+  await dismissSettlement();
+  const recovered = await saveWith(`progress.play.seen.includes("settle:${day}") && progress.account.recovery.phase === "recovered"`,
+    '상환 완료 결산 저장');
+  assert.equal(recovered.account.recovery.firstRebuy, false);
+
+  phase = '67세 첫 재매수 체결·저장';
+  const buyMorning = await wakeAfterSleep(fixture.buyAt.day);
+  await passTime(buyMorning.play.clock, fixture.buyAt.minute);
+  await openStock(stock);
+  assert.ok(buyMorning.account.cash >= stock.price, '실제 가게 수입으로 1주 살 수 있음');
+  await tap(buyButton, '매수');
+  await tap('.trade-order input');
+  await browser.send('Input.insertText', { text: '1' });
+  await tap('.trade-order .acts button', '1주 매수');
+  await waitFor(`${query('.trade-done')}?.innerText.includes('1주를 매수했어요')`, '현금 매수 영수증');
+  assert.match(await browser.eval(`${query('.trade-done')}.innerText`), new RegExp(won(stock.price)));
+  await shot('67-rebuy-receipt');
+  await tap('.trade-done .acts button', '확인');
+  const bought = await saveWith('progress.account.recovery.firstRebuy', '첫 재매수 저장');
+  const entries = bought.account.ledger.filter(entry => entry.kind === 'buy' && entry.day === fixture.buyAt.day);
+  assert.deepEqual(entries.map(entry => [entry.stock, entry.qty, entry.price]), [[stock.id, 1, stock.price]]);
+  assert.equal(bought.account.holdings[stock.id]?.qty, 1);
+  assert.equal(bought.account.cash, buyMorning.account.cash - stock.price);
+  const events = bought.account.recovery.events;
+  assert.deepEqual(events.slice(-2).map(event => event.kind), ['recovered', 'rebuy']);
+  assert.equal(events.filter(event => event.kind === 'rebuy').length, 1);
+  await reload();
+  assert.deepEqual((await browser.eval(stored)).account.recovery.events, events, '재접속 후 첫 재매수 한 번만 저장');
+  console.log(`${size} · 15,000원 채무 → 가게 +80,000원 → 상환 결산 → ${stock.name} ${won(stock.price)} 1주 재매수 통과`);
+  return { debt: 15_000, afterWork: paid.account.cash, stock, events: events.slice(-2) };
+}
+
+async function verifyMutedGrace(fixtures) {
+  await resume(fixtures.plan);
+  await openMenuTab('settings', '설정');
+  await tap('.chapter-more [role="group"][aria-label="효과음"] button', '끔');
+  await waitFor(`localStorage.getItem('stuck-again-today-chapters:sound') === 'off'`, '효과음 끔 저장');
+  await resume({ ...fixtures.grace, runId: fixtures.grace.runId + '-muted' });
+  await showPanel('grace');
+  await shot('67-grace-muted');
+  assert.equal(await browser.eval(settlementCues), 0, '효과음 끔에서 위기 결산 소리 없음');
+}
+
+async function sleepAndCheckBudget(saved) {
+  const next = saved.play.clock.game.day + 1;
+  await wakeAfterSleep(next);
+  const actual = await saveWith(`progress.play.clock.game.day === ${next} && progress.account.recovery.saved === 10000`, '다음 날부터 생활비 1만 원 절약');
+  assert.deepEqual(actual.account.ledger.filter(entry => entry.saved).map(entry => [entry.kind, entry.saved]), [['living', 10_000]]);
+  await shot('67-budget-next-day');
+  await ledgerRow('expense', '생활비', '10,000원 절약', '67-budget-ledger');
+}
+
+try {
+  source = await createServer({
+    mode: 'chapters', logLevel: 'error', cacheDir: resolve('out/life-recovery/integrated/vite-recovery-play'),
+    server: { host, port: await freePort(), strictPort: true, hmr: false, ws: false, watch: null },
+    plugins: [{ name: 'recovery-fixture-page', configureServer(vite) {
+      vite.middlewares.use('/fixture', (_request, response) => {
+        response.setHeader('Content-Type', 'text/html');
+        response.end('<!doctype html><title>재기 검수</title>');
+      });
+    } }],
+  });
+  await source.listen();
+  const debugPort = await freePort();
+  browser = await launch({ port: debugPort });
+  const browserVersion = (await browser.send('Browser.getVersion')).product;
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(${observeAudio})(); Date.now = () => ${real} + Number(sessionStorage.recoveryFixtureElapsed ?? 0);`,
+  });
+  await navigate(source.resolvedUrls.local[0] + 'fixture');
+  const fixtures = await browser.eval(`(${recoveryFixtures})(${real})`);
+  if (!process.env.RECOVERY_SITE) {
+    app = await preview({ mode: 'chapters', logLevel: 'error', build: { outDir: build },
+      preview: { host, port: await freePort(), strictPort: true } });
+  }
+  site = new URL(process.env.RECOVERY_SITE ?? app.resolvedUrls.local[0]).href;
+  await isolateNetwork();
+  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  for (const [width, height] of viewports) {
+    size = `${width}x${height}`;
+    await navigate(new URL('/__recovery_fixture__', site).href);
+    await browser.eval(`localStorage.removeItem('stuck-again-today-chapters:first-cues');
+      localStorage.removeItem('stuck-again-today-chapters:sound');`);
+    await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+    if (rebuyOnly) {
+      report.push({ size, rebuy: await verifyFirstRebuy(fixtures.rebuy) });
+      continue;
+    }
+    phase = '55세 자산';
+    const plan = await planAt55(fixtures);
+    phase = '67세 미납 결산';
+    const grace = await openGrace(fixtures);
+    phase = '67세 마지막 유예 → 파산';
+    const bankrupt = await confirmBankruptcy(fixtures);
+    phase = '67세 가게 마감';
+    const bounds = await verifyEveningOptions();
+    const shift = await verifyAction(bankrupt, 'shopShift', 120, 80_000);
+    await ledgerRow('income', '가게 마감', '+80,000원', '67-shop-ledger');
+    phase = '67세 일주일 절약과 잠자기';
+    await resume(bankrupt);
+    const budget = await verifyAction(bankrupt, 'budgetWeek', 30, 0);
+    await sleepAndCheckBudget(budget);
+    phase = '효과음 끔';
+    await verifyMutedGrace(fixtures);
+    const rebuy = width === 390 ? await verifyFirstRebuy(fixtures.rebuy) : undefined;
+    report.push({ size, plan, grace, rebuy, bankruptcy: fixtures.expected, eveningBounds: bounds,
+      shift: shift.play.clock.game, budget: budget.play.clock.game, audio: 'Web Audio 재생·중복 방지·끔 검사 통과' });
+    console.log(`${size} · 자산 예상액, 결산·파산 복귀, 저녁 행동·장부·잠자기·오디오 통과`);
+  }
+  assert.deepEqual(network.errors, []);
+  const exceptions = browser.logs.filter(line => line.startsWith('EXCEPTION:'));
+  assert.deepEqual(exceptions, [], '처리되지 않은 브라우저 예외');
+  const entry = await browser.eval("document.querySelector('script[type=module][src]')?.src");
+  await mkdir(shots, { recursive: true });
+  await writeFile(resolve(shots, 'summary.json'), JSON.stringify({
+    site, entry, browserVersion, debugPort, fixtureOrigin: source.resolvedUrls.local[0], report, layoutIssues,
+    isolatedRequests: network.blocked,
+  }, null, 2));
+  phase = '전체 크기 배치';
+  assert.equal(layoutIssues.length, 0, layoutIssues.map(issue => `${issue.size} ${issue.reason}`).join(', '));
+  console.log(`캡처 ${shots}`);
+} catch (error) {
+  await browser?.shot(resolve(shots, `${size ?? 'init'}-failure.png`)).catch(() => {});
+  throw new Error(`${size ?? ''} ${phase}: ${error.message}`, { cause: error });
+} finally {
+  browser?.close();
+  await Promise.all([source?.close(), app && new Promise(resolve => {
+    app.httpServer.close(resolve);
+    app.httpServer.closeAllConnections();
+  })]);
+}

@@ -48,7 +48,7 @@ function resolveChapterMarket(market: ChapterMarket, holidays: typeof HOLIDAYS) 
   if (calendar.dateOf(0) !== startDate) throw new RangeError('Market start date is closed');
   const entryDay = calendar.indexOf(entryDate);
   if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
-  return { calendar, entryDay, balanced, scheduled };
+  return { calendar, entryDay, balanced, scheduled, stockMoodHalfLife: series?.stockMoodHalfLife };
 }
 
 /** 녹화한 시장도 실제 플레이와 동일한 버전의 거래일을 사용한다. */
@@ -59,13 +59,14 @@ export function chapterMarketCalendar(market: ChapterMarket): Calendar {
 /** 저장한 장의 설정과 현재 자료가 일치할 때만 거래에 쓸 세계를 연다. */
 export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, saved?: ChapterCheckpoints) {
   const { dataVersion } = market;
-  const { calendar, entryDay, balanced, scheduled } = resolveChapterMarket(market, holidays);
+  const { calendar, entryDay, balanced, scheduled, stockMoodHalfLife } = resolveChapterMarket(market, holidays);
+  const balance = stockMoodHalfLife === undefined ? CHAPTER_VOLATILITY : { ...CHAPTER_VOLATILITY, stockMoodHalfLife };
   const world = new World({
     seed: market.seed, calendar,
     events: scheduled
       ? createEventSource([...EVENTS, ...scheduled.templates], 'barClose', true, scheduled.schedule)
       : createEventSource(undefined, 'barClose', balanced),
-    balance: balanced ? CHAPTER_VOLATILITY : undefined,
+    balance: balanced ? balance : undefined,
   });
   if (saved) {
     const days = checkpointDays(entryDay);

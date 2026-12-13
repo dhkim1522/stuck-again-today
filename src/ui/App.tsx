@@ -13,6 +13,7 @@ import { TIME } from '../data/time.ts';
 import type { SoundId } from '../data/sounds.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceChoice, RaceResult } from '../data/weekendRace.ts';
+import { budgetCoversRace, type RecoveryEvening as EveningAction } from '../engine/recovery.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { designatedDriveReceipt } from '../engine/designatedDriver.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -50,6 +51,8 @@ import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
 import { canDriveTonight } from './designatedDriver.ts';
+import { RecoveryEvening } from './RecoveryEvening.tsx';
+import { canChooseRecoveryEvening, canReviewRecoveryClose, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { DesignatedDriverOffer, DesignatedDriverReceipt, DesignatedDriverScene } from './DesignatedDriver.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -970,9 +973,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const [fork, setFork] = useState<ForkShown | null>(null);
   const [choice, setChoice] = useState<
     | { receipt: ChoiceReceipt; phase: 'arrival' | 'payment'; start: number }
-    | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string }
+    | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string; completionCue?: string }
     | null
   >(null);
+  const [recoverySaving, setRecoverySaving] = useState(false);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
     if (!document.hidden && !away && !anim && !choice && !raceOpen && !driveBusy) touch(game, t);
@@ -980,9 +984,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
+  const audioKey = `${audioRunId ?? game.account.startDay}:${game.life?.chapter ?? 0}`;
   useLayoutEffect(() => {
-    if (settle) playOnce('settle', `settle:${audioRunId ?? game.account.startDay}:${game.life?.chapter ?? 0}:${settle.day}`);
-  }, [settle, audioRunId, game]);
+    if (!settle) return;
+    const crisis = game.account.recovery && settle.cash < 0 && settle.total <= 0 &&
+      (game.account.recovery.phase !== 'repaying' ||
+        recoveryCloseEvent(game, settle)?.kind === 'bankrupt');
+    playOnce(crisis ? 'recoverySettle' : 'settle', `settle:${audioKey}:${settle.day}`);
+  }, [settle, audioKey, game]);
   const beforeSettlement = useRef<HTMLElement | null>(null);
   const restoreSettlementFocus = useRef(false);
   const sceneControls = useRef<HTMLDivElement>(null);
@@ -1015,7 +1024,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   useEffect(() => {
     if (missedCareerFact(game, t) || bundleMissedFacts(game, t).length) void save(game);
   }, [game, t]);
-  const guideCovered = weekendOpen || raceOpen || driveBusy || storyOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
+  const guideCovered = weekendOpen || raceOpen || driveBusy || recoverySaving || storyOpen || choice || anim || away || shown || card || settle || fork || askNotify || cardPv || join || note || settings || fw || chapterPanel || coaching || ffShow;
   const viewingStock = open && view.kind === 'stock';
   // 폰을 연 횟수
   useEffect(() => {
@@ -1046,7 +1055,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   }, [game]);
   useEffect(() => {
     const visibility = () => {
-      if (raceOpen || raceSummaryOpen || game.designatedDrive || game.confirmingDesignatedDrive) return;
+      if (raceOpen || raceSummaryOpen || deciding.current || game.designatedDrive || game.confirmingDesignatedDrive) return;
       if (document.hidden) {
         save(game);
         return;
@@ -1056,7 +1065,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     document.addEventListener('visibilitychange', visibility);
     return () => document.removeEventListener('visibilitychange', visibility);
   }, [game, raceOpen, raceSummaryOpen, returnToCurrentTime]);
-  const sceneBusy = !!(weekendOpen || raceOpen || driveBusy || choice || anim || away || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
+  const sceneBusy = !!(weekendOpen || raceOpen || driveBusy || recoverySaving || choice || anim || away || open || note || settings || fw || chapterPanel || shown || alert || card || settle || fork || askNotify || cardPv || join || ffShow || readyNews.length);
   const nextLife = nextCard(game, t, chapterEdition);
   const showLifeAlert = (card: CardShown) => {
     const key = lifeCardKey(card);
@@ -1068,7 +1077,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     });
     return true;
   };
-  const followUp = t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined;
+  const followUp = (t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined) ??
+    recoveryMorning(game, t);
   const followUpId = `life-follow-up:${t.day}`;
   const sawFollowUp = game.seen.includes(followUpId) || game.seen.includes(`dinner-follow-up:${t.day}`);
   const [followUpDay, setFollowUpDay] = useState<number | null>(null);
@@ -1153,7 +1163,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || exitConfirmOpen || weekendOpen || raceOpen || driveBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || exitConfirmOpen || weekendOpen || raceOpen || driveBusy || recoverySaving || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
     // Reopen articles from older saves until dismissed, even after a reload.
     const arrival = game.dailyArrival;
     if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
@@ -1246,10 +1256,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       });
       return;
     }
+    const priorBankruptcy = unreadBankruptcyClose(game, t);
     const showSettlement = () => {
-      const record = dueSettlement(game, t, crossedSettlement.current);
+      const record = priorBankruptcy ?? dueSettlement(game, t, crossedSettlement.current);
       if (!record) return false;
-      crossedSettlement.current = undefined;
+      if (!priorBankruptcy || record.day === crossedSettlement.current?.day) crossedSettlement.current = undefined;
       if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setSettle(record);
       return true;
@@ -1298,6 +1309,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       return true;
     };
     const deadline = game.life?.deadline;
+    if (priorBankruptcy && !ordering && !note && !settings && !fw && !chapterPanel && !ffShow) {
+      showSettlement();
+      return;
+    }
     const paused = !!deadline && !!(note || settings || fw || chapterPanel || ffShow || compareTime(now(game), deadline) >= 0);
     const showPopup = { settlement: showSettlement, story: showStory, news: showNews, life: showLife };
     for (const popup of scheduledPopupOrder(deadline && {
@@ -1446,8 +1461,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const place = rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
-  const canDrive = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
-    !activeGuide && !coaching && canDriveTonight(game, t);
+  const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
+    !activeGuide && !coaching;
+  const canDrive = freeEvening && canDriveTonight(game, t);
+  const eveningOptions: readonly EveningAction[] = retired ? ['shopShift', 'budgetWeek'] : game.account.cash < 0 ? ['budgetWeek'] : [];
+  const recoveryActions = freeEvening ? eveningOptions.filter(action => canChooseRecoveryEvening(game, t, action)) : [];
+  const recoveryResult = freeEvening ? sameEveningResult(game, t) : undefined;
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(프리장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
   const life = game.life;
@@ -1524,7 +1543,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     };
     const id = window.setTimeout(() => {
       if (!destination || document.hidden) {
-        if (choice.phase === 'clock' && choice.receipt.cash > 0) play('income');
+        if (choice.phase === 'clock' && choice.receipt.cash > 0) {
+          if (choice.completionCue) playOnce('income', choice.completionCue);
+          else play('income');
+        }
         setChoice(null);
         return;
       }
@@ -1767,7 +1789,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     }
   };
   const sleepNow = () => {
-    if (game.designatedDrive || game.confirmingDesignatedDrive) return;
+    if (deciding.current || game.designatedDrive || game.confirmingDesignatedDrive) return;
     const at = now(game);
     if (at.day !== t.day) return;
     setFocusRacePlace(false);
@@ -1775,7 +1797,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     else startSleep();
   };
   const takeDesignatedDrive = async () => {
-    if (!canDrive || !game.commands || driveSaving) return;
+    if (!canDrive || !game.commands || driveSaving || deciding.current) return;
+    deciding.current = true;
     setDriveSaving(true);
     try {
       const receipt = await game.commands.drive(t.day);
@@ -1785,6 +1808,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       setDriving(!reducedMotion());
       setDriveReceipt(receipt);
     } finally {
+      deciding.current = false;
       setDriveSaving(false);
     }
   };
@@ -1944,7 +1968,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const showReceipt = (result: ChoiceReceipt) => {
+  const showReceipt = (result: ChoiceReceipt, completionCue?: string) => {
     if (result.minutes && !firstDayPhase) {
       const fresh = newsDuringChoice(watched.current, result.to, game.world);
       if (fresh.length) enqueueNews(fresh);
@@ -1953,12 +1977,43 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     watched.current = result.to;
     if (result.minutes && !reducedMotion()) {
       const { sceneName: scene, opt, place } = live.current;
-      setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place });
+      setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place, completionCue });
     } else if (result.cash < 0) {
       setChoice({ receipt: result, phase: result.minutes ? 'arrival' : 'payment', start: performance.now() });
       if (!result.minutes) play('payment');
-    } else if (result.cash > 0) play('income');
+    } else if (result.cash > 0) {
+      if (completionCue) playOnce('income', completionCue);
+      else play('income');
+    }
     setT(result.to);
+  };
+  const reviewRecoveryClose = async (record: DayRecord): Promise<'dismiss' | 'showResult' | 'retry'> => {
+    const at = now(game);
+    if (deciding.current || document.hidden) return 'retry';
+    if (!game.commands || !canReviewRecoveryClose(game, at, record.day)) return 'dismiss';
+    deciding.current = true;
+    try {
+      const saved = await game.commands.confirmRecoveryClose(record.day);
+      if (!saved) return 'retry';
+      setT(tick(game));
+      return recoveryCloseEvent(game, record)?.kind === 'bankrupt' ? 'showResult' : 'dismiss';
+    } finally {
+      deciding.current = false;
+    }
+  };
+  const takeRecoveryEvening = async (action: EveningAction) => {
+    if (deciding.current || decidingStory.current || document.hidden || !game.commands || !recoveryActions.includes(action)) return;
+    deciding.current = true;
+    setRecoverySaving(true);
+    try {
+      const receipt = await game.commands.recoveryEvening(t.day, action);
+      if (!receipt) return;
+      restoreSleepFocus.current = true;
+      showReceipt(receipt, `recovery-work:${audioKey}:${receipt.to.day}`);
+    } finally {
+      deciding.current = false;
+      setRecoverySaving(false);
+    }
   };
   useLayoutEffect(() => () => { deciding.current = false; }, [game]);
   const clearLifeAlert = (key: string) => {
@@ -2121,9 +2176,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     setCard({ ...sample, preview: true });
   };
 
-  const playBlocked = !!choice || weekendOpen || storyOpen || raceSummaryOpen || driveBusy;
+  const eveningRecovery = (recoveryActions.length > 0 || recoveryResult) &&
+    <RecoveryEvening actions={recoveryActions} result={recoveryResult}
+      budgetStart={game.account.recovery?.budgetStart} onChoose={action => void takeRecoveryEvening(action)} />;
+  const sleepAction = <SceneActionButton ref={sleepButton} onClick={sleepNow}>잠자기</SceneActionButton>;
+  const playBlocked = !!choice || weekendOpen || storyOpen || raceSummaryOpen || driveBusy || recoverySaving;
   const summaryOpen = !!away && !anim;
   const settlementCovered = playBlocked || summaryOpen || !!shown || !!cardPv;
+  useLayoutEffect(() => {
+    if (playBlocked || !restoreSleepFocus.current || !sleepButton.current) return;
+    restoreSleepFocus.current = false;
+    sleepButton.current.focus({ preventScroll: true });
+  }, [playBlocked]);
   useEffect(() => {
     if (!chapterEdition || settle || !restoreSettlementFocus.current) return;
     // 열릴 차례인 팝업과 같은 화면 갱신에서 초점이 뒤의 조작으로 옮겨 가지 않게 한다.
@@ -2161,7 +2225,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 사진 나들이를 놓쳐요.');
     if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
     if (weekendActivities.some(plan => plan.romanceAppointment)) appointmentNotices.push('베팅하거나 관전하면 이번 주말 만남에 가지 않아요.');
-    return <WeekendRace cash={game.account.cash} appointmentNotices={appointmentNotices}
+    return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)} appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }
 
@@ -2245,12 +2309,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
           </div>
         )}
       </div>
-      {canSleep && (
-        <SceneActionButton ref={sleepButton} onClick={sleepNow}>
-          잠자기
-        </SceneActionButton>
-      )}
-      {canDrive && <DesignatedDriverOffer rain={cond.weather === 'rain'} onTake={() => void takeDesignatedDrive()} />}
+      {canSleep && (eveningRecovery
+        ? <div className="recovery-night-actions">
+            {canDrive ? <DesignatedDriverOffer rain={cond.weather === 'rain'} onTake={() => void takeDesignatedDrive()}>
+              {eveningRecovery}
+            </DesignatedDriverOffer> : eveningRecovery}
+            {sleepAction}
+          </div>
+        : sleepAction)}
+      {canDrive && !eveningRecovery && <DesignatedDriverOffer rain={cond.weather === 'rain'} onTake={() => void takeDesignatedDrive()} />}
       {canWork && (
         <SceneActionButton className={life && game.commands && !ffShow ? 'work daily-work' : 'work'} onClick={() => goWork()}>
           {workLabel}
@@ -2387,11 +2454,13 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
           t={t}
           rec={settle}
           covered={settlementCovered}
+          onReview={canReviewRecoveryClose(game, t, settle.day) ? () => reviewRecoveryClose(settle) : undefined}
           onClose={() => {
             if (firstDayPhase) {
               setFirstDayPhase(game, undefined);
               track('firstday-done');
             }
+            if (game.unreadRecoveryClose?.day === settle.day) game.unreadRecoveryClose = undefined;
             markSeen(game, `settle:${settle.day}`);
             track('settle');
             // 첫날 따라 하기: 산 뒤 처음 본 결산을 닫았다

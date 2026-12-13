@@ -1,3 +1,4 @@
+import { budgetCoversRace } from './recovery.ts';
 import { TIME } from '../data/time.ts';
 import { RACE_HORSES, RACE_STAKES, type RaceChoice, type RaceResult } from '../data/weekendRace.ts';
 import { addFlow, type Account, type GameWorld } from './account/state.ts';
@@ -41,7 +42,7 @@ export function raceWeekendWindow(account: Account, world: GameWorld, at: GameTi
 
 /** The race belongs to this market and weekend. Choice, stake and click time cannot change the field. */
 export function settleWeekendRace(account: Account, world: GameWorld, from: GameTime, choice: RaceChoice): RaceResult | undefined {
-  if (!validRaceChoice(choice) || (choice.stake > 0 && account.cash < choice.stake)) return;
+  if (!validRaceChoice(choice) || (choice.stake > 0 && (account.cash < choice.stake || budgetCoversRace(account, world, from)))) return;
   const rng = Rng.of(world.seed, world.calendar.dateOf(from.day), 'weekend-race-v1');
   const field = [...RACE_HORSES];
   const order: RaceResult['order'] = [];

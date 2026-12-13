@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import freeMorning from '../assets/ending/freeMorning.webp';
 import { Icon } from './art.tsx';
-import { lifeStoryEnding, lifeStoryTimeline } from './lifeStoryEnding.ts';
+import { lifeStoryEnding, lifeStoryTimeline, ordinaryEndingMemory } from './lifeStoryEnding.ts';
 import { ChapterRanking } from './ChapterRanking.tsx';
 import { tone, won } from './format.ts';
 import { useMusic } from './music.ts';
+import { recoveryEnding, recoveryTimeline } from './recoveryMemories.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterEnding.css';
 
@@ -43,7 +44,9 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
   const heading = useRef<HTMLHeadingElement>(null);
   const lastChapter = record.chapters.at(-1);
   const ages = `${record.chapters[0]?.age ?? 29}세부터 ${lastChapter?.age ?? 67}세까지`;
-  const memory = lifeStoryEnding(record.facts);
+  const lifeMemory = lifeStoryEnding(record.facts);
+  const financialMemory = record.recovery && recoveryEnding(record.recovery, record.finalCash);
+  const memory = lifeMemory === ordinaryEndingMemory && financialMemory ? financialMemory : lifeMemory;
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -92,7 +95,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
 
   const story = step === 'story';
   const totalProfit = record.chapters.reduce((total, chapter) => total + chapter.investmentProfit, 0);
-  const facts = lifeStoryTimeline(record.facts);
+  const facts = lifeStoryTimeline([...record.facts, ...recoveryTimeline(record.recovery)]);
   if (rankingOpen && rankingBase) return <ChapterRanking base={rankingBase} runId={record.runId} onBack={() => {
     returnFromRanking.current = true;
     setRankingOpen(false);
@@ -125,6 +128,7 @@ export default function ChapterEnding({ record, onDone, initialStep = 'scene', r
                     <RecordDate date={chapter.date} />
                   </div>
                 )}
+                {chapter.chapter === lastChapter?.chapter && financialMemory && <p className="life-ending-recovery-status">{financialMemory}</p>}
               </section>
             );
           })}

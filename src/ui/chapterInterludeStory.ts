@@ -1,5 +1,8 @@
 import { INTERLUDE_ART, INTERLUDE_CHAPTERS, INTERLUDE_CLIPS, type InterludeAge, type InterludeClip } from '../data/chapterInterludeClips.ts';
+import { recoveryStoryCopy } from '../data/recoveryStoryCopy.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
+import type { RecoveryState } from '../engine/recovery.ts';
+import { RECOVERY_STORY, recoveryInterludeFact } from './recoveryMemories.ts';
 
 export type InterludeShot = { text: string; still?: string; motion?: string; alt?: string; arrival?: true };
 
@@ -57,11 +60,12 @@ function shot({ text, art }: { text: string; art?: keyof typeof INTERLUDE_ART })
   return { text, ...(art ? INTERLUDE_ART[art] : {}) };
 }
 
-export function chapterInterludeShots(age: number, facts: readonly LifeFact[]): readonly [InterludeShot, InterludeShot, InterludeShot] {
+export function chapterInterludeShots(age: number, facts: readonly LifeFact[], recovery?: RecoveryState): readonly [InterludeShot, InterludeShot, InterludeShot] {
   const chapter = INTERLUDE_CHAPTERS[age as InterludeAge] ?? INTERLUDE_CHAPTERS[29];
   const first = shot(chapter.ordinary[0]);
   const second = shot(chapter.ordinary[1]);
   const arrival: InterludeShot = { ...shot(chapter.arrival), arrival: true };
+  if (age === 55 && recovery) arrival.text = recoveryStoryCopy.arrival;
   const records = new Map<string, LifeFact[]>();
   for (const fact of facts) {
     if (fact.age > age) continue;
@@ -93,14 +97,22 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[]): 
       byStory.set(clip.story, candidate);
     }
   }
-  const [primary, ...others] = [...byStory.values()].sort(byPriority);
+  const candidates = [...byStory.values()].sort(byPriority);
+  const memory = recoveryInterludeFact(age, recovery);
+  if (memory) {
+    const clip: InterludeClip = { id: memory.id, age: age as InterludeAge, area: 'home', story: RECOVERY_STORY,
+      priority: 1, outcome: { storyId: RECOVERY_STORY, ids: [memory.id] }, art: 'ledger', text: memory.text };
+    candidates.push({ clip, fact: memory });
+  }
+  const [primary, ...others] = candidates;
   if (!primary) return [first, second, arrival];
 
   const pairs = others.flatMap(other => {
     const ordered = orderedPair(primary, other);
-    return ordered ? [{ ordered, otherArea: primary.clip.area !== other.clip.area }] : [];
+    return ordered ? [{ ordered, otherArea: primary.clip.area !== other.clip.area, recovery: other.clip.story === RECOVERY_STORY }] : [];
   });
-  const pair = pairs.find(candidate => candidate.otherArea) ?? pairs[0];
+  const pair = pairs.find(candidate => candidate.otherArea && !candidate.recovery)
+    ?? pairs.find(candidate => !candidate.recovery) ?? pairs[0];
   if (pair) return [...pair.ordered, arrival];
 
   const featured = shot(primary.clip);

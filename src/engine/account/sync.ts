@@ -1,3 +1,4 @@
+import { budgetSaving } from '../recovery.ts';
 import { MONEY } from '../../data/money.ts';
 import { TIME } from '../../data/time.ts';
 import { compareTime, type GameTime } from '../clock.ts';
@@ -42,7 +43,8 @@ function morning(a: Account, world: GameWorld, day: number): void {
   missCards(a, day, m);
   chargeInterest(a, world, day);
   if (days > 0) {
-    addFlow(a, { day, minute: m, kind: 'living', amount: -life.livingPerDay * days, note: `${days}일치` });
+    const saved = budgetSaving(a, today, life.livingPerDay);
+    addFlow(a, { day, minute: m, kind: 'living', amount: -life.livingPerDay * days + saved, ...(saved ? { saved } : {}), note: `${days}일치` });
     a.livingPaidThrough = today;
   }
   const special = specialDaysOf(world.calendar, day, a.startDay);

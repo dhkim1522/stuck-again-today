@@ -1,0 +1,92 @@
+import { RECOVERY } from '../data/recovery.ts';
+import { RECOVERY_COPY as copy } from '../data/recoveryCopy.ts';
+import { recoveryStoryCopy as story } from '../data/recoveryStoryCopy.ts';
+import { TIME } from '../data/time.ts';
+import type { GameTime } from '../engine/clock.ts';
+import type { DayRecord } from '../engine/player.ts';
+import type { RecoveryEvent } from '../engine/recovery.ts';
+import { signedWon, won } from './format.ts';
+import type { Game } from './game.ts';
+import { canReviewRecoveryClose, previewRecoveryClose, recoveryCloseEvent } from './recoveryPlay.ts';
+import './recovery-settlement.css';
+
+interface SettlementNotice {
+  phase: 'shortfall' | 'grace' | 'preview' | 'bankrupt' | 'cleared' | 'repaying' | 'recovered';
+  title: string;
+  detail: string;
+  line?: string;
+  rows: [string, string][];
+}
+
+function bankruptcyRows(event: RecoveryEvent, before: number): SettlementNotice['rows'] {
+  return [
+    [copy.rows.before, `${won(before)}원`],
+    [copy.rows.sale, signedWon(event.liquidated ?? 0)],
+    [copy.rows.adjustment, signedWon(event.adjusted ?? 0)],
+    [copy.rows.remaining, `${won(event.amount)}원`],
+  ];
+}
+
+export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecord): SettlementNotice | undefined {
+  const state = game.account.recovery;
+  if (!state) return;
+  const event = recoveryCloseEvent(game, rec);
+  if (event?.kind === 'bankrupt') {
+    return {
+      phase: 'bankrupt', title: copy.bankrupt.title, detail: event.amount ? copy.bankrupt.detail : copy.bankrupt.noDebt,
+      line: event.amount ? story.interlude.bankrupt : story.timeline.bankrupt,
+      rows: bankruptcyRows(event, event.before ?? Math.max(0, -rec.cash)),
+    };
+  }
+  if (event?.kind === 'cleared' || event?.kind === 'recovered') {
+    const line = event.kind === 'recovered' ? story.interlude.recovered
+      : event.amount < 0 ? story.timeline.assetsCleared : story.timeline.cleared;
+    return { phase: event.kind, ...copy[event.kind], line, rows: [] };
+  }
+  if (rec.day !== at.day) return;
+  const money: SettlementNotice['rows'] = [
+    [copy.rows.unpaid, `${won(Math.max(0, -rec.cash))}원`],
+    [copy.rows.total, signedWon(rec.total)],
+  ];
+  if (state.phase === 'repaying') {
+    const remaining = Math.max(0, -game.account.cash);
+    return {
+      phase: 'repaying', title: copy.repaying.title,
+      detail: remaining ? copy.repaying.detail : copy.repaying.awaitingClose,
+      line: remaining ? story.ending.repaying : story.ending.repaidPending,
+      rows: [[copy.rows.remaining, `${won(remaining)}원`]],
+    };
+  }
+  if (rec.cash >= 0) return;
+  const finalDay = at.day === game.life?.deadline.day;
+  const reviewed = state.lastConfirmed === rec.day;
+  const eligible = canReviewRecoveryClose(game, at, rec.day);
+  const estimate = previewRecoveryClose(game, at, rec.day);
+  if (estimate) return {
+    phase: 'preview', ...copy.preview, rows: bankruptcyRows(estimate.event, estimate.before),
+  };
+  if ((eligible || reviewed || (finalDay && state.phase === 'grace')) && rec.total <= 0 && game.account.cash < 0) {
+    const remaining = state.remaining ?? RECOVERY.graceCloses;
+    const noMore = game.life?.age === 67 ? copy.grace.finalLife : copy.grace.finalDay;
+    return {
+      phase: 'grace', title: copy.grace.title,
+      detail: finalDay ? noMore : reviewed ? copy.grace.confirmed : state.phase === 'grace' ? copy.grace.detail : copy.grace.first,
+      line: state.phase === 'grace' ? story.ending.grace : undefined,
+      rows: [...money, [copy.rows.grace, `거래일 ${remaining}일`]],
+    };
+  }
+  if (at.minute >= TIME.afterClose && game.account.cash < 0) return {
+    phase: 'shortfall', title: copy.shortfall.title,
+    detail: finalDay ? copy.shortfall.finalDay : copy.shortfall.detail, rows: money,
+  };
+}
+
+export function RecoverySettlement({ notice }: { notice: SettlementNotice }) {
+  return <section className="recovery-settlement" data-phase={notice.phase} aria-labelledby="recovery-settlement-title">
+    <h3 id="recovery-settlement-title" tabIndex={-1}>{notice.title}</h3>
+    {notice.rows.length > 0 && <dl>
+      {notice.rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>}
+    <p>{notice.detail}</p>
+  </section>;
+}

@@ -1,5 +1,5 @@
 import { candidateMarket, lifeMarketSequences, sameMarket } from '../data/lifeMarkets.ts';
-export { firstMarket, lifeMarkets, nextLifeMarket } from '../data/lifeMarkets.ts';
+export { firstMarket, lifeMarkets, nextLifeMarket, recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import type { ChapterCheckpoints } from '../engine/chapterMarket.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';

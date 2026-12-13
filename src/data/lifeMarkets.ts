@@ -1,10 +1,11 @@
 import { ARRIVAL_TEST_MARKET } from './chapterMarkets.ts';
+import { RECOVERY_STOCK_MOOD_HALF_LIFE } from './chapterVolatility.ts';
 import { FIRST_CHAPTER } from './firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { HOLIDAYS } from './holidays.ts';
 import {
   FUNDING_LIFE_MARKET_SERIES_EVENTS, HEATWAVE_LIFE_MARKET_SERIES_EVENTS, LIFE_MARKET_SERIES_EVENTS, PACED_LIFE_MARKET_SERIES_EVENTS,
-  PREVIOUS_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents,
+  PREVIOUS_LIFE_MARKET_SERIES_EVENTS, RECOVERY_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents,
 } from './lifeMarketSeriesEvents.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from '../engine/checkpoints.ts';
@@ -13,8 +14,12 @@ function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVe
   return { seed, startDate, entryDate, dataVersion: chapterMarketVersion(seed, startDate, HOLIDAYS, balanced) };
 }
 
+function sameMarketWorld(a: ChapterMarket, b: ChapterMarket): boolean {
+  return a.seed === b.seed && a.startDate === b.startDate && a.dataVersion === b.dataVersion;
+}
+
 export function sameMarket(a: ChapterMarket, b: ChapterMarket): boolean {
-  return a.seed === b.seed && a.startDate === b.startDate && a.entryDate === b.entryDate && a.dataVersion === b.dataVersion;
+  return sameMarketWorld(a, b) && a.entryDate === b.entryDate;
 }
 
 export const firstMarket = withVersion(FIRST_CHAPTER);
@@ -45,11 +50,20 @@ function seriesProfileFor(chapter: LifeMarketSeriesEvents, index: number) {
 }
 
 // 같은 시세를 쓰는 장도 다음 장의 버전을 담아 시작한 판의 일정을 이어 간다.
-const seriesProfiles = LIFE_MARKET_SERIES_EVENTS.reduceRight<ReturnType<typeof seriesProfileFor>[]>((profiles, chapter, index) => {
-  const next = profiles[0];
-  const events = next ? { ...chapter, nextChapterVersion: next.market.dataVersion } : chapter;
-  return [seriesProfileFor(events, index), ...profiles];
-}, []);
+function linkedSeriesProfiles(chapters: readonly LifeMarketSeriesEvents[], stockMoodHalfLife?: number) {
+  return chapters.reduceRight<ReturnType<typeof seriesProfileFor>[]>((profiles, chapter, index) => {
+    const next = profiles[0];
+    const events = {
+      ...chapter,
+      ...(next && { nextChapterVersion: next.market.dataVersion }),
+      ...(stockMoodHalfLife !== undefined && { stockMoodHalfLife }),
+    };
+    return [seriesProfileFor(events, index), ...profiles];
+  }, []);
+}
+
+const seriesProfiles = linkedSeriesProfiles(LIFE_MARKET_SERIES_EVENTS);
+const recoverySeriesProfiles = linkedSeriesProfiles(RECOVERY_LIFE_MARKET_SERIES_EVENTS, RECOVERY_STOCK_MOOD_HALF_LIFE);
 
 const [firstChapter, secondChapter, ...laterChapters] = HEATWAVE_LIFE_MARKET_SERIES_EVENTS;
 const heatwaveSecondProfile = seriesProfileFor(secondChapter, 1);
@@ -63,22 +77,29 @@ const fundingSeriesProfiles = FUNDING_LIFE_MARKET_SERIES_EVENTS.map(seriesProfil
 const pacedSeriesProfiles = PACED_LIFE_MARKET_SERIES_EVENTS.map(seriesProfileFor);
 const previousSeriesProfiles = PREVIOUS_LIFE_MARKET_SERIES_EVENTS.map(seriesProfileFor);
 const allSeriesProfiles = [
-  ...seriesProfiles, ...heatwaveSeriesProfiles, ...fundingSeriesProfiles, ...pacedSeriesProfiles, ...previousSeriesProfiles,
+  ...seriesProfiles, ...recoverySeriesProfiles, ...heatwaveSeriesProfiles, ...fundingSeriesProfiles, ...pacedSeriesProfiles, ...previousSeriesProfiles,
 ];
-export const lifeMarkets = seriesProfiles.map(profile => profile.market);
+export const previousRetirementLifeMarkets = seriesProfiles.map(profile => profile.market);
+// 시세 분석과 이전 판 재생에서 사용하는 기존 이름.
+export const lifeMarkets = previousRetirementLifeMarkets;
+export const recoveryLifeMarkets = recoverySeriesProfiles.map(profile => profile.market);
 export const previousHeatwaveLifeMarkets = heatwaveSeriesProfiles.map(profile => profile.market);
 export const previousFundingLifeMarkets = fundingSeriesProfiles.map(profile => profile.market);
 export const previousPacedLifeMarkets = pacedSeriesProfiles.map(profile => profile.market);
 export const previousSeriesLifeMarkets = previousSeriesProfiles.map(profile => profile.market);
 export const lifeMarketSequences = [
-  lifeMarkets, previousHeatwaveLifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+  lifeMarkets, recoveryLifeMarkets, previousHeatwaveLifeMarkets, previousFundingLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
   previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets,
 ];
 
+/** 새 경제 규칙은 이 시장에서 시작한 판에만 적용한다. */
+export function isRecoveryLifeMarket(market: ChapterMarket): boolean {
+  return recoveryLifeMarkets.some(known => sameMarketWorld(market, known));
+}
+
 /** 자료 생성은 같은 세계의 다른 진입일도 열 수 있다. */
 export function lifeMarketSeriesEvents(market: ChapterMarket): LifeMarketSeriesEvents | undefined {
-  return allSeriesProfiles.find(({ market: known }) =>
-    known.dataVersion === market.dataVersion && known.seed === market.seed && known.startDate === market.startDate)?.events;
+  return allSeriesProfiles.find(({ market: known }) => sameMarketWorld(market, known))?.events;
 }
 
 /** 이미 시작한 판은 다음 나이에서도 시작할 때의 시장 규격을 쓴다. */

@@ -1,3 +1,4 @@
+import { recordRecoveryBuy } from '../recovery.ts';
 import { TIME } from '../../data/time.ts';
 import { isMarketOpen, type GameTime } from '../clock.ts';
 import { borrow, creditRoom, repayFrom, sellAt } from './credit.ts';
@@ -10,7 +11,7 @@ import { priceOf } from './valuation.ts';
 // - 기존판은 상한가 매수와 하한가 매도를 제한한다. 2.0은 가격 한도에서 현금 매매를 허용한다.
 // - 플레이어의 매매는 주가에 영향을 주지 않는다.
 
-export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit';
+export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit' | 'repaying';
 /** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량). loan: 신용 매수로 빌린 돈. repaid: 매도로 갚은 빌린 돈 */
 export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number; loan?: number; repaid?: number } | { ok: false; reason: TradeFail };
 /** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
@@ -33,6 +34,7 @@ export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   lowerLimit: '하한가라 사는 사람이 없어요',
   noCash: '현금이 모자라요',
   notEnough: '가진 수량보다 많아요',
+  repaying: '미납을 갚고 결산을 마치면 매수할 수 있어요',
   noCredit: '신용 한도가 모자라요',
 };
 
@@ -55,7 +57,7 @@ export function availableCash(a: Account): number {
 /** 지금 살 수 있는 돈: 현금(마이너스면 0), 신용이면 더 빌릴 수 있는 만큼을 더한다 */
 export function buyingPower(a: Account, world: GameWorld, t: GameTime, mode: PayMode = 'cash'): number {
   // 현금이 마이너스면 0 (마이너스 통장: 매수만 막고 강제 매도는 하지 않는다, 기획서 6장). 신용도 쓸 수 없다
-  if (a.cash < 0) return 0;
+  if (a.cash < 0 || a.recovery?.phase === 'repaying') return 0;
   return availableCash(a) + (mode === 'credit' ? creditRoom(a, world, t) : 0);
 }
 
@@ -79,6 +81,7 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
   const amount = c.price * qty;
   // 신용: 내 현금을 먼저 쓰고 모자란 만큼 빌린다
   const cash = availableCash(a);
+  if (a.recovery?.phase === 'repaying') return { ok: false, reason: 'repaying' };
   if (a.cash < 0 || (mode === 'cash' && amount > cash)) return { ok: false, reason: 'noCash' };
   const loan = mode === 'credit' ? Math.max(0, amount - cash) : 0;
   if (loan > 0 && loan > creditRoom(a, world, t)) return { ok: false, reason: 'noCredit' };
@@ -89,6 +92,7 @@ export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qt
   if (loan > 0) borrow(a, world, t, loan);
   a.cash -= amount;
   a.ledger.push({ day: t.day, minute: t.minute, kind: 'buy', amount: -amount, stock, qty, price: c.price });
+  recordRecoveryBuy(a, world, t, amount);
   a.everBought = true;
   if (a.firstBuyDay === undefined || t.day < a.firstBuyDay) a.firstBuyDay = t.day;
   return loan > 0 ? { ok: true, price: c.price, qty, amount, loan } : { ok: true, price: c.price, qty, amount };

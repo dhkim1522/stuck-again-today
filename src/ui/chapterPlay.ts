@@ -12,7 +12,7 @@ import { TIME } from '../data/time.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { CHAPTER_TRADE_RULES, realizedFromLedger, sync } from '../engine/player.ts';
-import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress,
+import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, createChapterProgress, dayRecord,
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
@@ -27,8 +27,9 @@ import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
 import { lifeServerUrl } from '../net/lifeVerification.ts';
-import { firstMarket, lifeMarkets, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
+import { firstMarket, loadChapterMarketFiles, nextLifeMarket, recoveryLifeMarkets, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
+import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { applyDailyStop } from './dailyPlay.ts';
 import { applySkipToday } from './skipToday.ts';
 import { commitLifeDecision, newGame, now, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
@@ -57,6 +58,10 @@ function validPlay(p: Partial<PlayState> | undefined, account: Game['account']):
   const at = (t: Game['clock']['game'] | undefined) => !!t && Number.isSafeInteger(t.day) && t.day >= startDay &&
     Number.isFinite(t.minute) && t.minute >= TIME.wakeMinute && t.minute < TIME.forcedSleepMinute;
   const drive = p?.designatedDrive;
+  const recoveryClose = p?.unreadRecoveryClose;
+  const validRecoveryClose = recoveryClose === undefined || (dayRecord(recoveryClose) &&
+    recoveryClose.day >= account.startDay && recoveryClose.day <= account.at.day &&
+    !!account.recovery?.events.some(e => e.kind === 'bankrupt' && e.date === recoveryClose.date && e.age === account.lifeEventAge));
   const validDrive = drive === undefined || (() => {
     if (!at(drive) || drive.minute < TIME.afterClose || drive.minute >= DESIGNATED_DRIVER.cutoffMinute ||
       !clock?.game || p?.weekendVisit?.race) return false;
@@ -79,7 +84,7 @@ function validPlay(p: Partial<PlayState> | undefined, account: Game['account']):
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
       Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace) &&
       (p.weekendVisit.weekendPlace !== 'racecourse' || validRaceResult(p.weekendVisit.race)))) &&
-    validDrive &&
+    validDrive && validRecoveryClose &&
     (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
     (!p.dailyArrival || (at(p.dailyArrival.at) &&
       ['settlement', 'news', 'card', 'story'].includes(p.dailyArrival.kind) &&
@@ -285,6 +290,16 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         game.confirmingDesignatedDrive = false;
       }
     },
+    async confirmRecoveryClose(expectedDay) {
+      const result = await commitCommand(draft => applyRecoveryClose(draft, expectedDay),
+        ({ at }) => ({ kind: 'recoveryClose', at }));
+      return !!result;
+    },
+    async recoveryEvening(expectedDay, action) {
+      const result = await commitCommand(draft => applyRecoveryEvening(draft, expectedDay, action),
+        ({ receipt }) => ({ kind: action, at: receipt.from }));
+      return result?.receipt;
+    },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),
       result => ({ kind: 'dailyStop', at: result.from, watch: result.watch, storySet: CURRENT_LIFE_STORY_SET,
         ...(result.legacyReunionMissed && { legacyReunionMissed: true as const }) })),
@@ -397,11 +412,11 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     });
   }
   function advance() {
-    if (game.designatedDrive || game.confirmingDesignatedDrive) {
+    const at = now(game);
+    if (game.designatedDrive || game.confirmingDesignatedDrive || unreadBankruptcyClose(game, at)) {
       return Promise.resolve({ ok: false, reason: 'wrongPhase' } as const);
     }
     includeCardChoices();
-    const at = now(game);
     const finishToken = initial.age === 67 && current.verification && lifeServerUrl() ? getToken() ?? undefined : undefined;
     const finalFacts = facts && [
       ...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id)), ...bundleMissedFacts(game, at),
@@ -526,7 +541,7 @@ export async function resumeChapter(onProblem: OnProblem) {
 }
 
 function firstChapter(name: string, life: boolean) {
-  const settings = life ? lifeMarkets[0]! : firstMarket;
+  const settings = life ? recoveryLifeMarkets[0]! : firstMarket;
   const market = openChapterMarket(settings, HOLIDAYS);
   const game = newGame(name, settings.entryDate, market.world);
   game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;

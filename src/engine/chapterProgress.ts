@@ -1,3 +1,6 @@
+import { initializeRecovery, validRecoveryState } from './recovery.ts';
+import { isRecoveryLifeMarket, nextLifeMarket, sameMarket } from '../data/lifeMarkets.ts';
+import { RECOVERY } from '../data/recovery.ts';
 import { wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
@@ -5,7 +8,7 @@ import { canWearWardrobe, isStoredCharacterAppearance, isWardrobe, restoreWardro
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type GameWorld } from './player.ts';
+import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type DayRecord, type GameWorld } from './player.ts';
 
 export interface ChapterMarket {
   seed: string;
@@ -101,6 +104,11 @@ function setup(v: unknown): v is ChapterSetup {
 
 function ledgerEntry(e: unknown) {
   if (!object(e) || !count(e.day) || !finite(e.minute)) return false;
+  if (e.saved !== undefined && (e.kind !== 'living' || !count(e.saved))) return false;
+  if (e.kind === 'shopShift' || e.kind === 'budgetWeek' || e.kind === 'recoveryAdjustment') {
+    return Object.keys(e).length === 4 && (e.kind === 'shopShift' ? e.amount === RECOVERY.shiftPay :
+      e.kind === 'budgetWeek' ? e.amount === 0 : count(e.amount) && e.amount > 0);
+  }
   if (e.kind === 'wardrobePurchase') {
     const item = wardrobeShopItem(e.wardrobeItem);
     return !!item && e.amount === -item.price && e.note === item.label;
@@ -113,7 +121,7 @@ function ledgerEntry(e: unknown) {
     (e.card === undefined || named(e.card)) && (e.note === undefined || typeof e.note === 'string');
 }
 
-function dayRecord(d: unknown) {
+export function dayRecord(d: unknown): d is DayRecord {
   if (!object(d)) return false;
   const credit = d.credit;
   return count(d.day) && date(d.date) && integer(d.total) && integer(d.before) && integer(d.cash) &&
@@ -138,11 +146,18 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
   const holdings = Object.entries(v.holdings).every(([id, h]) =>
     named(id) && object(h) && count(h.qty) && h.qty > 0 && finite(h.avg) && h.avg >= 0);
   const credit = v.credit;
+  const recoveryMarket = isRecoveryLifeMarket(market);
+  if (recoveryMarket) {
+    if (!validRecoveryState(v.recovery)) return false;
+    const last = v.recovery.lastConfirmed;
+    if (last !== undefined && (last < v.startDay || last > v.at.day)) return false;
+  } else if (v.recovery !== undefined) return false;
   return holdings && (credit === undefined || (object(credit) && count(credit.debt) &&
     integer(credit.paidThrough) && count(credit.interest) && (credit.short === undefined || count(credit.short)))) &&
     (v.realized === undefined || finite(v.realized)) &&
     Array.isArray(v.watch) && v.watch.every(named) && Array.isArray(v.recentLines) && v.recentLines.every(named) &&
-    Array.isArray(v.ledger) && v.ledger.every(ledgerEntry) && Array.isArray(v.days) && v.days.every(dayRecord) &&
+    Array.isArray(v.ledger) && v.ledger.every(e => ledgerEntry(e) && (recoveryMarket ||
+      (e.saved === undefined && e.kind !== 'recoveryAdjustment' && e.kind !== 'budgetWeek' && e.kind !== 'shopShift'))) && Array.isArray(v.days) && v.days.every(dayRecord) &&
     (v.firstBuyDay === undefined || count(v.firstBuyDay)) &&
     (v.firstDayDinner === undefined || typeof v.firstDayDinner === 'boolean') &&
     (v.firstWeekStories === undefined || typeof v.firstWeekStories === 'boolean') &&
@@ -251,12 +266,17 @@ export function restoreChapterProgress(value: unknown): ChapterProgress | undefi
 }
 
 function follows(previous: FinishedChapter, next: ChapterSetup, startCash: number) {
+  if (isRecoveryLifeMarket(previous.market) || isRecoveryLifeMarket(next.market)) {
+    const expected = nextLifeMarket(previous.market, previous.chapter);
+    if (!expected || !sameMarket(expected, next.market)) return false;
+  }
   return next.age > previous.age && next.market.entryDate > previous.date &&
     startCash === previous.quote.cashAfter - previous.choice.cost;
 }
 
 export function createChapterProgress(runId: string, first: ChapterSetup, account: Account): ChapterProgress {
   const { age, target, market } = first;
+  initializeRecovery(account, market);
   const progress = { age, target, market, version: 1, runId, revision: 0, chapter: 1, phase: 'playing',
     startCash: account.cash, account, history: [] } as const;
   if (!isChapterProgress(progress)) throw new Error('Invalid first chapter');
@@ -327,6 +347,7 @@ export function chooseChapterLife(progress: ChapterProgress, choice: LifeChoice,
   if (startCash < 0 && (!progress.facts || choice.cost > 0)) return { ok: false, reason: 'insufficientCash' } as const;
   try {
     const incoming = initialize(startCash);
+    initializeRecovery(incoming.account, incoming.market, progress.account);
     if (!setup(incoming) || !validAccount(incoming.account, incoming.market) || !freshAccount(incoming.account, startCash, incoming.market) ||
       !matchesMarket(incoming.account, incoming.market, incoming)) {
       return { ok: false, reason: 'invalidNextChapter' } as const;

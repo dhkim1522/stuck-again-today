@@ -1,0 +1,503 @@
+--- a/src/tools/balance-audit.ts
++++ b/src/tools/balance-audit.ts
+@@ -21,6 +21,8 @@
+ import type { RecoveryAuditOutcome } from './balance-audit-comparison.ts';
+ import { eveningResponse, observeResponseSettlement, openingResponse, responsePolicy, responseStats,
+   type ResponsePolicy, type ResponseState } from './balance-audit-response.ts';
++import { CASH_RESERVE, countReserveEvening, markFirstBankruptcy, reserveAudit, takeReserveEvening,
++  type ReserveAudit } from './balance-audit-reserve-policy.ts';
+ import { chooseAuditCard, endAuditStories, nextStory, payForBlindDate, playStory, type StoryState } from './balance-audit-stories.ts';
+ import { dayQuotes, startStrategy, STRATEGIES, STRATEGY_IDS, TRADE_MINUTES, tradeStrategy,
+   type Strategy, type StrategyState } from './balance-audit-strategies.ts';
+@@ -120,6 +122,7 @@
+   ownedWardrobe: WardrobeShopItemId[];
+   response?: ResponseState;
+   recovery?: RecoveryAudit;
++  reserve?: ReserveAudit;
+ }
+
+ function openAuditMarket(settings: ChapterMarket) {
+@@ -175,7 +178,7 @@
+ function playDay(run: Run, world: GameWorld, day: number, date: string, deadline: GameTime,
+   stocks: ReturnType<GameWorld['listedOn']>, quotes: ReturnType<typeof dayQuotes>, lifeDay: number) {
+   const { account, chapter, age } = run.progress;
+-  const { stats, stories, response, recovery } = run;
++  const { stats, stories, response, recovery, reserve } = run;
+   const spend = STRATEGIES[run.strategy].spend;
+   const wake = { day, minute: TIME.wakeMinute };
+   const bedtime = day === deadline.day ? deadline.minute : LATE_CHECK;
+@@ -195,7 +198,13 @@
+   const syncAndObserve = (at: GameTime) => {
+     sync(account, world, at);
+     observe(at);
+-    if (recovery && at.day < deadline.day && confirmAuditRecoveryClose(account, world, at, recovery)) observe(at);
++    if (recovery && at.day < deadline.day && confirmAuditRecoveryClose(account, world, at, recovery)) {
++      if (reserve) markFirstBankruptcy(reserve, account, at, deadline, {
++        strategy: run.strategy, seed: run.decisionSeed, policy: response?.policy, strategyState: run.tradeState,
++        stories: { ...stories, offered: [...stories.offered] }, chapters: run.chapters, stats,
++      });
++      observe(at);
++    }
+   };
+
+   sync(account, world, wake);
+@@ -292,7 +301,14 @@
+         run.tradeState.nextTrade = day + 1;
+         continue;
+       }
+-      const activity = tradeStrategy(run.strategy, run.tradeState, tradeRng!, account, world, at, stocks, quotes(at.minute));
++      let deferred = false;
++      const allowBuy = reserve?.variant === 'reserve' && reserve.firstBankruptcy ? () => {
++        const allowed = account.cash >= CASH_RESERVE;
++        deferred ||= !allowed;
++        return allowed;
++      } : undefined;
++      const activity = tradeStrategy(run.strategy, run.tradeState, tradeRng!, account, world, at, stocks, quotes(at.minute), allowBuy);
++      if (deferred) reserve!.purchaseWindowsDeferred++;
+       stats.tradeDays += Number(activity.count > 0);
+       stats.orders += activity.count;
+       stats.turnover += activity.value;
+@@ -325,15 +341,19 @@
+     observeResponseSettlement(response, record.cash, record.total, stats.orders - ordersBefore);
+     // Use the evening once planned activities have finished. A weekend commitment
+     // that already carried the player into the next morning leaves no call tonight.
++    const from = { day: at.day, minute: Math.max(at.minute, bedtime) };
++    const ledgerLength = account.ledger.length;
+     if (at.day === day) {
+-      const from = { day, minute: Math.max(at.minute, bedtime) };
+-      const receipt = recovery ? recoveryEveningResponse(account, world, from, deadline, response)
+-        : eveningResponse(account, world, from, deadline, response);
++      const receipt = reserve?.variant === 'reserve' && reserve.firstBankruptcy
++        ? takeReserveEvening(reserve, account, world, from, deadline, response)
++        : recovery ? recoveryEveningResponse(account, world, from, deadline, response)
++          : eveningResponse(account, world, from, deadline, response);
+       if (receipt) {
+         stats.activityMinutes += receipt.minutes;
+         observe(receipt.to);
+       }
+     }
++    if (reserve) countReserveEvening(reserve, account, world, day, from, deadline, ledgerLength);
+   }
+   stats.days++;
+   stats.holdingDays += Number(record.holdings.length > 0);
+@@ -448,20 +468,39 @@
+   if (!Number.isSafeInteger(seedOffset) || seedOffset < 0 || !Number.isSafeInteger(seedOffset + decisionSeeds)) {
+     throw new Error('Decision seed range must use nonnegative safe integers');
+   }
++  const { markets, pairs } = replayBalance(firstMarket, (market, world) =>
++    Array.from({ length: decisionSeeds }, (_, index) => {
++      const seedIndex = index + seedOffset;
++      const policy = responses ? responsePolicy(seedIndex) : undefined;
++      return STRATEGY_IDS.map(strategy => freshRun(strategy, `${seedPrefix}/${seedIndex}`, market, world, policy));
++    }).flat(), log);
++  const results = pairs.map(pair => complete(pair.reference));
++  const controls = new Map(results.map(run => [`${run.decisionSeed}/${run.strategy}`, run]));
++  for (const run of results) {
++    const control = controls.get(`${run.decisionSeed}/${STRATEGIES[run.strategy].cashControl}`)!;
++    for (const [index, part] of run.chapters.entries()) {
++      part.cashControlEndCash = control.chapters[index]!.endCash;
++      part.cashControlDifference = part.endCash - part.cashControlEndCash;
++    }
++  }
++  return { markets, results };
++}
++
++function replayBalance(firstMarket: ChapterMarket, createRuns: (market: ChapterMarket, world: GameWorld) => Run[],
++  log: (message: string) => void) {
+   let market = firstMarket;
+   let opened = openAuditMarket(market);
+-  const runs = Array.from({ length: decisionSeeds }, (_, index) => {
+-    const seedIndex = index + seedOffset;
+-    const policy = responses ? responsePolicy(seedIndex) : undefined;
+-    return STRATEGY_IDS.map(strategy => freshRun(strategy, `${seedPrefix}/${seedIndex}`, market, opened.world, policy));
+-  }).flat();
++  const pairs = createRuns(market, opened.world).map(reference => ({ reference } as { reference: Run; alternative?: Run }));
+   let priorDays = 0;
+   const markets = [];
+   for (const [index, age] of LIFE_AGES.entries()) {
+     if (index > 0) {
+       market = nextLifeMarket(market, index)!;
+       opened = openAuditMarket(market);
+-      for (const run of runs) enterAge(run, market, opened, age);
++      for (const { reference, alternative } of pairs) {
++        enterAge(reference, market, opened, age);
++        if (alternative) enterAge(alternative, market, opened, age);
++      }
+     }
+     const { world, entryDay } = opened;
+     const deadline = chapterDeadline(world.calendar, entryDay);
+@@ -471,27 +510,59 @@
+       const stocks = world.listedOn(date);
+       const news = chapterDayNews(world, day);
+       const quotes = dayQuotes(world, stocks, news, day);
+-      for (const run of runs) playDay(run, world, day, date, deadline, stocks, quotes, priorDays + day - entryDay);
+-    }
+-    for (const run of runs) finishChapter(run, opened, deadline);
++      for (const pair of pairs) {
++        const { reference, alternative } = pair;
++        const state = reference.progress.account.recovery;
++        const checkpoint = reference.reserve && !alternative && day < deadline.day &&
++          state?.phase === 'grace' && state.remaining === 1 ? structuredClone(reference) : undefined;
++        const lifeDay = priorDays + day - entryDay;
++        playDay(reference, world, day, date, deadline, stocks, quotes, lifeDay);
++        if (alternative) {
++          playDay(alternative, world, day, date, deadline, stocks, quotes, lifeDay);
++        } else if (reference.reserve?.firstBankruptcy) {
++          if (!checkpoint) throw new Error(`Missing checkpoint before bankruptcy for ${reference.progress.runId}`);
++          checkpoint.reserve!.variant = 'reserve';
++          playDay(checkpoint, world, day, date, deadline, stocks, quotes, lifeDay);
++          if (checkpoint.reserve?.firstBankruptcy?.fingerprint !== reference.reserve.firstBankruptcy.fingerprint) {
++            throw new Error(`Changed state before first bankruptcy for ${reference.progress.runId}`);
++          }
++          pair.alternative = checkpoint;
++        }
++      }
++    }
++    for (const { reference, alternative } of pairs) {
++      finishChapter(reference, opened, deadline);
++      if (alternative) finishChapter(alternative, opened, deadline);
++    }
+     const days = deadline.day - entryDay + 1;
+     markets.push({ ...market, age, days, endDate: world.calendar.dateOf(deadline.day) });
+     priorDays += days;
+-    log(`${age}세 ${days}거래일, ${runs.length}판, ${((performance.now() - ageStart) / 1000).toFixed(1)}초`);
+-  }
+-  const results = runs.map(complete);
+-  const controls = new Map(results.map(run => [`${run.decisionSeed}/${run.strategy}`, run]));
+-  for (const run of results) {
+-    const control = controls.get(`${run.decisionSeed}/${STRATEGIES[run.strategy].cashControl}`)!;
+-    for (const [index, part] of run.chapters.entries()) {
+-      part.cashControlEndCash = control.chapters[index]!.endCash;
+-      part.cashControlDifference = part.endCash - part.cashControlEndCash;
+-    }
+-  }
+-  return { markets, results };
++    log(`${age}세 ${days}거래일, ${pairs.length}판, ${((performance.now() - ageStart) / 1000).toFixed(1)}초`);
++  }
++  return { markets, pairs };
+ }
+
+ export type LifeResult = ReturnType<typeof complete>;
++
++export function simulateReserve(firstMarket: ChapterMarket, selected: readonly LifeResult[], log: (message: string) => void) {
++  const result = replayBalance(firstMarket, (market, world) => selected.map(life => {
++    const run = freshRun(life.strategy, life.decisionSeed, market, world, life.responsePolicy);
++    run.reserve = reserveAudit('reference');
++    return run;
++  }), log);
++  return {
++    markets: result.markets,
++    pairs: result.pairs.map(({ reference, alternative }) => {
++      if (!alternative) throw new Error(`First bankruptcy not reproduced for ${reference.progress.runId}`);
++      return {
++        before: complete(reference), after: complete(alternative),
++        beforeAudit: reference.reserve!, afterAudit: alternative.reserve!,
++        beforeEvents: reference.progress.account.recovery!.events,
++        afterEvents: alternative.progress.account.recovery!.events,
++      };
++    }),
++  };
++}
+
+ function proportion(count: number, total: number) {
+   return count / total;
+--- a/src/tools/balance-audit-strategies.ts
++++ b/src/tools/balance-audit-strategies.ts
+@@ -92,7 +92,7 @@
+ }
+
+ export function tradeStrategy(strategy: Strategy, state: StrategyState, rng: Rng, account: Account, world: GameWorld,
+-  at: GameTime, stocks: readonly StockDef[], quotes: Quotes): OrderActivity {
++  at: GameTime, stocks: readonly StockDef[], quotes: Quotes, allowBuy?: () => boolean): OrderActivity {
+   const activity: OrderActivity = { count: 0, value: 0, shares: 0, rejected: 0, wantedCashBlocked: 0, recentNewsOrders: 0 };
+   const kind = STRATEGIES[strategy].trade;
+   if (kind === 'none') return activity;
+@@ -146,7 +146,9 @@
+     const needed = targetQty - (account.holdings[stock]?.qty ?? 0);
+     if (needed <= 0) continue;
+     const qty = Math.min(needed, Math.floor(Math.max(0, account.cash) / price));
+-    if (qty > 0) record(buy(account, world, at, stock, qty, 'cash', CHAPTER_TRADE_RULES), stock);
++    if (qty > 0) {
++      if (!allowBuy || allowBuy()) record(buy(account, world, at, stock, qty, 'cash', CHAPTER_TRADE_RULES), stock);
++    }
+     else activity.wantedCashBlocked++;
+   }
+   return activity;
+--- /dev/null
++++ b/src/tools/balance-audit-reserve-policy.ts
+@@ -0,0 +1,94 @@
++import { createHash } from 'node:crypto';
++import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
++import { RECOVERY } from '../data/recovery.ts';
++import type { GameTime } from '../engine/clock.ts';
++import { canTakeDesignatedDrive, completeDesignatedDrive } from '../engine/designatedDriver.ts';
++import { canTakeRecoveryEvening, completeRecoveryEvening } from '../engine/recovery.ts';
++import { sync, type Account, type GameWorld } from '../engine/player.ts';
++import type { ResponseState } from './balance-audit-response.ts';
++
++export const CASH_RESERVE = 1_400_000;
++
++export function reserveAudit(variant: 'reference' | 'reserve') {
++  return {
++    variant,
++    firstBankruptcy: undefined as undefined | {
++      age: number; date: string; minute: number; remainingInChapter: number;
++      cash: number; fingerprint: string; graceEntries: number;
++    },
++    workNights: 0, workIncome: 0, workMinutes: 0, restNights: 0, budgetNights: 0, unavailableNights: 0,
++    purchaseWindowsDeferred: 0, longestWorkStreak: 0, lastWorkDay: undefined as string | undefined,
++    currentWorkStreak: 0, firstReserveReached: undefined as string | undefined, reserveShortfallNights: 0,
++  };
++}
++
++export type ReserveAudit = ReturnType<typeof reserveAudit>;
++
++export function markFirstBankruptcy(audit: ReserveAudit, account: Account, at: GameTime, deadline: GameTime,
++  decisionState: unknown) {
++  if (audit.firstBankruptcy) return;
++  const events = account.recovery!.events;
++  const event = events.at(-1);
++  if (event?.kind !== 'bankrupt') return;
++  audit.firstBankruptcy = {
++    age: event.age, date: event.date, minute: event.minute, remainingInChapter: deadline.day - at.day, cash: account.cash,
++    fingerprint: createHash('sha256').update(JSON.stringify({ account, decisionState })).digest('hex'),
++    graceEntries: events.filter(entry => entry.kind === 'grace').length,
++  };
++}
++
++export function takeReserveEvening(audit: ReserveAudit, account: Account, world: GameWorld,
++  at: GameTime, deadline: GameTime, response: ResponseState) {
++  if (account.cash >= CASH_RESERVE) return;
++  if (canTakeRecoveryEvening(account, world, at, deadline, 'budgetWeek')) {
++    sync(account, world, at);
++    const budget = completeRecoveryEvening(account, world, at, deadline, 'budgetWeek');
++    if (!budget) throw new Error('Eligible budget week was rejected');
++    sync(account, world, budget.to);
++    return { ...budget, minutes: RECOVERY.budgetMinutes };
++  }
++  if (account.retired) {
++    if (!canTakeRecoveryEvening(account, world, at, deadline, 'shopShift')) return;
++    sync(account, world, at);
++    const shift = completeRecoveryEvening(account, world, at, deadline, 'shopShift');
++    if (!shift) throw new Error('Eligible shop shift was rejected');
++    sync(account, world, shift.to);
++    return { ...shift, minutes: RECOVERY.shiftMinutes };
++  }
++  if (!canTakeDesignatedDrive(account, at, deadline)) return;
++  sync(account, world, at);
++  const drive = completeDesignatedDrive(account, at, deadline);
++  if (!drive) throw new Error('Eligible designated drive was rejected');
++  sync(account, world, drive.to);
++  response.stats.incomeDays++;
++  response.stats.incomeWon += drive.cash;
++  response.stats.workMinutes += drive.minutes;
++  if (audit.variant !== 'reserve') throw new Error('Reserve policy applied to reference arm');
++  return drive;
++}
++
++export function countReserveEvening(audit: ReserveAudit, account: Account, world: GameWorld,
++  day: number, at: GameTime, deadline: GameTime, before: number) {
++  if (!audit.firstBankruptcy || day >= deadline.day) return;
++  if (at.day !== day || at.minute >= RECOVERY.eveningCutoff) {
++    audit.unavailableNights++;
++    return;
++  }
++  const date = world.calendar.dateOf(day);
++  const activity = account.ledger.slice(before).find(entry =>
++    entry.day === day && (entry.kind === 'designatedDrive' || entry.kind === 'shopShift' || entry.kind === 'budgetWeek'));
++  if (activity?.kind === 'shopShift' || activity?.kind === 'designatedDrive') {
++    audit.workNights++;
++    audit.workIncome += activity.amount;
++    audit.workMinutes += activity.kind === 'shopShift' ? RECOVERY.shiftMinutes : DESIGNATED_DRIVER.minutes;
++    audit.currentWorkStreak = audit.lastWorkDay === world.calendar.dateOf(day - 1) ? audit.currentWorkStreak + 1 : 1;
++    audit.lastWorkDay = date;
++    audit.longestWorkStreak = Math.max(audit.longestWorkStreak, audit.currentWorkStreak);
++  } else if (activity?.kind === 'budgetWeek') {
++    audit.budgetNights++;
++  } else {
++    audit.restNights++;
++  }
++  if (account.cash < CASH_RESERVE) audit.reserveShortfallNights++;
++  else audit.firstReserveReached ??= date;
++}
+--- /dev/null
++++ b/src/tools/balance-audit-reserve.ts
+@@ -0,0 +1,178 @@
++// node --import tsx src/tools/balance-audit-reserve.ts <candidate results directory> <output directory>
++import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
++import { resolve } from 'node:path';
++import { isDeepStrictEqual } from 'node:util';
++import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
++import { STRATEGIES } from './balance-audit-strategies.ts';
++import { CASH_RESERVE } from './balance-audit-reserve-policy.ts';
++import { simulateReserve, type LifeResult } from './balance-audit.ts';
++
++const [, , source, output, checkpoint] = process.argv;
++if (!source || !output) throw new Error('Provide candidate results and output directories');
++const candidate = JSON.parse(readFileSync(resolve(source, 'runs.json'), 'utf8')) as LifeResult[];
++const candidateSummary = JSON.parse(readFileSync(resolve(source, 'summary.json'), 'utf8')) as {
++  markets: ReturnType<typeof simulateReserve>['markets'];
++};
++const selected = candidate.filter(life => (life.recovery?.bankruptcies ?? 0) >= 1);
++const key = (life: LifeResult) => `${life.decisionSeed}/${life.strategy}/${life.responsePolicy}`;
++if (candidate.length !== 10_500 || selected.length !== 620 || new Set(selected.map(key)).size !== selected.length ||
++    recoveryLifeMarkets.some((market, i) => market.dataVersion !== candidateSummary.markets[i]?.dataVersion)) {
++  throw new Error('The original candidate must contain 10,500 lives with exactly 620 bankruptcies and matching market versions');
++}
++
++mkdirSync(output, { recursive: true });
++const { markets, pairs } = checkpoint
++  ? JSON.parse(readFileSync(checkpoint, 'utf8')) as ReturnType<typeof simulateReserve>
++  : simulateReserve(recoveryLifeMarkets[0]!, selected, console.log);
++if (!checkpoint) writeFileSync(resolve(output, 'reserve-checkpoint.json'), JSON.stringify({ markets, pairs }));
++if (!isDeepStrictEqual(markets, candidateSummary.markets)) throw new Error('Market paths differ from the original candidate');
++if (pairs.length !== selected.length) throw new Error('Incorrect number of replayed pairs');
++
++function comparableLife(life: LifeResult) {
++  const { firstRebuys: _lifeRebuy, ...recovery } = life.recovery!;
++  const chapters = life.chapters.map(({ cashControlEndCash: _cash, cashControlDifference: _difference, ...chapter }) => {
++    const { firstRebuys: _chapterRebuy, ...chapterRecovery } = chapter.recovery!;
++    return { ...chapter, recovery: chapterRecovery };
++  });
++  return { ...life, recovery, chapters };
++}
++
++let correctedFirstRebuyLives = 0;
++for (const [i, pair] of pairs.entries()) {
++  const original = selected[i]!;
++  const difference = pair.before.recovery!.firstRebuys - original.recovery!.firstRebuys;
++  if (key(original) !== key(pair.after) ||
++      pair.beforeAudit.firstBankruptcy?.fingerprint !== pair.afterAudit.firstBankruptcy?.fingerprint ||
++      !pair.beforeAudit.firstBankruptcy || difference < 0 || difference > 1 ||
++      !isDeepStrictEqual(JSON.parse(JSON.stringify(comparableLife(pair.before))), comparableLife(original))) {
++    throw new Error(`The original full replay was not reproduced for ${key(original)}`);
++  }
++  correctedFirstRebuyLives += Number(difference > 0);
++}
++
++const responseLabels = { sell: '매도 우선', income: '소득 우선', hold: '보유 유지' } as const;
++const rows = pairs.map(pair => {
++  const { before, after, beforeAudit, afterAudit, beforeEvents, afterEvents } = pair;
++  const initial = beforeAudit.firstBankruptcy!;
++  const remaining = initial.remainingInChapter + markets.filter(market => market.age > initial.age).reduce((total, market) => total + market.days, 0);
++  return {
++    시드: before.decisionSeed,
++    성향: STRATEGIES[before.strategy].label,
++    위기_대응: responseLabels[before.responsePolicy!],
++    첫_파산_나이: initial.age,
++    첫_파산_날짜: initial.date,
++    첫_파산_시각_분: initial.minute,
++    첫_파산_잔액_원: initial.cash,
++    첫_파산_전후_동일_SHA256: initial.fingerprint,
++    첫_파산_뒤_남은_거래일: remaining,
++    첫_파산까지_유예_횟수: initial.graceEntries,
++    기존_유예_횟수: before.recovery!.crisisEntries,
++    비축_유예_횟수: after.recovery!.crisisEntries,
++    기존_자격_회복: Number(before.recovery!.reinvestmentsRestored > 0),
++    비축_자격_회복: Number(after.recovery!.reinvestmentsRestored > 0),
++    기존_첫_재매수: Number(before.recovery!.firstRebuys > 0),
++    비축_첫_재매수: Number(after.recovery!.firstRebuys > 0),
++    기존_첫_재매수_날짜: beforeEvents.find(event => event.kind === 'rebuy')?.date ?? '',
++    비축_첫_재매수_날짜: afterEvents.find(event => event.kind === 'rebuy')?.date ?? '',
++    기존_재파산: Number(before.recovery!.bankruptcies > 1),
++    비축_재파산: Number(after.recovery!.bankruptcies > 1),
++    기존_상환_중_엔딩: Number(before.recovery!.finalPhase === 'repaying'),
++    비축_상환_중_엔딩: Number(after.recovery!.finalPhase === 'repaying'),
++    기존_유예_중_엔딩: Number(before.recovery!.finalPhase === 'grace'),
++    비축_유예_중_엔딩: Number(after.recovery!.finalPhase === 'grace'),
++    기존_최종_자산_원: before.finalCash,
++    비축_최종_자산_원: after.finalCash,
++    자산_차이_원: after.finalCash - before.finalCash,
++    기존_최종_순자산_양수: Number(before.finalCash > 0),
++    비축_최종_순자산_양수: Number(after.finalCash > 0),
++    기존_일한_저녁: beforeAudit.workNights,
++    비축_일한_저녁: afterAudit.workNights,
++    추가_근무_저녁: afterAudit.workNights - beforeAudit.workNights,
++    기존_근무_분: beforeAudit.workMinutes,
++    비축_근무_분: afterAudit.workMinutes,
++    기존_연속_근무_최대: beforeAudit.longestWorkStreak,
++    비축_연속_근무_최대: afterAudit.longestWorkStreak,
++    기존_쉰_저녁: beforeAudit.restNights,
++    비축_쉰_저녁: afterAudit.restNights,
++    쉬는_저녁_차이: afterAudit.restNights - beforeAudit.restNights,
++    기존_절약을_택한_저녁: beforeAudit.budgetNights,
++    비축_절약을_택한_저녁: afterAudit.budgetNights,
++    기존_절감액_원: before.recovery!.saved,
++    비축_절감액_원: after.recovery!.saved,
++    기존_부업_입금_원: beforeAudit.workIncome,
++    비축_부업_입금_원: afterAudit.workIncome,
++    기존_저녁_선택_불가: beforeAudit.unavailableNights,
++    비축_저녁_선택_불가: afterAudit.unavailableNights,
++    비축_매수_미룬_거래일: afterAudit.purchaseWindowsDeferred,
++    비축_첫_달성일: afterAudit.firstReserveReached ?? '',
++  };
++});
++
++const sum = (numbers: number[]) => numbers.reduce((total, value) => total + value, 0);
++const median = (numbers: number[]) => {
++  const sorted = [...numbers].sort((a, b) => a - b);
++  return sorted.length ? (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.floor(sorted.length / 2)]!) / 2 : null;
++};
++const summaries = (sample: typeof rows) => {
++  const summarize = (side: '기존' | '비축') => ({
++    지급_유예_횟수: sum(sample.map(row => row[`${side}_유예_횟수`])),
++    자격_회복_판수: sum(sample.map(row => row[`${side}_자격_회복`])),
++    첫_재매수_판수: sum(sample.map(row => row[`${side}_첫_재매수`])),
++    재파산_판수: sum(sample.map(row => row[`${side}_재파산`])),
++    상환_중_엔딩_판수: sum(sample.map(row => row[`${side}_상환_중_엔딩`])),
++    유예_중_엔딩_판수: sum(sample.map(row => row[`${side}_유예_중_엔딩`])),
++    최종_순자산_양수_판수: sum(sample.map(row => row[`${side}_최종_순자산_양수`])),
++    최종_자산_중앙값_원: median(sample.map(row => row[`${side}_최종_자산_원`])),
++    근무_저녁_합계: sum(sample.map(row => row[`${side}_일한_저녁`])),
++    근무_저녁_중앙값: median(sample.map(row => row[`${side}_일한_저녁`])),
++    근무_분_합계: sum(sample.map(row => row[`${side}_근무_분`])),
++    연속_근무_최대: Math.max(...sample.map(row => row[`${side}_연속_근무_최대`])),
++    쉬는_저녁_합계: sum(sample.map(row => row[`${side}_쉰_저녁`])),
++    쉬는_저녁_중앙값: median(sample.map(row => row[`${side}_쉰_저녁`])),
++    절약_저녁_합계: sum(sample.map(row => row[`${side}_절약을_택한_저녁`])),
++    절감_합계_원: sum(sample.map(row => row[`${side}_절감액_원`])),
++    부업_입금_합계_원: sum(sample.map(row => row[`${side}_부업_입금_원`])),
++  });
++  return {
++    판수: sample.length,
++    파산_뒤_남은_거래일_중앙값: median(sample.map(row => row.첫_파산_뒤_남은_거래일)),
++    파산_뒤_10거래일_이하_판수: sample.filter(row => row.첫_파산_뒤_남은_거래일 <= 10).length,
++    기존: summarize('기존'),
++    비축: summarize('비축'),
++    비축_달성_판수: sample.filter(row => row.비축_첫_달성일 !== '').length,
++    자산_짝별_차이_중앙값_원: median(sample.map(row => row.자산_차이_원)),
++    추가_근무_짝별_차이_중앙값: median(sample.map(row => row.추가_근무_저녁)),
++    휴식_짝별_차이_중앙값: median(sample.map(row => row.쉬는_저녁_차이)),
++  };
++};
++const summary = {
++  일치한_첫_파산_쌍: pairs.length,
++  원실험_자산과_거래_생활_파산_동일_쌍: pairs.length,
++  원실험_첫_재매수_기록_판수: selected.filter(life => life.recovery!.firstRebuys > 0).length,
++  재생_중_첫_재매수_기록_보완_판수: correctedFirstRebuyLives,
++  목표_비축_원: CASH_RESERVE,
++  집계_기준: [
++    '620판 각각에서 기존 생애 자료의 자산·거래·생활·파산 항목과 첫 파산 직후 계좌·시드·결정 상태를 대조했다.',
++    '원실험 실행 뒤 유예 중에도 이전에 자격을 회복한 판의 첫 체결을 남기도록 엔진 기록이 보완됐다. 재매수 지표는 두 갈래 모두 같은 보완된 엔진 기록을 사용했다.',
++    '첫 파산 이후 저녁에 잔액이 기준 미만이면 유효한 절약부터 선택하고 다른 가능한 저녁에 근무한다. 약속이 저녁을 넘기거나 마지막 거래일이면 일하지 않는다.',
++    '개별 매수 직전 잔액이 기준 미만이면 매수를 미룬다. 기준 이상일 때의 매수 규모와 매도는 기존 규칙을 따른다. 잔액이 줄면 비축을 재개한다.',
++    '쉰 저녁은 22시 또는 기존 활동 종료 뒤 선택 가능한 밤에 부업과 절약을 모두 하지 않은 날이다. 이미 저녁을 건너뛴 날 및 자동 정산일은 제외한다.',
++    '연속 근무는 주말·공휴일을 제외한 연속 거래일 저녁을 기준으로 한다.',
++    '절감액은 생애 전체 장부의 실제 생활비 절감이다. 첫 파산 전 금액은 양쪽에 동일하게 들어간다.',
++  ],
++  전체: summaries(rows),
++  첫_파산_나이별: Object.fromEntries([...new Set(rows.map(row => row.첫_파산_나이))]
++    .map(age => [age, summaries(rows.filter(row => row.첫_파산_나이 === age))])),
++  대응별: Object.fromEntries([...new Set(rows.map(row => row.위기_대응))]
++    .map(policy => [policy, summaries(rows.filter(row => row.위기_대응 === policy))])),
++  성향별: Object.fromEntries([...new Set(rows.map(row => row.성향))]
++    .map(strategy => [strategy, summaries(rows.filter(row => row.성향 === strategy))])),
++};
++mkdirSync(output, { recursive: true });
++const escape = (value: unknown) => `"${String(value).replaceAll('"', '""')}"`;
++const csv = (items: string[]) => items.map(escape).join(',');
++writeFileSync(resolve(output, 'reserve-summary.json'), JSON.stringify(summary, null, 2) + '\n');
++writeFileSync(resolve(output, 'reserve-pairs.csv'), '\uFEFF' +
++  [csv(Object.keys(rows[0]!)), ...rows.map(row => csv(Object.values(row).map(String)))].join('\r\n') + '\r\n');
++writeFileSync(resolve(output, 'reserve-runs.json'), JSON.stringify(pairs));
++console.log(JSON.stringify(summary.전체, null, 2));

@@ -245,9 +245,10 @@
 +}
 --- /dev/null
 +++ b/src/engine/recovery.test.ts
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,176 @@
 +import { describe, expect, it } from 'vitest';
 +import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
++import { RECOVERY } from '../data/recovery.ts';
 +import { TIME } from '../data/time.ts';
 +import { openChapterMarket } from './chapterMarket.ts';
 +import { chapterDeadline } from './chapterLife.ts';
@@ -315,6 +316,53 @@
 +      expect(confirmRecoveryClose(next, world, t)).toBe(true);
 +    }
 +    expect(next.recovery!.events.filter(e => e.kind === 'bankrupt').map(e => e.adjusted)).toEqual([Math.floor(residual / 2), 0]);
++  });
++
++  it('재투자 자격 회복 후 유예 중 첫 매수만 재매수로 기록하고 JSON 복원에서도 유지한다', () => {
++    const account = setup();
++    const stock = world.stocks[0]!.id;
++    const firstClose = account.startDay;
++    const firstBuyAt = { day: firstClose + 1, minute: TIME.regularOpen };
++    account.cash = account.base = -5_000_000;
++    sync(account, world, close(firstClose));
++    expect(confirmRecoveryClose(account, world, close(firstClose))).toBe(true);
++    sync(account, world, firstBuyAt);
++    account.cash = 2_000_000;
++    expect(buy(account, world, firstBuyAt, stock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
++    expect(account.recovery!.phase).toBe('grace');
++    expect(account.recovery!.firstRebuy).toBe(false);
++    expect(account.recovery!.events.some(event => event.kind === 'rebuy')).toBe(false);
++
++    account.cash = -5_000_000;
++    const bankruptcyDay = firstClose + RECOVERY.graceCloses;
++    for (let day = firstClose + 1; day <= bankruptcyDay; day++) {
++      sync(account, world, close(day));
++      expect(confirmRecoveryClose(account, world, close(day))).toBe(true);
++    }
++    expect(account.recovery!.phase).toBe('repaying');
++    account.cash = 2_000_000;
++    sync(account, world, close(bankruptcyDay + 1));
++    expect(account.recovery!.phase).toBe('recovered');
++    expect(account.recovery!.firstRebuy).toBe(false);
++
++    const newGraceDay = bankruptcyDay + 2;
++    account.cash = -5_000_000;
++    sync(account, world, close(newGraceDay));
++    expect(confirmRecoveryClose(account, world, close(newGraceDay))).toBe(true);
++    const rebuyAt = { day: newGraceDay + 1, minute: TIME.regularOpen };
++    sync(account, world, rebuyAt);
++    account.cash = 2_000_000;
++    const first = buy(account, world, rebuyAt, stock, 1, 'cash', CHAPTER_TRADE_RULES);
++    expect(first.ok).toBe(true);
++    expect(buy(account, world, { ...rebuyAt, minute: rebuyAt.minute + 1 }, stock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
++
++    const restored: unknown = JSON.parse(JSON.stringify(account.recovery));
++    expect(validRecoveryState(restored)).toBe(true);
++    expect(restored).toMatchObject({ phase: 'grace', firstRebuy: true });
++    expect(account.recovery!.events.filter(event => event.kind === 'rebuy')).toEqual([
++      { kind: 'rebuy', age: 67, date: world.calendar.dateOf(rebuyAt.day), minute: rebuyAt.minute,
++        amount: first.ok ? first.amount : 0 },
++    ]);
 +  });
 +
 +  it('현금만 부족한 날과 유예 도중 정상 결산', () => {

@@ -11,7 +11,10 @@ import { launch, sleep } from './lib/chrome.mjs';
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.DRIVE_SHOTS ?? 'out/designated-driver-check');
 const endpoint = { host: '127.0.0.1', port: 0 };
-const offer = '.designated-drive-offer';
+const lifeButton = 'button[aria-label="생활하기"]';
+const evening = '.evening-life-panel[role="dialog"]';
+const driveCard = evening + ' [data-evening-action="designatedDrive"]';
+const detail = evening + ' .evening-life-detail';
 const drive = '.designated-drive-scene';
 const receipt = '.designated-drive-result';
 const database = 'stuck-again-today-chapters';
@@ -60,16 +63,13 @@ try {
 
   const normal = await start({ runId: 'friday-drive', showSettlement: true, appointment: true });
   await present('.settle-modal');
-  assert.equal(await browser.eval(`!!document.querySelector('${offer}')`), false);
+  assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false);
   await press('결산 닫기', '.settle-modal');
-  const offerBox = await present(offer);
-  assert.match(offerBox, /대리운전 한 건/);
-  assert.match(offerBox, /30분 · \+20,000원/);
+  await present(lifeButton);
   await waitFor('document.activeElement?.innerText === "잠자기"', '결산 뒤 잠자기 초점');
-  await browser.shot(resolve(shots, 'offer-390.png'));
   const incomeBefore = await openIncome();
   await press('메뉴 닫기', '.chapter-more');
-  await press('대리운전 한 건', offer);
+  await startDrive('390');
   await present(drive);
   await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '주행 그림이 내려받아짐');
   assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
@@ -83,7 +83,7 @@ try {
   assert.equal(await cueCount(1047, 'drive-receipt'), 1, '실제로 들어온 대리운전 입금을 한 번 확인');
   await press('확인', receipt);
   await waitFor('document.activeElement?.innerText === "잠자기"', '정산 뒤 잠자기 초점');
-  assert.equal(await browser.eval(`!!document.querySelector('${offer}')`), false);
+  assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, '대리운전 완료 뒤 같은 저녁에 다른 활동 없음');
   assert.equal((await storedProgress()).play.designatedDrive, undefined);
   const incomeAfter = await openIncome();
   await waitFor('document.querySelector(".nb-budget-details:not([hidden])")?.innerText.includes("대리운전")', '가계부 대리운전 항목');
@@ -95,7 +95,7 @@ try {
   assert.match(await browser.text(), /소개팅/);
 
   const skip = await start({ runId: 'friday-sleep' });
-  await present(offer);
+  await present(lifeButton);
   await press('잠자기');
   await present('.weekend-places');
   assert.match(await browser.text(), /경마장 가기/);
@@ -106,7 +106,7 @@ try {
 
   await browser.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
   const narrow = await start({ runId: 'narrow-drive', rain: !normal.rain });
-  await present(offer);
+  await present(lifeButton);
   await waitFor(`(() => {
     const scene = document.querySelector('#scene');
     const cover = document.querySelector('.cover');
@@ -114,8 +114,7 @@ try {
     return scene.getContext('2d').getImageData(25, 70, 24, 24).data
       .some((channel, index) => index % 4 !== 3 && channel > 45);
   })()`, '320px 저녁 본편 그림');
-  await browser.shot(resolve(shots, 'offer-320.png'));
-  await press('대리운전 한 건', offer);
+  await startDrive('320');
   await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '좁은 폰의 다른 날씨 주행');
   assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
     narrow.rain ? /designated-driver-night\.webp/ : /designated-driver-night-clear\.webp/);
@@ -137,7 +136,7 @@ try {
   await clearElapsed();
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const sameEvening = await start({ runId: 'same-evening-return' });
-  await press('대리운전 한 건', offer);
+  await startDrive();
   await verifyReceipt(sameEvening, undefined, '같은 저녁 미확인 정산');
   await browser.eval(`sessionStorage.setItem('${elapsedKey}', '3660000')`);
   await reopen();
@@ -148,7 +147,7 @@ try {
   await clearElapsed();
 
   const late = await start({ runId: 'late-drive' });
-  await press('대리운전 한 건', offer);
+  await startDrive();
   await verifyReceipt(late, undefined, '동작 줄이기에서 즉시 정산');
   assert.equal(await browser.eval(`!!document.querySelector('${drive}')`), false);
   assert.equal(await cueCount(520), 0, '동작 줄이기로 주행 장면을 건너뛰면 깜빡이가 없음');
@@ -170,11 +169,11 @@ try {
   ]) {
     await start(options);
     await present('button.sleep');
-    assert.equal(await browser.eval(`!!document.querySelector('${offer}')`), false, options.runId);
+    assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, options.runId);
   }
   await start({ runId: 'chapter-end', lastDay: true });
   await present('.chapter-interlude');
-  assert.equal(await browser.eval(`!!document.querySelector('${offer}')`), false);
+  assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false);
   console.log('대리운전 390×844 및 320×568 통과 (결산, 선택, 비/맑음, 자동 주행, 건너뛰기, 확인, 가계부, 이어하기, 금요일 약속·경마장, 시기 제한)');
 } finally {
   browser?.close();
@@ -197,6 +196,23 @@ async function waitFor(expression, label) {
 
 function present(selector) {
   return waitFor(`document.querySelector(${JSON.stringify(selector)})?.innerText`, selector);
+}
+
+async function startDrive(size) {
+  await press('생활하기');
+  const offerText = await present(driveCard);
+  assert.match(offerText, /대리운전/);
+  assert.match(offerText, /30분 · \+2(?:0,000원|만 원)/);
+  assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '오늘');
+  if (size) await browser.shot(resolve(shots, 'offer-' + size + '.png'));
+  await press('부업', evening);
+  assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '부업');
+  await press('대리운전', evening);
+  const details = await present(detail);
+  assert.match(details, /20:00\s*→\s*20:30/);
+  assert.match(details, /\+20,000원/);
+  if (size) await browser.shot(resolve(shots, 'offer-detail-' + size + '.png'));
+  await press('대리운전 한 건', detail);
 }
 
 async function press(label, scope = '#stage, #root') {

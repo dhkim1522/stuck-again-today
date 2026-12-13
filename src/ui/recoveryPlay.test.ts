@@ -91,6 +91,29 @@ it('저장 충돌로 확정하지 못한 유예는 적용하거나 읽음으로 
   expect(failed).toHaveBeenCalledExactlyOnceWith('conflict');
 });
 
+it.each(['shopShift', 'budgetWeek'] as const)('저장에 충돌한 저녁 행동 %s의 시간과 결과를 반영하지 않는다', async action => {
+  const write = vi.fn<typeof saveChapter>()
+    .mockImplementationOnce(async (_cursor, progress) => ({ ok: true, progress }))
+    .mockResolvedValue({ ok: false, reason: 'conflict' });
+  const { game, firstDay, evening, failed } = recoverySession(1_000_000, write);
+  const at = evening(firstDay);
+  game.seen.push(`settle:${firstDay}`);
+  expect(await game.persist!()).toBe(true);
+  const account = structuredClone(game.account);
+  const clock = structuredClone(game.clock);
+
+  expect(canChooseRecoveryEvening(game, at, action)).toBe(true);
+  expect(await game.commands!.recoveryEvening(firstDay, action)).toBeUndefined();
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(write.mock.calls[1]![3]).toEqual({ kind: action, at });
+  expect(game.clock).toEqual(clock);
+  expect(game.account.cash).toBe(account.cash);
+  expect(game.account.ledger).toEqual(account.ledger);
+  expect(game.account.recovery).toEqual(account.recovery);
+  expect(sameEveningResult(game, at)).toBeUndefined();
+  expect(failed).toHaveBeenCalledExactlyOnceWith('conflict');
+});
+
 it('가게 마감은 결산 뒤에 선택하며 완료 시각의 보수와 다음 아침 이야기만 남긴다', async () => {
   const { game, write, firstDay, evening } = recoverySession(1_000_000);
   const at = evening(firstDay);

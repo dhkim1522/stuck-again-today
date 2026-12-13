@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { formatMinute } from '../engine/clock.ts';
 import { useBackStep } from './backstep.ts';
@@ -17,21 +17,10 @@ function driveArt(rain: boolean) {
   return rain ? import.meta.env.BASE_URL + 'assets/designated-driver-night.webp' : clearNightCarImage;
 }
 
-export function DesignatedDriverOffer({ rain, onTake, children }: { rain: boolean; onTake: () => void; children?: ReactNode }) {
-  const hint = useId();
+export function useDesignatedDriverArt(available: boolean, rain: boolean) {
   useEffect(() => {
-    if (!reducedMotion()) new Image().src = driveArt(rain);
-  }, [rain]);
-  return (
-    <div className="designated-drive-offer">
-      <p className="t9" id={hint}>{DESIGNATED_DRIVER.call}</p>
-      <ActionButton aria-describedby={hint} onClick={onTake}>
-        <strong>{DESIGNATED_DRIVER.offer}</strong>
-        <span>{DESIGNATED_DRIVER.minutes}분 · {signedWon(DESIGNATED_DRIVER.pay)}</span>
-      </ActionButton>
-      {children}
-    </div>
-  );
+    if (available && !reducedMotion()) new Image().src = driveArt(rain);
+  }, [available, rain]);
 }
 
 export function DesignatedDriverScene({ receipt, rain, date, onDone }: {

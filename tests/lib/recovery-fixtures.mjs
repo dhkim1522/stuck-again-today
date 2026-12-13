@@ -118,7 +118,14 @@ export async function recoveryFixtures(real) {
   const buyAt = { day: last.day + 2, minute: TIME.regularOpen };
   const cheapest = world.stocks.map(({ id, name }) => ({ id, name, price: priceOf(world, id, buyAt) }))
     .filter(stock => stock.price > 0).sort((a, b) => a.price - b.price)[0];
-  return { plan, grace, preview, assets, retirement: retirementBudget(older.account, assets),
+  const racing = setup(5);
+  let friday = racing.account.startDay + 1;
+  while (weekday(racing.world.calendar.epochDayOf(friday)) !== 5) friday++;
+  const fridayClose = close(friday);
+  sync(racing.account, racing.world, fridayClose);
+  const race = racing.snapshot(fridayClose, 'race');
+  race.play.seen.push('settle:' + friday);
+  return { plan, grace, preview, race, assets, retirement: retirementBudget(older.account, assets),
     expected: { before, liquidated, adjusted, remaining },
     rebuy: { preview: smallPreview, expected: { before: smallBefore, liquidated, adjusted: smallRemaining, remaining: smallRemaining }, cheapest, buyAt }
   };

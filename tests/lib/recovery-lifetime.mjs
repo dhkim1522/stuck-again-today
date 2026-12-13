@@ -4,7 +4,9 @@ import { resolve } from 'node:path';
 import { checkLayout } from './ui-layout.mjs';
 
 const ages = [29, 35, 45, 55, 67];
-const shiftSelector = '.recovery-evening button[data-recovery-action=shopShift]';
+const evening = '.evening-life-panel[role="dialog"]';
+const lifeButton = 'button[aria-label="생활하기"]';
+const shiftSelector = evening + ' button[data-evening-action=shopShift]';
 const formatAmount = new Intl.NumberFormat('ko-KR');
 const compactWon = amount => amount !== 0 && amount % 10_000 === 0
   ? formatAmount.format(amount / 10_000) + '만 원'
@@ -109,11 +111,16 @@ export async function playRecoveryLifetime({
   const retirement = await progress();
   const eveningDay = retirement.clock.day + 1;
   await jump(eveningDay, 20 * 60 + 4, true);
-  const shiftButton = await buttonPoint(shiftSelector, () => dismissIntervening(true));
+  await click(lifeButton, () => dismissIntervening(true));
   const offer = await visibleText(shiftSelector);
-  assert.match(offer, /가게 마감 돕기[\s\S]*120분 · \+8만 원/);
+  assert.match(offer, /가게 마감 돕기[\s\S]*(?:2시간|120분) · \+8만 원/);
   await shot('67-evening-choice');
-  await press(shiftButton);
+  await tap('부업', evening);
+  await click(shiftSelector);
+  await poll(() => exists(evening + ' .evening-life-detail'), '67세 가게 마감 상세');
+  assert.match(await visibleText(evening + ' .evening-life-detail'), /20:04\s*→\s*22:04[\s\S]*\+80,000원/);
+  await shot('67-shift-detail');
+  await click(evening + ' .evening-life-start');
   await poll(() => exists('.recovery-evening-result[data-recovery-action=shopShift]'), '67세 가게 마감 보수 확인');
   assert.match(await visibleText('.recovery-evening-result'), /가게 마감을 마쳤어요\.[\s\S]*\+80,000원/);
   await shot('67-shift-result');
@@ -126,6 +133,7 @@ export async function playRecoveryLifetime({
   assert.equal(worked.shiftPayments[0].amount, 80_000);
   assert.equal(worked.runId, first.runId);
   assert.ok(!await exists(shiftSelector), '같은 저녁에 근무를 다시 고를 수 없다.');
+  await tap('확인', evening);
   console.log('  completed one recorded 67-year-old shift', shifts[0]);
 
   await jump(worked.deadline.day, worked.deadline.minute + 1);

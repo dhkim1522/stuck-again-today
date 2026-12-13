@@ -5,6 +5,7 @@
 // STORY_WIDTH=320이면 320×568에서 검사하고, 기본은 390×844다.
 // STORY_PREVIOUS_SERIES=1이면 67세 7월 8일 임시 휴장이 있는 이전 연재 시장을 사용한다.
 // STORY_CALENDAR_AUDIT=1이면 D에서 휴장과 이웃 약속을 함께 검사한다.
+// A는 다섯 나이의 옷장과 로비를 검증한다. STORY_WARDROBE_SHOTS에 캡처 경로를 지정할 수 있다.
 // 29세 시작 저장, A의 보유 주식 한 주, D의 시작 현금, 이벤트 사이 시계를 검수용으로 설정한다.
 // 실제 UI에서 이야기를 선택하고 전환의 컷·기상 알람·결산·재접속, 지출, 엔딩과 일대기를 확인한다.
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkCompletedLook, checkNewCharacterAfterEnding, checkPlayingAge } from './lib/character-aging.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 
 const requestedRoutes = process.argv[2] ?? 'ABCD';
@@ -28,6 +30,7 @@ const previousSeries = process.env.STORY_PREVIOUS_SERIES === '1';
 const calendarAudit = previousSeries || process.env.STORY_CALENDAR_AUDIT === '1';
 const shotSeries = previousSeries ? 'previous-series' : calendarAudit ? 'calendar-audit' : '.';
 const shots = resolve('out/blind-date-life-ui', shotSeries, width === 320 ? '320' : '.');
+const wardrobeShots = process.env.STORY_WARDROBE_SHOTS && resolve(process.env.STORY_WARDROBE_SHOTS, String(width));
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -108,6 +111,7 @@ try {
     }
     if (route === 'A' || route === 'C') await checkRentHistory(route);
     if (route === 'A') await chooseStory('career-month-end', '월말 표의 마지막 줄', '순서를 적어 공유한다', 'career-month-end-documented');
+    if (route === 'A') await checkPlayingAge(agingChecks(), 29, (await progress()).wardrobe);
     totals.push((await progress()).charges);
     await transition(route, 29, 35);
     if (route === 'C') await waitFact('tea-missed');
@@ -193,6 +197,11 @@ function openPort(port) {
       probe.close(error => error ? reject(error) : resolve(available));
     });
   });
+}
+
+function agingChecks() {
+  return { chrome, tap, poll, progress, reload, dismissIntervening,
+    shot: name => wardrobeShots && chrome.shot(resolve(wardrobeShots, `${name}.png`)) };
 }
 
 async function progress(dates = []) {
@@ -371,6 +380,7 @@ async function transition(route, from, next) {
   assert.equal(arrived.history.length, settled.history.length + 1);
   assert.deepEqual(arrived.history.at(-1).quote, settled.settlement.quote);
   assert.deepEqual(arrived.ids, settled.ids);
+  assert.deepEqual(arrived.wardrobe, settled.wardrobe);
   assert.equal(arrived.living.cash, settled.settlement.quote.cashAfter);
   assert.deepEqual(arrived.livingDebits, []);
   assert.ok(await chrome.eval('!document.querySelector(".chapter-arrival")'));
@@ -422,12 +432,14 @@ async function transition(route, from, next) {
   assert.equal(started.clock.minute, 7 * 60);
   assert.deepEqual(started.history, arrived.history);
   assert.deepEqual(started.ids, arrived.ids);
+  assert.deepEqual(started.wardrobe, arrived.wardrobe);
   if (financialCheck) {
     assert.deepEqual(started.livingDebits, [-25_000]);
     assert.equal(started.living.cash, arrived.living.cash - 25_000);
     assert.deepEqual(started.holdings, {});
   }
   console.log('  entered', next, [first, second, third]);
+  if (route === 'A') await checkPlayingAge(agingChecks(), next, started.wardrobe);
 }
 
 function assertTransitionCopy(route, age, story) {
@@ -652,11 +664,13 @@ async function complete(route) {
     console.log('  67세 일대기와 마지막 정산', dates);
   }
   await tap('완료', '.life-ending-nav');
+  if (route === 'A') await checkCompletedLook(agingChecks(), state.wardrobe);
   await tap('완주 기록', '.lobby');
   await checkLayout(chrome, '완주 기록 목록', {
     root: '.chapter-record-list',
     touch: ['button'],
   });
+  if (route === 'A') await checkNewCharacterAfterEnding(agingChecks());
 }
 
 async function checkAppointment(title, dates, capture) {
@@ -846,7 +860,7 @@ async function readProgress(dates) {
     date: calendar.dateOf(progress.play.clock.game.day), deadlineDate: calendar.dateOf(deadline.day),
     tradeDays: dates.map(date => calendar.indexOf(date)),
     entryDate: progress.market.entryDate, history: progress.history, revision: progress.revision,
-    settlement: progress.settlement, runId: progress.runId, holdings: progress.account.holdings,
+    settlement: progress.settlement, runId: progress.runId, holdings: progress.account.holdings, wardrobe: progress.wardrobe,
     closingFacts: progress.facts.filter(fact => fact.id.startsWith('blind-date-closing-'))
       .map(({ id, kind, date }) => ({ id, kind, date })),
     charges: progress.account.ledger.filter(e => e.card === 'blind-date').map(e => e.amount),

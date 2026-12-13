@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
+import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import type { CompletedLife } from '../engine/chapterLife.ts';
 import { chapterCursor } from '../engine/chapterProgress.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -227,6 +228,7 @@ export default function ChapterApp() {
   };
 
   const session = stage?.phase === 'playing' ? stage : null;
+  const settledProgress = stage?.phase === 'choice' ? stage.progress : undefined;
   return <Stage>
     {problem || screen === 'loading' ? (
       <main className="view lobby"><Panel className="lobby-actions chapter-save-status">
@@ -282,7 +284,10 @@ export default function ChapterApp() {
       <ChapterRanking base={rankingBase} onBack={() => { returnFromRanking.current = true; setScreen('lobby'); }} />
     ) : (
       <StartView game={session?.game ?? null}
-        wardrobe={session?.game.wardrobe ?? (stage?.phase === 'choice' ? stage.progress.wardrobe : undefined) ?? DEFAULT_WARDROBE}
+        character={{
+          wardrobe: session?.game.wardrobe ?? settledProgress?.wardrobe ?? DEFAULT_WARDROBE,
+          age: session?.game.life?.age ?? settledProgress?.age ?? FIRST_CHAPTER.age,
+        }}
         onContinue={() => setScreen('playing')} onStart={start}
         onRecords={records.length ? () => setScreen('records') : undefined}
         onRanking={rankingBase ? () => setScreen('ranking') : undefined} rankingButton={rankingButton} />

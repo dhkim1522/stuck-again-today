@@ -18,6 +18,7 @@ import hoodieReflection from '../assets/wardrobe/layers/lobby/reflection-top-hoo
 import slacksReflection from '../assets/wardrobe/layers/lobby/reflection-bottom-slacks.webp';
 import chinosReflection from '../assets/wardrobe/layers/lobby/reflection-bottom-chinos.webp';
 import lightJeansReflection from '../assets/wardrobe/layers/lobby/reflection-bottom-light-jeans.webp';
+import { characterAgeArt } from './characterAgeArt.ts';
 
 const BOTTOMS = { jeans: undefined, slacks, chinos, 'light-jeans': lightJeans };
 const OUTFITS = { puffer: undefined, suit, cardigan, hoodie };
@@ -29,12 +30,12 @@ const BOTTOM_REFLECTIONS = { jeans: undefined, slacks: slacksReflection, chinos:
 const FIGURE_AREA = { x: 490, y: 894, width: 221, height: 440 };
 const REFLECTION_AREA = { x: 567, y: 1373, width: 90, height: 184 };
 
-export function LobbyWardrobe({ wardrobe: { hair, outfit, bottom, accessory } }: { wardrobe: Wardrobe }) {
+export function LobbyWardrobe({ wardrobe: { hair, outfit, bottom, accessory }, age }: { wardrobe: Wardrobe; age: number }) {
   const layers = [
     ['bottom', BOTTOMS[bottom]],
     ['outfit', OUTFITS[outfit]],
     // 배경 원화의 헤드셋을 머리 패치로 덮고 현재 액세서리를 올린다.
-    ['hair', HAIR[hair]],
+    ['hair', characterAgeArt(age)?.lobby[hair] ?? HAIR[hair]],
     // 머리 패치가 덮은 후드 목둘레를 머리와 액세서리 사이에 그린다.
     ['hoodie-collar', outfit === 'hoodie' ? hoodieCollar : undefined],
     ['accessory', ACCESSORIES[accessory]],
@@ -45,7 +46,7 @@ export function LobbyWardrobe({ wardrobe: { hair, outfit, bottom, accessory } }:
   ] as const;
 
   return (
-    <svg className="lobby-wardrobe" data-hair={hair} data-outfit={outfit} data-bottom={bottom}
+    <svg className="lobby-wardrobe" data-age={age} data-hair={hair} data-outfit={outfit} data-bottom={bottom}
       data-accessory={accessory} viewBox="0 0 852 1557" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <image data-layer="base" href={rain} width="852" height="1557" />
       {layers.map(([layer, image]) => image && (

@@ -14,6 +14,7 @@ import headset from '../assets/wardrobe/layers/portrait/accessory-headset.webp';
 import scarf from '../assets/wardrobe/layers/portrait/accessory-scarf.webp';
 import beanie from '../assets/wardrobe/layers/portrait/accessory-beanie.webp';
 import tear from '../assets/wardrobe/portraits/tear.png';
+import { characterAgeArt } from './characterAgeArt.ts';
 import './character-portrait.css';
 
 const BOTTOMS = { jeans, slacks, chinos, 'light-jeans': lightJeans };
@@ -32,25 +33,30 @@ const MOOD_POSITION = {
 const CELL_WIDTH = 328;
 const CELL_HEIGHT = 512;
 const TEAR_WIDTH = 15;
-const TEAR_X = 147;
-const TEAR_Y = 141;
+const TEAR_X = 172;
+const TEAR_Y = 121;
 
-export function CharacterPortrait({ wardrobe: { hair, outfit, bottom, accessory }, mood = 'calm', label }: {
+export function CharacterPortrait({ wardrobe: { hair, outfit, bottom, accessory }, age, mood = 'calm', label }: {
   wardrobe: Wardrobe;
+  age: number;
   mood?: CharacterMood;
   label?: string;
 }) {
+  const agedBody = characterAgeArt(age)?.portrait[hair];
+  const accessoryImage = ACCESSORIES[accessory];
+  const scarfBehindFace = mood === 'very-sad' && accessory === 'scarf';
   const layers = [
     ['bottom', BOTTOMS[bottom]],
     ['outfit', OUTFITS[outfit]],
-    // 얼굴과 이마를 짚는 손이 옷보다 앞에 보인다.
-    ['body', body],
-    ['hair', HAIR[hair]],
-    ['accessory', ACCESSORIES[accessory]],
+    // 매우 슬픈 자세에서는 고개와 들어 올린 손이 목도리보다 앞에 보인다.
+    ['accessory', scarfBehindFace ? accessoryImage : undefined],
+    ['body', agedBody ?? body],
+    ['hair', agedBody ? undefined : HAIR[hair]],
+    ['accessory', scarfBehindFace ? undefined : accessoryImage],
   ] as const;
 
   return (
-    <span className="character-portrait" data-mood={mood} data-hair={hair} data-outfit={outfit}
+    <span className="character-portrait" data-age={age} data-mood={mood} data-hair={hair} data-outfit={outfit}
       data-bottom={bottom} data-accessory={accessory}
       role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <span className="character-portrait-cell">

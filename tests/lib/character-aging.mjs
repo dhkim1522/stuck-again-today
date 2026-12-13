@@ -43,7 +43,7 @@ async function checkLook(chrome, poll, selector, age, look) {
   const basename = age === 29 ? startingLayer : `${age}-${hair}`;
   assert.match(result.file, new RegExp(`^${basename}(?:-[\\w-]+)?\\.webp$`));
   assert.deepEqual(result.size, portrait ? [328, 2560] : [221, 440]);
-  const scarfBehindFace = result.mood === 'very-sad' && accessory === 'scarf';
+  const scarfBehindFace = result.mood === 'very-sad' && ['scarf', 'yellow-check-scarf'].includes(accessory);
   const layers = portrait ? [
     'bottom', 'outfit', ...(scarfBehindFace ? equipped : []),
     'body', ...(age === 29 ? ['hair'] : []), ...(scarfBehindFace ? [] : equipped),
@@ -84,7 +84,7 @@ async function leaveToLobby(tap) {
   await tap('로비로 나가기', '.exit-confirm');
 }
 
-export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dismissIntervening, shot }, age, wardrobe) {
+export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dismissIntervening, shot, checkShop }, age, wardrobe) {
   const current = wardrobe ?? DEFAULT_LOOK;
   const previewLook = {
     ...current,
@@ -128,18 +128,21 @@ export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dis
   await shot(`${age}-info-${next.hair}`);
   assert.deepEqual((await progress()).wardrobe, next, `${age}세 착용 저장`);
 
+  const equipped = await checkShop?.(age, next) ?? next;
+  await checkLook(chrome, poll, INFO, age, equipped);
   await leaveToLobby(tap);
-  await checkLook(chrome, poll, LOBBY, age, next);
+  await checkLook(chrome, poll, LOBBY, age, equipped);
   await checkLobbyControls(chrome, poll, ['이어하기', '새로 시작']);
   await shot(`${age}-lobby`);
   const saved = await progress();
   await reload();
-  await checkLook(chrome, poll, LOBBY, age, next);
+  await checkLook(chrome, poll, LOBBY, age, equipped);
   await tap('이어하기', '.lobby');
   await openInfo();
-  await checkLook(chrome, poll, INFO, age, next);
+  await checkLook(chrome, poll, INFO, age, equipped);
   const resumed = await progress();
   assert.deepEqual(resumed.wardrobe, saved.wardrobe);
+  assert.deepEqual(resumed.ownedWardrobe, saved.ownedWardrobe);
   assert.deepEqual(resumed.holdings, saved.holdings);
   assert.deepEqual(resumed.ids, saved.ids);
   assert.deepEqual(resumed.history, saved.history);

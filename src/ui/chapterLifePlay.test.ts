@@ -1,14 +1,17 @@
 import { expect, it, vi } from 'vitest';
 import { DEFAULT_WARDROBE } from '../data/characterAppearance.ts';
+import { wardrobeShopItems } from '../data/wardrobeShop.ts';
+import type { LifeInput } from '../engine/lifeVerification.ts';
 import { ARRIVAL_TEST_MARKET } from '../data/chapterMarkets.ts';
 import { HOUSEHOLD_FINAL } from '../data/lifeStoryBundle.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
 import { LIFE_AGES } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { advanceChapter, chooseChapterLife, createChapterProgress, isChapterProgress,
+import { advanceChapter, chooseChapterLife, createChapterProgress, isChapterProgress, sameChapterCursor,
   startArrivedChapter, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterMarketVersion } from '../engine/checkpoints.ts';
+import { monthBudget } from './budget.ts';
 import { CHAPTER_TRADE_RULES, buy, investProfit, sell, sync } from '../engine/player.ts';
 
 vi.stubGlobal('location', { hash: '' });
@@ -17,21 +20,28 @@ const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession, enterNextAge, endingFor, resumeChapterStage } = await import('./chapterPlay.ts');
 const chapterStore = await import('./chapterStore.ts');
 
-function start(cash: number, appearance?: ChapterProgress['appearance']) {
+function start(cash: number, appearance?: ChapterProgress['appearance'], age = 29) {
   const game = newGame('봄', firstMarket.entryDate);
   game.account.cash = game.account.base = cash;
-  const initial = createChapterProgress('five-ages', { market: firstMarket, age: 29, target: Math.max(0, Math.ceil(cash / 5)) },
+  const initial = createChapterProgress('five-ages', { market: firstMarket, age, target: Math.max(0, Math.ceil(cash / 5)) },
     { ...game.account, cash: Math.max(0, cash) });
   const writes: ChapterProgress[] = [];
+  const inputs: (LifeInput | undefined)[] = [];
   const session = playingSession(game, { ...initial, facts: [], startCash: cash, account: game.account, appearance }, vi.fn(),
-    async (_expected, next) => { writes.push(next); return { ok: true, progress: next }; });
-  return { session, writes };
+    async (_expected, next, _restart, input) => {
+      writes.push(next);
+      inputs.push(input);
+      return { ok: true, progress: next };
+    });
+  return { session, writes, inputs };
 }
 
 it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하고, 은퇴 뒤 월급 없이 완주한다', async () => {
   const appearance = { hair: 'short', face: 'rounded' } as const;
   let { session } = start(5_000_000, appearance);
-  const wardrobe = { hair: 'brown', outfit: 'suit', bottom: 'jeans', accessory: 'scarf' } as const;
+  let wardrobe: typeof DEFAULT_WARDROBE = { hair: 'brown', outfit: 'suit', bottom: 'jeans', accessory: 'scarf' };
+  const paidOutfit = 'sage-sweatshirt';
+  const owned = [paidOutfit];
   expect(await session.game.commands!.wear(wardrobe)).toBe(true);
   session.game.clock.speed = 2;
   const dates = [
@@ -44,6 +54,13 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
     expect(game.life?.age).toBe(age);
     expect(game.appearance).toEqual(appearance);
     expect(game.wardrobe).toEqual(wardrobe);
+    expect(game.ownedWardrobe).toEqual(age > 35 ? owned : []);
+    if (age === 35) {
+      const purchased = await game.commands!.buyWardrobeItem(paidOutfit);
+      expect(purchased).toMatchObject({ ok: true });
+      wardrobe = { ...wardrobe, outfit: paidOutfit };
+      expect(await game.commands!.wear(wardrobe)).toBe(true);
+    }
     expect(game.clock.speed).toBe(2);
     expect(game.world.calendar.dateOf(game.account.startDay)).toBe(entryDate);
     const bought = buy(game.account, game.world, { day: game.account.startDay, minute: 600 }, 'mirae-chips', 1, 'cash', CHAPTER_TRADE_RULES);
@@ -58,6 +75,12 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
     expect(isChapterProgress(result.stage.progress)).toBe(true);
     expect(result.stage.progress.appearance).toEqual(appearance);
     expect(result.stage.progress.wardrobe).toEqual(wardrobe);
+    expect(result.stage.progress.ownedWardrobe ?? []).toEqual(age >= 35 ? owned : []);
+    if (age === 35) {
+      expect(result.stage.progress.account.ledger).toContainEqual(expect.objectContaining({
+        kind: 'wardrobePurchase', wardrobeItem: 'sage-sweatshirt', amount: -25_000,
+      }));
+    }
     expect(result.stage.progress).toMatchObject({ settlement: { annual: true, date: lastDate,
       quote: { at, sales: [{ price: finalPrice }] } } });
     expect(game.account.ledger.some(e => e.kind === 'salary')).toBe(age !== 67);
@@ -74,6 +97,7 @@ it('다섯 나이를 실제 계좌로 시작해 1년 뒤 최종가에 정리하�
     const arrived = await enterNextAge(result.stage);
     if (!arrived.ok) throw Error(arrived.reason);
     expect(arrived.stage.progress.appearance).toEqual(appearance);
+    expect(arrived.stage.progress.ownedWardrobe ?? []).toEqual(age >= 35 ? owned : []);
     expect(arrived.stage.progress.startCash).toBe(result.stage.progress.account.cash);
     const started = await arrived.stage.start();
     if (!started.ok) throw Error(started.reason);
@@ -120,6 +144,79 @@ it('착용과 일반 저장을 연달아 해도 옷과 실제 계좌 기록을 �
   expect(await game.commands!.wear(bottomChanged)).toBe(true);
   expect(writes.slice(3).map(({ wardrobe: clothes }) => clothes)).toEqual([hairChanged, bottomChanged]);
   expect(game.wardrobe).toEqual(bottomChanged);
+});
+
+it('상점은 나이별로 누적되고 잔액·구매 조건·착용 소유권을 검사한다', async () => {
+  expect(LIFE_AGES.map(age => wardrobeShopItems(age).length)).toEqual([0, 3, 6, 9, 12]);
+  const item = 'sage-sweatshirt';
+  const wardrobe = { ...DEFAULT_WARDROBE, outfit: item } as const;
+  const early = start(100_000);
+  expect(await early.session.game.commands!.buyWardrobeItem(item)).toEqual({ ok: false, reason: 'locked' });
+  expect(early.writes).toHaveLength(0);
+
+  const { session, writes, inputs } = start(100_000, undefined, 35);
+  const { game } = session;
+  const commands = game.commands!;
+  const at = now(game);
+  sync(game.account, game.world, at);
+  expect(await commands.buyWardrobeItem('olive-windbreaker')).toEqual({ ok: false, reason: 'locked' });
+  expect(await commands.wear(wardrobe)).toBe(false);
+  game.account.cash = 24_999;
+  const before = structuredClone(game.account);
+  expect(await commands.buyWardrobeItem(item)).toEqual({ ok: false, reason: 'insufficientCash' });
+  expect(game.account).toEqual(before);
+  expect(writes).toHaveLength(0);
+
+  game.account.cash = 25_000;
+  const clock = structuredClone(game.clock);
+  const purchase = commands.buyWardrobeItem(item);
+  const duplicate = commands.buyWardrobeItem(item);
+  expect(game.ownedWardrobe).toEqual([]);
+  expect(await purchase).toMatchObject({ ok: true, item: { id: item, price: 25_000 } });
+  expect(await duplicate).toEqual({ ok: false, reason: 'alreadyOwned' });
+  expect(game.clock).toEqual(clock);
+  expect(game.account.cash).toBe(0);
+  expect(game.ownedWardrobe).toEqual([item]);
+  expect(game.wardrobe).toEqual(DEFAULT_WARDROBE);
+  expect(inputs).toEqual([{ kind: 'wardrobePurchase', at: game.account.at, item }]);
+  expect(writes).toHaveLength(1);
+  expect(monthBudget(game.account, game.world.calendar, at).wardrobePurchases).toEqual([
+    { item, label: '세이지 맨투맨', date: firstMarket.entryDate, amount: -25_000 },
+  ]);
+
+  expect(await commands.wear(wardrobe)).toBe(true);
+  expect(game.wardrobe).toEqual(wardrobe);
+  expect(writes.at(-1)).toMatchObject({ wardrobe, ownedWardrobe: [item], account: { cash: 0 } });
+  expect(writes.at(-1)!.account.ledger.filter(entry => entry.kind === 'wardrobePurchase')).toHaveLength(1);
+  expect(game.account.flow).toBe(before.flow - 25_000);
+  expect(investProfit(game.account, game.world, at).amount).toBe(0);
+});
+
+it.each(['conflict', 'storageFailure'] as const)('구매 저장 실패(%s)는 확정 보유나 추가 차감을 남기지 않는다', async reason => {
+  const makeGame = () => newGame('봄', firstMarket.entryDate);
+  const baseline = makeGame();
+  sync(baseline.account, baseline.world, now(baseline));
+  const initial = createChapterProgress('shop-test', { market: firstMarket, age: 35, target: 0 }, baseline.account);
+  let saved = initial;
+  const onProblem = vi.fn();
+  const write: typeof chapterStore.saveChapter = async (expected, next) => {
+    if (!expected || !sameChapterCursor(saved, expected)) return { ok: false, reason: 'conflict' };
+    saved = next;
+    return { ok: true, progress: next };
+  };
+  const player = playingSession({ ...makeGame(), account: structuredClone(baseline.account) }, initial, vi.fn(), write);
+  const otherGame = { ...makeGame(), account: structuredClone(baseline.account) };
+  const other = playingSession(otherGame, initial, onProblem,
+    reason === 'conflict' ? write : async () => ({ ok: false, reason }));
+  const item = 'beige-cap';
+  if (reason === 'conflict') expect(await player.game.commands!.buyWardrobeItem(item)).toMatchObject({ ok: true });
+
+  expect(await other.game.commands!.buyWardrobeItem(item)).toEqual({ ok: false, reason });
+  expect(onProblem).toHaveBeenCalledWith(reason);
+  expect(otherGame.account).toEqual(baseline.account);
+  expect(otherGame.ownedWardrobe).toEqual([]);
+  expect(saved.ownedWardrobe ?? []).toEqual(reason === 'conflict' ? [item] : []);
+  expect(saved.account.ledger.filter(entry => entry.kind === 'wardrobePurchase')).toHaveLength(reason === 'conflict' ? 1 : 0);
 });
 
 it('같은 사건을 두 번 눌러도 선택, 지출과 장부가 한 번의 쓰기에 남는다', async () => {

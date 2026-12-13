@@ -1,5 +1,6 @@
 // 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
 
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { MONEY } from '../data/money.ts';
 import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -57,6 +58,7 @@ export interface MonthBudget {
   };
   race: { income: number; expense: number; wins: number; losses: number; watches: number };
   designatedDrive: { amount: number; count: number };
+  wardrobePurchases: { item: WardrobeShopItemId; label: string; date: string; amount: number }[];
   /** 이번 달 초대 복권 당첨금 (V3-3) */
   lottery: {
     amount: number;
@@ -85,6 +87,7 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     lottery: { amount: 0, count: 0 },
     race: { income: 0, expense: 0, wins: 0, losses: 0, watches: 0 },
     designatedDrive: { amount: 0, count: 0 },
+    wardrobePurchases: [],
     interest: { amount: 0, days: 0 },
   };
   for (const e of a.ledger) {
@@ -111,6 +114,8 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     } else if (e.kind === 'designatedDrive') {
       b.designatedDrive.amount += e.amount;
       b.designatedDrive.count++;
+    } else if (e.kind === 'wardrobePurchase' && e.wardrobeItem && e.note) {
+      b.wardrobePurchases.push({ item: e.wardrobeItem, label: e.note, date: epochDayToDate(ed), amount: e.amount });
     } else if (e.kind === 'lottery') {
       b.lottery.amount += e.amount;
       b.lottery.count++;

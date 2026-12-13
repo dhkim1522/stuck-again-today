@@ -167,7 +167,8 @@ function trimHistory(a: Account, day: number): void {
   if (a.days.length <= HISTORY.keepDays + HISTORY.trimEvery) return;
   const from = day - HISTORY.keepDays + 1;
   a.days = a.days.filter((d) => d.day >= from);
-  a.ledger = a.ledger.filter((e) => e.day >= from);
+  // 옷값은 같은 장에서 결산 기록을 덜어 낸 뒤에도 지출 장부에 남긴다.
+  a.ledger = a.ledger.filter((e) => e.day >= from || e.kind === 'wardrobePurchase');
   a.cards = a.cards.filter((c) => c.pending || (c.chosenDay ?? c.day) > day - CARD_KEEP_DAYS);
 }
 

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
+import { WARDROBE_SHOP_OPENS_AT } from '../data/wardrobeShop.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
 import { useBackStep } from './backstep.ts';
@@ -17,6 +18,7 @@ import type { NewsEntry } from './news.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
 import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
+import { WardrobeShop } from './WardrobeShop.tsx';
 import './chapter-more.css';
 
 const TABS = [
@@ -100,9 +102,13 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const wardrobeButton = useRef<HTMLButtonElement>(null);
   const wardrobeCloseButton = useRef<HTMLButtonElement>(null);
   const restoreWardrobeFocus = useRef(false);
+  const shopButton = useRef<HTMLButtonElement>(null);
+  const shopCloser = useRef<(() => void) | null>(null);
+  const restoreShopFocus = useRef(false);
   const latestWear = useRef<Wardrobe | null>(null);
   const closeAfterWear = useRef(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
   const [pendingWardrobe, setPendingWardrobe] = useState<Wardrobe | null>(null);
   const [closingWardrobe, setClosingWardrobe] = useState(false);
   const [wearFailed, setWearFailed] = useState(false);
@@ -150,8 +156,12 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   };
 
   useLayoutEffect(() => {
-    if (wardrobeOpen) wardrobeCloseButton.current?.focus({ preventScroll: true });
-    else if (restoreWardrobeFocus.current) {
+    if (shopOpen) return;
+    if (wardrobeOpen) {
+      const target = restoreShopFocus.current ? shopButton : wardrobeCloseButton;
+      restoreShopFocus.current = false;
+      target.current?.focus({ preventScroll: true });
+    } else if (restoreWardrobeFocus.current) {
       restoreWardrobeFocus.current = false;
       wardrobeButton.current?.focus({ preventScroll: true });
     } else {
@@ -161,7 +171,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
       if (row) row.focus();
       else tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
     }
-  }, [wardrobeOpen, scheduleReturn]);
+  }, [wardrobeOpen, shopOpen, scheduleReturn]);
 
   const openWardrobe = () => {
     setWearFailed(false);
@@ -180,6 +190,10 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
       return false;
     }
     closeWardrobe();
+  };
+  const closeShop = () => {
+    restoreShopFocus.current = true;
+    setShopOpen(false);
   };
   useBackStep(wardrobeOpen, 3, dismissWardrobe, true);
 
@@ -225,16 +239,19 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   };
 
   return (<>
-    <ChapterDialog label={wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
-      onDismiss={exitOpen ? dismissExit : wardrobeOpen ? dismissWardrobe : undefined}>
-      {close => wardrobeOpen && day ? <>
+    <ChapterDialog label={shopOpen ? '옷장 상점' : wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
+      onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : undefined}>
+      {close => shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} onClose={closeShop} /> : wardrobeOpen && day ? <>
         <PanelHeader title="옷장" actions={<>
           {closingWardrobe && <span className="character-wardrobe-saving" role="status">저장 중…</span>}
+          {age >= WARDROBE_SHOP_OPENS_AT && <ActionButton className="wardrobe-shop-entry" ref={shopButton}
+            disabled={pendingWardrobe !== null} onClick={() => setShopOpen(true)}>상점</ActionButton>}
           <IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton} onClick={dismissWardrobe} />
         </>} />
         {wearFailed && <p className="character-wardrobe-error" role="alert">옷차림을 저장할 수 없어요. 항목을 다시 골라 주세요.</p>}
         <div className="chapter-more-content">
-          <CharacterWardrobe wardrobe={wardrobe} portrait={portrait} onChange={wear} onClose={dismissWardrobe} />
+          <CharacterWardrobe wardrobe={wardrobe} owned={game.ownedWardrobe} portrait={portrait}
+            onChange={wear} onClose={dismissWardrobe} />
         </div>
       </> : <>
         <header className="chapter-more-header">

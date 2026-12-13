@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_WARDROBE } from '../data/characterAppearance.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from './calendar.ts';
@@ -7,6 +8,7 @@ import { chooseChapterLife, advanceChapter, chapterStatus, createChapterProgress
   restoreChapterProgress, startArrivedChapter, updatePlayingAccount, type ChapterProgress } from './chapterProgress.ts';
 import { createEventSource } from './events.ts';
 import { newAccount, sync } from './player.ts';
+import { purchaseWardrobeItem } from './wardrobePurchase.ts';
 import { World } from './world.ts';
 
 function setup(entryDate = '2026-01-12', seed = 'test', cash = 5_000_000) {
@@ -53,6 +55,23 @@ describe('옷차림 저장 읽기', () => {
     const { p } = playingFixture();
     const wardrobe = { hair: 'brown', outfit: 'hoodie', bottom: 'light-jeans', accessory: 'beanie' };
     expect(restoreChapterProgress({ ...p, wardrobe })?.wardrobe).toEqual(wardrobe);
+  });
+
+  it('보유 기록과 일치하는 상점 옷만 착용 상태와 지출로 복원한다', () => {
+    const { p, m, at } = playingFixture();
+    const item = 'sage-sweatshirt';
+    const wardrobe = { ...DEFAULT_WARDROBE, outfit: item };
+    const progress = { ...p, age: 35, ownedWardrobe: [item], wardrobe };
+    expect(purchaseWardrobeItem(p.account, m.world, at, progress.age, [], item)).toMatchObject({ ok: true });
+    expect(restoreChapterProgress(progress)).toEqual(progress);
+    expect(restoreChapterProgress({ ...progress, wardrobe: { ...wardrobe, bottom: item } })).toBeUndefined();
+    expect(restoreChapterProgress({ ...progress, ownedWardrobe: undefined })).toBeUndefined();
+    expect(restoreChapterProgress({ ...progress, ownedWardrobe: [item, item] })).toBeUndefined();
+    expect(restoreChapterProgress({ ...progress, ownedWardrobe: ['missing'] })).toBeUndefined();
+    expect(restoreChapterProgress({ ...progress, age: 29 })).toBeUndefined();
+    const [entry] = p.account.ledger.filter(entry => entry.kind === 'wardrobePurchase');
+    entry!.amount = -1;
+    expect(restoreChapterProgress(progress)).toBeUndefined();
   });
 
   it.each([

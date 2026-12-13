@@ -1,3 +1,4 @@
+import { compareTime } from '../engine/clock.ts';
 import { completedLife, LIFE_AGES, type CompletedLife } from '../engine/chapterLife.ts';
 import { isChapterProgress, restoreChapterProgress, sameChapterCursor, type ChapterCursor, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { chapterTestMode } from '../edition.ts';
@@ -36,13 +37,27 @@ function keepCompletedProof(store: IDBObjectStore, progress: ChapterProgress, ra
   };
 }
 
-function allowedWrite(current: ChapterProgress | null, { expected, next, restart }: Write): boolean {
-  const startsRun = next.revision === 0 && next.chapter === 1 && (next.phase === 'prologue' || next.phase === 'playing');
+function allowedWrite(current: ChapterProgress | null, { expected, next, restart, input }: Write): boolean {
+  const owned = next.ownedWardrobe ?? [];
+  const startsRun = owned.length === 0 && input?.kind !== 'wardrobePurchase' && next.revision === 0 && next.chapter === 1 &&
+    (next.phase === 'prologue' || next.phase === 'playing');
   if (!current || !expected) {
     return current === null && expected === null && startsRun;
   }
   if (restart) return next.runId !== current.runId && startsRun;
   if (next.runId !== current.runId || next.revision !== current.revision + 1) return false;
+  const previouslyOwned = current.ownedWardrobe ?? [];
+  if (!previouslyOwned.every((id, index) => owned[index] === id)) return false;
+  if (input?.kind === 'wardrobePurchase') {
+    const age = current.facts === undefined && next.facts !== undefined
+      ? LIFE_AGES[current.chapter - 1] : current.age;
+    return current.phase === 'playing' && next.phase === 'playing' && next.chapter === current.chapter && next.age === age &&
+      compareTime(input.at, current.account.at) >= 0 && compareTime(input.at, next.account.at) <= 0 &&
+      owned.length === previouslyOwned.length + 1 && owned.at(-1) === input.item &&
+      next.account.ledger.some(entry => entry.kind === 'wardrobePurchase' &&
+        entry.wardrobeItem === input.item && compareTime(entry, input.at) === 0);
+  }
+  if (owned.length !== previouslyOwned.length) return false;
   if (current.phase === 'prologue') return next.phase === 'appearance';
   if (current.phase === 'appearance') return next.chapter === 1 && next.phase === 'playing' &&
     (next.wardrobe !== undefined || next.appearance !== undefined);

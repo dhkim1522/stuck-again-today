@@ -1,3 +1,4 @@
+import type { WardrobeShopItemId } from '../../data/wardrobeShop.ts';
 import type { DailyFlag } from '../../data/dailyLines.ts';
 import { MONEY } from '../../data/money.ts';
 import { playerStart, type GameTime } from '../clock.ts';
@@ -28,7 +29,7 @@ export interface ForkShown {
  * gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3)
  * borrow·repay·interest: 신용(빚투)으로 빌린 돈, 갚은 돈, 빌린 돈에 붙은 이자 (debt 칸에 빌린 돈의 증감)
  */
-export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive';
+export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase';
 
 export interface LedgerEntry {
   day: number;
@@ -41,6 +42,7 @@ export interface LedgerEntry {
   price?: number;
   card?: string;
   note?: string;
+  wardrobeItem?: WardrobeShopItemId;
   /** 매도: 판 손익 (원, 매도 값 − 평균 매수 단가 × 수량). 이 칸이 생기기 전 기록에는 없다 */
   pnl?: number;
   /** 신용: 빌린 돈의 증감 (원. 빌림·이자 +, 갚음 −) */

@@ -28,6 +28,7 @@
   font-size: 14px;
   white-space: normal;
   word-break: keep-all;
+  overflow-wrap: anywhere;
   text-align: center;
   text-wrap: balance;
 }

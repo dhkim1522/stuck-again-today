@@ -21,7 +21,7 @@ import type { Me } from '../../src/net/types.ts';
 import { newToken, tokenHash } from '../src/crypto.ts';
 import type { Env } from '../src/http.ts';
 import { marketPath } from '../src/lifeMarket.ts';
-import { freshLife, type VerifiedLife } from '../src/verifiedLife.ts';
+import { freshLife, verifiedLifeDeadline, type VerifiedLife } from '../src/verifiedLife.ts';
 import worker from '../src/index.ts';
 
 type Run = { runId: string; token: string };
@@ -297,6 +297,58 @@ it.each([
     .bind(run.runId).first<string>('state');
   const updated: VerifiedLife = JSON.parse(stored!);
   expect(updated.account.ledger.at(-1)).toMatchObject({ kind: 'buy', stock, price, qty: 1 });
+});
+
+it('replays one cash-funded wardrobe purchase on a previously enrolled life and verifies the finishing balance', { timeout: 30_000 }, async () => {
+  const chapter = 5;
+  const market = previousHeatwaveLifeMarkets[chapter - 1]!;
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const state = freshLife(chapter, undefined, market);
+  const deadline = verifiedLifeDeadline(state);
+  const at = { ...deadline, minute: deadline.minute - 1 };
+  state.phase = 'playing';
+  state.clock = state.account.at = at;
+  state.real = now;
+  state.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  state.account.cash = state.account.base = 24_999;
+  delete state.ownedWardrobe;
+
+  const run = { runId: randomUUID(), token: newToken() };
+  await env.DB.prepare(`INSERT INTO verified_lives
+    (id,token_hash,ruleset,markets,state,created_at) VALUES (?,?,?,?,?,?)`)
+    .bind(run.runId, await tokenHash(run.token), LIFE_RULESET, previousHeatwaveMarketSet, JSON.stringify(state), now).run();
+  const { fetched, bindings } = recordedMarketBindings([marketFixture(market, world, at, 'mirae-chips')]);
+  const submit = (seq: number, input: object, received = now, token = run.token) =>
+    post(`/api/life-runs/${run.runId}/inputs`, { seq, chapter, input }, token, { 'X-Dev-Now': String(received) }, bindings);
+  const actualState = async (): Promise<VerifiedLife> => JSON.parse((await env.DB.prepare(
+    'SELECT state FROM verified_lives WHERE id=?').bind(run.runId).first<string>('state'))!);
+  const purchase = { kind: 'wardrobePurchase', at, item: 'sage-sweatshirt' };
+  await expectError(await submit(1, { ...purchase, price: 1 }), 400, 'bad-request');
+  await expectError(await submit(1, purchase, now, other.token), 404, 'not-found');
+  await expectError(await submit(1, purchase), 422, 'bad-request');
+  expect(await actualState()).toMatchObject({ account: { cash: 24_999, ledger: [] } });
+  expect((await actualState()).ownedWardrobe).toBeUndefined();
+
+  state.account.cash = state.account.base = 50_000;
+  await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?').bind(JSON.stringify(state), run.runId).run();
+  expect(await (await submit(1, purchase)).json()).toEqual({ seq: 1, finalNetWorth: null });
+  expect(await (await submit(1, purchase)).json()).toEqual({ seq: 1, finalNetWorth: null });
+  await expectError(await submit(2, purchase), 422, 'bad-request');
+  const purchased = await actualState();
+  expect(purchased.clock).toEqual(at);
+  expect(purchased.real).toBe(now);
+  expect(purchased.ownedWardrobe).toEqual(['sage-sweatshirt']);
+  expect(purchased.account.cash).toBe(25_000);
+  expect(purchased.account.ledger).toEqual([
+    { ...at, kind: 'wardrobePurchase', amount: -25_000, wardrobeItem: 'sage-sweatshirt', note: '세이지 맨투맨' },
+  ]);
+  expect(fetched).toEqual([marketPath(market, at.day)]);
+
+  const settle = { kind: 'settle', at: deadline, expectedCash: 25_000 };
+  const finish = now + TIME.chapterMsPerGameMinuteAt1x;
+  await expectError(await submit(2, { ...settle, expectedCash: 50_000 }, finish), 422, 'bad-request');
+  expect(await (await submit(2, settle, finish)).json()).toEqual({ seq: 2, finalNetWorth: 25_000 });
+  expect(await saved(run)).toMatchObject({ final_net_worth: 25_000, seq: 2 });
 });
 
 it.each([0, 1] as const)('recovers old first-dinner evidence only when the replay accepted attendance (%s)', async pick => {

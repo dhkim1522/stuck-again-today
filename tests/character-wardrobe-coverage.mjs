@@ -1,5 +1,6 @@
 // npm run build:chapters && node tests/character-wardrobe-coverage.mjs
 // WARDROBE_SHOTS로 화면 저장 경로, WARDROBE_BUILD나 BASE로 빌드 위치를 지정한다.
+// WARDROBE_SHOP_ONLY=1은 두 화면 크기에서 상점과 구매 복구만 재검사한다.
 import assert from 'node:assert/strict';
 import { createServer as createPortProbe } from 'node:net';
 import { join } from 'node:path';
@@ -7,10 +8,12 @@ import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 
 const { BASE, WARDROBE_SHOTS, WARDROBE_BUILD = 'out/chapters' } = process.env;
+const shopOnly = process.env.WARDROBE_SHOP_ONLY === '1';
 const SOURCE_PAGE = '/__wardrobe_check.html';
 const LOBBY = '.lobby-wardrobe';
 const INFO = '.character-info-portrait .character-portrait';
 const CLOSET = '.chapter-more[aria-label="옷장"]';
+const SHOP = '.chapter-more[aria-label="옷장 상점"]';
 const PREVIEW = `${CLOSET} .character-portrait`;
 const VIEWPORTS = [[320, 568], [390, 844]];
 const MOODS = ['very-happy', 'happy', 'calm', 'sad', 'very-sad'];
@@ -30,11 +33,13 @@ function sourceHarness() {
           import { CharacterPortrait } from '/src/ui/CharacterPortrait.tsx';
           import { LobbyWardrobe } from '/src/ui/LobbyWardrobe.tsx';
           import { HAIR_COLORS, OUTFITS, BOTTOMS, ACCESSORIES } from '/src/data/characterAppearance.ts';
+          import { WARDROBE_SHOP_ITEMS } from '/src/data/wardrobeShop.ts';
           import { LIFE_AGES } from '/src/engine/chapterLife.ts';
           const mount = createRoot(document.querySelector('main'));
           window.wardrobeCheck = {
             ages: LIFE_AGES,
             options: { hair: HAIR_COLORS, outfit: OUTFITS, bottom: BOTTOMS, accessory: ACCESSORIES },
+            items: WARDROBE_SHOP_ITEMS,
             render(age, mood, looks) {
               const Component = mood ? CharacterPortrait : LobbyWardrobe;
               flushSync(() => mount.render(looks.map((wardrobe, key) =>
@@ -123,7 +128,7 @@ function inspectRendered(selector, frame, pixelCheck) {
 
 function expectedLayers(age, { hair, outfit, bottom, accessory }, mood) {
   const equipped = accessory === 'none' ? [] : [['accessory', `accessory-${accessory}.webp`]];
-  const scarfBehindHand = mood === 'very-sad' && accessory === 'scarf';
+  const scarfBehindHand = mood === 'very-sad' && ['scarf', 'yellow-check-scarf'].includes(accessory);
   if (mood) return [
     ['bottom', `bottom-${bottom}.webp`], ['outfit', `outfit-${outfit}.webp`],
     ...(scarfBehindHand ? equipped : []),
@@ -184,7 +189,17 @@ function verifySource(result, age, look, mood) {
   }
 }
 
-async function runMatrix(page, ages, options) {
+function shopLooks(items, age) {
+  return items.filter(item => item.age <= age).map(({ id, slot }, index) => ({
+    hair: index % 2 === 0 ? 'black' : 'brown',
+    outfit: id === 'yellow-check-scarf' ? 'olive-windbreaker' : 'cardigan',
+    bottom: id === 'yellow-check-scarf' ? 'blue-gray-joggers' : 'jeans',
+    accessory: 'none',
+    [slot]: id,
+  }));
+}
+
+async function runMatrix(page, ages, options, items) {
   const combinations = [];
   for (const hair of options.hair) for (const outfit of options.outfit) {
     for (const bottom of options.bottom) for (const accessory of options.accessory) {
@@ -193,15 +208,19 @@ async function runMatrix(page, ages, options) {
   }
   const expected = new Map();
   const feet = new Map();
+  let shopCount = 0;
   for (const age of ages) for (const mood of [undefined, ...MOODS]) {
-    await page.eval(`wardrobeCheck.render(${age}, ${JSON.stringify(mood)}, ${JSON.stringify(combinations)})`);
+    const additions = shopLooks(items, age);
+    if (!mood) shopCount += additions.length;
+    const looks = [...combinations, ...additions];
+    await page.eval(`wardrobeCheck.render(${age}, ${JSON.stringify(mood)}, ${JSON.stringify(looks)})`);
     const selector = mood ? `.character-portrait[data-age="${age}"][data-mood="${mood}"]` : LOBBY;
-    await waitFor(page, `document.querySelectorAll(${JSON.stringify(selector)}).length === ${combinations.length}`,
+    await waitFor(page, `document.querySelectorAll(${JSON.stringify(selector)}).length === ${looks.length}`,
       `${age}세 ${mood ?? '로비'} 합성 준비`);
     const records = await page.eval(`(${inspectRendered})(${JSON.stringify(selector)}, ${MOODS.indexOf(mood)}, true)`);
-    assert.equal(records.length, combinations.length);
+    assert.equal(records.length, looks.length);
     for (const [index, result] of records.entries()) {
-      const look = combinations[index];
+      const look = looks[index];
       const feetY = verifySource(result, age, look, mood);
       const footKey = [mood, look.bottom].join('/');
       if (feet.has(footKey)) assert.equal(feetY, feet.get(footKey), lookKey(age, look, mood));
@@ -210,7 +229,8 @@ async function runMatrix(page, ages, options) {
       expected.set(lookKey(age, look, mood), { ...metadata, layers });
     }
   }
-  console.log(`PASS 소스 합성 전수 검사 초상 ${ages.length * combinations.length * MOODS.length}건, 로비 ${ages.length * combinations.length}건`);
+  const count = ages.length * combinations.length + shopCount;
+  console.log(`PASS 소스 합성 초상 ${count * MOODS.length}건, 로비 ${count}건 (상점 개별 착용 ${shopCount}차림)`);
   return expected;
 }
 
@@ -466,7 +486,7 @@ async function checkSlowPortrait(page, base, width, fixture, expected) {
   }
 }
 
-async function playBuild(page, base, width, fixtures, options, expected) {
+async function playBuild(page, base, width, fixtures, options, items, expected) {
   const covered = new Map(Object.keys(options).map(slot => [slot, new Set()]));
   const risks = options.hair.flatMap(hair => [
     { hair, outfit: 'hoodie', bottom: 'slacks', accessory: 'scarf' },
@@ -478,7 +498,7 @@ async function playBuild(page, base, width, fixtures, options, expected) {
     { hair: 'brown', outfit: 'cardigan', bottom: 'chinos', accessory: 'none' },
   ];
   const shot = async (age, look, screen) => {
-    if (!WARDROBE_SHOTS || (!risks.includes(look) && age !== fixtures[0].age)) return;
+    if (!WARDROBE_SHOTS || (!risks.includes(look) && age !== fixtures[0].age && look.accessory !== 'yellow-check-scarf')) return;
     const key = lookKey(age, look, screen === 'lobby' ? undefined : 'very-sad').replaceAll('/', '-');
     await sleep(180);
     await page.shot(join(WARDROBE_SHOTS, `${width}-${screen}-${key}.png`));
@@ -492,17 +512,20 @@ async function playBuild(page, base, width, fixtures, options, expected) {
   if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-lobby-new.png`));
   for (const fixture of fixtures) {
     const { age, wardrobe } = fixture;
-    await page.eval(`(${writeProgress})(${JSON.stringify(fixture)})`);
+    const purchases = age === 67 ? items : [];
+    const wardrobeOptions = slot => [...options[slot], ...purchases.filter(item => item.slot === slot).map(item => item.id)];
+    const looks = [...others, ...risks, ...shopLooks(purchases, age)];
+    await page.eval(`(${writeProgress})(${JSON.stringify({ ...fixture, ownedWardrobe: purchases.map(item => item.id) })})`);
     await page.send('Page.reload', { ignoreCache: true });
     await checkBuiltLook(page, LOBBY, age, wardrobe, undefined, expected);
     await tap(page, '.lobby-continue');
     await openInfo();
     await checkBuiltLook(page, INFO, age, wardrobe, 'very-sad', expected);
-    for (const look of [...others, ...risks]) {
+    for (const look of looks) {
       await tap(page, '.character-info-wardrobe');
       for (const [slot, value] of Object.entries(look)) {
         const buttons = `${CLOSET} [data-slot="${slot}"] button`;
-        const nth = options[slot].indexOf(value);
+        const nth = wardrobeOptions(slot).indexOf(value);
         assert.ok(nth >= 0);
         await tap(page, buttons, nth);
         await waitFor(page, `(() => {
@@ -522,7 +545,7 @@ async function playBuild(page, base, width, fixtures, options, expected) {
       await tap(page, '.exit-confirm button', 0, '로비로 나가기');
       await checkBuiltLook(page, LOBBY, age, look, undefined, expected);
       await shot(age, look, 'lobby');
-      if (look !== risks.at(-1)) {
+      if (look !== looks.at(-1)) {
         await tap(page, '.lobby-continue');
         await openInfo();
       } else {
@@ -530,11 +553,125 @@ async function playBuild(page, base, width, fixtures, options, expected) {
         await checkBuiltLook(page, LOBBY, age, look, undefined, expected);
       }
     }
-    console.log(`PASS ${width}px ${age}세 옷장 선택·착용·저장 로비 ${others.length + risks.length}차림`);
+    console.log(`PASS ${width}px ${age}세 옷장 선택·착용·저장 로비 ${looks.length}차림`);
   }
   for (const [slot, values] of Object.entries(options)) {
-    assert.deepEqual([...covered.get(slot)].sort(), [...values].sort(), `${width}px ${slot} 전체 항목 실제 선택`);
+    assert.deepEqual([...covered.get(slot)].sort(),
+      [...values, ...items.filter(item => item.slot === slot).map(item => item.id)].sort(), `${width}px ${slot} 전체 항목 실제 선택`);
   }
+}
+
+function abortNextPurchase() {
+  const original = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (value, key) {
+    const request = original.apply(this, arguments);
+    if (key === 'current' && value.ownedWardrobe?.includes('sage-sweatshirt')) {
+      IDBObjectStore.prototype.put = original;
+      request.addEventListener('success', () => this.transaction.abort());
+    }
+    return request;
+  };
+}
+
+async function openShopFixture(page, fixture) {
+  await page.eval(`(${writeProgress})(${JSON.stringify(fixture)})`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await tap(page, '.lobby-continue');
+  await tap(page, '.chapter-more-button');
+  await tap(page, '.character-info-wardrobe');
+}
+
+async function checkShopRowGeometry(page) {
+  const geometry = await page.eval(`(() => {
+    const list = document.querySelector('.wardrobe-shop-catalog');
+    const rows = [...list.querySelectorAll('.wardrobe-shop-item')].map(item => {
+      const { left, right, height } = item.getBoundingClientRect();
+      return [left, right, height];
+    });
+    return { rows, horizontalOverflow: list.scrollWidth > list.clientWidth };
+  })()`);
+  const [reference, ...others] = geometry.rows;
+  assert.ok(!geometry.horizontalOverflow && others.every(row =>
+    row.every((value, index) => Math.abs(value - reference[index]) < 0.5)),
+  `보유 여부에 관계없이 상품 줄의 너비와 높이가 같음 ${JSON.stringify(geometry)}`);
+}
+
+async function checkPurchaseFailures(page, base, width, fixture) {
+  const item = `${SHOP} button[data-item="sage-sweatshirt"]`;
+  const buy = '.wardrobe-shop-actions .main';
+  const checkTouchSize = async selector => {
+    const [width, height] = await page.eval(`(() => {
+      const bounds = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return [bounds.width, bounds.height];
+    })()`);
+    assert.ok(width >= 43.99 && height >= 43.99, `${selector} 실제 터치 영역 ${width}×${height}px`);
+  };
+  const openShop = async (save) => {
+    await openShopFixture(page, save);
+    await checkTouchSize('.wardrobe-shop-entry');
+    await tap(page, '.wardrobe-shop-entry');
+    await checkTouchSize(item);
+    await tap(page, item);
+    await checkTouchSize(buy);
+  };
+  await page.goto(base, 250);
+  await openShop({ ...fixture, account: { ...fixture.account, cash: 24_999 } });
+  await waitFor(page, `document.querySelector('${buy}')?.disabled && document.querySelector('.wardrobe-shop-confirm')?.innerText.includes('보유 현금이 부족해요')`,
+    '현금 부족일 때 확인을 막고 이유 표시');
+  await tap(page, '.wardrobe-shop-actions button', 0, '취소');
+  await waitFor(page, `document.activeElement.matches('${item}')`, '잔액이 부족해 취소하면 원래 상품에 초점');
+  await openShop(fixture);
+  for (const selector of [
+    `${SHOP} [aria-label="구매 확인 닫기"]`, '.wardrobe-shop-actions button:first-child', buy, `${SHOP} [aria-label="구매 확인 닫기"]`,
+  ]) {
+    for (const type of ['keyDown', 'keyUp']) {
+      await page.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+    }
+    assert.ok(await page.eval(`document.activeElement.matches(${JSON.stringify(selector)})`), `구매 확인 키보드 이동 ${selector}`);
+  }
+  await page.eval(`(${abortNextPurchase})()`);
+  await tap(page, buy);
+  await waitFor(page, "document.querySelector('.chapter-save-status [role=alert]')?.textContent.includes('기록을 저장하거나 읽을 수 없어요')",
+    '구매 저장 실패가 실제 기록 복구 화면에 표시됨');
+  await tap(page, '.chapter-save-status button', 0, '기록 다시 불러오기');
+  await tap(page, '.lobby-continue');
+  await tap(page, '.chapter-more-button');
+  await tap(page, '.character-info-wardrobe');
+  assert.equal(await page.eval("document.querySelector('[data-slot=outfit]').innerText.includes('세이지 맨투맨')"), false);
+  await tap(page, '.wardrobe-shop-entry');
+  await tap(page, item);
+  await waitFor(page, `document.querySelector('.wardrobe-shop-confirm dd:last-child')?.textContent`, '재구매 확인');
+  assert.equal(await page.eval("document.querySelector('.wardrobe-shop-confirm dd:last-child').textContent"), '25,000원');
+  assert.equal(await page.eval("document.querySelector('.wardrobe-shop-confirm dl > div:last-child dd').textContent"),
+    (fixture.account.cash - 25_000).toLocaleString('ko-KR') + '원', '실패 전에 계산한 현금 유지');
+  await tap(page, buy);
+  await waitFor(page, `document.querySelector('${SHOP} div[data-item="sage-sweatshirt"]')?.textContent.includes('보유')`,
+    '기록을 불러온 뒤 같은 상품 구매 성공');
+  await checkShopRowGeometry(page);
+  if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-shop-recovered.png`));
+  console.log(`PASS ${width}px 현금 부족·취소와 구매 저장 실패·롤백·기록을 다시 불러온 뒤 성공`);
+}
+
+async function checkLongShop(page, base, width, fixture) {
+  const lastRow = '[data-item="yellow-check-scarf"]';
+  await page.goto(base, 250);
+  await openShopFixture(page, { ...fixture, ownedWardrobe: ['sage-sweatshirt', 'brick-bucket-hat', 'blue-gray-joggers'] });
+  await tap(page, '.wardrobe-shop-entry');
+  assert.equal(await page.eval("document.querySelectorAll('.wardrobe-shop-item').length"), 12);
+  await checkShopRowGeometry(page);
+  await page.eval(`document.querySelector('${lastRow}').scrollIntoView({ block: 'nearest' })`);
+  assert.ok(await page.eval("document.querySelector('.wardrobe-shop-catalog').scrollTop > 0"));
+  await tap(page, `button${lastRow}`);
+  await waitFor(page, "document.querySelector('.wardrobe-shop-confirm h2')?.textContent === '노란 체크 머플러'", '마지막 상품 확인');
+  if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-shop-last-confirm.png`));
+  await tap(page, '.wardrobe-shop-actions button', 0, '취소');
+  await waitFor(page, `document.activeElement.matches('button${lastRow}')`, '긴 목록으로 초점 복귀');
+  await tap(page, `button${lastRow}`);
+  await tap(page, '.wardrobe-shop-actions .main');
+  await waitFor(page, `document.activeElement.matches('div${lastRow}')`, '새로 구매한 상품에 초점');
+  await checkShopRowGeometry(page);
+  if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-shop-last-owned.png`));
+  console.log(`PASS ${width}px 67세 상품 12개 스크롤, 마지막 상품 확인·취소·구매 뒤 보유 표시와 줄 정렬`);
 }
 
 async function freePort() {
@@ -564,18 +701,22 @@ try {
   const sourceURL = new URL(SOURCE_PAGE, source.resolvedUrls.local[0]).href;
   await browser.goto(sourceURL, 300);
   await waitFor(browser, '!!window.wardrobeCheck', '옷장 검수 화면 초기화');
-  const { ages, options } = await browser.eval('({ ages: wardrobeCheck.ages, options: wardrobeCheck.options })');
+  const { ages, options, items } = await browser.eval('({ ages: wardrobeCheck.ages, options: wardrobeCheck.options, items: wardrobeCheck.items })');
   assert.deepEqual(ages, [29, 35, 45, 55, 67]);
   const fixtures = await browser.eval(`(${buildFixtures})(${NOW})`);
-  const expected = await runMatrix(browser, ages, options);
+  const expected = shopOnly ? undefined : await runMatrix(browser, ages, options, items);
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${NOW}` });
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   for (const [width, height] of VIEWPORTS) {
     await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
     const base = BASE ?? built.resolvedUrls.local[0];
-    await checkSlowPortrait(browser, base, width, fixtures[2], expected);
-    await playBuild(browser, base, width, fixtures, options, expected);
+    await checkPurchaseFailures(browser, base, width, fixtures[1]);
+    await checkLongShop(browser, base, width, fixtures.at(-1));
+    if (expected) {
+      await checkSlowPortrait(browser, base, width, fixtures[2], expected);
+      await playBuild(browser, base, width, fixtures, options, items, expected);
+    }
   }
   assert.deepEqual(browser.logs.filter(line => line.startsWith('EXCEPTION:')), []);
 } catch (error) {

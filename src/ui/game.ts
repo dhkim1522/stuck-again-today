@@ -6,6 +6,7 @@
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.ts';
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { TIME } from '../data/time.ts';
@@ -124,6 +125,7 @@ export interface Game {
   commands?: GameCommands;
   appearance?: CharacterAppearance;
   wardrobe?: Wardrobe;
+  ownedWardrobe?: readonly WardrobeShopItemId[];
   life?: {
     chapter: number;
     age: number;

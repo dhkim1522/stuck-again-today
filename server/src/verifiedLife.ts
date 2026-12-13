@@ -3,6 +3,8 @@ import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
 import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../../src/data/romanceStoryCopy.ts';
+import { wardrobeShopItem, type WardrobeShopItemId } from '../../src/data/wardrobeShop.ts';
+import { purchaseWardrobeItem } from '../../src/engine/wardrobePurchase.ts';
 import { TIME } from '../../src/data/time.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
@@ -30,6 +32,7 @@ export interface VerifiedLife {
   account: Account;
   stories: string[];
   dinnerEvidenceChecked?: true;
+  ownedWardrobe?: readonly WardrobeShopItemId[];
   clock: GameTime;
   real: number;
   speed: number;
@@ -52,6 +55,7 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
     account.firstDayDinner = account.firstWeekStories = true;
   }
   return { chapter, account, stories: previous ? [...previous.stories] : [], dinnerEvidenceChecked: previous?.dinnerEvidenceChecked ?? (!previous ? true : undefined),
+    ownedWardrobe: previous?.ownedWardrobe && [...previous.ownedWardrobe],
     phase: 'ready', real: 0, msPerMinute: previous?.msPerMinute,
     clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 1 };
 }
@@ -80,6 +84,7 @@ export function validInput(v: unknown): v is LifeInput {
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
     case 'clockUpgrade': case 'skip': case 'work': case 'designatedDrive': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
+    case 'wardrobePurchase': return fields('item') && wardrobeShopItem(v.item) !== undefined;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
     case 'fork': return fields('id', 'pick') && id(v.id) && (v.pick === 'yes' || v.pick === 'no');
     case 'story': return isBlindDateStep(v.step) && ((fields('step', 'accept') && typeof v.accept === 'boolean') ||
@@ -201,6 +206,13 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       const trade = input.kind === 'buy' ? buy(a, world, at, input.stock, input.qty, 'cash', CHAPTER_TRADE_RULES)
         : sell(a, world, at, input.stock, input.qty, CHAPTER_TRADE_RULES);
       if (!trade.ok) reject();
+      break;
+    }
+    case 'wardrobePurchase': {
+      const owned = run.ownedWardrobe ?? [];
+      const purchase = purchaseWardrobeItem(a, world, at, LIFE_AGES[run.chapter - 1] ?? 0, owned, input.item);
+      if (!purchase.ok) return reject();
+      run.ownedWardrobe = [...owned, purchase.item.id];
       break;
     }
     case 'card': {

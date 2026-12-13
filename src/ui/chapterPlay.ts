@@ -4,7 +4,8 @@ import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
+import { canWearWardrobe, DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
+import { purchaseWardrobeItem } from '../engine/wardrobePurchase.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
@@ -112,7 +113,7 @@ function introStage(progress: ChapterIntroProgress, play: PlayState, market: Cha
     },
     async start(selection) {
       if (progress.phase !== 'appearance') return { ok: false, reason: 'invalidProgress' };
-      const wardrobe = isWardrobe(selection)
+      const wardrobe = isWardrobe(selection) && canWearWardrobe(selection)
         ? { hair: selection.hair, outfit: selection.outfit, bottom: selection.bottom, accessory: selection.accessory }
         : undefined;
       const appearance = !wardrobe && isStoredCharacterAppearance(selection) ? selection : undefined;
@@ -183,19 +184,21 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     game.appearance = appearance;
   }
   game.wardrobe = current.wardrobe ?? DEFAULT_WARDROBE;
+  let ownedWardrobe = current.ownedWardrobe;
+  game.ownedWardrobe = ownedWardrobe ?? [];
   const market = { world: game.world, dataVersion: initial.market.dataVersion };
   let pending = Promise.resolve();
-  let stopped: ChapterProblem | undefined;
+  let stopped: StoreFailure['reason'] | undefined;
   let facts = initial.facts && structuredClone(initial.facts);
   let pendingTransitions = 0;
   let nextInput: LifeInput | undefined;
   game.recordTime = input => { nextInput = input; };
   let committedPlay = structuredClone(playState(game));
 
-  function canAct() {
+  function canAct(at = now(game)) {
     return !stopped && pendingTransitions === 0 && current.phase === 'playing' &&
       !game.designatedDrive && !game.confirmingDesignatedDrive &&
-      (!game.life || compareTime(now(game), game.life.deadline) < 0);
+      (!game.life || compareTime(at, game.life.deadline) < 0);
   }
 
   // 클릭 시점에 초안을 적용하고 그 순서대로 저장한다. 쓰기 완료를 기다린 뒤 예전 초안을
@@ -230,7 +233,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       const { hair, outfit, bottom, accessory } = selection;
       const wardrobe = { hair, outfit, bottom, accessory };
       return enqueue(async () => {
-        if (stopped || current.phase !== 'playing') return false;
+        if (stopped || current.phase !== 'playing' || !canWearWardrobe(wardrobe, current.ownedWardrobe)) return false;
         const previous = current.wardrobe ?? DEFAULT_WARDROBE;
         if (previous.hair === hair && previous.outfit === outfit && previous.bottom === bottom && previous.accessory === accessory) return true;
         // 이전 쓰기의 확정본에 옷만 보탠다. 시계와 거래 입력은 일반 저장이 맡는다.
@@ -241,6 +244,19 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         game.wardrobe = wardrobe;
         return true;
       }).catch(() => false);
+    },
+    async buyWardrobeItem(id) {
+      const at = now(game);
+      if (!canAct(at)) return { ok: false, reason: 'unavailable' };
+      if (ownedWardrobe?.includes(id) && !game.ownedWardrobe?.includes(id)) {
+        return enqueue(() => ({ ok: false, reason: stopped ?? 'alreadyOwned' }));
+      }
+      const bought = await commitCommand(draft => {
+        const purchase = purchaseWardrobeItem(draft.account, draft.world, at, current.age, ownedWardrobe ?? [], id);
+        if (purchase.ok) ownedWardrobe = [...(ownedWardrobe ?? []), purchase.item.id];
+        return purchase;
+      }, receipt => receipt.ok ? { kind: 'wardrobePurchase', at: receipt.at, item: receipt.item.id } : undefined);
+      return bought ?? { ok: false, reason: stopped ?? 'unavailable' };
     },
     trade: order => commitCommand(draft => applyOrder(draft, order, CHAPTER_TRADE_RULES),
       () => ({ kind: order.side, at: order.at, stock: order.stock, qty: order.qty }),
@@ -310,11 +326,12 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     pending = result.then(() => {}, () => {});
     return result;
   }
-  function failed(reason: ChapterProblem) {
+  function failed(reason: StoreFailure['reason']) {
     if (stopped) return false;
     stopped = reason;
     Object.assign(game, structuredClone(committedPlay), { account: structuredClone(current.account) });
     facts = current.facts && structuredClone(current.facts);
+    ownedWardrobe = current.ownedWardrobe;
     onProblem(reason);
     return false;
   }
@@ -334,7 +351,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     if (stopped || pendingTransitions > 0 || current.phase !== 'playing') return Promise.resolve(false);
     const input = nextInput;
     nextInput = undefined;
-    let snapshot: { play: PlayState; account: Game['account']; facts?: LifeFact[] };
+    let snapshot: { play: PlayState; account: Game['account']; facts?: LifeFact[];
+      ownedWardrobe?: ChapterProgress['ownedWardrobe'] };
     try {
       includeCardChoices();
       const missed = missedCareerFact(game, game.account.at);
@@ -345,13 +363,13 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         if (selectedWeekend) facts = [...facts, ...bundleWeekendDeclineFacts(game, input.at)];
         facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
       }
-      snapshot = structuredClone({ play: playState(game), account: game.account, facts });
+      snapshot = structuredClone({ play: playState(game), account: game.account, facts, ownedWardrobe });
     } catch {
       return enqueue(() => failed('invalidProgress'));
     }
     return enqueue(async () => {
       if (stopped || current.phase !== 'playing') return false;
-      const update = updatePlayingAccount(current, snapshot.account);
+      const update = updatePlayingAccount({ ...current, ownedWardrobe: snapshot.ownedWardrobe }, snapshot.account);
       if (!update.ok) return failed('invalidProgress');
       const next = { ...update.next, facts: snapshot.facts, play: snapshot.play };
       const result = await write(chapterCursor(current), next, false, input);
@@ -360,6 +378,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         return failed(result.reason);
       }
       current = next;
+      game.ownedWardrobe = current.ownedWardrobe ?? [];
       committedPlay = snapshot.play;
       return true;
     }).catch(() => retryStorage ? false : failed('storageFailure'));

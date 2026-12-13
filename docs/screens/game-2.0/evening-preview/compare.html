@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>저녁 화면 비교</title>
+<style>
+@font-face{font-family:Pretendard;src:url('../../../../src/assets/fonts/PretendardVariable.woff2') format('woff2');font-weight:100 900}
+*{box-sizing:border-box}html,body{margin:0;background:#101522;color:#e6eaf1;font-family:Pretendard,sans-serif}main{display:flex;justify-content:center;gap:28px;padding:32px}figure{margin:0}figcaption{font-size:16px;line-height:22px;font-weight:650;letter-spacing:-.02em;margin:0 0 14px;color:#e6eaf1}iframe{box-sizing:content-box;display:block;border:1px solid #384052;background:#101522;width:320px;height:568px}body.details iframe{width:390px;height:844px}
+</style></head><body><main id="comparison"></main><script>
+const details=new URLSearchParams(location.search).get('view')==='details';
+if(details)document.body.className='details';
+const screens=details?[['부업','job'],['절약','save']]:[['현재 화면','before'],['변경안','home'],['생활하기를 누르면','today']];
+document.querySelector('main').innerHTML=screens.map(([label,view])=>`<figure><figcaption>${label}</figcaption><iframe title="${label}" src="index.html?view=${view}"></iframe></figure>`).join('');
+</script></body></html>

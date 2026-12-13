@@ -1,7 +1,8 @@
 // npm run build:chapters && node tests/chapter-market-shock-series-check.mjs
 // NEWS_SITE targets a deployed 2.0 build. NEWS_BUILD and NEWS_SHOTS override local paths.
 // NEWS_QUICK=1 covers currency swap and the full holiday route. "midchapter" checks the three late-age additions.
-// A series id selects just that series.
+// A series id selects just that series. NEWS_QUICK=late checks just the five rescheduled articles.
+// NEWS_MARKET=recovery opens new-market fixtures. NEWS_NEW_MARKET=recovery expects it for new games.
 // NEWS_PREVIOUS_SERIES=1 replays the July closure in a save made before the schedule changed.
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
@@ -14,6 +15,8 @@ const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/market-shock-series');
 const site = process.env.NEWS_SITE ? new URL(process.env.NEWS_SITE).href : null;
 const previousSeries = process.env.NEWS_PREVIOUS_SERIES === '1';
+const fixtureMarket = process.env.NEWS_MARKET ?? 'public';
+const newGameMarket = process.env.NEWS_NEW_MARKET ?? 'public';
 const quick = previousSeries ? 'emergency-market-reopen' : process.env.NEWS_QUICK;
 const endpoint = { host: '127.0.0.1', port: 0 };
 const initialReal = 1_800_000_000_000;
@@ -62,16 +65,23 @@ const midchapterEvents = [
     { id: 'pyeonuijeom-24', name: '편의점24', direction: 1 },
   ] },
 ];
-const investmentEvents = [{
+const publicInvestmentEvents = [{
   ...heatwaveEvent, resultDate: '2032-06-04', choices: [
     { id: 'saebyeok-delivery', name: '새벽배송', direction: -1 },
     { id: 'dalkom-confect', name: '은빈제과', direction: 1 },
   ],
 }, ...midchapterEvents];
+const recoverySchedule = {
+  'currency-swap': { resultDate: '2026-10-28', resultOffset: 72 },
+  'battery-orders': { resultDate: '2032-11-02', resultOffset: 51 },
+  'export-permits': { anchor: '2042-10-27', resultDate: '2042-10-27' },
+  'clinical-safety-review': { resultDate: '2052-10-29', resultOffset: 106 },
+  'grocery-coupon-pilot': { resultDate: '2064-10-30', resultOffset: 104 },
+};
 const events = [
   fundingEvent,
-  ...investmentEvents,
-  { id: 'currency-swap', chapter: 1, anchor: '2026-07-13', stages: [
+  ...publicInvestmentEvents,
+  { id: 'currency-swap', chapter: 1, anchor: '2026-07-13', resultDate: '2026-07-16', stages: [
     { offset: 0, at: 680, title: '통화스와프 전격 발표', art: 'govBrief', stocks: { 동현증권: 1, 제비항공: 1, 미래칩스: 0 } },
     { offset: 1, at: 640, title: '은행·증권 외화 조달 숨통', art: 'marketBoard', stocks: { 동현증권: 1, 제비항공: -1 } },
     { offset: 3, at: 665, title: '원화 강세에 업종별 희비', art: 'marketBoard', stocks: { 제비항공: 1, 면세왕국: 1, 미래칩스: -1 } },
@@ -102,20 +112,37 @@ const events = [
     { offset: 0, at: 675, title: '대형 투자자 긴급 매도 공시', art: 'filingScreen', stocks: { 한빛반도체: -1, 으뜸은행: -1 } },
     { offset: 2, at: 630, title: '긴급 매도 종료 확인', art: 'marketBoard', stocks: { 한빛반도체: 1, 으뜸은행: 1 } },
   ] },
-];
+].map(event => {
+  const revised = recoverySchedule[event.id];
+  if (fixtureMarket !== 'recovery' || !revised) return event;
+  const { resultOffset, ...dates } = revised;
+  return {
+    ...event, ...dates,
+    stages: event.stages.map((stage, index) => index === event.stages.length - 1
+      ? { ...stage, offset: resultOffset ?? stage.offset, date: revised.resultDate }
+      : stage),
+    // The article still moves its first bar in the expected direction. Months of other trades and news can affect holdings.
+    ...(event.choices && resultOffset > 70 && { choices: event.choices.map(({ id, name }) => ({ id, name })) }),
+  };
+});
+const investmentEvents = events.filter(event => event.choices);
 const closureNotice = { title: '광역 침수로 내일 임시 휴장', art: 'govBrief' };
 const recovery = { title: '휴장 중 복구 작업 이어져', art: marketClosure, alt: /배수구.*상점/ };
 const reopening = { title: '오늘 거래 재개', art: marketClosure, alt: /배수구.*상점/ };
 const selected = id => !quick || quick === id ||
   quick === '1' && ['currency-swap', marketClosure].includes(id) ||
-  quick === 'midchapter' && midchapterEvents.some(event => event.id === id);
+  quick === 'midchapter' && midchapterEvents.some(event => event.id === id) ||
+  quick === 'late' && Object.hasOwn(recoverySchedule, id);
 
 let source, app, browser, fixture, local, url;
 let real = initialReal;
 let step = '실행 준비';
 
 try {
-  assert.ok(!quick || ['1', 'midchapter'].includes(quick) || [...events.map(event => event.id), marketClosure].includes(quick),
+  assert.ok(['public', 'recovery'].includes(fixtureMarket) && ['public', 'recovery'].includes(newGameMarket),
+    'NEWS_MARKET 및 NEWS_NEW_MARKET은 public 또는 recovery');
+  assert.ok(!previousSeries || fixtureMarket === 'public', '7월 임시 휴장은 이전 시장 fixture에서만 확인');
+  assert.ok(!quick || ['1', 'midchapter', 'late'].includes(quick) || [...events.map(event => event.id), marketClosure].includes(quick),
     `알 수 없는 NEWS_QUICK 값 ${quick}`);
   if (!site) await access(resolve(build, 'index.html'));
   source = await createServer({
@@ -155,11 +182,14 @@ try {
 
   if (!quick || ['1', 'midchapter', fundingEvent.id, ...investmentEvents.map(event => event.id)].includes(quick)) await checkNewGame();
   for (const event of events.filter(({ id }) => selected(id))) {
-    for (const stage of event.stages) await checkSession(event, stage);
+    const stages = quick === 'late' ? event.stages.slice(-1) : event.stages;
+    for (const stage of stages) await checkSession(event, stage);
   }
   if (selected(fundingEvent.id)) await checkFundingDecisions();
-  for (const event of investmentEvents.filter(({ id }) => selected(id))) await checkInvestmentDecisions(event);
-  if (selected('currency-swap')) await checkSwapDecision();
+  if (quick !== 'late') {
+    for (const event of investmentEvents.filter(({ id }) => selected(id))) await checkInvestmentDecisions(event);
+    if (selected('currency-swap')) await checkSwapDecision();
+  }
   if (selected(marketClosure)) await checkClosure();
   console.log(`시장 급등·급락 출시 빌드 브라우저 검사 통과 (${url})`);
 } catch (error) {
@@ -173,7 +203,8 @@ try {
 
 async function checkNewGame() {
   step = '새 게스트 게임과 최초 출근';
-  const expected = await fixture.eval(`import('/src/data/lifeMarkets.ts').then(({ lifeMarkets }) => lifeMarkets[0])`);
+  const expectedExport = newGameMarket === 'recovery' ? 'recoveryLifeMarkets' : 'lifeMarkets';
+  const expected = await fixture.eval(`import('/src/data/lifeMarkets.ts').then(module => module.${expectedExport}[0])`);
   await browser.goto(url, 250);
   await press('.lobby-start');
   await press('#player-name');
@@ -202,8 +233,8 @@ async function checkSession(event, stage) {
 
   // The timed announcement can appear as a breaking-news dialog before the player enters the feed.
   await dismissArticle(stage.title);
-  await readFeedArticle(stage, state.date);
-  if ([fundingEvent.id, 'currency-swap', ...investmentEvents.map(({ id }) => id)].includes(event.id)) await shotBoth(`${event.id}-${stage.offset}-article`);
+  await readFeedArticle(stage, stage.date ?? state.date);
+  if (quick === 'late' || [fundingEvent.id, 'currency-swap', ...investmentEvents.map(({ id }) => id)].includes(event.id)) await shotBoth(`${event.id}-${stage.offset}-article`);
   const destination = stage.subject ? stage : event;
   const quotes = await relatedQuotes(stage.stocks, stage.at + 1, destination);
   if (destination.subject) {
@@ -373,10 +404,14 @@ async function checkInvestmentDecisions(event) {
       if (stocks.length > 1) await press(`${detail} .trade-header button:first-child`);
     }
     const returned = await stored();
-    assert.deepEqual(orders(returned), expectedOrders);
-    assert.ok(returned.account.days.some(day => day.day === state.day + 1), '사이 거래일의 결산을 이어 받는다');
+    assert.deepEqual(orders(returned), retainedOrders(returned, expectedOrders));
+    assert.ok(returned.account.days.some(day => day.day === state.day + resultNews.offset - firstNews.offset - 1),
+      '직전 거래일의 결산을 이어 받는다');
     assert.equal(Object.keys(returned.account.holdings).length, stock ? 1 : 0);
-    if (stock) assert.equal(returned.account.holdings[stock.id]?.qty, quantity);
+    if (stock) {
+      assert.deepEqual(returned.account.holdings[stock.id], { qty: quantity, avg: price });
+      assert.equal(returned.account.firstBuyDay, state.day, '장부 정리 이후에도 최초 주문일 유지');
+    }
     for (const { id, name, direction } of stocks) {
       if (direction) assert.equal(Math.sign(result[id] - entry[id]), direction, `${name} 첫 기사부터 결과 기사까지의 방향`);
     }
@@ -398,7 +433,7 @@ async function checkInvestmentDecisions(event) {
     await present('.settle-modal');
     const settlement = await stored();
     assert.ok(settlement.account.days.some(day => day.day === state.day + resultNews.offset), '후속 기사 당일 결산');
-    assert.deepEqual(orders(settlement), expectedOrders);
+    assert.deepEqual(orders(settlement), retainedOrders(settlement, expectedOrders));
     console.log(JSON.stringify({
       event: event.id, choice, startingCash: before.account.cash, budget, quantity, spent, cashLeft: budget - spent,
       price, lastPrice, pnl, budgetReturnPercent: pnl / budget * 100,
@@ -438,16 +473,17 @@ async function checkSwapDecision() {
     // through the intermediate day exercises the ordinary return summary and settlement.
     await advanceMinutes((currency.offset - funding.offset) * 19 * 60 + followupAt - startAt);
     await resume();
-    await clock(followupAt, '7월 16일');
+    await clock(followupAt, koreanDate(swap.resultDate));
     await dismissReturnSummary();
     await openNews();
-    await readFeedArticle(currency, '2026-07-16');
+    await readFeedArticle(currency, swap.resultDate);
     await relatedQuotes(currency.stocks, followupAt);
     await openStock('제비항공');
     const followupPrice = await stockPrice(followupAt);
     const returned = await stored();
-    assert.ok(returned.account.days.some(day => day.day === state.day + 1), '그사이 거래일의 결산을 이어 받는다');
-    assert.deepEqual(orders(returned), buy ? [order] : []);
+    assert.ok(returned.account.days.some(day => day.day === state.day + currency.offset - funding.offset - 1),
+      '직전 거래일의 결산을 이어 받는다');
+    assert.deepEqual(orders(returned), retainedOrders(returned, buy ? [order] : []));
     assert.equal(returned.account.holdings['jebi-air']?.qty ?? 0, buy ? 1 : 0);
     if (buy) {
       const pnl = (followupPrice - entryPrice).toLocaleString('ko-KR');
@@ -700,6 +736,11 @@ function orders(progress) {
   return progress.account.ledger.filter(entry => entry.kind === 'buy' || entry.kind === 'sell');
 }
 
+function retainedOrders(progress, entries) {
+  const earliestDay = progress.account.days[0]?.day ?? progress.account.startDay;
+  return entries.filter(order => order.day >= earliestDay);
+}
+
 function timeText(minute) {
   return [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':');
 }
@@ -730,7 +771,7 @@ async function shotBoth(name) {
 }
 
 async function start(options) {
-  const { progress, ...info } = await fixture.eval(`(${seed})(${JSON.stringify({ ...options, previousSeries })}, ${initialReal})`);
+  const { progress, ...info } = await fixture.eval(`(${seed})(${JSON.stringify({ ...options, previousSeries, fixtureMarket })}, ${initialReal})`);
   await browser.goto(site ?? local + 'fixture', 180);
   if (site) await waitFor('!!document.querySelector(".lobby-start, .lobby-continue")', 'NEWS_SITE 진입');
   await browser.eval(`sessionStorage.removeItem(${JSON.stringify(clockKey)})`);
@@ -750,14 +791,15 @@ function stored() {
 }
 
 async function seed(options, real) {
-  const [{ lifeMarkets, previousSeriesLifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
+  const [{ lifeMarkets, previousSeriesLifeMarkets, recoveryLifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
     { newGame, playState }, { sync, buy, CHAPTER_TRADE_RULES }, { chapterDeadline, LIFE_AGES }, { dateToEpochDay }] = await Promise.all([
     import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
     import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
     import('/src/engine/chapterLife.ts'), import('/src/engine/calendar.ts'),
   ]);
   const { anchor, chapter, closedDate, holding, id, minute, offset, settlement } = options;
-  const markets = options.previousSeries ? previousSeriesLifeMarkets : lifeMarkets;
+  const currentMarkets = options.fixtureMarket === 'recovery' ? recoveryLifeMarkets : lifeMarkets;
+  const markets = options.previousSeries ? previousSeriesLifeMarkets : currentMarkets;
   const market = markets[chapter - 1];
   const age = LIFE_AGES[chapter - 1];
   const { world } = openChapterMarket(market, HOLIDAYS);

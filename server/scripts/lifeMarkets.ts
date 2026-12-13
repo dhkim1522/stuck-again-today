@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
-import { marketPath, verifiedMarketManifests } from '../src/lifeMarket.ts';
+import { marketPath, marketSequencesForRecording } from '../src/lifeMarket.ts';
 
 const directory = fileURLToPath(new URL('../.life-markets/', import.meta.url));
 async function generateMarket(market: ChapterMarket, chapter: number) {
@@ -27,7 +27,7 @@ async function generateMarket(market: ChapterMarket, chapter: number) {
 }
 
 const generated = new Set<string>();
-for (const markets of verifiedMarketManifests.values()) {
+for (const markets of marketSequencesForRecording) {
   for (const [index, market] of markets.entries()) {
     if (generated.has(market.dataVersion)) continue;
     await generateMarket(market, index + 1);

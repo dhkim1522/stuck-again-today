@@ -16,6 +16,8 @@ import { newAccount, portfolio, sync, type Account, type GameWorld, type LedgerK
 import { Rng } from '../engine/rng.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { purchaseWardrobeItem } from '../engine/wardrobePurchase.ts';
+import { eveningResponse, observeResponseSettlement, openingResponse, responsePolicy, responseStats,
+  type ResponsePolicy, type ResponseState } from './balance-audit-response.ts';
 import { chooseAuditCard, endAuditStories, nextStory, payForBlindDate, playStory, type StoryState } from './balance-audit-stories.ts';
 import { dayQuotes, startStrategy, STRATEGIES, STRATEGY_IDS, TRADE_MINUTES, tradeStrategy,
   type Strategy, type StrategyState } from './balance-audit-strategies.ts';
@@ -97,6 +99,7 @@ interface ChapterResult extends ChapterStats {
   selectedStoryIds: string[];
   cashControlEndCash?: number;
   cashControlDifference?: number;
+  response?: ReturnType<typeof responseStats>;
 }
 
 interface Run {
@@ -111,6 +114,7 @@ interface Run {
   storyPlan?: ReturnType<typeof nextStory>;
   storyPlanDirty: boolean;
   ownedWardrobe: WardrobeShopItemId[];
+  response?: ResponseState;
 }
 
 function openAuditMarket(settings: ChapterMarket) {
@@ -147,7 +151,7 @@ function rngFor(run: Run, key: string, time: number | string = '') {
   return Rng.of(run.decisionSeed, mode, run.progress.age, key, time);
 }
 
-function freshRun(strategy: Strategy, decisionSeed: string, market: ChapterMarket, world: GameWorld): Run {
+function freshRun(strategy: Strategy, decisionSeed: string, market: ChapterMarket, world: GameWorld, policy?: ResponsePolicy): Run {
   const age = LIFE_AGES[0];
   const account = accountFor(market, world, age, MONEY.startCash);
   const progress = createChapterProgress(`${strategy}/${decisionSeed}`, { market, age, target: 0 }, account);
@@ -157,19 +161,22 @@ function freshRun(strategy: Strategy, decisionSeed: string, market: ChapterMarke
     tradeState: startStrategy(strategy, Rng.of(decisionSeed, STRATEGIES[strategy].cashControl, age, 'allocation'),
       world.listedOn(market.entryDate), account.startDay),
     stories: { ids: [], facts: [], offered: new Set() }, storyPlanDirty: true, ownedWardrobe: [],
+    response: policy ? { policy, stats: responseStats(), insolventDays: 0, noOrderStreak: 0 } : undefined,
   };
 }
 
 function playDay(run: Run, world: GameWorld, day: number, date: string, deadline: GameTime,
   stocks: ReturnType<GameWorld['listedOn']>, quotes: ReturnType<typeof dayQuotes>, lifeDay: number) {
   const { account, chapter, age } = run.progress;
-  const { stats, stories } = run;
+  const { stats, stories, response } = run;
   const spend = STRATEGIES[run.strategy].spend;
   const wake = { day, minute: TIME.wakeMinute };
   const bedtime = day === deadline.day ? deadline.minute : LATE_CHECK;
   let cashNegative = false;
   let noBuyingPower = false;
   let netNonPositive = false;
+  const ordersBefore = stats.orders;
+  let soldForLiving = false;
   const observe = (at: GameTime) => {
     const net = portfolio(account, world, at).total;
     cashNegative ||= account.cash < 0;
@@ -198,6 +205,7 @@ function playDay(run: Run, world: GameWorld, day: number, date: string, deadline
     { minute: tradeMinute, kind: 'trade' as const },
     { minute: wardrobeMinute, kind: 'wardrobe' as const },
     { minute: bedtime, kind: 'bed' as const },
+    ...(response && Object.keys(account.holdings).length ? [{ minute: TIME.preOpen, kind: 'response' as const }] : []),
   ].sort((a, b) => a.minute - b.minute);
   let at = wake;
   let slot = 0;
@@ -239,6 +247,7 @@ function playDay(run: Run, world: GameWorld, day: number, date: string, deadline
       if (action.kind === 'bed') break;
       continue;
     }
+    if (action.kind === 'response' && account.cash >= 0) continue;
     at = { day, minute: Math.max(at.minute, action.minute) };
     sync(account, world, at);
     observe(at);
@@ -258,7 +267,22 @@ function playDay(run: Run, world: GameWorld, day: number, date: string, deadline
           }
         }
       }
+    } else if (action.kind === 'response') {
+      const sale = openingResponse(account, world, at, response!);
+      if (sale?.orders) {
+        soldForLiving = true;
+        stats.tradeDays++;
+        stats.orders += sale.orders;
+        stats.turnover += sale.turnover;
+        stats.shares += sale.shares;
+        observe(at);
+      }
     } else if (action.kind === 'trade') {
+      if (response && (soldForLiving || account.cash < 0)) {
+        response.stats.postponedTrades++;
+        run.tradeState.nextTrade = day + 1;
+        continue;
+      }
       const activity = tradeStrategy(run.strategy, run.tradeState, tradeRng!, account, world, at, stocks, quotes(at.minute));
       stats.tradeDays += Number(activity.count > 0);
       stats.orders += activity.count;
@@ -289,6 +313,19 @@ function playDay(run: Run, world: GameWorld, day: number, date: string, deadline
   }
   const record = account.days.at(-1);
   if (!record || record.day !== day) throw new Error(`Missing daily record for ${date}`);
+  if (response) {
+    observeResponseSettlement(response, record.cash, record.total, stats.orders - ordersBefore);
+    // Use the evening once planned activities have finished. A weekend commitment
+    // that already carried the player into the next morning leaves no call tonight.
+    if (at.day === day) {
+      const from = { day, minute: Math.max(at.minute, bedtime) };
+      const receipt = eveningResponse(account, world, from, deadline, response);
+      if (receipt) {
+        stats.activityMinutes += receipt.minutes;
+        observe(receipt.to);
+      }
+    }
+  }
   stats.days++;
   stats.holdingDays += Number(record.holdings.length > 0);
   stats.negativeCashDays += Number(cashNegative);
@@ -347,6 +384,7 @@ function finishChapter(run: Run, market: ReturnType<typeof openChapterMarket>, d
     liquidationShares: quote.sales.reduce((sum, sale) => sum + sale.qty, 0), liquidationProceeds: quote.proceeds,
     cardOffsetMonths: offsets.filter(amount => amount > 0).length, cardOffsetWon: offsets.reduce((sum, amount) => sum + amount, 0),
     selectedStoryIds: stories.facts.filter(fact => fact.chapter === chapter && !fact.id.startsWith('life-card-')).map(fact => fact.id),
+    ...(run.response && { response: run.response.stats }),
   });
   run.progress = next;
 }
@@ -361,6 +399,7 @@ function enterAge(run: Run, market: ChapterMarket, opened: ReturnType<typeof ope
   if (!started.ok) throw new Error(`Start failed at ${age} for ${before.runId} ${started.reason}`);
   run.progress = started.next;
   run.stats = chapterStats(run.progress.startCash);
+  if (run.response) run.response.stats = responseStats();
   run.tradeState = startStrategy(run.strategy, rngFor(run, 'allocation'), opened.world.listedOn(market.entryDate), opened.entryDay);
   run.stories.offered = new Set();
   run.storyPlanDirty = true;
@@ -375,15 +414,24 @@ function complete(run: Run) {
     totalInvestmentProfit: ending.chapters.reduce((sum, part) => sum + part.investmentProfit, 0),
     totalLifeCashFlow: run.chapters.reduce((sum, part) => sum + part.lifeCashFlow, 0),
     chapters: run.chapters,
+    ...(run.response && { responsePolicy: run.response.policy }),
   };
 }
 
-export function simulateBalance(decisionSeeds: number, seedPrefix = 'balance-audit-v1', log: (message: string) => void = () => {}) {
+export function simulateBalance(decisionSeeds: number, seedPrefix = 'balance-audit-v1', log: (message: string) => void = () => {},
+  options: { firstMarket?: ChapterMarket; seedOffset?: number; responses?: boolean } = {}) {
   if (!Number.isSafeInteger(decisionSeeds) || decisionSeeds < 1) throw new Error('Decision seed count must be a positive integer');
-  let market = lifeMarkets[0]!;
+  const { firstMarket = lifeMarkets[0]!, seedOffset = 0, responses = false } = options;
+  if (!Number.isSafeInteger(seedOffset) || seedOffset < 0 || !Number.isSafeInteger(seedOffset + decisionSeeds)) {
+    throw new Error('Decision seed range must use nonnegative safe integers');
+  }
+  let market = firstMarket;
   let opened = openAuditMarket(market);
-  const runs = Array.from({ length: decisionSeeds }, (_, index) =>
-    STRATEGY_IDS.map(strategy => freshRun(strategy, `${seedPrefix}/${index}`, market, opened.world))).flat();
+  const runs = Array.from({ length: decisionSeeds }, (_, index) => {
+    const seedIndex = index + seedOffset;
+    const policy = responses ? responsePolicy(seedIndex) : undefined;
+    return STRATEGY_IDS.map(strategy => freshRun(strategy, `${seedPrefix}/${seedIndex}`, market, opened.world, policy));
+  }).flat();
   let priorDays = 0;
   const markets = [];
   for (const [index, age] of LIFE_AGES.entries()) {
@@ -420,7 +468,7 @@ export function simulateBalance(decisionSeeds: number, seedPrefix = 'balance-aud
   return { markets, results };
 }
 
-type LifeResult = ReturnType<typeof complete>;
+export type LifeResult = ReturnType<typeof complete>;
 
 function proportion(count: number, total: number) {
   return count / total;

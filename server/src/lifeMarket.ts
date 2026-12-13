@@ -1,6 +1,6 @@
 import {
   lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
-  previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
+  previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, recoveryLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
@@ -9,6 +9,7 @@ import { MINUTES_PER_DAY } from '../../src/engine/market.ts';
 import { World, type WorldDay } from '../../src/engine/world.ts';
 
 export const currentMarketManifest = JSON.stringify(lifeMarkets);
+export const recoveryMarketManifest = JSON.stringify(recoveryLifeMarkets);
 export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket[]> = new Map([
   [currentMarketManifest, lifeMarkets],
   [JSON.stringify(previousHeatwaveLifeMarkets), previousHeatwaveLifeMarkets],
@@ -18,6 +19,9 @@ export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket
   [JSON.stringify(previousAiLifeMarkets), previousAiLifeMarkets],
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);
+
+/** 새 경제 입력을 검증에 연결하기 전에 동일한 분봉 자료를 생성할 수 있다. */
+export const marketSequencesForRecording = [...verifiedMarketManifests.values(), recoveryLifeMarkets];
 
 export function marketPath(market: ChapterMarket, day: number) {
   return '/' + market.dataVersion + '/' + day + '.bin';

@@ -21,6 +21,8 @@ export const RECOVERY_COPY = {
     title: '파산으로 주식을 정리했어요',
     detail: '앞으로 들어오는 돈은 남은 채무에 먼저 쓰여요. 채무를 모두 갚고 결산을 마치면 다시 매수할 수 있어요.',
     noDebt: '주식 정리 뒤 남은 채무는 없어요. 다음 결산을 마치면 다시 매수할 수 있어요.',
+    beforeTotal: '정리 전 총자산',
+    beforeHoldings: '정리 전 보유 종목 등락',
   },
   repaying: {
     title: '남은 채무를 갚고 있어요',

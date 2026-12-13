@@ -137,6 +137,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   const titleId = useId();
   const active = chapterEdition && !covered;
   const displayedNotice = reviewing ? beforeReview.current : notice;
+  const showingBankruptcyResult = displayedNotice?.phase === 'bankrupt';
   const settlementLine = displayedNotice ? displayedNotice.line : rec.line;
   const requestClose = async () => {
     if (leaving || reviewingRef.current) return;
@@ -299,7 +300,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           )}
           <div className="box px6 settle-assets">
             <div className="kv settle-total">
-              <span className="t9 sub">총자산</span>
+              <span className="t9 sub">{showingBankruptcyResult ? RECOVERY_COPY.bankrupt.beforeTotal : '총자산'}</span>
               <span className="t11">{won(rec.total)}원</span>
             </div>
             <div className="kv">
@@ -325,7 +326,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           </div>
           {(otherHoldings.length > 0 || noHoldings) && (
             <div className="settle-group">
-              <span className="t9 sub lab">보유 종목 등락</span>
+              <span className="t9 sub lab">{showingBankruptcyResult ? RECOVERY_COPY.bankrupt.beforeHoldings : '보유 종목 등락'}</span>
               <div className="rows">
                 {noHoldings && <span className="t9 sub">가진 종목이 없었어요</span>}
                 {otherHoldings

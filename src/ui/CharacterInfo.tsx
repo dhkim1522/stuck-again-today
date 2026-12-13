@@ -2,7 +2,6 @@ import type { RefObject } from 'react';
 import { DEFAULT_WARDROBE, type CharacterMood } from '../data/characterAppearance.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { CharacterPortrait } from './CharacterPortrait.tsx';
-import { characterAge } from './characterDay.ts';
 import type { Game } from './game.ts';
 import { ActionButton } from './UiChrome.tsx';
 import { wardrobeLabel } from './WardrobeOptions.tsx';
@@ -16,9 +15,10 @@ const MOOD_LABELS: Record<CharacterMood, string> = {
   'very-sad': '매우 슬픔',
 };
 
-export function CharacterInfo({ game, t, mood, line, onOpenWardrobe, wardrobeButton }: {
+export function CharacterInfo({ game, t, age, mood, line, onOpenWardrobe, wardrobeButton }: {
   game: Game;
   t: GameTime;
+  age: number;
   mood: CharacterMood;
   line: string;
   onOpenWardrobe: () => void;
@@ -34,14 +34,14 @@ export function CharacterInfo({ game, t, mood, line, onOpenWardrobe, wardrobeBut
     <div className="character-info-content">
       <div className="character-info-card">
         <figure className="character-info-portrait">
-          <CharacterPortrait wardrobe={wardrobe} mood={mood} label={wardrobeLabel(wardrobe)} />
+          <CharacterPortrait wardrobe={wardrobe} age={age} mood={mood} label={wardrobeLabel(wardrobe)} />
           <figcaption className="character-info-mood">{MOOD_LABELS[mood]}</figcaption>
         </figure>
         <dl>
           <dt>오늘 날짜</dt>
           <dd><time dateTime={date}>{year}년 {month}월 {day}일</time></dd>
           <dt>나이</dt>
-          <dd className="character-age">{game.life?.age ?? characterAge(date)}세</dd>
+          <dd className="character-age">{age}세</dd>
           <dt>지금의 삶</dt>
           <dd>{game.account.retired ? '은퇴 후' : '직장 생활 중'}</dd>
           {deadline && <>

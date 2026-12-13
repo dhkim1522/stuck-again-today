@@ -1,4 +1,6 @@
 .lobby {
+  --lobby-action-height: max(54px, var(--ui-touch));
+  --lobby-action-spacing: 10px;
   isolation: isolate;
   background: #182033 url('../assets/lobby/rain.webp') center / cover no-repeat;
 }
@@ -11,8 +13,16 @@
   pointer-events: none;
 }
 .lobby:is(.lobby-scene, .lobby-dressed) { background-image: none; }
-.lobby-dressed.lobby-with-save {
-  --lobby-art-rise: clamp(36px, calc(458px - var(--stage-height) / 2), 116px);
+.lobby-dressed:is(.lobby-with-save, .lobby-with-records) {
+  --lobby-art-min-rise: 96px;
+  --lobby-art-rise: calc(clamp(var(--lobby-art-min-rise), 458px - var(--stage-height) / 2, 116px)
+    + var(--lobby-art-rise-offset, 0px));
+}
+#stage[data-compact] .lobby-dressed { --lobby-art-min-rise: 88px; }
+/* 완주 기록만 있는 로비에는 40px 높이의 이름·날짜 띠가 없다. */
+.lobby-with-records:not(.lobby-with-save) { --lobby-art-rise-offset: -40px; }
+.lobby-with-save.lobby-with-records {
+  --lobby-art-rise-offset: calc(var(--lobby-action-height) + var(--lobby-action-spacing));
 }
 .lobby-scene #scene { z-index: -1; }
 .lobby-wardrobe {
@@ -24,7 +34,7 @@
   pointer-events: none;
   transform: translateY(calc(-1 * var(--lobby-art-rise, 0px)));
 }
-.lobby-with-save .lobby-wardrobe {
+.lobby-dressed:is(.lobby-with-save, .lobby-with-records) .lobby-wardrobe {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 78px), transparent);
 }
 .lobby-title {
@@ -66,9 +76,9 @@
   position: absolute;
   inset: auto 24px var(--lobby-action-gap);
   display: grid;
-  gap: 10px;
+  gap: var(--lobby-action-spacing);
 }
-.lobby-actions .btn { min-height: max(54px, var(--ui-touch)); }
+.lobby-actions .btn { min-height: var(--lobby-action-height); }
 .lobby-actions .btn:disabled {
   background: var(--line);
   color: var(--dim);

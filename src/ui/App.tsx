@@ -341,9 +341,9 @@ export function SceneCanvas({ frame, overlay, label, framePhase, still = false }
 
 // ───────────────────────── 처음 시작 ─────────────────────────
 
-export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRanking, rankingButton }: {
+export function StartView({ game, character, onContinue, onStart, onRecords, onRanking, rankingButton }: {
   game: Game | null;
-  wardrobe?: Wardrobe;
+  character?: { wardrobe: Wardrobe; age: number };
   onContinue: () => void;
   onStart: (name: string, restart: boolean) => boolean | Promise<boolean>;
   onRecords?: () => void;
@@ -390,10 +390,11 @@ export function StartView({ game, wardrobe, onContinue, onStart, onRecords, onRa
     }
   };
   const lastSeen = game?.lastSeen?.at ?? game?.clock.game;
+  const background = scene ? ' lobby-scene' : character ? ' lobby-dressed' : '';
   return (
-    <main className={`view lobby${scene ? ' lobby-scene' : wardrobe ? ' lobby-dressed' : ''}${game ? ' lobby-with-save' : ''}`}>
+    <main className={`view lobby${background}${game ? ' lobby-with-save' : ''}${onRecords ? ' lobby-with-records' : ''}`}>
       {scene ? <SceneCanvas frame={() => ({ name: scene })} label="아침 출근길 언덕 골목" />
-        : wardrobe && <LobbyWardrobe wardrobe={wardrobe} />}
+        : character && <LobbyWardrobe {...character} />}
       <header className="lobby-title" inert={confirming}>
         <h1 className="logo-title">오늘도 물렸다</h1>
         <p className="lobby-subtitle t9">직장인 주식 인생</p>

@@ -1,0 +1,467 @@
+// npm run build:chapters && node tests/character-wardrobe-coverage.mjs
+// WARDROBE_SHOTS로 화면 저장 경로, WARDROBE_BUILD나 BASE로 빌드 위치를 지정한다.
+import assert from 'node:assert/strict';
+import { createServer as createPortProbe } from 'node:net';
+import { join } from 'node:path';
+import { createServer, preview } from 'vite';
+import { launch, sleep } from './lib/chrome.mjs';
+
+const { BASE, WARDROBE_SHOTS, WARDROBE_BUILD = 'out/chapters' } = process.env;
+const SOURCE_PAGE = '/__wardrobe_check.html';
+const LOBBY = '.lobby-wardrobe';
+const INFO = '.character-info-portrait .character-portrait';
+const CLOSET = '.chapter-more[aria-label="옷장"]';
+const PREVIEW = `${CLOSET} .character-portrait`;
+const VIEWPORTS = [[320, 568], [390, 844]];
+const MOODS = ['very-happy', 'happy', 'calm', 'sad', 'very-sad'];
+const NOW = Date.now();
+
+function sourceHarness() {
+  const moduleId = 'virtual:wardrobe-coverage';
+  return {
+    name: 'wardrobe-coverage',
+    resolveId(id) { if (id === moduleId) return '\0' + id; },
+    load(id) {
+      if (id === '\0' + moduleId) {
+        return `
+          import { createElement } from 'react';
+          import { createRoot } from 'react-dom/client';
+          import { flushSync } from 'react-dom';
+          import { CharacterPortrait } from '/src/ui/CharacterPortrait.tsx';
+          import { LobbyWardrobe } from '/src/ui/LobbyWardrobe.tsx';
+          import { HAIR_COLORS, OUTFITS, BOTTOMS, ACCESSORIES } from '/src/data/characterAppearance.ts';
+          import { LIFE_AGES } from '/src/engine/chapterLife.ts';
+          const mount = createRoot(document.querySelector('main'));
+          window.wardrobeCheck = {
+            ages: LIFE_AGES,
+            options: { hair: HAIR_COLORS, outfit: OUTFITS, bottom: BOTTOMS, accessory: ACCESSORIES },
+            render(age, mood, looks) {
+              const Component = mood ? CharacterPortrait : LobbyWardrobe;
+              flushSync(() => mount.render(looks.map((wardrobe, key) =>
+                createElement(Component, { key, age, mood, wardrobe }))));
+            }
+          };
+        `;
+      }
+    },
+    configureServer(server) {
+      server.middlewares.use(SOURCE_PAGE, async (_req, res, next) => {
+        try {
+          const html = await server.transformIndexHtml(SOURCE_PAGE,
+            `<!doctype html><title>옷장 그림 검수</title><main></main>
+             <script type="module">import '${moduleId}';</script>`);
+          res.setHeader('Content-Type', 'text/html');
+          res.end(html);
+        } catch (error) { next(error); }
+      });
+    },
+  };
+}
+
+function inspectRendered(selector, frame, pixelCheck) {
+  const cache = window.wardrobeAssetChecks ??= new Map();
+  const widthPerFrame = 328;
+  const heightPerFrame = 512;
+
+  function pixelBounds(image, frameIndex, alpha) {
+    const width = frameIndex === null ? image.naturalWidth : widthPerFrame;
+    const height = frameIndex === null ? image.naturalHeight : heightPerFrame;
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(image, 0, -(frameIndex ?? 0) * height, image.naturalWidth, image.naturalHeight);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const bounds = [width, height, -1, -1];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (data[4 * (y * width + x) + 3] < alpha) continue;
+        bounds[0] = Math.min(bounds[0], x);
+        bounds[1] = Math.min(bounds[1], y);
+        bounds[2] = Math.max(bounds[2], x);
+        bounds[3] = Math.max(bounds[3], y);
+      }
+    }
+    return bounds;
+  }
+
+  function checkAsset(url, layer, frameIndex) {
+    const key = JSON.stringify([url, frameIndex, pixelCheck]);
+    if (!cache.has(key)) cache.set(key, (async () => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const size = [image.naturalWidth, image.naturalHeight];
+      const bounds = pixelCheck && layer !== 'base' ?
+        pixelBounds(image, frameIndex, layer.startsWith('reflection-') ? 16 : 128) : null;
+      const response = await fetch(url);
+      if (!response.ok) throw Error(`그림 다운로드 실패 ${response.status} ${url}`);
+      const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+      return { path: new URL(url).pathname, size, bounds, hash: [...new Uint8Array(hash)]
+        .map(byte => byte.toString(16).padStart(2, '0')).join('') };
+    })());
+    return cache.get(key);
+  }
+
+  return Promise.all([...document.querySelectorAll(selector)].map(async root => {
+    const { age, hair, outfit, bottom, accessory, mood } = root.dataset;
+    const layers = await Promise.all([...root.querySelectorAll('[data-layer]')].map(async element => {
+      const name = element.dataset.layer;
+      const style = getComputedStyle(element);
+      const href = element.getAttribute('href') ?? element.getAttribute('src') ??
+        /^url\(["']?(.+?)["']?\)$/.exec(style.backgroundImage)?.[1];
+      if (!href) throw Error(`${age} ${mood ?? 'lobby'} ${name} 그림 주소 없음`);
+      const url = new URL(href, location.href).href;
+      return {
+        name, ...await checkAsset(url, name, mood && name !== 'tear' ? frame : null),
+        position: mood && name !== 'tear' ? style.backgroundPositionY : null,
+        area: name === 'tear' ? ['left', 'top', 'width'].map(key => parseFloat(element.style[key])) :
+          mood ? null : ['x', 'y', 'width', 'height'].map(key => Number(element.getAttribute(key))),
+      };
+    }));
+    return { age: Number(age), look: { hair, outfit, bottom, accessory }, mood, layers };
+  }));
+}
+
+function expectedLayers(age, { hair, outfit, bottom, accessory }, mood) {
+  const equipped = accessory === 'none' ? [] : [['accessory', `accessory-${accessory}.webp`]];
+  const scarfBehindHand = mood === 'very-sad' && accessory === 'scarf';
+  if (mood) return [
+    ['bottom', `bottom-${bottom}.webp`], ['outfit', `outfit-${outfit}.webp`],
+    ...(scarfBehindHand ? equipped : []),
+    ['body', age === 29 ? 'body.webp' : `${age}-${hair}.webp`],
+    ...(age === 29 ? [['hair', `hair-${hair}.webp`]] : []),
+    ...(scarfBehindHand ? [] : equipped), ...(mood === 'very-sad' ? [['tear', 'tear.png']] : []),
+  ];
+  return [
+    ['base', 'rain.webp'],
+    ...(bottom === 'jeans' ? [] : [['bottom', `bottom-${bottom}.webp`]]),
+    ...(outfit === 'puffer' ? [] : [['outfit', `top-${outfit}.webp`]]),
+    ['hair', age === 29 ? `hair-${hair}.webp` : `${age}-${hair}.webp`],
+    ...(outfit === 'hoodie' ? [['hoodie-collar', 'hoodie-collar.webp']] : []),
+    ...equipped,
+    ...(outfit === 'puffer' ? [] : [['reflection-outfit', `reflection-top-${outfit}.webp`]]),
+    ...(bottom === 'jeans' ? [] : [['reflection-bottom', `reflection-bottom-${bottom}.webp`]]),
+  ];
+}
+
+function lookKey(age, look, mood) {
+  return [age, mood ?? 'lobby', look.hair, look.outfit, look.bottom, look.accessory].join('/');
+}
+
+function verifySource(result, age, look, mood) {
+  const key = lookKey(age, look, mood);
+  assert.equal(result.age, age, key);
+  assert.deepEqual(result.look, look, key);
+  assert.equal(result.mood, mood, key);
+  assert.deepEqual(result.layers.map(({ name, path }) => [name, path.split('/').at(-1)]),
+    expectedLayers(age, look, mood), key);
+  for (const { name, bounds, size, area, position } of result.layers) {
+    const label = `${key} ${name}`;
+    if (mood && name !== 'tear') {
+      assert.deepEqual(size, [328, 2560], label);
+      assert.equal(position, `${MOODS.indexOf(mood) * 25}%`, label);
+      assert.ok(bounds[0] > 0 && bounds[1] > 0 && bounds[2] < 327 && bounds[3] < 511, label);
+    } else if (name === 'tear') {
+      assert.deepEqual(size, [15, 17], label);
+      const [x, y, width] = area;
+      assert.ok(Math.abs(x * 328 / 100 - 172) < 0.01 &&
+        Math.abs(y * 512 / 100 - 121) < 0.01 && Math.abs(width * 328 / 100 - 15) < 0.01, label);
+    } else {
+      const expectedArea = name === 'base' ? [0, 0, 852, 1557] :
+        name.startsWith('reflection-') ? [567, 1373, 90, 184] : [490, 894, 221, 440];
+      assert.deepEqual(area, expectedArea, label);
+      assert.deepEqual(size, expectedArea.slice(2), label);
+    }
+    if (bounds) {
+      assert.ok(bounds[0] <= bounds[2] && bounds[1] <= bounds[3], `${label} 빈 그림 ${bounds}`);
+    }
+  }
+  if (mood) {
+    const layers = result.layers.filter(layer => layer.name !== 'tear');
+    const feetY = Math.max(...layers.map(layer => layer.bounds[3]));
+    const feet = layers.filter(layer => layer.bounds[3] === feetY).map(layer => layer.name);
+    assert.ok(feet.includes('bottom'), `${key} 발보다 아래인 레이어: ${feet}`);
+    return feetY;
+  }
+}
+
+async function runMatrix(page, ages, options) {
+  const combinations = [];
+  for (const hair of options.hair) for (const outfit of options.outfit) {
+    for (const bottom of options.bottom) for (const accessory of options.accessory) {
+      combinations.push({ hair, outfit, bottom, accessory });
+    }
+  }
+  const expected = new Map();
+  const feet = new Map();
+  for (const age of ages) for (const mood of [undefined, ...MOODS]) {
+    await page.eval(`wardrobeCheck.render(${age}, ${JSON.stringify(mood)}, ${JSON.stringify(combinations)})`);
+    const selector = mood ? '.character-portrait' : LOBBY;
+    const records = await page.eval(`(${inspectRendered})(${JSON.stringify(selector)}, ${MOODS.indexOf(mood)}, true)`);
+    assert.equal(records.length, combinations.length);
+    for (const [index, result] of records.entries()) {
+      const look = combinations[index];
+      const feetY = verifySource(result, age, look, mood);
+      const footKey = [mood, look.bottom].join('/');
+      if (feet.has(footKey)) assert.equal(feetY, feet.get(footKey), lookKey(age, look, mood));
+      else if (mood) feet.set(footKey, feetY);
+      const { layers, ...metadata } = result;
+      expected.set(lookKey(age, look, mood), { ...metadata, layers });
+    }
+  }
+  console.log(`PASS 소스 합성 전수 검사 초상 ${ages.length * combinations.length * MOODS.length}건, 로비 ${ages.length * combinations.length}건`);
+  return expected;
+}
+
+function builtLayer({ name, hash, size, area, position }) {
+  return { name, hash, size, area, position };
+}
+
+async function waitFor(page, expression, description) {
+  const deadline = Date.now() + 12_000;
+  do {
+    const value = await page.eval(expression);
+    if (value) return value;
+    await sleep(60);
+  } while (Date.now() < deadline);
+  throw Error(`${description}\n${(await page.text()).slice(0, 450)}`);
+}
+
+function touchPoint(selector, nth, text) {
+  const element = [...document.querySelectorAll(selector)]
+    .filter(el => !el.disabled && !el.closest('[inert], [hidden]') && el.getClientRects().length &&
+      (!text || el.textContent.trim() === text))[nth];
+  if (!element) return null;
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const rect = element.getBoundingClientRect();
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  return element.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+}
+
+async function tap(page, selector, nth = 0, text) {
+  const point = await waitFor(page, `(${touchPoint})(...${JSON.stringify([selector, nth, text])})`, text ?? selector);
+  await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+function writeProgress(value) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('stuck-again-today-chapters', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('progress');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('progress', 'readwrite');
+      const slot = tx.objectStore('progress');
+      if (value) slot.put(value, 'current');
+      else slot.delete('current');
+      tx.oncomplete = () => { db.close(); resolve(true); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+
+async function buildFixtures(real) {
+  const [{ lifeMarkets }, { HOLIDAYS }, { openChapterMarket }, { createChapterProgress, isChapterProgress },
+    { newGame, playState }, { sync }, { chapterDeadline, LIFE_AGES }, { DEFAULT_WARDROBE }, { characterDay }] = await Promise.all([
+    import('/src/data/lifeMarkets.ts'), import('/src/data/holidays.ts'), import('/src/engine/chapterMarket.ts'),
+    import('/src/engine/chapterProgress.ts'), import('/src/ui/game.ts'), import('/src/engine/player.ts'),
+    import('/src/engine/chapterLife.ts'), import('/src/data/characterAppearance.ts'), import('/src/ui/characterDay.ts'),
+  ]);
+  return lifeMarkets.map((market, index) => {
+    const age = LIFE_AGES[index];
+    const { world } = openChapterMarket(market, HOLIDAYS);
+    const game = newGame('옷장 검수', market.entryDate, world);
+    const at = { day: game.account.startDay, minute: 7 * 60 + 20 };
+    const startCash = game.account.cash;
+    const history = lifeMarkets.slice(0, index).map((previous, previousIndex) => {
+      const { world: previousWorld, entryDay } = openChapterMarket(previous, HOLIDAYS);
+      const cutoff = chapterDeadline(previousWorld.calendar, entryDay);
+      return {
+        chapter: previousIndex + 1, age: LIFE_AGES[previousIndex], market: previous, startCash, target: 0,
+        date: previousWorld.calendar.dateOf(cutoff.day), reason: 'deadline', annual: true,
+        quote: { at: cutoff, target: 0, cashBefore: startCash, cashAfter: startCash, proceeds: 0, repaid: 0, realized: 0, sales: [] },
+        choice: { id: 'keep', cost: 0 },
+      };
+    });
+    game.account.retired = index === LIFE_AGES.length - 1;
+    game.account.lifeEventAge = age;
+    game.account.lifeEventDays = chapterDeadline(world.calendar, game.account.startDay).day - game.account.startDay + 1;
+    const start = createChapterProgress(`wardrobe-coverage-${age}`, { market, age, target: 0 }, game.account);
+    sync(game.account, world, at);
+    game.account.base += 60_000;
+    game.clock = { game: at, real, speed: 1, msPerMinute: 1000 };
+    game.lastSeen = { at, total: game.account.cash };
+    const fixture = {
+      ...start, chapter: index + 1, history, revision: 3 * index, account: game.account,
+      facts: [], wardrobe: DEFAULT_WARDROBE, play: playState(game),
+    };
+    if (!isChapterProgress(fixture) || characterDay(game.account, world, at).mood !== 'very-sad') {
+      throw Error(`${age}세 옷장 검수 저장 오류`);
+    }
+    return fixture;
+  });
+}
+
+async function checkBuiltLook(page, selector, age, look, mood, expected) {
+  const key = lookKey(age, look, mood);
+  await waitFor(page, `document.querySelector(${JSON.stringify(selector + `[data-age="${age}"]`)})?.getClientRects().length`, key);
+  const [found] = await page.eval(`(${inspectRendered})(${JSON.stringify(selector)}, null, false)`);
+  const { layers, ...metadata } = found;
+  const { layers: sourceLayers, ...sourceMetadata } = expected.get(key);
+  const label = `${selector} ${key}`;
+  assert.deepEqual(metadata, sourceMetadata, label);
+  if (selector === INFO) {
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('.character-age, .character-info-mood')]
+      .map(element => element.textContent).sort()`), [`${age}세`, '매우 슬픔']);
+  }
+  assert.equal(layers.length, sourceLayers.length, label);
+  for (const [index, layer] of layers.entries()) {
+    const source = sourceLayers[index];
+    assert.deepEqual(builtLayer(layer), builtLayer(source), `${label} ${layer.name} ${layer.path} ← ${source.path}`);
+  }
+  const geometry = await page.eval(`(${figureGeometry})(${JSON.stringify(selector)})`);
+  const { left, top, right, bottom } = geometry.bounds;
+  assert.ok(left >= -1 && top >= -1 && right <= geometry.width + 1 &&
+    bottom <= geometry.floor + 1 && right > left && bottom > top, `${key} ${JSON.stringify(geometry)}`);
+}
+
+function figureGeometry(selector) {
+  const root = document.querySelector(selector);
+  const width = window.visualViewport.width;
+  const height = window.visualViewport.height;
+  const cell = root.querySelector('.character-portrait-cell');
+  if (cell) {
+    const { left, top, right, bottom } = cell.getBoundingClientRect();
+    return { width, floor: height, bounds: { left, top, right, bottom } };
+  }
+  const figure = root.querySelector('[data-layer="hair"]');
+  const matrix = root.getScreenCTM();
+  const { x, y, width: w, height: h } = figure.getBBox();
+  const upper = new DOMPoint(x, y).matrixTransform(matrix);
+  const lower = new DOMPoint(x + w, y + h).matrixTransform(matrix);
+  const actions = document.querySelector('.lobby-actions');
+  return {
+    width, floor: Math.min(height, actions.getBoundingClientRect().top),
+    bounds: { left: upper.x, top: upper.y, right: lower.x, bottom: lower.y },
+  };
+}
+
+async function playBuild(page, base, width, fixtures, options, expected) {
+  const covered = new Map(Object.keys(options).map(slot => [slot, new Set()]));
+  const risks = options.hair.flatMap(hair => [
+    { hair, outfit: 'hoodie', bottom: 'slacks', accessory: 'scarf' },
+    { hair, outfit: 'hoodie', bottom: 'light-jeans', accessory: 'beanie' },
+    { hair, outfit: 'puffer', bottom: 'jeans', accessory: 'headset' },
+  ]);
+  const others = [
+    { hair: 'black', outfit: 'suit', bottom: 'light-jeans', accessory: 'none' },
+    { hair: 'brown', outfit: 'cardigan', bottom: 'chinos', accessory: 'none' },
+  ];
+  const shot = async (age, look, screen) => {
+    if (!WARDROBE_SHOTS || (!risks.includes(look) && age !== fixtures[0].age)) return;
+    const key = lookKey(age, look, screen === 'lobby' ? undefined : 'very-sad').replaceAll('/', '-');
+    await sleep(180);
+    await page.shot(join(WARDROBE_SHOTS, `${width}-${screen}-${key}.png`));
+  };
+  const openInfo = () => tap(page, '.chapter-more-button[aria-label="메뉴"]');
+  await page.goto(base, 300);
+  await page.eval(`(${writeProgress})(null)`);
+  await page.send('Page.reload', { ignoreCache: true });
+  await waitFor(page, "!!document.querySelector('.lobby-start')", `${width}px 새 게임 로비`);
+  await checkBuiltLook(page, LOBBY, fixtures[0].age, fixtures[0].wardrobe, undefined, expected);
+  if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-lobby-new.png`));
+  for (const fixture of fixtures) {
+    const { age, wardrobe } = fixture;
+    await page.eval(`(${writeProgress})(${JSON.stringify(fixture)})`);
+    await page.send('Page.reload', { ignoreCache: true });
+    await checkBuiltLook(page, LOBBY, age, wardrobe, undefined, expected);
+    await tap(page, '.lobby-continue');
+    await openInfo();
+    await checkBuiltLook(page, INFO, age, wardrobe, 'very-sad', expected);
+    for (const look of [...others, ...risks]) {
+      await tap(page, '.character-info-wardrobe');
+      for (const [slot, value] of Object.entries(look)) {
+        const buttons = `${CLOSET} [data-slot="${slot}"] button`;
+        const nth = options[slot].indexOf(value);
+        assert.ok(nth >= 0);
+        await tap(page, buttons, nth);
+        await waitFor(page, `(() => {
+          const items = [...document.querySelectorAll(${JSON.stringify(buttons)})];
+          const selected = items.filter(button => button.ariaPressed === 'true');
+          return selected.length === 1 && selected[0] === items[${nth}];
+        })()`, `옷장 ${slot} ${value}`);
+        covered.get(slot).add(value);
+      }
+      await checkBuiltLook(page, PREVIEW, age, look, 'very-sad', expected);
+      await shot(age, look, 'wardrobe');
+      await tap(page, `${CLOSET} button[type="submit"]`);
+      await checkBuiltLook(page, INFO, age, look, 'very-sad', expected);
+      await shot(age, look, 'info');
+      await tap(page, '.chapter-more-tabs button[id$="-settings-tab"]');
+      await tap(page, '.chapter-more-settings .set-lobby');
+      await tap(page, '.exit-confirm button', 0, '로비로 나가기');
+      await checkBuiltLook(page, LOBBY, age, look, undefined, expected);
+      await shot(age, look, 'lobby');
+      if (look !== risks.at(-1)) {
+        await tap(page, '.lobby-continue');
+        await openInfo();
+      } else {
+        await page.send('Page.reload', { ignoreCache: true });
+        await checkBuiltLook(page, LOBBY, age, look, undefined, expected);
+      }
+    }
+    console.log(`PASS ${width}px ${age}세 옷장 선택·착용·저장 로비 ${others.length + risks.length}차림`);
+  }
+  for (const [slot, values] of Object.entries(options)) {
+    assert.deepEqual([...covered.get(slot)].sort(), [...values].sort(), `${width}px ${slot} 전체 항목 실제 선택`);
+  }
+}
+
+async function freePort() {
+  const probe = createPortProbe();
+  await new Promise((resolve, reject) => probe.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address();
+  await new Promise(resolve => probe.close(resolve));
+  return port;
+}
+
+let source;
+let built;
+let browser;
+try {
+  source = await createServer({
+    mode: 'chapters', logLevel: 'error', server: { host: '127.0.0.1', port: 0, ws: false, watch: null },
+    plugins: [sourceHarness()],
+  });
+  await source.listen();
+  if (!BASE) {
+    built = await preview({
+      mode: 'chapters', logLevel: 'error', build: { outDir: WARDROBE_BUILD },
+      preview: { host: '127.0.0.1', port: 0 },
+    });
+  }
+  browser = await launch({ port: await freePort() });
+  const sourceURL = new URL(SOURCE_PAGE, source.resolvedUrls.local[0]).href;
+  await browser.goto(sourceURL, 300);
+  await waitFor(browser, '!!window.wardrobeCheck', '옷장 검수 화면 초기화');
+  const { ages, options } = await browser.eval('({ ages: wardrobeCheck.ages, options: wardrobeCheck.options })');
+  assert.deepEqual(ages, [29, 35, 45, 55, 67]);
+  const fixtures = await browser.eval(`(${buildFixtures})(${NOW})`);
+  const expected = await runMatrix(browser, ages, options);
+  await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${NOW}` });
+  await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  for (const [width, height] of VIEWPORTS) {
+    await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+    await playBuild(browser, BASE ?? built.resolvedUrls.local[0], width, fixtures, options, expected);
+  }
+  assert.deepEqual(browser.logs.filter(line => line.startsWith('EXCEPTION:')), []);
+} catch (error) {
+  if (WARDROBE_SHOTS && browser) await browser.shot(join(WARDROBE_SHOTS, 'failure.png')).catch(() => {});
+  throw error;
+} finally {
+  browser?.close();
+  await built?.close();
+  await source?.close();
+}

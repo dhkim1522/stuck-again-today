@@ -3,8 +3,9 @@ import { CharacterPortrait } from './CharacterPortrait.tsx';
 import { ActionButton } from './UiChrome.tsx';
 import { wardrobeLabel, WardrobeOptions } from './WardrobeOptions.tsx';
 
-export function CharacterWardrobe({ wardrobe, mood, onChange, onWear, saving, failed }: {
+export function CharacterWardrobe({ wardrobe, age, mood, onChange, onWear, saving, failed }: {
   wardrobe: Wardrobe;
+  age: number;
   mood: CharacterMood;
   onChange: (wardrobe: Wardrobe) => void;
   onWear: () => void;
@@ -14,7 +15,7 @@ export function CharacterWardrobe({ wardrobe, mood, onChange, onWear, saving, fa
   return (
     <form className="character-wardrobe" onSubmit={event => { event.preventDefault(); onWear(); }}>
       <div className="character-wardrobe-preview">
-        <CharacterPortrait wardrobe={wardrobe} mood={mood} label={wardrobeLabel(wardrobe)} />
+        <CharacterPortrait wardrobe={wardrobe} age={age} mood={mood} label={wardrobeLabel(wardrobe)} />
       </div>
       <WardrobeOptions wardrobe={wardrobe} onChange={onChange} disabled={saving} />
       {failed && <p className="t9 lobby-save-error" role="alert">옷차림을 저장할 수 없어요. 다시 시도해 주세요.</p>}

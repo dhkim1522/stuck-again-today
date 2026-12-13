@@ -6,7 +6,7 @@ import type { OngoingStory } from '../engine/conditions.ts';
 import { useBackStep } from './backstep.ts';
 import { CharacterInfo } from './CharacterInfo.tsx';
 import { CharacterWardrobe } from './CharacterWardrobe.tsx';
-import { characterDay } from './characterDay.ts';
+import { characterAge, characterDay } from './characterDay.ts';
 import { ChapterSchedule } from './ChapterSchedule.tsx';
 import { keepTabInside } from './dialogFocus.ts';
 import type { Game } from './game.ts';
@@ -105,6 +105,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const [wearFailed, setWearFailed] = useState(false);
   const wardrobeOpen = draft !== null;
   const day = tab === 'info' ? characterDay(game.account, game.world, t) : undefined;
+  const age = game.life?.age ?? characterAge(game.world.calendar.dateOf(t.day));
   const exitButton = useRef<HTMLButtonElement>(null);
   const restoreExitFocus = useRef(false);
   const cancelExit = useRef<HTMLButtonElement>(null);
@@ -210,7 +211,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
         <PanelHeader title="옷장" actions={<IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton}
           disabled={saving} onClick={dismissWardrobe} />} />
         <div className="chapter-more-content">
-          <CharacterWardrobe wardrobe={draft} mood={day.mood} onChange={setDraft}
+          <CharacterWardrobe wardrobe={draft} age={age} mood={day.mood} onChange={setDraft}
             onWear={wear} saving={saving} failed={wearFailed} />
         </div>
       </> : <>
@@ -229,7 +230,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
         {TABS.map(([key]) => (
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
             className="chapter-more-content" hidden={key !== tab} tabIndex={0} ref={key === 'schedule' ? schedule : undefined}>
-            {key === 'info' && day && <CharacterInfo game={game} t={t} {...day}
+            {key === 'info' && day && <CharacterInfo game={game} t={t} age={age} {...day}
               wardrobeButton={wardrobeButton} onOpenWardrobe={openWardrobe} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}

@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>옷장 시안</title>
+    <style>
+      @font-face {
+        font-family: Pretendard;
+        src: url('../../../../src/assets/fonts/PretendardVariable.woff2');
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101725;
+        color: #f1e7d4;
+        font-family: Pretendard, sans-serif;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+      }
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        background: center/cover no-repeat url('backdrop-390.png');
+        opacity: 1;
+      }
+      @media (max-width: 340px) {
+        .backdrop {
+          background-image: url('backdrop-320.png');
+        }
+      }
+      .modal {
+        position: absolute;
+        inset: 12px 12px;
+        display: flex;
+        flex-direction: column;
+        background: #171f32;
+        border: 2px solid #677188;
+        box-shadow: 0 7px 18px #0009;
+      }
+      .head {
+        height: 50px;
+        flex: none;
+        background: #222c43;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        border-bottom: 1px solid #536079;
+      }
+      .head h1 {
+        font-size: 21px;
+        margin: 0;
+        flex: 1;
+      }
+      .shop {
+        height: 44px;
+        padding: 0 13px;
+        background: #303c54;
+        border: 1px solid #71809c;
+        border-radius: 3px;
+        font-weight: 700;
+      }
+      .x {
+        width: 44px;
+        height: 44px;
+        background: none;
+        border: 0;
+        font-size: 26px;
+        line-height: 1;
+      }
+      .summary {
+        display: flex;
+        gap: 8px;
+        padding: 9px 10px 8px;
+        flex: none;
+        border-bottom: 1px solid #46536b;
+      }
+      .portrait {
+        width: 104px;
+        min-width: 104px;
+        height: 176px;
+        position: relative;
+        background: radial-gradient(ellipse at 50% 65%, #34445b, #202a3f 75%);
+        overflow: hidden;
+      }
+      .portrait canvas {
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+      .slots {
+        flex: 1;
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        gap: 3px;
+        min-width: 0;
+      }
+      .slot {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 7px;
+        border: 1px solid #43516b;
+        background: #222d42;
+        padding: 2px 7px;
+        min-height: 44px;
+      }
+      .slot.active {
+        border-color: #f3d295;
+        background: #3b3b40;
+      }
+      .slot .kind {
+        color: #b7c1ce;
+        font-size: 11px;
+        width: 42px;
+        flex: none;
+        white-space: nowrap;
+      }
+      .slot .name {
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.15;
+        flex: 1;
+        word-break: keep-all;
+        text-wrap: balance;
+      }
+      .slot .arrow {
+        color: #f3d295;
+      }
+      .content {
+        padding: 8px 10px;
+        min-height: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .listhead {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 7px;
+      }
+      .listhead h2 {
+        font-size: 16px;
+        margin: 0;
+      }
+      .listhead span {
+        font-size: 11px;
+        color: #b8c4d3;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        overflow-y: auto;
+        align-content: start;
+        padding: 1px 1px 8px;
+      }
+      .item {
+        position: relative;
+        border: 1px solid #4a5972;
+        border-radius: 2px;
+        background: #14182a;
+        padding: 3px 2px 4px;
+        min-height: 84px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+      }
+      .item.selected {
+        border: 2px solid #f3d295;
+        background: #14182a;
+        padding: 2px 1px 3px;
+      }
+      .item canvas {
+        width: 100%;
+        height: 50px;
+        image-rendering: auto;
+      }
+      .item .label {
+        font-size: 12px;
+        line-height: 1.1;
+        word-break: keep-all;
+        margin-top: 3px;
+        font-weight: 650;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      .check {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        background: #f3d295;
+        color: #25212a;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        font-weight: 900;
+        font-size: 14px;
+        line-height: 19px;
+      }
+      .footer {
+        padding: 8px 10px 10px;
+        border-top: 1px solid #46536b;
+        flex: none;
+      }
+      .close {
+        width: 100%;
+        height: 44px;
+        background: #344157;
+        border: 1px solid #71809c;
+        font-weight: 700;
+        font-size: 16px;
+      }
+      .hint {
+        color: #a8b6c9;
+      }
+      @media (min-height: 700px) {
+        .modal {
+          inset: 28px 16px;
+        }
+        .summary {
+          padding: 15px;
+          gap: 14px;
+        }
+        .portrait {
+          width: 130px;
+          min-width: 130px;
+          height: 205px;
+        }
+        .slot .name {
+          font-size: 15px;
+        }
+        .content {
+          padding: 14px;
+        }
+        .item {
+          min-height: 137px;
+        }
+        .item canvas {
+          height: 96px;
+        }
+        .item .label {
+          font-size: 14px;
+        }
+        .footer {
+          padding: 12px 14px 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="backdrop"></div>
+    <main class="modal" aria-label="옷장">
+      <header class="head">
+        <h1>옷장</h1>
+        <button class="shop">상점</button><button class="x" aria-label="닫기">×</button>
+      </header>
+      <section class="summary">
+        <div class="portrait">
+          <canvas id="portrait" width="328" height="512" role="img" aria-label="현재 착용한 모습"></canvas>
+        </div>
+        <div class="slots" id="slots"></div>
+      </section>
+      <section class="content">
+        <div class="listhead">
+          <h2 id="list-title"></h2>
+          <span>선택하면 바로 입어요</span>
+        </div>
+        <div class="grid" id="grid"></div>
+      </section>
+      <footer class="footer"><button class="close">닫기</button></footer>
+    </main>
+    <script>
+      const base = '../../../../src/assets/wardrobe/';
+      const categories = {
+        hair: {
+          title: '머리',
+          items: [
+            ['black', '검은 머리'],
+            ['brown', '밤갈색 머리'],
+          ],
+        },
+        outfit: {
+          title: '상의',
+          items: [
+            ['burgundy-coach', '버건디 코치 재킷'],
+            ['puffer', '노란 패딩'],
+            ['suit', '정장 재킷'],
+            ['cardigan', '가디건'],
+            ['hoodie', '회색 후드 집업'],
+            ['sage-sweatshirt', '세이지 맨투맨'],
+            ['camel-trench', '카멜 트렌치코트'],
+            ['charcoal-knit-vest', '차콜 니트 조끼'],
+            ['cream-striped-knit', '크림색 줄무늬 니트'],
+            ['teal-short-coat', '청록색 숏코트'],
+            ['olive-windbreaker', '올리브 바람막이'],
+          ],
+        },
+        bottom: {
+          title: '하의',
+          items: [
+            ['khaki-wide-pants', '카키 와이드 팬츠'],
+            ['jeans', '청바지'],
+            ['slacks', '정장 바지'],
+            ['chinos', '면바지'],
+            ['light-jeans', '연청바지'],
+            ['blue-gray-joggers', '푸른 회색 조거 팬츠'],
+          ],
+        },
+        accessory: {
+          title: '액세서리',
+          items: [
+            ['headset', '빨간 헤드셋'],
+            ['none', '없음'],
+            ['scarf', '남색 목도리'],
+            ['beanie', '주황 비니'],
+            ['beige-cap', '베이지 볼캡'],
+            ['brick-bucket-hat', '벽돌색 버킷햇'],
+            ['yellow-check-scarf', '노란 체크 머플러'],
+          ],
+        },
+      };
+      let selected = {
+          hair: 'black',
+          outfit: 'burgundy-coach',
+          bottom: 'khaki-wide-pants',
+          accessory: 'headset',
+        },
+        active = 'outfit';
+      const cache = {};
+      function img(url) {
+        if (!cache[url]) {
+          let i = new Image();
+          i.src = base + url;
+          cache[url] = i;
+        }
+        return cache[url];
+      }
+      function path(slot, id) {
+        if (slot === 'hair') return `age/portrait/67-${id}.webp`;
+        if (id === 'none') return null;
+        return `layers/portrait/${slot === 'outfit' ? 'outfit' : slot}-${id}.webp`;
+      }
+      async function draw(canvas, layers, crop = [0, 0, 328, 512], thumbnail = false) {
+        const ticket = (canvas._ticket = (canvas._ticket || 0) + 1);
+        const images = layers.filter(Boolean).map(img);
+        await Promise.all(images.map((i) => i.decode().catch(() => {})));
+        if (canvas._ticket !== ticket) return;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!thumbnail) {
+          for (const i of images)
+            if (i.naturalWidth)
+              ctx.drawImage(i, crop[0], 1024 + crop[1], crop[2], crop[3], 0, 0, canvas.width, canvas.height);
+          return;
+        }
+        let w = crop[2],
+          h = crop[3],
+          scale = Math.min((canvas.width - 8) / w, (canvas.height - 6) / h);
+        for (const i of images)
+          if (i.naturalWidth)
+            ctx.drawImage(
+              i,
+              crop[0],
+              1024 + crop[1],
+              w,
+              h,
+              (canvas.width - w * scale) / 2,
+              (canvas.height - h * scale) / 2,
+              w * scale,
+              h * scale,
+            );
+      }
+      const artDir = './';
+      const artMap = {
+        'sage-sweatshirt': ['tops.png', 0, 0, 4, 2],
+        'burgundy-coach': ['tops.png', 1, 0, 4, 2],
+        'camel-trench': ['tops.png', 2, 0, 4, 2],
+        'charcoal-knit-vest': ['tops.png', 3, 0, 4, 2],
+        'cream-striped-knit': ['tops.png', 0, 1, 4, 2],
+        'teal-short-coat': ['tops.png', 1, 1, 4, 2],
+        'olive-windbreaker': ['tops.png', 2, 1, 4, 2],
+        'khaki-wide-pants': ['bottoms-accessories.png', 0, 0, 5, 1],
+        'blue-gray-joggers': ['bottoms-accessories.png', 1, 0, 5, 1],
+        'beige-cap': ['bottoms-accessories.png', 2, 0, 5, 1],
+        'brick-bucket-hat': ['bottoms-accessories.png', 3, 0, 5, 1],
+        'yellow-check-scarf': ['bottoms-accessories.png', 4, 0, 5, 1],
+        puffer: ['basic.png', 0, 0, 4, 3],
+        suit: ['basic.png', 1, 0, 4, 3],
+        cardigan: ['basic.png', 2, 0, 4, 3],
+        hoodie: ['basic.png', 3, 0, 4, 3],
+        jeans: ['basic.png', 0, 1, 4, 3],
+        slacks: ['basic.png', 1, 1, 4, 3],
+        chinos: ['basic.png', 2, 1, 4, 3],
+        'light-jeans': ['basic.png', 3, 1, 4, 3],
+        headset: ['basic.png', 0, 2, 4, 3],
+        scarf: ['basic.png', 1, 2, 4, 3],
+        beanie: ['basic.png', 2, 2, 4, 3],
+      };
+      const artBounds = {
+        puffer: [45, 35, 280, 290],
+        suit: [410, 30, 265, 305],
+        cardigan: [765, 45, 280, 275],
+        hoodie: [1125, 30, 280, 300],
+        jeans: [100, 380, 160, 330],
+        slacks: [465, 380, 160, 330],
+        chinos: [825, 380, 160, 330],
+        'light-jeans': [1180, 380, 170, 330],
+        headset: [65, 785, 230, 245],
+        scarf: [425, 750, 230, 310],
+        beanie: [775, 790, 250, 220],
+        'sage-sweatshirt': [125, 75, 260, 300],
+        'burgundy-coach': [545, 55, 255, 320],
+        'camel-trench': [960, 45, 255, 385],
+        'charcoal-knit-vest': [1390, 55, 250, 320],
+        'cream-striped-knit': [120, 480, 260, 320],
+        'teal-short-coat': [540, 470, 260, 345],
+        'olive-windbreaker': [960, 475, 260, 330],
+        'khaki-wide-pants': [120, 110, 290, 500],
+        'blue-gray-joggers': [550, 115, 255, 485],
+        'beige-cap': [905, 240, 330, 235],
+        'brick-bucket-hat': [1320, 240, 345, 230],
+        'yellow-check-scarf': [1740, 150, 340, 430],
+      };
+      async function drawItem(canvas, id) {
+        const [file, col, row, cols, rows] = artMap[id];
+        let image = new Image();
+        image.src = file === 'basic.png' ? 'basic.png' : artDir + file;
+        try {
+          await image.decode();
+        } catch {
+          return;
+        }
+        let ctx = canvas.getContext('2d'),
+          cellw = image.width / cols,
+          cellh = image.height / rows;
+        let [x, y, w, h] = artBounds[id] || [col * cellw, row * cellh, cellw, cellh];
+        let scale = Math.min(canvas.width / w, canvas.height / h);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(
+          image,
+          x,
+          y,
+          w,
+          h,
+          (canvas.width - w * scale) / 2,
+          (canvas.height - h * scale) / 2,
+          w * scale,
+          h * scale,
+        );
+      }
+      let renderedSlot = null;
+      function render() {
+        const priorScroll = document.querySelector('#grid').scrollTop;
+        const keepScroll = renderedSlot === active;
+        renderedSlot = active;
+        const slots = document.querySelector('#slots');
+        slots.innerHTML = '';
+        for (const [key, c] of Object.entries(categories)) {
+          let b = document.createElement('button');
+          b.className = 'slot' + (active === key ? ' active' : '');
+          b.setAttribute('aria-pressed', active === key);
+          b.innerHTML = `<span class="kind">${c.title}</span><span class="name">${c.items.find((i) => i[0] === selected[key])[1]}</span><span class="arrow">›</span>`;
+          b.onclick = () => {
+            active = key;
+            render();
+          };
+          slots.append(b);
+        }
+        draw(document.querySelector('#portrait'), [
+          path('bottom', selected.bottom),
+          path('outfit', selected.outfit),
+          path('hair', selected.hair),
+          path('accessory', selected.accessory),
+        ]);
+        document.querySelector('#list-title').textContent = categories[active].title + ' 고르기';
+        let grid = document.querySelector('#grid');
+        grid.innerHTML = '';
+        for (const [id, label] of categories[active].items) {
+          let b = document.createElement('button');
+          b.className = 'item' + (selected[active] === id ? ' selected' : '');
+          b.setAttribute('aria-label', label + (selected[active] === id ? ', 착용 중' : ''));
+          b.setAttribute('aria-pressed', selected[active] === id);
+          let canvas = document.createElement('canvas');
+          canvas.width = 164;
+          canvas.height = 136;
+          b.append(canvas);
+          if (id === 'none') {
+            let ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#9eacc0';
+            ctx.font = '50px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('—', 82, 83);
+          } else if (active === 'hair') {
+            let ctx = canvas.getContext('2d');
+            ctx.fillStyle = id === 'black' ? '#242229' : '#795444';
+            ctx.fillRect(43, 33, 78, 70);
+            ctx.strokeStyle = '#aaa5a1';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(43, 33, 78, 70);
+          } else {
+            drawItem(canvas, id);
+          }
+          let t = document.createElement('span');
+          t.className = 'label';
+          t.textContent = label;
+          b.append(t);
+          if (selected[active] === id) {
+            let check = document.createElement('span');
+            check.className = 'check';
+            check.textContent = '✓';
+            check.setAttribute('aria-hidden', 'true');
+            b.append(check);
+          }
+          b.onclick = () => {
+            selected[active] = id;
+            render();
+          };
+          grid.append(b);
+        }
+        grid.scrollTop = keepScroll ? priorScroll : 0;
+      }
+      render();
+    </script>
+  </body>
+</html>

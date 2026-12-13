@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>옷장 화면 비교</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+        background: #141722;
+        color: #f3f1e9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: max-content;
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 20px 24px 24px;
+      }
+      .controls {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+      .controls h1 {
+        font-size: 18px;
+        margin: 0;
+      }
+      .switch {
+        display: flex;
+        gap: 4px;
+        padding: 3px;
+        background: #252b3a;
+        border-radius: 8px;
+      }
+      button {
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #bbc0cb;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        background: #e7d5a2;
+        color: #24212a;
+      }
+      button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+      .mobile-switch {
+        display: none;
+      }
+      .board {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+      }
+      .panel {
+        width: var(--w);
+        min-width: 0;
+      }
+      .panel h2 {
+        font-size: 15px;
+        line-height: 22px;
+        margin: 0 0 10px;
+        font-weight: 700;
+      }
+      .screen {
+        width: var(--w);
+        height: var(--h);
+        overflow: hidden;
+        background: #202431;
+      }
+      .screen img,
+      .screen iframe {
+        display: block;
+        width: var(--w);
+        height: var(--h);
+        border: 0;
+      }
+      .screen img {
+        object-fit: contain;
+      }
+      .static main {
+        padding: 24px;
+      }
+      .static .controls {
+        display: none;
+      }
+      .static .panel h2 {
+        margin-bottom: 8px;
+      }
+      @media (max-width: 730px) {
+        body:not(.static) main {
+          width: 100%;
+          padding: 16px 0 24px;
+        }
+        body:not(.static) .controls {
+          padding: 0 16px;
+          margin-bottom: 12px;
+        }
+        body:not(.static) .controls h1 {
+          font-size: 16px;
+        }
+        body:not(.static) .mobile-switch {
+          display: flex;
+          margin: 0 16px 16px;
+        }
+        body:not(.static) .board {
+          display: block;
+        }
+        body:not(.static) .panel {
+          margin: auto;
+          width: min(var(--w), 100vw);
+        }
+        body:not(.static) .panel[hidden] {
+          display: none;
+        }
+        body:not(.static) .panel h2 {
+          padding: 0 12px;
+        }
+        body:not(.static) .screen {
+          width: 100%;
+          height: calc(var(--h) * var(--scale));
+        }
+        body:not(.static) .screen img,
+        body:not(.static) .screen iframe {
+          transform: scale(var(--scale));
+          transform-origin: top left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="controls">
+        <h1>옷장 화면 비교</h1>
+        <div class="switch" aria-label="화면 크기">
+          <button type="button" data-size="320" aria-pressed="true">320 × 568</button
+          ><button type="button" data-size="390" aria-pressed="false">390 × 844</button>
+        </div>
+      </header>
+      <div class="switch mobile-switch" aria-label="비교 화면">
+        <button type="button" data-panel="current" aria-pressed="true">현재 옷장</button
+        ><button type="button" data-panel="proposed" aria-pressed="false">이미지 옷장</button>
+      </div>
+      <div class="board">
+        <section class="panel" id="current">
+          <h2>현재 옷장</h2>
+          <div class="screen"><img id="current-image" src="current-320.png" alt="현재 옷장 화면" /></div>
+        </section>
+        <section class="panel" id="proposed">
+          <h2>이미지 옷장</h2>
+          <div class="screen" id="proposed-screen">
+            <iframe src="index.html" title="이미지 옷장 시안"></iframe>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script>
+      const sizes = { 320: 568, 390: 844 };
+      const params = new URLSearchParams(location.search);
+      const staticSize = params.get('static');
+      let size = Object.hasOwn(sizes, staticSize) ? Number(staticSize) : 320;
+      let active = 'current';
+      if (staticSize && Object.hasOwn(sizes, staticSize)) {
+        document.body.classList.add('static');
+        document.getElementById('proposed-screen').innerHTML =
+          '<img id="proposed-image" alt="이미지 옷장 시안 화면">';
+      }
+      function render() {
+        document.documentElement.style.setProperty('--w', size + 'px');
+        document.documentElement.style.setProperty('--h', sizes[size] + 'px');
+        document.documentElement.style.setProperty('--scale', Math.min(1, window.innerWidth / size));
+        document.getElementById('current-image').src = `current-${size}.png`;
+        const proposed = document.getElementById('proposed-image');
+        if (proposed) proposed.src = `proposed-${size}.png`;
+        document
+          .querySelectorAll('[data-size]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.size) === size)));
+        document
+          .querySelectorAll('[data-panel]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.panel === active)));
+        document
+          .querySelectorAll('.panel')
+          .forEach((p) => (p.hidden = !staticSize && innerWidth <= 730 && p.id !== active));
+      }
+      document.querySelectorAll('[data-size]').forEach((b) =>
+        b.addEventListener('click', () => {
+          size = Number(b.dataset.size);
+          render();
+        }),
+      );
+      document.querySelectorAll('[data-panel]').forEach((b) =>
+        b.addEventListener('click', () => {
+          active = b.dataset.panel;
+          render();
+        }),
+      );
+      window.addEventListener('resize', render);
+      render();
+    </script>
+  </body>
+</html>

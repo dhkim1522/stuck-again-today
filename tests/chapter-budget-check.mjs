@@ -233,7 +233,8 @@ async function checkWardrobe(site, fixture, before, suffix) {
   await browser.eval(`sessionStorage.budgetFixtureElapsed = ${elapsed}`);
   await waitFor(exists(settlement), '35세 첫날 결산');
   const expense = await browser.eval(`${select(settlement + ' .settle-expense')}?.textContent`);
-  assert.equal(expense, before ? undefined : '생활 지출-25,000원');
+  // 35세 첫날의 휴대전화 수리비와, 고친 판의 세이지 맨투맨 구매 금액.
+  assert.equal(expense, before ? '생활 지출-180,000원' : '생활 지출-205,000원');
   await browser.shot(resolve(shots, suffix + '-wardrobe.png'));
 }
 

@@ -14,3 +14,4 @@
 - 전후 각각 1,400판, 한 판 1,291거래일을 실행했다. 233판이 67세에 순자산 0원 이하를 경험했다. 판별 결과와 요약은 전후 바이트 단위로 일치했다. 90,936건의 카드 월별 자료에서 수정한 집계의 오차는 0원이다. 결과물은 작업 폴더 `out/balance-audit/{baseline,after}`, `comparison.csv`, `baseline-market.json`, `card-month-verification.json`이다.
 - 재실행 명령과 성향별 비교는 결과 보고서에 있다. `npm run typecheck`, `npm test -- --maxWorkers=3`(65개 파일, 733개 검사), `npm run build:chapters`, `node tests/chapter-store-check.mjs`, `node tests/chapter-settlement-focus-check.mjs` 통과. 브라우저 검사는 임시 프로필로 실행한다. `BUDGET_BEFORE_BUILD=out/balance-before-build node tests/chapter-budget-check.mjs`로 320×568·390×844에서 두 빌드를 비교한다.
 - 실기기, 소리, 장기간 이탈률은 미검증이다. 하락 순위만으로 수익이 커지는 현상과 각 장 후반의 큰 사건 공백은 후속 기획 검토 대상으로 남긴다. 시장 실험은 새 규격에서 하고 구판의 가격 재현을 보존한다.
+- `index-D22MoKo5.js`에서 위 두 폭의 수정 전후 검사에 통과했다. `node tests/chapter-daily-play-check.mjs`에서 장중 매매, 나가기 저장 실패·재시도, 구형 배속·기사 복귀, 소리 설정과 복원 무음도 통과했다. 실제 기기 청감은 별도다. `out/balance-audit/budget-browser-with-wardrobe.log`와 `budget-shots/`에서 확인할 수 있다.

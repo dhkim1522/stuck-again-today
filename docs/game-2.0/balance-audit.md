@@ -147,3 +147,5 @@ node tests/chapter-store-check.mjs
 첫 명령이 만드는 `runs.json`은 판별·장별 기록이고 `summary.json`은 유형별 분포다. 기준판을 다시 만들 때는 `a1f1f00`의 별도 체크아웃에 이 PR의 `src/tools/balance-audit*.ts`만 복사한 뒤 같은 명령을 실행한다. 두 정적 빌드를 비교하려면 브라우저 검사에 `BUDGET_BEFORE_BUILD`로 기준판 디렉터리를 넘긴다.
 
 [저녁을 20시 28분에 고른 뒤의 실제 결산 화면](../screens/game-2.0/balance-audit/after-390-dinner.png)은 주문하지 않은 검수 판이다. 30주 매수 사례와 별개로 무거래 시점의 잔액도 확인했다. 첫날 직접 플레이에서는 저녁 참석 뒤 이튿날 동기가 김밥을 놓고 갔고, 소개팅 제안을 수락하자 1월 17일 일정이 생겼다. 짧은 선택이 다음 거래일에 다시 나타나는 점은 생활 연계의 강점이다.
+
+35세 07:00에 세이지 맨투맨을 사면 20시 생활 지출이 [수정 전 180,000원](../screens/game-2.0/balance-audit/before-320-wardrobe.png)에서 [수정 후 205,000원](../screens/game-2.0/balance-audit/after-320-wardrobe.png)으로 바뀐다. 같은 날 휴대전화 수리비 180,000원에 옷값 25,000원이 더해진 값이다. 장 마감 현금은 두 판 모두 16,904,000원이다.

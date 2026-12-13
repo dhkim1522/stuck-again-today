@@ -1,4 +1,4 @@
-import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { LIFE_RULESET, type LifeEnrollment } from '../engine/lifeVerification.ts';
 import { request } from './client.ts';
 
@@ -66,7 +66,7 @@ export async function enrollLife(): Promise<LifeEnrollment | undefined> {
   if (!base) return;
   try {
     const response = await fetch(base + '/api/life-runs', { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ruleset: LIFE_RULESET, marketVersions: lifeMarkets.map(m => m.dataVersion) }),
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ruleset: LIFE_RULESET, marketVersions: recoveryLifeMarkets.map(m => m.dataVersion) }),
       signal: AbortSignal.timeout(4000) });
     if (!response.ok) return;
     const result = await response.json();

@@ -1,9 +1,10 @@
-// npx tsx src/tools/balance-audit-recovery.ts run <seed count> <directory> [seed offset]
+// npx tsx src/tools/balance-audit-recovery.ts run <seed count> <directory> [seed offset] [legacy | recovery]
 // npx tsx src/tools/balance-audit-recovery.ts merge <directory> <shard directories...>
 // npx tsx src/tools/balance-audit-recovery.ts compare <directory> <legacy directory> <recovery directory>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { previousRetirementLifeMarkets, recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { compareAudits } from './balance-audit-comparison.ts';
 import { RESPONSE_POLICIES, responseStats } from './balance-audit-response.ts';
 import { STRATEGY_IDS } from './balance-audit-strategies.ts';
@@ -11,7 +12,7 @@ import { simulateBalance, summarizeBalance, type LifeResult } from './balance-au
 
 const SEED_PREFIX = 'balance-audit-v1';
 type MarketPath = ReturnType<typeof simulateBalance>['markets'];
-type Metadata = { seedOffset: number; decisionSeeds: number; markets: MarketPath };
+type Metadata = { seedOffset: number; decisionSeeds: number; markets: MarketPath; mode?: 'legacy' | 'recovery' };
 
 function readJson<T>(directory: string, name: string): T {
   return JSON.parse(readFileSync(resolve(directory, name), 'utf8')) as T;
@@ -59,10 +60,11 @@ function writeAudit(directory: string, metadata: Metadata, results: LifeResult[]
     method: {
       assignment: 'Seed indices 0, 1, 2 modulo 3 receive sell, income, hold across every strategy and market path.',
       sell: 'At 08:00, cover a cash deficit by selling whole shares from the largest position first, using current prices and chapter order rules.',
-      income: 'After ordinary evening activities (22:00 or actual completion), complete a designated driving job if cash is negative and the engine allows the job.',
+      income: 'After ordinary evening activities (22:00 or actual completion), complete an eligible designated driving job, or an eligible shop shift in recovery-mode retirement, if cash is negative.',
       hold: 'Pause discretionary trades while cash is negative. Sell and income do this too, and a sale for living costs also blocks discretionary re-entry for that day.',
       settlement: 'An insolvent settlement is a daily 20:00 record with both negative cash and nonpositive net assets. Legacy rules have no formal insolvency or bankruptcy process.',
       recovery: 'An insolvent settlement episode resolves at the first subsequent ordinary settlement without both conditions. This is separate from engine bankruptcy and reinvestment eligibility.',
+      retirement: 'In recovery mode, all routes confirm actual qualifying 20:00 settlements. Retired sell routes reduce expenses when cash is short, income routes work when eligible, and hold routes rest.',
     },
   }, null, 2) + '\n');
 }
@@ -75,7 +77,8 @@ function mergeAudits(directory: string, shards: string[]) {
   const results = [];
   let expectedOffset = first.seedOffset;
   for (const { path, metadata } of sets) {
-    if (metadata.seedOffset !== expectedOffset || JSON.stringify(metadata.markets) !== JSON.stringify(first.markets)) {
+    if (metadata.seedOffset !== expectedOffset || metadata.mode !== first.mode ||
+        JSON.stringify(metadata.markets) !== JSON.stringify(first.markets)) {
       throw new Error(`Unpaired seed range or market metadata in ${path}`);
     }
     const lives = readJson<LifeResult[]>(path, 'runs.json');
@@ -84,7 +87,8 @@ function mergeAudits(directory: string, shards: string[]) {
       const offset = expectedOffset + Math.floor(index / STRATEGY_IDS.length);
       if (life.decisionSeed !== `${SEED_PREFIX}/${offset}` ||
           life.strategy !== STRATEGY_IDS[index % STRATEGY_IDS.length] ||
-          life.responsePolicy !== RESPONSE_POLICIES[offset % RESPONSE_POLICIES.length]) {
+          life.responsePolicy !== RESPONSE_POLICIES[offset % RESPONSE_POLICIES.length] ||
+          Boolean(life.recovery) !== (metadata.mode === 'recovery')) {
         throw new Error(`Invalid seed, strategy or response policy in ${path}`);
       }
       results.push(life);
@@ -97,12 +101,14 @@ function mergeAudits(directory: string, shards: string[]) {
 function main() {
   const [, , command, ...args] = process.argv;
   if (command === 'run') {
-    const [count, directory, offset] = args;
+    const [count, directory, offset, mode = 'legacy'] = args;
     if (!directory) throw new Error('Provide an output directory');
+    if (mode !== 'legacy' && mode !== 'recovery') throw new Error('Provide legacy or recovery as market mode');
     const decisionSeeds = Number(count);
     const seedOffset = Number(offset ?? 0);
-    const { markets, results } = simulateBalance(decisionSeeds, SEED_PREFIX, console.log, { seedOffset, responses: true });
-    writeAudit(directory, { seedOffset, decisionSeeds, markets }, results);
+    const firstMarket = (mode === 'recovery' ? recoveryLifeMarkets : previousRetirementLifeMarkets)[0]!;
+    const { markets, results } = simulateBalance(decisionSeeds, SEED_PREFIX, console.log, { firstMarket, seedOffset, responses: true });
+    writeAudit(directory, { seedOffset, decisionSeeds, markets, mode }, results);
   } else if (command === 'merge') {
     const [directory, ...shards] = args;
     if (!directory) throw new Error('Provide an output directory');

@@ -31,6 +31,7 @@ export type LifeInput =
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice; storySet?: 5 }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }
+  | { kind: 'recoveryClose' | 'shopShift' | 'budgetWeek'; at: GameTime }
   | { kind: 'designatedDrive'; at: GameTime }
   | { kind: 'settle'; at: GameTime; expectedCash: number };
 

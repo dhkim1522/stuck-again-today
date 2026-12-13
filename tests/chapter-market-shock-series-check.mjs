@@ -2,7 +2,7 @@
 // NEWS_SITE targets a deployed 2.0 build. NEWS_BUILD and NEWS_SHOTS override local paths.
 // NEWS_QUICK=1 covers currency swap and the full holiday route. "midchapter" checks the three late-age additions.
 // A series id selects just that series. NEWS_QUICK=late checks just the five rescheduled articles.
-// NEWS_MARKET=recovery opens new-market fixtures. NEWS_NEW_MARKET=recovery expects it for new games.
+// NEWS_MARKET=public opens previous-market fixtures. NEWS_NEW_MARKET=public checks a pre-update build.
 // NEWS_PREVIOUS_SERIES=1 replays the July closure in a save made before the schedule changed.
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
@@ -15,8 +15,8 @@ const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/market-shock-series');
 const site = process.env.NEWS_SITE ? new URL(process.env.NEWS_SITE).href : null;
 const previousSeries = process.env.NEWS_PREVIOUS_SERIES === '1';
-const fixtureMarket = process.env.NEWS_MARKET ?? 'public';
-const newGameMarket = process.env.NEWS_NEW_MARKET ?? 'public';
+const fixtureMarket = process.env.NEWS_MARKET ?? (previousSeries ? 'public' : 'recovery');
+const newGameMarket = process.env.NEWS_NEW_MARKET ?? 'recovery';
 const quick = previousSeries ? 'emergency-market-reopen' : process.env.NEWS_QUICK;
 const endpoint = { host: '127.0.0.1', port: 0 };
 const initialReal = 1_800_000_000_000;

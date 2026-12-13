@@ -79,7 +79,9 @@ const previousSeriesProfiles = PREVIOUS_LIFE_MARKET_SERIES_EVENTS.map(seriesProf
 const allSeriesProfiles = [
   ...seriesProfiles, ...recoverySeriesProfiles, ...heatwaveSeriesProfiles, ...fundingSeriesProfiles, ...pacedSeriesProfiles, ...previousSeriesProfiles,
 ];
-export const lifeMarkets = seriesProfiles.map(profile => profile.market);
+export const previousRetirementLifeMarkets = seriesProfiles.map(profile => profile.market);
+// 시세 분석과 이전 판 재생에서 사용하는 기존 이름.
+export const lifeMarkets = previousRetirementLifeMarkets;
 export const recoveryLifeMarkets = recoverySeriesProfiles.map(profile => profile.market);
 export const previousHeatwaveLifeMarkets = heatwaveSeriesProfiles.map(profile => profile.market);
 export const previousFundingLifeMarkets = fundingSeriesProfiles.map(profile => profile.market);

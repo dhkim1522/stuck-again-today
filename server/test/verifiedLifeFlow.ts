@@ -1,6 +1,6 @@
 /** Local-only API/D1 integration. Set DEV_CLOCK=1 on a disposable Wrangler dev server. */
 import assert from 'node:assert/strict';
-import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { previousRetirementLifeMarkets, recoveryLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
@@ -8,12 +8,16 @@ import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import { settleWeekendRace } from '../../src/engine/weekendRace.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
+import { completeRecoveryEvening, initializeRecovery } from '../../src/engine/recovery.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, newAccount, sellForChapterTransition, sync } from '../../src/engine/player.ts';
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:8787');
 assert(['127.0.0.1', 'localhost'].includes(base.hostname));
+const edition = process.argv[3] ?? 'recovery';
+assert(edition === 'legacy' || edition === 'recovery');
+const lifeMarkets = edition === 'legacy' ? previousRetirementLifeMarkets : recoveryLifeMarkets;
 let now = Date.now();
 let token = '';
 let seq = 0;
@@ -45,10 +49,12 @@ async function accept(input: LifeInput) {
   return res.json();
 }
 let cash: number | undefined;
+let previous: ReturnType<typeof newAccount> | undefined;
 for (const market of lifeMarkets) {
   const { world, entryDay } = openChapterMarket(market, HOLIDAYS);
   const deadline = chapterDeadline(world.calendar, entryDay);
   const a = newAccount(world, market.entryDate);
+  initializeRecovery(a, market, previous);
   a.lifeEventAge = [29, 35, 45, 55, 67][chapter - 1];
   a.lifeEventDays = deadline.day - entryDay + 1;
   if (cash !== undefined) a.cash = a.base = cash;
@@ -103,11 +109,24 @@ for (const market of lifeMarkets) {
     assert.equal((await send({ ...race, choice: { horse: null, stake: 0 } }, seq)).status, 409);
     assert.equal((await send(race)).status, 422);
   }
+  if (a.recovery && (chapter === 2 || chapter === 5)) {
+    const at = { day: entryDay, minute: TIME.afterClose };
+    now += (at.minute - start.minute) * TIME.realMsPerGameMinuteAt1x / 2;
+    sync(a, world, at);
+    const kind = chapter === 5 ? 'shopShift' : 'budgetWeek';
+    const receipt = completeRecoveryEvening(a, world, at, deadline, kind);
+    assert(receipt);
+    await accept({ kind, at });
+    assert.equal((await send({ kind, at }, seq)).status, 200);
+    assert.equal((await send({ kind, at: receipt.to })).status, 422);
+    sync(a, world, receipt.to);
+  }
   // Simulate real absence only via the local Worker clock. All market days, life
   // events, holding sales and chapter deadline still use the production engine.
   now += 370 * 86_400_000;
   const settled = prepareChapterSettlement(a, world, deadline, 0, sellForChapterTransition, true);
   assert(settled.ok);
+  previous = settled.account;
   cash = settled.account.cash;
   const settle = { kind: 'settle', at: deadline, expectedCash: cash } as const;
   if (chapter < 5) await accept(settle);

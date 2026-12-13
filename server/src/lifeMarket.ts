@@ -1,5 +1,5 @@
 import {
-  lifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
+  previousRetirementLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
   previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, recoveryLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
@@ -8,10 +8,10 @@ import type { EventState, NewsItem } from '../../src/engine/events.ts';
 import { MINUTES_PER_DAY } from '../../src/engine/market.ts';
 import { World, type WorldDay } from '../../src/engine/world.ts';
 
-export const currentMarketManifest = JSON.stringify(lifeMarkets);
-export const recoveryMarketManifest = JSON.stringify(recoveryLifeMarkets);
+export const currentMarketManifest = JSON.stringify(recoveryLifeMarkets);
 export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket[]> = new Map([
-  [currentMarketManifest, lifeMarkets],
+  [currentMarketManifest, recoveryLifeMarkets],
+  [JSON.stringify(previousRetirementLifeMarkets), previousRetirementLifeMarkets],
   [JSON.stringify(previousHeatwaveLifeMarkets), previousHeatwaveLifeMarkets],
   [JSON.stringify(previousFundingLifeMarkets), previousFundingLifeMarkets],
   [JSON.stringify(previousPacedLifeMarkets), previousPacedLifeMarkets],
@@ -20,8 +20,7 @@ export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);
 
-/** 새 경제 입력을 검증에 연결하기 전에 동일한 분봉 자료를 생성할 수 있다. */
-export const marketSequencesForRecording = [...verifiedMarketManifests.values(), recoveryLifeMarkets];
+export const marketSequencesForRecording = [...verifiedMarketManifests.values()];
 
 export function marketPath(market: ChapterMarket, day: number) {
   return '/' + market.dataVersion + '/' + day + '.bin';

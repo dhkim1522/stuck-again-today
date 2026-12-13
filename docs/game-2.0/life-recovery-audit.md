@@ -55,15 +55,16 @@
 
 ## 실험 재현
 
-[실험용 계좌·서버·재생 변경분](experiments/life-recovery.patch)은 검증용 사본에서만 적용한다. 제품 기본 시장, 브라우저의 결산 명령과 랭킹 등록은 이 표본에서 바꾸지 않았다. 비교에는 급여, 월세, 생활비, 일반 생활 카드, 모델에 이미 연결된 이야기와 옷 지출, 현금 부족에 따른 매도와 대리운전이 포함된다. 경마나 일반 주말 나들이의 자발적 참여, 개인별 이탈과 복귀 습관, 체결을 누르는 도중의 망설임은 모사하지 않았다.
+[실험용 계좌·서버·재생 변경분](https://github.com/dhkim1522/stuck-again-today/blob/a2ac47e6812c84d9de724e2c1af466a442a90184/docs/game-2.0/experiments/life-recovery.patch)은 검증용 사본에서만 적용한다. 제품 기본 시장, 브라우저의 결산 명령과 랭킹 등록은 이 표본에서 바꾸지 않았다. 비교에는 급여, 월세, 생활비, 일반 생활 카드, 모델에 이미 연결된 이야기와 옷 지출, 현금 부족에 따른 매도와 대리운전이 포함된다. 경마나 일반 주말 나들이의 자발적 참여, 개인별 이탈과 복귀 습관, 체결을 누르는 도중의 망설임은 모사하지 않았다.
 
-이 문서가 포함된 커밋으로 저장소 루트에서 다음처럼 실행한다. 의존성은 해당 체크아웃에 미리 설치한다. 생성한 사본은 비어 있는 별도 디렉터리에 둔다.
+제품에 반영한 규칙은 저장소 루트의 `src/tools/balance-audit-recovery.ts`로 바로 비교할 수 있다. `run 1500 before 0 legacy`, `run 1500 after 0 recovery`, `compare result before after`를 순서대로 사용한다. 아래는 통합 직전의 **원 실험**과 세 가지 추가 실험을 그대로 재현하는 방법이다. 저장소 루트에서 같은 셸을 사용한다. 의존성은 해당 체크아웃에 미리 설치한다.
 
 ```sh
 mkdir -p out
 lab=$(mktemp -d "$PWD/out/replay.XXXXXX")
-git archive HEAD src server/src server/test server/tsconfig.json package.json tsconfig.json | tar -x -C "$lab"
-git apply --directory="${lab#"$PWD/"}" docs/game-2.0/experiments/life-recovery.patch
+original=a2ac47e6812c84d9de724e2c1af466a442a90184
+git archive "$original" src server/src server/test server/tsconfig.json package.json tsconfig.json docs/game-2.0/experiments | tar -x -C "$lab"
+git apply --directory="${lab#"$PWD/"}" "$lab/docs/game-2.0/experiments/life-recovery.patch"
 (cd "$lab" &&
  node --import tsx src/tools/balance-audit-recovery.ts run 1500 before 0 legacy &&
  node --import tsx src/tools/balance-audit-recovery.ts run 1500 after 0 recovery &&
@@ -152,12 +153,12 @@ git apply --directory="${lab#"$PWD/"}" docs/game-2.0/experiments/life-recovery.p
 
 비축 목표에 한 번이라도 도달한 판은 7판뿐이었다. 같은 판끼리 비교한 자산 차이의 중앙값은 +303만 원이었고 근무는 36회 늘었다. 휴식은 39회 줄었다. 연계 약속 때문에 부업 자체를 선택할 수 없던 저녁과 자동 정산일은 휴식에서 제외했다. 실제 재투자 기회와 쉴 시간을 모두 잃기 쉬워 일률적인 비축이나 의무 근무를 적용하지 않는다.
 
-[추가 실험 변경분](experiments/life-reserve.patch)을 사용하려면 앞의 실험을 마친 사본을 그대로 두고 저장소 루트에서 다음을 실행한다. 이 문서의 실험 패치에는 재매수 기록 수정이 이미 들어 있다.
+[추가 실험 변경분](https://github.com/dhkim1522/stuck-again-today/blob/a2ac47e6812c84d9de724e2c1af466a442a90184/docs/game-2.0/experiments/life-reserve.patch)을 사용하려면 앞의 실험을 마친 사본을 그대로 두고 저장소 루트에서 다음을 실행한다. 이 문서의 실험 패치에는 재매수 기록 수정이 이미 들어 있다.
 
 ```sh
 reserve=$(mktemp -d "$PWD/out/reserve.XXXXXX")
 cp -R "$lab/src" "$lab/tsconfig.json" "$lab/package.json" "$reserve/"
-git apply --directory="${reserve#"$PWD/"}" docs/game-2.0/experiments/life-reserve.patch
+git apply --directory="${reserve#"$PWD/"}" "$lab/docs/game-2.0/experiments/life-reserve.patch"
 (cd "$reserve" && node --import tsx src/tools/balance-audit-reserve.ts "$lab/after" "$lab/reserve-620")
 ```
 
@@ -180,12 +181,12 @@ git apply --directory="${reserve#"$PWD/"}" docs/game-2.0/experiments/life-reserv
 
 10회로 늘려 파산을 피한 102판 중 80판은 유예가 끝나기 전에 엔딩을 봤고 2판은 현금이 모자랐다. 정상 상태로 마친 판은 20판이다. 파산을 늦춰도 마지막에 미납이 남은 판은 17판만 줄었다. 따라서 다음 실험의 기본은 **5번의 직접 확인**으로 두고, 생활비 부족을 더 일찍 알아차릴 수 있는지와 위기 후 쉬는 시간을 확보할 수 있는지를 우선 살핀다. 10회 후보에서 마지막 날 자동 정산을 직접 확인으로 간주했다면 처음 파산했을 3판과 다시 파산했을 1판도 실제로는 유예를 유지했다.
 
-[유예 비교 도구](experiments/life-grace.patch)는 앞선 실험 사본에서 분리해 적용한다. 저장소 루트에서 실행한다.
+[유예 비교 도구](https://github.com/dhkim1522/stuck-again-today/blob/a2ac47e6812c84d9de724e2c1af466a442a90184/docs/game-2.0/experiments/life-grace.patch)는 앞선 실험 사본에서 분리해 적용한다. 저장소 루트에서 실행한다.
 
 ```sh
 grace=$(mktemp -d "$PWD/out/grace.XXXXXX")
 cp -R "$lab/src" "$lab/tsconfig.json" "$lab/package.json" "$grace/"
-git apply --directory="${grace#"$PWD/"}" docs/game-2.0/experiments/life-grace.patch
+git apply --directory="${grace#"$PWD/"}" "$lab/docs/game-2.0/experiments/life-grace.patch"
 (cd "$grace" && node --import tsx src/tools/balance-audit-grace.ts "$lab/after" grace-620)
 ```
 
@@ -210,12 +211,12 @@ git apply --directory="${grace#"$PWD/"}" docs/game-2.0/experiments/life-grace.pa
 
 **다음 시안의 판단 기준**　생활비는 참고 금액으로 제시하고 매수와 휴식은 직접 선택하게 한다. 3시간 일자리와 횟수 제한은 실험에만 썼다. 결산마다 가게 일을 반복해서 고르는 부담, 다른 약속과의 충돌, 재파산 직후의 대응을 실제 플레이로 확인한 뒤 확정한다.
 
-[추가 변경분](experiments/life-weekly.patch)은 위의 비축 실험 사본에 이어서 별도 복제본에 적용한다. 저장소 루트에서 같은 셸로 실행한다.
+[추가 변경분](https://github.com/dhkim1522/stuck-again-today/blob/a2ac47e6812c84d9de724e2c1af466a442a90184/docs/game-2.0/experiments/life-weekly.patch)은 위의 비축 실험 사본에 이어서 별도 복제본에 적용한다. 저장소 루트에서 같은 셸로 실행한다.
 
 ```sh
 weekly=$(mktemp -d "$PWD/out/weekly.XXXXXX")
 cp -R "$reserve/src" "$reserve/tsconfig.json" "$reserve/package.json" "$weekly/"
-git apply --directory="${weekly#"$PWD/"}" docs/game-2.0/experiments/life-weekly.patch
+git apply --directory="${weekly#"$PWD/"}" "$lab/docs/game-2.0/experiments/life-weekly.patch"
 (cd "$weekly" && node --import tsx src/tools/balance-audit-reserve.ts "$lab/after" results &&
  node --import tsx src/tools/balance-audit-weekly-check.ts "$lab/reserve-620" results)
 ```

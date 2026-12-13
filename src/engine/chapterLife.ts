@@ -2,6 +2,7 @@ import { TIME } from '../data/time.ts';
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import type { GameTime } from './clock.ts';
 import type { ChapterProgress } from './chapterProgress.ts';
+import type { RecoveryState } from './recovery.ts';
 
 export const LIFE_AGES = [29, 35, 45, 55, 67] as const;
 
@@ -22,6 +23,7 @@ export interface CompletedLife {
   completedAt?: number;
   chapters: { chapter: number; age: number; date: string; startCash: number; investmentProfit: number; endCash: number }[];
   facts: LifeFact[];
+  recovery?: Pick<RecoveryState, 'events' | 'phase'>;
   finalCash: number;
 }
 
@@ -44,5 +46,7 @@ export function completedLife(progress: ChapterProgress, name: string): Complete
     investmentProfit: h.realized ?? h.quote.realized, endCash: h.quote.cashAfter }));
   chapters.push({ chapter: progress.chapter, age: progress.age, date: progress.settlement.date, startCash: progress.startCash,
     investmentProfit: (progress.account.realized ?? 0) - (progress.account.credit?.interest ?? 0), endCash: progress.account.cash });
-  return structuredClone({ runId: progress.runId, name, completedAt: progress.settlement.completedAt, chapters, facts: progress.facts, finalCash: progress.account.cash });
+  const recovery = progress.account.recovery;
+  return structuredClone({ runId: progress.runId, name, completedAt: progress.settlement.completedAt, chapters, facts: progress.facts,
+    finalCash: progress.account.cash, ...(recovery && { recovery: { events: recovery.events, phase: recovery.phase } }) });
 }

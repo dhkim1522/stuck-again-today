@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { CHAPTER_VOLATILITY, RECOVERY_STOCK_MOOD_HALF_LIFE } from '../data/chapterVolatility.ts';
 import { EVENTS, type EventTemplate } from '../data/events.ts';
-import { lifeMarkets, lifeMarketSeriesEvents, recoveryLifeMarkets } from '../data/lifeMarkets.ts';
+import { previousRetirementLifeMarkets, lifeMarketSeriesEvents, recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { chapterDeadline, LIFE_AGES } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createEventSource } from '../engine/events.ts';
@@ -60,7 +60,7 @@ function summary(totals: ReturnType<typeof makeTotals>) {
   };
 }
 
-const markets = variant === 'recovery' ? recoveryLifeMarkets : lifeMarkets;
+const markets = variant === 'recovery' ? recoveryLifeMarkets : previousRetirementLifeMarkets;
 const chapters = markets.map((market, index) => {
   const { world: current, entryDay } = openChapterMarket(market);
   const series = lifeMarketSeriesEvents(market)!;

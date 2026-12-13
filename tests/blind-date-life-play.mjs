@@ -1,5 +1,6 @@
 // node tests/blind-date-life-play.mjs [A|B|C|D|AC|ABCD]
 // STORY_BUILD=out/chapters를 지정하면 일반 2.0 정적 빌드에서 같은 경로를 검사한다.
+// STORY_RECOVERY=1은 새 게임부터 재기 시장으로 한 생애를 재주행한다. 기본 빌드는 out/chapters다.
 // 기존 저장과 분리된 Chrome 프로필에서 단계별 65초 안에 검사한다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 둘 다 닫는다.
 // STORY_WIDTH=320이면 320×568에서 검사하고, 기본은 390×844다.
@@ -18,6 +19,7 @@ import { launch, sleep } from './lib/chrome.mjs';
 import { checkCompletedLook, checkNewCharacterAfterEnding, checkPlayingAge } from './lib/character-aging.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 import { checkShopDuringAge } from './lib/wardrobe-shop.mjs';
+import { checkRecoveryArrival, playRecoveryLifetime } from './lib/recovery-lifetime.mjs';
 
 const requestedRoutes = process.argv[2] ?? 'ABCD';
 assert.ok(process.argv.length <= 3 && /^[ABCD]+$/.test(requestedRoutes), '검수 경로는 A, B, C, D 중에서 골라야 한다.');
@@ -28,10 +30,12 @@ assert.ok(configuredPort === undefined || (Number.isInteger(requestedPort) && re
 const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
+const recovery = process.env.STORY_RECOVERY === '1';
 const previousSeries = process.env.STORY_PREVIOUS_SERIES === '1';
 const calendarAudit = previousSeries || process.env.STORY_CALENDAR_AUDIT === '1';
 const shotSeries = previousSeries ? 'previous-series' : calendarAudit ? 'calendar-audit' : '.';
-const shots = resolve('out/blind-date-life-ui', shotSeries, width === 320 ? '320' : '.');
+const shots = recovery ? resolve('out/life-recovery/integrated/lifetime', String(width))
+  : resolve('out/blind-date-life-ui', shotSeries, width === 320 ? '320' : '.');
 const wardrobeShots = process.env.STORY_WARDROBE_SHOTS && resolve(process.env.STORY_WARDROBE_SHOTS, String(width));
 const wardrobeShop = process.env.STORY_WARDROBE_SHOP === '1';
 const options = '.blind-date-options';
@@ -47,7 +51,8 @@ const expected = {
     'april-occasional', 'housing-apart', 'retirement-message'],
 };
 await mkdir(shots, { recursive: true });
-const build = process.env.STORY_BUILD && resolve(process.env.STORY_BUILD);
+const buildPath = process.env.STORY_BUILD ?? (recovery ? 'out/chapters' : undefined);
+const build = buildPath && resolve(buildPath);
 const address = { host: '127.0.0.1', port: 0 };
 let chrome, source, built;
 let errorStatus = 0;
@@ -84,7 +89,11 @@ try {
   await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installClock.toString()})()` });
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${observeAlarm.toString()})()` });
-  const routes = ['A', 'B', 'C', 'D'].filter(key => requestedRoutes.includes(key));
+  if (recovery) {
+    await playRecoveryLifetime({ chrome, url, shots, progress, poll, press, tap, jump, transition,
+      chooseStory, dismissIntervening, checkEndingPanel });
+  }
+  const routes = recovery ? [] : ['A', 'B', 'C', 'D'].filter(key => requestedRoutes.includes(key));
   for (const route of routes) {
     const continuesDating = route === 'A' || route === 'D';
     const totals = [];
@@ -185,6 +194,7 @@ try {
   errorStatus = 1;
   console.error(error);
   if (chrome?.logs.length) console.error(chrome.logs);
+  if (recovery) await chrome?.shot(resolve(shots, 'failure.png')).catch(() => {});
 } finally {
   chrome?.close();
   await Promise.race([Promise.all([built?.close(), source?.close()]), sleep(2500)]);
@@ -379,6 +389,7 @@ async function transition(route, from, next) {
   const arrived = await progress();
   assert.equal(arrived.phase, 'arrival');
   assert.equal(arrived.age, next);
+  if (recovery) assert.equal(arrived.runId, before.runId);
   assert.equal(arrived.clock.minute, 7 * 60);
   assert.equal(arrived.revision, settled.revision + 1);
   assert.equal(arrived.history.length, settled.history.length + 1);
@@ -415,6 +426,7 @@ async function transition(route, from, next) {
   });
   assert.equal((await alarmNotes()).length, previousAlarmNotes, '결산이 열려도 알람이 다시 울리지 않는다.');
   await assertSummary(arrived);
+  if (recovery && next === 67) await checkRecoveryArrival({ chrome, shots, arrived });
   if (financialCheck || (route === 'C' && from === 55)) {
     await reload();
     await waitSummary(next);
@@ -423,7 +435,7 @@ async function transition(route, from, next) {
     previousAlarmNotes = 0;
     await assertSummary(arrived);
   }
-  if (from === 29 || from === 55) {
+  if (recovery || from === 29 || from === 55) {
     await waitMorningRoom(next);
     await chrome.shot(resolve(shots, route + '-' + from + '-' + next + '.png'));
   }
@@ -465,13 +477,18 @@ function assertTransitionCopy(route, age, story) {
     D: {
       29: ['차 대신 함께 동네를 걸었다. 그 뒤로 가끔 안부를 묻기로 했다.'],
     },
+    recovery: {
+      29: ['회사에서 월말 검산 순서를 정리해 팀에 공유했다.'],
+      35: ['회사에서는 후배와 월말 표를 한 줄씩 검산했다.'],
+      45: ['가족과 통화해 병원에 함께 갈 사람을 정했다.'],
+    },
   }[route]?.[age] ?? [];
   assert.deepEqual(story.slice(0, expected.length), expected, `${route} ${age}세 실제 선택 회고`);
   const morningCopy = {
     29: '몇 해가 지나 서른다섯의 아침을 맞았다.',
     35: '시간이 흘러 마흔다섯의 아침이 왔다.',
     45: '몇 해가 더 지나 쉰다섯의 아침을 맞았다.',
-    55: '예순일곱의 아침이다. 이제 평일 아침이 내 시간이다.',
+    55: route === 'recovery' ? '이어받은 잔액으로 다시 생활비를 계산한다.' : '예순일곱의 아침이다. 이제 평일 아침이 내 시간이다.',
   };
   assert.equal(story[2], morningCopy[age]);
 }
@@ -869,6 +886,8 @@ async function readProgress(dates) {
     date: calendar.dateOf(progress.play.clock.game.day), deadlineDate: calendar.dateOf(deadline.day),
     tradeDays: dates.map(date => calendar.indexOf(date)),
     entryDate: progress.market.entryDate, history: progress.history, revision: progress.revision,
+    market: progress.market, recovery: progress.account.recovery,
+    shiftPayments: progress.account.ledger.filter(entry => entry.kind === 'shopShift'),
     settlement: progress.settlement, runId: progress.runId, holdings: progress.account.holdings, wardrobe: progress.wardrobe,
     ownedWardrobe: progress.ownedWardrobe ?? [],
     wardrobeCharges: progress.account.ledger.filter(entry => entry.kind === 'wardrobePurchase')

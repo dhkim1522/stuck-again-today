@@ -13,10 +13,13 @@ const tabs = '.chapter-more-tabs button';
 const menuClose = '[aria-label="메뉴 닫기"]';
 const wardrobe = '.chapter-more[aria-label="옷장"]';
 const wardrobeOpen = '.character-info-wardrobe';
+const wardrobeClose = '.character-wardrobe > button';
+const wardrobeHeaderClose = '[aria-label="옷장 닫기"]';
 const portrait = '.character-info-portrait .character-portrait';
 const defaultLook = '[data-age="29"][data-hair="black"][data-outfit="puffer"][data-bottom="jeans"][data-accessory="headset"]';
 const setupLook = '[data-age="29"][data-hair="brown"][data-outfit="suit"][data-bottom="light-jeans"][data-accessory="none"]';
 const savedLook = '[data-age="29"][data-hair="black"][data-outfit="hoodie"][data-bottom="light-jeans"][data-accessory="beanie"]';
+const savedOutfit = { hair: 'black', outfit: 'hoodie', bottom: 'light-jeans', accessory: 'beanie' };
 const pane = '.chapter-more-content:not([hidden])';
 const sheet = '.sheet.open';
 const brokerTabs = '.tabs button';
@@ -56,6 +59,36 @@ function hasWardrobeLayers(selector, names) {
 
 function wardrobeLayers(selector, ...names) {
   return `(${hasWardrobeLayers})(${JSON.stringify(selector)}, ${JSON.stringify(names)})`;
+}
+
+function readWardrobe() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('stuck-again-today-chapters');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('progress');
+      const request = tx.objectStore('progress').get('current');
+      tx.oncomplete = () => {
+        const { revision, wardrobe } = request.result;
+        db.close();
+        resolve({ revision, wardrobe });
+      };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+
+function clickWardrobeChoices({ labels, close }) {
+  const dialog = document.querySelector('.chapter-more[aria-label="옷장"]');
+  const choices = Array.from(dialog.querySelectorAll('.wardrobe-choices button'));
+  for (const label of labels) {
+    const button = choices.find(button => button.textContent.trim() === label);
+    if (!button || button.disabled) throw new Error(label);
+    button.click();
+  }
+  if (close === 'back') history.back();
+  else if (close) dialog.querySelector(close).click();
 }
 
 function tapPoint({ selector, label }) {
@@ -306,27 +339,79 @@ async function play(page, base, width, height) {
   await tap(page, wardrobeOpen);
   await check('옷장', wardrobe, {
     targets: ['.character-wardrobe-preview'],
-    touch: ['.ui-header-actions button', '.wardrobe-choices button', '.character-wardrobe > button'], scroll: [pane],
-  }, async () => assert.equal(await page.eval('document.activeElement?.ariaLabel'), '옷장 닫기'));
+    touch: ['.ui-header-actions button', '.wardrobe-choices button', wardrobeClose], scroll: [pane],
+  }, async () => {
+    assert.equal(await page.eval('document.activeElement?.ariaLabel'), '옷장 닫기');
+    assert.ok(await page.eval(`[...document.querySelectorAll('${wardrobe} button')].every(button => {
+      const { width, height } = button.getBoundingClientRect();
+      return width >= 43.99 && height >= 43.99;
+    })`), '옷장 버튼의 실제 터치 영역 44×44px 이상');
+  });
+  const batch = (labels, close) => page.eval(`(${clickWardrobeChoices})(${JSON.stringify({ labels, close })})`);
+  const readWardrobeExpression = `(${readWardrobe})()`;
+  const restoreWardrobeFocus = `document.activeElement?.matches('${wardrobeOpen}')`;
+  const checkStoredOutfit = (expected, label) => waitFor(page, `${readWardrobeExpression}.then(record =>
+    Object.entries(${JSON.stringify(expected)}).every(([slot, value]) => record.wardrobe[slot] === value) && record)`, label);
   await tap(page, `${wardrobe} .wardrobe-choices button`, '검은 머리');
   await tap(page, `${wardrobe} .wardrobe-choices button`, '회색 후드 집업');
   await tap(page, `${wardrobe} .wardrobe-choices button`, '면바지');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '연청바지');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '주황 비니');
+  await checkStoredOutfit({ ...savedOutfit, bottom: 'chinos', accessory: 'none' }, '닫기 전에 착용 기록 저장');
+  const beforeRapid = await page.eval(readWardrobeExpression);
+  await batch(['청바지', '연청바지', '주황 비니', '주황 비니']);
   await waitFor(page, wardrobeLayers(`${wardrobe} .character-portrait${savedLook}`, 'hair', 'outfit', 'bottom', 'accessory'),
-    '머리·상의·하의·액세서리 미리보기');
+    '빠르게 연속으로 고른 머리·상의·하의·액세서리를 옷장에 표시');
+  const savedRapid = await checkStoredOutfit(savedOutfit, '가장 최근에 고른 하의와 액세서리 저장');
+  assert.equal(savedRapid.revision, beforeRapid.revision + 3, '선택된 항목 연속 누르기는 저장 생략');
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe.png`));
-  await page.eval('history.back()');
-  await waitFor(page, `!!document.querySelector('${portrait}${setupLook}')`, '뒤로 가기에서 네 부위의 변경 취소');
-  assert.ok(await page.eval(`document.activeElement?.matches('${wardrobeOpen}')`), '옷장 취소 뒤 열기 버튼에 초점 복귀');
+  await batch(['면바지', '연청바지'], 'back');
+  await waitFor(page, `!!document.querySelector('${portrait}${savedLook}') && ${restoreWardrobeFocus}`,
+    '저장 중 뒤로 가기 뒤 최신 차림과 열기 버튼 초점 유지');
+
   await tap(page, wardrobeOpen);
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '검은 머리');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '회색 후드 집업');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '연청바지');
-  await tap(page, `${wardrobe} .wardrobe-choices button`, '주황 비니');
-  await tap(page, `${wardrobe} .character-wardrobe button[type=submit]`);
+  const lastSuccessfulLook = savedLook.replace('hoodie', 'suit');
+  const lastSuccessfulOutfit = { ...savedOutfit, outfit: 'suit' };
+  await page.eval(`(() => {
+    const put = IDBObjectStore.prototype.put;
+    let release = false;
+    window.releaseWardrobeWrite = () => { release = true; };
+    IDBObjectStore.prototype.put = function(value, key) {
+      const request = put.call(this, value, key);
+      if (this.name === 'progress' && key === 'current' && value.wardrobe?.accessory === 'scarf') {
+        IDBObjectStore.prototype.put = put;
+        const deadline = performance.now() + 5000;
+        const abortAfterClose = () => {
+          if (release || performance.now() >= deadline) this.transaction.abort();
+          else this.get(key).onsuccess = abortAfterClose;
+        };
+        request.onsuccess = abortAfterClose;
+      }
+      return request;
+    };
+  })()`);
+  try {
+    await batch(['정장 재킷', '남색 목도리'], wardrobeHeaderClose);
+    await waitFor(page, `document.querySelector('${wardrobe} [role="status"]')?.textContent === '저장 중…' &&
+      !!document.querySelector('${wardrobe} .character-portrait${lastSuccessfulLook.replace('beanie', 'scarf')}')`,
+      '저장 중 닫기는 새 차림과 대기 상태를 표시');
+    if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-saving.png`));
+  } finally {
+    await page.eval('window.releaseWardrobeWrite()');
+  }
+  await waitFor(page, `!!document.querySelector('${wardrobe} [role="alert"]') &&
+    !!document.querySelector('${wardrobe} .character-portrait${lastSuccessfulLook}')`, '저장 실패 시 마지막 성공 차림과 오류 표시');
+  await checkStoredOutfit(lastSuccessfulOutfit, '실패한 착용이 IndexedDB에 남지 않음');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-error.png`));
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '남색 목도리');
+  await checkStoredOutfit({ ...lastSuccessfulOutfit, accessory: 'scarf' }, '재선택한 목도리를 저장');
+  await pressKey(page, 'Escape', 27);
+  await waitFor(page, `!!document.querySelector('${portrait}${lastSuccessfulLook.replace('beanie', 'scarf')}') && ${restoreWardrobeFocus}`,
+    'Escape로 닫아도 재선택을 저장하고 열기 버튼에 초점 복귀');
+
+  await tap(page, wardrobeOpen);
+  await batch(['회색 후드 집업', '주황 비니'], wardrobeHeaderClose);
   await waitFor(page, wardrobeLayers(`${portrait}${savedLook}[data-mood="calm"]`, 'hair', 'outfit', 'bottom', 'accessory'),
-    '내 정보의 네 부위 착용 확정');
+    'X로 닫아도 내 정보에 최신 차림 표시');
+  await waitFor(page, restoreWardrobeFocus, 'X 닫기 뒤 열기 버튼에 초점 복귀');
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-character-info.png`));
   for (const label of ['내 정보', '자산', '일정', '설정']) {
     await tap(page, `${menu} ${tabs}`, label);
@@ -552,9 +637,10 @@ async function play(page, base, width, height) {
   await tap(page, `${wardrobe} .wardrobe-choices button`, '빨간 헤드셋');
   await waitFor(page, wardrobeLayers(`${wardrobe} .character-portrait${defaultLook}`, 'hair', 'accessory'), '옷장에서 헤드셋 미리보기');
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-headset-wardrobe.png`));
-  await tap(page, `${wardrobe} .character-wardrobe button[type=submit]`);
+  await tap(page, `${wardrobe} ${wardrobeClose}`, '닫기');
   const headsetPortrait = wardrobeLayers(`${portrait}${defaultLook}`, 'hair', 'accessory');
-  await waitFor(page, headsetPortrait, '내 정보에 헤드셋 착용 확정');
+  await waitFor(page, headsetPortrait, '하단 닫기 뒤 내 정보에 헤드셋 표시');
+  assert.ok(await page.eval(restoreWardrobeFocus), '하단 닫기 뒤 열기 버튼에 초점 복귀');
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-headset-info.png`));
   await tap(page, `${menu} ${tabs}`, '설정');
   await askToLeave();

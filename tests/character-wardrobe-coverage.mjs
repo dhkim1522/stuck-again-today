@@ -395,7 +395,7 @@ async function playBuild(page, base, width, fixtures, options, expected) {
       }
       await checkBuiltLook(page, PREVIEW, age, look, 'very-sad', expected);
       await shot(age, look, 'wardrobe');
-      await tap(page, `${CLOSET} button[type="submit"]`);
+      await tap(page, `${CLOSET} .character-wardrobe > button`, 0, '닫기');
       await checkBuiltLook(page, INFO, age, look, 'very-sad', expected);
       await shot(age, look, 'info');
       await tap(page, '.chapter-more-tabs button[id$="-settings-tab"]');

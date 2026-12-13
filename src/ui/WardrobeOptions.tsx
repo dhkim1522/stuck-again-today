@@ -15,8 +15,8 @@ export function wardrobeLabel({ hair, outfit, bottom, accessory }: Wardrobe) {
 
 export function WardrobeOptions({ wardrobe, onChange, disabled }: {
   wardrobe: Wardrobe;
-  onChange: (wardrobe: Wardrobe) => void;
-  disabled: boolean;
+  onChange: (wardrobe: Wardrobe, slot: keyof Wardrobe) => void;
+  disabled?: boolean;
 }) {
   function options<Slot extends keyof Wardrobe>(slot: Slot, legend: string, values: readonly Wardrobe[Slot][],
     labels: Record<Wardrobe[Slot], string>) {
@@ -26,7 +26,7 @@ export function WardrobeOptions({ wardrobe, onChange, disabled }: {
         <div className="wardrobe-choices">
           {values.map(value => (
             <CompactFilterButton key={value} selected={wardrobe[slot] === value}
-              onClick={() => onChange({ ...wardrobe, [slot]: value })}>{labels[value]}</CompactFilterButton>
+              onClick={() => onChange({ ...wardrobe, [slot]: value }, slot)}>{labels[value]}</CompactFilterButton>
           ))}
         </div>
       </fieldset>

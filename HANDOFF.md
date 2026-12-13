@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-13 2.0 캐릭터 헤드셋 위치
+
+- 빨간 이어컵을 귀 위치로 옮겼다. 초상화의 다섯 자세와 로비 옆모습에 각각 대응하는 레이어를 썼다. 기본 빗길 로비도 선택한 머리 위에 현재 헤드셋을 겹친다. [기능 인수인계](handoff/features/character-headset-aging.md) · [PR #203](https://github.com/dhkim1522/stuck-again-today/pull/203)
+- 병합 커밋 `9f79318`을 공개 게임 Worker `a694459c-c190-4f04-8cc9-9db6e8fc6ad8`로 배포했다. 공개 HTML·매니페스트·서비스 워커와 앱 자산 등 8개가 빌드와 일치했다. JavaScript에 포함된 로비 WebP와 별도 초상화 WebP가 각각 수정 원화와 일치한다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/)
+- 타입·단위 719개·공개 빌드와 Chrome 320×568·390×844 레이아웃 58개가 통과했다. 독립 검수와 공개판에서 외형 선택, 옷장 착용, 내 정보, 로비와 새로고침·이어하기를 확인했다. 실제 휴대폰은 이번 검수 범위 밖이다. [320px 내 정보](docs/screens/game-2.0/character-headset-aging/info-320.png) · [320px 로비](docs/screens/game-2.0/character-headset-aging/lobby-320.png)
+
 ## 2026-12-12 2.0 생활 알림과 일정 재열기
 
 - 일반 생활 배너는 6초에서 12초로 늘었고, 배너를 눌러 카드를 열면 내려간다. 일반 선택 카드와 장기 이야기를 닫아도 `메뉴 → 일정 → 선택 가능한 생활 이벤트`에서 마감까지 다시 열 수 있다. 선택하거나 마감되면 목록에서 빠진다. [기능 인수인계](handoff/features/reopen-life-events.md) · [320px 일정](docs/screens/game-2.0/reopen-life-events/multiple-stories-320.png) · [PR #201](https://github.com/dhkim1522/stuck-again-today/pull/201)

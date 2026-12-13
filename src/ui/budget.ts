@@ -1,10 +1,15 @@
 // 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
 
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
+import { HOLIDAYS } from '../data/holidays.ts';
+import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
-import { dateToEpochDay, epochDayToDate, type Calendar } from '../engine/calendar.ts';
+import { RECOVERY } from '../data/recovery.ts';
+import { Calendar, dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
+import { chapterDeadline } from '../engine/chapterLife.ts';
 import type { GameTime } from '../engine/clock.ts';
-import { investProfit, portfolio, type Account, type GameWorld } from '../engine/player.ts';
+import { specialDaysOf } from '../engine/conditions.ts';
+import { investProfit, livingCosts, portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
 
 /** 2.0은 장 시작에 현금만 가지고, 초대 주식 보상을 받지 않는다. 자산 변동에서 투자 손익을 빼면 장부가 덜린 뒤에도 생활 수지가 남는다. */
 export function chapterAssetSummary(account: Account, world: GameWorld, t: GameTime, startCash: number) {
@@ -50,6 +55,8 @@ export interface MonthBudget {
     amount: number;
     /** 이번 달 생활비를 낸 날 수 (주말에 몰아 낸 것도 날짜별로 센다) */
     days: number;
+    /** 납부 금액에 이미 반영된 이번 달 절약액. */
+    saved?: number;
   };
   card: {
     /** 기존판의 생활 카드 순액과 전체 횟수 */
@@ -60,6 +67,8 @@ export interface MonthBudget {
   };
   race: { income: number; expense: number; wins: number; losses: number; watches: number };
   designatedDrive: { amount: number; count: number };
+  shopShift: { amount: number; count: number };
+  recoveryAdjustment: { amount: number; count: number };
   wardrobePurchases: { item: WardrobeShopItemId; label: string; date: string; amount: number }[];
   /** 이번 달 초대 복권 당첨금 (V3-3) */
   lottery: {
@@ -89,18 +98,33 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     lottery: { amount: 0, count: 0 },
     race: { income: 0, expense: 0, wins: 0, losses: 0, watches: 0 },
     designatedDrive: { amount: 0, count: 0 },
+    shopShift: { amount: 0, count: 0 },
+    recoveryAdjustment: { amount: 0, count: 0 },
     wardrobePurchases: [],
     interest: { amount: 0, days: 0 },
   };
+  const savingDates = new Set<number>();
+  for (const event of a.recovery?.events ?? []) {
+    if (event.kind !== 'budgetWeek') continue;
+    const start = dateToEpochDay(event.date) + 1;
+    for (let day = start; day < start + RECOVERY.budgetDays; day++) savingDates.add(day);
+  }
   for (const e of a.ledger) {
     const ed = calendar.epochDayOf(e.day);
     if (e.kind === 'living') {
       // 월요일 아침에는 주말치까지 한꺼번에 나간다: 지난달 날짜에 해당하는 몫은 뺀다
-      const n = Math.max(1, Math.round(-e.amount / MONEY.livingPerDay));
-      let k = 0;
-      for (let d = ed - n + 1; d <= ed; d++) if (inMonth(d)) k++;
-      b.living.amount += (e.amount * k) / n;
-      b.living.days += k;
+      const saved = e.saved ?? 0;
+      const original = e.amount - saved;
+      const n = Math.max(1, Number(e.note?.match(/^(\d+)일치$/)?.[1] ?? Math.round(-original / MONEY.livingPerDay)));
+      const perDay = original / n;
+      const discounted = Math.min(RECOVERY.dailySaving, -perDay);
+      for (let d = ed - n + 1; d <= ed; d++) {
+        if (!inMonth(d)) continue;
+        const saving = saved && savingDates.has(d) ? discounted : 0;
+        b.living.amount += perDay + saving;
+        b.living.days++;
+        if (saving) b.living.saved = (b.living.saved ?? 0) + saving;
+      }
       continue;
     }
     if (!inMonth(ed)) continue;
@@ -121,6 +145,9 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     } else if (e.kind === 'designatedDrive') {
       b.designatedDrive.amount += e.amount;
       b.designatedDrive.count++;
+    } else if (e.kind === 'shopShift' || e.kind === 'recoveryAdjustment') {
+      b[e.kind].amount += e.amount;
+      b[e.kind].count++;
     } else if (e.kind === 'wardrobePurchase' && e.wardrobeItem && e.note) {
       b.wardrobePurchases.push({ item: e.wardrobeItem, label: e.note, date: epochDayToDate(ed), amount: e.amount });
     } else if (e.kind === 'lottery') {
@@ -143,4 +170,58 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
   b.rent.paid = b.rent.amount !== 0;
   b.rent.nextMonth = !b.rent.paid && today > rentday;
   return b;
+}
+
+export function retirementBudget(account: Account, assets: Pick<Portfolio, 'cash' | 'stocks' | 'debt'>,
+  calendar?: Calendar) {
+  const market = recoveryLifeMarkets.at(-1)!;
+  const retirementCalendar = calendar ?? new Calendar(market.entryDate, HOLIDAYS);
+  const startDay = calendar ? account.startDay : 0;
+  const { day: lastDay } = chapterDeadline(retirementCalendar, startDay);
+  const costs = livingCosts(account);
+  const first = retirementCalendar.epochDayOf(startDay);
+  const last = retirementCalendar.epochDayOf(lastDay);
+  let expenses = (last - first + 1) * costs.livingPerDay;
+  const lastMonth = epochDayToDate(last).slice(0, 7);
+  for (let month = epochDayToDate(first).slice(0, 7); month <= lastMonth; month = nextMonth(month)) {
+    const rentday = monthDay(retirementCalendar, month, 1, 'later');
+    if (rentday >= first && rentday <= last) expenses += costs.rent;
+  }
+  const available = assets.cash + assets.stocks - assets.debt;
+  return { expenses, available, balance: available - expenses };
+}
+
+/** 앞으로 30일 또는 장의 마지막 날까지, 새 주문과 아직 선택하지 않은 수입·지출을 빼고 본다. */
+export function essentialBudget(account: Account, calendar: Calendar, at: GameTime, deadline: GameTime) {
+  const today = calendar.epochDayOf(at.day);
+  const costs = livingCosts(account);
+  const end = Math.min(today + RECOVERY.forecastDays, calendar.epochDayOf(deadline.day));
+  let expenses = 0;
+  let income = 0;
+  let balance = account.cash;
+  let shortfall = Math.max(0, -balance);
+  let nextPayday: string | undefined;
+  let paidThrough = Math.max(account.livingPaidThrough, today);
+  const budgetStart = account.recovery?.budgetStart;
+  const addCosts = (epoch: number, rent: number, payday: boolean) => {
+    const discountDays = budgetStart === undefined ? 0 : Math.max(0,
+      Math.min(epoch, budgetStart + RECOVERY.budgetDays - 1) - Math.max(paidThrough + 1, budgetStart) + 1);
+    const living = Math.max(0, epoch - paidThrough) * costs.livingPerDay;
+    const out = living + rent - discountDays * Math.min(RECOVERY.dailySaving, costs.livingPerDay);
+    const incoming = !account.retired && payday ? MONEY.salary : 0;
+    if (incoming) nextPayday ??= epochDayToDate(epoch);
+    expenses += out;
+    income += incoming;
+    balance += incoming - out;
+    shortfall = Math.max(shortfall, -balance);
+    paidThrough = epoch;
+  };
+  for (let day = at.day + 1; day <= deadline.day; day++) {
+    const epoch = calendar.epochDayOf(day);
+    if (epoch > end) break;
+    const special = specialDaysOf(calendar, day);
+    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, special.includes('payday'));
+  }
+  if (end > paidThrough) addCosts(end, 0, false);
+  return { expenses, income, shortfall, nextPayday, days: end - today };
 }

@@ -2,7 +2,8 @@
 // 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 보유 종목 등락, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
@@ -26,6 +27,7 @@ import { dayCalls } from './calls.ts';
 import { ratioText } from './credit.ts';
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
+import { RecoverySettlement, recoverySettlementNotice } from './RecoverySettlement.tsx';
 import { ActionButton, ActionRow, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
 import './lifeContinuity.css';
 
@@ -44,8 +46,10 @@ const LIFE_TAG = { background: '#346a58', color: 'var(--ink)' };
 /** 신용 딱지: 마이너스 통장·등락 색과 겹치지 않게 어두운 판에 노란 글자 */
 const CREDIT_TAG = { background: 'var(--line)', color: 'var(--sun)' };
 
-export function SettleModal({ game, t, rec, covered, onClose }: {
-  game: Game; t: GameTime; rec: DayRecord; covered: boolean; onClose: () => void;
+export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
+  game: Game; t: GameTime; rec: DayRecord; covered: boolean;
+  onReview?: () => Promise<'dismiss' | 'showResult' | 'retry'>;
+  onClose: () => void;
 }) {
   const ed = dateToEpochDay(rec.date);
   const [, m, d] = rec.date.split('-').map(Number);
@@ -120,6 +124,11 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
 
   const [leaving, close] = useLeave(onClose, rec);
+  const notice = useMemo(() => recoverySettlementNotice(game, t, rec), [game, game.account, t, rec]);
+  const reviewingRef = useRef(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewFailed, setReviewFailed] = useState(false);
+  const beforeReview = useRef(notice);
   const layer = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLSpanElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -127,6 +136,27 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   const [hasMore, setHasMore] = useState(false);
   const titleId = useId();
   const active = chapterEdition && !covered;
+  const displayedNotice = reviewing ? beforeReview.current : notice;
+  const settlementLine = displayedNotice ? displayedNotice.line : rec.line;
+  const requestClose = async () => {
+    if (leaving || reviewingRef.current) return;
+    if (!onReview) return close();
+    reviewingRef.current = true;
+    beforeReview.current = notice;
+    setReviewing(true);
+    setReviewFailed(false);
+    try {
+      const outcome = await onReview();
+      if (outcome === 'showResult') body.current?.scrollTo({ top: 0 });
+      else if (outcome === 'retry') setReviewFailed(true);
+      else close();
+    } catch {
+      setReviewFailed(true);
+    } finally {
+      reviewingRef.current = false;
+      setReviewing(false);
+    }
+  };
   useLayoutEffect(() => {
     if (!chapterEdition || !body.current || !end.current) return;
     const observer = new IntersectionObserver(([last]) => {
@@ -139,11 +169,15 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
   }, []);
   useBackStep(active && !leaving, 5, () => {
     const root = layer.current;
-    if (root && !root.closest('[inert]')) close();
+    if (!root || root.closest('[inert]')) return;
+    void requestClose();
+    if (onReview || reviewingRef.current) return false;
   }, chapterEdition);
   useLayoutEffect(() => {
-    if (active) (leaving ? layer.current : title.current)?.focus({ preventScroll: true });
-  }, [active, leaving]);
+    if (!active || reviewing) return;
+    const result = notice?.phase === 'bankrupt' ? body.current?.querySelector<HTMLElement>('.recovery-settlement h3') : null;
+    (leaving ? layer.current : result ?? title.current)?.focus({ preventScroll: true });
+  }, [active, leaving, notice?.phase, reviewing]);
   useLayoutEffect(() => {
     if (!active) return;
     const root = layer.current!;
@@ -151,24 +185,25 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        if (!leaving) close();
+        if (!leaving) void requestClose();
         return;
       }
       keepTabInside(root, event);
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [active, leaving, close]);
+  }, [active, leaving, requestClose]);
 
   return (
     <div ref={layer} className={`event-layer settle${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}
       tabIndex={chapterEdition ? -1 : undefined} inert={chapterEdition && covered}>
       <div className="scrim" />
       <Panel className="modal settle-modal console-dialog" role="dialog" aria-modal={chapterEdition || undefined}
-        aria-labelledby={chapterEdition ? titleId : undefined} aria-label={chapterEdition ? undefined : '오늘의 결산'} inert={leaving}>
+        aria-labelledby={chapterEdition ? titleId : undefined} aria-label={chapterEdition ? undefined : '오늘의 결산'} inert={leaving}
+        aria-busy={reviewing || undefined}>
         <PanelHeader
           title={chapterEdition ? <span ref={title} id={titleId} role="heading" aria-level={2} tabIndex={-1}>오늘의 결산</span> : '오늘의 결산'}
-          icon={chapterEdition ? 'receipt' : 'chart'} closeLabel="결산 닫기" onClose={close}
+          icon={chapterEdition ? 'receipt' : 'chart'} closeLabel="결산 닫기" onClose={() => void requestClose()}
         />
         <div ref={body} className="body console-dialog-content" tabIndex={chapterEdition ? 0 : undefined}
           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
@@ -177,6 +212,8 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
               {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
             </span>
           </div>
+          {displayedNotice && <RecoverySettlement notice={displayedNotice} />}
+          {reviewFailed && <p className="t9" role="alert">{RECOVERY_COPY.saveFailed}</p>}
           <div className="pnl">
             <span className="t9 sub settle-pnl-label">투자 손익</span>
             <span className={`t14 big ${tone(rec.pnl)}`}>
@@ -226,13 +263,13 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
               </p>}
             </section>
           )}
-          <div className="say px6">
+          {settlementLine && <div className="say px6">
             <StatementIcon bad={rec.pnl < 0} />
             <span className="tx">
               <span className="t9 sub">오늘의 한 줄</span>
-              <span className="t11">{rec.line}</span>
+              <span className="t11">{settlementLine}</span>
             </span>
-          </div>
+          </div>}
           {calls.length > 0 && (
             <div className="settle-group">
               <span className="t9 sub lab">오늘의 판단</span>
@@ -348,8 +385,8 @@ export function SettleModal({ game, t, rec, covered, onClose }: {
         </div>
         <ActionRow className="settle-btns">
           {hasMore && <Icon name="chevron-down" size={16} className="settle-more" />}
-          <ActionButton variant="primary" onClick={close}>
-            닫기
+          <ActionButton variant="primary" aria-disabled={reviewing || undefined} onClick={() => void requestClose()}>
+            {reviewing ? RECOVERY_COPY.saving : notice?.phase === 'preview' ? RECOVERY_COPY.preview.confirm : '닫기'}
           </ActionButton>
         </ActionRow>
       </Panel>

@@ -8,7 +8,7 @@ import { canWearWardrobe, isStoredCharacterAppearance, isWardrobe, restoreWardro
 import { chapterSettlementStatus, prepareChapterSettlement, type ChapterSettlementQuote } from './chapterSettlement.ts';
 import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type GameWorld } from './player.ts';
+import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type DayRecord, type GameWorld } from './player.ts';
 
 export interface ChapterMarket {
   seed: string;
@@ -121,7 +121,7 @@ function ledgerEntry(e: unknown) {
     (e.card === undefined || named(e.card)) && (e.note === undefined || typeof e.note === 'string');
 }
 
-function dayRecord(d: unknown) {
+export function dayRecord(d: unknown): d is DayRecord {
   if (!object(d)) return false;
   const credit = d.credit;
   return count(d.day) && date(d.date) && integer(d.total) && integer(d.before) && integer(d.cash) &&

@@ -7,11 +7,13 @@ import { formatMinute } from '../engine/clock.ts';
 import { conditionsFor, sceneVariants, type GameWorld } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { SceneCanvas } from './App.tsx';
+import { retirementBudget } from './budget.ts';
 import type { InterludeShot } from './chapterInterludeStory.ts';
 import { signedWon, won } from './format.ts';
 import { reducedMotion } from './motion.ts';
 import { useMusic } from './music.ts';
 import { PXScenes } from './pixel.ts';
+import { RetirementBudget } from './RecoveryBudget.tsx';
 import { play } from './sound.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
 import './chapterInterlude.css';
@@ -148,8 +150,8 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
         {!showSummary && <span className="t9"><time dateTime={date}>{date.replaceAll('-', '.')}</time> · {progress.age}세</span>}
       </div>
     </div>}
-    {showSummary && progress ? (
-      <MorningSummary progress={progress} pending={pending} failed={failed} onClose={onClose} close={close} />
+    {showSummary && arrival ? (
+      <MorningSummary arrival={arrival} pending={pending} failed={failed} onClose={onClose} close={close} />
     ) : <div className="chapter-interlude-controls">
       {waiting ? failed && !pending ? <>
         <span role="status">기록을 저장할 수 없어요.</span>
@@ -165,13 +167,14 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
   </main>;
 }
 
-function MorningSummary({ progress, pending, failed, onClose, close }: {
-  progress: ChapterProgress;
+function MorningSummary({ arrival, pending, failed, onClose, close }: {
+  arrival: Arrival;
   pending: boolean;
   failed: boolean;
   onClose: () => void;
   close: RefObject<HTMLButtonElement | null>;
 }) {
+  const { progress, world } = arrival;
   const date = progress.market.entryDate;
   const last = progress.history.at(-1);
   const elapsed = last ? Math.round((dateToEpochDay(date) - dateToEpochDay(last.date)) / 365.2425) : 0;
@@ -195,6 +198,8 @@ function MorningSummary({ progress, pending, failed, onClose, close }: {
           <dt>이번 장 시작 현금</dt><dd>{won(progress.account.cash)}원</dd>
         </dl>
       </section>
+      {progress.age === 67 && progress.account.recovery && <RetirementBudget
+        budget={retirementBudget(progress.account, { cash: progress.startCash, stocks: 0, debt: 0 }, world.calendar)} />}
       {failed && <p role="status">아침 기록을 저장할 수 없어요.</p>}
       <ActionButton variant="primary" ref={close} disabled={pending} onClick={onClose}>
         {failed ? '다시 저장' : '닫기'}

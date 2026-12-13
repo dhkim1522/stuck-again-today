@@ -186,7 +186,8 @@ export function StockDetail({
   const base = data?.base ?? q.base;
   const d = q.shown - base;
   const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
-  const noBuy = lock === 'upper';
+  const repaying = a.recovery?.phase === 'repaying';
+  const noBuy = repaying || lock === 'upper';
   const noSell = lock === 'lower';
   const closeLabel = t.minute < TIME.preOpen ? '어제 종가'
     : t.minute >= TIME.regularClose ? (chapterEdition ? '정규장 종가' : '종가') : '';
@@ -305,7 +306,7 @@ export function StockDetail({
         </div>
         {open && (noBuy || noSell) && (
           <div className="note t9" role="status">
-            {noBuy ? '상한가라 지금은 매수할 수 없어요.' : '하한가라 지금은 매도할 수 없어요.'}
+            {repaying ? TRADE_FAIL_TEXT.repaying : noBuy ? '상한가라 지금은 매수할 수 없어요.' : '하한가라 지금은 매도할 수 없어요.'}
           </div>
         )}
         <div className="acts">
@@ -392,7 +393,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
   const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
-  const blocked = !isMarketOpen(t.minute)
+  const blocked = isBuy && a.recovery?.phase === 'repaying' ? TRADE_FAIL_TEXT.repaying : !isMarketOpen(t.minute)
     ? closedText(t, game.world)
     : isBuy && lock === 'upper'
       ? TRADE_FAIL_TEXT.upperLimit

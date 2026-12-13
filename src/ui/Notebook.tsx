@@ -7,8 +7,9 @@ import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { investProfit, lifeFollowUp, livingCosts, portfolio, type Portfolio } from '../engine/player.ts';
+import { recoveryStatus } from '../engine/recovery.ts';
 import { Icon, paintRows } from './art.tsx';
-import { monthBudget } from './budget.ts';
+import { essentialBudget, monthBudget, retirementBudget } from './budget.ts';
 import { DexView, Stamp } from './DexView.tsx';
 import { dateLabel, pct, signedWon, won } from './format.ts';
 import type { Game } from './game.ts';
@@ -17,6 +18,7 @@ import { holdingEvaluation } from './market.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
+import { EssentialBudget, RetirementBudget } from './RecoveryBudget.tsx';
 import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './notebook.css';
 import './lifeContinuity.css';
@@ -169,6 +171,8 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const month = Number(b.month.slice(5));
   const assets = chapter ? portfolio(a, game.world, t) : null;
   const balance = assets?.total ?? a.cash;
+  const recovery = chapter && game.life && a.recovery ? recoveryStatus(a, game.world, t) : null;
+  const forecast = recovery && game.life ? essentialBudget(a, game.world.calendar, t, game.life.deadline) : null;
   const costs = livingCosts(a);
   const got = b.salary.received;
   const paid = b.rent.paid;
@@ -179,7 +183,8 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const cardIn = incomeCard.amount > 0;
   const cardOut = expenseCard.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
-  const inSum = (got ? b.salary.amount : 0) + (cardIn ? incomeCard.amount : 0) + (lottery ? b.lottery.amount : 0) + b.race.income + b.designatedDrive.amount;
+  const inSum = (got ? b.salary.amount : 0) + (cardIn ? incomeCard.amount : 0) + (lottery ? b.lottery.amount : 0)
+    + b.race.income + b.designatedDrive.amount + b.shopShift.amount;
   // 기존 수첩에서는 빌린 돈에 붙는 신용 이자도 지출로 보여 준다.
   const interest = !chapter && b.interest.amount < 0;
   const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? expenseCard.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense
@@ -227,6 +232,20 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
       {assets && (
         <>
           <ChapterAssetBreakdown assets={assets} />
+          {recovery && game.life?.age === 55 && <RetirementBudget budget={retirementBudget(a, assets)} source={assets} />}
+          {recovery && (recovery.unpaid > 0 || recovery.phase === 'grace' || recovery.phase === 'repaying') && (
+            <section className="nb-recovery-status" aria-label="납부 상태">
+              <h2>{recovery.phase === 'grace' ? '지급 유예 중' : recovery.phase === 'repaying' ? '상환 중' : '현금 부족'}</h2>
+              <dl>
+                <dt>{recovery.phase === 'repaying' ? '남은 채무' : '생활비 미납'}</dt><dd>{won(recovery.unpaid)}원</dd>
+                <dt>순자산</dt><dd>{won(balance)}원</dd>
+                {recovery.remaining !== null && <><dt>남은 결산 기회</dt><dd>{recovery.remaining}회</dd></>}
+              </dl>
+              {recovery.phase === 'repaying' ? <p>{recovery.unpaid ? '입금액은 남은 채무에 먼저 쓰여요.' : '미납 없는 결산 뒤에 다시 매수할 수 있어요.'}</p>
+                : assets.stocks > 0 && <p>보유 주식은 장이 열리면 팔 수 있어요.</p>}
+            </section>
+          )}
+          {forecast && forecast.shortfall > 0 && forecast.days > 0 && <EssentialBudget budget={forecast} />}
           <h3 className="nb-asset-month">{month}월 수입·지출</h3>
         </>
       )}
@@ -264,7 +283,8 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
         {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}
         {b.designatedDrive.count > 0 && <Ledger name={DESIGNATED_DRIVER.label} amount={b.designatedDrive.amount} left={`${b.designatedDrive.count}건`} />}
-        {chapter && a.retired && !cardIn && !lottery && !b.race.wins && !b.designatedDrive.count && <div className="nb-empty">수입 내역 없음</div>}
+        {b.shopShift.count > 0 && <Ledger name="가게 마감" amount={b.shopShift.amount} left={`${b.shopShift.count}번 완료`} />}
+        {chapter && a.retired && !inSum && <div className="nb-empty">수입 내역 없음</div>}
       </div>
       <div className="nb-budget-details" {...detailsProps('expense')}>
         {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid}
@@ -276,7 +296,9 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
             {previous.amount < 0 ? `차 ${won(-previous.amount)}원 지출` : '지출 없음'}
           </p>}
         </aside>}
-        {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount} left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`} />}
+        {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount}
+          left={`하루 ${won(costs.livingPerDay)}원 · ${b.living.days}일`}
+          right={b.living.saved ? `${won(b.living.saved)}원 절약` : undefined} />}
         {cardOut && <Ledger name="생활 카드" amount={expenseCard.amount} left={`${expenseCard.count}번`} />}
         {interest && <Ledger name="신용 이자" amount={b.interest.amount} left={`빌린 돈에 붙음 · ${b.interest.days}일`} />}
         {b.race.expense < 0 && <Ledger name="경마 손실" amount={b.race.expense} left={`${b.race.losses}번 낙첨`} />}
@@ -287,6 +309,11 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         {chapter && !paid && b.living.amount === 0 && !cardOut && !b.race.losses && !b.race.watches &&
           !b.wardrobePurchases.length && <div className="nb-empty">지출 내역 없음</div>}
       </div>
+      {recovery && b.recoveryAdjustment.count > 0 && <section className="nb-budget-adjustment" aria-label="이번 달 채무 조정">
+        <h3>이번 달 채무 조정</h3>
+        <Ledger name="조정액" amount={b.recoveryAdjustment.amount} left="파산 정리에서 줄어든 채무" />
+      </section>}
+      {forecast && forecast.shortfall === 0 && forecast.days > 0 && <EssentialBudget budget={forecast} />}
     </>
   );
 }

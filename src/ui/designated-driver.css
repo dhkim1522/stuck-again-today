@@ -16,7 +16,7 @@
   text-align: right;
   word-break: keep-all;
 }
-.designated-drive-offer .btn {
+.designated-drive-offer > .btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,7 +28,7 @@
   color: var(--ink);
   border: 1px solid var(--edge);
 }
-.designated-drive-offer .btn span {
+.designated-drive-offer > .btn span {
   color: var(--sub);
   font-size: 16px;
   font-weight: 500;

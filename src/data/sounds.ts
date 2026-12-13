@@ -28,6 +28,7 @@ export const MASTER_VOLUME = 0.22;
 
 const beep = (at: number, freq: number, dur = 0.07, vol = 0.4): Tone => ({ wave: 'square', freq, at, dur, vol });
 const soft = (at: number, freq: number, dur: number, vol = 0.6, to?: number): Tone => ({ wave: 'triangle', freq, at, dur, vol, to });
+const settle: SoundDef = { tones: [{ wave: 'noise', freq: 0, at: 0, dur: 0.06, vol: 0.28 }, beep(0.015, 330, 0.12, 0.45)] };
 
 export const SOUNDS = {
   /** 07:00 폰 알람: 삐삐삐삐, 1초마다 */
@@ -57,7 +58,8 @@ export const SOUNDS = {
   /** 생활 카드 */
   life: { tones: [soft(0, 587, 0.15, 0.45), soft(0.14, 784, 0.25, 0.45)] },
   /** 20시 결산: 손익과 무관한 영수증 도장 */
-  settle: { tones: [{ wave: 'noise', freq: 0, at: 0, dur: 0.06, vol: 0.28 }, beep(0.015, 330, 0.12, 0.45)] },
+  settle,
+  recoverySettle: { tones: settle.tones.map(tone => ({ ...tone, vol: tone.vol * 0.65 })) },
 } satisfies Record<string, SoundDef>;
 
 export type SoundId = keyof typeof SOUNDS;

@@ -1,0 +1,42 @@
+.nb-retirement-plan,
+.nb-essential-budget,
+.nb-recovery-status {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--card);
+  font-size: 16px;
+  line-height: 1.38;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.chapter-arrival .nb-retirement-plan { margin-top: 0; }
+
+:is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+:is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  margin: 0;
+}
+
+:is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+:is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.nb-retirement-plan + .nb-asset-month { margin-top: 22px; }
+.nb-budget-adjustment { margin: 12px 0 0; }
+.nb-budget-adjustment h3 { margin: 0; font-size: 16px; }

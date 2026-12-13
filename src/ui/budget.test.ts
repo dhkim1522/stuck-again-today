@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
 import { buy, loadAccount, newAccount, saveAccount, sell, sync } from '../engine/player.ts';
+import { completeRecoveryEvening, initializeRecovery } from '../engine/recovery.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { world } = await import('./game.ts');
-const { chapterAssetSummary, monthBudget } = await import('./budget.ts');
+const { chapterAssetSummary, essentialBudget, monthBudget, retirementBudget } = await import('./budget.ts');
 const { plainPct, signedWon } = await import('./format.ts');
 
 const at = (date: string, minute = 10 * 60) => ({ day: world.calendar.indexOf(date), minute });
@@ -82,6 +84,64 @@ describe('이번 달 살림', () => {
       expect(b.living.days).toBe(Number(date.slice(8)));
       expect(b.living.amount).toBe(-b.living.days * MONEY.livingPerDay);
     }
+  });
+
+  it('월요일에 함께 낸 생활비와 절약금을 실제 날짜로 나누고 수입과 채무 조정을 따로 합친다', () => {
+    const a = newAccount(world, '2026-01-30');
+    const friday = at('2026-01-30', 20 * 60);
+    const monday = at('2026-02-02', 20 * 60);
+    const deadline = at('2026-03-05');
+    a.lifeEventAge = 67;
+    a.retired = true;
+    initializeRecovery(a, recoveryLifeMarkets.at(-1)!);
+    sync(a, world, friday);
+    expect(completeRecoveryEvening(a, world, friday, deadline, 'budgetWeek')?.cash).toBe(0);
+    expect(monthBudget(a, world.calendar, friday).living.saved).toBeUndefined();
+    sync(a, world, monday);
+    expect(completeRecoveryEvening(a, world, monday, deadline, 'shopShift')?.cash).toBe(80_000);
+    a.ledger.push({ ...monday, kind: 'recoveryAdjustment', amount: 100_000 });
+    const restored = loadAccount(saveAccount(a));
+    expect(monthBudget(restored, world.calendar, friday)).toMatchObject({
+      living: { days: 2, amount: -40_000, saved: 10_000 },
+      shopShift: { amount: 0, count: 0 }, recoveryAdjustment: { amount: 0, count: 0 },
+    });
+    expect(monthBudget(restored, world.calendar, monday)).toMatchObject({
+      living: { days: 2, amount: -30_000, saved: 20_000 },
+      shopShift: { amount: 80_000, count: 1 }, recoveryAdjustment: { amount: 100_000, count: 1 },
+    });
+  });
+});
+
+describe('은퇴 이후 생활비', () => {
+  it('실제 주거·차 보유에 따라 연간 계획이 달라지고 정리 예상액과 현금 이월을 따로 계산한다', () => {
+    const a = newAccount(world, '2026-01-30');
+    expect(retirementBudget(a, { cash: 41_500_000, stocks: 0, debt: 0 })).toEqual({
+      expenses: 16_950_000, available: 41_500_000, balance: 24_550_000,
+    });
+    a.forks = [{ id: 'move-tworoom', day: a.startDay, pending: false, choice: 'yes' },
+      { id: 'buy-car', day: a.startDay, pending: true }];
+    expect(retirementBudget(a, { cash: 5_000_000, stocks: 15_000_000, debt: 0 })).toEqual({
+      expenses: 19_350_000, available: 20_000_000, balance: 650_000,
+    });
+    a.forks[1] = { ...a.forks[1]!, pending: false, choice: 'yes' };
+    expect(retirementBudget(a, { cash: 18_000_000, stocks: 0, debt: 0 })).toEqual({
+      expenses: 21_180_000, available: 18_000_000, balance: -3_180_000,
+    });
+  });
+
+  it('월급 전 부족을 놓치지 않고 이미 확정한 절약만 반영한다', () => {
+    const { a, t } = lived('2026-02-20', '2026-02-20');
+    const deadline = at('2026-05-04');
+    a.cash = 50_000;
+    a.holdings = { 'mirae-chips': { qty: 100, avg: 100_000 } };
+    initializeRecovery(a, recoveryLifeMarkets[0]!);
+    expect(essentialBudget(a, world.calendar, t, deadline)).toEqual({
+      expenses: 1_400_000, income: 2_500_000, shortfall: 50_000, nextPayday: '2026-02-25', days: 30,
+    });
+    a.recovery!.budgetStart = world.calendar.epochDayOf(t.day) + 1;
+    expect(essentialBudget(a, world.calendar, t, deadline)).toEqual({
+      expenses: 1_330_000, income: 2_500_000, shortfall: 10_000, nextPayday: '2026-02-25', days: 30,
+    });
   });
 });
 

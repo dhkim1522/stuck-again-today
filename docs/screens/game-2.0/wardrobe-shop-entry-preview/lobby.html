@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>시작 로비 상점 비교</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #111827;
+        color: #f8edda;
+        font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+      }
+      .board {
+        display: flex;
+        gap: 16px;
+        padding: 16px;
+        width: max-content;
+      }
+      .column {
+        width: 390px;
+      }
+      .title {
+        height: 33px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #e9dfcc;
+      }
+      .frame {
+        position: relative;
+        width: 390px;
+        height: 300px;
+        overflow: hidden;
+        background: url('../character-aging/390-age-67-saved-lobby-beanie.png') 0 0/390px 844px no-repeat;
+      }
+      .shop {
+        position: absolute;
+        top: 186px;
+        right: 24px;
+        width: 48px;
+        height: 48px;
+        border: 1px solid #53627c;
+        border-radius: 3px;
+        background: #101827ef;
+        display: grid;
+        place-items: center;
+        box-shadow: 0 2px 4px #080c1780;
+      }
+      .shop svg {
+        width: 24px;
+        height: 24px;
+        image-rendering: pixelated;
+      }
+      .single .board {
+        padding: 0;
+      }
+      .single .current,
+      .single .title {
+        display: none;
+      }
+      .single .frame {
+        height: 844px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <div class="column current">
+        <div class="title">현재</div>
+        <div class="frame"></div>
+      </div>
+      <div class="column">
+        <div class="title">E · 시작 로비</div>
+        <div class="frame">
+          <div class="shop" aria-label="상점">
+            <svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
+              <path fill="#9d673b" d="M7 8h10v2h2v11H5V10h2z" />
+              <path fill="#f4c570" d="M7 10h10v9H7z" />
+              <path fill="#ffdf9a" d="M8 10h8v2H8z" />
+              <path fill="#f4c570" d="M9 5h2V4h2v1h2v5h-2V6h-2v4H9z" />
+              <path fill="#fff0bc" d="M10 6h1v3h-1zm3 0h1v3h-1z" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      if (location.hash === '#e') document.body.className = 'single';
+    </script>
+  </body>
+</html>

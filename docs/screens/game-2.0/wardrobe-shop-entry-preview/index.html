@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>상점은 어디서 열까요?</title>
+    <style>
+      @font-face {
+        font-family: ui;
+        src: url('../../../../src/assets/fonts/PretendardVariable.woff2');
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #111827;
+        color: #e9dfcc;
+        font-family: ui, sans-serif;
+      }
+      main {
+        max-width: 1120px;
+        margin: auto;
+        padding: 32px 20px 64px;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 0 0 8px;
+      }
+      p {
+        color: #b9c3d3;
+        font-size: 15px;
+        line-height: 1.5;
+        margin: 0 0 16px;
+      }
+      .intro {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        margin: 24px 0 48px;
+      }
+      .panel {
+        width: 320px;
+        flex: none;
+      }
+      .panel h2 {
+        font-size: 15px;
+        margin: 0 0 10px;
+      }
+      .panel img,
+      .panel iframe {
+        display: block;
+        width: 320px;
+        height: 568px;
+        border: 0;
+      }
+      .comparison {
+        margin: 0 0 42px;
+      }
+      .comparison img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .comparison p {
+        margin-bottom: 14px;
+      }
+      @media (max-width: 400px) {
+        main {
+          padding: 24px 0 48px;
+        }
+        main > h1,
+        main > p,
+        .comparison {
+          margin-left: 12px;
+          margin-right: 12px;
+        }
+        .panel h2 {
+          padding-left: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>상점은 어디서 열까요?</h1>
+      <p>A안에서 상점을 눌러 보세요. 시안에서 구매해도 게임에는 저장되지 않아요.</p>
+      <div class="intro">
+        <section class="panel">
+          <h2>플레이 화면 · 상점 눌러보기</h2>
+          <iframe title="A안 플레이 화면 시안" src="hud.html#a"></iframe>
+        </section>
+        <section class="panel">
+          <h2>상점 · 구매</h2>
+          <img src="shop-main.png" alt="의상 상점 화면" />
+        </section>
+        <section class="panel">
+          <h2>옷장 · 착용</h2>
+          <img src="menu-wardrobe.png" alt="상점 버튼이 없는 옷장 화면" />
+        </section>
+      </div>
+      <section class="comparison">
+        <h2>A · 메뉴 옆 / B · 메뉴 아래</h2>
+        <p>A는 독립 버튼으로 바로 찾기 쉬워 추천합니다. B는 알림 배너와 겹칠 수 있습니다.</p>
+        <img src="hud-compare.png" alt="현재 화면과 A, B 진입 방식 비교" />
+      </section>
+      <section class="comparison">
+        <h2>알림이 있을 때</h2>
+        <p>B안은 배너와 상점 버튼의 위치가 겹칩니다.</p>
+        <img src="hud-alert.png" alt="알림 배너가 표시된 A, B 비교" />
+      </section>
+      <section class="comparison">
+        <h2>C · 내 정보에서 분리 / D · 옷장 아래</h2>
+        <p>C는 내 정보에서 옷장과 상점을 나란히 두고, D는 옷장 아래에 상점을 둡니다.</p>
+        <img src="menu-compare.png" alt="내 정보와 옷장에 상점 진입을 둔 C, D 비교" />
+      </section>
+      <section class="comparison">
+        <h2>E · 로비</h2>
+        <p>로비에서는 해당 판의 현금을 쓰는 상점이라는 점이 모호합니다.</p>
+        <img src="lobby-compare.png" alt="로비 상점 진입 비교" />
+      </section>
+    </main>
+  </body>
+</html>

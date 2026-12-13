@@ -1,6 +1,7 @@
 // node tests/chapter-recovery-compat-check.mjs
 // Creates an actual 29-year-old cash purchase in the previous chapter build,
 // swaps files at the same origin, and verifies that the candidate resumes it.
+// RECOVERY_KEEP_SW=1 retains an already installed public worker and its cached old build.
 import assert from 'node:assert/strict';
 import { createServer as netServer } from 'node:net';
 import { createServer as httpServer } from 'node:http';
@@ -10,7 +11,9 @@ import { launch, sleep } from './lib/chrome.mjs';
 
 const oldBuild = resolve(process.env.RECOVERY_COMPAT_OLD_BUILD ?? 'out/life-recovery/original/out/chapters');
 const newBuild = resolve(process.env.RECOVERY_COMPAT_NEW_BUILD ?? 'out/chapters');
-const shots = resolve(process.env.RECOVERY_COMPAT_SHOTS ?? 'out/life-recovery/market/compat');
+const keepWorker = process.env.RECOVERY_KEEP_SW === '1';
+const shots = resolve(process.env.RECOVERY_COMPAT_SHOTS ?? (keepWorker
+  ? 'out/life-recovery/market/compat-sw' : 'out/life-recovery/market/compat'));
 const initialReal = 1_800_000_000_000;
 const clockKey = 'recovery-compat-clock';
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -39,6 +42,21 @@ async function tap(selector, label) {
 }
 async function shot(name) { await browser.shot(join(shots, name + '.png')); }
 function timeText(minute) { return [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':'); }
+async function controlledPage(url, selector) {
+  await browser.send('Page.navigate', { url });
+  await waitFor(`location.href === ${JSON.stringify(url)} && Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+    '일반 탐색으로 서비스 워커 제어 페이지 열기');
+  await waitFor('navigator.serviceWorker.controller?.state === "activated"', '활성 서비스 워커가 페이지를 제어');
+}
+async function cacheHasEntry(base, entry) {
+  const index = JSON.stringify(base);
+  const script = JSON.stringify(new URL('assets/' + entry, base).href);
+  const expected = JSON.stringify(entry);
+  return waitFor(`(async () => {
+    const page = await caches.match(${index});
+    return (await page?.text())?.includes(${expected}) && Boolean(await caches.match(${script}));
+  })()`, '서비스 워커가 HTML과 실행 자산을 캐시: ' + entry);
+}
 async function progress() {
   return browser.eval(`new Promise((resolve,reject)=>{const r=indexedDB.open('stuck-again-today-chapters',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('progress','readonly'),q=tx.objectStore('progress').get('current');q.onsuccess=()=>{db.close();resolve(q.result??null)};q.onerror=()=>{db.close();reject(q.error)}}})`);
 }
@@ -74,7 +92,19 @@ try {
   await browser.goto(base + 'review-inert', 150);
   await browser.eval(`sessionStorage.setItem(${JSON.stringify(clockKey)}, ${initialReal})`);
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now=()=>Number(sessionStorage.getItem(${JSON.stringify(clockKey)})??${initialReal});` });
-  await browser.goto(base, 300);
+  let worker;
+  if (keepWorker) {
+    phase = '구판 진입 전 기존 공개 서비스 워커 설치';
+    // The chapter app does not create a worker. Install the public worker first as on a reused public origin.
+    await browser.eval("navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => true)");
+    await waitFor('navigator.serviceWorker.controller?.state === "activated"', '기존 서비스 워커 활성화');
+    await controlledPage(base, `script[src="./assets/${oldEntry}"]`);
+    await cacheHasEntry(base, oldEntry);
+    worker = { script: await browser.eval('navigator.serviceWorker.controller.scriptURL'),
+      keys: await browser.eval('caches.keys()'), oldCached: oldEntry };
+  } else {
+    await browser.goto(base, 300);
+  }
 
   phase = 'old build normal 29-year-old startup and work';
   await tap('.lobby-start', '게임 시작');
@@ -120,13 +150,29 @@ try {
   assert.equal(oldSave.ledger[0].kind, 'buy');
   assert.equal(oldSave.ledger[0].price, opening.price);
   await shot('03-old-market-saved-position');
-  await browser.eval(`Promise.all([navigator.serviceWorker?.getRegistrations?.().then(rs=>Promise.all(rs.map(r=>r.unregister()))),caches?.keys?.().then(keys=>Promise.all(keys.map(k=>caches.delete(k))))])`);
-  await browser.goto(base + 'review-inert', 250);
+  if (keepWorker) {
+    await controlledPage(base + 'review-inert', 'title');
+    await cacheHasEntry(base, oldEntry);
+    assert.deepEqual(await browser.eval('caches.keys()'), worker.keys);
+  } else {
+    await browser.eval(`Promise.all([navigator.serviceWorker?.getRegistrations?.().then(rs=>Promise.all(rs.map(r=>r.unregister()))),caches?.keys?.().then(keys=>Promise.all(keys.map(k=>caches.delete(k))))])`);
+    await browser.goto(base + 'review-inert', 250);
+  }
   assert.deepEqual((await progress()).account.ledger.filter(entry=>entry.kind==='buy'||entry.kind==='sell'), oldSave.ledger, 'old save held before build switch');
 
   phase = 'candidate build on the same origin';
   root = newBuild;
-  await browser.goto(base, 700);
+  if (keepWorker) {
+    await controlledPage(base, `script[src="./assets/${candidateEntry}"]`);
+    await cacheHasEntry(base, candidateEntry);
+    assert.equal(await browser.eval('navigator.serviceWorker.controller.scriptURL'), worker.script);
+    assert.deepEqual(await browser.eval('caches.keys()'), worker.keys);
+    const oldScript = JSON.stringify(new URL('assets/' + oldEntry, base).href);
+    assert.equal(await browser.eval(`caches.match(${oldScript}).then(Boolean)`), true, '구판 번들도 캐시에 유지');
+    worker.candidateCached = candidateEntry;
+  } else {
+    await browser.goto(base, 700);
+  }
   await waitFor(`!!document.querySelector('.lobby-continue, .lobby-start')`, 'candidate lobby');
   assert.ok(await browser.eval(`!!document.querySelector('.lobby-continue')`), 'candidate offers continue');
   await tap('.lobby-continue', '이어하기');
@@ -173,8 +219,12 @@ try {
   const second = afterTrade.account.ledger.filter(entry=>entry.kind==='buy')[1];
   assert.equal(second.price, candidateQuote.price, 'ledger price equals candidate quote');
   assert.equal(afterTrade.account.ledger.filter(entry=>['buy','sell'].includes(entry.kind))[0].price, opening.price, 'old ledger retained');
-  await browser.send('Page.reload', { ignoreCache: true });
-  await sleep(1600);
+  await browser.send('Page.reload', { ignoreCache: !keepWorker });
+  await waitFor("Boolean(document.querySelector('.lobby-continue'))", '후보 빌드 새로고침');
+  if (keepWorker) {
+    await waitFor('navigator.serviceWorker.controller?.state === "activated"', '새로고침 뒤 서비스 워커 제어');
+    await cacheHasEntry(base, candidateEntry);
+  }
   const resumedAgain = await progress();
   assert.equal(resumedAgain.account.holdings['mirae-chips']?.qty, 2, 'both shares survive reload');
   assert.deepEqual(resumedAgain.account.ledger.filter(entry=>['buy','sell'].includes(entry.kind)), afterTrade.account.ledger.filter(entry=>['buy','sell'].includes(entry.kind)));
@@ -207,9 +257,10 @@ try {
     candidateBuy: { quote: candidateQuote.price, ledger: second, cash: afterTrade.account.cash },
     finalReload: { time: finalHudTime, cash: resumedAgain.account.cash, quote: finalQuote,
       quantity: resumedAgain.account.holdings['mirae-chips']?.qty, ledger: resumedAgain.account.ledger.filter(entry => ['buy','sell'].includes(entry.kind)) },
+    worker: worker ?? '구판 캐시 비움',
     consoleErrors: [],
   }, null, 2));
-  console.log(`빌드 엔트리 ${oldEntry} → ${candidateEntry}`);
+  console.log(`빌드 엔트리 ${oldEntry} → ${candidateEntry} · 서비스 워커 ${keepWorker ? '제어와 캐시 유지' : '캐시 비움'}`);
   console.log(`구판 저장 호환 통과: ${oldSave.market.dataVersion}; 29세 ${opening.price}원 매수 → 후보 이어하기·시세 ${candidateQuote.price}원 → 재매수·${finalHudTime} 재접속·잔고 ${visibleCash}·장부 유지`);
   console.log(`캡처 ${shots}`);
 } catch (error) {
@@ -217,5 +268,8 @@ try {
   throw new Error(`${phase}: ${error.message}`, { cause: error });
 } finally {
   browser?.close();
-  await new Promise(resolve => server?.close(resolve));
+  if (server) await new Promise(resolve => {
+    server.close(resolve);
+    server.closeAllConnections();
+  });
 }

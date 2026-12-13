@@ -2,6 +2,12 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-13 2.0 옷장 즉시 착용
+
+- 플레이 중 옷장에서 머리·상의·하의·액세서리를 고르면 곧바로 적용하고 저장한다. 하단 `닫기`, X, Escape와 뒤로 가기는 내 정보로 돌아간다. 저장이 실패하면 마지막으로 저장된 차림을 표시한다. [기능 인수인계와 320px 화면](handoff/features/wardrobe-instant-equip.md) · [PR #207](https://github.com/dhkim1522/stuck-again-today/pull/207)
+- 공개판 320px 첫 착용에서 상의를 받는 동안 몸통이 잠시 비던 문제를 고쳤다. 새 그림이 모두 준비될 때 직전 초상을 교체한다. 320×568·390×844에서 네트워크 지연, 빠른 연속 선택, 실패 뒤 재시도, 옷장 닫기 후 내 정보와 이어하기를 확인했다. 타입 검사, 단위 719개, UI 58개, 조합 3,840개, 생애 A 완주 및 독립 검수가 통과했다. [로딩 검수와 캡처](handoff/features/wardrobe-portrait-loading.md) · [PR #208](https://github.com/dhkim1522/stuck-again-today/pull/208)
+- 최종 병합 `9056ae6`을 Cloudflare Worker `91a4a75f-935c-46d1-bec7-5c61ed8003e5`에 배포했다. 공개 HTML·설치 정보·서비스 워커·앱 7개가 검수 파일과 일치했고, 공개판 Chrome 320×568·390×844에서 UI 58개와 옷장 저장·닫기·이어하기를 다시 통과했다. 모바일 실기기는 미검증이다. [공개 게임](https://stuck-again-today.dhplay.workers.dev/)
+
 ## 2026-12-13 2.0 캐릭터 노화와 전신 자세
 
 - 29·35·45·55·67세의 얼굴과 머리를 로비와 내 정보, 옷장에 표시한다. 매우 슬픔의 몸통을 세우고 이마를 짚는 손과 눈물을 살렸다. 저장과 완주 로비에서 이름 띠나 버튼이 캐릭터 발을 가리던 문제를 고쳤다. [기능 인수인계와 실제 화면](handoff/features/character-aging.md) · [PR #205](https://github.com/dhkim1522/stuck-again-today/pull/205)

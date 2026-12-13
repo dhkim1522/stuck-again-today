@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><title>옷장과 상점 진입 시안</title>
+  <style>
+    @font-face {
+      font-family: ui;
+      src: url('../../../../src/assets/fonts/PretendardVariable.woff2');
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111827;
+      color: #e9dfcc;
+      font-family: ui, sans-serif;
+    }
+    .board {
+      display: flex;
+      gap: 24px;
+      padding: 20px;
+      width: max-content;
+    }
+    .label {
+      font-size: 16px;
+      font-weight: 700;
+      height: 32px;
+    }
+    .screen {
+      position: relative;
+      width: 320px;
+      height: 568px;
+      overflow: hidden;
+    }
+    .base {
+      display: block;
+      width: 320px;
+      height: 568px;
+    }
+    .buttons {
+      position: absolute;
+      display: flex;
+      gap: 8px;
+      left: 20px;
+      right: 20px;
+    }
+    .info-buttons {
+      top: 363px;
+      background: #111c30;
+    }
+    .bottom-buttons {
+      top: 500px;
+      left: 24px;
+      right: 24px;
+      background: #19263d;
+    }
+    .button {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      color: #f4ead6;
+      font:
+        700 14px ui,
+        sans-serif;
+    }
+    .button svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+    .info-buttons .button {
+      flex: 1;
+      background: #26334e;
+      border: 1px solid #344665;
+      border-radius: 3px;
+    }
+    .header-cover {
+      position: absolute;
+      left: 194px;
+      top: 17px;
+      width: 56px;
+      height: 44px;
+      background: #202d45;
+    }
+    .bottom-buttons .button {
+      border: 1px solid #71809a;
+    }
+    .shop {
+      width: 55%;
+      background: #26344d;
+    }
+    .close {
+      flex: 1;
+      background: #34435b;
+    }
+  </style>
+  <div class="board">
+    <section>
+      <div class="label">C · 내 정보에서 분리</div>
+      <div class="screen">
+        <img class="base" src="../age-wardrobe-shop/320-67-info.png" alt="내 정보 화면" />
+        <div class="buttons info-buttons">
+          <div class="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M9 7a3 3 0 0 1 6 0c0 1.5-1.2 2-3 3v2L3 18c-1 .7-.5 2 1 2h16c1.5 0 2-1.3 1-2l-9-6"
+              /></svg
+            >옷장
+          </div>
+          <div class="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 8h14l1 12H4L5 8Z M9 9V6a3 3 0 0 1 6 0v3" /></svg
+            >상점
+          </div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <div class="label">D · 옷장 아래</div>
+      <div class="screen">
+        <img class="base" src="../wardrobe-image-preview/proposed-320.png" alt="옷장 화면" />
+        <div class="header-cover"></div>
+        <div class="buttons bottom-buttons">
+          <div class="button shop">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 8h14l1 12H4L5 8Z M9 9V6a3 3 0 0 1 6 0v3" /></svg
+            >의상 상점
+          </div>
+          <div class="button close">닫기</div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <style>
+    .wardrobe-only {
+      display: none;
+    }
+    .wardrobe-mode .board {
+      display: none;
+    }
+    .wardrobe-mode .wardrobe-only {
+      display: block;
+      position: absolute;
+      left: 20px;
+      top: 20px;
+    }
+  </style>
+  <div class="wardrobe-only screen">
+    <img
+      class="base"
+      src="../wardrobe-image-preview/proposed-320.png"
+      alt="상점 버튼이 없는 옷장 화면"
+    />
+    <div class="header-cover"></div>
+  </div>
+  <script>
+    if (location.hash === '#wardrobe') document.body.classList.add('wardrobe-mode');
+  </script>
+</html>

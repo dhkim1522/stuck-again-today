@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>상점 진입 비교</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: #111827;
+        color: #f8edda;
+        font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+      }
+      .board {
+        display: flex;
+        gap: 20px;
+        padding: 16px;
+        width: max-content;
+      }
+      .column {
+        width: 320px;
+      }
+      .title {
+        height: 33px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #e9dfcc;
+        letter-spacing: -0.02em;
+      }
+      .frame {
+        position: relative;
+        width: 320px;
+        height: 568px;
+        overflow: hidden;
+        background: url('../lobby-commute-spacing/morning-320.png') 0 0/320px 568px no-repeat;
+      }
+      .compare .frame {
+        height: 200px;
+      }
+      .shop {
+        text-decoration: none;
+        position: absolute;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: 44px;
+        color: #f7eedc;
+        background: rgba(20, 27, 45, 0.92);
+        border: 1px solid rgba(219, 196, 151, 0.35);
+        border-radius: 4px;
+        box-shadow: 0 2px 4px #080c1780;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      .shop svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: #f2d59c;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .a .shop {
+        right: 66px;
+        top: 14px;
+        width: 74px;
+      }
+      .b .shop {
+        right: 14px;
+        top: 66px;
+        width: 44px;
+        flex-direction: column;
+        gap: 0;
+        font-size: 10px;
+        line-height: 12px;
+      }
+      .b .shop svg {
+        width: 19px;
+        height: 19px;
+      }
+      .alert-compare .current {
+        display: none;
+      }
+      .alert-compare .frame {
+        height: 180px;
+        background-image: url('hud-banner-source.png');
+      }
+      .single .board {
+        padding: 0;
+        gap: 0;
+      }
+      .single .column {
+        display: none;
+      }
+      .single .column.active {
+        display: block;
+      }
+      .single .title {
+        display: none;
+      }
+      .single .frame {
+        height: 568px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <div class="column current">
+        <div class="title">현재</div>
+        <div class="frame"></div>
+      </div>
+      <div class="column a">
+        <div class="title">A · 메뉴 옆</div>
+        <div class="frame">
+          <div class="shop">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 8h14l1 12H4L5 8Z" />
+              <path d="M9 9V6a3 3 0 0 1 6 0v3" /></svg
+            ><span>상점</span>
+          </div>
+        </div>
+      </div>
+      <div class="column b">
+        <div class="title">B · 메뉴 아래</div>
+        <div class="frame">
+          <div class="shop">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 8h14l1 12H4L5 8Z" />
+              <path d="M9 9V6a3 3 0 0 1 6 0v3" /></svg
+            ><span>상점</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const mode = location.hash.slice(1);
+      if (mode === 'a' || mode === 'b') {
+        document.body.className = 'single';
+        document.querySelector('.' + mode).classList.add('active');
+      } else if (mode === 'alert') document.body.className = 'alert-compare';
+      else document.body.className = 'compare';
+      if (mode === 'a') {
+        const shop = document.querySelector('.a .shop');
+        const link = document.createElement('a');
+        link.className = shop.className;
+        link.href = 'shop.html';
+        link.setAttribute('aria-label', '상점');
+        link.innerHTML = shop.innerHTML;
+        shop.replaceWith(link);
+      }
+    </script>
+  </body>
+</html>

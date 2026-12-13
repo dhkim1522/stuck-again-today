@@ -52,9 +52,11 @@ export interface MonthBudget {
     days: number;
   };
   card: {
-    /** 이번 달 생활 카드로 들고 난 돈의 합 */
+    /** 기존판의 생활 카드 순액과 전체 횟수 */
     amount: number;
     count: number;
+    income: { amount: number; count: number };
+    expense: { amount: number; count: number };
   };
   race: { income: number; expense: number; wins: number; losses: number; watches: number };
   designatedDrive: { amount: number; count: number };
@@ -83,7 +85,7 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     salary: { amount: 0, received: false, nextMonth: false, daysLeft: 0 },
     rent: { amount: 0, paid: false, nextMonth: false },
     living: { amount: 0, days: 0 },
-    card: { amount: 0, count: 0 },
+    card: { amount: 0, count: 0, income: { amount: 0, count: 0 }, expense: { amount: 0, count: 0 } },
     lottery: { amount: 0, count: 0 },
     race: { income: 0, expense: 0, wins: 0, losses: 0, watches: 0 },
     designatedDrive: { amount: 0, count: 0 },
@@ -107,6 +109,11 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     else if (e.kind === 'card') {
       b.card.amount += e.amount;
       b.card.count++;
+      if (e.amount !== 0) {
+        const flow = e.amount > 0 ? b.card.income : b.card.expense;
+        flow.amount += e.amount;
+        flow.count++;
+      }
     } else if (e.kind === 'race') {
       if (e.amount > 0) { b.race.income += e.amount; b.race.wins++; }
       else if (e.amount < 0) { b.race.expense += e.amount; b.race.losses++; }

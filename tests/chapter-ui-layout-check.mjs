@@ -14,6 +14,7 @@ const menuClose = '[aria-label="메뉴 닫기"]';
 const wardrobe = '.chapter-more[aria-label="옷장"]';
 const wardrobeOpen = '.character-info-wardrobe';
 const portrait = '.character-info-portrait .character-portrait';
+const defaultLook = '[data-hair="black"][data-outfit="puffer"][data-bottom="jeans"][data-accessory="headset"]';
 const setupLook = '[data-hair="brown"][data-outfit="suit"][data-bottom="light-jeans"][data-accessory="none"]';
 const savedLook = '[data-hair="black"][data-outfit="hoodie"][data-bottom="light-jeans"][data-accessory="beanie"]';
 const pane = '.chapter-more-content:not([hidden])';
@@ -255,6 +256,8 @@ async function play(page, base, width, height) {
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
   await page.goto(base, 100);
   await waitFor(page, '!!document.querySelector(".lobby-start")', '로비');
+  const defaultHeadsetLobby = wardrobeLayers(`.lobby-wardrobe${defaultLook}`, 'base', 'hair', 'accessory');
+  await waitFor(page, defaultHeadsetLobby, '새 게임 로비에서 기본 머리와 헤드셋 레이어 표시');
   const lobbyLayout = { targets: ['.lobby-title'], touch: [rankingButton, '.lobby-actions button'] };
   const focusedRankingButton = `document.activeElement?.matches('${rankingButton}')`;
   await check('로비', '.lobby', lobbyLayout, () => checkRankingButton(page));
@@ -281,6 +284,9 @@ async function play(page, base, width, height) {
     targets: ['.character-setup-preview', '.wardrobe-choices'],
     touch: ['.character-setup-start', '.wardrobe-choices button'], scroll: ['.character-setup-form'],
   });
+  await waitFor(page, wardrobeLayers(`.character-setup-preview .character-portrait${defaultLook}`, 'hair', 'accessory'),
+    '새 게임의 기본 헤드셋 미리보기');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-headset-setup.png`));
   await tap(page, '.wardrobe-choices button', '밤갈색 머리');
   await tap(page, '.wardrobe-choices button', '연청바지');
   await tap(page, '.wardrobe-choices button', '정장 재킷');
@@ -537,6 +543,30 @@ async function play(page, base, width, height) {
   await tap(page, `${account} [aria-label="닫기"]`);
   await tap(page, '.life-rank-header [aria-label="뒤로"]');
   await waitFor(page, `${focusedRankingButton} && !!document.querySelector('.lobby-continue')`, '이어하기 로비의 랭킹 버튼으로 복귀');
+
+  await tap(page, '.lobby-continue');
+  await tap(page, '.chapter-more-button');
+  await tap(page, wardrobeOpen);
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '노란 패딩');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '청바지');
+  await tap(page, `${wardrobe} .wardrobe-choices button`, '빨간 헤드셋');
+  await waitFor(page, wardrobeLayers(`${wardrobe} .character-portrait${defaultLook}`, 'hair', 'accessory'), '옷장에서 헤드셋 미리보기');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-headset-wardrobe.png`));
+  await tap(page, `${wardrobe} .character-wardrobe button[type=submit]`);
+  const headsetPortrait = wardrobeLayers(`${portrait}${defaultLook}`, 'hair', 'accessory');
+  await waitFor(page, headsetPortrait, '내 정보에 헤드셋 착용 확정');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-headset-info.png`));
+  await tap(page, `${menu} ${tabs}`, '설정');
+  await askToLeave();
+  await tap(page, `${exitConfirm} button`, '로비로 나가기');
+  await waitFor(page, defaultHeadsetLobby, '저장한 헤드셋이 로비에 표시');
+  await page.send('Page.reload', { ignoreCache: true });
+  await waitFor(page, `!!document.querySelector('.lobby-continue') && ${defaultHeadsetLobby}`, '새로고침 후 로비에 헤드셋 표시');
+  if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-headset-lobby.png`));
+  await tap(page, '.lobby-continue');
+  await tap(page, '.chapter-more-button');
+  await tap(page, `${menu} ${tabs}`, '내 정보');
+  await waitFor(page, headsetPortrait, '이어하기 뒤 내 정보에 헤드셋 유지');
 }
 
 let server, page;

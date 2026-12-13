@@ -30,15 +30,14 @@ const FIGURE_AREA = { x: 490, y: 894, width: 221, height: 440 };
 const REFLECTION_AREA = { x: 567, y: 1373, width: 90, height: 184 };
 
 export function LobbyWardrobe({ wardrobe: { hair, outfit, bottom, accessory } }: { wardrobe: Wardrobe }) {
-  // 다른 상의 패치는 원본 헤드셋 가장자리를 덮으므로 머리와 헤드셋을 다시 그린다.
-  const useOriginalHead = outfit === 'puffer' && hair === 'black' && accessory === 'headset';
   const layers = [
     ['bottom', BOTTOMS[bottom]],
     ['outfit', OUTFITS[outfit]],
-    ['hair', useOriginalHead ? undefined : HAIR[hair]],
+    // 배경 원화의 헤드셋을 머리 패치로 덮고 현재 액세서리를 올린다.
+    ['hair', HAIR[hair]],
     // 머리 패치가 덮은 후드 목둘레를 머리와 액세서리 사이에 그린다.
     ['hoodie-collar', outfit === 'hoodie' ? hoodieCollar : undefined],
-    ['accessory', useOriginalHead ? undefined : ACCESSORIES[accessory]],
+    ['accessory', ACCESSORIES[accessory]],
   ] as const;
   const reflections = [
     ['reflection-outfit', OUTFIT_REFLECTIONS[outfit]],

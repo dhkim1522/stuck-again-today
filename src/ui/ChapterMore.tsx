@@ -1,7 +1,7 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
-import { WARDROBE_SHOP_OPENS_AT } from '../data/wardrobeShop.ts';
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
 import { useBackStep } from './backstep.ts';
@@ -18,7 +18,7 @@ import type { NewsEntry } from './news.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
 import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
-import { WardrobeShop } from './WardrobeShop.tsx';
+import { WardrobeShop, type WardrobeShopBrowse } from './WardrobeShop.tsx';
 import './chapter-more.css';
 
 const TABS = [
@@ -34,6 +34,7 @@ const LocalTestPane = import.meta.env.MODE === 'chapters-local'
   : null;
 
 export type ChapterMoreTab = typeof TABS[number][0];
+type CharacterPanel = { kind: 'wardrobe'; initialItemId?: WardrobeShopItemId } | { kind: 'shop' };
 
 interface ChapterDialogProps {
   closer: RefObject<(() => void) | null>;
@@ -99,16 +100,19 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
   const schedule = useRef<HTMLDivElement>(null);
+  const info = useRef<HTMLDivElement>(null);
+  const infoScroll = useRef(0);
   const wardrobeButton = useRef<HTMLButtonElement>(null);
   const wardrobeCloseButton = useRef<HTMLButtonElement>(null);
-  const restoreWardrobeFocus = useRef(false);
   const shopButton = useRef<HTMLButtonElement>(null);
   const shopCloser = useRef<(() => void) | null>(null);
-  const restoreShopFocus = useRef(false);
+  const shopBrowse = useRef<WardrobeShopBrowse>({ filter: 'all', scrollTop: 0 });
+  const characterReturn = useRef<CharacterPanel['kind'] | null>(null);
   const latestWear = useRef<Wardrobe | null>(null);
   const closeAfterWear = useRef(false);
-  const [wardrobeOpen, setWardrobeOpen] = useState(false);
-  const [shopOpen, setShopOpen] = useState(false);
+  const [characterPanel, setCharacterPanel] = useState<CharacterPanel | null>(null);
+  const wardrobeOpen = characterPanel?.kind === 'wardrobe';
+  const shopOpen = characterPanel?.kind === 'shop';
   const [pendingWardrobe, setPendingWardrobe] = useState<Wardrobe | null>(null);
   const [closingWardrobe, setClosingWardrobe] = useState(false);
   const [wearFailed, setWearFailed] = useState(false);
@@ -156,14 +160,14 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   };
 
   useLayoutEffect(() => {
-    if (shopOpen) return;
-    if (wardrobeOpen) {
-      const target = restoreShopFocus.current ? shopButton : wardrobeCloseButton;
-      restoreShopFocus.current = false;
+    if (characterPanel?.kind === 'shop') return;
+    if (characterPanel?.kind === 'wardrobe') {
+      if (!characterPanel.initialItemId) wardrobeCloseButton.current?.focus({ preventScroll: true });
+    } else if (characterReturn.current) {
+      const target = characterReturn.current === 'shop' ? shopButton : wardrobeButton;
+      characterReturn.current = null;
+      if (info.current) info.current.scrollTop = infoScroll.current;
       target.current?.focus({ preventScroll: true });
-    } else if (restoreWardrobeFocus.current) {
-      restoreWardrobeFocus.current = false;
-      wardrobeButton.current?.focus({ preventScroll: true });
     } else {
       const rowId = scheduleReturn && CSS.escape(scheduleReturn);
       const row = rowId && schedule.current
@@ -171,17 +175,22 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
       if (row) row.focus();
       else tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
     }
-  }, [wardrobeOpen, shopOpen, scheduleReturn]);
+  }, [characterPanel, scheduleReturn]);
 
-  const openWardrobe = () => {
+  const showWardrobe = (initialItemId?: WardrobeShopItemId) => {
     setWearFailed(false);
-    setWardrobeOpen(true);
+    setCharacterPanel({ kind: 'wardrobe', initialItemId });
+  };
+  const openCharacterPanel = (kind: CharacterPanel['kind']) => {
+    characterReturn.current = kind;
+    infoScroll.current = info.current?.scrollTop ?? 0;
+    if (kind === 'wardrobe') showWardrobe();
+    else setCharacterPanel({ kind });
   };
   const closeWardrobe = () => {
     closeAfterWear.current = false;
     setClosingWardrobe(false);
-    restoreWardrobeFocus.current = true;
-    setWardrobeOpen(false);
+    setCharacterPanel(null);
   };
   const dismissWardrobe = () => {
     if (latestWear.current) {
@@ -190,10 +199,6 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
       return false;
     }
     closeWardrobe();
-  };
-  const closeShop = () => {
-    restoreShopFocus.current = true;
-    setShopOpen(false);
   };
   useBackStep(wardrobeOpen, 3, dismissWardrobe, true);
 
@@ -241,17 +246,16 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   return (<>
     <ChapterDialog label={shopOpen ? '옷장 상점' : wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
       onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : undefined}>
-      {close => shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} onClose={closeShop} /> : wardrobeOpen && day ? <>
+      {close => shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} browse={shopBrowse}
+        onClose={() => setCharacterPanel(null)} onOpenWardrobe={showWardrobe} /> : wardrobeOpen && day ? <>
         <PanelHeader title="옷장" actions={<>
           {closingWardrobe && <span className="character-wardrobe-saving" role="status">저장 중…</span>}
-          {age >= WARDROBE_SHOP_OPENS_AT && <ActionButton className="wardrobe-shop-entry" ref={shopButton}
-            disabled={pendingWardrobe !== null} onClick={() => setShopOpen(true)}>상점</ActionButton>}
           <IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton} onClick={dismissWardrobe} />
         </>} />
         {wearFailed && <p className="character-wardrobe-error" role="alert">옷차림을 저장할 수 없어요. 항목을 다시 골라 주세요.</p>}
-        <div className="chapter-more-content">
+        <div className="chapter-more-content chapter-wardrobe-content">
           <CharacterWardrobe wardrobe={wardrobe} owned={game.ownedWardrobe} portrait={portrait}
-            onChange={wear} onClose={dismissWardrobe} />
+            initialItemId={characterPanel.initialItemId} onChange={wear} onClose={dismissWardrobe} />
         </div>
       </> : <>
         <header className="chapter-more-header">
@@ -268,9 +272,11 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
         </header>
         {TABS.map(([key]) => (
           <div key={key} id={`${id}-${key}`} role="tabpanel" aria-labelledby={`${id}-${key}-tab`}
-            className="chapter-more-content" hidden={key !== tab} tabIndex={0} ref={key === 'schedule' ? schedule : undefined}>
+            className="chapter-more-content" hidden={key !== tab} tabIndex={0}
+            ref={key === 'schedule' ? schedule : key === 'info' ? info : undefined}>
             {key === 'info' && day && <CharacterInfo game={game} t={t} age={age} {...day} portrait={portrait}
-              wardrobeButton={wardrobeButton} onOpenWardrobe={openWardrobe} />}
+              wardrobeButton={wardrobeButton} onOpenWardrobe={() => openCharacterPanel('wardrobe')}
+              shopButton={shopButton} onOpenShop={() => openCharacterPanel('shop')} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
               readInSchedule={readInSchedule} onArticle={onScheduleArticle} onStock={onScheduleStock} onLife={onScheduleLife} />}

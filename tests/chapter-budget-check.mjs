@@ -217,17 +217,16 @@ async function checkLateDinner(site, fixture, before, suffix) {
 async function checkWardrobe(site, fixture, before, suffix) {
   await resumeFixture(site, fixture);
   await tap(menu);
-  await tap('.character-info-wardrobe');
-  await tap('.wardrobe-shop-entry', '상점');
+  await tap('.character-info-content .wardrobe-shop-entry', '상점');
   await tap('button[data-item="sage-sweatshirt"]');
-  await tap('.wardrobe-shop-actions button', '구매하기');
+  await tap('.wardrobe-shop-actions button', '구매');
   const purchased = await waitFor(`(${progressSlot})().then(progress =>
     progress?.ownedWardrobe?.includes('sage-sweatshirt') && progress)`, '첫 아침 옷장 구매 저장');
   assert.equal(purchased.account.cash, fixture.account.cash - 25_000);
   assert.deepEqual(purchased.account.ledger.filter(entry => entry.kind === 'wardrobePurchase').map(entry =>
     [entry.minute, entry.amount]), [[420, -25_000]]);
+  await tap('.wardrobe-shop-actions button', '계속 둘러보기');
   await tap('[aria-label="상점 닫기"]');
-  await tap('[aria-label="옷장 닫기"]');
   await tap('[aria-label="메뉴 닫기"]');
   const elapsed = (1200 - fixture.play.clock.game.minute) * fixture.play.clock.msPerMinute;
   await browser.eval(`sessionStorage.budgetFixtureElapsed = ${elapsed}`);

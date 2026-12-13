@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>오늘의 생활 시안</title>
+<style>
+@font-face{font-family:gal;src:url('../../../../../src/assets/fonts/PretendardVariable.woff2');font-weight:100 900}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#0e162b;color:#f6eddb;font-family:gal,sans-serif}button{font:inherit;color:inherit;cursor:pointer}
+.stage{position:relative;width:100%;height:100%;overflow:hidden;background:#111b30}
+.bg{position:absolute;width:100%;height:100%;object-fit:fill;image-rendering:pixelated}
+.actions{position:absolute;bottom:calc(16.5% + 14px);right:14px;left:14px;display:flex;justify-content:flex-end;gap:8px}
+.action{min-height:44px;padding:0 15px;border:2px solid #eac782;background:#f1d39a;color:#302639;box-shadow:0 3px #8e653e;display:flex;align-items:center;gap:8px;font-weight:bold}
+.action.primary{background:#202d49;border-color:#8290a7;color:#fff1d7;box-shadow:0 3px #10182a}
+.ico{width:22px;height:22px;flex:none;image-rendering:pixelated}
+.shade{position:absolute;inset:0;background:rgba(11,14,28,.52);display:flex;align-items:center;justify-content:center;padding:16px}
+.panel{width:100%;max-width:380px;background:#1d2942;border:2px solid #77849b;box-shadow:0 4px 0 #10172a, inset 0 0 0 2px #34435d;padding:0 14px 16px}
+.head{height:56px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #48556d}
+.head h1{font-size:19px;margin:0;font-weight:bold}
+.close,.back{width:44px;height:44px;border:0;background:none;font-size:24px;color:#ddd6cc}
+.headleft{display:flex;align-items:center}
+.back{margin-left:-12px;font-size:25px}
+.tabs{display:flex;gap:5px;padding:12px 0}
+.tab{flex:1;min-height:44px;border:1px solid #53627c;background:#172238;color:#b9c3d0;font-size:16px}
+.tab.active{background:#eac984;border-color:#f7dfaa;color:#302838;font-weight:bold}
+.rows{display:grid;gap:8px}
+.row{min-height:76px;width:100%;display:flex;align-items:center;text-align:left;gap:8px;border:1px solid #53627c;background:#273650;padding:8px}
+.iconbox{width:42px;height:42px;display:grid;place-items:center;background:#18253b;border:1px solid #53627c;flex:none}
+.iconbox .ico{width:32px;height:32px}
+.rowtext{min-width:0;flex:1}
+.rowtitle{font-size:17px;font-weight:bold;display:block;margin-bottom:7px}
+.meta{font-size:14px;color:#b9c7d8;line-height:1.4}
+.gold{color:#f1d28e}
+.arrow{font-size:23px;color:#a9b5c6}
+.detail{padding:17px 2px 2px}
+.detailtop{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.detailtop .iconbox{width:52px;height:52px}.detailtop .iconbox .ico{width:46px;height:46px}
+.detail h2{font-size:19px;margin:0 0 5px}
+.detail .sub{font-size:14px;color:#b9c7d8}
+.facts{background:#17243a;border:1px solid #485873;padding:2px 12px}
+.fact{display:flex;justify-content:space-between;gap:12px;padding:12px 0;font-size:15px;line-height:1.5}
+.fact+.fact{border-top:1px solid #3d4e67}
+.fact span:first-child{color:#aebbc9}
+.fact strong{text-align:right;color:#f3d398}
+.start{width:100%;min-height:48px;margin-top:14px;background:#eac984;color:#302838;border:2px solid #f5dca5;font-weight:bold}
+.note{font-size:14px;color:#b9c7d8;line-height:1.6;margin:14px 0 0}
+.clock-overlay{position:absolute;top:22px;left:20px;width:93px;padding:1px 3px;background:#131b2c;color:#f1e7d4;font-size:26px;font-weight:700;line-height:30px;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+@media(max-width:359px){.clock-overlay{width:78px}}
+button:focus-visible{outline:3px solid #f3d295;outline-offset:2px}
+.hidden{display:none!important}
+@media(min-width:500px){body{display:flex;align-items:center;justify-content:center}
+.stage{width:auto;height:min(100vh,844px);aspect-ratio:390/844}}
+@media(max-height:600px){.panel{padding-bottom:12px}
+.head{height:48px}
+.tabs{padding:8px 0}
+.row{min-height:64px}
+.detail{padding-top:12px}
+.detailtop{margin-bottom:10px}
+.fact{padding:8px 0}
+.start{margin-top:10px}}
+
+.blue{color:#96baff!important}.mint{color:#80dfbf!important}.muted{color:#a9b5c6!important}.receipt{margin:14px 0;background:#17243a;border:1px solid #485873;padding:0 12px}.secondary{width:100%;min-height:44px;margin-top:8px;background:#273650;border:1px solid #70809a;color:#f1e7d4;font-weight:700}.eyebrow{font-size:13px;color:#a9b5c6;margin:0 0 8px}.fact strong{color:#f1e7d4}.panel{max-height:calc(100% - 24px);overflow:auto}
+</style>
+</head>
+<body>
+<div class="stage">
+<picture>
+<source media="(min-width: 360px)" id="wide">
+<img class="bg" id="bg" alt="">
+</picture>
+<div id="clock" class="clock-overlay hidden" aria-label="현재 시각"></div>
+<div class="actions" id="actions">
+<button class="action primary" id="entry" onclick="show('today')">
+<svg class="ico" viewBox="0 0 24 24" shape-rendering="crispEdges">
+<path fill="#dfb66f" d="M7 3h10v3h3v15H4V6h3z"/>
+<path fill="#263551" d="M8 5h8v2H8zm-2 4h12v10H6z"/>
+<path fill="#f1d89a" d="M9 11h6v2H9zm0 4h7v2H9z"/>
+</svg><span id="entry-label">생활하기</span></button>
+<button class="action" onclick="sleep()">
+<svg class="ico" viewBox="0 0 24 24" shape-rendering="crispEdges">
+<path fill="#473d4b" d="M12 3h4v2h-3v3h-2v7h2v2h5v2H9v-2H7v-2H5V8h2V6h2V4h3z"/>
+<path fill="#fff2cf" d="M17 3h2v2h2v2h-2v2h-2V7h-2V5h2z"/>
+</svg>잠자기</button>
+</div>
+<div class="shade hidden" id="shade" onclick="if(event.target===this)show('home')">
+<section class="panel" role="dialog" aria-modal="true" aria-label="오늘의 생활">
+<div class="head">
+<div class="headleft">
+<button class="back hidden" id="back" aria-label="목록으로" onclick="show(lastTab)">‹</button>
+<h1 id="title">오늘의 생활</h1>
+</div>
+<button class="close" aria-label="닫기" onclick="show('home')">×</button>
+</div>
+<div id="list">
+<nav class="tabs" aria-label="생활 카테고리">
+<button class="tab" data-tab="today" onclick="show('today')">오늘</button>
+<button class="tab" data-tab="jobs" onclick="show('jobs')">부업</button>
+<button class="tab" data-tab="savings" onclick="show('savings')">절약</button>
+</nav>
+<div class="rows" id="rows">
+</div>
+</div>
+<div class="detail hidden" id="detail">
+</div>
+</section>
+</div>
+</div>
+<script>
+const icons={
+  job:'<img class="ico" src="../../evening-preview/icons/shop.svg" alt="">',
+  save:'<img class="ico" src="../../evening-preview/icons/savings.svg" alt="">'
+};
+const items={job:{title:'가게 마감 돕기',meta:'소요 120분 · <span class="blue">보수 +80,000원</span>',category:'부업',subtitle:'동네 가게',duration:'20:00 → 22:00',label:'보수',effect:'+80,000원',button:'가게 마감 돕기'},save:{title:'일주일 절약',meta:'소요 30분 · <span class="mint">하루 10,000원 절약</span>',category:'절약',subtitle:'다음 날부터 7일',duration:'20:00 → 20:30',label:'하루 절약',effect:'10,000원',button:'일주일 절약 시작'}};
+let completed=null;
+let lastTab='today';
+let view=new URLSearchParams(location.search).get('view')||'home';document.getElementById('bg').src=view==='before'?'../../evening-preview/before-320.png':'../../evening-preview/clean-320.png';document.getElementById('wide').srcset=view==='before'?'../../evening-preview/before-390.png':'../../evening-preview/clean-390.png';
+function show(v){if(completed && ['today','jobs','savings','job','save'].includes(v)){ document.getElementById('shade').classList.remove('hidden'); document.getElementById('actions').classList.add('hidden'); document.getElementById('list').classList.add('hidden'); document.getElementById('detail').classList.remove('hidden'); document.getElementById('back').classList.add('hidden'); historyView(); document.querySelector('#detail .start').focus(); return; }view=v;const shade=document.getElementById('shade'),list=document.getElementById('list'),detail=document.getElementById('detail'),back=document.getElementById('back');shade.classList.toggle('hidden',v==='home'||v==='before');document.getElementById('actions').classList.toggle('hidden',v!=='home');if(v==='home'||v==='before'){if(v==='home' && document.activeElement!==document.body) document.getElementById('entry').focus();return;}
+let isDetail=v==='job'||v==='save';list.classList.toggle('hidden',isDetail);detail.classList.toggle('hidden',!isDetail);back.classList.toggle('hidden',!isDetail);document.getElementById('title').textContent=isDetail?items[v].category:'오늘의 생활';if(isDetail){back.focus();let x=items[v];detail.innerHTML='<p class="eyebrow">선택하면 이렇게 진행돼요</p><div class="detailtop"><div class="iconbox">'+icons[v]+'</div><div><h2>'+x.title+'</h2><div class="sub">'+x.subtitle+'</div></div></div><div class="facts"><div class="fact"><span>시간</span><strong>'+x.duration+' · 소요 '+(v==='job'?'120':'30')+'분</strong></div><div class="fact"><span>'+x.label+'</span><strong class="'+(v==='job'?'blue':'mint')+'">'+x.effect+(v==='save'?' 절약':'')+'</strong></div>'+(v==='save'?'<div class="fact"><span>절약 기간</span><strong>1월 23일 ~ 1월 29일</strong></div><div class="fact"><span>유료 경마</span><strong>기간 중 쉬기</strong></div>':'')+'</div><button class="start" onclick="complete(\''+v+'\')">'+x.button+'</button><button class="secondary" onclick="show(lastTab)">취소</button>';return}lastTab=v;document.querySelector('[data-tab="'+v+'"]').focus();document.querySelectorAll('.tab').forEach(t=>(t.classList.toggle('active',t.dataset.tab===v),t.setAttribute('aria-pressed',String(t.dataset.tab===v))));
+let keys=v==='today'?['job','save']:v==='jobs'?['job']:['save'];document.getElementById('rows').innerHTML=keys.map(k=>'<button class="row" onclick="show(\''+k+'\')"><span class="iconbox">'+icons[k]+'</span><span class="rowtext"><span class="rowtitle">'+items[k].title+'</span><span class="meta">'+items[k].meta+'</span></span><span class="arrow">›</span></button>').join('')}
+function complete(v){completed=v;const clock=document.getElementById('clock');clock.textContent=v==='job'?'22:00':'20:30';clock.classList.remove('hidden');document.getElementById('entry-label').textContent='생활 내역';const d=document.getElementById('detail');document.getElementById('title').textContent='완료';document.getElementById('back').classList.add('hidden');d.innerHTML='<div class="detailtop"><div class="iconbox">'+icons[v]+'</div><div><h2>'+(v==='job'?'가게 마감을 마쳤어요.':'지출을 줄이기로 했어요.')+'</h2><div class="sub">1월 22일 · '+(v==='job'?'22:00':'20:30')+'</div></div></div><div class="receipt"><div class="fact"><span>'+(v==='job'?'받은 보수':'절약 기간')+'</span><strong class="'+(v==='job'?'blue':'mint')+'">'+(v==='job'?'+80,000원':'1월 23일 ~ 1월 29일')+'</strong></div>'+(v==='save'?'<div class="fact"><span>하루 절약</span><strong class="mint">10,000원 절약</strong></div>':'')+'</div><button class="start" onclick="show(\'home\')">확인</button><button class="secondary" onclick="historyView()">내역 보기</button>';d.querySelector('.start').focus()}function historyView(){const v=completed;document.getElementById('title').textContent='생활 내역';document.getElementById('detail').innerHTML='<p class="eyebrow">1월 22일</p><div class="receipt"><div class="fact"><span>'+items[v].title+' · '+(v==='job'?'22:00':'20:30')+'</span><strong class="'+(v==='job'?'blue':'mint')+'">'+(v==='job'?'+80,000원':'7일간 절약')+'</strong></div></div><button class="start" onclick="show(\'home\')">닫기</button>';document.querySelector('#detail .start').focus()}function sleep(){alert('시안은 여기까지예요.')}show(view);
+document.addEventListener('keydown', event => { if(event.key==='Escape' && !document.getElementById('shade').classList.contains('hidden')) show('home'); });
+</script></body></html>

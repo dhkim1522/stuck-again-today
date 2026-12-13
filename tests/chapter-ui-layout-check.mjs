@@ -46,15 +46,23 @@ async function waitFor(page, expression, label) {
   throw new Error(`${label}: ${(await page.text()).slice(0, 300)}`);
 }
 
-function hasWardrobeLayers(selector, names) {
+async function hasWardrobeLayers(selector, names) {
   const root = document.querySelector(selector);
-  return names.every(name => {
-    const layer = root?.querySelector(`[data-layer="${name}"]`);
-    if (!layer?.getClientRects().length) return false;
-    if (layer instanceof HTMLImageElement) return layer.complete && layer.naturalWidth > 0;
-    if (layer instanceof SVGImageElement) return !!layer.href.baseVal;
-    return getComputedStyle(layer).backgroundImage !== 'none';
-  });
+  const layers = [...(root?.querySelectorAll('[data-layer]') ?? [])];
+  if (!names.every(name => layers.some(layer => layer.dataset.layer === name))) return false;
+  try {
+    await Promise.all(layers.map(layer => {
+      const url = layer.getAttribute('href') ?? layer.getAttribute('src') ??
+        /^url\("(.+)"\)$/.exec(getComputedStyle(layer).backgroundImage)?.[1];
+      if (!url || !layer.getClientRects().length) throw Error('그림 없음');
+      const image = new Image();
+      image.src = url;
+      return image.decode();
+    }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function wardrobeLayers(selector, ...names) {

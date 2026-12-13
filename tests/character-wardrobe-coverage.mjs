@@ -195,7 +195,9 @@ async function runMatrix(page, ages, options) {
   const feet = new Map();
   for (const age of ages) for (const mood of [undefined, ...MOODS]) {
     await page.eval(`wardrobeCheck.render(${age}, ${JSON.stringify(mood)}, ${JSON.stringify(combinations)})`);
-    const selector = mood ? '.character-portrait' : LOBBY;
+    const selector = mood ? `.character-portrait[data-age="${age}"][data-mood="${mood}"]` : LOBBY;
+    await waitFor(page, `document.querySelectorAll(${JSON.stringify(selector)}).length === ${combinations.length}`,
+      `${age}세 ${mood ?? '로비'} 합성 준비`);
     const records = await page.eval(`(${inspectRendered})(${JSON.stringify(selector)}, ${MOODS.indexOf(mood)}, true)`);
     assert.equal(records.length, combinations.length);
     for (const [index, result] of records.entries()) {
@@ -305,7 +307,9 @@ async function buildFixtures(real) {
 
 async function checkBuiltLook(page, selector, age, look, mood, expected) {
   const key = lookKey(age, look, mood);
-  await waitFor(page, `document.querySelector(${JSON.stringify(selector + `[data-age="${age}"]`)})?.getClientRects().length`, key);
+  const metadataSelector = Object.entries({ age, ...look, ...(mood ? { mood } : {}) })
+    .map(([name, value]) => `[data-${name}="${value}"]`).join('');
+  await waitFor(page, `document.querySelector(${JSON.stringify(selector + metadataSelector)})?.getClientRects().length`, key);
   const [found] = await page.eval(`(${inspectRendered})(${JSON.stringify(selector)}, null, false)`);
   const { layers, ...metadata } = found;
   const { layers: sourceLayers, ...sourceMetadata } = expected.get(key);
@@ -345,6 +349,121 @@ function figureGeometry(selector) {
     width, floor: Math.min(height, actions.getBoundingClientRect().top),
     bounds: { left: upper.x, top: upper.y, right: lower.x, bottom: lower.y },
   };
+}
+
+function savedOutfit() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('stuck-again-today-chapters');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const transaction = db.transaction('progress');
+      const read = transaction.objectStore('progress').get('current');
+      transaction.oncomplete = () => { db.close(); resolve(read.result?.wardrobe.outfit); };
+      transaction.onabort = () => { db.close(); reject(transaction.error); };
+    };
+  });
+}
+
+async function checkSlowPortrait(page, base, width, fixture, expected) {
+  const { age, wardrobe } = fixture;
+  const mood = 'very-sad';
+  const outfits = ['puffer', 'suit', 'cardigan', 'hoodie'];
+  const pending = new Map(outfits.map(outfit => [outfit, []]));
+  const allowed = new Set();
+  const removeListener = page.on('Fetch.requestPaused', ({ requestId, request }) => {
+    const outfit = outfits.find(value => new URL(request.url).pathname.includes(`/outfit-${value}-`));
+    if (!outfit || allowed.has(outfit)) {
+      void page.send('Fetch.continueRequest', { requestId }).catch(() => {});
+    } else {
+      pending.get(outfit).push({ requestId, url: request.url });
+    }
+  });
+  const waitForAsset = async outfit => {
+    const deadline = Date.now() + 10_000;
+    while (pending.get(outfit).length === 0 && Date.now() < deadline) await sleep(30);
+    assert.ok(pending.get(outfit).length, `지연할 초상 그림 요청: ${outfit}`);
+  };
+  const release = async outfit => {
+    allowed.add(outfit);
+    const requests = pending.get(outfit).splice(0);
+    await Promise.all(requests.map(({ requestId }) => page.send('Fetch.continueRequest', { requestId })));
+    return requests[0].url;
+  };
+  const check = (selector, outfit) => checkBuiltLook(page, selector, age, { ...wardrobe, outfit },
+    selector === LOBBY ? undefined : mood, expected);
+  const shot = name => WARDROBE_SHOTS && page.shot(join(WARDROBE_SHOTS, `${width}-slow-${name}.png`));
+  const pick = async outfit => {
+    const index = outfits.indexOf(outfit);
+    const buttons = `${CLOSET} [data-slot="outfit"] button`;
+    await tap(page, buttons, index);
+    await waitFor(page, `document.querySelectorAll(${JSON.stringify(buttons)})[${index}]?.ariaPressed === 'true'`,
+      `그림을 받기 전에 ${outfit} 선택 표시`);
+    await waitFor(page, `(${savedOutfit})().then(outfit => outfit === ${JSON.stringify(outfit)})`,
+      `그림을 받기 전에 ${outfit} 저장`);
+    await waitForAsset(outfit);
+  };
+
+  try {
+    await page.send('Network.setBypassServiceWorker', { bypass: true });
+    await page.goto(base, 300);
+    await page.eval(`(${writeProgress})(${JSON.stringify(fixture)})`);
+    await page.send('Network.clearBrowserCache');
+    await page.send('Fetch.enable', { patterns: outfits.map(outfit => ({
+      urlPattern: `*/outfit-${outfit}-*.webp`, resourceType: 'Image',
+    })) });
+    await page.send('Page.reload', { ignoreCache: true });
+    await tap(page, '.lobby-continue');
+    await tap(page, '.chapter-more-button');
+    await waitForAsset('puffer');
+    await tap(page, '.character-info-wardrobe');
+    const empty = await page.eval(`(() => {
+      const portrait = document.querySelector(${JSON.stringify(PREVIEW)});
+      return portrait?.getBoundingClientRect().height > 0 && !portrait.dataset.outfit &&
+        portrait.querySelectorAll('[data-layer]').length === 0;
+    })()`);
+    assert.ok(empty, '첫 그림 지연 중 옷장 영역이 완성되지 않은 레이어를 그리지 않음');
+    await shot('first-pending');
+    await release('puffer');
+    await check(PREVIEW, 'puffer');
+
+    await pick('hoodie');
+    await check(PREVIEW, 'puffer');
+    await shot('keeping-previous');
+    await pick('cardigan');
+    await check(PREVIEW, 'puffer');
+    await release('cardigan');
+    await check(PREVIEW, 'cardigan');
+    await shot('latest-decoded');
+    const late = await release('hoodie');
+    await page.eval(`(async () => { const image = new Image(); image.src = ${JSON.stringify(late)}; await image.decode(); })()`);
+    const currentOutfit = selector => page.eval(`document.querySelector(${JSON.stringify(selector)})?.dataset.outfit`);
+    assert.equal(await currentOutfit(PREVIEW), 'cardigan', '마지막 선택 뒤에 도착한 후드 집업이 초상을 바꾸지 않음');
+
+    await pick('suit');
+    await tap(page, `${CLOSET} [aria-label="옷장 닫기"]`);
+    await check(INFO, 'cardigan');
+    await shot('info-pending');
+    const [{ requestId }] = pending.get('suit').splice(0, 1);
+    await page.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionReset' });
+    await waitForAsset('suit');
+    assert.equal(await currentOutfit(INFO), 'cardigan', '그림 실패 뒤 재시도까지 내 정보에서 직전 차림 유지');
+    await release('suit');
+    await check(INFO, 'suit');
+    await shot('info-retried');
+    await tap(page, '.chapter-more-tabs button[id$="-settings-tab"]');
+    await tap(page, '.chapter-more-settings .set-lobby');
+    await tap(page, '.exit-confirm button', 0, '로비로 나가기');
+    await check(LOBBY, 'suit');
+    await tap(page, '.lobby-continue');
+    await tap(page, '.chapter-more-button');
+    await check(INFO, 'suit');
+    console.log(`PASS ${width}px ${age}세 초상 요청 지연·실패·재시도와 최신 선택, 즉시 저장·닫기·이어하기`);
+  } finally {
+    await page.send('Fetch.disable');
+    await page.send('Network.setBypassServiceWorker', { bypass: false });
+    removeListener();
+  }
 }
 
 async function playBuild(page, base, width, fixtures, options, expected) {
@@ -454,7 +573,9 @@ try {
   await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   for (const [width, height] of VIEWPORTS) {
     await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
-    await playBuild(browser, BASE ?? built.resolvedUrls.local[0], width, fixtures, options, expected);
+    const base = BASE ?? built.resolvedUrls.local[0];
+    await checkSlowPortrait(browser, base, width, fixtures[2], expected);
+    await playBuild(browser, base, width, fixtures, options, expected);
   }
   assert.deepEqual(browser.logs.filter(line => line.startsWith('EXCEPTION:')), []);
 } catch (error) {

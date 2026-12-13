@@ -1,4 +1,5 @@
-import type { CharacterMood, Wardrobe } from '../data/characterAppearance.ts';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { DEFAULT_WARDROBE, type CharacterMood, type Wardrobe } from '../data/characterAppearance.ts';
 import body from '../assets/wardrobe/layers/portrait/body.webp';
 import jeans from '../assets/wardrobe/layers/portrait/bottom-jeans.webp';
 import slacks from '../assets/wardrobe/layers/portrait/bottom-slacks.webp';
@@ -15,6 +16,7 @@ import scarf from '../assets/wardrobe/layers/portrait/accessory-scarf.webp';
 import beanie from '../assets/wardrobe/layers/portrait/accessory-beanie.webp';
 import tear from '../assets/wardrobe/portraits/tear.png';
 import { characterAgeArt } from './characterAgeArt.ts';
+import { wardrobeLabel } from './WardrobeOptions.tsx';
 import './character-portrait.css';
 
 const BOTTOMS = { jeans, slacks, chinos, 'light-jeans': lightJeans };
@@ -36,12 +38,8 @@ const TEAR_WIDTH = 15;
 const TEAR_X = 172;
 const TEAR_Y = 121;
 
-export function CharacterPortrait({ wardrobe: { hair, outfit, bottom, accessory }, age, mood = 'calm', label }: {
-  wardrobe: Wardrobe;
-  age: number;
-  mood?: CharacterMood;
-  label?: string;
-}) {
+function portraitFrame(wardrobe: Wardrobe, age: number, mood: CharacterMood) {
+  const { hair, outfit, bottom, accessory } = wardrobe;
   const agedBody = characterAgeArt(age)?.portrait[hair];
   const accessoryImage = ACCESSORIES[accessory];
   const scarfBehindFace = mood === 'very-sad' && accessory === 'scarf';
@@ -54,20 +52,63 @@ export function CharacterPortrait({ wardrobe: { hair, outfit, bottom, accessory 
     ['hair', agedBody ? undefined : HAIR[hair]],
     ['accessory', scarfBehindFace ? undefined : accessoryImage],
   ] as const;
+  return { wardrobe, age, mood, layers, tear: mood === 'very-sad' ? tear : undefined };
+}
 
+const decoding = new Map<string, Promise<void>>();
+
+function decodePortraitLayer(url: string) {
+  const pending = decoding.get(url);
+  if (pending) return pending;
+  const image = new Image();
+  image.src = url;
+  const ready = image.decode().finally(() => decoding.delete(url));
+  decoding.set(url, ready);
+  return ready;
+}
+
+export function useCharacterPortrait(wardrobe: Wardrobe | undefined, age: number, mood: CharacterMood = 'calm', labelled = false) {
+  const enabled = wardrobe !== undefined;
+  const { hair, outfit, bottom, accessory } = wardrobe ?? DEFAULT_WARDROBE;
+  const requested = useMemo(() => enabled ? portraitFrame({ hair, outfit, bottom, accessory }, age, mood) : null,
+    [enabled, hair, outfit, bottom, accessory, age, mood]);
+  const [ready, setReady] = useState<ReturnType<typeof portraitFrame> | null>(null);
+
+  useLayoutEffect(() => {
+    if (!requested) return;
+    let current = true;
+    let retry: number | undefined;
+    const urls = requested.layers.flatMap(([, url]) => url ? [url] : []);
+    if (requested.tear) urls.push(requested.tear);
+    const prepare = (canRetry: boolean) => {
+      void Promise.all(urls.map(decodePortraitLayer)).then(() => {
+        if (current) setReady(requested);
+      }, () => {
+        if (current && canRetry) retry = window.setTimeout(() => prepare(false), 500);
+      });
+    };
+    prepare(true);
+    return () => {
+      current = false;
+      window.clearTimeout(retry);
+    };
+  }, [requested]);
+
+  const label = labelled && ready ? wardrobeLabel(ready.wardrobe) : undefined;
   return (
-    <span className="character-portrait" data-age={age} data-mood={mood} data-hair={hair} data-outfit={outfit}
-      data-bottom={bottom} data-accessory={accessory}
+    <span className="character-portrait" data-age={ready?.age} data-mood={ready?.mood}
+      data-hair={ready?.wardrobe.hair} data-outfit={ready?.wardrobe.outfit}
+      data-bottom={ready?.wardrobe.bottom} data-accessory={ready?.wardrobe.accessory}
       role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <span className="character-portrait-cell">
-        {layers.map(([layer, image]) => image && (
+        {ready?.layers.map(([layer, image]) => image && (
           <span key={layer} className="character-portrait-layer" data-layer={layer} style={{
             backgroundImage: `url(${image})`,
-            backgroundPositionY: MOOD_POSITION[mood],
+            backgroundPositionY: MOOD_POSITION[ready.mood],
           }} />
         ))}
-        {mood === 'very-sad' && (
-          <img className="character-portrait-tear" data-layer="tear" src={tear} alt="" style={{
+        {ready?.tear && (
+          <img className="character-portrait-tear" data-layer="tear" src={ready.tear} alt="" style={{
             left: `${100 * TEAR_X / CELL_WIDTH}%`,
             top: `${100 * TEAR_Y / CELL_HEIGHT}%`,
             width: `${100 * TEAR_WIDTH / CELL_WIDTH}%`,
@@ -76,4 +117,13 @@ export function CharacterPortrait({ wardrobe: { hair, outfit, bottom, accessory 
       </span>
     </span>
   );
+}
+
+export function CharacterPortrait({ wardrobe, age, mood, labelled }: {
+  wardrobe: Wardrobe;
+  age: number;
+  mood?: CharacterMood;
+  labelled?: boolean;
+}) {
+  return useCharacterPortrait(wardrobe, age, mood, labelled);
 }

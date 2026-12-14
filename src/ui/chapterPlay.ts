@@ -8,6 +8,7 @@ import { canWearWardrobe, DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardr
 import { purchaseWardrobeItem } from '../engine/wardrobePurchase.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
+import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
@@ -32,7 +33,7 @@ import { applyOrder } from './gameCommands.ts';
 import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { applyDailyStop } from './dailyPlay.ts';
 import { applySkipToday } from './skipToday.ts';
-import { commitLifeDecision, newGame, now, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
+import { commitLifeDecision, newGame, now, pendingSideJobScene, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
 type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
@@ -202,7 +203,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
 
   function canAct(at = now(game)) {
     return !stopped && pendingTransitions === 0 && current.phase === 'playing' &&
-      !game.designatedDrive && !game.confirmingDesignatedDrive &&
+      !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game) &&
       (!game.life || compareTime(at, game.life.deadline) < 0);
   }
 
@@ -225,10 +226,14 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       return;
     }
     if (!result?.ok) return result;
+    const input = record(result);
+    if ((input?.kind === 'designatedDrive' || input?.kind === 'shopShift') && input.animated) {
+      draft.clock.real += SIDE_JOBS[input.kind].sceneMs;
+    }
     Object.assign(game, playState(draft), { account: draft.account });
     const additions = typeof newFacts === 'function' ? newFacts(result) : newFacts;
     if (additions.length && facts) facts = [...facts, ...additions];
-    nextInput = record(result);
+    nextInput = input;
     return await game.persist!() ? result : undefined;
   }
 
@@ -275,9 +280,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         });
       return result?.race;
     },
-    async drive(expectedDay) {
+    async drive(expectedDay, animated) {
       const result = await commitCommand(draft => applyDesignatedDrive(draft, expectedDay),
-        ({ receipt }) => ({ kind: 'designatedDrive', at: receipt.from }));
+        ({ receipt }) => ({ kind: 'designatedDrive', at: receipt.from, ...(animated && { animated: true }) }));
       return result?.receipt;
     },
     async confirmDrive() {
@@ -295,9 +300,11 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         ({ at }) => ({ kind: 'recoveryClose', at }));
       return !!result;
     },
-    async recoveryEvening(expectedDay, action) {
+    async recoveryEvening(expectedDay, action, animated) {
       const result = await commitCommand(draft => applyRecoveryEvening(draft, expectedDay, action),
-        ({ receipt }) => ({ kind: action, at: receipt.from }));
+        ({ receipt }) => action === 'shopShift'
+          ? { kind: action, at: receipt.from, ...(animated && { animated: true }) }
+          : { kind: action, at: receipt.from });
       return result?.receipt;
     },
     dailyStop: day => commitCommand(draft => applyDailyStop(draft, day),

@@ -44,8 +44,9 @@ export function observeAudio() {
         kind: gains.length >= 3 ? 'music' : gains.length === 2 ? 'effect' : 'unlock',
         bus: busIds.get(bus),
         scene: document.querySelector('.weekend-race')?.dataset.phase ??
-          (document.querySelector('.designated-drive-scene') ? 'drive' :
+          (document.querySelector('.shift-scene[data-side-job=designatedDrive], .designated-drive-scene') ? 'drive' :
             document.querySelector('.designated-drive-result') ? 'drive-receipt' : undefined),
+        at: performance.now(),
         hidden: document.hidden,
         clock: this.context.currentTime,
       };

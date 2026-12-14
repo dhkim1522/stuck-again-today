@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
-import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { lifeMarkets, recoveryLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import { sync } from '../../src/engine/player.ts';
-import { applyLifeInput, checkClock, freshLife, validInput } from '../src/verifiedLife.ts';
+import { applyLifeInput, checkClock, freshLife, validInput, type VerifiedLife } from '../src/verifiedLife.ts';
 
 const market = openChapterMarket(lifeMarkets[0]!, HOLIDAYS);
 const at = { day: market.entryDay + 4, minute: TIME.afterClose };
@@ -51,3 +51,40 @@ it('첫 고정 저녁·호출 마감 시각·장 마지막 거래일·은퇴에�
     expect(run.account.ledger.some(entry => entry.kind === 'designatedDrive')).toBe(false);
   }
 });
+
+it.each([
+  { kind: 'designatedDrive', chapter: 1, minutes: 30, amount: 20_000 },
+  { kind: 'shopShift', chapter: 5, minutes: 120, amount: 80_000 },
+] as const)('$kind 연출은 2배속과 22시 59분 출발에도 다음 입력의 시계 기준을 정확히 30초 늦춘다',
+  ({ kind, chapter, minutes, amount }) => {
+    const definition = recoveryLifeMarkets[chapter - 1]!;
+    const { world, entryDay } = openChapterMarket(definition, HOLIDAYS);
+    const run = freshLife(chapter, undefined, definition);
+    if (kind === 'shopShift') run.account.retired = true;
+    const departure = { day: entryDay + 4, minute: 22 * 60 + 59 };
+    applyLifeInput(run, { kind: 'start', speed: 2, msPerMinute: 1000 }, world, 0);
+    const received = ((departure.day - run.clock.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) +
+      departure.minute - run.clock.minute) * 1000 / run.speed;
+    const work = { kind, at: departure, animated: true } as const;
+    const oldClient = structuredClone(run);
+    expect(validInput(work)).toBe(true);
+    expect(validInput({ ...work, animated: 20_000 })).toBe(false);
+    expect(validInput({ ...work, animated: false })).toBe(false);
+    expect(validInput({ ...work, kind: 'budgetWeek' })).toBe(false);
+    checkClock(run, work, received);
+    applyLifeInput(run, work, world, received);
+    applyLifeInput(oldClient, { kind, at: departure }, world, received);
+    const to = { ...departure, minute: departure.minute + minutes };
+    const sleep = { kind: 'sleep', at: to } as const;
+    expect(run.clock).toEqual(to);
+    expect(run.real).toBe(received + 30_000);
+    expect(run.account).toEqual(oldClient.account);
+    expect(run.account.ledger.filter(entry => entry.kind === kind)).toEqual([{ ...to, kind, amount }]);
+    expect(() => checkClock(run, sleep, received + 5_000)).toThrow();
+    expect(() => checkClock(oldClient, sleep, received)).not.toThrow();
+    const reopened = JSON.parse(JSON.stringify(run)) as VerifiedLife;
+    checkClock(reopened, sleep, received + 30_000);
+    applyLifeInput(reopened, sleep, world, received + 30_000);
+    expect(reopened.clock).toEqual({ day: to.day + 1, minute: TIME.wakeMinute });
+    expect(reopened.real).toBe(received + 30_000);
+  });

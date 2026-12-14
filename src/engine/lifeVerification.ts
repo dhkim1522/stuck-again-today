@@ -1,3 +1,4 @@
+import type { SideJobKind } from '../data/sideJobs.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { RaceChoice } from '../data/weekendRace.ts';
 import type { TIME } from '../data/time.ts';
@@ -31,8 +32,8 @@ export type LifeInput =
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice; storySet?: 5 }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }
-  | { kind: 'recoveryClose' | 'shopShift' | 'budgetWeek'; at: GameTime }
-  | { kind: 'designatedDrive'; at: GameTime }
+  | { kind: 'recoveryClose' | 'budgetWeek'; at: GameTime }
+  | { kind: SideJobKind; at: GameTime; animated?: true }
   | { kind: 'settle'; at: GameTime; expectedCash: number };
 
 export interface LifeEnrollment {

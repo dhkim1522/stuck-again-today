@@ -25,10 +25,10 @@ export interface GameCommands {
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
   race(expectedDay: number, choice: import('../data/weekendRace.ts').RaceChoice): Promise<import('../data/weekendRace.ts').RaceResult | undefined>;
-  drive(expectedDay: number): Promise<ChoiceReceipt | undefined>;
+  drive(expectedDay: number, animated?: boolean): Promise<ChoiceReceipt | undefined>;
   confirmDrive(): Promise<boolean>;
   confirmRecoveryClose(expectedDay: number): Promise<boolean>;
-  recoveryEvening(expectedDay: number, action: RecoveryEvening): Promise<ChoiceReceipt | undefined>;
+  recoveryEvening(expectedDay: number, action: RecoveryEvening, animated?: boolean): Promise<ChoiceReceipt | undefined>;
   dailyStop(expectedDay: number): Promise<ReturnType<typeof import('./dailyPlay.ts').applyDailyStop>>;
   skipToday(expectedDay: number, confirmed: boolean): Promise<SkipTodayResult | undefined>;
 }

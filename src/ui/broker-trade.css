@@ -23,8 +23,13 @@
   display: grid;
   gap: 0;
 }
-.stock-detail .holding-metrics .kv > :first-child { font-size: 16px; line-height: 20px; }
+.stock-detail .holding-metrics .kv > :first-child {
+  font-size: calc(16px * var(--reading-scale, 1));
+  line-height: calc(20px * var(--reading-scale, 1));
+}
 .stock-detail .holding-metrics .kv > :last-child {
+  font-size: calc(18px * var(--reading-scale, 1));
+  line-height: calc(22px * var(--reading-scale, 1));
   text-align: start;
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -37,9 +42,13 @@
   border-radius: var(--ui-radius);
 }
 .stock-news-story { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.stock-news-meta { display: flex; align-items: center; gap: 8px; }
-.stock-news-meta > span:not(.ui-status-badge) { font-size: 15px; line-height: 19px; }
-.stock-news .newsrow .tt { white-space: normal; word-break: keep-all; }
+.stock-news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.stock-news-meta > span:not(.ui-status-badge) {
+  font-size: calc(15px * var(--reading-scale, 1));
+  line-height: calc(19px * var(--reading-scale, 1));
+  overflow-wrap: anywhere;
+}
+.stock-news .newsrow .tt { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .stock-news .newsrow > .icon { color: var(--sub); }
 .stock-detail > .acts .act { border-radius: var(--ui-radius); }
 

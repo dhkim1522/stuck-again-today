@@ -41,4 +41,4 @@
 - [PR #239](https://github.com/dhkim1522/stuck-again-today/pull/239) 병합 578b4cd. 검수본을 [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) 버전 63dc947f-59f0-4d38-a245-b0303f284909로 배포했다. 서버와 테스트판은 그대로다. 공개 297개 파일의 SHA-256이 일치한다.
 - 독립 검수자가 같은 빌드의 360×780에서 일정·생활 이벤트·복구 코드·구매 실패 복구·착용과 계정 초점을 확인했다. [구매](../../docs/screens/game-2.0/ui-polish/360-shop.png) · [복사 실패](../../docs/screens/game-2.0/ui-polish/360-copy.png) · [약속](../../docs/screens/game-2.0/ui-polish/360-life.png)
 - 공개판 첫 동시 검사에서 기본 화면 검사가 로비 대기 중 빈 화면으로 끝났다. 단독 재실행은 두 크기 모두 58건과 확인창 비교 4쌍을 통과했다. 원인은 확정하지 못했다. 별도 공개판 검사에서 복사 실패·재시도, 빈 일정·약속, 상점·구매·옷장, 알림·주문·분봉을 통과했다. 근거는 out/qa/verify.log, public.log, pubaccount.log, pubux.log, pubshop.log다.
-- 후속 범위는 좁은 화면 글자 크기 비교안에 대한 선택이다. 실제 승인이 오면 390px 기존 크기와 금액색을 유지하고 320·360px에서 긴 이름과 날짜가 겹치지 않는지 확인한다.
+- 후속 4개 과제는 [작은 화면의 글자와 간격](reading-scale.md)에 승인과 검수 결과를 기록했다.

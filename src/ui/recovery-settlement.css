@@ -18,6 +18,6 @@
 }
 
 .recovery-settlement h3 { font-size: 1rem; }
-.recovery-settlement p { color: var(--sub); font-size: .8125rem; }
+.recovery-settlement p { color: var(--sub); font-size: calc(.8125rem * var(--reading-scale, 1)); }
 .recovery-settlement dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 8px; }
 .recovery-settlement dd { margin: 0; text-align: end; font-weight: 750; font-variant-numeric: tabular-nums; }

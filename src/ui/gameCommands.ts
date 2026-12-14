@@ -25,7 +25,11 @@ export interface GameCommands {
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
   race(expectedDay: number, choice: import('../data/weekendRace.ts').RaceChoice): Promise<import('../data/weekendRace.ts').RaceResult | undefined>;
+  beginSideJob(kind: import('../data/sideJobs.ts').SideJobKind, expectedDay: number): Promise<boolean>;
+  checkpointSideJob(elapsedMs: number): Promise<boolean>;
+  finishSideJob(elapsedMs: number): Promise<ChoiceReceipt | undefined>;
   drive(expectedDay: number, animated?: boolean): Promise<ChoiceReceipt | undefined>;
+  confirmShop(): Promise<boolean>;
   confirmDrive(): Promise<boolean>;
   confirmRecoveryClose(expectedDay: number): Promise<boolean>;
   recoveryEvening(expectedDay: number, action: RecoveryEvening, animated?: boolean): Promise<ChoiceReceipt | undefined>;

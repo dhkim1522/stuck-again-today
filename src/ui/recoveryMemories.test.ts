@@ -58,3 +58,12 @@ it('유예 중 종료와 실제 해소, 미납만 해소한 경우와 정상 결
   expect(recoveryTimeline(history('normal'))).toEqual([]);
   expect(recoveryTimeline(undefined)).toEqual([]);
 });
+
+it('보수 없이 끝낸 근무는 일대기에 완료 횟수만 남긴다', () => {
+  const state = history('normal', event('designatedDrive', '2026-02-03', 0, 29),
+    event('shopShift', '2064-07-12', 0));
+  expect(recoveryTimeline(state).map(({ text }) => text)).toEqual([
+    '퇴근 뒤 대리운전을 1번 마쳤다.',
+    '동네 가게 마감을 1번 마쳤다.',
+  ]);
+});

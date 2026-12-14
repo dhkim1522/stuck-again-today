@@ -43,6 +43,8 @@ export interface LedgerEntry {
   card?: string;
   note?: string;
   saved?: number;
+  startMinute?: number;
+  elapsedMs?: number;
   wardrobeItem?: WardrobeShopItemId;
   /** 매도: 판 손익 (원, 매도 값 − 평균 매수 단가 × 수량). 이 칸이 생기기 전 기록에는 없다 */
   pnl?: number;

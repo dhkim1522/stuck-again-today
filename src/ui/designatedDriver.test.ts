@@ -108,3 +108,68 @@ it('22시 59분 출발 저장은 재접속 때 남은 장면만 찾고 2배속�
   expect(now(reopened, real + 31_000)).toEqual({ ...receipt!.to, minute: receipt!.to.minute + 2 });
   expect(reopened.account.ledger.filter(entry => entry.kind === 'designatedDrive')).toHaveLength(1);
 });
+
+it.each([
+  [0, 0], [59, 0], [60, 20_000], [119, 20_000], [120, 40_000], [240, 80_000],
+])('새 근무는 시작 분부터 %i분을 확정하고 %i원 영수증을 한 번 저장한다', async (minutes, cash) => {
+  const { game, from, write } = session();
+  from.minute += 0.625;
+  game.seen.push(`settle:${from.day}`);
+  const initialCash = game.account.cash;
+  expect(await game.commands!.beginSideJob('designatedDrive', from.day)).toBe(true);
+  expect(game.account.cash).toBe(initialCash);
+  expect(game.activeSideJob?.from.minute).toBe(TIME.afterClose);
+  expect(await game.commands!.beginSideJob('designatedDrive', from.day)).toBe(false);
+  expect(goToSleep(game)).toBeUndefined();
+  const elapsedMs = minutes * 125;
+  expect(await game.commands!.checkpointSideJob(elapsedMs)).toBe(true);
+  expect(await game.commands!.finishSideJob(30_001)).toBeUndefined();
+  expect(now(game, real + 3_600_000)).toEqual(from);
+  const saved = write.mock.lastCall![1];
+  const { play } = saved as typeof saved & { play: ReturnType<typeof import('./game.ts').playState> };
+  const reopened = { ...game, ...structuredClone(play), account: structuredClone(saved.account) };
+  playingSession(reopened, saved, vi.fn(), write);
+  const [receipt, duplicate] = await Promise.all([reopened.commands!.finishSideJob(elapsedMs), reopened.commands!.finishSideJob(elapsedMs)]);
+  expect(duplicate).toBeUndefined();
+  expect(receipt).toMatchObject({ minutes, cash, to: { day: from.day, minute: minutes ? TIME.afterClose + minutes : from.minute } });
+  expect(reopened.account.cash).toBe(initialCash + cash);
+  expect(reopened.activeSideJob).toBeUndefined();
+  expect(reopened.account.ledger.filter(e => e.kind === 'designatedDrive')).toHaveLength(1);
+  const { pendingDriveReceipt } = await import('./game.ts');
+  expect(pendingDriveReceipt(reopened)).toEqual(receipt);
+  expect(isChapterProgress(write.mock.lastCall![1])).toBe(true);
+  expect(await reopened.commands!.confirmDrive()).toBe(true);
+  expect(await reopened.commands!.beginSideJob('designatedDrive', from.day)).toBe(false);
+});
+
+it('퇴근 저장 충돌로 마지막 체크포인트가 복구되면 다음 접속에서 한 번만 정산한다', async () => {
+  const { game, from, write, onProblem } = session(3);
+  game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  game.seen.push(`settle:${from.day}`);
+  expect(await game.commands!.beginSideJob('designatedDrive', from.day)).toBe(true);
+  expect(await game.commands!.checkpointSideJob(7_500)).toBe(true);
+  const committed = write.mock.lastCall![1];
+  expect(await game.commands!.finishSideJob(15_000)).toBeUndefined();
+  expect(onProblem).toHaveBeenCalledWith('conflict');
+  expect(game.activeSideJob?.elapsedMs).toBe(7_500);
+  expect(game.account.ledger.some(e => e.kind === 'designatedDrive')).toBe(false);
+
+  const store = await import('./chapterStore.ts');
+  const { resumeChapterStage } = await import('./chapterPlay.ts');
+  const load = vi.spyOn(store, 'loadChapter').mockResolvedValue({ ok: true, progress: committed });
+  const save = vi.spyOn(store, 'saveChapter').mockImplementation(async (_cursor, progress) => ({ ok: true, progress }));
+  vi.mocked(Date.now).mockReturnValue(real + 604_800_000);
+  const resumed = await resumeChapterStage(vi.fn(), undefined, true);
+  if (!resumed.ok || resumed.stage?.phase !== 'playing') throw Error('근무 복구 실패');
+  const restored = resumed.stage.game;
+  expect(now(restored)).toEqual(from);
+  expect(restored.activeSideJob?.elapsedMs).toBe(7_500);
+  const receipt = await restored.commands!.finishSideJob(7_500);
+  expect(receipt).toMatchObject({ minutes: 60, cash: 20_000 });
+  load.mockResolvedValue({ ok: true, progress: save.mock.lastCall![1] });
+  const readAgain = await resumeChapterStage(vi.fn(), undefined, true);
+  if (!readAgain.ok || readAgain.stage?.phase !== 'playing') throw Error('영수증 복구 실패');
+  const { pendingDriveReceipt } = await import('./game.ts');
+  expect(pendingDriveReceipt(readAgain.stage.game)).toEqual(receipt);
+  expect(readAgain.stage.game.account.ledger.filter(e => e.kind === 'designatedDrive')).toHaveLength(1);
+});

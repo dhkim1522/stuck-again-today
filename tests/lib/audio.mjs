@@ -45,7 +45,7 @@ export function observeAudio() {
         bus: busIds.get(bus),
         scene: document.querySelector('.weekend-race')?.dataset.phase ??
           (document.querySelector('.shift-scene[data-side-job=designatedDrive], .designated-drive-scene') ? 'drive' :
-            document.querySelector('.designated-drive-result') ? 'drive-receipt' : undefined),
+            document.querySelector('.side-job-completion[data-side-job=designatedDrive]') ? 'drive-receipt' : undefined),
         at: performance.now(),
         hidden: document.hidden,
         clock: this.context.currentTime,

@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { checkSideJobIcon, checkSideJobReceipt, sideJobReceipt } from './side-job-receipt.mjs';
 import { checkLayout } from './ui-layout.mjs';
-import { observeShift, verifyReducedShift } from './shift-play.mjs';
+import {
+  holdShiftClock, observeShift, resetShiftClock, runShiftClock, setShiftElapsed,
+  verifyShiftCompletion, verifyShiftProgress, waitForShiftFrame,
+} from './shift-play.mjs';
 
 const ages = [29, 35, 45, 55, 67];
 const evening = '.evening-life-panel[role="dialog"]';
@@ -114,33 +118,48 @@ export async function playRecoveryLifetime({
   await jump(eveningDay, 20 * 60 + 4, true);
   await click(lifeButton, () => dismissIntervening(true));
   const offer = await visibleText(shiftSelector);
-  assert.match(offer, /가게 마감 돕기[\s\S]*(?:2시간|120분) · \+8만 원/);
+  assert.match(offer, /가게 마감 돕기[\s\S]*자정까지 · 시급 20,000원/);
+  await checkSideJobIcon(chrome, shiftSelector + ' .evening-life-icon', 'shopShift');
   await shot('67-evening-choice');
   await tap('부업', evening);
   await click(shiftSelector);
   await poll(() => exists(evening + ' .evening-life-detail'), '67세 가게 마감 상세');
-  assert.match(await visibleText(evening + ' .evening-life-detail'), /20:04\s*→\s*22:04[\s\S]*\+80,000원/);
+  assert.match(await visibleText(evening + ' .evening-life-detail'), /20:04\s*→\s*자정[\s\S]*20,000원/);
+  await checkSideJobIcon(chrome, evening + ' .evening-life-detail .evening-life-icon', 'shopShift');
   await shot('67-shift-detail');
-  const shiftReceipt = '.recovery-evening-result[data-recovery-action=shopShift]';
+  const shiftReceipt = sideJobReceipt('shopShift');
+  await holdShiftClock(chrome);
   await observeShift(chrome, 'shopShift', shiftReceipt);
   await click(evening + ' .evening-life-start');
-  const shiftTiming = await verifyReducedShift({
+  const options = {
     browser: chrome,
     waitFor: (expression, label) => poll(() => chrome.eval(expression), label),
-    kind: 'shopShift',
-  });
-  assert.match(await visibleText('.recovery-evening-result'), /가게 마감을 마쳤어요\.[\s\S]*\+80,000원/);
-  await shot('67-shift-result');
+    kind: 'shopShift', from: 20 * 60 + 4,
+  };
+  const minutes = 236;
+  await waitForShiftFrame({ ...options, minutes: 0 });
+  await runShiftClock(chrome);
+  await verifyShiftProgress(options, { reduced: true });
+  await setShiftElapsed(chrome, (minutes - 1) * 125);
+  await waitForShiftFrame({ ...options, minutes: minutes - 1 });
+  await shot('67-shift-midnight');
+  await setShiftElapsed(chrome, minutes * 125);
+  const shiftTiming = await verifyShiftCompletion(options);
+  await resetShiftClock(chrome);
   const worked = await progress();
   const shifts = worked.recovery.events.filter(event => event.kind === 'shopShift');
   assert.equal(shifts.length, 1);
   assert.deepEqual({ age: shifts[0].age, amount: shifts[0].amount, date: shifts[0].date, minute: shifts[0].minute },
-    { age: 67, amount: 80_000, date: worked.date, minute: 22 * 60 + 4 });
+    { age: 67, amount: 60_000, date: worked.date, minute: 24 * 60 });
   assert.equal(worked.shiftPayments.length, 1);
-  assert.equal(worked.shiftPayments[0].amount, 80_000);
+  assert.equal(worked.shiftPayments[0].amount, 60_000);
+  assert.equal(worked.shiftPayments[0].startMinute, 20 * 60 + 4);
+  assert.equal(worked.shiftPayments[0].elapsedMs, minutes * 125);
   assert.equal(worked.runId, first.runId);
   assert.ok(!await exists(shiftSelector), '같은 저녁에 근무를 다시 고를 수 없다.');
-  await tap('확인', evening);
+  await checkSideJobReceipt(chrome, 'shopShift', shifts[0], minutes);
+  await shot('67-shift-result');
+  await tap('확인', shiftReceipt);
   console.log('  completed one recorded 67-year-old shift', shifts[0]);
 
   await jump(worked.deadline.day, worked.deadline.minute + 1);
@@ -157,7 +176,7 @@ export async function playRecoveryLifetime({
   assert.deepEqual(memoir.map(entry => entry.age), ages.map(age => age + '세'));
   const retired = memoir.at(-1);
   assert.deepEqual(retired.lines.filter(row => row.text.includes('가게 마감')),
-    [{ text: '동네 가게 마감을 1번 마치고 80,000원을 받았다.', date: shifts[0].date }]);
+    [{ text: '동네 가게 마감을 1번 마치고 60,000원을 받았다.', date: shifts[0].date }]);
   assert.ok(retired.status?.trim());
   await chrome.eval("document.querySelector('.life-ending-recovery-status').scrollIntoView({ block: 'end' })");
   await shot('67-memoir');

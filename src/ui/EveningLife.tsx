@@ -1,17 +1,19 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import shopIcon from '../assets/evening/shop.svg';
 import savingsIcon from '../assets/evening/savings.svg';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { RECOVERY } from '../data/recovery.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
+import { SIDE_JOB_COPY } from '../data/sideJobs.ts';
+import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
 import { epochDayToDate } from '../engine/calendar.ts';
 import { advance, formatMinute, type GameTime } from '../engine/clock.ts';
-import type { RecoveryEvening as RecoveryAction, RecoveryEvent } from '../engine/recovery.ts';
+import type { RecoveryEvening as RecoveryAction } from '../engine/recovery.ts';
 import { Icon } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
-import { signedWon, won } from './format.ts';
+import { won } from './format.ts';
 import { usePanelSound } from './panelSound.ts';
+import { activityDuration, SideJobIcon } from './SideJobCompletion.tsx';
 import { ActionButton, IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
 import './evening-life.css';
 
@@ -24,12 +26,11 @@ const tabs = [
 ] as const;
 type EveningTab = typeof tabs[number]['id'];
 
+const hourlyPay = `${won(SIDE_JOB_WAGES.hourlyPay)}원`;
 const activities = {
   shopShift: {
     title: RECOVERY_COPY.shopShift.title,
     tab: 'jobs',
-    minutes: RECOVERY.shiftMinutes,
-    effect: `+${won(RECOVERY.shiftPay / 10_000)}만 원`,
     start: RECOVERY_COPY.shopShift.title,
   },
   budgetWeek: {
@@ -42,8 +43,6 @@ const activities = {
   designatedDrive: {
     title: DESIGNATED_DRIVER.label,
     tab: 'jobs',
-    minutes: DESIGNATED_DRIVER.minutes,
-    effect: signedWon(DESIGNATED_DRIVER.pay),
     start: DESIGNATED_DRIVER.offer,
   },
 } as const;
@@ -58,26 +57,16 @@ function budgetDates(start: number, full = false) {
   return `${monthDay.format(first)}~${end}`;
 }
 
-function duration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return [hours && `${hours}시간`, remainder && `${remainder}분`].filter(Boolean).join(' ');
-}
-
 function ActivityIcon({ action }: { action: EveningAction }) {
-  return <span className="evening-life-icon" aria-hidden="true">
-    {action === 'designatedDrive'
-      ? <Icon name="bag" />
-      : <img src={action === 'shopShift' ? shopIcon : savingsIcon} alt="" />}
-  </span>;
+  if (action !== 'budgetWeek') return <SideJobIcon kind={action} className="evening-life-icon" />;
+  return <span className="evening-life-icon" aria-hidden="true"><img src={savingsIcon} alt="" /></span>;
 }
 
 function ActivityDetail({ action, time, planStart }: { action: EveningAction; time: GameTime; planStart: number }) {
   const activity = activities[action];
   const saving = action === 'budgetWeek';
   const subtitle = saving ? budgetDates(planStart) : action === 'shopShift' ? RECOVERY_COPY.shopShift.place : DESIGNATED_DRIVER.call;
-  const effect = saving ? `${won(RECOVERY.dailySaving)}원` :
-    signedWon(action === 'shopShift' ? RECOVERY.shiftPay : DESIGNATED_DRIVER.pay);
+  const endsAt = saving ? formatMinute(advance(time, RECOVERY.budgetMinutes).minute) : SIDE_JOB_COPY.closingTime;
   return <>
     <div className="evening-life-detail-top">
       <ActivityIcon action={action} />
@@ -87,21 +76,22 @@ function ActivityDetail({ action, time, planStart }: { action: EveningAction; ti
       </div>
     </div>
     <dl className="evening-life-facts">
-      <div><dt>시간</dt><dd>{formatMinute(time.minute)} → {formatMinute(advance(time, activity.minutes).minute)}</dd></div>
-      <div><dt>{saving ? '하루 절약액' : '보수'}</dt><dd>{effect}</dd></div>
+      <div><dt>시간</dt><dd>{formatMinute(time.minute)} → {endsAt}</dd></div>
+      <div><dt>{saving ? '하루 절약액' : '시급'}</dt><dd>{saving ? `${won(RECOVERY.dailySaving)}원` : hourlyPay}</dd></div>
       {saving && <>
         <div><dt>{RECOVERY.budgetDays}일간 절약액</dt><dd>{won(RECOVERY.budgetDays * RECOVERY.dailySaving)}원</dd></div>
         <div><dt>절약 기간</dt><dd>{RECOVERY_COPY.budgetWeek.racePreview}</dd></div>
       </>}
     </dl>
+    {!saving && <p className="evening-life-pay-guide">{SIDE_JOB_COPY.payGuide}</p>}
   </>;
 }
 
-export function EveningLife({ actions, time, planStart, result, budgetStart, pending, onStart, onClose }: {
+export function EveningLife({ actions, time, planStart, budgetComplete, budgetStart, pending, onStart, onClose }: {
   actions: readonly EveningAction[];
   time: GameTime;
   planStart: number;
-  result?: RecoveryEvent;
+  budgetComplete: boolean;
   budgetStart?: number;
   pending: boolean;
   onStart: (action: EveningAction) => void;
@@ -114,7 +104,7 @@ export function EveningLife({ actions, time, planStart, result, budgetStart, pen
   const id = useId();
   const { cue } = usePanelSound();
   const detail = selected && (pending || actions.includes(selected)) ? selected : null;
-  const completed = !pending && !!result;
+  const completed = !pending && budgetComplete;
   const tabLabel = tabs.find(item => item.id === (detail ? activities[detail].tab : tab))!.label;
   const close = () => { if (!pending) onClose(completed); };
   const pickTab = (next: EveningTab) => {
@@ -167,12 +157,10 @@ export function EveningLife({ actions, time, planStart, result, budgetStart, pen
         <h2>{completed ? '완료' : detail ? tabLabel : '오늘의 생활'}</h2>
         <IconButton icon="x" label="닫기" disabled={pending} onClick={close} />
       </header>
-      {completed && result ? <div className="evening-life-completion">
-        <div className="recovery-evening-result" data-recovery-action={result.kind} role="status">
-          <ActivityIcon action={result.kind === 'shopShift' ? 'shopShift' : 'budgetWeek'} />
-          {result.kind === 'shopShift'
-            ? <div><strong>{RECOVERY_COPY.shopShift.done}</strong><span>{signedWon(result.amount)}</span></div>
-            : <div><strong>{RECOVERY_COPY.budgetWeek.done}</strong>{budgetStart !== undefined && <span>{budgetDates(budgetStart, true)}</span>}</div>}
+      {completed ? <div className="evening-life-completion">
+        <div className="recovery-evening-result" data-recovery-action="budgetWeek" role="status">
+          <ActivityIcon action="budgetWeek" />
+          <div><strong>{RECOVERY_COPY.budgetWeek.done}</strong>{budgetStart !== undefined && <span>{budgetDates(budgetStart, true)}</span>}</div>
         </div>
         <ActionButton className="evening-life-start evening-life-confirm" variant="primary" onClick={close}>확인</ActionButton>
       </div> : detail ? (
@@ -210,7 +198,11 @@ export function EveningLife({ actions, time, planStart, result, budgetStart, pen
               <ActivityIcon action={action} />
               <span className="evening-life-row-text">
                 <strong id={`${id}-${action}`}>{activity.title}</strong>
-                <span className="evening-life-meta">{duration(activity.minutes)} · <span>{activity.effect}</span></span>
+                {action === 'budgetWeek' ? (
+                  <span className="evening-life-meta">{activityDuration(activities.budgetWeek.minutes)} · <span>{activities.budgetWeek.effect}</span></span>
+                ) : (
+                  <span className="evening-life-meta">{SIDE_JOB_COPY.closingGuide} · <span>시급 {hourlyPay}</span></span>
+                )}
               </span>
               <Icon name="r" size={20} />
             </ActionButton>;

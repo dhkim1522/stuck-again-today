@@ -29,3 +29,49 @@
 .shift-scene[data-side-job="shopShift"] img {
   image-rendering: pixelated;
 }
+
+.shift-scene__actions {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 14px;
+  inset-block-end: max(18px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: calc(15px * var(--reading-scale, 1));
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.shift-scene__elapsed,
+#stage .shift-scene__clock-out {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: auto;
+  min-height: var(--ui-touch);
+  padding: 4px 10px;
+  border-radius: var(--ui-radius);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.shift-scene__elapsed {
+  min-width: 142px;
+  border: 1px solid #69748b;
+  background: var(--hud);
+}
+
+#stage .shift-scene__clock-out {
+  flex: none;
+  min-width: 112px;
+  box-shadow: none;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+#stage .shift-scene__clock-out:active { background: #ffe5ae; }
+#stage .shift-scene__clock-out[aria-disabled="true"] {
+  background: var(--line);
+  color: var(--dim);
+}

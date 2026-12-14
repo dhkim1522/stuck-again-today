@@ -25,7 +25,7 @@ export function applyRecoveryClose(game: Game, expectedDay: number) {
 }
 
 export function canChooseRecoveryEvening(game: Game, at: GameTime, action: RecoveryEvening): boolean {
-  return !!game.life && !game.designatedDrive && !game.confirmingDesignatedDrive &&
+  return !!game.life && !game.activeSideJob && game.pendingShopDay === undefined && !game.designatedDrive && !game.confirmingDesignatedDrive &&
     !game.weekendVisit?.race && settleSeen(game, at) &&
     canTakeRecoveryEvening(game.account, game.world, at, game.life.deadline, action);
 }
@@ -67,7 +67,7 @@ export function recoveryMorning(game: Game, at: GameTime): string | undefined {
   const yesterday = game.world.calendar.dateOf(at.day - 1);
   const event = game.account.recovery?.events.find(e => e.date === yesterday &&
     (e.kind === 'shopShift' || e.kind === 'designatedDrive'));
-  if (event) return event.kind === 'shopShift' ? RECOVERY_COPY.shopShift.nextMorning : RECOVERY_COPY.designatedDriveMorning;
+  if (event && event.amount > 0) return event.kind === 'shopShift' ? RECOVERY_COPY.shopShift.nextMorning : RECOVERY_COPY.designatedDriveMorning;
 }
 
 export function sameEveningResult(game: Game, at: GameTime) {

@@ -11,8 +11,12 @@ export const recoveryStoryCopy = {
     saving: '하루씩 지출을 줄이자 생활비가 조금씩 내려갔다.',
   },
   timeline: {
-    designatedDrive: (count: number, total: string) => `퇴근 뒤 대리운전을 ${count}번 마치고 ${total}을 받았다.`,
-    shopShift: (count: number, total: string) => `동네 가게 마감을 ${count}번 마치고 ${total}을 받았다.`,
+    designatedDrive: (count: number, total?: string) => total
+      ? `퇴근 뒤 대리운전을 ${count}번 마치고 ${total}을 받았다.`
+      : `퇴근 뒤 대리운전을 ${count}번 마쳤다.`,
+    shopShift: (count: number, total?: string) => total
+      ? `동네 가게 마감을 ${count}번 마치고 ${total}을 받았다.`
+      : `동네 가게 마감을 ${count}번 마쳤다.`,
     saving: (total: string) => `지출을 줄여 생활비 ${total}을 아꼈다.`,
     budgetWeek: '지출을 줄여 보기로 했다.',
     grace: '밀린 생활비가 남아 결산을 더 지켜보기로 했다.',

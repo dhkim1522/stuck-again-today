@@ -5,7 +5,7 @@ import { now, touch, type Game } from './game.ts';
 import { settleSeen } from './popups.ts';
 
 export function canDriveTonight(game: Game, at: GameTime): boolean {
-  return !!game.life && !game.designatedDrive && !game.confirmingDesignatedDrive &&
+  return !!game.life && !game.activeSideJob && game.pendingShopDay === undefined && !game.designatedDrive && !game.confirmingDesignatedDrive &&
     settleSeen(game, at) && canTakeDesignatedDrive(game.account, at, game.life.deadline);
 }
 

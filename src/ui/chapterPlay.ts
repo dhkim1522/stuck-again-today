@@ -18,7 +18,9 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
-import { designatedDriveReceipt } from '../engine/designatedDriver.ts';
+import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
+import { canStartHourlyJob, completeHourlyJob } from '../engine/hourlySideJob.ts';
+import { settleSeen } from './popups.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
 import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
@@ -33,7 +35,7 @@ import { applyOrder } from './gameCommands.ts';
 import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { applyDailyStop } from './dailyPlay.ts';
 import { applySkipToday } from './skipToday.ts';
-import { commitLifeDecision, newGame, now, pendingSideJobScene, playState, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
+import { commitLifeDecision, newGame, now, pendingDriveReceipt, pendingSideJobScene, playState, touch, CHAPTER_SPEEDS, TEST_SPEEDS, type Game } from './game.ts';
 
 type PlayState = ReturnType<typeof playState>;
 export type ChapterProblem = StoreFailure['reason'] | 'unsupportedChapter';
@@ -66,13 +68,31 @@ function validPlay(p: Partial<PlayState> | undefined, account: Game['account']):
   const validDrive = drive === undefined || (() => {
     if (!at(drive) || drive.minute < TIME.afterClose || drive.minute >= DESIGNATED_DRIVER.cutoffMinute ||
       !clock?.game || p?.weekendVisit?.race) return false;
-    const { to } = designatedDriveReceipt(drive);
+    const receipt = pendingDriveReceipt({ designatedDrive: drive, pendingDriveElapsedMs: p?.pendingDriveElapsedMs });
+    if (!receipt) return false;
+    const { to, cash } = receipt;
     return compareTime(to, clock.game) <= 0 && compareTime(to, account.at) <= 0 &&
       (drive.day < (account.days[0]?.day ?? startDay) ||
         account.ledger.some(entry => entry.kind === 'designatedDrive' &&
-          entry.amount === DESIGNATED_DRIVER.pay && compareTime(entry, to) === 0));
+          entry.elapsedMs === p?.pendingDriveElapsedMs && entry.amount === cash && compareTime(entry, to) === 0));
   })();
-  return !!p && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
+  const active = p?.activeSideJob;
+  const validActive = active === undefined || (!!active && (active.kind === 'designatedDrive' || active.kind === 'shopShift') &&
+    !!clock && at(clock.game) && at(active.from) && active.from.day === clock.game.day &&
+    active.from.minute === Math.floor(clock.game.minute) && active.from.minute < DESIGNATED_DRIVER.cutoffMinute &&
+    active.from.day < startDay + (account.lifeEventDays ?? 0) - 1 && account.days.at(-1)?.day === active.from.day && !!hourlyJobReceipt(clock.game, active.elapsedMs) &&
+    !drive && !p?.weekendVisit?.race && Array.isArray(p?.seen) && p.seen.includes('settle:' + active.from.day) &&
+    account.at.day === active.from.day && compareTime(account.at, clock.game) === 0 &&
+    !account.ledger.some(e => e.day === active.from.day && ['budgetWeek', 'designatedDrive', 'shopShift'].includes(e.kind)) &&
+    (active.kind === 'shopShift' ? account.lifeEventAge === 67 && account.retired && !!account.recovery :
+      !account.retired && account.lifeEventAge !== undefined && account.lifeEventAge >= 29 && account.lifeEventAge <= 55 &&
+      !(account.lifeEventAge === 29 && active.from.day === startDay)));
+  const pendingShop = p?.pendingShopDay;
+  const validShop = pendingShop === undefined || (!drive && !active && Number.isSafeInteger(pendingShop) &&
+    pendingShop >= startDay && pendingShop <= account.at.day && account.lifeEventAge === 67 &&
+    (pendingShop < (account.days[0]?.day ?? startDay) || !!account.ledger.some(e =>
+      e.kind === 'shopShift' && e.day === pendingShop && e.elapsedMs !== undefined)));
+  return !!p && !!validActive && validShop && typeof p.name === 'string' && p.name.trim().length > 0 && !!clock &&
     (clock.msPerMinute === undefined || clock.msPerMinute === TIME.chapterMsPerGameMinuteAt1x) &&
     at(clock.game) && Number.isFinite(clock.real) && clock.real > 0 && validSpeed &&
     strings(p.seen) && !!p.guide && strings(p.guide.seen) && Number.isSafeInteger(p.guide.opens) &&
@@ -85,7 +105,7 @@ function validPlay(p: Partial<PlayState> | undefined, account: Game['account']):
     (!p.weekendVisit || (at(p.weekendVisit.from) && Number.isFinite(p.weekendVisit.fromTotal) &&
       Object.hasOwn(WEEKEND_PLACES, p.weekendVisit.weekendPlace) &&
       (p.weekendVisit.weekendPlace !== 'racecourse' || validRaceResult(p.weekendVisit.race)))) &&
-    validDrive && validRecoveryClose &&
+    validDrive && (drive !== undefined || p.pendingDriveElapsedMs === undefined) && validRecoveryClose &&
     (!p.lastSeen || (at(p.lastSeen.at) && Number.isFinite(p.lastSeen.total))) &&
     (!p.dailyArrival || (at(p.dailyArrival.at) &&
       ['settlement', 'news', 'card', 'story'].includes(p.dailyArrival.kind) &&
@@ -201,18 +221,18 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   game.recordTime = input => { nextInput = input; };
   let committedPlay = structuredClone(playState(game));
 
-  function canAct(at = now(game)) {
+  function canAct(at = now(game), working = false) {
     return !stopped && pendingTransitions === 0 && current.phase === 'playing' &&
-      !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game) &&
+      (!game.activeSideJob || working) && game.pendingShopDay === undefined && !game.designatedDrive && !game.confirmingDesignatedDrive && !pendingSideJobScene(game) &&
       (!game.life || compareTime(at, game.life.deadline) < 0);
   }
 
   // 클릭 시점에 초안을 적용하고 그 순서대로 저장한다. 쓰기 완료를 기다린 뒤 예전 초안을
   // 덮어쓰면 그 사이 발생한 틱·다음 선택·열람 기록을 잃게 된다.
   async function commitCommand<T extends { ok: boolean }>(
-    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, newFacts: readonly LifeFact[] | ((result: T) => readonly LifeFact[]) = [],
+    apply: (draft: Game) => T | undefined, record: (result: T) => LifeInput | undefined, newFacts: readonly LifeFact[] | ((result: T) => readonly LifeFact[]) = [], working = false,
   ): Promise<T | undefined> {
-    if (!canAct()) return;
+    if (!canAct(now(game), working)) return;
     let draft: Game;
     let result: T | undefined;
     try {
@@ -280,6 +300,49 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         });
       return result?.race;
     },
+    async beginSideJob(kind, expectedDay) {
+      const result = await commitCommand(draft => {
+        const at = now(draft);
+        if (at.day !== expectedDay || !draft.life || draft.weekendVisit?.race || !settleSeen(draft, at)) return;
+        sync(draft.account, draft.world, at);
+        if (!canStartHourlyJob(draft.account, draft.world, at, draft.life.deadline, kind)) return;
+        draft.activeSideJob = { kind, from: { ...at, minute: Math.floor(at.minute) }, elapsedMs: 0 };
+        draft.clock = { ...draft.clock, game: at, real: Date.now() };
+        return { ok: true, at };
+      }, ({ at }) => ({ kind: 'beginSideJob', at, job: kind }));
+      return !!result;
+    },
+    async checkpointSideJob(elapsedMs) {
+      const job = game.activeSideJob;
+      if (!job || !canAct(now(game), true) || elapsedMs < job.elapsedMs || !hourlyJobReceipt(game.clock.game, elapsedMs)) return false;
+      if (elapsedMs === job.elapsedMs) return true;
+      game.activeSideJob = { ...job, elapsedMs };
+      return game.persist!();
+    },
+    async finishSideJob(elapsedMs) {
+      const result = await commitCommand(draft => {
+        const job = draft.activeSideJob;
+        const at = draft.clock.game;
+        if (!job || !draft.life || elapsedMs < job.elapsedMs) return;
+        const receipt = completeHourlyJob(draft.account, draft.world, at, draft.life.deadline, job.kind, elapsedMs);
+        if (!receipt) return;
+        draft.activeSideJob = undefined;
+        if (job.kind === 'designatedDrive') {
+          draft.designatedDrive = at;
+          draft.pendingDriveElapsedMs = elapsedMs;
+        } else draft.pendingShopDay = at.day;
+        draft.clock = { ...draft.clock, game: receipt.to, real: Date.now() };
+        sync(draft.account, draft.world, receipt.to);
+        touch(draft, receipt.to);
+        return { ok: true, at, receipt };
+      }, ({ at }) => ({ kind: 'finishSideJob', at, elapsedMs }), [], true);
+      return result?.receipt;
+    },
+    async confirmShop() {
+      if (game.pendingShopDay === undefined) return false;
+      game.pendingShopDay = undefined;
+      return game.persist!();
+    },
     async drive(expectedDay, animated) {
       const result = await commitCommand(draft => applyDesignatedDrive(draft, expectedDay),
         ({ receipt }) => ({ kind: 'designatedDrive', at: receipt.from, ...(animated && { animated: true }) }));
@@ -289,6 +352,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       if (!game.designatedDrive || game.confirmingDesignatedDrive) return false;
       game.confirmingDesignatedDrive = true;
       game.designatedDrive = undefined;
+      game.pendingDriveElapsedMs = undefined;
       try {
         return await game.persist!();
       } finally {
@@ -420,7 +484,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
   }
   function advance() {
     const at = now(game);
-    if (game.designatedDrive || game.confirmingDesignatedDrive || unreadBankruptcyClose(game, at)) {
+    if (game.activeSideJob || game.pendingShopDay !== undefined || game.designatedDrive || game.confirmingDesignatedDrive || unreadBankruptcyClose(game, at)) {
       return Promise.resolve({ ok: false, reason: 'wrongPhase' } as const);
     }
     includeCardChoices();

@@ -45,7 +45,7 @@ export const RECOVERY_COPY = {
   shopShift: {
     title: '가게 마감 돕기',
     place: '동네 가게',
-    done: '가게 마감을 마쳤어요.',
+    receiptTitle: '가게 마감 완료',
     nextMorning: '어젯밤 가게 마감을 마치고 받은 돈을 확인했다.',
   },
   budgetWeek: {

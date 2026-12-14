@@ -1,0 +1,15 @@
+{
+  "assets": [
+    {
+      "path": "src/assets/evening/driver.svg",
+      "kind": "ui-icon",
+      "dimensions": "32x32",
+      "display": "32x32 centered in 44x44 navy box",
+      "frames": 1,
+      "transparency": true,
+      "source": { "kind": "original", "tool": "hand-authored geometric SVG", "reference": "src/assets/evening/shop.svg", "license": "project asset; no external source" },
+      "technical_checks_passed": true,
+      "in_game_validation": "passed: Chromium 320x568 and 390x844, list, detail, receipt"
+    }
+  ]
+}

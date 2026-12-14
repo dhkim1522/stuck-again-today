@@ -6,6 +6,7 @@ import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import { settleWeekendRace } from '../../src/engine/weekendRace.ts';
+import { completeHourlyJob } from '../../src/engine/hourlySideJob.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { completeRecoveryEvening, initializeRecovery } from '../../src/engine/recovery.ts';
@@ -119,6 +120,28 @@ for (const market of lifeMarkets) {
     await accept({ kind, at });
     assert.equal((await send({ kind, at }, seq)).status, 200);
     assert.equal((await send({ kind, at: receipt.to })).status, 422);
+    sync(a, world, receipt.to);
+  }
+  if (a.recovery && chapter === 5) {
+    const at = { day: entryDay + 1, minute: TIME.afterClose + 1 };
+    const prior = a.at;
+    now += ((at.day - prior.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) +
+      at.minute - prior.minute) * TIME.realMsPerGameMinuteAt1x / 2;
+    sync(a, world, at);
+    const begin = { kind: 'beginSideJob', job: 'shopShift', at } as const;
+    const finish = { kind: 'finishSideJob', elapsedMs: 239 * 125, at } as const;
+    await accept(begin);
+    assert.equal((await send(begin, seq)).status, 200);
+    assert.equal((await send({ ...finish, elapsedMs: finish.elapsedMs + 125 })).status, 400);
+    now += finish.elapsedMs - 100;
+    assert.equal((await send(finish)).status, 429);
+    now += 100;
+    await accept(finish);
+    assert.equal((await send(finish, seq)).status, 200);
+    assert.equal((await send(finish)).status, 422);
+    const receipt = completeHourlyJob(a, world, at, deadline, 'shopShift', finish.elapsedMs);
+    assert.equal(receipt?.cash, 60_000);
+    assert.equal(receipt.to.minute, 1440);
     sync(a, world, receipt.to);
   }
   // Simulate real absence only via the local Worker clock. All market days, life

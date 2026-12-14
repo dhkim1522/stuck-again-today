@@ -33,6 +33,8 @@ export type LifeInput =
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice; storySet?: 5 }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }
   | { kind: 'recoveryClose' | 'budgetWeek'; at: GameTime }
+  | { kind: 'beginSideJob'; at: GameTime; job: SideJobKind }
+  | { kind: 'finishSideJob'; at: GameTime; elapsedMs: number }
   | { kind: SideJobKind; at: GameTime; animated?: true }
   | { kind: 'settle'; at: GameTime; expectedCash: number };
 

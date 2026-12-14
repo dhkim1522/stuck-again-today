@@ -40,3 +40,9 @@
 - 독립 검수자가 최종 빌드의 세 화면 크기에서 [종목](../../docs/screens/game-2.0/reading-scale/360-stock-original.png), [저녁 일정](../../docs/screens/game-2.0/reading-scale/360-schedule-life.png), 내 정보와 옷장 선택·복귀를 재생했다. 같은 저장에서 결산을 닫아 잠자기, 다음 날 진행, 주식 복귀, 복귀 요약 순서를 재확인했다. 독립 검수의 첫 미리보기 서버는 종료돼 연결되지 않았고 서버를 새로 실행한 후 모두 통과했다.
 - 로컬 근거는 `out/qa/` 아래의 `checks/final.log`, `settle.log`, `devfocus.log`, `daily.log`, `account2.log`, `race.log`, `finalshop.log`, `finalroute*.log`, `finalcompat.log`, `finalrecovery.log`, `reviewer/`다.
 - 세 크기에서 글자·배치 검사 33건이 통과했다. 일정은 생활 이벤트 버튼과 월급 행이 같은 클래스를 쓰므로 월급 행 안에서 제목·날짜·금액을 모두 찾고, 스크롤한 뒤 카드 전체가 보이는지도 검사한다.
+
+## 공개 확인
+
+- [PR #241](https://github.com/dhkim1522/stuck-again-today/pull/241) 병합 bce22cf 이후 검수한 2.0 파일을 [같은 공개 주소](https://stuck-again-today.dhplay.workers.dev/)에 배포했다. 버전은 `e6e5e734-1f34-4743-9b3f-8124bc253b8d`다. API와 테스트판은 변경하지 않았다.
+- 파일 297개를 내려받아 SHA-256이 일치함을 확인했다. 공개판에서 기본 58화면과 확인창 4쌍, 세 폭의 가독성 33건, 결산과 복귀 4건이 모두 통과했다. 공개판의 320px 일정·옷장, 360px 보유 종목, 390px 유예와 예산 캡처도 직접 확인했다. 로컬 근거는 `out/qa/{verify,public,publicreading,publicfocus}.log`다.
+- 전수 검토 19개 과제를 마쳤다. 이후 글자 크기나 메뉴 배치 변경 시 위 가독성 검사와 기본 화면 검사를 함께 실행한다.

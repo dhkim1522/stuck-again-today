@@ -521,7 +521,8 @@ async function verifyDetail(kind, from, to, capture) {
   } else {
     assert.match(content, /일주일 절약[\s\S]*하루 절약액[\s\S]*10,000원/);
     assert.match(content, /7일간 절약액[\s\S]*70,000원/);
-    assert.match(content, /경마는 관전만/);
+    assert.match(content, /주말 경마\s+관전만 가능/);
+    assert.doesNotMatch(content, /절약 기간/);
   }
   await fit(evening, '.evening-life-detail, dt, dd, p, button');
   const bounds = await checkButtons([backButton, closeButton, startButton]);
@@ -643,7 +644,7 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
 
 async function verifyBudgetResult() {
   await fit(budgetResult, 'strong, span');
-  assert.match(await browser.eval(`${query(budgetResult)}.innerText`), /지출을 줄이기로 했어요\./);
+  assert.match(await browser.eval(`${query(budgetResult)}.innerText`), /^일주일 절약 시작\s+\d+월 \d+일부터 \d+월 \d+일까지$/);
   const bounds = await browser.eval(`(() => {
     const result = ${query(budgetResult)};
     const card = result.getBoundingClientRect();

@@ -45,7 +45,7 @@
   box-sizing: border-box;
   width: calc(44px * var(--completion-scale));
   height: calc(44px * var(--completion-scale));
-  border: 1px solid #53627c;
+  border: 1px solid var(--edge);
   background: #152139;
 }
 

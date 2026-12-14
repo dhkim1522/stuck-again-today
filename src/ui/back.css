@@ -1,4 +1,6 @@
 /* 돌아왔을 때·주말 요약 (BackView.tsx). 기본 모양은 style.css의 .back, 여기는 시안(docs/pixel/flow.src.html .sum)에 새로 생긴 것 */
+.back > .dim { background: rgba(13, 11, 26, 0.78); }
+.back > .back-race-dim { background: rgba(13, 11, 26, 0.65); }
 .back .sum { max-height: calc(100% - 32px); }
 #stage .back .sum { padding: 0; gap: 0; }
 .back .sum > .m, .back .back-summary-actions { flex: none; }

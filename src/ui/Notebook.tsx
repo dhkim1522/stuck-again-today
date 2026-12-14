@@ -293,7 +293,7 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
           <span className="t9 sub"><time dateTime={previous.date}>{dateLabel(previous.date)}</time> · 소개팅 이야기</span>
           <strong>{previous.title}</strong>
           {previous.amount !== undefined && <p className="t9 sub">
-            {previous.amount < 0 ? `차 ${won(-previous.amount)}원 지출` : '지출 없음'}
+            {previous.amount < 0 ? `찻값 ${won(-previous.amount)}원 지출` : '지출 없음'}
           </p>}
         </aside>}
         {(b.living.amount < 0 || !chapter) && <Ledger name="생활비" amount={b.living.amount}

@@ -298,7 +298,7 @@ async function checkRentHistory(route) {
   await tap('자산', '.chapter-more-tabs');
   const detail = await poll(() => chrome.eval('document.querySelector(".nb-previous-choice")?.innerText'), '월세 전 생활 기록');
   assert.ok(detail.includes('1월 21일 수 · 소개팅 이야기'), detail);
-  assert.ok(detail.includes(route === 'A' ? '차 12,000원 지출' : '지출 없음'), detail);
+  assert.ok(detail.includes(route === 'A' ? '찻값 12,000원 지출' : '지출 없음'), detail);
   const rent = await chrome.eval('document.querySelector(".nb-previous-choice").previousElementSibling.innerText');
   assert.ok(rent.includes('월세') && rent.includes('650,000원') && rent.includes('2월 2일 월 · 납부'), rent);
   await checkLayout(chrome, '2월 월세와 지난 생활 기록', {

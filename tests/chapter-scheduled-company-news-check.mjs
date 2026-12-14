@@ -1,13 +1,15 @@
 // npm run build:chapters && node tests/chapter-scheduled-company-news-check.mjs
-// NEWS_SITE selects the deployed 2.0 build. NEWS_SHOTS selects the screenshot directory.
+// NEWS_SITE selects the deployed 2.0 build. NEWS_BUILD and NEWS_SHOTS select the local build and screenshot directory.
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createServer } from 'node:net';
+import { tsImport } from 'tsx/esm/api';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
 
 const local = { host: '127.0.0.1', port: 0 };
+const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/scheduled-company-news');
 const start = '.lobby-start';
 const menu = '.chapter-more-button';
@@ -24,6 +26,14 @@ const official = '미래칩스, 큰나라 AI 회사에 메모리 5년 독점 공
 const rumor = '미래칩스, 큰나라 AI 회사와 차세대 메모리 공급 협상';
 const planned = '1월 15일(목) 00:30';
 const published = '1월 15일(목) 00:26';
+const regularOpen = '1월 15일(목) 09:00';
+const openingResult = `${article} .company-announcement[aria-label="정규장 개장"]`;
+const stock = 'mirae-chips';
+const quantity = 5;
+const signed = new Intl.NumberFormat('ko-KR', { signDisplay: 'exceptZero' });
+const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', signDisplay: 'exceptZero',
+  minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const won = amount => `${amount.toLocaleString('ko-KR')}원`;
 let app, browser;
 
 const select = selector => `document.querySelector(${JSON.stringify(selector)})`;
@@ -71,6 +81,42 @@ function accountSlot() {
   });
 }
 const slot = `(${accountSlot})()`;
+
+async function readMarketPrices() {
+  const { openChapterMarket } = await tsImport('../src/engine/chapterMarket.ts', import.meta.url);
+  const market = await waitFor(`${slot}.then(saved => saved?.market)`, '새 판의 시장 설정 저장');
+  const { world, entryDay } = openChapterMarket(market);
+  const openDay = world.calendar.indexOf('2026-01-15');
+  return {
+    notice: world.price(stock, { day: entryDay, minute: 8 * 60 + 22 }),
+    previousClose: world.price(stock, { day: openDay - 1, minute: 15 * 60 + 30 }),
+    opening: world.price(stock, { day: openDay, minute: 9 * 60 }),
+  };
+}
+
+async function checkBeforeOpen(clock, opening) {
+  await waitFor(includes(`${article} .company-announcement`, regularOpen), `${clock} 개장 안내`);
+  assert.equal(await browser.eval(exists(openingResult)), false, `${clock} 개장 결과 공개 전`);
+  assert.equal(await browser.eval(includes(article, won(opening))), false, `${clock} 기사에 미래 가격 없음`);
+}
+
+async function checkOpening(prices, holding) {
+  const { opening, previousClose, notice } = prices;
+  const fluctuation = pct(opening, previousClose);
+  await waitFor(`${content(`${openingResult} > strong`)} === ${JSON.stringify(`${won(opening)} ${fluctuation}`)}`, '정규장 개장가와 등락률');
+  await waitFor(includes(openingResult, `전일 정규장 종가 ${won(previousClose)} 대비`), '전일 정규장 종가');
+  const metrics = await browser.eval(`Object.fromEntries([...${select(openingResult)}.querySelectorAll('dt')].map(label =>
+    [label.textContent, label.nextElementSibling.textContent]))`);
+  assert.deepEqual(metrics, {
+    '개장 직전 보유 수량': `${holding}주`,
+    '개장가 기준 평가 손익': `${signed.format((opening - notice) * holding)}원`,
+    [holding ? '내 평균 매수가 대비' : '소문 당시 시세 대비']: `${signed.format(opening - notice)}원 (${pct(opening, notice)})`,
+  });
+}
+
+function pct(price, base) {
+  return percent.format(price / base - 1);
+}
 
 async function chooseFirstWeekCard(title, button, id, offset) {
   const card = `.card-modal[aria-label="생활: ${title}"]`;
@@ -246,7 +292,7 @@ async function newGame(name) {
   await waitFor(`${content(timer)} === '08:22'`);
 }
 
-async function firstDay(width, buy) {
+async function firstDay(width, buy, noticePrice) {
   await waitFor(includes(`${article} .company-announcement`, planned));
   assert.equal(await browser.eval(includes(article, official) + ' || false'), false);
   await checkArtwork(width, 'rumor', 'heatCam');
@@ -258,47 +304,51 @@ async function firstDay(width, buy) {
       fonts: [['.hd', 20, 25], ['.why .txt', 16, 23], ['.ui-status-badge', 14], ['.company-announcement strong', 16]] });
   }
 
+  await press('.news-related');
+  await waitFor(includes('.stock-detail .bar', '미래칩스'));
+  await waitFor(includes('.stock-detail .company-announcement', planned));
   if (buy) {
-    await press('.news-related');
-    await waitFor(includes('.stock-detail .bar', '미래칩스'));
-    await waitFor(includes('.stock-detail .company-announcement', planned));
     await press(menu);
     await waitFor(`${select('.chapter-more [aria-selected="true"][id$="-info-tab"]')} !== null`, '첫날의 종목 상세에서 내 정보 열기');
     await press('.chapter-more [aria-label="메뉴 닫기"]');
     await waitFor(includes('.sheet.open:not(.phone-covered) .stock-detail .bar', '미래칩스'), '첫날 메뉴 닫기 뒤 같은 종목으로 돌아옴');
     assert.equal(await browser.eval(content(timer)), '08:22', '메뉴를 다녀와도 첫날 거래 차례 유지');
     await browser.shot(resolve(shots, 'stock-waiting-390.png'));
-    await press('.stock-detail .act.buy');
-    await press('.trade-quantity input');
-    await browser.send('Input.insertText', { text: '5' });
-    await press('.trade-order .acts button', '5주 매수');
-    await waitFor(includes('.trade-done', '5주를 매수했어요'));
-    await press('.trade-done button', '확인');
-    const paid = await waitFor(`${slot}.then(saved => saved.account.ledger.find(entry => entry.kind === 'buy'))`);
-    assert.equal(paid.price, 40_300);
-    assert.equal(paid.qty, 5);
-    await closePhone();
-  } else if (width === 320) {
-    await press('.news-related');
-    await press('.stock-detail .act.buy');
-    await press(`${order} .trade-quantity input`);
+  }
+  const quote = await waitFor(content('.stock-detail .trade-main-price .total'), '매수 전 미래칩스 현재가');
+  assert.equal(quote, won(noticePrice), '08:22 종목 상세 시세');
+  const unitPrice = Number(quote.replace(/[,원]/g, ''));
+  const cost = unitPrice * quantity;
+  await press('.stock-detail .act.buy');
+  await waitFor(includes(`${order} .trade-price`, `1주 ${won(unitPrice)}`), '상세 시세와 주문 단가 일치');
+  await press(`${order} .trade-quantity input`);
+  if (!buy) {
     await browser.send('Input.insertText', { text: '999999' });
     await waitFor(includes(`${order} [role="status"]`, '현금이 모자라요.'));
     assert.equal(await browser.eval(`${select(`${order} .acts button`)}.disabled`), true);
     await browser.eval(`${select(`${order} .trade-quantity input`)}.select()`);
-    await browser.send('Input.insertText', { text: '5' });
-    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  }
+  await browser.send('Input.insertText', { text: String(quantity) });
+  await waitFor(`${content(`${order} .trade-estimate strong`)} === ${JSON.stringify(won(cost))}`, '5주 예상 금액');
+  if (buy) {
+    await press('.trade-order .acts button', `${quantity}주 매수`);
+    await waitFor(includes('.trade-done', `${quantity}주를 매수했어요`));
+    await press('.trade-done button', '확인');
+    const paid = await waitFor(`${slot}.then(saved => saved.account.ledger.find(entry => entry.kind === 'buy'))`, '매수 원장 저장');
+    assert.deepEqual({ stock: paid.stock, price: paid.price, qty: paid.qty, amount: paid.amount },
+      { stock, price: unitPrice, qty: quantity, amount: -cost }, '표시 시세로 5주 결제');
+  } else {
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
     await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-    await waitFor(includes(`${order} .trade-estimate strong`, '201,500원'));
+    await waitFor(`document.activeElement !== ${select(`${order} .trade-quantity input`)} &&
+      ${content(`${order} .trade-estimate strong`)} === ${JSON.stringify(won(cost))}`, 'Enter로 입력을 마친 뒤 5주 예상 금액 유지');
     await checkReading({ label: 'order', root: order, body: '.trade-order-scroll', footer: '.acts',
       fonts: [['.trade-header .t11b', 18], ['.trade-quantity-label .t9', 15], ['.trade-estimate strong', 24],
         ['.trade-order-values .kv:last-child > :last-child', 15]] });
     if (process.env.NEWS_SHOTS) await browser.shot(resolve(shots, 'order-320.png'));
     await press(`${order} [aria-label="종목 화면으로"]`);
-    await closePhone();
-  } else {
-    await closeArticle();
   }
+  await closePhone();
 
   await advance(10 * 60 + 7, '18:29');
   await advance(1, '18:30');
@@ -345,7 +395,7 @@ async function closeSummaryIfPresent() {
 
 try {
   const site = process.env.NEWS_SITE;
-  if (!site) app = await preview({ mode: 'chapters', logLevel: 'error', build: { outDir: 'out/chapters' }, preview: local });
+  if (!site) app = await preview({ mode: 'chapters', logLevel: 'error', build: { outDir: build }, preview: local });
   const url = site ?? app.resolvedUrls.local[0];
   browser = await launch({ port: await availablePort(), width: 390, height: 844 });
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -367,9 +417,10 @@ try {
       await browser.send('Page.reload', { ignoreCache: true });
     }
     await newGame(buy ? '미래칩스매수' : '미래칩스관망');
-    await firstDay(width, buy);
+    const prices = await readMarketPrices();
+    await firstDay(width, buy, prices.notice);
 
-    const holding = buy ? 5 : 0;
+    const holding = buy ? quantity : 0;
     await advance(60, '08:00');
     await chooseFirstWeekCard('동료가 종목을 찍어 줬다', '흘려듣는다', 'tip', 1);
     await advance(4 * 60 + 30, '12:30');
@@ -397,7 +448,7 @@ try {
     await reopenFromAttention();
     await waitFor(includes(`${article} .hd`, official));
     await waitFor(includes(`${article} .news-published-time`, published));
-    assert.equal(await browser.eval(includes(article, '41,450원')), false, '00:26 기사에 미래 가격 없음');
+    await checkBeforeOpen('00:26', prices.opening);
     await checkArtwork(width, 'publication-midnight', 'memoryShipment');
     await closeArticle();
     await waitFor(exists(attention), '기사 닫기 뒤 일정으로 복귀');
@@ -410,15 +461,12 @@ try {
     await openAttention();
     await reopenFromAttention();
     await waitFor(includes(`${article} .news-published-time`, published));
-    assert.equal(await browser.eval(includes(article, '41,450원')), false, '07:00 이어하기에서 미래 가격 없음');
+    await checkBeforeOpen('07:00 이어하기', prices.opening);
 
     await advance(119, '08:59');
-    assert.equal(await browser.eval(includes(article, '41,450원')), false, '08:59 기사에 미래 가격 없음');
+    await checkBeforeOpen('08:59', prices.opening);
     await advance(1, '09:00');
-    for (const value of ['41,450원', '40,200원', '+3.1%', `${holding}주`, buy ? '+5,750원' : '0원',
-      buy ? '내 평균 매수가 대비' : '소문 당시 시세 대비']) {
-      await waitFor(includes(`${article} .company-announcement`, value));
-    }
+    await checkOpening(prices, holding);
     await checkArtwork(width, 'opening', 'memoryShipment');
     await browser.eval(`${select(`${article} .company-announcement`)}.scrollIntoView({ block: 'nearest' })`);
     await browser.shot(resolve(shots, `opening-pnl-${width}.png`));
@@ -427,7 +475,7 @@ try {
 
     await openNewsTab();
     await press(`${feed} button.news`, official);
-    await waitFor(includes(`${article} .company-announcement`, buy ? '+5,750원' : '소문 당시 시세 대비'));
+    await checkOpening(prices, holding);
     await press('.news-related');
     await waitFor(includes('.stock-detail .bar', '미래칩스'));
     assert.equal(await browser.eval(exists('.stock-detail .company-announcement')), false, '종목 상세에는 대기 일정 없음');

@@ -81,6 +81,60 @@ it('실제 당일 확인을 한 번만 저장하고 유예 마지막 결산의 �
   expect(unreadBankruptcyClose(game, next)).toBeUndefined();
 });
 
+it('미납 결산은 다음 거래일의 매도와 결산을 닫은 뒤 가능한 저녁 활동만 안내한다', () => {
+  const { game, write, firstDay, evening } = recoverySession(-100_000);
+  const stock = world.stocks[0]!.id;
+  const holding = { qty: 100, avg: 1_000 };
+  game.account.holdings[stock] = holding;
+  const at = evening(firstDay);
+  const record = game.account.days.at(-1)!;
+  expect(record.cash).toBeLessThan(0);
+  expect(record.total).toBeGreaterThan(0);
+  const notice = (when = at) => recoverySettlementNotice(game, when, record);
+  const cutoff = { ...at, minute: RECOVERY.eveningCutoff };
+  expect(canChooseRecoveryEvening(game, at, 'shopShift')).toBe(false);
+  expect(notice()).toMatchObject({ phase: 'shortfall', detail: '다음 거래일에 주식을 팔거나 오늘 저녁 활동을 살펴보세요.' });
+  expect(notice({ ...cutoff, minute: cutoff.minute - 1 })?.detail).toBe('다음 거래일에 주식을 팔거나 오늘 저녁 활동을 살펴보세요.');
+  expect(notice(cutoff)?.detail).toBe('다음 거래일에 주식을 팔 수 있어요.');
+
+  game.pendingShopDay = at.day;
+  expect(notice()?.detail).toBe('다음 거래일에 주식을 팔 수 있어요.');
+  game.pendingShopDay = undefined;
+  // The completed close remains a snapshot. Sale advice must reflect current holdings.
+  delete game.account.holdings[stock];
+  expect(notice()?.detail).toBe('오늘 저녁 활동을 살펴보세요.');
+  expect(notice(cutoff)?.detail).toBeUndefined();
+
+  game.account.holdings[stock] = holding;
+  game.life!.deadline = at;
+  expect(notice()).toMatchObject({ phase: 'shortfall', detail: '오늘 결산에 미납 생활비가 남았어요.' });
+  expect(game.seen).toEqual([]);
+  expect(write).not.toHaveBeenCalled();
+});
+
+it('직장인 미납 결산은 기존 절약 기간을 지키고 대리운전이 가능한 날은 안내한다', () => {
+  const earlierMarket = recoveryLifeMarkets[0]!;
+  const { world } = openChapterMarket(earlierMarket);
+  const game = newGame('검수', earlierMarket.entryDate, world);
+  const progress = createChapterProgress('shortfall-run', { age: 29, target: 0, market: earlierMarket }, game.account);
+  const write = vi.fn<typeof saveChapter>();
+  playingSession(game, { ...progress, facts: [] }, vi.fn(), write);
+  const first = { day: game.account.startDay, minute: TIME.afterClose };
+  const stock = world.stocks[0]!.id;
+  game.account.holdings[stock] = { qty: 100, avg: 1_000 };
+  game.account.cash = game.account.base = -1_000;
+  game.account.recovery!.budgetStart = world.calendar.epochDayOf(first.day) + 1;
+  sync(game.account, world, first);
+  expect(recoverySettlementNotice(game, first, game.account.days.at(-1)!)?.detail).toBe('다음 거래일에 주식을 팔 수 있어요.');
+
+  const next = { ...first, day: first.day + 1 };
+  sync(game.account, world, next);
+  expect(recoverySettlementNotice(game, next, game.account.days.at(-1)!)?.detail)
+    .toBe('다음 거래일에 주식을 팔거나 오늘 저녁 활동을 살펴보세요.');
+  expect(game.seen).toEqual([]);
+  expect(write).not.toHaveBeenCalled();
+});
+
 it('저장 충돌로 확정하지 못한 유예는 적용하거나 읽음으로 남기지 않는다', async () => {
   const fallback = vi.fn<typeof saveChapter>().mockResolvedValue({ ok: false, reason: 'conflict' });
   const { game, firstDay, evening, failed } = recoverySession(-8_000_000, fallback);

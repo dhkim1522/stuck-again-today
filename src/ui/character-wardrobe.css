@@ -103,11 +103,6 @@
   line-height: 1.2;
 }
 
-.character-wardrobe-list-heading > span {
-  color: var(--sub);
-  font-size: 13px;
-}
-
 .character-wardrobe-items {
   position: relative;
   flex: 1;

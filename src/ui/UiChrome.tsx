@@ -152,6 +152,7 @@ export function CompactFilterButton({ selected, className, ...button }: CompactF
 
 type PanelHeaderProps = {
   title: ReactNode;
+  heading?: Pick<ComponentPropsWithRef<'h1'>, 'id' | 'ref' | 'tabIndex'>;
   icon?: IconName;
   className?: string;
   closeLabel?: string;
@@ -161,13 +162,13 @@ type PanelHeaderProps = {
   actions?: ReactNode;
 };
 
-export function PanelHeader({ title, icon, className, closeLabel = '닫기', closeClassName, onClose, leading, actions }: PanelHeaderProps) {
+export function PanelHeader({ title, heading, icon, className, closeLabel = '닫기', closeClassName, onClose, leading, actions }: PanelHeaderProps) {
   return (
     <header className={withClassName('ui-header', className)}>
       <div className="ui-header-title">
         {leading}
         {icon && <Icon name={icon} size={22} />}
-        <span>{title}</span>
+        {heading ? <h1 {...heading}>{title}</h1> : <span>{title}</span>}
       </div>
       {(actions || onClose) && (
         <div className="ui-header-actions">

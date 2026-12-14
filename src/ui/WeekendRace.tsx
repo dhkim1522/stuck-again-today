@@ -241,7 +241,7 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
                 ))}
               </div>
               {!canBet && <p className="weekend-race-notice">{budgetRestricted
-                ? RECOVERY_COPY.budgetWeek.raceBlocked : '베팅할 현금이 부족해요. 경주는 관전할 수 있어요.'}</p>}
+                ? RECOVERY_COPY.budgetWeek.raceBlocked : '베팅할 현금이 부족해요.'}</p>}
               {notices}
               <div className="weekend-race-actions">
                 <ActionButton disabled={unableToCommit} onClick={() => void startRace({ horse: null, stake: 0 })}>관전만 하기</ActionButton>

@@ -74,7 +74,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
     <div className={`view back${devFlags.includes('still') ? ' still' : ''}`} inert={covered} onKeyDown={(e) => {
       if (!article) keepTabInside(e.currentTarget, e.nativeEvent);
     }}>
-      <div className="dim" style={{ background: sum.race ? 'rgba(13,11,26,0.65)' : 'rgba(13,11,26,0.78)' }} />
+      <div className={sum.race ? 'dim back-race-dim' : 'dim'} />
       {card && art ? (
         <Panel className="card" role="dialog" aria-modal="true" aria-label="지난 소식">
           <PanelHeader title="지난 소식" icon="news" closeLabel="지난 소식 닫기" onClose={() => setCardIndex(-1)} />

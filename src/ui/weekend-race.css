@@ -1,6 +1,6 @@
 .weekend-race {
   --race-cream: #fff1d5;
-  --race-gold: #f3d295;
+  --race-gold: var(--sun);
   --race-muted: #e7e8d6;
   --race-panel: #182625f5;
   --race-choice: #263833;

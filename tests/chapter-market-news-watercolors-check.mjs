@@ -110,12 +110,25 @@ async function launchState(date, minute, width, firstBreaking) {
   await waitFor('!!document.querySelector(".news-feed")', '뉴스 목록');
 }
 
-const outcomes = [
-  { date: '2026-01-29', stock: '우주전자', title: '우주전자, 발열 시험 탈락 발표 뒤 마감', body: '종가는 133,800원으로 전 거래일보다 13,700원(-9.3%) 내렸다.', change: '-9.3%', close: 133800, scene: 'memoryReturn', alt: /붉은 꼬리표.*반송/ },
-  { date: '2026-02-27', stock: '로봇친구', title: '로봇친구, 로봇 500대 수주한 날 마감', body: '종가는 12,410원으로 전 거래일보다 2,510원(+25.4%) 올랐다.', change: '+25.4%', close: 12410, scene: 'robotFleet', alt: /물류센터.*운반 로봇/ },
+const outcomeCases = [
+  { date: '2026-01-29', stock: '우주전자', stockId: 'woozu-elec', title: '우주전자, 발열 시험 탈락 발표 뒤 마감', scene: 'memoryReturn', alt: /붉은 꼬리표.*반송/ },
+  { date: '2026-02-27', stock: '로봇친구', stockId: 'robot-chingu', title: '로봇친구, 로봇 500대 수주한 날 마감', scene: 'robotFleet', alt: /물류센터.*운반 로봇/ },
   { date: '2026-07-31', stock: '미래칩스', title: '미래칩스, 메모리 공급 계약 발표 뒤 마감', scene: 'memoryShipment', alt: /메모리 모듈 트레이.*출하 상자/ },
   { date: '2026-08-28', stock: '로봇친구', title: '로봇친구, 시범 운행 해명 뒤 마감', scene: 'robotTrialReturn', alt: /빈 통로.*로봇 한 대.*반환 상자/ },
 ];
+
+const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', signDisplay: 'exceptZero',
+  minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const won = price => `${price.toLocaleString('ko-KR')}원`;
+
+function expectedCloseReport({ close, base }) {
+  const delta = close - base;
+  const change = percent.format(close / base - 1);
+  const move = delta > 0 ? '올랐다' : '내렸다';
+  const body = delta === 0 ? `종가는 ${won(close)}으로 전 거래일 대비 보합(${change})이었다.`
+    : `종가는 ${won(close)}으로 전 거래일보다 ${won(Math.abs(delta))}(${change}) ${move}.`;
+  return { close, change, body };
+}
 
 let fixtureProgress;
 let dayIndexes;
@@ -139,15 +152,26 @@ try {
     if (!result.ok) throw new Error(result.reason);
     const loaded = await loadChapter();
     if (!loaded.ok || loaded.progress.phase !== 'playing') throw new Error('뉴스 검수 저장 상태 오류');
-    const calendar = result.session.game.world.calendar;
+    const { world } = result.session.game;
+    const { calendar } = world;
     const dates = ['2026-01-14', '2026-01-20', '2026-01-22', '2026-01-23', '2026-01-29', '2026-02-27', '2026-07-31', '2026-08-28'];
     const dayIndexes = Object.fromEntries(dates.map(date => [date, calendar.indexOf(date)]));
-    const priorEarningsNews = result.session.game.world.day(dayIndexes['2026-01-22']).news.filter(item =>
+    const priorEarningsNews = world.day(dayIndexes['2026-01-22']).news.filter(item =>
       item.date === '2026-01-22' && item.minute >= 540 && item.minute < 670);
-    return { progress: loaded.progress, dayIndexes, priorEarningsNews };
+    const closePrices = Object.fromEntries(${JSON.stringify(outcomeCases.slice(0, 2).map(({ date, stockId }) => ({ date, stockId })))}.map(({ date, stockId }) => {
+      const day = dayIndexes[date];
+      return [date, {
+        close: world.price(stockId, { day, minute: 930 }),
+        base: world.price(stockId, { day: day - 1, minute: 930 }),
+      }];
+    }));
+    const cancelledAiPrice = world.price('kkaebi-ai', { day: dayIndexes['2026-01-23'], minute: 801 });
+    return { progress: loaded.progress, dayIndexes, priorEarningsNews, closePrices, cancelledAiPrice };
   })()`);
   fixtureProgress = fixture.progress;
   dayIndexes = fixture.dayIndexes;
+  const outcomes = outcomeCases.map(entry => fixture.closePrices[entry.date]
+    ? { ...entry, ...expectedCloseReport(fixture.closePrices[entry.date]) } : entry);
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: 'Date.now = () => Number(sessionStorage.newsCheckTime ?? 1800000000000);' });
 
   // 15:30 has no report; at 15:31 the matching close report appears exactly once.
@@ -270,7 +294,7 @@ try {
         await browser.shot(resolve(shots, 'ai-order-affected-stocks-320.png'));
         await press('.discover-list button.row', ['깨비AI']);
         await waitFor("document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === '깨비AI'", '깨비AI 종목 상세');
-        assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastPrice"), '8470');
+        assert.equal(Number(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastPrice")), fixture.cancelledAiPrice);
         assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastMinute"), '801');
         assert.equal(await browser.eval("document.querySelector('.stock-news .tt')?.textContent"), entry.title);
       }

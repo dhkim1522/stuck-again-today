@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 const incomeCue = { kind: 'effect', rate: 1047 };
 const startControl = '.evening-life-start';
+const msPerMinute = 125;
 
 export function shiftScene(kind) {
   return `.shift-scene[data-side-job="${kind}"]`;
@@ -118,6 +119,9 @@ function shiftFrame(selector) {
     painted,
     buttons: [...layer.querySelectorAll('button, [role=button], a[href]')].map(control => control.innerText),
     label: elapsedLabel?.innerText,
+    labelName: elapsedLabel?.getAttribute('aria-label'),
+    labelRole: elapsedLabel?.getAttribute('role'),
+    elapsedMs: Number(elapsedLabel?.dataset.elapsedMs),
     actions: actions?.innerText.trim().split(/\n+/),
     labelCount: document.querySelectorAll('.shift-scene__elapsed').length,
     labelOutsideActions: elapsedLabel && !actions?.contains(elapsedLabel),
@@ -157,18 +161,20 @@ async function escape(browser) {
 
 const observed = 'window.shiftObservation.state';
 const clockMinute = text => text.split(':').reduce((hours, minutes) => hours * 60 + Number(minutes), 0);
-const elapsedText = elapsed => `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')} 경과`;
+export const shiftElapsedText = minutes => `${Math.floor(minutes / 60)}시간 경과`;
 
 export async function waitForShiftFrame({ browser, waitFor, kind, from, minutes, art }) {
   const readFrame = `(${shiftFrame})(${JSON.stringify(shiftScene(kind))})`;
   const frame = await waitFor(`(() => {
     const frame = ${readFrame};
-    return frame?.painted > 0 && ${minutes === undefined ? 'frame' : `(frame.label === ${JSON.stringify(elapsedText(minutes))} && frame)`};
+    return frame?.painted > 0 && ${minutes === undefined ? 'frame' : `(frame.elapsedMs === ${minutes * msPerMinute} && frame)`};
   })()`, kind + ' 그림과 근무 시계');
   assert.equal(await browser.eval(`${observed}.completedAt`), null, kind + ' 근무 중 조기 정산');
   assert.deepEqual(frame.buttons, ['퇴근하기']);
   assert.deepEqual(frame.actions, ['퇴근하기'], kind + ' 하단에는 퇴근하기만 표시');
   assert.equal(frame.labelCount, 1, kind + ' 경과 시간은 한 번만 표시');
+  assert.equal(frame.labelRole, 'timer', kind + ' 경과 시간에 타이머 역할 부여');
+  assert.equal(frame.labelName, frame.label, kind + ' 경과 시간의 접근성 이름과 표시가 일치');
   assert.ok(frame.labelOutsideActions, kind + ' 경과 시간은 하단 동작 영역 밖에 표시');
   assert.ok(Math.abs(frame.labelCenter.x - 0.5) <= 0.01 && Math.abs(frame.labelCenter.y - 0.44) <= 0.02,
     kind + ' 경과 시간을 장면 중앙보다 위에 표시 ' + JSON.stringify(frame.labelCenter));
@@ -182,8 +188,9 @@ export async function waitForShiftFrame({ browser, waitFor, kind, from, minutes,
   assert.ok(frame.foreground && frame.focused, kind + ' 다른 창에 가리지 않고 장면에 초점 유지');
   assert.ok(frame.clockVisible && frame.labelVisible && frame.buttonAccessible, kind + ' 시계·경과 시간·퇴근하기가 화면 안에 표시');
   if (art) assert.match(frame.art, art);
-  const elapsed = clockMinute(frame.clock) - from;
-  assert.equal(frame.label, elapsedText(elapsed), kind + ' 시계와 근무 경과 시간이 일치');
+  const elapsedMinutes = clockMinute(frame.clock) - from;
+  assert.equal(frame.elapsedMs, elapsedMinutes * msPerMinute, kind + ' 상단 시계와 근무 경과 분이 일치');
+  assert.equal(frame.label, shiftElapsedText(elapsedMinutes), kind + ' 중앙에 근무로 채운 시간 표시');
   return frame;
 }
 
@@ -194,7 +201,7 @@ export async function verifyShiftProgress(options, { reduced = false, checkBack 
   await waitFor(`performance.now() - ${observed}.startedAt >= ${first.elapsed + 1_500}`, kind + ' 시간이 흐르는 근무');
   const next = await waitForShiftFrame(options);
   const shown = clockMinute(next.clock) - clockMinute(first.clock);
-  const expected = (next.elapsed - first.elapsed) / 125;
+  const expected = (next.elapsed - first.elapsed) / msPerMinute;
   assert.ok(Math.abs(shown - expected) <= 2, kind + ' 실제 1초에 게임 8분 ' + JSON.stringify({ first, next }));
   if (reduced) assert.equal(first.frame, next.frame, kind + ' 움직임 줄이기에서 근무 그림 고정');
   else assert.notEqual(first.frame, next.frame, kind + ' 근무 중 그림이 움직임');

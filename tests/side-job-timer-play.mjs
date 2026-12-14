@@ -10,7 +10,7 @@ import { recoveryFixtures, recoverySlot } from './lib/recovery-fixtures.mjs';
 import { seedDesignatedDriver } from './lib/side-job-fixtures.mjs';
 import { checkSideJobReceipt, sideJobReceipt } from './lib/side-job-receipt.mjs';
 import {
-  holdShiftClock, observeShift, setShiftElapsed, shiftScene, verifyShiftCompletion, waitForShiftFrame,
+  holdShiftClock, observeShift, setShiftElapsed, shiftElapsedText, shiftScene, verifyShiftCompletion, waitForShiftFrame,
 } from './lib/shift-play.mjs';
 
 const endpoint = { host: '127.0.0.1', port: 0 };
@@ -74,7 +74,7 @@ try {
     for (const job of jobs) {
       currentCase = `${job.kind}-${width}x${height}`;
       evidence[currentCase] = await play(site, job, { ...saves[job.kind], runId: currentCase });
-      console.log(`${currentCase} 0:00 → 0:01, 0:59 → 1:00, 1:30 퇴근 +20,000원 통과`);
+      console.log(`${currentCase} 59→60분 경계, 0·1·2시간 경과 표시, 90분 퇴근 +20,000원 통과`);
     }
   }
   await mkdir(shots, { recursive: true });
@@ -88,11 +88,7 @@ try {
   await app?.close();
 }
 
-async function play(site, { kind, offer, start }, save) {
-  const { day, minute: from } = save.play.clock.game;
-  const scene = shiftScene(kind);
-  const receipt = sideJobReceipt(kind);
-  const ending = { day, minute: from + duration, kind, amount: 20_000, startMinute: from, elapsedMs: duration * msPerMinute };
+async function enterShift(site, { kind, offer, start }, save) {
   await browser.goto(site, 140);
   await browser.eval(`(${recoverySlot})(${JSON.stringify(save)})`);
   await browser.send('Page.reload', { ignoreCache: true });
@@ -101,14 +97,22 @@ async function play(site, { kind, offer, start }, save) {
   await click('부업', '.evening-life-panel');
   await click(offer, '.evening-life-panel');
   await holdShiftClock(browser);
-  await observeShift(browser, kind, receipt);
+  await observeShift(browser, kind, sideJobReceipt(kind));
   await click(start, '.evening-life-detail');
   await waitFor(`(${recoverySlot})().then(saved => saved.play.activeSideJob?.kind === ${JSON.stringify(kind)})`, '근무 시작 저장');
   await browser.eval('document.fonts.ready.then(() => true)');
+}
 
+async function play(site, job, save) {
+  const { kind } = job;
+  const { day, minute: from } = save.play.clock.game;
+  const scene = shiftScene(kind);
+  const receipt = sideJobReceipt(kind);
+  const ending = { day, minute: from + duration, kind, amount: 20_000, startMinute: from, elapsedMs: duration * msPerMinute };
   const options = { browser, waitFor, kind, from };
   const frames = [];
-  for (const minutes of [0, 1, 59, 60, duration]) {
+
+  async function captureFrame(minutes) {
     await setShiftElapsed(browser, minutes * msPerMinute);
     const frame = await waitForShiftFrame({ ...options, minutes });
     assert.match(frame.labelStyle.color, /^rgba?\(241, 231, 212(?:, [\d.]+)?\)$/, '큰 크림색 경과 표시');
@@ -121,16 +125,19 @@ async function play(site, { kind, offer, start }, save) {
     frames.push(frame);
     await browser.shot(resolve(shots, `${currentCase}-${String(minutes).padStart(3, '0')}.png`));
   }
+  await enterShift(site, job, save);
+  for (const minutes of [0, 1, 59, 60, duration]) await captureFrame(minutes);
 
   await setShiftElapsed(browser, 59 * msPerMinute);
   await waitForShiftFrame({ ...options, minutes: 59 });
-  const live = await browser.eval(`(${sample})()`);
-  const seen = [...new Set(live.map(frame => frame.text))];
-  assert.ok(live.length >= 5 && seen.includes('0:59 경과') && seen.includes('1:00 경과') && seen.includes('1:01 경과'),
+  const live = await browser.eval(`(${sample})(${msPerMinute})`);
+  const seen = [...new Set(live.map(frame => frame.minutes))];
+  assert.ok(live.length >= 5 && seen[0] === 59 && seen[1] === 60 && seen.includes(61),
     '실제 시간으로 1시간 경계를 연속 재생 ' + JSON.stringify(seen));
   for (const frame of live) {
     assert.equal(frame.count, 1, '연속 재생 중 경과 시간이 한 번만 표시됨');
-    assert.match(frame.text, /^\d+:\d{2} 경과$/);
+    assert.equal(frame.text, shiftElapsedText(frame.minutes), '연속 재생 중에도 채운 시간만 표시됨');
+    assert.equal(frame.name, frame.text, '연속 재생 중에도 접근성 이름과 표시가 일치');
     sameBox(frame.labelBox, frames[0].labelBox, '연속 재생 중에도 경과 표시 자리가 고정됨');
     sameBox(frame.buttonBox, frames[0].buttonBox, '연속 재생 중에도 퇴근하기 자리가 고정됨');
   }
@@ -146,10 +153,14 @@ async function play(site, { kind, offer, start }, save) {
   await checkSideJobReceipt(browser, kind, ending, duration);
   await browser.shot(resolve(shots, `${currentCase}-receipt.png`));
   await click('확인', receipt);
+
+  // A later checkpoint cannot be rewound to test an earlier clock-out.
+  await enterShift(site, job, { ...save, runId: `${save.runId}-hour-boundary` });
+  for (const minutes of [119, 120]) await captureFrame(minutes);
   return { frames, live, timing, ending };
 }
 
-function sample() {
+function sample(msPerMinute) {
   return new Promise((done, fail) => {
     const frames = [];
     function record(now) {
@@ -162,7 +173,9 @@ function sample() {
       frames.push({
         now,
         count: document.querySelectorAll('.shift-scene__elapsed').length,
+        minutes: Number(label.dataset.elapsedMs) / msPerMinute,
         text: label.innerText,
+        name: label.getAttribute('aria-label'),
         labelBox: label.getBoundingClientRect().toJSON(),
         buttonBox: button.getBoundingClientRect().toJSON(),
       });

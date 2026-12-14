@@ -1,11 +1,8 @@
 #!/bin/sh
-# 커밋 전 검사 (TEAM.md "자동 장치"): 합치는 표시가 남은 파일을 담는 것을 막는다.
-
-# 합치는 표시(<<<<<<< ======= >>>>>>>)가 남은 파일은 받기 도중이라도 담지 않는다
-markers=$(git diff --cached --check 2>/dev/null | grep -i "conflict marker")
-if [ -n "$markers" ]; then
-  echo "합치는 표시가 남아 있다. 지우고 다시 담는다:" >&2
-  echo "$markers" >&2
+common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+entry="$common/project-policy/current/local.mjs"
+if [ ! -f "$entry" ]; then
+  echo "최신 main에서 node scripts/policy/local.mjs install을 실행하세요." >&2
   exit 1
 fi
-exit 0
+exec node "$entry" pre-commit "$@"

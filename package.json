@@ -16,8 +16,8 @@
     "build": "tsx src/tools/checkpoints.ts && tsc --noEmit && vite build",
     "build:public": "tsx src/tools/check-env.ts public && tsx src/tools/checkpoints.ts && tsc --noEmit && vite build --mode public --outDir dist/public --emptyOutDir",
     "build:test": "tsx src/tools/check-env.ts testing && tsx src/tools/checkpoints.ts && tsc --noEmit && vite build --mode testing --outDir dist/test --emptyOutDir",
-    "deploy:public": "npm run build:public && npx wrangler@4.156.0 deploy --config wrangler.public.jsonc",
-    "deploy:test": "npm run build:test && npx wrangler@4.156.0 deploy --config wrangler.test.jsonc",
+    "deploy:public": "npm run deploy:chapters",
+    "deploy:test": "npm run policy:deploy-check && npm run build:test && npx wrangler@4.156.0 deploy --config wrangler.test.jsonc",
     "server:deploy": "npm --prefix server run deploy",
     "server:deploy:test": "npm --prefix server run deploy:test",
     "typecheck": "tsc --noEmit",
@@ -28,7 +28,15 @@
     "sim": "tsx src/tools/simulate.ts",
     "checkpoints": "tsx src/tools/checkpoints.ts",
     "server:dev": "npm --prefix server run dev",
-    "server:test": "npm --prefix server run typecheck && npm --prefix server test && npm --prefix server run flow"
+    "server:test": "npm --prefix server run typecheck && npm --prefix server test && npm --prefix server run flow",
+    "prepare": "node scripts/policy/local.mjs install --auto",
+    "policy:install": "node scripts/policy/local.mjs install",
+    "policy:start": "node scripts/policy/local.mjs start",
+    "policy:context": "node scripts/policy/local.mjs context",
+    "policy:audit": "node scripts/policy/local.mjs audit",
+    "policy:merge": "node scripts/policy/remote.mjs merge",
+    "policy:deploy-check": "node scripts/policy/remote.mjs deploy",
+    "deploy:chapters": "npm run policy:deploy-check && npm run build:chapters && npx wrangler@4.156.0 deploy --config wrangler.public.jsonc --assets out/chapters"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",

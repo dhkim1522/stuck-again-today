@@ -6,6 +6,7 @@ import { MILESTONES } from '../../src/data/milestones.ts';
 import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../../src/data/romanceStoryCopy.ts';
 import { wardrobeShopItem, type WardrobeShopItemId } from '../../src/data/wardrobeShop.ts';
 import { purchaseWardrobeItem } from '../../src/engine/wardrobePurchase.ts';
+import { SIDE_JOBS } from '../../src/data/sideJobs.ts';
 import { TIME } from '../../src/data/time.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
@@ -84,8 +85,8 @@ export function validInput(v: unknown): v is LifeInput {
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
-    case 'recoveryClose': case 'shopShift': case 'budgetWeek': return fields();
-    case 'clockUpgrade': case 'skip': case 'work': case 'designatedDrive': return fields();
+    case 'designatedDrive': case 'shopShift': return fields() || fields('animated') && v.animated === true;
+    case 'clockUpgrade': case 'skip': case 'work': case 'recoveryClose': case 'budgetWeek': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
     case 'wardrobePurchase': return fields('item') && wardrobeShopItem(v.item) !== undefined;
     case 'card': return fields('key', 'pick') && id(v.key) && (v.pick === 0 || v.pick === 1);
@@ -316,7 +317,9 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   recordMissed(to);
   if (compareTime(to, at) || nextSpeed !== run.speed) {
     run.clock = to;
-    run.real = inputReal;
+    const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated
+      ? SIDE_JOBS[input.kind].sceneMs : 0;
+    run.real = inputReal + sideJobSceneMs;
     run.speed = nextSpeed;
   }
   return run;

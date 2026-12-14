@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { checkLayout } from './ui-layout.mjs';
+import { observeShift, verifyReducedShift } from './shift-play.mjs';
 
 const ages = [29, 35, 45, 55, 67];
 const evening = '.evening-life-panel[role="dialog"]';
@@ -120,8 +121,14 @@ export async function playRecoveryLifetime({
   await poll(() => exists(evening + ' .evening-life-detail'), '67세 가게 마감 상세');
   assert.match(await visibleText(evening + ' .evening-life-detail'), /20:04\s*→\s*22:04[\s\S]*\+80,000원/);
   await shot('67-shift-detail');
+  const shiftReceipt = '.recovery-evening-result[data-recovery-action=shopShift]';
+  await observeShift(chrome, 'shopShift', shiftReceipt);
   await click(evening + ' .evening-life-start');
-  await poll(() => exists('.recovery-evening-result[data-recovery-action=shopShift]'), '67세 가게 마감 보수 확인');
+  const shiftTiming = await verifyReducedShift({
+    browser: chrome,
+    waitFor: (expression, label) => poll(() => chrome.eval(expression), label),
+    kind: 'shopShift',
+  });
   assert.match(await visibleText('.recovery-evening-result'), /가게 마감을 마쳤어요\.[\s\S]*\+80,000원/);
   await shot('67-shift-result');
   const worked = await progress();
@@ -165,7 +172,7 @@ export async function playRecoveryLifetime({
   assert.deepEqual(record.facts.map(fact => fact.id).filter(id => worked.ids.includes(id)), worked.ids);
   assert.equal(retired.status, '생활비를 살피며 하루를 이어 갔다.');
   await writeFile(resolve(shots, 'summary.json'), JSON.stringify({
-    build, runId: first.runId, markets, transitions, retirementPlan: plan, eveningOffer: offer, shift: shifts[0],
+    build, runId: first.runId, markets, transitions, retirementPlan: plan, eveningOffer: offer, shift: shifts[0], shiftTiming,
     skippedToEnding: { from: worked.date, to: worked.deadlineDate }, memoir, finalCash: record.finalCash,
   }, null, 2));
   console.log('PASS recovery lifetime', { ages, shift: shifts[0], ending: retired.status, shots });

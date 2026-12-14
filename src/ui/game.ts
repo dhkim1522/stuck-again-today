@@ -9,6 +9,7 @@ import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
+import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
@@ -601,6 +602,19 @@ export function markSeen(g: Game, id: string): void {
   save(g);
 }
 
+/** 부업 도착 기록과 미래의 시계 기준으로 새로 열린 화면에서 남은 장면을 찾는다. */
+export function pendingSideJobScene(g: Game, real = Date.now()) {
+  const remaining = g.clock.real - real;
+  if (!g.life || remaining <= 0 || remaining > SIDE_JOBS.designatedDrive.sceneMs) return;
+  const to = g.clock.game;
+  const entry = g.account.ledger.find(entry => (entry.kind === 'designatedDrive' || entry.kind === 'shopShift') &&
+    compareTime(entry, to) === 0 && entry.amount === SIDE_JOBS[entry.kind].pay);
+  if (entry?.kind !== 'shopShift' && (entry?.kind !== 'designatedDrive' || !g.designatedDrive)) return;
+  const { minutes, sceneMs } = SIDE_JOBS[entry.kind];
+  const from = { day: to.day, minute: to.minute - minutes };
+  return { kind: entry.kind, receipt: { from, to, minutes, cash: entry.amount }, elapsedMs: Math.max(1, sceneMs - remaining) };
+}
+
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
   if (g.ff) return capTime(g, ffAt(g.ff, realMs));
@@ -684,6 +698,7 @@ export function setFirstDayPhase(g: Game, phase: FirstDayPhase | undefined, minu
 }
 
 export function setSpeed(g: Game, speed: number): void {
+  if (pendingSideJobScene(g)) return;
   endFastForward(g);
   const real = Date.now();
   const t = now(g, real);
@@ -781,6 +796,7 @@ export function canChooseWeekend(g: Game, t: GameTime): boolean {
 
 /** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace; weekendAppointment?: boolean }): GameTime | undefined {
+  if (pendingSideJobScene(g)) return;
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
   const next = capTime(g, sleep(t));

@@ -8,6 +8,7 @@ import { createServer, preview } from 'vite';
 import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
 import { effects, musicOscillators, placeAudio } from './lib/place-audio.mjs';
+import { observeShift, shiftScene, verifyReducedShift, verifyShiftLoop } from './lib/shift-play.mjs';
 
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.DRIVE_SHOTS ?? 'out/designated-driver-check');
@@ -16,7 +17,8 @@ const lifeButton = 'button[aria-label="생활하기"]';
 const evening = '.evening-life-panel[role="dialog"]';
 const driveCard = evening + ' [data-evening-action="designatedDrive"]';
 const detail = evening + ' .evening-life-detail';
-const drive = '.designated-drive-scene';
+const kind = 'designatedDrive';
+const drive = shiftScene(kind);
 const receipt = '.designated-drive-result';
 const database = 'stuck-again-today-chapters';
 const elapsedKey = 'designated-drive-test-elapsed';
@@ -64,7 +66,9 @@ try {
 
   const audio = placeAudio(browser, waitFor);
   const audioEvidence = {};
+  const activityEvidence = {};
   const normal = await start({ runId: 'friday-drive', showSettlement: true, appointment: true });
+  assert.ok(['rain', 'clear'].includes(normal.weather), '금요일 검수 저장에서 비 또는 맑음 필요');
   await present('.settle-modal');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false);
   await press('결산 닫기', '.settle-modal');
@@ -74,27 +78,15 @@ try {
   await press('메뉴 닫기', '.chapter-more');
   const [home] = await audio.hear(musicOscillators, await audio.mark(), '대리운전 선택 전 밤의 집 다음 마디');
   const driveMark = await audio.mark();
-  await startDrive('390');
-  await present(drive);
-  await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '주행 그림이 내려받아짐');
-  assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
-    normal.rain ? /designated-driver-night\.webp/ : /designated-driver-night-clear\.webp/);
-  await waitFor('audioNotes.filter(n => n.kind === "effect" && n.rate === 520 && n.scene === "drive").length === 1', '주행 그림이 뜬 뒤 한 번만 깜빡이');
-  await audio.hear({ ...effects.driveStart, scene: 'drive' }, driveMark, '운전석 장면 시동음');
-  if (normal.rain) await audio.hear({ ...effects.driveRain, scene: 'drive' }, driveMark, '비가 오는 대리운전의 빗소리');
-  await audio.count(effects.driveRain, driveMark, Number(normal.rain), '빗소리는 비 오는 날 장면에만 한 번');
-  await waitFor('document.activeElement?.innerText === "정산 바로 보기"', '주행 건너뛰기 초점');
-  await waitFor(`!document.querySelector('${drive} .clock').innerText.startsWith('20:00')`, '주행 중 게임 시계 경과');
-  await browser.shot(resolve(shots, 'drive-390.png'));
-  await press('정산 바로 보기', drive);
+  activityEvidence['390'] = await playDrive(normal, '390', audio, driveMark);
   await verifyReceipt(normal, '390');
+  await setFixtureClock((await storedProgress()).play.clock.real);
   assert.equal(await cueCount(1047, 'drive-receipt'), 1, '실제로 들어온 대리운전 입금을 한 번 확인');
   const receiptMark = await audio.mark();
   await audio.hear(musicOscillators, receiptMark, '운전 영수증에서도 집 배경음 진행');
   assert.ok((await audio.notes(musicOscillators, driveMark)).every(note => note.bus === home.bus),
     '운전과 영수증에서 밤의 집 배경음을 재시작하지 않음');
-  await audio.count(effects.driveStart, driveMark, 1, '운전을 건너뛰어도 시동을 중복 재생하지 않음');
-  audioEvidence.skipped = await audio.notes({}, driveMark);
+  audioEvidence.normal390 = await audio.notes({}, driveMark);
   await press('확인', receipt);
   await waitFor('document.activeElement?.innerText === "잠자기"', '정산 뒤 잠자기 초점');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, '대리운전 완료 뒤 같은 저녁에 다른 활동 없음');
@@ -108,6 +100,7 @@ try {
   assert.match(await browser.text(), /경마장 가기/);
   assert.match(await browser.text(), /소개팅/);
 
+  await clearElapsed();
   const skip = await start({ runId: 'friday-sleep' });
   await present(lifeButton);
   await press('잠자기');
@@ -119,7 +112,7 @@ try {
   assert.equal(skipped.account.ledger.some(entry => entry.kind === 'designatedDrive'), false);
 
   await browser.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
-  const narrow = await start({ runId: 'narrow-drive', rain: !normal.rain });
+  const narrow = await start({ runId: 'narrow-drive', weather: normal.rain ? 'clear' : 'rain' });
   await present(lifeButton);
   await waitFor(`(() => {
     const scene = document.querySelector('#scene');
@@ -128,17 +121,10 @@ try {
     return scene.getContext('2d').getImageData(25, 70, 24, 24).data
       .some((channel, index) => index % 4 !== 3 && channel > 45);
   })()`, '320px 저녁 본편 그림');
-  await startDrive('320');
-  await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '좁은 폰의 다른 날씨 주행');
-  assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
-    narrow.rain ? /designated-driver-night\.webp/ : /designated-driver-night-clear\.webp/);
-  await audio.hear({ ...effects.driveStart, scene: 'drive' }, 0, '좁은 화면의 정상 운전에도 시동음');
-  if (narrow.rain) await audio.hear({ ...effects.driveRain, scene: 'drive' }, 0, '좁은 화면의 비 오는 운전에서 빗소리');
-  await audio.count(effects.driveRain, 0, Number(narrow.rain), '다른 날씨의 빗소리 적용 확인');
-  await browser.shot(resolve(shots, 'drive-320.png'));
-  await verifyReceipt(narrow, '320', '자동 주행 정산');
-  await audio.count(effects.driveStart, 0, 1, '자동 주행의 시동음 한 번');
-  audioEvidence.automatic = await audio.notes({});
+  activityEvidence['320'] = await playDrive(narrow, '320', audio, 0);
+  await verifyReceipt(narrow, '320', '30초 주행 정산');
+  audioEvidence.normal320 = await audio.notes({});
+  await setFixtureClock((await storedProgress()).play.clock.real);
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
   await reopen();
   await verifyReceipt(narrow, undefined, '새로고침 후 미확인 정산');
@@ -156,6 +142,9 @@ try {
   await waitFor(`!document.querySelector('${receipt}')`, '늦은 복귀 요약');
 
   await clearElapsed();
+  activityEvidence.interrupted = await verifyInterruptedDrive(audio);
+
+  await clearElapsed();
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const sameEvening = await start({ runId: 'same-evening-return' });
   await startDrive();
@@ -169,8 +158,10 @@ try {
   await clearElapsed();
 
   const late = await start({ runId: 'late-drive' });
+  await observeShift(browser, kind, receipt);
   await startDrive();
-  await verifyReceipt(late, undefined, '동작 줄이기에서 즉시 정산');
+  activityEvidence.reducedMotion = await verifyReducedShift({ browser, waitFor, kind, audio, mark: 0 });
+  await verifyReceipt(late, 'reduced-320', '동작 줄이기에서 즉시 정산');
   assert.equal(await browser.eval(`!!document.querySelector('${drive}')`), false);
   assert.equal(await cueCount(520), 0, '동작 줄이기로 주행 장면을 건너뛰면 깜빡이가 없음');
   assert.equal(await cueCount(1047, 'drive-receipt'), 1, '동작 줄이기에서도 확정 입금음');
@@ -202,8 +193,11 @@ try {
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false);
   await mkdir(shots, { recursive: true });
   await writeFile(resolve(shots, 'drive-audio.json'), JSON.stringify(audioEvidence, null, 2));
-  console.log('대리운전의 집 BGM 유지와 비·맑음의 장면 효과음, 건너뛰기·복원·중복 방지 통과');
-  console.log('대리운전 390×844 및 320×568 통과 (결산, 선택, 비/맑음, 자동 주행, 건너뛰기, 확인, 가계부, 이어하기, 금요일 약속·경마장, 시기 제한)');
+  await writeFile(resolve(shots, 'drive-activity.json'), JSON.stringify(activityEvidence, null, 2));
+  console.log('대리운전 390×844 및 320×568 통과 (비·맑음, 실제 30초 주행, 움직임 줄이기, 효과음, 가계부, 이어하기, 금요일 약속·경마장, 시간 제한)');
+} catch (error) {
+  await browser?.shot(resolve(shots, 'failure.png')).catch(() => {});
+  throw error;
 } finally {
   browser?.close();
   await app?.close();
@@ -214,17 +208,69 @@ async function cueCount(rate, scene) {
   return browser.eval(`audioNotes.filter(note => note.kind === 'effect' && note.rate === ${rate} ${scene ? `&& note.scene === ${JSON.stringify(scene)}` : ''}).length`);
 }
 
-async function waitFor(expression, label) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+async function waitFor(expression, label, timeout = 10_000) {
+  const until = performance.now() + timeout;
+  do {
     const result = await browser.eval(expression);
     if (result) return result;
-    await sleep(100);
-  }
+    await sleep(70);
+  } while (performance.now() < until);
   throw new Error(`${label}\n${(await browser.text()).slice(0, 1500)}`);
 }
 
 function present(selector) {
   return waitFor(`document.querySelector(${JSON.stringify(selector)})?.innerText`, selector);
+}
+
+async function playDrive(before, size, audio, mark) {
+  await observeShift(browser, kind, receipt);
+  await startDrive(size);
+  const evidence = await verifyShiftLoop({
+    browser, waitFor, kind, audio, mark, from: before.minute, minutes: 30,
+    art: before.rain ? /designated-driver-night\.webp$/ : /designated-driver-night-clear\.webp$/,
+    capture: step => browser.shot(resolve(shots, step === 'start' ? `drive-${size}.png` : `drive-${size}-${step}.png`)),
+    async onScene() {
+      const pending = await verifyStoredDrive(before, '연출을 시작하기 전에 운전 결과가 저장됨');
+      assert.equal(pending.play.clock.real - await browser.eval('Date.now()'), 30_000, '대리운전의 현실 30초 저장 기준');
+      await audio.hear({ ...effects.driveStart, scene: 'drive' }, mark, '운전석 장면 시동음');
+      if (before.rain) await audio.hear({ ...effects.driveRain, scene: 'drive' }, mark, '비가 오는 대리운전의 빗소리');
+    },
+  });
+  await audio.count(effects.driveStart, mark, 1, '시동음 한 번');
+  await audio.count(effects.driveRain, mark, Number(before.rain), '빗소리는 비 오는 날 장면에만 한 번');
+  return { ...evidence, rain: before.rain };
+}
+
+async function verifyInterruptedDrive(audio) {
+  const before = await start({ runId: 'interrupted-drive', appointment: true });
+  await observeShift(browser, kind, receipt);
+  await startDrive();
+  await waitFor('window.shiftObservation.state.startedAt !== null', '중단 검사의 운전 장면');
+  const saved = await verifyStoredDrive(before, '중단 전 저장');
+  const sceneStartedAt = await browser.eval('window.shiftObservation.state.startedAt');
+  await waitFor(`performance.now() - ${sceneStartedAt} >= 10_000`, '운전 시작 현실 10초', 13_000);
+  assert.equal(await browser.eval('window.shiftObservation.state.completedAt'), null);
+  assert.equal(await cueCount(1047), 0, '작업 도중에 입금음 없음');
+  await setFixtureClock(saved.play.clock.real - 20_000);
+  await browser.goto(url, 200);
+  await observeShift(browser, kind, receipt);
+  await press('이어하기');
+  await waitFor('window.shiftObservation.state.startedAt !== null', '재접속 뒤 남은 주행 재개');
+  const resumedClock = await waitFor(`document.querySelector(${JSON.stringify(drive + ' .clock .crow .t14')})?.innerText`, '재개된 주행 시계');
+  assert.match(resumedClock, /^20:(?:09|1[0-2])$/, '주행을 저장된 중간 시각에서 재개');
+  await browser.shot(resolve(shots, 'drive-interrupted-resume-320.png'));
+  await waitFor('window.shiftObservation.state.completedAt !== null', '남은 20초 뒤 운전 정산', 24_000);
+  const timing = await browser.eval('window.shiftObservation.state');
+  const elapsed = timing.completedAt - timing.startedAt;
+  assert.ok(elapsed >= 19_900 && elapsed <= 22_500, '재접속 뒤 남은 현실 주행 시간 ' + elapsed);
+  await verifyReceipt(before, 'interrupted-320', '중단한 주행의 영수증');
+  assert.deepEqual((await storedProgress()).account.ledger, saved.account.ledger, '다시 열린 연출에서 수입 재기록 없음');
+  await audio.count({ kind: 'effect', rate: 1047 }, 0, 0, '다시 열린 저장에 입금음 재생 없음');
+  await browser.eval('window.shiftObservation.disconnect()');
+  await setFixtureClock(saved.play.clock.real);
+  await press('확인', receipt);
+  await waitFor('document.activeElement?.innerText === "잠자기"', '재개 후 정산을 확인하면 잠자기로 복귀');
+  return { ...timing, elapsed, resumedClock };
 }
 
 async function startDrive(size) {
@@ -268,11 +314,7 @@ async function verifyReceipt(before, size, label = '대리운전 정산') {
   assert.match(str, /\+20,000원/);
   assert.match(str, /30분 · 20:30 도착/);
   assert.match(str, /손님을 아파트 앞에 내려 드렸다/);
-  const saved = await storedProgress();
-  assert.equal(saved.account.cash, before.cash + 20_000);
-  assert.deepEqual(saved.play.designatedDrive, { day: before.day, minute: before.minute });
-  assert.deepEqual(saved.play.clock.game, { day: before.day, minute: before.minute + 30 });
-  assert.equal(saved.account.ledger.filter(entry => entry.kind === 'designatedDrive').length, 1);
+  await verifyStoredDrive(before, label);
   const action = await browser.eval(`(() => {
     const layer = document.querySelector('${receipt}');
     const row = layer.querySelector('.btns').getBoundingClientRect();
@@ -282,6 +324,17 @@ async function verifyReceipt(before, size, label = '대리운전 정산') {
   })()`);
   assert.ok(action.focused && action.height >= 44 && Math.abs(action.width - action.rowWidth) <= 1, JSON.stringify(action));
   if (size) await browser.shot(resolve(shots, 'receipt-' + size + '.png'));
+}
+
+async function verifyStoredDrive(before, label) {
+  const saved = await storedProgress();
+  assert.equal(saved.account.cash, before.cash + 20_000, label);
+  assert.deepEqual(saved.play.designatedDrive, { day: before.day, minute: before.minute }, label);
+  assert.deepEqual(saved.play.clock.game, { day: before.day, minute: before.minute + 30 }, label);
+  const entries = saved.account.ledger.filter(entry => entry.kind === kind);
+  assert.deepEqual(entries.map(({ day, minute, amount }) => [day, minute, amount]),
+    [[before.day, before.minute + 30, 20_000]], label);
+  return saved;
 }
 
 async function openIncome() {
@@ -295,6 +348,11 @@ async function openIncome() {
 async function reopen() {
   await browser.goto(url, 200);
   await press('이어하기');
+}
+
+async function setFixtureClock(real) {
+  await browser.eval(`sessionStorage.setItem(${JSON.stringify(elapsedKey)},
+    String(Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0) + ${real} - Date.now()))`);
 }
 
 async function clearElapsed() {
@@ -354,15 +412,15 @@ async function seed(database, options, writeSlot) {
   game.account.lifeEventDays = cutoff.day - game.account.startDay + 1;
   game.account.retired = chapter === 5;
   const minute = options.minute ?? 20 * 60;
-  const rain = day => conditionsFor(game.account, world, { day, minute }).weather === 'rain';
+  const weather = day => conditionsFor(game.account, world, { day, minute }).weather;
   let day = game.account.startDay;
   if (options.lastDay) day = cutoff.day;
   else if (!options.firstDay) {
     day++;
-    if (options.rain === undefined) {
-      while (weekday(world.calendar.epochDayOf(day)) !== 5) day++;
+    if (options.weather === undefined) {
+      while (weekday(world.calendar.epochDayOf(day)) !== 5 || !['rain', 'clear'].includes(weather(day))) day++;
     } else {
-      while (rain(day) !== options.rain) day++;
+      while (weather(day) !== options.weather) day++;
     }
   } else game.firstDayPhase = 'settle';
   const at = { day, minute };
@@ -387,5 +445,5 @@ async function seed(database, options, writeSlot) {
     };
   });
   await writeSlot(database, { ...start, chapter, history, revision: 3 * history.length, account: game.account, facts, play: playState(game) });
-  return { day, minute, cash: game.account.cash, rain: rain(day) };
+  return { day, minute, cash: game.account.cash, weather: weather(day), rain: weather(day) === 'rain' };
 }

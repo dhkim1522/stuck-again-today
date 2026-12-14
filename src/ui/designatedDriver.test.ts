@@ -6,7 +6,7 @@ import { sync } from '../engine/player.ts';
 import { monthBudget } from './budget.ts';
 
 vi.stubGlobal('location', { hash: '' });
-const { newGame, now } = await import('./game.ts');
+const { goToSleep, newGame, now, pendingSideJobScene } = await import('./game.ts');
 const { firstMarket } = await import('./chapterMarketFiles.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { canDriveTonight } = await import('./designatedDriver.ts');
@@ -85,4 +85,26 @@ it.each([1, 2])('다른 탭과 %d번째 저장이 충돌하면 마지막 저장�
   expect(onProblem).toHaveBeenCalledWith('conflict');
   expect(game.designatedDrive).toEqual(conflictAt === 1 ? undefined : from);
   expect(game.account.ledger.filter(entry => entry.kind === 'designatedDrive')).toHaveLength(conflictAt - 1);
+});
+
+it('22시 59분 출발 저장은 재접속 때 남은 장면만 찾고 2배속에서도 도착 시각에 30초를 더하지 않는다', async () => {
+  const { game, from, write } = session();
+  from.minute = 22 * 60 + 59;
+  game.clock.speed = 2;
+  game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  game.seen.push(`settle:${from.day}`);
+  const receipt = await game.commands!.drive(from.day, true);
+  expect(receipt).toBeDefined();
+  const [, saved, , input] = write.mock.calls[0]!;
+  expect(input).toEqual({ kind: 'designatedDrive', at: from, animated: true });
+  const play = (saved as typeof saved & { play: ReturnType<typeof import('./game.ts').playState> }).play;
+  const reopened = { ...game, ...structuredClone(play), account: structuredClone(saved.account) };
+  expect(reopened.clock.real).toBe(real + 30_000);
+  expect(pendingSideJobScene(reopened, real + 12_000)).toEqual({ kind: 'designatedDrive', receipt, elapsedMs: 12_000 });
+  expect(goToSleep(reopened)).toBeUndefined();
+  expect(now(reopened, real + 29_999)).toEqual(receipt!.to);
+  expect(pendingSideJobScene(reopened, real + 30_000)).toBeUndefined();
+  expect(now(reopened, real + 30_000)).toEqual(receipt!.to);
+  expect(now(reopened, real + 31_000)).toEqual({ ...receipt!.to, minute: receipt!.to.minute + 2 });
+  expect(reopened.account.ledger.filter(entry => entry.kind === 'designatedDrive')).toHaveLength(1);
 });

@@ -8,7 +8,7 @@ import { sync } from '../engine/player.ts';
 import type { saveChapter } from './chapterStore.ts';
 
 vi.stubGlobal('location', { hash: '' });
-const { newGame } = await import('./game.ts');
+const { newGame, now, pendingSideJobScene } = await import('./game.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { recoverySettlementNotice } = await import('./RecoverySettlement.tsx');
 const { canChooseRecoveryEvening, recoveryMorning, sameEveningResult, unreadBankruptcyClose } = await import('./recoveryPlay.ts');
@@ -136,4 +136,27 @@ it('가게 마감은 결산 뒤에 선택하며 완료 시각의 보수와 다�
   expect(canChooseRecoveryEvening(game, to, 'shopShift')).toBe(false);
   expect(recoveryMorning(game, { day: firstDay + 1, minute: TIME.wakeMinute })).toContain('가게 마감');
   expect(recoveryMorning(game, { day: firstDay + 2, minute: TIME.wakeMinute })).toBeUndefined();
+});
+
+it('가게 장면의 미래 시계만 재접속에 이어지고, 절약은 같은 기록 방식으로 즉시 도착한다', async () => {
+  const { game, write, firstDay, evening } = recoverySession(1_000_000);
+  const at = evening(firstDay);
+  game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  game.clock.speed = 2;
+  game.seen.push(`settle:${firstDay}`);
+  const real = Date.now();
+  const receipt = await game.commands!.recoveryEvening(firstDay, 'shopShift', true);
+  expect(receipt).toBeDefined();
+  expect(write.mock.calls[0]![3]).toEqual({ kind: 'shopShift', at, animated: true });
+  expect(game.clock.real).toBe(real + 30_000);
+  expect(pendingSideJobScene(game, real + 5_000)).toEqual({ kind: 'shopShift', receipt, elapsedMs: 5_000 });
+  expect(now(game, real + 30_000)).toEqual(receipt!.to);
+  expect(game.account.ledger.filter(entry => entry.kind === 'shopShift')).toHaveLength(1);
+  const next = evening(firstDay + 1);
+  game.clock.real = real;
+  game.seen.push(`settle:${next.day}`);
+  expect(await game.commands!.recoveryEvening(next.day, 'budgetWeek', true)).toMatchObject({ cash: 0 });
+  expect(write.mock.calls[1]![3]).toEqual({ kind: 'budgetWeek', at: next });
+  expect(game.clock.real).toBe(real);
+  expect(pendingSideJobScene(game)).toBeUndefined();
 });

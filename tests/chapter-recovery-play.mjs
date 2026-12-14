@@ -11,6 +11,7 @@ import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
 import { effects, musicOscillators, placeAudio } from './lib/place-audio.mjs';
 import { recoveryFixtures, recoverySlot } from './lib/recovery-fixtures.mjs';
+import { observeShift, verifyReducedShift, verifyShiftLoop } from './lib/shift-play.mjs';
 
 const shots = resolve(process.env.RECOVERY_SHOTS ?? 'out/life-recovery/integrated/recovery');
 const build = resolve(process.env.RECOVERY_BUILD ?? 'out/chapters');
@@ -47,6 +48,7 @@ const clockText = at => [Math.floor(at / 60), at % 60].map(n => String(n).padSta
 let browser, source, app, site, phase = '초기화', size;
 const report = [];
 const eveningAudio = {};
+const shiftActivity = {};
 let audio;
 const layoutIssues = [];
 const network = { blocked: [], errors: [] };
@@ -63,12 +65,12 @@ function freePort() {
 }
 
 async function waitFor(expr, label, timeout = 12_000) {
-  const until = Date.now() + timeout;
+  const until = performance.now() + timeout;
   do {
     const value = await browser.eval(expr).catch(() => undefined);
     if (value) return value;
     await sleep(70);
-  } while (Date.now() < until);
+  } while (performance.now() < until);
   throw new Error(`${label}\n${(await browser.text()).slice(0, 1350)}\n${browser.logs.slice(-4).join('\n')}`);
 }
 
@@ -524,8 +526,10 @@ async function verifyDetail(kind, from, to, capture) {
 }
 
 async function verifyAction(fixture, kind, minutes, amount, capture = '67-evening-', animate = false) {
-  const { day, minute } = fixture.play.clock.game;
-  const completionCue = kind === 'shopShift' ? effects.shopClose : effects.savingPlan;
+  const { minute } = fixture.play.clock.game;
+  const shop = kind === 'shopShift';
+  const completionCue = shop ? effects.shopClose : effects.savingPlan;
+  const result = resultOf(kind);
   const [home] = await audio.hear(musicOscillators, await audio.mark(), '저녁 행동을 선택하기 전 집 배경음');
   const actionMark = await audio.mark();
   await openEvening();
@@ -533,12 +537,24 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   await tap(action(kind));
   await verifyDetail(kind, clockText(minute), clockText(minute + minutes), capture + kind + '-detail');
   await expectUnchanged(fixture);
+  if (shop) await observeShift(browser, kind, result);
   await tap(startButton);
-  if (animate) {
-    await waitFor(exists('.choice-clock'), '정상 동작에서 저녁 행동 시간 연출');
+  const evidenceKey = animate ? kind + '-animated' : kind;
+  if (shop) {
+    shiftActivity[size] ??= {};
+    const options = { browser, waitFor, kind, audio, mark: actionMark, completionCue };
+    shiftActivity[size][capture + evidenceKey] = animate ? await verifyShiftLoop({
+      ...options, art: /storeCounter(?:-[^/]+)?\.png$/, from: minute, minutes,
+      capture: stage => browser.shot(resolve(shots, `${size}-${capture}shop-shift-${stage}.png`)),
+      async onScene() {
+        const pending = await assertActionSaved(fixture, kind, minutes, amount);
+        assert.equal(pending.play.clock.real - await browser.eval('Date.now()'), 30_000, '가게 마감의 현실 30초 저장 기준');
+      },
+    }) : await verifyReducedShift(options);
+  } else if (animate) {
+    await waitFor(exists('.choice-clock'), '정상 동작에서 절약 시간 연출');
     await audio.count(completionCue, actionMark, 0, '시간 연출이 끝나기 전 완료 효과음 없음');
   }
-  const result = resultOf(kind);
   await waitFor(exists(result), kind + ' 완료');
   await fit(result, 'strong, span');
   const receiptBounds = await browser.eval(`(() => {
@@ -552,12 +568,9 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   })()`);
   assert.ok(receiptBounds.card.every((edge, index) => Math.abs(edge - receiptBounds.content[index]) <= 1),
     '완료 영수증이 본문 폭을 채움 ' + JSON.stringify(receiptBounds));
-  const saved = await saveWith(`progress.account.ledger.some(entry => entry.kind === "${kind}")`, kind + ' 장부 저장');
-  assert.deepEqual(saved.play.clock.game, { day, minute: minute + minutes });
-  const entries = saved.account.ledger.filter(entry => ['shopShift', 'budgetWeek', 'designatedDrive'].includes(entry.kind));
-  assert.deepEqual(entries.map(entry => [entry.kind, entry.day, entry.minute, entry.amount]), [[kind, day, minute + minutes, amount]]);
-  assert.equal(saved.account.cash, fixture.account.cash + amount);
-  assert.deepEqual(saved.account.days.at(-1), fixture.account.days.at(-1), '20시 결산을 저녁 행동으로 다시 계산하지 않음');
+  const saved = await assertActionSaved(fixture, kind, minutes, amount);
+  // This fixture freezes the calendar. Catch it up after the browser has played all 30 seconds.
+  if (shop && animate) await browser.eval(`sessionStorage.recoveryFixtureElapsed = ${saved.play.clock.real - real}`);
   assert.equal(await browser.eval(exists(cards)), false, '완료 뒤 그날 다른 활동을 선택할 수 없음');
   await shot(capture + kind);
   if (kind === 'shopShift') await waitFor(`${shiftCues} === 1`, '가게 마감 효과음 한 번');
@@ -573,8 +586,8 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   assert.equal(await browser.eval(exists(cards)), false, '같은 저녁 완료 재열기에서 중복 선택 차단');
   await tap(closeButton, '닫기');
   await audio.count(completionCue, actionMark, 1, '같은 저녁 완료 재열기에서 효과음 중복 없음');
-  const evidenceKey = animate ? kind + '-animated' : kind;
-  eveningAudio[size][evidenceKey] = await audio.notes({}, actionMark);
+  eveningAudio[size] ??= {};
+  eveningAudio[size][capture + evidenceKey] = await audio.notes({}, actionMark);
   await reload();
   await openEvening();
   await waitFor(exists(result), kind + ' 저장 뒤 재접속');
@@ -583,6 +596,17 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   assert.equal(await browser.eval(shiftCues), 0, '가게 마감 영수증을 재확인할 때 같은 효과음 반복 없음');
   assert.deepEqual((await browser.eval(stored)).account.ledger, saved.account.ledger);
   await tap(evening + ' button', '확인');
+  return saved;
+}
+
+async function assertActionSaved(fixture, kind, minutes, amount) {
+  const { day, minute } = fixture.play.clock.game;
+  const saved = await saveWith(`progress.account.ledger.some(entry => entry.kind === "${kind}")`, kind + ' 장부 저장');
+  assert.deepEqual(saved.play.clock.game, { day, minute: minute + minutes });
+  const entries = saved.account.ledger.filter(entry => ['shopShift', 'budgetWeek', 'designatedDrive'].includes(entry.kind));
+  assert.deepEqual(entries.map(entry => [entry.kind, entry.day, entry.minute, entry.amount]), [[kind, day, minute + minutes, amount]]);
+  assert.equal(saved.account.cash, fixture.account.cash + amount);
+  assert.deepEqual(saved.account.days.at(-1), fixture.account.days.at(-1), '20시 결산을 저녁 행동으로 다시 계산하지 않음');
   return saved;
 }
 
@@ -781,7 +805,8 @@ try {
   site = new URL(process.env.RECOVERY_SITE ?? app.resolvedUrls.local[0]).href;
   await isolateNetwork();
   await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-  await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const motion = value => browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+  await motion('reduce');
   for (const [width, height] of viewports) {
     size = `${width}x${height}`;
     await navigate(new URL('/__recovery_fixture__', site).href);
@@ -800,19 +825,27 @@ try {
     const bankrupt = await confirmBankruptcy(fixtures);
     phase = '67세 가게 마감';
     const bounds = await verifyEveningOptions(bankrupt);
-    const shift = await verifyAction(bankrupt, 'shopShift', 120, 80_000);
+    await motion('no-preference');
+    const shift = await verifyAction(bankrupt, 'shopShift', 120, 80_000, '67-evening-', true);
+    await motion('reduce');
     await ledgerRow('income', '가게 마감', '+80,000원', '67-shop-ledger');
+    if (width === 320) {
+      phase = '67세 가게 마감 움직임 줄이기';
+      const reduced = { ...bankrupt, runId: bankrupt.runId + '-reduced' };
+      await resume(reduced);
+      await verifyAction(reduced, 'shopShift', 120, 80_000, '67-reduced-');
+    }
     phase = '67세 일주일 절약과 잠자기';
     await resume(bankrupt);
     const budget = await verifyAction(bankrupt, 'budgetWeek', 30, 0);
     await sleepAndCheckBudget(budget);
     if (width === 390) {
       phase = '67세 일주일 절약 기본 동작';
-      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      await motion('no-preference');
       const normal = { ...bankrupt, runId: bankrupt.runId + '-animated' };
       await resume(normal);
       await verifyAction(normal, 'budgetWeek', 30, 0, '67-animated-', true);
-      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await motion('reduce');
       phase = '67세 저녁 활동 마감과 잠자기';
       await verifyEveningCutoff(bankrupt);
       phase = '67세 절약 기간 주말 경마';
@@ -835,6 +868,7 @@ try {
     isolatedRequests: network.blocked,
   }, null, 2));
   await writeFile(resolve(shots, 'evening-audio.json'), JSON.stringify(eveningAudio, null, 2));
+  await writeFile(resolve(shots, 'shift-activity.json'), JSON.stringify(shiftActivity, null, 2));
   phase = '전체 크기 배치';
   assert.equal(layoutIssues.length, 0, layoutIssues.map(issue => `${issue.size} ${issue.reason}`).join(', '));
   console.log(`캡처 ${shots}`);

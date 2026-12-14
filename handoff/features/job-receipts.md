@@ -3,7 +3,7 @@
 ## 플레이 흐름
 
 - 평일 저녁 결산 → 생활하기 → 부업 → 상세에서 수락 → 근무 → 퇴근 또는 자정 자동 종료 → 공통 완료 창 → 집에서 장부 확인·잠자기. 기존 나이 조건에 따라 29~55세에는 대리운전, 은퇴한 67세에는 가게 마감이 열린다. 첫날 안내, 약속, 장 마지막 날, 절약과의 중복 제한, 20시부터 23시 전까지의 수락 조건을 유지한다.
-- [화면 비교](../../docs/screens/game-2.0/job-receipts/clock-out-comparison.png) 뒤 사용자가 선택한 하단 표시는 실시간 경과와 퇴근하기뿐이다. 상단 게임 시계는 유지한다. 시급과 근무 조건은 수락 전, 보수는 완료 후 읽는다. [앞선 완료 창 제안](evening-shifts.md)을 두 부업에 공통 적용하고 대리운전 영수증 그림은 [도트 승용차](../../docs/screens/game-2.0/job-receipts/driver-icon-record.md)로 바꾼다.
+- [화면 비교](../../docs/screens/game-2.0/job-receipts/clock-out-comparison.png) 뒤 처음 공개한 화면은 하단에 근무 경과와 퇴근하기를 표시했다. 사용자는 이후 중앙 표시를 선택했다. 상단 게임 시계는 유지한다. 시급과 근무 조건은 수락 전, 보수는 완료 후 읽는다. [앞선 완료 창 제안](evening-shifts.md)을 두 부업에 공통 적용하고 대리운전 영수증 그림은 [도트 승용차](../../docs/screens/game-2.0/job-receipts/driver-icon-record.md)로 바꾼다.
 - 게임 1분은 현실 125ms로 흐른다. 20시 시작은 자정까지 최대 30초, 22시 시작은 최대 15초다. 기기의 움직임 줄이기를 쓰면 그림의 움직임을 줄이고 경과 표시와 퇴근 선택은 유지한다. 절약, 경마, 주식 손익 표시는 그대로다.
 
 ## 확정 규칙과 기록
@@ -31,3 +31,11 @@
 ## 중앙 표시 비교
 
 - [대리운전](../../docs/screens/game-2.0/job-receipts/center-drive.png) · [가게 마감](../../docs/screens/game-2.0/job-receipts/center-shop.png). 공개판과 같은 390×844 프레임을 사용했다. 오른쪽은 상단 시계와 오른쪽 아래 퇴근하기를 남기고 중앙에 시간만 두는 비교 시안이다. 글씨는 22px, 크림색 #f1e7d4, 불투명도 62%이며 테두리나 배경판이 없다. 위 PR #231 배포 시점에는 왼쪽 하단 표시가 적용되어 있다.
+
+## 실시간 경과 표시 변경
+
+- 비교 뒤 중앙안을 선택하고, 글씨를 키워 중앙보다 살짝 위로 올리며 시간과 분을 콜론으로 구분해 달라고 요청했다. 새 위치는 장면 가로 중앙과 세로 44%다. 390px 화면에서 28px 크림색 글씨에 85% 불투명도와 그림자를 사용한다. 하단은 퇴근하기 버튼만 유지한다.
+- 표시는 0:00 경과 → 0:01 경과 → 0:59 경과 → 1:00 경과 → 1:30 경과처럼 게임 속 1분씩 바뀐다. 위쪽의 하루 시각은 기존대로 둔다. 버튼을 누른 순간의 정산, 장부와 저장, 구판 기지급 영수증에는 영향을 주지 않는다.
+- [운전 1:30](../../docs/screens/game-2.0/job-receipts/timer-designatedDrive-390x844-090.png) · [가게 0:01](../../docs/screens/game-2.0/job-receipts/timer-shopShift-320x568-001.png) · [가게 1:30](../../docs/screens/game-2.0/job-receipts/timer-shopShift-390x844-090.png) · [0:59](../../docs/screens/game-2.0/job-receipts/timer-designatedDrive-320x568-059.png) · [1:00](../../docs/screens/game-2.0/job-receipts/timer-designatedDrive-320x568-060.png)
+- [재실행 검사](../../tests/side-job-timer-play.mjs)는 두 부업과 두 화면 크기에서 시계·경과 표시, 버튼 위치와 90분 정산을 확인한다. 2.0 index-Uk-6c2cm.js의 근거는 out/job-receipts/timer-local/의 timer-activity.json과 캡처 24장, digits-drive.log 및 digits-recover.log에 있다. 0:59에서 1:02까지 실제 시간으로 진행할 때 표시가 한 번에 하나만 보이고 위치와 폭이 1px 범위 안에서 유지된다.
+- 앱 831건, 타입 검사와 두 부업의 기존 브라우저 경로, 새 시계 검사 네 가지, 독립 검수 통과. 실제 휴대폰과 스피커는 이번 검수에서 확인하지 않았다.

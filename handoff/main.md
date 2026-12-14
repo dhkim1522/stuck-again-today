@@ -2,7 +2,7 @@
 
 ## 다음 세션 시작
 
-- 화면·문구를 위임할 때 [화면 목록](../docs/pixel/SCREEN_INDEX.md)과 [실제 화면 기준](../docs/pixel/SCREEN_PATTERNS.md)에서 같은 행동을 찾아 전달한다. 일반 조작 설명은 생략하고 중요한 선택 정보와 이야기를 지킨다. [변경 검수](../docs/pixel/UI_RULES.md#화면-변경-검수)에서 자동 검사와 실제 비교를 함께 확인한다.
+- 화면·문구 위임 시 [화면 목록](../docs/pixel/SCREEN_INDEX.md)과 [실제 기준](../docs/pixel/SCREEN_PATTERNS.md)에서 같은 행동을 맡는 컴포넌트 경로를 전달한다. 시안부터 해당 컴포넌트를 사용한다. 일반 조작 설명은 생략하고 중요한 선택 정보와 이야기를 지킨다. [변경 검수](../docs/pixel/UI_RULES.md#화면-변경-검수)에서 소스와 실제 화면을 모두 확인한다.
 
 - **모바일의 다음 단계는 Android 실기기 검수와 두 플랫폼의 내부 테스트 배포다.** iPhone 16 Pro의 개발 서명 앱에서 비행기 모드 새 게임과 강제 종료 뒤 이어하기를 확인했다. TestFlight 배포 서명, Android 실기기 및 양쪽 스토어 계정 접근이 필요하다. 무료 한국어 게스트판의 등록 초안과 서명·배포 재개 조건을 기능 인수인계에 기록했다. [iPhone 실기기 검수](features/ios-physical-smoke.md) · [계정 발급 전 준비 자료](features/mobile-pre-account-release.md) · [실기기와 내부 테스트](features/mobile-device-internal-qa.md) · [PR #182](https://github.com/dhkim1522/stuck-again-today/pull/182)
 

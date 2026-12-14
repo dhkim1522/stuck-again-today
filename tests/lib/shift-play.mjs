@@ -104,7 +104,11 @@ function shiftFrame(selector) {
   const isInViewport = bounds => bounds.width > 0 && bounds.height > 0 && bounds.left >= -1 &&
     bounds.top >= -1 && bounds.right <= innerWidth + 1 && bounds.bottom <= innerHeight + 1;
   const elapsedLabel = layer.querySelector('.shift-scene__elapsed');
-  const clockOut = layer.querySelector('.shift-scene__clock-out');
+  const labelBox = elapsedLabel?.getBoundingClientRect();
+  const labelStyle = elapsedLabel && getComputedStyle(elapsedLabel);
+  const stageBox = layer.getBoundingClientRect();
+  const actions = layer.querySelector('.shift-scene__actions');
+  const clockOut = actions?.querySelector('.shift-scene__clock-out');
   const buttonBox = clockOut?.getBoundingClientRect();
   return {
     elapsed: performance.now() - window.shiftObservation.state.startedAt,
@@ -114,7 +118,28 @@ function shiftFrame(selector) {
     painted,
     buttons: [...layer.querySelectorAll('button, [role=button], a[href]')].map(control => control.innerText),
     label: elapsedLabel?.innerText,
-    actions: layer.querySelector('.shift-scene__actions')?.innerText.trim().split(/\n+/),
+    actions: actions?.innerText.trim().split(/\n+/),
+    labelCount: document.querySelectorAll('.shift-scene__elapsed').length,
+    labelOutsideActions: elapsedLabel && !actions?.contains(elapsedLabel),
+    labelCenter: labelBox && {
+      x: (labelBox.x + labelBox.width / 2 - stageBox.x) / stageBox.width,
+      y: (labelBox.y + labelBox.height / 2 - stageBox.y) / stageBox.height,
+    },
+    labelBox: labelBox?.toJSON(),
+    labelStyle: labelStyle && {
+      color: labelStyle.color,
+      fontSize: labelStyle.fontSize,
+      backgroundColor: labelStyle.backgroundColor,
+      backgroundImage: labelStyle.backgroundImage,
+      borderWidth: labelStyle.borderWidth,
+      padding: labelStyle.padding,
+      pointerEvents: labelStyle.pointerEvents,
+      fontVariantNumeric: labelStyle.fontVariantNumeric,
+    },
+    labelPassesClicks: labelBox && !elapsedLabel.contains(document.elementFromPoint(
+      labelBox.x + labelBox.width / 2, labelBox.y + labelBox.height / 2,
+    )),
+    buttonBox: buttonBox?.toJSON(),
     focused: layer.contains(document.activeElement),
     foreground: layer.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2)),
     clockVisible: isInViewport(clock.getBoundingClientRect()),
@@ -132,25 +157,33 @@ async function escape(browser) {
 
 const observed = 'window.shiftObservation.state';
 const clockMinute = text => text.split(':').reduce((hours, minutes) => hours * 60 + Number(minutes), 0);
-const elapsedText = elapsed => [
-  Math.floor(elapsed / 60) ? Math.floor(elapsed / 60) + '시간' : '',
-  elapsed % 60 ? elapsed % 60 + '분' : '',
-].filter(Boolean).join(' ') || '0분';
+const elapsedText = elapsed => `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')} 경과`;
 
 export async function waitForShiftFrame({ browser, waitFor, kind, from, minutes, art }) {
   const readFrame = `(${shiftFrame})(${JSON.stringify(shiftScene(kind))})`;
   const frame = await waitFor(`(() => {
     const frame = ${readFrame};
-    return frame?.painted > 0 && ${minutes === undefined ? 'frame' : `(frame.label === ${JSON.stringify(elapsedText(minutes) + ' 경과')} && frame)`};
+    return frame?.painted > 0 && ${minutes === undefined ? 'frame' : `(frame.label === ${JSON.stringify(elapsedText(minutes))} && frame)`};
   })()`, kind + ' 그림과 근무 시계');
   assert.equal(await browser.eval(`${observed}.completedAt`), null, kind + ' 근무 중 조기 정산');
   assert.deepEqual(frame.buttons, ['퇴근하기']);
-  assert.deepEqual(frame.actions, [frame.label, '퇴근하기'], kind + ' 하단에는 경과 시간과 퇴근하기만 표시');
+  assert.deepEqual(frame.actions, ['퇴근하기'], kind + ' 하단에는 퇴근하기만 표시');
+  assert.equal(frame.labelCount, 1, kind + ' 경과 시간은 한 번만 표시');
+  assert.ok(frame.labelOutsideActions, kind + ' 경과 시간은 하단 동작 영역 밖에 표시');
+  assert.ok(Math.abs(frame.labelCenter.x - 0.5) <= 0.01 && Math.abs(frame.labelCenter.y - 0.44) <= 0.02,
+    kind + ' 경과 시간을 장면 중앙보다 위에 표시 ' + JSON.stringify(frame.labelCenter));
+  const { backgroundColor, backgroundImage, borderWidth, padding, pointerEvents } = frame.labelStyle;
+  assert.equal(backgroundColor, 'rgba(0, 0, 0, 0)', kind + ' 경과 시간 배경 투명');
+  assert.equal(backgroundImage, 'none', kind + ' 경과 시간 배경 이미지 없음');
+  assert.equal(borderWidth, '0px', kind + ' 경과 시간 테두리 없음');
+  assert.equal(padding, '0px', kind + ' 경과 시간 내부 여백 없음');
+  assert.equal(pointerEvents, 'none', kind + ' 경과 시간은 터치 대상에서 제외');
+  assert.ok(frame.labelPassesClicks, kind + ' 경과 시간이 중앙 클릭을 가로채지 않음');
   assert.ok(frame.foreground && frame.focused, kind + ' 다른 창에 가리지 않고 장면에 초점 유지');
   assert.ok(frame.clockVisible && frame.labelVisible && frame.buttonAccessible, kind + ' 시계·경과 시간·퇴근하기가 화면 안에 표시');
   if (art) assert.match(frame.art, art);
   const elapsed = clockMinute(frame.clock) - from;
-  assert.equal(frame.label, elapsedText(elapsed) + ' 경과', kind + ' 시계와 근무 경과 시간이 일치');
+  assert.equal(frame.label, elapsedText(elapsed), kind + ' 시계와 근무 경과 시간이 일치');
   return frame;
 }
 

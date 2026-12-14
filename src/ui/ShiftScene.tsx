@@ -216,6 +216,7 @@ export function ShiftScene(props: ShiftSceneProps) {
   }, [art, kind, rain, job.sceneMs, fromMinute]);
 
   const minutes = minute - fromMinute;
+  const elapsedTime = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
   return (
     <div className="shift-scene" data-side-job={kind} ref={modal} role="dialog" aria-modal="true"
       aria-label={job.title} aria-busy={pending} tabIndex={-1} onKeyDown={event => {
@@ -237,13 +238,16 @@ export function ShiftScene(props: ShiftSceneProps) {
           <span className="t9 sub">{date}</span>
         </div>
       </div>
-      {hourly && <div className="shift-scene__actions">
-        <span className="shift-scene__elapsed" ref={elapsedLabel} data-elapsed-ms={minutes * realMsPerMinute}>
-          {activityDuration(minutes)} 경과
+      {hourly && <>
+        <span className="shift-scene__elapsed" ref={elapsedLabel} data-elapsed-ms={minutes * realMsPerMinute}
+          role="timer" aria-label={`${activityDuration(minutes)} 경과`}>
+          <span aria-hidden="true">{elapsedTime} 경과</span>
         </span>
-        <ActionButton variant="primary" textSize="inherit" className="shift-scene__clock-out"
-          aria-disabled={pending} onClick={() => clockOut.current()}>퇴근하기</ActionButton>
-      </div>}
+        <div className="shift-scene__actions">
+          <ActionButton variant="primary" textSize="inherit" className="shift-scene__clock-out"
+            aria-disabled={pending} onClick={() => clockOut.current()}>퇴근하기</ActionButton>
+        </div>
+      </>}
     </div>
   );
 }

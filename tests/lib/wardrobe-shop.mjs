@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { selectWardrobeSlot } from './character-aging.mjs';
 import { checkLayout } from './ui-layout.mjs';
 
-const CLOSET = '.chapter-more[aria-label="옷장"]';
-const SHOP = '.chapter-more[aria-label="옷장 상점"]';
+const CLOSET = '.chapter-more[aria-label="내 모습"]';
+const SHOP = '.chapter-more[aria-label="상점"]';
 const SHOP_ENTRY = '.character-info-content .wardrobe-shop-entry';
 const CONFIRM_TITLE = `${SHOP} .wardrobe-shop-confirm h2`;
 const ITEMS = [
@@ -33,10 +33,10 @@ const won = value => value.toLocaleString('ko-KR') + '원';
 export async function checkShopDuringAge({ chrome, tap, poll, progress, shot }, age, original) {
   const before = await progress();
   const owned = [...before.ownedWardrobe];
-  const openCloset = () => tap(age === 29 ? '옷장 열기' : '옷장', '.character-info-content');
+  const openCloset = () => tap('내 모습', '.character-info-content');
   const openShop = () => tap('상점', '.character-info-content');
   const closeShop = () => tap('상점 닫기', `${SHOP} .ui-header-actions`);
-  const closeCloset = () => tap('옷장 닫기', `${CLOSET} .ui-header-actions`);
+  const closeCloset = () => tap('닫기', `${CLOSET} .character-wardrobe-footer`);
   const focus = selector => poll(() => chrome.eval(`document.activeElement?.matches(${JSON.stringify(selector)})`), `초점 ${selector}`);
   const scrollTo = selector => chrome.eval(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'nearest' })`);
   const shopItem = id => `${SHOP} [data-item="${id}"]`;

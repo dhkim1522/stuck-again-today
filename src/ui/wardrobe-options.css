@@ -1,38 +1,17 @@
-.wardrobe-options {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.wardrobe-options legend {
-  padding: 0;
-  margin-bottom: 2px;
-  color: var(--sub);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.wardrobe-choices {
+.character-wardrobe-items {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.wardrobe-options[data-slot="hair"] .wardrobe-choices {
+  flex: none;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.wardrobe-choices .ui-filter-button {
-  padding-inline: 2px;
-  font-size: 14px;
-  white-space: normal;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.wardrobe-choices .ui-filter-button::before {
-  height: 38px;
+  grid-auto-rows: calc((100% - 7px) / 2);
+  align-content: start;
+  gap: 7px;
+  height: clamp(176px, calc(176px + (var(--stage-height) - 692px) * .16), 200px);
+  min-height: calc(var(--ui-touch) * 2 + 7px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  user-select: none;
 }

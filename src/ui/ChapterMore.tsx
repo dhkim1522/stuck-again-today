@@ -42,9 +42,10 @@ interface ChapterDialogProps {
   onClose: () => void;
 }
 
-function ChapterDialog({ label, closer, onClose, onDismiss, children }: ChapterDialogProps & {
+function ChapterDialog({ label, closer, onClose, onDismiss, fullScreen, children }: ChapterDialogProps & {
   label: string;
   onDismiss?: () => void;
+  fullScreen?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [leaving, close] = useLeave(onClose);
@@ -53,7 +54,8 @@ function ChapterDialog({ label, closer, onClose, onDismiss, children }: ChapterD
   return (
     <>
       <div className={`nb-shade ${leaving ? 'out' : 'in'}`} aria-hidden="true" onClick={dismiss} />
-      <Panel className={`nb chapter-more ${leaving ? 'out' : 'in'}`} role="dialog" aria-modal="true"
+      <Panel framed={!fullScreen} className={`nb chapter-more ${fullScreen ? 'chapter-more-look ' : ''}${leaving ? 'out' : 'in'}`}
+        role="dialog" aria-modal="true"
         aria-label={label} inert={leaving} onKeyDown={event => {
           if (event.key === 'Escape') {
             event.stopPropagation();
@@ -256,20 +258,16 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   };
 
   return (<>
-    <ChapterDialog label={shopOpen ? '옷장 상점' : wardrobeOpen ? '옷장' : '메뉴'} closer={closer} onClose={onClose}
+    <ChapterDialog label={shopOpen ? '상점' : wardrobeOpen ? '내 모습' : '메뉴'} closer={closer} onClose={onClose} fullScreen={wardrobeOpen}
       onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : undefined}>
       {close => shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} browse={shopBrowse}
-        onClose={() => setCharacterPanel(null)} onOpenWardrobe={showWardrobe} /> : wardrobeOpen && day ? <>
-        <PanelHeader title="옷장" actions={<>
-          {closingWardrobe && <span className="character-wardrobe-saving" role="status">저장 중…</span>}
-          <IconButton icon="x" label="옷장 닫기" ref={wardrobeCloseButton} onClick={dismissWardrobe} />
-        </>} />
-        {wearFailed && <p className="character-wardrobe-error" role="alert">옷차림을 저장할 수 없어요. 항목을 다시 골라 주세요.</p>}
-        <div className="chapter-more-content chapter-wardrobe-content">
-          <CharacterWardrobe wardrobe={wardrobe} owned={game.ownedWardrobe} portrait={portrait}
-            initialItemId={characterPanel.initialItemId} onChange={wear} onClose={dismissWardrobe} />
-        </div>
-      </> : <>
+        onClose={() => setCharacterPanel(null)} onOpenWardrobe={showWardrobe} /> : wardrobeOpen && day ? (
+        <CharacterWardrobe wardrobe={wardrobe} owned={game.ownedWardrobe} portrait={portrait}
+          initialItemId={characterPanel.initialItemId} onChange={wear}
+          action={{ kind: 'close', ref: wardrobeCloseButton, onClose: dismissWardrobe }}
+          feedback={closingWardrobe ? <p className="character-wardrobe-saving" role="status">저장 중…</p>
+            : wearFailed && <p className="character-wardrobe-error" role="alert">옷차림을 저장할 수 없어요. 항목을 다시 골라 주세요.</p>} />
+      ) : <>
         <header className="chapter-more-header">
           <TabBar className="chapter-more-tabs" ref={tabs} aria-label="메뉴 탭">
             {TABS.map(([key, label], index) => (

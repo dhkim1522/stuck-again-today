@@ -100,15 +100,17 @@ export function ConfirmationPanel({
   );
 }
 
-type TabBarProps =
+type TabBarProps = (
   | (Omit<ComponentPropsWithRef<'div'>, 'role'> & { mode?: 'tabs' })
-  | (Omit<ComponentPropsWithRef<'nav'>, 'role'> & { mode: 'navigation' });
+  | (Omit<ComponentPropsWithRef<'nav'>, 'role'> & { mode: 'navigation' })
+) & { density?: 'compact' };
 
-export function TabBar({ mode = 'tabs', className, ...bar }: TabBarProps) {
+export function TabBar({ mode = 'tabs', density, className, ...bar }: TabBarProps) {
   const navigation = mode === 'navigation';
   return createElement(navigation ? 'nav' : 'div', {
     ...bar,
     className: withClassName('ui-tabs', className),
+    'data-density': density,
     role: navigation ? undefined : 'tablist',
   });
 }
@@ -152,6 +154,7 @@ export function CompactFilterButton({ selected, className, ...button }: CompactF
 
 type PanelHeaderProps = {
   title: ReactNode;
+  density?: 'compact';
   heading?: Pick<ComponentPropsWithRef<'h1'>, 'id' | 'ref' | 'tabIndex'>;
   icon?: IconName;
   className?: string;
@@ -162,9 +165,9 @@ type PanelHeaderProps = {
   actions?: ReactNode;
 };
 
-export function PanelHeader({ title, heading, icon, className, closeLabel = '닫기', closeClassName, onClose, leading, actions }: PanelHeaderProps) {
+export function PanelHeader({ title, density, heading, icon, className, closeLabel = '닫기', closeClassName, onClose, leading, actions }: PanelHeaderProps) {
   return (
-    <header className={withClassName('ui-header', className)}>
+    <header className={withClassName('ui-header', className)} data-density={density}>
       <div className="ui-header-title">
         {leading}
         {icon && <Icon name={icon} size={22} />}

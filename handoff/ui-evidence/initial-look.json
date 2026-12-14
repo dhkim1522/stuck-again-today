@@ -1,0 +1,205 @@
+{
+  "author": "look_impl",
+  "changes": {
+    "src/ui/ChapterMore.tsx": "a77e3189196000e56d724a199b27ae7efc1d9ac1",
+    "src/ui/CharacterInfo.tsx": "f5ac30fbe313c2616164a2b4d3b33a3037e5e6c5",
+    "src/ui/CharacterPortrait.tsx": "898a43b4a46084bd85c3a1b4ba0ae8e2086eaa69",
+    "src/ui/CharacterSetup.tsx": "871fd622b9a120842ccb2ee5391de9ea05ba1177",
+    "src/ui/CharacterWardrobe.tsx": "877ec5ebb839c4bc4658bb063ebb0a923214bb3d",
+    "src/ui/UiChrome.tsx": "dccff32dda9fae8a9e341daf605c841aee90831f",
+    "src/ui/WardrobeShop.tsx": "1f1af3fc55a532275f4a442af952e30dfd18043d",
+    "src/ui/chapter-more.css": "9816fb00edcbe10fa5f05117006aad9c1019d19c",
+    "src/ui/character-info.css": "46e2189a1f479148c4a37febc80e0899bebb3f3f",
+    "src/ui/character-setup.css": "fae3c35fe63f77e27c28795dd40d1ae0c2ee3cbd",
+    "src/ui/character-wardrobe.css": "52a750816ea4249e2425ec2dce07bc1798d21885",
+    "src/ui/console-ui.css": "d6c8445e7907d75d917e1253dcfe5edff4603ebf",
+    "src/ui/reading-layout.css": "76b818519f6b287ac7ff7b68be7da9a1eab9a6db",
+    "src/ui/wardrobe-options.css": "d653dfb16b92126b132517a3a45bd44d807599c6",
+    "src/ui/wardrobeOptions.ts": "660bf7d67c4c00dc51695fd394d0db1335739ae1"
+  },
+  "actions": [
+    {
+      "action": "내 정보에서 내 모습을 열고 보유한 의상의 이름 확인하기",
+      "files": [
+        "src/ui/reading-layout.css",
+        "src/ui/ChapterMore.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterMore.tsx",
+        "name": "ChapterMore"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/320-headset-wardrobe.png",
+          "after": "docs/screens/game-2.0/initial-look/after/320-headset-wardrobe.png",
+          "conditions": "320×568, 기본 글자 배율, 29세 기본 차림, 내 정보에서 연 액세서리 목록"
+        },
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/390-headset-wardrobe.png",
+          "after": "docs/screens/game-2.0/initial-look/after/390-headset-wardrobe.png",
+          "conditions": "390×844, 기본 글자 배율, 29세 기본 차림, 내 정보에서 연 액세서리 목록"
+        }
+      ],
+      "review": {
+        "reviewer": "look_review",
+        "record": "handoff/features/initial-look.md#독립-검수",
+        "result": "pass",
+        "steps": "내 정보에서 내 모습을 열고 액세서리 탭의 네 가지 선택지를 비교했다.",
+        "observed": "작은 화면에서도 의상 이름과 체크가 보이고 닫기 버튼이 화면 안에 남았다."
+      }
+    },
+    {
+      "action": "내 모습의 부위 탭에서 의상을 바꿔 비교하기",
+      "files": [
+        "src/ui/UiChrome.tsx",
+        "src/ui/console-ui.css",
+        "src/ui/CharacterWardrobe.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "TabBar"
+      },
+      "callers": [
+        "src/ui/CharacterWardrobe.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/320-headset-setup.png",
+          "after": "docs/screens/game-2.0/initial-look/after/320-headset-setup.png",
+          "conditions": "320×568, 기본 글자 배율, 29세 기본 차림, 새 게임 첫 화면의 상의 목록"
+        },
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/390-headset-setup.png",
+          "after": "docs/screens/game-2.0/initial-look/after/390-headset-setup.png",
+          "conditions": "390×844, 기본 글자 배율, 29세 기본 차림, 새 게임 첫 화면의 상의 목록"
+        }
+      ],
+      "review": {
+        "reviewer": "look_review",
+        "record": "handoff/features/initial-look.md#독립-검수",
+        "result": "pass",
+        "steps": "머리와 상의, 하의, 액세서리 탭을 차례로 눌렀다.",
+        "observed": "선택한 탭의 목록이 바뀌었고 전신과 하단 행동은 그대로 보였다."
+      }
+    },
+    {
+      "action": "오프닝과 내 정보에서 같은 내 모습으로 옷 고르기",
+      "files": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/CharacterPortrait.tsx",
+        "src/ui/CharacterSetup.tsx",
+        "src/ui/CharacterWardrobe.tsx",
+        "src/ui/chapter-more.css",
+        "src/ui/character-setup.css",
+        "src/ui/character-wardrobe.css",
+        "src/ui/wardrobe-options.css",
+        "src/ui/wardrobeOptions.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/CharacterWardrobe.tsx",
+        "name": "CharacterWardrobe"
+      },
+      "callers": [
+        "src/ui/CharacterSetup.tsx",
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/320-headset-setup.png",
+          "after": "docs/screens/game-2.0/initial-look/after/320-headset-setup.png",
+          "conditions": "320×568, 기본 글자 배율, 29세 기본 차림, 오프닝을 건너뛴 직후"
+        },
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/320-headset-wardrobe.png",
+          "after": "docs/screens/game-2.0/initial-look/after/320-headset-wardrobe.png",
+          "conditions": "320×568, 기본 글자 배율, 29세 기본 차림, 게임 중 액세서리 탭에서 빨간 헤드셋 착용"
+        },
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/390-headset-setup.png",
+          "after": "docs/screens/game-2.0/initial-look/after/390-headset-setup.png",
+          "conditions": "390×844, 기본 글자 배율, 29세 기본 차림, 오프닝을 건너뛴 직후"
+        },
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/390-headset-wardrobe.png",
+          "after": "docs/screens/game-2.0/initial-look/after/390-headset-wardrobe.png",
+          "conditions": "390×844, 기본 글자 배율, 29세 기본 차림, 게임 중 액세서리 탭에서 빨간 헤드셋 착용"
+        }
+      ],
+      "review": {
+        "reviewer": "look_review",
+        "record": "handoff/features/initial-look.md#독립-검수",
+        "result": "pass",
+        "steps": "첫날에 네 부위를 바꾸고 시작한 뒤 내 정보에서 내 모습을 열어 목록을 넘기고 착용했다.",
+        "observed": "첫날과 내 정보가 한 선택 화면을 썼다. 목록 이동 중에는 착장이 유지됐고 선택한 옷은 다시 열어도 남았다."
+      }
+    },
+    {
+      "action": "내 정보에서 내 모습을 열고 닫기",
+      "files": [
+        "src/ui/CharacterInfo.tsx",
+        "src/ui/character-info.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/CharacterInfo.tsx",
+        "name": "CharacterInfo"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/320-headset-info.png",
+          "after": "docs/screens/game-2.0/initial-look/after/320-headset-info.png",
+          "conditions": "320×568, 기본 글자 배율, 29세 기본 차림, 기본 차림으로 내 정보에 복귀"
+        },
+        {
+          "before": "docs/screens/game-2.0/initial-look/before/390-headset-info.png",
+          "after": "docs/screens/game-2.0/initial-look/after/390-headset-info.png",
+          "conditions": "390×844, 기본 글자 배율, 29세 기본 차림, 기본 차림으로 내 정보에 복귀"
+        }
+      ],
+      "review": {
+        "reviewer": "look_review",
+        "record": "handoff/features/initial-look.md#독립-검수",
+        "result": "pass",
+        "steps": "내 정보에서 내 모습을 열어 닫은 다음 복귀한 위치를 확인했다.",
+        "observed": "내 모습이 내 정보에서 열렸고 닫은 뒤 원래 메뉴와 조작으로 돌아왔다."
+      }
+    },
+    {
+      "action": "상점 구매 결과에서 내 모습으로 이동하기",
+      "files": [
+        "src/ui/WardrobeShop.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/WardrobeShop.tsx",
+        "name": "WardrobeShop"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-polish/320-shop-last-done.png",
+          "after": "docs/screens/game-2.0/initial-look/after/320-shop-last-done.png",
+          "conditions": "320×568, 기본 글자 배율, 67세 상점의 노란 체크 머플러 구매 완료"
+        }
+      ],
+      "review": {
+        "reviewer": "look_review",
+        "record": "handoff/features/initial-look.md#독립-검수",
+        "result": "pass",
+        "steps": "노란 체크 머플러 구매를 완료하고 내 모습에서 구매한 상품을 골랐다.",
+        "observed": "구매한 상품 카드로 초점이 이동했고 직접 선택한 뒤에만 착용됐다."
+      }
+    }
+  ]
+}

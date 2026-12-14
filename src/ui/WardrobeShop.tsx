@@ -123,7 +123,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
   return (
     <>
       <div className="wardrobe-shop-view" inert={detail !== null}>
-        <PanelHeader title="상점" actions={<IconButton icon="x" label="상점 닫기" ref={closeButton} onClick={dismiss} />} />
+        <PanelHeader title="상점" density="compact" actions={<IconButton icon="x" label="상점 닫기" ref={closeButton} onClick={dismiss} />} />
         <div className="wardrobe-shop-balance">
           <span>보유 현금</span><strong>{won(cash)}원</strong>
         </div>
@@ -196,7 +196,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
           </> : (
             <ActionRow className="wardrobe-shop-actions">
               <ActionButton onClick={dismiss}>{kind === 'complete' ? '계속 둘러보기' : '닫기'}</ActionButton>
-              <ActionButton variant="primary" onClick={() => onOpenWardrobe(detail.item.id)}>옷장 열기</ActionButton>
+              <ActionButton variant="primary" onClick={() => onOpenWardrobe(detail.item.id)}>내 모습</ActionButton>
             </ActionRow>
           )}
         </Panel>

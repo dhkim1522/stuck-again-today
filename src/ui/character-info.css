@@ -80,18 +80,3 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-
-.character-wardrobe-saving {
-  color: var(--sub);
-  font-size: calc(14px * var(--reading-scale, 1));
-}
-
-.character-wardrobe-error {
-  margin: 0;
-  padding: 8px 14px 0;
-  color: var(--sun);
-  font-size: calc(15px * var(--reading-scale, 1));
-  line-height: 1.35;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}

@@ -16,7 +16,7 @@ const host = '127.0.0.1';
 const endpoint = { host, port: 0, strictPort: true };
 const real = 1_800_000_000_000;
 const menu = '.chapter-more-button';
-const shop = '.chapter-more[aria-label="옷장 상점"]';
+const shop = '.chapter-more[aria-label="상점"]';
 const shopEntry = '.character-info-content .wardrobe-shop-entry';
 const closeShop = shop + ' [aria-label="상점 닫기"]';
 const detail = shop + ' .wardrobe-shop-confirm';
@@ -24,7 +24,7 @@ const detailAction = detail + ' .wardrobe-shop-actions button';
 const filterButton = shop + ' .wardrobe-shop-filters button';
 const garment = 'sage-sweatshirt';
 const item = shop + ' [data-item="' + garment + '"]';
-const closet = '.chapter-more[aria-label="옷장"]';
+const closet = '.chapter-more[aria-label="내 모습"]';
 const closetItem = closet + ' [data-wardrobe-item="' + garment + '"]';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
@@ -131,7 +131,7 @@ try {
   evidence.purchase = await audio.notes({}, retryMark);
 
   phase = '구매한 옷 착용';
-  await tap(detailAction, '옷장 열기');
+  await tap(detailAction, '내 모습');
   await waitFor(exists(closet), '보유 의상에서 옷장 진입');
   const fitting = await audio.mark();
   await tap(closetItem);
@@ -142,7 +142,7 @@ try {
   await audio.count(effects.shopPaid, fitting, 0, '착용에는 결제음 없음');
   await browser.shot(resolve(shots, '390-fitting.png'));
   evidence.fitting = await audio.notes({}, fitting);
-  await tap(closet + ' [aria-label="옷장 닫기"]');
+  await tap(closet + ' .character-wardrobe-action');
   await tap('.chapter-more [aria-label="메뉴 닫기"]');
   await waitFor(`!${exists('.chapter-more')}`, '메뉴 닫기 완료');
 

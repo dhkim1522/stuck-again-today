@@ -1,48 +1,38 @@
-# 새 게임의 내 모습
+# 새 게임과 내 정보의 내 모습
 
-기준 4257c3a · [화면 목록](../../docs/pixel/SCREEN_INDEX.md) · [첫 외형 선택](../../src/ui/CharacterSetup.tsx) · [게임 중 옷장](../../src/ui/CharacterWardrobe.tsx)
+기준 2a91370 · [화면 목록](../../docs/pixel/SCREEN_INDEX.md) · [공통 선택 화면](../../src/ui/CharacterWardrobe.tsx) · [새 게임](../../src/ui/CharacterSetup.tsx) · [내 정보 진입](../../src/ui/ChapterMore.tsx)
 
-## 문제와 목표
+## 승인과 범위
 
-앞선 전수 검토에서 초기 외형의 미리보기 배경과 글자 크기(76·371·372번)는 유지 대상으로 분류했다. 플레이어는 같은 옷을 고르는데 오프닝 직후에는 글자 버튼이 14개이고 게임 중 옷장에서는 부위와 도트 카드를 누른다. 두 화면의 선택 방식을 맞추고 별도의 사용 설명은 추가하지 않는다.
+[두 줄과 가로 세 칸 비교](../../docs/screens/game-2.0/initial-look/options/390-comparison.png) · [작은 화면 비교](../../docs/screens/game-2.0/initial-look/options/320-comparison.png)
 
-## 현재 제안 · 두 줄 세로 스크롤과 가로 세 칸 비교
+사용자가 기존 전신 크기를 유지하는 두 열 두 줄 안을 새 게임과 내 정보 양쪽에 승인했다. 두 경로에서 같은 `CharacterWardrobe`를 렌더한다. 상점의 구매 결과를 포함해 플레이어가 보는 옷장 명칭을 ‘내 모습’으로 바꾼다. 새 설명이나 별도 구현 예외는 없다.
 
-[390 비교](../../docs/screens/game-2.0/initial-look/options/390-comparison.png) · [320 비교](../../docs/screens/game-2.0/initial-look/options/320-comparison.png) · [360 화면](../../docs/screens/game-2.0/initial-look/options/360-grid.png) · [게임 중](../../docs/screens/game-2.0/initial-look/options/390-game-grid.png) · [목록 끝](../../docs/screens/game-2.0/initial-look/options/390-grid-scrolled.png)
+## 플레이 흐름과 확정 기록
 
-- 전신 크기와 시작하기 위치를 그대로 두고, 머리·상의·하의·액세서리 아래 두 줄에 옷을 두 벌씩 배치하는 안을 추천한다. 기본 상의 네 벌을 한 번에 비교할 수 있고 옷이 많아지면 목록만 위아래로 넘긴다. 다른 안은 가로 세 칸에 좌우 스와이프와 버튼을 쓴다.
-- 로컬 비교본은 out/qa/tabs/variants/try-grid.html 및 try-three.html이다. try-grid-game.html 게임 중 시안에서는 상점 상품까지 포함한 상의 11벌로 목록을 넘길 수 있다. 게임에 연결할 때는 기존 소유 조건을 지킨다. 시작하기·닫기와 저장은 현재 미연결이다.
-- 양쪽 모두 기존 CharacterPortrait, UiChrome, WardrobeOptions 데이터와 옷 그림을 사용했고 카드 배열과 스크롤은 비교용이다. 채택하면 내 모습 하나로 통일하고 같은 부품으로 첫날 진입과 게임 중 갈아입기를 처리한다. 승인 전에는 구현하지 않는다.
-- 320·360·390에서 목록 스와이프가 옷을 바꾸지 않고 스크롤만 하는지, 전신과 하단 버튼 위치가 유지되는지 확인했다.
+- 오프닝 완료 또는 건너뛰기 → 내 모습 → 머리·상의·하의·액세서리 탭에서 선택 → 시작하기 → 첫날. 시작 전에는 임시 선택이다.
+- 메뉴 → 내 정보 → 내 모습 → 착용과 저장 → 닫기 → 내 정보. 보유한 아이템만 표시하고 목록이 두 줄을 넘으면 해당 영역만 위아래로 움직인다. 착장과 구매 기록은 로비와 이어하기, 다음 나이에 그대로 연결한다.
+- 35세 이후 내 정보 → 상점 → 구매 → 내 모습. 구매한 카드에 초점을 두고 직접 골랐을 때만 입는다. 상점 구매 비용, 저장 형식, 게임 시간, 거래 규칙은 바꾸지 않는다.
 
-## 지난 제안 · 하단 탭과 좌우 선택
+## 실제 화면 비교
 
-[같은 크기로 비교](../../docs/screens/game-2.0/initial-look/tabs/390-comparison.png) · [상의 변경](../../docs/screens/game-2.0/initial-look/tabs/390-changed.png) · [액세서리](../../docs/screens/game-2.0/initial-look/tabs/390-accessory.png) · [게임 중](../../docs/screens/game-2.0/initial-look/tabs/390-game.png) · [작은 화면](../../docs/screens/game-2.0/initial-look/tabs/320-comparison.png) · [360 화면](../../docs/screens/game-2.0/initial-look/tabs/360.png)
+| 경로 | 이전 화면 | 적용 화면 |
+|---|---|---|
+| 새 게임 | [기존 글자 목록](../../docs/screens/game-2.0/initial-look/before/390-headset-setup.png) | [상의 탭](../../docs/screens/game-2.0/initial-look/after/390-headset-setup.png) |
+| 내 정보 | [기존 진입](../../docs/screens/game-2.0/initial-look/before/390-headset-info.png) | [내 모습 진입](../../docs/screens/game-2.0/initial-look/after/390-headset-info.png) |
+| 게임 중 | [기존 부위 목록](../../docs/screens/game-2.0/initial-look/before/390-headset-wardrobe.png) | [액세서리 탭](../../docs/screens/game-2.0/initial-look/after/390-headset-wardrobe.png) |
+| 구매 완료 | [기존 버튼](../../docs/screens/game-2.0/ui-polish/320-shop-last-done.png) | [내 모습](../../docs/screens/game-2.0/initial-look/after/320-shop-last-done.png) |
 
-- 오프닝 완료 또는 건너뛰기 → 내 모습 → 머리·상의·하의·액세서리 탭 → 좌우 넘기기와 착용 → 시작하기. 초기 전신 크기를 유지하고 두 장의 그림 중 현재 착용한 항목에 체크를 표시한다.
-- 기존 초기 미리보기와 CharacterPortrait, UiChrome의 탭·버튼, 기존 옷장 카드의 그림을 사용했다. 가로 배열과 넘기기는 시안 전용이다. 승인 후 두 화면에서 하나의 선택 컴포넌트를 공유하고 옷장 표기를 내 모습으로 통일한다. 게임 중에는 시작하기 대신 닫기를 둔다.
-- 390×844, 320×568에서 좌우 이동과 부위 변경, 회색 후드 착용과 [탭 재진입](../../docs/screens/game-2.0/initial-look/tabs/390-reentry.png)을 확인했다. 목록 끝에서는 해당 방향의 화살표를 흐리게 하고 비활성화한다. 360×780 및 PC에서도 체험본을 확인했다. 로컬 체험본은 out/qa/tabs/try-offline.html이다. 게임 시작·닫기와 상태 저장은 연결하지 않았다. 공개판과 제품 코드는 변경하지 않았다.
-- 승인 후 첫날 시작 확정, 기존 착용·구매·이어하기 경로를 아래 검수 계획과 함께 확인한다.
+이전 비교안은 [내 정보에서 별도 창 열기](../../docs/screens/game-2.0/initial-look/reuse/390-comparison.png)와 [가로 두 칸](../../docs/screens/game-2.0/initial-look/tabs/390-comparison.png)이다. 사용자는 기본 의상 네 벌을 한 번에 볼 수 있는 세로 목록을 선택했다.
 
-## 지난 제안 · 내 정보에서 옷장 열기
+## 검수와 재실행
 
-[기존 화면 → 내 모습 → 옷장 비교](../../docs/screens/game-2.0/initial-look/reuse/390-comparison.png)
+- 공개 2.0 빌드 `npm run build:chapters`의 진입 파일은 `index-DClyWbds.js`와 `index-CequWoT_.css`다. Chrome 격리 프로필에서 320×568, 360×780, 390×844로 확인했다. [첫날 선택](../../docs/screens/game-2.0/initial-look/after/390-setup-draft-outfit.png)과 [내 정보에서 같은 착장](../../docs/screens/game-2.0/initial-look/after/390-wardrobe-outfit-entry.png)에서 전신과 카드, 하단 행동의 위치가 같다.
+- `npm run test:ui` 70개 경로와 `node tests/chapter-reading-scale-check.mjs` 33건 통과. 임시 선택, 실패 후 재시도, 키보드, 빠른 착용 변경, 닫기와 포커스 복귀를 포함한다. 저장 대기 14px와 오류 15px가 세 크기에서 유지된다.
+- `node tests/character-wardrobe-coverage.mjs`로 초상 3,350건, 로비 670건과 두 화면 폭에서 29·35·45·55·67세 착용·저장·복귀를 확인했다. 마우스 수정 전 빌드에서 확인한 연령 검사다. 상점 경로는 `WARDROBE_SHOP_ONLY=1`로 따로 반복할 수 있다. 11벌에서 드래그가 멈추는 것을 기존 후보로 재현했다. 320px에서 한 행 75px 중 9px만 이동했다. 포인터 캡처가 풀린 뒤 드래그가 이어지도록 수정하고 세 폭에서 터치·마우스·휠·구매·저장 복구를 다시 통과했다. [마우스 이동](../../docs/screens/game-2.0/initial-look/after/320-tops-mouse-wheel.png) · [구매 직후](../../docs/screens/game-2.0/initial-look/after/390-shop-last-in-closet.png)
+- `node tests/chapter-store-check.mjs`의 이전 외형·다중 탭·실패 복구, `node tests/place-audio-shop-play.mjs`의 BGM과 효과음 설정 조합을 확인했다. `RECOVERY_KEEP_SW=1 RECOVERY_COMPAT_OLD_BUILD=out/qa/original node tests/chapter-recovery-compat-check.mjs`에서 직전 공개판의 캐시와 저장을 유지하고 시세·재매수·잔액·거래 장부·재접속을 확인했다.
+- 단위 테스트 74개 파일 840건 통과. 최종 사용 경로의 로컬 기록은 `out/qa/prod{UI,Shop,R,Audio,Compat}.log`에 있다. Android와 iOS 검사 스크립트를 갱신했으며 이번 공개 웹 작업에서 네이티브 앱을 실행하거나 배포하지 않았다.
 
-- 오프닝 완료 또는 건너뛰기 → 내 모습 → 바로 시작하기 또는 옷장 열기 → 부위와 옷 선택 → 닫기 → 내 모습에서 확인 → 시작하기.
-- [CharacterInfo](../../src/ui/CharacterInfo.tsx)와 [CharacterWardrobe](../../src/ui/CharacterWardrobe.tsx)를 미리보기에서 직접 렌더했다. 양쪽에서 [CharacterPortrait](../../src/ui/CharacterPortrait.tsx)를 공유한다. 제목과 시작하기에는 [PanelHeader와 ActionButton](../../src/ui/UiChrome.tsx)을 사용한다. 내 정보의 한 줄 평, 옷장 안의 기존 부위 버튼과 세 열 선택지를 그대로 유지했다.
-- 테스트용 날짜, 남은 거래일과 한 줄 평을 넣은 격리 미리보기다. 브라우저에서 옷장을 열고 회색 후드 집업 선택 후 닫으면 초상이 바뀐다. 시작하기와 저장은 연결하지 않았다. 제품에는 아직 반영하지 않았다.
-- 채택 시 첫날 상태를 연결하고 [첫날 시작](../../src/ui/ChapterApp.tsx)의 확정 시점을 지킨다. 미리보기 단계에서는 결제나 착용 저장을 하지 않는다. 게임 중 옷장과 구매 기록은 기존 규칙을 따른다.
+## 독립 검수
 
-| 화면 | 내 모습 | 옷장 | 닫은 후 |
-|---|---|---|---|
-| 390×844 | [기본](../../docs/screens/game-2.0/initial-look/reuse/390-info.png) | [상의](../../docs/screens/game-2.0/initial-look/reuse/390-wardrobe.png) | [후드](../../docs/screens/game-2.0/initial-look/reuse/390-changed.png) |
-| 320×568 | [기본](../../docs/screens/game-2.0/initial-look/reuse/320-info.png) | [상의](../../docs/screens/game-2.0/initial-look/reuse/320-wardrobe.png) | [후드](../../docs/screens/game-2.0/initial-look/reuse/320-changed.png) |
-
-## 검수 계획
-
-- 320×568, 360×780, 390×844에서 같은 나이와 기본 착장으로 비교한다. 부위 네 곳과 선택지 14개, 긴 이름, 액세서리 없음, 초상 갱신, 키보드 이동과 시작하기를 확인한다.
-- [기본 화면 검사](../../tests/chapter-ui-layout-check.mjs)와 [Android 검사](../../tests/android/mobile-smoke.mjs)의 기존 글자 버튼 경로를 확인한다. [새 판 초기화](../../tests/lib/character-aging.mjs)와 [옷장·상점](../../tests/character-wardrobe-coverage.mjs)의 경로를 함께 유지한다.
-
-## 이전 시안
-
-초기 2열 정적 시안은 기존 컴포넌트를 직접 재사용하지 않아 제외했다. 현재 검토 대상은 두 줄 세로 스크롤과 가로 세 칸 시안이다.
+look_review는 두 진입점에서 같은 컴포넌트와 스타일을 쓰는지 확인했다. 새 게임과 내 정보에서 같은 옷을 고른 390px 화면, 320px 저장 대기와 오류, 구매 후 내 모습 동선 및 세 폭의 마우스 이동 캡처를 직접 비교했다. 이전 빌드에서 한 줄도 움직이지 못하던 마우스 조작은 보류 사유였다. 수정 빌드 `index-DClyWbds.js`의 재생 기록에서 드래그로 한 줄 이상 이동해도 착장이 유지되고 직후 클릭으로 저장되는 것을 확인했다. 터치, 키보드, 초점 복귀, 구매 후 직접 착용, 구판 복원과 설정별 효과음 검사도 통과해 최종 승인했다.

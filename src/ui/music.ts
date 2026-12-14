@@ -2,6 +2,7 @@
 //
 // - 화면이 setMusic으로 "지금 무슨 곡을, 어떤 모습으로"를 알려 주면, 0.5초마다 다음 한 마디를 미리 걸어 둔다(앞서 걸기 한 마디).
 // - 곡이 바뀌면 옛 곡은 1.5초에 걸쳐 줄이고(잠들 때는 2초), 새 곡은 2초에 걸쳐 올린다. 같은 곡이면 장면이 바뀌어도 그대로.
+// - 장소 전용 곡으로 오갈 때는 이전 곡이 닫힌 직후 짧게 새 곡을 올린다.
 // - 모달(소식·생활 카드·결산·갈림길)이 떠 있으면 절반, 특별 장면의 한 소절이 나오는 동안 곡은 30%.
 // - 화면을 처음 누른 뒤(sound.ts unlock)부터 나고, 창이 숨으면 멈춘다. 끄고 켜기는 이 브라우저에 기억(기본 켬).
 //
@@ -9,7 +10,7 @@
 
 import { useLayoutEffect } from 'react';
 import { preferenceKey } from '../edition.ts';
-import { MUSIC_VOLUME, SONGS, type SongId, type StingerId } from '../data/music.ts';
+import { isPlaceTheme, MUSIC_VOLUME, SONGS, type SongId, type StingerId } from '../data/music.ts';
 import { barSec, barTones, loopBars, stinger, type ScoreCtx } from './score.ts';
 import { audio, currentWarningEnd, duckForWarning, onAudioReady, onWarning, schedule } from './sound.ts';
 
@@ -110,6 +111,8 @@ let master: GainNode | null = null;
 let songs: GainNode | null = null;
 let warningBus: GainNode | null = null;
 const fading = new Map<Playing, ReturnType<typeof setTimeout>>();
+const placeFadeOut = 0.14;
+const placeFadeIn = 0.28;
 let cur: Playing | null = null;
 let masterTarget = -1;
 let stingerNodes: AudioScheduledSourceNode[] = [];
@@ -138,8 +141,9 @@ function stopNodes(nodes: Iterable<AudioScheduledSourceNode>, at?: number): void
 function ramp(p: AudioParam, c: BaseAudioContext, to: number, sec: number, from = c.currentTime): void {
   if (typeof p.cancelAndHoldAtTime === 'function') p.cancelAndHoldAtTime(from);
   else {
+    const value = p.value;
     p.cancelScheduledValues(from);
-    p.setValueAtTime(p.value, from);
+    p.setValueAtTime(value, from);
   }
   p.linearRampToValueAtTime(to, from + sec);
 }
@@ -176,12 +180,12 @@ function fadeOut(p: Playing, c: AudioContext, sec: number): void {
   fading.set(p, setTimeout(() => stopSong(p), sec * 1000 + 100));
 }
 
-function startSong(id: SongId, c: AudioContext, wait: number): Playing {
+function startSong(id: SongId, c: AudioContext, wait: number, placeTransition: boolean): Playing {
   const bus = c.createGain();
   const rain = c.createGain();
   rain.connect(bus).connect(songs!);
   const at = c.currentTime + wait;
-  const fade = id === 'interlude' ? 0.35 : 2;
+  const fade = placeTransition ? placeFadeIn : id === 'interlude' ? 0.35 : 2;
   bus.gain.setValueAtTime(0, c.currentTime);
   bus.gain.setValueAtTime(0, at);
   bus.gain.linearRampToValueAtTime(1, at + fade);
@@ -261,9 +265,12 @@ function step(): void {
   updateMasterVolume(c, live, live ? 0.4 : 0.15);
   const song = live && !want.quietNow ? want.song : null;
   if ((cur?.id ?? null) !== song) {
-    const had = !!cur;
-    if (cur) fadeOut(cur, c, song == null ? 2 : 1.5);
-    cur = song ? startSong(song, c, had && song !== 'interlude' ? 1 : 0.1) : null;
+    const previous = cur;
+    const placeTransition = isPlaceTheme(previous?.id ?? null) || isPlaceTheme(song) || [...fading.keys()].some(p => isPlaceTheme(p.id));
+    if (placeTransition) for (const p of fading.keys()) stopSong(p, c);
+    if (previous) fadeOut(previous, c, placeTransition ? placeFadeOut : song == null ? 2 : 1.5);
+    const wait = placeTransition && previous ? placeFadeOut + 0.02 : previous && song !== 'interlude' ? 1 : 0.1;
+    cur = song ? startSong(song, c, wait, placeTransition) : null;
   }
   if (cur) fill(cur, c);
 

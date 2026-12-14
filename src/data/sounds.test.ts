@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { MASTER_VOLUME, SOUNDS } from './sounds.ts';
 
+const sceneSeconds = new Map([['driveStart', 3], ['driveRain', 3], ['gallop', 4]]);
+
 describe('효과음 데이터', () => {
   it('전체 음량은 작게', () => {
     expect(MASTER_VOLUME).toBeGreaterThan(0);
@@ -17,6 +19,16 @@ describe('효과음 데이터', () => {
         expect(t.dur).toBeGreaterThan(0.02);
         expect(t.vol).toBeGreaterThan(0);
         expect(t.vol).toBeLessThanOrEqual(1);
+        if (t.release !== undefined) {
+          expect(t.release).toBeGreaterThan(0);
+          const attack = t.attack ?? Math.min(0.015, Math.max(0.004, t.dur / 10));
+          expect(attack + t.release).toBeLessThanOrEqual(t.dur);
+        }
+        if (t.noiseFilter) {
+          expect(t.wave).toBe('noise');
+          expect(t.noiseFilter.freq).toBeGreaterThan(0);
+          expect(t.noiseFilter.q).toBeGreaterThan(0);
+        }
         if (t.wave !== 'noise') {
           expect(t.freq).toBeGreaterThanOrEqual(40);
           expect(t.freq).toBeLessThanOrEqual(8000);
@@ -28,10 +40,12 @@ describe('효과음 데이터', () => {
       }
     });
 
-    it(`${id}: 길이가 알맞다 (음이 걸린 시간은 2초 안. 끝은 줄어들며 사라져 들리는 길이는 더 짧다. 알람은 한 바퀴 안에 끝남)`, () => {
+    it(`${id}: 예정된 시간 안에 끝난다`, () => {
       const end = Math.max(...def.tones.map((t) => t.at + t.dur));
       const period = 'period' in def ? def.period : undefined;
+      const expected = sceneSeconds.get(id);
       if (period) expect(end).toBeLessThan(period);
+      else if (expected) expect(end).toBeCloseTo(expected);
       else expect(end).toBeLessThanOrEqual(2);
     });
   }

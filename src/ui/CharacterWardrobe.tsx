@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Wardrobe } from '../data/characterAppearance.ts';
 import { wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { Icon } from './art.tsx';
+import { usePanelSound } from './panelSound.ts';
 import { ActionButton } from './UiChrome.tsx';
 import { WardrobeItemImage } from './WardrobeItemImage.tsx';
 import { WARDROBE_SLOTS, WARDROBE_SLOT_LABELS, wardrobeItemLabel, wardrobeItems } from './WardrobeOptions.tsx';
@@ -25,6 +26,7 @@ export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemI
 }) {
   const listId = useId();
   const list = useRef<HTMLDivElement>(null);
+  const { cue } = usePanelSound();
   const [target, setTarget] = useState<{ slot: keyof Wardrobe; itemId: Wardrobe[keyof Wardrobe]; focus: boolean }>(() => {
     const item = wardrobeShopItem(initialItemId);
     return { slot: item?.slot ?? 'outfit', itemId: item?.id ?? wardrobe.outfit, focus: Boolean(item) };
@@ -51,7 +53,10 @@ export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemI
           {WARDROBE_SLOTS.map(part => (
             <ActionButton key={part} variant="bare" className="character-wardrobe-slot" data-wardrobe-slot={part}
               aria-pressed={part === slot} aria-controls={listId}
-              onClick={() => setTarget({ slot: part, itemId: wardrobe[part], focus: false })}>
+              onClick={() => {
+                if (part !== slot) cue('lifeTab');
+                setTarget({ slot: part, itemId: wardrobe[part], focus: false });
+              }}>
               <span className="character-wardrobe-slot-name">{WARDROBE_SLOT_LABELS[part]}</span>
               <span className="character-wardrobe-equipped">{wardrobeItemLabel(wardrobe[part])}</span>
               <Icon name="chevron-down" size={12} />

@@ -11,6 +11,7 @@ import { Icon } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { signedWon, won } from './format.ts';
+import { usePanelSound } from './panelSound.ts';
 import { ActionButton, IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
 import './evening-life.css';
 
@@ -111,10 +112,16 @@ export function EveningLife({ actions, time, planStart, result, budgetStart, pen
   const panel = useRef<HTMLDivElement>(null);
   const returnCard = useRef<EveningAction | null>(null);
   const id = useId();
+  const { cue } = usePanelSound();
   const detail = selected && (pending || actions.includes(selected)) ? selected : null;
   const completed = !pending && !!result;
   const tabLabel = tabs.find(item => item.id === (detail ? activities[detail].tab : tab))!.label;
   const close = () => { if (!pending) onClose(completed); };
+  const pickTab = (next: EveningTab) => {
+    if (tab === next) return;
+    setTab(next);
+    cue('lifeTab');
+  };
   const back = () => {
     if (pending) return false;
     if (detail && !completed) {
@@ -185,11 +192,11 @@ export function EveningLife({ actions, time, planStart, result, budgetStart, pen
             event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : undefined;
           if (next === undefined) return;
           event.preventDefault();
-          setTab(tabs[next]!.id);
+          pickTab(tabs[next]!.id);
           event.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next]?.focus({ preventScroll: true });
         }}>
           {tabs.map(item => <TabButton key={item.id} id={`${id}-${item.id}`} selected={tab === item.id}
-            tabIndex={tab === item.id ? 0 : -1} aria-controls={`${id}-list`} onClick={() => setTab(item.id)}>{item.label}</TabButton>)}
+            tabIndex={tab === item.id ? 0 : -1} aria-controls={`${id}-list`} onClick={() => pickTab(item.id)}>{item.label}</TabButton>)}
         </TabBar>
         <div className="evening-life-rows" id={`${id}-list`} role="tabpanel" aria-labelledby={`${id}-${tab}`}>
           {options.length ? options.map(action => {

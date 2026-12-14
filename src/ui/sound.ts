@@ -87,16 +87,16 @@ export function unlock(): void {
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
 
-function noiseBuffer(c: BaseAudioContext): AudioBuffer {
+function noiseBuffer(c: BaseAudioContext, random: () => number): AudioBuffer {
   const b = c.createBuffer(1, Math.floor(c.sampleRate * 0.5), c.sampleRate);
   const d = b.getChannelData(0);
   // 8비트 느낌: 몇 샘플씩 같은 값을 유지하는 거친 쉬익
-  for (let i = 0; i < d.length; i += 4) d.fill(Math.random() * 2 - 1, i, i + 4);
+  for (let i = 0; i < d.length; i += 4) d.fill(random() * 2 - 1, i, i + 4);
   return b;
 }
 
 /** 한 소리를 t0(초, 그 컨텍스트 시각)에 시작하도록 걸어 둔다. 미리 듣기·검사에서도 쓴다 */
-export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0: number): AudioScheduledSourceNode[] {
+export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0: number, random = Math.random): AudioScheduledSourceNode[] {
   const nodes: AudioScheduledSourceNode[] = [];
   for (const tone of def.tones) {
     const start = t0 + tone.at;
@@ -109,29 +109,45 @@ export function schedule(c: BaseAudioContext, out: AudioNode, def: SoundDef, t0:
     const attack = tone.attack ?? Math.min(0.015, Math.max(0.004, tone.dur / 10));
     g.gain.setValueAtTime(0.0001, start);
     g.gain.linearRampToValueAtTime(peak, start + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    const releaseAt = tone.release === undefined ? start + attack : end - tone.release;
+    if (tone.release !== undefined) g.gain.setValueAtTime(peak, releaseAt);
+    if (tone.softDecay) g.gain.linearRampToValueAtTime(0.0001, end);
+    else g.gain.exponentialRampToValueAtTime(0.0001, end);
     g.connect(out);
     let src: AudioScheduledSourceNode;
+    let filter: BiquadFilterNode | undefined;
+    let startSource: () => void;
     if (tone.wave === 'noise') {
       const s = c.createBufferSource();
       let buf = noises.get(c);
-      if (!buf) noises.set(c, (buf = noiseBuffer(c)));
+      if (!buf) noises.set(c, (buf = noiseBuffer(c, random)));
       s.buffer = buf;
       s.loop = true;
       src = s;
+      if (tone.noiseFilter) {
+        filter = c.createBiquadFilter();
+        filter.type = tone.noiseFilter.type;
+        filter.frequency.value = tone.noiseFilter.freq;
+        filter.Q.value = tone.noiseFilter.q;
+      }
+      const offset = filter ? random() * buf.duration : 0;
+      startSource = () => s.start(start, offset);
     } else {
       const o = c.createOscillator();
       o.type = tone.wave;
       o.frequency.setValueAtTime(tone.freq, start);
       if (tone.to) o.frequency.linearRampToValueAtTime(tone.to, end);
       src = o;
+      startSource = () => o.start(start);
     }
-    src.connect(g);
+    if (filter) src.connect(filter).connect(g);
+    else src.connect(g);
     src.addEventListener('ended', () => {
       src.disconnect();
+      filter?.disconnect();
       g.disconnect();
     }, { once: true });
-    src.start(start);
+    startSource();
     src.stop(end + 0.02);
     nodes.push(src);
   }
@@ -159,16 +175,21 @@ export function currentWarningEnd(): number {
   return warningUntil;
 }
 
-type Priority = 'warning' | 'confirmation' | 'notice' | 'transition';
+type Priority = 'warning' | 'confirmation' | 'notice' | 'transition' | 'scene' | 'interaction';
 
 function priorityOf(id: SoundId): Priority {
   if (id === 'breaking' || id === 'marginCall') return 'warning';
-  if (id === 'buy' || id === 'sell' || id === 'payment' || id === 'income' || id === 'settle' || id === 'recoverySettle') return 'confirmation';
+  if (id === 'buy' || id === 'sell' || id === 'payment' || id === 'income' || id === 'settle' || id === 'recoverySettle' ||
+      id === 'savingPlan' || id === 'fitting' || id === 'shopPaid') return 'confirmation';
   if (id === 'sleep' || id === 'dawn' || id === 'alarm') return 'transition';
+  // 질주와 출발 신호, 셔터와 입금처럼 같은 순간에도 각 소리가 들린다.
+  if (id === 'shopClose' || id === 'driveStart' || id === 'driveRain' || id === 'raceCrowd' || id === 'gallop') return 'scene';
+  if (id === 'notebookOpen' || id === 'lifeTab' || id === 'raceFinish' || id === 'hanger') return 'interaction';
   return 'notice';
 }
 
 interface PlayingCue {
+  id: SoundId;
   priority: Priority;
   end: number;
   bus: GainNode;
@@ -219,14 +240,24 @@ export function playFor(id: SoundId, seconds: number): () => void {
   const priority = priorityOf(id);
   const now = c.currentTime;
   let start = now + 0.01;
-  for (const cue of playing) {
-    if (cue.end <= now || cue.priority === 'transition') continue;
-    if (priority === 'notice') return () => {};
+  const active = [...playing].filter(cue => cue.end > now && cue.priority !== 'transition');
+  if (
+    (priority === 'notice' && active.some(cue => cue.priority === 'notice' || cue.priority === 'warning' || cue.priority === 'confirmation')) ||
+    (priority === 'interaction' && active.some(cue => cue.priority === 'warning' || cue.priority === 'confirmation')) ||
+    (priority === 'scene' && active.some(cue => cue.priority === 'warning'))
+  ) return () => {};
+  for (const cue of active) {
     if (cue.priority === 'warning' && (priority === 'confirmation' || priority === 'warning') ||
         cue.priority === 'confirmation' && priority === 'confirmation') {
       start = afterCue(start, cue.end);
     }
-    if ((priority === 'warning' || priority === 'confirmation') && cue.priority === 'notice') cue.stop();
+    const brief = cue.priority === 'notice' || cue.priority === 'interaction';
+    if (
+      (priority === 'warning' && (brief || cue.priority === 'scene')) ||
+      (priority === 'confirmation' && brief) ||
+      (priority === 'interaction' && cue.priority === 'interaction') ||
+      (priority === 'scene' && cue.id === id)
+    ) cue.stop();
   }
 
   const period = def.period ?? seconds;
@@ -243,6 +274,7 @@ export function playFor(id: SoundId, seconds: number): () => void {
   bus.connect(c.destination);
   const nodes = new Set<AudioScheduledSourceNode>();
   const cue: PlayingCue = {
+    id,
     priority,
     end,
     bus,

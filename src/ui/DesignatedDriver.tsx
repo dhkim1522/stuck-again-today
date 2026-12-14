@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { formatMinute } from '../engine/clock.ts';
 import { useBackStep } from './backstep.ts';
@@ -27,17 +27,36 @@ export function DesignatedDriverScene({ receipt, rain, date, onDone }: {
   receipt: ChoiceReceipt; rain: boolean; date: string; onDone: () => void;
 }) {
   const skip = useRef<HTMLButtonElement>(null);
-  const signal = useRef<{ frame: number; stop?: () => void }>({ frame: 0 });
-  useEffect(() => () => {
-    cancelAnimationFrame(signal.current.frame);
-    signal.current.stop?.();
-    signal.current.frame = 0;
+  const audio = useRef<{ frame: number; started: boolean; stops: (() => void)[] }>({ frame: 0, started: false, stops: [] });
+  const stopAudio = useCallback(() => {
+    const scene = audio.current;
+    cancelAnimationFrame(scene.frame);
+    scene.frame = 0;
+    for (const stop of scene.stops) stop();
+    scene.stops = [];
   }, []);
+  useLayoutEffect(() => {
+    const hide = () => {
+      if (!document.hidden) return;
+      audio.current.started = true;
+      stopAudio();
+    };
+    hide();
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      stopAudio();
+    };
+  }, [stopAudio]);
   const onArtLoad = () => {
-    if (signal.current.frame || signal.current.stop || reducedMotion() || document.hidden) return;
-    signal.current.frame = requestAnimationFrame(() => {
-      signal.current.frame = 0;
-      signal.current.stop = play('turnSignal');
+    const scene = audio.current;
+    if (scene.frame || scene.started || reducedMotion() || document.hidden) return;
+    scene.frame = requestAnimationFrame(() => {
+      scene.frame = 0;
+      if (reducedMotion() || document.hidden) return;
+      scene.started = true;
+      scene.stops = [play('driveStart'), play('turnSignal')];
+      if (rain) scene.stops.push(play('driveRain'));
     });
   };
   const [elapsed, setElapsed] = useState(0);

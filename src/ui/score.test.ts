@@ -1,14 +1,14 @@
 // 배경음 악보가 말이 되는지 본다. 실제 크기·딸깍은 src/tools/soundcheck.ts로 잰다.
 import { describe, expect, it } from 'vitest';
-import { SONGS, STINGERS, hz, midi, type SongId } from '../data/music.ts';
+import { SONGS, STINGERS, hz, isPlaceTheme, midi, type SongId } from '../data/music.ts';
 import { barSec, barTones, chord, loopBars, parseMelody, songAt, stinger } from './score.ts';
 
 const IDS = Object.keys(SONGS) as SongId[];
 const at = (id: SongId) => ({
   lobby: 7 * 60, morning: 7 * 60 + 30, office: 15 * 60, evening: 18 * 60 + 20,
-  home: 20 * 60, ending: 20 * 60, weekend: 11 * 60, interlude: 20 * 60,
+  home: 20 * 60, ending: 20 * 60, weekend: 11 * 60, interlude: 20 * 60, racecourse: 11 * 60, boutique: 20 * 60,
 })[id];
-const kick = (xs: ReturnType<typeof barTones>) => xs.some(x => x.to === 45);
+const kick = (xs: ReturnType<typeof barTones>) => xs.some(x => x.to === 45 || x.to === 62);
 const pitch = (xs: ReturnType<typeof barTones>, note: string) =>
   xs.some(x => x.at < 0.02 && Math.abs(x.freq - hz(note)) < hz(note) * 0.002);
 
@@ -44,7 +44,7 @@ describe('배경음 악보', () => {
     for (const id of IDS) {
       const s = SONGS[id];
       const loop = loopBars(s) * barSec(s);
-      expect(loop, id).toBeGreaterThanOrEqual(id === 'interlude' ? 80 : 85);
+      expect(loop, id).toBeGreaterThanOrEqual(isPlaceTheme(id) ? 55 : id === 'interlude' ? 80 : 85);
       expect(loop, id).toBeLessThan(135);
       for (let b = 0; b < loopBars(s); b++) {
         for (const x of barTones(id, b, 0, { day: 5, minute: at(id), melody: 'on' })) {
@@ -53,6 +53,23 @@ describe('배경음 악보', () => {
           expect(x.at).toBeLessThan(barSec(s) + 0.2);
           expect(x.vol).toBeLessThanOrEqual(0.6);
           if (x.wave === 'square') expect(x.vol, `${id} 사각파는 작게`).toBeLessThanOrEqual(0.14);
+        }
+      }
+    }
+  });
+
+  it('경마장과 옷장 상점은 첫 선율과 리듬을 날씨·깊은 밤에도 유지하고 쉼 없이 돈다', () => {
+    for (const [id, lead] of [['racecourse', 'D5'], ['boutique', 'C5']] as const) {
+      const ctx = { day: 8, minute: 15 * 60 };
+      const badWeather = { ...ctx, minute: 25 * 60, bad: true, rain: true, snow: true, settling: true };
+      for (const loop of [0, 1]) {
+        const theme = barTones(id, 0, loop, ctx);
+        expect(pitch(theme, lead), id).toBe(true);
+        expect(kick(theme), id).toBe(true);
+        for (let bar = 0; bar < loopBars(SONGS[id]); bar++) {
+          const tones = barTones(id, bar, loop, ctx);
+          expect(tones.some(tone => tone.wave !== 'noise'), `${id} ${bar}`).toBe(true);
+          expect(barTones(id, bar, loop, badWeather), `${id} ${bar}`).toEqual(tones);
         }
       }
     }

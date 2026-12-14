@@ -5,15 +5,16 @@ import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import type { RecoveryEvent } from '../engine/recovery.ts';
+import { canDriveTonight } from './designatedDriver.ts';
 import { signedWon, won } from './format.ts';
-import type { Game } from './game.ts';
-import { canReviewRecoveryClose, previewRecoveryClose, recoveryCloseEvent } from './recoveryPlay.ts';
+import { pendingSideJobScene, type Game } from './game.ts';
+import { canChooseRecoveryEvening, canReviewRecoveryClose, previewRecoveryClose, recoveryCloseEvent } from './recoveryPlay.ts';
 import './recovery-settlement.css';
 
 interface SettlementNotice {
   phase: 'shortfall' | 'grace' | 'preview' | 'bankrupt' | 'cleared' | 'repaying' | 'recovered';
   title: string;
-  detail: string;
+  detail?: string;
   line?: string;
   rows: [string, string][];
 }
@@ -25,6 +26,21 @@ function bankruptcyRows(event: RecoveryEvent, before: number): SettlementNotice[
     [copy.rows.adjustment, signedWon(event.adjusted ?? 0)],
     [copy.rows.remaining, `${won(event.amount)}원`],
   ];
+}
+
+function shortfallDetail(game: Game, at: GameTime): string | undefined {
+  if (!game.life || !game.commands) return;
+  const nextDay = at.day + 1;
+  const canSell = nextDay <= game.life.deadline.day && Object.entries(game.account.holdings)
+    .some(([stock, holding]) => holding.qty > 0 && Boolean(game.world.day(nextDay).stocks[stock]));
+  // Evaluate the existing evening rules as if this settlement had just been closed.
+  const afterClose = { ...game, seen: [...game.seen, `settle:${at.day}`] };
+  const canDoActivity = !game.weekendVisit?.race && !pendingSideJobScene(game) &&
+    (canDriveTonight(afterClose, at) || canChooseRecoveryEvening(afterClose, at, 'shopShift') ||
+      canChooseRecoveryEvening(afterClose, at, 'budgetWeek'));
+  if (canSell && canDoActivity) return copy.shortfall.sellOrActivity;
+  if (canSell) return copy.shortfall.sell;
+  if (canDoActivity) return copy.shortfall.activity;
 }
 
 export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecord): SettlementNotice | undefined {
@@ -77,7 +93,7 @@ export function recoverySettlementNotice(game: Game, at: GameTime, rec: DayRecor
   }
   if (at.minute >= TIME.afterClose && game.account.cash < 0) return {
     phase: 'shortfall', title: copy.shortfall.title,
-    detail: finalDay ? copy.shortfall.finalDay : copy.shortfall.detail, rows: money,
+    detail: finalDay ? copy.shortfall.finalDay : shortfallDetail(game, at), rows: money,
   };
 }
 
@@ -87,6 +103,6 @@ export function RecoverySettlement({ notice }: { notice: SettlementNotice }) {
     {notice.rows.length > 0 && <dl>
       {notice.rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>}
-    <p>{notice.detail}</p>
+    {notice.detail && <p>{notice.detail}</p>}
   </section>;
 }

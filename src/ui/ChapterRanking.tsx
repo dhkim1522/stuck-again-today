@@ -8,7 +8,7 @@ import { useBackStep } from './backstep.ts';
 import { createChapterAccount, lifeMember } from './chapterAccount.ts';
 import { findGuestLifeRank, flushLifeRanks, hasPendingLifeRank, queueGuestLifeRank, watchLifeRanks } from './chapterRanking.ts';
 import { won } from './format.ts';
-import { ActionButton, IconButton, Panel } from './UiChrome.tsx';
+import { ActionButton, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './chapterRanking.css';
 
 type View = { token: string | null; ranking: LifeRankings; guest: boolean; pending: boolean; guestRun?: string;
@@ -100,10 +100,9 @@ export function ChapterRanking({ base, runId, onBack }: { base: string; runId?: 
   return <>
     <Panel as="main" className="view life-ranking" aria-labelledby="life-rank-heading" inert={!!visit}
       onKeyDown={event => { if (event.key === 'Escape') onBack(); }}>
-      <header className="ui-header life-rank-header">
-        <IconButton icon="back" label="뒤로" onClick={onBack} />
-        <h1 id="life-rank-heading" ref={heading} tabIndex={-1}>자산 랭킹</h1>
-      </header>
+      <PanelHeader className="life-rank-header" title="자산 랭킹"
+        leading={<IconButton icon="back" label="뒤로" onClick={onBack} />}
+        heading={{ id: 'life-rank-heading', ref: heading, tabIndex: -1 }} />
       <div className="life-rank-body" aria-busy={!view && !failed}>
         {view && ranking ? <>
           <section className="life-rank-own" aria-labelledby="life-rank-own-heading">

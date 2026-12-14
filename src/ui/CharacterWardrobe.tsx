@@ -67,7 +67,6 @@ export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemI
       <section className="character-wardrobe-content">
         <div className="character-wardrobe-list-heading">
           <h2 id={`${listId}-heading`}>{WARDROBE_SLOT_LABELS[slot]} 고르기</h2>
-          <span>선택하면 바로 입어요</span>
         </div>
         <div className="character-wardrobe-items" id={listId} ref={list} tabIndex={-1}
           role="group" aria-labelledby={`${listId}-heading`}>

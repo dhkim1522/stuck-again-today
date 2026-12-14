@@ -257,8 +257,7 @@ try {
   await openSchedule();
   await checkNoTimeControls();
   const panel = await page.eval(`${select(schedule)}.innerText`);
-  assert.match(panel, /오늘 일정 없음/);
-  assert.ok(!panel.includes(item.title));
+  assert.equal(panel.trim(), '일정 없음');
   await checkLayout(page, '390px 메뉴 일정', { root: '.chapter-more', touch: [scheduleTab, menuClose] });
   await capture('schedule-390');
   await tap(menuClose);

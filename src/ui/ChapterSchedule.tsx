@@ -103,6 +103,11 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
     ? <li><AnnouncementArticle entry={headline.entry} title={headline.text} onOpen={onArticle} /></li>
     : null;
   const headlineText = headline && !headline.entry ? headline.text : null;
+  const hasToday = todayRows.length > 0 || Boolean(headlineArticle || headlineText);
+
+  if (!lifeEvents.length && !hasToday && !missed.length && !upcomingRows.length) {
+    return <section className="chapter-schedule"><EmptyState icon="calendar" title="일정 없음" /></section>;
+  }
 
   return (
     <section className="chapter-schedule">
@@ -130,7 +135,7 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
           </ul>
         </>
       )}
-      {(!lifeEvents.length || todayRows.length > 0 || headlineArticle || headlineText) && (
+      {(!lifeEvents.length || hasToday) && (
         <>
           <h2>오늘 <time dateTime={today}>{dateLabel(today)}</time></h2>
           {(todayRows.length > 0 || headlineArticle) && (
@@ -140,7 +145,7 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
             </ul>
           )}
           {headlineText && <p className="chapter-schedule-headline">{headlineText}</p>}
-          {!todayRows.length && !headlineArticle && !headlineText && <EmptyState icon="calendar" title="오늘 일정 없음" />}
+          {!hasToday && <EmptyState icon="calendar" title="오늘 일정 없음" />}
         </>
       )}
       {missed.length > 0 && (

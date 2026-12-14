@@ -595,6 +595,13 @@ function shopHeading(page, label) {
   return waitFor(page, `document.querySelector('${SHOP_TITLE}')?.textContent === ${JSON.stringify(label)}`, label);
 }
 
+async function checkShopResultActions(page, dismissLabel) {
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('${SHOP_ACTION}')].map(button =>
+    [button.textContent.trim(), button.classList.contains('main')])`), [[dismissLabel, false], ['옷장 열기', true]]);
+  assert.equal(await page.eval(`!!document.querySelector('${SHOP} .wardrobe-shop-confirm > p')`), false,
+    '구매 완료와 보유한 의상에 옷장 안내가 중복되지 않음');
+}
+
 function purchaseRecord(progress) {
   return {
     cash: progress.account.cash,
@@ -679,6 +686,10 @@ async function checkPurchaseFailures(page, base, width, fixture) {
     await openInfoFixture(page, save);
     await checkTouchSizes(page, SHOP_ENTRY, 1);
     await tap(page, SHOP_ENTRY);
+    await tap(page, '.wardrobe-shop-filters button', 0, '하의');
+    assert.equal(await page.eval(`document.querySelector('${CATALOG} .wardrobe-shop-empty')?.textContent`), '판매 중인 하의 없음');
+    if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-shop-empty-bottom.png`));
+    await tap(page, '.wardrobe-shop-filters button', 0, '전체');
     await checkTouchSizes(page, item, 1);
     await tap(page, item);
     await shopHeading(page, '구매할까요?');
@@ -805,6 +816,7 @@ async function checkLongShop(page, base, width, fixture, options, items) {
   await tap(page, BUY);
   await shopHeading(page, '구매 완료');
   await checkTouchSizes(page, `${SHOP_ACTION}, ${SHOP} [aria-label="구매 완료 닫기"]`, 3);
+  await checkShopResultActions(page, '계속 둘러보기');
   await shot('shop-last-done');
   const after = { ...before, cash: before.cash - 24_000, owned: [...owned, id], ledger: [[id, -24_000]] };
   assert.deepEqual(purchaseRecord(await currentProgress()), after, '상품과 지출은 즉시 저장되고 착용은 유지');
@@ -814,6 +826,8 @@ async function checkLongShop(page, base, width, fixture, options, items) {
   assert.equal(await page.eval(`document.querySelector('${closetSlot('accessory')}').ariaPressed`), 'true');
   assert.equal(await page.eval(`document.querySelector('${closetCard}').ariaPressed`), 'false');
   await waitFor(page, `document.querySelector('${PREVIEW}')?.dataset.accessory === '${before.wardrobe.accessory}'`, '자동 착용 없이 옷장에 도착');
+  assert.equal(await page.eval(`!!document.querySelector('${CLOSET} .character-wardrobe-list-heading > span')`), false,
+    '옷장에 즉시 착용 조작 안내가 없음');
   await shot('shop-last-in-closet');
 
   await tap(page, closetCard);
@@ -830,8 +844,8 @@ async function checkLongShop(page, base, width, fixture, options, items) {
   await shot('shop-last-owned');
   await tap(page, last);
   await shopHeading(page, '보유한 의상');
-  assert.deepEqual(await page.eval(`[...document.querySelectorAll('${SHOP_ACTION}')].map(button => button.textContent.trim())`),
-    ['닫기', '옷장 열기']);
+  await checkShopResultActions(page, '닫기');
+  await shot('shop-last-owned-detail');
   await tap(page, SHOP_ACTION, 0, '옷장 열기');
   await focusOn(page, closetCard, '상점의 보유한 의상에서도 같은 카드로 이동');
   assert.equal(await page.eval(`document.querySelector('${closetCard}').ariaPressed`), 'true');

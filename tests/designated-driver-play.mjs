@@ -341,6 +341,8 @@ async function startDrive({ minute }, size) {
   await checkSideJobIcon(browser, driveCard + ' .evening-life-icon', kind);
   assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '오늘');
   if (size) await browser.shot(resolve(shots, 'offer-' + size + '.png'));
+  await press('절약', evening);
+  assert.equal(await browser.eval(`document.querySelector('${evening} .evening-life-empty')?.textContent`), '오늘 가능한 절약 없음');
   await press('부업', evening);
   assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '부업');
   await press('대리운전', evening);

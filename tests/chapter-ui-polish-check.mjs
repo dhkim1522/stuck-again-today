@@ -219,14 +219,25 @@ async function checkSchedule(page, width, fixture, at) {
   const schedule = '.chapter-schedule';
   await waitFor(page, exists(schedule), '일정 탭');
   assert.equal(await page.eval(`(() => {
-    const headings = [...${select(schedule)}.querySelectorAll('h2')];
-    return ['오늘 일정 없음', '예정된 일정 없음'].every((label, index) => {
-      const empty = headings[index].nextElementSibling;
-      return empty.matches('.ui-empty-state') && empty.textContent === label &&
-        !!empty.querySelector('.icon') && !empty.querySelector('button');
-    });
-  })()`), true, '다가오는 일정이 비었을 때 달력 표시와 제목');
+    const children = [...${select(schedule)}.children];
+    const [empty] = children;
+    return children.length === 1 && empty.matches('.ui-empty-state') && empty.textContent === '일정 없음' &&
+      !!empty.querySelector('.icon') && !empty.querySelector('button');
+  })()`), true, '일정과 소식이 모두 비었을 때 달력 아이콘과 일정 없음 한 번만 표시');
   await capture(page, `${width}-empty-schedule`);
+
+  const withDinner = structuredClone(fixture);
+  for (const card of withDinner.account.cards) withDinner.play.seen.push(`card:${card.key}`, `life-alerted:card:${card.key}`);
+  await loadFixture(page, withDinner, at, false);
+  await tap(page, '.chapter-more-button[aria-label="메뉴"]');
+  await tap(page, '.chapter-more-tabs button', '일정');
+  const event = `${schedule} .chapter-schedule-life`;
+  await waitFor(page, `${select(event)}?.textContent.includes(${JSON.stringify(lifeTitle)})`, '선택 가능한 생활 이벤트가 일정에 남음');
+  assert.equal(await page.eval(`Array.from(${select(schedule)}.querySelectorAll('.ui-empty-state')).some(node =>
+    node.textContent === '일정 없음')`), false, '생활 이벤트가 하나라도 있으면 전체 빈 화면을 표시하지 않음');
+  await capture(page, `${width}-life-schedule`);
+  await tap(page, event);
+  await waitFor(page, `${select('.card-modal .title')}?.textContent === ${JSON.stringify(lifeTitle)}`, '일정에서 저녁 약속 열기');
 }
 
 

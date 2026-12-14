@@ -208,7 +208,10 @@ button.fw-row:active { background: var(--card); }
 .btn.ac-go { flex: none; margin-top: 8px; }
 .btn.ac-fpbtn { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .ac-rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 14px; background: var(--card); }
-.ac-rec .code { letter-spacing: 3px; white-space: nowrap; text-shadow: 2px 0 currentColor; }
+.ac-rec .code { letter-spacing: 3px; white-space: nowrap; text-shadow: 2px 0 currentColor; -webkit-user-select: text; user-select: text; }
+.ac-rec .code:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.ac-copy-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ac-copy-error { word-break: keep-all; }
 .ac-center { text-align: center; }
 .ac-modal > .btn { flex: none; }
 .ac-fp { image-rendering: pixelated; align-self: center; }

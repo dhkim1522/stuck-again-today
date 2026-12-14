@@ -57,7 +57,7 @@
 .evening-life-panel {
   --evening-scale: var(--reading-scale, 1);
   --evening-gold: #eac984;
-  --evening-rule: #53627c;
+  --evening-rule: var(--edge);
   --evening-muted: #b9c7d8;
   box-sizing: border-box;
   width: 100%;

@@ -9,6 +9,8 @@
   padding: 7px 8px;
 }
 
+.life-rank-header .ui-header-title { display: contents; font: inherit; }
+
 .life-rank-header h1 {
   margin: 0;
   text-align: center;

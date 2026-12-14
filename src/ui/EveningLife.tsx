@@ -20,9 +20,9 @@ import './evening-life.css';
 export type EveningAction = RecoveryAction | 'designatedDrive';
 
 const tabs = [
-  { id: 'today', label: '오늘' },
-  { id: 'jobs', label: '부업' },
-  { id: 'savings', label: '절약' },
+  { id: 'today', label: '오늘', empty: '오늘 가능한 활동 없음' },
+  { id: 'jobs', label: '부업', empty: '오늘 가능한 부업 없음' },
+  { id: 'savings', label: '절약', empty: '오늘 가능한 절약 없음' },
 ] as const;
 type EveningTab = typeof tabs[number]['id'];
 
@@ -80,7 +80,7 @@ function ActivityDetail({ action, time, planStart }: { action: EveningAction; ti
       <div><dt>{saving ? '하루 절약액' : '시급'}</dt><dd>{saving ? `${won(RECOVERY.dailySaving)}원` : hourlyPay}</dd></div>
       {saving && <>
         <div><dt>{RECOVERY.budgetDays}일간 절약액</dt><dd>{won(RECOVERY.budgetDays * RECOVERY.dailySaving)}원</dd></div>
-        <div><dt>절약 기간</dt><dd>{RECOVERY_COPY.budgetWeek.racePreview}</dd></div>
+        <div><dt>주말 경마</dt><dd>{RECOVERY_COPY.budgetWeek.racePreview}</dd></div>
       </>}
     </dl>
     {!saving && <p className="evening-life-pay-guide">{SIDE_JOB_COPY.payGuide}</p>}
@@ -105,7 +105,7 @@ export function EveningLife({ actions, time, planStart, budgetComplete, budgetSt
   const { cue } = usePanelSound();
   const detail = selected && (pending || actions.includes(selected)) ? selected : null;
   const completed = !pending && budgetComplete;
-  const tabLabel = tabs.find(item => item.id === (detail ? activities[detail].tab : tab))!.label;
+  const activeTab = tabs.find(item => item.id === (detail ? activities[detail].tab : tab))!;
   const close = () => { if (!pending) onClose(completed); };
   const pickTab = (next: EveningTab) => {
     if (tab === next) return;
@@ -154,13 +154,13 @@ export function EveningLife({ actions, time, planStart, budgetComplete, budgetSt
       <header className="evening-life-header">
         {detail && !completed && <IconButton className="evening-life-back" icon="l" label="목록으로"
           disabled={pending} onClick={back} />}
-        <h2>{completed ? '완료' : detail ? tabLabel : '오늘의 생활'}</h2>
+        <h2>{completed ? '완료' : detail ? activeTab.label : '오늘의 생활'}</h2>
         <IconButton icon="x" label="닫기" disabled={pending} onClick={close} />
       </header>
       {completed ? <div className="evening-life-completion">
         <div className="recovery-evening-result" data-recovery-action="budgetWeek" role="status">
           <ActivityIcon action="budgetWeek" />
-          <div><strong>{RECOVERY_COPY.budgetWeek.done}</strong>{budgetStart !== undefined && <span>{budgetDates(budgetStart, true)}</span>}</div>
+          <div><strong>{RECOVERY_COPY.budgetWeek.start}</strong>{budgetStart !== undefined && <span>{budgetDates(budgetStart, true)}</span>}</div>
         </div>
         <ActionButton className="evening-life-start evening-life-confirm" variant="primary" onClick={close}>확인</ActionButton>
       </div> : detail ? (
@@ -206,7 +206,7 @@ export function EveningLife({ actions, time, planStart, budgetComplete, budgetSt
               </span>
               <Icon name="r" size={20} />
             </ActionButton>;
-          }) : <p className="evening-life-empty">오늘 할 수 있는 {tabLabel === '절약' ? '절약이' : '부업이'} 없어요.</p>}
+          }) : <p className="evening-life-empty">{activeTab.empty}</p>}
         </div>
       </>}
     </Panel>

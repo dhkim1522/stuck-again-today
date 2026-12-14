@@ -1,7 +1,9 @@
 export const RECOVERY_COPY = {
   shortfall: {
     title: '생활비가 모자라요',
-    detail: '다음 거래일에 주식을 팔거나, 오늘 저녁에 쓸 수 있는 시간을 살펴보세요.',
+    sellOrActivity: '다음 거래일에 주식을 팔거나 오늘 저녁 활동을 살펴보세요.',
+    sell: '다음 거래일에 주식을 팔 수 있어요.',
+    activity: '오늘 저녁 활동을 살펴보세요.',
     finalDay: '오늘 결산에 미납 생활비가 남았어요.',
   },
   grace: {
@@ -51,8 +53,7 @@ export const RECOVERY_COPY = {
   budgetWeek: {
     title: '일주일 절약',
     start: '일주일 절약 시작',
-    racePreview: '경마는 관전만',
-    done: '지출을 줄이기로 했어요.',
+    racePreview: '관전만 가능',
     race: '유료 경마 쉬기',
     raceBlocked: '절약 기간에는 관전만 할 수 있어요.',
   },

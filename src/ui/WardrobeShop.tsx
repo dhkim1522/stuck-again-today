@@ -50,6 +50,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
   const catalog = useRef<HTMLDivElement>(null);
   const buyButton = useRef<HTMLButtonElement>(null);
   const items = wardrobeShopItems(age).filter(item => filter === 'all' || item.slot === filter);
+  const category = filter === 'all' ? '의상' : FILTERS.find(([id]) => id === filter)![1];
   const owned = game.ownedWardrobe ?? [];
   const cash = pendingBalance !== null && detail ? pendingBalance + detail.item.price : game.account.cash;
   const balance = detail ? cash - detail.item.price : 0;
@@ -137,7 +138,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
         <div className="chapter-more-content wardrobe-shop-catalog" ref={catalog} onScroll={event => {
           browse.current.scrollTop = event.currentTarget.scrollTop;
         }}>
-          {items.length === 0 ? <p className="wardrobe-shop-empty">판매 중인 의상이 없어요.</p> : (
+          {items.length === 0 ? <p className="wardrobe-shop-empty">판매 중인 {category} 없음</p> : (
             <ul className="wardrobe-shop-grid">
               {items.map(item => {
                 const haveItem = owned.includes(item.id);
@@ -192,15 +193,12 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
               <ActionButton disabled={pendingBalance !== null} onClick={dismiss}>취소</ActionButton>
               <ActionButton variant="primary" ref={buyButton} disabled={!canBuy || pendingBalance !== null} onClick={buy}>구매</ActionButton>
             </ActionRow>
-          </> : <>
-            <p>옷장에서 입어 볼 수 있어요.</p>
+          </> : (
             <ActionRow className="wardrobe-shop-actions">
-              <ActionButton variant={kind === 'complete' ? 'primary' : 'secondary'}
-                onClick={dismiss}>{kind === 'complete' ? '계속 둘러보기' : '닫기'}</ActionButton>
-              <ActionButton variant={kind === 'owned' ? 'primary' : 'secondary'}
-                onClick={() => onOpenWardrobe(detail.item.id)}>옷장 열기</ActionButton>
+              <ActionButton onClick={dismiss}>{kind === 'complete' ? '계속 둘러보기' : '닫기'}</ActionButton>
+              <ActionButton variant="primary" onClick={() => onOpenWardrobe(detail.item.id)}>옷장 열기</ActionButton>
             </ActionRow>
-          </>}
+          )}
         </Panel>
       </div>}
     </>

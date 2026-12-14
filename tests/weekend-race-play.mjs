@@ -153,6 +153,7 @@ try {
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '320px 관전 진입');
   await waitForRaceArt();
+  assert.equal(await browser.eval(`document.querySelector('${race} .weekend-race-notice')?.textContent`), '베팅할 현금이 부족해요.');
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
   await press('바람결', race, true);
   assert.equal(await browser.eval(`Array.from(document.querySelectorAll('${race} button')).find(button => button.innerText.trim() === '금액 정하기')?.disabled`), true);

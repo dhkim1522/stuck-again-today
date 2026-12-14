@@ -189,25 +189,60 @@ function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
   );
 }
 
+function selectRecoveryText(code: HTMLSpanElement) {
+  code.ownerDocument.getSelection()?.selectAllChildren(code);
+}
+
 function Recovery({ code, onDone }: { code: string; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState<'copied' | 'failed'>();
+  const codeText = useRef<HTMLSpanElement>(null);
+  const writePending = useRef(false);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const displayCode = spaced(code);
+  const failed = feedback === 'failed';
+  useLayoutEffect(() => () => clearTimeout(feedbackTimer.current), []);
+
+  const copy = async () => {
+    if (writePending.current) return;
+    writePending.current = true;
+    clearTimeout(feedbackTimer.current);
+    setFeedback(previous => previous === 'failed' ? previous : undefined);
+    try {
+      const clipboard = navigator.clipboard;
+      if (typeof clipboard?.writeText === 'function') {
+        await clipboard.writeText(displayCode);
+        if (codeText.current) {
+          setFeedback('copied');
+          feedbackTimer.current = setTimeout(() => setFeedback(undefined), 1400);
+        }
+        return;
+      }
+    } catch {
+      // 쓰기가 막혀도 복구 코드를 직접 선택해서 복사할 수 있다.
+    } finally {
+      writePending.current = false;
+    }
+
+    const text = codeText.current;
+    if (!text) return;
+    setFeedback('failed');
+    text.focus({ preventScroll: true });
+    selectRecoveryText(text);
+  };
+
   return (
     <>
       <h1 className="t14 title">복구 코드</h1>
       <div className="ac-rec px6">
-        <span className="t11 code">{spaced(code)}</span>
-        <button
-          type="button"
-          className="fr-copy px6 t9"
-          onClick={() => {
-            void navigator.clipboard?.writeText(spaced(code)).catch(() => {});
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1400);
-          }}
-        >
-          {copied ? '복사됨' : '복사'}
+        <span className="t11 code" ref={codeText} tabIndex={failed ? 0 : -1}
+          onFocus={event => selectRecoveryText(event.currentTarget)}>{displayCode}</span>
+        <button type="button" className="fr-copy px6 t9" onClick={() => void copy()}>
+          {feedback === 'copied' ? '복사됨' : '복사'}
         </button>
       </div>
+      <span role="status" className={failed ? 't9 ac-warn ac-center ac-copy-error' : 'ac-copy-status'}>
+        {failed ? '복사하지 못했어요. 직접 복사해 주세요.' : feedback === 'copied' ? '복사됨' : ''}
+      </span>
       <span className="t9 sub ac-center">비밀번호를 잊었을 때</span>
       <span className="t9 ac-warn ac-center">지금 한 번만 보여요</span>
       <ActionButton variant="primary" onClick={onDone}>

@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-15 2.0 내 모습 통합
+
+- [PR #243](https://github.com/dhkim1522/stuck-again-today/pull/243) 병합 f7ee4e5. 새 게임과 내 정보에서 같은 내 모습 화면을 연다. 부위별 의상은 두 열 두 줄로 보고, 보유품이 많으면 목록만 세로로 넘긴다. 상점에서 산 옷은 직접 골라야 입는다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `7f8d0e43-ab59-4567-b569-bd5ff3446e08`. 파일 297개 일치. 공개판 기본 70건, 가독성 33건, 의상과 상점 14건 및 소리 설정 검사 통과. [빌드와 공개 검수 기록](handoff/features/initial-look-release.md) · [구현과 변경 전후](handoff/features/initial-look.md)
+
 ## 2026-12-15 2.0 작은 화면의 글자와 간격
 
 - [PR #241](https://github.com/dhkim1522/stuck-again-today/pull/241) 병합 bce22cf. 종목·메뉴와 일정·내 정보와 옷장·결산과 예산을 보정해 전수 검토 19개 과제를 마쳤다. 390px 기준 글자 크기와 저장 형식은 그대로다.

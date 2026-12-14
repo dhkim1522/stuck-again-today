@@ -22,3 +22,12 @@
 - 29~67세 플레이, 1만 5천 원 채무를 보수로 상환한 뒤 851원 1주 다시 매수, 절약과 주말 경마, 일과·배속·기본 화면 58개 통과. 로컬 Worker와 임시 D1로 5장 완주, 20시 1분부터 자정까지 6만 원, 너무 일찍 온 종료 요청 재시도·중복 차단과 최종 기록 등록을 확인했다.
 - 앱 72개 파일 831건, 서버 9개 파일 106건과 타입 검사 통과. 검수본은 out/job-receipts/repro-build, out/chapters 및 dist/public이 동일하다. 로컬 재생 근거는 out/job-receipts 아래 stage-drive.log와 stage/drive, repro-recover.log와 repro/recovery, repro-life.log와 out/life-recovery/integrated/lifetime/390이다. verified 폴더는 시급제 도입 전 중간 시안이므로 사용하지 않는다.
 - 독립 검수에서 최종 재생 근거와 실제 캡처로 두 부업의 경과 표시, 퇴근 버튼, 1시간 59분과 59분 정산을 확인했다. 음향은 Web Audio 이벤트로 확인했다. 실물 휴대폰, 실제 스피커 청감, 공개 계정 등록은 확인하지 않았다.
+
+## 공개 확인
+
+- [PR #231](https://github.com/dhkim1522/stuck-again-today/pull/231) 병합 4618be2. 검증 API e4fa91b3-269c-4a04-8c13-c3523e4993ce에서 시간 조회 200을 확인하고 [게임](https://stuck-again-today.dhplay.workers.dev/) 웹 489e2739-ad3a-48c2-9844-fcca57c5bb2c를 배포했다. 정적 파일 297개의 SHA-256과 양쪽 완료 창 캡처 9장이 검수본과 일치했다.
+- 공개 주소에서 격리된 저장으로 320×568과 390×844의 두 부업을 검증했다. 30.033초 동안 0분, 12분, 2시간 16분, 3시간 36분과 자정 자동 종료를 확인했다. 59분·119분·120분, 근무 재개와 이전 운전, 가게 8만 원 수입 뒤 1만 5천 원 채무 상환 및 851원 1주 재매수도 통과했다. 실제 계정에는 쓰지 않았다.
+
+## 중앙 표시 비교
+
+- [대리운전](../../docs/screens/game-2.0/job-receipts/center-drive.png) · [가게 마감](../../docs/screens/game-2.0/job-receipts/center-shop.png). 공개판과 같은 390×844 프레임을 사용했다. 오른쪽은 상단 시계와 오른쪽 아래 퇴근하기를 남기고 중앙에 시간만 두는 비교 시안이다. 글씨는 22px, 크림색 #f1e7d4, 불투명도 62%이며 테두리나 배경판이 없다. 위 PR #231 배포 시점에는 왼쪽 하단 표시가 적용되어 있다.

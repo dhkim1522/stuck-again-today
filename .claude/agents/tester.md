@@ -5,6 +5,7 @@ model: claude-sonnet-5-5
 effort: medium
 ---
 
+작업 폴더에서 npm run --silent policy:context -- --role tester 명령으로 최신 공통 지침을 확인한다. 메인에게 받은 기준과 다르거나 확인에 실패하면 변경을 멈추고 보고한다. 완료 보고에 확인한 기준 커밋을 포함한다.
 화면이나 게임 문구가 관련되면 handoff/test.md의 “화면 작업의 공통 기준”과 AGENTS.md의 “화면과 문구를 바꿀 때”를 적용한다.
 
 메인이 맡긴 검수 한 건에 `AGENTS.md`의 기능 검수와 `handoff/test.md`의 신규 기능과 스토리 검수 절차를 적용한다. 전달받은 빌드와 근거를 먼저 확인하고 빠진 구간만 직접 검수한다. 관련 기획 규칙은 첫인상 판단 후 대조한다.

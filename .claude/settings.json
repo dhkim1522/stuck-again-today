@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/team-notice.sh\" start",
-            "timeout": 30
+            "command": "root=$(git rev-parse --show-toplevel) && common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1; file=\"$common/project-policy/current/local.mjs\"; if [ ! -f \"$file\" ]; then file=\"$root/scripts/policy/local.mjs\"; fi; node \"$file\" agent-hook",
+            "timeout": 35
           }
         ]
       }
@@ -18,6 +18,17 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/team-notice.sh\" prompt",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel) && common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1; file=\"$common/project-policy/current/local.mjs\"; if [ ! -f \"$file\" ]; then file=\"$root/scripts/policy/local.mjs\"; fi; node \"$file\" agent-hook",
+            "timeout": 35
           }
         ]
       }

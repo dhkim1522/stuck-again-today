@@ -1,0 +1,6 @@
+#!/bin/sh
+common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 0
+entry="$common/project-policy/current/local.mjs"
+if [ -f "$entry" ]; then
+  node "$entry" post-checkout "$@" || :
+fi

@@ -1,0 +1,126 @@
+name: Repository policy
+run-name: ${{ github.event_name == 'pull_request' && format('Policy PR #{0}', github.event.pull_request.number) || format('Policy main {0}', github.sha) }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  pull-request-policy:
+    if: github.event_name == 'pull_request'
+    name: "Policy #${{ github.event.pull_request.number }} ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare the exact PR revision with main
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          test "$(git rev-parse refs/remotes/origin/main)" = "$BASE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+          trusted="$RUNNER_TEMP/policy-base"
+          mkdir "$trusted"
+          if git cat-file -e "$BASE_SHA:scripts/policy/local.mjs"; then
+            git archive "$BASE_SHA" scripts/policy | tar -x -C "$trusted"
+          elif ! git cat-file -e "$BASE_SHA:.github/workflows/policy.yml"; then
+            git archive "$HEAD_SHA" scripts/policy | tar -x -C "$trusted"
+          else
+            echo 'Base policy checker is missing.' >&2
+            exit 1
+          fi
+          node "$trusted/scripts/policy/remote.mjs" pr-evidence "$BASE_SHA" "$HEAD_SHA"
+          node "$trusted/scripts/policy/local.mjs" check --base "$BASE_SHA" --head "$HEAD_SHA"
+
+  main-provenance:
+    if: github.event_name == 'push'
+    name: Main merge provenance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm GitHub merged a verified PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          trusted="$RUNNER_TEMP/policy-base"
+          mkdir "$trusted"
+          if git cat-file -e "$BASE_SHA:scripts/policy/remote.mjs"; then
+            git archive "$BASE_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted"
+          else
+            git archive "$HEAD_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted"
+          fi
+          node "$trusted/scripts/policy/remote.mjs" main-push "$BASE_SHA" "$HEAD_SHA"
+
+  repository-tests:
+    name: Repository tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Identify documentation-only changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude)handoff/**' ':(exclude,glob)**/*.md' && code=false || code=true
+          git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- server src/engine src/data && server_flow=false || server_flow=true
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "server_flow=$server_flow" >> "$GITHUB_OUTPUT"
+      - name: Install locked dependencies
+        if: steps.scope.outputs.code == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix server ci --ignore-scripts
+      - name: Type-check and run repository tests
+        if: steps.scope.outputs.code == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          npm run prepare:chapter-markets
+          npm run typecheck
+          npm test
+          npm run test:ui:standards -- --base "$BASE_SHA"
+          npm --prefix server run typecheck
+          npm --prefix server test
+          node --test tests/policy-*.test.mjs
+      - name: Run the server flow for server and shared game code changes
+        if: github.event_name == 'pull_request' && steps.scope.outputs.server_flow == 'true'
+        run: npm --prefix server run flow

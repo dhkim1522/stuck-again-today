@@ -39,3 +39,11 @@
 - [운전 1:30](../../docs/screens/game-2.0/job-receipts/timer-designatedDrive-390x844-090.png) · [가게 0:01](../../docs/screens/game-2.0/job-receipts/timer-shopShift-320x568-001.png) · [가게 1:30](../../docs/screens/game-2.0/job-receipts/timer-shopShift-390x844-090.png) · [0:59](../../docs/screens/game-2.0/job-receipts/timer-designatedDrive-320x568-059.png) · [1:00](../../docs/screens/game-2.0/job-receipts/timer-designatedDrive-320x568-060.png)
 - [재실행 검사](../../tests/side-job-timer-play.mjs)는 두 부업과 두 화면 크기에서 시계·경과 표시, 버튼 위치와 90분 정산을 확인한다. 2.0 index-Uk-6c2cm.js의 근거는 out/job-receipts/timer-local/의 timer-activity.json과 캡처 24장, digits-drive.log 및 digits-recover.log에 있다. 0:59에서 1:02까지 실제 시간으로 진행할 때 표시가 한 번에 하나만 보이고 위치와 폭이 1px 범위 안에서 유지된다.
 - 앱 831건, 타입 검사와 두 부업의 기존 브라우저 경로, 새 시계 검사 네 가지, 독립 검수 통과. 실제 휴대폰과 스피커는 이번 검수에서 확인하지 않았다.
+- [PR #232](https://github.com/dhkim1522/stuck-again-today/pull/232) 병합 9bdf316의 공개 웹 de547dad-59e2-482e-b91d-f09189d68aa2에서 정적 파일 297개 일치, 시간과 분을 나눠 표시하는 두 부업 네 가지 재생 검사 통과. 이후 사용자가 아래와 같이 표기를 바꾸기로 했다.
+
+## 최종 표기는 채운 시간만 표시
+
+- 대리운전과 가게 마감 중앙에는 0시간 경과부터 시작해 한 시간을 채울 때마다 1시간 경과, 2시간 경과로 바뀐다. 1시간 59분에 퇴근하면 중앙의 표시는 1시간 경과이고, 완료 창의 근무 시간은 1시간 59분, 보수는 2만 원이다.
+- 경과 표시에 분이나 콜론을 쓰지 않는다. 상단 시계와 실제 근무한 분 단위 기록은 유지한다. 위치, 글자 크기, 퇴근 버튼, 정산과 저장 동작은 바꾸지 않는다.
+- 2.0 빌드 index-CaHeAQWE.js에서 타입 검사와 앱 831건, [두 부업의 경과 시간 검사](../../tests/side-job-timer-play.mjs) 4가지, 대리운전 수동·자정 퇴근과 장부·재접속 회귀, 독립 검수를 통과했다. 320×568과 390×844에서 0·1·59·60·90·119·120분의 문구와 상단 시계, 59→60→61분 실시간 전환과 접근성 이름, 90분 퇴근 시 2만 원 단일 정산을 확인했다. 재생 기록은 out/job-receipts/whole-local/timer-activity.json에 있다. 실제 휴대폰은 확인하지 않았다.
+- [운전 시작](../../docs/screens/game-2.0/job-receipts/hours-designatedDrive-390x844-000.png) · [가게 119분](../../docs/screens/game-2.0/job-receipts/hours-shopShift-320x568-119.png) · [가게 120분](../../docs/screens/game-2.0/job-receipts/hours-shopShift-320x568-120.png)

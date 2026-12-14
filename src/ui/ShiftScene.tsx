@@ -9,7 +9,6 @@ import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import type { ChoiceReceipt } from './game.ts';
 import { clearNightCarImage } from './sceneRedesign.ts';
-import { activityDuration } from './SideJobCompletion.tsx';
 import { hourlyShiftFrame, paintShift, SHIFT_ART, shiftFrame } from './shiftMotion.ts';
 import { play } from './sound.ts';
 import { ActionButton } from './UiChrome.tsx';
@@ -216,7 +215,7 @@ export function ShiftScene(props: ShiftSceneProps) {
   }, [art, kind, rain, job.sceneMs, fromMinute]);
 
   const minutes = minute - fromMinute;
-  const elapsedTime = `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+  const elapsedTime = `${Math.floor(minutes / 60)}시간 경과`;
   return (
     <div className="shift-scene" data-side-job={kind} ref={modal} role="dialog" aria-modal="true"
       aria-label={job.title} aria-busy={pending} tabIndex={-1} onKeyDown={event => {
@@ -240,8 +239,8 @@ export function ShiftScene(props: ShiftSceneProps) {
       </div>
       {hourly && <>
         <span className="shift-scene__elapsed" ref={elapsedLabel} data-elapsed-ms={minutes * realMsPerMinute}
-          role="timer" aria-label={`${activityDuration(minutes)} 경과`}>
-          <span aria-hidden="true">{elapsedTime} 경과</span>
+          role="timer" aria-label={elapsedTime}>
+          <span aria-hidden="true">{elapsedTime}</span>
         </span>
         <div className="shift-scene__actions">
           <ActionButton variant="primary" textSize="inherit" className="shift-scene__clock-out"

@@ -81,6 +81,7 @@ import { NOTE_TABS, openingTab, type NoteTab } from './note.ts';
 import { FastChip, Settings, SettingsButton } from './Settings.tsx';
 import { SET_TABS, lastSetTab, toolsRequested, type SetTab } from './settings.ts';
 import { useMusic } from './music.ts';
+import { usePanelSound } from './panelSound.ts';
 import { FriendButton, FriendWindow, useSocial, type FriendStart } from './Friends.tsx';
 import { devIncoming } from './socialLocal.ts';
 import { mySnapshot } from './friends.ts';
@@ -585,6 +586,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
 type Shown = { entry: NewsEntry; preview?: boolean; cue?: SoundId; automatic?: boolean; fromNewsTab?: boolean; fromSchedule?: number };
+type RecoveryCompletion = { cue: 'shopClose' | 'savingPlan'; incomeKey: string };
 
 /**
  * 화면 확인용: 주소에 -rumor / -official 이 있으면 오늘 그 딱지의 소식을 띄운다 (그림이 있는 것 먼저).
@@ -807,6 +809,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (devFlags.includes('note')) return 'assets';
     return devFlags.includes('set') ? 'settings' : null;
   });
+  const [wardrobeShopOpen, setWardrobeShopOpen] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [scheduleReturn, setScheduleReturn] = useState<string>();
   // The menu temporarily unmounts while an article is open.
@@ -975,7 +978,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const [fork, setFork] = useState<ForkShown | null>(null);
   const [choice, setChoice] = useState<
     | { receipt: ChoiceReceipt; phase: 'arrival' | 'payment'; start: number }
-    | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string; completionCue?: string }
+    | { receipt: ChoiceReceipt; phase: 'clock'; start: number; scene: string; opt: ReturnType<typeof storyPropOptions>; place: string; completion?: RecoveryCompletion }
     | null
   >(null);
   const [recoverySaving, setRecoverySaving] = useState(false);
@@ -984,6 +987,17 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const eveningPending = recoverySaving || driveSaving;
   const eveningButton = useRef<HTMLButtonElement>(null);
   const eveningFocus = useRef<'entry' | 'sleep' | null>(null);
+  const { cue: playEveningCue, stop: stopEveningCue } = usePanelSound();
+  useLayoutEffect(() => {
+    if (!eveningRequested || driveReceipt) stopEveningCue();
+  }, [eveningRequested, driveReceipt, stopEveningCue]);
+  const playReceiptCompletion = useCallback((receipt: ChoiceReceipt, completion?: RecoveryCompletion) => {
+    if (completion) playEveningCue(completion.cue);
+    if (receipt.cash > 0) {
+      if (completion) playOnce('income', completion.incomeKey);
+      else play('income');
+    }
+  }, [playEveningCue]);
   // 보고 있는 동안은 "마지막으로 본 때"를 고쳐 두고, 가끔 저장한다
   useEffect(() => {
     if (!document.hidden && !away && !anim && !choice && !raceOpen && !driveBusy) touch(game, t);
@@ -1517,12 +1531,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const weekendMusic = weekendPlace === 'home' || weekendPlace === 'park';
   const special = !anim && !choice && !ffShow && !away && !raceOpen && !driveBusy && !weekendOpen &&
     moment && moment !== 'marginCall' && rule?.moment ? moment : undefined;
-  const silentActivity = raceOpen || !!driveReceipt;
-  const gameSong = away ? (weekendMusic ? 'weekend' : raceSummaryOpen ? null : 'home')
-    : retired && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
+  const sceneSong = retired && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
+  const gameSong = raceOpen ? 'racecourse'
+    : !anim && chapterPanel === 'info' && wardrobeShopOpen ? 'boutique'
+    : away && !raceSummaryOpen ? (weekendMusic ? 'weekend' : 'home')
+    : sceneSong;
   useMusic({
-    song: silentActivity || anim && !anim.work ? null : gameSong,
-    duck: !!(weekendOpen || storyOpen || shown || card || settle || fork || join || (driveReceipt && !driving)),
+    song: anim && !anim.work ? null : gameSong,
+    duck: !!((weekendOpen && !raceOpen) || raceSummaryOpen || storyOpen || shown || card || settle || fork || join || driving),
     ctx: {
       day: audioDay,
       minute: audioMinute,
@@ -1565,10 +1581,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     };
     const id = window.setTimeout(() => {
       if (!destination || document.hidden) {
-        if (choice.phase === 'clock' && choice.receipt.cash > 0) {
-          if (choice.completionCue) playOnce('income', choice.completionCue);
-          else play('income');
-        }
+        if (choice.phase === 'clock') playReceiptCompletion(choice.receipt, choice.completion);
         setChoice(null);
         return;
       }
@@ -1588,7 +1601,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       clearTimeout(fallback);
       document.removeEventListener('visibilitychange', hide);
     };
-  }, [choice]);
+  }, [choice, playReceiptCompletion]);
 
   const clockRef = useRef<HTMLSpanElement>(null);
   const placeRef = useRef<HTMLSpanElement>(null);
@@ -1994,7 +2007,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const showReceipt = (result: ChoiceReceipt, completionCue?: string) => {
+  const showReceipt = (result: ChoiceReceipt, completion?: RecoveryCompletion) => {
     if (result.minutes && !firstDayPhase) {
       const fresh = newsDuringChoice(watched.current, result.to, game.world);
       if (fresh.length) enqueueNews(fresh);
@@ -2003,13 +2016,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     watched.current = result.to;
     if (result.minutes && !reducedMotion()) {
       const { sceneName: scene, opt, place } = live.current;
-      setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place, completionCue });
+      setChoice({ receipt: result, phase: 'clock', start: performance.now(), scene, opt, place, completion });
     } else if (result.cash < 0) {
       setChoice({ receipt: result, phase: result.minutes ? 'arrival' : 'payment', start: performance.now() });
       if (!result.minutes) play('payment');
-    } else if (result.cash > 0) {
-      if (completionCue) playOnce('income', completionCue);
-      else play('income');
+    } else {
+      playReceiptCompletion(result, completion);
     }
     setT(result.to);
   };
@@ -2037,7 +2049,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
         setT(tick(game));
         return;
       }
-      showReceipt(receipt, `recovery-work:${audioKey}:${receipt.to.day}`);
+      showReceipt(receipt, {
+        cue: action === 'shopShift' ? 'shopClose' : 'savingPlan',
+        incomeKey: `recovery-work:${audioKey}:${receipt.to.day}`,
+      });
     } finally {
       deciding.current = false;
       setRecoverySaving(false);
@@ -2337,7 +2352,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       {canSleep && (eveningEntry ? (
         <div className="evening-night-actions" aria-hidden={eveningOpen}>
           <ActionButton ref={eveningButton} variant="bare" className="evening-night-action evening-night-life"
-            aria-label="생활하기" aria-haspopup="dialog" onClick={() => setEveningDay(t.day)}>
+            aria-label="생활하기" aria-haspopup="dialog" onClick={() => {
+              setEveningDay(t.day);
+              playEveningCue('notebookOpen');
+            }}>
             <img src={eveningLifeIcon} alt="" />생활하기
           </ActionButton>
           <SceneActionButton ref={sleepButton} className="evening-night-action" onClick={sleepNow}>
@@ -2401,7 +2419,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
             openNews(entry, false, t.day);
           }} onScheduleStock={openAnnouncementStock} onScheduleLife={key => openScheduledLife(key, true)}
           closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby}
-          exitOpen={exitConfirmOpen} onExitChange={setExitConfirmOpen} onSpeedChange={updateSpeed} />
+          exitOpen={exitConfirmOpen} onExitChange={setExitConfirmOpen} onSpeedChange={updateSpeed}
+          onShopOpenChange={setWardrobeShopOpen} />
       ))}
       {!anim && note && (
         <Notebook

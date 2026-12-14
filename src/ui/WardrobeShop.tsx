@@ -4,6 +4,7 @@ import { useBackStep } from './backstep.ts';
 import { won } from './format.ts';
 import type { Game } from './game.ts';
 import { useCloser } from './motion.ts';
+import { usePanelSound } from './panelSound.ts';
 import { ActionButton, ActionRow, CompactFilterButton, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
 import { WardrobeItemImage } from './WardrobeItemImage.tsx';
 import './wardrobe-shop.css';
@@ -40,6 +41,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
   const [detail, setDetail] = useState<Detail | null>(null);
   const [pendingBalance, setPendingBalance] = useState<number | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const { cue, stop } = usePanelSound();
   const purchasing = useRef(false);
   const returnItem = useRef<WardrobeShopItemId | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -74,6 +76,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
 
   const dismiss = () => {
     if (purchasing.current) return false;
+    stop();
     if (detail) {
       setDetail(null);
       setFailure(null);
@@ -91,17 +94,21 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
     browse.current = { filter: next, scrollTop: 0 };
     if (catalog.current) catalog.current.scrollTop = 0;
     setFilter(next);
+    cue('lifeTab');
   };
 
   const buy = async () => {
     if (!detail || !canBuy || purchasing.current) return;
+    stop();
     purchasing.current = true;
     setPendingBalance(balance);
     setFailure(null);
     try {
       const result = await game.commands?.buyWardrobeItem(detail.item.id);
-      if (result?.ok) setDetail({ item: detail.item, kind: 'complete' });
-      else if (result?.reason === 'alreadyOwned') setDetail({ item: detail.item, kind: 'owned' });
+      if (result?.ok) {
+        setDetail({ item: detail.item, kind: 'complete' });
+        cue('shopPaid');
+      } else if (result?.reason === 'alreadyOwned') setDetail({ item: detail.item, kind: 'owned' });
       else if (result?.reason === 'locked' || result?.reason === 'insufficientCash') setFailure(result.reason);
       else setFailure('save');
     } catch {
@@ -141,6 +148,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
                         if (catalog.current) browse.current.scrollTop = catalog.current.scrollTop;
                         returnItem.current = item.id;
                         setDetail({ item, kind: haveItem ? 'owned' : 'confirm' });
+                        cue('hanger');
                       }}>
                       <span className="wardrobe-shop-art"><WardrobeItemImage id={item.id} /></span>
                       {haveItem && <span className="wardrobe-shop-owned">보유</span>}

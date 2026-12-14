@@ -1,12 +1,13 @@
 // npm run build:chapters && node tests/designated-driver-play.mjs
 // DRIVE_SITE can exercise a deployed 2.0 build with the same isolated save fixtures.
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
+import { effects, musicOscillators, placeAudio } from './lib/place-audio.mjs';
 
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.DRIVE_SHOTS ?? 'out/designated-driver-check');
@@ -61,6 +62,8 @@ try {
     source: `(${observeAudio})(); Date.now = () => ${Date.now()} + Number(sessionStorage.getItem(${JSON.stringify(elapsedKey)}) ?? 0)`,
   });
 
+  const audio = placeAudio(browser, waitFor);
+  const audioEvidence = {};
   const normal = await start({ runId: 'friday-drive', showSettlement: true, appointment: true });
   await present('.settle-modal');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false);
@@ -69,18 +72,29 @@ try {
   await waitFor('document.activeElement?.innerText === "잠자기"', '결산 뒤 잠자기 초점');
   const incomeBefore = await openIncome();
   await press('메뉴 닫기', '.chapter-more');
+  const [home] = await audio.hear(musicOscillators, await audio.mark(), '대리운전 선택 전 밤의 집 다음 마디');
+  const driveMark = await audio.mark();
   await startDrive('390');
   await present(drive);
   await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '주행 그림이 내려받아짐');
   assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
     normal.rain ? /designated-driver-night\.webp/ : /designated-driver-night-clear\.webp/);
   await waitFor('audioNotes.filter(n => n.kind === "effect" && n.rate === 520 && n.scene === "drive").length === 1', '주행 그림이 뜬 뒤 한 번만 깜빡이');
+  await audio.hear({ ...effects.driveStart, scene: 'drive' }, driveMark, '운전석 장면 시동음');
+  if (normal.rain) await audio.hear({ ...effects.driveRain, scene: 'drive' }, driveMark, '비가 오는 대리운전의 빗소리');
+  await audio.count(effects.driveRain, driveMark, Number(normal.rain), '빗소리는 비 오는 날 장면에만 한 번');
   await waitFor('document.activeElement?.innerText === "정산 바로 보기"', '주행 건너뛰기 초점');
   await waitFor(`!document.querySelector('${drive} .clock').innerText.startsWith('20:00')`, '주행 중 게임 시계 경과');
   await browser.shot(resolve(shots, 'drive-390.png'));
   await press('정산 바로 보기', drive);
   await verifyReceipt(normal, '390');
   assert.equal(await cueCount(1047, 'drive-receipt'), 1, '실제로 들어온 대리운전 입금을 한 번 확인');
+  const receiptMark = await audio.mark();
+  await audio.hear(musicOscillators, receiptMark, '운전 영수증에서도 집 배경음 진행');
+  assert.ok((await audio.notes(musicOscillators, driveMark)).every(note => note.bus === home.bus),
+    '운전과 영수증에서 밤의 집 배경음을 재시작하지 않음');
+  await audio.count(effects.driveStart, driveMark, 1, '운전을 건너뛰어도 시동을 중복 재생하지 않음');
+  audioEvidence.skipped = await audio.notes({}, driveMark);
   await press('확인', receipt);
   await waitFor('document.activeElement?.innerText === "잠자기"', '정산 뒤 잠자기 초점');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, '대리운전 완료 뒤 같은 저녁에 다른 활동 없음');
@@ -118,13 +132,21 @@ try {
   await waitFor(`document.querySelector('${drive} img')?.naturalWidth === 390`, '좁은 폰의 다른 날씨 주행');
   assert.match(await browser.eval(`document.querySelector('${drive} img').src`),
     narrow.rain ? /designated-driver-night\.webp/ : /designated-driver-night-clear\.webp/);
+  await audio.hear({ ...effects.driveStart, scene: 'drive' }, 0, '좁은 화면의 정상 운전에도 시동음');
+  if (narrow.rain) await audio.hear({ ...effects.driveRain, scene: 'drive' }, 0, '좁은 화면의 비 오는 운전에서 빗소리');
+  await audio.count(effects.driveRain, 0, Number(narrow.rain), '다른 날씨의 빗소리 적용 확인');
   await browser.shot(resolve(shots, 'drive-320.png'));
   await verifyReceipt(narrow, '320', '자동 주행 정산');
+  await audio.count(effects.driveStart, 0, 1, '자동 주행의 시동음 한 번');
+  audioEvidence.automatic = await audio.notes({});
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
   await reopen();
   await verifyReceipt(narrow, undefined, '새로고침 후 미확인 정산');
   assert.equal(await cueCount(1047), 0, '다시 연 대리운전 영수증은 입금음을 반복하지 않음');
   assert.equal(await cueCount(520), 0, '다시 연 대리운전 영수증에는 깜빡이가 없음');
+  for (const cue of [effects.driveStart, effects.driveRain]) {
+    await audio.count(cue, 0, 0, '다시 연 대리운전 영수증에서는 장면 효과음 없음');
+  }
   await browser.eval(`sessionStorage.setItem('${elapsedKey}', '1450000')`);
   await reopen();
   await verifyReceipt(narrow, undefined, '다음 거래일 복귀 때 미확인 정산');
@@ -152,6 +174,10 @@ try {
   assert.equal(await browser.eval(`!!document.querySelector('${drive}')`), false);
   assert.equal(await cueCount(520), 0, '동작 줄이기로 주행 장면을 건너뛰면 깜빡이가 없음');
   assert.equal(await cueCount(1047, 'drive-receipt'), 1, '동작 줄이기에서도 확정 입금음');
+  for (const cue of [effects.driveStart, effects.driveRain]) {
+    await audio.count(cue, 0, 0, '동작 줄이기로 운전석을 건너뛰면 장면 효과음 없음');
+  }
+  audioEvidence.reducedMotion = await audio.notes({});
   await browser.eval(`sessionStorage.setItem('${elapsedKey}', '400000000')`);
   await reopen();
   await verifyReceipt(late, undefined, '장 마감 전환보다 미확인 정산 우선');
@@ -174,6 +200,9 @@ try {
   await start({ runId: 'chapter-end', lastDay: true });
   await present('.chapter-interlude');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false);
+  await mkdir(shots, { recursive: true });
+  await writeFile(resolve(shots, 'drive-audio.json'), JSON.stringify(audioEvidence, null, 2));
+  console.log('대리운전의 집 BGM 유지와 비·맑음의 장면 효과음, 건너뛰기·복원·중복 방지 통과');
   console.log('대리운전 390×844 및 320×568 통과 (결산, 선택, 비/맑음, 자동 주행, 건너뛰기, 확인, 가계부, 이어하기, 금요일 약속·경마장, 시기 제한)');
 } finally {
   browser?.close();

@@ -15,6 +15,7 @@ import type { Game } from './game.ts';
 import { useCloser, useLeave } from './motion.ts';
 import { NotebookSummary } from './Notebook.tsx';
 import type { NewsEntry } from './news.ts';
+import { usePanelSound } from './panelSound.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
 import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
@@ -81,7 +82,7 @@ export function ChapterMoreButton({ buttonRef, pressed, onPress, tools = false }
 }
 
 export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSchedule, onTab, onScheduleArticle, onScheduleStock, onScheduleLife,
-  closer, onClose, onLobby, exitOpen, onExitChange, onSpeedChange }: ChapterDialogProps & {
+  closer, onClose, onLobby, exitOpen, onExitChange, onSpeedChange, onShopOpenChange }: ChapterDialogProps & {
   game: Game;
   t: GameTime;
   tab: ChapterMoreTab;
@@ -96,6 +97,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   exitOpen: boolean;
   onExitChange: (open: boolean) => void;
   onSpeedChange: () => void;
+  onShopOpenChange: (open: boolean) => void;
 }) {
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
@@ -113,6 +115,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const [characterPanel, setCharacterPanel] = useState<CharacterPanel | null>(null);
   const wardrobeOpen = characterPanel?.kind === 'wardrobe';
   const shopOpen = characterPanel?.kind === 'shop';
+  const { cue, stop } = usePanelSound();
   const [pendingWardrobe, setPendingWardrobe] = useState<Wardrobe | null>(null);
   const [closingWardrobe, setClosingWardrobe] = useState(false);
   const [wearFailed, setWearFailed] = useState(false);
@@ -128,6 +131,12 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const leavingGame = useRef(false);
   const [exitState, setExitState] = useState<'ready' | 'saving' | 'failed'>('ready');
   const stage = document.getElementById('stage');
+
+  useLayoutEffect(() => {
+    if (!shopOpen) return;
+    onShopOpenChange(true);
+    return () => onShopOpenChange(false);
+  }, [shopOpen, onShopOpenChange]);
 
   useLayoutEffect(() => {
     if (exitOpen) {
@@ -188,6 +197,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
     else setCharacterPanel({ kind });
   };
   const closeWardrobe = () => {
+    stop();
     closeAfterWear.current = false;
     setClosingWardrobe(false);
     setCharacterPanel(null);
@@ -205,6 +215,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const wear = async (selection: Wardrobe, slot: keyof Wardrobe) => {
     const current = latestWear.current ?? game.wardrobe ?? DEFAULT_WARDROBE;
     if (current[slot] === selection[slot]) return;
+    stop();
     const requested = { ...current, [slot]: selection[slot] };
     latestWear.current = requested;
     setPendingWardrobe(requested);
@@ -221,6 +232,7 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
     setPendingWardrobe(null);
     if (saved) {
       if (closeAfterWear.current) closeWardrobe();
+      else cue('fitting');
     } else {
       closeAfterWear.current = false;
       setClosingWardrobe(false);

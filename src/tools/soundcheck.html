@@ -9,8 +9,8 @@
      재는 것
        최대   가장 큰 샘플. 0.9를 넘으면 찢어질 수 있다. 여러 소리가 겹쳐도 괜찮게 0.3 아래로 둔다.
        크기   귀에 들리는 크기(dB). 사람 귀의 높낮이별 감도(A 가중)를 씌운 뒤 0.1초 창으로 잰 가장 큰 값.
-              사각파가 삼각파보다 세게 들리는 것, 높은 음이 더 잘 들리는 것이 여기 들어간다. 소리끼리 가운데값 ±2dB 안으로 맞춘다.
-       길이   들리는 처음부터 끝까지(초). 알람은 한 바퀴.
+              사각파와 높은 음이 더 잘 들리는 것이 여기 들어간다. 행동음은 가운데값 ±2dB, 조용한 장면음에는 아래 범위를 쓴다.
+       길이   들리는 처음부터 끝까지(초). 알람은 한 바퀴. 주행 효과와 발굽은 장면에 맞춰 3~4초.
        딸깍   음이 시작하거나 끝날 때 1ms 안에 크게 튀는 곳의 수. 0이어야 한다.
 
      배경음(src/data/music.ts): 곡마다 한 바퀴(멜로디를 늘 넣은 판과 비·눈·차 판)와 특별 장면의 한 소절을 게임과 같은 사슬(MUSIC_VOLUME)로 만들어 잰다.
@@ -27,6 +27,17 @@ import { barSec, barTones, loopBars, stinger } from '../ui/score.ts';
 
 const rate = 44100;
 const ms = (n) => Math.round((n * rate) / 1000);
+
+// 같은 검사에선 잡음 버퍼와 시작 위치가 같다. 결산 두 판도 같은 파형에서 비교한다.
+function seededNoise() {
+  let state = 0xc0ffee;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 0x100000000;
+  };
+}
 
 // 고속 푸리에 변환 (제자리, 길이는 2의 거듭제곱)
 function fft(re, im, inverse) {
@@ -91,13 +102,77 @@ const maxAbs = (d, a, b) => {
 
 // 딸깍: 바로 앞 10ms보다 다음 1ms가 갑자기 커지거나, 바로 앞 1ms보다 다음 10ms가 갑자기 작아지는 곳.
 // 배경음은 낮은 베이스(E♭2는 한 번 떠는 데 13ms)가 10ms 창보다 길어 매끈한 물결도 튄 것으로 보이므로 25ms 창으로 본다(span).
-function countClicks(d, peak, span = 10) {
+function countClicks(d, peak, span = 10, edges) {
   let clicks = 0;
   const step = ms(1);
-  for (let i = step; i < d.length - step; i += step) {
-    const before10 = maxAbs(d, i - ms(span), i), after1 = maxAbs(d, i, i + step);
-    const before1 = maxAbs(d, i - step, i), after10 = maxAbs(d, i, i + ms(span));
-    if (after1 - before10 > 0.3 * peak || before1 - after10 > 0.3 * peak) clicks++;
+  const samples = ms(span);
+  const windows = Math.floor(samples / step);
+  // 같은 1ms 구간을 여러 번 읽지 않고, 양끝의 1ms 미만 표본만 따로 잰다.
+  const peaks = Array.from({ length: Math.ceil(d.length / step) }, (_, i) => maxAbs(d, i * step, (i + 1) * step));
+  for (let k = 1; (k + 1) * step < d.length; k++) {
+    if (edges && !edges.has(k)) continue;
+    const i = k * step;
+    let before = maxAbs(d, i - samples, i - windows * step);
+    let after = maxAbs(d, i + windows * step, i + samples);
+    for (let j = Math.max(0, k - windows); j < k; j++) before = Math.max(before, peaks[j]);
+    for (let j = k; j < Math.min(peaks.length, k + windows); j++) after = Math.max(after, peaks[j]);
+    if (peaks[k] - before > 0.3 * peak || peaks[k - 1] - after > 0.3 * peak) clicks++;
+  }
+  return clicks;
+}
+
+// 필터 잡음의 거친 표본이 합성음 전체에서 딸깍으로 잡히지 않도록 따로 관측한다.
+// 단독음은 기존 방식으로, 장면에서 겹친 여러 음은 시작과 끝을 검사한다.
+// 필터 잡음은 재생 중에도 연속 파형이 실제로 꺾이는지 검사한다.
+function cueOutputs(c, mixed = false) {
+  const channels = c.createChannelMerger(2);
+  channels.connect(c.destination);
+  const plain = c.createGain();
+  const filtered = c.createGain();
+  plain.connect(channels, 0, 0);
+  plain.connect(channels, 0, 1);
+  filtered.connect(channels, 0, 0);
+  const random = seededNoise();
+  const edges = new Set();
+  let hasFiltered = false;
+  return {
+    plain,
+    add(def, at, out = plain) {
+      schedule(c, out, { tones: def.tones.filter(t => !t.noiseFilter) }, at, random);
+      const noise = def.tones.filter(t => t.noiseFilter);
+      schedule(c, filtered, { tones: noise }, at, random);
+      hasFiltered ||= noise.length > 0;
+      if (!mixed) return;
+      for (const tone of def.tones) {
+        for (const edge of [at + tone.at, at + tone.at + tone.dur, at + tone.at + tone.dur + 0.02]) {
+          const window = Math.floor(edge * rate / ms(1));
+          for (const i of [window - 1, window, window + 1]) edges.add(i);
+        }
+      }
+    },
+    async measure(id, period, span) {
+      const buffer = await c.startRendering();
+      const full = buffer.getChannelData(0);
+      const plainSamples = buffer.getChannelData(1);
+      const hiss = hasFiltered ? full.map((v, i) => v - plainSamples[i]) : undefined;
+      const checked = mixed ? full : plainSamples;
+      const clicks = countClicks(checked, maxAbs(checked, 0, full.length), span, mixed ? edges : undefined) +
+        (hiss ? countFilteredClicks(hiss) : 0);
+      return analyse(id, full, period, span, clicks);
+    },
+  };
+}
+
+function countFilteredClicks(d) {
+  const peak = maxAbs(d, 0, d.length);
+  let clicks = 0;
+  // 연속된 물결의 가파른 기울기와 한 표본 사이에서 꺾이는 불연속을 구분한다.
+  let previous = -2;
+  for (let i = 1; i < d.length - 1; i++) {
+    const step = Math.abs(d[i + 1] - 2 * d[i] + d[i - 1]);
+    if (step <= 0.3 * peak) continue;
+    if (i > previous + 1) clicks++;
+    previous = i;
   }
   return clicks;
 }
@@ -107,9 +182,11 @@ async function measure(id, def) {
   const len = Math.max(end, def.period ?? 0) + 0.15;
   // 앞에 0.05초 조용한 틈을 두어 첫 음의 시작도 잰다
   const lead = 0.05;
-  const c = new OfflineAudioContext(1, Math.ceil((len + lead) * rate), rate);
-  schedule(c, c.destination, def, lead);
-  return analyse(id, (await c.startRendering()).getChannelData(0), def.period ?? null);
+  const c = new OfflineAudioContext(2, Math.ceil((len + lead) * rate), rate);
+  const outputs = cueOutputs(c);
+  outputs.add(def, lead);
+  const span = ['driveStart', 'gallop', 'shopClose'].includes(id) ? 25 : 10;
+  return outputs.measure(id, def.period ?? null, span);
 }
 
 /** 배경음 한 바퀴(또는 한 소절)를 게임과 같은 크기 사슬로 만든다. bars: [곡, 마디, 바퀴, 모습] 목록 */
@@ -119,20 +196,20 @@ async function renderMusic(id, len, put) {
   const g = c.createGain();
   g.gain.value = MUSIC_VOLUME;
   g.connect(c.destination);
-  put(c, g, lead);
+  put(c, g, lead, seededNoise());
   return analyse(id, (await c.startRendering()).getChannelData(0), null, 25);
 }
 
 async function measureSong(id, label, ctx, n = loopBars(SONGS[id]), loop = 0) {
   const s = SONGS[id];
-  return renderMusic(label, n * barSec(s), (c, g, lead) => {
-    for (let b = 0; b < n; b++) schedule(c, g, { tones: barTones(id, b, loop, ctx) }, lead + b * barSec(s));
+  return renderMusic(label, n * barSec(s), (c, g, lead, random) => {
+    for (let b = 0; b < n; b++) schedule(c, g, { tones: barTones(id, b, loop, ctx) }, lead + b * barSec(s), random);
   });
 }
 
 async function measureStinger(id) {
   const { tones, length } = stinger(id);
-  return renderMusic(`한소절 ${id}`, length, (c, g, lead) => schedule(c, g, { tones }, lead));
+  return renderMusic(`한소절 ${id}`, length, (c, g, lead, random) => schedule(c, g, { tones }, lead, random));
 }
 
 async function measureMix(label, warning, confirmation, beginsWithWarning) {
@@ -150,13 +227,28 @@ async function measureMix(label, warning, confirmation, beginsWithWarning) {
   const confirmedAt = beginsWithWarning ? afterCue(firstCue, warningEnd) : firstCue;
   duckForWarning(warningBus.gain, warningAt - 0.01, warningEnd);
   if (!beginsWithWarning) duckForWarning(confirmationBus.gain, warningAt - 0.01, warningEnd);
-  schedule(c, musicBus, { tones: barTones('office', 0, 0, { day: 3, minute: 14 * 60 }) }, 0.05);
-  schedule(c, c.destination, SOUNDS[warning], warningAt);
-  schedule(c, confirmationBus, SOUNDS[confirmation], confirmedAt);
+  const random = seededNoise();
+  schedule(c, musicBus, { tones: barTones('office', 0, 0, { day: 3, minute: 14 * 60 }) }, 0.05, random);
+  schedule(c, c.destination, SOUNDS[warning], warningAt, random);
+  schedule(c, confirmationBus, SOUNDS[confirmation], confirmedAt, random);
   return analyse(label, (await c.startRendering()).getChannelData(0), null, 25);
 }
 
-function analyse(id, d, period, span = 10) {
+async function measurePlaceMix(label, song, cues, len) {
+  const c = new OfflineAudioContext(2, Math.ceil((len + 0.2) * rate), rate);
+  const outputs = cueOutputs(c, true);
+  const g = c.createGain();
+  g.gain.value = MUSIC_VOLUME;
+  g.connect(outputs.plain);
+  const bar = barSec(SONGS[song]);
+  for (let lead = 0.05, i = 0; lead < len; lead += bar, i++) {
+    outputs.add({ tones: barTones(song, i, 0, { day: 3, minute: 20 * 60 }) }, lead, g);
+  }
+  for (const [id, at] of cues) outputs.add(SOUNDS[id], at + 0.05);
+  return outputs.measure(label, null, 25);
+}
+
+function analyse(id, d, period, span = 10, checkedClicks) {
   let peak = 0, first = -1, last = -1;
   for (let i = 0; i < d.length; i++) {
     const v = Math.abs(d[i]);
@@ -164,7 +256,7 @@ function analyse(id, d, period, span = 10) {
     if (v > 0.001) { if (first < 0) first = i; last = i; }
   }
 
-  const clicks = countClicks(d, peak, span);
+  const clicks = checkedClicks ?? countClicks(d, peak, span);
 
   // 들리는 크기: A 가중 후 0.1초 창의 가장 큰 평균
   const w = weighted(d);
@@ -188,9 +280,17 @@ async function selfCheck() {
   o.connect(g).connect(c.destination);
   o.start(0.05);
   o.stop(0.2);
-  return countClicks((await c.startRendering()).getChannelData(0), 0.1);
+  const samples = (await c.startRendering()).getChannelData(0);
+  const edges = new Set([0.05, 0.2].flatMap(at => {
+    const k = Math.floor(at * rate / ms(1));
+    return [k - 1, k, k + 1];
+  }));
+  return { all: countClicks(samples, 0.1), edges: countClicks(samples, 0.1, 10, edges) };
 }
 const probe = await selfCheck();
+const jump = new Float32Array(rate);
+jump.fill(0.1, ms(100), ms(200));
+const filteredProbe = countFilteredClicks(jump);
 
 const results = [];
 for (const [id, def] of Object.entries(SOUNDS)) results.push(await measure(id, def));
@@ -213,6 +313,8 @@ music.push(await measureSong('evening', '곡 evening 눈', { ...base, minute: 18
 music.push(await measureSong('home', '곡 home', { ...base, minute: 19 * 60 }));
 music.push(await measureSong('home', '곡 home 결산', { ...base, minute: 20 * 60, settling: true }, 8));
 music.push(await measureSong('weekend', '곡 weekend', base));
+music.push(await measureSong('racecourse', '곡 racecourse', base));
+music.push(await measureSong('boutique', '곡 boutique', { ...base, minute: 25 * 60, rain: true }));
 music.push(await measureSong('interlude', '곡 interlude', base, 3));
 music.push(await measureSong('ending', '곡 ending', { ...base, minute: 20 * 60 }));
 for (const id of Object.keys(STINGERS)) music.push(await measureStinger(id));
@@ -222,17 +324,45 @@ const mixed = [
   await measureMix('매도 중 반대매매·회사', 'marginCall', 'sell', false),
 ];
 
+const places = [
+  await measurePlaceMix('셔터·입금·집', 'home', [['shopClose', 0], ['income', 0]], 1.1),
+  await measurePlaceMix('시동·깜빡이·빗길', 'home', [['driveStart', 0], ['turnSignal', 0], ['driveRain', 0]], 3.3),
+  await measurePlaceMix('신호·관중·발굽·결승', 'racecourse', [['raceCrowd', 0], ['raceStart', 0.8], ['gallop', 0.8], ['raceFinish', 4.7]], 5.4),
+  await measurePlaceMix('옷걸이·결제·상점', 'boutique', [['hanger', 0.15], ['shopPaid', 0.65]], 1.3),
+];
+
 // 판정
-const dbs = results.map((r) => r.loudDb).sort((a, b) => a - b);
+const sceneLevels = new Map([
+  ['driveStart', [-11, -5]], ['driveRain', [-14, -7]], ['raceCrowd', [-9, -2]], ['gallop', [-16, -8]],
+]);
+const sceneDuration = new Map([['driveStart', [2.4, 3]], ['driveRain', [2.4, 3]], ['gallop', [3.8, 4]]]);
+const dbs = results.filter(r => !sceneLevels.has(r.id)).map(r => r.loudDb).sort((a, b) => a - b);
 const mid = dbs[Math.floor(dbs.length / 2)];
+const settleLevel = results.find(r => r.id === 'settle');
 for (const r of results) {
   const bad = [];
   if (r.peak >= 0.9) bad.push('찢어짐');
   else if (r.peak > 0.3) bad.push('너무 셈');
-  if (r.peak < 0.02) bad.push('너무 작음');
-  if (Math.abs(r.loudDb - mid) > 2) bad.push(r.loudDb > mid ? '혼자 큼' : '혼자 작음');
+  if (r.peak < (r.id === 'driveRain' ? 0.015 : 0.02)) bad.push('너무 작음');
+  if (r.id === 'recoverySettle') {
+    const ratio = 0.65;
+    if (Math.abs(r.peak / settleLevel.peak - ratio) > 0.01 ||
+        Math.abs(r.loudDb - settleLevel.loudDb - 20 * Math.log10(ratio)) > 0.5) bad.push('결산 대비 음량');
+  } else {
+    const [minDb, maxDb] = sceneLevels.get(r.id) ?? [-2, 2];
+    if (r.loudDb > mid + maxDb || r.loudDb < mid + minDb) bad.push(r.loudDb > mid + maxDb ? '혼자 큼' : '혼자 작음');
+  }
   if (r.clicks > 0) bad.push('딸깍');
-  if (r.period ? r.length >= r.period - 0.2 || Math.abs(r.period - 1) > 0.3 : r.length > 1.5) bad.push('길이');
+  const [min, max] = sceneDuration.get(r.id) ?? [0, 1.5];
+  if (r.period ? r.length >= r.period - 0.2 || Math.abs(r.period - 1) > 0.3 : r.length < min || r.length > max) bad.push('길이');
+  r.ok = bad.length === 0;
+  r.bad = bad;
+}
+
+for (const r of places) {
+  const bad = [];
+  if (r.peak > 0.25 || r.loudDb > mid + 4) bad.push('너무 셈');
+  if (r.clicks > 0) bad.push('딸깍');
   r.ok = bad.length === 0;
   r.bad = bad;
 }
@@ -261,9 +391,11 @@ const line = (r) =>
 const rows = results.map(line);
 rows.push('', `배경음 (기준: 효과음 가운데값 - 12dB = ${musicTarget.toFixed(1)}dB ±3, 최대 0.15 아래, 딸깍 0)`, ...music.map(line));
 rows.push('', '겹침 (효과음 가운데값 ±3dB, 최대 0.3 아래, 딸깍 0)', ...mixed.map(line));
-results.push(...music, ...mixed);
-rows.push('', `검사기 확인: 일부러 딸깍 낸 음에서 딸깍 ${probe} ${probe > 0 ? '(잘 잡음)' : '(못 잡음! 검사기 고장)'}`);
-if (probe === 0) results.push({ id: '검사기', ok: false });
+rows.push('', '장소·행동음 겹침 (효과음 가운데값 +4dB 이하, 최대 0.25 아래, 딸깍 0)', ...places.map(line));
+results.push(...music, ...mixed, ...places);
+rows.push('', `검사기 확인: 일부러 딸깍 낸 음에서 전체 ${probe.all}회, 경계 ${probe.edges}회 검출`);
+rows.push(`필터 파형 검사기 확인: 일부러 넣은 단절 두 곳 중 ${filteredProbe} 검출`);
+if (probe.all === 0 || probe.edges !== probe.all || filteredProbe !== 2) results.push({ id: '검사기', ok: false });
 rows.push(`크기 가운데값 ${mid.toFixed(1)}dB, 가장 큰 것과 작은 것 차이 ${(dbs[dbs.length - 1] - dbs[0]).toFixed(1)}dB`);
 document.getElementById('out').textContent = rows.join('\n');
 window.soundcheck = { results, text: rows.join('\n') };

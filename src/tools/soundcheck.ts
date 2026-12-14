@@ -49,7 +49,11 @@ try {
   const send = <T>(method: string, params: object = {}, sessionId?: string): Promise<T> =>
     new Promise((resolve, reject) => {
       const id = nextId++;
-      waiting.set(id, (msg) => (msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result as T)));
+      waiting.set(id, (msg) => {
+        waiting.delete(id);
+        if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+        else resolve(msg.result as T);
+      });
       ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
 
@@ -62,28 +66,27 @@ try {
   const { sessionId } = await send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: true });
   await send('Runtime.enable', {}, sessionId);
   await send('Page.enable', {}, sessionId);
-  const loaded = new Promise((r) => events.push((msg) => msg.method === 'Page.loadEventFired' && r(null)));
   await send('Page.navigate', { url: new URL('src/tools/soundcheck.html', base).href }, sessionId);
-  await loaded;
 
   // 결과가 나올 때까지 (배경음까지 길어야 3분)
-  const res = await send<{ result: { value?: { text: string; results: { ok: boolean }[] } } }>(
-    'Runtime.evaluate',
-    {
-      expression: `new Promise((ok, no) => {
-        const t0 = Date.now();
-        const t = setInterval(() => {
-          if (window.soundcheck) { clearInterval(t); ok(window.soundcheck); }
-          else if (Date.now() - t0 > 180000) { clearInterval(t); no(new Error("3분 안에 끝나지 않음")); }
-        }, 100);
-      })`,
-      awaitPromise: true,
-      returnByValue: true,
-    },
-    sessionId,
-  );
-  const out = res.result.value;
-  if (!out) throw new Error(`결과를 받지 못함: ${JSON.stringify(res)}`);
+  type Report = { text: string; results: { ok: boolean }[] };
+  let out: Report | null = null;
+  const deadline = Date.now() + 180_000;
+  while (!out && Date.now() < deadline) {
+    try {
+      const res = await send<{ result: { value?: Report | null } }>(
+        'Runtime.evaluate',
+        { expression: 'window.soundcheck ?? null', returnByValue: true },
+        sessionId,
+      );
+      out = res.result.value ?? null;
+    } catch (error) {
+      // 첫 주소 이동이 끝나기 전에 평가하면 크롬이 기존 문서를 닫는다.
+      if (!String(error).includes('Inspected target navigated or closed')) throw error;
+    }
+    if (!out) await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  if (!out) throw new Error('소리 검사가 3분 안에 끝나지 않음');
   console.log(out.text);
   code = out.results.every((r) => r.ok) ? 0 : 1;
   ws.close();

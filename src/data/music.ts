@@ -3,7 +3,7 @@
 //
 // 곡(Song)
 // - bpm: 빠르기. 한 박 = 60 / bpm 초, 한 마디 = 네 박
-// - form: 한 바퀴의 차례(구역 이름). 구역은 8마디. 한 바퀴가 끝나면 REST_BARS마디 쉰다
+// - form: 한 바퀴의 차례(구역 이름). 구역은 8마디. 한 바퀴 뒤에는 restBars(기본 REST_BARS)마디 쉰다
 // - sections: 구역마다
 //   - chords: 마디마다 화음. 한 마디에 둘이면 'Em7 A7'(앞 두 박, 뒤 두 박). 8개보다 짧으면 처음부터 되풀이
 //   - melody: 멜로디. 마디는 |, 칸은 빈칸으로 나눈다(마디의 칸 수로 박을 나눔). 음 이름(F#5, Bb4, C4 = 가운데 도), - 앞 음을 늘림, . 쉼.
@@ -14,16 +14,16 @@
 // - arp: 8분 위아래 아르페지오(4옥타브, triangle)
 // - keys: 화음 세 음(3·5·7음)을 at 박에 dur초씩(triangle)
 // - melody: 멜로디 악기. staccato면 음마다 그 초만큼 짧게 끊는다. echo면 delay박 늦게 같은 음을 한 번 더
-// - drums: [박(0부터), vol]. kick = triangle 110→45Hz 0.12초, snare = noise 0.12초, hat = noise 0.03초
+// - drums: [박(0부터), vol]. kick = triangle 110→45Hz 0.12초(attack 기본 0.02초), snare = noise 0.12초, hat = noise 0.03초
 // - crackle: 레코드 지글거림(noise 0.004초)을 한 마디에 [최소, 최대]번
 // - extra: rail(4마디마다 철길 덜컹, 차를 탔으면 깜빡이 똑딱) / typing(키보드 타닥, 한 마디에 0~3번)
 //
-// 박은 0부터 센다(악보의 "1박"이 0). 8분음표 뒷박은 1/6박 늦게(스윙), 음 높이는 ±3센트 흔든다(테이프 늘어짐).
+// 박은 0부터 센다(악보의 "1박"이 0). 8분음표 뒷박은 swing(기본 1/6)만큼 늦게, 음 높이는 ±3센트 흔든다.
 // vol은 효과음과 같은 뜻(0~1, sounds.ts의 MASTER_VOLUME을 곱함). 사각파는 늘 작게.
 
 import type { Tone, Wave } from './sounds.ts';
 
-export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home' | 'ending' | 'weekend' | 'interlude';
+export type SongId = 'lobby' | 'morning' | 'office' | 'evening' | 'home' | 'ending' | 'weekend' | 'interlude' | 'racecourse' | 'boutique';
 export type StingerId = 'upperDay' | 'marginCall' | 'bigLoss' | 'bigWin' | 'payday';
 export type Part = 'bass' | 'arp' | 'keys' | 'melody' | 'drums';
 type Hit = [beat: number, vol: number];
@@ -39,12 +39,14 @@ export interface Song {
   bpm: number;
   form: string[];
   sections: Record<string, Section>;
+  restBars?: number;
+  swing?: number;
   gain: number;
   bass: { style: 'pulse' | 'half' | 'walk' | 'whole'; vol: number };
   arp?: { vol: number };
   keys?: { vol: number; at: number[]; dur: number };
   melody: { wave: Wave; vol: number; staccato?: number; echo?: { delay: number; wave: Wave; vol: number; dur?: number } };
-  drums: { kick?: Hit[]; snare?: Hit[]; hat?: Hit[] };
+  drums: { kick?: Hit[]; kickVoice?: { hz: number; to: number; attack: number; softDecay: boolean }; snare?: Hit[]; hat?: Hit[] };
   crackle: [min: number, max: number];
   extra?: 'rail' | 'typing';
 }
@@ -53,6 +55,8 @@ export interface Song {
 export const MUSIC_VOLUME = 0.32;
 /** 한 바퀴 뒤 쉬는 마디 */
 export const REST_BARS = 4;
+
+export const isPlaceTheme = (id: SongId | null): boolean => id === 'racecourse' || id === 'boutique';
 
 const eighths = (on: number, off: number): Hit[] => [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((b) => [b, b % 1 ? off : on]);
 
@@ -152,6 +156,57 @@ export const SONGS: Record<SongId, Song> = {
     gain: 0.59, bass: { style: 'whole', vol: 0.5 },
     keys: { vol: 0.12, at: [0, 2.5], dur: 1.4 },
     melody: { wave: 'triangle', vol: 0.2 }, drums: { hat: [[2, 0.04]] }, crackle: [1, 3],
+  },
+  /** 출전표와 경주: 짧은 단조 선율과 말발굽을 닮은 당김음. */
+  racecourse: {
+    name: '출발선의 모래', bpm: 132, form: ['A', 'B', 'A', 'C'], restBars: 0, swing: 0.04,
+    sections: {
+      A: {
+        chords: ['Dm7', 'Bb6', 'Gm7', 'A7', 'Dm7', 'F6', 'Gm7', 'A7'],
+        melody: 'D5 . A4 D5 . F5 E5 . | D5 . F5 . G5 F5 D5 . | Bb4 D5 G5 . F5 . D5 . | E5 . C#5 E5 . G5 A5 . | D5 . A4 D5 . F5 A5 . | C6 . A5 G5 F5 . E5 . | D5 . Bb4 D5 G5 . F5 . | E5 . C#5 . A4 . C#5 .',
+      },
+      B: {
+        chords: ['Bbmaj7', 'C6', 'Dm7', 'Am7', 'Bbmaj7', 'C6', 'Gm7', 'A7'],
+        melody: 'F5 . Bb5 . A5 G5 F5 . | E5 G5 C6 . G5 . E5 . | F5 . A5 . D6 C6 A5 . | G5 E5 A5 . C6 . A5 . | Bb5 . A5 G5 F5 . D5 . | E5 . G5 A5 C6 . G5 . | Bb5 . G5 . D5 F5 G5 . | A5 . E5 C#5 E5 . A4 .',
+      },
+      C: {
+        chords: ['Gm7', 'Dm7', 'Bb6', 'A7', 'Gm7', 'F6', 'A7', 'Dm7'],
+        melody: 'G4 . Bb4 . D5 . F5 . | A4 . D5 F5 . A5 F5 . | D5 . F5 Bb5 . A5 F5 . | E5 C#5 . G5 A5 . E5 . | G4 . Bb4 D5 . G5 F5 . | A5 . G5 F5 C5 . A4 . | C#5 . E5 G5 A5 . C#5 . | D5 - A4 . F5 . D5 .',
+      },
+    },
+    gain: 0.63,
+    bass: { style: 'pulse', vol: 0.53 },
+    arp: { vol: 0.12 },
+    melody: { wave: 'square', vol: 0.14, staccato: 0.14 },
+    drums: {
+      kick: [[0, 0.14], [0.75, 0.07], [2, 0.126], [2.75, 0.07]], kickVoice: { hz: 147, to: 62, attack: 0.05, softDecay: true },
+      snare: [[1, 0.12], [3, 0.14]], hat: eighths(0.04, 0.08),
+    },
+    crackle: [0, 1],
+  },
+  /** 옷장 상점: 메이저7 건반과 걷는 베이스가 붙는 작은 시티팝. */
+  boutique: {
+    name: '유리문 너머', bpm: 102, form: ['A', 'B', 'A', 'C'], restBars: 0, swing: 0.1,
+    sections: {
+      A: {
+        chords: ['Fmaj7', 'Em7 A7', 'Dm9', 'Gm7 C9', 'Fmaj7', 'Em7 A7', 'Dm9', 'Gm7 C9'],
+        melody: 'C5 - A4 . G4 A4 C5 . | B4 - G4 . C#5 . E5 . | F5 - E5 . D5 - A4 . | Bb4 . D5 . E5 . G5 . | A5 - G5 . E5 - C5 . | B4 . D5 . C#5 . A4 . | F5 - E5 D5 C5 - A4 . | G4 . Bb4 D5 E5 - . .',
+      },
+      B: {
+        chords: ['Bbmaj7', 'Am7', 'Gm7', 'C9', 'Am7', 'D7', 'Gm7', 'C9'],
+        melody: 'D5 - F5 . A5 - F5 . | E5 - C5 . A4 . G4 . | Bb4 - D5 . F5 - D5 . | E5 . G5 . Bb5 - G5 . | A5 - G5 . E5 . C5 . | F#5 - E5 . D5 . C5 . | Bb4 - A4 . G4 . D5 . | E5 - G5 . C5 - . .',
+      },
+      C: {
+        chords: ['Dm9', 'Am7', 'Bbmaj7', 'C9', 'Dm9', 'Gm7', 'C9', 'Fmaj7'],
+        melody: 'F5 . E5 D5 A4 - . . | C5 - E5 . G5 . E5 . | D5 . F5 A5 F5 - D5 . | E5 - D5 . Bb4 . G4 . | A4 . C5 E5 F5 - E5 . | D5 - Bb4 . A4 - G4 . | G4 . Bb4 D5 E5 - G5 . | A5 - G5 . E5 - . .',
+      },
+    },
+    gain: 0.72,
+    bass: { style: 'walk', vol: 0.46 },
+    keys: { vol: 0.15, at: [0.5, 1.5, 2.75, 3.5], dur: 0.32 },
+    melody: { wave: 'triangle', vol: 0.30, echo: { delay: 0.75, wave: 'sine', vol: 0.07, dur: 0.23 } },
+    drums: { kick: [[0, 0.36], [2, 0.34], [2.75, 0.22]], snare: [[1, 0.10], [3, 0.10]], hat: eighths(0.05, 0.075) },
+    crackle: [1, 2],
   },
   /** 나이 전환 첫 두 컷 회고. 세 번째 아침 컷 전에 재생 측에서 끊는다. */
   interlude: {

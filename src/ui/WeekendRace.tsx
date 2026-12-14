@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import racehorseArt from '../assets/weekend/racehorse.png';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { RACE_HORSES, RACE_STAKES, type RaceChoice, type RaceHorseNumber, type RaceResult, type RaceStake } from '../data/weekendRace.ts';
@@ -86,7 +86,27 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
     else if (failure === 'save') (commitButton.current ?? backButton.current)?.focus({ preventScroll: true });
   }, [pending, failure]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches) return;
+    let active = true;
+    let stopCrowd: (() => void) | undefined;
+    queueMicrotask(() => {
+      if (active) stopCrowd = play('raceCrowd');
+    });
+    const stop = () => {
+      active = false;
+      stopCrowd?.();
+    };
+    const motionChanged = (event: MediaQueryListEvent) => { if (event.matches) stop(); };
+    motion.addEventListener('change', motionChanged);
+    return () => {
+      stop();
+      motion.removeEventListener('change', motionChanged);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
     if (!result) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const complete = () => finish.current(result);
@@ -96,11 +116,25 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
       return;
     }
     const stopStart = play('raceStart');
+    const stopGallop = play('gallop');
+    let stopFinish: (() => void) | undefined;
+    const finishSound = document.hidden ? undefined : window.setTimeout(() => {
+      if (!completed.current) stopFinish = play('raceFinish');
+    }, firstFinish);
+    const stopAudio = () => {
+      window.clearTimeout(finishSound);
+      stopStart();
+      stopGallop();
+      stopFinish?.();
+    };
+    const hide = () => { if (document.hidden) stopAudio(); };
     const timer = window.setTimeout(complete, firstFinish + finishGap * (result.order.length - 1) + finishHold);
+    document.addEventListener('visibilitychange', hide);
     motion.addEventListener('change', motionChanged);
     return () => {
-      stopStart();
+      stopAudio();
       window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', hide);
       motion.removeEventListener('change', motionChanged);
     };
   }, [result]);

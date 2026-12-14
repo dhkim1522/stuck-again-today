@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
+import { effects, musicOscillators, placeAudio } from './lib/place-audio.mjs';
 import { recoveryFixtures, recoverySlot } from './lib/recovery-fixtures.mjs';
 
 const shots = resolve(process.env.RECOVERY_SHOTS ?? 'out/life-recovery/integrated/recovery');
@@ -45,6 +46,8 @@ const signed = amount => amount > 0 ? '+' + won(amount) : won(amount);
 const clockText = at => [Math.floor(at / 60), at % 60].map(n => String(n).padStart(2, '0')).join(':');
 let browser, source, app, site, phase = '초기화', size;
 const report = [];
+const eveningAudio = {};
+let audio;
 const layoutIssues = [];
 const network = { blocked: [], errors: [] };
 
@@ -420,8 +423,23 @@ async function verifyEveningOptions(fixture) {
   await waitFor(exists('.sheet.open'), '저녁 하단 자산 띠에서 주식 열기');
   await tap('.sheet.open [aria-label="주식 닫기"]');
 
+  const overnight = await audio.mark();
+  const [home] = await audio.hear(musicOscillators, overnight, '생활하기 전 밤의 집 다음 마디');
+  const openMark = await audio.mark();
   await openEvening();
+  await audio.hear(effects.notebookOpen, openMark, '생활 창을 열면 수첩 넘기는 효과음');
+  await audio.count(effects.notebookOpen, openMark, 1, '생활 창을 처음 열 때 종이 효과음 한 번');
   await expectTab('오늘', kinds);
+  let tabMark = await audio.mark();
+  await tap(tabs, '오늘');
+  await audio.count(effects.lifeTab, tabMark, 0, '이미 선택한 생활 탭을 누르면 전환음 없음');
+  await key('ArrowRight', 39);
+  await expectTab('부업', ['shopShift']);
+  await audio.hear(effects.lifeTab, tabMark, '키보드로 다른 생활 탭을 열면 전환음');
+  tabMark = await audio.mark();
+  await key('ArrowLeft', 37);
+  await expectTab('오늘', kinds);
+  await audio.hear(effects.lifeTab, tabMark, '키보드로 돌아오는 생활 탭 전환음');
   await fit(evening, 'button, button strong, button span');
   assert.match(await browser.eval(`${query(action('shopShift'))}.innerText`), /(?:2시간|120분).*\+8만 원/s);
   assert.match(await browser.eval(`${query(action('budgetWeek'))}.innerText`), /30분.*하루 1만 원 절약/s);
@@ -442,8 +460,10 @@ async function verifyEveningOptions(fixture) {
   }
   await key('Tab', 9, 8);
   assert.equal(await browser.eval(`${query(evening)}.contains(document.activeElement)`), true, 'Shift+Tab도 생활 창 안에 머묾');
+  tabMark = await audio.mark();
   await tap(tabs, '부업');
   await expectTab('부업', ['shopShift']);
+  await audio.hear(effects.lifeTab, tabMark, '눌러서 생활 탭을 바꾸는 전환음');
   await shot('67-evening-jobs');
   await tap(action('shopShift'));
   const shift = await verifyDetail('shopShift', '20:00', '22:00');
@@ -477,6 +497,12 @@ async function verifyEveningOptions(fixture) {
   await tap(closeButton, '닫기');
   await waitFor(`!${query(evening)} && ${focused(lifeButton)}`, '상세 닫기 뒤 생활하기에 초점');
   await expectUnchanged(fixture);
+  const browsing = await audio.notes({}, openMark);
+  assert.ok(browsing.filter(note => note.kind === 'music' && note.wave !== 'noise').every(note => note.bus === home.bus),
+    '생활 창 목록·상세·재입장에서 밤의 집 배경음이 계속 이어짐');
+  await audio.count(effects.shopClose, openMark, 0, '가게 마감 상세를 둘러보는 동안 확정음 없음');
+  await audio.count(effects.savingPlan, openMark, 0, '절약 상세를 둘러보는 동안 확정음 없음');
+  eveningAudio[size] = { browsing };
   return { scene, list, shift, budget };
 }
 
@@ -497,14 +523,21 @@ async function verifyDetail(kind, from, to, capture) {
   return bounds;
 }
 
-async function verifyAction(fixture, kind, minutes, amount, capture = '67-evening-') {
+async function verifyAction(fixture, kind, minutes, amount, capture = '67-evening-', animate = false) {
   const { day, minute } = fixture.play.clock.game;
+  const completionCue = kind === 'shopShift' ? effects.shopClose : effects.savingPlan;
+  const [home] = await audio.hear(musicOscillators, await audio.mark(), '저녁 행동을 선택하기 전 집 배경음');
+  const actionMark = await audio.mark();
   await openEvening();
   await tap(tabs, kind === 'shopShift' ? '부업' : '절약');
   await tap(action(kind));
   await verifyDetail(kind, clockText(minute), clockText(minute + minutes), capture + kind + '-detail');
   await expectUnchanged(fixture);
   await tap(startButton);
+  if (animate) {
+    await waitFor(exists('.choice-clock'), '정상 동작에서 저녁 행동 시간 연출');
+    await audio.count(completionCue, actionMark, 0, '시간 연출이 끝나기 전 완료 효과음 없음');
+  }
   const result = resultOf(kind);
   await waitFor(exists(result), kind + ' 완료');
   await fit(result, 'strong, span');
@@ -528,6 +561,10 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   assert.equal(await browser.eval(exists(cards)), false, '완료 뒤 그날 다른 활동을 선택할 수 없음');
   await shot(capture + kind);
   if (kind === 'shopShift') await waitFor(`${shiftCues} === 1`, '가게 마감 효과음 한 번');
+  await audio.hear(completionCue, actionMark, kind + ' 완료 효과음');
+  await audio.hear(musicOscillators, await audio.mark(), '저녁 완료 화면에서도 집 배경음 계속 진행');
+  assert.ok((await audio.notes(musicOscillators, actionMark)).every(note => note.bus === home.bus),
+    '저녁 행동 시작부터 완료까지 집 배경음이 이어짐');
   await tap(evening + ' button', '확인');
   await waitFor(`!${query(evening)} && ${focused(sleepButton)}`, '완료를 확인하면 잠자기에 초점');
   await checkButtons([lifeButton, sleepButton], 'scene');
@@ -535,9 +572,13 @@ async function verifyAction(fixture, kind, minutes, amount, capture = '67-evenin
   await waitFor(exists(result), kind + ' 같은 저녁 완료 확인');
   assert.equal(await browser.eval(exists(cards)), false, '같은 저녁 완료 재열기에서 중복 선택 차단');
   await tap(closeButton, '닫기');
+  await audio.count(completionCue, actionMark, 1, '같은 저녁 완료 재열기에서 효과음 중복 없음');
+  const evidenceKey = animate ? kind + '-animated' : kind;
+  eveningAudio[size][evidenceKey] = await audio.notes({}, actionMark);
   await reload();
   await openEvening();
   await waitFor(exists(result), kind + ' 저장 뒤 재접속');
+  await audio.count(completionCue, 0, 0, '다시 열린 저녁 완료 화면에 확정음 없음');
   assert.equal(await browser.eval(exists(cards)), false, '저장 뒤 재접속에서도 중복 선택 차단');
   assert.equal(await browser.eval(shiftCues), 0, '가게 마감 영수증을 재확인할 때 같은 효과음 반복 없음');
   assert.deepEqual((await browser.eval(stored)).account.ledger, saved.account.ledger);
@@ -730,6 +771,7 @@ try {
   await browser.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(${observeAudio})(); Date.now = () => ${real} + Number(sessionStorage.recoveryFixtureElapsed ?? 0);`,
   });
+  audio = placeAudio(browser, waitFor);
   await navigate(source.resolvedUrls.local[0] + 'fixture');
   const fixtures = await browser.eval(`(${recoveryFixtures})(${real})`);
   if (!process.env.RECOVERY_SITE) {
@@ -765,6 +807,12 @@ try {
     const budget = await verifyAction(bankrupt, 'budgetWeek', 30, 0);
     await sleepAndCheckBudget(budget);
     if (width === 390) {
+      phase = '67세 일주일 절약 기본 동작';
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      const normal = { ...bankrupt, runId: bankrupt.runId + '-animated' };
+      await resume(normal);
+      await verifyAction(normal, 'budgetWeek', 30, 0, '67-animated-', true);
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       phase = '67세 저녁 활동 마감과 잠자기';
       await verifyEveningCutoff(bankrupt);
       phase = '67세 절약 기간 주말 경마';
@@ -786,6 +834,7 @@ try {
     site, entry, browserVersion, debugPort, fixtureOrigin: source.resolvedUrls.local[0], report, layoutIssues,
     isolatedRequests: network.blocked,
   }, null, 2));
+  await writeFile(resolve(shots, 'evening-audio.json'), JSON.stringify(eveningAudio, null, 2));
   phase = '전체 크기 배치';
   assert.equal(layoutIssues.length, 0, layoutIssues.map(issue => `${issue.size} ${issue.reason}`).join(', '));
   console.log(`캡처 ${shots}`);

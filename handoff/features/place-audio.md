@@ -51,3 +51,19 @@ RECOVERY_KEEP_SW=1 RECOVERY_COMPAT_OLD_BUILD="$OLD_BUILD" RECOVERY_COMPAT_SHOTS=
 - 독립 검수자는 두 크기의 화면과 진입·선택·복귀 기록을 확인했다. 검수자 환경은 오디오 입력을 지원하지 않아 메인이 다섯 장면의 실제 게임 출력을 따로 들었다.
 - 여러 브라우저와 전체 테스트를 동시에 실행했을 때 기존 장기 테스트 5건이 시간을 초과했다. 제한 시간과 테스트 내용은 유지하고 전체를 워커 4개로 분리 실행해 70개 파일 785건 모두 통과했다. 2.0 빌드를 다시 만들어 검수본과 배포 디렉터리의 각 파일이 같은지도 확인했다.
 - Chrome 음향 검사에서 기존·신규 효과음과 음악, 장면 혼합을 통과했다. 네 장면의 혼합 피크는 0.104~0.137이고 파형 단절은 없었다. 검사기 자체 시험에서는 일부러 넣은 단절 두 곳을 일반 파형·혼합 경계·필터 파형에서 각각 모두 검출했다. 결과는 `out/place-audio/soundcheck-final.log`에 있다.
+
+## 2026-12-14 공개 반영
+
+[PR #226](https://github.com/dhkim1522/stuck-again-today/pull/226)을 `c47fe07`로 병합하고 [기존 공개 주소](https://stuck-again-today.dhplay.workers.dev/) 루트의 2.0 웹 Worker를 `6cbdcc77-99d9-476d-a7d2-73389317c98f`로 갱신했다. 검수본과 동일한 디렉터리를 사용해 3개 파일을 올리고 294개를 재사용했다. API와 저장 규격은 유지했다.
+
+```sh
+site=https://stuck-again-today.dhplay.workers.dev/
+RACE_SITE="$site" RACE_SHOTS=out/place-audio/public/race node tests/weekend-race-play.mjs
+DRIVE_SITE="$site" DRIVE_SHOTS=out/place-audio/public/drive node tests/designated-driver-play.mjs
+PLACE_AUDIO_SITE="$site" PLACE_AUDIO_SHOTS=out/place-audio/public/shop node tests/place-audio-shop-play.mjs
+RECOVERY_SITE="$site" RECOVERY_SHOTS=out/place-audio/public/recovery node tests/chapter-recovery-play.mjs
+```
+
+공개판 파일 297개의 SHA-256이 검수본과 일치했다. 별도 저장을 쓴 Chrome 159에서 두 화면 크기로 경마·운전·상점·저녁 생활 검사를 통과했다. 대표 캡처 네 장도 로컬 검수본과 바이트 단위로 일치했다. 가게 마감 후 상환 결산을 거쳐 다시 주식을 매수하는 경로도 확인했다.
+
+공개 동시 검사의 첫 상점 실행에서 390px에서 320px로 바꾸자마자 메뉴를 눌렀을 때 설정 탭을 찾지 못했다. 같은 빌드에서 단독 재실행은 통과했다. [상점 검사](../../tests/place-audio-shop-play.mjs)에서 브라우저와 실제 게임 영역이 새 크기와 일치하고 두 프레임 뒤에도 유지된 상태에서 버튼 좌표를 구하게 했다. 기존 판정과 클릭 횟수는 유지했다. 이 수정 뒤 로컬과 공개판을 동시에 실행해 모두 통과했고, 소리를 끈 320px 보유 의상 화면도 일치했다. 결과는 `out/place-audio/stable-local`과 `out/place-audio/stable-public`에 있다. 이후 게임 빌드 변경은 없다.

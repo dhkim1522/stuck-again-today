@@ -20,7 +20,7 @@
 
 :is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   gap: 3px 8px;
   margin: 0;
 }
@@ -33,7 +33,7 @@
 
 :is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) p {
   margin: 4px 0 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--reading-scale, 1));
   color: var(--sub);
 }
 

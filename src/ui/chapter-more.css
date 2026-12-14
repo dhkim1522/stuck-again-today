@@ -64,7 +64,7 @@
   min-width: var(--ui-touch);
   min-height: var(--ui-touch);
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--reading-scale, 1));
   font-weight: 700;
 }
 
@@ -87,7 +87,7 @@
   min-width: 0;
   padding: 0 4px;
   border-radius: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--reading-scale, 1));
   word-break: keep-all;
 }
 
@@ -114,7 +114,7 @@
 .chapter-schedule h2 {
   margin: 0 0 8px;
   color: var(--sub);
-  font-size: 16px;
+  font-size: calc(16px * var(--reading-scale, 1));
   line-height: 1.25;
 }
 
@@ -124,7 +124,7 @@
 .chapter-schedule-headline {
   margin: 8px 0 0;
   color: var(--sub);
-  font-size: 15px;
+  font-size: calc(15px * var(--reading-scale, 1));
 }
 
 .chapter-schedule-list, .chapter-schedule-announcement {
@@ -166,14 +166,14 @@
   display: grid;
   gap: 2px;
   color: var(--sun);
-  font-size: 14px;
+  font-size: calc(14px * var(--reading-scale, 1));
   text-align: end;
   white-space: nowrap;
 }
 
 .chapter-schedule-item :is(h3, strong) {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--reading-scale, 1));
   line-height: 1.25;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -183,9 +183,13 @@
   display: block;
   margin: 3px 0 0;
   color: var(--sub);
-  font-size: 14px;
+  font-size: calc(14px * var(--reading-scale, 1));
   line-height: 1.3;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
+
+.chapter-schedule-item .choice-duration { font-size: calc(.875rem * var(--reading-scale, 1)); }
 
 #stage .chapter-schedule .company-announcement-link {
   min-height: var(--ui-touch);
@@ -202,6 +206,6 @@
   display: flex;
   align-items: center;
   color: var(--sun);
-  font-size: 0.875rem;
+  font-size: calc(.875rem * var(--reading-scale, 1));
   white-space: nowrap;
 }

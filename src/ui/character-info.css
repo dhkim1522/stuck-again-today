@@ -24,7 +24,7 @@
 
 .character-info-mood {
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--reading-scale, 1));
   font-weight: 700;
 }
 
@@ -40,12 +40,12 @@
 
 .character-info-card dt {
   color: var(--sub);
-  font-size: 12px;
+  font-size: calc(12px * var(--reading-scale, 1));
 }
 
 .character-info-card dd {
   margin: 4px 0 10px;
-  font-size: 17px;
+  font-size: calc(17px * var(--reading-scale, 1));
   line-height: 1.35;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -53,7 +53,7 @@
 
 .character-info-card dd:last-child { margin-bottom: 0; }
 .character-info-card .character-age { color: var(--sun); }
-.character-info-card time { white-space: nowrap; }
+.character-info-card time { word-break: keep-all; }
 
 .character-day {
   box-sizing: border-box;
@@ -67,14 +67,14 @@
 
 .character-day h2 {
   margin: 0 0 7px;
-  font-size: 13px;
+  font-size: calc(13px * var(--reading-scale, 1));
   font-weight: 600;
   color: var(--sub);
 }
 
 .character-day p {
   margin: 0;
-  font-size: 17px;
+  font-size: calc(17px * var(--reading-scale, 1));
   line-height: 1.45;
   font-weight: 700;
   word-break: keep-all;
@@ -83,14 +83,15 @@
 
 .character-wardrobe-saving {
   color: var(--sub);
-  font-size: 14px;
+  font-size: calc(14px * var(--reading-scale, 1));
 }
 
 .character-wardrobe-error {
   margin: 0;
   padding: 8px 14px 0;
   color: var(--sun);
-  font-size: 15px;
+  font-size: calc(15px * var(--reading-scale, 1));
   line-height: 1.35;
   word-break: keep-all;
+  overflow-wrap: anywhere;
 }

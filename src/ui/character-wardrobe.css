@@ -43,7 +43,7 @@
 
 .character-wardrobe-slot.ui-action {
   display: grid;
-  grid-template-columns: 43px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(43px, max-content) minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px;
   min-width: var(--ui-touch);
@@ -66,7 +66,7 @@
 
 .character-wardrobe-slot-name {
   color: var(--sub);
-  font-size: 13px;
+  font-size: calc(13px * var(--reading-scale, 1));
   white-space: nowrap;
 }
 
@@ -79,7 +79,7 @@
   text-wrap: balance;
 }
 
-.character-wardrobe-equipped { font-size: 15px; }
+.character-wardrobe-equipped { font-size: calc(15px * var(--reading-scale, 1)); }
 
 .character-wardrobe-content {
   display: flex;

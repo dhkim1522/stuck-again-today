@@ -1,0 +1,561 @@
+﻿번호,유형,판정,화면,개선 과제,판정 근거와 제안,파일,줄,검사 원문
+1,글자 크기,유지,돌아옴 요약,,경마 결과 행의 보조 수치 18px로 종목과 결과를 구분,src/ui/back.css,23,CSS .back .back-race-lines font-size: 18px
+2,글자 크기,유지,종목 상세,,현재가 34px은 차트보다 우선하는 금액 계층,src/ui/broker-trade.css,9,CSS .stock-detail .price .total font-size: 34px
+3,글자 크기,유지,종목 상세,,보유와 뉴스 구획 제목에 같은 19px 사용,src/ui/broker-trade.css,20,"CSS .stock-hold h2, .stock-news h2 font-size: 19px"
+4,글자 크기,권장,종목 상세,종목 상세 읽기 크기 대응,보유 지표 항목명 16px 고정이므로 --reading-item과 좁은 세로 화면 배율 연결,src/ui/broker-trade.css,26,CSS .stock-detail .holding-metrics .kv > :first-child font-size: 16px
+5,글자 크기,권장,종목 상세,종목 상세 읽기 크기 대응,뉴스 날짜 15px 고정이므로 --reading-meta로 좁은 세로 화면 배율 반영,src/ui/broker-trade.css,41,CSS .stock-news-meta > span:not(.ui-status-badge) font-size: 15px
+6,글자 크기,유지,주식 주문,,비율 선택에는 2.0 reading-layout.css의 더 구체적인 글자 크기 규칙이 적용된다.,src/ui/broker-trade.css,97,CSS .trade-order .order-options button font-size: 16px
+7,글자 크기,유지,주식 주문,,수량 이름과 가능 수량에는 2.0 reading-layout.css의 더 구체적인 글자 크기 규칙이 적용된다.,src/ui/broker-trade.css,113,CSS .trade-quantity-label .t9 font-size: 16px
+8,글자 크기,유지,주식 주문,,2.0 주문 수량에는 읽기 전용 크기 변수 --reading-title이 우선한다.,src/ui/broker-trade.css,131,"CSS .trade-quantity-field input font-size: max(28px, calc(var(--touch-size) * 16 / 44))"
+9,글자 크기,유지,신용 상환,,상환 수량의 단위를 금액에 비례한 .65em으로 구분,src/ui/broker-trade.css,153,CSS .trade-qty .big small font-size: .65em
+10,글자 크기,유지,신용 상환,,신용 잔액이 있는 경우의 상환 금액 보조 표기로 일반 수량 입력과 다르다.,src/ui/broker-trade.css,154,CSS .trade-qty .sub font-size: 16px
+11,글자 크기,유지,주식 주문,,예상 금액 항목명에는 2.0 reading-layout.css의 더 구체적인 글자 크기 규칙이 적용된다.,src/ui/broker-trade.css,164,CSS .trade-order-summary .t9 font-size: 16px
+12,글자 크기,유지,주식 주문,,주문 후 잔액과 예상 금액에는 2.0 reading-layout.css의 더 구체적인 글자 크기 규칙이 적용된다.,src/ui/broker-trade.css,165,CSS .trade-order-summary .kv > :last-child font-size: 20px
+13,글자 크기,제외,신용 주문,,신규 신용 매수를 허용하지 않는 2.0에서는 이 경고를 보이지 않는다.,src/ui/broker-trade.css,175,CSS .trade-risk .t9 font-size: 16px
+14,글자 크기,권장,내 정보,내 정보와 옷장 읽기 크기 대응,옷장 행동 글자 16px 고정에 --reading-item 적용,src/ui/chapter-more.css,67,CSS .character-info-wardrobe-actions .ui-action font-size: 16px
+15,글자 크기,권장,메뉴,메뉴와 일정 읽기 크기 대응,탭 15px 고정을 --reading-meta로 전환하고 좁은 폭 확인,src/ui/chapter-more.css,90,CSS .chapter-more-tabs.ui-tabs > button font-size: 15px
+16,글자 크기,권장,일정,메뉴와 일정 읽기 크기 대응,일정 구획 제목 16px 고정을 --reading-item에 연결,src/ui/chapter-more.css,117,CSS .chapter-schedule h2 font-size: 16px
+17,글자 크기,권장,일정,메뉴와 일정 읽기 크기 대응,일정 요약 15px 고정을 --reading-meta에 연결,src/ui/chapter-more.css,127,CSS .chapter-schedule-headline font-size: 15px
+18,글자 크기,권장,일정,메뉴와 일정 읽기 크기 대응,날짜 보조 글자 14px 고정을 --reading-meta에 연결하고 날짜 칸 확인,src/ui/chapter-more.css,169,CSS .chapter-schedule-date font-size: 14px
+19,글자 크기,권장,일정,메뉴와 일정 읽기 크기 대응,일정 제목 16px 고정을 --reading-item에 연결,src/ui/chapter-more.css,176,"CSS .chapter-schedule-item :is(h3, strong) font-size: 16px"
+20,글자 크기,권장,일정,메뉴와 일정 읽기 크기 대응,일정 내용과 행동 문구 14px 고정을 --reading-meta에 연결,src/ui/chapter-more.css,186,"CSS .chapter-schedule-item :is(p, .chapter-schedule-action) font-size: 14px"
+21,글자 크기,권장,일정,메뉴와 일정 읽기 크기 대응,발표 연결 행동 0.875rem 고정에 --reading-meta 적용,src/ui/chapter-more.css,205,CSS #stage .chapter-schedule .company-announcement-action font-size: 0.875rem
+22,색상,유지,인생 엔딩,,엔딩 패널 전용 남색 배경으로 결과와 장면 대비,src/ui/chapterEnding.css,8,CSS .life-ending-panel background: #172239
+23,글자 크기,유지,인생 엔딩,,부제와 시간 16px은 제목보다 작은 보조 계층,src/ui/chapterEnding.css,18,"CSS .life-ending-header p, .life-ending-body time font-size: 16px"
+24,글자 크기,유지,인생 엔딩,,29px 제목은 인생 기록의 최상위 계층,src/ui/chapterEnding.css,24,CSS .life-ending h1 font-size: 29px
+25,글자 크기,유지,인생 엔딩,,일대기와 결과의 같은 구획 제목에 18px 공유,src/ui/chapterEnding.css,56,"CSS .life-ending-chapter h2, .life-ending-results h2 font-size: 18px"
+26,글자 크기,유지,인생 엔딩,,나이별 이야기 본문 19px은 읽는 중심 콘텐츠,src/ui/chapterEnding.css,70,CSS .life-ending-chapter p font-size: 19px
+27,글자 크기,유지,인생 엔딩,,결과 항목과 저장 상태를 같은 18px로 표시,src/ui/chapterEnding.css,98,"CSS .life-ending dt, .life-ending-saved font-size: 18px"
+28,글자 크기,유지,인생 엔딩,,생애 손익과 순자산 31px은 결과 핵심값 강조,src/ui/chapterEnding.css,103,CSS .life-ending-totals strong font-size: 31px
+29,글자 크기,유지,인생 엔딩,,큰 금액 단위를 부모 글자에 비례해 구분,src/ui/chapterEnding.css,109,CSS .life-ending strong > span font-size: 0.8em
+30,글자 크기,유지,인생 엔딩,,펼치는 투자 기록 제목 17px은 본문과 구별,src/ui/chapterEnding.css,125,CSS .life-ending-amounts summary font-size: 17px
+31,글자 크기,유지,인생 엔딩,,완료와 일대기 버튼에 같은 18px 사용,src/ui/chapterEnding.css,152,CSS .life-ending-nav .btn font-size: 18px
+32,색상,유지,인생 엔딩,,그림 위 문장 가독성을 위한 검정 그라데이션,src/ui/chapterEnding.css,180,"CSS .life-ending-scene::before background: linear-gradient(transparent 45%, #11192be8 95%)"
+33,색상,유지,인생 엔딩,,장면 위 밝은 글자의 그림자로 배경 변화에 대비,src/ui/chapterEnding.css,186,CSS .life-ending-scene-line text-shadow: 0 2px 5px #000
+34,글자 크기,유지,인생 엔딩,,장면의 도입 문장 18px은 제목 보조,src/ui/chapterEnding.css,191,CSS .life-ending-scene-line p font-size: 18px
+35,글자 크기,유지,인생 엔딩,,장면 위 제목 27px은 결과 화면과 다른 연출 계층,src/ui/chapterEnding.css,195,CSS .life-ending-scene-line h1 font-size: 27px
+36,색상,유지,인생 엔딩,,건너뛰기 반투명 배경으로 장면을 보존하면서 조작 구분,src/ui/chapterEnding.css,208,CSS .life-ending-skip background: #182238db
+37,글자 크기,유지,인생 엔딩,,건너뛰기 16px은 조작 라벨 크기,src/ui/chapterEnding.css,210,CSS .life-ending-skip font-size: 16px
+38,색상,유지,인생 엔딩,,장면 전환을 덮는 암막 전용 색상,src/ui/chapterEnding.css,215,CSS .life-ending-veil background: #101421
+39,색상,유지,인생 엔딩,,전환 중 52% 프레임의 색은 연출 과정에 종속,src/ui/chapterEnding.css,224,CSS @keyframes life-ending-reveal / 52% background: #5a3e4b
+40,색상,유지,나이 전환,,전환 장면의 짙은 바탕은 그림 대기와 일체,src/ui/chapterInterlude.css,1,CSS .chapter-interlude background: #101722
+41,색상,유지,나이 전환,,그림 아래 문장을 위한 투명도 그라데이션,src/ui/chapterInterlude.css,24,"CSS .chapter-interlude-shade background: linear-gradient(transparent 42%, #0b112019 58%, #0b1120ce 89%, #0b1120ee)"
+42,색상,유지,나이 전환,,그림 위 이야기의 밝은 전용 텍스트,src/ui/chapterInterlude.css,34,CSS .chapter-interlude-copy p color: #f9f4e9
+43,글자 크기,유지,나이 전환,,전환 문장 22px과 행간 1.5는 장면 중심 연출,src/ui/chapterInterlude.css,35,"CSS .chapter-interlude-copy p font: 560 22px/1.5 GameUI, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
+44,색상,유지,나이 전환,,장면의 밝기에 관계없이 문장을 분리하는 그림자,src/ui/chapterInterlude.css,40,"CSS .chapter-interlude-copy p text-shadow: 0 2px 4px #000, 0 3px 19px #000"
+45,색상,유지,나이 전환,,장면 위 컨트롤의 흰색은 그림 위 대비용,src/ui/chapterInterlude.css,51,CSS .chapter-interlude-controls color: #fff
+46,글자 크기,유지,나이 전환,,진행 컨트롤 14px은 장면 문장보다 보조,src/ui/chapterInterlude.css,52,CSS .chapter-interlude-controls font-size: 14px
+47,색상,유지,나이 전환,,그림 위 컨트롤의 그림자는 배경과 구분,src/ui/chapterInterlude.css,53,CSS .chapter-interlude-controls text-shadow: 0 2px 8px #000
+48,색상,유지,나이 전환,,반투명 컨트롤 배경은 장면을 덜 가리면서 조작 구분,src/ui/chapterInterlude.css,60,CSS .chapter-interlude-controls button background: #101722c7
+49,색상,유지,나이 전환,,반투명 흰색 진행 표시의 전용 색상,src/ui/chapterInterlude.css,65,CSS .chapter-interlude-progress i background: #ffffff60
+50,색상,유지,나이 전환,,요약 장면의 반투명 바탕은 그림과 함께 쓰는 연출,src/ui/chapterInterlude.css,75,CSS .chapter-interlude-summary background: #0b102046
+51,글자 크기,유지,나이 전환,,새 아침 도착 안내 16px은 제목의 보조 문장,src/ui/chapterInterlude.css,85,CSS .chapter-interlude-morning .chapter-arrival font-size: 16px
+52,글자 크기,유지,나이 전환,,도착 제목 24px은 새 나이 시작 강조,src/ui/chapterInterlude.css,89,CSS .chapter-arrival h1 font-size: 24px
+53,글자 크기,유지,나이 전환,,정산 제목 16px은 전환 요약의 보조 구획,src/ui/chapterInterlude.css,93,CSS .chapter-settlement h2 font-size: 16px
+54,글자 크기,유지,자산 랭킹,,24px 화면 제목은 순위 값과 구별,src/ui/chapterRanking.css,15,CSS .life-rank-header h1 font-size: 24px
+55,글자 크기,유지,자산 랭킹,,내 순위와 목록 라벨을 같은 15px 계층으로 표시,src/ui/chapterRanking.css,51,"CSS .life-rank-own-label, .life-rank-list-label font-size: 15px"
+56,글자 크기,유지,자산 랭킹,,내 등수 28px은 순위 결과의 핵심값,src/ui/chapterRanking.css,56,CSS .life-rank-placement font-size: 28px
+57,글자 크기,유지,자산 랭킹,,닉네임과 상태는 16px로 같은 정보 계층,src/ui/chapterRanking.css,58,"CSS .life-rank-nickname, .life-rank-status font-size: 16px"
+58,글자 크기,유지,자산 랭킹,,내 기록 없음 19px은 빈 상태 메시지 강조,src/ui/chapterRanking.css,59,CSS .life-rank-no-own font-size: 19px
+59,글자 크기,유지,자산 랭킹,,랭킹 목록 제목 19px은 목록의 시작 표시,src/ui/chapterRanking.css,67,CSS .life-rank-list-label h2 font-size: 19px
+60,색상,유지,자산 랭킹,,1위 행에만 적용하는 금색 투명 그라데이션,src/ui/chapterRanking.css,86,"CSS .life-rank-row[data-rank=""1""] background: linear-gradient(90deg, #f3d29519, transparent 80%)"
+61,글자 크기,유지,자산 랭킹,,참가자 이름 17px은 금액과 별도로 읽는 행 정보,src/ui/chapterRanking.css,88,CSS .life-rank-name font-size: 17px
+62,색상,유지,자산 랭킹,,2위 아이콘 은색은 순위를 구별하는 전용 색,src/ui/chapterRanking.css,90,"CSS .life-rank-row[data-rank=""2""] .icon color: #c6d1df"
+63,색상,유지,자산 랭킹,,3위 아이콘 동색은 순위를 구별하는 전용 색,src/ui/chapterRanking.css,91,"CSS .life-rank-row[data-rank=""3""] .icon color: #d4a371"
+64,글자 크기,유지,자산 랭킹,,순자산 18px은 이름보다 중요한 비교 값,src/ui/chapterRanking.css,93,CSS .life-rank-amount font-size: 18px
+65,글자 크기,유지,자산 랭킹,,순자산 단위를 금액에 비례해 축소,src/ui/chapterRanking.css,94,CSS .life-rank-amount span font-size: 0.88em
+66,글자 크기,유지,자산 랭킹,,랭킹 빈 상태 메시지 18px은 독립 메시지,src/ui/chapterRanking.css,102,CSS .life-rank-empty font-size: 18px
+67,글자 크기,유지,자산 랭킹,,360px 이하에서 금액을 16px로 줄여 순위 행을 수용,src/ui/chapterRanking.css,119,CSS @media (max-width: 360px) / .life-rank-row .life-rank-amount font-size: 16px
+68,색상,유지,내 정보,,캐릭터 초상 뒤의 전용 그라데이션,src/ui/character-info.css,22,"CSS .character-info-portrait background: linear-gradient(#3b4b61, #263148)"
+69,글자 크기,권장,내 정보,내 정보와 옷장 읽기 크기 대응,표정 13px 고정을 --reading-meta로 확대하고 초상 높이 확인,src/ui/character-info.css,27,CSS .character-info-mood font-size: 13px
+70,글자 크기,권장,내 정보,내 정보와 옷장 읽기 크기 대응,나이 등 속성명 12px 고정에 --reading-meta 적용,src/ui/character-info.css,43,CSS .character-info-card dt font-size: 12px
+71,글자 크기,권장,내 정보,내 정보와 옷장 읽기 크기 대응,속성값 17px 고정에 --reading-item 적용,src/ui/character-info.css,48,CSS .character-info-card dd font-size: 17px
+72,글자 크기,권장,내 정보,내 정보와 옷장 읽기 크기 대응,오늘 한 줄 제목 13px 고정에 --reading-meta 적용,src/ui/character-info.css,70,CSS .character-day h2 font-size: 13px
+73,글자 크기,권장,내 정보,내 정보와 옷장 읽기 크기 대응,오늘 한 줄 본문 17px 고정에 --reading-body 적용,src/ui/character-info.css,77,CSS .character-day p font-size: 17px
+74,글자 크기,권장,옷장,내 정보와 옷장 읽기 크기 대응,저장 중 안내 14px 고정에 --reading-meta 적용,src/ui/character-info.css,86,CSS .character-wardrobe-saving font-size: 14px
+75,글자 크기,권장,옷장,내 정보와 옷장 읽기 크기 대응,저장 실패 메시지 15px 고정에 --reading-item 적용,src/ui/character-info.css,93,CSS .character-wardrobe-error font-size: 15px
+76,색상,유지,외형 고르기,,캐릭터 미리보기 전용 배경 그라데이션,src/ui/character-setup.css,23,"CSS .character-setup-preview background: linear-gradient(#384a5e, #253247)"
+77,색상,유지,옷장,,착장 미리보기의 중심을 밝히는 방사형 배경,src/ui/character-wardrobe.css,35,"CSS .character-wardrobe-preview background: radial-gradient(ellipse at 50% 65%, #34445b, #202a3f 75%)"
+78,색상,유지,옷장,,선택된 착용 부위의 금 테두리와 함께 쓰는 눌린 배경,src/ui/character-wardrobe.css,59,"CSS .character-wardrobe-slot.ui-action[aria-pressed=""true""] background: #3b3b40"
+79,글자 크기,권장,옷장,내 정보와 옷장 읽기 크기 대응,부위 이름 13px 고정을 --reading-meta로 확대하고 좁은 열 확인,src/ui/character-wardrobe.css,69,CSS .character-wardrobe-slot-name font-size: 13px
+80,글자 크기,권장,옷장,내 정보와 옷장 읽기 크기 대응,현재 착용 이름 15px 고정을 --reading-item으로 확대,src/ui/character-wardrobe.css,82,CSS .character-wardrobe-equipped font-size: 15px
+81,글자 크기,유지,옷장,,목록 제목 18px은 아이템보다 큰 구획 제목,src/ui/character-wardrobe.css,102,CSS .character-wardrobe-list-heading h2 font-size: 18px
+82,글자 크기,권장,옷장,내 정보와 옷장 읽기 크기 대응,목록 개수 13px 고정을 --reading-meta로 확대,src/ui/character-wardrobe.css,108,CSS .character-wardrobe-list-heading > span font-size: 13px
+83,색상,유지,옷장,,옷 그림과 선택 테두리를 구분하는 아이템 전용 배경,src/ui/character-wardrobe.css,137,CSS .character-wardrobe-item.ui-action background: #14182a
+84,글자 크기,유지,옷장,,아이템명은 14px 하한과 --reading-scale을 이미 적용,src/ui/character-wardrobe.css,139,"CSS .character-wardrobe-item.ui-action font-size: max(14px, calc(12px * var(--reading-scale, 1)))"
+85,색상,유지,옷장,,의상 색상 견본의 기본 실물 색,src/ui/character-wardrobe.css,173,CSS .character-wardrobe-swatch background: #242229
+86,색상,유지,옷장,,갈색 의상 견본은 실제 색상 표현,src/ui/character-wardrobe.css,176,"CSS .character-wardrobe-swatch[data-color=""brown""] background: #795444"
+87,글자 크기,유지,옷장,,없음 표시 27px은 글 본문이 아닌 큰 기호,src/ui/character-wardrobe.css,177,CSS .character-wardrobe-none font-size: 27px
+88,색상,유지,옷장,,하단 행동은 선택 카드와 분리되는 버튼 전용 배경,src/ui/character-wardrobe.css,204,CSS .character-wardrobe-footer > .ui-action background: #344157
+89,글자 크기,유지,옷장,,하단 행동 18px은 주 조작을 분명히 하는 크기,src/ui/character-wardrobe.css,207,CSS .character-wardrobe-footer > .ui-action font-size: 18px
+90,글자 크기,유지,기업 발표,,2.0 속보와 결산 안에서는 reading-layout.css가 --reading-item으로 덮어씀,src/ui/company-announcement.css,14,"CSS #stage .company-announcement .t9, #stage .news-published-time font-size: 0.9375rem"
+91,글자 크기,유지,기업 발표,,장중 가격 강조 1.3125rem은 일반 발표의 가격 계층,src/ui/company-announcement.css,32,CSS #stage .company-intraday-price font-size: 1.3125rem
+92,글자 크기,유지,기업 발표,,2.0 속보 안 가격 단위는 --reading-item으로 덮어씀,src/ui/company-announcement.css,36,CSS #stage .company-intraday-price span font-size: 1rem
+93,글자 크기,유지,공통 대화창,,대화창 보조 정보 0.9375rem은 제목 아래 메타 계층,src/ui/console-dialogs.css,44,"CSS #stage :is(.console-dialog-content .top, .console-dialog-content .meta, .scene-event-content .top) .sub font-size: 0.9375rem"
+94,색상,유지,공통 UI,,변수 --ui-header는 공통 머리 배경 변수 정의,src/ui/console-ui.css,3,CSS :root --ui-header: #222c43
+95,색상,유지,공통 UI,,변수 --ui-focus는 공통 초점과 선택 색상 변수 정의,src/ui/console-ui.css,4,CSS :root --ui-focus: #f3d295
+96,색상,유지,공통 UI,,변수 --ui-info는 공통 정보 색상 변수 정의,src/ui/console-ui.css,5,CSS :root --ui-info: #bde6df
+97,색상,유지,공통 UI,,변수 --ui-info-surface는 공통 정보 패널 색상 변수 정의,src/ui/console-ui.css,6,CSS :root --ui-info-surface: #202f47
+98,색상,유지,공통 UI,,변수 --ui-warning-surface는 공통 경고 배경 변수 정의,src/ui/console-ui.css,7,CSS :root --ui-warning-surface: #342b2b
+99,색상,유지,공통 UI,,변수 --ui-buy는 매수 의미 색상 변수 정의,src/ui/console-ui.css,8,CSS :root --ui-buy: #ab3948
+100,색상,유지,공통 UI,,변수 --ui-buy-shadow는 매수 버튼 그림자 변수 정의,src/ui/console-ui.css,9,CSS :root --ui-buy-shadow: #7d2733
+101,색상,유지,공통 UI,,변수 --ui-sell은 매도 의미 색상 변수 정의,src/ui/console-ui.css,10,CSS :root --ui-sell: #3158a3
+102,색상,유지,공통 UI,,변수 --ui-sell-shadow는 매도 버튼 그림자 변수 정의,src/ui/console-ui.css,11,CSS :root --ui-sell-shadow: #25437e
+103,글자 크기,유지,공통 UI,,공통 머리 제목 22px이며 주요 2.0 창은 --reading-title로 덮어씀,src/ui/console-ui.css,49,CSS .ui-header-title font-size: 22px
+104,글자 크기,유지,공통 UI,,공통 필터 버튼의 기본 16px로 터치 크기와 분리,src/ui/console-ui.css,85,CSS .ui-filter-button font-size: 16px
+105,글자 크기,유지,공통 UI,,상태 배지는 --badge-scale을 통해 읽기 배율 반영,src/ui/console-ui.css,156,CSS .ui-status-badge font-size: calc(14px * var(--badge-scale))
+106,색상,유지,공통 UI,,생활 상태 배지 전용 초록색 의미 표현,src/ui/console-ui.css,163,"CSS .ui-status-badge[data-tone=""life""] background: #346a58"
+107,색상,제외,친구,,친구 상태에만 쓰는 배지 색으로 현재 메뉴에는 친구 기능이 없다.,src/ui/console-ui.css,165,"CSS .ui-status-badge[data-tone=""friend""] background: #bacdd0"
+108,글자 크기,제외,사건 도감,,구판 수첩의 사건 도감 전용이다. 진행 수치 옆 단위 18px은 큰 숫자 보조,src/ui/dex.css,6,CSS .dex-prog .bign small font-size: 18px
+109,글자 크기,제외,사건 도감,,구판 수첩의 사건 도감 전용이다. 사건 카드 제목 19px은 카드의 주요 정보,src/ui/dex.css,15,CSS .dex-cell .dex-title font-size: 19px
+110,글자 크기,제외,사건 도감,,구판 수첩의 사건 도감 전용이다. 카드 보조 설명 16px은 제목과 다른 계층,src/ui/dex.css,16,CSS .dex-cell .txt .ps font-size: 16px
+111,색상,제외,사건 도감,,구판 수첩의 사건 도감 전용이다. 결말 태그의 어두운 글자는 밝은 태그 면 대비,src/ui/dex.css,27,CSS .dex-modal .end .tag color: #191f31
+112,색상,유지,오늘의 생활,,잠자기 행동의 금색 테두리는 바로 옆 생활 버튼과 구분,src/ui/evening-life.css,20,CSS #stage .evening-night-action border: 2px solid #eac782
+113,색상,유지,오늘의 생활,,잠자기 행동의 밝은 금색은 주 행동 강조,src/ui/evening-life.css,23,CSS #stage .evening-night-action background: #f1d39a
+114,색상,유지,오늘의 생활,,밝은 잠자기 버튼에 어두운 글자로 대비,src/ui/evening-life.css,24,CSS #stage .evening-night-action color: #302639
+115,색상,유지,오늘의 생활,,잠자기 버튼의 아래 그림자는 눌림 형태,src/ui/evening-life.css,25,CSS #stage .evening-night-action box-shadow: 0 3px #8e653e
+116,글자 크기,유지,오늘의 생활,,잠자기와 생활 행동 16px은 --reading-scale에 비례,src/ui/evening-life.css,26,"CSS #stage .evening-night-action font-size: calc(16px * var(--reading-scale, 1))"
+117,색상,유지,오늘의 생활,,생활 열기 버튼의 회색 테두리는 잠자기와 구분,src/ui/evening-life.css,32,CSS #stage .evening-night-life border-color: #8290a7
+118,색상,유지,오늘의 생활,,생활 열기 버튼의 남색은 잠자기와 구분,src/ui/evening-life.css,33,CSS #stage .evening-night-life background: #202d49
+119,색상,유지,오늘의 생활,,남색 생활 버튼의 밝은 텍스트 대비,src/ui/evening-life.css,34,CSS #stage .evening-night-life color: #fff1d7
+120,색상,유지,오늘의 생활,,생활 버튼 하단 어두운 그림자는 눌림 형태,src/ui/evening-life.css,35,CSS #stage .evening-night-life box-shadow: 0 3px #10182a
+121,색상,유지,오늘의 생활,,배경 덮개는 뒤 장면을 남기면서 창에 집중시키는 투명도,src/ui/evening-life.css,54,"CSS .evening-life-shade background: rgba(11, 14, 28, .52)"
+122,색상,유지,오늘의 생활,,변수 --evening-gold는 선택 탭과 실행 버튼의 공통 색 정의,src/ui/evening-life.css,59,CSS .evening-life-panel --evening-gold: #eac984
+123,색상,권장,오늘의 생활,공통 색상 변수 재사용,오늘의 생활 테두리 --evening-rule은 같은 색 --edge를 참조하고 탭과 목록의 이름은 보존한다.,src/ui/evening-life.css,60,CSS .evening-life-panel --evening-rule: #53627c
+124,색상,유지,오늘의 생활,,변수 --evening-muted는 보조 문구에 쓰는 공통 색 정의,src/ui/evening-life.css,61,CSS .evening-life-panel --evening-muted: #b9c7d8
+125,색상,유지,오늘의 생활,,패널 외곽 테두리는 뒤 장면과 창을 분리,src/ui/evening-life.css,68,CSS .evening-life-panel border: 2px solid #77849b
+126,색상,유지,오늘의 생활,,패널 남색은 목록 행보다 어두운 바탕,src/ui/evening-life.css,70,CSS .evening-life-panel background: #1d2942
+127,색상,유지,오늘의 생활,,패널 기본 글자색은 남색 위 밝은 대비,src/ui/evening-life.css,71,CSS .evening-life-panel color: #f6eddb
+128,색상,유지,오늘의 생활,,바깥과 안쪽 그림자는 픽셀 패널 경계를 표현,src/ui/evening-life.css,72,"CSS .evening-life-panel box-shadow: 0 4px #10172a, inset 0 0 0 2px #34435d"
+129,색상,유지,오늘의 생활,,머리줄 아래 구분선은 제목과 탭을 분리,src/ui/evening-life.css,82,CSS .evening-life-header border-bottom: 1px solid #48556d
+130,글자 크기,유지,오늘의 생활,,제목 19px은 --evening-scale에 비례,src/ui/evening-life.css,88,CSS .evening-life-header h2 font-size: calc(19px * var(--evening-scale))
+131,색상,유지,오늘의 생활,,닫기 아이콘 밝은 회색은 패널 위 대비,src/ui/evening-life.css,92,CSS .evening-life-header .ui-icon-button color: #ddd6cc
+132,색상,유지,오늘의 생활,,선택하지 않은 탭의 짙은 면은 선택된 금색 탭과 구분,src/ui/evening-life.css,107,CSS #stage .evening-life-tabs > button background: #172238
+133,색상,유지,오늘의 생활,,선택하지 않은 탭의 보조 글자색,src/ui/evening-life.css,108,CSS #stage .evening-life-tabs > button color: #b9c3d0
+134,글자 크기,유지,오늘의 생활,,탭 16px은 --evening-scale에 비례,src/ui/evening-life.css,109,CSS #stage .evening-life-tabs > button font-size: calc(16px * var(--evening-scale))
+135,색상,유지,오늘의 생활,,선택 탭의 밝은 테두리는 선택 상태를 보강,src/ui/evening-life.css,113,"CSS #stage .evening-life-tabs > [aria-selected=""true""] border-color: #f7dfaa"
+136,색상,유지,오늘의 생활,,선택 탭의 어두운 글자는 금색 면에 대비,src/ui/evening-life.css,115,"CSS #stage .evening-life-tabs > [aria-selected=""true""] color: #302838"
+137,색상,유지,오늘의 생활,,목록 행과 회복 결과는 같은 남색 면을 공유,src/ui/evening-life.css,131,"CSS #stage .evening-life-row, .recovery-evening-result background: #273650"
+138,색상,유지,오늘의 생활,,행 아이콘 뒤의 짙은 면은 그림과 행을 분리,src/ui/evening-life.css,147,CSS .evening-life-icon background: #18253b
+139,색상,유지,오늘의 생활,,아이콘 강조색은 그림과 목록 배경 대비,src/ui/evening-life.css,148,CSS .evening-life-icon color: #f3d398
+140,색상,유지,오늘의 생활,,목록 이동 화살표는 보조 회색으로 내용보다 덜 강조,src/ui/evening-life.css,157,CSS .evening-life-row > .icon color: #a9b5c6
+141,글자 크기,유지,오늘의 생활,,행 제목과 회복 결과 제목 17px은 --evening-scale에 비례,src/ui/evening-life.css,164,"CSS .evening-life-row strong, .recovery-evening-result strong font-size: calc(17px * var(--evening-scale))"
+142,글자 크기,유지,오늘의 생활,,보조 정보 14px은 --evening-scale과 1.4 행간을 사용,src/ui/evening-life.css,174,"CSS .evening-life-meta, .evening-life-pay-guide, .evening-life-empty, .evening-life-detail-top p, .recovery-evening-result span font-size: calc(14px * var(--evening-scale))"
+143,색상,유지,오늘의 생활,,시급 등 핵심 값에 금색을 써 보조 내용과 구별,src/ui/evening-life.css,179,"CSS .evening-life-meta > span, .recovery-evening-result div > span color: #f1d28e"
+144,글자 크기,유지,오늘의 생활,,상세 제목 19px은 --evening-scale에 비례,src/ui/evening-life.css,195,CSS .evening-life-detail-top h3 font-size: calc(19px * var(--evening-scale))
+145,색상,유지,오늘의 생활,,상세 사실 영역의 테두리는 항목 묶음을 구분,src/ui/evening-life.css,201,CSS .evening-life-facts border: 1px solid #485873
+146,색상,유지,오늘의 생활,,상세 사실 영역 남색은 주변 패널과 구별,src/ui/evening-life.css,202,CSS .evening-life-facts background: #17243a
+147,글자 크기,유지,오늘의 생활,,시급과 시간 행 15px은 --evening-scale에 비례,src/ui/evening-life.css,211,CSS .evening-life-facts > div font-size: calc(15px * var(--evening-scale))
+148,색상,유지,오늘의 생활,,상세 사실 행 사이 구분선,src/ui/evening-life.css,215,CSS .evening-life-facts > div + div border-top: 1px solid #3d4e67
+149,색상,유지,오늘의 생활,,시급과 시간 항목명의 보조색,src/ui/evening-life.css,216,CSS .evening-life-facts dt color: #aebbc9
+150,색상,유지,오늘의 생활,,시급과 시간 값의 금색은 아이콘 강조색과 동일,src/ui/evening-life.css,217,CSS .evening-life-facts dd color: #f3d398
+151,색상,유지,오늘의 생활,,시작 버튼의 밝은 테두리는 선택 가능한 행동 강조,src/ui/evening-life.css,230,CSS #stage .evening-life-start border: 2px solid #f5dca5
+152,색상,유지,오늘의 생활,,시작 버튼의 어두운 글자는 금색 면과 대비,src/ui/evening-life.css,234,CSS #stage .evening-life-start color: #302838
+153,글자 크기,유지,오늘의 생활,,시작 버튼 16px은 --evening-scale에 비례,src/ui/evening-life.css,235,CSS #stage .evening-life-start font-size: calc(16px * var(--evening-scale))
+154,색상,유지,오늘의 생활,,누르는 동안 밝아지는 시작 버튼 상태색,src/ui/evening-life.css,243,CSS #stage .evening-life-start:active background: #f5dca5
+155,색상,유지,오늘의 생활,,키보드 초점 테두리의 밝은 색은 어두운 배경과 대비,src/ui/evening-life.css,246,"CSS #stage .evening-life-panel button:focus-visible, #stage .evening-night-action:focus-visible outline-color: #fff5df"
+156,글자 크기,유지,속보·생활 사건,,속보 상단 단계·방향·보유 딱지의 14px은 보조 메타 정보다,src/ui/event-layout.css,30,"CSS #stage .nw .band :is(.stg, .vd, .own) font-size: 0.875rem"
+157,글자 크기,유지,속보·생활 사건,,속보 제목 22px은 본문보다 높은 제목 계층이다,src/ui/event-layout.css,62,CSS #stage .nw .why .hd font-size: 1.375rem
+158,글자 크기,유지,속보·생활 사건,,생활 사건 본문 18px은 좁은 창에서 이야기와 선택을 함께 담는다,src/ui/event-layout.css,76,"CSS #stage :is(.nw .why, .scene-event-card) .txt font-size: 1.125rem"
+159,글자 크기,유지,속보·생활 사건,,속보 기사 본문 17px은 긴 기사와 삽화를 함께 배치한다,src/ui/event-layout.css,80,CSS #stage .nw .why .txt font-size: 1.0625rem
+160,색상,유지,속보·생활 사건,,속보 하단 조작 배경은 --ui-header를 우선하며 대체값도 동일하다,src/ui/event-layout.css,105,"CSS #stage .nw .news-actions background: var(--ui-header, #222c43)"
+161,글자 크기,유지,속보·생활 사건,,속보·생활 카드 버튼 글씨 17px과 44px 이상 터치 영역을 결합한다,src/ui/event-layout.css,114,"CSS #stage .nw .news-actions button, #stage .scene-event-card .btns button font-size: 1.0625rem"
+162,글자 크기,유지,속보·생활 사건,,생활 사건 제목 22px은 본문과 분리되는 제목 계층이다,src/ui/event-layout.css,126,CSS #stage .scene-event-card .title font-size: 1.375rem
+163,글자 크기,유지,속보·생활 사건,,생활 선택의 금액 16px은 버튼 본문 아래에 비용을 붙이는 보조 정보다,src/ui/event-layout.css,177,CSS #stage .scene-event-card .life-choice-cost font-size: 1rem
+164,색상,제외,친구·복권,,.fw은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,3,CSS .fw --friend: #d4bd95
+165,색상,제외,친구·복권,,.fw은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,3,CSS .fw --on: #acd1a9
+166,색상,제외,친구·복권,,.fw-shade은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,6,"CSS .fw-shade background: rgba(13, 18, 33, 0.66)"
+167,색상,제외,친구·복권,,.fw-ava은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,28,CSS .fw-ava color: #191f31
+168,글자 크기,제외,친구·복권,,.fw-row .pr small은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,44,CSS .fw-row .pr small font-size: 18px
+169,색상,제외,친구·복권,,.fw-row .nw은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,46,CSS .fw-row .nw color: #191f31
+170,색상,제외,친구·복권,,.onl은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,47,"CSS .onl color: var(--on, #acd1a9)"
+171,글자 크기,제외,친구·복권,,.fw-sum .big small은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,95,CSS .fw-sum .big small font-size: 18px
+172,색상,제외,친구·복권,,.fw-msg.me .bub은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,115,CSS .fw-msg.me .bub color: #191f31
+173,색상,제외,친구·복권,,.lot-tag은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,171,CSS .lot-tag color: #191f31
+174,색상,제외,친구·복권,,.lot-ticket .tname은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,174,CSS .lot-ticket .tname color: #343e59
+175,색상,제외,친구·복권,,.lot-ticket .tmax은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,175,CSS .lot-ticket .tmax background: #343e59
+176,색상,제외,친구·복권,,.lot-ticket .tno은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,176,CSS .lot-ticket .tno color: #9a6a2e
+177,색상,제외,친구·복권,,.lot-ticket .under은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,178,CSS .lot-ticket .under color: #343e59
+178,글자 크기,제외,친구·복권,,.lot-ticket .amt small은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,181,CSS .lot-ticket .amt small font-size: 18px
+179,글자 크기,제외,친구·복권,,.lot-ticket .amt.lose은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,182,CSS .lot-ticket .amt.lose font-size: 56px
+180,색상,제외,친구·복권,,.lot-ticket .amt.lose은 2.0 메뉴에서 열지 않는 구판 친구·복권 전용이다,src/ui/friends.css,182,CSS .lot-ticket .amt.lose color: #5f6575
+181,글자 크기,유지,계정,,계정 입력은 22px 이상과 터치 크기 연동으로 모바일 입력 확대를 방지한다,src/ui/friends.css,203,"CSS .ac-field font-size: max(22px, calc(var(--touch-size) * 16 / 44))"
+182,글자 크기,유지,계정,,기기 인증 제목 22px은 계정 창의 제목 계층이다,src/ui/friends.css,216,CSS .passkey .title font-size: 22px
+183,색상,제외,친구 알림,,친구 태그의 #bacdd0 색상은 2.0에 없는 친구 알림 전용이다,src/ui/friends.css,220,CSS .tag.friend background: #bacdd0
+184,색상,제외,친구 알림,,친구 태그의 #191f31 색상은 2.0에 없는 친구 알림 전용이다,src/ui/friends.css,220,CSS .tag.friend color: #191f31
+185,색상,제외,친구 알림,,친구 태그의 #191f31 색상은 2.0에 없는 친구 알림 전용이다,src/ui/friends.css,221,CSS .alert .tag.friend background: #191f31
+186,색상,제외,친구 알림,,친구 태그의 #bacdd0 색상은 2.0에 없는 친구 알림 전용이다,src/ui/friends.css,221,CSS .alert .tag.friend color: #bacdd0
+187,글자 크기,제외,저장 기록,,구판 설정에서 두 저장본의 금액을 비교할 때만 쓰는 단위다.,src/ui/friends.css,233,CSS .cf-record .big small font-size: 18px
+188,글자 크기,유지,설정,,배속 버튼 18px은 읽기 확대 배율에 연동된다,src/ui/hud-controls.css,23,"CSS #stage .chapter-more-settings .speed-toggle font-size: calc(18px * var(--reading-scale, 1))"
+189,색상,권장,설정,공통 색상 변수 재사용,배속 테두리 #53627c를 같은 값인 --edge로 치환한다,src/ui/hud-controls.css,24,CSS #stage .chapter-more-settings .speed-toggle box-shadow: inset 0 0 0 2px #53627c
+190,색상,유지,발표 예정 알림,,금빛 외곽선은 발표 예정 알림을 장면 위에서 구분한다,src/ui/hud-controls.css,43,CSS .announcement-marker border: 1px solid #ac936a
+191,색상,유지,발표 예정 알림,,반투명 남색 배경은 장면 위 알림의 대비와 분위기를 담당한다,src/ui/hud-controls.css,45,CSS .announcement-marker background: #131929f5
+192,색상,유지,발표 예정 알림,,점 주변 반투명 빛은 발표 표시의 전용 연출이다,src/ui/hud-controls.css,57,CSS .announcement-marker-dot box-shadow: 0 0 0 2px #deb87752
+193,글자 크기,유지,발표 예정 알림,,12px 보조 문구는 작은 HUD 안의 종목명·시간과 계층을 나누며 읽기 확대에 연동된다,src/ui/hud-controls.css,62,"CSS .announcement-marker-name font-size: calc(12px * var(--reading-scale, 1))"
+194,글자 크기,유지,발표 예정 알림,,종목명 14px은 시간과 구분하며 긴 이름은 말줄임 처리한다,src/ui/hud-controls.css,69,"CSS .announcement-marker-name strong font-size: calc(14px * var(--reading-scale, 1))"
+195,글자 크기,유지,발표 예정 알림,,발표 시각 16px은 알림의 주요 정보로 읽기 확대에 연동된다,src/ui/hud-controls.css,73,"CSS .announcement-marker time font-size: calc(16px * var(--reading-scale, 1))"
+196,글자 크기,유지,주식·뉴스,,내 투자 설명 16px은 총액의 보조 레이블이다,src/ui/investment-readability.css,57,CSS .mine-overview > .sub font-size: 16px
+197,글자 크기,유지,주식·뉴스,,내 투자 총액 33px은 요약 화면의 가장 중요한 수치다,src/ui/investment-readability.css,58,CSS .mine-overview > .total font-size: 33px
+198,글자 크기,유지,주식·뉴스,,평가 지표 이름 16px은 값보다 작게 구분한다,src/ui/investment-readability.css,59,CSS .evaluation-metric font-size: 16px
+199,글자 크기,유지,주식·뉴스,,평가 지표 값 18px은 이름보다 강조한다,src/ui/investment-readability.css,60,CSS .evaluation-metric strong font-size: 18px
+200,글자 크기,유지,주식·뉴스,,계좌 요약 16px은 여러 항목을 한 화면에 담는다,src/ui/investment-readability.css,72,CSS .sheet .account-summary font-size: 16px
+201,글자 크기,유지,주식·뉴스,,계좌 요약의 강조값 18px은 이름보다 크다,src/ui/investment-readability.css,76,CSS .account-summary strong font-size: 18px
+202,글자 크기,유지,주식·뉴스,,투자 내역 항목명 16px은 금액 옆 보조 레이블이다,src/ui/investment-readability.css,92,CSS .investment-breakdown .kv > :first-child font-size: 16px
+203,글자 크기,유지,주식·뉴스,,투자 내역 금액 20px은 항목명보다 강조한다,src/ui/investment-readability.css,93,CSS .investment-breakdown .kv > :last-child font-size: 20px
+204,글자 크기,유지,주식·뉴스,,정렬 버튼 16px은 목록 헤더에 들어가며 터치 크기는 별도로 확보한다,src/ui/investment-readability.css,117,"CSS .sheet .mine-list .numhead button, .sheet :is(.mine-list, .discover-list) .sort font-size: 16px"
+205,글자 크기,유지,주식·뉴스,,수치 교환 표식 18px은 정렬 헤더의 보조 조작이다,src/ui/investment-readability.css,121,CSS .num-swap font-size: 18px
+206,글자 크기,유지,주식·뉴스,,보유·발견 목록 종목명 19px은 행의 주요 내용이다,src/ui/investment-readability.css,138,"CSS .sheet :is(.mine-list, .discover-list) .row .nm > :first-child font-size: 19px"
+207,글자 크기,유지,주식·뉴스,,보유·발견 목록 가격 19px은 종목명과 같은 위계다,src/ui/investment-readability.css,140,"CSS .sheet :is(.mine-list, .discover-list) .row .pr > :first-child font-size: 19px"
+208,글자 크기,유지,주식·뉴스,,목록의 보조 텍스트 16px은 종목명·가격보다 작다,src/ui/investment-readability.css,141,"CSS .sheet :is(.mine-list, .discover-list) .row :is(.pr, .nm) > :last-child font-size: 16px"
+209,글자 크기,유지,주식·뉴스,,종목 검색 입력은 19px 이상과 터치 크기에 연동한다,src/ui/investment-readability.css,145,"CSS .sheet .discover-list .findbox input font-size: max(19px, calc(var(--touch-size) * 16 / 44))"
+210,글자 크기,유지,주식·뉴스,,검색 결과 건수 16px은 검색 입력 아래 보조 정보다,src/ui/investment-readability.css,155,CSS .sheet .discover-results .count font-size: 16px
+211,글자 크기,유지,주식·뉴스,,거래 머리줄 가격 16px은 종목명 옆에서 폭을 절약한다,src/ui/investment-readability.css,181,CSS .trade-price font-size: 16px
+212,글자 크기,유지,주식·뉴스,,종목 상세의 보조 이름 16px은 상세 제목보다 작다,src/ui/investment-readability.css,186,CSS .stock-detail .bar .nm > .t9 font-size: 16px
+213,글자 크기,유지,주식·뉴스,,보유 내역 값 18px은 항목명 옆에서 수치를 강조한다,src/ui/investment-readability.css,192,CSS .stock-detail .stock-hold .kv > :last-child font-size: 18px
+214,글자 크기,유지,주식·뉴스,,종목 상세 주의 문구 16px은 하단 고정 행동 위 보조 설명이다,src/ui/investment-readability.css,194,CSS .stock-detail .note font-size: 16px
+215,글자 크기,유지,주식·뉴스,,뉴스 목록 제목 23px은 기사 제목보다 높은 화면 제목이다,src/ui/investment-readability.css,199,CSS .news-feed-head h2 font-size: 23px
+216,색상,유지,주식·뉴스,,날짜 구분 배경은 기사 목록을 날짜별로 나누는 전용 색이다,src/ui/investment-readability.css,210,CSS .news-feed .day background: #2a3851
+217,색상,유지,주식·뉴스,,날짜 구분 글자색은 전용 배경 위 대비를 제공한다,src/ui/investment-readability.css,212,CSS .news-feed .day color: #f8e8cb
+218,글자 크기,유지,주식·뉴스,,날짜 구분 17px은 기사 제목보다 낮은 구분자다,src/ui/investment-readability.css,213,CSS .news-feed .day font-size: 17px
+219,색상,유지,주식·뉴스,,날짜 상세의 옅은 글자색은 날짜 제목보다 낮은 위계다,src/ui/investment-readability.css,218,CSS .news-date-detail color: #c3cfe0
+220,글자 크기,유지,주식·뉴스,,날짜 상세 14px은 날짜 행의 부연 정보다,src/ui/investment-readability.css,218,CSS .news-date-detail font-size: 14px
+221,글자 크기,유지,주식·뉴스,,뉴스 제목 20px은 본문 정보보다 크며 줄바꿈을 허용한다,src/ui/investment-readability.css,229,CSS .news-feed .news-feed-title font-size: 20px
+222,글자 크기,유지,주식·뉴스,,기사 등락·상태 상세 16px은 제목 아래 보조 정보다,src/ui/investment-readability.css,238,CSS .news-feed-details font-size: 16px
+223,글자 크기,유지,주식·뉴스,,뉴스 유형 딱지 15px은 제목보다 작은 보조 분류다,src/ui/investment-readability.css,243,CSS .news-feed .news-feed-meta .tag font-size: 15px
+224,색상,유지,생활 선택,,선택 소요 시간 딱지의 청회색 바탕은 별도 정보 묶음을 구분한다,src/ui/life-choice.css,11,CSS .choice-duration background: #344159
+225,색상,유지,생활 선택,,소요 시간 딱지의 밝은 글자는 청회색 배경과 대비된다,src/ui/life-choice.css,12,CSS .choice-duration color: #dce5ee
+226,글자 크기,유지,생활 선택,,소요 시간 14px은 선택의 부가 정보다,src/ui/life-choice.css,13,CSS .choice-duration font-size: .875rem
+227,글자 크기,유지,생활 선택,,선택 금액 32px은 비용 결과를 우선 보여 준다,src/ui/life-choice.css,28,CSS .choice-amount font-size: 2rem
+228,색상,유지,생활 선택,,선택 시계의 반투명 배경은 장면 위 시간 표시를 읽게 한다,src/ui/life-choice.css,42,"CSS .choice-clock background: rgba(8, 12, 24, .6)"
+229,글자 크기,유지,생활 선택,,생활 결과 강조값 18px은 결과 본문과 위계를 구분한다,src/ui/lifeContinuity.css,17,CSS .life-continuity-result strong font-size: 18px
+230,색상,유지,로비,,로비 빗속 그림 로딩 중 보이는 대체 배경이다,src/ui/lobby.css,5,CSS .lobby background: #182033 url('../assets/lobby/rain.webp') center / cover no-repeat
+231,색상,유지,로비,,로비 위아래 그라데이션은 장면 위 제목과 조작의 대비를 만든다,src/ui/lobby.css,12,"CSS .lobby::before background: linear-gradient(180deg, rgba(13, 18, 33, 0.72), transparent 36%, transparent 67%, rgba(13, 18, 33, 0.92))"
+232,글자 크기,유지,로비,,로비 50px 로고는 화면 폭에 맞춘 전용 타이틀 크기다,src/ui/lobby.css,50,CSS .lobby-title .logo-title font-size: 50px
+233,글자 크기,유지,로비,,이름 입력은 최소 22px로 모바일 자동 확대를 피한다,src/ui/lobby.css,104,"CSS .lobby-name > .name font-size: max(22px, calc(var(--touch-size, 44px) * 16 / 44))"
+234,색상,제외,수첩·일기,,구판 수첩 전용이다. 수첩을 열 때 장면을 어둡게 하는 반투명 덮개다,src/ui/notebook.css,2,"CSS .nb-shade background: rgba(13, 18, 33, 0.66)"
+235,글자 크기,제외,수첩·일기,,구판 수첩 전용이다. 수첩 상단 제목 21px은 내용과 구분한다,src/ui/notebook.css,38,CSS .nb-ph h2 font-size: 21px
+236,글자 크기,유지,가계부·일기,,가계부 잔액 30px은 주요 금액을 강조한다,src/ui/notebook.css,52,CSS .nb-balance strong font-size: 30px
+237,글자 크기,유지,가계부·일기,,잔액 단위 17px은 큰 숫자 뒤에서 작게 표시한다,src/ui/notebook.css,53,CSS .nb-balance strong small font-size: 17px
+238,글자 크기,유지,가계부·일기,,자산 내역 제목 18px은 수치와 구분하는 소제목이다,src/ui/notebook.css,55,"CSS .nb-chapter-assets h3, .nb-asset-month font-size: 18px"
+239,글자 크기,유지,가계부·일기,,예산 합계 21px은 항목보다 강조한다,src/ui/notebook.css,81,CSS .nb-budget-total strong font-size: 21px
+240,글자 크기,제외,수첩·목표,,구판 수첩 전용이다. 수첩 큰 금액의 단위 18px은 숫자보다 작다,src/ui/notebook.css,92,CSS .nb .big small font-size: 18px
+241,글자 크기,제외,수첩·일기,,구판 수첩 전용이다. 일기 머리 부제 16px은 제목 아래 보조 정보다,src/ui/notebook.css,102,CSS .nb-diary .nb-ph .sub font-size: 16px
+242,글자 크기,제외,수첩·일기,,구판 수첩 전용이다. 일기 날짜 15px은 항목 제목보다 작은 메타 정보다,src/ui/notebook.css,113,CSS .nb-entry .d .t9 font-size: 15px
+243,글자 크기,제외,수첩·일기,,구판 수첩 전용이다. 일별 손익 16px은 일기 항목의 부가 수치다,src/ui/notebook.css,114,CSS .nb-day-pnl font-size: 16px
+244,글자 크기,제외,수첩·일기,,구판 수첩 전용이다. 일기 내용 18px은 기록을 읽는 본문 크기다,src/ui/notebook.css,116,CSS .nb-entry .dline font-size: 18px
+245,색상,유지,프롤로그·첫날 안내,,프롤로그 다음 버튼의 짙은 글자는 금빛 바탕과 대비된다,src/ui/onboard.css,12,CSS .opening .cut-next color: #191f31
+246,색상,유지,프롤로그·첫날 안내,,프롤로그 다음 버튼 포커스의 짙은 테두리는 밝은 버튼 안에서 구분된다,src/ui/onboard.css,14,CSS .opening .cut-next:focus-visible outline-color: #191f31
+247,색상,유지,프롤로그·첫날 안내,,프롤로그 자막 배경은 장면 위 가독성을 위한 반투명 덮개다,src/ui/onboard.css,16,"CSS .opening .cap background: rgba(13, 18, 33, 0.86)"
+248,색상,유지,프롤로그·첫날 안내,,프롤로그 자막의 밝은 색은 어두운 배경에서 읽힌다,src/ui/onboard.css,17,CSS .opening .cap .ln color: #fffaea
+249,색상,유지,프롤로그·첫날 안내,,프롤로그 로고 부제는 장면 위 밝은 타이틀 색이다,src/ui/onboard.css,21,CSS .opening .cut-logo-sub color: #fffaea
+250,색상,유지,프롤로그·첫날 안내,,프롤로그 로고 그림자는 그림 위 글자 외곽을 살린다,src/ui/onboard.css,21,CSS .opening .cut-logo-sub text-shadow: 2px 2px 0 #1d263b
+251,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 강조 영역 밖을 반투명하게 어둡게 한다,src/ui/onboard.css,30,"CSS .tut .dim fill: rgba(13, 18, 33, 0.5)"
+252,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 강조선의 청록색은 장면 위 안내 연출이다,src/ui/onboard.css,31,"CSS .tut .r1, .tut .r2, .tut .r3 fill: #a7d1ca"
+253,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 말풍선 테두리는 청록 안내의 깊이를 만든다,src/ui/onboard.css,40,CSS .bubble .bcard box-shadow: inset 0 0 0 2px #619a9d
+254,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 태그의 청록 바탕은 안내를 표시한다,src/ui/onboard.css,42,CSS .bubble .btag background: #a7d1ca
+255,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 태그의 짙은 글자는 청록 바탕에 대비된다,src/ui/onboard.css,42,CSS .bubble .btag color: #191f31
+256,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 안내 완료 점의 어두운 청록은 현재 단계와 구별한다,src/ui/onboard.css,45,CSS .bubble .bdots i.done background: #619a9d
+257,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 안내 현재 점의 밝은 청록은 진행 위치를 표시한다,src/ui/onboard.css,46,CSS .bubble .bdots i.now background: #a7d1ca
+258,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 다음 버튼의 짙은 글자는 청록 바탕과 대비된다,src/ui/onboard.css,50,CSS .bubble .bnext color: #191f31
+259,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 다음 버튼의 청록 바탕은 안내 조작을 표시한다,src/ui/onboard.css,50,CSS .bubble .bnext background: #a7d1ca
+260,색상,제외,첫날 따라 하기,,2.0 새 게임은 이 단계를 켜지 않는다. 튜토리얼 다음 버튼의 눌림 색은 기본 청록과 상태를 구분한다,src/ui/onboard.css,51,CSS .bubble .bnext:active background: #87b5ad
+261,색상,유지,속보,,2.0 뉴스 헤더 아이콘의 흰색은 어두운 헤더에서 대비를 제공한다,src/ui/reading-layout.css,23,CSS #stage[data-chapter-edition] .nw > .ui-header .icon color: #fff
+262,글자 크기,유지,하루 결산,,결산 큰 금액 단위는 부모 크기의 0.8배로 숫자보다 작다,src/ui/reading-layout.css,138,CSS #stage[data-chapter-edition] .settle-modal .pnl .big small font-size: .8em
+263,글자 크기,유지,거래 주문,,주문 제목은 최소 20px이며 읽기 확대에 맞춰 증가한다,src/ui/reading-layout.css,211,"CSS #stage[data-chapter-edition] .trade-order .trade-header .t11b font-size: max(1.25rem, calc(1.125rem * var(--reading-scale, 1)))"
+264,글자 크기,유지,생활비·회복,,회복 정산 내역 14px은 금액과 여러 항목을 한 카드에 담는다,src/ui/recovery-settlement.css,8,CSS .recovery-settlement font-size: .875rem
+265,글자 크기,유지,생활비·회복,,회복 정산 제목 16px은 내역보다 강조된다,src/ui/recovery-settlement.css,20,CSS .recovery-settlement h3 font-size: 1rem
+266,글자 크기,권장,생활비·회복,결산과 예산 읽기 크기 대응,청산·상환 판단에 필요한 13px 결산 문장이 좁은 화면에서 더 작아진다. 줄바꿈과 스크롤을 함께 점검한다.,src/ui/recovery-settlement.css,21,CSS .recovery-settlement p font-size: .8125rem
+267,글자 크기,유지,생활비·회복,,회복·필수 예산 내역 16px은 한 카드의 항목을 읽게 한다,src/ui/recoveryBudget.css,7,"CSS .nb-retirement-plan, .nb-essential-budget, .nb-recovery-status font-size: 16px"
+268,글자 크기,유지,생활비·회복,,회복·예산 카드 제목 18px은 내역보다 큰 소제목이다,src/ui/recoveryBudget.css,17,"CSS :is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) h2 font-size: 18px"
+269,글자 크기,권장,생활비·회복,결산과 예산 읽기 크기 대응,청산·상환 판단에 필요한 14px 예산 보조 문장이 좁은 화면에서 더 작아진다. 줄바꿈과 스크롤을 함께 점검한다.,src/ui/recoveryBudget.css,36,"CSS :is(.nb-retirement-plan, .nb-essential-budget, .nb-recovery-status) p font-size: 14px"
+270,글자 크기,유지,생활비·회복,,예산 조정 소제목 16px은 세부 항목 구분이다,src/ui/recoveryBudget.css,42,CSS .nb-budget-adjustment h3 font-size: 16px
+271,색상,제외,설정,,구판 설정 덮개다. 2.0은 메뉴 안에서 설정을 연다.,src/ui/settings.css,4,"CSS .set-shade background: rgba(13, 18, 33, 0.66)"
+272,글자 크기,유지,설정,,나가기 버튼 18px은 조작 이름을 표시하며 터치 높이는 별도다,src/ui/settings.css,21,CSS .set-pane .set-lobby font-size: 18px
+273,색상,유지,설정,,2.0 나가기 버튼의 적갈색 배경은 게임 나가기 전용 기준이다,src/ui/settings.css,25,CSS .chapter-more-settings .set-lobby background: #593b39
+274,색상,유지,설정,,2.0 나가기 버튼 적갈색 외곽선은 전용 배경을 구분한다,src/ui/settings.css,26,CSS .chapter-more-settings .set-lobby border: 1px solid #9b6a5b
+275,색상,유지,설정,,2.0 나가기 버튼의 더 짙은 눌림색은 조작 상태를 구분한다,src/ui/settings.css,29,CSS .chapter-more-settings .set-lobby:active background: #482e2e
+276,글자 크기,제외,개발 도구,,테스트 재현 도구의 입력 설명은 플레이어 화면 디자인 검토 범위 밖이다,src/ui/settings.css,75,CSS .test-event-options label font-size: 16px
+277,글자 크기,제외,개발 도구,,테스트 재현 도구의 입력 설명은 플레이어 화면 디자인 검토 범위 밖이다,src/ui/settings.css,86,CSS .test-entry p font-size: 16px
+278,색상,유지,부업 진행,,부업 경과 시간의 반투명 밝은 글씨는 장면 위에 표시된다,src/ui/shift-scene.css,39,"CSS .shift-scene__elapsed color: rgba(241, 231, 212, .85)"
+279,글자 크기,유지,부업 진행,,경과 시간 28px은 읽기 배율에 연동되는 주요 진행 정보다,src/ui/shift-scene.css,40,"CSS .shift-scene__elapsed font-size: calc(28px * var(--reading-scale, 1))"
+280,색상,유지,부업 진행,,경과 시간 그림자는 장면 위에서 숫자의 대비를 확보한다,src/ui/shift-scene.css,44,"CSS .shift-scene__elapsed text-shadow: 0 1px 4px rgba(13, 11, 26, .55)"
+281,글자 크기,유지,부업 진행,,부업 조작 문구 15px은 읽기 배율에 연동된다,src/ui/shift-scene.css,57,"CSS .shift-scene__actions font-size: calc(15px * var(--reading-scale, 1))"
+282,색상,유지,부업 진행,,퇴근하기 버튼의 밝은 눌림색은 기본 버튼과 상태를 구분한다,src/ui/shift-scene.css,79,CSS #stage .shift-scene__clock-out:active background: #ffe5ae
+283,색상,유지,부업 정산,,부업 정산 덮개는 뒤 장면을 어둡게 해 결과에 집중시킨다,src/ui/side-job-completion.css,9,"CSS .side-job-completion-shade background: rgba(13, 18, 33, .66)"
+284,색상,유지,부업 정산,,정산 창의 밝은 테두리는 어두운 배경과 창을 구분한다,src/ui/side-job-completion.css,19,CSS .side-job-completion border: 2px solid #5f708d
+285,색상,유지,부업 정산,,정산 창 남색 바탕은 결과 카드 전용 배경이다,src/ui/side-job-completion.css,20,CSS .side-job-completion background: #1c2942
+286,색상,유지,부업 정산,,정산 창 하단 그림자는 장면 위 창의 깊이를 만든다,src/ui/side-job-completion.css,22,CSS .side-job-completion box-shadow: 0 4px #0e1626
+287,글자 크기,유지,부업 정산,,정산 제목 22px은 읽기 확대에 연동된다,src/ui/side-job-completion.css,30,CSS .side-job-completion h2 font-size: calc(22px * var(--completion-scale))
+288,색상,권장,부업 정산,공통 색상 변수 재사용,아이콘 테두리 #53627c를 같은 값인 --edge로 치환한다,src/ui/side-job-completion.css,48,CSS .side-job-icon border: 1px solid #53627c
+289,색상,유지,부업 정산,,부업 아이콘의 진한 배경은 정산 아이콘을 구분한다,src/ui/side-job-completion.css,49,CSS .side-job-icon background: #152139
+290,글자 크기,유지,부업 정산,,부업 보수 26px은 결과의 핵심 금액을 강조한다,src/ui/side-job-completion.css,61,CSS .side-job-completion-pay font-size: calc(26px * var(--completion-scale))
+291,색상,유지,부업 정산,,정산 근무 시간의 청회색은 보수보다 낮은 정보 위계다,src/ui/side-job-completion.css,68,CSS .side-job-completion-time color: #c0cadb
+292,글자 크기,유지,부업 정산,,근무 시간 18px은 읽기 확대에 연동되는 결과 정보다,src/ui/side-job-completion.css,69,CSS .side-job-completion-time font-size: calc(18px * var(--completion-scale))
+293,색상,유지,부업 정산,,확인 버튼의 밝은 테두리는 금빛 주 버튼을 구분한다,src/ui/side-job-completion.css,78,CSS #stage .side-job-completion > button border: 2px solid #ffe5ae
+294,색상,유지,부업 정산,,확인 버튼 짙은 글자는 금빛 바탕과 대비된다,src/ui/side-job-completion.css,81,CSS #stage .side-job-completion > button color: #172038
+295,글자 크기,유지,부업 정산,,확인 버튼 20px은 읽기 확대에 연동되며 충분한 터치 높이가 있다,src/ui/side-job-completion.css,82,CSS #stage .side-job-completion > button font-size: calc(20px * var(--completion-scale))
+296,색상,유지,부업 정산,,확인 버튼 하단 그림자는 버튼의 입체 상태를 나타낸다,src/ui/side-job-completion.css,84,CSS #stage .side-job-completion > button box-shadow: inset 0 -3px #b38b55
+297,색상,유지,부업 정산,,확인 버튼의 밝은 눌림색은 기본 금빛과 상태를 구분한다,src/ui/side-job-completion.css,88,CSS #stage .side-job-completion > button:not(:disabled):active background: #ffe5ae
+298,색상,유지,부업 정산,,확인 버튼 안쪽 짙은 포커스 선은 금빛 배경 위에 표시된다,src/ui/side-job-completion.css,93,CSS #stage .side-job-completion > button:not(:disabled):focus-visible outline: 2px solid #172038
+299,글자 크기,유지,종목 상세,,현재가의 보조 이름표 14px로 금액과 위계 구별,src/ui/stock-chart.css,12,CSS .stock-chart-price-label font-size: 14px
+300,글자 크기,유지,종목 상세,,현재가를 화면 폭에 맞춰 28~38px로 강조,src/ui/stock-chart.css,17,"CSS .stock-detail .stock-chart-detail-price .total font-size: clamp(28px, 9vw, 38px)"
+301,글자 크기,유지,종목 상세,,큰 현재가의 원 단위를 17px로 구분,src/ui/stock-chart.css,22,CSS .stock-chart-detail-price .total small font-size: 17px
+302,글자 크기,유지,종목 상세,,등락 금액과 비율을 같은 행에서 읽는 16px,src/ui/stock-chart.css,29,CSS .stock-chart-quote-line font-size: 16px
+303,글자 크기,유지,종목 상세,,등락 부가 설명을 주값보다 작게 구분,src/ui/stock-chart.css,33,CSS .stock-chart-quote-line .sub font-size: 13px
+304,글자 크기,유지,종목 상세,,장 마감 이후 상태를 금액 아래 보조 정보로 표시,src/ui/stock-chart.css,34,CSS .stock-chart-detail-price .after font-size: 14px
+305,글자 크기,유지,종목 상세,,상하한 상태 배지를 시세와 구별하는 크기,src/ui/stock-chart.css,35,CSS .stock-chart-detail-price .lim font-size: 13px
+306,글자 크기,유지,차트,,차트 제목을 주변 메타정보보다 강조,src/ui/stock-chart.css,45,CSS .stock-chart-caption h2 font-size: 16px
+307,글자 크기,유지,차트,,게임 시각 보조 정보를 제목과 구분,src/ui/stock-chart.css,46,CSS .stock-chart-caption > span font-size: 13px
+308,글자 크기,유지,차트,,데이터 없는 상태 메시지의 독립 크기,src/ui/stock-chart.css,68,CSS .stock-chart-empty font-size: 14px
+309,글자 크기,유지,차트,,선택 시점의 시각과 가격을 같은 정보 묶음으로 표시,src/ui/stock-chart.css,78,"CSS .stock-chart-point, .stock-chart-summary font-size: 13px"
+310,글자 크기,유지,차트,,선택 시점의 관련 사건을 보조 줄로 표시,src/ui/stock-chart.css,95,CSS .stock-chart-point-events font-size: 13px
+311,글자 크기,유지,차트,,매수 매도 뉴스 표식을 설명하는 범례 크기,src/ui/stock-chart.css,105,CSS .stock-chart-legend font-size: 12px
+312,글자 크기,유지,차트,,기간 선택 버튼에 최소 1rem과 읽기 배율 적용,src/ui/stock-chart.css,123,"CSS .stock-chart-periods button font-size: max(1rem, calc(.875rem * var(--reading-scale, 1)))"
+313,글자 크기,유지,차트,,분봉 선택 영역에 최소 1rem과 읽기 배율 적용,src/ui/stock-chart.css,151,"CSS .stock-chart-options font-size: max(1rem, calc(.875rem * var(--reading-scale, 1)))"
+314,색상,유지,공통 화면,,배경색 토큰 자체 정의,src/ui/style.css,9,CSS :root --bg: #101728
+315,색상,유지,공통 화면,,시트 배경색 토큰 자체 정의,src/ui/style.css,10,CSS :root --sheet: #171f32
+316,색상,유지,공통 화면,,카드 배경색 토큰 자체 정의,src/ui/style.css,11,CSS :root --card: #252f48
+317,색상,유지,공통 화면,,구분선 색 토큰 자체 정의,src/ui/style.css,12,CSS :root --line: #414e6a
+318,색상,유지,공통 화면,,테두리 색 토큰 자체 정의,src/ui/style.css,13,CSS :root --edge: #53627c
+319,색상,유지,공통 화면,,기본 글자색 토큰 자체 정의,src/ui/style.css,14,CSS :root --ink: #f1e7d4
+320,색상,유지,공통 화면,,보조 글자색 토큰 자체 정의,src/ui/style.css,15,CSS :root --sub: #b5bfd2
+321,색상,유지,공통 화면,,약한 글자색 토큰 자체 정의,src/ui/style.css,16,CSS :root --dim: #9ca9c1
+322,색상,유지,공통 화면,,상승 색 토큰 자체 정의,src/ui/style.css,17,CSS :root --up: #ff9298
+323,색상,유지,공통 화면,,하락 색 토큰 자체 정의,src/ui/style.css,18,CSS :root --down: #96baff
+324,색상,유지,공통 화면,,강조 색 토큰 자체 정의,src/ui/style.css,19,CSS :root --sun: #f3d295
+325,색상,유지,공통 화면,,강조 버튼 그림자 색 토큰 자체 정의,src/ui/style.css,20,CSS :root --sun-deep: #ae7948
+326,색상,유지,공통 화면,,HUD 배경 색 토큰 자체 정의,src/ui/style.css,21,"CSS :root --hud: rgba(13, 18, 33, 0.8)"
+327,색상,유지,공통 화면,,시트 손잡이 색 토큰 자체 정의,src/ui/style.css,22,CSS :root --grip: #6a7595
+328,색상,유지,장면 전환,,장면 전환을 어둡게 덮는 전용 색,src/ui/style.css,40,CSS .cover background: #0b0e17
+329,글자 크기,유지,공통 글자,,작은 공통 글자 클래스의 기준 크기 정의,src/ui/style.css,43,CSS .t9 font-size: 18px
+330,글자 크기,유지,공통 글자,,중간 공통 글자 클래스의 기준 크기 정의,src/ui/style.css,44,CSS .t11 font-size: 22px
+331,글자 크기,유지,공통 글자,,굵은 중간 글자 클래스의 기준 크기 정의,src/ui/style.css,45,CSS .t11b font-size: 22px
+332,글자 크기,유지,공통 글자,,큰 공통 글자 클래스의 기준 크기 정의,src/ui/style.css,46,CSS .t14 font-size: 28px
+333,색상,유지,시작 화면,,금빛 시작 버튼 위 어두운 글자색으로 대비,src/ui/style.css,60,CSS .go color: #191f31
+334,색상,제외,개발 도구,,테스트 도구를 여는 배속 표시다. 일반 속도 전환과 별개다.,src/ui/style.css,90,CSS .ffchip color: #191f31
+335,색상,유지,잠자기,,금빛 잠자기 버튼 위 글자의 대비색,src/ui/style.css,92,CSS .sleep color: #191f31
+336,글자 크기,유지,투자 금액,,큰 합계 옆 원 단위를 작게 구분,src/ui/style.css,124,CSS .total small font-size: 18px
+337,색상,유지,잠자기,,잠드는 장면의 어두운 전환막 색,src/ui/style.css,127,CSS .night background: #0b0e17
+338,색상,유지,잠자기,,잠자는 연출의 두 번째 글자에 별도 색 적용,src/ui/style.css,131,CSS .zbox span:nth-child(2) color: #c7cede
+339,글자 크기,유지,잠자기,,잠자는 글자 연출의 큰 크기,src/ui/style.css,132,CSS .zbox span:nth-child(3) font-size: 44px
+340,글자 크기,유지,로비,,제목 로고의 전용 강조 크기,src/ui/style.css,137,CSS .logo-title font-size: 56px
+341,색상,유지,로비,,제목 로고의 밝은 전용 글자색,src/ui/style.css,137,CSS .logo-title color: #fffaea
+342,색상,유지,로비,,제목 로고의 도트 그림자 색,src/ui/style.css,137,CSS .logo-title text-shadow: 4px 4px 0 #1d263b
+343,글자 크기,유지,종목 목록,,종목 이름 강조 크기,src/ui/style.css,138,CSS .name font-size: 22px
+344,글자 크기,유지,종목 검색,,검색 입력값 크기,src/ui/style.css,167,CSS .findbox input font-size: 22px
+345,색상,유지,공통 배지,,금빛 배지 위 어두운 글자색,src/ui/style.css,205,CSS .tag color: #191f31
+346,색상,유지,종목 상세,,상하한 배지 기본 대비색,src/ui/style.css,211,CSS .lim color: #191f31
+347,색상,유지,종목 상세,,상한 배지의 밝은 바탕 위 대비색,src/ui/style.css,212,CSS .lim.up color: #191f31
+348,색상,유지,종목 상세,,하한 배지의 밝은 바탕 위 대비색,src/ui/style.css,213,CSS .lim.down color: #191f31
+349,색상,유지,주문,,주문 행동 버튼의 밝은 글자색,src/ui/style.css,214,CSS .act color: #fff8ee
+350,색상,유지,주문,,강조 행동의 금빛 바탕 대비색,src/ui/style.css,217,CSS .act.ok color: #191f31
+351,색상,유지,이벤트,,사건 창 뒤 전용 반투명 덮개,src/ui/style.css,253,"CSS .event-layer .scrim background: rgba(13, 18, 33, 0.66)"
+352,색상,유지,이벤트,,수채화 그림 영역의 종이색 바탕,src/ui/style.css,257,CSS .cut background: #faf4e6
+353,색상,유지,이벤트,,수채화 그림 아래 종이색 바탕,src/ui/style.css,259,CSS .wc background: #faf4e6
+354,색상,유지,공통 버튼,,금빛 주 버튼의 어두운 대비색,src/ui/style.css,272,CSS .btn.main color: #191f31
+355,색상,유지,속보,,속보 띠의 전용 글자색,src/ui/style.css,286,CSS .nw .band color: #191f31
+356,색상,유지,속보,,진행 단계 배지의 밝은 바탕 대비색,src/ui/style.css,291,CSS .nw .band .stg color: #191f31
+357,색상,유지,속보,,보유 배지의 어두운 바탕색,src/ui/style.css,294,CSS .nw .band .own background: #191f31
+358,글자 크기,유지,상단 알림,,2.0 제목에 읽기 배율을 적용하는 전용 크기,src/ui/style.css,333,"CSS #stage[data-chapter-edition] .alert > .ttl-line font-size: calc(15px * var(--reading-scale, 1))"
+359,색상,유지,생활 선택,,생활 사건을 구분하는 녹색 배지,src/ui/style.css,363,CSS .tag.life background: #346a58
+360,색상,유지,결산,,결산을 강조하는 전용 반투명 덮개,src/ui/style.css,373,"CSS .event-layer.settle .scrim background: rgba(13, 18, 33, 0.7)"
+361,글자 크기,유지,결산,,큰 금액 옆 단위를 작게 구분,src/ui/style.css,379,CSS .pnl .big small font-size: 18px
+362,글자 크기,유지,결산,,손익률을 본문보다 크게 강조,src/ui/style.css,393,CSS .settle-modal .judgment-rate font-size: 21px
+363,색상,유지,공통 확인,,금빛 확인 버튼 위 어두운 대비색,src/ui/style.css,394,CSS .ok color: #191f31
+364,색상,유지,공유 미리보기,,공유 카드 미리보기의 반투명 덮개,src/ui/style.css,403,"CSS .event-layer.card-pv .scrim background: rgba(13, 18, 33, 0.7)"
+365,색상,유지,공유 미리보기,,공유 카드의 종이색 바탕,src/ui/style.css,408,CSS .pvc background: #f0e5cb
+366,글자 크기,유지,돌아오기,,큰 금액 옆 단위를 작게 구분,src/ui/style.css,423,CSS .back .big small font-size: 18px
+367,글자 크기,유지,종목 정렬,,정렬 화살표의 작은 보조 크기,src/ui/style.css,441,CSS .sort .ar font-size: 14px
+368,글자 크기,제외,첫날 안내,,첫날 조작 안내의 구형 증권 화면 선택자다. 현재 2.0 본편에 표시되지 않는다.,src/ui/style.css,454,CSS .guide-phone .gtxt font-size: 16px
+369,색상,유지,장면 전환,,일시적인 화면 암전의 전용 색,src/ui/style.css,475,CSS .blink-dark background: #101522
+370,색상,유지,알림,,토스트 배경의 어두운 대비색,src/ui/style.css,479,CSS .toast background: #191f31
+371,글자 크기,유지,외형 선택,,선택 그룹 이름을 14px로 구분,src/ui/wardrobe-options.css,12,CSS .wardrobe-options legend font-size: 14px
+372,글자 크기,유지,외형 선택,,좁은 선택 버튼 안 글자를 14px로 배치,src/ui/wardrobe-options.css,28,CSS .wardrobe-choices .ui-filter-button font-size: 14px
+373,글자 크기,유지,옷장 상점,,보유 현금 항목에 읽기 배율 적용,src/ui/wardrobe-shop.css,20,"CSS .wardrobe-shop-balance font-size: calc(14px * var(--reading-scale, 1))"
+374,글자 크기,유지,옷장 상점,,현금 숫자를 제목보다 선명하게 강조,src/ui/wardrobe-shop.css,26,"CSS .wardrobe-shop-balance strong font-size: calc(16px * var(--reading-scale, 1))"
+375,글자 크기,유지,옷장 상점,,상품 구역 제목에 읽기 배율 적용,src/ui/wardrobe-shop.css,41,"CSS .wardrobe-shop-heading h2 font-size: calc(16px * var(--reading-scale, 1))"
+376,글자 크기,유지,옷장 상점,,보조 항목을 제목보다 작게 표시,src/ui/wardrobe-shop.css,47,"CSS .wardrobe-shop-heading small font-size: calc(12px * var(--reading-scale, 1))"
+377,글자 크기,유지,옷장 상점,,네 칸 필터에 읽기 배율과 줄바꿈 적용,src/ui/wardrobe-shop.css,60,"CSS .wardrobe-shop-filters .ui-filter-button font-size: calc(13px * var(--reading-scale, 1))"
+378,글자 크기,유지,옷장 상점,,두 열 상품명과 가격에 읽기 배율 적용,src/ui/wardrobe-shop.css,130,"CSS .wardrobe-shop-item-info font-size: calc(13px * var(--reading-scale, 1))"
+379,색상,유지,옷장 상점,,보유 배지의 녹색 바탕으로 상태 구분,src/ui/wardrobe-shop.css,150,CSS .wardrobe-shop-owned background: #3b514e
+380,색상,유지,옷장 상점,,보유 배지 테두리로 배경과 구분,src/ui/wardrobe-shop.css,151,CSS .wardrobe-shop-owned box-shadow: inset 0 0 0 1px #76958a
+381,색상,유지,옷장 상점,,녹색 보유 배지 위 밝은 글자로 대비,src/ui/wardrobe-shop.css,152,CSS .wardrobe-shop-owned color: #e1f0e0
+382,글자 크기,유지,옷장 상점,,보유 여부를 작은 배지에 읽기 배율로 표시,src/ui/wardrobe-shop.css,153,"CSS .wardrobe-shop-owned font-size: calc(11px * var(--reading-scale, 1))"
+383,글자 크기,유지,옷장 상점,,빈 상품 목록 문구에 읽기 배율 적용,src/ui/wardrobe-shop.css,159,"CSS .wardrobe-shop-empty font-size: calc(15px * var(--reading-scale, 1))"
+384,색상,유지,구매 확인,,구매 확인 창 뒤의 반투명 전용 덮개,src/ui/wardrobe-shop.css,174,CSS .wardrobe-shop-scrim background: #0a0d17bd
+385,색상,권장,구매 확인,공통 색상 변수 재사용,그림자 색 #101728은 공통 --bg와 같으므로 var(--bg)로 치환,src/ui/wardrobe-shop.css,186,"CSS .wardrobe-shop-confirm.ui-panel box-shadow: inset 0 0 0 2px var(--edge), 0 5px 0 #101728"
+386,글자 크기,유지,구매 확인,,질문 제목에 읽기 배율 적용,src/ui/wardrobe-shop.css,198,"CSS .wardrobe-shop-confirm h2 font-size: calc(19px * var(--reading-scale, 1))"
+387,글자 크기,유지,구매 확인,,상품 상세에 읽기 배율과 긴 이름 줄바꿈 적용,src/ui/wardrobe-shop.css,221,"CSS .wardrobe-shop-detail-info font-size: calc(15px * var(--reading-scale, 1))"
+388,글자 크기,유지,구매 확인,,구매 가격에 읽기 배율과 강조 적용,src/ui/wardrobe-shop.css,231,"CSS .wardrobe-shop-detail-price font-size: calc(16px * var(--reading-scale, 1))"
+389,글자 크기,유지,구매 확인,,남는 현금 및 메시지에 읽기 배율 적용,src/ui/wardrobe-shop.css,247,"CSS .wardrobe-shop-confirm .wardrobe-shop-after, .wardrobe-shop-confirm p font-size: calc(14px * var(--reading-scale, 1))"
+390,글자 크기,유지,구매 확인,,취소 구매 버튼에 읽기 배율과 최소 터치 크기 적용,src/ui/wardrobe-shop.css,275,"CSS .wardrobe-shop-actions .ui-action font-size: calc(15px * var(--reading-scale, 1))"
+391,글자 크기,유지,주말 장소,,장소 선택 제목에 상대 단위 사용,src/ui/weekend-place.css,23,CSS .weekend-places h2 font-size: 1.25rem
+392,색상,유지,경마장,,경마장 전용 밝은 글자색 토큰 정의,src/ui/weekend-race.css,2,CSS .weekend-race --race-cream: #fff1d5
+393,색상,권장,경마장,공통 색상 변수 재사용,경마장 강조색 --race-gold는 같은 색 --sun을 참조하고 장면별 이름은 보존한다.,src/ui/weekend-race.css,3,CSS .weekend-race --race-gold: #f3d295
+394,색상,유지,경마장,,경마장 보조 글자색 토큰 정의,src/ui/weekend-race.css,4,CSS .weekend-race --race-muted: #e7e8d6
+395,색상,유지,경마장,,경마장 정보판 전용 반투명 배경 토큰 정의,src/ui/weekend-race.css,5,CSS .weekend-race --race-panel: #182625f5
+396,색상,유지,경마장,,경마장 선택 버튼의 전용 바탕 토큰 정의,src/ui/weekend-race.css,6,CSS .weekend-race --race-choice: #263833
+397,색상,유지,경마장,,경마장 배경 이미지 로딩 전 전용 녹색 바탕,src/ui/weekend-race.css,13,CSS .weekend-race background: #354d38
+398,색상,유지,경마장,,풍경 위 글자 대비를 위한 상하 그라데이션,src/ui/weekend-race.css,30,"CSS .weekend-race-scene::after background: linear-gradient(#161d28e6, #18222c48 27%, transparent 43%, transparent 56%, #121c23e8)"
+399,색상,유지,경마장,,풍경 위 제목의 판독을 돕는 그림자,src/ui/weekend-race.css,47,CSS .weekend-race-head text-shadow: 0 2px 4px #151a18
+400,글자 크기,유지,경마장,,경주 상태 제목을 본문보다 크게 강조,src/ui/weekend-race.css,58,CSS .weekend-race-head h1 font-size: 28px
+401,글자 크기,유지,경마장,,제목 아래 경주 상황 설명 크기,src/ui/weekend-race.css,65,CSS .weekend-race-head p font-size: 17px
+402,글자 크기,유지,경마장,,경마장 전용 버튼 글자와 최소 터치 크기,src/ui/weekend-race.css,90,CSS .weekend-race .btn font-size: 17px
+403,색상,유지,경마장,,금빛 기본 행동 버튼의 어두운 대비색,src/ui/weekend-race.css,96,CSS .weekend-race .btn.main color: #242927
+404,색상,유지,경마장,,비활성 버튼 글자의 전용 흐린 색,src/ui/weekend-race.css,102,CSS .weekend-race .btn:disabled color: #b9c5b9
+405,색상,유지,경마장,,비활성 버튼의 전용 어두운 바탕,src/ui/weekend-race.css,103,CSS .weekend-race .btn:disabled background: #283631
+406,글자 크기,유지,경마장,,출전표에서 말 이름을 강조하는 크기,src/ui/weekend-race.css,145,CSS .weekend-race-entry strong font-size: 17px
+407,색상,유지,경마장,,말 번호의 밝은 배경 위 어두운 글자,src/ui/weekend-race.css,155,CSS .weekend-race-number color: #192620
+408,색상,유지,경마장,,말 번호 표식의 밝은 바탕,src/ui/weekend-race.css,156,CSS .weekend-race-number background: #f2e5c6
+409,글자 크기,유지,경마장,,26px 번호 표식 안의 숫자 크기,src/ui/weekend-race.css,157,CSS .weekend-race-number font-size: 16px
+410,글자 크기,유지,경마장,,배당률을 말 이름과 나란히 읽는 크기,src/ui/weekend-race.css,164,CSS .weekend-race-odds font-size: 15px
+411,글자 크기,유지,경마장,,최근 성적 보조 줄의 크기,src/ui/weekend-race.css,172,CSS .weekend-race-form-line font-size: 15px
+412,글자 크기,유지,경마장,,예상 손익과 안내문에 같은 본문 크기 적용,src/ui/weekend-race.css,186,"CSS .weekend-race-estimate, .weekend-race-notice, .weekend-race-notices, .weekend-race-status:not(:empty) font-size: 16px"
+413,색상,유지,경마장,,결승선 도트 줄무늬 전용 색상,src/ui/weekend-race.css,226,"CSS .weekend-race-track::after background: repeating-linear-gradient(#fff0cf 0 8px, #715b4b 8px 16px)"
+414,색상,유지,경마장,,달리는 말 번호 표식의 테두리,src/ui/weekend-race.css,249,CSS .weekend-race-runner .weekend-race-number border: 1px solid #302319
+415,색상,유지,경마장,,선택한 말의 금빛 번호 위 대비색,src/ui/weekend-race.css,253,CSS .weekend-race-runner[data-picked] .weekend-race-number color: #1d271e
+416,색상,유지,경마장,,선택한 말 번호를 구분하는 어두운 외곽선,src/ui/weekend-race.css,255,CSS .weekend-race-runner[data-picked] .weekend-race-number outline: 2px solid #2a2219
+417,색상,유지,경마장,,달리는 말 스프라이트 아래 반투명 그림자,src/ui/weekend-race.css,270,CSS .weekend-race-sprite::before background: #62402674
+418,개별 조작부·창,필수,가입·복구 코드,복구 코드 복사 결과,클립보드가 없거나 쓰기가 거절돼도 복사됨을 표시한다. 한 번만 보이는 코드이므로 성공을 확인한 뒤 표시하고 실패 시 직접 선택할 수 있게 한다.,src/ui/Account.tsx,199,직접 구현 조작부 button button fr-copy px6 t9
+419,문구,유지,가입·복구 코드,,다시 볼 수 없는 코드임을 닫기 전에 알아야 한다.,src/ui/Account.tsx,212,문구 지금 한 번만 보여요
+420,문구,유지,비밀번호 재설정,,아이디와 복구 코드 조합을 다시 확인할 근거다.,src/ui/Account.tsx,333,문구 아이디나 복구 코드가 달라요
+421,개별 조작부·창,유지,발표 예정,,메인 시계 옆에서 발표 시각과 회사를 보여 주고 해당 종목으로 연결한다.,src/ui/AnnouncementMarker.tsx,20,직접 구현 조작부 button announcement-marker… button
+422,문구,유지,로비,,게임의 소재와 주인공을 전하는 짧은 부제다.,src/ui/App.tsx,408,문구 직장인 주식 인생
+423,문구,유지,새로 시작,,진행 기록 삭제는 실행 전에 알려야 하는 결과다.,src/ui/App.tsx,463,문구 새로 시작하면 진행 중인 게임 기록이 지워져요.
+424,개별 조작부·창,유지,복귀 요약,,뉴스 행 전체로 기사를 열고 닫을 때 원래 행으로 돌아가는 조작이다.,src/ui/BackView.tsx,61,직접 구현 조작부 button back-news button r
+425,인라인 스타일,권장,복귀 요약,복귀 배경 스타일 분리,경마 배경의 투명도 0.65는 보존하고 경마 상태 선택자로 옮긴다.,src/ui/BackView.tsx,77,"JSX 스타일 div background rgba(13,11,26,0.65)"
+426,인라인 스타일,권장,복귀 요약,복귀 배경 스타일 분리,일반 요약의 투명도 0.78은 보존하고 같은 요소의 기본 배경으로 묶는다.,src/ui/BackView.tsx,77,"JSX 스타일 div background rgba(13,11,26,0.78)"
+427,문구,유지,소개팅,,산책 제안에 대한 상대의 반응으로 다음 장면을 잇는다.,src/ui/BlindDateCard.tsx,50,문구 밖에서 걷자는 말에 상대도 좋다고 했다.
+428,문구,권장,소개팅,생활비 부족 경고 통일,같은 비용 경고 영역에서 혼자 서술체로 끝난다. 소개팅 비용과 부족 상태를 짧게 표시한다.,src/ui/BlindDateCard.tsx,62,문구 지금 가진 돈으로는 소개팅 비용을 내기 어렵다.
+429,문구,권장,이사 계약,생활비 부족 경고 통일,이사비와 현금 부족만으로 선택이 막힌 이유가 드러난다. 저녁값 경고와 말투를 맞춘다.,src/ui/BlindDateCard.tsx,63,문구 지금 가진 현금으로는 이사비를 내기 어려워요.
+430,문구,유지,저녁 약속,,저녁값이 없어도 관계를 이어 갈 선택이 남는다는 단서다.,src/ui/BlindDateCard.tsx,64,문구 저녁값이 부족해요. 안부는 전할 수 있어요.
+431,문구,유지,장 마무리,,나이 뒤에 붙는 장면 제목의 일부다.,src/ui/ChapterEnding.tsx,84,문구 세의 마지막 하루
+432,문구,유지,인생 마무리,,마지막 장의 정산 서술이 없을 때 결말을 잇는 대체 문장이다.,src/ui/ChapterEnding.tsx,127,문구 마지막 정산을 마쳤다.
+433,문구,유지,장 마무리,,다음 나이로 넘어가는 장의 정산 대체 문장으로 최종 완주와 구별한다.,src/ui/ChapterEnding.tsx,127,문구 이 장의 정산을 마쳤다.
+434,문구,유지,완주 기록,,기기에 저장한 기록과 온라인 랭킹 등록의 차이를 알린다.,src/ui/ChapterEnding.tsx,142,문구 이 기기에 완주 기록을 저장했어요.
+435,개별 조작부·창,유지,나이 전환,,기록 실패 후 다시 저장하고 다음 장면으로 초점을 돌리는 전용 조작이다.,src/ui/ChapterInterlude.tsx,158,직접 구현 조작부 button button
+436,개별 조작부·창,유지,나이 전환,,자동 장면을 일시정지하거나 재개하는 같은 위치의 재생 제어다.,src/ui/ChapterInterlude.tsx,160,직접 구현 조작부 button button
+437,개별 조작부·창,유지,나이 전환,,장면 진행 표시와 함께 다음 컷으로 이동하고 초점을 받는다.,src/ui/ChapterInterlude.tsx,164,직접 구현 조작부 button button
+438,문구,유지,게임 나가기,,저장 여부와 복귀 위치가 나가기 결정에 영향을 준다.,src/ui/ChapterMore.tsx,309,문구 진행을 저장하고 로비로 돌아가요.
+439,공통 클래스,권장,자산 랭킹,랭킹 제목줄 공통화,제목줄의 공통 클래스를 직접 쓴다. 제목 ID와 초점 복귀를 보존하는 조건으로 공통 헤더를 쓴다.,src/ui/ChapterRanking.tsx,103,공통 클래스 header ui-header
+440,문구,유지,자산 랭킹,,내 기록의 등록 여부만 알려 준다. 전체 참가자 수와 별개다.,src/ui/ChapterRanking.tsx,118,문구 등록된 기록 없음
+441,문구,유지,자산 랭킹,,순위표 자체에 참가 기록이 없는 경우를 구별한다.,src/ui/ChapterRanking.tsx,145,문구 참가 기록 없음
+442,개별 조작부·창,유지,일정,,생활 이벤트 하나의 제목과 비용·시간을 묶어 선택 창으로 연결한다.,src/ui/ChapterSchedule.tsx,119,직접 구현 조작부 button button chapter-schedule-item chapter-schedule-life
+443,개별 조작부·창,유지,발표 예정,,발표 전에는 해당 종목으로 연결하는 행이며 연결이 없으면 일반 정보로 보인다.,src/ui/CompanyAnnouncement.tsx,19,직접 구현 조작부 button button company-announcement company-announcement-link
+444,개별 조작부·창,유지,발표 기사,,발표 후에는 기사 식별자와 대화창 열기 동작이 있는 행이다.,src/ui/CompanyAnnouncement.tsx,31,직접 구현 조작부 button button company-announcement company-announcement-link
+445,개별 조작부·창,유지,신용 상환,,신규 신용 매수와 별도로 CreditBox가 기존 신용 잔액이 있을 때만 제공하는 갚기 경로다.,src/ui/CreditView.tsx,38,직접 구현 조작부 button button px6 repay-btn t9
+446,문구,유지,신용 상환,,잔액이 있는 경우에만 보는 상환 화면에서 연이율과 매일 발생하는 비용을 구분한다.,src/ui/CreditView.tsx,99,문구 % · 매일 붙어요
+447,문구,제외,사건 도감,,2.0 자산 메뉴는 요약만 사용하고 구판 사건 도감의 빈 목록은 열지 않는다.,src/ui/DexView.tsx,150,문구 아직 본 사건이 없어요
+448,개별 조작부·창,제외,사건 도감,,구판 수첩 도감의 개별 사건 카드다.,src/ui/DexView.tsx,174,직접 구현 조작부 button button dex-cell
+449,문구,권장,오늘의 생활,빈 목록 문구 통일,오늘과 선택한 종류는 남기고 종목 목록처럼 짧은 빈 상태로 맞춘다.,src/ui/EveningLife.tsx,209,문구 오늘 할 수 있는
+450,개별 조작부·창,유지,상단 알림,,상세로 연결될 때만 버튼이 되며 읽기 전용 상태는 별도로 처리한다.,src/ui/EventModal.tsx,281,직접 구현 조작부 button button
+451,개별 조작부·창,제외,첫날 따라 하기,,단계 안내 전용 건너뛰기다. 2.0 새 게임은 이 단계를 켜지 않는다.,src/ui/FirstDayCoach.tsx,248,직접 구현 조작부 button bskip button t9
+452,개별 조작부·창,제외,첫날 따라 하기,,단계 안내가 켜질 때 사용하는 다음 버튼이다.,src/ui/FirstDayCoach.tsx,254,직접 구현 조작부 button bnext button px6 t9
+453,개별 조작부·창,제외,친구,,구판 친구 끊기 메뉴다.,src/ui/Friends.tsx,424,직접 구현 조작부 button button menuitem t11
+454,개별 조작부·창,제외,친구,,구판 친구 차단 메뉴다.,src/ui/Friends.tsx,435,직접 구현 조작부 button button menuitem t11
+455,개별 조작부·창,제외,친구,,구판 친구 목록의 개별 조작이다.,src/ui/Friends.tsx,581,직접 구현 조작부 button button
+456,개별 조작부·창,제외,친구,,구판 친구 코드 복사다. 랭킹 가입의 복구 코드와 구별한다.,src/ui/Friends.tsx,701,직접 구현 조작부 button button fw-copy px6 t9
+457,문구,제외,친구,,구판 친구 찾기에서 사용하는 코드 조회 오류다.,src/ui/Friends.tsx,727,문구 없는 코드 · 다시 확인해 주세요
+458,개별 조작부·창,제외,친구,,구판 친구 공개 설정 조작이다.,src/ui/Friends.tsx,756,직접 구현 조작부 button button px6 t9
+459,개별 조작부·창,제외,친구,,구판 차단 목록에서 사용하는 조작이다.,src/ui/Friends.tsx,772,직접 구현 조작부 button button fw-sbtn px6 t9
+460,문구,제외,친구,,구판의 보유 종목 공유와 메시지 소개다.,src/ui/Friends.tsx,972,문구 친구의 보유 종목을 보고 메시지를 주고받을 수 있어요
+461,개별 조작부·창,유지,뉴스,,기사 제목과 출처를 묶어 기사 한 건으로 진입하는 전용 목록 행이다.,src/ui/NewsTab.tsx,62,직접 구현 조작부 button button news
+462,문구,유지,자산·상환,,입금한 돈으로 주문하지 못하는 원인인 채무 우선 상환을 알린다.,src/ui/Notebook.tsx,244,문구 입금액은 남은 채무에 먼저 쓰여요.
+463,문구,유지,자산·상환,,상환 직후와 미납 없이 결산한 뒤의 매수 가능 시점을 구분한다.,src/ui/Notebook.tsx,244,문구 미납 없는 결산 뒤에 다시 매수할 수 있어요.
+464,문구,유지,자산·미납,,보유 주식이 있을 때만 장이 열려야 현금화할 수 있음을 알려 준다.,src/ui/Notebook.tsx,245,문구 보유 주식은 장이 열리면 팔 수 있어요.
+465,개별 조작부·창,유지,월 수입·지출,,2.0의 키보드 이동이 있는 탭 묶음과 구판 그룹을 겸한다.,src/ui/Notebook.tsx,252,직접 구현 조작부 div group nb-budget-totals tablist
+466,개별 조작부·창,유지,월 수입·지출,,합계 금액을 보여 주면서 선택된 탭과 내역 패널을 연결한다.,src/ui/Notebook.tsx,257,직접 구현 조작부 button button nb-budget-total tab
+467,문구,권장,월세 전 생활 기록,찻값 표기 통일,소개팅에서 지출한 차 비용을 생활 카드와 같은 찻값으로 적어 차량 비용과 구별한다.,src/ui/Notebook.tsx,296,문구 차 …원 지출
+468,개별 조작부·창,유지,프롤로그,,장면을 끝내는 건너뛰기와 한 컷을 넘기는 동작이 구분돼야 한다.,src/ui/Opening.tsx,145,직접 구현 조작부 button button px6 skip t9
+469,개별 조작부·창,유지,프롤로그,,한 컷씩 넘기는 조작을 장면 위에 유지한다.,src/ui/Opening.tsx,173,직접 구현 조작부 button button cut-next px6 t9
+470,개별 조작부·창,유지,주식 열기,,요약을 누르거나 쓸어 올리는 입력을 구분해 중복 열기를 막는다.,src/ui/Phone.tsx,96,직접 구현 조작부 button button peek-row
+471,개별 조작부·창,유지,주식 손잡이,,시트 상태에 따라 열기와 접기가 바뀌는 손잡이다.,src/ui/Phone.tsx,177,직접 구현 조작부 button button grip
+472,문구,유지,은퇴 예산,,예상 자산 계산에서 현금에 더한 평가액을 보여 주는 식의 일부다.,src/ui/RecoveryBudget.tsx,25,문구 + 주식 평가
+473,문구,유지,은퇴 예산,,신용 잔액이 있을 때만 차감 근거를 보여 주며 신규 신용 주문과는 별개다.,src/ui/RecoveryBudget.tsx,26,문구 − 신용 잔액 …
+474,문구,유지,은퇴 예산,,현재 평가 기준 추정치와 확정 금액을 구별한다.,src/ui/RecoveryBudget.tsx,26,문구 · 지금 기준 예상
+475,문구,유지,필수 지출 예상,,부족액과 함께 다음 월급 날짜를 봐야 버틸 기간을 가늠할 수 있다.,src/ui/RecoveryBudget.tsx,40,문구 다음 월급 ·
+476,문구,제외,저장본 비교,,구판 설정에서 두 저장본을 비교할 때 쓰는 읽기 오류다.,src/ui/SaveRecords.tsx,27,문구 기록을 읽을 수 없어요
+477,개별 조작부·창,제외,개발 도구,,테스트 배속 패널을 여는 전용 조작이다.,src/ui/Settings.tsx,42,직접 구현 조작부 button button ffchip px6 t9
+478,문구,제외,테스트판,,공개판과 다른 계정·저장 공간에 대한 테스트판 안내다.,src/ui/Settings.tsx,175,문구 테스트판의 계정과 플레이 기록은 공개판과 따로 저장돼요.
+479,문구,제외,알림 설정,,구판 iOS 알림의 설치 전제다.,src/ui/Settings.tsx,228,문구 홈 화면 앱에서만 돼요
+480,문구,제외,알림 설정,,구판 iOS 홈 화면 설치 경로이며 2.0 설정에는 없다.,src/ui/Settings.tsx,230,문구 아이폰은 공유 → 홈 화면에 추가한 뒤 그 앱에서 켤 수 있어요.
+481,공통 클래스,제외,설정 확인창,,구판 설정의 확인창이다. 현재 나가기 확인은 ChapterMore에서 처리한다.,src/ui/Settings.tsx,358,공통 클래스 Panel set-confirm
+482,개별 조작부·창,유지,부업 진행,,도트 장면에 채운 시간과 퇴근하기만 두는 전용 대화창이다. 설명이나 일반 창 장식을 더하지 않는다.,src/ui/ShiftScene.tsx,220,직접 구현 창 div dialog shift-scene
+483,개별 조작부·창,유지,진행 속도,,설정에서 1배와 2배를 전환하는 상태 조작이다.,src/ui/SpeedSeg.tsx,19,직접 구현 조작부 button button px6 speed-toggle t9
+484,문구,유지,주가 차트,,아직 시세가 없는 상태와 가격 0 또는 차트 오류를 구분한다.,src/ui/StockChart.tsx,321,문구 표시할 시세가 아직 없어요.
+485,개별 조작부·창,유지,주가 차트,,분봉 간격과 펼침 상태를 알리고 닫을 때 초점을 돌려받는다.,src/ui/StockChart.tsx,460,직접 구현 조작부 button button stock-chart-minute
+486,개별 조작부·창,유지,주가 차트,,현재 간격의 선택 상태와 분봉 목록 닫기를 함께 처리한다.,src/ui/StockChart.tsx,474,직접 구현 조작부 button button
+487,개별 조작부·창,유지,주가 차트,,일 단위 이상 기간을 바꾸면서 열린 분봉 목록을 닫는다.,src/ui/StockChart.tsx,488,직접 구현 조작부 button button
+488,개별 조작부·창,유지,종목 뉴스,,종목 상세 안에서 개별 뉴스와 기사로 이어지는 목록 행이다.,src/ui/StockDetail.tsx,292,직접 구현 조작부 button button newsrow
+489,개별 조작부·창,제외,신용 주문,,2.0은 신용 매수가 꺼져 있어 현금·신용 선택을 열지 않는다.,src/ui/StockDetail.tsx,497,직접 구현 조작부 button button t9
+490,개별 조작부·창,제외,신용 주문,,현금 부족 시 신용 전환은 신용 매수가 가능한 구판에만 있다.,src/ui/StockDetail.tsx,544,직접 구현 조작부 button button t9 to-credit
+491,개별 조작부·창,유지,주식 주문,,비율별 수량 입력과 최대 수량의 선택 상태를 처리한다.,src/ui/StockDetail.tsx,556,직접 구현 조작부 button button t9
+492,문구,제외,신용 주문,,신용 매수를 선택한 경우에만 표시하는 위험 안내다.,src/ui/StockDetail.tsx,606,문구 % 이자 · 담보가 부족하면 강제 매도돼요.
+493,개별 조작부·창,유지,보유·관심 종목,,수량·손익을 묶어 종목 상세로 연결하는 행이다.,src/ui/StockList.tsx,88,직접 구현 조작부 button button hold-row row
+494,개별 조작부·창,유지,종목 발견,,종목별 가격과 등락을 묶어 한 번에 여는 행이다.,src/ui/StockList.tsx,106,직접 구현 조작부 button button row
+495,개별 조작부·창,유지,종목 정렬,,현재 순서와 누른 뒤 바뀔 순서를 함께 제공한다.,src/ui/StockList.tsx,128,직접 구현 조작부 button button sort t9
+496,개별 조작부·창,제외,계좌 상세,,2.0은 주문 가능액을 고정 표시하고 구판 펼침 버튼을 쓰지 않는다.,src/ui/StockList.tsx,219,직접 구현 조작부 button account-summary button
+497,개별 조작부·창,유지,보유 종목,,평가 손익과 오늘 등락 사이를 바꾸는 지표 전환이다.,src/ui/StockList.tsx,244,직접 구현 조작부 button button t9
+498,문구,제외,종목 검색,,2.0은 이 문장을 전달하지 않고 검색어 지우기를 제공한다.,src/ui/StockList.tsx,363,문구 이름을 다시 확인해 주세요
+499,개별 조작부·창,제외,개발 도구,,속보 샘플 재현용이다.,src/ui/TestPanel.tsx,132,직접 구현 조작부 button button px6 t9 tb
+500,개별 조작부·창,제외,개발 도구,,생활 카드 샘플 재현용이다.,src/ui/TestPanel.tsx,147,직접 구현 조작부 button button px6 t9 tb
+501,개별 조작부·창,제외,개발 도구,,검수용 속도 선택이다.,src/ui/TestPanel.tsx,154,직접 구현 조작부 button button px6 t9 tb
+502,개별 조작부·창,제외,개발 도구,,검수 속도를 기본 속도로 되돌린다.,src/ui/TestPanel.tsx,159,직접 구현 조작부 button button px6 t9 tb wide
+503,개별 조작부·창,제외,개발 도구,,다음 소식까지 감는 테스트 조작이다.,src/ui/TestPanel.tsx,163,직접 구현 조작부 button button px6 t9 tb wide
+504,개별 조작부·창,제외,개발 도구,,지정한 분만큼 건너뛰는 테스트 조작이다.,src/ui/TestPanel.tsx,170,직접 구현 조작부 button button px6 t9 tb
+505,개별 조작부·창,제외,개발 도구,,지정 시각으로 이동하는 테스트 조작이다.,src/ui/TestPanel.tsx,178,직접 구현 조작부 button button px6 t9 tb
+506,개별 조작부·창,제외,개발 도구,,다음 아침을 재현하는 테스트 조작이다.,src/ui/TestPanel.tsx,182,직접 구현 조작부 button button px6 t9 tb wide
+507,개별 조작부·창,제외,개발 도구,,나이 전환 기한으로 이동하는 테스트 조작이다.,src/ui/TestPanel.tsx,186,직접 구현 조작부 button button px6 t9 tb wide
+508,문구,유지,상점,,나이에 따라 달라지는 판매 범위를 파악하는 기준이다.,src/ui/WardrobeShop.tsx,130,문구 세 · 판매 중
+509,문구,권장,상점,빈 목록 문구 통일,"35세 상점의 하의처럼 선택한 분류만 비는 경우, 해당 분류에 판매 상품이 없음을 짧게 표시한다.",src/ui/WardrobeShop.tsx,140,문구 판매 중인 의상이 없어요.
+510,문구,필수,상점,옷장 안내 중복 제거,구매 완료와 보유 의상에서 바로 아래 옷장 열기와 겹치는 안내를 한 곳에서 제거한다. 구매 시 자동 착용하지 않는다.,src/ui/WardrobeShop.tsx,196,문구 옷장에서 입어 볼 수 있어요.
+511,문구,유지,경마 중계,,고른 말의 번호와 이름을 중계 중 알아볼 수 있어야 한다.,src/ui/WeekendRace.tsx,197,문구 …번 … 응원 중
+512,문구,유지,경마 중계,,시청 중 돈을 걸지 않았음을 구분하는 상태다.,src/ui/WeekendRace.tsx,197,문구 이번 경주는 관전해요.
+513,문구,유지,경마장,,한 경주의 1등을 맞혀야 한다는 적중 조건은 선택 전에 필요하다.,src/ui/WeekendRace.tsx,226,문구 한 경주에서 1등을 맞혀요.
+514,문구,유지,경마장,,총자산과 지금 걸 수 있는 현금을 구분하는 항목명이다.,src/ui/WeekendRace.tsx,227,문구 사용 가능 현금
+515,문구,권장,경마장,경마 관전 안내 중복 제거,현금 부족 사유는 남기고 바로 아래 관전만 하기와 겹치는 두 번째 문장을 뺀다.,src/ui/WeekendRace.tsx,244,문구 베팅할 현금이 부족해요. 경주는 관전할 수 있어요.
+516,문구,제외,세계 갱신,,구판 저장을 새 세계로 옮길 때 쓰는 첫 출근 문장이다.,src/data/guide.ts,23,"문구 세상이 새로 열렸다. 2026년 1월, 첫 출근."
+517,문구,제외,첫날 따라 하기,,구판 출근 버튼을 짚는 단계다.,src/data/guide.ts,77,문구 ‘출근하기’를 누르면 오전 8시로 넘어가요.
+518,문구,제외,첫날 따라 하기,,구판의 총 자산 기준이며 2.0 분기에는 별도 대체문이 있다.,src/data/guide.ts,78,문구 화면 아래 총 자산을 누르면 주식이 열려요.
+519,문구,제외,첫날 따라 하기,,구판 발견 탭을 가리키는 단계다.,src/data/guide.ts,79,문구 발견에 종목 100개가 모여 있어요.
+520,문구,제외,첫날 따라 하기,,단계 안내에서 첫 종목을 고르는 순서다.,src/data/guide.ts,80,문구 끌리는 종목을 하나 눌러요. 이름만 보고 골라도 돼요.
+521,문구,제외,첫날 따라 하기,,단계 안내에서 첫 매수 버튼을 짚는다.,src/data/guide.ts,81,문구 매수를 눌러요. 생애 첫 매수예요.
+522,문구,제외,첫날 따라 하기,,구판 단계의 수량 입력 설명이다. 실제 2.0 비율 버튼은 491번이다.,src/data/guide.ts,82,문구 매수할 수량을 입력하거나 최대 수량의 10%·25%·50%를 골라요.
+523,문구,제외,첫날 따라 하기,,구판 단계의 즉시 체결 예고다.,src/data/guide.ts,83,문구 누르면 바로 체결돼요.
+524,문구,제외,첫날 따라 하기,,단계 안내 중 매수 직후에만 쓰는 대사다.,src/data/guide.ts,84,문구 샀어요. 이제 기다리면 돼요.
+525,문구,제외,첫날 따라 하기,,단계 안내에 속한 저녁 결산 시각 설명이다.,src/data/guide.ts,85,문구 저녁 8시가 되면 오늘 하루를 결산해 줘요.
+526,문구,제외,첫날 따라 하기,,구판에서 주식을 닫아 배속 조작을 찾는 설명이다.,src/data/guide.ts,86,문구 주식을 닫으면 배속 버튼이 보여요.
+527,문구,제외,첫날 따라 하기,,구판 배속 순서다. 현재 설정의 1배·2배와 구분한다.,src/data/guide.ts,87,문구 이 버튼을 누르면 x1 → x2 → x4로 바뀌어요.
+528,문구,제외,첫날 따라 하기,,단계 안내의 결산 닫기 설명이다.,src/data/guide.ts,88,문구 다 봤으면 ‘닫기’를 눌러요.
+529,문구,제외,첫날 따라 하기,,단계 안내에서 주식을 접고 잠자기를 찾는 설명이다.,src/data/guide.ts,89,문구 주식을 닫으면 잠자기 버튼이 보여요.
+530,문구,제외,첫날 따라 하기,,단계 안내에서 다음 날 기상으로 이어지는 문장이다.,src/data/guide.ts,90,문구 자고 싶을 때 누르면 내일 아침 7시예요.
+531,문구,제외,첫날 따라 하기,,2.0 새 게임에서 이 단계가 켜지지 않는다. 재사용 전 1~5배 안내를 실제 1·2배 설정과 대조해야 한다.,src/data/guide.ts,93,문구 오른쪽 위 버튼을 누르면 1배부터 5배까지 바뀌어요.
+532,문구,제외,푸시 알림,,구판 보유 종목 등락 푸시다. 게임 안의 속보와 별개다.,src/data/notices.ts,17,문구 보유한 {stock} {change}. 일하던 손이 멈춥니다.
+533,문구,제외,푸시 알림,,구판 상한가 푸시다.,src/data/notices.ts,19,문구 보유한 {stock} 상한가. 사무실에서 소리 지르지 마세요.
+534,문구,제외,푸시 알림,,구판 하한가 푸시다.,src/data/notices.ts,21,문구 보유한 {stock} 하한가. 오늘 점심은 편의점으로.
+535,문구,제외,푸시 알림,,구판 월급 푸시다. 게임 안의 급여 내역이 아니다.,src/data/notices.ts,25,문구 월급이 들어왔어요. 곧 스쳐 지나갈 예정이에요.
+536,문구,제외,푸시 알림,,구판 신용 반대매매 푸시다. 생활비 관련 청산 안내와 구분한다.,src/data/notices.ts,27,문구 {sold} 반대매매됐어요. 아침부터 죄송해요.
+537,문구,제외,푸시 알림,,구판 담보 부족 푸시다.,src/data/notices.ts,29,문구 담보 비율 {ratio}. 내일 아침 8시에 대신 팔아 드릴 예정이에요.
+538,문구,제외,푸시 알림,,구판 야간 소식 묶음 푸시다.,src/data/notices.ts,31,문구 밤사이 소식 {count}개. 출근길에 보세요.
+539,문구,제외,푸시 알림,,구판의 알림 허용 전 전송 빈도 안내다.,src/data/notices.ts,34,"문구 가진 종목 소식과 20시 결산을 알려 드려요. 하루 4개까지, 밤사이 소식은 아침에 모아서."
+540,문구,제외,친구 초대,,구판 초대인의 주식 선물 수령 알림이다.,src/data/notices.ts,53,문구 {name} 님 시작 · 1주 받았어요
+541,문구,제외,친구 초대,,구판 초대 후 첫 출근과 양쪽 선물 기록이다.,src/data/notices.ts,54,문구 초대장을 받고 첫 출근을 했다. 둘 다 주식 1주를 받았다.
+542,문구,제외,친구 초대,,구판 친구와 받는 첫 출근 선물 기록이다.,src/data/notices.ts,55,문구 첫 출근 선물로 주식 1주가 들어왔다. {name}도 1주를 받았다.
+543,문구,권장,생활비 부족,생활비 부족 시 가능한 행동만 안내,오늘 남은 시간과 다음 거래일의 대응을 구분하되 보유 주식과 실제 가능한 저녁 활동이 있을 때만 해당 방안을 제시한다.,src/data/recoveryCopy.ts,4,"문구 다음 거래일에 주식을 팔거나, 오늘 저녁에 쓸 수 있는 시간을 살펴보세요."
+544,문구,유지,생활비 부족,,마지막 거래일에는 다음 거래일 행동을 권하지 않고 남은 미납을 알린다.,src/data/recoveryCopy.ts,5,문구 오늘 결산에 미납 생활비가 남았어요.
+545,문구,유지,지급 유예,,두 조건이 함께 충족됐고 유예가 다음 거래일부터 시작됨을 알린다.,src/data/recoveryCopy.ts,9,문구 미납과 순자산 부족이 함께 남았어요. 오늘 결산을 닫으면 다음 거래일부터 유예가 시작돼요.
+546,문구,유지,지급 유예,,이번 결산에서 기회를 쓰는 시점과 유예가 끝나는 두 대안을 구분한다.,src/data/recoveryCopy.ts,10,문구 오늘 결산을 닫으면 이번 거래일의 유예가 사용돼요. 미납이 해소되거나 순자산이 플러스가 되면 유예가 끝나요.
+547,문구,유지,지급 유예,,이미 확인한 날짜임을 알려 중복 차감 우려를 줄인다.,src/data/recoveryCopy.ts,11,문구 이날 결산을 확인했어요. 다음 거래일에 미납과 순자산을 다시 살펴요.
+548,문구,유지,지급 유예,,다음 장에 남은 기회가 이어지는 규칙을 알린다.,src/data/recoveryCopy.ts,12,문구 마지막 거래일이에요. 남은 유예는 다음 장으로 이어져요.
+549,문구,유지,지급 유예,,마지막 나이에는 다음 장이 없어 현재 상태로 기록되는 차이를 알린다.,src/data/recoveryCopy.ts,13,문구 마지막 거래일이에요. 지금 남은 상태로 기록돼요.
+550,문구,유지,청산 직전,,결산 닫기가 주식 정리와 상환으로 이어지는 중요한 경고다.,src/data/recoveryCopy.ts,17,문구 이 결산을 닫으면 보유 주식을 정리하고 남은 채무를 갚기 시작해요.
+551,문구,유지,파산 정산,,남은 채무로 입금액이 먼저 쓰이는 순서와 매수 재개 조건을 함께 알려 준다.,src/data/recoveryCopy.ts,22,문구 앞으로 들어오는 돈은 남은 채무에 먼저 쓰여요. 채무를 모두 갚고 결산을 마치면 다시 매수할 수 있어요.
+552,문구,유지,파산 정산,,잔여 채무가 없어도 다음 결산이 필요하다는 예외를 설명한다.,src/data/recoveryCopy.ts,23,문구 주식 정리 뒤 남은 채무는 없어요. 다음 결산을 마치면 다시 매수할 수 있어요.
+553,문구,유지,채무 상환,,상환과 결산을 모두 마쳐야 매수할 수 있음을 표시한다.,src/data/recoveryCopy.ts,29,문구 채무를 모두 갚고 결산을 마치면 다시 매수할 수 있어요.
+554,문구,유지,채무 상환,,상환 뒤 남은 조건이 결산뿐임을 표시한다.,src/data/recoveryCopy.ts,30,문구 채무를 모두 갚았어요. 다음 결산을 마치면 다시 매수할 수 있어요.
+555,문구,유지,매수 재개,,제목의 매수 가능 상태와 본문의 실제 상환·결산 완료 사실이 다르다.,src/data/recoveryCopy.ts,32,문구 채무를 모두 갚고 결산을 마쳤어요.
+556,문구,유지,유예 해제,,부족 조건 중 하나가 해소된 사실을 알린다. 채무 전액 상환을 뜻하지 않는다.,src/data/recoveryCopy.ts,33,문구 이날 결산에서 미납 또는 순자산 부족이 해소됐어요.
+557,문구,유지,결산 저장,,저장 중인 상태와 확정을 구분해 중복 입력을 방지한다.,src/data/recoveryCopy.ts,43,문구 결산을 저장하고 있어요.
+558,문구,유지,결산 저장,,저장 실패와 재시도 필요성을 알리므로 남긴다.,src/data/recoveryCopy.ts,44,문구 결산을 저장하지 못했어요. 다시 확인해 주세요.
+559,문구,권장,일주일 절약,절약 시작 상태 명시,완료 창에 막연한 다짐 대신 일주일 절약의 시작과 적용 날짜를 표시한다. 일괄 입금으로 보이지 않게 한다.,src/data/recoveryCopy.ts,55,문구 지출을 줄이기로 했어요.
+560,문구,유지,경마장,,현금이 있어도 베팅이 막히는 원인과 관전 가능 여부를 알려 준다.,src/data/recoveryCopy.ts,57,문구 절약 기간에는 관전만 할 수 있어요.

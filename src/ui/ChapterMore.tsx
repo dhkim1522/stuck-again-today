@@ -18,7 +18,7 @@ import type { NewsEntry } from './news.ts';
 import { usePanelSound } from './panelSound.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
-import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
+import { ConfirmationPanel, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import { WardrobeShop, type WardrobeShopBrowse } from './WardrobeShop.tsx';
 import './chapter-more.css';
 
@@ -301,23 +301,25 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
     {exitOpen && stage && createPortal(
       <div className="event-layer set-layer exit-layer">
         <div className="scrim" aria-hidden="true" onClick={dismissExit} />
-        <Panel ref={exitDialog} className="modal set-confirm exit-confirm" role="dialog" aria-modal="true"
-          aria-labelledby={`${id}-exit-title`} aria-describedby={`${id}-exit-description`} tabIndex={-1}
-          aria-busy={exitState === 'saving'} onKeyDown={event => {
+        <ConfirmationPanel
+          ref={exitDialog}
+          className="exit-confirm"
+          idPrefix={`${id}-exit`}
+          title="게임에서 나가시겠어요?"
+          description="진행을 저장하고 로비로 돌아가요."
+          feedback={exitState === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
+          busy={exitState === 'saving'}
+          cancel={{ label: '계속하기', ref: cancelExit, onClick: dismissExit }}
+          confirm={{ label: '로비로 나가기', ref: confirmExit, onClick: leaveGame }}
+          tabIndex={-1}
+          onKeyDown={event => {
             if (event.key === 'Escape') {
               event.preventDefault();
               event.stopPropagation();
               dismissExit();
             } else keepTabInside(event.currentTarget, event.nativeEvent);
-          }}>
-          <h2 className="t14 title" id={`${id}-exit-title`}>게임에서 나가시겠어요?</h2>
-          <p className="t9 sub txt" id={`${id}-exit-description`}>진행을 저장하고 로비로 돌아가요.</p>
-          {exitState === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
-          <ActionRow>
-            <ActionButton ref={cancelExit} disabled={exitState === 'saving'} onClick={dismissExit}>계속하기</ActionButton>
-            <ActionButton ref={confirmExit} variant="primary" disabled={exitState === 'saving'} onClick={leaveGame}>로비로 나가기</ActionButton>
-          </ActionRow>
-        </Panel>
+          }}
+        />
       </div>, stage)}
   </>);
 }

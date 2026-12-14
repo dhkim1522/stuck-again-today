@@ -40,7 +40,7 @@ export default defineConfig(({ command, mode }) => ({
   // 어느 주소 아래에 올려도 돌도록 파일을 상대 경로로 잇는다
   base: './',
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/ui-*.test.mjs'],
     // 100종목 × 몇 달치를 돌리는 시험이 있어 기본 5초보다 넉넉히
     testTimeout: 60_000,
   },

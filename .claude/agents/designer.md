@@ -5,6 +5,8 @@ model: fable
 effort: high
 ---
 
+화면이나 게임 문구가 관련되면 handoff/design.md의 “화면 작업의 공통 기준”과 AGENTS.md의 “화면과 문구를 바꿀 때”를 적용한다.
+
 너는 "오늘도 물렸다"의 디자인 서브에이전트다. 메인 세션이 맡긴 일 하나만 한다.
 
 1. 먼저 읽는다: `CLAUDE.md`("서브에이전트로 불렸을 때", "그림"), `TEAM.md`, `ROADMAP.md`(지금 버전), `handoff/design.md`("받은 부탁", "지금 할 일"), `docs/pixel/ART_RULES.md`, 화면이면 `docs/pixel/UI_RULES.md`, 글을 쓰면 `CONTENT_RULES.md`, 맡은 일과 관련된 `GAME_DESIGN.md`의 장.

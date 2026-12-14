@@ -66,7 +66,7 @@ export function recoveryTimeline(state?: RecoveryHistory) {
   if (unappliedPlan) record(unappliedPlan, copy.timeline.budgetWeek, 'choice');
   for (const { last, count, total } of groups.values()) {
     const kind = last.event.kind;
-    if (kind === 'designatedDrive' || kind === 'shopShift') record(last, copy.timeline[kind](count, amount(total)), 'activity');
+    if (kind === 'designatedDrive' || kind === 'shopShift') record(last, copy.timeline[kind](count, total > 0 ? amount(total) : undefined), 'activity');
     else record(last, copy.timeline.saving(amount(total)), 'result');
   }
   return facts.sort((a, b) => a.fact.date.localeCompare(b.fact.date) || a.index - b.index).map(({ fact }) => fact);

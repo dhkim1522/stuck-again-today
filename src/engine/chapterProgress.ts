@@ -1,3 +1,4 @@
+import { validHourlyRecord } from './hourlyJobReceipt.ts';
 import { initializeRecovery, validRecoveryState } from './recovery.ts';
 import { isRecoveryLifeMarket, nextLifeMarket, sameMarket } from '../data/lifeMarkets.ts';
 import { RECOVERY } from '../data/recovery.ts';
@@ -104,6 +105,10 @@ function setup(v: unknown): v is ChapterSetup {
 
 function ledgerEntry(e: unknown) {
   if (!object(e) || !count(e.day) || !finite(e.minute)) return false;
+  if (e.startMinute !== undefined || e.elapsedMs !== undefined) {
+    return (e.kind === 'shopShift' || e.kind === 'designatedDrive') && Object.keys(e).length === 6 &&
+      validHourlyRecord(e.startMinute, e.elapsedMs, e.minute, e.amount);
+  }
   if (e.saved !== undefined && (e.kind !== 'living' || !count(e.saved))) return false;
   if (e.kind === 'shopShift' || e.kind === 'budgetWeek' || e.kind === 'recoveryAdjustment') {
     return Object.keys(e).length === 4 && (e.kind === 'shopShift' ? e.amount === RECOVERY.shiftPay :

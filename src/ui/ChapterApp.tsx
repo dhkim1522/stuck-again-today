@@ -27,7 +27,8 @@ type Screen = 'loading' | 'lobby' | 'intro' | 'playing' | 'transition' | 'ending
 function readyToFinish(game: Game): boolean {
   const deadline = game.life?.deadline;
   const at = now(game);
-  return !!deadline && !game.weekendVisit?.race && !game.designatedDrive && !game.confirmingDesignatedDrive &&
+  return !!deadline && !game.weekendVisit?.race && !game.activeSideJob && game.pendingShopDay === undefined &&
+    !game.designatedDrive && !game.confirmingDesignatedDrive &&
     compareTime(at, deadline) >= 0 && !unreadBankruptcyClose(game, at);
 }
 

@@ -2,6 +2,7 @@ import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../../src/data/time.ts';
+import { compareTime } from '../../../src/engine/clock.ts';
 import type { ChapterMarket } from '../../../src/engine/chapterProgress.ts';
 import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
@@ -195,6 +196,12 @@ export function registerVerifiedLives(on: RegisterRoute) {
       run.dinnerEvidenceChecked = true;
     }
     const received = row.pending_at ?? c.now;
+    // The two requests can have different transit times. The existing outbox retries
+    // temporary responses. Never credit the shift before server-observed time permits it.
+    if (input.kind === 'finishSideJob' && run.activeSideJob &&
+      compareTime(run.activeSideJob.at, input.at) === 0 && received < run.activeSideJob.started + input.elapsedMs) {
+      return json({ retry: true }, 429);
+    }
     checkClock(run, input, received);
     const at = 'at' in input ? input.at : run.clock;
     // Long real absences settle one day per request. Lock this exact input/time

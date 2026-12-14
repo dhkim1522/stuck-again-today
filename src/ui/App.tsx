@@ -12,13 +12,13 @@ import { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE } from '../data/lifeCards.ts
 import type { Wardrobe } from '../data/characterAppearance.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
-import type { SideJobKind } from '../data/sideJobs.ts';
+import { SIDE_JOBS, type SideJobKind } from '../data/sideJobs.ts';
+import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
 import type { SoundId } from '../data/sounds.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceChoice, RaceResult } from '../data/weekendRace.ts';
 import { budgetCoversRace, type RecoveryEvening as RecoveryAction } from '../engine/recovery.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
-import { designatedDriveReceipt } from '../engine/designatedDriver.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
@@ -56,7 +56,7 @@ import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
 import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
 import { canChooseRecoveryEvening, canReviewRecoveryClose, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
-import { DesignatedDriverReceipt } from './DesignatedDriver.tsx';
+import { SideJobCompletion } from './SideJobCompletion.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -73,7 +73,7 @@ import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
@@ -677,17 +677,23 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   firstMorning: boolean;
   onLobby: () => void | Promise<boolean>;
 }) {
-  const [driveReceipt, setDriveReceipt] = useState<ChoiceReceipt | undefined>(() =>
-    game.designatedDrive && designatedDriveReceipt(game.designatedDrive));
+  const [driveReceipt, setDriveReceipt] = useState(() => pendingDriveReceipt(game));
   const [shiftScene, setShiftScene] = useState<ShiftPresentation | undefined>(() => pendingSideJobScene(game));
   const [driveSaving, setDriveSaving] = useState(false);
   const [recoverySaving, setRecoverySaving] = useState(false);
   const [shopResultOpen, setShopResultOpen] = useState(false);
+  const startedSideJob = useRef(false);
+  const activeSideJob = game.activeSideJob;
+  const pendingShopDay = game.pendingShopDay;
+  const pendingShopResult = pendingShopDay === undefined ? undefined : sameEveningResult(game, { day: pendingShopDay, minute: 0 });
   const completedShiftSound = useRef<ShiftPresentation>(undefined);
-  const shiftBusy = !!(shiftScene || driveReceipt || driveSaving || recoverySaving || shopResultOpen);
+  const shiftBusy = !!(activeSideJob || shiftScene || driveReceipt || driveSaving || recoverySaving || shopResultOpen) ||
+    pendingShopDay !== undefined;
   const [t, setT] = useState<GameTime>(() => {
+    if (activeSideJob) return activeSideJob.from;
     if (shiftScene) return shiftScene.receipt.to;
     if (driveReceipt) return driveReceipt.to;
+    if (pendingShopDay !== undefined && pendingShopResult) return { day: pendingShopDay, minute: pendingShopResult.minute };
     const visit = game.weekendVisit;
     // 미확인 경주는 저장된 아침 거래일의 영수증부터 보여 준다.
     if (visit?.race) return { day: visit.from.day + 1, minute: TIME.wakeMinute };
@@ -718,7 +724,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     return () => document.removeEventListener('visibilitychange', vis);
   }, [game]);
   const [away, setAway] = useState<Away | null>(() =>
-    shiftScene || driveReceipt ? null : weekendAwayFor(game, t) ??
+    shiftBusy ? null : weekendAwayFor(game, t) ??
       (game.lastSeen && isAway(game.lastSeen.at, t) ? { from: game.lastSeen.at, fromTotal: game.lastSeen.total } : null),
   );
   const [weekendDay, setWeekendDay] = useState<number | null>(null);
@@ -983,8 +989,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const eveningFocus = useRef<'entry' | 'sleep' | null>(null);
   const { cue: playEveningCue, stop: stopEveningCue } = usePanelSound();
   useLayoutEffect(() => {
-    if (!eveningRequested || driveReceipt || shiftScene) stopEveningCue();
-  }, [eveningRequested, driveReceipt, shiftScene, stopEveningCue]);
+    if (!eveningRequested || activeSideJob || driveReceipt || shiftScene) stopEveningCue();
+  }, [eveningRequested, activeSideJob, driveReceipt, shiftScene, stopEveningCue]);
   const playReceiptCompletion = useCallback((receipt: ChoiceReceipt, completion?: RecoveryCompletion) => {
     if (completion) playEveningCue(completion.cue);
     if (receipt.cash > 0) {
@@ -1001,16 +1007,18 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const [settle, setSettle] = useState<DayRecord | null>(null);
   const audioKey = `${audioRunId ?? game.account.startDay}:${game.life?.chapter ?? 0}`;
   const playShiftCompletion = useCallback((kind: SideJobKind, receipt: ChoiceReceipt) => {
-    if (kind === 'designatedDrive') play('income');
+    if (kind === 'designatedDrive') {
+      if (receipt.cash > 0) play('income');
+    }
     else playReceiptCompletion(receipt, { cue: 'shopClose', incomeKey: `recovery-work:${audioKey}:${receipt.to.day}` });
   }, [audioKey, playReceiptCompletion]);
   useLayoutEffect(() => {
     // 장면 도중 다시 열기에서도 이미 확정된 수입의 소리를 다시 내지 않는다.
-    if (shiftScene || !completedShiftSound.current) return;
+    if (activeSideJob || shiftScene || !completedShiftSound.current) return;
     const { kind, receipt } = completedShiftSound.current;
     completedShiftSound.current = undefined;
-    playShiftCompletion(kind, receipt);
-  }, [driveReceipt, shopResultOpen, shiftScene, playShiftCompletion]);
+    if (!document.hidden) playShiftCompletion(kind, receipt);
+  }, [activeSideJob, driveReceipt, pendingShopDay, shopResultOpen, shiftScene, playShiftCompletion]);
   const finishShiftScene = useCallback(() => {
     if (!shiftScene) return;
     if (!shiftScene.elapsedMs) completedShiftSound.current = shiftScene;
@@ -1087,7 +1095,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   }, [game]);
   useEffect(() => {
     const visibility = () => {
-      if (raceOpen || raceSummaryOpen || shiftBusy || deciding.current || game.designatedDrive || pendingSideJobScene(game)) return;
+      if (raceOpen || raceSummaryOpen || shiftBusy || deciding.current || game.activeSideJob || game.designatedDrive || pendingSideJobScene(game)) return;
       if (document.hidden) {
         save(game);
         return;
@@ -1500,8 +1508,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const recoveryActions = freeEvening ? eveningOptions.filter(action => canChooseRecoveryEvening(game, t, action)) : [];
   const eveningActions: readonly EveningAction[] = canDrive ? ['designatedDrive', ...recoveryActions] : recoveryActions;
   const recoveryResult = (freeEvening || eveningRequested && canSleep) ? sameEveningResult(game, t) : undefined;
+  const shopResult = !eveningPending && recoveryResult?.kind === 'shopShift' ? recoveryResult : undefined;
   const eveningAvailable = chapterEdition && (eveningActions.length > 0 || !!recoveryResult);
-  const eveningOpen = eveningRequested && canSleep && (eveningAvailable || eveningPending) && !choice && !driveReceipt && !shiftScene;
+  const eveningOpen = eveningRequested && canSleep && (eveningAvailable || eveningPending) &&
+    !choice && !driveReceipt && !shiftScene && !activeSideJob && pendingShopDay === undefined;
+  const shownShopResult = pendingShopResult ?? (eveningOpen ? shopResult : undefined);
   useLayoutEffect(() => {
     if (eveningDay === null || eveningPending || choice || shiftScene || eveningOpen) return;
     if (canSleep && !sceneBusy) eveningFocus.current = 'sleep';
@@ -1841,25 +1852,23 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (canChooseWeekend(game, at) || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
   };
-  const takeDesignatedDrive = async () => {
-    if (!canDrive || !game.commands || driveSaving || deciding.current || decidingStory.current || document.hidden) return;
+  const takeSideJob = async (kind: SideJobKind) => {
+    if (!eveningActions.includes(kind) || !game.commands || deciding.current || decidingStory.current || document.hidden) return;
+    const setSaving = kind === 'designatedDrive' ? setDriveSaving : setRecoverySaving;
     deciding.current = true;
-    setDriveSaving(true);
+    setSaving(true);
+    startedSideJob.current = true;
     try {
-      const animated = !reducedMotion();
-      const receipt = await game.commands.drive(t.day, animated);
-      if (!receipt) {
+      if (!await game.commands.beginSideJob(kind, t.day) || !game.activeSideJob) {
+        startedSideJob.current = false;
         setT(tick(game));
         return;
       }
       setEveningDay(null);
-      setT(receipt.to);
-      if (animated) setShiftScene({ kind: 'designatedDrive', receipt });
-      else completedShiftSound.current = { kind: 'designatedDrive', receipt };
-      setDriveReceipt(receipt);
+      setT(game.activeSideJob.from);
     } finally {
       deciding.current = false;
-      setDriveSaving(false);
+      setSaving(false);
     }
   };
   const confirmDesignatedDrive = async () => {
@@ -2055,27 +2064,49 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       deciding.current = false;
     }
   };
-  const takeRecoveryEvening = async (action: RecoveryAction) => {
+  const finishActiveSideJob = async (elapsedMs: number) => {
+    if (!activeSideJob || !game.commands) return;
+    const receipt = await game.commands.finishSideJob(elapsedMs);
+    if (!receipt) return;
+    const { kind } = activeSideJob;
+    startedSideJob.current = false;
+    completedShiftSound.current = { kind, receipt };
+    recordReceiptTime(receipt);
+    if (kind === 'designatedDrive') setDriveReceipt(receipt);
+  };
+  const confirmShopShift = async () => {
+    if (deciding.current) return;
+    if (pendingShopDay !== undefined) {
+      if (!game.commands || document.hidden) return;
+      deciding.current = true;
+      setRecoverySaving(true);
+      try {
+        if (!await game.commands.confirmShop()) return;
+      } finally {
+        deciding.current = false;
+        setRecoverySaving(false);
+      }
+    }
+    if (pendingShopDay !== undefined || shopResultOpen) {
+      restoreSleepFocus.current = true;
+      setShopResultOpen(false);
+      returnToCurrentTime();
+    } else {
+      eveningFocus.current = 'sleep';
+    }
+    setEveningDay(null);
+  };
+  const takeRecoveryEvening = async (action: 'budgetWeek') => {
     if (deciding.current || decidingStory.current || document.hidden || !game.commands || !recoveryActions.includes(action)) return;
     deciding.current = true;
     setRecoverySaving(true);
     try {
-      const animated = action === 'shopShift' && !reducedMotion();
-      const receipt = await game.commands.recoveryEvening(t.day, action, animated);
+      const receipt = await game.commands.recoveryEvening(t.day, action);
       if (!receipt) {
         setT(tick(game));
         return;
       }
-      if (action === 'shopShift') {
-        recordReceiptTime(receipt);
-        if (animated) setShiftScene({ kind: action, receipt });
-        else {
-          setShopResultOpen(true);
-          completedShiftSound.current = { kind: action, receipt };
-        }
-      } else {
-        showReceipt(receipt, { cue: 'savingPlan', incomeKey: `recovery-work:${audioKey}:${receipt.to.day}` });
-      }
+      showReceipt(receipt, { cue: 'savingPlan', incomeKey: `recovery-work:${audioKey}:${receipt.to.day}` });
     } finally {
       deciding.current = false;
       setRecoverySaving(false);
@@ -2610,23 +2641,26 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       )}
       </div>
       {raceSummaryOpen && backView}
-      {eveningOpen && <EveningLife actions={eveningActions} time={t} planStart={game.world.calendar.epochDayOf(t.day) + 1}
-        result={recoveryResult} budgetStart={game.account.recovery?.budgetStart} pending={eveningPending}
-        onStart={action => void (action === 'designatedDrive' ? takeDesignatedDrive() : takeRecoveryEvening(action))}
-        onClose={completed => {
-          if (shopResultOpen) {
-            restoreSleepFocus.current = true;
-            setShopResultOpen(false);
-            returnToCurrentTime();
-          } else {
+      {shownShopResult && !shiftScene && <SideJobCompletion kind="shopShift" amount={shownShopResult.amount} minute={shownShopResult.minute}
+        minutes={shownShopResult.elapsedMs === undefined ? SIDE_JOBS.shopShift.minutes : shownShopResult.elapsedMs * SIDE_JOB_WAGES.gameMinutesPerSecond / 1_000}
+        pending={pendingShopDay !== undefined && recoverySaving} onConfirm={() => void confirmShopShift()} />}
+      {eveningOpen && !shownShopResult && (
+        <EveningLife actions={eveningActions} time={t} planStart={game.world.calendar.epochDayOf(t.day) + 1}
+          budgetComplete={recoveryResult?.kind === 'budgetWeek'} budgetStart={game.account.recovery?.budgetStart}
+          pending={eveningPending} onStart={action => void (action === 'budgetWeek' ? takeRecoveryEvening(action) : takeSideJob(action))}
+          onClose={completed => {
             eveningFocus.current = completed ? 'sleep' : 'entry';
-          }
-          setEveningDay(null);
-        }} />}
-      {shiftScene && <ShiftScene kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
+            setEveningDay(null);
+          }} />
+      )}
+      {activeSideJob && game.commands && <ShiftScene key={activeSideJob.kind} active={activeSideJob} kind={activeSideJob.kind}
+        rain={cond.weather === 'rain'} date={dateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
+        playStartSound={startedSideJob.current} onCheckpoint={game.commands.checkpointSideJob} onClockOut={finishActiveSideJob} />}
+      {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
         date={dateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
       {driveReceipt && !shiftScene &&
-        <DesignatedDriverReceipt receipt={driveReceipt} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}
+        <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
+          minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}
       {storyOpen && openedStory && <BlindDateCard key={story!} card={openedStory} pending={pendingStory} cash={game.account.cash} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard

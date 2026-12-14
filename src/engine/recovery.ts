@@ -1,3 +1,4 @@
+import { validHourlyRecord } from './hourlyJobReceipt.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { isRecoveryLifeMarket } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
@@ -18,6 +19,8 @@ export interface RecoveryEvent {
   date: string;
   minute: number;
   amount: number;
+  startMinute?: number;
+  elapsedMs?: number;
   before?: number;
   liquidated?: number;
   adjusted?: number;
@@ -199,16 +202,20 @@ export function validRecoveryState(value: unknown): value is RecoveryState {
         !Number.isFinite(e.minute) || e.minute < TIME.wakeMinute || e.minute >= TIME.forcedSleepMinute ||
         !Number.isSafeInteger(e.amount)) return false;
     if (e.age < earlierAge || (e.date === earlierDate && e.minute < earlierMinute)) return false;
+    const hourly = e.startMinute !== undefined || e.elapsedMs !== undefined;
+    if (hourly && ((e.kind !== 'shopShift' && e.kind !== 'designatedDrive') ||
+        !validHourlyRecord(e.startMinute, e.elapsedMs, e.minute, e.amount))) return false;
     if (e.kind === 'budgetWeek' || e.kind === 'shopShift' || e.kind === 'designatedDrive') {
       const duration = e.kind === 'budgetWeek' ? RECOVERY.budgetMinutes :
         e.kind === 'shopShift' ? RECOVERY.shiftMinutes : DESIGNATED_DRIVER.minutes;
-      const start = e.minute - duration;
+      const start = hourly ? e.startMinute! : e.minute - duration;
       if (start < TIME.afterClose || start >= RECOVERY.eveningCutoff || eveningDate === e.date) return false;
       eveningDate = e.date;
     }
     earlierMinute = e.minute;
     earlierAge = e.age;
     const keys = ['kind', 'date', 'minute', 'age', 'amount'];
+    if (hourly) keys.push('startMinute', 'elapsedMs');
     if (e.kind === 'bankrupt') keys.push('before', 'liquidated', 'adjusted');
     if (!Object.keys(e).every(key => keys.includes(key))) return false;
     earlierDate = e.date;
@@ -237,7 +244,7 @@ export function validRecoveryState(value: unknown): value is RecoveryState {
         firstRebuy = true;
         break;
       case 'shopShift':
-        if (e.age !== 67 || e.amount !== RECOVERY.shiftPay) return false;
+        if (e.age !== 67 || !hourly && e.amount !== RECOVERY.shiftPay) return false;
         shifts++;
         break;
       case 'saving':
@@ -252,7 +259,7 @@ export function validRecoveryState(value: unknown): value is RecoveryState {
         budgetAllowance = RECOVERY.budgetDays * RECOVERY.dailySaving;
         break;
       case 'designatedDrive':
-        if (e.age === 67 || e.amount !== DESIGNATED_DRIVER.pay) return false;
+        if (e.age === 67 || !hourly && e.amount !== DESIGNATED_DRIVER.pay) return false;
         break;
     }
   }

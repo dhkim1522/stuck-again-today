@@ -160,3 +160,25 @@ it('가게 장면의 미래 시계만 재접속에 이어지고, 절약은 같�
   expect(game.clock.real).toBe(real);
   expect(pendingSideJobScene(game)).toBeUndefined();
 });
+
+it.each([[59, 0], [119, 20_000], [120, 40_000], [239, 60_000]])('가게에서 %i분 일한 날짜와 %i원만 저장하고 확인을 복구한다', async (minutes, cash) => {
+  const { game, write, evening, firstDay } = recoverySession(2_000_000);
+  const at = evening(firstDay);
+  at.minute += 1.9;
+  game.seen.push(`settle:${firstDay}`);
+  expect(await game.commands!.beginSideJob('shopShift', firstDay)).toBe(true);
+  const receipt = await game.commands!.finishSideJob(minutes * 125);
+  expect(receipt).toMatchObject({ minutes, cash, to: { day: firstDay, minute: 1201 + minutes } });
+  expect(game.account.recovery!.shifts).toBe(1);
+  expect(game.pendingShopDay).toBe(firstDay);
+  const { isChapterProgress } = await import('../engine/chapterProgress.ts');
+  expect(isChapterProgress(write.mock.lastCall![1])).toBe(true);
+  expect(sameEveningResult(game, receipt!.to)).toMatchObject({ kind: 'shopShift', amount: cash, elapsedMs: minutes * 125 });
+  if (!cash) {
+    const { recoveryMorning } = await import('./recoveryPlay.ts');
+    expect(recoveryMorning(game, { day: firstDay + 1, minute: 420 })).toBeUndefined();
+  }
+  expect(await game.commands!.confirmShop()).toBe(true);
+  expect(game.pendingShopDay).toBeUndefined();
+  expect(await game.commands!.beginSideJob('shopShift', firstDay)).toBe(false);
+});

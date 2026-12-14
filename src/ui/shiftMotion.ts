@@ -1,4 +1,5 @@
 import type { SideJobKind } from '../data/sideJobs.ts';
+import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
 import { advance } from '../engine/clock.ts';
 import type { ChoiceReceipt } from './game.ts';
 
@@ -12,6 +13,15 @@ export function shiftFrame(elapsedMs: number, durationMs: number, receipt: Pick<
   const minute = done ? receipt.to.minute
     : advance(receipt.from, Math.floor(elapsed / durationMs * receipt.minutes)).minute;
   return { done, index, minute };
+}
+
+export function hourlyShiftFrame(elapsedMs: number, fromMinute: number, durationMs: number) {
+  const elapsed = Math.min(elapsedMs, durationMs);
+  return {
+    done: elapsed === durationMs,
+    index: Math.floor(elapsed * FPS / 1_000),
+    minute: fromMinute + Math.floor(elapsed * SIDE_JOB_WAGES.gameMinutesPerSecond / 1_000),
+  };
 }
 
 export function paintShift(ctx: CanvasRenderingContext2D, kind: SideJobKind, rain: boolean, index: number, durationMs: number): void {
@@ -120,7 +130,7 @@ function drawShop(ctx: CanvasRenderingContext2D, seconds: number, duration: numb
   }
   ctx.restore();
 
-  const closeAt = duration - 3;
+  const closeAt = Math.max(0, duration - 3);
   drawBroom(ctx, Math.min(seconds, closeAt));
 
   // 가게 안쪽 조명만 내리고 유리문 밖의 밤거리는 그대로 둔다.

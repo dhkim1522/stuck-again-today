@@ -1,3 +1,6 @@
+import { designatedDriveReceipt } from '../engine/designatedDriver.ts';
+import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
+import type { ActiveSideJob } from '../engine/hourlySideJob.ts';
 // 화면과 엔진 사이: 세계, 내 계좌, 게임 시계, 브라우저 저장.
 //
 // 게임 시계는 저장하지 않고 계산한다: 마지막으로 맞춘 (게임 시각, 현실 시각) + 그사이 흐른 현실 시간 × 배속.
@@ -122,6 +125,9 @@ export interface Game {
   unreadRecoveryClose?: DayRecord;
   /** Departure of the completed drive whose receipt is still open. */
   designatedDrive?: GameTime;
+  activeSideJob?: ActiveSideJob;
+  pendingShopDay?: number;
+  pendingDriveElapsedMs?: number;
   confirmingDesignatedDrive?: boolean;
   recordTime?: (input: import('../engine/lifeVerification.ts').LifeInput) => void;
   commands?: GameCommands;
@@ -545,7 +551,7 @@ export function restoreSave(data: string): Game | null {
 export function playState(g: Game) {
   // 감는 중이면 지금 감긴 자리까지 (창을 닫으면 거기서 평소 배속으로 이어진다)
   const clock = g.ff ? { ...g.clock, game: now(g), real: Date.now() } : g.clock;
-  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival, designatedDrive: g.designatedDrive, unreadRecoveryClose: g.unreadRecoveryClose };
+  return { name: g.name, clock, seen: g.seen, lastSeen: g.lastSeen, weekendVisit: g.weekendVisit, guide: g.guide, notify: g.notify, dex: g.dex, moments: g.moments, momentShots: g.momentShots, note: g.note, calls: g.calls, firstDayPhase: g.firstDayPhase, breaking: g.breaking, dailyArrival: g.dailyArrival, designatedDrive: g.designatedDrive, activeSideJob: g.activeSideJob, pendingShopDay: g.pendingShopDay, pendingDriveElapsedMs: g.pendingDriveElapsedMs, unreadRecoveryClose: g.unreadRecoveryClose };
 }
 
 export function saveData(g: Game): string {
@@ -602,13 +608,19 @@ export function markSeen(g: Game, id: string): void {
   save(g);
 }
 
-/** 부업 도착 기록과 미래의 시계 기준으로 새로 열린 화면에서 남은 장면을 찾는다. */
+export function pendingDriveReceipt(g: Pick<Game, 'designatedDrive' | 'pendingDriveElapsedMs'>): ChoiceReceipt | undefined {
+  const from = g.designatedDrive;
+  if (!from) return;
+  return g.pendingDriveElapsedMs !== undefined ? hourlyJobReceipt(from, g.pendingDriveElapsedMs) : designatedDriveReceipt(from);
+}
+
+/** 구판에서 정산을 마치고 남은 장면을 복구한다. */
 export function pendingSideJobScene(g: Game, real = Date.now()) {
   const remaining = g.clock.real - real;
   if (!g.life || remaining <= 0 || remaining > SIDE_JOBS.designatedDrive.sceneMs) return;
   const to = g.clock.game;
   const entry = g.account.ledger.find(entry => (entry.kind === 'designatedDrive' || entry.kind === 'shopShift') &&
-    compareTime(entry, to) === 0 && entry.amount === SIDE_JOBS[entry.kind].pay);
+    entry.elapsedMs === undefined && compareTime(entry, to) === 0 && entry.amount === SIDE_JOBS[entry.kind].pay);
   if (entry?.kind !== 'shopShift' && (entry?.kind !== 'designatedDrive' || !g.designatedDrive)) return;
   const { minutes, sceneMs } = SIDE_JOBS[entry.kind];
   const from = { day: to.day, minute: to.minute - minutes };
@@ -617,6 +629,7 @@ export function pendingSideJobScene(g: Game, real = Date.now()) {
 
 /** 지금 게임 시각 */
 export function now(g: Game, realMs = Date.now()): GameTime {
+  if (g.activeSideJob) return g.clock.game;
   if (g.ff) return capTime(g, ffAt(g.ff, realMs));
   if (frozenAt != null) {
     const at = { day: g.clock.game.day, minute: frozenAt + devWorkSkip };
@@ -698,7 +711,7 @@ export function setFirstDayPhase(g: Game, phase: FirstDayPhase | undefined, minu
 }
 
 export function setSpeed(g: Game, speed: number): void {
-  if (pendingSideJobScene(g)) return;
+  if (g.activeSideJob || pendingSideJobScene(g)) return;
   endFastForward(g);
   const real = Date.now();
   const t = now(g, real);
@@ -710,6 +723,7 @@ export function setSpeed(g: Game, speed: number): void {
 
 /** 다음 소식까지 감기를 시작한다: 지금에서 to(같은 날)까지 현실 ms 동안 (fastForward.ts가 to와 ms를 고른다) */
 export function startFastForward(g: Game, to: GameTime, ms: number, freeze?: number): void {
+  if (g.activeSideJob) return;
   endFastForward(g);
   const from = now(g);
   if (to.day !== from.day || to.minute <= from.minute) return;
@@ -796,7 +810,7 @@ export function canChooseWeekend(g: Game, t: GameTime): boolean {
 
 /** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace; weekendAppointment?: boolean }): GameTime | undefined {
-  if (pendingSideJobScene(g)) return;
+  if (g.activeSideJob || pendingSideJobScene(g)) return;
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
   const next = capTime(g, sleep(t));

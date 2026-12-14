@@ -88,3 +88,32 @@ it.each([
     expect(reopened.clock).toEqual({ day: to.day + 1, minute: TIME.wakeMinute });
     expect(reopened.real).toBe(received + 30_000);
   });
+
+it.each([['designatedDrive', 1], ['shopShift', 5]] as const)('%s 출퇴근을 분 단위로 재생하고 일찍 보낸 퇴근·금액·중복을 거절한다', (job, chapter) => {
+  const definition = recoveryLifeMarkets[chapter - 1]!;
+  const { world, entryDay } = openChapterMarket(definition, HOLIDAYS);
+  const run = freshLife(chapter, undefined, definition);
+  run.account.retired = chapter === 5;
+  applyLifeInput(run, { kind: 'start', speed: 2, msPerMinute: 1000 }, world, 0);
+  const at = { day: entryDay + 4, minute: TIME.afterClose + 1.75 };
+  const received = ((at.day - run.clock.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + at.minute - run.clock.minute) * 500;
+  const begin = { kind: 'beginSideJob', job, at } as const;
+  const finish = { kind: 'finishSideJob', elapsedMs: 239 * 125, at } as const;
+  expect(validInput(begin)).toBe(true);
+  expect(validInput(finish)).toBe(true);
+  expect(validInput({ ...finish, cash: 80_000 })).toBe(false);
+  expect(validInput({ ...finish, elapsedMs: finish.elapsedMs + 1 })).toBe(false);
+  checkClock(run, begin, received);
+  applyLifeInput(run, begin, world, received);
+  const cash = run.account.cash;
+  expect(() => checkClock(run, { kind: 'sleep', at }, received)).toThrow();
+  expect(() => checkClock(run, finish, received + finish.elapsedMs - 5)).toThrow();
+  const retiredAt = received + finish.elapsedMs + 5_000;
+  checkClock(run, finish, retiredAt);
+  applyLifeInput(run, finish, world, retiredAt);
+  expect(run.clock).toEqual({ day: at.day, minute: 1440 });
+  expect(run.account.cash).toBe(cash + 60_000);
+  expect(run.account.recovery?.events.at(-1)).toMatchObject({ kind: job, amount: 60_000, minute: 1440, elapsedMs: finish.elapsedMs });
+  expect(() => checkClock(run, finish, retiredAt)).toThrow();
+  checkClock(run, { kind: 'sleep', at: run.clock }, retiredAt);
+});

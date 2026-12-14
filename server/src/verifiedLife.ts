@@ -6,7 +6,9 @@ import { MILESTONES } from '../../src/data/milestones.ts';
 import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../../src/data/romanceStoryCopy.ts';
 import { wardrobeShopItem, type WardrobeShopItemId } from '../../src/data/wardrobeShop.ts';
 import { purchaseWardrobeItem } from '../../src/engine/wardrobePurchase.ts';
-import { SIDE_JOBS } from '../../src/data/sideJobs.ts';
+import { hourlyJobReceipt } from '../../src/engine/hourlyJobReceipt.ts';
+import { canStartHourlyJob, completeHourlyJob } from '../../src/engine/hourlySideJob.ts';
+import { SIDE_JOBS, type SideJobKind } from '../../src/data/sideJobs.ts';
 import { TIME } from '../../src/data/time.ts';
 import { nextDailyStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
@@ -35,6 +37,7 @@ export interface VerifiedLife {
   stories: string[];
   dinnerEvidenceChecked?: true;
   ownedWardrobe?: readonly WardrobeShopItemId[];
+  activeSideJob?: { kind: SideJobKind; at: GameTime; started: number };
   clock: GameTime;
   real: number;
   speed: number;
@@ -85,6 +88,9 @@ export function validInput(v: unknown): v is LifeInput {
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
     case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
+    case 'beginSideJob': return fields('job') && (v.job === 'designatedDrive' || v.job === 'shopShift');
+    case 'finishSideJob': return fields('elapsedMs') && typeof v.elapsedMs === 'number' &&
+      Number.isSafeInteger(v.elapsedMs) && !!hourlyJobReceipt(at as unknown as GameTime, v.elapsedMs);
     case 'designatedDrive': case 'shopShift': return fields() || fields('animated') && v.animated === true;
     case 'clockUpgrade': case 'skip': case 'work': case 'recoveryClose': case 'budgetWeek': return fields();
     case 'buy': case 'sell': return fields('stock', 'qty') && id(v.stock) && Number.isSafeInteger(v.qty) && Number(v.qty) > 0;
@@ -121,6 +127,13 @@ export function checkClock(run: VerifiedLife, input: LifeInput, now: number) {
     return;
   }
   if (run.phase !== 'playing') reject();
+  if (input.kind === 'finishSideJob') {
+    const active = run.activeSideJob;
+    if (!active || compareTime(active.at, input.at) !== 0 || !hourlyJobReceipt(active.at, input.elapsedMs) ||
+      now < active.started + input.elapsedMs) reject();
+    return;
+  }
+  if (run.activeSideJob) reject();
   const deadline = verifiedLifeDeadline(run);
   const at = input.at;
   if (compareTime(at, run.account.at) < 0 || compareTime(at, deadline) > 0) reject();
@@ -288,6 +301,20 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (!confirmRecoveryClose(a, world, at)) return reject();
       break;
     }
+    case 'beginSideJob': {
+      if (run.activeSideJob || !canStartHourlyJob(a, world, at, deadline, input.job)) return reject();
+      run.activeSideJob = { kind: input.job, at, started: now };
+      break;
+    }
+    case 'finishSideJob': {
+      const active = run.activeSideJob;
+      if (!active || compareTime(active.at, at) !== 0 || now < active.started + input.elapsedMs) return reject();
+      const receipt = completeHourlyJob(a, world, at, deadline, active.kind, input.elapsedMs);
+      if (!receipt) return reject();
+      to = receipt.to;
+      delete run.activeSideJob;
+      break;
+    }
     case 'shopShift': case 'budgetWeek': {
       const receipt = completeRecoveryEvening(a, world, at, deadline, input.kind);
       if (!receipt) return reject();
@@ -315,11 +342,11 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   sync(a, world, to);
   if (selectedWeekend && to.day > at.day) run.stories.push(...declinedRomanceWeekends(bundle(), at).map(result => result.id));
   recordMissed(to);
-  if (compareTime(to, at) || nextSpeed !== run.speed) {
+  if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;
     const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated
       ? SIDE_JOBS[input.kind].sceneMs : 0;
-    run.real = inputReal + sideJobSceneMs;
+    run.real = input.kind === 'finishSideJob' ? now : inputReal + sideJobSceneMs;
     run.speed = nextSpeed;
   }
   return run;

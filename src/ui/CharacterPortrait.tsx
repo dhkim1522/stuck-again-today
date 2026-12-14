@@ -28,7 +28,7 @@ import brickBucketHat from '../assets/wardrobe/layers/portrait/accessory-brick-b
 import yellowCheckScarf from '../assets/wardrobe/layers/portrait/accessory-yellow-check-scarf.webp';
 import tear from '../assets/wardrobe/portraits/tear.png';
 import { characterAgeArt } from './characterAgeArt.ts';
-import { wardrobeLabel } from './WardrobeOptions.tsx';
+import { wardrobeLabel } from './wardrobeOptions.ts';
 import './character-portrait.css';
 
 const BOTTOMS: Record<Wardrobe['bottom'], string> = {

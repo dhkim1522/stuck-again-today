@@ -4,6 +4,9 @@
   --reading-body: max(1.125rem, calc(1rem * var(--reading-scale, 1)));
   --reading-item: max(1.0625rem, calc(.9375rem * var(--reading-scale, 1)));
   --reading-meta: max(.9375rem, calc(.875rem * var(--reading-scale, 1)));
+  --reading-compact-item: calc(.9375rem * var(--reading-scale, 1));
+  --reading-compact-meta: calc(.875rem * var(--reading-scale, 1));
+  --reading-caption: calc(.75rem * var(--reading-scale, 1));
   --reading-amount: max(1.75rem, calc(1.5rem * var(--reading-scale, 1)));
   /* 변환 전 소수점 반올림 뒤에도 보이는 높이가 44px 이상이어야 한다. */
   --reading-touch: max(44px, calc(var(--touch-size, 44px) + .125px));

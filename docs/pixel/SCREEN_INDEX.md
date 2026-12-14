@@ -9,13 +9,13 @@
 | 어디서 무엇을 하는가 | 유형과 이어지는 행동 | 구현 | 배치 |
 |---|---|---|---|
 | 시작과 이어하기 | 목록·확인. 기록 선택, 새로 시작, 이름 입력, 실패 시 재시도 | `ChapterApp.tsx` · `App.tsx` | `lobby.css` · `chapterJourney.css` |
-| 외형 고르기 | 목록·상세. 착장 미리보기 → 확정 | `CharacterSetup.tsx` · `LobbyWardrobe.tsx` · `WardrobeOptions.tsx` | `character-setup.css` · `wardrobe-options.css` |
+| 새 게임의 내 모습 | 목록·상세. 착장 미리보기 → 시작하기 | `CharacterSetup.tsx` · `CharacterWardrobe.tsx` · `CharacterPortrait.tsx` · `LobbyWardrobe.tsx` | `character-setup.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 첫 출근과 도움말 | 진행·알림. 장면 → 실제 조작 | `Opening.tsx` · `FirstDayCoach.tsx` · `GuideNote.tsx` | `onboard.css` |
 | 하루 장면과 시간 | 진행·알림. 오늘 할 일 → 시계와 다음 행동 | `App.tsx` · `DailyAttention.tsx` · `SpeedSeg.tsx` | `daily-play.css` · `hud-controls.css` |
 | 메뉴와 설정 | 목록·확인. 탭, 게임 나가기, 취소 시 원래 조작으로 복귀 | `ChapterMore.tsx` · `Settings.tsx` | `chapter-more.css` · `settings.css` |
 | 일정과 랭킹 | 목록·상세. 약속·발표, 자산 순위와 기록 | `ChapterSchedule.tsx` · `ChapterRanking.tsx` | `chapter-more.css` · `chapterRanking.css` |
-| 내 정보와 옷장 | 상세·목록. 착용 → 저장 또는 취소 | `CharacterInfo.tsx` · `CharacterPortrait.tsx` · `CharacterWardrobe.tsx` | `character-info.css` · `character-portrait.css` · `character-wardrobe.css` |
-| 상점 | 목록·상세·확인·결과. 상품 → 구매 → 옷장 | `WardrobeShop.tsx` · `WardrobeItemImage.tsx` | `wardrobe-shop.css` |
+| 내 정보와 내 모습 | 상세·목록. 착용 → 저장 → 닫기 | `CharacterInfo.tsx` · `CharacterPortrait.tsx` · `CharacterWardrobe.tsx` | `character-info.css` · `character-portrait.css` · `character-wardrobe.css` · `wardrobe-options.css` |
+| 상점 | 목록·상세·확인·결과. 상품 → 구매 → 내 모습 | `WardrobeShop.tsx` · `WardrobeItemImage.tsx` | `wardrobe-shop.css` |
 | 주식 열기 | 목록·상세. 내 주식·발견·뉴스 → 종목·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` | `investment-readability.css` |
 | 종목과 주문 | 상세·확인·결과. 차트 → 주문 → 체결 또는 거절, 신용과 상환 | `StockDetail.tsx` · `StockChart.tsx` · `CreditView.tsx` | `stock-chart.css` · `broker-trade.css` |
 | 기업 발표와 속보 | 알림·이벤트. 발표 표식·상단 배너 → 기사·종목 | `AnnouncementMarker.tsx` · `CompanyAnnouncement.tsx` · `EventModal.tsx` | `company-announcement.css` · `event-layout.css` |

@@ -4,7 +4,7 @@ const DEFAULT_LOOK = { hair: 'black', outfit: 'puffer', bottom: 'jeans', accesso
 const SLOT_LABEL = { hair: '머리', outfit: '상의', bottom: '하의', accessory: '액세서리' };
 const MOOD_POSITION = { 'very-happy': '0%', happy: '25%', calm: '50%', sad: '75%', 'very-sad': '100%' };
 const INFO = '.character-info-portrait .character-portrait';
-const CLOSET = '.chapter-more[aria-label="옷장"]';
+const CLOSET = '.chapter-more[aria-label="내 모습"]';
 const LOBBY = '.lobby-wardrobe';
 
 async function inspectLook(selector) {
@@ -86,9 +86,9 @@ async function leaveToLobby(tap) {
 
 export async function selectWardrobeSlot(chrome, tap, slot) {
   const tab = `${CLOSET} [data-wardrobe-slot="${slot}"]`;
-  if (await chrome.eval(`document.querySelector('${tab}')?.ariaPressed === 'true'`)) return;
+  if (await chrome.eval(`document.querySelector('${tab}')?.ariaSelected === 'true'`)) return;
   await tap(SLOT_LABEL[slot], `${CLOSET} .character-wardrobe`);
-  assert.equal(await chrome.eval(`document.querySelector('${tab}')?.ariaPressed`), 'true');
+  assert.equal(await chrome.eval(`document.querySelector('${tab}')?.ariaSelected`), 'true');
 }
 
 async function selectWardrobeItem(chrome, tap, slot, id, label) {
@@ -110,7 +110,7 @@ export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dis
     bottom: 'slacks',
   };
   const openInfo = () => tap('메뉴', '.hud', () => dismissIntervening(true));
-  const openCloset = () => tap(age === 29 ? '옷장 열기' : '옷장', '.character-info-content');
+  const openCloset = () => tap('내 모습', '.character-info-content');
   const choose = (slot, id, label) => selectWardrobeItem(chrome, tap, slot, id, label);
   const preview = `${CLOSET} .character-portrait`;
 
@@ -128,9 +128,9 @@ export async function checkPlayingAge({ chrome, tap, poll, progress, reload, dis
   }, reason);
   await waitForWardrobe(previewLook, `${age}세 옷장을 닫기 전에 착용 기록 저장`);
   await shot(`${age}-wardrobe-preview`);
-  await tap('옷장 닫기', CLOSET);
+  await tap('닫기', `${CLOSET} .character-wardrobe-footer`);
   await checkLook(chrome, poll, INFO, age, previewLook);
-  assert.deepEqual((await progress()).wardrobe, previewLook, `${age}세 X로 닫아도 착용 기록 유지`);
+  assert.deepEqual((await progress()).wardrobe, previewLook, `${age}세 닫은 뒤에도 착용 기록 유지`);
 
   await openCloset();
   if (current.outfit !== next.outfit) await choose('outfit', 'hoodie', '회색 후드 집업');
@@ -178,11 +178,11 @@ export async function checkNewCharacterAfterEnding({ chrome, tap, poll, shot, re
   await chrome.send('Input.insertText', { text: '새게임검수' });
   await tap('시작하기', '.lobby-form-buttons');
   await tap('건너뛰기', '.opening');
-  await checkLook(chrome, poll, '.character-setup-preview .character-portrait', 29, DEFAULT_LOOK);
+  await checkLook(chrome, poll, '.character-setup .character-wardrobe-preview .character-portrait', 29, DEFAULT_LOOK);
   await shot('29-new-after-ending');
 
   const openInfo = () => tap('메뉴', '.hud', () => dismissIntervening(true));
-  await tap('시작하기', '.character-setup-form');
+  await tap('시작하기', '.character-setup .character-wardrobe-footer');
   await openInfo();
   await checkLook(chrome, poll, INFO, 29, DEFAULT_LOOK);
   await leaveToLobby(tap);

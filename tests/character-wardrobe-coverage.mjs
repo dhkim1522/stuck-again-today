@@ -1,6 +1,6 @@
 // npm run build:chapters && node tests/character-wardrobe-coverage.mjs
 // WARDROBE_SHOTS로 화면 저장 경로, WARDROBE_BUILD나 BASE로 빌드 위치를 지정한다.
-// WARDROBE_SHOP_ONLY=1은 두 화면 크기에서 상점과 구매 복구만 재검사한다.
+// WARDROBE_SHOP_ONLY=1은 의상 목록의 터치·마우스 조작과 상점 경로만 재검사한다.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
@@ -8,17 +8,19 @@ import { join } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
+import { checkInitialWardrobeGrid, wardrobeLayout } from './lib/wardrobe-layout.mjs';
 
 const { BASE, WARDROBE_SHOTS, WARDROBE_BUILD = 'out/chapters' } = process.env;
 const shopOnly = process.env.WARDROBE_SHOP_ONLY === '1';
 const SOURCE_PAGE = '/__wardrobe_check.html';
 const LOBBY = '.lobby-wardrobe';
 const INFO = '.character-info-portrait .character-portrait';
-const CLOSET = '.chapter-more[aria-label="옷장"]';
-const SHOP = '.chapter-more[aria-label="옷장 상점"]';
+const CLOSET = '.chapter-more[aria-label="내 모습"]';
+const SHOP = '.chapter-more[aria-label="상점"]';
 const PREVIEW = `${CLOSET} .character-wardrobe-preview .character-portrait`;
 const CLOSET_ENTRY = '.character-info-content .character-info-wardrobe';
-const CLOSET_CLOSE = `${CLOSET} [aria-label="옷장 닫기"]`;
+const CLOSET_CLOSE = `${CLOSET} .character-wardrobe-action`;
+const CLOSET_GRID = `${CLOSET} .character-wardrobe`;
 const SHOP_ENTRY = '.character-info-content .wardrobe-shop-entry';
 const SHOP_CLOSE = `${SHOP} [aria-label="상점 닫기"]`;
 const CATALOG = `${SHOP} .wardrobe-shop-catalog`;
@@ -28,7 +30,7 @@ const BUY = `${SHOP} .wardrobe-shop-actions .main`;
 const closetSlot = slot => `${CLOSET} [data-wardrobe-slot="${slot}"]`;
 const closetItem = id => `${CLOSET} [data-wardrobe-item="${id}"]`;
 const shopItem = id => `${CATALOG} .wardrobe-shop-item[data-item="${id}"]`;
-const VIEWPORTS = [[320, 568], [390, 844]];
+const VIEWPORTS = [[320, 568], [360, 780], [390, 844]];
 const MOODS = ['very-happy', 'happy', 'calm', 'sad', 'very-sad'];
 const NOW = Date.now();
 
@@ -597,7 +599,7 @@ function shopHeading(page, label) {
 
 async function checkShopResultActions(page, dismissLabel) {
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('${SHOP_ACTION}')].map(button =>
-    [button.textContent.trim(), button.classList.contains('main')])`), [[dismissLabel, false], ['옷장 열기', true]]);
+    [button.textContent.trim(), button.classList.contains('main')])`), [[dismissLabel, false], ['내 모습', true]]);
   assert.equal(await page.eval(`!!document.querySelector('${SHOP} .wardrobe-shop-confirm > p')`), false,
     '구매 완료와 보유한 의상에 옷장 안내가 중복되지 않음');
 }
@@ -660,7 +662,7 @@ async function checkClosetCatalog(page, options, items, equipped) {
   let artCount = 0;
   for (const [slot, basic] of Object.entries(options)) {
     await tap(page, closetSlot(slot));
-    assert.equal(await page.eval(`document.querySelector('${closetSlot(slot)}').ariaPressed`), 'true');
+    assert.equal(await page.eval(`document.querySelector('${closetSlot(slot)}').ariaSelected`), 'true');
     const cards = await page.eval(`(${decodeCards})('${CLOSET} [data-wardrobe-item]', 'wardrobeItem')`);
     const expected = [...basic, ...items.filter(item => item.slot === slot).map(item => item.id)];
     assert.deepEqual(cards.map(card => card.id).sort(), expected.sort(), `${slot} 보유품 목록`);
@@ -744,6 +746,176 @@ async function checkPurchaseFailures(page, base, width, fixture) {
   console.log(`PASS ${width}px 현금 부족·취소와 구매 저장 실패·롤백·기록을 다시 불러온 뒤 성공`);
 }
 
+async function swipeTops(page, width, expectedTops) {
+  await tap(page, CLOSET_ENTRY, 0, '내 모습');
+  await focusOn(page, CLOSET_CLOSE, '내 모습 열면 닫기에 초점');
+  await tap(page, closetSlot('outfit'));
+  const read = () => page.eval(`(${readProgress})()`);
+  const before = await read();
+  const layout = () => wardrobeLayout(page, CLOSET_GRID);
+  const initial = await layout();
+  checkInitialWardrobeGrid(initial, 11);
+  assert.deepEqual(initial.cards.map(card => card.id), expectedTops, '기본과 보유 상품을 합친 상의 11벌');
+  assert.equal(initial.cards.find(card => card.selected)?.id, before.wardrobe.outfit);
+  assert.equal(initial.cards.filter(card => card.selected).length, 1);
+  const last = initial.cards.at(-1).id;
+  const shot = async suffix => {
+    if (!WARDROBE_SHOTS) return;
+    await sleep(250);
+    await page.shot(join(WARDROBE_SHOTS, `${width}-tops-${suffix}.png`));
+  };
+  await page.eval(`(${decodeCards})('${CLOSET} [data-wardrobe-item]', 'wardrobeItem')`);
+  await waitForLook(page, PREVIEW, before.wardrobe);
+  await shot('start');
+  let current = initial;
+  const lastReachable = state => state.cards.at(-1).bottom <= state.viewport.bottom + 1;
+  for (let gesture = 0; gesture < 10 && !lastReachable(current); gesture++) {
+    const { viewport, cards } = current;
+    const card = cards.findLast(({ id, top, bottom }) => id !== before.wardrobe.outfit &&
+      Math.min(bottom, viewport.bottom) - Math.max(top, viewport.top) >= 20);
+    assert.ok(card, '스와이프가 착용하지 않은 카드 안에서 시작');
+    const x = Math.round(card.left + card.width / 2);
+    const y = Math.round(Math.min(card.bottom, viewport.bottom) - 10);
+    assert.ok(await page.eval(`document.elementFromPoint(${x}, ${y})?.closest('[data-wardrobe-item]')?.dataset.wardrobeItem === '${card.id}'`),
+      '실제 접촉 위치가 카드 위에 있음');
+    await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    const distance = Math.round(y - viewport.top - 12);
+    for (let step = 1; step <= 12; step++) {
+      await page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - Math.round(step * distance / 12) }] });
+      await sleep(16);
+    }
+    await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(350);
+    const scrolled = await layout();
+    assert.ok(scrolled.scroll.top > current.scroll.top, '카드에서 시작한 세로 스와이프로 스크롤');
+    assert.equal(scrolled.scroll.left, 0, '목록이 가로로 밀리지 않음');
+    assert.deepEqual(scrolled.fixed, initial.fixed, '스와이프 동안 전신·탭·닫기 좌표 유지');
+    assert.deepEqual(scrolled.viewport, initial.viewport, '스크롤 영역이 화면 안에서 이동하지 않음');
+    assert.deepEqual(scrolled.cards.filter(item => item.selected).map(item => item.id), [before.wardrobe.outfit],
+      '카드에서 시작한 세로 스와이프로 착용 변경 없음');
+    current = scrolled;
+  }
+  assert.ok(lastReachable(current), '목록 끝의 상의까지 스와이프로 도달');
+  const afterSwipe = await read();
+  assert.equal(afterSwipe.revision, before.revision, '스와이프 도중 착용 기록을 저장하지 않음');
+  assert.deepEqual(purchaseRecord(afterSwipe), purchaseRecord(before));
+  await shot('end');
+
+  await tap(page, closetItem(last));
+  const equipped = { ...before.wardrobe, outfit: last };
+  await waitFor(page, `(${readProgress})().then(progress => progress?.wardrobe?.outfit === '${last}')`, '마지막 카드는 탭하면 착용 저장');
+  await waitForLook(page, PREVIEW, equipped);
+  await shot('selected');
+  await tap(page, CLOSET_CLOSE, 0, '닫기');
+  await focusOn(page, CLOSET_ENTRY, '닫은 뒤 내 정보의 내 모습 버튼 초점 복귀');
+  await waitForLook(page, INFO, equipped);
+  await page.send('Page.reload', { ignoreCache: true });
+  await tap(page, '.lobby-continue');
+  await tap(page, '.chapter-more-button');
+  await waitForLook(page, INFO, equipped);
+  console.log(`PASS ${width}px 상의 11벌 두 열 세로 스와이프·전신과 닫기 고정·착용 저장·새로고침`);
+}
+
+async function mouseTops(page, width) {
+  await tap(page, CLOSET_ENTRY, 0, '내 모습');
+  await focusOn(page, CLOSET_CLOSE, '내 모습 열면 닫기에 초점');
+  const layout = () => wardrobeLayout(page, CLOSET_GRID);
+  const read = () => page.eval(`(${readProgress})()`);
+  const mouse = (type, x, y, extra) => page.send('Input.dispatchMouseEvent', { type, x, y, ...extra });
+  const press = (x, y) => mouse('mousePressed', x, y, { button: 'left', buttons: 1, clickCount: 1 });
+  const release = (x, y) => mouse('mouseReleased', x, y, { button: 'left', buttons: 0, clickCount: 1 });
+  const wheel = (x, y, deltaY) => mouse('mouseWheel', x, y, { deltaX: 0, deltaY });
+  const hitCard = (x, y, id) => page.eval(`document.elementFromPoint(${x}, ${y})?.closest('[data-wardrobe-item]')?.dataset.wardrobeItem === '${id}'`);
+  const list = `${CLOSET_GRID} .character-wardrobe-items`;
+  const scrollTop = `document.querySelector('${list}').scrollTop`;
+  await page.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  try {
+    const opened = await layout();
+    const wheelX = Math.round((opened.viewport.left + opened.viewport.right) / 2);
+    const wheelY = Math.round((opened.viewport.top + opened.viewport.bottom) / 2);
+    await wheel(wheelX, wheelY, -Math.ceil(opened.scroll.maximum));
+    await waitFor(page, `${scrollTop} <= 1`, '마우스 휠로 상의 목록 처음에 도달');
+    const initial = await layout();
+    checkInitialWardrobeGrid(initial, 11);
+    const before = await read();
+    const start = initial.cards[3];
+    assert.ok(!start.selected, '착용하지 않은 카드 위에서 마우스 드래그 시작');
+    const x = Math.round((start.left + start.right) / 2);
+    const y = Math.round(start.bottom - 15);
+    const row = initial.cards[2].top - initial.cards[0].top;
+    const distance = Math.ceil(row) + 12;
+    assert.ok(await hitCard(x, y, start.id), '드래그 시작 위치가 실제 카드 위에 있음');
+    await press(x, y);
+    for (let step = 1; step <= 10; step++) {
+      await mouse('mouseMoved', x, y - Math.round(distance * step / 10), { buttons: 1 });
+    }
+    const held = await layout();
+    await release(x, y - distance);
+    const dragged = await layout();
+    for (const state of [held, dragged]) {
+      const moved = initial.cards[0].top - state.cards[0].top;
+      assert.ok(moved >= row - 1, `마우스 드래그가 한 행 이상 이동: ${moved}px / 한 행 ${row}px`);
+      assert.deepEqual(state.fixed, initial.fixed, '마우스 드래그 중과 직후 전신·탭·닫기 좌표 유지');
+      assert.deepEqual(state.viewport, initial.viewport, '마우스 드래그 중 목록 영역 고정');
+      assert.equal(state.scroll.left, 0, '세로 마우스 드래그로 가로 이동 없음');
+      assert.deepEqual(state.cards.filter(card => card.selected).map(card => card.id), [before.wardrobe.outfit],
+        '마우스를 끌어 놓아도 착용 변경 없음');
+    }
+    const afterDrag = await read();
+    assert.equal(afterDrag.revision, before.revision, '마우스를 끌어 놓아도 착용 기록을 저장하지 않음');
+    assert.deepEqual(purchaseRecord(afterDrag), purchaseRecord(before));
+
+    const card = dragged.cards.find(candidate => !candidate.selected && candidate.top >= dragged.viewport.top - 1 &&
+      candidate.bottom <= dragged.viewport.bottom + 1);
+    assert.ok(card, '드래그 직후 전체가 보이는 미착용 카드');
+    const clickX = Math.round((card.left + card.right) / 2);
+    const clickY = Math.round((card.top + card.bottom) / 2);
+    assert.ok(await hitCard(clickX, clickY, card.id), '드래그 직후 정상 마우스 클릭 위치');
+    await press(clickX, clickY);
+    await release(clickX, clickY);
+    await waitFor(page, `(${readProgress})().then(progress => progress?.wardrobe?.outfit === '${card.id}')`,
+      '드래그 직후 정상 마우스 클릭으로 착용 저장');
+    await waitForLook(page, PREVIEW, { ...before.wardrobe, outfit: card.id });
+    const beforeWheel = await layout();
+    await wheel(wheelX, wheelY, 130);
+    await waitFor(page, `${scrollTop} > ${beforeWheel.scroll.top + 1}`, '마우스 휠로 목록 아래로 이동');
+    const wheeled = await layout();
+    assert.deepEqual(wheeled.fixed, initial.fixed, '휠 이동 중 전신·탭·닫기 좌표 유지');
+    assert.deepEqual(wheeled.cards.filter(item => item.selected).map(item => item.id), [card.id], '휠로 착용 변경 없음');
+    assert.deepEqual((await read()).wardrobe, { ...before.wardrobe, outfit: card.id });
+    if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-tops-mouse-wheel.png`));
+  } finally {
+    await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  }
+  await tap(page, CLOSET_CLOSE, 0, '닫기');
+  await focusOn(page, CLOSET_ENTRY, '마우스 검사 뒤 닫으면 내 모습 버튼 초점 복귀');
+  console.log(`PASS ${width}px 상의 11벌 마우스 드래그 한 행 이동·오선택 없음·직후 클릭 착용·휠 이동`);
+}
+
+async function waitForLook(page, selector, look) {
+  const attributes = Object.entries(look).map(([slot, id]) => `[data-${slot}="${id}"]`).join('');
+  await waitFor(page, `!!document.querySelector(${JSON.stringify(selector + attributes)})`, '저장한 외형 미리보기');
+  await page.eval(`(${inspectRendered})(${JSON.stringify(selector)}, null, false)`);
+}
+
+async function checkLegacyLook(page, base, width, fixture) {
+  const wardrobe = { outfit: 'suit', accessory: 'scarf' };
+  const restored = { ...wardrobe, hair: 'black', bottom: 'slacks' };
+  await page.goto(base, 250);
+  await openInfoFixture(page, { ...fixture, wardrobe });
+  await waitForLook(page, INFO, restored);
+  await tap(page, CLOSET_ENTRY);
+  await waitForLook(page, PREVIEW, restored);
+  await tap(page, closetSlot('bottom'));
+  assert.equal(await page.eval(`document.querySelector('${closetItem('slacks')}').ariaPressed`), 'true');
+  await tap(page, closetItem('light-jeans'));
+  await waitFor(page, `(${readProgress})().then(({ wardrobe }) => Object.entries(${JSON.stringify({ ...restored, bottom: 'light-jeans' })})
+    .every(([slot, id]) => wardrobe[slot] === id))`, '옛 차림도 다른 부위 그대로 두고 바꾼 하의 저장');
+  await tap(page, CLOSET_CLOSE);
+  await focusOn(page, CLOSET_ENTRY, '구형 저장에서 내 모습 닫으면 초점 복귀');
+  console.log(`PASS ${width}px 구형 두 부위 저장 복원, 하의만 교체·저장`);
+}
+
 async function checkLongShop(page, base, width, fixture, options, items) {
   const id = 'yellow-check-scarf';
   const last = shopItem(id);
@@ -759,12 +931,14 @@ async function checkLongShop(page, base, width, fixture, options, items) {
     const wardrobe = document.querySelector('${CLOSET_ENTRY}');
     const shop = document.querySelector('${SHOP_ENTRY}');
     return [wardrobe.parentElement === shop.parentElement, wardrobe.textContent.trim(), shop.textContent.trim()];
-  })()`), [true, '옷장', '상점']);
+  })()`), [true, '내 모습', '상점']);
   await checkTouchSizes(page, `${CLOSET_ENTRY}, ${SHOP_ENTRY}`, 2);
   await checkLayout(page, '내 정보의 옷장과 상점', {
     root: '.chapter-more[aria-label="메뉴"]', touch: ['.character-info-wardrobe', '.wardrobe-shop-entry'],
   });
   await shot('shop-entry');
+  await swipeTops(page, width, [...options.outfit, ...items.filter(item => item.slot === 'outfit').map(item => item.id)]);
+  await mouseTops(page, width);
 
   await tap(page, SHOP_ENTRY);
   await focusOn(page, SHOP_CLOSE, '상점 열기 초점');
@@ -820,14 +994,14 @@ async function checkLongShop(page, base, width, fixture, options, items) {
   await shot('shop-last-done');
   const after = { ...before, cash: before.cash - 24_000, owned: [...owned, id], ledger: [[id, -24_000]] };
   assert.deepEqual(purchaseRecord(await currentProgress()), after, '상품과 지출은 즉시 저장되고 착용은 유지');
-  await tap(page, SHOP_ACTION, 0, '옷장 열기');
+  await tap(page, SHOP_ACTION, 0, '내 모습');
   const closetCard = closetItem(id);
   await focusOn(page, closetCard, '구매 직후 옷장의 해당 상품에 초점');
-  assert.equal(await page.eval(`document.querySelector('${closetSlot('accessory')}').ariaPressed`), 'true');
+  assert.equal(await page.eval(`document.querySelector('${closetSlot('accessory')}').ariaSelected`), 'true');
   assert.equal(await page.eval(`document.querySelector('${closetCard}').ariaPressed`), 'false');
   await waitFor(page, `document.querySelector('${PREVIEW}')?.dataset.accessory === '${before.wardrobe.accessory}'`, '자동 착용 없이 옷장에 도착');
-  assert.equal(await page.eval(`!!document.querySelector('${CLOSET} .character-wardrobe-list-heading > span')`), false,
-    '옷장에 즉시 착용 조작 안내가 없음');
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('${CLOSET} .character-wardrobe :is(h1, h2, p)')]
+    .map(element => element.textContent.trim())`), ['내 모습'], '구매 상품으로 들어오면 중복 설명 없이 같은 화면 표시');
   await shot('shop-last-in-closet');
 
   await tap(page, closetCard);
@@ -846,12 +1020,12 @@ async function checkLongShop(page, base, width, fixture, options, items) {
   await shopHeading(page, '보유한 의상');
   await checkShopResultActions(page, '닫기');
   await shot('shop-last-owned-detail');
-  await tap(page, SHOP_ACTION, 0, '옷장 열기');
+  await tap(page, SHOP_ACTION, 0, '내 모습');
   await focusOn(page, closetCard, '상점의 보유한 의상에서도 같은 카드로 이동');
   assert.equal(await page.eval(`document.querySelector('${closetCard}').ariaPressed`), 'true');
   await checkClosetCatalog(page, options, items, { ...before.wardrobe, accessory: id });
   await tap(page, CLOSET_CLOSE);
-  await focusOn(page, SHOP_ENTRY, '보유 의상의 옷장 닫기 뒤 내 정보에 복귀');
+  await focusOn(page, SHOP_ENTRY, '보유 의상의 내 모습 닫기 뒤 내 정보에 복귀');
   assert.deepEqual(purchaseRecord(await currentProgress()), { ...after, wardrobe: { ...before.wardrobe, accessory: id } });
   await tap(page, SHOP_ENTRY);
   await tap(page, SHOP_CLOSE);
@@ -897,9 +1071,10 @@ try {
   for (const [width, height] of VIEWPORTS) {
     await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
     const base = BASE ?? built.resolvedUrls.local[0];
-    await checkPurchaseFailures(browser, base, width, fixtures[1]);
+    if (width !== 360) await checkPurchaseFailures(browser, base, width, fixtures[1]);
+    await checkLegacyLook(browser, base, width, fixtures[0]);
     await checkLongShop(browser, base, width, fixtures.at(-1), options, items);
-    if (expected) {
+    if (expected && width !== 360) {
       await checkSlowPortrait(browser, base, width, fixtures[2], expected);
       await playBuild(browser, base, width, fixtures, options, items, expected);
     }

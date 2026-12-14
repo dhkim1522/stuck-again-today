@@ -11,6 +11,7 @@
   --ui-sell-shadow: #25437e;
   --ui-radius: 4px;
   --ui-gutter: 16px;
+  --ui-compact-text: 1rem;
 }
 
 :root, #stage {
@@ -38,6 +39,11 @@
   background: var(--ui-header);
   color: var(--ink);
   box-shadow: inset 0 -1px var(--line);
+}
+.ui-header[data-density="compact"] {
+  flex: none;
+  min-height: max(calc(48px * var(--reading-scale, 1)), var(--ui-touch));
+  padding-inline-start: 14px;
 }
 .ui-header-title {
   min-width: 0;
@@ -112,6 +118,9 @@
   min-height: var(--ui-tab-size);
   color: var(--sub);
 }
+.ui-tabs[data-density="compact"] > button {
+  font-size: calc(var(--ui-compact-text) * var(--reading-scale, 1));
+}
 .ui-tabs > button:is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) {
   background: var(--ui-focus);
   color: var(--bg);
@@ -120,6 +129,11 @@
 .ui-action { box-shadow: inset 0 -2px var(--line); }
 .ui-action.main { box-shadow: inset 0 -2px var(--sun-deep); }
 .ui-action:active, .ui-action:disabled { box-shadow: none; }
+.ui-action.main[aria-busy="true"]:disabled {
+  color: var(--dim);
+  background: var(--line);
+  box-shadow: none;
+}
 .ui-text-button {
   align-self: center;
   min-height: var(--ui-touch);

@@ -1,45 +1,5 @@
-.character-setup {
-  background: var(--sheet);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .character-setup-form {
-  box-sizing: border-box;
-  min-height: 100%;
-  padding: 16px 24px 20px;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.character-setup h1 { margin: 0; }
-.character-setup h1:focus { outline: none; }
-
-.character-setup-preview {
-  position: relative;
-  flex: 1 0 156px;
-  min-width: 0;
-  background: linear-gradient(#384a5e, #253247);
-  border: 1px solid var(--edge);
-  border-radius: var(--ui-radius);
-}
-
-.character-setup-preview .character-portrait {
-  position: absolute;
-  inset: 14px 12px 20px;
-  width: auto;
-  height: auto;
-}
-
-.character-setup .character-setup-start {
-  flex: none;
-  height: max(58px, var(--ui-touch));
-  margin-top: 4px;
-}
-
-.character-setup .character-setup-start:disabled {
-  color: var(--dim);
-  background: var(--line);
-  box-shadow: none;
+  flex: 1;
+  min-height: 0;
 }

@@ -24,29 +24,20 @@
   overflow: hidden;
 }
 
-#stage .chapter-more:has(:is(.character-wardrobe, .wardrobe-shop-view)) {
-  --chapter-more-top: 28px;
-  --chapter-more-bottom: 28px;
-  inset-inline: 16px;
-  height: calc(100% - var(--chapter-more-top) - var(--chapter-more-bottom));
+#stage .chapter-more-look {
+  inset: 0;
+  height: 100%;
+  max-height: none;
+  background: var(--sheet);
 }
 
-#stage[data-compact] .chapter-more:has(:is(.character-wardrobe, .wardrobe-shop-view)) {
-  --chapter-more-top: calc(12px * var(--reading-scale, 1));
-  --chapter-more-bottom: var(--chapter-more-top);
-  inset-inline: calc(10px * var(--reading-scale, 1));
+#stage .chapter-more:has(.wardrobe-shop-view) {
+  inset: 28px 16px;
+  max-height: none;
 }
 
-#stage :is(.chapter-more:has(.character-wardrobe), .wardrobe-shop-view) > .ui-header {
-  flex: none;
-  min-height: max(calc(48px * var(--reading-scale, 1)), var(--ui-touch));
-  padding-inline-start: 14px;
-}
-
-.chapter-more-content.chapter-wardrobe-content {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
+#stage[data-compact] .chapter-more:has(.wardrobe-shop-view) {
+  inset: calc(12px * var(--reading-scale, 1)) calc(10px * var(--reading-scale, 1));
 }
 
 .character-info-wardrobe-actions {

@@ -4,8 +4,7 @@ import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { TIME } from '../data/time.ts';
 import { useMusic } from './music.ts';
 import { CharacterPortrait } from './CharacterPortrait.tsx';
-import { ActionButton } from './UiChrome.tsx';
-import { WardrobeOptions } from './WardrobeOptions.tsx';
+import { CharacterWardrobe } from './CharacterWardrobe.tsx';
 import './character-setup.css';
 
 export function CharacterSetup({ wardrobe, onChange, onStart, busy, saveFailed, heading }: {
@@ -20,13 +19,10 @@ export function CharacterSetup({ wardrobe, onChange, onStart, busy, saveFailed, 
   return (
     <main className="view character-setup">
       <form className="character-setup-form" aria-labelledby="character-setup-title" onSubmit={onStart}>
-        <h1 id="character-setup-title" className="t11b" tabIndex={-1} ref={heading}>내 모습</h1>
-        <div className="character-setup-preview">
-          <CharacterPortrait wardrobe={wardrobe} age={FIRST_CHAPTER.age} labelled />
-        </div>
-        <WardrobeOptions wardrobe={wardrobe} onChange={onChange} disabled={busy} />
-        {saveFailed && <p className="t9 lobby-save-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>}
-        <ActionButton type="submit" variant="start" className="character-setup-start" disabled={busy}>시작하기</ActionButton>
+        <CharacterWardrobe wardrobe={wardrobe} onChange={onChange} action={{ kind: 'start' }} disabled={busy}
+          heading={{ id: 'character-setup-title', ref: heading }}
+          portrait={<CharacterPortrait wardrobe={wardrobe} age={FIRST_CHAPTER.age} labelled />}
+          feedback={saveFailed && <p className="character-wardrobe-error" role="alert">저장할 수 없어요. 다시 시도해 주세요.</p>} />
       </form>
     </main>
   );

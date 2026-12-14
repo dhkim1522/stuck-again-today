@@ -296,28 +296,28 @@ async function checkCharacter(plan) {
 
   await tap('.character-info-wardrobe');
   await tap(accessory);
-  await stress({ [`${accessory} .character-wardrobe-equipped`]: '한겨울용 따뜻한 두꺼운 남색 목도리' });
-  await inspect('옷장 액세서리', { '.character-wardrobe-slot-name': 13, '.character-wardrobe-equipped': 15 },
-    ['.character-wardrobe-slot']);
-  await scroll('옷장', wardrobeItems, { required: false, fixed: '.character-wardrobe-footer' });
+  const scarfName = '[data-wardrobe-item="scarf"] .character-wardrobe-item-name';
+  await stress({ [scarfName]: '한겨울용 따뜻한 두꺼운 남색 목도리' });
+  await inspect('내 모습 액세서리', { [accessory]: 16, [scarfName]: 12 }, [wardrobeItems]);
+  await scroll('내 모습', wardrobeItems, { required: false, fixed: '.character-wardrobe-footer' });
   await capture('wardrobe');
   const saving = '.character-wardrobe-saving';
   const error = '.character-wardrobe-error';
   await browser.eval(`(${holdWardrobeWrite})()`);
   try {
     await tap('[data-wardrobe-item="scarf"]');
-    await tap('[aria-label="옷장 닫기"]');
+    await tap('.character-wardrobe-action');
     await waitFor(exists(saving), '옷차림 저장 대기');
-    await inspect('옷장 저장 대기', { [saving]: 14 });
+    await inspect('내 모습 저장 대기', { [saving]: 14 });
   } finally {
     await browser.eval('window.releaseWardrobeWrite()');
   }
   await waitFor(exists(error), '옷차림 저장 오류');
-  await inspect('옷장 저장 오류', { [error]: 15 });
-  await scroll('옷장 저장 오류', wardrobeItems, { required: width === 320, fixed: '.character-wardrobe-footer' });
+  await inspect('내 모습 저장 오류', { [error]: 15 });
+  await scroll('내 모습 저장 오류', wardrobeItems, { required: false, fixed: '.character-wardrobe-footer' });
   await capture('wardrobe-error');
   await tap('.character-wardrobe-footer button');
-  await waitFor(exists('.character-info-card'), '옷장에서 내 정보로 돌아가기');
+  await waitFor(exists('.character-info-card'), '내 모습에서 내 정보로 돌아가기');
 }
 
 async function checkBudget(plan, grace) {

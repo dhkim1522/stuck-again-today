@@ -1,12 +1,13 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import type { Wardrobe } from '../data/characterAppearance.ts';
 import { wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { Icon } from './art.tsx';
 import { usePanelSound } from './panelSound.ts';
-import { ActionButton } from './UiChrome.tsx';
+import { ActionButton, TabBar, TabButton } from './UiChrome.tsx';
 import { WardrobeItemImage } from './WardrobeItemImage.tsx';
-import { WARDROBE_SLOTS, WARDROBE_SLOT_LABELS, wardrobeItemLabel, wardrobeItems } from './WardrobeOptions.tsx';
+import { WARDROBE_SLOTS, WARDROBE_SLOT_LABELS, wardrobeItemLabel, wardrobeItems } from './wardrobeOptions.ts';
 import './character-wardrobe.css';
+import './wardrobe-options.css';
 
 function WardrobeCardArt({ id }: { id: Wardrobe[keyof Wardrobe] }) {
   if (id === 'black' || id === 'brown') {
@@ -16,16 +17,29 @@ function WardrobeCardArt({ id }: { id: Wardrobe[keyof Wardrobe] }) {
   return <WardrobeItemImage id={id} />;
 }
 
-export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemId, onChange, onClose }: {
+type WardrobeAction = { kind: 'start' } | {
+  kind: 'close';
+  ref: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+};
+
+type CardDrag = { pointerId: number; origin: number; scrollTop: number; scale: number; moved: boolean };
+
+export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemId, heading, onChange, action, disabled, feedback }: {
   wardrobe: Wardrobe;
   owned?: readonly WardrobeShopItemId[];
   portrait: ReactNode;
   initialItemId?: WardrobeShopItemId;
+  heading?: { id: string; ref: RefObject<HTMLHeadingElement | null> };
   onChange: (wardrobe: Wardrobe, slot: keyof Wardrobe) => void;
-  onClose: () => void;
+  action: WardrobeAction;
+  disabled?: boolean;
+  feedback?: ReactNode;
 }) {
   const listId = useId();
   const list = useRef<HTMLDivElement>(null);
+  const drag = useRef<CardDrag | null>(null);
+  const ignorePointerClick = useRef(false);
   const { cue } = usePanelSound();
   const [target, setTarget] = useState<{ slot: keyof Wardrobe; itemId: Wardrobe[keyof Wardrobe]; focus: boolean }>(() => {
     const item = wardrobeShopItem(initialItemId);
@@ -39,52 +53,104 @@ export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemI
     const container = list.current;
     if (!container) return;
     const card = hasTarget ? container.querySelector<HTMLButtonElement>(`[data-wardrobe-item="${target.itemId}"]`) : null;
-    const overflow = card ? card.offsetTop + card.offsetHeight - container.clientHeight : 0;
     // Only scroll the cards. The portrait and close button stay in place.
-    container.scrollTop = overflow > 0 ? overflow + 1 : 0;
+    container.scrollTop = card ? Math.max(0, card.offsetTop + card.offsetHeight - container.clientHeight) : 0;
     if (target.focus) (card ?? container).focus({ preventScroll: true });
   }, [target, hasTarget]);
 
+  const chooseSlot = (part: keyof Wardrobe) => {
+    if (part !== slot) cue('lifeTab');
+    setTarget({ slot: part, itemId: wardrobe[part], focus: false });
+  };
+
+  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = WARDROBE_SLOTS.indexOf(slot);
+    const count = WARDROBE_SLOTS.length;
+    const next = event.key === 'ArrowRight' ? (index + 1) % count :
+      event.key === 'ArrowLeft' ? (index + count - 1) % count :
+      event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : undefined;
+    if (disabled || next === undefined) return;
+    event.preventDefault();
+    chooseSlot(WARDROBE_SLOTS[next]!);
+    event.currentTarget.querySelectorAll('button')[next]?.focus({ preventScroll: true });
+  };
+
+  const startDrag = (event: PointerEvent<HTMLDivElement>) => {
+    drag.current = null;
+    ignorePointerClick.current = false;
+    const container = event.currentTarget;
+    if (event.pointerType !== 'mouse' || event.button !== 0 || container.scrollHeight <= container.clientHeight) return;
+    drag.current = {
+      pointerId: event.pointerId,
+      origin: event.clientY,
+      scrollTop: container.scrollTop,
+      scale: container.offsetHeight / container.getBoundingClientRect().height,
+      moved: false,
+    };
+  };
+
+  const dragCards = (event: PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (active?.pointerId !== event.pointerId || event.buttons !== 1) return;
+    const delta = event.clientY - active.origin;
+    if (!active.moved) {
+      if (Math.abs(delta) < 5) return;
+      active.moved = true;
+      ignorePointerClick.current = true;
+    }
+    const container = event.currentTarget;
+    if (!container.hasPointerCapture(event.pointerId)) container.setPointerCapture(event.pointerId);
+    container.scrollTop = active.scrollTop - delta * active.scale;
+  };
+
+  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId === event.pointerId) drag.current = null;
+  };
+
+  const start = action.kind === 'start';
+
   return (
     <div className="character-wardrobe">
-      <div className="character-wardrobe-summary">
-        <div className="character-wardrobe-preview">{portrait}</div>
-        <div className="character-wardrobe-slots">
-          {WARDROBE_SLOTS.map(part => (
-            <ActionButton key={part} variant="bare" className="character-wardrobe-slot" data-wardrobe-slot={part}
-              aria-pressed={part === slot} aria-controls={listId}
-              onClick={() => {
-                if (part !== slot) cue('lifeTab');
-                setTarget({ slot: part, itemId: wardrobe[part], focus: false });
-              }}>
-              <span className="character-wardrobe-slot-name">{WARDROBE_SLOT_LABELS[part]}</span>
-              <span className="character-wardrobe-equipped">{wardrobeItemLabel(wardrobe[part])}</span>
-              <Icon name="chevron-down" size={12} />
+      <h1 className="t11b character-wardrobe-title" id={heading?.id} ref={heading?.ref} tabIndex={heading && -1}>내 모습</h1>
+      <div className="character-wardrobe-preview">{portrait}</div>
+      <TabBar className="character-wardrobe-tabs" density="compact" aria-label="외형 부위" onKeyDown={moveTab}>
+        {WARDROBE_SLOTS.map(part => (
+          <TabButton key={part} id={`${listId}-${part}`} data-wardrobe-slot={part} selected={part === slot}
+            aria-controls={listId} tabIndex={part === slot ? 0 : -1} disabled={disabled} onClick={() => chooseSlot(part)}>
+            {WARDROBE_SLOT_LABELS[part]}
+          </TabButton>
+        ))}
+      </TabBar>
+      <div className="character-wardrobe-items" id={listId} ref={list} tabIndex={-1} role="tabpanel"
+        aria-labelledby={`${listId}-${slot}`} onDragStart={event => event.preventDefault()}
+        onPointerDown={startDrag} onPointerMove={dragCards} onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onClickCapture={event => {
+          if (!ignorePointerClick.current || event.detail === 0) return;
+          ignorePointerClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}>
+        {items.map(id => {
+          const selected = wardrobe[slot] === id;
+          return (
+            <ActionButton key={id} variant="bare" className="character-wardrobe-item" data-wardrobe-item={id}
+              disabled={disabled} aria-pressed={selected} onClick={() => onChange({ ...wardrobe, [slot]: id }, slot)}>
+              <span className="character-wardrobe-art"><WardrobeCardArt id={id} /></span>
+              <span className="character-wardrobe-item-name">{wardrobeItemLabel(id)}</span>
+              {selected && <span className="character-wardrobe-check" aria-hidden="true"><Icon name="check" size={15} /></span>}
             </ActionButton>
-          ))}
-        </div>
+          );
+        })}
       </div>
-      <section className="character-wardrobe-content">
-        <div className="character-wardrobe-list-heading">
-          <h2 id={`${listId}-heading`}>{WARDROBE_SLOT_LABELS[slot]} 고르기</h2>
-        </div>
-        <div className="character-wardrobe-items" id={listId} ref={list} tabIndex={-1}
-          role="group" aria-labelledby={`${listId}-heading`}>
-          {items.map(id => {
-            const selected = wardrobe[slot] === id;
-            return (
-              <ActionButton key={id} variant="bare" className="character-wardrobe-item" data-wardrobe-item={id}
-                aria-pressed={selected} onClick={() => onChange({ ...wardrobe, [slot]: id }, slot)}>
-                <span className="character-wardrobe-art"><WardrobeCardArt id={id} /></span>
-                <span className="character-wardrobe-item-name">{wardrobeItemLabel(id)}</span>
-                {selected && <span className="character-wardrobe-check"><Icon name="check" size={15} /></span>}
-              </ActionButton>
-            );
-          })}
-        </div>
-      </section>
       <footer className="character-wardrobe-footer">
-        <ActionButton onClick={onClose}>닫기</ActionButton>
+        {feedback}
+        <ActionButton type={start ? 'submit' : 'button'} variant={start ? 'start' : 'primary'} disabled={disabled}
+          aria-busy={disabled || undefined}
+          className={start ? 'character-wardrobe-action character-setup-start' : 'character-wardrobe-action'}
+          ref={start ? undefined : action.ref} onClick={start ? undefined : action.onClose}>
+          {start ? '시작하기' : '닫기'}
+        </ActionButton>
       </footer>
     </div>
   );

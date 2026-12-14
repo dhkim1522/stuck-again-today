@@ -56,13 +56,13 @@ export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardro
       <div className={hasShop ? 'character-info-wardrobe-actions' : undefined}>
         <ActionButton className="character-info-wardrobe" textSize="small" ref={wardrobeButton} aria-haspopup="dialog"
           onClick={onOpenWardrobe}>
-          {hasShop ? <>
+          {hasShop && (
             <svg className="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 7a3 3 0 0 1 6 0c0 1.5-1.2 2-3 3v2L3 18c-1 .7-.5 2 1 2h16c1.5 0 2-1.3 1-2l-9-6"
                 fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            옷장
-          </> : '옷장 열기'}
+          )}
+          내 모습
         </ActionButton>
         {hasShop && <ActionButton className="wardrobe-shop-entry" textSize="small" ref={shopButton}
           aria-haspopup="dialog" onClick={onOpenShop}>

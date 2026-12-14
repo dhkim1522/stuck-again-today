@@ -178,7 +178,11 @@ async function verifyMorning(page, label) {
   shot(label);
   await page.click('.chapter-more-button');
   await page.see(`.character-info-portrait .character-portrait${look}`);
+  await page.tap('.character-info-wardrobe');
+  await page.see(`.chapter-more[aria-label="내 모습"] .character-wardrobe-preview .character-portrait${look}`);
   shot(`${label}-wardrobe`);
+  await page.tap('.character-wardrobe-action');
+  await page.see('.character-info-wardrobe');
   await page.click('.chapter-more-tabs button', '자산');
   await page.text('4,975,000');
   shot(`${label}-assets`);
@@ -209,18 +213,19 @@ await inApp(async page => {
   shot('2-name');
   await page.click('.lobby-name button[type="submit"]');
   await page.click('.opening .skip');
-  for (const [slot, value, label] of [
-    ['hair', 'brown', '밤갈색 머리'],
-    ['outfit', 'suit', '정장 재킷'],
-    ['bottom', 'light-jeans', '연청바지'],
-    ['accessory', 'beanie', '주황 비니'],
+  for (const [slot, value] of [
+    ['hair', 'brown'],
+    ['outfit', 'suit'],
+    ['bottom', 'light-jeans'],
+    ['accessory', 'beanie'],
   ]) {
-    await page.click('.wardrobe-choices button', label);
-    await page.see(`.character-setup-preview .character-portrait[data-${slot}="${value}"]`);
+    await page.tap(`.character-setup [data-wardrobe-slot="${slot}"]`);
+    await page.tap(`.character-setup [data-wardrobe-item="${value}"]`);
+    await page.see(`.character-setup .character-wardrobe-preview .character-portrait[data-${slot}="${value}"]`);
   }
-  await page.see(`.character-setup-preview .character-portrait${look}`);
+  await page.see(`.character-setup .character-wardrobe-preview .character-portrait${look}`);
   shot('3-appearance');
-  await page.click('.character-setup-start');
+  await page.tap('.character-setup-start');
   await verifyMorning(page, '4-first-morning');
   key('BACK');
   await page.gone('.chapter-more-tabs');

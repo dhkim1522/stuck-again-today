@@ -1,0 +1,146 @@
+[
+  {
+    "tag": "div",
+    "className": "ui-panel modal set-confirm exit-confirm",
+    "text": "게임에서 나가시겠어요?진행을 저장하고 로비로 돌아가요.계속하기로비로 나가기",
+    "bounds": [
+      16,
+      260,
+      358,
+      194
+    ],
+    "style": {
+      "color": "rgb(241, 231, 212)",
+      "background-color": "rgb(23, 31, 50)",
+      "font-family": "GameUI, \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+      "font-size": "16px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "text-align": "center",
+      "border": "0px none rgb(241, 231, 212)",
+      "border-radius": "6px",
+      "box-shadow": "rgb(83, 98, 124) 0px 0px 0px 1px inset",
+      "outline": "3px none rgb(241, 231, 212)"
+    }
+  },
+  {
+    "tag": "h2",
+    "className": "t14 title",
+    "text": "게임에서 나가시겠어요?",
+    "bounds": [
+      63.23,
+      284,
+      263.53,
+      34
+    ],
+    "style": {
+      "color": "rgb(241, 231, 212)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "font-family": "GameUI, sans-serif",
+      "font-size": "28px",
+      "font-weight": "700",
+      "line-height": "34px",
+      "text-align": "center",
+      "border": "0px none rgb(241, 231, 212)",
+      "border-radius": "0px",
+      "box-shadow": "none",
+      "outline": "3px none rgb(241, 231, 212)"
+    }
+  },
+  {
+    "tag": "p",
+    "className": "t9 sub txt",
+    "text": "진행을 저장하고 로비로 돌아가요.",
+    "bounds": [
+      77.14,
+      330,
+      235.72,
+      28
+    ],
+    "style": {
+      "color": "rgb(181, 191, 210)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "font-family": "GameUI, sans-serif",
+      "font-size": "18px",
+      "font-weight": "500",
+      "line-height": "28px",
+      "text-align": "center",
+      "border": "0px none rgb(181, 191, 210)",
+      "border-radius": "0px",
+      "box-shadow": "none",
+      "outline": "3px none rgb(181, 191, 210)"
+    }
+  },
+  {
+    "tag": "div",
+    "className": "btns",
+    "text": "계속하기로비로 나가기",
+    "bounds": [
+      36,
+      382,
+      318,
+      52
+    ],
+    "style": {
+      "color": "rgb(241, 231, 212)",
+      "background-color": "rgba(0, 0, 0, 0)",
+      "font-family": "GameUI, \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif",
+      "font-size": "16px",
+      "font-weight": "400",
+      "line-height": "normal",
+      "text-align": "center",
+      "border": "0px none rgb(241, 231, 212)",
+      "border-radius": "0px",
+      "box-shadow": "none",
+      "outline": "3px none rgb(241, 231, 212)"
+    }
+  },
+  {
+    "tag": "button",
+    "className": "btn ui-action t11",
+    "text": "계속하기",
+    "bounds": [
+      36,
+      382,
+      154,
+      52
+    ],
+    "style": {
+      "color": "rgb(241, 231, 212)",
+      "background-color": "rgb(37, 47, 72)",
+      "font-family": "GameUI, sans-serif",
+      "font-size": "22px",
+      "font-weight": "650",
+      "line-height": "28px",
+      "text-align": "center",
+      "border": "0px none rgb(241, 231, 212)",
+      "border-radius": "4px",
+      "box-shadow": "rgb(65, 78, 106) 0px -2px 0px 0px inset",
+      "outline": "3px solid rgb(243, 210, 149)"
+    }
+  },
+  {
+    "tag": "button",
+    "className": "btn main ui-action t11b",
+    "text": "로비로 나가기",
+    "bounds": [
+      200,
+      382,
+      154,
+      52
+    ],
+    "style": {
+      "color": "rgb(25, 31, 49)",
+      "background-color": "rgb(243, 210, 149)",
+      "font-family": "GameUI, sans-serif",
+      "font-size": "22px",
+      "font-weight": "650",
+      "line-height": "28px",
+      "text-align": "center",
+      "border": "0px none rgb(25, 31, 49)",
+      "border-radius": "4px",
+      "box-shadow": "rgb(174, 121, 72) 0px -2px 0px 0px inset",
+      "outline": "3px none rgb(25, 31, 49)"
+    }
+  }
+]

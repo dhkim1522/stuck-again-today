@@ -38,7 +38,7 @@ import { LobbyWardrobe } from './LobbyWardrobe.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
-import { ActionButton, ActionRow, Panel, SceneActionButton } from './UiChrome.tsx';
+import { ActionButton, ConfirmationPanel, Panel, SceneActionButton } from './UiChrome.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -457,12 +457,12 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
       {confirming && (
         <div className="event-layer set-layer">
           <div className="scrim" onClick={backToLobby} />
-          <Panel
-            className="modal set-confirm"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="lobby-restart-title"
-            aria-describedby="lobby-restart-description"
+          <ConfirmationPanel
+            idPrefix="lobby-restart"
+            title="새로 시작할까요?"
+            description="새로 시작하면 진행 중인 게임 기록이 지워져요."
+            cancel={{ label: '취소', ref: cancel, onClick: backToLobby }}
+            confirm={{ label: '새로 시작', onClick: () => setStep('restart') }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault();
@@ -471,14 +471,7 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
                 keepTabInside(e.currentTarget, e.nativeEvent);
               }
             }}
-          >
-            <h2 className="t14 title" id="lobby-restart-title">새로 시작할까요?</h2>
-            <p className="t9 sub txt" id="lobby-restart-description">새로 시작하면 진행 중인 게임 기록이 지워져요.</p>
-            <ActionRow>
-              <ActionButton ref={cancel} onClick={backToLobby}>취소</ActionButton>
-              <ActionButton variant="primary" onClick={() => setStep('restart')}>새로 시작</ActionButton>
-            </ActionRow>
-          </Panel>
+          />
         </div>
       )}
     </main>

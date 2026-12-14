@@ -1,13 +1,15 @@
 // npm run build:chapters && node tests/chapter-ui-layout-check.mjs
-// BASE로 정적 빌드 주소를 지정할 수 있다. LAYOUT_SHOTS가 있으면 실패 화면을 저장한다.
+// BASE로 정적 빌드 주소를 지정한다. LAYOUT_SHOTS에 캡처와 확인창 렌더링 값을 저장한다.
+// LAYOUT_REFERENCE는 같은 크기·브라우저에서 만든 기준 확인창 렌더링 값의 폴더다.
 import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkNameForm } from './lib/name-form-layout.mjs';
 import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
 
-const { BASE, CHROME_PORT, LAYOUT_SHOTS } = process.env;
+const { BASE, CHROME_PORT, LAYOUT_SHOTS, LAYOUT_REFERENCE } = process.env;
 const menu = '.chapter-more[aria-label="메뉴"]';
 const tabs = '.chapter-more-tabs button';
 const menuClose = '[aria-label="메뉴 닫기"]';
@@ -33,6 +35,8 @@ const settingsTab = `${tabs}[id$="-settings-tab"]`;
 const speedToggle = `${settings} .speed-toggle`;
 const exitButton = `${settings} .set-lobby`;
 const exitConfirm = '.exit-confirm[role="dialog"][aria-labelledby]';
+const restartButton = '.lobby-restart';
+const restartConfirm = '.set-confirm[aria-labelledby="lobby-restart-title"]';
 const discover = '.discover-list:not([hidden])';
 const search = `${discover} input[type="search"]`;
 const rankingButton = '.lobby-ranking-button';
@@ -120,6 +124,48 @@ async function pressKey(page, key, windowsVirtualKeyCode) {
   const event = { key, code: key, windowsVirtualKeyCode };
   await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown', text: key === 'Enter' ? '\r' : undefined });
   await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+}
+
+async function checkConfirmationCopy(page, selector, title, description) {
+  const copy = await page.eval(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(selector)});
+    const text = attribute => document.getElementById(dialog.getAttribute(attribute))?.textContent.trim();
+    return [text('aria-labelledby'), text('aria-describedby')];
+  })()`);
+  assert.deepEqual(copy, [title, description]);
+}
+
+async function captureConfirmation(page, name, selector) {
+  if (!LAYOUT_SHOTS && !LAYOUT_REFERENCE) return;
+  await page.eval('document.fonts.ready.then(() => true)');
+  await sleep(350);
+  const appearance = await page.eval(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(selector)});
+    const properties = [
+      'color', 'background-color', 'font-family', 'font-size', 'font-weight', 'line-height',
+      'text-align', 'border', 'border-radius', 'box-shadow', 'outline',
+    ];
+    return [dialog, ...dialog.querySelectorAll('h2, p, .btns, button')].map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return {
+        tag: element.localName,
+        className: element.className,
+        text: element.textContent.trim(),
+        bounds: [x, y, width, height].map(value => Number(value.toFixed(2))),
+        style: Object.fromEntries(properties.map(property => [property, style.getPropertyValue(property)])),
+      };
+    });
+  })()`);
+  if (LAYOUT_SHOTS) {
+    await page.shot(join(LAYOUT_SHOTS, `${name}.png`));
+    await writeFile(join(LAYOUT_SHOTS, `${name}.json`), JSON.stringify(appearance, null, 2) + '\n');
+  }
+  if (LAYOUT_REFERENCE) {
+    const reference = JSON.parse(await readFile(join(LAYOUT_REFERENCE, `${name}.json`), 'utf8'));
+    assert.deepEqual(appearance, reference, `${name}: 확인창 배치와 표시가 기준과 같음`);
+    console.log(`${name}: 확인창 기준 비교 통과`);
+  }
 }
 
 async function checkRankingButton(page) {
@@ -561,10 +607,7 @@ async function play(page, base, width, height) {
     await tap(page, exitButton, '게임 나가기');
     await waitFor(page, `document.activeElement?.closest(${JSON.stringify(exitConfirm)}) &&
       document.activeElement.textContent.trim() === '계속하기'`, '나가기 확인창의 기본 초점은 계속하기');
-    assert.equal(await page.eval(`(() => {
-      const dialog = document.querySelector(${JSON.stringify(exitConfirm)});
-      return document.getElementById(dialog.getAttribute('aria-labelledby'))?.textContent.trim();
-    })()`), '게임에서 나가시겠어요?');
+    await checkConfirmationCopy(page, exitConfirm, '게임에서 나가시겠어요?', '진행을 저장하고 로비로 돌아가요.');
     assert.equal(await page.eval('!!document.querySelector(".lobby-continue")'), false, '확인 전에는 게임에 머무름');
   };
   const stillInSettings = () => waitFor(page, `!document.querySelector(${JSON.stringify(exitConfirm)}) &&
@@ -578,10 +621,7 @@ async function play(page, base, width, height) {
     await pressKey(page, 'Tab', 9);
     assert.equal(await page.eval('document.activeElement.textContent.trim()'), '계속하기');
   });
-  if (LAYOUT_SHOTS) {
-    await sleep(350);
-    await page.shot(join(LAYOUT_SHOTS, `${width}-exit-confirm.png`));
-  }
+  await captureConfirmation(page, `${width}-exit-confirm`, exitConfirm);
   await tap(page, `${exitConfirm} button`, '계속하기');
   await stillInSettings();
   await askToLeave();
@@ -601,13 +641,30 @@ async function play(page, base, width, height) {
   await waitFor(page, wardrobeVisible, '새로고침 후 로비 착용 유지');
   await check('이어하기 로비', '.lobby', lobbyLayout, () => checkRankingButton(page));
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-wardrobe-lobby.png`));
-  await tap(page, '.lobby-restart');
-  await check('새로 시작 확인', '.set-confirm', { touch: ['.btns button'] }, async () => {
+  const askToRestart = async () => {
+    await tap(page, restartButton);
+    await waitFor(page, `document.activeElement?.closest(${JSON.stringify(restartConfirm)}) &&
+      document.activeElement.textContent.trim() === '취소'`, '새로 시작 확인창의 기본 초점은 취소');
+  };
+  const stillInLobby = () => waitFor(page, `!document.querySelector(${JSON.stringify(restartConfirm)}) &&
+    document.activeElement === document.querySelector('${restartButton}')`, '새로 시작을 취소하면 로비 버튼에 초점 복귀');
+  await askToRestart();
+  await check('새로 시작 확인', restartConfirm, { targets: ['h2'], touch: ['button'] }, async () => {
+    await checkConfirmationCopy(page, restartConfirm, '새로 시작할까요?', '새로 시작하면 진행 중인 게임 기록이 지워져요.');
     assert.ok(await page.eval(`!!document.querySelector('${rankingButton}')?.closest('[inert]')`), '확인 창에서 랭킹 버튼 조작 차단');
+    await pressKey(page, 'Tab', 9);
+    assert.equal(await page.eval('document.activeElement.textContent.trim()'), '새로 시작');
+    await pressKey(page, 'Tab', 9);
+    assert.equal(await page.eval('document.activeElement.textContent.trim()'), '취소');
   });
-  await tap(page, '.set-confirm button', '취소');
-  await tap(page, '.lobby-restart');
-  await tap(page, '.set-confirm button', '새로 시작');
+  await captureConfirmation(page, `${width}-restart-confirm`, restartConfirm);
+  await tap(page, `${restartConfirm} button`, '취소');
+  await stillInLobby();
+  await askToRestart();
+  await pressKey(page, 'Escape', 27);
+  await stillInLobby();
+  await askToRestart();
+  await tap(page, `${restartConfirm} button`, '새로 시작');
   await check('저장이 있는 이름 입력', '.lobby-name', { touch: ['#player-name', '.lobby-form-buttons button'] }, async label => {
     await checkNameForm(page, label);
   });

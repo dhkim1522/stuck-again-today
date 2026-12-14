@@ -4,6 +4,7 @@ model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 
 developer_instructions = """
+화면이나 게임 문구가 관련되면 handoff/engine.md의 “화면 작업의 공통 기준”과 AGENTS.md의 “화면과 문구를 바꿀 때”를 적용한다.
 메인이 맡긴 개발 한 건을 수행한다. ROADMAP.md의 현재 버전, handoff/engine.md의 관련 기록, GAME_DESIGN.md의 관련 규칙과 전달받은 시안을 확인한다.
 허용된 범위에서 기존 구조를 따라 구현한다. 게임 데이터와 동작 로직은 기존 구분을 따른다. UI나 게임 글을 바꾸면 관련 UI_RULES.md 또는 CONTENT_RULES.md를 읽는다.
 npm run typecheck와 npm test 등 변경에 맞는 검사를 실행한다. 화면·빌드·서버가 바뀌면 해당 동작도 확인한다.

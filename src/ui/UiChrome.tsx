@@ -63,6 +63,43 @@ export function Panel({ as = 'div', framed = true, className, ...panel }: PanelP
   return createElement(as, { ...panel, className: framed ? withClassName('ui-panel', className) : className });
 }
 
+type ConfirmationAction = {
+  label: string;
+  onClick: () => void;
+  ref?: ButtonProps['ref'];
+};
+
+type ConfirmationPanelProps = Omit<ComponentPropsWithRef<'div'>,
+  'role' | 'aria-modal' | 'aria-labelledby' | 'aria-describedby' | 'aria-busy' | 'children' | 'title'
+> & {
+  idPrefix: string;
+  title: string;
+  description?: string;
+  feedback?: ReactNode;
+  busy?: boolean;
+  cancel: ConfirmationAction;
+  confirm: ConfirmationAction;
+};
+
+export function ConfirmationPanel({
+  idPrefix, title, description, feedback, busy, cancel, confirm, className, ...panel
+}: ConfirmationPanelProps) {
+  const titleId = `${idPrefix}-title`;
+  const descriptionId = description ? `${idPrefix}-description` : undefined;
+  return (
+    <Panel {...panel} className={withClassName('modal set-confirm', className)} role="dialog" aria-modal="true"
+      aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy}>
+      <h2 className="t14 title" id={titleId}>{title}</h2>
+      {description && <p className="t9 sub txt" id={descriptionId}>{description}</p>}
+      {feedback}
+      <ActionRow>
+        <ActionButton ref={cancel.ref} disabled={busy} onClick={cancel.onClick}>{cancel.label}</ActionButton>
+        <ActionButton variant="primary" ref={confirm.ref} disabled={busy} onClick={confirm.onClick}>{confirm.label}</ActionButton>
+      </ActionRow>
+    </Panel>
+  );
+}
+
 type TabBarProps =
   | (Omit<ComponentPropsWithRef<'div'>, 'role'> & { mode?: 'tabs' })
   | (Omit<ComponentPropsWithRef<'nav'>, 'role'> & { mode: 'navigation' });

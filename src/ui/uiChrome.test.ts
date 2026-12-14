@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Icon, type IconName } from './art.tsx';
-import { ActionButton, ActionLink, CompactFilterButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
+import { ActionButton, ActionLink, CompactFilterButton, ConfirmationPanel, Panel, TabBar, TabButton } from './UiChrome.tsx';
 
 describe('공통 화면 부품', () => {
   it('일반 버튼, 제출 버튼, 링크의 원래 HTML 의미를 보존한다', () => {
@@ -19,6 +19,31 @@ describe('공통 화면 부품', () => {
     expect(form).toContain('disabled=""');
     expect(link).toMatch(/^<a\b/);
     expect(link).toContain('href="/test"');
+  });
+
+  it('확인 창은 제목과 두 조작을 표시하고 설명은 있을 때만 연결한다', () => {
+    const props = {
+      idPrefix: 'example',
+      title: '선택을 적용할까요?',
+      cancel: { label: '취소', onClick: () => {} },
+      confirm: { label: '적용', onClick: () => {} },
+    };
+    const minimal = renderToStaticMarkup(createElement(ConfirmationPanel, props));
+    expect(minimal).toContain('role="dialog" aria-modal="true" aria-labelledby="example-title"');
+    expect(minimal).toContain('<h2 class="t14 title" id="example-title">선택을 적용할까요?</h2>');
+    expect(minimal).toContain('<div class="btns"><button type="button" class="btn ui-action t11">취소</button><button type="button" class="btn main ui-action t11b">적용</button></div>');
+    expect(minimal).not.toContain('aria-describedby');
+    expect(minimal).not.toContain('<p');
+    expect(minimal).not.toContain('disabled');
+
+    const busy = renderToStaticMarkup(createElement(ConfirmationPanel, {
+      ...props,
+      description: '진행을 저장해요.',
+      busy: true,
+    }));
+    expect(busy).toContain('aria-describedby="example-description" aria-busy="true"');
+    expect(busy).toContain('<p class="t9 sub txt" id="example-description">진행을 저장해요.</p>');
+    expect(busy.match(/disabled=""/g)).toHaveLength(2);
   });
 
   it('탭, 탐색, 토글의 선택 상태를 각각 알린다', () => {

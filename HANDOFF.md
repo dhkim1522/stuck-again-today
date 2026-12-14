@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-14 2.0 화면과 문구의 공통 기준
+
+- [PR #235](https://github.com/dhkim1522/stuck-again-today/pull/235) 병합 39f8c44. 일곱 유형의 [화면 자료](docs/pixel/SCREEN_PATTERNS.md), 공통 확인 창, 설명과 UI 변경 검사를 적용했다. 기존 문구·저장·조작 순서는 유지했다.
+- 공개 웹 a96b0568-eb74-4c5e-a1e1-03b1eb5f8af6에서 정적 파일 297개 일치, Chrome 320·390px 화면 검사 58건 통과. 새로 시작·게임 나가기의 기준과 공개판 캡처 4쌍이 일치했다. [검수 기록](handoff/features/ui-standards.md)
+
 ## 2026-12-14 2.0 부업 근무 시간 표시
 
 - [PR #233](https://github.com/dhkim1522/stuck-again-today/pull/233) 병합 dcac39a로 두 부업의 중앙 경과 표시를 0시간 경과부터 한 시간 단위로 바꿨다. 공개 웹 b67d177e-e9b0-4eb2-9613-884752b2e295에서 정적 파일 297개 일치, 두 화면 크기와 두 부업의 경과 표시·퇴근·정산을 2회씩 확인했다. [검수 기록과 캡처](handoff/features/job-receipts.md)

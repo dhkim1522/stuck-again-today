@@ -147,7 +147,7 @@ try {
   await waitFor(`!${exists('.chapter-more')}`, '메뉴 닫기 완료');
 
   phase = '배경음과 효과음 끄기·켜기';
-  await browser.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+  await resizeViewport(320, 568);
   for (const [bgm, effect] of [[false, true], [true, false], [false, false]]) {
     await tap(menu);
     await tap('.chapter-more-tabs [id$="-settings-tab"]');
@@ -228,6 +228,20 @@ async function reload() {
   await browser.send('Page.reload', { ignoreCache: true });
   await tap('.lobby-continue');
   await waitFor(exists('.hud .clock'), '저장 이어하기 뒤 본편');
+}
+
+async function resizeViewport(width, height) {
+  await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await waitFor(`(async () => {
+    const stageFits = () => {
+      const rect = ${query('#stage')}?.getBoundingClientRect();
+      return innerWidth === ${width} && innerHeight === ${height} && rect &&
+        Math.abs(rect.width - ${width}) < 0.5 && Math.abs(rect.height - ${height}) < 0.5;
+    };
+    if (!stageFits()) return false;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return stageFits();
+  })()`, `${width}×${height} 게임 화면의 새 레이아웃`);
 }
 
 async function tap(selector, label) {

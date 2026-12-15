@@ -131,6 +131,109 @@ test('rejects common classes, homemade controls, dialogs and appearance override
   assert.match(result.stderr, /rgba\(2, 3, 4, 0\.2\)/);
 });
 
+test('rejects screen overrides in nested CSS and in both shared style files', t => {
+  const repo = fixture(t);
+  const consoleStyles = 'src/ui/console-ui.css';
+  const baseStyles = 'src/ui/style.css';
+  repo.put(consoleStyles, [
+    '.ui-filter-button[aria-pressed="true"]::before { background: var(--ui-focus); }',
+    '.ui-tabs > button:is([aria-selected="true"], [aria-current="page"]) { color: var(--ink); }',
+    '.night .ui-tabs > button { color: var(--sub); }',
+  ].join('\n'));
+  repo.put(baseStyles, 'button:not(:disabled):focus-visible { outline-color: var(--ui-focus); }');
+  const base = repo.commit();
+  repo.put(consoleStyles, [
+    '.ui-filter-button[aria-pressed="true"]::before { background: var(--ink); }',
+    '.ui-tabs > button:is([aria-selected="true"], [aria-current="page"]) { color: var(--dim); }',
+    '.night .ui-tabs > button { color: var(--sub); }',
+    '.night { color: var(--dim); }',
+    '.night > .ui-tabs, .night > .ui-filter-button { margin-block: 8px; flex: 1; }',
+    '.night .ui-tabs + .hint { padding: 4px; }',
+    '.night:has(.ui-tabs) { padding: 4px; }',
+  ].join('\n'));
+  repo.put(baseStyles, 'button:not(:disabled):focus-visible { outline-color: var(--ink); }');
+  const allowed = repo.commit();
+  assert.equal(repo.invoke('check', base, allowed, 'commit').status, 0);
+  repo.put(consoleStyles, [
+    '.night {',
+    '  @media (width < 500px) {',
+    '    .ui-tabs {',
+    '      > [aria-selected="true"] { border-color: var(--line); }',
+    '    }',
+    '  }',
+    '}',
+    '.ui-tabs[data-screen="night"] > button { background: var(--card); }',
+    '.night [class~="ui-filter-button"] { outline: none; }',
+  ].join('\n'));
+  repo.put(baseStyles, [
+    '.ui-filter-button[aria-pressed="true"] {',
+    '  .night &::before { content: "a;{b}"; height: 1px; }',
+    '}',
+    '.night [role="tab"][aria-selected="true"] {',
+    '  box-shadow: none;',
+    '  &::after { transform: none; }',
+    '  color: var(--dim);',
+    '}',
+  ].join('\n'));
+  const result = repo.invoke('check', allowed, repo.commit(), 'commit');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /console-ui\.css:4 \[override\].*border-color/);
+  for (const declaration of ['border-color: var(--line)', 'background: var(--card)', 'height: 1px', 'outline: none',
+    'box-shadow: none', 'transform: none', 'color: var(--dim)']) {
+    assert.ok(result.stderr.split('\n').some(line => line.includes('[override]') && line.includes(declaration)), result.stderr);
+  }
+});
+
+test('blocks transforms of a shared control while allowing common styles and surrounding layout', t => {
+  const repo = fixture(t);
+  repo.put('src/ui/console-ui.css', '.ui-filter-button:active { transform: scale(.98); }');
+  repo.put('src/ui/night.css', '.night-layout { transform: translateY(4px); }\n' +
+    '.night .ui-filter-button { flex: 1; margin-block: 4px; }');
+  const allowed = repo.commit();
+  const allowedResult = repo.invoke('check', repo.base, allowed, 'commit');
+  assert.equal(allowedResult.status, 0, allowedResult.stderr);
+
+  repo.put('src/ui/night.css', '.ui-filter-button:hover { transform: scale(0); scale: 0; rotate: 90deg; }\n' +
+    '.night .ui-filter-button { translate: 100vw; }');
+  repo.put(caller, 'import { CompactFilterButton } from "./UiChrome";\n' +
+    'export function Night() { return <CompactFilterButton selected={true} style={{ scale: 0 }} />; }');
+  const result = repo.invoke('check', allowed, repo.commit(), 'commit');
+  assert.equal(result.status, 1);
+  for (const declaration of ['transform: scale(0)', 'scale: 0', 'rotate: 90deg', 'translate: 100vw']) {
+    assert.ok(result.stderr.split('\n').some(line => line.includes('night.css:') &&
+      line.includes('[override]') && line.includes(declaration)), result.stderr);
+  }
+  assert.match(result.stderr, /Night\.tsx:\d+ \[override\].*scale: 0/);
+});
+
+test('checks existing CSS when a shared component adopts a local class', t => {
+  const repo = fixture(t);
+  const css = 'src/ui/console-ui.css';
+  repo.put(css, '.night-tab[aria-expanded="true"] { color: var(--ink); }\n.night-close { opacity: 0; }');
+  const base = repo.commit();
+  repo.put(caller, [
+    "import * as Chrome from './UiChrome';",
+    "const tabClass = 'night-tab';",
+    'export function Night() {',
+    '  return <Chrome.TabBar><Chrome.TabButton className={tabClass} selected={true}>밤</Chrome.TabButton>',
+    '    <Chrome.PanelHeader title="밤" closeClassName="night-close" /></Chrome.TabBar>;',
+    '}',
+  ].join('\n'));
+  const result = repo.invoke('check', base, repo.commit(), 'commit');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /console-ui\.css:\d+ \[override\].*night-tab/);
+  assert.match(result.stderr, /console-ui\.css:\d+ \[override\].*night-close/);
+});
+
+test('bounds selector expansion for deeply nested selector lists', t => {
+  const repo = fixture(t);
+  const list = Array.from({ length: 40 }, (_, index) => `.scope-${index}`).join(', ');
+  repo.put('src/ui/night.css', `${list} { ${list} { button { color: var(--sub); } } }`);
+  const result = repo.invoke('check', repo.base, repo.commit(), 'commit');
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /night\.css.*1024/);
+});
+
 test('detects copied JSX and styles after names, order and text change', t => {
   const repo = fixture(t);
   repo.put('src/ui/Original.tsx', 'export function Original() { return <section className="old"><header><h2>결산</h2></header><div><p>오늘 손익</p><span>금액</span></div></section>; }');

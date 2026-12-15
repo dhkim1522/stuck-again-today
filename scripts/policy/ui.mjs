@@ -70,22 +70,27 @@ function isInteractive(tree, path) {
 function createScanner() {
   const cache = new Map();
   const styleAliases = new Map();
-  return function scan(path, tree) {
+  function aliasesFor(tree) {
+    if (!styleAliases.has(tree.sha)) {
+      const aliases = new Set();
+      for (const path of tree.entries.keys()) {
+        if (/^src\/.*\.[jt]sx$/.test(path)) {
+          for (const cssClass of scan(path, tree).classes) aliases.add(cssClass);
+        }
+      }
+      styleAliases.set(tree.sha, aliases);
+    }
+    return styleAliases.get(tree.sha);
+  }
+  function scan(path, tree) {
     const key = `${tree.sha}:${path}`;
     if (!cache.has(key)) {
-      if (path.endsWith('.css') && !styleAliases.has(tree.sha)) {
-        const aliases = new Set();
-        for (const name of tree.entries.keys()) {
-          if (/^src\/.*\.[jt]sx$/.test(name)) {
-            for (const cssClass of scan(name, tree).classes) aliases.add(cssClass);
-          }
-        }
-        styleAliases.set(tree.sha, aliases);
-      }
-      cache.set(key, scanUI(tree.source(path) ?? '', path, styleAliases.get(tree.sha)));
+      const aliases = /\.(?:css|html)$/.test(path) ? aliasesFor(tree) : undefined;
+      cache.set(key, scanUI(tree.source(path) ?? '', path, aliases));
     }
     return cache.get(key);
-  };
+  }
+  return { scan, aliasesFor };
 }
 
 function increment(values, key) {
@@ -165,7 +170,8 @@ function getContext(base, head) {
   const changes = diff(baseTree, headTree);
   const uiChanges = changes.filter(({ path, previous }) =>
     isInteractive(headTree, path) || isInteractive(baseTree, previous));
-  return { base: baseTree, head: headTree, changes, uiChanges, scans: createScanner() };
+  const { scan, aliasesFor } = createScanner();
+  return { base: baseTree, head: headTree, changes, uiChanges, scans: scan, aliasesFor };
 }
 
 function evidenceFiles(context) {
@@ -186,7 +192,20 @@ export async function checkUI({ base, head, phase }) {
   if (!uiChanges.length) return;
   const errors = [];
   const approvals = approvedFindings(baseTree);
-  for (const { path, previous } of uiChanges) {
+  const styleChanges = [];
+  if (uiChanges.some(({ path, previous }) => /\.[jt]sx$/.test(path) || /\.[jt]sx$/.test(previous))) {
+    const priorAliases = context.aliasesFor(baseTree);
+    const addedAlias = [...context.aliasesFor(headTree)].some(name => !priorAliases.has(name));
+    if (addedAlias) {
+      for (const path of headTree.entries.keys()) {
+        if (sourcePath(path) && /\.(?:css|html)$/.test(path) && headTree.oid(path) === baseTree.oid(path)) {
+          styleChanges.push({ path, previous: path });
+        }
+      }
+    }
+  }
+  const changedPaths = new Set(uiChanges.map(({ path }) => path));
+  for (const { path, previous } of [...uiChanges, ...styleChanges]) {
     if (!headTree.oid(path)) {
       if (git(['ls-tree', headTree.sha, '--', path]).trim()) {
         errors.push(`${path} · UI 파일을 Git 심볼릭 링크나 하위 모듈로 교체할 수 없습니다.`);
@@ -196,7 +215,7 @@ export async function checkUI({ base, head, phase }) {
     const current = scans(path, headTree).findings;
     const prior = scans(previous, baseTree).findings;
     const findings = newItems(current, prior, findingKey);
-    findings.push(...duplicateFindings(context, path, previous));
+    if (changedPaths.has(path)) findings.push(...duplicateFindings(context, path, previous));
     for (const finding of findings) {
       const sha = fingerprint(finding, headTree.source(path));
       const approvalKey = `${path}\0${finding.rule}\0${sha}`;

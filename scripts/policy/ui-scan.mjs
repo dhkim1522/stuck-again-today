@@ -12,12 +12,15 @@ const sharedComponents = new Set([
 
 const chrome = 'src/ui/UiChrome.tsx';
 const sharedStyles = new Set(['src/ui/console-ui.css', 'src/ui/style.css']);
+const sharedDetails = new Set(['icon', 'new', 't11']);
+const sharedVariants = { 'ui-action': ['main'], btn: ['main'], act: ['buy', 'sell', 'ok'] };
 const voidTags = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
 const colorProperty = /^(?:--[\w-]+|background(?:-image)?|border(?:-[\w-]+)?|outline(?:-[\w-]+)?|(?:box|text)-shadow|filter|fill|stroke|text-decoration|[\w-]*color)$/;
 const literalColor = /#[0-9a-f]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*(?:[-+.\d]|[\w-]+\s+[-+.\d])/i;
 const colorKeyword = /^(?:transparent|currentcolor|inherit|initial|unset|revert(?:-layer)?|none|context-fill|context-stroke|center|top|bottom|left|right|repeat|space|round|fixed|scroll|local|cover|contain)$/i;
 const literalSize = /(?:\d*\.)?\d+(?:px|r?em|%|[sld]?v(?:w|h|min|max|i|b)|cq(?:w|h|i|b|min|max)|ch|ex|cap|lh|rlh|pt|pc|cm|mm|in|q)(?![\w-])/i;
-const appearance = /^(?:all|font(?:-.+)?|line-height|letter-spacing|white-space|color|fill|stroke|text-.+|background(?:-.+)?|border(?:-.+)?|outline(?:-.+)?|(?:box|text)-shadow|padding(?:-.+)?|opacity|filter|clip-path|appearance|pointer-events|visibility|cursor|content|--.+)$/;
+const appearance = /^(?:all|font(?:-.+)?|line-height|letter-spacing|white-space|color|fill|stroke|text-.+|background(?:-.+)?|border(?:-.+)?|outline(?:-.+)?|(?:box|text)-shadow|padding(?:-.+)?|opacity|filter|clip-path|appearance|pointer-events|visibility|cursor|content|transform(?:-.+)?|translate|rotate|scale|zoom|backface-visibility|--.+)$/;
+const pseudoAppearance = /^(?:display|position|inset(?:-.+)?|top|right|bottom|left|(?:min-|max-)?(?:width|height|inline-size|block-size)|z-index)$/;
 const skipSource = /\/\*[^]*?\*\/|<!--[\s\S]*?-->|(^|[^:\\])\/\/[^\r\n]*/gm;
 const blank = match => match.replace(/[^\r\n]/g, ' ');
 const compact = value => value.trim().replace(/\s+/g, ' ');
@@ -110,7 +113,20 @@ export function readExports(source) {
   return names;
 }
 
-function classNames(value = '') {
+function localClassNames(source) {
+  const code = maskedCode(source);
+  const bindings = new Map();
+  for (const match of source.matchAll(/\bconst\s+([\w$]+)\s*=\s*(['"`])([\w\s-]+)\2(?=\s*(?:as const\b|[;,}]|\r?\n|$))/g)) {
+    if (code.slice(match.index, match.index + 5) !== 'const') continue;
+    const [, name, , value] = match;
+    bindings.set(name, bindings.has(name) ? '' : value);
+  }
+  return bindings;
+}
+
+function classNames(value = '', bindings) {
+  const name = value.match(/^\{\s*([\w$]+)\s*\}$/)?.[1];
+  if (name) return classesFrom(bindings.get(name) ?? '');
   const literals = [...value.matchAll(/["'`]([\s\S]*?)["'`]/g)].map(([, part]) => part);
   return classesFrom(literals.length ? literals.join(' ') : value.replace(/^\{[^]*\}$/, ''));
 }
@@ -119,8 +135,13 @@ function staticValue(value = '') {
   return value.replace(/^\{\s*|\s*\}$/g, '').replace(/^(['"`])([\s\S]*)\1$/, '$2').trim();
 }
 
+function sharedTagName(tag, aliases) {
+  const [namespace, name] = tag.split('.');
+  return aliases.get(namespace) === '*' ? name : aliases.get(tag) ?? tag;
+}
+
 function actualSharedTag(tag, aliases) {
-  return sharedComponents.has(aliases.get(tag) ?? tag);
+  return sharedComponents.has(sharedTagName(tag, aliases));
 }
 
 function checkStyle(property, value, report) {
@@ -141,7 +162,8 @@ function styleDeclarations(value) {
   for (const match of value.matchAll(/(?:^|[;,{}\n])\s*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))\s*:\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`|((?:\([^()]*\)|[^,;{}\n])+))/g)) {
     const property = propName(match[1] ?? match[2] ?? match[3]);
     const text = match[4] ?? match[5] ?? match[6] ?? match[7].trim();
-    declarations.push({ property, value: /^[-+]?\d+(?:\.\d+)?$/.test(text) ? Number(text) : compact(text), offset: match.index });
+    const offset = match.index + match[0].match(/^[;,{}]?\s*/)[0].length;
+    declarations.push({ property, value: /^[-+]?\d+(?:\.\d+)?$/.test(text) ? Number(text) : compact(text), offset });
   }
   return declarations;
 }
@@ -178,7 +200,7 @@ function markupShape(item, aliases) {
   const shared = actualSharedTag(item.name, aliases);
   const interaction = ['type', 'role', 'onClick', 'aria-pressed', 'aria-modal', 'aria-selected']
     .filter(attribute => item.attributes.has(attribute)).join(',');
-  const own = native ? item.name : shared ? aliases.get(item.name) ?? item.name : '@';
+  const own = native ? item.name : shared ? sharedTagName(item.name, aliases) : '@';
   const children = item.children.map(child => markupShape(child, aliases)).filter(Boolean);
   const natives = children.flatMap(child => child.natives);
   if (native || shared) natives.push(own);
@@ -187,6 +209,115 @@ function markupShape(item, aliases) {
     count: 1 + children.reduce((n, child) => n + child.count, 0),
     natives,
   };
+}
+
+// Keep strings and function arguments intact while walking declaration blocks and selector lists.
+const cssTokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\[^]|[()[\]{},;+~]/g;
+
+function selectorList(source) {
+  const branches = [];
+  let depth = 0;
+  let start = 0;
+  for (const { 0: token, index } of source.matchAll(cssTokens)) {
+    if (token === '(' || token === '[') depth++;
+    if (token === ')' || token === ']') depth--;
+    if (token === ',' && !depth) {
+      branches.push(source.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  return [...branches, source.slice(start).trim()].filter(Boolean);
+}
+
+function* cssRules(source, path) {
+  const blocks = [{ branches: [], declarations: [] }];
+  let depth = 0;
+  let start = 0;
+  function addDeclaration(block, end) {
+    if (blocks.length > 1) block.declarations.push([start, end]);
+  }
+  for (const { 0: token, index } of source.matchAll(cssTokens)) {
+    if (token === '(' || token === '[') depth++;
+    if (token === ')' || token === ']') depth--;
+    if (depth) continue;
+    const block = blocks.at(-1);
+    if (token === '{') {
+      const prelude = source.slice(start, index).trim();
+      const own = prelude.startsWith('@') ? [] : selectorList(prelude);
+      if (own.length * Math.max(1, block.branches.length) > 1024) {
+        throw new Error(`${path} · CSS 선택자 분기를 1024개 이하로 줄이세요.`);
+      }
+      const branches = own.length && block.branches.length ? own.flatMap(selector => block.branches.map(parent => {
+        const substitutions = [...selector.matchAll(/"[^"]*"|'[^']*'|\\[^]|&/g)].filter(([token]) => token === '&');
+        if (parent.length * Math.max(1, substitutions.length) + selector.length > 16384) {
+          throw new Error(`${path} · 중첩된 CSS 선택자를 16384자 이하로 줄이세요.`);
+        }
+        if (!substitutions.length) return `${parent} ${selector}`;
+        let expanded = selector;
+        for (const { index: at } of substitutions.reverse()) {
+          expanded = expanded.slice(0, at) + parent + expanded.slice(at + 1);
+        }
+        return expanded;
+      })) : own.length ? own : block.branches;
+      const scoped = block.scoped || /^@scope\b/.test(prelude);
+      blocks.push({ branches, prelude, scoped, declarations: [] });
+      start = index + 1;
+    } else if (token === ';') {
+      addDeclaration(block, index + 1);
+      start = index + 1;
+    } else if (token === '}' && blocks.length > 1) {
+      addDeclaration(block, index);
+      blocks.pop();
+      if (block.declarations.length) {
+        const offset = block.declarations[0][0];
+        let body = '';
+        for (const [from, to] of block.declarations) {
+          body += blank(source.slice(offset + body.length, from)) + source.slice(from, to);
+        }
+        const { branches, scoped } = block;
+        yield { branches, scoped, selector: compact(branches.join(', ') || block.prelude), body, offset };
+      }
+      start = index + 1;
+    }
+  }
+}
+
+function targetsSharedControl(selector, aliases) {
+  // These selectors test other elements. They do not target the shared element itself.
+  const positive = selector.replace(/:(?:not|has)\((?:[^()]|\([^()]*\))*\)/g, '');
+  let depth = 0;
+  let start = 0;
+  for (const { 0: token, index } of positive.matchAll(cssTokens)) {
+    if (token === '(' || token === '[') depth++;
+    if (token === ')' || token === ']') depth--;
+    if (!depth && (token === '+' || token === '~')) start = index + 1;
+  }
+  const target = positive.slice(start).trimStart();
+  const attributes = [];
+  const elements = target.replace(/\[(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\]"'])*\]/g, match => {
+    attributes.push(match);
+    return '';
+  });
+  const classes = [...elements.matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+  for (const attribute of attributes) {
+    const match = attribute.match(/^\[\s*class\s*(?:~=|=)\s*(['"]?)([\w-]+)\1\s*\]$/);
+    if (match) classes.push(match[2]);
+  }
+  return classes.some(name => sharedClasses.has(name) || aliases.has(name)) ||
+    /(?:^|[\s>+~,(])button(?=[\s.:[#>),+~]|$)/.test(elements) ||
+    attributes.some(attribute => /^\[\s*(?:aria-(?:selected|pressed)(?=[\s=\]])|(?:aria-current|role)\s*=\s*(['"]?)(?:page|tab|tablist)\1\s*\])/i.test(attribute));
+}
+
+function isSharedDefinition(selector) {
+  const unscoped = selector.replace(/^#stage(?:\[(?:data-chapter-edition|data-compact)\])*\s+/, '');
+  const owner = unscoped.match(/^\.([\w-]+)/)?.[1];
+  if (/:(?:has|is|where)\(/.test(unscoped.replace(/:is\((?:\s*\[aria-[^\]]+\]\s*,?)+\)/g, ''))) return false;
+  const states = /\[\s*(?:aria-(?:selected|pressed|current|busy|disabled)|data-(?:tone|density))(?=[\s=\]])[^\]]*\]/g;
+  const structure = unscoped.replace(states, '');
+  if (!owner) return /^button(?::|$)/.test(structure) && !/[\s.#>+~[\]]/.test(structure);
+  return sharedClasses.has(owner) && !/[#+~[\]]/.test(structure) &&
+    [...structure.matchAll(/\.([\w-]+)/g)].every(([, name], index) =>
+      index === 0 || sharedDetails.has(name) || sharedClasses.has(name) || sharedVariants[owner]?.includes(name));
 }
 
 export function scanUI(source, path, styleAliases = new Set()) {
@@ -201,6 +332,7 @@ export function scanUI(source, path, styleAliases = new Set()) {
     const isHtml = path.endsWith('.html');
     const aliases = new Map(readImports(source).filter(({ specifier }) => /(?:^|\/)UiChrome(?:\.[jt]sx?)?$/.test(specifier))
       .map(({ local, name }) => [local, name]));
+    const bindings = isHtml ? new Map() : localClassNames(source);
     for (const item of findMarkup(source, isHtml)) {
       tags.push(item.name);
       const report = reportAt(item.offset);
@@ -208,8 +340,10 @@ export function scanUI(source, path, styleAliases = new Set()) {
       const name = item.name;
       const native = /^[a-z]/.test(name);
       const shared = actualSharedTag(name, aliases);
-      const elementClasses = classNames(attrs.get('className') ?? attrs.get('class'));
-      if (shared) elementClasses.forEach(name => classes.add(name));
+      const elementClasses = classNames(attrs.get('className') ?? attrs.get('class'), bindings);
+      if (shared) {
+        for (const name of [...elementClasses, ...classNames(attrs.get('closeClassName'), bindings)]) classes.add(name);
+      }
       if (path !== chrome) {
         for (const name of elementClasses) {
           if (sharedClasses.has(name)) report('shared-class', `${item.name} .${name}`, '공통 부품을 직접 렌더하세요.');
@@ -268,20 +402,17 @@ export function scanUI(source, path, styleAliases = new Set()) {
     const rules = path.endsWith('.html') ? [...css.matchAll(/<style(?:\s[^>]*)?>([^]*?)<\/style>/gi)]
       .map(match => [match[1], match.index + match[0].indexOf('>') + 1]) : [[css, 0]];
     for (const [sheet, start] of rules) {
-      for (const match of sheet.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
-        const selector = compact(match[1]).replace(/^.*;\s*/s, '');
-        if (!selector) continue;
-        const selectedClasses = [...selector.matchAll(/\.([\w-]+)/g)].map(([, value]) => value);
-        const overrides = !sharedStyles.has(path) && (
-          selectedClasses.some(name => sharedClasses.has(name) || styleAliases.has(name)) ||
-          /(?:^|[\s>+~,(])button(?=[\s.:[#>),+~]|$)/.test(selector)
-        );
-        const offset = start + match.index + match[0].indexOf('{') + 1;
-        const declarations = styleDeclarations(match[2]);
+      for (const { selector, branches, scoped, body, offset: bodyOffset } of cssRules(sheet, path)) {
+        const overrideTargets = branches.filter(branch =>
+          targetsSharedControl(branch, styleAliases) && !(sharedStyles.has(path) && !scoped && isSharedDefinition(branch)));
+        const offset = start + bodyOffset;
+        const declarations = styleDeclarations(body);
         for (const { property, value, offset: declarationOffset } of declarations) {
           const report = reportAt(offset + declarationOffset);
           checkStyle(property, value, (rule, detail, message) => report(rule, `${selector} { ${detail} }`, message));
-          if (overrides && (appearance.test(property) || (property === 'display' && value === 'none'))) {
+          if (overrideTargets.length && (appearance.test(property) ||
+              (property === 'display' && /^none(?:\s*!important)?$/i.test(value)) ||
+              (pseudoAppearance.test(property) && overrideTargets.some(branch => /::|:(?:before|after)\b/.test(branch))))) {
             report('override', `${selector} { ${property}: ${value} }`, '공통 부품 내부 스타일을 공통 구현에서 관리하세요.');
           }
         }

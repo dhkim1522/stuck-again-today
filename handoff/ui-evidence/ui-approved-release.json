@@ -1,0 +1,51 @@
+{
+  "author": "rank_reopen",
+  "changes": {
+    "src/ui/ChapterRanking.tsx": "5efdf300a932071bd0e2eb1b8b60b713eb202dc1"
+  },
+  "actions": [
+    {
+      "action": "자산 랭킹에서 로그인 창을 닫고 즉시 다시 열기",
+      "files": [
+        "src/ui/ChapterRanking.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Account.tsx",
+        "name": "AccountFlow"
+      },
+      "callers": [
+        "src/ui/ChapterRanking.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved-release/before/320-reopen-touch-start.png",
+          "after": "handoff/features/ui-approved-release/after/320-reopen-touch-start.png",
+          "conditions": "320×568 기본 배율 Chrome, 같은 모의 완주 기록에서 로그인 창을 닫은 직후 로그인 버튼을 다시 누른 상태"
+        },
+        {
+          "before": "handoff/features/ui-approved-release/before/320-reopen-touch-end.png",
+          "after": "handoff/features/ui-approved-release/after/320-reopen-touch-end.png",
+          "conditions": "320×568 기본 배율 Chrome, 같은 모의 완주 기록에서 로그인 창을 닫은 직후 로그인 버튼을 다시 누르고 손을 뗀 상태"
+        },
+        {
+          "before": "handoff/features/ui-approved-release/before/390-reopen-touch-start.png",
+          "after": "handoff/features/ui-approved-release/after/390-reopen-touch-start.png",
+          "conditions": "390×844 기본 배율 Chrome, 같은 모의 완주 기록에서 로그인 창을 닫은 직후 로그인 버튼을 다시 누른 상태"
+        },
+        {
+          "before": "handoff/features/ui-approved-release/before/390-reopen-touch-end.png",
+          "after": "handoff/features/ui-approved-release/after/390-reopen-touch-end.png",
+          "conditions": "390×844 기본 배율 Chrome, 같은 모의 완주 기록에서 로그인 창을 닫은 직후 로그인 버튼을 다시 누르고 손을 뗀 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "reopen_qa",
+        "result": "pass",
+        "record": "handoff/features/ui-approved-release.md#독립-검수",
+        "steps": "로비의 랭킹에서 로그인 창을 닫고 즉시 다시 누른다. 랭킹에 올리기에서 로그인 응답 전에 창을 닫는다.",
+        "observed": "AccountFlow와 공통 CSS를 사용한다. 로그인 버튼이 터치 종료까지 유지되고 창과 초점이 한 번에 복귀한다. 가입과 비밀번호 재설정, 복구 코드 처리 뒤 랭킹·로비 초점 복귀가 정상이다. 응답 전에 창을 닫아도 인증 결과는 표시되고 취소한 기록은 등록되지 않았다."
+      }
+    }
+  ]
+}

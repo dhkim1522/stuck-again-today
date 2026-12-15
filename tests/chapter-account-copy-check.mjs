@@ -1,13 +1,14 @@
 // npm run build:chapters && node tests/chapter-account-copy-check.mjs
 // BASE 또는 ACCOUNT_COPY_BUILD로 검수 빌드를 지정하고 ACCOUNT_COPY_SHOTS로 캡처를 남긴다.
 // ACCOUNT_ID_REFERENCE=1이면 이전 빌드의 아이디 화면 비교 캡처만 남긴다.
+// ACCOUNT_REOPEN=only / reference로 로그인 창 다시 열기만 검수하거나 이전 빌드를 재현한다.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 
-const { BASE, ACCOUNT_COPY_BUILD, ACCOUNT_COPY_SHOTS, ACCOUNT_ID_REFERENCE, CHROME_PORT } = process.env;
+const { BASE, ACCOUNT_COPY_BUILD, ACCOUNT_COPY_SHOTS, ACCOUNT_ID_REFERENCE, ACCOUNT_REOPEN, CHROME_PORT } = process.env;
 const idInput = '.ac-form input[aria-label="아이디"]';
 const submit = '.ac-form button[type="submit"]';
 const resetLink = '.ac-form .ui-text-button';
@@ -20,14 +21,29 @@ const status = `${recovery} [role="status"]`;
 const select = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const active = selector => `document.activeElement === ${select(selector)}`;
 const buttonText = label => `${select(copy)}?.textContent === ${JSON.stringify(label)}`;
+const rankingLogin = '.life-rank-own button';
+const loginDialog = '.ac-modal[aria-label="로그인"]';
+const closeDialog = '.ac-head [aria-label="닫기"]';
 
 function fixture(sampleCode) {
   const member = { id: 1, nickname: '검수계정', loginId: 'copyfixture', member: true, passkeys: 0 };
   const requests = window.accountRequests = [];
+  const ranking = window.rankingProbe = { tokens: [], hold: false, claimed: true, rankPosts: 0 };
   const originalFetch = window.fetch.bind(window);
   window.fetch = (input, options) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
-    if (url.pathname === '/api/life-rankings') return Promise.resolve(Response.json({ total: 0, entries: [], me: null }));
+    if (url.pathname === '/api/life-rankings') {
+      ranking.tokens.push(options.headers.Authorization ?? null);
+      const response = Response.json({ total: 0, entries: [], me: null });
+      if (ranking.hold) return new Promise(resolve => { ranking.releaseRanking = () => resolve(response); });
+      return Promise.resolve(response);
+    }
+    if (url.pathname === '/api/life-runs/reopen-fixture/rank-status') {
+      const response = Response.json({ completed: true, claimed: ranking.claimed, ranked: false });
+      if (ranking.hold) return new Promise(resolve => { ranking.releaseProof = () => resolve(response); });
+      return Promise.resolve(response);
+    }
+    if (url.pathname === '/api/life-runs/reopen-fixture/rank') ranking.rankPosts++;
     if (url.pathname.startsWith('/api/login-id/')) {
       const loginId = decodeURIComponent(url.pathname.split('/').at(-1));
       requests.push({ path: 'available', loginId });
@@ -37,9 +53,13 @@ function fixture(sampleCode) {
     if (['/api/signup', '/api/login', '/api/recover'].includes(url.pathname)) {
       const { loginId } = JSON.parse(options.body);
       requests.push({ path, loginId });
-      return Promise.resolve(Response.json({
+      const response = Response.json({
         token: 'account-copy-fixture', me: member, recoveryCode: sampleCode.replaceAll(' ', ''),
-      }));
+      });
+      if (path === 'login' && ranking.holdLogin) {
+        return new Promise(resolve => { ranking.releaseLogin = () => resolve(response); });
+      }
+      return Promise.resolve(response);
     }
     if (url.pathname === '/api/me') return Promise.resolve(Response.json(member));
     if (url.pathname.startsWith('/api/') || url.origin !== location.origin) return Promise.resolve(Response.error());
@@ -90,6 +110,83 @@ async function press(page, key, code, modifiers = 0) {
   const event = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, modifiers, windowsVirtualKeyCode: code };
   await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown', text: key === 'Enter' ? '\r' : undefined });
   await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
+}
+
+async function seedRankingProof(page) {
+  await page.eval(`new Promise((resolve, reject) => {
+    const request = indexedDB.open('stuck-again-today-chapters');
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('progress', 'readwrite');
+      const store = tx.objectStore('progress');
+      store.put({ runId: 'reopen-fixture' }, ['completed', 'reopen-fixture']);
+      store.put('example-proof', ['claim-proof', 'reopen-fixture']);
+      tx.oncomplete = () => { db.close(); resolve(true); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+    request.onerror = () => reject(request.error);
+  })`);
+}
+
+async function verifyRapidReopen(page, base, width, height, reference) {
+  await page.send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'all' });
+  await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+  await page.goto(base, 100);
+  await waitFor(page, `!!${select('.lobby-ranking-button')}`, '로비 랭킹 버튼');
+  await seedRankingProof(page);
+  await tap(page, '.lobby-ranking-button');
+  await tap(page, rankingLogin, '로그인');
+  await page.eval('rankingProbe.hold = true');
+  await tap(page, closeDialog);
+  await waitFor(page, active('.life-rank-header h1'), '계정 창 취소 뒤 랭킹 제목 초점');
+  const point = await waitFor(page, `(${buttonPoint})(${JSON.stringify(rankingLogin)}, '로그인')`, '취소 직후 로그인 버튼');
+  await page.eval(`void (rankingProbe.pressedButton = ${select(rankingLogin)})`);
+  await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  if (reference) {
+    // 이전 빌드에서 요청은 닫자마자 나간다. 손을 떼기 전에 응답을 보내 증명 확인을 시작한다.
+    await waitFor(page, '!!rankingProbe.releaseRanking', '취소가 시작한 랭킹 재요청');
+    await page.eval('rankingProbe.releaseRanking()');
+    await waitFor(page, '!!rankingProbe.releaseProof', '보류된 완주 증명 응답');
+    await waitFor(page, `!${select(rankingLogin)}`, '누르는 중에 로그인 버튼 사라짐');
+  } else {
+    assert.deepEqual(await page.eval('rankingProbe.tokens'), [null], '세션이 그대로면 취소 후 랭킹 재요청 없음');
+    assert.equal(await page.eval(`rankingProbe.pressedButton === ${select(rankingLogin)}`), true,
+      '손을 떼기 전까지 같은 버튼 유지');
+  }
+  if (ACCOUNT_COPY_SHOTS) await page.shot(join(ACCOUNT_COPY_SHOTS, `${width}-reopen-touch-start.png`));
+  await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  if (reference) {
+    await page.eval('rankingProbe.releaseProof()');
+    await waitFor(page, `!!${select(rankingLogin)}`, '증명 확인 뒤 로그인 버튼 복귀');
+    assert.equal(await page.eval(`!${select(loginDialog)}`), true, '첫 터치가 로그인 창을 열지 못함');
+  } else {
+    await waitFor(page, active(loginDialog), '첫 터치로 로그인 창을 다시 열고 초점 이동');
+    assert.deepEqual(await page.eval('accountRequests'), []);
+  }
+  await shot(page, `${width}-reopen-touch-end`);
+  console.log(`${reference ? '이전 빌드 재현' : '통과'} · ${width}×${height} · 취소 직후 로그인 터치 ${reference ? '유실' : '한 번으로 다시 열림'}`);
+}
+
+async function verifyLateLogin(page, base) {
+  await page.send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'all' });
+  await page.goto(base, 100);
+  await waitFor(page, `!!${select('.lobby-ranking-button')}`, '로비 랭킹 버튼');
+  await seedRankingProof(page);
+  await page.eval('rankingProbe.claimed = false; rankingProbe.holdLogin = true');
+  await tap(page, '.lobby-ranking-button');
+  await tap(page, rankingLogin, '랭킹에 올리기');
+  await replaceField(page, '아이디', 'CopyFixture');
+  await replaceField(page, '비밀번호', 'fixture123');
+  await tap(page, submit, '로그인');
+  await waitFor(page, '!!rankingProbe.releaseLogin', '보류된 로그인 응답');
+  await tap(page, closeDialog);
+  await waitFor(page, active('.life-rank-header h1'), '로그인 응답 전 랭킹으로 복귀');
+  assert.deepEqual(await page.eval('rankingProbe.tokens'), [null]);
+  await page.eval('rankingProbe.releaseLogin()');
+  await waitFor(page, 'rankingProbe.tokens.includes("Bearer account-copy-fixture")', '닫힌 뒤 인증된 토큰으로 다시 조회');
+  await waitFor(page, `!${select(rankingLogin)} && !!${select('.life-rank-list-label')}`, '로그인 상태 갱신');
+  assert.equal(await page.eval('rankingProbe.rankPosts'), 0, '취소한 등록 요청은 전송하지 않음');
+  console.log('통과 · 진행 중 로그인 창을 닫은 뒤 인증 성공 시 랭킹 갱신, 취소한 기록 등록 없음');
 }
 
 async function signup(page, base, width, height) {
@@ -286,9 +383,16 @@ try {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${fixture})(${JSON.stringify(sampleCode)})` });
 
   if (ACCOUNT_COPY_SHOTS) await mkdir(ACCOUNT_COPY_SHOTS, { recursive: true });
-  await verifyId(page, base, 320, 568, ACCOUNT_ID_REFERENCE);
-  await verifyId(page, base, 390, 844, ACCOUNT_ID_REFERENCE);
-  if (!ACCOUNT_ID_REFERENCE) await verifyClipboard(page, base);
+  if (!ACCOUNT_ID_REFERENCE) {
+    await verifyRapidReopen(page, base, 320, 568, ACCOUNT_REOPEN === 'reference');
+    await verifyRapidReopen(page, base, 390, 844, ACCOUNT_REOPEN === 'reference');
+    if (ACCOUNT_REOPEN !== 'reference') await verifyLateLogin(page, base);
+  }
+  if (!ACCOUNT_REOPEN) {
+    await verifyId(page, base, 320, 568, ACCOUNT_ID_REFERENCE);
+    await verifyId(page, base, 390, 844, ACCOUNT_ID_REFERENCE);
+    if (!ACCOUNT_ID_REFERENCE) await verifyClipboard(page, base);
+  }
 } finally {
   page?.close();
   await server?.close();

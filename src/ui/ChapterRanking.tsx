@@ -14,7 +14,7 @@ import './chapterRanking.css';
 
 type View = { token: string | null; ranking: LifeRankings; guest: boolean; pending: boolean; guestRun?: string;
   checkingProof?: boolean; waitingProof?: boolean; proofError?: boolean };
-type AccountVisit = { runId?: string; actions: AccountActions; session?: Session };
+type AccountVisit = { runId?: string; actions: AccountActions; session?: Session; refreshIfChanged: () => void };
 
 function RankAmount({ amount }: { amount: number }) {
   return <strong className="life-rank-amount">{amount < 0 ? '−' : ''}{won(Math.abs(amount))}<span>원</span></strong>;
@@ -27,7 +27,7 @@ export function ChapterRanking({ base, runId, onBack }: { base: string; runId?: 
   const [publishFailure, setPublishFailure] = useState<{ runId: string; token: string }>();
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  const openedAccount = useRef(false);
+  const openedAccount = useRef<AccountVisit>(undefined);
 
   const refresh = () => setAttempt(number => number + 1);
   useEffect(() => watchLifeRanks(refresh), []);
@@ -74,24 +74,50 @@ export function ChapterRanking({ base, runId, onBack }: { base: string; runId?: 
 
   const openAccount = (candidate?: string) => {
     if (openedAccount.current) return;
-    openedAccount.current = true;
-    const next: AccountVisit = { runId: candidate, actions: createChapterAccount(session => { next.session = session; }) };
+    let token = getToken();
+    const actions = createChapterAccount(session => { next.session = session; });
+    const trackAuthentication = async <Result,>(request: Promise<Result>) => {
+      try {
+        return await request;
+      } finally {
+        // A request may finish after the player closes the dialog.
+        if (openedAccount.current !== next) next.refreshIfChanged();
+      }
+    };
+    const next: AccountVisit = {
+      runId: candidate,
+      actions: {
+        ...actions,
+        signup: (...args) => trackAuthentication(actions.signup(...args)),
+        login: (...args) => trackAuthentication(actions.login(...args)),
+        loginPasskey: () => trackAuthentication(actions.loginPasskey()),
+        resetPassword: (...args) => trackAuthentication(actions.resetPassword(...args)),
+      },
+      refreshIfChanged() {
+        const currentToken = getToken();
+        if (!next.session && token === currentToken) return;
+        token = currentToken;
+        flushLifeRanks();
+        refresh();
+      },
+    };
+    openedAccount.current = next;
     setVisit(next);
   };
   const queueRecord = (record: { runId: string; token: string }) => {
     setPublishFailure(undefined);
     void queueGuestLifeRank(record.runId, record.token).then(refresh, () => setPublishFailure(record));
   };
-  const closeAccount = (completed?: AccountVisit) => {
+  const closeAccount = (closed: AccountVisit, completed = false) => {
+    if (openedAccount.current !== closed) return;
+    openedAccount.current = undefined;
     setVisit(undefined);
-    openedAccount.current = false;
-    const session = completed?.session;
-    if (completed?.runId && session?.me.member) queueRecord({ runId: completed.runId, token: session.token });
-    flushLifeRanks();
-    refresh();
+    const session = closed.session;
+    if (completed && closed.runId && session?.me.member) queueRecord({ runId: closed.runId, token: session.token });
+    closed.refreshIfChanged();
   };
   useBackStep(true, 1, onBack);
-  useBackStep(!!visit, 2, () => closeAccount());
+  useBackStep(!!visit, 2, () => { if (visit) closeAccount(visit); });
 
   const ranking = view?.ranking;
   const own = ranking?.me;
@@ -150,6 +176,6 @@ export function ChapterRanking({ base, runId, onBack }: { base: string; runId?: 
         </div> : <p className="life-rank-empty" role="status">랭킹을 불러오고 있어요.</p>}
       </div>
     </Panel>
-    {visit && <AccountFlow start="login" account={visit.actions} onClose={() => closeAccount()} onDone={() => closeAccount(visit)} />}
+    {visit && <AccountFlow start="login" account={visit.actions} onClose={() => closeAccount(visit)} onDone={() => closeAccount(visit, true)} />}
   </>;
 }

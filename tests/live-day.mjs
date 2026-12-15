@@ -98,7 +98,7 @@ try {
   await tap(250, 830, 1200); // 폰
   await tapEl('.sheet .tabs button', 1, 900); // 발견
   // ── 첫 매수: 맨 위 종목을 현금 50%로 (첫날 따라 하기 동안은 신용 고르기가 없다) ──
-  await tapEl('.sheet button.row', 0, 900);
+  await tapEl('.sheet button.stock-row', 0, 900);
   const nm = await c.eval(`document.querySelector('.sheet .bar')?.innerText.split('\\n')[0]`);
   await tapEl('.sheet .act.buy', 0, 900);
   check(!(await vis('.sheet .over .pay')), '첫날 주문 화면에 신용 고르기 없음', nm);
@@ -231,7 +231,7 @@ try {
   await toList();
   await tapEl('.sheet .tabs button', 1, 900); // 발견
   await clear();
-  await tapEl('.sheet button.row', 1, 900);
+  await tapEl('.sheet button.stock-row', 1, 900);
   await clear();
   await tapEl('.sheet .act.buy', 0, 900);
   check(await vis('.sheet .over .pay'), '따라 하기 뒤 주문 화면에 현금/신용');
@@ -242,7 +242,7 @@ try {
   await c.clickExact('확인');
   await sleep(700);
   await toList();
-  await tapEl('.sheet button.row', 2, 900);
+  await tapEl('.sheet button.stock-row', 2, 900);
   await clear();
   const nm2 = await c.eval(`document.querySelector('.sheet .bar')?.innerText.split('\\n')[0]`);
   await tapEl('.sheet .act.buy', 0, 900);

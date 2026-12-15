@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import racehorseArt from '../assets/weekend/racehorse.png';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { RACE_HORSES, RACE_STAKES, type RaceChoice, type RaceHorseNumber, type RaceResult, type RaceStake } from '../data/weekendRace.ts';
+import { BackButton } from './BackButton.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { signedWon, won } from './format.ts';
@@ -217,9 +218,7 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
       ) : (
         <div className="weekend-race-form">
           <header className="weekend-race-head">
-            <ActionButton className="weekend-race-back" aria-label="뒤로" ref={backButton} disabled={pending} onClick={goBack}>
-              <span aria-hidden="true">‹ </span>뒤로
-            </ActionButton>
+            <BackButton className="weekend-race-back" showLabel label="뒤로" ref={backButton} disabled={pending} onClick={goBack} />
             <h1 id="weekend-race-title">
               {phase === 'stake' && selectedHorse ? `${selectedHorse.number}번 ${selectedHorse.name} · ${selectedHorse.odds}배` : '오늘의 출전표'}
             </h1>

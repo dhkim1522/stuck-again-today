@@ -4,13 +4,14 @@
 import { chapterEdition } from '../edition.ts';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { GameTime } from '../engine/clock.ts';
-import { dateLabel, newsTag, pct, tone } from './format.ts';
+import { dateLabel } from './format.ts';
+import { ArticleRow } from './ArticleRow.tsx';
 import type { Game } from './game.ts';
 import { affectsOrder } from './breaking.ts';
-import { CompactFilterButton, EmptyState, StatusBadge } from './UiChrome.tsx';
+import { CompactFilterButton, EmptyState } from './UiChrome.tsx';
 import { newsMove, newsWhen, recentNews, type NewsEntry } from './news.ts';
 
-export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; onOpen: (e: NewsEntry) => void; hidden: boolean }) {
+export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; onOpen: (e: NewsEntry, trigger: HTMLButtonElement) => void; hidden: boolean }) {
   const [mine, setMine] = useState(false);
   const lastArticle = useRef<HTMLButtonElement>(null);
   const allNewsButton = useRef<HTMLButtonElement>(null);
@@ -56,32 +57,14 @@ export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; 
               <time dateTime={g.date}>{g.label}</time>
             )}
           </h3>
-          {g.items.map((e) => {
-            const m = newsMove(e, t, game.world);
-            return (
-              <button key={e.item.id} type="button" className="news" onClick={event => {
+          {g.items.map((entry) => (
+            <ArticleRow key={entry.item.id} id={entry.item.id} title={entry.item.title} tag={entry.item.tag}
+              when={newsWhen(entry)} unseen={!game.seen.includes(entry.item.id)} move={newsMove(entry, t, game.world)}
+              onClick={event => {
                 lastArticle.current = event.currentTarget;
-                onOpen(e);
-              }}>
-                <span className="news-feed-title-row">
-                  <span className="news-feed-title">{e.item.title}</span>
-                  {!game.seen.includes(e.item.id) && <i className="new" role="img" aria-label="새 소식" />}
-                </span>
-                <span className="news-feed-details">
-                  <span className="news-feed-move">
-                    <span className="sub">{m.label}</span>
-                    <strong className={tone(m.change)}>{pct(m.change)}</strong>
-                  </span>
-                  <span className="m news-feed-meta">
-                    {chapterEdition
-                      ? <StatusBadge label={e.item.tag} />
-                      : <span className={`tag px6${newsTag(e.item.tag)}`}>{e.item.tag}</span>}
-                    <span className="sub">{newsWhen(e)}</span>
-                  </span>
-                </span>
-              </button>
-            );
-          })}
+                onOpen(entry, event.currentTarget);
+              }} />
+          ))}
         </div>
       ))}
     </div>

@@ -342,7 +342,7 @@ async function startDrive({ minute }, size) {
   assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '오늘');
   if (size) await browser.shot(resolve(shots, 'offer-' + size + '.png'));
   await press('절약', evening);
-  assert.equal(await browser.eval(`document.querySelector('${evening} .evening-life-empty')?.textContent`), '오늘 가능한 절약 없음');
+  assert.equal(await browser.eval(`document.querySelector('${evening} .ui-empty-state')?.textContent`), '오늘 가능한 절약 없음');
   await press('부업', evening);
   assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '부업');
   await press('대리운전', evening);
@@ -410,7 +410,7 @@ async function openIncome() {
   await press('메뉴');
   await press('자산', '.chapter-more');
   await press('이번 달 수입', '.chapter-more');
-  const label = await waitFor('document.querySelector(".nb-budget-total[aria-selected=true] strong")?.innerText', '가계부 수입 합계');
+  const label = await waitFor('document.querySelector(".nb-budget-totals [aria-selected=true] strong")?.innerText', '가계부 수입 합계');
   return Number(label.replace(/[^\d+-]/g, ''));
 }
 

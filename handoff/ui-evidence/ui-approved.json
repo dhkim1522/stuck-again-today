@@ -1,0 +1,445 @@
+{
+  "author": "ui-approved",
+  "changes": {
+    "src/ui/Account.tsx": "bf0c8c27d3159fc0cde35d3d5891b24bfa94b4dd",
+    "src/ui/App.tsx": "1b194cee201cc0c859a51d648c8e71a8a1e8bc6a",
+    "src/ui/ArticleRow.tsx": "fcf6a2da779250261d0b01f9b758644be879e426",
+    "src/ui/BackButton.tsx": "0f4a1a2a591f1af17e31addc16f68cce33b844ea",
+    "src/ui/BackView.tsx": "3cfe5f0e486676b7d4ddaa8c912ae772217f5976",
+    "src/ui/BlindDateCard.tsx": "fc33dd81f3a345ceab571f60487f9ba8210457dc",
+    "src/ui/ChapterInterlude.tsx": "10003ecc9bd1a4ea08bcef7d1fadd23e71d4bb15",
+    "src/ui/ChapterMore.tsx": "0c54622790e5199d6e2688451d2f11effe6a0f9f",
+    "src/ui/ChapterRanking.tsx": "74fcba9a422b75a374a4e8f53fa24d668fa69a2f",
+    "src/ui/ChapterSchedule.tsx": "ee2bb9877ffb0239d83ef8a5bc23b460515e2e96",
+    "src/ui/CharacterWardrobe.tsx": "50baa29983a0baf1e3186b0d052535184d52d20e",
+    "src/ui/CompanyAnnouncement.tsx": "965044ea28ce38166c79ec5d5bf40205c5f93651",
+    "src/ui/CreditView.tsx": "ba3d472c8150fbd74beed5f29ca5c78b847934d5",
+    "src/ui/EveningLife.tsx": "2ac328bdfb64d8e68f387f9cc4dc22472dd439ad",
+    "src/ui/FirstDayCoach.tsx": "bc56830d067d61431572dba7a62c730260257af9",
+    "src/ui/LifeCard.tsx": "d39c753750eab5f3da0014d337e983c0948b7284",
+    "src/ui/LifeChoiceActions.tsx": "98c4042cc744d39f095e7d6bbb9e34bb5c9e48ca",
+    "src/ui/NewsTab.tsx": "10ba7e2d04dc0466e83904a0d47d993ed188ac81",
+    "src/ui/Notebook.tsx": "b92242ad19a2061a4401fa31b91848f8bfe5f026",
+    "src/ui/Phone.tsx": "34d431786dec4ffe810d2f5c66c5eadcebf6afb1",
+    "src/ui/SceneClock.tsx": "c2ca388e2f1fda0933452085973f4a5447c00621",
+    "src/ui/ShiftScene.tsx": "96ef3d3b2da83df2f9d9820c8df76b3c53650e9c",
+    "src/ui/StockDetail.tsx": "f07b11c45fd53e9e5d3b9ae13e46e2680e2eb7c9",
+    "src/ui/StockList.tsx": "d5fc3a740dfd08f76bc74c723d13951bdabe0240",
+    "src/ui/UiChrome.tsx": "f7441c8b3ed5c03526fc716067dce00bc00a5d2b",
+    "src/ui/WardrobeShop.tsx": "97fdce1b85874206e27c125a11d494222dca3a75",
+    "src/ui/WeekendRace.tsx": "5d708645e9ee286c2cb826a8a861e6172261c2af",
+    "src/ui/article-row.css": "54dfe707c649d1b128b01799fb547400f47584d2",
+    "src/ui/back-button.css": "9ec1d3ee8bb4a82e253f8668695f0512d4de4e5c",
+    "src/ui/back.css": "28d0be36acfbc61c7ec3c01a2b3fbb703e7387b2",
+    "src/ui/broker-trade.css": "05240454c47ce9fc65fb42b32f29a9a8a64edd6d",
+    "src/ui/chapter-more.css": "1ba087439a3c3d8f82862dae7f40cdc2a23fd71c",
+    "src/ui/character-wardrobe.css": "f467e7fb6788c4ab9bbfb41f709129e20425dbf3",
+    "src/ui/console-ui.css": "763c990ea02d2685c633f91619c5ce8b401f4729",
+    "src/ui/evening-life.css": "674778fe6a4246f83176e24c5d10604b15908430",
+    "src/ui/event-layout.css": "fa3271af2f101aa75d471a167bddc5b4039c6fb7",
+    "src/ui/investment-readability.css": "85ad907433d76b2f36aaf6912c47eb2de75570fc",
+    "src/ui/notebook.css": "4146b443333c60be6cd9de88d73283d7d4729889",
+    "src/ui/reading-layout.css": "68dc283ab4c45a9c7f9638260bf8f370ea965ee8",
+    "src/ui/style.css": "a0836dfc4e2c116dbd721dd186df4467ea8c202d",
+    "src/ui/wardrobe-shop.css": "528cd0dc5c83c77df8c6324bff197543426690dc"
+  },
+  "actions": [
+    {
+      "action": "간단 가입·로그인·새 비밀번호의 아이디 입력과 오류 수정",
+      "files": [
+        "src/ui/Account.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Account.tsx",
+        "name": "IdField"
+      },
+      "callers": [
+        "src/ui/Account.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/signup.png",
+          "after": "handoff/features/ui-approved/after/signup.png",
+          "conditions": "390×844, 기본 글자 배율, 간단 가입에서 Ab Cd 입력"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/login.png",
+          "after": "handoff/features/ui-approved/after/login.png",
+          "conditions": "320×568, 기본 글자 배율, 로그인에서 Ab Cd 입력"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/reset.png",
+          "after": "handoff/features/ui-approved/after/reset.png",
+          "conditions": "320×568, 기본 글자 배율, 로그인에서 새 비밀번호로 이동 후 Ab Cd 입력"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "가입, 로그인과 비밀번호 재설정에 Ab Cd 입력 후 중간 공백 수정",
+        "observed": "Account.tsx의 IdField가 같은 입력 원문과 공백 오류를 표시하고 전송을 막았다. 가입에서만 중복을 확인하고 로그인과 재설정에서 자동 완성 목적과 초점이 유지됐다."
+      }
+    },
+    {
+      "action": "생활 선택에서 비용을 비교하고 저녁 약속과 소개팅 결정",
+      "files": [
+        "src/ui/LifeChoiceActions.tsx",
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/event-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/LifeChoiceActions.tsx",
+        "name": "LifeChoiceActions"
+      },
+      "callers": [
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/story.png",
+          "after": "handoff/features/ui-approved/after/story.png",
+          "conditions": "390×844, 기본 글자 배율, 같은 29세 금요일 소개팅 제안, 찻값 충분"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "첫 저녁의 시각·금액과 소개팅의 제안·거절을 비교한 후 일정에서 재진입",
+        "observed": "LifeChoiceActions로 수락과 거절을 같은 남색으로 표시한다. 저녁은 90분을 상단에 한 번만 표시했고 28,000원과 시간이 한 번 반영됐다. 자금 부족 때 산책 제안에서 이전으로 돌아가면 확정되지 않았다."
+      }
+    },
+    {
+      "action": "내 정보와 내 모습, 오늘의 생활, 자산에서 탭 전환",
+      "files": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/Notebook.tsx",
+        "src/ui/EveningLife.tsx",
+        "src/ui/CharacterWardrobe.tsx",
+        "src/ui/UiChrome.tsx",
+        "src/ui/chapter-more.css",
+        "src/ui/character-wardrobe.css",
+        "src/ui/evening-life.css",
+        "src/ui/notebook.css",
+        "src/ui/console-ui.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "TabBar"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/Notebook.tsx",
+        "src/ui/CharacterWardrobe.tsx",
+        "src/ui/EveningLife.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/Friends.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/setup.png",
+          "after": "handoff/features/ui-approved/after/setup.png",
+          "conditions": "390×844, 기본 글자 배율, 첫 시작의 내 모습에서 상의 선택"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/wardrobe.png",
+          "after": "handoff/features/ui-approved/after/wardrobe.png",
+          "conditions": "320×568, 기본 글자 배율, 내 정보에서 내 모습을 열고 상의 선택"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/evening.png",
+          "after": "handoff/features/ui-approved/after/evening.png",
+          "conditions": "390×844, 기본 글자 배율, 금요일 20시, 오늘의 생활에서 오늘 탭과 집 시계 확인"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/assets.png",
+          "after": "handoff/features/ui-approved/after/assets.png",
+          "conditions": "390×844, 기본 글자 배율, 메뉴의 자산을 열어 월간 수입·지출 표시"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "게임 시작과 메뉴에서 상의 탭 선택, 생활과 자산에서 좌우 방향키와 Home·End 이동",
+        "observed": "UiChrome의 TabBar와 TabButton이 일반 탭의 키 이동을 처리했다. console-ui.css의 금빛 글씨와 밑줄, 초점·기본 상태 일치, 저장 중 비활성, 금액 유지 및 페이지 이동과의 구분을 확인했다."
+      }
+    },
+    {
+      "action": "상점과 주식에서 조건에 맞는 목록만 표시",
+      "files": [
+        "src/ui/UiChrome.tsx",
+        "src/ui/WardrobeShop.tsx",
+        "src/ui/wardrobe-shop.css",
+        "src/ui/console-ui.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "CompactFilterButton"
+      },
+      "callers": [
+        "src/ui/WardrobeShop.tsx",
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockList.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/shop.png",
+          "after": "handoff/features/ui-approved/after/shop.png",
+          "conditions": "320×568, 기본 글자 배율, 35세 하의 필터에 상품이 없는 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "35세 상점에서 하의와 다른 필터를 전환하고 뉴스 목록의 필터 조작과 비교",
+        "observed": "CompactFilterButton의 글자와 테두리, 가상 요소의 선택 상태가 상점과 주식에서 일치했다. 상점은 네 칸 배치만 적용했다."
+      }
+    },
+    {
+      "action": "상점·오늘의 생활에서 조건에 맞는 항목이 없을 때 표시",
+      "files": [
+        "src/ui/UiChrome.tsx",
+        "src/ui/WardrobeShop.tsx",
+        "src/ui/EveningLife.tsx",
+        "src/ui/wardrobe-shop.css",
+        "src/ui/evening-life.css",
+        "src/ui/console-ui.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "EmptyState"
+      },
+      "callers": [
+        "src/ui/WardrobeShop.tsx",
+        "src/ui/EveningLife.tsx",
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockList.tsx",
+        "src/ui/ChapterSchedule.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/shop.png",
+          "after": "handoff/features/ui-approved/after/shop.png",
+          "conditions": "320×568, 기본 글자 배율, 35세 하의 필터에 상품이 없는 상태"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/empty.png",
+          "after": "handoff/features/ui-approved/after/empty.png",
+          "conditions": "320×568, 기본 글자 배율, 생활 탭의 선택 가능한 활동이 없는 상태와 키보드 초점"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "상점 35세 하의와 생활 빈 목록에서 상태와 사용 가능한 조작을 확인",
+        "observed": "UiChrome의 EmptyState에서 제목 색과 글꼴이 같고, 검색의 지우기와 목록으로 복귀가 동작했다. 빈 목록에 불필요한 행동이 없었다."
+      }
+    },
+    {
+      "action": "비밀번호 재설정과 경마, 부업 및 종목 상세에서 이전 단계로 돌아가기",
+      "files": [
+        "src/ui/BackButton.tsx",
+        "src/ui/Account.tsx",
+        "src/ui/ChapterRanking.tsx",
+        "src/ui/WeekendRace.tsx",
+        "src/ui/EveningLife.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/back-button.css",
+        "src/ui/CreditView.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackButton.tsx",
+        "name": "BackButton"
+      },
+      "callers": [
+        "src/ui/Account.tsx",
+        "src/ui/ChapterRanking.tsx",
+        "src/ui/WeekendRace.tsx",
+        "src/ui/EveningLife.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/CreditView.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/reset.png",
+          "after": "handoff/features/ui-approved/after/reset.png",
+          "conditions": "320×568, 기본 글자 배율, 로그인에서 새 비밀번호로 이동 후 Ab Cd 입력"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "랭킹의 새 비밀번호에서 로그인으로 돌아가고 주말 경마장과 부업 상세에서 뒤로 이동",
+        "observed": "BackButton에서 목적지별 접근 이름과 공통 꺾쇠를 확인했다. 경마는 배경 위에 뒤로 글자가 유지됐고 재설정과 부업에서 원래 조작으로 초점이 돌아왔다."
+      }
+    },
+    {
+      "action": "뉴스·최근 소식·발표 일정·복귀 요약에서 기사 열기",
+      "files": [
+        "src/ui/ArticleRow.tsx",
+        "src/ui/article-row.css",
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/CompanyAnnouncement.tsx",
+        "src/ui/BackView.tsx",
+        "src/ui/ChapterSchedule.tsx",
+        "src/ui/Phone.tsx",
+        "src/ui/App.tsx",
+        "src/ui/back.css",
+        "src/ui/broker-trade.css",
+        "src/ui/investment-readability.css",
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ArticleRow.tsx",
+        "name": "ArticleRow"
+      },
+      "callers": [
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/CompanyAnnouncement.tsx",
+        "src/ui/BackView.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/news.png",
+          "after": "handoff/features/ui-approved/after/news.png",
+          "conditions": "390×844, 기본 글자 배율, 첫 거래일 전체 뉴스 목록에서 미래칩스 기사 확인"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/recent.png",
+          "after": "handoff/features/ui-approved/after/recent.png",
+          "conditions": "320×568, 기본 글자 배율, 미래칩스 상세의 최근 소식 표시"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/away.png",
+          "after": "handoff/features/ui-approved/after/away.png",
+          "conditions": "390×844, 기본 글자 배율, 같은 29세 저장에서 복귀 요약의 소식 행 확인"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/schedule.png",
+          "after": "handoff/features/ui-approved/after/schedule.png",
+          "conditions": "320×568, 기본 글자 배율, 발표 기사 확인 후 일정의 확인함 표시"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "기사 목록의 필터와 읽음 표시를 확인하고 본문과 관련 종목을 거쳐 원래 위치로 복귀",
+        "observed": "ArticleRow와 article-row.css의 제목과 열기 표시를 공유했다. 읽음과 필터 및 복귀, 확인함을 확인했다. 예정 종목은 기사 대신 종목 상세를 열었다."
+      }
+    },
+    {
+      "action": "보유·관심·발견에서 종목 상세 열기와 복귀",
+      "files": [
+        "src/ui/StockList.tsx",
+        "src/ui/investment-readability.css",
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockList.tsx",
+        "name": "StockRow"
+      },
+      "callers": [
+        "src/ui/StockList.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/stock.png",
+          "after": "handoff/features/ui-approved/after/stock.png",
+          "conditions": "320×568, 기본 글자 배율, 미래칩스 1주를 보유한 동일 저장, 보유 목록의 평가손익"
+        },
+        {
+          "before": "handoff/features/ui-approved/before/discover.png",
+          "after": "handoff/features/ui-approved/after/discover.png",
+          "conditions": "390×844, 기본 글자 배율, 같은 종목을 발견에서 검색한 뒤 오늘 등락 확인"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "보유 종목과 발견 목록의 표시를 대조한 뒤 상세를 열고 이전 목록으로 돌아가기",
+        "observed": "StockList의 StockRow를 공유하며 동일 저장에서 행 크기와 글꼴, 평가손익 및 오늘 등락이 유지됐다. 발견에서 상세를 닫으면 검색과 선택한 종목이 유지됐다."
+      }
+    },
+    {
+      "action": "일상에서 부업·나이 전환으로 넘어갈 때 시계와 경과 표시 확인",
+      "files": [
+        "src/ui/SceneClock.tsx",
+        "src/ui/App.tsx",
+        "src/ui/ShiftScene.tsx",
+        "src/ui/ChapterInterlude.tsx",
+        "src/ui/reading-layout.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/SceneClock.tsx",
+        "name": "SceneClock"
+      },
+      "callers": [
+        "src/ui/App.tsx",
+        "src/ui/ShiftScene.tsx",
+        "src/ui/ChapterInterlude.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/evening.png",
+          "after": "handoff/features/ui-approved/after/evening.png",
+          "conditions": "390×844, 기본 글자 배율, 금요일 20시, 오늘의 생활에서 오늘 탭과 집 시계 확인"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "왼쪽 위 일상 시계와 부업의 시계를 비교하고 0시간에서 1시간으로 넘어갈 때의 표시 확인",
+        "observed": "SceneClock은 표시만 공유한다. 일상과 35세 기상 시계의 전후 화면은 동일했고 부업 경과는 60분에 한 시간으로 전환됐다. 90분 퇴근 시 2만 원이 지급됐다."
+      }
+    },
+    {
+      "action": "첫날 따라 하기에서 발견 탭의 종목 목록 찾기",
+      "files": [
+        "src/ui/FirstDayCoach.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/FirstDayCoach.tsx",
+        "name": "FirstDayCoach"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "handoff/features/ui-approved/before/coach.png",
+          "after": "handoff/features/ui-approved/after/coach.png",
+          "conditions": "390×844, 기본 글자 배율, 1.x 단계별 첫날 안내의 발견 탭에서 종목 세 줄 강조"
+        }
+      ],
+      "review": {
+        "reviewer": "parity_qa",
+        "record": "handoff/features/ui-approved.md#독립-검수",
+        "result": "pass",
+        "steps": "발견의 종목 행과 첫날 주식 목록 강조 대상의 연결을 확인",
+        "observed": "단계별 안내가 켜진 저장을 재현했다. FirstDayCoach의 강조 영역이 발견 첫 세 종목을 감쌌고 터치로 상세에 진입한 뒤 뒤로 돌아오면 강조가 복구됐다."
+      }
+    }
+  ]
+}

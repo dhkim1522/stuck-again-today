@@ -55,7 +55,7 @@ try {
   await sleep(400);
 
   // 3. 판 돈으로 빌린 돈부터 갚는다
-  await c.eval(`document.querySelector('.hold-row .main, button.row').click()`);
+  await c.eval(`document.querySelector('.mine-list .stock-row .main, button.stock-row').click()`);
   await sleep(500);
   check(await c.clickExact('매도'), '종목 화면 매도');
   await c.clickExact('최대');

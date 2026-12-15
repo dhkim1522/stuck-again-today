@@ -1,5 +1,6 @@
 // npm run build:chapters && node tests/chapter-reopen-life-events-check.mjs
 // LIFE_WIDTH=320 또는 390, LIFE_BUILD와 LIFE_SHOTS로 빌드와 캡처 경로를 지정할 수 있다.
+// LIFE_CHOICE_REFERENCE=1이면 이전 빌드의 선택 버튼 차이를 허용하고 전후 비교 캡처를 남긴다.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -10,6 +11,7 @@ import { checkLayout } from './lib/ui-layout.mjs';
 const width = Number(process.env.LIFE_WIDTH ?? 320);
 assert.ok(width === 320 || width === 390);
 const height = width === 320 ? 568 : 844;
+const reference = process.env.LIFE_CHOICE_REFERENCE === '1';
 const shots = resolve(process.env.LIFE_SHOTS ?? `out/reopen-life-events/${width}`);
 const address = { host: '127.0.0.1', port: 0 };
 const menu = '.chapter-more';
@@ -70,6 +72,10 @@ try {
   await waitFor(`document.activeElement === ${query(row('card:'))}`, '뒤로 가면 같은 일정 행에 초점 복귀');
   await tap(row('card:'));
   await waitFor(hasTitle(modal, dinner));
+  const dinnerStyles = await choiceStyles();
+  assert.equal(await page.eval(`${query(modal + ' .choice-meta .choice-duration')}?.textContent`), '1시간 30분');
+  assert.equal(await page.eval(exists(modal + ' .btns .choice-duration')), false, '저녁 소요 시간은 제목 위에 표시');
+  await choiceShot('dinner-card');
   await tap(`${modal} .ui-action`, '같이 먹는다');
   await waitFor(exists('.settle-modal'), '소요 시간 뒤 20시 결산');
   const paid = await waitFor(`${readProgress()}.then(p => p?.account?.cards?.find(c => c.key === ${JSON.stringify(first.key)} && c.choice === 0) && p)`);
@@ -79,6 +85,39 @@ try {
   await openSchedule();
   assert.ok(!await page.eval(exists(row('card:'))), '확정된 생활 카드 제거');
   console.log('첫날 저녁 배너 확인 → 일정 재열기 → 뒤로 가기 → 90분과 28,000원 한 번 → 결산');
+
+  await enter('stories');
+  await waitFor(hasTitle(modal, message), '같은 시각에 열린 장기 이야기 첫 번째');
+  await tap(dismissLife);
+  await waitFor(hasTitle(modal, offer), '같은 시각에 열린 장기 이야기 두 번째');
+  await tap(dismissLife);
+  await waitFor(hasTitle(alert, message), '첫 장기 이야기 배너');
+  await tap(`button${alert}`);
+  await waitFor(hasTitle(modal, message), '배너에서 같은 장기 이야기');
+  await tap(dismissLife);
+  await waitFor(hasTitle(alert, offer), '다른 이야기 배너가 남음');
+  await openSchedule();
+  assert.ok(await page.eval(hasTitle(row('story:coworker-dinner-message:'), message)));
+  assert.ok(await page.eval(hasTitle(row('story:offer:'), offer)));
+  await checkLayout(page, '동시에 열린 두 장기 이야기', { root: menu, touch: [row('story:')] });
+  await page.shot(resolve(shots, 'multiple-stories.png'));
+  await tap(row('story:offer:'));
+  await waitFor(hasTitle(modal, offer));
+  const offerStyles = await choiceStyles();
+  if (!reference) {
+    assert.equal(offerStyles.length, 2);
+    assert.deepEqual(offerStyles, dinnerStyles, '일반 카드와 소개팅의 선택 버튼 스타일 일치');
+    assert.equal(await page.eval(exists(modal + ' .btns .main')), false);
+  }
+  assert.equal(await page.eval(`${query(modal + ' .life-choice-cost')}?.textContent.includes('예정 ')`), true);
+  await choiceShot('blind-date-card');
+  await tap(dismissLife);
+  await waitFor(`document.activeElement === ${query(row('story:offer:'))}`, '장기 카드 닫을 때 일정으로 복귀');
+  await page.eval(`sessionStorage.lifeScheduleTime = Date.now() + ${120 * 1000}; ${query(row('story:offer:'))}.click()`);
+  await waitFor(`!${query(row('story:offer:'))}`, '20시 소개팅 제안 마감');
+  assert.ok(!await page.eval(exists(modal)), '이미 마감한 제안 열지 않음');
+  assert.ok(await page.eval(hasTitle(row('story:coworker-dinner-message:'), message)), '별개 이야기 창은 여전히 열려 있음');
+  console.log('동시 장기 이야기 → 개별 배너와 동일 카드 연결 → 마지막 클릭 시각에 각 기한 확인');
 
   const waiting = await enter('phone');
   await openSchedule();
@@ -101,6 +140,8 @@ try {
   await tap(dismissLife);
   await openSchedule();
   assert.ok(await page.eval(hasTitle(row('card:'), dinner)), '배너가 끝나도 일정에 남음');
+  const viewedKey = JSON.stringify(`card:${waiting.key}`);
+  await waitFor(`${readProgress()}.then(p => p?.play?.seen.includes(${viewedKey}))`, '저녁 카드 확인 기록 저장');
   await page.send('Page.reload', { ignoreCache: true });
   await tap('.lobby-continue', '이어하기');
   await openSchedule();
@@ -111,30 +152,6 @@ try {
   assert.ok(!await page.eval(hasTitle(modal, dinner)), '만료 직전 목록을 눌러도 지난 카드를 열지 않음');
   console.log(`폰 사용 중 생활 배너 ${visibleFor.toFixed()}ms → 첫 자동 표시 → 저장과 다음 거래일 만료`);
 
-  await enter('stories');
-  await waitFor(hasTitle(modal, message), '같은 시각에 열린 장기 이야기 첫 번째');
-  await tap(dismissLife);
-  await waitFor(hasTitle(modal, offer), '같은 시각에 열린 장기 이야기 두 번째');
-  await tap(dismissLife);
-  await waitFor(hasTitle(alert, message), '첫 장기 이야기 배너');
-  await tap(`button${alert}`);
-  await waitFor(hasTitle(modal, message), '배너에서 같은 장기 이야기');
-  await tap(dismissLife);
-  await waitFor(hasTitle(alert, offer), '다른 이야기 배너가 남음');
-  await openSchedule();
-  assert.ok(await page.eval(hasTitle(row('story:coworker-dinner-message:'), message)));
-  assert.ok(await page.eval(hasTitle(row('story:offer:'), offer)));
-  await checkLayout(page, '동시에 열린 두 장기 이야기', { root: menu, touch: [row('story:')] });
-  await page.shot(resolve(shots, 'multiple-stories.png'));
-  await tap(row('story:offer:'));
-  await waitFor(hasTitle(modal, offer));
-  await tap(dismissLife);
-  await waitFor(`document.activeElement === ${query(row('story:offer:'))}`, '장기 카드 닫을 때 일정으로 복귀');
-  await page.eval(`sessionStorage.lifeScheduleTime = Date.now() + ${120 * 1000}; ${query(row('story:offer:'))}.click()`);
-  await waitFor(`!${query(row('story:offer:'))}`, '20시 소개팅 제안 마감');
-  assert.ok(!await page.eval(exists(modal)), '이미 마감한 제안 열지 않음');
-  assert.ok(await page.eval(hasTitle(row('story:coworker-dinner-message:'), message)), '별개 이야기 창은 여전히 열려 있음');
-  console.log('동시 장기 이야기 → 개별 배너와 동일 카드 연결 → 마지막 클릭 시각에 각 기한 확인');
   await enter('history');
   await waitFor(exists('.chapter-more-button'));
   await openSchedule();
@@ -162,6 +179,18 @@ async function enter(mode) {
   await page.goto(origin, 100);
   await tap('.lobby-continue', '이어하기');
   return fixture;
+}
+
+async function choiceStyles() {
+  return page.eval(`[...document.querySelectorAll(${JSON.stringify(modal + ' .btns > button')})].map(button => {
+    const style = getComputedStyle(button);
+    return [style.backgroundColor, style.color, style.fontSize, style.fontWeight, style.borderRadius];
+  })`);
+}
+
+async function choiceShot(name) {
+  await page.eval(`Promise.all([document.fonts.ready, ...[...document.querySelectorAll(${JSON.stringify(modal + ' img')})].map(img => img.decode())]).then(() => true)`);
+  await page.shot(resolve(shots, name + '.png'));
 }
 
 async function waitFor(expression, label = expression) {

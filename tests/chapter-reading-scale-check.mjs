@@ -18,7 +18,7 @@ const schedule = '.chapter-schedule';
 const stock = '.stock-detail';
 const stockBody = '.stock-detail-scroll';
 const metrics = '.holding-metrics .kv';
-const newsTime = '.stock-news-meta > span:not(.ui-status-badge)';
+const newsTime = '.stock-news .article-meta > .sub';
 const accessory = '[data-wardrobe-slot="accessory"]';
 const wardrobeItems = '.character-wardrobe-items';
 const settle = '.settle-modal';
@@ -222,17 +222,17 @@ async function capture(name, target) {
 
 async function checkStock() {
   await tap('.sheet.open .tabs button', '내 주식');
-  await tap('.mine-list button.row');
+  await tap('.mine-list button.stock-row');
   await waitFor(exists(newsTime), '실제 보유 종목과 최근 소식');
   await scroll('종목 상세', stockBody, { fixed: '.stock-detail > .acts' });
   await capture('stock-original');
   await stress({ [`${metrics} > :last-child`]: '-12,345,678,901원 (123.4%)',
-    [`${stock} .newsrow .tt`]: '미래칩스, 큰나라 AI 회사와 차세대 메모리 장기 공급 협상 공식 발표' });
+    [`${stock} .article-title`]: '미래칩스, 큰나라 AI 회사와 차세대 메모리 장기 공급 협상 공식 발표' });
   await scroll('종목 상세', stockBody, { fixed: '.stock-detail > .acts' });
-  await inspect('종목 상세', { [`${metrics} > :first-child`]: 16, [`${metrics} > :last-child`]: 18, [newsTime]: 15 },
-    [metrics, '.holding-metrics', '.stock-news-meta', '.stock-news .newsrow']);
+  await inspect('종목 상세', { [`${metrics} > :first-child`]: 16, [`${metrics} > :last-child`]: 18, [newsTime]: 16 },
+    [metrics, '.holding-metrics', '.stock-news .article-meta', '.stock-news .article-row']);
   await capture('stock');
-  await tap('.stock-news .newsrow');
+  await tap('.stock-news .article-row');
   await waitFor(exists('.modal.nw'), '종목 상세에서 최근 소식 열기');
 }
 
@@ -255,10 +255,10 @@ async function checkSchedule(dinner, billing) {
   const amount = `${bill} p`;
   await waitFor(exists(bill), '월급 날짜가 있는 일정');
   await stress({ [date]: '12월 22일(화)', [title]: '연말 성과급이 함께 들어오는 월급날', [amount]: '12,345,678,901원' });
-  const announcement = `${schedule} .chapter-schedule-missed .company-announcement-link`;
+  const announcement = `${schedule} .chapter-schedule-missed .article-row`;
   await waitFor(exists(announcement), '놓친 발표 연결');
   await inspect('날짜와 금액이 긴 일정', { [date]: 14, [title]: 16, [amount]: 14,
-    [`${announcement} .company-announcement-action`]: 14 }, [bill, announcement]);
+    [`${announcement} .article-confirmation`]: 14 }, [bill, announcement]);
   await capture('schedule-date', bill);
   await tap(announcement);
   await waitFor(exists('.modal.nw'), '일정에서 놓친 발표 열기');
@@ -298,7 +298,7 @@ async function checkCharacter(plan) {
   await tap(accessory);
   const scarfName = '[data-wardrobe-item="scarf"] .character-wardrobe-item-name';
   await stress({ [scarfName]: '한겨울용 따뜻한 두꺼운 남색 목도리' });
-  await inspect('내 모습 액세서리', { [accessory]: 16, [scarfName]: 12 }, [wardrobeItems]);
+  await inspect('내 모습 액세서리', { [accessory]: 15, [scarfName]: 12 }, [wardrobeItems]);
   await scroll('내 모습', wardrobeItems, { required: false, fixed: '.character-wardrobe-footer' });
   await capture('wardrobe');
   const saving = '.character-wardrobe-saving';

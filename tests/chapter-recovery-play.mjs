@@ -752,8 +752,8 @@ async function openStock(stock) {
   await tap(list + ' input[type="search"]');
   await browser.send('Input.insertText', { text: stock.name });
   await browser.eval('document.activeElement?.blur()');
-  await waitFor(`${query(list + ' button.row .nm .t11')}?.innerText === ${JSON.stringify(stock.name)}`, stock.name + ' 검색');
-  await tap(list + ' button.row');
+  await waitFor(`${query(list + ' button.stock-row .nm .t11')}?.innerText === ${JSON.stringify(stock.name)}`, stock.name + ' 검색');
+  await tap(list + ' button.stock-row');
   await waitFor(`${query('.stock-detail .bar .nm .t11b')}?.innerText === ${JSON.stringify(stock.name)}`, stock.name + ' 상세');
 }
 

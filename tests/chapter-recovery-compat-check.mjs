@@ -124,7 +124,7 @@ try {
   await waitFor(`!!document.querySelector('.sheet.open .tabs')`, 'broker tabs');
   await tap('.sheet.open .tabs button', '발견');
   await waitFor(`!!document.querySelector('.discover-list:not([hidden])')`, 'stock discovery');
-  await tap('.discover-list:not([hidden]) button.row', '미래칩스');
+  await tap('.discover-list:not([hidden]) button:is(.stock-row, .row)', '미래칩스');
   await waitFor(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent==='미래칩스'`, '29-year-old stock detail');
   const opening = await browser.eval(`({name:document.querySelector('.stock-detail .bar .nm .t11b')?.textContent,price:Number(document.querySelector('.stock-chart-canvas')?.dataset.lastPrice),minute:document.querySelector('.stock-chart-canvas')?.dataset.lastMinute})`);
   assert.equal(opening.name, '미래칩스');
@@ -193,8 +193,8 @@ try {
     await waitFor(`!!document.querySelector('.sheet .peek-row, .sheet.open .tabs')`, 'broker after resume');
     if (await browser.eval(`!document.querySelector('.sheet.open .tabs')`)) await tap('.sheet .peek-row');
     await tap('.sheet.open .tabs button', '내 주식');
-    await waitFor(`!![...document.querySelectorAll('.mine-list button.row')].find(e=>e.innerText.includes('미래칩스'))`, 'old holding displayed');
-    await tap('.mine-list button.row', '미래칩스');
+    await waitFor(`!![...document.querySelectorAll('.mine-list button:is(.stock-row, .row)')].find(e=>e.innerText.includes('미래칩스'))`, 'old holding displayed');
+    await tap('.mine-list button:is(.stock-row, .row)', '미래칩스');
   }
   await waitFor(`!!document.querySelector('.stock-detail .stock-chart-canvas')`, 'candidate stock chart');
   const candidateQuote = await browser.eval(`(()=>{const hold=document.querySelector('.stock-detail .stock-hold')?.innerText??'';const match=hold.split('보유 수량')[1]?.match(/[0-9,]+주/);return {name:document.querySelector('.stock-detail .bar .nm .t11b')?.textContent,price:Number(document.querySelector('.stock-chart-canvas')?.dataset.lastPrice),minute:document.querySelector('.stock-chart-canvas')?.dataset.lastMinute,hold,held:Number(match?.[0]?.replace(/[^0-9]/g,''))}})()`);
@@ -242,8 +242,8 @@ try {
   assert.equal(visibleCash, afterTrade.account.cash.toLocaleString('ko-KR') + '원', 'candidate UI shows saved available cash');
   await shot('07-candidate-reloaded-balance');
   if (!await browser.eval(`!!document.querySelector('.stock-detail .stock-chart-canvas')`)) {
-    await waitFor(`!![...document.querySelectorAll('.mine-list button.row')].find(e=>e.innerText.includes('미래칩스'))`, 'holding in final resumed UI');
-    await tap('.mine-list button.row', '미래칩스');
+    await waitFor(`!![...document.querySelectorAll('.mine-list button:is(.stock-row, .row)')].find(e=>e.innerText.includes('미래칩스'))`, 'holding in final resumed UI');
+    await tap('.mine-list button:is(.stock-row, .row)', '미래칩스');
   }
   await waitFor(`!!document.querySelector('.stock-detail .stock-chart-canvas')`, 'quote after final resume');
   const finalQuote = await browser.eval(`Number(document.querySelector('.stock-chart-canvas')?.dataset.lastPrice)`);

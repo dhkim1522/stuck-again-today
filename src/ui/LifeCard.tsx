@@ -13,6 +13,7 @@ import { keepTabInside } from './dialogFocus.ts';
 import { signedWon, tone } from './format.ts';
 import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
 import { devFlags } from './game.ts';
+import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { stockOf } from './market.ts';
 import { drawLifeIcon } from './pixel.ts';
 import { useLeave } from './motion.ts';
@@ -72,21 +73,22 @@ export function LifeCardModal({
     if (dismissible) panel.current?.focus({ preventScroll: true });
   }, [dismissible]);
   const showCosts = card.choices?.some((choice) => choice.cash !== 0);
-  const actions = (
+  const actions = card.choices && picked == null ? (
+    <LifeChoiceActions choices={card.choices.map((choice, i) => ({
+      key: choice.label,
+      label: choice.label,
+      minutes: duration.perChoice ? choice.minutes : undefined,
+      detail: showCosts && !/^[\d,]+(?:만)?\s*원$/.test(choice.label)
+        ? signedWon(choice.cash)
+        : undefined,
+      detailTone: tone(choice.cash) || 'sub',
+      onClick: () => choose(i as 0 | 1),
+    }))} />
+  ) : (
     <ActionRow>
-      {card.choices && picked == null ? (
-        card.choices.map((choice, i) => (
-          <ActionButton key={choice.label} onClick={() => choose(i as 0 | 1)}>
-            {choice.label}
-            {duration.perChoice && <ChoiceDuration minutes={choice.minutes} />}
-            {showCosts && !/^[\d,]+(?:만)?\s*원$/.test(choice.label) && <span className={`life-choice-cost ${tone(choice.cash) || 'sub'}`}>{signedWon(choice.cash)}</span>}
-          </ActionButton>
-        ))
-      ) : (
-        <ActionButton variant="primary" onClick={close}>
-          확인
-        </ActionButton>
-      )}
+      <ActionButton variant="primary" onClick={close}>
+        확인
+      </ActionButton>
     </ActionRow>
   );
 

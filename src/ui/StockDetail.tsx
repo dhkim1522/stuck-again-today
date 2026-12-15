@@ -10,8 +10,10 @@ import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { availableCash, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, toggleWatch,
   TRADE_FAIL_TEXT, type PayMode, type TradeResult } from '../engine/player.ts';
 import { Icon, Logo } from './art.tsx';
+import { ArticleRow } from './ArticleRow.tsx';
+import { BackButton } from './BackButton.tsx';
 import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
-import { newsTag, pct, plainPct, signedWon, tone, won } from './format.ts';
+import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, save, type Game } from './game.ts';
 import { closedText, latestNews, LIMIT_NAME, quote, RANGES, sectorName, series, type Range, type Series } from './market.ts';
 import type { NewsEntry } from './news.ts';
@@ -19,7 +21,7 @@ import { track } from './metrics.ts';
 import { play } from './sound.ts';
 import { minutesToAnnouncement, regularPublication, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 import { useBackStep } from './backstep.ts';
-import { ActionButton, CompactFilterButton, IconButton, PanelHeader, StatusBadge } from './UiChrome.tsx';
+import { ActionButton, CompactFilterButton, IconButton, PanelHeader } from './UiChrome.tsx';
 import { applyOrder } from './gameCommands.ts';
 import { firstDayOn } from './firstDay.ts';
 import { StockChart, type ChartEvent } from './StockChart.tsx';
@@ -128,7 +130,7 @@ export function StockDetail({
   backLabel?: string;
   onBack: () => void;
   onChange: () => void;
-  onNews: (e: NewsEntry) => void;
+  onNews: (e: NewsEntry, trigger: HTMLButtonElement) => void;
   onOrderStock: (id: string | null) => void;
   placingOrder: { current: boolean };
   covered: boolean;
@@ -205,7 +207,7 @@ export function StockDetail({
               <span className="t9 sub">{sectorName(q.stock)}</span>
             </span>
           }
-          leading={<IconButton icon="back" label={backLabel} className="ic" onClick={onBack} />}
+          leading={<BackButton label={backLabel} className="ic" onClick={onBack} />}
           actions={
             <IconButton
               icon="star"
@@ -243,7 +245,7 @@ export function StockDetail({
             )}
           </div>
           {announcements.map(({ schedule, result }) => result
-            ? <AnnouncementArticle key={schedule.result.id} entry={result} title={`${schedule.title} 기사 보기`} onOpen={onNews} />
+            ? <div key={schedule.result.id} className="stock-announcement-article"><AnnouncementArticle entry={result} onOpen={onNews} /></div>
             : <AnnouncementPending key={schedule.notice.id} schedule={schedule}
               minutesLeft={minutesToAnnouncement(game.world, t, schedule.scheduled)} />)}
           {data ? (
@@ -289,18 +291,9 @@ export function StockDetail({
           {news && (
             <section className="stock-news">
               <h2 className="t11b">최근 소식</h2>
-              <button type="button" className="newsrow" onClick={() => onNews({ item: news.item, day: news.day })}>
-                <span className="stock-news-story">
-                  <span className="stock-news-meta">
-                    {chapterEdition
-                      ? <StatusBadge label={news.item.tag} />
-                      : <span className={`tag px6 t9${newsTag(news.item.tag)}`}>{news.item.tag}</span>}
-                    <span className="t9 sub">{news.when}</span>
-                  </span>
-                  <span className="t9 tt">{news.item.title}</span>
-                </span>
-                <Icon name="r" size={20} />
-              </button>
+              <ArticleRow id={news.item.id} title={news.item.title} tag={news.item.tag}
+                when={news.when} unseen={!game.seen.includes(news.item.id)}
+                onClick={event => onNews({ item: news.item, day: news.day }, event.currentTarget)} />
             </section>
           )}
         </div>
@@ -481,7 +474,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
       <PanelHeader
         className="bar trade-header"
         title={<span className="t11b">{q.stock.name} {name}</span>}
-        leading={<IconButton icon="back" label="종목 화면으로" className="ic" onPointerDown={keepInputFocus} onClick={cancel} />}
+        leading={<BackButton label="종목 화면으로" className="ic" onPointerDown={keepInputFocus} onClick={cancel} />}
         actions={<span className="t9 sub trade-price">1주 {won(q.price)}원</span>}
       />
       <div className="scroll trade-order-scroll" data-keyboard-scroll>

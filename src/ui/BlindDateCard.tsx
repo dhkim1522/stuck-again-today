@@ -4,8 +4,9 @@ import { useBackStep } from './backstep.ts';
 import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { keepTabInside } from './dialogFocus.ts';
+import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { won } from './format.ts';
-import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
+import { Panel, PanelHeader } from './UiChrome.tsx';
 
 export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
   card: LifeStoryCardDetails;
@@ -20,7 +21,6 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
   const confirming = !!walkAction && confirmWalk;
   const underfunded = card.actions.some(action => action.requiredCash > 0 && cash < action.requiredCash);
   const walkAvailable = card.actions.some(action => action.choice === 'walk');
-  const mainChoice = card.actions.find(action => !action.requiredCash || cash >= action.requiredCash)?.choice;
   const title = confirming ? '같이 걸을까' : card.title;
   const art = confirming ? parkArt : card.art;
   const close = () => {
@@ -65,25 +65,26 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
             : `찻값이 부족해요.${walkAvailable ? ' 산책을 제안할 수 있어요.' : ''}`}
           </p>}
         </div>
-        <ActionRow className={`blind-date-options${!confirming && card.actions.length > 2 ? ' blind-date-options-grid' : ''}`}>
-          {confirming ? <>
-            <ActionButton variant="primary" disabled={pending} onClick={() => onChoose(walkAction.choice)}>
-              같이 걷는다
-              <span className="life-choice-cost">무료 · <ChoiceDuration minutes={walkAction.minutes} /></span>
-            </ActionButton>
-            <ActionButton disabled={pending} onClick={close}>이전</ActionButton>
-          </> : card.actions.map(action => (
-            <ActionButton key={String(action.choice)} variant={action.choice === mainChoice ? 'primary' : 'secondary'}
-              disabled={pending || (action.requiredCash > 0 && cash < action.requiredCash)}
-              onClick={() => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice)}>
-              {action.label}
-              {(action.requiredCash > 0 || action.minutes > 0) && <span className="life-choice-cost">
-                {action.requiredCash ? `${action.cost ? '' : '예정 '}${won(action.requiredCash)}원` : '무료'}
-                {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
-              </span>}
-            </ActionButton>
-          ))}
-        </ActionRow>
+        <LifeChoiceActions className="blind-date-options" choices={confirming ? [
+          {
+            key: 'walk',
+            label: '같이 걷는다',
+            variant: 'primary',
+            disabled: pending,
+            onClick: () => onChoose(walkAction.choice),
+            detail: <>무료 · <ChoiceDuration minutes={walkAction.minutes} /></>,
+          },
+          { key: 'previous', label: '이전', disabled: pending, onClick: close },
+        ] : card.actions.map(action => ({
+          key: String(action.choice),
+          label: action.label,
+          disabled: pending || (action.requiredCash > 0 && cash < action.requiredCash),
+          onClick: () => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice),
+          detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
+            {action.requiredCash ? `${action.cost ? '' : '예정 '}${won(action.requiredCash)}원` : '무료'}
+            {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
+          </> : undefined,
+        }))} />
       </Panel>
     </div>
   );

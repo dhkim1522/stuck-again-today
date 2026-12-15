@@ -4,11 +4,12 @@ import { fetchLifeRankings, type LifeRankings } from '../net/lifeVerification.ts
 import type { Session } from '../net/types.ts';
 import { AccountFlow, type AccountActions } from './Account.tsx';
 import { Icon } from './art.tsx';
+import { BackButton } from './BackButton.tsx';
 import { useBackStep } from './backstep.ts';
 import { createChapterAccount, lifeMember } from './chapterAccount.ts';
 import { findGuestLifeRank, flushLifeRanks, hasPendingLifeRank, queueGuestLifeRank, watchLifeRanks } from './chapterRanking.ts';
 import { won } from './format.ts';
-import { ActionButton, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './chapterRanking.css';
 
 type View = { token: string | null; ranking: LifeRankings; guest: boolean; pending: boolean; guestRun?: string;
@@ -101,7 +102,7 @@ export function ChapterRanking({ base, runId, onBack }: { base: string; runId?: 
     <Panel as="main" className="view life-ranking" aria-labelledby="life-rank-heading" inert={!!visit}
       onKeyDown={event => { if (event.key === 'Escape') onBack(); }}>
       <PanelHeader className="life-rank-header" title="자산 랭킹"
-        leading={<IconButton icon="back" label="뒤로" onClick={onBack} />}
+        leading={<BackButton label="뒤로" onClick={onBack} />}
         heading={{ id: 'life-rank-heading', ref: heading, tabIndex: -1 }} />
       <div className="life-rank-body" aria-busy={!view && !failed}>
         {view && ranking ? <>

@@ -9,12 +9,13 @@ import { epochDayToDate } from '../engine/calendar.ts';
 import { advance, formatMinute, type GameTime } from '../engine/clock.ts';
 import type { RecoveryEvening as RecoveryAction } from '../engine/recovery.ts';
 import { Icon } from './art.tsx';
+import { BackButton } from './BackButton.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { won } from './format.ts';
 import { usePanelSound } from './panelSound.ts';
 import { activityDuration, SideJobIcon } from './SideJobCompletion.tsx';
-import { ActionButton, IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
+import { ActionButton, EmptyState, IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
 import './evening-life.css';
 
 export type EveningAction = RecoveryAction | 'designatedDrive';
@@ -152,7 +153,7 @@ export function EveningLife({ actions, time, planStart, budgetComplete, budgetSt
         } else keepTabInside(event.currentTarget, event.nativeEvent);
       }}>
       <header className="evening-life-header">
-        {detail && !completed && <IconButton className="evening-life-back" icon="l" label="목록으로"
+        {detail && !completed && <BackButton className="evening-life-back" label="목록으로"
           disabled={pending} onClick={back} />}
         <h2>{completed ? '완료' : detail ? activeTab.label : '오늘의 생활'}</h2>
         <IconButton icon="x" label="닫기" disabled={pending} onClick={close} />
@@ -173,18 +174,9 @@ export function EveningLife({ actions, time, planStart, budgetComplete, budgetSt
           </div>
         </div>
       ) : <>
-        <TabBar className="evening-life-tabs" aria-label="생활 카테고리" onKeyDown={event => {
-          const index = tabs.findIndex(item => item.id === tab);
-          const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length :
-            event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length :
-            event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : undefined;
-          if (next === undefined) return;
-          event.preventDefault();
-          pickTab(tabs[next]!.id);
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next]?.focus({ preventScroll: true });
-        }}>
+        <TabBar className="evening-life-tabs" aria-label="생활 카테고리">
           {tabs.map(item => <TabButton key={item.id} id={`${id}-${item.id}`} selected={tab === item.id}
-            tabIndex={tab === item.id ? 0 : -1} aria-controls={`${id}-list`} onClick={() => pickTab(item.id)}>{item.label}</TabButton>)}
+            aria-controls={`${id}-list`} onClick={() => pickTab(item.id)}>{item.label}</TabButton>)}
         </TabBar>
         <div className="evening-life-rows" id={`${id}-list`} role="tabpanel" aria-labelledby={`${id}-${tab}`}>
           {options.length ? options.map(action => {
@@ -206,7 +198,7 @@ export function EveningLife({ actions, time, planStart, budgetComplete, budgetSt
               </span>
               <Icon name="r" size={20} />
             </ActionButton>;
-          }) : <p className="evening-life-empty">{activeTab.empty}</p>}
+          }) : <EmptyState icon="calendar" title={activeTab.empty} />}
         </div>
       </>}
     </Panel>

@@ -194,7 +194,7 @@ try {
   await step('phone', '화면 아래 총 자산을 누르면 주식이 열려요.', '.sheet .peek-row', { wait: 1200 });
   check(await T.has('.sheet.open'), '총 자산을 누르면 주식이 열림');
   await step('discover', '발견에', '.sheet .tabs button:nth-child(2)');
-  await step('pick', '끌리는 종목', '.sheet button.row');
+  await step('pick', '끌리는 종목', '.sheet button.stock-row');
   check(await T.vis('.sheet .act.buy'), '테 가운데를 누르면 종목 화면');
   const stockName = await c.eval(`document.querySelector('.sheet .bar .t11b, .sheet .bar')?.textContent?.trim()??''`);
   note(`첫 종목: ${stockName}`);

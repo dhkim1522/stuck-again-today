@@ -240,7 +240,7 @@ async function openAttention() {
 }
 const closeAttention = () => press('.chapter-more [aria-label="메뉴 닫기"]');
 const closeArticle = () => press(`${article} .news-actions button:last-child`);
-const reopenFromAttention = () => press(`${attention} button.company-announcement`, '미래칩스 · 공식 발표');
+const reopenFromAttention = () => press(`${attention} .article-row`, official);
 const closePhone = () => press('.sheet.open [aria-label="주식 닫기"]');
 
 async function openNewsTab() {
@@ -377,7 +377,7 @@ async function firstDay(width, buy, noticePrice) {
   await openAttention();
   await waitFor(includes(`${attention} .company-announcement`, planned));
   assert.equal(await browser.eval(`${select(`${attention} > h2 + .ui-empty-state`)}?.textContent`), '오늘 일정 없음');
-  assert.equal(await browser.eval(`[...${select(attention)}.querySelectorAll('.company-announcement')].filter(row =>
+  assert.equal(await browser.eval(`[...${select(attention)}.querySelectorAll('.article-row')].filter(row =>
     row.textContent.includes(${JSON.stringify(rumor)})).length`), 1, '같은 소문은 다가오는 공시에 한 번만 표시');
   assert.equal(await browser.eval(`${select(scheduleTab)}.getAttribute('aria-selected')`), 'true');
   await checkLayout(browser, `${width}px 일정 탭`, { root: '.chapter-more[aria-label="메뉴"]', touch: [scheduleTab] });
@@ -442,7 +442,7 @@ try {
 
     await openAttention();
     await advance(1, '00:26');
-    await waitFor(includes(`${attention} button.company-announcement`, published));
+    await waitFor(includes(`${attention} .article-row`, published));
     assert.equal(await browser.eval(includes(attention, planned)), false, '공개 직후 예정 문구 제거');
     assert.equal(await browser.eval(exists(marker)), false, '00:30이 되기 전 실제 공개 00:26에 표식 제거');
     await reopenFromAttention();
@@ -474,7 +474,7 @@ try {
     await closeAttention();
 
     await openNewsTab();
-    await press(`${feed} button.news`, official);
+    await press(`${feed} button.article-row`, official);
     await checkOpening(prices, holding);
     await press('.news-related');
     await waitFor(includes('.stock-detail .bar', '미래칩스'));

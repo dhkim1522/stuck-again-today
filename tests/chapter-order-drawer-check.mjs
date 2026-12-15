@@ -82,7 +82,7 @@ async function enterStock(page) {
   })()`, '주식창 열림');
   if (!(await page.eval(exists('.stock-detail')))) {
     await tap(page, `${sheet} .tabs button`, '발견');
-    await tap(page, `${sheet} button.row`);
+    await tap(page, `${sheet} button.stock-row`);
   }
 }
 

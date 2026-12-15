@@ -13,7 +13,7 @@ import { CreditBox } from './CreditView.tsx';
 import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { holdingEvaluation, LIMIT_NAME, movers, quote, sectorName, type Quote } from './market.ts';
-import { CompactFilterButton, EmptyState } from './UiChrome.tsx';
+import { ActionButton, CompactFilterButton, EmptyState } from './UiChrome.tsx';
 
 export type MineFilter = 'hold' | 'watch';
 
@@ -60,7 +60,7 @@ function LimitMark({ q }: { q: Quote }) {
 
 function TodayNumbers({ q }: { q: Quote }) {
   return (
-    <span className="pr">
+    <span className="pr stock-row-price">
       <span className="t11">{won(q.shown)}원</span>
       <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
     </span>
@@ -69,7 +69,7 @@ function TodayNumbers({ q }: { q: Quote }) {
 
 function EvaluationNumbers({ position }: { position?: Position }) {
   return (
-    <span className="pr">
+    <span className="pr stock-row-price">
       <span className="t11">{position ? `${won(position.value)}원` : '—'}</span>
       <span className={`t9 ${position ? tone(position.pnlRate) : 'sub'}`}>
         {position ? `${signedWon(position.pnl)} (${plainPct(position.pnlRate)})` : '—'}
@@ -78,43 +78,24 @@ function EvaluationNumbers({ position }: { position?: Position }) {
   );
 }
 
-function MineRow({ q, position, metric, onOpen }: {
+export function StockRow({ q, detail, position, metric = 'today', onOpen }: {
   q: Quote;
+  detail: string;
   position?: Position;
-  metric: ListMetric;
-  onOpen: () => void;
+  metric?: ListMetric;
+  onOpen: (row: HTMLButtonElement) => void;
 }) {
   return (
-    <button type="button" className="row hold-row" onClick={onOpen}>
-      <span className="main">
+    <ActionButton variant="stockRow" className="stock-row" onClick={event => onOpen(event.currentTarget)}>
+      <span className="main stock-row-main">
         <Logo stock={q.stock} />
-        <span className="nm">
+        <span className="nm stock-row-name">
           <span className="t11">{q.stock.name}</span>
-          <span className="t9 sub">
-            {position ? `${won(position.qty)}주` : '미보유'}
-            <LimitMark q={q} />
-          </span>
+          <span className="t9 sub">{detail}<LimitMark q={q} /></span>
         </span>
       </span>
       {metric === 'today' ? <TodayNumbers q={q} /> : <EvaluationNumbers position={position} />}
-    </button>
-  );
-}
-
-function DiscoverRow({ q, held, onOpen }: { q: Quote; held?: number; onOpen: (row: HTMLButtonElement) => void }) {
-  return (
-    <button type="button" className="row" onClick={(event) => onOpen(event.currentTarget)}>
-      <Logo stock={q.stock} />
-      <span className="nm">
-        <span className="t11">{q.stock.name}</span>
-        <span className="t9 sub">
-          {sectorName(q.stock)}
-          {held ? ` · ${won(held)}주` : ''}
-          <LimitMark q={q} />
-        </span>
-      </span>
-      <TodayNumbers q={q} />
-    </button>
+    </ActionButton>
   );
 }
 
@@ -252,9 +233,11 @@ export function MineList({
         </div>
       </div>
       <div className="list">
-        {shown.length ? shown.map((q) => (
-          <MineRow key={q.stock.id} q={q} position={positions.get(q.stock.id)} metric={metric} onOpen={() => onOpen(q.stock.id)} />
-        )) : (
+        {shown.length ? shown.map((q) => {
+          const position = positions.get(q.stock.id);
+          return <StockRow key={q.stock.id} q={q} position={position} metric={metric}
+            detail={position ? `${won(position.qty)}주` : '미보유'} onOpen={() => onOpen(q.stock.id)} />;
+        }) : (
           <EmptyState icon={filter === 'hold' ? 'bag' : 'star'}
             title={filter === 'hold' ? '보유 종목 없음' : '관심 종목 없음'}
             action={{ label: '발견으로', onClick: onDiscover }} />
@@ -352,12 +335,14 @@ export function DiscoverList({ game, t, sector, related, article, hidden, onSect
       </div>
       <div className="list">
         {hit.length ? (
-          hit.map((q) => (
-            <DiscoverRow key={q.stock.id} q={q} held={heldQty.get(q.stock.id)} onOpen={(row) => {
+          hit.map((q) => {
+            const held = heldQty.get(q.stock.id);
+            const detail = sectorName(q.stock) + (held ? ` · ${won(held)}주` : '');
+            return <StockRow key={q.stock.id} q={q} detail={detail} onOpen={row => {
               lastStock.current = row;
               onOpen(q.stock.id);
-            }} />
-          ))
+            }} />;
+          })
         ) : (
           <EmptyState icon="find" title="검색 결과 없음"
             text={chapterEdition ? undefined : '이름을 다시 확인해 주세요'}

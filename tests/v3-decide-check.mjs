@@ -106,16 +106,16 @@ try {
   const nums = await c.eval(`(()=>{const n=s=>Number(s.replace(/[^0-9-]/g,''));const t=document.querySelector('.scroll .head .total').innerText;const kv=[...document.querySelectorAll('.cash .kv .t11')].map(e=>e.innerText);return [n(t),n(kv[0]),n(kv[1])]})()`);
   check(Math.abs(nums[0] - nums[1] - nums[2]) <= 2, '신용이 없을 때 총 자산 = 주식 평가 금액 + 보유 현금', nums.join(' / '));
   await tap(account[0], account[1]);
-  const row0 = await txt('.hold-row .pr');
+  const row0 = await txt('.mine-list .stock-row .pr');
   check(/[+-]?[\d,]+원 \(\d+\.\d%\)/.test(row0.split('\n')[1] ?? ''), '보유 줄 기본은 평가 손익 "+12,000원 (3.1%)"', row0.replace('\n', ' / '));
-  const p = await center('.hold-row .pr');
+  const p = await center('.mine-list .stock-row .pr');
   await tap(p[0], p[1]);
   check(!!(await center('.stock-detail .price')), '보유 줄의 오른쪽 금액을 눌러도 종목 상세가 열린다');
   const back = await center('[aria-label="종목 목록으로"]');
   await tap(back[0], back[1]);
   const mode = await center('.numhead button');
   await tap(mode[0], mode[1]);
-  const row1 = await txt('.hold-row .pr');
+  const row1 = await txt('.mine-list .stock-row .pr');
   check(/^[+-]?\d+\.\d%$/.test(row1.split('\n')[1] ?? ''), '전환 버튼을 누르면 오늘 등락 "+1.2%"', row1.replace('\n', ' / '));
   check((await txt('.numhead .on')) === '오늘 등락', '머리글도 오늘 등락으로');
   await snap('mine-today', '후: 표시를 전환한 뒤', '현재가와 오늘 등락');
@@ -149,13 +149,13 @@ try {
   // 많이 움직인 보유 종목으로 한 번 더 (저녁에도 움직인 것)
   await c.goto(srv.base + '#1800-open-hold-still', 1500);
   await sleep(800);
-  await c.eval(`document.querySelector('.hold-row .main')?.click()`);
+  await c.eval(`document.querySelector('.mine-list .stock-row .main')?.click()`);
   await sleep(800);
   await snap('after-held', '후: 18:00 보유 종목 화면', '종가 등락 + 애프터 줄, 평가 금액은 지금(애프터) 값');
   await pair('#1830-moment-upper-open-still', 'upper', '상한가 날 보유 목록', '상한가 종목 등락');
   await c.eval(`(()=>{const b=document.querySelector('.numhead button');if(b&&document.querySelector('.numhead .on')?.innerText==='평가 손익')b.click()})()`);
   await sleep(500);
-  const ups = await c.eval(`[...document.querySelectorAll('.hold-row')].filter(r=>r.innerText.includes('상한가')).map(r=>r.querySelector('.pr').innerText.split('\\n')[1])`);
+  const ups = await c.eval(`[...document.querySelectorAll('.mine-list .stock-row')].filter(r=>r.innerText.includes('상한가')).map(r=>r.querySelector('.pr').innerText.split('\\n')[1])`);
   check(ups.length > 0 && ups.every((x) => x === '+30.0%'), '상한가 종목은 딱 +30.0%', ups.join(', '));
   await snap('upper-today', '후: 상한가 날, 오늘 등락으로 본 보유 목록', '+30.0%');
 

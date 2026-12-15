@@ -1,5 +1,6 @@
 import type { ScheduledCompanyNews } from '../data/scheduledCompanyNews.ts';
 import { formatMinute } from '../engine/clock.ts';
+import { ArticleRow } from './ArticleRow.tsx';
 import { Icon } from './art.tsx';
 import { pct, signedWon, tone, won } from './format.ts';
 import type { NewsEntry } from './news.ts';
@@ -24,20 +25,17 @@ export function AnnouncementPending({ schedule, subject, showSource, minutesLeft
   return <div className="company-announcement">{pending}</div>;
 }
 
-export function AnnouncementArticle({ entry, title, actionLabel, onOpen }: {
-  entry: NewsEntry; title: string; actionLabel?: string; onOpen(entry: NewsEntry): void;
+export function AnnouncementArticle({ entry, confirmation, onOpen }: {
+  entry: NewsEntry;
+  confirmation?: 'unread' | 'read';
+  onOpen(entry: NewsEntry, trigger: HTMLButtonElement): void;
 }) {
   const publication = publicationTime(entry);
-  return <button type="button" className="company-announcement company-announcement-link"
-    data-news-id={entry.item.id} aria-haspopup="dialog" onClick={() => onOpen(entry)}>
-    <span>
-      <strong className="t9">{title}</strong>
-      <time className="t9 sub" dateTime={publicationDateTime(publication)}>{publicationLabel(publication)}</time>
-    </span>
-    {actionLabel ? <span className="company-announcement-action">
-      {actionLabel}<Icon name="r" size={20} />
-    </span> : <Icon name="r" size={20} />}
-  </button>;
+  return (
+    <ArticleRow id={entry.item.id} title={entry.item.title} tag={entry.item.tag}
+      when={publicationLabel(publication)} dateTime={publicationDateTime(publication)} confirmation={confirmation}
+      onClick={event => onOpen(entry, event.currentTarget)} />
+  );
 }
 
 export function AnnouncementIntraday({ result }: {

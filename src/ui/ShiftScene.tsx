@@ -8,6 +8,7 @@ import { sideJobWageAfter } from '../engine/sideJobWages.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import type { ChoiceReceipt } from './game.ts';
+import { SceneClock } from './SceneClock.tsx';
 import { clearNightCarImage } from './sceneRedesign.ts';
 import { hourlyShiftFrame, paintShift, SHIFT_ART, shiftFrame } from './shiftMotion.ts';
 import { play } from './sound.ts';
@@ -229,13 +230,7 @@ export function ShiftScene(props: ShiftSceneProps) {
         <canvas ref={canvas} width={SHIFT_ART.width} height={SHIFT_ART.height} />
       </div>
       <div className="hud">
-        <div className="clock px6">
-          <span className="crow">
-            <time className="t14">{formatMinute(minute)}</time>
-            <span className="t9 sub">{job.hudLabel}</span>
-          </span>
-          <span className="t9 sub">{date}</span>
-        </div>
+        <SceneClock time={formatMinute(minute)} place={job.hudLabel} date={date} />
       </div>
       {hourly && <>
         <span className="shift-scene__elapsed" ref={elapsedLabel} data-elapsed-ms={minutes * realMsPerMinute}

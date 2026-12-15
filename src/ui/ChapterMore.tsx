@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
@@ -242,21 +242,6 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
     }
   };
 
-  const moveTab = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const end = TABS.length - 1;
-    const keys: Record<string, number> = {
-      ArrowLeft: index === 0 ? end : index - 1,
-      ArrowRight: index === end ? 0 : index + 1,
-      Home: 0,
-      End: end,
-    };
-    if (!Object.hasOwn(keys, event.key)) return;
-    event.preventDefault();
-    const next = keys[event.key]!;
-    onTab(TABS[next]![0]);
-    tabs.current?.querySelectorAll('button')[next]?.focus();
-  };
-
   return (<>
     <ChapterDialog label={shopOpen ? '상점' : wardrobeOpen ? '내 모습' : '메뉴'} closer={closer} onClose={onClose} fullScreen={wardrobeOpen}
       onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : undefined}>
@@ -270,10 +255,9 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
       ) : <>
         <header className="chapter-more-header">
           <TabBar className="chapter-more-tabs" ref={tabs} aria-label="메뉴 탭">
-            {TABS.map(([key, label], index) => (
+            {TABS.map(([key, label]) => (
               <TabButton key={key} id={`${id}-${key}-tab`} aria-controls={`${id}-${key}`}
-                selected={key === tab} tabIndex={key === tab ? 0 : -1} onClick={() => onTab(key)}
-                onKeyDown={event => moveTab(event, index)}>
+                selected={key === tab} onClick={() => onTab(key)}>
                 {label}
               </TabButton>
             ))}

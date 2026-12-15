@@ -5,7 +5,7 @@ import { won } from './format.ts';
 import type { Game } from './game.ts';
 import { useCloser } from './motion.ts';
 import { usePanelSound } from './panelSound.ts';
-import { ActionButton, ActionRow, CompactFilterButton, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, ActionRow, CompactFilterButton, EmptyState, IconButton, Panel, PanelHeader } from './UiChrome.tsx';
 import { WardrobeItemImage } from './WardrobeItemImage.tsx';
 import './wardrobe-shop.css';
 
@@ -138,7 +138,7 @@ export function WardrobeShop({ age, game, closer, browse, onClose, onOpenWardrob
         <div className="chapter-more-content wardrobe-shop-catalog" ref={catalog} onScroll={event => {
           browse.current.scrollTop = event.currentTarget.scrollTop;
         }}>
-          {items.length === 0 ? <p className="wardrobe-shop-empty">판매 중인 {category} 없음</p> : (
+          {items.length === 0 ? <EmptyState icon="bag" title={`판매 중인 ${category} 없음`} /> : (
             <ul className="wardrobe-shop-grid">
               {items.map(item => {
                 const haveItem = owned.includes(item.id);

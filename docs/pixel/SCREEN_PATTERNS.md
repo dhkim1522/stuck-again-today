@@ -27,7 +27,7 @@
 | 확인 | [나가기](../screens/game-2.0/ui-standards/390-exit-confirm.png)와 [새로 시작](../screens/game-2.0/ui-standards/320-restart-confirm.png) `ConfirmationPanel`, [구매](../screens/game-2.0/age-wardrobe-shop/320-67-purchase-confirm.png) `WardrobeShop` | 질문, 필요한 결과나 위험, 취소와 실행 순서. 취소하면 원래 조작으로 돌아간다. 구매 전에는 금액과 남는 현금을 보여 준다. 즉시 확정하는 생활 선택에 확인을 더하지 않는다. |
 | 결과 | [부업 정산](../screens/game-2.0/ui-standards/receipt-390.png) `SideJobCompletion`, [일일 결산](../screens/game-2.0/settlement-focus/settlement-320.png) `SettleModal` | 실제 바뀐 금액과 시간을 우선한다. 부업은 확인 후 원래 장면으로, 하루 결산은 닫은 뒤 잠자기로 이어진다. |
 | 진행 | [대리운전](../screens/game-2.0/job-receipts/hours-designatedDrive-390x844-000.png)과 [가게 마감](../screens/game-2.0/job-receipts/hours-shopShift-320x568-120.png) `ShiftScene` | 장면과 시계, 경과 시간, 오른쪽 아래 퇴근하기. 다음 부업도 그림과 소리로 일을 구별하고 조작은 유지한다. |
-| 이벤트 | [속보](../screens/game-2.0/scheduled-company-news/opening-390.png) `EventModal`, 생활 선택 `LifeCardModal` | 사건의 단서·그림·이야기와 행동을 연결한다. 생활 선택은 시간·금액을 선택지 가까이 둔다. 작은 화면에서 긴 본문을 읽고 선택할 수 있어야 한다. |
+| 이벤트 | [속보](../screens/game-2.0/scheduled-company-news/opening-390.png) `EventModal`, 생활 선택 `LifeCardModal` | 사건의 단서·그림·이야기와 행동을 연결한다. 저녁 약속은 시작 시각 옆에 소요 시간을 두고 선택지에는 행동과 금액을 표시한다. 작은 화면에서 긴 본문을 읽고 선택할 수 있어야 한다. |
 | 알림 | [발표 예정](../screens/game-2.0/announcement-hud/announcement-390.png) `AnnouncementMarker`, [생활 알림](../screens/game-2.0/ui-standards/390-phone-alert.png) `TopAlert` | 시계 아래 종목·시각 또는 구분·제목을 둔다. 열 수 있을 때만 화살표를 보인다. 알림이 떠도 주문 입력과 실행 버튼은 움직이지 않는다. |
 
 새 기능은 [플레이 흐름 기준](../game-2.0/play-flow-guidelines.md)에 따라 진입 → 판단 → 행동 → 실제 기록까지 확인한다. 특정 연출을 추가할 때도 기존 조작과 결과 화면은 먼저 재사용한다.

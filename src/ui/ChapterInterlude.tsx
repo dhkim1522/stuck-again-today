@@ -7,6 +7,7 @@ import { formatMinute } from '../engine/clock.ts';
 import { conditionsFor, sceneVariants, type GameWorld } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
 import { SceneCanvas } from './App.tsx';
+import { SceneClock } from './SceneClock.tsx';
 import { retirementBudget } from './budget.ts';
 import type { InterludeShot } from './chapterInterludeStory.ts';
 import { signedWon, won } from './format.ts';
@@ -145,10 +146,8 @@ export function ChapterInterlude({ shots, arrival, pending, failed, onComplete, 
       <div className="chapter-interlude-copy" aria-live="polite"><p key={shot}>{currentShot.text}</p></div>
     </>}
     {progress && date && <div className="hud" aria-hidden={showSummary || undefined}>
-      <div className="clock">
-        <div className="crow"><strong className="t14">{formatMinute(TIME.wakeMinute)}</strong><span className="t9">집</span></div>
-        {!showSummary && <span className="t9"><time dateTime={date}>{date.replaceAll('-', '.')}</time> · {progress.age}세</span>}
-      </div>
+      <SceneClock morning time={formatMinute(TIME.wakeMinute)} place="집"
+        date={showSummary ? undefined : <><time dateTime={date}>{date.replaceAll('-', '.')}</time> · {progress.age}세</>} />
     </div>}
     {showSummary && arrival ? (
       <MorningSummary arrival={arrival} pending={pending} failed={failed} onClose={onClose} close={close} />

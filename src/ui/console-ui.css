@@ -11,7 +11,7 @@
   --ui-sell-shadow: #25437e;
   --ui-radius: 4px;
   --ui-gutter: 16px;
-  --ui-compact-text: 1rem;
+  --ui-amount-text: 1.3125rem;
 }
 
 :root, #stage {
@@ -85,13 +85,14 @@
   box-sizing: border-box;
   min-width: var(--ui-touch);
   min-height: var(--ui-touch);
-  padding-inline: 9px;
+  padding-inline: min(9px, 1.5vw);
   border-radius: var(--ui-radius);
   color: var(--sub);
   font-size: 16px;
   font-weight: 500;
   line-height: 1.2;
-  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .ui-filter-button::before {
   content: "";
@@ -118,14 +119,39 @@
   min-height: var(--ui-tab-size);
   color: var(--sub);
 }
-.ui-tabs[data-density="compact"] > button {
-  font-size: calc(var(--ui-compact-text) * var(--reading-scale, 1));
+.ui-tabs > button[aria-selected] {
+  min-width: 0;
+  padding-inline: 4px;
+  border-radius: 0;
+  font-size: var(--reading-compact-item, var(--reading-compact-body));
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.ui-tabs > button:is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) {
+.ui-tabs > button[aria-selected="true"] {
+  background: var(--ui-info-surface);
+  color: var(--sun);
+  box-shadow: inset 0 -3px var(--sun);
+  font-weight: 750;
+}
+#stage .ui-tabs > button[aria-selected]:focus-visible { outline-color: var(--ui-focus); }
+.ui-tabs > button[aria-selected]:disabled { color: var(--dim); }
+.ui-tabs > button[aria-current="page"] {
   background: var(--ui-focus);
   color: var(--bg);
   font-weight: 750;
 }
+.ui-disclosure-button {
+  min-block-size: max(62px, var(--ui-touch));
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  padding: 8px 10px;
+  background: var(--card);
+  border-radius: 3px;
+  text-align: left;
+}
+.ui-disclosure-button[aria-expanded="true"] { box-shadow: inset 0 -2px 0 var(--sun); }
+
 .ui-action { box-shadow: inset 0 -2px var(--line); }
 .ui-action.main { box-shadow: inset 0 -2px var(--sun-deep); }
 .ui-action:active, .ui-action:disabled { box-shadow: none; }
@@ -178,6 +204,7 @@
 .ui-status-badge[data-tone="warning"] { background: var(--ui-warning-surface); color: var(--sun); }
 .ui-status-badge[data-tone="friend"] { background: #bacdd0; color: var(--sheet); }
 
+.ui-empty-state { color: var(--ink); }
 #stage[data-chapter-edition] .ui-empty-state { flex: none; gap: 6px; }
 #stage[data-chapter-edition] .ui-empty-state > .icon { width: 24px; height: 24px; margin: 0; }
 #stage[data-chapter-edition] .ui-empty-state > .t11 { font-size: var(--reading-item); line-height: 1.3; }
@@ -188,3 +215,26 @@
   padding: 4px 18px;
   font-size: var(--reading-item);
 }
+
+.ui-action[data-tone="list-row"] {
+  padding: 7px 0 9px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+  font-weight: inherit;
+}
+.ui-action[data-tone="list-row"]:active { background: var(--card); }
+
+.ui-action[data-tone="stock-row"] {
+  --stock-row-primary: 19px;
+  --stock-row-meta: 16px;
+  min-height: max(68px, var(--ui-touch));
+  padding-block: 3px;
+  border-radius: 0;
+  box-shadow: inset 0 -1px var(--line);
+  text-align: left;
+  font-weight: inherit;
+}
+.ui-action[data-tone="stock-row"]:active { background: var(--card); }
+#stage[data-compact] .ui-action[data-tone="stock-row"] { min-height: max(54px, var(--ui-touch)); }

@@ -7,12 +7,13 @@ import { CREDIT } from '../data/money.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { debtOf, marginRatio, repayCredit } from '../engine/player.ts';
 import { Icon } from './art.tsx';
+import { BackButton } from './BackButton.tsx';
 import { ratioText, ratioWarn } from './credit.ts';
 import { won } from './format.ts';
 import { save, type Game } from './game.ts';
 import { useBackStep } from './backstep.ts';
 import { play } from './sound.ts';
-import { ActionButton, IconButton, PanelHeader } from './UiChrome.tsx';
+import { ActionButton, PanelHeader } from './UiChrome.tsx';
 
 /** 내 주식 머리: 빌린 돈이 있을 때만. 빌린 돈, 담보 비율(기준에 가까우면 노랑), 갚기 */
 export function CreditBox({ game, t, onRepay }: { game: Game; t: GameTime; onRepay: () => void }) {
@@ -62,7 +63,7 @@ export function RepayView({ game, t, onClose }: { game: Game; t: GameTime; onClo
   if (done != null) return <RepayDone paid={done} left={debtOf(a)} onOk={onClose} />;
   return (
     <div className="over trade-repay">
-      <PanelHeader className="bar trade-header" title={<span className="t11b">신용 갚기</span>} leading={<IconButton icon="back" label="내 주식으로" className="ic" onClick={onClose} />} />
+      <PanelHeader className="bar trade-header" title={<span className="t11b">신용 갚기</span>} leading={<BackButton label="내 주식으로" className="ic" onClick={onClose} />} />
       <div className="scroll trade-repay-scroll">
         <div className="qty trade-qty">
           <div>

@@ -177,10 +177,10 @@ try {
   // 15:30 has no report; at 15:31 the matching close report appears exactly once.
   for (const entry of [outcomes[0], outcomes[1]]) {
     await launchState(entry.date, 15 * 60 + 30, 390);
-    const absent = await browser.eval(`[...document.querySelectorAll('.news-feed-title')].filter(e => e.textContent === ${JSON.stringify(entry.title)}).length`);
+    const absent = await browser.eval(`[...document.querySelectorAll('.news-feed .article-title')].filter(e => e.textContent === ${JSON.stringify(entry.title)}).length`);
     assert.equal(absent, 0, `${entry.date} 15:30 마감 기사 미노출`);
     await press('.sheet.open .tabs button', ['발견']);
-    await press('.discover-list button.row', [entry.stock]);
+    await press('.discover-list button.stock-row', [entry.stock]);
     await waitFor(`document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === ${JSON.stringify(entry.stock)}`, `${entry.stock} 15:30 종목 상세`);
     const closeQuote = await browser.eval(`(() => ({ label: document.querySelector('.stock-chart-price-label')?.textContent, price: document.querySelector('.stock-chart-detail-price .trade-main-price .total')?.textContent.replace(/\\D/g, ''), lastPrice: document.querySelector('.stock-chart-canvas')?.dataset.lastPrice, lastMinute: document.querySelector('.stock-chart-canvas')?.dataset.lastMinute }))()`);
     assert.equal(closeQuote.label, '정규장 종가', `${entry.stock} 15:30 정규장 종가 라벨`);
@@ -190,9 +190,9 @@ try {
     await press('.stock-chart-periods button', ['일']);
     await waitFor(`document.querySelector('.stock-chart-periods button[aria-pressed="true"]')?.textContent === '일' && Number(document.querySelector('.stock-chart-canvas')?.dataset.lastPrice) === ${entry.close}`, `${entry.stock} 15:30 일봉 종가`);
     await launchState(entry.date, 15 * 60 + 31, 390);
-    const matches = await browser.eval(`[...document.querySelectorAll('.news-feed button.news')].filter(e => e.querySelector('.news-feed-title')?.textContent === ${JSON.stringify(entry.title)}).length`);
+    const matches = await browser.eval(`[...document.querySelectorAll('.news-feed button.article-row')].filter(e => e.querySelector('.article-title')?.textContent === ${JSON.stringify(entry.title)}).length`);
     assert.equal(matches, 1, `${entry.date} 15:31 마감 기사 1회 노출`);
-    const move = await browser.eval(`([...document.querySelectorAll('.news-feed button.news')].find(e => e.querySelector('.news-feed-title')?.textContent === ${JSON.stringify(entry.title)})?.innerText ?? '')`);
+    const move = await browser.eval(`([...document.querySelectorAll('.news-feed button.article-row')].find(e => e.querySelector('.article-title')?.textContent === ${JSON.stringify(entry.title)})?.innerText ?? '')`);
     assert.ok(move.includes(entry.stock), `${entry.date} 관련 종목 표시`);
     if (entry.change) assert.ok(move.includes(entry.change), `${entry.date} 장중 등락 표시`);
   }
@@ -200,7 +200,7 @@ try {
   for (const [index, entry] of outcomes.entries()) {
     const width = index === 0 ? 320 : 390;
     await launchState(entry.date, 15 * 60 + 31, width);
-    await press('.news-feed button.news', [entry.title]);
+    await press('.news-feed button.article-row', [entry.title]);
     await waitFor('!!document.querySelector(".modal.nw")', `${entry.title} 기사 상세`);
     const article = await waitFor(`(() => { const img=document.querySelector('.modal.nw img'); return img && img.complete && img.naturalWidth > 0 ? { title: document.querySelector('.modal.nw .hd')?.textContent, body: document.querySelector('.modal.nw .txt')?.textContent, src: img.currentSrc, alt: img.alt, width: img.naturalWidth } : null; })()`, `${entry.title} 수채화 디코딩`);
     assert.match(article.src, new RegExp(entry.scene));
@@ -239,7 +239,7 @@ try {
     const initial = earnings ? 652 : cancelling ? entry.minute - 1 : entry.minute;
     await launchState(entry.date, initial, entry.width, earnings ? first : undefined);
     const showsInFeed = title =>
-      `[...document.querySelectorAll('.news-feed-title')].some(node => node.textContent === ${JSON.stringify(title)})`;
+      `[...document.querySelectorAll('.news-feed .article-title')].some(node => node.textContent === ${JSON.stringify(title)})`;
     const tick = async minute => {
       await browser.eval(`sessionStorage.newsCheckTime = "${1_800_000_000_000 + (minute - initial) * 1000}"`);
       const display = [Math.floor(minute / 60), minute % 60].map(part => String(part).padStart(2, '0')).join(':');
@@ -260,7 +260,7 @@ try {
       await waitFor('!document.querySelector(".modal.nw")', '자동 속보 닫기');
       await waitFor(showsInFeed(entry.title), '주요 기사가 뉴스 탭에도 남음');
     }
-    await press('.news-feed button.news', [entry.title]);
+    await press('.news-feed button.article-row', [entry.title]);
     const image = await waitFor(`(() => {
       const img = document.querySelector('.modal.nw img');
       return img?.complete && img.naturalWidth > 0 ? { src: img.currentSrc, alt: img.alt } : null;
@@ -287,16 +287,16 @@ try {
       await waitFor('!!document.querySelector(".news-feed:not([hidden])")', '계약 기사에서 뉴스 목록 복귀');
     } else {
       await waitFor(`document.querySelector('.discover-list .sectors [aria-pressed="true"]')?.textContent === '반도체·AI'`, '업종 기사는 반도체·AI가 선택된 발견으로 이동');
-      const names = await browser.eval(`[...document.querySelectorAll('.discover-list .row .nm .t11')].map(node => node.textContent)`);
+      const names = await browser.eval(`[...document.querySelectorAll('.discover-list .stock-row .nm .t11')].map(node => node.textContent)`);
       for (const stock of ['깨비AI', '로봇친구', '생각회로', '미래칩스']) assert.ok(names.includes(stock), `반도체·AI 목록에 ${stock} 있음`);
       if (cancelling) {
         await sleep(300);
         await browser.shot(resolve(shots, 'ai-order-affected-stocks-320.png'));
-        await press('.discover-list button.row', ['깨비AI']);
+        await press('.discover-list button.stock-row', ['깨비AI']);
         await waitFor("document.querySelector('.stock-detail .bar .nm .t11b')?.textContent === '깨비AI'", '깨비AI 종목 상세');
         assert.equal(Number(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastPrice")), fixture.cancelledAiPrice);
         assert.equal(await browser.eval("document.querySelector('.stock-chart-canvas')?.dataset.lastMinute"), '801');
-        assert.equal(await browser.eval("document.querySelector('.stock-news .tt')?.textContent"), entry.title);
+        assert.equal(await browser.eval("document.querySelector('.stock-news .article-title')?.textContent"), entry.title);
       }
     }
     await browser.eval('sessionStorage.removeItem("newsCheckTime")');
@@ -306,7 +306,7 @@ try {
   const late = outcomes[0];
   await launchState('2026-01-14', 15 * 60 + 31, 390);
   const lateTitle = '미래칩스, 메모리 공급 계약 발표 뒤 마감';
-  assert.equal(await browser.eval(`document.querySelectorAll('.news-feed-title').length && [...document.querySelectorAll('.news-feed-title')].filter(e => e.textContent === ${JSON.stringify(lateTitle)}).length`), 0, '늦은 1/14 발표는 당일 마감 기사 없음');
+  assert.equal(await browser.eval(`document.querySelectorAll('.news-feed .article-title').length && [...document.querySelectorAll('.news-feed .article-title')].filter(e => e.textContent === ${JSON.stringify(lateTitle)}).length`), 0, '늦은 1/14 발표는 당일 마감 기사 없음');
   await press('.sheet.open [aria-label="주식 닫기"]');
   if (await browser.eval("!![...document.querySelectorAll('.modal')].some(node => node.getAttribute('aria-label')?.startsWith('생활:'))")) await press('.modal button', ['사양한다']);
   await press('button[aria-label="메뉴"]');

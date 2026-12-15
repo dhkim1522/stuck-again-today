@@ -209,8 +209,8 @@ try {
   await press('.sheet:not(.open) .peek-row', []);
   await waitFor('!!document.querySelector(".sheet.open")', '주식 화면');
   await press('.sheet.open .tabs button', ['뉴스']);
-  await waitFor(`!![...document.querySelectorAll('.news-feed button.news')].find(button => button.innerText.includes(${JSON.stringify(title)}))`, '방산 수출 기사');
-  await press('.news-feed button.news', [title]);
+  await waitFor(`!![...document.querySelectorAll('.news-feed button.article-row')].find(button => button.innerText.includes(${JSON.stringify(title)}))`, '방산 수출 기사');
+  await press('.news-feed button.article-row', [title]);
   await waitFor('!!document.querySelector(".modal.nw")', '방산 수출 기사 상세');
   await waitFor(`(() => {
     const image = document.querySelector('.modal.nw img');

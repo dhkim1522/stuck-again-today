@@ -1,11 +1,16 @@
 // npm run build:chapters && node tests/chapter-account-copy-check.mjs
 // BASE 또는 ACCOUNT_COPY_BUILD로 검수 빌드를 지정하고 ACCOUNT_COPY_SHOTS로 캡처를 남긴다.
+// ACCOUNT_ID_REFERENCE=1이면 이전 빌드의 아이디 화면 비교 캡처만 남긴다.
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 
-const { BASE, ACCOUNT_COPY_BUILD, ACCOUNT_COPY_SHOTS, CHROME_PORT } = process.env;
+const { BASE, ACCOUNT_COPY_BUILD, ACCOUNT_COPY_SHOTS, ACCOUNT_ID_REFERENCE, CHROME_PORT } = process.env;
+const idInput = '.ac-form input[aria-label="아이디"]';
+const submit = '.ac-form button[type="submit"]';
+const resetLink = '.ac-form .ui-text-button';
 const sampleCode = 'TEST CODE 2345';
 const failure = '복사하지 못했어요. 직접 복사해 주세요.';
 const recovery = '.ac-modal[aria-label="복구 코드"]';
@@ -18,14 +23,24 @@ const buttonText = label => `${select(copy)}?.textContent === ${JSON.stringify(l
 
 function fixture(sampleCode) {
   const member = { id: 1, nickname: '검수계정', loginId: 'copyfixture', member: true, passkeys: 0 };
+  const requests = window.accountRequests = [];
   const originalFetch = window.fetch.bind(window);
   window.fetch = (input, options) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
     if (url.pathname === '/api/life-rankings') return Promise.resolve(Response.json({ total: 0, entries: [], me: null }));
-    if (url.pathname.startsWith('/api/login-id/')) return Promise.resolve(Response.json({ available: true }));
-    if (url.pathname === '/api/signup') return Promise.resolve(Response.json({
-      token: 'account-copy-fixture', me: member, recoveryCode: sampleCode.replaceAll(' ', ''),
-    }));
+    if (url.pathname.startsWith('/api/login-id/')) {
+      const loginId = decodeURIComponent(url.pathname.split('/').at(-1));
+      requests.push({ path: 'available', loginId });
+      return Promise.resolve(Response.json({ available: loginId !== 'takenuser' }));
+    }
+    const path = url.pathname.slice('/api/'.length);
+    if (['/api/signup', '/api/login', '/api/recover'].includes(url.pathname)) {
+      const { loginId } = JSON.parse(options.body);
+      requests.push({ path, loginId });
+      return Promise.resolve(Response.json({
+        token: 'account-copy-fixture', me: member, recoveryCode: sampleCode.replaceAll(' ', ''),
+      }));
+    }
     if (url.pathname === '/api/me') return Promise.resolve(Response.json(member));
     if (url.pathname.startsWith('/api/') || url.origin !== location.origin) return Promise.resolve(Response.error());
     return originalFetch(input, options);
@@ -59,6 +74,7 @@ async function waitFor(page, expression, description) {
 function buttonPoint(selector, text) {
   const element = [...document.querySelectorAll(selector)].find(button => !button.disabled && (!text || button.textContent.trim() === text));
   if (!element?.getClientRects().length) return null;
+  element.scrollIntoView({ block: 'nearest' });
   const bounds = element.getBoundingClientRect();
   const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
   return element.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
@@ -72,7 +88,7 @@ async function tap(page, selector, text) {
 
 async function press(page, key, code, modifiers = 0) {
   const event = { key, code: key.length === 1 ? `Key${key.toUpperCase()}` : key, modifiers, windowsVirtualKeyCode: code };
-  await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown' });
+  await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyDown', text: key === 'Enter' ? '\r' : undefined });
   await page.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' });
 }
 
@@ -93,7 +109,7 @@ async function signup(page, base, width, height) {
   await waitFor(page, active(heading), '계정 창 닫은 뒤 랭킹 제목 포커스');
   await tap(page, '.life-rank-own button', '로그인');
   await tap(page, '.ac-form button', '간단 가입');
-  for (const [label, text] of [['아이디', 'copyfixture'], ['닉네임', '검수계정'], ['비밀번호', 'fixture123'], ['비밀번호 확인', 'fixture123']]) {
+  for (const [label, text] of [['아이디', 'CopyFixture'], ['닉네임', '검수계정'], ['비밀번호', 'fixture123'], ['비밀번호 확인', 'fixture123']]) {
     const field = `.ac-form input[aria-label="${label}"]`;
     await waitFor(page, select(field) + ' !== null', label);
     await page.eval(`${select(field)}.focus()`);
@@ -102,6 +118,136 @@ async function signup(page, base, width, height) {
   await tap(page, '.ac-form button', '가입');
   await waitFor(page, buttonText('복사'), '가입 후 복구 코드');
   assert.equal(await page.eval(`${select(code)}.textContent`), sampleCode);
+  assert.deepEqual(await page.eval('accountRequests'), [
+    { path: 'available', loginId: 'copyfixture' },
+    { path: 'signup', loginId: 'copyfixture' },
+  ]);
+}
+
+async function replaceField(page, label, text) {
+  const field = `.ac-form input[aria-label="${label}"]`;
+  await waitFor(page, select(field) + ' !== null', label);
+  await page.eval(`${select(field)}.focus(); ${select(field)}.select()`);
+  await page.send('Input.insertText', { text });
+}
+
+function idAppearance() {
+  const input = document.querySelector('.ac-form input[aria-label="아이디"]');
+  const error = document.getElementById(input.getAttribute('aria-describedby'));
+  const inputStyle = getComputedStyle(input);
+  return {
+    message: error?.textContent,
+    invalid: input.getAttribute('aria-invalid'),
+    autoComplete: input.autocomplete,
+    autoCapitalize: input.getAttribute('autocapitalize'),
+    spellCheck: input.spellcheck,
+    focusShadow: inputStyle.boxShadow,
+    backgroundColor: inputStyle.backgroundColor,
+    textColor: inputStyle.color,
+    fontSize: inputStyle.fontSize,
+    height: input.getBoundingClientRect().height,
+  };
+}
+
+async function verifyId(page, base, width, height, reference) {
+  const valid = '  CopyFixture  ';
+  const password = 'fixture123';
+  const invalid = 'Ab Cd';
+  const resetText = '비밀번호를 잊었어요';
+  const requests = () => page.eval('accountRequests');
+  const onlyIdRequests = path => page.eval(`accountRequests.filter(request => request.path === ${JSON.stringify(path)})`);
+  let appearance;
+  await page.send('Storage.clearDataForOrigin', { origin: new URL(base).origin, storageTypes: 'all' });
+  await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+  await page.goto(base, 100);
+  await tap(page, '.lobby-ranking-button');
+  await tap(page, '.life-rank-own button', '로그인');
+
+  const inspect = async (name, expectedValue = invalid) => {
+    await replaceField(page, '아이디', invalid);
+    assert.equal(await page.eval(`${select(idInput)}.value`), expectedValue);
+    await shot(page, `${width}-${name}`);
+    if (reference) return;
+    const current = await page.eval(`(${idAppearance})()`);
+    assert.equal(current.message, '공백을 빼 주세요');
+    assert.equal(current.invalid, 'true');
+    assert.equal(current.autoComplete, 'username');
+    assert.equal(current.autoCapitalize, 'none');
+    assert.equal(current.spellCheck, false);
+    assert.notEqual(current.focusShadow, 'none');
+    if (appearance) assert.deepEqual(current, appearance, '아이디 칸과 오류·초점 스타일 일치');
+    appearance = current;
+  };
+  const checkBlocked = async () => {
+    assert.equal(await page.eval(`${select(submit)}.disabled`), true);
+    await page.eval(`${select(idInput)}.focus()`);
+    await press(page, 'Enter', 13);
+    await page.eval(`${select('.ac-form')}.requestSubmit()`);
+    await sleep(300);
+    assert.deepEqual(await requests(), [], '제출 및 가입 중복 확인에서 잘못된 아이디를 전송하지 않음');
+  };
+  const passwordPurpose = () => page.eval(`${select('.ac-form input[type="password"]')}.autocomplete`);
+
+  await inspect('login-id');
+  if (!reference) {
+    assert.equal(await passwordPurpose(), 'current-password');
+    await replaceField(page, '비밀번호', password);
+    await checkBlocked();
+  }
+
+  await tap(page, resetLink, resetText);
+  await inspect('reset-id');
+  if (!reference) {
+    assert.equal(await passwordPurpose(), 'new-password');
+    await replaceField(page, '복구 코드', 'TESTCODE2345');
+    await replaceField(page, '비밀번호', password);
+    await checkBlocked();
+  }
+  const back = reference ? '.ac-head [aria-label="뒤로"]' : '.ac-head [aria-label="로그인으로"]';
+  if (reference) await tap(page, back);
+  else {
+    const arrow = await page.eval(`${select(back + ' path')}.getAttribute('d')`);
+    const rankBack = await page.eval(`${select('.life-rank-header button path')}.getAttribute('d')`);
+    assert.equal(arrow, rankBack, '계정 복구와 랭킹의 뒤로 아이콘 일치');
+    await page.eval(`${select(back)}.focus()`);
+    await press(page, 'Enter', 13);
+    await waitFor(page, `document.activeElement?.textContent.trim() === ${JSON.stringify(resetText)}`, '재설정에서 로그인 버튼으로 초점 복귀');
+  }
+
+  await tap(page, resetLink, '간단 가입');
+  await inspect('signup-id', reference ? 'abcd' : invalid);
+  if (reference) return;
+  assert.equal(await passwordPurpose(), 'new-password');
+  await replaceField(page, '닉네임', '검수계정');
+  await replaceField(page, '비밀번호', password);
+  await replaceField(page, '비밀번호 확인', password);
+  await checkBlocked();
+  const tooLong = 'copyfixture123456789';
+  await replaceField(page, '아이디', tooLong);
+  assert.equal(await page.eval(`${select(idInput)}.value`), tooLong, '16자를 넘는 입력 원문 유지');
+  await checkBlocked();
+
+  await replaceField(page, '아이디', 'TakenUser');
+  await waitFor(page, `(${idAppearance})().message === '이미 있는 아이디'`, '가입 중복 검증');
+  assert.equal(await page.eval(`${select(submit)}.disabled`), true);
+  assert.deepEqual(await requests(), [{ path: 'available', loginId: 'takenuser' }]);
+
+  await tap(page, resetLink, '로그인');
+  await tap(page, resetLink, resetText);
+  await replaceField(page, '아이디', valid);
+  assert.equal(await page.eval(`${select(idInput)}.value`), valid, '복구 아이디 앞뒤 공백과 대문자 원문 유지');
+  await replaceField(page, '복구 코드', 'TESTCODE2345');
+  await replaceField(page, '비밀번호', password);
+  await tap(page, submit, '다시 정하기');
+  await waitFor(page, select('.ac-modal[aria-label="로그인"]') + ' !== null', '비밀번호 재설정 성공 후 로그인');
+  assert.deepEqual(await onlyIdRequests('recover'), [{ path: 'recover', loginId: valid }]);
+  await replaceField(page, '아이디', valid);
+  await replaceField(page, '비밀번호', password);
+  await tap(page, submit, '로그인');
+  await waitFor(page, 'document.querySelector(".ac-modal") === null', '기존 아이디 로그인 성공 후 닫기');
+  assert.deepEqual(await onlyIdRequests('login'), [{ path: 'login', loginId: valid }]);
+  assert.deepEqual(await onlyIdRequests('available'), [{ path: 'available', loginId: 'takenuser' }]);
+  console.log(`통과 · ${width}×${height} · 아이디 원문, 공백 오류, 제출 차단, 가입 중복, 비밀번호 자동 완성 및 계정 뒤로 초점`);
 }
 
 async function verifyFailure(page) {
@@ -139,6 +285,16 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${fixture})(${JSON.stringify(sampleCode)})` });
 
+  if (ACCOUNT_COPY_SHOTS) await mkdir(ACCOUNT_COPY_SHOTS, { recursive: true });
+  await verifyId(page, base, 320, 568, ACCOUNT_ID_REFERENCE);
+  await verifyId(page, base, 390, 844, ACCOUNT_ID_REFERENCE);
+  if (!ACCOUNT_ID_REFERENCE) await verifyClipboard(page, base);
+} finally {
+  page?.close();
+  await server?.close();
+}
+
+async function verifyClipboard(page, base) {
   await signup(page, base, 320, 568);
   await tap(page, copy);
   await verifyFailure(page);
@@ -183,7 +339,4 @@ try {
   await waitFor(page, active('.lobby-ranking-button'), '뒤로 버튼으로 랭킹을 닫고 로비에 복귀');
   assert.equal(await page.eval(`!!${select(recovery)}`), false);
   console.log('통과 · 390×844 · 쓰기 성공 뒤 알림, 연속 성공 시간, 종료 중 쓰기 완료, 랭킹 제목과 로비 초점 복귀');
-} finally {
-  page?.close();
-  await server?.close();
 }

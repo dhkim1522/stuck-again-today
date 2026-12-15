@@ -615,14 +615,14 @@ async function play(page, base, width, height) {
   await tap(page, lastSector);
   await check('발견 · 가로 스크롤 뒤 마지막 업종', sheet, { touch: [lastSector] });
   await tap(page, '.discover-list .sectors button:first-child');
-  const lastRow = '.discover-list .list button.row:last-child';
+  const lastRow = '.discover-list .list button.stock-row:last-child';
   await tap(page, lastRow);
   await check('발견 · 세로 스크롤 뒤 종목 진입', '.stock-detail', { touch: ['.trade-header button'] });
   await backToDiscover(page);
   await page.eval('document.querySelector(".discover-list").scrollTop = 0');
   await tap(page, search);
   await page.send('Input.insertText', { text: '미래' });
-  const result = '.discover-list .list button.row';
+  const result = '.discover-list .list button.stock-row';
   await keyboard(page, width, height, 'search', 'visual', async () => {
     await visibleAboveKeyboard(page, search);
     await visibleAboveKeyboard(page, result);
@@ -784,7 +784,9 @@ async function play(page, base, width, height) {
     targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],
   });
   await accountKeyboard(page, width, height, 'layout');
-  await tap(page, `${account} [aria-label="뒤로"]`);
+  await tap(page, `${account} [aria-label="로그인으로"]`);
+  await waitFor(page, `document.activeElement?.closest('${account}[aria-label="로그인"]') &&
+    document.activeElement.textContent.trim() === '비밀번호를 잊었어요'`, '재설정에서 로그인과 원래 조작으로 초점 복귀');
   await tap(page, `${account} button`, '간단 가입');
   await check('랭킹 계정 · 가입', account, {
     targets: ['.ac-form button', '.ac-field'], touch: ['.ac-head button'],

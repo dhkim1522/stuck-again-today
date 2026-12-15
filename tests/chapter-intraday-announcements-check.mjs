@@ -10,12 +10,18 @@ import { launch, sleep } from './lib/chrome.mjs';
 const endpoint = { host: '127.0.0.1', port: 0 };
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/intraday-announcements');
 const baseTime = 1_800_000_000_000;
+const won = value => value.toLocaleString('ko-KR') + '원';
+const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const earnings = new Intl.NumberFormat('ko-KR', { signDisplay: 'exceptZero' });
 const stock = '배달이요';
 const stockId = 'baedal-iyo';
 const rumor = '배달이요, 실적 발표 앞두고 목표가 줄상향';
 const result = '배달이요, 실적 발표 뒤 목표가 줄하향';
 const planned = '1월 16일(금) 14:22';
 const detail = '.stock-detail';
+const beforeArticleRows = process.env.NEWS_PRECHANGE === '1';
+const stockArticle = beforeArticleRows
+  ? `${detail} .company-announcement-link` : `${detail} .stock-announcement-article .article-row`;
 const article = '.modal.nw';
 const feed = '.news-feed';
 const agenda = '.chapter-schedule';
@@ -140,7 +146,13 @@ async function loadScenario(progress, width) {
 }
 
 async function openPhone(tab) {
-  if (!await browser.eval(exists('.sheet.open'))) await press('.sheet:not(.open) .peek-row');
+  if (!await browser.eval(exists('.sheet.open'))) {
+    await waitFor(`document.querySelector('.sheet:not(.open)')?.getAnimations().every(animation => animation.playState === 'finished')`,
+      '주식 시트 닫힘 연출 완료');
+    await press('.sheet:not(.open) .peek-row');
+  }
+  await waitFor(`document.querySelector('.sheet.open')?.getAnimations().every(animation => animation.playState === 'finished')`,
+    '주식 시트 열림 연출 완료');
   await press('.sheet.open .tabs button', tab);
 }
 async function captureScene(name) {
@@ -248,14 +260,16 @@ async function trade(side, time, price) {
   assert.equal(line.qty, 5);
 }
 
-async function checkArticle(name, width, buy) {
+async function checkArticle(name, width, buy, prices) {
   await waitFor(has(`${article} .hd`, result), result);
   const summary = `${article} .company-intraday`;
-  for (const label of ['33,100원', '-6.6%', '14:21 발표 직전 35,450원 대비']) {
+  for (const label of [won(prices.published), percent.format(prices.published / prices.before - 1),
+    `14:21 발표 직전 ${won(prices.before)} 대비`]) {
     await waitFor(has(summary, label), label);
   }
   const values = await browser.eval(`[...document.querySelectorAll('${summary} dd')].map(node => node.textContent)`);
-  assert.deepEqual(values, buy ? ['5주', '35,450원', '-11,750원'] : ['0주', '0원']);
+  const pnl = earnings.format((prices.published - prices.before) * 5) + '원';
+  assert.deepEqual(values, buy ? ['5주', won(prices.before), pnl] : ['0주', '0원']);
   assert.equal(await browser.eval(has(`${article} .news-published-time`, planned)), true);
   assert.equal(await browser.eval(has(summary, '평균 매수가')), buy);
   const layout = await waitFor(`(() => {
@@ -342,7 +356,13 @@ try {
       next.play.lastSeen = undefined;
       return next;
     }
-    return { rumor: at('2026-01-14', 1037), before: at('2026-01-16', 861) };
+    const before = at('2026-01-16', 861);
+    const day = before.play.clock.game.day;
+    const prices = {
+      before: world.price('${stockId}', { day, minute: 861 }),
+      published: world.price('${stockId}', { day, minute: 862 }),
+    };
+    return { rumor: at('2026-01-14', 1037), before, prices };
   })()`);
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -355,13 +375,16 @@ try {
     window.fetch = (input, init) => String(input).includes('/api/life-') ? Promise.resolve(new Response('{}', { status: 503 })) : originalFetch(input, init);
   ` });
 
+  const { prices } = scenarios;
+  const pnl = earnings.format((prices.published - prices.before) * 5) + '원';
+  const feedRow = `${feed} button:is(.article-row, .news)`;
   await loadScenario(scenarios.rumor, 390);
   await openPhone('뉴스');
-  await press(`${feed} button.news`, rumor);
+  await press(feedRow, rumor);
   await waitFor(has(`${article} .company-announcement`, planned), '소문 속 공개 실적 일정');
   await waitFor(has(`${article} .company-announcement`, '회사가 실적 발표 일정을 공개했어요.'));
   assert.equal(await browser.eval(exists(`${article} .company-intraday`)), false);
-  assert.equal(await browser.eval(`${has(article, result)} || ${has(article, '33,100원')}`), false, '공시 제목과 시세는 예고에 미리 없음');
+  assert.equal(await browser.eval(`${has(article, result)} || ${has(article, won(prices.published))}`), false, '공시 제목과 시세는 예고에 미리 없음');
   await browser.shot(resolve(shots, 'rumor-390.png'));
   await press(`${article} .news-related`);
   await waitFor(has(`${detail} .company-announcement`, planned));
@@ -430,7 +453,7 @@ try {
     assert.equal(await browser.eval(has(feed, result) + ' || false'), false, '14:21 뉴스 탭에 실적 결과 미공개');
     if (buy) {
       await press('.sheet.open .tabs button', '발견');
-      const row = '.discover-list button.row';
+      const row = '.discover-list button:is(.stock-row, .row)';
       const other = await waitFor(`(() => {
         return [...document.querySelectorAll('${row} .nm .t11')].find(name => name.textContent !== '${stock}')?.textContent;
       })()`);
@@ -453,7 +476,7 @@ try {
     await waitFor(has(detail + ' .bar .nm', stock), '표식에서 배달이요 종목 상세로 바로 이동');
     await waitFor(has(`${detail} .company-announcement`, planned));
     await waitFor(has(`${detail} .company-announcement`, '발표까지 1분'));
-    await waitFor(has(`${detail} .trade-main-price`, '35,450'));
+    await waitFor(has(`${detail} .trade-main-price`, won(prices.before)));
     await browser.shot(resolve(shots, `pending-${width}.png`));
     await closePhone();
     await press(marker);
@@ -465,19 +488,19 @@ try {
     assert.equal(await browser.eval(`${saved}.then(progress => progress.account.holdings[${JSON.stringify(stockId)}])`), undefined,
       '메뉴 좌표 터치로 주문이 체결되지 않음');
     await press(marker);
-    if (buy) await trade('buy', 861, 35_450);
+    if (buy) await trade('buy', 861, prices.before);
 
     await browser.eval(`sessionStorage.intradayCheckClock = ${baseTime + 1000}`);
     await waitFor(`${textAt(clock)} === '14:22'`);
-    await waitFor(has(`${detail} .company-announcement-link`, '실적 발표 기사 보기'), '자동 속보 한도가 찬 상태에서 종목 상세에 공시 진입 버튼');
+    await waitFor(has(stockArticle, beforeArticleRows ? '실적 발표 기사 보기' : result), '자동 속보 한도가 찬 상태에서 종목 상세에 공시 진입 버튼');
     assert.equal(await browser.eval(exists(article)), false, '이미 사용한 자동 팝업 한도 유지');
     assert.equal(await browser.eval(has(detail, '발표까지') + ' || false'), false);
     await browser.shot(resolve(shots, `released-stock-${width}.png`));
-    if (buy) await trade('sell', 862, 33_100);
+    if (buy) await trade('sell', 862, prices.published);
     await checkStockMenu(width);
 
-    await press(`${detail} .company-announcement-link`);
-    await checkArticle('release', width, buy);
+    await press(stockArticle);
+    await checkArticle('release', width, buy, prices);
     await closeArticle();
     await waitFor(`!${exists(article)}`);
     await closePhone();
@@ -489,7 +512,7 @@ try {
     const noticeLink = `${agenda} [data-news-id="2026-01-14-c0:rumor"]`;
     await waitFor(has(resultLink, stock));
     await press(resultLink);
-    await waitFor(has(`${article} .company-intraday`, buy ? '-11,750원' : '0주'));
+    await waitFor(has(`${article} .company-intraday`, buy ? pnl : '0주'));
     if (buy) await closeArticle();
     else await browser.eval('void history.back()');
     await waitFor(`document.activeElement === document.querySelector('${resultLink}')`, '기사를 닫으면 일정의 해당 링크로 초점 복귀');
@@ -506,9 +529,11 @@ try {
     returnUrl.searchParams.set('intraday-resume', String(width));
     await resume(returnUrl.href);
     await openPhone('뉴스');
-    await press(`${feed} button.news`, result);
-    await waitFor(has(`${article} .company-intraday`, buy ? '-11,750원' : '0주'), '이어하기 뒤에도 공시 당시 평가 손익 유지');
-    await press(`${article} .news-related`);
+    await press(feedRow, result);
+    await waitFor(has(`${article} .company-intraday`, buy ? pnl : '0주'), '이어하기 뒤에도 공시 당시 평가 손익 유지');
+    await waitFor(`document.querySelector('${article}')?.getAnimations().every(animation => animation.playState === 'finished')`,
+      '관련 종목으로 들어가기 전 기사 연출 완료');
+    await touchCenter(`${article} .news-related`);
     await waitFor(has(`${detail} .bar .nm`, stock));
     await press(`${detail} [aria-label="뉴스 목록으로"]`);
     await waitFor(`${exists(feed)} && !${exists(detail)}`);

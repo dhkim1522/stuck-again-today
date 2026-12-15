@@ -122,7 +122,7 @@ try {
   await tapEl('.news-related');
   const activeSector = () => c.eval(`document.querySelector('.discover-list .sectors [aria-pressed="true"]')?.textContent`);
   const inSector = (name) => c.eval(`(() => {
-    const rows = [...document.querySelectorAll('.discover-list .row')];
+    const rows = [...document.querySelectorAll('.discover-list .stock-row')];
     return rows.length > 1 && rows.every(row => row.querySelector('.nm .sub').textContent.startsWith(${JSON.stringify(name)}));
   })()`);
   check(await activeSector() === '항공·여행' && await inSector('항공·여행'), '업종 속보 → 해당 업종의 전체 종목');

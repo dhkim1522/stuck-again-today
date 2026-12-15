@@ -70,7 +70,7 @@ try {
   // Go to Discover, choose the first visible stock and open the normal buy form.
   await tapVisible('.sheet .tabs button', 1, 800);
   await clearAmbient();
-  await tapVisible('.sheet button.row', 0, 800);
+  await tapVisible('.sheet button:is(.stock-row, .row)', 0, 800);
   await clearAmbient();
   await tapVisible('.sheet .act.buy:not([disabled])', 0, 800);
   const q = await evalInPage(`(()=>{const e=document.querySelector('.sheet.open .trade-quantity input');return e?{value:e.value,placeholder:e.placeholder,stock:document.querySelector('.sheet.open .bar')?.innerText}:null})()`);

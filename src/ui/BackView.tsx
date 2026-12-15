@@ -1,6 +1,6 @@
 // 돌아왔을 때와 주말 요약. 지난 소식은 요약에서 선택하고 한 건씩 넘겨 본다.
 
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { eventArtFor } from '../data/eventArt.ts';
 import { WEEKEND_PLACES } from '../data/weekend.ts';
 import { RACE_HORSES } from '../data/weekendRace.ts';
@@ -11,8 +11,8 @@ import { backDate, backSummary, totalNow, type Away } from './back.ts';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import './back.css';
+import { ArticleRow } from './ArticleRow.tsx';
 import { EventModal, WcCut } from './EventModal.tsx';
-import { Icon } from './art.tsx';
 import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { stockOf } from './market.ts';
@@ -52,18 +52,14 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
   useLayoutEffect(() => {
     if (!covered) action.current?.focus({ preventScroll: true });
   }, [viewing, hasNext, covered]);
-  const read = (e: MouseEvent<HTMLButtonElement>, entry: NewsEntry) => {
-    articleTrigger.current = e.currentTarget;
+  const read = (entry: NewsEntry, trigger: HTMLButtonElement) => {
+    articleTrigger.current = trigger;
     onRead(entry);
     setArticle(entry);
   };
-  const newsRow = (entry: NewsEntry, label: ReactNode, key = entry.item.id) => (
-    <button key={key} type="button" className="r back-news" onClick={(e) => read(e, entry)}>
-      {label}
-      <Icon name="r" size={16} />
-    </button>
-  );
 
+  const { ongoing } = sum;
+  const ongoingEntry = ongoing?.entry;
   const diff = sum.after - sum.before;
   const summaryTitle = sum.weekdayClosure ? '휴장 요약' : sum.weekend ? '주말 요약' : '그동안';
   const activity = sum.weekendPlace ? WEEKEND_PLACES[sum.weekendPlace] : undefined;
@@ -172,12 +168,10 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
               ? sum.watch.length > 0 && (
                   <div className="box px6">
                     <span className="t9 sub">{sum.weekdayClosure ? '내 종목 관련 휴장일 소식' : '내 종목 관련 주말 소식'}</span>
-                    {sum.watch.map((w) => newsRow(w.entry, (
-                      <>
-                        <span className="t11 nm fix">{stockOf(w.stock).name}</span>
-                        <span className="t9 sub back-headline">{w.why}</span>
-                      </>
-                    ), w.stock))}
+                    {sum.watch.map(({ entry, stock, why }) => (
+                      <ArticleRow key={stock} id={entry.item.id} title={why} context={stockOf(stock).name}
+                        onClick={event => read(entry, event.currentTarget)} />
+                    ))}
                   </div>
                 )
               : sum.movers.length > 0 && (
@@ -197,14 +191,10 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             {sum.happened.length > 0 && (
               <div className="box px6">
                 <span className="t9 sub">그동안 있었던 일</span>
-                {sum.happened.map((h, k) => h.kind === 'news' ? newsRow(h.entry, (
-                  <>
-                    {chapterEdition
-                      ? <StatusBadge label={h.entry.item.tag} />
-                      : <span className={`tag px6 t9${newsTag(h.entry.item.tag)}`}>{h.entry.item.tag}</span>}
-                    <span className="t9 back-headline">{h.entry.item.title}</span>
-                  </>
-                )) : (
+                {sum.happened.map((h, k) => h.kind === 'news' ? (
+                  <ArticleRow key={h.entry.item.id} id={h.entry.item.id} title={h.entry.item.title} tag={h.entry.item.tag}
+                    onClick={event => read(h.entry, event.currentTarget)} />
+                ) : (
                   <div key={k} className="r">
                     {chapterEdition
                       ? <StatusBadge label={h.tag} tone="life" />
@@ -214,12 +204,13 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
                 ))}
               </div>
             )}
-            {sum.ongoing && (
+            {ongoing && (
               <div className="box px6">
                 <span className="t9 sub">이어지는 소식</span>
-                {sum.ongoing.entry
-                  ? newsRow(sum.ongoing.entry, <span className="t9 back-headline">{sum.ongoing.text}</span>)
-                  : <span className="t9 back-headline">{sum.ongoing.text}</span>}
+                {ongoingEntry
+                  ? <ArticleRow id={ongoingEntry.item.id} title={ongoing.text}
+                    onClick={event => read(ongoingEntry, event.currentTarget)} />
+                  : <span className="t9 back-headline">{ongoing.text}</span>}
               </div>
             )}
             {sum.line && <p className="t9 line">{sum.line}</p>}

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import type { Wardrobe } from '../data/characterAppearance.ts';
 import { wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { Icon } from './art.tsx';
@@ -63,18 +63,6 @@ export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemI
     setTarget({ slot: part, itemId: wardrobe[part], focus: false });
   };
 
-  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
-    const index = WARDROBE_SLOTS.indexOf(slot);
-    const count = WARDROBE_SLOTS.length;
-    const next = event.key === 'ArrowRight' ? (index + 1) % count :
-      event.key === 'ArrowLeft' ? (index + count - 1) % count :
-      event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : undefined;
-    if (disabled || next === undefined) return;
-    event.preventDefault();
-    chooseSlot(WARDROBE_SLOTS[next]!);
-    event.currentTarget.querySelectorAll('button')[next]?.focus({ preventScroll: true });
-  };
-
   const startDrag = (event: PointerEvent<HTMLDivElement>) => {
     drag.current = null;
     ignorePointerClick.current = false;
@@ -113,10 +101,10 @@ export function CharacterWardrobe({ wardrobe, owned = [], portrait, initialItemI
     <div className="character-wardrobe">
       <h1 className="t11b character-wardrobe-title" id={heading?.id} ref={heading?.ref} tabIndex={heading && -1}>내 모습</h1>
       <div className="character-wardrobe-preview">{portrait}</div>
-      <TabBar className="character-wardrobe-tabs" density="compact" aria-label="외형 부위" onKeyDown={moveTab}>
+      <TabBar className="character-wardrobe-tabs" aria-label="외형 부위">
         {WARDROBE_SLOTS.map(part => (
           <TabButton key={part} id={`${listId}-${part}`} data-wardrobe-slot={part} selected={part === slot}
-            aria-controls={listId} tabIndex={part === slot ? 0 : -1} disabled={disabled} onClick={() => chooseSlot(part)}>
+            aria-controls={listId} disabled={disabled} onClick={() => chooseSlot(part)}>
             {WARDROBE_SLOT_LABELS[part]}
           </TabButton>
         ))}

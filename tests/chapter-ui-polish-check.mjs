@@ -145,7 +145,7 @@ async function checkOrder(page, width, fixture, at) {
   await loadFixture(page, fixture, at);
   await waitFor(page, `${select(alert)}?.role === 'status'`, '주문 전 실제 생활 알림');
   await tab(page, '발견');
-  await tap(page, '.discover-list button.row');
+  await tap(page, '.discover-list button.stock-row');
   await tap(page, '.stock-detail .act.buy');
   const layout = `() => [${[order, `${order} input`, `${order} .acts button`].map(select).join(', ')}]
     .map(el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })`;
@@ -179,13 +179,13 @@ async function checkEmptyAndNews(page, width, fixture, at) {
     await tap(page, `.discover-list ${empty} button`, '검색어 지우기');
     assert.equal(await page.eval(`document.activeElement === ${select(search)} && ${select(search)}.value === '' &&
       ${select('.discover-list .sectors button[aria-pressed="true"]')}.textContent.trim() === '반도체·AI'`), true);
-    await waitFor(page, exists('.discover-list button.row'), '검색어 없이 선택한 업종으로 복귀');
+    await waitFor(page, exists('.discover-list button.stock-row'), '검색어 없이 선택한 업종으로 복귀');
   } finally {
     await page.eval(`delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize'));`);
   }
 
   await tab(page, '뉴스');
-  const newsRow = '.news-feed button.news';
+  const newsRow = '.news-feed button.article-row';
   const modalBadge = '.modal.nw .ui-status-badge';
   await capture(page, `${width}-news-badges`);
   for (const [text, tone, background] of [
@@ -274,7 +274,7 @@ function chartLayout() {
 
 async function checkChart(page, width) {
   await tab(page, '발견');
-  await tap(page, '.discover-list button.row');
+  await tap(page, '.discover-list button.stock-row');
   await waitFor(page, exists('.stock-chart-canvas'), '차트 진입');
   const heading = title => waitFor(page, `${select(chartTitle)}?.textContent === ${JSON.stringify(title)}`, title);
   const selected = () => page.eval(`${select(minute)}.dataset.current === 'true'`);

@@ -1,5 +1,6 @@
 // npm run build:chapters && node tests/chapter-overnight-schedule-check.mjs
 // NEWS_SITE repeats against a deployed 2.0 origin. NEWS_BUILD and NEWS_SHOTS select the local build and captures.
+// NEWS_PRECHANGE=1 checks the same scenarios in the pre-ArticleRow layout.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer as netServer } from 'node:net';
@@ -31,6 +32,8 @@ const exists = selector => `!!${element(selector)}`;
 const content = selector => `${element(selector)}?.textContent`;
 const includes = (selector, value) => `${content(selector)}?.includes(${JSON.stringify(value)})`;
 const textIs = (selector, value) => `${content(selector)} === ${JSON.stringify(value)}`;
+const won = value => value.toLocaleString('ko-KR') + '원';
+const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let source, app, browser, url;
 
 async function waitFor(expression, label = expression) {
@@ -107,7 +110,11 @@ async function fridayFixture(real) {
   progress.play.seen = [...consumed.map(item => item.id), `settle:${day}`];
   progress.play.clock = { ...progress.play.clock, game: at, real, speed: 1 };
   progress.play.lastSeen = undefined;
-  return progress;
+  const prices = {
+    before: world.price('baedal-iyo', { day, minute: 861 }),
+    published: world.price('baedal-iyo', { day, minute: 862 }),
+  };
+  return { progress, prices };
 }
 
 async function availablePort() {
@@ -170,7 +177,13 @@ async function capture(name, width) {
 async function checkMissedRow() {
   await waitFor(includes(missedResult, '확인하기'));
   assert.equal(await browser.eval(`${element(missedResult + ' time')}.dateTime`), '2026-01-16T14:22');
-  assert.match(await browser.eval(content(missedResult)), /배달이요 · 공식 발표1월 16일\(금\) 14:22/);
+  if (process.env.NEWS_PRECHANGE === '1') {
+    assert.equal(await browser.eval(content(missedResult + ' strong')), '배달이요 · 공식 발표');
+  } else {
+    assert.equal(await browser.eval(content(missedResult + ' .article-title')), title);
+    assert.equal(await browser.eval(content(missedResult + ' .ui-status-badge')), '공식 발표');
+  }
+  assert.equal(await browser.eval(content(missedResult + ' time')), '1월 16일(금) 14:22');
   assert.deepEqual(await browser.eval(`[...document.querySelectorAll('${schedule} h2')].map(el => el.textContent)`),
     [`오늘 ${await browser.eval(content(scheduleDate))}`, '놓친 발표', '다가오는 일정']);
   assert.equal(await browser.eval(`document.querySelectorAll(${JSON.stringify(result)}).length`), 1);
@@ -183,11 +196,14 @@ async function checkMissedRow() {
   })()`), '좁은 화면의 발표 행 조작 영역');
 }
 
-async function checkArticle(width) {
+async function checkArticle(width, prices) {
   await tap(missedResult);
   await waitFor(textIs(article + ' .hd', title));
   assert.equal(await browser.eval(content(article + ' .news-published-time')), '1월 16일(금) 14:22');
-  assert.match(await browser.eval(content(article + ' .company-intraday')), /33,100원 -6\.6%.*14:21 발표 직전 35,450원 대비.*0주.*0원/);
+  const move = percent.format(prices.published / prices.before - 1);
+  assert.equal(await browser.eval(content(article + ' .company-intraday-price')), `${won(prices.published)} ${move}`);
+  assert.ok(await browser.eval(includes(article + ' .company-intraday', `14:21 발표 직전 ${won(prices.before)} 대비`)));
+  assert.deepEqual(await browser.eval(`[...document.querySelectorAll('${article} .company-intraday dd')].map(el => el.textContent)`), ['0주', '0원']);
   assert.match(await browser.eval(content(article + ' .txt')), /보고서 날짜만 바뀌었다/);
   const image = await waitFor(`(() => {
     const image = document.querySelector('${article} .cut img');
@@ -236,7 +252,7 @@ try {
   url = process.env.NEWS_SITE ?? app.resolvedUrls.local[0];
   browser = await launch({ port: await availablePort() });
   await browser.goto(source.resolvedUrls.local[0] + 'fixture', 300);
-  const fixture = await browser.eval(`(${fridayFixture})(${baseTime})`);
+  const { progress: fixture, prices } = await browser.eval(`(${fridayFixture})(${baseTime})`);
   await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `
     Date.now = () => Number(sessionStorage.overnightCheckClock ?? ${baseTime});
     const originalFetch = fetch.bind(window);
@@ -292,7 +308,7 @@ try {
     await openSchedule();
     await checkDate('07:00', '1월 19일 월');
     await checkMissedRow();
-    await checkArticle(width);
+    await checkArticle(width, prices);
 
     await loadFixture(fixture, true);
     await openSchedule();

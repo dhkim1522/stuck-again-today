@@ -35,21 +35,8 @@
   overflow-wrap: anywhere;
 }
 
-.stock-news { margin: 14px 20px 0; }
-.stock-detail .stock-news .newsrow {
-  width: 100%;
-  margin: 4px 0 0;
-  border-radius: var(--ui-radius);
-}
-.stock-news-story { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.stock-news-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.stock-news-meta > span:not(.ui-status-badge) {
-  font-size: calc(15px * var(--reading-scale, 1));
-  line-height: calc(19px * var(--reading-scale, 1));
-  overflow-wrap: anywhere;
-}
-.stock-news .newsrow .tt { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
-.stock-news .newsrow > .icon { color: var(--sub); }
+.stock-news { display: grid; gap: 4px; margin: 14px 20px 0; }
+.stock-announcement-article { margin: 0 16px 8px; }
 .stock-detail > .acts .act { border-radius: var(--ui-radius); }
 
 /* 주문과 상환에서 앱 머리와 거래 머리를 하나로 쓴다. 위쪽 알림 자리는 화면이 바뀌어도 고정이다. */

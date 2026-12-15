@@ -153,12 +153,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .numhead button { height: 40px; padding: 0 0 2px 12px; display: flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
 .numhead .on { color: var(--ink); }
 .numhead .sep { color: var(--line); }
-/* 보유 한 줄: 왼쪽(종목 화면 열기)과 오른쪽 숫자(평가 손익 ↔ 오늘 등락) 두 단추 */
-.hold-row { gap: 0; }
-.hold-row:active { background: none; }
-.hold-row .main { flex: 1; min-width: 0; height: 68px; display: flex; align-items: center; gap: 12px; text-align: left; }
-.hold-row .main:active, .hold-row .pr:active { background: var(--card); }
-.hold-row .pr { height: 68px; padding-left: 12px; justify-content: center; }
 .stick { position: sticky; top: 0; z-index: 2; background: var(--sheet); padding-top: 16px; }
 .stick::after { content: ""; display: block; height: 8px; }
 .find { margin-left: auto; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--sub); }
@@ -201,10 +195,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .range > .ui-filter-button { flex: 1; }
 .hold { margin: 12px 20px 0; padding: 12px 16px 14px; background: var(--card); display: flex; flex-direction: column; gap: 8px; }
 .kv { display: flex; justify-content: space-between; align-items: baseline; }
-.newsrow { margin: 10px 20px 0; height: 56px; padding: 0 14px; background: var(--card); display: flex; align-items: center; gap: 10px; width: 350px; box-sizing: border-box; text-align: left; flex: none; }
 .tag { background: var(--sun); color: #191f31; padding: 2px 8px 4px; flex: none; }
 .tag.off { background: var(--ink); }
-.newsrow .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .note { white-space: pre-line; margin: auto 20px 0; padding-top: 10px; text-align: center; color: var(--sun); word-break: keep-all; }
 .note + .acts { margin-top: 0; padding-top: 10px; }
 .acts { margin-top: auto; padding: 12px 20px 20px; display: flex; gap: 10px; }
@@ -346,14 +338,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .ttl { padding: 4px 0 10px; }
 .pane-chips { margin: 0 0 4px; }
 .day { height: 34px; display: flex; align-items: flex-end; padding-bottom: 6px; flex: none; }
-.news { flex: none; width: 100%; text-align: left; padding: 10px 12px 12px; background: var(--card); display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; position: relative; }
-.news .m { display: flex; align-items: center; gap: 8px; }
-.news .new { width: 6px; height: 6px; background: var(--up); margin-left: auto; }
 .dot { position: absolute; top: 14px; left: 50%; margin-left: 12px; width: 6px; height: 6px; background: var(--up); }
 /* 화면 확인용(주소에 -still): 연출 없이 다 뜬 모습 */
 .event-layer.still *, #stage:has(.event-layer.still) #scene { animation: none !important; }
 .alert.still { animation: none; }
-.news .t11 { word-break: keep-all; }
 
 /* ───────── 생활 카드 (시안 life.src.html) ───────── */
 .modal.card-modal { --modal-anchor: 196px; padding: 20px; gap: 14px; }

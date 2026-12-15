@@ -80,7 +80,7 @@ function targetOf(id: StepId, stage: HTMLElement, height: number): Rect | null {
       return r ? { x: r.x + 4, y: r.y + 4, w: r.w - 8, h: Math.min(68, r.h - 8) } : null;
     }
     case 'pick':
-      return rectOf(all('.sheet button.row').slice(0, 3));
+      return rectOf(all('.sheet button.stock-row').slice(0, 3));
     case 'buy':
       return rectOf(all('.sheet .act.buy').filter((e) => !e.closest('.over')).slice(0, 1));
     case 'qty':

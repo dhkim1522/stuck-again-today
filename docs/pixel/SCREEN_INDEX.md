@@ -11,15 +11,15 @@
 | 시작과 이어하기 | 목록·확인. 기록 선택, 새로 시작, 이름 입력, 실패 시 재시도 | `ChapterApp.tsx` · `App.tsx` | `lobby.css` · `chapterJourney.css` |
 | 새 게임의 내 모습 | 목록·상세. 착장 미리보기 → 시작하기 | `CharacterSetup.tsx` · `CharacterWardrobe.tsx` · `CharacterPortrait.tsx` · `LobbyWardrobe.tsx` | `character-setup.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 첫 출근과 도움말 | 진행·알림. 장면 → 실제 조작 | `Opening.tsx` · `FirstDayCoach.tsx` · `GuideNote.tsx` | `onboard.css` |
-| 하루 장면과 시간 | 진행·알림. 오늘 할 일 → 시계와 다음 행동 | `App.tsx` · `DailyAttention.tsx` · `SpeedSeg.tsx` | `daily-play.css` · `hud-controls.css` |
+| 하루 장면과 시간 | 진행·알림. 오늘 할 일 → 시계와 다음 행동 | `App.tsx` · `SceneClock.tsx` · `DailyAttention.tsx` · `SpeedSeg.tsx` | `daily-play.css` · `hud-controls.css` |
 | 메뉴와 설정 | 목록·확인. 탭, 게임 나가기, 취소 시 원래 조작으로 복귀 | `ChapterMore.tsx` · `Settings.tsx` | `chapter-more.css` · `settings.css` |
 | 일정과 랭킹 | 목록·상세. 약속·발표, 자산 순위와 기록 | `ChapterSchedule.tsx` · `ChapterRanking.tsx` | `chapter-more.css` · `chapterRanking.css` |
 | 내 정보와 내 모습 | 상세·목록. 착용 → 저장 → 닫기 | `CharacterInfo.tsx` · `CharacterPortrait.tsx` · `CharacterWardrobe.tsx` | `character-info.css` · `character-portrait.css` · `character-wardrobe.css` · `wardrobe-options.css` |
 | 상점 | 목록·상세·확인·결과. 상품 → 구매 → 내 모습 | `WardrobeShop.tsx` · `WardrobeItemImage.tsx` | `wardrobe-shop.css` |
-| 주식 열기 | 목록·상세. 내 주식·발견·뉴스 → 종목·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` | `investment-readability.css` |
+| 주식 열기 | 목록·상세. 내 주식·발견·뉴스 → 종목·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` · `ArticleRow.tsx` | `investment-readability.css` · `article-row.css` |
 | 종목과 주문 | 상세·확인·결과. 차트 → 주문 → 체결 또는 거절, 신용과 상환 | `StockDetail.tsx` · `StockChart.tsx` · `CreditView.tsx` | `stock-chart.css` · `broker-trade.css` |
 | 기업 발표와 속보 | 알림·이벤트. 발표 표식·상단 배너 → 기사·종목 | `AnnouncementMarker.tsx` · `CompanyAnnouncement.tsx` · `EventModal.tsx` | `company-announcement.css` · `event-layout.css` |
-| 인생 선택 | 이벤트. 사연·시간·비용 → 선택 → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` | `life-choice.css` · `lifeContinuity.css` |
+| 인생 선택 | 이벤트. 사연·시간·비용 → 선택 → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` | `life-choice.css` · `lifeContinuity.css` |
 | 오늘의 생활 | 목록·상세·결과. 부업 시작 또는 절약 적용 | `EveningLife.tsx` | `evening-life.css` |
 | 대리운전과 가게 마감 | 진행·결과. 경과 시간 → 퇴근 또는 자정 → 정산 | `ShiftScene.tsx` · `SideJobCompletion.tsx` | `shift-scene.css` · `side-job-completion.css` |
 | 주말 | 이벤트·진행·결과. 장소 선택, 경마 관전·베팅, 복귀 | `WeekendPlaceCard.tsx` · `WeekendRace.tsx` | `weekend-place.css` · `weekend-race.css` |
@@ -30,7 +30,7 @@
 | 계정·기록과 알림 권한 | 상세·확인. 인증·복구, 저장본 비교, 허용 여부 | `Account.tsx` · `SaveRecords.tsx` · `NotifyAsk.tsx` | 설정과 공통 창 |
 | 친구와 초대 보상 | 목록·이벤트·진행·결과. 친구, 보상 카드, 복권 | `Friends.tsx` · `JoinCard.tsx` · `Lottery.tsx` | `friends.css` |
 | 개발용 조작 | 목록·상세. 테스트판 상태와 재현 도구 | `TestPanel.tsx` | 설정과 공통 창 |
-| 공통 표현 | 패널·버튼·탭·확인 창·빈 상태·아이콘 | `UiChrome.tsx` · `art.tsx` | `style.css` · `console-ui.css` · `console-dialogs.css` · `fontSubsets.css` |
+| 공통 표현 | 패널·버튼·탭·확인 창·빈 상태·아이콘 | `UiChrome.tsx` · `BackButton.tsx` · `art.tsx` | `style.css` · `console-ui.css` · `console-dialogs.css` · `back-button.css` · `fontSubsets.css` |
 
 ## 재사용 순서
 

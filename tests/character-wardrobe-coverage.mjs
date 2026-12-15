@@ -689,7 +689,7 @@ async function checkPurchaseFailures(page, base, width, fixture) {
     await checkTouchSizes(page, SHOP_ENTRY, 1);
     await tap(page, SHOP_ENTRY);
     await tap(page, '.wardrobe-shop-filters button', 0, '하의');
-    assert.equal(await page.eval(`document.querySelector('${CATALOG} .wardrobe-shop-empty')?.textContent`), '판매 중인 하의 없음');
+    assert.equal(await page.eval(`document.querySelector('${CATALOG} .ui-empty-state')?.textContent`), '판매 중인 하의 없음');
     if (WARDROBE_SHOTS) await page.shot(join(WARDROBE_SHOTS, `${width}-shop-empty-bottom.png`));
     await tap(page, '.wardrobe-shop-filters button', 0, '전체');
     await checkTouchSizes(page, item, 1);

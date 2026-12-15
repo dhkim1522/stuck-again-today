@@ -58,6 +58,7 @@ try {
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '출전표 열기');
   await waitForRaceArt();
+  await checkBackButton();
   const [firstRace] = await audio.hear({ ...raceMusic, scene: 'entries' }, 0, '출전표에서 경마장 배경음');
   await audio.hear({ ...effects.raceCrowd, scene: 'entries' }, 0, '출전표 입장 관중음');
   await audio.count(effects.raceCrowd, 0, 1, '처음 출전표 입장에 관중음 한 번');
@@ -153,6 +154,7 @@ try {
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '320px 관전 진입');
   await waitForRaceArt();
+  await checkBackButton();
   assert.equal(await browser.eval(`document.querySelector('${race} .weekend-race-notice')?.textContent`), '베팅할 현금이 부족해요.');
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
   await press('바람결', race, true);
@@ -252,6 +254,32 @@ function buttonPoint({ label, scope, partial }) {
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+}
+
+async function checkBackButton() {
+  const details = await browser.eval(`(() => {
+    const button = document.querySelector('.weekend-race-back');
+    const style = getComputedStyle(button);
+    const label = button.querySelector('span');
+    return {
+      label: label?.textContent,
+      accessibleLabel: button.getAttribute('aria-label'),
+      hasIcon: !!button.querySelector('svg path'),
+      active: document.activeElement === button,
+      height: button.getBoundingClientRect().height,
+      foreground: getComputedStyle(label).color.match(/[\\d.]+/g).map(Number),
+      background: style.backgroundColor.match(/[\\d.]+/g).map(Number),
+    };
+  })()`);
+  const luminance = ([red, green, blue]) => [red, green, blue]
+    .map(value => value / 255)
+    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
+  const contrast = (luminance(details.foreground) + 0.05) / (luminance(details.background) + 0.05);
+  assert.equal(details.label, '뒤로');
+  assert.equal(details.accessibleLabel, '뒤로');
+  assert.ok(details.active && details.hasIcon && details.height >= 44);
+  assert.ok(details.background.length === 3 && contrast >= 4.5, `경마장 뒤로 글자 대비 ${contrast.toFixed(2)}:1`);
 }
 
 async function checkConfirmation() {

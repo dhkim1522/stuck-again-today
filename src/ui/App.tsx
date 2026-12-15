@@ -57,6 +57,7 @@ import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
 import { canChooseRecoveryEvening, canReviewRecoveryClose, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
+import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
 import { LifeCardModal } from './LifeCard.tsx';
 import { ForkCard } from './ForkCard.tsx';
@@ -580,7 +581,7 @@ function storyPropOptions(game: Game, t: GameTime, moment: Moment, scene: string
 }
 
 /** 사건 창 하나. 재열거나 같은 묶음의 후속 기사를 보여 줄 때는 신호음을 생략한다. */
-type Shown = { entry: NewsEntry; preview?: boolean; cue?: SoundId; automatic?: boolean; fromNewsTab?: boolean; fromSchedule?: number };
+type Shown = { entry: NewsEntry; preview?: boolean; cue?: SoundId; automatic?: boolean; fromNewsTab?: boolean; fromSchedule?: number; returnFocus?: HTMLElement };
 type RecoveryCompletion = { cue: 'shopClose' | 'savingPlan'; incomeKey: string };
 type ShiftPresentation = { kind: SideJobKind; receipt: ChoiceReceipt; elapsedMs?: number };
 
@@ -1393,7 +1394,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     return () => clearTimeout(id);
   }, [alert]);
   /** 지난 소식을 다시 본다 (뉴스 탭, 종목 화면, 알림에서) */
-  const openNews = (e: NewsEntry, fromNewsTab = false, fromSchedule?: number) => {
+  const openNews = (e: NewsEntry, source: { fromNewsTab?: boolean; fromSchedule?: number; returnFocus?: HTMLElement } = {}) => {
+    const { fromSchedule } = source;
     if (fromSchedule !== undefined) {
       setScheduleReturn(undefined);
       setChapterPanel(null);
@@ -1401,7 +1403,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     recordDex(game, e);
     markSeen(game, e.item.id);
     setAlert(null);
-    setShown({ entry: e, fromNewsTab, fromSchedule });
+    setShown({ entry: e, ...source });
   };
 
   // 시계: 현실 1초마다 지금 게임 시각으로
@@ -2359,13 +2361,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       </div>
       <div className={chapterEdition ? "hud chapter-hud" : "hud"} style={lateRaceReturn ? { visibility: 'hidden' } : undefined}>
         <div className="hud-left">
-          <div className="clock px6">
-            <span className="crow">
-              <span className="t14" ref={clockRef} />
-              <span className="t9 sub" ref={placeRef} />
-            </span>
-            <span className="t9 sub" ref={dateRef} />
-          </div>
+          <SceneClock live={{ time: clockRef, place: placeRef, date: dateRef }} />
           {speedControl}
           {announcement && (
             <AnnouncementMarker key={announcement.notice.id} schedule={announcement}
@@ -2435,7 +2431,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
           ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} phoneOpen={open} />
           : visibleAlert && <TopAlert item={visibleAlert} phoneOpen={open} />}
         {!open && guideNote}
-        {!anim && <Phone game={game} t={t} nav={nav} onNews={openNews} onNewsListArticle={entry => openNews(entry, true)} onOrderStock={setOrderStock} placingOrder={placingOrder}
+        {!anim && <Phone game={game} t={t} nav={nav}
+          onNews={(entry, returnFocus) => openNews(entry, { returnFocus })}
+          onNewsListArticle={(entry, returnFocus) => openNews(entry, { fromNewsTab: true, returnFocus })} onOrderStock={setOrderStock} placingOrder={placingOrder}
           covered={phoneCovered} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
       </div>
       {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
@@ -2463,7 +2461,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
             if (missed && !readInSchedule.includes(entry.item.id)) {
               setReadInSchedule([...readInSchedule, entry.item.id]);
             }
-            openNews(entry, false, t.day);
+            openNews(entry, { fromSchedule: t.day });
           }} onScheduleStock={openAnnouncementStock} onScheduleLife={key => openScheduledLife(key, true)}
           closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby}
           exitOpen={exitConfirmOpen} onExitChange={setExitConfirmOpen} onSpeedChange={updateSpeed}
@@ -2590,6 +2588,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
           at={t}
           cue={shown.cue}
           covered={!!away}
+          returnFocus={shown.returnFocus}
           onClose={() => {
             finishDailyArticle();
             if (firstDayNews) setFirstDayPhase(game, 'dinner');

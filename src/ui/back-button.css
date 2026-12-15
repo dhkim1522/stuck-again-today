@@ -1,0 +1,8 @@
+.ui-back-button-labeled {
+  gap: 4px;
+  min-height: max(48px, var(--ui-touch));
+  padding-inline: 8px 12px;
+  background: var(--ui-header);
+  color: var(--ink);
+  text-shadow: none;
+}

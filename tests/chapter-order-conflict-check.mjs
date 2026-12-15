@@ -51,7 +51,7 @@ async function prepareOrder(page, base) {
   await waitFor(page, exists('.sheet'), '이어하기로 장중 진입');
   if (!(await page.eval(exists('.sheet.open')))) await tap(page, '.sheet .peek-row');
   await tap(page, '.sheet.open .tabs button', '발견');
-  await tap(page, '.sheet.open button.row');
+  await tap(page, '.sheet.open button.stock-row');
   await tap(page, '.sheet.open .act.buy');
   await tap(page, '.trade-quantity input');
   await page.send('Input.insertText', { text: '1' });
@@ -131,7 +131,7 @@ try {
   await waitFor(chrome, exists('.sheet.open [aria-label="주식 메뉴"]'), '이어하기로 주식 화면 복구');
   // 투자 목록에서 같은 종목을 다시 열어 보유 수량을 읽는다.
   await tap(chrome, '.sheet.open .tabs button', '발견');
-  await tap(chrome, '.sheet.open button.row');
+  await tap(chrome, '.sheet.open button.stock-row');
   await waitFor(chrome, `document.querySelector('.stock-hold')?.textContent.includes('1주')`, '종목 화면에서 보유 1주 복구');
   assert.deepEqual(orderState(await loadProgress(chrome)), orderState(confirmed), '이어하기 뒤 보유·현금·장부 유지');
   console.log('PASS 두 창 중 한 주문만 체결, 충돌 안내 및 이어하기 뒤 1주·현금·장부 유지');

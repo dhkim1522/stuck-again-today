@@ -153,7 +153,7 @@ async function budgetTab(tab, expectedRow, name) {
     count: row.querySelector('.kv + .kv span').textContent,
   }))`);
   assert.deepEqual(rows.filter(row => row.label === '생활 카드'), expectedRow ? [{ label: '생활 카드', ...expectedRow }] : []);
-  assert.equal(await browser.eval(`[...${select(budget)}.querySelectorAll('.nb-budget-total strong, .nb-budget-details:not([hidden]) .nb-led')].every(el =>
+  assert.equal(await browser.eval(`[...${select(budget)}.querySelectorAll('.nb-budget-totals [role="tab"] strong, .nb-budget-details:not([hidden]) .nb-led')].every(el =>
     el.scrollWidth <= el.clientWidth + 1)`), true, '합계와 내역 가로 넘침 없음');
   if (!name) return;
   await browser.shot(resolve(shots, name + '.png'));

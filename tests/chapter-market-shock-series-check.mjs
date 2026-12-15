@@ -248,7 +248,7 @@ async function checkSession(event, stage) {
     await checkSector('반도체·AI');
     await press(`${discovery} .sectors button`, '모든 업종');
     assert.equal(await present(`${discovery} .sectors [aria-pressed="true"]`), '모든 업종');
-    const labels = await browser.eval(`[...document.querySelectorAll('${discovery} .row .nm .sub')].map(el => el.textContent)`);
+    const labels = await browser.eval(`[...document.querySelectorAll('${discovery} .stock-row .nm .sub')].map(el => el.textContent)`);
     for (const sector of ['반도체·AI', '금융']) assert.ok(labels.some(label => label.startsWith(sector)), `모든 업종에 ${sector} 표시`);
   }
   if (event.id === 'currency-swap' && stage.offset === 0) {
@@ -549,7 +549,7 @@ async function checkClosure() {
   })()`, '다음 소식으로 전환');
   await press(recap + ' button', '요약으로');
   await present(summary);
-  await press(summary + ' .back-news', recovery.title, '.back-headline');
+  await press(summary + ' .article-row', recovery.title, '.article-title');
   await checkArticle(recovery);
   await shotBoth('market-closure-recovery');
   await press(article + ' .news-actions button', '요약으로');
@@ -635,7 +635,7 @@ async function tradeShares(side, quantity, price, screenshot) {
 
 async function checkSector(sector, directlyAffected = 0) {
   assert.equal(await present(`${discovery} .sectors [aria-pressed="true"]`), sector);
-  const rows = await browser.eval(`[...document.querySelectorAll('${discovery} .row .nm .sub')].map(el => el.textContent)`);
+  const rows = await browser.eval(`[...document.querySelectorAll('${discovery} .stock-row .nm .sub')].map(el => el.textContent)`);
   assert.ok(rows.length > directlyAffected && rows.every(label => label.startsWith(sector)), `${sector} 업종 전체 목록`);
 }
 
@@ -667,7 +667,7 @@ async function relatedQuotes(stocks, minute, { sector, subject } = {}) {
 
 async function openStock(name) {
   const opened = `document.querySelector('${detail} .bar .nm .t11b')?.textContent === ${JSON.stringify(name)}`;
-  if (!await browser.eval(opened)) await press(discovery + ' button.row', name, '.nm .t11');
+  if (!await browser.eval(opened)) await press(discovery + ' button.stock-row', name, '.nm .t11');
   await waitFor(opened, `${name} 상세`);
 }
 
@@ -685,13 +685,13 @@ async function readFeedArticle(stage, date) {
   const row = await waitFor(`(${findNews})(${JSON.stringify(stage.title)})`, `뉴스 목록 ${stage.title}`);
   assert.equal(row.count, 1, '기사가 중복 표시되지 않는다');
   assert.equal(row.date, date, '뉴스 목록에 실제 기사 날짜가 표시된다');
-  await press(news + ' button.news', stage.title, '.news-feed-title');
+  await press(news + ' button.article-row', stage.title, '.article-title');
   await checkArticle(stage);
 }
 
 function findNews(title) {
-  const entries = [...document.querySelectorAll('.news-feed:not([hidden]) button.news')].filter(
-    row => row.querySelector('.news-feed-title')?.textContent === title);
+  const entries = [...document.querySelectorAll('.news-feed:not([hidden]) button.article-row')].filter(
+    row => row.querySelector('.article-title')?.textContent === title);
   if (entries.length) return { count: entries.length, date: entries[0].closest('.news-day').querySelector('time')?.dateTime };
 }
 

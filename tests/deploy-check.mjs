@@ -163,7 +163,7 @@ try {
   await sleep(1000);
   await T.c.clickText('발견');
   await sleep(800);
-  await T.eval(`document.querySelector('.scroll .row .main, .scroll .row, .scroll button.row')?.click()`);
+  await T.eval(`document.querySelector('.scroll .stock-row .main, .scroll .stock-row, .scroll button.stock-row')?.click()`);
   await sleep(1000);
   check(await T.eval(`!!document.querySelector('.act.buy')&&!document.querySelector('.act.buy').disabled`), '08:00 종목 화면 매수 켜짐');
   await T.snap('first-buy', '08:00 종목 화면, 매수 켜짐');
@@ -210,9 +210,9 @@ try {
   await T.eval(`document.querySelector('.account-summary').click()`);
   // 처음 숫자가 오늘 등락이면(브라우저 기억) 평가 손익으로 돌려놓는다
   if ((await T.txt('.numhead .on')) === '오늘 등락') { await T.eval(`document.querySelector('.numhead button').click()`); await sleep(500); }
-  const r0 = await T.txt('.hold-row .pr');
+  const r0 = await T.txt('.mine-list .stock-row .pr');
   await T.snap('mine', '내 주식(평가 손익)');
-  const b = await T.eval(`(()=>{const r=document.querySelector('.hold-row .pr').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+  const b = await T.eval(`(()=>{const r=document.querySelector('.mine-list .stock-row .pr').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
   await T.c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: b[0], y: b[1], button: 'left', buttons: 1, clickCount: 1 });
   await T.c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: b[0], y: b[1], button: 'left', buttons: 0, clickCount: 1 });
   await sleep(800);
@@ -221,13 +221,13 @@ try {
   await sleep(400);
   await T.eval(`document.querySelector('.numhead button').click()`);
   await sleep(400);
-  const r1 = await T.txt('.hold-row .pr');
+  const r1 = await T.txt('.mine-list .stock-row .pr');
   check(/원 \(\d+\.\d%\)/.test(r0) && /^[+-]?\d+\.\d%$/.test(r1.split('\n')[1] ?? '') && (await T.txt('.numhead .on')) === '오늘 등락', '표시 전환 버튼으로 평가 손익에서 오늘 등락으로', `${r0.replace('\n', ' ')} → ${r1.replace('\n', ' ')}`);
   await T.snap('mine-today', '표시를 전환한 뒤(오늘 등락)');
   await T.c.goto(`${TEST}#1830-moment-upper-open-still`, 3000);
   await sleep(800);
   if ((await T.txt('.numhead .on')) !== '오늘 등락') { await T.eval(`document.querySelector('.numhead button').click()`); await sleep(500); }
-  const ups = await T.eval(`[...document.querySelectorAll('.hold-row')].filter(r=>r.innerText.includes('상한가')).map(r=>r.querySelector('.pr').innerText.split('\\n')[1])`);
+  const ups = await T.eval(`[...document.querySelectorAll('.mine-list .stock-row')].filter(r=>r.innerText.includes('상한가')).map(r=>r.querySelector('.pr').innerText.split('\\n')[1])`);
   check(ups.length > 0 && ups.every((x) => x === '+30.0%'), '상한가 종목 +30.0%', ups.join(', '));
   await T.snap('upper', '상한가 날 보유(오늘 등락)');
   await T.c.goto(`${TEST}#1800-open-s0-still`, 3000);

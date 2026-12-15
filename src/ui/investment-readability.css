@@ -121,24 +121,28 @@ button.account-summary:active { background: var(--card); }
 .num-swap { color: var(--sub); font-size: 18px; }
 .sort .sort-up { transform: rotate(180deg); }
 
-.sheet :is(.mine-list, .discover-list) .row {
-  min-height: max(68px, var(--ui-touch));
-  height: auto;
-  padding-block: 3px;
-  box-shadow: inset 0 -1px var(--line);
+.stock-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
 }
-.sheet .mine-list .hold-row:active { background: var(--card); }
-.sheet .mine-list .hold-row :is(.main, .pr) { height: auto; padding: 0; }
-.sheet .mine-list .hold-row { gap: 12px; }
-.sheet :is(.mine-list, .discover-list) .row .nm > span {
-  white-space: normal;
-  word-break: keep-all;
+.stock-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.stock-row-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stock-row-name > span { word-break: keep-all; overflow-wrap: anywhere; }
+.stock-row-name > :first-child { font-weight: 700; }
+.stock-row-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+  max-width: 53%;
+  text-align: right;
   overflow-wrap: anywhere;
 }
-.sheet :is(.mine-list, .discover-list) .row .nm > :first-child { font-size: 19px; font-weight: 700; line-height: 23px; }
-.sheet :is(.mine-list, .discover-list) .row .pr { max-width: 53%; text-align: right; overflow-wrap: anywhere; }
-.sheet :is(.mine-list, .discover-list) .row .pr > :first-child { font-size: 19px; line-height: 23px; }
-.sheet :is(.mine-list, .discover-list) .row :is(.pr, .nm) > :last-child { font-size: 16px; line-height: 20px; }
+:is(.stock-row-price, .stock-row-name) > :first-child { font-size: var(--stock-row-primary); line-height: 23px; }
+:is(.stock-row-price, .stock-row-name) > :last-child { font-size: var(--stock-row-meta); line-height: 20px; }
 #stage .discover-list .stick.flat { padding-block-start: 8px; }
 .sheet .discover-list :is(.findbar, .findbox, .findbox input) { height: var(--ui-touch); }
 .sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
@@ -190,7 +194,6 @@ button.account-summary:active { background: var(--card); }
 .stock-detail .stock-hold { padding: 9px 12px; gap: 4px; }
 .stock-detail .stock-hold .kv { gap: 8px; }
 .stock-detail .stock-hold .kv > :last-child { font-size: 18px; line-height: 22px; text-align: right; }
-.stock-detail button.newsrow { height: auto; min-height: max(50px, var(--ui-touch)); padding: 6px 10px; }
 .stock-detail .note { flex: none; margin-top: 0; padding-top: 0; font-size: 16px; line-height: 20px; }
 .stock-detail > .acts { flex: none; margin-top: 0; padding-block: 8px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
 .stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
@@ -216,33 +219,6 @@ button.account-summary:active { background: var(--card); }
 }
 .news-feed-head + .news-day .day { margin-top: 5px; }
 .news-date-detail { color: #c3cfe0; font-size: 14px; font-weight: 500; }
-.news-feed .news {
-  min-height: var(--ui-touch);
-  margin: 0;
-  padding: 7px 0 9px;
-  gap: 5px;
-  background: none;
-  border-bottom: 1px solid var(--line);
-}
-.news-feed .news:active { background: var(--card); }
-.news-feed-title-row { width: 100%; display: flex; align-items: baseline; gap: 8px; }
-.news-feed .news-feed-title { font-size: 20px; line-height: 1.24; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
-.news-feed .news .new { flex: none; margin-left: 0; border-radius: 1px; }
-.news-feed-details {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 3px 12px;
-  width: 100%;
-  font-size: 16px;
-  line-height: 20px;
-}
-.news-feed-move { display: flex; flex-wrap: wrap; gap: 0 5px; align-items: baseline; }
-.news-feed .news-feed-meta { gap: 6px; flex-wrap: wrap; }
-.news-feed .news-feed-meta .tag { padding: 1px 6px; font-size: 15px; }
-
 [data-compact] .sheet > .tabs { height: max(58px, var(--touch-size, 44px)); }
 [data-compact] .sheet .mine-overview { margin-top: 5px; padding-block: 6px; }
-[data-compact] .sheet :is(.mine-list, .discover-list) .row { min-height: max(54px, var(--ui-touch)); }
 [data-compact] .stock-detail > .acts .act { height: 48px; }

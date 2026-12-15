@@ -139,8 +139,8 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   game: Game;
   t: GameTime;
   nav: PhoneNav;
-  onNews: (e: NewsEntry) => void;
-  onNewsListArticle: (e: NewsEntry) => void;
+  onNews: (e: NewsEntry, trigger: HTMLButtonElement) => void;
+  onNewsListArticle: (e: NewsEntry, trigger: HTMLButtonElement) => void;
   onOrderStock: (id: string | null) => void;
   placingOrder: { current: boolean };
   covered: boolean;

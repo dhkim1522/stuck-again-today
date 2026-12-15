@@ -70,9 +70,9 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
       row: (
         <li key={schedule.notice.id} className="chapter-schedule-announcement">
           {result
-            ? <AnnouncementArticle entry={result} title={`${subject} · ${result.item.tag}`} onOpen={onArticle} />
+            ? <AnnouncementArticle entry={result} onOpen={entry => onArticle(entry)} />
             : <AnnouncementPending schedule={schedule} subject={subject} onStock={onStock} />}
-          {notice && <AnnouncementArticle entry={notice} title={notice.item.title} onOpen={onArticle} />}
+          {notice && <AnnouncementArticle entry={notice} onOpen={entry => onArticle(entry)} />}
         </li>
       ),
     };
@@ -100,7 +100,7 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
   const todayRows = rows.filter(({ date }) => date <= today);
   const upcomingRows = rows.filter(({ date }) => date > today);
   const headlineArticle = headline?.entry && !shownArticleIds.has(headline.entry.item.id)
-    ? <li><AnnouncementArticle entry={headline.entry} title={headline.text} onOpen={onArticle} /></li>
+    ? <li><AnnouncementArticle entry={headline.entry} onOpen={entry => onArticle(entry)} /></li>
     : null;
   const headlineText = headline && !headline.entry ? headline.text : null;
   const hasToday = todayRows.length > 0 || Boolean(headlineArticle || headlineText);
@@ -154,8 +154,8 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
           <ul className="chapter-schedule-list chapter-schedule-missed">
             {missed.map(entry => (
               <li key={entry.item.id}>
-                <AnnouncementArticle entry={entry} title={`${stockOf(entry.item.stock!).name} · ${entry.item.tag}`}
-                  actionLabel={readInSchedule.includes(entry.item.id) ? '확인함' : '확인하기'}
+                <AnnouncementArticle entry={entry}
+                  confirmation={readInSchedule.includes(entry.item.id) ? 'read' : 'unread'}
                   onOpen={entry => onArticle(entry, true)} />
               </li>
             ))}

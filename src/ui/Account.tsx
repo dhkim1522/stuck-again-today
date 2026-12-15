@@ -4,13 +4,14 @@
 // 가입하면 복구 코드를 한 번 보여 주고, 브라우저에서 기기 인증(패스키)을 쓸 수 있으면 권한다.
 // 서버 쪽 일은 social.ts만 부른다.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { normalizeLoginId, checkPasswordConfirm, checkLoginId, checkNickname, checkPassword, FIELD_TEXT } from '../net/validate.ts';
 import { Icon } from './art.tsx';
+import { BackButton } from './BackButton.tsx';
 import { devFlags } from './game.ts';
 import { useLeave } from './motion.ts';
 import { social, type LoginResult, type NetTrouble, type SocialApi } from './social.ts';
-import { ActionButton, ActionRow, IconButton, Panel, PanelHeader, TextButton } from './UiChrome.tsx';
+import { ActionButton, ActionRow, Panel, PanelHeader, TextButton } from './UiChrome.tsx';
 
 export type AccountStep = 'signup' | 'recovery' | 'passkey' | 'login' | 'reset';
 
@@ -34,8 +35,13 @@ export function AccountFlow({ start, onDone, onClose, account }: {
   const [step, setStep] = useState<AccountStep>(start);
   const [recovery, setRecovery] = useState(DEV_RECOVERY);
   const dialog = useRef<HTMLDivElement>(null);
+  const resetLink = useRef<HTMLButtonElement>(null);
+  const fromReset = useRef(false);
   useLayoutEffect(() => {
-    if (account) dialog.current?.focus({ preventScroll: true });
+    if (step === 'login' && fromReset.current) {
+      fromReset.current = false;
+      resetLink.current?.focus({ preventScroll: true });
+    } else if (account) dialog.current?.focus({ preventScroll: true });
   }, [account, step]);
   // 닫기(X·덮개)와 끝(가입·로그인 뒤)은 같은 길로 사라진 뒤 부른다
   const after = useRef(onClose);
@@ -67,8 +73,11 @@ export function AccountFlow({ start, onDone, onClose, account }: {
   else if (step === 'recovery') body = <Recovery code={recovery} onDone={() => void afterRecovery()} />;
   else if (step === 'passkey') body = <Passkey actions={actions} onDone={finish} />;
   else if (step === 'login') body = <Login actions={actions} onClose={close} onReset={() => setStep('reset')} onDone={finish}
-    onSignup={account ? () => setStep('signup') : undefined} />;
-  else body = <Reset actions={actions} onBack={() => setStep('login')} />;
+    resetLink={resetLink} onSignup={account ? () => setStep('signup') : undefined} />;
+  else body = <Reset actions={actions} onDone={() => setStep('login')} onBack={() => {
+    fromReset.current = true;
+    setStep('login');
+  }} />;
   const label = { signup: '간단 가입', recovery: '복구 코드', passkey: '기기 인증으로 로그인', login: '로그인', reset: '비밀번호 다시 정하기' }[step];
   return (
     <div className={`event-layer ac-layer${leaving ? ' out' : ''}${still ? ' still' : ''}`}
@@ -84,7 +93,7 @@ export function AccountFlow({ start, onDone, onClose, account }: {
 }
 
 function Head({ title, onX, back }: { title: string; onX: () => void; back?: boolean }) {
-  if (back) return <PanelHeader title={title} className="ac-head" leading={<IconButton icon="arrow" label="뒤로" className="ac-x" onClick={onX} />} />;
+  if (back) return <PanelHeader title={title} className="ac-head" leading={<BackButton label="로그인으로" onClick={onX} />} />;
   return <PanelHeader title={title} className="ac-head" closeClassName="ac-x" onClose={onX} />;
 }
 
@@ -104,7 +113,25 @@ const TROUBLE: Record<NetTrouble, string> = {
 };
 
 /** 칸 아래 짧은 오류 글 (없으면 자리를 차지하지 않는다) */
-const Warn = ({ text }: { text: string | null }) => (text ? <span className="t9 ac-warn">{text}</span> : null);
+const Warn = ({ text, id }: { text: string | null; id?: string }) => (text ? <span className="t9 ac-warn" id={id}>{text}</span> : null);
+
+function accountIdError(value: string) {
+  return /\s/.test(value.trim()) ? '공백을 빼 주세요' : checkLoginId(value);
+}
+
+export function IdField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error: string | null }) {
+  const fieldId = useId();
+  const errorId = error ? `${fieldId}-error` : undefined;
+  return (
+    <>
+      <label htmlFor={fieldId} className="t9 sub ac-lab">아이디</label>
+      <input className="ac-field px6 t11" id={fieldId} name="username" autoComplete="username"
+        autoCapitalize="none" spellCheck={false} aria-label="아이디" aria-invalid={error ? true : undefined}
+        aria-describedby={errorId} value={value} onChange={event => onChange(event.target.value)} />
+      <Warn id={errorId} text={error} />
+    </>
+  );
+}
 
 /**
  * 간단 가입: 아이디(로그인용, 남에게 안 보임)·닉네임(친구에게 보이는 이름)·비밀번호·비밀번호 확인.
@@ -118,35 +145,39 @@ function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   // 아이디가 겹치나 (입력이 멈추면 서버에 묻는다). undefined면 묻는 중, null이면 서버에 닿지 않아 모름(가입 때 서버가 다시 본다)
-  const [free, setFree] = useState<boolean | null | undefined>(undefined);
+  const [availability, setAvailability] = useState<{ id: string; free: boolean | null }>();
   const [busy, setBusy] = useState(false);
   // 가입을 눌렀는데 서버에 닿지 않았다
   const [offline, setOffline] = useState(false);
-  const idErr = id ? checkLoginId(id) : null;
+  const idErr = accountIdError(id);
+  const normalizedId = normalizeLoginId(id);
+  const free = availability?.id === normalizedId ? availability.free : undefined;
   useEffect(() => {
-    setFree(undefined);
-    if (!id || checkLoginId(id)) return;
+    setAvailability(undefined);
+    if (idErr) return;
     let alive = true;
-    const timer = setTimeout(() => void actions.idAvailable(id).then((ok) => alive && setFree(ok)), 250);
+    const timer = setTimeout(() => void actions.idAvailable(normalizedId).then(free => {
+      if (alive) setAvailability({ id: normalizedId, free });
+    }), 250);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [actions, id]);
+  }, [actions, idErr, normalizedId]);
   useEffect(() => setOffline(false), [id, nick, pw, pw2]);
   const nickErr = nick ? checkNickname(nick) : null;
   const pwErr = pw ? checkPassword(pw, id) : null;
   const pw2Err = pw2 ? checkPasswordConfirm(pw, pw2) : null;
-  const ok = !busy && (free === true || free === null) && !checkLoginId(id) && !checkNickname(nick) && !checkPassword(pw, id) && !checkPasswordConfirm(pw, pw2) && pw2 !== '';
+  const ok = !busy && (free === true || free === null) && !idErr && !checkNickname(nick) && !checkPassword(pw, id) && !checkPasswordConfirm(pw, pw2) && pw2 !== '';
   const go = async () => {
     if (!ok) return;
     setBusy(true);
-    const r = await actions.signup(id, nick, pw);
+    const r = await actions.signup(normalizedId, nick, pw);
     setBusy(false);
     if (r.ok) onDone(r.recovery);
     else if (r.reason === 'offline') setOffline(true);
     // 입력하는 사이 다른 사람이 같은 아이디로 먼저 가입했다(서버가 판단)
-    else setFree(false);
+    else setAvailability(current => current?.id === normalizedId ? { id: normalizedId, free: false } : current);
   };
   return (
     <form
@@ -157,18 +188,7 @@ function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
       }}
     >
       <Head title="간단 가입" onX={onClose} />
-      <Lab name="아이디" />
-      <input
-        className="ac-field px6 t11"
-        maxLength={16}
-        autoComplete="username"
-        autoCapitalize="none"
-        spellCheck={false}
-        aria-label="아이디"
-        value={id}
-        onChange={(e) => setId(normalizeLoginId(e.target.value).replace(/\s/g, ''))}
-      />
-      <Warn text={idErr ?? (free === false ? FIELD_TEXT.loginIdTaken : null)} />
+      <IdField value={id} onChange={setId} error={id ? idErr ?? (free === false ? FIELD_TEXT.loginIdTaken : null) : null} />
       <Lab name="닉네임" note={nicknameNote} />
       <input className="ac-field px6 t11" maxLength={12} placeholder="이름" autoComplete="nickname" aria-label="닉네임" value={nick} onChange={(e) => setNick(e.target.value)} />
       <Warn text={nickErr} />
@@ -271,8 +291,9 @@ function Passkey({ actions, onDone }: { actions: AccountActions; onDone: () => v
   );
 }
 
-function Login({ actions, onClose, onReset, onDone, onSignup }: {
+function Login({ actions, onClose, onReset, onDone, onSignup, resetLink }: {
   actions: AccountActions; onClose: () => void; onReset: () => void; onDone: () => void; onSignup?: () => void;
+  resetLink: RefObject<HTMLButtonElement | null>;
 }) {
   const [id, setId] = useState(devFlags.includes('login') ? 'donghyun' : '');
   const [pw, setPw] = useState('');
@@ -280,8 +301,10 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
   const [wrong, setWrong] = useState<Exclude<LoginResult, 'ok'> | false>(devFlags.includes('wrong') ? 'wrong' : false);
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
+  const idErr = accountIdError(id);
+  const canLogin = !idErr && !!pw;
   const go = async (passkey = false) => {
-    if (pending.current || (!passkey && (!id.trim() || !pw))) return;
+    if (pending.current || (!passkey && !canLogin)) return;
     pending.current = true;
     setBusy(true);
     try {
@@ -306,12 +329,11 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
       }}
     >
       <Head title="로그인" onX={onClose} />
-      <Lab name="아이디" />
-      <input className="ac-field px6 t11" autoComplete="username" aria-label="아이디" value={id} onChange={(e) => (setId(e.target.value), setWrong(false))} />
+      <IdField value={id} onChange={value => (setId(value), setWrong(false))} error={id ? idErr : null} />
       <Lab name="비밀번호" />
       <input className="ac-field px6 t11" type="password" autoComplete="current-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 비밀번호가 달라요' : TROUBLE[wrong]}</span>}
-      <ActionButton type="submit" variant="primary" className="ac-go" disabled={busy || !id.trim() || !pw}>
+      <ActionButton type="submit" variant="primary" className="ac-go" disabled={busy || !canLogin}>
         로그인
       </ActionButton>
       {actions.hasPasskey() && (
@@ -320,7 +342,7 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
           기기 인증으로 로그인
         </ActionButton>
       )}
-      <TextButton disabled={busy} onClick={onReset}>
+      <TextButton ref={resetLink} disabled={busy} onClick={onReset}>
         비밀번호를 잊었어요
       </TextButton>
       {onSignup && <TextButton disabled={busy} onClick={onSignup}>간단 가입</TextButton>}
@@ -328,17 +350,27 @@ function Login({ actions, onClose, onReset, onDone, onSignup }: {
   );
 }
 
-function Reset({ actions, onBack }: { actions: AccountActions; onBack: () => void }) {
+function Reset({ actions, onBack, onDone }: { actions: AccountActions; onBack: () => void; onDone: () => void }) {
   const [id, setId] = useState('');
   const [code, setCode] = useState('');
   const [pw, setPw] = useState('');
   const [wrong, setWrong] = useState<Exclude<LoginResult, 'ok'> | false>(false);
-  const ok = id.trim().length > 0 && code.replace(/\s/g, '').length === 12 && !checkPassword(pw, id);
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const idErr = accountIdError(id);
+  const ok = !idErr && code.replace(/\s/g, '').length === 12 && !checkPassword(pw, id);
   const go = async () => {
-    if (!ok) return;
-    const r = await actions.resetPassword(id, code, pw);
-    if (r === 'ok') onBack();
-    else setWrong(r);
+    if (pending.current || !ok) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      const r = await actions.resetPassword(id, code, pw);
+      if (r === 'ok') onDone();
+      else setWrong(r);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   };
   return (
     <form
@@ -349,8 +381,7 @@ function Reset({ actions, onBack }: { actions: AccountActions; onBack: () => voi
       }}
     >
       <Head title="새 비밀번호" onX={onBack} back />
-      <Lab name="아이디" />
-      <input className="ac-field px6 t11" autoComplete="username" aria-label="아이디" value={id} onChange={(e) => (setId(e.target.value), setWrong(false))} />
+      <IdField value={id} onChange={value => (setId(value), setWrong(false))} error={id ? idErr : null} />
       <Lab name="복구 코드" />
       <input
         className="ac-field px6 t11 code"
@@ -366,7 +397,7 @@ function Reset({ actions, onBack }: { actions: AccountActions; onBack: () => voi
       <input className="ac-field px6 t11" type="password" placeholder="8~64자" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
       <Warn text={pw ? checkPassword(pw, id) : null} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 복구 코드가 달라요' : TROUBLE[wrong]}</span>}
-      <ActionButton type="submit" variant="primary" className="ac-go" disabled={!ok}>
+      <ActionButton type="submit" variant="primary" className="ac-go" disabled={busy || !ok}>
         다시 정하기
       </ActionButton>
     </form>

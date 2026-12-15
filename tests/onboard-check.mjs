@@ -107,12 +107,12 @@ try {
   await tapEl('.sheet .tabs button', 1, 900);
   check(await waitBubble('끌리는 종목'), '발견을 열면 종목 고르기 단계');
   await snap('pick', '3 종목 고르기');
-  await tapEl('.sheet button.row', 0, 900);
+  await tapEl('.sheet button.stock-row', 0, 900);
   check(await waitBubble('매수를 눌러요'), '종목 화면이면 매수 단계');
   // 뒤로 가면 종목 고르기로 돌아간다
   await tapEl('.sheet .bar .ic', 0, 900);
   check(await waitBubble('끌리는 종목'), '종목 화면에서 뒤로 가면 다시 종목 고르기');
-  await tapEl('.sheet button.row', 0, 900);
+  await tapEl('.sheet button.stock-row', 0, 900);
   await waitBubble('매수를 눌러요');
   await tapEl('.sheet .act.buy', 0, 900);
   check(await waitBubble('매수할 수량'), '주문 화면이면 수량 단계');

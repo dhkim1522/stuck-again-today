@@ -564,7 +564,11 @@ async function chooseWalkAtTea() {
   await tap('밖에서 걸을까요', options);
   await poll(async () => await chrome.eval('document.querySelector(".scene-event-card h1")?.innerText === "같이 걸을까"'), 'walking confirmation');
   await checkStoryCard('산책 제안 확인');
-  assert.equal((await progress()).ids.includes('blind-date-tea-walk'), false);
+  await tap('이전', options);
+  await poll(async () => await chrome.eval('document.querySelector(".scene-event-card h1")?.innerText === "같이 차 마시기"'), '산책 제안 이전으로');
+  assert.equal((await progress()).ids.includes('blind-date-tea-walk'), false, '이전으로 돌아가도 산책 선택을 확정하지 않음');
+  await tap('밖에서 걸을까요', options);
+  await poll(async () => await chrome.eval('document.querySelector(".scene-event-card h1")?.innerText === "같이 걸을까"'), '산책 제안 다시 열기');
   await tap('같이 걷는다', options);
   await waitFact('tea-walk');
   console.log('  completed tea-walk once after the fallback confirmation');

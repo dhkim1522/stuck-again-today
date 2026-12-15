@@ -36,15 +36,11 @@
 }
 
 .character-wardrobe-tabs {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   flex: none;
   margin-block-start: auto;
-}
-
-.character-wardrobe-tabs > button {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .character-wardrobe-footer {

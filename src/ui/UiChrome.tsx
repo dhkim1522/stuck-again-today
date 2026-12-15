@@ -1,4 +1,4 @@
-import { createElement, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { createElement, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from './art.tsx';
 
 function withClassName(base: string, className?: string) {
@@ -18,6 +18,8 @@ const actionVariants = {
   trade: { style: 'act', text: 'strong' },
   tradeConfirm: { style: 'act ok', text: 'strong' },
   bare: { style: '', text: 'inherit' },
+  listRow: { style: '', text: 'inherit' },
+  stockRow: { style: '', text: 'inherit' },
 } as const;
 
 type ActionVariant = keyof typeof actionVariants;
@@ -32,7 +34,8 @@ function actionClass(variant: ActionVariant, textSize?: ActionText, className?: 
 type ActionButtonProps = ButtonProps & { variant?: ActionVariant; textSize?: ActionText };
 
 export function ActionButton({ variant = 'secondary', textSize, className, type = 'button', ...button }: ActionButtonProps) {
-  return <button {...button} type={type} className={actionClass(variant, textSize, className)} />;
+  const listTone = variant === 'listRow' ? 'list-row' : variant === 'stockRow' ? 'stock-row' : undefined;
+  return <button data-tone={listTone} {...button} type={type} className={actionClass(variant, textSize, className)} />;
 }
 
 type ActionLinkProps = ComponentPropsWithRef<'a'> & { textSize?: ActionText };
@@ -103,26 +106,55 @@ export function ConfirmationPanel({
 type TabBarProps = (
   | (Omit<ComponentPropsWithRef<'div'>, 'role'> & { mode?: 'tabs' })
   | (Omit<ComponentPropsWithRef<'nav'>, 'role'> & { mode: 'navigation' })
-) & { density?: 'compact' };
+);
 
-export function TabBar({ mode = 'tabs', density, className, ...bar }: TabBarProps) {
+function moveTab(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > [role="tab"]:enabled')];
+  const current = tabs.findIndex(tab => tab === event.target);
+  if (current < 0) return;
+
+  event.preventDefault();
+  const last = tabs.length - 1;
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? last
+    : event.key === 'ArrowLeft' ? (current + last) % tabs.length : (current + 1) % tabs.length;
+  if (next === current) return;
+  const tab = tabs[next]!;
+  tab.focus({ preventScroll: true });
+  tab.click();
+}
+
+export function TabBar({ mode = 'tabs', className, onKeyDown, ...bar }: TabBarProps) {
   const navigation = mode === 'navigation';
   return createElement(navigation ? 'nav' : 'div', {
     ...bar,
     className: withClassName('ui-tabs', className),
-    'data-density': density,
     role: navigation ? undefined : 'tablist',
+    onKeyDown: navigation ? onKeyDown : (event: KeyboardEvent<HTMLDivElement>) => {
+      onKeyDown?.(event);
+      moveTab(event);
+    },
   });
 }
 
-type TabButtonProps = Omit<ButtonProps, 'aria-pressed' | 'aria-selected' | 'aria-current' | 'role'> & {
+type TabButtonProps = Omit<ButtonProps, 'aria-pressed' | 'aria-selected' | 'aria-current' | 'role' | 'tabIndex'> & {
   selected: boolean;
   mode?: 'tab' | 'page';
 };
 
 export function TabButton({ mode = 'tab', selected, type = 'button', ...button }: TabButtonProps) {
   if (mode === 'page') return <button {...button} type={type} aria-current={selected ? 'page' : undefined} />;
-  return <button {...button} type={type} role="tab" aria-selected={selected} />;
+  return <button {...button} type={type} role="tab" aria-selected={selected} tabIndex={selected ? 0 : -1} />;
+}
+
+type DisclosureButtonProps = Omit<ButtonProps, 'aria-expanded' | 'type'> & {
+  expanded: boolean;
+};
+
+export function DisclosureButton({ expanded, className, ...button }: DisclosureButtonProps) {
+  return <button {...button} type="button" className={withClassName('ui-disclosure-button', className)} aria-expanded={expanded} />;
 }
 
 type IconButtonProps = Omit<ButtonProps, 'aria-label' | 'children'> & {

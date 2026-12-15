@@ -93,26 +93,11 @@
 .evening-life-back { margin-inline-start: calc(-12px * var(--evening-scale)); }
 
 .evening-life-tabs {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: calc(5px * var(--evening-scale));
   padding-block: calc(12px * var(--evening-scale));
-}
-
-#stage .evening-life-tabs > button {
-  flex: 1;
-  min-width: var(--ui-touch);
-  min-height: var(--ui-touch);
-  border: 1px solid var(--evening-rule);
-  border-radius: 0;
-  background: #172238;
-  color: #b9c3d0;
-  font-size: calc(16px * var(--evening-scale));
-}
-
-#stage .evening-life-tabs > [aria-selected="true"] {
-  border-color: #f7dfaa;
-  background: var(--evening-gold);
-  color: #302838;
 }
 
 .evening-life-rows { display: grid; gap: calc(8px * var(--evening-scale)); }
@@ -167,18 +152,15 @@
 
 .evening-life-meta,
 .evening-life-pay-guide,
-.evening-life-empty,
 .evening-life-detail-top p,
 .recovery-evening-result span {
   color: var(--evening-muted);
-  font-size: calc(14px * var(--evening-scale));
+  font-size: var(--reading-compact-meta);
   line-height: 1.4;
 }
 
 .evening-life-meta > span,
 .recovery-evening-result div > span { color: #f1d28e; }
-
-.evening-life-empty { margin: 0; padding: 12px 8px; }
 
 .evening-life-detail,
 .evening-life-completion { padding: calc(17px * var(--evening-scale)) 2px 2px; outline: none; }

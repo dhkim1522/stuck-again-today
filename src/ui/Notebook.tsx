@@ -1,6 +1,6 @@
 // 생애 수첩에는 자산 내역을 보여 준다. 기존 수첩에서는 보던 칸과 일기 열람 상태를 기억한다.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { MONEY } from '../data/money.ts';
@@ -19,7 +19,7 @@ import { useCloser, useLeave } from './motion.ts';
 import { useDragClose } from './drag.ts';
 import { hasNewDiary, NOTE_TABS, seeNoteTab, type NoteTab } from './note.ts';
 import { EssentialBudget, RetirementBudget } from './RecoveryBudget.tsx';
-import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
+import { DisclosureButton, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './notebook.css';
 import './lifeContinuity.css';
 
@@ -189,28 +189,11 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const interest = !chapter && b.interest.amount < 0;
   const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? expenseCard.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense
     + b.wardrobePurchases.reduce((sum, purchase) => sum + purchase.amount, 0);
+  const totals = [
+    ['income', '이번 달 수입', inSum],
+    ['expense', '이번 달 지출', outSum],
+  ] as const;
   const salaryLeft = b.salary.daysLeft === 0 ? '오늘' : `${b.salary.daysLeft}일 남음`;
-
-  function moveTab(event: KeyboardEvent<HTMLDivElement>) {
-    let next: BudgetTab;
-    switch (event.key) {
-      case 'Home':
-        next = 'income';
-        break;
-      case 'End':
-        next = 'expense';
-        break;
-      case 'ArrowLeft':
-      case 'ArrowRight':
-        next = selected === 'expense' ? 'income' : 'expense';
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    setSelected(next);
-    event.currentTarget.querySelector<HTMLButtonElement>(`[id="${budgetId}-${next}-tab"]`)?.focus();
-  }
 
   function detailsProps(key: BudgetTab) {
     return {
@@ -249,28 +232,28 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
           <h3 className="nb-asset-month">{month}월 수입·지출</h3>
         </>
       )}
-      <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role={chapter ? 'tablist' : 'group'} onKeyDown={chapter ? moveTab : undefined}>
-        {([
-          ['income', '이번 달 수입', inSum],
-          ['expense', '이번 달 지출', outSum],
-        ] as const).map(([key, label, amount]) => (
-          <button
-            key={key}
-            type="button"
-            className="nb-budget-total"
-            id={chapter ? `${budgetId}-${key}-tab` : undefined}
-            role={chapter ? 'tab' : undefined}
-            tabIndex={chapter ? (selected === key ? 0 : -1) : undefined}
-            aria-selected={chapter ? selected === key : undefined}
-            aria-expanded={chapter ? undefined : selected === key}
-            aria-controls={detailsProps(key).id}
-            onClick={() => setSelected(chapter || selected !== key ? key : null)}
-          >
-            <span className="nb-budget-label t9">{label}{!chapter && <Icon name="chevron-down" size={18} />}</span>
-            <strong className={amountTone(amount)}>{signedWon(amount)}</strong>
-          </button>
-        ))}
-      </div>
+      {chapter ? (
+        <TabBar className="nb-budget-totals" aria-label="이번 달 수입과 지출">
+          {totals.map(([key, label, amount]) => (
+            <TabButton key={key} id={`${budgetId}-${key}-tab`}
+              selected={selected === key} aria-controls={detailsProps(key).id} onClick={() => setSelected(key)}>
+              {label}
+              <strong className={`nb-budget-amount ${amountTone(amount)}`}>{signedWon(amount)}</strong>
+            </TabButton>
+          ))}
+        </TabBar>
+      ) : (
+        <div className="nb-budget-totals" aria-label="이번 달 수입과 지출" role="group">
+          {totals.map(([key, label, amount]) => (
+            <DisclosureButton key={key} className="nb-budget-total"
+              expanded={selected === key} aria-controls={detailsProps(key).id}
+              onClick={() => setSelected(selected === key ? null : key)}>
+              <span className="nb-budget-label t9">{label}<Icon name="chevron-down" size={18} /></span>
+              <strong className={`nb-budget-amount ${amountTone(amount)}`}>{signedWon(amount)}</strong>
+            </DisclosureButton>
+          ))}
+        </div>
+      )}
       <div className="nb-budget-details" {...detailsProps('income')}>
         {!a.retired && <Ledger
           name="월급"

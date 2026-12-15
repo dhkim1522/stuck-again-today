@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-15 2.0 자산 랭킹 로그인 재진입 수정
+
+- [PR #250](https://github.com/dhkim1522/stuck-again-today/pull/250) 병합 0ea8ed3. 랭킹에서 로그인 창을 닫고 바로 다시 누르면 첫 터치에 창이 열린다. 닫은 뒤 인증이 끝나도 취소한 기록은 게시되지 않는다. [수정 전후 화면](handoff/features/ui-approved-release.md#로그인-재진입-수정)
+- [공개 웹 2.0](https://stuck-again-today.dhplay.workers.dev/) `4d221806-ed34-46f7-8e99-323c78d3c1bc`에 공통 화면과 로그인 수정이 함께 반영됐다. [최종 배포 검수](handoff/features/ui-reopen-record.md)
+
 ## 2026-12-15 2.0 공통 화면 통일
 
 - [PR #249](https://github.com/dhkim1522/stuck-again-today/pull/249) 병합 9331034. 저녁 약속 시간은 위쪽에 두고 일반 선택 탭은 내 정보와 같은 밑줄·글씨색으로 통일했다. 생활 선택, 아이디, 기사·종목 목록, 뒤로, 필터·빈 상태와 시계는 경로별로 같은 부품을 쓴다. [적용 결정과 전후 비교](handoff/features/ui-approved.md)

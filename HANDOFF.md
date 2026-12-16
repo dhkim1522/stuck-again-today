@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-17 2.0 종목 목록과 뉴스·일정
+
+- [PR #269](https://github.com/dhkim1522/stuck-again-today/pull/269) 병합 `78736f6`. 주식 첫 화면과 맨 왼쪽 탭은 건물 아이콘의 종목 목록이다. 각 장 첫날 전 기사와 일정의 지난 발표를 숨기고, 비어 있는 일정은 한 번만 표시한다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `b950c207-f9d0-4bfb-90a9-2f1086627830`. [화면과 검수 결과](handoff/features/stocks-and-agenda.md) · [공개판 확인](handoff/features/stocks-and-agenda-release.md)
+
 ## 2026-12-16 2.0 화면 재사용
 
 - [PR #266](https://github.com/dhkim1522/stuck-again-today/pull/266) 병합 `5acbc08`. 확인 창, 생활 선택 창, 주말 장소·활동 선택, 새 비밀번호 입력을 공통화했다. 새 게임과 내 정보의 옷장, 지원 단계별 목록은 기존 공통 부품을 유지한다. [24개 영역 조사](docs/design-system/reuse-audit.md) · [21개 행동과 67개 경로](docs/design-system/actions.json)

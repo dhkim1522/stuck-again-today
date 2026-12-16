@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets, previousAiLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, previousAiLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar } from '../engine/calendar.ts';
 import { openChapterMarket, prepareChapterCheckpoints } from '../engine/chapterMarket.ts';
+import { chapterDelisting } from '../engine/delisting.ts';
 import { createEventSource } from '../engine/events.ts';
 import { buy, CHAPTER_TRADE_RULES, newAccount } from '../engine/player.ts';
 import { tickSize } from '../engine/ticks.ts';
@@ -110,6 +111,21 @@ describe('차트 표시', () => {
 });
 
 describe('종목 차트', () => {
+  it('상장폐지 뒤에도 마지막 거래일의 분봉과 일봉을 다시 볼 수 있다', () => {
+    const market = seededLifeMarketsV2('00000000000000000000000000000009')[0]!;
+    const { world } = openChapterMarket(market, HOLIDAYS);
+    const plan = chapterDelisting(market.seed)!;
+    expect(plan.outcome).toBe('exit');
+    const close = { day: plan.exitDay, minute: TIME.afterClose };
+    const next = { day: close.day + 1, minute: TIME.regularOpen + 1 };
+    world.checkpoint(next.day);
+    for (const interval of [1, 'd', 'w', 'm'] as const) {
+      const bars = stockChartData(plan.stock, interval, close, world);
+      expect(bars.at(-1)).toMatchObject({ endDate: world.calendar.dateOf(close.day), endMinute: TIME.afterClose, partial: false });
+      expect(stockChartData(plan.stock, interval, next, world)).toEqual(bars);
+    }
+  });
+
   it('거래할 수 있는 시각까지만 분봉에 넣고 현재 봉을 갱신한다', () => {
     const { world, entryDay: day } = createWorld();
     const dayPrices = world.day(day).stocks[id]!.prices;

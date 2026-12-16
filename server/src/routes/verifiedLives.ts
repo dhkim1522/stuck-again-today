@@ -1,20 +1,21 @@
-import { lifeMarkets, seededLifeMarkets } from '../../../src/data/lifeMarkets.ts';
+import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../../src/data/time.ts';
 import { openChapterMarket } from '../../../src/engine/chapterMarket.ts';
 import { compareTime } from '../../../src/engine/clock.ts';
 import type { ChapterMarket } from '../../../src/engine/chapterProgress.ts';
-import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
 import { requireMember, userOf } from '../auth.ts';
 import { hex, randomBytes, newToken, tokenHash } from '../crypto.ts';
 import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
-import { currentMarketManifest, decodeDay, marketPath, RecordedWorld, verifiedMarketManifests, type RecordedDay } from '../lifeMarket.ts';
+import { currentMarketManifest, decodeDay, isSeededMarketGenerator, marketPath, RecordedWorld, verifiedLifeMarkets,
+  verifiedMarketManifests, type RecordedDay } from '../lifeMarket.ts';
 import { applyLifeInput, checkClock, freshLife, validInput, verifiedLifeDeadline, type VerifiedLife } from '../verifiedLife.ts';
 
 const enrollableMarketVersions = new Map(Array.from(verifiedMarketManifests, ([manifest, markets]) => [
-  JSON.stringify(markets.map(market => market.dataVersion)), { manifest, markets },
+  JSON.stringify(markets.map(market => market.dataVersion)), manifest,
 ] as const));
 interface Row {
   state: string; ruleset: string; markets: string; seq: number; revision: number;
@@ -161,18 +162,22 @@ export function registerVerifiedLives(on: RegisterRoute) {
     enabled(c);
     const body = await readJson(c.req, 512);
     if (body.ruleset !== LIFE_RULESET) return fail(400, 'bad-request');
-    const seeded = sameKeys(body, ['ruleset', 'marketGenerator']) && body.marketGenerator === 'seeded-v1';
-    const runSeed = seeded ? hex(randomBytes(16)) : undefined;
-    const enrollment = runSeed ? { manifest: currentMarketManifest, markets: seededLifeMarkets(runSeed) } :
-      sameKeys(body, ['ruleset', 'marketVersions']) && enrollableMarketVersions.get(JSON.stringify(body.marketVersions));
-    if (!enrollment) return fail(400, 'bad-request');
+    const marketGenerator = sameKeys(body, ['ruleset', 'marketGenerator']) && isSeededMarketGenerator(body.marketGenerator)
+      ? body.marketGenerator : undefined;
+    const runSeed = marketGenerator ? hex(randomBytes(16)) : undefined;
+    const manifest = runSeed ? currentMarketManifest : sameKeys(body, ['ruleset', 'marketVersions'])
+      ? enrollableMarketVersions.get(JSON.stringify(body.marketVersions)) : undefined;
+    const markets = manifest && verifiedLifeMarkets(manifest, runSeed, marketGenerator);
+    if (!markets) return fail(400, 'bad-request');
     const runId = crypto.randomUUID();
     const token = newToken();
-    const state = freshLife(1, undefined, enrollment.markets[0]!);
+    const state = freshLife(1, undefined, markets[0]!);
     state.runSeed = runSeed;
+    // Seeded v1 runs were issued without a generator field. Keep their format.
+    if (marketGenerator === CURRENT_LIFE_MARKET_GENERATOR) state.marketGenerator = marketGenerator;
     await c.db.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
-      .bind(runId, await tokenHash(token), LIFE_RULESET, enrollment.manifest, JSON.stringify(state), c.now).run();
-    return json({ runId, token, ruleset: LIFE_RULESET, runSeed }, 201);
+      .bind(runId, await tokenHash(token), LIFE_RULESET, manifest, JSON.stringify(state), c.now).run();
+    return json({ runId, token, ruleset: LIFE_RULESET, runSeed, marketGenerator: state.marketGenerator }, 201);
   });
 
   on('POST', '/api/life-runs/:run/inputs', async (c, [id]) => {
@@ -194,7 +199,7 @@ export function registerVerifiedLives(on: RegisterRoute) {
       return json({ seq, finalNetWorth: row.final_net_worth });
     }
     let run: VerifiedLife = JSON.parse(row.state);
-    const markets = run.runSeed ? seededLifeMarkets(run.runSeed) : verifiedMarketManifests.get(row.markets);
+    const markets = verifiedLifeMarkets(row.markets, run.runSeed, run.marketGenerator);
     const market = markets?.[chapter - 1];
     if (seq !== row.seq + 1 || row.final_net_worth !== null || row.ruleset !== LIFE_RULESET ||
       !markets || !market || (row.pending !== null && row.pending !== encoded)) return fail(409, 'conflict');

@@ -29,7 +29,7 @@ export interface ForkShown {
  * gift: 받은 주식(친구가 시작했을 때 1주, 현금은 그대로), lottery: 초대 복권 당첨금 (V3-3)
  * borrow·repay·interest: 신용(빚투)으로 빌린 돈, 갚은 돈, 빌린 돈에 붙은 이자 (debt 칸에 빌린 돈의 증감)
  */
-export type LedgerKind = 'buy' | 'sell' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase' | 'shopShift' | 'budgetWeek' | 'recoveryAdjustment';
+export type LedgerKind = 'buy' | 'sell' | 'delisting' | 'living' | 'salary' | 'rent' | 'card' | 'fork' | 'reset' | 'gift' | 'lottery' | 'borrow' | 'repay' | 'interest' | 'race' | 'designatedDrive' | 'wardrobePurchase' | 'shopShift' | 'budgetWeek' | 'recoveryAdjustment';
 
 export interface LedgerEntry {
   day: number;
@@ -46,7 +46,7 @@ export interface LedgerEntry {
   startMinute?: number;
   elapsedMs?: number;
   wardrobeItem?: WardrobeShopItemId;
-  /** 매도: 판 손익 (원, 매도 값 − 평균 매수 단가 × 수량). 이 칸이 생기기 전 기록에는 없다 */
+  /** 매도·상장폐지 정산의 실현 손익 (원). 이 칸이 생기기 전 매도 기록에는 없다 */
   pnl?: number;
   /** 신용: 빌린 돈의 증감 (원. 빌림·이자 +, 갚음 −) */
   debt?: number;
@@ -211,6 +211,9 @@ export function realizedFromLedger(a: Account): number {
     if (e.kind === 'buy' || e.kind === 'gift') {
       h.avg = (h.avg * h.qty + e.price * e.qty) / (h.qty + e.qty);
       h.qty += e.qty;
+    } else if (e.kind === 'delisting') {
+      sum += e.pnl ?? -(h.avg * h.qty);
+      h.qty = 0;
     } else if (e.kind === 'sell') {
       const avg = h.qty > 0 ? h.avg : (a.holdings[e.stock]?.avg ?? e.price);
       sum += (e.price - avg) * e.qty;

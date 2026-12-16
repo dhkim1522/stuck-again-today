@@ -238,7 +238,7 @@ function holdingBefore(account: Account, stock: string, cutoff: GameTime): Holdi
         if (!line.qty || line.price === undefined) return;
         holding.avg = (holding.qty * holding.avg + line.qty * line.price) / (holding.qty + line.qty);
         holding.qty += line.qty;
-      } else if (line.kind === 'sell') {
+      } else if (line.kind === 'sell' || line.kind === 'delisting') {
         if (!line.qty || line.qty > holding.qty) return;
         holding.qty -= line.qty;
       }
@@ -258,7 +258,7 @@ function holdingBefore(account: Account, stock: string, cutoff: GameTime): Holdi
       const priorQty = holding.qty - line.qty;
       holding.avg = priorQty ? (holding.qty * holding.avg - line.qty * line.price) / priorQty : 0;
       holding.qty = priorQty;
-    } else if (line.kind === 'sell') {
+    } else if (line.kind === 'sell' || line.kind === 'delisting') {
       if (!line.qty) return;
       if (!holding.qty) {
         if (line.pnl === undefined || line.price === undefined) return;

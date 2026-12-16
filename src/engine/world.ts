@@ -8,8 +8,9 @@
 import { HOLIDAYS } from '../data/holidays.ts';
 import { STOCKS, type StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
-import { Calendar } from './calendar.ts';
+import { Calendar, dateToEpochDay } from './calendar.ts';
 import type { GameTime } from './clock.ts';
+import { chapterDelisting, isDelisted, isDelistingMarketSeed, opensWithDelistingBulletin } from './delisting.ts';
 import {
   BAR_DURATION_MINUTES,
   MINUTES_PER_DAY,
@@ -130,9 +131,21 @@ export class World<S = null, N = never> {
     return structuredClone(this.reach(n).story);
   }
 
-  /** 그날 상장돼 있는 종목 (등장일 since가 지난 것) */
+  /** 그날 한 번이라도 거래할 수 있는 종목 */
   listedOn(date: string): StockDef[] {
-    return this.stocks.filter((s) => !s.since || s.since <= date);
+    if (!isDelistingMarketSeed(this.seed)) return this.listedAt(date);
+    const day = this.calendar.indexOf(date);
+    if (day >= 0) return this.listedAt(date, day);
+    let next = Math.max(this.calendar.startEpochDay, dateToEpochDay(date));
+    while (!this.calendar.isTradingEpochDay(next)) next++;
+    let index = 0;
+    while (this.calendar.epochDayOf(index) < next) index++;
+    return this.listedAt(date, index);
+  }
+
+  private listedAt(date: string, day?: number): StockDef[] {
+    return this.stocks.filter(s => (!s.since || s.since <= date) &&
+      (day === undefined || !isDelisted(this.seed, s.id, { day, minute: TIME.wakeMinute })));
   }
 
   /** n번째 거래일 하루치 (1분 단위 주가 포함). 아직 상장 전인 종목은 들어 있지 않다 */
@@ -181,7 +194,7 @@ export class World<S = null, N = never> {
     const story = structuredClone(start.story);
     const closed = this.calendar.closedDaysBefore(n);
     const date = this.calendar.dateOf(n);
-    const listed = this.listedOn(date);
+    const listed = this.listedAt(date, n);
     const ctx: PlanContext = {
       seed: this.seed,
       day: n,
@@ -200,12 +213,18 @@ export class World<S = null, N = never> {
     });
     const news = this.events.afterDay ? this.events.afterDay(story, ctx, md, start.market, plan.news) : plan.news;
     this.rememberDailyPrices(n, md.stocks);
-    if (record && !this.starts.has(n + 1)) this.starts.set(n + 1, { market, story });
+    if (record && !this.starts.has(n + 1)) {
+      const delisting = chapterDelisting(this.seed);
+      if (delisting?.outcome === 'exit' && delisting.exitDay === n) delete market.stocks[delisting.stock];
+      this.starts.set(n + 1, { market, story });
+    }
     return { ...md, day: n, date, news, impulses: plan.impulses };
   }
 
   /** 게임 시각의 체결가. 장이 열리기 전이면 전날 마지막 가격, 끝난 뒤면 20:00 가격 */
   price(stockId: string, t: GameTime): number {
+    if (isDelisted(this.seed, stockId, t)) return 0;
+    if (opensWithDelistingBulletin(this.seed, stockId, t)) return this.day(t.day).stocks[stockId]!.open;
     const idx = Math.floor(t.minute - TIME.preOpen) - BAR_DURATION_MINUTES;
     if (idx < 0) {
       if (t.day === 0) return this.stocks.find((s) => s.id === stockId)!.price;

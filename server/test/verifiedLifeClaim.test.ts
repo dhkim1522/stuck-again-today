@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import {
-  lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
+  lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
   previousHeatwaveLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
@@ -16,9 +16,10 @@ import { TIME } from '../../src/data/time.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import type { GameTime } from '../../src/engine/clock.ts';
+import { delistedAt } from '../../src/engine/delisting.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { buy, CHAPTER_TRADE_RULES, maxBuy, sellForChapterTransition, sync } from '../../src/engine/player.ts';
-import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
 import type { Me } from '../../src/net/types.ts';
 import { newToken, tokenHash } from '../src/crypto.ts';
 import type { Env } from '../src/http.ts';
@@ -699,88 +700,125 @@ describe('ranking a verified life using D1', () => {
   });
 });
 
-it('issues distinct markets and verifies trades, offline settlements, retries and the shared personal best', { timeout: 25_000 }, async () => {
-  const enroll = (extra = {}) => post('/api/life-runs', { ruleset: LIFE_RULESET, marketGenerator: 'seeded-v1', ...extra });
-  expect((await enroll({ runSeed: '0'.repeat(32) })).status).toBe(400);
-  const first = await enroll();
-  expect(first.status).toBe(201);
-  const run: Run & { runSeed: string } = await first.json();
-  expect(run.runSeed).toMatch(/^[0-9a-f]{32}$/);
-  const another = await (await enroll()).json() as Run & { runSeed: string };
-  expect(another.runSeed).not.toBe(run.runSeed);
-  const markets = seededLifeMarkets(run.runSeed);
-  const read = async () => JSON.parse((await env.DB.prepare('SELECT state FROM verified_lives WHERE id=?')
-    .bind(run.runId).first<string>('state'))!) as VerifiedLife;
-  let seq = 0;
-  let receipt = now;
-  let previous: VerifiedLife | undefined;
-  for (let chapter = 1; chapter <= markets.length; chapter++) {
-    const market = markets[chapter - 1]!;
-    const { world } = openChapterMarket(market);
-    const local = freshLife(chapter, previous, market);
-    // Use five trading days per chapter in this D1 test. The Wrangler flow
-    // replays full calendar years and the same five transitions through HTTP.
-    local.account.lifeEventDays = 5;
-    const shortened = await read();
-    shortened.account.lifeEventDays = 5;
-    await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?')
-      .bind(JSON.stringify(shortened), run.runId).run();
-    const { account, clock } = local;
-    const submit = (number: number, input: object) => post('/api/life-runs/' + run.runId + '/inputs',
-      { chapter, seq: number, input }, run.token, { 'X-Dev-Now': String(receipt) });
-    async function send(input: object, number = seq + 1) {
-      for (let attempt = 0; attempt < 300; attempt++) {
-        const response = await submit(number, input);
-        if (response.status !== 202) return response;
+it.each(['seeded-v1', CURRENT_LIFE_MARKET_GENERATOR] as const)(
+  '%s verifies versioned markets, offline settlements, retries and the shared personal best', { timeout: 45_000 }, async marketGenerator => {
+    const v2 = marketGenerator === CURRENT_LIFE_MARKET_GENERATOR;
+    const enroll = (extra = {}) => post('/api/life-runs', { ruleset: LIFE_RULESET, marketGenerator, ...extra });
+    expect((await enroll({ runSeed: '0'.repeat(32) })).status).toBe(400);
+    const first = await enroll();
+    expect(first.status).toBe(201);
+    const run: Run & { runSeed: string; marketGenerator?: string } = await first.json();
+    expect(run.runSeed).toMatch(/^[0-9a-f]{32}$/);
+    expect(run.marketGenerator).toBe(v2 ? marketGenerator : undefined);
+    const another = await (await enroll()).json() as Run & { runSeed: string };
+    expect(another.runSeed).not.toBe(run.runSeed);
+    const issuedMarkets = v2 ? seededLifeMarketsV2(run.runSeed) : seededLifeMarkets(run.runSeed);
+    const read = async () => JSON.parse((await env.DB.prepare('SELECT state FROM verified_lives WHERE id=?')
+      .bind(run.runId).first<string>('state'))!) as VerifiedLife;
+    const issued = await read();
+    expect(issued.account.seed).toBe(issuedMarkets[0]!.seed);
+    const runSeed = v2 ? '00000000000000000000000000000009' : run.runSeed;
+    const markets = v2 ? seededLifeMarketsV2(runSeed) : issuedMarkets;
+    if (v2) {
+      const prepared = freshLife(1, undefined, markets[0]!);
+      await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?')
+        .bind(JSON.stringify({ ...prepared, runSeed, marketGenerator }), run.runId).run();
+    }
+    let seq = 0;
+    let receipt = now;
+    let previous: VerifiedLife | undefined;
+    for (let chapter = 1; chapter <= markets.length; chapter++) {
+      const market = markets[chapter - 1]!;
+      const { world } = openChapterMarket(market);
+      const local = freshLife(chapter, previous, market);
+      const failedStock = 'audition-king';
+      const exit = v2 && chapter === 1 ? delistedAt(world.seed, failedStock) : undefined;
+      if (v2 && chapter === 1) expect(exit).toEqual({ day: 23, minute: TIME.afterClose });
+      // Keep the market history through the first delisting, then cover all five transitions.
+      local.account.lifeEventDays = exit ? exit.day - local.account.startDay + 4 : 5;
+      const shortened = await read();
+      shortened.account.lifeEventDays = local.account.lifeEventDays;
+      await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?')
+        .bind(JSON.stringify(shortened), run.runId).run();
+      const { account, clock } = local;
+      const submit = (number: number, input: object) => post('/api/life-runs/' + run.runId + '/inputs',
+        { chapter, seq: number, input }, run.token, { 'X-Dev-Now': String(receipt) });
+      async function send(input: object, number = seq + 1) {
+        for (let attempt = 0; attempt < 300; attempt++) {
+          const response = await submit(number, input);
+          if (response.status !== 202) return response;
+        }
+        throw new Error('Seeded market replay failed to finish');
       }
-      throw new Error('Seeded market replay failed to finish');
+      async function accept(input: object) {
+        const res = await send(input);
+        expect(res.status, await res.clone().text()).toBe(200);
+        seq++;
+      }
+      await accept({ kind: 'start', speed: 1 });
+      sync(account, world, clock);
+      await accept({ kind: 'work', at: clock });
+      const at = { day: clock.day, minute: TIME.preOpen + 1 };
+      receipt += TIME.realMsPerGameMinuteAt1x;
+      const stock = chapter === 1 && v2 ? failedStock : 'mirae-chips';
+      const order = { kind: 'buy', at, stock, qty: 1 };
+      expect((await send({ ...order, price: 1 })).status).toBe(400);
+      expect(buy(account, world, at, order.stock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+      await accept(order);
+      expect((await send(order, seq)).status).toBe(200);
+      expect((await send({ ...order, qty: 2 }, seq)).status).toBe(409);
+      expect((await read()).account.ledger.at(-1)).toEqual(account.ledger.at(-1));
+      if (exit) {
+        // Leave the first share unattended, then buy one more in the last tradable minute.
+        const last = { ...exit, minute: exit.minute - 1 };
+        receipt += ((last.day - at.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) + last.minute - at.minute) *
+          TIME.realMsPerGameMinuteAt1x;
+        expect(buy(account, world, last, failedStock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+        const cost = account.holdings[failedStock]!.avg * 2;
+        await accept({ ...order, at: last });
+        receipt += TIME.realMsPerGameMinuteAt1x;
+        expect((await send({ ...order, at: exit })).status).toBe(422);
+        const observe = { kind: 'speed', at: exit, speed: 1 };
+        await accept(observe);
+        expect((await send(observe, seq)).status).toBe(200);
+        sync(account, world, exit);
+        const verifiedAccount = (await read()).account;
+        expect(verifiedAccount).toEqual(JSON.parse(JSON.stringify(account)));
+        expect(verifiedAccount.ledger.filter(e => e.kind === 'delisting')).toEqual([
+          { ...exit, kind: 'delisting', stock: failedStock, qty: 2, amount: 0, price: 0, pnl: -cost },
+        ]);
+        expect((await send({ ...order, at: last })).status).toBe(422);
+      }
+      const deadline = verifiedLifeDeadline(local);
+      const result = prepareChapterSettlement(account, world, deadline, 0, sellForChapterTransition, true);
+      if (!result.ok) throw new Error('Chapter settlement failed');
+      previous = { ...local, account: result.account };
+      receipt += 370 * 86_400_000;
+      const settle = { kind: 'settle', at: deadline, expectedCash: result.account.cash };
+      expect((await send({ ...settle, expectedCash: result.account.cash + 1 })).status).toBe(422);
+      await accept(settle);
+      const persisted = await read();
+      expect(persisted.runSeed).toBe(runSeed);
+      expect(persisted.marketGenerator).toBe(v2 ? marketGenerator : undefined);
+      expect(persisted.account.cash).toBe(result.account.cash);
+      if (chapter < markets.length) {
+        expect(persisted.marketCheckpoints).toBeUndefined();
+        expect(persisted.account.seed).toBe(markets[chapter]!.seed);
+      }
     }
-    async function accept(input: object) {
-      const res = await send(input);
-      expect(res.status, await res.clone().text()).toBe(200);
-      seq++;
-    }
-    await accept({ kind: 'start', speed: 1 });
-    sync(account, world, clock);
-    await accept({ kind: 'work', at: clock });
-    const at = { day: clock.day, minute: TIME.preOpen + 1 };
-    receipt += TIME.realMsPerGameMinuteAt1x;
-    const order = { kind: 'buy', at, stock: 'mirae-chips', qty: 1 };
-    expect((await send({ ...order, price: 1 })).status).toBe(400);
-    expect(buy(account, world, at, order.stock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
-    await accept(order);
-    expect((await send(order, seq)).status).toBe(200);
-    expect((await send({ ...order, qty: 2 }, seq)).status).toBe(409);
-    expect((await read()).account.ledger.at(-1)).toEqual(account.ledger.at(-1));
-    const deadline = verifiedLifeDeadline(local);
-    const result = prepareChapterSettlement(account, world, deadline, 0, sellForChapterTransition, true);
-    if (!result.ok) throw new Error('Chapter settlement failed');
-    previous = { ...local, account: result.account };
-    receipt += 370 * 86_400_000;
-    const settle = { kind: 'settle', at: deadline, expectedCash: result.account.cash };
-    expect((await send({ ...settle, expectedCash: result.account.cash + 1 })).status).toBe(422);
-    await accept(settle);
-    const persisted = await read();
-    expect(persisted.runSeed).toBe(run.runSeed);
-    expect(persisted.account.cash).toBe(result.account.cash);
-    if (chapter < markets.length) {
-      expect(persisted.marketCheckpoints).toBeUndefined();
-      expect(persisted.account.seed).toBe(markets[chapter]!.seed);
-    }
-  }
-  const user: Session = await (await post('/api/signup', {
-    loginId: 'seeded_best', nickname: '최고기록', password: 'verified-life-score1',
-  })).json();
-  const cash = previous!.account.cash;
-  const legacy = { runId: randomUUID(), token: newToken() };
-  await seedResult(legacy, now, cash - 1, LIFE_RULESET, currentMarketSet);
-  expect((await rank(legacy, user)).status).toBe(200);
-  expect((await rank(run, user)).status).toBe(200);
-  // The second seed exercises the existing ranking trigger with a lower completed amount.
-  await env.DB.prepare('UPDATE verified_lives SET completed_at=?,final_net_worth=? WHERE id=?')
-    .bind(now, cash - 2, another.runId).run();
-  expect((await rank(another, user)).status).toBe(200);
-  expect((await getRankings(user)).me.finalNetWorth).toBe(cash);
-  expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM verified_life_rankings WHERE user_id=?')
-    .bind(user.me.id).first('n')).toBe(1);
-});
+    const user: Session = await (await post('/api/signup', {
+      loginId: v2 ? 'seeded_best_v2' : 'seeded_best_v1', nickname: '최고기록', password: 'verified-life-score1',
+    })).json();
+    const cash = previous!.account.cash;
+    const legacy = { runId: randomUUID(), token: newToken() };
+    await seedResult(legacy, now, cash - 1, LIFE_RULESET, currentMarketSet);
+    expect((await rank(legacy, user)).status).toBe(200);
+    expect((await rank(run, user)).status).toBe(200);
+    // The second seed exercises the existing ranking trigger with a lower completed amount.
+    await env.DB.prepare('UPDATE verified_lives SET completed_at=?,final_net_worth=? WHERE id=?')
+      .bind(now, cash - 2, another.runId).run();
+    expect((await rank(another, user)).status).toBe(200);
+    expect((await getRankings(user)).me.finalNetWorth).toBe(cash);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM verified_life_rankings WHERE user_id=?')
+      .bind(user.me.id).first('n')).toBe(1);
+  });

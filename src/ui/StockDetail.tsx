@@ -3,9 +3,11 @@
 // 시안: docs/pixel/stock.src.html. 매매 제한은 각 판의 거래 규칙을 따른다.
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { DELISTING_CLOSED, delistingDeadline } from '../data/delistingCopy.ts';
 import { CREDIT } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { chapterEdition } from '../edition.ts';
+import { delistingDeadlineFor } from '../engine/delisting.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
 import { availableCash, CHAPTER_TRADE_RULES, debtOf, LEGACY_TRADE_RULES, maxBuy, toggleWatch,
   TRADE_FAIL_TEXT, type PayMode, type TradeResult } from '../engine/player.ts';
@@ -157,7 +159,8 @@ export function StockDetail({
   const heldValue = h ? h.qty * q.price : 0;
   const heldPnl = h ? (q.price - h.avg) * h.qty : 0;
   const heldRate = h ? q.price / h.avg - 1 : 0;
-  const open = isMarketOpen(t.minute);
+  const open = !q.delisted && isMarketOpen(t.minute);
+  const deadline = delistingDeadlineFor(game.world.seed, id, t);
   const news = latestNews(id, t, game.world);
   const announcements = game.life ? scheduledAnnouncements(game.world, game.seen, t, { stock: id })
     .filter(({ result }) => !result || regularPublication(game.world, result)) : [];
@@ -226,23 +229,24 @@ export function StockDetail({
         <div className="scroll stock-detail-scroll">
           <div className={chapterEdition ? 'price stock-chart-detail-price' : 'price'}>
             <div className="trade-main-price">
-              {chapterEdition && <span className="stock-chart-price-label">{closeLabel || '현재가'}</span>}
+              {chapterEdition && !q.delisted && <span className="stock-chart-price-label">{closeLabel || '현재가'}</span>}
               <span className="t14 total">
                 {won(q.shown)}
                 <small>원</small>
               </span>
               {!chapterEdition && <span className="t9 sub">{closeLabel || '현재가'}</span>}
             </div>
-            <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
+            {!q.delisted && <span className={`${chapterEdition ? 'stock-chart-quote-line' : 't11'} ${tone(d / base)}`}>
               <span>{signedWon(d)} ({chapterEdition ? pct(d / base) : plainPct(d / base)})</span>
               <span className="t9 sub">{data ? data.label + ' 등락' : '전일 정규장 종가 대비'}</span>
               {q.limit && (chapterEdition || range === 'd') && <span className={`lim px6 t9 ${q.limit === 'upper' ? 'up' : 'down'}`}>{LIMIT_NAME[q.limit]}</span>}
-            </span>
+            </span>}
             {q.after && (
               <span className="t9 after">
                 <span className="sub">{afterLabel}</span> {won(q.after.price)}원 <span className={tone(q.after.change)}>{pct(q.after.change)}</span>
               </span>
             )}
+            {deadline && <span className="t9 after">{delistingDeadline(game.world.calendar.dateOf(deadline.day))}</span>}
           </div>
           {announcements.map(({ schedule, result }) => result
             ? <div key={schedule.result.id} className="stock-announcement-article"><AnnouncementArticle entry={result} onOpen={onNews} /></div>
@@ -261,7 +265,7 @@ export function StockDetail({
             </>
           ) : (
             <StockChart key={id} id={id} name={q.stock.name} t={t} world={game.world} events={chartEvents}
-              upToday={q.price >= q.base} covered={!!order || covered} />
+              upToday={q.price >= q.base} delisted={q.delisted} covered={!!order || covered} />
           )}
           <section className="hold stock-hold" aria-label="보유 현황">
             <h2 className="t11b">보유 현황</h2>
@@ -314,7 +318,7 @@ export function StockDetail({
             </>
           ) : (
             <ActionButton variant="trade" textSize="small" disabled>
-              {closedText(t, game.world)}
+              {q.delisted ? DELISTING_CLOSED : closedText(t, game.world)}
             </ActionButton>
           )}
         </div>
@@ -386,7 +390,7 @@ function Order({ game, t, id, side, placing, sourceNews, onBack, onDone }: {
   const credit = canCredit && mode === 'credit';
   const pay: PayMode = credit ? 'credit' : 'cash';
   const lock = tradeRules.tradeAtPriceLimit ? null : q.lock;
-  const blocked = isBuy && a.recovery?.phase === 'repaying' ? TRADE_FAIL_TEXT.repaying : !isMarketOpen(t.minute)
+  const blocked = q.delisted ? TRADE_FAIL_TEXT.delisted : isBuy && a.recovery?.phase === 'repaying' ? TRADE_FAIL_TEXT.repaying : !isMarketOpen(t.minute)
     ? closedText(t, game.world)
     : isBuy && lock === 'upper'
       ? TRADE_FAIL_TEXT.upperLimit

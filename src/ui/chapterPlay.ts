@@ -1,5 +1,5 @@
 import { enrollLife, lifeServerUrl } from '../net/lifeVerification.ts';
-import { seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeEnrollment, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
@@ -616,8 +616,9 @@ function localLifeSeed() {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function firstChapter(name: string, life: boolean, enrollment?: LifeEnrollment) {
-  const settings = life ? seededLifeMarkets(enrollment?.runSeed ?? localLifeSeed())[0]! : firstMarket;
+function firstChapter(name: string, generateMarkets?: typeof seededLifeMarkets, enrollment?: LifeEnrollment) {
+  const settings = generateMarkets ? generateMarkets(enrollment?.runSeed ?? localLifeSeed())[0]! : firstMarket;
+  const life = generateMarkets !== undefined;
   const market = openChapterMarket(settings, HOLIDAYS);
   const game = newGame(name, settings.entryDate, market.world);
   game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
@@ -631,14 +632,16 @@ function firstChapter(name: string, life: boolean, enrollment?: LifeEnrollment) 
   return { game, next, market };
 }
 
-export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life = false) {
-  const { game, next } = firstChapter(name, life);
+/** 바로 시작의 true는 구판과 공유하는 검수 저장에 쓰는 시장이다. */
+export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life: boolean | 'seeded-v2' = false) {
+  const generateMarkets = life === 'seeded-v2' ? seededLifeMarketsV2 : life ? seededLifeMarkets : undefined;
+  const { game, next } = firstChapter(name, generateMarkets);
   const result = await saveChapter(previous, next, previous !== null);
   return result.ok ? { ok: true, session: playingSession(game, next, onProblem) } as const : result;
 }
 
 export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
-  const { next, market } = firstChapter(name, true, await enrollLife());
+  const { next, market } = firstChapter(name, seededLifeMarketsV2, await enrollLife());
   const intro = { ...next, phase: 'prologue' as const };
   const saved = await saveChapter(previous, intro, previous !== null);
   return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;

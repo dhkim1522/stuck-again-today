@@ -1,6 +1,8 @@
 import { recordRecoveryBuy } from '../recovery.ts';
+import { DELISTING_ORDER_BLOCKED } from '../../data/delistingCopy.ts';
 import { TIME } from '../../data/time.ts';
 import { isMarketOpen, type GameTime } from '../clock.ts';
+import { isDelisted } from '../delisting.ts';
 import { borrow, creditRoom, repayFrom, sellAt } from './credit.ts';
 import { addFlow, type Account, type GameWorld } from './state.ts';
 import { sync } from './sync.ts';
@@ -11,7 +13,7 @@ import { priceOf } from './valuation.ts';
 // - 기존판은 상한가 매수와 하한가 매도를 제한한다. 2.0은 가격 한도에서 현금 매매를 허용한다.
 // - 플레이어의 매매는 주가에 영향을 주지 않는다.
 
-export type TradeFail = 'closed' | 'notListed' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit' | 'repaying';
+export type TradeFail = 'closed' | 'notListed' | 'delisted' | 'badQty' | 'upperLimit' | 'lowerLimit' | 'noCash' | 'notEnough' | 'noCredit' | 'repaying';
 /** pnl: 매도면 판 손익(매도 값 − 평균 매수 단가 × 수량). loan: 신용 매수로 빌린 돈. repaid: 매도로 갚은 빌린 돈 */
 export type TradeResult = { ok: true; price: number; qty: number; amount: number; pnl?: number; loan?: number; repaid?: number } | { ok: false; reason: TradeFail };
 /** 매수에 쓰는 돈: 현금만, 또는 신용(현금을 먼저 쓰고 모자란 만큼 빌린다) */
@@ -29,6 +31,7 @@ export const CHAPTER_TRADE_RULES: TradeRules = { tradeAtPriceLimit: true, credit
 export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   closed: '장이 닫혀 있어요',
   notListed: '아직 상장되지 않은 종목이에요',
+  delisted: DELISTING_ORDER_BLOCKED,
   badQty: '수량을 다시 확인해 주세요',
   upperLimit: '상한가라 파는 사람이 없어요',
   lowerLimit: '하한가라 사는 사람이 없어요',
@@ -38,7 +41,8 @@ export const TRADE_FAIL_TEXT: Record<TradeFail, string> = {
   noCredit: '신용 한도가 모자라요',
 };
 
-function tradeCheck(world: GameWorld, stock: string, t: GameTime, qty: number, chapterTransition = false): TradeFail | { price: number; upper: number; lower: number } {
+function tradeCheck(a: Account, world: GameWorld, stock: string, t: GameTime, qty: number, chapterTransition = false): TradeFail | { price: number; upper: number; lower: number } {
+  if (isDelisted(world.seed, stock, a.at)) return 'delisted';
   if (!chapterTransition && !isMarketOpen(t.minute)) return 'closed';
   if (!Number.isInteger(qty) || qty <= 0) return 'badQty';
   // 개장 전 장 정리에는 직전 거래일 애프터 종가를 쓴다. 그날 상장됐는지도 함께 확인한다.
@@ -65,7 +69,7 @@ export function buyingPower(a: Account, world: GameWorld, t: GameTime, mode: Pay
 export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string,
   mode: PayMode = 'cash', rules = LEGACY_TRADE_RULES): number {
   sync(a, world, t); // 그날 아침 생활비 등이 빠진 뒤의 현금으로 센다
-  const c = tradeCheck(world, stock, t, 1);
+  const c = tradeCheck(a, world, stock, t, 1);
   if (typeof c === 'string' || (!rules.tradeAtPriceLimit && c.price >= c.upper)) return 0;
   if (mode === 'credit' && !rules.creditPurchase) return 0;
   return Math.max(0, Math.floor(buyingPower(a, world, t, mode) / c.price));
@@ -74,7 +78,7 @@ export function maxBuy(a: Account, world: GameWorld, t: GameTime, stock: string,
 export function buy(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number,
   mode: PayMode = 'cash', rules = LEGACY_TRADE_RULES): TradeResult {
   sync(a, world, t);
-  const c = tradeCheck(world, stock, t, qty);
+  const c = tradeCheck(a, world, stock, t, qty);
   if (typeof c === 'string') return { ok: false, reason: c };
   if (!rules.tradeAtPriceLimit && c.price >= c.upper) return { ok: false, reason: 'upperLimit' };
   if (mode === 'credit' && !rules.creditPurchase) return { ok: false, reason: 'noCredit' };
@@ -111,7 +115,7 @@ export function sellForChapterTransition(a: Account, world: GameWorld, t: GameTi
 function checkedSale(a: Account, world: GameWorld, t: GameTime, stock: string, qty: number,
   rules: TradeRules, chapterTransition: boolean): TradeResult {
   sync(a, world, t);
-  const c = tradeCheck(world, stock, t, qty, chapterTransition);
+  const c = tradeCheck(a, world, stock, t, qty, chapterTransition);
   if (typeof c === 'string') return { ok: false, reason: c };
   if (!rules.tradeAtPriceLimit && c.price <= c.lower) return { ok: false, reason: 'lowerLimit' };
   const h = a.holdings[stock];
@@ -130,11 +134,11 @@ export function repayCredit(a: Account, world: GameWorld, t: GameTime, amount = 
 /**
  * 받은 주식 (친구가 시작했을 때 둘 다 1주, 기획서 7장 "초대"): 받은 때의 값으로 산 것으로 친다.
  * 현금은 나가지 않고, 받은 값만큼은 매매가 아닌 드나듦(flow)이라 그날 손익에 들지 않는다. 그 뒤 오르내림만 누적 수익에 든다.
- * 돌려주는 값은 받은 때의 1주 값. 상장 전 종목이면 받지 않고 0
+ * 돌려주는 값은 받은 때의 1주 값. 거래 대상이 아니면 받지 않고 0
  */
 export function receiveStock(a: Account, world: GameWorld, t: GameTime, stock: string, qty = 1): number {
   sync(a, world, t);
-  if (!world.day(t.day).stocks[stock]) return 0;
+  if (isDelisted(world.seed, stock, a.at) || !world.day(t.day).stocks[stock]) return 0;
   const price = priceOf(world, stock, t);
   const h = a.holdings[stock] ?? { qty: 0, avg: 0 };
   h.avg = (h.avg * h.qty + price * qty) / (h.qty + qty);

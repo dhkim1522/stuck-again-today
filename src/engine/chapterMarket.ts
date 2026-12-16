@@ -9,6 +9,8 @@ import { lifeMarketSeriesEvents } from '../data/lifeMarkets.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from './calendar.ts';
 import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from './checkpoints.ts';
+import { isDelistingMarketSeed } from './delisting.ts';
+import { delistingCompanyReservation, withDelistingEvents } from './delistingEvents.ts';
 import { createEventSource, type EventState } from './events.ts';
 import { attachHistory, HISTORY_DAYS, sampleStocks, type HistoryDay, type MarketHistory } from './marketHistory.ts';
 import { World, type Checkpoint } from './world.ts';
@@ -35,7 +37,7 @@ function resolveChapterMarket(market: ChapterMarket, holidays: typeof HOLIDAYS) 
   checkDate(startDate);
   checkDate(entryDate);
   const series = lifeMarketSeriesEvents(market);
-  const seeded = seed.startsWith('life-v1:');
+  const seeded = seed.startsWith('life-v1:') || seed.startsWith('life-v2:');
   if (seeded && (!series || (holidays !== HOLIDAYS && JSON.stringify(holidays) !== JSON.stringify(HOLIDAYS)))) {
     throw new Error('Chapter market data version mismatch');
   }
@@ -83,11 +85,15 @@ export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, sa
   const { dataVersion } = market;
   const { calendar, entryDay, balanced, scheduled, seeded, sectorOutlook, seededMoodScale, stockMoodHalfLife } = resolveChapterMarket(market, holidays);
   const balance = stockMoodHalfLife === undefined ? CHAPTER_VOLATILITY : { ...CHAPTER_VOLATILITY, stockMoodHalfLife };
+  const delisting = isDelistingMarketSeed(market.seed);
+  const templates = delisting ? EVENTS.filter(event => event.id !== 'delisting') : EVENTS;
+  const events = scheduled
+    ? createEventSource([...templates, ...scheduled.templates], 'barClose', true, scheduled.schedule,
+      seeded ? sectorOutlook : undefined, delisting ? delistingCompanyReservation(market.seed) : undefined)
+    : createEventSource(undefined, 'barClose', balanced);
   const world = new World({
     seed: market.seed, calendar,
-    events: scheduled
-      ? createEventSource([...EVENTS, ...scheduled.templates], 'barClose', true, scheduled.schedule, seeded ? sectorOutlook : undefined)
-      : createEventSource(undefined, 'barClose', balanced),
+    events: delisting ? withDelistingEvents(events, calendar, market.seed) : events,
     balance: seeded ? { ...balance, seeded } : balanced ? balance : undefined,
     ...(seeded && { seededMoodScale }),
   });

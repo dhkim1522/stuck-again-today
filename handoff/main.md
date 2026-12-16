@@ -2,6 +2,8 @@
 
 ## 다음 세션 시작
 
+- [상장폐지와 보유 주식 정산](features/market-delisting.md)을 새 판에 추가했다. 새로운 시장 규칙은 시작할 때 적용한 생성기 버전을 저장·서버 재생·다음 장에서 그대로 사용한다. 다음 순서는 이직·자진 퇴사·전업투자·재취업이다.
+
 - UI 작업은 [공식 디자인 시스템](../docs/design-system/README.md)의 카탈로그와 행동 목록을 확인한다. 새 부품과 새 진입 경로는 같은 변경에서 등록한다. [설치 및 검수 기록](features/design-system.md)
 
 - 2.0 새 게임은 판마다 개별 종목 시세, 첫 기업 소문, 경제 국면과 소개팅 일정을 생성한다. 진행 중인 판은 그 판의 시장과 일정으로 이어 간다. [시장 생성과 검수](features/life-market-runs.md) · [다음 작업 순서](features/life-roadmap-decisions.md)

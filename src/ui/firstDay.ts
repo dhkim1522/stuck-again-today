@@ -24,7 +24,7 @@ export function firstDayRumor(g: Game): NewsEntry | undefined {
   const date = g.world.calendar.dateOf(day);
   const rumor = START_RUMORS[date];
   if (!rumor) return;
-  const seeded = g.world.seed.startsWith('life-v1:');
+  const seeded = g.world.seed.startsWith('life-v1:') || g.world.seed.startsWith('life-v2:');
   const item = g.world.day(day).news.find(e => e.stage === 'rumor' && (seeded
     ? e.stock && e.id === `${date}-fixed-${e.template}:rumor`
     : e.stock === rumor.stock && e.template === rumor.template));

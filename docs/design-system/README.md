@@ -58,7 +58,7 @@ WARDROBE_SHOP_ONLY=1 WARDROBE_SHOTS=out/design-review/shop node tests/character-
 )
 ```
 
-[디자인 워크플로](../../.github/workflows/design.yml)는 PR의 기준과 검사 대상 커밋, 병합 뒤에는 직전 main과 병합 커밋을 같은 환경에서 비교한다. [병합·배포 검사](../../scripts/policy/remote.mjs)는 해당 실행과 작업 성공을 확인한다. 실패하면 GitHub Actions의 `design-review` 자료와 로컬의 `out/design-review/`를 확인한다.
+[디자인 워크플로](../../.github/workflows/design.yml)는 초안에서 정적 검사를 실행한다. 검토 준비 단계에서는 PR의 기준과 검사 대상 커밋, 병합 뒤에는 직전 main과 병합 커밋을 같은 환경에서 비교한다. [병합·배포 검사](../../scripts/policy/remote.mjs)는 해당 실행과 작업 성공을 확인한다. 실패하면 GitHub Actions의 `design-review` 자료와 로컬의 `out/design-review/`를 확인한다.
 
 ### 결과를 읽는 방법
 

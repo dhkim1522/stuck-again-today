@@ -1,0 +1,50 @@
+[
+  {
+    "id": "wardrobe", "title": "내 모습", "component": "CharacterWardrobe", "source": "CharacterWardrobe.tsx",
+    "routes": {"새 게임": "CharacterSetup.tsx", "내 정보": "ChapterMore.tsx", "상점에서 내 모습 열기": "ChapterMore.tsx"},
+    "states": ["기본", "선택", "초점", "비활성"],
+    "differences": ["첫날은 시작할 때 확정", "플레이 중에는 즉시 착용", "상점에서 고른 항목에는 초점만 이동"]
+  },
+  {
+    "id": "confirmation", "title": "취소와 실행", "component": "ConfirmationPanel", "source": "UiChrome.tsx",
+    "routes": {"새로 시작": "App.tsx", "게임 나가기": "ChapterMore.tsx"},
+    "states": ["기본", "초점", "비활성", "처리 중", "오류"],
+    "differences": ["질문과 실행 문구", "나가기의 처리 중 상태와 저장 실패 안내", "취소 후 돌아가는 위치"]
+  },
+  {
+    "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
+    "routes": {"내 주식": "Phone.tsx", "발견": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
+    "states": ["기본", "보유", "미보유", "주문"],
+    "differences": ["연결된 기사", "원래 탭과 목록 위치"]
+  },
+  {
+    "id": "article", "title": "기사 읽기", "component": "EventModal", "source": "EventModal.tsx",
+    "routes": {"속보": "App.tsx", "뉴스에서 다시 읽기": "App.tsx", "지난 소식": "BackView.tsx"},
+    "states": ["기본", "긴 본문", "초점"],
+    "differences": ["기사 데이터", "관련 종목 유무", "닫은 뒤 돌아갈 곳"]
+  },
+  {
+    "id": "article-row", "title": "기사 목록에서 선택", "component": "ArticleRow", "source": "ArticleRow.tsx",
+    "routes": {"뉴스": "NewsTab.tsx", "종목": "StockDetail.tsx", "지난 소식": "BackView.tsx", "기업 발표": "CompanyAnnouncement.tsx"},
+    "states": ["기본", "초점"],
+    "differences": ["제목과 기사 종류", "종목과 시각 표시"]
+  },
+  {
+    "id": "life-choice", "title": "생활 선택", "component": "LifeChoiceActions", "source": "LifeChoiceActions.tsx",
+    "routes": {"생활 카드": "LifeCard.tsx", "소개팅": "BlindDateCard.tsx"},
+    "states": ["기본", "비활성", "초점"],
+    "differences": ["선택에 필요한 시간과 비용", "후속 질문과 확정 기록"]
+  },
+  {
+    "id": "shift", "title": "부업 진행", "component": "ShiftScene", "source": "ShiftScene.tsx",
+    "routes": {"대리운전": "App.tsx", "가게 마감": "App.tsx"},
+    "states": ["시작", "시간 경과", "퇴근"],
+    "differences": ["장면과 효과음", "근무 시간과 보수"]
+  },
+  {
+    "id": "receipt", "title": "부업 정산", "component": "SideJobCompletion", "source": "SideJobCompletion.tsx",
+    "routes": {"대리운전 종료": "App.tsx", "가게 마감 종료": "App.tsx"},
+    "states": ["기본", "확인"],
+    "differences": ["제목과 실제 정산 내역"]
+  }
+]

@@ -22,6 +22,8 @@
     "server:deploy:test": "npm --prefix server run deploy:test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "design:catalog": "vite --host 127.0.0.1 --port 5173 --strictPort --open /tests/design/catalog.html",
+    "test:design": "node scripts/design/tokens.mjs --check && tsc --project tests/design/catalog-tsconfig.json && vitest run tests/ui-*.test.mjs && node tests/design/catalog-check.mjs",
     "test:ui": "npm run --silent test:ui:standards -- --if-base-available && node tests/chapter-ui-layout-check.mjs",
     "test:ui:full": "npm run --silent test:ui:standards -- --if-base-available && node tests/chapter-ui-layout-suite.mjs",
     "test:ui:standards": "node tests/ui-standards-check.mjs",

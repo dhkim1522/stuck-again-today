@@ -1,31 +1,21 @@
-const sharedClasses = new Set([
-  'ui-action', 'ui-icon-button', 'ui-panel', 'ui-tabs', 'ui-filter-button', 'ui-text-button',
-  'ui-header', 'ui-header-title', 'ui-header-actions', 'ui-status-badge', 'ui-empty-state',
-  'btn', 'btns', 'act', 'go', 'sleep', 'hbtn', 'set-confirm',
-]);
+import {
+  isDesignCustomProperty, sharedClasses, sharedComponents, sharedStyles, sharedUtilities,
+  sharedVariants, isSharedComponentSource, uiComponentModules,
+} from './ui-registry.mjs';
 
-const sharedComponents = new Set([
-  'ActionButton', 'ActionLink', 'TextButton', 'SceneActionButton', 'ActionRow', 'Panel',
-  'ConfirmationPanel', 'TabBar', 'TabButton', 'IconButton', 'CompactFilterButton',
-  'PanelHeader', 'StatusBadge', 'EmptyState',
-]);
-
-const chrome = 'src/ui/UiChrome.tsx';
-const sharedStyles = new Set(['src/ui/console-ui.css', 'src/ui/style.css']);
-const sharedDetails = new Set(['icon', 'new', 't11']);
-const sharedVariants = { 'ui-action': ['main'], btn: ['main'], act: ['buy', 'sell', 'ok'] };
 const voidTags = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/;
+const internalLayout = /^(?:display|gap|row-gap|column-gap|flex-(?:direction|wrap|flow)|grid(?:-template(?:-.+)?|-auto-.+|-gap)?|place-(?:content|items)|align-(?:content|items)|justify-(?:content|items)|(?:min-|max-)?(?:width|height|inline-size|block-size)|aspect-ratio)$/;
 const colorProperty = /^(?:--[\w-]+|background(?:-image)?|border(?:-[\w-]+)?|outline(?:-[\w-]+)?|(?:box|text)-shadow|filter|fill|stroke|text-decoration|[\w-]*color)$/;
 const literalColor = /#[0-9a-f]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*(?:[-+.\d]|[\w-]+\s+[-+.\d])/i;
 const colorKeyword = /^(?:transparent|currentcolor|inherit|initial|unset|revert(?:-layer)?|none|context-fill|context-stroke|center|top|bottom|left|right|repeat|space|round|fixed|scroll|local|cover|contain)$/i;
 const literalSize = /(?:\d*\.)?\d+(?:px|r?em|%|[sld]?v(?:w|h|min|max|i|b)|cq(?:w|h|i|b|min|max)|ch|ex|cap|lh|rlh|pt|pc|cm|mm|in|q)(?![\w-])/i;
-const appearance = /^(?:all|font(?:-.+)?|line-height|letter-spacing|white-space|color|fill|stroke|text-.+|background(?:-.+)?|border(?:-.+)?|outline(?:-.+)?|(?:box|text)-shadow|padding(?:-.+)?|opacity|filter|clip-path|appearance|pointer-events|visibility|cursor|content|transform(?:-.+)?|translate|rotate|scale|zoom|backface-visibility|--.+)$/;
+const appearance = /^(?:all|font(?:-.+)?|line-height|letter-spacing|white-space|color|fill|stroke|text-.+|background(?:-.+)?|border(?:-.+)?|outline(?:-.+)?|(?:box|text)-shadow|padding(?:-.+)?|opacity|filter|clip-path|appearance|pointer-events|visibility|cursor|content|transform(?:-.+)?|translate|rotate|scale|zoom|backface-visibility|animation(?:-.+)?|transition(?:-.+)?|touch-action|user-select|word-break|overflow-wrap|--.+)$/;
 const pseudoAppearance = /^(?:display|position|inset(?:-.+)?|top|right|bottom|left|(?:min-|max-)?(?:width|height|inline-size|block-size)|z-index)$/;
 const skipSource = /\/\*[^]*?\*\/|<!--[\s\S]*?-->|(^|[^:\\])\/\/[^\r\n]*/gm;
 const blank = match => match.replace(/[^\r\n]/g, ' ');
 const compact = value => value.trim().replace(/\s+/g, ' ');
 const classesFrom = text => [...text.matchAll(/[\w-]+/g)].map(([name]) => name);
-const propName = value => value.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
+const propName = value => value.startsWith('--') ? value : value.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
 
 function codeOnly(source) {
   return source.replace(/"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\.|[^`\\])*`|\/\*[^]*?\*\/|^\s*\/\/[^\r\n]*/gm, blank);
@@ -282,15 +272,39 @@ function* cssRules(source, path) {
   }
 }
 
-function targetsSharedControl(selector, aliases) {
-  // These selectors test other elements. They do not target the shared element itself.
-  const positive = selector.replace(/:(?:not|has)\((?:[^()]|\([^()]*\))*\)/g, '');
+function cssDeclarations(body) {
+  const declarations = [];
   let depth = 0;
   let start = 0;
-  for (const { 0: token, index } of positive.matchAll(cssTokens)) {
+  for (const { 0: token, index } of (body + ';').matchAll(cssTokens)) {
     if (token === '(' || token === '[') depth++;
     if (token === ')' || token === ']') depth--;
-    if (!depth && (token === '+' || token === '~')) start = index + 1;
+    if (token !== ';' || depth) continue;
+    const match = body.slice(start, index).match(/^(\s*)([\w-]+)\s*:\s*([^]*)$/);
+    if (match) {
+      const [, leading, property, value] = match;
+      declarations.push({
+        property: property.startsWith('--') ? property : property.toLowerCase(),
+        value: compact(value),
+        offset: start + leading.length,
+      });
+    }
+    start = index + 1;
+  }
+  return declarations;
+}
+
+function targetsSharedControl(selector, aliases, direct = false) {
+  // These selectors test other elements. They do not target the shared element itself.
+  const positive = selector.replace(/:(?:not|has)\((?:[^()]|\([^()]*\))*\)/g, '').trim();
+  let depth = 0;
+  let start = 0;
+  const boundaries = direct ? /[+~>\s]/ : /[+~]/;
+  const selectorTokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\[^]|[()[\]+~>\s]/g;
+  for (const { 0: token, index } of positive.matchAll(selectorTokens)) {
+    if (token === '(' || token === '[') depth++;
+    if (token === ')' || token === ']') depth--;
+    if (!depth && boundaries.test(token.at(0)) && token.length === 1) start = index + 1;
   }
   const target = positive.slice(start).trimStart();
   const attributes = [];
@@ -300,8 +314,8 @@ function targetsSharedControl(selector, aliases) {
   });
   const classes = [...elements.matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
   for (const attribute of attributes) {
-    const match = attribute.match(/^\[\s*class\s*(?:~=|=)\s*(['"]?)([\w-]+)\1\s*\]$/);
-    if (match) classes.push(match[2]);
+    const match = attribute.match(/^\[\s*class\s*(~=|=|\^=|\$=|\*=)\s*(?:"([^"]+)"|'([^']+)'|([\w-]+))\s*\]$/i);
+    if (match) classes.push(...(match[2] ?? match[3] ?? match[4]).trim().split(/\s+/));
   }
   return classes.some(name => sharedClasses.has(name) || aliases.has(name)) ||
     /(?:^|[\s>+~,(])button(?=[\s.:[#>),+~]|$)/.test(elements) ||
@@ -312,12 +326,29 @@ function isSharedDefinition(selector) {
   const unscoped = selector.replace(/^#stage(?:\[(?:data-chapter-edition|data-compact)\])*\s+/, '');
   const owner = unscoped.match(/^\.([\w-]+)/)?.[1];
   if (/:(?:has|is|where)\(/.test(unscoped.replace(/:is\((?:\s*\[aria-[^\]]+\]\s*,?)+\)/g, ''))) return false;
-  const states = /\[\s*(?:aria-(?:selected|pressed|current|busy|disabled)|data-(?:tone|density))(?=[\s=\]])[^\]]*\]/g;
+  const states = /\[\s*(?:aria-(?:selected|pressed|current|busy|disabled|expanded)|data-(?:tone|density))(?=[\s=\]])[^\]]*\]/g;
   const structure = unscoped.replace(states, '');
   if (!owner) return /^button(?::|$)/.test(structure) && !/[\s.#>+~[\]]/.test(structure);
   return sharedClasses.has(owner) && !/[#+~[\]]/.test(structure) &&
     [...structure.matchAll(/\.([\w-]+)/g)].every(([, name], index) =>
-      index === 0 || sharedDetails.has(name) || sharedClasses.has(name) || sharedVariants[owner]?.includes(name));
+      index === 0 || sharedUtilities.has(name) || sharedClasses.has(name) || sharedVariants[owner]?.includes(name));
+}
+
+function isSharedStyle(path, selector) {
+  if (sharedStyles.has(path)) return isSharedDefinition(selector);
+  return path === 'src/ui/back-button.css' && /^\.ui-back-button-labeled(?=[:\s]|$)/.test(selector) &&
+    isSharedDefinition(selector);
+}
+
+function isSharedTokenDefinition(path, branches, scoped, property) {
+  if (scoped || !branches.length) return false;
+  return branches.every(branch => {
+    if (isSharedStyle(path, branch)) return true;
+    if (!/^:root$|^#stage(?:\[data-chapter-edition\])?$/.test(branch)) return false;
+    if (path === 'src/ui/style.css') return !/^--(?:ui|reading|stock-row)-/.test(property);
+    if (path === 'src/ui/console-ui.css') return property.startsWith('--ui-');
+    return path === 'src/ui/reading-layout.css' && property.startsWith('--reading-');
+  });
 }
 
 export function scanUI(source, path, styleAliases = new Set()) {
@@ -330,8 +361,11 @@ export function scanUI(source, path, styleAliases = new Set()) {
   };
   if (path.endsWith('.html') || /\.[cm]?[jt]sx?$/.test(path)) {
     const isHtml = path.endsWith('.html');
-    const aliases = new Map(readImports(source).filter(({ specifier }) => /(?:^|\/)UiChrome(?:\.[jt]sx?)?$/.test(specifier))
-      .map(({ local, name }) => [local, name]));
+    const aliases = new Map();
+    for (const { specifier, local, name } of readImports(source)) {
+      const module = specifier.match(/(?:^|\/)(UiChrome|BackButton)(?:\.[jt]sx?)?$/)?.[1];
+      if (module && (name === '*' || Object.hasOwn(uiComponentModules[module], name))) aliases.set(local, name);
+    }
     const bindings = isHtml ? new Map() : localClassNames(source);
     for (const item of findMarkup(source, isHtml)) {
       tags.push(item.name);
@@ -344,7 +378,7 @@ export function scanUI(source, path, styleAliases = new Set()) {
       if (shared) {
         for (const name of [...elementClasses, ...classNames(attrs.get('closeClassName'), bindings)]) classes.add(name);
       }
-      if (path !== chrome) {
+      if (!isSharedComponentSource(path)) {
         for (const name of elementClasses) {
           if (sharedClasses.has(name)) report('shared-class', `${item.name} .${name}`, '공통 부품을 직접 렌더하세요.');
         }
@@ -374,7 +408,8 @@ export function scanUI(source, path, styleAliases = new Set()) {
         if (attribute === 'style') {
           for (const declaration of styleDeclarations(staticValue(raw))) {
             checkStyle(declaration.property, declaration.value, report);
-            if (shared && path !== chrome && appearance.test(declaration.property)) {
+            if (!isSharedComponentSource(path) && (isDesignCustomProperty(declaration.property) ||
+                (shared && (appearance.test(declaration.property) || internalLayout.test(declaration.property))))) {
               report('override', `<${name}> ${declaration.property}: ${declaration.value}`, '공통 부품 내부 스타일을 공통 구현에서 관리하세요.');
             }
           }
@@ -387,7 +422,7 @@ export function scanUI(source, path, styleAliases = new Set()) {
         shapes.push({ kind: 'jsx', scope: name, key: shape.key, line: source.slice(0, item.offset).split('\n').length });
       }
     }
-    if (path !== chrome && !isHtml) {
+    if (!isSharedComponentSource(path) && !isHtml) {
       for (const match of source.matchAll(/\b(?:createElement|jsx|jsxs)\s*\(\s*(['"])(button|dialog)\1/g)) {
         if (/\b(?:createElement|jsx|jsxs)\b/.test(maskedCode(source).slice(match.index, match.index + match[0].length))) {
           const dialog = match[2] === 'dialog';
@@ -404,15 +439,18 @@ export function scanUI(source, path, styleAliases = new Set()) {
     for (const [sheet, start] of rules) {
       for (const { selector, branches, scoped, body, offset: bodyOffset } of cssRules(sheet, path)) {
         const overrideTargets = branches.filter(branch =>
-          targetsSharedControl(branch, styleAliases) && !(sharedStyles.has(path) && !scoped && isSharedDefinition(branch)));
+          targetsSharedControl(branch, styleAliases) && !(!scoped && isSharedStyle(path, branch)));
         const offset = start + bodyOffset;
-        const declarations = styleDeclarations(body);
+        const directTargets = overrideTargets.filter(branch => targetsSharedControl(branch, styleAliases, true));
+        const declarations = cssDeclarations(body);
         for (const { property, value, offset: declarationOffset } of declarations) {
           const report = reportAt(offset + declarationOffset);
           checkStyle(property, value, (rule, detail, message) => report(rule, `${selector} { ${detail} }`, message));
-          if (overrideTargets.length && (appearance.test(property) ||
+          const scopedToken = isDesignCustomProperty(property) && !isSharedTokenDefinition(path, branches, scoped, property);
+          if (scopedToken || (overrideTargets.length && (appearance.test(property) ||
+              (directTargets.length && internalLayout.test(property)) ||
               (property === 'display' && /^none(?:\s*!important)?$/i.test(value)) ||
-              (pseudoAppearance.test(property) && overrideTargets.some(branch => /::|:(?:before|after)\b/.test(branch))))) {
+              (pseudoAppearance.test(property) && overrideTargets.some(branch => /::|:(?:before|after)\b/.test(branch)))))) {
             report('override', `${selector} { ${property}: ${value} }`, '공통 부품 내부 스타일을 공통 구현에서 관리하세요.');
           }
         }

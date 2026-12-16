@@ -9,6 +9,21 @@ const handoff = 'handoff/features/example.md';
 const repo = 'owner/game';
 const evidence = `## 검수 결과\n\n- npm test 통과\n\n## 인수인계\n\n[기능 인수인계](${handoff})\n`;
 const workflow = '.github/workflows/policy.yml';
+const designWorkflow = '.github/workflows/design.yml';
+const older = 'd'.repeat(40);
+const priorHead = 'e'.repeat(40);
+
+const jobs = (...names) => [{ jobs: names.map(name => ({ name, conclusion: 'success' })) }];
+const runsPath = (event, sha) => `actions/runs?event=${event}&head_sha=${sha}&per_page=100`;
+const jobsPath = (id, attempt = 1) => `actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`;
+
+function recordWorkflows(api, sha, ...filenames) {
+  const githubTree = '1'.repeat(39) + sha[0];
+  const workflowsTree = '2'.repeat(39) + sha[0];
+  api.routes.set(`git/trees/${sha}`, { tree: [{ path: '.github', type: 'tree', sha: githubTree }] });
+  api.routes.set(`git/trees/${githubTree}`, { tree: [{ path: 'workflows', type: 'tree', sha: workflowsTree }] });
+  api.routes.set(`git/trees/${workflowsTree}`, { tree: filenames.map(path => ({ path, type: 'blob' })) });
+}
 
 function fixture({ deployed = false } = {}) {
   const api = { repo, calls: [], routes: new Map(), main: deployed ? merged : base, parents: [base, head], status: '' };
@@ -20,7 +35,6 @@ function fixture({ deployed = false } = {}) {
     repository: { full_name: repo }, display_title: 'Policy PR #10', status: 'completed', conclusion: 'success' };
   const pushRun = { id: 20, run_attempt: 1, head_sha: merged, event: 'push', path: `${workflow}@refs/heads/main`,
     repository: { full_name: repo }, head_branch: 'main', status: 'completed', conclusion: 'success' };
-  const jobs = (...names) => [{ jobs: names.map(name => ({ name, conclusion: 'success' })) }];
   const commit = () => ({ sha: merged, parents: api.parents.map(sha => ({ sha })), commit: { tree: { sha: merged } } });
   api.routes.set('git/ref/heads/main', () => ({ object: { sha: api.main } }));
   api.routes.set(`git/commits/${base}`, { tree: { sha: base } });
@@ -46,6 +60,56 @@ function fixture({ deployed = false } = {}) {
   };
   api.git = name => ({ status: api.status, 'rev-parse': merged, 'ls-files': 'H package.json' })[name];
   return { api, pr, prRun, pushRun };
+}
+
+function designFixture({ deployed = false, installed = false } = {}) {
+  const { api, pr, prRun, pushRun } = fixture({ deployed });
+  const changed = api.routes.get('pulls/10/files?per_page=100');
+  changed[0] = { filename: installed ? 'src/ui/Example.tsx' : designWorkflow, status: installed ? 'modified' : 'added' };
+
+  // 이번 PR의 기준 main은 설치 이전의 정책 병합 또는 디자인 검사 도입 병합이다.
+  const priorPr = {
+    ...pr, number: 9, state: 'closed', merged: true, merged_at: '2026-12-15T00:00:00Z',
+    merge_commit_sha: base, head: { sha: priorHead },
+  };
+  const priorPrRun = { ...prRun, id: 9, head_sha: priorHead, display_title: 'Policy PR #9' };
+  const priorPush = { ...pushRun, id: 19, head_sha: base };
+  api.routes.set(`commits/${base}`, {
+    sha: base, parents: [{ sha: older }, { sha: priorHead }], commit: { tree: { sha: base } },
+  });
+  api.routes.set(`git/commits/${older}`, { tree: { sha: older } });
+  api.routes.set(`git/commits/${priorHead}`, { tree: { sha: base } });
+  if (installed) recordWorkflows(api, older, 'policy.yml');
+  else api.routes.set(`git/trees/${older}`, { tree: [] });
+  recordWorkflows(api, base, ...(installed ? ['policy.yml', 'design.yml'] : ['policy.yml']));
+  api.routes.set(`commits/${base}/pulls?per_page=100`, [priorPr]);
+  api.routes.set('pulls/9', priorPr);
+  api.routes.set('pulls/9/files?per_page=100', [
+    { filename: installed ? designWorkflow : workflow, status: 'added' },
+    { filename: handoff, status: 'added' },
+  ]);
+  api.routes.set(`compare/${older}...${priorHead}?per_page=1`, { status: 'ahead', merge_base_commit: { sha: older } });
+  const priorPrRuns = [priorPrRun];
+  const priorPushRuns = [priorPush];
+  api.routes.set(runsPath('pull_request', priorHead), [{ workflow_runs: priorPrRuns }]);
+  api.routes.set(jobsPath(priorPrRun.id), jobs(`Policy #9 ${older} ${priorHead}`, 'Repository tests'));
+  api.routes.set(runsPath('push', base), [{ workflow_runs: priorPushRuns }]);
+  api.routes.set(jobsPath(priorPush.id), jobs('Main merge provenance', 'Repository tests'));
+  const previousDesignPush = { ...priorPush, id: 39, path: designWorkflow };
+  if (installed) {
+    priorPrRuns.push({ ...priorPrRun, id: 29, path: designWorkflow, display_title: 'Design PR #9' });
+    priorPushRuns.push(previousDesignPush);
+    api.routes.set(jobsPath(29), jobs(`Design #9 ${older} ${priorHead}`));
+    api.routes.set(jobsPath(previousDesignPush.id), jobs(`Design main ${base}`));
+  }
+
+  const designPr = { ...prRun, id: 30, path: `${designWorkflow}@refs/pull/10/merge`, display_title: 'Design PR #10' };
+  const designPush = { ...pushRun, id: 40, path: `${designWorkflow}@refs/heads/main` };
+  api.routes.get(runsPath('pull_request', head))[0].workflow_runs.push(designPr);
+  api.routes.get(runsPath('push', merged))[0].workflow_runs.push(designPush);
+  api.routes.set(jobsPath(designPr.id), jobs(`Design #10 ${base} ${head}`));
+  api.routes.set(jobsPath(designPush.id), jobs(`Design main ${merged}`));
+  return { api, changed, designPr, designPush, previousDesignPush };
 }
 
 describe('PR 근거', () => {
@@ -125,5 +189,69 @@ describe('main 푸시와 배포 가드', () => {
     pushRun.status = 'completed';
     pushRun.conclusion = 'failure';
     assert.throws(() => verifyDeployment(api), /Actions가 성공/);
+  });
+});
+
+describe('디자인 검사 가드', () => {
+  it('기존 정책 이력을 유지하면서 도입 PR부터 디자인 검사를 요구한다', () => {
+    const { api, designPr } = designFixture();
+    const correct = designPr.path;
+    designPr.path = '.github/workflows/other-design.yml';
+    assert.throws(() => mergePullRequest(api, 10), /디자인 Actions가 성공/);
+    designPr.path = correct;
+    assert.equal(mergePullRequest(api, 10), merged);
+    assert.deepEqual(api.calls, [[10, head]]);
+  });
+
+  it('최신 시도의 디자인 작업이 동일한 PR, 기준 및 머리 커밋에서 성공해야 한다', () => {
+    const { api, designPr } = designFixture({ installed: true });
+    designPr.display_title = 'Design PR #9';
+    assert.throws(() => mergePullRequest(api, 10), /디자인 Actions가 성공/);
+    designPr.display_title = 'Design PR #10';
+    designPr.head_sha = older;
+    assert.throws(() => mergePullRequest(api, 10), /디자인 Actions가 성공/);
+    designPr.head_sha = head;
+    designPr.run_attempt = 2;
+    api.routes.set(jobsPath(designPr.id, 2), jobs(`Design #10 ${older} ${head}`));
+    assert.throws(() => mergePullRequest(api, 10), /디자인 작업의 성공 기록/);
+    api.routes.set(jobsPath(designPr.id, 2), [{ jobs: [{ name: `Design #10 ${base} ${head}`, conclusion: 'skipped' }] }]);
+    assert.throws(() => mergePullRequest(api, 10), /디자인 작업의 성공 기록/);
+    assert.deepEqual(api.calls, []);
+  });
+
+  it('이미 설치한 검사 워크플로의 수정, 삭제 및 이름 변경을 차단한다', () => {
+    const { api, changed } = designFixture({ installed: true });
+    for (const file of [
+      { filename: designWorkflow, status: 'modified' },
+      { filename: designWorkflow, status: 'removed' },
+      { filename: '.github/workflows/replacement.yml', previous_filename: designWorkflow, status: 'renamed' },
+    ]) {
+      changed[0] = file;
+      assert.throws(() => mergePullRequest(api, 10), /design\.yml 변경/);
+    }
+    assert.deepEqual(api.calls, []);
+  });
+
+  it('현재 main의 디자인 실패는 다음 병합과 후속 푸시 검증을 차단한다', () => {
+    const { api, previousDesignPush } = designFixture({ installed: true });
+    previousDesignPush.conclusion = 'failure';
+    assert.throws(() => mergePullRequest(api, 10), /main .*디자인 Actions가 성공/);
+    assert.deepEqual(api.calls, []);
+
+    const deployed = designFixture({ deployed: true, installed: true });
+    deployed.previousDesignPush.conclusion = 'failure';
+    assert.throws(() => verifyMainPush(deployed.api, base, merged), /main .*디자인 Actions가 성공/);
+  });
+
+  it('도입 PR을 병합한 뒤에도 검수한 main 커밋의 디자인 성공을 확인해야 배포한다', () => {
+    const { api, designPush } = designFixture({ deployed: true });
+    assert.doesNotThrow(() => verifyMainPush(api, base, merged));
+    designPush.head_sha = base;
+    assert.throws(() => verifyDeployment(api), /main .*디자인 Actions가 성공/);
+    designPush.head_sha = merged;
+    api.routes.set(jobsPath(designPush.id), jobs(`Design main ${base}`));
+    assert.throws(() => verifyDeployment(api), /디자인 작업의 성공 기록/);
+    api.routes.set(jobsPath(designPush.id), jobs(`Design main ${merged}`));
+    assert.equal(verifyDeployment(api), merged);
   });
 });

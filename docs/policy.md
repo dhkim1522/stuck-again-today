@@ -4,6 +4,8 @@
 
 ## 처음 열 때
 
+디자인 검사는 [도트 콘솔 디자인 시스템](design-system/README.md)에 따라 실행한다. `policy.yml`과 `design.yml`은 지정한 PR 및 main 커밋의 필수 검사다. 변경된 디자인의 기준은 직접 덮어쓰지 않는다.
+
 신뢰하는 최신 `origin/main`을 기준으로 시작한다. Git, Node.js 22 이상, npm이 필요하다. 병합과 배포에는 해당 비공개 저장소를 읽을 수 있는 GitHub CLI 계정도 필요하다. 회사 계정과 개인 계정을 나눠 쓰는 환경에서는 작업 폴더에서 `gh auth status`와 `gh repo view`로 대상부터 확인한다.
 
 | 상황 | 실행 방법 |
@@ -30,7 +32,7 @@ node "$(git rev-parse --path-format=absolute --git-common-dir)/project-policy/cu
 
 1. 커밋 전에는 스테이징한 파일의 충돌 표시와 UI 변경을 확인한다. 푸시 때는 실제로 올릴 커밋을 검사한다. main에 직접 푸시하지 않는다.
 2. 화면 변경은 [재사용 근거](../handoff/ui-evidence/README.md)를 함께 올린다. 코드 검사로 조작의 의미, 실제 화면 품질과 검수자 신원을 보증할 수 없으므로 독립 검수자가 호출부, CSS와 캡처를 확인한다.
-3. PR 본문의 `## 검수 결과` 아래에 실행한 검사, 결과와 미검증 사항을 남기고, 이 PR에서 변경한 `handoff/features/<기능명>.md`의 Markdown 링크를 넣는다. PR이 최신 main에 기반하고 최종 커밋의 Repository policy가 성공한 뒤 초안 상태를 해제한다. PR 정보나 main이 바뀌면 새 검사를 기다린다.
+3. PR 본문의 `## 검수 결과` 아래에 실행한 검사, 결과와 미검증 사항을 남기고, 이 PR에서 변경한 `handoff/features/<기능명>.md`의 Markdown 링크를 넣는다. PR이 최신 main에 기반하고 최종 커밋의 Repository policy와 Design verification이 모두 성공한 뒤 초안 상태를 해제한다. PR 정보나 main이 바뀌면 새 검사를 기다린다.
 4. `npm run policy:merge -- <PR번호>`로 최종 검사와 병합을 실행한다. main의 후속 검사가 병합 이력, PR과 커밋 일치를 다시 확인한다. 검사 실패·지연·실행 한도 초과 시 원인을 해결하기 전에는 다음 병합이나 배포를 하지 않는다.
 5. 최신 main의 깨끗한 작업 폴더에서 `npm run policy:deploy-check`로 배포 가능 여부만 확인할 수 있다. 공개 2.0은 `npm run deploy:chapters`, 기존 테스트판은 `npm run deploy:test`, 서버는 `npm run server:deploy` 또는 `npm run server:deploy:test`를 사용한다. 실제 배포는 해당 판 변경이 필요할 때만 한다.
 

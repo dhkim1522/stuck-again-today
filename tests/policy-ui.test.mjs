@@ -206,6 +206,34 @@ test('blocks transforms of a shared control while allowing common styles and sur
   assert.match(result.stderr, /Night\.tsx:\d+ \[override\].*scale: 0/);
 });
 
+test('blocks new internal spacing and touch changes while keeping established styles and outer placement', t => {
+  const repo = fixture(t);
+  const css = 'src/ui/night.css';
+  const grandfathered = '.old .ui-disclosure-button { min-height: 38px; }';
+  repo.put(css, grandfathered);
+  const base = repo.commit();
+  repo.put(css, [
+    grandfathered,
+    '.chapter-more .ui-header { margin-inline: 8px; flex: 1; grid-column: 1 / -1; }',
+    '.character-setup { display: grid; gap: 9px; }',
+  ].join('\n'));
+  const allowed = repo.commit();
+  const allowedResult = repo.invoke('check', base, allowed, 'commit');
+  assert.equal(allowedResult.status, 0, allowedResult.stderr);
+  repo.put(css, [
+    grandfathered,
+    '.chapter-more .ui-header { gap: 9px; }',
+    '.character-setup .ui-action { min-height: 36px; }',
+    '.chapter-more { --ui-touch: 36px; }',
+  ].join('\n'));
+  const result = repo.invoke('check', allowed, repo.commit(), 'commit');
+  assert.equal(result.status, 1);
+  for (const expected of ['gap: 9px', 'min-height: 36px', '--ui-touch: 36px']) {
+    assert.ok(result.stderr.split('\n').some(line => line.includes('[override]') && line.includes(expected)), result.stderr);
+  }
+  assert.doesNotMatch(result.stderr, /38px/);
+});
+
 test('checks existing CSS when a shared component adopts a local class', t => {
   const repo = fixture(t);
   const css = 'src/ui/console-ui.css';

@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-16 2.0 판마다 달라지는 시장과 약속
+
+- [PR #254](https://github.com/dhkim1522/stuck-again-today/pull/254) 병합 `b59c832`. 새 게임마다 종목별 시세·첫 소문·여섯 경제 국면과 소개팅 일정을 새로 정한다. 이어하기는 처음 시작한 시장과 확정된 약속을 유지한다. 새 판과 기존 회복판의 최고 순자산은 한 순위표에서 비교한다.
+- [공개 웹 2.0](https://stuck-again-today.dhplay.workers.dev/) `063c8c7f-ecec-4206-935c-1c0b6ea9630c`와 API `0793fae9-07b7-4f57-be35-a06128bd1dc0`을 배포했다. 원격 검사와 공개 첫 거래, 이어하기 및 미등록 주문 재시도를 확인했다. [배포 기록](handoff/features/life-market-release.md) · [개발과 검수](handoff/features/life-market-runs.md)
+
 ## 2026-12-15 2.0 자산 랭킹 로그인 재진입 수정
 
 - [PR #250](https://github.com/dhkim1522/stuck-again-today/pull/250) 병합 0ea8ed3. 랭킹에서 로그인 창을 닫고 바로 다시 누르면 첫 터치에 창이 열린다. 닫은 뒤 인증이 끝나도 취소한 기록은 게시되지 않는다. [수정 전후 화면](handoff/features/ui-approved-release.md#로그인-재진입-수정)

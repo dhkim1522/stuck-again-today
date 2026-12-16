@@ -1,0 +1,224 @@
+diff --git a/src/tools/balance-audit-engine-recovery.ts b/src/tools/balance-audit-engine-recovery.ts
+--- a/src/tools/balance-audit-engine-recovery.ts
++++ b/src/tools/balance-audit-engine-recovery.ts
+@@ -1,3 +1,5 @@
++import { RECOVERY } from '../data/recovery.ts';
++import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
+ import { TIME } from '../data/time.ts';
+ import { livingCosts } from '../engine/account/milestones.ts';
+ import type { LedgerEntry } from '../engine/account/state.ts';
+@@ -7,7 +9,7 @@
+ import { canConfirmRecoveryClose, canTakeRecoveryEvening, completeRecoveryEvening,
+   confirmRecoveryClose, recoveryStatus } from '../engine/recovery.ts';
+ import type { RecoveryAuditOutcome } from './balance-audit-comparison.ts';
+-import { eveningResponse, type ResponseState } from './balance-audit-response.ts';
++import { completeAuditHourlyJob, eveningResponse, hourly, type ResponseState } from './balance-audit-response.ts';
+
+ export type ChapterRecovery = Omit<RecoveryAuditOutcome, 'finalPhase'>;
+ export interface RecoveryAudit {
+@@ -52,13 +54,18 @@
+   sync(account, world, at);
+   const cashBefore = account.cash;
+   const settlementBefore = account.days.at(-1);
+-  const receipt = completeRecoveryEvening(account, world, at, deadline, action);
++  const receipt = hourly && action === 'shopShift'
++    ? completeAuditHourlyJob(account, world, at, deadline, action)
++    : completeRecoveryEvening(account, world, at, deadline, action);
+   if (!receipt) throw new Error(`Eligible evening activity was rejected on ${world.calendar.dateOf(at.day)}`);
+   sync(account, world, receipt.to);
+   const minutes = receipt.to.minute - at.minute;
+-  if (receipt.to.day !== at.day || minutes !== (action === 'shopShift' ? 120 : 30) ||
+-      receipt.cash !== (action === 'shopShift' ? 80_000 : 0) || account.cash - cashBefore !== receipt.cash ||
+-      account.days.at(-1) !== settlementBefore) {
++  const expectedMinutes = action === 'budgetWeek' ? RECOVERY.budgetMinutes :
++    hourly ? SIDE_JOB_WAGES.closingMinute - at.minute : RECOVERY.shiftMinutes;
++  const expectedCash = action === 'budgetWeek' ? 0 :
++    hourly ? Math.floor(expectedMinutes / 60) * SIDE_JOB_WAGES.hourlyPay : RECOVERY.shiftPay;
++  if (receipt.to.day !== at.day || minutes !== expectedMinutes || receipt.cash !== expectedCash ||
++      account.cash - cashBefore !== receipt.cash || account.days.at(-1) !== settlementBefore) {
+     throw new Error(`Unbalanced evening activity on ${world.calendar.dateOf(at.day)}`);
+   }
+   return { ...receipt, minutes };
+diff --git a/src/tools/balance-audit-recovery.ts b/src/tools/balance-audit-recovery.ts
+--- a/src/tools/balance-audit-recovery.ts
++++ b/src/tools/balance-audit-recovery.ts
+@@ -56,6 +56,10 @@
+   writeFileSync(resolve(directory, 'runs.json'), JSON.stringify(results));
+   writeFileSync(resolve(directory, 'summary.json'), JSON.stringify({
+     ...metadata, seedPrefix: SEED_PREFIX, simulations: results.length,
++    wages: process.env.AUDIT_WAGES === 'fixed' ? 'fixed' : 'hourly',
++    workStart: process.env.AUDIT_START === '20:04' ? 'after ordinary evening activities, no earlier than 20:04' :
++      process.env.AUDIT_START === 'earliest' ? 'after ordinary evening activities, no earlier than 20:00' : '22:00',
++    responsePolicyFilter: process.env.AUDIT_RESPONSE_FILTER,
+     strategies: summarizeBalance(results), responses: summarizeResponses(results),
+     method: {
+       assignment: 'Seed indices 0, 1, 2 modulo 3 receive sell, income, hold across every strategy and market path.',
+diff --git a/src/tools/balance-audit-response.ts b/src/tools/balance-audit-response.ts
+--- a/src/tools/balance-audit-response.ts
++++ b/src/tools/balance-audit-response.ts
+@@ -1,7 +1,23 @@
++import { SIDE_JOB_WAGES } from '../data/sideJobWages.ts';
++import type { SideJobKind } from '../data/sideJobs.ts';
++import { canStartHourlyJob, completeHourlyJob } from '../engine/hourlySideJob.ts';
+ import { TIME } from '../data/time.ts';
+ import type { GameTime } from '../engine/clock.ts';
+ import { canTakeDesignatedDrive, completeDesignatedDrive } from '../engine/designatedDriver.ts';
+ import { CHAPTER_TRADE_RULES, portfolio, sell, sync, type Account, type GameWorld } from '../engine/player.ts';
++
++export const hourly = process.env.AUDIT_WAGES !== 'fixed';
++
++export function completeAuditHourlyJob(account: Account, world: GameWorld, at: GameTime, deadline: GameTime, kind: SideJobKind) {
++  const minutes = SIDE_JOB_WAGES.closingMinute - at.minute;
++  const elapsedMs = minutes * (1_000 / SIDE_JOB_WAGES.gameMinutesPerSecond);
++  const receipt = completeHourlyJob(account, world, at, deadline, kind, elapsedMs);
++  if (!receipt || receipt.to.day !== at.day || receipt.to.minute !== SIDE_JOB_WAGES.closingMinute ||
++      receipt.minutes !== minutes || receipt.cash !== Math.floor(minutes / 60) * SIDE_JOB_WAGES.hourlyPay) {
++    throw new Error(`Hourly ${kind} receipt disagreed with full-hours-to-midnight on day ${at.day}`);
++  }
++  return receipt;
++}
+
+ export const RESPONSE_POLICIES = ['sell', 'income', 'hold'] as const;
+ export type ResponsePolicy = typeof RESPONSE_POLICIES[number];
+@@ -58,13 +74,16 @@
+ }
+
+ export function eveningResponse(account: Account, world: GameWorld, at: GameTime, deadline: GameTime, response: ResponseState) {
+-  if (account.cash >= 0 || !canTakeDesignatedDrive(account, at, deadline)) return;
++  const canDrive = hourly ? canStartHourlyJob(account, world, at, deadline, 'designatedDrive')
++    : canTakeDesignatedDrive(account, at, deadline);
++  if (account.cash >= 0 || !canDrive) return;
+   const stats = response.stats;
+   stats.incomeOpportunityDays++;
+   if (response.policy !== 'income') return;
+
+   sync(account, world, at);
+-  const receipt = completeDesignatedDrive(account, at, deadline);
++  const receipt = hourly ? completeAuditHourlyJob(account, world, at, deadline, 'designatedDrive')
++    : completeDesignatedDrive(account, at, deadline);
+   if (!receipt) return;
+   sync(account, world, receipt.to);
+   stats.incomeDays++;
+diff --git a/src/tools/balance-audit.ts b/src/tools/balance-audit.ts
+--- a/src/tools/balance-audit.ts
++++ b/src/tools/balance-audit.ts
+@@ -26,6 +26,9 @@
+   type Strategy, type StrategyState } from './balance-audit-strategies.ts';
+
+ const LATE_CHECK = 22 * 60;
++const workStart = process.env.AUDIT_START;
++const earlyWork = workStart === 'earliest' || workStart === '20:04';
++const workNotBefore = workStart === '20:04' ? TIME.afterClose + 4 : TIME.afterClose;
+ const TENSION_DRAWDOWN = 0.20;
+
+ interface Wealth {
+@@ -71,7 +74,9 @@
+ type CardMonth = { income: number; expense: number };
+ function chapterStats(startCash: number) {
+   return {
+-    wealth: wealthFrom(startCash), tradeDays: 0, orders: 0, shares: 0, turnover: 0, rejectedOrders: 0,
++    wealth: wealthFrom(startCash),
++    work: { days: 0, zeroPayDays: 0, minutes: 0, cash: 0, longestStreak: 0, lastDay: -2, starts: {} as Record<string, number> },
++    tradeDays: 0, orders: 0, shares: 0, turnover: 0, rejectedOrders: 0,
+     wantedCashBlocked: 0, sameDayNewsOrders: 0, missedTradingWindows: 0,
+     days: 0, holdingDays: 0, negativeCashDays: 0, nonPositiveNetDays: 0, noBuyingPowerDays: 0,
+     negativeCashSettlements: 0, nonPositiveNetSettlements: 0,
+@@ -85,6 +90,7 @@
+ type ChapterStats = ReturnType<typeof chapterStats>;
+ interface ChapterResult extends ChapterStats {
+   age: number;
++  bankruptcyDates: { date: string; tradingDaysLeft: number }[];
+   marketVersion: string;
+   startDate: string;
+   endDate: string;
+@@ -112,6 +118,7 @@
+   chapters: ChapterResult[];
+   wealth: Wealth;
+   progress: ChapterProgress;
++  workStreak: number;
+   stats: ChapterStats;
+   tradeState: StrategyState;
+   stories: StoryState;
+@@ -162,7 +169,7 @@
+   const progress = createChapterProgress(`${strategy}/${decisionSeed}`, { market, age, target: 0 }, account);
+   progress.facts = [];
+   return {
+-    strategy, decisionSeed, progress, wealth: wealthFrom(account.cash), stats: chapterStats(account.cash), chapters: [],
++    strategy, decisionSeed, progress, workStreak: 0, wealth: wealthFrom(account.cash), stats: chapterStats(account.cash), chapters: [],
+     tradeState: startStrategy(strategy, Rng.of(decisionSeed, STRATEGIES[strategy].cashControl, age, 'allocation'),
+       world.listedOn(market.entryDate), account.startDay),
+     stories: { ids: [], facts: [], offered: new Set() }, storyPlanDirty: true, ownedWardrobe: [],
+@@ -184,6 +191,7 @@
+   let netNonPositive = false;
+   const ordersBefore = stats.orders;
+   let soldForLiving = false;
++  let worked = false;
+   const observe = (at: GameTime) => {
+     const net = portfolio(account, world, at).total;
+     cashNegative ||= account.cash < 0;
+@@ -259,6 +267,9 @@
+       continue;
+     }
+     if (action.kind === 'response' && account.cash >= 0) continue;
++    if (earlyWork && action.kind === 'bed' && day < deadline.day && response?.policy === 'income' && account.cash < 0) {
++      continue;
++    }
+     at = { day, minute: Math.max(at.minute, action.minute) };
+     syncAndObserve(at);
+     if (action.kind === 'card') {
+@@ -326,14 +337,30 @@
+     // Use the evening once planned activities have finished. A weekend commitment
+     // that already carried the player into the next morning leaves no call tonight.
+     if (at.day === day) {
+-      const from = { day, minute: Math.max(at.minute, bedtime) };
++      const from = { day, minute: Math.max(at.minute, account.at.minute,
++        earlyWork && response.policy === 'income' ? workNotBefore : bedtime) };
+       const receipt = recovery ? recoveryEveningResponse(account, world, from, deadline, response)
+         : eveningResponse(account, world, from, deadline, response);
+       if (receipt) {
+         stats.activityMinutes += receipt.minutes;
+         observe(receipt.to);
++        if (!account.retired || response.policy === 'income') {
++          const work = stats.work;
++          work.days++;
++          work.zeroPayDays += Number(receipt.cash === 0);
++          work.cash += receipt.cash;
++          work.minutes += receipt.minutes;
++          work.starts[from.minute] = (work.starts[from.minute] ?? 0) + 1;
++          worked = true;
++        }
+       }
+     }
++  }
++  if (worked) {
++    const work = stats.work;
++    if (day !== work.lastDay + 1) run.workStreak = 0;
++    work.lastDay = day;
++    work.longestStreak = Math.max(work.longestStreak, ++run.workStreak);
+   }
+   stats.days++;
+   stats.holdingDays += Number(record.holdings.length > 0);
+@@ -388,7 +415,10 @@
+     throw new Error(`Unbalanced cash replay for ${progress.runId} at ${age}`);
+   }
+   run.chapters.push({
+-    ...stats, age, marketVersion: progress.market.dataVersion, startDate: progress.market.entryDate, endDate: date,
++    ...stats, age,
++    bankruptcyDates: (next.account.recovery?.events ?? []).filter(e => e.kind === 'bankrupt' && e.age === age)
++      .map(e => ({ date: e.date, tradingDaysLeft: deadline.day - world.calendar.indexOf(e.date) })),
++    marketVersion: progress.market.dataVersion, startDate: progress.market.entryDate, endDate: date,
+     startCash: progress.startCash, endCash: quote.cashAfter,
+     growth: progress.startCash > 0 ? quote.cashAfter / progress.startCash - 1 : null,
+     investmentProfit, lifeCashFlow,
+@@ -453,6 +483,11 @@
+   const runs = Array.from({ length: decisionSeeds }, (_, index) => {
+     const seedIndex = index + seedOffset;
+     const policy = responses ? responsePolicy(seedIndex) : undefined;
++    const filter = process.env.AUDIT_RESPONSE_FILTER;
++    if (filter !== undefined && filter !== 'sell' && filter !== 'income' && filter !== 'hold') {
++      throw new Error('Invalid AUDIT_RESPONSE_FILTER');
++    }
++    if (filter !== undefined && policy !== filter) return [];
+     return STRATEGY_IDS.map(strategy => freshRun(strategy, `${seedPrefix}/${seedIndex}`, market, opened.world, policy));
+   }).flat();
+   let priorDays = 0;

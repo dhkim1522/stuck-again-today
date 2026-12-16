@@ -1,5 +1,5 @@
 name: Repository policy
-run-name: "${{ github.event_name == 'pull_request' && format('Policy PR #{0}', github.event.pull_request.number) || format('Policy main {0}', github.sha) }}"
+run-name: "${{ github.event_name == 'push' && format('Policy main {0}', github.sha) || github.event.pull_request.draft && format('Policy draft PR #{0}', github.event.pull_request.number) || format('Policy PR #{0}', github.event.pull_request.number) }}"
 
 on:
   pull_request:
@@ -7,6 +7,11 @@ on:
     types: [opened, reopened, synchronize, edited, ready_for_review]
   push:
     branches: [main]
+
+# A new head supersedes work for the same PR, base and review mode. Body edits and main have independent runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('pr-{0}-{1}-{2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 permissions:
   contents: read
@@ -25,17 +30,26 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Compare the exact PR revision with main
+      - name: Check the PR base and head before running checks
+        id: revisions
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
-          test "$(git rev-parse refs/remotes/origin/main)" = "$BASE_SHA"
-          git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+          if [[ "$(git rev-parse refs/remotes/origin/main)" != "$BASE_SHA" ]] || ! git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"; then
+            echo '::error::PR is behind main. Update the branch to the latest main and rerun checks.'
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check PR evidence and repository policy
+        id: policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
           trusted="$RUNNER_TEMP/policy-base"
           mkdir "$trusted"
           if git cat-file -e "$BASE_SHA:scripts/policy/local.mjs"; then
@@ -48,6 +62,22 @@ jobs:
           fi
           node "$trusted/scripts/policy/remote.mjs" pr-evidence "$BASE_SHA" "$HEAD_SHA"
           node "$trusted/scripts/policy/local.mjs" check --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Summarize the PR policy check
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REVISIONS: ${{ steps.revisions.conclusion }}
+          POLICY: ${{ steps.policy.conclusion }}
+        run: |
+          {
+            echo '### PR policy'
+            printf 'Base `%s` · Head `%s`\n\n' "$BASE_SHA" "$HEAD_SHA"
+            printf -- '- Current base and exact head: %s\n- PR evidence and repository policy: %s\n' "$REVISIONS" "$POLICY"
+            if [[ "$POLICY" != success ]]; then
+              echo '- Repository tests wait for a successful PR policy check.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   main-provenance:
     if: github.event_name == 'push'
@@ -80,11 +110,17 @@ jobs:
           node "$trusted/scripts/policy/remote.mjs" main-push "$BASE_SHA" "$HEAD_SHA"
 
   repository-tests:
-    name: Repository tests
+    name: "${{ github.event.pull_request.draft && 'Repository draft tests' || 'Repository tests' }}"
+    needs: pull-request-policy
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.pull-request-policy.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      MODE: ${{ github.event_name == 'push' && 'main' || github.event.pull_request.draft && 'draft' || 'ready' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,33 +130,79 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Identify documentation-only changes
+      - name: Identify the test scope
         id: scope
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude)handoff/**' ':(exclude,glob)**/*.md' && code=false || code=true
-          git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- server src/engine src/data && server_flow=false || server_flow=true
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "server_flow=$server_flow" >> "$GITHUB_OUTPUT"
+          changed() {
+            local status=0
+            git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$@" || status=$?
+            case "$status" in
+              0) echo false ;;
+              1) echo true ;;
+              *) return "$status" ;;
+            esac
+          }
+
+          code=$(changed . ':(exclude)handoff/**' ':(exclude,glob)**/*.md')
+          server_flow=$(changed server src/engine src/data ':(exclude,glob)**/*.md')
+          server_checks=$code
+          if [[ "$MODE" == draft ]]; then
+            server_checks=$(changed server src/engine src/data src/net src/ui/Account.tsx src/ui/SaveRecords.tsx src/ui/chapterAccount.ts src/ui/socialServer.ts ':(exclude,glob)**/*.md')
+          fi
+          {
+            echo "code=$code"
+            echo "server_checks=$server_checks"
+            echo "server_flow=$server_flow"
+          } >> "$GITHUB_OUTPUT"
       - name: Install locked dependencies
         if: steps.scope.outputs.code == 'true'
-        run: |
-          npm ci --ignore-scripts
-          npm --prefix server ci --ignore-scripts
-      - name: Type-check and run repository tests
+        run: npm ci --ignore-scripts
+      - name: Install locked server dependencies
+        if: steps.scope.outputs.server_checks == 'true'
+        run: npm --prefix server ci --ignore-scripts
+      - name: Run application type and static checks
+        id: static
         if: steps.scope.outputs.code == 'true'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           npm run prepare:chapter-markets
           npm run typecheck
-          npm test
           npm run test:ui:standards -- --base "$BASE_SHA"
+          node --test tests/policy-*.test.mjs
+      - name: Run application tests related to the draft change
+        id: related
+        if: env.MODE == 'draft' && steps.scope.outputs.code == 'true'
+        run: npm test -- --changed "$BASE_SHA" --passWithNoTests
+      - name: Run the complete application test suite
+        id: full
+        if: env.MODE != 'draft' && steps.scope.outputs.code == 'true'
+        run: npm test
+      - name: Run server type and unit checks
+        id: server
+        if: steps.scope.outputs.server_checks == 'true'
+        run: |
           npm --prefix server run typecheck
           npm --prefix server test
-          node --test tests/policy-*.test.mjs
       - name: Run the server flow for server and shared game code changes
+        id: flow
         if: github.event_name == 'pull_request' && steps.scope.outputs.server_flow == 'true'
         run: npm --prefix server run flow
+      - name: Summarize repository checks
+        if: ${{ !cancelled() }}
+        env:
+          CODE: ${{ steps.scope.outputs.code }}
+          STATIC: ${{ steps.static.conclusion }}
+          RELATED: ${{ steps.related.conclusion }}
+          FULL: ${{ steps.full.conclusion }}
+          SERVER: ${{ steps.server.conclusion }}
+          FLOW: ${{ steps.flow.conclusion }}
+        run: |
+          {
+            printf '### Repository checks (%s)\n\n' "$MODE"
+            printf 'Base `%s` · Head `%s`\n\n' "$BASE_SHA" "$HEAD_SHA"
+            if [[ "$CODE" == false ]]; then
+              echo 'Only Markdown or handoff documentation changed.'
+            fi
+            printf -- '- Types, UI standards, and policy tests: %s\n' "$STATIC"
+            printf -- '- Related application tests: %s\n- Full application tests: %s\n' "$RELATED" "$FULL"
+            printf -- '- Server types and unit tests: %s\n- Server flow: %s\n' "$SERVER" "$FLOW"
+          } >> "$GITHUB_STEP_SUMMARY"

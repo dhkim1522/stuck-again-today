@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
+import { withChapterFixtureSeed } from './lib/chapter-fixture.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 
@@ -150,7 +151,8 @@ try {
       const { beginChapter } = await import('/src/ui/chapterPlay.ts');
       const { loadChapter } = await import('/src/ui/chapterStore.ts');
       const { tick, touch, save } = await import('/src/ui/game.ts');
-      const started = await beginChapter('결산 검수', null, reason => { throw new Error(reason); }, true);
+      const started = await (${withChapterFixtureSeed})(() =>
+        beginChapter('결산 검수', null, reason => { throw new Error(reason); }, true));
       if (!started.ok) throw new Error(started.reason);
       const { game } = started.session;
       game.account.firstDayDinner = false;

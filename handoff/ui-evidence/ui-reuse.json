@@ -1,0 +1,153 @@
+{
+  "author": "ui-reuse-dev",
+  "changes": {
+    "src/ui/Account.tsx": "0538fbdbde82d02bc0cc418bcb18d5e3260ce75a",
+    "src/ui/App.tsx": "f6b84e1ca3ba99fb791bbbcbf20d34eee79555ae",
+    "src/ui/BlindDateCard.tsx": "019214599bb1562c728bc5941629fbcfc5f6055f",
+    "src/ui/ChapterMore.tsx": "80c84eae6813dfdbfffdd9bc90720ff5a8b17f95",
+    "src/ui/ConfirmationDialog.tsx": "528f9abfd058ea4ff5cde1856ec4a7cc36a93536",
+    "src/ui/EmploymentPanel.tsx": "fa2c2f26707212071a944665d3a1759ef657a1d3",
+    "src/ui/ForkCard.tsx": "0352f1f569911bfd33566f051c3d924e84d3798b",
+    "src/ui/Friends.tsx": "c7de6acdca177ed24c9c61498c00c66cf09145e0",
+    "src/ui/LifeCard.tsx": "ebdd117c8c794ecf3b94d49acf42762b63c36a9d",
+    "src/ui/LifeChoiceDialog.tsx": "9fc4ca43516b467c2a22c5e648c410e14f208f81",
+    "src/ui/Settings.tsx": "4130491e40a0fafa74ec5440eaaa5cbe8e15edac",
+    "src/ui/UiChrome.tsx": "62a40b6438001ec4878fe157c0915fffb03910db",
+    "src/ui/WeekendPlaceCard.tsx": "8dbe013fc31a05d0f560e923c3efe0291c3ba57f"
+  },
+  "actions": [
+    {
+      "action": "로비의 새로 시작과 메뉴의 나가기, 퇴사 및 구판의 로그아웃·친구 확인 창",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/ChapterMore.tsx",
+        "src/ui/EmploymentPanel.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/Friends.tsx",
+        "src/ui/UiChrome.tsx",
+        "src/ui/ConfirmationDialog.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "name": "ConfirmationDialog",
+        "path": "src/ui/ConfirmationDialog.tsx"
+      },
+      "callers": [
+        "src/ui/App.tsx",
+        "src/ui/ChapterMore.tsx",
+        "src/ui/EmploymentPanel.tsx",
+        "src/ui/Settings.tsx",
+        "src/ui/Friends.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-reuse/before/resign.png",
+          "after": "docs/screens/game-2.0/ui-reuse/after/resign.png",
+          "conditions": "Chrome 320×568 기본 배율. 같은 45세 재직자의 내 정보 → 직업 → 퇴사 직후."
+        }
+      ],
+      "review": {
+        "reviewer": "reusekeys",
+        "record": "handoff/features/ui-reuse.md#독립-검수",
+        "result": "pass",
+        "steps": "로비 → 새로 시작, 설정 → 게임 나가기, 내 정보 → 직업 → 퇴사에서 취소와 실행, 처리 중 입력 및 복귀를 확인했다.",
+        "observed": "ConfirmationDialog가 공통 ConfirmationPanel과 settings.css, console-ui.css를 사용한다. 최초 취소 초점과 두 버튼 순환을 확인했다. 구판 로그아웃·차단·친구 끊기의 취소 후 원래 버튼으로 복귀했다. 퇴사 취소는 급여를 유지하고 다시 열어 확정하면 다음 거래일에 반영됐다."
+      }
+    },
+    {
+      "action": "생활 카드, 소개팅·면접 연락과 자산 갈림길에서 선택하기",
+      "files": [
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/ForkCard.tsx",
+        "src/ui/LifeChoiceDialog.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "name": "LifeChoiceDialog",
+        "path": "src/ui/LifeChoiceDialog.tsx"
+      },
+      "callers": [
+        "src/ui/LifeCard.tsx",
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/ForkCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-reuse/before/interview.png",
+          "after": "docs/screens/game-2.0/ui-reuse/after/interview.png",
+          "conditions": "Chrome 320×568 기본 배율. 같은 29세, 지원 다음 날의 첫 면접 연락을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "reuseqa",
+        "record": "handoff/features/ui-reuse.md#독립-검수",
+        "result": "pass",
+        "steps": "일반 생활과 소개팅, 지원 다음 날 면접 연락을 열고 닫은 뒤 일정으로 돌아가 선택했다.",
+        "observed": "LifeChoiceDialog가 Panel과 PanelHeader, event-layout.css와 reading-layout.css를 공유한다. LifeChoiceActions에서 시간·비용 및 거절을 확인하고 면접에 한 시간씩 사용했다."
+      }
+    },
+    {
+      "action": "주말 일정과 활동, 집·공원·경마장 행 선택",
+      "files": [
+        "src/ui/WeekendPlaceCard.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "name": "WeekendPlaceCard",
+        "path": "src/ui/WeekendPlaceCard.tsx"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-reuse/before/weekend-work.png",
+          "after": "docs/screens/game-2.0/ui-reuse/after/weekend-work.png",
+          "conditions": "Chrome 320×568 기본 배율. 같은 29세 첫 주말 출근 선택 전, 집·공원·경마장 포함."
+        }
+      ],
+      "review": {
+        "reviewer": "reuseqa",
+        "record": "handoff/features/ui-reuse.md#독립-검수",
+        "result": "pass",
+        "steps": "주말에 장소 선택을 열고 출근을 선택해 저장과 복귀를 확인했다. 경마장에서 뒤로 가기로 돌아왔다.",
+        "observed": "WeekendPlaceCard 내부 WeekendPlaceButton가 ActionButton과 weekend-place.css를 사용한다. 조건부 비용과 시간, 저장 중 비활성, 경마장 복귀와 다음 거래일 진행을 확인했다."
+      }
+    },
+    {
+      "action": "계정 가입과 복구에서 새 비밀번호 입력하기",
+      "files": [
+        "src/ui/Account.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "name": "AccountFlow",
+        "path": "src/ui/Account.tsx"
+      },
+      "callers": [
+        "src/ui/ChapterRanking.tsx",
+        "src/ui/Friends.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-reuse/before/320-signup-id.png",
+          "after": "docs/screens/game-2.0/ui-reuse/after/320-signup-id.png",
+          "conditions": "Chrome 320×568 기본 배율. 간단 가입의 아이디 오류와 비활성 제출 버튼."
+        },
+        {
+          "before": "docs/screens/game-2.0/ui-reuse/before/320-reset-id.png",
+          "after": "docs/screens/game-2.0/ui-reuse/after/320-reset-id.png",
+          "conditions": "Chrome 320×568 기본 배율. 복구 화면의 아이디 오류와 비활성 제출 버튼."
+        }
+      ],
+      "review": {
+        "reviewer": "reuseqa",
+        "record": "handoff/features/ui-reuse.md#독립-검수",
+        "result": "pass",
+        "steps": "자산 랭킹 → 로그인에서 간단 가입과 복구를 각각 열어 입력 오류와 제출, 뒤로 가기를 확인했다.",
+        "observed": "AccountFlow의 가입·재설정이 같은 NewPasswordField와 friends.css 입력 스타일을 쓴다. 아이디 오류에 제출이 막히고 새 비밀번호 자동 완성과 로그인 복귀가 유지됐다."
+      }
+    }
+  ]
+}

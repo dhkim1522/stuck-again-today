@@ -12,6 +12,7 @@ import type { CardShown } from '../engine/player.ts';
 import type { NewsEntry } from './news.ts';
 import { TEST_TOOLS, devFlags, save, saveData, type Game } from './game.ts';
 import { cloudRecords, onCloudRecords } from './cloud.ts';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { SaveRecords } from './SaveRecords.tsx';
 import { track } from './metrics.ts';
 import { useCloser, useLeave } from './motion.ts';
@@ -25,7 +26,7 @@ import { social } from './social.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
 import { useSocial } from './Friends.tsx';
 import { TestPane } from './TestPanel.tsx';
-import { ActionButton, ActionLink, ActionRow, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
+import { ActionButton, ActionLink, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import './settings.css';
 
 const TAB_NAME: Record<SetTab, string> = { game: '게임', sound: '소리', record: '계정', test: '테스트 도구' };
@@ -308,6 +309,7 @@ function devRecord(game: Game, t: GameTime): string {
 
 function AccountPane({ game, inspect, onInspect }: { game: Game; inspect: RefObject<HTMLButtonElement | null>; onInspect?: () => void }) {
   const [asking, setAsking] = useState(() => devFlags.includes('logout'));
+  const logoutButton = useRef<HTMLButtonElement>(null);
   const me = social.me();
   const stage = document.getElementById('stage');
   const leave = () => {
@@ -321,7 +323,7 @@ function AccountPane({ game, inspect, onInspect }: { game: Game; inspect: RefObj
       {me ? (
         <div className="rec acct">
           <span className="t11">계정 · {me.name}</span>
-          <ActionButton onClick={() => setAsking(true)}>
+          <ActionButton ref={logoutButton} onClick={() => setAsking(true)}>
             로그아웃
           </ActionButton>
         </div>
@@ -338,37 +340,15 @@ function AccountPane({ game, inspect, onInspect }: { game: Game; inspect: RefObj
         me &&
         stage &&
         createPortal(
-          <Confirm id="logout-ttl" title="로그아웃할까요?" yes="로그아웃" onNo={() => setAsking(false)} onYes={leave}>
-            이 기기의 기록은 남아요.
-          </Confirm>,
+          <ConfirmationDialog legacy still={devFlags.includes('still')} idPrefix="logout-ttl"
+            title="로그아웃할까요?" description="이 기기의 기록은 남아요."
+            cancel={{ label: '그만두기', onClick: () => {
+              setAsking(false);
+              logoutButton.current?.focus({ preventScroll: true });
+            } }}
+            confirm={{ label: '로그아웃', onClick: leave }} />,
           stage,
         )}
     </section>
-  );
-}
-
-/** 확인 창(로그아웃, 친구 끊기·차단): 폰 모달과 같은 틀로 창 위에 뜬다. 무엇이 어떻게 되는지 한두 줄 적어 둔다 */
-export function Confirm({ id, title, yes, children, onNo, onYes }: { id: string; title: string; yes: string; children: ReactNode; onNo: () => void; onYes: () => void }) {
-  const no = useRef<HTMLButtonElement>(null);
-  useEffect(() => no.current?.focus({ preventScroll: true }), []);
-  const [leaving, close] = useLeave(onNo);
-  return (
-    <div className={`event-layer set-layer${leaving ? ' out' : ''}${devFlags.includes('still') ? ' still' : ''}`}>
-      <div className="scrim" onClick={() => close()} />
-      <Panel className="modal set-confirm" role="dialog" aria-modal="true" aria-labelledby={id}>
-        <span className="t14 title" id={id}>
-          {title}
-        </span>
-        <span className="t9 sub txt">{children}</span>
-        <ActionRow>
-          <ActionButton ref={no} onClick={() => close()}>
-            그만두기
-          </ActionButton>
-          <ActionButton variant="primary" onClick={onYes}>
-            {yes}
-          </ActionButton>
-        </ActionRow>
-      </Panel>
-    </div>
   );
 }

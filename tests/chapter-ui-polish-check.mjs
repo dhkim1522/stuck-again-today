@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { createServer, preview } from 'vite';
+import { withChapterFixtureSeed } from './lib/chapter-fixture.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
 
 const { BASE, UX_BUILD, UX_SHOTS, CHROME_PORT } = process.env;
@@ -356,7 +357,8 @@ try {
     const { tick, touch, save } = await import('/src/ui/game.ts');
     const { recentNews } = await import('/src/ui/news.ts');
     const { COWORKER_DINNER_MINUTE } = await import('/src/data/lifeCards.ts');
-    const result = await beginChapter('화면 검수', null, reason => { throw new Error(reason); }, true);
+    const result = await (${withChapterFixtureSeed})(() =>
+      beginChapter('화면 검수', null, reason => { throw new Error(reason); }, true));
     if (!result.ok) throw new Error(result.reason);
     const { game } = result.session;
     const lifeAt = { day: game.account.startDay, minute: COWORKER_DINNER_MINUTE };

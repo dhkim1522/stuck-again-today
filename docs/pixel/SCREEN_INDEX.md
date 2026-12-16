@@ -20,7 +20,7 @@
 | 주식 열기 | 목록·상세. 내 주식·발견·뉴스 → 종목·기사 → 원래 탭 | `Phone.tsx` · `StockList.tsx` · `NewsTab.tsx` · `ArticleRow.tsx` | `investment-readability.css` · `article-row.css` |
 | 종목과 주문 | 상세·확인·결과. 차트 → 주문 → 체결 또는 거절, 신용과 상환 | `StockDetail.tsx` · `StockChart.tsx` · `CreditView.tsx` | `stock-chart.css` · `broker-trade.css` |
 | 기업 발표와 속보 | 알림·이벤트. 발표 표식·상단 배너 → 기사·종목 | `AnnouncementMarker.tsx` · `CompanyAnnouncement.tsx` · `EventModal.tsx` | `company-announcement.css` · `event-layout.css` |
-| 인생 선택 | 이벤트. 사연·시간·비용 → 선택 → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` | `life-choice.css` · `lifeContinuity.css` |
+| 인생 선택 | 이벤트. 사연·시간·비용 → 선택 → 후속 이야기 | `BlindDateCard.tsx` · `LifeCard.tsx` · `ForkCard.tsx` · `ChoiceDuration.tsx` · `LifeChoiceActions.tsx` · `LifeChoiceDialog.tsx` | `life-choice.css` · `lifeContinuity.css` |
 | 오늘의 생활 | 목록·상세·결과. 부업 시작 또는 절약 적용 | `EveningLife.tsx` | `evening-life.css` |
 | 대리운전과 가게 마감 | 진행·결과. 경과 시간 → 퇴근 또는 자정 → 정산 | `ShiftScene.tsx` · `SideJobCompletion.tsx` | `shift-scene.css` · `side-job-completion.css` |
 | 주말 | 이벤트·진행·결과. 장소 선택, 경마 관전·베팅, 복귀 | `WeekendPlaceCard.tsx` · `WeekendRace.tsx` | `weekend-place.css` · `weekend-race.css` |
@@ -31,7 +31,7 @@
 | 계정·기록과 알림 권한 | 상세·확인. 인증·복구, 저장본 비교, 허용 여부 | `Account.tsx` · `SaveRecords.tsx` · `NotifyAsk.tsx` | 설정과 공통 창 |
 | 친구와 초대 보상 | 목록·이벤트·진행·결과. 친구, 보상 카드, 복권 | `Friends.tsx` · `JoinCard.tsx` · `Lottery.tsx` | `friends.css` |
 | 개발용 조작 | 목록·상세. 테스트판 상태와 재현 도구 | `TestPanel.tsx` | 설정과 공통 창 |
-| 공통 표현 | 패널·버튼·탭·확인 창·빈 상태·아이콘 | `UiChrome.tsx` · `BackButton.tsx` · `art.tsx` | `style.css` · `console-ui.css` · `console-dialogs.css` · `back-button.css` · `fontSubsets.css` |
+| 공통 표현 | 패널·버튼·탭·확인 창·빈 상태·아이콘 | `UiChrome.tsx` · `ConfirmationDialog.tsx` · `BackButton.tsx` · `art.tsx` | `style.css` · `console-ui.css` · `console-dialogs.css` · `back-button.css` · `fontSubsets.css` |
 
 ## 재사용 순서
 
@@ -39,5 +39,5 @@
 
 1. 같은 플레이 행동을 찾고 [유형별 캡처](SCREEN_PATTERNS.md)를 연다. 같은 정보와 조작 순서를 유지한다.
 2. 기존 기능을 확장할 수 있으면 해당 화면에 데이터나 선택지만 추가한다. 예를 들어 새 부업은 두 부업이 공유하는 진행·정산 화면을 쓴다.
-3. 공통 조작은 [UiChrome](../../src/ui/UiChrome.tsx)에서 고른다. 두 가지 답 중 하나를 고르는 일반 확인은 `ConfirmationPanel`을 쓴다. 수량 입력이나 구매 후 잔액 같은 별도 판단이 필요한 거래는 기존 주문·구매 상세 구조를 따른다.
+3. 공통 조작은 [UiChrome](../../src/ui/UiChrome.tsx)에서 고른다. 두 가지 답 중 하나를 고르는 일반 확인은 [ConfirmationDialog](../../src/ui/ConfirmationDialog.tsx)를 사용한다. 내부의 `ConfirmationPanel`과 키보드 처리를 화면마다 따로 조합하지 않는다. 수량 입력이나 구매 후 잔액 같은 별도 판단이 필요한 거래는 기존 주문·구매 상세 구조를 따른다.
 4. 별도 연출이 필요한 경마 같은 콘텐츠도 닫기, 포커스 복귀, 결과 표시 규칙을 공유한다. [변경 검수 방법](UI_RULES.md#화면-변경-검수)을 따른다.

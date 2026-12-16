@@ -22,6 +22,8 @@ export const uiChromeComponents = Object.freeze({
 export const uiComponentModules = {
   UiChrome: uiChromeComponents,
   BackButton: { BackButton: ['ui-back-button-labeled'] },
+  ConfirmationDialog: { ConfirmationDialog: ['exit-layer', 'exit-confirm'] },
+  LifeChoiceDialog: { LifeChoiceDialog: ['life-choice-dialog', 'fork-modal'] },
 };
 
 const componentSources = new Set(Object.keys(uiComponentModules).map(name => `src/ui/${name}.tsx`));

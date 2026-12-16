@@ -228,6 +228,12 @@ async function shop(base, directory, width, report, candidate) {
   const pages = '.sheet.open nav[aria-label="주식 메뉴"]';
   const current = `${pages} [aria-current="page"]`;
   await ready(current);
+  const stockTab = await browser.eval(`[...document.querySelectorAll('${pages} button')]
+    .map(button => button.textContent.trim()).find(name => name === '종목' || name === '발견')`);
+  assert.ok(stockTab, '기준·후보의 종목 목록 탭');
+  const defaultTab = stockTab === '종목' ? '종목' : '내 주식';
+  assert.equal(await browser.eval(`${locate(current)}.textContent.trim()`), defaultTab);
+  await tap(`${pages} button`, '내 주식');
   const brokerFilters = '.sheet.open [aria-label="종목 범위"] .ui-filter-button';
   await ready(brokerFilters);
   report.stock = await filters(brokerFilters);
@@ -235,7 +241,7 @@ async function shop(base, directory, width, report, candidate) {
   await browser.eval(`${locate(current)}.focus()`);
   await key('ArrowRight');
   assert.equal(await browser.eval(`${locate(current)}.textContent.trim()`), '내 주식');
-  await tap(`${pages} button`, '발견');
+  await tap(`${pages} button`, stockTab);
   const search = '.discover-list:not([hidden]) input[type="search"]';
   await tap(search);
   await browser.send('Input.insertText', { text: '존재하지않는종목' });

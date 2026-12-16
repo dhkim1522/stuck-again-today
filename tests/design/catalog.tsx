@@ -27,7 +27,7 @@ const sections = [
 type ConfirmationState = 'closed' | 'ready' | 'saving' | 'failed' | 'legacy';
 
 function Catalog() {
-  const [tab, setTab] = useState('내 주식');
+  const [tab, setTab] = useState('종목');
   const [filter, setFilter] = useState('보유');
   const [expanded, setExpanded] = useState(false);
   const [hudPressed, setHudPressed] = useState(false);
@@ -126,11 +126,11 @@ function Catalog() {
         <section id="selection" aria-labelledby="selection-title" className="catalog-section">
           <h2 id="selection-title">선택</h2>
           <TabBar className="chapter-more-tabs" data-specimen="TabBar" aria-label="증권">
-            {['내 주식', '발견', '주문'].map((name, index) =>
+            {['종목', '내 주식', '주문'].map((name, index) =>
               <TabButton data-specimen={index === 0 ? 'TabButton' : undefined} key={name} id={`sample-tab-${index}`}
                 aria-controls={`sample-panel-${index}`} disabled={index === 2} selected={tab === name} onClick={() => setTab(name)}>{name}</TabButton>)}
           </TabBar>
-          {['내 주식', '발견', '주문'].map((name, index) =>
+          {['종목', '내 주식', '주문'].map((name, index) =>
             <div key={name} id={`sample-panel-${index}`} role="tabpanel" aria-labelledby={`sample-tab-${index}`} hidden={name !== tab}>{name}</div>)}
           <div role="group" aria-label="종목 필터" className="ui-filter-group" data-specimen="CompactFilterButton">
             {['보유', '관심', '전체'].map(name =>
@@ -148,7 +148,7 @@ function Catalog() {
               <PanelHeader title="뉴스" icon="news" onClose={() => setResult('뉴스 닫기')} />
             </div>
             <div data-specimen="EmptyState">
-              <EmptyState icon="chart" title="보유 종목 없음" action={{ label: '발견으로', onClick: () => setResult('발견으로') }} />
+              <EmptyState icon="chart" title="보유 종목 없음" action={{ label: '종목 보기', onClick: () => setResult('종목 보기') }} />
             </div>
           </Panel>
           <div className="catalog-controls" data-specimen="StatusBadge">

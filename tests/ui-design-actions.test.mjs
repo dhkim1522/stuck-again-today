@@ -23,7 +23,7 @@ const requiredScenarios = {
     states: ['기본', '초점', '비활성', '처리 중', '오류'],
   },
   'stock-detail': {
-    routes: ['내 주식', '발견', '기사 관련 종목'],
+    routes: ['내 주식', '종목', '기사 관련 종목'],
     states: ['기본', '보유', '미보유', '주문'],
   },
   article: {

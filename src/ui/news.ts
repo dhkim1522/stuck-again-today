@@ -6,10 +6,10 @@ import type { NewsItem } from '../engine/events.ts';
 import { historyDay } from '../engine/marketHistory.ts';
 import { epochDayToDate, dateToEpochDay } from '../engine/calendar.ts';
 import type { GameWorld } from '../engine/player.ts';
-import { dateLabel, pct } from './format.ts';
+import { calendarDateTime, dateLabel, pct } from './format.ts';
 import { world as legacyWorld } from './game.ts';
 import { quote, stockOf } from './market.ts';
-import { publishedDayNews } from './marketNews.ts';
+import { isChapterArticleVisible, publishedDayNews } from './marketNews.ts';
 import { primaryNewsStock } from './newsImpact.ts';
 
 /** 소식과, 그 소식이 주가에 반영된 거래일 (주말 소식은 다음 개장일) */
@@ -45,25 +45,25 @@ export function newsDuringChoice(from: GameTime, to: GameTime, world = legacyWor
 }
 
 /** 최근 거래일 days일치 소식을 날짜별로 (새것이 위) */
-export function recentNews(t: GameTime, days = 5, world = legacyWorld): { label: string; date: string; items: NewsEntry[] }[] {
+export function recentNews(
+  t: GameTime, days = 5, world = legacyWorld, chapterDate?: string,
+): { label: string; date: string; items: NewsEntry[] }[] {
   const all: NewsEntry[] = [];
   for (let n = t.day; n >= Math.max(0, t.day - days + 1); n--) all.push(...shownOn(n, t, world));
-  const today = world.calendar.dateOf(t.day);
-  // 26:00 같은 자정 넘김은 다음 날짜로 친다
-  const realDate = (e: NewsEntry) => (e.item.minute >= 1440 ? epochDayToDate(dateToEpochDay(e.item.date) + 1) : e.item.date);
-  const nowDate = t.minute >= 1440 ? epochDayToDate(dateToEpochDay(today) + 1) : today;
-  const yesterday = epochDayToDate(dateToEpochDay(nowDate) - 1);
+  const now = calendarDateTime(world.calendar.dateOf(t.day), t.minute);
+  const yesterday = epochDayToDate(dateToEpochDay(now.date) - 1);
   const groups = new Map<string, NewsEntry[]>();
   for (const e of all) {
-    const d = realDate(e);
-    groups.set(d, [...(groups.get(d) ?? []), e]);
+    if (chapterDate && !isChapterArticleVisible(e.item, chapterDate, now)) continue;
+    const { date } = calendarDateTime(e.item.date, e.item.minute);
+    groups.set(date, [...(groups.get(date) ?? []), e]);
   }
   return [...groups.entries()]
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .map(([date, items]) => ({
       date,
-      label: date === nowDate ? '오늘' : date === yesterday ? '어제' : dateLabel(date),
-      items: items.sort((a, b) => (a.item.date === b.item.date ? b.item.minute - a.item.minute : a.item.date < b.item.date ? 1 : -1)),
+      label: date === now.date ? '오늘' : date === yesterday ? '어제' : dateLabel(date),
+      items: items.sort((a, b) => calendarDateTime(b.item.date, b.item.minute).minute - calendarDateTime(a.item.date, a.item.minute).minute),
     }));
 }
 

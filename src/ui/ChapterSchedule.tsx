@@ -11,7 +11,7 @@ import { stockOf } from './market.ts';
 import type { NewsEntry } from './news.ts';
 import { EmptyState } from './UiChrome.tsx';
 import { scheduledLifeEvents } from './scheduledLifeEvents.ts';
-import { announcementSource, missedAnnouncements, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
+import { announcementSource, publicationDateTime, publicationTime, scheduledAnnouncements } from './scheduledCompanyNews.ts';
 
 type Appointment = ReturnType<typeof dailyAttention>['appointments'][number] |
   ReturnType<typeof dailyAttention>['upcomingAppointments'][number];
@@ -39,12 +39,11 @@ function AppointmentRow({ item, isToday }: { item: Appointment; isToday?: boolea
   );
 }
 
-export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, onStock, onLife }: {
+export function ChapterSchedule({ game, t, stories, onArticle, onStock, onLife }: {
   game: Game;
   t: GameTime;
   stories: OngoingStory[];
-  readInSchedule: readonly string[];
-  onArticle(entry: NewsEntry, missed?: boolean): void;
+  onArticle(entry: NewsEntry): void;
   onStock(stock: string): void;
   onLife(key: string): void;
 }) {
@@ -58,8 +57,7 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
     following: [...Object.keys(game.account.holdings), ...game.account.watch],
     publicOnDate: true,
   });
-  const missed = missedAnnouncements(game.world, game.seen, t, readInSchedule);
-  const shownArticleIds = new Set(missed.map(({ item }) => item.id));
+  const shownArticleIds = new Set<string>();
   const rows = announcements.map(({ schedule, result }) => {
     const { date, minute } = result ? publicationTime(result) : schedule.scheduled;
     const subject = stockOf(schedule.stock).name;
@@ -98,15 +96,14 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
     });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.minute - b.minute);
-  const todayRows = rows.filter(({ date }) => date <= today);
+  const todayRows = rows.filter(({ date }) => date === today);
   const upcomingRows = rows.filter(({ date }) => date > today);
-  const headlineArticle = headline?.entry && !shownArticleIds.has(headline.entry.item.id)
-    ? <li><AnnouncementArticle entry={headline.entry} onOpen={entry => onArticle(entry)} /></li>
+  const headlineArticle = headline && !shownArticleIds.has(headline.item.id)
+    ? <li><AnnouncementArticle entry={headline} onOpen={onArticle} /></li>
     : null;
-  const headlineText = headline && !headline.entry ? headline.text : null;
-  const hasToday = todayRows.length > 0 || Boolean(headlineArticle || headlineText);
+  const hasToday = todayRows.length > 0 || Boolean(headlineArticle);
 
-  if (!lifeEvents.length && !hasToday && !missed.length && !upcomingRows.length) {
+  if (!lifeEvents.length && !hasToday && !upcomingRows.length) {
     return <section className="chapter-schedule"><EmptyState icon="calendar" title="일정 없음" /></section>;
   }
 
@@ -144,37 +141,21 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
           </ul>
         </>
       )}
-      {(!lifeEvents.length || hasToday) && (
+      {hasToday && (
         <>
           <h2>오늘 <time dateTime={today}>{dateLabel(today)}</time></h2>
-          {(todayRows.length > 0 || headlineArticle) && (
-            <ul className="chapter-schedule-list">
-              {todayRows.map(({ row }) => row)}
-              {headlineArticle}
-            </ul>
-          )}
-          {headlineText && <p className="chapter-schedule-headline">{headlineText}</p>}
-          {!hasToday && <EmptyState icon="calendar" title="오늘 일정 없음" />}
-        </>
-      )}
-      {missed.length > 0 && (
-        <>
-          <h2>놓친 발표</h2>
-          <ul className="chapter-schedule-list chapter-schedule-missed">
-            {missed.map(entry => (
-              <li key={entry.item.id}>
-                <AnnouncementArticle entry={entry}
-                  confirmation={readInSchedule.includes(entry.item.id) ? 'read' : 'unread'}
-                  onOpen={entry => onArticle(entry, true)} />
-              </li>
-            ))}
+          <ul className="chapter-schedule-list">
+            {todayRows.map(({ row }) => row)}
+            {headlineArticle}
           </ul>
         </>
       )}
-      <h2>다가오는 일정</h2>
-      {upcomingRows.length ? (
-        <ul className="chapter-schedule-list">{upcomingRows.map(({ row }) => row)}</ul>
-      ) : <EmptyState icon="calendar" title="예정된 일정 없음" />}
+      {upcomingRows.length > 0 && (
+        <>
+          <h2>다가오는 일정</h2>
+          <ul className="chapter-schedule-list">{upcomingRows.map(({ row }) => row)}</ul>
+        </>
+      )}
     </section>
   );
 }

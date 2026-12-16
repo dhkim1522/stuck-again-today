@@ -25,15 +25,14 @@ export function AnnouncementPending({ schedule, subject, showSource, minutesLeft
   return <div className="company-announcement">{pending}</div>;
 }
 
-export function AnnouncementArticle({ entry, confirmation, onOpen }: {
+export function AnnouncementArticle({ entry, onOpen }: {
   entry: NewsEntry;
-  confirmation?: 'unread' | 'read';
   onOpen(entry: NewsEntry, trigger: HTMLButtonElement): void;
 }) {
   const publication = publicationTime(entry);
   return (
     <ArticleRow id={entry.item.id} title={entry.item.title} tag={entry.item.tag}
-      when={publicationLabel(publication)} dateTime={publicationDateTime(publication)} confirmation={confirmation}
+      when={publicationLabel(publication)} dateTime={publicationDateTime(publication)}
       onClick={event => onOpen(entry, event.currentTarget)} />
   );
 }

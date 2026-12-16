@@ -52,7 +52,7 @@ describe('공통 화면 부품', () => {
     ));
     const nav = renderToStaticMarkup(createElement(TabBar, { mode: 'navigation' },
       createElement(TabButton, { mode: 'page', selected: true, children: '뉴스' }),
-      createElement(TabButton, { mode: 'page', selected: false, children: '발견' }),
+      createElement(TabButton, { mode: 'page', selected: false, children: '종목' }),
     ));
     const toggle = renderToStaticMarkup(createElement(CompactFilterButton, { selected: false, children: '전체' }));
 
@@ -69,9 +69,9 @@ describe('공통 화면 부품', () => {
     expect(render('l')).toBe(back);
     expect(back).toMatch(/<svg width="18" height="18" viewBox="0 0 24 24" class="icon custom-icon" aria-hidden="true" data-on="undefined">/);
     expect(render('more')).toContain('stroke-width="3"');
-    for (const name of ['gear', 'messages'] as const) {
+    for (const name of ['gear', 'messages', 'building'] as const) {
       const source = readFileSync(new URL(`../assets/ui-icons/${name}.svg`, import.meta.url), 'utf8');
-      const path = source.match(/<path d="[^"]+"/)?.[0];
+      const path = source.match(/\bd="[^"]+"/)?.[0];
       expect(path).toBeDefined();
       expect(render(name)).toContain(path);
     }

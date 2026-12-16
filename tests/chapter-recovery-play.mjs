@@ -747,7 +747,7 @@ async function passTime(clock, minute) {
 
 async function openStock(stock) {
   if (!await browser.eval(exists('.sheet.open .tabs'))) await tap(assetStrip);
-  await tap('.sheet.open .tabs button', '발견');
+  await tap('.sheet.open .tabs button', '종목');
   const list = '.discover-list:not([hidden])';
   await tap(list + ' input[type="search"]');
   await browser.send('Input.insertText', { text: stock.name });

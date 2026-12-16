@@ -7,7 +7,7 @@ import { buy, CHAPTER_TRADE_RULES, dailyRecord, loadAccount, newAccount, sell, s
 import { gameCalendarDate } from './format.ts';
 import { publishedDayNews } from './marketNews.ts';
 import {
-  announcementSource, intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, missedAnnouncements, nextPublicAnnouncement, publicationLabel, publicationTime,
+  announcementSource, intradayAnnouncementResult, intradayCompanyNewsBody, minutesToAnnouncement, nextPublicAnnouncement, publicationLabel, publicationTime,
   scheduledAnnouncements, scheduledNotice, scheduledResult,
 } from './scheduledCompanyNews.ts';
 
@@ -101,60 +101,38 @@ const delivery = 'baedal-iyo';
 const deliveryNoticeId = '2026-01-14-c0:rumor';
 const deliveryResultId = '2026-01-14-c0:miss';
 
-describe('일정에서 놓친 공식 발표', () => {
-  const includesResult = (
-    market: typeof world, date: string, minute: number, id = deliveryResultId, seen: string[] = [], readInSchedule: string[] = [],
-  ) => missedAnnouncements(market, seen, { day: market.calendar.indexOf(date), minute }, readInSchedule)
-    .some(entry => entry.item.id === id);
+describe('일정의 공식 발표 날짜', () => {
+  const publicScope = { publicOnDate: true };
 
-  it('금요일 23:59에는 오늘, 토요일 00:00부터 월요일까지는 놓친 발표에 나온다', () => {
+  it('금요일 발표는 자정 전에만 일정에 나오고 월요일에 다시 나타나지 않는다', () => {
     const friday = world.calendar.indexOf('2026-01-16');
-    expect(gameCalendarDate(world.calendar, { day: friday, minute: 1439.99 })).toBe('2026-01-16');
+    const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);
+    const resultsAt = (day: number, minute: number) =>
+      scheduledAnnouncements(world, [deliveryNoticeId], { day, minute }, publicScope)
+        .map(announcement => announcement.result);
+    expect(resultsAt(friday, 1439)).toContainEqual(result);
     expect(gameCalendarDate(world.calendar, { day: friday, minute: 1440 })).toBe('2026-01-17');
-    expect(gameCalendarDate(world.calendar, { day: friday, minute: 1445 })).toBe('2026-01-17');
-    expect(gameCalendarDate(world.calendar, { day: friday + 1, minute: 420 })).toBe('2026-01-19');
-    for (const [date, minute, expected] of [
-      ['2026-01-16', 861, false],
-      ['2026-01-16', 1439, false],
-      ['2026-01-16', 1440, true],
-      ['2026-01-16', 1445, true],
-      ['2026-01-19', 420, true],
-      ['2026-01-19', 1439, true],
-      ['2026-01-19', 1440, false],
-      ['2026-01-20', 420, false],
-    ] as const) {
-      expect(includesResult(world, date, minute), `${date} ${minute}`).toBe(expected);
-    }
-    expect(includesResult(world, '2026-01-19', 420, deliveryNoticeId)).toBe(false);
+    expect(resultsAt(friday, 1440)).not.toContainEqual(result);
+    expect(resultsAt(friday + 1, 420)).not.toContainEqual(result);
   });
 
-  it('예고 기사만 읽었다면 결과를 남기고, 이번 메뉴에서 읽은 결과는 메뉴를 닫을 때 정리한다', () => {
-    expect(includesResult(world, '2026-01-19', 420, deliveryResultId, [deliveryNoticeId])).toBe(true);
-    expect(includesResult(world, '2026-01-19', 420, deliveryResultId, [deliveryResultId])).toBe(false);
-    expect(includesResult(world, '2026-01-19', 420, deliveryResultId, [deliveryResultId], [deliveryResultId])).toBe(true);
-    expect(includesResult(world, '2026-01-20', 420, deliveryResultId, [deliveryResultId], [deliveryResultId])).toBe(false);
-  });
-
-  it('00:26 공시의 달력 날짜를 기준으로 오늘과 놓친 발표를 나눈다', () => {
-    const id = result.item.id;
+  it('00:26 공시의 달력 날짜가 끝날 때 결과가 일정에서 빠진다', () => {
+    const resultsAt = (at: typeof publish) => scheduledAnnouncements(world, seen, at, publicScope).map(announcement => announcement.result);
     expect(publicationTime(result)).toEqual({ date: '2026-01-15', minute: 26 });
-    expect(includesResult(world, '2026-01-14', 1465, id)).toBe(false);
-    expect(includesResult(world, '2026-01-14', 1466, id)).toBe(false);
-    expect(includesResult(world, '2026-01-15', 420, id)).toBe(false);
-    expect(includesResult(world, '2026-01-15', 1440, id)).toBe(true);
-    expect(includesResult(world, '2026-01-16', 420, id)).toBe(true);
-    expect(includesResult(world, '2026-01-19', 420, id)).toBe(false);
+    expect(resultsAt(beforePublish)).not.toContainEqual(result);
+    expect(resultsAt(publish)).toContainEqual(result);
+    expect(resultsAt(morning)).toContainEqual(result);
+    expect(resultsAt({ day: morning.day, minute: 1440 })).not.toContainEqual(result);
   });
 
-  it('평일 휴장까지 이어지면 직전 거래일 날짜의 결과를 다음 플레이 아침까지 보관한다', () => {
-    const id = '2026-05-30-c1:beat';
-    const last = world.calendar.indexOf('2026-06-02');
-    expect(world.calendar.indexOf('2026-06-03')).toBe(-1);
-    expect(world.calendar.indexOf('2026-06-04')).toBe(last + 1);
-    expect(gameCalendarDate(world.calendar, { day: last, minute: 1440 })).toBe('2026-06-03');
-    expect(includesResult(world, '2026-06-02', 1440, id)).toBe(true);
-    expect(includesResult(world, '2026-06-04', 420, id)).toBe(true);
-    expect(includesResult(world, '2026-06-05', 420, id)).toBe(false);
+  it('장 시작일보다 먼저 공개된 예고도 아직 발표될 일정의 근거로 쓴다', () => {
+    const stockScope = { stock: delivery };
+    const fridayMorning = { day: world.calendar.indexOf('2026-01-16'), minute: 420 };
+    const [announcement] = scheduledAnnouncements(world, [], fridayMorning, stockScope);
+    expect(announcement).toMatchObject({
+      schedule: { notice: { id: deliveryNoticeId, date: '2026-01-14' }, scheduled: { date: '2026-01-16', minute: 862 } },
+    });
+    expect(announcement?.result).toBeUndefined();
   });
 });
 

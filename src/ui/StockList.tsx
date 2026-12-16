@@ -241,7 +241,7 @@ export function MineList({
         }) : (
           <EmptyState icon={filter === 'hold' ? 'bag' : 'star'}
             title={filter === 'hold' ? '보유 종목 없음' : '관심 종목 없음'}
-            action={{ label: '발견으로', onClick: onDiscover }} />
+            action={{ label: chapterEdition ? '종목 보기' : '발견으로', onClick: onDiscover }} />
         )}
       </div>
     </div>

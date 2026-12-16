@@ -52,7 +52,7 @@ const ICON_ASSET_NAMES = [
   'chart', 'news', 'find', 'star', 'bag', 'back', 'arrow', 'x', 'share', 'image', 'download',
   'l', 'r', 'plus', 'check', 'gear', 'info', 'fast-forward', 'warning', 'person', 'calendar',
   'notebook', 'messages', 'chevron-down', 'crown', 'medal', 'more', 'menu', 'wrench',
-  'radio', 'receipt', 'wallet', 'lock', 'message', 'ticket', 'fingerprint', 'star-on',
+  'radio', 'receipt', 'wallet', 'lock', 'message', 'ticket', 'fingerprint', 'star-on', 'building',
 ] as const;
 
 type IconAssetName = typeof ICON_ASSET_NAMES[number];

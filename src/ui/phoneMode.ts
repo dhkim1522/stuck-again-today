@@ -19,3 +19,22 @@ export function saveOpen(v: boolean): void {
     // 기억하지 못해도 이번 판에는 적용된다
   }
 }
+
+export type PhoneTab = 'mine' | 'discover' | 'news';
+
+export function loadPhoneTab(runId: string): PhoneTab | undefined {
+  try {
+    const tab = localStorage.getItem(preferenceKey(`phone-tab:${runId}`));
+    if (tab === 'mine' || tab === 'discover' || tab === 'news') return tab;
+  } catch {
+    // 브라우저 저장을 읽을 수 없으면 기본 탭으로 연다.
+  }
+}
+
+export function savePhoneTab(runId: string, tab: PhoneTab): void {
+  try {
+    localStorage.setItem(preferenceKey(`phone-tab:${runId}`), tab);
+  } catch {
+    // 브라우저 저장을 쓸 수 없어도 열린 판에서는 탭을 유지한다.
+  }
+}

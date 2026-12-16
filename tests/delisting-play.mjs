@@ -149,7 +149,8 @@ async function resume(url, saved, elapsed = 0) {
 
 async function showDetail(name) {
   await tap('.chapter-phone button.peek-row');
-  await tap('.sheet.open .stock-row', name);
+  await tap(menu, '내 주식');
+  await tap('.mine-list .stock-row', name);
   await waitFor(`${content(`${detail} .nm .t11b`)} === ${JSON.stringify(name)}`);
 }
 
@@ -278,6 +279,7 @@ async function play(url, data) {
   await resume(url, nextFixture);
   await clockAt(nextAt.minute);
   await tap('.chapter-phone button.peek-row');
+  await tap(menu, '내 주식');
   assert.equal(await page.eval(`${content('.mine-list')}.includes(${JSON.stringify(name)})`), false);
   await tap('.mine-list-controls button', '관심 1');
   const watched = await page.eval(content('.mine-list .stock-row'));
@@ -289,10 +291,10 @@ async function play(url, data) {
   assert.equal(await page.eval(`${content(detail + ' .acts button')} === '거래 종료' && ${select(detail + ' .acts button')}?.disabled`), true);
   await capture('stock-after-close');
   await tap(`${detail} [aria-label="종목 목록으로"]`);
-  await tap(menu, '발견');
+  await tap(menu, '종목');
   await tap('.discover-list input');
   await page.send('Input.insertText', { text: name });
-  await waitFor(`${content('.discover-list')}?.includes('검색 결과 없음')`, '폐지 종목은 발견 검색에서 제외');
+  await waitFor(`${content('.discover-list')}?.includes('검색 결과 없음')`, '폐지 종목은 종목 검색에서 제외');
   await tap(menu, '뉴스');
   await tap(newsRow(exit.id));
   await readHeadline(exit);

@@ -5,7 +5,7 @@
     "src/ui/StockChart.tsx": "25eb19dfd156884804fc7aeabda05bc13744a6e5",
     "src/ui/StockDetail.tsx": "6c5b9c5e4aeaee4c32efed531b150f60a5c5a453",
     "src/ui/StockList.tsx": "2edd900c1f2555a42783dfdbe62a6bbf1543b6f5",
-    "src/ui/chapterPlay.ts": "5a0dbacf33c135a94c093bda36a440a58d351385"
+    "src/ui/chapterPlay.ts": "75ff57973d3221973b78c5bdf925edf0862fa3af"
   },
   "actions": [
     {

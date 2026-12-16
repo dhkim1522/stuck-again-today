@@ -3,7 +3,7 @@ import { DEFAULT_WARDROBE } from '../data/characterAppearance.ts';
 import { firstMarket, lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
 import { COMPARISON_STOCK, SHAREHOLDER_STOCK, SHAREHOLDER_TEMPLATE, shareholderDates } from '../data/shareholderStory.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
-import { chapterCursor, createChapterProgress, restoreChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { createChapterProgress, restoreChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { delistedAt } from '../engine/delisting.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { enrollLife } from '../net/lifeVerification.ts';
@@ -85,18 +85,35 @@ it('서버 시드로 저장하고 첫 기사와 매수 단가를 복원한 뒤 �
   expect(arrival.stage.world.seed).toBe(markets[1]!.seed);
 });
 
-it('서버 연결이 없으면 매번 독립된 로컬 생성 시장을 사용하고 구판은 고정 시장을 사용한다', async () => {
+it('서버 등록에 실패한 새 게임과 명시적으로 v2를 고른 바로 시작은 각각 로컬 v2 시장을 사용한다', async () => {
+  vi.mocked(enrollLife).mockResolvedValue(undefined);
   const first = await beginChapterIntro('로컬 판', null, onProblem);
   if (!first.ok) throw new Error(first.reason);
   expect(first.stage.progress.market.seed).toMatch(/^life-v2:[0-9a-f]{32}:1$/);
   expect(first.stage.progress.verification).toBeUndefined();
-  const other = await beginChapter('다른 로컬 판', chapterCursor(first.stage.progress), onProblem, true);
+  const appearance = await first.stage.finishPrologue();
+  if (!appearance.ok) throw new Error(appearance.reason);
+  const started = await appearance.stage.start(DEFAULT_WARDROBE);
+  if (!started.ok) throw new Error(started.reason);
+  expect(started.session.game.world.seed).toBe(first.stage.progress.market.seed);
+  expect(store.current?.market).toEqual(first.stage.progress.market);
+
+  const other = await beginChapter('다른 로컬 판', started.session.cursor(), onProblem, 'seeded-v2');
   if (!other.ok) throw new Error(other.reason);
   expect(other.session.game.world.seed).toMatch(/^life-v2:[0-9a-f]{32}:1$/);
   expect(other.session.game.world.seed).not.toBe(first.stage.progress.market.seed);
+  expect(store.current?.market).toEqual(seededLifeMarketsV2(other.session.game.world.seed.split(':')[1]!)[0]);
   expect(store.current?.verification).toBeUndefined();
+});
 
-  const old = await beginChapter('장 체험', other.session.cursor(), onProblem);
+it('바로 시작의 true는 구판과 같은 v1 시장을 저장하고 생략하면 고정 시장을 사용한다', async () => {
+  const fixture = await beginChapter('비교 저장', null, onProblem, true);
+  if (!fixture.ok) throw new Error(fixture.reason);
+  const { seed } = fixture.session.game.world;
+  expect(seed).toMatch(/^life-v1:[0-9a-f]{32}:1$/);
+  expect(store.current?.market).toEqual(seededLifeMarkets(seed.split(':')[1]!)[0]);
+
+  const old = await beginChapter('장 체험', fixture.session.cursor(), onProblem);
   if (!old.ok) throw new Error(old.reason);
   expect(old.session.game.world.seed).toBe(firstMarket.seed);
   expect(store.current?.market).toEqual(firstMarket);

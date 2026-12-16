@@ -5,6 +5,7 @@ import type { NewsEntry } from './news.ts';
 import { detailedNewsAffectsStock } from './newsImpact.ts';
 import { chapterEdition, preferenceKey } from '../edition.ts';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { DELISTING_CLOSED } from '../data/delistingCopy.ts';
 import { SECTORS, type SectorId } from '../data/sectors.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { availableCash, portfolio, type Portfolio } from '../engine/player.ts';
@@ -62,7 +63,7 @@ function TodayNumbers({ q }: { q: Quote }) {
   return (
     <span className="pr stock-row-price">
       <span className="t11">{won(q.shown)}원</span>
-      <span className={`t9 ${tone(q.change)}`}>{pct(q.change)}</span>
+      <span className={`t9 ${q.delisted ? 'sub' : tone(q.change)}`}>{q.delisted ? DELISTING_CLOSED : pct(q.change)}</span>
     </span>
   );
 }
@@ -94,7 +95,7 @@ export function StockRow({ q, detail, position, metric = 'today', onOpen }: {
           <span className="t9 sub">{detail}<LimitMark q={q} /></span>
         </span>
       </span>
-      {metric === 'today' ? <TodayNumbers q={q} /> : <EvaluationNumbers position={position} />}
+      {metric === 'today' || q.delisted ? <TodayNumbers q={q} /> : <EvaluationNumbers position={position} />}
     </ActionButton>
   );
 }
@@ -156,7 +157,7 @@ export function MineList({
   const holds = p.holdings;
   const positions = new Map(holds.map((h) => [h.stock, h]));
   const byReturn = metric === 'pnl';
-  const sortValue = (q: Quote) => (byReturn ? positions.get(q.stock.id)?.pnlRate : q.change);
+  const sortValue = (q: Quote) => (q.delisted ? undefined : byReturn ? positions.get(q.stock.id)?.pnlRate : q.change);
   // 오늘 받은 주식(친구가 시작했을 때 1주, V3-3)은 보유 목록 맨 위에
   const gifted = new Set(a.ledger.filter((e) => e.kind === 'gift' && e.day === t.day).map((e) => e.stock!));
   const ids = filter === 'hold' ? holds.map((h) => h.stock) : a.watch;

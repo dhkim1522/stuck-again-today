@@ -1,5 +1,6 @@
 import { TIME } from '../data/time.ts';
 import { weekday, type Calendar } from '../engine/calendar.ts';
+import { delistedAt, isDelisted } from '../engine/delisting.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { BAR_DURATION_MINUTES, MINUTES_PER_DAY } from '../engine/market.ts';
 import { historyDay } from '../engine/marketHistory.ts';
@@ -119,7 +120,7 @@ function periodOf(calendar: Calendar, day: number, date: string, interval: Calen
 }
 
 function calendarBars(
-  id: string, interval: CalendarInterval, day: number, count: number, world: GameWorld, listedSince?: string,
+  id: string, interval: CalendarInterval, day: number, count: number, world: GameWorld, listedSince?: string, delisted?: boolean,
 ): ChartBar[] {
   const { calendar } = world;
   const bars: ChartBar[] = [];
@@ -145,7 +146,7 @@ function calendarBars(
       previous.date = date;
       continue;
     }
-    const partial = d === day && (published < MINUTES_PER_DAY ||
+    const partial = !delisted && d === day && (published < MINUTES_PER_DAY ||
       period === periodOf(calendar, d + 1, calendar.dateOf(d + 1), interval));
     lastPeriod = period;
     bars.push({
@@ -162,12 +163,14 @@ function calendarBars(
 
 /** 주문가와 동일하게 해당 분이 지난 가격만 차트에 포함한다. */
 export function stockChartData(id: string, interval: ChartInterval, t: GameTime, world: GameWorld): ChartBar[] {
-  const count = Math.min(MINUTES_PER_DAY, Math.floor(t.minute - TIME.preOpen));
-  const day = count > 0 ? t.day : t.day - 1;
+  const delisted = isDelisted(world.seed, id, t);
+  const through = delisted ? delistedAt(world.seed, id)! : t;
+  const count = Math.min(MINUTES_PER_DAY, Math.floor(through.minute - TIME.preOpen));
+  const day = count > 0 ? through.day : through.day - 1;
   const stock = world.stocks.find(stock => stock.id === id);
   if (day < 0 || !stock) return [];
   const published = count > 0 ? count : MINUTES_PER_DAY;
   return typeof interval === 'number'
     ? minuteBars(id, interval, day, published, world, stock.since)
-    : calendarBars(id, interval, day, published, world, stock.since);
+    : calendarBars(id, interval, day, published, world, stock.since, delisted);
 }

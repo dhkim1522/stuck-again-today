@@ -105,6 +105,10 @@ function setup(v: unknown): v is ChapterSetup {
 
 function ledgerEntry(e: unknown) {
   if (!object(e) || !count(e.day) || !finite(e.minute)) return false;
+  if (e.kind === 'delisting') {
+    return Object.keys(e).length === 8 && e.minute === TIME.afterClose && named(e.stock) &&
+      count(e.qty) && e.qty > 0 && e.amount === 0 && e.price === 0 && finite(e.pnl) && e.pnl <= 0;
+  }
   if (e.startMinute !== undefined || e.elapsedMs !== undefined) {
     return (e.kind === 'shopShift' || e.kind === 'designatedDrive') && Object.keys(e).length === 6 &&
       validHourlyRecord(e.startMinute, e.elapsedMs, e.minute, e.amount);

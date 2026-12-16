@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { LIFE_RULESET } from '../engine/lifeVerification.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET } from '../engine/lifeVerification.ts';
 import { enrollLife } from './lifeVerification.ts';
 
 const result = {
   ruleset: LIFE_RULESET,
+  marketGenerator: CURRENT_LIFE_MARKET_GENERATOR,
   runId: '72cc2df0-2e2a-4c8c-b3ef-75cb243262a3',
   token: 'a'.repeat(43),
   runSeed: '0123456789abcdef0123456789abcdef',
@@ -27,13 +28,15 @@ it('요청이 판별 시장 생성을 지정하고 서버가 발급한 시드와
 
   await expect(enrollLife()).resolves.toEqual({ runId: result.runId, token: result.token, runSeed: result.runSeed });
   expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/api\/life-runs$/), expect.objectContaining({
-    method: 'POST', body: JSON.stringify({ ruleset: LIFE_RULESET, marketGenerator: 'seeded-v1' }),
+    method: 'POST', body: JSON.stringify({ ruleset: LIFE_RULESET, marketGenerator: CURRENT_LIFE_MARKET_GENERATOR }),
   }));
 });
 
 it.each([
   null,
   { ...result, ruleset: 'old-ruleset' },
+  { ...result, marketGenerator: 'seeded-v1' },
+  { ...result, marketGenerator: undefined },
   { ...result, runSeed: undefined },
   { ...result, runSeed: result.runSeed.toUpperCase() },
   { ...result, runSeed: result.runSeed + '\n' },

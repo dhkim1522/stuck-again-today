@@ -3,6 +3,7 @@
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
@@ -113,12 +114,18 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
 
   // 오늘 매도한 종목과 판 손익 (아침에 팔아 크게 잃은 것도 결산에 보이게). 판 것이 있으면 가진 종목 줄을 줄여 화면에 들어가게
   const forced = daySells(game.account, rec.day, true);
+  const delistings = todayLedger.flatMap(e => e.kind === 'delisting' && e.minute <= TIME.afterClose && e.stock && e.qty
+    ? [{ stock: e.stock, qty: e.qty, pnl: e.pnl }] : []);
+  const forcedResults = [
+    { label: '반대매매', rows: forced },
+    { label: DELISTING_LEDGER_LABEL, rows: delistings },
+  ];
   const sold = daySells(game.account, rec.day, false).slice(0, 3);
   // 오늘의 판단 (판단 카드): 많아야 셋. 신용 줄(빌린 돈·담보 비율)이 있으면 한 줄 더. 그만큼 가진 종목·있었던 일 줄을 줄여 화면에 들어가게
   const calls = dayCalls(game, rec.day);
   const firstRumor = calls.find((c) => c.firstRumor);
   const otherHoldings = rec.holdings.filter((h) => h.stock !== firstRumor?.stock);
-  const noHoldings = !firstRumor && rec.holdings.length === 0 && sold.length === 0 && forced.length === 0;
+  const noHoldings = !firstRumor && rec.holdings.length === 0 && sold.length === 0 && forcedResults.every(({ rows }) => rows.length === 0);
   const creditRows = rec.credit && rec.credit.debt > 0 ? 1 : 0;
   const heldRows = Math.max(1, 4 - sold.length - calls.length - creditRows);
   const eventRows = Math.max(1, (sold.length ? 3 : 4) - calls.length - creditRows);
@@ -226,11 +233,11 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           </div>
           {waiting.map(({ schedule }) => <AnnouncementPending key={schedule.notice.id}
             schedule={schedule} subject={stockOf(schedule.stock).name} />)}
-          {forced.length > 0 && (
-            <section className="box px6" aria-label="반대매매">
-              <span className="t9 warn-t">반대매매</span>
+          {forcedResults.map(({ label, rows }) => rows.length > 0 && (
+            <section className="box px6" aria-label={label} key={label}>
+              <span className="t9 warn-t">{label}</span>
               <div className="rows">
-                {forced.map((s) => (
+                {rows.map((s) => (
                   <div key={s.stock} className="forced-sale">
                     <span className="t11">{stockOf(s.stock).name}</span>
                     <span className="t9 sub">
@@ -240,7 +247,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
                 ))}
               </div>
             </section>
-          )}
+          ))}
           {livingExpenses < 0 && (
             <div className="settle-expense">
               <span className="t9 sub">생활 지출{includesClosedDays && ' (휴장일 포함)'}</span>

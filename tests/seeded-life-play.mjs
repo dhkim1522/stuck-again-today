@@ -11,7 +11,7 @@ const build = resolve(process.env.SEEDED_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.SEEDED_SHOTS ?? 'tests/out/seeded-life-play');
 const runSeed = '0123456789abcdef0123456789abcdef';
 const ruleset = 'life-cash-annual-v1';
-const proof = { ruleset, runSeed, runId: '72cc2df0-2e2a-4c8c-b3ef-75cb243262a3', token: 'a'.repeat(43) };
+const proof = { ruleset, marketGenerator: 'seeded-v2', runSeed, runId: '72cc2df0-2e2a-4c8c-b3ef-75cb243262a3', token: 'a'.repeat(43) };
 const clock = '.hud .clock .crow .t14';
 const article = '.event-layer.brk .modal.nw';
 const openStock = '.stock-detail .bar .nm .t11b';
@@ -112,10 +112,10 @@ async function captureArticle(name) {
 }
 
 try {
-  const { seededLifeMarkets } = await tsImport('../src/data/lifeMarkets.ts', import.meta.url);
+  const { seededLifeMarketsV2 } = await tsImport('../src/data/lifeMarkets.ts', import.meta.url);
   const { openChapterMarket } = await tsImport('../src/engine/chapterMarket.ts', import.meta.url);
   const { publishedDayNews } = await tsImport('../src/ui/marketNews.ts', import.meta.url);
-  const market = seededLifeMarkets(runSeed)[0];
+  const market = seededLifeMarketsV2(runSeed)[0];
   const { world, entryDay } = openChapterMarket(market);
   const articles = publishedDayNews(world, entryDay);
   const item = articles.find(item => item.id === `${market.entryDate}-fixed-${item.template}:rumor`);
@@ -147,7 +147,7 @@ try {
   assert.deepEqual(first.market, market);
   assert.equal(first.runId, proof.runId);
   assert.equal(first.verification.token, proof.token);
-  assert.deepEqual(await browser.eval('lifeRequests'), [{ ruleset, marketGenerator: 'seeded-v1' }]);
+  assert.deepEqual(await browser.eval('lifeRequests'), [{ ruleset, marketGenerator: 'seeded-v2' }]);
   const msPerMinute = first.play.clock.msPerMinute;
 
   await tap('.daily-work');
@@ -193,7 +193,7 @@ try {
   await tap('.lobby-restart');
   await tap('.set-layer [role="dialog"] button', '새로 시작');
   const other = await start('다른시장');
-  assert.match(other.market.seed, /^life-v1:[0-9a-f]{32}:1$/);
+  assert.match(other.market.seed, /^life-v2:[0-9a-f]{32}:1$/);
   assert.notEqual(other.market.seed, market.seed);
   assert.notEqual(other.runId, proof.runId);
   assert.equal(other.verification, undefined);

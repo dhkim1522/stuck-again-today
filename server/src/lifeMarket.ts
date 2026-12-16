@@ -1,10 +1,12 @@
 import {
   previousRetirementLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
   previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, recoveryLifeMarkets,
+  seededLifeMarkets, seededLifeMarketsV2,
 } from '../../src/data/lifeMarkets.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import type { EventState, NewsItem } from '../../src/engine/events.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR } from '../../src/engine/lifeVerification.ts';
 import { MINUTES_PER_DAY } from '../../src/engine/market.ts';
 import { World, type WorldDay } from '../../src/engine/world.ts';
 
@@ -19,6 +21,21 @@ export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket
   [JSON.stringify(previousAiLifeMarkets), previousAiLifeMarkets],
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);
+
+const seededMarketGenerators = {
+  'seeded-v1': seededLifeMarkets,
+  [CURRENT_LIFE_MARKET_GENERATOR]: seededLifeMarketsV2,
+};
+export type SeededMarketGenerator = keyof typeof seededMarketGenerators;
+
+export function isSeededMarketGenerator(value: unknown): value is SeededMarketGenerator {
+  return typeof value === 'string' && Object.hasOwn(seededMarketGenerators, value);
+}
+
+/** Older issued runs retain their original generator and ranking manifest. */
+export function verifiedLifeMarkets(manifest: string, runSeed?: string, generator: SeededMarketGenerator = 'seeded-v1') {
+  return runSeed ? seededMarketGenerators[generator]?.(runSeed) : verifiedMarketManifests.get(manifest);
+}
 
 export const marketSequencesForRecording = [...verifiedMarketManifests.values()];
 

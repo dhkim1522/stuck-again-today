@@ -6,11 +6,13 @@ import { STOCKS, type StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
+import { delistedAt, isDelisted } from '../engine/delisting.ts';
 import type { NewsItem } from '../engine/events.ts';
 import { MINUTES_PER_DAY } from '../engine/market.ts';
 import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay } from '../engine/marketHistory.ts';
 import { portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
+import { dateLabel } from './format.ts';
 import { publishedDayNews } from './marketNews.ts';
 import { detailedNewsAffectsStock } from './newsImpact.ts';
 
@@ -40,6 +42,7 @@ type Limit = 'upper' | 'lower' | null;
 
 export interface Quote {
   stock: StockDef;
+  delisted?: boolean;
   /** 지금 사고팔 수 있는 값 (평가 금액·주문). 장 열기 전에는 어제 20:00 마지막 값 */
   price: number;
   /** 등락의 기준: 전날 정규장 종가 (refPrice) */
@@ -96,6 +99,10 @@ const limitOf = (p: number, d: { upper: number; lower: number }): Limit => (p >=
 
 export function quote(id: string, t: GameTime, world = legacyWorld): Quote {
   const stock = stockOf(id);
+  if (isDelisted(world.seed, id, t)) {
+    const base = refPrice(id, delistedAt(world.seed, id)!.day, world);
+    return { stock, delisted: true, price: 0, base, shown: 0, change: -1, limit: null, lock: null };
+  }
   const { day, before } = shownDay(t);
   const d = before && t.day === 0 ? undefined : world.day(day).stocks[id];
   if (!d) return { stock, price: stock.price, base: stock.price, shown: stock.price, change: 0, limit: null, lock: null };
@@ -120,6 +127,7 @@ export function quote(id: string, t: GameTime, world = legacyWorld): Quote {
 export function movers(t: GameTime, world = legacyWorld): Quote[] {
   return world
     .listedOn(world.calendar.dateOf(t.day))
+    .filter((s) => !isDelisted(world.seed, s.id, t))
     .map((s) => quote(s.id, t, world))
     .sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
 }
@@ -208,12 +216,17 @@ export interface StockNews {
 
 /** 그 종목의 최근 소식 한 줄 (오늘과 어제에서). 없으면 undefined */
 export function latestNews(id: string, t: GameTime, world = legacyWorld): StockNews | undefined {
+  const last = isDelisted(world.seed, id, t) ? delistedAt(world.seed, id)! : t;
   const date = world.calendar.dateOf(t.day);
-  for (const n of [t.day, t.day - 1]) {
+  for (const n of [last.day, last.day - 1]) {
     if (n < 0) continue;
-    const item = publishedDayNews(world, n, n === t.day ? t.minute : Infinity)
+    const item = publishedDayNews(world, n, n === last.day ? last.minute : Infinity)
       .filter((x) => x.impact ? detailedNewsAffectsStock(x.impact, stockOf(id)) : x.stock === id).at(-1);
-    if (item) return { item, day: n, when: n === t.day && item.date === date ? formatMinute(item.minute) : '어제' };
+    if (item) {
+      const when = n === t.day && item.date === date ? formatMinute(item.minute)
+        : n === t.day - 1 ? '어제' : dateLabel(item.date);
+      return { item, day: n, when };
+    }
   }
   return undefined;
 }
@@ -250,7 +263,7 @@ export function daySells(a: Account, day: number, forced?: boolean): { stock: st
  */
 export function stockDayPnl(a: Account, t: GameTime, world = legacyWorld): { stock: string; pnl: number; rate: number }[] {
   const ids = new Set<string>(Object.keys(a.holdings));
-  const trades = a.ledger.filter((e) => e.day === t.day && (e.kind === 'buy' || e.kind === 'sell') && e.stock);
+  const trades = a.ledger.filter((e) => e.day === t.day && (e.kind === 'buy' || e.kind === 'sell' || e.kind === 'delisting') && e.stock);
   for (const e of trades) ids.add(e.stock!);
   const out: { stock: string; pnl: number; rate: number }[] = [];
   for (const id of ids) {

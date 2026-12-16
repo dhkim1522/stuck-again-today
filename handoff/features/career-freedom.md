@@ -98,3 +98,8 @@
 - 게임 84파일 926건, 서버 11파일 114건, 서버 흐름 124건 통과. 한 차례 계정 백업 기존 검사의 savedAt이 1ms 달라 실패했다. 해당 파일 20건과 전체 검사를 수정 없이 다시 실행해 통과했다. 타입 검사, 디자인 18건과 공통 부품 16개·8행동, 모바일 배치와 옷장·상점 검사, 저녁 시각 승인 목록을 사용한 108개 화면 대조가 통과했다.
 - 최종 파일 `index-Baspzhch.js` SHA-256 `112d5c0b5e557dcb4a5bafc0d2f19db7191b585082e602a7030bb1f4a1b42ed8`. 별도 빌드와 배포용 명령의 결과가 같다. 320×568, 390×844 각각 첫날 정상 시작 → 두 곳에 지원하고 [면접](../../docs/screens/game-2.0/career-freedom/interview.png) → [늘봄 상회 불합격, 해온 유통 합격](../../docs/screens/game-2.0/career-freedom/applications-offer.png) → 수락하고 이어하기 → 월 290만 원으로 이직했다. 야근 14일, 주말 출근 3회 후 [단비 유통 330만 원 제안](../../docs/screens/game-2.0/career-freedom/scout-320.png)을 거절했다.
 - 같은 저장에서 [35세](../../docs/screens/game-2.0/career-freedom/29-35-morning.png)에 내 정보에서 직업과 상점을 각각 확인 → [45세](../../docs/screens/game-2.0/career-freedom/35-45-morning.png)에 퇴사 취소·확정, 전업, 세 곳 지원, 재취업 → [55세](../../docs/screens/game-2.0/career-freedom/45-55-morning.png)에 근무 마침 → [67세](../../docs/screens/game-2.0/career-freedom/55-67-morning.png)와 [일대기](../../docs/screens/game-2.0/career-freedom/67-memoir.png)에서 실제 회사와 급여, 제안과 거절, 퇴사·전업·재취업·은퇴 순서, 완주 기록을 검증했다. 긴 구간은 시계만 옮겼다. 브라우저에서 세 번째 제안까지 야근을 반복하지는 않았으며 두 번째·세 번째 도달은 엔진 검사에서 확인했다.
+
+## 운영 병합 전 추가 검사
+
+- 독립 검수자 careerqa가 최종판의 [퇴사 저장 실패](../../docs/screens/game-2.0/career-freedom/retry.png)에서 기존 고용이 유지되고 기록을 다시 불러온 뒤 퇴사 재시도가 되는지 확인했다. [실제 급여 알림](../../docs/screens/game-2.0/career-freedom/payday.png) 258만 원과 장부 2,580,000원이 일치했다.
+- 선행 변경 #263의 병합 기준은 `079e9c98173d965e0cfb6d04491c76b90a8bf6ad`이다. [원격 최초 비교](https://github.com/dhkim1522/stuck-again-today/actions/runs/49794376909)에서 의도한 저녁 목록 네 조건이 차이로 검출됐다. 승인된 두 환경의 전후 지문 8쌍을 각 비교 결과와 대조했으며, 사용이 끝난 항목만 제품 브랜치에서 제거했다. 제품 코드와 검사 도구는 동일하다.

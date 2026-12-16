@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-16 2.0 화면 재사용
+
+- [PR #266](https://github.com/dhkim1522/stuck-again-today/pull/266) 병합 `5acbc08`. 확인 창, 생활 선택 창, 주말 장소·활동 선택, 새 비밀번호 입력을 공통화했다. 새 게임과 내 정보의 옷장, 지원 단계별 목록은 기존 공통 부품을 유지한다. [24개 영역 조사](docs/design-system/reuse-audit.md) · [21개 행동과 67개 경로](docs/design-system/actions.json)
+- [공개 웹](https://stuck-again-today.dhplay.workers.dev/) `0ce03781-b448-4e24-95dc-e1205f24853a`. 320·390px에서 옷장 선택과 저장, 나가기 및 새로 시작 취소, 이어하기 후 착장 유지를 확인했다. [검수 결과와 남은 항목](handoff/features/ui-reuse-release.md)
+
 ## 2026-12-16 2.0 직업의 자유
 
 - [PR #264](https://github.com/dhkim1522/stuck-again-today/pull/264) 병합 `5cf1df1`. 29세 첫날 이후 내 정보에서 이직, 퇴사, 전업 투자와 재취업을 관리한다. 회사별 지원 현황의 오른쪽 위에 상태 라벨을 표시하고 면접과 제안 답변은 생활 이벤트와 일정에서 받는다. 직장 성과의 내부 수치는 표시하지 않는다.

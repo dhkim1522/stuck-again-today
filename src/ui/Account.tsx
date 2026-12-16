@@ -133,6 +133,17 @@ export function IdField({ value, onChange, error }: { value: string; onChange: (
   );
 }
 
+function NewPasswordField({ value, loginId, onChange }: { value: string; loginId: string; onChange: (value: string) => void }) {
+  return (
+    <>
+      <Lab name="비밀번호" />
+      <input className="ac-field px6 t11" type="password" placeholder="8~64자" autoComplete="new-password"
+        aria-label="비밀번호" value={value} onChange={event => onChange(event.target.value)} />
+      <Warn text={value ? checkPassword(value, loginId) : null} />
+    </>
+  );
+}
+
 /**
  * 간단 가입: 아이디(로그인용, 남에게 안 보임)·닉네임(친구에게 보이는 이름)·비밀번호·비밀번호 확인.
  * 칸마다 입력하는 동안 바로 검사해 틀리면 칸 아래에 짧게(빈 칸은 아직 묻지 않는다). 모두 맞을 때만 가입 단추가 눌린다.
@@ -166,7 +177,6 @@ function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
   }, [actions, idErr, normalizedId]);
   useEffect(() => setOffline(false), [id, nick, pw, pw2]);
   const nickErr = nick ? checkNickname(nick) : null;
-  const pwErr = pw ? checkPassword(pw, id) : null;
   const pw2Err = pw2 ? checkPasswordConfirm(pw, pw2) : null;
   const ok = !busy && (free === true || free === null) && !idErr && !checkNickname(nick) && !checkPassword(pw, id) && !checkPasswordConfirm(pw, pw2) && pw2 !== '';
   const go = async () => {
@@ -192,9 +202,7 @@ function Signup({ actions, nicknameNote, onClose, onLogin, onDone }: {
       <Lab name="닉네임" note={nicknameNote} />
       <input className="ac-field px6 t11" maxLength={12} placeholder="이름" autoComplete="nickname" aria-label="닉네임" value={nick} onChange={(e) => setNick(e.target.value)} />
       <Warn text={nickErr} />
-      <Lab name="비밀번호" />
-      <input className="ac-field px6 t11" type="password" placeholder="8~64자" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => setPw(e.target.value)} />
-      <Warn text={pwErr} />
+      <NewPasswordField value={pw} loginId={id} onChange={setPw} />
       <Lab name="비밀번호 확인" />
       <input className="ac-field px6 t11" type="password" autoComplete="new-password" aria-label="비밀번호 확인" value={pw2} onChange={(e) => setPw2(e.target.value)} />
       <Warn text={pw2Err} />
@@ -393,9 +401,10 @@ function Reset({ actions, onBack, onDone }: { actions: AccountActions; onBack: (
         value={code}
         onChange={(e) => (setCode(spaced(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 12))), setWrong(false))}
       />
-      <Lab name="비밀번호" />
-      <input className="ac-field px6 t11" type="password" placeholder="8~64자" autoComplete="new-password" aria-label="비밀번호" value={pw} onChange={(e) => (setPw(e.target.value), setWrong(false))} />
-      <Warn text={pw ? checkPassword(pw, id) : null} />
+      <NewPasswordField value={pw} loginId={id} onChange={value => {
+        setPw(value);
+        setWrong(false);
+      }} />
       {wrong && <span className="t9 ac-warn">{wrong === 'wrong' ? '아이디나 복구 코드가 달라요' : TROUBLE[wrong]}</span>}
       <ActionButton type="submit" variant="primary" className="ac-go" disabled={busy || !ok}>
         다시 정하기

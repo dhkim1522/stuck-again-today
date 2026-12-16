@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type Ref } from 'react';
 import home from '../assets/redesign/scenes/homeNight.png';
 import twoRoom from '../assets/redesign/scenes/homeNightTwo.png';
 import park from '../assets/weekend/park.png';
@@ -14,6 +14,34 @@ import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './weekend-place.css';
 
 type WeekendActivity = { place: WeekendPlace; art: string; cost: number; minutes: number; affordable: boolean };
+
+function WeekendPlaceButton({ place, art, details, raceEntry = false, disabled, onClick, ref }: {
+  place: WeekendPlace;
+  art: string;
+  details?: Pick<WeekendActivity, 'cost' | 'minutes' | 'affordable'>;
+  raceEntry?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const { title, description } = WEEKEND_PLACES[place];
+  return (
+    <ActionButton ref={ref} variant="bare" className={raceEntry ? 'weekend-place weekend-race-place' : 'weekend-place'} disabled={disabled} onClick={onClick}>
+      <span className="weekend-place-art"><img src={art} alt="" /></span>
+      <span className="weekend-place-copy">
+        <span className="t11b">{title}</span>
+        <span className="t9 sub">{description}</span>
+        {details && (
+          <>
+            <span className="t9 sub">{details.cost ? `${won(details.cost)}원` : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
+            {!details.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
+          </>
+        )}
+      </span>
+      <Icon name="r" size={16} />
+    </ActionButton>
+  );
+}
 
 export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, feedback, onChoose, onDismiss, onReschedule, onRace, focusRace = false }: {
   nextDay: string;
@@ -55,42 +83,14 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [],
           <h2 className="t11b" id="weekend-question">이번 주말, 어디에서 보낼까요?</h2>
           {feedback && <p className="t9 warn-t" role="alert">{feedback}</p>}
           {plans.map(plan => (
-            <ActionButton key={plan.place} ref={plan === firstPlan ? first : undefined} variant="bare" className="weekend-place"
-              disabled={pending || !plan.affordable} onClick={() => onChoose(plan.place)}>
-              <span className="weekend-place-art"><img src={plan.art} alt="" /></span>
-              <span className="weekend-place-copy">
-                <span className="t11b">{WEEKEND_PLACES[plan.place].title}</span>
-                <span className="t9 sub">{WEEKEND_PLACES[plan.place].description}</span>
-                <span className="t9 sub">{plan.cost ? `${won(plan.cost)}원` : '무료'}{plan.minutes > 0 && <> · <ChoiceDuration minutes={plan.minutes} /></>}</span>
-                {!plan.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
-              </span>
-              <Icon name="r" size={16} />
-            </ActionButton>
+            <WeekendPlaceButton key={plan.place} ref={plan === firstPlan ? first : undefined} place={plan.place} art={plan.art}
+              details={plan} disabled={pending || !plan.affordable} onClick={() => onChoose(plan.place)} />
           ))}
-          {(['home', 'park'] as const).map((place) => {
-            const { title, description } = WEEKEND_PLACES[place];
-            return (
-              <ActionButton key={place} ref={place === 'home' && !firstPlan ? first : undefined} disabled={pending} variant="bare" className="weekend-place" onClick={() => onChoose(place)}>
-                <span className="weekend-place-art">
-                  <img src={place === 'park' ? park : moved ? twoRoom : home} alt="" />
-                </span>
-                <span className="weekend-place-copy">
-                  <span className="t11b">{title}</span>
-                  <span className="t9 sub">{description}</span>
-                </span>
-                <Icon name="r" size={16} />
-              </ActionButton>
-            );
-          })}
+          <WeekendPlaceButton ref={!firstPlan ? first : undefined} place="home" art={moved ? twoRoom : home}
+            disabled={pending} onClick={() => onChoose('home')} />
+          <WeekendPlaceButton place="park" art={park} disabled={pending} onClick={() => onChoose('park')} />
           {onRace && (
-            <ActionButton variant="bare" ref={race} disabled={pending} className="weekend-place weekend-race-place" onClick={onRace}>
-              <span className="weekend-place-art"><img src={racecourse} alt="" /></span>
-              <span className="weekend-place-copy">
-                <span className="t11b">{WEEKEND_PLACES.racecourse.title}</span>
-                <span className="t9 sub">{WEEKEND_PLACES.racecourse.description}</span>
-              </span>
-              <Icon name="r" size={16} />
-            </ActionButton>
+            <WeekendPlaceButton ref={race} place="racecourse" art={racecourse} raceEntry disabled={pending} onClick={onRace} />
           )}
         </div>
         <div className="weekend-place-actions">

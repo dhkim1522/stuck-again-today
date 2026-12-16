@@ -13,7 +13,7 @@ const viewports = [[320, 568], [390, 844]];
 const check = name => `[data-check="${name}"]`;
 const specimen = name => `[data-specimen="${name}"]`;
 const element = selector => `document.querySelector(${JSON.stringify(selector)})`;
-const dialog = '[role="dialog"][data-specimen="ConfirmationPanel"]';
+const dialog = '[role="dialog"][data-specimen="ConfirmationDialog"]';
 const cancel = `${dialog} button:first-child`;
 const confirm = `${dialog} button:last-child`;
 const result = '#catalog-result';
@@ -103,7 +103,8 @@ async function inspectCatalog(page, url, size, actions) {
     actions.map(action => action.id));
 
   const shown = new Set(await page.eval(`[...document.querySelectorAll('[data-specimen]')].map(node => node.dataset.specimen)`));
-  assert.deepEqual(shown, new Set([...sharedComponents].filter(name => name !== 'ConfirmationPanel')));
+  const openOnDemand = new Set(['ConfirmationPanel', 'ConfirmationDialog', 'LifeChoiceDialog']);
+  assert.deepEqual(shown, new Set([...sharedComponents].filter(name => !openOnDemand.has(name))));
   await capture(page, sizeName);
 
   await click(page, '[data-section="selection"]');
@@ -181,25 +182,87 @@ async function inspectCatalog(page, url, size, actions) {
   await expectFocus(page, check('open-dialog'));
 
   await click(page, check('open-error'));
-  await expectFocus(page, cancel);
+  await expectFocus(page, confirm);
   assert.match(await page.eval(`${element(`${dialog} [role="alert"]`)}.textContent`), /다시 시도/);
   await capture(page, `${sizeName}-error`);
-  await keyboard(page, 'Tab');
   await keyboard(page, 'Enter');
   await waitFor(page, `${element(dialog)}?.getAttribute('aria-busy') === 'true'`);
   assert.equal(await page.eval(`[...${element(dialog)}.querySelectorAll('button:disabled')].length`), 2);
+  await expectFocus(page, dialog);
+  await keyboard(page, 'Tab');
+  await expectFocus(page, dialog);
   await keyboard(page, 'Escape');
   assert.equal(await getAttribute(page, dialog, 'aria-busy'), 'true');
   await capture(page, `${sizeName}-busy`);
   await checkResult(page, '저장 완료');
   await expectFocus(page, check('open-error'));
+
+  await click(page, check('open-legacy'));
+  await expectFocus(page, cancel);
+  assert.equal(await getAttribute(page, dialog, 'aria-labelledby'), 'catalog-logout');
+  assert.equal(await getAttribute(page, dialog, 'aria-describedby'), null);
+  assert.ok(await page.eval(`Boolean(${element(`${dialog} > span.title + span.txt`)})`));
+  await keyboard(page, 'Tab', true);
+  await expectFocus(page, confirm, true);
+  await keyboard(page, 'Tab');
+  await expectFocus(page, cancel, true);
+  await keyboard(page, 'Tab');
+  await expectFocus(page, confirm, true);
+  await keyboard(page, 'Tab', true);
+  await expectFocus(page, cancel, true);
+  await keyboard(page, 'Escape');
+  await expectFocus(page, check('open-legacy'));
+
+  await click(page, check('open-legacy'));
+  await expectFocus(page, cancel);
+  const corner = { x: 4, y: 4 };
+  assert.ok(await page.eval("document.elementFromPoint(4, 4).matches('.event-layer.set-layer > .scrim')"));
+  await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...corner });
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...corner });
+  await expectFocus(page, check('open-legacy'));
+
+  const life = '.life-choice-dialog';
+  const lifeClose = `${life} [aria-label="생활 카드 닫기"]`;
+  const lifeBody = `${life} .scene-event-content`;
+  const lifeFirst = `${life} .life-choice-actions button:first-child`;
+  const lifeLast = `${life} .life-choice-actions button:last-child`;
+  await click(page, check('open-life'));
+  await expectFocus(page, life);
+  assert.equal(await getAttribute(page, life, 'aria-label'), '생활: 약속');
+  assert.ok(await page.eval(`${element(lifeLast)}.disabled`));
+  await keyboard(page, 'Tab');
+  await expectFocus(page, lifeClose, true);
+  await keyboard(page, 'Tab');
+  await expectFocus(page, lifeBody);
+  await keyboard(page, 'Tab');
+  await expectFocus(page, lifeFirst, true);
+  await keyboard(page, 'Tab');
+  await expectFocus(page, lifeClose, true);
+  await keyboard(page, 'Tab', true);
+  await expectFocus(page, lifeFirst, true);
+  await keyboard(page, 'Enter');
+  await expectFocus(page, life);
+  assert.equal(await getAttribute(page, life, 'aria-label'), '생활: 같이 걸을까');
+  await keyboard(page, 'Escape');
+  await expectFocus(page, life);
+  assert.equal(await getAttribute(page, life, 'aria-label'), '생활: 약속');
+  await keyboard(page, 'Escape');
+  await waitFor(page, `!${element(life)} && !${element('#catalog')}.inert && !history.state?.inGame`);
+  await expectFocus(page, check('open-life'));
+
+  await click(page, check('open-life'));
+  await expectFocus(page, life);
+  await page.eval('history.back()');
+  await waitFor(page, `!${element(life)} && !${element('#catalog')}.inert && !history.state?.inGame`);
+  await expectFocus(page, check('open-life'));
   assert.deepEqual(page.logs.slice(logStart).filter(line => /^(EXCEPTION|error):/.test(line)), []);
-  console.log(`${sizeName} · 공통 부품 ${shown.size + 1}개 · 등록 행동 ${actions.length}개 · 클릭, 키보드, 초점, 비활성 및 저장 상태 통과`);
+  console.log(`${sizeName} · 공통 부품 ${shown.size + openOnDemand.size}개 · 등록 행동 ${actions.length}개 · 클릭, 키보드, 초점, 비활성 및 저장 상태 통과`);
 }
 
 assert.ok(CHROME, 'Chrome 실행 파일 경로를 CHROME에 지정하세요.');
 const actions = JSON.parse(await readFile('docs/design-system/actions.json', 'utf8'));
 const server = await createServer({
+  cacheDir: 'node_modules/.vite-design-catalog',
   logLevel: 'error',
   server: { host, port: 0, strictPort: true, watch: null },
 });

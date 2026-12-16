@@ -60,10 +60,11 @@ type PanelProps = (
   | (ComponentPropsWithRef<'div'> & { as?: 'div' })
   | (ComponentPropsWithRef<'form'> & { as: 'form' })
   | (ComponentPropsWithRef<'main'> & { as: 'main' })
-) & { framed?: boolean };
+) & { framed?: boolean; modal?: boolean };
 
-export function Panel({ as = 'div', framed = true, className, ...panel }: PanelProps) {
-  return createElement(as, { ...panel, className: framed ? withClassName('ui-panel', className) : className });
+export function Panel({ as = 'div', framed = true, modal = false, className, ...panel }: PanelProps) {
+  const classes = modal ? withClassName('modal', className) : className;
+  return createElement(as, { ...panel, className: framed ? withClassName('ui-panel', classes) : classes });
 }
 
 type ConfirmationAction = {
@@ -77,7 +78,8 @@ type ConfirmationPanelProps = Omit<ComponentPropsWithRef<'div'>,
 > & {
   idPrefix: string;
   title: string;
-  description?: string;
+  description?: ReactNode;
+  legacy?: boolean;
   feedback?: ReactNode;
   busy?: boolean;
   cancel: ConfirmationAction;
@@ -85,15 +87,17 @@ type ConfirmationPanelProps = Omit<ComponentPropsWithRef<'div'>,
 };
 
 export function ConfirmationPanel({
-  idPrefix, title, description, feedback, busy, cancel, confirm, className, ...panel
+  idPrefix, title, description, legacy = false, feedback, busy, cancel, confirm, className, ...panel
 }: ConfirmationPanelProps) {
-  const titleId = `${idPrefix}-title`;
-  const descriptionId = description ? `${idPrefix}-description` : undefined;
+  const Title = legacy ? 'span' : 'h2';
+  const Description = legacy ? 'span' : 'p';
+  const titleId = legacy ? idPrefix : `${idPrefix}-title`;
+  const descriptionId = description && !legacy ? `${idPrefix}-description` : undefined;
   return (
-    <Panel {...panel} className={withClassName('modal set-confirm', className)} role="dialog" aria-modal="true"
+    <Panel {...panel} modal className={withClassName('set-confirm', className)} role="dialog" aria-modal="true"
       aria-labelledby={titleId} aria-describedby={descriptionId} aria-busy={busy}>
-      <h2 className="t14 title" id={titleId}>{title}</h2>
-      {description && <p className="t9 sub txt" id={descriptionId}>{description}</p>}
+      <Title className="t14 title" id={titleId}>{title}</Title>
+      {(legacy || !!description) && <Description className="t9 sub txt" id={descriptionId}>{description}</Description>}
       {feedback}
       <ActionRow>
         <ActionButton ref={cancel.ref} disabled={busy} onClick={cancel.onClick}>{cancel.label}</ActionButton>

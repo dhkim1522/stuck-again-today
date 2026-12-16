@@ -19,7 +19,7 @@ const requiredScenarios = {
     states: ['기본', '선택', '초점', '비활성'],
   },
   confirmation: {
-    routes: ['새로 시작', '게임 나가기'],
+    routes: ['새로 시작', '게임 나가기', '퇴사', '구판 로그아웃', '구판 친구 끊기', '구판 친구 차단'],
     states: ['기본', '초점', '비활성', '처리 중', '오류'],
   },
   'stock-detail': {
@@ -33,6 +33,10 @@ const requiredScenarios = {
   'article-row': {
     routes: ['뉴스', '종목', '지난 소식', '기업 발표'],
     states: ['기본', '초점'],
+  },
+  'life-choice-dialog': {
+    routes: ['생활 카드', '소개팅', '면접과 채용 제안', '자산 갈림길'],
+    states: ['기본', '비활성', '초점', '후속 질문', '지난 선택'],
   },
   'life-choice': {
     routes: ['생활 카드', '소개팅'],
@@ -130,7 +134,7 @@ describe('같은 행동의 호출부 등록', () => {
     }
   });
 
-  it('실제 부품을 import하여 JSX로 사용하는 파일의 집합과 일치한다', () => {
+  it('실제 부품을 import하여 JSX로 사용하는 파일의 집합과 일치하고 여러 곳에서 쓰는 화면 부품을 빠짐없이 등록한다', () => {
     const files = readdirSync(new URL(ui, root)).filter(name => name.endsWith('.tsx') && !name.endsWith('.test.tsx'));
     const references = new Map(files.map(file => [file, jsxReferences(ui + file).references]));
     for (const action of actions) {
@@ -138,6 +142,18 @@ describe('같은 행동의 호출부 등록', () => {
       const callers = files.filter(file => references.get(file).has(key));
       expect(new Set(Object.values(action.routes)), `${action.id}: ${key} 실제 호출 파일`).toEqual(new Set(callers));
     }
+
+    const registered = new Set(actions.map(action => componentKey(ui + action.source, action.component)));
+    const chrome = new Set(['UiChrome.tsx', 'BackButton.tsx', 'art.tsx']);
+    const missing = [];
+    for (const file of files.filter(file => !chrome.has(file))) {
+      for (const name of readExports(read(ui + file))) {
+        const key = componentKey(ui + file, name);
+        const callers = files.filter(caller => caller !== file && references.get(caller).has(key));
+        if (callers.length > 1 && !registered.has(key)) missing.push(`${key} ← ${callers.join(', ')}`);
+      }
+    }
+    expect(missing, '행동 목록에 빠진 공통 화면 부품').toEqual([]);
   });
 
   it('주석, 문자열, 다른 소스의 같은 이름은 등록된 호출로 인정하지 않는다', () => {
@@ -159,12 +175,16 @@ describe('같은 행동의 호출부 등록', () => {
 });
 
 describe('공통 부품 카탈로그', () => {
-  it('레지스트리의 모든 부품과 실제 게임 CSS를 직접 참조한다', () => {
+  it('레지스트리의 부품과 실제 게임 CSS를 참조한다', () => {
     const { references, styles } = jsxReferences(catalog);
     for (const [file, components] of Object.entries(uiComponentModules)) {
       for (const component of Object.keys(components)) {
         const key = componentKey(ui + file, component);
-        expect(references.has(key), key).toBe(true);
+        if (component === 'ConfirmationPanel') {
+          expect(jsxReferences(ui + 'ConfirmationDialog.tsx').references.has(key), key).toBe(true);
+        } else {
+          expect(references.has(key), key).toBe(true);
+        }
       }
     }
     for (const name of ['style.css', 'console-ui.css', 'chapter-more.css', 'settings.css', 'reading-layout.css']) {

@@ -43,7 +43,7 @@ import { LobbyWardrobe } from './LobbyWardrobe.tsx';
 import { FirstDayCoach } from './FirstDayCoach.tsx';
 import { endFirstDay, firstDayOn, firstDayRumor, passStep, type StepId } from './firstDay.ts';
 import { SpeedSeg } from './SpeedSeg.tsx';
-import { ActionButton, ConfirmationPanel, Panel, SceneActionButton } from './UiChrome.tsx';
+import { ActionButton, Panel, SceneActionButton } from './UiChrome.tsx';
 import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
@@ -74,7 +74,7 @@ import { SettleModal } from './Settle.tsx';
 import { CardPreview } from './CardPreview.tsx';
 import { stockOf } from './market.ts';
 import { useBackStep } from './backstep.ts';
-import { keepTabInside } from './dialogFocus.ts';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
@@ -368,7 +368,6 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
   const [name, setName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const wasOpen = useRef(false);
   const submitting = useRef(false);
@@ -383,9 +382,8 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
   };
   useBackStep(enterName || confirming, 1, backToLobby);
   useLayoutEffect(() => {
-    if (confirming) cancel.current?.focus({ preventScroll: true });
-    else if (restarting) nameInput.current?.focus({ preventScroll: true });
-    else if (!enterName && wasOpen.current) launcher.current?.focus({ preventScroll: true });
+    if (restarting) nameInput.current?.focus({ preventScroll: true });
+    else if (!enterName && !confirming && wasOpen.current) launcher.current?.focus({ preventScroll: true });
     wasOpen.current = enterName || confirming;
   }, [confirming, enterName, restarting]);
   // 계절 시안의 고정 주소로는 골목 장면을 이어서 확인한다.
@@ -461,24 +459,13 @@ export function StartView({ game, character, onContinue, onStart, onRecords, onR
         </div>
       )}
       {confirming && (
-        <div className="event-layer set-layer">
-          <div className="scrim" onClick={backToLobby} />
-          <ConfirmationPanel
-            idPrefix="lobby-restart"
-            title="새로 시작할까요?"
-            description="새로 시작하면 진행 중인 게임 기록이 지워져요."
-            cancel={{ label: '취소', ref: cancel, onClick: backToLobby }}
-            confirm={{ label: '새로 시작', onClick: () => setStep('restart') }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                backToLobby();
-              } else {
-                keepTabInside(e.currentTarget, e.nativeEvent);
-              }
-            }}
-          />
-        </div>
+        <ConfirmationDialog
+          idPrefix="lobby-restart"
+          title="새로 시작할까요?"
+          description="새로 시작하면 진행 중인 게임 기록이 지워져요."
+          cancel={{ label: '취소', onClick: backToLobby }}
+          confirm={{ label: '새로 시작', onClick: () => setStep('restart') }}
+        />
       )}
     </main>
   );

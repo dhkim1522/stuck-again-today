@@ -1,5 +1,5 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { DEFAULT_WARDROBE, type Wardrobe } from '../data/characterAppearance.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -21,7 +21,7 @@ import type { NewsEntry } from './news.ts';
 import { usePanelSound } from './panelSound.ts';
 import { ChapterSettings } from './Settings.tsx';
 import type { TestPaneProps } from './TestPanel.tsx';
-import { ConfirmationPanel, IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
+import { IconButton, Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
 import { WardrobeShop, type WardrobeShopBrowse } from './WardrobeShop.tsx';
 import './chapter-more.css';
 
@@ -132,12 +132,8 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const portrait = useCharacterPortrait(day ? wardrobe : undefined, age, day?.mood, true);
   const exitButton = useRef<HTMLButtonElement>(null);
   const restoreExitFocus = useRef(false);
-  const cancelExit = useRef<HTMLButtonElement>(null);
-  const confirmExit = useRef<HTMLButtonElement>(null);
-  const exitDialog = useRef<HTMLDivElement>(null);
   const leavingGame = useRef(false);
   const [exitState, setExitState] = useState<'ready' | 'saving' | 'failed'>('ready');
-  const stage = document.getElementById('stage');
 
   useLayoutEffect(() => {
     if (!shopOpen) return;
@@ -146,14 +142,11 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   }, [shopOpen, onShopOpenChange]);
 
   useLayoutEffect(() => {
-    if (exitOpen) {
-      const target = exitState === 'saving' ? exitDialog : exitState === 'failed' ? confirmExit : cancelExit;
-      target.current?.focus({ preventScroll: true });
-    } else if (restoreExitFocus.current) {
+    if (!exitOpen && restoreExitFocus.current) {
       restoreExitFocus.current = false;
       exitButton.current?.focus({ preventScroll: true });
     }
-  }, [exitOpen, exitState]);
+  }, [exitOpen]);
 
   const dismissExit = () => {
     if (leavingGame.current) return false;
@@ -287,29 +280,19 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
         ))}
       </>}
     </ChapterDialog>
-    {exitOpen && stage && createPortal(
-      <div className="event-layer set-layer exit-layer">
-        <div className="scrim" aria-hidden="true" onClick={dismissExit} />
-        <ConfirmationPanel
-          ref={exitDialog}
-          className="exit-confirm"
-          idPrefix={`${id}-exit`}
-          title="게임에서 나가시겠어요?"
-          description="진행을 저장하고 로비로 돌아가요."
-          feedback={exitState === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
-          busy={exitState === 'saving'}
-          cancel={{ label: '계속하기', ref: cancelExit, onClick: dismissExit }}
-          confirm={{ label: '로비로 나가기', ref: confirmExit, onClick: leaveGame }}
-          tabIndex={-1}
-          onKeyDown={event => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              dismissExit();
-            } else keepTabInside(event.currentTarget, event.nativeEvent);
-          }}
-        />
-      </div>, stage)}
+    {exitOpen && (
+      <ConfirmationDialog
+        placement="stage"
+        idPrefix={`${id}-exit`}
+        title="게임에서 나가시겠어요?"
+        description="진행을 저장하고 로비로 돌아가요."
+        feedback={exitState === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
+        busy={exitState === 'saving'}
+        focus={exitState === 'saving' ? 'dialog' : exitState === 'failed' ? 'confirm' : 'cancel'}
+        cancel={{ label: '계속하기', onClick: dismissExit }}
+        confirm={{ label: '로비로 나가기', onClick: leaveGame }}
+      />
+    )}
   </>);
 }
 

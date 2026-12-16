@@ -9,9 +9,9 @@ import { won } from './format.ts';
 import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
 import { devFlags } from './game.ts';
 import { drawLifeIcon } from './pixel.ts';
-import { ActionButton, ActionRow, Panel, PanelHeader } from './UiChrome.tsx';
+import { LifeChoiceActions } from './LifeChoiceActions.tsx';
+import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
 import { eventImageUrl } from './watercolor.ts';
-import './event-layout.css';
 
 /** 작은 그림: 창이 두 개인 집 (집이 바뀌는 갈림길) */
 function House() {
@@ -62,43 +62,33 @@ export function ForkCard({ fork, onChoose }: { fork: ForkShown; onChoose: (pick:
   const illustration = eventImageUrl(m.art.scene);
   const hasArt = illustration !== undefined && failedArt !== illustration;
   const y = m.yes;
-  const actions = (
-    <ActionRow>
-      {(['yes', 'no'] as const).map((pick) => (
-        <ActionButton key={pick} variant={pick === 'yes' ? 'primary' : 'secondary'} onClick={() => onChoose(pick)}>
-          {m[pick].label}
-          {duration.perChoice && <ChoiceDuration minutes={m[pick].minutes} />}
-        </ActionButton>
-      ))}
-    </ActionRow>
-  );
+  const actions = <LifeChoiceActions choices={(['yes', 'no'] as const).map(pick => ({
+    key: pick,
+    label: m[pick].label,
+    minutes: duration.perChoice ? m[pick].minutes : undefined,
+    variant: pick === 'yes' ? 'primary' : undefined,
+    onClick: () => onChoose(pick),
+  }))} />;
+
   return (
-    <div className={`event-layer life${devFlags.includes('still') ? ' still' : ''}`}>
-      <div className="scrim" />
-      <Panel className={`modal card-modal scene-event-card fork-modal${hasArt ? ' has-life-art' : ''}`} role="dialog" aria-label={`갈림길: ${m.title}`} tabIndex={0}>
-        <PanelHeader title="갈림길" icon="chart" />
-        <div className="scene-event-content">
-          <div className="top">
-            {!hasArt && (y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null)}
-            <div className="meta choice-meta">
-              <span className="t9 sub">자산 {m.name} 돌파</span>
-              <ChoiceDuration minutes={duration.common} />
-            </div>
-          </div>
-          <h1 className="t14 title">{m.title}</h1>
-          <p className="t9 txt">{m.body}</p>
-          {hasArt && <img className="life-illustration" src={illustration} alt={m.art.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
-          {(y.cash || y.rent || y.livingPerDay) ? (
-            <div className="money fork-money px6">
-              {y.cash ? <Line label={y.scene?.home ? '이사비 (한 번)' : '차량 가격 (한 번)'} value={`-${won(-y.cash)}원`} expense /> : null}
-              {y.rent ? <Line label="매월 추가 주거비" value={`-${won(y.rent)}원`} expense /> : null}
-              {y.livingPerDay ? <Line label="하루 추가 생활비" value={`-${won(y.livingPerDay)}원`} expense /> : null}
-            </div>
-          ) : null}
-          {!hasArt && actions}
+    <LifeChoiceDialog kind="fork" title={m.title} description={m.body} hasArt={hasArt}
+      still={devFlags.includes('still')} actions={actions} actionsInContent={!hasArt}
+      beforeTitle={
+      <div className="top">
+        {!hasArt && (y.scene?.home ? <House /> : y.scene?.commute ? <Car /> : null)}
+        <div className="meta choice-meta">
+          <span className="t9 sub">자산 {m.name} 돌파</span>
+          <ChoiceDuration minutes={duration.common} />
         </div>
-        {hasArt && actions}
-      </Panel>
-    </div>
+      </div>}>
+      {hasArt && <img className="life-illustration" src={illustration} alt={m.art.alt} decoding="async" onError={() => setFailedArt(illustration)} />}
+      {(y.cash || y.rent || y.livingPerDay) ? (
+        <div className="money fork-money px6">
+          {y.cash ? <Line label={y.scene?.home ? '이사비 (한 번)' : '차량 가격 (한 번)'} value={`-${won(-y.cash)}원`} expense /> : null}
+          {y.rent ? <Line label="매월 추가 주거비" value={`-${won(y.rent)}원`} expense /> : null}
+          {y.livingPerDay ? <Line label="하루 추가 생활비" value={`-${won(y.livingPerDay)}원`} expense /> : null}
+        </div>
+      ) : null}
+    </LifeChoiceDialog>
   );
 }

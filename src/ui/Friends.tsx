@@ -20,7 +20,7 @@ import { agoLabel, friendOrder, josa, mySnapshot, threadOf, timeLabel } from './
 import { devFlags, save, world, type Game } from './game.ts';
 import { LotteryModal } from './Lottery.tsx';
 import { reducedMotion, useCloser, useLeave } from './motion.ts';
-import { Confirm } from './Settings.tsx';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { cleanCode, social, type Friend, type FriendSnapshot, type Profile, type SendResult, type Ticket } from './social.ts';
 import { ActionButton, CompactFilterButton, IconButton, Panel, PanelHeader, TabBar, TabButton, TextButton } from './UiChrome.tsx';
 import './friends.css';
@@ -222,6 +222,7 @@ export function FriendWindow({
   const [popping, setPopping] = useState(false);
   const [menu, setMenu] = useState<{ anim: boolean } | null>(() => (start.menu === 'menu' ? { anim: enter } : null));
   const [ask, setAsk] = useState<'unfriend' | 'block' | null>(() => (start.menu === 'unfriend' || start.menu === 'block' ? start.menu : null));
+  const moreButton = useRef<HTMLButtonElement>(null);
   const [dlg, setDlg] = useState<Dlg | null>(() => (start.account ? { k: 'account', step: start.account } : null));
   const [fresh, setFresh] = useState<string | null>(start.fresh ?? null);
   const [toast, setToast] = useState(() => devFlags.includes('copied'));
@@ -343,7 +344,7 @@ export function FriendWindow({
             </>
           )}
           actions={detail && (
-            <IconButton icon="more" label="더 보기" className="fw-hb more" aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu((m) => (m ? null : { anim: !still() }))} />
+            <IconButton ref={moreButton} icon="more" label="더 보기" className="fw-hb more" aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu((m) => (m ? null : { anim: !still() }))} />
           )}
           closeClassName="fw-hb x"
           closeLabel="친구 닫기"
@@ -451,15 +452,16 @@ export function FriendWindow({
 
       {ask && cur && (
         <OnStage>
-          {ask === 'unfriend' ? (
-            <Confirm id="fw-ask" title={`${josa(cur.name, '과', '와')} 친구를 끊을까요?`} yes="끊기" onNo={() => setAsk(null)} onYes={() => void doAsk()}>
-              서로의 친구 목록에서 빠지고 메시지도 지워져요.
-            </Confirm>
-          ) : (
-            <Confirm id="fw-ask" title={`${josa(cur.name, '을', '를')} 차단할까요?`} yes="차단" onNo={() => setAsk(null)} onYes={() => void doAsk()}>
-              친구에서 빠지고 메시지와 친구 추가를 받지 않아요. 나 탭에서 풀 수 있어요.
-            </Confirm>
-          )}
+          <ConfirmationDialog legacy still={still()} idPrefix="fw-ask"
+            title={ask === 'unfriend' ? `${josa(cur.name, '과', '와')} 친구를 끊을까요?` : `${josa(cur.name, '을', '를')} 차단할까요?`}
+            description={ask === 'unfriend'
+              ? '서로의 친구 목록에서 빠지고 메시지도 지워져요.'
+              : '친구에서 빠지고 메시지와 친구 추가를 받지 않아요. 나 탭에서 풀 수 있어요.'}
+            cancel={{ label: '그만두기', onClick: () => {
+              setAsk(null);
+              moreButton.current?.focus({ preventScroll: true });
+            } }}
+            confirm={{ label: ask === 'unfriend' ? '끊기' : '차단', onClick: () => void doAsk() }} />
         </OnStage>
       )}
       {dlg && (

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/ui/style.css';
 import '../../src/ui/console-ui.css';
@@ -6,9 +6,11 @@ import '../../src/ui/chapter-more.css';
 import '../../src/ui/settings.css';
 import '../../src/ui/reading-layout.css';
 import { BackButton } from '../../src/ui/BackButton.tsx';
-import { keepTabInside } from '../../src/ui/dialogFocus.ts';
+import { ConfirmationDialog } from '../../src/ui/ConfirmationDialog.tsx';
+import { LifeChoiceActions } from '../../src/ui/LifeChoiceActions.tsx';
+import { LifeChoiceDialog } from '../../src/ui/LifeChoiceDialog.tsx';
 import {
-  ActionButton, ActionLink, ActionRow, CompactFilterButton, ConfirmationPanel,
+  ActionButton, ActionLink, ActionRow, CompactFilterButton,
   DisclosureButton, EmptyState, IconButton, Panel, PanelHeader,
   SceneActionButton, StatusBadge, TabBar, TabButton, TextButton,
 } from '../../src/ui/UiChrome.tsx';
@@ -22,7 +24,7 @@ const sections = [
   ['registry', '행동 등록'],
 ] as const;
 
-type ConfirmationState = 'closed' | 'ready' | 'saving' | 'failed';
+type ConfirmationState = 'closed' | 'ready' | 'saving' | 'failed' | 'legacy';
 
 function Catalog() {
   const [tab, setTab] = useState('내 주식');
@@ -31,20 +33,40 @@ function Catalog() {
   const [hudPressed, setHudPressed] = useState(false);
   const [result, setResult] = useState('—');
   const [confirmation, setConfirmation] = useState<ConfirmationState>('closed');
-  const dialog = useRef<HTMLDivElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
+  const [lifeChoice, setLifeChoice] = useState<'closed' | 'offer' | 'walk'>('closed');
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const lifeTrigger = useRef<HTMLButtonElement>(null);
+  const restoreLifeFocus = useRef(false);
   const open = confirmation !== 'closed';
+  const lifeOpen = lifeChoice !== 'closed';
+  const walk = lifeChoice === 'walk';
   const saving = confirmation === 'saving';
 
   useEffect(() => {
-    if (open) cancel.current?.focus();
-    else trigger.current?.focus({ preventScroll: true });
+    if (!open) trigger.current?.focus({ preventScroll: true });
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!lifeOpen && restoreLifeFocus.current) lifeTrigger.current?.focus({ preventScroll: true });
+  }, [lifeOpen]);
+
+  useEffect(() => {
+    // 생활 창을 닫을 때 뒤로 가기용 방문 기록도 빠진다. 브라우저가 초점을 재설정한 뒤에도 돌려준다.
+    let frame = 0;
+    const restoreAfterBack = () => {
+      if (!restoreLifeFocus.current) return;
+      restoreLifeFocus.current = false;
+      frame = requestAnimationFrame(() => lifeTrigger.current?.focus({ preventScroll: true }));
+    };
+    window.addEventListener('popstate', restoreAfterBack);
+    return () => {
+      window.removeEventListener('popstate', restoreAfterBack);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     if (!saving) return;
-    dialog.current?.focus({ preventScroll: true });
     const timer = window.setTimeout(() => {
       setResult('저장 완료');
       setConfirmation('closed');
@@ -52,7 +74,7 @@ function Catalog() {
     return () => window.clearTimeout(timer);
   }, [saving]);
 
-  function openConfirmation(button: HTMLButtonElement, state: 'ready' | 'failed') {
+  function openConfirmation(button: HTMLButtonElement, state: 'ready' | 'failed' | 'legacy') {
     trigger.current = button;
     setConfirmation(state);
   }
@@ -61,9 +83,14 @@ function Catalog() {
     if (!saving) setConfirmation('closed');
   }
 
+  function closeLifeChoice() {
+    restoreLifeFocus.current = true;
+    setLifeChoice('closed');
+  }
+
   return (
     <div id="stage" className="catalog-stage" data-chapter-edition="">
-      <main id="catalog" className="catalog-scroll" aria-label="공통 UI 카탈로그" inert={open}>
+      <main id="catalog" className="catalog-scroll" aria-label="공통 UI 카탈로그" inert={open || lifeOpen}>
         <div id="catalog-top"><PanelHeader title="공통 UI 카탈로그" density="compact" /></div>
         <nav className="catalog-nav" aria-label="카탈로그 목차">
           {sections.map(([id, title]) =>
@@ -136,6 +163,10 @@ function Catalog() {
             <ActionButton data-check="open-dialog" onClick={event => openConfirmation(event.currentTarget, 'ready')}>나가기 확인</ActionButton>
             <ActionButton data-check="open-error" onClick={event => openConfirmation(event.currentTarget, 'failed')}>저장 실패</ActionButton>
           </ActionRow>
+          <ActionRow>
+            <ActionButton data-check="open-legacy" onClick={event => openConfirmation(event.currentTarget, 'legacy')}>로그아웃 확인</ActionButton>
+            <ActionButton ref={lifeTrigger} data-check="open-life" onClick={() => setLifeChoice('offer')}>생활 카드 열기</ActionButton>
+          </ActionRow>
           <div className="test-entry" data-specimen="ActionLink">
             <ActionLink className="tb" href="#catalog-top">목차로</ActionLink>
           </div>
@@ -159,22 +190,35 @@ function Catalog() {
           ))}
         </section>
       </main>
-      {open &&
-        <div className="event-layer set-layer exit-layer">
-          <div className="scrim" aria-hidden="true" onClick={dismissConfirmation} />
-          <ConfirmationPanel ref={dialog} className="exit-confirm" data-specimen="ConfirmationPanel" idPrefix="catalog-exit"
-            title="게임에서 나가시겠어요?" description="진행을 저장하고 로비로 돌아가요."
-            feedback={confirmation === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
-            busy={saving} cancel={{ label: '계속하기', ref: cancel, onClick: dismissConfirmation }}
-            confirm={{ label: '로비로 나가기', onClick: () => setConfirmation('saving') }}
-            tabIndex={-1}
-            onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                dismissConfirmation();
-              } else keepTabInside(event.currentTarget, event.nativeEvent);
-            }} />
-        </div>}
+      {open && (confirmation === 'legacy' ?
+        <ConfirmationDialog data-specimen="ConfirmationDialog" legacy still idPrefix="catalog-logout"
+          title="로그아웃할까요?" description="이 기기의 기록은 남아요."
+          cancel={{ label: '그만두기', onClick: dismissConfirmation }}
+          confirm={{ label: '로그아웃', onClick: () => {
+            setResult('로그아웃');
+            dismissConfirmation();
+          } }} />
+        : <ConfirmationDialog data-specimen="ConfirmationDialog" placement="stage" idPrefix="catalog-exit"
+          title="게임에서 나가시겠어요?" description="진행을 저장하고 로비로 돌아가요."
+          feedback={confirmation === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
+          busy={saving} focus={saving ? 'dialog' : confirmation === 'failed' ? 'confirm' : 'cancel'}
+          cancel={{ label: '계속하기', onClick: dismissConfirmation }}
+          confirm={{ label: '로비로 나가기', onClick: () => setConfirmation('saving') }} />)}
+      {lifeOpen && (
+        <LifeChoiceDialog title={walk ? '같이 걸을까' : '약속'} description={walk ? '공원에서 함께 걷기로 했다.' : '산책할 시간이 있을까?'}
+          hasArt={false} focusableContent focusKey={lifeChoice} still
+          onDismiss={() => walk ? setLifeChoice('offer') : closeLifeChoice()}
+          actions={<LifeChoiceActions choices={walk ? [
+            { key: 'walk', label: '같이 걷는다', variant: 'primary', onClick: () => {
+              setResult('같이 걷는다');
+              closeLifeChoice();
+            } },
+            { key: 'previous', label: '이전', onClick: () => setLifeChoice('offer') },
+          ] : [
+            { key: 'park', label: '산책을 제안한다', minutes: 30, onClick: () => setLifeChoice('walk') },
+            { key: 'tea', label: '차를 마신다', disabled: true, onClick: () => setResult('차를 마신다') },
+          ]} />} />
+      )}
     </div>
   );
 }

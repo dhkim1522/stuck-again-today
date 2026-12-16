@@ -1,5 +1,4 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
 import { EMPLOYMENT_RULES } from '../data/employment.ts';
 import { EMPLOYMENT_COPY as copy } from '../data/employmentCopy.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -7,14 +6,14 @@ import type { EmploymentAction, EmploymentApplication } from '../engine/employme
 import { livingCosts } from '../engine/player.ts';
 import { ArticleRow } from './ArticleRow.tsx';
 import { useBackStep } from './backstep.ts';
-import { keepTabInside } from './dialogFocus.ts';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { employmentForGame, employmentDate, employmentMoney, employmentRange, employmentDeadline, commitEmployment,
   investmentLivelihood } from './employmentPlay.ts';
 import { won } from './format.ts';
 import type { Game } from './game.ts';
 import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { useCloser } from './motion.ts';
-import { ConfirmationPanel, EmptyState, IconButton, PanelHeader } from './UiChrome.tsx';
+import { EmptyState, IconButton, PanelHeader } from './UiChrome.tsx';
 import './employment-panel.css';
 
 type Page = 'career' | 'jobs' | 'applications';
@@ -66,9 +65,6 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
 }) {
   const id = useId();
   const closeButton = useRef<HTMLButtonElement>(null);
-  const cancelResign = useRef<HTMLButtonElement>(null);
-  const confirmResign = useRef<HTMLButtonElement>(null);
-  const confirmingPanel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const returnLabel = useRef<string | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -80,7 +76,6 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   const view = employmentForGame(game, t);
   const costs = livingCosts(game.account);
   const finances = view?.mode === 'investor' ? investmentLivelihood(game.account) : undefined;
-  const stage = document.getElementById('stage');
 
   const goTo = (next: Page) => {
     setMessage(undefined);
@@ -108,11 +103,9 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   useCloser(closer, back);
   useBackStep(true, 3, back, true);
   useLayoutEffect(() => {
-    if (confirm) {
-      (pending ? confirmingPanel : message?.error ? confirmResign : cancelResign).current?.focus({ preventScroll: true });
-    } else if (message) {
+    if (!confirm && message) {
       feedback.current?.focus({ preventScroll: true });
-    } else {
+    } else if (!confirm) {
       const label = returnLabel.current;
       const previous = label && [...(content.current?.querySelectorAll<HTMLButtonElement>('button:enabled') ?? [])]
         .find(button => button.textContent.trim() === label);
@@ -203,23 +196,15 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
         </div>
       </div>
     </div>
-    {confirm && stage && createPortal(
-      <div className="event-layer set-layer exit-layer">
-        <div className="scrim" aria-hidden="true" onClick={dismissConfirmation} />
-        <ConfirmationPanel ref={confirmingPanel} className="exit-confirm" idPrefix={`${id}-resign`}
-          title={copy.resignTitle}
-          description={`다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${employmentMoney(costs.rent)}과 하루 생활비 ${won(costs.livingPerDay)}원은 계속 나가요. 30일 기준 ${employmentMoney(costs.rent + costs.livingPerDay * 30)}이에요.`}
-          feedback={message?.error && <p className="t9" role="alert">{message.text}</p>}
-          cancel={{ label: copy.cancelResign, ref: cancelResign, onClick: dismissConfirmation }}
-          confirm={{ label: copy.confirmResign, ref: confirmResign, onClick: () => void takeAction({ kind: 'resign' }, copy.resigned) }}
-          busy={pending} tabIndex={-1}
-          onKeyDown={event => {
-            event.stopPropagation();
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              dismissConfirmation();
-            } else keepTabInside(event.currentTarget, event.nativeEvent);
-          }} />
-      </div>, stage)}
+    {confirm && (
+      <ConfirmationDialog placement="stage" isolateKeyEvents idPrefix={`${id}-resign`}
+        title={copy.resignTitle}
+        description={`다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${employmentMoney(costs.rent)}과 하루 생활비 ${won(costs.livingPerDay)}원은 계속 나가요. 30일 기준 ${employmentMoney(costs.rent + costs.livingPerDay * 30)}이에요.`}
+        feedback={message?.error && <p className="t9" role="alert">{message.text}</p>}
+        busy={pending} focus={pending ? 'dialog' : message?.error ? 'confirm' : 'cancel'}
+        cancel={{ label: copy.cancelResign, onClick: dismissConfirmation }}
+        confirm={{ label: copy.confirmResign, onClick: () => void takeAction({ kind: 'resign' }, copy.resigned) }}
+      />
+    )}
   </>;
 }

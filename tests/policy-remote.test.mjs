@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { mergePullRequest, validatePrEvidence, verifyDeployment, verifyMainPush } from '../scripts/policy/remote.mjs';
 
@@ -10,8 +11,11 @@ const repo = 'owner/game';
 const evidence = `## 검수 결과\n\n- npm test 통과\n\n## 인수인계\n\n[기능 인수인계](${handoff})\n`;
 const workflow = '.github/workflows/policy.yml';
 const designWorkflow = '.github/workflows/design.yml';
+const manifestPath = '.github/workflow-transitions.json';
 const older = 'd'.repeat(40);
 const priorHead = 'e'.repeat(40);
+const originalBlobs = { policy: '1'.repeat(40), design: '2'.repeat(40) };
+const nextBlobs = { policy: '3'.repeat(40), design: '4'.repeat(40) };
 
 const jobs = (...names) => [{ jobs: names.map(name => ({ name, conclusion: 'success' })) }];
 const runsPath = (event, sha) => `actions/runs?event=${event}&head_sha=${sha}&per_page=100`;
@@ -22,7 +26,21 @@ function recordWorkflows(api, sha, ...filenames) {
   const workflowsTree = '2'.repeat(39) + sha[0];
   api.routes.set(`git/trees/${sha}`, { tree: [{ path: '.github', type: 'tree', sha: githubTree }] });
   api.routes.set(`git/trees/${githubTree}`, { tree: [{ path: 'workflows', type: 'tree', sha: workflowsTree }] });
-  api.routes.set(`git/trees/${workflowsTree}`, { tree: filenames.map(path => ({ path, type: 'blob' })) });
+  const entries = filenames.map(file => {
+    const { path, sha: blob, mode = '100644' } = typeof file === 'string'
+      ? { path: file, sha: originalBlobs[file.split('.')[0]] }
+      : file;
+    return { path, sha: blob, mode, type: 'blob' };
+  });
+  api.routes.set(`git/trees/${workflowsTree}`, { tree: entries });
+}
+
+function recordManifest(api, tree, ...transitions) {
+  const content = JSON.stringify({ version: 1, transitions });
+  const sha = createHash('sha1').update(content).digest('hex');
+  const githubEntries = api.routes.get(`git/trees/${"1".repeat(39) + tree[0]}`).tree;
+  githubEntries.push({ path: 'workflow-transitions.json', type: 'blob', mode: '100644', sha });
+  api.routes.set(`git/blobs/${sha}`, { encoding: 'base64', content: Buffer.from(content).toString('base64') });
 }
 
 function fixture({ deployed = false } = {}) {
@@ -40,6 +58,7 @@ function fixture({ deployed = false } = {}) {
   api.routes.set(`git/commits/${base}`, { tree: { sha: base } });
   api.routes.set(`git/commits/${head}`, { tree: { sha: merged } });
   api.routes.set(`git/trees/${base}`, { tree: [] });
+  recordWorkflows(api, merged, 'policy.yml');
   api.routes.set('pulls/10', pr);
   api.routes.set('pulls/10/files?per_page=100', [{ filename: workflow, status: 'added' }, { filename: handoff, status: 'added' }]);
   api.routes.set(`compare/${base}...${head}?per_page=1`, { status: 'ahead', merge_base_commit: { sha: base } });
@@ -82,6 +101,7 @@ function designFixture({ deployed = false, installed = false } = {}) {
   if (installed) recordWorkflows(api, older, 'policy.yml');
   else api.routes.set(`git/trees/${older}`, { tree: [] });
   recordWorkflows(api, base, ...(installed ? ['policy.yml', 'design.yml'] : ['policy.yml']));
+  recordWorkflows(api, merged, 'policy.yml', 'design.yml');
   api.routes.set(`commits/${base}/pulls?per_page=100`, [priorPr]);
   api.routes.set('pulls/9', priorPr);
   api.routes.set('pulls/9/files?per_page=100', [
@@ -109,7 +129,49 @@ function designFixture({ deployed = false, installed = false } = {}) {
   api.routes.get(runsPath('push', merged))[0].workflow_runs.push(designPush);
   api.routes.set(jobsPath(designPr.id), jobs(`Design #10 ${base} ${head}`));
   api.routes.set(jobsPath(designPush.id), jobs(`Design main ${merged}`));
-  return { api, changed, designPr, designPush, previousDesignPush };
+  return { api, pr, prRun, pushRun, priorPr, changed, designPr, designPush, previousDesignPush };
+}
+
+function transitionFixture({ contract = 'ci-v2', approve = true, deployed = false } = {}) {
+  const fixture = designFixture({ installed: true, deployed });
+  const { api, pr, changed } = fixture;
+  const approval = { from: originalBlobs, to: nextBlobs, contract };
+  changed[0] = { filename: workflow, status: 'modified' };
+  changed.push({ filename: designWorkflow, status: 'modified' });
+  pr.changed_files++;
+  recordWorkflows(api, merged, { path: 'policy.yml', sha: nextBlobs.policy }, { path: 'design.yml', sha: nextBlobs.design });
+  recordManifest(api, merged, approval);
+  if (approve) recordManifest(api, base, approval);
+  api.routes.set('issues/10/timeline?per_page=100', []);
+  return { ...fixture, approval };
+}
+
+function designSteps(compared) {
+  return [
+    { name: 'Evaluate trusted design scope', conclusion: 'success' },
+    { name: 'Compare the player interface with the baseline', conclusion: compared ? 'success' : 'skipped' },
+    { name: 'Confirm record-only design scope', conclusion: compared ? 'skipped' : 'success' },
+  ];
+}
+
+function recordDesignSteps(api, run, compared) {
+  api.routes.get(jobsPath(run.id, run.run_attempt))[0].jobs[0].steps = designSteps(compared);
+}
+
+function v3RecordFixture() {
+  const fixture = designFixture({ installed: true, deployed: true });
+  const { api, changed, priorPr, designPr, designPush } = fixture;
+  changed[0] = { filename: 'HANDOFF.md', status: 'modified' };
+  const approval = { from: nextBlobs, to: originalBlobs, contract: 'ci-v3' };
+  recordWorkflows(api, older, 'policy.yml', 'design.yml');
+  recordManifest(api, older, approval);
+  recordManifest(api, base, approval);
+  priorPr.changed_files = 1;
+  api.routes.set('pulls/9/files?per_page=100', [{ filename: handoff, status: 'added' }]);
+  api.routes.set('issues/10/timeline?per_page=100', []);
+  recordDesignSteps(api, designPr, false);
+  recordDesignSteps(api, designPush, true);
+  return fixture;
 }
 
 describe('PR 근거', () => {
@@ -252,6 +314,119 @@ describe('디자인 검사 가드', () => {
     api.routes.set(jobsPath(designPush.id), jobs(`Design main ${base}`));
     assert.throws(() => verifyDeployment(api), /디자인 작업의 성공 기록/);
     api.routes.set(jobsPath(designPush.id), jobs(`Design main ${merged}`));
+    assert.equal(verifyDeployment(api), merged);
+  });
+});
+
+describe('워크플로 전환', () => {
+  it('main에 승인된 기존·신규 blob 쌍으로 검수한 뒤 병합과 이전 계약 검증을 이어간다', () => {
+    const { api } = transitionFixture();
+    assert.equal(mergePullRequest(api, 10), merged);
+    assert.deepEqual(api.calls, [[10, head]]);
+
+    const deployed = transitionFixture({ deployed: true });
+    assert.doesNotThrow(() => verifyMainPush(deployed.api, base, merged));
+    assert.equal(verifyDeployment(deployed.api), merged);
+  });
+
+  it('신규 및 기존 blob의 한쪽만 달라도 전환을 막는다', () => {
+    const wrongNew = transitionFixture();
+    recordWorkflows(wrongNew.api, merged, { path: 'policy.yml', sha: nextBlobs.policy }, 'design.yml');
+    recordManifest(wrongNew.api, merged, wrongNew.approval);
+    assert.throws(() => mergePullRequest(wrongNew.api, 10), /기준 main의 승인/);
+
+    const wrongOld = transitionFixture();
+    recordWorkflows(wrongOld.api, base, { path: 'policy.yml', sha: nextBlobs.policy }, 'design.yml');
+    recordManifest(wrongOld.api, base, wrongOld.approval);
+    assert.throws(() => mergePullRequest(wrongOld.api, 10), /기준 main의 승인/);
+  });
+
+  it('승인 파일이 PR에만 있거나 같은 PR이 승인 파일을 변경하면 전환을 막는다', () => {
+    const { api, pr, changed } = transitionFixture({ approve: false });
+    assert.throws(() => mergePullRequest(api, 10), /기준 main의 승인/);
+    changed.push({ filename: manifestPath, status: 'added' });
+    pr.changed_files++;
+    assert.throws(() => mergePullRequest(api, 10), /별도 PR/);
+
+    const approved = transitionFixture();
+    approved.changed.push({ filename: manifestPath, status: 'modified' });
+    approved.pr.changed_files++;
+    assert.throws(() => mergePullRequest(approved.api, 10), /별도 PR/);
+  });
+
+  it('승인된 blob이 있어도 삭제, 이름 변경, 심볼릭 링크를 막는다', () => {
+    const { api, changed, approval } = transitionFixture();
+    changed[0] = { filename: workflow, status: 'removed' };
+    assert.throws(() => mergePullRequest(api, 10), /policy\.yml 변경/);
+    changed[0] = { filename: '.github/workflows/new.yml', status: 'renamed', previous_filename: workflow };
+    assert.throws(() => mergePullRequest(api, 10), /policy\.yml 변경/);
+    changed[0] = { filename: workflow, status: 'modified' };
+    recordWorkflows(api, merged, { path: 'policy.yml', sha: nextBlobs.policy, mode: '120000' }, { path: 'design.yml', sha: nextBlobs.design });
+    recordManifest(api, merged, approval);
+    assert.throws(() => mergePullRequest(api, 10), /일반 파일/);
+    assert.deepEqual(api.calls, []);
+  });
+});
+
+describe('워크플로 실행 계약', () => {
+  it('초안 검사 및 검토 준비 이전 전체 검사는 통과 근거로 인정하지 않는다', () => {
+    const { api, prRun, designPr } = transitionFixture();
+    prRun.display_title = 'Policy draft PR #10';
+    assert.throws(() => mergePullRequest(api, 10), /최신 정책 Actions가 성공/);
+    prRun.display_title = 'Policy PR #10';
+    designPr.display_title = 'Design draft PR #10';
+    assert.throws(() => mergePullRequest(api, 10), /최신 디자인 Actions가 성공/);
+    designPr.display_title = 'Design PR #10';
+    const ready = '2026-12-15T00:02:00Z';
+    api.routes.set('issues/10/timeline?per_page=100', [
+      { event: 'convert_to_draft', created_at: '2026-12-15T00:01:00Z' },
+      { event: 'ready_for_review', created_at: ready },
+    ]);
+    prRun.created_at = '2026-12-15T00:00:00Z';
+    designPr.created_at = prRun.created_at;
+    assert.throws(() => mergePullRequest(api, 10), /검토 준비 이후/);
+    prRun.created_at = ready;
+    assert.throws(() => mergePullRequest(api, 10), /검토 준비 이후/);
+    designPr.created_at = ready;
+    assert.equal(mergePullRequest(api, 10), merged);
+  });
+
+  it('최근 전체 실행의 실패를 이전 성공이나 이후 본문 검사로 대신하지 않는다', () => {
+    const { api, prRun, designPr } = transitionFixture({ contract: 'ci-v3' });
+    recordDesignSteps(api, designPr, true);
+    const failed = { ...prRun, id: 11, conclusion: 'cancelled' };
+    const edit = { ...prRun, id: 12, display_title: 'Policy evidence PR #10' };
+    const runs = api.routes.get(runsPath('pull_request', head))[0].workflow_runs;
+    runs.push(edit, failed);
+    api.routes.set(jobsPath(edit.id), jobs(`Policy #10 ${base} ${head}`));
+    assert.throws(() => mergePullRequest(api, 10), /최신 정책 Actions가 성공/);
+    runs.pop();
+    edit.conclusion = 'failure';
+    assert.throws(() => mergePullRequest(api, 10), /최신 정책 Actions가 성공/);
+    edit.conclusion = 'success';
+    assert.equal(mergePullRequest(api, 10), merged);
+  });
+
+  it('순수 기록은 기준판 범위 판정과 명시적 디자인 생략 단계가 모두 성공해야 한다', () => {
+    const { api, designPr, designPush } = v3RecordFixture();
+    assert.equal(verifyDeployment(api), merged);
+    const job = api.routes.get(jobsPath(designPr.id))[0].jobs[0];
+    job.steps[0].conclusion = 'skipped';
+    assert.throws(() => verifyDeployment(api), /디자인 비교 또는 순수 기록/);
+    job.steps[0].conclusion = 'success';
+    recordDesignSteps(api, designPush, false);
+    assert.throws(() => verifyDeployment(api), /디자인 비교 또는 순수 기록/);
+  });
+
+  it('순수 기록 성공은 워크플로 전환의 PR 및 main 디자인 비교를 대신할 수 없다', () => {
+    const { api, designPr, designPush } = transitionFixture({ contract: 'ci-v3', deployed: true });
+    recordDesignSteps(api, designPr, false);
+    recordDesignSteps(api, designPush, false);
+    assert.throws(() => verifyMainPush(api, base, merged), /디자인 비교 또는 순수 기록/);
+    recordDesignSteps(api, designPr, true);
+    assert.doesNotThrow(() => verifyMainPush(api, base, merged));
+    assert.throws(() => verifyDeployment(api), /디자인 비교 또는 순수 기록/);
+    recordDesignSteps(api, designPush, true);
     assert.equal(verifyDeployment(api), merged);
   });
 });

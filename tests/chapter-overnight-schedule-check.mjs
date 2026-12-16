@@ -1,6 +1,5 @@
 // npm run build:chapters && node tests/chapter-overnight-schedule-check.mjs
 // NEWS_SITE repeats against a deployed 2.0 origin. NEWS_BUILD and NEWS_SHOTS select the local build and captures.
-// NEWS_PRECHANGE=1 checks the same scenarios in the pre-ArticleRow layout.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer as netServer } from 'node:net';
@@ -20,9 +19,12 @@ const scheduleTab = '.chapter-more [role="tab"][id$="-schedule-tab"]';
 const clock = '.hud .clock .crow .t14';
 const hudDate = '.hud .clock > .sub';
 const scheduleDate = schedule + ' h2 time';
-const missed = schedule + ' .chapter-schedule-missed';
+const feed = '.news-feed:not([hidden])';
+const todayResult = schedule + ' h2:has(time) + ul [data-news-id="' + id + '"]';
+const newsResult = feed + ' [data-news-id="' + id + '"]';
+const peek = '.sheet .peek-row';
+const phoneTabs = '.sheet.open .tabs button';
 const result = schedule + ' [data-news-id="' + id + '"]';
-const missedResult = missed + ' [data-news-id="' + id + '"]';
 const article = '.modal.nw';
 const closeArticle = article + ' .news-actions button:last-child';
 const summaryAction = '.back-summary-actions button:last-child';
@@ -89,7 +91,7 @@ async function fridayFixture(real) {
   const { loadChapter } = await import('/src/ui/chapterStore.ts');
   const { chooseCard, sync } = await import('/src/engine/player.ts');
   const { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES } = await import('/src/data/lifeCards.ts');
-  const started = await beginChapter('주말 발표 검수', null, reason => { throw new Error(reason); }, true);
+  const started = await beginChapter('주말 발표 검수', null, reason => { throw new Error(reason); });
   const stored = await loadChapter();
   if (!started.ok || !stored.ok || stored.progress?.phase !== 'playing') throw new Error('검수용 저장을 만들 수 없어요.');
   const { progress } = stored;
@@ -136,10 +138,14 @@ async function resume() {
   for (let count = 0; count < 6; count++) {
     const card = await browser.eval(`${element(lifeCard)}?.getAttribute('aria-label')`);
     if (!card) break;
-    const choices = await browser.eval(`[...document.querySelectorAll(${JSON.stringify(lifeCard + ' button')})].map(button => button.textContent.trim())`);
-    const skip = ['집에 간다', '사양한다', '지금대로 둔다', '흘려듣는다'].find(label => choices.includes(label));
-    assert.ok(skip, choices.join(', '));
-    await tap(lifeCard + ' button', skip);
+    const actions = lifeCard + ' .life-choice-actions button';
+    const choices = await browser.eval(`[...document.querySelectorAll(${JSON.stringify(actions)})].map(button => ({
+      label: button.firstChild?.textContent.trim(), text: button.textContent.trim(),
+    }))`);
+    const skipLabels = ['집에 간다', '사양한다', '지금대로 둔다', '흘려듣는다', '지나친다'];
+    const skip = choices.find(({ label }) => skipLabels.includes(label));
+    assert.ok(skip, `${card}: ${choices.map(({ text }) => text).join(', ')}`);
+    await tap(actions, skip.text);
     await waitFor(`${element(lifeCard)}?.getAttribute('aria-label') !== ${JSON.stringify(card)}`);
   }
 }
@@ -148,9 +154,8 @@ async function setClock(minutes) {
   await browser.eval(`sessionStorage.overnightCheckClock = ${baseTime + minutes * 1000}`);
 }
 
-async function loadFixture(fixture, seen = false, minutes = 0) {
+async function loadFixture(fixture, minutes = 0) {
   const progress = structuredClone(fixture);
-  if (seen) progress.play.seen.push(id);
   await browser.goto(url, 300);
   await browser.eval('localStorage.removeItem("stuck-again-today-chapters:open")');
   await browser.eval(`(${progressSlot})(${JSON.stringify(progress)})`);
@@ -165,7 +170,8 @@ async function openSchedule() {
 }
 
 async function checkDate(time, date) {
-  await waitFor(`${textIs(clock, time)} && ${textIs(hudDate, date)} && ${textIs(scheduleDate, date)}`, `${time} HUD와 일정 날짜 ${date}`);
+  await waitFor(`${textIs(clock, time)} && ${textIs(hudDate, date)} && (!${exists(scheduleDate)} || ${textIs(scheduleDate, date)})`,
+    `${time} HUD와 표시된 일정의 날짜 ${date}`);
 }
 
 async function capture(name, width) {
@@ -174,30 +180,36 @@ async function capture(name, width) {
   await browser.shot(resolve(shots, `${name}-${width}.png`));
 }
 
-async function checkMissedRow() {
-  await waitFor(includes(missedResult, '확인하기'));
-  assert.equal(await browser.eval(`${element(missedResult + ' time')}.dateTime`), '2026-01-16T14:22');
-  if (process.env.NEWS_PRECHANGE === '1') {
-    assert.equal(await browser.eval(content(missedResult + ' strong')), '배달이요 · 공식 발표');
-  } else {
-    assert.equal(await browser.eval(content(missedResult + ' .article-title')), title);
-    assert.equal(await browser.eval(content(missedResult + ' .ui-status-badge')), '공식 발표');
-  }
-  assert.equal(await browser.eval(content(missedResult + ' time')), '1월 16일(금) 14:22');
-  assert.deepEqual(await browser.eval(`[...document.querySelectorAll('${schedule} h2')].map(el => el.textContent)`),
-    [`오늘 ${await browser.eval(content(scheduleDate))}`, '놓친 발표', '다가오는 일정']);
-  assert.equal(await browser.eval(`document.querySelectorAll(${JSON.stringify(result)}).length`), 1);
-  assert.equal(await browser.eval(exists(missed + ' [data-news-id="2026-01-14-c0:rumor"]')), false);
-  assert.equal(await browser.eval(exists(article)), false, '놓친 발표로 자동 속보가 열리지 않음');
+async function openNews() {
+  await tap(closeMenu);
+  await tap(peek);
+  await tap(phoneTabs, '뉴스');
+  await waitFor(exists(feed));
+}
+
+async function checkScheduleAfterMidnight() {
+  assert.equal(await browser.eval(exists(result)), false, '지난 날짜 발표는 일정에서 사라짐');
+  const headers = await browser.eval(`[...${element(schedule)}.querySelectorAll('h2')].map(el => el.textContent)`);
+  assert.ok(headers.every(header => /^(오늘 |다가오는 일정$|선택 가능한 생활 이벤트$)/.test(header)), headers);
+  assert.equal(await browser.eval(exists(article)), false, '지난 발표는 자동 속보로 열리지 않음');
   assert.equal(await browser.eval(exists('.announcement-marker:not([hidden])')), false);
+}
+
+async function checkNewsRow(unread = true) {
+  await waitFor(textIs(newsResult + ' .article-title', title), '뉴스에서 지난 날짜 발표 찾기');
+  assert.equal(await browser.eval(content(newsResult + ' .ui-status-badge')), '공식 발표');
+  assert.equal(await browser.eval(`${element(newsResult)}.closest('.news-day').querySelector('h3 time').dateTime`), '2026-01-16');
+  assert.ok(await browser.eval(includes(newsResult, '14:22')), '뉴스에도 원래 공개 시각 표시');
+  assert.equal(await browser.eval(exists(newsResult + ' .article-unseen')), unread, '발표의 읽음이 뉴스에 반영');
+  assert.equal(await browser.eval(`document.querySelectorAll(${JSON.stringify(newsResult)}).length`), 1);
   assert.ok(await browser.eval(`(() => {
-    const button = ${element(missedResult)};
+    const button = ${element(newsResult)};
     return button.scrollWidth <= button.clientWidth && button.getBoundingClientRect().height >= 44;
   })()`), '좁은 화면의 발표 행 조작 영역');
 }
 
 async function checkArticle(width, prices) {
-  await tap(missedResult);
+  await tap(newsResult);
   await waitFor(textIs(article + ' .hd', title));
   assert.equal(await browser.eval(content(article + ' .news-published-time')), '1월 16일(금) 14:22');
   const move = percent.format(prices.published / prices.before - 1);
@@ -216,23 +228,21 @@ async function checkArticle(width, prices) {
 
   const exits = [() => tap(closeArticle), escape, () => browser.eval('void history.back()')];
   for (const [index, exit] of exits.entries()) {
-    if (index > 0) await tap(missedResult);
+    if (index > 0) await tap(newsResult);
     await waitFor(exists(closeArticle));
     await exit();
-    await waitFor(`!${exists(article)} && document.activeElement === ${element(missedResult)} &&
-      ${includes(missedResult, '확인함')}`, '같은 메뉴 세션의 확인함과 기사 행 초점');
+    await waitFor(`!${exists(article)} && document.activeElement === ${element(newsResult)}`, '뉴스의 같은 기사 행으로 초점 복귀');
+    await checkNewsRow(false);
   }
   await capture('confirmed', width);
   await waitFor(`${saved}.then(progress => progress?.play.seen.includes(${JSON.stringify(id)}))`, '기사 읽음 저장');
-  await tap(missedResult);
+  await tap(newsResult);
   await tap(article + ' .news-related', '관련 종목 보기');
   await waitFor(includes('.stock-detail .bar .nm', '배달이요'));
-  await tap(menu);
-  await tap(scheduleTab);
-  assert.equal(await browser.eval(exists(missedResult)), false, '관련 종목에서 메뉴를 다시 열면 읽은 발표는 사라짐');
-  await tap(closeMenu);
-  await waitFor(`!${exists('.chapter-more')} && ${exists('.stock-detail')} && document.activeElement === ${element(menu)}`,
-    '메뉴를 닫으면 종목 상세와 메뉴 버튼 초점이 돌아옴');
+  await tap('.stock-detail [aria-label="뉴스 목록으로"]');
+  await waitFor(`document.activeElement === ${element(newsResult)} && !${exists('.stock-detail')}`,
+    '관련 종목에서 뉴스의 같은 기사 행으로 초점 복귀');
+  await checkNewsRow(false);
 }
 
 try {
@@ -268,8 +278,7 @@ try {
     assert.equal(fixture.play.seen.includes(id), false);
     await openSchedule();
     await checkDate('23:59', '1월 16일 금');
-    assert.equal(await browser.eval(exists(result)), true, '금요일 결과가 오늘 일정에 남음');
-    assert.equal(await browser.eval(exists(missedResult)), false);
+    assert.equal(await browser.eval(exists(todayResult)), true, '금요일 결과가 오늘 일정에 남음');
     await capture('2359', width);
     await browser.eval(`window.observedDates = [];
       new MutationObserver(() => {
@@ -278,12 +287,12 @@ try {
     await setClock(1);
     await checkDate('00:00', '1월 17일 토');
     const observed = await browser.eval('window.observedDates');
-    assert.ok(observed.length && observed.every(([hud, today]) => hud === today));
-    await checkMissedRow();
+    assert.ok(observed.every(([hud, today]) => hud === today), '일정의 오늘 제목이 표시된 동안 HUD와 날짜 일치');
+    await checkScheduleAfterMidnight();
     await capture('0000', width);
     await setClock(6);
     await checkDate('00:05', '1월 17일 토');
-    await checkMissedRow();
+    await checkScheduleAfterMidnight();
     await capture('0005', width);
 
     if (width === 320) {
@@ -301,28 +310,32 @@ try {
     if (await browser.eval(exists(summaryAction))) await tap(summaryAction);
     await openSchedule();
     await checkDate('07:00', '1월 19일 월');
-    await checkMissedRow();
+    await checkScheduleAfterMidnight();
     await capture('monday', width);
     await resume();
     if (await browser.eval(exists(summaryAction))) await tap(summaryAction);
     await openSchedule();
     await checkDate('07:00', '1월 19일 월');
-    await checkMissedRow();
+    await checkScheduleAfterMidnight();
+    await openNews();
+    await checkNewsRow();
     await checkArticle(width, prices);
 
-    await loadFixture(fixture, true);
+    await loadFixture(fixture);
     await openSchedule();
     await checkDate('23:59', '1월 16일 금');
-    assert.equal(await browser.eval(exists(result)), true, '읽은 공시도 당일에는 확인 가능');
+    await tap(todayResult);
+    await waitFor(textIs(article + ' .hd', title), '당일 일정에서 실제 발표 열기');
+    await tap(closeArticle);
+    await waitFor(`!${exists(article)} && document.activeElement === ${element(todayResult)}`,
+      '당일에 읽은 발표도 일정에 남고 같은 행으로 초점 복귀');
     await setClock(1);
     await checkDate('00:00', '1월 17일 토');
-    assert.equal(await browser.eval(exists(result)), false, '이미 읽은 결과는 놓친 발표에서 제외');
-
-    await loadFixture(fixture, false, 121 + 1140);
-    await openSchedule();
-    await checkDate('07:00', '1월 20일 화');
-    assert.equal(await browser.eval(exists(result)), false, '한 플레이 날짜가 더 지나면 미열람 발표도 제외');
-    console.log(`${width}×${height} 금요일·자정·취침·월요일·이어하기·기사 닫기와 관련 종목·만료 통과`);
+    await checkScheduleAfterMidnight();
+    await openNews();
+    await checkNewsRow(false);
+    await capture('weekend-news', width);
+    console.log(`${width}×${height} 당일 일정·자정 이후 뉴스·취침과 이어하기·읽음 공유·기사와 관련 종목 초점 복귀 통과`);
   }
   console.log(`캡처 ${shots}`);
 } finally {

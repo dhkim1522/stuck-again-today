@@ -29,11 +29,6 @@
   background: var(--up);
   border-radius: 1px;
 }
-.article-confirmation {
-  color: var(--sun);
-  font-size: var(--reading-compact-meta);
-  white-space: nowrap;
-}
 .article-details, .article-meta, .article-move {
   display: flex;
   flex-wrap: wrap;

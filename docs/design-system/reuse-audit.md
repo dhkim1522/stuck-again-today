@@ -28,7 +28,7 @@
 | 7 직업·채용 | EmploymentPanel, ArticleRow, LifeChoiceActions, LifeChoiceDialog | 현황은 조회 전용이다. 면접과 입사 결정은 생활 연락에서 하고 일정에서 다시 연다. |
 | 8 내 정보·내 모습 | CharacterWardrobe, useCharacterPortrait | 플레이 중에는 선택 즉시 착용한다. 상점 경유 시 해당 아이템에 초점만 준다. |
 | 9 상점 | WardrobeItemImage, CharacterWardrobe | 가격·잔액·구매 실패가 필요한 구매 상세와 착용 선택은 구분한다. |
-| 10 주식 열기 | Phone, StockRow, SortButton, ArticleRow | 내 주식·발견은 종목 행을 공유한다. 검색·보유 필터와 이전 탭은 유지한다. |
+| 10 주식 열기 | Phone, StockRow, SortButton, ArticleRow | 종목과 내 주식은 종목 행을 공유한다. 검색·보유 필터와 이전 탭은 유지한다. |
 | 11 종목·주문 | StockDetail, StockChart, Order, DoneView | 종목 진입점이 달라도 같은 주문으로 간다. 수량·신용·상환 검증을 일반 확인 창에 넣지 않는다. |
 | 12 기업 발표·속보 | EventModal, AnnouncementPending, AnnouncementArticle, ArticleRow | 발표 전과 결과 기사, 읽음 처리, 종목 연결 여부를 분리한다. |
 | 13 인생 선택 | LifeChoiceDialog, LifeChoiceActions, ChoiceDuration | 일반 선택·소개팅·면접·갈림길의 확정 조건과 결과가 다르다. |

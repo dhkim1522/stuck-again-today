@@ -23,7 +23,8 @@ export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; 
     if (!e.item.impact && e.item.layer === 'macro' && !e.item.stock) return true;
     return held.some((id) => affectsOrder(e.item, id));
   };
-  const allGroups = recentNews(t, undefined, game.world);
+  const chapterDate = chapterEdition ? game.world.calendar.dateOf(game.account.startDay) : undefined;
+  const allGroups = recentNews(t, undefined, game.world, chapterDate);
   const groups = mine ? allGroups
     .map((g) => ({ ...g, items: g.items.filter(relevant) }))
     .filter((g) => g.items.length) : allGroups;
@@ -73,6 +74,7 @@ export function NewsTab({ game, t, onOpen, hidden }: { game: Game; t: GameTime; 
 
 /** 오늘 나온 소식 중 아직 열어 보지 않은 것이 있나 (뉴스 탭의 빨간 점) */
 export function hasUnseen(game: Game, t: GameTime): boolean {
-  const today = recentNews(t, 1, game.world)[0];
+  const chapterDate = chapterEdition ? game.world.calendar.dateOf(game.account.startDay) : undefined;
+  const today = recentNews(t, chapterEdition ? 2 : 1, game.world, chapterDate)[0];
   return !!today && today.label === '오늘' && today.items.some((e) => !game.seen.includes(e.item.id));
 }

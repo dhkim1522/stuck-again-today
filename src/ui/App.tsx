@@ -48,7 +48,7 @@ import './hud-controls.css';
 import './life-choice.css';
 import { canFastForward, ffDuration, nextStop } from './fastForward.ts';
 import { LOSS_SUMMARY_MS, type GuideLine } from '../data/guide.ts';
-import { loadOpen, saveOpen } from './phoneMode.ts';
+import { loadOpen, loadPhoneTab, saveOpen, savePhoneTab, type PhoneTab } from './phoneMode.ts';
 import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
@@ -77,7 +77,7 @@ import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
-import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneTab, type PhoneView } from './Phone.tsx';
+import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
@@ -657,7 +657,7 @@ const devTut = devFlags.find((f) => /^tut\.\w+$/.test(f))?.slice(4) as StepId | 
 const SHORT_PLACE: Record<string, string> = { '출근길 지하철': '출근길', '퇴근길 지하철': '퇴근길', '불 꺼진 방': '방' };
 export const shortPlace = (p: string): string => SHORT_PLACE[p] ?? ([...p].length > 4 ? [...p].slice(0, 4).join('') : p);
 
-export function Play({ game, firstMorning, onLobby, audioRunId }: {
+export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   game: Game;
   audioRunId?: string;
   firstMorning: boolean;
@@ -799,8 +799,6 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const [wardrobeShopOpen, setWardrobeShopOpen] = useState(false);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [scheduleReturn, setScheduleReturn] = useState<string>();
-  // The menu temporarily unmounts while an article is open.
-  const [readInSchedule, setReadInSchedule] = useState<string[]>([]);
   const moreCloser = useRef<(() => void) | null>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const testButton = useRef<HTMLButtonElement>(null);
@@ -808,7 +806,6 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const closeChapterPanel = () => {
     setChapterPanel(null);
     setScheduleReturn(undefined);
-    setReadInSchedule([]);
     (testPanelOpen ? testButton : moreButton).current?.focus({ preventScroll: true });
   };
   const openNote = (swap = false) => {
@@ -856,12 +853,21 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (!devMode) saveOpen(v);
   };
   const [phoneLeaving, leavePhone] = useLeave(() => setOpen(false, true), open);
-  const [tab, setTab] = useState<PhoneTab>(() => (devFlags.includes('news') ? 'news' : devFlags.includes('discover') ? 'discover' : 'mine'));
+  const [tab, setTab] = useState<PhoneTab>(() => {
+    if (devFlags.includes('news')) return 'news';
+    if (devFlags.includes('discover')) return 'discover';
+    if (!chapterEdition || resumedTrade?.item.stock) return 'mine';
+    return (runId ? loadPhoneTab(runId) : undefined) ?? 'discover';
+  });
   const [view, setView] = useState<PhoneView>(() => {
     if (resumedTrade?.item.stock) return { kind: 'stock', id: resumedTrade.item.stock, news: resumedTrade };
     const n = devFlags.find((f) => /^s\d+$/.test(f));
     return n ? { kind: 'stock', id: STOCKS[Number(n.slice(1))]!.id } : { kind: 'list' };
   });
+  // 열어 본 목록 탭을 판별로 기억한다. 종목 상세를 곧장 열 때는 뒤에 숨은 탭을 기록하지 않는다.
+  useEffect(() => {
+    if (chapterEdition && runId && open && view.kind === 'list') savePhoneTab(runId, tab);
+  }, [runId, open, view.kind, tab]);
   const [discover, setDiscover] = useState<DiscoverRoute>({ revision: 0, related: [] });
   const nav: PhoneNav = {
     open, setOpen, tab, setTab, view, setView, discover,
@@ -933,7 +939,6 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (chapterPanel && testPanelOpen === (panel === 'test')) return (moreCloser.current ?? closeChapterPanel)();
     if (open && (panel !== 'info' || !menuOverStockAvailable)) setOpen(false);
     setScheduleReturn(undefined);
-    setReadInSchedule([]);
     setChapterPanel(panel);
   };
   // 같은 때 여럿이 오면 가장 중요한 소식을 먼저 열고 그 소식에만 신호음을 낸다.
@@ -996,7 +1001,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const [askNotify, setAskNotify] = useState(() => devFlags.includes('notify'));
   const crossedSettlement = useRef<DayRecord | undefined>(undefined);
   const [settle, setSettle] = useState<DayRecord | null>(null);
-  const audioKey = `${audioRunId ?? game.account.startDay}:${game.life?.chapter ?? 0}`;
+  const audioKey = `${runId ?? game.account.startDay}:${game.life?.chapter ?? 0}`;
   const playShiftCompletion = useCallback((kind: SideJobKind, receipt: ChoiceReceipt) => {
     if (kind === 'designatedDrive') {
       if (receipt.cash > 0) play('income');
@@ -1439,7 +1444,6 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       setSettings(null);
       setFw(null);
       setChapterPanel(null);
-      setReadInSchedule([]);
       setCardPv(null);
     }
   }, [anim]);
@@ -2518,14 +2522,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
         />
       ) : (
         <ChapterMore game={game} t={t} tab={chapterPanel} stories={cond.events.ongoing}
-          scheduleReturn={scheduleReturn} readInSchedule={readInSchedule}
+          scheduleReturn={scheduleReturn}
           onTab={tab => { setScheduleReturn(undefined); setChapterPanel(tab); }}
-          onScheduleArticle={(entry, missed) => {
-            if (missed && !readInSchedule.includes(entry.item.id)) {
-              setReadInSchedule([...readInSchedule, entry.item.id]);
-            }
-            openNews(entry, { fromSchedule: t.day });
-          }} onScheduleStock={openAnnouncementStock} onScheduleLife={key => openScheduledLife(key, true)}
+          onScheduleArticle={entry => openNews(entry, { fromSchedule: t.day })} onScheduleStock={openAnnouncementStock} onScheduleLife={key => openScheduledLife(key, true)}
           closer={moreCloser} onClose={closeChapterPanel} onLobby={onLobby}
           exitOpen={exitConfirmOpen} onExitChange={setExitConfirmOpen} onSpeedChange={updateSpeed}
           onShopOpenChange={setWardrobeShopOpen} />

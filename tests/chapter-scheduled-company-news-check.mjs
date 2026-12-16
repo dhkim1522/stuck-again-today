@@ -304,9 +304,29 @@ async function resumeFixedMarket(name) {
   await press('.daily-work', '출근하기');
   await waitFor(`${content(timer)} === '08:00'`);
   await advance(21, '08:21');
+  await checkFirstDayNews();
   await advance(1, '08:22');
   await waitFor(includes(`${article} .hd`, rumor), '첫날 미래칩스 속보');
   await waitFor(`${content(timer)} === '08:22'`);
+}
+
+async function checkFirstDayNews() {
+  const filter = label => press(`${feed} .ui-filter-group button`, label);
+  await openNewsTab();
+  for (const label of ['전체', '내 종목 관련']) {
+    await filter(label);
+    assert.equal(await browser.eval(content(`${feed} .ui-empty-state`)), '소식 없음',
+      `08:21 ${label}에는 장 시작 전 기사와 08:22 소문이 없음`);
+    assert.equal(await browser.eval(exists(`${feed} [data-news-id]`)), false);
+  }
+  await press('.sheet.open .tabs button', '종목');
+  await press('.discover-list input');
+  await browser.send('Input.insertText', { text: '미래칩스' });
+  await press('.discover-list button.stock-row', '미래칩스');
+  await waitFor(exists('.stock-detail'));
+  assert.equal(await browser.eval(exists('.stock-detail .stock-news [data-news-id]')), false,
+    '첫날 08:21 미래칩스 최근 소식에 장 시작 전 기사와 08:22 소문이 없음');
+  await closePhone();
 }
 
 async function firstDay(width, buy, noticePrice) {
@@ -324,6 +344,9 @@ async function firstDay(width, buy, noticePrice) {
   await press('.news-related');
   await waitFor(includes('.stock-detail .bar', '미래칩스'));
   await waitFor(includes('.stock-detail .company-announcement', planned));
+  const recentIds = await browser.eval(`[...document.querySelectorAll('.stock-detail .stock-news [data-news-id]')]
+    .map(row => row.dataset.newsId)`);
+  assert.deepEqual(recentIds, ['2026-01-12-c3:rumor'], '08:22 종목의 최근 소식에 당일 소문이 공개됨');
   if (buy) {
     await press(menu);
     await waitFor(`${select('.chapter-more [aria-selected="true"][id$="-info-tab"]')} !== null`, '첫날의 종목 상세에서 내 정보 열기');
@@ -393,7 +416,9 @@ async function firstDay(width, buy, noticePrice) {
   await checkLayout(browser, `${width}px 메뉴 열기`, { root: '#stage', touch: [menu] });
   await openAttention();
   await waitFor(includes(`${attention} .company-announcement`, planned));
-  assert.equal(await browser.eval(`${select(`${attention} > h2 + .ui-empty-state`)}?.textContent`), '오늘 일정 없음');
+  assert.deepEqual(await browser.eval(`[...${select(attention)}.querySelectorAll('h2')].map(heading => heading.textContent)`),
+    ['다가오는 일정'], '다가오는 발표가 있으면 비어 있는 오늘 구역을 생략');
+  assert.equal(await browser.eval(exists(`${attention} .ui-empty-state`)), false);
   assert.equal(await browser.eval(`[...${select(attention)}.querySelectorAll('.article-row')].filter(row =>
     row.textContent.includes(${JSON.stringify(rumor)})).length`), 1, '같은 소문은 다가오는 공시에 한 번만 표시');
   assert.equal(await browser.eval(`${select(scheduleTab)}.getAttribute('aria-selected')`), 'true');

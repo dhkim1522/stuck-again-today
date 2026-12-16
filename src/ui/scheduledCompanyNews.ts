@@ -167,38 +167,6 @@ export function scheduledAnnouncements(
   });
 }
 
-export function missedAnnouncements(
-  world: GameWorld, seen: readonly string[], at: GameTime, readInSchedule: readonly string[] = [],
-): NewsEntry[] {
-  const calendar = world.calendar;
-  const tradingDate = calendar.dateOf(at.day);
-  const today = gameCalendarDate(calendar, at);
-  const firstDay = today === tradingDate ? Math.max(0, at.day - 1) : at.day;
-  const firstDate = calendar.dateOf(firstDay);
-  const missed: NewsEntry[] = [];
-
-  // The preceding trading day's after-midnight publication can land on the first calendar date.
-  for (let day = Math.max(0, firstDay - 1); day <= at.day; day++) {
-    for (const entry of articlesOn(world, day)) {
-      const { item } = entry;
-      if (item.layer !== 'company' || item.tag !== '공식 발표' || !item.stock) continue;
-      const { date } = publicationTime(entry);
-      if (date < firstDate || date >= today || (seen.includes(item.id) && !readInSchedule.includes(item.id))) continue;
-      const rule = COMPANY_NEWS_SCHEDULE_RULES.get(item.template);
-      const schedule = fixedResultSchedule(world, entry) ?? (rule?.results.includes(item.stage)
-        ? findPreviousSchedule(world, entry, rule.maxTradingDays) : undefined);
-      if (schedule?.result.id === item.id && announcementSource(world, schedule, { day, minute: item.minute })) {
-        missed.push(entry);
-      }
-    }
-  }
-
-  return missed.sort((a, b) => {
-    const first = publicationTime(a), second = publicationTime(b);
-    return second.date.localeCompare(first.date) || second.minute - first.minute;
-  });
-}
-
 export function announcementSource(world: GameWorld, schedule: ScheduledCompanyNews, at: GameTime): NewsEntry | undefined {
   return articleFor(world, schedule, 'notice', at);
 }

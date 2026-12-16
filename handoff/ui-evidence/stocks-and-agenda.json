@@ -1,0 +1,151 @@
+{
+  "author": "stocktabs-team",
+  "changes": {
+    "src/ui/App.tsx": "c30bbb90d33c2ba84686975cc53a2de8e3a092b1",
+    "src/ui/ArticleRow.tsx": "9831291da4fc0bcba2c9e04fb67cfa0d1696d114",
+    "src/ui/ChapterMore.tsx": "bf1ad4fec5a21305f28c526eb4818cb1176195c9",
+    "src/ui/ChapterSchedule.tsx": "17c686badd01beb165ae18cdd5da6a1e5815d5a6",
+    "src/ui/CompanyAnnouncement.tsx": "c2163ee9b87b5524b1e83baa74048f26c362f30d",
+    "src/ui/DailyAttention.tsx": "4e5afdd42f221fa352df54c49b7b9dad3108b0f7",
+    "src/ui/NewsTab.tsx": "72951f7dd2338806f9cf228cf56af640fd09c7ac",
+    "src/ui/Phone.tsx": "e8f3ad54b379706be403fbfea8846bcba5396f13",
+    "src/ui/StockDetail.tsx": "8b965691c3bce783219fc05ce0e10156e96607e1",
+    "src/ui/StockList.tsx": "b2d73ce22f6eed97663b5acfd9bc92c4f9f9c570",
+    "src/ui/art.tsx": "950d49bea79608eae59cf3f550221628c566e596",
+    "src/ui/article-row.css": "8c54e23f04c7d7ae7417349c1847cc941e58b755",
+    "src/ui/chapter-more.css": "21ccbd9481bc99feee8fcf15d6e72e5a9a065eba"
+  },
+  "actions": [
+    {
+      "action": "처음 주식을 열거나 빈 목록의 종목 보기로 진입",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/Phone.tsx",
+        "src/ui/StockList.tsx",
+        "src/ui/art.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Phone.tsx",
+        "name": "Phone"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/320-first-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/320-first-after.png",
+          "conditions": "Chrome 320×568 기본 배율 · 같은 계좌와 시각에서 1월 12일 09시 50분 주식을 첫 진입"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/320-mine-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/320-mine-after.png",
+          "conditions": "Chrome 320×568 기본 배율 · 같은 계좌와 시각에서 1월 12일 보유 종목이 하나도 없는 내 주식"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/390-first-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/390-first-after.png",
+          "conditions": "Chrome 390×844 기본 배율 · 같은 계좌와 시각에서 1월 12일 09시 50분 주식을 첫 진입"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/390-mine-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/390-mine-after.png",
+          "conditions": "Chrome 390×844 기본 배율 · 같은 계좌와 시각에서 1월 12일 보유 종목이 하나도 없는 내 주식"
+        }
+      ],
+      "review": {
+        "reviewer": "stocksqa",
+        "result": "pass",
+        "record": "handoff/features/stocks-and-agenda.md#독립-검수",
+        "steps": "주식을 열고 내 주식의 보유와 관심에서 각각 종목 보기를 누른 뒤 뉴스를 열어 접기와 이어하기를 확인했다.",
+        "observed": "Phone의 같은 탭과 목록으로 복귀했다. 건물 아이콘과 검색용 돋보기가 구별되고 선택한 탭에만 금색 배경이 적용됐다."
+      }
+    },
+    {
+      "action": "뉴스와 종목 상세에서 기사 열기와 목록 복귀",
+      "files": [
+        "src/ui/ArticleRow.tsx",
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/CompanyAnnouncement.tsx",
+        "src/ui/article-row.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ArticleRow.tsx",
+        "name": "ArticleRow"
+      },
+      "callers": [
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockDetail.tsx",
+        "src/ui/CompanyAnnouncement.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/320-news-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/320-news-after.png",
+          "conditions": "Chrome 320×568 기본 배율 · 같은 계좌와 시각에서 첫날 09시 50분 전체 뉴스"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/390-news-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/390-news-after.png",
+          "conditions": "Chrome 390×844 기본 배율 · 같은 계좌와 시각에서 첫날 09시 50분 전체 뉴스"
+        }
+      ],
+      "review": {
+        "reviewer": "stocksqa",
+        "result": "pass",
+        "record": "handoff/features/stocks-and-agenda.md#독립-검수",
+        "steps": "전체 뉴스와 내 종목 관련 목록을 오가며 기사와 종목 상세를 열고 닫기와 브라우저 뒤로 가기를 사용했다.",
+        "observed": "같은 ArticleRow로 공개된 기사와 시각을 읽는다. 첫날 이전 기사가 사라졌고 상세에서 돌아오면 원래 뉴스의 행으로 초점이 복귀했다."
+      }
+    },
+    {
+      "action": "메뉴에서 오늘과 다가오는 일정 확인",
+      "files": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/ChapterSchedule.tsx",
+        "src/ui/DailyAttention.tsx",
+        "src/ui/chapter-more.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterSchedule.tsx",
+        "name": "ChapterSchedule"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/320-missed-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/320-missed-after.png",
+          "conditions": "Chrome 320×568 기본 배율 · 같은 계좌와 시각에서 1월 15일 지난 발표만 있는 아침"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/320-missed-future-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/320-missed-future-after.png",
+          "conditions": "Chrome 320×568 기본 배율 · 같은 계좌와 시각에서 1월 21일 월급만 예정된 아침"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/390-missed-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/390-missed-after.png",
+          "conditions": "Chrome 390×844 기본 배율 · 같은 계좌와 시각에서 1월 15일 지난 발표만 있는 아침"
+        },
+        {
+          "before": "docs/screens/game-2.0/stocks-and-agenda/preview/390-missed-future-before.png",
+          "after": "docs/screens/game-2.0/stocks-and-agenda/preview/390-missed-future-after.png",
+          "conditions": "Chrome 390×844 기본 배율 · 같은 계좌와 시각에서 1월 21일 월급만 예정된 아침"
+        }
+      ],
+      "review": {
+        "reviewer": "stocksqa",
+        "result": "pass",
+        "record": "handoff/features/stocks-and-agenda.md#독립-검수",
+        "steps": "생활 선택이 없는 날의 일정과 월급이 예정된 날, 금요일 23시 59분과 자정 후, 월요일 아침을 비교했다.",
+        "observed": "모두 비었을 때 EmptyState가 하나 보인다. 자정 이후에는 월급이 남고 지난 발표는 뉴스의 기존 기사에서 다시 열렸다."
+      }
+    }
+  ]
+}

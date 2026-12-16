@@ -14,7 +14,6 @@ type ArticleRowProps = { id: string; title: string } & (
     context?: string;
     unseen?: boolean;
     move?: { label: string; change: number };
-    confirmation?: 'unread' | 'read';
   }
   | {
     onClick?: never;
@@ -27,13 +26,11 @@ export function ArticleRow(props: ArticleRowProps) {
   const { id, title, onClick } = props;
   const status = 'status' in props ? props.status : undefined;
   const unseen = 'unseen' in props && props.unseen;
-  const confirmation = 'confirmation' in props && props.confirmation;
   const heading = (
     <span className="article-head">
       <span className="article-title">{title}</span>
       {status && <StatusBadge {...status} />}
       {unseen && <i className="article-unseen" role="img" aria-label="새 소식" />}
-      {confirmation && <span className="article-confirmation">{confirmation === 'read' ? '확인함' : '확인하기'}</span>}
       {onClick && <Icon name="r" size={20} />}
     </span>
   );

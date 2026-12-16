@@ -184,7 +184,7 @@ try {
 
   await beginEvening(page, base, fixture);
   await tap(page, '.sheet .peek-row');
-  await tap(page, '.sheet.open .tabs button', '발견');
+  await tap(page, '.sheet.open .tabs button', '종목');
   await tap(page, '.sheet.open button.stock-row');
   await waitFor(page, exists(stockControl));
   await page.eval(`(${select(stockControl)}).focus(); void (window.originalStockControl = document.activeElement)`);

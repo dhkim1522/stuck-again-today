@@ -566,7 +566,7 @@ async function checkClosure() {
   await readFeedArticle(recovery, closedDate);
   await dismissArticle(recovery.title);
   assert.equal(await browser.eval(`(${findNews})(${JSON.stringify(reopening.title)})?.date`), undefined, '07:00에는 재개장 기사가 없다');
-  await press('.sheet.open .tabs button', '발견');
+  await press('.sheet.open .tabs button', '종목');
   await openStock('제비항공');
   const blocked = await browser.eval(`[...document.querySelectorAll('${detail} .acts button')].map(button => [button.innerText, button.disabled])`);
   assert.ok(blocked.length === 1 && blocked[0][1], `07:00 주문 제한 ${JSON.stringify(blocked)}`);

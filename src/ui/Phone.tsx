@@ -1,5 +1,5 @@
 // 폰 시트: 닫혀 있으면 아래의 주식 띠에 내 투자와 오늘 손익률이 보인다.
-// 아래 탭은 내 주식 / 발견 / 뉴스 셋(토스증권처럼, 2026-11-15). 생활·게임 기능(가계부·목표·일기·도감, 설정)은 앱 밖의 수첩(Notebook.tsx). 시안: docs/pixel/mock.src.html, list.src.html, stock.src.html, phone.src.html
+// 2.0 탭은 종목 / 내 주식 / 뉴스, 1.x 탭은 내 주식 / 발견 / 뉴스다. 생활·게임 기능은 수첩에서 연다.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { SectorId } from '../data/sectors.ts';
@@ -14,6 +14,7 @@ import { todayPnl } from './market.ts';
 import { useDragClose } from './drag.ts';
 import type { NewsEntry } from './news.ts';
 import { hasUnseen, NewsTab } from './NewsTab.tsx';
+import type { PhoneTab } from './phoneMode.ts';
 import { StockDetail } from './StockDetail.tsx';
 import { DiscoverList, MineList, type MineFilter } from './StockList.tsx';
 import { Panel, PanelHeader, TabBar, TabButton } from './UiChrome.tsx';
@@ -23,18 +24,17 @@ import './broker-trade.css';
 /** n은 같은 종목의 상세를 다시 열 때 주문 상태까지 초기화하는 표시다. */
 type PhoneStockView = { kind: 'stock'; id: string; news?: NewsEntry; n?: number; fromNewsTab?: boolean };
 export type PhoneView = { kind: 'list' } | PhoneStockView;
-export type PhoneTab = 'mine' | 'discover' | 'news';
 export type DiscoverRoute = { revision: number; related: readonly SectorId[]; sector?: SectorId; article?: NewsEntry };
 
 export function isPhoneStockDetail(view: PhoneView, tab: PhoneTab): view is PhoneStockView {
   return view.kind === 'stock' && (tab !== 'news' || view.fromNewsTab === true);
 }
 
-const TABS: { id: PhoneTab; name: string; icon: IconName }[] = [
-  { id: 'mine', name: '내 주식', icon: 'bag' },
-  { id: 'discover', name: '발견', icon: 'find' },
-  { id: 'news', name: '뉴스', icon: 'news' },
-];
+const MINE_TAB = { id: 'mine', name: '내 주식', icon: 'bag' } as const;
+const NEWS_TAB = { id: 'news', name: '뉴스', icon: 'news' } as const;
+const TABS: readonly { id: PhoneTab; name: string; icon: IconName }[] = chapterEdition
+  ? [{ id: 'discover', name: '종목', icon: 'building' }, MINE_TAB, NEWS_TAB]
+  : [MINE_TAB, { id: 'discover', name: '발견', icon: 'find' }, NEWS_TAB];
 
 const SWIPE_DISTANCE = 32;
 const TAP_SLOP = 8;

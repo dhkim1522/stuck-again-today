@@ -209,7 +209,7 @@ try {
   await key('Escape');
   await closeTools();
   await tap('.sheet .peek-row');
-  await tap('.sheet.open .tabs button', '발견');
+  await tap('.sheet.open .tabs button', '종목');
   await tap('.sheet.open button.stock-row');
   await tap('.stock-detail .act.buy');
   await tap('.trade-quantity input');

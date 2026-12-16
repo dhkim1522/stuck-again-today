@@ -6,11 +6,12 @@ import {
   blindDateCardDetails, blindDateUrgent, chooseBlindDateCard, nextBlindDateMinute, type BlindDateCard,
 } from './blindDate.ts';
 import { careerCardDetails, careerUrgent, chooseCareerCard, nextCareerMinute } from './careerStory.ts';
+import { chooseEmploymentCard, employmentCards, type EmploymentCardId, type EmploymentCardChoice } from './employmentPlay.ts';
 import type { Game } from './game.ts';
 import { bundleCardDetails, chooseBundleCard, nextBundleMinute } from './lifeStoryBundle.ts';
 
-export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep;
-export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice;
+export type LifeStoryCardId = BlindDateCard | CareerStep | BundleStep | EmploymentCardId;
+export type LifeStoryChoice = BlindDateChoice | CareerChoice | BundleChoice | EmploymentCardChoice;
 
 export interface LifeStoryCardDetails {
   id: LifeStoryCardId;
@@ -20,11 +21,14 @@ export interface LifeStoryCardDetails {
   text: string;
   details?: readonly { label: string; value: string; emphasis?: boolean }[];
   status?: string;
+  notice?: boolean;
+  answerBy?: GameTime;
   art?: string;
   actions: readonly {
     choice: LifeStoryChoice;
     label: string;
     confirmWalk?: boolean;
+    disabled?: boolean;
     cost: number;
     requiredCash: number;
     minutes: number;
@@ -55,12 +59,20 @@ export function lifeStoryCardCandidates(game: Game, at: GameTime): LifeStoryCard
   const cards = bundleCardDetails(game, at);
   if (career) cards.push({ ...career, priority: careerUrgent(game, at) ? 1 : 0 });
   if (blindDate) cards.push({ ...blindDate, priority: blindDateUrgent(game, at) ? 1 : 0 });
-  return cards.filter(card => card.actions.length > 0)
+  return [...cards, ...employmentCards(game, at)].filter(card => card.actions.length > 0 || card.notice)
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || compareTime(b.from, a.from));
 }
 
+function isEmploymentCard(id: LifeStoryCardId): id is EmploymentCardId {
+  return id.startsWith('employment:');
+}
+
 export function chooseLifeStoryCard(game: Game, id: LifeStoryCardId, choice: LifeStoryChoice) {
-  if (isCareerStep(id)) {
+  if (isEmploymentCard(id)) {
+    if (choice === 'employment-interview' || choice === 'employment-accept' || choice === 'employment-decline') {
+      return chooseEmploymentCard(game, id, choice);
+    }
+  } else if (isCareerStep(id)) {
     if (isCareerChoice(choice)) return chooseCareerCard(game, id, choice);
   } else if (isBundleStep(id)) {
     if (isBundleChoice(id, choice)) return chooseBundleCard(game, id, choice);

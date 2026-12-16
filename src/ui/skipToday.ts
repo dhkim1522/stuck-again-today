@@ -1,5 +1,6 @@
 import { COWORKER_DINNER_ID } from '../data/lifeCards.ts';
 import { compareTime, sleep, type GameTime } from '../engine/clock.ts';
+import { isEmployed } from '../engine/employment.ts';
 import { portfolio, sync } from '../engine/player.ts';
 import { blindDateSkipWarning } from './blindDate.ts';
 import { careerSkipWarning } from './careerStory.ts';
@@ -23,6 +24,7 @@ export function applySkipToday(game: Game, expectedDay: number, confirmed: boole
   const deadline = compareTime(wake, life.deadline) >= 0;
   const at = deadline ? { ...life.deadline } : wake;
   sync(account, world, from);
+  const lastCommute = life.age === 55 && from.day === life.deadline.day && isEmployed(account);
   const fromTotal = portfolio(account, world, from).total;
   sync(account, world, at);
 
@@ -32,7 +34,7 @@ export function applySkipToday(game: Game, expectedDay: number, confirmed: boole
       ? '오늘 저녁에 동기와 약속이 있어요.'
       : todaysChoices.length > 0
         ? '오늘 직접 고를 수 있는 생활 이벤트가 있어요.'
-        : deadline && life.age === 55 ? '오늘은 마지막 출근 날이에요.' : undefined);
+        : lastCommute ? '오늘은 마지막 출근 날이에요.' : undefined);
     if (warning) return { ok: false, warning };
   }
 

@@ -1,5 +1,5 @@
 import {
-  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES,
+  BLIND_DATE_CARDS, BLIND_DATE_CLOSING_VISITS, BLIND_DATE_RETIREMENT_COPY, BLIND_DATE_RETIREMENT_MEMORIES, BLIND_DATE_PERSONAL_COPY,
   BLIND_DATE_SOLO_HOUSING, BLIND_DATE_WEEKENDS,
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
@@ -35,7 +35,7 @@ function fact(id: string, kind: Fact['kind'], date: string, text: string): Fact 
 function openWindows(game: Game) {
   const life = game.life;
   return life ? blindDateWindows(life.age, game.account.startDay, life.deadline,
-    life.facts.map(f => f.id), game.world.calendar) : [];
+    life.facts.map(f => f.id), game.world.calendar, game.account) : [];
 }
 
 function active(window: BlindDateWindow, t: GameTime) {
@@ -70,6 +70,14 @@ function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
     return { ...copy, text };
   }
   if (step === 'retirement') {
+    if (window.personal) {
+      const { title, text, messageText, choices } = BLIND_DATE_PERSONAL_COPY.retirement;
+      return { ...copy, title, text: window.options.includes('walk') ? text : messageText,
+        actions: copy.actions.map(action => {
+          const replacement = choices[action.choice === 'walk' ? 'walk' : action.choice === 'message' ? 'message' : 'no'];
+          return { ...action, ...replacement, after: replacement.fact };
+        }) };
+    }
     const walks = window.options.includes('walk');
     const retirementCopy = BLIND_DATE_RETIREMENT_COPY;
     const memory = window.housingMemory && BLIND_DATE_RETIREMENT_MEMORIES[window.housingMemory].contact;
@@ -79,7 +87,15 @@ function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
         : walks ? copy.text : retirementCopy.messageText,
     };
   }
+  if (step === 'retirement-walk' && window.personal) {
+    return { ...copy, actions: copy.actions.map(action => action.choice === 'walk'
+      ? { ...action, fact: BLIND_DATE_PERSONAL_COPY.walk, after: BLIND_DATE_PERSONAL_COPY.walk } : action) };
+  }
   if (step === 'retirement-reflection') {
+    if (window.personal) {
+      const { text, fact } = BLIND_DATE_PERSONAL_COPY.reflection;
+      return { ...copy, text, actions: [{ ...copy.actions[0]!, fact, after: fact }] };
+    }
     const memory = window.housingMemory && BLIND_DATE_RETIREMENT_MEMORIES[window.housingMemory];
     const action = copy.actions[0]!;
     const text = memory ? `${BLIND_DATE_RETIREMENT_COPY.reflectionOpening} ${memory.reflection}` : copy.text;
@@ -163,7 +179,8 @@ export function blindDateSkipWarning(game: Game, from: GameTime, to: GameTime): 
     (compareTime(w.from, to) < 0 && w.from.day === from.day || compareTime(w.until, to) <= 0));
   const appointment = windows.find(w => w.step === 'weekend') ?? windows.find(w => isWeekend(w.step)) ?? windows.find(w => w.promised);
   if (appointment) return appointmentSkipLabel(blindDateAppointment(game, appointment), game.world.calendar.dateOf(from.day));
-  if (windows.some(w => w.step === 'retirement-reflection')) return BLIND_DATE_RETIREMENT_COPY.reflectionWarning;
+  const reflection = windows.find(w => w.step === 'retirement-reflection');
+  if (reflection) return reflection.personal ? BLIND_DATE_PERSONAL_COPY.warning : BLIND_DATE_RETIREMENT_COPY.reflectionWarning;
   if (windows.length) return '소개팅 이야기에서 고를 수 있는 선택이 있어요.';
 }
 
@@ -217,9 +234,9 @@ Promise<(ChoiceReceipt & { after?: string }) | undefined> {
   if (accepted) return { from, to: decision.to, minutes: decision.minutes, cash: decision.cost ? -decision.cost : 0, after: action?.after };
 }
 
-export function declinedWeekendFact(game: Game, at: GameTime, id: string) {
+export function declinedWeekendFact(game: Game, at: GameTime, id?: string) {
   const window = weekendWindow(game, at);
-  if (window) return fact(id, 'choice', game.world.calendar.dateOf(at.day), BLIND_DATE_WEEKENDS[window.step].declined);
+  if (window) return fact(id ?? blindDateFactId(window.step, 'no'), 'choice', game.world.calendar.dateOf(at.day), BLIND_DATE_WEEKENDS[window.step].declined);
 }
 
 export async function chooseBlindDateWeekend(game: Game, place?: WeekendPlace): Promise<GameTime | undefined> {

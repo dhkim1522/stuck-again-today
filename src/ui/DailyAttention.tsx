@@ -1,4 +1,6 @@
+import { TIME } from '../data/time.ts';
 import { MONEY } from '../data/money.ts';
+import { closingEmploymentSalary, paydaySalary } from '../engine/employment.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { specialDaysOf, type OngoingStory } from '../engine/conditions.ts';
 import { livingCosts } from '../engine/player.ts';
@@ -32,7 +34,11 @@ export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]
   for (let day = at.day; day <= lastDay; day++) {
     const date = calendar.dateOf(day);
     const days = specialDaysOf(calendar, day, game.account.startDay);
-    if (days.includes('payday') && !game.account.retired) bills.push({ date, minute: MONEY.morningMinute, title: '월급', amount: `${won(MONEY.salary)}원` });
+    const paid = game.account.ledger.find(entry => entry.kind === 'salary' && entry.day === day);
+    const closingPay = at.day < day || at.minute < TIME.afterClose ? closingEmploymentSalary(game.account, calendar, day) : 0;
+    const salary = paid?.amount ?? (day > game.account.at.day ? paydaySalary(game.account, calendar, day) : 0) + closingPay;
+    if (salary > 0) bills.push({ date, minute: paid?.minute ?? (closingPay ? TIME.afterClose : MONEY.morningMinute),
+      title: '월급', amount: `${won(salary)}원` });
     if (days.includes('rentday')) bills.push({ date, minute: MONEY.morningMinute, title: '월세', amount: `${won(livingCosts(game.account).rent)}원` });
   }
   return { appointments, upcomingAppointments, headline, bills };

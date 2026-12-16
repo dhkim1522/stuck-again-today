@@ -8,10 +8,11 @@ import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { won } from './format.ts';
 import { Panel, PanelHeader } from './UiChrome.tsx';
 
-export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
+export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismiss }: {
   card: LifeStoryCardDetails;
   pending: boolean;
   cash: number;
+  feedback?: string;
   onChoose: (choice: LifeStoryChoice) => void;
   onDismiss: () => void;
 }) {
@@ -31,7 +32,7 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
   useBackStep(true, 4, close);
   useLayoutEffect(() => {
     panel.current?.focus({ preventScroll: true });
-  }, [confirming]);
+  }, [confirming, feedback]);
 
   return (
     <div className="event-layer life">
@@ -57,6 +58,7 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
             ))}
           </dl>}
           {!confirming && card.status && <p className="t9 txt warn-t">{card.status}</p>}
+          {feedback && <p className="t9 txt warn-t" role="alert">{feedback}</p>}
           {art && <img className="life-illustration" src={art} alt="" decoding="async" />}
           {!confirming && underfunded && <p className="t9 warn-t">{card.id === 'offer'
             ? '소개팅 비용이 부족해요.'
@@ -65,7 +67,7 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
             : `찻값이 부족해요.${walkAvailable ? ' 산책을 제안할 수 있어요.' : ''}`}
           </p>}
         </div>
-        <LifeChoiceActions className="blind-date-options" choices={confirming ? [
+        {card.actions.length > 0 && <LifeChoiceActions className="blind-date-options" choices={confirming ? [
           {
             key: 'walk',
             label: '같이 걷는다',
@@ -78,13 +80,13 @@ export function BlindDateCard({ card, pending, cash, onChoose, onDismiss }: {
         ] : card.actions.map(action => ({
           key: String(action.choice),
           label: action.label,
-          disabled: pending || (action.requiredCash > 0 && cash < action.requiredCash),
+          disabled: pending || action.disabled || (action.requiredCash > 0 && cash < action.requiredCash),
           onClick: () => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice),
           detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
             {action.requiredCash ? `${action.cost ? '' : '예정 '}${won(action.requiredCash)}원` : '무료'}
             {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
           </> : undefined,
-        }))} />
+        }))} />}
       </Panel>
     </div>
   );

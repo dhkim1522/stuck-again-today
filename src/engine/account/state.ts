@@ -1,3 +1,5 @@
+import type { EmploymentState } from '../employment.ts';
+import type { AchievementState } from '../achievements.ts';
 import type { WardrobeShopItemId } from '../../data/wardrobeShop.ts';
 import type { DailyFlag } from '../../data/dailyLines.ts';
 import { MONEY } from '../../data/money.ts';
@@ -115,6 +117,8 @@ export interface DayRecord {
 export interface Account {
   recovery?: import('../recovery.ts').RecoveryState;
   retired?: boolean;
+  employment?: EmploymentState;
+  achievements?: AchievementState;
   /** 이 장의 2.0 생활 카드 배치 기준. */
   lifeEventAge?: number;
   /** 이 장에서 생활 카드가 배치되는 거래일 수. */

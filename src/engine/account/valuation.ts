@@ -1,5 +1,6 @@
 import { ACCOUNT_MOOD } from '../../data/conditions.ts';
 import { MONEY } from '../../data/money.ts';
+import { isEmployed } from '../employment.ts';
 import type { GameTime } from '../clock.ts';
 import { accountMood, todayConditions, type AccountSnapshot, type TodayConditions } from '../conditions.ts';
 import type { Account, GameWorld } from './state.ts';
@@ -61,7 +62,10 @@ export function accountSnapshot(a: Account, world: GameWorld, t: GameTime): Acco
 
 export function conditionsFor(a: Account, world: GameWorld, t: GameTime, asleep = false): TodayConditions {
   const conditions = todayConditions(world, t, { asleep, account: accountSnapshot(a, world, t), playerStartDay: a.startDay });
-  return a.retired ? { ...conditions, special: conditions.special.filter(id => id !== 'payday') } : conditions;
+  if (isEmployed(a)) return conditions;
+  const paid = a.ledger.some(entry => entry.kind === 'salary' && entry.day === t.day);
+  return { ...conditions, ...(!a.retired && !asleep ? { place: 'home', placeName: '집' } : {}),
+    special: paid ? conditions.special : conditions.special.filter(id => id !== 'payday') };
 }
 
 /** 계좌 상태 이름 (평범/물림/대박) */

@@ -3,6 +3,7 @@ import type { OngoingStory } from '../engine/conditions.ts';
 import { AnnouncementArticle, AnnouncementPending } from './CompanyAnnouncement.tsx';
 import { dailyAttention } from './DailyAttention.tsx';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
+import { employmentDeadline } from './employmentPlay.ts';
 import { Icon } from './art.tsx';
 import { dateLabel, gameCalendarDate, won } from './format.ts';
 import type { Game } from './game.ts';
@@ -119,6 +120,8 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
               const { key, title } = event;
               const appointment = event.kind === 'story' ? appointmentsById.get(event.card.id) : undefined;
               const action = appointment && appointmentActions.get(appointment.id);
+              const answerBy = event.kind === 'story' ? event.card.answerBy : undefined;
+              const answerDate = answerBy && game.world.calendar.dateOf(answerBy.day);
               return (
                 <li key={key}>
                   <button type="button" className="chapter-schedule-item chapter-schedule-life"
@@ -127,6 +130,12 @@ export function ChapterSchedule({ game, t, stories, readInSchedule, onArticle, o
                       {action && <span className="chapter-schedule-action">{won(action.cost)}원 · <ChoiceDuration minutes={action.minutes} /></span>}
                     </span>
                     {appointment && <AppointmentTime item={appointment} />}
+                    {answerBy && answerDate && <span className="chapter-schedule-date">
+                      <span>답변 마감</span>
+                      <time dateTime={publicationDateTime({ date: answerDate, minute: answerBy.minute })}>
+                        {employmentDeadline(answerDate, answerBy)}
+                      </time>
+                    </span>}
                     <Icon name="r" size={20} />
                   </button>
                 </li>

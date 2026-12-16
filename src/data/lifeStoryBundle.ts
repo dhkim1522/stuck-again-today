@@ -205,6 +205,49 @@ export const BUNDLE_CARDS = {
   },
 } as const satisfies Record<string, BundleCard>;
 
+export const PERSONAL_LATE_LIFE_CARDS: Partial<Record<keyof typeof BUNDLE_CARDS, Pick<BundleCard, 'title' | 'text' | 'choices'>>> = {
+  'photo-last-commute': {
+    title: '익숙한 골목',
+    text: '오래전 휴대폰을 들고 멈췄던 골목을 다시 지난다.',
+    choices: {
+      shoot: { label: '한 장 더 찍는다', fact: '익숙한 골목을 다시 사진에 담았다.', kind: 'activity', minutes: 15 },
+      pass: { label: '눈으로 담는다', fact: '익숙한 골목을 가만히 바라봤다.' },
+    },
+  },
+  'lease-retirement': {
+    title: '창가의 자리',
+    text: '아침에 볕이 드는 창가를 바라본다. 쌓인 물건을 옮기면 의자 하나쯤 놓을 수 있겠다.',
+    choices: {
+      tidy: { label: '자리를 정돈한다', fact: '아침에 앉을 창가를 정돈했다.', kind: 'activity', minutes: 30 },
+      wait: { label: '천천히 생각한다', fact: '창가에서 보낼 아침을 생각했다.' },
+    },
+  },
+  'dinner-retirement': {
+    title: '예전 저녁 사진',
+    text: '오래전 함께 저녁을 먹었던 동기가 떠오른다. 그날 앞접시 사진이 아직 휴대폰에 있다.',
+    choices: {
+      message: { label: '안부를 전한다', fact: '함께 저녁을 먹었던 동기에게 오랜만에 안부를 전했다.' },
+      keep: BUNDLE_CARDS['dinner-retirement'].choices.keep,
+    },
+  },
+  'running-retirement': {
+    title: '지안에게 전할 안부',
+    text: '예전에 지안과 함께 달리던 길이 떠오른다. 오랜만에 안부를 물어볼까.',
+    choices: {
+      send: { label: '안부를 전한다', fact: '같이 달리던 길을 떠올리며 지안에게 안부를 전했다.', kind: 'activity' },
+      defer: { label: '다음에 한다', fact: '지안에게 안부를 전하는 일은 다음으로 미뤘다.' },
+    },
+  },
+  'reunion-retirement': {
+    title: '해원에게 전할 안부',
+    text: '예전에 차를 마시며 서로의 일 이야기를 나눴던 해원이 떠오른다.',
+    choices: {
+      send: { label: '안부를 전한다', fact: '예전에 나눴던 이야기를 떠올리며 해원에게 안부를 전했다.', kind: 'activity' },
+      defer: { label: '다음에 한다', fact: '해원에게 안부를 전하는 일은 다음으로 미뤘다.' },
+    },
+  },
+};
+
 export const BUNDLE_CARD_LIST: Readonly<Record<keyof typeof BUNDLE_CARDS, BundleCard>> = BUNDLE_CARDS;
 
 export const neighborBookingCopy = {

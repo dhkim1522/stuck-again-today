@@ -142,12 +142,58 @@ export function dayRecord(d: unknown): d is DayRecord {
       count(credit.interest) && typeof credit.short === 'boolean'));
 }
 
+function employmentTime(v: unknown) {
+  return object(v) && count(v.day) && finite(v.minute) && v.minute >= TIME.wakeMinute &&
+    v.minute <= TIME.forcedSleepMinute;
+}
+
+function employmentTransition(v: unknown) {
+  return object(v) && count(v.age) && date(v.date) && employmentTime(v.at) &&
+    (v.applicationId === undefined || named(v.applicationId)) &&
+    (v.mode === 'employed' ? object(v.employer) && named(v.employer.id) && named(v.employer.name) &&
+      count(v.employer.salary) && v.employer.salary > 0 : v.mode === 'unemployed' || v.mode === 'investor' || v.mode === 'retired');
+}
+
+function employmentApplication(v: unknown) {
+  return object(v) && named(v.id) && object(v.employer) && named(v.employer.id) && named(v.employer.name) &&
+    count(v.minSalary) && count(v.maxSalary) && v.minSalary <= v.maxSalary &&
+    count(v.age) && count(v.experience) && (v.source === 'direct' || v.source === 'scout') &&
+    ['applied', 'interview', 'waiting', 'rejected', 'offered', 'accepted', 'declined', 'expired'].includes(String(v.status)) &&
+    date(v.appliedDate) && date(v.deadlineDate) && employmentTime(v.appliedAt) && employmentTime(v.readyAt) &&
+    employmentTime(v.deadline) && (v.interviewAt === undefined || employmentTime(v.interviewAt)) &&
+    (v.resultAt === undefined || employmentTime(v.resultAt)) && (v.resultDate === undefined || date(v.resultDate)) &&
+    (v.decidedDate === undefined || date(v.decidedDate)) && (v.deferred === undefined || v.deferred === true) &&
+    (v.offerSalary === undefined || count(v.offerSalary) && v.offerSalary >= v.minSalary && v.offerSalary <= v.maxSalary);
+}
+
+function employmentState(v: unknown) {
+  if (!object(v) || v.version !== 1 || !count(v.completedTradingDays) ||
+    !Array.isArray(v.history) || !v.history.every(employmentTransition) ||
+    !Array.isArray(v.applications) || !v.applications.every(employmentApplication) ||
+    (v.pending !== undefined && !employmentTransition(v.pending)) ||
+    (v.busyUntil !== undefined && !employmentTime(v.busyUntil)) ||
+    (v.overtimeDay !== undefined && !count(v.overtimeDay)) ||
+    (v.workedWeekend !== undefined && !date(v.workedWeekend)) ||
+    (v.careerWorkplace !== undefined && (!object(v.careerWorkplace) || !Object.values(v.careerWorkplace).every(named)))) return false;
+  const period = v.investment;
+  return period === undefined || (object(period) && date(period.date) && finite(period.priorRealized) &&
+    finite(period.startingRealized) && count(period.livingExpenses));
+}
+
+function achievementState(v: unknown) {
+  return object(v) && Object.values(v).every(item => object(item) && named(item.achievement) && count(item.version) &&
+    count(item.points) && object(item.contributions) && Object.values(item.contributions).every(named) &&
+    Array.isArray(item.issuedStages) && item.issuedStages.every(named));
+}
+
 function validAccount(v: unknown, market: ChapterMarket): v is Account {
   if (!object(v) || v.version !== 1 || v.seed !== market.seed || !count(v.startDay) ||
     !time(v.at, TIME.wakeMinute - 1) || !object(v.at) || !count(v.at.day) || v.at.day < v.startDay ||
     !integer(v.cash) || !integer(v.base) || !integer(v.flow) || !integer(v.livingPaidThrough) ||
     v.startDay > dateToEpochDay(market.entryDate) - dateToEpochDay(market.startDate) ||
     v.at.day > dateToEpochDay('9999-12-31') - dateToEpochDay(market.startDate) ||
+    (v.employment !== undefined && !employmentState(v.employment)) ||
+    (v.achievements !== undefined && !achievementState(v.achievements)) ||
     (v.retired !== undefined && typeof v.retired !== 'boolean') ||
     (v.lifeEventAge !== undefined && !count(v.lifeEventAge)) ||
     (v.lifeEventDays !== undefined && (!count(v.lifeEventDays) || v.lifeEventDays === 0)) ||

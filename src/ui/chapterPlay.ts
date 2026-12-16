@@ -3,6 +3,7 @@ import { seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeEnrollment, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
+import { carryEmployment, currentEmployer, retireEmployment } from '../engine/employment.ts';
 import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { canWearWardrobe, DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
@@ -25,6 +26,8 @@ import { settleSeen } from './popups.ts';
 import { applyRaceWeekend } from './weekendRace.ts';
 import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
+import { employmentHistoryFacts } from './lifeStoryEnding.ts';
+import { CAREER_RETIREMENT_TEXT } from '../data/careerStory.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
@@ -401,7 +404,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         if (!canAct() || !facts) return false;
         if (facts.some(fact => fact.id === input.id)) return enqueue(() => !stopped);
         const selected = record?.kind === 'bundle' && bundleSelectionFact(game, record.step, record.choice, record.at);
-        const newFacts = (selected ? [selected, input] : [input])
+        const workedWeekend = record?.kind === 'employment' && record.action.kind === 'weekendWork';
+        const declined = workedWeekend && declinedWeekendFact(game, record.at);
+        const newFacts = [...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
           .map(fact => ({ ...fact, chapter: initial.chapter, age: initial.age }));
         return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, newFacts);
       },
@@ -446,7 +451,9 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const visit = game.weekendVisit;
         const selectedWeekend = input && (input.kind === 'sleep' || input.kind === 'story' || input.kind === 'bundle' || input.kind === 'race') &&
           visit && visit.from.day === input.at.day && game.account.at.day > input.at.day;
-        if (selectedWeekend) facts = [...facts, ...bundleWeekendDeclineFacts(game, input.at)];
+        if (selectedWeekend || (input?.kind === 'employment' && input.action.kind === 'weekendWork')) {
+          facts = [...facts, ...bundleWeekendDeclineFacts(game, input.at)];
+        }
         facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
       }
       snapshot = structuredClone({ play: playState(game), account: game.account, facts, ownedWardrobe });
@@ -489,12 +496,15 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     }
     includeCardChoices();
     const finishToken = initial.age === 67 && current.verification && lifeServerUrl() ? getToken() ?? undefined : undefined;
+    const settledGame = { ...game, account: structuredClone(game.account) };
+    sync(settledGame.account, game.world, at);
     const finalFacts = facts && [
-      ...facts, ...blindDateFinalFacts(game, at).filter(addition => !facts!.some(f => f.id === addition.id)), ...bundleMissedFacts(game, at),
+      ...facts, ...blindDateFinalFacts(settledGame, at).filter(addition => !facts!.some(f => f.id === addition.id)),
+      ...bundleMissedFacts(settledGame, at),
     ];
-    const missed = missedCareerFact(game, at);
+    const missed = missedCareerFact(settledGame, at);
     if (missed) finalFacts?.push(missed);
-    const snapshot = structuredClone({ at, account: game.account, play: playState(game), facts: finalFacts });
+    const snapshot = structuredClone({ at, account: settledGame.account, play: playState(game), facts: finalFacts });
     pendingTransitions++;
     return enqueue(async () => {
       if (stopped) return { ok: false, reason: stopped } as const;
@@ -506,9 +516,16 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const household = finalHouseholdFact(game, snapshot.account, next.account, snapshot.at.day);
         if (household) next.facts.push(household);
       }
-      if (next.facts && next.age === 55 && next.phase === 'choice') {
-        next.facts.push({ id: 'career.retired', storyId: 'career', chapter: next.chapter, age: next.age,
-          date: next.settlement.date, kind: 'result', text: '같은 직장에서 보낸 세월을 마치고 은퇴했다.' });
+      if (next.facts && next.phase === 'choice') {
+        next.facts.push(...employmentHistoryFacts(next.account, market.world.calendar, next.chapter, next.age, next.settlement.date));
+        if (next.age === 55) {
+          const employer = currentEmployer(next.account);
+          if (employer) {
+            retireEmployment(next.account, market.world.calendar, next.account.at);
+            next.facts.push({ id: 'career.retired', storyId: 'career', chapter: next.chapter, age: next.age,
+              date: next.settlement.date, kind: 'result', text: CAREER_RETIREMENT_TEXT(employer.name) });
+          }
+        }
       }
       const saved = await write(chapterCursor(current), next, false, { kind: 'settle', at: snapshot.at, expectedCash: next.account.cash }, finishToken);
       if (!saved.ok) {
@@ -661,6 +678,7 @@ export async function enterNextAge(stage: Extract<LifeStage, {phase: 'choice'}>)
     account.cash = account.base = cash;
     account.retired = age === 67;
     account.lifeEventAge = age;
+    carryEmployment(p.account, account, opened.world.calendar);
     account.watch = [...p.account.watch];
     account.forks = p.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
     return { ...opened, account, market, age, target: p.facts ? 0 : Math.max(0, Math.ceil(cash / 5)) };

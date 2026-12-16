@@ -1,3 +1,4 @@
+import { isEmployed } from '../employment.ts';
 import { resolveRecoveryAtClose } from '../recovery.ts';
 import { DAILY_LINES, RETIRED_DAILY_LINES, type DailyFlag, type DailyLineRule, type DailyLineScreen } from '../../data/dailyLines.ts';
 import { LIFE_CARDS } from '../../data/lifeCards.ts';
@@ -139,7 +140,7 @@ export function closeDay(a: Account, world: GameWorld, day: number): void {
     date,
     { pnl: pnlRate * 100, lossStreak, winStreak, flags, special: cond.special, weather: cond.weather, traded: trades.length > 0 },
     a.recentLines,
-    a.retired ? RETIRED_DAILY_LINES : DAILY_LINES,
+    isEmployed(a) ? DAILY_LINES : RETIRED_DAILY_LINES,
   );
   a.recentLines = [...a.recentLines, line].slice(-DAILY_LINE_MEMORY);
   const followUp = lifeFollowUp(a, day);

@@ -7,7 +7,6 @@
 // 장면 목록(src/data/scenes.ts)의 moment 칸과 견준다. 그 그림이 아직 없으면 평소 장면이 나오고 쉬는 날도 세지 않는다.
 
 import type { GameTime } from '../engine/clock.ts';
-import { MONEY } from '../data/money.ts';
 import { forcedSales, livingCosts, marginRatio, portfolio, type DayRecord } from '../engine/player.ts';
 import { ratioText } from './credit.ts';
 import { pct, won } from './format.ts';
@@ -113,7 +112,7 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
   const [y, mo] = date.split('-').map(Number) as [number, number];
   const days = new Date(y, mo, 0).getDate();
   const paid = a.ledger.filter((e) => e.kind === 'salary' && e.day === t.day).reduce((s, e) => s + e.amount, 0);
-  const salary = man(paid || MONEY.salary);
+  const salary = paid / 10_000;
   const rent = man(life.rent);
   const living = man(life.livingPerDay * days);
   // 폰의 잔액은 실제 현금과 같아야 하므로 그날 실제로 움직이는 돈(월급)만 줄에 넣는다.
@@ -122,7 +121,7 @@ export function momentPhone(g: Game, t: GameTime, m: Moment): MomentPhone {
     salary,
     rent,
     living,
-    start: a.cash - salary * 10_000,
+    start: a.cash - paid,
     pay: [[0.6, '월급', salary]],
   };
 }

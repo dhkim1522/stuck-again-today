@@ -15,12 +15,13 @@ import './weekend-place.css';
 
 type WeekendActivity = { place: WeekendPlace; art: string; cost: number; minutes: number; affordable: boolean };
 
-export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, onChoose, onDismiss, onReschedule, onRace, focusRace = false }: {
+export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [], pending = false, feedback, onChoose, onDismiss, onReschedule, onRace, focusRace = false }: {
   nextDay: string;
   moved: boolean;
   appointment?: WeekendActivity;
   activities?: readonly WeekendActivity[];
   pending?: boolean;
+  feedback?: string;
   onChoose: (place?: WeekendPlace) => void;
   onDismiss: () => void;
   onReschedule?: () => void;
@@ -35,7 +36,7 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [],
   useLayoutEffect(() => {
     if (focusRace && race.current) race.current.focus();
     else first.current?.focus({ preventScroll: true });
-  }, [focusRace]);
+  }, [focusRace, feedback]);
 
   return (
     <div className={`event-layer life weekend-place-layer${devFlags.includes('still') ? ' still' : ''}`}>
@@ -52,6 +53,7 @@ export function WeekendPlaceCard({ nextDay, moved, appointment, activities = [],
         <PanelHeader title="주말" />
         <div className="weekend-places">
           <h2 className="t11b" id="weekend-question">이번 주말, 어디에서 보낼까요?</h2>
+          {feedback && <p className="t9 warn-t" role="alert">{feedback}</p>}
           {plans.map(plan => (
             <ActionButton key={plan.place} ref={plan === firstPlan ? first : undefined} variant="bare" className="weekend-place"
               disabled={pending || !plan.affordable} onClick={() => onChoose(plan.place)}>

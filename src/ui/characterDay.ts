@@ -2,6 +2,7 @@ import { STRONG_MOOD_PNL, type CharacterMood } from '../data/characterAppearance
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { LIFE_CARDS } from '../data/lifeCards.ts';
 import { TIME } from '../data/time.ts';
+import { isEmployed } from '../engine/employment.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { cardText, dailyRecord, lifeFollowUp, type Account, type GameWorld } from '../engine/player.ts';
 import { STOCK_BY_ID, todayPnl } from './market.ts';
@@ -35,9 +36,10 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
 
   const followUp = record?.lifeFollowUp ?? lifeFollowUp(account, t.day);
 
+  const employed = isEmployed(account);
   let line: string;
   if (entries.some(e => e.forced)) {
-    line = record?.flags.includes('marginCall') ? record.line : '내 주식이 나보다 먼저 출근했다. 증권사가 팔았다.';
+    line = record?.flags.includes('marginCall') ? record.line : employed ? '내 주식이 나보다 먼저 출근했다. 증권사가 팔았다.' : '증권사가 내 주식을 팔았다.';
   } else if (stockPnl >= INVESTMENT_LINE_THRESHOLD) {
     line = stockPnl < 15_000 ? '점심값만큼 벌었다. 오늘 커피는 괜히 더 맛있었다.' : '계좌가 빨갛다. 오늘은 숫자를 한 번 더 보고 싶다.';
   } else if (stockPnl <= -INVESTMENT_LINE_THRESHOLD) {
@@ -53,7 +55,8 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
   } else if (entries.some(e => e.kind === 'buy' || e.kind === 'sell')) {
     line = record?.line ?? '주문을 한 번 넣었다. 계좌의 숫자는 아직 조용하다.';
   } else {
-    line = record ? '출근하고, 일하고, 집에 왔다. 오늘은 그걸로 충분했다.' : '오늘은 아직 별일 없다.';
+    line = record && employed ? '출근하고, 일하고, 집에 왔다. 오늘은 그걸로 충분했다.'
+      : record?.line ?? '오늘은 아직 별일 없다.';
   }
   return { mood, line } as const;
 }

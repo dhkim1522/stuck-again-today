@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { MONEY } from '../data/money.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { lifeMarkets } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
@@ -7,6 +8,7 @@ import { chapterDeadline } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
 import { nextDailyStop } from '../engine/dailyStop.ts';
+import { applyEmploymentAction } from '../engine/employment.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
 import { conditionsFor, sync } from '../engine/player.ts';
 
@@ -108,6 +110,24 @@ describe('saved daily play', () => {
     expect(dailyAttention(game, endOfMonth, []).bills).toContainEqual({
       date: '2026-02-02', minute: 420, title: '월세', amount: '650,000원',
     });
+  });
+
+  it('keeps earned partial pay on the schedule and removes the following salary after resignation', () => {
+    const { game } = setup(6);
+    const at = game.account.at;
+    expect(applyEmploymentAction(game.account, world, at, deadline, { kind: 'resign' })).toBeDefined();
+    const payDay = world.calendar.indexOf('2026-01-23');
+    const projected = dailyAttention(game, at, []).bills.find(bill => bill.title === '월급');
+    expect(projected?.date).toBe('2026-01-23');
+    sync(game.account, world, { day: payDay, minute: MONEY.morningMinute });
+    const entry = game.account.ledger.find(item => item.kind === 'salary' && item.day === payDay);
+    expect(entry?.amount).toBeGreaterThan(0);
+    expect(entry?.amount).toBeLessThan(MONEY.salary);
+    expect(dailyAttention(game, game.account.at, []).bills).toContainEqual(projected);
+
+    const february = { day: world.calendar.indexOf('2026-02-23'), minute: TIME.preOpen };
+    sync(game.account, world, february);
+    expect(dailyAttention(game, february, []).bills.some(bill => bill.title === '월급')).toBe(false);
   });
 
   it('stops at the last settlement and refuses another jump across the chapter', () => {

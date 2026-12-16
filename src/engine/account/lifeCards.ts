@@ -4,6 +4,7 @@ import { TIME } from '../../data/time.ts';
 import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute } from '../chapterEvents.ts';
 import { compareTime, type GameTime } from '../clock.ts';
 import { specialDaysOf, type TodayConditions } from '../conditions.ts';
+import { isEmployed } from '../employment.ts';
 import { Rng } from '../rng.ts';
 import { addFlow, type Account, type CardShown, type GameWorld } from './state.ts';
 import { conditionsFor } from './valuation.ts';
@@ -37,7 +38,7 @@ function drawCard(a: Account, world: GameWorld, day: number, minute: number): Ca
   const lastShown = new Map<string, number>();
   for (const c of a.cards) lastShown.set(c.card, c.day);
   const eligible = LIFE_CARDS.filter((card) => {
-    if (card.weight <= 0 || (a.retired && card.employedOnly)) return false;
+    if (card.weight <= 0 || (card.employedOnly && !isEmployed(a))) return false;
     const last = lastShown.get(card.id);
     if (last !== undefined && day - last < card.cooldown) return false;
     return cardMatches(card, cond);
@@ -82,11 +83,12 @@ export function cardText(shown: CardShown, stockName: (id: string) => string): {
 export function chooseCard(a: Account, key: string, choice: 0 | 1, t: GameTime): boolean {
   const shown = a.cards.find((c) => c.key === key && c.pending);
   if (!shown) return false;
+  const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
+  if (card.employedOnly && !isEmployed(a)) return false;
   if (isFirstWeekCard(a, shown)) {
     if (compareTime(t, shown) < 0 || chosenFirstWeekCard(a, t.day)) return false;
     shown.chosenDay = t.day;
   }
-  const card = LIFE_CARDS.find((c) => c.id === shown.card)!;
   const ch = card.choices![choice];
   shown.pending = false;
   shown.choice = choice;
@@ -106,6 +108,11 @@ export function missCards(a: Account, day: number, minute: number): void {
   for (const shown of a.cards) {
     if (!shown.pending || shown.day >= day || isFirstWeekCard(a, shown)) continue;
     const card = LIFE_CARDS.find((c) => c.id === shown.card);
+    if (card?.employedOnly && a.employment && !isEmployed(a)) {
+      shown.pending = false;
+      shown.missed = true;
+      continue;
+    }
     if (!card?.choices) {
       shown.pending = false;
       continue;
@@ -121,7 +128,7 @@ export function missCards(a: Account, day: number, minute: number): void {
 }
 
 export function pendingCards(a: Account): CardShown[] {
-  return a.cards.filter((c) => c.pending);
+  return a.cards.filter(shown => shown.pending && (isEmployed(a) || !LIFE_CARDS.find(card => card.id === shown.card)?.employedOnly));
 }
 
 const WEEK_TWO_MONITOR_OFFSET = 6;
@@ -150,7 +157,7 @@ function fixedLifeCard(a: Account, day: number) {
 
 function calendarLifeCard(a: Account, world: GameWorld, day: number, before: number): boolean {
   return LIFE_CARDS.some(card => {
-    if (!card.always || card.weight <= 0 || (a.retired && card.employedOnly)) return false;
+    if (!card.always || card.weight <= 0 || (card.employedOnly && !isEmployed(a))) return false;
     if (a.cards.some(c => c.card === card.id && c.day < before && day - c.day < card.cooldown)) return false;
     const when = card.when;
     return (!when?.months || when.months.includes(Number(world.calendar.dateOf(day).slice(5, 7))))
@@ -183,14 +190,17 @@ function chosenFirstWeekCard(a: Account, day: number): CardShown | undefined {
 /** 미룬 첫 주 이야기는 출근 뒤에 먼저 만난다. 직접 고르는 이야기는 하루에 한 편이다. */
 export function nextFirstWeekCard(a: Account, t: GameTime): CardShown | undefined {
   if (!a.firstWeekStories || t.minute < TIME.preOpen || chosenFirstWeekCard(a, t.day)) return undefined;
-  return a.cards.find((card) => card.pending && compareTime(card, t) <= 0 && isFirstWeekCard(a, card));
+  return pendingCards(a).find(card => compareTime(card, t) <= 0 && isFirstWeekCard(a, card));
 }
 
 /** 장이 쉬는 날을 건너뛰고, 생활 이벤트에서 직접 고른 다음 거래일에 이어진다. */
 export function lifeFollowUp(a: Account, day: number): string | undefined {
   const card = chosenFirstWeekCard(a, day - 1) ??
     a.cards.find((c) => c.card === COWORKER_DINNER_ID && c.day === day - 1 && !c.pending && !c.missed);
-  if (!card) return undefined;
+  if (!card) return;
+  const workCard = LIFE_CARDS.find(item => item.id === card.card)?.employedOnly;
+  const changedWork = a.employment?.history.some(change => change.age === a.lifeEventAge && change.at.day === day);
+  if (workCard && (!isEmployed(a) || changedWork)) return;
   const choice = card.choice;
   const story = firstWeekStory(a, card.day);
   return choice === 0 || choice === 1 ? (story?.followUp ?? COWORKER_DINNER_FOLLOW_UP)[choice] : undefined;
@@ -198,6 +208,8 @@ export function lifeFollowUp(a: Account, day: number): string | undefined {
 
 function cardStep(a: Account, world: GameWorld, t: GameTime, date: string, scheduled?: string): void {
   const story = scheduled ? LIFE_CARDS.find((card) => card.id === scheduled) : undefined;
+  // Older retirement saves may already carry fixed first-week stories.
+  if (story?.employedOnly && a.employment && !isEmployed(a)) return;
   const shown = story ? showCard(a, world, t, date, story) : drawCard(a, world, t.day, t.minute);
   if (!shown) return;
   a.cards.push(shown);

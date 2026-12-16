@@ -174,3 +174,7 @@
 #stage .chapter-schedule .company-announcement-link:active {
   background: var(--line);
 }
+
+.character-info-wardrobe-actions:has(> :nth-child(3)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

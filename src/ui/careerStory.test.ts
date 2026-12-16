@@ -4,14 +4,16 @@ import {
   CAREER_CURRENT_OWNER_WARNING, CAREER_ENDING_MEMORIES, CAREER_HANDOVER_RESULTS, CAREER_HANDOVER_TITLE,
   CAREER_INTERLUDE, CAREER_SHARED_CHECKS_MEMORY,
 } from '../data/careerStory.ts';
+import { EMPLOYMENT_OPENINGS } from '../data/employment.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { lifeMarkets } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
-import { CAREER_CURRENT_OWNER_ID, CAREER_HANDOVER_ACCEPTED, CAREER_PERSON_ID, careerWindow } from '../engine/careerStory.ts';
+import { CAREER_CURRENT_OWNER_ID, CAREER_HANDOVER_ACCEPTED, CAREER_HANDOVER_CANCELLED, CAREER_PERSON_ID, careerWindow } from '../engine/careerStory.ts';
 import { chapterDeadline, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
 import type { GameTime } from '../engine/clock.ts';
+import { carryEmployment, employmentMode } from '../engine/employment.ts';
 import { sync } from '../engine/player.ts';
 import type { saveChapter } from './chapterStore.ts';
 
@@ -73,7 +75,9 @@ it.each(['check-together', 'work-separately'] as const)('29세 공유와 35세 %
   first.arriveAtCard();
   const firstAccount = structuredClone(first.game.account);
   await expect(chooseCareerCard(first.game, 'career-month-end', 'document-checks')).resolves.toMatchObject({ minutes: 0, cash: 0 });
-  expect(first.game.account).toEqual(firstAccount);
+  expect(first.game.account).toEqual({ ...firstAccount, achievements: expect.objectContaining({
+    'career-performance:1': expect.objectContaining({ points: 20 }),
+  }) });
   expect(first.game.life!.facts).toMatchObject([{ id: 'career-month-end-documented' }]);
   expect(first.game.life!.facts[0]!.personId).toBeUndefined();
 
@@ -266,4 +270,82 @@ it('인계를 확정한 사실이 없는 55세, 이미 은퇴했던 67세 저장
   expect(careerCardDetails(age67.game, june)).toBeUndefined();
   expect(lifeStoryEnding(age67.game.life!.facts)).toBe('오늘은 천천히 하루를 시작해도 된다.');
   expect(careerAppointment(game, deadline)).toBeUndefined();
+});
+
+it('새 직장은 이전 검산과 후배를 이어받지 않고 그 회사에서 만난 후배는 다음 장에 이어진다', async () => {
+  const first = fact('career-month-end-documented', 29, '2026-02-26');
+  const older = fixture(35, [first]);
+  const { game } = older;
+  const employer = { ...EMPLOYMENT_OPENINGS[0], salary: 2_900_000 };
+  game.account.employment = { version: 1, history: [{ mode: 'employed', employer, age: 35, at: { day: game.account.startDay, minute: TIME.wakeMinute },
+    date: game.world.calendar.dateOf(game.account.startDay) }], applications: [], completedTradingDays: 0 };
+  older.arriveAtCard();
+  expect(careerCardDetails(game, now(game))?.text).not.toContain(CAREER_SHARED_CHECKS_MEMORY);
+  await expect(chooseCareerCard(game, 'career-coworker', 'check-together')).resolves.toMatchObject({ minutes: 0 });
+
+  const next = fixture(45, [...game.life!.facts]);
+  carryEmployment(game.account, next.game.account, next.game.world.calendar);
+  next.arriveAtCard();
+  expect(careerCardDetails(next.game, now(next.game))?.text).toContain('함께 일했던 후배');
+  await chooseCareerCard(next.game, 'career-revise', 'revise-checks');
+  expect(next.game.life!.facts.at(-1)?.id).toBe('career-revise-together');
+
+  const last = fixture(55, [...next.game.life!.facts]);
+  carryEmployment(next.game.account, last.game.account, last.game.world.calendar);
+  const change = { day: last.game.account.startDay, minute: TIME.wakeMinute };
+  last.game.account.employment!.history.push({ mode: 'employed', employer: { ...EMPLOYMENT_OPENINGS[1], salary: 3_200_000 },
+    age: 55, at: change, date: last.game.world.calendar.dateOf(change.day) });
+  last.arriveAtCard();
+  expect(careerCardDetails(last.game, now(last.game))?.text).toContain('담당자가 마지막 출근일');
+});
+
+it('재직 중이면 55세 마지막 거래일 아침에만 마지막 출근을 알린다', async () => {
+  const { game, deadline, setTime, write } = fixture(55);
+  const previousMorning = { day: deadline.day - 1, minute: TIME.wakeMinute };
+  const lastMorning = { ...deadline, minute: TIME.wakeMinute };
+  const warning = { ok: false, warning: '오늘은 마지막 출근 날이에요.' };
+  setTime(previousMorning);
+  const previous = await game.commands!.skipToday(previousMorning.day, false);
+  expect(previous).toBeDefined();
+  expect(previous).not.toEqual(warning);
+  setTime(lastMorning);
+  const saves = write.mock.calls.length;
+  await expect(game.commands!.skipToday(lastMorning.day, false)).resolves.toEqual(warning);
+  expect(write).toHaveBeenCalledTimes(saves);
+  await expect(game.commands!.skipToday(lastMorning.day, true)).resolves.toMatchObject({ ok: true, at: deadline, deadline: true });
+});
+
+it.each(['unemployed', 'investor'] as const)('55세 마지막 날 아침에 %s이 발효되면 마지막 출근 경고 없이 진행한다', async mode => {
+  const { game, deadline, setTime, write } = fixture(55);
+  const lastMorning = { ...deadline, minute: TIME.wakeMinute };
+  setTime({ day: deadline.day - 1, minute: TIME.afterClose });
+  game.account.employment = { version: 1, history: [], applications: [], completedTradingDays: 0,
+    pending: { mode, age: 55, at: lastMorning, date: game.world.calendar.dateOf(deadline.day) } };
+  game.clock.game = lastMorning;
+  expect(employmentMode(game.account)).toBe('employed');
+
+  await expect(game.commands!.skipToday(lastMorning.day, false)).resolves.toMatchObject({ ok: true, at: deadline, deadline: true });
+  expect(employmentMode(game.account)).toBe(mode);
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
+it.each(['unemployed', 'investor'] as const)('%s으로 55세를 마치면 인계 및 은퇴 이력을 남기지 않는다', async mode => {
+  const { game, deadline, setTime, session } = fixture(55, [accepted]);
+  const leave = { ...deadline, minute: TIME.wakeMinute };
+  game.account.employment = { version: 1, history: [{ mode, age: 55, at: leave,
+    date: game.world.calendar.dateOf(leave.day) }], applications: [], completedTradingDays: 0 };
+  setTime(deadline);
+  expect(careerAppointment(game, deadline)).toBeUndefined();
+  const finished = await session.finishLife();
+  expect(finished.ok).toBe(true);
+  if (!finished.ok) return;
+  const { account, facts } = finished.stage.progress;
+  expect(facts?.filter(entry => entry.storyId === 'career').map(entry => entry.id))
+    .toEqual([CAREER_HANDOVER_ACCEPTED, CAREER_HANDOVER_CANCELLED]);
+  expect(chapterInterludeShots(55, facts ?? []).every(shot => !/마지막 근무|은퇴했다/.test(shot.text))).toBe(true);
+
+  const old = fixture(67, facts);
+  carryEmployment(account, old.game.account, old.game.world.calendar);
+  expect(employmentMode(old.game.account)).toBe(mode);
+  expect(careerCardDetails(old.game, old.deadline)).toBeUndefined();
 });

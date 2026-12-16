@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler';
+import { CAREER_ACHIEVEMENT } from '../../src/data/achievements.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import {
   lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
@@ -17,6 +18,7 @@ import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import type { GameTime } from '../../src/engine/clock.ts';
 import { delistedAt } from '../../src/engine/delisting.ts';
+import { employmentView } from '../../src/engine/employment.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { buy, CHAPTER_TRADE_RULES, maxBuy, sellForChapterTransition, sync } from '../../src/engine/player.ts';
 import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
@@ -339,6 +341,127 @@ it('restores a retired account through D1 retries, five direct closes, work and 
   expect(account.holdings[stock]?.qty).toBe(1);
   expect(account.recovery!.events.filter(event => event.kind === 'rebuy')).toHaveLength(1);
 }, 30_000);
+
+it('commits career actions once in D1 across duplicate requests and a rejected catch-up', { timeout: 15_000 }, async () => {
+  const chapter = 1;
+  const market = lifeMarkets[0]!;
+  const { world, entryDay } = openChapterMarket(market);
+  const created = await newRun(lifeMarkets);
+  expect(created.status).toBe(201);
+  const run: Run = await created.json();
+  const at = (offset: number, minute: number): GameTime => ({ day: entryDay + offset, minute });
+  const { bindings } = recordedMarketBindings(Array.from({ length: 4 }, (_, offset) =>
+    marketFixture(market, world, at(offset, TIME.regularOpen), 'mirae-chips')));
+  const read = async () => {
+    const row = (await env.DB.prepare('SELECT state,seq,pending,pending_at FROM verified_lives WHERE id=?')
+      .bind(run.runId).first<{ state: string; seq: number; pending: string | null; pending_at: number | null }>())!;
+    return { ...row, state: JSON.parse(row.state) as VerifiedLife };
+  };
+  const submit = async (seq: number, input: object & { at?: GameTime }) => {
+    const { state } = await read();
+    const elapsed = input.at ? (input.at.day - state.clock.day) * (TIME.forcedSleepMinute - TIME.wakeMinute) +
+      input.at.minute - state.clock.minute : 0;
+    const received = input.at ? state.real + elapsed * TIME.chapterMsPerGameMinuteAt1x : now;
+    return post(`/api/life-runs/${run.runId}/inputs`, { seq, chapter, input }, run.token,
+      { 'X-Dev-Now': String(received) }, bindings);
+  };
+  const accepted: LifeInput[] = [];
+  const nextSeq = () => accepted.length + 1;
+  const assertAccepted = async (response: Response, seq: number) => {
+    expect(response.status, await response.clone().text()).toBe(200);
+    expect(await response.json()).toEqual({ seq, finalNetWorth: null });
+  };
+  const accept = async (input: LifeInput) => {
+    const seq = nextSeq();
+    await assertAccepted(await submit(seq, input), seq);
+    accepted.push(input);
+    return seq;
+  };
+  const career = (when: GameTime, action: Extract<LifeInput, { kind: 'employment' }>['action']) =>
+    ({ kind: 'employment' as const, at: when, action });
+
+  await accept({ kind: 'start', speed: 1, msPerMinute: TIME.chapterMsPerGameMinuteAt1x });
+  await accept({ kind: 'work', at: at(0, TIME.wakeMinute) });
+  await expectError(await submit(nextSeq(), career(at(0, TIME.preOpen), { kind: 'resign' })), 422, 'bad-request');
+  await accept({ kind: 'sleep', at: at(0, TIME.afterClose) });
+
+  const savedStart = (await read()).state;
+  const applicationAt = at(1, TIME.wakeMinute);
+  const [opening, otherOpening] = employmentView(savedStart.account, world, applicationAt,
+    verifiedLifeDeadline(savedStart)).openings;
+  const apply = career(applicationAt, { kind: 'apply', id: opening!.id });
+  const applySeq = nextSeq();
+  const tabs = await Promise.all([submit(applySeq, apply), submit(applySeq, apply)]);
+  for (const response of tabs) {
+    await assertAccepted(response.status === 202 ? await submit(applySeq, apply) : response, applySeq);
+  }
+  accepted.push(apply);
+  await expectError(await submit(applySeq, career(applicationAt, { kind: 'apply', id: otherOpening!.id })), 409, 'conflict');
+  expect((await read()).state.account.employment?.applications).toEqual([
+    expect.objectContaining({ id: opening!.id, status: 'applied' }),
+  ]);
+
+  const interviewAt = at(2, TIME.regularOpen);
+  const duplicateApplication = { ...apply, at: interviewAt };
+  const catchUpSeq = nextSeq();
+  const catchUp = await submit(catchUpSeq, duplicateApplication);
+  expect(catchUp.status).toBe(202);
+  expect(await catchUp.json()).toEqual({ retry: true });
+  expect(await read()).toMatchObject({ seq: applySeq, pending: expect.any(String) });
+  const interview = career(interviewAt, { kind: 'interview', id: opening!.id });
+  await expectError(await submit(catchUpSeq, interview), 409, 'conflict');
+  await expectError(await submit(catchUpSeq, duplicateApplication), 422, 'bad-request');
+  const afterRejection = await read();
+  expect(afterRejection).toMatchObject({ seq: applySeq, pending: null, pending_at: null });
+  expect(afterRejection.state.account.employment?.applications).toEqual([
+    expect.objectContaining({ id: opening!.id, status: 'interview' }),
+  ]);
+  await expectError(await submit(catchUpSeq, { ...interview, action: { ...interview.action, offerSalary: 1 } }),
+    400, 'bad-request');
+  expect(await read()).toEqual(afterRejection);
+
+  await accept(interview);
+  const interviewFinishedAt = at(2, TIME.regularOpen + 60);
+  const afterInterview = (await read()).state;
+  expect(afterInterview.clock).toEqual(interviewFinishedAt);
+  expect(afterInterview.account.at).toEqual(interviewFinishedAt);
+  expect(afterInterview.account.employment?.applications).toEqual([
+    expect.objectContaining({ id: opening!.id, status: 'waiting', interviewAt: interviewFinishedAt }),
+  ]);
+
+  const overtime = career(at(2, TIME.afterClose), { kind: 'overtime' });
+  await expectError(await submit(nextSeq(), { ...overtime, action: { ...overtime.action, points: 600 } }),
+    400, 'bad-request');
+  const overtimeSeq = await accept(overtime);
+  const afterOvertime = await read();
+  const overtimeFinishedAt = at(2, TIME.afterClose + 60);
+  expect(afterOvertime.state.clock).toEqual(overtimeFinishedAt);
+  const achievement = CAREER_ACHIEVEMENT;
+  const progress = afterOvertime.state.account.achievements?.[`${achievement.id}:${achievement.version}`];
+  expect(progress?.points).toBe(achievement.contributions.overtime);
+  expect(Object.values(progress?.contributions ?? {})).toEqual(['overtime']);
+  expect(progress?.issuedStages).toEqual([]);
+  await assertAccepted(await submit(overtimeSeq, overtime), overtimeSeq);
+  await expectError(await submit(nextSeq(), { ...overtime, at: overtimeFinishedAt }), 422, 'bad-request');
+  expect(await read()).toEqual(afterOvertime);
+
+  await accept(career(overtimeFinishedAt, { kind: 'resign' }));
+  const firstMorningAtHome = at(3, TIME.wakeMinute);
+  expect((await read()).state.account.employment?.pending).toMatchObject({ at: firstMorningAtHome, mode: 'unemployed' });
+  await accept({ kind: 'sleep', at: overtimeFinishedAt });
+  await accept({ kind: 'work', at: firstMorningAtHome });
+  const final = await read();
+  expect(final).toMatchObject({ seq: accepted.length, pending: null, pending_at: null });
+  expect(final.state.clock).toEqual(at(3, TIME.preOpen));
+  expect(final.state.account.at).toEqual(final.state.clock);
+  expect(final.state.account.employment?.pending).toBeUndefined();
+  expect(final.state.account.employment?.history.at(-1)).toMatchObject({ at: firstMorningAtHome, mode: 'unemployed' });
+
+  const log = await env.DB.prepare('SELECT seq,input FROM verified_life_inputs WHERE run_id=? ORDER BY seq')
+    .bind(run.runId).all<{ seq: number; input: string }>();
+  expect(log.results.map(row => ({ seq: row.seq, ...JSON.parse(row.input) }))).toEqual(
+    accepted.map((input, index) => ({ seq: index + 1, chapter, input })));
+});
 
 it.each([
   {

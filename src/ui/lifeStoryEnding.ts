@@ -1,11 +1,15 @@
-import { CAREER_ENDING_MEMORIES } from '../data/careerStory.ts';
+import { FIRST_EMPLOYER } from '../data/employment.ts';
+import { CAREER_ENDING_MEMORIES, CAREER_TRANSITION_COPY } from '../data/careerStory.ts';
 import { SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLDER_STORY } from '../data/shareholderStory.ts';
 import { shareholderStoryCopy } from '../data/shareholderStoryCopy.ts';
 import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
 import { ROMANCE_ENDING_COPY } from '../data/romanceStoryCopy.ts';
 import { blindDateClosingMissedCopy, blindDateFactId, blindDateRelationship } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
+import type { Calendar } from '../engine/calendar.ts';
+import type { Account } from '../engine/player.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
+import { won } from './format.ts';
 import { blindDateEnding } from './blindDatePresentation.ts';
 
 const cafeMessage = blindDateFactId('closing', 'message');
@@ -61,6 +65,44 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
   return recent.find(fact => lateLifeMemories.has(fact.id))?.text ?? ordinaryEndingMemory;
 }
 
+export function employmentHistoryFacts(account: Account, calendar: Calendar, chapter: number, age: number, through: string): LifeFact[] {
+  if (!account.employment) return [];
+  const facts: LifeFact[] = [];
+  const copy = CAREER_TRANSITION_COPY;
+  function add(id: string, date: string, text: string) {
+    facts.push({ id, date, text, chapter, age, storyId: 'employment-history', kind: 'result' });
+  }
+
+  let previous: string | undefined = FIRST_EMPLOYER.name;
+  for (const change of account.employment.history) {
+    const employer = change.mode === 'employed' ? change.employer.name : undefined;
+    if (change.age === age && change.date <= through) {
+      const id = `employment-start:${change.mode}:${change.date}`;
+      if (change.mode === 'employed') {
+        const work = previous ? copy.switch(previous, change.employer.name) : copy.return(change.employer.name);
+        add(id, change.date, copy.salary(work, won(change.employer.salary)));
+      }
+      else if (change.mode === 'investor') {
+        if (previous) add(`employment-start:unemployed:${change.date}`, change.date, copy.resign(previous));
+        add(id, change.date, copy.investor);
+      } else if (change.mode === 'unemployed' && previous) add(id, change.date, copy.resign(previous));
+    }
+    previous = employer;
+  }
+  for (const offer of account.employment.applications) {
+    if (offer.age !== age || offer.source !== 'scout' || offer.deferred) continue;
+    const readyDate = calendar.dateOf(offer.readyAt.day);
+    if (readyDate > through) continue;
+    add(`employment-scout:${offer.id}`, readyDate, copy.scout(offer.employer.name));
+    const result = offer.status === 'accepted' ? copy.scoutAccepted : offer.status === 'declined' ? copy.scoutDeclined
+      : offer.status === 'expired' ? copy.scoutExpired : undefined;
+    if (result && offer.decidedDate && offer.decidedDate <= through) {
+      add(`employment-scout:${offer.id}:${offer.status}`, offer.decidedDate, result(offer.employer.name));
+    }
+  }
+  return facts.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
   const copy = shareholderStoryCopy.retrospect;
   const memories = new Map<string, string>([
@@ -68,6 +110,7 @@ export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
     [SHAREHOLDER_COMPARED, copy.compared],
   ]);
   return facts.flatMap(fact => {
+    if (fact.storyId === 'employment' && /^employment:\d+:(accept|decline):scout:/.test(fact.id)) return [];
     if (fact.storyId !== SHAREHOLDER_STORY) return [fact];
     if (fact.kind !== 'activity') return [];
     if (fact.id.startsWith(`${SHAREHOLDER_STORY}:trade:`)) return [fact];

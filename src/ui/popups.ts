@@ -1,6 +1,8 @@
 // 자동 팝업의 표시 순서와 생활 카드·결산 후보 조회.
 // 본 것은 game.seen에 'card:날짜:카드', 'settle:거래일'로 기억한다.
 
+import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { isEmployed } from '../engine/employment.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { isFirstWeekCard, nextFirstWeekCard, type CardShown, type DayRecord } from '../engine/player.ts';
@@ -24,8 +26,9 @@ export function scheduledPopupOrder(chapter?: ChapterPopupState): readonly Sched
 }
 
 function lifeCardsToday(game: Game, at: GameTime) {
-  return game.account.cards.filter(card => card.day === at.day && card.minute <= at.minute &&
-    !isFirstWeekCard(game.account, card));
+  const employed = isEmployed(game.account);
+  return game.account.cards.filter(card => card.day === at.day && card.minute <= at.minute && !card.missed &&
+    !isFirstWeekCard(game.account, card) && (employed || !LIFE_CARDS.find(item => item.id === card.card)?.employedOnly));
 }
 
 export function lifeCardKey(card: CardShown) {

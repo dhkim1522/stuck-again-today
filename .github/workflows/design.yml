@@ -1,5 +1,5 @@
 name: Design verification
-run-name: "${{ github.event_name == 'push' && format('Design main {0}', github.sha) || github.event.pull_request.draft && format('Design draft PR #{0}', github.event.pull_request.number) || format('Design PR #{0}', github.event.pull_request.number) }}"
+run-name: "${{ github.event_name == 'push' && format('Design main {0}', github.sha) || github.event.action == 'edited' && !github.event.changes.base && format('Design evidence PR #{0}', github.event.pull_request.number) || github.event.pull_request.draft && format('Design draft PR #{0}', github.event.pull_request.number) || format('Design PR #{0}', github.event.pull_request.number) }}"
 
 on:
   pull_request:
@@ -22,6 +22,7 @@ defaults:
 
 jobs:
   design-verification:
+    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
     name: "${{ github.event_name == 'push' && format('Design main {0}', github.sha) || github.event.pull_request.draft && format('Design draft #{0} {1} {2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('Design #{0} {1} {2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha) }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -51,6 +52,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Evaluate trusted design scope
+        id: scope
+        run: |
+          if [[ "$MODE" == main ]]; then
+            echo 'browser=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/ci-scope"
+          git archive "$BASE_SHA" scripts/policy/ci-scope.mjs | tar -x -C "$RUNNER_TEMP/ci-scope"
+          node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Assert the design plan is explicit
+        env:
+          BROWSER_REQUIRED: ${{ steps.scope.outputs.browser }}
+        run: |
+          [[ "$BROWSER_REQUIRED" == true || "$BROWSER_REQUIRED" == false ]]
       - name: Verify required npm scripts
         id: scripts
         run: |
@@ -74,16 +90,17 @@ jobs:
           }
           NODE
       - name: Install locked dependencies
+        if: steps.scope.outputs.browser == 'true'
         run: npm ci --ignore-scripts
       - name: Run static design checks for the draft
         id: static
-        if: env.MODE == 'draft'
+        if: env.MODE == 'draft' && steps.scope.outputs.browser == 'true'
         run: |
           node scripts/design/tokens.mjs --check
           npm exec -- tsc --project tests/design/catalog-tsconfig.json
           npm exec -- vitest run tests/ui-*.test.mjs
       - name: Prepare Chrome
-        if: env.MODE != 'draft'
+        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
         run: |
           chrome=$(command -v google-chrome)
           wrapper="$RUNNER_TEMP/design-chrome"
@@ -93,7 +110,7 @@ jobs:
           echo "CHROME=$wrapper" >> "$GITHUB_ENV"
       - name: Build the baseline revision
         id: baseline
-        if: env.MODE != 'draft'
+        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
         run: |
           baseline="$RUNNER_TEMP/design-base"
           mkdir "$baseline"
@@ -103,7 +120,7 @@ jobs:
           npm run build:chapters
       - name: Check the design system and player interface
         id: browser
-        if: env.MODE != 'draft'
+        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
         run: |
           npm run test:design
           npm run build:chapters
@@ -111,7 +128,7 @@ jobs:
           WARDROBE_SHOP_ONLY=1 WARDROBE_SHOTS=out/design-review/shop node tests/character-wardrobe-coverage.mjs
       - name: Compare the player interface with the baseline
         id: comparison
-        if: env.MODE != 'draft'
+        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
         env:
           DESIGN_BASE_DIR: ${{ runner.temp }}/design-base/out/chapters
           DESIGN_APPROVALS: ${{ runner.temp }}/design-base/docs/design-system/visual-approvals.json
@@ -121,6 +138,10 @@ jobs:
             node "$trusted"
           fi
           node tests/design/visual.mjs
+      - name: Confirm record-only design scope
+        if: steps.scope.outputs.browser == 'false'
+        run: |
+          echo 'Verified by the base policy that this PR changes only operational Markdown records.' >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize design checks
         if: ${{ !cancelled() }}
         env:

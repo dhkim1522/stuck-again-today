@@ -1,1 +1,28 @@
-{"approvals":[]}
+{
+  "approvals": [
+    {
+      "id": "320x568-default/evening-list",
+      "before": "1dca756168223cd92de71c2c21e8bf8093a9321240098e40be1c7f1c1e6bdb27",
+      "after": "41178cfce0548f4a8d65937893d6266859ae1d2ae8ba049a43b0d61933614bf8",
+      "reason": "handoff/features/career-evening-approval.md#야근-선택"
+    },
+    {
+      "id": "320x568-large/evening-list",
+      "before": "370ee8be327fce7d8d833208ebe9989fc33f2dc7df83883dd3d8941264abe6d1",
+      "after": "6ce735443813441cc7c708e15c2016264f507c483226f6ca5d6ddb31fc281cee",
+      "reason": "handoff/features/career-evening-approval.md#야근-선택"
+    },
+    {
+      "id": "390x844-default/evening-list",
+      "before": "530fe370f3e7e7494aea92e90a7442cfe487872965c86f8a38d377bf0f67a084",
+      "after": "9bbe72d85a361e477b5399002598b1a82d67330bec42a34a7a4f311bbcaa490b",
+      "reason": "handoff/features/career-evening-approval.md#야근-선택"
+    },
+    {
+      "id": "390x844-large/evening-list",
+      "before": "292fbac620dc5af0e424568faf33fab8720739b2f1157ff69f3368f6960f9a26",
+      "after": "444fe3f0782826d8487be7005ff53d3df23bbe9fd5f7565a24ef41e59e482b39",
+      "reason": "handoff/features/career-evening-approval.md#야근-선택"
+    }
+  ]
+}

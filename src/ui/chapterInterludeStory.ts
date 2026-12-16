@@ -1,4 +1,6 @@
-import { INTERLUDE_ART, INTERLUDE_CHAPTERS, INTERLUDE_CLIPS, type InterludeAge, type InterludeClip } from '../data/chapterInterludeClips.ts';
+import { BLIND_DATE_PERSONAL_COPY } from '../data/blindDateCards.ts';
+import { PERSONAL_LATE_LIFE_CARDS } from '../data/lifeStoryBundle.ts';
+import { EMPLOYMENT_INTERLUDE, INTERLUDE_ART, INTERLUDE_CHAPTERS, INTERLUDE_CLIPS, type InterludeAge, type InterludeClip } from '../data/chapterInterludeClips.ts';
 import { recoveryStoryCopy } from '../data/recoveryStoryCopy.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import type { RecoveryState } from '../engine/recovery.ts';
@@ -50,10 +52,21 @@ function byPriority(a: Candidate, b: Candidate) {
   return b.clip.priority - a.clip.priority || compare(b.fact.date, a.fact.date) || compare(a.clip.id, b.clip.id);
 }
 
+const personalCopy = new Set([
+  ...Object.values(PERSONAL_LATE_LIFE_CARDS).flatMap(card => Object.values(card.choices).map(action => action.fact)),
+  BLIND_DATE_PERSONAL_COPY.retirement.choices.message.fact,
+  BLIND_DATE_PERSONAL_COPY.walk, BLIND_DATE_PERSONAL_COPY.reflection.fact,
+  '산책을 약속했지만 그날 함께 걷지 못했다.',
+]);
+
+function factShot({ clip, fact }: Candidate) {
+  return shot(personalCopy.has(fact.text) ? { ...clip, text: fact.text } : clip);
+}
+
 function orderedPair(primary: Candidate, secondary: Candidate) {
   const [first, second] = chronological(primary, secondary) <= 0 ? [primary, secondary] : [secondary, primary];
   if (first.clip.slot === 2 || second.clip.slot === 1) return;
-  return [shot(first.clip), shot(second.clip)] as const;
+  return [factShot(first), factShot(second)] as const;
 }
 
 function shot({ text, art }: { text: string; art?: keyof typeof INTERLUDE_ART }): InterludeShot {
@@ -62,9 +75,16 @@ function shot({ text, art }: { text: string; art?: keyof typeof INTERLUDE_ART })
 
 export function chapterInterludeShots(age: number, facts: readonly LifeFact[], recovery?: RecoveryState): readonly [InterludeShot, InterludeShot, InterludeShot] {
   const chapter = INTERLUDE_CHAPTERS[age as InterludeAge] ?? INTERLUDE_CHAPTERS[29];
-  const first = shot(chapter.ordinary[0]);
-  const second = shot(chapter.ordinary[1]);
+  const workplace = facts.filter(fact => fact.age <= age && fact.storyId === 'employment-history' &&
+    fact.id.startsWith('employment-start:')).at(-1);
+  const notWorking = workplace && !workplace.id.startsWith('employment-start:employed:');
+  const retired = facts.find(fact => fact.age === age && fact.id === 'career.retired');
+  const hasChange = !!workplace && workplace.age === age;
+  const first = shot(hasChange || notWorking ? EMPLOYMENT_INTERLUDE.ordinary : chapter.ordinary[0]);
+  const second = shot(retired ? { ...chapter.ordinary[1], text: retired.text } :
+    hasChange || notWorking ? EMPLOYMENT_INTERLUDE.home : chapter.ordinary[1]);
   const arrival: InterludeShot = { ...shot(chapter.arrival), arrival: true };
+  if (notWorking && age !== 55) arrival.text = EMPLOYMENT_INTERLUDE.arrival;
   if (age === 55 && recovery) arrival.text = recoveryStoryCopy.arrival;
   const records = new Map<string, LifeFact[]>();
   for (const fact of facts) {
@@ -98,6 +118,12 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
     }
   }
   const candidates = [...byStory.values()].sort(byPriority);
+  if (hasChange) {
+    const clip: InterludeClip = { id: workplace.id, age: age as InterludeAge, area: 'work', story: 'employment-history',
+      priority: 20, outcome: { storyId: 'employment-history', ids: [workplace.id] }, art: 'alley', text: workplace.text };
+    candidates.push({ clip, fact: workplace });
+    candidates.sort(byPriority);
+  }
   const memory = recoveryInterludeFact(age, recovery);
   if (memory) {
     const clip: InterludeClip = { id: memory.id, age: age as InterludeAge, area: 'home', story: RECOVERY_STORY,
@@ -115,6 +141,6 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
     ?? pairs.find(candidate => !candidate.recovery) ?? pairs[0];
   if (pair) return [...pair.ordered, arrival];
 
-  const featured = shot(primary.clip);
+  const featured = factShot(primary);
   return primary.clip.slot === 2 ? [first, featured, arrival] : [featured, second, arrival];
 }

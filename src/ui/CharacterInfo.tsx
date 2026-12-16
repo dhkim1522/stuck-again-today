@@ -3,6 +3,8 @@ import type { CharacterMood } from '../data/characterAppearance.ts';
 import { WARDROBE_SHOP_OPENS_AT } from '../data/wardrobeShop.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { Icon } from './art.tsx';
+import { employmentMode } from '../engine/employment.ts';
+import { EMPLOYMENT_COPY } from '../data/employmentCopy.ts';
 import type { Game } from './game.ts';
 import { ActionButton } from './UiChrome.tsx';
 import './character-info.css';
@@ -15,7 +17,7 @@ const MOOD_LABELS: Record<CharacterMood, string> = {
   'very-sad': '매우 슬픔',
 };
 
-export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardrobe, wardrobeButton, onOpenShop, shopButton }: {
+export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardrobe, wardrobeButton, onOpenShop, shopButton, onOpenCareer, careerButton }: {
   game: Game;
   t: GameTime;
   age: number;
@@ -26,6 +28,8 @@ export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardro
   wardrobeButton: RefObject<HTMLButtonElement | null>;
   onOpenShop: () => void;
   shopButton: RefObject<HTMLButtonElement | null>;
+  onOpenCareer?: () => void;
+  careerButton?: RefObject<HTMLButtonElement | null>;
 }) {
   const date = game.world.calendar.dateOf(t.day);
   const [year, month, day] = date.split('-').map(Number);
@@ -46,14 +50,14 @@ export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardro
           <dt>나이</dt>
           <dd className="character-age">{age}세</dd>
           <dt>지금의 삶</dt>
-          <dd>{game.account.retired ? '은퇴 후' : '직장 생활 중'}</dd>
+          <dd>{EMPLOYMENT_COPY[employmentMode(game.account)]}</dd>
           {deadline && <>
             <dt>남은 거래일</dt>
             <dd>{daysLeft > 0 ? `${daysLeft}일` : `오늘 ${formatMinute(deadline.minute)} 정산`}</dd>
           </>}
         </dl>
       </div>
-      <div className={hasShop ? 'character-info-wardrobe-actions' : undefined}>
+      <div className={hasShop || onOpenCareer ? 'character-info-wardrobe-actions' : undefined}>
         <ActionButton className="character-info-wardrobe" textSize="small" ref={wardrobeButton} aria-haspopup="dialog"
           onClick={onOpenWardrobe}>
           {hasShop && (
@@ -68,6 +72,10 @@ export function CharacterInfo({ game, t, age, mood, line, portrait, onOpenWardro
           aria-haspopup="dialog" onClick={onOpenShop}>
           <Icon name="bag" size={18} />
           상점
+        </ActionButton>}
+        {onOpenCareer && <ActionButton textSize="small" ref={careerButton} aria-haspopup="dialog"
+          onClick={onOpenCareer}>
+          {EMPLOYMENT_COPY.career}
         </ActionButton>}
       </div>
       <section className="character-day">

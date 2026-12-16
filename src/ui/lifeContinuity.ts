@@ -34,7 +34,7 @@ export function teaResultAtClose(game: Game, day: number) {
   const outcome = blindDateTeaOutcome(facts.filter(fact => fact.date === date));
   if (outcome) return teaResult(game, date, day, outcome);
 
-  const windows = blindDateWindows(life.age, game.account.startDay, life.deadline, facts.map(fact => fact.id), calendar);
+  const windows = blindDateWindows(life.age, game.account.startDay, life.deadline, facts.map(fact => fact.id), calendar, game.account);
   const missed = blindDateMissedWindows(windows, { day, minute: TIME.afterClose })
     .some(window => window.step === 'tea' && window.until.day === day);
   if (missed) return teaResult(game, date, day, 'missed');

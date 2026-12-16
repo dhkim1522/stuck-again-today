@@ -1,5 +1,5 @@
 import {
-  BUNDLE_CARD_LIST, BUNDLE_CARDS, COWORKER_DINNER_ATTENDED,
+  BUNDLE_CARD_LIST, BUNDLE_CARDS, COWORKER_DINNER_ATTENDED, PERSONAL_LATE_LIFE_CARDS,
 } from '../data/lifeStoryBundle.ts';
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
@@ -10,6 +10,7 @@ import { addFlow, type Account } from './account/state.ts';
 import { dateToEpochDay, epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { blindDateRelationship, weekendAfter } from './blindDateWindows.ts';
+import { isEmployed } from './employment.ts';
 import { specialDaysOf } from './conditions.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
 import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
@@ -130,16 +131,25 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
 }
 
 export function bundleWindows(
-  age: number, account: Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger'>, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  age: number, account: Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger' | 'employment' | 'retired'> & Partial<Pick<Account, 'at'>>, deadline: GameTime, ids: readonly string[], calendar: Calendar,
   storySet: LifeStorySet = CURRENT_LIFE_STORY_SET,
 ): BundleWindow[] {
   return steps.flatMap(step => {
-    const card = BUNDLE_CARD_LIST[step];
+    const original = BUNDLE_CARD_LIST[step];
+    let card = original;
     if (card.age !== age || (storySet < 5 && isRomanceFollowUp(step)) || card.requires && !card.requires.some(id => ids.includes(id)) ||
         card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
         ids.some(id => id.startsWith(step + ':'))) return [];
     const timing = bundleTiming(step, card, account.startDay, deadline, calendar, step === REUNION_RELATIONSHIP && storySet < 5);
     if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) return [];
+    const salaryDay = 'payday' in original.start;
+    const hasSalary = !salaryDay || !account.at || account.at.day < timing.from.day ||
+      account.ledger.some(entry => entry.kind === 'salary' && entry.day === timing.from.day);
+    const workStory = isEmployed(account) && hasSalary;
+    if (salaryDay && !workStory && !PERSONAL_LATE_LIFE_CARDS[step]) return [];
+    if (age === 55 && !workStory && PERSONAL_LATE_LIFE_CARDS[step]) {
+      card = { ...original, ...PERSONAL_LATE_LIFE_CARDS[step] };
+    }
     const choices = Object.keys(card.choices).filter((choice): choice is BundleChoice => {
       const action = card.choices[choice]!;
       return (!action.requires || action.requires.some(id => ids.includes(id))) &&

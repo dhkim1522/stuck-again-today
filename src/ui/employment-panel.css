@@ -1,0 +1,20 @@
+.employment-content {
+  padding-block: 20px 14px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.employment-section + .employment-section { margin-block-start: 24px; }
+.employment-section h2 { margin: 0 16px 8px 18px; }
+.employment-copy,
+.employment-applications,
+.employment-feedback { margin-inline: 20px 16px; }
+.employment-copy {
+  margin-block-end: 16px;
+  font-size: var(--reading-compact-body);
+  line-height: 1.55;
+}
+.employment-copy p { margin: 0 0 6px; }
+.employment-copy p:last-child { margin-block-end: 0; }
+.employment-emphasis { color: var(--sun); }
+.employment-feedback { margin-block: 0 12px; }
+.employment-applications { margin-block-start: -20px; }

@@ -85,10 +85,14 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
     if (e.minute > TIME.afterClose) continue;
     // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
     if (chapterEdition && e.minute === TIME.afterClose &&
-        !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
+        e.kind !== 'salary' && !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
-    if (e.kind === 'salary') events.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
+    if (e.kind === 'salary') {
+      const entry = { tag: '생활', kind: 'life' as const, text: `월급 +${won(e.amount)}원` };
+      if (chapterEdition) events.unshift(entry);
+      else events.push(entry);
+    }
     if (e.kind === 'rent') events.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
     if (e.amount < 0 && (e.kind === 'living' || e.kind === 'rent' || e.kind === 'card' || e.kind === 'fork' || wardrobePurchase)) {
       livingExpenses += e.amount;

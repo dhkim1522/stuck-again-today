@@ -1,5 +1,7 @@
 import { CAREER_SCHEDULE } from '../data/careerSchedule.ts';
 import { TIME } from '../data/time.ts';
+import type { Account, GameWorld } from './account/state.ts';
+import { careerWorkplaceMatches, isEmployed, recordEmploymentAchievement, rememberCareerWorkplace } from './employment.ts';
 import type { Calendar } from './calendar.ts';
 import { advance, compareTime, playerStart, type GameTime } from './clock.ts';
 
@@ -7,6 +9,7 @@ export const CAREER_STORY_ID = 'career';
 export const CAREER_PERSON_ID = 'career-coworker';
 export const CAREER_CURRENT_OWNER_ID = 'career-current-owner';
 export const CAREER_HANDOVER_ACCEPTED = 'career-handover-accepted';
+export const CAREER_HANDOVER_CANCELLED = 'career-handover-cancelled';
 const FIRST_WORK_IDS = {
   'document-checks': 'career-month-end-documented',
   'finish-work': 'career-month-end-finished',
@@ -86,29 +89,34 @@ function datedWindow(calendar: Calendar, start: number, datesOfYear: { from: str
 }
 
 export function careerWindow(
-  age: number, start: number, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  age: number, start: number, deadline: GameTime, ids: readonly string[], calendar: Calendar, account?: Account,
 ): CareerWindow | undefined {
-  const workedWithCoworker = ids.includes(COWORKER_IDS['check-together']) || ids.includes(COWORKER_IDS['work-separately']);
+  if (age < 67 && account && !isEmployed(account)) return;
+  const hasLocalFact = (id: string, within?: string) =>
+    ids.includes(id) && (!account || careerWorkplaceMatches(account, id, within));
+  const encounteredCoworker = Object.values(COWORKER_IDS).some(id => ids.includes(id));
+  const workedWithCoworker = (within?: string) => Object.values(COWORKER_IDS).some(id => hasLocalFact(id, within));
   if (age === 29 || age === 35 || age === 45) {
     const window = datedWindow(calendar, start, CAREER_SCHEDULE.work[age]);
     if (window.from.day < start || compareTime(window.until, deadline) > 0) return;
     if (age === 29 && !Object.values(FIRST_WORK_IDS).some(id => ids.includes(id))) {
       return { step: 'career-month-end', ...window };
     }
-    if (age === 35 && !workedWithCoworker) {
-      return { step: 'career-coworker', sharedChecks: ids.includes(FIRST_WORK_IDS['document-checks']), ...window };
+    if (age === 35 && !encounteredCoworker) {
+      return { step: 'career-coworker', sharedChecks: hasLocalFact(FIRST_WORK_IDS['document-checks']), ...window };
     }
     if (age === 45 && !Object.values(REVISE_IDS).some(id => ids.includes(id))) {
-      return { step: 'career-revise', returningCoworker: workedWithCoworker, ...window };
+      return { step: 'career-revise', returningCoworker: workedWithCoworker(), ...window };
     }
     return;
   }
 
-  const returningCoworker = workedWithCoworker || ids.includes(REVISE_IDS.together);
   if (age === 55) {
-    if (careerOutcome(ids)) return;
+    if (careerOutcome(ids) || ids.includes(CAREER_HANDOVER_CANCELLED)) return;
+    const returningCoworker = workedWithCoworker() || hasLocalFact(REVISE_IDS.together);
     const day = deadline.day;
     if (ids.includes(CAREER_HANDOVER_ACCEPTED)) {
+      if (!hasLocalFact(CAREER_HANDOVER_ACCEPTED)) return;
       const from = { day, minute: CAREER_SCHEDULE.handoverMinute };
       const until = advance(from, CAREER_SCHEDULE.handoverMinutes);
       return { step: 'career-handover', returningCoworker, from, until };
@@ -124,6 +132,8 @@ export function careerWindow(
     if (!outcome) return;
     const window = datedWindow(calendar, start, CAREER_SCHEDULE.contact);
     if (window.from.day >= start && compareTime(window.until, deadline) <= 0) {
+      const returningCoworker = workedWithCoworker(CAREER_HANDOVER_ACCEPTED) ||
+        hasLocalFact(REVISE_IDS.together, CAREER_HANDOVER_ACCEPTED);
       return { step: 'career-contact', outcome, returningCoworker, ...window };
     }
   }
@@ -160,4 +170,19 @@ export function missedCareerHandover(window: CareerWindow | undefined, at: GameT
   if (window?.step === 'career-handover' && compareTime(at, window.until) >= 0) {
     return { id: RESULT_IDS.missed, at: window.until };
   }
+}
+
+const STORY_ACHIEVEMENTS = {
+  [FIRST_WORK_IDS['document-checks']]: 'audit',
+  [COWORKER_IDS['check-together']]: 'collaboration',
+  [REVISE_IDS.together]: 'improvement',
+  [REVISE_IDS.alone]: 'improvement',
+} as const;
+
+export function recordCareerDecision(account: Account, world: GameWorld, at: GameTime, deadline: GameTime,
+  { id }: NonNullable<ReturnType<typeof resolveCareerChoice>>) {
+  if (careerContactChoice(id)) return;
+  rememberCareerWorkplace(account, id);
+  const achievement = STORY_ACHIEVEMENTS[id as keyof typeof STORY_ACHIEVEMENTS];
+  if (achievement) recordEmploymentAchievement(account, world, at, deadline, achievement, id);
 }

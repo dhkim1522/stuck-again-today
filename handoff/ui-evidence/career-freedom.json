@@ -1,0 +1,268 @@
+{
+  "author": "career-development",
+  "changes": {
+    "src/ui/App.tsx": "70fda632aec2806ab30cf018a1e24f5a9d3be040",
+    "src/ui/ArticleRow.tsx": "3d93c8e7dd537430740fb86fca1223db8df6f53b",
+    "src/ui/BlindDateCard.tsx": "1364d67d3da2cb1a18c2c3a9328d48b9606f00b7",
+    "src/ui/ChapterMore.tsx": "fe3ab77778d6edfab9035dadb73b6d575d2c662a",
+    "src/ui/ChapterSchedule.tsx": "04835a59e877e363d507167c7d676c5af5cda825",
+    "src/ui/CharacterInfo.tsx": "1ffb82fd6c39fd25dc92cb8a51addf7fc84cc61e",
+    "src/ui/DailyAttention.tsx": "917c70a2139bcf734af18d544856f6f9f07459bc",
+    "src/ui/EmploymentPanel.tsx": "7aa8c31c6525d89f1677db31fa186876d2f99b29",
+    "src/ui/EveningLife.tsx": "b7a063422c028acee3ca51212b6aa83abc98f794",
+    "src/ui/Notebook.tsx": "c04a4bd26c7548807ab631d9cdc7948879572000",
+    "src/ui/Settle.tsx": "ea05e42f888f9b423716dfce54b269ce88bec29e",
+    "src/ui/WeekendPlaceCard.tsx": "1e783815d079f8c664d53fee4d7195aed440aaa6",
+    "src/ui/article-row.css": "021b432df5c2a1362a237286f6ea06a10e193199",
+    "src/ui/blindDate.ts": "04d583299df5ab99eda49fbd08ad4303aa2a59d9",
+    "src/ui/chapter-more.css": "6d0cbfed797d770cf54942c3a0d20a6f62c41bc4",
+    "src/ui/chapterPlay.ts": "8aa08e41f344c4efa1878aec343f87ca2d6a3178",
+    "src/ui/employment-panel.css": "e4598ed2436606226725f41aa38ce3cf000a7896",
+    "src/ui/game.ts": "dccf025fe6005fb0b1c83c2a147f06c87cbd3b7e"
+  },
+  "actions": [
+    {
+      "action": "내 정보에서 직업을 열어 공고와 지원 현황을 오가고 내 정보로 돌아가기",
+      "files": [
+        "src/ui/ChapterMore.tsx",
+        "src/ui/CharacterInfo.tsx",
+        "src/ui/EmploymentPanel.tsx",
+        "src/ui/chapter-more.css",
+        "src/ui/employment-panel.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EmploymentPanel.tsx",
+        "name": "EmploymentPanel"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/career_390.png",
+          "after": "docs/screens/game-2.0/career-freedom/career.png",
+          "conditions": "내 정보에서 직업을 연 재직자, 390×844. 승인 시안과 실제 첫 직장의 진입 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "내 정보에서 직업과 공고를 열고 닫기 또는 뒤로 가기 후 진입한 버튼을 확인했다.",
+        "observed": "PanelHeader와 IconButton을 사용한다. 공고를 닫으면 채용 공고에, 직업을 닫으면 내 정보의 직업 버튼에 초점이 돌아왔다."
+      }
+    },
+    {
+      "action": "뉴스 기사와 지원 현황에서 제목·우측 상태·아래 조건 읽기",
+      "files": [
+        "src/ui/ArticleRow.tsx",
+        "src/ui/article-row.css",
+        "src/ui/EmploymentPanel.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ArticleRow.tsx",
+        "name": "ArticleRow"
+      },
+      "callers": [
+        "src/ui/EmploymentPanel.tsx",
+        "src/ui/NewsTab.tsx",
+        "src/ui/StockDetail.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/status_320.png",
+          "after": "docs/screens/game-2.0/career-freedom/applications-offer-320.png",
+          "conditions": "320×568 기본 크기 지원 현황. 시안의 요청·대기·합격 예와 실제 두 지원의 결과를 비교했다."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "두 회사에 지원한 뒤 지원 현황과 주식의 뉴스를 차례로 열었다.",
+        "observed": "ArticleRow의 조회 행에는 버튼과 화살표가 없고 StatusBadge가 회사명 오른쪽에 붙었다. 뉴스는 열고 닫으면 해당 기사에 초점이 돌아왔다."
+      }
+    },
+    {
+      "action": "일정에서 보류한 채용 연락을 다시 열고 면접 또는 제안에 답하기",
+      "files": [
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/EmploymentPanel.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/LifeChoiceActions.tsx",
+        "name": "LifeChoiceActions"
+      },
+      "callers": [
+        "src/ui/BlindDateCard.tsx",
+        "src/ui/EmploymentPanel.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/interview_390.png",
+          "after": "docs/screens/game-2.0/career-freedom/interview.png",
+          "conditions": "390×844 기본 크기. 지원한 회사와 채용 조건은 판에 따라 다르며 같은 면접 요청 단계이다."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "두 면접 요청을 각각 닫고 일정에서 다시 열어 답한 다음 최종 급여를 보고 수락했다.",
+        "observed": "생활 선택은 공통 LifeChoiceActions로 표시됐다. 닫을 때는 시간이 차감되지 않았고 실제 면접을 한 건씩 마치자 각각 60분이 지났다."
+      }
+    },
+    {
+      "action": "퇴사 경고를 확인하고 취소 또는 확정하기",
+      "files": [
+        "src/ui/EmploymentPanel.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/UiChrome.tsx",
+        "name": "ConfirmationPanel"
+      },
+      "callers": [
+        "src/ui/EmploymentPanel.tsx",
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/confirm.png",
+          "after": "docs/screens/game-2.0/career-freedom/resign.png",
+          "conditions": "390×844 기본 크기, 재직 중 퇴사 버튼을 눌러 확인 창을 연 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "직업에서 퇴사를 열어 취소한 뒤 다시 진입해 확정했고 기존 메뉴의 게임 나가기와 비교했다.",
+        "observed": "공통 ConfirmationPanel의 취소에 초점이 놓이고 Esc 취소 후 퇴사로 돌아왔다. 확정 후에만 다음 거래일의 무직 기록이 생겼다."
+      }
+    },
+    {
+      "action": "일정에서 연락의 답변 마감과 금액을 확인하기",
+      "files": [
+        "src/ui/DailyAttention.tsx",
+        "src/ui/ChapterSchedule.tsx",
+        "src/ui/Notebook.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/ChapterSchedule.tsx",
+        "name": "ChapterSchedule"
+      },
+      "callers": [
+        "src/ui/ChapterMore.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/interview_390.png",
+          "after": "docs/screens/game-2.0/career-freedom/interview.png",
+          "conditions": "390×844, 일정에서 면접 연락을 연 뒤 조건 확인. 회사와 기한은 공고별로 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "일정에서 회사별 면접을 연 뒤 하나를 거절하고 나머지는 다음 날까지 보류했다.",
+        "observed": "ChapterSchedule에서 서로 다른 연락이 남았다. 거절한 요청은 다시 열리지 않으며 다른 요청은 기한이 지나면 만료로 표시됐다."
+      }
+    },
+    {
+      "action": "주말 장소에서 주말 출근 또는 휴식 선택하기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/WeekendPlaceCard.tsx",
+        "src/ui/game.ts",
+        "src/ui/blindDate.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/WeekendPlaceCard.tsx",
+        "name": "WeekendPlaceCard"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/weekend_390.png",
+          "after": "docs/screens/game-2.0/career-freedom/weekend-work.png",
+          "conditions": "390×844, 주말을 앞둔 저녁 첫 장소를 보기 전 목록 상태."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "금요일 결산을 닫고 잠자기에서 주말 출근을 선택해 다음 거래일 아침으로 이동했다.",
+        "observed": "WeekendPlaceCard가 집과 공원 등 기존 선택과 주말 출근을 함께 보여 준다. 이번 주말에 선택한 일만 저장되고 다음 아침이 열렸다."
+      }
+    },
+    {
+      "action": "오늘의 생활에서 야근 한 시간과 부업 비교하기",
+      "files": [
+        "src/ui/EveningLife.tsx",
+        "src/ui/App.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EveningLife.tsx",
+        "name": "EveningLife"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/evening_390.png",
+          "after": "docs/screens/game-2.0/career-freedom/overtime.png",
+          "conditions": "390×844, 20시 결산 뒤 오늘 탭. 보유 현금과 부업·절약 조건에 따라 첫 행은 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "20시 결산을 닫고 오늘의 생활에서 야근을 선택한 뒤 같은 날의 목록을 다시 확인했다.",
+        "observed": "EveningLife의 기존 목록과 상세, 확인 버튼이 쓰인다. 60분이 한 번만 반영됐고 부업과 달리 야근에 시급이나 성과 점수가 표시되지 않았다."
+      }
+    },
+    {
+      "action": "입사 전후 저장·결산을 거쳐 전업 투자 기간의 장부를 확인하기",
+      "files": [
+        "src/ui/chapterPlay.ts",
+        "src/ui/Settle.tsx",
+        "src/ui/game.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "Play"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/career-freedom/preview/invest.png",
+          "after": "docs/screens/game-2.0/career-freedom/investor.png",
+          "conditions": "390×844 기본 글자, 전업투자 발효 후 직업을 연 상태. 지출은 실제 기록에 따라 다르다."
+        }
+      ],
+      "review": {
+        "reviewer": "careerqa",
+        "result": "pass",
+        "record": "handoff/features/career-freedom.md#독립-검수",
+        "steps": "입사 예약을 저장한 뒤 이어하기로 이직을 확인하고 퇴사와 전업투자를 거쳐 다음 거래일을 시작했다.",
+        "observed": "Play는 무직·전업 상태에서 집을 그리며 08시에도 집에 머문다. 전업 기간의 실현 손익과 실제 지출이 표시되고 월급은 발생하지 않았다."
+      }
+    }
+  ]
+}

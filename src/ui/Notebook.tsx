@@ -3,7 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { MILESTONES } from '../data/milestones.ts';
-import { MONEY } from '../data/money.ts';
+import { epochDayToDate } from '../engine/calendar.ts';
+import { paydaySalary } from '../engine/employment.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { investProfit, lifeFollowUp, livingCosts, portfolio, type Portfolio } from '../engine/player.ts';
@@ -175,6 +176,9 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const forecast = recovery && game.life ? essentialBudget(a, game.world.calendar, t, game.life.deadline) : null;
   const costs = livingCosts(a);
   const got = b.salary.received;
+  const calendar = game.world.calendar;
+  const payday = calendar.indexOf(epochDayToDate(calendar.epochDayOf(t.day) + b.salary.daysLeft));
+  const expectedSalary = (!game.life || payday <= game.life.deadline.day) ? paydaySalary(a, calendar, payday) : 0;
   const paid = b.rent.paid;
   const rent = chapter && paid ? rentAndPreviousChoice(game, t, b.month) : undefined;
   const previous = rent?.previous;
@@ -255,9 +259,9 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         </div>
       )}
       <div className="nb-budget-details" {...detailsProps('income')}>
-        {!a.retired && <Ledger
+        {(got || expectedSalary > 0) && <Ledger
           name="월급"
-          amount={got ? b.salary.amount : MONEY.salary}
+          amount={got ? b.salary.amount : expectedSalary}
           soon={!got}
           left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
           right={got ? undefined : '예정'}
@@ -267,7 +271,7 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
         {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}
         {b.designatedDrive.count > 0 && <Ledger name={DESIGNATED_DRIVER.label} amount={b.designatedDrive.amount} left={`${b.designatedDrive.count}건`} />}
         {b.shopShift.count > 0 && <Ledger name="가게 마감" amount={b.shopShift.amount} left={`${b.shopShift.count}번 완료`} />}
-        {chapter && a.retired && !inSum && <div className="nb-empty">수입 내역 없음</div>}
+        {chapter && !expectedSalary && !inSum && <div className="nb-empty">수입 내역 없음</div>}
       </div>
       <div className="nb-budget-details" {...detailsProps('expense')}>
         {(paid || !chapter) && <Ledger name="월세" amount={paid ? b.rent.amount : -costs.rent} soon={!paid}

@@ -1,3 +1,4 @@
+import { closingEmploymentSalary, paydaySalary, recordInvestmentExpense, syncEmployment } from '../employment.ts';
 import { budgetSaving } from '../recovery.ts';
 import { MONEY } from '../../data/money.ts';
 import { TIME } from '../../data/time.ts';
@@ -22,7 +23,11 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
       scheduledCardStep(a, world, day),
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
-      { minute: TIME.afterClose, run: () => closeDay(a, world, day) },
+      { minute: TIME.afterClose, run: () => {
+        const amount = closingEmploymentSalary(a, world.calendar, day);
+        if (amount) addFlow(a, { ...a.at, kind: 'salary', amount });
+        closeDay(a, world, day);
+      } },
     ];
     steps.sort((x, y) => x.minute - y.minute);
     for (const s of steps) {
@@ -33,10 +38,12 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
     }
   }
   a.at = to;
+  syncEmployment(a, world, to);
 }
 
 function morning(a: Account, world: GameWorld, day: number): void {
   const m = MONEY.morningMinute;
+  syncEmployment(a, world, { day, minute: m });
   const today = world.calendar.epochDayOf(day);
   const days = today - a.livingPaidThrough;
   const life = livingCosts(a);
@@ -45,10 +52,15 @@ function morning(a: Account, world: GameWorld, day: number): void {
   if (days > 0) {
     const saved = budgetSaving(a, today, life.livingPerDay);
     addFlow(a, { day, minute: m, kind: 'living', amount: -life.livingPerDay * days + saved, ...(saved ? { saved } : {}), note: `${days}일치` });
+    recordInvestmentExpense(a, life.livingPerDay * days - saved, today, days);
     a.livingPaidThrough = today;
   }
   const special = specialDaysOf(world.calendar, day, a.startDay);
-  if (!a.retired && special.includes('payday')) addFlow(a, { day, minute: m, kind: 'salary', amount: MONEY.salary });
-  if (special.includes('rentday')) addFlow(a, { day, minute: m, kind: 'rent', amount: -life.rent });
+  const salary = special.includes('payday') ? paydaySalary(a, world.calendar, day) : 0;
+  if (salary) addFlow(a, { day, minute: m, kind: 'salary', amount: salary });
+  if (special.includes('rentday')) {
+    addFlow(a, { day, minute: m, kind: 'rent', amount: -life.rent });
+    recordInvestmentExpense(a, life.rent, today);
+  }
   forkStep(a, world, day, today);
 }

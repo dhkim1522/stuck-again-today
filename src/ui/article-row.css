@@ -49,3 +49,10 @@
 .article-meta, .article-move { gap: 0 5px; }
 .article-meta > time { font-variant-numeric: tabular-nums; }
 .article-meta > .tag { padding: 1px 6px; }
+
+.article-row-readonly { padding-block: 10px; }
+.article-row-readonly + .article-row-readonly { border-top: 1px solid var(--edge); }
+.article-row-readonly .article-head { flex-wrap: wrap; }
+.article-row-readonly .article-title { flex: 1 1 auto; }
+.article-row-readonly .article-details { line-height: 1.5; }
+.article-row-readonly em { color: var(--sun); font-style: normal; }

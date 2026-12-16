@@ -64,6 +64,22 @@ export const BLIND_DATE_RETIREMENT_MEMORIES = {
   },
 } satisfies Record<BlindDateHousingMemory, { contact: string; reflection: string; fact: string }>;
 
+export const BLIND_DATE_PERSONAL_COPY = {
+  retirement: {
+    title: '오랜만의 안부',
+    text: '한동안 안부를 묻지 못했다. 함께 동네를 한 바퀴 걸어 볼까.',
+    messageText: '한동안 안부를 묻지 못했다. 오랜만에 연락해 볼까.',
+    choices: {
+      walk: { label: '산책을 제안한다', fact: '함께 동네를 걷기로 했다.' },
+      message: { label: '안부를 전한다', fact: '오랜만에 짧게 안부를 주고받았다.' },
+      no: { label: '오늘은 쉰다', fact: '오늘은 혼자 시간을 보내기로 했다.' },
+    },
+  },
+  walk: '약속한 날에 함께 동네를 걸었다.',
+  reflection: { text: '한때 함께 앞날을 이야기하던 날들이 떠오른다.', fact: '예전에 관계를 마쳤던 때를 잠시 돌아봤다.' },
+  warning: '예전에 만났던 사람을 돌아볼 이야기가 있어요.',
+};
+
 export const BLIND_DATE_RETIREMENT_COPY = {
   messageTitle: '마지막 월급날의 안부',
   messageText: '마지막 월급이 들어왔다. 오랜만에 은퇴 소식을 전할까.',

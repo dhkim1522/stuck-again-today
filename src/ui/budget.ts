@@ -5,6 +5,7 @@ import { HOLIDAYS } from '../data/holidays.ts';
 import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
 import { RECOVERY } from '../data/recovery.ts';
+import { closingEmploymentSalary, paydaySalary } from '../engine/employment.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
 import { chapterDeadline } from '../engine/chapterLife.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -203,12 +204,11 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
   let nextPayday: string | undefined;
   let paidThrough = Math.max(account.livingPaidThrough, today);
   const budgetStart = account.recovery?.budgetStart;
-  const addCosts = (epoch: number, rent: number, payday: boolean) => {
+  const addCosts = (epoch: number, rent: number, incoming: number) => {
     const discountDays = budgetStart === undefined ? 0 : Math.max(0,
       Math.min(epoch, budgetStart + RECOVERY.budgetDays - 1) - Math.max(paidThrough + 1, budgetStart) + 1);
     const living = Math.max(0, epoch - paidThrough) * costs.livingPerDay;
     const out = living + rent - discountDays * Math.min(RECOVERY.dailySaving, costs.livingPerDay);
-    const incoming = !account.retired && payday ? MONEY.salary : 0;
     if (incoming) nextPayday ??= epochDayToDate(epoch);
     expenses += out;
     income += incoming;
@@ -220,8 +220,9 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
     const epoch = calendar.epochDayOf(day);
     if (epoch > end) break;
     const special = specialDaysOf(calendar, day);
-    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, special.includes('payday'));
+    const salary = paydaySalary(account, calendar, day) + closingEmploymentSalary(account, calendar, day);
+    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, salary);
   }
-  if (end > paidThrough) addCosts(end, 0, false);
+  if (end > paidThrough) addCosts(end, 0, 0);
   return { expenses, income, shortfall, nextPayday, days: end - today };
 }

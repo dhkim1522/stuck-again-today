@@ -9,11 +9,11 @@ import { MONEY } from '../data/money.ts';
 import { fillNotice, NOTICES } from '../data/notices.ts';
 import { TIME } from '../data/time.ts';
 import { isMarketOpen, type GameTime } from '../engine/clock.ts';
-import { specialDaysOf } from '../engine/conditions.ts';
+import { paydaySalary } from '../engine/employment.ts';
 import { loadAccount, saveAccount, sync } from '../engine/player.ts';
 import type { PushItem } from '../net/types.ts';
 import { pct, won } from './format.ts';
-import { now, world, type Game } from './game.ts';
+import { now, type Game } from './game.ts';
 import { quote, stockOf } from './market.ts';
 import { displayMarketArticle } from './marketArticle.ts';
 import { marginCallText, marginShortText } from './credit.ts';
@@ -32,6 +32,7 @@ export function realAt(g: Game, t: GameTime): number {
 
 /** 지금(realNow)부터 앞으로 올 알림. skew는 이 기기 시계가 서버보다 빠른 만큼(ms): 서버 시계로 바꿔 적는다 */
 export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
+  const { world } = g;
   const t0 = now(g, realNow);
   const tEnd = now(g, realNow + PLAN.hours * 3_600_000);
   const last = Math.min(tEnd.day, t0.day + PLAN.days);
@@ -46,7 +47,7 @@ export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
   for (let d = t0.day; d <= last; d++) {
     const date = world.calendar.dateOf(d);
     // 월급날 아침 (월급이 들어오는 때)
-    if (specialDaysOf(world.calendar, d, a.startDay).includes('payday')) add({ day: d, minute: MONEY.morningMinute }, `p:${date.slice(0, 7)}`, 'payday', NOTICES.payday);
+    if (paydaySalary(a, world.calendar, d) > 0) add({ day: d, minute: MONEY.morningMinute }, `p:${date.slice(0, 7)}`, 'payday', NOTICES.payday);
     // 신용 반대매매 (장이 열리는 08:00, 전날 결산에서 담보 부족이었으면. 서버의 종류는 움직임으로)
     const open = { day: d, minute: TIME.preOpen };
     if (after(open) && a.credit?.short !== undefined) {
@@ -67,7 +68,7 @@ export function planPush(g: Game, realNow = Date.now(), skew = 0): PushItem[] {
       for (const id of held) {
         if (!world.day(d).stocks[id]) continue;
         for (let m = TIME.preOpen + 1; isMarketOpen(m); m++) {
-          const q = quote(id, { day: d, minute: m });
+          const q = quote(id, { day: d, minute: m }, world);
           if (!q.limit && Math.abs(q.change) < 0.1) continue;
           const text = q.limit === 'upper' ? NOTICES.upper : q.limit === 'lower' ? NOTICES.lower : NOTICES.move;
           add({ day: d, minute: m }, `m:${id}:${d}`, 'move', fillNotice(text, { stock: q.stock.name, change: pct(q.change) }));

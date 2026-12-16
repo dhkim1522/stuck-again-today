@@ -3,6 +3,11 @@
 
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { EMPLOYMENT_COPY } from '../data/employmentCopy.ts';
+import { EMPLOYMENT_RULES } from '../data/employment.ts';
+import { currentEmployer, isEmployed } from '../engine/employment.ts';
+import { commitEmployment, employmentForGame } from './employmentPlay.ts';
+import officeArt from '../assets/redesign/scenes/dayOffice.png';
 import rankingCrown from '../assets/lobby/ranking-crown.png';
 import eveningLifeIcon from '../assets/evening/life.svg';
 import eveningSleepIcon from '../assets/evening/sleep.svg';
@@ -958,6 +963,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const deciding = useRef(false);
   const decidingStory = useRef(false);
   const [pendingStory, setPendingStory] = useState(false);
+  const [employmentError, setEmploymentError] = useState(false);
   const [storyResult, setStoryResult] = useState<{ day: number; text: string } | null>(null);
   const storyCandidates = lifeStoryCardCandidates(game, t);
   const openedStory = storyCandidates.find(details => lifeStoryEventKey(details) === story);
@@ -966,7 +972,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const lifeCardExpired = chapterEdition && !!card?.pending && !card.preview &&
     !lifeChoices.some(candidate => candidate.key === card.key);
   const weekendAppointment = weekendOpen ? blindDateWeekend(game, t) : undefined;
+  const jobView = employmentForGame(game, t);
   const weekendActivities = weekendOpen ? bundleWeekendOptions(game, t) : [];
+  const weekendWork = weekendOpen && jobView?.canWorkWeekend
+    ? { place: 'weekend-work' as const, art: officeArt, cost: 0, minutes: EMPLOYMENT_RULES.overtimeMinutes, affordable: true }
+    : undefined;
   // 친구가 시작해 둘 다 받은 주식 1주 (V3-3). 받은 것은 joinQ에 차례로, 띄운 카드는 join
   const [join, setJoin] = useState<JoinShown | null>(null);
   const joinQ = useRef<(JoinShown & { alerted?: boolean })[]>([]);
@@ -1111,7 +1121,11 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     });
     return true;
   };
-  const followUp = (t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? lifeFollowUp(game.account, t.day) : undefined) ??
+  const latestEmployment = game.account.employment?.history.at(-1);
+  const changedEmployment = latestEmployment?.age === game.life?.age && latestEmployment?.at.day === t.day ? latestEmployment : undefined;
+  const employmentMorning = changedEmployment?.mode === 'employed' ? `${changedEmployment.employer.name}로 첫 출근을 했다.`
+    : changedEmployment?.mode === 'unemployed' ? EMPLOYMENT_COPY.firstMorningOff : undefined;
+  const followUp = (t.minute >= TIME.preOpen && t.minute < TIME.afterClose ? (employmentMorning ?? lifeFollowUp(game.account, t.day)) : undefined) ??
     recoveryMorning(game, t);
   const followUpId = `life-follow-up:${t.day}`;
   const sawFollowUp = game.seen.includes(followUpId) || game.seen.includes(`dinner-follow-up:${t.day}`);
@@ -1209,6 +1223,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
         const candidate = storyCandidates.find(c => c.id === arrival.id);
         game.dailyArrival = nextArticle ? { kind: 'news', at: arrival.at, id: nextArticle, articles } : undefined;
         if (candidate && (!chapterEdition || !isLifeStoryDismissed(game, candidate))) {
+          setEmploymentError(false);
           play('life');
           setStory(lifeStoryEventKey(candidate));
           return;
@@ -1319,6 +1334,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     };
     const showStory = () => {
       if (!nextStory || open || note || settings || chapterPanel || ffShow) return false;
+      setEmploymentError(false);
       play('life');
       setStory(lifeStoryEventKey(nextStory));
       return true;
@@ -1473,7 +1489,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
 
   const sceneConditions = conditionsFor(game.account, game.world, t);
   const retired = !!game.account.retired;
-  const cond = retired ? { ...sceneConditions, place: 'home' as const, placeName: '집' } : sceneConditions;
+  const employed = isEmployed(game.account);
+  const cond = !employed ? { ...sceneConditions, place: 'home' as const, placeName: '집' } : sceneConditions;
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
@@ -1494,14 +1511,20 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   };
   const homeScene = (n: string) => variantScene(n, 'home');
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
-  const place = rule?.label ?? cond.placeName;
+  const employer = cond.place === 'office' ? currentEmployer(game.account) : undefined;
+  const place = employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName;
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && !pendingSideJobScene(game);
   const canDrive = freeEvening && canDriveTonight(game, t);
   const eveningOptions: readonly RecoveryAction[] = retired ? ['shopShift', 'budgetWeek'] : game.account.cash < 0 ? ['budgetWeek'] : [];
   const recoveryActions = freeEvening ? eveningOptions.filter(action => canChooseRecoveryEvening(game, t, action)) : [];
-  const eveningActions: readonly EveningAction[] = canDrive ? ['designatedDrive', ...recoveryActions] : recoveryActions;
+  const canOvertime = freeEvening && jobView?.canOvertime;
+  const eveningActions: readonly EveningAction[] = [
+    ...(canDrive ? ['designatedDrive' as const] : []),
+    ...recoveryActions,
+    ...(canOvertime ? ['overtime' as const] : []),
+  ];
   const recoveryResult = (freeEvening || eveningRequested && canSleep) ? sameEveningResult(game, t) : undefined;
   const shopResult = !eveningPending && recoveryResult?.kind === 'shopShift' ? recoveryResult : undefined;
   const eveningAvailable = chapterEdition && (eveningActions.length > 0 || !!recoveryResult);
@@ -1522,7 +1545,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   // 출근하기: 아침 07:00~08:00, 누르면 08:00(프리장이 열리는 때)으로 (사용자 결정 2026-11-16. 누르지 않으면 시간이 그대로 흐른다)
   const canWork = !anim && !away && !open && !note && !settings && !fw && !chapterPanel && canGoToWork(t);
   const life = game.life;
-  const workLabel = retired ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
+  const workLabel = !employed ? '하루 시작하기' : life?.age === 55 && t.day === life.deadline.day ? '마지막 출근' : '출근하기';
   const announcement = chapterEdition && life && game.commands && !firstDayPhase ? nextPublicAnnouncement(game.world, t) : undefined;
   const openAnnouncementStock = (id: string) => {
     if (phoneCovered && view.kind === 'stock' && view.id === id) closeChapterPanel();
@@ -1547,7 +1570,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   const weekendMusic = weekendPlace === 'home' || weekendPlace === 'park';
   const special = !anim && !choice && !ffShow && !away && !raceOpen && !shiftBusy && !weekendOpen &&
     moment && moment !== 'marginCall' && rule?.moment ? moment : undefined;
-  const sceneSong = retired && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
+  const sceneSong = !employed && audioMinute >= TIME.preOpen ? 'home' : songAt(audioMinute);
   const gameSong = raceOpen ? 'racecourse'
     : !anim && chapterPanel === 'info' && wardrobeShopOpen ? 'boutique'
     : away && !raceSummaryOpen ? (weekendMusic ? 'weekend' : 'home')
@@ -1802,6 +1825,25 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   };
   const chooseWeekend = async (place?: WeekendPlace) => {
     if (decidingStory.current) return;
+    setEmploymentError(false);
+    if (place === 'weekend-work') {
+      if (!weekendWork) return;
+      decidingStory.current = true;
+      setPendingStory(true);
+      try {
+        const receipt = await commitEmployment(game, { kind: 'weekendWork' });
+        if (receipt) {
+          setWeekendDay(null);
+          showSleep(receipt.from);
+        } else setEmploymentError(true);
+      } catch {
+        setEmploymentError(true);
+      } finally {
+        decidingStory.current = false;
+        setPendingStory(false);
+      }
+      return;
+    }
     const bundlePlace = weekendActivities.some(activity => activity.place === place) ? place
       : place === 'home' && !weekendAppointment ? bundleWeekendRest(game, now(game)) : undefined;
     if (!weekendAppointment && !bundlePlace) {
@@ -1844,7 +1886,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     const at = now(game);
     if (at.day !== t.day) return;
     setFocusRacePlace(false);
-    if (canChooseWeekend(game, at) || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
+    setEmploymentError(false);
+    if (canChooseWeekend(game, at) || employmentForGame(game, at)?.canWorkWeekend || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
   };
   const takeSideJob = async (kind: SideJobKind) => {
@@ -1931,7 +1974,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     const L = live.current;
     const from = goToWork(game);
     if (now(game).minute === from.minute) return; // 이미 08:00이 넘었다
-    track('work');
+    if (employed) track('work');
     // 지나가는 출근길: 그날 07:35의 출근길 장면(차를 샀으면 차 안 판)
     const at = { day: from.day, minute: 7 * 60 + 35 };
     const r = pickScene(conditionsFor(game.account, game.world, at), undefined, sceneVariants(game.account));
@@ -1941,7 +1984,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     watched.current = now(game);
     prev.current = now(game);
     setT(prev.current);
-    if (retired || (reducedMotion() && freeze == null)) return;
+    if (!employed || (reducedMotion() && freeze == null)) return;
     setAnim({
       t0: performance.now(),
       u0: 0,
@@ -2091,6 +2134,26 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     }
     setEveningDay(null);
   };
+  const takeOvertime = async () => {
+    if (deciding.current || decidingStory.current || !canOvertime) return;
+    deciding.current = true;
+    setRecoverySaving(true);
+    setEmploymentError(false);
+    try {
+      const receipt = await commitEmployment(game, { kind: 'overtime' });
+      if (receipt) {
+        setEveningDay(null);
+        eveningFocus.current = 'sleep';
+        showReceipt(receipt);
+        setStoryResult({ day: receipt.to.day, text: receipt.after });
+      } else setEmploymentError(true);
+    } catch {
+      setEmploymentError(true);
+    } finally {
+      deciding.current = false;
+      setRecoverySaving(false);
+    }
+  };
   const takeRecoveryEvening = async (action: 'budgetWeek') => {
     if (deciding.current || decidingStory.current || document.hidden || !game.commands || !recoveryActions.includes(action)) return;
     deciding.current = true;
@@ -2115,6 +2178,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (ordering || placingOrder.current || deciding.current || decidingStory.current) return;
     const at = tick(game);
     setT(at);
+    setEmploymentError(false);
     const event = scheduledLifeEvents(game, at).find(candidate => candidate.key === key);
     clearLifeAlert(key);
     if (!event) return;
@@ -2173,6 +2237,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     }
   };
   const dismissStory = () => {
+    setEmploymentError(false);
     if (openedStory) markSeen(game, lifeStoryDismissedKey(openedStory));
     setStory(null);
     leaveLife(true);
@@ -2181,8 +2246,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
     if (!openedStory || decidingStory.current) return;
     decidingStory.current = true;
     setPendingStory(true);
+    setEmploymentError(false);
+    const employment = openedStory.id.startsWith('employment:');
     try {
       const result = await chooseLifeStoryCard(game, openedStory.id, choice);
+      if (!result && employment) {
+        setEmploymentError(true);
+        setT(tick(game));
+        return;
+      }
       setStory(null);
       leaveLife(!result);
       if (result) {
@@ -2194,6 +2266,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
           setOpen(true);
         }
       } else setT(tick(game));
+    } catch (error) {
+      if (!employment) throw error;
+      setEmploymentError(true);
     } finally {
       decidingStory.current = false;
       setPendingStory(false);
@@ -2201,7 +2276,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
   };
   const storyForAlert = !ordering && !guideCovered
     ? (open ? nextStory : undefined) ?? storyCandidates.find(details =>
-      isLifeStoryDismissed(game, details) && (!chapterEdition || !game.seen.includes(lifeStoryReadKey(details))),
+      !details.notice && isLifeStoryDismissed(game, details) && (!chapterEdition || !game.seen.includes(lifeStoryReadKey(details))),
     )
     : undefined;
   const storyAlert = storyForAlert && {
@@ -2396,6 +2471,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
         <div className="evening-night-actions" aria-hidden={eveningOpen}>
           <ActionButton ref={eveningButton} variant="bare" className="evening-night-action evening-night-life"
             aria-label="생활하기" aria-haspopup="dialog" onClick={() => {
+              setEmploymentError(false);
               setEveningDay(t.day);
               playEveningCue('notebookOpen');
             }}>
@@ -2639,8 +2715,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       {eveningOpen && !shownShopResult && (
         <EveningLife actions={eveningActions} time={t} planStart={game.world.calendar.epochDayOf(t.day) + 1}
           budgetComplete={recoveryResult?.kind === 'budgetWeek'} budgetStart={game.account.recovery?.budgetStart}
-          pending={eveningPending} onStart={action => void (action === 'budgetWeek' ? takeRecoveryEvening(action) : takeSideJob(action))}
+          pending={eveningPending} feedback={employmentError ? EMPLOYMENT_COPY.retry : undefined}
+          onStart={action => void (action === 'overtime' ? takeOvertime() : action === 'budgetWeek' ? takeRecoveryEvening(action) : takeSideJob(action))}
           onClose={completed => {
+            setEmploymentError(false);
             eveningFocus.current = completed ? 'sleep' : 'entry';
             setEveningDay(null);
           }} />
@@ -2653,14 +2731,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId }: {
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
           minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}
-      {storyOpen && openedStory && <BlindDateCard key={story!} card={openedStory} pending={pendingStory} cash={game.account.cash} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
+      {storyOpen && openedStory && <BlindDateCard key={story!} card={openedStory} pending={pendingStory} cash={game.account.cash}
+        feedback={employmentError ? EMPLOYMENT_COPY.retry : undefined} onChoose={choice => void chooseStory(choice)} onDismiss={dismissStory} />}
       {weekendOpen && (
         <WeekendPlaceCard
           nextDay={WEEKDAY_NAMES[weekday(game.world.calendar.epochDayOf(t.day + 1))]!}
           moved={variants.home === 'tworoom'}
           appointment={weekendAppointment}
-          activities={weekendActivities}
-          pending={pendingStory}
+          activities={weekendWork ? [weekendWork, ...weekendActivities] : weekendActivities}
+          pending={pendingStory} feedback={employmentError ? EMPLOYMENT_COPY.retry : undefined}
           focusRace={focusRacePlace}
           onRace={canRaceWeekend(game, t) ? openWeekendRace : undefined}
           onReschedule={weekendAppointment?.canReschedule ? () => void rescheduleWeekend() : undefined}

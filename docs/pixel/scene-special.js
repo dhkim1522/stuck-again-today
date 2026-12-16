@@ -186,13 +186,18 @@
       S.box(sx + 3, y, sw - 6, rowHeight - 1, i === 0 && age < 0.5 && !next.length ? '#2a2550' : '#1e1a38');
       S.rect(sx + 3, y + 2, 2, rowHeight - 5, plus ? '#79d0a0' : '#ff8f8f');
       K.text(S, sx + 8, y + 3, p[1], '#ece5d6', 's');
-      const amt = (plus ? '+' : '') + p[2] + '만';
+      const amount = Number.isInteger(p[2]) ? p[2] + '만' : comma(Math.round(p[2] * 10000)) + '원';
+      const amt = (plus ? '+' : '') + amount;
       K.text(S, sx + sw - 6 - K.textW(amt, 's'), y + 3, amt, plus ? '#79d0a0' : '#ff8f8f', 's');
     }
     S.unclip();
     // 잔액: 숫자가 따라 움직인다
     let bal = PAY_START;
-    for (const p of PAY) { const u = Math.max(0, Math.min(1, (cyc - p[0]) / 0.5)); bal += Math.round(p[2] * 10000 * u / 1000) * 1000; }
+    for (const p of PAY) {
+      const u = Math.max(0, Math.min(1, (cyc - p[0]) / 0.5));
+      const won = p[2] * 10000;
+      bal += u === 1 ? Math.round(won) : Math.round(won * u / 1000) * 1000;
+    }
     const fy = sy + sh - 34;
     S.rect(sx, fy, sw, 34, '#1e1a38'); S.hline(sx, fy, sw, '#393268');
     K.text(S, sx + 6, fy + 4, '잔액', '#9d97d6', 's');

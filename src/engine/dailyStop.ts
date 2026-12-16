@@ -4,11 +4,12 @@ import { NEW_LIFE_CARDS } from '../data/newLifeStoryCopy.ts';
 import { blindDateWindows, resolveBlindDateChoice } from './blindDateWindows.ts';
 import { CAREER_CHOICES, careerWindow, resolveCareerChoice } from './careerStory.ts';
 import { compareTime, type GameTime } from './clock.ts';
+import { employmentView } from './employment.ts';
 import { bundleWindows, resolveBundleChoice } from './lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
 import { isRomanceBundle } from './romanceRelationships.ts';
 import { chapterDayNews } from './shareholderStory.ts';
-import { isFirstWeekCard, nextFirstWeekCard, sync, type Account, type GameWorld } from './player.ts';
+import { isFirstWeekCard, nextFirstWeekCard, pendingCards, sync, type Account, type GameWorld } from './player.ts';
 
 export type DailyStop = { at: GameTime; kind: 'settlement' } | { at: GameTime; kind: 'card' | 'story' | 'news'; id: string };
 
@@ -39,11 +40,11 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
       consider(news.minute, 'news', news.id);
   }
 
-  const career = careerWindow(age, account.startDay, deadline, facts, world.calendar);
+  const career = careerWindow(age, account.startDay, deadline, facts, world.calendar, account);
   const careerAt = career && activeAt(career, career.step === 'career-handover');
   if (career && careerAt && CAREER_CHOICES.some(choice => resolveCareerChoice(career, choice, careerAt, deadline)))
     consider(careerAt.minute, 'story', career.step);
-  for (const w of blindDateWindows(age, account.startDay, deadline, facts, world.calendar)) {
+  for (const w of blindDateWindows(age, account.startDay, deadline, facts, world.calendar, account)) {
     const at = activeAt(w, w.promised);
     if (at && !w.weekendDate && w.step !== 'weekend' &&
       w.options.some(choice => resolveBlindDateChoice(w, choice, at, deadline, account.cash)))
@@ -61,12 +62,23 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
       consider(at.minute, 'story', w.step);
   }
 
+  for (const application of account.employment?.applications ?? []) {
+    const at = application.readyAt;
+    if (application.age !== age || at.day !== day || compareTime(at, from) <= 0 || compareTime(at, best.at) >= 0) continue;
+    const preview = employmentView(account, world, at, deadline);
+    const event = preview.events.find(candidate => candidate.id === application.id);
+    if (event) consider(at.minute, 'story', `employment:${event.kind}:${event.id}`);
+    else if (preview.applications.some(candidate => candidate.id === application.id && candidate.status === 'rejected')) {
+      consider(at.minute, 'story', `employment:rejected:${application.id}`);
+    }
+  }
+
   // Inspect the regular account scheduler on a disposable copy, including delayed first-week choices.
   const preview = structuredClone(account);
   sync(preview, world, best.at);
   const first = nextFirstWeekCard(preview, best.at);
   if (first) consider(Math.max(from.minute, TIME.preOpen, first.day === day ? first.minute : 0), 'card', first.key);
-  for (const card of preview.cards) {
+  for (const card of pendingCards(preview)) {
     if (card.day === day && card.pending && !isFirstWeekCard(preview, card))
       consider(Math.max(from.minute, card.minute), 'card', card.key);
   }

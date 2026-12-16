@@ -5,6 +5,9 @@ import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
 import { useBackStep } from './backstep.ts';
+import { EmploymentPanel } from './EmploymentPanel.tsx';
+import { canOpenEmployment } from './employmentPlay.ts';
+import { EMPLOYMENT_COPY } from '../data/employmentCopy.ts';
 import { CharacterInfo } from './CharacterInfo.tsx';
 import { useCharacterPortrait } from './CharacterPortrait.tsx';
 import { CharacterWardrobe } from './CharacterWardrobe.tsx';
@@ -35,7 +38,7 @@ const LocalTestPane = import.meta.env.MODE === 'chapters-local'
   : null;
 
 export type ChapterMoreTab = typeof TABS[number][0];
-type CharacterPanel = { kind: 'wardrobe'; initialItemId?: WardrobeShopItemId } | { kind: 'shop' };
+type CharacterPanel = { kind: 'wardrobe'; initialItemId?: WardrobeShopItemId } | { kind: 'shop' } | { kind: 'career' };
 
 interface ChapterDialogProps {
   closer: RefObject<(() => void) | null>;
@@ -108,6 +111,8 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   const infoScroll = useRef(0);
   const wardrobeButton = useRef<HTMLButtonElement>(null);
   const wardrobeCloseButton = useRef<HTMLButtonElement>(null);
+  const careerButton = useRef<HTMLButtonElement>(null);
+  const careerCloser = useRef<(() => void) | null>(null);
   const shopButton = useRef<HTMLButtonElement>(null);
   const shopCloser = useRef<(() => void) | null>(null);
   const shopBrowse = useRef<WardrobeShopBrowse>({ filter: 'all', scrollTop: 0 });
@@ -171,11 +176,11 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   };
 
   useLayoutEffect(() => {
-    if (characterPanel?.kind === 'shop') return;
+    if (characterPanel?.kind === 'shop' || characterPanel?.kind === 'career') return;
     if (characterPanel?.kind === 'wardrobe') {
       if (!characterPanel.initialItemId) wardrobeCloseButton.current?.focus({ preventScroll: true });
     } else if (characterReturn.current) {
-      const target = characterReturn.current === 'shop' ? shopButton : wardrobeButton;
+      const target = characterReturn.current === 'shop' ? shopButton : characterReturn.current === 'career' ? careerButton : wardrobeButton;
       characterReturn.current = null;
       if (info.current) info.current.scrollTop = infoScroll.current;
       target.current?.focus({ preventScroll: true });
@@ -243,9 +248,10 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
   };
 
   return (<>
-    <ChapterDialog label={shopOpen ? '상점' : wardrobeOpen ? '내 모습' : '메뉴'} closer={closer} onClose={onClose} fullScreen={wardrobeOpen}
-      onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : undefined}>
-      {close => shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} browse={shopBrowse}
+    <ChapterDialog label={shopOpen ? '상점' : wardrobeOpen ? '내 모습' : characterPanel?.kind === 'career' ? EMPLOYMENT_COPY.career : '메뉴'} closer={closer} onClose={onClose} fullScreen={wardrobeOpen}
+      onDismiss={exitOpen ? dismissExit : shopOpen ? () => shopCloser.current?.() : wardrobeOpen ? dismissWardrobe : characterPanel?.kind === 'career' ? () => careerCloser.current?.() : undefined}>
+      {close => characterPanel?.kind === 'career' ? <EmploymentPanel game={game} t={t} closer={careerCloser}
+        onClose={() => setCharacterPanel(null)} /> : shopOpen ? <WardrobeShop age={age} game={game} closer={shopCloser} browse={shopBrowse}
         onClose={() => setCharacterPanel(null)} onOpenWardrobe={showWardrobe} /> : wardrobeOpen && day ? (
         <CharacterWardrobe wardrobe={wardrobe} owned={game.ownedWardrobe} portrait={portrait}
           initialItemId={characterPanel.initialItemId} onChange={wear}
@@ -270,7 +276,8 @@ export function ChapterMore({ game, t, tab, stories, scheduleReturn, readInSched
             ref={key === 'schedule' ? schedule : key === 'info' ? info : undefined}>
             {key === 'info' && day && <CharacterInfo game={game} t={t} age={age} {...day} portrait={portrait}
               wardrobeButton={wardrobeButton} onOpenWardrobe={() => openCharacterPanel('wardrobe')}
-              shopButton={shopButton} onOpenShop={() => openCharacterPanel('shop')} />}
+              shopButton={shopButton} onOpenShop={() => openCharacterPanel('shop')}
+              careerButton={careerButton} onOpenCareer={canOpenEmployment(game, t) ? () => openCharacterPanel('career') : undefined} />}
             {key === 'assets' && <div className="nb-page"><div className="nb-sec"><NotebookSummary game={game} t={t} chapter /></div></div>}
             {key === 'schedule' && tab === 'schedule' && <ChapterSchedule game={game} t={t} stories={stories}
               readInSchedule={readInSchedule} onArticle={onScheduleArticle} onStock={onScheduleStock} onLife={onScheduleLife} />}

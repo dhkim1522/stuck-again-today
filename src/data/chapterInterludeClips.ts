@@ -287,7 +287,7 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
     '은퇴를 앞두고 오랫동안 만난 사람과 평일 오전에 동네를 걸었다.', [dating, dateFact('retirement', 'walk', 55)]),
   relation('retirement-message', 55, 'retirement', 'message', 25, 'message', '은퇴 소식을 전한 뒤 짧게 안부를 주고받았다.', [firstMeeting]),
   relation('retirement-walk-declined', 55, 'retirement-walk', 'no', 23, 'invitation',
-    '은퇴를 앞두고 함께 걷기로 했지만 그날 약속에는 나가지 않았다.', [dating, dateFact('retirement', 'walk', 55)]),
+    '함께 걷기로 했지만 그날 약속에는 나가지 않았다.', [dating, dateFact('retirement', 'walk', 55)]),
   relation('retirement-walk-missed', 55, 'retirement-walk', 'missed', 23, 'invitation',
     '은퇴를 앞두고 산책을 약속했지만 그날 함께 걷지 못했다.', [dating, dateFact('retirement', 'walk', 55)]),
   relation('retirement-reflection', 55, 'retirement-reflection', 'yes', 27, 'alley',
@@ -337,3 +337,9 @@ export const INTERLUDE_CHAPTERS: Record<InterludeAge, InterludeChapter> = {
     arrival: { art: 'retire', text: '예순일곱의 아침이다. 이제 평일 아침이 내 시간이다.' },
   },
 };
+
+export const EMPLOYMENT_INTERLUDE = {
+  ordinary: { art: 'alley', text: '골목의 가게들이 하나둘 불을 밝혔다.' },
+  home: { art: 'retire', text: '아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.' },
+  arrival: '출근 알람 없이 아침을 맞았다.',
+} as const;

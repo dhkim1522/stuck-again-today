@@ -32,7 +32,7 @@ export function raceWeekendWindow(account: Account, world: GameWorld, at: GameTi
   const age = account.lifeEventAge;
   if (!age) return;
   const calendar = world.calendar;
-  const appointment = blindDateWindows(age, account.startDay, deadline, facts, calendar)
+  const appointment = blindDateWindows(age, account.startDay, deadline, facts, calendar, account)
     .find(window => window.weekendDate && compareTime(window.from, at) <= 0 && compareTime(at, window.until) < 0);
   if (weekday(calendar.epochDayOf(at.day)) !== 5 && !appointment &&
     !bundleWindows(age, account, deadline, facts, calendar).some(window => window.weekendDate && bundleActive(window, at))) return;

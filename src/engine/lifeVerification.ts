@@ -1,3 +1,4 @@
+import type { EmploymentAction } from './employment.ts';
 import type { SideJobKind } from '../data/sideJobs.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import type { RaceChoice } from '../data/weekendRace.ts';
@@ -30,6 +31,7 @@ export type LifeInput =
   | { kind: 'story'; at: GameTime; step: BlindDateStep; accept: boolean }
   | { kind: 'story'; at: GameTime; step: BlindDateStep; accept: false; weekendAlternative: true }
   | { kind: 'story'; at: GameTime; step: BlindDateStep; option: BlindDateOption }
+  | { kind: 'employment'; at: GameTime; action: EmploymentAction }
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice; storySet?: 5 }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }

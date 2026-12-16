@@ -2,6 +2,20 @@ import handoverArt from '../assets/events/lifeBills.jpg';
 import messageArt from '../assets/events/lifeMessages.jpg';
 import type { CareerChoice, CareerContactChoice, CareerOutcome, CareerStep } from '../engine/careerStory.ts';
 
+export const CAREER_RETIREMENT_TEXT = (employer: string) => `${employer}에서 마지막 근무를 마치고 은퇴했다.`;
+export const CAREER_TRANSITION_COPY = {
+  switch: (previous: string, current: string) => `${previous}에서의 일을 마치고 ${current}에서 일했다.`,
+  return: (current: string) => `${current}에 입사해 다시 일하기 시작했다.`,
+  resign: (previous: string) => `${previous}에서 퇴사했다.`,
+  salary: (work: string, amount: string) => `${work} 월 실수령 ${amount}원.`,
+  investor: '주식 투자에 전념하기로 했다.',
+  scout: (employer: string) => `${employer}에서 함께 일하자는 연락을 받았다.`,
+  scoutAccepted: (employer: string) => `${employer}의 스카우트 제안을 수락했다.`,
+  scoutDeclined: (employer: string) => `${employer}의 스카우트 제안을 거절했다.`,
+  scoutExpired: (employer: string) => `${employer}의 스카우트 제안에 답하지 않고 기한을 넘겼다.`,
+} as const;
+
+export const CAREER_HANDOVER_CANCELLED_TEXT = '회사를 떠나면서 잡아 둔 인계 일정도 취소됐다.';
 export const CAREER_HANDOVER_TITLE = '후배에게 월말 검산 인계';
 export const CAREER_HANDOVER_WARNING = '오늘 17시에 후배에게 월말 검산을 인계하기로 했어요. 넘기면 팀이 기존 자료로 마무리해요.';
 export const CAREER_CURRENT_OWNER_TITLE = '담당자에게 월말 검산 인계';

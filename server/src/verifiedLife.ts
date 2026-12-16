@@ -1,3 +1,4 @@
+import { applyEmploymentAction, carryEmployment, isEmploymentAction, retireEmployment } from '../../src/engine/employment.ts';
 import { initializeRecovery, confirmRecoveryClose, completeRecoveryEvening } from '../../src/engine/recovery.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
@@ -18,7 +19,7 @@ import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
 import type { EventState } from '../../src/engine/events.ts';
 import type { Checkpoint } from '../../src/engine/world.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
-import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice } from '../../src/engine/careerStory.ts';
+import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecision, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
 import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
@@ -63,6 +64,7 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
     account.retired = account.lifeEventAge === 67;
     account.forks = previous.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: start }));
     account.watch = previous.account.watch;
+    carryEmployment(previous.account, account, world.calendar);
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
@@ -106,6 +108,7 @@ export function validInput(v: unknown): v is LifeInput {
     case 'story': return isBlindDateStep(v.step) && ((fields('step', 'accept') && typeof v.accept === 'boolean') ||
       (fields('step', 'option') && isBlindDateOption(v.option)) ||
       (fields('step', 'accept', 'weekendAlternative') && v.accept === false && v.weekendAlternative === true));
+    case 'employment': return fields('action') && isEmploymentAction(v.action);
     case 'career': return fields('choice') && isCareerChoice(v.choice);
     case 'bundle': return isBundleStep(v.step) && isBundleChoice(v.step, v.choice) &&
       (fields('step', 'choice') && !isRomanceFollowUp(v.step) ||
@@ -163,7 +166,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
   marketSequence: readonly ChapterMarket[] = lifeMarkets): VerifiedLife {
   const a = run.account;
   const deadline = verifiedLifeDeadline(run);
-  const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
+  const career = () => careerWindow(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar, a);
   const bundle = (storySet: LifeStorySet = CURRENT_LIFE_STORY_SET, facts = run.stories) =>
     bundleWindows(a.lifeEventAge!, a, deadline, facts, world.calendar, storySet);
   function recordMissed(at: GameTime) {
@@ -213,6 +216,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
     case 'speed': nextSpeed = input.speed; break;
     case 'work':
+      // The client uses this input for both commuting and starting the day at home.
       if (at.minute >= TIME.preOpen) reject();
       to = { day: at.day, minute: TIME.preOpen };
       break;
@@ -254,7 +258,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       break;
     }
     case 'story': {
-      const window = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar)
+      const window = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar, a)
         .find(w => w.step === input.step);
       const choice = 'option' in input ? input.option : input.accept;
       const decision = window && resolveBlindDateChoice(window, choice, at, deadline, a.cash);
@@ -272,11 +276,25 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       run.stories.push(decision.id);
       break;
     }
+    case 'employment': {
+      const result = applyEmploymentAction(a, world, at, deadline, input.action, { stories: run.stories });
+      if (!result) return reject();
+      to = result.to;
+      selectedWeekend = result.selectedWeekend;
+      if (selectedWeekend) {
+        const window = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar, a)
+          .find(item => item.weekendDate && compareTime(item.from, at) <= 0 && compareTime(at, item.until) < 0);
+        const declined = window && resolveBlindDateChoice(window, false, at, deadline, a.cash);
+        if (declined) run.stories.push(declined.id);
+      }
+      break;
+    }
     case 'career': {
       const window = career();
       const decision = window && resolveCareerChoice(window, input.choice, at, deadline);
       if (!decision) return reject();
       run.stories.push(decision.id);
+      recordCareerDecision(a, world, at, deadline, decision);
       to = decision.to;
       break;
     }
@@ -336,10 +354,11 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     case 'settle': {
       const settled = prepareChapterSettlement(a, world, deadline, 0, sellForChapterTransition, true);
       if (!settled.ok || settled.account.cash !== input.expectedCash) return reject();
-      const windows = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar);
+      const windows = blindDateWindows(a.lifeEventAge!, a.startDay, deadline, run.stories, world.calendar, a);
       run.stories.push(...blindDateMissedWindows(windows, at).map(w => blindDateFactId(w.step, 'missed')));
       recordMissed(at);
       run.account = settled.account;
+      retireEmployment(run.account, world.calendar, at);
       if (run.chapter < LIFE_AGES.length) return freshLife(run.chapter + 1, run, marketSequence[run.chapter]!);
       run.phase = 'complete';
       return run;

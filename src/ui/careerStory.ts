@@ -1,20 +1,21 @@
 import {
-  CAREER_CARDS, CAREER_CONTACT_MESSAGES, CAREER_COWORKER_CONTACT_MESSAGES, CAREER_COWORKER_SHARED_TEXT,
+  CAREER_CARDS, CAREER_HANDOVER_CANCELLED_TEXT, CAREER_CONTACT_MESSAGES, CAREER_COWORKER_CONTACT_MESSAGES, CAREER_COWORKER_SHARED_TEXT,
   CAREER_CURRENT_OWNER_CARDS, CAREER_CURRENT_OWNER_TITLE, CAREER_CURRENT_OWNER_WARNING,
   CAREER_HANDOVER_RESULTS, CAREER_HANDOVER_TITLE, CAREER_HANDOVER_WARNING, CAREER_SHARED_CHECKS_MEMORY, CAREER_SOLO_REVISION,
 } from '../data/careerStory.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import {
-  CAREER_CURRENT_OWNER_ID, CAREER_PERSON_ID, CAREER_STORY_ID, careerWindow, missedCareerHandover, resolveCareerChoice,
+  CAREER_CURRENT_OWNER_ID, CAREER_HANDOVER_ACCEPTED, CAREER_HANDOVER_CANCELLED, CAREER_PERSON_ID, CAREER_STORY_ID, careerOutcome, careerWindow, missedCareerHandover, recordCareerDecision, resolveCareerChoice,
   type CareerChoice, type CareerStep, type CareerWindow,
 } from '../engine/careerStory.ts';
+import { careerWorkplaceMatches, isEmployed } from '../engine/employment.ts';
 import { sync } from '../engine/player.ts';
 import { now, type ChoiceReceipt, type Game } from './game.ts';
 
 function openWindow(game: Game) {
   const life = game.life;
-  if (life) return careerWindow(life.age, game.account.startDay, life.deadline, life.facts.map(fact => fact.id), game.world.calendar);
+  if (life) return careerWindow(life.age, game.account.startDay, life.deadline, life.facts.map(fact => fact.id), game.world.calendar, game.account);
 }
 
 function activeWindow(game: Game, at: GameTime) {
@@ -96,6 +97,15 @@ function careerFact(game: Game, window: CareerWindow, id: string, kind: Fact['ki
 export function missedCareerFact(game: Game, at: GameTime): LifeFact | undefined {
   const life = game.life;
   const window = openWindow(game);
+  if (life?.age === 55 && !window) {
+    const ids = life.facts.map(fact => fact.id);
+    const booking = life.facts.find(fact => fact.id === CAREER_HANDOVER_ACCEPTED);
+    if (booking && !ids.includes(CAREER_HANDOVER_CANCELLED) && !careerOutcome(ids) &&
+      (!isEmployed(game.account) || !careerWorkplaceMatches(game.account, CAREER_HANDOVER_ACCEPTED))) {
+      return { ...booking, id: CAREER_HANDOVER_CANCELLED, kind: 'result', date: game.world.calendar.dateOf(at.day),
+        text: CAREER_HANDOVER_CANCELLED_TEXT };
+    }
+  }
   const missed = missedCareerHandover(window, at);
   if (life && window && missed) {
     return { ...careerFact(game, window, missed.id, 'result', missed.at.day, CAREER_HANDOVER_RESULTS.missed),
@@ -117,6 +127,9 @@ Promise<(ChoiceReceipt & { after: string }) | undefined> {
   const text = step === 'career-contact' ? `${copy.text} ${action.fact}` : action.fact;
   const accepted = await life.commit(careerFact(game, window, decision.id, decision.kind, from.day, text), draft => {
     sync(draft.account, draft.world, from);
+    const current = activeWindow(draft, from);
+    if (current?.step !== step || cardCopy(current).text !== copy.text) return false;
+    recordCareerDecision(draft.account, draft.world, from, life.deadline, decision);
     if (decision.minutes) {
       draft.clock = { ...draft.clock, game: decision.to, real: Date.now() };
       sync(draft.account, draft.world, decision.to);

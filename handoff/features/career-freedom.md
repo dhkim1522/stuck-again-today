@@ -25,7 +25,7 @@
 
 ## 진행 상태
 
-기존의 출근·급여·직장 사건과 은퇴 처리 지점을 조사했다. 시안 검토 후 조건과 수치를 확정한다. 구현, 자동 검사와 독립 플레이, 병합, 배포는 아직 진행 전이다.
+정책 기준 `9159273ae4669c39c292828e58734a8c93d04afe`. 시안 비교와 범위 결정 후 엔진, 서버 재생, 모바일 화면, 회고를 연결했다. 아래 확정 경로와 최종 검수 결과를 우선한다.
 
 ## 사용자 결정 갱신
 
@@ -59,3 +59,42 @@
 작업 중 사용자가 스카우트 제안의 본문이 제목보다 왼쪽에서 시작하는 점을 지적했다. [공통 화면 지침](../../docs/pixel/UI_RULES.md#제목과-본문의-들여쓰기)과 [디자인 시스템](../../docs/design-system/README.md#제목과-본문의-위계), 작업 지침에 반영했다. 머리글 배경과 제목의 왼쪽 끝이 다르므로 실제 글자를 기준으로 비교한다. 처음에는 한 단계마다 8px씩 더했으나 사용자가 지나친 들여쓰기와 좁은 위아래 간격을 지적했다. 고정 누적 규칙을 없애고 제목에서 본문까지의 들여쓰기는 작게, 회사별 조건과 행동은 묶고 다음 회사와의 간격은 넉넉하게 둔다. 전체 폭 버튼과 숫자 열을 그대로 유지한다. 지침만으로 기존 운영 화면을 일괄 변경하지 않는다.
 
 정책 기준 `bd743b9285abe7f57ce5aa8c92b87405addc59e5`. 지침 변경 후 `git diff --check`와 `npm run test:design` 통과. 기존 디자인 테스트 18개와 두 화면 폭에서 공통 부품 16개·등록 행동 8개 검사다. 신규 직업 화면의 실제 조작 검수는 구현 뒤 진행한다.
+
+## 선택한 화면과 입력
+
+사용자 승인 근거 2026-12-16. [내 정보 기존판](../../docs/screens/game-2.0/career-freedom/preview/baseline.png)에서 [직업 진입](../../docs/screens/game-2.0/career-freedom/preview/proposal.png)을 추가한다. 닫기와 뒤로 가기는 원래 메뉴와 초점으로 돌아온다. 첫날 이후 기존 직업·퇴사와 전업투자, 구직을 이곳에서 관리한다.
+
+- 사용자는 [기존 현황](../../docs/screens/game-2.0/career-freedom/preview/first-status.png)을 [두 줄 글 목록](../../docs/screens/game-2.0/career-freedom/preview/before-labels.png)으로 바꾸고 오른쪽 위 상태를 라벨로 요청했다. [390px](../../docs/screens/game-2.0/career-freedom/preview/status_390.png) · [320px](../../docs/screens/game-2.0/career-freedom/preview/status_320.png). 기사 행의 제목과 설명을 공유한다. 조회 전용 행은 기사 열기 화살표와 버튼 기능을 빼고 공통 StatusBadge로 진행 상황을 표시한다. 뉴스와 종목의 기사 열기 동작은 그대로 둔다.
+- [직업](../../docs/screens/game-2.0/career-freedom/preview/career_390.png) → [채용 공고](../../docs/screens/game-2.0/career-freedom/preview/jobs_390.png). [면접 요청](../../docs/screens/game-2.0/career-freedom/preview/interview_390.png)과 [최종 합격](../../docs/screens/game-2.0/career-freedom/preview/offer_390.png), [스카우트](../../docs/screens/game-2.0/career-freedom/preview/scout_390.png)의 답변은 모두 생활 이벤트로 확정했다. 기한 내에는 일정에서 다시 연다.
+- [퇴사 확인](../../docs/screens/game-2.0/career-freedom/preview/confirm.png) · [전업투자](../../docs/screens/game-2.0/career-freedom/preview/invest.png). 카드의 금액은 예시이며 실제 지출과 급여를 사용한다. [저녁 기존](../../docs/screens/game-2.0/career-freedom/preview/evening-before.png) · [야근 추가](../../docs/screens/game-2.0/career-freedom/preview/evening_390.png) · [주말 기존](../../docs/screens/game-2.0/career-freedom/preview/weekend-before.png) · [출근 추가](../../docs/screens/game-2.0/career-freedom/preview/weekend_390.png). 성과 계산값을 표시하지 않는다.
+- 이 절의 그림은 동작을 연결하기 전에 실제 공통 부품을 사용해 만든 시안이다. 구현본 검수와 구별한다.
+
+## 구현과 조정 기준
+
+- [공고와 수치](../../src/data/employment.ts)에서 회사 여덟 곳 중 최대 네 곳을 20거래일 단위로 뽑는다. 현재 직장과 중복 지원은 제외한다. 선호 경력, 실제 협업·개선 등 공고에 맞는 경력과 판별 채용 여건이 결과에 영향을 준다. 경력은 2년에서 시작해 실제 재직 기간만 더한다. 장 사이에는 직전 상태가 유지된다. 지원한 다음 거래일부터 면접을 볼 수 있고, 2~4거래일 후 결과가 나온다. 통상 면접과 제안 답변은 각각 5거래일이다. 장이 끝나기 전 결과를 받아 입사할 수 있도록 마지막 공고는 일찍 닫는다.
+- [도달 과제 정의](../../src/data/achievements.ts)는 과제 ID와 버전, 원인이 되는 행동, 단계별 기준과 보상을 관리한다. [AchievementBook](../../src/engine/achievements.ts)은 완료한 행동의 ID와 발급된 단계 ID로 중복을 막는다. [EmploymentRun](../../src/engine/employment.ts)이 과제 보상을 연락으로 전환한다. 근무·채용과 과제 상태는 기존 저장 및 서버의 인생별 상태 안에 별도 구조로 보관한다. 새 DB 테이블은 필요 없다. 새 판에서 초기화하며, 장 이동과 이직으로는 초기화되지 않는다.
+- 확정 스카우트는 월 실수령을 40만 원 올린다. 29·35·45세 마지막 거래일에 달성한 제안은 다음 장 첫날에 전달한다. 55세 마지막 날에는 새 제안을 주지 않는다. 같은 회사 재지원 때는 지원 현황에서 가장 최근 건을 보여 주며, 이전 건은 판정 이력에 남긴다.
+- 급여일 사이에 여러 번 바꿔도 각 계약이 적용된 거래일 비율을 반영한다. 남은 마지막 급여 기간 안에 변경이 있으면 장 마감 때 미지급분을 정산한다. 이전 계약을 그대로 유지한 판의 기존 결산은 바꾸지 않는다. 전업 기간의 손익·지출은 실제로 진행한 기간의 기록끼리 비교한다.
+- 퇴사·이직이 발효되면 미결 회사 사건은 종료한다. 약속을 미루고 실제 참석하지 않았을 때는 성과를 주지 않는다. 이전 직장 기록과 새 근무 이력을 분리하고 소개팅 등 회사 밖 인연은 유지한다. 서버가 기존 은퇴 저장을 재생할 때 고정 카드와 장부가 달라지지 않게 이전 조건을 유지한다.
+
+## 자동 검증
+
+- 브라우저 재실행은 `npm run build:chapters` 후 `node tests/employment-play.mjs`와 `EMPLOYMENT_WIDTH=320 node tests/employment-play.mjs`로 한다. [재생 스크립트](../../tests/employment-play.mjs)는 29세 새 게임에서 출발해 저장 ID를 유지한다. 연락이 없는 구간과 남은 장은 게임 시계만 이동한다. 실제 지원·면접·제안과 근무를 조작하고 장 전환, 엔딩과 일대기에서 직업 이력을 확인한다. `EMPLOYMENT_STATUS_ONLY=1`은 복수 지원부터 첫 입사 예약까지만 실행한다.
+- [고용·급여](../../src/engine/employment.test.ts)에서 금요일 퇴사와 부분 급여, 장 마지막 거래일, 무직 기간을 뺀 경력, 전업 손익, 세 번의 과제 발급과 중복을 검사한다. [직업 화면](../../src/ui/employmentPlay.test.ts)과 [회사 이야기](../../src/ui/careerStory.test.ts)에서 복수 지원의 보류·재개·재시도, 휴장 직전의 주말 출근·집·공원 선택과 55세 무직·전업의 마지막 출근 경고를 확인한다.
+- [서버 재생](../../server/test/verifiedLifeEmployment.test.ts)은 퇴사·전업 뒤 같은 날 08시로 가는 하루 시작을 허용하고 출근 이력과 급여를 만들지 않는다. [D1 회귀](../../server/test/verifiedLifeClaim.test.ts)는 실제 요청으로 지원 하나를 두 번 전송하거나 같은 순번에 다른 입력을 보냈을 때, 지연된 입력과 잘못된 점수·월급을 보냈을 때, 면접 후 야근을 중복 요청했을 때의 응답과 저장을 대조한다. 기존 은퇴자의 부업과 복구 경로도 다시 확인했다.
+- 공개판과 나란히 실행한 모바일 비교에서는 320×568·390×844 기본/확대 각 27개 중 저녁의 생활 목록 한 화면씩에서만 야근이 추가됐다. 이 네 건은 [시안 승인과 조건별 비교](https://github.com/dhkim1522/stuck-again-today/pull/263)를 따로 기록했다. 새로 만든 버튼이 없고 기존 ActionButton·IconButton·TabBar·PanelHeader·ConfirmationPanel·StatusBadge를 사용한다. 게임 화면 문구 검사에서 표시한 네 곳은 퇴사 뒤에 중단되는 월급, 월세와 식비 등 실제 지출, 전업 투자 기간의 실현 손익을 비교하는 데 필요하다.
+
+## 독립 검수
+
+검수자 careerqa. Chrome 320×568·390×844에서 정상 새 게임 → 첫 결산 → 내 정보 → 직업 → 공고 두 곳 지원 → 지원 현황을 거쳤다. 최신 검수 빌드는 `index-Baspzhch.js`이다. 바로 앞 빌드 `index-BCk5jFis.js`와의 제품 차이는 무직 상태의 ‘전업 투자하기’를 ‘전업 투자’로 단축한 한 줄이다. 두 폭에서 실제 이전·이후를 확인했다.
+
+- [지원 현황](../../docs/screens/game-2.0/career-freedom/applications-offer-320.png)은 공통 [기사 행](../../src/ui/ArticleRow.tsx)과 [상태 라벨](../../src/ui/UiChrome.tsx)을 쓴다. 텍스트와 색으로 요청, 대기, 합격을 표시한다. 회사 이름과 기한은 잘리지 않았다. 뉴스에서는 버튼·기사 열기·닫기 후 초점 복귀를 확인했다. 읽기 전용 행에는 행동과 화살표가 없다.
+- [면접 요청](../../docs/screens/game-2.0/career-freedom/applications-interview.png)을 닫고 일정에서 하나씩 다시 열었다. 60분씩 면접을 본 경우 외에 한 곳을 거절하고 다른 곳의 기한을 넘긴 경우도 [각각 구분](../../docs/screens/game-2.0/career-freedom/expired-320.png)됐다. [생활 이벤트](../../src/ui/BlindDateCard.tsx)의 실제 선택 버튼과 [직업 화면](../../src/ui/EmploymentPanel.tsx)의 버튼 행은 같은 LifeChoiceActions를 사용한다.
+- 퇴사 확인은 공통 ConfirmationPanel이다. Esc 취소 시 퇴사 버튼에, 공고와 지원 현황을 닫으면 해당 진입 버튼에 초점이 돌아왔다. 확정 다음 거래일에 [무직 상태](../../docs/screens/game-2.0/career-freedom/unemployed-320.png)와 단추 세 개를 확인했다. 전업을 선택한 후 07시 [하루 시작하기](../../docs/screens/game-2.0/career-freedom/morning-320.png)를 눌러 08시에도 집에 머물렀다. 시계가 먼저 바뀐 직후의 이전 장면을 판정에 사용하지 않고 장소와 배경까지 바뀌면 다시 캡처했다.
+- 320·360·390px 레이아웃, 내 모습과 상점의 선택·구매 취소, 현금 부족 및 저장 실패 후 롤백과 재시도도 대조했다. 음소거 브라우저에서 Web Audio 예약과 선택 동작은 확인했고 실기기 청감과 iPhone Safari·카카오톡은 확인하지 않았다.
+
+## 최종 재생과 판정
+
+- 게임 84파일 926건, 서버 11파일 114건, 서버 흐름 124건 통과. 한 차례 계정 백업 기존 검사의 savedAt이 1ms 달라 실패했다. 해당 파일 20건과 전체 검사를 수정 없이 다시 실행해 통과했다. 타입 검사, 디자인 18건과 공통 부품 16개·8행동, 모바일 배치와 옷장·상점 검사, 저녁 시각 승인 목록을 사용한 108개 화면 대조가 통과했다.
+- 최종 파일 `index-Baspzhch.js` SHA-256 `112d5c0b5e557dcb4a5bafc0d2f19db7191b585082e602a7030bb1f4a1b42ed8`. 별도 빌드와 배포용 명령의 결과가 같다. 320×568, 390×844 각각 첫날 정상 시작 → 두 곳에 지원하고 [면접](../../docs/screens/game-2.0/career-freedom/interview.png) → [늘봄 상회 불합격, 해온 유통 합격](../../docs/screens/game-2.0/career-freedom/applications-offer.png) → 수락하고 이어하기 → 월 290만 원으로 이직했다. 야근 14일, 주말 출근 3회 후 [단비 유통 330만 원 제안](../../docs/screens/game-2.0/career-freedom/scout-320.png)을 거절했다.
+- 같은 저장에서 [35세](../../docs/screens/game-2.0/career-freedom/29-35-morning.png)에 내 정보에서 직업과 상점을 각각 확인 → [45세](../../docs/screens/game-2.0/career-freedom/35-45-morning.png)에 퇴사 취소·확정, 전업, 세 곳 지원, 재취업 → [55세](../../docs/screens/game-2.0/career-freedom/45-55-morning.png)에 근무 마침 → [67세](../../docs/screens/game-2.0/career-freedom/55-67-morning.png)와 [일대기](../../docs/screens/game-2.0/career-freedom/67-memoir.png)에서 실제 회사와 급여, 제안과 거절, 퇴사·전업·재취업·은퇴 순서, 완주 기록을 검증했다. 긴 구간은 시계만 옮겼다. 브라우저에서 세 번째 제안까지 야근을 반복하지는 않았으며 두 번째·세 번째 도달은 엔진 검사에서 확인했다.

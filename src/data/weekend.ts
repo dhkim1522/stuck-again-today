@@ -1,5 +1,10 @@
 /** 주말 장소 카드와 요약에서 쓰는 활동. */
 export const WEEKEND_PLACES = {
+  'weekend-work': {
+    title: '주말 출근',
+    description: '회사에서 밀린 일 마치기',
+    result: '조용한 사무실에서 밀린 일을 끝냈다.',
+  },
   racecourse: {
     title: '경마장 가기',
     description: '한 경주에 베팅하거나 관전하기',

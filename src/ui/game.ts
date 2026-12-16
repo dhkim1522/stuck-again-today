@@ -6,6 +6,10 @@ import type { ActiveSideJob } from '../engine/hourlySideJob.ts';
 // 게임 시계는 저장하지 않고 계산한다: 마지막으로 맞춘 (게임 시각, 현실 시각) + 그사이 흐른 현실 시간 × 배속.
 // 그래서 창을 닫아도 시간이 흐르고, 다시 열면 그사이 일(생활비, 월급, 결산)이 sync로 한꺼번에 처리된다.
 
+import { EMPLOYMENT_COPY } from '../data/employmentCopy.ts';
+import { EMPLOYMENT_RULES } from '../data/employment.ts';
+import { weekendAfter } from '../engine/blindDateWindows.ts';
+import { applyEmploymentAction, employmentView, type EmploymentAction } from '../engine/employment.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.ts';
@@ -14,7 +18,7 @@ import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
-import type { WeekendPlace } from '../data/weekend.ts';
+import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
 import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
@@ -662,6 +666,56 @@ export interface ChoiceReceipt {
   cash: number;
 }
 
+export async function commitEmployment(game: Game, action: EmploymentAction): Promise<(ChoiceReceipt & { after: string }) | undefined> {
+  const life = game.life;
+  const from = now(game);
+  if (!life || life.age < 29 || life.age > 55 || game.account.retired ||
+      life.age === 29 && from.day === game.account.startDay || compareTime(from, life.deadline) >= 0) return;
+  const view = employmentView(game.account, game.world, from, life.deadline);
+  const application = 'id' in action ? view.applications.find(item => item.id === action.id) : undefined;
+  const employer = action.kind === 'apply' ? view.openings.find(item => item.id === action.id)?.employer
+    : application?.employer;
+  if ('id' in action && !employer) return;
+  const date = action.kind === 'weekendWork' ? weekendAfter(game.world.calendar, from.day).weekendDate : game.world.calendar.dateOf(from.day);
+  if (!date) return;
+  const text = {
+    apply: `${employer?.name}에 지원서를 보냈다.`,
+    interview: EMPLOYMENT_COPY.interviewed,
+    accept: `${employer?.name}에서 다음 거래일부터 일한다.`,
+    decline: application?.status === 'interview' ? EMPLOYMENT_COPY.declinedInterview : EMPLOYMENT_COPY.declined,
+    resign: '다음 거래일부터 회사를 그만두기로 했다.',
+    investor: '다음 거래일부터 전업 투자에 집중하기로 했다.',
+    overtime: EMPLOYMENT_COPY.finishedOvertime,
+    weekendWork: WEEKEND_PLACES['weekend-work'].result,
+  }[action.kind];
+  const id = `employment:${life.age}:${action.kind}:${action.kind === 'apply' ? `${date}:${action.id}` : 'id' in action ? action.id : date}`;
+  let receipt: ChoiceReceipt | undefined;
+  const saved = await life.commit({
+    id, storyId: 'employment', kind: action.kind === 'interview' || action.kind === 'overtime' || action.kind === 'weekendWork'
+      ? 'activity' : 'choice', date, text,
+  }, draft => {
+    sync(draft.account, draft.world, from);
+    const result = applyEmploymentAction(draft.account, draft.world, from, life.deadline, action, {
+      weekendSelected: draft.weekendVisit?.from.day === from.day,
+      stories: life.facts.map(fact => fact.id),
+    });
+    if (!result) return false;
+    if (result.selectedWeekend) recordWeekendVisit(draft, from, 'weekend-work');
+    const { to } = result;
+    if (compareTime(to, from) > 0) {
+      draft.clock = { ...draft.clock, game: to, real: Date.now() };
+      sync(draft.account, draft.world, to);
+    }
+    receipt = { from, to, minutes: result.selectedWeekend ? EMPLOYMENT_RULES.overtimeMinutes : to.minute - from.minute, cash: 0 };
+  }, { kind: 'employment', at: from, action });
+  if (!saved || !receipt) return;
+  if (frozenAt != null && receipt.to.day === from.day && receipt.minutes > 0) {
+    devWorkSkip = receipt.to.minute - frozenAt;
+    devStart = game.clock.real;
+  }
+  return { ...receipt, after: text };
+}
+
 /** 화면 연출 전에 선택과 도착 시각을 함께 저장한다. */
 export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceReceipt | undefined {
   const from = now(g);
@@ -808,6 +862,10 @@ export function canChooseWeekend(g: Game, t: GameTime): boolean {
   return t.minute >= TIME.afterClose && weekday(g.world.calendar.epochDayOf(t.day)) === 5;
 }
 
+function recordWeekendVisit(g: Game, from: GameTime, place: WeekendPlace | undefined) {
+  g.weekendVisit = place ? { from, fromTotal: portfolio(g.account, g.world, from).total, weekendPlace: place } : undefined;
+}
+
 /** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace; weekendAppointment?: boolean }): GameTime | undefined {
   if (g.activeSideJob || pendingSideJobScene(g)) return;
@@ -816,11 +874,11 @@ export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: Week
   const next = capTime(g, sleep(t));
   if (compareTime(t, next) === 0) return;
   const weekendPlace = decision?.weekendPlace;
-  g.weekendVisit = weekendPlace && (canChooseWeekend(g, t) || decision?.weekendAppointment)
-    ? { from: t, fromTotal: portfolio(g.account, g.world, t).total, weekendPlace }
-    : undefined;
-  const alternative = g.weekendVisit && (weekendPlace === 'home' || weekendPlace === 'park');
-  g.recordTime?.({ kind: 'sleep', at: t, ...(alternative && { weekendAlternative: true }) });
+  const alternative = weekendPlace === 'home' || weekendPlace === 'park';
+  const weekendBreak = alternative && g.life && weekendAfter(g.world.calendar, t.day).from.day === t.day;
+  const keepVisit = canChooseWeekend(g, t) || decision?.weekendAppointment || weekendBreak;
+  recordWeekendVisit(g, t, keepVisit ? weekendPlace : undefined);
+  g.recordTime?.({ kind: 'sleep', at: t, ...(keepVisit && alternative && { weekendAlternative: true }) });
   g.clock = { ...g.clock, game: next, real: Date.now() };
   sync(g.account, g.world, next);
   save(g);

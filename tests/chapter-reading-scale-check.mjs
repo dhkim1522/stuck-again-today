@@ -35,7 +35,7 @@ async function readingFixtures(real) {
   const { buy, CHAPTER_TRADE_RULES } = await import('/src/engine/player.ts');
   const { COWORKER_DINNER_MINUTE } = await import('/src/data/lifeCards.ts');
 
-  const started = await beginChapter('읽기 크기 검수', null, reason => { throw new Error(reason); }, true);
+  const started = await beginChapter('읽기 크기 검수', null, reason => { throw new Error(reason); });
   if (!started.ok) throw new Error(started.reason);
   const { game } = started.session;
   const day = game.account.startDay;
@@ -48,9 +48,9 @@ async function readingFixtures(real) {
   if (!await save(game)) throw new Error('종목·일정 검수 저장 실패');
   const { progress: dinner } = await loadChapter();
 
-  // The previous trading day has an unread company announcement and payday is within the schedule window.
+  // Payday is within the schedule window on the day of the fixed earnings result.
   const billDay = game.world.calendar.indexOf('2026-01-16');
-  game.clock.game = { day: billDay, minute: 10 * 60 };
+  game.clock.game = { day: billDay, minute: 14 * 60 + 22 };
   game.clock.real = real;
   touch(game, tick(game));
   const billing = structuredClone(dinner);
@@ -255,13 +255,13 @@ async function checkSchedule(dinner, billing) {
   const amount = `${bill} p`;
   await waitFor(exists(bill), '월급 날짜가 있는 일정');
   await stress({ [date]: '12월 22일(화)', [title]: '연말 성과급이 함께 들어오는 월급날', [amount]: '12,345,678,901원' });
-  const announcement = `${schedule} .chapter-schedule-missed .article-row`;
-  await waitFor(exists(announcement), '놓친 발표 연결');
+  const announcement = `${schedule} h2:has(time) + ul .article-row[data-news-id="2026-01-14-c0:miss"]`;
+  await waitFor(exists(announcement), '당일 발표의 일정 연결');
   await inspect('날짜와 금액이 긴 일정', { [date]: 14, [title]: 16, [amount]: 14,
-    [`${announcement} .article-confirmation`]: 14 }, [bill, announcement]);
+    [`${announcement} time`]: 16 }, [bill, announcement]);
   await capture('schedule-date', bill);
   await tap(announcement);
-  await waitFor(exists('.modal.nw'), '일정에서 놓친 발표 열기');
+  await waitFor(exists('.modal.nw'), '일정에서 오늘 발표 열기');
 }
 
 function holdWardrobeWrite() {

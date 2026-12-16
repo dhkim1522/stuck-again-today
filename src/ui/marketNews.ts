@@ -4,10 +4,17 @@ import type { NewsItem } from '../engine/events.ts';
 import { historyDay } from '../engine/marketHistory.ts';
 import type { GameWorld } from '../engine/player.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
-import { pct, won } from './format.ts';
+import { calendarDateTime, pct, won } from './format.ts';
 import { displayMarketNews } from './marketArticle.ts';
 
 const publicationMinute = TIME.regularClose + 1;
+
+/** For the player's archive, compare calendar times rather than the trading day that hosts an article. */
+export function isChapterArticleVisible(item: NewsItem, chapterDate: string, now: { date: string; minute: number }): boolean {
+  const published = calendarDateTime(item.date, item.minute);
+  return published.date >= chapterDate &&
+    (published.date < now.date || (published.date === now.date && published.minute <= now.minute));
+}
 
 /** 원 기사와 주주 공시를 읽는 화면에서 쓰는 기사. 마감 후속 보도는 이 목록에 합성하지 않는다. */
 export function sourceDayNews(

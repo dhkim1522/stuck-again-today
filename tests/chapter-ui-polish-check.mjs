@@ -145,7 +145,7 @@ async function checkAlert(page, width, fixture, at, marketTitle) {
 async function checkOrder(page, width, fixture, at) {
   await loadFixture(page, fixture, at);
   await waitFor(page, `${select(alert)}?.role === 'status'`, '주문 전 실제 생활 알림');
-  await tab(page, '발견');
+  await tab(page, '종목');
   await tap(page, '.discover-list button.stock-row');
   await tap(page, '.stock-detail .act.buy');
   const layout = `() => [${[order, `${order} input`, `${order} .acts button`].map(select).join(', ')}]
@@ -161,11 +161,17 @@ async function checkOrder(page, width, fixture, at) {
 async function checkEmptyAndNews(page, width, fixture, at) {
   await loadFixture(page, fixture, at);
   const empty = '.ui-empty-state';
+  const currentTab = `${phone} .tabs button[aria-current="page"]`;
+  await tab(page, '내 주식');
   assert.equal(await page.eval(`${select(`.mine-list ${empty} .t11`)}.textContent`), '보유 종목 없음');
   await capture(page, `${width}-empty-holdings`);
+  await tap(page, `.mine-list ${empty} button`, '종목 보기');
+  await waitFor(page, `${select(currentTab)}?.textContent.trim() === '종목'`, '빈 보유 목록에서 종목 열기');
+  await tab(page, '내 주식');
   await tap(page, '.mine-list .ui-filter-group button', '관심 0');
   assert.equal(await page.eval(`${select(`.mine-list ${empty} .t11`)}.textContent`), '관심 종목 없음');
-  await tap(page, `.mine-list ${empty} button`, '발견으로');
+  await tap(page, `.mine-list ${empty} button`, '종목 보기');
+  await waitFor(page, `${select(currentTab)}?.textContent.trim() === '종목'`, '빈 관심 목록에서 종목 열기');
   await tap(page, '.discover-list .sectors button', '반도체·AI');
   await tap(page, search);
   await page.send('Input.insertText', { text: 'zzzzzzz' });
@@ -185,6 +191,14 @@ async function checkEmptyAndNews(page, width, fixture, at) {
     await page.eval(`delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize'));`);
   }
 
+  for (const name of ['내 주식', '뉴스', '종목']) {
+    await tab(page, name);
+    await tap(page, `${phone} [aria-label="주식 닫기"]`);
+    await waitFor(page, `!${select(phone)}`, '주식 닫기');
+    await tap(page, '.sheet .peek-row');
+    await waitFor(page, `${select(currentTab)}?.textContent.trim() === ${JSON.stringify(name)}`,
+      `주식을 다시 열면 ${name} 탭 유지`);
+  }
   await tab(page, '뉴스');
   const newsRow = '.news-feed button.article-row';
   const modalBadge = '.modal.nw .ui-status-badge';
@@ -234,8 +248,8 @@ async function checkSchedule(page, width, fixture, at) {
   await tap(page, '.chapter-more-tabs button', '일정');
   const event = `${schedule} .chapter-schedule-life`;
   await waitFor(page, `${select(event)}?.textContent.includes(${JSON.stringify(lifeTitle)})`, '선택 가능한 생활 이벤트가 일정에 남음');
-  assert.equal(await page.eval(`Array.from(${select(schedule)}.querySelectorAll('.ui-empty-state')).some(node =>
-    node.textContent === '일정 없음')`), false, '생활 이벤트가 하나라도 있으면 전체 빈 화면을 표시하지 않음');
+  assert.equal(await page.eval(exists(`${schedule} .ui-empty-state`)), false,
+    '생활 이벤트가 있으면 빈 일정 구역을 표시하지 않음');
   await capture(page, `${width}-life-schedule`);
   await tap(page, event);
   await waitFor(page, `${select('.card-modal .title')}?.textContent === ${JSON.stringify(lifeTitle)}`, '일정에서 저녁 약속 열기');
@@ -274,7 +288,7 @@ function chartLayout() {
 }
 
 async function checkChart(page, width) {
-  await tab(page, '발견');
+  await tab(page, '종목');
   await tap(page, '.discover-list button.stock-row');
   await waitFor(page, exists('.stock-chart-canvas'), '차트 진입');
   const heading = title => waitFor(page, `${select(chartTitle)}?.textContent === ${JSON.stringify(title)}`, title);

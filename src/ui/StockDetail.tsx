@@ -161,7 +161,8 @@ export function StockDetail({
   const heldRate = h ? q.price / h.avg - 1 : 0;
   const open = !q.delisted && isMarketOpen(t.minute);
   const deadline = delistingDeadlineFor(game.world.seed, id, t);
-  const news = latestNews(id, t, game.world);
+  const chapterDate = chapterEdition ? game.world.calendar.dateOf(a.startDay) : undefined;
+  const news = latestNews(id, t, game.world, chapterDate);
   const announcements = game.life ? scheduledAnnouncements(game.world, game.seen, t, { stock: id })
     .filter(({ result }) => !result || regularPublication(game.world, result)) : [];
   const watched = a.watch.includes(id);

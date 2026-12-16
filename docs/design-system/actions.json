@@ -13,7 +13,7 @@
   },
   {
     "id": "stock-detail", "title": "종목 상세", "component": "StockDetail", "source": "StockDetail.tsx",
-    "routes": {"내 주식": "Phone.tsx", "발견": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
+    "routes": {"내 주식": "Phone.tsx", "종목": "Phone.tsx", "기사 관련 종목": "Phone.tsx"},
     "states": ["기본", "보유", "미보유", "주문"],
     "differences": ["연결된 기사", "원래 탭과 목록 위치"]
   },
@@ -103,9 +103,9 @@
   },
   {
     "id": "announcement-article", "title": "기업 발표 기사 열기", "component": "AnnouncementArticle", "source": "CompanyAnnouncement.tsx",
-    "routes": {"일정의 예고와 결과": "ChapterSchedule.tsx", "놓친 발표": "ChapterSchedule.tsx", "종목 상세": "StockDetail.tsx"},
-    "states": ["기본", "미확인", "확인", "초점"],
-    "differences": ["일정의 놓친 발표만 확인 상태 표시", "기사를 닫은 뒤 돌아갈 곳"]
+    "routes": {"일정의 예고와 결과": "ChapterSchedule.tsx", "종목 상세": "StockDetail.tsx"},
+    "states": ["기본", "초점"],
+    "differences": ["기사를 닫은 뒤 돌아갈 곳"]
   },
   {
     "id": "retirement-budget", "title": "은퇴 생활비 확인", "component": "RetirementBudget", "source": "RecoveryBudget.tsx",

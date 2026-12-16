@@ -1,0 +1,17 @@
+{
+  "policy_commit": "14d431d2c76f9933043de16df5856cf21b3ba40c",
+  "assets": [{
+    "name": "building",
+    "role": "종목 탭 정면 건물 아이콘",
+    "source": "building.svg; 이 작업에서 직접 작성한 벡터, 외부 에셋 미사용",
+    "license": "프로젝트용 자체 제작 원본; 별도 제3자 라이선스 없음",
+    "production_file": "src/assets/ui-icons/building.svg",
+    "qa_raster": "building.png",
+    "qa_report": "asset-report.json",
+    "preview_sheet": "preview-sheet.png",
+    "size": "24x24",
+    "transparency": "RGBA raster; SVG currentColor",
+    "technical_checks_passed": true,
+    "status": "종목 탭에 적용"
+  }]
+}

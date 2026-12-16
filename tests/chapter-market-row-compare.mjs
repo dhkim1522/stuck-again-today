@@ -194,7 +194,10 @@ async function play(page, base, dir, width, changed, choice) {
   if (changed) await waitFor(page, `document.activeElement === ${select(recent)}`, '최근 기사 닫고 행으로 초점 복귀');
 
   await tap(page, '.stock-detail [aria-label="종목 목록으로"]');
-  await openTab('발견');
+  const stockTab = await page.eval(`[...document.querySelectorAll('.sheet.open .tabs button')]
+    .map(button => button.textContent.trim()).find(name => name === '종목' || name === '발견')`);
+  assert.ok(stockTab, '기준·후보의 종목 목록 탭');
+  await openTab(stockTab);
   await tap(page, '.discover-list input');
   await page.send('Input.insertText', { text: stock });
   await waitFor(page, `${select(discover)}?.querySelector('.nm .t11').textContent === '${stock}'`);
@@ -237,7 +240,7 @@ async function check(build, changed, choice) {
         await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
         await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => ${fixture.play.clock.real};` });
         data[width] = await play(page, app.resolvedUrls.local[0], target, width, changed, choice);
-        console.log(`${changed ? '변경' : '기준'} ${width}×${height} 기사 열기와 복귀, 보유·관심·발견, 일상 및 나이 전환 HUD`);
+        console.log(`${changed ? '변경' : '기준'} ${width}×${height} 기사 열기와 복귀, 보유·관심·종목 목록, 일상 및 나이 전환 HUD`);
       } finally {
         page.close();
       }
@@ -252,4 +255,4 @@ async function check(build, changed, choice) {
 const choice = await transitionFixture();
 const previous = await check(MARKET_BEFORE_BUILD, false, choice);
 const candidate = await check(MARKET_AFTER_BUILD, true, choice);
-assert.deepEqual(candidate, previous, '같은 저장에서 보유·관심·발견의 종목 수치와 행 스타일, HUD 외형을 보존');
+assert.deepEqual(candidate, previous, '같은 저장에서 보유·관심·종목 목록의 종목 수치와 행 스타일, HUD 외형을 보존');

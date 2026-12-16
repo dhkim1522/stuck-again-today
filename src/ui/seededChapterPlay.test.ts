@@ -8,7 +8,7 @@ import { delistedAt } from '../engine/delisting.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { enrollLife } from '../net/lifeVerification.ts';
 import { loadChapterMarketFiles } from './chapterMarketFiles.ts';
-import { missedAnnouncements, scheduledAnnouncements, scheduledNotice } from './scheduledCompanyNews.ts';
+import { scheduledAnnouncements, scheduledNotice } from './scheduledCompanyNews.ts';
 
 const store = vi.hoisted(() => ({
   current: null as ChapterProgress | null,
@@ -160,8 +160,8 @@ it('생성 35·45세 시장에서도 공개 시간과 주주 공시 일정이 �
   const resultDay = world.calendar.indexOf(shareholderDates.earnings.date);
   expect(scheduledAnnouncements(world, [notice.id], { day: resultDay, minute: shareholderDates.earnings.minute }))
     .toContainEqual({ schedule, result: { day: resultDay, item: expect.objectContaining({ id: `${SHAREHOLDER_TEMPLATE}:earnings` }) } });
-  expect(missedAnnouncements(world, [], { day: resultDay + 1, minute: 420 }))
-    .toContainEqual({ day: resultDay, item: expect.objectContaining({ id: `${SHAREHOLDER_TEMPLATE}:earnings` }) });
+  expect(scheduledAnnouncements(world, [notice.id], { day: resultDay + 1, minute: 420 }, { stock: SHAREHOLDER_STOCK }))
+    .not.toContainEqual({ schedule, result: { day: resultDay, item: expect.objectContaining({ id: `${SHAREHOLDER_TEMPLATE}:earnings` }) } });
 
   const next = openChapterMarket(markets[2]!).world;
   const comparison = chapterDayNews(next, next.calendar.indexOf(shareholderDates.comparison.date));

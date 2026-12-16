@@ -95,10 +95,10 @@ const browserBack = async page => {
   await page.eval('history.back()');
 };
 
-async function initGame(page, fixture, minute) {
+async function initGame(page, fixture, minute, offset = 0) {
   const saved = structuredClone(fixture);
-  const at = { day: saved.account.startDay, minute };
-  saved.runId = `${saved.runId}-${minute}`;
+  const at = { day: saved.account.startDay + offset, minute };
+  saved.runId = `${saved.runId}-${offset}-${minute}`;
   saved.account.at = at;
   saved.play.clock = { ...saved.play.clock, game: at, speed: 1 };
   saved.play.lastSeen.at = at;
@@ -174,12 +174,12 @@ async function openDiscoverStock(page, keyboard = false) {
     }
   } else await click(page, candidate);
   await waitFor(page, `${select('.stock-detail .bar .nm .t11b')}?.textContent === ${JSON.stringify(name)}`, '선택한 종목 상세');
-  assert.equal(await page.eval(`${discover}?.hidden === true && !${discover}.getClientRects().length`), true, '상세에서는 숨겨진 발견 목록');
+  assert.equal(await page.eval(`${discover}?.hidden === true && !${discover}.getClientRects().length`), true, '상세에서는 숨겨진 종목 목록');
   return before;
 }
 
 async function verifyDiscoverReturn(page, before) {
-  await waitFor(page, `${discover} && !${discover}.hidden && !${select('.stock-detail')}`, '발견 목록으로 복귀');
+  await waitFor(page, `${discover} && !${discover}.hidden && !${select('.stock-detail')}`, '종목 목록으로 복귀');
   assert.deepEqual(await page.eval(`(${discoverState})()`), before, '검색어·정렬·업종·가로와 세로 스크롤 복원');
   assert.equal(await page.eval(`${discover} === window.discoverReturnContext?.list &&
     document.activeElement === window.discoverReturnContext.row`), true, '같은 목록에서 선택한 종목에 초점 복원');
@@ -219,14 +219,17 @@ try {
       const { loadChapter } = await import('/src/ui/chapterStore.ts');
       const { tick, touch, save } = await import('/src/ui/game.ts');
       const { STOCKS } = await import('/src/data/stocks.ts');
-      const start = await beginChapter('뉴스 복귀 검수', null, reason => { throw new Error(reason); }, true);
+      const { lifeAlertKey, lifeCardKey } = await import('/src/ui/popups.ts');
+      const start = await beginChapter('뉴스 복귀 검수', null, reason => { throw new Error(reason); });
       if (!start.ok) throw new Error(start.reason);
       const { game } = start.session;
-      game.clock.game = { day: game.account.startDay, minute: 570 };
+      game.clock.game = { day: game.account.startDay + 5, minute: 570 };
       game.clock.real = Date.now();
       game.account.holdings = Object.fromEntries(STOCKS.filter(stock => ['semi', 'defense'].includes(stock.sector))
         .map(stock => [stock.id, { qty: 1, avg: 10000 }]));
       touch(game, tick(game));
+      // Keep unrelated life popups out of the way without marking market articles read.
+      game.seen.push(...game.account.cards.flatMap(card => [lifeCardKey(card), lifeAlertKey(card)]));
       if (!(await save(game))) throw new Error('장중 계좌 준비 실패');
       return (await loadChapter()).progress;
     })()`);
@@ -235,7 +238,7 @@ try {
   await page.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `window.newsClock = ${fixture.play.clock.real}; Date.now = () => window.newsClock;`,
   });
-  await initGame(page, fixture, 570);
+  await initGame(page, fixture, 570, 5);
   await tap(page, '.sheet .peek-row');
   await tab(page, '뉴스');
   let allCount;
@@ -284,7 +287,7 @@ try {
   await verifyNewsReturn(page, trade, '내 종목 관련');
   console.log('PASS 뉴스에서 열린 종목의 주문 브라우저 뒤로, 실제 1주 체결과 확인 뒤 뉴스 목록 복귀');
 
-  await tab(page, '발견');
+  await tab(page, '종목');
   await tap(page, '.discover-list .sectors button', '반도체·AI');
   await tap(page, '.discover-list .sort', '상승률순');
   await tap(page, discoverSearch);
@@ -305,27 +308,27 @@ try {
   await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 180, deltaY: 0 });
   const scroll = await scrollPoint(page, '.discover-list');
   await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: scroll.x, y: scroll.y, deltaX: 0, deltaY: 550 });
-  await waitFor(page, `${discover}.scrollTop >= 500 && ${select('.discover-list .sectors')}.scrollLeft > 0`, '발견 목록과 업종 줄의 실제 스크롤');
+  await waitFor(page, `${discover}.scrollTop >= 500 && ${select('.discover-list .sectors')}.scrollLeft > 0`, '종목 목록과 업종 줄의 실제 스크롤');
   const scrolled = await openDiscoverStock(page, true);
   await browserBack(page);
   await verifyDiscoverReturn(page, scrolled);
   await capture(page, `discover-scrolled-return-${width}.png`);
 
   await tab(page, '내 주식');
-  await tab(page, '발견');
+  await tab(page, '종목');
   assert.deepEqual(await page.eval(`(${discoverState})()`), { query: '', sort: '상승률순', sector: '모든 업종', top: 0, left: 0 });
-  console.log('PASS 발견 검색·정렬·업종·양방향 스크롤, 상단·브라우저 뒤로에서 선택한 종목 초점, 일반 탭 이동');
+  console.log('PASS 종목 검색·정렬·업종·양방향 스크롤, 상단·브라우저 뒤로에서 선택한 종목 초점, 일반 탭 이동');
 
-  // 16:00에는 당일 업종 기사와 장중 거시 기사가 모두 목록에 있다.
-  await initGame(page, fixture, 960);
+  // 여섯째 거래일에는 업종 기사와 이미 공개된 거시 기사를 함께 볼 수 있다.
+  await initGame(page, fixture, 960, 5);
   if (!(await page.eval(exists('.sheet.open')))) await tap(page, '.sheet .peek-row');
   await tab(page, '뉴스');
   for (const subjects of [sectors, ['시장 전체']]) {
     const subject = await readScope(page, subjects);
     const expected = subject === '시장 전체' ? '모든 업종' : subject;
-    await waitFor(page, `${select('.discover-list .sectors [aria-pressed="true"]')}?.textContent === ${JSON.stringify(expected)}`, '관련 업종이 선택된 발견 목록');
+    await waitFor(page, `${select('.discover-list .sectors [aria-pressed="true"]')}?.textContent === ${JSON.stringify(expected)}`, '관련 업종이 선택된 종목 목록');
     const { query, sort, top } = await page.eval(`(${discoverState})()`);
-    assert.deepEqual({ query, sort, top }, { query: '', sort: '상승률순', top: 0 }, '관련 종목으로 들어온 발견 목록은 기본 검색과 정렬로 시작');
+    assert.deepEqual({ query, sort, top }, { query: '', sort: '상승률순', top: 0 }, '관련 종목으로 들어온 종목 목록은 기본 검색과 정렬로 시작');
     if (subject !== '시장 전체') {
       await tap(page, '.discover-list .sort', '상승률순');
       await tap(page, discoverSearch);
@@ -352,7 +355,7 @@ try {
   await tap(page, related);
   await tap(page, stockBack);
   assert.ok(await page.eval(exists('.mine-list')));
-  console.log('PASS 업종·거시 뉴스, 일반 발견·내 주식 상세, 종목 상세에서 다시 연 기사');
+  console.log('PASS 업종·거시 뉴스, 일반 종목·내 주식 상세, 종목 상세에서 다시 연 기사');
 
   await initGame(page, fixture, 501);
   if (await page.eval(exists('.sheet.open'))) await tap(page, '.sheet.open [aria-label="주식 닫기"]');

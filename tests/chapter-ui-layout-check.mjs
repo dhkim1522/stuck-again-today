@@ -305,7 +305,7 @@ async function accountKeyboard(page, width, height, kind) {
 
 async function backToDiscover(page) {
   await tap(page, '.stock-detail [aria-label="종목 목록으로"]');
-  await waitFor(page, `!!document.querySelector(${JSON.stringify(discover)}) && !document.querySelector('.stock-detail')`, '발견 목록 복귀');
+  await waitFor(page, `!!document.querySelector(${JSON.stringify(discover)}) && !document.querySelector('.stock-detail')`, '종목 목록 복귀');
 }
 
 function stubLifeApi() {
@@ -600,6 +600,21 @@ async function play(page, base, width, height) {
   await waitFor(page, 'document.querySelector(".hud .clock .crow .sub")?.textContent === "회사"', '출근 후 시계 장소 갱신');
   await tap(page, '.sheet:not(.open) .peek-row');
 
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('${sheet} ${brokerTabs}')].map(tab => tab.textContent.trim())`),
+    ['종목', '내 주식', '뉴스'], '주식의 하단 탭 순서');
+  assert.equal(await page.eval(`document.querySelector('${sheet} ${brokerTabs}[aria-current="page"]')?.textContent.trim()`),
+    '종목', '첫 개장 뒤 주식은 종목에서 열림');
+  await check('증권 · 처음 열린 종목', sheet, { touch: [brokerTabs, stockClose, search], scroll: [discover] }, async () => {
+    const searchIcon = `${discover} .findbox .icon`;
+    await checkIcon(page, searchIcon, 'find', { size: 21 });
+    await checkIcon(page, `${sheet} ${brokerTabs}[aria-current="page"] .icon`, 'building', { size: 24, on: true });
+    const [tabPath, searchPath] = await page.eval(`[
+      document.querySelector('${sheet} ${brokerTabs}[aria-current="page"] .icon path')?.getAttribute('d'),
+      document.querySelector('${searchIcon} path')?.getAttribute('d'),
+    ]`);
+    assert.ok(tabPath && searchPath && tabPath !== searchPath, '종목 탭과 검색창에서 구분되는 아이콘');
+  });
+  await tap(page, `${sheet} ${brokerTabs}`, '내 주식');
   await check('증권 · 내 주식', sheet, { touch: [brokerTabs, stockClose], scroll: ['.mine-list'] });
   await tap(page, `${sheet} ${brokerTabs}`, '뉴스');
   await check('증권 · 뉴스', sheet, { touch: [brokerTabs, stockClose], scroll: ['.news-feed'] }, async () => {
@@ -607,17 +622,17 @@ async function play(page, base, width, height) {
     await checkIcon(page, `${stockClose} .icon`, 'x', { size: 20 });
   });
   if (LAYOUT_SHOTS) await page.shot(join(LAYOUT_SHOTS, `${width}-news-tab.png`));
-  await tap(page, `${sheet} ${brokerTabs}`, '발견');
-  await check('증권 · 발견과 검색', sheet, {
+  await tap(page, `${sheet} ${brokerTabs}`, '종목');
+  await check('증권 · 종목과 검색', sheet, {
     touch: [brokerTabs, stockClose, search], targets: ['.discover-list .sectors'], scroll: ['.discover-list'],
   });
   const lastSector = '.discover-list .sectors button:last-child';
   await tap(page, lastSector);
-  await check('발견 · 가로 스크롤 뒤 마지막 업종', sheet, { touch: [lastSector] });
+  await check('종목 · 가로 스크롤 뒤 마지막 업종', sheet, { touch: [lastSector] });
   await tap(page, '.discover-list .sectors button:first-child');
   const lastRow = '.discover-list .list button.stock-row:last-child';
   await tap(page, lastRow);
-  await check('발견 · 세로 스크롤 뒤 종목 진입', '.stock-detail', { touch: ['.trade-header button'] });
+  await check('종목 · 세로 스크롤 뒤 종목 진입', '.stock-detail', { touch: ['.trade-header button'] });
   await backToDiscover(page);
   await page.eval('document.querySelector(".discover-list").scrollTop = 0');
   await tap(page, search);

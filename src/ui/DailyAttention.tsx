@@ -9,12 +9,13 @@ import { blindDateAppointments } from './blindDate.ts';
 import { careerAppointment } from './careerStory.ts';
 import { bundleAppointments } from './lifeStoryBundle.ts';
 import { lifeStoryCardCandidates } from './lifeStoryCards.ts';
-import { won } from './format.ts';
+import { gameCalendarDate, won } from './format.ts';
 import type { Game } from './game.ts';
+import { publicationTime } from './scheduledCompanyNews.ts';
 
 export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]) {
   const calendar = game.world.calendar;
-  const today = calendar.dateOf(at.day);
+  const today = gameCalendarDate(calendar, at);
   const career = careerAppointment(game, at);
   const booked = [...blindDateAppointments(game, at), ...bundleAppointments(game, at), ...(career ? [career] : [])];
   const upcoming = [...new Map(booked.map(item => [item.id, item])).values()];
@@ -27,7 +28,8 @@ export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]
       const action = lifeStoryCardCandidates(game, when).find(card => card.id === item.id)?.actions.find(a => a.minutes > 0);
       return { ...item, action };
     });
-  const headline = ongoingHeadline(game.account, stories, [], at, game.world);
+  const ongoing = ongoingHeadline(game.account, stories, [], at, game.world)?.entry;
+  const headline = ongoing && publicationTime(ongoing).date === today ? ongoing : undefined;
   // The next working week uses the same adjusted pay and rent dates as the ledger.
   const bills: { date: string; minute: number; title: string; amount: string }[] = [];
   const lastDay = Math.min(at.day + 5, game.life?.deadline.day ?? at.day);

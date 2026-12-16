@@ -263,9 +263,18 @@ export async function playRoutes(page, site, fixtures, save) {
   await tap(page, '.lobby-continue');
   await save('market');
   await tap(page, '.sheet .peek-row');
-  await tap(page, `${sheet} .tabs button`, '발견');
+  const stockTabs = `${sheet} .tabs button`;
+  const stockList = `${sheet} .discover-list:not([hidden])`;
+  const stockTabName = await waitFor(page, `(() => {
+    const matchingTabs = [...document.querySelectorAll(${JSON.stringify(stockTabs)})]
+      .map(tab => tab.textContent.trim())
+      .filter(name => name === '발견' || name === '종목');
+    return matchingTabs.length === 1 ? matchingTabs[0] : null;
+  })()`, '종목 목록 탭 하나가 표시됨');
+  await tap(page, stockTabs, stockTabName);
+  await waitFor(page, exists(stockList), `${stockTabName} 탭에서 종목 목록 열기`);
   await save('discover');
-  await tap(page, `${sheet} button.stock-row`);
+  await tap(page, `${stockList} button.stock-row`);
   await save('stock');
   await tap(page, '.stock-detail .act.buy');
   await waitFor(page, disable(`${order} .acts button`), '수량을 넣기 전 주문 비활성');

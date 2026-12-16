@@ -4,7 +4,7 @@
 import { SECTORS } from '../data/sectors.ts';
 import { STOCKS, type StockDef } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
-import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
+import { dateToEpochDay, epochDayToDate, WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { delistedAt, isDelisted } from '../engine/delisting.ts';
 import type { NewsItem } from '../engine/events.ts';
@@ -12,8 +12,8 @@ import { MINUTES_PER_DAY } from '../engine/market.ts';
 import { historyDay, HISTORY_DAYS, SAMPLE_MINUTES, sampleStocks, type HistoryDay } from '../engine/marketHistory.ts';
 import { portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
 import { world as legacyWorld } from './game.ts';
-import { dateLabel } from './format.ts';
-import { publishedDayNews } from './marketNews.ts';
+import { calendarDateTime, dateLabel } from './format.ts';
+import { isChapterArticleVisible, publishedDayNews } from './marketNews.ts';
 import { detailedNewsAffectsStock } from './newsImpact.ts';
 
 export const STOCK_BY_ID = new Map(STOCKS.map((s) => [s.id, s]));
@@ -215,20 +215,37 @@ export interface StockNews {
 }
 
 /** 그 종목의 최근 소식 한 줄 (오늘과 어제에서). 없으면 undefined */
-export function latestNews(id: string, t: GameTime, world = legacyWorld): StockNews | undefined {
+export function latestNews(id: string, t: GameTime, world = legacyWorld, chapterDate?: string): StockNews | undefined {
   const last = isDelisted(world.seed, id, t) ? delistedAt(world.seed, id)! : t;
   const date = world.calendar.dateOf(t.day);
+  const now = calendarDateTime(date, t.minute);
+  const yesterday = epochDayToDate(dateToEpochDay(now.date) - 1);
+  const candidates: StockNews[] = [];
   for (const n of [last.day, last.day - 1]) {
     if (n < 0) continue;
-    const item = publishedDayNews(world, n, n === last.day ? last.minute : Infinity)
-      .filter((x) => x.impact ? detailedNewsAffectsStock(x.impact, stockOf(id)) : x.stock === id).at(-1);
-    if (item) {
+    const items = publishedDayNews(world, n, n === last.day ? last.minute : Infinity)
+      .filter(item => (!chapterDate || isChapterArticleVisible(item, chapterDate, now)) &&
+        (item.impact ? detailedNewsAffectsStock(item.impact, stockOf(id)) : item.stock === id));
+    if (chapterDate) {
+      for (const item of items) {
+        const published = calendarDateTime(item.date, item.minute);
+        const when = published.date === now.date ? formatMinute(published.minute)
+          : published.date === yesterday ? '어제' : dateLabel(published.date);
+        candidates.push({ item, day: n, when });
+      }
+    } else {
+      const item = items.at(-1);
+      if (!item) continue;
       const when = n === t.day && item.date === date ? formatMinute(item.minute)
         : n === t.day - 1 ? '어제' : dateLabel(item.date);
       return { item, day: n, when };
     }
   }
-  return undefined;
+  return candidates.sort((a, b) => {
+    const first = calendarDateTime(a.item.date, a.item.minute);
+    const second = calendarDateTime(b.item.date, b.item.minute);
+    return second.date.localeCompare(first.date) || second.minute - first.minute;
+  })[0];
 }
 
 /** 장이 닫혀 있을 때 버튼 자리에 쓰는 한 줄 */

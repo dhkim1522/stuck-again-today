@@ -160,7 +160,7 @@ async function inspectCatalog(page, url, size, actions) {
   await click(page, `${specimen('PanelHeader')} [aria-label="닫기"]`);
   await checkResult(page, '뉴스 닫기');
   await click(page, `${specimen('EmptyState')} button`);
-  await checkResult(page, '발견으로');
+  await checkResult(page, '종목 보기');
 
   await click(page, `${specimen('ActionLink')} [href="#catalog-top"]`);
   await waitFor(page, 'location.hash === "#catalog-top" && document.querySelector("#catalog-top").getBoundingClientRect().top < 30');

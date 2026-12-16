@@ -452,7 +452,7 @@ try {
     await waitFor(exists(feed));
     assert.equal(await browser.eval(has(feed, result) + ' || false'), false, '14:21 뉴스 탭에 실적 결과 미공개');
     if (buy) {
-      await press('.sheet.open .tabs button', '발견');
+      await press('.sheet.open .tabs button', '종목');
       const row = '.discover-list button:is(.stock-row, .row)';
       const other = await waitFor(`(() => {
         return [...document.querySelectorAll('${row} .nm .t11')].find(name => name.textContent !== '${stock}')?.textContent;

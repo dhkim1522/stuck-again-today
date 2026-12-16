@@ -5,6 +5,9 @@ import { pathToFileURL } from 'node:url';
 const workflowDirectory = '.github/workflows/';
 const policyWorkflow = `${workflowDirectory}policy.yml`;
 const designWorkflow = `${workflowDirectory}design.yml`;
+const transitionManifest = '.github/workflow-transitions.json';
+const workflowPaths = { policy: policyWorkflow, design: designWorkflow };
+const legacyContract = 'ci-v1';
 const main = 'main';
 const shaPattern = /^[a-f\d]{40}$/;
 const handoffPattern = /(?:^|\/)handoff\/features\/[\w.-]+\.md$/u;
@@ -90,57 +93,169 @@ function workflowRun(runs, path, matches) {
 function successfulRun(api, run, jobNames, label, workflow = '정책') {
   requirePolicy(run?.status === 'completed' && run.conclusion === 'success', `${label}의 최신 ${workflow} Actions가 성공해야 합니다.`);
   const jobs = api.pages(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`).flatMap(page => page.jobs ?? []);
-  requirePolicy(jobNames.every(name => jobs.filter(job => job.name === name && job.conclusion === 'success').length === 1),
+  const required = jobNames.map(name => jobs.filter(job => job.name === name));
+  requirePolicy(required.every(matches => matches.length === 1 && matches[0].conclusion === 'success'),
     `${label}에서 필요한 ${workflow} 작업의 성공 기록이 없습니다.`);
+  return required.map(([job]) => job);
 }
 
-function validatePrRun(api, pr, base, requireDesign) {
+function reviewState(api, number) {
+  return api.pages(`issues/${number}/timeline?per_page=100`)
+    .filter(event => event.event === 'ready_for_review' || event.event === 'convert_to_draft')
+    .map(event => {
+      const timestamp = Date.parse(event.created_at);
+      requirePolicy(Number.isFinite(timestamp), 'GitHub의 PR 검토 상태 변경 시각을 확인할 수 없습니다.');
+      return { event: event.event, timestamp };
+    })
+    .sort((left, right) => left.timestamp - right.timestamp)
+    .at(-1);
+}
+
+function validateReviewRun(run, review, label) {
+  if (!review) return;
+  requirePolicy(review.event === 'ready_for_review' && Date.parse(run?.created_at) >= review.timestamp,
+    `${label}에서 검토 준비 이후 시작한 전체 Actions 실행이 필요합니다.`);
+}
+
+function validateDesignRun(api, run, jobName, label, contract, allowRecordOnly = false) {
+  const [job] = successfulRun(api, run, [jobName], label, '디자인');
+  if (contract !== 'ci-v3') return;
+  const steps = job.steps ?? [];
+  const concluded = (name, conclusion) => {
+    const matches = steps.filter(step => step.name === name);
+    return matches.length === 1 && matches[0].conclusion === conclusion;
+  };
+  const compare = 'Compare the player interface with the baseline';
+  const recordOnly = 'Confirm record-only design scope';
+  const compared = concluded(compare, 'success') && concluded(recordOnly, 'skipped');
+  const verifiedRecord = allowRecordOnly && concluded(compare, 'skipped') && concluded(recordOnly, 'success');
+  requirePolicy(concluded('Evaluate trusted design scope', 'success') && (compared || verifiedRecord),
+  `${label}에서 디자인 비교 또는 순수 기록 확인 단계의 성공 기록이 없습니다.`);
+}
+
+function validatePrRun(api, pr, base, verification) {
+  const { contract, requireDesign } = verification;
   const head = pr.head.sha;
   const label = `PR #${pr.number} ${head.slice(0, 12)} / main ${base.slice(0, 12)}`;
   const runs = workflowRuns(api, 'pull_request', head);
+  const review = contract === legacyContract ? undefined : reviewState(api, pr.number);
   const run = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy PR #${pr.number}`);
   successfulRun(api, run, [policyJob(pr.number, base, head), testsJob], label);
+  validateReviewRun(run, review, label);
+  if (contract === 'ci-v3') {
+    const evidence = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy evidence PR #${pr.number}`);
+    if (evidence?.id > run.id) successfulRun(api, evidence, [policyJob(pr.number, base, head)], label);
+  }
   if (requireDesign) {
     const design = workflowRun(runs, designWorkflow, candidate => candidate.display_title === `Design PR #${pr.number}`);
-    successfulRun(api, design, [designPrJob(pr.number, base, head)], label, '디자인');
+    validateDesignRun(api, design, designPrJob(pr.number, base, head), label, contract, !verification.transition);
+    validateReviewRun(design, review, label);
   }
 }
 
-function validatePrFiles(api, pr, installed) {
-  const files = api.pages(`pulls/${pr.number}/files?per_page=100`);
-  requirePolicy(files.length === pr.changed_files, `PR #${pr.number}의 전체 변경 경로를 확인할 수 없습니다.`);
-  validatePrEvidence(pr.body, files.filter(file => file.status !== 'removed').map(file => file.filename), api.repo);
-  for (const path of [policyWorkflow, designWorkflow]) {
-    const changes = files.filter(file => file.filename === path || file.previous_filename === path);
-    // 처음 도입할 때만 추가할 수 있다. 설치 뒤 검증기 변경은 별도 정책 전환으로 다룬다.
-    requirePolicy(changes.every(file => changes.length === 1 && file.filename === path && file.status === 'added' && !installed.has(path)),
-      `${path} 변경으로 실행 결과의 신뢰를 확인할 수 없습니다.`);
-  }
-  return installed.has(designWorkflow) || files.some(file => file.filename === designWorkflow);
+function hasValidBlobs(blobs) {
+  return blobs && Object.keys(blobs).length === 2 &&
+    Object.keys(workflowPaths).every(name => typeof blobs[name] === 'string' && shaPattern.test(blobs[name]));
 }
 
-function installedWorkflows(api, sha) {
+function sameBlobs(left, right) {
+  return Object.keys(workflowPaths).every(name => left[name] === right[name]);
+}
+
+function workflowTree(api, sha) {
   // 트리 조회는 경로가 없을 때도 200을 반환하므로 인증·요청 실패와 첫 설치를 혼동하지 않는다.
   function entries(treeSha) {
     const tree = api.get(`git/trees/${checkSha(treeSha)}`);
-    requirePolicy(!tree.truncated, 'GitHub에서 검증에 필요한 전체 트리를 받지 못했습니다.');
+    requirePolicy(!tree.truncated && Array.isArray(tree.tree), 'GitHub에서 검증에 필요한 전체 트리를 받지 못했습니다.');
     return tree.tree;
   }
   const { tree } = api.get(`git/commits/${sha}`);
   const github = entries(tree.sha).find(entry => entry.path === '.github' && entry.type === 'tree');
-  if (!github) return new Set();
-  const workflows = entries(github.sha).find(entry => entry.path === 'workflows' && entry.type === 'tree');
-  if (!workflows) return new Set();
-  return new Set(entries(workflows.sha).filter(entry => entry.type === 'blob').map(entry => `${workflowDirectory}${entry.path}`));
+  const githubEntries = github ? entries(github.sha) : [];
+  const workflows = githubEntries.find(entry => entry.path === 'workflows' && entry.type === 'tree');
+  const workflowEntries = workflows ? entries(workflows.sha) : [];
+  const installed = new Map(workflowEntries.map(entry => [`${workflowDirectory}${entry.path}`, entry]));
+  const blobs = Object.fromEntries(Object.entries(workflowPaths).map(([name, path]) => {
+    const entry = installed.get(path);
+    requirePolicy(!entry || (entry.type === 'blob' && entry.mode === '100644'),
+      `${path} 검증 워크플로는 일반 파일이어야 합니다.`);
+    return [name, entry && checkSha(entry.sha)];
+  }));
+  const manifest = githubEntries.find(entry => entry.path === 'workflow-transitions.json');
+  return { installed, blobs, manifest };
 }
 
-function validatePrHead(api, pr, base, installed = installedWorkflows(api, base)) {
+function workflowTransitions(api, entry) {
+  if (!entry) return [];
+  requirePolicy(entry.type === 'blob' && entry.mode === '100644', `${transitionManifest}은 일반 파일이어야 합니다.`);
+  const blob = api.get(`git/blobs/${checkSha(entry.sha)}`);
+  requirePolicy(blob.encoding === 'base64' && typeof blob.content === 'string', 'GitHub에서 워크플로 전환 승인 목록을 읽을 수 없습니다.');
+  const manifest = JSON.parse(Buffer.from(blob.content, 'base64').toString('utf8'));
+  const error = `${transitionManifest}의 워크플로 전환 승인 형식이 올바르지 않습니다.`;
+  requirePolicy(manifest?.version === 1 && Array.isArray(manifest.transitions), error);
+  const targets = new Set();
+  for (const approval of manifest.transitions) {
+    requirePolicy(hasValidBlobs(approval?.from) && hasValidBlobs(approval.to) && !sameBlobs(approval.from, approval.to) &&
+      ['ci-v2', 'ci-v3'].includes(approval.contract), error);
+    const target = `${approval.to.policy}/${approval.to.design}`;
+    requirePolicy(!targets.has(target), error);
+    targets.add(target);
+  }
+  return manifest.transitions;
+}
+
+function installedWorkflows(api, sha) {
+  const tree = workflowTree(api, sha);
+  const approvals = workflowTransitions(api, tree.manifest);
+  const contract = approvals.find(({ to }) => sameBlobs(to, tree.blobs))?.contract ?? legacyContract;
+  return { ...tree, approvals, contract };
+}
+
+function isChanged(file, path) {
+  return file.filename === path || file.previous_filename === path;
+}
+
+function validatePrFiles(api, pr, source) {
+  const files = api.pages(`pulls/${pr.number}/files?per_page=100`);
+  requirePolicy(files.length === pr.changed_files, `PR #${pr.number}의 전체 변경 경로를 확인할 수 없습니다.`);
+  validatePrEvidence(pr.body, files.filter(file => file.status !== 'removed').map(file => file.filename), api.repo);
+  const workflowChanges = files.filter(file => Object.values(workflowPaths).some(path => isChanged(file, path)));
+  const manifestChanged = files.some(file => isChanged(file, transitionManifest));
+  const requireDesign = source.installed.has(designWorkflow) || workflowChanges.some(file => file.filename === designWorkflow);
+  if (workflowChanges.length === 0 && !manifestChanged) return { contract: source.contract, requireDesign, transition: false };
+  requirePolicy(!manifestChanged || workflowChanges.length === 0, '워크플로 전환 승인과 YAML 변경은 별도 PR이어야 합니다.');
+
+  const target = workflowTree(api, pr.head.sha);
+  if (manifestChanged) {
+    requirePolicy(sameBlobs(source.blobs, target.blobs), '워크플로 전환 승인과 YAML 변경은 별도 PR이어야 합니다.');
+    const approvals = workflowTransitions(api, target.manifest);
+    const active = approvals.find(({ to }) => sameBlobs(to, source.blobs))?.contract ?? legacyContract;
+    requirePolicy(active === source.contract, '현재 설치된 워크플로의 검증 계약을 변경할 수 없습니다.');
+    return { contract: source.contract, requireDesign, transition: false };
+  }
+
+  const replacements = workflowChanges.filter(file => source.installed.has(file.filename));
+  for (const path of Object.values(workflowPaths)) {
+    const changes = workflowChanges.filter(file => isChanged(file, path));
+    const expectedStatus = source.installed.has(path) ? 'modified' : 'added';
+    requirePolicy(changes.every(file => changes.length === 1 && file.filename === path && !file.previous_filename &&
+      file.status === expectedStatus && target.installed.has(path)),
+      `${path} 변경으로 실행 결과의 신뢰를 확인할 수 없습니다.`);
+  }
+  if (replacements.length === 0) return { contract: source.contract, requireDesign, transition: false };
+  const approval = source.approvals.find(({ from, to }) => sameBlobs(from, source.blobs) && sameBlobs(to, target.blobs));
+  requirePolicy(approval, `${replacements[0].filename} 변경의 기존·신규 blob 쌍은 기준 main의 승인이 필요합니다.`);
+  requirePolicy(source.manifest?.sha === target.manifest?.sha, '워크플로 전환 승인과 YAML 변경은 별도 PR이어야 합니다.');
+  return { contract: approval.contract, requireDesign, transition: true };
+}
+
+function validatePrHead(api, pr, base, source) {
   const comparison = api.get(`compare/${base}...${pr.head.sha}?per_page=1`);
   requirePolicy(comparison.status === 'ahead' && comparison.merge_base_commit.sha === base,
     'PR 브랜치에 최신 main을 반영하고 Actions를 다시 실행하세요.');
-  const requireDesign = validatePrFiles(api, pr, installed);
-  validatePrRun(api, pr, base, requireDesign);
-  return requireDesign;
+  const verification = validatePrFiles(api, pr, source);
+  validatePrRun(api, pr, base, verification);
+  return verification;
 }
 
 function validateMerged(api, head, expectedBase) {
@@ -157,20 +272,20 @@ function validateMerged(api, head, expectedBase) {
   const tested = api.get(`git/commits/${prHead}`);
   requirePolicy(commit.commit.tree.sha === tested.tree.sha,
     'main의 병합 결과 트리가 실제 검수한 PR 트리와 일치하지 않습니다.');
-  const installed = installedWorkflows(api, base);
-  const requireDesign = validatePrHead(api, pr, base, installed);
-  return { installed, requireDesign };
+  const source = installedWorkflows(api, base);
+  const verification = validatePrHead(api, pr, base, source);
+  return { source, verification };
 }
 
-function validateMainRun(api, head, requireDesign) {
+function validateMainRun(api, head, verification) {
   const label = `main ${head.slice(0, 12)}`;
   const runs = workflowRuns(api, 'push', head);
   const onMain = candidate => candidate.head_branch === main;
   const run = workflowRun(runs, policyWorkflow, onMain);
   successfulRun(api, run, [provenanceJob, testsJob], label);
-  if (requireDesign) {
+  if (verification.requireDesign) {
     const design = workflowRun(runs, designWorkflow, onMain);
-    successfulRun(api, design, [designMainJob(head)], label, '디자인');
+    validateDesignRun(api, design, designMainJob(head), label, verification.contract);
   }
 }
 
@@ -179,12 +294,12 @@ export function mergePullRequest(api, number) {
   const pr = pullRequest(api, number);
   requirePolicy(pr.state === 'open' && !pr.draft && pr.mergeable === true,
     `PR #${number}는 공개 검수 중이고 병합 가능한 상태여야 합니다.`);
-  const installed = installedWorkflows(api, base);
-  if (installed.has(policyWorkflow)) {
-    const { requireDesign } = validateMerged(api, base);
-    validateMainRun(api, base, requireDesign || installed.has(designWorkflow));
+  const source = installedWorkflows(api, base);
+  if (source.installed.has(policyWorkflow)) {
+    const { verification } = validateMerged(api, base);
+    validateMainRun(api, base, verification);
   }
-  validatePrHead(api, pr, base, installed);
+  validatePrHead(api, pr, base, source);
   const current = pullRequest(api, number);
   requirePolicy(current.state === 'open' && !current.draft && current.mergeable === true && current.head.sha === pr.head.sha && current.body === pr.body && latestMain(api) === base,
     '검수 중 main이나 PR이 변경됐습니다. 정책 검사를 다시 실행하세요.');
@@ -198,8 +313,10 @@ export function mergePullRequest(api, number) {
 
 export function verifyMainPush(api, before, after) {
   const base = checkSha(before);
-  const { installed } = validateMerged(api, checkSha(after), base);
-  if (installed.has(policyWorkflow)) validateMainRun(api, base, installed.has(designWorkflow));
+  const { source } = validateMerged(api, checkSha(after), base);
+  if (source.installed.has(policyWorkflow)) {
+    validateMainRun(api, base, { contract: source.contract, requireDesign: source.installed.has(designWorkflow) });
+  }
 }
 
 export function verifyDeployment(api) {
@@ -209,8 +326,8 @@ export function verifyDeployment(api) {
   requirePolicy(head === latestMain(api), '공개·테스트 배포는 최신 원격 main 커밋에서만 가능합니다.');
   requirePolicy(!/^[a-zS] /m.test(api.git('ls-files', '-v')),
     '변경 감지가 꺼진 Git 파일이 있습니다. 일반 체크아웃에서 배포하세요.');
-  const { requireDesign } = validateMerged(api, head);
-  validateMainRun(api, head, requireDesign);
+  const { verification } = validateMerged(api, head);
+  validateMainRun(api, head, verification);
   requirePolicy(latestMain(api) === head, '배포 검수 중 main이 변경됐습니다. 다시 검수하세요.');
   return head;
 }

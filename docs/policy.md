@@ -6,7 +6,7 @@
 
 디자인 검사는 [도트 콘솔 디자인 시스템](design-system/README.md)에 따라 실행한다. `policy.yml`과 `design.yml`은 지정한 PR 및 main 커밋의 필수 검사다. 변경된 디자인의 기준은 직접 덮어쓰지 않는다.
 
-신뢰하는 최신 `origin/main`을 기준으로 시작한다. Git, Node.js 22 이상, npm이 필요하다. 병합과 배포에는 해당 비공개 저장소를 읽을 수 있는 GitHub CLI 계정도 필요하다. 회사 계정과 개인 계정을 나눠 쓰는 환경에서는 작업 폴더에서 `gh auth status`와 `gh repo view`로 대상부터 확인한다.
+신뢰하는 최신 `origin/main`을 기준으로 시작한다. Git, Node.js 22 이상, npm이 필요하다. 병합과 배포에는 이 저장소에서 해당 작업을 할 수 있는 GitHub CLI 계정도 필요하다. 회사 계정과 개인 계정을 나눠 쓰는 환경에서는 작업 폴더에서 `gh auth status`와 `gh repo view`로 대상부터 확인한다.
 
 | 상황 | 실행 방법 |
 |---|---|
@@ -35,6 +35,12 @@ node "$(git rev-parse --path-format=absolute --git-common-dir)/project-policy/cu
 3. PR 본문의 `## 검수 결과` 아래에 실행한 검사, 결과와 미검증 사항을 남기고, 이 PR에서 변경한 `handoff/features/<기능명>.md`의 Markdown 링크를 넣는다. PR이 최신 main에 기반하고 최종 커밋의 Repository policy와 Design verification이 모두 성공한 뒤 초안 상태를 해제한다. PR 정보나 main이 바뀌면 새 검사를 기다린다.
 4. `npm run policy:merge -- <PR번호>`로 최종 검사와 병합을 실행한다. main의 후속 검사가 병합 이력, PR과 커밋 일치를 다시 확인한다. 검사 실패·지연·실행 한도 초과 시 원인을 해결하기 전에는 다음 병합이나 배포를 하지 않는다.
 5. 최신 main의 깨끗한 작업 폴더에서 `npm run policy:deploy-check`로 배포 가능 여부만 확인할 수 있다. 공개 2.0은 `npm run deploy:chapters`, 기존 테스트판은 `npm run deploy:test`, 서버는 `npm run server:deploy` 또는 `npm run server:deploy:test`를 사용한다. 실제 배포는 해당 판 변경이 필요할 때만 한다.
+
+## 워크플로 변경
+
+설치된 정책이나 디자인 워크플로를 바꿀 때는 전환 대상과 정확한 파일 내용을 먼저 검토한다. 선행 PR에서 `.github/workflow-transitions.json`에 기존과 후보의 Git blob SHA 및 결과 확인 규칙을 기록한다. YAML을 바꾸는 다음 PR에서는 기준 main에 이미 기록된 파일 쌍만 사용할 수 있다. 후보 PR이 자체 승인 기록을 추가해 자신의 실행을 인정하게 할 수 없다.
+
+비교 기준, 검사 입력이나 결과 선택 규칙을 바꾸는 경우 기존 PR·병합 커밋의 증빙을 계속 읽을 수 있는지 확인한다. 초안·본문 편집처럼 경량 검사만 도는 실행은 최종 검사 근거가 될 수 없다. 디자인 변경에는 [같은 조건의 시안 비교와 사용자 승인](design-system/README.md#의도한-화면-변경)을 적용한다.
 
 ## 적용 범위
 

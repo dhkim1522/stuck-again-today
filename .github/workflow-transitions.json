@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "transitions": [
+    {
+      "from": {
+        "policy": "d6c013249cec6a1f1523ea429364d74e8da7dc09",
+        "design": "3e446e0aa2c6a3ced706083c73219784a04e893f"
+      },
+      "to": {
+        "policy": "a94f4e83d9c75cd3e21baed870747c06378bd537",
+        "design": "e0d2809210ca6909d580696c8a4146a7d6e1fa14"
+      },
+      "contract": "ci-v2"
+    },
+    {
+      "from": {
+        "policy": "a94f4e83d9c75cd3e21baed870747c06378bd537",
+        "design": "e0d2809210ca6909d580696c8a4146a7d6e1fa14"
+      },
+      "to": {
+        "policy": "e64a947cc5e288c87edc51ab4430b1040cfbeb2c",
+        "design": "0a9af47810aacb0b53d084200328442a5e06e5b2"
+      },
+      "contract": "ci-v3"
+    }
+  ]
+}

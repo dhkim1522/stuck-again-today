@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
+import { RecordedWorld } from '../../server/src/lifeMarket.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { shareholderDates } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
-import { Calendar } from './calendar.ts';
+import { Calendar, dateToEpochDay, weekday } from './calendar.ts';
 import {
   blindDateMissedWindows, blindDateRelationship, blindDateWindows, resolveBlindDateChoice,
   type BlindDateChoice, type BlindDateStep,
 } from './blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
-import { chapterMarketCalendar } from './chapterMarket.ts';
+import { chapterMarketCalendar, openChapterMarket } from './chapterMarket.ts';
 import type { GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
+import { createEventSource } from './events.ts';
+import { newAccount } from './player.ts';
+import { raceWeekendWindow } from './weekendRace.ts';
+import { World } from './world.ts';
 
-function play() {
+function play(markets = lifeMarkets) {
   const ids: string[] = [];
   let chapter = 0;
   function dates() {
-    const market = lifeMarkets[chapter]!;
+    const market = markets[chapter]!;
     const calendar = chapterMarketCalendar(market);
     const start = calendar.indexOf(market.entryDate);
     return { calendar, start, deadline: chapterDeadline(calendar, start) };
@@ -267,5 +273,146 @@ describe('blind date over the five chapters', () => {
     s.next();
     expect(s.ids).toContain('blind-date-housing-follow-up-missed');
     expect(s.window('retirement')?.housingMemory).toBeUndefined();
+  });
+});
+
+const runSeed = (n: number) => n.toString(16).padStart(32, '0');
+
+describe('blind date schedules in seeded games', () => {
+  it('varies the weeks, skips some offers, and uses identical dates in the game and server worlds', () => {
+    const offerDates = new Set<string | undefined>();
+    const firstSaturdays = new Set<string>();
+    const reunionDates = new Set<string | undefined>();
+    const ids = ['blind-date-weekend-yes', 'blind-date-reconnect-walk', 'blind-date-reunion-walk'];
+    for (let i = 0; i < 32; i++) {
+      const [young, adult] = seededLifeMarkets(runSeed(i));
+      for (const [market, age] of [[young!, 29], [adult!, 35]] as const) {
+        const { world, entryDay } = openChapterMarket(market);
+        const calendar = world.calendar;
+        const serverCalendar = new RecordedWorld(market).calendar;
+        const deadline = chapterDeadline(calendar, entryDay);
+        const get = (calendar: Calendar, ids: string[]) => blindDateWindows(age, calendar.indexOf(market.entryDate),
+          chapterDeadline(calendar, calendar.indexOf(market.entryDate)), ids, calendar);
+        const facts = age === 29 ? [] : ['blind-date-weekend-yes'];
+        const windows = get(calendar, facts);
+        expect(get(serverCalendar, facts)).toEqual(windows);
+        const offer = windows[0];
+        (age === 29 ? offerDates : reunionDates).add(offer && calendar.dateOf(offer.from.day));
+        if (!offer) {
+          expect(blindDateMissedWindows(windows, deadline)).toEqual([]);
+          continue;
+        }
+        const booked = age === 29 ? ['blind-date-offer-yes'] : ids;
+        const following = get(calendar, booked);
+        expect(get(serverCalendar, booked)).toEqual(following);
+        if (age === 29) {
+          const meeting = following.find(w => w.step === 'weekend')!;
+          const saturday = dateToEpochDay(meeting.weekendDate!);
+          const offerDay = calendar.epochDayOf(offer.from.day);
+          expect(weekday(saturday)).toBe(6);
+          expect(saturday - offerDay).toBe(6 - weekday(offerDay));
+          firstSaturdays.add(meeting.weekendDate!);
+        } else {
+          const follow = following.find(w => w.step === 'reunion-follow-up')!;
+          const end = calendar.epochDayOf(follow.until.day);
+          const starts = calendar.epochDayOf(follow.from.day);
+          expect(end - starts).toBeLessThanOrEqual(5 - weekday(starts));
+          expect(calendar.dateOf(follow.until.day) < shareholderDates.announcement.date).toBe(true);
+          expect(resolveBlindDateChoice(follow, 'weekend', follow.until, deadline, Infinity)).toBeUndefined();
+        }
+      }
+    }
+    expect(offerDates.has(undefined)).toBe(true);
+    expect(firstSaturdays.size).toBe(4);
+    expect(reunionDates.has(undefined)).toBe(true);
+    expect(reunionDates.size).toBeGreaterThan(4);
+  });
+
+  it('reopens confirmed appointments on the same dates and carries actual meetings to later ages', () => {
+    const s = play(seededLifeMarkets(runSeed(5)));
+    s.choose('offer', 'first');
+    const booked = s.window('weekend')!;
+    expect(s.window('contact')).toBeUndefined();
+    expect(s.choose('weekend', true)).toMatchObject({ date: '2026-01-17', cost: 18_000, to: booked.until });
+    expect(s.window('contact')!.from.day).toBe(booked.until.day);
+    s.choose('contact', 'tea');
+    const tea = s.window('tea')!;
+    expect(s.decide('tea', 'reschedule', Infinity, tea.until)).toBeUndefined();
+    s.choose('tea', 'reschedule');
+    const retry = s.window('tea')!;
+    expect(retry.from.day).toBe(tea.from.day + 1);
+    expect(retry.options).not.toContain('reschedule');
+    expect(s.window('continue')).toBeUndefined();
+    expect(s.choose('tea', true)).toMatchObject({ cost: 12_000, minutes: 60 });
+    expect(s.window('continue')!.from.day).toBe(retry.from.day + 1);
+    s.choose('continue', 'occasional');
+    s.next();
+    s.choose('reconnect', 'walk');
+    const originalReunion = s.window('reunion')!;
+    const reloaded = s.dates();
+    expect(blindDateWindows(35, reloaded.start, reloaded.deadline, [...s.ids], reloaded.calendar)).toContainEqual(originalReunion);
+    s.choose('reunion', 'reschedule');
+    const newReunion = s.window('reunion')!;
+    expect(newReunion.from.day).toBe(originalReunion.from.day + 1);
+    expect(s.window('reunion-follow-up')).toBeUndefined();
+    s.choose('reunion', 'walk');
+    expect(s.window('reunion-follow-up')!.from.day).toBe(newReunion.from.day + 1);
+    s.choose('reunion-follow-up', 'weekend');
+    s.choose('reunion-weekend', 'reschedule');
+    const walk = s.window('reunion-weekend')!;
+    expect(s.window('relationship')).toBeUndefined();
+    s.choose('reunion-weekend', 'walk');
+    expect(s.window('relationship')!.from.day).toBe(walk.until.day);
+    s.choose('relationship', 'dating');
+    s.next();
+    s.choose('april', true);
+    s.choose('housing', 'apart');
+    s.next();
+    s.choose('retirement', 'walk');
+    s.choose('retirement-walk', 'walk');
+    s.next();
+    expect(s.window('closing')?.options).toContain('together');
+    expect(s.choose('closing', 'together').cost).toBe(0);
+    expect(s.choose('closing-visit', true)).toMatchObject({ result: 'together', cost: 12_000 });
+  });
+
+  it.each(['declined', 'missed', 'ended', 'reunion-omitted'])('does not manufacture later meetings when %s', (path) => {
+    const s = play(seededLifeMarkets(runSeed(path === 'reunion-omitted' ? 11 : 5)));
+    s.choose('offer', path === 'declined' ? false : 'first');
+    if (path === 'ended' || path === 'reunion-omitted') s.choose('weekend', true);
+    if (path === 'ended') s.choose('contact', false);
+    expect(s.window('tea')).toBeUndefined();
+    s.next();
+    expect(s.window('reconnect')).toBeUndefined();
+    if (path === 'missed') expect(s.ids).toContain('blind-date-weekend-missed');
+    s.next();
+    expect(s.window('april')).toBeUndefined();
+    s.next();
+    expect(s.window('retirement')).toBeUndefined();
+    s.next();
+    expect(s.window('closing')?.options).toEqual(path === 'reunion-omitted' ? ['alone', 'message', false]
+      : path === 'ended' ? ['alone', false] : undefined);
+    expect(s.ids).not.toContain('blind-date-reconnect-missed');
+  });
+
+  it('holds the actual Saturday across a long weekend and lets the race use the same appointment', () => {
+    const market = seededLifeMarkets(runSeed(5))[0]!;
+    const holidays = [...HOLIDAYS, ...['2026-01-16', '2026-01-19', '2026-01-23', '2026-01-30', '2026-02-06']
+      .map(date => ({ date, name: '검사용 휴장' }))];
+    const calendar = new Calendar(market.startDate, holidays, market.seed);
+    const world = new World({ seed: market.seed, calendar, events: createEventSource() });
+    const account = newAccount(world, market.entryDate);
+    account.lifeEventAge = 29;
+    const deadline = chapterDeadline(calendar, account.startDay);
+    const facts = ['blind-date-offer-yes'];
+    const book = blindDateWindows(29, account.startDay, deadline, facts, calendar).find(w => w.step === 'weekend')!;
+    expect(weekday(calendar.epochDayOf(book.from.day))).toBe(4);
+    expect(dateToEpochDay(book.weekendDate!)).toBe(calendar.epochDayOf(book.from.day) + 2);
+    expect(raceWeekendWindow(account, world, book.from, deadline, facts)).toEqual({ declined: 'blind-date-weekend-no', to: book.until });
+    expect(raceWeekendWindow(account, world, book.from, deadline, [])).toBeUndefined();
+    const contact = blindDateWindows(29, account.startDay, deadline, [...facts, 'blind-date-weekend-yes'], calendar)
+      .find(w => w.step === 'contact')!;
+    expect(contact.from).toEqual({ day: book.until.day, minute: TIME.preOpen });
+    expect(calendar.epochDayOf(contact.until.day)).toBeGreaterThan(calendar.epochDayOf(contact.from.day));
   });
 });

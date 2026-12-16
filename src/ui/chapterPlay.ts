@@ -1,5 +1,6 @@
-import { enrollLife } from '../net/lifeVerification.ts';
-import { CURRENT_LIFE_STORY_SET, type LifeInput } from '../engine/lifeVerification.ts';
+import { enrollLife, lifeServerUrl } from '../net/lifeVerification.ts';
+import { seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { CURRENT_LIFE_STORY_SET, type LifeEnrollment, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { compareTime } from '../engine/clock.ts';
@@ -29,8 +30,7 @@ import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, fina
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
-import { lifeServerUrl } from '../net/lifeVerification.ts';
-import { firstMarket, loadChapterMarketFiles, nextLifeMarket, recoveryLifeMarkets, type ResolveChapterMarket } from './chapterMarketFiles.ts';
+import { firstMarket, loadChapterMarketFiles, nextLifeMarket, type ResolveChapterMarket } from './chapterMarketFiles.ts';
 import { applyOrder } from './gameCommands.ts';
 import { applyRecoveryClose, applyRecoveryEvening, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { applyDailyStop } from './dailyPlay.ts';
@@ -611,8 +611,13 @@ export async function resumeChapter(onProblem: OnProblem) {
   return { ok: true, session: result.stage } as const;
 }
 
-function firstChapter(name: string, life: boolean) {
-  const settings = life ? recoveryLifeMarkets[0]! : firstMarket;
+function localLifeSeed() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function firstChapter(name: string, life: boolean, enrollment?: LifeEnrollment) {
+  const settings = life ? seededLifeMarkets(enrollment?.runSeed ?? localLifeSeed())[0]! : firstMarket;
   const market = openChapterMarket(settings, HOLIDAYS);
   const game = newGame(name, settings.entryDate, market.world);
   game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
@@ -620,8 +625,9 @@ function firstChapter(name: string, life: boolean) {
   game.account.firstWeekStories = true;
   const { age, target } = FIRST_CHAPTER;
   if (life) game.account.lifeEventAge = age;
-  const chapter = createChapterProgress(crypto.randomUUID(), { market: settings, target: life ? 0 : target, age }, game.account);
-  const next = { ...chapter, ...(life ? { facts: [] } : {}), play: playState(game) };
+  const chapter = createChapterProgress(enrollment?.runId ?? crypto.randomUUID(), { market: settings, target: life ? 0 : target, age }, game.account);
+  const next = { ...chapter, ...(life ? { facts: [] } : {}),
+    ...(enrollment && { verification: { token: enrollment.token, seq: 0 } }), play: playState(game) };
   return { game, next, market };
 }
 
@@ -632,9 +638,8 @@ export async function beginChapter(name: string, previous: ChapterCursor | null,
 }
 
 export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
-  const { next, market } = firstChapter(name, true);
-  const enrollment = await enrollLife();
-  const intro = { ...next, ...(enrollment && { runId: enrollment.runId, verification: { token: enrollment.token, seq: 0 } }), phase: 'prologue' as const };
+  const { next, market } = firstChapter(name, true, await enrollLife());
+  const intro = { ...next, phase: 'prologue' as const };
   const saved = await saveChapter(previous, intro, previous !== null);
   return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;
 }

@@ -77,6 +77,7 @@ export interface WorldOptions<S, N> {
   calendar?: Calendar;
   events?: EventSource<S, N>;
   balance?: DayContext['balance'];
+  seededMoodScale?: (day: number) => number;
 }
 
 export class World<S = null, N = never> {
@@ -84,6 +85,7 @@ export class World<S = null, N = never> {
   readonly stocks: StockDef[];
   readonly calendar: Calendar;
   private readonly events: EventSource<S, N>;
+  private readonly seededMoodScale: WorldOptions<S, N>['seededMoodScale'];
   private readonly balance: DayContext['balance'];
   /** n번째 거래일 아침 상태 (계산했거나 미리 받아 둔 날만) */
   private readonly starts = new Map<number, DayStart<S>>();
@@ -97,6 +99,7 @@ export class World<S = null, N = never> {
     this.calendar = opts.calendar ?? new Calendar(TIME.startDate, HOLIDAYS);
     this.events = (opts.events ?? NO_EVENTS) as EventSource<S, N>;
     this.balance = opts.balance;
+    this.seededMoodScale = opts.seededMoodScale;
     this.starts.set(0, { market: initialMarketState(this.listedOn(this.calendar.dateOf(0))), story: this.events.initial() });
   }
 
@@ -137,7 +140,7 @@ export class World<S = null, N = never> {
     const hit = this.recent.get(n);
     if (hit) return hit;
     this.reach(n);
-    const result = this.runDay(n, false);
+    const result = this.runDay(n, !!this.seededMoodScale);
     this.recent.set(n, result);
     if (this.recent.size > 8) this.recent.delete(this.recent.keys().next().value!);
     return result;
@@ -193,7 +196,7 @@ export class World<S = null, N = never> {
       closedDays: n === 0 ? -1 : closed.length,
       stocks: listed,
       impulses: plan.impulses,
-      balance: this.balance,
+      balance: this.balance && this.seededMoodScale ? { ...this.balance, seededMarketMoodScale: this.seededMoodScale(n) } : this.balance,
     });
     const news = this.events.afterDay ? this.events.afterDay(story, ctx, md, start.market, plan.news) : plan.news;
     this.rememberDailyPrices(n, md.stocks);

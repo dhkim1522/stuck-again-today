@@ -41,4 +41,5 @@ export type LifeInput =
 export interface LifeEnrollment {
   runId: string;
   token: string;
+  runSeed: string;
 }

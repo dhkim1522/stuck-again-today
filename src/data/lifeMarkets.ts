@@ -1,3 +1,7 @@
+import { planLifeRegimes } from '../engine/lifeRegimePlan.ts';
+import { hashKey } from '../engine/rng.ts';
+import { SEEDED_LAYER_INTERVAL } from './seededMarketSampling.ts';
+import { REGIME_TIMING } from './lifeRegimes.ts';
 import { ARRIVAL_TEST_MARKET } from './chapterMarkets.ts';
 import { RECOVERY_STOCK_MOOD_HALF_LIFE } from './chapterVolatility.ts';
 import { FIRST_CHAPTER } from './firstChapter.ts';
@@ -92,18 +96,59 @@ export const lifeMarketSequences = [
   previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets,
 ];
 
+const seededPrefix = 'life-v1:';
+const seededPattern = /^life-v1:([0-9a-f]{32}):([1-5])$/;
+const seededCache = new Map<string, ReturnType<typeof seriesProfileFor>[]>();
+
+function seededProfiles(runSeed: string) {
+  if (!/^[0-9a-f]{32}$/.test(runSeed)) throw new RangeError('Invalid life market seed');
+  const cached = seededCache.get(runSeed);
+  if (cached) return cached;
+
+  const chapters = planLifeRegimes(runSeed, lifeMarketDates);
+  const profiles = chapters.map((chapter, i) => {
+    const { startDate, entryDate } = lifeMarketDates[i]!;
+    const seed = seededPrefix + runSeed + ':' + (i + 1);
+    const events = { ...chapter, stockMoodHalfLife: RECOVERY_STOCK_MOOD_HALF_LIFE };
+    // 재사용하는 시장 자료의 지문은 정적으로 계산되어 있다. 요청마다 전체 종목·기사 원문을 다시 해시하지 않는다.
+    const payload = JSON.stringify([seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, events, REGIME_TIMING, SEEDED_LAYER_INTERVAL]);
+    const digest = [0, 1, 2, 3].map(n => hashKey('life-v1', n, payload).toString(16).padStart(8, '0')).join('');
+    return { market: { seed, startDate, entryDate, dataVersion: 'life-v1-' + digest }, events };
+  });
+  if (seededCache.size >= 8) seededCache.delete(seededCache.keys().next().value!);
+  seededCache.set(runSeed, profiles);
+  return profiles;
+}
+
+export function seededLifeMarkets(runSeed: string): ChapterMarket[] {
+  return seededProfiles(runSeed).map(({ market }) => ({ ...market }));
+}
+
+function seededProfile(market: ChapterMarket) {
+  const match = seededPattern.exec(market.seed);
+  if (!match) return;
+  const profile = seededProfiles(match[1]!)[Number(match[2]) - 1]!;
+  if (sameMarketWorld(profile.market, market)) return profile;
+}
+
+export function isSeededLifeMarket(market: ChapterMarket): boolean {
+  const profile = seededProfile(market);
+  return !!profile && sameMarket(profile.market, market);
+}
+
 /** 새 경제 규칙은 이 시장에서 시작한 판에만 적용한다. */
 export function isRecoveryLifeMarket(market: ChapterMarket): boolean {
-  return recoveryLifeMarkets.some(known => sameMarketWorld(market, known));
+  return !!seededProfile(market) || recoveryLifeMarkets.some(known => sameMarketWorld(market, known));
 }
 
 /** 자료 생성은 같은 세계의 다른 진입일도 열 수 있다. */
 export function lifeMarketSeriesEvents(market: ChapterMarket): LifeMarketSeriesEvents | undefined {
-  return allSeriesProfiles.find(({ market: known }) => sameMarketWorld(market, known))?.events;
+  return seededProfile(market)?.events ?? allSeriesProfiles.find(({ market: known }) => sameMarketWorld(market, known))?.events;
 }
 
 /** 이미 시작한 판은 다음 나이에서도 시작할 때의 시장 규격을 쓴다. */
 export function nextLifeMarket(current: ChapterMarket, chapter: number): ChapterMarket | undefined {
+  if (isSeededLifeMarket(current)) return seededLifeMarkets(current.seed.split(':')[1]!)[chapter];
   for (const markets of lifeMarketSequences) {
     if (markets.some(known => sameMarket(current, known))) return markets[chapter];
   }

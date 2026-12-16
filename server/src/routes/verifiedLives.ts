@@ -1,13 +1,14 @@
-import { lifeMarkets } from '../../../src/data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarkets } from '../../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../../src/data/lifeCards.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../../src/data/lifeStoryBundle.ts';
 import { TIME } from '../../../src/data/time.ts';
+import { openChapterMarket } from '../../../src/engine/chapterMarket.ts';
 import { compareTime } from '../../../src/engine/clock.ts';
 import type { ChapterMarket } from '../../../src/engine/chapterProgress.ts';
 import { LIFE_RULESET, type LifeInput } from '../../../src/engine/lifeVerification.ts';
 import { sync } from '../../../src/engine/player.ts';
 import { requireMember, userOf } from '../auth.ts';
-import { newToken, tokenHash } from '../crypto.ts';
+import { hex, randomBytes, newToken, tokenHash } from '../crypto.ts';
 import { bearer, fail, HttpError, json, readJson, type Ctx, type RegisterRoute } from '../http.ts';
 import { currentMarketManifest, decodeDay, marketPath, RecordedWorld, verifiedMarketManifests, type RecordedDay } from '../lifeMarket.ts';
 import { applyLifeInput, checkClock, freshLife, validInput, verifiedLifeDeadline, type VerifiedLife } from '../verifiedLife.ts';
@@ -43,6 +44,16 @@ function enabled(c: Ctx) {
 
 const dayCache = new Map<string, RecordedDay>();
 const worlds = new Map<string, RecordedWorld>();
+// The account and market checkpoints always come from D1. Retain only a short
+// window of deterministic quotes, so repeated orders can share the same bars.
+let lastGenerated: { version: string; first: number; world: ReturnType<typeof openChapterMarket>['world'] } | undefined;
+function generatedWorld(market: ChapterMarket, day: number) {
+  if (!lastGenerated || lastGenerated.version !== market.dataVersion ||
+      day < lastGenerated.first || day > lastGenerated.first + 2) {
+    lastGenerated = { version: market.dataVersion, first: day, world: openChapterMarket(market).world };
+  }
+  return lastGenerated.world;
+}
 async function loadDays(c: Ctx, market: ChapterMarket, from: number, to: number) {
   let world = worlds.get(market.dataVersion);
   if (!world) {
@@ -149,14 +160,19 @@ export function registerVerifiedLives(on: RegisterRoute) {
   on('POST', '/api/life-runs', async c => {
     enabled(c);
     const body = await readJson(c.req, 512);
-    const enrollment = enrollableMarketVersions.get(JSON.stringify(body.marketVersions));
-    if (!sameKeys(body, ['ruleset', 'marketVersions']) || body.ruleset !== LIFE_RULESET || !enrollment) return fail(400, 'bad-request');
+    if (body.ruleset !== LIFE_RULESET) return fail(400, 'bad-request');
+    const seeded = sameKeys(body, ['ruleset', 'marketGenerator']) && body.marketGenerator === 'seeded-v1';
+    const runSeed = seeded ? hex(randomBytes(16)) : undefined;
+    const enrollment = runSeed ? { manifest: currentMarketManifest, markets: seededLifeMarkets(runSeed) } :
+      sameKeys(body, ['ruleset', 'marketVersions']) && enrollableMarketVersions.get(JSON.stringify(body.marketVersions));
+    if (!enrollment) return fail(400, 'bad-request');
     const runId = crypto.randomUUID();
     const token = newToken();
     const state = freshLife(1, undefined, enrollment.markets[0]!);
+    state.runSeed = runSeed;
     await c.db.prepare('INSERT INTO verified_lives(id,token_hash,ruleset,markets,state,created_at) VALUES(?,?,?,?,?,?)')
       .bind(runId, await tokenHash(token), LIFE_RULESET, enrollment.manifest, JSON.stringify(state), c.now).run();
-    return json({ runId, token, ruleset: LIFE_RULESET }, 201);
+    return json({ runId, token, ruleset: LIFE_RULESET, runSeed }, 201);
   });
 
   on('POST', '/api/life-runs/:run/inputs', async (c, [id]) => {
@@ -177,11 +193,11 @@ export function registerVerifiedLives(on: RegisterRoute) {
       if (prior !== encoded) return fail(409, 'conflict');
       return json({ seq, finalNetWorth: row.final_net_worth });
     }
-    const markets = verifiedMarketManifests.get(row.markets);
+    let run: VerifiedLife = JSON.parse(row.state);
+    const markets = run.runSeed ? seededLifeMarkets(run.runSeed) : verifiedMarketManifests.get(row.markets);
     const market = markets?.[chapter - 1];
     if (seq !== row.seq + 1 || row.final_net_worth !== null || row.ruleset !== LIFE_RULESET ||
       !markets || !market || (row.pending !== null && row.pending !== encoded)) return fail(409, 'conflict');
-    let run: VerifiedLife = JSON.parse(row.state);
     if (run.chapter !== chapter) return fail(409, 'conflict');
     if (chapter > 1 && !run.dinnerEvidenceChecked) {
       if (!run.stories.includes(COWORKER_DINNER_ATTENDED)) {
@@ -218,9 +234,22 @@ export function registerVerifiedLives(on: RegisterRoute) {
     const preOpenStop = !partial && input.kind === 'dailyStop' && at.minute < TIME.preOpen + 1;
     const firstFile = Math.max(0, from.day - Number(preOpenTrade || preOpenStop));
     const lastFile = input.kind === 'start' || input.kind === 'clockUpgrade' ? firstFile - 1 : Math.min(endDay, from.day + Number(crossesMidnight));
-    const loaded = await loadDays(c, market, firstFile, lastFile);
-    // No awaits while using this view. Concurrent requests retain their own day references.
-    const world = loaded.world.use(loaded.records);
+    const generated = run.runSeed ? generatedWorld(market, from.day) : undefined;
+    if (generated) {
+      generated.addCheckpoints(run.marketCheckpoints ?? []);
+      const cursor = run.marketCheckpoints?.at(-1)?.day ?? 0;
+      // Warm the entry history one trading day per retry. Persist server state only
+      // and pin the original input timestamp while other requests race or disconnect.
+      if (cursor < from.day && lastFile >= firstFile) {
+        run.marketCheckpoints = [generated.checkpoint(cursor), generated.checkpoint(cursor + 1)];
+        await c.db.prepare('UPDATE verified_lives SET state=?,pending=?,pending_at=?,revision=revision+1 WHERE id=? AND revision=?')
+          .bind(JSON.stringify(run), encoded, received, id, row.revision).run();
+        return json({ retry: true }, 202);
+      }
+    }
+    const loaded = generated ? undefined : await loadDays(c, market, firstFile, lastFile);
+    // No awaits while using the shared view of a recorded market.
+    const world = generated ?? loaded!.world.use(loaded!.records);
     try {
       if (partial) sync(run.account, world, { day: last, minute: TIME.wakeMinute });
       else run = applyLifeInput(run, input, world, received, markets);
@@ -230,6 +259,12 @@ export function registerVerifiedLives(on: RegisterRoute) {
           .bind(id, row.revision).run();
       }
       throw error;
+    }
+    if (generated && run.chapter === chapter && lastFile >= firstFile &&
+        run.marketCheckpoints?.at(-1)?.day !== run.account.at.day) {
+      const day = run.account.at.day;
+      const days = day === 0 ? [0] : [day - 1, day];
+      run.marketCheckpoints = days.map(d => generated.checkpoint(d));
     }
     const complete = run.phase === 'complete';
     const commit = await c.db.prepare(`UPDATE verified_lives SET state=?,seq=?,revision=revision+1,

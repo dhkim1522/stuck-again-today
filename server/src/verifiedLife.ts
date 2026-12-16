@@ -15,6 +15,8 @@ import { STOCKS } from '../../src/data/stocks.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
+import type { EventState } from '../../src/engine/events.ts';
+import type { Checkpoint } from '../../src/engine/world.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
@@ -31,6 +33,9 @@ import { RecordedWorld } from './lifeMarket.ts';
 const reject = (): never => fail(422, 'bad-request');
 
 export interface VerifiedLife {
+  /** Server-issued identity and morning states are committed with the verified account revision. */
+  runSeed?: string;
+  marketCheckpoints?: Checkpoint<EventState>[];
   chapter: number;
   phase: 'ready' | 'playing' | 'complete';
   account: Account;
@@ -60,7 +65,7 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
-  return { chapter, account, stories: previous ? [...previous.stories] : [], dinnerEvidenceChecked: previous?.dinnerEvidenceChecked ?? (!previous ? true : undefined),
+  return { chapter, account, runSeed: previous?.runSeed, stories: previous ? [...previous.stories] : [], dinnerEvidenceChecked: previous?.dinnerEvidenceChecked ?? (!previous ? true : undefined),
     ownedWardrobe: previous?.ownedWardrobe && [...previous.ownedWardrobe],
     phase: 'ready', real: 0, msPerMinute: previous?.msPerMinute,
     clock: { day: start, minute: TIME.wakeMinute }, speed: previous?.speed ?? 1 };

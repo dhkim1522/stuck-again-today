@@ -41,3 +41,7 @@
 stocksqa 검수 통과. 후보 빌드에서 [320px 종목](../../docs/screens/game-2.0/stocks-and-agenda/verified/320-first.png), [390px 보유](../../docs/screens/game-2.0/stocks-and-agenda/verified/390-hold-empty.png), [관심](../../docs/screens/game-2.0/stocks-and-agenda/verified/320-watch-empty.png)과 [뉴스](../../docs/screens/game-2.0/stocks-and-agenda/verified/390-news.png)를 직접 열었다. 두 폭에서 첫 진입, 종목 보기 두 경로, 접기와 이어하기, 상세 유지에 성공했다. 기본·선택 탭과 업종 선택은 Phone·StockList에서 UiChrome의 TabButton·CompactFilterButton을 쓴다. [키보드 초점](../../docs/screens/game-2.0/stocks-and-agenda/verified/320-keyboard.png)과 비활성 매도 스타일이 두 진입에서 일치했다.
 
 NewsTab·StockDetail의 ArticleRow와 일정의 AnnouncementArticle → ArticleRow는 article-row.css와 공통 console-ui.css를 쓴다. 3px 금색 초점과 행 스타일을 대조했다. 예정은 AnnouncementPending을 유지하고 일정 날짜와 배치 이외에 새로운 내부 스타일 차이는 없다. 첫날 뉴스와 빈 일정, 금요일 공시의 자정 이후 뉴스 복귀를 확인했다. 소리는 기존 체결과 자동 속보 재생 경로를 확인했다. 음소거된 자동 검사 환경에서 실제 청감은 검증하지 않았다.
+
+## 시각 차이
+
+[PR #280](https://github.com/dhkim1522/stuck-again-today/pull/280)에 기록한 [기기별 탭 비교](stocks-visual-diff.md)를 적용했다. macOS와 Linux의 108쌍에서 각각 320px와 390px 기본·확대의 하단 왼쪽과 가운데 탭에만 의도한 차이가 있었다. [검사 경로](stocks-visual-approval.md)와 두 빌드의 PNG를 함께 확인했다. 제품 변경에서 사용한 여덟 건의 일회성 승인 항목을 제거한다.

@@ -40,7 +40,7 @@ const type = async (sel, text) => {
   await sleep(400);
 };
 const enter = async () => {
-  await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
   await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await sleep(500);
 };
@@ -120,14 +120,37 @@ await game('1830-d8-hold');
 const clock2 = await c.eval(`document.querySelector('.clock .crow').innerText.replace(/\\s+/g,' ')`);
 check(clock2 === '18:30 퇴근길', '퇴근길도 4자 안 (출근길 지하철 → 출근길처럼 줄임)', clock2);
 
+// 건우는 2시간 5분 전, 윤재는 어제 22:40에 접속했다.
+for (const [hour, minute, expectedOrder] of [
+  [0, 15, '은빈,윤재,건우,정환'],
+  [14, 0, '은빈,건우,윤재,정환'],
+]) {
+  // Date.now()와 새 Date()가 같은 기준으로 어제와 몇 시간 전을 계산하게 한다.
+  const { identifier } = await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    const BrowserDate = Date;
+    const now = new BrowserDate(2026, 0, 14, ${hour}, ${minute}).getTime();
+    BrowserDate.now = () => now;
+    globalThis.Date = new Proxy(BrowserDate, {
+      apply: () => new BrowserDate(now).toString(),
+      construct: (target, args, newTarget) => Reflect.construct(target, args.length ? args : [now], newTarget),
+    });
+  })()` });
+  try {
+    await game(`${T}-fr`);
+    const order = await c.eval(`[...document.querySelectorAll('.fw-sc .fw-row')].slice(1).map(e=>e.querySelector('.n span').textContent)`);
+    const time = [hour, minute].map((part) => String(part).padStart(2, '0')).join(':');
+    check(order.join() === expectedOrder, `순서: 접속 중 → 최근 접속 → 비공개 (${time})`, order.join());
+  } finally {
+    await c.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
+}
+
 // ── 진짜 누름: 열고 닫기, 목록 → 상세 → 메시지 ──
 await game(T);
 await click('.row2 .hbtn:nth-child(2)');
 await sleep(700);
 check((await has('.fw')) && (await c.eval(`document.querySelector('.row2 .hbtn:nth-child(2)').getAttribute('aria-pressed')`)) === 'true', '친구 아이콘을 누르면 친구 창, 아이콘은 눌린 모양');
 check((await count('.fw-sc .fw-row')) === 5, '목록: 내 줄 + 친구 넷');
-const order = await c.eval(`[...document.querySelectorAll('.fw-sc .fw-row')].slice(1).map(e=>e.querySelector('.n span').textContent)`);
-check(order.join() === '은빈,건우,윤재,정환', '순서: 접속 중 → 최근 접속 → 비공개', order.join());
 check(!(await c.eval(`${row('정환')}.innerText.includes('원')`)) && (await c.eval(`${row('정환')}.innerText.includes('비공개')`)), '비공개 친구는 이름과 "비공개"만 (금액 없음)');
 check(!(await has('.nb-tabs')), '수첩은 닫혀 있다 (셋 중 하나만)');
 await c.eval(`${row('은빈')}.click()`);
@@ -206,11 +229,17 @@ check(tabs === '가계부,목표,일기,도감', '수첩 칸은 넷 (친구 칸 
 
 // ── 새 메시지 알림 한 줄 → 그 대화로 ──
 await game(`${T}-msg`, 1000);
-await sleep(2500);
-check((await txt('.alert')).includes('은빈: 나 또 물렸어'), '게임을 켜 둔 동안 새 메시지가 오면 위쪽 알림 한 줄 "은빈: 나 또 물렸어"', await txt('.alert'));
-await click('.alert');
+const messageAlert = '.alert[aria-label="친구 · 은빈: 나 또 물렸어 보기"]';
+const alertDeadline = Date.now() + 8000;
+while (!(await has(messageAlert)) && Date.now() < alertDeadline) await sleep(100);
+const alertTitle = await txt('.alert .ttl-line');
+if (check(alertTitle === '은빈: 나 또 물렸어', '게임을 켜 둔 동안 새 메시지가 오면 위쪽 알림 한 줄 "은빈: 나 또 물렸어"', alertTitle)) {
+  await click(messageAlert);
+}
 await sleep(900);
-check((await has('.fw-d')) && (await txt('.fw-dname')).includes('은빈') && (await txt('.fw-thread')).includes('나 또 물렸어'), '알림을 누르면 은빈과의 대화');
+const friendTitle = await txt('.fw-head.detail .ui-header-title > span:last-child');
+const received = await txt('.fw-thread .fw-msg.them:last-child .bub');
+check((await has('.fw-d')) && friendTitle === '은빈' && received === '나 또 물렸어', '알림을 누르면 은빈과의 대화에 새 메시지가 보인다');
 
 // ── 진짜 누름: 초대장 → 복권 → 긁기 → 받기 → 가계부 ──
 await game(`${T}-fr-add`);
@@ -274,14 +303,25 @@ check((await has('.fw-add')) && (await c.eval(`document.activeElement?.getAttrib
 
 // ── 진짜 누름: 이어 하기 ──
 await game(`${T}-login`);
-await type('input[aria-label="비밀번호"]', 'wrongpass1');
-await c.clickExact('로그인');
+const loginForm = '.ac-modal[aria-label="로그인"] form';
+const submitLogin = async (password) => {
+  await type(`${loginForm} input[aria-label="비밀번호"]`, password);
+  return c.eval(`(() => {
+    const form = document.querySelector(${JSON.stringify(loginForm)});
+    const submit = form.querySelector('button[type="submit"]:enabled');
+    if (!submit || submit.textContent.trim() !== '로그인'
+      || form.querySelector('input[aria-label="아이디"]').value !== 'donghyun'
+      || form.querySelector('input[aria-label="비밀번호"]').value !== ${JSON.stringify(password)}) return false;
+    submit.click();
+    return true;
+  })()`);
+};
+const wrongSubmitted = await submitLogin('wrongpass1');
 await sleep(500);
-check((await txt('.ac-modal')).includes('아이디나 비밀번호가 달라요'), '틀린 비밀번호면 "아이디나 비밀번호가 달라요"');
-await type('input[aria-label="비밀번호"]', 'mulyeotda1');
-await c.clickExact('로그인');
+check(wrongSubmitted && (await txt(`${loginForm} .ac-warn`)) === '아이디나 비밀번호가 달라요', '틀린 비밀번호면 "아이디나 비밀번호가 달라요"');
+const correctSubmitted = await submitLogin('mulyeotda1');
 await sleep(900);
-check(!(await has('.ac-modal')) && (await count('.fw-sc .fw-row')) === 5, '맞으면 친구 목록 (친구 넷)');
+check(correctSubmitted && !(await has('.ac-modal')) && (await count('.fw-sc .fw-row')) === 5, '맞으면 친구 목록 (친구 넷)');
 
 // ── 친구 시작 카드 → 종목 보기 (그대로) ──
 await game('2035-d3-friend-join');

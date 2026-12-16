@@ -1,5 +1,5 @@
 name: Repository policy
-run-name: "${{ github.event_name == 'push' && format('Policy main {0}', github.sha) || github.event.pull_request.draft && format('Policy draft PR #{0}', github.event.pull_request.number) || format('Policy PR #{0}', github.event.pull_request.number) }}"
+run-name: "${{ github.event_name == 'push' && format('Policy main {0}', github.sha) || github.event.action == 'edited' && !github.event.changes.base && format('Policy evidence PR #{0}', github.event.pull_request.number) || github.event.pull_request.draft && format('Policy draft PR #{0}', github.event.pull_request.number) || format('Policy PR #{0}', github.event.pull_request.number) }}"
 
 on:
   pull_request:
@@ -112,7 +112,7 @@ jobs:
   repository-tests:
     name: "${{ github.event.pull_request.draft && 'Repository draft tests' || 'Repository tests' }}"
     needs: pull-request-policy
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.pull-request-policy.result == 'success') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || (needs.pull-request-policy.result == 'success' && !(github.event.action == 'edited' && !github.event.changes.base))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -133,32 +133,21 @@ jobs:
       - name: Identify the test scope
         id: scope
         run: |
-          changed() {
-            local status=0
-            git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- "$@" || status=$?
-            case "$status" in
-              0) echo false ;;
-              1) echo true ;;
-              *) return "$status" ;;
-            esac
-          }
-
-          code=$(changed . ':(exclude)handoff/**' ':(exclude,glob)**/*.md')
-          server_flow=$(changed server src/engine src/data ':(exclude,glob)**/*.md')
-          server_checks=$code
-          if [[ "$MODE" == draft ]]; then
-            server_checks=$(changed server src/engine src/data src/net src/ui/Account.tsx src/ui/SaveRecords.tsx src/ui/chapterAccount.ts src/ui/socialServer.ts ':(exclude,glob)**/*.md')
-          fi
-          {
-            echo "code=$code"
-            echo "server_checks=$server_checks"
-            echo "server_flow=$server_flow"
-          } >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/ci-scope"
+          git archive "$BASE_SHA" scripts/policy/ci-scope.mjs | tar -x -C "$RUNNER_TEMP/ci-scope"
+          node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Assert the repository plan is explicit
+        env:
+          CODE_REQUIRED: ${{ steps.scope.outputs.code }}
+          FLOW_REQUIRED: ${{ steps.scope.outputs.server_flow }}
+        run: |
+          [[ "$CODE_REQUIRED" == true || "$CODE_REQUIRED" == false ]]
+          [[ "$FLOW_REQUIRED" == true || "$FLOW_REQUIRED" == false ]]
       - name: Install locked dependencies
         if: steps.scope.outputs.code == 'true'
         run: npm ci --ignore-scripts
       - name: Install locked server dependencies
-        if: steps.scope.outputs.server_checks == 'true'
+        if: steps.scope.outputs.server_flow == 'true' || (env.MODE != 'draft' && steps.scope.outputs.code == 'true')
         run: npm --prefix server ci --ignore-scripts
       - name: Run application type and static checks
         id: static
@@ -178,7 +167,7 @@ jobs:
         run: npm test
       - name: Run server type and unit checks
         id: server
-        if: steps.scope.outputs.server_checks == 'true'
+        if: steps.scope.outputs.server_flow == 'true' || (env.MODE != 'draft' && steps.scope.outputs.code == 'true')
         run: |
           npm --prefix server run typecheck
           npm --prefix server test
@@ -200,7 +189,7 @@ jobs:
             printf '### Repository checks (%s)\n\n' "$MODE"
             printf 'Base `%s` · Head `%s`\n\n' "$BASE_SHA" "$HEAD_SHA"
             if [[ "$CODE" == false ]]; then
-              echo 'Only Markdown or handoff documentation changed.'
+              echo 'Trusted policy confirmed an operational record-only change.'
             fi
             printf -- '- Types, UI standards, and policy tests: %s\n' "$STATIC"
             printf -- '- Related application tests: %s\n- Full application tests: %s\n' "$RELATED" "$FULL"

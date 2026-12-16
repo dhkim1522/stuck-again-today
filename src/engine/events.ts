@@ -157,6 +157,7 @@ export function createEventSource(
   balanced = false,
   schedule: readonly ScheduledEventStart[] = [],
   sectorOutlook?: (day: number, sector: SectorId) => number,
+  reservedForDelisting?: (day: number, stock: string) => boolean,
 ): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
   const groupOf = (id: string) => byId.get(id)?.group ?? id;
@@ -359,7 +360,8 @@ export function createEventSource(
               const eligibleFor = (t: EventTemplate) =>
                 t.solo && busy.some((s) => groupOf(s.template) === (t.group ?? t.id))
                   ? []
-                  : ctx.stocks.filter((s) => !holders.has(s.id) && !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
+                  : ctx.stocks.filter((s) => !holders.has(s.id) && !reservedForDelisting?.(ctx.day, s.id) &&
+                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
               // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지).
               // 다시 뽑은 이벤트도 그 이벤트의 조건으로 고른 종목에만 붙는다(tpl과 eligible이 늘 함께 바뀐다)
               let eligible = eligibleFor(tpl);

@@ -18,7 +18,7 @@ export function shareholderEligible(account: Pick<Account, 'holdings' | 'ledger'
     if (compareTime(entry, cutoff) < 0) break;
     if (entry.stock !== SHAREHOLDER_STOCK || !entry.qty) continue;
     if (entry.kind === 'buy' || entry.kind === 'gift') qty -= entry.qty;
-    if (entry.kind === 'sell') qty += entry.qty;
+    if (entry.kind === 'sell' || entry.kind === 'delisting') qty += entry.qty;
   }
   return qty >= 1;
 }
@@ -41,7 +41,7 @@ const disclosures: Record<string, { stage: string; stock: string; minute: number
 export function matchesShareholderMarket(seed: string, disclosureDate: string): boolean {
   const year = disclosureDate.slice(0, 4);
   const chapter = year === '2032' ? '2' : year === '2042' ? '3' : undefined;
-  return seed === 'life-' + year || (chapter !== undefined && /^life-v1:[0-9a-f]{32}:([23])$/.exec(seed)?.[1] === chapter);
+  return seed === 'life-' + year || (chapter !== undefined && /^life-v[12]:[0-9a-f]{32}:([23])$/.exec(seed)?.[1] === chapter);
 }
 
 /** Public disclosures share the chapter clock while leaving the market simulation and its saved data intact. */

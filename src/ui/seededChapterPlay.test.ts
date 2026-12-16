@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_WARDROBE } from '../data/characterAppearance.ts';
-import { firstMarket, lifeMarkets, recoveryLifeMarkets, seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { firstMarket, lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
 import { COMPARISON_STOCK, SHAREHOLDER_STOCK, SHAREHOLDER_TEMPLATE, shareholderDates } from '../data/shareholderStory.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { chapterCursor, createChapterProgress, restoreChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
+import { delistedAt } from '../engine/delisting.ts';
 import { chapterDayNews } from '../engine/shareholderStory.ts';
 import { enrollLife } from '../net/lifeVerification.ts';
 import { loadChapterMarketFiles } from './chapterMarketFiles.ts';
@@ -31,7 +32,7 @@ const { newGame, playState } = await import('./game.ts');
 
 const runSeed = '0123456789abcdef0123456789abcdef';
 const enrollment = { runId: '72cc2df0-2e2a-4c8c-b3ef-75cb243262a3', token: 'a'.repeat(43), runSeed };
-const markets = seededLifeMarkets(runSeed);
+const markets = seededLifeMarketsV2(runSeed);
 const onProblem = vi.fn();
 
 beforeEach(() => {
@@ -87,11 +88,11 @@ it('서버 시드로 저장하고 첫 기사와 매수 단가를 복원한 뒤 �
 it('서버 연결이 없으면 매번 독립된 로컬 생성 시장을 사용하고 구판은 고정 시장을 사용한다', async () => {
   const first = await beginChapterIntro('로컬 판', null, onProblem);
   if (!first.ok) throw new Error(first.reason);
-  expect(first.stage.progress.market.seed).toMatch(/^life-v1:[0-9a-f]{32}:1$/);
+  expect(first.stage.progress.market.seed).toMatch(/^life-v2:[0-9a-f]{32}:1$/);
   expect(first.stage.progress.verification).toBeUndefined();
   const other = await beginChapter('다른 로컬 판', chapterCursor(first.stage.progress), onProblem, true);
   if (!other.ok) throw new Error(other.reason);
-  expect(other.session.game.world.seed).toMatch(/^life-v1:[0-9a-f]{32}:1$/);
+  expect(other.session.game.world.seed).toMatch(/^life-v2:[0-9a-f]{32}:1$/);
   expect(other.session.game.world.seed).not.toBe(first.stage.progress.market.seed);
   expect(store.current?.verification).toBeUndefined();
 
@@ -101,26 +102,29 @@ it('서버 연결이 없으면 매번 독립된 로컬 생성 시장을 사용�
   expect(store.current?.market).toEqual(firstMarket);
 });
 
-it.each([{ sequence: lifeMarkets }, { sequence: recoveryLifeMarkets }])('이전 고정 시세 저장과 다음 장을 처음 시장 계열로 계속 연다', async ({ sequence }) => {
-  const market = sequence[0]!;
-  const { world, entryDay } = openChapterMarket(market);
-  const game = newGame('이전 판', market.entryDate, world);
-  game.account.lifeEventAge = 29;
-  const saved = createChapterProgress('old-save', { age: 29, target: 0, market }, game.account);
-  store.current = Object.assign(saved, { facts: [], play: playState(game) });
-  const resumed = await resumeChapterStage(onProblem, undefined, true);
-  if (!resumed.ok || resumed.stage?.phase !== 'playing') throw new Error('이전 판 불러오기 실패');
-  expect(firstDayRumor(resumed.stage.game)?.item).toMatchObject({ stock: 'mirae-chips', template: 'memory-supply' });
-  expect(resumed.stage.game.world.price('mirae-chips', { day: entryDay, minute: 570 }))
-    .toBe(world.price('mirae-chips', { day: entryDay, minute: 570 }));
-  resumed.stage.game.clock.game = { ...resumed.stage.game.life!.deadline };
-  resumed.stage.game.clock.real = Date.now();
-  const settled = await resumed.stage.advance();
-  if (!settled.ok) throw new Error(settled.reason);
-  const arrival = await enterNextAge(settled.stage);
-  if (!arrival.ok) throw new Error(arrival.reason);
-  expect(arrival.stage.progress.market).toEqual(sequence[1]);
-});
+it.each([lifeMarkets, recoveryLifeMarkets, seededLifeMarkets(runSeed)].map(sequence => ({ sequence })))(
+  '이전 고정·생성 시세 저장과 다음 장을 처음 시장 계열로 계속 연다', async ({ sequence }) => {
+    const market = sequence[0]!;
+    const { world, entryDay } = openChapterMarket(market);
+    const game = newGame('이전 판', market.entryDate, world);
+    game.account.lifeEventAge = 29;
+    const saved = createChapterProgress('old-save', { age: 29, target: 0, market }, game.account);
+    store.current = Object.assign(saved, { facts: [], play: playState(game) });
+    const resumed = await resumeChapterStage(onProblem, undefined, true);
+    if (!resumed.ok || resumed.stage?.phase !== 'playing') throw new Error('이전 판 불러오기 실패');
+    const expectedRumor = firstDayRumor(game);
+    expect(expectedRumor).toBeDefined();
+    expect(firstDayRumor(resumed.stage.game)).toEqual(expectedRumor);
+    expect(resumed.stage.game.world.price('mirae-chips', { day: entryDay, minute: 570 }))
+      .toBe(world.price('mirae-chips', { day: entryDay, minute: 570 }));
+    resumed.stage.game.clock.game = { ...resumed.stage.game.life!.deadline };
+    resumed.stage.game.clock.real = Date.now();
+    const settled = await resumed.stage.advance();
+    if (!settled.ok) throw new Error(settled.reason);
+    const arrival = await enterNextAge(settled.stage);
+    if (!arrival.ok) throw new Error(arrival.reason);
+    expect(arrival.stage.progress.market).toEqual(sequence[1]);
+  });
 
 it('버전이 손상된 생성 시장은 이어하기에서 거부한다', () => {
   expect(() => loadChapterMarketFiles({ ...markets[0]!, dataVersion: 'unknown' })).toThrow('Unsupported market');
@@ -145,4 +149,48 @@ it('생성 35·45세 시장에서도 공개 시간과 주주 공시 일정이 �
   const next = openChapterMarket(markets[2]!).world;
   const comparison = chapterDayNews(next, next.calendar.indexOf(shareholderDates.comparison.date));
   expect(comparison).toContainEqual(expect.objectContaining({ id: `${SHAREHOLDER_TEMPLATE}:comparison`, stock: COMPARISON_STOCK }));
+});
+
+it('거래 종료 전 저장을 이어 열고 시간 점프 후 장부와 다음 장에 정산 결과를 남긴다', async () => {
+  vi.mocked(enrollLife).mockResolvedValue({ ...enrollment, runSeed: '00000000000000000000000000000009' });
+  const intro = await beginChapterIntro('상장폐지 이어 하기', null, onProblem);
+  if (!intro.ok) throw new Error(intro.reason);
+  const appearance = await intro.stage.finishPrologue();
+  if (!appearance.ok) throw new Error(appearance.reason);
+  const started = await appearance.stage.start(DEFAULT_WARDROBE);
+  if (!started.ok) throw new Error(started.reason);
+  const game = started.session.game;
+  const stock = 'audition-king';
+  const exit = delistedAt(game.world.seed, stock)!;
+  const last = { ...exit, minute: exit.minute - 1 };
+  game.clock.game = last;
+  game.clock.real = Date.now();
+  const trade = await game.commands!.trade({ side: 'buy', stock, qty: 2, pay: 'cash', at: last });
+  if (!trade?.ok) throw new Error('마지막 매수 실패');
+
+  const loaded = await resumeChapterStage(onProblem, undefined, true);
+  if (!loaded.ok || loaded.stage?.phase !== 'playing') throw new Error('거래 직후 이어 하기 실패');
+  expect(loaded.stage.game.account.holdings[stock]).toEqual({ qty: 2, avg: trade.price });
+  loaded.stage.game.clock.game = { day: exit.day + 1, minute: 421 };
+  loaded.stage.game.clock.real = Date.now();
+  expect(await loaded.stage.flush()).toBe(true);
+
+  const after = await resumeChapterStage(onProblem, undefined, true);
+  if (!after.ok || after.stage?.phase !== 'playing') throw new Error('거래 종료 후 이어 하기 실패');
+  expect(after.stage.game.account.holdings[stock]).toBeUndefined();
+  expect(after.stage.game.account.ledger.filter(e => e.kind === 'delisting')).toEqual([
+    { ...exit, kind: 'delisting', stock, qty: 2, amount: 0, price: 0, pnl: -trade.amount },
+  ]);
+  after.stage.game.clock.game = after.stage.game.life!.deadline;
+  after.stage.game.clock.real = Date.now();
+  const settled = await after.stage.advance();
+  if (!settled.ok) throw new Error(settled.reason);
+  const finished = settled.stage.progress;
+  if (finished.phase !== 'choice') throw new Error('장 마감 저장 실패');
+  expect(finished.settlement.quote.sales).toEqual([]);
+  expect(settled.stage.progress.account.ledger.filter(e => e.kind === 'delisting')).toHaveLength(1);
+  const arrival = await enterNextAge(settled.stage);
+  if (!arrival.ok) throw new Error(arrival.reason);
+  expect(arrival.stage.progress.history[0]?.realized).toBe(-trade.amount);
+  expect(delistedAt(arrival.stage.world.seed, stock)).toEqual({ day: 0, minute: 420 });
 });

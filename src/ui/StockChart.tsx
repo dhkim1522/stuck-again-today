@@ -246,12 +246,13 @@ function drawChart(
   return columns;
 }
 
-function ChartPlot({ name, bars, interval, events, upToday }: {
+function ChartPlot({ name, bars, interval, events, upToday, delisted }: {
   name: string;
   bars: ChartBar[];
   interval: ChartInterval;
   events: ChartEvent[];
   upToday: boolean;
+  delisted?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const plot = useRef<ReturnType<typeof drawChart>>(null);
@@ -305,7 +306,7 @@ function ChartPlot({ name, bars, interval, events, upToday }: {
   const values: { label: string; spoken?: string; price: number }[] = !bar ? [] : interval === 1
     ? [
         ...(bar.previousClose !== undefined ? [{ label: '직전가', price: bar.previousClose }] : []),
-        { label: bar === last ? '현재가' : '선택가', price: bar.close },
+        { label: bar === last ? (delisted ? '종가' : '현재가') : '선택가', price: bar.close },
       ]
     : [
         { label: '시', spoken: '시가', price: bar.open },
@@ -387,13 +388,14 @@ function revealChartControl(control: HTMLElement) {
   else if (under < 0) scroll.scrollTop += Math.floor(under / scale);
 }
 
-export function StockChart({ name, id, t, world, events, upToday, covered }: {
+export function StockChart({ name, id, t, world, events, upToday, delisted, covered }: {
   name: string;
   id: string;
   t: GameTime;
   world: GameWorld;
   events: ChartEvent[];
   upToday: boolean;
+  delisted?: boolean;
   covered: boolean;
 }) {
   const [interval, setInterval] = useState<ChartInterval>(1);
@@ -445,7 +447,7 @@ export function StockChart({ name, id, t, world, events, upToday, covered }: {
         <h2>{title}</h2>
         <span>게임 시각 <time>{formatMinute(t.minute)}</time></span>
       </div>
-      <ChartPlot key={interval} name={name} bars={bars} interval={interval} events={intraday ? events : []} upToday={upToday} />
+      <ChartPlot key={interval} name={name} bars={bars} interval={interval} events={intraday ? events : []} upToday={upToday} delisted={delisted} />
       <div className="stock-chart-periods" role="group" aria-label="차트 간격"
         onBlur={event => {
           if (expanded && event.relatedTarget && !isMinuteControl(event.relatedTarget)) setExpanded(false);

@@ -312,6 +312,29 @@ describe('개별 기업의 장중 발표', () => {
     expect(intradayAnnouncementResult(world, account, result, { day: at.day + 2, minute: 420 })?.holding).toBeUndefined();
   });
 
+  it('상장폐지 정산 전후에 당시 발표의 보유 수량을 장부에서 복원한다', () => {
+    const account = firstAccount();
+    const result = articleOn(world, '2026-01-16', item => item.id === deliveryResultId);
+    const at = { day: result.day, minute: result.item.minute };
+    const buyAt = { day: at.day - 2, minute: 600 };
+    expect(buy(account, world, buyAt, delivery, 5, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
+    const { avg, qty } = account.holdings[delivery]!;
+    const exit = { day: at.day, minute: 1200 };
+    sync(account, world, exit);
+    account.ledger.push({ ...exit, stock: delivery, kind: 'delisting', qty, pnl: -qty * avg, price: 0, amount: 0 });
+    delete account.holdings[delivery];
+
+    expect(intradayAnnouncementResult(world, account, result, exit)?.holding).toEqual({ qty, avg });
+    const alreadyClosed = structuredClone(account);
+    alreadyClosed.ledger.at(-1)!.day = at.day - 1;
+    alreadyClosed.ledger.sort((a, b) => a.day - b.day || a.minute - b.minute);
+    expect(intradayAnnouncementResult(world, alreadyClosed, result, at)?.holding).toMatchObject({ qty: 0 });
+
+    account.days = [dailyRecord(account, at.day - 1)!];
+    account.ledger = account.ledger.filter(line => line.day >= at.day - 1);
+    expect(intradayAnnouncementResult(world, account, result, exit)?.holding).toEqual({ qty, avg });
+  });
+
   it('같은 장중 화면을 다시 읽을 때 발표 예고 때문에 시장을 다시 생성하지 않는다', () => {
     const market = openChapterMarket(lifeMarkets[0]!, HOLIDAYS).world;
     const at = { day: market.calendar.indexOf('2026-01-16'), minute: 860 };

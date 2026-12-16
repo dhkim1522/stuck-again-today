@@ -3,6 +3,7 @@ import { DAILY_LINES, RETIRED_DAILY_LINES, type DailyFlag, type DailyLineRule, t
 import { LIFE_CARDS } from '../../data/lifeCards.ts';
 import { CREDIT, DAILY_LINE_MEMORY } from '../../data/money.ts';
 import { TIME } from '../../data/time.ts';
+import { isDelisted } from '../delisting.ts';
 import { todayConditions } from '../conditions.ts';
 import { Rng } from '../rng.ts';
 import { debtOf, forcedSales, marginRatio } from './credit.ts';
@@ -84,6 +85,13 @@ export function pickScreenLine(
 
 export function closeDay(a: Account, world: GameWorld, day: number): void {
   const t = { day, minute: TIME.afterClose };
+  for (const [stock, { qty, avg }] of Object.entries(a.holdings)) {
+    if (!isDelisted(world.seed, stock, t)) continue;
+    const pnl = -avg * qty;
+    a.realized = (a.realized ?? 0) + pnl;
+    delete a.holdings[stock];
+    a.ledger.push({ ...t, kind: 'delisting', stock, qty, amount: 0, price: 0, pnl });
+  }
   const md = world.day(day);
   const p = portfolio(a, world, t);
   const pnl = p.total - a.base - a.flow;
@@ -169,8 +177,8 @@ function trimHistory(a: Account, day: number): void {
   if (a.days.length <= HISTORY.keepDays + HISTORY.trimEvery) return;
   const from = day - HISTORY.keepDays + 1;
   a.days = a.days.filter((d) => d.day >= from);
-  // 옷값은 같은 장에서 결산 기록을 덜어 낸 뒤에도 지출 장부에 남긴다.
-  a.ledger = a.ledger.filter((e) => e.day >= from || e.kind === 'wardrobePurchase');
+  // 옷값과 상장폐지 정산은 같은 장의 오래된 일일 기록을 덜어 낸 뒤에도 장부에 남긴다.
+  a.ledger = a.ledger.filter((e) => e.day >= from || e.kind === 'wardrobePurchase' || e.kind === 'delisting');
   a.cards = a.cards.filter((c) => c.pending || (c.chosenDay ?? c.day) > day - CARD_KEEP_DAYS);
 }
 

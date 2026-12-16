@@ -1,22 +1,26 @@
 /** Smoke test against an explicit API URL, using an anonymous unfinished life. */
 import assert from 'node:assert/strict';
-import { seededLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { seededLifeMarkets, seededLifeMarketsV2 } from '../../src/data/lifeMarkets.ts';
 import { TIME } from '../../src/data/time.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
-import { LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
+import { CURRENT_LIFE_MARKET_GENERATOR, LIFE_RULESET, type LifeInput } from '../../src/engine/lifeVerification.ts';
 
 const base = new URL(process.argv[2]!);
+const marketGenerator = process.argv[3] ?? CURRENT_LIFE_MARKET_GENERATOR;
+assert(marketGenerator === CURRENT_LIFE_MARKET_GENERATOR || marketGenerator === 'seeded-v1');
 async function post(path: string, body: unknown, token?: string) {
   const response = await fetch(new URL(path, base), { method: 'POST', redirect: 'error',
     headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
     body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
   return { status: response.status, body: await response.json() };
 }
-const enrolled = await post('/api/life-runs', { ruleset: LIFE_RULESET, marketGenerator: 'seeded-v1' });
+const enrolled = await post('/api/life-runs', { ruleset: LIFE_RULESET, marketGenerator });
 assert.equal(enrolled.status, 201);
 const { runId, runSeed, token } = enrolled.body;
 assert.match(runSeed, /^[0-9a-f]{32}$/);
-const [market] = seededLifeMarkets(runSeed);
+const v2 = marketGenerator === CURRENT_LIFE_MARKET_GENERATOR;
+assert.equal(enrolled.body.marketGenerator, v2 ? marketGenerator : undefined);
+const [market] = v2 ? seededLifeMarketsV2(runSeed) : seededLifeMarkets(runSeed);
 const day = chapterMarketCalendar(market!).indexOf(market!.entryDate);
 async function submit(seq: number, input: LifeInput, expected: number) {
   const path = '/api/life-runs/' + encodeURIComponent(runId) + '/inputs';
@@ -38,4 +42,4 @@ await submit(3, order, 200);
 const status = await post('/api/life-runs/' + encodeURIComponent(runId) + '/rank-status', { token });
 assert.equal(status.status, 200);
 assert.deepEqual(status.body, { completed: false, claimed: false, ranked: false });
-console.log('First-day clock, order, retry and unranked status verified.');
+console.log(marketGenerator + ' first-day clock, order, retry and unranked status verified.');

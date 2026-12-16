@@ -9,6 +9,7 @@ import type { BundleChoice, BundleStep } from './lifeStoryBundle.ts';
 
 /** Cash and settlement ruleset for comparable rankings. Clock rates are versioned per run. */
 export const LIFE_RULESET = 'life-cash-annual-v1';
+export const CURRENT_LIFE_MARKET_GENERATOR = 'seeded-v2';
 export const CURRENT_LIFE_STORY_SET = 5;
 
 export type LifeStorySet = 1 | 2 | 3 | 4 | 5;

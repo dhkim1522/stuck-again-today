@@ -1,0 +1,103 @@
+{
+  "author": "tradeview",
+  "changes": {
+    "src/ui/Settle.tsx": "e6a7e00feda6cf1c20803dcd5a435c455372880b",
+    "src/ui/StockChart.tsx": "25eb19dfd156884804fc7aeabda05bc13744a6e5",
+    "src/ui/StockDetail.tsx": "6c5b9c5e4aeaee4c32efed531b150f60a5c5a453",
+    "src/ui/StockList.tsx": "2edd900c1f2555a42783dfdbe62a6bbf1543b6f5",
+    "src/ui/chapterPlay.ts": "5a0dbacf33c135a94c093bda36a440a58d351385"
+  },
+  "actions": [
+    {
+      "action": "새 판을 시작한 뒤 속보에서 기업 종목 열기",
+      "files": [
+        "src/ui/chapterPlay.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "Play"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/life-market-runs/opening-article.png",
+          "after": "docs/screens/game-2.0/market-delisting/opening-article.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 시작 시드를 등록한 29세 첫 출근 직후 첫 기업 소문. 생성기 규격에 따라 시각과 시세가 달라진다."
+        }
+      ],
+      "review": {
+        "reviewer": "exitqa",
+        "result": "pass",
+        "record": "handoff/features/market-delisting.md#독립-검수",
+        "steps": "첫 출근 뒤 속보에서 관련 종목으로 이동하고 보유 상태로 뉴스 탭에서 기사를 다시 연다.",
+        "observed": "ChapterApp의 Play에서 EventModal을 열고 같은 Phone으로 돌아왔다. 경고와 회생 단계도 동일한 기사 패널과 버튼을 사용한다."
+      }
+    },
+    {
+      "action": "주식 목록 또는 기사에서 거래 마감 시각을 확인하고 종목 주문하기",
+      "files": [
+        "src/ui/StockDetail.tsx",
+        "src/ui/StockList.tsx",
+        "src/ui/StockChart.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/StockDetail.tsx",
+        "name": "StockDetail"
+      },
+      "callers": [
+        "src/ui/Phone.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/market-delisting/reference-last-trade-stock-390.png",
+          "after": "docs/screens/game-2.0/market-delisting/last-trade-stock-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 시드의 오디션왕 두 주 보유 상태로 2월 4일 19시 59분 상세에서 1분봉을 열었다."
+        },
+        {
+          "before": "docs/screens/game-2.0/market-delisting/reference-order-after-close-390.png",
+          "after": "docs/screens/game-2.0/market-delisting/order-after-close-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 시드의 오디션왕 두 주를 매도 수량에 입력한 채 20시 마감 후 주문 화면을 확인했다."
+        }
+      ],
+      "review": {
+        "reviewer": "exitqa",
+        "result": "pass",
+        "record": "handoff/features/market-delisting.md#독립-검수",
+        "steps": "보유 목록과 기사에서 종목으로 들어가 매도 수량을 입력하고 마지막 거래일 20시가 될 때까지 주문을 유지했다.",
+        "observed": "Phone의 StockDetail과 StockChart, 공통 주문 버튼이 상세 진입 경로마다 동일하다. 종료 뒤 버튼은 비활성이고 기사 닫기 뒤 수량 입력 초점이 복원됐다. 기준판과 입력 및 버튼의 적용 스타일이 일치한다."
+      }
+    },
+    {
+      "action": "마지막 거래일 마감에 잔여 보유분의 실현 손실 확인하기",
+      "files": [
+        "src/ui/Settle.tsx"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/Settle.tsx",
+        "name": "SettleModal"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/market-delisting/reference-held-settlement-390.png",
+          "after": "docs/screens/game-2.0/market-delisting/held-settlement-390.png",
+          "conditions": "390×844, 기본 글자 크기. 같은 시드에서 오디션왕 두 주를 유지하고 2월 4일 20시 오늘 결산을 열었다."
+        }
+      ],
+      "review": {
+        "reviewer": "exitqa",
+        "result": "pass",
+        "record": "handoff/features/market-delisting.md#독립-검수",
+        "steps": "두 주를 매도한 상태와 끝까지 보유한 상태로 20시 결산을 각각 열고 다음날 기사를 확인했다.",
+        "observed": "App에서 SettleModal의 기존 결산 상자와 정산 행을 재사용했다. 보유한 판에만 수량과 실현 손실이 노출되고 닫기 버튼과 복귀 경로는 동일했다."
+      }
+    }
+  ]
+}

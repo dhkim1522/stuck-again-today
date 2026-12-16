@@ -257,6 +257,12 @@ const DELIST: EventArt = {
   scene: 'shutterNotice',
   alt: '밤, 셔터가 내려진 회사 정문. 셔터에 붙은 "거래 정지 안내 / 감사의견: 거절" 공고문에 가로등 빛이 떨어지고, 간판은 불이 꺼져 글자가 안 읽힌다. 주인공이 뒷모습으로 서서 어깨를 떨군 채 폰을 본다.',
   stages: {
+    warning: BOARD,
+    clear: BOARD,
+    risk: BOARD,
+    decision: BOARD,
+    'market-revive': BOARD,
+    exit: { scene: 'shutterNotice', alt: '밤, 셔터가 내려진 회사 정문에 거래 정지 안내문이 붙어 있다.' },
     late: { scene: 'deadlineCalendar', alt: '스탠드 불빛 아래 3월 달력. 13일에 빨간 동그라미와 "제출 마감", 그 뒤 날마다 빨간 X가 그어졌고 주인공의 손이 오늘 칸에 또 X를 긋는다. 옆 벽의 포스트잇 "아직 소식 없음…".' },
     revive: { scene: 'shutterOpen', alt: '아침, "거래 재개" 쪽지가 붙은 회사 정문의 셔터가 올라가 있다. 앞의 다섯 사람이 서로 어깨를 감싸고, 한 사람이 주먹을 들어 올린다.' },
     fine: { scene: 'shutterOpen', alt: '아침, "거래 재개" 쪽지가 붙은 회사 정문의 셔터가 올라가 있다. 앞의 다섯 사람이 서로 어깨를 감싸고, 한 사람이 주먹을 들어 올린다.' },

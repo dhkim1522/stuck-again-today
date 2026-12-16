@@ -1,5 +1,5 @@
 import { enrollLife, lifeServerUrl } from '../net/lifeVerification.ts';
-import { seededLifeMarkets } from '../data/lifeMarkets.ts';
+import { seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeEnrollment, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
@@ -617,7 +617,7 @@ function localLifeSeed() {
 }
 
 function firstChapter(name: string, life: boolean, enrollment?: LifeEnrollment) {
-  const settings = life ? seededLifeMarkets(enrollment?.runSeed ?? localLifeSeed())[0]! : firstMarket;
+  const settings = life ? seededLifeMarketsV2(enrollment?.runSeed ?? localLifeSeed())[0]! : firstMarket;
   const market = openChapterMarket(settings, HOLIDAYS);
   const game = newGame(name, settings.entryDate, market.world);
   game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;

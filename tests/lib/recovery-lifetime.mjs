@@ -73,9 +73,9 @@ export async function playRecoveryLifetime({
   await shot('29-first-work');
 
   const first = await progress();
-  const seed = /^life-v1:([0-9a-f]{32}):1$/.exec(first.market.seed)?.[1];
+  const seed = /^life-v2:([0-9a-f]{32}):1$/.exec(first.market.seed)?.[1];
   assert.ok(seed, '새 판의 저장에 생성 시장 시드가 들어 있다.');
-  const markets = await chrome.eval(`(async () => (await import('/src/data/lifeMarkets.ts')).seededLifeMarkets(${JSON.stringify(seed)}))()`);
+  const markets = await chrome.eval(`(async () => (await import('/src/data/lifeMarkets.ts')).seededLifeMarketsV2(${JSON.stringify(seed)}))()`);
   assert.equal(first.phase, 'playing');
   assert.equal(first.age, 29);
   assert.deepEqual(first.market, markets[0]);

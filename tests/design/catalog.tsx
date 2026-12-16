@@ -1,0 +1,182 @@
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import '../../src/ui/style.css';
+import '../../src/ui/console-ui.css';
+import '../../src/ui/chapter-more.css';
+import '../../src/ui/settings.css';
+import '../../src/ui/reading-layout.css';
+import { BackButton } from '../../src/ui/BackButton.tsx';
+import { keepTabInside } from '../../src/ui/dialogFocus.ts';
+import {
+  ActionButton, ActionLink, ActionRow, CompactFilterButton, ConfirmationPanel,
+  DisclosureButton, EmptyState, IconButton, Panel, PanelHeader,
+  SceneActionButton, StatusBadge, TabBar, TabButton, TextButton,
+} from '../../src/ui/UiChrome.tsx';
+import actions from '../../docs/design-system/actions.json';
+import './catalog.css';
+
+const sections = [
+  ['actions', '버튼'],
+  ['selection', '선택'],
+  ['panels', '패널'],
+  ['registry', '행동 등록'],
+] as const;
+
+type ConfirmationState = 'closed' | 'ready' | 'saving' | 'failed';
+
+function Catalog() {
+  const [tab, setTab] = useState('내 주식');
+  const [filter, setFilter] = useState('보유');
+  const [expanded, setExpanded] = useState(false);
+  const [hudPressed, setHudPressed] = useState(false);
+  const [result, setResult] = useState('—');
+  const [confirmation, setConfirmation] = useState<ConfirmationState>('closed');
+  const dialog = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const open = confirmation !== 'closed';
+  const saving = confirmation === 'saving';
+
+  useEffect(() => {
+    if (open) cancel.current?.focus();
+    else trigger.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  useEffect(() => {
+    if (!saving) return;
+    dialog.current?.focus({ preventScroll: true });
+    const timer = window.setTimeout(() => {
+      setResult('저장 완료');
+      setConfirmation('closed');
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [saving]);
+
+  function openConfirmation(button: HTMLButtonElement, state: 'ready' | 'failed') {
+    trigger.current = button;
+    setConfirmation(state);
+  }
+
+  function dismissConfirmation() {
+    if (!saving) setConfirmation('closed');
+  }
+
+  return (
+    <div id="stage" className="catalog-stage" data-chapter-edition="">
+      <main id="catalog" className="catalog-scroll" aria-label="공통 UI 카탈로그" inert={open}>
+        <div id="catalog-top"><PanelHeader title="공통 UI 카탈로그" density="compact" /></div>
+        <nav className="catalog-nav" aria-label="카탈로그 목차">
+          {sections.map(([id, title]) =>
+            <TextButton key={id} data-section={id} onClick={() => { location.hash = id; }}>{title}</TextButton>)}
+        </nav>
+        <p>최근 조작 <output id="catalog-result">{result}</output></p>
+
+        <section id="actions" aria-labelledby="actions-title" className="catalog-section">
+          <h2 id="actions-title">버튼</h2>
+          <div data-specimen="ActionRow">
+            <ActionRow data-specimen="ActionButton">
+              <ActionButton data-check="secondary" onClick={() => setResult('닫기')}>닫기</ActionButton>
+              <ActionButton variant="primary" data-check="primary" onClick={() => setResult('확인')}>확인</ActionButton>
+            </ActionRow>
+            <ActionRow className="catalog-row">
+              <ActionButton variant="sell" data-check="disabled" disabled>매도</ActionButton>
+              <ActionButton variant="buy" data-check="buy" onClick={() => setResult('매수')}>매수</ActionButton>
+            </ActionRow>
+          </div>
+          <div className="catalog-controls">
+            <TextButton data-specimen="TextButton" data-check="text" onClick={() => setResult('이용 안내')}>이용 안내</TextButton>
+            <BackButton data-specimen="BackButton" data-check="back" label="목록으로" showLabel onClick={() => setResult('목록으로')} />
+            <IconButton data-specimen="IconButton" data-check="icon" icon="gear" label="설정" placement="hud" iconOn={hudPressed}
+              aria-pressed={hudPressed} onClick={() => setHudPressed(!hudPressed)} />
+          </div>
+          <div className="catalog-scene">
+            <div className="catalog-scene-frame">
+              <SceneActionButton data-specimen="SceneActionButton" data-check="scene" onClick={() => setResult('잠자기')}>잠자기</SceneActionButton>
+            </div>
+          </div>
+        </section>
+
+        <section id="selection" aria-labelledby="selection-title" className="catalog-section">
+          <h2 id="selection-title">선택</h2>
+          <TabBar className="chapter-more-tabs" data-specimen="TabBar" aria-label="증권">
+            {['내 주식', '발견', '주문'].map((name, index) =>
+              <TabButton data-specimen={index === 0 ? 'TabButton' : undefined} key={name} id={`sample-tab-${index}`}
+                aria-controls={`sample-panel-${index}`} disabled={index === 2} selected={tab === name} onClick={() => setTab(name)}>{name}</TabButton>)}
+          </TabBar>
+          {['내 주식', '발견', '주문'].map((name, index) =>
+            <div key={name} id={`sample-panel-${index}`} role="tabpanel" aria-labelledby={`sample-tab-${index}`} hidden={name !== tab}>{name}</div>)}
+          <div role="group" aria-label="종목 필터" className="ui-filter-group" data-specimen="CompactFilterButton">
+            {['보유', '관심', '전체'].map(name =>
+              <CompactFilterButton key={name} selected={filter === name} onClick={() => setFilter(name)}>{name}</CompactFilterButton>)}
+          </div>
+          <DisclosureButton data-specimen="DisclosureButton" data-check="disclosure" aria-controls="catalog-disclosure"
+            expanded={expanded} onClick={() => setExpanded(!expanded)}>종목 정보</DisclosureButton>
+          <p id="catalog-disclosure" hidden={!expanded}>보유 수량 12주</p>
+        </section>
+
+        <section id="panels" aria-labelledby="panels-title" className="catalog-section">
+          <h2 id="panels-title">패널</h2>
+          <Panel data-specimen="Panel">
+            <div data-specimen="PanelHeader">
+              <PanelHeader title="뉴스" icon="news" onClose={() => setResult('뉴스 닫기')} />
+            </div>
+            <div data-specimen="EmptyState">
+              <EmptyState icon="chart" title="보유 종목 없음" action={{ label: '발견으로', onClick: () => setResult('발견으로') }} />
+            </div>
+          </Panel>
+          <div className="catalog-controls" data-specimen="StatusBadge">
+            <StatusBadge label="소문" />
+            <StatusBadge label="공식 발표" />
+            <StatusBadge label="생활" />
+            <StatusBadge label="신용" />
+            <StatusBadge label="친구" />
+            <StatusBadge label="공지" />
+          </div>
+          <ActionRow>
+            <ActionButton data-check="open-dialog" onClick={event => openConfirmation(event.currentTarget, 'ready')}>나가기 확인</ActionButton>
+            <ActionButton data-check="open-error" onClick={event => openConfirmation(event.currentTarget, 'failed')}>저장 실패</ActionButton>
+          </ActionRow>
+          <div className="test-entry" data-specimen="ActionLink">
+            <ActionLink className="tb" href="#catalog-top">목차로</ActionLink>
+          </div>
+        </section>
+
+        <section id="registry" aria-labelledby="registry-title" className="catalog-section">
+          <h2 id="registry-title">행동 등록</h2>
+          {actions.map(action => (
+            <article key={action.id} data-action={action.id}>
+              <h3>{action.title}</h3>
+              <p><code>{action.component} · src/ui/{action.source}</code></p>
+              <dl>
+                <dt>진입 경로</dt>
+                {Object.entries(action.routes).map(([route, file]) => <dd key={route}>{route} · <code>{file}</code></dd>)}
+                <dt>검수 상태</dt>
+                <dd>{action.states.join(' · ')}</dd>
+                <dt>허용 차이</dt>
+                {action.differences.map(difference => <dd key={difference}>{difference}</dd>)}
+              </dl>
+            </article>
+          ))}
+        </section>
+      </main>
+      {open &&
+        <div className="event-layer set-layer exit-layer">
+          <div className="scrim" aria-hidden="true" onClick={dismissConfirmation} />
+          <ConfirmationPanel ref={dialog} className="exit-confirm" data-specimen="ConfirmationPanel" idPrefix="catalog-exit"
+            title="게임에서 나가시겠어요?" description="진행을 저장하고 로비로 돌아가요."
+            feedback={confirmation === 'failed' && <p className="t9" role="alert">기록을 저장할 수 없어요. 다시 시도해 주세요.</p>}
+            busy={saving} cancel={{ label: '계속하기', ref: cancel, onClick: dismissConfirmation }}
+            confirm={{ label: '로비로 나가기', onClick: () => setConfirmation('saving') }}
+            tabIndex={-1}
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                dismissConfirmation();
+              } else keepTabInside(event.currentTarget, event.nativeEvent);
+            }} />
+        </div>}
+    </div>
+  );
+}
+
+createRoot(document.getElementById('catalog-root')!).render(<Catalog />);

@@ -1,0 +1,102 @@
+name: Design verification
+run-name: "${{ github.event_name == 'pull_request' && format('Design PR #{0}', github.event.pull_request.number) || format('Design main {0}', github.sha) }}"
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  design-verification:
+    name: "${{ github.event_name == 'pull_request' && format('Design #{0} {1} {2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('Design main {0}', github.sha) }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EVENT: ${{ github.event_name }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify revisions and prepare Chrome
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          if [[ "$EVENT" == pull_request ]]; then
+            test "$(git rev-parse refs/remotes/origin/main)" = "$BASE_SHA"
+            git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+          else
+            test "$(git rev-parse 'HEAD^1')" = "$BASE_SHA"
+          fi
+          chrome=$(command -v google-chrome)
+          wrapper="$RUNNER_TEMP/design-chrome"
+          printf '#!/usr/bin/env bash\nexec "%s" --no-sandbox "$@"\n' "$chrome" > "$wrapper"
+          chmod +x "$wrapper"
+          "$wrapper" --version
+          echo "CHROME=$wrapper" >> "$GITHUB_ENV"
+      - name: Build the baseline revision
+        run: |
+          baseline="$RUNNER_TEMP/design-base"
+          mkdir "$baseline"
+          git archive "$BASE_SHA" | tar -x -C "$baseline"
+          cd "$baseline"
+          npm ci --ignore-scripts
+          npm run build:chapters
+      - name: Verify required npm scripts
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const baseline = join(process.env.RUNNER_TEMP, 'design-base');
+          const readScripts = path => JSON.parse(readFileSync(path, 'utf8')).scripts;
+          const previous = readScripts(join(baseline, 'package.json'));
+          const current = readScripts('package.json');
+          const required = [
+            'test:design', 'test:ui', 'test:ui:standards', 'build:chapters',
+            'prepare:chapter-markets', 'policy:merge', 'policy:deploy-check',
+          ];
+          for (const name of required) {
+            assert.ok(current[name]?.trim(), `Missing required npm script: ${name}`);
+            if (name === 'test:design' && !Object.hasOwn(previous, name)) continue;
+            assert.equal(current[name], previous[name], `Required npm script changed: ${name}`);
+          }
+          NODE
+      - name: Check the design system and player interface
+        run: |
+          npm ci --ignore-scripts
+          npm run test:design
+          npm run build:chapters
+          npm run test:ui
+          WARDROBE_SHOP_ONLY=1 WARDROBE_SHOTS=out/design-review/shop node tests/character-wardrobe-coverage.mjs
+      - name: Compare the player interface with the baseline
+        env:
+          DESIGN_BASE_DIR: ${{ runner.temp }}/design-base/out/chapters
+          DESIGN_APPROVALS: ${{ runner.temp }}/design-base/docs/design-system/visual-approvals.json
+        run: |
+          trusted="$RUNNER_TEMP/design-base/tests/design/visual.mjs"
+          if [[ -f "$trusted" ]] && ! git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- tests/design tests/lib; then
+            node "$trusted"
+          fi
+          node tests/design/visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: design-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/design-review
+          if-no-files-found: ignore

@@ -1,13 +1,9 @@
 import postcss from 'postcss';
 import { parseSync, Visitor } from 'vite';
+import { isSharedComponentSource, sharedClasses } from '../../scripts/policy/ui-registry.mjs';
+import { scanUI } from '../../scripts/policy/ui-scan.mjs';
 
 export const uiCopyFiles = ['src/data/guide.ts', 'src/data/notices.ts', 'src/data/recoveryCopy.ts'];
-
-const sharedClasses = new Set([
-  'ui-action', 'ui-icon-button', 'ui-panel', 'ui-tabs', 'ui-filter-button', 'ui-text-button',
-  'ui-header', 'ui-header-title', 'ui-header-actions', 'ui-status-badge', 'ui-empty-state',
-  'btn', 'btns', 'act', 'go', 'sleep', 'hbtn', 'set-confirm',
-]);
 
 const colorProperty = /^(?:--[\w-]+|background(?:-image)?|border(?:-[\w-]+)?|outline|(?:box|text)-shadow|filter|fill|stroke|text-decoration|[\w-]*\bcolor)$/;
 const colorLiteral = /#[0-9a-f]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*(?:[-+.\d]|[\w-]+\s+[-+.\d])/i;
@@ -118,7 +114,7 @@ function dataCopyFindings(program, path, report) {
 
 function jsxFindings(program, path, source, report) {
   const excludesCopy = [];
-  const checkShared = path !== 'src/ui/UiChrome.tsx';
+  const checkShared = !isSharedComponentSource(path);
   const inspectChildren = (children, explicit) => {
     for (const child of children) inspectCopy(child, report, { explicit });
   };
@@ -198,7 +194,11 @@ function jsxFindings(program, path, source, report) {
 }
 
 export function findUiStandards(source, path) {
-  if (path.endsWith('.css')) return cssFindings(source, path);
+  const overrides = scanUI(source, path).findings.filter(({ rule }) => rule === 'override')
+    .map(({ detail, line, message }) => ({
+      level: '실패', key: `공통 부품 재정의 ${detail}`, line, message: `${message} ${detail}`,
+    }));
+  if (path.endsWith('.css')) return [...cssFindings(source, path), ...overrides];
 
   const { program, errors } = parseSync(path, source);
   if (errors.length) throw new Error(`${path} · ${errors[0].message}`);
@@ -209,5 +209,5 @@ export function findUiStandards(source, path) {
   };
   if (uiCopyFiles.includes(path)) dataCopyFindings(program, path, report);
   else jsxFindings(program, path, source, report);
-  return findings;
+  return [...findings, ...overrides];
 }

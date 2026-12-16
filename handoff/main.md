@@ -2,6 +2,8 @@
 
 ## 다음 세션 시작
 
+- UI 작업은 [공식 디자인 시스템](../docs/design-system/README.md)의 카탈로그와 행동 목록을 확인한다. 새 부품과 새 진입 경로는 같은 변경에서 등록한다. [설치 및 검수 기록](features/design-system.md)
+
 - 2.0 새 게임은 판마다 개별 종목 시세, 첫 기업 소문, 경제 국면과 소개팅 일정을 생성한다. 진행 중인 판은 그 판의 시장과 일정으로 이어 간다. [시장 생성과 검수](features/life-market-runs.md) · [다음 작업 순서](features/life-roadmap-decisions.md)
 
 - 화면·문구 위임 시 [화면 목록](../docs/pixel/SCREEN_INDEX.md)과 [실제 기준](../docs/pixel/SCREEN_PATTERNS.md)에서 같은 행동을 맡는 컴포넌트 경로를 전달한다. 시안부터 해당 컴포넌트를 사용한다. 일반 조작 설명은 생략하고 중요한 선택 정보와 이야기를 지킨다. [변경 검수](../docs/pixel/UI_RULES.md#화면-변경-검수)에서 소스와 실제 화면을 모두 확인한다.

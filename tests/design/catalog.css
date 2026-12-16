@@ -1,0 +1,61 @@
+#stage.catalog-stage {
+  width: min(100%, 44rem);
+  height: 100dvh;
+  margin-inline: auto;
+}
+
+/* 게임과 같은 390칸에 화면을 놓고, 뷰포트가 더 좁으면 스테이지 전체를 맞춘다. */
+@media (width < 390px) {
+  #stage.catalog-stage {
+    --catalog-scale: calc(100vw / 390px);
+    --stage-height: calc(100dvh / var(--catalog-scale));
+    --touch-size: calc(44px / var(--catalog-scale));
+    --reading-scale: calc(1 / var(--catalog-scale));
+    width: 390px;
+    height: var(--stage-height);
+    zoom: var(--catalog-scale);
+  }
+}
+
+.catalog-scroll {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 12px;
+  overflow: auto;
+}
+
+.catalog-nav, .catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.catalog-section {
+  display: grid;
+  gap: 8px;
+  margin-block: 28px;
+}
+
+.catalog-section > h2 {
+  margin: 0;
+}
+
+.catalog-row {
+  margin-block-start: 8px;
+}
+
+.catalog-scene {
+  height: 56px;
+  overflow: clip;
+}
+
+/* 화면에 고정된 장면 버튼이 있는 부분만 보인다. */
+.catalog-scene-frame {
+  position: relative;
+  height: 188px;
+}
+
+.catalog-section code {
+  overflow-wrap: anywhere;
+}

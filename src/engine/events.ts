@@ -156,6 +156,7 @@ export function createEventSource(
   timing: 'scheduled' | 'barClose' = 'scheduled',
   balanced = false,
   schedule: readonly ScheduledEventStart[] = [],
+  sectorOutlook?: (day: number, sector: SectorId) => number,
 ): EventSource<EventState, NewsItem> {
   const byId = templates === EVENTS ? BY_ID : new Map(templates.map((e) => [e.id, e]));
   const groupOf = (id: string) => byId.get(id)?.group ?? id;
@@ -198,6 +199,8 @@ export function createEventSource(
     scheduledTemplates.add(tpl.id);
   }
 
+  // 신규 시장 첫 출근의 기사 대상은 발표 전까지 다른 기업 이야기와 겹치지 않는다.
+  const reserved = sectorOutlook ? schedule.filter(s => s.stock) : [];
   const closedDayOf = (story: ActiveStory) => byId.get(story.template)?.stages[story.stage]?.closedDay;
 
   return {
@@ -211,9 +214,10 @@ export function createEventSource(
       // 등장일이 지난 이벤트만 (나중에 더한 이벤트가 지난 날짜를 바꾸지 않게)
       const byLayer: Record<EventLayer, EventTemplate[]> = { macro: [], industry: [], company: [] };
       // weight 0(세력 소식처럼 엔진이 직접 붙이는 것)은 뽑지 않는다. 뽑을 확률이 0이라 빼도 다른 뽑기는 그대로다
-      // 예약된 정의는 이 시장에서 추첨하지 않는다.
+      // 첫 출근에 한 번 예약한 일반 기업 사건은 이후에도 다른 기업에서 발생한다.
       for (const t of templates) {
-        if ((!t.since || t.since <= ctx.date) && t.weight > 0 && !scheduledTemplates.has(t.id)) byLayer[t.layer].push(t);
+        const available = !scheduledTemplates.has(t.id) || (sectorOutlook && t.layer === 'company');
+        if (available && t.weight > 0 && (!t.since || t.since <= ctx.date)) byLayer[t.layer].push(t);
       }
       for (const [k, until] of Object.entries(state.cooldown)) if (until <= ctx.day) delete state.cooldown[k];
 
@@ -228,7 +232,10 @@ export function createEventSource(
         const decisive = balanced ? decisiveReaction(tpl, stage, impact, target, ctx.seed, story.id) : undefined;
         // 재료가 확정되는 큰 발표는 정규장에서 발표와 시세를 함께 볼 수 있게 한다.
         const startsOnAnotherDay = story.step === 0 || (stage.after?.[0] ?? 1) > 0;
-        const fixedMinute = stage.tradingMinute !== undefined || (story.step === 0 && scheduledTemplates.has(tpl.id));
+        const scheduledStart = story.step === 0 && scheduledTemplates.has(tpl.id) &&
+          (!sectorOutlook || story.id === `${date}-fixed-${tpl.id}`);
+        const fixedMinute = stage.tradingMinute !== undefined || scheduledStart;
+        const openingHeadline = sectorOutlook && scheduledStart && tpl.layer === 'company' && story.stage === 'rumor';
         if (!fixedMinute && decisive !== undefined && date === ctx.date && startsOnAnotherDay &&
             (newsMinute < TIME.regularOpen || newsMinute >= TIME.regularClose)) {
           const minutesBeforeLateSession = TIME.regularClose - TIME.regularOpen - 60;
@@ -279,7 +286,7 @@ export function createEventSource(
           body: fill(text.body, target, person),
           date,
           minute: timing === 'barClose' ? publicationMinute(newsMinute, date, ctx.date, out) : newsMinute,
-          ...(stage.headline && { headline: true as const }),
+          ...((stage.headline || openingHeadline) && { headline: true as const }),
           stock,
           sectors,
           direction: Math.sign(dir),
@@ -292,8 +299,16 @@ export function createEventSource(
         const roll = rng.next();
         let acc = 0;
         let nextKey: string | null = null;
-        for (const n of openNext(stage, date)) {
-          acc += n.p;
+        const branches = openNext(stage, date);
+        const outlook = target && sectorOutlook ? sectorOutlook(ctx.day, target.sector) : 0;
+        const odds = outlook && branches.length > 1 ? branches.map(n => {
+          const outcome = tpl.stages[n.to]!;
+          const direct = directImpact(outcome.impactOverride ?? tpl.impact, target!.id, target!.id);
+          return n.p * Math.exp(outlook * Math.sign(direct * (outcome.impact ?? outcome.shock ?? 0)));
+        }) : undefined;
+        const factor = odds ? branches.reduce((sum, n) => sum + n.p, 0) / odds.reduce((a, b) => a + b, 0) : 1;
+        for (const [i, n] of branches.entries()) {
+          acc += odds ? odds[i]! * factor : n.p;
           if (roll < acc) {
             nextKey = n.to;
             break;
@@ -340,6 +355,7 @@ export function createEventSource(
               const holders = new Set(busy.map((s) => s.stock).filter(Boolean));
               // 업종·성격·주력 사업 꼬리표(stocks.ts의 tags)가 맞고, 다른 이야기 중이 아니며, 쉬는 기간이 아닌 종목.
               // 한 번에 하나만인 이벤트(solo, 연재 사건)는 같은 묶음 이야기가 어느 종목에서든 진행 중이면 맞는 종목이 없는 것으로 친다
+              for (const start of reserved) if (date <= start.date) holders.add(start.stock);
               const eligibleFor = (t: EventTemplate) =>
                 t.solo && busy.some((s) => groupOf(s.template) === (t.group ?? t.id))
                   ? []
@@ -406,6 +422,7 @@ export function createEventSource(
           throw new RangeError(`Scheduled event stock is not listed: ${start.stock} on ${start.date}`);
         }
         const tpl = byId.get(start.template)!;
+        if (sectorOutlook && start.stock) state.cooldown[`${start.stock}|${tpl.group ?? tpl.id}`] = ctx.day + (tpl.cooldown ?? 20);
         state.active.push({
           id: `${ctx.date}-fixed-${tpl.id}`,
           template: tpl.id,

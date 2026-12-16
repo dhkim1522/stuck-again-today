@@ -29,7 +29,7 @@ export class Calendar {
   /** 거래일 0번은 시작 날짜 당일이거나, 시작 날짜가 휴일이면 그다음 거래일 */
   readonly startEpochDay: number;
 
-  constructor(startDate: string, holidays: { date: string; name: string }[]) {
+  constructor(startDate: string, holidays: { date: string; name: string }[], readonly lifeMarketSeed?: string) {
     this.holidays = new Set(holidays.map((h) => dateToEpochDay(h.date)));
     this.holidayNames = new Map(holidays.map((h) => [dateToEpochDay(h.date), h.name]));
     let d = dateToEpochDay(startDate);

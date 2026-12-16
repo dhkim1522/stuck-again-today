@@ -38,12 +38,17 @@ const disclosures: Record<string, { stage: string; stock: string; minute: number
   },
 };
 
+export function matchesShareholderMarket(seed: string, disclosureDate: string): boolean {
+  const year = disclosureDate.slice(0, 4);
+  const chapter = year === '2032' ? '2' : year === '2042' ? '3' : undefined;
+  return seed === 'life-' + year || (chapter !== undefined && /^life-v1:[0-9a-f]{32}:([23])$/.exec(seed)?.[1] === chapter);
+}
+
 /** Public disclosures share the chapter clock while leaving the market simulation and its saved data intact. */
 export function chapterDayNews(world: GameWorld, day: number, marketNews = world.day(day).news): readonly NewsItem[] {
   const date = world.calendar.dateOf(day);
-  if (world.seed !== 'life-' + date.slice(0, 4)) return marketNews;
   const disclosure = disclosures[date];
-  if (!disclosure) return marketNews;
+  if (!disclosure || !matchesShareholderMarket(world.seed, date)) return marketNews;
   return [...marketNews, {
     ...disclosure, date, id: `${SHAREHOLDER_TEMPLATE}:${disclosure.stage}`, story: SHAREHOLDER_STORY,
     template: SHAREHOLDER_TEMPLATE, layer: 'company', tag: '공식 발표', sectors: ['ent'], direction: 0,

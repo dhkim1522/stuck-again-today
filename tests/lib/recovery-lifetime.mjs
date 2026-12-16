@@ -72,13 +72,15 @@ export async function playRecoveryLifetime({
   await poll(() => chrome.eval(`document.querySelector('.hud .clock .crow .t14')?.textContent.startsWith('08:')`), '29세 첫 출근');
   await shot('29-first-work');
 
-  const markets = await chrome.eval("(async () => (await import('/src/data/lifeMarkets.ts')).recoveryLifeMarkets)()");
   const first = await progress();
+  const seed = /^life-v1:([0-9a-f]{32}):1$/.exec(first.market.seed)?.[1];
+  assert.ok(seed, '새 판의 저장에 생성 시장 시드가 들어 있다.');
+  const markets = await chrome.eval(`(async () => (await import('/src/data/lifeMarkets.ts')).seededLifeMarkets(${JSON.stringify(seed)}))()`);
   assert.equal(first.phase, 'playing');
   assert.equal(first.age, 29);
   assert.deepEqual(first.market, markets[0]);
   assert.ok(first.runId);
-  console.log('  started new 29-year-old recovery life', first.market.dataVersion);
+  console.log('  started new 29-year-old seeded recovery life', first.market.dataVersion);
 
   const transitions = [];
   const nextAge = async (from, next) => {

@@ -1,7 +1,7 @@
 import { MONEY } from '../data/money.ts';
 import { TIME } from '../data/time.ts';
 import { epochDayToDate, weekday, type Calendar } from './calendar.ts';
-import { BLIND_DATE_DAYS as D } from './chapterEvents.ts';
+import { BLIND_DATE_DAYS as D, chapterMeetingDays } from './chapterEvents.ts';
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
 import { canStartRelationship } from './romanceRelationships.ts';
@@ -115,6 +115,7 @@ export function blindDateWindows(
   const at = (offset: number, minute: number): GameTime => ({ day: start + offset, minute });
   const evening = (day: number): Dates => ({ from: { day, minute: EVENING }, until: { day, minute: TIME.afterClose } });
   const relationship = blindDateRelationship(ids);
+  const meeting = calendar && chapterMeetingDays(age, start, calendar);
   const windows: BlindDateWindow[] = [];
 
   function add(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[],
@@ -138,21 +139,25 @@ export function blindDateWindows(
     add(step, dates, options, { promised: true, retry, plan });
   }
 
-  if (age === 29) {
-    const firstWeekend = calendar ? weekendAfter(calendar, start + D.offer)
+  if (age === 29 && (!calendar?.lifeMarketSeed || meeting?.age === 29)) {
+    const introduction = meeting?.age === 29 ? meeting : undefined;
+    const offerDay = introduction?.offer ?? start + D.offer;
+    const firstWeekend = calendar ? weekendAfter(calendar, introduction?.weekend ?? offerDay)
       : { from: at(D.weekend, TIME.afterClose), until: at(D.contact, TIME.wakeMinute) };
-    const tea = evening(start + D.tea);
-    add('offer', { from: at(D.offer, 12 * 60 + 30), until: firstWeekend.from }, [true, 'first', false]);
+    const tea = evening(introduction?.tea ?? start + D.tea);
+    const contactDay = introduction?.contact ?? start + D.contact;
+    add('offer', { from: { day: offerDay, minute: 12 * 60 + 30 }, until: firstWeekend.from }, [true, 'first', false]);
     if (has('offer', 'yes')) add('weekend', firstWeekend, [true, false], { promised: true });
-    if (has('weekend', 'yes')) add('contact', { from: at(D.contact, TIME.preOpen), until: tea.from }, [true, 'tea', 'walk', false]);
+    if (has('weekend', 'yes')) add('contact', { from: { day: contactDay, minute: TIME.preOpen }, until: tea.from }, [true, 'tea', 'walk', false]);
     if (has('contact', 'yes') || has('contact', 'walk')) {
       const walking = has('contact', 'walk');
       promised('tea', tea, walking ? ['walk', 'reschedule', false] : [true, 'walk', 'reschedule', false], walking ? 'walk' : undefined);
     }
     if (has('tea', 'yes') || has('tea', 'walk')) {
       // The old boolean recorded interest in keeping in touch, with no appointment date.
-      const nextWeekend = calendar && weekendAfter(calendar, start + D.followUp);
-      add('continue', { from: at(D.followUp, TIME.preOpen), until: deadline },
+      const followUpDay = introduction ? tea.from.day + (has('tea', 'reschedule') ? 2 : 1) : start + D.followUp;
+      const nextWeekend = calendar && weekendAfter(calendar, followUpDay);
+      add('continue', { from: { day: followUpDay, minute: TIME.preOpen }, until: introduction && nextWeekend ? nextWeekend.from : deadline },
         nextWeekend ? ['weekend', 'occasional', false, true] : ['occasional', false, true],
         { bookingUntil: nextWeekend ? nextWeekend.from : undefined });
       if (nextWeekend && has('continue', 'weekend')) {
@@ -163,9 +168,11 @@ export function blindDateWindows(
     }
   }
 
-  if (age === 35 && relationship !== 'none' && relationship !== 'ended') {
-    const reunion = evening(start + D.reunion);
-    add('reconnect', { from: at(D.reconnect, TIME.preOpen), until: reunion.from }, [true, 'tea', 'walk', false]);
+  if (age === 35 && relationship !== 'none' && relationship !== 'ended' && (!calendar?.lifeMarketSeed || meeting?.age === 35)) {
+    const scheduled = meeting?.age === 35 ? meeting : undefined;
+    const reunion = evening(scheduled?.reunion ?? start + D.reunion);
+    add('reconnect', { from: { day: scheduled?.reconnect ?? start + D.reconnect, minute: TIME.preOpen }, until: reunion.from },
+      [true, 'tea', 'walk', false]);
     if (has('reconnect', 'yes') || has('reconnect', 'walk')) {
       const walking = has('reconnect', 'walk');
       promised('reunion', reunion, walking ? ['walk', 'reschedule', false] : [true, 'walk', 'reschedule', false], walking ? 'walk' : undefined);
@@ -173,7 +180,7 @@ export function blindDateWindows(
     if (calendar && (has('reunion', 'yes') || has('reunion', 'walk'))) {
       const nextDay = reunion.from.day + (has('reunion', 'reschedule') ? 2 : 1);
       const nextWeekend = weekendAfter(calendar, nextDay);
-      add('reunion-follow-up', { from: { day: nextDay, minute: TIME.preOpen }, until: deadline },
+      add('reunion-follow-up', { from: { day: nextDay, minute: TIME.preOpen }, until: scheduled ? nextWeekend.from : deadline },
         ['weekend', 'occasional', 'end'], { bookingUntil: nextWeekend.from });
       if (has('reunion-follow-up', 'weekend')) {
         promised('reunion-weekend', nextWeekend, ['walk', 'reschedule', false]);

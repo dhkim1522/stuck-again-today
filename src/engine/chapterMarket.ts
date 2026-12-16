@@ -1,3 +1,5 @@
+import type { SectorId } from '../data/sectors.ts';
+import { REGIME_TIMING } from '../data/lifeRegimes.ts';
 import { EVENTS } from '../data/events.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
@@ -33,22 +35,42 @@ function resolveChapterMarket(market: ChapterMarket, holidays: typeof HOLIDAYS) 
   checkDate(startDate);
   checkDate(entryDate);
   const series = lifeMarketSeriesEvents(market);
+  const seeded = seed.startsWith('life-v1:');
+  if (seeded && (!series || (holidays !== HOLIDAYS && JSON.stringify(holidays) !== JSON.stringify(HOLIDAYS)))) {
+    throw new Error('Chapter market data version mismatch');
+  }
   const effectiveHolidays = series?.closures.length ? [...holidays, ...series.closures] : holidays;
   for (const holiday of effectiveHolidays) checkDate(holiday.date);
   const legacyAi = !series && seed === FIRST_CHAPTER.seed && startDate === FIRST_CHAPTER.startDate &&
     dataVersion === firstLifeMarketVersion(holidays);
   const scheduled = series ?? (legacyAi ? FIRST_LIFE_MARKET_EVENTS : undefined);
   const balanced = !!scheduled || dataVersion === chapterMarketVersion(seed, startDate, holidays, true);
-  if ((series && holidays !== HOLIDAYS && dataVersion !== lifeMarketSeriesVersion(seed, startDate, holidays, series)) ||
+  if ((series && !seeded && holidays !== HOLIDAYS && dataVersion !== lifeMarketSeriesVersion(seed, startDate, holidays, series)) ||
       (!balanced && dataVersion !== chapterMarketVersion(seed, startDate, holidays))) {
     throw new Error('Chapter market data version mismatch');
   }
 
-  const calendar = new Calendar(startDate, effectiveHolidays);
+  const calendar = new Calendar(startDate, effectiveHolidays, seeded ? seed : undefined);
   if (calendar.dateOf(0) !== startDate) throw new RangeError('Market start date is closed');
   const entryDay = calendar.indexOf(entryDate);
   if (entryDay < 0) throw new RangeError('Chapter entry date must be a market trading day');
-  return { calendar, entryDay, balanced, scheduled, stockMoodHalfLife: series?.stockMoodHalfLife };
+  const windows = seeded ? series!.schedule.filter(item => item.template.startsWith('life-regime-')).map(item => {
+    const template = series!.templates.find(t => t.id === item.template)!;
+    const stage = template.stages.report!;
+    const start = calendar.indexOf(item.date);
+    return { start, end: start + template.days, strength: stage.impact!, impact: stage.impactOverride!,
+      flat: item.template === 'life-regime-flat' };
+  }) : [];
+  const activeWindow = (day: number) => windows.find(w => day >= w.start && day < w.end);
+  const sectorOutlook = (day: number, sector: SectorId) => {
+    const window = activeWindow(day);
+    return window ? window.strength * ((window.impact.market ?? 0) + (window.impact.sectors?.[sector] ?? 0)) : 0;
+  };
+  const seededMoodScale = (day: number) => {
+    const window = activeWindow(day);
+    return window?.flat ? REGIME_TIMING.flatMoodScale / window.strength : 1;
+  };
+  return { calendar, entryDay, balanced, scheduled, seeded, sectorOutlook, seededMoodScale, stockMoodHalfLife: series?.stockMoodHalfLife };
 }
 
 /** 녹화한 시장도 실제 플레이와 동일한 버전의 거래일을 사용한다. */
@@ -59,14 +81,15 @@ export function chapterMarketCalendar(market: ChapterMarket): Calendar {
 /** 저장한 장의 설정과 현재 자료가 일치할 때만 거래에 쓸 세계를 연다. */
 export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, saved?: ChapterCheckpoints) {
   const { dataVersion } = market;
-  const { calendar, entryDay, balanced, scheduled, stockMoodHalfLife } = resolveChapterMarket(market, holidays);
+  const { calendar, entryDay, balanced, scheduled, seeded, sectorOutlook, seededMoodScale, stockMoodHalfLife } = resolveChapterMarket(market, holidays);
   const balance = stockMoodHalfLife === undefined ? CHAPTER_VOLATILITY : { ...CHAPTER_VOLATILITY, stockMoodHalfLife };
   const world = new World({
     seed: market.seed, calendar,
     events: scheduled
-      ? createEventSource([...EVENTS, ...scheduled.templates], 'barClose', true, scheduled.schedule)
+      ? createEventSource([...EVENTS, ...scheduled.templates], 'barClose', true, scheduled.schedule, seeded ? sectorOutlook : undefined)
       : createEventSource(undefined, 'barClose', balanced),
-    balance: balanced ? balance : undefined,
+    balance: seeded ? { ...balance, seeded } : balanced ? balance : undefined,
+    ...(seeded && { seededMoodScale }),
   });
   if (saved) {
     const days = checkpointDays(entryDay);

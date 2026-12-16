@@ -11,7 +11,6 @@ import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
 const local = { host: '127.0.0.1', port: 0 };
 const build = resolve(process.env.NEWS_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.NEWS_SHOTS ?? 'tests/out/scheduled-company-news');
-const start = '.lobby-start';
 const menu = '.chapter-more-button';
 const scheduleTab = '.chapter-more [role="tab"][id$="-schedule-tab"]';
 const attention = '.chapter-schedule';
@@ -67,14 +66,16 @@ async function press(selector, value) {
   }
 }
 
-function accountSlot() {
+function accountSlot(fixture) {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('stuck-again-today-chapters', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('progress');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction('progress', 'readonly');
-      const request = tx.objectStore('progress').get('current');
+      const tx = db.transaction('progress', fixture ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('progress');
+      const request = fixture ? store.put(fixture, 'current') : store.get('current');
       tx.onabort = () => { db.close(); reject(tx.error); };
       tx.oncomplete = () => { db.close(); resolve(request.result); };
     };
@@ -277,13 +278,29 @@ async function checkArtwork(width, name, scene) {
   await browser.shot(resolve(shots, `${name}-${width}.png`));
 }
 
-async function newGame(name) {
-  await press(start);
-  await press('#player-name');
-  await browser.send('Input.insertText', { text: name });
-  await press('.lobby-name [type=submit]');
-  await press('.opening .skip');
-  await press('.character-setup-start');
+async function resumeFixedMarket(name) {
+  // This regression uses the old recovery market's fixed rumor and midnight announcement.
+  const api = async path => tsImport(`../src/${path}.ts`, import.meta.url);
+  const [{ recoveryLifeMarkets }, { createChapterProgress }, { openChapterMarket }, { newAccount }, { TIME }] = await Promise.all([
+    api('data/lifeMarkets'), api('engine/chapterProgress'), api('engine/chapterMarket'), api('engine/player'), api('data/time'),
+  ]);
+  const market = recoveryLifeMarkets[0];
+  const { world, entryDay } = openChapterMarket(market);
+  const account = newAccount(world, market.entryDate);
+  account.lifeEventAge = 29;
+  account.firstDayDinner = account.firstWeekStories = true;
+  const saved = {
+    ...createChapterProgress(crypto.randomUUID(), { market, age: 29, target: 0 }, account),
+    facts: [],
+    play: {
+      name, seen: [], guide: { seen: [], opens: 0, usedFull: false },
+      clock: { game: { day: entryDay, minute: TIME.wakeMinute }, real: 1800000000000, speed: 1,
+        msPerMinute: TIME.chapterMsPerGameMinuteAt1x },
+    },
+  };
+  await browser.eval(`(${accountSlot})(${JSON.stringify(saved)})`);
+  await resume();
+  if (await browser.eval(exists('.sheet.open'))) await closePhone();
   await press('.daily-work', '출근하기');
   await waitFor(`${content(timer)} === '08:00'`);
   await advance(21, '08:21');
@@ -416,7 +433,7 @@ try {
       })()`);
       await browser.send('Page.reload', { ignoreCache: true });
     }
-    await newGame(buy ? '미래칩스매수' : '미래칩스관망');
+    await resumeFixedMarket(buy ? '미래칩스매수' : '미래칩스관망');
     const prices = await readMarketPrices();
     await firstDay(width, buy, prices.notice);
 
@@ -481,7 +498,7 @@ try {
     assert.equal(await browser.eval(exists('.stock-detail .company-announcement')), false, '종목 상세에는 대기 일정 없음');
     await press('.stock-detail [aria-label="뉴스 목록으로"]');
     await waitFor(`${exists(feed)} && !${exists('.stock-detail')}`);
-    console.log(`PASS ${width}px ${buy ? '5주 매수' : '관망'} · 첫날 새 게임과 결산 · 00:25/00:26 · 잠자기와 이어하기 · 08:59/09:00 · 뉴스 탭 복귀`);
+    console.log(`PASS ${width}px ${buy ? '5주 매수' : '관망'} · 기존 시장의 첫날과 결산 · 00:25/00:26 · 잠자기와 이어하기 · 08:59/09:00 · 뉴스 탭 복귀`);
   }
   console.log(`캡처 ${shots}`);
 } finally {

@@ -1,0 +1,40 @@
+{
+  "author": "client",
+  "changes": {
+    "src/ui/ChapterApp.tsx": "976a6ec1e584f31c252998d56f975be916486ee2",
+    "src/ui/chapterMarketFiles.ts": "c4c67db46f5302d4bddb99460c093b26c6a4cf28",
+    "src/ui/chapterPlay.ts": "bf2ac3f7018e9db58b13f79303b64a7a22ab3e87"
+  },
+  "actions": [
+    {
+      "action": "새 게임에서 생성하거나 이어하기에서 복원한 시장으로 첫 소문을 읽고 해당 기업을 거래하기",
+      "files": [
+        "src/ui/ChapterApp.tsx",
+        "src/ui/chapterMarketFiles.ts",
+        "src/ui/chapterPlay.ts"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/App.tsx",
+        "name": "Play"
+      },
+      "callers": [
+        "src/ui/ChapterApp.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/life-market-runs/fixed-article.png",
+          "after": "docs/screens/game-2.0/life-market-runs/opening-article.png",
+          "conditions": "390×844, 기본 글자 크기, 29세 첫 출근 직후 미보유 상태에서 첫 기업 소문 속보를 열었다. 시장에 따라 종목·기사·시각이 달라진다."
+        }
+      ],
+      "review": {
+        "reviewer": "playcheck",
+        "result": "pass",
+        "record": "handoff/features/life-market-runs.md#독립-검수",
+        "steps": "29세 새 게임에서 첫 출근 후 속보를 읽고 관련 종목을 열어 한 주를 주문했다. 기존 공개판에서 미래칩스 한 주를 산 뒤 같은 저장을 후보판에서 이어 두 번째 주문을 넣고 다시 열었다.",
+        "observed": "ChapterApp에서 같은 Play를 렌더했다. 첫 소문과 재열람은 EventModal을 공유했다. Phone의 StockDetail에서 미래칩스 한 주 보유 시 평가 금액과 매매 버튼이 복원됐고 재매수 뒤 두 건의 거래와 잔고가 남았다."
+      }
+    }
+  ]
+}

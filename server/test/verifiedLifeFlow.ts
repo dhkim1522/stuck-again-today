@@ -1,6 +1,6 @@
 /** Local-only API/D1 integration. Set DEV_CLOCK=1 on a disposable Wrangler dev server. */
 import assert from 'node:assert/strict';
-import { previousRetirementLifeMarkets, recoveryLifeMarkets } from '../../src/data/lifeMarkets.ts';
+import { previousRetirementLifeMarkets, recoveryLifeMarkets, seededLifeMarkets } from '../../src/data/lifeMarkets.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { TIME } from '../../src/data/time.ts';
 import { chapterDeadline } from '../../src/engine/chapterLife.ts';
@@ -17,8 +17,8 @@ import { buy, CHAPTER_TRADE_RULES, chooseCard, newAccount, sellForChapterTransit
 const base = new URL(process.argv[2] || 'http://127.0.0.1:8787');
 assert(['127.0.0.1', 'localhost'].includes(base.hostname));
 const edition = process.argv[3] ?? 'recovery';
-assert(edition === 'legacy' || edition === 'recovery');
-const lifeMarkets = edition === 'legacy' ? previousRetirementLifeMarkets : recoveryLifeMarkets;
+assert(edition === 'legacy' || edition === 'recovery' || edition === 'seeded');
+const recordedMarkets = edition === 'legacy' ? previousRetirementLifeMarkets : recoveryLifeMarkets;
 let now = Date.now();
 let token = '';
 let seq = 0;
@@ -27,9 +27,11 @@ const post = (path: string, body: unknown, authorization = token) => fetch(new U
   headers: { 'Content-Type': 'application/json', 'X-Dev-Now': String(now), ...(authorization && { Authorization: 'Bearer ' + authorization }) },
   body: JSON.stringify(body) });
 assert.equal((await post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: ['old-market'] })).status, 400);
-const created = await post('/api/life-runs', { ruleset: LIFE_RULESET, marketVersions: lifeMarkets.map(m => m.dataVersion) });
+const created = await post('/api/life-runs', edition === 'seeded' ? { ruleset: LIFE_RULESET, marketGenerator: 'seeded-v1' } :
+  { ruleset: LIFE_RULESET, marketVersions: recordedMarkets.map(m => m.dataVersion) });
 assert.equal(created.status, 201);
 const enrolled = await created.json();
+const lifeMarkets = edition === 'seeded' ? seededLifeMarkets(enrolled.runSeed) : recordedMarkets;
 token = enrolled.token;
 const path = '/api/life-runs/' + enrolled.runId + '/inputs';
 const send = async (input: LifeInput, number = seq + 1) => {
@@ -77,9 +79,11 @@ for (const market of lifeMarkets) {
     const stock = world.stocks[0]!.id;
     assert(buy(a, world, open, stock, 1, 'cash', CHAPTER_TRADE_RULES).ok);
     await accept({ kind: 'buy', at: open, stock, qty: 1 });
+  }
+  if (chapter === 1 && edition !== 'seeded') {
     const dinner = { day: entryDay, minute: 18 * 60 + 30 };
     a.watch = ['mirae-chips'];
-    let departure = open;
+    let departure = { day: entryDay, minute: Number(TIME.preOpen) };
     while (departure.minute < dinner.minute) {
       const input: LifeInput = { kind: 'dailyStop', at: departure, watch: [...a.watch] };
       const stop = nextDailyStop(a, world, departure, deadline, [])!;

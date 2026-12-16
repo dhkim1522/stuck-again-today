@@ -12,6 +12,7 @@ import ChapterEnding from './ChapterEnding.tsx';
 import { ChapterRanking } from './ChapterRanking.tsx';
 import { flushLifeRanks, watchLifeRanks } from './chapterRanking.ts';
 import { Opening } from './Opening.tsx';
+import { loadChapterMarketFiles } from './chapterMarketFiles.ts';
 import { beginChapterIntro, endingFor, enterNextAge, resumeChapterStage, type ChapterProblem, type LifeStage } from './chapterPlay.ts';
 import { CharacterSetup } from './CharacterSetup.tsx';
 import { loadCompletedLives } from './chapterStore.ts';
@@ -100,7 +101,7 @@ export default function ChapterApp() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const result = await resumeChapterStage(setProblem, undefined, true);
+      const result = await resumeChapterStage(setProblem, loadChapterMarketFiles, true);
       if (!active) return;
       if (!result.ok) return setProblem(result.reason);
       const saved = await loadCompletedLives();

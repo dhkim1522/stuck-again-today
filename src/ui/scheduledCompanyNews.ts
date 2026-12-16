@@ -1,10 +1,12 @@
 import {
   COMPANY_NEWS_SCHEDULE_RULES, FIXED_COMPANY_NEWS, INTRADAY_COMPANY_NEWS_BODY, type ScheduledCompanyNews,
 } from '../data/scheduledCompanyNews.ts';
+import { SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
 import { TIME } from '../data/time.ts';
 import { dateToEpochDay, weekday, WEEKDAY_NAMES } from '../engine/calendar.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import type { Account, GameWorld, Holding } from '../engine/player.ts';
+import { matchesShareholderMarket } from '../engine/shareholderStory.ts';
 import { calendarDateTime, gameCalendarDate } from './format.ts';
 import { sourceDayNews } from './marketNews.ts';
 import type { NewsEntry } from './news.ts';
@@ -104,11 +106,16 @@ function recurringSchedule(world: GameWorld, notice: NewsEntry): ScheduledCompan
   return schedule;
 }
 
+function hasFixedSchedule(world: GameWorld, schedule: typeof FIXED_COMPANY_NEWS[number]) {
+  return schedule.seed === world.seed || (schedule.notice.id === `${SHAREHOLDER_TEMPLATE}:announcement` &&
+    matchesShareholderMarket(world.seed, schedule.notice.date));
+}
+
 export function scheduledNotice(world: GameWorld, entry: NewsEntry, at: GameTime): ScheduledCompanyNews | undefined {
   if (!isPublished(world, entry, at)) return;
   const date = world.calendar.dateOf(entry.day);
   const fixed = FIXED_COMPANY_NEWS.find(schedule =>
-    schedule.seed === world.seed && schedule.notice.id === entry.item.id && schedule.notice.date === date && schedule.stock === entry.item.stock);
+    hasFixedSchedule(world, schedule) && schedule.notice.id === entry.item.id && schedule.notice.date === date && schedule.stock === entry.item.stock);
   // Once the rule's window has passed, reopening a years-old rumor doesn't replay its market.
   if (!fixed && at.day > entry.day + noticeWindow) return;
   const schedule = fixed ?? recurringSchedule(world, entry);
@@ -138,7 +145,7 @@ export function scheduledAnnouncements(
     }
   };
   for (const schedule of FIXED_COMPANY_NEWS) {
-    if (schedule.seed !== world.seed || (scope.stock && scope.stock !== schedule.stock)) continue;
+    if (!hasFixedSchedule(world, schedule) || (scope.stock && scope.stock !== schedule.stock)) continue;
     add(schedule, !!relevant(schedule.notice.id, schedule.stock), true);
   }
   for (let day = Math.max(0, at.day - noticeWindow - 1); day <= at.day; day++) {
@@ -289,7 +296,7 @@ export function intradayAnnouncementResult(world: GameWorld, account: Account, e
 }
 
 function fixedResultSchedule(world: GameWorld, { item, day }: NewsEntry) {
-  return FIXED_COMPANY_NEWS.find(schedule => schedule.seed === world.seed &&
+  return FIXED_COMPANY_NEWS.find(schedule => hasFixedSchedule(world, schedule) &&
     schedule.result.id === item.id && schedule.result.date === world.calendar.dateOf(day) && schedule.stock === item.stock);
 }
 

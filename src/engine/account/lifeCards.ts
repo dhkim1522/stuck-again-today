@@ -171,7 +171,7 @@ function chapterLifeCardDue(a: Account, world: GameWorld, day: number): boolean 
       used: a.cards.some(c => c.day === time),
       special: calendarLifeCard(a, world, time, blockStart),
     };
-  }));
+  }), { calendar: world.calendar, start: a.startDay });
 }
 
 function chosenFirstWeekCard(a: Account, day: number): CardShown | undefined {

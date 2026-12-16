@@ -2,6 +2,8 @@
 
 ## 다음 세션 시작
 
+- 2.0 새 게임은 판마다 개별 종목 시세, 첫 기업 소문, 경제 국면과 소개팅 일정을 생성한다. 진행 중인 판은 그 판의 시장과 일정으로 이어 간다. [시장 생성과 검수](features/life-market-runs.md) · [다음 작업 순서](features/life-roadmap-decisions.md)
+
 - 화면·문구 위임 시 [화면 목록](../docs/pixel/SCREEN_INDEX.md)과 [실제 기준](../docs/pixel/SCREEN_PATTERNS.md)에서 같은 행동을 맡는 컴포넌트 경로를 전달한다. 시안부터 해당 컴포넌트를 사용한다. 일반 조작 설명은 생략하고 중요한 선택 정보와 이야기를 지킨다. [변경 검수](../docs/pixel/UI_RULES.md#화면-변경-검수)에서 소스와 실제 화면을 모두 확인한다.
 
 - **모바일의 다음 단계는 Android 실기기 검수와 두 플랫폼의 내부 테스트 배포다.** iPhone 16 Pro의 개발 서명 앱에서 비행기 모드 새 게임과 강제 종료 뒤 이어하기를 확인했다. TestFlight 배포 서명, Android 실기기 및 양쪽 스토어 계정 접근이 필요하다. 무료 한국어 게스트판의 등록 초안과 서명·배포 재개 조건을 기능 인수인계에 기록했다. [iPhone 실기기 검수](features/ios-physical-smoke.md) · [계정 발급 전 준비 자료](features/mobile-pre-account-release.md) · [실기기와 내부 테스트](features/mobile-device-internal-qa.md) · [PR #182](https://github.com/dhkim1522/stuck-again-today/pull/182)
@@ -16,7 +18,7 @@
 - 2026-11-22 세션 종료 시점에 연간 진행, 생활 일정, 변동성, 랭킹 시안, 위임 규칙 PR이 모두 병합됐다. 이어서 작업할 때 먼저 최신 `origin/main`에서 별도 워크트리를 열고 요청 범위를 확인한다. 배포 버전과 검수 근거는 [최신 배포 기록](../HANDOFF.md#2026-11-22-20-생활-일정주가-변동성), 위임·검수 방식은 [AGENTS.md](../AGENTS.md)를 따른다.
 - [공개 2.0](https://stuck-again-today.dhplay.workers.dev/)은 기본 1배속에서 현실 1초마다 게임 1분이 흐른다. 메뉴의 `설정`에서 이중 화살표 배속 버튼을 누를 때마다 1·2배속이 바뀐다. 이전 3~5배속 저장은 이전 속도로 지난 시간을 계산한 뒤 2배속으로 이어간다. `게임 나가기`는 확인을 거쳐 저장한 뒤 로비로 돌아간다. 각 장은 1주년 직전 마지막 거래일 20시에 결산한다. 더보기에서 남은 거래일·자산·확정 약속을 볼 수 있다. 새 판은 조정된 종목별 변동성을 쓰고 기존 판은 기존 시장으로 이어진다. [진행 속도와 나가기](features/timespeed-settings.md) · [연간 전환](features/annual-chapter-pacing.md) · [생활 일정](features/life-schedule.md) · [주가 변동성](features/stock-volatility-balance.md)
 - 로컬 확인은 `npm run build:chapters`와 `npm run build:chapters:local`로 두 빌드를 만든 후 `npm run preview:chapters:local`을 실행한다. [일반 로컬](http://127.0.0.1:5180/)과 [로컬 테스트](http://127.0.0.1:5180/test/)의 저장은 분리돼 있다. 로컬 `/test/`에서 플레이 중 오른쪽 위 메뉴 바로 아래 렌치로 테스트 도구를 연다. 기존 5180 미리보기가 실행 중이면 그 인스턴스를 먼저 확인한다.
-- 자산 랭킹은 로그인 완주를 자동 등록하고, 게스트는 랭킹 화면의 `기록하기`를 통해 로그인한 뒤 반영한다. 같은 시장과 규칙에서 계정별 최고 순자산을 비교한다. 로비에서는 왕관으로 열고, 기존 트로피는 후속 업적 기능용 에셋으로 보관했다. [랭킹 인수인계](features/asset-ranking.md) · [왕관과 트로피 에셋](features/lobby-ranking-crown.md)
+- 자산 랭킹은 로그인 완주를 자동 등록하고, 게스트는 랭킹 화면의 `기록하기`를 통해 로그인한 뒤 반영한다. 시장에 따른 점수 보정 없이 같은 회복 규칙의 계정별 최고 순자산을 비교한다. 로비에서는 왕관으로 열고, 기존 트로피는 후속 업적 기능용 에셋으로 보관했다. [랭킹 인수인계](features/asset-ranking.md) · [왕관과 트로피 에셋](features/lobby-ranking-crown.md)
 - 신규 기능과 스토리는 관련 자동 검사 뒤 독립 테스터에게 변경 구간의 근거를 넘겨 플레이 품질을 확인한다. 같은 빌드의 검수 결과와 캡처를 재사용하고, 사용자에게는 방향 결정이 필요한 장면을 보여 준다. [테스터 절차](test.md#신규-기능과-스토리-검수)
 - GitHub PR 작업용 `gh`는 `~/personal` 아래 저장소에서 실행하면 기존 개인 계정 설정이 적용된다.
 

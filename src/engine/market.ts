@@ -12,6 +12,7 @@
 // 1분마다 한 번 계산한다(08:00~20:00, 하루 720번). 플레이어 매매는 주가에 영향을 주지 않는다.
 
 import { MARKET } from '../data/market.ts';
+import { SEEDED_LAYER_INTERVAL } from '../data/seededMarketSampling.ts';
 import { TIME } from '../data/time.ts';
 import { CHARACTERS, type Character, type CharacterId } from '../data/characters.ts';
 import type { StockDef } from '../data/stocks.ts';
@@ -210,6 +211,8 @@ export interface DayContext {
   stocks: StockDef[];
   impulses: ScheduledImpulse[];
   balance?: {
+    seeded?: boolean;
+    seededMarketMoodScale?: number;
     characters: Partial<Record<CharacterId, Partial<Character>>>;
     stockMoodHalfLife: number;
     pumpVolBoost: number;
@@ -226,6 +229,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
   const stockMoodHalfLife = balance?.stockMoodHalfLife ?? M.stockMood.halfLife;
   const pumpVolBoost = balance?.pumpVolBoost ?? M.pump.volBoost;
 
+  const seeded = balance?.seeded === true;
+  const marketSd = M.marketMood.sd * (seeded ? balance.seededMarketMoodScale ?? 1 : 1);
   const marketRng = Rng.of(seed, 'market-mood', day);
   for (const def of stocks) if (!(def.sector in state.sectorMood)) state.sectorMood[def.sector] = 0;
   const sectorIds = Object.keys(state.sectorMood).sort();
@@ -254,6 +259,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
     rng: Rng;
     out: StockDay;
     goal: number;
+    quoteRng?: Rng;
+    anchorRaw: number;
   }[] = [];
   for (const def of stocks) {
     // 새로 상장한 종목은 첫날 아침에 상태를 만든다
@@ -272,6 +279,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       ch,
       s,
       rng: Rng.of(seed, 'stock', def.id, day),
+      quoteRng: seeded ? Rng.of(seed, 'minute-quote', def.id, day) : undefined,
+      anchorRaw: 0,
       goal: pumpDayGoal(s.pump),
       out: {
         prices: new Float64Array(MINUTES_PER_DAY),
@@ -294,8 +303,8 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
   const marketMoodOut = new Float64Array(MINUTES_PER_DAY);
 
   // 한 걸음: dt는 "거래일" 단위. activity는 흔들림 배수(잔물결용)
-  const step = (dt: number, act: number, idx: number) => {
-    state.marketMood = ouStep(state.marketMood, M.marketMood.halfLife, M.marketMood.sd, dt, marketRng.normal());
+  const step = (dt: number, act: number, idx: number, span = 1, record = true) => {
+    state.marketMood = ouStep(state.marketMood, M.marketMood.halfLife, marketSd, dt, marketRng.normal());
     for (const id of sectorIds) {
       state.sectorMood[id] = ouStep(state.sectorMood[id]!, M.sectorMood.halfLife, M.sectorMood.sd, dt, sectorRng[id]!.normal());
     }
@@ -341,12 +350,13 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
       const pp = s.pump;
       if (pp.phase === 'accumulate') {
         // 조용히, 고르게
-        const left = MINUTES_PER_DAY - idx;
-        pp.level += (p.goal - pp.level) / Math.max(1, left);
+        const left = MINUTES_PER_DAY - idx + span - 1;
+        pp.level += (p.goal - pp.level) * span / Math.max(1, left);
       } else if (pp.phase === 'pump' || pp.phase === 'dump') {
         // 몇 번에 나눠 확 올리거나 던진다. 던질 때는 아침에 몰린다
         const early = pp.phase === 'dump' && idx < 120 ? 3 : 1;
-        if (u < 0.012 * act * early) pp.level += (p.goal - pp.level) * (0.25 + 0.45 * u2);
+        const chance = 0.012 * act * early;
+        if (u < (span === 1 ? chance : 1 - (1 - chance) ** span)) pp.level += (p.goal - pp.level) * (0.25 + 0.45 * u2);
         if (idx === MINUTES_PER_DAY - 1) pp.level += (p.goal - pp.level) * 0.5;
       } else if (pp.phase === 'fade') {
         pp.level *= keep(M.pump.fade.halfLife, dt);
@@ -354,12 +364,12 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
 
       // 잔물결 (분 단위)
       const rsd = ch.rippleSd;
-      if (idx >= 0) {
+      if (idx >= 0 && record) {
         const k = keep(M.ripple.halfLifeMinutes, 1);
         s.ripple = s.ripple * k + rsd * Math.sqrt(1 - k * k) * Math.sqrt(act / ACTIVITY_MEAN) * z3;
       }
 
-      if (idx < 0) continue; // 밤사이 걸음은 기록하지 않음
+      if (idx < 0 || !record) continue; // 밤사이 걸음은 기록하지 않음
       const latent =
         s.value +
         ch.marketBeta * state.marketMood +
@@ -369,6 +379,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
         pp.level +
         s.ripple;
       const raw = Math.exp(latent);
+      if (seeded) p.anchorRaw = raw;
       const o = p.out;
       const price = Math.min(o.upper, Math.max(o.lower, roundToTick(raw)));
       o.prices[idx] = price;
@@ -389,7 +400,7 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
         };
       }
     }
-    if (idx >= 0) marketMoodOut[idx] = state.marketMood;
+    if (idx >= 0 && record) marketMoodOut[idx] = state.marketMood;
   };
 
   // 밤사이: 장 마감부터 오늘 개장까지 쌓인 흔들림 + 개장 전 충격
@@ -403,9 +414,67 @@ export function simulateDay(state: MarketState, ctx: DayContext): MarketDay {
 
   // 낮: 1분씩
   const dayDt = 1 - M.overnight.share;
-  for (let i = 0; i < MINUTES_PER_DAY; i++) {
-    applyImpulses(i);
-    step((dayDt * ACTIVITY[i]!) / ACTIVITY_SUM, ACTIVITY[i]!, i);
+  if (!seeded) {
+    for (let i = 0; i < MINUTES_PER_DAY; i++) {
+      applyImpulses(i);
+      step((dayDt * ACTIVITY[i]!) / ACTIVITY_SUM, ACTIVITY[i]!, i);
+    }
+  } else {
+    const anchors = new Set([0, REGULAR_CLOSE_INDEX, MINUTES_PER_DAY - 1]);
+    for (let i = 1; i < MINUTES_PER_DAY; i++) {
+      if (ACTIVITY[i] !== ACTIVITY[i - 1]) anchors.add(i);
+    }
+    const intervals = Rng.of(seed, 'layer-interval', day);
+    for (let i = 0; i < MINUTES_PER_DAY; i += intervals.int(SEEDED_LAYER_INTERVAL.min, SEEDED_LAYER_INTERVAL.max)) {
+      anchors.add(i);
+    }
+    for (const i of byIndex.keys()) if (i >= 0) anchors.add(i);
+
+    const rippleKeep = keep(M.ripple.halfLifeMinutes, 1);
+    // Uniform(-0.5, 0.5) has variance 1/12.
+    const rippleScale = Math.sqrt(12 * (1 - rippleKeep ** 2) / ACTIVITY_MEAN);
+    let previous = -1;
+    for (const i of [...anchors].sort((a, b) => a - b)) {
+      const first = previous + 1;
+      const act = ACTIVITY[i]!;
+      const minuteDt = dayDt * act / ACTIVITY_SUM;
+      // 정해진 간격은 활발함이 달라지는 시각과 정렬된다. 미래 사건은 이 구간의
+      // 어느 분봉에도 영향을 주지 않고, 해당 분이 시작될 때 비로소 상태를 바꾼다.
+      let span = 1;
+      let elapsed = minuteDt;
+      if (first < i) {
+        const gapAct = ACTIVITY[first]!;
+        marketMoodOut.fill(state.marketMood, first, i);
+        for (const p of per) {
+          const { s, out, anchorRaw } = p;
+          const rng = p.quoteRng!;
+          const startRipple = s.ripple;
+          const noise = rippleScale * Math.sqrt(gapAct) * p.ch.rippleSd;
+          for (let j = first; j < i; j++) {
+            s.ripple = s.ripple * rippleKeep + noise * (rng.next() - 0.5);
+            const raw = anchorRaw * (1 + s.ripple - startRipple);
+            const price = Math.min(out.upper, Math.max(out.lower, roundToTick(raw)));
+            out.prices[j] = price;
+            out.high = Math.max(price, out.high);
+            out.low = Math.min(price, out.low);
+          }
+        }
+        const gapDt = dayDt * gapAct / ACTIVITY_SUM * (i - first);
+        if (byIndex.has(i)) {
+          step(gapDt, gapAct, i - 1, i - first, false);
+        } else {
+          span += i - first;
+          elapsed += gapDt;
+        }
+      }
+      applyImpulses(i);
+      step(elapsed, act, i, span);
+      previous = i;
+    }
+    for (const { out } of per) {
+      out.hitUpper = out.high === out.upper;
+      out.hitLower = out.low === out.lower;
+    }
   }
 
   // 하루 끝

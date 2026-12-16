@@ -1,4 +1,3 @@
-import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { LIFE_RULESET, type LifeEnrollment } from '../engine/lifeVerification.ts';
 import { request } from './client.ts';
 
@@ -66,11 +65,16 @@ export async function enrollLife(): Promise<LifeEnrollment | undefined> {
   if (!base) return;
   try {
     const response = await fetch(base + '/api/life-runs', { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ruleset: LIFE_RULESET, marketVersions: recoveryLifeMarkets.map(m => m.dataVersion) }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ruleset: LIFE_RULESET, marketGenerator: 'seeded-v1' }),
       signal: AbortSignal.timeout(4000) });
     if (!response.ok) return;
-    const result = await response.json();
-    if (result.ruleset === LIFE_RULESET && typeof result.runId === 'string' && typeof result.token === 'string')
-      return { runId: result.runId, token: result.token };
+    const result = await response.json() as Partial<Record<keyof LifeEnrollment | 'ruleset', unknown>> | null;
+    if (result?.ruleset !== LIFE_RULESET) return;
+    const { runId, token, runSeed } = result;
+    if (typeof runId !== 'string' || runId.length !== 36 || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(runId) ||
+        typeof token !== 'string' || token.length !== 43 || !/^[A-Za-z0-9_-]+$/.test(token) ||
+        typeof runSeed !== 'string' || runSeed.length !== 32 || !/^[0-9a-f]+$/.test(runSeed)) return;
+    return { runId, token, runSeed };
   } catch { /* A new offline game still starts locally. */ }
 }

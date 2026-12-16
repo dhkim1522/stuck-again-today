@@ -21,9 +21,13 @@ const START_RUMORS: Record<string, { stock: string; template: string } | undefin
 /** 첫 출근 때 보는 속보는 평소 뉴스와 같은 소식이다. */
 export function firstDayRumor(g: Game): NewsEntry | undefined {
   const day = g.account.startDay;
-  const rumor = START_RUMORS[g.world.calendar.dateOf(day)];
+  const date = g.world.calendar.dateOf(day);
+  const rumor = START_RUMORS[date];
   if (!rumor) return;
-  const item = g.world.day(day).news.find((e) => e.stock === rumor.stock && e.template === rumor.template && e.stage === 'rumor');
+  const seeded = g.world.seed.startsWith('life-v1:');
+  const item = g.world.day(day).news.find(e => e.stage === 'rumor' && (seeded
+    ? e.stock && e.id === `${date}-fixed-${e.template}:rumor`
+    : e.stock === rumor.stock && e.template === rumor.template));
   return item && { item, day };
 }
 

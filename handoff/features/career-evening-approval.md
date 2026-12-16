@@ -16,3 +16,12 @@
 ## 범위와 후속
 
 로컬 Chrome에서 320×568과 390×844, 기본과 큰 글자 각 27개씩 총 108개를 대조했다. 네 조건의 evening-list만 화면 변경으로 검출됐다. 다른 화면과 기기, 경로의 포괄적 허용은 없다. 직업 기능을 포함하는 제품 PR에서 사용이 끝난 항목을 제거한다. 이 선행 변경 자체는 게임을 변경하지 않는다.
+
+## 원격 브라우저 대조
+
+[제품 PR의 GitHub Linux Chrome 비교](https://github.com/dhkim1522/stuck-again-today/actions/runs/49794376909)에서도 같은 네 조건만 달라졌다. 조건마다 실제 이전·이후 파일의 SHA-256을 대조했다. 현재 macOS 캡처와 Linux 캡처는 렌더링 환경의 차이로 파일 지문이 다르다. 두 환경에서 각각 같은 항목과 동작을 확인했다.
+
+- 320x568-default [기존](../../docs/screens/game-2.0/career-evening-approval/linux-320x568-default-before.png) · [야근 추가](../../docs/screens/game-2.0/career-evening-approval/linux-320x568-default-after.png)
+- 320x568-large [기존](../../docs/screens/game-2.0/career-evening-approval/linux-320x568-large-before.png) · [야근 추가](../../docs/screens/game-2.0/career-evening-approval/linux-320x568-large-after.png)
+- 390x844-default [기존](../../docs/screens/game-2.0/career-evening-approval/linux-390x844-default-before.png) · [야근 추가](../../docs/screens/game-2.0/career-evening-approval/linux-390x844-default-after.png)
+- 390x844-large [기존](../../docs/screens/game-2.0/career-evening-approval/linux-390x844-large-before.png) · [야근 추가](../../docs/screens/game-2.0/career-evening-approval/linux-390x844-large-after.png)

@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-17 2.0 나이 전환 이미지와 자동 검수
+
+- [PR #307](https://github.com/dhkim1522/stuck-again-today/pull/307) 병합 `3b8adb0`. 붐비는 아침 승강장 등 17장과 루프 15개를 바꾸고 사진 모임·집 방문·창가 정리에는 각각 전용 그림을 연결했다. [전후 비교](handoff/features/art-provenance.md) · [이미지 검사 절차](docs/art/README.md)
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) `226ede74-9800-49da-a020-326b90ab797f`. 전환 이미지 37개와 공개 빌드의 일치, 두 화면 폭에서 승강장과 아침 결산을 확인했다. [배포 검수](handoff/features/art-provenance-release.md)
+
 ## 2026-12-17 2.0 종목 목록과 뉴스·일정
 
 - [PR #269](https://github.com/dhkim1522/stuck-again-today/pull/269) 병합 `78736f6`. 주식 첫 화면과 맨 왼쪽 탭은 건물 아이콘의 종목 목록이다. 각 장 첫날 전 기사와 일정의 지난 발표를 숨기고, 비어 있는 일정은 한 번만 표시한다.

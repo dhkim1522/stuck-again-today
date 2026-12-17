@@ -144,4 +144,4 @@
 
 ## 지금 할 일
 
-메인 세션의 [handoff/main.md](handoff/main.md) "지금 할 일", 서브에이전트별로는 [engine.md](handoff/engine.md)·[design.md](handoff/design.md)·[test.md](handoff/test.md)의 "지금 할 일".
+메인은 [시작·추천 절차](docs/policy.md#현재-작업과-다음-추천)에 따라 `npm run --silent roadmap:next`로 진행 중인 작업과 다음 후보를 확인한다. [세션 인수인계](handoff/main.md#다음-세션-시작)와 현재 기능 기록을 대조한다. 위 표의 전체 작업 순서는 프로젝트에 접근할 수 없을 때도 사용한다. 서브에이전트는 위임받은 범위와 [개발](handoff/engine.md)·[디자인](handoff/design.md)·[검수](handoff/test.md) 인수인계만 따른다.

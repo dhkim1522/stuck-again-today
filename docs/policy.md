@@ -52,6 +52,12 @@ node "$(git rev-parse --path-format=absolute --git-common-dir)/project-policy/cu
 4. `npm run policy:merge -- <PR번호>`로 최종 검사와 병합을 실행한다. main의 후속 검사가 병합 이력, PR과 커밋 일치를 다시 확인한다. 검사 실패·지연·실행 한도 초과 시 원인을 해결하기 전에는 다음 병합이나 배포를 하지 않는다.
 5. 최신 main의 깨끗한 작업 폴더에서 `npm run policy:deploy-check`로 배포 가능 여부만 확인할 수 있다. 공개 2.0은 `npm run deploy:chapters`, 기존 테스트판은 `npm run deploy:test`, 서버는 `npm run server:deploy` 또는 `npm run server:deploy:test`를 사용한다. 실제 배포는 해당 판 변경이 필요할 때만 한다.
 
+### 변경 범위에 따른 자동 검사
+
+GitHub Actions의 `Repository test scope`에서 기준 main이 선택한 범위를 확인한다. 정책 문서 또는 로드맵 조회 도구만 바뀌면 정책 검사를 실행한다. 로드맵 도구가 바뀐 경우 문법·타입·전용 테스트도 실행한다. 제품 코드, 공통 의존성, 검사 정책이 함께 바뀌면 영향을 받는 제품 검사를 적용한다.
+
+앱과 서버 검사는 필요한 경우 동시에 실행된다. `Repository tests`는 범위 판정과 필수 작업이 모두 성공했을 때 통과한다. 로컬의 `npm --prefix server run flow`는 일반 API와 저장 흐름을 확인한다. 실제 시장 파일에 의존하는 인생 완주·기록 검수는 시세를 준비한 로컬 Worker를 대상으로 `npm --prefix server run flow:life`로 실행한다.
+
 ## 워크플로 변경
 
 설치된 정책이나 디자인 워크플로를 바꿀 때는 전환 대상과 정확한 파일 내용을 먼저 검토한다. 선행 PR에서 `.github/workflow-transitions.json`에 기존과 후보의 Git blob SHA 및 결과 확인 규칙을 기록한다. YAML을 바꾸는 다음 PR에서는 기준 main에 이미 기록된 파일 쌍만 사용할 수 있다. 후보 PR이 자체 승인 기록을 추가해 자신의 실행을 인정하게 할 수 없다.

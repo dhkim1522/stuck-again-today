@@ -36,6 +36,8 @@ function recordWorkflows(api, sha, ...filenames) {
 }
 
 function recordManifest(api, tree, ...transitions) {
+  transitions = transitions.map(approval => approval.contract === 'ci-v4'
+    ? { ...approval, contract: 'ci-v3', verification: 'ci-v4' } : approval);
   const content = JSON.stringify({ version: 1, transitions });
   const sha = createHash('sha1').update(content).digest('hex');
   const githubEntries = api.routes.get(`git/trees/${"1".repeat(39) + tree[0]}`).tree;

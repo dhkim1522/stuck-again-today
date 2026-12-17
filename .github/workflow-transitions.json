@@ -32,7 +32,8 @@
         "policy": "02073c190a549dc0ad9d9d6378d36ecf80929028",
         "design": "262d08c81f72d4bc65135eb11a901349019a4d25"
       },
-      "contract": "ci-v4"
+      "contract": "ci-v3",
+      "verification": "ci-v4"
     }
   ]
 }

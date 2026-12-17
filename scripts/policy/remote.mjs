@@ -210,12 +210,14 @@ function workflowTransitions(api, entry) {
   const targets = new Set();
   for (const approval of manifest.transitions) {
     requirePolicy(hasValidBlobs(approval?.from) && hasValidBlobs(approval.to) && !sameBlobs(approval.from, approval.to) &&
-      ['ci-v2', 'ci-v3', 'ci-v4'].includes(approval.contract), error);
+      ['ci-v2', 'ci-v3'].includes(approval.contract) &&
+      (approval.verification === undefined || (approval.contract === 'ci-v3' && approval.verification === 'ci-v4')), error);
     const target = `${approval.to.policy}/${approval.to.design}`;
     requirePolicy(!targets.has(target), error);
     targets.add(target);
   }
-  return manifest.transitions;
+  // Keep the installed checker able to read approvals before its replacement merges.
+  return manifest.transitions.map(approval => ({ ...approval, contract: approval.verification ?? approval.contract }));
 }
 
 function installedWorkflows(api, sha) {

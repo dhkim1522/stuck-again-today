@@ -8,15 +8,24 @@ on:
   push:
     branches: [main]
 
-# A new head supersedes work for the same PR, base and review mode. Body edits and main have independent runs.
+# Base and head updates supersede work for the same PR and review mode. Evidence and main runs are independent.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('pr-{0}-{1}-{2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) }}
 
 permissions:
   contents: read
   actions: read
   pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  MODE: ${{ github.event_name == 'push' && 'main' || github.event.pull_request.draft && 'draft' || 'ready' }}
 
 jobs:
   pull-request-policy:
@@ -109,22 +118,23 @@ jobs:
           fi
           node "$trusted/scripts/policy/remote.mjs" main-push "$BASE_SHA" "$HEAD_SHA"
 
-  repository-tests:
-    name: "${{ github.event.pull_request.draft && 'Repository draft tests' || 'Repository tests' }}"
+  repository-scope:
+    name: Repository test scope
     needs: pull-request-policy
     if: ${{ !cancelled() && (github.event_name == 'push' || (needs.pull-request-policy.result == 'success' && !(github.event.action == 'edited' && !github.event.changes.base))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     permissions:
       contents: read
-    env:
-      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      MODE: ${{ github.event_name == 'push' && 'main' || github.event.pull_request.draft && 'draft' || 'ready' }}
+    outputs:
+      code: ${{ steps.scope.outputs.code }}
+      maintenance: ${{ steps.scope.outputs.maintenance }}
+      roadmap_tests: ${{ steps.scope.outputs.roadmap_tests }}
+      server_flow: ${{ steps.scope.outputs.server_flow }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ env.HEAD_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -133,65 +143,144 @@ jobs:
       - name: Identify the test scope
         id: scope
         run: |
-          mkdir -p "$RUNNER_TEMP/ci-scope"
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          mkdir "$RUNNER_TEMP/ci-scope"
           git archive "$BASE_SHA" scripts/policy/ci-scope.mjs | tar -x -C "$RUNNER_TEMP/ci-scope"
-          node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" --maintenance >> "$GITHUB_OUTPUT"
       - name: Assert the repository plan is explicit
         env:
           CODE_REQUIRED: ${{ steps.scope.outputs.code }}
+          MAINTENANCE: ${{ steps.scope.outputs.maintenance }}
+          ROADMAP_REQUIRED: ${{ steps.scope.outputs.roadmap_tests }}
           FLOW_REQUIRED: ${{ steps.scope.outputs.server_flow }}
         run: |
-          [[ "$CODE_REQUIRED" == true || "$CODE_REQUIRED" == false ]]
-          [[ "$FLOW_REQUIRED" == true || "$FLOW_REQUIRED" == false ]]
+          for flag in "$CODE_REQUIRED" "$MAINTENANCE" "$ROADMAP_REQUIRED" "$FLOW_REQUIRED"; do
+            if [[ "$flag" != true && "$flag" != false ]]; then
+              echo '::error::Trusted repository scope must provide every required flag.'
+              exit 1
+            fi
+          done
+
+  application-tests:
+    name: Application checks
+    needs: repository-scope
+    if: needs.repository-scope.outputs.code == 'true' || needs.repository-scope.outputs.maintenance == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm the checked-out application revision
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check roadmap tool syntax
+        if: needs.repository-scope.outputs.maintenance == 'true' && needs.repository-scope.outputs.roadmap_tests == 'true'
+        run: node --check scripts/roadmap-next.mjs
       - name: Install locked dependencies
-        if: steps.scope.outputs.code == 'true'
+        if: needs.repository-scope.outputs.code == 'true' || needs.repository-scope.outputs.roadmap_tests == 'true'
         run: npm ci --ignore-scripts
-      - name: Install locked server dependencies
-        if: steps.scope.outputs.server_flow == 'true' || (env.MODE != 'draft' && steps.scope.outputs.code == 'true')
-        run: npm --prefix server ci --ignore-scripts
       - name: Run application type and static checks
-        id: static
-        if: steps.scope.outputs.code == 'true'
+        if: needs.repository-scope.outputs.code == 'true'
         run: |
           npm run prepare:chapter-markets
           npm run typecheck
           npm run test:ui:standards -- --base "$BASE_SHA"
-          node --test tests/policy-*.test.mjs
+      - name: Run repository policy tests
+        run: node --test tests/policy-*.test.mjs
+      - name: Run targeted roadmap tool tests
+        if: needs.repository-scope.outputs.maintenance == 'true' && needs.repository-scope.outputs.roadmap_tests == 'true'
+        run: |
+          npm run typecheck
+          npx --no-install vitest run src/tools/roadmap-next.test.ts
       - name: Run application tests related to the draft change
-        id: related
-        if: env.MODE == 'draft' && steps.scope.outputs.code == 'true'
+        if: env.MODE == 'draft' && needs.repository-scope.outputs.code == 'true'
         run: npm test -- --changed "$BASE_SHA" --passWithNoTests
       - name: Run the complete application test suite
-        id: full
-        if: env.MODE != 'draft' && steps.scope.outputs.code == 'true'
+        if: env.MODE != 'draft' && needs.repository-scope.outputs.code == 'true'
         run: npm test
+
+  server-tests:
+    name: Server checks
+    needs: repository-scope
+    if: needs.repository-scope.outputs.server_flow == 'true' || (github.event.pull_request.draft != true && needs.repository-scope.outputs.code == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - name: Confirm the checked-out server revision
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies for the shared test tools
+        run: npm ci --ignore-scripts
+      - name: Install locked server dependencies
+        run: npm --prefix server ci --ignore-scripts
       - name: Run server type and unit checks
-        id: server
-        if: steps.scope.outputs.server_flow == 'true' || (env.MODE != 'draft' && steps.scope.outputs.code == 'true')
         run: |
           npm --prefix server run typecheck
           npm --prefix server test
       - name: Run the server flow for server and shared game code changes
-        id: flow
-        if: github.event_name == 'pull_request' && steps.scope.outputs.server_flow == 'true'
+        if: github.event_name == 'pull_request' && needs.repository-scope.outputs.server_flow == 'true'
         run: npm --prefix server run flow
-      - name: Summarize repository checks
-        if: ${{ !cancelled() }}
+
+  repository-tests:
+    name: "${{ github.event.pull_request.draft && 'Repository draft tests' || 'Repository tests' }}"
+    needs: [pull-request-policy, main-provenance, repository-scope, application-tests, server-tests]
+    if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require successful scoped tests
         env:
-          CODE: ${{ steps.scope.outputs.code }}
-          STATIC: ${{ steps.static.conclusion }}
-          RELATED: ${{ steps.related.conclusion }}
-          FULL: ${{ steps.full.conclusion }}
-          SERVER: ${{ steps.server.conclusion }}
-          FLOW: ${{ steps.flow.conclusion }}
+          PR_POLICY: ${{ needs.pull-request-policy.result }}
+          MAIN_PROVENANCE: ${{ needs.main-provenance.result }}
+          SCOPE: ${{ needs.repository-scope.result }}
+          CODE: ${{ needs.repository-scope.outputs.code }}
+          MAINTENANCE: ${{ needs.repository-scope.outputs.maintenance }}
+          FLOW_REQUIRED: ${{ needs.repository-scope.outputs.server_flow }}
+          APPLICATION: ${{ needs.application-tests.result }}
+          SERVER: ${{ needs.server-tests.result }}
         run: |
           {
             printf '### Repository checks (%s)\n\n' "$MODE"
             printf 'Base `%s` · Head `%s`\n\n' "$BASE_SHA" "$HEAD_SHA"
-            if [[ "$CODE" == false ]]; then
+            printf -- '- Trusted scope: %s\n- Application checks: %s\n- Server checks: %s\n' "$SCOPE" "$APPLICATION" "$SERVER"
+            if [[ "$MAINTENANCE" == true ]]; then
+              echo 'Trusted policy confirmed isolated maintenance.'
+            elif [[ "$CODE" == false ]]; then
               echo 'Trusted policy confirmed an operational record-only change.'
             fi
-            printf -- '- Types, UI standards, and policy tests: %s\n' "$STATIC"
-            printf -- '- Related application tests: %s\n- Full application tests: %s\n' "$RELATED" "$FULL"
-            printf -- '- Server types and unit tests: %s\n- Server flow: %s\n' "$SERVER" "$FLOW"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          require_success() {
+            if [[ "$2" != success ]]; then
+              echo "::error::$1 must succeed. Result: ${2:-missing}."
+              exit 1
+            fi
+          }
+          if [[ "$MODE" == main ]]; then
+            require_success 'Main merge provenance' "$MAIN_PROVENANCE"
+          else
+            require_success 'PR policy' "$PR_POLICY"
+          fi
+          require_success 'Repository test scope' "$SCOPE"
+          if [[ "$CODE" == true || "$MAINTENANCE" == true ]]; then
+            require_success 'Application checks' "$APPLICATION"
+          fi
+          if [[ "$FLOW_REQUIRED" == true || ( "$MODE" != draft && "$CODE" == true ) ]]; then
+            require_success 'Server checks' "$SERVER"
+          fi

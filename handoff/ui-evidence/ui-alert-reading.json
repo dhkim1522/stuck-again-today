@@ -1,0 +1,138 @@
+{
+  "author": "implement_reading_alert",
+  "changes": {
+    "src/ui/App.tsx": "ae591200b69fda5c50451e29ff0de75e8a5db188",
+    "src/ui/EventModal.tsx": "41c4bc207205c7c6217b65ac9070eef06b5e0f64",
+    "src/ui/Phone.tsx": "5cddcebf4d3c5cc7bfea265978a7ab3b285dab04",
+    "src/ui/back.css": "800c2148998f743629caace442f8c30fda2b4e46",
+    "src/ui/style.css": "fc3f128f64ba45f15f56d8269d1bcaa5539fe4d7"
+  },
+  "actions": [
+    {
+      "action": "주식을 쓰는 동안 도착한 생활 알림 보기",
+      "files": [
+        "src/ui/App.tsx",
+        "src/ui/EventModal.tsx",
+        "src/ui/Phone.tsx",
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EventModal.tsx",
+        "name": "TopAlert"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-alert-reading/320-stock-during-alert-before.png",
+          "after": "docs/screens/game-2.0/ui-alert-reading/320-stock-during-alert-after.png",
+          "conditions": "320×568, 기본 글자, 같은 저장과 고정 시각, 18:30 생활 알림 표시 중 검색 입력에 초점"
+        },
+        {
+          "before": "docs/screens/game-2.0/ui-alert-reading/390-stock-during-alert-before.png",
+          "after": "docs/screens/game-2.0/ui-alert-reading/390-stock-during-alert-after.png",
+          "conditions": "390×844, 기본 글자, 같은 저장과 고정 시각, 18:30 생활 알림 표시 중 검색 입력에 초점"
+        }
+      ],
+      "review": {
+        "reviewer": "verify_reading_alert_fix",
+        "result": "pass",
+        "record": "handoff/features/ui-alert-reading.md#독립-검수",
+        "steps": "주식 종목 검색에 초점을 두고 알림 도착과 자연 만료를 확인했다. 주문 및 주식 밖 생활 카드 복귀도 확인했다.",
+        "observed": "열린 주식 머리줄과 주문 슬롯은 같은 TopAlert를 쓴다. 열린 주식의 시트, 헤더, 검색과 종목 행, 탭의 위치가 같고 검색 초점이 유지됐다. 알림은 닫기와 손잡이 표식을 가리지 않는다."
+      }
+    },
+    {
+      "action": "주말 소개팅 결과 읽기",
+      "files": [
+        "src/ui/back.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/BackView.tsx",
+        "name": "BackView"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-alert-reading/320-weekend-summary-before.png",
+          "after": "docs/screens/game-2.0/ui-alert-reading/320-weekend-summary-after.png",
+          "conditions": "320×568, 기본 글자, 같은 저장과 고정 시각, 월요일 07:00에 소개팅을 다녀온 주말 요약"
+        },
+        {
+          "before": "docs/screens/game-2.0/ui-alert-reading/390-weekend-summary-before.png",
+          "after": "docs/screens/game-2.0/ui-alert-reading/390-weekend-summary-after.png",
+          "conditions": "390×844, 기본 글자, 같은 저장과 고정 시각, 월요일 07:00에 소개팅을 다녀온 주말 요약"
+        }
+      ],
+      "review": {
+        "reviewer": "verify_reading_alert_fix",
+        "result": "pass",
+        "record": "handoff/features/ui-alert-reading.md#독립-검수",
+        "steps": "같은 주말 활동을 담은 저장으로 이어하기한 뒤 요약의 결과 문단과 하단 행동을 확인했다.",
+        "observed": "메뉴판을, 들어왔다, 읽었다고가 기존 BackView 본문에서 한 어절씩 이어진다. 하단 월요일 시작하기 버튼을 사용할 수 있다."
+      }
+    },
+    {
+      "action": "뉴스 목록에서 광고천재 기사 읽기",
+      "files": [
+        "src/ui/EventModal.tsx",
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/EventModal.tsx",
+        "name": "EventModal"
+      },
+      "callers": [
+        "src/ui/App.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-alert-reading/390-market-headline-before.png",
+          "after": "docs/screens/game-2.0/ui-alert-reading/390-market-headline-after.png",
+          "conditions": "390×844, 기본 글자, 같은 저장과 고정 시각, 1월 13일 10:33 광고천재 기사를 뉴스 탭에서 연 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "verify_reading_alert_fix",
+        "result": "pass",
+        "record": "handoff/features/ui-alert-reading.md#독립-검수",
+        "steps": "주식 뉴스 목록에서 광고천재 공식 발표를 열고, 제목과 닫기 및 관련 종목 조작이 있는 실제 창을 확인했다.",
+        "observed": "390px에서 제목 마지막 줄이 하나로에서 광고 하나로로 바뀌었다. 기존 EventModal의 제목 영역이 한국어 어절을 보존한다."
+      }
+    },
+    {
+      "action": "소개팅 제안 본문을 읽고 선택하기",
+      "files": [
+        "src/ui/style.css"
+      ],
+      "pattern": "일곱-유형의-적용-방법",
+      "component": {
+        "path": "src/ui/LifeChoiceDialog.tsx",
+        "name": "LifeChoiceDialog"
+      },
+      "callers": [
+        "src/ui/BlindDateCard.tsx"
+      ],
+      "captures": [
+        {
+          "before": "docs/screens/game-2.0/ui-alert-reading/390-blind-date-card-before.png",
+          "after": "docs/screens/game-2.0/ui-alert-reading/390-blind-date-card-after.png",
+          "conditions": "390×844, 기본 글자, 같은 저장과 고정 시각, 일정에서 소개팅 제안을 연 상태"
+        }
+      ],
+      "review": {
+        "reviewer": "verify_reading_alert_fix",
+        "result": "pass",
+        "record": "handoff/features/ui-alert-reading.md#독립-검수",
+        "steps": "생활 일정에서 소개팅 제안을 다시 열어 제목, 본문, 비용과 기존 선택 버튼을 확인했다.",
+        "observed": "공통 LifeChoiceDialog에서 390px 본문 마지막 줄에 있냐고 묻는다.가 함께 표시됐다. 제목과 선택 버튼은 기존 위계와 조작 순서를 따른다."
+      }
+    }
+  ]
+}

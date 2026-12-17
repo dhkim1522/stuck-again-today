@@ -257,7 +257,7 @@ export interface TopAlertItem {
   open?: () => void;
 }
 
-export function TopAlert({ item, phoneOpen }: { item: TopAlertItem; phoneOpen: boolean }) {
+export function TopAlert({ item, phoneOpen, placement }: { item: TopAlertItem; phoneOpen: boolean; placement: 'scene' | 'phone' }) {
   const open = chapterEdition && phoneOpen ? undefined : item.open;
   const cls = `alert px6${devFlags.includes('still') ? ' still' : ''}`;
   const content = chapterEdition ? (
@@ -276,7 +276,7 @@ export function TopAlert({ item, phoneOpen }: { item: TopAlertItem; phoneOpen: b
       {item.open && <Icon name="r" size={18} />}
     </>
   );
-  if (!open) return <div className={cls} role="status">{content}</div>;
+  if (!open) return <div className={cls} role="status" data-placement={placement}>{content}</div>;
   return (
     <button type="button" className={cls} aria-label={`${item.tag} · ${item.title} 보기`} onClick={open}>
       {content}

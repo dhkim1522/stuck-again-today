@@ -2275,6 +2275,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     open: () => openScheduledLife(lifeStoryEventKey(storyForAlert), false),
   };
   const visibleAlert = alert ?? storyAlert;
+  const alertItem = orderNotice ? { tag: orderNotice.tag, title: orderNotice.title } : visibleAlert;
+  const alertInPhone = chapterEdition && open && !anim;
+  const topAlert = alertItem && <TopAlert item={alertItem} phoneOpen={open} placement={alertInPhone ? 'phone' : 'scene'} />;
   const guideNote = storyResult?.day === t.day && !guideCovered && !open ? (
     <GuideNote
       key={`life-story-result:${t.day}`}
@@ -2494,14 +2497,13 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
         />
       )}
       <div className="phone-area" inert={phoneCovered}>
-        {orderNotice
-          ? <TopAlert item={{ tag: orderNotice.tag, title: orderNotice.title }} phoneOpen={open} />
-          : visibleAlert && <TopAlert item={visibleAlert} phoneOpen={open} />}
+        {!alertInPhone && topAlert}
         {!open && guideNote}
         {!anim && <Phone game={game} t={t} nav={nav}
           onNews={(entry, returnFocus) => openNews(entry, { returnFocus })}
           onNewsListArticle={(entry, returnFocus) => openNews(entry, { fromNewsTab: true, returnFocus })} onOrderStock={setOrderStock} placingOrder={placingOrder}
-          covered={phoneCovered} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null} />}
+          covered={phoneCovered} leaving={open ? phoneLeaving : closedFromBackdrop} guide={open ? guideNote : null}
+          alert={alertInPhone ? topAlert : undefined} />}
       </div>
       {!anim && chapterPanel && (testPanelOpen ? chapterTestMode && (
         <ChapterTestPanel game={game} t={t} closer={moreCloser} onClose={closeChapterPanel}

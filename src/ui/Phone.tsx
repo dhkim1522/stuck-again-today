@@ -135,7 +135,7 @@ export interface PhoneNav {
   setDiscoverSector: (sector?: SectorId) => void;
 }
 
-export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, placingOrder, covered, leaving, guide }: {
+export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, placingOrder, covered, leaving, guide, alert }: {
   game: Game;
   t: GameTime;
   nav: PhoneNav;
@@ -146,6 +146,7 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
   covered: boolean;
   leaving: boolean;
   guide?: ReactNode;
+  alert?: ReactNode;
 }) {
   const { open, setOpen, tab, setTab, view, setView, discover, setDiscoverSector } = nav;
   const [, redraw] = useState(0);
@@ -177,6 +178,7 @@ export function Phone({ game, t, nav, onNews, onNewsListArticle, onOrderStock, p
       <button type="button" className="grip" ref={grip} aria-label={open ? '주식 접기' : '주식 열기'} onClick={() => setOpen(!open)}>
         <i />
       </button>
+      {alert}
       {!open && peek}
       {/* 상세 뒤에는 열던 목록을 숨겨 두어 필터와 스크롤을 유지한다. */}
       {(open || detail) && tab === 'news' && <NewsTab game={game} t={t} onOpen={onNewsListArticle} hidden={!open || detail} />}

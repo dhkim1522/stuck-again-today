@@ -8,10 +8,10 @@ on:
   push:
     branches: [main]
 
-# A new head supersedes work for the same PR, base and review mode. Body edits and main have independent runs.
+# Base and head updates supersede work for the same PR and review mode. Evidence and main runs are independent.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.action != 'edited' && format('pr-{0}-{1}-{2}', github.event.pull_request.number, github.event.pull_request.base.sha, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.draft) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base) }}
 
 permissions:
   contents: read
@@ -55,18 +55,29 @@ jobs:
       - name: Evaluate trusted design scope
         id: scope
         run: |
-          if [[ "$MODE" == main ]]; then
-            echo 'browser=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          mkdir -p "$RUNNER_TEMP/ci-scope"
+          mkdir "$RUNNER_TEMP/ci-scope"
           git archive "$BASE_SHA" scripts/policy/ci-scope.mjs | tar -x -C "$RUNNER_TEMP/ci-scope"
-          node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          node "$RUNNER_TEMP/ci-scope/scripts/policy/ci-scope.mjs" "$BASE_SHA" "$HEAD_SHA" --maintenance >> "$GITHUB_OUTPUT"
       - name: Assert the design plan is explicit
+        id: plan
         env:
           BROWSER_REQUIRED: ${{ steps.scope.outputs.browser }}
+          MAINTENANCE: ${{ steps.scope.outputs.maintenance }}
         run: |
-          [[ "$BROWSER_REQUIRED" == true || "$BROWSER_REQUIRED" == false ]]
+          for flag in "$BROWSER_REQUIRED" "$MAINTENANCE"; do
+            if [[ "$flag" != true && "$flag" != false ]]; then
+              echo '::error::Trusted design scope must provide every required flag.'
+              exit 1
+            fi
+          done
+          if [[ "$MAINTENANCE" == true && "$BROWSER_REQUIRED" != false ]]; then
+            echo '::error::Trusted maintenance scope must exclude browser checks.'
+            exit 1
+          fi
+          if [[ "$MODE" == main && "$MAINTENANCE" == false ]]; then
+            BROWSER_REQUIRED=true
+          fi
+          echo "browser=$BROWSER_REQUIRED" >> "$GITHUB_OUTPUT"
       - name: Verify required npm scripts
         id: scripts
         run: |
@@ -90,17 +101,17 @@ jobs:
           }
           NODE
       - name: Install locked dependencies
-        if: steps.scope.outputs.browser == 'true'
+        if: steps.plan.outputs.browser == 'true'
         run: npm ci --ignore-scripts
       - name: Run static design checks for the draft
         id: static
-        if: env.MODE == 'draft' && steps.scope.outputs.browser == 'true'
+        if: env.MODE == 'draft' && steps.plan.outputs.browser == 'true'
         run: |
           node scripts/design/tokens.mjs --check
           npm exec -- tsc --project tests/design/catalog-tsconfig.json
           npm exec -- vitest run tests/ui-*.test.mjs
       - name: Prepare Chrome
-        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
+        if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
         run: |
           chrome=$(command -v google-chrome)
           wrapper="$RUNNER_TEMP/design-chrome"
@@ -110,7 +121,7 @@ jobs:
           echo "CHROME=$wrapper" >> "$GITHUB_ENV"
       - name: Build the baseline revision
         id: baseline
-        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
+        if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
         run: |
           baseline="$RUNNER_TEMP/design-base"
           mkdir "$baseline"
@@ -120,7 +131,7 @@ jobs:
           npm run build:chapters
       - name: Check the design system and player interface
         id: browser
-        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
+        if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
         run: |
           npm run test:design
           npm run build:chapters
@@ -128,7 +139,7 @@ jobs:
           WARDROBE_SHOP_ONLY=1 WARDROBE_SHOTS=out/design-review/shop node tests/character-wardrobe-coverage.mjs
       - name: Compare the player interface with the baseline
         id: comparison
-        if: env.MODE != 'draft' && steps.scope.outputs.browser == 'true'
+        if: env.MODE != 'draft' && steps.plan.outputs.browser == 'true'
         env:
           DESIGN_BASE_DIR: ${{ runner.temp }}/design-base/out/chapters
           DESIGN_APPROVALS: ${{ runner.temp }}/design-base/docs/design-system/visual-approvals.json
@@ -139,9 +150,13 @@ jobs:
           fi
           node tests/design/visual.mjs
       - name: Confirm record-only design scope
-        if: steps.scope.outputs.browser == 'false'
+        if: steps.plan.outputs.browser == 'false' && steps.scope.outputs.maintenance == 'false'
         run: |
           echo 'Verified by the base policy that this PR changes only operational Markdown records.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm maintenance design scope
+        if: steps.scope.outputs.maintenance == 'true'
+        run: |
+          echo 'Verified by the base policy that this change is limited to isolated maintenance.' >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize design checks
         if: ${{ !cancelled() }}
         env:

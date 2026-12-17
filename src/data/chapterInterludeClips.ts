@@ -12,6 +12,7 @@ import housing from '../assets/chapter-interlude/housing.webp';
 import housingMotion from '../assets/chapter-interlude/housing-motion.webp';
 import invitation from '../assets/chapter-interlude/invitation.webp';
 import invitationMotion from '../assets/chapter-interlude/invitation-motion.webp';
+import leaseVisit from '../assets/chapter-interlude/leaseVisit.webp';
 import ledger from '../assets/chapter-interlude/ledger.webp';
 import ledgerMotion from '../assets/chapter-interlude/ledger-motion.webp';
 import listing from '../assets/chapter-interlude/listing.webp';
@@ -21,6 +22,7 @@ import messageMotion from '../assets/chapter-interlude/message-motion.webp';
 import missed from '../assets/chapter-interlude/missed.webp';
 import coworker from '../assets/chapter-interlude/office.webp';
 import coworkerMotion from '../assets/chapter-interlude/office-motion.webp';
+import photoGroup from '../assets/chapter-interlude/photoGroup.webp';
 import platform from '../assets/chapter-interlude/platform.webp';
 import platformMotion from '../assets/chapter-interlude/platform-motion.webp';
 import retire from '../assets/chapter-interlude/retire.webp';
@@ -33,6 +35,7 @@ import walk from '../assets/chapter-interlude/walk.webp';
 import walkMotion from '../assets/chapter-interlude/walk-motion.webp';
 import weekend from '../assets/chapter-interlude/weekend.webp';
 import weekendMotion from '../assets/chapter-interlude/weekend-motion.webp';
+import windowSeat from '../assets/chapter-interlude/windowSeat.webp';
 import alley from '../assets/redesign/scenes/dayAlley.webp';
 import desk from '../assets/redesign/scenes/deskSneak.png';
 import office from '../assets/redesign/scenes/dayOffice.png';
@@ -65,11 +68,13 @@ export const INTERLUDE_ART = {
   hospital: image(hospital, '앉은 자리에서 보이는 병원 대기실', hospitalMotion),
   housing: image(housing, '집 이야기를 나누는 맞은편 상대', housingMotion),
   invitation: image(invitation, '손에 든 휴대폰의 약속 알림', invitationMotion),
+  leaseVisit: image(leaseVisit, '둘러본 빈집의 창과 창밖 동네'),
   ledger: image(ledger, '책상 위 열린 장부', ledgerMotion),
   listing: image(listing, '옆의 상대와 함께 보는 매물 화면', listingMotion),
   message: image(message, '손에 든 휴대폰의 메시지', messageMotion),
   missed: image(missed, '비어 있는 내 책상 너머에서 일하는 팀'),
   office: image(office, '내 자리에서 보는 사무실'),
+  photoGroup: image(photoGroup, '골목 가게를 사진에 담는 사진 모임 사람들'),
   platform: image(platform, '눈앞의 승강장과 열차', platformMotion),
   rain: image(rain, '비 오는 퇴근길'),
   reunionWedding: image(reunionWedding, '찻잔과 꽃이 놓인 결혼식장 테이블 위로 서로 손을 내미는 두 사람'),
@@ -79,6 +84,7 @@ export const INTERLUDE_ART = {
   share: image(share, '담당자 옆에서 함께 열어 본 팀 폴더', shareMotion),
   walk: image(walk, '저녁 골목을 함께 걷는 상대', walkMotion),
   weekend: image(weekend, '낮에 함께 걷는 상대와 골목', weekendMotion),
+  windowSeat: image(windowSeat, '물건을 정돈한 집의 창가'),
 };
 
 type Art = keyof typeof INTERLUDE_ART;
@@ -164,16 +170,16 @@ export const INTERLUDE_CLIPS: readonly InterludeClip[] = [
   everyday('running-retirement:send', 55, 'relationship', RUNNING_STORY, 28, 'message', '지안에게 마지막 월급을 받았다고 전했다.'),
   everyday('reunion-retirement:send', 55, 'relationship', REUNION_STORY, 28, 'message', '해원에게 마지막 월급을 받았다고 전했다.'),
   everyday('photo-outing:solo', 29, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-outing:solo']!),
-  everyday('photo-outing:group', 29, 'hobby', 'photo-walk', 27, 'weekend', NEW_LIFE_INTERLUDE_COPY['photo-outing:group']!),
+  everyday('photo-outing:group', 29, 'hobby', 'photo-walk', 27, 'photoGroup', NEW_LIFE_INTERLUDE_COPY['photo-outing:group']!),
   everyday('photo-outing:missed', 29, 'hobby', 'photo-walk', 23, 'invitation', NEW_LIFE_INTERLUDE_COPY['photo-outing:missed']!),
   everyday('photo-return:shoot', 35, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-return:shoot']!),
   everyday('photo-closing:shoot', 45, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-closing:shoot']!),
   everyday('photo-last-commute:shoot', 55, 'hobby', 'photo-walk', 27, 'alley', NEW_LIFE_INTERLUDE_COPY['photo-last-commute:shoot']!),
-  everyday('lease-visit:visit', 35, 'home', 'home-lease', 24, 'listing', NEW_LIFE_INTERLUDE_COPY['lease-visit:visit']!),
+  everyday('lease-visit:visit', 35, 'home', 'home-lease', 24, 'leaseVisit', NEW_LIFE_INTERLUDE_COPY['lease-visit:visit']!),
   everyday('lease-visit:missed', 35, 'home', 'home-lease', 22, 'invitation', NEW_LIFE_INTERLUDE_COPY['lease-visit:missed']!),
   everyday('lease-contract:move', 35, 'home', 'home-lease', 35, 'doors', NEW_LIFE_INTERLUDE_COPY['lease-contract:move']!),
   everyday('lease-contract:stay', 35, 'home', 'home-lease', 27, 'ledger', NEW_LIFE_INTERLUDE_COPY['lease-contract:stay']!),
-  everyday('lease-midlife:arrange', 45, 'home', 'home-lease', 24, 'housing', NEW_LIFE_INTERLUDE_COPY['lease-midlife:arrange']!),
+  everyday('lease-midlife:arrange', 45, 'home', 'home-lease', 24, 'windowSeat', NEW_LIFE_INTERLUDE_COPY['lease-midlife:arrange']!),
   everyday('lease-retirement:tidy', 55, 'home', 'home-lease', 24, 'retire', NEW_LIFE_INTERLUDE_COPY['lease-retirement:tidy']!),
   everyday('dinner-reconnect:reply', 35, 'relationship', 'coworker-dinner', 24, 'message', NEW_LIFE_INTERLUDE_COPY['dinner-reconnect:reply']!),
   everyday('dinner-midlife:send', 45, 'relationship', 'coworker-dinner', 24, 'message', NEW_LIFE_INTERLUDE_COPY['dinner-midlife:send']!),

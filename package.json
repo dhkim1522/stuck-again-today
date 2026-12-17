@@ -38,7 +38,8 @@
     "policy:audit": "node scripts/policy/local.mjs audit",
     "policy:merge": "node scripts/policy/remote.mjs merge",
     "policy:deploy-check": "node scripts/policy/remote.mjs deploy",
-    "deploy:chapters": "npm run policy:deploy-check && npm run build:chapters && npx wrangler@4.156.0 deploy --config wrangler.public.jsonc --assets out/chapters"
+    "deploy:chapters": "npm run policy:deploy-check && npm run build:chapters && npx wrangler@4.156.0 deploy --config wrangler.public.jsonc --assets out/chapters",
+    "test:assets": "vitest run tests/ui-image-assets.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",
@@ -55,6 +56,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
     "postcss": "^8.5.32",
+    "sharp": "0.35.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

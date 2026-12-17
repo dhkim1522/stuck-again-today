@@ -22,6 +22,7 @@ const dismissLife = `${modal} [aria-label="생활 카드 닫기"]`;
 const dinner = '동기가 저녁을 먹자고 했다';
 const offer = '동기가 소개팅을 제안했다';
 const message = '동기의 저녁 연락';
+const stockSearch = '.sheet.open .discover-list input';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
 const hasTitle = (selector, title) => `${query(selector)}?.textContent.includes(${JSON.stringify(title)})`;
@@ -51,6 +52,26 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `Date.now = () => Number(sessionStorage.lifeScheduleTime || ${Date.now()})` });
   await mkdir(shots, { recursive: true });
+
+  const marketHeadline = await enter('market-headline');
+  await tap('.peek-row');
+  await tap('.sheet.open [aria-label="주식 메뉴"] button:last-child');
+  await tap(`.news-feed button[data-news-id=${JSON.stringify(marketHeadline.articleId)}]`);
+  const headline = '.event-layer.brk .why .hd';
+  await waitFor(hasTitle(headline, '광고천재, 세계 광고제 대상… 라면 광고 하나로'), '광고천재 공식 발표');
+  const headlineLines = await renderedLines(headline);
+  if (!reference) assert.ok(headlineLines.at(-1).trim().includes(' '), `속보 제목의 줄바꿈: ${headlineLines.join(' / ')}`);
+  await choiceShot('market-headline', '.event-layer.brk .nw');
+  await tap('.event-layer.brk .news-actions button', '닫기');
+  await tap('.sheet.open [aria-label="주식 닫기"]');
+
+  await enter('weekend-summary');
+  const activityResult = '.back .back-body > .box > .t11';
+  await waitFor(hasTitle(activityResult, '메뉴판을 세 번 읽고'), '소개팅을 다녀온 주말 요약');
+  const resultText = await page.eval(`${query(activityResult)}.textContent`);
+  const resultLines = await renderedLines(activityResult);
+  if (!reference) assert.equal(resultLines.map(line => line.trim()).join(' '), resultText, '주말 활동 결과가 어절 경계에서만 줄바꿈됨');
+  await choiceShot('weekend-summary', '.back .sum');
 
   const first = await enter('first');
   await waitFor(hasTitle(modal, dinner), '첫날의 실제 저녁 카드');
@@ -110,6 +131,7 @@ try {
     assert.equal(await page.eval(exists(modal + ' .btns .main')), false);
   }
   assert.equal(await page.eval(`${query(modal + ' .life-choice-cost')}?.textContent.includes('예정 ')`), true);
+  if (!reference) assert.ok((await renderedLines(modal + ' .txt')).at(-1).trim().includes(' '), '소개팅 본문 끝에 한 어절만 남지 않음');
   await choiceShot('blind-date-card');
   await tap(dismissLife);
   await waitFor(`document.activeElement === ${query(row('story:offer:'))}`, '장기 카드 닫을 때 일정으로 복귀');
@@ -125,16 +147,25 @@ try {
   await tap(`${menu} [aria-label="메뉴 닫기"]`);
   await tap('.peek-row');
   await waitFor(exists('.sheet.open'));
+  await waitFor(exists(stockSearch), '종목 목록의 검색 입력');
+  await tap(stockSearch);
+  const stockBefore = await stockListLayout();
+  assert.equal(stockBefore.focused, true);
+  await page.shot(resolve(shots, 'stock-before-alert.png'));
   await moveClock(1);
   const phoneBanner = `${alert} .ttl-line`;
   await waitFor(hasTitle(phoneBanner, dinner), '주식 앱 위의 생활 배너');
   assert.ok(await page.eval(exists(`div${alert}[role="status"]`)), '폰을 접기 전에는 배너가 상태 표시');
   const started = performance.now();
+  if (!reference) assert.deepEqual(await stockListLayout(), stockBefore, '알림 전후 주식 목록 위치와 검색 초점 유지');
+  await page.shot(resolve(shots, 'stock-during-alert.png'));
   await sleep(7_000);
   assert.ok(await page.eval(hasTitle(phoneBanner, dinner)), '기존 6초가 지나도 생활 배너 표시');
-  await waitFor(`!${query(alert)}`, '12초 생활 배너 종료');
+  await waitFor(`!${query(alert)}`, '12초 생활 배너 종료', 15_000);
   const visibleFor = performance.now() - started;
   assert.ok(visibleFor >= 11_300 && visibleFor <= 13_500, `생활 배너 표시 시간 ${visibleFor.toFixed()}ms`);
+  assert.deepEqual(await stockListLayout(), stockBefore, '알림 만료 뒤 주식 목록 위치와 검색 초점 유지');
+  await page.shot(resolve(shots, 'stock-after-alert.png'));
   await tap('.sheet.open [aria-label="주식 닫기"]');
   await waitFor(hasTitle(modal, dinner), '폰을 접을 때 미확인 카드 최초 자동 표시');
   await tap(dismissLife);
@@ -188,13 +219,41 @@ async function choiceStyles() {
   })`);
 }
 
-async function choiceShot(name) {
-  await page.eval(`Promise.all([document.fonts.ready, ...[...document.querySelectorAll(${JSON.stringify(modal + ' img')})].map(img => img.decode())]).then(() => true)`);
+async function choiceShot(name, dialog = modal) {
+  await page.eval(`Promise.all([document.fonts.ready, ...[...document.querySelectorAll(${JSON.stringify(dialog + ' img')})].map(img => img.decode())]).then(() => true)`);
   await page.shot(resolve(shots, name + '.png'));
 }
 
-async function waitFor(expression, label = expression) {
-  const deadline = Date.now() + 12_000;
+async function stockListLayout() {
+  const elements = ['.sheet.open', '.portfolio-header', '.sheet.open .grip', stockSearch, '.discover-list .stock-row', '.sheet.open .tabs'];
+  return page.eval(`({
+    focused: document.activeElement === ${query(stockSearch)},
+    rects: [${elements.map(query).join(', ')}].map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [x, y, width, height];
+    }),
+  })`);
+}
+
+async function renderedLines(selector) {
+  return page.eval(`document.fonts.ready.then(() => {
+    const walker = document.createTreeWalker(${query(selector)}, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const lines = new Map();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (let index = 0; index < node.length; index++) {
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        const { top } = range.getBoundingClientRect();
+        lines.set(top, (lines.get(top) ?? '') + node.data[index]);
+      }
+    }
+    return [...lines].sort(([a], [b]) => a - b).map(([, line]) => line);
+  })`);
+}
+
+async function waitFor(expression, label = expression, timeout = 12_000) {
+  const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const result = await page.eval(expression);
     if (result) return result;
@@ -273,10 +332,19 @@ async function seed(mode, writeProgress) {
     sync(game.account, world, start);
     if (!chooseCard(game.account, key, 0, start)) throw new Error('동기와 저녁을 함께 먹은 준비 기록');
   }
-  const at = sameDayStories ? { day: startDay + 4, minute: 18 * 60 } :
-    { ...start, minute: start.minute - Number(mode === 'phone') };
+  const article = mode === 'market-headline' && world.day(startDay + 1).news.find(item => item.title.includes('세계 광고제 대상'));
+  if (mode === 'market-headline' && !article) throw new Error('검수 시장에 광고천재 발표가 없어요');
+  const weekendFrom = mode === 'weekend-summary' ? { day: startDay + 4, minute: 22 * 60 + 29 } : undefined;
+  let at = { ...start, minute: start.minute - Number(mode === 'phone') };
+  if (sameDayStories) at = { day: startDay + 4, minute: 18 * 60 };
+  if (article) at = { day: startDay + 1, minute: article.minute };
+  if (weekendFrom) {
+    at = { day: weekendFrom.day + 1, minute: 7 * 60 };
+    sync(game.account, world, weekendFrom);
+    game.weekendVisit = { from: weekendFrom, fromTotal: game.account.cash, weekendPlace: 'blind-date' };
+  }
   sync(game.account, world, at);
-  if (sameDayStories) {
+  if (sameDayStories || mode === 'market-headline') {
     game.seen = game.account.cards.map(card => `card:${card.key}`);
   }
   game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: 1_000 };
@@ -292,5 +360,5 @@ async function seed(mode, writeProgress) {
   const fixture = { ...original, account: game.account, facts: [], play: playState(game) };
   if (!isChapterProgress(fixture)) throw new Error('생활 일정 저장 검수값 오류');
   await writeProgress(fixture);
-  return { key, day: startDay };
+  return { key, day: startDay, articleId: article?.id };
 }

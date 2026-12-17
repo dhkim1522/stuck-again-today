@@ -287,8 +287,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .nw .why { padding: 16px 20px 0; display: flex; flex-direction: column; gap: 6px; }
 .nw .why .hd { margin: 0; font-weight: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .nw .why .txt { margin: 0; color: var(--sub); line-height: 26px; word-break: keep-all; }
+#stage[data-chapter-edition] .news-article .hd,
+#stage[data-chapter-edition] .life-choice-dialog .title,
+#stage[data-chapter-edition] .life-choice-dialog .txt { text-wrap: pretty; }
 
-/* 알림은 시계와 배속 아래. 폰이 열려 있으면 손잡이까지 밀어 알림 자리를 확보한다. */
+/* 장면 알림은 시계와 배속 아래에, 2.0 주식 알림은 열린 시트 안에 표시한다. */
 #stage { --speed-touch: max(44px, var(--touch-size, 44px)); --alert-top: 100px; --alert-height: 64px; }
 #stage:not([data-chapter-edition]):has(.hud .speed) { --alert-top: calc(108px + var(--speed-touch)); }
 #stage[data-chapter-edition] { --alert-height: calc(56px * var(--reading-scale, 1)); }
@@ -296,17 +299,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .phone-area:has(> .alert):has(> .sheet.open):not(:has(> .sheet .over:not(.done))) { position: absolute; inset: var(--alert-top) 0 0; display: flex; flex-direction: column; pointer-events: none; }
 .phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .sheet.open { position: relative; inset: auto; height: auto; flex: 1; min-height: 0; pointer-events: auto; }
 .phone-area:has(> .sheet.open):not(:has(> .sheet .over:not(.done))) > .alert { position: relative; inset: auto; flex: none; margin: 0 16px 8px; }
-.chapter-phone-shade + .phone-area:has(> .alert):has(> .sheet.open):not(:has(> .sheet .over:not(.done))) { display: contents; }
-.chapter-phone-shade + .phone-area:has(> .alert):not(:has(> .sheet .over:not(.done))) > .chapter-phone.open {
-  --phone-top: calc(var(--alert-top) + var(--alert-height) + 8px);
-  position: absolute;
-  inset: var(--phone-top) 0 0;
-}
-.chapter-phone-shade + .phone-area:has(> .sheet.open):not(:has(> .sheet .over:not(.done))) > .alert {
-  position: absolute;
-  inset: var(--alert-top) 16px auto;
-  margin: 0;
-}
 /* 주문·상환은 안내가 없어도 같은 자리를 쓴다. 알림이 바뀌어도 주문 조작부는 움직이지 않는다. */
 .phone-area:has(> .sheet.open .over:not(.done)) > .sheet { top: var(--order-top); }
 .phone-area:has(> .sheet.open .over:not(.done)) > .alert { top: 94px; height: 48px; }
@@ -315,19 +307,39 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outli
 .alert .tag { background: var(--bg); color: var(--sun); }
 .alert .tag.official { color: var(--ink); }
 .alert .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#stage[data-chapter-edition] .alert { gap: 8px; }
+#stage[data-chapter-edition] .alert {
+  --alert-title-size: calc(15px * var(--reading-scale, 1));
+  gap: 8px;
+}
 #stage[data-chapter-edition] .alert > .ttl-line {
   flex: 1;
   min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: calc(15px * var(--reading-scale, 1));
+  font-size: var(--alert-title-size);
   font-weight: 650;
   line-height: 1.22;
   white-space: normal;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+.alert[data-placement="phone"] { pointer-events: none; }
+.alert[data-placement="phone"]:has(~ :is(.trade-order, .trade-repay, .trade-done)) {
+  inset: calc(var(--trade-alert-top) - var(--phone-top)) 16px auto;
+  height: var(--ui-touch);
+}
+#stage[data-chapter-edition] .alert[data-placement="phone"]:not(:has(~ :is(.trade-order, .trade-repay, .trade-done))) {
+  /* 제목과 닫기 사이에서 손잡이 표식 한 줄 아래의 여백을 쓴다. */
+  --phone-alert-height: calc(var(--phone-grip) - 16px);
+  --alert-title-size: min(var(--reading-caption), calc(var(--phone-alert-height) / 2.44));
+  inset-block-start: 14px;
+  inset-inline: calc(var(--ui-gutter) + 80px) calc(var(--ui-touch) + 8px);
+  height: var(--phone-alert-height);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  animation-name: fade;
 }
 @keyframes drop { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .reduce-motion .alert { animation: none; }

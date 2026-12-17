@@ -8,7 +8,7 @@ import { launch, sleep } from './lib/chrome.mjs';
 
 const { BASE, UX_BUILD, UX_SHOTS, CHROME_PORT } = process.env;
 const phone = '.sheet.open';
-const alert = '.phone-area > .alert';
+const alert = '.phone-area .alert';
 const lifeTitle = '동기가 저녁을 먹자고 했다';
 const search = '.discover-list input';
 const order = '.trade-order';
@@ -108,29 +108,47 @@ async function checkAlert(page, width, fixture, at, marketTitle) {
   const title = select(`${alert} .ttl-line`);
   // 실제 알림의 활성화는 위아래에서 검수하고, 줄바꿈은 기존의 긴 기사 제목으로 화면만 확인한다.
   await page.eval(`${title}.textContent = ${JSON.stringify(marketTitle)}`);
-  const measurement = await page.eval(`(() => {
+  const readMeasurement = () => page.eval(`(() => {
     const status = ${select(alert)};
     const title = ${title};
+    const rect = element => element.getBoundingClientRect();
+    const panelTitle = ${select('.portfolio-header .ui-header-title > span')};
+    const grip = ${select('.sheet.open .grip i')};
+    const close = ${select('.portfolio-header .ui-header-actions')};
     const { lineHeight, webkitLineClamp, fontSize } = getComputedStyle(title);
     const result = {
       lines: title.clientHeight / parseFloat(lineHeight),
       clamp: webkitLineClamp,
       font: parseFloat(fontSize) * ${width} / 390,
-      height: status.getBoundingClientRect().height,
-      inBounds: status.getBoundingClientRect().right <= ${width} &&
-        title.getBoundingClientRect().bottom < status.getBoundingClientRect().bottom,
-      hud: document.querySelector('.hud .clock').getBoundingClientRect().bottom <= status.getBoundingClientRect().top,
+      inBounds: rect(panelTitle).right < rect(status).left && rect(status).right < rect(close).left &&
+        rect(grip).bottom <= rect(status).top && rect(status).bottom < rect(${select('.portfolio-header')}).bottom,
+      textFits: rect(title).top >= rect(status).top - 0.1 && rect(title).bottom <= rect(status).bottom + 0.1,
+      pointerEvents: getComputedStyle(status).pointerEvents,
     };
     return result;
   })()`);
+  const measurement = await readMeasurement();
   await capture(page, `${width}-long-alert-layout`);
-  await page.eval(`${title}.textContent = ${JSON.stringify(lifeTitle)}`);
   assert.ok(measurement.lines > 1.9 && measurement.lines < 2.1, JSON.stringify(measurement));
-  assert.deepEqual([measurement.clamp, measurement.inBounds, measurement.hud], ['2', true, true]);
-  assert.ok(Math.abs(measurement.font - 15) < 0.05);
-  assert.ok(Math.abs(measurement.height - 56) < 1);
+  assert.deepEqual([measurement.clamp, measurement.inBounds, measurement.textFits, measurement.pointerEvents], ['2', true, true, 'none']);
+  assert.ok(Math.abs(measurement.font - 12) < 0.05);
+  const originalScale = await page.eval(`(() => {
+    const stage = document.querySelector('#stage');
+    const original = stage.style.getPropertyValue('--reading-scale');
+    const scale = parseFloat(getComputedStyle(stage).getPropertyValue('--reading-scale')) || 1;
+    stage.style.setProperty('--reading-scale', scale * 1.25);
+    return original;
+  })()`);
+  try {
+    const enlarged = await readMeasurement();
+    assert.ok(enlarged.font > measurement.font && enlarged.inBounds && enlarged.textFits, JSON.stringify(enlarged));
+    await capture(page, `${width}-large-alert-layout`);
+  } finally {
+    await page.eval(`document.querySelector('#stage').style.setProperty('--reading-scale', ${JSON.stringify(originalScale)});
+      ${title}.textContent = ${JSON.stringify(lifeTitle)}`);
+  }
   await capture(page, `${width}-phone-alert`);
-  await tap(page, status, null, '.chapter-phone-shade');
+  await tap(page, '.portfolio-header [aria-label="주식 닫기"]');
   await waitFor(page, `${select(alert)}?.tagName === 'BUTTON' && !${select(phone)}`, '첫 탭은 폰만 닫음');
   assert.equal(await page.eval(`(() => {
     const button = ${select(alert)};

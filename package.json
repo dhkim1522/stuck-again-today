@@ -35,6 +35,7 @@
     "policy:install": "node scripts/policy/local.mjs install",
     "policy:start": "node scripts/policy/local.mjs start",
     "policy:context": "node scripts/policy/local.mjs context",
+    "roadmap:next": "node scripts/roadmap-next.mjs",
     "policy:audit": "node scripts/policy/local.mjs audit",
     "policy:merge": "node scripts/policy/remote.mjs merge",
     "policy:deploy-check": "node scripts/policy/remote.mjs deploy",

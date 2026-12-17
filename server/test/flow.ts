@@ -4,7 +4,7 @@
 // 실행: server 폴더에서 npm run flow  (서버 시각은 X-Dev-Now로 바꿔 가며 본다. .dev.vars의 DEV_CLOCK=1)
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:http';
@@ -86,8 +86,11 @@ function startServer(persist: string): ChildProcess {
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
   const m = spawnSync(`npx wrangler d1 migrations apply stuck-again-today --local --persist-to "${persist}"`, { cwd: SERVER_DIR, shell: true, encoding: 'utf8', env });
   if (m.status !== 0) throw new Error(`migrations 실패\n${m.stdout}\n${m.stderr}`);
+  // 일반 API 흐름에는 완주 검증에 쓰는 시장 파일이 필요 없다.
+  const assets = join(persist, 'assets');
+  mkdirSync(assets);
   const vars = `--var "VAPID_PUBLIC:${VAPID.publicKey}" --var "VAPID_PRIVATE:${VAPID.privateKey}"`;
-  const child = spawn(`npx wrangler dev --port ${PORT} --ip 127.0.0.1 --persist-to "${persist}" ${vars}`, {
+  const child = spawn(`npx wrangler dev --port ${PORT} --ip 127.0.0.1 --persist-to "${persist}" --assets "${assets}" ${vars}`, {
     cwd: SERVER_DIR,
     shell: true,
     env,
@@ -120,8 +123,9 @@ async function waitReady(): Promise<void> {
 
 async function main(): Promise<void> {
   const persist = mkdtempSync(join(tmpdir(), 'stuck-server-'));
-  const server = startServer(persist);
+  let server: ChildProcess | undefined;
   try {
+    server = startServer(persist);
     await waitReady();
     net.setServerUrl(BASE);
     at(T0);
@@ -484,7 +488,7 @@ async function main(): Promise<void> {
     check('로그아웃한 기기에는 알림이 가지 않는다 (구독이 세션과 함께 지워짐)', q7.sent === 0 && push.inbox.length === 0, q7);
   } finally {
     push.close();
-    stopServer(server);
+    if (server) stopServer(server);
     try {
       rmSync(persist, { recursive: true, force: true });
     } catch {

@@ -36,6 +36,8 @@ function recordWorkflows(api, sha, ...filenames) {
 }
 
 function recordManifest(api, tree, ...transitions) {
+  transitions = transitions.map(approval => approval.contract === 'ci-v4'
+    ? { ...approval, contract: 'ci-v3', verification: 'ci-v4' } : approval);
   const content = JSON.stringify({ version: 1, transitions });
   const sha = createHash('sha1').update(content).digest('hex');
   const githubEntries = api.routes.get(`git/trees/${"1".repeat(39) + tree[0]}`).tree;
@@ -158,11 +160,11 @@ function recordDesignSteps(api, run, compared) {
   api.routes.get(jobsPath(run.id, run.run_attempt))[0].jobs[0].steps = designSteps(compared);
 }
 
-function v3RecordFixture() {
+function verifiedRecordFixture(contract = 'ci-v3') {
   const fixture = designFixture({ installed: true, deployed: true });
   const { api, changed, priorPr, designPr, designPush } = fixture;
   changed[0] = { filename: 'HANDOFF.md', status: 'modified' };
-  const approval = { from: nextBlobs, to: originalBlobs, contract: 'ci-v3' };
+  const approval = { from: nextBlobs, to: originalBlobs, contract };
   recordWorkflows(api, older, 'policy.yml', 'design.yml');
   recordManifest(api, older, approval);
   recordManifest(api, base, approval);
@@ -408,7 +410,7 @@ describe('워크플로 실행 계약', () => {
   });
 
   it('순수 기록은 기준판 범위 판정과 명시적 디자인 생략 단계가 모두 성공해야 한다', () => {
-    const { api, designPr, designPush } = v3RecordFixture();
+    const { api, designPr, designPush } = verifiedRecordFixture();
     assert.equal(verifyDeployment(api), merged);
     const job = api.routes.get(jobsPath(designPr.id))[0].jobs[0];
     job.steps[0].conclusion = 'skipped';
@@ -427,6 +429,39 @@ describe('워크플로 실행 계약', () => {
     assert.doesNotThrow(() => verifyMainPush(api, base, merged));
     assert.throws(() => verifyDeployment(api), /디자인 비교 또는 순수 기록/);
     recordDesignSteps(api, designPush, true);
+    assert.equal(verifyDeployment(api), merged);
+  });
+
+  it('새 워크플로의 전환에는 테스트 집계와 전체 디자인 비교가 필요하다', () => {
+    const { api, prRun, designPr } = transitionFixture({ contract: 'ci-v4' });
+    recordDesignSteps(api, designPr, true);
+    const design = api.routes.get(jobsPath(designPr.id))[0].jobs[0];
+    const tests = api.routes.get(jobsPath(prRun.id))[0].jobs.find(job => job.name === 'Repository tests');
+    const maintenance = { name: 'Confirm maintenance design scope', conclusion: 'skipped' };
+    design.steps.push(maintenance);
+    assert.throws(() => mergePullRequest(api, 10), /작업 결과를 확인한 기록/);
+    tests.steps = [{ name: 'Require successful scoped tests', conclusion: 'success' }];
+    design.steps[1].conclusion = 'skipped';
+    maintenance.conclusion = 'success';
+    assert.throws(() => mergePullRequest(api, 10), /디자인 비교 또는 순수 기록/);
+    design.steps[1].conclusion = 'success';
+    maintenance.conclusion = 'skipped';
+    assert.equal(mergePullRequest(api, 10), merged);
+  });
+
+  it('새 워크플로에서는 기준 정책으로 확인된 유지보수 디자인 범위를 인정한다', () => {
+    const { api, prRun, pushRun, designPr, designPush } = verifiedRecordFixture('ci-v4');
+    for (const run of [prRun, pushRun]) {
+      const tests = api.routes.get(jobsPath(run.id))[0].jobs.find(job => job.name === 'Repository tests');
+      tests.steps = [{ name: 'Require successful scoped tests', conclusion: 'success' }];
+    }
+    for (const run of [designPr, designPush]) {
+      api.routes.get(jobsPath(run.id))[0].jobs[0].steps = [
+        ...designSteps(false).map(step => step.name === 'Confirm record-only design scope'
+          ? { ...step, conclusion: 'skipped' } : step),
+        { name: 'Confirm maintenance design scope', conclusion: 'success' },
+      ];
+    }
     assert.equal(verifyDeployment(api), merged);
   });
 });

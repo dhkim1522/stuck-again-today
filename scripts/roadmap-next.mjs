@@ -45,30 +45,40 @@ const queries = {
       }
     } } }
   }`,
-  recent: `query {
-    search(query: "repo:${repository} is:pr is:merged sort:merged-desc", type: ISSUE, first: 1) {
-      nodes { ... on PullRequest { number title } }
-    }
+  recent: `query($endCursor: String) {
+    ${repo} { ref(qualifiedName: "refs/heads/main") { target { ... on Commit {
+      oid
+      associatedPullRequests(${pagination}) {
+        ${pageInfo}
+        nodes { number title baseRefName repository { nameWithOwner } mergeCommit { oid } }
+      }
+    } } } }
   }`,
 };
 
-async function githubPages(query, connection, paginate = true) {
+async function githubPages(query, readNodes) {
   try {
-    const paginationFlags = paginate ? ['--paginate', '--slurp'] : [];
-    const { stdout } = await run('gh', ['api', 'graphql', ...paginationFlags, '-f', `query=${query}`], {
+    const { stdout } = await run('gh', ['api', 'graphql', '--paginate', '--slurp', '-f', `query=${query}`], {
       cwd,
       timeout: 8000,
       maxBuffer: 8 * 1024 * 1024,
     });
-    const response = JSON.parse(stdout);
-    const pages = paginate ? response : [response];
-    if (!pages.length || pages.some(page => page.errors?.length || !Array.isArray(connection(page.data)?.nodes))) {
+    const pages = JSON.parse(stdout).map(page => page.errors?.length ? null : readNodes(page.data));
+    if (!pages.length || pages.some(nodes => !Array.isArray(nodes))) {
       return null;
     }
-    return pages.flatMap(page => connection(page.data).nodes);
+    return pages.flat();
   } catch {
     return null;
   }
+}
+
+function mainMergePulls(data) {
+  const commit = data?.repository?.ref?.target;
+  return commit?.associatedPullRequests?.nodes?.filter(pull =>
+    pull.repository?.nameWithOwner === repository &&
+    pull.baseRefName === 'main' &&
+    pull.mergeCommit?.oid === commit.oid);
 }
 
 async function readRoadmap() {
@@ -120,13 +130,14 @@ function pullDetails(pull) {
   return [pull.headRefName && `브랜치 ${singleLine(pull.headRefName)}`, handoff].filter(Boolean);
 }
 
-const [roadmap, issueList, pullList, projectList, mergedPulls] = await Promise.all([
+const [roadmap, issueList, pullList, projectList, mainMerges] = await Promise.all([
   readRoadmap(),
-  githubPages(queries.issues, data => data?.repository?.issues),
-  githubPages(queries.pulls, data => data?.repository?.pullRequests),
-  githubPages(queries.project, data => data?.user?.projectV2?.items),
-  githubPages(queries.recent, data => data?.search, false),
+  githubPages(queries.issues, data => data?.repository?.issues?.nodes),
+  githubPages(queries.pulls, data => data?.repository?.pullRequests?.nodes),
+  githubPages(queries.project, data => data?.user?.projectV2?.items?.nodes),
+  githubPages(queries.recent, mainMergePulls),
 ]);
+const recentMerge = mainMerges?.[0];
 
 const issues = new Map(issueList?.map(issue => [issue.number, issue]));
 const project = new Map(projectList?.filter(item => item.content?.repository?.nameWithOwner === repository)
@@ -224,7 +235,7 @@ if (drafts.length) {
   for (const pull of drafts) console.log([pullLine(pull), ...pullDetails(pull)].join(' · '));
 }
 
-if (mergedPulls?.[0]) {
+if (recentMerge) {
   console.log('\n최근 병합 PR');
-  console.log(pullLine(mergedPulls[0]));
+  console.log(pullLine(recentMerge));
 }

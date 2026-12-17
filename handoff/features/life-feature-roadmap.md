@@ -4,38 +4,38 @@
 
 ## 범위와 재개 지점
 
-기존 기능 보완 21개와 신규 후보 32개의 최종 선택이다. 35개를 포함하고 7개는 보류, 11개는 제외했다. 보류와 제외는 이슈로 만들지 않았다. 기능의 취지를 정한 기록이며 예시 속 인명·장면·금액은 확정 사양이 아니다. 발표 버전, 일정, 전체 착수 순서는 정하지 않았다.
+기존 기능 보완 21개와 신규 후보 32개의 최종 선택이다. 35개를 포함하고 7개는 보류, 11개는 제외했다. 보류와 제외는 이슈로 만들지 않았다. 기능의 취지를 정한 기록이며 예시 속 인명·장면·금액은 확정 사양이 아니다. [전체 로드맵](../../ROADMAP.md)에서 권장 착수 순서를 확인한다. 출시 버전과 일정은 정하지 않았다.
 
 착수할 기능의 상위 이슈에서 현재 동작과 완료 기준을 먼저 확인하고 그때 필요한 하위 이슈를 나눈다. 기존 #270의 하위 이슈 #271~#277은 재사용한다. #282는 퇴사 후의 일상까지 포함하는 장기 기능이다. 지금은 공개판을 변경하지 않는다.
 
 ## 포함 · 기존 15개, 신규 20개
 
-| 선택 번호 | GitHub 상위 이슈 |
-|---|---|
-| 기존 1·4, 신규 2 | [#283 장중 콘텐츠와 소문의 결말](https://github.com/dhkim1522/stuck-again-today/issues/283) |
-| 기존 2 | [#284 시장 밸런스와 투자 전략 검증](https://github.com/dhkim1522/stuck-again-today/issues/284) |
-| 신규 3 | [#285 종목별 배당과 자동 입금](https://github.com/dhkim1522/stuck-again-today/issues/285) |
-| 신규 5 | [#286 원하는 가격에 예약 매수·매도](https://github.com/dhkim1522/stuck-again-today/issues/286) |
-| 신규 6 | [#287 내 매매내역과 월간·연간 통계](https://github.com/dhkim1522/stuck-again-today/issues/287) |
-| 기존 6·7, 신규 7 | [#270 취업·이직과 상장기업 재직](https://github.com/dhkim1522/stuck-again-today/issues/270) |
-| 기존 8, 신규 8 | [#282 퇴사·희망퇴직·전업투자와 재취업](https://github.com/dhkim1522/stuck-again-today/issues/282) |
-| 기존 9 | [#288 부업 중 만나는 손님과 단골 이야기](https://github.com/dhkim1522/stuck-again-today/issues/288) |
-| 기존 17, 신규 30 | [#289 은퇴 후 다시 만난 동료와 두 번째 직업](https://github.com/dhkim1522/stuck-again-today/issues/289) |
-| 기존 10, 신규 17·18 | [#290 연애의 추억과 결혼·부부 공동자금](https://github.com/dhkim1522/stuck-again-today/issues/290) |
-| 신규 19 | [#291 출산·육아와 아이의 성장](https://github.com/dhkim1522/stuck-again-today/issues/291) |
-| 신규 14 | [#292 반려동물과 함께 사는 일상](https://github.com/dhkim1522/stuck-again-today/issues/292) |
-| 기존 11 | [#293 가족 돌봄과 시간·비용 선택](https://github.com/dhkim1522/stuck-again-today/issues/293) |
-| 신규 20·22 | [#294 친구 사이의 돈 이야기와 동창회](https://github.com/dhkim1522/stuck-again-today/issues/294) |
-| 기존 12 | [#295 주거 선택과 내 집 마련](https://github.com/dhkim1522/stuck-again-today/issues/295) |
-| 기존 13 | [#296 가구 쇼핑과 집 꾸미기](https://github.com/dhkim1522/stuck-again-today/issues/296) |
-| 신규 10 | [#297 자동차 구매와 드라이브](https://github.com/dhkim1522/stuck-again-today/issues/297) |
-| 기존 14, 신규 13 | [#298 특별한 주말 나들이와 여행](https://github.com/dhkim1522/stuck-again-today/issues/298) |
-| 신규 16 | [#299 퇴근길 복권과 주말 추첨](https://github.com/dhkim1522/stuck-again-today/issues/299) |
-| 기존 21 | [#300 평소 행동으로 발견하는 숨은 이야기](https://github.com/dhkim1522/stuck-again-today/issues/300) |
-| 기존 19, 신규 23·27 | [#301 개인별 엔딩과 인생 칭호·신문](https://github.com/dhkim1522/stuck-again-today/issues/301) |
-| 신규 24 | [#302 여러 인생의 장면을 모으는 앨범](https://github.com/dhkim1522/stuck-again-today/issues/302) |
-| 신규 1 · 시장 | [#303 한국 시각에 맞춰 함께 거래하는 실시간 공동 시장](https://github.com/dhkim1522/stuck-again-today/issues/303) |
-| 신규 1 · 커뮤니티 | [#304 실제 플레이어가 대화하는 종목 토론방](https://github.com/dhkim1522/stuck-again-today/issues/304) |
+| 작업 순서 | 선택 번호 | GitHub 상위 이슈 |
+|---|---|---|
+| 01 | 기존 2 | [#284 투자 전략별 시장 밸런스 검증 및 조정](https://github.com/dhkim1522/stuck-again-today/issues/284) |
+| 02 | 신규 6 | [#287 매매내역 조회 및 월간·연간 통계 추가](https://github.com/dhkim1522/stuck-again-today/issues/287) |
+| 03 | 기존 1·4, 신규 2 | [#283 장중 종목 추천 소문 및 후속 뉴스 추가](https://github.com/dhkim1522/stuck-again-today/issues/283) |
+| 04 | 신규 3 | [#285 종목별 배당 정책 및 자동 지급 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/285) |
+| 05 | 신규 5 | [#286 예약 매수·매도 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/286) |
+| 06 | 기존 6·7, 신규 7 | [#270 채용 및 이직 시스템 개선](https://github.com/dhkim1522/stuck-again-today/issues/270) |
+| 07 | 기존 9 | [#288 부업 생활 이벤트 추가](https://github.com/dhkim1522/stuck-again-today/issues/288) |
+| 08 | 기존 17, 신규 30 | [#289 은퇴 후 직업 및 생활 콘텐츠 추가](https://github.com/dhkim1522/stuck-again-today/issues/289) |
+| 09 | 기존 12 | [#295 주거 계약 및 내 집 마련 기능 확장](https://github.com/dhkim1522/stuck-again-today/issues/295) |
+| 10 | 기존 13 | [#296 가구 쇼핑 및 집 꾸미기 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/296) |
+| 11 | 기존 14, 신규 13 | [#298 주말 나들이 및 여행 콘텐츠 확장](https://github.com/dhkim1522/stuck-again-today/issues/298) |
+| 12 | 신규 10 | [#297 자동차 구매 및 드라이브 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/297) |
+| 13 | 신규 16 | [#299 복권 구매 및 주말 추첨 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/299) |
+| 14 | 신규 20·22 | [#294 친구 간 금전 거래 및 동창회 이벤트 추가](https://github.com/dhkim1522/stuck-again-today/issues/294) |
+| 15 | 기존 11 | [#293 가족 돌봄 및 비용 지원 이벤트 확장](https://github.com/dhkim1522/stuck-again-today/issues/293) |
+| 16 | 신규 14 | [#292 반려동물 입양 및 생활 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/292) |
+| 17 | 기존 10, 신규 17·18 | [#290 연애 콘텐츠 확장 및 결혼·부부 공동자금 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/290) |
+| 18 | 신규 19 | [#291 출산·육아 및 자녀 성장 콘텐츠 추가](https://github.com/dhkim1522/stuck-again-today/issues/291) |
+| 19 | 기존 21 | [#300 활동 이력 기반 숨은 이벤트 확장](https://github.com/dhkim1522/stuck-again-today/issues/300) |
+| 20 | 기존 19, 신규 23·27 | [#301 개인별 엔딩 개선 및 인생 칭호·신문 추가](https://github.com/dhkim1522/stuck-again-today/issues/301) |
+| 21 | 신규 24 | [#302 여러 회차의 인생 앨범 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/302) |
+| 22 | 기존 8, 신규 8 | [#282 퇴사 및 전업투자 시스템 확장](https://github.com/dhkim1522/stuck-again-today/issues/282) |
+| 23 | 신규 1 · 시장 | [#303 한국 표준시 기반 실시간 공동 주식시장 도입](https://github.com/dhkim1522/stuck-again-today/issues/303) |
+| 24 | 신규 1 · 커뮤니티 | [#304 이용자 종목 토론방 및 댓글 기능 추가](https://github.com/dhkim1522/stuck-again-today/issues/304) |
 
 - 기존 1은 시간을 넘기기보다 장중 즐길 거리 확충으로 변경했다. 기존 8은 보류에서 장기 포함으로, 신규 19는 제외에서 포함으로 바뀌었다. 신규 20은 생활 이벤트 하나로만 반영한다.
 - 신규 1 한 건은 공동 시장과 종목 토론방이라는 두 기능으로 나뉜다. 개인별 시장에 가상 대화를 추가하지 않는다. 공동 시장 전환 전에는 현재 시장 규칙을 유지한다.

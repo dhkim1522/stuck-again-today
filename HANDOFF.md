@@ -2,6 +2,11 @@
 
 - 화면 구조, 주요 플레이 흐름, 여러 화면의 공통 디자인을 바꿀 때는 실제 적용 전에 현재 화면과 권장 시안을 같은 조건에서 비교해 보여 준다. 사용자가 승인한 방향을 구현한다. [프로젝트 지침](AGENTS.md)
 
+## 2026-12-17 2.0 주식 알림 위치와 한국어 줄바꿈
+
+- [PR #315](https://github.com/dhkim1522/stuck-again-today/pull/315) 병합 `fa17b7d`. 주식 창에서 알림이 뜰 때 검색과 목록 위치가 고정된다. 설정과 소개팅을 마친 뒤 대기 속보가 열리고, 주말 요약의 어절과 기사·생활 카드의 짧은 마지막 줄을 다듬었다.
+- [공개 2.0](https://stuck-again-today.dhplay.workers.dev/) Worker `a173ba5f-39b8-4670-babb-9cfce6763668`. 공개 코드와 서비스 워커를 배포 빌드와 대조했다. [배포·검수 기록](handoff/features/ui-alert-reading-release.md)
+
 ## 2026-12-17 2.0 나이 전환 이미지와 자동 검수
 
 - [PR #307](https://github.com/dhkim1522/stuck-again-today/pull/307) 병합 `3b8adb0`. 붐비는 아침 승강장 등 17장과 루프 15개를 바꾸고 사진 모임·집 방문·창가 정리에는 각각 전용 그림을 연결했다. [전후 비교](handoff/features/art-provenance.md) · [이미지 검사 절차](docs/art/README.md)

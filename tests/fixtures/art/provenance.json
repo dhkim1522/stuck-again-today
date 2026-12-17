@@ -1,0 +1,114 @@
+[
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/platform.md",
+    "originalSha256": "1283fec08b8038a3e0f9d80de7a4d5fdd58f252140a66aec989c2b7931fc7baa",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/platform-motion.webp": "24dc50810487248695423c75540ec4a0fa59c972fd4bc826b72c9484ef98bebd",
+      "src/assets/chapter-interlude/platform.webp": "7efc9d02041d9478d9707722eaecbd601b8d3109f68d0786cd07273edf2f499c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/people.md",
+    "originalSha256": "0eb150c3b8645daeecc6eacdc9f32874128c08c00e25aab7b057701ff88c7472",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/cafe-motion.webp": "0fcd5d486669389a5b12020adceb928b530652bf152e4d3266568f2ed2f02db5",
+      "src/assets/chapter-interlude/cafe.webp": "952f16d63a1755a19baefefcda818f9b79f38e284885cc1f5a422a445f8cf645",
+      "src/assets/chapter-interlude/emptyCafe-motion.webp": "84ccd7f58b72047b3f8af882bcc2e2dce8ece977d08ce329eb2a07137a9e74ef",
+      "src/assets/chapter-interlude/emptyCafe.webp": "27131d4ed05dae2bd5dc51cc53f2f6b7c76805608fce92d3e64b8ef48e9c2eaf",
+      "src/assets/chapter-interlude/walk-motion.webp": "08f840b875b83d0488f15a457cd523d1c9c43207f9d75c77ac4ca47f2323507d",
+      "src/assets/chapter-interlude/walk.webp": "17567510d3de0a8d8865d74d60fffb3587e96e79bb7e002a318504f523538d9f",
+      "src/assets/chapter-interlude/weekend-motion.webp": "12c1bb5c88719462d6288c2a736414a52389205ea84ccfd5ad2b779fe14ff299",
+      "src/assets/chapter-interlude/weekend.webp": "38f7842208c1aceff32c8f3ad25a839d29e80839b53bf32b9ccedf770d3b7cc6"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/people.md",
+    "originalSha256": "287d3f039d1c596abddf72e6ee85252e6d9235e4b6962cae2457fbe99b835352",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/doors.webp": "f845ca279058869b88f7db551d22ab0d59df7f2b49060c3b49e2bf50b9c34087",
+      "src/assets/chapter-interlude/housing-motion.webp": "593241503ef47a2e7e6f66eb44e882f5122117fdeca2d809d9972bbc4a6d78ca",
+      "src/assets/chapter-interlude/housing.webp": "33828b81ebcf986d97690a46724403afa63042fd75f1a5c8d77cbf08256e234e",
+      "src/assets/chapter-interlude/listing-motion.webp": "82005cf7b0a90270a6ed1c4c5a198d684865af1fa740ed795b357f3085844f76",
+      "src/assets/chapter-interlude/listing.webp": "1cf2eaa3693c5d89539192d42502cc40de4f457aea868b1a508c82dfd049c584",
+      "src/assets/chapter-interlude/separate-motion.webp": "b2721869313c104f93b8b8502e2ba884982851bf3c2fd7dd5bb429332b3cfad4",
+      "src/assets/chapter-interlude/separate.webp": "0c00a9c59c676a2f7c1d3186848fef4be0ac4e76ec086479549a05aded9a5d5f"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/daily.md",
+    "originalSha256": "c2dc5076d8fc1b0ab4d67466b72ee8efbc25c1a9c3af53b58282043280d6575d",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/demonstrate-motion.webp": "fcdd42b3ab245595752a0a7fb0da42acb4dbeb95e3c46344fd5e2a40d10e02d5",
+      "src/assets/chapter-interlude/demonstrate.webp": "8768f95ab4d52eaca5505946b73ee667ac8b943ec211ecb7580ba5535cd5b429",
+      "src/assets/chapter-interlude/missed.webp": "0854b723245a0312e7260f58037eeacc52c19d9cb3d75e73ee188699bb12e976",
+      "src/assets/chapter-interlude/office-motion.webp": "772dd46e404247405a291d342ba33f4e5e5d10fb54ecd7c3d56671c1870c94ff",
+      "src/assets/chapter-interlude/office.webp": "1537ab83a8b323fe5729f9d9566b8d1607b0d31598f2d25da51628cb1ec12a33",
+      "src/assets/chapter-interlude/share-motion.webp": "30eacf5bde37b453402cf73e25e9289f38313428a4627f49eb7b7cb466570e8b",
+      "src/assets/chapter-interlude/share.webp": "891cff7299cdf29e51ff3d6dd4ffd08b5aeccdb1ab787c64e7499882feb69bb8"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/daily.md",
+    "originalSha256": "f8767630613f660dda00f3bda0497c238d68849ce2a5c9606efad768402a9792",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/ledger-motion.webp": "ac5c31946be63196a8354557bd7f3ce85f37ac2c735c0b6f9b7e57f877d374ed",
+      "src/assets/chapter-interlude/ledger.webp": "58f405e3a5b1de62f3f29f408e9f731bd310e853f36a12a3350f83e1d563ee31"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/daily.md",
+    "originalSha256": "b79157d4adaa14c1067a841d1f39be1e99c66067f3b75a803811c795a4171a7b",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/hospital-motion.webp": "6f7f1fb2338250f3c05b3a64eacef0c4f98839f54c20e358e801bdd0dbe7d911",
+      "src/assets/chapter-interlude/hospital.webp": "487227ef8f8ed679a72b681c7977a39c341fac534ee98097026a6046c235967b",
+      "src/assets/chapter-interlude/invitation-motion.webp": "ced807380bb329e2ffec03462fca4f429160794c6871ebfaefb6755c3f75089c",
+      "src/assets/chapter-interlude/invitation.webp": "dc5fdfb5158ed1159b72084085f5bdf87e9d9b5ba529d55fd91dd35b7b430afc",
+      "src/assets/chapter-interlude/message-motion.webp": "4fabc70642620e42cf5cb997bad42b5bba6ef1547a60ee96fd83acd18f8ac086",
+      "src/assets/chapter-interlude/message.webp": "b607deb2c969427aa21b8f4488bcad0fbf6fc82191382c4e7c46101ba13f4a35"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/interlude/context.md",
+    "originalSha256": "b48374aafc362b1c81d29d445a694f0a836d1b158a63f17f7dcc6aeea01dbc14",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/art-provenance.md",
+    "capture": "docs/screens/game-2.0/art-provenance/after.png",
+    "assets": {
+      "src/assets/chapter-interlude/leaseVisit.webp": "7747158652328d32ac163da728e758012e75bfc7ec425c2c7f66846dd4e575f8",
+      "src/assets/chapter-interlude/photoGroup.webp": "d6e1e11b5ea4c8bc989a2b6d6abc697829e8e8cb7b4135b6bdfacd17cf6c1ee5",
+      "src/assets/chapter-interlude/windowSeat.webp": "5399fc22ed4d0633e4fe3d8cca7982febcad0792b42aed39740bb59ea0c951a5"
+    }
+  }
+]

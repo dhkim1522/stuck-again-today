@@ -163,6 +163,35 @@ it.each(fixtures)('$label', ({ age, facts, text, art }) => {
   expect(chapterInterludeShots(age, [...facts].reverse())).toEqual(shots);
 });
 
+it.each([
+  {
+    label: '사진 모임과 골목 촬영',
+    record: fact('photo-walk', 'photo-outing:group', 29, '2026-03-07', 'activity'),
+    text: '사진 모임과 골목을 걸으며 가게를 찍었다.',
+    image: 'photoGroup.webp',
+    alt: '골목 가게를 사진에 담는 사진 모임 사람들',
+  },
+  {
+    label: '주말 집 구경',
+    record: fact('home-lease', 'lease-visit:visit', 35, '2032-04-17', 'activity'),
+    text: '주말에 다른 집을 직접 둘러봤다.',
+    image: 'leaseVisit.webp',
+    alt: '둘러본 빈집의 창과 창밖 동네',
+  },
+  {
+    label: '살고 있는 집의 창가 정리',
+    record: fact('home-lease', 'lease-midlife:arrange', 45, '2042-04-18', 'activity'),
+    text: '살고 있는 집의 창가를 정리하며 지나온 날들을 돌아봤다.',
+    image: 'windowSeat.webp',
+    alt: '물건을 정돈한 집의 창가',
+  },
+])('$label 회고에 생활 기록에 맞는 정지화가 나온다', ({ record, text, image, alt }) => {
+  const [shot] = chapterInterludeShots(record.age, [record]);
+  expect(shot).toMatchObject({ text, alt });
+  expect(shot.still?.endsWith('/' + image)).toBe(true);
+  expect(shot.motion).toBeUndefined();
+});
+
 it('예전·미래 장의 결과를 재생하지 않고 선행의 나이, 이야기, 날짜를 모두 검증한다', () => {
   const quote = relation('housing-follow-up-quote', 45, '2042-04-04');
   const unmatched = [

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { mergePullRequest, validatePrEvidence, verifyDeployment, verifyMainPush } from '../scripts/policy/remote.mjs';
+import { mergePullRequest, recoverCi, validatePrEvidence, verifyDeployment, verifyMainPush } from '../scripts/policy/remote.mjs';
 
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
@@ -35,14 +35,21 @@ function recordWorkflows(api, sha, ...filenames) {
   api.routes.set(`git/trees/${workflowsTree}`, { tree: entries });
 }
 
-function recordManifest(api, tree, ...transitions) {
+function manifestContent(transitions) {
   transitions = transitions.map(approval => approval.contract === 'ci-v4'
     ? { ...approval, contract: 'ci-v3', verification: 'ci-v4' } : approval);
-  const content = JSON.stringify({ version: 1, transitions });
-  const sha = createHash('sha1').update(content).digest('hex');
+  return JSON.stringify({ version: 1, transitions });
+}
+
+function recordManifestAt(api, tree, sha, content) {
   const githubEntries = api.routes.get(`git/trees/${"1".repeat(39) + tree[0]}`).tree;
   githubEntries.push({ path: 'workflow-transitions.json', type: 'blob', mode: '100644', sha });
   api.routes.set(`git/blobs/${sha}`, { encoding: 'base64', content: Buffer.from(content).toString('base64') });
+}
+
+function recordManifest(api, tree, ...transitions) {
+  const content = manifestContent(transitions);
+  recordManifestAt(api, tree, createHash('sha1').update(content).digest('hex'), content);
 }
 
 function fixture({ deployed = false } = {}) {
@@ -176,6 +183,92 @@ function verifiedRecordFixture(contract = 'ci-v3') {
   return fixture;
 }
 
+const failedMain = 'd165a419637d650e6edd1663f9bc8bb61c91d629';
+const recoveryHandoff = 'handoff/features/ci-main-recovery.md';
+const failedRunId = 49998921571;
+
+function recoveryFixture({ deployed = false } = {}) {
+  const { api } = fixture({ deployed });
+  api.repo = 'dhkim1522/stuck-again-today';
+  api.main = deployed ? merged : failedMain;
+  api.parents = [failedMain, head];
+  const oldBlobs = { policy: '02073c190a549dc0ad9d9d6378d36ecf80929028', design: '262d08c81f72d4bc65135eb11a901349019a4d25' };
+  const fixedBlobs = { ...oldBlobs, policy: '9f2b5107e90906a461688bfe68b8f56a0d6dfa40' };
+  const priorApproval = { from: originalBlobs, to: oldBlobs, contract: 'ci-v4' };
+  const priorManifest = '6e515452d8e932fcb11e2a9abb909cd0799cc5e2';
+  for (const [sha, blobs] of [[base, originalBlobs], [failedMain, oldBlobs], [merged, fixedBlobs]]) {
+    api.routes.set(`git/commits/${sha}`, { tree: { sha } });
+    recordWorkflows(api, sha, { path: 'policy.yml', sha: blobs.policy }, { path: 'design.yml', sha: blobs.design });
+  }
+  recordManifestAt(api, base, priorManifest, manifestContent([priorApproval]));
+  recordManifestAt(api, failedMain, priorManifest, manifestContent([priorApproval]));
+  recordManifestAt(api, merged, '9a75fac53b5f849f47be035d292cea0d5afad239',
+    manifestContent([priorApproval, { from: oldBlobs, to: fixedBlobs, contract: 'ci-v4' }]));
+
+  const changed = [
+    workflow, manifestPath, 'scripts/policy/remote.mjs', 'tests/policy-remote.test.mjs', recoveryHandoff,
+  ].map(filename => ({ filename, status: filename === recoveryHandoff ? 'added' : 'modified' }));
+  const previousChanges = [workflow, designWorkflow, handoff].map(filename => ({ filename, status: 'modified' }));
+  const fullApp = [
+    'Run application type and static checks', 'Run repository policy tests', 'Run the complete application test suite',
+  ];
+  const fullServer = ['Run server type and unit checks', 'Run the server flow for server and shared game code changes'];
+  const successfulSteps = names => names.map(name => ({ name, conclusion: 'success' }));
+  const fullChecks = [
+    { name: 'Application checks', conclusion: 'success', steps: successfulSteps(fullApp) },
+    { name: 'Server checks', conclusion: 'success', steps: successfulSteps(fullServer) },
+  ];
+  const scopedTests = (conclusion = 'success') => ({ name: 'Repository tests', conclusion,
+    steps: [{ name: 'Require successful scoped tests', conclusion }] });
+  const recordRuns = (event, sha, id, verificationJob, designJob, policyJobs, number) => {
+    const run = { id, run_attempt: 1, head_sha: sha, event, path: workflow, head_branch: 'main',
+      repository: { full_name: api.repo }, display_title: `Policy PR #${number}`, status: 'completed', conclusion: 'success' };
+    const design = { ...run, id: id + 1, path: designWorkflow, display_title: `Design PR #${number}` };
+    const records = [...jobs(verificationJob)[0].jobs, ...policyJobs];
+    api.routes.set(runsPath(event, sha), [{ workflow_runs: [run, design] }]);
+    api.routes.set(jobsPath(run.id), [{ jobs: records }]);
+    api.routes.set(jobsPath(design.id), jobs(designJob));
+    recordDesignSteps(api, design, true);
+    api.routes.get(jobsPath(design.id))[0].jobs[0].steps.push({ name: 'Confirm maintenance design scope', conclusion: 'skipped' });
+    return { run, design, records };
+  };
+  const recordPr = (number, prBase, prHead, merge, files, body) => {
+    const isMerged = number === 312 || deployed;
+    const pr = { number, state: isMerged ? 'closed' : 'open', draft: false, mergeable: true, merged: isMerged,
+      merged_at: isMerged ? '2026-12-17T00:00:00Z' : null, merge_commit_sha: isMerged ? merge : null,
+      changed_files: files.length, body, head: { sha: prHead, repo: { full_name: api.repo } },
+      base: { ref: 'main', repo: { full_name: api.repo } } };
+    api.routes.set(`pulls/${number}`, pr);
+    api.routes.set(`pulls/${number}/files?per_page=100`, files);
+    api.routes.set(`issues/${number}/timeline?per_page=100`, []);
+    api.routes.set(`commits/${merge}/pulls?per_page=100`, isMerged ? [pr] : []);
+    api.routes.set(`compare/${prBase}...${prHead}?per_page=1`, { status: 'ahead', merge_base_commit: { sha: prBase }, files });
+    return pr;
+  };
+  recordPr(312, base, priorHead, failedMain, previousChanges, evidence);
+  api.routes.set(`commits/${failedMain}`, {
+    sha: failedMain, parents: [{ sha: base }, { sha: priorHead }], commit: { tree: { sha: failedMain } },
+  });
+  api.routes.set(`git/commits/${priorHead}`, { tree: { sha: failedMain } });
+  recordRuns('pull_request', priorHead, 312, `Policy #312 ${base} ${priorHead}`, `Design #312 ${base} ${priorHead}`, [scopedTests()], 312);
+  const pr = recordPr(314, failedMain, head, merged, changed, evidence.replace(handoff, recoveryHandoff));
+  const pull = recordRuns('pull_request', head, 314, `Policy #314 ${failedMain} ${head}`, `Design #314 ${failedMain} ${head}`,
+    [scopedTests(), ...structuredClone(fullChecks)], 314);
+  const push = recordRuns('push', merged, 316, 'Main merge provenance', `Design main ${merged}`, [scopedTests(), ...fullChecks]);
+
+  const previous = recordRuns('push', failedMain, failedRunId, 'Main merge provenance', `Design main ${failedMain}`, [
+    { name: 'Repository test scope', conclusion: 'success', steps: successfulSteps(['Identify the test scope', 'Assert the repository plan is explicit']) },
+    { name: 'Application checks', conclusion: 'skipped' },
+    { name: 'Server checks', conclusion: 'skipped' },
+    scopedTests('failure'),
+  ]);
+  previous.run.conclusion = 'failure';
+  previous.run.run_attempt = 3;
+  previous.records[0].steps = successfulSteps(['Confirm GitHub merged a verified PR']);
+  api.routes.set(jobsPath(failedRunId, 3), [{ jobs: previous.records }]);
+  return { api, changed, pr, pull, push, previous };
+}
+
 describe('PR 근거', () => {
   it('변경된 인수인계의 상대 링크와 같은 저장소의 절대 링크를 확인한다', () => {
     assert.doesNotThrow(() => validatePrEvidence(evidence, [handoff], repo));
@@ -253,6 +346,98 @@ describe('main 푸시와 배포 가드', () => {
     pushRun.status = 'completed';
     pushRun.conclusion = 'failure';
     assert.throws(() => verifyDeployment(api), /Actions가 성공/);
+  });
+});
+
+describe('PR #314의 일회성 CI 복구', () => {
+  it('일반 병합 검사는 실패한 main을 막고 지정한 복구 검사만 머리를 고정해 병합한다', () => {
+    const { api } = recoveryFixture();
+    assert.throws(() => mergePullRequest(api, 314), /최신 정책 Actions가 성공/);
+    assert.equal(recoverCi(api, head, { checkOnly: true }), head);
+    assert.deepEqual(api.calls, []);
+    assert.equal(recoverCi(api, head), merged);
+    assert.deepEqual(api.calls, [[314, head]]);
+  });
+
+  it('다른 저장소, 원격 main, 머리 커밋과 승인 범위 밖의 파일을 거부한다', () => {
+    const { api, changed } = recoveryFixture();
+    api.repo = repo;
+    assert.throws(() => recoverCi(api, head), /지정한 저장소와 원격 main/);
+    api.repo = 'dhkim1522/stuck-again-today';
+    api.main = merged;
+    assert.throws(() => recoverCi(api, head), /지정한 저장소와 원격 main/);
+    api.main = failedMain;
+    assert.throws(() => recoverCi(api, base), /현재 복구 PR의 머리/);
+    changed[2].filename = 'src/main.tsx';
+    assert.throws(() => recoverCi(api, head), /변경 경로가 승인 범위/);
+    assert.deepEqual(api.calls, []);
+  });
+
+  it('복구 결과의 파일 blob 또는 승인 파일 blob이 다르면 중단한다', () => {
+    const { api } = recoveryFixture();
+    const workflows = api.routes.get(`git/trees/${'2'.repeat(39)}${merged[0]}`).tree;
+    const previousPolicy = workflows[0].sha;
+    workflows[0].sha = nextBlobs.policy;
+    assert.throws(() => recoverCi(api, head), /승인된 내용과 일치하지 않습니다/);
+    workflows[0].sha = previousPolicy;
+    const manifest = api.routes.get(`git/trees/${'1'.repeat(39)}${merged[0]}`).tree.find(entry => entry.path === 'workflow-transitions.json');
+    api.routes.set(`git/blobs/${nextBlobs.policy}`, api.routes.get(`git/blobs/${manifest.sha}`));
+    manifest.sha = nextBlobs.policy;
+    assert.throws(() => recoverCi(api, head), /승인된 내용과 일치하지 않습니다/);
+    assert.deepEqual(api.calls, []);
+  });
+
+  it('기준 main 실패의 최신 시도와 선행 워크플로 전환 결과를 요구한다', () => {
+    const { api, previous } = recoveryFixture();
+    const oldRecords = structuredClone(previous.records);
+    api.routes.set(jobsPath(failedRunId, 2), [{ jobs: oldRecords }]);
+    const [provenance, scope, application,, aggregate] = previous.records;
+    for (const [jobOrStep, wrongConclusion] of [
+      [provenance.steps[0], 'failure'], [scope.steps[0], 'skipped'], [application, 'failure'], [aggregate.steps[0], 'success'],
+    ]) {
+      const original = jobOrStep.conclusion;
+      jobOrStep.conclusion = wrongConclusion;
+      assert.throws(() => recoverCi(api, head), /테스트 집계 실패 기록/);
+      jobOrStep.conclusion = original;
+    }
+    previous.design.conclusion = 'failure';
+    assert.throws(() => recoverCi(api, head), /디자인 Actions가 성공/);
+    previous.design.conclusion = 'success';
+    api.routes.get(`commits/${failedMain}`).commit.tree.sha = nextBlobs.policy;
+    assert.throws(() => recoverCi(api, head), /PR 트리와 일치하지 않습니다/);
+    assert.deepEqual(api.calls, []);
+  });
+
+  it('복구 PR의 앱 전체 검사, 서버 흐름과 디자인 비교를 검증한다', () => {
+    const { api, pull } = recoveryFixture();
+    const appSuite = pull.records.find(job => job.name === 'Application checks').steps.at(-1);
+    const serverFlow = pull.records.find(job => job.name === 'Server checks').steps.at(-1);
+    for (const step of [appSuite, serverFlow]) {
+      step.conclusion = 'skipped';
+      assert.throws(() => recoverCi(api, head), /전체 앱·서버 검사/);
+      step.conclusion = 'success';
+    }
+    const designCompare = api.routes.get(jobsPath(pull.design.id))[0].jobs[0].steps[1];
+    designCompare.conclusion = 'skipped';
+    assert.throws(() => recoverCi(api, head), /디자인 비교 또는 순수 기록/);
+    assert.deepEqual(api.calls, []);
+  });
+
+  it('복구 병합의 푸시 근거와 main의 전체 검사 성공을 배포에 요구한다', () => {
+    const { api, pr, push, previous } = recoveryFixture({ deployed: true });
+    assert.doesNotThrow(() => verifyMainPush(api, failedMain, merged));
+    assert.equal(verifyDeployment(api), merged);
+
+    previous.run.conclusion = 'cancelled';
+    assert.throws(() => verifyMainPush(api, failedMain, merged), /기존 정책 Actions 실패/);
+    previous.run.conclusion = 'failure';
+    push.records.find(job => job.name === 'Server checks').conclusion = 'skipped';
+    assert.throws(() => verifyDeployment(api), /정책 작업의 성공 기록/);
+
+    pr.number = 313;
+    api.routes.set('pulls/313', pr);
+    api.routes.set('pulls/313/files?per_page=100', api.routes.get('pulls/314/files?per_page=100'));
+    assert.throws(() => verifyMainPush(api, failedMain, merged), /별도 PR/);
   });
 });
 

@@ -22,6 +22,17 @@
         "design": "0a9af47810aacb0b53d084200328442a5e06e5b2"
       },
       "contract": "ci-v3"
+    },
+    {
+      "from": {
+        "policy": "e64a947cc5e288c87edc51ab4430b1040cfbeb2c",
+        "design": "0a9af47810aacb0b53d084200328442a5e06e5b2"
+      },
+      "to": {
+        "policy": "b48ce5657533287e31168acd02b50fd263e28b7b",
+        "design": "01e1c2d373a8a9b0081ec43244fbcd30707a7d9b"
+      },
+      "contract": "ci-v4"
     }
   ]
 }

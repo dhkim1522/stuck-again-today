@@ -83,34 +83,55 @@ const browserOrDocs = [
   /^(?:index\.html|src\/main\.tsx|[A-Z_]+\.md)$/,
 ];
 const matchesAny = (path, patterns) => patterns.some(pattern => pattern.test(path));
+const roadmapTool = 'scripts/roadmap-next.mjs';
+const roadmapTests = 'src/tools/roadmap-next.test.ts';
+const maintenanceDocs = new Set(['docs/policy.md']);
 
-export function classifyChanges(baseSha, headSha) {
+export function classifyChanges(baseSha, headSha, { maintenance = false } = {}) {
   const base = readCommit(baseSha);
   const head = readCommit(headSha);
   git('merge-base', '--is-ancestor', base, head);
   const entries = changedEntries(base, head);
   const paths = [...new Set(entries.map(entry => entry.path))];
+  const scope = (flags, maintenanceOnly = false, roadmap = false) => maintenance
+    ? { ...flags, maintenance: maintenanceOnly, roadmap_tests: roadmap }
+    : flags;
+  const minimal = { browser: false, code: false, server_flow: false, db_permissions: false };
   if (entries.length && entries.every(isMarkdownRecord)) {
     const names = paths.map(path => basename(path).toLowerCase());
     if (!referencesRecord(base, names) && !referencesRecord(head, names)) {
-      return { browser: false, code: false, server_flow: false, db_permissions: false };
+      return scope(minimal);
+    }
+  }
+  if (maintenance && entries.length && entries.every(entry =>
+    entry.mode === '100644' && (maintenanceDocs.has(entry.path) || isRecordPath(entry.path) ||
+      entry.path === roadmapTool || entry.path === roadmapTests))) {
+    const markdown = entries.filter(entry => entry.path.endsWith('.md'));
+    const names = [...new Set(markdown.map(entry => basename(entry.path).toLowerCase()))];
+    const roadmap = paths.includes(roadmapTool) || paths.includes(roadmapTests);
+    const toolingPresent = !roadmap || [roadmapTool, roadmapTests].every(path =>
+      git('ls-tree', head, '--', path).toString().startsWith('100644 blob '));
+    if (toolingPresent && markdown.every(entry => !utf8.decode(git('cat-file', 'blob', entry.id)).includes('\0')) &&
+      (!names.length || (!referencesRecord(base, names) && !referencesRecord(head, names)))) {
+      return scope(minimal, true, roadmap);
     }
   }
 
   // A path outside known surfaces may affect any check. In particular, new config cannot reduce coverage.
   const requiresAll = !paths.length || paths.some(path =>
     matchesAny(path, sharedConfig) || (!matchesAny(path, serverInputs) && !matchesAny(path, browserOrDocs)));
-  return {
+  return scope({
     browser: true,
     code: true,
     server_flow: requiresAll || paths.some(path => matchesAny(path, serverInputs)),
     db_permissions: requiresAll || paths.some(path => matchesAny(path, databaseInputs)),
-  };
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const scope = classifyChanges(process.argv[2] ?? process.env.BASE_SHA, process.argv[3] ?? process.env.HEAD_SHA);
+    const scope = classifyChanges(process.argv[2] ?? process.env.BASE_SHA, process.argv[3] ?? process.env.HEAD_SHA,
+      { maintenance: process.argv[4] === '--maintenance' });
     for (const [name, runs] of Object.entries(scope)) console.log(`${name}=${runs}`);
     console.error(
       scope.db_permissions

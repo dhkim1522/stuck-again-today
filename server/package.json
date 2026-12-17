@@ -6,7 +6,6 @@
   "scripts": {
     "prepare:life-markets": "tsx scripts/lifeMarkets.ts",
     "predev": "npm run prepare:life-markets",
-    "preflow": "npm run prepare:life-markets",
     "dev": "wrangler dev",
     "db:local": "wrangler d1 migrations apply stuck-again-today --local",
     "deploy": "node ../scripts/policy/remote.mjs deploy && npm run prepare:life-markets && wrangler d1 migrations apply stuck-again-today --remote && wrangler deploy",

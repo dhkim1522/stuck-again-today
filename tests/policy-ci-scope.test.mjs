@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -31,13 +31,44 @@ function fixture(t, files) {
   return { cwd, git, write, commit, base: commit() };
 }
 
-function scope(repo, head = repo.commit()) {
+function scope(repo, head = repo.commit(), maintenance = false) {
   // Use the same environment and stdout format as GitHub Actions.
-  const output = execFileSync(process.execPath, [cli], {
+  const args = maintenance ? [cli, repo.base, head, '--maintenance'] : [cli];
+  const output = execFileSync(process.execPath, args, {
     cwd: repo.cwd, encoding: 'utf8', env: { ...process.env, BASE_SHA: repo.base, HEAD_SHA: head },
   }).trim();
   return Object.fromEntries(output.split('\n').map(line => line.split('=')));
 }
+
+test('maintenance scope requires the new workflow and keeps the relevant checks', t => {
+  const tool = 'scripts/roadmap-next.mjs';
+  const tests = 'src/tools/roadmap-next.test.ts';
+  const repo = fixture(t, { [tool]: 'export {};\n', [tests]: 'test();\n', 'docs/policy.md': '# Policy\n' });
+  repo.write(tool, 'export const name = "roadmap";\n');
+  const head = repo.commit();
+  assert.deepEqual(scope(repo, head), all);
+  assert.deepEqual(scope(repo, head, true), { ...recordOnly, maintenance: 'true', roadmap_tests: 'true' });
+  repo.git('checkout', '--quiet', '--detach', repo.base);
+  repo.write('docs/policy.md', '# Updated policy\n');
+  assert.deepEqual(scope(repo, repo.commit(), true), { ...recordOnly, maintenance: 'true', roadmap_tests: 'false' });
+  repo.write('src/engine/save.ts', 'export {};\n');
+  assert.deepEqual(scope(repo, repo.commit(), true), { ...serverFlow, maintenance: 'false', roadmap_tests: 'false' });
+});
+
+test('deleted, moved, or executable tooling cannot rely on targeted checks', t => {
+  const tool = 'scripts/roadmap-next.mjs';
+  const tests = 'src/tools/roadmap-next.test.ts';
+  const repo = fixture(t, { [tool]: 'export {};\n', [tests]: 'test();\n' });
+  const expected = { ...all, maintenance: 'false', roadmap_tests: 'false' };
+  repo.git('rm', tests);
+  assert.deepEqual(scope(repo, repo.commit(), true), expected);
+  repo.git('checkout', '--quiet', '--detach', repo.base);
+  repo.git('mv', tool, 'scripts/renamed.mjs');
+  assert.deepEqual(scope(repo, repo.commit(), true), expected);
+  repo.git('checkout', '--quiet', '--detach', repo.base);
+  chmodSync(join(repo.cwd, tool), 0o755);
+  assert.deepEqual(scope(repo, repo.commit(), true), expected);
+});
 
 test('only ordinary feature handoff and release record changes can use the lightweight checks', t => {
   const repo = fixture(t, { 'HANDOFF.md': '# Old release\n', 'handoff/features/current.md': '# Previous work\n' });

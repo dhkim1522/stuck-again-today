@@ -117,19 +117,31 @@ function validateReviewRun(run, review, label) {
     `${label}에서 검토 준비 이후 시작한 전체 Actions 실행이 필요합니다.`);
 }
 
-function validateDesignRun(api, run, jobName, label, contract, allowRecordOnly = false) {
+function validateRepositoryTests(jobs, label, contract) {
+  if (contract !== 'ci-v4') return;
+  const tests = jobs.find(job => job.name === testsJob);
+  requirePolicy(stepConcluded(tests, 'Require successful scoped tests', 'success'),
+    `${label}에서 검사 범위와 작업 결과를 확인한 기록이 없습니다.`);
+}
+
+function stepConcluded(job, name, conclusion) {
+  const matches = (job.steps ?? []).filter(step => step.name === name);
+  return matches.length === 1 && matches[0].conclusion === conclusion;
+}
+
+function validateDesignRun(api, run, jobName, label, contract, { allowRecordOnly = false, allowMaintenance = false } = {}) {
   const [job] = successfulRun(api, run, [jobName], label, '디자인');
-  if (contract !== 'ci-v3') return;
-  const steps = job.steps ?? [];
-  const concluded = (name, conclusion) => {
-    const matches = steps.filter(step => step.name === name);
-    return matches.length === 1 && matches[0].conclusion === conclusion;
-  };
+  if (contract !== 'ci-v3' && contract !== 'ci-v4') return;
+  const concluded = (name, conclusion) => stepConcluded(job, name, conclusion);
   const compare = 'Compare the player interface with the baseline';
   const recordOnly = 'Confirm record-only design scope';
-  const compared = concluded(compare, 'success') && concluded(recordOnly, 'skipped');
-  const verifiedRecord = allowRecordOnly && concluded(compare, 'skipped') && concluded(recordOnly, 'success');
-  requirePolicy(concluded('Evaluate trusted design scope', 'success') && (compared || verifiedRecord),
+  const maintenance = 'Confirm maintenance design scope';
+  const maintenanceSkipped = contract === 'ci-v3' || concluded(maintenance, 'skipped');
+  const compared = concluded(compare, 'success') && concluded(recordOnly, 'skipped') && maintenanceSkipped;
+  const verifiedRecord = allowRecordOnly && concluded(compare, 'skipped') && concluded(recordOnly, 'success') && maintenanceSkipped;
+  const verifiedMaintenance = contract === 'ci-v4' && allowMaintenance &&
+    concluded(compare, 'skipped') && concluded(recordOnly, 'skipped') && concluded(maintenance, 'success');
+  requirePolicy(concluded('Evaluate trusted design scope', 'success') && (compared || verifiedRecord || verifiedMaintenance),
   `${label}에서 디자인 비교 또는 순수 기록 확인 단계의 성공 기록이 없습니다.`);
 }
 
@@ -140,15 +152,17 @@ function validatePrRun(api, pr, base, verification) {
   const runs = workflowRuns(api, 'pull_request', head);
   const review = contract === legacyContract ? undefined : reviewState(api, pr.number);
   const run = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy PR #${pr.number}`);
-  successfulRun(api, run, [policyJob(pr.number, base, head), testsJob], label);
+  const jobs = successfulRun(api, run, [policyJob(pr.number, base, head), testsJob], label);
+  validateRepositoryTests(jobs, label, contract);
   validateReviewRun(run, review, label);
-  if (contract === 'ci-v3') {
+  if (contract === 'ci-v3' || contract === 'ci-v4') {
     const evidence = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy evidence PR #${pr.number}`);
     if (evidence?.id > run.id) successfulRun(api, evidence, [policyJob(pr.number, base, head)], label);
   }
   if (requireDesign) {
     const design = workflowRun(runs, designWorkflow, candidate => candidate.display_title === `Design PR #${pr.number}`);
-    validateDesignRun(api, design, designPrJob(pr.number, base, head), label, contract, !verification.transition);
+    validateDesignRun(api, design, designPrJob(pr.number, base, head), label, contract,
+      { allowRecordOnly: !verification.transition, allowMaintenance: !verification.transition });
     validateReviewRun(design, review, label);
   }
 }
@@ -196,7 +210,7 @@ function workflowTransitions(api, entry) {
   const targets = new Set();
   for (const approval of manifest.transitions) {
     requirePolicy(hasValidBlobs(approval?.from) && hasValidBlobs(approval.to) && !sameBlobs(approval.from, approval.to) &&
-      ['ci-v2', 'ci-v3'].includes(approval.contract), error);
+      ['ci-v2', 'ci-v3', 'ci-v4'].includes(approval.contract), error);
     const target = `${approval.to.policy}/${approval.to.design}`;
     requirePolicy(!targets.has(target), error);
     targets.add(target);
@@ -282,10 +296,12 @@ function validateMainRun(api, head, verification) {
   const runs = workflowRuns(api, 'push', head);
   const onMain = candidate => candidate.head_branch === main;
   const run = workflowRun(runs, policyWorkflow, onMain);
-  successfulRun(api, run, [provenanceJob, testsJob], label);
+  const jobs = successfulRun(api, run, [provenanceJob, testsJob], label);
+  validateRepositoryTests(jobs, label, verification.contract);
   if (verification.requireDesign) {
     const design = workflowRun(runs, designWorkflow, onMain);
-    validateDesignRun(api, design, designMainJob(head), label, verification.contract);
+    validateDesignRun(api, design, designMainJob(head), label, verification.contract,
+      { allowMaintenance: !verification.transition });
   }
 }
 

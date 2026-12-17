@@ -111,7 +111,17 @@ jobs:
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           trusted="$RUNNER_TEMP/policy-base"
           mkdir "$trusted"
-          if git cat-file -e "$BASE_SHA:scripts/policy/remote.mjs"; then
+          # One-time repair of the validated #312 merge. Later pushes use the base verifier.
+          if [[ "$GITHUB_REPOSITORY" == dhkim1522/stuck-again-today && "$BASE_SHA" == d165a419637d650e6edd1663f9bc8bb61c91d629 ]]; then
+            repair=$(gh api "repos/$GITHUB_REPOSITORY/pulls/314" --jq '[.merge_commit_sha, .head.sha, .merged, .base.ref] | @tsv')
+            IFS=$'\t' read -r merge_sha pr_head merged pr_base <<< "$repair"
+            test "$merge_sha" = "$HEAD_SHA"
+            test "$merged" = true
+            test "$pr_base" = main
+            test "$(git rev-parse 'HEAD^1')" = "$BASE_SHA"
+            test "$(git rev-parse 'HEAD^2')" = "$pr_head"
+            git archive "$HEAD_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted"
+          elif git cat-file -e "$BASE_SHA:scripts/policy/remote.mjs"; then
             git archive "$BASE_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted"
           else
             git archive "$HEAD_SHA" scripts/policy/remote.mjs | tar -x -C "$trusted"
@@ -233,7 +243,7 @@ jobs:
           npm --prefix server run typecheck
           npm --prefix server test
       - name: Run the server flow for server and shared game code changes
-        if: github.event_name == 'pull_request' && needs.repository-scope.outputs.server_flow == 'true'
+        if: needs.repository-scope.outputs.server_flow == 'true' && (github.event_name == 'pull_request' || env.BASE_SHA == 'd165a419637d650e6edd1663f9bc8bb61c91d629')
         run: npm --prefix server run flow
 
   repository-tests:

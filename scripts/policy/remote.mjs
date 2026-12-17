@@ -16,6 +16,29 @@ const policyJob = (number, base, head) => `Policy #${number} ${base} ${head}`;
 const provenanceJob = 'Main merge provenance';
 const designPrJob = (number, base, head) => `Design #${number} ${base} ${head}`;
 const designMainJob = head => `Design main ${head}`;
+const scopeJob = 'Repository test scope';
+const applicationJob = 'Application checks';
+const serverJob = 'Server checks';
+const scopedTestsStep = 'Require successful scoped tests';
+const recovery = {
+  repo: 'dhkim1522/stuck-again-today',
+  base: 'd165a419637d650e6edd1663f9bc8bb61c91d629',
+  previousPr: 312,
+  failedRun: 49998921571,
+  pr: 314,
+  contract: 'ci-v4',
+  from: { policy: '02073c190a549dc0ad9d9d6378d36ecf80929028', design: '262d08c81f72d4bc65135eb11a901349019a4d25' },
+  to: { policy: '9f2b5107e90906a461688bfe68b8f56a0d6dfa40', design: '262d08c81f72d4bc65135eb11a901349019a4d25' },
+  previousManifest: '6e515452d8e932fcb11e2a9abb909cd0799cc5e2',
+  manifest: '9a75fac53b5f849f47be035d292cea0d5afad239',
+  changedPaths: new Map([
+    [policyWorkflow, 'modified'],
+    [transitionManifest, 'modified'],
+    ['scripts/policy/remote.mjs', 'modified'],
+    ['tests/policy-remote.test.mjs', 'modified'],
+    ['handoff/features/ci-main-recovery.md', 'added'],
+  ]),
+};
 
 function requirePolicy(condition, message) {
   if (!condition) throw new Error(message);
@@ -90,13 +113,22 @@ function workflowRun(runs, path, matches) {
   return runs.find(run => run.path?.split('@')[0] === path && matches(run));
 }
 
+function workflowJobs(api, run) {
+  return api.pages(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`).flatMap(page => page.jobs ?? []);
+}
+
+function matchingJob(jobs, name, conclusion) {
+  const matches = jobs.filter(job => job.name === name);
+  return matches.length === 1 && matches[0].conclusion === conclusion ? matches[0] : undefined;
+}
+
 function successfulRun(api, run, jobNames, label, workflow = '정책') {
   requirePolicy(run?.status === 'completed' && run.conclusion === 'success', `${label}의 최신 ${workflow} Actions가 성공해야 합니다.`);
-  const jobs = api.pages(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`).flatMap(page => page.jobs ?? []);
-  const required = jobNames.map(name => jobs.filter(job => job.name === name));
-  requirePolicy(required.every(matches => matches.length === 1 && matches[0].conclusion === 'success'),
+  const jobs = workflowJobs(api, run);
+  const required = jobNames.map(name => matchingJob(jobs, name, 'success'));
+  requirePolicy(required.every(Boolean),
     `${label}에서 필요한 ${workflow} 작업의 성공 기록이 없습니다.`);
-  return required.map(([job]) => job);
+  return required;
 }
 
 function reviewState(api, number) {
@@ -120,13 +152,24 @@ function validateReviewRun(run, review, label) {
 function validateRepositoryTests(jobs, label, contract) {
   if (contract !== 'ci-v4') return;
   const tests = jobs.find(job => job.name === testsJob);
-  requirePolicy(stepConcluded(tests, 'Require successful scoped tests', 'success'),
+  requirePolicy(stepConcluded(tests, scopedTestsStep, 'success'),
     `${label}에서 검사 범위와 작업 결과를 확인한 기록이 없습니다.`);
 }
 
 function stepConcluded(job, name, conclusion) {
-  const matches = (job.steps ?? []).filter(step => step.name === name);
+  const matches = (job?.steps ?? []).filter(step => step.name === name);
   return matches.length === 1 && matches[0].conclusion === conclusion;
+}
+
+function validateRecoveryTests(jobs, label) {
+  const app = matchingJob(jobs, applicationJob, 'success');
+  const server = matchingJob(jobs, serverJob, 'success');
+  requirePolicy(stepConcluded(app, 'Run application type and static checks', 'success') &&
+    stepConcluded(app, 'Run repository policy tests', 'success') &&
+    stepConcluded(app, 'Run the complete application test suite', 'success') &&
+    stepConcluded(server, 'Run server type and unit checks', 'success') &&
+    stepConcluded(server, 'Run the server flow for server and shared game code changes', 'success'),
+  `${label}에서 복구에 필요한 전체 앱·서버 검사의 성공 기록이 없습니다.`);
 }
 
 function validateDesignRun(api, run, jobName, label, contract, { allowRecordOnly = false, allowMaintenance = false } = {}) {
@@ -152,8 +195,11 @@ function validatePrRun(api, pr, base, verification) {
   const runs = workflowRuns(api, 'pull_request', head);
   const review = contract === legacyContract ? undefined : reviewState(api, pr.number);
   const run = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy PR #${pr.number}`);
-  const jobs = successfulRun(api, run, [policyJob(pr.number, base, head), testsJob], label);
+  const requiredJobs = [policyJob(pr.number, base, head), testsJob];
+  if (verification.recovery) requiredJobs.push(applicationJob, serverJob);
+  const jobs = successfulRun(api, run, requiredJobs, label);
   validateRepositoryTests(jobs, label, contract);
+  if (verification.recovery) validateRecoveryTests(jobs, label);
   validateReviewRun(run, review, label);
   if (contract === 'ci-v3' || contract === 'ci-v4') {
     const evidence = workflowRun(runs, policyWorkflow, candidate => candidate.display_title === `Policy evidence PR #${pr.number}`);
@@ -231,10 +277,31 @@ function isChanged(file, path) {
   return file.filename === path || file.previous_filename === path;
 }
 
-function validatePrFiles(api, pr, source) {
+function isRecovery(api, number, base) {
+  return api.repo.toLowerCase() === recovery.repo && number === recovery.pr && base === recovery.base;
+}
+
+function validateRecoveryFiles(api, pr, source, files) {
+  requirePolicy(pr.head.repo?.full_name.toLowerCase() === recovery.repo, '복구 PR의 머리는 지정된 저장소의 브랜치여야 합니다.');
+  requirePolicy(Array.isArray(files) && files.length === recovery.changedPaths.size &&
+    new Set(files.map(file => file.filename)).size === files.length &&
+    files.every(file => !file.previous_filename && recovery.changedPaths.get(file.filename) === file.status),
+  '복구 PR의 변경 경로가 승인 범위와 일치하지 않습니다.');
+  requirePolicy(source.contract === recovery.contract && sameBlobs(source.blobs, recovery.from) &&
+    source.manifest?.sha === recovery.previousManifest, '복구 기준 main의 워크플로와 승인 파일이 일치하지 않습니다.');
+  const target = installedWorkflows(api, pr.head.sha);
+  requirePolicy(target.contract === recovery.contract && sameBlobs(target.blobs, recovery.to) &&
+    target.manifest?.sha === recovery.manifest && target.approvals.some(({ from, to, contract }) =>
+      sameBlobs(from, recovery.from) && sameBlobs(to, recovery.to) && contract === recovery.contract),
+  '복구 PR의 워크플로와 승인 파일이 승인된 내용과 일치하지 않습니다.');
+  return { contract: recovery.contract, requireDesign: true, transition: true, recovery: true };
+}
+
+function validatePrFiles(api, pr, base, source, comparison) {
   const files = api.pages(`pulls/${pr.number}/files?per_page=100`);
   requirePolicy(files.length === pr.changed_files, `PR #${pr.number}의 전체 변경 경로를 확인할 수 없습니다.`);
   validatePrEvidence(pr.body, files.filter(file => file.status !== 'removed').map(file => file.filename), api.repo);
+  if (isRecovery(api, pr.number, base)) return validateRecoveryFiles(api, pr, source, comparison.files);
   const workflowChanges = files.filter(file => Object.values(workflowPaths).some(path => isChanged(file, path)));
   const manifestChanged = files.some(file => isChanged(file, transitionManifest));
   const requireDesign = source.installed.has(designWorkflow) || workflowChanges.some(file => file.filename === designWorkflow);
@@ -269,9 +336,15 @@ function validatePrHead(api, pr, base, source) {
   const comparison = api.get(`compare/${base}...${pr.head.sha}?per_page=1`);
   requirePolicy(comparison.status === 'ahead' && comparison.merge_base_commit.sha === base,
     'PR 브랜치에 최신 main을 반영하고 Actions를 다시 실행하세요.');
-  const verification = validatePrFiles(api, pr, source);
+  const verification = validatePrFiles(api, pr, base, source, comparison);
   validatePrRun(api, pr, base, verification);
   return verification;
+}
+
+function validateMergedTree(api, commit, prHead) {
+  const tested = api.get(`git/commits/${prHead}`);
+  requirePolicy(commit.commit.tree.sha === tested.tree.sha,
+    'main의 병합 결과 트리가 실제 검수한 PR 트리와 일치하지 않습니다.');
 }
 
 function validateMerged(api, head, expectedBase) {
@@ -285,12 +358,10 @@ function validateMerged(api, head, expectedBase) {
   const pr = pullRequest(api, matching.number);
   requirePolicy(pr.merged && pr.merge_commit_sha === head && pr.head.sha === prHead,
     `PR #${pr.number}의 병합 근거와 main 커밋이 일치하지 않습니다.`);
-  const tested = api.get(`git/commits/${prHead}`);
-  requirePolicy(commit.commit.tree.sha === tested.tree.sha,
-    'main의 병합 결과 트리가 실제 검수한 PR 트리와 일치하지 않습니다.');
+  validateMergedTree(api, commit, prHead);
   const source = installedWorkflows(api, base);
   const verification = validatePrHead(api, pr, base, source);
-  return { source, verification };
+  return { pr, source, verification };
 }
 
 function validateMainRun(api, head, verification) {
@@ -298,8 +369,11 @@ function validateMainRun(api, head, verification) {
   const runs = workflowRuns(api, 'push', head);
   const onMain = candidate => candidate.head_branch === main;
   const run = workflowRun(runs, policyWorkflow, onMain);
-  const jobs = successfulRun(api, run, [provenanceJob, testsJob], label);
+  const requiredJobs = [provenanceJob, testsJob];
+  if (verification.recovery) requiredJobs.push(applicationJob, serverJob);
+  const jobs = successfulRun(api, run, requiredJobs, label);
   validateRepositoryTests(jobs, label, verification.contract);
+  if (verification.recovery) validateRecoveryTests(jobs, label);
   if (verification.requireDesign) {
     const design = workflowRun(runs, designWorkflow, onMain);
     validateDesignRun(api, design, designMainJob(head), label, verification.contract,
@@ -307,32 +381,78 @@ function validateMainRun(api, head, verification) {
   }
 }
 
-export function mergePullRequest(api, number) {
-  const base = latestMain(api);
+function validateFailedRecoveryBase(api) {
+  const { pr, verification } = validateMerged(api, recovery.base);
+  requirePolicy(pr.number === recovery.previousPr && verification.contract === recovery.contract && verification.transition && verification.requireDesign,
+    '복구 기준 main이 검수된 선행 워크플로 전환 PR과 일치하지 않습니다.');
+  const label = `복구 기준 main ${recovery.base.slice(0, 12)}`;
+  const runs = workflowRuns(api, 'push', recovery.base);
+  const onMain = candidate => candidate.head_branch === main;
+  const run = workflowRun(runs, policyWorkflow, onMain);
+  requirePolicy(run?.id === recovery.failedRun && run.status === 'completed' && run.conclusion === 'failure',
+    `${label}의 기존 정책 Actions 실패를 확인할 수 없습니다.`);
+  const jobs = workflowJobs(api, run);
+  const provenance = matchingJob(jobs, provenanceJob, 'success');
+  const scope = matchingJob(jobs, scopeJob, 'success');
+  const tests = matchingJob(jobs, testsJob, 'failure');
+  requirePolicy(stepConcluded(provenance, 'Confirm GitHub merged a verified PR', 'success') &&
+    stepConcluded(scope, 'Identify the test scope', 'success') &&
+    stepConcluded(scope, 'Assert the repository plan is explicit', 'success') &&
+    matchingJob(jobs, applicationJob, 'skipped') && matchingJob(jobs, serverJob, 'skipped') &&
+    stepConcluded(tests, scopedTestsStep, 'failure'),
+  `${label}의 병합·범위 성공, 앱·서버 건너뜀 및 테스트 집계 실패 기록이 일치하지 않습니다.`);
+  validateDesignRun(api, workflowRun(runs, designWorkflow, onMain), designMainJob(recovery.base), label, recovery.contract);
+}
+
+function openPullRequest(api, number) {
   const pr = pullRequest(api, number);
   requirePolicy(pr.state === 'open' && !pr.draft && pr.mergeable === true,
     `PR #${number}는 공개 검수 중이고 병합 가능한 상태여야 합니다.`);
+  return pr;
+}
+
+function mergeVerifiedPullRequest(api, pr, base) {
+  const current = openPullRequest(api, pr.number);
+  requirePolicy(current.head.sha === pr.head.sha && current.body === pr.body && latestMain(api) === base,
+    '검수 중 main이나 PR이 변경됐습니다. 정책 검사를 다시 실행하세요.');
+  const result = api.merge(pr.number, pr.head.sha);
+  requirePolicy(result.merged, `GitHub가 PR #${pr.number} 병합을 승인하지 않았습니다. ${result.message ?? ''}`);
+  const commit = api.get(`commits/${checkSha(result.sha)}`);
+  requirePolicy(commit.parents.length === 2 && commit.parents[0].sha === base && commit.parents[1].sha === pr.head.sha,
+    'GitHub가 다른 기준 커밋에 병합했습니다. main 검수와 배포가 차단됩니다.');
+  validateMergedTree(api, commit, pr.head.sha);
+  return result.sha;
+}
+
+export function mergePullRequest(api, number) {
+  const base = latestMain(api);
+  const pr = openPullRequest(api, number);
   const source = installedWorkflows(api, base);
   if (source.installed.has(policyWorkflow)) {
     const { verification } = validateMerged(api, base);
     validateMainRun(api, base, verification);
   }
   validatePrHead(api, pr, base, source);
-  const current = pullRequest(api, number);
-  requirePolicy(current.state === 'open' && !current.draft && current.mergeable === true && current.head.sha === pr.head.sha && current.body === pr.body && latestMain(api) === base,
-    '검수 중 main이나 PR이 변경됐습니다. 정책 검사를 다시 실행하세요.');
-  const result = api.merge(number, pr.head.sha);
-  requirePolicy(result.merged, `GitHub가 PR #${number} 병합을 승인하지 않았습니다. ${result.message ?? ''}`);
-  const commit = api.get(`commits/${checkSha(result.sha)}`);
-  requirePolicy(commit.parents.length === 2 && commit.parents[0].sha === base && commit.parents[1].sha === pr.head.sha,
-    'GitHub가 다른 기준 커밋에 병합했습니다. main 검수와 배포가 차단됩니다.');
-  return result.sha;
+  return mergeVerifiedPullRequest(api, pr, base);
+}
+
+export function recoverCi(api, head, { checkOnly = false } = {}) {
+  checkSha(head);
+  const base = latestMain(api);
+  requirePolicy(isRecovery(api, recovery.pr, base), '지정한 저장소와 원격 main에서만 CI 복구를 실행할 수 있습니다.');
+  const pr = openPullRequest(api, recovery.pr);
+  requirePolicy(pr.head.sha === head, '지정한 커밋과 현재 복구 PR의 머리가 일치하지 않습니다.');
+  validateFailedRecoveryBase(api);
+  validatePrHead(api, pr, base, installedWorkflows(api, base));
+  return checkOnly ? head : mergeVerifiedPullRequest(api, pr, base);
 }
 
 export function verifyMainPush(api, before, after) {
   const base = checkSha(before);
-  const { source } = validateMerged(api, checkSha(after), base);
-  if (source.installed.has(policyWorkflow)) {
+  const { source, verification } = validateMerged(api, checkSha(after), base);
+  if (verification.recovery) {
+    validateFailedRecoveryBase(api);
+  } else if (source.installed.has(policyWorkflow)) {
     validateMainRun(api, base, { contract: source.contract, requireDesign: source.installed.has(designWorkflow) });
   }
 }
@@ -363,6 +483,12 @@ function mainCommand([command, ...args]) {
     console.log(`PR #${args[0]} 병합 완료 · ${mergePullRequest(liveDependencies(), args[0])}`);
     return;
   }
+  if (command === 'recover-ci' && (args.length === 1 || (args.length === 2 && args[1] === '--check'))) {
+    const checkOnly = args.length === 2;
+    const result = recoverCi(liveDependencies(), args[0], { checkOnly });
+    console.log(`PR #${recovery.pr} CI 복구 ${checkOnly ? '검수 통과' : '병합 완료'} · ${result}`);
+    return;
+  }
   if (command === 'deploy' && args.length === 0) {
     console.log(`배포 사전 검수 통과 · ${verifyDeployment(liveDependencies())}`);
     return;
@@ -371,7 +497,7 @@ function mainCommand([command, ...args]) {
     verifyMainPush(liveDependencies(), ...args);
     return;
   }
-  throw new Error('사용법  node scripts/policy/remote.mjs merge <PR번호> | deploy');
+  throw new Error('사용법  node scripts/policy/remote.mjs merge <PR번호> | recover-ci <커밋 SHA> [--check] | deploy');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

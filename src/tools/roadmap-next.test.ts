@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 const script = fileURLToPath(new URL('../../scripts/roadmap-next.mjs', import.meta.url));
 const repository = { nameWithOwner: 'dhkim1522/stuck-again-today' };
 const github = `https://github.com/${repository.nameWithOwner}`;
+const mainOid = 'main-merge';
 const link = (order: number, number: number) => `${order}. [#${number} 문서 제목 ${number}](${github}/issues/${number})`;
 
 const markdown = [
@@ -52,22 +53,23 @@ function runRoadmap(fixture: Record<string, unknown>) {
       const args = process.argv.slice(2);
       const query = args.at(-1);
       if (!query.startsWith('query=query')) throw Error('Expected a read-only GraphQL query');
-      const key = query.includes('is:merged') ? 'recent' : query.includes('projectV2') ? 'project' : query.includes('pullRequests') ? 'pulls' : 'issues';
-      if (key !== 'recent' && (!args.includes('--paginate') || !args.includes('--slurp'))) {
+      const key = query.includes('associatedPullRequests') ? 'recent' : query.includes('projectV2') ? 'project' : query.includes('pullRequests') ? 'pulls' : 'issues';
+      if (!args.includes('--paginate') || !args.includes('--slurp')) {
         throw Error('Expected a paginated GraphQL query');
       }
       if (key === 'project' && !query.includes('fieldValueByName(name: "작업 순서")')) throw Error('Missing order field');
+      if (key === 'recent' && !query.includes('ref(qualifiedName: "refs/heads/main")')) throw Error('Expected the main branch');
       const rows = fixture[key];
       if (!rows) {
         process.stderr.write('Failed with a simulated private response and secret');
         process.exit(1);
       }
-      if (key === 'recent') {
-        process.stdout.write(JSON.stringify({ data: { search: { nodes: rows } } }));
-        process.exit(0);
-      }
       const pages = [rows.slice(0, 2), rows.slice(2)].map(nodes => ({ data: {
-        repository: { issues: { nodes }, pullRequests: { nodes } },
+        repository: {
+          issues: { nodes },
+          pullRequests: { nodes },
+          ref: { target: { oid: fixture.mainOid, associatedPullRequests: { nodes } } },
+        },
         user: { projectV2: { items: { nodes } } },
       } }));
       process.stdout.write(JSON.stringify(pages));
@@ -75,7 +77,7 @@ function runRoadmap(fixture: Record<string, unknown>) {
   `;
   const fixturePath = join(folder, 'fixture.json');
   try {
-    writeFileSync(fixturePath, JSON.stringify({ markdown, ...fixture }));
+    writeFileSync(fixturePath, JSON.stringify({ markdown, mainOid, ...fixture }));
     for (const name of ['git', 'gh']) writeFileSync(join(folder, name), fakeCli, { mode: 0o755 });
     return execFileSync(process.execPath, [script], {
       encoding: 'utf8',
@@ -118,20 +120,37 @@ describe('roadmap:next', () => {
     expect(output).not.toContain('공개하지 않을 후속 문장');
   });
 
-  it('resumes a parent with an in-progress child and separately reports a recent merge', () => {
+  it('resumes a parent with an in-progress child and reports the PR that merged into the tip of main', () => {
     const parent = { number: 284, repository };
+    const mainMerge = { baseRefName: 'main', repository, mergeCommit: { oid: mainOid } };
     const output = runRoadmap({
       issues: [issue(284), issue(287), issue(283), issue(302), issue(271, { parent })],
       project: [projectItem(271, 0.5, 'In Progress', { content: { number: 271, parent, repository } })],
       pulls: [],
-      recent: [pull(307, false)],
+      recent: [
+        pull(309, false, { ...mainMerge, mergeCommit: { oid: 'earlier-merge' } }),
+        pull(310, false, { ...mainMerge, baseRefName: 'feature' }),
+        pull(311, false, { ...mainMerge, repository: { nameWithOwner: 'fork/stuck-again-today' } }),
+        pull(308, false, mainMerge),
+      ],
     });
     const [active, next, recent] = output.split(/다음 착수 후보|최근 병합 PR/);
     expect(numbers(active!)).toEqual([284]);
     expect(active).toContain(`진행 중인 하위 이슈 [#271](${github}/issues/271)`);
     expect(numbers(next!)).toEqual([287, 283, 302]);
-    expect(numbers(recent!)).toEqual([307]);
+    expect(numbers(recent!)).toEqual([308]);
     expect(output).not.toContain('배포');
+  });
+
+  it('omits the latest merge when main has no associated PR with a matching merge commit', () => {
+    const output = runRoadmap({
+      issues: [issue(284)],
+      project: [],
+      pulls: [],
+      recent: [pull(308, false, { baseRefName: 'main', repository, mergeCommit: null })],
+    });
+    expect(output).not.toContain('최근 병합 PR');
+    expect(numbers(output)).toEqual([284]);
   });
 
   it('shows dependency waits for active work and excludes unstarted or held work from recommendations', () => {
@@ -168,6 +187,7 @@ describe('roadmap:next', () => {
     expect(output).toContain('다음 착수 후보 · 이슈 상태 미확인');
     expect(numbers(output)).toEqual([284, 287, 283]);
     expect(output).toContain(`](${github}/issues/284) · 시장`);
+    expect(output).not.toContain('최근 병합 PR');
     expect(output).not.toContain('secret');
   });
 });

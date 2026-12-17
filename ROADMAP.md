@@ -1,12 +1,12 @@
 # ROADMAP — 버전별 계획
 
-마지막 갱신 2026-12-16 · 2.0 인생 확장 범위와 후속 후보 정리
+마지막 갱신 2026-12-17 · 기능별 상위 이슈와 장기 목표 정리
 
 무엇을 만드는지는 [GAME_DESIGN.md](GAME_DESIGN.md), 이 문서는 **언제 무엇을** 만드는지다. 메인 세션이 고친다.
 
-**게임 2.0 공개 운영 중**. 아래의 V0~V5는 기존 게임의 버전 계획이다. [게임 2.0 기획](docs/game-2.0/game-design.md) · [이번 확장 결정과 검증 순서](handoff/features/life-roadmap-decisions.md)
+**게임 2.0 공개 운영 중**. 아래의 V0~V5는 기존 게임의 버전 계획이다. [게임 2.0 기획](docs/game-2.0/game-design.md) · [이전 확장 결정과 검증 순서](handoff/features/life-roadmap-decisions.md)
 
-**2.0 매판 달라지는 시장**. 다섯 장의 시세·첫날 기업 기사·여섯 국면과 소개팅 일정을 판별로 생성한다. [1순위 작업과 검수](handoff/features/life-market-runs.md)를 참고한다. [상장폐지와 보유 주식 정산](handoff/features/market-delisting.md)은 신규 시장에 적용한다. 중요한 약속 중 보유 종목 속보와 개인별 엔딩은 다음 구현 범위로 남아 있다.
+**2.0 매판 달라지는 시장**. 다섯 장의 시세·첫날 기업 기사·여섯 국면과 소개팅 일정을 판별로 생성한다. [1순위 작업과 검수](handoff/features/life-market-runs.md)를 참고한다. [상장폐지와 보유 주식 정산](handoff/features/market-delisting.md)은 신규 시장에 적용한다. 중요한 약속 중 보유 종목 속보는 보류했고, 개인별 엔딩은 로드맵에 포함했다.
 
 **2.0 캐릭터 설정**. 로비의 직장인을 기준으로 새 게임과 내 정보에서 같은 ‘내 모습’ 화면으로 의상과 액세서리를 고른다. 오늘 투자 손익에 따른 다섯 가지 표정과 자세는 내 정보에서 볼 수 있다. 성별 선택과 MBTI처럼 유형을 고르는 성향 설정은 후속 후보다. [캐릭터 설정 기획](docs/game-2.0/game-design.md#후속-기능-캐릭터-설정)
 
@@ -14,12 +14,22 @@
 
 **2.0 직업 선택**. 내 정보에서 구직·퇴사·전업투자를 관리한다. [지원 현황](handoff/features/career-freedom.md)에서 회사별 진행 상태와 기한을 확인하고, 면접·입사·스카우트는 생활 이벤트에서 결정한다. 창업·동업은 후속 후보로 둔다. [직업과 사업 기획](docs/game-2.0/game-design.md#직업-선택과-구직)
 
-### 2.0 후속 후보 · 직업에 따라 만나는 조연
+## 기능 로드맵 · 2026-12-17
 
-다음에 사용자가 후속 작업을 물으면 김대리 같은 새 조연 이야기를 후보로 제안한다. 이번에는 등장 사건과 모의투자 대결을 구현하지 않는다. 직업 선택이 플레이에 연결된 뒤, 각 인물과 어디에서 처음 만나고 어떤 계기로 다시 연락하는지부터 검토한다.
+[GitHub 마일스톤](https://github.com/dhkim1522/stuck-again-today/milestones)은 큰 목표별로 묶었다. 표의 순서는 출시 순서가 아니다. 버전과 일정은 미정이다. **기능별 상위 이슈를 먼저 읽고 착수할 때 필요한 하위 이슈만 만든다.** 이미 있는 취업 하위 이슈는 유지한다. [결정 기록과 번호 대조표](handoff/features/life-feature-roadmap.md)
 
-- 이직·퇴사 뒤에는 예전 회사에서 실제로 만난 사람과 연락을 이어 온 기록을 확인한다.
-- 전업투자 등 회사를 다니지 않는 기간에는 출근이나 사내 만남을 전제로 삼지 않는다. 회사 밖에서 만날 계기가 없다면 그 인물이 등장하지 않아도 된다.
+| 목표 | 기능별 상위 이슈 |
+|---|---|
+| [시장을 읽고 내 투자 돌아보기](https://github.com/dhkim1522/stuck-again-today/milestone/1) | [장중 콘텐츠와 소문의 결말 #283](https://github.com/dhkim1522/stuck-again-today/issues/283) · [시장 밸런스와 투자 전략 검증 #284](https://github.com/dhkim1522/stuck-again-today/issues/284) · [종목별 배당과 자동 입금 #285](https://github.com/dhkim1522/stuck-again-today/issues/285) · [원하는 가격에 예약 매수·매도 #286](https://github.com/dhkim1522/stuck-again-today/issues/286) · [내 매매내역과 월간·연간 통계 #287](https://github.com/dhkim1522/stuck-again-today/issues/287) |
+| [직장 선택이 생활과 투자에 미치는 변화](https://github.com/dhkim1522/stuck-again-today/milestone/2) | [취업·이직과 상장기업 재직 #270](https://github.com/dhkim1522/stuck-again-today/issues/270) · [퇴사·희망퇴직·전업투자와 재취업 #282](https://github.com/dhkim1522/stuck-again-today/issues/282) · [부업 중 만나는 손님과 단골 이야기 #288](https://github.com/dhkim1522/stuck-again-today/issues/288) · [은퇴 후 다시 만난 동료와 두 번째 직업 #289](https://github.com/dhkim1522/stuck-again-today/issues/289) |
+| [관계가 이어지는 인생](https://github.com/dhkim1522/stuck-again-today/milestone/3) | [연애의 추억과 결혼·부부 공동자금 #290](https://github.com/dhkim1522/stuck-again-today/issues/290) · [출산·육아와 아이의 성장 #291](https://github.com/dhkim1522/stuck-again-today/issues/291) · [반려동물과 함께 사는 일상 #292](https://github.com/dhkim1522/stuck-again-today/issues/292) · [가족 돌봄과 시간·비용 선택 #293](https://github.com/dhkim1522/stuck-again-today/issues/293) · [친구 사이의 돈 이야기와 동창회 #294](https://github.com/dhkim1522/stuck-again-today/issues/294) |
+| [번 돈으로 달라지는 일상](https://github.com/dhkim1522/stuck-again-today/milestone/4) | [주거 선택과 내 집 마련 #295](https://github.com/dhkim1522/stuck-again-today/issues/295) · [가구 쇼핑과 집 꾸미기 #296](https://github.com/dhkim1522/stuck-again-today/issues/296) · [자동차 구매와 드라이브 #297](https://github.com/dhkim1522/stuck-again-today/issues/297) · [특별한 주말 나들이와 여행 #298](https://github.com/dhkim1522/stuck-again-today/issues/298) · [퇴근길 복권과 주말 추첨 #299](https://github.com/dhkim1522/stuck-again-today/issues/299) |
+| [다시 꺼내 보는 나만의 인생](https://github.com/dhkim1522/stuck-again-today/milestone/5) | [평소 행동으로 발견하는 숨은 이야기 #300](https://github.com/dhkim1522/stuck-again-today/issues/300) · [개인별 엔딩과 인생 칭호·신문 #301](https://github.com/dhkim1522/stuck-again-today/issues/301) · [여러 인생의 장면을 모으는 앨범 #302](https://github.com/dhkim1522/stuck-again-today/issues/302) |
+| [장기 · 한국 실시간 공동 시장과 커뮤니티](https://github.com/dhkim1522/stuck-again-today/milestone/6) | [한국 시각에 맞춰 함께 거래하는 실시간 공동 시장 #303](https://github.com/dhkim1522/stuck-again-today/issues/303) · [실제 플레이어가 대화하는 종목 토론방 #304](https://github.com/dhkim1522/stuck-again-today/issues/304) |
+
+- 장중에 시세를 보며 즐길 활동을 늘린다. 별도 관리 수치와 시간 건너뛰기 확대는 피한다.
+- [취업 메뉴 정리 #271](https://github.com/dhkim1522/stuck-again-today/issues/271)에서 신규 퇴사 진입을 숨길 때 기존 저장 경로를 지킨다. 퇴사·희망퇴직·전업투자·재취업은 이후의 일상을 갖춰 장기적으로 다룬다.
+- 한국 실시간 공동 시장과 실제 이용자 토론방은 장기 목표다. 전환 결정 전까지 현재 개인별 시장과 랭킹을 유지한다.
 
 ## 원칙
 

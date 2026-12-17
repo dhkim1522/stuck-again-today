@@ -164,7 +164,7 @@ jobs:
   application-tests:
     name: Application checks
     needs: repository-scope
-    if: needs.repository-scope.outputs.code == 'true' || needs.repository-scope.outputs.maintenance == 'true'
+    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && (needs.repository-scope.outputs.code == 'true' || needs.repository-scope.outputs.maintenance == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -209,7 +209,7 @@ jobs:
   server-tests:
     name: Server checks
     needs: repository-scope
-    if: needs.repository-scope.outputs.server_flow == 'true' || (github.event.pull_request.draft != true && needs.repository-scope.outputs.code == 'true')
+    if: ${{ !cancelled() && needs.repository-scope.result == 'success' && (needs.repository-scope.outputs.server_flow == 'true' || (github.event.pull_request.draft != true && needs.repository-scope.outputs.code == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

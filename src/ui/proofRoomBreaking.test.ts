@@ -6,12 +6,12 @@ import { chapterDeadline } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { realMsToGameMinutes } from '../engine/clock.ts';
 import { fingerprintRunSeed } from '../tools/market-fingerprint.ts';
-import { canOpenChapterBreaking, inChapterBreakingQueue, recordChapterBreaking } from './chapterBreaking.ts';
 import type { NewsEntry } from './news.ts';
 
 vi.stubGlobal('location', { hash: '' });
 const { goToWork, newGame, now } = await import('./game.ts');
 const { newsBetween } = await import('./news.ts');
+const { canOpenChapterBreaking, inChapterBreakingQueue, recordChapterBreaking } = await import('./chapterBreaking.ts');
 
 afterEach(() => { vi.useRealTimers(); });
 

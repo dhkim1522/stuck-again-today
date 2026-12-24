@@ -21,7 +21,7 @@
     "id": "article", "title": "기사 읽기", "component": "EventModal", "source": "EventModal.tsx",
     "routes": {"속보": "App.tsx", "뉴스에서 다시 읽기": "App.tsx", "지난 소식": "BackView.tsx"},
     "states": ["기본", "긴 본문", "초점"],
-    "differences": ["기사 데이터", "관련 종목 유무", "닫은 뒤 돌아갈 곳"]
+    "differences": ["기사 데이터", "관련 종목 유무", "닫은 뒤 돌아갈 곳", "머리줄 X는 왼쪽 닫기·요약으로와 같은 닫기이고 관련 종목 보기는 오른쪽에 넓게 둔다"]
   },
   {
     "id": "article-row", "title": "기사 선택과 지원 현황 조회", "component": "ArticleRow", "source": "ArticleRow.tsx",
@@ -81,7 +81,13 @@
     "id": "scene-clock", "title": "시각과 장소 확인", "component": "SceneClock", "source": "SceneClock.tsx",
     "routes": {"하루 장면": "App.tsx", "부업": "ShiftScene.tsx", "나이 전환 아침": "ChapterInterlude.tsx"},
     "states": ["시각 갱신", "장소 변경", "날짜 표시"],
-    "differences": ["하루 장면은 실시간 갱신", "부업은 근무지와 진행 시간", "새 아침은 도착 날짜와 기상 시각"]
+    "differences": ["하루 장면은 실시간 갱신", "부업은 근무지와 진행 시간", "새 아침은 도착 날짜와 기상 시각", "장면 시계는 '11월 16일 월'처럼 띄어 쓰고 창과 문장은 '11월 16일(월)'로 쓴다"]
+  },
+  {
+    "id": "scene-action", "title": "장면 위 행동", "component": "SceneActionButton", "source": "UiChrome.tsx",
+    "routes": {"하루 장면": "App.tsx"},
+    "states": ["기본", "초점", "비활성"],
+    "differences": ["홀로 놓인 출근하기·잠자기는 장면 버튼 높이 56(--ui-scene-action-size)", "저녁 생활하기·잠자기는 나란히 놓인 작은 버튼 쌍이라 44를 유지한다(handoff/features/evening-preview.md에서 승인한 배치)"]
   },
   {
     "id": "speed", "title": "게임 배속 전환", "component": "SpeedSeg", "source": "SpeedSeg.tsx",

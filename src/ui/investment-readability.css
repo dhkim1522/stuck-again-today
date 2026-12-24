@@ -148,7 +148,12 @@ button.account-summary:active { background: var(--card); }
 .sheet .discover-list .findbox { border-radius: var(--ui-radius); clip-path: none; }
 .sheet .discover-list .findbox input { padding-block: 0; font-size: max(19px, calc(var(--touch-size) * 16 / 44)); }
 .sheet .discover-list .findbox:focus-within { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
-.discover-list .sectors { position: relative; margin-top: 4px; }
+.discover-list .sectors {
+  position: relative;
+  margin-top: 4px;
+  padding-inline-end: 44px;
+  mask-image: linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 40px), transparent);
+}
 .discover-results {
   display: flex;
   align-items: center;
@@ -196,7 +201,6 @@ button.account-summary:active { background: var(--card); }
 .stock-detail .stock-hold .kv > :last-child { font-size: 18px; line-height: 22px; text-align: right; }
 .stock-detail .note { flex: none; margin-top: 0; padding-top: 0; font-size: 16px; line-height: 20px; }
 .stock-detail > .acts { flex: none; margin-top: 0; padding-block: 8px max(10px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
-.stock-detail > .acts .act { min-height: max(44px, var(--touch-size, 44px)); height: 52px; }
 
 .news-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--sheet); }
 .news-feed-head h2 { margin: 0; font-size: 23px; line-height: 1.2; }

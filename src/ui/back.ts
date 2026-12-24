@@ -119,7 +119,7 @@ function closedDays(from: GameTime, to: GameTime, world: GameWorld): number[] {
   return out;
 }
 
-/** "6월 13일 토 ~ 14일 일" (달이 바뀌면 뒤에도 달을 쓴다) */
+/** "6월 13일(토) ~ 14일(일)" (달이 바뀌면 뒤에도 달을 쓴다) */
 function rangeText(days: number[]): string {
   const first = epochDayToDate(days[0]!);
   const last = epochDayToDate(days[days.length - 1]!);

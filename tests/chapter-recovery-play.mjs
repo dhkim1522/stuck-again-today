@@ -46,7 +46,9 @@ const settlementCues = cueCount(330);
 const shiftCues = cueCount(1047);
 const stored = `(${recoverySlot})()`;
 const won = amount => amount.toLocaleString('ko-KR') + '원';
-const compact = amount => amount && amount % 10_000 === 0 ? `${(amount / 10_000).toLocaleString('ko-KR')}만 원` : won(amount);
+// 한 표의 금액은 모두 만 원으로 나누어질 때만 줄인다 (src/ui/format.ts choiceWon).
+const compact = (amount, together = [amount]) => amount && together.every(value => value % 10_000 === 0)
+  ? `${(amount / 10_000).toLocaleString('ko-KR')}만 원` : won(amount);
 const signed = amount => amount > 0 ? '+' + won(amount) : won(amount);
 const clockText = at => [Math.floor(at / 60) % 24, at % 60].map(n => String(n).padStart(2, '0')).join(':');
 let browser, source, app, site, phase = '초기화', size;
@@ -289,9 +291,10 @@ async function planAt55(fixtures) {
   assert.ok(stocks > 0 && expenses > 0);
   const available = cash + stocks - debt;
   const balance = available - expenses;
+  const plan = [expenses, available, balance];
   assert.deepEqual(actual, [
-    ['67세 한 해 기본 지출', compact(expenses)], ['현재 정리 예상액', compact(available)],
-    [balance < 0 ? '예상 부족액' : '예상 여유액', compact(Math.abs(balance))],
+    ['67세 한 해 기본 지출', compact(expenses, plan)], ['현재 정리 예상액', compact(available, plan)],
+    [balance < 0 ? '예상 부족액' : '예상 여유액', compact(Math.abs(balance), plan)],
   ]);
   assert.match(await browser.eval(`${query(selector)}.innerText`), /현금.*주식 평가.*지금 기준 예상/s);
   await shot('55-plan');
@@ -447,7 +450,7 @@ async function verifyEveningOptions(fixture) {
   await expectTab('오늘', kinds);
   await audio.hear(effects.lifeTab, tabMark, '키보드로 돌아오는 생활 탭 전환음');
   await fit(evening, 'button, button strong, button span');
-  assert.match(await browser.eval(`${query(action('shopShift'))}.innerText`), /자정까지 · 시급 20,000원/);
+  assert.match(await browser.eval(`${query(action('shopShift'))}.innerText`), /자정까지 · 시급 2만 원/);
   assert.match(await browser.eval(`${query(action('budgetWeek'))}.innerText`), /30분.*하루 1만 원 절약/s);
   const tabButtons = [1, 2, 3].map(position => tabs + ':nth-of-type(' + position + ')');
   const list = await checkButtons([closeButton, ...tabButtons, ...kinds.map(action)]);
@@ -516,11 +519,11 @@ async function verifyDetail(kind, from, to, capture) {
   const content = await waitFor(`${query(detail)}?.innerText`, kind + ' 상세');
   assert.match(content, new RegExp(`${from}\\s*→\\s*${to}`));
   if (kind === 'shopShift') {
-    assert.match(content, /가게 마감 돕기[\s\S]*시급[\s\S]*20,000원/);
+    assert.match(content, /가게 마감 돕기[\s\S]*시급[\s\S]*2만 원/);
     await checkSideJobIcon(browser, detail + ' .evening-life-icon', kind);
   } else {
-    assert.match(content, /일주일 절약[\s\S]*하루 절약액[\s\S]*10,000원/);
-    assert.match(content, /7일간 절약액[\s\S]*70,000원/);
+    assert.match(content, /일주일 절약[\s\S]*하루 절약액[\s\S]*1만 원/);
+    assert.match(content, /7일간 절약액[\s\S]*7만 원/);
     assert.match(content, /주말 경마\s+관전만 가능/);
     assert.doesNotMatch(content, /절약 기간/);
   }

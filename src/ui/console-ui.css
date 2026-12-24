@@ -18,6 +18,8 @@
   --ui-touch: max(44px, var(--touch-size, 44px));
   --ui-title-size: max(52px, var(--ui-touch));
   --ui-tab-size: max(48px, var(--ui-touch));
+  --ui-action-size: max(52px, var(--ui-touch));
+  --ui-scene-action-size: max(56px, var(--ui-touch));
 }
 
 .ui-panel {
@@ -115,6 +117,8 @@
   border-radius: var(--ui-radius);
   font-weight: 650;
 }
+/* 창 버튼은 이름이 두 줄이 되어 높이가 풀려도 창 버튼 높이 아래로 줄지 않는다. */
+.btn, .act { min-height: var(--ui-action-size); }
 .ui-tabs > button {
   min-height: var(--ui-tab-size);
   color: var(--sub);

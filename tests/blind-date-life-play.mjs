@@ -273,7 +273,7 @@ async function checkTeaSettlement(route, day, result, details) {
   }, '차 약속 결산');
   assert.ok(body.includes(result), body);
   assert.ok(body.includes(details), body);
-  assert.ok(body.includes('2월 2일 월 · 월세 650,000원 예정'), body);
+  assert.ok(body.includes('2월 2일(월) · 월세 650,000원 예정'), body);
   await checkLayout(chrome, '차 약속 결산', {
     root: '.settle-modal', targets: ['.life-continuity-result', '.life-continuity-rent'],
     touch: ['.ui-header button', '.settle-btns button'], scroll: ['.console-dialog-content'],
@@ -297,10 +297,10 @@ async function checkRentHistory(route) {
   await tap('메뉴', '.hud', () => dismissIntervening(true));
   await tap('자산', '.chapter-more-tabs');
   const detail = await poll(() => chrome.eval('document.querySelector(".nb-previous-choice")?.innerText'), '월세 전 생활 기록');
-  assert.ok(detail.includes('1월 21일 수 · 소개팅 이야기'), detail);
+  assert.ok(detail.includes('1월 21일(수) · 소개팅 이야기'), detail);
   assert.ok(detail.includes(route === 'A' ? '찻값 12,000원 지출' : '지출 없음'), detail);
   const rent = await chrome.eval('document.querySelector(".nb-previous-choice").previousElementSibling.innerText');
-  assert.ok(rent.includes('월세') && rent.includes('650,000원') && rent.includes('2월 2일 월 · 납부'), rent);
+  assert.ok(rent.includes('월세') && rent.includes('650,000원') && rent.includes('2월 2일(월) · 납부'), rent);
   await checkLayout(chrome, '2월 월세와 지난 생활 기록', {
     root: '.chapter-more', targets: ['.nb-previous-choice'], touch: ['.chapter-more-header button'], scroll: ['.nb-page'],
   });

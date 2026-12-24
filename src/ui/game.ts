@@ -185,8 +185,10 @@ export interface FastForward {
 /** 감기의 그 현실 시각 위치 */
 function ffAt(f: FastForward, realMs: number): GameTime {
   const x = f.freeze ?? (f.ms > 0 ? Math.min(1, Math.max(0, (realMs - f.real) / f.ms)) : 1);
+  // 끝까지 오면 정확히 목적지: 시작 분에 소수가 있으면 반올림한 걸음만으로는 1분 모자라 감기가 끝나지 않는다
+  if (x >= 1) return { ...f.to };
   const e = x * x * (3 - 2 * x);
-  return { day: f.from.day, minute: f.from.minute + Math.round(e * (f.to.minute - f.from.minute)) };
+  return { day: f.from.day, minute: Math.min(f.to.minute, f.from.minute + Math.round(e * (f.to.minute - f.from.minute))) };
 }
 
 /** 지금 세상의 이름표: 저장·이어 하기·친구 스냅샷에 붙인다. 세상이 바뀌면(시작 날짜) 예전 저장은 새로 시작한다 */

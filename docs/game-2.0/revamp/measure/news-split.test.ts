@@ -62,7 +62,7 @@ for (const seed of SEEDS) {
       const longest = Math.max(...marks.slice(1).map((m, i) => m - marks[i]!));
       gaps.push(longest);
       if (times.some(m => m >= NOON)) afternoonDays++;
-      if (times.length === 1) { oneDays++; const n = world.day(d).news.filter(x => x.date === date); if (process.env.WHY) console.log('one', seed.slice(0,4), chapter+1, date, times.map(hm), 'pm', n.filter(x => x.minute >= NOON && x.minute < END).map(x => hm(x.minute)).join(' '), 'headline', n.filter(x => x.headline).map(x => hm(x.minute) + (game.seen.includes(x.id) ? 's' : '')).join(' ')); }
+      if (times.length === 1) { oneDays++; const n = world.day(d).news.filter(x => x.date === date); if (process.env.WHY) console.log('one', seed.slice(0,4), chapter+1, date, times.map(hm), 'all', n.map(x => hm(x.minute)).join(' '), 'pm', n.filter(x => x.minute >= NOON && x.minute < END).map(x => hm(x.minute)).join(' '), 'headline', n.filter(x => x.headline).map(x => hm(x.minute) + (game.seen.includes(x.id) ? 's' : '')).join(' ')); }
       if (!times.length) zeroDays++;
       days++; shown += times.length;
       if (d === start) firstDays.push(`${seed.slice(0, 4)} ${chapter + 1}장 ${times.map(hm).join(', ')} · ${hm(longest)}`);

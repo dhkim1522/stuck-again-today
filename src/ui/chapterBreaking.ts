@@ -2,6 +2,7 @@ import { TIME } from '../data/time.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { newsPriority } from './breaking.ts';
 import type { Game } from './game.ts';
+import { publishedDayNews } from './marketNews.ts';
 import type { NewsEntry } from './news.ts';
 
 const DAILY_LIMIT = 2;
@@ -25,16 +26,30 @@ type Playback = Pick<Game, 'account' | 'breaking' | 'life' | 'seen' | 'world'>;
 function reservedHeadline(game: Playback, day: number, from = -Infinity) {
   if (game.breaking?.day !== day || game.breaking.ids.length !== DAILY_LIMIT - 1) return;
   const used = game.breaking.minute;
-  const { date, news } = game.world.day(day);
-  return news.find(item => item.headline && item.date === date && item.minute > used && item.minute >= from &&
-    !game.seen.includes(item.id) &&
+  return openableNews(game, day).find(item => item.headline && item.minute > used && item.minute >= from);
+}
+
+/**
+ * 그날 속보로 열 수 있는 기사. 지켜보는 동안 대기열에 넣는 newsBetween과 같은 목록(publishedDayNews, 그날 날짜)에서
+ * 아직 읽지 않았고 마감과 강제 취침 전에 나오는 것만 고른다. 미리 보는 조건이 대기열과 어긋나면 오지 않을 기사에 자리만 잡는다.
+ */
+function openableNews(game: Playback, day: number) {
+  const date = game.world.calendar.dateOf(day);
+  const used = game.breaking?.day === day ? game.breaking.ids : [];
+  return publishedDayNews(game.world, day).filter(item => item.date === date && item.minute < TIME.forcedSleepMinute &&
+    !game.seen.includes(item.id) && !used.includes(item.id) &&
     (!game.life || compareTime({ day, minute: item.minute }, game.life.deadline) < 0));
 }
 
-/** 오전에 한 건을 열어 두 번째 자리가 오후 몫으로 남았다. */
+/**
+ * 오전에 한 건을 열어 두 번째 자리가 오후 몫으로 남았다. 13시부터 20시 애프터장 마감 전까지 열 수 있는 기사가 그날 실제로 있을 때만 남긴다.
+ * 없으면 오전 기사도 기존 간격과 우선순위대로 연다. 20시 결산 뒤 밤 기사는 저녁 활동으로 시간을 건너뛰면 대개 대기열에 오지 않아 치지 않는다.
+ * 그날 기사·읽음·속보 기록으로만 정하므로 저장을 다시 열어도 같다.
+ */
 function afternoonShareLeft(game: Playback, day: number) {
   const used = game.breaking?.day === day ? game.breaking : undefined;
-  return used?.ids.length === DAILY_LIMIT - 1 && used.minute < AFTERNOON_MINUTE;
+  return used?.ids.length === DAILY_LIMIT - 1 && used.minute < AFTERNOON_MINUTE &&
+    openableNews(game, day).some(item => item.minute >= AFTERNOON_MINUTE && item.minute < TIME.afterClose);
 }
 
 export function nextChapterBreakingAt(game: Playback, day: number): number | undefined {
@@ -62,7 +77,8 @@ export function inChapterBreakingQueue(game: Playback, entry: NewsEntry, at: Gam
   if (headline) return headline.id === entry.item.id;
   // 오후 몫은 13시(AFTERNOON_MINUTE) 뒤에 나온 기사에 쓴다. 오전 기사를 늦게 띄우면 이미 움직인 시세와 어긋난다.
   // 큰 사건(머리기사·시장을 흔드는 발표·보유 종목의 상·하한가)은 오전에도 바로 연다.
-  return !afternoonShareLeft(game, at.day) || entry.item.minute >= AFTERNOON_MINUTE ||
+  // 오후에 열 기사가 없는 날은 남겨 둘 몫이 없다.
+  return entry.item.minute >= AFTERNOON_MINUTE || !afternoonShareLeft(game, at.day) ||
     newsPriority(entry, game.account, at, game.world) === 3;
 }
 

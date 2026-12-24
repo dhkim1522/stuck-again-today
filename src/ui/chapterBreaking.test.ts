@@ -164,3 +164,47 @@ it('첫 속보 뒤에 나올 머리기사는 나올 때까지 두 번째 자리�
     expect(nextStop(g, at(d, AFTERNOON_MINUTE), [before])).toEqual({ at: at(d, headline.item.minute), why: 'news' });
   }
 });
+
+it('오후에 열 기사가 없는 날은 오후 몫을 남기지 않고 오전 기사를 간격대로 열며, 저장해서 이어도 같다', () => {
+  const d = setup().account.startDay;
+  const first = news('첫 속보', d, 526);
+  const morning = news('오전 기사', d, 655);
+  const game = withNews([first, morning]);
+  expect(recordChapterBreaking(game, first, at(d, 526))).toBe(true);
+  expect(newsBetween(at(d, 650), at(d, 655), game.world).map(entry => entry.item.id)).toEqual(['오전 기사']);
+  const restored = { ...game, ...structuredClone(playState(game)) };
+  for (const g of [game, restored]) {
+    expect(nextChapterBreakingAt(g, d)).toBe(541);
+    expect(inChapterBreakingQueue(g, morning, at(d, 655))).toBe(true);
+  }
+  expect(recordChapterBreaking(restored, morning, at(d, 655))).toBe(true);
+  expect(restored.breaking?.ids).toEqual(['첫 속보', '오전 기사']);
+
+  // 20시 결산 뒤 밤 기사는 오후 몫으로 치지 않는다. 그래도 남은 자리가 있으면 그 기사가 쓴다.
+  const night = news('밤 기사', d, TIME.afterClose + 60);
+  const evening = withNews([first, morning, night]);
+  recordChapterBreaking(evening, first, at(d, 526));
+  expect(inChapterBreakingQueue(evening, morning, at(d, 655))).toBe(true);
+  expect(inChapterBreakingQueue(evening, night, at(d, night.item.minute))).toBe(true);
+
+  // 13시 뒤 기사가 있어도 이번 장 마감 뒤라 열 수 없으면 오후 몫으로 치지 않는다.
+  const late = news('마감 뒤', d, AFTERNOON_MINUTE + 30);
+  const closing = withNews([first, morning, late]);
+  recordChapterBreaking(closing, first, at(d, 526));
+  expect(inChapterBreakingQueue(closing, morning, at(d, 655))).toBe(false);
+  closing.life!.deadline = at(d, AFTERNOON_MINUTE + 10);
+  expect(inChapterBreakingQueue(closing, morning, at(d, 655))).toBe(true);
+});
+
+it('오후 몫을 남길지는 대기열과 같은 기사 목록으로 본다: 마감 후속 보도도 오후 기사다', () => {
+  const d = setup().account.startDay;
+  const first = news('첫 속보', d, 526);
+  const signed: NewsEntry = { day: d, item: { ...news('계약 발표', d, 600).item, template: 'memory-supply', stage: 'signed', tag: '공식 발표' } };
+  const morning = news('오전 기사', d, 655);
+  const game = withNews([first, signed, morning]);
+  const report = newsBetween(at(d, TIME.regularClose), at(d, TIME.regularClose + 1), game.world);
+  expect(report.map(entry => entry.item.id)).toEqual(['계약 발표:market-close']);
+  recordChapterBreaking(game, first, at(d, 526));
+  expect(inChapterBreakingQueue(game, morning, at(d, 655))).toBe(false);
+  expect(inChapterBreakingQueue(game, report[0]!, at(d, TIME.regularClose + 1))).toBe(true);
+});

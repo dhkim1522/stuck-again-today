@@ -127,7 +127,7 @@ const FROM_29: LifeCardV3[] = [
     ages: [29, 35],
     tone: 'funny',
     once: 'chapter',
-    follows: { card: 'gym-pass', choice: 0, span: 'chapter', minDays: 40, maxDays: 90 },
+    follows: { card: 'gym-pass', choice: 0, span: 'chapter', minDays: 42, maxDays: 55 },
     art: MESSAGES,
   },
   {
@@ -255,7 +255,7 @@ const FROM_29: LifeCardV3[] = [
     ages: [29, 35],
     tone: 'warm',
     once: 'chapter',
-    follows: { card: 'basil-pot', choice: 0, span: 'chapter', minDays: 20, maxDays: 70 },
+    follows: { card: 'basil-pot', choice: 0, span: 'chapter', minDays: 20, maxDays: 45 },
     draw: '창턱에서 한 뼘 자란 바질 화분',
   },
   {
@@ -510,7 +510,7 @@ const FROM_35: LifeCardV3[] = [
     ages: [35, 45],
     tone: 'funny',
     once: 'life',
-    follows: { card: 'new-hire-mistake', choice: 0, span: 'chapter', minDays: 3, maxDays: 30 },
+    follows: { card: 'new-hire-mistake', choice: 0, span: 'chapter', minDays: 3, maxDays: 15 },
     draw: '사내 게시판 화면 맨 위에 오른 고양이 사진과 추천 수',
   },
   {
@@ -693,7 +693,7 @@ const FROM_45: LifeCardV3[] = [
     ages: [45],
     tone: 'warm',
     once: 'life',
-    follows: { card: 'father-center', span: 'chapter', minDays: 15, maxDays: 60 },
+    follows: { card: 'father-center', span: 'chapter', minDays: 10, maxDays: 60 },
     draw: '복지관 탁구대 위에 놓인 탁구채와 접힌 상품 수건',
   },
   {
@@ -824,7 +824,7 @@ const FROM_45: LifeCardV3[] = [
     ages: [45],
     tone: 'funny',
     once: 'life',
-    follows: { card: 'washer-broke', choice: 0, span: 'chapter', minDays: 20, maxDays: 80 },
+    follows: { card: 'washer-broke', choice: 0, span: 'chapter', minDays: 20, maxDays: 35 },
     draw: '새 세탁기 위에 펼쳐 놓은 두꺼운 설명서',
   },
   {
@@ -858,7 +858,7 @@ const FROM_45: LifeCardV3[] = [
     ages: [45],
     tone: 'warm',
     once: 'life',
-    follows: { card: 'guitar-flyer', choice: 0, span: 'chapter', minDays: 45, maxDays: 110 },
+    follows: { card: 'guitar-flyer', choice: 0, span: 'chapter', minDays: 45, maxDays: 62 },
     draw: '무릎에 올린 통기타의 지판과 코드를 짚은 손가락',
   },
   {
@@ -1045,7 +1045,7 @@ const FROM_55: LifeCardV3[] = [
     ages: [55],
     tone: 'funny',
     once: 'life',
-    follows: { card: 'molar-crack', choice: 0, span: 'chapter', minDays: 80, maxDays: 140 },
+    follows: { card: 'molar-crack', choice: 0, span: 'chapter', minDays: 80, maxDays: 95 },
     draw: '치과 간판 아래에서 뜯은 오징어 봉지를 든 손',
   },
   {
@@ -1078,7 +1078,7 @@ const FROM_55: LifeCardV3[] = [
     ages: [55],
     tone: 'funny',
     once: 'life',
-    follows: { card: 'house-robot-trial', choice: 0, span: 'chapter', minDays: 12, maxDays: 25 },
+    follows: { card: 'house-robot-trial', choice: 0, span: 'chapter', minDays: 20, maxDays: 25 },
     draw: '문이 열린 텅 빈 냉장고. 물병 하나와 붙여 놓은 쪽지',
   },
   {

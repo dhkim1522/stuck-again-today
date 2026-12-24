@@ -10,6 +10,8 @@ import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS } from './rules.ts';
 const PLANNED_STAGES = ['v3-fade', 'v3-break'];
 const AGES = [35, 45, 55, 67];
 const CLUE_SETS: ClueSet[] = ['good', 'cut', 'doubt', 'badCut', 'badTrue'];
+// 번호가 같은 글끼리 한 이야기로 이어지는 사건. 글은 이야기마다 한 번 고른 번호를 모든 단계에 쓴다(engine/events.ts의 stageText).
+const PAIRED = ['embezzle', 'factory-fire', 'idol-dating'];
 // 기사는 07시부터 자정 넘어서까지 어느 때나 나오고, 앞 단계와의 날수도 정해져 있지 않다.
 const CLOCK_WORDS = /아침|점심|저녁|새벽|밤에|밤새|한밤|오전|오후|장중|장 마감|장 시작|장 끝|출근길|퇴근길|그제|어제|오늘|내일|이틀째|사흘째|나흘째|돌자마자|며칠 전|잊을 때쯤/;
 // 회장님이 새벽에 올린 글이 사건의 내용이다(기사가 나온 시각이 아니다). 사과 단계의 기존 글이 그 새벽을 받는다.
@@ -49,6 +51,25 @@ describe('life-v3 나이별 글', () => {
     for (const { where, line } of eraClues) {
       expect(line.length, where).toBeGreaterThan(0);
       expect(lineCount(line, 17.5), `${where}: ${line}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('번호 짝 사건은 모든 단계를 네 나이에 같은 벌 수로 채운다', () => {
+    for (const id of PAIRED) {
+      const stages = Object.keys(byId.get(id)?.stages ?? {});
+      expect(stages.length, id).toBeGreaterThan(1);
+      // 기본 글도 단계끼리 수가 같아야 29세 장의 번호가 이어진다.
+      expect(new Set(stages.map(stage => 1 + (byId.get(id)!.stages[stage]!.versions?.length ?? 0))).size, `${id} 기본 글`).toBe(1);
+      for (const stage of stages) {
+        const eras = LIFE_V3_ERA_COPY[`${id}:${stage}`];
+        expect(eras?.map(era => era.age), `${id}:${stage}`).toEqual(AGES);
+        // 기본 글에 덧붙이면 그 단계만 번호가 밀린다.
+        expect(LIFE_V3_MORE_COPY[`${id}:${stage}`], `${id}:${stage} 덧붙이는 글`).toBeUndefined();
+      }
+      for (const age of AGES) {
+        const counts = stages.map(stage => LIFE_V3_ERA_COPY[`${id}:${stage}`]?.find(era => era.age === age)?.versions.length);
+        expect(new Set(counts).size, `${id}@${age} ${counts.join('·')}`).toBe(1);
+      }
     }
   });
 

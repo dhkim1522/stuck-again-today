@@ -2,6 +2,8 @@ import { BLIND_DATE_PERSONAL_COPY } from '../data/blindDateCards.ts';
 import { PERSONAL_LATE_LIFE_CARDS } from '../data/lifeStoryBundle.ts';
 import { EMPLOYMENT_INTERLUDE, INTERLUDE_ART, INTERLUDE_CHAPTERS, INTERLUDE_CLIPS, type InterludeAge, type InterludeClip } from '../data/chapterInterludeClips.ts';
 import { recoveryStoryCopy } from '../data/recoveryStoryCopy.ts';
+import { STORY_CLIP_TEXTS, STORY_CLIPS } from '../data/stories/index.ts';
+import { matchesStory } from '../engine/storyConditions.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
 import type { RecoveryState } from '../engine/recovery.ts';
 import { RECOVERY_STORY, recoveryInterludeFact } from './recoveryMemories.ts';
@@ -60,6 +62,8 @@ const personalCopy = new Set([
 ]);
 
 function factShot({ clip, fact }: Candidate) {
+  const storyText = Object.hasOwn(STORY_CLIP_TEXTS, fact.text) ? STORY_CLIP_TEXTS[fact.text] : undefined;
+  if (storyText) return shot({ ...clip, text: storyText });
   return shot(personalCopy.has(fact.text) ? { ...clip, text: fact.text } : clip);
 }
 
@@ -71,6 +75,23 @@ function orderedPair(primary: Candidate, secondary: Candidate) {
 
 function shot({ text, art }: { text: string; art?: keyof typeof INTERLUDE_ART }): InterludeShot {
   return { text, ...(art ? INTERLUDE_ART[art] : {}) };
+}
+
+/** 새 이야기의 컷. 이야기마다 처음 맞는 하나를 고르고, 그 나이에 남은 그 이야기의 마지막 기록을 날짜로 쓴다. */
+function storyClips(age: number, facts: readonly LifeFact[]): Candidate[] {
+  const ids = facts.filter(fact => fact.age <= age).map(fact => fact.id);
+  const chosen = new Map<string, Candidate>();
+  for (const story of STORY_CLIPS) {
+    if (story.age !== age || chosen.has(story.story) || !matchesStory(story.when, ids)) continue;
+    const fact = facts.filter(item => item.age === age && item.storyId === story.story)
+      .reduce<LifeFact | undefined>((latest, item) => !latest || item.date >= latest.date ? item : latest, undefined);
+    if (!fact) continue;
+    const { when: _when, art, ...rest } = story;
+    chosen.set(story.story, {
+      clip: { ...rest, art: art as keyof typeof INTERLUDE_ART, outcome: { storyId: story.story, ids: [fact.id] } }, fact,
+    });
+  }
+  return [...chosen.values()];
 }
 
 export function chapterInterludeShots(age: number, facts: readonly LifeFact[], recovery?: RecoveryState): readonly [InterludeShot, InterludeShot, InterludeShot] {
@@ -100,6 +121,7 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
     const fact = bestOutcome(clip, records);
     if (fact) eligible.set(clip.id, { clip, fact });
   }
+  for (const candidate of storyClips(age, facts)) eligible.set(candidate.clip.id, candidate);
 
   const superseded = new Set<string>();
   for (const { clip, fact } of eligible.values()) {

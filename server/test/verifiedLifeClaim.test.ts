@@ -8,7 +8,7 @@ import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wr
 import { CAREER_ACHIEVEMENT } from '../../src/data/achievements.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import {
-  lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
+  lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
   previousHeatwaveLifeMarkets, previousLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets,
 } from '../../src/data/lifeMarkets.ts';
 import { COWORKER_DINNER_ID } from '../../src/data/lifeCards.ts';
@@ -823,26 +823,39 @@ describe('ranking a verified life using D1', () => {
   });
 });
 
-it.each(['seeded-v1', CURRENT_LIFE_MARKET_GENERATOR] as const)(
+// Issued generators keep replaying with their own market. Each stored generator also replays a first-chapter delisting.
+const SEEDED_GENERATORS = {
+  'seeded-v1': { markets: seededLifeMarkets },
+  'seeded-v2': { markets: seededLifeMarketsV2, delisting: { runSeed: '00000000000000000000000000000009', stock: 'audition-king', day: 23 } },
+  'seeded-v3': { markets: seededLifeMarketsV3, delisting: { runSeed: '0000000000000000000000000000001e', stock: 'geongangjeup-nara', day: 19 } },
+} as const;
+
+it('the current generator is covered by the seeded replay test', () => {
+  expect(Object.keys(SEEDED_GENERATORS)).toContain(CURRENT_LIFE_MARKET_GENERATOR);
+});
+
+it.each(Object.keys(SEEDED_GENERATORS) as (keyof typeof SEEDED_GENERATORS)[])(
   '%s verifies versioned markets, offline settlements, retries and the shared personal best', { timeout: 45_000 }, async marketGenerator => {
-    const v2 = marketGenerator === CURRENT_LIFE_MARKET_GENERATOR;
+    const generator: { markets: typeof seededLifeMarkets; delisting?: { runSeed: string; stock: string; day: number } } = SEEDED_GENERATORS[marketGenerator];
+    const stored = generator.delisting !== undefined;
+    const failedStock = generator.delisting?.stock ?? 'audition-king';
     const enroll = (extra = {}) => post('/api/life-runs', { ruleset: LIFE_RULESET, marketGenerator, ...extra });
     expect((await enroll({ runSeed: '0'.repeat(32) })).status).toBe(400);
     const first = await enroll();
     expect(first.status).toBe(201);
     const run: Run & { runSeed: string; marketGenerator?: string } = await first.json();
     expect(run.runSeed).toMatch(/^[0-9a-f]{32}$/);
-    expect(run.marketGenerator).toBe(v2 ? marketGenerator : undefined);
+    expect(run.marketGenerator).toBe(stored ? marketGenerator : undefined);
     const another = await (await enroll()).json() as Run & { runSeed: string };
     expect(another.runSeed).not.toBe(run.runSeed);
-    const issuedMarkets = v2 ? seededLifeMarketsV2(run.runSeed) : seededLifeMarkets(run.runSeed);
+    const issuedMarkets = generator.markets(run.runSeed);
     const read = async () => JSON.parse((await env.DB.prepare('SELECT state FROM verified_lives WHERE id=?')
       .bind(run.runId).first<string>('state'))!) as VerifiedLife;
     const issued = await read();
     expect(issued.account.seed).toBe(issuedMarkets[0]!.seed);
-    const runSeed = v2 ? '00000000000000000000000000000009' : run.runSeed;
-    const markets = v2 ? seededLifeMarketsV2(runSeed) : issuedMarkets;
-    if (v2) {
+    const runSeed = generator.delisting?.runSeed ?? run.runSeed;
+    const markets = generator.markets(runSeed);
+    if (stored) {
       const prepared = freshLife(1, undefined, markets[0]!);
       await env.DB.prepare('UPDATE verified_lives SET state=? WHERE id=?')
         .bind(JSON.stringify({ ...prepared, runSeed, marketGenerator }), run.runId).run();
@@ -854,9 +867,8 @@ it.each(['seeded-v1', CURRENT_LIFE_MARKET_GENERATOR] as const)(
       const market = markets[chapter - 1]!;
       const { world } = openChapterMarket(market);
       const local = freshLife(chapter, previous, market);
-      const failedStock = 'audition-king';
-      const exit = v2 && chapter === 1 ? delistedAt(world.seed, failedStock) : undefined;
-      if (v2 && chapter === 1) expect(exit).toEqual({ day: 23, minute: TIME.afterClose });
+      const exit = stored && chapter === 1 ? delistedAt(world.seed, failedStock) : undefined;
+      if (stored && chapter === 1) expect(exit).toEqual({ day: generator.delisting!.day, minute: TIME.afterClose });
       // Keep the market history through the first delisting, then cover all five transitions.
       local.account.lifeEventDays = exit ? exit.day - local.account.startDay + 4 : 5;
       const shortened = await read();
@@ -883,7 +895,7 @@ it.each(['seeded-v1', CURRENT_LIFE_MARKET_GENERATOR] as const)(
       await accept({ kind: 'work', at: clock });
       const at = { day: clock.day, minute: TIME.preOpen + 1 };
       receipt += TIME.realMsPerGameMinuteAt1x;
-      const stock = chapter === 1 && v2 ? failedStock : 'mirae-chips';
+      const stock = chapter === 1 && stored ? failedStock : 'mirae-chips';
       const order = { kind: 'buy', at, stock, qty: 1 };
       expect((await send({ ...order, price: 1 })).status).toBe(400);
       expect(buy(account, world, at, order.stock, 1, 'cash', CHAPTER_TRADE_RULES).ok).toBe(true);
@@ -922,7 +934,7 @@ it.each(['seeded-v1', CURRENT_LIFE_MARKET_GENERATOR] as const)(
       await accept(settle);
       const persisted = await read();
       expect(persisted.runSeed).toBe(runSeed);
-      expect(persisted.marketGenerator).toBe(v2 ? marketGenerator : undefined);
+      expect(persisted.marketGenerator).toBe(stored ? marketGenerator : undefined);
       expect(persisted.account.cash).toBe(result.account.cash);
       if (chapter < markets.length) {
         expect(persisted.marketCheckpoints).toBeUndefined();
@@ -930,7 +942,7 @@ it.each(['seeded-v1', CURRENT_LIFE_MARKET_GENERATOR] as const)(
       }
     }
     const user: Session = await (await post('/api/signup', {
-      loginId: v2 ? 'seeded_best_v2' : 'seeded_best_v1', nickname: '최고기록', password: 'verified-life-score1',
+      loginId: 'seeded_best_' + marketGenerator.slice(-2), nickname: '최고기록', password: 'verified-life-score1',
     })).json();
     const cash = previous!.account.cash;
     const legacy = { runId: randomUUID(), token: newToken() };

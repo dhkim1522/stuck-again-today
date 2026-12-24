@@ -13,6 +13,7 @@ import type { RaceResult } from '../data/weekendRace.ts';
 import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
 import { isBundleStep } from '../engine/lifeStoryBundle.ts';
 import { isRomanceBundle } from '../engine/romanceRelationships.ts';
+import { storyWeekendResult } from './lifeStoryBundle.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
@@ -73,6 +74,8 @@ export interface BackSummary {
   weekend: boolean;
   weekdayClosure: boolean;
   weekendPlace?: WeekendPlace;
+  /** 새 이야기의 주말 약속처럼 판마다 결과 문장이 다른 장소. 없으면 장소의 기본 문장을 쓴다. */
+  weekendResult?: string;
   race?: RaceResult;
   cash: number;
   /** 딱지 옆 때: 돌아옴은 "6월 16일 화 · 나흘 만에", 주말은 쉰 날들 "6월 13일 토 ~ 14일 일" */
@@ -217,7 +220,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     const toDate = game.world.calendar.dateOf(to.day);
     for (const fact of game.life.facts) {
       const [step, result] = fact.id.split(':');
-      if (fact.age === game.life.age && isRomanceBundle(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
+      if (fact.text && fact.age === game.life.age && isRomanceBundle(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
           (result === 'no' || result === 'missed') && isBundleStep(step) && BUNDLE_CARD_LIST[step].appointment) {
         cardFlows.push({ tag: '생활', kind: 'life', text: fact.text });
       }
@@ -313,6 +316,9 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     a.recentLines,
   );
 
+  const weekendResult = weekend && away.weekendPlace && to.day > away.from.day
+    ? storyWeekendResult(game, away.weekendPlace, game.world.calendar.dateOf(away.from.day), game.world.calendar.dateOf(to.day))
+    : undefined;
   const nextDay = WEEKDAY_NAMES[weekday(dateToEpochDay(game.world.calendar.dateOf(to.day)))]!;
   return {
     cards,
@@ -320,6 +326,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     weekend,
     weekdayClosure,
     weekendPlace: weekend ? away.weekendPlace : undefined,
+    ...(weekendResult && { weekendResult }),
     race: weekend ? away.race : undefined,
     cash: p.cash,
     when: weekend ? [rangeText(closed), ...reasons].join(' · ') : `${dateLabel(backDate(to, game.world))} · ${gapText(away.from, to, game.world)}`,

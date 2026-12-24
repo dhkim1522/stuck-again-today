@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_WARDROBE } from '../data/characterAppearance.ts';
-import { firstMarket, lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
+import { firstMarket, lifeMarkets, recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { COMPARISON_STOCK, SHAREHOLDER_STOCK, SHAREHOLDER_TEMPLATE, shareholderDates } from '../data/shareholderStory.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, restoreChapterProgress, type ChapterProgress } from '../engine/chapterProgress.ts';
@@ -32,7 +32,7 @@ const { newGame, playState } = await import('./game.ts');
 
 const runSeed = '0123456789abcdef0123456789abcdef';
 const enrollment = { runId: '72cc2df0-2e2a-4c8c-b3ef-75cb243262a3', token: 'a'.repeat(43), runSeed };
-const markets = seededLifeMarketsV2(runSeed);
+const markets = seededLifeMarketsV3(runSeed);
 const onProblem = vi.fn();
 
 beforeEach(() => {
@@ -85,11 +85,11 @@ it('서버 시드로 저장하고 첫 기사와 매수 단가를 복원한 뒤 �
   expect(arrival.stage.world.seed).toBe(markets[1]!.seed);
 });
 
-it('서버 등록에 실패한 새 게임과 명시적으로 v2를 고른 바로 시작은 각각 로컬 v2 시장을 사용한다', async () => {
+it('서버 등록에 실패한 새 게임은 로컬 v3, 명시적으로 고른 바로 시작은 그 버전의 로컬 시장을 사용한다', async () => {
   vi.mocked(enrollLife).mockResolvedValue(undefined);
   const first = await beginChapterIntro('로컬 판', null, onProblem);
   if (!first.ok) throw new Error(first.reason);
-  expect(first.stage.progress.market.seed).toMatch(/^life-v2:[0-9a-f]{32}:1$/);
+  expect(first.stage.progress.market.seed).toMatch(/^life-v3:[0-9a-f]{32}:1$/);
   expect(first.stage.progress.verification).toBeUndefined();
   const appearance = await first.stage.finishPrologue();
   if (!appearance.ok) throw new Error(appearance.reason);
@@ -104,6 +104,10 @@ it('서버 등록에 실패한 새 게임과 명시적으로 v2를 고른 바로
   expect(other.session.game.world.seed).not.toBe(first.stage.progress.market.seed);
   expect(store.current?.market).toEqual(seededLifeMarketsV2(other.session.game.world.seed.split(':')[1]!)[0]);
   expect(store.current?.verification).toBeUndefined();
+
+  const v3 = await beginChapter('v3 바로 시작', other.session.cursor(), onProblem, 'seeded-v3');
+  if (!v3.ok) throw new Error(v3.reason);
+  expect(store.current?.market).toEqual(seededLifeMarketsV3(v3.session.game.world.seed.split(':')[1]!)[0]);
 });
 
 it('바로 시작의 true는 구판과 같은 v1 시장을 저장하고 생략하면 고정 시장을 사용한다', async () => {
@@ -169,7 +173,8 @@ it('생성 35·45세 시장에서도 공개 시간과 주주 공시 일정이 �
 });
 
 it('거래 종료 전 저장을 이어 열고 시간 점프 후 장부와 다음 장에 정산 결과를 남긴다', async () => {
-  vi.mocked(enrollLife).mockResolvedValue({ ...enrollment, runSeed: '00000000000000000000000000000009' });
+  // life-v3에서 첫 장에 상장폐지가 있는 판 (19일째 장 마감 뒤)
+  vi.mocked(enrollLife).mockResolvedValue({ ...enrollment, runSeed: '0000000000000000000000000000001e' });
   const intro = await beginChapterIntro('상장폐지 이어 하기', null, onProblem);
   if (!intro.ok) throw new Error(intro.reason);
   const appearance = await intro.stage.finishPrologue();
@@ -177,8 +182,9 @@ it('거래 종료 전 저장을 이어 열고 시간 점프 후 장부와 다음
   const started = await appearance.stage.start(DEFAULT_WARDROBE);
   if (!started.ok) throw new Error(started.reason);
   const game = started.session.game;
-  const stock = 'audition-king';
+  const stock = 'geongangjeup-nara';
   const exit = delistedAt(game.world.seed, stock)!;
+  expect(exit.day).toBe(19);
   const last = { ...exit, minute: exit.minute - 1 };
   game.clock.game = last;
   game.clock.real = Date.now();

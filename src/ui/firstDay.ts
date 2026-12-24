@@ -5,6 +5,7 @@
 // 주문 화면을 닫으면 매수로 돌아간다. 저장하는 것은 지나간 단계(누를 곳이 없는 단계와 결산)와 끝난 날뿐(game.ts GuideState.firstDay).
 
 import { FIRST_DAY, type FirstDayStep } from '../data/guide.ts';
+import { SEEDED_LIFE_MARKET_SEED } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { save, type Game } from './game.ts';
@@ -24,7 +25,7 @@ export function firstDayRumor(g: Game): NewsEntry | undefined {
   const date = g.world.calendar.dateOf(day);
   const rumor = START_RUMORS[date];
   if (!rumor) return;
-  const seeded = g.world.seed.startsWith('life-v1:') || g.world.seed.startsWith('life-v2:');
+  const seeded = SEEDED_LIFE_MARKET_SEED.test(g.world.seed);
   const item = g.world.day(day).news.find(e => e.stage === 'rumor' && (seeded
     ? e.stock && e.id === `${date}-fixed-${e.template}:rumor`
     : e.stock === rumor.stock && e.template === rumor.template));

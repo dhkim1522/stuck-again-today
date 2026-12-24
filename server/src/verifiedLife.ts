@@ -22,7 +22,7 @@ import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
 import { careerWindow, isCareerChoice, missedCareerHandover, recordCareerDecision, resolveCareerChoice } from '../../src/engine/careerStory.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, sleep, type GameTime } from '../../src/engine/clock.ts';
-import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
+import { applyBundleEffect, attendedCoworkerDinner, bundleWindows, declinedRomanceWeekends, isBundleChoice, isBundleStep, missedBundleWindows, storyAutoFacts, resolveBundleChoice } from '../../src/engine/lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../../src/engine/lifeVerification.ts';
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
@@ -173,6 +173,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     const missed = missedCareerHandover(career(), at);
     if (missed) run.stories.push(missed.id);
     for (const expired of missedBundleWindows(bundle(), at)) run.stories.push(expired.id);
+    for (const fact of storyAutoFacts(a.lifeEventAge!, a, deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
   }
   if (input.kind === 'start') {
     run.phase = 'playing';

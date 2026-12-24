@@ -161,7 +161,7 @@ export function BackView({ game, t, away, covered, raceResumedAt, onRead, onDone
             {activity && !sum.race && (
               <div className="box px6">
                 <span className="t9 sub">{activity.title}</span>
-                <span className="t11">{activity.result}</span>
+                <span className="t11">{sum.weekendResult ?? activity.result}</span>
               </div>
             )}
             {sum.weekend

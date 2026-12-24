@@ -1,7 +1,7 @@
 import {
   previousRetirementLifeMarkets, previousAiLifeMarkets, previousBalancedLifeMarkets, previousFundingLifeMarkets,
   previousHeatwaveLifeMarkets, previousPacedLifeMarkets, previousSeriesLifeMarkets, recoveryLifeMarkets,
-  seededLifeMarkets, seededLifeMarketsV2,
+  seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3,
 } from '../../src/data/lifeMarkets.ts';
 import { chapterMarketCalendar } from '../../src/engine/chapterMarket.ts';
 import type { ChapterMarket } from '../../src/engine/chapterProgress.ts';
@@ -22,9 +22,11 @@ export const verifiedMarketManifests: ReadonlyMap<string, readonly ChapterMarket
   [JSON.stringify(previousBalancedLifeMarkets), previousBalancedLifeMarkets],
 ]);
 
+// 이미 발급한 판은 처음 받은 생성기로 계속 재생한다. 옛 앱이 seeded-v2를 요청해도 v2 판을 발급한다.
 const seededMarketGenerators = {
   'seeded-v1': seededLifeMarkets,
-  [CURRENT_LIFE_MARKET_GENERATOR]: seededLifeMarketsV2,
+  'seeded-v2': seededLifeMarketsV2,
+  [CURRENT_LIFE_MARKET_GENERATOR]: seededLifeMarketsV3,
 };
 export type SeededMarketGenerator = keyof typeof seededMarketGenerators;
 

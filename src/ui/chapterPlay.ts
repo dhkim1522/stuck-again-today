@@ -1,5 +1,5 @@
 import { enrollLife, lifeServerUrl } from '../net/lifeVerification.ts';
-import { seededLifeMarkets, seededLifeMarketsV2 } from '../data/lifeMarkets.ts';
+import { seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeEnrollment, type LifeInput } from '../engine/lifeVerification.ts';
 import { chapterTestMode } from '../edition.ts';
 import { chapterDeadline, completedLife, LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
@@ -649,16 +649,18 @@ function firstChapter(name: string, generateMarkets?: typeof seededLifeMarkets, 
   return { game, next, market };
 }
 
-/** 바로 시작의 true는 구판과 공유하는 검수 저장에 쓰는 시장이다. */
-export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life: boolean | 'seeded-v2' = false) {
-  const generateMarkets = life === 'seeded-v2' ? seededLifeMarketsV2 : life ? seededLifeMarkets : undefined;
+const SEEDED_GENERATORS = { 'seeded-v2': seededLifeMarketsV2, 'seeded-v3': seededLifeMarketsV3 } as const;
+
+/** 바로 시작의 true는 구판과 공유하는 검수 저장에 쓰는 시장이다. 'seeded-v2'·'seeded-v3'은 그 버전의 새 판 시장이다. */
+export async function beginChapter(name: string, previous: ChapterCursor | null, onProblem: OnProblem, life: boolean | keyof typeof SEEDED_GENERATORS = false) {
+  const generateMarkets = typeof life === 'string' ? SEEDED_GENERATORS[life] : life ? seededLifeMarkets : undefined;
   const { game, next } = firstChapter(name, generateMarkets);
   const result = await saveChapter(previous, next, previous !== null);
   return result.ok ? { ok: true, session: playingSession(game, next, onProblem) } as const : result;
 }
 
 export async function beginChapterIntro(name: string, previous: ChapterCursor | null, onProblem: OnProblem) {
-  const { next, market } = firstChapter(name, seededLifeMarketsV2, await enrollLife());
+  const { next, market } = firstChapter(name, seededLifeMarketsV3, await enrollLife());
   const intro = { ...next, phase: 'prologue' as const };
   const saved = await saveChapter(previous, intro, previous !== null);
   return saved.ok ? { ok: true, stage: introStage(intro, intro.play, market, onProblem, saveChapter) } as const : saved;

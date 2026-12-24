@@ -4,6 +4,8 @@ import { SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLD
 import { shareholderStoryCopy } from '../data/shareholderStoryCopy.ts';
 import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
 import { ROMANCE_ENDING_COPY } from '../data/romanceStoryCopy.ts';
+import { STORY_ENDINGS, type StoryEnding } from '../data/stories/index.ts';
+import { matchesStory } from '../engine/storyConditions.ts';
 import { blindDateClosingMissedCopy, blindDateFactId, blindDateRelationship } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
 import type { Calendar } from '../engine/calendar.ts';
@@ -25,7 +27,12 @@ const lateLifeMemories = new Set([
   'family-own-appointment:ask', 'family-own-appointment:note', 'neighbor-meeting:meet', 'neighbor-greeting:greet',
 ]);
 
+function storyEnding(slot: StoryEnding['slot'], ids: readonly string[]) {
+  return STORY_ENDINGS.find(ending => ending.slot === slot && matchesStory(ending.when, ids))?.text;
+}
+
 export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined {
+  const ids = facts.map(fact => fact.id);
   const recent = facts.slice().reverse().filter(fact => fact.age === 67).sort((a, b) => b.date.localeCompare(a.date));
   const romanceMemories = recent.slice().reverse().flatMap(fact => {
     const id = fact.id as keyof typeof ROMANCE_ENDING_COPY;
@@ -56,12 +63,16 @@ export function lifeStoryEnding(facts: readonly LifeFact[]): string | undefined 
 
   const message = cafeFacts.find(fact => fact.id === cafeMessage);
   if (message) return blindDateEnding([message]);
+  const afterCafe = storyEnding('afterCafe', ids);
+  if (afterCafe) return afterCafe;
   const contact = recent.find(fact => fact.storyId === CAREER_STORY_ID && careerContactChoice(fact.id));
   if (contact) return contact.text;
   const newStory = recent.find(fact => Object.hasOwn(NEW_LIFE_ENDING_COPY, fact.id));
   if (newStory) return NEW_LIFE_ENDING_COPY[newStory.id];
   const outcome = careerOutcome(facts.filter(fact => fact.age === 55 && fact.storyId === CAREER_STORY_ID).map(fact => fact.id));
   if (outcome) return CAREER_ENDING_MEMORIES[outcome];
+  const afterCareer = storyEnding('afterCareer', ids);
+  if (afterCareer) return afterCareer;
   return recent.find(fact => lateLifeMemories.has(fact.id))?.text ?? ordinaryEndingMemory;
 }
 
@@ -111,6 +122,7 @@ export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
   ]);
   return facts.flatMap(fact => {
     if (fact.storyId === 'employment' && /^employment:\d+:(accept|decline):scout:/.test(fact.id)) return [];
+    if (!fact.text) return [];
     if (fact.storyId !== SHAREHOLDER_STORY) return [fact];
     if (fact.kind !== 'activity') return [];
     if (fact.id.startsWith(`${SHAREHOLDER_STORY}:trade:`)) return [fact];

@@ -2,6 +2,7 @@
 // 주문 중에는 주문 종목에 영향이 없는 소식을 한 줄로 알리고 기사는 주문 화면을 닫은 뒤 연다.
 
 import { EVENTS } from '../data/events.ts';
+import { LIFE_V3_ONLY_EVENTS } from '../data/lifeV3/rules.ts';
 import { SECTORS } from '../data/sectors.ts';
 import { TIME } from '../data/time.ts';
 import type { SoundId } from '../data/sounds.ts';
@@ -14,7 +15,8 @@ import type { NewsEntry } from './news.ts';
 import { detailedNewsAffectsStock } from './newsImpact.ts';
 
 export type Verdict = 'good' | 'bad' | 'none';
-const TPL = new Map(EVENTS.map((e) => [e.id, e]));
+// life-v3에만 있는 사건(악재 소문·인증방)도 방향을 찾는다. 같은 id는 기존 사건을 쓴다.
+const TPL = new Map([...LIFE_V3_ONLY_EVENTS, ...EVENTS].map((e) => [e.id, e]));
 const STRONG_MARKET_IMPACT = 0.025;
 
 /**

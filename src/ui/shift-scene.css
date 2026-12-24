@@ -64,7 +64,6 @@
   place-items: center;
   box-sizing: border-box;
   height: auto;
-  min-height: var(--ui-touch);
   padding: 4px 10px;
   border-radius: var(--ui-radius);
   line-height: 1.25;

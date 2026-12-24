@@ -306,7 +306,7 @@ export async function playRoutes(page, site, fixtures, save) {
   await save('evening-detail');
 }
 
-export async function checkRenderBounds(page, name, viewport, readingScale) {
+export async function checkRenderBounds(page, name, viewport, readingScale, { baseline = false } = {}) {
   const size = await page.eval(`(() => {
     const stage = document.getElementById('stage');
     return {
@@ -323,5 +323,6 @@ export async function checkRenderBounds(page, name, viewport, readingScale) {
     'order-quantity': { root: order, targets: ['input', '.acts'], touch: ['.acts button'] },
     settlement: { root: settle, targets: ['.ui-header', '.settle-btns'], scroll: ['.console-dialog-content'] },
   }[name];
-  if (layout) await checkLayout(page, name, layout);
+  // 창 주 버튼 높이는 후보 빌드에서만 잰다. 기준 빌드가 옛 높이여도 비교 캡처는 남긴다.
+  if (layout) await checkLayout(page, name, { ...layout, actionHeight: baseline ? 0 : 52 });
 }

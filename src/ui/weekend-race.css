@@ -83,7 +83,6 @@
 
 .weekend-race .btn {
   height: auto;
-  min-height: max(48px, var(--ui-touch));
   padding: 7px 10px;
   background: var(--race-choice);
   color: var(--race-cream);

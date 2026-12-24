@@ -2,7 +2,6 @@
 #stage :is(.modal.nw, .modal.scene-event-card) {
   --event-margin: 12px;
   --event-block-margin: var(--event-margin);
-  --event-touch: max(44px, var(--touch-size, 44px));
   inset: var(--event-block-margin) var(--event-margin);
   height: max-content;
   max-height: calc(100% - 2 * var(--event-block-margin));
@@ -108,7 +107,6 @@
 #stage .nw .news-actions > :only-child { grid-column: 1 / -1; }
 #stage .nw .news-actions button,
 #stage .scene-event-card .btns button {
-  min-height: var(--event-touch);
   height: auto;
   padding: 6px 4px 8px;
   font-size: 1.0625rem;

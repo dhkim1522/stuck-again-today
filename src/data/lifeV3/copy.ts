@@ -88,6 +88,13 @@ export const LIFE_V3_COPY: Record<string, StageCopy[]> = {
   'ceo-exit-rumor:v3-bad-true': [
     { title: '{stock}, 대표 전격 사임', body: '상자 다섯 개가 맞았다. 뒤를 이을 사람은 아직 없다.' },
   ],
+  // 임시 글. 정식 글은 designer가 쓴다
+  '*:v3-fade': [
+    { title: '{stock}, "재료 다 나왔다" 차익 매물', body: '증권사들이 목표주가를 그대로 뒀다. 어제 산 사람들이 먼저 문을 나선다.' },
+  ],
+  '*:v3-break': [
+    { title: '{stock}, 증권가 "과열" 보고서에 꺾여', body: '하루 만에 분위기가 바뀌었다. 어제 산 사람이 마지막 손님이었다.' },
+  ],
 };
 
 /**

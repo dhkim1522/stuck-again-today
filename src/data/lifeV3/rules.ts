@@ -17,6 +17,10 @@ export interface LifeV3Rules {
   snap: { delay: [number, number]; impact: number; shock: number };
   /** 소문보다 큰 발표 뒤 며칠 이어지는 상승 */
   big: { after: [number, number]; impact: number; shock: number; hype: [number, number]; runShock: number; topShock: number };
+  /** 큰 발표 다음 거래일에 "재료가 다 나왔다"며 내리는 몫. 없으면 늘 이어 오른다 */
+  fade?: { p: number; impact: number; shock: number };
+  /** 이어 오르던 다음 날(또는 그다음 날) 하루 만에 꺾이는 몫 */
+  break?: { p: number; impact: number; shock: number };
   /** 악재 소문: 사건 하나의 뽑힘 무게와 결말 몫 */
   bad: { weight: number; cut: number; clear: number; cutDelay: [number, number]; cutShock: number; clearShock: number };
   /** 단서 글: 소문 기사 중 단서가 든 몫, 단서가 실제 결말 쪽일 확률 */
@@ -80,7 +84,9 @@ export const LIFE_V3_CANDIDATES: Record<string, LifeV3Rules> = {
     cut: { delay: [30, 300], shock: -2.2 },
     doubt: { delay: [30, 240], shock: -1.6, late: 0.7, lateAfter: [1, 4], lateImpact: 1.2, lateShock: 1 },
     snap: { delay: [30, 240], impact: 1.5, shock: 2.2 },
-    big: { after: [1, 3], impact: 2, shock: 1.6, hype: [3, 4.5], runShock: 0.6, topShock: -1 },
+    big: { after: [1, 3], impact: 2, shock: 1.6, hype: [1.5, 11], runShock: 0.6, topShock: -1 },
+    fade: { p: 0.32, impact: -1, shock: -2.4 },
+    break: { p: 0.55, impact: -1, shock: -3.5 },
     bad: { weight: 0.3, cut: 0.45, clear: 0.25, cutDelay: [30, 300], cutShock: -2.6, clearShock: -1.4 },
     clues: { show: 0.45, rate: 0.6 },
   },
@@ -89,7 +95,9 @@ export const LIFE_V3_CANDIDATES: Record<string, LifeV3Rules> = {
     cut: { delay: [30, 300], shock: -2.6 },
     doubt: { delay: [30, 240], shock: -1.6, late: 0.65, lateAfter: [1, 4], lateImpact: 1, lateShock: 0.8 },
     snap: { delay: [30, 240], impact: 1, shock: 0.8 },
-    big: { after: [1, 3], impact: 1.5, shock: 1.2, hype: [2, 3], runShock: 0.4, topShock: -0.8 },
+    big: { after: [1, 3], impact: 1.5, shock: 1.2, hype: [1.5, 6.5], runShock: 0.4, topShock: -0.8 },
+    fade: { p: 0.25, impact: -0.75, shock: -2 },
+    break: { p: 0.5, impact: -0.75, shock: -3 },
     bad: { weight: 0.5, cut: 0.35, clear: 0.25, cutDelay: [30, 300], cutShock: -2.4, clearShock: -1.2 },
     clues: { show: 0.45, rate: 0.6 },
   },
@@ -178,12 +186,23 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
     },
     'v3-big': {
       tag: '공식 발표', ...copyOf(key('v3-big')),
-      after: r.big.after, unwind: true, impact: r.big.impact, shock: r.big.shock, next: [{ to: 'v3-run', p: 1 }],
+      after: r.big.after, unwind: true, impact: r.big.impact, shock: r.big.shock,
+      next: r.fade ? [{ to: 'v3-run', p: 1 - r.fade.p }, { to: 'v3-fade', p: r.fade.p }] : [{ to: 'v3-run', p: 1 }],
     },
+    // 이어질지 꺾일지는 다음 기사가 나와야 안다. 꺾이는 기사는 이어지는 기사와 같은 날짜 폭에 나온다
+    ...r.fade && { 'v3-fade': {
+      tag: '후속 보도', ...copyOf(key('v3-fade')),
+      after: [1, 1], unwind: true, impact: r.fade.impact, shock: r.fade.shock,
+    } satisfies EventStage },
     'v3-run': {
       tag: '후속 보도', ...copyOf(key('v3-run')),
-      after: [1, 1], hype: r.big.hype[0], shock: r.big.runShock, next: [{ to: 'v3-run2', p: 1 }],
+      after: [1, 1], hype: r.big.hype[0], shock: r.big.runShock,
+      next: r.break ? [{ to: 'v3-run2', p: 1 - r.break.p }, { to: 'v3-break', p: r.break.p }] : [{ to: 'v3-run2', p: 1 }],
     },
+    ...r.break && { 'v3-break': {
+      tag: '후속 보도', ...copyOf(key('v3-break')),
+      after: [1, 2], unwind: true, impact: r.break.impact, shock: r.break.shock,
+    } satisfies EventStage },
     'v3-run2': {
       tag: '후속 보도', ...copyOf(key('v3-run2')),
       after: [1, 2], hype: r.big.hype[1], shock: r.big.runShock, next: [{ to: 'v3-top', p: 1 }],

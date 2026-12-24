@@ -59,6 +59,27 @@ describe('life-v3 소문의 순서', () => {
     }
   });
 
+  it('큰 발표 뒤 이어질지 꺾일지는 다음 기사가 나와야 안다', () => {
+    let checked = 0;
+    for (const sets of setsById) for (const tpl of sets.values()) {
+      const s = tpl.stages;
+      if (!s['v3-big']) continue;
+      checked++;
+      expect(s['v3-big'].next!.map(n => n.to).sort(), tpl.id).toEqual(['v3-fade', 'v3-run']);
+      expect(s['v3-run']!.next!.map(n => n.to).sort(), tpl.id).toEqual(['v3-break', 'v3-run2']);
+      // 꺾이는 기사는 이어지는 기사와 같은 꼬리표로 같은 날짜 폭에 나오고, 그 기사에서 이야기가 끝난다
+      for (const [go, stop] of [['v3-run', 'v3-fade'], ['v3-run2', 'v3-break']] as const) {
+        expect(s[stop]!.tag, `${tpl.id}:${stop}`).toBe(s[go]!.tag);
+        expect(s[stop]!.after, `${tpl.id}:${stop}`).toEqual(s[go]!.after);
+        expect(sign(s[stop]!), `${tpl.id}:${stop}`).toBe(-1);
+        expect(s[stop]!.next, `${tpl.id}:${stop}`).toBeUndefined();
+      }
+      // 큰 발표와 첫 후속 보도에는 단서 글이 없다
+      expect(s['v3-big'].clues ?? s['v3-run']!.clues, tpl.id).toBeUndefined();
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
   it('기존 사건과 이름이 같은 단계는 끝나는지 여부가 같다', () => {
     for (const sets of setsById) for (const tpl of EVENTS) {
       const v3 = sets.get(tpl.id)!;
@@ -102,7 +123,7 @@ describe('life-v3 소문의 순서', () => {
 
   it('바로 들통나는 헛소문과 바로 확인되는 소문이 실제로 나오고, 그날(밤 11시 넘은 소문은 다음 거래일) 답이 난다', () => {
     const stages = new Set(SAMPLE.flatMap(s => s.news.map(n => n.stage)));
-    for (const stage of ['v3-cut', 'v3-doubt', 'v3-late', 'v3-snap', 'v3-big', 'v3-run', 'v3-run2', 'v3-top', 'v3-bad-cut', 'v3-bad-true'])
+    for (const stage of ['v3-cut', 'v3-doubt', 'v3-late', 'v3-snap', 'v3-big', 'v3-run', 'v3-run2', 'v3-top', 'v3-fade', 'v3-break', 'v3-bad-cut', 'v3-bad-true'])
       expect(stages.has(stage), stage).toBe(true);
     let sameDay = 0;
     for (const { news, world } of SAMPLE) for (const item of news.filter(n => n.stage === 'v3-cut' || n.stage === 'v3-snap')) {

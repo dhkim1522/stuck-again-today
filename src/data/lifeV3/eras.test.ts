@@ -7,7 +7,7 @@ import { LIFE_V3_ERA_CLUES, LIFE_V3_ERA_COPY, LIFE_V3_MORE_COPY, type ClueSet } 
 import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS } from './rules.ts';
 
 // 아직 rules.ts에 없는 단계. 규칙이 합쳐지면 이 목록을 비운다(handoff/features/v2-1-era-news.md).
-const PLANNED_STAGES = ['v3-fade', 'v3-break'];
+const PLANNED_STAGES: string[] = [];
 const AGES = [35, 45, 55, 67];
 const CLUE_SETS: ClueSet[] = ['good', 'cut', 'doubt', 'badCut', 'badTrue'];
 // 기사는 07시부터 자정 넘어서까지 어느 때나 나오고, 앞 단계와의 날수도 정해져 있지 않다.

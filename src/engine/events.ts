@@ -119,16 +119,24 @@ function fill(text: string, stock: StockDef | undefined, person: string): string
   return text.replaceAll('{stock}', stock?.name ?? '').replaceAll('{person}', person);
 }
 
+/** 날짜에 맞는 나이별 판. since가 날짜 이하인 것 가운데 가장 늦은 것 */
+function eraAt<T extends { since: string }>(eras: readonly T[] | undefined, date: string | undefined): T | undefined {
+  return date ? eras?.filter(e => e.since <= date).sort((a, b) => a.since < b.since ? 1 : -1)[0] : undefined;
+}
+
 /** 이 이야기의 이 단계 글. 이야기마다 번호 하나(60으로 나눠지는 수라 글 2~6벌이 고르게 나온다)를 정해 글 수로 나눈 나머지 */
 export function stageText(seed: string, storyId: string, stage: EventStage, date?: string): { title: string; body: string } {
-  const era = date && stage.eras?.filter(e => e.since <= date).sort((a, b) => a.since < b.since ? 1 : -1)[0];
+  const era = eraAt(stage.eras, date);
   const all = era && era.versions.length ? era.versions : [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
   if (all.length === 1) return all[0]!;
   return all[Rng.of(seed, 'text', storyId).int(0, 59) % all.length]!;
 }
 
-/** life-v3 단서 글. 맞는 쪽 글은 rate만큼만 쓰고, 나머지는 다른 갈래의 글을 써서 정답표가 되지 않게 한다 */
-export function clueLine(seed: string, storyId: string, stage: EventStage, nextKey: string | null): string | undefined {
+/**
+ * life-v3 단서 글. 맞는 쪽 글은 rate만큼만 쓰고, 나머지는 다른 갈래의 글을 써서 정답표가 되지 않게 한다.
+ * 묶음에 나이별 글이 있으면 기사 날짜에 맞는 글에서 고른다. 뽑는 횟수는 같아서 묶음과 노출 여부는 날짜와 상관없다
+ */
+export function clueLine(seed: string, storyId: string, stage: EventStage, nextKey: string | null, date?: string): string | undefined {
   const sets = stage.clues?.sets.filter(set => set.lines.length);
   if (!sets?.length) return;
   const rng = Rng.of(seed, 'clue', storyId);
@@ -136,7 +144,8 @@ export function clueLine(seed: string, storyId: string, stage: EventStage, nextK
   const right = sets.find(set => nextKey !== null && set.to.includes(nextKey));
   const others = sets.filter(set => set !== right);
   const set = right && (rng.chance(stage.clues!.rate) || !others.length) ? right : others.length ? rng.pick(others) : right!;
-  return rng.pick(set.lines);
+  const era = eraAt(set.eras, date);
+  return rng.pick(era && era.lines.length ? era.lines : set.lines);
 }
 
 /** 다음 단계 후보 중 이날 열려 있는 것. 아직 안 열린 후보(since)의 확률은 나머지가 비율대로 나눠 가진다 */
@@ -314,7 +323,7 @@ export function createEventSource(
 
         const person = Rng.of(ctx.seed, 'person', story.id).pick(PEOPLE);
         const text = stage.eras ? stageText(ctx.seed, story.id, stage, date) : stageText(ctx.seed, story.id, stage);
-        const clue = stage.clues && clueLine(ctx.seed, story.id, stage, nextKey);
+        const clue = stage.clues && clueLine(ctx.seed, story.id, stage, nextKey, date);
         news.push({
           id: `${story.id}:${story.stage}`,
           story: story.id,
@@ -511,7 +520,7 @@ export function createEventSource(
         if (!st) continue;
         const minute = TIME.preOpen + at + 1 + Rng.of(ctx.seed, 'pump-news', s.id, ctx.date).int(3, 25);
         const person = Rng.of(ctx.seed, 'person', storyId).pick(PEOPLE);
-        const text = stageText(ctx.seed, storyId, st);
+        const text = st.eras ? stageText(ctx.seed, storyId, st, ctx.date) : stageText(ctx.seed, storyId, st);
         out.push({
           id: `${storyId}:${stage}`,
           story: storyId,

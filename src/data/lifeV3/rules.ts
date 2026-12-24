@@ -1,10 +1,11 @@
 // life-v3 시장의 소문 규칙. 기존 사건의 이름표와 단계는 그대로 두고, 소문에서 갈라지는 새 결말을 덧붙인다.
 // 수치만 바꾸면 v3 시세가 바뀐다. 이미 시작한 v3 판이 있으면 새 버전(life-v4)을 만든다.
 // 후보 A~F의 측정값과 고른 이유는 handoff/features/market-v3.md에 있다.
-// 글은 copy.ts에 있다. 글만 고치면 시세와 기사 순서는 그대로다.
+// 글은 copy.ts(기본 글)와 eras.ts(나이별 글·덧붙이는 글)에 있다. 글만 고치면 시세와 기사 순서는 그대로다.
 import { EVENTS, PUMP_EVENT, type EventStage, type EventTemplate } from '../events.ts';
 import { Rng } from '../../engine/rng.ts';
-import { LIFE_V3_CLUES, LIFE_V3_COPY, LIFE_V3_ERAS, type StageCopy } from './copy.ts';
+import { LIFE_V3_CLUES, LIFE_V3_COPY, type StageCopy } from './copy.ts';
+import { LIFE_V3_ERA_CLUES, LIFE_V3_ERA_COPY, LIFE_V3_MORE_COPY, type ClueSet, type EraAge, type EraCopy } from './eras.ts';
 
 export interface LifeV3Rules {
   /** 기업 호재 소문에서 새 결말로 가는 몫. 나머지는 원래 결말의 비율을 따른다 */
@@ -126,20 +127,108 @@ function outcomeSign(stage: EventStage): number {
   return Math.sign(stage.impact ?? stage.shock ?? 0);
 }
 
-function copyOf(key: string, fallback: StageCopy[] = []): Pick<EventStage, 'title' | 'body' | 'versions' | 'eras'> {
-  const stage = key.split(':')[1]!;
-  const all = [...(LIFE_V3_COPY[key] ?? []), ...fallback, ...(LIFE_V3_COPY['*:' + stage] ?? [])];
-  const [first, ...versions] = all;
-  if (!first) throw new Error('life-v3 글이 없다: ' + key);
-  const eras = (LIFE_V3_ERAS[key] ?? LIFE_V3_ERAS['*:' + stage])?.map(era => ({ since: AGE_SINCE[era.age], versions: era.versions }));
-  return { title: first.title, body: first.body, ...(versions.length && { versions }), ...(eras?.length && { eras }) };
-}
+/** 나이별 글이 시작하는 날. 각 장은 그해 1월에 시작해 이듬해 1월에 끝나서, 한 장의 이야기는 모두 한 나이의 글을 쓴다 */
+export const AGE_SINCE: Record<EraAge, string> = { 35: '2032-01-01', 45: '2042-01-01', 55: '2052-01-01', 67: '2064-01-01' };
 
-/** 나이별 글이 시작하는 날. 각 장은 그해 1월에 시작한다 */
-export const AGE_SINCE = { 35: '2032-01-01', 45: '2042-01-01', 55: '2052-01-01', 67: '2064-01-01' } as const;
+/**
+ * 앞뒤 단계와 번호 짝을 쓰는 사건 단계. stageText는 이야기마다 번호 하나를 정해 단계마다 같은 번호의 글을 고른다.
+ * - age: 나이별 글은 서로 받지 않는다. 대신 같은 나이를 함께 채운다. 한쪽만 바뀌면 남은 쪽의 기본 글이 보이지 않은 글을 받는다.
+ * - number: 나이별 글도 번호끼리 이어진다. 같은 나이를 함께 채우고 나이마다 글 수가 같다.
+ * 짝 단계에는 공통 글('*:단계')과 덧붙이는 글(LIFE_V3_MORE_COPY)을 붙이지 않는다. 글 수가 달라져 번호가 어긋난다.
+ */
+export const LIFE_V3_LINKED_STAGES: readonly { id: string; stages: string[]; by: 'age' | 'number' }[] = [
+  { id: 'earnings', stages: ['rumor', 'beat', 'miss'], by: 'age' },
+  { id: 'embezzle', stages: ['announce', 'more', 'clear'], by: 'number' },
+  { id: 'idol-dating', stages: ['rumor', 'admit', 'deny'], by: 'number' },
+  { id: 'factory-fire', stages: ['announce', 'resume'], by: 'number' },
+];
+
+/**
+ * 앞뒤 단계가 있지만 나이별 글을 혼자 붙여도 되는 단계. 뒤 단계의 기본 글이 앞 글의 내용을 받지 않는다.
+ * 'v3-'로 시작하는 단계는 소문 본문이 단서 글로 바뀔 수 있어서 늘 혼자 읽혀야 하므로 여기 적지 않는다.
+ * 기존 사건의 단계에 나이별 글을 더할 때는 LIFE_V3_LINKED_STAGES나 여기 가운데 한쪽에 적는다(eraWiring.test.ts).
+ */
+export const LIFE_V3_LONE_STAGES: readonly string[] = ['ceo-gaffe:announce', 'rights-offering:announce'];
+
+/**
+ * v3-snap·v3-late(그날 또는 며칠 뒤 크게 오르는 발표)에 기존 확인 단계 글을 섞을 때 빼는 글.
+ * 원래 단계에서는 맞지만 급등과 반대로 "제자리", "내린다", "오늘 판다"고 적은 글이다.
+ * '*'는 그 단계 글을 모두 뺀다. 조각은 본문에 든 말이다. 글이 바뀌어 조각이 없어지면 테스트가 알린다.
+ */
+export const LIFE_V3_OFF_TONE: Readonly<Record<string, '*' | readonly string[]>> = {
+  // 실적 소문이 이미 주가에 반영돼 "알던 얘기"라는 발표. 다섯 벌 모두 오르지 않는다고 적었다
+  'earnings:beat': '*',
+  'battery-supply:signed': ['미리 산 사람들이 오늘 판다'],
+};
 
 function textsOf(stage: EventStage): StageCopy[] {
   return [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];
+}
+
+function linkOf(id: string, stage: string) {
+  return LIFE_V3_LINKED_STAGES.find(link => link.id === id && link.stages.includes(stage));
+}
+
+function latest<T extends { age: EraAge }>(list: readonly T[], age: EraAge): T | undefined {
+  return list.filter(era => era.age <= age).sort((a, b) => b.age - a.age)[0];
+}
+
+/**
+ * 나이별 글. 사건 전용 글과 공통 글('*:단계')을 나이마다 합친다. 한쪽에만 그 나이 글이 있으면 다른 쪽은 기본 글을 쓴다.
+ * 기본 글에 섞던 다른 단계의 글(fallback)은 나이별 글에 넣지 않는다. 짝 단계는 사건 전용 글만 쓴다.
+ */
+function erasOf(id: string, stage: string, own: StageCopy[]): EventStage['eras'] {
+  const mine = LIFE_V3_ERA_COPY[id + ':' + stage] ?? [];
+  const common: EraCopy[] = linkOf(id, stage) ? [] : LIFE_V3_ERA_COPY['*:' + stage] ?? [];
+  const shared = [...(LIFE_V3_COPY['*:' + stage] ?? []), ...(LIFE_V3_MORE_COPY['*:' + stage] ?? [])];
+  const ages = [...new Set([...mine, ...common].map(era => era.age))].sort((a, b) => a - b);
+  const eras = ages.map(age => ({
+    since: AGE_SINCE[age],
+    versions: [...latest(mine, age)?.versions ?? own, ...common.length ? latest(common, age)?.versions ?? shared : []],
+  }));
+  return eras.length ? eras : undefined;
+}
+
+function copyOf(id: string, stage: string, fallback: StageCopy[] = []): Pick<EventStage, 'title' | 'body' | 'versions' | 'eras'> {
+  const key = id + ':' + stage;
+  const own = [...(LIFE_V3_COPY[key] ?? []), ...(LIFE_V3_MORE_COPY[key] ?? [])];
+  const all = [...own, ...fallback, ...(LIFE_V3_COPY['*:' + stage] ?? []), ...(LIFE_V3_MORE_COPY['*:' + stage] ?? [])];
+  const [first, ...versions] = all;
+  if (!first) throw new Error('life-v3 글이 없다: ' + key);
+  const eras = erasOf(id, stage, own);
+  return { title: first.title, body: first.body, ...(versions.length && { versions }), ...(eras && { eras }) };
+}
+
+/** 기존 사건 단계에 v3의 덧붙이는 글과 나이별 글을 붙인다. events.ts의 사건은 그대로 두고 새 사건을 만든다 */
+function withLifeV3Copy(tpl: EventTemplate): EventTemplate {
+  let changed = false;
+  const stages: Record<string, EventStage> = {};
+  for (const [name, stage] of Object.entries(tpl.stages)) {
+    const key = tpl.id + ':' + name;
+    if (name.startsWith('v3-') || !(LIFE_V3_ERA_COPY[key] || LIFE_V3_MORE_COPY[key])) {
+      stages[name] = stage;
+      continue;
+    }
+    const more = linkOf(tpl.id, name) ? [] : LIFE_V3_MORE_COPY[key] ?? [];
+    const versions = [...(stage.versions ?? []), ...more];
+    const eras = erasOf(tpl.id, name, [...textsOf(stage), ...more]);
+    stages[name] = { ...stage, ...(versions.length && { versions }), ...(eras && { eras }) };
+    changed = true;
+  }
+  return changed ? { ...tpl, stages } : tpl;
+}
+
+/** 단서 글 묶음. 나이별 단서가 있으면 그 장부터 다섯 묶음을 모두 그 나이의 글로 바꾼다 */
+function clueSet(set: ClueSet): { lines: string[]; eras?: { since: string; lines: string[] }[] } {
+  const eras = LIFE_V3_ERA_CLUES.map(era => ({ since: AGE_SINCE[era.age], lines: era.lines[set] }));
+  return { lines: LIFE_V3_CLUES[set], ...(eras.length && { eras }) };
+}
+
+/** 급등하는 발표에 섞을 기존 확인 단계 글. 급등과 어긋나는 글은 뺀다 */
+function confirmTexts(id: string, name: string, stage: EventStage): StageCopy[] {
+  const off = LIFE_V3_OFF_TONE[id + ':' + name];
+  if (off === '*') return [];
+  return textsOf(stage).filter(text => !off?.some(bit => text.body.includes(bit)));
 }
 
 function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
@@ -148,10 +237,11 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
   const good = origin.filter(n => outcomeSign(tpl.stages[n.to]!) > 0);
   const bad = origin.filter(n => outcomeSign(tpl.stages[n.to]!) <= 0);
   const denial = bad.map(n => tpl.stages[n.to]!).find(stage => stage.tag === '해명');
-  const confirm = good.map(n => tpl.stages[n.to]!).find(stage => stage.tag === '공식 발표');
+  const confirmAt = good.find(n => tpl.stages[n.to]!.tag === '공식 발표')?.to;
+  const confirm = confirmAt ? confirmTexts(tpl.id, confirmAt, tpl.stages[confirmAt]!) : undefined;
   const { cut, doubt, snap, big } = r.share;
   const rest = 1 - cut - doubt - snap - big;
-  const key = (stage: string) => tpl.id + ':' + stage;
+  const copy = (stage: string, fallback?: StageCopy[]) => copyOf(tpl.id, stage, fallback);
   const stages: Record<string, EventStage> = {
     ...tpl.stages,
     [tpl.start]: {
@@ -162,58 +252,58 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
       fixedNext: [...origin.map(n => ({ to: n.to, p: n.p * rest / (1 - cut - snap) })),
         { to: 'v3-doubt', p: doubt / (1 - cut - snap) }, { to: 'v3-big', p: big / (1 - cut - snap) }],
       clues: { ...r.clues, sets: [
-        { to: ['v3-cut', ...bad.map(n => n.to)], lines: LIFE_V3_CLUES.cut },
-        { to: ['v3-snap', 'v3-big', ...good.map(n => n.to)], lines: LIFE_V3_CLUES.good },
-        { to: ['v3-doubt'], lines: LIFE_V3_CLUES.doubt },
+        { to: ['v3-cut', ...bad.map(n => n.to)], ...clueSet('cut') },
+        { to: ['v3-snap', 'v3-big', ...good.map(n => n.to)], ...clueSet('good') },
+        { to: ['v3-doubt'], ...clueSet('doubt') },
       ] },
     },
     'v3-cut': {
-      tag: '해명', ...copyOf(key('v3-cut'), denial && textsOf(denial)),
+      tag: '해명', ...copy('v3-cut', denial && textsOf(denial)),
       after: [0, 0], sameDay: r.cut.delay, unwind: true, shock: r.cut.shock,
     },
     'v3-doubt': {
-      tag: '후속 보도', ...copyOf(key('v3-doubt')),
+      tag: '후속 보도', ...copy('v3-doubt'),
       after: [0, 0], sameDay: r.doubt.delay, unwind: true, shock: r.doubt.shock,
       next: [{ to: 'v3-late', p: r.doubt.late }, ...bad.map(n => ({ to: n.to, p: (1 - r.doubt.late) / bad.length }))],
     },
     'v3-late': {
-      tag: '공식 발표', ...copyOf(key('v3-late'), confirm && textsOf(confirm)),
+      tag: '공식 발표', ...copy('v3-late', confirm),
       after: r.doubt.lateAfter, impact: r.doubt.lateImpact, shock: r.doubt.lateShock,
     },
     'v3-snap': {
-      tag: '공식 발표', ...copyOf(key('v3-snap'), confirm && textsOf(confirm)),
+      tag: '공식 발표', ...copy('v3-snap', confirm),
       after: [0, 0], sameDay: r.snap.delay, unwind: true, impact: r.snap.impact, shock: r.snap.shock,
     },
     'v3-big': {
-      tag: '공식 발표', ...copyOf(key('v3-big')),
+      tag: '공식 발표', ...copy('v3-big'),
       after: r.big.after, unwind: true, impact: r.big.impact, shock: r.big.shock,
       next: r.fade ? [{ to: 'v3-run', p: 1 - r.fade.p }, { to: 'v3-fade', p: r.fade.p }] : [{ to: 'v3-run', p: 1 }],
     },
     // 이어질지 꺾일지는 다음 기사가 나와야 안다. 꺾이는 기사는 이어지는 기사와 같은 날짜 폭에 나온다
     ...r.fade && { 'v3-fade': {
-      tag: '후속 보도', ...copyOf(key('v3-fade')),
+      tag: '후속 보도', ...copy('v3-fade'),
       after: [1, 1], unwind: true, impact: r.fade.impact, shock: r.fade.shock,
     } satisfies EventStage },
     'v3-run': {
-      tag: '후속 보도', ...copyOf(key('v3-run')),
+      tag: '후속 보도', ...copy('v3-run'),
       after: [1, 1], hype: r.big.hype[0], shock: r.big.runShock,
       next: r.break ? [{ to: 'v3-run2', p: 1 - r.break.p }, { to: 'v3-break', p: r.break.p }] : [{ to: 'v3-run2', p: 1 }],
     },
     ...r.break && { 'v3-break': {
-      tag: '후속 보도', ...copyOf(key('v3-break')),
+      tag: '후속 보도', ...copy('v3-break'),
       after: [1, 2], unwind: true, impact: r.break.impact, shock: r.break.shock,
     } satisfies EventStage },
     'v3-run2': {
-      tag: '후속 보도', ...copyOf(key('v3-run2')),
+      tag: '후속 보도', ...copy('v3-run2'),
       after: [1, 2], hype: r.big.hype[1], shock: r.big.runShock, next: [{ to: 'v3-top', p: 1 }],
     },
     'v3-top': {
-      tag: '후속 보도', ...copyOf(key('v3-top')),
+      tag: '후속 보도', ...copy('v3-top'),
       after: [1, 3], unwind: true, shock: r.big.topShock,
     },
   };
   // 이미 있는 사건이 v3 단계를 갖고 있으면 덮어쓰지 않는다.
-  for (const stage of Object.keys(tpl.stages)) if (stage.startsWith('v3-')) throw new Error('v3 단계 이름이 겹친다: ' + key(stage));
+  for (const stage of Object.keys(tpl.stages)) if (stage.startsWith('v3-')) throw new Error('v3 단계 이름이 겹친다: ' + tpl.id + ':' + stage);
   return { ...tpl, stages };
 }
 
@@ -225,28 +315,28 @@ const BAD_RUMORS: { id: string; name: string; pick: EventTemplate['pick']; targe
 
 function badRumor({ id, name, pick, target }: typeof BAD_RUMORS[number], r: LifeV3Rules): EventTemplate {
   const b = r.bad;
-  const key = (stage: string) => id + ':' + stage;
+  const copy = (stage: string) => copyOf(id, stage);
   return {
     id, name, layer: 'company', weight: b.weight, cooldown: 150, pick, impact: { target }, days: 3, start: 'rumor',
     stages: {
       rumor: {
-        tag: '소문', ...copyOf(key('rumor')), hype: 0.8, shock: 0.4,
+        tag: '소문', ...copy('rumor'), hype: 0.8, shock: 0.4,
         next: [{ to: 'v3-bad-cut', p: b.cut }, { to: 'v3-bad-clear', p: b.clear }, { to: 'v3-bad-true', p: 1 - b.cut - b.clear }],
         clues: { ...r.clues, sets: [
-          { to: ['v3-bad-cut', 'v3-bad-clear'], lines: LIFE_V3_CLUES.badCut },
-          { to: ['v3-bad-true'], lines: LIFE_V3_CLUES.badTrue },
+          { to: ['v3-bad-cut', 'v3-bad-clear'], ...clueSet('badCut') },
+          { to: ['v3-bad-true'], ...clueSet('badTrue') },
         ] },
       },
-      'v3-bad-cut': { tag: '해명', ...copyOf(key('v3-bad-cut')), after: [0, 0], sameDay: b.cutDelay, unwind: true, shock: b.cutShock },
-      'v3-bad-clear': { tag: '해명', ...copyOf(key('v3-bad-clear')), after: [1, 3], unwind: true, shock: b.clearShock },
-      'v3-bad-true': { tag: '공식 발표', ...copyOf(key('v3-bad-true')), after: [1, 3], unwind: true, impact: 1, shock: 1 },
+      'v3-bad-cut': { tag: '해명', ...copy('v3-bad-cut'), after: [0, 0], sameDay: b.cutDelay, unwind: true, shock: b.cutShock },
+      'v3-bad-clear': { tag: '해명', ...copy('v3-bad-clear'), after: [1, 3], unwind: true, shock: b.clearShock },
+      'v3-bad-true': { tag: '공식 발표', ...copy('v3-bad-true'), after: [1, 3], unwind: true, impact: 1, shock: 1 },
     },
   };
 }
 
-/** 규칙 하나로 만든 v3 사건 목록 */
+/** 규칙 하나로 만든 v3 사건 목록. 기존 사건에도 나이별 글을 붙인다 */
 export function buildLifeV3Events(r: LifeV3Rules): EventTemplate[] {
-  return [...EVENTS.map(tpl => rewritesRumor(tpl) ? rewrite(tpl, r) : tpl), ...BAD_RUMORS.map(b => badRumor(b, r))];
+  return [...EVENTS.map(tpl => withLifeV3Copy(rewritesRumor(tpl) ? rewrite(tpl, r) : tpl)), ...BAD_RUMORS.map(b => badRumor(b, r))];
 }
 
 /** 해마다 쓸 사건 목록. LIFE_V3_YEARS와 순서가 같다 */

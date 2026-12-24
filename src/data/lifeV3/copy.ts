@@ -2,9 +2,8 @@
 // 칸 채우는 법
 // - 열쇠는 '사건 이름표:단계'. 사건과 상관없이 쓰는 글은 '*:단계'.
 //   같은 열쇠에 글을 더하면 그 단계의 다른 글이 된다. 첫 글이 기본 글이다.
-// - v3-cut·v3-snap·v3-late·v3-big에 사건 전용 글이 없으면 그 사건의 기존 해명·발표 글을 함께 쓴다.
-// - 나이별 글은 LIFE_V3_ERAS에 { age, versions }로 더한다. 그 나이의 장부터 이 글만 쓴다.
-//   나이별로 써 둔 글과 덧붙이는 글은 eras.ts에 있다.
+// - v3-cut에는 그 사건의 기존 해명 글을, v3-snap·v3-late에는 기존 확인 발표 글을 함께 쓴다(급등과 어긋나는 글은 rules.ts의 LIFE_V3_OFF_TONE이 뺀다).
+// - 나이별 글과 덧붙이는 글(v3-fade·v3-break의 기본 글 포함)은 eras.ts에 있다. 고르는 순서는 rules.ts의 copyOf·erasOf.
 // - 단서 글은 LIFE_V3_CLUES에. 소문 본문 대신 나오며, 실제 결말 쪽 글이 나올 확률은 rules.ts의 clueRate다.
 // - 기사는 07시부터 자정 넘어서까지 어느 때나 나온다. '아침', '점심', '어제', '사흘째'처럼 시각이나 날수가 드러나는 말은 쓰지 않는다.
 // - '*:단계'는 어떤 소문 뒤에도 나온다. 소문 속 물건·사람·글쓴이를 받는 말은 사건 열쇠에만 쓴다.
@@ -98,13 +97,6 @@ export const LIFE_V3_COPY: Record<string, StageCopy[]> = {
   'ceo-exit-rumor:v3-bad-true': [
     { title: '{stock}, 대표 전격 사임', body: '소문이 맞았다. 뒤를 이을 사람은 아직 없다.' },
   ],
-  // 임시 글. 정식 글은 designer가 쓴다
-  '*:v3-fade': [
-    { title: '{stock}, "재료 다 나왔다" 차익 매물', body: '증권사들이 목표주가를 그대로 뒀다. 어제 산 사람들이 먼저 문을 나선다.' },
-  ],
-  '*:v3-break': [
-    { title: '{stock}, 증권가 "과열" 보고서에 꺾여', body: '하루 만에 분위기가 바뀌었다. 어제 산 사람이 마지막 손님이었다.' },
-  ],
 };
 
 /**
@@ -159,6 +151,3 @@ export const LIFE_V3_CLUES: Record<'good' | 'cut' | 'doubt' | 'badCut' | 'badTru
     '예정된 회사 설명회가 갑자기 미뤄졌다.',
   ],
 };
-
-/** 나이별로 다시 쓴 글. 그 나이의 장에 나오는 기사부터 이 글만 쓴다. 열쇠는 LIFE_V3_COPY와 같다. */
-export const LIFE_V3_ERAS: Record<string, { age: 35 | 45 | 55 | 67; versions: StageCopy[] }[]> = {};

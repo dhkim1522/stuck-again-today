@@ -250,7 +250,7 @@ describe('수익 인증방', () => {
       }
       expect(mine.map(item => item.stage)).toEqual(event.kind === 'scam' ? ['volume', 'inquiry', 'dump', 'vanish', 'arrest'] : ['rumor', 'wait', 'contract']);
       expect([mine[0]!.date, mine[0]!.minute]).toEqual(['2026-05-19', 10 * 60 + 30]);
-      if (event.kind === 'scam') expect(mine.at(-1)!).toMatchObject({ stage: 'arrest', date: '2026-06-15', minute: 8 * 60, tag: '공식 발표' });
+      if (event.kind === 'scam') expect(mine.at(-1)!).toMatchObject({ stage: 'arrest', date: '2026-06-15', minute: 8 * 60 + 10, tag: '공식 발표' });
       else expect(mine.find(item => item.stage === 'contract')!.body).toContain(PROOF_ROOM_SUPPLIER[stock.id]!);
       // 공지 한 주 앞부터 05-28까지 이 종목을 따로 말하거나 미는 다른 기사가 없다. 업종 전체 기사(impact.sectors)는 업종의 모든 종목에 같이 간다
       const others = news.filter(item => item.template !== PROOF_ROOM_ID && item.date >= '2026-05-11' && item.date <= R.quietUntil &&

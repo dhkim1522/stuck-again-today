@@ -69,7 +69,7 @@ export const PROOF_ROOM_RULES = {
       { stage: 'inquiry', date: '2026-05-21', minute: at(13, 20), tag: '공식 발표', direction: 0 },
       { stage: 'dump', date: '2026-05-26', minute: at(10, 50), tag: '소문', direction: -1 },
       { stage: 'vanish', date: '2026-05-27', minute: at(8, 20), tag: '소문', direction: -1 },
-      { stage: 'arrest', date: '2026-06-15', minute: at(8, 0), tag: '공식 발표', direction: 0 },
+      { stage: 'arrest', date: '2026-06-15', minute: at(8, 10), tag: '공식 발표', direction: 0 },
     ],
     plain: [
       { stage: 'rumor', date: '2026-05-19', minute: at(10, 30), tag: '소문', direction: 1 },

@@ -308,6 +308,8 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       const decision = window && resolveBundleChoice(window, input.choice, at, deadline, a);
       if (!decision || !applyBundleEffect(a, input.step, decision, at)) return reject();
       run.stories = facts;
+      // 새 이야기 카드가 열릴 때의 숨은 기록은 고른 기록보다 먼저 남긴다. 고른 뒤에는 그 카드가 닫혀 다시 읽을 수 없다.
+      for (const fact of storyAutoFacts(a.lifeEventAge!, a, deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;

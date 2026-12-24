@@ -10,7 +10,10 @@ import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStor
 import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
 import runningArt from '../assets/events/lifeRomanceRunning.webp';
 import reunionArt from '../assets/events/lifeRomanceReunion.webp';
+import commuteArt from '../assets/events/lifeCommute.jpg';
+import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import type { WeekendPlace } from '../data/weekend.ts';
+import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
@@ -33,6 +36,7 @@ const art = {
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
+  commute: commuteArt, 'blind-date-meet': blindDateMeetArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -153,12 +157,18 @@ export function bundleMissedFacts(game: Game, at: GameTime): LifeFact[] {
     ...bundleFact(game, missed.window, missed.id, 'result', missed.at.day, missed.text),
     date: missed.window.weekendDate ?? game.world.calendar.dateOf(missed.at.day), chapter: life.chapter, age: life.age,
   }));
-  const stories = storyAutoFacts(life.age, game.account, life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
+  return [...missed, ...storyAutoLifeFacts(game, at)];
+}
+
+/** 새 이야기 카드가 열릴 때의 숨은 기록과 놓침. 카드를 고르기 전에도 먼저 남긴다(서버 재생과 같은 순서). */
+export function storyAutoLifeFacts(game: Game, at: GameTime): LifeFact[] {
+  const life = game.life;
+  if (!life) return [];
+  return storyAutoFacts(life.age, game.account, life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
     .map(({ window, id, day, text }) => ({
-      ...bundleFact(game, window, id, 'result', day, text),
+      ...bundleFact(game, window, id, 'result', day, text || STORY_HIDDEN_TEXT),
       date: window.weekendDate ?? game.world.calendar.dateOf(day), chapter: life.chapter, age: life.age,
     }));
-  return [...missed, ...stories];
 }
 
 /** 새 이야기의 주말 약속에 다녀온 뒤 요약에 보일 결과 문장. 장소의 기본 문장 대신 그 판의 기록을 쓴다. */

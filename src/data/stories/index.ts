@@ -10,31 +10,52 @@
  * 2. 아래 `StoryId`에 이름을 더하고 `STORY_CARDS`에 펼친다.
  * 3. 이야기가 기존 카드의 문장을 바꾸면 `STORY_CARD_VARIANTS`, 그 바뀐 기록이 고르는 컷 문장은 `STORY_CLIP_TEXTS`,
  *    날씨를 정해 둔 장면은 `STORY_RAIN_DATES`, 다른 카드의 선택지를 잠시 숨기면 `STORY_HIDDEN_CHOICES`,
+ *    기존 카드를 결말에 따라 다시 열거나 닫으면 `STORY_CARD_RULES`,
  *    나이 전환 컷은 `STORY_CLIPS`, 엔딩 한 문장은 `STORY_ENDINGS`에 더한다.
  * 4. 예전 판(life-v1·v2)의 카드 목록과 시장 지문이 그대로인지 `src/engine/lifeStoryV3.test.ts`와
  *    `npx tsx src/tools/market-fingerprint.ts check`로 확인한다.
  */
 import type { StoryVariant } from '../lifeStoryBundle.ts';
 import type { StoryCond } from '../../engine/storyConditions.ts';
+import {
+  RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES,
+} from './returned.ts';
 
 export type StoryId = 'returned';
 
-export const STORY_CARDS = {} as const;
+export const STORY_CARDS = { ...RETURNED_CARDS } as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
-export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = {};
+export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = { ...RETURNED_CARD_VARIANTS };
 
 /**
  * 위 변형이 남긴 기록 문장 → 그 기록이 고른 나이 전환 컷의 문장.
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
-export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = {};
+export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS };
+
+/**
+ * 화면에 내지 않는 기록(카드가 열릴 때의 숨은 값, 놓침 문장이 없는 카드의 놓침)에 저장하는 문장.
+ * 저장 형식은 빈 문장을 받지 않으므로 이 문장을 두고, 일대기와 요약에서는 뺀다.
+ */
+export const STORY_HIDDEN_TEXT = '·';
+export function isShownFactText(text: string): boolean {
+  return !!text && text !== STORY_HIDDEN_TEXT;
+}
 
 /** 대본이 비를 전제로 쓴 날. life-v3 판에서는 이 날의 날씨를 비로 둔다. 날씨는 시세에 쓰이지 않는다. */
-export const STORY_RAIN_DATES: readonly string[] = [];
+export const STORY_RAIN_DATES: readonly string[] = [...RETURNED_RAIN_DATES];
 
 /** 이야기 도중 다른 카드에서 숨기는 선택지. 그 이야기의 카드가 하나라도 남아 있는 동안만 숨긴다. */
-export const STORY_HIDDEN_CHOICES: readonly { story: StoryId; when: StoryCond; choice: string }[] = [];
+export const STORY_HIDDEN_CHOICES: readonly { story: StoryId; when: StoryCond; choice: string }[] = [...RETURNED_HIDDEN_CHOICES];
+
+/**
+ * 새 이야기의 결말이 기존 카드를 다시 열거나(`open`: 그 카드의 `excludes`를 보지 않는다) 닫는(`close`) 규칙.
+ * 위에서부터 처음 맞는 하나를 쓴다.
+ */
+export const STORY_CARD_RULES: readonly { steps: readonly string[]; when: StoryCond; rule: 'open' | 'close' }[] = [
+  ...RETURNED_CARD_RULES,
+];
 
 /** 나이 전환 컷. 이야기마다 위에서부터 처음 맞는 하나를 고른다. 날짜는 그 나이에 남은 그 이야기의 마지막 기록이다. */
 export interface StoryClip {

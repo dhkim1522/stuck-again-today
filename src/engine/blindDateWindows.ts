@@ -8,6 +8,9 @@ import { advance, compareTime, playerStart, sleep, type GameTime } from './clock
 import { specialDaysOf } from './conditions.ts';
 import { storyHidesChoice } from './lifeStoryBundle.ts';
 import { canStartRelationship } from './romanceRelationships.ts';
+import {
+  RETURNED_AGAIN, RETURNED_BLIND, RETURNED_BREAK, RETURNED_LET_PARTNER, RETURNED_PARTNER_BLIND,
+} from '../data/stories/returned.ts';
 
 export const FIRST = { cost: 18_000, minutes: 120 };
 export const TEA = { cost: 12_000, minutes: 60 };
@@ -39,6 +42,9 @@ const hasFact = (ids: readonly string[], step: BlindDateStep, result: string) =>
 export function blindDateRelationship(ids: readonly string[]): BlindDateRelationship {
   const has = (step: BlindDateStep, result: string) => hasFact(ids, step, result);
   if (!has('weekend', 'yes')) return 'none';
+  // 3편 「돌아온 사람」(life-v3에서만 생기는 기록). 45세에 다시 만났거나, 35세에 지안 때문에 헤어졌다.
+  if (ids.some(id => id.startsWith(RETURNED_BLIND)) && ids.includes(RETURNED_AGAIN)) return 'dating';
+  if (endedByReturned(ids)) return 'ended';
   if (has('contact', 'no') || has('continue', 'no') || has('connection', 'end') ||
       has('reunion-follow-up', 'end') || has('relationship', 'end') || has('april', 'end')) return 'ended';
   if (has('april', 'occasional')) return 'occasional';
@@ -46,6 +52,11 @@ export function blindDateRelationship(ids: readonly string[]): BlindDateRelation
   if (has('continue', 'occasional') || has('connection', 'occasional') || has('reconnect', 'no') ||
       has('reunion-follow-up', 'occasional') || has('relationship', 'occasional')) return 'occasional';
   return 'met';
+}
+
+/** 35세에 소개팅 상대와 사귀던 판이 「돌아온 사람」에서 헤어졌다. 45세 4월 집 이야기를 열지 않는다. */
+function endedByReturned(ids: readonly string[]): boolean {
+  return ids.includes(RETURNED_PARTNER_BLIND) && (ids.includes(RETURNED_BREAK) || ids.includes(RETURNED_LET_PARTNER));
 }
 
 export function blindDateClosingMissedCopy(relationship: BlindDateRelationship): string {
@@ -210,7 +221,8 @@ export function blindDateWindows(
     if (relationship === 'dating' || relationship === 'occasional') {
       add('april', { from, until }, relationship === 'dating' ? [true, 'occasional', 'end'] : ['occasional', 'end']);
     }
-    if (relationship === 'met' || relationship === 'ended' || has('april', 'yes') || has('april', 'occasional')) {
+    if (!endedByReturned(ids) &&
+        (relationship === 'met' || relationship === 'ended' || has('april', 'yes') || has('april', 'occasional'))) {
       add('housing', { from, until }, relationship === 'dating' ? ['apart', 'view'] : ['apart']);
     }
     if (has('housing', 'view')) add('housing-follow-up', { from, until }, ['quote', 'defer']);

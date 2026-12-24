@@ -29,7 +29,7 @@ import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { employmentHistoryFacts } from './lifeStoryEnding.ts';
 import { CAREER_RETIREMENT_TEXT } from '../data/careerStory.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts, storyAutoLifeFacts } from './lifeStoryBundle.ts';
 import { validChapterBreaking } from './chapterBreaking.ts';
 import { flushLifeInputs, loadChapter, saveChapter, type StoreFailure } from './chapterStore.ts';
 import { getToken } from '../net/client.ts';
@@ -406,7 +406,8 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const selected = record?.kind === 'bundle' && bundleSelectionFact(game, record.step, record.choice, record.at);
         const workedWeekend = record?.kind === 'employment' && record.action.kind === 'weekendWork';
         const declined = workedWeekend && declinedWeekendFact(game, record.at);
-        const newFacts = [...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
+        const marks = record?.kind === 'bundle' ? storyAutoLifeFacts(game, record.at) : [];
+        const newFacts = [...marks, ...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
           .map(fact => ({ ...fact, chapter: initial.chapter, age: initial.age }));
         return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, newFacts);
       },

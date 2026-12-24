@@ -11,6 +11,7 @@ import { MONEY } from '../data/money.ts';
 import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceResult } from '../data/weekendRace.ts';
 import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
+import { isShownFactText } from '../data/stories/index.ts';
 import { isBundleStep } from '../engine/lifeStoryBundle.ts';
 import { isRomanceBundle } from '../engine/romanceRelationships.ts';
 import { storyWeekendResult } from './lifeStoryBundle.ts';
@@ -220,7 +221,7 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
     const toDate = game.world.calendar.dateOf(to.day);
     for (const fact of game.life.facts) {
       const [step, result] = fact.id.split(':');
-      if (fact.text && fact.age === game.life.age && isRomanceBundle(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
+      if (isShownFactText(fact.text) && fact.age === game.life.age && isRomanceBundle(fact.storyId) && fact.date > fromDate && fact.date <= toDate &&
           (result === 'no' || result === 'missed') && isBundleStep(step) && BUNDLE_CARD_LIST[step].appointment) {
         cardFlows.push({ tag: '생활', kind: 'life', text: fact.text });
       }

@@ -4,7 +4,7 @@ import {
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
-import { STORY_CARD_VARIANTS, STORY_CARDS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
+import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -147,7 +147,16 @@ type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' |
 
 /** 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값을 더한다. */
 function storyContext(ids: readonly string[]): string[] {
-  return [...ids, `@blind-date:${blindDateRelationship(ids)}`];
+  const context = [...ids, `@blind-date:${blindDateRelationship(ids)}`];
+  // 45세 4월 카드에서 교제 중이던 판이 관계를 마쳤는지. 그 판에만 「내 집 열쇠」 문장이 나온다(3편 13절).
+  if (ids.includes(APRIL_END) && blindDateRelationship(ids.filter(id => id !== APRIL_END)) === 'dating') context.push('@blind-date:april-dating');
+  return context;
+}
+const APRIL_END = 'blind-date-april-end';
+
+/** 새 이야기의 결말이 기존 카드를 다시 열거나 닫는지 */
+function storyCardRule(step: string, context: readonly string[]): 'open' | 'close' | undefined {
+  return STORY_CARD_RULES.find(rule => rule.steps.includes(step) && matchesStory(rule.when, context))?.rule;
 }
 
 function storyCard(
@@ -183,8 +192,10 @@ function windowsFor(
     if (isStory && (!newStories || original.when && !matchesStory(original.when, context))) continue;
     let card = original;
     const factStep = bundleFactStep(step);
-    if (card.age !== age || (storySet < 5 && isRomanceFollowUp(step)) || card.requires && !card.requires.some(id => ids.includes(id)) ||
-        card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
+    const rule = newStories ? storyCardRule(step, context) : undefined;
+    if (card.age !== age || rule === 'close' || (storySet < 5 && isRomanceFollowUp(step)) ||
+        card.requires && !card.requires.some(id => ids.includes(id)) ||
+        rule !== 'open' && card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
         ids.some(id => id.startsWith(factStep + ':'))) continue;
     const timing = bundleTiming(step, card, account.startDay, deadline, calendar, step === REUNION_RELATIONSHIP && storySet < 5);
     if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) continue;

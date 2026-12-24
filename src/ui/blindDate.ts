@@ -4,6 +4,7 @@ import {
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
 import parkArt from '../assets/weekend/park.png';
+import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
@@ -12,6 +13,7 @@ import {
   type BlindDateChoice, type BlindDateDecision, type BlindDateStep, type BlindDateWindow,
 } from '../engine/blindDateWindows.ts';
 import { sync } from '../engine/player.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { blindDateReconnectMemory } from './blindDatePresentation.ts';
 import { appointmentSkipLabel } from './format.ts';
 import { goToSleep, now, type ChoiceReceipt, type Game } from './game.ts';
@@ -51,7 +53,7 @@ export function blindDateCard(game: Game, t: GameTime): BlindDateCard | undefine
   return cardWindow(game, t)?.step;
 }
 
-function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
+function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
   const copy = BLIND_DATE_CARDS[step];
   if (step === 'closing-visit' && window.plan && window.plan !== 'together') {
     return BLIND_DATE_CLOSING_VISITS[window.plan];
@@ -106,13 +108,17 @@ function cardCopy(step: BlindDateCard, window: BlindDateWindow) {
     return { ...copy, text: '예전에 만났던 사람에게 안부가 왔다. 앞으로도 어떻게 지내고 싶은지 서로 묻는다.' };
   }
   if (step === 'housing' && !window.options.includes('view')) return BLIND_DATE_SOLO_HOUSING;
+  // 교제 중이던 판이 4월에 관계를 마치면 3편 「돌아온 사람」의 열쇠를 남긴다(life-v3 판만).
+  if (step === 'april' && window.options.includes(true) && isNewStoryMarket(game.world.calendar)) {
+    return { ...copy, actions: copy.actions.map(action => action.choice === 'end' ? { ...action, fact: APRIL_END_KEY_FACT } : action) };
+  }
   return copy;
 }
 
 export function blindDateCardDetails(game: Game, t: GameTime) {
   const window = cardWindow(game, t);
   if (!window || !game.life) return;
-  const copy = cardCopy(window.step, window);
+  const copy = cardCopy(game, window.step, window);
   const deadline = game.life.deadline;
   const actions = copy.actions.flatMap(action => {
     const decision = resolveBlindDateChoice(window, action.choice, t, deadline, Infinity);
@@ -153,7 +159,7 @@ function blindDateAppointment(game: Game, window: BlindDateWindow) {
     id: step, date: weekendDate ?? date,
     title: WEEKEND_PLACES[BLIND_DATE_WEEKENDS[step].place].title,
   };
-  const card = cardCopy(step, window);
+  const card = cardCopy(game, step, window);
   const title = step === 'closing-visit' ? card.actions[0]!.label : card.title;
   return { id: step, date, title, minute: from.minute };
 }
@@ -212,7 +218,7 @@ Promise<(ChoiceReceipt & { after?: string }) | undefined> {
   const life = game.life;
   const window = cardWindow(game, from);
   if (!life || window?.step !== id) return;
-  const copy = cardCopy(id, window);
+  const copy = cardCopy(game, id, window);
   const legacyChoice = choice === true && id === 'offer' ? 'first'
     : choice === true && (id === 'contact' || id === 'reconnect') ? 'tea' : choice;
   const action = copy.actions.find(item => item.choice === legacyChoice);

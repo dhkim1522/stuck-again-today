@@ -45,7 +45,7 @@ export interface BundleCard {
   title: string;
   text: string;
   art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
-    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion';
+    'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'commute' | 'blind-date-meet';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];

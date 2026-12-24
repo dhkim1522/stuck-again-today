@@ -112,6 +112,7 @@ const FROM_29: LifeCardV3[] = [
     ages: [29, 35],
     tone: 'money',
     once: 'chapter',
+    draw: '현관 신발장 옆에 걸린 헬스장 전단과 아직 새것인 운동화',
   },
   {
     id: 'gym-text',
@@ -223,6 +224,7 @@ const FROM_29: LifeCardV3[] = [
     ages: [29, 35],
     tone: 'awkward',
     once: 'chapter',
+    draw: '단골 카페 계산대 위에 이미 놓여 있는 커피 한 잔과 건네는 손',
   },
   {
     id: 'basil-pot',

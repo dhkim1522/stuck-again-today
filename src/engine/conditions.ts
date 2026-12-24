@@ -18,6 +18,7 @@ import {
   type WeatherId,
 } from '../data/conditions.ts';
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
+import { STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from '../data/lifeMarketSeriesEvents.ts';
 import { LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS } from '../data/lifeV3/rules.ts';
@@ -27,6 +28,7 @@ import { sessionAt, type GameTime, type Session } from './clock.ts';
 import type { EventState, NewsItem } from './events.ts';
 import { fearGreedIndex, MINUTES_PER_DAY } from './market.ts';
 import { Rng } from './rng.ts';
+import { isNewStoryMarket } from './storyConditions.ts';
 import type { World } from './world.ts';
 
 export interface OngoingStory {
@@ -105,12 +107,14 @@ export function accountMood(a: AccountSnapshot | undefined): AccountMoodId {
 export class WeatherBook {
   private readonly firstDay: number;
   private readonly days: WeatherId[] = [];
+  private readonly storyRain: boolean;
 
   constructor(
     private readonly seed: string,
     calendar: Calendar,
   ) {
     this.firstDay = calendar.startEpochDay - 7; // 첫날 전 일주일부터 굴려서 첫날도 자연스럽게
+    this.storyRain = isNewStoryMarket(calendar);
   }
 
   on(date: string): WeatherId {
@@ -139,6 +143,8 @@ export class WeatherBook {
       }
       this.days.push(w);
     }
+    // 새 이야기가 비를 전제로 쓴 날은 그날만 비로 둔다. 다음 날로 이어지는 날씨 사슬은 건드리지 않는다.
+    if (this.storyRain && STORY_RAIN_DATES.includes(date)) return 'rain';
     return this.days[idx]!;
   }
 }

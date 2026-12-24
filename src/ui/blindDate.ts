@@ -32,10 +32,10 @@ function fact(id: string, kind: Fact['kind'], date: string, text: string): Fact 
   return { id, storyId: BLIND_DATE_ID, ...(reflection ? {} : { personId: PERSON_ID }), date, kind, text };
 }
 
-function openWindows(game: Game) {
+function openWindows(game: Game, at?: GameTime) {
   const life = game.life;
   return life ? blindDateWindows(life.age, game.account.startDay, life.deadline,
-    life.facts.map(f => f.id), game.world.calendar, game.account) : [];
+    life.facts.map(f => f.id), game.world.calendar, game.account, at ?? game.account.at) : [];
 }
 
 function active(window: BlindDateWindow, t: GameTime) {
@@ -43,7 +43,7 @@ function active(window: BlindDateWindow, t: GameTime) {
 }
 
 function cardWindow(game: Game, t: GameTime): (BlindDateWindow & { step: BlindDateCard }) | undefined {
-  return openWindows(game).find((window): window is BlindDateWindow & { step: BlindDateCard } =>
+  return openWindows(game, t).find((window): window is BlindDateWindow & { step: BlindDateCard } =>
     !isWeekend(window.step) && active(window, t));
 }
 

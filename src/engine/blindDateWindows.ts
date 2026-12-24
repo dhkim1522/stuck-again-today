@@ -6,6 +6,7 @@ import { epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { BLIND_DATE_DAYS as D, chapterMeetingDays } from './chapterEvents.ts';
 import { advance, compareTime, playerStart, sleep, type GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
+import { storyHidesChoice } from './lifeStoryBundle.ts';
 import { canStartRelationship } from './romanceRelationships.ts';
 
 export const FIRST = { cost: 18_000, minutes: 120 };
@@ -113,6 +114,7 @@ const MISSED: Record<Exclude<BlindDateStep, 'closing'>, string> = {
 
 export function blindDateWindows(
   age: number, start: number, deadline: GameTime, ids: readonly string[], calendar?: Calendar, account?: Account,
+  storyAt: GameTime | undefined = account?.at,
 ): BlindDateWindow[] {
   const has = (step: BlindDateStep, result: string) => hasFact(ids, step, result);
   const at = (offset: number, minute: number): GameTime => ({ day: start + offset, minute });
@@ -120,6 +122,10 @@ export function blindDateWindows(
   const relationship = blindDateRelationship(ids);
   const meeting = calendar && chapterMeetingDays(age, start, calendar);
   const windows: BlindDateWindow[] = [];
+  let datingHidden: boolean | undefined;
+  // 새 이야기가 진행 중이면 「교제하기」를 잠시 숨긴다. 판정 시각을 따로 주지 않으면 계좌의 시각이다.
+  const canDate = () => canStartRelationship('blind-date', ids) &&
+    !(datingHidden ??= !!account && !!calendar && storyHidesChoice('dating', age, account, deadline, ids, calendar, storyAt));
 
   function add(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[],
     extra: Pick<BlindDateWindow, 'promised' | 'retry' | 'bookingUntil' | 'plan' | 'housingMemory' | 'personal'> = {}) {
@@ -137,7 +143,7 @@ export function blindDateWindows(
     windows.push({ ...extra, ...windowDates, until, step, missed,
       retry: retried ? undefined : retry,
       options: options.filter(choice => (choice !== 'reschedule' || (!retried && retry)) &&
-        (choice !== 'dating' || canStartRelationship('blind-date', ids))) });
+        (choice !== 'dating' || canDate())) });
   }
   function promised(step: BlindDateStep, dates: Dates, options: readonly BlindDateChoice[], plan?: VisitPlan, personal?: boolean) {
     const retry = dates.weekendDate && calendar ? weekendAfter(calendar, dates.until.day) : nextTradingWindow(dates);

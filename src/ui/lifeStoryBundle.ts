@@ -18,8 +18,8 @@ import type { LifeFact } from '../engine/chapterLife.ts';
 import { CURRENT_LIFE_STORY_SET } from '../engine/lifeVerification.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import {
-  applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, declinedRomanceWeekends, leaseMoveTerms, livesInTwoRoom, missedBundleWindows, resolveBundleChoice,
-  type BundleChoice, type BundleStep, type BundleWindow,
+  applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, declinedRomanceWeekends, isStoryStep, leaseMoveTerms, livesInTwoRoom,
+  missedBundleWindows, resolveBundleChoice, storyAutoFacts, type BundleChoice, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
 import { shareholderTradeStock } from '../engine/shareholderStory.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
@@ -35,13 +35,21 @@ const art = {
   'romance-running': runningArt, 'romance-reunion': reunionArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
+const storyPlaces = new Map<string, Set<WeekendPlace>>();
+for (const step of Object.keys(BUNDLE_CARD_LIST) as BundleStep[]) {
+  const card = BUNDLE_CARD_LIST[step];
+  if (!isStoryStep(step)) continue;
+  for (const action of Object.values(card.choices)) {
+    if (action.place) storyPlaces.set(card.story, (storyPlaces.get(card.story) ?? new Set()).add(action.place));
+  }
+}
 
-function openWindows(game: Game, pendingFact?: string) {
+function openWindows(game: Game, pendingFact?: string, at?: GameTime) {
   const life = game.life;
   if (!life) return [];
   const ids = bundleFactIds(life.facts);
   if (pendingFact) ids.push(pendingFact);
-  return bundleWindows(life.age, game.account, life.deadline, ids, game.world.calendar);
+  return bundleWindows(life.age, game.account, life.deadline, ids, game.world.calendar, CURRENT_LIFE_STORY_SET, at ?? game.account.at);
 }
 
 function neighborMeetingDate(game: Game) {
@@ -81,7 +89,7 @@ function shareholderBasis(game: Game) {
 export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetails[] {
   const life = game.life;
   if (!life) return [];
-  return openWindows(game).filter(window => !window.weekendDate && bundleActive(window, at)).map(window => {
+  return openWindows(game, undefined, at).filter(window => !window.weekendDate && bundleActive(window, at)).map(window => {
     const { card, from, step, bookingDate } = window;
     const detail = card.story === 'household' ? householdDetails(game, at, step)
       : step === 'family-check-in' ? FAMILY_CHECK_IN_MEMORY[life.facts.some(fact => fact.id === FAMILY_VISIT) ? 'visit' : 'share']
@@ -93,7 +101,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       ? `이사비 ${amount(leaseMoveTerms.cost)}. 이사 후 월세·관리비 ${amount(livingCosts(game.account).rent + leaseMoveTerms.rentIncrease)}.`
       : '';
     return {
-      id: step, from, priority: card.appointment ? 1 : 0,
+      id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
       title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
       ...(reservation && {
         details: [
@@ -141,10 +149,22 @@ function bundleFact(game: Game, window: BundleWindow, id: string, kind: Fact['ki
 export function bundleMissedFacts(game: Game, at: GameTime): LifeFact[] {
   const life = game.life;
   if (!life) return [];
-  return missedBundleWindows(openWindows(game), at).map(missed => ({
+  const missed = missedBundleWindows(openWindows(game), at).map(missed => ({
     ...bundleFact(game, missed.window, missed.id, 'result', missed.at.day, missed.text),
     date: missed.window.weekendDate ?? game.world.calendar.dateOf(missed.at.day), chapter: life.chapter, age: life.age,
   }));
+  const stories = storyAutoFacts(life.age, game.account, life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
+    .map(({ window, id, day, text }) => ({
+      ...bundleFact(game, window, id, 'result', day, text),
+      date: window.weekendDate ?? game.world.calendar.dateOf(day), chapter: life.chapter, age: life.age,
+    }));
+  return [...missed, ...stories];
+}
+
+/** 새 이야기의 주말 약속에 다녀온 뒤 요약에 보일 결과 문장. 장소의 기본 문장 대신 그 판의 기록을 쓴다. */
+export function storyWeekendResult(game: Game, place: WeekendPlace, fromDate: string, toDate: string): string | undefined {
+  return game.life?.facts.find(fact => fact.date > fromDate && fact.date <= toDate && fact.kind === 'activity' &&
+    storyPlaces.get(fact.storyId)?.has(place))?.text;
 }
 
 export function bundleWeekendDeclineFacts(game: Game, at: GameTime): LifeFact[] {
@@ -169,7 +189,7 @@ export function bundleSelectionFact(game: Game, step: BundleStep, choice: Bundle
 
 export async function chooseBundleCard(game: Game, step: BundleStep, choice: BundleChoice, selectedAt = now(game)) {
   const life = game.life;
-  const window = openWindows(game).find(window => window.step === step);
+  const window = openWindows(game, undefined, selectedAt).find(window => window.step === step);
   if (!life || !window || window.weekendDate) return;
   const from = selectedAt;
   const decision = resolveBundleChoice(window, choice, from, life.deadline, game.account);
@@ -197,7 +217,7 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
 export function bundleWeekendOptions(game: Game, at: GameTime) {
   const life = game.life;
   if (!life) return [];
-  const windows = openWindows(game).filter(window => window.weekendDate && bundleActive(window, at));
+  const windows = openWindows(game, undefined, at).filter(window => window.weekendDate && bundleActive(window, at));
   return windows.flatMap(window => window.choices.flatMap(choice => {
     const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
     const place = decision?.action.place;
@@ -216,7 +236,7 @@ export async function chooseBundleWeekend(game: Game, place: WeekendPlace): Prom
   const life = game.life;
   const from = now(game);
   if (!life) return;
-  const window = openWindows(game).find(item => item.weekendDate && bundleActive(item, from) &&
+  const window = openWindows(game, undefined, from).find(item => item.weekendDate && bundleActive(item, from) &&
     item.choices.some(choice => item.card.choices[choice]?.place === place));
   const choice = window?.choices.find(choice => window.card.choices[choice]?.place === place);
   if (!window?.weekendDate || !choice) return;

@@ -44,8 +44,8 @@ const items = [
   { file: '7-amount-life-card', title: '7 금액 · 2 창 닫기 — 생활 카드 (바뀌지 않는 예)',
     note: '-28,000원은 만 원으로 나누어지지 않아 그대로다. 닫을 수 있는 카드라 X도 그대로다.', panels: both('life-card') },
   { file: '8-height-scene', title: '8 버튼 높이 — 장면 위 버튼 (390px)',
-    note: '장면 위 버튼은 56 한 가지: 로비 54 → 56, 저녁 생활하기·잠자기 44 → 56, 출근하기 56 그대로.', panels: [
-      ...pair(390, 'lobby', '로비'), ...pair(390, 'scene-evening', '저녁'), ...pair(390, 'scene-morning', '아침'),
+    note: '홀로 놓인 장면 위 버튼은 56: 로비 54 → 56, 출근하기 56 그대로. 저녁 생활하기·잠자기는 승인한 44 쌍을 유지해 비교에서 뺐다.', panels: [
+      ...pair(390, 'lobby', '로비'), ...pair(390, 'scene-morning', '아침'),
     ] },
   { file: '8-height-window', title: '8 버튼 높이 — 창의 주 버튼 (390px)',
     note: '창의 주 버튼은 52 한 가지: 속보·결산·주문 44 → 52, 종목 상세·나이 전환 52 그대로. 320px에서는 전부 화면상 44로 이미 같다.', panels: [

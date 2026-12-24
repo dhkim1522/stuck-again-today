@@ -6,7 +6,6 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
-import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
@@ -52,8 +51,6 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   onReview?: () => Promise<'dismiss' | 'showResult' | 'retry'>;
   onClose: () => void;
 }) {
-  const ed = dateToEpochDay(rec.date);
-  const [, m, d] = rec.date.split('-').map(Number);
   const held = new Set(rec.holdings.map((h) => h.stock));
   const livingResult = chapterEdition ? teaResultAtClose(game, rec.day) : undefined;
   const rent = livingResult ? nearbyRent(game, rec.day) : undefined;
@@ -221,7 +218,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
           role={chapterEdition ? 'region' : undefined} aria-labelledby={chapterEdition ? titleId : undefined}>
           <div className="top">
             <span className="t9 sub">
-              {m}월 {d}일 {WEEKDAY_NAMES[weekday(ed)]}요일 · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
+              {dateLabel(rec.date)} · {chapterEdition && `${formatMinute(TIME.afterClose)} `}장 마감
             </span>
           </div>
           {displayedNotice && <RecoverySettlement notice={displayedNotice} />}

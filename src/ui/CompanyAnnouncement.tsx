@@ -2,7 +2,7 @@ import type { ScheduledCompanyNews } from '../data/scheduledCompanyNews.ts';
 import { formatMinute } from '../engine/clock.ts';
 import { ArticleRow } from './ArticleRow.tsx';
 import { Icon } from './art.tsx';
-import { pct, signedWon, tone, won } from './format.ts';
+import { pct, plainPct, signedWon, tone, won } from './format.ts';
 import type { NewsEntry } from './news.ts';
 import { publicationDateTime, publicationLabel, publicationTime, type intradayAnnouncementResult, type scheduledResult } from './scheduledCompanyNews.ts';
 import './company-announcement.css';
@@ -79,7 +79,7 @@ export function AnnouncementOpening({ result }: {
       </>}
       {difference !== undefined && comparisonPrice !== undefined && <>
         <dt>{holding?.qty ? '내 평균 매수가 대비' : '소문 당시 시세 대비'}</dt>
-        <dd className={tone(difference)}>{signedWon(difference)} ({pct(price / comparisonPrice - 1)})</dd>
+        <dd className={tone(difference)}>{signedWon(difference)} ({plainPct(price / comparisonPrice - 1)})</dd>
       </>}
     </dl>
   </section>;

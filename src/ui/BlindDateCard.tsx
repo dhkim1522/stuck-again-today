@@ -3,7 +3,7 @@ import parkArt from '../assets/weekend/park.png';
 import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
 import { LifeChoiceActions } from './LifeChoiceActions.tsx';
-import { won } from './format.ts';
+import { choiceWon } from './format.ts';
 import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
 
 export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismiss }: {
@@ -42,7 +42,7 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
     disabled: pending || action.disabled || (action.requiredCash > 0 && cash < action.requiredCash),
     onClick: () => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice),
     detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
-      {action.requiredCash ? `${action.cost ? '' : '예정 '}${won(action.requiredCash)}원` : '무료'}
+      {action.requiredCash ? `${action.cost ? '' : '예정 '}${choiceWon(action.requiredCash)}` : '무료'}
       {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
     </> : undefined,
   }))} />;

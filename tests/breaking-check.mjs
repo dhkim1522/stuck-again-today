@@ -181,16 +181,17 @@ try {
         artworkVisible: cut.top >= frame.top - 1 && cut.bottom <= frame.bottom + 1,
         overflow,
         scrolled: overflow === 0 || article.scrollTop > 0,
-        headerActions: modal.querySelectorAll('.ui-header button').length,
+        headerClose: [...modal.querySelectorAll('.ui-header button')].map(b => b.getAttribute('aria-label')).join(','),
         actions: buttons.length,
-        relatedOnLeft: buttons.length === 2 && related === modal.querySelector('.news-actions button:first-child')
-          && buttons[0].right < buttons[1].left && buttons[0].width > buttons[1].width,
+        // 닫기는 왼쪽, 다음 행동(관련 종목 보기)은 오른쪽에 더 넓게 둔다.
+        relatedOnRight: buttons.length === 2 && related === modal.querySelector('.news-actions button:last-child')
+          && buttons[0].right < buttons[1].left && buttons[1].width > buttons[0].width,
         touch: buttons.every((b, i) => b.height >= 43.5 && b.bottom <= r.bottom && modal.querySelectorAll('.news-actions button')[i].getBoundingClientRect().top === b.top),
       };
     })()`);
     const expectedScroll = largeText ? fit.overflow > 0 : fit.overflow <= 1;
     check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.insetArtwork && fit.titleIncludesCompany && fit.textFitsWidth
-      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.headerActions === 0 && fit.actions === 2 && fit.relatedOnLeft && fit.touch && fit.scrolled && expectedScroll,
+      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.headerClose === '속보 닫기' && fit.actions === 2 && fit.relatedOnRight && fit.touch && fit.scrolled && expectedScroll,
     '종목명을 담은 제목, 원래 비율의 그림과 좌우 여백, 하단 고정 버튼', JSON.stringify(fit));
     await c.eval(`document.querySelector('.news-article').scrollTop = 0`);
     await snap(`07-fit-${width}-${height}`, '수채화와 관련 종목 버튼');

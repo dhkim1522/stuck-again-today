@@ -184,10 +184,7 @@
   padding: 5px 16px max(6px, env(safe-area-inset-bottom));
   background: var(--sheet);
 }
-#stage .sheet > :is(.trade-order, .trade-repay) .act {
-  height: var(--ui-touch);
-  border-radius: var(--ui-radius);
-}
+#stage .sheet > :is(.trade-order, .trade-repay) .act { border-radius: var(--ui-radius); }
 .trade-order > .acts { gap: 6px; }
 .trade-order > .acts .act { min-width: 0; padding-inline: 6px; text-align: center; line-height: 22px; overflow-wrap: anywhere; }
 .trade-order > .acts .order-cancel {

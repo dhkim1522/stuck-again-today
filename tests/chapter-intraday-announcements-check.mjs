@@ -31,7 +31,7 @@ const settingsTab = '.chapter-more [role="tab"][id$="-settings-tab"]';
 const menuClose = '.chapter-more [aria-label="메뉴 닫기"]';
 const marker = '.announcement-marker:not([hidden])';
 const lifeCard = '.modal[aria-label^="생활:"]';
-const closeArticle = () => press(`${article} .news-actions button:last-child`);
+const closeArticle = () => press(`${article} .news-actions button:not(.news-related)`);
 const textAt = (selector) => `document.querySelector(${JSON.stringify(selector)})?.textContent`;
 const has = (selector, text) => `${textAt(selector)}?.includes(${JSON.stringify(text)})`;
 const exists = selector => `!!document.querySelector(${JSON.stringify(selector)})`;

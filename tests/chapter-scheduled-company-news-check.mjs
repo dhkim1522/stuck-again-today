@@ -111,7 +111,7 @@ async function checkOpening(prices, holding) {
   assert.deepEqual(metrics, {
     '개장 직전 보유 수량': `${holding}주`,
     '개장가 기준 평가 손익': `${signed.format((opening - notice) * holding)}원`,
-    [holding ? '내 평균 매수가 대비' : '소문 당시 시세 대비']: `${signed.format(opening - notice)}원 (${pct(opening, notice)})`,
+    [holding ? '내 평균 매수가 대비' : '소문 당시 시세 대비']: `${signed.format(opening - notice)}원 (${pct(opening, notice).replace(/^[+-]/, '')})`, // 금액 옆 괄호는 부호 없이
   });
 }
 
@@ -240,7 +240,7 @@ async function openAttention() {
   await press(scheduleTab);
 }
 const closeAttention = () => press('.chapter-more [aria-label="메뉴 닫기"]');
-const closeArticle = () => press(`${article} .news-actions button:last-child`);
+const closeArticle = () => press(`${article} .news-actions button:not(.news-related)`);
 const reopenFromAttention = () => press(`${attention} .article-row`, official);
 const closePhone = () => press('.sheet.open [aria-label="주식 닫기"]');
 

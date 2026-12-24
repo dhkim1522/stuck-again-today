@@ -26,7 +26,7 @@ const peek = '.sheet .peek-row';
 const phoneTabs = '.sheet.open .tabs button';
 const result = schedule + ' [data-news-id="' + id + '"]';
 const article = '.modal.nw';
-const closeArticle = article + ' .news-actions button:last-child';
+const closeArticle = article + ' .news-actions button:not(.news-related)';
 const summaryAction = '.back-summary-actions button:last-child';
 const lifeCard = '.modal[aria-label^="생활:"]';
 const element = selector => `document.querySelector(${JSON.stringify(selector)})`;
@@ -169,8 +169,10 @@ async function openSchedule() {
   await waitFor(exists(schedule));
 }
 
+// 장면 시계는 '1월 17일 토', 일정 창은 '1월 17일(토)'로 같은 날을 쓴다.
 async function checkDate(time, date) {
-  await waitFor(`${textIs(clock, time)} && ${textIs(hudDate, date)} && (!${exists(scheduleDate)} || ${textIs(scheduleDate, date)})`,
+  const windowDate = date.replace(/ (.)$/, '($1)');
+  await waitFor(`${textIs(clock, time)} && ${textIs(hudDate, date)} && (!${exists(scheduleDate)} || ${textIs(scheduleDate, windowDate)})`,
     `${time} HUD와 표시된 일정의 날짜 ${date}`);
 }
 
@@ -287,7 +289,7 @@ try {
     await setClock(1);
     await checkDate('00:00', '1월 17일 토');
     const observed = await browser.eval('window.observedDates');
-    assert.ok(observed.every(([hud, today]) => hud === today), '일정의 오늘 제목이 표시된 동안 HUD와 날짜 일치');
+    assert.ok(observed.every(([hud, today]) => hud.replace(/ (.)$/, '($1)') === today), '일정의 오늘 제목이 표시된 동안 HUD와 날짜 일치');
     await checkScheduleAfterMidnight();
     await capture('0000', width);
     await setClock(6);

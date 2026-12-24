@@ -12,6 +12,7 @@ import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from './checkpoints.ts';
 import { isDelistingMarketSeed } from './delisting.ts';
 import { delistingCompanyReservation, withDelistingEvents } from './delistingEvents.ts';
+import { proofRoomCompanyReservation, withProofRoomEvents } from './proofRoomEvents.ts';
 import { createEventSource, type EventState } from './events.ts';
 import { attachHistory, HISTORY_DAYS, sampleStocks, type HistoryDay, type MarketHistory } from './marketHistory.ts';
 import { World, type Checkpoint } from './world.ts';
@@ -92,13 +93,20 @@ export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, sa
   const delisting = isDelistingMarketSeed(market.seed);
   const base = baseTemplates ?? (seededMarketVersion(market.seed) === '3' ? lifeV3EventsFor(market.seed) : EVENTS);
   const templates = delisting ? base.filter(event => event.id !== 'delisting') : base;
+  const delistingReserved = delisting ? delistingCompanyReservation(market.seed) : undefined;
+  // life-v3 29세 장의 인증방 종목은 앞뒤로 다른 기업 사건을 받지 않는다
+  const proofReserved = seeded ? proofRoomCompanyReservation(market.seed, calendar) : undefined;
+  const reserved = proofReserved && delistingReserved
+    ? (day: number, stock: string) => delistingReserved(day, stock) || proofReserved(day, stock)
+    : delistingReserved ?? proofReserved;
   const events = scheduled
     ? createEventSource([...templates, ...scheduled.templates], 'barClose', true, scheduled.schedule,
-      seeded ? sectorOutlook : undefined, delisting ? delistingCompanyReservation(market.seed) : undefined)
+      seeded ? sectorOutlook : undefined, reserved)
     : createEventSource(undefined, 'barClose', balanced);
+  const withDelisting = delisting ? withDelistingEvents(events, calendar, market.seed) : events;
   const world = new World({
     seed: market.seed, calendar,
-    events: delisting ? withDelistingEvents(events, calendar, market.seed) : events,
+    events: seeded ? withProofRoomEvents(withDelisting, calendar, market.seed) : withDelisting,
     balance: seeded ? { ...balance, seeded } : balanced ? balance : undefined,
     ...(seeded && { seededMoodScale }),
   });

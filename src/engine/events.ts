@@ -295,7 +295,8 @@ export function createEventSource(
         const roll = rng.next();
         let acc = 0;
         let nextKey: string | null = null;
-        const branches = openNext(stage, date);
+        // 장 첫날 예약한 소문은 그날 바로 결말이 나지 않는다 (life-v3)
+        const branches = openNext(scheduledStart && stage.fixedNext ? { ...stage, next: stage.fixedNext } : stage, date);
         const outlook = target && sectorOutlook ? sectorOutlook(ctx.day, target.sector) : 0;
         const odds = outlook && branches.length > 1 ? branches.map(n => {
           const outcome = tpl.stages[n.to]!;

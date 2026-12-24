@@ -88,6 +88,8 @@ export interface EventStage {
   clues?: { show: number; rate: number; sets: { to: string[]; lines: string[] }[] };
   /** life-v3: 기사 날짜가 since 이후이면 이 글 가운데 하나를 쓴다. 가장 늦은 since가 이긴다 */
   eras?: { since: string; versions: { title: string; body: string }[] }[];
+  /** life-v3: 장 첫날 예약한 이야기의 첫 단계는 next 대신 이 갈래를 쓴다. 그날 바로 끝나는 갈래를 뺀다 */
+  fixedNext?: { to: string; p: number; since?: string }[];
 }
 
 export interface EventTemplate {

@@ -88,20 +88,20 @@ export const LIFE_V3_COPY: Record<string, StageCopy[]> = {
   'ceo-exit-rumor:v3-bad-true': [
     { title: '{stock}, 대표 전격 사임', body: '상자 다섯 개가 맞았다. 뒤를 이을 사람은 아직 없다.' },
   ],
+};
 
-  // 수익 인증방. 며칠 오르다가 한 번에 무너진다.
-  'proof-room:buzz': [
-    { title: '{stock}, 수익 인증방에 인증 글 쏟아져', body: '"오늘만 30%" 캡처가 줄줄이 올라온다. 방 인원이 두 배가 됐다.' },
-  ],
-  'proof-room:rise': [
-    { title: '{stock}, 인증방 "목표가 세 배"', body: '방장이 "아직 1층"이라고 했다. 몇 층짜리 건물인지는 말하지 않았다.' },
-  ],
-  'proof-room:peak': [
-    { title: '{stock}, 나흘째 급등에 거래량 최대', body: '회사는 "특별한 이유를 모른다"고 했다. 인증방은 이유를 안다고 한다.' },
-  ],
-  'proof-room:crash': [
-    { title: '{stock}, 인증방 운영자 잠적', body: '방이 통째로 사라졌다. 남은 건 캡처와 물린 사람들뿐이다.' },
-  ],
+/**
+ * 수익 인증방(proofRoom.ts)의 공개 기사. 대본은 docs/game-2.0/revamp/stories/4-proof-room.md.
+ * 사기인 판(scam)과 평범한 판(plain)이 따로 쓴다. 글만 바꾸면 시세와 기사 시각은 그대로다.
+ * 05-19 08:10 방장 공지 전에는 종목 이름이 나오는 기사가 없다.
+ */
+export const PROOF_ROOM_COPY: Record<string, StageCopy> = {
+  'scam:probe': { title: '거래소, {stock}에 급등 이유 물어', body: '사흘 새 40% 가까이 올랐다. 회사는 내일 아침까지 답해야 한다.' },
+  'scam:answer': { title: '{stock} "공시할 중요 정보 없다"', body: '회사가 조회공시에 답했다. 오른 이유를 아는 사람이 없다.' },
+  'scam:selloff': { title: '{stock}, 이유 모를 매물에 급락', body: '오전 10시 40분부터 매물이 쏟아졌다. 회사도 이유를 모른다고 한다.' },
+  'scam:vanish': { title: '{stock} 띄운 인증방, 운영자 잠적', body: '어제 급락 뒤 방장 계정이 사라졌다. 회원들의 손실 글이 이어진다.' },
+  'plain:contract': { title: '{stock}, 납품 계약 공시', body: '단일판매·공급계약 공시가 나왔다. 규모는 지난해 매출의 12%다.' },
+  'plain:cooldown': { title: '{stock}, 계약 공시 다음 날 숨 고르기', body: '어제 산 사람이 먼저 판다. 계약 내용은 그대로다.' },
 };
 
 /** 소문 본문 대신 나오는 단서 글. to는 이 글이 가리키는 결말 쪽 */

@@ -150,6 +150,9 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
       ...start,
       next: [...origin.map(n => ({ to: n.to, p: n.p * rest })),
         { to: 'v3-cut', p: cut }, { to: 'v3-doubt', p: doubt }, { to: 'v3-snap', p: snap }, { to: 'v3-big', p: big }],
+      // 장 첫날 예약한 소문은 같은 날 끝나는 갈래(v3-cut, v3-snap)를 빼고 나머지를 같은 비율로 키운다
+      fixedNext: [...origin.map(n => ({ to: n.to, p: n.p * rest / (1 - cut - snap) })),
+        { to: 'v3-doubt', p: doubt / (1 - cut - snap) }, { to: 'v3-big', p: big / (1 - cut - snap) }],
       clues: { ...r.clues, sets: [
         { to: ['v3-cut', ...bad.map(n => n.to)], lines: LIFE_V3_CLUES.cut },
         { to: ['v3-snap', 'v3-big', ...good.map(n => n.to)], lines: LIFE_V3_CLUES.good },
@@ -222,26 +225,6 @@ function badRumor({ id, name, pick, target }: typeof BAD_RUMORS[number], r: Life
   };
 }
 
-/** 수익 인증방 사건. 판마다 35세나 45세 장에 한 번 예약한다(lifeMarkets.ts). 날짜를 읽을 수 있게 단계 사이는 하루씩, 시각은 고정이다 */
-export const PROOF_ROOM_ID = 'proof-room';
-export const PROOF_ROOM_STAGES = [
-  { stage: 'buzz', minute: 10 * 60 + 20 },
-  { stage: 'rise', minute: 9 * 60 + 40 },
-  { stage: 'peak', minute: 9 * 60 + 30 },
-  { stage: 'crash', minute: 10 * 60 + 50 },
-] as const;
-export const PROOF_ROOM_CHARACTERS = ['theme', 'dream', 'penny', 'growth'] as const;
-
-export const PROOF_ROOM: EventTemplate = {
-  id: PROOF_ROOM_ID, name: '인증방 급등', layer: 'company', weight: 0, impact: { target: 0.25 }, days: 4, start: 'buzz',
-  stages: {
-    buzz: { tag: '소문', ...copyOf('proof-room:buzz'), hype: 1.2, shock: 0.8, next: [{ to: 'rise', p: 1 }] },
-    rise: { tag: '후속 보도', ...copyOf('proof-room:rise'), after: [1, 1], tradingMinute: PROOF_ROOM_STAGES[1].minute, hype: 2.2, shock: 0.6, next: [{ to: 'peak', p: 1 }] },
-    peak: { tag: '후속 보도', ...copyOf('proof-room:peak'), after: [1, 1], tradingMinute: PROOF_ROOM_STAGES[2].minute, hype: 3.2, shock: 0.6, next: [{ to: 'crash', p: 1 }] },
-    crash: { tag: '후속 보도', ...copyOf('proof-room:crash'), after: [1, 1], tradingMinute: PROOF_ROOM_STAGES[3].minute, unwind: true, impact: -1, shock: -3 },
-  },
-};
-
 /** 규칙 하나로 만든 v3 사건 목록 */
 export function buildLifeV3Events(r: LifeV3Rules): EventTemplate[] {
   return [...EVENTS.map(tpl => rewritesRumor(tpl) ? rewrite(tpl, r) : tpl), ...BAD_RUMORS.map(b => badRumor(b, r))];
@@ -264,8 +247,11 @@ export function lifeV3EventsFor(seed: string): readonly EventTemplate[] {
   return LIFE_V3_EVENT_SETS[LIFE_V3_YEARS.indexOf(lifeV3YearOf(seed))]!;
 }
 
-/** v3에만 있는 사건. 화면의 호재·악재 판정과 이야기 끝 판정이 이 목록도 본다 */
-export const LIFE_V3_ONLY_EVENTS = [...LIFE_V3_EVENT_SETS[0]!.filter(tpl => !EVENTS.some(e => e.id === tpl.id)), PROOF_ROOM];
+/**
+ * v3에만 있는 사건. 화면의 호재·악재 판정과 이야기 끝 판정이 이 목록도 본다.
+ * 수익 인증방(proofRoom.ts)은 사건 틀 없이 기사마다 방향을 적어 내보낸다.
+ */
+export const LIFE_V3_ONLY_EVENTS = LIFE_V3_EVENT_SETS[0]!.filter(tpl => !EVENTS.some(e => e.id === tpl.id));
 
 const TEXT_KEYS = new Set(['title', 'body', 'versions', 'clues', 'eras', 'name']);
 /** 시세에 닿는 구조만 남긴 모양. 시장 버전을 이 값으로 정해서 글만 고친 v3 판이 그대로 이어지게 한다 */

@@ -1,6 +1,6 @@
 import { DELISTING_RULES } from '../data/delistingRules.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { seededLifeMarketsV2, seededLifeMarketsV3, lifeMarketSeriesEvents, SEEDED_LIFE_MARKET_SEED } from '../data/lifeMarkets.ts';
+import { proofRoomEvent, seededLifeMarketsV2, seededLifeMarketsV3, lifeMarketSeriesEvents, SEEDED_LIFE_MARKET_SEED } from '../data/lifeMarkets.ts';
 import { COMPARISON_STOCK, SHAREHOLDER_STOCK, shareholderDates } from '../data/shareholderStory.ts';
 import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
@@ -33,8 +33,11 @@ function planRun(runSeed: string, version: DelistingVersion) {
   const rng = Rng.of(runSeed, 'life-delisting');
   const markets = DELISTING_MARKETS[version](runSeed);
   const seriesByChapter = markets.map(market => lifeMarketSeriesEvents(market)!);
-  const reservations = seriesByChapter.map(series => ({
-    protagonists: series.schedule.flatMap(item => item.stock ? [item.stock] : []),
+  // v3의 인증방 종목은 예약 기사가 아니지만 그 장에서 거래가 이어져야 한다
+  const proof = version === '3' ? proofRoomEvent(runSeed) : undefined;
+  const reservations = seriesByChapter.map((series, index) => ({
+    protagonists: [...series.schedule.flatMap(item => item.stock ? [item.stock] : []),
+      ...(proof?.chapter === index + 1 ? [proof.stock] : [])],
     namedTargets: series.templates.flatMap(template => [template.impact, ...Object.values(template.stages).map(stage => stage.impactOverride)]
       .flatMap(impact => Object.keys(impact?.stocks ?? {}))),
   }));

@@ -1201,9 +1201,28 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
   useEffect(() => chapterEdition ? undefined : startPush(game), [game]);
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
+  const settleOverCard = chapterEdition && !!card && !card.preview && card !== firstDayDinner;
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || exitConfirmOpen || eveningRequested || weekendOpen || raceOpen || shiftBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || exitConfirmOpen || eveningRequested || weekendOpen || raceOpen || shiftBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || (card && !settleOverCard) || settle || fork || askNotify || cardPv || join) return;
+    const priorBankruptcy = unreadBankruptcyClose(game, t);
+    const showSettlement = () => {
+      const record = priorBankruptcy ?? dueSettlement(game, t, crossedSettlement.current);
+      if (!record) return false;
+      if (!priorBankruptcy || record.day === crossedSettlement.current?.day) crossedSettlement.current = undefined;
+      if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setSettle(record);
+      return true;
+    };
+    // 저녁 생활 카드가 열린 채 20시가 되면 시계는 그대로 가고, 결산을 카드 위에 띄운다(UI 2, 2026-12-25).
+    // 카드는 고른 상태 그대로 뒤에 남고, 결산을 닫으면 같은 카드와 초점으로 돌아온다. 카드를 저장하는 중이면 끝난 뒤에 띄운다.
+    if (card) {
+      const deadline = game.life?.deadline;
+      if (deciding.current || decidingStory.current || placingOrder.current || ordering || !deadline ||
+        note || settings || fw || chapterPanel || ffShow || compareTime(now(game), deadline) >= 0) return;
+      showSettlement();
+      return;
+    }
     // Reopen articles from older saves until dismissed, even after a reload.
     const arrival = game.dailyArrival;
     if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
@@ -1297,15 +1316,6 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       });
       return;
     }
-    const priorBankruptcy = unreadBankruptcyClose(game, t);
-    const showSettlement = () => {
-      const record = priorBankruptcy ?? dueSettlement(game, t, crossedSettlement.current);
-      if (!record) return false;
-      if (!priorBankruptcy || record.day === crossedSettlement.current?.day) crossedSettlement.current = undefined;
-      if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setSettle(record);
-      return true;
-    };
     const showNews = () => {
       const first = readyNews[0];
       if (!first) return false;
@@ -2358,7 +2368,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const scene = sceneControls.current;
       if (!scene) return;
       if (card) {
-        scene.querySelector<HTMLElement>('.life .card-modal')?.focus({ preventScroll: true });
+        // 결산 전에 카드 안에서 누르던 자리로 돌아간다. 없으면 카드 창으로
+        const modal = scene.querySelector<HTMLElement>('.life .card-modal');
+        (previous?.isConnected && modal?.contains(previous) ? previous : modal)?.focus({ preventScroll: true });
         return;
       }
       sleepButton.current?.focus({ preventScroll: true });

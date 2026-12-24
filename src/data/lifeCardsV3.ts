@@ -492,7 +492,7 @@ const FROM_35: LifeCardV3[] = [
     ages: [35, 45],
     tone: 'warm',
     once: 'life',
-    follows: { card: 'new-hire-mistake', choice: 1, span: 'chapter', minDays: 3, maxDays: 30 },
+    follows: { card: 'new-hire-mistake', choice: 1, span: 'chapter', minDays: 3, maxDays: 15 },
     draw: '사무실 책상 위의 작은 비타민 음료 한 병과 접힌 쪽지',
   },
   {

@@ -74,7 +74,7 @@
 | `car: 'before'` | 앞선 나이에 이미 산 차 | 없음. 나이를 넘길 때 `day`를 새 시작일로 덮어쓴다(683행) | 넘겨받은 갈림길에 표시를 남긴다. 같은 나이에 산 차에 정기 검사가 오지 않게 한다 |
 | `partner: 'dating'` | 지금 만나는 사람이 있음 | 이야기 사실들([`romanceStoryCopy.ts`](../../../src/data/romanceStoryCopy.ts) 11, 31~32행)과 소개팅 연애 상태. [`canStartRelationship`](../../../src/engine/romanceRelationships.ts) 16~20행이 같은 값을 쓴다 | "지금 사귀는 중"을 한 값으로 돌려주는 함수를 만든다. 헤어진 기록(`running-reconnect:end`, `blind-date-april-end`, 새 이야기의 `returned-confess:break`, `returned-rain-partner:let`)이 있으면 꺼진다. 45세 4월에 관계를 마친 판에 6월의 기념일 알림이 오면 안 된다 |
 | `tenure: 'sinceChapterStart'` | 이 나이를 시작할 때부터 다닌 직장 | `a.employment`와 `carryEmployment` ([`employment.ts`](../../../src/engine/employment.ts) 458행) | 이 나이에 새로 들어간 직장이면 뜨지 않게 한다. 지난해 연차 수당이 새 직장에서 나오지 않게 하는 조건이다 |
-| `art` | 빌려 쓰는 수채화 | [`LifeCard.tsx`](../../../src/ui/LifeCard.tsx) 51행은 `lifeIllustrations[card.id]`로 찾는다 | 지금은 읽지 않는다. 새 카드는 `pic`으로 나온다(메인 결정). 나중에 쓸 때는 `art.scene`으로 찾게 하거나 [`lifeIllustrations.ts`](../../../src/data/lifeIllustrations.ts)에 카드 id를 더한다 |
+| `art` | 빌려 쓰는 수채화 | [`LifeCard.tsx`](../../../src/ui/LifeCard.tsx) 51행은 `lifeIllustrations[card.id]`로 찾는다 | `art`가 있는 24장은 `art.scene`의 수채화로, 없는 카드는 `pic` 도트로 나오게 한다(메인 결정) |
 | `tone`, `draw` | 색 분류, 나중에 그릴 그림 | 문서용 | 엔진은 읽지 않는다 |
 
 연결할 때 함께 정할 것
@@ -83,7 +83,7 @@
 2. **뒤 카드는 창 안에서 꼭 뜬다.** 뒤 카드의 `weight`는 4~5로 두었다. 그래도 운에 맡기면 빠질 수 있다. 권장: 창의 마지막 카드 칸에서는 뒤 카드를 먼저 뽑는다. 창은 글에 적힌 기간에 맞춰 좁혔다(`gym-text` 14일, `new-hire-cat` 13일, `new-washer-song`·`implant-done` 16일, `guitar-f-chord` 18일, `robot-fridge` 6일). 5거래일 묶음마다 한 장이면 9거래일 이상인 창에는 묶음 하나가 통째로 들어가 칸이 하나는 생긴다. **`robot-fridge`의 창은 6거래일이라 카드 날이 창 밖에 잡힐 수 있다.** 뒤 카드의 창이 열려 있는 묶음은 카드 날을 창 안에서 잡는다.
 3. **뒤 카드가 겹칠 때.** 같은 칸에 뒤 카드가 둘이면 창이 먼저 끝나는 쪽을 먼저 띄운다.
 4. **돈이 모자랄 때.** 큰 금액 선택지(`molar-crack` −130만, `fridge-quiet` −90만, `washer-broke` −70만, `travel-fund` −50만)는 모두 싼 선택지가 함께 있다. 확인 카드 `molar-again` −150만은 피할 수 없다. 현금이 모자랄 때의 처리는 기존 생활 카드와 같게 한다.
-5. **수채화 검사.** [`content.test.ts`](../../../src/data/content.test.ts) 55행은 `LIFE_CARDS`의 모든 카드에 수채화와 대체 글을 요구한다. 새 카드는 지금 도트 그림(`pic`)으로 나온다(메인 결정). 새 카드를 다른 목록으로 두어 이 검사에 걸리지 않게 한다.
+5. **수채화 검사.** [`content.test.ts`](../../../src/data/content.test.ts) 55행은 `LIFE_CARDS`의 모든 카드에 수채화와 대체 글을 요구한다. 이 검사는 그대로 둔다. 새 카드는 다른 목록이므로 따로 검사한다: `art`와 `draw` 가운데 하나는 있어야 하고, `art.scene`은 실제 파일이어야 하며 대체 글이 있어야 한다.
 6. **서버 재생.** 카드 추첨이 [서버 재생](../../../server/src/verifiedLife.ts)에 쓰이면 새 조건을 같은 판으로 넣는다. 추첨 순서가 바뀌므로 진행 중인 저장의 처리도 정한다.
 7. **글자 수 검사.** 새 카드를 연결하면 [`content.test.ts`](../../../src/data/content.test.ts) 68~72행의 폭 검사에 `LIFE_CARDS_V3`을 더한다. 지금은 같은 계산으로 모두 통과한다.
 
@@ -128,7 +128,7 @@
 | `father-emoji` | 아빠의 첫 이모티콘 | 35 | 따뜻한 | 없음 | 평생 한 번 | 0 / 0 | `father-new-phone` 어느 쪽이든, 10~60거래일 뒤 |
 | `robot-delivery` | 배달 로봇의 한계 | 35 | 웃긴 | 없음 | 나이마다 한 번 | 0 / 0 |  |
 | `new-hire-mistake` | 신입의 전체 메일 | 35·45 | 따뜻한 | 재직 중 | 평생 한 번 | 0 / 0 |  |
-| `new-hire-thanks` | 책상 위의 음료수 | 35·45 | 따뜻한 | 재직 중 | 평생 한 번 | 0 / 0 | `new-hire-mistake` 2번, 3~30거래일 뒤 |
+| `new-hire-thanks` | 책상 위의 음료수 | 35·45 | 따뜻한 | 재직 중 | 평생 한 번 | 0 / 0 | `new-hire-mistake` 2번, 3~15거래일 뒤 |
 | `new-hire-cat` | 이달의 인기 글 | 35·45 | 웃긴 | 재직 중 | 평생 한 번 | 0 / 0 | `new-hire-mistake` 1번, 3~15거래일 뒤 |
 | `travel-fund` | 친구들의 여행 계 | 35 | 돈 | 없음 | 평생 한 번 | −50만 / 0 |  |
 | `insurance-refund` | 더 낸 보험료 | 35·45·55 | 돈 | 없음 | 평생 한 번 | +27만 |  |
@@ -233,7 +233,7 @@
 6. 35세 「아빠의 새 전화기」 `father-new-phone`
   - 어느 쪽을 골라도 → 35세 「아빠의 첫 이모티콘」 `father-emoji` (10~60거래일 뒤)
 7. 35세 「신입의 전체 메일」 `new-hire-mistake`
-  - 「한마디 한다」 → 35세 「책상 위의 음료수」 `new-hire-thanks` (3~30거래일 뒤)
+  - 「한마디 한다」 → 35세 「책상 위의 음료수」 `new-hire-thanks` (3~15거래일 뒤)
   - 「모른 척한다」 → 35세 「이달의 인기 글」 `new-hire-cat` (3~15거래일 뒤)
 8. 35세 「흰머리 한 가닥」 `gray-hair`
   - 어느 쪽을 골라도 → 45세 「흰머리의 세력」 `hair-dye` (나이를 넘어)
@@ -333,7 +333,7 @@
 
 ## 그림
 
-그림은 만들지 않았다. **새 카드는 지금 도트 그림(`pic`)으로 나온다. 그림은 나중에 다른 곳에서 만든다(메인 결정).** 아래 두 목록은 그때 쓸 자료다. 지금 있는 수채화 가운데 장면이 맞는 것(`art`)과 새로 그릴 장면(`draw`)을 데이터에 적어 두었다.
+그림은 만들지 않았다. **장면이 맞는 수채화가 있는 24장은 그 그림을 빌려 쓰고, 나머지는 원화가 올 때까지 도트 그림(`pic`)으로 나온다. 새 원화는 Codex에서 만든다(메인 결정).** 지금 있는 수채화 가운데 장면이 맞는 것(`art`)과 새로 그릴 장면(`draw`)을 데이터에 적어 두었다.
 
 ### 빌려 쓰는 수채화 (24장)
 

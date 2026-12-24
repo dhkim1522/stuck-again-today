@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eventArtFor } from '../data/eventArt.ts';
 import { lifeMarkets } from '../data/lifeMarkets.ts';
-import { inChapterBreakingQueue, nextChapterBreakingAt } from '../ui/chapterBreaking.ts';
 import { detailedNewsAffectsStock } from '../ui/newsImpact.ts';
 import { chapterDeadline } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
@@ -10,6 +9,8 @@ import { todayConditions } from './conditions.ts';
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
 const { newsBetween, recentNews } = await import('../ui/news.ts');
+const { newGame } = await import('../ui/game.ts');
+const { inChapterBreakingQueue, nextChapterBreakingAt } = await import('../ui/chapterBreaking.ts');
 
 const chapters = lifeMarkets.map(market => openChapterMarket(market));
 const worlds = chapters.map(chapter => chapter.world);
@@ -33,7 +34,8 @@ function checkStages(chapter: number, template: string, stages: readonly StageTi
     const published = newsBetween(before, at, world);
     expect(published).toContainEqual(entry);
     expect(recentNews(before, 1, world).flatMap(group => group.items).some(entry => entry.item.id === item.id)).toBe(false);
-    const queue = { world, seen: [], breaking: { day, minute: 7 * 60, ids: ['earlier-news'] } };
+    const { account } = newGame('검수', lifeMarkets[chapter]!.entryDate, world);
+    const queue = { account, world, seen: [], breaking: { day, minute: 7 * 60, ids: ['earlier-news'] } };
     expect(nextChapterBreakingAt(queue, day)).toBe(at.minute);
     expect(published.filter(entry => inChapterBreakingQueue(queue, entry, at))).toEqual([entry]);
     expect(todayConditions(world, at).events.ongoing.some(story => story.story === item.story))

@@ -14,13 +14,15 @@ interface ChapterPopupState {
   paused: boolean;
   ordering: boolean;
   urgentStory: boolean;
+  /** 첫날 저녁 약속처럼 첫날 안내로 정해 둔 카드가 지금 열 차례다. 같은 때 온 속보보다 먼저 연다. */
+  firstDayCard?: boolean;
 }
 
 /** 호출부는 후보를 실제로 열 수 있을 때까지 순서대로 시도한다. */
 export function scheduledPopupOrder(chapter?: ChapterPopupState): readonly ScheduledPopup[] {
   if (!chapter) return ['story', 'life', 'news', 'settlement'];
   if (chapter.paused) return [];
-  if (!chapter.ordering) return ['settlement', 'story', 'news', 'life'];
+  if (!chapter.ordering) return chapter.firstDayCard ? ['settlement', 'story', 'life', 'news'] : ['settlement', 'story', 'news', 'life'];
   // 주문 중 첫 속보 시도가 현재 시각 검사를 통과하지 못하면 기존처럼 한 번 더 확인한다.
   return chapter.urgentStory ? ['story', 'news', 'story', 'news'] : ['news', 'story', 'news'];
 }

@@ -367,7 +367,8 @@ try {
   const savedOnExit = await page.eval(slot());
   assert.ok(savedOnExit.revision > committed.revision, '로비에 도착하기 전에 새 기록을 저장함');
   assert.equal(await page.eval(`${select('.lobby-save strong')}.textContent`), fixture.play.name);
-  assert.equal(await page.eval(`${select('.lobby-save span')}.textContent`), dayOfOrder);
+  // 장면 시계는 '1월 12일 월', 로비 저장 줄은 '1월 12일(월)'로 같은 날을 쓴다.
+  assert.equal(await page.eval(`${select('.lobby-save span')}.textContent`), dayOfOrder.replace(/ (.)$/, '($1)'));
   await resume();
   await waitForMinute(item.minute);
   assert.equal(await page.eval(clockDate), dayOfOrder, '이어하기 뒤 HUD의 같은 날짜 및 시각');

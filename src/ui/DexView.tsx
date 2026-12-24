@@ -189,7 +189,7 @@ function SeenCell({ e, d, onOpen }: { e: EventTemplate; d: DexEntry; onOpen: () 
       <div className="txt">
         <span className="t9 nm dex-title">{name}</span>
         {stock && <span className="t9 ps nm">{stock}</span>}
-        <span className="t9 ps nm">{dateLabel(d.first).slice(0, -2)}</span>
+        <span className="t9 ps nm">{dateLabel(d.first).replace(/\(.\)$/, '')}</span>
       </div>
     </button>
   );

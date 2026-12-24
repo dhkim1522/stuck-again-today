@@ -49,7 +49,7 @@
   justify-content: center;
   gap: 20px;
   color: #fff;
-  font-size: 14px;
+  font-size: var(--reading-item);
   text-shadow: 0 2px 8px #000;
 }
 .chapter-interlude-controls button {

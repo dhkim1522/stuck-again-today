@@ -57,14 +57,35 @@ export function gameCalendarDate(calendar: Calendar, { day, minute }: GameTime):
   return calendarDateTime(calendar.dateOf(day), minute).date;
 }
 
-/** '2026-11-16' → '11월 16일 월' */
+/** '2026-11-16' → '11월 16일(월)'. 창과 문장에 쓴다. */
 export function dateLabel(date: string): string {
+  const [, m, d] = date.split('-').map(Number) as [number, number, number];
+  return `${m}월 ${d}일(${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]})`;
+}
+
+/** '2026-11-16' → '11월 16일 월'. 장면 위 시계에만 쓴다. */
+export function clockDateLabel(date: string): string {
   const [, m, d] = date.split('-').map(Number) as [number, number, number];
   return `${m}월 ${d}일 ${WEEKDAY_NAMES[weekday(dateToEpochDay(date))]}`;
 }
 
+/**
+ * 선택지의 금액. 50000 → '5만 원', 28000 → '28,000원'. 잔액·결산·영수증은 won으로 전체 숫자를 쓴다.
+ * 함께 놓이는 금액(together) 가운데 하나라도 만 원으로 나누어지지 않으면 모두 전체 숫자로 쓴다.
+ */
+export function choiceWon(amount: number, together: readonly number[] = [amount]): string {
+  const r = Math.abs(Math.round(amount));
+  return r !== 0 && together.every(value => Math.round(value) % 10_000 === 0) ? `${won(r / 10_000)}만 원` : `${won(r)}원`;
+}
+
+/** 선택지의 금액에 부호를 붙인다. -50000 → '-5만 원' */
+export function signedChoiceWon(amount: number, together: readonly number[] = [amount]): string {
+  const r = Math.round(amount);
+  return `${r > 0 ? '+' : r < 0 ? '-' : ''}${choiceWon(r, together)}`;
+}
+
 export function appointmentSkipLabel({ date, title, minute }: { date: string; title: string; minute?: number }, today: string): string {
   if (minute === undefined) return `주말 · ${title}`;
-  const day = date === today ? '오늘' : `${dateLabel(date)}요일`;
+  const day = date === today ? '오늘' : dateLabel(date);
   return `${day} ${formatMinute(minute)} · ${title}`;
 }

@@ -78,7 +78,7 @@ import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
-import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
+import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
@@ -1592,7 +1592,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     opt: moment && rule?.moment ? storyPropOptions(game, t, moment, sceneName) : undefined,
     homeScene,
     clock: formatMinute(t.minute),
-    place: `${dateLabel(chapterDate ?? cond.date)} · ${place}`,
+    place: `${clockDateLabel(chapterDate ?? cond.date)} · ${place}`,
     anim,
     ff: ffShow,
   };
@@ -1641,7 +1641,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (!chapterDate || anim || choice || ffShow) return;
     // Keep the HUD in sync with the schedule even between canvas frames.
     if (clockRef.current) clockRef.current.textContent = formatMinute(t.minute);
-    if (dateRef.current) dateRef.current.textContent = dateLabel(chapterDate);
+    if (dateRef.current) dateRef.current.textContent = clockDateLabel(chapterDate);
   }, [chapterDate, t.minute, anim, choice, ffShow, raceOpen]);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
@@ -1705,7 +1705,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       } else if (u < 3.0) {
         name = w.commute;
         opt = undefined;
-        placeText = `${dateLabel(a.fromDate)} · 출근길`;
+        placeText = `${clockDateLabel(a.fromDate)} · 출근길`;
         const f = u < 0.9 ? 0 : u > 2.6 ? 1 : (u - 0.9) / 1.7;
         clock = formatMinute(a.fromMinute + Math.round(f * (TIME.preOpen - a.fromMinute)));
         ff = u >= 0.9 && u <= 2.8;
@@ -1722,7 +1722,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const m = Math.min(wake, a.fromMinute + Math.round((f * (wake - a.fromMinute)) / 10) * 10);
       if (u < 7) {
         clock = formatMinute(m);
-        placeText = `${dateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
+        placeText = `${clockDateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
         if (chapterEdition) animatedDate = m === wake || a.fromDate === a.toDate
           ? a.toDate : calendarDateTime(a.fromDate, m).date;
       }
@@ -1750,7 +1750,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     const dot = placeText.indexOf(' · ');
     placeRef.current!.textContent = L.ff && !a ? '▶▶' : dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
     placeRef.current!.classList.toggle('ffing', !!L.ff && !a);
-    dateRef.current!.textContent = animatedDate ? dateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
+    dateRef.current!.textContent = animatedDate ? clockDateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
     return { name, opt };
@@ -2713,10 +2713,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           }} />
       )}
       {activeSideJob && game.commands && <ShiftScene key={activeSideJob.kind} active={activeSideJob} kind={activeSideJob.kind}
-        rain={cond.weather === 'rain'} date={dateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
+        rain={cond.weather === 'rain'} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
         playStartSound={startedSideJob.current} onCheckpoint={game.commands.checkpointSideJob} onClockOut={finishActiveSideJob} />}
       {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
-        date={dateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
+        date={clockDateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
           minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}

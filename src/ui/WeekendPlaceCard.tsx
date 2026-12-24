@@ -9,7 +9,7 @@ import { Icon } from './art.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
 import { devFlags } from './game.ts';
-import { won } from './format.ts';
+import { choiceWon } from './format.ts';
 import { ActionButton, Panel, PanelHeader } from './UiChrome.tsx';
 import './weekend-place.css';
 
@@ -33,7 +33,7 @@ function WeekendPlaceButton({ place, art, details, raceEntry = false, disabled, 
         <span className="t9 sub">{description}</span>
         {details && (
           <>
-            <span className="t9 sub">{details.cost ? `${won(details.cost)}원` : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
+            <span className="t9 sub">{details.cost ? choiceWon(details.cost) : '무료'}{details.minutes > 0 && <> · <ChoiceDuration minutes={details.minutes} /></>}</span>
             {!details.affordable && <span className="t9 warn-t">현금이 부족해요</span>}
           </>
         )}

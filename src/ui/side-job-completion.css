@@ -73,7 +73,6 @@
 #stage .side-job-completion > button {
   width: 100%;
   height: auto;
-  min-height: max(var(--ui-touch), calc(55px * var(--completion-scale)));
   padding: calc(6px * var(--completion-scale)) calc(10px * var(--completion-scale));
   border: 2px solid #ffe5ae;
   border-radius: 0;

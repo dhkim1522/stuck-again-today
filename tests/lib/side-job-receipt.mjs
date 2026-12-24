@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkActionHeights } from './ui-layout.mjs';
 import { readFile } from 'node:fs/promises';
 
 const jobs = {
@@ -73,6 +74,7 @@ export async function checkSideJobReceipt(browser, kind, { amount, minute }, min
   assert.ok(receipt.fits, kind + ' 화면과 완료 창의 내용이 모두 보임');
   assert.ok(receipt.oneLine, kind + ' 일한 시간과 종료 시각이 한 줄에 보임');
   await checkSideJobIcon(browser, selector + ' .side-job-icon', kind);
+  await checkActionHeights(browser, kind + ' 정산 확인', selector + ' > button');
 }
 
 function inspectReceipt(selector) {

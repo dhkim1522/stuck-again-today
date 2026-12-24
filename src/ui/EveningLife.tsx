@@ -14,7 +14,7 @@ import { Icon } from './art.tsx';
 import { BackButton } from './BackButton.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
-import { won } from './format.ts';
+import { choiceWon } from './format.ts';
 import { usePanelSound } from './panelSound.ts';
 import { activityDuration, SideJobIcon } from './SideJobCompletion.tsx';
 import { ActionButton, EmptyState, IconButton, Panel, TabBar, TabButton } from './UiChrome.tsx';
@@ -29,7 +29,7 @@ const tabs = [
 ] as const;
 type EveningTab = typeof tabs[number]['id'];
 
-const hourlyPay = `${won(SIDE_JOB_WAGES.hourlyPay)}원`;
+const hourlyPay = choiceWon(SIDE_JOB_WAGES.hourlyPay);
 const activities = {
   shopShift: {
     title: RECOVERY_COPY.shopShift.title,
@@ -40,7 +40,7 @@ const activities = {
     title: RECOVERY_COPY.budgetWeek.title,
     tab: 'savings',
     minutes: RECOVERY.budgetMinutes,
-    effect: `하루 ${won(RECOVERY.dailySaving / 10_000)}만 원 절약`,
+    effect: `하루 ${choiceWon(RECOVERY.dailySaving)} 절약`,
     start: RECOVERY_COPY.budgetWeek.start,
   },
   overtime: {
@@ -88,9 +88,9 @@ function ActivityDetail({ action, time, planStart }: { action: EveningAction; ti
     </div>
     <dl className="evening-life-facts">
       <div><dt>시간</dt><dd>{formatMinute(time.minute)} → {endsAt}</dd></div>
-      {!overtime && <div><dt>{saving ? '하루 절약액' : '시급'}</dt><dd>{saving ? `${won(RECOVERY.dailySaving)}원` : hourlyPay}</dd></div>}
+      {!overtime && <div><dt>{saving ? '하루 절약액' : '시급'}</dt><dd>{saving ? choiceWon(RECOVERY.dailySaving) : hourlyPay}</dd></div>}
       {saving && <>
-        <div><dt>{RECOVERY.budgetDays}일간 절약액</dt><dd>{won(RECOVERY.budgetDays * RECOVERY.dailySaving)}원</dd></div>
+        <div><dt>{RECOVERY.budgetDays}일간 절약액</dt><dd>{choiceWon(RECOVERY.budgetDays * RECOVERY.dailySaving)}</dd></div>
         <div><dt>주말 경마</dt><dd>{RECOVERY_COPY.budgetWeek.racePreview}</dd></div>
       </>}
     </dl>

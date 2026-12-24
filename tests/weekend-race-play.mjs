@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { observeAudio } from './lib/audio.mjs';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkActionHeights } from './lib/ui-layout.mjs';
 import { effects, musicOscillators, placeAudio, raceMusic } from './lib/place-audio.mjs';
 
 const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
@@ -55,9 +56,13 @@ try {
   const audioEvidence = {};
   const normal = await start(url, 'race-ticket');
   await press('잠자기');
+  await waitFor(`!!document.querySelector('.weekend-place-actions .btn')`, '주말 카드');
+  await checkActionHeights(browser, '390 주말 카드', '.weekend-place-modal .weekend-place-actions .btn');
+  await browser.shot(resolve(shots, 'weekend-card-390.png'));
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '출전표 열기');
   await waitForRaceArt();
+  await checkActionHeights(browser, '390 출전표', `${race} .weekend-race-controls .btn`);
   await checkBackButton();
   const [firstRace] = await audio.hear({ ...raceMusic, scene: 'entries' }, 0, '출전표에서 경마장 배경음');
   await audio.hear({ ...effects.raceCrowd, scene: 'entries' }, 0, '출전표 입장 관중음');
@@ -76,6 +81,7 @@ try {
   await audio.count(effects.raceCrowd, reentryMark, 1, '다시 입장할 때 관중음 한 번');
   await press('푸른별', race, true);
   await press('금액 정하기', race);
+  await checkActionHeights(browser, '390 베팅 금액', `${race} .weekend-race-controls .btn`);
   const [stakeMusic] = await audio.hear({ ...musicOscillators, scene: 'stake' }, reentryMark, '베팅 금액 선택 중에도 배경음 진행');
   assert.equal(stakeMusic.bus, returnRace.bus, '출전표에서 금액을 정할 때 같은 곡이 이어짐');
   await press('5,000원', race);
@@ -140,6 +146,7 @@ try {
   await press('경마장 가기', '.weekend-places', true);
   await press('관전만 하기', race);
   await waitFor(`!!document.querySelector('${race}[data-phase="running"]')`, '결과 바로 보기 전 경주 시작');
+  await checkActionHeights(browser, '390 경주 중', `${race} .weekend-race-controls .btn`);
   await press('결과 바로 보기', race);
   await waitFor(`!!document.querySelector('${receipt}')`, '결과 바로 보기 뒤 경마 정산');
   assert.equal(await resultCues(), 1, '경주를 건너뛰면 기존 정산 효과음 한 번');
@@ -151,9 +158,13 @@ try {
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const lowCash = await start(url, 'race-watch', 3_000);
   await press('잠자기');
+  await waitFor(`!!document.querySelector('.weekend-place-actions .btn')`, '320px 주말 카드');
+  await checkActionHeights(browser, '320 주말 카드', '.weekend-place-modal .weekend-place-actions .btn');
+  await browser.shot(resolve(shots, 'weekend-card-320.png'));
   await press('경마장 가기', '.weekend-places', true);
   await waitFor(`!!document.querySelector('${race}[data-phase="entries"]')`, '320px 관전 진입');
   await waitForRaceArt();
+  await checkActionHeights(browser, '320 출전표', `${race} .weekend-race-controls .btn`);
   await checkBackButton();
   assert.equal(await browser.eval(`document.querySelector('${race} .weekend-race-notice')?.textContent`), '베팅할 현금이 부족해요.');
   assert.equal(await browser.eval('document.documentElement.scrollWidth'), 320);
@@ -290,9 +301,10 @@ async function checkConfirmation() {
     const { paddingLeft, paddingRight } = getComputedStyle(row);
     const scale = row.getBoundingClientRect().width / row.offsetWidth;
     const contentWidth = (row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)) * scale;
-    return { width: box.width, height: box.height, contentWidth };
+    return { width: box.width, height: box.height, designHeight: button.offsetHeight, contentWidth };
   })()`);
-  assert.ok(size.height >= 44 && Math.abs(size.contentWidth - size.width) <= 1, JSON.stringify(size));
+  // 창의 주 버튼은 배율을 뺀 디자인 높이 52다.
+  assert.ok(size.designHeight >= 52 && Math.abs(size.contentWidth - size.width) <= 1, JSON.stringify(size));
 }
 
 async function waitForMorningScene() {

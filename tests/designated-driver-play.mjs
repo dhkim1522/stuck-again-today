@@ -337,7 +337,7 @@ async function startDrive({ minute }, size) {
   await press('생활하기');
   const offerText = await present(driveCard);
   assert.match(offerText, /대리운전/);
-  assert.match(offerText, /자정까지 · 시급 20,000원/);
+  assert.match(offerText, /자정까지 · 시급 2만 원/);
   await checkSideJobIcon(browser, driveCard + ' .evening-life-icon', kind);
   assert.equal(await browser.eval(`document.querySelector('${evening} [aria-selected="true"]')?.innerText.trim()`), '오늘');
   if (size) await browser.shot(resolve(shots, 'offer-' + size + '.png'));
@@ -348,7 +348,7 @@ async function startDrive({ minute }, size) {
   await press('대리운전', evening);
   const details = await present(detail);
   assert.match(details, new RegExp(`${clockText(minute)}\\s*→\\s*자정`));
-  assert.match(details, /시급[\s\S]*20,000원/);
+  assert.match(details, /시급[\s\S]*2만 원/);
   await checkSideJobIcon(browser, detail + ' .evening-life-icon', kind);
   if (size) await browser.shot(resolve(shots, 'offer-detail-' + size + '.png'));
   await press('대리운전 한 건', detail);

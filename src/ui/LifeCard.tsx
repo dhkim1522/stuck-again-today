@@ -8,7 +8,7 @@ import { lifeIllustrations } from '../data/lifeIllustrations.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import { chapterEdition } from '../edition.ts';
 import { cardText, type CardShown } from '../engine/player.ts';
-import { signedWon, tone } from './format.ts';
+import { signedChoiceWon, signedWon, tone } from './format.ts';
 import { ChoiceDuration, durationPlacement } from './ChoiceDuration.tsx';
 import { devFlags } from './game.ts';
 import { LifeChoiceActions } from './LifeChoiceActions.tsx';
@@ -72,7 +72,7 @@ export function LifeCardModal({
       label: choice.label,
       minutes: duration.perChoice ? choice.minutes : undefined,
       detail: showCosts && !/^[\d,]+(?:만)?\s*원$/.test(choice.label)
-        ? signedWon(choice.cash)
+        ? signedChoiceWon(choice.cash, card.choices!.map(other => other.cash))
         : undefined,
       detailTone: tone(choice.cash) || 'sub',
       onClick: () => choose(i as 0 | 1),

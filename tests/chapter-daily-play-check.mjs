@@ -29,6 +29,8 @@ const settlement = '.settle-modal';
 const musicNotes = 'audioNotes.filter(n => n.kind === "music")';
 // 새 판 시장 시드의 바이트. 5는 첫날 09:52 소문 기사(속보음 rumor)가 장중 단독 종목 기사이고 일정이 없는 판이다. DAILY_SEED로 바꿔 본다.
 const SEED_BYTE = Number(process.env.DAILY_SEED ?? 5);
+// 속보음의 첫 음(소음 제외). 효과음 데이터(src/data/sounds.ts)가 바뀌면 이 표도 함께 고쳐야 통과한다.
+const NEWS_TONES = { rumor: { freq: 294, wave: 'square' }, official: { freq: 880, wave: 'square' }, breaking: { freq: 784, wave: 'square' } };
 const effectCount = (frequency, wave) => `audioNotes.filter(n => n.kind === "effect" && n.rate === ${frequency} && n.wave === ${JSON.stringify(wave)}).length`;
 
 function progressSlot(fixture) {
@@ -248,6 +250,8 @@ try {
       preOpen: TIME.preOpen, dinnerMinute: COWORKER_DINNER_MINUTE, settleMinute: TIME.afterClose };
   })()`);
   assert.equal(fixture.verification, undefined, '브라우저 로컬 저장에 검증 서버 토큰이 없음');
+  if (process.env.DAILY_SEED === undefined) assert.equal(cue, 'rumor', '기본 시드 5의 장중 기사는 소문 속보음');
+  assert.deepEqual({ freq: tone.freq, wave: tone.wave }, NEWS_TONES[cue], `${cue} 속보음의 첫 음`);
   await page.goto(site, 150);
   await source.close();
   source = undefined;
@@ -322,8 +326,8 @@ try {
   await checkHudLayout(320);
   await capture('office-320');
   await resize(390, 844);
-  // 기사 종류별 속보음은 효과음 데이터(src/data/sounds.ts)의 첫 음으로 센다.
-  const newsCues = effectCount(tone.freq, tone.wave);
+  // 기사 종류별 속보음은 위 표(NEWS_TONES)의 첫 음으로 센다. 실제로 울린 음이 표와 다르면 실패한다.
+  const newsCues = effectCount(NEWS_TONES[cue].freq, NEWS_TONES[cue].wave);
   const newsCuesBefore = await page.eval(newsCues);
   await advance(1, msPerMinute);
   await waitFor(`${select(breaking + ' .hd')}?.textContent === ${JSON.stringify(item.title)}`, '공개 시각에 속보 표시');

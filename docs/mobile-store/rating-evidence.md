@@ -32,3 +32,21 @@
 
 - Google Play 한국 배포 안내는 모의 도박 요소가 있는 게임에 게임위 등급분류 증명을 요구한다. 제출할 기능 기준으로 신청 경로를 확인하고 번호를 등록 자료에 연결한다. [Google Play 한국 배포 기준](https://support.google.com/googleplay/android-developer/answer/6223646)
 - App Store Connect에 가상 베팅과 배당을 실제 등장 빈도에 맞게 기입한다. 모의 도박이 빈번하거나 강한 수준으로 분류되는 등 한국 등급분류번호 적용 조건을 확인한다. [Apple 한국 연령 등급 기준](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) · [등급분류번호 조건](https://developer.apple.com/help/app-store-connect/reference/app-information/app-and-compliance-information)
+
+## 이야기와 놀이의 수위
+
+2026-12-24에 Apple의 연령 등급 표를 확인했다. 스토어가 `드묾`과 `잦음`을 나누는 횟수는 공개하지 않으므로, 아래 판단은 제출 때 설문과 심사 결과로 다시 확인한다.
+
+| 요소 | 한국 App Store 등급 표 | 이 게임의 선 |
+|---|---|---|
+| 암시적·성숙한 주제 (Mature or Suggestive Themes) | 드묾·잦음 모두 12+ | 질투, 배신, 다음 날 아침으로 넘어가는 암시 |
+| 노골적이지 않은 성적 내용 (Sexual Content or Nudity) | 드묾 12+, 잦음 19+ | 가벼운 입맞춤까지. 노출과 성적 대사는 쓰지 않는다 |
+| 모의 도박 (Simulated Gambling) | 드묾 12+, 잦음은 등급분류번호가 있어야 한국 배포 | 경마는 한 주말 한 번. 새 놀이에 배당과 판돈을 두지 않는다 |
+| 음주·흡연 | 드묾 12+, 잦음 19+ | 배경 소품으로 드물게 |
+
+- 연애 수위보다 모의 도박의 빈도가 등급에 더 큰 변수다. 경마 횟수나 베팅 놀이를 늘리려면 구현 전에 등급 영향을 먼저 확인한다.
+- Apple은 노골적인 성적 묘사를 금지한다(심사 지침 1.1.4). Google Play도 성적 만족을 위한 콘텐츠와 성적으로 암시하는 자세를 금지한다. 앱 설명에 성인용 키워드를 쓰는 것도 규정 위반이 될 수 있다.
+- 내용이 달라지면 두 스토어의 등급 설문을 다시 작성한다.
+- 국내 등급분류의 연애·경마 세부 판단은 확인하지 못했다. 등급분류를 신청할 때 해당 기관에 문의한다.
+
+[Apple 연령 등급](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) · [Apple 심사 지침](https://developer.apple.com/app-store/review/guidelines/) · [Google Play 부적절한 콘텐츠](https://support.google.com/googleplay/android-developer/answer/9878810) · [글쓰기 기준](../../CONTENT_RULES.md#7-자극적인-이야기의-선-사용자-결정-2026-12-24)

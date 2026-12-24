@@ -12,7 +12,12 @@ import {
   FUNDING_LIFE_MARKET_SERIES_EVENTS, HEATWAVE_LIFE_MARKET_SERIES_EVENTS, LIFE_MARKET_SERIES_EVENTS, PACED_LIFE_MARKET_SERIES_EVENTS,
   PREVIOUS_LIFE_MARKET_SERIES_EVENTS, RECOVERY_LIFE_MARKET_SERIES_EVENTS, type LifeMarketSeriesEvents,
 } from './lifeMarketSeriesEvents.ts';
+import { Calendar } from '../engine/calendar.ts';
+import { Rng } from '../engine/rng.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
+import { LIFE_V3_EVENT_SETS, LIFE_V3_YEARS, lifeV3Structure, PROOF_ROOM, PROOF_ROOM_CHARACTERS, PROOF_ROOM_ID, PROOF_ROOM_STAGES } from './lifeV3/rules.ts';
+import { COMPARISON_STOCK, SHAREHOLDER_STOCK } from './shareholderStory.ts';
+import { STOCKS } from './stocks.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from '../engine/checkpoints.ts';
 
 function withVersion({ seed, startDate, entryDate }: Omit<ChapterMarket, 'dataVersion'>, balanced = false): ChapterMarket {
@@ -97,8 +102,38 @@ export const lifeMarketSequences = [
   previousAiLifeMarkets, previousBalancedLifeMarkets, previousLifeMarkets,
 ];
 
-export const SEEDED_LIFE_MARKET_SEED = /^life-v([12]):([0-9a-f]{32}):([1-5])$/;
-type SeededMarketVersion = '1' | '2';
+export const SEEDED_LIFE_MARKET_SEED = /^life-v([123]):([0-9a-f]{32}):([1-5])$/;
+type SeededMarketVersion = '1' | '2' | '3';
+/** v3 시장의 구조 지문. 글을 고쳐도 바뀌지 않는다 */
+const LIFE_V3_STRUCTURE = [LIFE_V3_YEARS.map(({ id, weight }) => [id, weight]), LIFE_V3_EVENT_SETS.map(set => lifeV3Structure(set)), lifeV3Structure([PROOF_ROOM])];
+
+export interface ProofRoomEvent {
+  /** 1부터 센 장 번호 (2: 35세, 3: 45세) */
+  chapter: 2 | 3;
+  stock: string;
+  /** 단계별 기사 날짜와 주가 반영 시각. 마지막이 폭락이다 */
+  stages: { stage: typeof PROOF_ROOM_STAGES[number]['stage']; date: string; minute: number }[];
+}
+
+/** 판마다 35세나 45세 장에 한 번, 한 종목이 며칠 오르다가 무너진다. 시세는 이 이야기를 쓰는지와 상관없이 같다 */
+function planProofRoom(runSeed: string, chapters: readonly LifeMarketSeriesEvents[]): ProofRoomEvent {
+  const rng = Rng.of(runSeed, 'proof-room');
+  const index = rng.pick([1, 2] as const);
+  const series = chapters[index]!;
+  const { startDate, entryDate } = lifeMarketDates[index]!;
+  const calendar = new Calendar(startDate, [...HOLIDAYS, ...series.closures]);
+  const first = calendar.indexOf(entryDate) + rng.int(20, 200);
+  const reserved = new Set([SHAREHOLDER_STOCK, COMPARISON_STOCK,
+    ...series.schedule.flatMap(item => item.stock ? [item.stock] : []),
+    ...series.templates.flatMap(t => [t.impact, ...Object.values(t.stages).map(stage => stage.impactOverride)]).flatMap(impact => Object.keys(impact?.stocks ?? {})),
+  ]);
+  const characters: readonly string[] = PROOF_ROOM_CHARACTERS;
+  const stock = rng.pick(STOCKS.filter(s => characters.includes(s.character) && !reserved.has(s.id) && (!s.since || s.since <= startDate))).id;
+  return {
+    chapter: (index + 1) as 2 | 3, stock,
+    stages: PROOF_ROOM_STAGES.map(({ stage, minute }, n) => ({ stage, date: calendar.dateOf(first + n), minute })),
+  };
+}
 const seededCache = new Map<string, ReturnType<typeof seriesProfileFor>[]>();
 
 function seededProfiles(runSeed: string, version: SeededMarketVersion) {
@@ -109,14 +144,24 @@ function seededProfiles(runSeed: string, version: SeededMarketVersion) {
   if (cached) return cached;
 
   const chapters = planLifeRegimes(runSeed, lifeMarketDates);
+  const proof = version === '3' ? planProofRoom(runSeed, chapters) : undefined;
   const profiles = chapters.map((chapter, i) => {
     const { startDate, entryDate } = lifeMarketDates[i]!;
     const seed = key + ':' + (i + 1);
-    const events = { ...chapter, stockMoodHalfLife: RECOVERY_STOCK_MOOD_HALF_LIFE };
+    const withProof = proof?.chapter === i + 1 ? {
+      ...chapter,
+      templates: [...chapter.templates, PROOF_ROOM],
+      schedule: [...chapter.schedule, { date: proof.stages[0]!.date, minute: proof.stages[0]!.minute, template: PROOF_ROOM_ID, stock: proof.stock }],
+    } : chapter;
+    const events = { ...withProof, stockMoodHalfLife: RECOVERY_STOCK_MOOD_HALF_LIFE };
     // 재사용하는 시장 자료의 지문은 정적으로 계산되어 있다. 요청마다 전체 종목·기사 원문을 다시 해시하지 않는다.
-    const payload = JSON.stringify([seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, events, REGIME_TIMING, SEEDED_LAYER_INTERVAL,
-      ...(version === '2' ? [DELISTING_RULES] : []),
-    ]);
+    // v3는 기사 글을 뺀 구조만 지문에 넣는다. 글을 고쳐도 시작한 판이 그대로 이어진다.
+    const payload = JSON.stringify(version === '3'
+      ? [seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, { ...events, templates: lifeV3Structure(events.templates) },
+        REGIME_TIMING, SEEDED_LAYER_INTERVAL, DELISTING_RULES, LIFE_V3_STRUCTURE]
+      : [seed, entryDate, recoveryLifeMarkets[i]!.dataVersion, events, REGIME_TIMING, SEEDED_LAYER_INTERVAL,
+        ...(version === '2' ? [DELISTING_RULES] : []),
+      ]);
     const digest = [0, 1, 2, 3].map(n => hashKey(generator, n, payload).toString(16).padStart(8, '0')).join('');
     return { market: { seed, startDate, entryDate, dataVersion: generator + '-' + digest }, events };
   });
@@ -131,6 +176,27 @@ export function seededLifeMarkets(runSeed: string): ChapterMarket[] {
 
 export function seededLifeMarketsV2(runSeed: string): ChapterMarket[] {
   return seededProfiles(runSeed, '2').map(({ market }) => ({ ...market }));
+}
+
+export function seededLifeMarketsV3(runSeed: string): ChapterMarket[] {
+  return seededProfiles(runSeed, '3').map(({ market }) => ({ ...market }));
+}
+
+/** life-v3 판의 수익 인증방 사건. 종목과 단계별 날짜를 읽는다 */
+export function proofRoomEvent(runSeed: string): ProofRoomEvent {
+  if (!/^[0-9a-f]{32}$/.test(runSeed)) throw new RangeError('Invalid life market seed');
+  return planProofRoom(runSeed, planLifeRegimes(runSeed, lifeMarketDates));
+}
+
+/** 장 시드(life-v3:...:n)에서 그 판의 인증방 사건을 읽는다. v3가 아니면 없다 */
+export function proofRoomEventOf(seed: string): ProofRoomEvent | undefined {
+  const match = SEEDED_LIFE_MARKET_SEED.exec(seed);
+  if (match?.[1] === '3') return proofRoomEvent(match[2]!);
+}
+
+/** 시드에 적힌 시장 버전. 시드 생애 시장이 아니면 없다 */
+export function seededMarketVersion(seed: string): SeededMarketVersion | undefined {
+  return SEEDED_LIFE_MARKET_SEED.exec(seed)?.[1] as SeededMarketVersion | undefined;
 }
 
 function seededProfile(market: ChapterMarket) {

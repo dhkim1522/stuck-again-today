@@ -1,11 +1,12 @@
 import type { SectorId } from '../data/sectors.ts';
 import { REGIME_TIMING } from '../data/lifeRegimes.ts';
-import { EVENTS } from '../data/events.ts';
+import { EVENTS, type EventTemplate } from '../data/events.ts';
+import { lifeV3EventsFor } from '../data/lifeV3/rules.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { CHAPTER_VOLATILITY } from '../data/chapterVolatility.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarketSeriesEvents } from '../data/lifeMarkets.ts';
+import { lifeMarketSeriesEvents, seededMarketVersion } from '../data/lifeMarkets.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from './calendar.ts';
 import type { ChapterMarket, ChapterWorld } from './chapterProgress.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from './checkpoints.ts';
@@ -37,7 +38,7 @@ function resolveChapterMarket(market: ChapterMarket, holidays: typeof HOLIDAYS) 
   checkDate(startDate);
   checkDate(entryDate);
   const series = lifeMarketSeriesEvents(market);
-  const seeded = seed.startsWith('life-v1:') || seed.startsWith('life-v2:');
+  const seeded = !!seededMarketVersion(seed);
   if (seeded && (!series || (holidays !== HOLIDAYS && JSON.stringify(holidays) !== JSON.stringify(HOLIDAYS)))) {
     throw new Error('Chapter market data version mismatch');
   }
@@ -80,13 +81,17 @@ export function chapterMarketCalendar(market: ChapterMarket): Calendar {
   return resolveChapterMarket(market, HOLIDAYS).calendar;
 }
 
-/** 저장한 장의 설정과 현재 자료가 일치할 때만 거래에 쓸 세계를 연다. */
-export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, saved?: ChapterCheckpoints) {
+/**
+ * 저장한 장의 설정과 현재 자료가 일치할 때만 거래에 쓸 세계를 연다.
+ * baseTemplates는 v3 규칙 후보를 재는 측정 도구만 넘긴다. 게임은 시장 버전의 사건 목록을 쓴다.
+ */
+export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, saved?: ChapterCheckpoints, baseTemplates?: readonly EventTemplate[]) {
   const { dataVersion } = market;
   const { calendar, entryDay, balanced, scheduled, seeded, sectorOutlook, seededMoodScale, stockMoodHalfLife } = resolveChapterMarket(market, holidays);
   const balance = stockMoodHalfLife === undefined ? CHAPTER_VOLATILITY : { ...CHAPTER_VOLATILITY, stockMoodHalfLife };
   const delisting = isDelistingMarketSeed(market.seed);
-  const templates = delisting ? EVENTS.filter(event => event.id !== 'delisting') : EVENTS;
+  const base = baseTemplates ?? (seededMarketVersion(market.seed) === '3' ? lifeV3EventsFor(market.seed) : EVENTS);
+  const templates = delisting ? base.filter(event => event.id !== 'delisting') : base;
   const events = scheduled
     ? createEventSource([...templates, ...scheduled.templates], 'barClose', true, scheduled.schedule,
       seeded ? sectorOutlook : undefined, delisting ? delistingCompanyReservation(market.seed) : undefined)

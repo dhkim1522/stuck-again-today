@@ -20,6 +20,7 @@ import {
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from '../data/lifeMarketSeriesEvents.ts';
+import { LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS } from '../data/lifeV3/rules.ts';
 import { TIME } from '../data/time.ts';
 import { Calendar, dateToEpochDay, epochDayToDate, weekday } from './calendar.ts';
 import { sessionAt, type GameTime, type Session } from './clock.ts';
@@ -219,7 +220,8 @@ export function specialDaysOf(calendar: Calendar, day: number, playerStartDay = 
   return out;
 }
 
-const KNOWN_TEMPLATES = [...EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates, ...LIFE_MARKET_SERIES_EVENTS.flatMap(chapter => chapter.templates)];
+// life-v3은 같은 id의 사건에 단계를 더한다. 원래 단계의 종결 여부는 그대로라 합쳐서 찾는다.
+const KNOWN_TEMPLATES = [...EVENTS, ...LIFE_V3_EVENTS, ...LIFE_V3_ONLY_EVENTS, ...FIRST_LIFE_MARKET_EVENTS.templates, ...LIFE_MARKET_SERIES_EVENTS.flatMap(chapter => chapter.templates)];
 const TERMINAL = new Set(KNOWN_TEMPLATES.flatMap((e) => Object.entries(e.stages).filter(([, s]) => !s.next?.length).map(([k]) => `${e.id}:${k}`)));
 
 // ───────────────────────── 한 번에 ─────────────────────────

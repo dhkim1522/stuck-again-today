@@ -1,18 +1,19 @@
 // life-v3 수익 인증방. 29세 장(1장)의 05-18(월)에 동료가 초대하고, 방장이 찍은 종목이 05-19부터 정해 둔 길로 움직인다.
-// 대본: docs/game-2.0/revamp/stories/4-proof-room.md. 아래 날짜·등락은 메인이 정한 값이라 대본보다 앞선다.
+// 대본: docs/game-2.0/revamp/stories/4-proof-room.md(1절 종목, 2절 시세와 공개 기사). 종목 후보와 기사의 날짜·분·단계·꼬리표·방향은 대본의 확정 표 그대로다.
 // 시세는 초대를 받든 거절하든 같다. 수치를 바꾸면 v3 시세가 바뀐다(이미 시작한 v3 판이 있으면 새 버전을 만든다).
 // 공개 기사 글은 copy.ts의 PROOF_ROOM_COPY에 있다.
 import type { StageTag } from '../events.ts';
-import { PROOF_ROOM_COPY } from './copy.ts';
+import { PROOF_ROOM_COPY, PROOF_ROOM_SUPPLIER } from './copy.ts';
 
 export const PROOF_ROOM_ID = 'proof-room';
 export type ProofRoomKind = 'scam' | 'plain';
 
 /**
  * 하루의 길. points는 [분, 전날 종가 대비 변화]. 마지막 점(15:29)이 그날 정규장 종가다.
- * 점 사이는 몇 분마다 이어 맞춘다(proofRoomEvents.ts). 첫날은 08:00부터 잡아서 방장 공지(08:10) 전에 움직임이 없다
+ * 점 사이는 몇 분마다 이어 맞춘다(proofRoomEvents.ts). 첫날은 08:00부터 잡아서 방장 공지(08:10) 전에 움직임이 없다.
+ * steady까지의 점에는 판마다의 흔들림을 넣지 않는다. 기사에 적힌 수(예: 「아침에 8% 오르다」)를 지키는 날에 쓴다
  */
-export interface ProofRoomDay { date: string; points: readonly (readonly [number, number])[] }
+export interface ProofRoomDay { date: string; points: readonly (readonly [number, number])[]; steady?: number }
 
 export interface ProofRoomNews { stage: string; date: string; minute: number; tag: StageTag; direction: number }
 
@@ -34,8 +35,8 @@ export const PROOF_ROOM_RULES = {
   pumpLead: 15,
   /** 사기인 판의 몫. 나머지는 평범한 방 */
   scamShare: 2 / 3,
-  /** 판 시드로 하나를 고른다. 납품 계약 공시가 자연스러운 작은 종목 */
-  stocks: ['gabot-ind', 'maenun-drone', 'pyeonghwa-tech', 'chungjeon-eodi'],
+  /** 판 시드로 하나를 고른다. 넷 다 동전주라 종목만으로 정체가 드러나지 않는다. 납품처는 copy.ts의 PROOF_ROOM_SUPPLIER */
+  stocks: ['gabot-ind', 'gabang-nara', 'geongangjeup-nara', 'battery-recycle'],
   /** 하루 종가 목표에 판마다 더하는 흔들림 (±) */
   jitter: 0.01,
   days: {
@@ -45,7 +46,8 @@ export const PROOF_ROOM_RULES = {
       { date: '2026-05-20', points: [[at(9, 0), 0.04], [at(10, 0), 0.09], [at(13, 0), 0.11], [CLOSE, 0.13]] },
       { date: '2026-05-21', points: [[at(9, 0), 0.05], [at(10, 30), 0.12], [at(14, 0), 0.14], [CLOSE, 0.16]] },
       { date: '2026-05-22', points: [[at(9, 0), 0.06], [at(11, 0), 0.1], [at(14, 0), 0.06], [CLOSE, 0.07]] },
-      { date: '2026-05-26', points: [[at(9, 0), 0.04], [at(9, 30), 0.07], [at(10, 0), 0.08], [at(10, 40), 0.08], [at(10, 44), 0.03],
+      // 10:50 기사가 「아침에 8% 오르다 꺾였다」고 쓴다. 아침 고점은 흔들지 않는다
+      { date: '2026-05-26', steady: at(10, 40), points: [[at(9, 0), 0.04], [at(9, 30), 0.07], [at(10, 0), 0.08], [at(10, 40), 0.08], [at(10, 44), 0.03],
         [at(10, 50), -0.02], [at(11, 0), -0.09], [at(11, 30), -0.16], [at(12, 30), -0.2], [at(13, 30), -0.23], [at(14, 30), -0.25], [CLOSE, -0.27]] },
       { date: '2026-05-27', points: [[at(8, 40), -0.05], [at(9, 0), -0.12], [at(10, 30), -0.16], [CLOSE, -0.18]] },
       { date: '2026-05-28', points: [[at(9, 0), -0.02], [at(11, 0), 0.03], [CLOSE, 0.04]] },
@@ -60,24 +62,29 @@ export const PROOF_ROOM_RULES = {
       { date: '2026-05-27', points: [[at(9, 0), 0.01], [at(11, 0), -0.02], [CLOSE, -0.03]] },
     ],
   } satisfies Record<ProofRoomKind, ProofRoomDay[]>,
-  /** 공개 기사. 폭락 당일은 이유 모를 매물까지만, 운영자 잠적은 다음 날 아침 */
+  /** 공개 기사(대본 2절 「공개 기사(확정)」). 폭락 당일은 이유 모를 매물까지만, 운영자 잠적은 다음 날 아침. 첫 기사는 05-19 10:30 */
   news: {
     scam: [
-      { stage: 'probe', date: '2026-05-21', minute: at(14, 10), tag: '후속 보도', direction: 0 },
-      { stage: 'answer', date: '2026-05-22', minute: at(8, 20), tag: '공식 발표', direction: 0 },
-      { stage: 'selloff', date: '2026-05-26', minute: at(11, 5), tag: '후속 보도', direction: -1 },
-      { stage: 'vanish', date: '2026-05-27', minute: at(8, 20), tag: '후속 보도', direction: -1 },
+      { stage: 'volume', date: '2026-05-19', minute: at(10, 30), tag: '소문', direction: 1 },
+      { stage: 'inquiry', date: '2026-05-21', minute: at(13, 20), tag: '공식 발표', direction: 0 },
+      { stage: 'dump', date: '2026-05-26', minute: at(10, 50), tag: '소문', direction: -1 },
+      { stage: 'vanish', date: '2026-05-27', minute: at(8, 20), tag: '소문', direction: -1 },
+      { stage: 'arrest', date: '2026-06-15', minute: at(8, 0), tag: '공식 발표', direction: 0 },
     ],
     plain: [
-      { stage: 'contract', date: '2026-05-26', minute: at(10, 31), tag: '공식 발표', direction: 1 },
-      { stage: 'cooldown', date: '2026-05-27', minute: at(11, 10), tag: '후속 보도', direction: -1 },
+      { stage: 'rumor', date: '2026-05-19', minute: at(10, 30), tag: '소문', direction: 1 },
+      { stage: 'wait', date: '2026-05-22', minute: at(15, 0), tag: '소문', direction: -1 },
+      { stage: 'contract', date: '2026-05-26', minute: at(10, 30), tag: '공식 발표', direction: 1 },
     ],
   } satisfies Record<ProofRoomKind, ProofRoomNews[]>,
 } as const;
 
-/** 기사 글. 없는 단계면 멈춘다 */
-export function proofRoomCopy(kind: ProofRoomKind, stage: string) {
+/** 기사 글. {납품처}는 종목별 값으로 채운다. {stock}은 그대로 두고 기사를 만들 때 채운다. 없는 단계나 종목이면 멈춘다 */
+export function proofRoomCopy(kind: ProofRoomKind, stage: string, stock: string) {
   const copy = PROOF_ROOM_COPY[kind + ':' + stage];
   if (!copy) throw new Error('인증방 글이 없다: ' + kind + ':' + stage);
-  return copy;
+  const supplier = PROOF_ROOM_SUPPLIER[stock];
+  if (!supplier) throw new Error('인증방 납품처가 없다: ' + stock);
+  const fill = (text: string) => text.replaceAll('{납품처}', supplier);
+  return { title: fill(copy.title), body: fill(copy.body) };
 }

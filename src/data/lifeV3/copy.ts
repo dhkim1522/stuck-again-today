@@ -96,12 +96,22 @@ export const LIFE_V3_COPY: Record<string, StageCopy[]> = {
  * 05-19 08:10 방장 공지 전에는 종목 이름이 나오는 기사가 없다.
  */
 export const PROOF_ROOM_COPY: Record<string, StageCopy> = {
-  'scam:probe': { title: '거래소, {stock}에 급등 이유 물어', body: '사흘 새 40% 가까이 올랐다. 회사는 내일 아침까지 답해야 한다.' },
-  'scam:answer': { title: '{stock} "공시할 중요 정보 없다"', body: '회사가 조회공시에 답했다. 오른 이유를 아는 사람이 없다.' },
-  'scam:selloff': { title: '{stock}, 이유 모를 매물에 급락', body: '오전 10시 40분부터 매물이 쏟아졌다. 회사도 이유를 모른다고 한다.' },
-  'scam:vanish': { title: '{stock} 띄운 인증방, 운영자 잠적', body: '어제 급락 뒤 방장 계정이 사라졌다. 회원들의 손실 글이 이어진다.' },
-  'plain:contract': { title: '{stock}, 납품 계약 공시', body: '단일판매·공급계약 공시가 나왔다. 규모는 지난해 매출의 12%다.' },
-  'plain:cooldown': { title: '{stock}, 계약 공시 다음 날 숨 고르기', body: '어제 산 사람이 먼저 판다. 계약 내용은 그대로다.' },
+  'scam:volume': { title: '{stock}, 아침부터 거래량이 열 배', body: '공시도 기사도 없다. 토론방은 누가 사는지 서로 묻는다.' },
+  'scam:inquiry': { title: '{stock}, 급등 사유 묻자 “없음”', body: '거래소가 묻자 회사가 답했다. 알릴 만한 일이 없다고 한다.' },
+  'scam:dump': { title: '{stock}, 장중 급락… 이유 모를 매물', body: '아침에 8% 오르다 꺾였다. 회사는 아는 바가 없다고 했다.' },
+  'scam:vanish': { title: '{stock} 찍은 인증방, 운영자 잠적', body: '회원 천여 명의 방에서 방장이 사라졌다. 신고가 이어진다.' },
+  'scam:arrest': { title: '{stock} 띄운 인증방 일당 검거', body: '방은 아홉 개였다. 회원이 살 때 자기들은 팔았다고 한다.' },
+  'plain:rumor': { title: '{stock}, 납품 계약설에 오름세', body: '큰 계약이 곧 나온다는 말이 돈다. 회사는 답하지 않았다.' },
+  'plain:wait': { title: '{stock}, 연휴 앞두고 나흘 만에 내려', body: '계약 공시는 아직 없다. 사흘 쉬는 동안 못 판다는 말이 돈다.' },
+  'plain:contract': { title: '{stock}, 납품 계약 공시', body: '{납품처}에 물건을 대기로 했다. 작년 매출의 삼분의 일이다.' },
+};
+
+/** 인증방 종목별 납품처. 평범한 판의 납품 계약 공시에 들어간다 */
+export const PROOF_ROOM_SUPPLIER: Record<string, string> = {
+  'gabot-ind': '군',
+  'gabang-nara': '면세점',
+  'geongangjeup-nara': '편의점',
+  'battery-recycle': '배터리 공장',
 };
 
 /** 소문 본문 대신 나오는 단서 글. to는 이 글이 가리키는 결말 쪽 */

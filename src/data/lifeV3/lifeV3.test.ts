@@ -8,9 +8,10 @@ import { chapterFingerprint, fingerprintRunSeed } from '../../tools/market-finge
 import { EVENTS, type EventStage, type EventTemplate } from '../events.ts';
 import { lifeMarketSeriesEvents, proofRoomEvent, proofRoomEventOf, seededLifeMarketsV3 } from '../lifeMarkets.ts';
 import { HOLIDAYS } from '../holidays.ts';
+import { TIME } from '../time.ts';
 import { PEOPLE } from '../people.ts';
 import { STOCKS } from '../stocks.ts';
-import { LIFE_V3_CLUES, LIFE_V3_COPY, PROOF_ROOM_COPY } from './copy.ts';
+import { LIFE_V3_CLUES, LIFE_V3_COPY, PROOF_ROOM_COPY, PROOF_ROOM_SUPPLIER } from './copy.ts';
 import { PROOF_ROOM_ID, PROOF_ROOM_RULES } from './proofRoom.ts';
 import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf } from './rules.ts';
 
@@ -149,8 +150,8 @@ describe('life-v3 시세', () => {
 describe('수익 인증방', () => {
   const R = PROOF_ROOM_RULES;
   const RUNS = Array.from({ length: 300 }, (_, run) => fingerprintRunSeed(run));
-  const EVENTS_BY_RUN = RUNS.map(seed => proofRoomEvent(seed));
-  const NOTICE = R.notice.minute;
+  // 후보 넷이 모두 그 장의 예약 종목이면 사건을 열지 않는다. 이 300판에는 그런 판이 없다
+  const EVENTS_BY_RUN = RUNS.map(seed => proofRoomEvent(seed)!);
 
   // 시세와 기사는 판 몇 개만 실제로 돌린다. 06-15까지 하루씩 만든다.
   const played = new Map<number, ReturnType<typeof playChapterOne>>();
@@ -165,6 +166,7 @@ describe('수익 인증방', () => {
   const PLAY_RUNS = Array.from({ length: 12 }, (_, run) => run);
 
   it('판마다 29세 장에만 있고, 사기인 판이 3분의 2쯤이다', () => {
+    expect(EVENTS_BY_RUN.every(Boolean)).toBe(true);
     const scams = EVENTS_BY_RUN.filter(event => event.kind === 'scam').length;
     expect(scams / RUNS.length).toBeGreaterThan(0.6);
     expect(scams / RUNS.length).toBeLessThan(0.73);
@@ -232,32 +234,70 @@ describe('수익 인증방', () => {
     expect([...kinds].sort()).toEqual(['plain', 'scam']);
   }, 120_000);
 
-  it('기사: 공지 전에는 종목이 나오지 않고, 잠적은 다음 날 아침, 05-18~05-28에 다른 사건이 겹치지 않는다', () => {
+  it('기사: 대본 표의 날짜·분·단계·꼬리표·방향 그대로이고, 첫 기사는 05-19 10:30, 05-18~05-28에 다른 사건이 겹치지 않는다', () => {
     for (const run of PLAY_RUNS) {
       const event = EVENTS_BY_RUN[run]!;
-      const { news, world } = play(run);
+      const { news } = play(run);
       const stock = STOCKS.find(s => s.id === event.stock)!;
       const mine = news.filter(item => item.template === PROOF_ROOM_ID);
-      expect(mine.map(item => [item.stage, item.date]), `${run}`).toEqual(R.news[event.kind].map(item => [item.stage, item.date]));
+      expect(mine.map(item => [item.date, item.minute, item.stage, item.tag, item.direction]), `${run}`)
+        .toEqual(R.news[event.kind].map(item => [item.date, item.minute, item.stage, item.tag, item.direction]));
       for (const item of mine) {
-        expect(item.date > R.notice.date || (item.date === R.notice.date && item.minute > NOTICE)).toBe(true);
-        expect(item.title + item.body).not.toContain('{stock}');
+        expect(item.title + item.body).not.toMatch(/\{stock\}|\{납품처\}/);
         expect(item.title).toContain(stock.name);
+        expect(item.headline).toBe(true);
+        expect(item.impact).toEqual({ direction: item.direction, stocks: { [stock.id]: item.direction }, sectors: [], market: false });
       }
-      if (event.kind === 'scam') {
-        const vanish = mine.find(item => item.stage === 'vanish')!;
-        const selloff = mine.find(item => item.stage === 'selloff')!;
-        expect(world.calendar.indexOf(vanish.date) - world.calendar.indexOf(selloff.date)).toBe(1);
-        expect(vanish.minute).toBeLessThan(9 * 60);
-        expect(selloff.minute).toBeGreaterThan(10 * 60 + 40);
-      } else {
-        expect(mine.find(item => item.stage === 'contract')!.tag).toBe('공식 발표');
-      }
-      // 공지 한 주 앞부터 05-28까지 이 종목을 말하는 다른 기사가 없다
+      expect(mine.map(item => item.stage)).toEqual(event.kind === 'scam' ? ['volume', 'inquiry', 'dump', 'vanish', 'arrest'] : ['rumor', 'wait', 'contract']);
+      expect([mine[0]!.date, mine[0]!.minute]).toEqual(['2026-05-19', 10 * 60 + 30]);
+      if (event.kind === 'scam') expect(mine.at(-1)!).toMatchObject({ stage: 'arrest', date: '2026-06-15', minute: 8 * 60, tag: '공식 발표' });
+      else expect(mine.find(item => item.stage === 'contract')!.body).toContain(PROOF_ROOM_SUPPLIER[stock.id]!);
+      // 공지 한 주 앞부터 05-28까지 이 종목을 따로 말하거나 미는 다른 기사가 없다. 업종 전체 기사(impact.sectors)는 업종의 모든 종목에 같이 간다
       const others = news.filter(item => item.template !== PROOF_ROOM_ID && item.date >= '2026-05-11' && item.date <= R.quietUntil &&
         (item.stock === event.stock || Object.hasOwn(item.impact?.stocks ?? {}, event.stock) || (item.title + item.body).includes(stock.name)));
       expect(others.map(item => `${item.date} ${item.template}:${item.stage}`), `${run}`).toEqual([]);
     }
+  }, 120_000);
+
+  it('기사에 적힌 수와 방향이 그 분의 시세와 맞는다', () => {
+    const kinds = new Set<string>();
+    for (const run of PLAY_RUNS) {
+      const event = EVENTS_BY_RUN[run]!;
+      kinds.add(event.kind);
+      const { world, days } = play(run);
+      const dayOf = (date: string) => world.calendar.indexOf(date);
+      const close = (day: number) => days[day]!.stocks[event.stock]!.regularClose;
+      // 그 분에 화면에 보이는 값(world.price는 그 분 직전 봉의 체결가)을 전날 정규장 종가와 견준다
+      const change = (date: string, minute: number) => world.price(event.stock, { day: dayOf(date), minute }) / close(dayOf(date) - 1) - 1;
+      const label = (what: string) => `${run} ${event.kind} ${what}`;
+      if (event.kind === 'scam') {
+        expect(change('2026-05-19', 10 * 60 + 30), label('거래량 열 배')).toBeGreaterThan(0.03);
+        // 급등 사유를 물을 만큼 올라 있다: 05-18 종가보다 20% 넘게
+        const inquiry = world.price(event.stock, { day: dayOf('2026-05-21'), minute: 13 * 60 + 20 }) / close(dayOf('2026-05-18')) - 1;
+        expect(inquiry, label('급등 사유')).toBeGreaterThan(0.2);
+        // 「아침에 8% 오르다 꺾였다」: 09:00~10:40 고점이 7.5~8.5%, 10:50에는 고점 아래이고 전날 종가보다 낮다
+        const day = dayOf('2026-05-26');
+        const base = close(day - 1);
+        const prices = days[day]!.stocks[event.stock]!.prices;
+        let high = -Infinity;
+        for (let minute = 9 * 60; minute <= 10 * 60 + 40; minute++) high = Math.max(high, prices[minute - TIME.preOpen]! / base - 1);
+        expect(high, label('아침 고점')).toBeGreaterThanOrEqual(0.075);
+        expect(high, label('아침 고점')).toBeLessThanOrEqual(0.085);
+        expect(change('2026-05-26', 10 * 60 + 50), label('장중 급락')).toBeLessThan(0);
+        // 운영자 잠적(08:20) 뒤 그날 시가는 전날 종가보다 낮다
+        expect(days[dayOf('2026-05-27')]!.stocks[event.stock]!.prices[9 * 60 - TIME.preOpen]! / close(dayOf('2026-05-27') - 1) - 1, label('잠적 다음 시가')).toBeLessThan(-0.03);
+      } else {
+        expect(change('2026-05-19', 10 * 60 + 30), label('계약설 오름세')).toBeGreaterThan(0);
+        // 「나흘 만에 내려」: 앞의 사흘은 올랐고, 15:00에는 전날 종가보다 낮다
+        const wait = dayOf('2026-05-22');
+        for (let day = wait - 3; day < wait; day++) expect(close(day), label(`${world.calendar.dateOf(day)} 오름`)).toBeGreaterThan(close(day - 1));
+        expect(change('2026-05-22', 15 * 60), label('나흘 만에 내려')).toBeLessThan(0);
+        // 계약 공시(10:30) 다음 분부터 오른 값이 보인다
+        expect(change('2026-05-26', 10 * 60 + 31) - change('2026-05-26', 10 * 60 + 30), label('계약 공시')).toBeGreaterThan(0.04);
+        expect(change('2026-05-26', 10 * 60 + 31), label('계약 공시')).toBeGreaterThan(0);
+      }
+    }
+    expect([...kinds].sort()).toEqual(['plain', 'scam']);
   }, 120_000);
 
   it('05-18~06-15에 그 종목은 세력·퇴출 대상이 아니다', () => {
@@ -294,8 +334,11 @@ describe('수익 인증방', () => {
     for (let i = 1; i < path.length; i++) expect(path[i]![0] - path[i - 1]![0]).toBeLessThanOrEqual(5);
   });
 
-  it('글 칸이 두 정체의 기사 단계를 모두 덮는다', () => {
+  it('글 칸이 두 정체의 기사 단계를 모두 덮고, 후보마다 납품처가 있다', () => {
     for (const kind of ['scam', 'plain'] as const) for (const { stage } of R.news[kind]) expect(PROOF_ROOM_COPY[kind + ':' + stage], stage).toBeTruthy();
+    expect(Object.keys(PROOF_ROOM_COPY).sort()).toEqual((['scam', 'plain'] as const).flatMap(kind => R.news[kind].map(item => kind + ':' + item.stage)).sort());
+    expect(Object.keys(PROOF_ROOM_SUPPLIER).sort()).toEqual([...R.stocks].sort());
+    for (const id of R.stocks) expect(STOCKS.find(s => s.id === id)?.character, id).toBe('penny');
   });
 });
 
@@ -346,6 +389,14 @@ describe('life-v3 글', () => {
       expect(lineCount(fill(v.body), 17.5), `${tpl.id}:${key} 본문: ${v.body}`).toBeLessThanOrEqual(2);
     }
     for (const line of Object.values(LIFE_V3_CLUES).flat()) expect(lineCount(line, 17.5), line).toBeLessThanOrEqual(2);
+    // 인증방 기사. 종목은 후보 넷 가운데 가장 긴 이름, 납품처는 가장 긴 값으로 잰다
+    const proofStock = longest(PROOF_ROOM_RULES.stocks.map(id => STOCKS.find(s => s.id === id)!.name));
+    const proofFill = (s: string) => s.replaceAll('{stock}', proofStock).replaceAll('{납품처}', longest(Object.values(PROOF_ROOM_SUPPLIER)));
+    for (const [key, v] of Object.entries(PROOF_ROOM_COPY)) {
+      expect(lineWidth(v.title.replace('{stock}', '종목이름')), `proof-room ${key} ${v.title}`).toBeLessThanOrEqual(28.5);
+      expect(lineCount(proofFill(v.title.replace(/^\{stock\}(, | )/, '')), 14), `proof-room ${key} 제목: ${v.title}`).toBeLessThanOrEqual(2);
+      expect(lineCount(proofFill(v.body), 17.5), `proof-room ${key} 본문: ${v.body}`).toBeLessThanOrEqual(2);
+    }
   });
 
   it('글 칸의 열쇠가 실제 단계를 가리키고, 실명 자리를 쓰지 않는다', () => {

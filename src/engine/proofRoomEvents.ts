@@ -27,14 +27,18 @@ function windowOf(event: ProofRoomEvent, calendar: Calendar) {
   return { storyFrom: invite - R.storyLead, pumpFrom: invite - R.pumpLead, quietUntil, through };
 }
 
-/** 정해 둔 점 사이를 몇 분마다 이어서 계단처럼 뛰지 않게 한다. 그사이 분봉은 평소처럼 흔들린다 */
+/**
+ * 정해 둔 점 사이를 몇 분마다 이어서 계단처럼 뛰지 않게 한다. 그사이 분봉은 평소처럼 흔들린다.
+ * steady까지는 1분마다 맞춘다. 기사에 적힌 수(「아침에 8%」)가 분봉의 흔들림으로 어긋나지 않는다
+ */
 const PIN_STEP_MINUTES = 5;
-export function pinPath(points: readonly (readonly [number, number])[]): [number, number][] {
+export function pinPath(points: readonly (readonly [number, number])[], steady?: number): [number, number][] {
   const out: [number, number][] = [];
   points.forEach(([minute, change], n) => {
     const prev = points[n - 1];
     if (prev) {
-      for (let m = prev[0] + PIN_STEP_MINUTES; m < minute; m += PIN_STEP_MINUTES) {
+      const step = steady !== undefined && minute <= steady ? 1 : PIN_STEP_MINUTES;
+      for (let m = prev[0] + step; m < minute; m += step) {
         out.push([m, prev[1] + (change - prev[1]) * (m - prev[0]) / (minute - prev[0])]);
       }
     }
@@ -67,10 +71,10 @@ export function withProofRoomEvents(base: Source, calendar: Calendar, seed: stri
         result.impulses.push({ kind: 'quiet', stock: stock.id, minute: TIME.preOpen - 1 });
       }
       const today = event.days.find(day => day.date === ctx.date);
-      for (const [minute, change] of pinPath(today?.points ?? [])) result.impulses.push({ kind: 'pin', stock: stock.id, change, minute });
+      for (const [minute, change] of pinPath(today?.points ?? [], today?.steady)) result.impulses.push({ kind: 'pin', stock: stock.id, change, minute });
       const items = event.news.filter(item => item.date === ctx.date);
       for (const { stage, minute, tag, direction } of items) {
-        const copy = proofRoomCopy(event.kind, stage);
+        const copy = proofRoomCopy(event.kind, stage, stock.id);
         result.news.push({
           title: copy.title.replaceAll('{stock}', stock.name), body: copy.body.replaceAll('{stock}', stock.name),
           id: `${story}:${stage}`, story, stage, template: PROOF_ROOM_ID, layer: 'company', tag,

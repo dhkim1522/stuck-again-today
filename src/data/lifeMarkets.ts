@@ -15,7 +15,7 @@ import {
 import { Rng } from '../engine/rng.ts';
 import type { ChapterMarket } from '../engine/chapterProgress.ts';
 import { LIFE_V3_EVENT_SETS, LIFE_V3_YEARS, lifeV3Structure } from './lifeV3/rules.ts';
-import { PROOF_ROOM_RULES, type ProofRoomKind, type ProofRoomNews } from './lifeV3/proofRoom.ts';
+import { PROOF_ROOM_RULES, type ProofRoomDay, type ProofRoomKind, type ProofRoomNews } from './lifeV3/proofRoom.ts';
 import { COMPARISON_STOCK, SHAREHOLDER_STOCK } from './shareholderStory.ts';
 import { STOCKS } from './stocks.ts';
 import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion } from '../engine/checkpoints.ts';
@@ -115,13 +115,18 @@ export interface ProofRoomEvent {
   stock: string;
   /** 동료가 초대하는 날 */
   invite: string;
-  /** 날짜별로 맞출 시세. points는 [분, 전날 종가 대비 변화]이고 판마다 흔들림이 들어 있다 */
-  days: { date: string; points: [number, number][] }[];
+  /** 날짜별로 맞출 시세. points는 [분, 전날 종가 대비 변화]이고 steady 뒤의 점에는 판마다 흔들림이 들어 있다 */
+  days: { date: string; points: [number, number][]; steady?: number }[];
   news: ProofRoomNews[];
 }
 
-/** 판마다 29세 장 05-18에 한 번. 시세는 초대를 받든 거절하든 같다 */
-function planProofRoom(runSeed: string, chapters: readonly LifeMarketSeriesEvents[]): ProofRoomEvent {
+/**
+ * 판마다 29세 장 05-18에 한 번. 시세는 초대를 받든 거절하든 같다. 남는 후보가 없으면 사건을 열지 않는다.
+ * 05-18 아침에 거래정지·퇴출 경고·퇴출인 종목은 후보가 될 수 없다. 퇴출 계획(delisting.ts planRun)이 고른 인증방 종목을
+ * 그 장의 주인공으로 묶어 퇴출 대상에서 빼고, 29세 장이 첫 장이라 그 전에 물러난 종목이 없으며, 다른 거래정지 장치는 없다.
+ * 그래서 여기서는 상장일(since)만 본다. 퇴출 계획이 이 결과를 읽으므로 여기서 퇴출 계획을 부르면 순환한다
+ */
+function planProofRoom(runSeed: string, chapters: readonly LifeMarketSeriesEvents[]): ProofRoomEvent | undefined {
   const R = PROOF_ROOM_RULES;
   const rng = Rng.of(runSeed, 'proof-room');
   const kind: ProofRoomKind = rng.next() < R.scamShare ? 'scam' : 'plain';
@@ -132,12 +137,15 @@ function planProofRoom(runSeed: string, chapters: readonly LifeMarketSeriesEvent
     ...series.templates.flatMap(t => [t.impact, ...Object.values(t.stages).map(stage => stage.impactOverride)]).flatMap(impact => Object.keys(impact?.stocks ?? {})),
   ]);
   const candidates = STOCKS.filter(s => (R.stocks as readonly string[]).includes(s.id) && !reserved.has(s.id) && (!s.since || s.since <= startDate));
-  if (!candidates.length) throw new Error('인증방 종목 후보가 없다');
+  if (!candidates.length) return undefined;
   const stock = rng.pick(candidates).id;
-  const days = R.days[kind].map(({ date, points }) => {
-    // 하루의 흔들림은 점마다 조금씩 쌓여서 종가에 다 들어간다
+  const days = R.days[kind].map((day: ProofRoomDay) => {
+    // 하루의 흔들림은 점마다 조금씩 쌓여서 종가에 다 들어간다. steady까지의 점은 흔들지 않는다
     const jitter = (rng.next() * 2 - 1) * R.jitter;
-    return { date, points: points.map(([minute, change], n): [number, number] => [minute, change + jitter * (n + 1) / points.length]) };
+    const shaken = day.points.filter(([minute]) => day.steady === undefined || minute > day.steady);
+    const first = day.points.length - shaken.length;
+    return { date: day.date, ...(day.steady !== undefined && { steady: day.steady }), points: day.points.map(([minute, change], n): [number, number] =>
+      [minute, n < first ? change : change + jitter * (n - first + 1) / shaken.length]) };
   });
   return { chapter: 1, kind, stock, invite: R.invite, days, news: R.news[kind].map(item => ({ ...item })) };
 }
@@ -184,7 +192,7 @@ export function seededLifeMarketsV3(runSeed: string): ChapterMarket[] {
 }
 
 /** life-v3 판의 수익 인증방 사건. 정체(kind), 종목, 날짜별 시세와 기사를 읽는다 */
-export function proofRoomEvent(runSeed: string): ProofRoomEvent {
+export function proofRoomEvent(runSeed: string): ProofRoomEvent | undefined {
   if (!/^[0-9a-f]{32}$/.test(runSeed)) throw new RangeError('Invalid life market seed');
   return planProofRoom(runSeed, planLifeRegimes(runSeed, lifeMarketDates));
 }

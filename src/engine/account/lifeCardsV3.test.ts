@@ -1,0 +1,270 @@
+// 새 판(life-v3) 생활 카드의 추첨 조건. 기존 판의 고정값은 lifeCardsLegacy.test.ts에 있다.
+import { describe, expect, it } from 'vitest';
+import { HOLIDAYS } from '../../data/holidays.ts';
+import { seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
+import { LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
+import { RUNNING_DATING_FACTS, RUNNING_ENDED } from '../../data/romanceStoryCopy.ts';
+import { blindDateFactId, blindDateRelationship } from '../blindDateWindows.ts';
+import { chapterDeadline, LIFE_AGES } from '../chapterLife.ts';
+import { openChapterMarket } from '../chapterMarket.ts';
+import { datingNow, RETURNED_AGAIN, RETURNED_PARTNER_ENDED } from '../datingNow.ts';
+import { newAccount, sync, type Account, type GameWorld } from '../player.ts';
+import { canStartRelationship } from '../romanceRelationships.ts';
+import { carryLifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
+import { drawNewStoryCard, followUpLeadDays, MAX_SHOWS_PER_AGE, newStoryCandidates, newStoryPool } from './lifeCardsV3Draw.ts';
+import { runLifeCards } from '../../tools/lifeCardRun.ts';
+
+const SEED = '0123456789abcdef0123456789abcdef';
+const MORNING = 9 * 60;
+
+function setup(age: number, log: Partial<LifeCardLog> = {}, seed = SEED) {
+  const i = LIFE_AGES.indexOf(age as never);
+  const market = seededLifeMarketsV3(seed)[i]!;
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const a = newAccount(world, market.entryDate);
+  a.lifeEventAge = age;
+  const last = chapterDeadline(world.calendar, a.startDay).day;
+  a.lifeEventDays = last - a.startDay + 1;
+  a.retired = age === 67;
+  a.lifeCardLog = { seen: [], picked: [], here: [], ...log };
+  return { a, world, last };
+}
+
+/** 이 나이의 거래일 가운데 그 카드가 후보에 드는 날 */
+function daysOf(a: Account, world: GameWorld, last: number, id: string, from = a.startDay, to = last): number[] {
+  const out: number[] = [];
+  for (let day = from; day <= to; day++) {
+    if (newStoryCandidates(a, world, { day, minute: MORNING }).some(c => c.id === id)) out.push(day);
+  }
+  return out;
+}
+
+const carBought = (a: Account, day: number) => { a.forks = [{ id: 'buy-car', day, pending: false, choice: 'yes' }]; };
+
+describe('새 판 생활 카드 조건', () => {
+  it('그 나이 범위의 카드만 후보에 든다', () => {
+    for (const age of [29, 67]) {
+      const { a, world, last } = setup(age);
+      const ranges = new Map(newStoryPool().map(e => [e.card.id, e.ages]));
+      const seen = new Set<string>();
+      for (let day = a.startDay; day <= last; day += 3) {
+        for (const c of newStoryCandidates(a, world, { day, minute: MORNING })) seen.add(c.id);
+      }
+      expect(seen.size).toBeGreaterThan(10);
+      for (const id of seen) expect(ranges.get(id)).toContain(age);
+    }
+  });
+
+  it('평생 한 번 카드는 앞선 나이에 봤으면 다시 뜨지 않는다', () => {
+    const fresh = setup(35);
+    expect(daysOf(fresh.a, fresh.world, fresh.last, 'gray-hair').length).toBeGreaterThan(0);
+    const again = setup(35, { seen: ['gray-hair'] });
+    expect(daysOf(again.a, again.world, again.last, 'gray-hair')).toEqual([]);
+  });
+
+  it('한 나이 한 번 카드는 그 나이에 한 번만, 다음 나이에는 다시 뜬다', () => {
+    const { a, world, last } = setup(67);
+    expect(daysOf(a, world, last, 'driverless-bus').length).toBeGreaterThan(0);
+    a.lifeCardLog!.here.push({ card: 'driverless-bus', day: a.startDay });
+    expect(daysOf(a, world, last, 'driverless-bus')).toEqual([]);
+  });
+
+  it('차 조건: 있음·없음·앞선 나이에 산 차', () => {
+    const none = setup(45);
+    expect(daysOf(none.a, none.world, none.last, 'parking-ticket')).toEqual([]);
+    expect(daysOf(none.a, none.world, none.last, 'auto-taxi').length).toBeGreaterThan(0);
+    expect(daysOf(none.a, none.world, none.last, 'car-inspection')).toEqual([]);
+
+    // 이 나이에 산 차: 주차 딱지는 뜨고 차 없는 카드는 막히지만 정기 검사는 아직이다
+    const now = setup(45);
+    carBought(now.a, now.a.startDay);
+    expect(daysOf(now.a, now.world, now.last, 'parking-ticket').length).toBeGreaterThan(0);
+    expect(daysOf(now.a, now.world, now.last, 'auto-taxi')).toEqual([]);
+    expect(daysOf(now.a, now.world, now.last, 'car-inspection')).toEqual([]);
+
+    const before = setup(45, { carAge: 35 });
+    carBought(before.a, before.a.startDay);
+    expect(daysOf(before.a, before.world, before.last, 'car-inspection').length).toBeGreaterThan(0);
+  });
+
+  it('묻는 중이거나 미룬 차 갈림길은 차가 없는 판이다', () => {
+    const { a, world, last } = setup(45);
+    a.forks = [{ id: 'buy-car', day: a.startDay, pending: true }];
+    expect(daysOf(a, world, last, 'parking-ticket')).toEqual([]);
+    a.forks = [{ id: 'buy-car', day: a.startDay, pending: false, choice: 'no', askAfter: a.startDay + 40 }];
+    expect(daysOf(a, world, last, 'parking-ticket')).toEqual([]);
+    const to = setup(55).a;
+    carryLifeCardLog(a, to, setup(55).world.calendar, false);
+    expect(to.lifeCardLog!.carAge).toBeUndefined();
+  });
+
+  it('나이를 넘길 때 산 차의 나이를 남긴다', () => {
+    const from = setup(35);
+    carBought(from.a, from.a.startDay + 3);
+    const next = setup(45);
+    carryLifeCardLog(from.a, next.a, next.world.calendar, false);
+    expect(next.a.lifeCardLog!.carAge).toBe(35);
+  });
+
+  it('기념일 카드는 지금 사귀는 중일 때만 뜬다', () => {
+    const alone = setup(45, { partner: false });
+    expect(daysOf(alone.a, alone.world, alone.last, 'anniversary-alert')).toEqual([]);
+    const dating = setup(45, { partner: true });
+    expect(daysOf(dating.a, dating.world, dating.last, 'anniversary-alert').length).toBeGreaterThan(0);
+  });
+
+  it('이 나이에 새로 들어간 직장이면 근속 카드가 뜨지 않는다', () => {
+    const stay = setup(35);
+    expect(daysOf(stay.a, stay.world, stay.last, 'annual-leave-pay').length).toBeGreaterThan(0);
+    const moved = setup(35);
+    const at = { day: moved.a.startDay, minute: MORNING };
+    moved.a.employment = { version: 1, applications: [], completedTradingDays: 0,
+      history: [{ mode: 'employed', age: 35, at, date: moved.world.calendar.dateOf(at.day) } as never] };
+    expect(daysOf(moved.a, moved.world, moved.last, 'annual-leave-pay')).toEqual([]);
+  });
+
+  it('앞 카드를 놓쳤으면 같은 나이의 뒤 카드가 열리지 않는다', () => {
+    const { a, world, last } = setup(55);
+    const day = a.startDay + 10;
+    a.lifeCardLog!.here.push({ card: 'house-robot-trial', day });
+    expect(daysOf(a, world, last, 'robot-fridge')).toEqual([]);
+  });
+
+  it('나이를 넘을 때 직접 고른 선택만 뒤 카드 기록으로 남고, 놓친 카드도 본 것으로 친다', () => {
+    const from = setup(29);
+    from.a.lifeCardLog!.here.push(
+      { card: 'first-checkup', day: from.a.startDay + 5, choice: 0, chosen: from.a.startDay + 5 },
+      { card: 'friend-moving', day: from.a.startDay + 9 },
+    );
+    const next = setup(35);
+    carryLifeCardLog(from.a, next.a, next.world.calendar, true);
+    expect(next.a.lifeCardLog).toMatchObject({ seen: ['first-checkup', 'friend-moving'], picked: ['first-checkup:0'], partner: true, here: [] });
+    const later = LIFE_CARDS_V3.filter(c => c.follows?.span === 'later' && c.follows.card === 'first-checkup');
+    const opened = later.filter(c => c.follows!.choice === 0).map(c => c.id);
+    const closed = later.filter(c => c.follows!.choice === 1).map(c => c.id);
+    expect(opened.length).toBeGreaterThan(0);
+    const reachable = new Set<string>();
+    for (let day = next.a.startDay; day <= next.last; day += 2) {
+      for (const c of newStoryCandidates(next.a, next.world, { day, minute: MORNING })) reachable.add(c.id);
+    }
+    for (const id of opened.filter(id => LIFE_CARDS_V3.find(c => c.id === id)!.ages.includes(35))) expect(reachable).toContain(id);
+    for (const id of closed) expect(reachable).not.toContain(id);
+    for (const id of LIFE_CARDS_V3.filter(c => c.follows?.card === 'friend-moving').map(c => c.id)) expect(reachable).not.toContain(id);
+  });
+
+  it('고른 선택에 따라 다른 뒤 카드가 열린다', () => {
+    for (const [choice, open, shut] of [[1, 'new-hire-thanks', 'new-hire-cat'], [0, 'new-hire-cat', 'new-hire-thanks']] as const) {
+      const { a, world, last } = setup(35);
+      const day = a.startDay + 30;
+      a.lifeCardLog!.here.push({ card: 'new-hire-mistake', day, choice, chosen: day });
+      const follow = LIFE_CARDS_V3.find(c => c.id === open)!.follows!;
+      const days = daysOf(a, world, last, open);
+      expect(days.length).toBeGreaterThan(0);
+      expect(Math.min(...days)).toBeGreaterThanOrEqual(day + follow.minDays!);
+      expect(Math.max(...days)).toBeLessThanOrEqual(day + follow.maxDays!);
+      expect(daysOf(a, world, last, shut)).toEqual([]);
+    }
+  });
+
+  it('창이 열린 뒤 카드는 다른 카드보다 먼저 뽑힌다', () => {
+    const { a, world } = setup(55);
+    const day = a.startDay + 10;
+    a.lifeCardLog!.here.push({ card: 'house-robot-trial', day, choice: 0, chosen: day });
+    let shown = 0;
+    for (let d = day + 20; d <= day + 25; d++) {
+      const t = { day: d, minute: MORNING };
+      // 명절·연말정산처럼 그날만의 카드(always)는 지금처럼 가장 먼저 뜬다
+      const always = newStoryCandidates(a, world, t).filter(c => c.always).map(c => c.id);
+      const drawn = drawNewStoryCard(a, world, t)!.id;
+      if (always.length) expect(always).toContain(drawn);
+      else { expect(drawn).toBe('robot-fridge'); shown++; break; }
+      a.lifeCardLog!.here.push({ card: drawn, day: d });
+    }
+    expect(shown).toBe(1);
+  });
+
+  it('좁은 창의 뒤 카드도 그 창 안의 카드 날에 실제로 뜬다', () => {
+    for (const offset of [10, 37, 101]) {
+      const { a, world, last } = setup(55);
+      const day = a.startDay + offset;
+      a.lifeCardLog!.here.push({ card: 'house-robot-trial', day, choice: 0, chosen: day });
+      sync(a, world, { day: last, minute: 18 * 60 });
+      const shown = a.lifeCardLog!.here.filter(e => e.card === 'robot-fridge');
+      expect(shown).toHaveLength(1);
+      expect(shown[0]!.day - day).toBeGreaterThanOrEqual(20);
+      expect(shown[0]!.day - day).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it('뒤 카드가 있는 앞 카드는 뒤 카드가 뜰 거래일이 남을 때만 뽑힌다', () => {
+    const { a, world, last } = setup(55);
+    const lead = followUpLeadDays('house-robot-trial')!;
+    expect(lead).toBe(20 + 20);
+    const days = daysOf(a, world, last, 'house-robot-trial');
+    expect(days.length).toBeGreaterThan(0);
+    expect(Math.max(...days)).toBeLessThanOrEqual(last - lead);
+  });
+});
+
+describe('지금 사귀는 중', () => {
+  const blind = (...steps: [string, string][]) => steps.map(([s, r]) => blindDateFactId(s as never, r));
+
+  it('연애 기록과 헤어진 기록을 함께 읽는다', () => {
+    expect(datingNow([])).toBe(false);
+    expect(datingNow([RUNNING_DATING_FACTS[0]])).toBe(true);
+    expect(datingNow([RUNNING_DATING_FACTS[0], RUNNING_ENDED])).toBe(false);
+    expect(datingNow(blind(['weekend', 'yes'], ['relationship', 'dating']))).toBe(true);
+    expect(datingNow(blind(['weekend', 'yes'], ['relationship', 'dating'], ['april', 'end']))).toBe(false);
+    for (const end of RETURNED_PARTNER_ENDED) expect(datingNow([RUNNING_DATING_FACTS[0], end])).toBe(false);
+    expect(datingNow([RUNNING_DATING_FACTS[0], RETURNED_PARTNER_ENDED[0], RETURNED_AGAIN])).toBe(true);
+  });
+
+  it('새 연애를 막는 판정과 어긋나지 않는다', () => {
+    const cases: string[][] = [[], [RUNNING_DATING_FACTS[0]], [RUNNING_DATING_FACTS[1]], [RUNNING_DATING_FACTS[0], RUNNING_ENDED],
+      blind(['weekend', 'yes'], ['relationship', 'dating']), blind(['weekend', 'yes'], ['relationship', 'occasional'])];
+    for (const facts of cases) {
+      // lifeStoryBundle.ts가 부르는 그대로: 어떤 이야기에서든 새 연애가 막히면 사귀는 중이다
+      const blocked = ['romance-running', 'romance-reunion', 'blind-date'].some(story =>
+        !canStartRelationship(story, facts, blindDateRelationship(facts) === 'dating'));
+      expect(blocked, facts.join(',')).toBe(datingNow(facts));
+    }
+  });
+});
+
+describe('새 판 한 인생', () => {
+  it('한 나이에 같은 카드는 세 번 이하, 한 번 카드는 규칙대로 뜬다', () => {
+    const once = new Map(newStoryPool().filter(e => e.once).map(e => [e.card.id, e.once!]));
+    for (const seed of ['fedcba9876543210fedcba9876543210']) {
+      const life = new Set<string>();
+      const run = runLifeCards(seededLifeMarketsV3(seed), seed, { forkYes: 0.5, dating: () => true });
+      for (const r of run) {
+        const here = r.account.lifeCardLog!.here;
+        const counts = new Map<string, number>();
+        for (const e of here) counts.set(e.card, (counts.get(e.card) ?? 0) + 1);
+        for (const [id, n] of counts) {
+          expect(n, `${r.age}세 ${id}`).toBeLessThanOrEqual(MAX_SHOWS_PER_AGE);
+          if (once.has(id)) expect(n, `${r.age}세 ${id}`).toBe(1);
+          if (once.get(id) === 'life') {
+            expect(life.has(id), `${r.age}세 ${id}`).toBe(false);
+            life.add(id);
+          }
+        }
+        expect(here.map(e => e.card)).toEqual(r.cards.filter(c => c.day >= r.startDay).map(c => c.card));
+      }
+    }
+  });
+
+  it('같은 시드는 같은 카드, 저장했다 다시 열어도 같은 카드가 뜬다', () => {
+    const one = setup(35);
+    const two = setup(35);
+    const mid = one.a.startDay + 120;
+    sync(one.a, one.world, { day: mid, minute: 12 * 60 });
+    sync(two.a, two.world, { day: mid, minute: 12 * 60 });
+    const reopened = JSON.parse(JSON.stringify(two.a)) as Account;
+    sync(one.a, one.world, { day: one.last, minute: 18 * 60 });
+    sync(reopened, two.world, { day: two.last, minute: 18 * 60 });
+    expect(reopened.lifeCardLog!.here.length).toBeGreaterThan(30);
+    expect(reopened.lifeCardLog).toEqual(one.a.lifeCardLog);
+    expect(reopened.cash).toBe(one.a.cash);
+  });
+});

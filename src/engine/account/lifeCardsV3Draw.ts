@@ -1,0 +1,178 @@
+// 새 판(life-v3)의 생활 카드 추첨. 기존 판의 추첨(lifeCards.ts drawCard)은 건드리지 않는다.
+// 규칙의 근거: docs/game-2.0/revamp/life-cards-v3.md, 연결 결정은 handoff/features/v2-1-life-cards.md
+//
+// - 후보는 기존 카드 가운데 LEGACY_CARD_RANGES에 나이 범위가 있는 것과 새 카드(LIFE_CARDS_V3) 전부다.
+// - 나이, 평생 한 번·한 나이 한 번, 쉬는 간격, 차·연애·재직 조건, 앞 카드를 거른다.
+// - 같은 나이 안의 뒤 카드(span:'chapter')는 앞 카드를 직접 고른 날부터 정해진 거래일 사이에만 뜨고,
+//   그 사이의 카드 날에는 다른 카드보다 먼저 뜬다. 앞 카드는 그 나이에 뒤 카드가 뜰 거래일이 남을 때만 뽑는다.
+import { LIFE_CARDS, type LifeCard } from '../../data/lifeCards.ts';
+import { LEGACY_CARD_RANGES, LIFE_CARDS_V3, type LifeCardFollow } from '../../data/lifeCardsV3.ts';
+import type { GameTime } from '../clock.ts';
+import { specialDaysOf } from '../conditions.ts';
+import { isEmployed } from '../employment.ts';
+import { Rng } from '../rng.ts';
+import { cardMatches } from './cardMatches.ts';
+import { boughtCar, lifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
+import type { Account, GameWorld } from './state.ts';
+import { conditionsFor } from './valuation.ts';
+
+/**
+ * 한 나이에 같은 카드가 뜨는 최다 횟수. 간격 85는 한 해 세 번을 뜻하지만 한 나이가 261~262거래일이라
+ * 0·85·170·255일째에 네 번 뜰 수 있다. 데이터의 간격은 그대로 두고 여기서 막는다.
+ */
+export const MAX_SHOWS_PER_AGE = 3;
+
+/** 앞 카드를 뽑을 때, 뒤 카드의 창이 열리는 날 뒤로 더 남아 있어야 하는 거래일 */
+export const FOLLOW_UP_SLACK_DAYS = 20;
+
+interface PoolEntry {
+  card: LifeCard;
+  ages: readonly number[];
+  once?: 'life' | 'chapter';
+  cooldown: number;
+  car?: 'yes' | 'no' | 'before';
+  partner?: 'dating';
+  tenure?: 'sinceChapterStart';
+  follows?: LifeCardFollow;
+}
+
+const POOL: readonly PoolEntry[] = [
+  ...LEGACY_CARD_RANGES.map(range => {
+    const card = LIFE_CARDS.find(c => c.id === range.id)!;
+    return { card, ages: range.ages, once: range.once, cooldown: range.cooldown ?? card.cooldown, car: range.car };
+  }),
+  ...LIFE_CARDS_V3.map(card => ({ card, ages: card.ages, once: card.once, cooldown: card.cooldown,
+    car: card.car, partner: card.partner, tenure: card.tenure, follows: card.follows })),
+];
+
+/** 같은 나이 안의 뒤 카드를 앞 카드 id로 모은다 */
+const CHAPTER_FOLLOW_UPS = new Map<string, PoolEntry[]>();
+for (const entry of POOL) {
+  if (entry.follows?.span !== 'chapter') continue;
+  const list = CHAPTER_FOLLOW_UPS.get(entry.follows.card) ?? [];
+  list.push(entry);
+  CHAPTER_FOLLOW_UPS.set(entry.follows.card, list);
+}
+
+/** 앞 카드를 뽑으려면 그 나이에 남아 있어야 하는 거래일 (오늘 다음 날부터 마지막 거래일까지) */
+export function followUpLeadDays(cardId: string): number | undefined {
+  const list = CHAPTER_FOLLOW_UPS.get(cardId);
+  if (!list) return undefined;
+  return Math.max(...list.map(e => e.follows!.minDays ?? 0)) + FOLLOW_UP_SLACK_DAYS;
+}
+
+export function newStoryPool(): readonly PoolEntry[] {
+  return POOL;
+}
+
+const lastDayOf = (a: Account) => a.startDay + a.lifeEventDays! - 1;
+
+/** 앞 카드를 직접 고른 날로 센 뒤 카드의 창 [첫 거래일, 끝 거래일]. 직접 고르지 않았으면 없다 */
+function followWindow(log: LifeCardLog, follows: LifeCardFollow): [number, number] | undefined {
+  let chosen: number | undefined;
+  for (const e of log.here) {
+    if (e.card !== follows.card || e.chosen === undefined) continue;
+    if (follows.choice !== undefined && e.choice !== follows.choice) continue;
+    chosen = e.chosen;
+  }
+  if (chosen === undefined) return undefined;
+  return [chosen + (follows.minDays ?? 0), chosen + (follows.maxDays ?? Number.MAX_SAFE_INTEGER)];
+}
+
+/** 날씨·달 같은 그날 조건을 빼고 이 카드가 오늘 뜰 수 있는지 */
+function allowed(entry: PoolEntry, a: Account, log: LifeCardLog, day: number, employed: boolean): boolean {
+  const { card } = entry;
+  const age = a.lifeEventAge!;
+  if (card.weight <= 0 || (card.employedOnly && !employed) || !entry.ages.includes(age)) return false;
+  let last: number | undefined;
+  let shows = 0;
+  for (const e of log.here) if (e.card === card.id) { last = e.day; shows++; }
+  if (last !== undefined && (day - last < entry.cooldown || entry.once || shows >= MAX_SHOWS_PER_AGE)) return false;
+  if (entry.once === 'life' && log.seen.includes(card.id)) return false;
+  if (entry.car === 'yes' && !boughtCar(a)) return false;
+  if (entry.car === 'no' && boughtCar(a)) return false;
+  if (entry.car === 'before' && log.carAge === undefined) return false;
+  if (entry.partner === 'dating' && log.partner !== true) return false;
+  if (entry.tenure === 'sinceChapterStart' &&
+    (!employed || a.employment?.history.some(t => t.age === age && t.mode === 'employed'))) return false;
+  const follows = entry.follows;
+  if (follows?.span === 'chapter') {
+    const window = followWindow(log, follows);
+    if (!window || day < window[0] || day > window[1]) return false;
+  } else if (follows?.span === 'later') {
+    const prefix = `${follows.card}:`;
+    if (!log.picked.some(p => follows.choice === undefined ? p.startsWith(prefix) : p === prefix + follows.choice)) return false;
+  }
+  const lead = followUpLeadDays(card.id);
+  return lead === undefined || lastDayOf(a) - day >= lead;
+}
+
+function eligibleEntries(a: Account, world: GameWorld, t: GameTime, log: LifeCardLog): PoolEntry[] {
+  const cond = conditionsFor(a, world, t);
+  const employed = isEmployed(a);
+  return POOL.filter(e => allowed(e, a, log, t.day, employed) && cardMatches(e.card, cond));
+}
+
+/** 오늘 뽑힐 수 있는 카드 (시험과 측정용) */
+export function newStoryCandidates(a: Account, world: GameWorld, t: GameTime): LifeCard[] {
+  return eligibleEntries(a, world, t, a.lifeCardLog ?? { seen: [], picked: [], here: [] }).map(e => e.card);
+}
+
+/** 새 판의 카드 한 장을 고른다. 뽑을 카드가 없으면 undefined */
+export function drawNewStoryCard(a: Account, world: GameWorld, t: GameTime): LifeCard | undefined {
+  const log = lifeCardLog(a, world.calendar)!;
+  const date = world.calendar.dateOf(t.day);
+  const eligible = eligibleEntries(a, world, t, log);
+  const always = eligible.filter(e => e.card.always);
+  if (!always.length) {
+    // 창이 열린 뒤 카드는 반드시 띄운다. 겹치면 창이 먼저 끝나는 쪽부터.
+    let due: { entry: PoolEntry; end: number } | undefined;
+    for (const entry of eligible) {
+      if (entry.follows?.span !== 'chapter') continue;
+      const end = followWindow(log, entry.follows)![1];
+      if (!due || end < due.end) due = { entry, end };
+    }
+    if (due) return due.entry.card;
+  }
+  const pool = always.length ? always : eligible;
+  if (!pool.length) return undefined;
+  const pick = Rng.of(a.seed, 'life-v3', date).next();
+  const total = pool.reduce((s, e) => s + e.card.weight, 0);
+  let r = pick * total;
+  for (const e of pool) {
+    r -= e.card.weight;
+    if (r < 0) return e.card;
+  }
+  return pool[pool.length - 1]!.card;
+}
+
+/** 새 판에서 이 날이 명절·연말처럼 그날만의 카드(always)가 뜰 날인지. before: 그 묶음의 첫 거래일 */
+export function newStorySpecialDay(a: Account, world: GameWorld, day: number, before: number): boolean {
+  const log = a.lifeCardLog ?? { seen: [], picked: [], here: [] };
+  const employed = isEmployed(a);
+  return POOL.some(entry => {
+    const card = entry.card;
+    if (!card.always || card.weight <= 0 || (card.employedOnly && !employed) || !entry.ages.includes(a.lifeEventAge!)) return false;
+    if (log.here.some(e => e.card === card.id && e.day < before && day - e.day < entry.cooldown)) return false;
+    const when = card.when;
+    return (!when?.months || when.months.includes(Number(world.calendar.dateOf(day).slice(5, 7))))
+      && (!when?.special || when.special.some(s => specialDaysOf(world.calendar, day, a.startDay).includes(s)));
+  });
+}
+
+/** 열린(또는 열릴) 뒤 카드 창에 든 거래일. 카드 날을 고를 때 이 날을 먼저 잡는다 */
+export function followUpDays(a: Account): (time: number) => boolean {
+  const log = a.lifeCardLog;
+  if (!log) return () => false;
+  const employed = isEmployed(a);
+  const windows: [number, number][] = [];
+  for (const list of CHAPTER_FOLLOW_UPS.values()) {
+    for (const entry of list) {
+      if (log.here.some(e => e.card === entry.card.id) || (entry.card.employedOnly && !employed) ||
+        !entry.ages.includes(a.lifeEventAge!)) continue;
+      const window = followWindow(log, entry.follows!);
+      if (window) windows.push(window);
+    }
+  }
+  return time => windows.some(([from, to]) => time >= from && time <= to);
+}

@@ -92,15 +92,21 @@ interface LifeSlot {
   special: boolean;
 }
 
+/** 새 판(life-v3)의 카드 날 고르기. limit: 한 묶음의 카드 수. prefer: 뒤 카드 창에 든 날(이야기 예약일이 아니면 먼저 잡는다) */
+export interface LifeDayPlan {
+  limit: number;
+  prefer: (offset: number) => boolean;
+}
+
 /** 정해 둔 카드를 먼저 세고, 나머지 자리를 거래일이 다른 생활 카드로 채운다. */
 export function chapterLifeDay(seed: string, age: number, offset: number, slots: LifeSlot[],
-  context?: { calendar: Calendar; start: number }): boolean {
+  context?: { calendar: Calendar; start: number }, plan?: LifeDayPlan): boolean {
   const first = slots[0]!.offset;
   const today = slots.find(slot => slot.offset === offset);
   if (!today || today.used) return false;
   if (today.fixed) return true;
   const fixedCount = slots.filter(slot => slot.fixed).length;
-  const limit = Math.max(fixedCount, Rng.of(seed, 'chapter-life-count', first).next() < 0.5 ? 2 : 1);
+  const limit = Math.max(fixedCount, plan ? plan.limit : Rng.of(seed, 'chapter-life-count', first).next() < 0.5 ? 2 : 1);
   const upcomingFixed = slots.filter(slot => slot.fixed && slot.offset > offset).length;
   const used = slots.filter(slot => slot.used).length;
   if (used + upcomingFixed >= limit) return false;
@@ -108,7 +114,7 @@ export function chapterLifeDay(seed: string, age: number, offset: number, slots:
   const reserved = storyDays(age, context);
   const ordinary = slots.filter(slot => !slot.fixed).map(slot => ({
     ...slot,
-    priority: slot.special ? 0 : reserved.includes(slot.offset) ? 2 : 1,
+    priority: slot.special ? 0 : reserved.includes(slot.offset) ? 2 : plan?.prefer(slot.offset) ? 0.5 : 1,
     rank: Rng.of(seed, 'chapter-life-day', slot.offset).next(),
   })).sort((a, b) => a.priority - b.priority || a.rank - b.rank);
   const planned = ordinary.slice(0, limit - fixedCount);

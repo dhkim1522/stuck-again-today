@@ -196,6 +196,20 @@ describe('새 판 생활 카드 조건', () => {
     }
   });
 
+  it('현금이 모자라도 임플란트 카드는 기존 확인 카드처럼 돈을 빼고 넘어간다', () => {
+    const { a, world, last } = setup(55);
+    a.cash = 0;
+    const day = a.startDay + 10;
+    a.lifeCardLog!.here.push({ card: 'molar-crack', day, choice: 1, chosen: day });
+    // 창(30~110거래일) 끝까지만 간다. 오래된 카드는 결산에서 a.cards에서 덜어 낸다
+    sync(a, world, { day: Math.min(last, day + 111), minute: 18 * 60 });
+    const shown = a.cards.filter(c => c.card === 'molar-again');
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.pending).toBeFalsy();
+    const paid = a.ledger.filter(e => e.kind === 'card' && e.card === 'molar-again');
+    expect(paid).toEqual([expect.objectContaining({ day: shown[0]!.day, amount: -1500000, note: '임플란트' })]);
+  });
+
   it('뒤 카드가 있는 앞 카드는 뒤 카드가 뜰 거래일이 남을 때만 뽑힌다', () => {
     const { a, world, last } = setup(55);
     const lead = followUpLeadDays('house-robot-trial')!;

@@ -29,8 +29,11 @@
 - 고치기 전 빌드(기준 `68e5fe2`의 `out/chapters`)에서는 브라우저 검사가 3회 모두 실패했다. 결산을 닫자 `/fixture`로 이동했다. 단위 검사는 예전 처리에서 경합 3개가 실패하고, 기존 동작 5개는 통과했다.
 - 고친 뒤에는 브라우저 검사 3회와 단위 검사 8개가 모두 통과했다. 결산을 닫은 뒤 화면은 `out/settle-close-back/after-close-button.png`(20:01 집, 잠자기 단추)이다.
 - 같은 수정에서 함께 통과한 검사: `npx tsc --noEmit`, 전체 `npx vitest run`(89파일·961개), `node --test tests/policy-*.test.mjs`, `npm run test:ui:standards -- --base origin/main`, `npm run test:design`, 고치기 전 빌드를 기준으로 한 `tests/design/visual.mjs`(108건, 실패 0). 뒤로 가기 회귀는 `tests/chapter-settlement-focus-check.mjs`(결산 → 같은 종목 → 목록 → 접힘, 돌아옴 요약 우선), `LIFE_WIDTH=390 tests/chapter-reopen-life-events-check.mjs`, `tests/chapter-ui-layout-check.mjs`, 1.x `npm run build` 뒤 `tests/v3-fix-check.mjs`(15개 통과, 주문 → 종목 → 목록 → 폰과 기록이 쌓이지 않음)로 확인했다.
+- 독립 검수(2026-12-24, 커밋 `13de241`)에 합격했다. 닫기 단추와 뒤로 가기 모두 집 화면에 남고 잠자기로 이어졌다. 고치기 전 빌드에서는 원래 증상이 나왔다. 위 브라우저·단위 검사와 결산 초점, 생활 카드 다시 열기, 1.x 회귀 검사도 다시 통과했다.
+- 이 변경 전부터 있던 현상: 창을 연 채 새로고침하거나 앞으로 가기를 쓴 뒤에는 앞 페이지로 가는 데 뒤로 가기를 두 번 눌러야 한다. 이번 범위에 넣지 않았다.
 - 실제 안드로이드 기기의 하드웨어 뒤로 버튼과 iOS 앱은 확인하지 않았다.
 
 ## 다음에 할 일
 
-- 메인: 작업 브랜치 푸시, PR, 독립 검수, 병합 후 공개 배포와 공개 주소 재현.
+- 사용자가 구현을 다시 시작할 때까지 [PR #318](https://github.com/dhkim1522/stuck-again-today/pull/318)을 초안으로 둔다.
+- 다시 시작하면 최신 main 병합, `gh pr ready 318`, 전체 검사, `npm run policy:merge -- 318`, 공개 배포, 공개 주소 재현, `HANDOFF.md` 기록 순으로 끝낸다.

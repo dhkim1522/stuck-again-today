@@ -7,17 +7,19 @@
 ## 결과
 
 - [개편 작업계획서](../../docs/game-2.0/revamp-plan.md)에 순서, 상태, 정할 것과 착수 방법을 모았다.
-- 작업서는 네 개다. [기존 화면](../../docs/game-2.0/revamp/1-screens.md) · [새 콘텐츠](../../docs/game-2.0/revamp/2-stories.md) · [시장과 반복](../../docs/game-2.0/revamp/3-market.md) · [화면 통일](../../docs/game-2.0/revamp/4-ui.md)
+- 작업서는 다섯 개다. [기존 화면](../../docs/game-2.0/revamp/1-screens.md) · [새 콘텐츠](../../docs/game-2.0/revamp/2-stories.md) · [시장과 반복](../../docs/game-2.0/revamp/3-market.md) · [화면 통일](../../docs/game-2.0/revamp/4-ui.md) · [이미지 할 일](../../docs/game-2.0/revamp/5-art-todo.md)
 - 플레이 캡처는 `docs/game-2.0/revamp/captures/`, 다시 재는 스크립트는 `docs/game-2.0/revamp/measure/`에 있다.
 
 ## 확정과 제안의 구분
 
 화면 1~5와 이야기 1~6의 순서, 이야기의 수위와 15세이용가 목표는 [사용자가 확정했다](story-tone-decisions.md). 두 묶음을 섞은 전체 순서, 이야기의 세부 흐름과 금액, 시장·UI의 목표값은 제안이다.
 
+이미지 에셋은 Codex에서 만든다. Claude Code는 만들지 않고 할 일로만 남긴다(2026-12-24 사용자 결정).
+
 ## 멈춰 둔 작업
 
 - [PR #318](https://github.com/dhkim1522/stuck-again-today/pull/318) 결산 창 오류. 구현과 독립 검수를 마쳤고 초안으로 두었다. 병합과 배포가 남았다.
-- 브랜치 `codex/upper-limit-day` 상한가 날 시안. 사용자의 그림 선택과 원화 제작 도구 결정을 기다린다.
+- 브랜치 `codex/upper-limit-day` 상한가 날 시안. 사용자의 그림 선택과 Codex 원화를 기다린다.
 
 ## 다음에 할 일
 

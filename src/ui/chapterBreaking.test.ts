@@ -27,14 +27,14 @@ function setup() {
 it('자동 속보는 실제 표시부터 15분 간격으로 두 개까지이고, 저장해서 이어도 유지한다', () => {
   const game = setup();
   const d = game.account.startDay;
-  const first = news('첫 번째', d, 780);
-  const next = news('두 번째', d, 782);
-  expect(recordChapterBreaking(game, first, at(d, 792))).toBe(true);
-  expect(recordChapterBreaking(game, next, at(d, 806.99))).toBe(false);
+  const first = news('첫 번째', d, AFTERNOON_MINUTE);
+  const next = news('두 번째', d, AFTERNOON_MINUTE + 2);
+  expect(recordChapterBreaking(game, first, at(d, AFTERNOON_MINUTE + 12))).toBe(true);
+  expect(recordChapterBreaking(game, next, at(d, AFTERNOON_MINUTE + 26.99))).toBe(false);
   const restored = { ...game, ...structuredClone(playState(game)) };
   expect(validChapterBreaking(restored.breaking!, d)).toBe(true);
-  expect(recordChapterBreaking(restored, first, at(d, 807))).toBe(false);
-  expect(recordChapterBreaking(restored, next, at(d, 807))).toBe(true);
+  expect(recordChapterBreaking(restored, first, at(d, AFTERNOON_MINUTE + 27))).toBe(false);
+  expect(recordChapterBreaking(restored, next, at(d, AFTERNOON_MINUTE + 27))).toBe(true);
   expect(canOpenChapterBreaking(restored, at(d, 1000))).toBe(false);
   expect(inChapterBreakingQueue(restored, next, at(d + 1, 800))).toBe(false);
   expect(recordChapterBreaking(restored, news('새 아침', d + 1, 425), at(d + 1, 425))).toBe(true);
@@ -52,23 +52,24 @@ it('눈을 뜨기 전과 강제 취침·장 종료 뒤에는 자동 속보를 �
 it('뉴스 감기는 대기 중인 다음 속보가 열리는 시각에서 멈추고 한도 소진 뒤에는 결산까지 간다', () => {
   const game = setup();
   const d = game.account.startDay;
-  const first = news('첫', d, 720);
-  const waiting = news('기다림', d, 721);
-  recordChapterBreaking(game, first, at(d, 720));
-  expect(nextChapterBreakingAt(game, d)).toBe(735);
-  expect(nextStop(game, at(d, 730), [waiting])).toEqual({ at: at(d, 735), why: 'news' });
-  expect(nextStop(game, at(d, 735), [waiting])).toEqual({ at: at(d, 736), why: 'news' });
-  recordChapterBreaking(game, waiting, at(d, 735));
-  expect(nextStop(game, at(d, 736), [waiting])).toEqual({ at: at(d, TIME.afterClose), why: 'settle' });
+  const pm = AFTERNOON_MINUTE;
+  const first = news('첫', d, pm);
+  const waiting = news('기다림', d, pm + 1);
+  recordChapterBreaking(game, first, at(d, pm));
+  expect(nextChapterBreakingAt(game, d)).toBe(pm + 15);
+  expect(nextStop(game, at(d, pm + 10), [waiting])).toEqual({ at: at(d, pm + 15), why: 'news' });
+  expect(nextStop(game, at(d, pm + 15), [waiting])).toEqual({ at: at(d, pm + 16), why: 'news' });
+  recordChapterBreaking(game, waiting, at(d, pm + 15));
+  expect(nextStop(game, at(d, pm + 16), [waiting])).toEqual({ at: at(d, TIME.afterClose), why: 'settle' });
 });
 
-it('오전에 한 건을 열면 남은 한 건은 12시 뒤에 나온 기사에만 쓰고, 저장해서 이어도 같다', () => {
+it('오전에 한 건을 열면 남은 한 건은 오후 몫 시각(13시) 뒤에 나온 기사에만 쓰고, 저장해서 이어도 같다', () => {
   const game = setup();
   const d = game.account.startDay;
   const morning = news('오전', d, 540);
   const late = news('오전 늦게', d, 700);
   const noon = news('점심 직전', d, AFTERNOON_MINUTE - 1);
-  const afternoon = news('오후', d, 790);
+  const afternoon = news('오후', d, AFTERNOON_MINUTE + 10);
   expect(recordChapterBreaking(game, morning, at(d, 545))).toBe(true);
   expect(nextChapterBreakingAt(game, d)).toBe(560);
   const restored = { ...game, ...structuredClone(playState(game)) };
@@ -76,9 +77,9 @@ it('오전에 한 건을 열면 남은 한 건은 12시 뒤에 나온 기사에�
     expect(inChapterBreakingQueue(g, late, at(d, 705))).toBe(false);
     expect(inChapterBreakingQueue(g, noon, at(d, 800))).toBe(false);
     expect(recordChapterBreaking(g, late, at(d, 800))).toBe(false);
-    expect(inChapterBreakingQueue(g, afternoon, at(d, 790))).toBe(true);
+    expect(inChapterBreakingQueue(g, afternoon, at(d, afternoon.item.minute))).toBe(true);
   }
-  expect(recordChapterBreaking(restored, afternoon, at(d, 790))).toBe(true);
+  expect(recordChapterBreaking(restored, afternoon, at(d, afternoon.item.minute))).toBe(true);
   expect(restored.breaking?.ids).toEqual(['오전', '오후']);
   expect(canOpenChapterBreaking(restored, at(d, 900))).toBe(false);
   // 다음 날 아침은 다시 오전 몫부터 센다.
@@ -95,11 +96,12 @@ it('오전에 놓치면 안 되는 큰 사건은 오후 몫을 당겨 쓰고, �
   expect(nextChapterBreakingAt(game, d)).toBeUndefined();
 
   const quiet = setup();
-  expect(recordChapterBreaking(quiet, news('오후 첫', d, 760), at(d, 760))).toBe(true);
-  expect(recordChapterBreaking(quiet, news('오후 둘', d, 770), at(d, 775))).toBe(true);
+  const pm = AFTERNOON_MINUTE;
+  expect(recordChapterBreaking(quiet, news('오후 첫', d, pm + 10), at(d, pm + 10))).toBe(true);
+  expect(recordChapterBreaking(quiet, news('오후 둘', d, pm + 20), at(d, pm + 25))).toBe(true);
 });
 
-it('오후 몫이 남으면 감기는 대기 중인 오전 기사를 건너뛰고 12시 뒤 기사나 큰 사건에서 멈춘다', () => {
+it('오후 몫이 남으면 감기는 대기 중인 오전 기사를 건너뛰고 오후 몫 시각 뒤 기사나 큰 사건에서 멈춘다', () => {
   const fresh = setup();
   const d = fresh.account.startDay;
   const morning = news('대기 중인 오전', d, 600);
@@ -114,4 +116,51 @@ it('오후 몫이 남으면 감기는 대기 중인 오전 기사를 건너뛰�
   expect(next).toBeDefined();
   if (stop?.why === 'news') expect(stop.at.minute).toBe(next!.item.minute);
   else expect(stop!.at.minute).toBeLessThanOrEqual(next!.item.minute);
+});
+
+/** 그날 세상의 기사를 정해 둔 판. 머리기사 예약은 세상의 기사 목록을 본다. */
+function withNews(entries: NewsEntry[]) {
+  const game = setup();
+  const real = game.world;
+  game.world = Object.assign(Object.create(real), {
+    day: (n: number) => n === game.account.startDay ? { ...real.day(n), news: entries.map(entry => entry.item) } : real.day(n),
+  });
+  return game;
+}
+
+it('눈뜨기 전이나 건너뛴 시간에 나온 머리기사는 두 번째 자리를 잡지 않고, 저장해서 이어도 같다', () => {
+  const d = setup().account.startDay;
+  const dawn = news('새벽 머리기사', d, TIME.wakeMinute - 30, true);
+  const first = news('첫 속보', d, 500);
+  const skipped = news('건너뛴 머리기사', d, AFTERNOON_MINUTE + 20, true);
+  const afternoon = news('오후', d, AFTERNOON_MINUTE + 90);
+  for (const missed of [dawn, skipped]) {
+    const game = withNews([missed, first, afternoon]);
+    expect(recordChapterBreaking(game, first, at(d, 500))).toBe(true);
+    const restored = { ...game, ...structuredClone(playState(game)) };
+    for (const g of [game, restored]) {
+      expect(canOpenChapterBreaking(g, at(d, afternoon.item.minute))).toBe(true);
+      expect(inChapterBreakingQueue(g, afternoon, at(d, afternoon.item.minute))).toBe(true);
+    }
+    expect(recordChapterBreaking(restored, afternoon, at(d, afternoon.item.minute))).toBe(true);
+    expect(restored.breaking?.ids).toEqual(['첫 속보', '오후']);
+  }
+});
+
+it('첫 속보 뒤에 나올 머리기사는 나올 때까지 두 번째 자리를 지키고, 같은 때 나온 다른 기사보다 먼저다', () => {
+  const d = setup().account.startDay;
+  const first = news('첫 속보', d, 500);
+  const before = news('먼저 나온 오후 기사', d, AFTERNOON_MINUTE + 10);
+  const headline = news('머리기사', d, AFTERNOON_MINUTE + 60, true);
+  const same = news('같은 때', d, AFTERNOON_MINUTE + 60);
+  const game = withNews([first, before, headline, same]);
+  recordChapterBreaking(game, first, at(d, 500));
+  const restored = { ...game, ...structuredClone(playState(game)) };
+  for (const g of [game, restored]) {
+    expect(nextChapterBreakingAt(g, d)).toBe(headline.item.minute);
+    expect(inChapterBreakingQueue(g, before, at(d, headline.item.minute))).toBe(false);
+    expect(inChapterBreakingQueue(g, same, at(d, headline.item.minute))).toBe(false);
+    expect(inChapterBreakingQueue(g, headline, at(d, headline.item.minute))).toBe(true);
+    expect(nextStop(g, at(d, AFTERNOON_MINUTE), [before])).toEqual({ at: at(d, headline.item.minute), why: 'news' });
+  }
 });

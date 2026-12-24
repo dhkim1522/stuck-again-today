@@ -5,6 +5,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeIt
 // 1배속으로 출근(08:00, WATCH=wake면 07:00)부터 20:00 결산까지 화면을 지켜본 플레이어를 흉내 낸다.
 // 다섯 시드 판의 다섯 장마다 시작일부터 DAYS 거래일(기본 10)을 본다. App.tsx의 대기열 처리를 1분 단위로 따라 한다.
 // npx vitest run --config docs/game-2.0/revamp/measure/vitest.config.mts   (DAYS=10 WATCH=wake WHY=1)
+// 오후 몫 시각을 비교할 때는 src/ui/chapterBreaking.ts의 AFTERNOON_MINUTE만 바꿔 가며 돌린다.
 const { HOLIDAYS } = await import('../../../../src/data/holidays.ts');
 const { seededLifeMarketsV2 } = await import('../../../../src/data/lifeMarkets.ts');
 const { TIME } = await import('../../../../src/data/time.ts');
@@ -20,6 +21,8 @@ const DAYS = Number(process.env.DAYS ?? 10);
 const SEEDS = ['0'.repeat(32), '1'.repeat(32), 'a'.repeat(32), '0123456789abcdef'.repeat(2), 'fedcba9876543210'.repeat(2)];
 const START = process.env.WATCH === 'wake' ? TIME.wakeMinute : TIME.preOpen;
 const END = TIME.afterClose;
+// 「오후 속보」는 오후 몫 시각(AFTERNOON_MINUTE)과 상관없이 점심(12:00) 뒤에 뜬 속보로 센다. 시각을 바꿔 가며 같은 잣대로 비교한다.
+const NOON = 12 * 60;
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 const gaps: number[] = [];
@@ -50,16 +53,16 @@ for (const seed of SEEDS) {
         game.seen.push(entry.item.id);
         queue = queue.filter(e => e.item.id !== entry.item.id);
         times.push(m);
-        if (m >= 720) afternoonShown++;
-        if (m < 720 && times.length === 2) bigMorning++;
+        if (m >= NOON) afternoonShown++;
+        if (m < NOON && times.length === 2) bigMorning++;
       }
       const date = world.calendar.dateOf(d);
-      afternoonCandidates += world.day(d).news.some(n => n.date === date && n.minute >= 720 && n.minute < END) ? 1 : 0;
+      afternoonCandidates += world.day(d).news.some(n => n.date === date && n.minute >= NOON && n.minute < END) ? 1 : 0;
       const marks = [START, ...times, END];
       const longest = Math.max(...marks.slice(1).map((m, i) => m - marks[i]!));
       gaps.push(longest);
-      if (times.some(m => m >= 720)) afternoonDays++;
-      if (times.length === 1) { oneDays++; const n = world.day(d).news.filter(x => x.date === date); if (process.env.WHY) console.log('one', seed.slice(0,4), chapter+1, date, times.map(hm), 'pm', n.filter(x => x.minute >= 720 && x.minute < END).map(x => hm(x.minute)).join(' '), 'headline', n.filter(x => x.headline).map(x => hm(x.minute) + (game.seen.includes(x.id) ? 's' : '')).join(' ')); }
+      if (times.some(m => m >= NOON)) afternoonDays++;
+      if (times.length === 1) { oneDays++; const n = world.day(d).news.filter(x => x.date === date); if (process.env.WHY) console.log('one', seed.slice(0,4), chapter+1, date, times.map(hm), 'pm', n.filter(x => x.minute >= NOON && x.minute < END).map(x => hm(x.minute)).join(' '), 'headline', n.filter(x => x.headline).map(x => hm(x.minute) + (game.seen.includes(x.id) ? 's' : '')).join(' ')); }
       if (!times.length) zeroDays++;
       days++; shown += times.length;
       if (d === start) firstDays.push(`${seed.slice(0, 4)} ${chapter + 1}장 ${times.map(hm).join(', ')} · ${hm(longest)}`);

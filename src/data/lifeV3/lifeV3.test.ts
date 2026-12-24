@@ -309,10 +309,10 @@ describe('수익 인증방', () => {
         expect(days[dayOf('2026-05-27')]!.stocks[event.stock]!.prices[9 * 60 - TIME.preOpen]! / close(dayOf('2026-05-27') - 1) - 1, label('잠적 다음 시가')).toBeLessThan(-0.03);
       } else {
         expect(change('2026-05-19', 10 * 60 + 30), label('계약설 오름세')).toBeGreaterThan(0);
-        // 「나흘 만에 내려」: 앞의 사흘은 올랐고, 15:00에는 전날 종가보다 낮다
+        // 「사흘 오르고 연휴 앞에 내려」: 앞의 사흘은 올랐고, 15:00에는 전날 종가보다 낮다
         const wait = dayOf('2026-05-22');
         for (let day = wait - 3; day < wait; day++) expect(close(day), label(`${world.calendar.dateOf(day)} 오름`)).toBeGreaterThan(close(day - 1));
-        expect(change('2026-05-22', 15 * 60), label('나흘 만에 내려')).toBeLessThan(0);
+        expect(change('2026-05-22', 15 * 60), label('사흘 오르고 내려')).toBeLessThan(0);
         // 계약 공시(10:30) 다음 분부터 오른 값이 보인다
         expect(change('2026-05-26', 10 * 60 + 31) - change('2026-05-26', 10 * 60 + 30), label('계약 공시')).toBeGreaterThan(0.04);
         expect(change('2026-05-26', 10 * 60 + 31), label('계약 공시')).toBeGreaterThan(0);

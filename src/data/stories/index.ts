@@ -18,7 +18,8 @@
 import type { StoryVariant } from '../lifeStoryBundle.ts';
 import type { StoryCond } from '../../engine/storyConditions.ts';
 import {
-  RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES,
+  RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
+  RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES,
 } from './returned.ts';
 
 export type StoryId = 'returned';
@@ -73,7 +74,7 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [];
+export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.
@@ -85,7 +86,7 @@ export interface StoryEnding {
   when: StoryCond;
   text: string;
 }
-export const STORY_ENDINGS: readonly StoryEnding[] = [];
+export const STORY_ENDINGS: readonly StoryEnding[] = [...RETURNED_ENDINGS];
 
 /**
  * 이야기끼리 겹칠 때 뒤 편을 미루는 규칙(대본 0편 5절)의 자리. 아직 미루는 편이 없다.

@@ -8,7 +8,10 @@
  * 그림을 읽지 않는다. 서버 재생도 이 파일을 읽는다.
  */
 import type { BundleCard } from '../lifeStoryBundle.ts';
-import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../romanceStoryCopy.ts';
+import type { StoryClip, StoryEnding } from './index.ts';
+import {
+  REUNION_DATING, REUNION_DATING_FACTS, REUNION_FOLLOW_UP_DATING, RUNNING_DATING_FACTS, RUNNING_ENDED,
+} from '../romanceStoryCopy.ts';
 import { TIME } from '../time.ts';
 import { WEEKEND_PLACES, type WeekendPlace } from '../weekend.ts';
 
@@ -551,3 +554,65 @@ export const RETURNED_CARD_RULES = [
   { steps: ['running-midlife', 'running-retirement', 'running-old-offer'], when: { all: [`${RETURNED_JIAN}*`, RETURNED_AGAIN] }, rule: 'open' },
   { steps: ['reunion-midlife', 'reunion-retirement', 'reunion-old-offer'], when: { all: [HAEWON, { any: [RETURNED_BREAK, RETURNED_LET_PARTNER] }] }, rule: 'close' },
 ] as const;
+
+/**
+ * 9절 나이 전환 컷. 위에서부터 처음 맞는 하나를 쓴다. 놓쳐서 보지 못한 장면을 말하지 않도록 컷이 기대는 기록을 모두 조건에 둔다.
+ * 35세의 39짜리 컷은 그해의 관계를 11월의 결말로 요약하므로 지안과의 정리·해원과의 교제 시작 컷을 대신한다.
+ */
+const JIAN = `${RETURNED_JIAN}*`;
+const summary35 = [RUNNING_ENDED, 'running-reconnect:reply', REUNION_DATING, REUNION_FOLLOW_UP_DATING, 'reunion-dating'] as const;
+const clip35 = (id: string, when: StoryClip['when'], art: string, text: string, priority = 39): StoryClip => ({
+  id: `returned-35-${id}`, age: 35, story: RETURNED_STORY, area: 'relationship', priority, when, art, text,
+  ...(priority === 39 && { supersedes: summary35 }),
+});
+const clip45 = (id: string, when: StoryClip['when'], art: string, text: string, priority = 39): StoryClip => ({
+  id: `returned-45-${id}`, age: 45, story: RETURNED_STORY, area: 'relationship', priority, when: { all: [CAFE, when] }, art, text,
+  ...(priority === 39 && { supersedes: ['april-end'] }),
+});
+const both = (partner: string, ...rest: StoryClip['when'][]) => ({ all: [JIAN, partner, ...rest] });
+
+export const RETURNED_CLIPS: readonly StoryClip[] = [
+  clip35('let-haewon', both(HAEWON, 'returned-rain-ex:let', 'returned-after:seen'), 'rain', '지안에게 우산을 돌려받았다. 그날 저녁 해원에게 전화를 걸었다.'),
+  clip35('let-blind', both(BLIND, 'returned-rain-ex:let', 'returned-after:seen'), 'rain', '지안에게 우산을 돌려받았다. 그날 저녁 소개로 만난 사람과 차를 마셨다.'),
+  clip35('let', { all: [JIAN, 'returned-rain-ex:let'] }, 'rain', '지안에게 우산을 돌려받았다. 지안은 빗속을 뛰어갔다.'),
+  clip35('back-haewon', both(HAEWON, RETURNED_BREAK, RETURNED_AGAIN), 'rain', '해원에게 헤어지자고 말했다. 열하루 뒤 지안을 다시 만났다.'),
+  clip35('back-blind', both(BLIND, RETURNED_BREAK, RETURNED_AGAIN), 'rain', '소개로 만난 사람에게 헤어지자고 말했다. 열하루 뒤 지안을 다시 만났다.'),
+  clip35('broke-haewon', both(HAEWON, RETURNED_BREAK, 'returned-again:missed'), 'separate', '해원에게 헤어지자고 말했다. 지안이 기다린 금요일에는 나가지 못했다.'),
+  clip35('broke-blind', both(BLIND, RETURNED_BREAK, 'returned-again:missed'), 'separate', '소개로 만난 사람에게 헤어지자고 말했다. 지안이 기다린 금요일에는 나가지 못했다.'),
+  clip35('stay-haewon', both(HAEWON, 'returned-confess:stay', 'returned-settle:take'), 'platform', '지안을 붙잡았다가 해원에게 돌아갔다. 해원의 답은 한 주 뒤에 왔다.'),
+  clip35('stay-blind', both(BLIND, 'returned-confess:stay', 'returned-settle:take'), 'platform', '지안을 붙잡았다가 소개로 만난 사람에게 돌아갔다. 답은 한 주 뒤에 왔다.'),
+  clip35('told-haewon', both(HAEWON, 'returned-confess:stay'), 'platform', '해원에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.'),
+  clip35('told-blind', both(BLIND, 'returned-confess:stay'), 'platform', '소개로 만난 사람에게 지안을 붙잡았었다고 말했다. 지안에게는 못 간다고 답했다.'),
+  clip35('umbrella', { all: [JIAN, { any: ['returned-settle:take', 'returned-left:take'] }] }, 'message', '경비실에서 지안이 맡긴 우산과 쪽지를 찾아왔다.', 20),
+  clip35('hold-haewon', both(HAEWON, 'returned-rain-partner:hold'), 'platform', '정류장에서 해원을 붙잡았다. 버스는 그냥 지나갔다.'),
+  clip35('hold-blind', both(BLIND, 'returned-rain-partner:hold'), 'platform', '정류장에서 소개로 만난 사람을 붙잡았다. 버스는 그냥 지나갔다.'),
+  clip35('bus-haewon', both(HAEWON, RETURNED_LET_PARTNER), 'separate', '해원이 탄 버스가 떠났다. 손에는 우산만 남았다.'),
+  clip35('bus-blind', both(BLIND, RETURNED_LET_PARTNER), 'separate', '소개로 만난 사람이 탄 버스가 떠났다. 손에는 우산만 남았다.'),
+  clip35('across-haewon', both(HAEWON, 'returned-rain-partner:missed', 'returned-after:seen'), 'platform', '지안에게 우산을 돌려받았다. 길 건너 정류장에 해원이 서 있었다.'),
+  clip35('across-blind', both(BLIND, 'returned-rain-partner:missed', 'returned-after:seen'), 'platform', '지안에게 우산을 돌려받았다. 길 건너에 소개로 만난 사람이 서 있었다.'),
+  clip35('again', both(NONE, 'returned-rain-ex:hold', RETURNED_AGAIN), 'rain', '우산은 지안에게 두고 왔다. 두 주 뒤 금요일에 지안을 다시 만났다.'),
+  clip35('missed', both(NONE, 'returned-rain-ex:hold', 'returned-again:missed'), 'separate', '지안을 붙잡았다. 두 주 뒤 지안이 기다린 금요일에는 나가지 못했다.'),
+  clip45('again', RETURNED_AGAIN, 'cafe', '4월에 헤어진 사람을 처음 만난 카페에서 다시 만났다. 열쇠는 그대로 맡겼다.'),
+  clip45('missed', { all: ['returned-rain-ex:hold', 'returned-again:missed'] }, 'emptyCafe', '4월에 헤어진 사람이 기다린 금요일에 카페로 나가지 못했다.'),
+  clip45('let', 'returned-rain-ex:let', 'emptyCafe', '4월에 헤어진 사람에게 열쇠를 돌려받았다. 그 사람은 먼저 나갔다.'),
+  clip45('mailbox', 'returned-left:take', 'message', '4월에 헤어진 사람이 우편함에 넣어 둔 열쇠를 꺼냈다.', 20),
+];
+
+/** 9절 엔딩 문장(0편 9절의 여섯째 자리, 55세 인계 뒤). 찾아오지 않은 판, 장면을 보지 못한 판은 이 이야기의 문장이 없다. */
+const ending = (when: StoryEnding['when'], text: string): StoryEnding => ({ story: RETURNED_STORY, slot: 'afterCareer', when, text });
+export const RETURNED_ENDINGS: readonly StoryEnding[] = [
+  ending({ all: [CAFE, RETURNED_AGAIN] }, '내 집 열쇠 하나는 지금도 소개로 만난 사람이 갖고 있다. 돌려 달라고 한 적은 없다.'),
+  ending({ all: [CAFE, 'returned-rain-ex:hold', 'returned-again:missed'] }, '내 집 열쇠 하나는 아직 소개로 만난 사람에게 있다. 그 금요일에 받으러 가지 못했다.'),
+  ending({ all: [CAFE, 'returned-rain-ex:let'] }, '서랍 속 열쇠는 한 번도 다시 쓰지 않았다. 그래도 버리지는 않았다.'),
+  ending({ all: [CAFE, 'returned-left:take'] }, '우편함을 열 때면 열쇠가 든 봉투가 가끔 떠오른다. 요즘은 고지서만 온다.'),
+  ending({ all: [JIAN, RETURNED_AGAIN] }, '비가 오면 지안이 우산을 들고 나온다. 원래는 내 우산이었다.'),
+  ending({ all: [JIAN, { any: ['returned-rain-ex:let', { all: ['returned-rain-partner:missed', 'returned-after:seen'] }] }] },
+    '비가 오면 그 우산을 쓴다. 살 하나가 휘었지만 아직 잘 펴진다.'),
+  ending({ all: [JIAN, 'returned-rain-partner:hold'], none: ['blind-date-april-end'] }, '정류장을 지나면 그날 건넌 횡단보도가 떠오른다. 신호가 참 길었다.'),
+  ending({ all: [JIAN, RETURNED_LET_PARTNER] }, '정류장에서 건너가지 않은 날이 가끔 떠오른다. 버스는 지금도 제시간에 온다.'),
+  ending({ all: [JIAN, 'returned-confess:stay', 'returned-settle:take'] }, '비가 오면 경비실에서 찾아온 우산을 쓴다. 쪽지는 한 줄이었다.'),
+  ending({ all: [JIAN, RETURNED_BREAK, 'returned-again:missed'] }, '공원 입구를 지나면 나가지 못한 금요일이 떠오른다. 우산은 끝내 못 받았다.'),
+  ending({ all: [JIAN, NONE, 'returned-rain-ex:hold', 'returned-again:missed'] }, '공원 입구를 지나면 나가지 못한 금요일이 떠오른다. 두 번째 금요일이었다.'),
+  ending({ all: [JIAN, { any: ['returned-settle:take', 'returned-left:take'] }], none: ['returned-confess:stay'] },
+    '서랍에 지안의 쪽지가 있다. 우산은 어디 두었는지 모르겠다.'),
+];

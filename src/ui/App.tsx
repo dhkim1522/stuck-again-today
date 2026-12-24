@@ -1361,6 +1361,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       paused,
       ordering: !!ordering,
       urgentStory: !paused && !!ordering && !!nextStory?.priority,
+      firstDayCard: nextLife?.day === game.account.startDay && nextLife.card === COWORKER_DINNER_ID,
     })) {
       if (showPopup[popup]()) return;
     }

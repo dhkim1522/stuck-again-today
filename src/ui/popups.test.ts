@@ -162,9 +162,11 @@ describe('동시에 대기 중인 자동 팝업', () => {
     expect(scheduledPopupOrder()).toEqual(['story', 'life', 'news', 'settlement']);
   });
 
-  it('2.0은 결산을 먼저 보여 주고, 결산이 없으면 이야기를 속보·생활보다 먼저 보여 준다', () => {
+  it('2.0은 결산을 먼저 보여 주고, 결산이 없으면 이야기를 속보·생활보다 먼저 보여 준다. 첫날 저녁 약속은 같은 때 온 속보보다 먼저다', () => {
     expect(scheduledPopupOrder(chapter)).toEqual(['settlement', 'story', 'news', 'life']);
     expect(scheduledPopupOrder({ ...chapter, urgentStory: true })).toEqual(scheduledPopupOrder(chapter));
+    expect(scheduledPopupOrder({ ...chapter, firstDayCard: true })).toEqual(['settlement', 'story', 'life', 'news']);
+    expect(scheduledPopupOrder({ ...chapter, ordering: true, firstDayCard: true })).toEqual(['news', 'story', 'news']);
   });
 
   it('2.0 일시 정지 상태는 예정 팝업을 열지 않는다', () => {

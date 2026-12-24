@@ -1367,7 +1367,7 @@ const FROM_67: LifeCardV3[] = [
     id: 'old-phone',
     pic: 'phone',
     title: '스물아홉의 전화기',
-    text: '스물아홉 때 쓰던 전화기가 나왔다. 중고 장터에 올리니 수집가가 23만 원을 부른다.',
+    text: '스물아홉 때 쓰던 전화기가 나왔다. 중고마당에 올리니 수집가가 23만 원을 부른다.',
     choices: [
       { label: '판다', cash: 230000, after: '23만 원에 팔았다. 살 때는 120만 원이었다. 38년 만에 손절이다.' },
       { label: '둔다', cash: 0, after: '충전기를 찾아 꽂아 봤다. 켜지지 않는다. 그래도 도로 상자에 넣었다.' },
@@ -1445,10 +1445,219 @@ const FROM_67: LifeCardV3[] = [
   },
 ];
 
+// ── 여러 나이 ─────────────────────────────────────────────────
+// 계절과 날씨, 혼자 사는 생활처럼 나이를 가리지 않는 카드. 나이마다 글이 그대로 맞는지 확인했다.
+
+const EVERY_AGE: readonly LifeAge[] = [29, 35, 45, 55, 67];
+
+const ANY_AGE: LifeCardV3[] = [
+  {
+    id: 'two-servings',
+    pic: 'meal',
+    title: '2인분부터 됩니다',
+    text: '전골집 앞에서 한참 서 있었다. 문에 "2인분부터"라고 적혀 있다.',
+    choices: [
+      { label: '2인분 시킨다', cash: -32000, after: '2인분을 혼자 먹었다. 볶음밥은 서비스라고 한다. 그것도 먹었다.' },
+      { label: '옆집으로 간다', cash: -9000, after: '옆집에서 국수를 먹었다. 전골 냄새가 벽을 넘어왔다.' },
+    ],
+    weight: 1,
+    cooldown: TWICE,
+    ages: EVERY_AGE,
+    tone: 'funny',
+    draw: '전골집 유리문에 붙은 "2인분부터" 쪽지와 문 앞에 선 한 사람의 그림자',
+  },
+  {
+    id: 'christmas-cake',
+    pic: 'gift',
+    title: '크리스마스 케이크',
+    text: '빵집 앞에 줄이 길다. 제일 작은 케이크가 3만 8천 원이다.',
+    choices: [
+      { label: '산다', cash: -38000, after: '초는 하나만 달라고 했다. 점원이 묻지도 않고 세 개를 넣어 줬다.' },
+      { label: '지나간다', cash: -4500, after: '편의점에서 조각 케이크를 샀다. 포크가 두 개 들어 있었다.' },
+    ],
+    when: { special: ['christmasEve'] },
+    weight: 3,
+    cooldown: ONCE,
+    ages: EVERY_AGE,
+    tone: 'warm',
+    once: 'chapter',
+    art: { scene: 'lifeGift', alt: '책상 위에 놓인 작은 선물과 봉투' },
+    draw: '빵집 진열장의 작은 케이크와 유리에 비친 긴 줄',
+  },
+  {
+    id: 'mosquito',
+    pic: 'mask',
+    title: '모기 한 마리',
+    text: '어젯밤 모기 한 마리와 세 시간을 싸웠다. 불을 켜면 없고 끄면 온다.',
+    label: '모기약',
+    cash: -7000,
+    when: { season: ['summer'] },
+    weight: 1,
+    cooldown: TWICE,
+    ages: EVERY_AGE,
+    tone: 'funny',
+    draw: '불 켠 방의 흰 벽에 앉은 모기 한 마리와 말아 쥔 신문지',
+  },
+  {
+    id: 'ginkgo-shoes',
+    pic: 'mask',
+    title: '은행을 밟았다',
+    text: '은행나무 길을 조심조심 걸었다. 마지막 한 걸음에서 밟았다. 들어서자 다들 안다.',
+    label: '신발 세탁',
+    cash: -6000,
+    when: { special: ['ginkgo'] },
+    weight: 1.5,
+    cooldown: ONCE,
+    ages: EVERY_AGE,
+    tone: 'awkward',
+    once: 'chapter',
+    draw: '노란 은행잎이 깔린 보도와 은행 열매를 밟은 신발 한 짝',
+  },
+  {
+    id: 'spring-one-tree',
+    employedOnly: true,
+    pic: 'mug',
+    title: '점심시간의 벚꽃',
+    text: '회사 뒤에 벚나무가 한 그루 있다. 점심시간이면 그 앞에 줄을 서서 사진을 찍는다.',
+    choices: [
+      { label: '줄을 선다', cash: 0, minutes: 20, after: '사진 속 벚꽃은 풍성하다. 한 그루라는 것은 찍은 사람만 안다.' },
+      { label: '지나간다', cash: 0, after: '커피만 사서 올라왔다. 창밖으로 줄이 줄어드는 것을 구경했다.' },
+    ],
+    when: { months: [4] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [29, 35, 45, 55],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '건물 뒤편의 벚나무 한 그루와 그 앞에 줄 선 직장인들',
+  },
+  {
+    id: 'anniversary-alert',
+    pic: 'gift',
+    title: '기념일 알림',
+    text: '달력 알림이 울렸다. 만나는 사람과의 기념일이 내일이다. 무슨 날인지는 안 적혀 있다.',
+    choices: [
+      { label: '꽃을 산다', cash: -30000, after: '꽃을 샀다. 무슨 날인지는 끝내 못 물었다. 상대도 모르는 눈치다.' },
+      { label: '물어본다', cash: 0, after: '솔직하게 물었다. 상대도 한참 달력을 들여다봤다. 둘 다 모른다.' },
+    ],
+    when: { months: [6, 7, 8, 9, 10] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [45, 55],
+    tone: 'awkward',
+    once: 'life',
+    partner: 'dating',
+    art: { scene: 'lifeGift', alt: '책상 위에 놓인 작은 선물과 봉투' },
+  },
+  {
+    id: 'blood-donation',
+    pic: 'cross',
+    title: '건물 앞 헌혈 버스',
+    text: '건물 앞에 헌혈 버스가 왔다. 문 앞에 선 간호사와 눈이 마주쳤다.',
+    choices: [
+      { label: '헌혈한다', cash: 0, minutes: 40, after: '초코 과자와 영화표를 받았다. 팔에 붙인 솜이 훈장 같다.' },
+      { label: '지나간다', cash: 0, after: '오늘은 몸이 안 좋다고 혼잣말을 했다. 아무도 묻지 않았다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [29, 35, 45],
+    tone: 'awkward',
+    once: 'chapter',
+    draw: '건물 앞에 선 헌혈 버스와 열린 문 앞의 안내판',
+  },
+  {
+    id: 'desk-chocolate',
+    employedOnly: true,
+    pic: 'gift',
+    title: '책상 위의 초콜릿',
+    text: '자리에 초콜릿이 놓여 있다. 쪽지는 없다. 잠깐 여러 생각을 했다.',
+    choices: [
+      { label: '주위를 본다', cash: 0, after: '모든 책상에 하나씩 있다. 탕비실에 "하나씩 가져가세요" 상자가 있었다.' },
+      { label: '일단 먹는다', cash: 0, after: '먹고 나서 알았다. 모든 책상에 하나씩 놓여 있었다. 거래처 선물이다.' },
+    ],
+    when: { months: [2] },
+    weight: 2,
+    cooldown: ONCE,
+    ages: [29, 35, 45],
+    tone: 'awkward',
+    once: 'life',
+    draw: '사무실 책상 키보드 옆에 놓인 작은 초콜릿 하나',
+  },
+  {
+    id: 'lost-wallet',
+    pic: 'coins',
+    title: '돌아온 지갑',
+    text: '파출소에서 전화가 왔다. 잃어버린 줄도 몰랐던 지갑을 누가 주워다 줬다.',
+    choices: [
+      { label: '사례한다', cash: -30000, after: '주운 사람은 연락처를 안 남겼다. 사례금으로 파출소에 음료를 돌렸다.' },
+      { label: '찾아온다', cash: 0, after: '현금 4만 원이 그대로다. 구겨진 영수증 열두 장도 그대로다.' },
+    ],
+    weight: 0.8,
+    cooldown: ONCE,
+    ages: EVERY_AGE,
+    tone: 'warm',
+    once: 'life',
+    draw: '파출소 책상 위에 놓인 낡은 지갑과 삐져나온 영수증',
+  },
+  {
+    id: 'parking-ticket',
+    pic: 'car',
+    title: '5분만 세웠다',
+    text: '주차 위반 통지서가 왔다. 사진 속의 내 차는 5분만 세운 것치고 그림자가 길다.',
+    label: '과태료',
+    cash: -40000,
+    weight: 1,
+    cooldown: TWICE,
+    ages: EVERY_AGE,
+    tone: 'money',
+    car: 'yes',
+    art: { scene: 'lifeBills', alt: '책상 위에 펼쳐진 고지서 두 장과 계산기' },
+  },
+];
+
 export const LIFE_CARDS_V3: LifeCardV3[] = [
   ...FROM_29,
   ...FROM_35,
   ...FROM_45,
   ...FROM_55,
   ...FROM_67,
+  ...ANY_AGE,
+];
+
+// ── 기존 카드의 나이 범위 (제안) ────────────────────────────────
+// 기존 카드의 글과 조건은 lifeCards.ts 그대로다. 새 판에서 나이에 안 맞는 카드를 걸러 내려고
+// 범위만 따로 적는다. 여기에 없는 기존 카드(coworker-dinner, secondhand-monitor)는 지금처럼 다른 흐름이 띄운다.
+
+export interface LegacyCardRange {
+  /** lifeCards.ts의 카드 id */
+  id: string;
+  ages: readonly LifeAge[];
+  once?: 'life' | 'chapter';
+  /** 한 해 세 번을 넘지 않게 새 판에서 쓸 간격. 없으면 기존 cooldown을 그대로 쓴다 */
+  cooldown?: number;
+  car?: 'no';
+  /** 범위를 이렇게 잡은 이유 */
+  why: string;
+}
+
+export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
+  { id: 'wedding', ages: [29, 35], once: 'life', why: '"얼굴 본 지 3년" 된 대학 동기의 결혼식. 같은 사람이 두 번 결혼하지 않는다' },
+  { id: 'meetup', ages: EVERY_AGE, cooldown: 85, why: '친구 모임은 어느 나이에나 있다. 간격만 늘린다' },
+  { id: 'festival', ages: [29, 35, 45, 55], why: '부모님께 용돈을 드리는 글. 67세에는 부모님이 나오지 않는다' },
+  { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, why: '재직 카드. 간격만 늘린다' },
+  { id: 'phone', ages: [29, 35, 45, 55], car: 'no', why: '"퇴근길 지하철". 퇴직한 뒤와 차로 다니는 판에는 맞지 않는다' },
+  { id: 'kickboard', ages: [29, 35], why: '공유 킥보드를 타는 나이' },
+  { id: 'bonus', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
+  { id: 'tax-refund', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
+  { id: 'chicken', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
+  { id: 'beef', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
+  { id: 'gas-bill', ages: EVERY_AGE, cooldown: 85, why: '겨울 석 달에 한 번이면 충분하다' },
+  { id: 'electric-bill', ages: EVERY_AGE, cooldown: 85, why: '여름 석 달에 한 번이면 충분하다' },
+  { id: 'subscriptions', ages: EVERY_AGE, cooldown: 85, why: '간격만 늘린다' },
+  { id: 'umbrella', ages: EVERY_AGE, cooldown: 85, why: '간격만 늘린다' },
+  { id: 'lotto', ages: EVERY_AGE, cooldown: 85, why: '간격만 늘린다' },
+  { id: 'boss-birthday', ages: [29, 35, 45], why: '재직 카드. 55세에는 내가 부장 나이다' },
+  { id: 'secondhand', ages: [29, 35, 45], cooldown: 123, why: '모니터를 파는 일이 해마다 세 번일 수는 없다' },
+  { id: 'bus-fare', ages: EVERY_AGE, cooldown: 85, car: 'no', why: '차가 있으면 교통비 카드가 어색하다' },
+  { id: 'dinner-canceled', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
 ];

@@ -22,8 +22,8 @@ export interface LifeCardLog {
   picked: string[];
   /** 차 갈림길에서 「산다」를 고른 나이. 나이를 넘길 때 정한다(car:'before') */
   carAge?: number;
-  /** 지금 사귀는 중(datingNow). 이야기 기록이 바뀔 때마다 클라이언트와 서버가 같은 자리에서 갱신한다 */
-  partner?: boolean;
+  /** 지금 사귀는 중(datingNow)이면 true, 아니면 없다. 입력마다 클라이언트와 서버가 같은 자리에서 갱신한다 */
+  partner?: true;
   /** 이 나이에 뜬 카드 */
   here: LifeCardSeen[];
 }
@@ -47,10 +47,17 @@ export function noteCardChosen(a: Account, shown: CardShown, choice: 0 | 1, day:
   entry.chosen = day;
 }
 
-/** 지금 사귀는 중인지 적는다. 새 판이 아니면 아무것도 하지 않는다 */
+/**
+ * 지금 사귀는 중인지 적는다. 새 판이 아니면 아무것도 하지 않는다.
+ * 사귀는 중일 때만 값을 남긴다(없으면 아님). 연애 이야기가 없는 판의 계좌는 연결 전과 같은 모양을 지킨다.
+ */
 export function notePartner(a: Account, calendar: Calendar, dating: boolean): void {
+  if (!dating) {
+    if (a.lifeCardLog) delete a.lifeCardLog.partner;
+    return;
+  }
   const log = lifeCardLog(a, calendar);
-  if (log) log.partner = dating;
+  if (log) log.partner = true;
 }
 
 export function boughtCar(a: Pick<Account, 'forks'>): boolean {
@@ -73,7 +80,7 @@ export function carryLifeCardLog(from: Account, to: Account, calendar: Calendar,
     if (pick && !picked.includes(pick)) picked.push(pick);
   }
   const carAge = log?.carAge ?? (boughtCar(from) ? from.lifeEventAge : undefined);
-  to.lifeCardLog = { seen, picked, ...(carAge !== undefined && { carAge }), partner: dating, here: [] };
+  to.lifeCardLog = { seen, picked, ...(carAge !== undefined && { carAge }), ...(dating && { partner: true }), here: [] };
 }
 
 /** 저장 검증 (chapterProgress.ts validAccount) */
@@ -84,7 +91,7 @@ export function validLifeCardLog(v: unknown): v is LifeCardLog {
   const day = (x: unknown) => Number.isInteger(x) && (x as number) >= 0;
   return names(log.seen) && names(log.picked) &&
     (log.carAge === undefined || day(log.carAge)) &&
-    (log.partner === undefined || typeof log.partner === 'boolean') &&
+    (log.partner === undefined || log.partner === true) &&
     Array.isArray(log.here) && log.here.length <= 400 && log.here.every(e => {
       if (!e || typeof e !== 'object') return false;
       const x = e as Record<string, unknown>;

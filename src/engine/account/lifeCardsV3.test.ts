@@ -107,7 +107,7 @@ describe('새 판 생활 카드 조건', () => {
   });
 
   it('기념일 카드는 지금 사귀는 중일 때만 뜬다', () => {
-    const alone = setup(45, { partner: false });
+    const alone = setup(45);
     expect(daysOf(alone.a, alone.world, alone.last, 'anniversary-alert')).toEqual([]);
     const dating = setup(45, { partner: true });
     expect(daysOf(dating.a, dating.world, dating.last, 'anniversary-alert').length).toBeGreaterThan(0);

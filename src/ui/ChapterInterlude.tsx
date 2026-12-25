@@ -13,7 +13,7 @@ import type { InterludeShot } from './chapterInterludeStory.ts';
 import { signedWon, won } from './format.ts';
 import { reducedMotion } from './motion.ts';
 import { useMusic } from './music.ts';
-import { PXScenes } from './pixel.ts';
+import { hasOwnVariantArt, PXScenes } from './pixel.ts';
 import { RetirementBudget } from './RecoveryBudget.tsx';
 import { play } from './sound.ts';
 import { ActionButton, Panel } from './UiChrome.tsx';
@@ -39,7 +39,7 @@ function openingRoom({ progress, world }: Arrival) {
   const at = { day: account.startDay, minute: TIME.wakeMinute };
   const conditions = conditionsFor(account, world, at);
   const scene = pickScene(conditions, undefined, variants)?.scene ?? 'wakeMorning';
-  const twoRoom = variants.home === 'tworoom' && PXScenes[scene + 'Two'];
+  const twoRoom = variants.home === 'tworoom' && (PXScenes[scene + 'Two'] || hasOwnVariantArt(scene, 'Two'));
   return { scene: twoRoom ? scene + 'Two' : scene,
     useRetirementArt: !variants.home && scene === 'wakeMorningWinter' && conditions.weather === 'clear' };
 }

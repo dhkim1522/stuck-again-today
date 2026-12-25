@@ -1,6 +1,7 @@
 // npm run build:chapters && node tests/weekend-race-play.mjs
 // TEST_BUILD may point to another 2.0 build. RACE_SITE can check a deployed build with the same local fixtures.
 // Both paths use fresh, isolated Chrome storage with no ranking enrollment.
+// Staked races show the win or lose grandstand art for about 1.8 s between the finish and the summary (2.1 B1·B2).
 import assert from 'node:assert/strict';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { createServer as createPortProbe } from 'node:net';
@@ -22,6 +23,8 @@ let app;
 let fixtures;
 let fixtureUrl;
 const elapsedKey = 'weekend-race-test-elapsed';
+const outcomeHold = 1800;
+const outcomeTimes = {};
 
 try {
   await access(resolve(build, 'index.html'));
@@ -125,11 +128,14 @@ try {
   const losing = await start(url, 'race-loss');
   await press('잠자기');
   await press('경마장 가기', '.weekend-places', true);
-  await press('바람결', race, true);
-  await press('금액 정하기', race);
-  await press('5,000원', race);
-  await press('5,000원 베팅하기', race);
+  await markRace();
+  await bet('바람결');
+  await checkOutcome('lose', '낙첨 결과 그림');
+  await browser.shot(resolve(shots, 'outcome-lose-390.png'));
   await waitFor(`!!document.querySelector('${receipt}')`, '경주가 끝난 뒤 자동 복귀');
+  const lostMarks = await raceMarks();
+  assert.ok(lostMarks.pending - lostMarks.running > 4700 && lostMarks.pending - lostMarks.running < 5700, `결승 뒤 결과 그림 ${JSON.stringify(lostMarks)}`);
+  assertHold(lostMarks, '낙첨 그림을 정해진 시간 보인 뒤 요약');
   assert.match(await browser.eval(`document.querySelector('${receipt}').innerText`), /5,000원/);
   assert.equal(await resultCues(), 1, '경주가 끝난 뒤 결과음 한 번');
   const [finish] = await audio.hear({ ...effects.raceFinish, scene: 'running' }, 0, '첫 말이 들어올 때 결승 효과음');
@@ -140,6 +146,79 @@ try {
   const lost = await storedProgress();
   assert.equal(lost.play.weekendVisit?.race?.net, -5000);
   assert.equal(lost.account.cash, losing.nextCash - 5000);
+
+  // 적중 그림 도중 새로고침해도 경주를 다시 정산하지 않는다.
+  const winning = await start(url, 'race-win-outcome');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await bet('푸른별');
+  await checkOutcome('win', '적중 결과 그림');
+  await audio.count(effects.raceFinish, 0, 1, '적중 그림까지 결승 효과음 한 번');
+  await browser.shot(resolve(shots, 'outcome-win-390.png'));
+  await browser.goto(url, 200);
+  await press('이어하기');
+  await waitFor(`!!document.querySelector('${receipt}')`, '결과 그림 도중 새로고침한 뒤 경주 요약');
+  assert.equal(await browser.eval(`!!document.querySelector('${race}')`), false, '새로고침 뒤 결과 그림을 다시 보이지 않음');
+  await checkSettledOnce(winning, 15500, '결과 그림 도중 새로고침');
+  await press('확인', '.back');
+
+  // 돈을 건 경주의 「결과 바로 보기」도 같은 그림을 같은 시간 멈춘 채 보인다.
+  const skippedBet = await start(url, 'race-skip-bet');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await markRace();
+  await bet('푸른별');
+  await waitFor(`!!document.querySelector('${race}[data-phase="running"]')`, '베팅한 경주 시작');
+  await press('결과 바로 보기', race);
+  await checkOutcome('win', '바로 보기의 적중 그림');
+  await waitFor(`!!document.querySelector('${receipt}')`, '바로 보기 그림 뒤 경마 정산');
+  const skippedMarks = await raceMarks();
+  assert.ok(skippedMarks.pending - skippedMarks.running < 3000, `바로 보기는 결승 전에 그림으로 감 ${JSON.stringify(skippedMarks)}`);
+  assertHold(skippedMarks, '바로 보기 그림을 정해진 시간 보인 뒤 요약');
+  await sleep(Math.max(0, 4500 - (skippedMarks.receipt - skippedMarks.running)));
+  await audio.count(effects.raceFinish, 0, 0, '바로 보기로 그림을 보면 뒤늦게 결승음이 나지 않음');
+  await checkSettledOnce(skippedBet, 15500, '바로 보기');
+  await press('확인', '.back');
+
+  // 그림을 눌러 바로 요약으로 넘긴다.
+  await start(url, 'race-tap-outcome');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await markRace();
+  await bet('바람결');
+  await checkOutcome('lose', '눌러 넘길 낙첨 그림');
+  await sleep(450);
+  await tapCenter();
+  await waitFor(`!!document.querySelector('${receipt}')`, '그림을 눌러 넘긴 뒤 요약');
+  const tappedMarks = await raceMarks();
+  assert.ok(tappedMarks.receipt - tappedMarks.outcome < 1300, `그림을 누르면 바로 넘어감 ${JSON.stringify(tappedMarks)}`);
+  await press('확인', '.back');
+
+  // 그림이 늦게 오면 달리던 장면을 그대로 두고, 풀리면 바꾸고, 정해진 시간에는 넘어간다.
+  const lateArt = await holdImages('race-lose');
+  const late = await start(url, 'race-late-art');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await markRace();
+  await bet('바람결');
+  await waitFor('!!window.raceMarks?.pending', '결승 뒤 그림을 기다리는 장면');
+  await sleep(700);
+  const waiting = await browser.eval(`(() => {
+    const root = document.querySelector('${race}');
+    return { phase: root.dataset.phase, outcome: root.dataset.outcome ?? null, runners: root.querySelectorAll('.weekend-race-runner').length,
+      buttons: root.querySelectorAll('button').length, scene: getComputedStyle(root.querySelector('.weekend-race-scene')).backgroundImage };
+  })()`);
+  assert.deepEqual({ ...waiting, scene: waiting.scene.startsWith('url(') }, { phase: 'running', outcome: null, runners: 4, buttons: 0, scene: true },
+    '그림이 오기 전에는 결승을 지난 말들이 남음');
+  await lateArt.release();
+  await checkOutcome('lose', '늦게 온 낙첨 그림');
+  await waitFor(`!!document.querySelector('${receipt}')`, '늦은 그림 뒤 정해진 시간에 요약');
+  const lateMarks = await raceMarks();
+  assertHold(lateMarks, '늦은 그림도 결승 기준 시간에 요약');
+  assert.ok(lateMarks.receipt - lateMarks.outcome < outcomeHold - 500, `늦게 온 그림은 남은 시간만 보임 ${JSON.stringify(lateMarks)}`);
+  await checkSettledOnce(late, -5000, '늦은 그림');
+  await lateArt.stop();
+  await press('확인', '.back');
 
   await start(url, 'race-skip-animation');
   await press('잠자기');
@@ -208,14 +287,187 @@ try {
   await waitFor(`!!document.querySelector('${receipt}')`, '장 마감 때 미확인 경주 요약 우선');
   await press('확인', '.back');
   await waitFor('!!document.querySelector(".chapter-interlude")', '경주 요약을 읽은 뒤 나이 전환');
+
+  // 움직임 줄이기: 돈을 건 경주는 달리는 장면 없이 결과 그림을 멈춘 채 같은 시간 보인다.
+  await browser.eval(`sessionStorage.removeItem(${JSON.stringify(elapsedKey)})`);
+  const stillWin = await start(url, 'race-reduced-win');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await markRace();
+  await bet('푸른별');
+  await checkOutcome('win', '움직임 줄이기의 적중 그림');
+  assert.equal((await raceMarks(false)).running, undefined, '움직임 줄이기에서는 달리는 장면 없음');
+  assert.equal(await raceCues(), 0, '움직임 줄이기의 베팅에는 출발음 없음');
+  for (const cue of [effects.gallop, effects.raceFinish]) await audio.count(cue, 0, 0, '움직임 줄이기의 결과 그림에 경주 중 효과음 없음');
+  await browser.shot(resolve(shots, 'outcome-win-320.png'));
+  await sleep(450);
+  await pressEnter();
+  await waitFor(`!!document.querySelector('${receipt}')`, 'Enter로 넘긴 결과 그림');
+  const enterMarks = await raceMarks();
+  assert.ok(enterMarks.receipt - enterMarks.outcome < 1300, `Enter로 바로 넘어감 ${JSON.stringify(enterMarks)}`);
+  await checkSettledOnce(stillWin, 15500, '움직임 줄이기 적중');
+  await press('확인', '.back');
+
+  await start(url, 'race-reduced-lose');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await markRace();
+  await bet('바람결');
+  await checkOutcome('lose', '움직임 줄이기의 낙첨 그림');
+  await browser.shot(resolve(shots, 'outcome-lose-320.png'));
+  await waitFor(`!!document.querySelector('${receipt}')`, '움직임 줄이기 낙첨 그림 뒤 요약');
+  assertHold(await raceMarks(), '움직임 줄이기 그림을 정해진 시간 보인 뒤 요약');
+  await press('확인', '.back');
+
+  // 그림이 끝내 오지 않아도 경마장 배경을 둔 채 정해진 시간에 넘어간다.
+  const missingArt = await holdImages('race-win');
+  await start(url, 'race-reduced-missing-art');
+  await press('잠자기');
+  await press('경마장 가기', '.weekend-places', true);
+  await markRace();
+  await bet('푸른별');
+  await waitFor('!!window.raceMarks?.pending', '움직임 줄이기에서 그림을 기다리는 장면');
+  const background = await browser.eval(`(() => {
+    const root = document.querySelector('${race}');
+    return { phase: root.dataset.phase, outcome: root.dataset.outcome ?? null, form: !!root.querySelector('.weekend-race-form'),
+      scene: getComputedStyle(root.querySelector('.weekend-race-scene')).backgroundImage.startsWith('url('),
+      art: getComputedStyle(root.querySelector('.weekend-race-outcome')).opacity,
+      head: [...root.querySelectorAll('.weekend-race-head > *')].map(node => node.textContent) };
+  })()`);
+  assert.deepEqual(background, { phase: 'outcome', outcome: null, form: false, scene: true, art: '0', head: ['3번 푸른별, 1등!', '+15,500원'] },
+    '그림이 오기 전에는 경마장 배경, 머리글은 결과');
+  await waitFor(`!!document.querySelector('${receipt}')`, '그림이 오지 않아도 정해진 시간에 요약');
+  const missingMarks = await raceMarks();
+  assert.equal(missingMarks.outcome, undefined, '오지 않은 그림은 보이지 않음');
+  assertHold(missingMarks, '그림이 오지 않아도 정해진 시간에 요약');
+  await missingArt.stop();
   await mkdir(shots, { recursive: true });
   await writeFile(resolve(shots, 'race-audio.json'), JSON.stringify(audioEvidence, null, 2));
+  await writeFile(resolve(shots, 'race-outcome-times.json'), JSON.stringify(outcomeTimes, null, 2));
   console.log('경마장 BGM 유지 및 관중·발굽·결승 효과음, 결과 건너뛰기와 재진입 통과');
+  console.log('경마 결과 그림 통과 (적중·낙첨, 관전 제외, 바로 보기, 누르기·Enter, 그림 도중 새로고침, 늦은 그림, 움직임 줄이기)');
   console.log('주말 경마장 390×844 및 320×568 통과 (뒤로, 손익, 시간, 새로고침, 장시간 복귀, 관전, 확인 버튼)');
 } finally {
   browser?.close();
   await app?.close();
   await fixtures?.close();
+}
+
+async function bet(horse) {
+  await press(horse, race, true);
+  await press('금액 정하기', race);
+  await press('5,000원', race);
+  await press('5,000원 베팅하기', race);
+}
+
+// 경주 화면이 바뀐 때를 페이지 안에서 잰다. pending은 결승 뒤 그림 단계가 시작된 때다.
+async function markRace() {
+  await browser.eval(`(() => {
+    const marks = window.raceMarks = {};
+    const tick = () => {
+      const now = performance.now();
+      const view = document.querySelector('${race}');
+      if (view?.dataset.phase === 'running') marks.running ??= now;
+      if (view && ((marks.running && !view.querySelector('.weekend-race-controls')) || view.dataset.phase === 'outcome')) marks.pending ??= now;
+      if (view?.dataset.outcome) marks.outcome ??= now;
+      if (document.querySelector('${receipt}')) {
+        marks.receipt = now;
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })()`);
+}
+
+async function raceMarks(done = true) {
+  if (done) await waitFor('!!window.raceMarks?.receipt', '경주 요약이 뜬 시각');
+  return browser.eval('window.raceMarks');
+}
+
+function assertHold(marks, label) {
+  const hold = marks.receipt - marks.pending;
+  outcomeTimes[label] = { afterRace: marks.running ? Math.round(marks.pending - marks.running) : null, hold: Math.round(hold),
+    art: marks.outcome ? Math.round(marks.receipt - marks.outcome) : null };
+  assert.ok(hold > outcomeHold - 150 && hold < outcomeHold + 500, `${label}: ${Math.round(hold)}ms ${JSON.stringify(marks)}`);
+}
+
+async function checkOutcome(kind, label) {
+  await waitFor(`document.querySelector('${race}')?.dataset.outcome === '${kind}'`, label);
+  const view = await browser.eval(`(() => {
+    const root = document.querySelector('${race}');
+    const image = root.querySelector('.weekend-race-outcome');
+    const box = image.getBoundingClientRect();
+    const style = getComputedStyle(image);
+    return {
+      phase: root.dataset.phase, lanes: root.querySelectorAll('.weekend-race-track, .weekend-race-runner').length,
+      buttons: root.querySelectorAll('button').length, focused: document.activeElement === root,
+      art: ['race-win', 'race-lose'].find(name => new URL(image.currentSrc).pathname.split('/').pop().startsWith(name + '-')) ?? image.currentSrc, decoded: image.complete && image.naturalWidth === 1219,
+      opacity: style.opacity, fit: style.objectFit, covers: box.width === innerWidth && box.height === innerHeight,
+      overlay: getComputedStyle(root.querySelector('.weekend-race-scene'), '::after').clipPath,
+      head: [...root.querySelectorAll('.weekend-race-head > *')].map(node => node.textContent), headTop: Math.round(root.querySelector('.weekend-race-head')?.getBoundingClientRect().top ?? -1),
+      headHidden: root.querySelector('.weekend-race-head')?.getAttribute('aria-hidden'), money: root.querySelector('.weekend-race-head p > span')?.className,
+      title: document.getElementById('weekend-race-title')?.textContent, scroll: document.documentElement.scrollWidth === innerWidth,
+    };
+  })()`);
+  assert.deepEqual(view, { phase: 'outcome', lanes: 0, buttons: 0, focused: true, art: kind === 'win' ? 'race-win' : 'race-lose', decoded: true,
+    opacity: '1', fit: 'cover', covers: true, overlay: 'inset(0px 0px 57%)', scroll: true,
+    // 경주 때 머리글 자리에 결과를 쓴다. 금액은 주말 요약의 경주 순손익과 같은 값·색이다
+    head: kind === 'win' ? ['3번 푸른별, 1등!', '+15,500원'] : ['3번 푸른별이 1등', '1번 바람결은 2위 · -5,000원'], headTop: 0,
+    headHidden: 'true', money: kind === 'win' ? 'up' : 'down', title: kind === 'win' ? '적중' : '낙첨' }, label);
+  const notice = kind === 'win' ? '적중했어요' : '낙첨했어요';
+  await waitFor(`document.querySelector('${race} .weekend-race-announce[role="status"]')?.textContent.startsWith('${notice}')`, `${label} 알림`);
+}
+
+async function checkSettledOnce(state, net, label) {
+  const saved = await storedProgress();
+  assert.equal(saved.play.weekendVisit?.race?.net, net, label);
+  assert.equal(saved.account.ledger.filter(entry => entry.kind === 'race').length, 1, `${label}: 경주 장부 한 줄`);
+  assert.equal(saved.account.cash, state.nextCash + net, `${label}: 현금은 한 번만 바뀜`);
+  assert.match(await browser.eval(`document.querySelector('${receipt}').innerText`), net > 0 ? /적중/ : /낙첨/);
+}
+
+async function tapCenter() {
+  const point = await browser.eval('({ x: innerWidth / 2, y: innerHeight / 2 })');
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await browser.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 });
+  }
+}
+
+async function pressEnter() {
+  const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
+  await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', ...key, text: '\r', unmodifiedText: '\r' });
+  await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+}
+
+// 결과 그림 내려받기를 붙잡아 둔다. release는 붙잡은 요청을 이어 보내고, stop은 가로채기를 끝낸다.
+async function holdImages(name) {
+  const held = [];
+  let releasing = false;
+  const paused = ({ requestId }) => {
+    if (releasing) void browser.send('Fetch.continueRequest', { requestId });
+    else held.push(requestId);
+  };
+  const off = browser.on('Fetch.requestPaused', paused);
+  await browser.send('Network.enable');
+  await browser.send('Network.setCacheDisabled', { cacheDisabled: true });
+  await browser.send('Fetch.enable', { patterns: [{ urlPattern: `*${name}*`, requestStage: 'Request' }] });
+  const release = async () => {
+    releasing = true;
+    for (const requestId of held.splice(0)) await browser.send('Fetch.continueRequest', { requestId }).catch(() => undefined);
+  };
+  return {
+    async release() {
+      assert.ok(held.length > 0, `${name} 그림 요청을 붙잡음`);
+      await release();
+    },
+    async stop() {
+      await release();
+      off();
+      await browser.send('Fetch.disable');
+      await browser.send('Network.setCacheDisabled', { cacheDisabled: false });
+    },
+  };
 }
 
 function resultCues() {

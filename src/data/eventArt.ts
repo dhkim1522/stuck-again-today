@@ -42,6 +42,17 @@ const DRUG: EventArt = {
   scene: 'drugVial',
   alt: '보안경과 장갑을 낀 연구원이 작은 약병을 불빛에 비춰 살펴본다. 옆 모니터에는 오르는 그래프가 떠 있다.',
 };
+// 주가가 내리는 의약품 소식(임상 실패·허가 보류·조작 의혹·발표 연기·수출 결렬·납품 축소)의 단계 그림.
+// drugVial과 같은 연구실, 같은 약병과 연구원이다(B3, 2026-12-25)
+const DRUG_SETBACK = {
+  scene: 'drugSetback',
+  alt: '불이 꺼져 가는 저녁 연구실. 탁자에 뚜껑 닫힌 약병 하나와 벗어 놓은 파란 장갑, 보안경이 놓였다. 모니터는 꺼져 있고, 흰 가운의 연구원이 등을 보인 채 창밖을 본다.',
+};
+/** 약병 대표 그림에 내리는 단계만 연구실 저녁 그림으로 바꾼다 */
+const drugWith = (...down: string[]): EventArt => ({
+  ...DRUG,
+  stages: Object.fromEntries(down.map((stage) => [stage, DRUG_SETBACK])),
+});
 
 // 시세판 대표 그림: 세력 소식(이유 없는 급등)과 "공중에 뜬 돌"의 검증 통과에 쓴다(2026-11-16)
 export const BOARD: EventArt = {
@@ -463,8 +474,8 @@ COMEBACK.stages = { lip: DROPPED_MIC };
 // ── 세력 소식과 대박 연재 (2026-11-16, 있는 그림을 빌려 씀. 전용 그림은 디자인 부탁) ──
 // 이유 없는 급등: 시세판 → 던지는 날은 내려가는 엘리베이터
 const PUMP: EventArt = { ...BOARD, stages: { dump: ELEVATOR } };
-// 기적의 물질: 약병 → 과열은 국밥집 → 기술 수출은 체결식 악수 / 붕괴는 엘리베이터
-const SAGA_CURE: EventArt = { ...DRUG, stages: { frenzy: FRENZY, boom: { scene: MA.scene, alt: MA.alt }, bust: ELEVATOR } };
+// 기적의 물질: 약병 → 과열은 국밥집 → 기술 수출은 체결식 악수 / 일부 효과와 붕괴는 저녁 연구실
+const SAGA_CURE: EventArt = { ...DRUG, stages: { frenzy: FRENZY, boom: { scene: MA.scene, alt: MA.alt }, half: DRUG_SETBACK, bust: DRUG_SETBACK } };
 // 공중에 뜬 돌: 깨끗한 방 → 과열은 국밥집 → 검증 통과는 시세판 / 붕괴는 엘리베이터
 const SAGA_STONE: EventArt = { ...CHIP, stages: { frenzy: FRENZY, boom: BOARD, bust: ELEVATOR } };
 
@@ -503,7 +514,7 @@ export const EVENT_ART: Record<string, EventArt> = {
   'funding-cost': SERIES_MARKET_BOARD,
   'heatwave-cold-delivery': { ...ROBOT_FLEET, stages: { costs: EARN } },
   'ad-budget-shift': APP,
-  'clinical-safety-review': { ...DRUG, stages: { safety: SERIES_MARKET_BOARD } },
+  'clinical-safety-review': drugWith('safety'),
   'grocery-coupon-pilot': SERIES_GOV_BRIEF,
   'currency-swap': {
     ...SERIES_GOV_BRIEF,
@@ -563,8 +574,9 @@ export const EVENT_ART: Record<string, EventArt> = {
   // 유가 (전용 그림)
   'strait-tension': OIL, 'opec-cut': OIL,
   // 약병: 신약·바이오
-  'drug-fasttrack': DRUG, clinical: DRUG, 'drug-approval': DRUG, 'hairloss-trial': DRUG, 'stemcell-approval': DRUG, 'gene-export': DRUG,
-  'epidemic-order': DRUG, 'cdmo-order': DRUG, 'generic-first': DRUG,
+  'drug-fasttrack': drugWith('drop'), clinical: drugWith('fail', 'delay'), 'drug-approval': drugWith('no'),
+  'hairloss-trial': drugWith('fail'), 'stemcell-approval': drugWith('probe'), 'gene-export': drugWith('off'),
+  'epidemic-order': drugWith('shrink'), 'cdmo-order': DRUG, 'generic-first': DRUG,
   // 발사: 우주·시험 발사
   'missile-test': ROCKET, 'drone-deploy': ROCKET, 'space-launch': ROCKET,
   // 공장 화재 (전용 그림)

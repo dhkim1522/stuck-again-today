@@ -182,5 +182,389 @@
     "assets": {
       "src/assets/events/limitedWatchBox.webp": "727ab8a821d328bf8e64f09f500d69a91d65f8c51b184c8e05b3fb41ae1e41e3"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c6-2-reunion-wedding-portrait.md",
+    "originalSha256": "d042ee804dc39ba673321bbccc8599344e3c100eee3d12ab8d4d9aa9ee2ff8d3",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/chapter-interlude/reunionWedding.webp": "91224ff79898bf68c3a83c2a7f98e57fa6ca1143e1bd023c5c750d095c7155bf"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c6-3-reunion-invite.md",
+    "originalSha256": "df01d99c8a2aac077f7593755ddf93040f169991ca4b912b4b1df59f99e34b40",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/lifeReunionInvite.webp": "d1d2f274029deb74564d641cfa45f9821b288fef81f8453310eae62473f720e2"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c2-blind-date-reunion.md",
+    "originalSha256": "319e4ef5850d3a2801cbdf03e4d849e35b01ede4b79ccb21ad259b06ca9ef008",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/blindDateReunion.webp": "e2992c3fe861038eb18652df76135af71915c5d5b230dec257b7dd0d10369503"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c3-blind-date-question.md",
+    "originalSha256": "a7b02302ce70921c159abf88d5402b891112cc2ce122165136fc4473fdea05dc",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/question-390.jpg",
+    "assets": {
+      "src/assets/events/blindDateQuestion.webp": "bf9d2aac1abe356572d68b915397e97117015c4a218b4a32db87fe4ec279327c"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c7-running-notice.md",
+    "originalSha256": "bbf3b8ad3783851b1350e2f7e15e8c58d391110431a913aca9d444169699ccc1",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/lifeRunningNotice.webp": "0ee52f15c160f0053a045e91f696d434dad9d9c68ae272df2ea001d54091ebd3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c8-running-portrait.md",
+    "originalSha256": "8218b63ec609c25dff081b85cb69559c6d3a057992f498f2540b8020795fe74f",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/chapter-interlude/running.webp": "51cbf5ec2fdaab4ae3b13cbf84b7a5fbad8d108302e2772464c75453f9d3eca3"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c9-reunion-old-photos.md",
+    "originalSha256": "379d8a975b5fe77c726b2f4ea7cee0804c4c906246c0cd31fccdab9604706365",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/lifeReunionOldPhotos.webp": "37b592ee191e4cbb106c2fd14f09444b4fc376a70c0eb55975bad9a82431a446"
+    }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b3-drug-setback.md",
+    "originalSha256": "34ff046887cce22ecf9b574a19ee5cd5fcadadff07bbdfb827f6cdac1ab84905",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/drug-setback/news-390.jpg",
+    "assets": {
+      "src/assets/events/drugSetback.jpg": "c7ef11b94f7c773bbc63925c4aff0a5ad7adebbfba8f9e82b9305ec8f81d5972"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d1-bankrupt.md",
+    "originalSha256": "dee07bbe20b7ba9d04b8570bcf58c24e925aed33881974d04ea5e65a37eb7986",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/recovery-scenes/wired-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/specialBankrupt.png": "4f49df455ad4ae74dea909726af68a93f8d8b7353fbb33b448104ccd7739e5d2"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d2-rebuy.md",
+    "originalSha256": "2d2f0541573347eac8a0b881908e812ff9fece8a9e54f561663efa2df68733c1",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/recovery-scenes/wired-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/specialRebuy.png": "e5e7050244ae5f23e92b3bad501f142b4e187ba87e45691a3cde4f28d3638c3b"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d3-rain-morning.md",
+    "originalSha256": "4ed09ac7e9c65ab98e65bfce11b8d67f7d3d00c60911ff506768d847c4d98616",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/rain-morning/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningRain.png": "783a8490f04c9004b1e46c10d20871478b438f1d8f01bea5bc836d8143029fdd"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d4-rain-morning-two.md",
+    "originalSha256": "aacf95d94d4d60772cd65bccf93a8e9ca30cdc6f6249672201340e8fb4aad4f0",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/rain-morning/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningTwoRain.png": "5a5730fd461b27f1dc148de90eed16ca290f0568d5ed925e1a0e10aed48c3997"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d5-home-day.md",
+    "originalSha256": "f0e08ac136887da342442f138769493e3f5db053e90b7013f882b29b7aefe402",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDay.png": "2fe6fd6e21ad1cd5041c120c02243a8122e3595542e58f348b1e714787ce0f9e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d6-home-day-two.md",
+    "originalSha256": "bfe793c13fd622d03212af416e7748d8ceba939e5f5abddd0e3f1468a0a8cfb6",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayTwo.png": "09f9355a2929e9606e73f16656a229e071b7f082bb75bf7be7dadf0b4a44e283"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d7-home-day-cloudy.md",
+    "originalSha256": "ec7b5e7a83a57d28967414937bff25d8b167b6b2e9bf4d4ec113920aeac0865b",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayCloudy.png": "9434084c0929e6216e390cd89b1157ec87ccd9c696a9049237b52c431bb4f006"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d8-home-day-cloudy-two.md",
+    "originalSha256": "62b084741e9abcf380c671b33486a740adf93a5ac798b72707d6ff7c1a97583a",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayCloudyTwo.png": "576936f13f57ea547b0b578c6a7964aba1cc330528a49ad029573505137f5875"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b1-b2-race-outcome.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/race-finish/compare-390.jpg",
+    "originalSha256": "a21f41cc3492b255c89efa5e84f81aae7ff5839524000a9e5296694a890b1b8d",
+    "assets": {
+      "src/assets/weekend/race-win.webp": "21e176cf903ed6a439d555493c4ab93f947fed88d3ed92a41d2a030b7dd16a33"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b1-b2-race-outcome.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/race-finish/compare-390.jpg",
+    "originalSha256": "05e7326a4361028829c46f360ef00d2a103b8d2805562cd9207af88cf9ba6ef0",
+    "assets": {
+      "src/assets/weekend/race-lose.webp": "9506082e85f0432840f7dd820314a899d49f5ab55fed8516bbe4694936f5280d"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "658dcefd5e383ce18d12fb32c0d6c90aa6987e7f3f292412acb83c3d5f399f3c",
+    "assets": {
+      "src/assets/events/returnedNightMessage.webp": "189628079546009bc4a36f5ebb39064ce67be377381ff73fb04053a0ca93f3f3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "b416c7e809f32851357876e558c63890fcd55743e112207c8ff33f0950e2a542",
+    "assets": {
+      "src/assets/events/returnedRainPark.webp": "b66d5d3aa2ce017f88f42ea8791a803c8524d5e450462b94105c2da4f9e2a926"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "a35a9bd4263eb87b79b45229152761068b226f0a244ba0e6e08105a7f4fcf355",
+    "assets": {
+      "src/assets/events/returnedTableAlert.webp": "4b8c89bb5fe08584f47af8fab5a8c29cc89f56860c7dbf449ed137a8c2332845"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "26e31e6ebdacdb0736a04c3f83619aee6dfd00188b439ff945fd1123b62237f7",
+    "assets": {
+      "src/assets/events/returnedBusStop.webp": "b0c43ad362ce4d0d43cf483d43d3b183e73a06854ab3f0bba9f5ef05914b12ca"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "2c15a3286248a21e4a9566ff297ec45dbcd6a7a6897800a3934605ef7c62bb2d",
+    "assets": {
+      "src/assets/events/returnedUmbrellaLeft.webp": "1dcc8de1b052d461e5e7106b8c131dd9ab5ddcaaad16a03ae80ec184ca8adf03"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "5cd75df84979928ac7cfee3f4b395370269b75090444feb317cd163dc51d12a6",
+    "assets": {
+      "src/assets/events/returnedEmptySeat.webp": "41299ebb11425d5fa1e5b9643bfc2d50cfd60c185cb8151f4e2aca419975bc26"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "bdc5971913060a0257e37f6fcc66f28f6c2d933a649bbe9ef1b0ba74fef90915",
+    "assets": {
+      "src/assets/events/returnedParkAgain.webp": "d72e58c814f0f7a3b8fcaae4ff6e825a06240287dc00e624f99391a58c01c41e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/returned-390.jpg",
+    "originalSha256": "51001a3d83be495759a7bbffd252ca7f9f909824714079124897605af27d081c",
+    "assets": {
+      "src/assets/events/returnedKeyRain.webp": "05f33bc13f271af1f47c55e8ba15e80a376228ed124af597412b247e1b8268ec"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "ed4bdb13e1c72f5f225b5050c9451320fd84d5a39f8447fd0b68b60364b95a64",
+    "assets": {
+      "src/assets/events/retireOfferMeeting.webp": "0232f461fd21b9ca8d7c627b97e2f5e33d6005301605d86c096958f4934b8b07"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "e49ed386250fd036063c0617230eca92cd62f17173a19183545c461bd9757c66",
+    "assets": {
+      "src/assets/events/retireOfferBox.webp": "d2aaf2f08b7af5e5d3aac028bd2b796b0e0f96562b36b5ce939de6601b2ffe3e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "19fcf31c030c7c05749085c1678a5d157a42be4d7dd72f401cae36e54d4a2cbe",
+    "assets": {
+      "src/assets/events/retireOfferNight.webp": "b116b218f12839898d782abce3d159acdad4dea1361b7aa7524faf524d3b592e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "6fd1bd4a584ac3e673bad2b53e4be6494cbf3fec8ecf6d90040348da700fd4cb",
+    "assets": {
+      "src/assets/events/passbookBox.webp": "b26df0ce293d950fe6a2b31fca20c02151e03cc589db790d9381dff8fd310b66"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "f76e649cd6fad44163ae2e9b17c394025d191faa9ca71cf6c123fc12bb811dda",
+    "assets": {
+      "src/assets/events/proofRoomFeed.webp": "fb8b1b560af275628457a244b7c7472d4cb54ce259939a16556cf7a5acf70bc3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "777ccdb77b43357d65fdf0ed6e4c35a26695f5787eca5a17d355aae25c03be2a",
+    "assets": {
+      "src/assets/events/lunchBetPhones.webp": "9b518b18abb16708b6e3948b249bf9ccc7a9621bd5f3bdfc790292cdba084b63"
+    }
   }
 ]

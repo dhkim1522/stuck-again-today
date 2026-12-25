@@ -17,6 +17,7 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
+import { expectCardArt } from './lib/story-art.mjs';
 
 /** 시드는 그 정체·종목이 나오는 life-v3 판이다(src/engine/proofRoomStory.test.ts의 SEEDS와 같다). */
 const ROUTES = {
@@ -36,6 +37,8 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/proof-room-story-ui', String(width));
+// 카드마다 붙은 그림(2.1 I1). 사기 방의 「줄줄이 올라오는」 인증 사진에만 쓰고, 평범한 방은 「한 종목은 파랗다」라 예전 그림이다
+const artOf = (route, step) => step === 'proof-room-look' ? (route.startsWith('plain') ? 'lifeMessages' : 'proofRoomFeed') : undefined;
 const options = '.blind-date-options';
 const card = '.scene-event-card[role=dialog]';
 const controls = '.chapter-interlude-controls';
@@ -292,6 +295,7 @@ async function choose(step, title, label, id, check) {
   await checkLineStarts();
   const body = await chrome.eval(`document.querySelector("${card}")?.innerText`);
   assert.ok(!/\{|\}/.test(body), `${title} 본문에 채우지 않은 자리가 없다: ${body}`);
+  await expectCardArt(chrome, title, artOf(route, step));
   await chrome.shot(resolve(shots, `${route}-${step.replace('proof-room-', '')}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);

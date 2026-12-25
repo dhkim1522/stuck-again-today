@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
+import { expectCardArt } from './lib/story-art.mjs';
 
 const ROUTES = ['exit', 'stay'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
@@ -25,6 +26,8 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/early-retirement-ui', String(width));
+// 카드마다 붙은 그림(2.1 G1·G3). 표에 없는 카드는 예전 그림이라 보지 않는다
+const ART = { 'retire-offer-meeting': 'retireOfferMeeting', 'retire-offer-decide': 'retireOfferNight', 'retire-offer-last-day': 'retireOfferBox' };
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -255,6 +258,7 @@ async function choose(route, step, title, label, id, check, pick) {
     scroll: ['.scene-event-content'],
   });
   await check?.();
+  await expectCardArt(chrome, title, ART[step]);
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   if (pick) await tap(label, options).then(pick);
   else await tap(label, options);

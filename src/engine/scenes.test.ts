@@ -6,6 +6,7 @@ import { PLACES } from '../data/conditions.ts';
 import { SCENES } from '../data/scenes.ts';
 import { placeAt, type TodayConditions } from './conditions.ts';
 import { pickScene } from './scenes.ts';
+import { pixelDesignAsset } from '../ui/sceneRedesign.ts';
 
 function cond(minute: number, extra: Partial<TodayConditions> = {}): TodayConditions {
   const p = placeAt(minute);
@@ -64,12 +65,13 @@ describe('장면 고르기', () => {
   it('잠든 동안에는 장면이 없다', () => {
     expect(pickScene(cond(23 * 60, { place: 'bedroom' }))).toBeUndefined();
   });
-  it('목록의 장면이 모두 docs/pixel에 그려져 있다', () => {
+  // 2.1부터 도트 판 없이 원화(src/assets/redesign/scenes)만 있는 장면도 있다(파산한 밤 등). 둘 다 없으면 빈 화면이다
+  it('목록의 장면이 모두 docs/pixel에 그려져 있거나 원화가 있다', () => {
     const dir = path.join(__dirname, '..', '..', 'docs', 'pixel');
     const files = ['engine.js', 'glyphs.js', 'kit.js', ...fs.readdirSync(dir).filter((n) => n.startsWith('scene-')).sort()];
     for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
     const drawn = (globalThis as { PXScenes?: Record<string, unknown> }).PXScenes ?? {};
-    for (const r of SCENES) expect(drawn[r.scene], r.scene).toBeDefined();
+    for (const r of SCENES) expect(drawn[r.scene] ?? pixelDesignAsset(r.scene), r.scene).toBeDefined();
   });
   it('모든 장소에 기본 장면이 있다', () => {
     for (const p of PLACES) {

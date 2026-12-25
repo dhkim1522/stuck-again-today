@@ -10,6 +10,9 @@ import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStor
 import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
 import runningArt from '../assets/events/lifeRomanceRunning.webp';
 import reunionArt from '../assets/events/lifeRomanceReunion.webp';
+import reunionInviteArt from '../assets/events/lifeReunionInvite.webp';
+import runningNoticeArt from '../assets/events/lifeRunningNotice.webp';
+import reunionOldPhotosArt from '../assets/events/lifeReunionOldPhotos.webp';
 import commuteArt from '../assets/events/lifeCommute.jpg';
 import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
@@ -17,6 +20,19 @@ import queueShopArt from '../assets/events/queueShop.jpg';
 import warehouseArt from '../assets/events/threeDaysWarehouse.webp';
 import shoeBoxArt from '../assets/events/limitedShoeBox.webp';
 import watchBoxArt from '../assets/events/limitedWatchBox.webp';
+import returnedNightMessageArt from '../assets/events/returnedNightMessage.webp';
+import returnedRainParkArt from '../assets/events/returnedRainPark.webp';
+import returnedTableAlertArt from '../assets/events/returnedTableAlert.webp';
+import returnedBusStopArt from '../assets/events/returnedBusStop.webp';
+import returnedUmbrellaLeftArt from '../assets/events/returnedUmbrellaLeft.webp';
+import returnedEmptySeatArt from '../assets/events/returnedEmptySeat.webp';
+import returnedParkAgainArt from '../assets/events/returnedParkAgain.webp';
+import returnedKeyRainArt from '../assets/events/returnedKeyRain.webp';
+import retireOfferMeetingArt from '../assets/events/retireOfferMeeting.webp';
+import retireOfferBoxArt from '../assets/events/retireOfferBox.webp';
+import retireOfferNightArt from '../assets/events/retireOfferNight.webp';
+import passbookBoxArt from '../assets/events/passbookBox.webp';
+import proofRoomFeedArt from '../assets/events/proofRoomFeed.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { isShownFactText, STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
@@ -43,8 +59,13 @@ const art = {
   bills: billsArt, messages: messagesArt, park: parkArt,
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
-  'romance-running': runningArt, 'romance-reunion': reunionArt,
+  'romance-running': runningArt, 'romance-reunion': reunionArt, 'reunion-invite': reunionInviteArt,
+  'running-notice': runningNoticeArt, 'reunion-old-photos': reunionOldPhotosArt,
   commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt, 'queue-shop': queueShopArt,
+  'returned-night-message': returnedNightMessageArt, 'returned-rain-park': returnedRainParkArt, 'returned-table-alert': returnedTableAlertArt,
+  'returned-bus-stop': returnedBusStopArt, 'returned-umbrella-left': returnedUmbrellaLeftArt, 'returned-empty-seat': returnedEmptySeatArt,
+  'returned-park-again': returnedParkAgainArt, 'returned-key-rain': returnedKeyRainArt, 'retire-offer-meeting': retireOfferMeetingArt,
+  'retire-offer-box': retireOfferBoxArt, 'retire-offer-night': retireOfferNightArt, 'passbook-box': passbookBoxArt, 'proof-room-feed': proofRoomFeedArt,
   'three-days-warehouse': warehouseArt, 'limited-shoe-box': shoeBoxArt, 'limited-watch-box': watchBoxArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;

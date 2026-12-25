@@ -18,8 +18,7 @@ import { dateLabel, newsTag, pct, signedWon, tone, won } from './format.ts';
 import { devFlags, type Game } from './game.ts';
 import { nearbyRent, teaResultAtClose } from './lifeContinuity.ts';
 import { daySells, stockOf } from './market.ts';
-import { recentNews } from './news.ts';
-import { detailedNewsAffectsStock } from './newsImpact.ts';
+import { settlementNews } from './settlementNews.ts';
 import { useLeave } from './motion.ts';
 import { drawStatementIcon } from './shareCard.ts';
 import { scheduledAnnouncements } from './scheduledCompanyNews.ts';
@@ -61,20 +60,12 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   // 오늘 있었던 일: 신용 이자, 가진 종목 소식과 시장 전체 소식, 생활 카드, 월급·월세. 많으면 넷까지
   const events: { tag: string; kind: 'rumor' | 'off' | 'life' | 'credit'; text: string; cost?: number; costMinute?: number }[] = [];
   if (rec.credit?.interest) events.push({ tag: '신용', kind: 'credit', text: `이자 -${won(rec.credit.interest)}원` });
-  for (const g of rec.day === t.day ? recentNews(t, 1, game.world) : []) {
-    if (g.date !== rec.date) continue;
-    for (const e of g.items) {
-      const { impact } = e.item;
-      const relevant = impact
-        ? impact.market || [...held].some(id => detailedNewsAffectsStock(impact, stockOf(id)))
-        : (e.item.stock && held.has(e.item.stock)) || e.item.layer === 'macro';
-      if (e.item.headline || relevant) {
-        events.push({ tag: e.item.tag, kind: e.item.tag === '소문' ? 'rumor' : 'off', text: e.item.title });
-      }
-    }
-  }
   // 첫날 아침(게임을 시작한 07:00)에 빠진 월세 등은 시작 전 일이라 줄에 넣지 않는다 (처음 보는 현금이 이미 그 뒤의 돈)
   const isFirstDay = rec.day === game.account.startDay;
+  // 기사: 오늘 것과, 지난 결산 뒤 밤사이·쉬는 날 나온 가진 종목 기사 (settlementNews.ts)
+  for (const item of rec.day === t.day ? settlementNews(game.world, t, rec.date, held, !isFirstDay) : []) {
+    events.push({ tag: item.tag, kind: item.tag === '소문' ? 'rumor' : 'off', text: item.title });
+  }
   const todayLedger = game.account.ledger.filter(e => e.day === rec.day);
   let livingExpenses = 0;
   let includesClosedDays = false;

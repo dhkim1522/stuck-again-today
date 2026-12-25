@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import parkArt from '../assets/weekend/park.png';
 import type { LifeStoryCardDetails, LifeStoryChoice } from './lifeStoryCards.ts';
 import { ChoiceDuration } from './ChoiceDuration.tsx';
+import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { LifeChoiceActions } from './LifeChoiceActions.tsx';
 import { choiceWon } from './format.ts';
 import { LifeChoiceDialog } from './LifeChoiceDialog.tsx';
@@ -15,6 +16,9 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
   onDismiss: () => void;
 }) {
   const [confirmWalk, setConfirmWalk] = useState(false);
+  // 고르기 전에 확인 창을 띄우는 선택(희망퇴직 신청 등). 취소하면 카드로 돌아온다.
+  const [asking, setAsking] = useState<LifeStoryChoice>();
+  const askingAction = asking === undefined ? undefined : card.actions.find(action => action.choice === asking && action.confirm);
   const walkAction = card.actions.find(action => action.confirmWalk);
   const confirming = !!walkAction && confirmWalk;
   const underfunded = card.actions.some(action => action.requiredCash > 0 && cash < action.requiredCash);
@@ -40,7 +44,7 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
     key: String(action.choice),
     label: action.label,
     disabled: pending || action.disabled || (action.requiredCash > 0 && cash < action.requiredCash),
-    onClick: () => action.confirmWalk ? setConfirmWalk(true) : onChoose(action.choice),
+    onClick: () => action.confirmWalk ? setConfirmWalk(true) : action.confirm ? setAsking(action.choice) : onChoose(action.choice),
     detail: (action.requiredCash > 0 || action.minutes > 0) ? <>
       {action.requiredCash ? `${action.cost ? '' : '예정 '}${choiceWon(action.requiredCash)}` : '무료'}
       {action.minutes > 0 && <> · <ChoiceDuration minutes={action.minutes} /></>}
@@ -68,6 +72,14 @@ export function BlindDateCard({ card, pending, cash, feedback, onChoose, onDismi
         : card.id === 'dinner-later' ? '저녁값이 부족해요. 안부는 전할 수 있어요.'
         : `찻값이 부족해요.${walkAvailable ? ' 산책을 제안할 수 있어요.' : ''}`}
       </p>}
+      {askingAction?.confirm && (
+        <ConfirmationDialog placement="stage" isolateKeyEvents idPrefix={`${card.id}-confirm`}
+          title={askingAction.confirm.title} description={askingAction.confirm.text}
+          busy={pending} focus={pending ? 'dialog' : 'cancel'}
+          cancel={{ label: askingAction.confirm.cancel, onClick: () => setAsking(undefined) }}
+          confirm={{ label: askingAction.confirm.confirm, onClick: () => { setAsking(undefined); onChoose(askingAction.choice); } }}
+        />
+      )}
     </LifeChoiceDialog>
   );
 }

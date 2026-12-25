@@ -4,6 +4,7 @@ import {
   type BlindDateCardId,
 } from '../data/blindDateCards.ts';
 import parkArt from '../assets/weekend/park.png';
+import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/stories/earlyRetirement.ts';
 import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -72,8 +73,9 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
     return { ...copy, text };
   }
   if (step === 'retirement') {
-    if (window.personal) {
-      const { title, text, messageText, choices } = BLIND_DATE_PERSONAL_COPY.retirement;
+    if (window.exited || window.personal) {
+      // 희망퇴직하고 나간 판(이야기 7)은 다음 날 아침의 문장, 그 밖에 회사를 떠난 판은 개인판 문장
+      const { title, text, messageText, choices } = window.exited ? RETIRE_OFFER_DATE.retirement : BLIND_DATE_PERSONAL_COPY.retirement;
       return { ...copy, title, text: window.options.includes('walk') ? text : messageText,
         actions: copy.actions.map(action => {
           const replacement = choices[action.choice === 'walk' ? 'walk' : action.choice === 'message' ? 'message' : 'no'];
@@ -89,9 +91,10 @@ function cardCopy(game: Game, step: BlindDateCard, window: BlindDateWindow) {
         : walks ? copy.text : retirementCopy.messageText,
     };
   }
-  if (step === 'retirement-walk' && window.personal) {
+  if (step === 'retirement-walk' && (window.exited || window.personal)) {
+    const walked = window.exited ? RETIRE_OFFER_DATE.walk : BLIND_DATE_PERSONAL_COPY.walk;
     return { ...copy, actions: copy.actions.map(action => action.choice === 'walk'
-      ? { ...action, fact: BLIND_DATE_PERSONAL_COPY.walk, after: BLIND_DATE_PERSONAL_COPY.walk } : action) };
+      ? { ...action, fact: walked, after: walked } : action) };
   }
   if (step === 'retirement-reflection') {
     if (window.personal) {

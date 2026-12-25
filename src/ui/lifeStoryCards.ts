@@ -28,6 +28,8 @@ export interface LifeStoryCardDetails {
     choice: LifeStoryChoice;
     label: string;
     confirmWalk?: boolean;
+    /** 고르기 전에 띄우는 확인 창(ConfirmationDialog)의 문구 */
+    confirm?: { title: string; text: string; confirm: string; cancel: string };
     disabled?: boolean;
     cost: number;
     requiredCash: number;

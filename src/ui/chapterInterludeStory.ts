@@ -140,7 +140,8 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
     }
   }
   const candidates = [...byStory.values()].sort(byPriority);
-  if (hasChange) {
+  // 직장 변화 컷을 대신하는 이야기 컷(희망퇴직 등)이 있으면 그 변화를 두 번 말하지 않는다.
+  if (hasChange && !candidates.some(candidate => candidate.clip.supersedes?.includes('employment-history'))) {
     const clip: InterludeClip = { id: workplace.id, age: age as InterludeAge, area: 'work', story: 'employment-history',
       priority: 20, outcome: { storyId: 'employment-history', ids: [workplace.id] }, art: 'alley', text: workplace.text };
     candidates.push({ clip, fact: workplace });

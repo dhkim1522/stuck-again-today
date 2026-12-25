@@ -7,6 +7,7 @@ import { livingCosts } from '../engine/player.ts';
 import { ArticleRow } from './ArticleRow.tsx';
 import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
+import { retireOfferForfeitNotice } from './earlyRetirement.ts';
 import { employmentForGame, employmentDate, employmentRange, employmentDeadline, commitEmployment,
   investmentLivelihood } from './employmentPlay.ts';
 import { choiceWon, signedChoiceWon } from './format.ts';
@@ -201,7 +202,7 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
     {confirm && (
       <ConfirmationDialog placement="stage" isolateKeyEvents idPrefix={`${id}-resign`}
         title={copy.resignTitle}
-        description={`다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${choiceWon(costs.rent, costGroup)}과 하루 생활비 ${choiceWon(costs.livingPerDay, costGroup)}은 계속 나가요. 30일 기준 ${choiceWon(costs.rent + costs.livingPerDay * 30)}이에요.`}
+        description={[retireOfferForfeitNotice(game.account, game.world.calendar, t), `다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${choiceWon(costs.rent, costGroup)}과 하루 생활비 ${choiceWon(costs.livingPerDay, costGroup)}은 계속 나가요. 30일 기준 ${choiceWon(costs.rent + costs.livingPerDay * 30)}이에요.`].filter(Boolean).join(' ')}
         feedback={message?.error && <p className="t9" role="alert">{message.text}</p>}
         busy={pending} focus={pending ? 'dialog' : message?.error ? 'confirm' : 'cancel'}
         cancel={{ label: copy.cancelResign, onClick: dismissConfirmation }}

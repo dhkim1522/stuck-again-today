@@ -1,4 +1,4 @@
-// node tests/life-playthrough.mjs --run <각본> [--from <저장 파일>] [--width 320|390] [--until <나이>] [--seed <32자리>] [--out <기록 폴더>]
+// node tests/life-playthrough.mjs --run <각본> [--from <저장 파일>] [--width 320|390] [--until <나이>] [--seed <32자리>] [--out <기록 폴더>] [--build <빌드 폴더>]
 // node tests/life-playthrough.mjs --run <각본> --selftest
 //
 // 2.1 최종 검수용 연속 플레이 도구(먼저 `npm run build:chapters`).
@@ -43,6 +43,7 @@ const until = Number(arg('until', 67));
 const fromFile = arg('from');
 const selftest = flag('selftest');
 // --out: 이미 있는 out/playthrough 기록을 덮지 않고 다른 폴더에 쓴다(재검수용)
+// --build: out/chapters 대신 다른 폴더의 빌드로 돈다. 다른 재생이 out/chapters를 쓰는 동안 시험 빌드를 따로 돌릴 때 쓴다
 const outDir = resolve(arg('out', 'out/playthrough'), selftest ? runName + '-selftest' : runName + (width === 320 ? '-320' : ''));
 const TICK_MS = 16;
 const UI_SPEED = Number(arg('ui-speed', 10)); // 화면 연출만 빠르게(게임 시계와 무관)
@@ -89,7 +90,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => {
 });
 
 try {
-  const build = resolve('out/chapters');
+  const build = resolve(arg('build', 'out/chapters'));
   await access(resolve(build, 'index.html'));
   const address = { host: '127.0.0.1', port: 0 };
   source = await createServer({

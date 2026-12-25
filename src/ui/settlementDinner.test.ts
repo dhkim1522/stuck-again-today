@@ -107,3 +107,16 @@ it('고르지 않거나 다음 날 자동 만료된 저녁은 실제 선택으�
     expect(html).not.toMatch(/동기와 저녁을 먹었다|저녁은 집에서 먹었다|동기가 저녁을 먹자고 했다/);
   }
 });
+
+it('전날 총자산이 0 이하인 결산(파산 정리)은 손익률을 숨기고, 0보다 크면 실제 비율을 보인다', () => {
+  const { game } = firstDinner();
+  sync(game.account, game.world, { day: game.account.startDay, minute: TIME.afterClose });
+  const rec = dailyRecord(game.account, game.account.startDay)!;
+  const render = (before: number, pnl: number) => renderToStaticMarkup(createElement(SettleModal, { game,
+    t: { day: rec.day, minute: TIME.afterClose }, rec: { ...rec, before, pnl, pnlRate: before > 0 ? pnl / before : 0 },
+    covered: false, onClose() {} }));
+  const pnlBlock = (html: string) => html.match(/settle-pnl-label.*?<\/div>/)![0];
+  expect(pnlBlock(render(-393_502, -243_170))).not.toContain('%');
+  expect(pnlBlock(render(0, -243_170))).not.toContain('%');
+  expect(pnlBlock(render(4_000_000, -243_170))).toContain('-6.1%');
+});

@@ -2,7 +2,7 @@
 
 브랜치 `codex/v2.1-art-1` · 바탕 `codex/v2.1` · [그림 할 일](../../docs/game-2.0/revamp/5-art-todo.md) · [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md)
 
-상태: A1 상한가 퇴근길(3안 큰 달, 후보 A1-3), C1 소개팅 상대(후보 C1-7), C6 결혼식의 해원(후보 C6-1)을 게임에 연결했다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다.
+상태: A1 상한가 퇴근길(3안 큰 달, 후보 A1-3), C1 소개팅 상대(후보 C1-7), C6 결혼식의 해원(후보 C6-1), 후속인 C6-2 결혼식장에서 웃는 해원(세로 컷)과 C6-3 책상 위의 청첩장을 게임에 연결했다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다.
 
 ## 누가 무엇을 하나
 
@@ -105,15 +105,33 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - 「동기의 결혼식에 가기」(주말 장소 `reunion-wedding`), 67세 오래된 결혼식 사진, 35세를 돌아보는 컷: 글과 맞는다.
   - 「동기의 결혼식 초대」(`reunion-offer`): 청첩장을 받은 단계인데 결혼식장 탁자에 이미 해원이 앉아 있다. 예전 그림도 같은 자리였다(전부터 있던 어긋남).
   - 해원과 동네를 걷는 카드(`reunion-walk`): 걷는 글에 결혼식 그림이 나온다. 전부터 있던 어긋남이다. 둘 다 그림 할 일 후보.
-- 35세를 돌아보는 컷은 세로 화면을 채우려고 가로 그림의 가운데만 남긴다(`object-fit: cover`, 지안의 `running` 컷도 같다). 그래서 해원은 손끝만 오른쪽 가장자리에 걸린다. 해원이 보이게 하려면 그 컷만 세로 그림을 따로 두거나 컷별 초점 위치를 공통 부품에 더해야 한다(이번 범위 밖, 메인 결정).
+- 35세를 돌아보는 컷은 세로 화면을 채우려고 가로 그림의 가운데만 남긴다(`object-fit: cover`, 지안의 `running` 컷도 같다). 그래서 해원은 손끝만 오른쪽 가장자리에 걸린다. 해원이 보이게 하려면 그 컷만 세로 그림을 따로 두거나 컷별 초점 위치를 공통 부품에 더해야 한다(이번 범위 밖, 메인 결정). → 아래 C6 후속에서 세로 그림으로 바꿨다.
+
+### C6 후속 · 해원·지안 카드의 그림 맞추기
+
+- 원화 `art-inbox/C6-2.png` → `src/assets/chapter-interlude/reunionWedding.webp`(다른 나이 전환 컷과 같은 195×422 WebP). 35세를 돌아보는 컷 `reunionWedding`이 이 파일을 쓰고, 설명글은 「결혼식장 원탁 건너편에서 웃는 해원」이다. 기록 [c6-2-reunion-wedding-portrait.md](../../docs/art/v2-1/c6-2-reunion-wedding-portrait.md). 공통 부품(`ChapterInterlude`)은 바꾸지 않았다.
+- 원화 `art-inbox/C6-3.png` → `src/assets/events/lifeReunionInvite.webp`(900×400). 그림 키 `reunion-invite`를 이야기 묶음 그림 목록([데이터 타입](../../src/data/lifeStoryBundle.ts), [화면의 그림 지도](../../src/ui/lifeStoryBundle.ts))에 더하고 「동기의 결혼식 초대」(`reunion-offer`)에 연결했다. 기록 [c6-3-reunion-invite.md](../../docs/art/v2-1/c6-3-reunion-invite.md).
+- 바꾼 카드([이야기 문구](../../src/data/romanceStoryCopy.ts), 그림 키만 바꿨다. 글·추첨·기록은 그대로다)
+  - `reunion-offer` 「동기의 결혼식 초대」: `romance-reunion` → `reunion-invite`(청첩장).
+  - `reunion-walk` 「오랜 친구 해원과 걷기」: `romance-reunion` → `park`(동네 공원). 주말 고르기의 작은 그림도 카드 그림을 따라 공원으로 바뀐다.
+  - `running-walk` 「지안과 천천히 걷기」(「달리기 대신 시간을 맞춰 동네 걷기」): `romance-running` → `park`. 해원과 걷기와 같은 기준으로, 함께 달린 뒤처럼 보이는 운동화·물병 그림 대신 동네 공원을 쓴다.
+- 그대로 둔 카드
+  - 연락 카드(`messages`): 해원 `reunion-contact`, `reunion-distance`, `reunion-relationship`, 그 뒤 다시 온 연락, 45세 `reunion-midlife`, 55세 `reunion-retirement`, 지안 `running-second-offer`, `running-schedule`, `running-relationship`, 그 뒤 다시 온 연락, 35세 `running-reconnect`, 45세 `running-midlife`, 55세 `running-retirement`. 휴대폰 연락이라 글과 맞는다. 55세는 마지막 월급을 받은 날이라 사무실 책상도 맞는다.
+  - `reunion-wedding`(C6), `running-first-run`·`running-second-run`·67세 `running-old-walk`(운동화 그림): 장소가 글과 맞는다.
+- 맞는 그림이 없어 할 일로 남긴 것([그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#c7-29세-동네-게시판의-달리기-모임-안내) C7~C10, [이미지 할 일](../../docs/game-2.0/revamp/5-art-todo.md) 3-1)
+  - C7 `running-offer` 「동네에 달리기 모임이 생겼다」: 게시판 안내문 글인데, 지안을 만나기 전부터 물병 두 개가 놓인 운동화 그림이 나온다.
+  - C8 지안을 돌아보는 컷 `running`: 가로 그림의 가운데만 남아 운동화 한 짝과 끈만 크게 보인다. 달리기라는 뜻은 통하지만 공원과 사람이 없어 세로 그림을 따로 둔다.
+  - C9 67세 `reunion-old-photos` 「해원과 오래된 사진 보기」: 사진을 보는 글에 35세 그날의 결혼식장(C6)이 그대로 나온다.
+  - C10 67세 연락 카드 `running-old-offer`, `reunion-old-offer`: `lifeMessages.jpg`의 사원증과 주식 차트가 은퇴 뒤와 맞지 않는다.
 
 ### C1·C6 확인
 
-- `npm run build:chapters && node tests/chapter-romance-art-check.mjs`. 실제 2.0 빌드에 이야기 사실을 넣은 저장을 이어하기로 열고, 카드 그림이 다 들어왔는지(원본 900×400, `contain`이면 전체, 주말 고르기의 작은 그림은 공통 부품의 `cover`에서 소개팅 얼굴이 남는지)를 재고 390·320에서 캡처한다. 돌아보는 컷은 실제 `Stage`·`ChapterInterlude`에 그 컷과 자막을 넣어 본다. 판을 고르려면 `tea,weekend,reunion,invite,wedding,interlude` 중 일부를 인자로 준다.
-- 묶음 캡처 [390](../../docs/screens/game-2.0/romance-art/wired-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/wired-320.jpg): 왼쪽부터 29세 같이 차 마시기 · 29세 주말 고르기 · 35세 오랜만에 차 한 잔 · 35세 동기의 결혼식 초대 · 35세 주말 고르기(결혼식) · 35세를 돌아보는 컷.
+- `npm run build:chapters && node tests/chapter-romance-art-check.mjs`. 실제 2.0 빌드에 이야기 사실을 넣은 저장을 이어하기로 열고, 카드 그림이 다 들어왔는지(원본 900×400, `contain`이면 전체, 주말 고르기의 작은 그림은 공통 부품의 `cover`에서 소개팅 얼굴이 남는지)를 재고 390·320에서 캡처한다. 돌아보는 컷은 실제 `Stage`·`ChapterInterlude`에 그 컷과 자막을 넣어 본다. 판을 고르려면 `tea,weekend,reunion,invite,wedding,walk,runwalk,interlude,running` 중 일부를 인자로 준다. `walk`·`runwalk`는 주말 고르기에서 맡은 장소 버튼 안의 공원 그림(102×112)을, `interlude`는 세로 컷(195×422), `running`은 지안 컷의 가운데 자르기를 본다.
+- 묶음 캡처 [390](../../docs/screens/game-2.0/romance-art/wired-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/wired-320.jpg): 왼쪽부터 29세 같이 차 마시기 · 29세 주말 고르기 · 35세 오랜만에 차 한 잔 · 35세 동기의 결혼식 초대 · 35세 주말 고르기(결혼식) · 35세 주말 고르기(해원과 걷기) · 29세 주말 고르기(지안과 걷기) · 35세를 돌아보는 컷(C6-2) · 29세 지안을 돌아보는 컷.
 
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
 - A1(2026-12-25): `npx vitest run src/ui/sceneRedesign.test.ts` 등 관련 검사, `npx tsc --noEmit`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-upper-limit-day-check.mjs` 17장 통과. 독립 검수는 전이다.
 - C1·C6(2026-12-25): `npx tsc --noEmit`, `npx vitest run`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 12장 통과. 카드의 얼굴·머리끝·찻잔이 잘리지 않음을 캡처로 확인했다. 독립 검수는 전이다.
+- C6 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 101파일 1,069개, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 18장 통과. 이야기 문구 파일의 변경은 그림 키 세 줄뿐이라 life-v1·v2 판의 카드 추첨·글·기록은 그대로다. 390·320 캡처를 열어 청첩장 전체, 공원 작은 그림, 해원의 얼굴과 자막 위치를 확인했다. 독립 검수는 전이다.

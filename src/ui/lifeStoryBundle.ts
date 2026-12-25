@@ -10,6 +10,7 @@ import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStor
 import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
 import runningArt from '../assets/events/lifeRomanceRunning.webp';
 import reunionArt from '../assets/events/lifeRomanceReunion.webp';
+import reunionInviteArt from '../assets/events/lifeReunionInvite.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
@@ -32,7 +33,7 @@ const art = {
   bills: billsArt, messages: messagesArt, park: parkArt,
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
-  'romance-running': runningArt, 'romance-reunion': reunionArt,
+  'romance-running': runningArt, 'romance-reunion': reunionArt, 'reunion-invite': reunionInviteArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

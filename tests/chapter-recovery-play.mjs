@@ -219,7 +219,13 @@ async function checkButtons(selectors, layout = 'dialog') {
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     const style = getComputedStyle(el);
     return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height,
-      background: style.backgroundColor, color: style.color,
+      background: style.backgroundColor, color: style.color, shadow: style.boxShadow,
+      surface: (() => {
+        for (let node = el; node; node = node.parentElement) {
+          const color = getComputedStyle(node).backgroundColor;
+          if (!color.endsWith(', 0)') && color !== 'transparent') return color;
+        }
+      })(),
       hit: el.contains(hit), width: innerWidth, screen: innerHeight };
   })`);
   for (const [index, r] of bounds.entries()) {
@@ -265,6 +271,17 @@ function checkButtonColors(button, light) {
     `단추 바탕색 ${button.background}`);
   assert.ok((Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05) >= 4.5,
     `단추 글자 대비 ${button.color} / ${button.background}`);
+}
+
+// 선택 탭은 금빛 글자와 밑줄로 표시한다(UI_RULES 「선택 탭」, d3828be 공통 탭 통일).
+// 선택 탭은 어두운 남색 바탕을 쓰고, 고르지 않은 탭은 바탕 없이 창의 어두운 남색 위에 놓인다.
+function checkTabColors(selected, other) {
+  checkButtonColors(selected, false);
+  checkButtonColors({ ...other, background: other.surface }, false);
+  const [red, green, blue] = selected.color.match(/[\d.]+/g).slice(0, 3).map(Number);
+  assert.ok(red > green && green > blue && red > 185, `선택 탭 글자색 ${selected.color}`);
+  assert.ok(/inset/.test(selected.shadow) && selected.shadow.includes(selected.color), `선택 탭 금빛 밑줄 ${selected.shadow}`);
+  assert.ok(!other.shadow.includes(selected.color) && other.color !== selected.color, `고르지 않은 탭과 구분 ${other.color} / ${other.shadow}`);
 }
 
 async function openMenuTab(tab = 'assets', label = '자산') {
@@ -454,8 +471,7 @@ async function verifyEveningOptions(fixture) {
   assert.match(await browser.eval(`${query(action('budgetWeek'))}.innerText`), /30분.*하루 1만 원 절약/s);
   const tabButtons = [1, 2, 3].map(position => tabs + ':nth-of-type(' + position + ')');
   const list = await checkButtons([closeButton, ...tabButtons, ...kinds.map(action)]);
-  checkButtonColors(list[1], true);
-  checkButtonColors(list[2], false);
+  checkTabColors(list[1], list[2]);
   await sleep(300);
   await shot('67-evening-today');
 

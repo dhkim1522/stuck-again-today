@@ -1,3 +1,4 @@
+import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { TIME } from '../data/time.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -68,6 +69,22 @@ export function recoveryMorning(game: Game, at: GameTime): string | undefined {
   const event = game.account.recovery?.events.find(e => e.date === yesterday &&
     (e.kind === 'shopShift' || e.kind === 'designatedDrive'));
   if (event && event.amount > 0) return event.kind === 'shopShift' ? RECOVERY_COPY.shopShift.nextMorning : RECOVERY_COPY.designatedDriveMorning;
+}
+
+/**
+ * 한 저녁에 부업(대리운전·가게 알바)과 야근은 하나만 화면에서 제안한다. 가계부 정리는 어느 쪽과도 고를 수 있다.
+ * 엔진 규칙은 그대로 둬서 이미 둘 다 한 저장도 검증된다.
+ */
+export function eveningWorkTonight(game: Game, day: number) {
+  return {
+    sideJob: game.account.ledger.some(e => e.day === day && (e.kind === 'designatedDrive' || e.kind === 'shopShift')),
+    overtime: game.account.employment?.overtimeDay === day,
+  };
+}
+
+/** 야근 제안은 부업과 같은 시각에 닫는다: 대리운전 마감(23:00) 전에만, 22:59까지 고를 수 있다. 엔진의 야근 규칙은 그대로다. */
+export function overtimeOfferOpen(at: GameTime): boolean {
+  return at.minute < DESIGNATED_DRIVER.cutoffMinute;
 }
 
 export function sameEveningResult(game: Game, at: GameTime) {

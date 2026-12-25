@@ -1,6 +1,7 @@
 // npm run build:chapters && node tests/chapter-settle-close-back-check.mjs
-// 접속 전 페이지를 연 다음 게임에 들어가, 20시를 넘긴 저녁 생활 카드를 고르자마자 뜬 결산을 닫는다.
-// 결산을 닫아도 게임에 남고, 아무것도 열리지 않은 뒤의 뒤로 가기 한 번에야 앞 페이지로 가는지 본다.
+// 접속 전 페이지를 연 다음 게임에 들어가, 저녁 생활 카드를 연 채 20시에 카드 위로 뜬 결산을 닫는다(UI 2, 2026-12-25).
+// 결산을 닫아도 게임에 남아 같은 카드로 돌아오고, 카드를 고른 뒤 아무것도 열리지 않았을 때의 뒤로 가기 한 번에야
+// 앞 페이지로 가는지 본다.
 // SETTLE_BACK_BUILD로 검수할 빌드 폴더를, SETTLE_BACK_SHOTS로 캡처 폴더를 정할 수 있다.
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -40,13 +41,15 @@ try {
 
   await settlementAfterLateCard();
   await tap(footerClose, '닫기');
+  await backToCard('결산 닫기 단추');
   await stayInGame('결산 닫기 단추');
   await page.shot(resolve(shots, 'after-close-button.png'));
   await leaveWithOneBack();
-  console.log('PASS 20시 넘겨 고른 생활 카드 뒤 결산을 닫기 단추로 닫아도 게임에 남고, 그다음 뒤로 가기 한 번에 앞 페이지');
+  console.log('PASS 생활 카드를 연 채 20시에 뜬 결산을 닫기 단추로 닫아도 게임에 남아 카드로 돌아오고, 카드를 고른 뒤 뒤로 가기 한 번에 앞 페이지');
 
   await settlementAfterLateCard();
   await page.eval('history.back()');
+  await backToCard('결산을 뒤로 가기로 닫기');
   await stayInGame('결산을 뒤로 가기로 닫기');
   await leaveWithOneBack();
   console.log('PASS 같은 결산을 뒤로 가기로 닫아도 게임에 남고, 그다음 뒤로 가기 한 번에 앞 페이지');
@@ -59,7 +62,7 @@ try {
   await Promise.all([source?.close(), app?.httpServer.close()]);
 }
 
-/** 접속 전 페이지 → 게임. 19:58 저장에서 저녁 카드가 뜨고, 20시를 넘긴 뒤 고르면 같은 순간 결산이 열린다 */
+/** 접속 전 페이지 → 게임. 19:58 저장에서 저녁 카드가 뜨고, 카드를 연 채 20시가 되면 결산이 카드 위에 열린다 */
 async function settlementAfterLateCard() {
   const origin = app.resolvedUrls.local[0];
   await page.goto(origin + 'fixture', 50);
@@ -69,9 +72,16 @@ async function settlementAfterLateCard() {
   await waitFor(exists(card), '19:58 저녁 생활 카드');
   await page.eval('window.settleBackSamePage = true');
   await waitFor(`${query('.clock .crow .t14')}?.textContent >= '20:00'`, '카드를 연 채 20시');
-  await tap(`${card} .ui-action`, '집에 간다');
-  await waitFor(`${exists(settlement)} && !${query(card)}`, '카드를 고르자 결산');
+  await waitFor(`${exists(settlement)} && ${exists(card)}`, '카드를 연 채 20시 결산');
   await sleep(300);
+}
+
+/** 결산을 닫으면 게임 주소에 남은 채 같은 카드로 돌아오고, 카드를 고르면 집 화면 */
+async function backToCard(label) {
+  await waitFor(`!${query(settlement)} && ${exists(card)}`, `${label} 뒤 카드`);
+  assert.equal(await page.eval('location.pathname'), '/', `${label} 뒤 카드에서 게임 주소`);
+  await tap(`${card} .ui-action`, '집에 간다');
+  await waitFor(`!${query(card)}`, `${label} 뒤 카드 고르기`);
 }
 
 async function stayInGame(label) {

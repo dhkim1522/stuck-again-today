@@ -19,7 +19,9 @@ const build = resolve(process.env.TEST_BUILD ?? 'out/chapters');
 const shots = resolve(process.env.DRIVE_SHOTS ?? 'out/designated-driver-check');
 const endpoint = { host: '127.0.0.1', port: 0 };
 const lifeButton = 'button[aria-label="생활하기"]';
+const clock = '.clock .crow .t14';
 const evening = '.evening-life-panel[role="dialog"]';
+const overtimeRow = evening + ' [data-evening-action="overtime"]';
 const driveCard = evening + ' [data-evening-action="designatedDrive"]';
 const detail = evening + ' .evening-life-detail';
 const kind = 'designatedDrive';
@@ -96,6 +98,7 @@ try {
   await confirmWithKeyboard();
   await waitFor('document.activeElement?.innerText === "잠자기"', '정산 뒤 잠자기 초점');
   assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, '대리운전 완료 뒤 같은 저녁에 다른 활동 없음');
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), false, '대리운전 완료 뒤 같은 저녁에 야근 제안 없음');
   const confirmed = await storedProgress();
   assert.equal(confirmed.play.designatedDrive, undefined);
   await reopen();
@@ -192,6 +195,8 @@ try {
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await verifyLegacyDrive();
   await clearElapsed();
+  await verifyOvertimeCutoff();
+  await clearElapsed();
   for (const options of [
     { runId: 'first-evening', firstDay: true },
     { runId: 'after-cutoff', minute: 23 * 60 },
@@ -200,6 +205,7 @@ try {
     await start(options);
     await present('button.sleep');
     assert.equal(await browser.eval(`!!document.querySelector('${lifeButton}')`), false, options.runId);
+    assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), false, options.runId + ' 야근 제안 없음');
   }
   await start({ runId: 'chapter-end', lastDay: true });
   await present('.chapter-interlude');
@@ -333,9 +339,27 @@ async function verifyLegacyDrive() {
   assert.deepEqual((await storedProgress()).account.ledger, saved.account.ledger, '구판 저장의 보수도 한 번만 지급됨');
 }
 
+// 야근 제안은 부업과 같은 23:00에 닫힌다. 22:59에는 대리운전과 함께 보이고, 같은 저장에서 1분이 지나면 생활하기째 사라진다.
+async function verifyOvertimeCutoff() {
+  await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await start({ runId: 'overtime-cutoff', minute: 22 * 60 + 59 });
+  await present(lifeButton);
+  await press('생활하기');
+  await present(driveCard);
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), true, '22:59에는 야근 제안');
+  await browser.shot(resolve(shots, 'overtime-2259-390.png'));
+  await press('닫기', evening);
+  await waitFor(`!document.querySelector('${evening}')`, '생활하기 닫힘');
+  await setFixtureClock((await storedProgress()).play.clock.real + 1_000);
+  await waitFor(`(document.querySelector('${clock}')?.textContent === '23:00' && !document.querySelector('${lifeButton}')) || null`, '23:00에 생활하기 사라짐');
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), false, '23:00에는 야근 제안 없음');
+  await browser.shot(resolve(shots, 'overtime-2300-390.png'));
+}
+
 async function startDrive({ minute }, size) {
   await press('생활하기');
   const offerText = await present(driveCard);
+  assert.equal(await browser.eval(`!!document.querySelector('${overtimeRow}')`), true, `${clockText(minute)} 대리운전 전에는 야근도 제안`);
   assert.match(offerText, /대리운전/);
   assert.match(offerText, /자정까지 · 시급 2만 원/);
   await checkSideJobIcon(browser, driveCard + ' .evening-life-icon', kind);

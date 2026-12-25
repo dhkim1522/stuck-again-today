@@ -2,7 +2,7 @@
 // 실제 계좌 진행(sync)과 함께 첫 카드부터 따라간다. 돈은 월급·위로금·상여 장부로 확인한다.
 import { describe, expect, it } from 'vitest';
 import { FIRST_EMPLOYER } from '../data/employment.ts';
-import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
 import { RETIRE_OFFER, RETIRE_OFFER_EXIT } from '../data/stories/earlyRetirement.ts';
 import { TIME } from '../data/time.ts';
@@ -273,6 +273,46 @@ describe('이야기 7 희망퇴직 갈래', () => {
     expect(bundleWindows(55, legacy.account, legacy.deadline, [], legacy.calendar).filter(window => window.card.story === STORY)).toEqual([]);
   });
 
+  it('life-v1·life-v2 시드 판의 55세에는 뜨지 않는다', () => {
+    for (const markets of [seededLifeMarkets(REBOUND), seededLifeMarketsV2(REBOUND)]) {
+      const { world, entryDay } = openChapterMarket(markets[LIFE_AGES.indexOf(55)]!);
+      expect(world.calendar.lifeMarketSeed).toMatch(/^life-v[12]:/);
+      const deadline = chapterDeadline(world.calendar, entryDay);
+      const account: Account = { ...newAccount(world, world.calendar.dateOf(entryDay)), startDay: entryDay, lifeEventAge: 55,
+        lifeEventDays: deadline.day - entryDay + 1 };
+      expect(retireOfferContext(55, account, world.calendar, [])).toEqual([]);
+      expect(bundleWindows(55, account, deadline, [], world.calendar).filter(window => window.card.story === STORY)).toEqual([]);
+    }
+  });
+
+  it('45세에 옮긴 직장에서 55세를 시작하면 뜨고, 55세 장에서 옮기면 소문도 공고도 뜨지 않는다', () => {
+    const other = { id: 'retire-test-office', name: '옆 회사', salary: MONEY.salary + 500_000 };
+    const before = chapter(REBOUND);
+    before.account.employment = { version: 1, history: [{ mode: 'employed', employer: other, age: 45,
+      at: { day: 0, minute: TIME.wakeMinute }, date: '2042-03-02' }], applications: [], completedTradingDays: 0 };
+    expect(retireOfferContext(55, before.account, before.calendar, [])).toContain(RETIRE_OFFER.eligible);
+    expect(bundleWindows(55, before.account, before.deadline, [], before.calendar, undefined, before.time('02-26', 16 * 60))
+      .some(window => window.step === 'retire-offer-rumor')).toBe(true);
+    const moved = chapter(REBOUND);
+    const day = moved.account.startDay + 5;
+    moved.account.employment = { version: 1, history: [{ mode: 'employed', employer: other, age: 55,
+      at: { day, minute: TIME.wakeMinute }, date: moved.calendar.dateOf(day) }], applications: [], completedTradingDays: 0 };
+    expect(retireOfferContext(55, moved.account, moved.calendar, [])).toContain(RETIRE_OFFER.leaving);
+    for (const date of ['02-26', '03-04']) {
+      expect(bundleWindows(55, moved.account, moved.deadline, ['retire-offer-rumor:missed'], moved.calendar, undefined,
+        moved.time(date, 16 * 60)).filter(window => window.card.story === STORY)).toEqual([]);
+    }
+  });
+
+  it('소문을 놓쳐도 공고부터 이어지고 같은 위로금을 받는다', () => {
+    const missed = play(REBOUND, { ...EXIT, 'retire-offer-rumor': 'miss' });
+    expect(missed.story[0]).toBe('retire-offer-rumor:missed');
+    expect(missed.steps).toEqual(['retire-offer-rumor', 'retire-offer-notice', 'retire-offer-meeting', 'retire-offer-decide',
+      'retire-offer-last-day', 'retire-offer-after']);
+    expect(missed.ledger('severance')).toBe(play(REBOUND, EXIT).ledger('severance'));
+    expect(missed.ledger('severance')).toBeGreaterThan(0);
+  });
+
   it('후배 기록이 그 직장의 것이면 막내 대신 후배가 묻는다', () => {
     const run = play(SLUMP, EXIT, { facts: ['career-coworker-checked'] });
     expect(run.shown[0]!.text).toContain('월말 일을 함께 맡았던 후배가');
@@ -387,15 +427,17 @@ describe('앞으로 한 달 살림의 위로금', () => {
     expect(d.shortfall).toBeGreaterThan(0);
     expect(a.shortfall).toBe(0);
     expect(l.shortfall).toBeGreaterThan(0);
-    // 예정 월급 칸에는 섞지 않는다
-    for (const budget of [a, d, l]) expect(budget.income).toBeLessThan(monthlySalary(applied.account) * 8);
-    expect(a.nextPayday).not.toBe(`${applied.year}-04-30`);
-    expect(a.income).toBe(d.income);
-    expect(a.nextPayday).toBe(d.nextPayday);
+    // 예정 월급 칸에는 위로금을 섞지 않는다. 신청한 판은 나간 뒤의 5월 월급날도 세지 않는다(위로금이 대신한다).
+    const salary = monthlySalary(applied.account);
+    for (const budget of [a, d, l]) expect(budget.income).toBeLessThan(salary * 8);
+    expect(a.income).toBe(0);
+    expect(a.nextPayday).toBeUndefined();
+    expect(d.income).toBe(salary);
+    expect(d.nextPayday).toBe(`${applied.year}-05-24`);
     // 4월 30일 17:30 전에는 그날 들어올 위로금도 넣고, 그 뒤에는 장부의 현금으로 본다
     const today = forecastOf(applied, 10 * 60, '04-30');
     expect(today.shortfall).toBe(0);
-    expect(today.income).toBe(d.income);
+    expect(today.income).toBe(0);
     expect(forecastOf(applied, 17 * 60 + 30, '04-30').shortfall).toBeGreaterThan(0);
   });
 });

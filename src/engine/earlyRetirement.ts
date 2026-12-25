@@ -92,13 +92,29 @@ export function retireOfferAmount(account: Pick<Account, 'employment' | 'retired
   return paid ? paid.amount : monthlySalary(account) * RULES.severanceMonths;
 }
 
+/** 그해 4월 30일(마지막 출근)의 날 번호 */
+function exitDay(a: Pick<Account, 'startDay'>, calendar: Calendar): number {
+  const year = calendar.dateOf(a.startDay).slice(0, 4);
+  return playerStart(calendar, `${year}-${RULES.exitDate}`).day;
+}
+
 /** 신청한 판이 아직 그 직장에 있고 그날이 4월 30일이면 참 */
 function severanceDue(a: Account, calendar: Calendar, day: number): boolean {
   if (a.lifeEventAge !== AGE || !isNewStoryMarket(calendar)) return false;
   const { applied, exit } = retireOfferRecord(a);
   if (!applied || exit || !employedAt55(a)) return false;
-  const year = calendar.dateOf(a.startDay).slice(0, 4);
-  return playerStart(calendar, `${year}-${RULES.exitDate}`).day === day;
+  return exitDay(a, calendar) === day;
+}
+
+/**
+ * 신청한 판이 다른 일로 떠나지 않은 채 아직 다니고 있으면 나갈 날(4월 30일)의 날 번호.
+ * 화면의 예정 월급은 이날 뒤의 월급날을 세지 않는다(위로금이 대신한다). 지급 규칙은 `intervalSalary`가 그대로 맡는다.
+ */
+export function retireOfferExitDay(a: Account, calendar: Calendar): number | undefined {
+  if (a.lifeEventAge !== AGE || !isNewStoryMarket(calendar)) return undefined;
+  const { applied, exit } = retireOfferRecord(a);
+  if (!applied || exit || !employedAt55(a) || !isEmployed(a) || otherChanges(a).length) return undefined;
+  return exitDay(a, calendar);
 }
 
 /** 남은 판의 회복한 해이고 그날이 10월 월급날이면 참 */
@@ -149,8 +165,7 @@ export function retireOfferForfeits(account: EmploymentAccount & Pick<Account, '
   if (account.lifeEventAge !== AGE || !isNewStoryMarket(calendar)) return false;
   const { applied, exit } = retireOfferRecord(account);
   if (!applied || exit) return false;
-  const year = calendar.dateOf(account.startDay).slice(0, 4);
-  const exitAt = { day: playerStart(calendar, `${year}-${RULES.exitDate}`).day, minute: RULES.exitMinute };
+  const exitAt = { day: exitDay(account, calendar), minute: RULES.exitMinute };
   // 퇴사·이직은 다음 날 아침에 발효된다. 4월 30일에 고르면 그 전에 위로금을 받는다.
   return compareTime({ day: at.day + 1, minute: 0 }, exitAt) <= 0;
 }

@@ -18,6 +18,7 @@ import { createChapterProgress, isChapterProgress, type ChapterMarket, type Chap
 import type { GameTime } from '../engine/clock.ts';
 import { retireOfferRebound, retireOfferStayedToEnd } from '../engine/earlyRetirement.ts';
 import { employmentMode, monthlySalary, paydaySalary } from '../engine/employment.ts';
+import { conditionsFor } from '../engine/account/valuation.ts';
 import { bundleFactIds, bundleWindows, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import type { Account, GameWorld } from '../engine/account/state.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
@@ -33,6 +34,8 @@ const { lifeStoryEnding } = await import('./lifeStoryEnding.ts');
 const { dailyAttention } = await import('./DailyAttention.tsx');
 const { monthBudget } = await import('./budget.ts');
 const { won } = await import('./format.ts');
+const { lastWorkdayConditions, leavingOnRetireOffer, morningAfterRetireOffer, upcomingSalary } = await import('./earlyRetirement.ts');
+const { INTERLUDE_ART } = await import('../data/chapterInterludeClips.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
 interface ServerRun { account: Account; stories: string[] }
@@ -150,6 +153,12 @@ describe('세션과 서버 재생', () => {
     const salary = run.game.account.employment ? monthlySalary(run.game.account) : MONEY.salary;
     expect(dailyAttention(run.game, run.game.clock.game, []).bills.filter(bill => bill.title === '희망퇴직 위로금'))
       .toEqual([{ date: `${run.year}-04-30`, minute: 17 * 60 + 30, title: '희망퇴직 위로금', amount: `${won(salary * 8)}원` }]);
+    // 예정 월급: 나간 뒤의 5월 월급날은 세지 않는다. 실제 지급 규칙(paydaySalary)은 그대로다.
+    const may = [...Array(8).keys()].map(n => run.time(`05-${String(n + 20).padStart(2, '0')}`).day)
+      .find(day => day >= 0 && paydaySalary(run.game.account, run.world.calendar, day) > 0)!;
+    expect(run.world.calendar.dateOf(may)).toBe(`${run.year}-05-24`);
+    expect(upcomingSalary(run.game.account, run.world.calendar, may)).toBe(0);
+    expect(upcomingSalary(run.game.account, run.world.calendar, run.time('04-25').day)).toBe(salary);
     const reopened = run.reopen();
     expect(bundleFactIds(reopened.life!.facts)).toContain('retire-offer-decide:apply');
     // 마지막 출근 카드는 퇴사가 발효된 17:30부터 보인다
@@ -157,6 +166,21 @@ describe('세션과 서버 재생', () => {
     await run.choose('retire-offer-last-day', 'seen');
     expect(employmentMode(run.game.account)).toBe('unemployed');
     expect(run.game.account.ledger.filter(entry => entry.kind === 'severance')).toHaveLength(1);
+    // 나간 날 화면은 평소 퇴근 시간표를 따르고, 「출근 알람 없이」 아침은 다음 날 맞는다.
+    expect(leavingOnRetireOffer(run.game.account, run.time('04-30', 17 * 60 + 34))).toBe(true);
+    expect(leavingOnRetireOffer(run.game.account, run.time('04-30', 18 * 60 + 30))).toBe(true);
+    expect(leavingOnRetireOffer(run.game.account, run.time('04-30', 19 * 60))).toBe(false);
+    expect(leavingOnRetireOffer(run.game.account, run.time('05-01', 17 * 60))).toBe(false);
+    // 무직이 된 계좌도 그날 퇴근 전에는 회사, 18시부터 퇴근길이다
+    const evening = (minute: number) => {
+      const at = run.time('04-30', minute);
+      return lastWorkdayConditions(conditionsFor(run.game.account, run.world, at), at.minute).place;
+    };
+    expect(conditionsFor(run.game.account, run.world, run.time('04-30', 17 * 60 + 34)).place).toBe('home');
+    expect([evening(17 * 60 + 34), evening(18 * 60 + 30)]).toEqual(['office', 'commuteHome']);
+    const exitChange = run.game.account.employment!.history.at(-1)!;
+    expect(exitChange.retireOffer).toBe(true);
+    expect(morningAfterRetireOffer(exitChange)).toBe(run.time('05-01').day);
     // 이번 달 살림의 들어온 돈에 위로금이 한 줄로 들어간다
     const april = monthBudget(run.game.account, run.world.calendar, run.game.clock.game);
     expect(april.severance).toEqual({ amount: salary * 8, date: `${run.year}-04-30` });
@@ -185,6 +209,11 @@ describe('세션과 서버 재생', () => {
     await run.choose('retire-offer-decide', 'drawer');
     run.at({ day: run.time('04-30').day - 2, minute: 9 * 60 });
     expect(dailyAttention(run.game, run.game.clock.game, []).bills.map(bill => bill.title)).not.toContain('희망퇴직 위로금');
+    // 남은 판의 5월 월급은 예정 월급에 그대로 든다
+    const may = run.time('05-24').day;
+    expect(upcomingSalary(run.game.account, run.world.calendar, may)).toBe(paydaySalary(run.game.account, run.world.calendar, may));
+    expect(upcomingSalary(run.game.account, run.world.calendar, may)).toBeGreaterThan(0);
+    expect(leavingOnRetireOffer(run.game.account, run.time('04-30', 17 * 60 + 34))).toBe(false);
     await run.choose('retire-offer-after', 'seen');
     // 10월 월급날 닷새 전부터 상여가 다가오는 돈에 보인다
     const payday = [...Array(10).keys()].map(n => run.time(`10-${String(n + 20).padStart(2, '0')}`).day)
@@ -266,6 +295,21 @@ describe('나이 전환 컷과 엔딩', () => {
       .toContain('쉰다섯 봄에 여덟 달 치를 받고 나왔다. 가을 공고는 두 달 치였다.');
     expect(texts(at55([...exit, RETIRE_OFFER_SLUMP], [history]))).toContain('쉰다섯 봄에 여덟 달 치를 받고 회사를 나왔다.');
     expect(texts(at55([...exit, RETIRE_OFFER_SLUMP], [history]))).not.toContain('무직이 되었다.');
+  });
+
+  it('나간 판의 두 번째 컷은 67세 아침과 다른 정돈한 집의 창가다', () => {
+    // 일대기가 남기는 퇴사 기록(lifeStoryEnding.ts의 employment-start:)이 있으면 둘째 컷은 집에서 맞는 아침이다.
+    const history = fact('employment-start:unemployed:2052-04-30', 'employment-history', 55, '2052-04-30', '희망퇴직했다.');
+    const shots = chapterInterludeShots(55, at55([...exit, RETIRE_OFFER_SLUMP], [history]));
+    expect(shots.map(shot => shot.still)).toEqual([INTERLUDE_ART.retire.still, INTERLUDE_ART.windowSeat.still, INTERLUDE_ART.retire.still]);
+    expect(shots[1]!.text).toBe('아침 볕이 창가에서 방 안으로 조금씩 옮겨 왔다.');
+    // 이야기 없이 55세를 무직으로 보낸 판도 같은 그림이 두 번 이어지지 않는다. 35세의 같은 컷은 그대로다.
+    const idle = (age: 35 | 55) => {
+      const date = `${age === 35 ? 2032 : 2052}-01-02`;
+      return [fact(`employment-start:unemployed:${date}`, 'employment-history', age, date)];
+    };
+    expect(chapterInterludeShots(55, idle(55))[1]!.still).toBe(INTERLUDE_ART.windowSeat.still);
+    expect(chapterInterludeShots(35, idle(35))[1]!.still).toBe(INTERLUDE_ART.retire.still);
   });
 
   it('끝까지 남은 판만 남은 판의 컷을 쓴다', () => {

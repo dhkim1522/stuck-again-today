@@ -6,13 +6,14 @@ import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
 import { RECOVERY } from '../data/recovery.ts';
 import { RETIRE_OFFER_RULES } from '../data/stories/earlyRetirement.ts';
-import { closingEmploymentSalary, paydaySalary } from '../engine/employment.ts';
+import { closingEmploymentSalary } from '../engine/employment.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
 import { chapterDeadline } from '../engine/chapterLife.ts';
 import { retireOfferForecast } from '../engine/earlyRetirement.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { specialDaysOf } from '../engine/conditions.ts';
 import { investProfit, livingCosts, portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
+import { upcomingSalary } from './earlyRetirement.ts';
 
 /** 2.0은 장 시작에 현금만 가지고, 초대 주식 보상을 받지 않는다. 자산 변동에서 투자 손익을 빼면 장부가 덜린 뒤에도 생활 수지가 남는다. */
 export function chapterAssetSummary(account: Account, world: GameWorld, t: GameTime, startCash: number) {
@@ -204,6 +205,7 @@ export function retirementBudget(account: Account, assets: Pick<Portfolio, 'cash
 /**
  * 앞으로 30일 또는 장의 마지막 날까지, 새 주문과 아직 선택하지 않은 수입·지출을 빼고 본다.
  * 희망퇴직을 신청한 판의 4월 30일 위로금은 잔액과 부족액에만 넣는다(예정 월급 `income`·`nextPayday`에는 넣지 않는다).
+ * 그 판은 나가는 날 뒤의 월급날을 세지 않는다(`upcomingSalary`).
  * 10월 특별 상여는 넣지 않는다. 30일 앞을 보면 10-07 공지 전에 상여를 미리 아는 셈이 되기 때문이다.
  */
 export function essentialBudget(account: Account, calendar: Calendar, at: GameTime, deadline: GameTime) {
@@ -239,7 +241,7 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
     const epoch = calendar.epochDayOf(day);
     if (epoch > end) break;
     const special = specialDaysOf(calendar, day);
-    const salary = paydaySalary(account, calendar, day) + closingEmploymentSalary(account, calendar, day);
+    const salary = upcomingSalary(account, calendar, day) + closingEmploymentSalary(account, calendar, day);
     addCosts(epoch, special.includes('rentday') ? costs.rent : 0, salary, severance(day));
   }
   if (end > paidThrough) addCosts(end, 0, 0);

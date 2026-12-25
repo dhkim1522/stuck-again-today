@@ -115,9 +115,11 @@ export const LIFE_V3_YEARS: readonly LifeV3Year[] = [
 ];
 
 const SKIP = new Set(['delisting', PUMP_EVENT.id]);
-/** 회사가 날짜를 미리 알린 일정(발사·시연·개봉·출시·컴백 등). 헛소문이 아니라서 해명·의심·바로 확인 결말이 붙으면 모순이므로 원래 성공·실패 결말을 쓴다 */
+/** 회사가 날짜를 미리 알린 일정(발사·시연·개봉·출시·컴백 등)과 이미 일어난 일의 보도. 헛소문이 아니라서 해명·의심·바로 확인 결말이 붙으면 모순이므로 원래 성공·실패 결말을 쓴다 */
 export const LIFE_V3_SCHEDULED = new Set([
   'space-launch', 'missile-test', 'quantum-demo', 'air-taxi-flight', 'virtual-concert', 'oil-discovery', 'movie-hit', 'game-launch', 'comeback',
+  // 이미 일어난 일을 알리는 기사로 시작하는 사건(첫 화 공개 반응, 데뷔 전 영상 조회수). 회사가 부인할 소문이 없다
+  'ott-original', 'idol-debut',
 ]);
 
 /** 새 결말을 붙일 기업 호재 소문 */
@@ -161,7 +163,18 @@ export const LIFE_V3_LINKED_STAGES: readonly { id: string; stages: string[]; by:
  * 'v3-'로 시작하는 단계는 소문 본문이 단서 글로 바뀔 수 있어서 늘 혼자 읽혀야 하므로 여기 적지 않는다.
  * 기존 사건의 단계에 나이별 글을 더할 때는 LIFE_V3_LINKED_STAGES나 여기 가운데 한쪽에 적는다(eraWiring.test.ts).
  */
-export const LIFE_V3_LONE_STAGES: readonly string[] = ['ceo-gaffe:announce', 'rights-offering:announce'];
+export const LIFE_V3_LONE_STAGES: readonly string[] = [
+  'ceo-gaffe:announce', 'rights-offering:announce',
+  'outage:announce', 'outage:compensate', 'memory-supply:rumor', 'group-tour:rumor', 'battery-fire:announce', 'ev-preorder:reveal',
+  'comeback:preorder', 'mis-selling:announce', 'contract-renewal:rumor', 'crypto-rally:announce', 'contamination:announce',
+  'battery-supply:rumor', 'epidemic-order:announce', 'chip-localize:rumor', 'ai-chip-launch:leak', 'data-leak:announce',
+];
+
+/**
+ * 기본 글이 단계끼리 번호로 이어지지만 나이별 글이 없는 기존 사건. 덧붙이는 글(LIFE_V3_MORE_COPY)을
+ * 앞뒤 단계 모두에 같은 순서·같은 수로 더한다. 글 수가 같아 번호가 그대로 이어진다(eraWiring.test.ts).
+ */
+export const LIFE_V3_NUMBER_MORE: readonly string[] = ['ma-target'];
 
 /**
  * v3-snap·v3-late(그날 또는 며칠 뒤 크게 오르는 발표)에 기존 확인 단계 글을 섞을 때 빼는 글.
@@ -173,6 +186,46 @@ export const LIFE_V3_OFF_TONE: Readonly<Record<string, '*' | readonly string[]>>
   'earnings:beat': '*',
   'battery-supply:signed': ['미리 산 사람들이 오늘 판다'],
 };
+
+/**
+ * 기사 글이 단정하는 시세. life-v3에서는 기사가 나올 때의 실제 시세를 보고 맞는 글만 고른다(src/engine/lifeV3News.ts).
+ * - bit: 제목이나 본문에 든 말({stock} 그대로). 글이 바뀌어 bit가 없어지면 테스트가 알린다.
+ * - rise: 그 이야기의 첫 기사 때보다 이만큼 이상 올라 있을 때만 쓴다.
+ * - before: 그 거래일 그 시각(0시부터 센 분) 전에 나온 기사에만 쓴다. 쉬는 날·밤 기사에는 쓰지 않는다.
+ * - off: 실제 시세와 늘 어긋난다.
+ * - plain: 조건이 맞지 않는데 다른 글을 고를 수 없으면(번호 짝이 정해진 단계) bit를 이 말로 바꾼다.
+ */
+export interface LifeV3Claim { bit: string; rise?: number; before?: number; off?: true; plain?: string }
+export const LIFE_V3_CLAIMS: readonly LifeV3Claim[] = [
+  // 의심·해명: 소문 뒤 거의 오르지 않았으면 「급등」「오름폭」이라 쓰지 않는다
+  { bit: '급등에 과열 경고', rise: 0.05 },
+  { bit: '거래소가 급등 이유 물어', rise: 0.05 },
+  { bit: '급등에 투자주의 지정 예고', rise: 0.05 },
+  { bit: '오름폭 반납', rise: 0.03 },
+  { bit: '올려 준 사람도 내려 줄 사람도', rise: 0.03 },
+  // 실적 발표(번호 짝이 정해진 단계라 plain을 둔다). 발표 뒤 주가는 대개 조금 오른다
+  { bit: '이미 오른 주가는', rise: 0.03, plain: '주가는' },
+  { bit: '주가는 소문 때 이미 올라 오늘은 제자리다.', rise: 0.03, plain: '주가는 숫자를 미리 안 듯 조용하다.' },
+  { bit: '주가는 소문 때 미리 올라 버렸다.', rise: 0.03, plain: '주가는 크게 놀라지 않았다.' },
+  { bit: '보고서가 맞았는데 주가는 내린다. 소문에 사서 뉴스에 판다더니.', off: true, plain: '보고서가 맞았다. 단톡방에는 "소문에 사서 뉴스에 판다"가 돈다.' },
+  // 어닝 쇼크는 밤이나 장중에도 나온다
+  { bit: '장 시작과 함께 파란불.', before: 570, plain: '발표가 뜨자 파란불.' },
+  { bit: '실적 충격에 개장 직후 급락', before: 570, plain: '실적 충격에 급락' },
+  { bit: '출근길 지하철에서 앱을', before: 570, plain: '앱을' },
+  // 정치 테마 해명(소문과 번호 짝)
+  { bit: '올라간 계단을 엘리베이터로 내려온다.', rise: 0.03, plain: '기대는 올 때보다 빨리 식는다.' },
+  { bit: '3km 차이에 주가가 30% 빠졌다.', off: true, plain: '3km 차이가 호가창에서는 꽤 멀었다.' },
+  { bit: '오를 땐 계단, 내릴 땐 엘리베이터.', rise: 0.03, plain: '공약집을 다시 읽는 사람이 늘었다.' },
+  // 유튜버 추천주는 반 토막까지 빠지지 않는다
+  { bit: '반 토막 난 계좌', off: true, plain: '물린 계좌' },
+  // 세력이 던지는 날. 오른 만큼 다 내리지는 않고, 아침이 아닐 때도 많다
+  { bit: '{stock}, 오른 만큼 내렸다', off: true, plain: '{stock}, 올랐던 자리에서 미끄러졌다' },
+  { bit: '아침부터 매도 폭탄', before: 600, plain: '한꺼번에 매도 폭탄' },
+  // 대박 연재는 세 배 남짓에서 꺾인다
+  { bit: '한 달 새 주가 다섯 배', off: true, plain: '한 달 새 주가 세 배' },
+  { bit: '3주 만에 주가 다섯 배', off: true, plain: '3주 만에 주가 세 배' },
+  { bit: '다섯 배였던 주가가 두 배로 줄었다. 이것도 두 배이긴 하다.', off: true, plain: '꼭대기에서 한참 내려왔다. 그래도 처음보다는 몇 배다.' },
+];
 
 function textsOf(stage: EventStage): StageCopy[] {
   return [{ title: stage.title, body: stage.body }, ...(stage.versions ?? [])];

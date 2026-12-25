@@ -13,6 +13,7 @@ import { chapterMarketVersion, firstLifeMarketVersion, lifeMarketSeriesVersion }
 import { isDelistingMarketSeed } from './delisting.ts';
 import { delistingCompanyReservation, withDelistingEvents } from './delistingEvents.ts';
 import { proofRoomCompanyReservation, withProofRoomEvents } from './proofRoomEvents.ts';
+import { withLifeV3News } from './lifeV3News.ts';
 import { createEventSource, type EventState } from './events.ts';
 import { attachHistory, HISTORY_DAYS, sampleStocks, type HistoryDay, type MarketHistory } from './marketHistory.ts';
 import { World, type Checkpoint } from './world.ts';
@@ -91,7 +92,8 @@ export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, sa
   const { calendar, entryDay, balanced, scheduled, seeded, sectorOutlook, seededMoodScale, stockMoodHalfLife } = resolveChapterMarket(market, holidays);
   const balance = stockMoodHalfLife === undefined ? CHAPTER_VOLATILITY : { ...CHAPTER_VOLATILITY, stockMoodHalfLife };
   const delisting = isDelistingMarketSeed(market.seed);
-  const base = baseTemplates ?? (seededMarketVersion(market.seed) === '3' ? lifeV3EventsFor(market.seed) : EVENTS);
+  const v3 = seededMarketVersion(market.seed) === '3';
+  const base = baseTemplates ?? (v3 ? lifeV3EventsFor(market.seed) : EVENTS);
   const templates = delisting ? base.filter(event => event.id !== 'delisting') : base;
   const delistingReserved = delisting ? delistingCompanyReservation(market.seed) : undefined;
   // life-v3 29세 장의 인증방 종목은 앞뒤로 다른 기업 사건을 받지 않는다
@@ -104,9 +106,11 @@ export function openChapterMarket(market: ChapterMarket, holidays = HOLIDAYS, sa
       seeded ? sectorOutlook : undefined, reserved)
     : createEventSource(undefined, 'barClose', balanced);
   const withDelisting = delisting ? withDelistingEvents(events, calendar, market.seed) : events;
+  const withProofRoom = seeded ? withProofRoomEvents(withDelisting, calendar, market.seed) : withDelisting;
   const world = new World({
     seed: market.seed, calendar,
-    events: seeded ? withProofRoomEvents(withDelisting, calendar, market.seed) : withDelisting,
+    // life-v3는 주가를 계산한 뒤 기사 글만 시세에 맞춰 다시 고른다
+    events: v3 ? withLifeV3News(withProofRoom, templates) : withProofRoom,
     balance: seeded ? { ...balance, seeded } : balanced ? balance : undefined,
     ...(seeded && { seededMoodScale }),
   });

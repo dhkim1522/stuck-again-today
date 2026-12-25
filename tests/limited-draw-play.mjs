@@ -13,6 +13,7 @@ import { createServer as createPortProbe } from 'node:net';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
+import { settleScene } from './lib/story-art.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
 
 const ROUTES = ['win', 'lose', 'short', 'watch'];
@@ -199,6 +200,7 @@ async function choose(route, step, title, label, id, check) {
     scroll: ['.scene-event-content'],
   });
   await check?.();
+  await settleScene(chrome, title);
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);

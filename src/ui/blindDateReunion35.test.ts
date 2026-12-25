@@ -6,11 +6,13 @@ import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { RUNNING_DATING, RUNNING_ENDED } from '../data/romanceStoryCopy.ts';
 import { TIME } from '../data/time.ts';
 import type { Account, GameWorld } from '../engine/account/state.ts';
+import { notePartner } from '../engine/account/lifeCardLog.ts';
 import { blindDateWindows, daysSinceReceived, reunionSchedule35, type BlindDateStep } from '../engine/blindDateWindows.ts';
 import { chapterMeetingDays } from '../engine/chapterEvents.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
 import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, type ChapterMarket } from '../engine/chapterProgress.ts';
+import { bundleFactIds, bundleWindows } from '../engine/lifeStoryBundle.ts';
 import type { GameTime } from '../engine/clock.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
 import { sync } from '../engine/player.ts';
@@ -19,6 +21,7 @@ vi.stubGlobal('location', { hash: '' });
 const { blindDateCard, chooseBlindDateCard } = await import('./blindDate.ts');
 const { playingSession } = await import('./chapterPlay.ts');
 const { newGame } = await import('./game.ts');
+const { chooseBundleCard } = await import('./lifeStoryBundle.ts');
 
 interface ServerRun { account: Account; stories: string[] }
 const serverPath = '../../server/src/verifiedLife.ts';
@@ -78,15 +81,16 @@ function scenario(markets: readonly ChapterMarket[], earlier: readonly string[])
     blindDateWindows(AGE, game.account.startDay, game.life!.deadline, ids, world.calendar);
   const window = (step: BlindDateStep, ids?: readonly string[]) => windows(ids).find(item => item.step === step);
   const date = (time: GameTime) => world.calendar.dateOf(time.day);
-  function replay() {
+  function replay(carry?: (account: Account) => void) {
     const run = freshLife(INDEX + 1, undefined, market);
     run.account.cash = run.account.base = game.account.base;
+    carry?.(run.account);
     run.stories.push(...earlier);
     applyLifeInput(run, { kind: 'start', speed: 2 }, world, 0);
     for (const input of inputs) applyLifeInput(run, input, world, 0);
     return run;
   }
-  return { at, date, game, problems, replay, window, windows, world };
+  return { at, date, game, inputs, problems, replay, window, windows, world };
 }
 
 describe('35세 소개팅 상대의 재회(가1)', () => {
@@ -155,5 +159,30 @@ describe('35세 소개팅 상대의 재회(가1)', () => {
     const server = replay();
     expect(server.stories).toEqual(expect.arrayContaining(['blind-date-reconnect-yes', 'blind-date-reunion-yes']));
     expect(server.stories).not.toContain('blind-date-reconnect-missed');
+  });
+
+  it('실제 시계의 소수 분에 06-15 「교제를 정리한다」를 골라도 저장되고, 서버도 같은 이별 시각을 적는다', async () => {
+    // 재주행 long-partner 35세: 18:00.344에 고른 뒤 이별 시각의 분이 정수가 아니라 「기록을 저장하거나 읽을 수 없어요」가 떴다
+    const { at, game, inputs, problems, replay, window, world } = scenario(MARKETS, [MET, ...JIAN]);
+    // 29세부터 사귀던 표시는 계좌에 실려 온다(서버는 첫 입력에서 같은 값을 적는다)
+    notePartner(game.account, world.calendar, true);
+    const running = bundleWindows(AGE, game.account, game.life!.deadline, bundleFactIds(game.life!.facts), world.calendar)
+      .find(item => item.step === 'running-reconnect')!;
+    expect(world.calendar.dateOf(running.from.day)).toBe('2032-06-15');
+    at({ day: running.from.day, minute: running.from.minute - 30 });
+    await game.persist!();
+    const picked = { day: running.from.day, minute: running.from.minute + 0.344 };
+    at(picked);
+    await expect(chooseBundleCard(game, 'running-reconnect', 'end')).resolves.toBeDefined();
+    expect(problems).not.toHaveBeenCalled();
+    expect(game.account.lifeCardLog?.partnerEnded).toEqual(picked);
+    at({ day: running.from.day + 1, minute: TIME.afterClose + 0.5 });
+    expect(await game.persist!()).toBe(true);
+    expect(problems).not.toHaveBeenCalled();
+    expect(inputs.some(input => input.kind === 'bundle' && input.step === 'running-reconnect')).toBe(true);
+    const server = replay(account => notePartner(account, world.calendar, true));
+    expect(server.stories).toContain(RUNNING_ENDED);
+    expect(server.account.lifeCardLog?.partnerEnded).toEqual(picked);
+    expect(window('reconnect', game.life!.facts.map(fact => fact.id))).toMatchObject({ from: { minute: TIME.preOpen } });
   });
 });

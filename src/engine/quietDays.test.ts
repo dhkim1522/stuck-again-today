@@ -6,7 +6,7 @@ import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { LUNCH_BET_RULES } from '../data/stories/lunchBet.ts';
 import { TIME } from '../data/time.ts';
-import { notePartner } from './account/lifeCardLog.ts';
+import { notePartner, validLifeCardLog } from './account/lifeCardLog.ts';
 import type { Account } from './account/state.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
@@ -84,6 +84,19 @@ describe('조용한 날의 판정', () => {
     expect(quietAfterBigEvent(account, world.calendar, { day: entryDay + 10, minute: 9 * 60 })).toBe(true);
     notePartner(account, world.calendar, true);
     expect(account.lifeCardLog?.partnerEnded).toBeUndefined();
+  });
+
+  it('실제 시계의 소수 분에 끝난 이별도 저장 검사를 지난다', () => {
+    // 재주행 long-partner 35세 06-15 18:00.344 「교제를 정리한다」 뒤 「기록을 저장하거나 읽을 수 없어요」가 떴다
+    const { world, account, entryDay } = chapter(35);
+    notePartner(account, world.calendar, true);
+    account.at = { day: entryDay + 9, minute: 1080.344 };
+    notePartner(account, world.calendar, false);
+    expect(account.lifeCardLog?.partnerEnded).toEqual({ day: entryDay + 9, minute: 1080.344 });
+    expect(validLifeCardLog(account.lifeCardLog)).toBe(true);
+    expect(validLifeCardLog({ ...account.lifeCardLog, partnerEnded: { day: entryDay, minute: Number.NaN } })).toBe(false);
+    expect(validLifeCardLog({ ...account.lifeCardLog, partnerEnded: { day: entryDay, minute: 2880 } })).toBe(false);
+    expect(validLifeCardLog({ ...account.lifeCardLog, partnerEnded: { day: 1.5, minute: 600 } })).toBe(false);
   });
 });
 

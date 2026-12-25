@@ -93,11 +93,12 @@ export function carryLifeCardLog(from: Account, to: Account, calendar: Calendar,
   to.lifeCardLog = { seen, picked, ...(carAge !== undefined && { carAge }), ...(dating && { partner: true }), here: [] };
 }
 
+// 실제 시계로 흐르는 판의 분은 소수다(예: 1080.344). 저장 검사가 정수만 받으면 그 자리에서 기록을 저장하지 못한다
 function validTime(v: unknown): boolean {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const t = v as Record<string, unknown>;
   return Object.keys(t).length === 2 && Number.isInteger(t.day) && (t.day as number) >= 0 &&
-    Number.isInteger(t.minute) && (t.minute as number) >= 0 && (t.minute as number) < 24 * 60 * 2;
+    Number.isFinite(t.minute) && (t.minute as number) >= 0 && (t.minute as number) < 24 * 60 * 2;
 }
 
 /** 저장 검증 (chapterProgress.ts validAccount) */

@@ -1,4 +1,6 @@
 import { TIME } from '../data/time.ts';
+import { LUNCH_BET_RULES } from '../data/stories/lunchBet.ts';
+import { LUNCH_MID_STOP, LUNCH_OFFER_STOP, lunchBetOn } from './lunchBet.ts';
 import { SHAREHOLDER_STORY, SHAREHOLDER_TEMPLATE } from '../data/shareholderStory.ts';
 import { NEW_LIFE_CARDS } from '../data/newLifeStoryCopy.ts';
 import { blindDateWindows, resolveBlindDateChoice } from './blindDateWindows.ts';
@@ -81,6 +83,13 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
   for (const card of pendingCards(preview)) {
     if (card.day === day && card.pending && !isFirstWeekCard(preview, card))
       consider(Math.max(from.minute, card.minute), 'card', card.key);
+  }
+  // 이야기 1 「점심 내기」: 12:10 제안(그날 열리는지는 위 사본으로 본다)과 고른 날의 14:00 순위
+  if (storySet >= 5) {
+    if (!lunchBetOn(account, day) && lunchBetOn(preview, day)) consider(LUNCH_BET_RULES.offerMinute, 'story', LUNCH_OFFER_STOP);
+    if (lunchBetOn(account, day)?.pick && from.minute < LUNCH_BET_RULES.midMinute) {
+      consider(LUNCH_BET_RULES.midMinute, 'story', LUNCH_MID_STOP);
+    }
   }
   for (const news of marketNews) {
     if (news.date === date && news.minute > from.minute && followedStock(account, news.stock))

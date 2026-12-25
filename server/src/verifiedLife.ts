@@ -27,6 +27,7 @@ import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../..
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
+import { applyLunchChoice, isLunchChoice } from '../../src/engine/lunchBet.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
 import { RecordedWorld, type SeededMarketGenerator } from './lifeMarket.ts';
@@ -114,6 +115,7 @@ export function validInput(v: unknown): v is LifeInput {
       (fields('step', 'choice') && !isRomanceFollowUp(v.step) ||
         fields('step', 'choice', 'storySet') && v.storySet === CURRENT_LIFE_STORY_SET && isVersionedRomanceChoice(v.step));
     case 'race': return fields('choice') && validRaceChoice(v.choice);
+    case 'lunch': return fields('choice') && isLunchChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -322,6 +324,10 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (window.declined) run.stories.push(window.declined);
       to = window.to;
       selectedWeekend = true;
+      break;
+    }
+    case 'lunch': {
+      if (!applyLunchChoice(a, world, at, input.choice)) return reject();
       break;
     }
     case 'recoveryClose': {

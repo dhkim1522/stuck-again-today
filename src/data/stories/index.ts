@@ -12,17 +12,20 @@
  *    날씨를 정해 둔 장면은 `STORY_RAIN_DATES`, 다른 카드의 선택지를 잠시 숨기면 `STORY_HIDDEN_CHOICES`,
  *    기존 카드를 결말에 따라 다시 열거나 닫으면 `STORY_CARD_RULES`,
  *    나이 전환 컷은 `STORY_CLIPS`, 엔딩 한 문장은 `STORY_ENDINGS`에 더한다.
+ *    카드 묶음이 아니라 날마다 되풀이되는 이야기(점심 내기 `lunchBet.ts`)는 계좌에 한 줄씩 남기고 sync 단계와
+ *    서버 입력(`LifeInput`)을 따로 둔다. 장 끝에 일대기 한 줄과 컷 판정 기록만 `LifeFact`로 남긴다.
  * 4. 예전 판(life-v1·v2)의 카드 목록과 시장 지문이 그대로인지 `src/engine/lifeStoryV3.test.ts`와
  *    `npx tsx src/tools/market-fingerprint.ts check`로 확인한다.
  */
 import type { StoryVariant } from '../lifeStoryBundle.ts';
+import { LUNCH_BET_CLIPS } from './lunchBet.ts';
 import type { StoryCond } from '../../engine/storyConditions.ts';
 import {
   RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
   RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
 
-export type StoryId = 'returned';
+export type StoryId = 'returned' | 'lunch-bet';
 
 export const STORY_CARDS = { ...RETURNED_CARDS } as const;
 
@@ -77,7 +80,7 @@ export interface StoryClip {
    */
   art: string;
 }
-export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS];
+export const STORY_CLIPS: readonly StoryClip[] = [...RETURNED_CLIPS, ...LUNCH_BET_CLIPS];
 
 /**
  * 엔딩 한 문장. `afterCafe`는 소개팅 카페 문장 뒤(대본 0편 9절의 3·4번), `afterCareer`는 55세 인계 뒤(6~8번)다.

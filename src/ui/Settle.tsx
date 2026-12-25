@@ -6,6 +6,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
 import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
+import { LUNCH_BET_CARD } from '../data/stories/lunchBet.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, weekday } from '../engine/calendar.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
@@ -83,9 +84,10 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
   let includesClosedDays = false;
   for (const e of todayLedger) {
     if (e.minute > TIME.afterClose) continue;
-    // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
+    // 20시 정각에는 자동 카드와 점심 내기 커피값부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
     if (chapterEdition && e.minute === TIME.afterClose &&
-        e.kind !== 'salary' && !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
+        e.kind !== 'salary' && !(e.kind === 'card' && (e.card === LUNCH_BET_CARD ||
+          LIFE_CARDS.some(card => card.id === e.card && !card.choices)))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
     if (e.kind === 'salary') {

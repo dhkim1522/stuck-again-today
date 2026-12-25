@@ -137,6 +137,19 @@ function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, dead
   return timing;
 }
 
+/**
+ * 그 나이 묶음 카드가 뜨는 날(주말 약속 제외). 판의 기록과 상관없이 모든 카드를 센다.
+ * 점심 내기(`src/engine/lunchBet.ts`)가 다른 이야기 카드와 같은 날 열리지 않게 쉬는 날을 고를 때 쓴다.
+ */
+export function bundleCardDays(age: number, startDay: number, deadline: GameTime, calendar: Calendar): number[] {
+  return steps.flatMap(step => {
+    const card = BUNDLE_CARD_LIST[step];
+    if (card.age !== age) return [];
+    const timing = bundleTiming(step, card, startDay, deadline, calendar, false);
+    return timing.weekendDate || timing.from.day < startDay ? [] : [timing.from.day];
+  });
+}
+
 export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'cards'>): boolean {
   return account.cards.some(card => card.card === COWORKER_DINNER_ID && card.day === account.startDay &&
     card.choice === 0 && !card.missed && !card.pending);

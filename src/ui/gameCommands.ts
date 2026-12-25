@@ -25,6 +25,8 @@ export interface GameCommands {
   trade(order: TradeOrder): Promise<TradeResult | undefined>;
   decide(decision: LifeDecision): Promise<ChoiceReceipt | undefined>;
   race(expectedDay: number, choice: import('../data/weekendRace.ts').RaceChoice): Promise<import('../data/weekendRace.ts').RaceResult | undefined>;
+  /** 이야기 1 「점심 내기」의 제안과 종목 고르기 */
+  lunch(expectedDay: number, choice: import('../engine/lunchBet.ts').LunchChoice): Promise<boolean>;
   beginSideJob(kind: import('../data/sideJobs.ts').SideJobKind, expectedDay: number): Promise<boolean>;
   checkpointSideJob(elapsedMs: number): Promise<boolean>;
   finishSideJob(elapsedMs: number): Promise<ChoiceReceipt | undefined>;

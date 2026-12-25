@@ -5,7 +5,7 @@
 2.1 대본(`docs/game-2.0/revamp/stories/`)의 일곱 편을 life-v3 시장으로 새로 시작한 판에 붙인다. 예전 판(life-v1·v2)은 카드·날씨·컷·엔딩·시장 지문이 그대로다.
 
 - 브랜치 `codex/v2.1-story-impl`, 작업 폴더 `stuck-again-v21-story-impl`. 정책 기준 `origin/main 5c7b791`. 대본 최종본은 병합 커밋 `8b89b91`로 받았다.
-- 이번 범위: 공통 바탕과 이야기 3 「돌아온 사람」 전체(대본 [3-returned.md](../../docs/game-2.0/revamp/stories/3-returned.md)). 나머지 여섯 편은 아직 없다.
+- 이번 범위: 공통 바탕, 이야기 3 「돌아온 사람」(대본 [3-returned.md](../../docs/game-2.0/revamp/stories/3-returned.md)), 이야기 1 「점심 내기」(대본 [1-lunch-bet.md](../../docs/game-2.0/revamp/stories/1-lunch-bet.md)). 이야기 5를 이어서 한다.
 - 「지금 사귀는 중」 판정은 다른 작업(`codex/v2.1-life-cards`)이 만든다. 이 브랜치는 그 판정을 쓰지 않는다.
 
 ## 확정된 결정
@@ -27,6 +27,15 @@
   - 컷 그림: 정류장(`hold-*`, `across-*`)은 `rain`, 못 간다고 답한 컷(`stay-*`, `told-*`)은 `message`. 이 이야기 컷이 대표이고 옆 일상 컷이 같은 그림이면 일상 컷 그림만 `platform`으로 바꾼다(`besideStory`). 짝으로 나온 이야기 컷끼리, 예전 컷끼리는 그대로다.
   - 경마 알림은 결혼식 약속이면 「베팅하거나 관전하면 이번 주말 결혼식에 가지 않아요.」, 다른 만남은 기존 문구다(`romanceRaceNotices`, 장소 목록 `STORY_WEDDING_PLACES`).
 
+### 이야기 1 「점심 내기」
+
+- 날마다 되풀이되는 이야기라 카드 묶음(`BundleCard`)이 아니라 계좌의 `lunchBets`에 하루 한 줄을 남긴다. 규칙·문구는 [lunchBet.ts(데이터)](../../src/data/stories/lunchBet.ts), 일정·고르기·결산은 [lunchBet.ts(엔진)](../../src/engine/lunchBet.ts), 카드 넷(제안·고르기·두 시·결과)은 [lunchBet.ts(화면)](../../src/ui/lunchBet.ts)이 `lifeStoryCards.ts`의 후보에 더한다.
+- 12:10 sync 단계가 그날 줄(동료·상대·후보 두 종목)을 만들고, 20:00 단계 맨 앞에서 결산한다. 순위는 고른 순간 가격에서 `regularClose`(15:30)까지다. 꼴찌이고 현금이 있으면 커피값 9,000원을 `card: 'lunch-bet'` 흐름으로 낸다(결산 화면 생활비 합에 든다).
+- 서버는 `LifeInput` `{ kind: 'lunch', at, choice }`로 같은 `applyLunchChoice`를 돌린다. `dailyStop`은 storySet ≥ 5에서 12:10과 14:00에 멈춘다.
+- 일정: 첫 회 29세 01-22, 35세 01-20, 45세 01-21, 55세 01-16. 그 뒤로는 거래일마다 반반, 장마다 24번까지. 쉬는 날은 묶음 카드 시작일, 경력·소개팅 첫 창, 월급날, 장 마지막 날, 반대매매 날, 무직, 입사 5거래일 이내다(정적 계산).
+- 대본과 다르게 정한 것: 목록과 확인 창 대신 두 버튼 카드(대본 117줄의 대안). 거래대금 자료가 없어 「센 종목」은 등락 폭 1위. 정지는 상장폐지뿐이라 그 경우만 직전 가격. 동적 채용 카드는 쉬는 날 계산에 넣지 않았다. `streak`는 장과 직장마다 새로 센다. 고르기 카드의 제목·본문(「어느 종목으로 낼까」, 「동료와 ○○는 내가 고른 뒤에 낸다.」)은 대본에 없어 지었다.
+- 장이 끝나면 일대기 한 줄(`lunch-bet:<나이>:summary`)과, 세 번 이상 했으면 숨은 컷 기록(`lunch-bet:<나이>:clip:<treated|bought|even>`)을 남긴다(`lunchChapterFacts`, `chapterPlay.advance`).
+
 ## 편을 하나 더하는 방법
 
 [index.ts](../../src/data/stories/index.ts) 머리말의 1~4번을 따른다. 요약하면 다음과 같다.
@@ -35,6 +44,7 @@
 3. 결말마다 첫 카드부터 컷·엔딩까지 테스트를 쓴다. 본보기는 [returnedStory.test.ts(엔진)](../../src/engine/returnedStory.test.ts), [returnedStory.test.ts(화면·서버 재생)](../../src/ui/returnedStory.test.ts), [returnedClips.test.ts](../../src/ui/returnedClips.test.ts).
 4. 예전 판은 [lifeStoryV3.test.ts](../../src/engine/lifeStoryV3.test.ts), `npx tsx src/tools/market-fingerprint.ts check`, `npx vitest run src/engine/lifeMarketFingerprints.test.ts`로 확인한다.
 5. 실제 빌드는 [returned-story-play.mjs](../../tests/returned-story-play.mjs)처럼 시드 저장을 넣고 카드마다 캡처한다.
+6. 날마다 되풀이되는 이야기는 [점심 내기](#이야기-1-점심-내기)처럼 계좌 기록·sync 단계·서버 입력을 따로 둔다. 테스트 본보기는 [lunchBet.test.ts(엔진)](../../src/engine/lunchBet.test.ts), [lunchBet.test.ts(화면·서버 재생)](../../src/ui/lunchBet.test.ts), 브라우저는 [lunch-bet-play.mjs](../../tests/lunch-bet-play.mjs).
 
 ## 완료한 작업
 
@@ -43,6 +53,7 @@
 - `083896d` 나이 전환 컷과 엔딩 문장
 - 브라우저 검사 [tests/returned-story-play.mjs](../../tests/returned-story-play.mjs)
 - 메인 결정 반영: 버튼 문구, 카드·컷 그림 연결, S4 본문, 경마 알림(위 「확정된 결정」)
+- 이야기 1 「점심 내기」: 일정·고르기·결산·커피값·서버 재생·장 끝 기록과 컷, 브라우저 검사 [tests/lunch-bet-play.mjs](../../tests/lunch-bet-play.mjs)
 
 ## 확인 방법
 
@@ -51,16 +62,20 @@
   - `break`: 35세 해원 판 → 헤어짐 → 지안 → 45세 결혼식. `hold`: 해원을 붙잡음. `cafe`: 45세 4월에 헤어진 사람 판.
   - `STORY_WIDTH=320`으로 좁은 폭을 본다. 캡처는 `out/returned-story-ui/<폭>/`.
   - 「지안에게 안 간다」가 두 폭 모두 한 줄인지, 나이 전환 컷의 앞뒤 그림이 다른지 기본으로 검사한다(어기면 실패).
+- `node tests/lunch-bet-play.mjs [join|pass|cut]`
+  - `join`: 29세 첫 회(01-22). 제안 → 고르기 → 14:00 순위 → 20:00 결과, 커피값 흐름. `pass`: 35세 첫 회에서 빠지면 결과 카드가 없다. `cut`: 29세 장 끝에 세 번 한 기록을 심고 나이 전환 컷과 일대기 한 줄을 본다.
+  - 캡처는 `out/lunch-bet-ui/<폭>/`. 점심 전에 11:50으로 한 번 가서 사무실 그림을 다 그린 뒤 12:14로 간다(바로 뛰면 카드 뒤가 빈 화면으로 찍힌다).
 
 ## 다음에 할 일
 
 - 이미지 할 일(Codex): 대본 11절의 새 그림. 비 오는 카드 그림(정류장 벤치)이 「비 오는 공원 입구」 카드에도 쓰인다. 카페 찻자리 변형 셋은 `messages` 대신 `blind-date-meet`(카페 탁자)가 맞을 수 있다(메인 판단 대기).
 - 알려 둔 일: 「아」의 컷(20)은 6월의 정리 컷과 짝으로 나와 두 컷 모두 메시지 그림이다. 짝 컷은 바꾸지 않기로 했다.
 - 비로 둔 날의 저녁 카드(19:30대)는 장면 시계가 「집」이라 뒤 배경이 가을 밤 방(`homeNight`)이다. 집 밤 장면에는 여름 말고 비 판이 없어 비가 보이지 않는다. 퇴근길(`commuteHome`)에서는 `nightRain`이 나온다.
+- 점심 내기의 미구현: 「사흘」과 인증방(05-18~05-29)의 쉬는 날, 인증방 뒤 한 번 줄이는 규칙은 해당 편이 들어올 때 `restDays`(엔진 `lunchBet.ts`)에 더한다. 점심 내기 그림(대본 7절)은 이미지 할 일이다. 지금은 `gukbapTalk.jpg`와 컷 `coworker`.
 - 미구현: 이야기 2 「바닥에서 사흘」과 겹치는 날은 자리만 있다. 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다.
 - 순서: 엔딩 `afterCareer`는 `careerOutcome` 뒤에 밀리고, 「카」 해원 판의 20 컷은 기존 컷에 밀린다.
-- 나머지 여섯 편.
+- 이야기 5 「아버지의 증권 통장」, 그 뒤 나머지 네 편.
 
 ## 검수 상태
 
-자동 검사와 390·320폭 브라우저 세 경로는 통과했다. 독립 검수(tester)는 아직이다.
+자동 검사와 390·320폭 브라우저 경로(돌아온 사람 셋, 점심 내기 셋)는 통과했다. 독립 검수(tester)는 아직이다.

@@ -3,7 +3,8 @@ import { eventImageUrl } from '../ui/watercolor.ts';
 import { eventArtFor } from './eventArt.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from './firstLifeMarketEvents.ts';
 import { SPECIAL_DAYS, WEATHER, SEASONS, ACCOUNT_MOOD } from './conditions.ts';
-import { DAILY_LINES } from './dailyLines.ts';
+import { DAILY_LINES, RETIRED_DAILY_LINES } from './dailyLines.ts';
+import { DAILY_LINE_V3_BEFORE, DAILY_LINE_V3_EVENTS, DAILY_LINE_V3_LINE_RULES, QUIET_WEEKEND_LINES, RETIRED_DAILY_LINES_V3 } from './dailyLinesV3.ts';
 import { EVENTS } from './events.ts';
 import { LIFE_CARDS } from './lifeCards.ts';
 import { lifeCardById } from './lifeCardCatalog.ts';
@@ -41,6 +42,46 @@ describe('오늘의 한 줄', () => {
   it('어떤 손익률에도 맞는 묶음이 있다', () => {
     // 20시 결산 묶음만 (주말·돌아옴 화면의 묶음 on은 빼고)
     const base = DAILY_LINES.filter((r) => !r.on && r.chance === 1 && Object.keys(r.when).every((k) => k === 'pnlMin' || k === 'pnlMax'));
+    for (let p = -30; p <= 30; p += 0.5) {
+      const hit = base.some((r) => (r.when.pnlMin ?? -Infinity) <= p && p < (r.when.pnlMax ?? Infinity));
+      expect(hit, `손익률 ${p}%`).toBe(true);
+    }
+  });
+});
+
+describe('오늘의 한 줄: 새 판(life-v3)', () => {
+  const v3 = [...DAILY_LINE_V3_BEFORE, QUIET_WEEKEND_LINES, ...RETIRED_DAILY_LINES_V3];
+  it('이름표가 겹치지 않고 문구가 비어 있지 않다', () => {
+    const ids = [...DAILY_LINES, ...v3].map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const r of v3) expect(r.lines.length, r.id).toBeGreaterThan(0);
+    for (const r of v3) expect(new Set(r.lines).size, r.id).toBe(r.lines.length);
+  });
+  it('문구가 결산 칸에 들어간다 (길어도 세 줄)', () => {
+    for (const r of v3) for (const line of r.lines) expect(width(line), line).toBeLessThanOrEqual(21);
+  });
+  it('조건에 쓴 이름이 실제로 있다', () => {
+    for (const r of v3) {
+      for (const s of r.when.special ?? []) expect(specials.has(s), `${r.id}: ${s}`).toBe(true);
+      for (const w of r.when.weather ?? []) expect(weathers.has(w), `${r.id}: ${w}`).toBe(true);
+      for (const s of r.when.season ?? []) expect(seasons.has(s), `${r.id}: ${s}`).toBe(true);
+    }
+    const ids = new Set([...DAILY_LINES, ...RETIRED_DAILY_LINES_V3].map((r) => r.id));
+    for (const id of DAILY_LINE_V3_EVENTS) expect(ids.has(id), id).toBe(true);
+  });
+  it('문장마다 붙인 조건은 실제 문장을 가리킨다', () => {
+    const all = new Set([...DAILY_LINES, ...v3].flatMap((r) => r.lines));
+    for (const line of Object.keys(DAILY_LINE_V3_LINE_RULES)) expect(all.has(line), line).toBe(true);
+  });
+  it('일터 없는 판의 문장은 10-retired-lines의 280개에서 마지막 결산 셋을 뺀 277개이고, 지금 문장 아홉을 모두 품는다', () => {
+    const lines = RETIRED_DAILY_LINES_V3.flatMap((r) => r.lines);
+    expect(lines.length).toBe(277);
+    expect(new Set(lines).size).toBe(277);
+    for (const line of RETIRED_DAILY_LINES.flatMap((r) => r.lines)) expect(lines, line).toContain(line);
+    expect(RETIRED_DAILY_LINES_V3.some((r) => r.id === 'retired-final-day')).toBe(false);
+  });
+  it('일터 없는 판에서 어떤 손익률에도 맞는 묶음이 있다 (67세 층이 아니어도)', () => {
+    const base = RETIRED_DAILY_LINES_V3.filter((r) => !r.needs && !r.unless && r.chance === 1 && Object.keys(r.when).every((k) => k === 'pnlMin' || k === 'pnlMax'));
     for (let p = -30; p <= 30; p += 0.5) {
       const hit = base.some((r) => (r.when.pnlMin ?? -Infinity) <= p && p < (r.when.pnlMax ?? Infinity));
       expect(hit, `손익률 ${p}%`).toBe(true);

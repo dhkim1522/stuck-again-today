@@ -10,5 +10,5 @@ export {
 export { creditRoom, debtOf, forcedSales, marginRatio } from './account/credit.ts';
 export { cardText, chooseCard, isFirstWeekCard, lifeFollowUp, nextFirstWeekCard, pendingCards } from './account/lifeCards.ts';
 export { chooseFork, livingCosts, pendingFork, sceneVariants, stageName } from './account/milestones.ts';
-export { dailyRecord, HISTORY, pickDailyLine, pickScreenLine, type LineSituation } from './account/settlement.ts';
+export { dailyLineRulesV3, dailyRecord, HISTORY, pickDailyLine, pickLineV3, pickScreenLine, pickScreenLineV3, type LineSituation } from './account/settlement.ts';
 export { sync } from './account/sync.ts';

@@ -8,7 +8,9 @@ import { compareTime } from '../engine/clock.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { canWearWardrobe, DEFAULT_WARDROBE, isStoredCharacterAppearance, isWardrobe, type CharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
 import { purchaseWardrobeItem } from '../engine/wardrobePurchase.ts';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
+import { carryLifeCardLog, notePartner } from '../engine/account/lifeCardLog.ts';
+import { datingNow } from '../engine/datingNow.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
@@ -444,7 +446,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       if (card.pending || card.missed || card.choice === undefined) continue;
       const id = 'life-card-' + card.key;
       if (facts.some(fact => fact.id === id)) continue;
-      const definition = LIFE_CARDS.find(c => c.id === card.card);
+      const definition = lifeCardById(card.card);
       const choice = definition?.choices?.[card.choice];
       if (choice && definition) facts = [...facts, { id, storyId: card.card, kind: 'choice', chapter: initial.chapter,
         age: initial.age, date: game.world.calendar.dateOf(card.chosenDay ?? card.day), text: definition.title + ' · ' + choice.label }];
@@ -467,6 +469,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
           facts = [...facts, ...bundleWeekendDeclineFacts(game, input.at)];
         }
         facts = [...facts, ...(missed ? [missed] : []), ...bundleMissedFacts(game, game.account.at)];
+        // 서버는 입력을 다 적용한 뒤 같은 값을 적는다(verifiedLife.ts applyLifeInput). 입력 없는 저장에서는 바꾸지 않는다
+        if (input && input.kind !== 'start' && input.kind !== 'clockUpgrade' && input.kind !== 'settle') {
+          notePartner(game.account, game.world.calendar, datingNow(facts.map(fact => fact.id)));
+        }
       }
       snapshot = structuredClone({ play: playState(game), account: game.account, facts, ownedWardrobe });
     } catch {
@@ -696,6 +702,7 @@ export async function enterNextAge(stage: Extract<LifeStage, {phase: 'choice'}>)
     carryEmployment(p.account, account, opened.world.calendar);
     account.watch = [...p.account.watch];
     account.forks = p.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: account.startDay }));
+    carryLifeCardLog(p.account, account, opened.world.calendar, datingNow((p.facts ?? []).map(f => f.id)));
     return { ...opened, account, market, age, target: p.facts ? 0 : Math.max(0, Math.ceil(cash / 5)) };
   });
 }

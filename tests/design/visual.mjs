@@ -187,7 +187,7 @@ async function play(page, site, side, condition, fixtures) {
   try {
     await playRoutes(page, site, fixtures, async (name, selector, parts) => {
       await renderCheckpoint(page);
-      await checkRenderBounds(page, name, condition.size, condition.scale);
+      await checkRenderBounds(page, name, condition.size, condition.scale, { baseline: side === 'before' });
       const path = shotName(side, `${conditionName}/${name}`);
       await settledScreenshot(page, path);
       shots[name] = path;

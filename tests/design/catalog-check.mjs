@@ -107,6 +107,26 @@ async function inspectCatalog(page, url, size, actions) {
   assert.deepEqual(shown, new Set([...sharedComponents].filter(name => !openOnDemand.has(name))));
   await capture(page, sizeName);
 
+  // 창의 주 버튼과 장면 위 버튼은 각자의 높이 토큰을 그대로 쓴다.
+  const heights = await page.eval(`(() => {
+    const token = name => {
+      const probe = document.createElement('div');
+      probe.style.height = 'var(' + name + ')';
+      document.querySelector('#catalog').append(probe);
+      const value = probe.getBoundingClientRect().height;
+      probe.remove();
+      return value;
+    };
+    const height = selector => document.querySelector(selector).getBoundingClientRect().height;
+    return {
+      action: token('--ui-action-size'), scene: token('--ui-scene-action-size'),
+      primary: height('[data-check="primary"]'), secondary: height('[data-check="secondary"]'),
+      buy: height('[data-check="buy"]'), sceneButton: height('[data-check="scene"]'),
+    };
+  })()`);
+  for (const name of ['primary', 'secondary', 'buy']) assert.equal(heights[name], heights.action, `${sizeName} ${name} 높이`);
+  assert.equal(heights.sceneButton, heights.scene, `${sizeName} 장면 버튼 높이`);
+
   await click(page, '[data-section="selection"]');
   await waitFor(page, 'location.hash === "#selection" && document.querySelector("#selection").getBoundingClientRect().top < 30');
   const tab = index => `#sample-tab-${index}`;

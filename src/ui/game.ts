@@ -14,7 +14,8 @@ import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
-import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_ID } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
@@ -185,8 +186,10 @@ export interface FastForward {
 /** 감기의 그 현실 시각 위치 */
 function ffAt(f: FastForward, realMs: number): GameTime {
   const x = f.freeze ?? (f.ms > 0 ? Math.min(1, Math.max(0, (realMs - f.real) / f.ms)) : 1);
+  // 끝까지 오면 정확히 목적지: 시작 분에 소수가 있으면 반올림한 걸음만으로는 1분 모자라 감기가 끝나지 않는다
+  if (x >= 1) return { ...f.to };
   const e = x * x * (3 - 2 * x);
-  return { day: f.from.day, minute: f.from.minute + Math.round(e * (f.to.minute - f.from.minute)) };
+  return { day: f.from.day, minute: Math.min(f.to.minute, f.from.minute + Math.round(e * (f.to.minute - f.from.minute))) };
 }
 
 /** 지금 세상의 이름표: 저장·이어 하기·친구 스냅샷에 붙인다. 세상이 바뀌면(시작 날짜) 예전 저장은 새로 시작한다 */
@@ -725,7 +728,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
   if (decision.kind === 'card') {
     const shown = g.account.cards.find((c) => c.key === decision.key);
     if (!shown || !chooseCard(g.account, shown.key, decision.pick, from)) return;
-    const definition = LIFE_CARDS.find((c) => c.id === shown.card)!;
+    const definition = lifeCardById(shown.card)!;
     minutes = definition.choices![decision.pick].minutes ?? 0;
     if (g.firstDayPhase === 'dinner' && shown.card === COWORKER_DINNER_ID && shown.day === g.account.startDay)
       g.firstDayPhase = 'settle';

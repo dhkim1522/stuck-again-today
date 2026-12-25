@@ -1,7 +1,9 @@
 import { applyEmploymentAction, carryEmployment, isEmploymentAction, retireEmployment } from '../../src/engine/employment.ts';
 import { initializeRecovery, confirmRecoveryClose, completeRecoveryEvening } from '../../src/engine/recovery.ts';
 import { lifeMarkets } from '../../src/data/lifeMarkets.ts';
-import { LIFE_CARDS } from '../../src/data/lifeCards.ts';
+import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
+import { carryLifeCardLog, notePartner } from '../../src/engine/account/lifeCardLog.ts';
+import { datingNow } from '../../src/engine/datingNow.ts';
 import { COWORKER_DINNER_ATTENDED } from '../../src/data/lifeStoryBundle.ts';
 import { MILESTONES } from '../../src/data/milestones.ts';
 import { REUNION_RELATIONSHIP, REUNION_RELATIONSHIP_DATE, REUNION_RELATIONSHIP_MISSED } from '../../src/data/romanceStoryCopy.ts';
@@ -66,6 +68,7 @@ export function freshLife(chapter = 1, previous?: VerifiedLife, market = lifeMar
     account.forks = previous.account.forks?.filter(f => !f.pending && f.choice).map(f => ({ ...f, day: start }));
     account.watch = previous.account.watch;
     carryEmployment(previous.account, account, world.calendar);
+    carryLifeCardLog(previous.account, account, world.calendar, datingNow(previous.stories));
   } else {
     account.firstDayDinner = account.firstWeekStories = true;
   }
@@ -248,7 +251,7 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     case 'card': {
       const card = a.cards.find(c => c.key === input.key);
       if (!card || !chooseCard(a, input.key, input.pick, at)) return reject();
-      const minutes = LIFE_CARDS.find(c => c.id === card.card)!.choices![input.pick].minutes ?? 0;
+      const minutes = lifeCardById(card.card)!.choices![input.pick].minutes ?? 0;
       to = cap(advance(at, minutes), deadline);
       if (a.lifeEventAge === 29 && attendedCoworkerDinner(a) && !run.stories.includes(COWORKER_DINNER_ATTENDED)) {
         run.stories.push(COWORKER_DINNER_ATTENDED);
@@ -380,6 +383,8 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     run.stories.push(...declinedRomanceWeekends(windows, at).map(result => result.id));
   }
   recordMissed(to);
+  // 새 판의 「지금 사귀는 중」은 입력마다 이야기 기록을 다 적은 뒤 바꾼다. 클라이언트(chapterPlay.ts persist)와 같은 자리다
+  notePartner(a, world.calendar, datingNow(run.stories));
   if (compareTime(to, at) || nextSpeed !== run.speed || input.kind === 'finishSideJob') {
     run.clock = to;
     const sideJobSceneMs = (input.kind === 'designatedDrive' || input.kind === 'shopShift') && input.animated

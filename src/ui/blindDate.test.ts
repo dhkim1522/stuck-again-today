@@ -165,7 +165,7 @@ it('오늘 넘기기를 확정하면 지난 평일 약속이 일정에서 빠진
   const before = { day: morning.day - 1, minute: TIME.wakeMinute };
   const end = { day: morning.day, minute: TIME.afterClose };
   expect(blindDateSkipWarning(game, before, { ...end, minute: end.minute - 1 })).toBeUndefined();
-  expect(blindDateSkipWarning(game, before, end)).toBe('1월 21일 수요일 18:00 · 같이 차 마시기');
+  expect(blindDateSkipWarning(game, before, end)).toBe('1월 21일(수) 18:00 · 같이 차 마시기');
   expect(blindDateSkipWarning(game, end, { day: end.day + 1, minute: TIME.wakeMinute })).toBeUndefined();
 
   await expect(game.commands!.skipToday(morning.day, false))

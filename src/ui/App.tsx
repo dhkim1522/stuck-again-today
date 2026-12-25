@@ -60,7 +60,7 @@ import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
 import { canDriveTonight } from './designatedDriver.ts';
 import { EveningLife, type EveningAction } from './EveningLife.tsx';
-import { canChooseRecoveryEvening, canReviewRecoveryClose, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
+import { canChooseRecoveryEvening, canReviewRecoveryClose, eveningWorkTonight, overtimeOfferOpen, recoveryCloseEvent, recoveryMorning, sameEveningResult, unreadBankruptcyClose } from './recoveryPlay.ts';
 import { SideJobCompletion } from './SideJobCompletion.tsx';
 import { SceneClock } from './SceneClock.tsx';
 import { ShiftScene } from './ShiftScene.tsx';
@@ -78,7 +78,7 @@ import { ConfirmationDialog } from './ConfirmationDialog.tsx';
 import { sourceDayNews } from './marketNews.ts';
 import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './news.ts';
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
-import { calendarDateTime, dateLabel, gameCalendarDate, won } from './format.ts';
+import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
@@ -1201,9 +1201,28 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   // 닫아 둔 동안의 알림 (V3-5, push.ts): 이 기기의 웹 푸시 구독을 맞추고, 시계·보유 종목이 바뀌면 알림 계획을 다시 올린다
   useEffect(() => chapterEdition ? undefined : startPush(game), [game]);
   useEffect(() => { if (!chapterEdition) pushTick(game); }, [t, game]);
+  const settleOverCard = chapterEdition && !!card && !card.preview && card !== firstDayDinner;
   // 자동 팝업은 한 번에 하나씩 열고, 표시할 때 읽음·소리·대기열을 갱신한다.
   useEffect(() => {
-    if (document.hidden || exitConfirmOpen || eveningRequested || weekendOpen || raceOpen || shiftBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || card || settle || fork || askNotify || cardPv || join) return;
+    if (document.hidden || exitConfirmOpen || eveningRequested || weekendOpen || raceOpen || shiftBusy || storyOpen || pendingStory || choice || prev.current.day < t.day || anim || away || shown || alert || (card && !settleOverCard) || settle || fork || askNotify || cardPv || join) return;
+    const priorBankruptcy = unreadBankruptcyClose(game, t);
+    const showSettlement = () => {
+      const record = priorBankruptcy ?? dueSettlement(game, t, crossedSettlement.current);
+      if (!record) return false;
+      if (!priorBankruptcy || record.day === crossedSettlement.current?.day) crossedSettlement.current = undefined;
+      if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setSettle(record);
+      return true;
+    };
+    // 저녁 생활 카드가 열린 채 20시가 되면 시계는 그대로 가고, 결산을 카드 위에 띄운다(UI 2, 2026-12-25).
+    // 카드는 고른 상태 그대로 뒤에 남고, 결산을 닫으면 같은 카드와 초점으로 돌아온다. 카드를 저장하는 중이면 끝난 뒤에 띄운다.
+    if (card) {
+      const deadline = game.life?.deadline;
+      if (deciding.current || decidingStory.current || placingOrder.current || ordering || !deadline ||
+        note || settings || fw || chapterPanel || ffShow || compareTime(now(game), deadline) >= 0) return;
+      showSettlement();
+      return;
+    }
     // Reopen articles from older saves until dismissed, even after a reload.
     const arrival = game.dailyArrival;
     if (arrival && (arrival.at.day !== t.day || t.minute >= TIME.afterClose)) {
@@ -1297,15 +1316,6 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       });
       return;
     }
-    const priorBankruptcy = unreadBankruptcyClose(game, t);
-    const showSettlement = () => {
-      const record = priorBankruptcy ?? dueSettlement(game, t, crossedSettlement.current);
-      if (!record) return false;
-      if (!priorBankruptcy || record.day === crossedSettlement.current?.day) crossedSettlement.current = undefined;
-      if (chapterEdition) beforeSettlement.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setSettle(record);
-      return true;
-    };
     const showNews = () => {
       const first = readyNews[0];
       if (!first) return false;
@@ -1511,10 +1521,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && !pendingSideJobScene(game);
-  const canDrive = freeEvening && canDriveTonight(game, t);
+  const { sideJob: sideJobTonight, overtime: overtimeTonight } = eveningWorkTonight(game, t.day);
+  const canDrive = freeEvening && !overtimeTonight && canDriveTonight(game, t);
   const eveningOptions: readonly RecoveryAction[] = retired ? ['shopShift', 'budgetWeek'] : game.account.cash < 0 ? ['budgetWeek'] : [];
-  const recoveryActions = freeEvening ? eveningOptions.filter(action => canChooseRecoveryEvening(game, t, action)) : [];
-  const canOvertime = freeEvening && jobView?.canOvertime;
+  const recoveryActions = freeEvening ? eveningOptions.filter(action =>
+    !(action === 'shopShift' && overtimeTonight) && canChooseRecoveryEvening(game, t, action)) : [];
+  const canOvertime = freeEvening && !sideJobTonight && overtimeOfferOpen(t) && jobView?.canOvertime;
   const eveningActions: readonly EveningAction[] = [
     ...(canDrive ? ['designatedDrive' as const] : []),
     ...recoveryActions,
@@ -1595,7 +1607,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     opt: moment && rule?.moment ? storyPropOptions(game, t, moment, sceneName) : undefined,
     homeScene,
     clock: formatMinute(t.minute),
-    place: `${dateLabel(chapterDate ?? cond.date)} · ${place}`,
+    place: `${clockDateLabel(chapterDate ?? cond.date)} · ${place}`,
     anim,
     ff: ffShow,
   };
@@ -1644,7 +1656,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (!chapterDate || anim || choice || ffShow) return;
     // Keep the HUD in sync with the schedule even between canvas frames.
     if (clockRef.current) clockRef.current.textContent = formatMinute(t.minute);
-    if (dateRef.current) dateRef.current.textContent = dateLabel(chapterDate);
+    if (dateRef.current) dateRef.current.textContent = clockDateLabel(chapterDate);
   }, [chapterDate, t.minute, anim, choice, ffShow, raceOpen]);
   const ffRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
@@ -1708,7 +1720,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       } else if (u < 3.0) {
         name = w.commute;
         opt = undefined;
-        placeText = `${dateLabel(a.fromDate)} · 출근길`;
+        placeText = `${clockDateLabel(a.fromDate)} · 출근길`;
         const f = u < 0.9 ? 0 : u > 2.6 ? 1 : (u - 0.9) / 1.7;
         clock = formatMinute(a.fromMinute + Math.round(f * (TIME.preOpen - a.fromMinute)));
         ff = u >= 0.9 && u <= 2.8;
@@ -1725,7 +1737,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const m = Math.min(wake, a.fromMinute + Math.round((f * (wake - a.fromMinute)) / 10) * 10);
       if (u < 7) {
         clock = formatMinute(m);
-        placeText = `${dateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
+        placeText = `${clockDateLabel(m < 24 * 60 ? a.fromDate : a.toDate)} · 집`;
         if (chapterEdition) animatedDate = m === wake || a.fromDate === a.toDate
           ? a.toDate : calendarDateTime(a.fromDate, m).date;
       }
@@ -1753,7 +1765,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     const dot = placeText.indexOf(' · ');
     placeRef.current!.textContent = L.ff && !a ? '▶▶' : dot < 0 ? '' : shortPlace(placeText.slice(dot + 3));
     placeRef.current!.classList.toggle('ffing', !!L.ff && !a);
-    dateRef.current!.textContent = animatedDate ? dateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
+    dateRef.current!.textContent = animatedDate ? clockDateLabel(animatedDate) : dot < 0 ? placeText : placeText.slice(0, dot);
     ffRef.current!.hidden = !ff;
     Array.from(zRef.current!.children).forEach((z, i) => z.classList.toggle('on', i < zn));
     return { name, opt };
@@ -2361,7 +2373,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       const scene = sceneControls.current;
       if (!scene) return;
       if (card) {
-        scene.querySelector<HTMLElement>('.life .card-modal')?.focus({ preventScroll: true });
+        // 결산 전에 카드 안에서 누르던 자리로 돌아간다. 없으면 카드 창으로
+        const modal = scene.querySelector<HTMLElement>('.life .card-modal');
+        (previous?.isConnected && modal?.contains(previous) ? previous : modal)?.focus({ preventScroll: true });
         return;
       }
       sleepButton.current?.focus({ preventScroll: true });
@@ -2716,10 +2730,10 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
           }} />
       )}
       {activeSideJob && game.commands && <ShiftScene key={activeSideJob.kind} active={activeSideJob} kind={activeSideJob.kind}
-        rain={cond.weather === 'rain'} date={dateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
+        rain={cond.weather === 'rain'} date={clockDateLabel(game.world.calendar.dateOf(activeSideJob.from.day))}
         playStartSound={startedSideJob.current} onCheckpoint={game.commands.checkpointSideJob} onClockOut={finishActiveSideJob} />}
       {shiftScene && <ShiftScene key="legacy" kind={shiftScene.kind} receipt={shiftScene.receipt} rain={cond.weather === 'rain'}
-        date={dateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
+        date={clockDateLabel(game.world.calendar.dateOf(shiftScene.receipt.from.day))} elapsedMs={shiftScene.elapsedMs} onDone={finishShiftScene} />}
       {driveReceipt && !shiftScene &&
         <SideJobCompletion kind="designatedDrive" amount={driveReceipt.cash} minute={driveReceipt.to.minute}
           minutes={driveReceipt.minutes} pending={driveSaving} onConfirm={() => void confirmDesignatedDrive()} />}

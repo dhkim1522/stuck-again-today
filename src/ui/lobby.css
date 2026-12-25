@@ -1,5 +1,5 @@
 .lobby {
-  --lobby-action-height: max(54px, var(--ui-touch));
+  --lobby-action-height: var(--ui-scene-action-size);
   --lobby-action-spacing: 10px;
   isolation: isolate;
   background: #182033 url('../assets/lobby/rain.webp') center / cover no-repeat;

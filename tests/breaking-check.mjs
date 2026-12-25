@@ -7,6 +7,7 @@
 
 import { join } from 'node:path';
 import { gallery, launch, sleep, startPreview } from './lib/chrome.mjs';
+import { checkActionHeights } from './lib/ui-layout.mjs';
 
 const OUT = join(import.meta.dirname, 'out', 'breaking');
 const srv = process.env.BREAKING_BASE ? { base: process.env.BREAKING_BASE, stop() {} } : await startPreview(4180);
@@ -181,19 +182,23 @@ try {
         artworkVisible: cut.top >= frame.top - 1 && cut.bottom <= frame.bottom + 1,
         overflow,
         scrolled: overflow === 0 || article.scrollTop > 0,
-        headerActions: modal.querySelectorAll('.ui-header button').length,
+        headerClose: [...modal.querySelectorAll('.ui-header button')].map(b => b.getAttribute('aria-label')).join(','),
         actions: buttons.length,
-        relatedOnLeft: buttons.length === 2 && related === modal.querySelector('.news-actions button:first-child')
-          && buttons[0].right < buttons[1].left && buttons[0].width > buttons[1].width,
-        touch: buttons.every((b, i) => b.height >= 43.5 && b.bottom <= r.bottom && modal.querySelectorAll('.news-actions button')[i].getBoundingClientRect().top === b.top),
+        // 닫기는 왼쪽, 다음 행동(관련 종목 보기)은 오른쪽에 더 넓게 둔다.
+        relatedOnRight: buttons.length === 2 && related === modal.querySelector('.news-actions button:last-child')
+          && buttons[0].right < buttons[1].left && buttons[1].width > buttons[0].width,
+        // 창의 주 버튼 높이 52를 배율을 뺀 디자인 높이로 잰다(320은 화면에 44로 보인다).
+        heights: [...modal.querySelectorAll('.news-actions button')].map(b => b.offsetHeight),
+        touch: buttons.every((b, i) => modal.querySelectorAll('.news-actions button')[i].offsetHeight >= 52 && b.bottom <= r.bottom && modal.querySelectorAll('.news-actions button')[i].getBoundingClientRect().top === b.top),
       };
     })()`);
     const expectedScroll = largeText ? fit.overflow > 0 : fit.overflow <= 1;
     check(fit.inside && Math.abs(fit.ratio - fit.originalRatio) < 0.01 && fit.insetArtwork && fit.titleIncludesCompany && fit.textFitsWidth
-      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.headerActions === 0 && fit.actions === 2 && fit.relatedOnLeft && fit.touch && fit.scrolled && expectedScroll,
+      && (largeText || (fit.titleFits && fit.artworkVisible)) && fit.headerClose === '속보 닫기' && fit.actions === 2 && fit.relatedOnRight && fit.touch && fit.scrolled && expectedScroll,
     '종목명을 담은 제목, 원래 비율의 그림과 좌우 여백, 하단 고정 버튼', JSON.stringify(fit));
     await c.eval(`document.querySelector('.news-article').scrollTop = 0`);
     await snap(`07-fit-${width}-${height}`, '수채화와 관련 종목 버튼');
+    if (!largeText) await checkActionHeights(c, `${width}×${height} 속보`, '.modal.nw .news-actions button');
   }
 
   await c.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 480, deviceScaleFactor: 1, mobile: true });
@@ -213,7 +218,7 @@ try {
     return {
       growsThroughMargin: normal.top - stage.top > 12 && tall.top - stage.top <= 5,
       inside: tall.top >= stage.top && tall.bottom <= stage.bottom,
-      buttons: buttons.length === 2 && buttons.every(b => b.height >= 43.5 && b.bottom <= tall.bottom),
+      buttons: buttons.length === 2 && buttons.every((b, i) => modal.querySelectorAll('.news-actions button')[i].offsetHeight >= 52 && b.bottom <= tall.bottom),
     };
   })()`);
   check(expanded.growsThroughMargin && expanded.inside && expanded.buttons,

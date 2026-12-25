@@ -44,12 +44,28 @@ function progressSlot(progress) {
 }
 
 async function budgetFixtures(real) {
-  const { beginChapter, enterNextAge } = await import('/src/ui/chapterPlay.ts');
-  const { loadChapter } = await import('/src/ui/chapterStore.ts');
+  const { resumeChapter, enterNextAge } = await import('/src/ui/chapterPlay.ts');
+  const { loadChapter, saveChapter } = await import('/src/ui/chapterStore.ts');
+  const { newGame, playState } = await import('/src/ui/game.ts');
+  const { recoveryLifeMarkets } = await import('/src/data/lifeMarkets.ts');
+  const { openChapterMarket } = await import('/src/engine/chapterMarket.ts');
+  const { createChapterProgress } = await import('/src/engine/chapterProgress.ts');
+  const { HOLIDAYS } = await import('/src/data/holidays.ts');
+  const { TIME } = await import('/src/data/time.ts');
   const { chooseCard, sync } = await import('/src/engine/player.ts');
   const { chapterDeadline } = await import('/src/engine/chapterLife.ts');
   const { COWORKER_DINNER_ID, COWORKER_DINNER_MINUTE, FIRST_WEEK_STORIES } = await import('/src/data/lifeCards.ts');
-  const started = await beginChapter('가계부 검수', null, reason => { throw new Error(reason); }, true);
+  // 47b0151부터 바로 시작(beginChapter의 true)은 판마다 시장을 새로 뽑는다.
+  // 이 검사의 연휴 날짜와 금액은 예전 회복판 시장 기준이라 그 시장으로 같은 첫 저장을 만든다.
+  const market = recoveryLifeMarkets[0];
+  const game = newGame('가계부 검수', market.entryDate, openChapterMarket(market, HOLIDAYS).world);
+  game.clock.msPerMinute = TIME.chapterMsPerGameMinuteAt1x;
+  game.account.firstDayDinner = game.account.firstWeekStories = true;
+  game.account.lifeEventAge = 29;
+  const created = await saveChapter(null, { ...createChapterProgress(crypto.randomUUID(), { market, target: 0, age: 29 },
+    game.account), facts: [], play: playState(game) }, false);
+  if (!created.ok) throw new Error('검수용 저장 생성 실패: ' + created.reason);
+  const started = await resumeChapter(reason => { throw new Error(reason); });
   const saved = await loadChapter();
   if (!started.ok || !saved.ok || saved.progress?.phase !== 'playing') throw new Error('검수용 저장 생성 실패');
   const { progress } = saved;
@@ -196,6 +212,42 @@ async function checkLateDinner(site, fixture, before, suffix) {
   const elapsed = (paymentMinute - fixture.play.clock.game.minute) * fixture.play.clock.msPerMinute;
   await browser.eval(`sessionStorage.budgetFixtureElapsed = ${elapsed}`);
   await waitFor(`${select('.hud .clock .crow .t14')}?.textContent === '20:28'`, '결산 시간이 지난 뒤 저녁 선택');
+  if (before) return checkLateDinnerBefore(paymentMinute, suffix);
+  // UI 2(2026-12-25): 카드를 연 채 20시가 지나면 결산이 카드 위에 먼저 뜨고, 결산은 20시까지의 기록이다.
+  // 닫은 뒤 카드에서 고른 저녁은 저장과 가계부에 남고, 결산을 다시 띄우지 않는다.
+  await waitFor(`${exists(settlement)} && ${exists(dinner)}`, '카드 위 20시 결산');
+  assert.equal(await browser.eval(exists(settlement + ' .settle-expense')), false, '결산에 첫 아침 및 마감 후 비용이 들어가지 않음');
+  assert.match(await browser.eval(`${select(settlement + ' .settle-assets')}.innerText`), /4,975,000원/);
+  assert.match(await browser.eval(`${select(settlement + ' .top')}.textContent`), / · 20:00 장 마감$/);
+  assert.equal(await browser.eval(`[...document.querySelectorAll('${settlement} .settle-group .r')].some(row =>
+    row.textContent.includes('동기와 저녁을 먹었다'))`), false, '고르기 전의 저녁은 결산에 없음');
+  await browser.shot(resolve(shots, suffix + '-dinner-top.png'));
+  await tap(settlement + ' [aria-label="결산 닫기"]');
+  await waitFor(`!${exists(settlement)} && ${exists(dinner)}`, '결산을 닫으면 같은 저녁 카드');
+  await tap(dinner + ' button', '같이 먹는다');
+  const saved = await waitFor(`(${progressSlot})().then(progress =>
+    progress?.account.ledger.some(entry => entry.card === 'coworker-dinner') && progress)`, '늦은 저녁 저장');
+  assert.equal(saved.account.cash, 4_947_000);
+  assert.ok(saved.account.ledger.some(entry => entry.card === 'coworker-dinner' && entry.minute === paymentMinute && entry.amount === -28_000));
+  await waitFor(`!${exists(dinner)} && !${exists('.card-modal')}`, '저녁을 고른 뒤 카드 닫힘');
+  await sleep(1500);
+  assert.equal(await browser.eval(exists(settlement)), false, '저녁을 고른 뒤 결산을 다시 띄우지 않음');
+  await tap(menu);
+  await tap(assetsTab, '자산');
+  await waitFor(`${select(expenseTab)}?.getAttribute('aria-selected') === 'true'`, '지출 탭 기본 선택');
+  const rows = await browser.eval(`[...${select(details)}.querySelectorAll('.nb-led')].map(row => ({
+    label: row.querySelector('.kv span').textContent,
+    amount: row.querySelector('.kv span:nth-child(2)').textContent,
+    count: row.querySelector('.kv + .kv span').textContent,
+  }))`);
+  assert.deepEqual(rows.filter(row => row.label === '생활 카드'), [{ label: '생활 카드', amount: '-28,000원', count: '1번' }],
+    '가계부 지출에 늦은 저녁 28,000원');
+  await browser.shot(resolve(shots, suffix + '-dinner.png'));
+  assert.equal(await browser.eval(exists(settlement)), false, '가계부를 본 뒤에도 결산이 다시 뜨지 않음');
+}
+
+// 고치기 전 빌드(BUDGET_BEFORE_BUILD)는 카드를 고를 때까지 결산을 미루고, 고른 저녁을 그 결산에 보여 준다.
+async function checkLateDinnerBefore(paymentMinute, suffix) {
   await tap(dinner + ' button', '같이 먹는다');
   await waitFor(exists(settlement), '늦은 저녁 뒤 결산');
   assert.equal(await browser.eval(exists(settlement + ' .settle-expense')), false, '결산에 첫 아침 및 마감 후 비용이 들어가지 않음');
@@ -206,8 +258,8 @@ async function checkLateDinner(site, fixture, before, suffix) {
   assert.ok(saved.account.ledger.some(entry => entry.card === 'coworker-dinner' && entry.minute === paymentMinute && entry.amount === -28_000));
   const row = await waitFor(`[...document.querySelectorAll('${settlement} .settle-group .r')].find(row =>
     row.textContent.includes('동기와 저녁을 먹었다'))?.textContent`, '저녁 결과 행');
-  assert.equal(row, before ? '생활동기와 저녁을 먹었다' : '생활동기와 저녁을 먹었다20:28 · -28,000원');
-  assert.match(await browser.eval(`${select(settlement + ' .top')}.textContent`), before ? / · 장 마감$/ : / · 20:00 장 마감$/);
+  assert.equal(row, '생활동기와 저녁을 먹었다');
+  assert.match(await browser.eval(`${select(settlement + ' .top')}.textContent`), / · 장 마감$/);
   await browser.shot(resolve(shots, suffix + '-dinner-top.png'));
   await browser.eval(`[...document.querySelectorAll('${settlement} .settle-group .r')].find(row =>
     row.textContent.includes('동기와 저녁을 먹었다')).scrollIntoView({ block: 'end' })`);

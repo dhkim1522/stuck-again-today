@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkNameForm } from './lib/name-form-layout.mjs';
-import { checkIcon, checkLayout } from './lib/ui-layout.mjs';
+import { checkActionHeights, checkIcon, checkLayout } from './lib/ui-layout.mjs';
 import { checkInitialWardrobeGrid, wardrobeLayout } from './lib/wardrobe-layout.mjs';
 
 const { BASE, CHROME_PORT, LAYOUT_SHOTS, LAYOUT_REFERENCE } = process.env;
@@ -723,6 +723,7 @@ async function play(page, base, width, height) {
     assert.equal(await page.eval('document.activeElement.textContent.trim()'), '계속하기');
   });
   await captureConfirmation(page, `${width}-exit-confirm`, exitConfirm);
+  await checkActionHeights(page, `${width} 게임 나가기 확인`, `${exitConfirm} .btn`);
   await tap(page, `${exitConfirm} button`, '계속하기');
   await stillInSettings();
   await askToLeave();

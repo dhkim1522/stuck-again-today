@@ -8,7 +8,17 @@
 - 공통으로 지킬 것: 1인칭. 폰과 화면을 그리지 않는다. 술·담배, 실제 상표와 로고, 읽을 수 있는 숫자와 주가 그림을 넣지 않는다. 사람의 얼굴과 몸은 나오지 않고 긴소매 팔과 손만 보인다. 글자는 넣지 않거나 뜻 없는 간판 모양만 둔다(한글 간판은 뒤에 도트로 올린다).
 - 계절: 같은 그림을 봄·여름·가을에 쓰고 겨울은 제품의 색 덧입힘으로 처리한다. 눈과 비, 낙엽을 그리지 않는다. 소매는 주황 후드(주인공 기본 옷).
 
-## 1안 만세 (추천)
+## 3안 큰 달 (확정 방향, 손 없음)
+
+1안의 후보에서 손과 소매를 뺀 안이다. 옷장에서 상의를 바꿔 입으므로 주인공의 손과 소매는 그리지 않는다. 아래 1안과 2안은 기록으로 남긴다.
+
+Detailed 16-bit pixel art, vertical phone wallpaper 390x844, same hand-pixelled style, palette and lighting as the reference night alley: deep navy and indigo night, warm amber window and street-lamp light, crisp pixel clusters, no anti-aliasing, no gradients, no blur.
+
+First-person view walking home through a narrow Korean residential alley on a clear night, head tilted back in joy. An oversized, radiant golden full moon with a soft stepped halo fills the sky between the rooftops, about half the frame wide, centered slightly above the middle. Five or six golden shooting stars streak across the sky in the same direction, with many small stars and a few moonlit clouds. Golden moonlight rims the roof tiles, the power lines and the tops of the walls, and lays a warm path of light down the dry alley toward the viewer. A small black cat sits on the right-hand wall, seen from behind, looking up at the moon. Windows on both sides glow warmly. Brick low-rise buildings, a concrete utility pole and a street lamp on the right, tiny apartment blocks far down the alley.
+
+No hands, no arms, no sleeves, no person. No phone, no screen, no text, no numbers, no logos. Keep the top 95 px and bottom 115 px free of important detail.
+
+## 1안 만세
 
 Detailed 16-bit pixel art, vertical phone wallpaper 390x844, same hand-pixelled style, palette and lighting as the reference night alley: deep navy and indigo night, warm amber window and street-lamp light, crisp pixel clusters, no anti-aliasing, no gradients, no blur.
 

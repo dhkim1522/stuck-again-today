@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { preview } from 'vite';
 import { tsImport } from 'tsx/esm/api';
 import { launch, sleep } from './lib/chrome.mjs';
+import { checkActionHeights } from './lib/ui-layout.mjs';
 
 const width = Number(process.env.EMPLOYMENT_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390);
@@ -67,6 +68,7 @@ try {
   await shot('career');
   await tap(`${employment} button`, '채용 공고');
   await shot('jobs');
+  await checkActionHeights(browser, '채용 공고 지원하기', `${employment} .btn`);
   const companies = [];
   for (let index = 0; index < 2; index++) companies.push(await applyToNextCompany());
   await tap('[aria-label="직업으로 돌아가기"]');
@@ -350,6 +352,7 @@ async function nextOffer(applications, capture) {
   await openEmploymentCard(winner, 'offer');
   assert.match(await browser.eval(`${query(dialog)}?.innerText`), /월 실수령[\s\S]*답변 마감[\s\S]*수락 시 다음 거래일/);
   if (capture) await shot('offer');
+  await checkActionHeights(browser, '채용 제안', `${dialog} .btns button`);
   await tap(dialog + ' button', '수락하기');
   const accepted = await savedWhere(`p?.account.employment.pending?.applicationId === ${JSON.stringify(winner.id)}`);
   assert.equal(accepted.account.employment.pending.employer.salary, winner.offerSalary);

@@ -11,6 +11,7 @@ import { dateToEpochDay, type Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
 import { debtOf, realizedFromLedger, sellForChapterTransition, type Account, type DayRecord, type GameWorld } from './player.ts';
 import { validLunchBet } from './lunchBet.ts';
+import { validLifeCardLog } from './account/lifeCardLog.ts';
 
 export interface ChapterMarket {
   seed: string;
@@ -198,6 +199,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
     (v.retired !== undefined && typeof v.retired !== 'boolean') ||
     (v.lifeEventAge !== undefined && !count(v.lifeEventAge)) ||
     (v.lifeEventDays !== undefined && (!count(v.lifeEventDays) || v.lifeEventDays === 0)) ||
+    (v.lifeCardLog !== undefined && (!/^life-v3:/.test(market.seed) || !validLifeCardLog(v.lifeCardLog))) ||
     typeof v.everBought !== 'boolean' || !count(v.resets) || !object(v.holdings)) return false;
   const holdings = Object.entries(v.holdings).every(([id, h]) =>
     named(id) && object(h) && count(h.qty) && h.qty > 0 && finite(h.avg) && h.avg >= 0);

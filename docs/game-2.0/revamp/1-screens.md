@@ -25,11 +25,11 @@
 
 **상태.** 비교 시안 완료. [비교 이미지](captures/upper-limit-day.jpg) · 브랜치 `codex/upper-limit-day`에 캡처, 다시 뽑는 스크립트, 원화 요청문 초안(`docs/screens/game-2.0/upper-limit-day/image-prompt.md`)과 인수인계가 있다.
 
-**먼저 정할 것.** 퇴근길 1안(추천). 집은 기존 `specialJackpot` 원화를 다시 쓴다. 맥주잔은 그대로 두는 것을 추천한다. 지금도 +7% 날에 나오는 그림이고 마시는 장면이 아니다.
+**정한 것.** 퇴근길은 손 없는 3안 큰 달(2026-12-25). 집은 기존 `specialJackpot` 원화를 다시 쓴다. 맥주잔은 그대로 두는 것을 추천한다. 지금도 +7% 날에 나오는 그림이고 마시는 장면이 아니다.
 
 **할 일**
 
-1. Codex([이미지 할 일](5-art-todo.md)): 고른 안을 ImageGen 원화로 만든다. 폰은 넣지 않는다. 겨울 옷과 주황 후드 소매가 어긋나지 않는지 보고, 어긋나면 겨울판을 따로 만든다. [제작 기록](../../art/README.md)과 `tests/fixtures/art/provenance.json`을 채운다.
+1. Codex([이미지 할 일](5-art-todo.md)): 고른 안을 ImageGen 원화로 만든다. 폰은 넣지 않는다. 주인공의 손과 소매도 넣지 않아 겨울판을 따로 만들지 않는다. [제작 기록](../../art/README.md)과 `tests/fixtures/art/provenance.json`을 채운다.
 2. `developer`: [원화 연결](../../../src/ui/sceneRedesign.ts)에서 `specialLimitUp`을 평소 골목(`nightClear`)으로 돌리는 줄과 원화 제외 줄을 고친다. [장면 목록](../../../src/data/scenes.ts)의 `upperDay`에 집 장면을 더한다.
 3. `tester`: 실제 빌드에서 상한가 날의 퇴근길과 집을 확인한다.
 

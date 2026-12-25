@@ -4,7 +4,7 @@ import { EMPLOYMENT_COPY as copy } from '../data/employmentCopy.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import { employmentView, type EmploymentApplication } from '../engine/employment.ts';
-import { won } from './format.ts';
+import { choiceWon, won } from './format.ts';
 import { commitEmployment, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
 
@@ -31,10 +31,6 @@ export function employmentDate(date: string, includeYear = false) {
 
 export function employmentDeadline(date: string, at: GameTime) {
   return `${employmentDate(date)}${at.minute === TIME.forcedSleepMinute ? '' : ` ${formatMinute(at.minute)}`}`;
-}
-
-export function employmentMoney(amount: number) {
-  return amount % 10_000 === 0 && amount !== 0 ? `${won(amount / 10_000)}만 원` : `${won(amount)}원`;
 }
 
 export function employmentRange(min: number, max: number) {
@@ -71,7 +67,7 @@ export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[
       text: interview ? copy.interviewText : !scout ? copy.offerText
         : application.contribution === 'audit' ? copy.auditScoutText : copy.scoutText,
       details: [
-        { label: '월 실수령', value: interview ? employmentRange(application.minSalary, application.maxSalary) : employmentMoney(application.offerSalary!), emphasis: true },
+        { label: '월 실수령', value: interview ? employmentRange(application.minSalary, application.maxSalary) : choiceWon(application.offerSalary!), emphasis: true },
         ...(scout ? [{ label: '면접', value: '면제' }] : []),
         { label: '답변 마감', value: employmentDeadline(application.deadlineDate, deadline) },
         ...(!interview ? [{ label: '입사', value: '수락 시 다음 거래일' }] : []),

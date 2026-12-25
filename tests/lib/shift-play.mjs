@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkActionHeights } from './ui-layout.mjs';
 
 const incomeCue = { kind: 'effect', rate: 1047 };
 const startControl = '.evening-life-start';
@@ -188,6 +189,8 @@ export async function waitForShiftFrame({ browser, waitFor, kind, from, minutes,
   assert.ok(frame.foreground && frame.focused, kind + ' 다른 창에 가리지 않고 장면에 초점 유지');
   assert.ok(frame.clockVisible && frame.labelVisible && frame.buttonAccessible, kind + ' 시계·경과 시간·퇴근하기가 화면 안에 표시');
   if (art) assert.match(frame.art, art);
+  // 퇴근하기는 근무 장면 위에 홀로 놓인 버튼이라 장면 버튼 높이 56을 쓴다.
+  await checkActionHeights(browser, kind + ' 퇴근하기', shiftClockOut(kind));
   const elapsedMinutes = clockMinute(frame.clock) - from;
   assert.equal(frame.elapsedMs, elapsedMinutes * msPerMinute, kind + ' 상단 시계와 근무 경과 분이 일치');
   assert.equal(frame.label, shiftElapsedText(elapsedMinutes), kind + ' 중앙에 근무로 채운 시간 표시');

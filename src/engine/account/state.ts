@@ -123,6 +123,8 @@ export interface Account {
   lifeEventAge?: number;
   /** 이 장에서 생활 카드가 배치되는 거래일 수. */
   lifeEventDays?: number;
+  /** 새 판(life-v3)의 생활 카드 기록. 기존 판에는 없다 */
+  lifeCardLog?: import('./lifeCardLog.ts').LifeCardLog;
   version: 1;
   seed: string;
   /** 처음 시작한 거래일 번호 */

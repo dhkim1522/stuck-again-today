@@ -190,6 +190,7 @@ function storyCard(
     ...(variant.text !== undefined && { text: variant.text }),
     ...(variant.missed !== undefined && { missed: variant.missed }),
     ...(variant.art !== undefined && { art: variant.art }),
+    ...(variant.place !== undefined && { place: variant.place }),
   }), { ...card, choices });
   return { card: merged, hidden: variants.flatMap(variant => variant.hide ?? []) };
 }

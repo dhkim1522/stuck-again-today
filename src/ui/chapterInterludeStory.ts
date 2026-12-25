@@ -170,9 +170,13 @@ export function chapterInterludeShots(age: number, facts: readonly LifeFact[], r
 
 const STORY_CLIP_IDS: ReadonlySet<string> = new Set(STORY_CLIPS.map(clip => clip.id));
 
-/** 새 이야기 컷 옆의 일상 컷이 같은 그림이면 화면이 멈춘 것처럼 보이므로, 일상 컷의 그림만 승강장으로 바꾼다. 문장은 그대로다. */
+/**
+ * 새 이야기 컷 옆의 일상 컷이 같은 그림이면 화면이 멈춘 것처럼 보이므로, 일상 컷의 그림만 바꾼다. 문장은 그대로다.
+ * 비 오는 퇴근길 옆의 「집으로 돌아오는 저녁」은 맑은 밤 귀갓길로, 그 밖은 승강장으로 바꾼다.
+ */
 function besideStory(ordinary: InterludeShot, story: InterludeShot): InterludeShot {
-  const platform = INTERLUDE_ART.platform;
-  if (!ordinary.still || ordinary.still !== story.still || story.still === platform.still) return ordinary;
-  return { ...ordinary, ...platform };
+  if (!ordinary.still || ordinary.still !== story.still) return ordinary;
+  const swap = story.still === INTERLUDE_ART.rain.still ? INTERLUDE_ART.homeward : INTERLUDE_ART.platform;
+  if (story.still === swap.still) return ordinary;
+  return { ...ordinary, ...swap };
 }

@@ -103,7 +103,12 @@ function scenario(age: Age, facts: readonly LifeFact[]) {
     applyLifeInput(run, { kind: 'speed', at: game.clock.game, speed: 2 }, world, 0);
     return run;
   }
-  return { at, choose, game, ids, miss, reopen, replay, window, writes, world };
+  /** 그 카드가 열린 때의 화면 위 장소 */
+  function placeOf(step: BundleStep) {
+    const open = window(step)!;
+    return bundleCardDetails(game, open.from).find(card => card.id === step)?.place;
+  }
+  return { at, choose, game, ids, miss, placeOf, reopen, replay, window, writes, world };
 }
 
 const jian = [fact(RUNNING_DATING, RUNNING_STORY, 29, '2026-08-10'), fact(RUNNING_ENDED, RUNNING_STORY, 35, '2032-06-03')];
@@ -127,9 +132,13 @@ it('「다」 해원과 헤어지고 지안에게 돌아간 판은 서버 재생
   expect(bundleCardDetails(reopened, tell.from).find(card => card.id === 'returned-tell')).toMatchObject({ title: '해원과의 통화' });
   await run.choose('returned-tell', 'tell');
   await run.choose('returned-second', 'go');
+  expect(run.placeOf('returned-rain-ex')).toEqual({ label: '공원', street: true });
   await run.choose('returned-rain-ex', 'hold');
+  expect(run.placeOf('returned-confess')).toEqual({ label: '식당' });
   await run.choose('returned-confess', 'break');
+  expect(run.placeOf('returned-answer')).toEqual({ label: '식당' });
   await run.choose('returned-answer', 'seen');
+  expect(run.placeOf('returned-again')).toBeUndefined();
   await run.choose('returned-again', 'go');
   const ids = returned(run.ids());
   expect(ids).toEqual(['returned-board:seen', RETURNED_PARTNER_HAEWON, 'returned-contact:reply', 'returned-tell:tell',
@@ -146,7 +155,9 @@ it('「파」 소개팅 상대 판에서 답하지 않고 넘긴 카드도 서�
   await run.choose('returned-board', 'seen');
   await run.choose('returned-contact', 'reply');
   await run.choose('returned-tell', 'hide');
+  expect(run.placeOf('returned-seen')).toEqual({ label: '카페' });
   await run.miss('returned-seen');
+  expect(run.placeOf('returned-rain-partner')).toEqual({ label: '공원', street: true });
   await run.miss('returned-rain-partner');
   const after = run.window('returned-after')!;
   run.at(after.from);

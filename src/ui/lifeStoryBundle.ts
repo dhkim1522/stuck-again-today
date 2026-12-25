@@ -108,6 +108,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
       title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
+      ...(card.place && { place: card.place }),
       ...(reservation && {
         details: [
           { label: reservation.dateLabel, value: shareholderTime(shareholderDates.meeting), emphasis: true },

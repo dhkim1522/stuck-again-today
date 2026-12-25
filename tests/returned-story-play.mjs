@@ -84,10 +84,10 @@ try {
     if (route === 'break') {
       await choose(route, 'returned-tell', '해원과의 통화', '어젯밤 일을 말한다', 'returned-tell:tell');
       await choose(route, 'returned-second', '지안의 두 번째 메시지', '금요일에 나간다', 'returned-second:go');
-      await choose(route, 'returned-rain-ex', '비 오는 공원 입구', '지안을 붙잡는다', 'returned-rain-ex:hold');
+      await choose(route, 'returned-rain-ex', '비 오는 공원 입구', '지안을 붙잡는다', 'returned-rain-ex:hold', () => checkPlace('공원'));
       await choose(route, 'returned-confess', '해원과 마주 앉은 저녁', '헤어지자고 말한다', 'returned-confess:break',
-        () => checkOneLine('지안에게 안 간다'));
-      await choose(route, 'returned-answer', '내려놓은 젓가락', '혼자 남는다', 'returned-answer:seen');
+        async () => { await checkOneLine('지안에게 안 간다'); await checkPlace('식당'); });
+      await choose(route, 'returned-answer', '내려놓은 젓가락', '혼자 남는다', 'returned-answer:seen', () => checkPlace('식당'));
       await choose(route, 'returned-again', '열하루 만의 답', '공원 입구로 간다', 'returned-again:go');
       const shots35 = await transition(route, 35, 45);
       assert.ok(shots35.includes('해원에게 헤어지자고 말했다. 열하루 뒤 지안을 다시 만났다.'), shots35.join('\n'));
@@ -100,16 +100,25 @@ try {
     } else if (route === 'hold') {
       await choose(route, 'returned-tell', '해원과의 통화', '피곤하다고 한다', 'returned-tell:hide');
       await choose(route, 'returned-seen', '식탁 위의 알림', '모임 사람이라고 한다', 'returned-seen:lie');
-      await choose(route, 'returned-rain-partner', '길 건너 정류장', '해원을 붙잡는다', 'returned-rain-partner:hold');
-      await choose(route, 'returned-after', '월요일 아침', '하루를 시작한다', 'returned-after:seen');
+      await choose(route, 'returned-rain-partner', '길 건너 정류장', '해원을 붙잡는다', 'returned-rain-partner:hold', () => checkPlace('공원'));
+      await choose(route, 'returned-after', '월요일 아침', '하루를 시작한다', 'returned-after:seen', async () => {
+        await checkPlace('집');
+        // 비 오는 월요일 아침이다. 카드를 잠깐 가리고 창밖의 비를 캡처한다.
+        await chrome.eval(`document.querySelector('.scene-event-card[role=dialog]').closest('[class*=overlay], [class*=backdrop]')?.style.setProperty('visibility', 'hidden') ?? document.querySelector('.scene-event-card[role=dialog]').style.setProperty('visibility', 'hidden')`);
+        await chrome.shot(resolve(shots, 'hold-rain-window.png'));
+        await chrome.eval(`document.querySelectorAll('[style*=visibility]').forEach(node => node.style.removeProperty('visibility'))`);
+      });
       const shots35 = await transition(route, 35, 45);
       assert.ok(shots35.includes('정류장에서 해원을 붙잡았다. 버스는 그냥 지나갔다.'), shots35.join('\n'));
+      // 비 오는 정류장 컷 옆의 「집으로 돌아오는 저녁」은 맑은 밤 귀갓길 그림이다
+      const homeward = shots35.pictures[shots35.indexOf('일하는 날과 집으로 돌아오는 저녁이 이어졌다.')];
+      assert.ok(/nightClear/.test(homeward ?? ''), `귀갓길 컷 그림: ${homeward}`);
     } else {
       await open(url, 45, april, '2042-11-03');
       await choose(route, 'returned-cafe', '그 카페의 창가', '지나간다', 'returned-cafe:seen');
       await choose(route, 'returned-contact-45', '밤 열 시의 메시지', '답장한다', 'returned-contact:reply');
       await choose(route, 'returned-second-45', '그 사람의 두 번째 메시지', '금요일에 나간다', 'returned-second:go');
-      await choose(route, 'returned-rain-ex-45', '탁자 위의 열쇠', '그 사람을 붙잡는다', 'returned-rain-ex:hold');
+      await choose(route, 'returned-rain-ex-45', '탁자 위의 열쇠', '그 사람을 붙잡는다', 'returned-rain-ex:hold', () => checkPlace('카페'));
       await choose(route, 'returned-after-45', '월요일 아침', '하루를 시작한다', 'returned-after:seen');
       await choose(route, 'returned-again-45', '두 주 뒤의 그 카페', '그 카페로 간다', 'returned-again:go');
       const shots45 = await transition(route, 45, 55);
@@ -199,6 +208,15 @@ async function choose(route, step, title, label, id, check) {
   console.log('  selected', id);
 }
 
+/** 카드가 열린 동안 화면 위 시계 옆 장소 글을 본다. */
+async function checkPlace(place) {
+  await poll(() => chrome.eval(`document.querySelector('.hud .clock')?.innerText.includes(${JSON.stringify(place)})`),
+    `장소 「${place}」`);
+  // 바뀐 배경 그림이 내려받혀 칠해질 때까지 기다린 뒤 캡처한다.
+  await sleep(2000);
+  console.log(`  장소 ${place}`);
+}
+
 /** 버튼 글자가 한 줄인지 본다. 글자 상자의 줄 수로 센다. */
 async function checkOneLine(label) {
   const lines = await chrome.eval(`(() => {
@@ -272,7 +290,7 @@ async function transition(route, from, next) {
     return state.phase === 'playing' && state.age === next && chrome.eval('!!document.querySelector(".hud .clock")');
   }, next + '세 아침');
   console.log(`  ${from}→${next}`, seen, pictures);
-  return seen;
+  return Object.assign(seen, { pictures });
 }
 
 /** 지금 보이는 컷의 그림 파일. 겹친 이전 컷(aria-hidden)은 보지 않는다. */

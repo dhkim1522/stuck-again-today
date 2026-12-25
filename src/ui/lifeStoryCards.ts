@@ -1,3 +1,4 @@
+import type { StoryPlace } from '../data/lifeStoryBundle.ts';
 import { isCareerChoice, isCareerStep, type CareerChoice, type CareerStep } from '../engine/careerStory.ts';
 import { isBlindDateOption, type BlindDateChoice } from '../engine/blindDateWindows.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -28,6 +29,8 @@ export interface LifeStoryCardDetails {
   notice?: boolean;
   answerBy?: GameTime;
   art?: string;
+  /** 열려 있는 동안 화면 위 장소 글과 배경 (src/data/lifeStoryBundle.ts의 StoryPlace) */
+  place?: StoryPlace;
   actions: readonly {
     choice: LifeStoryChoice;
     label: string;

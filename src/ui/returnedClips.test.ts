@@ -142,12 +142,12 @@ it.each(cafe)('45세 소개팅 상대 판 「$name」의 컷과 엔딩', ({ ids,
   expect(at67(facts)).toBe(ending);
 });
 
-it('정류장 컷은 비 그림, 못 간다고 답한 컷은 메시지 그림이고, 옆의 일상 비 컷은 승강장 그림으로 바뀐다', () => {
+it('정류장 컷은 비 그림, 못 간다고 답한 컷은 메시지 그림이고, 옆의 「집으로 돌아오는 저녁」은 맑은 밤 귀갓길 그림으로 바뀐다', () => {
   const shots = (partner: string, ids: string[]) => chapterInterludeShots(35, [...(partner === H ? withHaewon : base), ...story(35, ids)]);
   const hold = shots(H, cases.find(item => item.name === '라')!.ids);
   expect(hold.slice(0, 2).map(shot => [shot.text, shot.still])).toEqual([
     ['정류장에서 해원을 붙잡았다. 버스는 그냥 지나갔다.', INTERLUDE_ART.rain.still],
-    [expect.any(String), INTERLUDE_ART.platform.still],
+    ['일하는 날과 집으로 돌아오는 저녁이 이어졌다.', INTERLUDE_ART.homeward.still],
   ]);
   const told = shots(H, cases.find(item => item.name === '차(경비실 카드 놓침)')!.ids);
   expect(told.find(shot => shot.text.startsWith('해원에게 지안을 붙잡았었다고'))!.still).toBe(INTERLUDE_ART.message.still);

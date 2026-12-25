@@ -135,8 +135,11 @@ async function seedStory(database, want, writeSlot) {
   let day = window.from.day;
   // month를 주면 창이 열린 채 그 달의 첫 거래일 같은 시각으로 옮긴다
   while (want.month && !calendar.dateOf(day).startsWith(want.month)) day++;
-  if (day >= window.until.day) throw new Error(`${want.id}: ${want.month}에는 창이 닫혔다`);
   const at = { day, minute: window.from.minute + 3 };
+  // 차 약속처럼 그날 저녁에만 열리는 창이 있어 날짜가 아니라 시각으로 견준다
+  if (at.day > window.until.day || (at.day === window.until.day && at.minute >= window.until.minute)) {
+    throw new Error(`${want.id}: ${want.month ?? '여는 날'}에는 창이 닫혔다 ${JSON.stringify({ at, until: window.until })}`);
+  }
   sync(account, world, at);
   const start = createChapterProgress('romance-art-check-' + want.id, { market, age: want.age, target: 0 }, account);
   game.clock = { game: at, real: Date.now(), speed: 1, msPerMinute: 1000 };

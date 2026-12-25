@@ -101,3 +101,32 @@ it('장 끝이 여섯 거래일 안으로 남은 파산과 나이가 다른 파�
   account.recovery!.events[1]!.age = 35;
   expect(threeDaysStart(account, run.calendar)).toBeUndefined();
 });
+
+it('55세 희망퇴직의 소문과 공고는 사흘이 끝난 다음 거래일로 하루씩 밀리고 면담과 마감은 그대로다', () => {
+  const run = setup(55);
+  const rumor = run.find(undefined, [], 'retire-offer-rumor')!;
+  expect(run.calendar.dateOf(rumor.from.day)).toBe('2052-02-26');
+  expect(run.calendar.dateOf(run.find(undefined, ['retire-offer-rumor:seen'], 'retire-offer-notice')!.from.day)).toBe('2052-03-04');
+  const notice = ['retire-offer-rumor:seen'];
+  const noticeOpen = run.find(undefined, notice, 'retire-offer-notice')!;
+  // 소문이 사흘의 둘째 날이 되게 파산한다. 사흘은 소문 날 앞날부터 나흘이다
+  const bankrupt = rumor.from.day - 2;
+  const account = run.account(bankrupt);
+  const last = threeDaysStart(account, run.calendar)! + 3;
+  expect(threeDaysActive(account, run.calendar, rumor.from.day)).toBe(true);
+  const moved = run.find(bankrupt, [], 'retire-offer-rumor')!;
+  expect(moved.from).toEqual({ day: last + 1, minute: rumor.from.minute });
+  expect(moved.until.day - moved.from.day).toBe(rumor.until.day - rumor.from.day);
+  // 공고는 제 날(03-04)이 사흘 밖이고 소문보다 뒤라 그대로다
+  expect(run.find(bankrupt, notice, 'retire-offer-notice')!.from).toEqual(noticeOpen.from);
+  // 사흘이 공고 날에 걸리면 공고만 민다. 소문은 제 날이다
+  const late = noticeOpen.from.day - 1;
+  expect(run.find(late, [], 'retire-offer-rumor')!.from).toEqual(rumor.from);
+  const lateLast = threeDaysStart(run.account(late), run.calendar)! + 3;
+  expect(run.find(late, notice, 'retire-offer-notice')!.from).toEqual({ day: lateLast + 1, minute: noticeOpen.from.minute });
+  // 면담과 마감 날짜는 어느 판에서도 옮기지 않는다
+  const meeting = ['retire-offer-rumor:seen', 'retire-offer-notice:seen'];
+  const meetingOpen = run.find(undefined, meeting, 'retire-offer-meeting')!;
+  expect(run.calendar.dateOf(meetingOpen.from.day)).toBe('2052-03-11');
+  for (const day of [bankrupt, late]) expect(run.find(day, meeting, 'retire-offer-meeting')!.from).toEqual(meetingOpen.from);
+});

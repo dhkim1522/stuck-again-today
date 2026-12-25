@@ -27,19 +27,25 @@ import {
   RETURNED_CARDS, RETURNED_CARD_RULES, RETURNED_CARD_VARIANTS, RETURNED_CLIP_TEXTS, RETURNED_CLIPS, RETURNED_ENDINGS,
   RETURNED_HIDDEN_CHOICES, RETURNED_RAIN_DATES, RETURNED_WEDDING_PLACES,
 } from './returned.ts';
+import {
+  EARLY_RETIREMENT_CARDS, EARLY_RETIREMENT_CARD_VARIANTS, EARLY_RETIREMENT_CLIP_TEXTS, EARLY_RETIREMENT_CLIPS,
+  EARLY_RETIREMENT_ENDINGS,
+} from './earlyRetirement.ts';
 import { PASSBOOK_CARDS, PASSBOOK_CLIPS, PASSBOOK_ENDINGS } from './passbook.ts';
 import { LIMITED_DRAW_CARDS, LIMITED_DRAW_CLIPS, LIMITED_DRAW_ENDINGS } from './limitedDraw.ts';
 import {
   THREE_DAYS_CARD_VARIANTS, THREE_DAYS_CARDS, THREE_DAYS_CLIP_TEXTS, THREE_DAYS_CLIPS, THREE_DAYS_ENDINGS,
 } from './threeDays.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer';
 
-export const STORY_CARDS = { ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...LIMITED_DRAW_CARDS, ...THREE_DAYS_CARDS } as const;
+export const STORY_CARDS = {
+  ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...LIMITED_DRAW_CARDS, ...THREE_DAYS_CARDS, ...EARLY_RETIREMENT_CARDS,
+} as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
 export const STORY_CARD_VARIANTS: Readonly<Record<string, readonly StoryVariant[]>> = mergeVariants(
-  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS,
+  RETURNED_CARD_VARIANTS, THREE_DAYS_CARD_VARIANTS, EARLY_RETIREMENT_CARD_VARIANTS,
 );
 
 function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryVariant[]>>[]) {
@@ -52,7 +58,9 @@ function mergeVariants(...sets: readonly Readonly<Record<string, readonly StoryV
  * 위 변형이 남긴 기록 문장 → 그 기록이 고른 나이 전환 컷의 문장.
  * 변형 문장은 life-v3 판에서만 기록되므로 예전 판의 컷은 그대로다.
  */
-export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = { ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS };
+export const STORY_CLIP_TEXTS: Readonly<Record<string, string>> = {
+  ...RETURNED_CLIP_TEXTS, ...THREE_DAYS_CLIP_TEXTS, ...EARLY_RETIREMENT_CLIP_TEXTS,
+};
 
 /**
  * 화면에 내지 않는 기록(카드가 열릴 때의 숨은 값, 놓침 문장이 없는 카드의 놓침)에 저장하는 문장.
@@ -103,6 +111,7 @@ export interface StoryClip {
 }
 export const STORY_CLIPS: readonly StoryClip[] = [
   ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...LIMITED_DRAW_CLIPS, ...THREE_DAYS_CLIPS,
+  ...EARLY_RETIREMENT_CLIPS,
 ];
 
 /**
@@ -115,8 +124,12 @@ export interface StoryEnding {
   when: StoryCond;
   text: string;
 }
+/**
+ * 대본 0편 9절 「엔딩 한 문장의 순서」대로 서랍 맨 아래 칸(5) → 그 회사의 소식(7) → 돌아온 사람(3)
+ * → 다시 일어서는 사흘(2) → 한정판(6)
+ */
 export const STORY_ENDINGS: readonly StoryEnding[] = [
-  ...PASSBOOK_ENDINGS, ...RETURNED_ENDINGS, ...THREE_DAYS_ENDINGS, ...LIMITED_DRAW_ENDINGS,
+  ...PASSBOOK_ENDINGS, ...EARLY_RETIREMENT_ENDINGS, ...RETURNED_ENDINGS, ...THREE_DAYS_ENDINGS, ...LIMITED_DRAW_ENDINGS,
 ];
 
 /**
@@ -125,13 +138,17 @@ export const STORY_ENDINGS: readonly StoryEnding[] = [
  * - `week` 요일을 지켜 한 주씩, trigger가 사흘 뒤에 열릴 때까지 민다. 같은 이야기·나이에서 trigger 날짜부터
  *   `through`까지의 날짜 카드를 같은 날수만큼 함께 민다. 민 trigger 날짜가 `latest`를 넘으면 그 생애에는 열지 않는다.
  * - `after` trigger 카드만 사흘이 끝난 다음 거래일 같은 시각으로 미룬다. 마감은 그대로라 마감이 먼저면 열지 않는다.
+ * - `day` trigger와 `then`의 카드를 사흘이 끝날 때까지 하루씩 민다. 앞 카드보다 늦게 열리도록 차례를 지키고,
+ *   나머지 카드(희망퇴직의 면담·마감)는 옮기지 않는다(7편 6절).
  */
 export const STORY_DEFERRALS: readonly {
-  story: StoryId; age: number; trigger: string; mode: 'week' | 'after'; through?: string; latest?: string;
+  story: StoryId; age: number; trigger: string; mode: 'week' | 'after' | 'day'; through?: string; latest?: string;
+  then?: readonly string[];
 }[] = [
   { story: 'passbook', age: 45, trigger: 'passbook-call', mode: 'week', through: '10-31' },
   { story: 'returned', age: 35, trigger: 'returned-board', mode: 'week', latest: '12-06' },
   { story: 'returned', age: 45, trigger: 'returned-cafe', mode: 'week', latest: '12-01' },
   { story: 'limited-draw', age: 35, trigger: 'draw-35-entry', mode: 'after' },
   { story: 'limited-draw', age: 45, trigger: 'draw-45-entry', mode: 'after' },
+  { story: 'retire-offer', age: 55, trigger: 'retire-offer-rumor', mode: 'day', then: ['retire-offer-notice'] },
 ];

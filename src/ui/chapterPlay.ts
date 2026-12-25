@@ -31,6 +31,9 @@ import { applyRaceWeekend } from './weekendRace.ts';
 import { applyDesignatedDrive } from './designatedDriver.ts';
 import { blindDateFinalFacts, declinedWeekendFact } from './blindDate.ts';
 import { employmentHistoryFacts } from './lifeStoryEnding.ts';
+import { RETIRE_OFFER_STAY_END, RETIRE_OFFER_STORY } from '../data/stories/earlyRetirement.ts';
+import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
+import { retireOfferStayedToEnd } from '../engine/earlyRetirement.ts';
 import { CAREER_RETIREMENT_TEXT } from '../data/careerStory.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleSelectionFact, bundleWeekendDeclineFacts, finalHouseholdFact, shareholderTradeFacts, storyAutoLifeFacts } from './lifeStoryBundle.ts';
@@ -540,6 +543,11 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         next.facts.push(...employmentHistoryFacts(next.account, market.world.calendar, next.chapter, next.age, next.settlement.date));
         next.facts.push(...lunchChapterFacts(snapshot.account, next.chapter, next.age, next.settlement.date));
         if (next.age === 55) {
+          // 희망퇴직 없이 그 직장에서 55세 장을 마친 판의 숨은 기록. 55세 끝의 컷이 남은 판의 문장을 고른다(이야기 7).
+          if (retireOfferStayedToEnd(next.account, market.world.calendar, next.facts.map(fact => fact.id))) {
+            next.facts.push({ id: RETIRE_OFFER_STAY_END, storyId: RETIRE_OFFER_STORY, chapter: next.chapter, age: next.age,
+              date: next.settlement.date, kind: 'result', text: STORY_HIDDEN_TEXT });
+          }
           const employer = currentEmployer(next.account);
           if (employer) {
             retireEmployment(next.account, market.world.calendar, next.account.at);

@@ -28,6 +28,8 @@ export interface BundleAction {
   place?: WeekendPlace;
   /** 새 이야기(life-v3) 카드에서만 읽는다. 맞지 않으면 버튼을 숨긴다. */
   when?: StoryCond;
+  /** 되돌리기 어려운 선택. 누르면 확인 창(`ConfirmationDialog`)을 먼저 띄운다. */
+  confirm?: { title: string; text: string; confirm: string; cancel: string };
 }
 
 /** 기록에 따라 바뀌는 문장. 맞는 것을 위에서부터 모두 겹친다. */
@@ -51,6 +53,11 @@ export interface StoryVariant {
   place?: StoryPlace;
   hide?: readonly string[];
   choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
+  /** 카드가 열리는 날을 옮긴다. 맞는 변형 중 마지막 것을 쓴다. 옮긴 카드는 월급날 조건과 개인판 문장을 쓰지 않는다. */
+  start?: Start;
+  minute?: number;
+  days?: number;
+  untilMinute?: number;
 }
 
 export interface BundleCard {

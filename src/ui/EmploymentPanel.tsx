@@ -7,6 +7,7 @@ import { livingCosts } from '../engine/player.ts';
 import { ArticleRow } from './ArticleRow.tsx';
 import { useBackStep } from './backstep.ts';
 import { ConfirmationDialog } from './ConfirmationDialog.tsx';
+import { retireOfferForfeitNotice } from './earlyRetirement.ts';
 import { employmentForGame, employmentDate, employmentRange, employmentDeadline, commitEmployment,
   investmentLivelihood } from './employmentPlay.ts';
 import { choiceWon, signedChoiceWon } from './format.ts';
@@ -72,7 +73,9 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   const [page, setPage] = useState<Page>('career');
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [result, setResult] = useState<{ text: string; error?: boolean; day: number }>();
+  // 고른 결과 문장은 고른 날에만 둔다. 메뉴를 연 채 날이 바뀌면 지난 퇴사·지원을 다시 알리는 것처럼 보인다.
+  const message = result?.day === t.day ? result : undefined;
   const view = employmentForGame(game, t);
   const costs = livingCosts(game.account);
   // 한 줄에 놓이는 월세와 하루 생활비는 같은 단위로 쓴다.
@@ -80,13 +83,13 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
   const finances = view?.mode === 'investor' ? investmentLivelihood(game.account) : undefined;
 
   const goTo = (next: Page) => {
-    setMessage(undefined);
+    setResult(undefined);
     setPage(next);
   };
   const dismissConfirmation = () => {
     if (busy.current) return false;
     returnLabel.current = copy.resign;
-    setMessage(undefined);
+    setResult(undefined);
     setConfirm(false);
   };
   const back = () => {
@@ -120,16 +123,16 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
     if (busy.current) return;
     busy.current = true;
     setPending(true);
-    setMessage(undefined);
+    setResult(undefined);
     try {
       if (!await commitEmployment(game, action)) {
-        setMessage({ text: copy.retry, error: true });
+        setResult({ text: copy.retry, error: true, day: t.day });
         return;
       }
       setConfirm(false);
-      setMessage({ text });
+      setResult({ text, day: t.day });
     } catch {
-      setMessage({ text: copy.retry, error: true });
+      setResult({ text: copy.retry, error: true, day: t.day });
     } finally {
       busy.current = false;
       setPending(false);
@@ -170,7 +173,7 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
             <LifeChoiceActions choices={[
               { key: 'jobs', label: copy.jobs, disabled: pending, onClick: openJobs },
               { key: 'applications', label: copy.applications, disabled: pending, onClick: openApplications },
-              ...(mode === 'employed' ? [{ key: 'resign', label: copy.resign, disabled: pending || !canChange, onClick: () => { setMessage(undefined); setConfirm(true); } }]
+              ...(mode === 'employed' ? [{ key: 'resign', label: copy.resign, disabled: pending || !canChange, onClick: () => { setResult(undefined); setConfirm(true); } }]
                 : mode === 'unemployed' ? [{ key: 'investor', label: copy.invest, disabled: pending || !canChange,
                   onClick: () => void takeAction({ kind: 'investor' }, copy.startInvesting) }] : []),
             ]} />
@@ -201,7 +204,7 @@ export function EmploymentPanel({ game, t, closer, onClose }: {
     {confirm && (
       <ConfirmationDialog placement="stage" isolateKeyEvents idPrefix={`${id}-resign`}
         title={copy.resignTitle}
-        description={`다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${choiceWon(costs.rent, costGroup)}과 하루 생활비 ${choiceWon(costs.livingPerDay, costGroup)}은 계속 나가요. 30일 기준 ${choiceWon(costs.rent + costs.livingPerDay * 30)}이에요.`}
+        description={[retireOfferForfeitNotice(game.account, game.world.calendar, t), `다음 거래일부터 월급이 중단돼요. 일한 기간의 급여는 정산돼요. 월세 ${choiceWon(costs.rent, costGroup)}과 하루 생활비 ${choiceWon(costs.livingPerDay, costGroup)}은 계속 나가요. 30일 기준 ${choiceWon(costs.rent + costs.livingPerDay * 30)}이에요.`].filter(Boolean).join(' ')}
         feedback={message?.error && <p className="t9" role="alert">{message.text}</p>}
         busy={pending} focus={pending ? 'dialog' : message?.error ? 'confirm' : 'cancel'}
         cancel={{ label: copy.cancelResign, onClick: dismissConfirmation }}

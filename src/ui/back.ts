@@ -14,6 +14,7 @@ import type { WeekendPlace } from '../data/weekend.ts';
 import type { RaceResult } from '../data/weekendRace.ts';
 import { BUNDLE_CARD_LIST } from '../data/lifeStoryBundle.ts';
 import { isShownFactText } from '../data/stories/index.ts';
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
 import { isBundleStep, isStoryAppointment } from '../engine/lifeStoryBundle.ts';
 import { storyWeekendResult } from './lifeStoryBundle.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
@@ -233,6 +234,8 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   if (forced.length) happened.unshift({ tag: '신용', kind: 'life', text: `반대매매 ${[...new Set(forced.map((e) => stockOf(e.stock!).name))].join(', ')}` });
   for (const e of ledger) {
     if (e.kind === 'salary') recordCash.push({ tag: '생활', kind: 'life', text: `월급 +${won(e.amount)}원` });
+    if (e.kind === 'severance') recordCash.push({ tag: '생활', kind: 'life', text: EARLY_RETIREMENT_COPY.severance(`${won(e.amount)}원`) });
+    if (e.kind === 'bonus') recordCash.push({ tag: '생활', kind: 'life', text: EARLY_RETIREMENT_COPY.bonus(`${won(e.amount)}원`) });
     if (e.kind === 'rent') recordCash.push({ tag: '생활', kind: 'life', text: `월세 -${won(-e.amount)}원` });
     if (e.kind === 'card') {
       const card = e.card === undefined ? undefined : lifeCardById(e.card);

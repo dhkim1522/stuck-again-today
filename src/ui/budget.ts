@@ -1,16 +1,19 @@
-// 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
+// 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드·희망퇴직 위로금과 상여를 모은다. 화면은 Notebook.tsx.
 
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { recoveryLifeMarkets } from '../data/lifeMarkets.ts';
 import { MONEY } from '../data/money.ts';
 import { RECOVERY } from '../data/recovery.ts';
-import { closingEmploymentSalary, paydaySalary } from '../engine/employment.ts';
+import { RETIRE_OFFER_RULES } from '../data/stories/earlyRetirement.ts';
+import { closingEmploymentSalary } from '../engine/employment.ts';
 import { Calendar, dateToEpochDay, epochDayToDate } from '../engine/calendar.ts';
 import { chapterDeadline } from '../engine/chapterLife.ts';
+import { retireOfferForecast } from '../engine/earlyRetirement.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { specialDaysOf } from '../engine/conditions.ts';
 import { investProfit, livingCosts, portfolio, type Account, type GameWorld, type Portfolio } from '../engine/player.ts';
+import { upcomingSalary } from './earlyRetirement.ts';
 
 /** 2.0은 장 시작에 현금만 가지고, 초대 주식 보상을 받지 않는다. 자산 변동에서 투자 손익을 빼면 장부가 덜린 뒤에도 생활 수지가 남는다. */
 export function chapterAssetSummary(account: Account, world: GameWorld, t: GameTime, startCash: number) {
@@ -77,6 +80,9 @@ export interface MonthBudget {
     /** 당첨된 장 수 */
     count: number;
   };
+  /** 이번 달 희망퇴직 위로금과 특별 상여 (이야기 7). 들어온 날과 금액, 없으면 0 */
+  severance: { amount: number; date?: string };
+  bonus: { amount: number; date?: string };
   /** 이번 달 신용(빚투) 이자 (음수). 현금이 아니라 빌린 돈에 붙는다 */
   interest: {
     amount: number;
@@ -102,6 +108,8 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     shopShift: { amount: 0, count: 0 },
     recoveryAdjustment: { amount: 0, count: 0 },
     wardrobePurchases: [],
+    severance: { amount: 0 },
+    bonus: { amount: 0 },
     interest: { amount: 0, days: 0 },
   };
   const savingDates = new Set<number>();
@@ -151,6 +159,8 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
       b[e.kind].count++;
     } else if (e.kind === 'wardrobePurchase' && e.wardrobeItem && e.note) {
       b.wardrobePurchases.push({ item: e.wardrobeItem, label: e.note, date: epochDayToDate(ed), amount: e.amount });
+    } else if (e.kind === 'severance' || e.kind === 'bonus') {
+      b[e.kind] = { amount: b[e.kind].amount + e.amount, date: epochDayToDate(ed) };
     } else if (e.kind === 'lottery') {
       b.lottery.amount += e.amount;
       b.lottery.count++;
@@ -192,7 +202,12 @@ export function retirementBudget(account: Account, assets: Pick<Portfolio, 'cash
   return { expenses, available, balance: available - expenses };
 }
 
-/** 앞으로 30일 또는 장의 마지막 날까지, 새 주문과 아직 선택하지 않은 수입·지출을 빼고 본다. */
+/**
+ * 앞으로 30일 또는 장의 마지막 날까지, 새 주문과 아직 선택하지 않은 수입·지출을 빼고 본다.
+ * 희망퇴직을 신청한 판의 4월 30일 위로금은 잔액과 부족액에만 넣는다(예정 월급 `income`·`nextPayday`에는 넣지 않는다).
+ * 그 판은 나가는 날 뒤의 월급날을 세지 않는다(`upcomingSalary`).
+ * 10월 특별 상여는 넣지 않는다. 30일 앞을 보면 10-07 공지 전에 상여를 미리 아는 셈이 되기 때문이다.
+ */
 export function essentialBudget(account: Account, calendar: Calendar, at: GameTime, deadline: GameTime) {
   const today = calendar.epochDayOf(at.day);
   const costs = livingCosts(account);
@@ -204,7 +219,13 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
   let nextPayday: string | undefined;
   let paidThrough = Math.max(account.livingPaidThrough, today);
   const budgetStart = account.recovery?.budgetStart;
-  const addCosts = (epoch: number, rent: number, incoming: number) => {
+  const severance = (day: number) => {
+    const due = retireOfferForecast(account, calendar, day, false);
+    return due?.kind === 'severance' ? due.amount : 0;
+  };
+  // 오늘 17:30 전이면 오늘 들어올 위로금도 앞으로의 잔액에 든다
+  if (at.minute < RETIRE_OFFER_RULES.exitMinute) balance += severance(at.day);
+  const addCosts = (epoch: number, rent: number, incoming: number, extra = 0) => {
     const discountDays = budgetStart === undefined ? 0 : Math.max(0,
       Math.min(epoch, budgetStart + RECOVERY.budgetDays - 1) - Math.max(paidThrough + 1, budgetStart) + 1);
     const living = Math.max(0, epoch - paidThrough) * costs.livingPerDay;
@@ -212,7 +233,7 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
     if (incoming) nextPayday ??= epochDayToDate(epoch);
     expenses += out;
     income += incoming;
-    balance += incoming - out;
+    balance += incoming + extra - out;
     shortfall = Math.max(shortfall, -balance);
     paidThrough = epoch;
   };
@@ -220,8 +241,8 @@ export function essentialBudget(account: Account, calendar: Calendar, at: GameTi
     const epoch = calendar.epochDayOf(day);
     if (epoch > end) break;
     const special = specialDaysOf(calendar, day);
-    const salary = paydaySalary(account, calendar, day) + closingEmploymentSalary(account, calendar, day);
-    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, salary);
+    const salary = upcomingSalary(account, calendar, day) + closingEmploymentSalary(account, calendar, day);
+    addCosts(epoch, special.includes('rentday') ? costs.rent : 0, salary, severance(day));
   }
   if (end > paidThrough) addCosts(end, 0, 0);
   return { expenses, income, shortfall, nextPayday, days: end - today };

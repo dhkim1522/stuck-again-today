@@ -79,7 +79,8 @@ describe('새 판 생활 카드 서버 재생', () => {
       sync(run.account, server, deadline);
       expect(run.account.cards.map(c => [c.key, c.choice ?? null, !!c.missed])).toEqual(a.cards.map(c => [c.key, c.choice ?? null, !!c.missed]));
       expect(run.account.lifeCardLog).toEqual(a.lifeCardLog);
-      expect(a.lifeCardLog!.here.length).toBeGreaterThan(30);
+      // 한 장에 같은 카드는 한 번(1회차 재주행 가4)이라 이 시드는 29~67세에 34·40·32·28·26장이 뜬다
+      expect(a.lifeCardLog!.here.length).toBeGreaterThan(20);
       anniversary += a.lifeCardLog!.here.filter(e => e.card === 'anniversary-alert').length;
       run = applyLifeInput(run, { kind: 'settle', at: deadline, expectedCash: settled.account.cash }, server, 0, markets);
       retireEmployment(settled.account, world.calendar, deadline);

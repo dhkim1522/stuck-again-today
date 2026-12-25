@@ -20,6 +20,7 @@ import { isDelisted } from './delisting.ts';
 import { employmentStoryWorkplace, isEmployed, workplaceKey } from './employment.ts';
 import { bundleCardDays, deferredStoryDays } from './lifeStoryBundle.ts';
 import { proofRoomPausesLunch } from './proofRoomStory.ts';
+import { quietAfterBigEvent } from './quietDays.ts';
 import { Rng } from './rng.ts';
 import { isNewStoryMarket } from './storyConditions.ts';
 import { threeDaysActive, threeDaysRebuyCardOn } from './threeDays.ts';
@@ -150,9 +151,10 @@ export function lunchStreak(bets: readonly LunchBet[], workplace: string): numbe
   return streak;
 }
 
-/** 12:10: 그날 내기를 연다. 무직·그날 직장이 바뀜·반대매매가 난 날은 열지 않는다. */
+/** 12:10: 그날 내기를 연다. 무직·그날 직장이 바뀜·반대매매가 난 날, 큰 사건 뒤 조용한 날(가2)은 열지 않는다. */
 export function lunchOfferStep(a: Account, world: GameWorld, day: number): void {
   if (lunchBetOn(a, day) || !isLunchScheduled(a, world, day)) return;
+  if (quietAfterBigEvent(a, world.calendar, { day, minute: offerMinute })) return;
   if (a.employment?.history.some(item => item.age === a.lifeEventAge && item.at.day === day)) return;
   if (a.ledger.some(entry => entry.day === day && entry.kind === 'sell' && entry.forced)) return;
   const workplace = employmentStoryWorkplace(a);

@@ -14,6 +14,7 @@ import { specialDaysOf } from '../conditions.ts';
 import { PROOF_ROOM_QUIET_CARDS } from '../../data/stories/proofRoom.ts';
 import { isEmployed } from '../employment.ts';
 import { proofRoomPausesLunch } from '../proofRoomStory.ts';
+import { quietAfterBigEvent } from '../quietDays.ts';
 import { Rng } from '../rng.ts';
 import { cardMatches } from './cardMatches.ts';
 import { lifeCardTimeFits } from './lifeCardTime.ts';
@@ -142,7 +143,10 @@ function eligibleEntries(a: Account, world: GameWorld, t: GameTime, log: LifeCar
   const employed = isEmployed(a);
   // 인증방 초대가 뜬 판의 05-18~05-29에는 같은 소재의 카드를 쉰다(이야기 4)
   const quiet = proofRoomPausesLunch(a, world.calendar, t.day) ? PROOF_ROOM_QUIET_CARDS : [];
-  return POOL.filter(e => !quiet.includes(e.card.id) && allowed(e, a, log, world.calendar, t.day, employed) && cardMatches(e.card, cond));
+  // 큰 사건 뒤 조용한 날에는 그날만의 카드(명절·연말)만 뜬다(1회차 재주행 가2)
+  const afterBigEvent = quietAfterBigEvent(a, world.calendar, t);
+  return POOL.filter(e => !quiet.includes(e.card.id) && (!afterBigEvent || e.card.always) &&
+    allowed(e, a, log, world.calendar, t.day, employed) && cardMatches(e.card, cond));
 }
 
 /** 오늘 뽑힐 수 있는 카드 (시험과 측정용) */

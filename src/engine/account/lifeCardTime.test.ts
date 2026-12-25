@@ -45,7 +45,7 @@ describe('생활 카드 시각 표', () => {
         const fits = (first: number) => candidates(first).some(m => windows.some(([from, to]) => m >= from && m < to));
         const firsts = Array.from({ length: LIFE.to - LIFE.from + 1 }, (_, i) => LIFE.from + i);
         expect(firsts.some(fits), `${time} ${employed}`).toBe(true);
-        if (['home', 'out', 'commute', 'meal'].includes(time)) expect(fits(LIFE.to), `${time} ${employed}`).toBe(true);
+        if (['home', 'out', 'commute', 'meal', 'dinner'].includes(time)) expect(fits(LIFE.to), `${time} ${employed}`).toBe(true);
       }
     }
   });
@@ -66,6 +66,9 @@ describe('생활 카드 시각 표', () => {
     ['weekday-lunch', at(12, 20), true, false],
     ['two-servings', at(19, 20), true, true],
     ['gas-bill', at(14), true, true],
+    ['meetup', at(13, 10), true, false],
+    ['meetup', at(13, 10), false, false],
+    ['meetup', at(18, 20), true, true],
   ] as const)('%s %i분 재직 %s → %s', (id, minute, employed, expected) => {
     expect(lifeCardTimeFits(id, minute, employed)).toBe(expected);
   });

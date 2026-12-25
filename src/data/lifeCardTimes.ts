@@ -5,9 +5,9 @@
 
 /**
  * office: 회사에서 일어나는 일. lunch: 점심시간. commute: 출퇴근 지하철·버스. home: 집에서. out: 밖에서(근무 중이 아닐 때).
- * meal: 밖에서 먹는 끼니. idleLunch: 일하지 않는 사람의 늦은 점심(「평일 낮 한 시 반」).
+ * meal: 밖에서 먹는 끼니. dinner: 고르면 바로 나가는 저녁 약속. idleLunch: 일하지 않는 사람의 늦은 점심(「평일 낮 한 시 반」).
  */
-export type LifeCardTime = 'office' | 'lunch' | 'commute' | 'home' | 'out' | 'meal' | 'idleLunch';
+export type LifeCardTime = 'office' | 'lunch' | 'commute' | 'home' | 'out' | 'meal' | 'dinner' | 'idleLunch';
 
 type Window = readonly [from: number, to: number];
 
@@ -25,12 +25,14 @@ export const LIFE_CARD_TIME_WINDOWS: Record<LifeCardTime, { employed: readonly W
   home: { employed: [[h(7), h(7, 30)], [h(19), h(26)]], jobless: [[h(7), h(26)]] },
   out: { employed: [[h(7, 30), h(8)], [h(12), h(13)], [h(18), h(22)]], jobless: [[h(9), h(22)]] },
   meal: { employed: [[h(12), h(13)], [h(18), h(21)]], jobless: [[h(11, 30), h(14)], [h(18), h(21)]] },
+  dinner: { employed: [[h(18), h(21)]], jobless: [[h(17), h(21)]] },
   idleLunch: { employed: [], jobless: [[h(13), h(14)]] },
 };
 
 /** 카드 id → 뜰 수 있는 때와 그 이유(글의 어느 부분 때문인지) */
 export const LIFE_CARD_TIMES: Record<string, { time: LifeCardTime; why: string }> = {
   // 기존 카드 (LEGACY_CARD_RANGES)
+  meetup: { time: 'dinner', why: '"금요일 저녁, 고깃집". 「나간다」를 고르면 바로 90분을 쓴다' },
   tip: { time: 'office', why: '"동료가 종목을 찍어 줬다". 회사에서 듣는다' },
   phone: { time: 'commute', why: '"퇴근길 지하철에서 졸다가". 저녁 후보 시각(18:20)이 퇴근길이다' },
   kickboard: { time: 'out', why: '공유 킥보드를 타다 넘어졌다. 근무 중에는 타지 않는다' },

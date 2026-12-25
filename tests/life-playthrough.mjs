@@ -1,4 +1,4 @@
-// node tests/life-playthrough.mjs --run <각본> [--from <저장 파일>] [--width 320|390] [--until <나이>] [--seed <32자리>]
+// node tests/life-playthrough.mjs --run <각본> [--from <저장 파일>] [--width 320|390] [--until <나이>] [--seed <32자리>] [--out <기록 폴더>]
 // node tests/life-playthrough.mjs --run <각본> --selftest
 //
 // 2.1 최종 검수용 연속 플레이 도구(먼저 `npm run build:chapters`).
@@ -42,7 +42,8 @@ assert.match(seed, /^[0-9a-f]{32}$/, '씨앗은 32자리 16진수');
 const until = Number(arg('until', 67));
 const fromFile = arg('from');
 const selftest = flag('selftest');
-const outDir = resolve('out/playthrough', selftest ? runName + '-selftest' : runName + (width === 320 ? '-320' : ''));
+// --out: 이미 있는 out/playthrough 기록을 덮지 않고 다른 폴더에 쓴다(재검수용)
+const outDir = resolve(arg('out', 'out/playthrough'), selftest ? runName + '-selftest' : runName + (width === 320 ? '-320' : ''));
 const TICK_MS = 16;
 const UI_SPEED = Number(arg('ui-speed', 10)); // 화면 연출만 빠르게(게임 시계와 무관)
 const STEP = 20; // 조용한 때 한 번에 미는 최대 게임 분

@@ -170,5 +170,17 @@
     "assets": {
       "src/assets/events/lifeReunionInvite.webp": "d1d2f274029deb74564d641cfa45f9821b288fef81f8453310eae62473f720e2"
     }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/c2-blind-date-reunion.md",
+    "originalSha256": "319e4ef5850d3a2801cbdf03e4d849e35b01ede4b79ccb21ad259b06ca9ef008",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/romance-art/wired-390.jpg",
+    "assets": {
+      "src/assets/events/blindDateReunion.webp": "e2992c3fe861038eb18652df76135af71915c5d5b230dec257b7dd0d10369503"
+    }
   }
 ]

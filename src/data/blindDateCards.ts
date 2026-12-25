@@ -2,6 +2,7 @@ import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
 import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
 // 상대의 얼굴이 처음 나오는 그림(2.1 C1). 35세 재회는 C2가 올 때까지 이 그림을 임시로 쓴다
 import firstArt from '../assets/events/blindDateFirst.webp';
+import reunionArt from '../assets/events/blindDateReunion.webp';
 import messageArt from '../assets/events/lifeMessages.jpg';
 import houseArt from '../assets/events/lifeForkApartment.webp';
 import parkArt from '../assets/weekend/park.png';
@@ -173,7 +174,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   reunion: {
     title: '오랜만에 차 한 잔',
     text: '다시 차를 마시기로 한 저녁이다. 약속 장소는 예전에 갔던 카페다.',
-    art: firstArt,
+    art: reunionArt,
     actions: [
       { ...tea, fact: '예전에 소개로 만났던 사람과 오랜만에 차를 마셨다.', after: '오래 지나 다시 마주 앉았다. 메뉴판은 그대로였다.' },
       { ...walk, fact: '예전에 소개로 만났던 사람과 오랜만에 동네를 걸었다.', after: '오래 지나 다시 만난 사람과 나란히 동네를 걸었다.' },

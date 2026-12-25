@@ -129,6 +129,14 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - `npm run build:chapters && node tests/chapter-romance-art-check.mjs`. 실제 2.0 빌드에 이야기 사실을 넣은 저장을 이어하기로 열고, 카드 그림이 다 들어왔는지(원본 900×400, `contain`이면 전체, 주말 고르기의 작은 그림은 공통 부품의 `cover`에서 소개팅 얼굴이 남는지)를 재고 390·320에서 캡처한다. 돌아보는 컷은 실제 `Stage`·`ChapterInterlude`에 그 컷과 자막을 넣어 본다. 판을 고르려면 `tea,weekend,reunion,invite,wedding,walk,runwalk,interlude,running` 중 일부를 인자로 준다. `walk`·`runwalk`는 주말 고르기에서 맡은 장소 버튼 안의 공원 그림(102×112)을, `interlude`는 세로 컷(195×422), `running`은 지안 컷의 가운데 자르기를 본다.
 - 묶음 캡처 [390](../../docs/screens/game-2.0/romance-art/wired-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/wired-320.jpg): 왼쪽부터 29세 같이 차 마시기 · 29세 주말 고르기 · 35세 오랜만에 차 한 잔 · 35세 동기의 결혼식 초대 · 35세 주말 고르기(결혼식) · 35세 주말 고르기(해원과 걷기) · 29세 주말 고르기(지안과 걷기) · 35세를 돌아보는 컷(C6-2) · 29세 지안을 돌아보는 컷.
 
+### C2~C5 소개팅 상대의 35·45·67세
+
+- 원화 C2-1 → `src/assets/events/blindDateReunion.webp`(900×400). 35세 「오랜만에 차 한 잔」(`reunion`)에 연결하고 C1 임시 사용을 뺐다([소개팅 카드](../../src/data/blindDateCards.ts)). 실제 2.0 빌드에서 1월 15일 18:05에 뜨며 눈 내린 저녁 창과 켜진 등이 맞는다. 기록 [c2-blind-date-reunion.md](../../docs/art/v2-1/c2-blind-date-reunion.md).
+- C3-1, C4-1, C5-1은 카드가 실제로 뜨는 때와 그림이 어긋나 연결하지 않았다(파일도 만들지 않았다). 자세한 이유는 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#c3-35세-앞으로도-만날까요) C3~C5의 「연결 보류」 줄.
+  - C3 「앞으로도 만날까요」: 판 `question`으로 실제 빌드에서 열어 보니 산책한 주말 다음 월요일 08:05 사무실에서 뜬다(`blindDateWindows`의 `relationship` 창이 `end.day`의 `TIME.preOpen`부터). 그림과 글은 주말 저녁 산책 끝이다. 글의 「산책을 마치고 잠시 서 있다」도 화면 시각과 어긋나는 기존 문제다.
+  - C4 「오랜만에 꺼낸 이야기」·「집을 알아본 뒤」: 45세 4월 1일 18:00~4월 말. 창밖이 겨울 나뭇가지다. 「집을 알아본 뒤」는 화면을 보여 주는 글인데 빈 종이 그림이다.
+  - C5 「다시 펼친 메뉴판」: 67세 11월 16일 18:00. 그림은 눈 쌓인 맑은 오전이다.
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).

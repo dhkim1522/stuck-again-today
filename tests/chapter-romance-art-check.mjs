@@ -27,6 +27,7 @@ const KEEP = {
   lifeRomanceReunion: { hand: [520, 150, 760, 235], cups: [70, 205, 770, 330], hair: [650, 0, 870, 60] },
   lifeReunionInvite: { invite: [380, 115, 725, 345], envelope: [200, 15, 530, 325] },
   park: {},
+  blindDateReunion: { face: [340, 10, 470, 135], cups: [345, 260, 815, 380] },
 };
 const bd = (step, result) => ({ blindDate: [step, result] });
 const bundle = (step, result) => ({ bundle: [step, result] });
@@ -35,7 +36,7 @@ const CASES = [
     facts: [bd('offer', 'yes'), bd('weekend', 'yes'), bd('contact', 'yes')] },
   // 주말 장소 고르기의 작은 그림은 공통 부품(WeekendPlaceButton)이 가운데를 잘라 낸다. 소개팅은 얼굴만 남는지 본다
   { id: 'weekend', age: 29, weekend: '소개팅', art: 'blindDateFirst', step: 'weekend', keep: ['face'], facts: [bd('offer', 'yes')] },
-  { id: 'reunion', age: 35, title: '오랜만에 차 한 잔', art: 'blindDateFirst', step: 'reunion',
+  { id: 'reunion', age: 35, title: '오랜만에 차 한 잔', art: 'blindDateReunion', step: 'reunion',
     earlier: [bd('offer', 'yes'), bd('weekend', 'yes'), bd('contact', 'yes'), bd('tea', 'yes'), bd('continue', 'occasional')],
     facts: [bd('reconnect', 'yes')] },
   // 청첩장만 받은 단계라 식장 그림 대신 책상 위 청첩장을 쓴다

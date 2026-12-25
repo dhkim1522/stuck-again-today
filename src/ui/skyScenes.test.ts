@@ -7,7 +7,7 @@ import { DUSK, SUNRISE, type SkyId } from '../data/scenes.ts';
 import type { TodayConditions } from '../engine/conditions.ts';
 import { pickScene, pickStreetScene, skyAt } from '../engine/scenes.ts';
 import { hasVariantArt, pixelDesignAsset } from './sceneRedesign.ts';
-import { SKY_ART, missingSkyArt, resolveSkyAsset, skyArtFor } from './skyArt.ts';
+import { SKY_ART, arrivedSkyArt, missingSkyArt, resolveSkyAsset, skyArtFor } from './skyArt.ts';
 
 // 집·골목·차 안이 같은 날짜·날씨·시각에 같은 하늘(낮·노을·밤)인가 (2.1 그림 L3~L11, V1~V6, D13·D14).
 // 게임(App.tsx variantScene)처럼 투룸은 이름 뒤 Two, 차는 Car를 도트 판이나 원화가 있을 때만 붙인다
@@ -105,10 +105,14 @@ describe('집·골목·차 안의 하늘', () => {
     expect(wrong.slice(0, 20)).toEqual([]);
   });
 
-  it('하늘 판 원화가 모두 들어 있다 (빠지면 fallback 그림이 나오고 이 목록에 보인다)', () => {
-    const missing = missingSkyArt(file => fs.existsSync(path.join(SCENE_DIR, `${file}.png`)));
-    if (missing.length) console.warn('빠진 하늘 판 원화:', missing.map(row => `${row.original} → ${row.file ?? row.asset}.png`).join(', '));
-    expect(missing.map(row => row.original)).toEqual([]);
+  it('하늘 판 원화가 모두 들어 있다 (받는 중인 줄만 fallback 그림으로 물러나고 이 목록에 보인다)', () => {
+    const has = (file: string) => fs.existsSync(path.join(SCENE_DIR, `${file}.png`));
+    const missing = missingSkyArt(has);
+    const pending = missing.filter(row => row.pending);
+    if (pending.length) console.warn('받는 중인 하늘 판 원화:', pending.map(row => `${row.original} → ${row.file ?? row.asset}.png (지금은 ${row.fallback})`).join(', '));
+    expect(missing.filter(row => !row.pending).map(row => row.original)).toEqual([]);
+    // 원화를 넣었으면 그 줄의 pending을 지운다
+    expect(arrivedSkyArt(has).map(row => row.original)).toEqual([]);
   });
 
   it('원화가 없으면 같은 하늘에 가까운 그림으로 물러나고, 겨울밤 차는 맑은 밤 차, 흐린 낮 차는 맑은 낮 차다', () => {

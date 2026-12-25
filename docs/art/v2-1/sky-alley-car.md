@@ -26,7 +26,7 @@
 - 결과: L3~L11은 밤 골목과 같은 자리, 같은 구도에 하늘과 빛만 다르다. 겨울 판은 잎 없는 가로수와 옅은 하늘이다. V1~V6은 같은 차 실내(운전대·계기판·대시보드)에 앞 유리 너머만 다르다. 모두 사람·글자가 없다.
 - 차 안의 비 오는 밤은 새 그림 없이 기존 `nightClearCar.png`를 그대로 쓴다. 이름과 달리 비가 그려진 원화이고, V1~V6과 같은 차다. 그래서 에셋 이름만 `carNightRain`으로 바꿔 부른다(파일은 그대로).
 - `nightRainCar.png`는 차 내부가 다른 차라 더 쓰지 않는다. 파일은 지우지 않고 남겨 두되 [원화 고르기](../../../src/ui/sceneRedesign.ts)가 빌드에 넣지 않는다.
-- 봄·여름·가을의 맑은 아침 골목(L1, `morningAlley.png`)과 비 오는 아침 골목(L2, `morningAlleyRain.png`)은 [L1·L2](l1-l2-morning-alley.md), 09:00부터 노을 전의 맑은 낮 골목은 기존 `dayAlley.webp`를 그대로 쓴다.
+- 봄·여름·가을의 맑은 아침 골목(L1, `morningAlley.png`)과 비 오는 아침 골목(L2, `morningAlleyRain.png`)은 [L1·L2](l1-l2-morning-alley.md), 09:00부터 노을 전의 맑은 낮 골목은 기존 `dayAlley.webp`를 그대로 쓴다. 이미 제품에 있던 그림이고 같은 가게·같은 골목이라 새로 받지 않는다(메인 결정, 2026-12-26).
 - 변환: 내용은 고치거나 덧그리지 않았다. sharp(libvips) `lanczos3`로 가운데를 기준 삼아 390×844로 줄이고(cover, 위아래나 좌우 1~2px 잘림) 알파를 뺀 PNG(압축 9, adaptive filtering)로 저장했다. 기존 원화는 덮어쓰지 않고 모두 새 파일로 넣었다.
 
 ## 고르는 규칙
@@ -54,10 +54,40 @@
 - 원화 파일이 없으면 표의 `fallback`(같은 하늘에 가까운 그림)으로 물러난다. 예: V5가 없으면 V1, V6이 없으면 V3. 빠진 원화는 `npm run test:assets`와 아래 단위 시험이 목록으로 보여 준다.
 - 지키는 것: 18:35~18:50 편의점 장면, 상한가·월급날 같은 특별 장면이 먼저인 순서, 20분 앞 장면 미리 받기, 이야기 카드가 떠 있는 동안 배경 유지. 장면 고르기는 그림 이름만 정해 시세·저장·카드 추첨에는 영향이 없다.
 
+## 받는 중인 원화 (2026-12-26)
+
+[하늘 판 표](../../../src/ui/skyArt.ts)에 이름과 자리를 먼저 넣었다(`pending: true`). 파일이 없는 동안은 `fallback` 그림이 나오고, 시험은 이름만 알린다. 변환 이름은 [import-v21-art.mjs](../../../scripts/art/import-v21-art.mjs)에 있다.
+
+| 원본 | 에셋 | 나오는 때 | 없을 때 |
+|---|---|---|---|
+| V7-1 | `carDayWinter` | 겨울 차 안, 맑은 낮 | V3 `carDay` |
+| V8-1 | `carDuskWinter` | 겨울 차 안, 노을 | V2 `carDusk` |
+| V9-1 | `carDayCloudyWinter` | 겨울 차 안, 흐린 낮·눈 오는 낮(눈은 덧그림) | V6 `carDayCloudy` |
+| V10-1 | `carDayRainWinter` | 겨울 차 안, 비 오는 낮 | V4 `carDayRain` |
+| V11-1 | `carNightRainWinter` | 겨울 차 안, 비 오는 밤 | `nightClearCar.png` |
+| A1-5 | `specialLimitUpDusk` | 상한가 날, 맑은 노을 퇴근길(노을 속 큰 금빛 달) | 장면 줄이 빠져 평소 노을 골목 |
+| A1-6 | `specialLimitUpWinter` | 상한가 날, 겨울 밤 퇴근길(잎 진 가지) | 지금 큰 달 그림에 겨울 색 |
+| S1-1 | `specialPaydayClear` | 월급날 밤 집, 비 안 오는 날. 눈 오는 날은 창 안에 눈을 덧그린다 | 장면 줄이 빠져 평소 집 |
+
+원화가 오면 `npm run art:v21 -- V7-1 …`로 넣고, 표의 `pending`을 지운 뒤 아래 확인과 캡처를 다시 한다. 원화가 왔는데 `pending`이 남아 있으면 시험이 실패한다.
+
+## 특별 장면의 하늘 (2026-12-26)
+
+- 상한가 퇴근길: 하늘이 밤일 때만 큰 달(`specialLimitUp`)이다. 겨울 밤은 A1-6, 맑은 날 노을은 A1-5(원화가 오기 전에는 평소 노을 골목). 여름 18:00~18:40의 낮 하늘, 흐린 날 노을 끝 전은 평소 골목이다. 차로 퇴근하면 노을은 V2, 밤은 `nightClearCar` 그대로다. 집의 치킨(`specialJackpot`)은 그대로다.
+- 하늘이 맞지 않아 특별 장면 줄이 빠지면 그날은 특별 장면으로 남지 않아 결산 카드 사진도 평소 장면(18:30 퇴근길)이다.
+- 월급날(`specialPayday`, 급여봉투와 도시락, 비 오는 밤 창)은 퇴근길에서 집의 밤으로 옮겼다. 비 오는 밤에는 지금 원화, 비 안 오는 밤은 S1-1, 눈 오는 밤은 S1-1에 창 안 눈. S1-1이 오기 전에는 비 오는 밤에만 나온다. 투룸도 책상만 보이는 컷이라 같은 그림이다. 07:00 월급 알림과 퇴근길은 평소 장면이다. 상한가·큰 손실 같은 다른 때와 겹치면 예전 순서(파산·상한가·반대매매·큰 손실·큰 수익·다시 사기·월급날)를 따른다.
+
+## 덧그림
+
+- 꽃잎·낙엽·비·눈은 장면 캔버스에 그려 HUD 뒤에 깔린다. 골목은 하늘과 골목 전체, 차와 방은 창 자리(`WEATHER_WINDOWS`)에만 그린다. 창 자리를 모르는 실내 특별 장면에는 그리지 않는다.
+- 비가 그려진 원화(L2·L6·L9·L10·`nightRain`, V4·`nightClearCar.png`, 월급날 책상, 받는 중인 V10·V11)에는 비를 덧그리지 않는다. 비 젖은 아침 방은 물방울만 있어 창 안에 빗줄기를 그린다.
+- 눈송이는 기존 눈 색에 바탕 잉크색 그늘 한 칸을 아래·오른쪽에 둔다. 셋 중 하나는 2칸 송이다. L4의 밝은 흐린 하늘에서도 보인다.
+- 연말 꼬마전구는 원화마다 처마 자리(390×844 좌표)를 따로 둔다. L3·L4·L10·L11·L7은 편의점 차양 앞단, `dayAlley`는 조금 아래·오른쪽, L9·`nightRain`은 차양이 위·오른쪽이라 그 자리, 겨울 밤 차 안(V5)은 창밖 집 처마에 작게 건다. 처마를 맞출 수 없는 판(다른 차 안, 받는 중이라 물러난 그림)에는 그리지 않는다.
+
 ## 확인
 
 - `npx vitest run src/ui/skyScenes.test.ts`: 네 계절 × 네 날씨 × 05:00~26:00(10분 간격)에서 걷는 퇴근길·차 안 퇴근길·거리 카드(평소·물린 날)와 원룸·투룸 집(07:30 뒤)이 같은 하늘(낮·노을·밤)인지, 은행잎·연말 특별일, 빠진 원화 목록, 물러나기, 쓰지 않는 `nightRainCar`.
 - `npx vitest run src/engine/streetScene.test.ts src/engine/scenes.test.ts src/ui/sceneRedesign.test.ts src/ui/homeDay.test.ts`: 경계 시각과 특별 장면.
-- `npm run build:chapters` 뒤 `node tests/chapter-upper-limit-day-check.mjs`(상한가 날 비 오는 퇴근길 L6·L9), `node tests/asset-quality-play.mjs`(비 오는 겨울밤 차 창의 빗줄기, 맑은 겨울밤 차 V5).
-- 캡처: [집·걷는 퇴근길·차 안의 낮·노을·밤 390](../../screens/game-2.0/street/sky-390.jpg)(다시 찍기 `node docs/screens/game-2.0/street/sky-capture.mjs`), [검수 기록](../../../handoff/features/v2-1-art-1.md)
+- `npm run build:chapters` 뒤 `node tests/chapter-upper-limit-day-check.mjs`(상한가 날 노을·여름 낮·흐림·밤·겨울·비·자가용 퇴근길과 집), `node tests/asset-quality-play.mjs`(비 오는 겨울밤 차 창은 덧그림 없이 원화의 비, 맑은 겨울밤 차 V5, 눈 오는 밤 차 창의 눈).
+- 캡처: [집·걷는 퇴근길·차 안의 낮·노을·밤 390](../../screens/game-2.0/street/sky-390.jpg), [상한가·월급날·연말·눈 390](../../screens/game-2.0/street/sky-special-390.jpg)(다시 찍기 `node docs/screens/game-2.0/street/sky-capture.mjs`), [검수 기록](../../../handoff/features/v2-1-art-1.md)
 - 원화를 같은 이름으로 다시 받으면 `npm run art:v21 -- L3-1 V1-1`처럼 다시 넣는다. 이 기록과 그림 출처 목록의 해시가 함께 바뀐다. 그 뒤 위 검사와 `npm run test:assets`를 다시 돌린다.

@@ -52,6 +52,11 @@ export interface SceneRule {
   card?: [number, number];
   /** 결산 카드 사진 아래에 날짜 뒤로 쓰는 말. 없으면 날씨에 따라 "비 오는 퇴근길 / 눈 오는 퇴근길 / 퇴근길" */
   cardCap?: string;
+  /**
+   * 이 원화(src/assets/redesign/scenes/<art>.png, 하늘 판 표 src/ui/skyArt.ts)가 들어 있을 때만 고르는 줄. 원화를 받는 동안 그 줄을 건너뛰어
+   * 평소 장면이 나오고, 특별 장면이면 그날을 본 것으로 세지 않는다. 엔진은 그림을 모르니 게임 화면이 그림이 있는 줄만 넘긴다(src/ui/sceneRedesign.ts의 SHOWN_SCENES)
+   */
+  art?: string;
 }
 
 /** 폰 모드 작은 창의 기본 높이 (낮 골목 시안 값) */
@@ -130,12 +135,25 @@ const dayStreetRules = (): SceneRule[] => DAY_STREETS.flatMap(([name, sky, weath
 
 export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
-  // moment가 붙은 줄은 조건 수와 상관없이 그날 늘 먼저 고른다(src/engine/scenes.ts). 퇴근길 둘은 겨울 옷 판이 따로 있어 계절로 가른다
-  // 상한가 날 퇴근길(2.1, 큰 금빛 달과 별똥별이 뜬 맑은 골목)은 맑거나 흐린 날에만 나온다. 비·눈 오는 날은 평소 날씨 골목이 나오고 집에서 치킨으로 이어진다
-  { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'], weather: ['clear', 'cloudy'], card: [14, 106] },
-  { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'], weather: ['clear', 'cloudy'], card: [14, 106] },
-  { scene: 'specialPayday', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['spring', 'summer', 'autumn'], card: [27, 146] },
-  { scene: 'specialPaydayWinter', place: 'commuteHome', label: '퇴근길', moment: ['payday'], season: ['winter'], card: [27, 146] },
+  // moment가 붙은 줄은 조건 수와 상관없이 그날 늘 먼저 고른다(src/engine/scenes.ts). 상한가 밤 골목과 월급날 책상은 겨울 판이 따로 있어 계절로 가른다
+  // 상한가 날 퇴근길은 그 순간의 하늘(sky)에 맞춘다. 밤(노을 끝 뒤)은 큰 금빛 달과 별똥별이 뜬 맑은 골목(겨울은 잎 진 가지 판 A1-6),
+  // 봄·여름·가을 맑은 날의 노을 시각은 노을 속 큰 금빛 달(A1-5, 원화가 있을 때만. 겨울 노을은 퇴근 전에 끝난다). 낮 하늘(여름 18:00~18:40, 흐린 날의 노을 끝 전)과 비·눈 오는 날은 평소 골목이고,
+  // 그날 밤 집의 치킨(specialJackpot)으로 이어진다. 하늘이 맞지 않아 평소 골목이 나온 퇴근길은 상한가 장면을 본 것으로 세지 않는다
+  { scene: 'specialLimitUp', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['spring', 'summer', 'autumn'], weather: ['clear', 'cloudy'], sky: NIGHT, card: [14, 106] },
+  { scene: 'specialLimitUpWinter', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: ['winter'], weather: ['clear', 'cloudy'], sky: NIGHT, card: [14, 106] },
+  { scene: 'specialLimitUpDusk', place: 'commuteHome', label: '퇴근길', moment: ['upperDay'], season: WARM, weather: ['clear'], sky: ['dusk'], art: 'specialLimitUpDusk', card: [14, 106] },
+  // 월급날은 밤의 집 책상(급여봉투와 도시락)이다. 비 오는 밤은 비 젖은 창의 기존 원화, 비 안 오는 밤은 S1-1, 눈 오는 밤은 S1-1 창 안에 눈을 덧그린다(S1-1이 있을 때만).
+  // 07:00 아침 방(그날 아침에 월급이 들어와도)은 평소 장면이다. 투룸은 책상만 보이는 같은 그림이다(대박 날처럼 Two 판을 따로 두지 않는다)
+  ...([
+    ['specialPayday', ['rain'], WARM],
+    ['specialPaydayWinter', ['rain'], ['winter']],
+    ['specialPaydayClear', ['clear', 'cloudy'], WARM, 'specialPaydayClear'],
+    ['specialPaydayClearWinter', ['clear', 'cloudy'], ['winter'], 'specialPaydayClear'],
+    ['specialPaydaySnow', ['snow'], undefined, 'specialPaydayClear'],
+  ] as [string, WeatherId[], SeasonId[] | undefined, string?][]).map(([scene, weather, season, art]): SceneRule => ({
+    scene, place: 'home', moment: ['payday'], weather, ...(season ? { season } : {}), ...(art ? { art } : {}), sky: NIGHT,
+    minutes: [[h(12), h(30)]], card: [27, 146], cardCap: '월급 들어온 밤',
+  })),
   { scene: 'specialBigLoss', place: 'home', moment: ['bigLoss'], card: [27, 162], cardCap: '밤, 천장' },
   // 대박 날(+7%)과 상한가 날의 집은 같은 치킨 그림이다
   { scene: 'specialJackpot', place: 'home', moment: ['bigWin', 'upperDay'], card: [0, 82], cardCap: '치킨 시킨 밤' },

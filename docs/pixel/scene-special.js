@@ -2,7 +2,7 @@
 //   specialLimitUp  상한가 날 (퇴근길): 폰에 상한가가 떴다. 한 손은 폰, 한 손은 불끈 쥔 주먹.
 //   specialBigLoss  크게 물린 날 (밤의 집): 계좌 요약이 잠깐 뜨고 천장을 본다.
 //   specialJackpot  대박 날 (밤의 집): 책상 위에 치킨과 피자를 다 시켰다. 고양이 발이 슬쩍 들어온다.
-//   specialPayday   월급날: 나무 책상 위에 놓인 폰으로 월급과 지출 알림을 보여 준다.
+//   specialPayday   월급날 (밤의 집): 나무 책상 위에 놓인 폰으로 월급과 지출 알림을 보여 준다. 비 안 오는 밤·눈 오는 밤 판(…Clear·…Snow)도 같은 알림이다.
 //   *Winter         퇴근길 둘의 겨울 판: 소매가 흰 롱패딩(kit.js HEROMAP_WINTER와 같은 색)과 초록 니트 소맷단. 집 안 둘은 옷이 같다.
 // 구도 (ART_RULES.md "구도"): 중요한 것 하나(폰 또는 음식)를 화면 가운데에 크게, 배경은 흐린 불빛이나 단색으로 뺀다.
 // 조명을 쓰지 않는다: 색을 그 자리의 빛에 맞춰 직접 고른다(스스로 빛나는 것처럼 L=0으로 찍는다).
@@ -438,11 +438,18 @@
   root.PXScenes = root.PXScenes || {};
   root.PXScenes.specialLimitUp = { w: W, h: H, draw: limitUp };
   root.PXScenes.specialLimitUpWinter = { w: W, h: H, draw: winter(limitUp) };
+  // 맑은 날 노을 시각의 상한가 퇴근길(원화 A1-5). 그림은 원화뿐이고, 결산 카드 사진(src/ui/shareCard.ts)이 이 이름을 찾는다
+  root.PXScenes.specialLimitUpDusk = { w: W, h: H, draw: limitUp };
   root.PXScenes.specialPayday = { w: W, h: H, draw: payday };
   root.PXScenes.specialPaydayWinter = { w: W, h: H, draw: winter(payday) };
+  // 비 안 오는 밤·눈 오는 밤의 월급날 책상(원화 S1-1, src/data/scenes.ts). 같은 책상이라 폰 알림 자리도 같다고 보고, 원화가 오면 자리를 다시 본다
+  root.PXScenes.specialPaydayClear = { w: W, h: H, draw: payday };
+  root.PXScenes.specialPaydayClearWinter = { w: W, h: H, draw: winter(payday) };
+  root.PXScenes.specialPaydaySnow = { w: W, h: H, draw: winter(payday) };
   // 차를 산 사람 (게임이 이름 뒤에 Car를 붙인다. src/ui/App.tsx variantScene): 빨간불 앞 차 안에서 폰을 빼 들었다
   root.PXScenes.specialLimitUpCar = { w: W, h: H, draw: car(limitUp) };
   root.PXScenes.specialLimitUpWinterCar = { w: W, h: H, draw: car(limitUp, true) };
+  root.PXScenes.specialLimitUpDuskCar = { w: W, h: H, draw: car(limitUp) };
   root.PXScenes.specialPaydayCar = { w: W, h: H, draw: car(payday) };
   root.PXScenes.specialPaydayWinterCar = { w: W, h: H, draw: car(payday, true) };
   root.PXScenes.specialBigLoss = { w: W, h: H, draw: bigLoss };

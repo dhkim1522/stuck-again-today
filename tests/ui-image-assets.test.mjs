@@ -160,11 +160,15 @@ test('requires an animated loop and a pixel-identical still', async () => {
   await expect(auditImageAssets(repo, baseline, [])).rejects.toThrow(/first frame must match its still companion/);
 });
 
-// 하늘 판(골목·차 안·겨울 흐린 방, src/ui/skyArt.ts) 원화가 빠지면 게임은 fallback 그림으로 물러난다. 빠진 원화를 목록으로 보여 준다
+// 하늘 판(골목·차 안·겨울 흐린 방·특별한 날, src/ui/skyArt.ts) 원화가 빠지면 게임은 fallback 그림으로 물러난다.
+// 받는 중(pending)인 줄은 목록만 보여 주고, 그 밖의 줄이 빠지거나 원화가 왔는데 pending이 남아 있으면 실패한다
 test('every sky variant in src/ui/skyArt.ts has its scene image', async () => {
   const { existsSync } = await import('node:fs');
-  const { missingSkyArt } = await import('../src/ui/skyArt.ts');
-  const missing = missingSkyArt(file => existsSync(join(root, 'src/assets/redesign/scenes', `${file}.png`)));
-  if (missing.length) console.warn(`빠진 하늘 판 원화 ${missing.length}장: ${missing.map(row => `${row.original} → ${row.file ?? row.asset}.png (지금은 ${row.fallback})`).join(', ')}`);
-  expect(missing.map(row => row.original)).toEqual([]);
+  const { arrivedSkyArt, missingSkyArt } = await import('../src/ui/skyArt.ts');
+  const has = file => existsSync(join(root, 'src/assets/redesign/scenes', `${file}.png`));
+  const missing = missingSkyArt(has);
+  const pending = missing.filter(row => row.pending);
+  if (pending.length) console.warn(`받는 중인 하늘 판 원화 ${pending.length}장: ${pending.map(row => `${row.original} → ${row.file ?? row.asset}.png (지금은 ${row.fallback})`).join(', ')}`);
+  expect(missing.filter(row => !row.pending).map(row => row.original)).toEqual([]);
+  expect(arrivedSkyArt(has).map(row => row.original)).toEqual([]);
 });

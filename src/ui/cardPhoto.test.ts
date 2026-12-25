@@ -28,7 +28,7 @@ describe('결산 카드의 붙인 사진', () => {
   it('차 안 퇴근길(이름 끝 Car)은 붙이기 전 줄에 card가 없으면 CARD_CAR, 있으면 그 값', () => {
     expect(P.cardCrop('nightClearCar')).toEqual(CARD_CAR);
     expect(P.cardCrop('nightRainWinterBadCar')).toEqual(CARD_CAR);
-    expect(P.cardCrop('specialPaydayWinterCar')).toEqual([27, 146]);
+    expect(P.cardCrop('specialLimitUpDuskCar')).toEqual([14, 106]);
   });
 
   it('가진 종목도 특별 장면도 없으면 그날 저녁의 퇴근길 장면', () => {
@@ -92,5 +92,81 @@ describe('결산 카드의 붙인 사진', () => {
     const keys = Object.keys(g.momentShots!).map(Number);
     expect(keys.length).toBe(30);
     expect(Math.min(...keys)).toBe(1010);
+  });
+});
+
+describe('상한가 날 하늘에 맞춘 특별 장면과 결산 사진', async () => {
+  const { pickScene } = await import('../engine/scenes.ts');
+  const { SHOWN_SCENES } = await import('./sceneRedesign.ts');
+  const { todayConditions } = await import('../engine/conditions.ts');
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 7, 10, 0));
+  const g = G.start('물개');
+  sync(g.account, G.world, { day: g.clock.game.day + 3, minute: 23 * 60 });
+  // 봄의 평일 40일 (그날 결산은 첫 결산을 날짜만 바꿔 쓴다)
+  const base = g.account.days[0]!;
+  const days = Array.from({ length: 400 }, (_, i) => base.day + i)
+    .map((day) => ({ day, c: todayConditions(G.world, { day, minute: 21 * 60 }, { account: { today: 0, recent: 0 }, playerStartDay: g.account.startDay }) }))
+    .filter(({ c }) => c.season === 'spring' && c.weekday >= 1 && c.weekday <= 5)
+    .slice(0, 40)
+    .map(({ day, c }) => ({ ...base, day, date: c.date }));
+  /** 게임(App.tsx)처럼 그 시각에 고른 줄이 특별 장면일 때만 그날의 사진으로 남긴다 */
+  const show = (day: number, minute: number, moment: 'upperDay' | 'payday') => {
+    const c = todayConditions(G.world, { day, minute }, { account: { today: 0.3, recent: 0.3 }, playerStartDay: g.account.startDay });
+    const rule = pickScene(c, SHOWN_SCENES, {}, moment);
+    if (rule?.moment) M.markMoment(g, moment, day, { scene: rule.scene });
+    return { weather: c.weather, rule };
+  };
+
+  it('봄 맑은 날 노을 시각(18:12)은 노을 판이 오기 전까지 평소 노을 골목이고, 결산 사진도 평소 퇴근길이다', () => {
+    let tried = 0;
+    for (const rec of days) {
+      g.momentShots = {};
+      const { weather, rule } = show(rec.day, 18 * 60 + 12, 'upperDay');
+      if (weather !== 'clear') continue;
+      expect(rule?.moment, rec.date).toBeUndefined();
+      expect(rule?.scene, rec.date).toMatch(/^duskAlley/);
+      const p = P.cardPhoto(g, { ...rec, holdings: [] });
+      expect(p.scene, rec.date).not.toMatch(/^special/);
+      expect(p.cap).toBe('퇴근길');
+      tried++;
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+
+  it('노을이 끝난 밤(18:52)이면 큰 달 골목이 그날의 결산 사진이 된다. 비 오는 날은 평소 비 골목과 비 오는 퇴근길', () => {
+    const seen = new Set<string>();
+    for (const rec of days) {
+      g.momentShots = {};
+      const { weather, rule } = show(rec.day, 18 * 60 + 52, 'upperDay');
+      const p = P.cardPhoto(g, { ...rec, holdings: [] });
+      if (weather === 'clear' || weather === 'cloudy') {
+        expect(rule?.scene, rec.date).toBe('specialLimitUp');
+        expect(p, rec.date).toMatchObject({ scene: 'specialLimitUp', x: 14, y: 106 });
+      } else {
+        expect(rule?.moment, rec.date).toBeUndefined();
+        expect(p.scene, rec.date).not.toMatch(/^special/);
+        if (weather === 'rain') expect(p.cap).toBe('비 오는 퇴근길');
+      }
+      seen.add(weather === 'cloudy' ? 'clear' : weather);
+    }
+    expect(seen.has('clear')).toBe(true);
+  });
+
+  it('월급날은 집의 비 오는 밤에만 책상 그림이 사진이 되고 설명은 월급 들어온 밤이다 (07:00·퇴근길에는 남기지 않는다)', () => {
+    let rainy = 0;
+    for (const rec of days) {
+      g.momentShots = {};
+      show(rec.day, 7 * 60, 'payday');
+      show(rec.day, 18 * 60 + 20, 'payday');
+      expect(g.momentShots[rec.day], rec.date).toBeUndefined();
+      const { weather } = show(rec.day, 21 * 60, 'payday');
+      const p = P.cardPhoto(g, { ...rec, holdings: [] });
+      if (weather === 'rain') {
+        expect(p, rec.date).toMatchObject({ scene: 'specialPayday', x: 27, y: 146, cap: '월급 들어온 밤' });
+        rainy++;
+      } else expect(p.scene, rec.date).not.toMatch(/^special/);
+    }
+    expect(rainy).toBeGreaterThan(0);
   });
 });

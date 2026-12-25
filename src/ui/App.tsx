@@ -82,7 +82,7 @@ import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './new
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
-import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
+import { canWrite, hasVariantArt, paintPixelScene, preparePixelDesign, PXScenes, SHOWN_SCENES, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
@@ -623,7 +623,7 @@ function devShot(game: Game): void {
     if (!m) continue;
     const variants = sceneVariants(a);
     const cond = conditionsFor(a, game.world, tt);
-    const rule = pickScene(cond, undefined, variants, m);
+    const rule = pickScene(cond, SHOWN_SCENES, variants, m);
     if (!rule?.moment) continue;
     const tail = cond.place === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : variants.commute === 'car' ? 'Car' : '';
     const scene = tail && PXScenes[`${rule.scene}${tail}`] ? `${rule.scene}${tail}` : rule.scene;
@@ -1506,7 +1506,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const moment = specialMoment(game, t);
   // 선택 연출 동안은 frame에서 출발 장면을 유지한다.
   const variants = sceneVariants(game.account);
-  const rule = pickScene(cond, undefined, variants, moment);
+  const rule = pickScene(cond, SHOWN_SCENES, variants, moment);
   // 특별 장면이 실제로 나오면 그날부터 쉬는 날을 센다
   // 그날 처음 나온 특별 장면의 그림과 소품에 표시한 값은 결산 카드의 사진으로 남겨 둔다
   // 다음 소식까지 감는 동안 지나간 특별 장면은 보지 않았으니 남기지 않는다
@@ -1536,7 +1536,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   // 차 안 판과 특별 장면, 18:35~18:50의 편의점은 쓰지 않는다
   const storyPlace = storyOpen ? openedStory?.place : undefined;
   const sceneAfter = (c: TodayConditions) =>
-    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, undefined, variants, moment)?.scene ?? 'homeNight', c.place);
+    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, SHOWN_SCENES, variants, moment)?.scene ?? 'homeNight', c.place);
   const sceneName = sceneAfter(cond);
   // 노을·아침 골목처럼 시각으로 바뀌는 배경은 20분 앞의 장면을 미리 받아 둔다. 바뀌는 순간 그림이 아직 없으면 이전 그림을 그대로 둔다(drawPixelDesign의 'loading')
   const soonScene = sceneAfter({ ...cond, minute: cond.minute + 20 });

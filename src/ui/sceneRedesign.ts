@@ -1,6 +1,7 @@
 // 게임의 장면 이름을 1인칭 배경에 연결한다.
 // 골목은 195×422 게임 캔버스에 찍히는 픽셀을 WebP로 저장했다. PNG는 편집 원본이다.
 // nightRainCar.png는 차 실내가 다른 차라 쓰지 않는다(비 오는 밤 차 안은 같은 차의 nightClearCar.png 원화, 아래 carNightRain)
+import { SCENES } from '../data/scenes.ts';
 import { SKY_ART, resolveSkyAsset, skyArtFor } from './skyArt.ts';
 
 const sources = import.meta.glob([
@@ -23,7 +24,8 @@ if (rainyNightCar) sceneImages.set('carNightRain', rainyNightCar);
 export const clearNightCarImage = import.meta.env.BASE_URL + 'assets/designated-driver-night-clear.webp';
 sceneImages.set('nightClearCar', clearNightCarImage);
 
-// 상한가 날 퇴근길은 맑거나 흐린 날에만 나온다(src/data/scenes.ts). 겨울은 같은 원화에 색만 덧입히고, 차 안은 맑은 날 차 안 그림이다.
+// 상한가 날 퇴근길은 맑거나 흐린 날의 밤 하늘에만 나온다(src/data/scenes.ts, 노을 판과 겨울밤 판은 src/ui/skyArt.ts).
+// 겨울밤 판 원화(A1-6)가 없으면 같은 달 그림에 색만 덧입히고, 밤 차 안은 맑은 밤 차 안 그림이다. 월급날 Car 판은 집으로 옮겨 이제 고르지 않는다.
 const SCENE_FAMILIES: [RegExp, string][] = [
   [/^special(?:LimitUp|Payday).*Car$/, 'nightClearCar'],
   [/^specialLimitUp/, 'specialLimitUp'],
@@ -79,6 +81,12 @@ export function pixelDesignAsset(scene: string): string | undefined {
   return undefined;
 }
 
+/**
+ * 게임 화면이 고르는 장면 목록: 원화를 받는 중인 줄(src/data/scenes.ts의 art)은 그 원화가 들어올 때까지 뺀다.
+ * 그래서 상한가 노을 판(A1-5)·비 안 오는 월급날(S1-1)이 없는 동안은 평소 장면이 나오고, 특별 장면도 본 것으로 세지 않는다
+ */
+export const SHOWN_SCENES = SCENES.filter((rule) => !rule.art || sceneImages.has(rule.art));
+
 /** 원화가 겨울 창밖으로 그려진 에셋. 겨울 이름이어도 푸른 빛을 덧입히지 않는다 */
 function winterArt(asset: string): boolean {
   return asset.startsWith('homeDayWinter') || SKY_ART.some(item => item.asset === asset && item.winter);
@@ -120,9 +128,9 @@ export async function preparePixelDesign(scene: string): Promise<void> {
   if (asset) await loadPicture(sceneImages.get(asset)!).ready;
 }
 
-// 월급날 책상의 알림과 크게 물린 날의 짧은 계좌 요약만 전경으로 그린다.
+// 월급날 책상의 알림과 크게 물린 날의 짧은 계좌 요약만 전경으로 그린다. 월급날은 비 오는 밤·비 안 오는 밤·눈 오는 밤 책상(원룸·투룸 같은 그림) 모두다
 export function hasPixelForeground(scene: string, opt: unknown): boolean {
-  if (scene === 'specialPayday' || scene === 'specialPaydayWinter') return true;
+  if (/^specialPayday/.test(scene) && !scene.endsWith('Car')) return true;
   return scene === 'specialBigLoss' && opt != null && typeof opt === 'object' && 'lossSummary' in opt && opt.lossSummary === true;
 }
 
@@ -202,28 +210,75 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   carDusk: CAR_GLASS,
   carNight: CAR_GLASS,
   carNightWinter: CAR_GLASS,
+  // 겨울 차 안(V7~V11)도 같은 차다. 원화가 들어오면 앞유리 자리를 다시 본다
+  carDayWinter: CAR_GLASS,
+  carDuskWinter: CAR_GLASS,
+  carDayCloudyWinter: CAR_GLASS,
+  carDayRainWinter: CAR_GLASS,
+  carNightRainWinter: CAR_GLASS,
   // 겨울의 흐린 방(2.1 그림 D13·D14)도 같은 방, 같은 창이다
   homeDayCloudyWinter: ONE_ROOM_GLASS,
   homeDayCloudyWinterTwo: TWO_ROOM_GLASS,
 };
 
+/**
+ * 빗줄기·물웅덩이가 이미 그려진 원화. 비 덧그림을 얹으면 두 겹이 되어 뺀다(아침 방의 비 젖은 창은 물방울만 있어 창 안에 빗줄기를 덧그린다).
+ * 겨울 비 차 안(V10·V11)은 V4·nightClearCar.png처럼 앞유리에 비가 그려진다고 보고 넣어 두었다. 원화가 오면 다시 본다
+ */
+const RAIN_DRAWN = new Set(['morningAlleyRain', 'dayAlleyRain', 'dayAlleyRainWinter', 'nightRain', 'nightRainWinter',
+  'carDayRain', 'carNightRain', 'carDayRainWinter', 'carNightRainWinter', 'specialPayday']);
+
+/**
+ * 연말(이름에 Xmas) 꼬마전구를 거는 처마: 원화마다 390×844 좌표의 [시작 x, y, 끝 x, y, 전구 수, 전구 크기(칸)].
+ * 골목(L3·L4·L7·L9~L11과 dayAlley·nightRain)은 편의점 차양 앞단, 겨울밤 차 안(V5)은 창밖 집의 처마다.
+ * 이 표에 없는 원화(원화를 받는 중인 겨울 차 안이 물러난 여름 차 안 등)에는 그리지 않는다
+ */
+type Eave = readonly [x1: number, y1: number, x2: number, y2: number, count: number, size: number];
+const AWNING: readonly Eave[] = [[29, 414, 188, 438, 18, 2]];
+const XMAS_EAVES: Record<string, readonly Eave[]> = {
+  dayAlleyWinter: AWNING,
+  dayAlleyCloudyWinter: AWNING,
+  dayAlleyRainWinter: AWNING,
+  duskAlleyWinter: AWNING,
+  nightWinter: AWNING,
+  dayAlley: [[33, 416, 191, 438, 18, 2]],
+  // 비 오는 밤 골목(L9, nightRain)은 차양이 조금 위·오른쪽이다
+  nightRainWinter: [[59, 391, 196, 410, 16, 2]],
+  nightRain: [[59, 391, 196, 410, 16, 2]],
+  carNightWinter: [[59, 283, 87, 294, 5, 1]],
+};
+
+function drawXmas(g: CanvasRenderingContext2D, asset: string, t: number): void {
+  const eaves = XMAS_EAVES[asset];
+  if (!eaves) return;
+  const scaleX = g.canvas.width / 390;
+  const scaleY = g.canvas.height / 844;
+  const colors = ['#f7bf6a', '#dc8d7d', '#91c0a6'];
+  let n = 0;
+  for (const [x1, y1, x2, y2, count, size] of eaves) {
+    for (let i = 0; i < count; i++, n++) {
+      const u = count > 1 ? i / (count - 1) : 0;
+      // 전구 줄은 세 칸마다 살짝 늘어진다
+      const sag = Math.abs(Math.sin(i * Math.PI / 3)) * 3;
+      g.globalAlpha = 0.55 + 0.45 * Math.sin(t * 1.9 + n * 2.1) ** 2;
+      g.fillStyle = colors[n % colors.length]!;
+      g.fillRect(Math.round((x1 + (x2 - x1) * u) * scaleX), Math.round((y1 + (y2 - y1) * u + sag) * scaleY), size, size);
+    }
+  }
+  g.globalAlpha = 1;
+}
+
 function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, t: number): void {
   const snow = /Snow/.test(scene);
-  const rain = /Rain/.test(scene);
-  const petals = /Spring/.test(scene) && !rain;
+  const rain = /Rain/.test(scene) && !RAIN_DRAWN.has(asset);
+  const petals = /Spring/.test(scene) && !/Rain/.test(scene);
   const leaves = /Autumn/.test(scene);
-  if (/Xmas/.test(scene) && !scene.endsWith('Car')) {
-    const colors = ['#f7bf6a', '#dc8d7d', '#91c0a6'];
-    for (let i = 0; i < 18; i++) {
-      g.globalAlpha = 0.55 + 0.45 * Math.sin(t * 1.9 + i * 2.1) ** 2;
-      g.fillStyle = colors[i % colors.length]!;
-      g.fillRect(3 + i * 5, 211 + Math.round(Math.sin(i / 3) * 2), 2, 2);
-    }
-    g.globalAlpha = 1;
-  }
+  if (/Xmas/.test(scene)) drawXmas(g, asset, t);
   if (!snow && !rain && !petals && !leaves) return;
   const { width: w, height: h } = g.canvas;
   const windows = WEATHER_WINDOWS[asset];
+  // 하늘이 보이는 창 자리를 모르는 실내 특별 장면(월급날 책상 등)에는 날씨를 덧그리지 않는다. 창이 없는 골목은 화면 전체다
+  if (!windows && /^special/.test(asset)) return;
   let bottom = h;
   if (windows) {
     const scaleX = w / 390;
@@ -243,14 +298,23 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
     g.clip();
     bottom = Math.ceil(bottom * scaleY);
   }
-  g.fillStyle = snow ? '#e2ecff9e' : rain ? '#b9d6f859' : petals ? '#fec3db9e' : '#e2b479a8';
   const count = rain ? 112 : snow ? 64 : 26;
   for (let i = 0; i < count; i++) {
     const speed = rain ? 91 + i % 7 * 6 : 9 + i % 5 * 3;
     const y = Math.floor((i * 71 + t * speed) % bottom);
     const sway = rain ? -y / 7 : Math.sin(t + i) * 6;
     const x = Math.floor((i * 41 + sway + w) % w);
-    g.fillRect(x, y, 1 + (snow && i % 5 === 0 ? 1 : 0), rain ? 4 : 1);
+    if (snow) {
+      // 눈송이는 아래·오른쪽에 바탕색 그늘 한 칸을 둬 흐린 겨울 낮(L4)의 밝은 하늘에서도 보이게 한다. 셋 중 하나는 2칸 송이
+      const size = i % 3 === 0 ? 2 : 1;
+      g.fillStyle = '#191f3140';
+      g.fillRect(x + 1, y + 1, size, size);
+      g.fillStyle = '#e2ecffd9';
+      g.fillRect(x, y, size, size);
+      continue;
+    }
+    g.fillStyle = rain ? '#b9d6f859' : petals ? '#fec3db9e' : '#e2b479a8';
+    g.fillRect(x, y, 1, rain ? 4 : 1);
     if (rain && i % 3 === 0) g.fillRect(x - 1, y + 4, 1, 2);
   }
   if (windows) g.restore();

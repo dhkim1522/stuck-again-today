@@ -55,10 +55,13 @@ describe('장면 고르기', () => {
     expect(pickScene(cond(18 * 60 + 30, { account: 'stuck' }))?.scene).toBe('duskAlleyBad');
   });
   it('특별 장면 줄은 조건 수와 상관없이 늘 먼저다', () => {
-    // 비 오고 물린 겨울 밤(조건 셋)이어도 월급날 특별 장면(moment + 계절)이 나온다
-    const c = cond(18 * 60 + 30, { season: 'winter', weather: 'rain', account: 'stuck' });
-    expect(pickScene(c)?.scene).toBe('nightRainWinterBad');
-    expect(pickScene(c, undefined, {}, 'payday')?.scene).toBe('specialPaydayWinter');
+    // 비 오고 물린 겨울 퇴근길(조건 셋)이어도 상한가 날 특별 장면(moment + 계절)이 나온다
+    const c = cond(18 * 60 + 30, { season: 'winter', weather: 'cloudy', account: 'stuck' });
+    expect(pickScene(c)?.scene).toBe('nightWinterBad');
+    expect(pickScene(c, undefined, {}, 'upperDay')?.scene).toBe('specialLimitUpWinter');
+    // 비 오는 겨울밤 집도 월급날 책상이 먼저다 (src/data/scenes.ts, 월급날은 집의 밤에 나온다)
+    const home = cond(21 * 60, { season: 'winter', weather: 'rain', account: 'stuck' });
+    expect(pickScene(home, undefined, {}, 'payday')?.scene).toBe('specialPaydayWinter');
     const rules = [
       { scene: 'busy', place: 'home' as const, minutes: [[0, 2000]] as [number, number][], weather: ['clear' as const], account: ['normal' as const] },
       { scene: 'loss', place: 'home' as const, moment: ['bigLoss' as const] },

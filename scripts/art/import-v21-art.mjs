@@ -44,6 +44,11 @@ export const JOBS = [
   sky('V1-1', 'carNight'), sky('V2-1', 'carDusk'), sky('V3-1', 'carDay'), sky('V4-1', 'carDayRain'), sky('V5-1', 'carNightWinter'),
   sky('V6-1', 'carDayCloudy'),
   sky('D13-1', 'homeDayCloudyWinter', 'home'), sky('D14-1', 'homeDayCloudyWinterTwo', 'home'),
+  // 받는 중인 원화(skyArt.ts의 pending 줄): 겨울 차 안 V7~V11, 상한가 노을·겨울밤 A1-5·A1-6, 비 안 오는 월급날 책상 S1-1.
+  // 넣은 뒤 그 줄의 pending을 지운다(남아 있으면 test:assets가 실패한다)
+  sky('V7-1', 'carDayWinter'), sky('V8-1', 'carDuskWinter'), sky('V9-1', 'carDayCloudyWinter'), sky('V10-1', 'carDayRainWinter'),
+  sky('V11-1', 'carNightRainWinter'),
+  sky('A1-5', 'specialLimitUpDusk'), sky('A1-6', 'specialLimitUpWinter'), sky('S1-1', 'specialPaydayClear'),
   // 겨울 아침 휴대폰(N1-3), 고지서 아침 책상(N3-4 봄·여름·가을, N3-5 겨울). 백지였던 N3-2(lifeBillsMorning)는 쓰지 않지만 지우지 않는다
   redo(card('N1-3', 'lifeMessagesMorningWinter', 'phone')), redo(card('N3-4', 'lifeBillsMorningWarm', 'phone')), redo(card('N3-5', 'lifeBillsMorningWinter', 'phone')),
   { src: 'B4-1', group: 'race', asset: 'src/assets/weekend/racecourse-winter.webp', size: [390, 845], format: 'webp', quality: 86 },
@@ -58,7 +63,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const entries = JSON.parse(readFileSync(join(root, 'tests/fixtures/art/provenance.json'), 'utf8'));
   const records = readdirSync(join(root, 'docs/art/v2-1')).filter(name => name.endsWith('.md')).map(name => `docs/art/v2-1/${name}`);
   for (const job of JOBS.filter(job => !only.length || only.includes(job.src))) {
-    const input = readFileSync(join(root, 'art-inbox', job.dir ?? '', `${job.src}.png`));
+    const from = join(root, 'art-inbox', job.dir ?? '', `${job.src}.png`);
+    // 이름 없이 모두 넣을 때는 아직 오지 않은 원화를 건너뛴다(이름을 준 원화가 없으면 읽기 오류로 멈춘다)
+    if (!only.length && !existsSync(from)) {
+      console.log(`${job.src}\t원화가 아직 없어 건너뜀 (${job.asset})`);
+      continue;
+    }
+    const input = readFileSync(from);
     let image = sharp(input);
     if (job.size) image = image.resize(job.size[0], job.size[1], { fit: 'cover', position: 'centre', kernel: 'lanczos3' });
     image = image.removeAlpha();

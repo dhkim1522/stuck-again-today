@@ -5,7 +5,7 @@ import type { NewsItem } from '../../engine/events.ts';
 import { chapterDelisting } from '../../engine/delisting.ts';
 import { pinPath } from '../../engine/proofRoomEvents.ts';
 import { chapterFingerprint, fingerprintRunSeed } from '../../tools/market-fingerprint.ts';
-import { EVENTS, type EventStage, type EventTemplate } from '../events.ts';
+import { EVENTS, PUMP_EVENT, type EventStage, type EventTemplate } from '../events.ts';
 import { lifeMarketSeriesEvents, proofRoomEvent, proofRoomEventOf, seededLifeMarketsV3 } from '../lifeMarkets.ts';
 import { HOLIDAYS } from '../holidays.ts';
 import { TIME } from '../time.ts';
@@ -13,7 +13,7 @@ import { PEOPLE } from '../people.ts';
 import { STOCKS } from '../stocks.ts';
 import { LIFE_V3_CLUES, LIFE_V3_COPY, PROOF_ROOM_COPY, PROOF_ROOM_SUPPLIER } from './copy.ts';
 import { PROOF_ROOM_ID, PROOF_ROOM_RULES } from './proofRoom.ts';
-import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf } from './rules.ts';
+import { LIFE_V3_EVENT_SETS, LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS, LIFE_V3_REST, LIFE_V3_REST_STAGES, LIFE_V3_YEARS, buildLifeV3Events, lifeV3EventsFor, lifeV3Structure, lifeV3YearOf } from './rules.ts';
 
 const ALL = LIFE_V3_EVENTS;
 const setsById = LIFE_V3_EVENT_SETS.map(set => new Map(set.map(tpl => [tpl.id, tpl])));
@@ -165,6 +165,35 @@ describe('life-v3 시세', () => {
     const [chapter] = seededLifeMarketsV3(fingerprintRunSeed(0));
     expect(chapter!.seed.startsWith('life-v3:')).toBe(true);
     expect(chapter!.dataVersion.startsWith('life-v3-')).toBe(true);
+  });
+});
+
+describe('꺾인 종목 쉬기', () => {
+  it('v3에서만 꺾이는 단계와 며칠 하한가가 이어지는 단계에 쉬는 날이 있다', () => {
+    for (const tpl of EVENTS) for (const stage of Object.values(tpl.stages)) expect(stage.rest, tpl.id).toBeUndefined();
+    for (const set of LIFE_V3_EVENT_SETS) for (const tpl of set) for (const [name, stage] of Object.entries(tpl.stages)) {
+      const want = (LIFE_V3_REST as Record<string, number>)[name] ?? LIFE_V3_REST_STAGES[tpl.id + ':' + name];
+      expect(stage.rest, tpl.id + ':' + name).toBe(want);
+    }
+  });
+
+  it('실제 판에서 쉬는 동안 그 종목에 새 기업 이야기가 시작되지 않는다', () => {
+    let rests = 0;
+    for (const { world, news } of SAMPLE) {
+      const at = (item: NewsItem) => world.calendar.indexOf(item.date) * 2000 + item.minute;
+      const starts = new Map<string, NewsItem>();
+      // 세력 소식은 그날 실제로 오른 시세를 보고 엔진이 붙이는 설명이라(값을 움직이지 않는다) 쉬는 날에도 붙는다
+      for (const item of news) if (item.story && item.template !== PUMP_EVENT.id && !starts.has(item.story)) starts.set(item.story, item);
+      for (const item of news) {
+        const rest = item.stock && ((LIFE_V3_REST as Record<string, number>)[item.stage] ?? LIFE_V3_REST_STAGES[item.template + ':' + item.stage]);
+        if (!rest) continue;
+        rests++;
+        const until = (world.calendar.indexOf(item.date) + rest) * 2000;
+        const crowd = [...starts.values()].filter(x => x.stock === item.stock && x.layer === 'company' && x.story !== item.story && at(x) > at(item) && at(x) < until);
+        expect(crowd.map(x => `${item.date} ${item.template}:${item.stage} → ${x.date} ${x.template}`), item.stock).toEqual([]);
+      }
+    }
+    expect(rests).toBeGreaterThan(50);
   });
 });
 

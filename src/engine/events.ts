@@ -342,6 +342,11 @@ export function createEventSource(
           ...(affected && { impact: affected }),
         });
 
+        // 꺾인 종목은 되돌림이 끝날 때까지 새 기업 이야기를 받지 않는다 (life-v3의 rest. 다른 판에는 없어 그대로다)
+        if (stage.rest && story.stock) {
+          const key = `${story.stock}|*`;
+          state.cooldown[key] = Math.max(state.cooldown[key] ?? 0, ctx.day + stage.rest);
+        }
         story.lastTag = stage.tag;
         if (!nextKey || !tpl.stages[nextKey]) return null;
         const next = tpl.stages[nextKey]!;
@@ -389,7 +394,7 @@ export function createEventSource(
                 t.solo && busy.some((s) => groupOf(s.template) === (t.group ?? t.id))
                   ? []
                   : ctx.stocks.filter((s) => !holders.has(s.id) && !reservedForDelisting?.(ctx.day, s.id) &&
-                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && fitsPick(t, s));
+                    !(`${s.id}|${t.group ?? t.id}` in state.cooldown) && !(`${s.id}|*` in state.cooldown) && fitsPick(t, s));
               // 맞는 종목이 모두 쉬는 중이면 그날 소식을 버리지 않고 다른 이벤트를 다시 뽑는다 (8번까지).
               // 다시 뽑은 이벤트도 그 이벤트의 조건으로 고른 종목에만 붙는다(tpl과 eligible이 늘 함께 바뀐다)
               let eligible = eligibleFor(tpl);

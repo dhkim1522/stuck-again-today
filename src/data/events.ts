@@ -90,6 +90,8 @@ export interface EventStage {
   eras?: { since: string; versions: { title: string; body: string }[] }[];
   /** life-v3: 장 첫날 예약한 이야기의 첫 단계는 next 대신 이 갈래를 쓴다. 그날 바로 끝나는 갈래를 뺀다 */
   fixedNext?: { to: string; p: number; since?: string }[];
+  /** life-v3: 이 단계가 나오면 그 종목에 새 기업 이야기가 이 거래일 수만큼 붙지 않는다. 꺾인 뒤 되돌림 중에 새 호재가 끼지 않게 한다 */
+  rest?: number;
 }
 
 export interface EventTemplate {

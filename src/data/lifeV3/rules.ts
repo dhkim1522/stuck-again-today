@@ -127,6 +127,15 @@ function outcomeSign(stage: EventStage): number {
   return Math.sign(stage.impact ?? stage.shock ?? 0);
 }
 
+/** 꺾인 종목이 새 기업 이야기를 받지 않는 거래일 수(그 기사를 낸 날부터).
+ *  꺾인 뒤 종가 -15% 이하가 이어지는 날: v3-top 사흘, v3-break·v3-fade 하루 (handoff/features/market-v3.md 「꺾인 종목 쉬기」) */
+export const LIFE_V3_REST = { 'v3-top': 4, 'v3-break': 2, 'v3-fade': 2 } as const;
+/** 원래 사건 중 며칠 하한가가 이어지는 단계. 같은 방식으로 v3에서만 쉬게 한다(events.ts는 그대로).
+ *  기사를 낸 날부터 -15% 이하가 끝나는 날까지: 대박 연재 붕괴 최대 8일, 반쪽 최대 5일, 대주주 매각은 대개 이튿날 하루 */
+export const LIFE_V3_REST_STAGES: Readonly<Record<string, number>> = {
+  'saga-cure:bust': 8, 'saga-stone:bust': 8, 'saga-cure:half': 5, 'saga-stone:half': 5, 'block-sale:announce': 2,
+};
+
 /** 나이별 글이 시작하는 날. 각 장은 그해 1월에 시작해 이듬해 1월에 끝나서, 한 장의 이야기는 모두 한 나이의 글을 쓴다 */
 export const AGE_SINCE: Record<EraAge, string> = { 35: '2032-01-01', 45: '2042-01-01', 55: '2052-01-01', 67: '2064-01-01' };
 
@@ -218,6 +227,15 @@ function withLifeV3Copy(tpl: EventTemplate): EventTemplate {
   return changed ? { ...tpl, stages } : tpl;
 }
 
+/** LIFE_V3_REST_STAGES의 단계에 쉬는 날을 붙인 새 사건. 해당 단계가 없으면 그대로 돌려준다 */
+function withLifeV3Rest(tpl: EventTemplate): EventTemplate {
+  const names = Object.keys(tpl.stages).filter(name => LIFE_V3_REST_STAGES[tpl.id + ':' + name]);
+  if (!names.length) return tpl;
+  const stages = { ...tpl.stages };
+  for (const name of names) stages[name] = { ...stages[name]!, rest: LIFE_V3_REST_STAGES[tpl.id + ':' + name] };
+  return { ...tpl, stages };
+}
+
 /** 단서 글 묶음. 나이별 단서가 있으면 그 장부터 다섯 묶음을 모두 그 나이의 글로 바꾼다 */
 function clueSet(set: ClueSet): { lines: string[]; eras?: { since: string; lines: string[] }[] } {
   const eras = LIFE_V3_ERA_CLUES.map(era => ({ since: AGE_SINCE[era.age], lines: era.lines[set] }));
@@ -282,7 +300,7 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
     // 이어질지 꺾일지는 다음 기사가 나와야 안다. 꺾이는 기사는 이어지는 기사와 같은 날짜 폭에 나온다
     ...r.fade && { 'v3-fade': {
       tag: '후속 보도', ...copy('v3-fade'),
-      after: [1, 1], unwind: true, impact: r.fade.impact, shock: r.fade.shock,
+      after: [1, 1], unwind: true, impact: r.fade.impact, shock: r.fade.shock, rest: LIFE_V3_REST['v3-fade'],
     } satisfies EventStage },
     'v3-run': {
       tag: '후속 보도', ...copy('v3-run'),
@@ -291,7 +309,7 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
     },
     ...r.break && { 'v3-break': {
       tag: '후속 보도', ...copy('v3-break'),
-      after: [1, 2], unwind: true, impact: r.break.impact, shock: r.break.shock,
+      after: [1, 2], unwind: true, impact: r.break.impact, shock: r.break.shock, rest: LIFE_V3_REST['v3-break'],
     } satisfies EventStage },
     'v3-run2': {
       tag: '후속 보도', ...copy('v3-run2'),
@@ -299,7 +317,7 @@ function rewrite(tpl: EventTemplate, r: LifeV3Rules): EventTemplate {
     },
     'v3-top': {
       tag: '후속 보도', ...copy('v3-top'),
-      after: [1, 3], unwind: true, shock: r.big.topShock,
+      after: [1, 3], unwind: true, shock: r.big.topShock, rest: LIFE_V3_REST['v3-top'],
     },
   };
   // 이미 있는 사건이 v3 단계를 갖고 있으면 덮어쓰지 않는다.
@@ -336,7 +354,7 @@ function badRumor({ id, name, pick, target }: typeof BAD_RUMORS[number], r: Life
 
 /** 규칙 하나로 만든 v3 사건 목록. 기존 사건에도 나이별 글을 붙인다 */
 export function buildLifeV3Events(r: LifeV3Rules): EventTemplate[] {
-  return [...EVENTS.map(tpl => withLifeV3Copy(rewritesRumor(tpl) ? rewrite(tpl, r) : tpl)), ...BAD_RUMORS.map(b => badRumor(b, r))];
+  return [...EVENTS.map(tpl => withLifeV3Rest(withLifeV3Copy(rewritesRumor(tpl) ? rewrite(tpl, r) : tpl))), ...BAD_RUMORS.map(b => badRumor(b, r))];
 }
 
 /** 해마다 쓸 사건 목록. LIFE_V3_YEARS와 순서가 같다 */

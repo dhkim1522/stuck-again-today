@@ -6,18 +6,21 @@
 // - 그날만의 카드(always)가 아니면 한 나이에 한 번이고, 그 인생에서 아직 안 나온 카드를 먼저 뽑는다(1회차 재주행 가4).
 // - 같은 나이 안의 뒤 카드(span:'chapter')는 앞 카드를 직접 고른 날부터 정해진 거래일 사이에만 뜨고,
 //   그 사이의 카드 날에는 다른 카드보다 먼저 뜬다. 앞 카드는 그 나이에 뒤 카드가 뜰 거래일이 남을 때만 뽑는다.
+// - 한 해에 고르게 띄운다(#50). 묶음(5거래일)마다 남은 카드와 남은 기간을 견주어 이번 묶음에 띄울지 정하고
+//   (newStoryBlockOpens), 날씨·특별한 날 카드와 달·계절이 곧 끝나는 카드를 먼저 뽑는다(pickNewStoryCard).
+import { SEASONS } from '../../data/conditions.ts';
 import { LIFE_CARDS, type LifeCard } from '../../data/lifeCards.ts';
 import { LEGACY_CARD_RANGES, LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3, type LifeCardFollow, type LifeCardTenure } from '../../data/lifeCardsV3.ts';
-import type { Calendar } from '../calendar.ts';
+import { weekday, type Calendar } from '../calendar.ts';
 import type { GameTime } from '../clock.ts';
-import { specialDaysOf } from '../conditions.ts';
+import { specialDaysOf, weatherBookOf } from '../conditions.ts';
 import { PROOF_ROOM_QUIET_CARDS } from '../../data/stories/proofRoom.ts';
 import { isEmployed } from '../employment.ts';
 import { proofRoomPausesLunch } from '../proofRoomStory.ts';
 import { quietAfterBigEvent } from '../quietDays.ts';
 import { Rng } from '../rng.ts';
 import { cardMatches } from './cardMatches.ts';
-import { lifeCardTimeFits } from './lifeCardTime.ts';
+import { lifeCardTimeFits, lifeCardTimeOpen } from './lifeCardTime.ts';
 import { boughtCar, lifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
 import type { Account, GameWorld } from './state.ts';
 import { conditionsFor } from './valuation.ts';
@@ -165,13 +168,14 @@ export function drawNewStoryCard(a: Account, world: GameWorld, t: GameTime, slot
   const date = world.calendar.dateOf(t.day);
   const employed = isEmployed(a);
   const fits = (card: LifeCard, minute: number) => lifeCardTimeFits(card.id, minute, employed);
-  const card = pickNewStoryCard(a, log, date, slots
+  const card = pickNewStoryCard(a, world.calendar, t.day, log, date, slots
     ? eligibleEntries(a, world, t, log).filter(e => slots.some(minute => fits(e.card, minute)))
     : eligibleEntries(a, world, t, log));
   return card && (!slots || fits(card, t.minute)) ? card : undefined;
 }
 
-function pickNewStoryCard(a: Account, log: LifeCardLog, date: string, eligible: readonly PoolEntry[]): LifeCard | undefined {
+function pickNewStoryCard(a: Account, calendar: Calendar, day: number, log: LifeCardLog, date: string,
+  eligible: readonly PoolEntry[]): LifeCard | undefined {
   const always = eligible.filter(e => e.card.always);
   if (!always.length) {
     // 창이 열린 뒤 카드는 반드시 띄운다. 겹치면 창이 먼저 끝나는 쪽부터.
@@ -185,30 +189,185 @@ function pickNewStoryCard(a: Account, log: LifeCardLog, date: string, eligible: 
   }
   // 그 인생에서 아직 안 나온 카드를 먼저 뽑는다. 오늘 뽑을 수 있는 카드가 모두 나온 뒤에만 나온 카드를 다시 뽑는다(1회차 재주행 가4)
   const unseen = eligible.filter(e => !log.seen.includes(e.card.id));
-  const pool = always.length ? always : unseen.length ? unseen : eligible;
+  let pool = always.length ? always : unseen.length ? unseen : eligible;
   if (!pool.length) return undefined;
   const pick = Rng.of(a.seed, 'life-v3', date).next();
-  const total = pool.reduce((s, e) => s + e.card.weight, 0);
+  // 그날만의 카드가 아니면 오늘 날씨·특별한 날에만 뜨는 카드와 달·계절이 곧 끝나는 카드를 먼저 뽑고,
+  // 나머지는 달·계절이 끝날 날이 가까울수록 무게를 더한다. 한 해 내내 뜨는 카드는 뒤로 남는다
+  const months = always.length ? undefined : chapterMonths(a, calendar);
+  if (months) {
+    const from = day - a.startDay;
+    const urgent = pool.filter(e => chanceCard(e.card) || closingCard(e.card, months, from));
+    if (urgent.length) pool = urgent;
+  }
+  const weight = (e: PoolEntry) => e.card.weight * (months ? urgency(e.card, months, day - a.startDay) : 1);
+  const total = pool.reduce((s, e) => s + weight(e), 0);
   let r = pick * total;
   for (const e of pool) {
-    r -= e.card.weight;
+    r -= weight(e);
     if (r < 0) return e.card;
   }
   return pool[pool.length - 1]!.card;
+}
+
+/** 달·계절이 곧 끝나는 카드에 더하는 무게의 상한 */
+const MAX_URGENCY = 8;
+
+/** 장의 거래일마다의 달(장의 첫날부터). 같은 달력·같은 장이면 한 번만 센다 */
+const chapterMonthCache = new WeakMap<Calendar, Map<string, readonly number[]>>();
+function chapterMonths(a: Account, calendar: Calendar): readonly number[] {
+  let byChapter = chapterMonthCache.get(calendar);
+  if (!byChapter) chapterMonthCache.set(calendar, byChapter = new Map());
+  const key = `${a.startDay}:${a.lifeEventDays}`;
+  let months = byChapter.get(key);
+  if (!months) {
+    months = Array.from({ length: a.lifeEventDays! }, (_, i) => Number(calendar.dateOf(a.startDay + i).slice(5, 7)));
+    byChapter.set(key, months);
+  }
+  return months;
+}
+
+const SEASON_OF_MONTH = new Map<number, string>(SEASONS.flatMap(s => (s.months as readonly number[]).map(m => [m, s.id] as const)));
+
+/** 카드의 달·계절 조건이 이 달에 맞나 */
+function monthFits(card: LifeCard, month: number): boolean {
+  const when = card.when;
+  return (!when?.months || when.months.includes(month)) && (!when?.season || when.season.includes(SEASON_OF_MONTH.get(month)!));
+}
+
+/** 남은 거래일 가운데 이 카드의 달·계절이 맞는 날이 적을수록 커진다. 그날의 날씨·특별한 날에만 뜨는 카드는 가장 크고, 조건이 없는 카드는 1 */
+function urgency(card: LifeCard, months: readonly number[], from: number): number {
+  if (chanceCard(card)) return MAX_URGENCY;
+  if (!card.when?.months && !card.when?.season) return 1;
+  let fits = 0;
+  for (let i = from; i < months.length; i++) if (monthFits(card, months[i]!)) fits++;
+  return Math.min(MAX_URGENCY, (months.length - from) / Math.max(1, fits));
+}
+
+/**
+ * 앞날의 공급으로 세는 카드인지. 그날의 날씨·특별한 날·계좌 기분·시장 사건이 있어야 뜨는 카드는
+ * 그날이 올지 미리 알 수 없으니 세지 않는다. 맑은 날에도 뜨는 날씨 카드만 센다.
+ */
+function countsAsSupply(card: LifeCard): boolean {
+  const when = card.when;
+  return !card.always && !chanceCard(card) && !when?.mood && !when?.event;
+}
+
+/** 그날의 날씨나 특별한 날(크리스마스·은행잎 철)이 있어야 뜨는 카드. 앞날의 공급으로 세지 않고, 그날이 든 묶음을 연다 */
+function chanceCard(card: LifeCard): boolean {
+  const when = card.when;
+  return !card.always && (!!when?.special || (!!when?.weather && !when.weather.includes('clear')));
+}
+
+/**
+ * 새 판에서 이 날이 날씨·특별한 날 카드(chanceCard)가 뜰 수 있는 날인지. 달력과 날씨로 미리 알 수 있는 조건만 본다.
+ * before: 그 묶음의 첫 거래일. 그 앞의 기록만 보므로 묶음 안에서는 같은 답을 낸다
+ */
+export function newStoryChanceDay(a: Account, world: GameWorld, day: number, before: number): boolean {
+  const full = a.lifeCardLog ?? { seen: [], picked: [], here: [] };
+  const employed = isEmployed(a);
+  const date = world.calendar.dateOf(day);
+  const month = Number(date.slice(5, 7));
+  let log: LifeCardLog | undefined;
+  return POOL.some(entry => {
+    const card = entry.card;
+    if (!chanceCard(card) || !monthFits(card, month) || !lifeCardTimeOpen(card.id, employed)) return false;
+    const when = card.when!;
+    if (when.mood || when.event) return false;
+    if (when.weekdays && !when.weekdays.includes(weekday(world.calendar.epochDayOf(day)))) return false;
+    if (when.special && !when.special.some(s => specialDaysOf(world.calendar, day, a.startDay).includes(s))) return false;
+    if (when.weather && !when.weather.includes(weatherBookOf(world).on(date))) return false;
+    log ??= { ...full, here: full.here.filter(e => e.day < before) };
+    return allowed(entry, a, log, world.calendar, day, employed);
+  });
+}
+
+/** 달·계절이 이만큼의 거래일 안에 끝나는 카드는 먼저 뽑고, 그런 카드가 남았으면 이번 묶음을 연다 */
+const CLOSING_DAYS = 10;
+
+/** 달·계절 조건이 있고, 장의 from번째 거래일부터 CLOSING_DAYS 뒤로는 맞는 날이 없는 카드 */
+function closingCard(card: LifeCard, months: readonly number[], from: number): boolean {
+  if (!card.when?.months && !card.when?.season) return false;
+  for (let i = from + CLOSING_DAYS; i < months.length; i++) if (monthFits(card, months[i]!)) return false;
+  return true;
+}
+
+/** 두 묶음을 내리 쉬면 다음 묶음에는 띄운다 */
+const MAX_QUIET_BLOCKS = 2;
+
+/**
+ * 새 판에서 이번 묶음(blockStart부터 blockDays거래일)에 생활 카드를 띄울지(#50).
+ * 그 장에서 아직 뽑을 수 있는 카드로 이번 묶음에 띄울 몫을 센다. 한 해 내내 뜨는 카드는 남은 묶음(그날만의 카드가 차지할
+ * 묶음은 뺀다)에 고르게 나누고, 달·계절 카드는 그 카드가 맞는 남은 날에 고르게 나눈다. 그래서 달·계절 카드가 많은 철에 한 해
+ * 내내 뜨는 카드를 다 쓰지 않고 겨울까지 남긴다. 묶음 첫날 앞의 기록만 보므로 묶음 안에서는 같은 답을 내고,
+ * 같은 시드·같은 선택이면 같은 묶음을 쉰다.
+ */
+export function newStoryBlockOpens(a: Account, world: GameWorld, blockStart: number, blockDays: number): boolean {
+  const full = a.lifeCardLog ?? { seen: [], picked: [], here: [] };
+  const offset = blockStart - a.startDay;
+  if (offset >= MAX_QUIET_BLOCKS * blockDays &&
+    !full.here.some(e => e.day >= blockStart - MAX_QUIET_BLOCKS * blockDays && e.day < blockStart)) return true;
+  const log: LifeCardLog = { ...full, here: full.here.filter(e => e.day < blockStart) };
+  const months = chapterMonths(a, world.calendar);
+  const employed = isEmployed(a);
+  let yearRound = 0;
+  let share = 0;
+  for (const entry of POOL) {
+    const card = entry.card;
+    if (!countsAsSupply(card) || !lifeCardTimeOpen(card.id, employed)) continue;
+    if (!card.when?.months && !card.when?.season) {
+      if (allowed(entry, a, log, world.calendar, blockStart, employed)) yearRound++;
+      continue;
+    }
+    let fits = 0;
+    let fitsNow = false;
+    for (let i = offset; i < months.length; i++) {
+      if (!monthFits(card, months[i]!)) continue;
+      fits++;
+      if (i < offset + blockDays) fitsNow = true;
+    }
+    if (!fitsNow || !allowed(entry, a, log, world.calendar, blockStart, employed)) continue;
+    // 달·계절이 곧 끝나는 카드가 남았으면 띄운다
+    if (closingCard(card, months, offset)) return true;
+    share += blockDays / fits;
+  }
+  // 뒤에 그날만의 카드가 뜰 묶음은 그 카드가 차지하니 남은 묶음에서 뺀다
+  const blocks = alwaysBlocks(a, world.calendar, blockDays, employed).slice(offset / blockDays + 1).filter(b => !b).length + 1;
+  return Rng.of(a.seed, 'life-v3-spread', a.lifeEventAge!, blockStart).next() < yearRound / blocks + share;
 }
 
 /** 새 판에서 이 날이 명절·연말처럼 그날만의 카드(always)가 뜰 날인지. before: 그 묶음의 첫 거래일 */
 export function newStorySpecialDay(a: Account, world: GameWorld, day: number, before: number): boolean {
   const log = a.lifeCardLog ?? { seen: [], picked: [], here: [] };
   const employed = isEmployed(a);
-  return POOL.some(entry => {
-    const card = entry.card;
-    if (!card.always || card.weight <= 0 || (entry.employedOnly && !employed) || !entry.ages.includes(a.lifeEventAge!)) return false;
-    if (log.here.some(e => e.card === card.id && e.day < before && day - e.day < entry.cooldown)) return false;
-    const when = card.when;
-    return (!when?.months || when.months.includes(Number(world.calendar.dateOf(day).slice(5, 7))))
-      && (!when?.special || when.special.some(s => specialDaysOf(world.calendar, day, a.startDay).includes(s)));
-  });
+  return POOL.some(entry => alwaysCardDay(entry, a, world.calendar, day, employed) &&
+    !log.here.some(e => e.card === entry.card.id && e.day < before && day - e.day < entry.cooldown));
+}
+
+/** 그날만의 카드(always)가 쉬는 간격을 빼고 이 날 뜰 수 있나 */
+function alwaysCardDay(entry: PoolEntry, a: Account, calendar: Calendar, day: number, employed: boolean): boolean {
+  const card = entry.card;
+  if (!card.always || card.weight <= 0 || (entry.employedOnly && !employed) || !entry.ages.includes(a.lifeEventAge!)) return false;
+  const when = card.when;
+  return (!when?.months || when.months.includes(Number(calendar.dateOf(day).slice(5, 7))))
+    && (!when?.special || when.special.some(s => specialDaysOf(calendar, day, a.startDay).includes(s)));
+}
+
+/** 장의 묶음마다 그날만의 카드가 뜰 날이 들었는지(쉬는 간격은 빼고 센다). 같은 장·같은 재직 상태면 한 번만 센다 */
+const alwaysBlockCache = new WeakMap<Calendar, Map<string, readonly boolean[]>>();
+function alwaysBlocks(a: Account, calendar: Calendar, blockDays: number, employed: boolean): readonly boolean[] {
+  let byChapter = alwaysBlockCache.get(calendar);
+  if (!byChapter) alwaysBlockCache.set(calendar, byChapter = new Map());
+  const key = `${a.startDay}:${a.lifeEventDays}:${a.lifeEventAge}:${blockDays}:${employed}`;
+  let blocks = byChapter.get(key);
+  if (!blocks) {
+    const always = POOL.filter(entry => entry.card.always);
+    blocks = Array.from({ length: Math.ceil(a.lifeEventDays! / blockDays) }, (_, i) =>
+      Array.from({ length: Math.min(blockDays, a.lifeEventDays! - i * blockDays) }, (_, k) => a.startDay + i * blockDays + k)
+        .some(day => always.some(entry => alwaysCardDay(entry, a, calendar, day, employed))));
+    byChapter.set(key, blocks);
+  }
+  return blocks;
 }
 
 /** 열린(또는 열릴) 뒤 카드 창에 든 거래일. 카드 날을 고를 때 이 날을 먼저 잡는다 */

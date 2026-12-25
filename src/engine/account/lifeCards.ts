@@ -16,7 +16,7 @@ import { Rng } from '../rng.ts';
 import { isNewStoryMarket } from '../storyConditions.ts';
 import { cardMatches } from './cardMatches.ts';
 import { noteCardChosen, noteCardShown } from './lifeCardLog.ts';
-import { drawNewStoryCard, followUpDays, newStorySpecialDay } from './lifeCardsV3Draw.ts';
+import { drawNewStoryCard, followUpDays, newStoryBlockOpens, newStoryChanceDay, newStorySpecialDay } from './lifeCardsV3Draw.ts';
 import { addFlow, type Account, type CardShown, type GameWorld } from './state.ts';
 import { conditionsFor } from './valuation.ts';
 
@@ -183,14 +183,20 @@ function chapterLifeCardDue(a: Account, world: GameWorld, day: number): boolean 
       offset,
       fixed: !!fixedLifeCard(a, time),
       used: a.cards.some(c => c.day === time),
-      special: calendarLifeCard(a, world, time, blockStart),
+      // 새 판은 날씨·특별한 날 카드가 뜰 수 있는 날도 먼저 잡는다(#50)
+      special: calendarLifeCard(a, world, time, blockStart) || (newStory && newStoryChanceDay(a, world, time, blockStart)),
     };
   // 새 판: 이야기 카드 때문에 그날 띄울 자리가 없는 날은 빼고, 묶음의 다른 날에 띄운다
   }).filter(slot => !newStory || slot.fixed || slot.used || !storyFillsDay(a, world, a.startDay + slot.offset));
   if (!slots.some(slot => slot.offset === offset)) return false;
-  return chapterLifeDay(a.seed, a.lifeEventAge!, offset, slots, { calendar: world.calendar, start: a.startDay },
-  // 새 판은 묶음마다 한 장이고, 뒤 카드의 창에 든 날을 먼저 잡는다.
-  prefer && { limit: 1, prefer: offset => prefer(a.startDay + offset) });
+  const preferDay = prefer && ((offset: number) => prefer(a.startDay + offset));
+  // 새 판은 묶음마다 많아야 한 장이고, 뒤 카드의 창에 든 날을 먼저 잡는다. 그날만의 카드나 뒤 카드가 있는 묶음은 늘 띄우고,
+  // 나머지는 남은 카드와 남은 묶음을 견주어 쉬기도 한다(#50)
+  const plan = preferDay && {
+    limit: slots.some(slot => slot.special || preferDay(slot.offset)) || newStoryBlockOpens(a, world, blockStart, block.length) ? 1 : 0,
+    prefer: preferDay,
+  };
+  return chapterLifeDay(a.seed, a.lifeEventAge!, offset, slots, { calendar: world.calendar, start: a.startDay }, plan);
 }
 
 function chosenFirstWeekCard(a: Account, day: number): CardShown | undefined {

@@ -235,6 +235,16 @@ const TERMINAL = new Set(KNOWN_TEMPLATES.flatMap((e) => Object.entries(e.stages)
 
 const weatherBooks = new WeakMap<object, WeatherBook>();
 
+/** 이 세계의 날씨 기록부. todayConditions와 같은 기록부를 쓴다 */
+export function weatherBookOf(world: { seed: string; calendar: Calendar }): WeatherBook {
+  let book = weatherBooks.get(world);
+  if (!book) {
+    book = new WeatherBook(world.seed, world.calendar);
+    weatherBooks.set(world, book);
+  }
+  return book;
+}
+
 export function todayConditions(
   world: World<EventState, NewsItem>,
   t: GameTime,
@@ -244,11 +254,7 @@ export function todayConditions(
   const minute = t.minute;
   const place = placeAt(minute, opts.asleep);
 
-  let book = weatherBooks.get(world);
-  if (!book) {
-    book = new WeatherBook(world.seed, world.calendar);
-    weatherBooks.set(world, book);
-  }
+  const book = weatherBookOf(world);
 
   // 이벤트: 오늘 아침까지 진행 중이던 이야기 + 오늘 지금까지 나온 뉴스
   const day = world.day(t.day);

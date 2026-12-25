@@ -8,3 +8,9 @@ export function lifeCardTimeFits(cardId: string, minute: number, employed: boole
   const windows = LIFE_CARD_TIME_WINDOWS[time][employed ? 'employed' : 'jobless'];
   return windows.some(([from, to]) => minute >= from && minute < to);
 }
+
+/** 이 카드가 뜰 수 있는 때가 그날 하루에 하나라도 있나 (재직 판에 창이 비어 있는 갈래가 있다) */
+export function lifeCardTimeOpen(cardId: string, employed: boolean): boolean {
+  const time = LIFE_CARD_TIMES[cardId]?.time;
+  return !time || LIFE_CARD_TIME_WINDOWS[time][employed ? 'employed' : 'jobless'].length > 0;
+}

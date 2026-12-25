@@ -293,7 +293,7 @@ describe('2.0 예약 시장 사건의 실제 분봉과 기사', () => {
       age: '55세', chapter: 3, template: 'clinical-safety-review', gap: 3, layer: 'company', sector: 'bio',
       stages: [['2052-06-03', 10, 40, 'efficacy'], ['2052-06-06', 12, 50, 'safety']],
       titles: ['새싹바이오, 항암 후보 효능 공개', '새싹바이오, 안전성 자료 추가 요청'],
-      art: ['drugVial', 'marketBoard'], target: 'saessak-bio',
+      art: ['drugVial', 'drugSetback'], target: 'saessak-bio',
       reactions: [{ stock: 'saessak-bio', first: [0.05, 0.08], follow: [-0.10, -0.06], heldDirection: -1 }],
     },
     {

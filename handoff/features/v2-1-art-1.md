@@ -145,6 +145,11 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - C10-1은 연결하지 않았다. 창밖의 여름 수국이 9월 중순·10월 중순 09:00에 뜨는 두 연락 카드와 계절이 어긋난다. 두 카드는 지금처럼 `messages`(사무실 책상 휴대폰) 그림이다.
 - 그림 키 두 개는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 함께 더했다. 글·추첨·기록은 바꾸지 않았다.
 
+### B1~B3 경마와 의약품 속보
+
+- B3-1 → `src/assets/events/drugSetback.jpg`(716×320). [사건 그림 표](../../src/data/eventArt.ts)의 `drugWith(...)`로 약병 그림을 쓰는 의약품 소식의 내리는 단계에만 붙였다. 오르는 단계와 사건 도감 칸은 그대로 `drugVial`이다. 기적의 물질(`saga-cure`)의 일부 효과·붕괴는 엘리베이터 그림에서, 새싹바이오 안전성 자료 요청(`clinical-safety-review.safety`)은 시세판에서 바꿨다. 속보 창(`EventModal`), 주말 요약(`BackView`), 결산 카드(`cardPhoto`)가 모두 `eventArtFor(template, stage)`로 고른다. 검사 [drugSetbackArt.test.ts](../../src/data/drugSetbackArt.test.ts)가 소식 단계의 주가 방향과 그림을 맞춰 본다. [기록](../../docs/art/v2-1/b3-drug-setback.md)
+- B1-1·B2-1은 연결하지 않았다. 경마 화면은 결승 뒤 곧바로 월요일 07:00 집의 「주말 요약」으로 넘어가 승패 그림 자리가 없다. 넣으려면 `WeekendRace.tsx`의 결승(`finishHold`)과 `onFinish` 사이에 결과 장면 단계를 새로 둬야 한다(배치 변경). 제안 방식: 결과가 정해진 뒤 `new Image()`로 적중·낙첨 그림만 미리 불러 두고, 결승 정지 동안 `.weekend-race-scene` 자리에 그 그림을 띄운다. 「결과 바로 보기」와 움직임 줄이기에서는 같은 그림을 멈춘 채 보인다. 관전은 지금 흐름을 둔다. 주말 요약은 그대로 둔다. `art-inbox/B1-0.png`는 따로 받은 다른 안이라 보지 않았다.
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).

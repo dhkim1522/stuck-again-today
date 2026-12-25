@@ -218,5 +218,17 @@
     "assets": {
       "src/assets/events/lifeReunionOldPhotos.webp": "37b592ee191e4cbb106c2fd14f09444b4fc376a70c0eb55975bad9a82431a446"
     }
+  },
+  {
+    "kind": "illustration",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b3-drug-setback.md",
+    "originalSha256": "34ff046887cce22ecf9b574a19ee5cd5fcadadff07bbdfb827f6cdac1ab84905",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/drug-setback/news-390.jpg",
+    "assets": {
+      "src/assets/events/drugSetback.jpg": "c7ef11b94f7c773bbc63925c4aff0a5ad7adebbfba8f9e82b9305ec8f81d5972"
+    }
   }
 ]

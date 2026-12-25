@@ -66,7 +66,10 @@ export interface BundleCard {
   text: string;
   art: 'bills' | 'messages' | 'park' | 'photo-story' | 'lease-story' | 'dinner-story' |
     'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'reunion-invite' |
-    'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding';
+    'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding' |
+    'returned-night-message' | 'returned-rain-park' | 'returned-table-alert' | 'returned-bus-stop' | 'returned-umbrella-left' |
+    'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' |
+    'passbook-box' | 'proof-room-feed';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];
   excludes?: readonly string[];

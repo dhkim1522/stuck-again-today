@@ -67,12 +67,12 @@ export const PROOF_ROOM_CARDS = {
   },
   // P2
   'proof-room-look': {
-    ...at('05-18', hm(20, 30), 0, late), art: 'messages',
+    ...at('05-18', hm(20, 30), 0, late), art: 'proof-room-feed',
     when: JOINED,
     title: '새벽종 인증 1관',
     text: '방에는 1,482명이 있다. 수익 인증 사진이 줄줄이 올라온다. 사진 속 날짜는 석 달 전이고 계좌 끝자리는 사진마다 다르다.',
     variants: [
-      { when: PLAIN, text: '방에는 1,482명이 있다. 방장이 오늘 날짜의 계좌 사진을 올렸다. 한 종목은 파랗다. “저도 틀립니다. 비중은 각자 정하세요.”' },
+      { when: PLAIN, art: 'messages', text: '방에는 1,482명이 있다. 방장이 오늘 날짜의 계좌 사진을 올렸다. 한 종목은 파랗다. “저도 틀립니다. 비중은 각자 정하세요.”' },
     ],
     choices: seen('방을 닫는다', '인증방에 올라온 수익 인증 사진들을 봤다.'),
   },

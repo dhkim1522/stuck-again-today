@@ -16,6 +16,18 @@ import reunionOldPhotosArt from '../assets/events/lifeReunionOldPhotos.webp';
 import commuteArt from '../assets/events/lifeCommute.jpg';
 import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
 import weddingArt from '../assets/events/lifeWedding.webp';
+import returnedNightMessageArt from '../assets/events/returnedNightMessage.webp';
+import returnedRainParkArt from '../assets/events/returnedRainPark.webp';
+import returnedTableAlertArt from '../assets/events/returnedTableAlert.webp';
+import returnedBusStopArt from '../assets/events/returnedBusStop.webp';
+import returnedUmbrellaLeftArt from '../assets/events/returnedUmbrellaLeft.webp';
+import returnedEmptySeatArt from '../assets/events/returnedEmptySeat.webp';
+import returnedParkAgainArt from '../assets/events/returnedParkAgain.webp';
+import returnedKeyRainArt from '../assets/events/returnedKeyRain.webp';
+import retireOfferMeetingArt from '../assets/events/retireOfferMeeting.webp';
+import retireOfferBoxArt from '../assets/events/retireOfferBox.webp';
+import passbookBoxArt from '../assets/events/passbookBox.webp';
+import proofRoomFeedArt from '../assets/events/proofRoomFeed.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
 import { STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import {
@@ -44,6 +56,10 @@ const art = {
   'romance-running': runningArt, 'romance-reunion': reunionArt, 'reunion-invite': reunionInviteArt,
   'running-notice': runningNoticeArt, 'reunion-old-photos': reunionOldPhotosArt,
   commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt,
+  'returned-night-message': returnedNightMessageArt, 'returned-rain-park': returnedRainParkArt, 'returned-table-alert': returnedTableAlertArt,
+  'returned-bus-stop': returnedBusStopArt, 'returned-umbrella-left': returnedUmbrellaLeftArt, 'returned-empty-seat': returnedEmptySeatArt,
+  'returned-park-again': returnedParkAgainArt, 'returned-key-rain': returnedKeyRainArt, 'retire-offer-meeting': retireOfferMeetingArt,
+  'retire-offer-box': retireOfferBoxArt, 'passbook-box': passbookBoxArt, 'proof-room-feed': proofRoomFeedArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

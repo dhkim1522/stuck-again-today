@@ -338,5 +338,29 @@
     "assets": {
       "src/assets/redesign/scenes/homeDayCloudyTwo.png": "576936f13f57ea547b0b578c6a7964aba1cc330528a49ad029573505137f5875"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b1-b2-race-outcome.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/race-finish/compare-390.jpg",
+    "originalSha256": "a21f41cc3492b255c89efa5e84f81aae7ff5839524000a9e5296694a890b1b8d",
+    "assets": {
+      "src/assets/weekend/race-win.webp": "21e176cf903ed6a439d555493c4ab93f947fed88d3ed92a41d2a030b7dd16a33"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b1-b2-race-outcome.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/race-finish/compare-390.jpg",
+    "originalSha256": "05e7326a4361028829c46f360ef00d2a103b8d2805562cd9207af88cf9ba6ef0",
+    "assets": {
+      "src/assets/weekend/race-lose.webp": "9506082e85f0432840f7dd820314a899d49f5ab55fed8516bbe4694936f5280d"
+    }
   }
 ]

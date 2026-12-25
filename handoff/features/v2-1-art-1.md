@@ -148,7 +148,12 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 ### B1~B3 경마와 의약품 속보
 
 - B3-1 → `src/assets/events/drugSetback.jpg`(716×320). [사건 그림 표](../../src/data/eventArt.ts)의 `drugWith(...)`로 약병 그림을 쓰는 의약품 소식의 내리는 단계에만 붙였다. 오르는 단계와 사건 도감 칸은 그대로 `drugVial`이다. 기적의 물질(`saga-cure`)의 일부 효과·붕괴는 엘리베이터 그림에서, 새싹바이오 안전성 자료 요청(`clinical-safety-review.safety`)은 시세판에서 바꿨다. 속보 창(`EventModal`), 주말 요약(`BackView`), 결산 카드(`cardPhoto`)가 모두 `eventArtFor(template, stage)`로 고른다. 검사 [drugSetbackArt.test.ts](../../src/data/drugSetbackArt.test.ts)가 소식 단계의 주가 방향과 그림을 맞춰 본다. [기록](../../docs/art/v2-1/b3-drug-setback.md)
-- B1-1·B2-1은 연결하지 않았다. 경마 화면은 결승 뒤 곧바로 월요일 07:00 집의 「주말 요약」으로 넘어가 승패 그림 자리가 없다. 넣으려면 `WeekendRace.tsx`의 결승(`finishHold`)과 `onFinish` 사이에 결과 장면 단계를 새로 둬야 한다(배치 변경). 제안 방식: 결과가 정해진 뒤 `new Image()`로 적중·낙첨 그림만 미리 불러 두고, 결승 정지 동안 `.weekend-race-scene` 자리에 그 그림을 띄운다. 「결과 바로 보기」와 움직임 줄이기에서는 같은 그림을 멈춘 채 보인다. 관전은 지금 흐름을 둔다. 주말 요약은 그대로 둔다. `art-inbox/B1-0.png`는 따로 받은 다른 안이라 보지 않았다.
+- B1-1 → `src/assets/weekend/race-win.webp`, B2-1 → `race-lose.webp`(1219×1290 그대로, WebP 86). [경마 화면](../../src/ui/WeekendRace.tsx)에 결과 단계 `outcome`을 더했다. 돈을 건 경주(`stake > 0`)만 마지막 말이 들어온 뒤(시작 약 5.0초) 1.8초 동안 `.weekend-race-scene` 안의 그림을 `cover`로 보이고 머리말·레인·버튼을 치운다. 관전은 지금처럼 곧바로 `onFinish`다. 주말 요약(`BackView`)은 그대로다.
+  - 결과가 저장되면 그림을 `<img>`로 그 자리에 숨겨 두고 `decode()`한다. 풀리기 전에는 달리던 장면(움직임 줄이기는 경마장 배경)을 그대로 두고, 풀리면 바꾼다. 요약으로 가는 시각은 결과 단계가 시작된 때부터 1.8초로 고정이라 그림이 늦거나 끝내 오지 않아도 넘어간다.
+  - 「결과 바로 보기」(돈을 건 경주)와 움직임 줄이기도 같은 그림을 멈춘 채 1.8초. 화면을 누르거나 Enter·Space로 바로 넘긴다(처음 0.3초는 두 번 누름을 막으려고 받지 않는다). 새 버튼과 보이는 글은 없다. 화면 읽기 프로그램에는 숨긴 알림 「적중했어요. 1등은 3번 푸른별.」처럼 알리고, 창 이름도 적중·낙첨이 된다.
+  - 소리: 결승음(`raceFinish`, 약 0.5초)은 지금처럼 첫 말이 들어올 때(3.95초) 한 번 난다. 그림은 그보다 약 1.06초 뒤에 떠서 소리와 그림이 같이 나지는 않는다. 새 소리는 만들지 않았다. 결과 단계에 들어가면 발굽음은 멈추고 관중음은 이어진다. 바로 보기로 건너뛰면 지금처럼 결승음이 뒤늦게 나지 않는다.
+  - 정산은 지금처럼 경주 전 저장 한 번이다. 그림 도중 새로고침하면 이어하기에서 주말 요약이 뜨고 현금·장부는 한 번만 바뀐다.
+  - 검사: [weekend-race-play.mjs](../../tests/weekend-race-play.mjs)에 적중·낙첨·관전 제외·바로 보기·누르기·Enter·그림 도중 새로고침·늦은 그림(내려받기를 붙잡았다 풀기)·오지 않는 그림·움직임 줄이기를 더했다. 잰 시간은 결승 뒤 약 5.0초에 그림, 그림에서 요약까지 1.80~1.82초. 전후 비교 [390](../../docs/screens/game-2.0/race-finish/compare-390.jpg) · [320](../../docs/screens/game-2.0/race-finish/compare-320.jpg). [기록](../../docs/art/v2-1/b1-b2-race-outcome.md)
 
 ### D1·D2 파산과 복귀
 

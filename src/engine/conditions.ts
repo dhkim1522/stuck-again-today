@@ -18,7 +18,7 @@ import {
   type WeatherId,
 } from '../data/conditions.ts';
 import { EVENTS, type EventLayer, type StageTag } from '../data/events.ts';
-import { STORY_RAIN_DATES } from '../data/stories/index.ts';
+import { STORY_CLEAR_DATES, STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { FIRST_LIFE_MARKET_EVENTS } from '../data/firstLifeMarketEvents.ts';
 import { LIFE_MARKET_SERIES_EVENTS } from '../data/lifeMarketSeriesEvents.ts';
 import { LIFE_V3_EVENTS, LIFE_V3_ONLY_EVENTS } from '../data/lifeV3/rules.ts';
@@ -143,8 +143,9 @@ export class WeatherBook {
       }
       this.days.push(w);
     }
-    // 새 이야기가 비를 전제로 쓴 날은 그날만 비로 둔다. 다음 날로 이어지는 날씨 사슬은 건드리지 않는다.
+    // 새 이야기가 비나 맑은 하늘을 전제로 쓴 날은 그날만 그 날씨로 둔다. 다음 날로 이어지는 날씨 사슬은 건드리지 않는다.
     if (this.storyRain && STORY_RAIN_DATES.includes(date)) return 'rain';
+    if (this.storyRain && STORY_CLEAR_DATES.includes(date)) return 'clear';
     return this.days[idx]!;
   }
 }

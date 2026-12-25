@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { INTERLUDE_ART } from '../data/chapterInterludeClips.ts';
 import { recoveryLifeMarkets, seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
-import { STORY_CARDS, STORY_CLIPS, STORY_RAIN_DATES } from '../data/stories/index.ts';
+import { STORY_CARDS, STORY_CLEAR_DATES, STORY_CLIPS, STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { WeatherBook } from './conditions.ts';
@@ -58,6 +58,10 @@ describe('공통 바탕', () => {
     expect(Object.keys(STORY_CARDS).every(isStoryStep)).toBe(true);
   });
 
+  it('비로 정해 둔 날과 맑음으로 정해 둔 날은 겹치지 않는다', () => {
+    expect(STORY_CLEAR_DATES.filter(date => STORY_RAIN_DATES.includes(date))).toEqual([]);
+  });
+
   it('비로 정해 둔 날은 life-v3 판에서만 비가 오고, 다른 날의 날씨는 그대로다', () => {
     const v3 = seededLifeMarketsV3(SEED);
     v3.forEach((market, chapter) => {
@@ -68,6 +72,7 @@ describe('공통 바탕', () => {
       for (let day = entryDay; day <= deadline.day; day++) {
         const date = world.calendar.dateOf(day);
         if (STORY_RAIN_DATES.includes(date)) expect(book.on(date), `${LIFE_AGES[chapter]} ${date}`).toBe('rain');
+        else if (STORY_CLEAR_DATES.includes(date)) expect(book.on(date), `${LIFE_AGES[chapter]} ${date}`).toBe('clear');
         else expect(book.on(date)).toBe(plain.on(date));
       }
     });

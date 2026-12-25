@@ -558,6 +558,12 @@ export const RETURNED_RAIN_DATES = [
   '2032-11-19', '2032-11-22', '2042-11-21',
 ] as const;
 
+/**
+ * R5c 「열하루 만의 답」(35세 11-26 금 저녁, 공원 입구에서 다시 만남)과 한 주 밀린 판의 같은 요일.
+ * 맑은 밤의 장면이라 이날은 비나 눈이 오지 않게 맑음으로 둔다. 비 날짜와 겹치지 않는다(시험이 본다).
+ */
+export const RETURNED_CLEAR_DATES = ['2032-11-26', '2032-12-03'] as const;
+
 /** 8절. 지금 사람이 없는 판은 첫 메시지부터 이야기가 끝날 때까지 소개팅 관계 카드의 「교제하기」를 숨긴다. */
 export const RETURNED_HIDDEN_CHOICES = [{ story: RETURNED_STORY, when: NONE, choice: 'dating' }] as const;
 

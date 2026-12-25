@@ -16,7 +16,7 @@ import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { bundleCardOpenings } from './lifeStoryBundle.ts';
 import { newAccount } from './player.ts';
 import { THREE_DAYS_AGES, THREE_DAYS_SPAN, threeDaysStart } from './threeDays.ts';
-import { STORY_DEFERRALS, STORY_RAIN_DATES } from '../data/stories/index.ts';
+import { STORY_CLEAR_DATES, STORY_DEFERRALS, STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { isLunchScheduled, lunchBetOn, lunchOfferStep, lunchSchedule } from './lunchBet.ts';
 import { PROOF_ROOM_STORY } from '../data/stories/proofRoom.ts';
 import { bundleWindows } from './lifeStoryBundle.ts';
@@ -164,6 +164,7 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
       .filter(open => SCRIPTED_RAIN.includes(calendar.dateOf(open.day))).map(open => open.step));
     let opened = 0;
     let roomHeld = 0;
+    let clear = 0;
     for (let bankrupt = entryDay + 5; bankrupt < deadline.day; bankrupt++) {
       const account = employed(run, age, bankrupt);
       const first = threeDaysStart(account, calendar);
@@ -178,6 +179,11 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
       for (let day = first; day <= last; day++) expect(isLunchScheduled(account, world, day), where).toBe(false);
       for (const open of openings.filter(item => rainy.has(item.step))) {
         expect(STORY_RAIN_DATES, `${where} ${open.step}`).toContain(calendar.dateOf(open.day));
+      }
+      // 맑은 밤의 공원 입구(R5c)는 밀린 판에서도 맑음으로 정해 둔 날에 열린다
+      for (const open of openings.filter(item => item.step === 'returned-again')) {
+        clear++;
+        expect(STORY_CLEAR_DATES, `${where} ${open.step}`).toContain(calendar.dateOf(open.day));
       }
       // 새 이야기의 첫 카드는 사흘 밖에서도 하루 한 편이다(사흘이 민 날짜까지 센다)
       const starts = new Map<number, Set<string>>();
@@ -201,6 +207,7 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
       }
     }
     expect(opened).toBeGreaterThan(0);
+    expect(clear > 0, `${age}세 R5c`).toBe(age === 35);
     if (room) expect(roomHeld).toBe(THREE_DAYS_SPAN);
   });
 

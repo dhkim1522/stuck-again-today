@@ -27,8 +27,8 @@ import { WEEKDAY_NAMES, weekday } from '../engine/calendar.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
-import { pickScene } from '../engine/scenes.ts';
-import { SCENES } from '../data/scenes.ts';
+import { seasonOf, type TodayConditions } from '../engine/conditions.ts';
+import { pickScene, pickStreetScene } from '../engine/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
 import { canOpenChapterBreaking, inChapterBreakingQueue, nextChapterBreakingAt, recordChapterBreaking } from './chapterBreaking.ts';
@@ -109,8 +109,6 @@ import { AnnouncementMarker } from './AnnouncementMarker.tsx';
 import { nextPublicAnnouncement } from './scheduledCompanyNews.ts';
 import { lifeStoryEventKey, scheduledLifeEvents } from './scheduledLifeEvents.ts';
 
-/** 이야기 카드의 거리 배경 후보. 시각을 정한 장면(퇴근길 편의점)은 거리가 아니라서 뺀다 */
-const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.minutes);
 const CHOICE_CLOCK_MS = 1500;
 const CHOICE_PAYMENT_MS = 1350;
 const entryInvite = chapterEdition || devMode || toolsRequested ? null : captureEntryInvite();
@@ -1534,11 +1532,15 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     }
     return wakeCut.current.scene;
   };
-  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리
-  // (차 안 판과 18:35~18:50의 편의점처럼 시각을 정한 장면은 쓰지 않는다)
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 해 뜬 뒤 아침이면 아침 골목(MORNING_STREET_SCENES),
+  // 그 밖에는 그날 날씨의 퇴근길 거리 (차 안 판과 18:35~18:50의 편의점처럼 시각을 정한 장면은 쓰지 않는다)
   const storyPlace = storyOpen ? openedStory?.place : undefined;
-  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }, STREET_SCENES) : undefined;
-  const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
+  const sceneAfter = (c: TodayConditions) =>
+    (storyPlace?.street ? pickStreetScene(c)?.scene : undefined) ?? variantScene(pickScene(c, undefined, variants, moment)?.scene ?? 'homeNight', c.place);
+  const sceneName = sceneAfter(cond);
+  // 노을·아침 골목처럼 시각으로 바뀌는 배경은 20분 앞의 장면을 미리 받아 둔다. 바뀌는 순간 그림이 아직 없으면 이전 그림을 그대로 둔다(drawPixelDesign의 'loading')
+  const soonScene = sceneAfter({ ...cond, minute: cond.minute + 20 });
+  useEffect(() => { void preparePixelDesign(soonScene); }, [soonScene]);
   const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
   const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
@@ -2425,7 +2427,9 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 사진 나들이를 놓쳐요.');
     if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
     appointmentNotices.push(...romanceRaceNotices(weekendActivities));
-    return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)} appointmentNotices={appointmentNotices}
+    return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)}
+      winter={seasonOf(game.world.calendar.dateOf(t.day)) === 'winter'}
+      appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }
 

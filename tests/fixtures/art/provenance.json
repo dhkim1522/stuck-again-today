@@ -534,13 +534,13 @@
   {
     "kind": "scene",
     "method": "ImageGen",
-    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "source": "docs/art/v2-1/story-cards-second.md",
     "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
     "review": "handoff/features/v2-1-art-1.md",
-    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
-    "originalSha256": "19fcf31c030c7c05749085c1678a5d157a42be4d7dd72f401cae36e54d4a2cbe",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "3f5d78eec8c70503f19f27bd10d0af636e58ff5f0f0343b2151c9c6f3d7ee760",
     "assets": {
-      "src/assets/events/retireOfferNight.webp": "b116b218f12839898d782abce3d159acdad4dea1361b7aa7524faf524d3b592e"
+      "src/assets/events/retireOfferNight.webp": "64883ce13f3d90041754b58fb80023fc93e0cf504ca3b0fe475f700e77a5a61e"
     }
   },
   {
@@ -577,6 +577,282 @@
     "originalSha256": "777ccdb77b43357d65fdf0ed6e4c35a26695f5787eca5a17d355aae25c03be2a",
     "assets": {
       "src/assets/events/lunchBetPhones.webp": "9b518b18abb16708b6e3948b249bf9ccc7a9621bd5f3bdfc790292cdba084b63"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "591bea8ee6a9b6b55f084f413936c6e670c01eca64ded616505e805e9197a39e",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayWinter.png": "4717e50a3953418a9c7160b397206561220e7d6134048ffd011c4a7094e99c82"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "38750bea5e722a92a32c650912536d0b80c249aa7344a369d887c8e15d74662e",
+    "assets": {
+      "src/assets/redesign/scenes/homeDayWinterTwo.png": "08a04687e7d73bac30ae00910458eb91feaa93001f20e77befe3d72fc8dbfd29"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "82fbef3ad96f661daccd100955c5fde26caa6199ba33844f3b6cf1fc1f8d08b2",
+    "assets": {
+      "src/assets/redesign/scenes/homeDusk.png": "1f506d93b3f0f00a546aeb3ff4c00842c4c23af956367608873cd87b0cc4e674"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d9-d12-home-winter-dusk.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/home-day/winter-dusk-390.jpg",
+    "originalSha256": "74bfcf21f5e8108a9024e7416a6807c7c4607d4eadde0dacfee8d7af66619268",
+    "assets": {
+      "src/assets/redesign/scenes/homeDuskTwo.png": "0f74d464259b6846ef608e109ca483ff950616aec328bcd9794a7634c47022bf"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/l1-l2-morning-alley.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/morning-alley-390.jpg",
+    "originalSha256": "2df2b7aa2399a83c79b73b21f3131e28a014ae3ef91b965fe955d12ac64371cb",
+    "assets": {
+      "src/assets/redesign/scenes/morningAlley.png": "fa517709d59fe390f5f3ba656639466aa21bfa26242aa188ac94ec6cc797b2da"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/l1-l2-morning-alley.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/street/morning-alley-390.jpg",
+    "originalSha256": "ed7612cc34fa2b8d79ed32ecbadd56c99f4f50c8d999ec434ea4ebdf2c5c49c9",
+    "assets": {
+      "src/assets/redesign/scenes/morningAlleyRain.png": "c95030b749d51ad509ce4c67462606674bdc7fe53c9c29525a6b8ab3028903e8"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "da35d6f03c7bd64d0a623c37ed74a8205eba98ced1a76ad4bb5a59b550f1f43d",
+    "assets": {
+      "src/assets/events/blindDateHome.webp": "d9a785ee28d4bb5e61b427c4086a6519ff689ca7088549dd76cdd6ca39924bef"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "51ada40c0d50051246db2db3c6689c7307fb0ba2ce31043f40c719e812c2a49c",
+    "assets": {
+      "src/assets/events/blindDateClosing.webp": "fd7b24442ea5754ec44d0b89da0d787c83b86cf59306361f32f206d1493365dd"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "a3e38b05352110ab11f10d158bb280834dbb254e82619cea2848182bce4cd59a",
+    "assets": {
+      "src/assets/events/lifeMessagesHome.webp": "012b1bea563a4d0b8d3f41b56d19d80fb07a9a8411265f81fa7634a0e55354e1"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "4c861a810dc0c4f2fbd0befa4678a1e51532de78d450e8d764a36380a5fdaa06",
+    "assets": {
+      "src/assets/events/returnedKeyClear.webp": "687113951328aa4c24b37606599d7103bc8d7b3cb5b98e71aba1cb393e1c04bd"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "ff44088e21d8a373729148587c49bd135c205c94cd8a65a05162ec75d9146dc3",
+    "assets": {
+      "src/assets/events/returnedBoardAutumn.webp": "f2ce0a77a0c3fcdddde72a014a2f288ec4a3453e40538f0274d709c68d89a545"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "e9c238e31eca42537aa9e181b41d11cf450949aac77a4dbda45b80139a795a18",
+    "assets": {
+      "src/assets/events/returnedEmptySeatDiner.webp": "7f62825063e33df0bb336c04a33de8dc1918485e9bc04ec1bfb603d62481843f"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "03556af7bc44da72f7eb9fede5fca7743a78060670fe162ccafdb1cfe6c297e3",
+    "assets": {
+      "src/assets/events/returnedCafeWindow.webp": "e8bb48f4284860176a941ef2a2b71a7778e26a1ad76794c2769e5ec25cb4af5e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "f2b283daf795f5cf24d2cc1963282daee6a6c83ded91c3796cefe4055c449d9d",
+    "assets": {
+      "src/assets/events/passbookDrawer.webp": "633628722361d0b14f717c1df7753e5d8fa47d1d1a8bd4085eea259a7f1d5856"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "5e33e4c27ba4cda63cecb57b4f30ca74982c8bed4d59240ef540b228cd46e403",
+    "assets": {
+      "src/assets/events/proofRoomSilent.webp": "f48a987284a1ea4e6a2aabc203e1f0ba0af71413f8a48173d7d5e93ed859fe41"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "8a19a2fc468328123f0f491840f827cc83703d06fc5d65fbf9d905a3affe70b1",
+    "assets": {
+      "src/assets/events/limitedQueueSummer.webp": "90e506ce49351e83688fc76efc3cb99f8cc04d40fb77cdc869b7f0b1ba7243a7"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/story-cards-second.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/second-390.jpg",
+    "originalSha256": "c83e3cbfd1e2c582c95ee86c1c99700e2ec5e485703ab2d29810e95431c856e2",
+    "assets": {
+      "src/assets/events/lunchBetCoffee.webp": "0cca225d97ccac46bf93a6a9e17860cf48032d536844a05db67f3755abdbac99"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-390.jpg",
+    "originalSha256": "0626a084b8a2537047e89c308ec83ec9fe3d72c62e74ead9c64cd6add203821c",
+    "assets": {
+      "src/assets/events/lifeMessagesMorning.webp": "4bfa38b89c9566ac4789ac8b3e0100dffc7096807c89a9d2f31e6fa0d42c659c"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-390.jpg",
+    "originalSha256": "b594f0ae68c0c2f6d6fc52faf0ac0643f5b58f537c99b4b69912dd941c2f78d8",
+    "assets": {
+      "src/assets/events/lifeMessagesOffice.webp": "84f342106ca81f9a6cf0bca88237b5d3866a128f29bb8b63c573571c00a4689a"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/n1-n3-phone.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/phone-390.jpg",
+    "originalSha256": "d761fd6fe121da170557f27c828f99285921071115763c48940f2bf941f7a847",
+    "assets": {
+      "src/assets/events/lifeBillsMorning.webp": "1fc99f23277d09a796310483dbb1d25f227002ee0ee06aa0d0556f57dd36e552"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b4-b6-race-winter.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/weekend-race/winter-390.jpg",
+    "originalSha256": "a3967faaf9ac450cb737ecfd9e92f9f4cd83c1bb9dbd2f551ebc98b12fb44713",
+    "assets": {
+      "src/assets/weekend/racecourse-winter.webp": "a636cefe6d3c5668177c16a6c022780c5c83c18a4a4418522fd39275dc90e9c1"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b4-b6-race-winter.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/weekend-race/winter-390.jpg",
+    "originalSha256": "51015d35b612ea4b6cc15fe621139cc715fae876c961dbc425c211e80d5114bc",
+    "assets": {
+      "src/assets/weekend/race-win-winter.webp": "a4fc6a7a448b2ac2da4b092626e05932461654bc64c92a5f9c7009b4fda21ef3"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/b4-b6-race-winter.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/weekend-race/winter-390.jpg",
+    "originalSha256": "f11f28e02530d12769be41a147461b8fe9da5a28c8f7c9425cd3752162651a57",
+    "assets": {
+      "src/assets/weekend/race-lose-winter.webp": "aa2eac6c05e14c485c555b6c1db3469d108dbaf706df624e42c0298329903641"
     }
   }
 ]

@@ -59,9 +59,23 @@ export const CARD_DEFAULT: [number, number] = [14, 198];
 export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
-/** 집에 있는 낮의 시각 (해 질 때까지) */
-const DAY_HOME: [number, number][] = [[h(7, 30), h(18, 30)]];
-const DAY_HOME_WINTER: [number, number][] = [[h(7, 30), h(17, 30)]];
+/**
+ * 노을 시각 [from, to) (2.1 그림 D11·D12, 설명서 docs/game-2.0/revamp/6-art-briefs.md). 맑은 날에만 노을 방이 나오고,
+ * 흐림·비·눈인 날은 노을 없이 흐린 낮 방이 이 시각 끝까지 이어진 뒤 밤 방이 된다. 휴대폰 그림 고르기(src/ui/phoneArt.ts)도 이 표로 저녁을 가른다
+ */
+export const DUSK: Record<SeasonId, [number, number]> = {
+  spring: [h(17, 50), h(18, 40)],
+  summer: [h(18, 40), h(19, 40)],
+  autumn: [h(17, 50), h(18, 40)],
+  winter: [h(16, 50), h(17, 40)],
+};
+const DAY_FROM = h(7, 30);
+/** 계절 묶음별 집에 있는 낮 (맑음: 노을 전까지, 흐림·비·눈: 노을이 끝날 때까지) */
+const HOME_DAY_SEASONS: SeasonId[][] = [['spring', 'autumn'], ['summer'], ['winter']];
+const homeDayRules = (scene: (season: SeasonId[]) => string, weather: WeatherId): SceneRule[] => HOME_DAY_SEASONS.map(season => ({
+  scene: scene(season), place: 'home', season, weather: [weather], focus: -456,
+  minutes: [[DAY_FROM, DUSK[season[0]!][weather === 'clear' ? 0 : 1]]],
+}));
 
 export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
@@ -86,16 +100,15 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
   // 비 오는 아침 (2.1, 원화 wakeMorningRain·wakeMorningTwoRain): 햇살·노을 없이 흐린 빛에 젖은 창. 계절 판(…RainSpring 등)이 없는 가을·겨울 비도 이 줄이 맑은 아침 방을 이긴다
   { scene: 'wakeMorningRain', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['rain'], focus: -536 },
-  // 집에 있는 낮 (2.1, 원화 homeDay·homeDayCloudy): 무직이거나 은퇴해 평일 낮에도 집이면 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30) 낮 방, 그 뒤는 밤 방이다.
-  // 맑으면 해 드는 방, 흐림·비·눈은 흐린 방(비·눈은 창 안에 날씨를 덧그린다). 시각·계절·날씨 세 조건이라 밤의 계절·날씨 판(조건 하나~둘)을 이긴다
-  { scene: 'homeDay', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['clear'], focus: -456 },
-  { scene: 'homeDay', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['clear'], focus: -456 },
-  { scene: 'homeDayCloudy', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['cloudy'], focus: -456 },
-  { scene: 'homeDayCloudy', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['cloudy'], focus: -456 },
-  { scene: 'homeDayRain', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['rain'], focus: -456 },
-  { scene: 'homeDayRain', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['rain'], focus: -456 },
-  { scene: 'homeDaySnow', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['snow'], focus: -456 },
-  { scene: 'homeDaySnow', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['snow'], focus: -456 },
+  // 집에 있는 낮 (2.1, 원화 homeDay·homeDayWinter·homeDayCloudy): 무직이거나 은퇴해 평일 낮에도 집이면 07:30부터 낮 방이다.
+  // 맑으면 해 드는 방(겨울은 잎 없는 창밖의 homeDayWinter)이 노을 전까지, 그다음 노을 방(homeDusk)이 노을 끝까지 나온다.
+  // 흐림·비·눈은 흐린 방이 노을 끝까지 이어진다(비·눈은 창 안에 날씨를 덧그린다). 그 뒤는 밤 방이다. 시각은 위 DUSK 표를 따른다.
+  // 시각·계절·날씨 세 조건이라 밤의 계절·날씨 판(조건 하나~둘)을 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeDayWinterTwo·homeDuskTwo)
+  ...homeDayRules(season => season.includes('winter') ? 'homeDayWinter' : 'homeDay', 'clear'),
+  ...HOME_DAY_SEASONS.map((season): SceneRule => ({ scene: 'homeDusk', place: 'home', season, weather: ['clear'], minutes: [DUSK[season[0]!]], focus: -456 })),
+  ...homeDayRules(() => 'homeDayCloudy', 'cloudy'),
+  ...homeDayRules(() => 'homeDayRain', 'rain'),
+  ...homeDayRules(() => 'homeDaySnow', 'snow'),
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
   { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },
@@ -207,3 +220,17 @@ export const SCENES: SceneRule[] = [
   { scene: 'nightRainWinterXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], special: ['yearEnd'], focus: -452 },
   { scene: 'nightRainWinterBadXmas', place: 'commuteHome', label: '퇴근길', season: ['winter'], weather: ['rain'], account: ['stuck'], special: ['yearEnd'], focus: -452 },
 ];
+
+/**
+ * 해 뜬 뒤 아침에 거리 카드가 열릴 때의 골목 (2.1 그림 L1·L2). 게임(src/ui/App.tsx)이 거리 카드의 배경을 고를 때 밤 골목(퇴근길 줄)보다 먼저 본다.
+ * 봄·여름·가을은 05:00, 겨울(12~2월)은 해가 늦게 떠 07:30부터 11:00 전까지다. 겨울 07:00 카드는 해 뜨기 전이라 지금처럼 밤 골목이다.
+ * 맑음·흐림은 L1, 비는 L2(이름의 Rain으로 화면에 비를 덧그린다). 눈 오는 아침 그림은 따로 없어 밤의 눈 골목을 그대로 쓴다
+ */
+const MORNING_STREET: [SeasonId[], [number, number]][] = [
+  [['spring', 'summer', 'autumn'], [h(5), h(11)]],
+  [['winter'], [h(7, 30), h(11)]],
+];
+export const MORNING_STREET_SCENES: SceneRule[] = MORNING_STREET.flatMap(([season, minutes]): SceneRule[] => [
+  { scene: 'morningAlley', place: 'commuteHome', label: '골목', season, minutes: [minutes], weather: ['clear', 'cloudy'], focus: -452 },
+  { scene: 'morningAlleyRain', place: 'commuteHome', label: '골목', season, minutes: [minutes], weather: ['rain'], focus: -452 },
+]);

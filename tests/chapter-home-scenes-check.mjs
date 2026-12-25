@@ -1,4 +1,4 @@
-// 집 장면의 날씨·시각별 원화 검사 (2.1 그림 D3·D4 비 오는 아침 방, D5~D8 집에 있는 낮).
+// 집 장면의 날씨·시각별 원화 검사 (2.1 그림 D3·D4 비 오는 아침 방, D5~D8 집에 있는 낮, D9·D10 겨울 낮, D11·D12 노을).
 //   npm run build:chapters && node tests/chapter-home-scenes-check.mjs [판 이름,...]
 // 실제 2.0 빌드에서 원하는 날씨의 날로 맞춘 저장을 이어하기로 열고, 장면 캔버스가 어느 원화에서 나왔는지 픽셀로 견준다.
 // HOME_SCENES_RECORD=1이면 견주기만 적고 멈추지 않는다(바꾸기 전 빌드의 캡처용). 캡처는 HOME_SCENES_SHOTS(기본 out/home-scenes)에 둔다.
@@ -156,15 +156,26 @@ const CASES = [
   { id: 'day-14-rain', chapter: 5, minute: 14 * 60, weather: 'rain', expect: 'homeDayCloudy' },
   { id: 'day-14-snow', chapter: 5, minute: 14 * 60, weather: 'snow', expect: 'homeDayCloudy' },
   { id: 'day-14-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'spring', two: true, expect: 'homeDayTwo' },
-  { id: 'day-14-winter', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', expect: 'homeDay' },
+  // 겨울 맑은 낮은 D9·D10, 맑은 날 노을(봄·가을 17:50~18:40, 여름 18:40~19:40, 겨울 16:50~17:40)은 D11·D12다
+  // 이어하기부터 캡처까지 게임 시계가 6분쯤 흐른다. 경계 바로 앞을 볼 때는 15분 앞에서 시작한다(찍힌 시각은 clock에 남는다).
+  { id: 'day-14-winter', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
+  { id: 'day-14-winter-two', chapter: 5, minute: 14 * 60, weather: 'clear', season: 'winter', two: true, expect: 'homeDayWinterTwo' },
+  { id: 'day-1635-winter', chapter: 5, minute: 16 * 60 + 35, weather: 'clear', season: 'winter', expect: 'homeDayWinter' },
+  { id: 'dusk-1650-winter', chapter: 5, minute: 16 * 60 + 50, weather: 'clear', season: 'winter', expect: 'homeDusk' },
   { id: 'day-1740-winter', chapter: 5, minute: 17 * 60 + 40, weather: 'clear', season: 'winter', expect: 'homeNight' },
+  { id: 'dusk-1750', chapter: 5, minute: 17 * 60 + 50, weather: 'clear', season: 'spring', expect: 'homeDusk' },
+  { id: 'dusk-1825-two', chapter: 5, minute: 18 * 60 + 25, weather: 'clear', season: 'spring', two: true, expect: 'homeDuskTwo' },
+  { id: 'day-1840', chapter: 5, minute: 18 * 60 + 40, weather: 'clear', season: 'spring', expect: 'homeNight' },
+  { id: 'day-1825-rain', chapter: 5, minute: 18 * 60 + 25, weather: 'rain', expect: 'homeDayCloudy' },
+  { id: 'day-1825-summer', chapter: 5, minute: 18 * 60 + 25, weather: 'clear', season: 'summer', expect: 'homeDay' },
+  { id: 'dusk-1900-summer', chapter: 5, minute: 19 * 60, weather: 'clear', season: 'summer', expect: 'homeDusk' },
 ].filter((item) => !only || only.includes(item.id));
 const SIZES = process.env.HOME_SCENES_SIZES === '390' ? [[390, 844]] : [[390, 844], [320, 568]];
 
 const assets = await readdir(resolve(build, 'assets'));
 const built = (name) => assets.find((f) => new RegExp(`^${name}-[\\w-]+\\.png$`).test(f));
 const candidates = Object.fromEntries(['wakeMorning', 'wakeMorningTwo', 'wakeMorningRain', 'wakeMorningTwoRain', 'homeNight', 'homeNightTwo',
-  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo']
+  'homeDay', 'homeDayTwo', 'homeDayCloudy', 'homeDayCloudyTwo', 'homeDayWinter', 'homeDayWinterTwo', 'homeDusk', 'homeDuskTwo']
   .map((name) => [name, built(name)]).filter(([, file]) => file).map(([name, file]) => [name, '/assets/' + file]));
 
 await access(resolve(build, 'index.html'));
@@ -197,7 +208,7 @@ try {
   for (const item of CASES) {
     for (const [width, height] of SIZES) {
       const name = `${item.id}-${width}`;
-      browser = await launch({ width, height, port: 9400 + Math.floor(Math.random() * 400) });
+      browser = await launch({ width, height, port: Number(process.env.CHROME_PORT ?? 9400 + Math.floor(Math.random() * 400)) });
       await browser.send('Network.enable');
       await browser.send('Network.setBypassServiceWorker', { bypass: true });
       await browser.goto(url + 'fixture', 150);

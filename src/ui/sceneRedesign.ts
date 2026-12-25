@@ -46,6 +46,11 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^homeDay(?:Cloudy|Rain|Snow)/, 'homeDayCloudy'],
   [/^homeDay.*Two$/, 'homeDayTwo'],
   [/^homeDay/, 'homeDay'],
+  // 노을 방(D11·D12)과 아침 골목(L1·L2)은 맑은 날 하나씩이라 이름 그대로 원화를 찾는다
+  [/^homeDusk.*Two$/, 'homeDuskTwo'],
+  [/^homeDusk/, 'homeDusk'],
+  [/^morningAlleyRain/, 'morningAlleyRain'],
+  [/^morningAlley/, 'morningAlley'],
   [/^homeNight.*Two$/, 'homeNightTwo'],
   [/^homeNight/, 'homeNight'],
   [/^nightRain/, 'nightRain'],
@@ -112,7 +117,9 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
 }
 
 function shadeScene(g: CanvasRenderingContext2D, scene: string): void {
-  const tint = /^morningOffice/.test(scene) ? '#edb06e26'
+  // 겨울 낮 방(2.1 그림 D9·D10)은 원화 창밖이 이미 겨울이라 겨울 빛을 덧입히지 않는다
+  const tint = /^homeDayWinter/.test(scene) ? undefined
+    : /^morningOffice/.test(scene) ? '#edb06e26'
     : /^duskOffice/.test(scene) ? '#9a4f682e'
       // 가을이어도 비 오는 아침은 비 오는 아침 방 위에 여름비와 같은 흐린 빛을 덮는다
       : /RainAutumn/.test(scene) ? '#4691bb27'
@@ -152,9 +159,14 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   specialBankrupt: ONE_ROOM_GLASS,
   homeDay: ONE_ROOM_GLASS,
   homeDayCloudy: ONE_ROOM_GLASS,
+  // 겨울 낮 방과 노을 방(2.1 그림 D9~D12)도 같은 방, 같은 창이다
+  homeDayWinter: ONE_ROOM_GLASS,
+  homeDusk: ONE_ROOM_GLASS,
   homeNightTwo: TWO_ROOM_GLASS,
   homeDayTwo: TWO_ROOM_GLASS,
   homeDayCloudyTwo: TWO_ROOM_GLASS,
+  homeDayWinterTwo: TWO_ROOM_GLASS,
+  homeDuskTwo: TWO_ROOM_GLASS,
   subwayGrip: [[[190, 255], [389, 187], [389, 405], [190, 387]]],
   morningSubway: [[[0, 220], [117, 225], [120, 348], [0, 359]]],
   morningSubwayCar: [[[22, 177], [51, 161], [348, 151], [348, 169], [295, 177], [286, 194],

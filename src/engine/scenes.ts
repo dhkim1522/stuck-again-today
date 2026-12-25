@@ -1,6 +1,6 @@
 // 장면 고르기: 오늘의 조건 → 장면 목록(src/data/scenes.ts)에서 하나. 그림은 다루지 않고 이름만 고른다.
 
-import { SCENES, type SceneRule } from '../data/scenes.ts';
+import { MORNING_STREET_SCENES, SCENES, type SceneRule } from '../data/scenes.ts';
 import type { TodayConditions } from './conditions.ts';
 
 /** 고른 갈림길이 바꾼 판 (집, 출퇴근) */
@@ -39,4 +39,16 @@ export function pickScene(c: TodayConditions, rules: SceneRule[] = SCENES, varia
   let best: SceneRule | undefined;
   for (const r of rules) if (matches(r, c, variants, moment) && (!best || detail(r) > detail(best))) best = r;
   return best;
+}
+
+/** 이야기 카드의 밤 거리 배경 후보. 시각을 정한 장면(퇴근길 편의점)은 거리가 아니라서 뺀다 */
+const STREET_SCENES = SCENES.filter(rule => rule.place === 'commuteHome' && !rule.minutes);
+
+/**
+ * 거리 카드(src/data/lifeStoryBundle.ts의 place.street)가 열린 동안의 골목. 해 뜬 뒤 아침이면 아침 골목(MORNING_STREET_SCENES),
+ * 그 밖에는 그날 날씨의 퇴근길 거리다. 차 안 판과 특별 장면은 쓰지 않는다
+ */
+export function pickStreetScene(c: TodayConditions): SceneRule | undefined {
+  const street = { ...c, place: 'commuteHome' as const };
+  return pickScene(street, MORNING_STREET_SCENES) ?? pickScene(street, STREET_SCENES);
 }

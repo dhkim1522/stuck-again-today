@@ -23,6 +23,9 @@
   image-rendering: pixelated;
 }
 
+/* 겨울(12~2월) 경마장(B4). 같은 구도라 말과 레인 위치는 그대로다 */
+.weekend-race[data-season='winter'] .weekend-race-scene { background-image: url('../assets/weekend/racecourse-winter.webp'); }
+
 .weekend-race-scene::after {
   content: '';
   position: absolute;

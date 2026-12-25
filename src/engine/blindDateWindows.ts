@@ -3,6 +3,8 @@ import { isEmployed, retireOfferRecord } from './employment.ts';
 import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/stories/earlyRetirement.ts';
 import { isNewStoryMarket } from './storyConditions.ts';
 import { MONEY } from '../data/money.ts';
+import { LIFE_MEETING_TIMING } from '../data/lifeMeetingTiming.ts';
+import { RUNNING_DATING_FACTS, RUNNING_ENDED, RUNNING_FOLLOW_UP_ENDED } from '../data/romanceStoryCopy.ts';
 import { TIME } from '../data/time.ts';
 import { epochDayToDate, weekday, type Calendar } from './calendar.ts';
 import { BLIND_DATE_DAYS as D, chapterMeetingDays } from './chapterEvents.ts';
@@ -138,11 +140,27 @@ export function daysSinceReceived(calendar: Calendar, received: number, day: num
   return calendar.epochDayOf(day) - calendar.epochDayOf(received);
 }
 
-/** 답장 기한이 끝나는 때: 42일째 날을 넘긴 첫 거래일 아침 */
-function replyClosesAt(calendar: Calendar, received: number): GameTime {
+/** 답장 기한이 끝나는 때: 마지막 날(기본 42일째)을 넘긴 첫 거래일 아침 */
+function replyClosesAt(calendar: Calendar, received: number, last: number = RELATIONSHIP_REPLY_DAYS.last): GameTime {
   let day = received + 1;
-  while (daysSinceReceived(calendar, received, day) <= RELATIONSHIP_REPLY_DAYS.last) day++;
+  while (daysSinceReceived(calendar, received, day) <= last) day++;
   return { day, minute: TIME.wakeMinute };
+}
+
+const REUNION_STEPS = ['reconnect', 'reunion', 'reunion-follow-up', 'reunion-weekend', 'relationship'] as const;
+
+/**
+ * 새 판(life-v3) 35세 소개팅 상대의 재회 일정 (1회차 재주행 가1).
+ * - 'hidden': 지안과 사귀는 중이라 이 나이에는 열지 않는다
+ * - 'moved': 06-15 「지안의 안부」에서 교제를 정리했다. 7월로 옮긴 날짜를 쓴다
+ * - 'planned': 정해 둔 1~6주의 날짜 그대로
+ * 이 규칙 전에 재회를 이미 시작한 저장(재회 단계의 기록이 있다)은 하던 일정대로 잇는다.
+ */
+export function reunionSchedule35(ids: readonly string[]): 'hidden' | 'moved' | 'planned' {
+  if (ids.includes(RUNNING_ENDED)) return 'moved';
+  const begun = REUNION_STEPS.some(step => ids.some(id => id.startsWith(`blind-date-${step}-`)));
+  const runningNow = RUNNING_DATING_FACTS.some(id => ids.includes(id)) && !ids.includes(RUNNING_FOLLOW_UP_ENDED);
+  return runningNow && !begun ? 'hidden' : 'planned';
 }
 
 export function blindDateWindows(
@@ -215,8 +233,14 @@ export function blindDateWindows(
     }
   }
 
-  if (age === 35 && relationship !== 'none' && relationship !== 'ended' && (!calendar?.lifeMarketSeed || meeting?.age === 35)) {
-    const scheduled = meeting?.age === 35 ? meeting : undefined;
+  const schedule35 = isNewStoryMarket(calendar) ? reunionSchedule35(ids) : 'planned';
+  if (age === 35 && relationship !== 'none' && relationship !== 'ended' && schedule35 !== 'hidden' &&
+      (!calendar?.lifeMarketSeed || meeting?.age === 35)) {
+    const moved = LIFE_MEETING_TIMING.reunionAfterRunningEnd;
+    const year = calendar && calendar.dateOf(start).slice(0, 4);
+    const movedDay = schedule35 === 'moved' ? playerStart(calendar!, `${year}-${moved.date}`).day : undefined;
+    const scheduled = movedDay !== undefined ? { reconnect: movedDay, reunion: movedDay + moved.teaTradingDaysAfterReconnect }
+      : meeting?.age === 35 ? meeting : undefined;
     const reunion = evening(scheduled?.reunion ?? start + D.reunion);
     add('reconnect', { from: { day: scheduled?.reconnect ?? start + D.reconnect, minute: TIME.preOpen }, until: reunion.from },
       [true, 'tea', 'walk', false]);
@@ -233,7 +257,8 @@ export function blindDateWindows(
         promised('reunion-weekend', nextWeekend, ['walk', 'reschedule', false]);
         const end = has('reunion-weekend', 'reschedule') ? weekendAfter(calendar, nextWeekend.until.day).until : nextWeekend.until;
         if (has('reunion-weekend', 'walk')) add('relationship', { from: { day: end.day, minute: TIME.preOpen },
-          until: isNewStoryMarket(calendar) ? replyClosesAt(calendar, end.day) : deadline }, ['dating', 'occasional', 'end']);
+          until: !isNewStoryMarket(calendar) ? deadline
+            : replyClosesAt(calendar, end.day, movedDay !== undefined ? moved.replyDays : undefined) }, ['dating', 'occasional', 'end']);
       }
     }
   }

@@ -10,9 +10,8 @@ export default {
   picks: [
     { title: '지안의 메시지', pick: ['교제를 정리한다'] },
     { title: '동기의 결혼식 초대', pick: ['마음만 전한다'] },
-    // 35세 1월에는 아직 지안과 사귀는 중이라 「교제하기」가 없다. 답하지 않고 닫아 두고, 6월에 지안과 정리한 다음 날 일정에서 다시 연다
-    { title: '앞으로도 만날까요', pick: ['교제하기'], otherwise: 'close', reopen: true,
-      reopenWhen: ctx => !!ctx.state?.facts?.some(f => f.id === 'running-reconnect:end') },
+    // 지안과 사귀는 동안에는 소개팅 상대의 재회가 오지 않는다. 6월에 정리하면 07-12부터 재회가 이어지고 07-19에 이 카드가 온다(가1)
+    { title: '앞으로도 만날까요', pick: ['교제하기'] },
     { title: '밤 열 시의 메시지', pick: ['답장한다'] },
     { title: /통화$/, pick: ['어젯밤 일을 말한다'] },
     { title: '지안의 두 번째 메시지', pick: ['경비실에 부탁한다'] },

@@ -2,6 +2,7 @@
 // 계좌의 카드 목록(a.cards)은 결산 때 200거래일보다 오래된 것을 덜어 내므로 따로 둔다.
 // 기존 판(life-v1·life-v2)의 계좌에는 이 기록이 생기지 않는다.
 import type { Calendar } from '../calendar.ts';
+import type { GameTime } from '../clock.ts';
 import { isNewStoryMarket } from '../storyConditions.ts';
 import type { Account, CardShown } from './state.ts';
 
@@ -24,6 +25,8 @@ export interface LifeCardLog {
   carAge?: number;
   /** 지금 사귀는 중(datingNow)이면 true, 아니면 없다. 입력마다 클라이언트와 서버가 같은 자리에서 갱신한다 */
   partner?: true;
+  /** 이 나이에 사귀던 사이가 끝난 때(계좌의 시각). 큰 사건 뒤의 조용한 날(quietDays.ts)이 읽는다. 다시 만나면 지운다 */
+  partnerEnded?: GameTime;
   /** 이 나이에 뜬 카드 */
   here: LifeCardSeen[];
 }
@@ -53,11 +56,18 @@ export function noteCardChosen(a: Account, shown: CardShown, choice: 0 | 1, day:
  */
 export function notePartner(a: Account, calendar: Calendar, dating: boolean): void {
   if (!dating) {
-    if (a.lifeCardLog) delete a.lifeCardLog.partner;
+    const log = a.lifeCardLog;
+    if (log?.partner) {
+      delete log.partner;
+      log.partnerEnded = { day: a.at.day, minute: a.at.minute };
+    }
     return;
   }
   const log = lifeCardLog(a, calendar);
-  if (log) log.partner = true;
+  if (log) {
+    log.partner = true;
+    delete log.partnerEnded;
+  }
 }
 
 export function boughtCar(a: Pick<Account, 'forks'>): boolean {
@@ -83,6 +93,14 @@ export function carryLifeCardLog(from: Account, to: Account, calendar: Calendar,
   to.lifeCardLog = { seen, picked, ...(carAge !== undefined && { carAge }), ...(dating && { partner: true }), here: [] };
 }
 
+// 실제 시계로 흐르는 판의 분은 소수다(예: 1080.344). 저장 검사가 정수만 받으면 그 자리에서 기록을 저장하지 못한다
+function validTime(v: unknown): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const t = v as Record<string, unknown>;
+  return Object.keys(t).length === 2 && Number.isInteger(t.day) && (t.day as number) >= 0 &&
+    Number.isFinite(t.minute) && (t.minute as number) >= 0 && (t.minute as number) < 24 * 60 * 2;
+}
+
 /** 저장 검증 (chapterProgress.ts validAccount) */
 export function validLifeCardLog(v: unknown): v is LifeCardLog {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -92,6 +110,7 @@ export function validLifeCardLog(v: unknown): v is LifeCardLog {
   return names(log.seen) && names(log.picked) &&
     (log.carAge === undefined || day(log.carAge)) &&
     (log.partner === undefined || log.partner === true) &&
+    (log.partnerEnded === undefined || validTime(log.partnerEnded)) &&
     Array.isArray(log.here) && log.here.length <= 400 && log.here.every(e => {
       if (!e || typeof e !== 'object') return false;
       const x = e as Record<string, unknown>;

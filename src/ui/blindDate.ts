@@ -6,6 +6,7 @@ import {
 import parkArt from '../assets/weekend/park.png';
 import { EARLY_RETIREMENT_BLIND_DATE as RETIRE_OFFER_DATE } from '../data/stories/earlyRetirement.ts';
 import { APRIL_END_KEY_FACT } from '../data/stories/returned.ts';
+import { BLIND_DATE_STORY_PLACES } from '../data/storyPlaces.ts';
 import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { seasonOf } from '../engine/conditions.ts';
@@ -148,7 +149,8 @@ export function blindDateCardDetails(game: Game, t: GameTime) {
     return decision ? [{ ...action, cost: decision.cost, requiredCash: decision.requiredCash, minutes: decision.minutes }] : [];
   });
   const memory = window.step === 'reconnect' && blindDateReconnectMemory(game.life.facts);
-  return { ...copy, text: memory ? `${memory} ${copy.text}` : copy.text, id: window.step, from: window.from, actions };
+  const place = isNewStoryMarket(game.world.calendar) ? BLIND_DATE_STORY_PLACES[window.step] : undefined;
+  return { ...copy, text: memory ? `${memory} ${copy.text}` : copy.text, id: window.step, from: window.from, actions, ...(place && { place }) };
 }
 
 export function blindDateUrgent(game: Game, t: GameTime): boolean {

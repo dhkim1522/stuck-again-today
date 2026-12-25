@@ -37,6 +37,11 @@ export interface LifeCardFollow {
   maxDays?: number;
 }
 
+export type LifeCardTenure = 'sinceChapterStart' | 'month';
+
+/** tenure 'month'의 날 수. 입사한 날부터 센 달력 날 */
+export const LIFE_CARD_TENURE_DAYS = 30;
+
 export interface LifeCardV3 extends LifeCard {
   /** 이 카드가 뜰 수 있는 나이 */
   ages: readonly LifeAge[];
@@ -47,8 +52,11 @@ export interface LifeCardV3 extends LifeCard {
   car?: 'yes' | 'no' | 'before';
   /** 지금 만나는 사람이 있는 판에서만 뜬다 */
   partner?: 'dating';
-  /** 이 나이를 시작할 때부터 다닌 직장에서만 뜬다 */
-  tenure?: 'sinceChapterStart';
+  /**
+   * sinceChapterStart: 이 나이를 시작할 때부터 다닌 직장에서만 뜬다.
+   * month: 지금 직장에 들어온 지 30일(달력 날) 넘은 판에만 뜬다. 명세서·성과급처럼 한 달은 다녀야 말이 되는 카드(1회차 재주행 가5)
+   */
+  tenure?: LifeCardTenure;
   follows?: LifeCardFollow;
   /** 지금 있는 수채화 가운데 그대로 빌려 쓸 수 있는 장면. 없으면 pic의 도트 그림을 쓴다 */
   art?: { scene: string; alt: string };
@@ -171,9 +179,9 @@ const FROM_29: LifeCardV3[] = [
     id: 'friend-moving',
     pic: 'box',
     title: '친구의 이삿날',
-    text: '친구가 토요일 이사를 도와 달라고 한다. 새집은 4층이고 엘리베이터가 없다.',
+    text: '친구가 이사 중이다. 짐 올리는 걸 도와 달라고 한다. 새집은 4층이고 엘리베이터가 없다.',
     choices: [
-      { label: '간다', cash: 0, after: '아홉 시까지 가기로 했다. 친구가 덧붙였다. "냉장고는 양문형이다."' },
+      { label: '간다', cash: 0, minutes: 90, after: '양문형 냉장고를 4층까지 올렸다. 친구가 짜장면을 샀다. 젓가락 든 손이 떨렸다.' },
       { label: '3만 원 보낸다', cash: -30000, after: '짜장면값이라고 3만 원을 보냈다. 친구가 답했다. "몸이 와야지."' },
     ],
     weight: 1,
@@ -280,6 +288,7 @@ const FROM_29: LifeCardV3[] = [
   {
     id: 'overtime-pay',
     employedOnly: true,
+    tenure: 'month',
     pic: 'coins',
     title: '야근 수당이 들어왔다',
     text: '세 번 한 줄 알았는데 명세서에는 일곱 번이다. 기억보다 열심히 살았다.',
@@ -421,7 +430,7 @@ const FROM_35: LifeCardV3[] = [
     text: '아빠가 전화기를 바꿨다. 첫 전화가 왔다. "화면이 왜 자꾸 돌아가냐."',
     choices: [
       { label: '전화로 푼다', cash: 0, minutes: 30, after: '30분 걸려 화면을 잠갔다. 아빠는 끊기 전에 한 번 더 돌려 봤다.' },
-      { label: '주말에 간다', cash: 0, after: '토요일에 가기로 했다. 아빠는 그때까지 전화기를 세워 두겠다고 했다.' },
+      { label: '영상으로 푼다', cash: 0, after: '영상 통화를 걸었다. 화면 가득 아빠의 이마가 나왔다. 그 화면도 돌아갔다.' },
     ],
     weight: 1,
     cooldown: ONCE,
@@ -722,7 +731,7 @@ const FROM_45: LifeCardV3[] = [
     text: '동창회 총무가 연락했다. 단체방에서 인사한 사람부터 회비를 걷는다고 한다.',
     choices: [
       { label: '낸다', cash: -50000, after: '5만 원을 보냈다. 명단 맨 위에 내 이름이 올라갔다. 가나다순은 아니다.' },
-      { label: '미룬다', cash: 0, after: '다음 달에 내겠다고 했다. 총무가 달력에 적는 소리가 여기까지 들렸다.' },
+      { label: '읽고 둔다', cash: 0, after: '읽고 답하지 않았다. 총무가 다시 올렸다. "안 낸 사람 명단은 가나다순입니다."' },
     ],
     weight: 4,
     cooldown: ONCE,
@@ -944,7 +953,7 @@ const FROM_55: LifeCardV3[] = [
     text: '돌잔치의 그 아이가 스물한 살이다. 학교 앞 공연장에서 노래한다고 표를 판다.',
     choices: [
       { label: '표를 산다', cash: -20000, after: '관객은 서른 명이다. 절반은 친척이고 나머지는 나 같은 사람이다.' },
-      { label: '응원만 한다', cash: 0, after: '잘하라고 보냈다. 친구가 바로 전화했다. "표는 내가 사 놨다. 와라."' },
+      { label: '응원만 한다', cash: 0, after: '잘하라고 보냈다. 친구가 답했다. "표는 서른 장 남았다." 박수 치는 그림을 하나 더 보냈다.' },
     ],
     weight: 4,
     cooldown: ONCE,
@@ -1450,6 +1459,473 @@ const FROM_67: LifeCardV3[] = [
   },
 ];
 
+// ── 55·67세 늦은 나이 카드 ──────────────────────────────────────
+// 대본은 docs/game-2.0/revamp/stories/11-late-life-cards.md(#50). 글·금액·시간·그림 설명은 대본 4~7절 그대로다.
+
+const LATE_55: LifeCardV3[] = [
+  {
+    id: 'garden-plot',
+    pic: 'box',
+    title: '구청 텃밭 다섯 평',
+    text: '구청에서 텃밭을 나눠 준다는 문자가 왔다. 다섯 평에 한 해 4만 원이다.',
+    choices: [
+      { label: '신청한다', cash: -40000, after: '신청했다. 자리가 남아 바로 됐다. 상추 모종은 옆 밭에서 나눠 준다고 한다.' },
+      { label: '넘긴다', cash: 0, after: '넘겼다. 상추는 마트에도 있다. 흙 묻을 일도 없다.' },
+    ],
+    when: { months: [3, 4] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'money',
+    once: 'chapter',
+    draw: '번호 팻말이 꽂힌 빈 밭 한 칸과 이랑 끝에 놓인 상추 모종판.',
+  },
+  {
+    id: 'garden-stranger',
+    pic: 'phone',
+    title: '심은 적 없는 것',
+    text: '옆 밭 주인이 사진을 보냈다. 내 밭 한가운데에 상추보다 큰 것이 자랐다. 심은 적이 없다.',
+    choices: [
+      { label: '뽑아 달란다', cash: 0, after: '뽑아 달라고 했다. 답이 왔다. "깻잎인데요. 상추보다 비싼 건데." 이미 뽑았다고 한다.' },
+      { label: '두라고 한다', cash: 0, after: '두라고 했다. 사진이 또 왔다. 내 밭에서 제일 잘 자라는 것이 그것이다.' },
+    ],
+    weight: 4,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'funny',
+    once: 'chapter',
+    follows: { card: 'garden-plot', choice: 0, span: 'chapter', minDays: 40, maxDays: 65 },
+    draw: '상추가 줄지어 난 밭 한 칸 한가운데에 혼자 훌쩍 자란 깻잎 한 포기와 이랑 끝의 번호 팻말.',
+  },
+  {
+    id: 'friend-medal',
+    pic: 'phone',
+    title: '친구의 완주 메달',
+    text: '친구가 메달 사진을 보냈다. 지난 주말에 10km를 뛰었단다. 태어나서 처음이라고 한다.',
+    choices: [
+      { label: '축하한다', cash: 0, after: '축하한다고 보냈다. 답이 왔다. "다음엔 같이 뛰자." 못 본 것으로 했다.' },
+      { label: '기록을 묻는다', cash: 0, after: '기록을 물었다. 한참 뒤에 답이 왔다. "걸은 구간은 빼고?"' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '전화기 화면 속 사진. 식탁 위에 리본째 놓인 완주 메달과 그 아래 말풍선 하나.',
+  },
+  {
+    id: 'retro-menu',
+    pic: 'meal',
+    title: '추억의 2020년대 메뉴',
+    text: '식당에 \'추억의 2020년대\' 메뉴가 생겼다. 내가 스물아홉 무렵에 유행하던 것들이다.',
+    choices: [
+      { label: '시킨다', cash: -9000, after: '마라탕이 나왔다. 옆자리 학생이 물었다. "옛날엔 이런 걸 드셨어요?" 맵다.' },
+      { label: '지나친다', cash: 0, after: '지나쳤다. 유리창에 \'어르신들의 그 맛\'이라고 적혀 있다. 어르신이라니.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '식당 유리창에 붙은 손으로 쓴 메뉴 종이와 빛바랜 음식 사진, 그 너머 김이 오르는 빨간 국물 한 그릇.',
+  },
+  {
+    id: 'wave-stranger',
+    pic: 'bubble',
+    title: '아는 척하는 사람',
+    text: '길에서 누가 반갑게 손을 흔든다. 이름도 얼굴도 떠오르지 않는다. 점점 다가온다.',
+    choices: [
+      { label: '반갑게 받는다', cash: 0, after: '반갑게 받았다. 5분을 떠들고 헤어졌다. 저쪽이 부른 이름은 내 이름이 아니었다.' },
+      { label: '이름을 묻는다', cash: 0, after: '성함을 물었다. 저쪽이 나를 한참 보다가 되물었다. "그런데 누구시죠?"' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'awkward',
+    once: 'chapter',
+    draw: '보도 저편에서 환하게 웃으며 한 손을 높이 흔드는 낯선 사람. 그 앞으로 가로수 그림자가 길게 누워 있다.',
+  },
+  {
+    id: 'alumni-talk',
+    pic: 'bubble',
+    title: '선배와의 대화',
+    text: '모교에서 화상으로 30분만 후배들과 얘기해 달란다. 단, 주식 얘기는 빼고.',
+    choices: [
+      { label: '한다', cash: 0, minutes: 30, after: '주식을 빼니 8분 만에 할 말이 떨어졌다. 남은 시간에는 점심 메뉴를 추천했다.' },
+      { label: '다음에 한다', cash: 0, after: '다음에 하겠다고 했다. 담당자가 말했다. "그럼 내년에 부탁드릴게요." 내년에도 할 말은 같다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'awkward',
+    once: 'chapter',
+    draw: '책상 위 화면에 바둑판처럼 뜬 학생들의 작은 얼굴 칸과 화면 구석에서 줄어드는 시간 막대.',
+  },
+  {
+    id: 'friends-mother',
+    pic: 'phone',
+    title: '친구 어머니의 목소리',
+    text: '친구가 통화하다 전화를 바꿔 줬다. 친구 어머니다. "너 밥은 먹고 다니니."',
+    choices: [
+      { label: '먹는다고 한다', cash: 0, after: '"잘 먹고 다녀요." "거짓말. 너는 옛날에도 그랬다." 친구가 옆에서 웃는다.' },
+      { label: '장조림 얘기', cash: 0, minutes: 10, after: '옛날에 해 주신 장조림 얘기를 했다. 친구가 말했다. "큰일 났다. 장 보러 나가신다."' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '탁자 위에 스피커로 켜 둔 전화기와 통화 중인 화면, 그 옆에 식어 가는 밥 한 공기.',
+  },
+  {
+    id: 'young-man',
+    pic: 'meal',
+    title: '젊은 양반',
+    text: '시장 국숫집 할머니가 부른다. "젊은 양반, 이리 앉아." 둘러봤다. 나뿐이다.',
+    choices: [
+      { label: '국수를 먹는다', cash: -6000, after: '국수가 곱빼기로 나왔다. "젊을 때 많이 먹어." 쉰다섯에 듣는 말이다.' },
+      { label: '인사만 한다', cash: 0, after: '인사하고 지나갔다. 뒤에서 들렸다. "젊은 사람이 인사성도 밝네."' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '시장 국숫집 좌판의 빈 나무 의자 하나와 김이 오르는 솥, 국자를 든 할머니.',
+  },
+];
+
+const LATE_67: LifeCardV3[] = [
+  {
+    id: 'tasting-robot',
+    pic: 'meal',
+    title: '시식 로봇의 기억력',
+    text: '마트 시식 로봇이 만두를 건네다 말했다. "고객님은 세 번째입니다."',
+    choices: [
+      { label: '한 봉지 산다', cash: -7000, after: '한 봉지를 담았다. 로봇이 말했다. "감사합니다. 네 번째도 괜찮습니다."' },
+      { label: '돌아서 온다', cash: 0, after: '한 바퀴 돌아서 다시 갔다. "네 번째입니다. 아까 그 길이 더 빠릅니다."' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '마트 통로의 시식대. 집게 달린 로봇 팔이 이쑤시개 꽂힌 만두 한 알을 내밀고, 작은 화면에 숫자 3이 떠 있다.',
+  },
+  {
+    id: 'sleep-order',
+    pic: 'box',
+    title: '잠꼬대로 한 주문',
+    text: '졸다 깨니 텔레비전에 주문 완료라고 떠 있다. 고등어 스무 마리. 잠꼬대를 들은 모양이다.',
+    choices: [
+      { label: '취소한다', cash: 0, minutes: 20, after: '취소 버튼을 20분 동안 찾았다. 주문은 잠결에도 되는데 취소는 맨정신에도 어렵다.' },
+      { label: '그냥 받는다', cash: -38000, after: '스무 마리가 왔다. 냉동실에 열두 마리가 들어갔다. 남은 여덟 마리와 눈이 마주쳤다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '켜진 텔레비전 화면 가운데 뜬 체크 표시 창과 고등어 그림. 소파에는 흘러내린 담요와 눌린 쿠션만 있다.',
+  },
+  {
+    id: 'song-contest',
+    pic: 'ticket',
+    title: '동네 노래자랑 예선',
+    text: '주민센터 강당에서 노래자랑 예선을 한다. 접수 줄이 짧다. 애창곡은 아직 외우고 있다.',
+    choices: [
+      { label: '불러 본다', cash: 0, minutes: 40, after: '1절이 끝나기 전에 \'땡\'이 울렸다. 참가상으로 주방 세제를 받았다.' },
+      { label: '듣기만 한다', cash: 0, minutes: 20, after: '다음 사람이 내 애창곡을 불렀다. \'땡\'이 울렸다. 내가 다 아쉬웠다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '강당 무대 위 스탠드 마이크와 심사석의 실로폰 채, 접수대에 놓인 번호표 한 장.',
+  },
+  {
+    id: 'flyer-face',
+    pic: 'meal',
+    title: '전단에 실릴 얼굴',
+    text: '반찬 가게 사장님이 전단 사진을 찍자고 한다. 맛있게 먹는 얼굴이 필요하단다.',
+    choices: [
+      { label: '찍는다', cash: 0, minutes: 30, after: '계란말이를 스물세 번 먹었다. 전단에는 스물세 번째 얼굴이 실린다. 배부른 얼굴이다.' },
+      { label: '됐다고 한다', cash: 0, after: '사장님이 자기 얼굴을 찍었다. 화면을 보여 줬다. 맛있게 먹는 얼굴은 아니었다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '반찬 가게 진열대 앞 삼각대에 선 전화기와 젓가락이 놓인 계란말이 접시. 벽에 붙은 전단 시안의 얼굴 자리는 비어 있다.',
+  },
+  {
+    id: 'job-blank',
+    pic: 'envelope',
+    title: '직업 칸에 쓸 말',
+    text: '역 앞에서 설문 조사에 붙들렸다. 나이 다음 칸이 직업이다. 펜이 멈췄다.',
+    choices: [
+      { label: '무직', cash: 0, after: '\'무직\'이라고 썼다. 조사원이 말했다. "요즘은 투자자라고도 많이 쓰세요."' },
+      { label: '투자자', cash: 0, after: '\'투자자\'라고 썼다. 다음 칸을 봤다. 수익률을 묻는 칸은 없었다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'awkward',
+    once: 'chapter',
+    draw: '역 앞 설문대 위의 서류판과 줄에 매달린 볼펜. 직업 칸만 비어 있다.',
+  },
+  {
+    id: 'jump-rope-note',
+    pic: 'envelope',
+    title: '현관문에 붙은 쪽지',
+    text: '현관문에 쪽지가 붙어 있다. "줄넘기 시험이라 쿵쿵했어요. 죄송합니다. 위층."',
+    choices: [
+      { label: '답장을 쓴다', cash: 0, after: '"몇 개 했니"라고 써서 위층 문에 붙였다. 문이 열렸다. "스물두 개요."' },
+      { label: '세어 본다', cash: 0, after: '쪽지는 그대로 두고 들어왔다. 천장이 다시 울린다. 세어 봤다. 스물둘에서 멈췄다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '현관문에 테이프로 붙은 삐뚤빼뚤한 연필 글씨 쪽지. 쪽지 귀퉁이에 줄넘기 그림이 작게 그려져 있다.',
+  },
+  {
+    id: 'doorstep-cat',
+    pic: 'box',
+    title: '택배 위의 고양이',
+    text: '문 앞 택배 상자 위에 고양이가 앉아 있다. 목걸이를 했다. 비킬 생각이 없다.',
+    choices: [
+      { label: '주인을 찾는다', cash: 0, minutes: 20, after: '두 집 건너 문이 열렸다. "얘가 또 나갔네요." 고양이는 안겨 가면서 하품을 했다.' },
+      { label: '앉아서 본다', cash: 0, minutes: 20, after: '계단에 앉아 기다렸다. 20분 뒤에 고양이가 내려왔다. 상자가 따뜻했다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '현관 앞 택배 상자 위에 식빵처럼 웅크린 고양이. 목걸이의 작은 방울에 복도 불빛이 맺힌다.',
+  },
+  {
+    id: 'old-loan',
+    pic: 'coins',
+    title: '서른 해 전의 3만 원',
+    text: '친구가 3만 원을 보냈다. 서른 해 전에 빌린 돈이란다. 나는 기억이 없다.',
+    choices: [
+      { label: '받는다', cash: 30000, after: '받았다. 친구는 수첩에서 줄 하나를 그었다고 했다. 아직 여섯 줄이 남았단다.' },
+      { label: '이자를 묻는다', cash: 30300, after: '이자를 물었다. 300원이 더 왔다. 서른 해 치라고 한다. 계산법은 묻지 않았다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'money',
+    once: 'chapter',
+    draw: '전화기 화면에 뜬 입금 알림 창과 동전 그림, 그 아래 보낸 사람이 붙인 짧은 메모 한 줄.',
+  },
+  {
+    id: 'friend-cast',
+    pic: 'cross',
+    title: '친구의 깁스',
+    text: '친구가 다리에 깁스를 했다. 심심하니 와서 낙서나 하고 가라고 한다.',
+    choices: [
+      { label: '가 본다', cash: -9000, minutes: 60, after: '음료수를 사 갔다. 깁스에 오르는 그래프를 그렸다. 친구가 이건 지우지 말란다.' },
+      { label: '문자를 보낸다', cash: 0, after: '"뼈는 때 되면 붙는다"고 보냈다. 답이 왔다. "붙기 전에 와라. 자리 없어진다."' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '소파 팔걸이에 올린 친구의 깁스한 다리. 사인펜 낙서들 사이에 오른쪽 위로 올라가는 꺾은선 하나가 있다.',
+  },
+  {
+    id: 'paper-plane',
+    pic: 'gift',
+    title: '종이비행기 주문',
+    text: '놀이터에서 아이가 공책 한 장을 내민다. 종이비행기를 접을 줄 아느냐고 묻는다.',
+    choices: [
+      { label: '접어 준다', cash: 0, after: '접어 줬다. 두 번 날고 처박혔다. 아이가 물었다. "원래 이래요?" 원래 이렇다.' },
+      { label: '같이 접는다', cash: 0, minutes: 20, after: '한 장씩 나눠 접었다. 아이 것이 더 멀리 갔다. 접는 법은 내가 알려 줬다.' },
+    ],
+    when: { months: [3, 4, 5, 6, 7, 8, 9, 10, 11], weather: ['clear', 'cloudy'] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '놀이터 모래 위에 코를 박은 종이비행기와 벤치에 펼쳐진 줄 공책. 한 장이 뜯겨 나간 자리가 보인다.',
+  },
+  {
+    id: 'janggi-coffee',
+    pic: 'mug',
+    title: '정자의 장기판',
+    text: '정자에서 장기 두던 어르신이 한 판 하자고 한다. 진 사람이 편의점 커피를 산다.',
+    choices: [
+      { label: '한 판 둔다', cash: -4500, minutes: 40, after: '졌다. 커피를 석 잔 샀다. 구경하던 분 것까지다. 여기 규칙이 그렇단다.' },
+      { label: '훈수만 둔다', cash: 0, minutes: 20, after: '훈수를 뒀다. 그대로 둔 쪽이 졌다. 커피는 그분이 샀다. 조용히 일어났다.' },
+    ],
+    when: { months: [3, 4, 5, 6, 7, 8, 9, 10, 11], weather: ['clear', 'cloudy'] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '정자 마루 위 장기판과 한쪽으로 몰린 말들, 판 옆에 놓인 종이컵 석 잔.',
+  },
+  {
+    id: 'free-tissue',
+    pic: 'gift',
+    title: '휴지를 준다는 2층',
+    text: '상가 2층에서 휴지를 그냥 준다고 한다. 계단까지 줄이 길다. 다들 표정이 밝다.',
+    choices: [
+      { label: '올라가 본다', cash: 0, minutes: 60, after: '휴지 한 묶음을 받았다. 옥매트 설명을 한 시간 들었다. 박수도 두 번 쳤다.' },
+      { label: '밑에서 본다', cash: 0, after: '계단 밑에서 지켜봤다. 내려오는 사람마다 휴지를 안고 있다. 둘은 옥매트 상자도 들었다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '상가 계단 입구에 선 두루마리 휴지 그림 입간판과 층계참에 쌓인 휴지 묶음, 계단 위로 이어진 사람들의 줄.',
+  },
+  {
+    id: 'crossing-flag',
+    pic: 'ticket',
+    title: '건널목의 노란 깃발',
+    text: '초등학교 앞 건널목에서 깃발 들 사람을 찾는다. 하굣길 한 시간에 1만 5천 원이다.',
+    choices: [
+      { label: '해 본다', cash: 15000, minutes: 60, after: '깃발을 들었다. 아이 하나가 알려 줬다. "할아버지, 지금 초록불이에요."' },
+      { label: '못 본 척', cash: 0, after: '못 본 척 지나갔다. 깃발은 다른 분이 들었다. 그분도 아이에게 뭔가 배우고 있었다.' },
+    ],
+    when: { months: [3, 4, 5, 6, 9, 10, 11, 12], weather: ['clear', 'cloudy'] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'money',
+    once: 'chapter',
+    draw: '건널목 신호등 기둥에 기대 세운 노란 깃발과 길을 건너는 노란 가방들.',
+  },
+  {
+    id: 'short-two-thousand',
+    pic: 'coins',
+    title: '계산대의 2천 원',
+    text: '계산대 앞사람의 잔액이 2천 원 모자란다. 라면과 달걀을 번갈아 들었다 놓는다.',
+    choices: [
+      { label: '내 준다', cash: -2000, after: '대신 냈다. 그 사람이 문 앞에서 기다리다 가방에서 두유 하나를 꺼내 줬다.' },
+      { label: '두고 본다', cash: 0, after: '뒤에 선 학생이 먼저 냈다. 나는 지갑을 반쯤 꺼낸 채였다. 도로 넣었다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'warm',
+    once: 'chapter',
+    draw: '편의점 계산대 위의 라면 한 봉지와 달걀 한 판, 빨간 경고 표시가 켜진 계산 화면.',
+  },
+  {
+    id: 'own-voice-call',
+    pic: 'phone',
+    title: '내 목소리로 온 전화',
+    text: '모르는 번호를 받았다. 내 목소리가 말한다. "나야. 급해서 그런데 돈 좀 보내 줘."',
+    choices: [
+      { label: '끊는다', cash: 0, after: '끊었다. 내 목소리가 저렇게 들리는 줄은 몰랐다. 사기보다 그게 더 놀랍다.' },
+      { label: '말을 건다', cash: 0, minutes: 10, after: '어릴 때 살던 동네를 물었다. 저쪽의 나는 한참 있다가 끊었다. 내가 이겼다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'awkward',
+    once: 'chapter',
+    draw: '탁자에 세워 둔 전화기. 화면에 이름 자리가 빈 수신 표시와 통화 파형 두 줄이 떠 있다. 두 줄의 모양이 똑같다.',
+  },
+  {
+    id: 'vending-two',
+    pic: 'mug',
+    title: '자판기가 두 개를 줬다',
+    text: '자판기에서 캔이 두 개 나왔다. 값은 하나만 냈다. 옆 벤치에 학생이 앉아 있다.',
+    choices: [
+      { label: '하나 건넨다', cash: 0, after: '학생에게 건넸다. 학생이 물었다. "이상한 거 아니죠?" 자판기를 가리켰다.' },
+      { label: '둘 다 챙긴다', cash: 0, after: '둘 다 가방에 넣었다. 걸을 때마다 부딪치는 소리가 났다. 자판기가 따라오는 것 같았다.' },
+    ],
+    when: { months: [3, 4, 5, 6, 7, 8, 9, 10, 11], weather: ['clear', 'cloudy'] },
+    weight: 1,
+    cooldown: ONCE,
+    ages: [67],
+    tone: 'funny',
+    once: 'chapter',
+    draw: '자판기 아래 꺼내는 곳에 나란히 굴러 나온 캔 두 개와 불이 들어온 버튼 하나.',
+  },
+];
+
+/** 한 인생에 한 번이라 55세에 보면 67세에는 뜨지 않는다. */
+const LATE_55_67: LifeCardV3[] = [
+  {
+    id: 'exit-three',
+    pic: 'bubble',
+    title: '3번 출구의 두 사람',
+    text: '친구와 3번 출구에서 만나기로 했다. 둘 다 3번 출구에 서 있다. 역이 다르다.',
+    choices: [
+      { label: '내가 간다', cash: 0, minutes: 30, after: '걸어갔다. 친구도 이쪽으로 걸어왔다. 길이 두 갈래였다. 통화를 두 번 더 하고 만났다.' },
+      { label: '기다린다', cash: 0, minutes: 30, after: '기다렸다. 친구도 기다렸다. 20분 뒤에 서로 걸어 통화 중이었다. 결국 친구가 왔다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55, 67],
+    tone: 'funny',
+    once: 'life',
+    draw: '지하철 출구 기둥의 큰 숫자 3과 텅 빈 계단 입구. 표지판의 역 이름 칸이 빛에 번져 읽히지 않는다.',
+  },
+  {
+    id: 'phone-face-down',
+    pic: 'phone',
+    title: '먼저 보는 사람이 산다',
+    text: '친구와 전화기를 엎어 놓았다. 먼저 보는 사람이 커피를 산다. 내 것이 두 번 울렸다.',
+    choices: [
+      { label: '본다', cash: -9000, after: '광고였다. 치킨 쿠폰 두 장. 커피값 9천 원을 냈다. 쿠폰은 친구가 가져갔다.' },
+      { label: '참는다', cash: 0, after: '참았다. 세 번째에는 친구 것이 울렸다. 친구는 날씨 알림에 9천 원을 냈다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55, 67],
+    tone: 'awkward',
+    once: 'life',
+    draw: '카페 탁자 한가운데 엎어 놓은 전화기 두 대와 커피 두 잔. 한 대의 가장자리로 알림 불빛이 샌다.',
+  },
+  {
+    id: 'moving-rice-cake',
+    pic: 'gift',
+    title: '옆집에서 온 이사 떡',
+    text: '새로 온 옆집에서 이사 떡을 가져왔다. 접시째 주고 갔다. 요즘도 떡을 돌리는 집이 있다.',
+    choices: [
+      { label: '사과를 담는다', cash: -5000, after: '사과를 사다 담아 돌려줬다. 한 시간 뒤 접시가 또 왔다. 이번에는 전이다. 끝이 없다.' },
+      { label: '씻어서 준다', cash: 0, after: '씻어서 돌려줬다. 옆집 청년이 말했다. "뭘 담아 주는 거라던데요." 누가 가르쳤다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55, 67],
+    tone: 'warm',
+    once: 'life',
+    draw: '현관 신발장 위 꽃무늬 접시에 담긴 시루떡과 랩 위에 붙은 쪽지.',
+  },
+  {
+    id: 'photo-booth',
+    pic: 'ticket',
+    title: '사진 기계의 제안',
+    text: '신분증 사진을 다시 찍는다. 사진 기계가 묻는다. "보정을 추천합니다. 적용할까요?"',
+    choices: [
+      { label: '적용한다', cash: 0, after: '서른 살쯤이 나왔다. 신분증에는 못 쓴다고 한다. 한 장 더 뽑아 지갑에 넣었다.' },
+      { label: '그대로 찍는다', cash: 0, after: '그대로 찍었다. 기계가 한 번 더 물었다. "정말 괜찮으시겠어요?" 괜찮지 않아졌다.' },
+    ],
+    weight: 1,
+    cooldown: ONCE,
+    ages: [55, 67],
+    tone: 'funny',
+    once: 'life',
+    draw: '사진 기계 안의 빈 회전의자와 화면에 뜬 안내 창, 그 안에서 반짝이는 별 모양 버튼. 커튼 틈으로 복도 빛이 든다.',
+  },
+];
+
 // ── 여러 나이 ─────────────────────────────────────────────────
 // 계절과 날씨, 혼자 사는 생활처럼 나이를 가리지 않는 카드. 나이마다 글이 그대로 맞는지 확인했다.
 
@@ -1626,6 +2102,9 @@ export const LIFE_CARDS_V3: LifeCardV3[] = [
   ...FROM_45,
   ...FROM_55,
   ...FROM_67,
+  ...LATE_55,
+  ...LATE_67,
+  ...LATE_55_67,
   ...ANY_AGE,
 ];
 
@@ -1646,19 +2125,29 @@ export interface LegacyCardRange {
   employedOnly?: true;
   /** 앞 카드에서 고른 판에만 뜬다. 판정은 새 카드의 follows와 같다 */
   follows?: LifeCardFollow;
+  /** 새 카드의 tenure와 같다 */
+  tenure?: LifeCardTenure;
+  /** 새 판에서만 읽는 설명과 두 선택지의 결과. 이름·돈·조건·id는 기존 카드 그대로다. 찾기는 lifeCardCatalog.ts */
+  copy?: { text: string; after: readonly [string, string] };
   /** 범위를 이렇게 잡은 이유 */
   why: string;
 }
 
 export const LEGACY_CARD_RANGES: LegacyCardRange[] = [
-  { id: 'wedding', ages: [29, 35], once: 'life', why: '"얼굴 본 지 3년" 된 대학 동기의 결혼식. 같은 사람이 두 번 결혼하지 않는다' },
+  { id: 'wedding', ages: [29, 35], once: 'life', why: '"얼굴 본 지 3년" 된 대학 동기의 결혼식. 같은 사람이 두 번 결혼하지 않는다',
+    // 1회차 재주행 나7: 평일에 받은 청첩장이 그 자리에서 끝나게, 못 가는 결혼식으로 축의금만 보낸다(주말 화면과 어긋나지 않는다)
+    copy: {
+      text: '단톡방에 청첩장이 올라왔다. 얼굴 본 지는 3년 됐다. 식장은 민수의 고향이다. 축의금만 보낼까?',
+      after: ['5만 원을 보냈다. 민수가 답했다. "고맙다. 밥은 다음에." 다음은 3년 뒤일 것이다.',
+        '10만 원을 보냈다. 민수가 바로 전화했다. 통화는 3년 만이고 2분 걸렸다.'],
+    } },
   { id: 'meetup', ages: EVERY_AGE, cooldown: 85, why: '친구 모임은 어느 나이에나 있다. 간격만 늘린다' },
   { id: 'festival', ages: [29, 35, 45, 55], why: '부모님께 용돈을 드리는 글. 67세에는 부모님이 나오지 않는다' },
-  { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, why: '재직 카드. 간격만 늘린다' },
+  { id: 'tip', ages: [29, 35, 45, 55], cooldown: 85, tenure: 'month', why: '재직 카드. 간격만 늘린다. "지난번에도"라고 할 만큼은 다닌 판에만' },
   { id: 'phone', ages: [29, 35, 45, 55], once: 'chapter', car: 'no', employedOnly: true, why: '"퇴근길 지하철". 다니는 회사가 있고 차가 없는 판에만 맞는다. 액정은 한 해에 한 번만 깨진다' },
   { id: 'kickboard', ages: [29, 35], once: 'chapter', why: '공유 킥보드를 타는 나이. 넘어진 해에 또 넘어지지 않는다' },
-  { id: 'bonus', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
-  { id: 'tax-refund', ages: [29, 35, 45, 55], why: '재직 카드. 조건 그대로' },
+  { id: 'bonus', ages: [29, 35, 45, 55], tenure: 'month', why: '재직 카드. 성과급은 한 달은 다닌 판에만' },
+  { id: 'tax-refund', ages: [29, 35, 45, 55], tenure: 'month', why: '재직 카드. 환급은 한 달은 다닌 판에만' },
   { id: 'chicken', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
   { id: 'beef', ages: EVERY_AGE, cooldown: 85, why: '기분 카드. 간격 10이면 한 해 스무 번도 뜬다' },
   { id: 'gas-bill', ages: EVERY_AGE, cooldown: 85, why: '겨울 석 달에 한 번이면 충분하다' },

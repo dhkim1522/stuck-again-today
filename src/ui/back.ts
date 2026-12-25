@@ -20,7 +20,10 @@ import { storyWeekendResult } from './lifeStoryBundle.ts';
 import { compareTime, type GameTime } from '../engine/clock.ts';
 import { WEEKDAY_NAMES, dateToEpochDay, epochDayToDate, weekday } from '../engine/calendar.ts';
 import type { OngoingStory } from '../engine/conditions.ts';
-import { conditionsFor, pickScreenLine, portfolio, type Account, type GameWorld } from '../engine/player.ts';
+import { conditionsFor, pickScreenLine, pickScreenLineV3, portfolio, type Account, type GameWorld, type LineSituation } from '../engine/player.ts';
+import { quietAfterBigEvent } from '../engine/quietDays.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
+import type { LineFact } from '../data/dailyLinesV3.ts';
 import { dateLabel, won } from './format.ts';
 import { world as legacyWorld, type Game } from './game.ts';
 import { stockOf } from './market.ts';
@@ -313,13 +316,15 @@ export function backSummary(game: Game, away: Away, to: GameTime): BackSummary {
   else if (p.cash < p.total * 0.05) flags.push('allIn');
   const last = a.days[a.days.length - 1];
   const cond = conditionsFor(a, game.world, to);
-  const line = pickScreenLine(
-    weekend ? 'weekend' : 'back',
-    a.seed,
-    backDate(to, game.world),
-    { pnl, lossStreak: last?.lossStreak ?? 0, winStreak: last?.winStreak ?? 0, flags, special: cond.special, weather: cond.weather },
-    a.recentLines,
-  );
+  const situation: LineSituation = { pnl, lossStreak: last?.lossStreak ?? 0, winStreak: last?.winStreak ?? 0, flags, special: cond.special, weather: cond.weather };
+  // 새 판(life-v3)은 큰 사건 뒤 조용한 주말 문장을 먼저 보고, 거짓이 되는 문장을 뺀다 (dailyLinesV3.ts)
+  const facts: LineFact[] = [];
+  if (quietAfterBigEvent(a, game.world.calendar, to)) facts.push('quiet');
+  if (away.race || away.weekendPlace === 'racecourse') facts.push('race');
+  if (p.holdings.length > 0) facts.push('holding');
+  const line = isNewStoryMarket(game.world.calendar)
+    ? pickScreenLineV3(weekend ? 'weekend' : 'back', a.seed, backDate(to, game.world), { ...situation, season: cond.season, facts }, a.recentLines)
+    : pickScreenLine(weekend ? 'weekend' : 'back', a.seed, backDate(to, game.world), situation, a.recentLines);
 
   const weekendResult = weekend && away.weekendPlace && to.day > away.from.day
     ? storyWeekendResult(game, away.weekendPlace, game.world.calendar.dateOf(away.from.day), game.world.calendar.dateOf(to.day))

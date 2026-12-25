@@ -2,16 +2,19 @@
 // 규칙의 근거: docs/game-2.0/revamp/life-cards-v3.md, 연결 결정은 handoff/features/v2-1-life-cards.md
 //
 // - 후보는 기존 카드 가운데 LEGACY_CARD_RANGES에 나이 범위가 있는 것과 새 카드(LIFE_CARDS_V3) 전부다.
-// - 나이, 평생 한 번·한 나이 한 번, 쉬는 간격, 차·연애·재직 조건, 앞 카드를 거른다.
+// - 나이, 평생 한 번·한 나이 한 번, 쉬는 간격, 차·연애·재직·근속 조건, 앞 카드를 거른다.
+// - 그날만의 카드(always)가 아니면 한 나이에 한 번이고, 그 인생에서 아직 안 나온 카드를 먼저 뽑는다(1회차 재주행 가4).
 // - 같은 나이 안의 뒤 카드(span:'chapter')는 앞 카드를 직접 고른 날부터 정해진 거래일 사이에만 뜨고,
 //   그 사이의 카드 날에는 다른 카드보다 먼저 뜬다. 앞 카드는 그 나이에 뒤 카드가 뜰 거래일이 남을 때만 뽑는다.
 import { LIFE_CARDS, type LifeCard } from '../../data/lifeCards.ts';
-import { LEGACY_CARD_RANGES, LIFE_CARDS_V3, type LifeCardFollow } from '../../data/lifeCardsV3.ts';
+import { LEGACY_CARD_RANGES, LIFE_CARD_TENURE_DAYS, LIFE_CARDS_V3, type LifeCardFollow, type LifeCardTenure } from '../../data/lifeCardsV3.ts';
+import type { Calendar } from '../calendar.ts';
 import type { GameTime } from '../clock.ts';
 import { specialDaysOf } from '../conditions.ts';
 import { PROOF_ROOM_QUIET_CARDS } from '../../data/stories/proofRoom.ts';
 import { isEmployed } from '../employment.ts';
 import { proofRoomPausesLunch } from '../proofRoomStory.ts';
+import { quietAfterBigEvent } from '../quietDays.ts';
 import { Rng } from '../rng.ts';
 import { cardMatches } from './cardMatches.ts';
 import { lifeCardTimeFits } from './lifeCardTime.ts';
@@ -37,7 +40,7 @@ interface PoolEntry {
   employedOnly: boolean;
   car?: 'yes' | 'no' | 'before';
   partner?: 'dating';
-  tenure?: 'sinceChapterStart';
+  tenure?: LifeCardTenure;
   follows?: LifeCardFollow;
 }
 
@@ -45,7 +48,7 @@ const POOL: readonly PoolEntry[] = [
   ...LEGACY_CARD_RANGES.map(range => {
     const card = LIFE_CARDS.find(c => c.id === range.id)!;
     return { card, ages: range.ages, once: range.once, cooldown: range.cooldown ?? card.cooldown,
-      employedOnly: !!(card.employedOnly || range.employedOnly), car: range.car, follows: range.follows };
+      employedOnly: !!(card.employedOnly || range.employedOnly), car: range.car, tenure: range.tenure, follows: range.follows };
   }),
   ...LIFE_CARDS_V3.map(card => ({ card, ages: card.ages, once: card.once, cooldown: card.cooldown,
     employedOnly: !!card.employedOnly, car: card.car, partner: card.partner, tenure: card.tenure, follows: card.follows })),
@@ -85,22 +88,44 @@ function followWindow(log: LifeCardLog, follows: LifeCardFollow): [number, numbe
   return [chosen + (follows.minDays ?? 0), chosen + (follows.maxDays ?? Number.MAX_SAFE_INTEGER)];
 }
 
+/**
+ * 지금 직장에 들어온 거래일. 이 나이 안에 들어왔으면 그 날, 29세 첫 직장은 장의 첫날이다. 앞 나이부터 다니던 직장이면 없다.
+ * 재직하지 않으면 없다.
+ */
+export function joinedDayThisAge(a: Pick<Account, 'employment' | 'retired' | 'lifeEventAge' | 'startDay'>): number | undefined {
+  if (!isEmployed(a)) return undefined;
+  const latest = a.employment?.history.filter(item => item.mode === 'employed').at(-1);
+  if (latest) return latest.age === a.lifeEventAge ? latest.at.day : undefined;
+  return a.lifeEventAge === 29 ? a.startDay : undefined;
+}
+
+/** 이 카드의 근속 조건이 맞는지 */
+function tenureFits(entry: PoolEntry, a: Account, calendar: Calendar, day: number, employed: boolean): boolean {
+  if (entry.tenure === 'sinceChapterStart')
+    return employed && !a.employment?.history.some(t => t.age === a.lifeEventAge && t.mode === 'employed');
+  if (entry.tenure === 'month') {
+    const joined = joinedDayThisAge(a);
+    return employed && (joined === undefined || calendar.epochDayOf(day) - calendar.epochDayOf(joined) >= LIFE_CARD_TENURE_DAYS);
+  }
+  return true;
+}
+
 /** 날씨·달 같은 그날 조건을 빼고 이 카드가 오늘 뜰 수 있는지 */
-function allowed(entry: PoolEntry, a: Account, log: LifeCardLog, day: number, employed: boolean): boolean {
+function allowed(entry: PoolEntry, a: Account, log: LifeCardLog, calendar: Calendar, day: number, employed: boolean): boolean {
   const { card } = entry;
   const age = a.lifeEventAge!;
   if (card.weight <= 0 || (entry.employedOnly && !employed) || !entry.ages.includes(age)) return false;
   let last: number | undefined;
   let shows = 0;
   for (const e of log.here) if (e.card === card.id) { last = e.day; shows++; }
-  if (last !== undefined && (day - last < entry.cooldown || entry.once || shows >= MAX_SHOWS_PER_AGE)) return false;
+  // 그날만의 카드(always: 명절·연말·2월 환급)는 간격대로 다시 뜬다. 나머지는 한 나이에 한 번이다(1회차 재주행 가4)
+  if (last !== undefined && (day - last < entry.cooldown || entry.once || !card.always || shows >= MAX_SHOWS_PER_AGE)) return false;
   if (entry.once === 'life' && log.seen.includes(card.id)) return false;
   if (entry.car === 'yes' && !boughtCar(a)) return false;
   if (entry.car === 'no' && boughtCar(a)) return false;
   if (entry.car === 'before' && log.carAge === undefined) return false;
   if (entry.partner === 'dating' && log.partner !== true) return false;
-  if (entry.tenure === 'sinceChapterStart' &&
-    (!employed || a.employment?.history.some(t => t.age === age && t.mode === 'employed'))) return false;
+  if (!tenureFits(entry, a, calendar, day, employed)) return false;
   const follows = entry.follows;
   if (follows?.span === 'chapter') {
     const window = followWindow(log, follows);
@@ -118,7 +143,10 @@ function eligibleEntries(a: Account, world: GameWorld, t: GameTime, log: LifeCar
   const employed = isEmployed(a);
   // 인증방 초대가 뜬 판의 05-18~05-29에는 같은 소재의 카드를 쉰다(이야기 4)
   const quiet = proofRoomPausesLunch(a, world.calendar, t.day) ? PROOF_ROOM_QUIET_CARDS : [];
-  return POOL.filter(e => !quiet.includes(e.card.id) && allowed(e, a, log, t.day, employed) && cardMatches(e.card, cond));
+  // 큰 사건 뒤 조용한 날에는 그날만의 카드(명절·연말)만 뜬다(1회차 재주행 가2)
+  const afterBigEvent = quietAfterBigEvent(a, world.calendar, t);
+  return POOL.filter(e => !quiet.includes(e.card.id) && (!afterBigEvent || e.card.always) &&
+    allowed(e, a, log, world.calendar, t.day, employed) && cardMatches(e.card, cond));
 }
 
 /** 오늘 뽑힐 수 있는 카드 (시험과 측정용) */
@@ -155,7 +183,9 @@ function pickNewStoryCard(a: Account, log: LifeCardLog, date: string, eligible: 
     }
     if (due) return due.entry.card;
   }
-  const pool = always.length ? always : eligible;
+  // 그 인생에서 아직 안 나온 카드를 먼저 뽑는다. 오늘 뽑을 수 있는 카드가 모두 나온 뒤에만 나온 카드를 다시 뽑는다(1회차 재주행 가4)
+  const unseen = eligible.filter(e => !log.seen.includes(e.card.id));
+  const pool = always.length ? always : unseen.length ? unseen : eligible;
   if (!pool.length) return undefined;
   const pick = Rng.of(a.seed, 'life-v3', date).next();
   const total = pool.reduce((s, e) => s + e.card.weight, 0);

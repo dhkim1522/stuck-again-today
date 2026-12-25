@@ -28,6 +28,7 @@ import type { GameTime } from '../engine/clock.ts';
 import { advance, compareTime, formatMinute } from '../engine/clock.ts';
 import { buy, cardText, conditionsFor, isFirstWeekCard, lifeFollowUp, pendingFork, receiveStock, sceneVariants, sync, type CardShown, type DayRecord, type ForkShown } from '../engine/player.ts';
 import { pickScene } from '../engine/scenes.ts';
+import { isNewStoryMarket } from '../engine/storyConditions.ts';
 import { SCENES } from '../data/scenes.ts';
 import { EventModal, TopAlert, type TopAlertItem } from './EventModal.tsx';
 import { affectsOrder, newsCue, strongest, verdictOf } from './breaking.ts';
@@ -55,7 +56,7 @@ import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
 import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
-import { chooseLifeStoryCard, isLifeStoryDismissed, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
+import { chooseLifeStoryCard, isLifeStoryDismissed, lifeCardPlace, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
 import { canRaceWeekend, chooseRaceWeekend } from './weekendRace.ts';
@@ -1533,7 +1534,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   };
   // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리
   // (차 안 판과 18:35~18:50의 편의점처럼 시각을 정한 장면은 쓰지 않는다)
-  const storyPlace = storyOpen ? openedStory?.place : undefined;
+  // 생활 카드도 같은 자리 규칙: 집 시간에 열린 바깥 카드는 「동네」 골목(lifeCardPlace)
+  const storyPlace = storyOpen ? openedStory?.place : card && !card.preview ? lifeCardPlace(game, card.card, cond.place) : undefined;
   const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }, STREET_SCENES) : undefined;
   const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
   const employer = cond.place === 'office' ? currentEmployer(game.account) ?? retireOfferEmployer(game.account) : undefined;
@@ -1846,6 +1848,19 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     prev.current = now(game);
     setT(prev.current);
   };
+  /**
+   * 그날 밤 이야기 카드가 남았으면 자지 않고 그 시각까지만 가서 연다. 닫은 뒤 다시 누르면 아침으로(주말 고르기도 그때).
+   * 평일 잠자기, 주말 창의 잠자기·주말 자리, 경마장 가기가 모두 이것을 먼저 본다
+   */
+  const openNightStory = (day: number) => {
+    const story = goToNightStory(game, day);
+    if (!story) return false;
+    setWeekendDay(null);
+    watched.current = story;
+    prev.current = story;
+    setT(story);
+    return true;
+  };
   const startSleep = (weekendPlace?: WeekendPlace) => {
     const from = goToSleep(game, { day: t.day, weekendPlace,
       weekendAppointment: !!weekendPlace && hasBundleWeekend(game, now(game)) });
@@ -1854,6 +1869,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const chooseWeekend = async (place?: WeekendPlace) => {
     if (decidingStory.current) return;
     setEmploymentError(false);
+    if (openNightStory(now(game).day)) return;
     if (place === 'weekend-work') {
       if (!weekendWork) return;
       decidingStory.current = true;
@@ -1915,14 +1931,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (at.day !== t.day) return;
     setFocusRacePlace(false);
     setEmploymentError(false);
-    // 그날 밤 이야기 카드가 남았으면 그 시각까지만 가서 연다. 닫은 뒤 다시 누르면 아침으로(주말 고르기도 그때)
-    const story = goToNightStory(game, at.day);
-    if (story) {
-      watched.current = story;
-      prev.current = story;
-      setT(story);
-      return;
-    }
+    if (openNightStory(at.day)) return;
     if (canChooseWeekend(game, at) || employmentForGame(game, at)?.canWorkWeekend || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
   };
@@ -1962,6 +1971,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const openWeekendRace = () => {
     const at = now(game);
     if (decidingStory.current || at.day !== weekendDay || !canRaceWeekend(game, at)) return;
+    // 잠자기와 같이, 그날 밤 이야기 카드가 남았으면 경마장 대신 그 시각까지만 가서 연다
+    if (openNightStory(at.day)) return;
     void preparePixelDesign(wakeScene(at.day + 1));
     setRaceDay(at.day);
   };
@@ -2624,7 +2635,8 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
       {askNotify && <NotifyAsk game={game} onClose={() => setAskNotify(false)} />}
       {fork && <ForkCard fork={fork} onChoose={(pick) => decide({ kind: 'fork', id: fork.id, pick })} />}
       {card && !lifeCardExpired && (
-        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview}
+        <LifeCardModal key={card.key} t={t} shown={card} preview={card.preview} newStory={isNewStoryMarket(game.world.calendar)}
+          cash={isNewStoryMarket(game.world.calendar) ? game.account.cash : undefined}
           dismissible={chapterEdition && !!card.pending && !card.preview}
           onChoose={(pick) => decide({ kind: 'card', key: card.key, pick })}
           onClose={() => {

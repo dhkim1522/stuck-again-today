@@ -123,8 +123,9 @@ const WEATHER_WORDS = [
 /** 본문의 시간·날씨 말이 실제 시각·날씨와 어긋나는지 (후보만) */
 export function wordMismatch(text, minute, weather) {
   const out = [];
-  // 큰따옴표 안 대사나 '어젯밤', '내일 아침'처럼 다른 때를 가리키는 말은 뺀다
+  // 큰따옴표 안 대사나 '어젯밤', '내일 아침', '집에서 맞을 아침'·'아침을 맞을'처럼 다른 때를 가리키는 말은 뺀다
   const plain = text.replace(/[“"][^”"]*[”"]/g, ' ').replace(/(어제|어젯|내일|모레|지난|다음|그날|주말)\s?(아침|점심|저녁|밤|새벽)/g, ' ')
+    .replace(/(맞을|맞이할|보낼|찾아올)\s(아침|점심|저녁|밤|새벽)|(아침|점심|저녁|밤|새벽)을\s(맞을|맞이할|보낼)/g, ' ')
     .replace(/새벽종|점심은국밥/g, ' '); // 이름(「새벽종 인증」 방, 「점심은국밥」 님)
   for (const w of TIME_WORDS) if (w.word.test(plain) && !w.ok(minute)) out.push(`「${w.name}」이 나오는데 지금은 ${hhmm(minute)}`);
   for (const w of WEATHER_WORDS) if (w.word.test(plain) && weather && !w.weather.includes(weather)) out.push(`「${w.name}」 말이 나오는데 날씨는 ${weather}`);

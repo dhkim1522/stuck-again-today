@@ -1,0 +1,138 @@
+// 새 판(life-v3) 생활 카드가 글에 맞는 때에 뜨는지 본다. 표는 src/data/lifeCardTimes.ts, 판정은 lifeCardTime.ts.
+// 근무 중(08:00~18:00 회사)에는 회사에서 일어날 수 있는 카드와 어디서 받아도 되는 소식만 뜬다.
+import { describe, expect, it } from 'vitest';
+import { COWORKER_DINNER_ID } from '../../data/lifeCards.ts';
+import { LIFE_CARD_TIMES, LIFE_CARD_TIME_WINDOWS, type LifeCardTime } from '../../data/lifeCardTimes.ts';
+import { HOLIDAYS } from '../../data/holidays.ts';
+import { seededLifeMarkets, seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
+import { CHAPTER_LIFE_CARD_MINUTES as LIFE } from '../../data/money.ts';
+import { chapterDeadline } from '../chapterLife.ts';
+import { chapterLifeMinute } from '../chapterEvents.ts';
+import { openChapterMarket } from '../chapterMarket.ts';
+import { isEmployed } from '../employment.ts';
+import { newAccount, sync, type Account } from '../player.ts';
+import { runLifeCards, type CardRunAge } from '../../tools/lifeCardRun.ts';
+import { isFirstWeekCard } from './lifeCards.ts';
+import { lifeCardTimeFits } from './lifeCardTime.ts';
+import { newStoryPool } from './lifeCardsV3Draw.ts';
+
+const SEEDS = ['0123456789abcdef0123456789abcdef', '7d3a9c1e5b2f48a6907c3e1d5a2b4f68', '0c0041dfaf99b1a5219fcbe0f21a153e'];
+const at = (hour: number, minute = 0) => hour * 60 + minute;
+
+describe('생활 카드 시각 표', () => {
+  const pool = new Map(newStoryPool().map(e => [e.card.id, e]));
+
+  it('표의 카드는 모두 새 판 카드이고, 이유가 적혀 있다', () => {
+    for (const [id, entry] of Object.entries(LIFE_CARD_TIMES)) {
+      expect(pool.has(id), id).toBe(true);
+      expect(entry.why.length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('회사 카드는 재직 중에만 뜨는 카드다', () => {
+    for (const [id, entry] of Object.entries(LIFE_CARD_TIMES)) {
+      if (entry.time === 'office') expect(pool.get(id)!.employedOnly, id).toBe(true);
+    }
+  });
+
+  it('때마다 맞는 후보 시각이 생기는 날이 있다(회사와 「일하지 않는 날의 늦은 점심」은 한쪽만)', () => {
+    const candidates = (first: number) => [first, ...LIFE.laterSlots.filter(m => m > first)];
+    for (const time of Object.keys(LIFE_CARD_TIME_WINDOWS) as LifeCardTime[]) {
+      for (const employed of [true, false]) {
+        const windows = LIFE_CARD_TIME_WINDOWS[time][employed ? 'employed' : 'jobless'];
+        if (!windows.length) continue;
+        // 정해 둔 시각(11:00~17:00) 가운데 맞는 후보가 생기는 날이 있다. 집·밖·퇴근길은 17:00이어도 맞는다
+        const fits = (first: number) => candidates(first).some(m => windows.some(([from, to]) => m >= from && m < to));
+        const firsts = Array.from({ length: LIFE.to - LIFE.from + 1 }, (_, i) => LIFE.from + i);
+        expect(firsts.some(fits), `${time} ${employed}`).toBe(true);
+        if (['home', 'out', 'commute', 'meal'].includes(time)) expect(fits(LIFE.to), `${time} ${employed}`).toBe(true);
+      }
+    }
+  });
+
+  it.each([
+    ['phone', at(14), true, false],
+    ['phone', at(18, 20), true, true],
+    ['chicken', at(14), true, false],
+    ['chicken', at(19, 20), true, true],
+    ['chicken', at(14), false, true],
+    ['tip', at(14), true, true],
+    ['tip', at(19, 20), true, false],
+    ['spring-one-tree', at(12, 20), true, true],
+    ['spring-one-tree', at(15), true, false],
+    ['cafe-regular', at(15), true, false],
+    ['cafe-regular', at(15), false, true],
+    ['weekday-lunch', at(13, 30), false, true],
+    ['weekday-lunch', at(12, 20), true, false],
+    ['two-servings', at(19, 20), true, true],
+    ['gas-bill', at(14), true, true],
+  ] as const)('%s %i분 재직 %s → %s', (id, minute, employed, expected) => {
+    expect(lifeCardTimeFits(id, minute, employed)).toBe(expected);
+  });
+});
+
+const runs = new Map<string, CardRunAge[]>();
+const runOf = (seed: string) => runs.get(seed) ?? runs.set(seed, runLifeCards(seededLifeMarketsV3(seed), seed)).get(seed)!;
+const fixedCard = (run: CardRunAge, card: { card: string; day: number; key: string }) =>
+  isFirstWeekCard(run.account, card as never) || (card.card === COWORKER_DINNER_ID && card.day === run.startDay);
+
+describe('새 판 생활 카드는 글에 맞는 때에 뜬다', () => {
+  let waited = 0;
+  let evening = 0;
+
+  it.each(SEEDS)('%s: 다섯 나이의 모든 카드가 그 시각과 재직 여부에 맞는다', { timeout: 120_000 }, seed => {
+    for (const run of runOf(seed)) {
+      // 이 실행기는 직업을 바꾸지 않으므로 그 나이 내내 재직 여부가 같다
+      expect(run.account.employment?.history.filter(h => h.age === run.age && h.at.day > run.startDay) ?? []).toEqual([]);
+      const employed = isEmployed(run.account);
+      for (const card of run.cards) {
+        if (fixedCard(run, card)) continue;
+        const where = `${run.age}세 ${run.world.calendar.dateOf(card.day)} ${card.card} ${card.minute} 재직 ${employed}`;
+        expect(lifeCardTimeFits(card.card, card.minute, employed), where).toBe(true);
+        if (card.minute >= at(18)) evening++;
+        if (card.minute !== chapterLifeMinute(run.account.seed, run.world.calendar.dateOf(card.day)) &&
+          (LIFE.laterSlots as readonly number[]).includes(card.minute)) waited++;
+      }
+    }
+  });
+
+  it('때를 기다려 퇴근길·집 시각에 뜬 카드가 실제로 있다', () => {
+    expect(waited).toBeGreaterThan(SEEDS.length);
+    expect(evening).toBeGreaterThan(SEEDS.length);
+  });
+
+  it(`${SEEDS[0]}: 29세 첫 60거래일을 한 번에 넘긴 계좌와 7분마다 20시까지 넘긴 계좌의 카드가 같다`, { timeout: 120_000 }, () => {
+    const market = seededLifeMarketsV3(SEEDS[0]!)[0]!;
+    const { world } = openChapterMarket(market, HOLIDAYS);
+    const make = () => {
+      const a = newAccount(world, market.entryDate);
+      a.lifeEventAge = 29;
+      a.lifeEventDays = chapterDeadline(world.calendar, a.startDay).day - a.startDay + 1;
+      a.firstDayDinner = a.firstWeekStories = true;
+      return a;
+    };
+    const once = make();
+    const steps = make();
+    const last = once.startDay + 60;
+    sync(once, world, { day: last, minute: at(20, 30) });
+    for (let day = steps.startDay; day <= last; day++) {
+      for (let minute = at(7, 3); minute < at(20, 30); minute += 7) sync(steps, world, { day, minute });
+      sync(steps, world, { day, minute: at(20, 30) });
+    }
+    const cards = (a: Account) => a.cards.map(c => `${c.key}@${c.minute}`);
+    expect(cards(steps)).toEqual(cards(once));
+    expect(once.cards.some(c => c.minute >= at(18))).toBe(true);
+  });
+});
+
+describe('기존 판(life-v1)은 시각 표를 읽지 않는다', () => {
+  it('생활 카드는 그대로 11~17시에 뜬다', { timeout: 120_000 }, () => {
+    const run = runLifeCards(seededLifeMarkets(SEEDS[0]!), SEEDS[0]!, { ages: 2 });
+    for (const age of run) {
+      for (const card of age.cards) {
+        if (fixedCard(age, card)) continue;
+        expect(card.minute, `${age.age} ${card.card}`).toBe(chapterLifeMinute(age.account.seed, age.world.calendar.dateOf(card.day)));
+      }
+    }
+  });
+});

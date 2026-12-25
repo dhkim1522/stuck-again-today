@@ -144,3 +144,13 @@ export function chapterLifeMinutes(seed: string, date: string, openings: readonl
   const later = openings.map(opening => opening + LIFE.storyGap).filter(minute => minute > first && minute <= LIFE.to);
   return [first, ...new Set(later)].sort((a, b) => a - b);
 }
+
+/**
+ * 새 판(life-v3)의 후보 시각. `chapterLifeMinutes`에 정해 둔 시각 뒤의 `laterSlots`(점심·퇴근길·집)를 더한다.
+ * 그날 뽑힌 카드는 글에 맞는 때(data/lifeCardTimes.ts)의 후보 시각에 뜬다.
+ */
+export function chapterLifeMinutesV3(seed: string, date: string, openings: readonly number[]): number[] {
+  const minutes = chapterLifeMinutes(seed, date, openings);
+  const slots = LIFE.laterSlots.filter(minute => minute > minutes[0]!);
+  return [...new Set([...minutes, ...slots])].sort((a, b) => a - b);
+}

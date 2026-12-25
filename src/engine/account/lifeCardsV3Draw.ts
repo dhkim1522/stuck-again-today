@@ -14,6 +14,7 @@ import { isEmployed } from '../employment.ts';
 import { proofRoomPausesLunch } from '../proofRoomStory.ts';
 import { Rng } from '../rng.ts';
 import { cardMatches } from './cardMatches.ts';
+import { lifeCardTimeFits } from './lifeCardTime.ts';
 import { boughtCar, lifeCardLog, type LifeCardLog } from './lifeCardLog.ts';
 import type { Account, GameWorld } from './state.ts';
 import { conditionsFor } from './valuation.ts';
@@ -125,11 +126,24 @@ export function newStoryCandidates(a: Account, world: GameWorld, t: GameTime): L
   return eligibleEntries(a, world, t, a.lifeCardLog ?? { seen: [], picked: [], here: [] }).map(e => e.card);
 }
 
-/** 새 판의 카드 한 장을 고른다. 뽑을 카드가 없으면 undefined */
-export function drawNewStoryCard(a: Account, world: GameWorld, t: GameTime): LifeCard | undefined {
+/**
+ * 새 판의 카드 한 장을 고른다. 뽑을 카드가 없으면 undefined.
+ * slots: 그날의 후보 시각. 주면 글에 맞는 때(data/lifeCardTimes.ts)가 그 가운데 하나라도 있는 카드만 뽑고,
+ * 뽑힌 카드가 지금 때에 맞지 않으면 undefined를 돌려 다음 후보 시각까지 기다린다. 같은 날은 같은 후보에서 같은 수로 뽑으므로
+ * 그날의 카드는 한 번 정해지면 그 때에 뜬다.
+ */
+export function drawNewStoryCard(a: Account, world: GameWorld, t: GameTime, slots?: readonly number[]): LifeCard | undefined {
   const log = lifeCardLog(a, world.calendar)!;
   const date = world.calendar.dateOf(t.day);
-  const eligible = eligibleEntries(a, world, t, log);
+  const employed = isEmployed(a);
+  const fits = (card: LifeCard, minute: number) => lifeCardTimeFits(card.id, minute, employed);
+  const card = pickNewStoryCard(a, log, date, slots
+    ? eligibleEntries(a, world, t, log).filter(e => slots.some(minute => fits(e.card, minute)))
+    : eligibleEntries(a, world, t, log));
+  return card && (!slots || fits(card, t.minute)) ? card : undefined;
+}
+
+function pickNewStoryCard(a: Account, log: LifeCardLog, date: string, eligible: readonly PoolEntry[]): LifeCard | undefined {
   const always = eligible.filter(e => e.card.always);
   if (!always.length) {
     // 창이 열린 뒤 카드는 반드시 띄운다. 겹치면 창이 먼저 끝나는 쪽부터.

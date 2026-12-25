@@ -19,7 +19,9 @@ import { lunchBetOn } from '../lunchBet.ts';
 import { newAccount, sync, type Account, type CardShown } from '../player.ts';
 import { proofRoomOf } from '../proofRoomStory.ts';
 import { runLifeCards, type CardRunAge } from '../../tools/lifeCardRun.ts';
+import { isEmployed } from '../employment.ts';
 import { isFirstWeekCard } from './lifeCards.ts';
+import { lifeCardTimeFits } from './lifeCardTime.ts';
 import { newStoryCandidates } from './lifeCardsV3Draw.ts';
 
 const SEEDS = ['0123456789abcdef0123456789abcdef', '7d3a9c1e5b2f48a6907c3e1d5a2b4f68', '0c0041dfaf99b1a5219fcbe0f21a153e',
@@ -59,14 +61,18 @@ describe('새 판 생활 카드와 이야기 카드의 간격', () => {
           const list = openings(run, card.day);
           const planned = chapterLifeMinute(run.account.seed, run.world.calendar.dateOf(card.day));
           const where = `${run.age}세 ${run.world.calendar.dateOf(card.day)} ${card.card} ${card.minute} [${list}]`;
-          expect(card.minute, where).toBeGreaterThanOrEqual(LIFE.from);
-          expect(card.minute, where).toBeLessThanOrEqual(LIFE.to);
+          const slot = (LIFE.laterSlots as readonly number[]).includes(card.minute);
+          if (!slot) {
+            expect(card.minute, where).toBeGreaterThanOrEqual(LIFE.from);
+            expect(card.minute, where).toBeLessThanOrEqual(LIFE.to);
+          }
           expect(clear(card.minute, list), where).toBe(true);
           if (card.minute === planned) continue;
+          expect(card.minute, where).toBeGreaterThan(planned);
+          // 글에 맞는 때를 기다린 카드는 그 뒤의 후보 시각(점심·퇴근길·집 또는 이야기 카드 60분 뒤)에 뜬다(lifeCardTime.test.ts)
+          if (slot || !lifeCardTimeFits(card.card, planned, isEmployed(run.account))) continue;
           // 정해 둔 시각이 이야기 카드와 가까워서 옮겼고, 옮긴 시각은 어떤 이야기 카드가 열린 지 꼭 60분 뒤다
           moved++;
-          expect(clear(planned, list), where).toBe(false);
-          expect(card.minute, where).toBeGreaterThan(planned);
           expect(list.some(o => o + LIFE.storyGap === card.minute), where).toBe(true);
         }
       }

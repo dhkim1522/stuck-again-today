@@ -6,7 +6,7 @@ import { LUNCH_BET_RULES } from '../../data/stories/lunchBet.ts';
 import { blindDateWindows } from '../blindDateWindows.ts';
 import type { Calendar } from '../calendar.ts';
 import { CAREER_HANDOVER_ACCEPTED, careerWindow } from '../careerStory.ts';
-import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute, chapterLifeMinutes, lifeMinuteClear } from '../chapterEvents.ts';
+import { chapterLifeBlock, chapterLifeDay, chapterLifeMinute, chapterLifeMinutesV3, lifeMinuteClear } from '../chapterEvents.ts';
 import { compareTime, type GameTime } from '../clock.ts';
 import { bundleCardOpenings } from '../lifeStoryBundle.ts';
 import { isLunchScheduled, lunchBetOn } from '../lunchBet.ts';
@@ -26,11 +26,11 @@ function cardMinute(seed: string, date: string): number {
   return LIFE_CARD_MINUTES.from + Math.floor(r.next() * (LIFE_CARD_MINUTES.to - LIFE_CARD_MINUTES.from));
 }
 
-function drawCard(a: Account, world: GameWorld, day: number, minute: number): CardShown | null {
+function drawCard(a: Account, world: GameWorld, day: number, minute: number, slots?: readonly number[]): CardShown | null {
   const date = world.calendar.dateOf(day);
   const t = { day, minute };
   if (isNewStoryMarket(world.calendar)) {
-    const card = drawNewStoryCard(a, world, t);
+    const card = drawNewStoryCard(a, world, t, slots);
     return card ? showCard(a, world, t, date, card) : null;
   }
   const cond = conditionsFor(a, world, t);
@@ -217,11 +217,12 @@ export function lifeFollowUp(a: Account, day: number): string | undefined {
   return choice === 0 || choice === 1 ? (story?.followUp ?? COWORKER_DINNER_FOLLOW_UP)[choice] : undefined;
 }
 
-function cardStep(a: Account, world: GameWorld, t: GameTime, date: string, scheduled?: string): void {
+/** slots: 새 판에서 그날 카드를 띄울 수 있는 후보 시각. 뽑힌 카드가 지금 때에 맞지 않으면 다음 후보를 기다린다 */
+function cardStep(a: Account, world: GameWorld, t: GameTime, date: string, scheduled?: string, slots?: readonly number[]): void {
   const story = scheduled ? lifeCardById(scheduled) : undefined;
   // Older retirement saves may already carry fixed first-week stories.
   if (story?.employedOnly && a.employment && !isEmployed(a)) return;
-  const shown = story ? showCard(a, world, t, date, story) : drawCard(a, world, t.day, t.minute);
+  const shown = story ? showCard(a, world, t, date, story) : drawCard(a, world, t.day, t.minute, slots);
   if (!shown) return;
   a.cards.push(shown);
   noteCardShown(a, world.calendar, shown);
@@ -291,22 +292,25 @@ function storyFillsDay(a: Account, world: GameWorld, day: number): boolean {
   const openings = deadline && calendarOpenings(a.lifeEventAge!, a.startDay, deadline, world.calendar).get(day);
   if (!openings) return false;
   const date = world.calendar.dateOf(day);
-  return !chapterLifeMinutes(a.seed, date, openings).some(minute => lifeMinuteClear(minute, openings));
+  return !chapterLifeMinutesV3(a.seed, date, openings).some(minute => lifeMinuteClear(minute, openings));
 }
 
 /**
  * 그날의 생활 카드 차례. 새 판은 이야기 카드가 열리는 시각의 앞뒤 `storyGap`분을 피해 그날 안의 다음 빈 시각에 띄운다.
  * 후보 시각마다 차례를 두고, 그 시각의 계좌로 비어 있는지 본다. 그래서 동기화를 어떻게 나눠 불러도 같은 시각에 뜬다.
+ * 뽑힌 카드가 글에 맞는 때(data/lifeCardTimes.ts)가 아니면 그날의 다음 후보 시각까지 기다린다.
  */
 export function scheduledCardSteps(a: Account, world: GameWorld, day: number): { minute: number; run: () => void }[] {
   const step = scheduledCardStep(a, world, day);
   if (a.lifeEventAge === undefined || fixedLifeCard(a, day) || !isNewStoryMarket(world.calendar)) return [step];
   const date = world.calendar.dateOf(day);
-  return chapterLifeMinutes(a.seed, date, storyOpenings(a, world, day, 'any')).map(minute => ({
+  const candidates = chapterLifeMinutesV3(a.seed, date, storyOpenings(a, world, day, 'any'));
+  return candidates.map(minute => ({
     minute,
     run: () => {
-      if (!chapterLifeCardDue(a, world, day) || !lifeMinuteClear(minute, storyOpenings(a, world, day, 'now'))) return;
-      cardStep(a, world, a.at, date);
+      const openings = storyOpenings(a, world, day, 'now');
+      if (!chapterLifeCardDue(a, world, day) || !lifeMinuteClear(minute, openings)) return;
+      cardStep(a, world, a.at, date, undefined, candidates.filter(m => lifeMinuteClear(m, openings)));
     },
   }));
 }

@@ -26,6 +26,7 @@ import returnedParkAgainArt from '../assets/events/returnedParkAgain.webp';
 import returnedKeyRainArt from '../assets/events/returnedKeyRain.webp';
 import retireOfferMeetingArt from '../assets/events/retireOfferMeeting.webp';
 import retireOfferBoxArt from '../assets/events/retireOfferBox.webp';
+import retireOfferNightArt from '../assets/events/retireOfferNight.webp';
 import passbookBoxArt from '../assets/events/passbookBox.webp';
 import proofRoomFeedArt from '../assets/events/proofRoomFeed.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
@@ -59,7 +60,7 @@ const art = {
   'returned-night-message': returnedNightMessageArt, 'returned-rain-park': returnedRainParkArt, 'returned-table-alert': returnedTableAlertArt,
   'returned-bus-stop': returnedBusStopArt, 'returned-umbrella-left': returnedUmbrellaLeftArt, 'returned-empty-seat': returnedEmptySeatArt,
   'returned-park-again': returnedParkAgainArt, 'returned-key-rain': returnedKeyRainArt, 'retire-offer-meeting': retireOfferMeetingArt,
-  'retire-offer-box': retireOfferBoxArt, 'passbook-box': passbookBoxArt, 'proof-room-feed': proofRoomFeedArt,
+  'retire-offer-box': retireOfferBoxArt, 'retire-offer-night': retireOfferNightArt, 'passbook-box': passbookBoxArt, 'proof-room-feed': proofRoomFeedArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();

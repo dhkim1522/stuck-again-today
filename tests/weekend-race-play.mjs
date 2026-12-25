@@ -331,9 +331,11 @@ try {
     const root = document.querySelector('${race}');
     return { phase: root.dataset.phase, outcome: root.dataset.outcome ?? null, form: !!root.querySelector('.weekend-race-form'),
       scene: getComputedStyle(root.querySelector('.weekend-race-scene')).backgroundImage.startsWith('url('),
-      art: getComputedStyle(root.querySelector('.weekend-race-outcome')).opacity };
+      art: getComputedStyle(root.querySelector('.weekend-race-outcome')).opacity,
+      head: [...root.querySelectorAll('.weekend-race-head > *')].map(node => node.textContent) };
   })()`);
-  assert.deepEqual(background, { phase: 'outcome', outcome: null, form: false, scene: true, art: '0' }, '그림이 오기 전에는 경마장 배경');
+  assert.deepEqual(background, { phase: 'outcome', outcome: null, form: false, scene: true, art: '0', head: ['3번 푸른별, 1등!', '+15,500원'] },
+    '그림이 오기 전에는 경마장 배경, 머리글은 결과');
   await waitFor(`!!document.querySelector('${receipt}')`, '그림이 오지 않아도 정해진 시간에 요약');
   const missingMarks = await raceMarks();
   assert.equal(missingMarks.outcome, undefined, '오지 않은 그림은 보이지 않음');
@@ -402,11 +404,17 @@ async function checkOutcome(kind, label) {
       buttons: root.querySelectorAll('button').length, focused: document.activeElement === root,
       art: ['race-win', 'race-lose'].find(name => new URL(image.currentSrc).pathname.split('/').pop().startsWith(name + '-')) ?? image.currentSrc, decoded: image.complete && image.naturalWidth === 1219,
       opacity: style.opacity, fit: style.objectFit, covers: box.width === innerWidth && box.height === innerHeight,
-      overlay: getComputedStyle(root.querySelector('.weekend-race-scene'), '::after').content, scroll: document.documentElement.scrollWidth === innerWidth,
+      overlay: getComputedStyle(root.querySelector('.weekend-race-scene'), '::after').clipPath,
+      head: [...root.querySelectorAll('.weekend-race-head > *')].map(node => node.textContent), headTop: Math.round(root.querySelector('.weekend-race-head')?.getBoundingClientRect().top ?? -1),
+      headHidden: root.querySelector('.weekend-race-head')?.getAttribute('aria-hidden'), money: root.querySelector('.weekend-race-head p > span')?.className,
+      title: document.getElementById('weekend-race-title')?.textContent, scroll: document.documentElement.scrollWidth === innerWidth,
     };
   })()`);
   assert.deepEqual(view, { phase: 'outcome', lanes: 0, buttons: 0, focused: true, art: kind === 'win' ? 'race-win' : 'race-lose', decoded: true,
-    opacity: '1', fit: 'cover', covers: true, overlay: 'none', scroll: true }, label);
+    opacity: '1', fit: 'cover', covers: true, overlay: 'inset(0px 0px 57%)', scroll: true,
+    // 경주 때 머리글 자리에 결과를 쓴다. 금액은 주말 요약의 경주 순손익과 같은 값·색이다
+    head: kind === 'win' ? ['3번 푸른별, 1등!', '+15,500원'] : ['3번 푸른별이 1등', '1번 바람결은 2위 · -5,000원'], headTop: 0,
+    headHidden: 'true', money: kind === 'win' ? 'up' : 'down', title: kind === 'win' ? '적중' : '낙첨' }, label);
   const notice = kind === 'win' ? '적중했어요' : '낙첨했어요';
   await waitFor(`document.querySelector('${race} .weekend-race-announce[role="status"]')?.textContent.startsWith('${notice}')`, `${label} 알림`);
 }

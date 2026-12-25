@@ -148,12 +148,13 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 ### B1~B3 경마와 의약품 속보
 
 - B3-1 → `src/assets/events/drugSetback.jpg`(716×320). [사건 그림 표](../../src/data/eventArt.ts)의 `drugWith(...)`로 약병 그림을 쓰는 의약품 소식의 내리는 단계에만 붙였다. 오르는 단계와 사건 도감 칸은 그대로 `drugVial`이다. 기적의 물질(`saga-cure`)의 일부 효과·붕괴는 엘리베이터 그림에서, 새싹바이오 안전성 자료 요청(`clinical-safety-review.safety`)은 시세판에서 바꿨다. 속보 창(`EventModal`), 주말 요약(`BackView`), 결산 카드(`cardPhoto`)가 모두 `eventArtFor(template, stage)`로 고른다. 검사 [drugSetbackArt.test.ts](../../src/data/drugSetbackArt.test.ts)가 소식 단계의 주가 방향과 그림을 맞춰 본다. [기록](../../docs/art/v2-1/b3-drug-setback.md)
-- B1-1 → `src/assets/weekend/race-win.webp`, B2-1 → `race-lose.webp`(1219×1290 그대로, WebP 86). [경마 화면](../../src/ui/WeekendRace.tsx)에 결과 단계 `outcome`을 더했다. 돈을 건 경주(`stake > 0`)만 마지막 말이 들어온 뒤(시작 약 5.0초) 1.8초 동안 `.weekend-race-scene` 안의 그림을 `cover`로 보이고 머리말·레인·버튼을 치운다. 관전은 지금처럼 곧바로 `onFinish`다. 주말 요약(`BackView`)은 그대로다.
+- B1-1 → `src/assets/weekend/race-win.webp`, B2-1 → `race-lose.webp`(1219×1290 그대로, WebP 86). [경마 화면](../../src/ui/WeekendRace.tsx)에 결과 단계 `outcome`을 더했다. 돈을 건 경주(`stake > 0`)만 마지막 말이 들어온 뒤(시작 약 5.0초) 1.8초 동안 `.weekend-race-scene` 안의 그림을 `cover`로 보이고 레인·버튼을 치운다. 관전은 지금처럼 곧바로 `onFinish`다. 주말 요약(`BackView`)은 그대로다.
+  - 머리글: 결과 그림이 보이는 1.8초 동안 경주 때의 `.weekend-race-head`를 같은 자리·같은 스타일로 두고 글만 바꾼다. 적중은 「3번 푸른별, 1등!」 / 「+15,500원」, 낙첨은 「3번 푸른별이 1등」 / 「1번 바람결은 2위 · -5,000원」. 금액은 주말 요약의 경주 순손익과 같이 `signedWon(net)`·`tone(net)`(빨강·파랑)이고 조사는 `josa`로 붙인다. 그림 위에서 읽히도록 장면의 어둠(`.weekend-race-scene::after`)을 그대로 두고 `clip-path`로 위쪽 43%만 남긴다(아래쪽 어둠은 마권을 가려 뺐다. 새 색은 없다). 머리글은 결과 단계가 시작될 때 바로 바뀌어, 그림이 늦거나 오지 않아도 결과를 읽을 수 있다.
   - 결과가 저장되면 그림을 `<img>`로 그 자리에 숨겨 두고 `decode()`한다. 풀리기 전에는 달리던 장면(움직임 줄이기는 경마장 배경)을 그대로 두고, 풀리면 바꾼다. 요약으로 가는 시각은 결과 단계가 시작된 때부터 1.8초로 고정이라 그림이 늦거나 끝내 오지 않아도 넘어간다.
-  - 「결과 바로 보기」(돈을 건 경주)와 움직임 줄이기도 같은 그림을 멈춘 채 1.8초. 화면을 누르거나 Enter·Space로 바로 넘긴다(처음 0.3초는 두 번 누름을 막으려고 받지 않는다). 새 버튼과 보이는 글은 없다. 화면 읽기 프로그램에는 숨긴 알림 「적중했어요. 1등은 3번 푸른별.」처럼 알리고, 창 이름도 적중·낙첨이 된다.
+  - 「결과 바로 보기」(돈을 건 경주)와 움직임 줄이기도 같은 그림을 멈춘 채 1.8초. 화면을 누르거나 Enter·Space로 바로 넘긴다(처음 0.3초는 두 번 누름을 막으려고 받지 않는다). 새 버튼은 없다. 보이는 머리글은 `aria-hidden`이고, 화면 읽기 프로그램에는 숨긴 알림 한 번 「적중했어요. 1등은 3번 푸른별. 경주 순손익 +15,500원.」(낙첨은 「… 1번 바람결은 2위. 경주 순손익 -5,000원.」)으로 같은 내용을 알린다. 창 이름은 적중·낙첨이다.
   - 소리: 결승음(`raceFinish`, 약 0.5초)은 지금처럼 첫 말이 들어올 때(3.95초) 한 번 난다. 그림은 그보다 약 1.06초 뒤에 떠서 소리와 그림이 같이 나지는 않는다. 새 소리는 만들지 않았다. 결과 단계에 들어가면 발굽음은 멈추고 관중음은 이어진다. 바로 보기로 건너뛰면 지금처럼 결승음이 뒤늦게 나지 않는다.
   - 정산은 지금처럼 경주 전 저장 한 번이다. 그림 도중 새로고침하면 이어하기에서 주말 요약이 뜨고 현금·장부는 한 번만 바뀐다.
-  - 검사: [weekend-race-play.mjs](../../tests/weekend-race-play.mjs)에 적중·낙첨·관전 제외·바로 보기·누르기·Enter·그림 도중 새로고침·늦은 그림(내려받기를 붙잡았다 풀기)·오지 않는 그림·움직임 줄이기를 더했다. 잰 시간은 결승 뒤 약 5.0초에 그림, 그림에서 요약까지 1.80~1.82초. 전후 비교 [390](../../docs/screens/game-2.0/race-finish/compare-390.jpg) · [320](../../docs/screens/game-2.0/race-finish/compare-320.jpg). [기록](../../docs/art/v2-1/b1-b2-race-outcome.md)
+  - 검사: [weekend-race-play.mjs](../../tests/weekend-race-play.mjs)에 적중·낙첨·관전 제외·바로 보기·누르기·Enter·그림 도중 새로고침·늦은 그림(내려받기를 붙잡았다 풀기)·오지 않는 그림·움직임 줄이기를 더했다. 잰 시간은 결승 뒤 약 5.0초에 그림, 그림에서 요약까지 1.80~1.82초. 결과 확인에 머리글 글·자리·금액 색과 위쪽 어둠, 창 이름을 더했다. 전후 비교(결승 직후 / 변경 전 결과 / 변경 후 결과 / 1.8초 뒤 요약) [390](../../docs/screens/game-2.0/race-finish/compare-390.jpg) · [320](../../docs/screens/game-2.0/race-finish/compare-320.jpg). [기록](../../docs/art/v2-1/b1-b2-race-outcome.md)
 
 ### D1·D2 파산과 복귀
 
@@ -187,13 +188,13 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 
 ### E·G·H·I·K 합쳐진 이야기의 카드 그림
 
-- 붙인 그림 13장(모두 `src/assets/events/<이름>.webp`, 900×400). 그림 키는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 더했고, 이야기 파일은 `art:` 값만 바꿨다. 글·추첨·선택·기록은 그대로라 life-v1·v2 판도 그림만 바뀐다.
+- 붙인 그림 14장(모두 `src/assets/events/<이름>.webp`, 900×400). 그림 키는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 더했고, 이야기 파일은 `art:` 값만 바꿨다. 글·추첨·선택·기록은 그대로라 life-v1·v2 판도 그림만 바뀐다.
   - 돌아온 사람([returned.ts](../../src/data/stories/returned.ts)): E1 `returnedNightMessage` → `returned-contact`·`returned-contact-45`, E2 `returnedRainPark` → `returned-rain-ex`, E3 `returnedTableAlert` → `returned-seen`(식탁·카페 판), E4 `returnedBusStop` → `returned-rain-partner`, E5 `returnedUmbrellaLeft` → `returned-left`, E6 `returnedEmptySeat` → `returned-answer`(식당·카페 판), E7 `returnedParkAgain` → `returned-again`, E8 `returnedKeyRain` → `returned-rain-ex-45`.
-  - 희망퇴직([earlyRetirement.ts](../../src/data/stories/earlyRetirement.ts)): G1 `retireOfferMeeting` → `retire-offer-meeting`, G3 `retireOfferBox` → `retire-offer-last-day`.
+  - 희망퇴직([earlyRetirement.ts](../../src/data/stories/earlyRetirement.ts)): G1 `retireOfferMeeting` → `retire-offer-meeting`, G2 `retireOfferNight` → `retire-offer-decide`(창밖 잎이 3월과 어긋나지만 이전 그림에도 같은 나무가 있어 메인이 받아들였다. 맨 가지 그림은 다시 받는다), G3 `retireOfferBox` → `retire-offer-last-day`.
   - 아버지의 통장([passbook.ts](../../src/data/stories/passbook.ts)): H1 `passbookBox` → `passbook-open`.
   - 인증방([proofRoom.ts](../../src/data/stories/proofRoom.ts)): I1 `proofRoomFeed` → 사기 방의 `proof-room-look`. 평범한 방 변형은 「한 종목은 파랗다」라 `art: 'messages'`를 적어 예전 그림을 지킨다.
-  - 점심 내기([lunchBet.ts](../../src/ui/lunchBet.ts)): K1 `lunchBetPhones` → 제안·고르기 카드. 두 시 순위와 결과 카드는 예전 `gukbapTalk.jpg`.
-- 붙이지 않은 것: E9(11월인데 여름 나무), G2(3월인데 잎 무성, 지금 그림에도 같은 나무가 있어 받아들이면 바로 붙일 수 있다), H2(3월인데 초록 잎), I2(평일 오전 카드인데 밤 책상), K2(결과 카드는 대개 집 저녁인데 사무실 탕비실). H1은 12월 소포 카드에, I1은 다음 날 아침 공지 카드에 쓰지 않았다. 다시 받을 조건은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#이야기-3--돌아온-사람)의 각 항목.
+  - 점심 내기([lunchBet.ts](../../src/ui/lunchBet.ts)): K1 `lunchBetPhones` → 제안·고르기 카드. 두 시 순위와 결과 카드는 메신저 글이라 기존 휴대폰 그림 `lifeMessages.jpg`(`messages`). K2를 저녁 집 그림으로 다시 받을 때까지 둔다.
+- 붙이지 않은 것: E9(11월인데 여름 나무), H2(3월인데 초록 잎), I2(평일 오전 카드인데 밤 책상), K2(결과 카드는 대개 집 저녁인데 사무실 탕비실). H1은 12월 소포 카드에, I1은 다음 날 아침 공지 카드에 쓰지 않았다. 다시 받을 조건은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#이야기-3--돌아온-사람)의 각 항목.
 - 남은 어긋남(메모): E1 카드는 다음 날 20:30까지 남아 낮에 볼 수 있다. E6의 꽃병·레이스 받침이 소개팅 카페와 같아 해원과 간 식당 판에서 카페처럼 보일 수 있다. E7은 그날 날씨가 무작위라 비 오는 판(약 14%)에서 어긋난다. G3의 창밖이 17:30보다 늦은 푸른빛이다. K1 제안 글 한 판의 「줄을 서 있는데」는 식탁 장면과 조금 다르다.
 - 검사: 재생 검사가 캡처 직전 [expectCardArt](../../tests/lib/story-art.mjs)로 카드 그림이 맞는 파일로 다 그려졌는지 본다. [returned-story-play.mjs](../../tests/returned-story-play.mjs)에 우산만 남는 `left` 경로를 더했다. 나머지는 [early-retirement-play.mjs](../../tests/early-retirement-play.mjs), [passbook-story-play.mjs](../../tests/passbook-story-play.mjs), [proof-room-story-play.mjs](../../tests/proof-room-story-play.mjs), [lunch-bet-play.mjs](../../tests/lunch-bet-play.mjs). [returnedStory.test.ts](../../src/engine/returnedStory.test.ts)의 그림 기대값을 새 그림으로 바꿨다. 기록 [stories-e-g-h-i-k.md](../../docs/art/v2-1/stories-e-g-h-i-k.md), 캡처 [돌아온 사람 390](../../docs/screens/game-2.0/story-art/returned-390.jpg) · [나머지 390](../../docs/screens/game-2.0/story-art/others-390.jpg) · [대표 320](../../docs/screens/game-2.0/story-art/cards-320.jpg).
 

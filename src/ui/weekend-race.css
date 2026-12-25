@@ -47,7 +47,8 @@
   text-shadow: 0 2px 4px #151a18;
 }
 
-.weekend-race[data-phase='running'] .weekend-race-head {
+.weekend-race[data-phase='running'] .weekend-race-head,
+.weekend-race[data-phase='outcome'] .weekend-race-head {
   position: absolute;
   inset-inline: 0;
   top: 0;
@@ -308,7 +309,8 @@
 }
 
 .weekend-race[data-outcome] .weekend-race-outcome { opacity: 1; }
-.weekend-race[data-outcome] .weekend-race-scene::after { content: none; }
+/* 결과 그림 위에는 머리글이 읽히도록 같은 어둠의 위쪽만 남긴다 */
+.weekend-race[data-outcome] .weekend-race-scene::after { clip-path: inset(0 0 57% 0); }
 .weekend-race[data-phase='outcome'] { cursor: pointer; }
 
 .weekend-race-announce {

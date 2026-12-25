@@ -7,7 +7,7 @@ import { RACE_HORSES, RACE_STAKES, type RaceChoice, type RaceHorseNumber, type R
 import { BackButton } from './BackButton.tsx';
 import { useBackStep } from './backstep.ts';
 import { keepTabInside } from './dialogFocus.ts';
-import { signedWon, won } from './format.ts';
+import { josa, signedWon, tone, won } from './format.ts';
 import { reducedMotion } from './motion.ts';
 import { play } from './sound.ts';
 import { ActionButton } from './UiChrome.tsx';
@@ -160,8 +160,10 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
   useEffect(() => {
     if (phase !== 'outcome' || !result || !outcome) return;
     const winner = RACE_HORSES.find(horse => horse.number === result.order[0]);
+    const picked = RACE_HORSES.find(horse => horse.number === result.choice.horse);
+    const place = outcome === 'lose' && picked ? ` ${picked.number}번 ${josa(picked.name, '은', '는')} ${result.order.indexOf(picked.number) + 1}위.` : '';
     const timer = window.setTimeout(() => setOutcomeNotice(
-      `${outcome === 'win' ? '적중했어요' : '낙첨했어요'}. 1등은 ${winner ? `${winner.number}번 ${winner.name}` : ''}.`), 60);
+      `${outcome === 'win' ? '적중했어요' : '낙첨했어요'}. 1등은 ${winner ? `${winner.number}번 ${winner.name}` : ''}.${place} 경주 순손익 ${signedWon(result.net)}.`), 60);
     return () => window.clearTimeout(timer);
   }, [phase, result, outcome]);
 
@@ -242,6 +244,21 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
     </>
   );
 
+  // 결과 단계에는 경주 때의 머리글 자리에 결과를 쓴다. 화면 읽기 프로그램에는 위 알림으로 한 번만 알린다
+  const winner = RACE_HORSES.find(horse => horse.number === result?.order[0]);
+  const resultHead = phase === 'outcome' && result && outcome && winner ? (
+    <>
+      <h1 id="weekend-race-title" className="weekend-race-announce">{outcome === 'win' ? '적중' : '낙첨'}</h1>
+      <header className="weekend-race-head" aria-hidden="true">
+        <h1>{outcome === 'win' ? `${winner.number}번 ${winner.name}, 1등!` : `${winner.number}번 ${josa(winner.name, '이', '가')} 1등`}</h1>
+        <p>
+          {outcome === 'lose' && watchedHorse && `${watchedHorse.number}번 ${josa(watchedHorse.name, '은', '는')} ${result.order.indexOf(watchedHorse.number) + 1}위 · `}
+          <span className={tone(result.net)}>{signedWon(result.net)}</span>
+        </p>
+      </header>
+    </>
+  ) : null;
+
   // 결과 그림은 눌러서 바로 넘길 수 있다
   const skipOutcome = () => {
     if (phase !== 'outcome' || !result || performance.now() - outcomeShownAt.current < outcomeTapGuard) return;
@@ -268,14 +285,12 @@ export function WeekendRace({ cash, budgetRestricted, appointmentNotices, onBack
         {outcome && <img className="weekend-race-outcome" ref={outcomeImage} src={outcomeArt[outcome]} alt="" />}
       </div>
       {outcome && <p className="weekend-race-announce" role="status" aria-live="polite">{outcomeNotice}</p>}
-      {shownPhase === 'outcome' ? (
-        <h1 id="weekend-race-title" className="weekend-race-announce">{outcome === 'win' ? '적중' : '낙첨'}</h1>
-      ) : shownPhase === 'running' && result ? (
+      {shownPhase === 'outcome' ? resultHead : shownPhase === 'running' && result ? (
         <>
-          <header className="weekend-race-head">
+          {resultHead ?? <header className="weekend-race-head">
             <h1 id="weekend-race-title">경주가 시작됐어요</h1>
             <p>{watchedHorse ? `${watchedHorse.number}번 ${watchedHorse.name} 응원 중` : '이번 경주는 관전해요.'}</p>
-          </header>
+          </header>}
           <div className="weekend-race-track" aria-hidden="true">
             {RACE_HORSES.map((horse, lane) => (
               <div className="weekend-race-lane" key={horse.number}

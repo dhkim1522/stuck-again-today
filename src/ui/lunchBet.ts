@@ -1,5 +1,5 @@
 // 이야기 1 「점심 내기」의 화면 카드. 규칙은 src/engine/lunchBet.ts, 문구는 src/data/stories/lunchBet.ts
-import laterArt from '../assets/events/gukbapTalk.jpg';
+import laterArt from '../assets/events/lifeMessages.jpg';
 import offerArt from '../assets/events/lunchBetPhones.webp';
 import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
 import {

@@ -490,6 +490,18 @@
     "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
     "review": "handoff/features/v2-1-art-1.md",
     "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
+    "originalSha256": "19fcf31c030c7c05749085c1678a5d157a42be4d7dd72f401cae36e54d4a2cbe",
+    "assets": {
+      "src/assets/events/retireOfferNight.webp": "b116b218f12839898d782abce3d159acdad4dea1361b7aa7524faf524d3b592e"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/stories-e-g-h-i-k.md",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/story-art/others-390.jpg",
     "originalSha256": "6fd1bd4a584ac3e673bad2b53e4be6494cbf3fec8ecf6d90040348da700fd4cb",
     "assets": {
       "src/assets/events/passbookBox.webp": "b26df0ce293d950fe6a2b31fca20c02151e03cc589db790d9381dff8fd310b66"

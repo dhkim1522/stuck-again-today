@@ -24,8 +24,8 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/lunch-bet-ui', String(width));
-// 카드마다 붙은 그림(2.1 K1). 점심 식당의 두 카드만 새 그림이고, 두 시(사무실)와 20시 뒤(대개 집)의 카드는 예전 그림이다
-const ART = { '오늘의 점심 내기': 'lunchBetPhones', '어느 종목으로 낼까': 'lunchBetPhones', '두 시의 순위': 'gukbapTalk', '오늘의 꼴찌': 'gukbapTalk' };
+// 카드마다 붙은 그림(2.1 K1). 점심 식당의 두 카드는 새 그림, 두 시와 20시 뒤의 메신저 카드는 휴대폰 그림이다
+const ART = { '오늘의 점심 내기': 'lunchBetPhones', '어느 종목으로 낼까': 'lunchBetPhones', '두 시의 순위': 'lifeMessages', '오늘의 꼴찌': 'lifeMessages' };
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';

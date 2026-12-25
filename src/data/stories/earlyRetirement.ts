@@ -120,7 +120,7 @@ export const EARLY_RETIREMENT_CARDS = {
   },
   // E3. 퇴사·이직이 잡힌 판은 신청 버튼을 숨긴다(신청해도 4월 30일 전에 회사를 떠난다).
   'retire-offer-decide': {
-    ...at(55, '03-19', 21 * 60, 1, 18 * 60), art: 'bills',
+    ...at(55, '03-19', 21 * 60, 1, 18 * 60), art: 'retire-offer-night',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-meeting:take'] },
     title: '마감 전날 밤',
     text: '신청서가 책상에 있다. 쓰면 여덟 달 치 {위로금}이 한 번에 들어온다. 남으면 같은 돈을 달마다 받는다. 마감은 내일 여섯 시다.',

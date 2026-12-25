@@ -68,7 +68,7 @@ export interface BundleCard {
     'shareholder-meeting' | 'shareholder-cinema' | 'romance-running' | 'romance-reunion' | 'reunion-invite' |
     'running-notice' | 'reunion-old-photos' | 'commute' | 'blind-date-meet' | 'wedding' |
     'returned-night-message' | 'returned-rain-park' | 'returned-table-alert' | 'returned-bus-stop' | 'returned-umbrella-left' |
-    'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' |
+    'returned-empty-seat' | 'returned-park-again' | 'returned-key-rain' | 'retire-offer-meeting' | 'retire-offer-box' | 'retire-offer-night' |
     'passbook-box' | 'proof-room-feed';
   choices: Record<string, BundleAction>;
   requires?: readonly string[];

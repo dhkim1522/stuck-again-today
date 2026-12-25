@@ -153,11 +153,25 @@ function bundleTiming(step: string, card: BundleCard, startDay: number, deadline
  * 점심 내기(`src/engine/lunchBet.ts`)가 다른 이야기 카드와 같은 날 열리지 않게 쉬는 날을 고를 때 쓴다.
  */
 export function bundleCardDays(age: number, startDay: number, deadline: GameTime, calendar: Calendar): number[] {
+  return bundleCardOpenings(age, startDay, deadline, calendar).filter(opening => !opening.moved).map(opening => opening.day);
+}
+
+/**
+ * 그 나이 묶음 카드가 열릴 수 있는 날(주말 약속 제외). 판의 기록과 상관없이 모든 카드와,
+ * 새 이야기가 날을 옮기는 변형(`moved`, 희망퇴직하고 나간 판의 05-01)까지 센다. 이야기끼리 같은 날 겹치는지 볼 때 쓴다.
+ */
+export function bundleCardOpenings(age: number, startDay: number, deadline: GameTime, calendar: Calendar,
+): { step: BundleStep; story: BundleCard['story']; day: number; moved: boolean }[] {
   return steps.flatMap(step => {
     const card = BUNDLE_CARD_LIST[step];
     if (card.age !== age) return [];
-    const timing = bundleTiming(step, card, startDay, deadline, calendar, false);
-    return timing.weekendDate || timing.from.day < startDay ? [] : [timing.from.day];
+    const starts = [...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []].filter(variant => variant.start);
+    return [undefined, ...starts].flatMap(variant => {
+      const moved = variant ? storyStart(step, card, [], variant) : card;
+      const timing = bundleTiming(variant ? `${step}:moved` : step, moved!, startDay, deadline, calendar, false);
+      return timing.weekendDate || timing.from.day < startDay ? []
+        : [{ step, story: card.story, day: timing.from.day, moved: !!variant }];
+    });
   });
 }
 
@@ -207,9 +221,10 @@ function storyCard(
 }
 
 /** 맞는 변형 중 시작일을 옮기는 마지막 것을 카드에 적용한다. */
-function storyStart(step: BundleStep, card: BundleCard, context: readonly string[]): BundleCard | undefined {
-  const variant = [...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []]
-    .filter(item => item.start && matchesStory(item.when, context)).at(-1);
+function storyStart(step: BundleStep, card: BundleCard, context: readonly string[],
+  variant = [...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []]
+    .filter(item => item.start && matchesStory(item.when, context)).at(-1),
+): BundleCard | undefined {
   if (!variant?.start) return;
   return {
     ...card, start: variant.start,

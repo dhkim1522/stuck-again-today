@@ -82,7 +82,7 @@ import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './new
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { shortPlace } from './hudPlace.ts';
-import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
+import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToNightStory, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
 import { canWrite, hasOwnVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
@@ -1915,6 +1915,14 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (at.day !== t.day) return;
     setFocusRacePlace(false);
     setEmploymentError(false);
+    // 그날 밤 이야기 카드가 남았으면 그 시각까지만 가서 연다. 닫은 뒤 다시 누르면 아침으로(주말 고르기도 그때)
+    const story = goToNightStory(game, at.day);
+    if (story) {
+      watched.current = story;
+      prev.current = story;
+      setT(story);
+      return;
+    }
     if (canChooseWeekend(game, at) || employmentForGame(game, at)?.canWorkWeekend || blindDateWeekend(game, at) || bundleWeekendOptions(game, at).length) setWeekendDay(at.day);
     else startSleep();
   };

@@ -23,6 +23,8 @@ import { WEEKEND_PLACES, type WeekendPlace } from '../data/weekend.ts';
 import { weekday } from '../engine/calendar.ts';
 import { advance, compareTime, realMsToGameMinutes, sleep, type GameTime } from '../engine/clock.ts';
 import { createEventSource } from '../engine/events.ts';
+import { nightStoryStop } from '../engine/dailyStop.ts';
+import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { accountSnapshot, buy, chooseCard, chooseFork, isFirstWeekCard, loadAccount, maxBuy, newAccount, portfolio, saveAccount, sell, sync, type Account, type DayRecord, type GameWorld } from '../engine/player.ts';
 import type { GameCommands } from './gameCommands.ts';
 import type { ChapterBreaking } from './chapterBreaking.ts';
@@ -869,11 +871,30 @@ function recordWeekendVisit(g: Game, from: GameTime, place: WeekendPlace | undef
   g.weekendVisit = place ? { from, fromTotal: portfolio(g.account, g.world, from).total, weekendPlace: place } : undefined;
 }
 
-/** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. */
+/** 새 판(life-v3)에서 잠자기 전에 그날 밤 열릴 이야기 카드. 있으면 잠자기는 그 카드 시각까지만 간다 */
+export function nightStory(g: Game, t: GameTime) {
+  return g.life && nightStoryStop({ ...g.account, ownedWardrobe: g.ownedWardrobe }, g.world, t, g.life.deadline, bundleFactIds(g.life.facts));
+}
+
+/** 잠자기를 눌렀는데 그날 밤 이야기 카드가 남아 있으면 그 시각으로 가서 카드를 연다. 간 시각을 돌려준다 */
+export function goToNightStory(g: Game, day: number): GameTime | undefined {
+  if (g.activeSideJob || pendingSideJobScene(g)) return;
+  const t = tick(g);
+  const stop = t.day === day ? nightStory(g, t) : undefined;
+  if (!stop) return;
+  g.recordTime?.({ kind: 'sleep', at: t, nightStory: true });
+  g.clock = { ...g.clock, game: stop.at, real: Date.now() };
+  sync(g.account, g.world, stop.at);
+  save(g);
+  return stop.at;
+}
+
+/** 잠자기: 다음 거래일 07:00으로. 주말 활동과 도착 시각을 함께 저장한다. 그날 밤 이야기 카드가 남았으면 자지 않는다(goToNightStory) */
 export function goToSleep(g: Game, decision?: { day: number; weekendPlace?: WeekendPlace; weekendAppointment?: boolean }): GameTime | undefined {
   if (g.activeSideJob || pendingSideJobScene(g)) return;
   const t = tick(g);
   if (decision && (t.day !== decision.day || t.minute < TIME.afterClose)) return;
+  if (nightStory(g, t)) return;
   const next = capTime(g, sleep(t));
   if (compareTime(t, next) === 0) return;
   const weekendPlace = decision?.weekendPlace;

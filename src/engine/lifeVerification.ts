@@ -20,7 +20,8 @@ export type LifeInput =
   | { kind: 'start'; speed: number; msPerMinute?: typeof TIME.chapterMsPerGameMinuteAt1x }
   | { kind: 'clockUpgrade'; at: GameTime }
   | { kind: 'work' | 'skip'; at: GameTime }
-  | { kind: 'sleep'; at: GameTime; weekendAlternative?: true }
+  // nightStory: 새 판에서 그날 밤 이야기 카드 시각까지만 간 잠자기(engine/dailyStop.ts nightStoryStop). 주말 선택과 함께 오지 않는다
+  | { kind: 'sleep'; at: GameTime; weekendAlternative?: true; nightStory?: true }
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet?: 2 | 3 | 4 }
   | { kind: 'dailyStop'; at: GameTime; watch: string[]; storySet: 5; legacyReunionMissed?: true }
   | { kind: 'speed'; at: GameTime; speed: number; migration?: never }

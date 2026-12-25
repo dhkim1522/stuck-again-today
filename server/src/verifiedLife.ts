@@ -13,7 +13,7 @@ import { hourlyJobReceipt } from '../../src/engine/hourlyJobReceipt.ts';
 import { canStartHourlyJob, completeHourlyJob } from '../../src/engine/hourlySideJob.ts';
 import { SIDE_JOBS, type SideJobKind } from '../../src/data/sideJobs.ts';
 import { TIME } from '../../src/data/time.ts';
-import { nextDailyStop } from '../../src/engine/dailyStop.ts';
+import { nextDailyStop, nightStoryStop } from '../../src/engine/dailyStop.ts';
 import { STOCKS } from '../../src/data/stocks.ts';
 import { blindDateFactId, blindDateMissedWindows, blindDateWindows, isBlindDateOption, isBlindDateStep,
   resolveBlindDateChoice, weekendAfter } from '../../src/engine/blindDateWindows.ts';
@@ -99,7 +99,7 @@ export function validInput(v: unknown): v is LifeInput {
       new Set(v.watch).size === v.watch.length && v.watch.every(stock => STOCKS.some(item => item.id === stock));
     case 'speed': return fields('speed') && speed(v.speed) ||
       fields('speed', 'migration') && v.speed === 2 && v.migration === true;
-    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true;
+    case 'sleep': return fields() || fields('weekendAlternative') && v.weekendAlternative === true || fields('nightStory') && v.nightStory === true;
     case 'beginSideJob': return fields('job') && (v.job === 'designatedDrive' || v.job === 'shopShift');
     case 'finishSideJob': return fields('elapsedMs') && typeof v.elapsedMs === 'number' &&
       Number.isSafeInteger(v.elapsedMs) && !!hourlyJobReceipt(at as unknown as GameTime, v.elapsedMs);
@@ -234,6 +234,13 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (input.kind === 'sleep' && input.weekendAlternative) {
         if (weekendAfter(world.calendar, at.day).from.day !== at.day) reject();
         selectedWeekend = true;
+      }
+      if (input.kind === 'sleep' && input.nightStory) {
+        // 새 판의 잠자기는 그날 밤 이야기 카드가 남았으면 그 시각까지만 간다(클라이언트 ui/game.ts goToNightStory)
+        const stop = nightStoryStop(storyAccount(), world, at, deadline, run.stories);
+        if (!stop) return reject();
+        to = stop.at;
+        break;
       }
       to = cap(sleep(at), deadline);
       break;

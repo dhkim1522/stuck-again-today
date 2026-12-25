@@ -11,6 +11,8 @@ import { bundleWindows, resolveBundleChoice } from './lifeStoryBundle.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
 import { isRomanceBundle } from './romanceRelationships.ts';
 import { chapterDayNews } from './shareholderStory.ts';
+import { isNewStoryMarket } from './storyConditions.ts';
+import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { isFirstWeekCard, nextFirstWeekCard, pendingCards, sync, type Account, type GameWorld } from './player.ts';
 
 export type DailyStop = { at: GameTime; kind: 'settlement' } | { at: GameTime; kind: 'card' | 'story' | 'news'; id: string };
@@ -29,11 +31,6 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
   function consider(minute: number, kind: 'card' | 'story' | 'news', id: string) {
     if (minute >= from.minute && minute < best.at.minute) best = { at: { day, minute }, kind, id };
   }
-  function activeAt(window: { from: GameTime; until: GameTime }, promised = false) {
-    if (!promised && compareTime(from, window.from) >= 0) return;
-    const at = compareTime(from, window.from) < 0 ? window.from : from;
-    return at.day === day && compareTime(at, window.until) < 0 && at.minute < best.at.minute ? at : undefined;
-  }
 
   const date = world.calendar.dateOf(day);
   const marketNews = storySet >= 3 ? chapterDayNews(world, day) : world.day(day).news;
@@ -42,27 +39,8 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
       consider(news.minute, 'news', news.id);
   }
 
-  const career = careerWindow(age, account.startDay, deadline, facts, world.calendar, account);
-  const careerAt = career && activeAt(career, career.step === 'career-handover');
-  if (career && careerAt && CAREER_CHOICES.some(choice => resolveCareerChoice(career, choice, careerAt, deadline)))
-    consider(careerAt.minute, 'story', career.step);
-  for (const w of blindDateWindows(age, account.startDay, deadline, facts, world.calendar, account)) {
-    const at = activeAt(w, w.promised);
-    if (at && !w.weekendDate && w.step !== 'weekend' &&
-      w.options.some(choice => resolveBlindDateChoice(w, choice, at, deadline, account.cash)))
-      consider(at.minute, 'story', w.step);
-  }
-  for (const w of bundleWindows(age, account, deadline, facts, world.calendar, storySet)) {
-    if (w.weekendDate || (storySet < 2 && Object.hasOwn(NEW_LIFE_CARDS, w.step)) ||
-        (storySet < 3 && w.card.story === SHAREHOLDER_STORY) ||
-        (storySet < 4 && isRomanceBundle(w.card.story))) continue;
-    const at = activeAt(w, !!w.card.appointment);
-    if (at && w.choices.some(choice => {
-      const decision = resolveBundleChoice(w, choice, at, deadline, account);
-      return decision && (decision.cost === 0 || account.cash >= decision.cost);
-    }))
-      consider(at.minute, 'story', w.step);
-  }
+  for (const story of storyArrivals(account, world, from, deadline, facts, storySet, best.at.minute, true))
+    consider(story.minute, 'story', story.id);
 
   for (const application of account.employment?.applications ?? []) {
     const at = application.readyAt;
@@ -96,4 +74,56 @@ export function nextDailyStop(account: Account, world: GameWorld, from: GameTime
       consider(news.minute, 'news', news.id);
   }
   return best;
+}
+
+/**
+ * 그날 from 뒤에 열려 고를 수 있는 이야기 카드(일, 소개팅, 인생 이야기). before 분 전까지만 본다.
+ * current면 약속한 창은 이미 열려 있어도 지금 시각으로 낸다(낮의 멈춤). 아니면 앞으로 열리는 카드만 낸다(밤의 잠자기).
+ */
+function storyArrivals(account: Account & { ownedWardrobe?: readonly WardrobeShopItemId[] }, world: GameWorld, from: GameTime, deadline: GameTime, facts: readonly string[],
+  storySet: LifeStorySet, before: number, current: boolean): { minute: number; id: string }[] {
+  const age = account.lifeEventAge!;
+  const day = from.day;
+  const found: { minute: number; id: string }[] = [];
+  function activeAt(window: { from: GameTime; until: GameTime }, promised = false) {
+    if (!(current && promised) && compareTime(from, window.from) >= 0) return;
+    const at = compareTime(from, window.from) < 0 ? window.from : from;
+    return at.day === day && compareTime(at, window.until) < 0 && at.minute < before ? at : undefined;
+  }
+  const career = careerWindow(age, account.startDay, deadline, facts, world.calendar, account);
+  const careerAt = career && activeAt(career, career.step === 'career-handover');
+  if (career && careerAt && CAREER_CHOICES.some(choice => resolveCareerChoice(career, choice, careerAt, deadline)))
+    found.push({ minute: careerAt.minute, id: career.step });
+  for (const w of blindDateWindows(age, account.startDay, deadline, facts, world.calendar, account)) {
+    const at = activeAt(w, w.promised);
+    if (at && !w.weekendDate && w.step !== 'weekend' &&
+      w.options.some(choice => resolveBlindDateChoice(w, choice, at, deadline, account.cash)))
+      found.push({ minute: at.minute, id: w.step });
+  }
+  for (const w of bundleWindows(age, account, deadline, facts, world.calendar, storySet)) {
+    if (w.weekendDate || (storySet < 2 && Object.hasOwn(NEW_LIFE_CARDS, w.step)) ||
+        (storySet < 3 && w.card.story === SHAREHOLDER_STORY) ||
+        (storySet < 4 && isRomanceBundle(w.card.story))) continue;
+    const at = activeAt(w, !!w.card.appointment);
+    if (at && w.choices.some(choice => {
+      const decision = resolveBundleChoice(w, choice, at, deadline, account);
+      return decision && (decision.cost === 0 || account.cash >= decision.cost);
+    }))
+      found.push({ minute: at.minute, id: w.step });
+  }
+  return found;
+}
+
+/**
+ * 새 판(life-v3)의 잠자기: 그날 밤에 열릴 이야기 카드가 남아 있으면 아침 대신 그 카드 시각까지만 간다.
+ * 속보·생활 카드는 기다리지 않는다. 플레이어와 검증 서버가 잠자기 직전 시각으로 맞춘 계좌로 부른다.
+ */
+export function nightStoryStop(account: Account & { ownedWardrobe?: readonly WardrobeShopItemId[] }, world: GameWorld, from: GameTime, deadline: GameTime,
+  facts: readonly string[]): { at: GameTime; id: string } | undefined {
+  if (account.lifeEventAge === undefined || !isNewStoryMarket(world.calendar) || from.minute < TIME.afterClose ||
+      compareTime(from, deadline) >= 0) return;
+  const next = storyArrivals(account, world, from, deadline, facts, CURRENT_LIFE_STORY_SET, TIME.forcedSleepMinute, false)
+    .filter(story => story.minute > from.minute)
+    .sort((a, b) => a.minute - b.minute)[0];
+  return next && { at: { day: from.day, minute: next.minute }, id: next.id };
 }

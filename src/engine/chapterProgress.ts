@@ -169,7 +169,7 @@ function employmentApplication(v: unknown) {
   return object(v) && named(v.id) && object(v.employer) && named(v.employer.id) && named(v.employer.name) &&
     count(v.minSalary) && count(v.maxSalary) && v.minSalary <= v.maxSalary &&
     count(v.age) && count(v.experience) && (v.source === 'direct' || v.source === 'scout') &&
-    ['applied', 'interview', 'waiting', 'rejected', 'offered', 'accepted', 'declined', 'expired'].includes(String(v.status)) &&
+    ['applied', 'interview', 'waiting', 'rejected', 'offered', 'accepted', 'declined', 'expired', 'withdrawn'].includes(String(v.status)) &&
     date(v.appliedDate) && date(v.deadlineDate) && employmentTime(v.appliedAt) && employmentTime(v.readyAt) &&
     employmentTime(v.deadline) && (v.interviewAt === undefined || employmentTime(v.interviewAt)) &&
     (v.resultAt === undefined || employmentTime(v.resultAt)) && (v.resultDate === undefined || date(v.resultDate)) &&

@@ -10,6 +10,7 @@ import { weekendAfter } from './blindDateWindows.ts';
 import { dateToEpochDay, epochDayToDate, type Calendar } from './calendar.ts';
 import { advance, compareTime, sleep, type GameTime } from './clock.ts';
 import { Rng } from './rng.ts';
+import { isNewStoryMarket } from './storyConditions.ts';
 
 export type EmploymentMode = 'employed' | 'unemployed' | 'investor' | 'retired';
 type WorkingStatus = { mode: 'employed'; employer: EmployerContract } | { mode: 'unemployed' | 'investor' | 'retired' };
@@ -21,7 +22,8 @@ export type EmploymentTransition = WorkingStatus & {
   /** 희망퇴직(이야기 7)으로 나간 전이. 위로금이 남은 월급날의 월급을 대신한다. */
   retireOffer?: true;
 };
-type ApplicationStatus = 'applied' | 'interview' | 'waiting' | 'rejected' | 'offered' | 'accepted' | 'declined' | 'expired';
+/** withdrawn: 다른 제안을 수락해 남은 지원을 거둔 것 (life-v3 판만) */
+type ApplicationStatus = 'applied' | 'interview' | 'waiting' | 'rejected' | 'offered' | 'accepted' | 'declined' | 'expired' | 'withdrawn';
 
 export interface EmploymentOpening {
   id: string;
@@ -237,7 +239,8 @@ class EmploymentRun {
   }
 
   openings(): EmploymentOpening[] {
-    if (!available(this.account) || this.at.day + RULES.decisionDays[1] + 2 > this.chapterEnd.day) return [];
+    if (!available(this.account) || this.at.day + RULES.decisionDays[1] + 2 > this.chapterEnd.day ||
+      this.interviewContact().day > this.lastInterviewDay) return [];
     const employer = currentEmployer(this.account);
     const applications = this.state?.applications.filter(application => application.age === this.age) ?? [];
     const experience = employmentTenure(this.account, this.at);
@@ -258,10 +261,27 @@ class EmploymentRun {
         application.id === opening.id || application.employer.id === opening.employer.id && active(this.resolve(application).status)));
   }
 
+  /** 직접 지원의 면접 연락이 오는 날. 새 판(life-v3)은 하루에 한 회사만 연락하므로, 이미 연락이 잡힌 날이면 다음 거래일로 민다 */
+  private interviewContact(): GameTime {
+    const from = this.nextDay;
+    if (!isNewStoryMarket(this.calendar)) return from;
+    const booked = new Set((this.state?.applications ?? [])
+      .filter(item => item.age === this.age && item.source === 'direct' && !item.deferred &&
+        (item.status === 'applied' || item.status === 'interview'))
+      .map(item => item.readyAt.day));
+    let day = from.day;
+    while (booked.has(day)) day++;
+    return { day, minute: from.minute };
+  }
+
+  private get lastInterviewDay() {
+    return this.chapterEnd.day - RULES.decisionDays[1] - 1;
+  }
+
   private createApplication(opening: EmploymentOpening, source: 'direct' | 'scout'): EmploymentApplication {
-    const from = source === 'scout' ? this.at : this.nextDay;
+    const from = source === 'scout' ? this.at : this.interviewContact();
     const untilDay = source === 'scout' ? from.day + RULES.scoutDays - 1
-      : Math.min(from.day + RULES.interviewDays - 1, this.chapterEnd.day - RULES.decisionDays[1] - 1);
+      : Math.min(from.day + RULES.interviewDays - 1, this.lastInterviewDay);
     const until = expiresAt(untilDay, this.chapterEnd);
     return { ...opening, source, age: this.age, status: source === 'scout' ? 'offered' : 'applied',
       appliedAt: this.at, appliedDate: this.calendar.dateOf(this.at.day), readyAt: from,
@@ -321,6 +341,16 @@ class EmploymentRun {
     return to;
   }
 
+  /** 새 판(life-v3)에서 한 제안을 수락하면 아직 진행 중인 다른 지원과 제안을 모두 거둔다 */
+  private withdrawOthers(accepted: EmploymentApplication): void {
+    const date = this.calendar.dateOf(this.at.day);
+    for (const application of this.state!.applications) {
+      if (application === accepted || application.deferred || application.age !== this.age || !active(application.status)) continue;
+      application.status = 'withdrawn';
+      application.decidedDate = date;
+    }
+  }
+
   private activityTime(kind: 'overtime' | 'weekendWork', context: EmploymentActionContext) {
     if (!isEmployed(this.account) || this.state?.busyUntil && compareTime(this.at, this.state.busyUntil) < 0) return;
     if (kind === 'overtime') {
@@ -371,6 +401,7 @@ class EmploymentRun {
           if (!this.schedulingAllowed() || item.status !== 'offered' || !item.offerSalary ||
             currentEmployer(this.account)?.id === item.employer.id) return;
           this.schedule({ mode: 'employed', employer: { ...item.employer, salary: item.offerSalary } }, item.id);
+          if (isNewStoryMarket(this.calendar)) this.withdrawOthers(item);
         }
         item.status = action.kind === 'accept' ? 'accepted' : 'declined';
         item.decidedDate = this.calendar.dateOf(this.at.day);

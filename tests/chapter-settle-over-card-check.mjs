@@ -20,6 +20,8 @@ const clock = '.clock .crow .t14';
 const query = selector => `document.querySelector(${JSON.stringify(selector)})`;
 const exists = selector => `Boolean(${query(selector)})`;
 const sizes = [[390, 844], [320, 568]];
+// 장 마지막 날 20:00에 카드가 닫힌 뒤 마무리가 뜰 때까지 기다리는 한도(마감 확인 350ms + 마지막 결산 저장)
+const LAST_DAY_HANDOFF_MS = 3_000;
 
 let source, app, page;
 try {
@@ -209,6 +211,11 @@ async function lastMarketDay(size) {
   await waitFor(exists(card), `${size} 마지막 날 카드`, 30_000);
   const seen = [];
   const deadline = Date.now() + 60_000;
+  // 20:00에 카드가 닫히고 마무리가 뜨기 전, 시계가 20:00에 멈춘 집 화면이 잠깐 보인다. 장 판이 350ms마다
+  // 마감을 확인하고 마지막 결산을 저장한 뒤 마무리로 넘어가기 때문이다(ChapterApp.tsx readyToFinish).
+  // 이 넘어가는 사이는 짧게만 기다리고, 그 안에 마무리가 뜨지 않으면 실패한다.
+  const handoff = state => !state.card && !state.settle && !state.interlude && state.clock === '20:00';
+  let handoffFrom;
   while (Date.now() < deadline) {
     const state = await page.eval(`(() => ({
       card: ${exists(card)},
@@ -218,13 +225,20 @@ async function lastMarketDay(size) {
     }))()`);
     if (!seen.length || JSON.stringify(seen.at(-1)) !== JSON.stringify(state)) seen.push(state);
     if (state.settle || state.interlude) break;
+    if (handoff(state)) handoffFrom ??= Date.now();
+    if (handoffFrom && Date.now() - handoffFrom > LAST_DAY_HANDOFF_MS) break;
     await sleep(80);
   }
   if (process.env.SETTLE_CARD_TRACE) console.log(JSON.stringify(seen));
   const last = seen.at(-1);
   assert.ok(last?.interlude && !last.card, `${size} 마지막 날 20시에 그해의 마무리 ${JSON.stringify(seen.slice(-3))}`);
-  assert.ok(seen.slice(0, -1).every(state => state.card && !state.settle && state.clock < '20:00'),
+  const before = seen.slice(0, -1);
+  const closedAt = before.findIndex(handoff);
+  const open = closedAt < 0 ? before : before.slice(0, closedAt);
+  assert.ok(open.length > 0 && open.every(state => state.card && !state.settle && state.clock < '20:00'),
     `${size} 마지막 날 20시 전까지 카드가 열려 있고 결산이 끼어들지 않음 ${JSON.stringify(seen.slice(-3))}`);
+  assert.ok(before.slice(open.length).every(handoff),
+    `${size} 20:00에 카드가 닫힌 뒤 마무리 전까지 다른 창이 끼어들지 않음 ${JSON.stringify(seen.slice(-3))}`);
   await sleep(800);
   await page.shot(resolve(shots, `${size}-last-day.png`));
   console.log(`PASS ${size} 장 마지막 날에는 카드를 연 채 20시가 되면 예전처럼 카드가 닫히고 그해의 마무리로 넘어감`);

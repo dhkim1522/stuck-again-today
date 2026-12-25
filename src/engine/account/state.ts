@@ -159,6 +159,8 @@ export interface Account {
   realized?: number;
   /** 신용(빚투). 빌린 적이 없으면 없음 */
   credit?: Credit;
+  /** 이야기 1 「점심 내기」: 이 장에 열린 날마다 한 줄 (src/engine/lunchBet.ts). 연 적이 없으면 없음 */
+  lunchBets?: import('../lunchBet.ts').LunchBet[];
 }
 
 // ───────────────────────── 만들기·저장 ─────────────────────────

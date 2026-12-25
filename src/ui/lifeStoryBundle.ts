@@ -10,7 +10,11 @@ import { shareholderStoryCopy as shareholderCopy } from '../data/shareholderStor
 import dinnerStoryArt from '../assets/events/lifeDinnerStory.webp';
 import runningArt from '../assets/events/lifeRomanceRunning.webp';
 import reunionArt from '../assets/events/lifeRomanceReunion.webp';
+import commuteArt from '../assets/events/lifeCommute.jpg';
+import blindDateMeetArt from '../assets/events/lifeBlindDateMeet.jpg';
+import weddingArt from '../assets/events/lifeWedding.webp';
 import type { WeekendPlace } from '../data/weekend.ts';
+import { STORY_HIDDEN_TEXT, STORY_RACE_NOTICES, STORY_WEDDING_PLACES } from '../data/stories/index.ts';
 import {
   BUNDLE_CARD_LIST, FAMILY_CHECK_IN_MEMORY, FAMILY_VISIT, HOUSEHOLD_FINAL, HOUSEHOLD_FINAL_CARD, NEIGHBOR_BOOKED, householdCopy, neighborBookingCopy,
 } from '../data/lifeStoryBundle.ts';
@@ -18,12 +22,12 @@ import type { LifeFact } from '../engine/chapterLife.ts';
 import { CURRENT_LIFE_STORY_SET } from '../engine/lifeVerification.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import {
-  applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, declinedRomanceWeekends, isStoryStep, leaseMoveTerms, livesInTwoRoom,
+  applyBundleEffect, bundleActive, bundleFactIds, bundleWindows, declinedRomanceWeekends, isStoryAppointment, isStoryStep, leaseMoveTerms, livesInTwoRoom,
   missedBundleWindows, resolveBundleChoice, storyAutoFacts, type BundleChoice, type BundleStep, type BundleWindow,
 } from '../engine/lifeStoryBundle.ts';
 import { shareholderTradeStock } from '../engine/shareholderStory.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
-import { isRomanceBundle, isVersionedRomanceChoice } from '../engine/romanceRelationships.ts';
+import { isVersionedRomanceChoice } from '../engine/romanceRelationships.ts';
 import { appointmentSkipLabel, dateLabel, won } from './format.ts';
 import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
@@ -33,6 +37,7 @@ const art = {
   'photo-story': photoStoryArt, 'lease-story': leaseStoryArt, 'dinner-story': dinnerStoryArt,
   'shareholder-meeting': shareholderMeetingArt, 'shareholder-cinema': shareholderCinemaArt,
   'romance-running': runningArt, 'romance-reunion': reunionArt,
+  commute: commuteArt, 'blind-date-meet': blindDateMeetArt, wedding: weddingArt,
 };
 type Fact = Omit<LifeFact, 'chapter' | 'age'>;
 const storyPlaces = new Map<string, Set<WeekendPlace>>();
@@ -102,6 +107,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
       title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
+      ...(card.place && { place: card.place }),
       ...(reservation && {
         details: [
           { label: reservation.dateLabel, value: shareholderTime(shareholderDates.meeting), emphasis: true },
@@ -120,7 +126,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
 function bundleAppointment(game: Game, { step, from, card, weekendDate }: BundleWindow) {
   const fromDate = game.world.calendar.dateOf(from.day);
   return { id: step, date: weekendDate ?? fromDate, title: card.appointmentTitle ?? card.title,
-    ...(weekendDate && isRomanceBundle(card.story) ? { availableDate: fromDate } : {}),
+    ...(weekendDate && isStoryAppointment(card.story) ? { availableDate: fromDate } : {}),
     ...(weekendDate ? {} : { minute: from.minute }) };
 }
 
@@ -152,12 +158,18 @@ export function bundleMissedFacts(game: Game, at: GameTime): LifeFact[] {
     ...bundleFact(game, missed.window, missed.id, 'result', missed.at.day, missed.text),
     date: missed.window.weekendDate ?? game.world.calendar.dateOf(missed.at.day), chapter: life.chapter, age: life.age,
   }));
-  const stories = storyAutoFacts(life.age, game.account, life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
+  return [...missed, ...storyAutoLifeFacts(game, at)];
+}
+
+/** 새 이야기 카드가 열릴 때의 숨은 기록과 놓침. 카드를 고르기 전에도 먼저 남긴다(서버 재생과 같은 순서). */
+export function storyAutoLifeFacts(game: Game, at: GameTime): LifeFact[] {
+  const life = game.life;
+  if (!life) return [];
+  return storyAutoFacts(life.age, game.account, life.deadline, bundleFactIds(life.facts), game.world.calendar, at)
     .map(({ window, id, day, text }) => ({
-      ...bundleFact(game, window, id, 'result', day, text),
+      ...bundleFact(game, window, id, 'result', day, text || STORY_HIDDEN_TEXT),
       date: window.weekendDate ?? game.world.calendar.dateOf(day), chapter: life.chapter, age: life.age,
     }));
-  return [...missed, ...stories];
 }
 
 /** 새 이야기의 주말 약속에 다녀온 뒤 요약에 보일 결과 문장. 장소의 기본 문장 대신 그 판의 기록을 쓴다. */
@@ -169,7 +181,8 @@ export function storyWeekendResult(game: Game, place: WeekendPlace, fromDate: st
 export function bundleWeekendDeclineFacts(game: Game, at: GameTime): LifeFact[] {
   const life = game.life;
   if (!life) return [];
-  return declinedRomanceWeekends(openWindows(game), at).map(({ window, id, text }) => ({
+  // 잠든 뒤의 시각으로 보면 새 이야기의 주말 약속은 이미 「놓침」으로 닫혀 있다. 고른 그 시각의 창으로 본다.
+  return declinedRomanceWeekends(openWindows(game, undefined, at), at).map(({ window, id, text }) => ({
     ...bundleFact(game, window, id, 'choice', at.day, text), date: window.weekendDate!, chapter: life.chapter, age: life.age,
   }));
 }
@@ -213,6 +226,18 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
     openInvestment: step === HOUSEHOLD_FINAL_CARD && choice === 'check' };
 }
 
+/** 주말 경마 화면의 이야기 약속 알림. 결혼식, 이야기마다 정한 약속(본가 등), 그 밖의 만남을 나눠 쓴다. */
+export function romanceRaceNotices(plans: readonly { place: WeekendPlace; romanceAppointment?: boolean }[]): string[] {
+  const appointments = plans.filter(plan => plan.romanceAppointment);
+  const own = appointments.flatMap(plan => Object.hasOwn(STORY_RACE_NOTICES, plan.place) ? [STORY_RACE_NOTICES[plan.place]!] : []);
+  const meeting = (place: string) => !STORY_WEDDING_PLACES.has(place) && !Object.hasOwn(STORY_RACE_NOTICES, place);
+  return [
+    ...appointments.some(plan => STORY_WEDDING_PLACES.has(plan.place)) ? ['베팅하거나 관전하면 이번 주말 결혼식에 가지 않아요.'] : [],
+    ...new Set(own),
+    ...appointments.some(plan => meeting(plan.place)) ? ['베팅하거나 관전하면 이번 주말 만남에 가지 않아요.'] : [],
+  ];
+}
+
 export function bundleWeekendOptions(game: Game, at: GameTime) {
   const life = game.life;
   if (!life) return [];
@@ -221,7 +246,7 @@ export function bundleWeekendOptions(game: Game, at: GameTime) {
     const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
     const place = decision?.action.place;
     return decision && place && choice !== 'rest' ? [{ place, art: art[window.card.art], minutes: decision.minutes,
-      romanceAppointment: isRomanceBundle(window.card.story),
+      romanceAppointment: isStoryAppointment(window.card.story),
       cost: decision.cost, affordable: game.account.cash >= decision.cost || decision.cost === 0 }] : [];
   }));
 }

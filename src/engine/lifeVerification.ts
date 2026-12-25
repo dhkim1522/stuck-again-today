@@ -7,6 +7,7 @@ import type { GameTime } from './clock.ts';
 import type { BlindDateOption, BlindDateStep } from './blindDateWindows.ts';
 import type { CareerChoice } from './careerStory.ts';
 import type { BundleChoice, BundleStep } from './lifeStoryBundle.ts';
+import type { LunchChoice } from './lunchBet.ts';
 
 /** Cash and settlement ruleset for comparable rankings. Clock rates are versioned per run. */
 export const LIFE_RULESET = 'life-cash-annual-v1';
@@ -35,6 +36,7 @@ export type LifeInput =
   | { kind: 'career'; at: GameTime; choice: CareerChoice }
   | { kind: 'bundle'; at: GameTime; step: BundleStep; choice: BundleChoice; storySet?: 5 }
   | { kind: 'race'; at: GameTime; choice: RaceChoice }
+  | { kind: 'lunch'; at: GameTime; choice: LunchChoice }
   | { kind: 'recoveryClose' | 'budgetWeek'; at: GameTime }
   | { kind: 'beginSideJob'; at: GameTime; job: SideJobKind }
   | { kind: 'finishSideJob'; at: GameTime; elapsedMs: number }

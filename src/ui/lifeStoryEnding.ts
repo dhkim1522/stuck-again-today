@@ -4,7 +4,7 @@ import { SHAREHOLDER_ATTENDED, SHAREHOLDER_COMPARED, SHAREHOLDER_READ, SHAREHOLD
 import { shareholderStoryCopy } from '../data/shareholderStoryCopy.ts';
 import { NEW_LIFE_ENDING_COPY } from '../data/newLifeStoryCopy.ts';
 import { ROMANCE_ENDING_COPY } from '../data/romanceStoryCopy.ts';
-import { STORY_ENDINGS, type StoryEnding } from '../data/stories/index.ts';
+import { isShownFactText, STORY_ENDINGS, type StoryEnding } from '../data/stories/index.ts';
 import { matchesStory } from '../engine/storyConditions.ts';
 import { blindDateClosingMissedCopy, blindDateFactId, blindDateRelationship } from '../engine/blindDateWindows.ts';
 import { CAREER_STORY_ID, careerContactChoice, careerOutcome } from '../engine/careerStory.ts';
@@ -122,7 +122,7 @@ export function lifeStoryTimeline(facts: readonly LifeFact[]): LifeFact[] {
   ]);
   return facts.flatMap(fact => {
     if (fact.storyId === 'employment' && /^employment:\d+:(accept|decline):scout:/.test(fact.id)) return [];
-    if (!fact.text) return [];
+    if (!isShownFactText(fact.text)) return [];
     if (fact.storyId !== SHAREHOLDER_STORY) return [fact];
     if (fact.kind !== 'activity') return [];
     if (fact.id.startsWith(`${SHAREHOLDER_STORY}:trade:`)) return [fact];

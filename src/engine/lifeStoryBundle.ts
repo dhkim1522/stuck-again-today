@@ -4,7 +4,7 @@ import {
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
-import { STORY_CARD_VARIANTS, STORY_CARDS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
+import { STORY_CARD_RULES, STORY_CARD_VARIANTS, STORY_CARDS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -66,6 +66,15 @@ export function isBundleChoice(step: BundleStep, value: unknown): value is Bundl
 /** 새 이야기(`src/data/stories/`)의 카드인지. 이 카드는 life-v3 시장으로 시작한 판에만 열린다. */
 export function isStoryStep(step: string): boolean {
   return Object.hasOwn(STORY_CARDS, step);
+}
+
+const NEW_STORIES: ReadonlySet<string> = new Set(Object.values(STORY_CARDS).map(card => card.story));
+/**
+ * 주말 약속을 연애 이야기처럼 다루는 이야기. 주말 화면에서 다른 곳을 고르면 「가지 않음」이 남고,
+ * 경마 화면과 일정표가 약속을 알린다. 연애 이야기와 새 이야기(life-v3에만 열린다)의 주말 장소다.
+ */
+export function isStoryAppointment(story: string): boolean {
+  return isRomanceBundle(story) || NEW_STORIES.has(story);
 }
 
 /** 기록 ID의 앞부분. 나이가 다른 같은 장면은 카드 키가 달라도 같은 앞부분을 쓴다. */
@@ -137,6 +146,19 @@ function bundleTiming(step: BundleStep, card: BundleCard, startDay: number, dead
   return timing;
 }
 
+/**
+ * 그 나이 묶음 카드가 뜨는 날(주말 약속 제외). 판의 기록과 상관없이 모든 카드를 센다.
+ * 점심 내기(`src/engine/lunchBet.ts`)가 다른 이야기 카드와 같은 날 열리지 않게 쉬는 날을 고를 때 쓴다.
+ */
+export function bundleCardDays(age: number, startDay: number, deadline: GameTime, calendar: Calendar): number[] {
+  return steps.flatMap(step => {
+    const card = BUNDLE_CARD_LIST[step];
+    if (card.age !== age) return [];
+    const timing = bundleTiming(step, card, startDay, deadline, calendar, false);
+    return timing.weekendDate || timing.from.day < startDay ? [] : [timing.from.day];
+  });
+}
+
 export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'cards'>): boolean {
   return account.cards.some(card => card.card === COWORKER_DINNER_ID && card.day === account.startDay &&
     card.choice === 0 && !card.missed && !card.pending);
@@ -147,7 +169,16 @@ type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' |
 
 /** 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값을 더한다. */
 function storyContext(ids: readonly string[]): string[] {
-  return [...ids, `@blind-date:${blindDateRelationship(ids)}`];
+  const context = [...ids, `@blind-date:${blindDateRelationship(ids)}`];
+  // 45세 4월 카드에서 교제 중이던 판이 관계를 마쳤는지. 그 판에만 「내 집 열쇠」 문장이 나온다(3편 13절).
+  if (ids.includes(APRIL_END) && blindDateRelationship(ids.filter(id => id !== APRIL_END)) === 'dating') context.push('@blind-date:april-dating');
+  return context;
+}
+const APRIL_END = 'blind-date-april-end';
+
+/** 새 이야기의 결말이 기존 카드를 다시 열거나 닫는지 */
+function storyCardRule(step: string, context: readonly string[]): 'open' | 'close' | undefined {
+  return STORY_CARD_RULES.find(rule => rule.steps.includes(step) && matchesStory(rule.when, context))?.rule;
 }
 
 function storyCard(
@@ -167,6 +198,8 @@ function storyCard(
     ...(variant.title !== undefined && { title: variant.title }),
     ...(variant.text !== undefined && { text: variant.text }),
     ...(variant.missed !== undefined && { missed: variant.missed }),
+    ...(variant.art !== undefined && { art: variant.art }),
+    ...(variant.place !== undefined && { place: variant.place }),
   }), { ...card, choices });
   return { card: merged, hidden: variants.flatMap(variant => variant.hide ?? []) };
 }
@@ -183,8 +216,10 @@ function windowsFor(
     if (isStory && (!newStories || original.when && !matchesStory(original.when, context))) continue;
     let card = original;
     const factStep = bundleFactStep(step);
-    if (card.age !== age || (storySet < 5 && isRomanceFollowUp(step)) || card.requires && !card.requires.some(id => ids.includes(id)) ||
-        card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
+    const rule = newStories ? storyCardRule(step, context) : undefined;
+    if (card.age !== age || rule === 'close' || (storySet < 5 && isRomanceFollowUp(step)) ||
+        card.requires && !card.requires.some(id => ids.includes(id)) ||
+        rule !== 'open' && card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
         ids.some(id => id.startsWith(factStep + ':'))) continue;
     const timing = bundleTiming(step, card, account.startDay, deadline, calendar, step === REUNION_RELATIONSHIP && storySet < 5);
     if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) continue;
@@ -202,7 +237,7 @@ function windowsFor(
       const action = card.choices[choice]!;
       return (!action.requires || action.requires.some(id => ids.includes(id))) &&
         (!newStories || !hidden.includes(choice) && matchesStory(action.when, context)) &&
-        !(choice === 'no' && timing.weekendDate && isRomanceBundle(card.story)) &&
+        !(choice === 'no' && timing.weekendDate && isStoryAppointment(card.story)) &&
         (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
     });
     windows.push({ step, card, ...timing, choices,
@@ -324,7 +359,7 @@ export function missedBundleWindows(windows: readonly BundleWindow[], at: GameTi
 export function declinedRomanceWeekends(windows: readonly BundleWindow[], at: GameTime) {
   return windows.flatMap(window => {
     const action = window.card.choices.no;
-    return window.weekendDate && action && isRomanceBundle(window.card.story) && bundleActive(window, at)
+    return window.weekendDate && action && isStoryAppointment(window.card.story) && bundleActive(window, at)
       ? [{ window, id: bundleFactId(window.step, 'no'), text: action.fact }] : [];
   });
 }

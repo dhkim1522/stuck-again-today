@@ -550,8 +550,13 @@ export const RETURNED_WEDDING_PLACES = ['returned-wedding', 'returned-wedding-la
 /**
  * R4a·R4b(35세 11-12 금), R5 「바」(11-15 월), S4(45세 11-14 금).
  * S4 본문에서는 비 문장을 뺐지만 「보낸다」의 결과가 「우산을 펴고 먼저 나갔다」라서 날짜는 둔다.
+ * 첫 카드가 사흘에 걸리면 이야기 전체가 정확히 한 주 밀리므로(`STORY_DEFERRALS`) 한 주 뒤 같은 요일도 비로 둔다.
+ * 날씨는 계좌와 상관없이 판마다 정해져서, 밀리지 않은 판에도 그날은 비가 온다.
  */
-export const RETURNED_RAIN_DATES = ['2032-11-12', '2032-11-15', '2042-11-14'] as const;
+export const RETURNED_RAIN_DATES = [
+  '2032-11-12', '2032-11-15', '2042-11-14',
+  '2032-11-19', '2032-11-22', '2042-11-21',
+] as const;
 
 /** 8절. 지금 사람이 없는 판은 첫 메시지부터 이야기가 끝날 때까지 소개팅 관계 카드의 「교제하기」를 숨긴다. */
 export const RETURNED_HIDDEN_CHOICES = [{ story: RETURNED_STORY, when: NONE, choice: 'dating' }] as const;

@@ -16,7 +16,7 @@ import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { bundleCardOpenings } from './lifeStoryBundle.ts';
 import { newAccount } from './player.ts';
 import { THREE_DAYS_AGES, THREE_DAYS_SPAN, threeDaysStart } from './threeDays.ts';
-import { STORY_DEFERRALS } from '../data/stories/index.ts';
+import { STORY_DEFERRALS, STORY_RAIN_DATES } from '../data/stories/index.ts';
 import { isLunchScheduled, lunchBetOn, lunchOfferStep, lunchSchedule } from './lunchBet.ts';
 import { PROOF_ROOM_STORY } from '../data/stories/proofRoom.ts';
 import { bundleWindows } from './lifeStoryBundle.ts';
@@ -138,6 +138,13 @@ const HELD = new Set(STORY_DEFERRALS.flatMap(rule => [rule.trigger, ...rule.then
  */
 const KNOWN_CLASHES = new Set(['45:12-05:passbook,returned']);
 
+/** 대본에 적힌 비 날짜. 사흘에 밀린 판을 위해 더한 한 주 뒤 날짜는 뺀다 */
+const SCRIPTED_RAIN = STORY_RAIN_DATES.filter(date => {
+  const before = new Date(`${date}T00:00:00Z`);
+  before.setUTCDate(before.getUTCDate() - 7);
+  return !STORY_RAIN_DATES.includes(before.toISOString().slice(0, 10));
+});
+
 /** 사흘을 여러 판에서 본다. 시드마다 파산한 날을 장 처음부터 끝까지 하루씩 옮긴다 */
 const THREE_DAYS_SEEDS = SEEDS.slice(0, 3);
 
@@ -152,6 +159,9 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
     const lunchDays = Array.from({ length: deadline.day - entryDay }, (_, i) => entryDay + i)
       .filter(day => isLunchScheduled(base, world, day));
     expect(lunchDays.length > 0).toBe((LUNCH_BET_RULES.ages as readonly number[]).includes(age));
+    // 대본이 비를 전제로 쓴 날(한 주 앞이 비 날짜가 아닌 날)에 여는 카드. 사흘이 밀어도 그 카드는 비 오는 날에 열린다
+    const rainy = new Set(bundleCardOpenings(age, entryDay, deadline, calendar, base)
+      .filter(open => SCRIPTED_RAIN.includes(calendar.dateOf(open.day))).map(open => open.step));
     let opened = 0;
     let roomHeld = 0;
     for (let bankrupt = entryDay + 5; bankrupt < deadline.day; bankrupt++) {
@@ -166,6 +176,9 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
       expect(during.filter(open => open.story === 'three-days').length, where).toBeGreaterThan(0);
       expect(during.filter(open => HELD.has(open.step)).map(open => open.step), where).toEqual([]);
       for (let day = first; day <= last; day++) expect(isLunchScheduled(account, world, day), where).toBe(false);
+      for (const open of openings.filter(item => rainy.has(item.step))) {
+        expect(STORY_RAIN_DATES, `${where} ${open.step}`).toContain(calendar.dateOf(open.day));
+      }
       // 새 이야기의 첫 카드는 사흘 밖에서도 하루 한 편이다(사흘이 민 날짜까지 센다)
       const starts = new Map<number, Set<string>>();
       for (const open of openings) {

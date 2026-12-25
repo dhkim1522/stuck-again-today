@@ -49,9 +49,9 @@ const ROOMS = Object.keys(SEEDS) as Room[];
 const stockOf = (room: Room) => room.split(':')[1]!;
 const nameOf = (room: Room) => STOCKS.find(stock => stock.id === stockOf(room))!.name;
 
-function scenario(room: Room) {
+function scenario(room: Room, seed: string = SEEDS[room]) {
   vi.spyOn(Date, 'now').mockReturnValue(100_000);
-  const market = seededLifeMarketsV3(SEEDS[room])[0]!;
+  const market = seededLifeMarketsV3(seed)[0]!;
   const { world } = openChapterMarket(market, HOLIDAYS);
   const game = newGame('검수', market.entryDate, world);
   const initial = { ...createChapterProgress('proof-room-test', { age: 29, target: 0, market }, game.account), facts: [] };
@@ -281,13 +281,15 @@ it('방에 들어간 뒤 이어 하기를 해도 남은 카드가 같은 시각�
 /** 점심 내기 「인증방 뒤 한 번」(대본 1편 3절 L1). 05-27 점심의 동료를 본 사기 방의 판만 6월 첫 내기에 쓴다. */
 const change = (world: GameWorld, id: string, day: number) =>
   world.price(id, { day, minute: 12 * 60 + 10 }) / world.day(day).stocks[id]!.base - 1;
+/** 점심 내기가 10거래일 묶음으로 바뀌어(1회차 재주행 가3) 위 시드에 6월 내기가 둘 없는 판만 같은 방(사기·가방나라)의 다른 시드로 본다 */
+const LUNCH_SEEDS: Partial<Record<Room, string>> = { 'scam:gabang-nara': '1b0d0930378f81a91565116e3d637f40' };
 const lunchRoutes = [
   ['scam:gabot-ind', 'stay', true], ['scam:gabang-nara', 'stay', true], ['scam:battery-recycle', 'report', true],
   ['scam:geongangjeup-nara', 'decline', true], ['plain:gabang-nara', 'stay', false], ['scam:gabot-ind', 'missed', false],
 ] as const;
 for (const [room, route, used] of lunchRoutes) {
   it(`${room} ${route}: 6월 첫 내기에 ${used ? '「인증방 뒤 한 번」을 쓰고 동료가 내린 종목을 고른다' : '평소 줄을 쓴다'}. 다음 내기는 평소대로이고 서버 재생도 같다`, async () => {
-    const run = scenario(room);
+    const run = scenario(room, LUNCH_SEEDS[room]);
     if (route === 'decline') await run.choose('proof-room-invite', 'decline');
     else {
       await run.choose('proof-room-invite', 'join');

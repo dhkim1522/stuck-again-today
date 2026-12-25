@@ -526,7 +526,12 @@ export function carryEmployment(from: Account, to: Account, calendar: Calendar):
 
 export function employmentStoryWorkplace(account: Pick<Account, 'employment'>): string {
   const latest = account.employment?.history.filter(item => item.mode === 'employed').at(-1);
-  return latest ? `${latest.employer.id}:${latest.age}:${latest.date}` : FIRST_EMPLOYER.id;
+  return latest ? workplaceKey(latest) : FIRST_EMPLOYER.id;
+}
+
+/** 입사 기록 하나의 `employmentStoryWorkplace` 값 */
+export function workplaceKey(item: { employer: { id: string }; age: number; date: string }): string {
+  return `${item.employer.id}:${item.age}:${item.date}`;
 }
 
 export function rememberCareerWorkplace(account: Account, fact: string): void {

@@ -5,7 +5,7 @@
  * 일정은 판 시드·직장·달력만으로 정해지고, 순위는 고른 순간의 가격과 그날 정규장 종가(regularClose)로 잰다.
  * 플레이어가 고르는 일은 `applyLunchChoice` 하나로, 클라이언트와 서버 재생이 같이 쓴다.
  */
-import { LUNCH_BET_CARD, LUNCH_BET_COPY, LUNCH_BET_RULES as RULES, type LunchBetAge, type LunchOfferLine,
+import { LUNCH_BET_CARD, LUNCH_BET_COPY, LUNCH_BET_RULES as RULES, LUNCH_LATER_LINES, type LunchBetAge, type LunchOfferLine,
   type LunchOfferMood } from '../data/stories/lunchBet.ts';
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { PROOF_ROOM_SCAM } from '../data/stories/proofRoom.ts';
@@ -17,7 +17,7 @@ import { careerWindow } from './careerStory.ts';
 import { playerStart, type GameTime } from './clock.ts';
 import { specialDaysOf } from './conditions.ts';
 import { isDelisted } from './delisting.ts';
-import { employmentStoryWorkplace, isEmployed } from './employment.ts';
+import { employmentStoryWorkplace, isEmployed, workplaceKey } from './employment.ts';
 import { bundleCardDays, deferredStoryDays } from './lifeStoryBundle.ts';
 import { proofRoomPausesLunch } from './proofRoomStory.ts';
 import { Rng } from './rng.ts';
@@ -101,10 +101,21 @@ export function lunchSchedule(seed: string, workplace: string, age: LunchBetAge,
   return days;
 }
 
+/** 그 직장의 입사 기록이 이 장(나이)에 남은 것인지. 아니면 장이 시작하기 전부터 다니던 직장이다 */
+function joinedThisChapter(a: Pick<Account, 'employment' | 'lifeEventAge' | 'startDay'>, workplace: string) {
+  const joined = a.employment?.history.find(item => item.mode === 'employed' && workplaceKey(item) === workplace);
+  return joined && joined.age === a.lifeEventAge && joined.at.day >= a.startDay ? joined : undefined;
+}
+
+/** 이 내기의 직장이 이 장에 옮긴 직장인지. 첫 회 글과 45·55세 첫 회 글을 가른다(9-copy-fixes 나4) */
+export function lunchTransferred(a: Pick<Account, 'employment' | 'lifeEventAge' | 'startDay'>, bet: Pick<LunchBet, 'workplace'>): boolean {
+  return !!joinedThisChapter(a, bet.workplace);
+}
+
 /** 지금 직장의 첫 회 기준일: 이 장에 옮긴 직장이면 입사 5거래일 뒤, 아니면 대본의 날짜 */
 function firstDay(a: Account, calendar: Calendar, age: LunchBetAge): number {
-  const joined = a.employment?.history.filter(item => item.mode === 'employed').at(-1);
-  if (joined && joined.age === age && joined.at.day >= a.startDay) return joined.at.day + RULES.transferDelay;
+  const joined = joinedThisChapter(a, employmentStoryWorkplace(a));
+  if (joined) return joined.at.day + RULES.transferDelay;
   const year = calendar.dateOf(a.startDay).slice(0, 4);
   return playerStart(calendar, `${year}-${RULES.firstDates[age]}`).day;
 }
@@ -149,9 +160,25 @@ export function lunchOfferStep(a: Account, world: GameWorld, day: number): void 
   const previous = bets.filter(bet => bet.workplace === workplace).at(-1);
   const streak = lunchStreak(bets, workplace);
   const mood: LunchOfferMood | undefined = streak >= 5 ? 'streak5' : streak >= 3 ? 'streak3' : streak <= -3 ? 'lose3' : undefined;
-  const lines = ([1, 2, 3] as const).filter(line => line !== previous?.line);
-  const line: LunchOfferLine = previous ? Rng.of(a.seed, 'lunch-bet-line', workplace, day).pick(lines) : 0;
+  const line: LunchOfferLine = previous ? laterLine(a, bets, workplace, previous.line, day) : 0;
   bets.push({ day, workplace, line, ...(mood && { mood }) });
+}
+
+/**
+ * 두 번째부터의 줄: 같은 상대(동기·막내)와 한 이 나이의 내기에서 가장 덜 쓴 줄. 같으면 바로 앞 줄을 빼고 시드로 고른다.
+ * 연승·연패·「인증방 뒤 한 번」 글을 쓴 날의 줄도 센다. 「인증방 뒤 한 번」은 제안에 답할 때 정해지므로, 세지 않으면
+ * 판의 기록에 따라 뒷날의 줄이 달라진다.
+ */
+function laterLine(a: Account, bets: readonly LunchBet[], workplace: string, previous: LunchOfferLine, day: number): LunchOfferLine {
+  const rival = lunchRival({ workplace }, a.lifeEventAge);
+  const used = new Map<number, number>();
+  for (const bet of bets) {
+    if (bet.line && lunchRival(bet, a.lifeEventAge) === rival) used.set(bet.line, (used.get(bet.line) ?? 0) + 1);
+  }
+  const fewest = Math.min(...LUNCH_LATER_LINES.map(line => used.get(line) ?? 0));
+  const least = LUNCH_LATER_LINES.filter(line => (used.get(line) ?? 0) === fewest);
+  const lines = least.length > 1 ? least.filter(line => line !== previous) : least;
+  return Rng.of(a.seed, 'lunch-bet-line', workplace, day).pick(lines);
 }
 
 /** 「인증방 뒤 한 번」의 근거: 사기인 방이었고, 05-27 점심에 그 방 얘기를 한(또는 말이 없던) 동료를 봤다 */
@@ -289,7 +316,7 @@ const object = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 
 /** 저장 검사 */
 export function validLunchBet(v: unknown): boolean {
-  if (!object(v) || !count(v.day) || !named(v.workplace) || ![0, 1, 2, 3].includes(v.line as number) ||
+  if (!object(v) || !count(v.day) || !named(v.workplace) || ![0, ...LUNCH_LATER_LINES].includes(v.line as number) ||
     (v.mood !== undefined && !['streak5', 'streak3', 'lose3', 'proofRoom'].includes(v.mood as string)) ||
     (v.choice !== undefined && v.choice !== 'join' && v.choice !== 'pass')) return false;
   if (v.options !== undefined && !(Array.isArray(v.options) && v.options.length === 2 && v.options.every(named))) return false;

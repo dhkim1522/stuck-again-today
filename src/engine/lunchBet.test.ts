@@ -15,8 +15,8 @@ import { retireEmployment } from './employment.ts';
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { bundleCardDays } from './lifeStoryBundle.ts';
 import {
-  applyLunchChoice, isLunchScheduled, lunchBetOn, lunchRival, lunchClose, lunchSettleStep, lunchStandings, lunchTotals, proofRoomLunch,
-  validLunchBet, type LunchBet,
+  applyLunchChoice, isLunchScheduled, lunchBetOn, lunchRival, lunchClose, lunchSettleStep, lunchStandings, lunchTotals, lunchTransferred,
+  proofRoomLunch, validLunchBet, type LunchBet,
 } from './lunchBet.ts';
 import { newAccount, sync } from './player.ts';
 
@@ -56,6 +56,14 @@ describe('일정', () => {
       expect(rest.has(day), world.calendar.dateOf(day)).toBe(false);
       expect(specialDaysOf(world.calendar, day, entryDay), world.calendar.dateOf(day)).not.toContain('payday');
     }
+  });
+
+  it.each(AGES)('%i세 둘째 회부터는 10거래일 묶음마다 많아야 한 번이다(1회차 재주행 가3)', age => {
+    const scheduled = chapter(age).days();
+    expect(LUNCH_BET_RULES.blockDays).toBe(10);
+    const blocks = scheduled.slice(1).map(day => Math.floor((day - scheduled[0]! - 1) / LUNCH_BET_RULES.blockDays));
+    expect(new Set(blocks).size).toBe(blocks.length);
+    expect(scheduled.length).toBeLessThanOrEqual(16);
   });
 
   it('v1·v2 판과 67세 장에는 열리지 않는다', () => {
@@ -98,6 +106,8 @@ describe('일정', () => {
     const bet = noon(world, account, scheduled[0]!)!;
     expect(bet.workplace).toBe(`next-office:29:${world.calendar.dateOf(joined)}`);
     expect(lunchRival(bet, 29)).toBe('junior');
+    expect(lunchTransferred(account, bet)).toBe(true);
+    expect(lunchTransferred(account, { workplace: 'first-office' })).toBe(false);
     expect(lunchRival({ workplace: 'first-office' }, 29)).toBe('peer');
     expect(lunchRival({ workplace: 'first-office' }, 35)).toBe('junior');
   });
@@ -164,11 +174,27 @@ describe('고르기와 결산', () => {
     const bets = account.lunchBets!;
     expect(bets.every(bet => bet.result)).toBe(true);
     bets.slice(1).forEach((bet, i) => expect(bet.line).not.toBe(bets[i]!.line));
+    // 둘째 회부터 다섯 줄을 가장 덜 쓴 것부터 돌려 쓴다: 어느 때든 많이 쓴 줄과 적게 쓴 줄의 차이가 한 번을 넘지 않는다
+    expect(bets[0]!.line).toBe(0);
+    const used = new Map<number, number>();
+    for (const bet of bets.slice(1)) {
+      expect(bet.line).toBeGreaterThan(0);
+      used.set(bet.line, (used.get(bet.line) ?? 0) + 1);
+      const counts = [1, 2, 3, 4, 5].map(line => used.get(line) ?? 0);
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    }
     expect(bets.every(validLunchBet)).toBe(true);
     const totals = lunchTotals(account);
     expect(totals.played).toBe(bets.length);
     expect(totals.paid).toBe(bets.filter(bet => bet.result!.rank === 3 && bet.result!.paid).length);
     expect(new Set(bets.map(bet => bet.result!.rank)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('저장 검사', () => {
+  it('예전 저장의 0~3줄과 새 4·5줄을 읽고, 없는 줄은 막는다', () => {
+    for (const line of [0, 1, 2, 3, 4, 5]) expect(validLunchBet({ day: 1, workplace: 'first-office', line })).toBe(true);
+    for (const line of [6, -1, 1.5]) expect(validLunchBet({ day: 1, workplace: 'first-office', line })).toBe(false);
   });
 });
 
@@ -275,9 +301,9 @@ describe('인증방 뒤 한 번', () => {
   });
 
   it('내기가 5월에 있었어도 6월의 첫 내기에 쓰고, 그 앞날에는 쓰지 않는다', () => {
-    const { world, account, days } = chapter(29, seededLifeMarketsV3('9bb803c17c24f03ed3cf9116bf024a4b'));
+    const { world, account, days } = chapter(29, seededLifeMarketsV3('279aff9c279aff9c279aff9c279aff9c'));
     const [may, firstJune] = days().filter(day => /-0[56]-/.test(world.calendar.dateOf(day)));
-    expect([may, firstJune].map(day => world.calendar.dateOf(day!))).toEqual(['2026-05-13', '2026-06-01']);
+    expect([may, firstJune].map(day => world.calendar.dateOf(day!))).toEqual(['2026-05-13', '2026-06-16']);
     noon(world, account, may!);
     expect(proofRoomLunch(account, world, may!, SEEN)).toBe(false);
     noon(world, account, firstJune!);

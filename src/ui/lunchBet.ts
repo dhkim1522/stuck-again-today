@@ -9,8 +9,10 @@ import type { LifeFact } from '../engine/chapterLife.ts';
 import { TIME } from '../data/time.ts';
 import type { GameTime } from '../engine/clock.ts';
 import {
-  LUNCH_MID_STOP, LUNCH_OFFER_STOP, isLunchScheduled, lunchBetOn, lunchTotals, lunchRival, lunchStandings, type LunchBet, type LunchChoice,
+  LUNCH_MID_STOP, LUNCH_OFFER_STOP, isLunchScheduled, lunchBetOn, lunchTotals, lunchRival, lunchStandings, proofRoomLunch, type LunchBet,
+  type LunchChoice,
 } from '../engine/lunchBet.ts';
+import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { sync } from '../engine/player.ts';
 import { pct } from './format.ts';
 import { markSeen, now, type ChoiceReceipt, type Game } from './game.ts';
@@ -38,7 +40,8 @@ const action = (choice: LunchCardChoice, label: string) => ({ choice, label, cos
 const between = (at: GameTime, from: number, until: number) => at.minute >= from && at.minute < until;
 
 function offerText(bet: LunchBet, game: Game): string {
-  if (bet.mood) return COPY.offer.mood[bet.mood];
+  const mood = game.life && proofRoomLunch(game.account, game.world, bet.day, bundleFactIds(game.life.facts)) ? 'proofRoom' : bet.mood;
+  if (mood) return COPY.offer.mood[mood];
   return (lunchRival(bet, game.life?.age) === 'peer' ? COPY.offer.first : COPY.offer.later)[bet.line];
 }
 

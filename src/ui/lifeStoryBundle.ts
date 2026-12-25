@@ -34,6 +34,7 @@ import { retireOfferText } from './earlyRetirement.ts';
 import { appointmentSkipLabel, dateLabel, won } from './format.ts';
 import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
+import { proofRoomWindows } from './proofRoomText.ts';
 
 const art = {
   bills: billsArt, messages: messagesArt, park: parkArt,
@@ -57,7 +58,8 @@ function openWindows(game: Game, pendingFact?: string, at?: GameTime) {
   if (!life) return [];
   const ids = bundleFactIds(life.facts);
   if (pendingFact) ids.push(pendingFact);
-  return bundleWindows(life.age, game.account, life.deadline, ids, game.world.calendar, CURRENT_LIFE_STORY_SET, at ?? game.account.at);
+  return proofRoomWindows(bundleWindows(life.age, game.account, life.deadline, ids, game.world.calendar, CURRENT_LIFE_STORY_SET,
+    at ?? game.account.at), game.world.calendar);
 }
 
 function neighborMeetingDate(game: Game) {

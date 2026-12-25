@@ -1,8 +1,10 @@
 // 이야기 1 「점심 내기」(life-v3 판). 대본 docs/game-2.0/revamp/stories/1-lunch-bet.md의 일정·순위·결산을 엔진에서 확인한다.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HOLIDAYS } from '../data/holidays.ts';
 import { seededLifeMarkets, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { LUNCH_BET_CARD, LUNCH_BET_RULES, type LunchBetAge } from '../data/stories/lunchBet.ts';
+import { PROOF_ROOM_PLAIN, PROOF_ROOM_SCAM } from '../data/stories/proofRoom.ts';
+import { STOCKS } from '../data/stocks.ts';
 import { TIME } from '../data/time.ts';
 import type { Account, GameWorld } from './account/state.ts';
 import { specialDaysOf } from './conditions.ts';
@@ -13,8 +15,8 @@ import { retireEmployment } from './employment.ts';
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { bundleCardDays } from './lifeStoryBundle.ts';
 import {
-  applyLunchChoice, isLunchScheduled, lunchBetOn, lunchRival, lunchClose, lunchSettleStep, lunchStandings, lunchTotals, validLunchBet,
-  type LunchBet,
+  applyLunchChoice, isLunchScheduled, lunchBetOn, lunchRival, lunchClose, lunchSettleStep, lunchStandings, lunchTotals, proofRoomLunch,
+  validLunchBet, type LunchBet,
 } from './lunchBet.ts';
 import { newAccount, sync } from './player.ts';
 
@@ -209,5 +211,142 @@ describe('결말', () => {
   });
   it('같은 등락률이면 나, 동료, 동기 순으로 위다', () => {
     expect(settle([0.01, 0.01, 0.01]).result).toMatchObject({ rank: 1, loser: 'down' });
+  });
+});
+
+describe('인증방 뒤 한 번', () => {
+  /** 사기인 방(갑옷산업)의 판. 6월 내기는 06-05, 06-16, 06-18, 06-24다. */
+  const SCAM_SEED = '32534ebd44983280d56ed04352c9a016';
+  const SEEN = [PROOF_ROOM_SCAM, 'proof-room-coworker:seen'];
+  const offerAt = (day: number) => ({ day, minute: LUNCH_BET_RULES.offerMinute });
+  const change = (world: GameWorld, id: string, day: number) => world.price(id, offerAt(day)) / world.day(day).stocks[id]!.base - 1;
+  const risky = (world: GameWorld, day: number, but: string) => world.listedOn(world.calendar.dateOf(day))
+    .filter(stock => stock.id !== but && stock.character !== 'bluechip' && stock.character !== 'defensive')
+    .map(stock => ({ id: stock.id, change: change(world, stock.id, day) }));
+  function june(ids: readonly string[] = SEEN) {
+    const run = chapter(29, seededLifeMarketsV3(SCAM_SEED));
+    const [first, second] = run.days().filter(day => run.world.calendar.dateOf(day).slice(5, 7) === '06');
+    expect(run.world.calendar.dateOf(first!)).toBe('2026-06-05');
+    /** 그날 12:10에 내기를 열고 끼어서 첫 종목을 낸다 */
+    const play = (day: number, playIds: readonly string[] = ids) => {
+      const bet = noon(run.world, run.account, day)!;
+      const at = { day, minute: 740 };
+      sync(run.account, run.world, at);
+      expect(applyLunchChoice(run.account, run.world, at, 'join', playIds)).toBe(true);
+      expect(applyLunchChoice(run.account, run.world, at, 'pick-0', playIds)).toBe(true);
+      return bet;
+    };
+    return { ...run, first: first!, second: second!, play };
+  }
+
+  it('사기인 방이고 05-27의 동료를 본 판의 6월 첫 내기에는 동료가 가장 많이 내린 종목을 고른다', () => {
+    const { world, account, first, play } = june();
+    noon(world, account, first);
+    expect(proofRoomLunch(account, world, first, SEEN)).toBe(true);
+    const bet = play(first);
+    expect(bet.mood).toBe('proofRoom');
+    const { me, up, down } = bet.pick!;
+    const fallen = risky(world, first, me).sort((x, y) => x.change - y.change || x.id.localeCompare(y.id));
+    expect(up).toBe(fallen[0]!.id);
+    expect(change(world, up, first)).toBeLessThan(0);
+    // 동기는 평소대로 우량주·방어주 중 가장 많이 내린 것
+    expect(STOCKS.find(stock => stock.id === down)!.character).toMatch(/bluechip|defensive/);
+    expect(new Set([me, up, down]).size).toBe(3);
+    expect(validLunchBet(bet)).toBe(true);
+  });
+
+  it('6월 둘째 내기, 근거가 모자란 판, 평범한 방의 판은 평소대로 오른 종목을 고른다', () => {
+    const usual = (bet: LunchBet, world: GameWorld) => {
+      expect(bet.mood).not.toBe('proofRoom');
+      const rising = risky(world, bet.day, bet.pick!.me).sort((x, y) => y.change - x.change || x.id.localeCompare(y.id));
+      expect(bet.pick!.up).toBe(rising[0]!.id);
+    };
+    const twice = june();
+    twice.play(twice.first);
+    noon(twice.world, twice.account, twice.second);
+    expect(proofRoomLunch(twice.account, twice.world, twice.second, SEEN)).toBe(false);
+    usual(twice.play(twice.second), twice.world);
+
+    for (const ids of [[PROOF_ROOM_SCAM], ['proof-room-coworker:seen'], [PROOF_ROOM_SCAM, 'proof-room-coworker:missed'],
+      [PROOF_ROOM_PLAIN, 'proof-room-coworker:seen'], []]) {
+      const run = june(ids);
+      usual(run.play(run.first), run.world);
+    }
+  });
+
+  it('내기가 5월에 있었어도 6월의 첫 내기에 쓰고, 그 앞날에는 쓰지 않는다', () => {
+    const { world, account, days } = chapter(29, seededLifeMarketsV3('9bb803c17c24f03ed3cf9116bf024a4b'));
+    const [may, firstJune] = days().filter(day => /-0[56]-/.test(world.calendar.dateOf(day)));
+    expect([may, firstJune].map(day => world.calendar.dateOf(day!))).toEqual(['2026-05-13', '2026-06-01']);
+    noon(world, account, may!);
+    expect(proofRoomLunch(account, world, may!, SEEN)).toBe(false);
+    noon(world, account, firstJune!);
+    expect(proofRoomLunch(account, world, firstJune!, SEEN)).toBe(true);
+  });
+
+  it('12:10에 내린 종목이 둘이 안 되는 날은 평소대로 하고 6월 둘째 내기로 미루지 않는다', () => {
+    const { world, account, first, second, play } = june();
+    const price = world.price.bind(world);
+    // 그날 우량주·방어주가 아닌 종목 중 하나만 내리고 나머지는 1% 오른 날로 만든다.
+    const only = risky(world, first, '').sort((x, y) => x.change - y.change)[0]!.id;
+    vi.spyOn(world, 'price').mockImplementation((id, at) => {
+      const stock = STOCKS.find(item => item.id === id);
+      if (at.day !== first || id === only || stock?.character === 'bluechip' || stock?.character === 'defensive') return price(id, at);
+      return world.day(first).stocks[id]!.base * 1.01;
+    });
+    noon(world, account, first);
+    expect(proofRoomLunch(account, world, first, SEEN)).toBe(false);
+    const bet = play(first);
+    expect(bet.mood).toBeUndefined();
+    expect(change(world, bet.pick!.up, first)).toBeGreaterThan(0);
+    vi.restoreAllMocks();
+    noon(world, account, second);
+    expect(proofRoomLunch(account, world, second, SEEN)).toBe(false);
+  });
+
+  it('3연승·3연속 꼴찌의 줄보다 먼저 쓴다', () => {
+    for (const rank of [1, 3] as const) {
+      const { world, account, first, play } = june();
+      const done = { rank, loser: rank === 1 ? 'up' as const : 'me' as const, changes: [0, 0, 0] as [number, number, number],
+        paid: false, broke: false };
+      account.lunchBets = [1, 2, 3].map(i => ({ day: first - 30 + i, workplace: 'first-office', line: 1 as const, result: done }));
+      expect(noon(world, account, first)!.mood).toBe(rank === 1 ? 'streak3' : 'lose3');
+      expect(play(first).mood).toBe('proofRoom');
+    }
+  });
+
+  it('35세 장이나 옮긴 직장에서는 쓰지 않는다', () => {
+    const later = chapter(35, seededLifeMarketsV3(SCAM_SEED));
+    const day = later.days().find(item => later.world.calendar.dateOf(item).slice(5, 7) === '06')!;
+    noon(later.world, later.account, day);
+    expect(proofRoomLunch(later.account, later.world, day, SEEN)).toBe(false);
+    const { world, account, first } = june();
+    noon(world, account, first);
+    lunchBetOn(account, first)!.workplace = 'other-office';
+    expect(proofRoomLunch(account, world, first, SEEN)).toBe(false);
+  });
+
+  it('조건이 아닌 판의 일정·줄·후보·고르기는 기록을 넘기지 않은 판과 같다', () => {
+    const plainly = (ids?: readonly string[]) => {
+      const run = chapter(29, seededLifeMarketsV3(SCAM_SEED));
+      for (const day of run.days()) {
+        noon(run.world, run.account, day);
+        const at = { day, minute: 740 };
+        sync(run.account, run.world, at);
+        applyLunchChoice(run.account, run.world, at, 'join', ids);
+        applyLunchChoice(run.account, run.world, at, 'pick-0', ids);
+      }
+      sync(run.account, run.world, run.deadline);
+      return run.account.lunchBets!;
+    };
+    const base = plainly();
+    expect(plainly([PROOF_ROOM_SCAM, 'proof-room-coworker:missed'])).toEqual(base);
+    expect(plainly([PROOF_ROOM_PLAIN, 'proof-room-coworker:seen'])).toEqual(base);
+    // 조건이 맞는 판도 6월 첫 내기의 동료 종목 말고는 일정·줄·후보·내 종목·동기 종목이 같다.
+    const seen = plainly(SEEN);
+    const strip = (bets: LunchBet[]) => bets.map(({ day, line, options, pick }) => ({ day, line, options, me: pick?.me, down: pick?.down }));
+    expect(strip(seen)).toEqual(strip(base));
+    const differs = seen.filter((bet, i) => bet.pick!.up !== base[i]!.pick!.up);
+    expect(differs.map(bet => bet.mood)).toEqual(['proofRoom']);
   });
 });

@@ -36,11 +36,13 @@ import { LIMITED_DRAW_CARDS, LIMITED_DRAW_CLIPS, LIMITED_DRAW_ENDINGS } from './
 import {
   THREE_DAYS_CARD_VARIANTS, THREE_DAYS_CARDS, THREE_DAYS_CLIP_TEXTS, THREE_DAYS_CLIPS, THREE_DAYS_ENDINGS,
 } from './threeDays.ts';
+import { PROOF_ROOM_CARDS, PROOF_ROOM_CLIPS } from './proofRoom.ts';
 
-export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer';
+export type StoryId = 'returned' | 'lunch-bet' | 'passbook' | 'limited-draw' | 'three-days' | 'retire-offer' | 'proof-room';
 
 export const STORY_CARDS = {
   ...RETURNED_CARDS, ...PASSBOOK_CARDS, ...LIMITED_DRAW_CARDS, ...THREE_DAYS_CARDS, ...EARLY_RETIREMENT_CARDS,
+  ...PROOF_ROOM_CARDS,
 } as const;
 
 /** 새 이야기가 기존 묶음 카드(연애·생활)의 문장을 바꾸는 변형. life-v3 판에서만 카드의 `variants` 뒤에 더한다. */
@@ -111,7 +113,7 @@ export interface StoryClip {
 }
 export const STORY_CLIPS: readonly StoryClip[] = [
   ...RETURNED_CLIPS, ...LUNCH_BET_CLIPS, ...PASSBOOK_CLIPS, ...LIMITED_DRAW_CLIPS, ...THREE_DAYS_CLIPS,
-  ...EARLY_RETIREMENT_CLIPS,
+  ...EARLY_RETIREMENT_CLIPS, ...PROOF_ROOM_CLIPS,
 ];
 
 /**

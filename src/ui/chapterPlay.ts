@@ -21,6 +21,7 @@ import { chapterCursor, chapterStatus, chooseChapterLife, advanceChapter, create
   startArrivedChapter, updatePlayingAccount, type ChapterCursor,
   type ChapterIntroProgress, type ChapterProgress, type ChapterWorld, type LifeChoice } from '../engine/chapterProgress.ts';
 import { validRaceResult } from '../engine/weekendRace.ts';
+import { bundleFactIds } from '../engine/lifeStoryBundle.ts';
 import { applyLunchChoice } from '../engine/lunchBet.ts';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { hourlyJobReceipt } from '../engine/hourlyJobReceipt.ts';
@@ -317,7 +318,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const at = now(draft);
         if (at.day !== expectedDay || !draft.life) return;
         sync(draft.account, draft.world, at);
-        return { ok: applyLunchChoice(draft.account, draft.world, at, choice), at };
+        return { ok: applyLunchChoice(draft.account, draft.world, at, choice, bundleFactIds(draft.life.facts)), at };
       }, receipt => ({ kind: 'lunch', at: receipt.at, choice }));
       return !!result?.ok;
     },

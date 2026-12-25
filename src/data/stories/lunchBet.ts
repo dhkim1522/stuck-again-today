@@ -32,7 +32,8 @@ export const LUNCH_BET_RULES = {
 export type LunchBetAge = (typeof LUNCH_BET_RULES.ages)[number];
 /** 제안 본문 줄. 0은 첫 회, 1~3은 시드로 돌려 쓰는 줄이다. */
 export type LunchOfferLine = 0 | 1 | 2 | 3;
-export type LunchOfferMood = 'streak5' | 'streak3' | 'lose3';
+/** 별명·지난 일이 있을 때 먼저 쓰는 줄. `proofRoom`은 「인증방 뒤 한 번」(src/engine/lunchBet.ts `proofRoomLunch`) */
+export type LunchOfferMood = 'streak5' | 'streak3' | 'lose3' | 'proofRoom';
 
 /** 종목 이름 뒤의 조사. 받침이 없거나(영문·숫자로 끝나는 이름 포함) `으로` 앞의 ㄹ 받침이면 뒤 조사를 쓴다. */
 function particle(name: string, withFinal: string, withoutFinal: string, rieulIsOpen = false) {
@@ -69,6 +70,7 @@ export const LUNCH_BET_COPY = {
       streak3: '동료가 의자를 빼 준다. “차트 선생 오셨다. 오늘은 뭘로 가르쳐 주시나. 꼴찌가 커피인 건 그대로다.”',
       streak5: '동료가 물컵을 밀어 준다. “점심의 신께서 고르실 때까지 다들 조용. 꼴찌가 커피인 건 그대로다.”',
       lose3: '동료가 웃으며 묻는다. “커피 담당, 오늘은 설욕해야지. 한 종목 골라 봐. 나는 벌써 골랐어.”',
+      proofRoom: '동료가 오랜만에 내기를 꺼낸다. “오늘은 나도 내린 것 중에 고를게. 오른 건 당분간 안 봐.”',
     },
   },
   pick: {

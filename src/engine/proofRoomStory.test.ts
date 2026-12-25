@@ -125,7 +125,7 @@ const BRANCHES: Record<'scam' | 'plain', Record<'stay' | 'report' | 'decline', {
     decline: { steps: ['proof-room-invite', 'proof-room-coworker'], coworker: '그 방 얘기는 하지 마' },
   },
   plain: {
-    stay: { steps: [...STAY_STEPS, 'proof-room-news'], coworker: '이번엔 진짜 진짜였어', news: '이번 종목은 틀렸습니다' },
+    stay: { steps: [...STAY_STEPS, 'proof-room-news'], coworker: '이번엔 진짜 진짜였어', news: '지난주 종목은 틀렸습니다' },
     report: { steps: REPORT_STEPS, coworker: '초대한 나까지 강퇴당했잖아', news: '위법 사항을 확인하지 못했습니다' },
     decline: { steps: ['proof-room-invite', 'proof-room-coworker'], coworker: '너는 맨날 흘려듣더라' },
   },
@@ -282,6 +282,72 @@ describe('보유(05-26 10:45)', () => {
     expect(play(room, REPORT).story.some(id => id.startsWith('proof-room-held:'))).toBe(false);
     expect(clipOf(run(trade('buy', '2026-05-19', 9 * 60)).ids)).toBe('proof-room-29-held');
   });
+
+  it('방장이 나간 10:45부터 그날 장 마감까지 처음 산 판은 「구경만 했다」가 아니라 그날 샀다는 컷을 본다', () => {
+    const missedExit = (...trades: ((account: Account, at: GameTime) => void)[]) =>
+      play(room, { ...STAY, 'proof-room-exit': 'miss' }, { trades: (account, at) => trades.forEach(item => item(account, at)) });
+    for (const minute of [10 * 60 + 45, 11 * 60, 15 * 60 + 20]) {
+      const seen = run(trade('buy', '2026-05-26', minute));
+      expect(seen.story, `${minute}`).toEqual(expect.arrayContaining(['proof-room-held:never', 'proof-room-dip:bought']));
+      expect(clipOf(seen.ids), `${minute}`).toBe('proof-room-29-dip');
+      const missed = missedExit(trade('buy', '2026-05-26', minute));
+      expect(missed.story).toContain('proof-room-exit:missed');
+      expect(clipOf(missed.ids), `놓침 ${minute}`).toBe('proof-room-29-dip');
+    }
+    const dip = STORY_CLIPS.find(clip => clip.id === 'proof-room-29-dip')!;
+    expect(dip.text).toBe('방장이 사라진 날 {종목}{을/를} 샀다. 싸 보였다.');
+    // 쪽지(P7)가 열릴 때 남긴다. 그 전에 일대기에 남는 결과 문장은 산 것과 어긋나지 않는다.
+    const seen = run(trade('buy', '2026-05-26', 11 * 60));
+    expect(seen.results['proof-room-dip:bought']).toBeUndefined();
+    expect(Object.values(seen.results).join(' ')).not.toMatch(/구경|사지 않/);
+  });
+
+  it('그다음 날 산 판은 구경만 한 판이다. 10:45 전에 사고판 판과 들고 있던 판의 컷이 먼저다', () => {
+    const nextDay = run(trade('buy', '2026-05-27', 9 * 60));
+    expect(nextDay.story).not.toContain('proof-room-dip:bought');
+    expect(clipOf(nextDay.ids)).toBe('proof-room-29-watched');
+    expect(clipOf(run().ids)).toBe('proof-room-29-watched');
+    const soldThenDip = run(trade('buy', '2026-05-19', 9 * 60), trade('sell', '2026-05-22', 14 * 60), trade('buy', '2026-05-26', 11 * 60));
+    expect(soldThenDip.story).toEqual(expect.arrayContaining(['proof-room-held:sold', 'proof-room-dip:bought']));
+    expect(clipOf(soldThenDip.ids)).toBe('proof-room-29-sold');
+    const heldThenMore = run(trade('buy', '2026-05-19', 9 * 60), trade('buy', '2026-05-26', 11 * 60));
+    expect(clipOf(heldThenMore.ids)).toBe('proof-room-29-held');
+    // 신고하고 나온 판은 그날 사도 방에 없었다. 기록도 컷도 바뀌지 않는다.
+    const reported = play(room, REPORT, { trades: trade('buy', '2026-05-26', 11 * 60) });
+    expect(reported.story).not.toContain('proof-room-dip:bought');
+    expect(clipOf(reported.ids)).toBe('proof-room-29-reported');
+  });
+});
+
+describe('평범한 방에서 05-26 공시 전에 판 판', () => {
+  const room: Room = 'plain:gabang-nara';
+  const stock = stockOf(room);
+  const { calendar } = chapter(SEEDS[room]);
+  const trade = (kind: 'buy' | 'sell', date: string, minute: number) => (account: Account, at: GameTime) => {
+    const time = { day: calendar.indexOf(date), minute };
+    if (compareTime(at, time) < 0 || account.ledger.some(entry => entry.kind === kind && entry.day === time.day)) return;
+    account.ledger.push({ ...time, kind, amount: kind === 'buy' ? -3000 : 3000, stock, qty: 3, price: 1000 });
+    if (kind === 'buy') account.holdings[stock] = { qty: 3, avg: 1000 };
+    else delete account.holdings[stock];
+  };
+  const texts = (run: ReturnType<typeof play>) => run.shown.map(card => `${card.step} ${card.title} ${card.text}`);
+
+  it('05-26 10:20 전에 판 판도 카드 본문·결과·컷이 남은 판의 것이고, 보유만 판 것으로 남는다', () => {
+    const kept = play(room, STAY);
+    for (const minute of [9 * 60, 10 * 60, 10 * 60 + 19]) {
+      const sold = play(room, STAY, { trades: (account, at) => {
+        trade('buy', '2026-05-19', 9 * 60)(account, at);
+        trade('sell', '2026-05-26', minute)(account, at);
+      } });
+      expect(sold.story, `${minute}`).toContain('proof-room-held:sold');
+      expect(sold.story).not.toContain('proof-room-dip:bought');
+      expect(texts(sold), `${minute}`).toEqual(texts(kept));
+      expect(sold.results).toEqual(kept.results);
+      expect(clipOf(sold.ids)).toBe('proof-room-29-plain-apology');
+    }
+    // 사과 카드는 05-26의 뽑힌 종목이 아니라 그 뒤에 찍은 종목을 말한다.
+    expect(kept.shown.find(card => card.step === 'proof-room-news')!.text).toContain('“지난주 종목은 틀렸습니다. 죄송합니다.”');
+  });
 });
 
 describe('조건이 맞지 않는 판', () => {
@@ -312,8 +378,15 @@ describe('조건이 맞지 않는 판', () => {
       const state = employment([transition(mode, '2026-04-01', TIME.wakeMinute, calendar)]);
       expect(play('scam:gabot-ind', MISS, { employment: state }).steps, mode).toEqual([]);
       const account = { lifeEventAge: 29, employment: state, retired: false };
-      expect(proofRoomPausesLunch(account, calendar, calendar.indexOf('2026-05-20')), mode).toBe(false);
+      for (const date of ['2026-05-18', '2026-05-20', '2026-05-29']) {
+        expect(proofRoomPausesLunch(account, calendar, calendar.indexOf(date)), `${mode} ${date}`).toBe(false);
+      }
     }
+    // 예전 판(life-v2)과 35세 장도 초대가 없으니 쉬지 않는다.
+    const v2 = chapter(SEEDS['scam:gabot-ind'], true);
+    expect(proofRoomPausesLunch({ ...v2.account, lifeEventAge: 29 }, v2.calendar, v2.calendar.indexOf('2026-05-20'))).toBe(false);
+    const v3 = chapter(SEEDS['scam:gabot-ind']);
+    expect(proofRoomPausesLunch({ ...v3.account, lifeEventAge: 35 }, v3.calendar, v3.calendar.indexOf('2026-05-20'))).toBe(false);
   });
 
   it('초대 뒤에 그만둔 판은 방은 휴대폰에 남고 동료의 카드만 뜨지 않는다', () => {

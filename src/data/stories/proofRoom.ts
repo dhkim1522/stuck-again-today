@@ -18,6 +18,9 @@ export const PROOF_ROOM_STORY = 'proof-room';
 /** 판 시드로 정한 방의 정체. 초대 카드가 열릴 때 기록으로 남긴다(1절). */
 export const PROOF_ROOM_SCAM = 'proof-room-kind:scam';
 export const PROOF_ROOM_PLAIN = 'proof-room-kind:plain';
+/** 05-26 10:45(P5)부터 그날 장 마감까지 뽑힌 종목을 산 판. 쪽지(P7)가 열릴 때 기록으로 남긴다(6절). */
+export const PROOF_ROOM_DIP_CONTEXT = '@proof-room-dip:bought';
+const DIP_BOUGHT = 'proof-room-dip:bought';
 /** 사흘(이야기 2)이 진행 중인 판. 사흘이 들어오면 그 엔진이 이 문맥 기록을 만든다(0편 5절). */
 export const THREE_DAYS_ACTIVE = '@three-days:active';
 
@@ -151,10 +154,11 @@ export const PROOF_ROOM_CARDS = {
     ],
     choices: seen('밥을 먹는다', '동료는 방장이 나간 날 아침에 더 샀다고 했다.'),
   },
-  // P7. 놓치면 답하지 않은 판과 같다.
+  // P7. 놓치면 답하지 않은 판과 같다. 사기·남음 판에 늘 열리는 05-26 장 마감 뒤 첫 카드라 그날 P5 뒤의 매수를 여기서 남긴다.
   'proof-room-victims': {
     ...at('05-28', hm(19), 4, late), art: 'messages',
     when: { all: [SCAM, STAYED] },
+    marks: [{ fact: DIP_BOUGHT, when: PROOF_ROOM_DIP_CONTEXT }],
     title: '‘점심은국밥’의 쪽지',
     text: '방에 남아 있던 ‘점심은국밥’의 쪽지다. “피해 본 사람끼리 모아서 신고하려고요. 방장이 올린 공지 캡처 있으세요?”',
     choices: {
@@ -179,7 +183,7 @@ export const PROOF_ROOM_CARDS = {
         '금융살핌원의 문자다. “신고하신 내용에서 위법 사항을 확인하지 못했습니다.” 동료는 그 방에 못 들어간다.',
         '신고한 인증방에는 위법이 없다는 답을 받았다.'),
       variant({ all: [PLAIN, STAYED] }, '방장의 사과',
-        '방장 새벽종이 손실 난 계좌 사진을 올렸다. “이번 종목은 틀렸습니다. 죄송합니다.” 방에서 나가는 사람은 없었다.',
+        '방장 새벽종이 손실 난 계좌 사진을 올렸다. “지난주 종목은 틀렸습니다. 죄송합니다.” 방에서 나가는 사람은 없었다.',
         '방장이 틀린 날에도 계좌 사진을 올렸다.'),
     ],
     choices: seen('화면을 끈다', '내가 보낸 캡처가 방장을 잡는 증거로 쓰였다.'),
@@ -199,6 +203,8 @@ export const PROOF_ROOM_CLIPS: readonly StoryClip[] = [
   clip('held', SCAM_STAYED('proof-room-held:yes', EXIT_SEEN), '인증방 방장이 나간 날 {종목}{을/를} 들고 있었다. 방에는 1,481명이 남았다.'),
   clip('held-vanished', SCAM_STAYED('proof-room-held:yes'), '인증방 방장이 사라진 날 {종목}{을/를} 들고 있었다.'),
   clip('sold', SCAM_STAYED('proof-room-held:sold'), '인증방 방장이 나가기 전에 {종목}{을/를} 팔았다. 운이었는지는 모른다.'),
+  // 그 순간에는 들고 있지 않았고 방장이 나간 뒤 그날 산 판. 앞의 `sold`(10:45 전에 사고판 판)가 먼저다. P5를 본 판과 놓친 판 모두 쓴다.
+  clip('dip', SCAM_STAYED('proof-room-held:never', DIP_BOUGHT), '방장이 사라진 날 {종목}{을/를} 샀다. 싸 보였다.'),
   clip('watched', SCAM_STAYED('proof-room-held:never', EXIT_SEEN), '인증방에서 구경만 했다. 방장이 나가는 것도 구경했다.'),
   clip('watched-vanished', SCAM_STAYED('proof-room-held:never'), '인증방에서 구경만 했다. 방장은 연휴가 끝난 날 사라졌다.'),
   clip('reported', { all: [SCAM, REPORTED] }, '인증방을 신고하고 나왔다. 방장은 다음 달에 붙잡혔다.'),

@@ -4,6 +4,7 @@
 // scam-report: 사기 방(폐배터리재활용)을 이틀 뒤 신고하고 나온다 → 식판을 든 동료 → 검거 기사 → 금융살핌원의 문자 → 컷 「신고했다」.
 // plain-stay: 평범한 방(여행가방나라)에 남는다 → 방장의 글(납품 공시) → 커피를 든 동료 → 방장의 사과 → 컷.
 // decline: 사기 방(건강즙나라)의 초대를 거절한다 → 말이 없는 동료 → 검거 기사만 뜨고 소식 카드는 없다 → 컷.
+// scam-dip: 사기 방(여행가방나라)에 남아 05-19에는 사지 않고, 방장이 나간 뒤 05-26 11:00에 1주 산다 → 컷 「방장이 사라진 날 … 샀다」.
 // life-v3 시장의 29세 저장(05-18 아침)을 심고 「이어하기」로 연다. 배속은 1, 카드·기사마다 캡처하고
 // 카드·기사·HUD 시각을 뜬 순서대로 남긴다. 글이 단정하는 시세(「이틀째 올랐다」, 「8% 오르다 꺾였다」, 「공시 나왔습니다」)는
 // 주식창 종목 탭의 그 종목 줄(현재가·전날 대비)로 대조한다.
@@ -22,6 +23,7 @@ const ROUTES = {
   'scam-stay': { seed: '32534ebd44983280d56ed04352c9a016', kind: 'scam', name: '갑옷산업', eul: '갑옷산업을', iga: '갑옷산업이' },
   'scam-report': { seed: '76225be1d3e2a5c6b40b73a462915cc4', kind: 'scam', name: '폐배터리재활용', eul: '폐배터리재활용을', iga: '폐배터리재활용이' },
   'plain-stay': { seed: '738cf8a67c5506fe11f3c59717bab589', kind: 'plain', name: '여행가방나라', eul: '여행가방나라를', iga: '여행가방나라가' },
+  'scam-dip': { seed: 'a55ac8b5f4f283809b6d58ce80cff103', kind: 'scam', name: '여행가방나라', eul: '여행가방나라를', iga: '여행가방나라가' },
   decline: { seed: '9bb803c17c24f03ed3cf9116bf024a4b', kind: 'scam', name: '건강즙나라', eul: '건강즙나라를', iga: '건강즙나라가' },
 };
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ROUTES);
@@ -140,6 +142,7 @@ try {
         }
         if (scam) {
           await waitNews('2026-05-26', hm(10, 50), `${room.name}, 장중 급락… 이유 모를 매물`);
+          if (route === 'scam-dip') await buyOne(room.name, '2026-05-26', hm(11));
           await waitNews('2026-05-27', hm(8, 20), `${room.name} 찍은 인증방, 운영자 잠적`);
         }
         const held = (await progress()).ids.filter(id => id.startsWith('proof-room-held:'));
@@ -155,8 +158,9 @@ try {
       const news = await morningNews();
       const expected = {
         'scam-stay': ['‘점심은국밥’의 소식', '보내 주신 캡처가 증거로 들어갔대요.'],
+        'scam-dip': ['‘점심은국밥’의 소식', '보내 주신 캡처가 증거로 들어갔대요.'],
         'scam-report': ['금융살핌원의 문자', '신고하신 내용이 수사에 참고되었습니다.'],
-        'plain-stay': ['방장의 사과', '이번 종목은 틀렸습니다.'],
+        'plain-stay': ['방장의 사과', '지난주 종목은 틀렸습니다.'],
       }[route];
       assert.ok(news.card, '한 달 뒤 소식 카드');
       await choose('proof-room-news', expected[0], '화면을 끈다', 'proof-room-news:seen', () => checkText(expected[1]));
@@ -169,10 +173,13 @@ try {
       if (news) assert.ok(timeline.indexOf(news) > timeline.indexOf(arrest) && news.minute >= hm(8, 30), '소식 카드는 검거 기사 뒤 08:30 이후');
     }
 
+    const dip = (await progress()).ids.includes('proof-room-dip:bought');
+    assert.equal(dip, route === 'scam-dip', '방장이 나간 날 뒤에 산 기록은 그 판에만 있다');
     const cuts = await transition(29, 35);
     const clip = {
       'scam-stay': `인증방 방장이 나간 날 ${room.eul} 들고 있었다. 방에는 1,481명이 남았다.`,
       'scam-report': '인증방을 신고하고 나왔다. 방장은 다음 달에 붙잡혔다.',
+      'scam-dip': `방장이 사라진 날 ${room.eul} 샀다. 싸 보였다.`,
       'plain-stay': '인증방 방장은 틀린 날에도 계좌 사진을 올렸다.',
       decline: '동료가 보여 준 인증방에 들어가지 않았다. 동료는 한동안 말이 없었다.',
     }[route];
@@ -506,7 +513,12 @@ async function buyOne(name, date, minute) {
   await settleScreen();
   await openSheet();
   await tap(await listTab(), '.sheet.open .tabs', clear);
-  await poll(() => chrome.eval(`(${findRow.toString()})(${JSON.stringify(name)})`), name + ' 줄');
+  // 상승률순 목록은 시세마다 줄이 움직인다. 이름으로 좁혀 그 줄 하나만 남긴다.
+  const search = '.sheet.open input[aria-label="종목 이름 또는 초성으로 찾기"]';
+  await press(await poll(() => chrome.eval(`(${center.toString()})(${JSON.stringify(search)})`), '종목 검색 칸'));
+  await chrome.eval('document.activeElement.select?.()');
+  await chrome.send('Input.insertText', { text: name });
+  await poll(() => chrome.eval(`document.querySelectorAll('.sheet.open button.stock-row').length === 1 && (${findRow.toString()})(${JSON.stringify(name)})`), name + ' 줄');
   await sleep(300);
   await tap(name, '.sheet.open', clear);
   await poll(() => chrome.eval(`document.querySelector('.stock-detail .trade-header .t11b')?.textContent === ${JSON.stringify(name)}`), name + ' 상세');

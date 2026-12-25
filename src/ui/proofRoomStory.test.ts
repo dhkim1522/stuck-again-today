@@ -206,6 +206,39 @@ for (const room of ROOMS) {
   });
 }
 
+for (const exit of ['seen', 'missed'] as const) {
+  it(`사기 방에서 방장이 나간 뒤 그날 처음 산 판(P5 ${exit}): 컷이 그날 샀다고 말하고 서버 재생·이어 하기와 기록이 같다`, async () => {
+    const room: Room = 'scam:gabang-nara';
+    const run = scenario(room);
+    await run.choose('proof-room-invite', 'join');
+    await run.choose('proof-room-look', 'seen');
+    await run.choose('proof-room-notice', 'seen');
+    await run.choose('proof-room-stay', 'stay');
+    await run.choose('proof-room-friday', 'seen');
+    if (exit === 'seen') await run.choose('proof-room-exit', 'seen');
+    else {
+      // 카드를 열지 않은 채 장중에 산다. 카드는 그날 밤에 놓친다.
+      run.at({ day: run.world.calendar.indexOf('2026-05-26'), minute: 10 * 60 + 45 });
+      await run.game.persist!();
+    }
+    await run.buy('2026-05-26', 11 * 60);
+    if (exit === 'missed') await run.miss('proof-room-exit');
+    await run.choose('proof-room-coworker', 'seen');
+    await run.choose('proof-room-victims', 'send');
+    await run.choose('proof-room-news', 'seen');
+    const ids = proof(run.ids());
+    expect(ids).toEqual(expect.arrayContaining(['proof-room-held:never', 'proof-room-dip:bought', `proof-room-exit:${exit}`]));
+    expect(proof(run.replay().stories)).toEqual(ids);
+    expect(proof(bundleFactIds(run.reopen().life!.facts))).toEqual(ids);
+    const shot = chapterInterludeShots(29, run.game.life!.facts).find(shot => shot.text.includes(nameOf(room)) || shot.text.includes('인증방'));
+    expect(shot?.text).toBe(`방장이 사라진 날 ${josa(nameOf(room), '을', '를')} 샀다. 싸 보였다.`);
+    // 일대기에 쌓이는 결과 문장도 구경만 했다고 말하지 않는다. 숨은 기록은 일대기에 내지 않는다.
+    const shown = facts(run).filter(fact => fact.text && fact.text !== '·').map(fact => fact.text).join(' ');
+    expect(shown).not.toMatch(/구경|사지 않/);
+    expect(facts(run).find(fact => fact.id === 'proof-room-dip:bought')!.text).toBe('·');
+  });
+}
+
 it('방에 들어간 뒤 이어 하기를 해도 남은 카드가 같은 시각에 이어서 뜬다', async () => {
   const run = scenario('scam:gabot-ind');
   await run.choose('proof-room-invite', 'join');

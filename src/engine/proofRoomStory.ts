@@ -5,6 +5,7 @@
 import { FIRST_EMPLOYER } from '../data/employment.ts';
 import type { ProofRoomEvent } from '../data/lifeMarkets.ts';
 import { PROOF_ROOM_RULES } from '../data/lifeV3/proofRoom.ts';
+import { PROOF_ROOM_DIP_CONTEXT } from '../data/stories/proofRoom.ts';
 import type { Account } from './account/state.ts';
 import type { Calendar } from './calendar.ts';
 import { compareTime, type GameTime } from './clock.ts';
@@ -53,16 +54,24 @@ function heldAtExit(account: RoomAccount, calendar: Calendar, stock: string): 'y
   return qty > 0 ? 'yes' : bought ? 'sold' : 'never';
 }
 
+/** 05-26 10:45부터 그날 안에 뽑힌 종목을 샀는지(같은 분 포함). 이 판의 컷은 「구경만 했다」가 아니다(6절). */
+function boughtAfterExit(account: RoomAccount, calendar: Calendar, stock: string): boolean {
+  const exit = { day: calendar.indexOf(EXIT.date), minute: EXIT.minute };
+  return account.ledger.some(entry => entry.stock === stock && entry.kind === 'buy' && !!entry.qty &&
+    entry.day === exit.day && compareTime(entry, exit) >= 0);
+}
+
 /**
- * 조건 판정에 더하는 문맥(29세 life-v3 판만): 방의 정체·종목, 첫 직장에 다니는 중인지, P5 순간의 보유.
- * 저장에는 남지 않는다. 카드가 열릴 때 `marks`가 정체·종목·보유를 기록으로 남긴다.
+ * 조건 판정에 더하는 문맥(29세 life-v3 판만): 방의 정체·종목, 첫 직장에 다니는 중인지, P5 순간의 보유, 그날 P5 뒤에 샀는지.
+ * 저장에는 남지 않는다. 카드가 열릴 때 `marks`가 정체·종목·보유·P5 뒤 매수를 기록으로 남긴다.
  */
 export function proofRoomContext(age: number, account: RoomAccount, calendar: Calendar): string[] {
   const room = age === 29 ? proofRoomOf(calendar) : undefined;
   if (!room) return [];
   return [`@proof-room:${room.kind}`, `@proof-room-stock:${room.stock}`,
     ...(currentEmployer(account)?.id === FIRST_EMPLOYER.id ? ['@first-job'] : []),
-    `@proof-room-held:${heldAtExit(account, calendar, room.stock)}`];
+    `@proof-room-held:${heldAtExit(account, calendar, room.stock)}`,
+    ...(boughtAfterExit(account, calendar, room.stock) ? [PROOF_ROOM_DIP_CONTEXT] : [])];
 }
 
 /** 그 시각에 다니던 직장. 다음 날 발효를 기다리는 이직·퇴사도 그 시각이 지났으면 센다. */

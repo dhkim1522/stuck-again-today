@@ -63,8 +63,8 @@ describe('life-v3 나이별 글', () => {
       for (const stage of stages) {
         const eras = LIFE_V3_ERA_COPY[`${id}:${stage}`];
         expect(eras?.map(era => era.age), `${id}:${stage}`).toEqual(AGES);
-        // 기본 글에 덧붙이면 그 단계만 번호가 밀린다.
-        expect(LIFE_V3_MORE_COPY[`${id}:${stage}`], `${id}:${stage} 덧붙이는 글`).toBeUndefined();
+        // 기본 글에 덧붙일 때는 모든 단계에 같은 수를 더한다. 한 단계만 더하면 그 단계만 번호가 밀린다.
+        expect(LIFE_V3_MORE_COPY[`${id}:${stage}`]?.length ?? 0, `${id}:${stage} 덧붙이는 글`).toBe(LIFE_V3_MORE_COPY[`${id}:${stages[0]}`]?.length ?? 0);
       }
       for (const age of AGES) {
         const counts = stages.map(stage => LIFE_V3_ERA_COPY[`${id}:${stage}`]?.find(era => era.age === age)?.versions.length);

@@ -68,7 +68,7 @@ describe('life-v3 나이별 글 연결', () => {
     }
   });
 
-  it('번호 짝 단계는 같은 나이를 함께 채우고, 공통 글·덧붙이는 글을 붙이지 않는다', () => {
+  it('번호 짝 단계는 같은 나이를 함께 채우고, 공통 글을 붙이지 않으며, 덧붙이는 글은 짝 단계 모두에 같은 수로 더한다', () => {
     for (const link of LIFE_V3_LINKED_STAGES) {
       const keys = link.stages.map(stage => link.id + ':' + stage);
       const tpl = EVENTS.find(e => e.id === link.id);
@@ -76,8 +76,19 @@ describe('life-v3 나이별 글 연결', () => {
       for (const stage of link.stages) expect(tpl!.stages[stage], link.id + ':' + stage).toBeDefined();
       for (const key of keys) {
         expect(ageList(key), key).toEqual(ageList(keys[0]!));
-        expect(LIFE_V3_MORE_COPY[key], key).toBeUndefined();
+        expect(LIFE_V3_MORE_COPY[key]?.length ?? 0, key + ' 덧붙이는 글 수').toBe(LIFE_V3_MORE_COPY[keys[0]!]?.length ?? 0);
         expect(LIFE_V3_COPY[key], key).toBeUndefined();
+      }
+      // 나이별 글이 없는 장(29세)의 글은 기본 글 뒤에 덧붙이는 글이 같은 순서로 붙어 단계끼리 수가 같다
+      for (const set of LIFE_V3_EVENT_SETS) {
+        const built = set.find(e => e.id === link.id)!;
+        const pools = link.stages.map(stage => {
+          const pool = [{ title: built.stages[stage]!.title, body: built.stages[stage]!.body }, ...built.stages[stage]!.versions ?? []];
+          const base = tpl!.stages[stage]!;
+          expect(pool, link.id + ':' + stage).toEqual([{ title: base.title, body: base.body }, ...base.versions ?? [], ...LIFE_V3_MORE_COPY[link.id + ':' + stage] ?? []]);
+          return pool.length;
+        });
+        expect(new Set(pools).size, `${link.id} ${pools.join('·')}`).toBe(1);
       }
       if (link.by === 'number') for (const era of LIFE_V3_ERA_COPY[keys[0]!] ?? []) for (const key of keys)
         expect(LIFE_V3_ERA_COPY[key]!.find(e => e.age === era.age)!.versions.length, `${key}@${era.age}`).toBe(era.versions.length);

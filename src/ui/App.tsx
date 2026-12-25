@@ -53,7 +53,7 @@ import { BackView } from './BackView.tsx';
 import { BlindDateCard } from './BlindDateCard.tsx';
 import { blindDateWeekend, chooseBlindDateWeekend, rescheduleBlindDateWeekend } from './blindDate.ts';
 import { missedCareerFact } from './careerStory.ts';
-import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend } from './lifeStoryBundle.ts';
+import { bundleMissedFacts, bundleWeekendOptions, bundleWeekendRest, chooseBundleWeekend, hasBundleWeekend, romanceRaceNotices } from './lifeStoryBundle.ts';
 import { chooseLifeStoryCard, isLifeStoryDismissed, lifeStoryCardCandidates, lifeStoryDismissedKey, lifeStoryReadKey, type LifeStoryChoice } from './lifeStoryCards.ts';
 import { WeekendPlaceCard } from './WeekendPlaceCard.tsx';
 import { WeekendRace } from './WeekendRace.tsx';
@@ -1512,9 +1512,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     return tail && PXScenes[`${n}${tail}`] ? `${n}${tail}` : n;
   };
   const homeScene = (n: string) => variantScene(n, 'home');
-  const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
+  // 집 밖에서 벌어지는 이야기 카드는 열려 있는 동안 그 장소를 띄운다. 거리 카드는 그날 날씨의 퇴근길 거리(차 안 판은 쓰지 않는다)
+  const storyPlace = storyOpen ? openedStory?.place : undefined;
+  const streetRule = storyPlace?.street ? pickScene({ ...cond, place: 'commuteHome' }) : undefined;
+  const sceneName = streetRule?.scene ?? variantScene(rule?.scene ?? 'homeNight', cond.place);
   const employer = cond.place === 'office' ? currentEmployer(game.account) : undefined;
-  const place = employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName;
+  const place = storyPlace?.label ?? (employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName);
   const canSleep = !anim && !open && !note && !settings && !fw && !chapterPanel && !settle && cond.place === 'home' && t.minute >= TIME.afterClose && settleSeen(game, t);
   const freeEvening = canSleep && !!game.commands && !sceneBusy && !storyOpen && !nextStory && !nextLife &&
     !activeGuide && !coaching && !pendingSideJobScene(game);
@@ -2397,7 +2400,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     if (weekendAppointment?.place === 'blind-date-walk') appointmentNotices.push('베팅하거나 관전하면 이번 주말 산책 약속에 가지 않아요.');
     if (weekendActivities.some(plan => plan.place === 'photo-solo' || plan.place === 'photo-group')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 사진 나들이를 놓쳐요.');
     if (weekendActivities.some(plan => plan.place === 'lease-visit')) appointmentNotices.push('베팅하거나 관전하면 이번 주말 집을 둘러볼 기회를 놓쳐요.');
-    if (weekendActivities.some(plan => plan.romanceAppointment)) appointmentNotices.push('베팅하거나 관전하면 이번 주말 만남에 가지 않아요.');
+    appointmentNotices.push(...romanceRaceNotices(weekendActivities));
     return <WeekendRace cash={game.account.cash} budgetRestricted={budgetCoversRace(game.account, game.world, t)} appointmentNotices={appointmentNotices}
       onBack={closeWeekendRace} onCommit={commitWeekendRace} onFinish={finishWeekendRace} />;
   }

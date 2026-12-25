@@ -29,6 +29,7 @@ import { CURRENT_LIFE_STORY_SET, type LifeInput, type LifeStorySet } from '../..
 import { isRomanceFollowUp, isVersionedRomanceChoice } from '../../src/engine/romanceRelationships.ts';
 import { completeDesignatedDrive } from '../../src/engine/designatedDriver.ts';
 import { raceWeekendWindow, settleWeekendRace, validRaceChoice } from '../../src/engine/weekendRace.ts';
+import { applyLunchChoice, isLunchChoice } from '../../src/engine/lunchBet.ts';
 import { buy, CHAPTER_TRADE_RULES, chooseCard, chooseFork, newAccount, sell, sellForChapterTransition, sync, type Account, type GameWorld } from '../../src/engine/player.ts';
 import { fail } from './http.ts';
 import { RecordedWorld, type SeededMarketGenerator } from './lifeMarket.ts';
@@ -117,6 +118,7 @@ export function validInput(v: unknown): v is LifeInput {
       (fields('step', 'choice') && !isRomanceFollowUp(v.step) ||
         fields('step', 'choice', 'storySet') && v.storySet === CURRENT_LIFE_STORY_SET && isVersionedRomanceChoice(v.step));
     case 'race': return fields('choice') && validRaceChoice(v.choice);
+    case 'lunch': return fields('choice') && isLunchChoice(v.choice);
     case 'settle': return fields('expectedCash') && Number.isSafeInteger(v.expectedCash);
     default: return false;
   }
@@ -311,6 +313,8 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       const decision = window && resolveBundleChoice(window, input.choice, at, deadline, a);
       if (!decision || !applyBundleEffect(a, input.step, decision, at)) return reject();
       run.stories = facts;
+      // 새 이야기 카드가 열릴 때의 숨은 기록은 고른 기록보다 먼저 남긴다. 고른 뒤에는 그 카드가 닫혀 다시 읽을 수 없다.
+      for (const fact of storyAutoFacts(a.lifeEventAge!, a, deadline, run.stories, world.calendar, at)) run.stories.push(fact.id);
       if (decision.selectionId) run.stories.push(decision.selectionId);
       run.stories.push(decision.id);
       to = decision.to;
@@ -323,6 +327,10 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
       if (window.declined) run.stories.push(window.declined);
       to = window.to;
       selectedWeekend = true;
+      break;
+    }
+    case 'lunch': {
+      if (!applyLunchChoice(a, world, at, input.choice)) return reject();
       break;
     }
     case 'recoveryClose': {
@@ -369,7 +377,11 @@ export function applyLifeInput(run: VerifiedLife, input: LifeInput, world: GameW
     }
   }
   sync(a, world, to);
-  if (selectedWeekend && to.day > at.day) run.stories.push(...declinedRomanceWeekends(bundle(), at).map(result => result.id));
+  // 클라이언트(bundleWeekendDeclineFacts)와 같이, 주말 장소를 고른 그 시각의 창으로 본다.
+  if (selectedWeekend && to.day > at.day) {
+    const windows = bundleWindows(a.lifeEventAge!, a, deadline, run.stories, world.calendar, CURRENT_LIFE_STORY_SET, at);
+    run.stories.push(...declinedRomanceWeekends(windows, at).map(result => result.id));
+  }
   recordMissed(to);
   // 새 판의 「지금 사귀는 중」은 입력마다 이야기 기록을 다 적은 뒤 바꾼다. 클라이언트(chapterPlay.ts persist)와 같은 자리다
   notePartner(a, world.calendar, datingNow(run.stories));

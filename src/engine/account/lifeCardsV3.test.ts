@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HOLIDAYS } from '../../data/holidays.ts';
 import { seededLifeMarketsV3 } from '../../data/lifeMarkets.ts';
 import { LIFE_CARDS_V3 } from '../../data/lifeCardsV3.ts';
-import { RUNNING_DATING_FACTS, RUNNING_ENDED } from '../../data/romanceStoryCopy.ts';
+import { REUNION_DATING_FACTS, RUNNING_DATING_FACTS, RUNNING_ENDED } from '../../data/romanceStoryCopy.ts';
 import { blindDateFactId, blindDateRelationship } from '../blindDateWindows.ts';
 import { chapterDeadline, LIFE_AGES } from '../chapterLife.ts';
 import { openChapterMarket } from '../chapterMarket.ts';
@@ -53,6 +53,15 @@ describe('새 판 생활 카드 조건', () => {
       }
       expect(seen.size).toBeGreaterThan(10);
       for (const id of seen) expect(ranges.get(id)).toContain(age);
+    }
+  });
+
+  it('명절 카드는 67세에 뜨지 않는다(이야기 5의 서랍 카드가 뜨는 해)', () => {
+    // 명절 날짜가 있는 해는 holidays.ts에 든 해뿐이라, 나이 범위에서 먼저 닫는다
+    expect(newStoryPool().find(e => e.card.id === 'festival')?.ages).not.toContain(67);
+    for (const [age, expected] of [[29, true], [67, false]] as const) {
+      const { a, world, last } = setup(age);
+      expect(daysOf(a, world, last, 'festival').length > 0, String(age)).toBe(expected);
     }
   });
 
@@ -306,8 +315,16 @@ describe('지금 사귀는 중', () => {
   });
 
   it('새 연애를 막는 판정과 어긋나지 않는다', () => {
+    const jian = [RUNNING_DATING_FACTS[0], RUNNING_ENDED, 'returned-board:seen'];
     const cases: string[][] = [[], [RUNNING_DATING_FACTS[0]], [RUNNING_DATING_FACTS[1]], [RUNNING_DATING_FACTS[0], RUNNING_ENDED],
-      blind(['weekend', 'yes'], ['relationship', 'dating']), blind(['weekend', 'yes'], ['relationship', 'occasional'])];
+      blind(['weekend', 'yes'], ['relationship', 'dating']), blind(['weekend', 'yes'], ['relationship', 'occasional']),
+      // 「돌아온 사람」: 지안과 다시 만남, 해원·소개팅 상대와 헤어짐, 45세에 소개팅 상대와 다시 만남
+      [...jian, 'returned-partner:none', 'returned-rain-ex:hold', RETURNED_AGAIN],
+      [...jian, REUNION_DATING_FACTS[0], 'returned-partner:haewon', 'returned-confess:break'],
+      [...jian, REUNION_DATING_FACTS[0], 'returned-partner:haewon', 'returned-rain-partner:let', RETURNED_AGAIN],
+      [...jian, ...blind(['weekend', 'yes'], ['relationship', 'dating']), 'returned-partner:blind', 'returned-confess:break'],
+      [...jian, REUNION_DATING_FACTS[0], 'returned-partner:haewon', 'returned-confess:stay'],
+      [...blind(['weekend', 'yes'], ['relationship', 'dating'], ['april', 'end']), 'returned-cafe:go', 'returned-rain-ex:hold', RETURNED_AGAIN]];
     for (const facts of cases) {
       // lifeStoryBundle.ts가 부르는 그대로: 어떤 이야기에서든 새 연애가 막히면 사귀는 중이다
       const blocked = ['romance-running', 'romance-reunion', 'blind-date'].some(story =>

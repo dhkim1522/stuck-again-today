@@ -2,6 +2,7 @@
 // 투자 손익과 생활 지출, 반대매매, 오늘의 한 줄과 판단, 총자산, 보유 종목 등락, 오늘 있었던 일.
 // 닫으면 장면에 잠자기 버튼이 생긴다(UI_RULES "장면 위 표시").
 
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
@@ -84,8 +85,11 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
         e.kind !== 'salary' && !(e.kind === 'card' && (e.card === LUNCH_BET_CARD || confirmOnlyCard(e.card)))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
-    if (e.kind === 'salary') {
-      const entry = { tag: '생활', kind: 'life' as const, text: `월급 +${won(e.amount)}원` };
+    if (e.kind === 'salary' || e.kind === 'severance' || e.kind === 'bonus') {
+      const amount = `${won(e.amount)}원`;
+      const text = e.kind === 'severance' ? EARLY_RETIREMENT_COPY.severance(amount)
+        : e.kind === 'bonus' ? EARLY_RETIREMENT_COPY.bonus(amount) : `월급 +${amount}`;
+      const entry = { tag: '생활', kind: 'life' as const, text };
       if (chapterEdition) events.unshift(entry);
       else events.push(entry);
     }

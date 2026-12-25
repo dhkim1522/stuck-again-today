@@ -18,6 +18,8 @@ export type EmploymentTransition = WorkingStatus & {
   at: GameTime;
   date: string;
   applicationId?: string;
+  /** 희망퇴직(이야기 7)으로 나간 전이. 위로금이 남은 월급날의 월급을 대신한다. */
+  retireOffer?: true;
 };
 type ApplicationStatus = 'applied' | 'interview' | 'waiting' | 'rejected' | 'offered' | 'accepted' | 'declined' | 'expired';
 
@@ -68,6 +70,8 @@ export interface EmploymentState {
   completedTradingDays: number;
   careerWorkplace?: Record<string, string>;
   investment?: { date: string; priorRealized: number; startingRealized: number; livingExpenses: number };
+  /** 희망퇴직을 신청한 때(이야기 7). 4월 30일 17:30에 그 직장에 다니고 있으면 위로금을 받고 나간다. */
+  retireOffer?: { at: GameTime };
 }
 
 export type EmploymentAction =
@@ -513,6 +517,34 @@ export function retireEmployment(account: Account, calendar: Calendar, at: GameT
   return true;
 }
 
+/** 희망퇴직 신청(이야기 7). 신청만 남기고 직장은 그대로다. */
+export function noteRetireOfferApplication(account: Account, at: GameTime): void {
+  careerOf(account).retireOffer ??= { at };
+}
+
+/** 희망퇴직 신청 기록과 그 신청으로 나간 전이 */
+export function retireOfferRecord(account: Pick<Account, 'employment'>) {
+  const state = account.employment;
+  return { applied: state?.retireOffer, exit: state?.history.find(change => change.retireOffer) };
+}
+
+/**
+ * 희망퇴직으로 나간다(이야기 7). 퇴사와 같게 회사 일정과 직장 카드를 닫는다.
+ * 그날 잡아 둔 퇴사는 이 퇴직으로 바뀌고, 받아 둔 이직은 다음 날 그대로 이어진다.
+ */
+export function leaveOnRetireOffer(account: Account, calendar: Calendar, at: GameTime): void {
+  const state = careerOf(account);
+  for (const card of account.cards) {
+    if (card.pending && lifeCardById(card.card)?.employedOnly) {
+      card.pending = false;
+      card.missed = true;
+    }
+  }
+  delete state.investment;
+  if (state.pending?.mode === 'unemployed') delete state.pending;
+  state.history.push({ mode: 'unemployed', age: account.lifeEventAge!, at, date: calendar.dateOf(at.day), retireOffer: true });
+}
+
 export function recordInvestmentExpense(account: Account, amount: number, through: number, days = 1): void {
   const period = account.employment?.investment;
   if (!period) return;
@@ -557,6 +589,10 @@ function intervalSalary(account: Account, calendar: Calendar, day: number, final
   const initial = history.filter(transition => transition.age < (account.lifeEventAge ?? 0)).at(-1) ?? INITIAL;
   if (!changes.length && !final) return initial.mode === 'employed' ? initial.employer.salary : 0;
 
+  // 희망퇴직의 위로금은 나간 날이 든 구간의 월급부터 대신한다. 그 구간에서 나가기 전의 날은 세지 않는다.
+  const severed = changes.find(change => change.retireOffer);
+  const cut = severed ? calendar.epochDayOf(severed.at.day) : NaN;
+  const severedHere = cut > prior && cut <= next;
   let employedDaysValue = 0;
   let tradingDays = 0;
   let status: WorkingStatus = initial;
@@ -567,7 +603,7 @@ function intervalSalary(account: Account, calendar: Calendar, day: number, final
       status = changes[changeIndex++]!;
     }
     tradingDays++;
-    if (date <= today && status.mode === 'employed') employedDaysValue += status.employer.salary;
+    if (date <= today && status.mode === 'employed' && !(severedHere && date < cut)) employedDaysValue += status.employer.salary;
   }
   return Math.round(employedDaysValue / tradingDays);
 }

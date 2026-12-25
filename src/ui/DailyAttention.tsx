@@ -1,12 +1,15 @@
 import { TIME } from '../data/time.ts';
 import { MONEY } from '../data/money.ts';
-import { closingEmploymentSalary, paydaySalary } from '../engine/employment.ts';
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
+import { closingEmploymentSalary } from '../engine/employment.ts';
+import { retireOfferForecast } from '../engine/earlyRetirement.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { specialDaysOf, type OngoingStory } from '../engine/conditions.ts';
 import { livingCosts } from '../engine/player.ts';
 import { ongoingHeadline } from './back.ts';
 import { blindDateAppointments } from './blindDate.ts';
 import { careerAppointment } from './careerStory.ts';
+import { upcomingSalary } from './earlyRetirement.ts';
 import { bundleAppointments } from './lifeStoryBundle.ts';
 import { lifeStoryCardCandidates } from './lifeStoryCards.ts';
 import { gameCalendarDate, won } from './format.ts';
@@ -38,9 +41,14 @@ export function dailyAttention(game: Game, at: GameTime, stories: OngoingStory[]
     const days = specialDaysOf(calendar, day, game.account.startDay);
     const paid = game.account.ledger.find(entry => entry.kind === 'salary' && entry.day === day);
     const closingPay = at.day < day || at.minute < TIME.afterClose ? closingEmploymentSalary(game.account, calendar, day) : 0;
-    const salary = paid?.amount ?? (day > game.account.at.day ? paydaySalary(game.account, calendar, day) : 0) + closingPay;
+    const salary = paid?.amount ?? (day > game.account.at.day ? upcomingSalary(game.account, calendar, day) : 0) + closingPay;
     if (salary > 0) bills.push({ date, minute: paid?.minute ?? (closingPay ? TIME.afterClose : MONEY.morningMinute),
       title: '월급', amount: `${won(salary)}원` });
+    const story = game.account.ledger.find(entry => (entry.kind === 'severance' || entry.kind === 'bonus') && entry.day === day)
+      ?? (day > game.account.at.day || (day === game.account.at.day && at.minute < TIME.afterClose)
+        ? retireOfferForecast(game.account, calendar, day, salary > 0) : undefined);
+    if (story) bills.push({ date, minute: story.minute,
+      title: story.kind === 'severance' ? EARLY_RETIREMENT_COPY.severanceLabel : EARLY_RETIREMENT_COPY.bonusLabel, amount: `${won(story.amount)}원` });
     if (days.includes('rentday')) bills.push({ date, minute: MONEY.morningMinute, title: '월세', amount: `${won(livingCosts(game.account).rent)}원` });
   }
   return { appointments, upcomingAppointments, headline, bills };

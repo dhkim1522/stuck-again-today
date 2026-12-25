@@ -4,6 +4,7 @@ import { EMPLOYMENT_COPY as copy } from '../data/employmentCopy.ts';
 import { TIME } from '../data/time.ts';
 import { compareTime, formatMinute, type GameTime } from '../engine/clock.ts';
 import { employmentView, type EmploymentApplication } from '../engine/employment.ts';
+import { retireOfferForfeitNotice } from './earlyRetirement.ts';
 import { choiceWon, won } from './format.ts';
 import { commitEmployment, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
@@ -72,7 +73,7 @@ export function employmentCards(game: Game, at: GameTime): LifeStoryCardDetails[
         { label: '답변 마감', value: employmentDeadline(application.deadlineDate, deadline) },
         ...(!interview ? [{ label: '입사', value: '수락 시 다음 거래일' }] : []),
       ],
-      status: canChoose ? undefined : interview ? '지금은 면접에 쓸 시간이 부족해요.'
+      status: canChoose ? (interview ? undefined : retireOfferForfeitNotice(game.account, game.world.calendar, at)) : interview ? '지금은 면접에 쓸 시간이 부족해요.'
         : view.pending ? '이미 직업을 바꾸는 일정이 잡혀 있어요.' : '지금은 입사를 확정할 수 없어요.',
       art,
       actions: [

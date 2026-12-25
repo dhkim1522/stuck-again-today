@@ -59,3 +59,22 @@ it('생활비와 월급으로는 표정이 바뀌지 않고 매도 이익은 결
     price.mockRestore();
   }
 });
+
+it('희망퇴직 위로금·상여가 들어온 날은 출근한 날의 문장 대신 그 일을 말하고, 결산 뒤에는 결산의 한 줄과 같다', () => {
+  const { account, at } = accountToday();
+  sync(account, world, at);
+  addFlow(account, { ...at, kind: 'severance', amount: 20_000_000 });
+  expect(characterDay(account, world, at).line).toBe('출입증을 반납했다. 여덟 달 치가 들어왔다.');
+  const evening = { ...at, minute: TIME.afterClose + 1 };
+  sync(account, world, evening);
+  const record = account.days.at(-1)!;
+  expect(record.lineRule).toBe('retire-offer-severance');
+  expect(characterDay(account, world, evening).line).toBe(record.line);
+  expect(characterDay(account, world, evening).line).not.toContain('출근하고');
+
+  const next = { day: at.day + 1, minute: 600 };
+  sync(account, world, next);
+  addFlow(account, { ...next, kind: 'salary', amount: 2_500_000 });
+  addFlow(account, { ...next, kind: 'bonus', amount: 10_000_000 });
+  expect(characterDay(account, world, next).line).toBe('넉 달 치 상여가 왔다. 명세서를 두 번 봤다.');
+});

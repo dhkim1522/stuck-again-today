@@ -28,6 +28,7 @@ import {
 import { shareholderTradeStock } from '../engine/shareholderStory.ts';
 import { investProfit, livingCosts, sync, type Account } from '../engine/player.ts';
 import { isVersionedRomanceChoice } from '../engine/romanceRelationships.ts';
+import { retireOfferText } from './earlyRetirement.ts';
 import { appointmentSkipLabel, dateLabel, won } from './format.ts';
 import { goToSleep, now, type Game } from './game.ts';
 import type { LifeStoryCardDetails } from './lifeStoryCards.ts';
@@ -106,7 +107,7 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       : '';
     return {
       id: step, from, priority: card.chained ? 2 : card.appointment ? 1 : 0,
-      title: card.title, text: [detail, card.text, offer].filter(Boolean).join(' '), art: art[card.art],
+      title: card.title, text: retireOfferText([detail, card.text, offer].filter(Boolean).join(' '), game.account), art: art[card.art],
       ...(card.place && { place: card.place }),
       ...(reservation && {
         details: [
@@ -117,7 +118,9 @@ export function bundleCardDetails(game: Game, at: GameTime): LifeStoryCardDetail
       }),
       actions: window.choices.flatMap(choice => {
         const decision = resolveBundleChoice(window, choice, at, life.deadline, game.account);
-        return decision ? [{ choice, label: decision.action.label, minutes: decision.minutes, cost: decision.cost, requiredCash: decision.cost }] : [];
+        const confirm = decision?.action.confirm;
+        return decision ? [{ choice, label: decision.action.label, minutes: decision.minutes, cost: decision.cost, requiredCash: decision.cost,
+          ...(confirm && { confirm: { ...confirm, text: retireOfferText(confirm.text, game.account) } }) }] : [];
       }),
     };
   });
@@ -211,7 +214,7 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
   const text = meetingDate ? neighborBookingCopy.booked(meetingDate)
     : id === SHAREHOLDER_BOOKED ? `${action.fact} ${shareholderCopy.reservation.dateLabel} ${shareholderTime(shareholderDates.meeting)}`
     : step === 'shareholder-earnings' ? `${shareholderBasis(game)} ${action.fact}`
-    : action.fact;
+    : retireOfferText(action.fact, game.account, false);
   const fact = bundleFact(game, window, id, action.kind ?? 'choice', to.day, text);
   const accepted = await life.commit(fact, draft => {
     sync(draft.account, draft.world, from);

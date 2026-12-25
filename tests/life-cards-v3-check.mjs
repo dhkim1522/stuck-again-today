@@ -5,6 +5,7 @@
 // 45세 이상은 앞 나이를 엔진으로 정산하고 「몇 년이 흘렀다」로 넘긴 저장이다.
 // LIFE_WIDTH=320 또는 390, LIFE_BUILD와 LIFE_SHOTS로 빌드와 캡처 경로를, LIFE_CASES=이름,이름으로 일부만 고를 수 있다.
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
@@ -24,14 +25,20 @@ const { LIFE_CARDS_V3 } = await tsImport('../src/data/lifeCardsV3.ts', import.me
 const { LIFE_CARDS } = await tsImport('../src/data/lifeCards.ts', import.meta.url);
 const { lifeIllustrations } = await tsImport('../src/data/lifeIllustrations.ts', import.meta.url);
 const byId = new Map([...LIFE_CARDS, ...LIFE_CARDS_V3].map(card => [card.id, card]));
-// 기존 카드는 빌려 쓰는 수채화 장면(lifeIllustrations), 새 카드는 art가 있으면 수채화다 (lifeCardArt.ts)
-const artOf = card => lifeIllustrations[card.id] ?? card.art;
+// 새 카드는 자기 그림(src/assets/events/cards/<카드 이름>.webp)이 있으면 그 그림과 draw 설명을 쓴다.
+// 없으면 기존 카드처럼 빌려 쓰는 수채화 장면(lifeIllustrations, 새 카드의 art), 그것도 없으면 도트 그림이다 (lifeCardArt.ts)
+const ownArt = new Set(readdirSync(resolve('src/assets/events/cards')).filter(name => name.endsWith('.webp')).map(name => name.slice(0, -5)));
+const artOf = card => ownArt.has(card.id) ? { alt: card.draw, own: true } : lifeIllustrations[card.id] ?? card.art;
 const v3At = (age, art) => LIFE_CARDS_V3.filter(card => card.ages.includes(age) && !!artOf(card) === art).map(card => card.id);
+// 도트 카드는 그림이 붙을 때마다 줄어드므로 지금 그림이 없는 29세 선택 카드에서 고른다
+const dotChoice = LIFE_CARDS_V3.filter(card => card.ages.includes(29) && card.choices && !card.follows && !artOf(card)).map(card => card.id);
+const ownChoice = LIFE_CARDS_V3.filter(card => card.ages.includes(29) && card.choices && !card.follows && ownArt.has(card.id)).map(card => card.id);
 
 // 그림 종류마다 한 장. front가 있으면 그 카드를 고른 뒤 뜨는 뒤 카드를 연다.
 const CASES = [
   { name: 'watercolor-choice', pick: ['wrong-chat', 'christmas-cake', 'landlord-boiler'] },
-  { name: 'dot-choice', pick: ['cafe-regular', 'two-servings', 'mom-sidedish', 'blood-donation'] },
+  ...(dotChoice.length ? [{ name: 'dot-choice', pick: dotChoice }] : []),
+  ...(ownChoice.length ? [{ name: 'own-watercolor', pick: ownChoice }] : []),
   { name: 'follow-up', front: { card: 'mom-sidedish', choice: 0 }, pick: ['empty-kimchi-box'] },
   { name: 'watercolor-confirm', pick: ['overtime-pay', 'parking-ticket'] },
   ...[45, 55, 67].flatMap(age => [
@@ -82,6 +89,7 @@ try {
     const art = artOf(card);
     if (art) {
       assert.equal(await page.eval(`${query(modal + ' img.life-illustration')}?.alt`), art.alt, `${card.id} 수채화 대체 글`);
+      if (art.own) assert.ok(await page.eval(`${query(modal + ' img.life-illustration')}?.currentSrc.includes(${JSON.stringify(`/${card.id}`)})`), `${card.id} 자기 그림`);
       assert.equal(await page.eval(exists(modal + ' canvas.pic')), false);
     } else {
       assert.equal(await page.eval(exists(modal + ' img.life-illustration')), false, `${card.id} 수채화 없음`);
@@ -100,7 +108,7 @@ try {
       await waitFor(`!${query(modal)}`, `${card.id} 닫힘`);
       if (test.version === 'v2') assert.equal(await page.eval(`${readProgress()}.then(p => !p.account.lifeCardLog)`), true, '기존 판 기록 없음');
     }
-    console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${art ? '수채화' : '도트'}${fixture.front ? ` (앞 카드 ${fixture.front.date})` : ''}`);
+    console.log(`${test.name}: ${fixture.age}세 ${card.id} ${fixture.date} ${art ? (art.own ? '자기 수채화' : '수채화') : '도트'}${fixture.front ? ` (앞 카드 ${fixture.front.date})` : ''}`);
   }
   console.log('PASS life-v3 cards', { width, shots });
 } catch (error) {

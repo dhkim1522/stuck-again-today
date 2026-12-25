@@ -179,7 +179,7 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 ### D5~D8 집에 있는 낮
 
 - D5-1 → `src/assets/redesign/scenes/homeDay.png`, D6-1 → `homeDayTwo.png`, D7-1 → `homeDayCloudy.png`, D8-1 → `homeDayCloudyTwo.png`(모두 390×844). 무직이거나 은퇴하면 평일 낮에도 장소가 집인데, 07:30 이후 집 규칙이 밤 그림뿐이라 오전 10시에도 밤 방이 나왔다.
-- [장면 목록](../../src/data/scenes.ts)에 `homeDay`·`homeDayCloudy`·`homeDayRain`·`homeDaySnow` 규칙을 더했다. 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30)이고, 밤 규칙(조건 최대 2개)보다 조건이 많아(시각·계절·날씨) 이긴다. 07:00~07:30 아침 방, 특별 장면(moment), 주말 장소, 이야기 카드 장소, 잠들기 연출은 그대로 먼저다. 출근하는 사람은 평일 19:00부터 집이라 이 규칙에 걸리지 않는다.
+- [장면 목록](../../src/data/scenes.ts)에 `homeDay`·`homeDayCloudy`·`homeDayRain`·`homeDaySnow` 규칙을 더했다. 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30, 2026-12-25에 노을 규칙으로 바뀜, 아래 「급한 원화 24장」)이고, 밤 규칙(조건 최대 2개)보다 조건이 많아(시각·계절·날씨) 이긴다. 07:00~07:30 아침 방, 특별 장면(moment), 주말 장소, 이야기 카드 장소, 잠들기 연출은 그대로 먼저다. 출근하는 사람은 평일 19:00부터 집이라 이 규칙에 걸리지 않는다.
 - [원화 고르기](../../src/ui/sceneRedesign.ts): 맑음은 `homeDay`, 흐림·비·눈은 `homeDayCloudy`, 투룸은 `Two`. 창 영역은 밤 판 값을 상수(`ONE_ROOM_GLASS`·`TWO_ROOM_GLASS`)로 묶어 함께 쓴다. 원화 비율이 화면과 약 1px 차이라 크기는 그대로 두었고, 밤 판과 반씩 섞어 창틀·블라인드·모니터가 겹치는 것을 확인했다.
 - 밤에만 켜는 효과 코드는 따로 없다(창 불빛·스탠드는 원화에 그려져 있다). 낮 이름에 계절 말이 없어 계절 색·꽃잎·낙엽은 낮에 그리지 않고, 눈 낮만 기존 눈 색이 덧입혀진다.
 - 표시 전용이다. 장면 이름은 그림과 장소 표시에만 쓰여 시세·저장·서버 재생과 life-v1·v2 판의 카드 추첨·글·기록에는 영향이 없다. 장소 이름은 그대로 「집」이다.
@@ -209,6 +209,53 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
    - home-scenes `rain-morning-two-390` 「원화 undefined」와 recovery `bankrupt-next` 멈춤: 두 검사가 동시에 돌며 9400~9799 중 같은 디버깅 포트를 골라, 늦게 뜬 크롬이 포트를 못 열고 검사가 먼저 뜬 남의 크롬에 붙었다(home 캡처에 recovery 저장이 보였다). [chrome.mjs](../../tests/lib/chrome.mjs)의 `launch`가 늘 `--remote-debugging-port=0`으로 크롬이 빈 포트를 고르게 하고, 그 크롬이 프로필 폴더에 적은 `DevToolsActivePort`로만 붙는다. 단독 실행에서 둘 다 통과하며 파산 다음 날 밤(1월 23일 20:45)은 `homeNight`다.
    - [chapter-market-news-watercolors-check](../../tests/chapter-market-news-watercolors-check.mjs) 첫 케이스 0건: 검사가 쓰는 날짜별 발표(1월 29일 발열 시험 탈락, 2월 27일 로봇 수주 등)는 구판 회복 시장 `recoveryLifeMarkets[0]`의 확정 대본인데, 12월 16일부터 바로 시작이 판마다 시드로 새 시장을 만들어 그 날짜에 발표가 없는 판이 대부분이었다. 다른 고정 시장 검사처럼 그 시장으로 저장을 직접 만든다. 제품 동작은 그대로다.
 
+### 급한 원화 24장 (2026-12-25)
+
+- 원화와 파일 · 기록
+  - 집 겨울 낮·노을 D9~D12 → [기록](../../docs/art/v2-1/d9-d12-home-winter-dusk.md)
+  - 아침 골목 L1·L2 → [기록](../../docs/art/v2-1/l1-l2-morning-alley.md)
+  - 겨울 경마 B4~B6 → [기록](../../docs/art/v2-1/b4-b6-race-winter.md)
+  - 이야기 카드 C4-2·C5-2·C10-2·E9-2·E10-1·E11-2·E12-1·G2-2·H2-2·I2-3·J3-1·K2-2 → [기록](../../docs/art/v2-1/story-cards-second.md)
+  - 휴대폰·고지서 N1-2·N2b-2·N3-2 → [기록](../../docs/art/v2-1/n1-n3-phone.md)
+  - N1·N2b·N3·I2·E11은 처음 받은 판의 화풍이 기존 그림과 달라 한 번 더 받았다. 다시 받은 원화는 `art-inbox/cards2/`에 있다.
+  - 노을 방 D11·D12는 붉은 기를 줄인 교체본(D11-2, D12-2)이 올 예정이다. 오면 표의 이름을 바꾸고 `npm run art:v21 -- D11-2 D12-2`를 돌린다.
+- 변환: `npm run art:v21 [-- 원화 이름 ...]`([표](../../scripts/art/import-v21-art.mjs)). 크기와 형식만 바꾸고 출처 목록과 기록의 원본 SHA-256을 갱신한다. 원화가 같은 이름으로 바뀌면 다시 돌린다.
+- 고르는 규칙
+  - 집
+    - 맑은 날: 낮 방은 그 계절 노을 시작까지, 노을 방(D11·D12)은 노을 시작부터 끝까지다. 노을은 봄·가을 17:50~18:40, 여름 18:40~19:40, 겨울 16:50~17:40이다.
+    - 흐림·비·눈: 노을 없이 노을 끝까지 흐린 낮 방이다.
+    - 겨울(12~2월): 맑은 낮은 D9·D10이다.
+    - 여름 19:00~19:40에 퇴근해 집에 오면 노을 방이다.
+  - 거리 카드 아침([pickStreetScene](../../src/engine/scenes.ts), `MORNING_STREET_SCENES`)
+    - 봄·여름·가을 05~11시, 겨울 07:30~11시에 맑음·흐림이면 L1, 비면 L2다.
+    - 눈 아침과 겨울 07:00는 지금처럼 밤 골목이다.
+  - 휴대폰·고지서([phoneArt.ts](../../src/ui/phoneArt.ts)): 열린 시각과 장소로 고르며, 카드가 열려 있는 동안에는 그림을 바꾸지 않는다.
+  - 겨울 경마: 12~2월에 경마장 배경과 승패 컷을 겨울 판으로 쓴다([WeekendRace](../../src/ui/WeekendRace.tsx)).
+  - 카드별로 고른 판은 각 기록의 표에 있다.
+    - C4: 교제 판만
+    - C5: 함께 간 판만
+    - I2: 사기 방만
+    - E11: 식당 판만
+    - K2: 결과 카드만
+  - 그림 키 변경은 표시 전용이다. 시세, 카드 추첨, 글, 저장, life-v1·v2 판은 바뀌지 않는다.
+- 미리 받기: `soonScene`이 20분 뒤 장면을 미리 받고, 그림이 다 받아지기 전에는 이전 프레임을 둔다([sceneRedesign](../../src/ui/sceneRedesign.ts)). 노을·아침 경계에서 엉뚱한 그림이 깜빡이지 않는다.
+- 생활 카드
+  - 원화 23장은 메인이 취소해 제품에 넣지 않았다. 기존 생활 카드와 화풍이 달라 다시 만든다.
+  - 구조
+    - [lifeCardArt.ts](../../src/ui/lifeCardArt.ts)는 `src/assets/events/cards/<카드 id>.webp`가 있으면 그 그림을 쓴다. 없으면 지금처럼 기존 그림이나 도트 기호를 쓴다.
+    - 그림 설명은 카드 데이터의 `draw`다. 설명서 표에 맞춰 고쳤다([lifeCardsV3.ts](../../src/data/lifeCardsV3.ts)).
+  - 변환: `npm run art:cards [-- 카드 id ...]`([스크립트](../../scripts/art/import-life-cards.mjs))
+    - 기본 입력은 `art-inbox/cards2/`이고, 카드 이름이 아닌 PNG는 건너뛴다.
+    - webp, 기록 `docs/art/v2-1/life-cards.md`, 출처 항목을 함께 만든다.
+    - 캡처 `docs/screens/game-2.0/life-cards/cards-390.jpg`가 있어야 `test:assets`가 통과한다. 찍는 순서는 스크립트가 알려 준다.
+- 남은 문제
+  - 흐린 겨울 낮은 D7이다. 겨울 밤 집 창밖에는 초록 나무가 보인다(기존 문제).
+  - 11~17시 거리 카드는 밤 골목이다(기존).
+  - 주말 장소 고르기 카드의 작은 경마장 그림(`racecourse-card`)은 겨울 판이 없다.
+  - N1-2·N3-2의 창밖에 초록 나무가 조금 보인다. 1월 아침 카드에서는 계절이 어긋나 보일 수 있다.
+  - C4는 18:00에 열려 퇴근길에서 먼저 보일 수 있다. 그림은 집 식탁이다.
+  - 생활 카드 70장은 받는 중이다.
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
@@ -220,3 +267,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - D5~D8(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 105파일 중 1,090개 통과·6개 시간 초과(다른 검사와 함께 돌아 부하 평균 20~30. 시간 제한은 그대로 두고 그 5파일 `chapterMarket`·`chapterLifePlay`·`chapterPlay`·`dailyPlay`·`skipToday`만 다시 돌려 66개 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-home-scenes-check.mjs` 30장 통과(67세 평일 10시·14시·17:20·19시, 14시 비·눈, 투룸 14시, 겨울 14시·17:40과 비 오는 아침 판). 바꾸기 전 빌드에서 같은 판을 `HOME_SCENES_RECORD=1`로 찍어 낮이 모두 밤 방이던 것을 전후로 나란히 놓고, 시계·알림 알약·메뉴·계기판 글자를 390·320에서 열어 확인했다. 독립 검수는 전이다.
 - 이야기 E·G·H·I·K(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 118파일 1,399개 통과(시간 초과 없음), `npm run test:assets` 11개, `npm run build:chapters`, 390에서 돌아온 사람 break·hold·cafe·left, 희망퇴직 exit·stay, 통장 sell·decline·drawer, 인증방 다섯 경로, 점심 내기 join·pass·cut 통과. 320은 돌아온 사람 left, 희망퇴직 exit, 통장 sell, 인증방 scam-stay, 점심 내기 join. `node tests/weekend-race-play.mjs`도 다시 통과. 새로 붙인 카드는 390 전부와 320 대표 캡처를 열어 시각·장소·날씨·인물을 확인했다. 독립 검수는 전이다.
 - 검수 지적 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 123파일 1,512개, `npm run test:assets` 11개, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. 브라우저는 `weekend-race-play`(390·320, 결승선 머리글·탭 숨김·장소 창 끝까지 내리기와 Tab 순환), `chapter-romance-art-check` 30장, `chapter-home-scenes-check` 30장, `chapter-recovery-scenes-check` 12장, `chapter-market-news-watercolors-check`(320·390), `returned-story-play`·`limited-draw-play` 390·320 통과. 같은 포트를 준 크롬 두 개를 동시에 띄워 서로 다른 탭에 붙는 것도 확인했다. 독립 검수 재확인은 전이다.
+- 급한 원화 24장(2026-12-25): `npm run art:v21` 전체 다시 변환, `npm run test:assets` 11개, `npx tsc --noEmit`, 시세 지문 `check`(life-v1·v2·v3 같음), `npm run build:chapters` 통과. `npx vitest run`은 125파일 1,539개 중 5개 실패(부하 평균 20~25에서 시간 초과 4개, 같은 파일의 옷 구매 저장 실패 시험 1개). 시간 제한은 그대로 두고 그 3파일 `lifeCardsV3`·`chapterLifePlay`·`chapterPlay`만 다시 돌려 52개 통과. 브라우저는 `chapter-home-scenes-check`(1차는 경계 앞 경우가 이어하기 동안 흐른 6분 때문에 노을로 넘어가 실패. 경계 앞 경우를 15분 앞에서 시작하게 고쳐 다시 돌려 통과), `weekend-race-play` 390·320(1차는 검사 안 `RACE_ART` 선언 순서 오류로 실패, 고쳐 통과), `chapter-romance-art-check` april·april-occasional·closing-visit·reunion-old-offer·question-april(1차는 앞 판 기록이 두 판에 겹쳐 저장 형식 오류, 고쳐 통과), 390에서 돌아온 사람 네 경로·인증방 전 경로·통장 drawer·점심 내기·한정판·희망퇴직, 320에서 돌아온 사람 break·cafe·인증방 scam-dip·plain-stay·통장 drawer·점심 내기 join·한정판 win·희망퇴직 exit·morning, 사흘 dawn 390·320(「빈 계좌의 아침」 N3 확인을 더함) 통과. 모아 보기 [겨울 노을 집](../../docs/screens/game-2.0/home-day/winter-dusk-390.jpg)·[아침 골목](../../docs/screens/game-2.0/street/morning-alley-390.jpg)·[겨울 경마](../../docs/screens/game-2.0/weekend-race/winter-390.jpg)·[두 번째 묶음](../../docs/screens/game-2.0/story-art/second-390.jpg)·[휴대폰](../../docs/screens/game-2.0/story-art/phone-390.jpg)과 각 320판을 열어 확인했다. 독립 검수는 전이다.

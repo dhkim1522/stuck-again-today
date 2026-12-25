@@ -20,7 +20,8 @@ export interface LifeCardArt {
 export function lifeCardArt(card: LifeCard): LifeCardArt | undefined {
   const borrowed = lifeIllustrations[card.id] ?? (card as LifeCardV3).art;
   const own = ownArt[`../assets/events/cards/${card.id}.webp`];
-  const alt = borrowed?.alt ?? (card as LifeCardV3).draw;
+  // 카드마다 그린 그림의 설명은 그 그림을 그린 기준인 draw다. 빌려 쓰는 장면의 설명은 그 장면 것이다
+  const alt = (card as LifeCardV3).draw ?? borrowed?.alt;
   if (own && alt) return { url: own, alt };
   const url = borrowed && eventImageUrl(borrowed.scene);
   return url && borrowed ? { url, alt: borrowed.alt } : undefined;

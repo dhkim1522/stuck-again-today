@@ -157,3 +157,12 @@ export const STORY_DEFERRALS: readonly {
   { story: 'limited-draw', age: 45, trigger: 'draw-45-entry', mode: 'after' },
   { story: 'retire-offer', age: 55, trigger: 'retire-offer-rumor', mode: 'day', then: ['retire-offer-notice'] },
 ];
+
+/**
+ * 대본 0편 5절 「새 이야기끼리 같은 날」. `steps`의 카드는 다른 이야기가 사흘 때문에 밀려(`STORY_DEFERRALS`)
+ * 같은 날 열리게 된 판에서만 다음 거래일 같은 시각으로 하루씩 민다. 밀리지 않은 판의 날짜는 그대로다.
+ * 45세 「돌아온 사람」이 한 주 밀리면 마지막 카드(11-28)가 12-05가 되어 통장의 아버지 전화가 12-08(월)로 간다.
+ */
+export const STORY_YIELDS: readonly { story: StoryId; age: number; steps: readonly string[] }[] = [
+  { story: 'passbook', age: 45, steps: ['passbook-parcel', 'passbook-father-call'] },
+];

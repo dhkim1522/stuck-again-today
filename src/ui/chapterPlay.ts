@@ -428,7 +428,14 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
         const marks = record?.kind === 'bundle' ? storyAutoLifeFacts(game, record.at) : [];
         const newFacts = [...marks, ...(selected ? [selected] : []), input, ...(declined ? [declined] : [])]
           .map(fact => ({ ...fact, chapter: initial.chapter, age: initial.age }));
-        return !!await commitCommand(draft => apply?.(draft) === false ? undefined : { ok: true }, () => record, newFacts);
+        return !!await commitCommand(draft => {
+          // 이야기 선택이 옷장을 바꿀 수 있다(사흘의 옷 길). 쓰기 전 확정본 대신 대기 중인 구매까지 든 옷장을 넘긴다
+          const before = ownedWardrobe ?? [];
+          draft.ownedWardrobe = before;
+          if (apply?.(draft) === false) return undefined;
+          if (draft.ownedWardrobe !== before) ownedWardrobe = draft.ownedWardrobe;
+          return { ok: true };
+        }, () => record, newFacts);
       },
     };
   }
@@ -486,7 +493,10 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
     }
     return enqueue(async () => {
       if (stopped || current.phase !== 'playing') return false;
-      const update = updatePlayingAccount({ ...current, ownedWardrobe: snapshot.ownedWardrobe }, snapshot.account);
+      // 입고 있던 옷을 팔았으면 그 자리는 기본 옷으로 돌아간다(사흘의 옷 길)
+      const worn = current.wardrobe;
+      const wardrobe = worn && !canWearWardrobe(worn, snapshot.ownedWardrobe) ? { ...worn, outfit: DEFAULT_WARDROBE.outfit } : worn;
+      const update = updatePlayingAccount({ ...current, ownedWardrobe: snapshot.ownedWardrobe, wardrobe }, snapshot.account);
       if (!update.ok) return failed('invalidProgress');
       const next = { ...update.next, facts: snapshot.facts, play: snapshot.play };
       const result = await write(chapterCursor(current), next, false, input);
@@ -496,6 +506,7 @@ export function playingSession(game: Game, initial: ChapterProgress, onProblem: 
       }
       current = next;
       game.ownedWardrobe = current.ownedWardrobe ?? [];
+      if (wardrobe !== worn) game.wardrobe = wardrobe;
       committedPlay = snapshot.play;
       return true;
     }).catch(() => retryStorage ? false : failed('storageFailure'));

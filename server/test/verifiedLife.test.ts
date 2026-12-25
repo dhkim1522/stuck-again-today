@@ -56,6 +56,15 @@ describe('verified life inputs', () => {
     expect(freshLife().ownedWardrobe).toBeUndefined();
   });
 
+  it('carries a wardrobe after the three-days outfit sale into the next chapter without the listing', () => {
+    const run = freshLife(2);
+    run.ownedWardrobe = ['burgundy-coach'];
+    run.account.outfitSale = { item: 'sage-sweatshirt', value: 12_000, day: run.account.startDay };
+    const next = freshLife(3, run);
+    expect(next.ownedWardrobe).toEqual(['burgundy-coach']);
+    expect(next.account.outfitSale).toBeUndefined();
+  });
+
   it('verifies weekend house viewing and a single affordable lease, keeping the new rent in the next chapter', { timeout: 20_000 }, () => {
     const run = freshLife(2);
     const laterWorld = openChapterMarket(lifeMarkets[1]!, HOLIDAYS).world;

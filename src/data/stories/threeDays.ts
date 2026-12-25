@@ -3,8 +3,9 @@
  *
  * - 29·35·45·55세에 생애 첫 파산이 난 다음 거래일 07:30부터 사흘(`src/engine/threeDays.ts`).
  *   카드의 날짜는 판의 기록이 아니라 계좌로 정한다(`{ threeDays }`, `{ rebuy, after }`).
- * - 첫 카드에서 동기에게 털어놓거나(동기 길) 새벽 일을 구한다(새벽 일 길). 옷 길은 아직 두지 않았다(대본 5절의 보류 메모).
- * - 다시 주식을 산 날 동기에게 문자를 보내고, 새벽 일 길은 다음 날 아침 반장님의 답장을 받는다.
+ * - 첫 카드에서 동기에게 털어놓거나(동기 길), 아끼던 옷을 중고로 내놓거나(옷 길), 새벽 일을 구한다(새벽 일 길).
+ *   셋이 다 열린 판은 「혼자 해 본다」 뒤의 둘째 카드(T0b)에서 옷과 새벽 일을 고른다(대본 1절의 두 버튼 표).
+ * - 다시 주식을 산 날 동기에게 문자를 보내고, 옷을 산 사람은 그날 밤 되살지 묻고, 새벽 일 길은 다음 날 아침 반장님의 답장을 받는다.
  * - 35세 첫날 아침에는 신용 거래가 열렸다는 알림을 한 번 띄운다(8절).
  *
  * 카드 키는 나이마다 따로 쓰고, 기록 ID는 `factStep`으로 나이와 상관없이 같게 둔다. 그래서 사흘은 생애 한 번이다.
@@ -15,13 +16,19 @@ import type { StoryCond } from '../../engine/storyConditions.ts';
 import type { StoryClip, StoryEnding } from './index.ts';
 
 export const THREE_DAYS_STORY = 'three-days';
-/** 새벽 일을 고른 기록. 이 선택이 계좌에 새벽 일당(`dawnShift`)을 남긴다 */
-export const THREE_DAYS_DAWN_FACT = 'three-days-start:dawn';
+/** 새벽 일을 고른 기록(첫 카드, 「혼자 해 본다」 뒤의 둘째 카드). 이 선택이 계좌에 새벽 일당(`dawnShift`)을 남긴다 */
+export const THREE_DAYS_DAWN_FACTS = ['three-days-start:dawn', 'three-days-self:dawn'] as const;
 /** 화면에 내지 않는 기록. `STORY_HIDDEN_TEXT`와 같다(이 파일이 index를 import하면 순환이 생겨 따로 둔다) */
 const HIDDEN = '·';
 
 const CALL = 'three-days-start:call';
-const DAWN = THREE_DAYS_DAWN_FACT;
+const DAWN = { any: THREE_DAYS_DAWN_FACTS } as const;
+/** 옷을 중고로 올린 판 */
+const CLOTHES = { any: ['three-days-start:clothes', 'three-days-self:clothes'] } as const;
+/** 역 앞에서 옷을 판 판 */
+const SOLD = { any: ['three-days-day2:honest', 'three-days-day2:smile'] } as const;
+/** 내놓을 옷이 있는 판(`threeDaysOutfit`). 옷장으로 정하는 값이라 버튼 조건에만 쓰고 카드 조건에는 쓰지 않는다 */
+const HAS_OUTFIT = '@three-days:clothes';
 /** 고깃집에 간 판 */
 const WENT = { any: ['three-days-day2:again', 'three-days-day2:unsure'] } as const;
 /** 저녁에 못 간 판 */
@@ -52,8 +59,9 @@ const START_VARIANTS: readonly StoryVariant[] = [
   },
 ];
 
-/** T0 빈 계좌의 아침(2절). 열린 길만 버튼으로 낸다 */
+/** T0 빈 계좌의 아침(2절). 열린 길만 버튼으로 낸다. 길이 셋이면 「누구에게 말할 것인가」만 묻는다(1절) */
 function start(age: Age) {
+  const three = { all: [friend(age), HAS_OUTFIT] } as const;
   return {
     ...on(age, 0, 7 * 60 + 30), factStep: 'three-days-start', art: 'bills',
     title: '빈 계좌의 아침',
@@ -64,9 +72,28 @@ function start(age: Age) {
         label: age === 29 ? '동기에게 말한다' : '동기에게 전화한다', fact: '동기에게 계좌가 비었다고 털어놓았다.',
         kind: 'activity', minutes: 30, when: friend(age),
       },
-      dawn: { label: '새벽 일을 구한다', fact: '새벽 물류 센터 일을 사흘 치 구했다.' },
-      pass: { label: '평소대로 지낸다', fact: '평소대로 지내기로 했다.', when: { none: [friend(age)] } },
+      self: { label: '혼자 해 본다', fact: '누구에게도 말하지 않고 혼자 해 보기로 했다.', when: three },
+      clothes: { ...LIST, when: { all: [HAS_OUTFIT], none: [friend(age)] } },
+      dawn: { ...DAWN_CHOICE, when: { none: [three] } },
+      pass: { label: '평소대로 지낸다', fact: '평소대로 지내기로 했다.', when: { none: [friend(age), HAS_OUTFIT] } },
     },
+  } as const;
+}
+
+/** 옷을 중고로 올린다. `{옷}`과 `{값}`은 화면이 고른 옷의 이름과 판 값으로 바꿔 쓴다 */
+const LIST = { label: '옷을 내놓는다', fact: '{옷}{을/를} 중고마당에 {값}원에 올렸다.', outfit: 'list' } as const;
+const DAWN_CHOICE = { label: '새벽 일을 구한다', fact: '새벽 물류 센터 일을 사흘 치 구했다.' } as const;
+
+/**
+ * T0b 「혼자 해 본다」 뒤의 둘째 카드. 같은 날 퇴근해 집에 온 19:00, 23:00까지(08:00은 회사라 「방을 둘러본다」와 맞지 않는다).
+ * 놓치면 사흘이 여기서 끝난다
+ */
+function self(age: Age) {
+  return {
+    ...on(age, 0, 19 * 60), factStep: 'three-days-self', art: 'bills', when: 'three-days-start:self',
+    title: '방 안에 있는 것',
+    text: '방을 둘러본다. 아끼던 {옷}{이/가} 눈에 들어온다. 휴대폰에는 새벽 물류 센터 사람 구하는 글이 떠 있다.',
+    choices: { clothes: { ...LIST, when: HAS_OUTFIT }, dawn: DAWN_CHOICE },
   } as const;
 }
 
@@ -185,6 +212,70 @@ function dawn4(age: Age) {
   } as const;
 }
 
+/**
+ * C1 첫 문의(5절). 첫날 21:00, 23:00까지. 21:00 뒤에 올린 판은 올리고 바로 뜬다(D1과 같다).
+ * `{모레}`는 셋째 날, `{내일}`은 둘째 날이다. 주말이 끼면 요일 이름이 된다.
+ */
+function clothes1(age: Age) {
+  return {
+    ...on(age, 0, 21 * 60), factStep: 'three-days-day1', art: 'messages', when: CLOTHES,
+    title: '중고마당의 첫 문의',
+    text: '중고마당에 올린 {옷}에 문의가 왔다. “{모레} 면접인데 편하게 입고 오래요. 그 말이 제일 어렵네요. {내일} 저녁에 받을 수 있을까요?”',
+    choices: { seen: { label: '그러자고 답한다', fact: '면접에 입을 옷을 찾는 사람과 역 앞에서 만나기로 했다.' } },
+  } as const;
+}
+
+/** C2 역 앞의 직거래. 둘째 날 19:00. 고르면 판 값이 들고 옷이 옷장에서 빠진다. 놓치면 옷은 남고 이 길은 끝난다 */
+function clothes2(age: Age) {
+  const sell = (label: string, fact: string) => ({ label, fact, kind: 'activity', minutes: 30, outfit: 'sell' }) as const;
+  return {
+    ...on(age, 1, 19 * 60), factStep: 'three-days-day2', art: 'three-days-handover', when: CLOTHES, place: { label: '역 앞', street: true },
+    title: '역 앞의 직거래',
+    text: '역 앞에서 옷을 건넸다. 산 사람이 옷감을 만져 본다. “거의 새 옷인데 왜 파세요?”',
+    missed: '역 앞의 약속에 나가지 못했다. 옷은 팔지 않았다.',
+    choices: {
+      honest: sell('주식이라고 한다', '옷을 판 이유를 주식이라고 말했다. 산 사람은 고개만 끄덕였다.'),
+      smile: sell('그냥 웃는다', '옷을 판 이유는 말하지 않았다. 돈은 봉투째 받았다.'),
+    },
+  } as const;
+}
+
+/** C3 면접 날의 문자. 셋째 날 21:00 */
+function clothes3(age: Age) {
+  return {
+    ...on(age, 2, 21 * 60), factStep: 'three-days-day3', art: 'messages', when: SOLD,
+    title: '면접 날의 문자',
+    text: '옷을 산 사람의 문자다. “면접 잘 봤어요. 옷 덕이라고 치려고요. 주식도 잘되시길요. 저는 적금만 해요.”',
+    variants: [{ when: 'three-days-day2:smile', text: '옷을 산 사람의 문자다. “면접 잘 봤어요. 옷 덕이라고 치려고요. 좋은 옷 싸게 주셔서 고맙습니다.”' }],
+    choices: { seen: { label: '잘됐다고 답한다', fact: '옷을 산 사람이 면접을 잘 봤다고 알려 왔다.' } },
+  } as const;
+}
+
+/**
+ * C4 같은 값. 셋째 날부터 처음 산 날 21:00, 23:00까지(D4와 같은 시작이라 점심 내기가 쉬는 날이 늘지 않는다).
+ * 판 뒤 상점에서 같은 옷을 다시 산 판에는 되살 옷이 없어 「되산다」를 내지 않는다.
+ */
+function clothes4(age: Age) {
+  return {
+    ...story, age, start: { rebuy: 0, after: 2 }, minute: 21 * 60, days: 0, untilMinute: late,
+    factStep: 'three-days-return', art: 'messages', when: { all: [CLOTHES, PROMISED] },
+    title: '안 읽은 메시지',
+    text: '그 옷이 생각나 중고마당을 열었다. 메시지가 와 있다. “합격했어요. 주식 때문에 파신다고 했죠. 같은 값에 돌려 드릴까요?”',
+    variants: [{
+      when: 'three-days-day2:smile',
+      text: '그 옷이 생각나 중고마당을 열었다. 메시지가 와 있다. “합격했어요. 회사에서 근무복을 주네요. 같은 값에 돌려 드릴까요?”',
+    }],
+    shortfall: '되살 돈이 부족해요.',
+    choices: {
+      buyback: {
+        label: '되산다', fact: '판 값 그대로 옷을 되샀다. 종이 가방에 박하사탕이 하나 들어 있었다.', outfit: 'buyback',
+        when: { none: ['@three-days:outfit-owned'] },
+      },
+      leave: { label: '그 사람에게 둔다', fact: '옷은 그 사람에게 두었다. 쉬는 날에 입으라고 답했다.' },
+    },
+  } as const;
+}
+
 export const THREE_DAYS_CARDS = {
   'three-days-start-29': start(29),
   'three-days-call1-29': call1(29),
@@ -197,6 +288,11 @@ export const THREE_DAYS_CARDS = {
   'three-days-dawn3-29': dawn3(29),
   'three-days-dawn4-29': dawn4(29),
   'three-days-start-35': start(35),
+  'three-days-self-35': self(35),
+  'three-days-clothes1-35': clothes1(35),
+  'three-days-clothes2-35': clothes2(35),
+  'three-days-clothes3-35': clothes3(35),
+  'three-days-clothes4-35': clothes4(35),
   'three-days-call1-35': call1(35),
   'three-days-call2-35': call2(35),
   'three-days-call3-35': call3(35, evening, false),
@@ -206,6 +302,11 @@ export const THREE_DAYS_CARDS = {
   'three-days-dawn3-35': dawn3(35),
   'three-days-dawn4-35': dawn4(35),
   'three-days-start-45': start(45),
+  'three-days-self-45': self(45),
+  'three-days-clothes1-45': clothes1(45),
+  'three-days-clothes2-45': clothes2(45),
+  'three-days-clothes3-45': clothes3(45),
+  'three-days-clothes4-45': clothes4(45),
   'three-days-call1-45': call1(45),
   'three-days-call2-45': call2(45),
   'three-days-call3-45': call3(45, evening, false),
@@ -215,6 +316,11 @@ export const THREE_DAYS_CARDS = {
   'three-days-dawn3-45': dawn3(45),
   'three-days-dawn4-45': dawn4(45),
   'three-days-start-55': start(55),
+  'three-days-self-55': self(55),
+  'three-days-clothes1-55': clothes1(55),
+  'three-days-clothes2-55': clothes2(55),
+  'three-days-clothes3-55': clothes3(55),
+  'three-days-clothes4-55': clothes4(55),
   'three-days-call1-55': call1(55),
   'three-days-call2-55': call2(55),
   'three-days-call3-55': call3(55, evening, false),
@@ -268,6 +374,11 @@ const clips = (age: Age): StoryClip[] => [
   clip(age, 'dawn-returned', { all: [DAWN, RETURNED] }, 'alley', '사흘 동안 새벽에 상자를 날랐다. 반장님은 나를 명단에서 지웠다.'),
   clip(age, 'dawn-third', { all: [DAWN, 'three-days-day1:seen'] }, 'alley', '사흘 동안 새벽에 상자를 날랐다. 그달에 내가 셋째라고 했다.'),
   clip(age, 'dawn', { all: [DAWN, 'three-days-day1:missed'] }, 'alley', '사흘 동안 새벽에 상자를 날랐다. 일당은 하루 7만 원이었다.'),
+  clip(age, 'clothes-buyback', 'three-days-return:buyback', 'message', '아끼던 옷을 팔았다가 같은 값에 되샀다. 산 사람은 면접에 붙었다.'),
+  clip(age, 'clothes-leave', 'three-days-return:leave', 'message', '아끼던 옷을 팔았다. 산 사람은 면접에 붙었고 옷은 거기 두었다.'),
+  clip(age, 'clothes-interview', { all: [SOLD], any: ['three-days-day1:seen', 'three-days-day3:seen'] }, 'message',
+    '아끼던 옷을 면접 보러 가는 사람에게 팔았다.'),
+  clip(age, 'clothes', SOLD, 'message', '아끼던 옷을 역 앞에서 팔았다. 산 사람은 옷감을 만져 봤다.'),
 ];
 export const THREE_DAYS_CLIPS: readonly StoryClip[] = [...clips(29), ...clips(35), ...clips(45), ...clips(55)];
 
@@ -278,4 +389,9 @@ export const THREE_DAYS_ENDINGS: readonly StoryEnding[] = [
   ending({ all: [CALL, WENT] }, '계좌가 비었던 주에 고기를 사 준 동기가 있다. 고깃값은 아직 못 갚았다.'),
   ending({ all: [CALL, SKIPPED] }, '다시 산 날 무엇을 샀는지 알린 동기가 있다. 같이 먹기로 한 고기는 아직이다.'),
   ending(DAWN, '새벽 일 명단에는 지금도 내 이름이 없다. 반장님이 지워 줬다.'),
+  // 옷 길의 돌아오는 장면은 `:seen`이 아니라 고른 버튼으로 남는다
+  { story: THREE_DAYS_STORY, slot: 'afterCareer', when: { all: ['three-days-return:buyback'], none: ['dinner-later:meet'] },
+    text: '그 옷은 아직 옷장에 있다. 한 번 팔았다가 같은 값에 되산 옷이다.' },
+  { story: THREE_DAYS_STORY, slot: 'afterCareer', when: { all: ['three-days-return:leave'], none: ['dinner-later:meet'] },
+    text: '팔았던 옷을 입고 면접에 붙은 사람이 있다. 지금도 가끔 그 옷이 생각난다.' },
 ];

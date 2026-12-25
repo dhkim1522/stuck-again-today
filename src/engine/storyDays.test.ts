@@ -132,11 +132,6 @@ describe.each(SEEDS)('시드 %s', seed => {
 /** 사흘 동안 새로 열리지 않는 카드: 다른 이야기의 첫 카드와 희망퇴직의 공고(0편 5절 「사흘」 줄) */
 const HELD = new Set(STORY_DEFERRALS.flatMap(rule => [rule.trigger, ...rule.then ?? []]));
 
-/**
- * 알려진 겹침(결정 전, 메인에 보고함). 45세 「돌아온 사람」의 첫 카드(11-03)가 사흘에 걸려 이야기 전체가 한 주 밀리면
- * 마지막 카드(11-28)가 12-05가 되어, 옮기지 않는 통장의 12월 카드(12-05)와 같은 날 열린다.
- */
-const KNOWN_CLASHES = new Set(['45:12-05:passbook,returned']);
 
 /** 대본에 적힌 비 날짜. 사흘에 밀린 판을 위해 더한 한 주 뒤 날짜는 뺀다 */
 const SCRIPTED_RAIN = STORY_RAIN_DATES.filter(date => {
@@ -162,9 +157,12 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
     // 대본이 비를 전제로 쓴 날(한 주 앞이 비 날짜가 아닌 날)에 여는 카드. 사흘이 밀어도 그 카드는 비 오는 날에 열린다
     const rainy = new Set(bundleCardOpenings(age, entryDay, deadline, calendar, base)
       .filter(open => SCRIPTED_RAIN.includes(calendar.dateOf(open.day))).map(open => open.step));
+    const plain = new Set(bundleCardOpenings(age, entryDay, deadline, calendar, base).map(open => `${open.step}:${open.day}`));
     let opened = 0;
     let roomHeld = 0;
+    let movedDays = 0;
     let clear = 0;
+    let yields = 0;
     for (let bankrupt = entryDay + 5; bankrupt < deadline.day; bankrupt++) {
       const account = employed(run, age, bankrupt);
       const first = threeDaysStart(account, calendar);
@@ -177,6 +175,11 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
       expect(during.filter(open => open.story === 'three-days').length, where).toBeGreaterThan(0);
       expect(during.filter(open => HELD.has(open.step)).map(open => open.step), where).toEqual([]);
       for (let day = first; day <= last; day++) expect(isLunchScheduled(account, world, day), where).toBe(false);
+      // 사흘 때문에 날을 옮긴 다른 이야기 카드가 열리는 날에도 점심 내기를 쉰다
+      for (const open of openings.filter(item => item.story !== 'three-days' && !plain.has(`${item.step}:${item.day}`))) {
+        movedDays++;
+        expect(isLunchScheduled(account, world, open.day), `${where} ${open.step}`).toBe(false);
+      }
       for (const open of openings.filter(item => rainy.has(item.step))) {
         expect(STORY_RAIN_DATES, `${where} ${open.step}`).toContain(calendar.dateOf(open.day));
       }
@@ -185,6 +188,15 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
         clear++;
         expect(STORY_CLEAR_DATES, `${where} ${open.step}`).toContain(calendar.dateOf(open.day));
       }
+      // 「돌아온 사람」이 한 주 밀려 마지막 카페가 12-05가 된 판만 아버지의 전화가 다음 거래일 같은 시각으로 간다(0편 5절)
+      if (age === 45) {
+        const find = (step: string) => openings.find(open => open.step === step)!;
+        const yielded = calendar.dateOf(find('returned-again-45').day) === '2042-12-05';
+        if (yielded) yields++;
+        const call = find('passbook-father-call');
+        expect([calendar.dateOf(call.day), call.minute], where).toEqual([yielded ? '2042-12-08' : '2042-12-05', 20 * 60 + 10]);
+        expect(calendar.dateOf(find('passbook-parcel').day), where).toBe('2042-12-02');
+      }
       // 새 이야기의 첫 카드는 사흘 밖에서도 하루 한 편이다(사흘이 민 날짜까지 센다)
       const starts = new Map<number, Set<string>>();
       for (const open of openings) {
@@ -192,8 +204,7 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
         starts.set(open.day, new Set([...starts.get(open.day) ?? [], open.story]));
       }
       for (const [day, list] of starts) {
-        const key = `${age}:${calendar.dateOf(day).slice(5)}:${[...list].sort()}`;
-        if (!KNOWN_CLASHES.has(key)) expect(list.size, `${where} ${key}`).toBeLessThanOrEqual(1);
+        expect(list.size, `${where} ${calendar.dateOf(day)} ${[...list].sort()}`).toBeLessThanOrEqual(1);
       }
       if (!room) continue;
       // 초대 날에 사흘이 진행 중이면 초대가 뜨지 않고, 그 판은 05-18~05-29에도 점심 내기를 쉬지 않는다
@@ -208,6 +219,8 @@ describe.each(THREE_DAYS_SEEDS)('사흘이 열린 판 %s', seed => {
     }
     expect(opened).toBeGreaterThan(0);
     expect(clear > 0, `${age}세 R5c`).toBe(age === 35);
+    expect(yields > 0, `${age}세 아버지의 전화`).toBe(age === 45);
+    if (age !== 29) expect(movedDays).toBeGreaterThan(0);
     if (room) expect(roomHeld).toBe(THREE_DAYS_SPAN);
   });
 

@@ -2,7 +2,8 @@ import { validHourlyRecord } from './hourlyJobReceipt.ts';
 import { initializeRecovery, validRecoveryState } from './recovery.ts';
 import { isRecoveryLifeMarket, nextLifeMarket, sameMarket } from '../data/lifeMarkets.ts';
 import { RECOVERY } from '../data/recovery.ts';
-import { wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
+import { wardrobeOutfitItem, wardrobeResaleValue, wardrobeShopItem, type WardrobeShopItemId } from '../data/wardrobeShop.ts';
+import { THREE_DAYS_OUTFIT_CARD } from './threeDays.ts';
 import { chapterDeadline, type LifeFact } from './chapterLife.ts';
 import { TIME } from '../data/time.ts';
 import { canWearWardrobe, isStoredCharacterAppearance, isWardrobe, restoreWardrobe, type StoredCharacterAppearance, type Wardrobe } from '../data/characterAppearance.ts';
@@ -124,6 +125,13 @@ function ledgerEntry(e: unknown) {
     const item = wardrobeShopItem(e.wardrobeItem);
     return !!item && e.amount === -item.price && e.note === item.label;
   }
+  if (e.card === THREE_DAYS_OUTFIT_CARD) {
+    // 사흘의 옷 길. 판 값으로 팔고 같은 값으로 되산다
+    const item = wardrobeOutfitItem(e.wardrobeItem);
+    const value = item && wardrobeResaleValue(item);
+    return e.kind === 'card' && !!item && Object.keys(e).length === 7 &&
+      (e.amount === value ? e.note === `${item.label} 판매` : e.amount === -value! && e.note === `${item.label} 되사기`);
+  }
   return typeof e.kind === 'string' && e.wardrobeItem === undefined &&
     ['buy', 'sell', 'living', 'salary', 'rent', 'card', 'fork', 'reset', 'gift', 'lottery', 'borrow', 'repay', 'interest', 'race', 'designatedDrive', 'severance', 'bonus'].includes(e.kind) &&
     integer(e.amount) && (e.stock === undefined || named(e.stock)) && (e.qty === undefined || count(e.qty)) &&
@@ -190,6 +198,12 @@ function achievementState(v: unknown) {
     Array.isArray(item.issuedStages) && item.issuedStages.every(named));
 }
 
+function validOutfitSale(v: unknown, startDay: number, today: number) {
+  if (!object(v) || Object.keys(v).length !== 3 || !count(v.day) || v.day < startDay || v.day > today) return false;
+  const item = wardrobeOutfitItem(v.item);
+  return !!item && v.value === wardrobeResaleValue(item);
+}
+
 function validAccount(v: unknown, market: ChapterMarket): v is Account {
   if (!object(v) || v.version !== 1 || v.seed !== market.seed || !count(v.startDay) ||
     !time(v.at, TIME.wakeMinute - 1) || !object(v.at) || !count(v.at.day) || v.at.day < v.startDay ||
@@ -227,6 +241,7 @@ function validAccount(v: unknown, market: ChapterMarket): v is Account {
       (c.missed === undefined || typeof c.missed === 'boolean')) &&
     (v.lunchBets === undefined || (Array.isArray(v.lunchBets) && v.lunchBets.every(validLunchBet))) &&
     (v.dawnShift === undefined || (count(v.dawnShift) && v.dawnShift >= v.startDay && v.dawnShift <= v.at.day)) &&
+    (v.outfitSale === undefined || validOutfitSale(v.outfitSale, v.startDay, v.at.day)) &&
     (v.forks === undefined || (Array.isArray(v.forks) && v.forks.every(f => object(f) && named(f.id) && count(f.day) &&
       typeof f.pending === 'boolean' && (f.choice === undefined || f.choice === 'yes' || f.choice === 'no') &&
       (f.askAfter === undefined || integer(f.askAfter)))));
@@ -273,6 +288,35 @@ function validOwnedWardrobe(value: unknown, age: number): value is readonly Ward
   });
 }
 
+/**
+ * 이번 장의 옷 사건(상점 구매, 사흘의 옷 길 판매·되사기)을 옷마다 차례로 따라가 지금 옷장과 맞춘다.
+ * 구매·되사기는 얻고 판매는 내놓는다. 첫 사건이 판매면 장을 시작할 때 갖고 있던 옷이다.
+ * 판매와 되사기는 중고로 올린 옷(`outfitSale`)에 한 번씩이고, 되사기는 판매 뒤에만 온다.
+ */
+function validWardrobeHistory(owned: readonly WardrobeShopItemId[], account: Account) {
+  const events = new Map<WardrobeShopItemId, ('buy' | 'sell' | 'rebuy')[]>();
+  for (const entry of account.ledger) {
+    if (entry.kind !== 'wardrobePurchase' && entry.card !== THREE_DAYS_OUTFIT_CARD) continue;
+    if (!entry.wardrobeItem) return false;
+    const kind = entry.kind === 'wardrobePurchase' ? 'buy' : entry.amount > 0 ? 'sell' : 'rebuy';
+    if (kind !== 'buy' && entry.wardrobeItem !== account.outfitSale?.item) return false;
+    events.set(entry.wardrobeItem, [...events.get(entry.wardrobeItem) ?? [], kind]);
+  }
+  for (const [item, list] of events) {
+    const sold = list.indexOf('sell');
+    const rebought = list.indexOf('rebuy');
+    if (sold !== list.lastIndexOf('sell') || rebought !== list.lastIndexOf('rebuy') ||
+      (rebought >= 0 && rebought < sold) || (rebought >= 0 && sold < 0)) return false;
+    let has = list[0] === 'sell';
+    for (const kind of list) {
+      if (kind === 'sell' ? !has : has) return false;
+      has = kind !== 'sell';
+    }
+    if (has !== owned.includes(item)) return false;
+  }
+  return true;
+}
+
 /** DB 경계에서 장 순서, 선택 비용과 시작금, 대기 중인 정산 계좌도 함께 대조한다. */
 export function isChapterProgress(v: unknown): v is ChapterProgress {
   if (!object(v) || v.version !== 1 || !named(v.runId) || !count(v.revision) || !count(v.chapter) ||
@@ -282,10 +326,7 @@ export function isChapterProgress(v: unknown): v is ChapterProgress {
     (v.wardrobe !== undefined && (!isWardrobe(v.wardrobe) || !canWearWardrobe(v.wardrobe, v.ownedWardrobe))) ||
     !validAccount(v.account, v.market) || !Array.isArray(v.history) ||
     v.chapter !== v.history.length + 1) return false;
-  const owned = v.ownedWardrobe ?? [];
-  const purchases = v.account.ledger.filter(entry => entry.kind === 'wardrobePurchase');
-  if (purchases.some(entry => !entry.wardrobeItem || !owned.includes(entry.wardrobeItem)) ||
-    new Set(purchases.map(entry => entry.wardrobeItem)).size !== purchases.length) return false;
+  if (!validWardrobeHistory(v.ownedWardrobe ?? [], v.account)) return false;
   const life = v.facts !== undefined;
   if (life && (!Array.isArray(v.facts) || !v.facts.every(f => object(f) && named(f.id) && named(f.storyId) &&
     named(f.text) && date(f.date) && (f.personId === undefined || named(f.personId)) && count(f.age) && count(f.chapter) &&

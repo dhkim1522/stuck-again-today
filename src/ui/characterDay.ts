@@ -1,6 +1,6 @@
 import { STRONG_MOOD_PNL, type CharacterMood } from '../data/characterAppearance.ts';
 import { FIRST_CHAPTER } from '../data/firstChapter.ts';
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { TIME } from '../data/time.ts';
 import { isEmployed } from '../engine/employment.ts';
 import type { GameTime } from '../engine/clock.ts';
@@ -29,7 +29,7 @@ export function characterDay(account: Account, world: GameWorld, t: GameTime) {
 
   const choice = account.cards.slice().reverse().find(c => !c.pending && !c.missed &&
     (c.chosenDay ?? c.day) === t.day && (c.chosenDay !== undefined || c.minute <= t.minute));
-  const card = LIFE_CARDS.find(c => c.id === choice?.card);
+  const card = choice && lifeCardById(choice.card);
   const lifeLine = choice && card
     ? (choice.choice === undefined ? cardText(choice, id => STOCK_BY_ID.get(id)?.name ?? id).text : card.choices?.[choice.choice]?.after)
     : undefined;

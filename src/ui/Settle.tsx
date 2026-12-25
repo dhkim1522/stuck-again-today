@@ -5,7 +5,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DELISTING_LEDGER_LABEL } from '../data/delistingCopy.ts';
 import { RECOVERY_COPY } from '../data/recoveryCopy.ts';
-import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT, LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_ID, COWORKER_DINNER_SETTLEMENT } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { formatMinute, type GameTime } from '../engine/clock.ts';
 import type { DayRecord } from '../engine/player.ts';
 import { chapterEdition } from '../edition.ts';
@@ -29,6 +30,12 @@ import { TIME } from '../data/time.ts';
 import { RecoverySettlement, recoverySettlementNotice } from './RecoverySettlement.tsx';
 import { ActionButton, ActionRow, Panel, PanelHeader, StatusBadge } from './UiChrome.tsx';
 import './lifeContinuity.css';
+
+/** 고르지 않고 확인만 하는 생활 카드 */
+const confirmOnlyCard = (id: string | undefined) => {
+  const card = id === undefined ? undefined : lifeCardById(id);
+  return !!card && !card.choices;
+};
 
 /** 공유 카드와 같은 결산 영수증 */
 function StatementIcon({ bad }: { bad: boolean }) {
@@ -73,7 +80,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
     if (e.minute > TIME.afterClose) continue;
     // 20시 정각에는 자동 카드부터 결산하고, 플레이어가 누른 선택은 결산 뒤에 처리한다.
     if (chapterEdition && e.minute === TIME.afterClose &&
-        e.kind !== 'salary' && !(e.kind === 'card' && LIFE_CARDS.some(card => card.id === e.card && !card.choices))) continue;
+        e.kind !== 'salary' && !(e.kind === 'card' && confirmOnlyCard(e.card))) continue;
     const wardrobePurchase = chapterEdition && e.kind === 'wardrobePurchase';
     if (isFirstDay && e.minute <= MONEY.morningMinute && !wardrobePurchase) continue;
     if (e.kind === 'salary') {
@@ -100,7 +107,7 @@ export function SettleModal({ game, t, rec, covered, onReview, onClose }: {
       });
       continue;
     }
-    const card = LIFE_CARDS.find((x) => x.id === c.card);
+    const card = lifeCardById(c.card);
     if (card) events.push({ tag: '생활', kind: 'life', text: card.title.replaceAll('{stock}', c.stock ? stockOf(c.stock).name : '') });
   }
 

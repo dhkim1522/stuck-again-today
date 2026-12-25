@@ -3,12 +3,14 @@ import { NEW_LIFE_CARDS } from './newLifeStoryCopy.ts';
 import { REUNION_STORY, ROMANCE_CARDS, RUNNING_STORY } from './romanceStoryCopy.ts';
 import { SHAREHOLDER_CARDS, SHAREHOLDER_STORY } from './shareholderStory.ts';
 import type { WeekendPlace } from './weekend.ts';
+import type { StoryCond } from '../engine/storyConditions.ts';
+import { STORY_CARDS, type StoryId } from './stories/index.ts';
 
-type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
+export type Start = { afterStart: number } | { date: string } | { payday: 'first' | 'last' } | { beforeDeadline: number } |
   { weekendAfter: string } | { beforeWeekend: string } | { afterWeekend: string } | { fixed: string; end: string };
 type ResultKind = 'choice' | 'activity' | 'result';
 
-interface BundleAction {
+export interface BundleAction {
   label: string;
   fact: string;
   kind?: ResultKind;
@@ -17,12 +19,24 @@ interface BundleAction {
   selected?: string;
   requires?: readonly string[];
   place?: WeekendPlace;
+  /** 새 이야기(life-v3) 카드에서만 읽는다. 맞지 않으면 버튼을 숨긴다. */
+  when?: StoryCond;
 }
 
-interface BundleCard {
+/** 기록에 따라 바뀌는 문장. 맞는 것을 위에서부터 모두 겹친다. */
+export interface StoryVariant {
+  when: StoryCond;
+  title?: string;
+  text?: string;
+  missed?: string;
+  hide?: readonly string[];
+  choices?: Readonly<Record<string, { label?: string; fact?: string }>>;
+}
+
+export interface BundleCard {
   age: number;
   story: 'household' | 'family-care' | 'coworker-dinner' | 'neighbor' | 'photo-walk' | 'home-lease' |
-    typeof SHAREHOLDER_STORY | typeof RUNNING_STORY | typeof REUNION_STORY;
+    typeof SHAREHOLDER_STORY | typeof RUNNING_STORY | typeof REUNION_STORY | StoryId;
   person?: string;
   start: Start;
   minute: number;
@@ -42,6 +56,15 @@ interface BundleCard {
   weekend?: true;
   missed?: string;
   warning?: string;
+  /** 아래는 새 이야기(life-v3) 카드에서만 읽는다. */
+  when?: StoryCond;
+  variants?: readonly StoryVariant[];
+  /** 창이 열릴 때 남기는 숨은 기록. 같은 앞부분(`:` 앞)이 없을 때 처음 맞는 것 하나만 남긴다. */
+  marks?: readonly { fact: string; when?: StoryCond }[];
+  /** 나이가 다른 카드가 같은 기록 ID를 쓸 때의 앞부분. 없으면 카드 키를 쓴다. */
+  factStep?: string;
+  /** 앞 카드에 답한 바로 뒤에 뜨는 카드. 다른 카드보다 먼저 보인다. */
+  chained?: true;
 }
 
 export const FAMILY_VISIT = 'family-hospital-visit:accompany';
@@ -56,6 +79,7 @@ export const BUNDLE_CARDS = {
   ...NEW_LIFE_CARDS,
   ...SHAREHOLDER_CARDS,
   ...ROMANCE_CARDS,
+  ...STORY_CARDS,
   'household-first-pay': {
     age: 29, story: 'household', start: { payday: 'first' }, minute: 19 * 60, days: 4,
     title: '첫 월급과 월세',

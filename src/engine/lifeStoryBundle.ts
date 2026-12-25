@@ -4,6 +4,7 @@ import {
 import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { LEGACY_REUNION_RELATIONSHIP_START, REUNION_RELATIONSHIP } from '../data/romanceStoryCopy.ts';
+import { STORY_CARD_VARIANTS, STORY_CARDS, STORY_HIDDEN_CHOICES } from '../data/stories/index.ts';
 import { TIME } from '../data/time.ts';
 import type { LifeFact } from './chapterLife.ts';
 import { addFlow, type Account } from './account/state.ts';
@@ -15,6 +16,7 @@ import { specialDaysOf } from './conditions.ts';
 import { CURRENT_LIFE_STORY_SET, type LifeStorySet } from './lifeVerification.ts';
 import { canStartRelationship, isRomanceBundle, isRomanceFollowUp } from './romanceRelationships.ts';
 import { shareholderEligible } from './shareholderStory.ts';
+import { isNewStoryMarket, matchesStory } from './storyConditions.ts';
 
 export type BundleStep = keyof typeof BUNDLE_CARDS;
 export type BundleChoice = {
@@ -61,8 +63,18 @@ export function isBundleChoice(step: BundleStep, value: unknown): value is Bundl
   return typeof value === 'string' && Object.hasOwn(BUNDLE_CARD_LIST[step].choices, value);
 }
 
+/** 새 이야기(`src/data/stories/`)의 카드인지. 이 카드는 life-v3 시장으로 시작한 판에만 열린다. */
+export function isStoryStep(step: string): boolean {
+  return Object.hasOwn(STORY_CARDS, step);
+}
+
+/** 기록 ID의 앞부분. 나이가 다른 같은 장면은 카드 키가 달라도 같은 앞부분을 쓴다. */
+export function bundleFactStep(step: BundleStep): string {
+  return BUNDLE_CARD_LIST[step].factStep ?? step;
+}
+
 export function bundleFactId(step: BundleStep, outcome: BundleChoice | 'missed'): string {
-  return `${step}:${outcome}`;
+  return `${bundleFactStep(step)}:${outcome}`;
 }
 
 function bundleStart(start: Exclude<BundleCard['start'], { weekendAfter: string } | { beforeWeekend: string } |
@@ -130,35 +142,143 @@ export function attendedCoworkerDinner(account: Pick<Account, 'startDay' | 'card
     card.choice === 0 && !card.missed && !card.pending);
 }
 
-export function bundleWindows(
-  age: number, account: Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger' | 'employment' | 'retired'> & Partial<Pick<Account, 'at'>>, deadline: GameTime, ids: readonly string[], calendar: Calendar,
-  storySet: LifeStorySet = CURRENT_LIFE_STORY_SET,
+type BundleAccount = Pick<Account, 'startDay' | 'cards' | 'forks' | 'holdings' | 'ledger' | 'employment' | 'retired'> &
+  Partial<Pick<Account, 'at'>>;
+
+/** 조건 판정에 쓰는 기록. 저장된 기록에 소개팅 관계처럼 여러 기록으로 정해지는 값을 더한다. */
+function storyContext(ids: readonly string[]): string[] {
+  return [...ids, `@blind-date:${blindDateRelationship(ids)}`];
+}
+
+function storyCard(
+  step: string, card: BundleCard, context: readonly string[],
+): { card: BundleCard; hidden: readonly string[] } {
+  const variants = [...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []]
+    .filter(variant => matchesStory(variant.when, context));
+  if (!variants.length) return { card, hidden: [] };
+  const choices: Record<string, BundleAction> = { ...card.choices };
+  for (const variant of variants) {
+    for (const [choice, copy] of Object.entries(variant.choices ?? {})) {
+      if (choices[choice]) choices[choice] = { ...choices[choice], ...copy };
+    }
+  }
+  const merged = variants.reduce<BundleCard>((next, variant) => ({
+    ...next,
+    ...(variant.title !== undefined && { title: variant.title }),
+    ...(variant.text !== undefined && { text: variant.text }),
+    ...(variant.missed !== undefined && { missed: variant.missed }),
+  }), { ...card, choices });
+  return { card: merged, hidden: variants.flatMap(variant => variant.hide ?? []) };
+}
+
+function windowsFor(
+  age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  storySet: LifeStorySet, newStories: boolean, at: GameTime | undefined,
 ): BundleWindow[] {
-  return steps.flatMap(step => {
+  const context = newStories ? storyContext(ids) : ids;
+  const windows: BundleWindow[] = [];
+  for (const step of steps) {
     const original = BUNDLE_CARD_LIST[step];
+    const isStory = isStoryStep(step);
+    if (isStory && (!newStories || original.when && !matchesStory(original.when, context))) continue;
     let card = original;
+    const factStep = bundleFactStep(step);
     if (card.age !== age || (storySet < 5 && isRomanceFollowUp(step)) || card.requires && !card.requires.some(id => ids.includes(id)) ||
         card.excludes?.some(id => ids.includes(id)) || card.dinner && !attendedCoworkerDinner(account) ||
-        ids.some(id => id.startsWith(step + ':'))) return [];
+        ids.some(id => id.startsWith(factStep + ':'))) continue;
     const timing = bundleTiming(step, card, account.startDay, deadline, calendar, step === REUNION_RELATIONSHIP && storySet < 5);
-    if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) return [];
+    if (timing.from.day < account.startDay || compareTime(timing.from, timing.until) >= 0) continue;
     const salaryDay = 'payday' in original.start;
     const hasSalary = !salaryDay || !account.at || account.at.day < timing.from.day ||
       account.ledger.some(entry => entry.kind === 'salary' && entry.day === timing.from.day);
     const workStory = isEmployed(account) && hasSalary;
-    if (salaryDay && !workStory && !PERSONAL_LATE_LIFE_CARDS[step]) return [];
+    if (salaryDay && !workStory && !PERSONAL_LATE_LIFE_CARDS[step]) continue;
     if (age === 55 && !workStory && PERSONAL_LATE_LIFE_CARDS[step]) {
       card = { ...original, ...PERSONAL_LATE_LIFE_CARDS[step] };
     }
+    let hidden: readonly string[] = [];
+    if (newStories) ({ card, hidden } = storyCard(step, card, context));
     const choices = Object.keys(card.choices).filter((choice): choice is BundleChoice => {
       const action = card.choices[choice]!;
       return (!action.requires || action.requires.some(id => ids.includes(id))) &&
+        (!newStories || !hidden.includes(choice) && matchesStory(action.when, context)) &&
         !(choice === 'no' && timing.weekendDate && isRomanceBundle(card.story)) &&
         (choice !== 'dating' || canStartRelationship(card.story, ids, blindDateRelationship(ids) === 'dating'));
     });
-    return [{ step, card, ...timing, choices,
-      ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }) }];
-  });
+    windows.push({ step, card, ...timing, choices,
+      ...(step === 'shareholder-reservation' && { canReserve: shareholderEligible(account, calendar) }) });
+  }
+  if (!newStories) return windows;
+  const hidden = hiddenStoryChoices(windows.filter(window => isStoryStep(window.step)), context, at);
+  return hidden.length ? windows.map(window => isStoryStep(window.step) ? window
+    : { ...window, choices: window.choices.filter(choice => !hidden.includes(choice)) }) : windows;
+}
+
+/** 이야기 도중 다른 카드에서 숨길 선택지. 그 이야기의 카드가 하나라도 아직 닫히지 않았을 때만 숨긴다. */
+function hiddenStoryChoices(story: readonly BundleWindow[], context: readonly string[], at: GameTime | undefined): string[] {
+  return STORY_HIDDEN_CHOICES.filter(rule => matchesStory(rule.when, context) &&
+    story.some(window => window.card.story === rule.story && (!at || compareTime(at, window.until) < 0)))
+    .map(rule => rule.choice);
+}
+
+export type StoryAutoFact = { id: string; text: string; day: number; window: BundleWindow };
+
+/**
+ * 새 이야기 카드가 시각만으로 남기는 기록: 창이 열릴 때의 숨은 값(`marks`)과 기한이 지난 카드의 `:missed`.
+ * 클라이언트와 서버 재생이 같은 시각으로 부르면 같은 목록을 돌려준다. 이미 있는 기록은 다시 만들지 않는다.
+ */
+export function storyAutoFacts(
+  age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  at: GameTime | undefined = account.at,
+): StoryAutoFact[] {
+  if (!at || !isNewStoryMarket(calendar)) return [];
+  const known = [...ids];
+  const added: StoryAutoFact[] = [];
+  for (let round = 0; round < 32; round++) {
+    const context = storyContext(known);
+    const next: StoryAutoFact[] = [];
+    for (const window of windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)) {
+      if (!isStoryStep(window.step)) continue;
+      if (compareTime(at, window.from) >= 0) {
+        for (const mark of window.card.marks ?? []) {
+          const prefix = mark.fact.slice(0, mark.fact.indexOf(':') + 1);
+          if (known.some(id => id.startsWith(prefix)) || next.some(fact => fact.id.startsWith(prefix))) continue;
+          if (matchesStory(mark.when, context)) next.push({ id: mark.fact, text: '', day: window.from.day, window });
+        }
+      }
+      if (compareTime(at, window.until) >= 0) {
+        next.push({ id: bundleFactId(window.step, 'missed'), text: window.card.missed ?? '', day: window.until.day, window });
+      }
+    }
+    if (!next.length) break;
+    for (const fact of next) {
+      if (known.includes(fact.id)) continue;
+      known.push(fact.id);
+      added.push(fact);
+    }
+  }
+  return added;
+}
+
+export function bundleWindows(
+  age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  storySet: LifeStorySet = CURRENT_LIFE_STORY_SET, at: GameTime | undefined = account.at,
+): BundleWindow[] {
+  if (!isNewStoryMarket(calendar)) return windowsFor(age, account, deadline, ids, calendar, storySet, false, at);
+  const known = [...ids, ...storyAutoFacts(age, account, deadline, ids, calendar, at).map(fact => fact.id)];
+  return windowsFor(age, account, deadline, known, calendar, storySet, true, at);
+}
+
+/** 소개팅 창처럼 묶음 카드 밖의 선택지에도 같은 숨김을 적용한다. */
+export function storyHidesChoice(
+  choice: string, age: number, account: BundleAccount, deadline: GameTime, ids: readonly string[], calendar: Calendar,
+  at: GameTime | undefined = account.at,
+): boolean {
+  if (!isNewStoryMarket(calendar) || !STORY_HIDDEN_CHOICES.some(rule => rule.choice === choice)) return false;
+  const known = [...ids, ...storyAutoFacts(age, account, deadline, ids, calendar, at).map(fact => fact.id)];
+  const story = windowsFor(age, account, deadline, known, calendar, CURRENT_LIFE_STORY_SET, true, at)
+    .filter(window => isStoryStep(window.step));
+  return hiddenStoryChoices(story, storyContext(known), at).includes(choice);
 }
 
 export function bundleActive(window: BundleWindow, at: GameTime): boolean {
@@ -179,7 +299,7 @@ export function resolveBundleChoice(
   if ((!window.weekendDate && to.day !== at.day) || compareTime(to, deadline) >= 0) return;
   const id = bundleFactId(window.step, choice);
   const cost = moves ? leaseMoveTerms.cost : action.cost ?? 0;
-  return { id, ...(action.selected && { selectionId: `${window.step}-selection:${choice}` }), minutes, to, action, cost, moves };
+  return { id, ...(action.selected && { selectionId: `${bundleFactStep(window.step)}-selection:${choice}` }), minutes, to, action, cost, moves };
 }
 
 /** Applies the same cash and housing rules to the client draft and verified replay. */
@@ -194,8 +314,9 @@ export function applyBundleEffect(account: Account, step: BundleStep, decision: 
   return true;
 }
 
+/** 새 이야기 카드의 놓침은 `storyAutoFacts`가 맡는다. */
 export function missedBundleWindows(windows: readonly BundleWindow[], at: GameTime) {
-  return windows.flatMap(window => window.card.missed && compareTime(at, window.until) >= 0
+  return windows.flatMap(window => window.card.missed && !isStoryStep(window.step) && compareTime(at, window.until) >= 0
     ? [{ window, id: bundleFactId(window.step, 'missed'), at: window.until, text: window.card.missed }]
     : []);
 }

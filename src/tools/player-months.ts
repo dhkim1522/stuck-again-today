@@ -1,6 +1,6 @@
 // 검증 도구: 주식을 하지 않는 플레이어와 새싹바이오에 몰빵한 플레이어의 몇 달.
 //   npx tsx src/tools/player-months.ts [시작 날짜] [거래일 수]
-import { LIFE_CARDS } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { createEventSource } from '../engine/events.ts';
 import { buy, chooseCard, maxBuy, newAccount, pendingCards, sync, type GameWorld } from '../engine/player.ts';
 import { World } from '../engine/world.ts';
@@ -30,7 +30,7 @@ for (const [m, r] of byMonth) {
 console.log(`  남은 현금 ${won(quiet.cash)} (시작 5,000,000원)`);
 console.log(`  생활 카드 ${quiet.cards.length}장:`);
 for (const c of quiet.cards) {
-  const card = LIFE_CARDS.find((x) => x.id === c.card)!;
+  const card = lifeCardById(c.card)!;
   const money = card.choices ? `${card.choices[c.choice ?? 0]!.label}` : won(card.cash!);
   console.log(`    ${world.calendar.dateOf(c.day)} ${String(Math.floor(c.minute / 60)).padStart(2, '0')}:${String(c.minute % 60).padStart(2, '0')}  ${card.title} (${money})`);
 }

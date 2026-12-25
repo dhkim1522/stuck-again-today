@@ -14,7 +14,8 @@ import type { LifeFact } from '../engine/chapterLife.ts';
 import { chapterEdition, chapterTestMode } from '../edition.ts';
 import type { CharacterAppearance, Wardrobe } from '../data/characterAppearance.ts';
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
-import { COWORKER_DINNER_ID, LIFE_CARDS } from '../data/lifeCards.ts';
+import { COWORKER_DINNER_ID } from '../data/lifeCards.ts';
+import { lifeCardById } from '../data/lifeCardCatalog.ts';
 import { MILESTONES } from '../data/milestones.ts';
 import { SIDE_JOBS } from '../data/sideJobs.ts';
 import { TIME } from '../data/time.ts';
@@ -725,7 +726,7 @@ export function commitLifeDecision(g: Game, decision: LifeDecision): ChoiceRecei
   if (decision.kind === 'card') {
     const shown = g.account.cards.find((c) => c.key === decision.key);
     if (!shown || !chooseCard(g.account, shown.key, decision.pick, from)) return;
-    const definition = LIFE_CARDS.find((c) => c.id === shown.card)!;
+    const definition = lifeCardById(shown.card)!;
     minutes = definition.choices![decision.pick].minutes ?? 0;
     if (g.firstDayPhase === 'dinner' && shown.card === COWORKER_DINNER_ID && shown.day === g.account.startDay)
       g.firstDayPhase = 'settle';

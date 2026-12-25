@@ -76,6 +76,11 @@ const enrollment = { ruleset: 'life-cash-annual-v1', marketGenerator: 'seeded-v3
 
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => {
   console.error(`[${runName}] ${signal}: 직접 띄운 Chrome과 서버를 닫는다`);
+  // 중간에 멈춰도 그때까지의 이야기와 자동 후보를 남긴다
+  try {
+    for (const age of rec.byAge.keys()) rec.writeStory(age);
+    rec.writeFindings({ monitor: monitorSummaries });
+  } catch (error) { console.error('기록 마무리 실패', error); }
   chrome?.close();
   await built?.close().catch(() => {});
   await source?.close().catch(() => {});

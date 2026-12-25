@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BLIND_DATE_RETIREMENT_MEMORIES } from '../data/blindDateCards.ts';
+import { BLIND_DATE_CARDS, BLIND_DATE_RELATIONSHIP_RECALL, BLIND_DATE_RETIREMENT_MEMORIES } from '../data/blindDateCards.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
-import { lifeMarkets } from '../data/lifeMarkets.ts';
+import { lifeMarkets, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { TIME } from '../data/time.ts';
 import { blindDateWindows } from '../engine/blindDateWindows.ts';
 import type { LifeFact } from '../engine/chapterLife.ts';
@@ -265,4 +265,47 @@ it.each([true, false])('45세 종료 뒤 실제 견적 기록이 %s이면 55세�
   expect(game.life!.facts.at(-1)?.text.includes('견적')).toBe(quoted);
   expect(blindDateAppointments(game, now(game))).toEqual([]);
   await expect(chooseBlindDateCard(game, 'retirement-reflection', true)).resolves.toBeUndefined();
+});
+
+function relationshipCard(market: (typeof lifeMarkets)[number], month?: string) {
+  const { world } = openChapterMarket(market, HOLIDAYS);
+  const game = newGame('봄', market.entryDate, world);
+  const ids = ['blind-date-weekend-yes', 'blind-date-reconnect-walk', 'blind-date-reunion-walk',
+    'blind-date-reunion-follow-up-weekend', 'blind-date-reunion-weekend-walk'];
+  const facts: LifeFact[] = ids.map(id => ({ id, kind: 'choice', chapter: 2, age: 35, date: '2032-01-31', storyId: 'blind-date', text: id }));
+  const progress = createChapterProgress('match-relationship', { age: 35, target: 0, market }, game.account);
+  playingSession(game, { ...progress, chapter: 2, facts }, vi.fn(), async (_expected, next) => ({ ok: true, progress: next }));
+  const window = blindDateWindows(35, game.account.startDay, game.life!.deadline, ids, world.calendar)
+    .find(window => window.step === 'relationship');
+  if (!window) return;
+  let day = window.from.day;
+  while (month && !world.calendar.dateOf(day).startsWith(month)) day++;
+  expect(day).toBeLessThan(window.until.day);
+  const t = { day, minute: window.from.minute };
+  game.account.at = { day, minute: TIME.wakeMinute - 1 };
+  game.account.livingPaidThrough = world.calendar.epochDayOf(day) - 1;
+  sync(game.account, world, t);
+  game.clock = { ...game.clock, game: t, real: Date.now() };
+  return { game, date: world.calendar.dateOf(day) };
+}
+
+// 새 판은 35세 재회 만남이 열 판에 한 판쯤 빠지므로 산책까지 이어지는 첫 시드를 쓴다
+function newStoryRelationshipMarket() {
+  for (let i = 1; ; i++) {
+    const market = seededLifeMarketsV3(i.toString(16).padStart(32, 'a'))[1]!;
+    if (relationshipCard(market)) return market;
+  }
+}
+
+it.each([
+  ['예전 판', lifeMarkets[1]!, BLIND_DATE_CARDS.relationship.text],
+  ['새 판', newStoryRelationshipMarket(), BLIND_DATE_RELATIONSHIP_RECALL.text],
+] as const)('35세 「앞으로도 만날까요」는 %s의 글을 지키고 겨울에만 눈 내린 산책길을 보인다', (_, market, text) => {
+  const winter = relationshipCard(market)!;
+  expect(winter.date).toMatch(/^2032-0[12]-/);
+  expect(blindDateCardDetails(winter.game, now(winter.game))).toMatchObject({ id: 'relationship', text, art: BLIND_DATE_RELATIONSHIP_RECALL.art });
+  const spring = relationshipCard(market, '2032-04')!;
+  expect(blindDateCardDetails(spring.game, now(spring.game))).toMatchObject({ id: 'relationship', text, art: BLIND_DATE_CARDS.relationship.art });
+  expect(blindDateCardDetails(spring.game, now(spring.game))?.actions.map(action => action.fact))
+    .toEqual(BLIND_DATE_CARDS.relationship.actions.map(action => action.fact));
 });

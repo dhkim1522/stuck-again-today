@@ -2,7 +2,10 @@ import offerArt from '../assets/events/lifeBlindDateOffer.jpg';
 import meetArt from '../assets/events/lifeBlindDateMeet.jpg';
 // 상대의 얼굴이 처음 나오는 그림(2.1 C1). 35세 재회는 C2가 올 때까지 이 그림을 임시로 쓴다
 import firstArt from '../assets/events/blindDateFirst.webp';
+import reunionArt from '../assets/events/blindDateReunion.webp';
 import messageArt from '../assets/events/lifeMessages.jpg';
+// 35세 주말 산책 끝에 상대가 돌아보며 묻는 눈길(2.1 C3). 눈 장면이라 겨울에만 쓴다
+import questionArt from '../assets/events/blindDateQuestion.webp';
 import houseArt from '../assets/events/lifeForkApartment.webp';
 import parkArt from '../assets/weekend/park.png';
 import type { BlindDateChoice, BlindDateHousingMemory, BlindDateStep } from '../engine/blindDateWindows.ts';
@@ -173,7 +176,7 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
   reunion: {
     title: '오랜만에 차 한 잔',
     text: '다시 차를 마시기로 한 저녁이다. 약속 장소는 예전에 갔던 카페다.',
-    art: firstArt,
+    art: reunionArt,
     actions: [
       { ...tea, fact: '예전에 소개로 만났던 사람과 오랜만에 차를 마셨다.', after: '오래 지나 다시 마주 앉았다. 메뉴판은 그대로였다.' },
       { ...walk, fact: '예전에 소개로 만났던 사람과 오랜만에 동네를 걸었다.', after: '오래 지나 다시 만난 사람과 나란히 동네를 걸었다.' },
@@ -275,6 +278,13 @@ export const BLIND_DATE_CARDS: Record<BlindDateCardId, StoryCard> = {
     ],
   },
 };
+
+/** 35세 「앞으로도 만날까요」는 산책한 주말 다음 월요일 아침에 뜬다. 새 판(life-v3)은 주말을 떠올리는 글로 보이고, 그림은 보는 날이 겨울일 때만 그 산책길로 바꾼다. */
+export const BLIND_DATE_RELATIONSHIP_RECALL = {
+  text: '주말 산책 끝에 그 사람이 물었다. 앞으로 어떻게 만나고 싶으냐고. 아직 답을 하지 못했다.',
+  art: questionArt,
+  season: 'winter',
+} as const;
 
 export const BLIND_DATE_SOLO_HOUSING: StoryCard = {
   title: '앞으로 지낼 집',

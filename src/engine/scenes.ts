@@ -17,6 +17,7 @@ function matches(r: SceneRule, c: TodayConditions, v: SceneVariants, moment?: st
   if (r.place !== c.place) return false;
   if (r.moment && (!moment || !(r.moment as string[]).includes(moment))) return false;
   if (r.variant && r.variant !== variantOf(c.place, v)) return false;
+  if (r.baseOnly && variantOf(c.place, v)) return false;
   if (r.minutes && !r.minutes.some(([from, to]) => c.minute >= from && c.minute < to)) return false;
   if (r.timeOfDay && !r.timeOfDay.includes(c.timeOfDay)) return false;
   if (r.season && !r.season.includes(c.season)) return false;

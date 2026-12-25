@@ -25,12 +25,14 @@ export interface SceneRule {
    * 판을 고른 사람에게는 이 줄이 붙은 장면이 먼저 나온다. 그 판의 그림이 아직 없으면 기본 장면이 나온다
    */
   variant?: string;
+  /** 갈림길로 바뀐 판이 아닐 때만 (그림이 기본 판의 방이라 투룸으로 이사했으면 평소 장면이 나온다) */
+  baseOnly?: true;
   /**
    * 가까이 잡은 특별 장면의 때 (src/ui/moments.ts): 'upperDay' 상한가 날, 'bigLoss' 크게 물린 날(-7%), 'bigWin' 대박 날(+7%), 'payday' 월급날,
-   * 'marginCall' 신용으로 산 주식이 아침에 강제로 팔린 날(반대매매).
+   * 'marginCall' 신용으로 산 주식이 아침에 강제로 팔린 날(반대매매), 'bankrupt' 파산이 정해진 밤, 'rebuy' 빚을 갚고 처음 다시 산 뒤의 아침.
    * 겹치면 그 순서가 먼저이고, 같은 특별 장면은 7거래일 안에 다시 나오지 않는다. 장소는 퇴근길·밤의 집을 권한다
    */
-  moment?: ('upperDay' | 'bigLoss' | 'bigWin' | 'payday' | 'marginCall')[];
+  moment?: ('bankrupt' | 'upperDay' | 'bigLoss' | 'bigWin' | 'rebuy' | 'payday' | 'marginCall')[];
   /**
    * (지금은 쓰지 않음: 폰 모드 버튼을 2026-11-14에 없앴다. 다시 쓸 때를 위해 값은 둔다)
    * 폰 모드의 작은 장면 창(맨 위 80px)에 보일 높이. 장면(화면 높이 844px)을 위로 얼마나 올리나(px, 음수).
@@ -57,6 +59,9 @@ export const CARD_DEFAULT: [number, number] = [14, 198];
 export const CARD_CAR: [number, number] = [14, 92];
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
+/** 집에 있는 낮의 시각 (해 질 때까지) */
+const DAY_HOME: [number, number][] = [[h(7, 30), h(18, 30)]];
+const DAY_HOME_WINTER: [number, number][] = [[h(7, 30), h(17, 30)]];
 
 export const SCENES: SceneRule[] = [
   // 가까이 잡은 특별 장면 (V2-4, 1인칭, docs/pixel/scene-special.js). 때(moment)는 src/ui/moments.ts가 정한다.
@@ -70,9 +75,27 @@ export const SCENES: SceneRule[] = [
   // 대박 날(+7%)과 상한가 날의 집은 같은 치킨 그림이다
   { scene: 'specialJackpot', place: 'home', moment: ['bigWin', 'upperDay'], card: [0, 82], cardCap: '치킨 시킨 밤' },
   { scene: 'specialMarginCall', place: 'home', moment: ['marginCall'], card: [14, 196], cardCap: '컵라면 저녁' },
+  // 재기 기록(src/engine/recovery.ts)의 파산한 밤과 처음 다시 산 뒤의 아침. 원룸 책상(homeNight와 같은 방)이라 투룸에서는 평소 장면이다.
+  // 파산한 밤은 놓치지 않게 비·눈 오는 밤에도 나오고 창에 날씨만 덧그린다. 다시 산 아침은 햇빛 그림이라 맑거나 흐린 아침까지 미룬다
+  { scene: 'specialBankrupt', place: 'home', moment: ['bankrupt'], baseOnly: true },
+  { scene: 'specialBankruptRain', place: 'home', moment: ['bankrupt'], weather: ['rain'], baseOnly: true },
+  { scene: 'specialBankruptSnow', place: 'home', moment: ['bankrupt'], weather: ['snow'], baseOnly: true },
+  { scene: 'specialRebuy', place: 'home', moment: ['rebuy'], minutes: [[h(7), h(7, 30)]], weather: ['clear', 'cloudy'], baseOnly: true },
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
+  // 비 오는 아침 (2.1, 원화 wakeMorningRain·wakeMorningTwoRain): 햇살·노을 없이 흐린 빛에 젖은 창. 계절 판(…RainSpring 등)이 없는 가을·겨울 비도 이 줄이 맑은 아침 방을 이긴다
+  { scene: 'wakeMorningRain', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['rain'], focus: -536 },
+  // 집에 있는 낮 (2.1, 원화 homeDay·homeDayCloudy): 무직이거나 은퇴해 평일 낮에도 집이면 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30) 낮 방, 그 뒤는 밤 방이다.
+  // 맑으면 해 드는 방, 흐림·비·눈은 흐린 방(비·눈은 창 안에 날씨를 덧그린다). 시각·계절·날씨 세 조건이라 밤의 계절·날씨 판(조건 하나~둘)을 이긴다
+  { scene: 'homeDay', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['clear'], focus: -456 },
+  { scene: 'homeDay', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['clear'], focus: -456 },
+  { scene: 'homeDayCloudy', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['cloudy'], focus: -456 },
+  { scene: 'homeDayCloudy', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['cloudy'], focus: -456 },
+  { scene: 'homeDayRain', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['rain'], focus: -456 },
+  { scene: 'homeDayRain', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['rain'], focus: -456 },
+  { scene: 'homeDaySnow', place: 'home', minutes: DAY_HOME, season: ['spring', 'summer', 'autumn'], weather: ['snow'], focus: -456 },
+  { scene: 'homeDaySnow', place: 'home', minutes: DAY_HOME_WINTER, season: ['winter'], weather: ['snow'], focus: -456 },
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
   { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },
@@ -94,7 +117,7 @@ export const SCENES: SceneRule[] = [
   { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], weather: ['rain'], focus: -536 },
   { scene: 'wakeMorningAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], special: ['ginkgo'], focus: -536 },
   // 은행잎 철이 지난 가을의 비 오는 아침 (2026-12-25): 따로 그린 판이 없어 같은 판을 쓴다. 이 줄이 없으면 비가 와도 맑은 창이 나왔다.
-  // 은행잎 줄과 조건 수가 같아 위의 은행잎 줄이 먼저 이긴다. 제품 배경은 한 장(wakeMorning)이고 이름의 Rain으로 창에 비가 내린다(src/ui/sceneRedesign.ts)
+  // 은행잎 줄과 조건 수가 같아 위의 은행잎 줄이 먼저 이긴다. 제품 배경은 비 오는 아침 방(wakeMorningRain)이고 이름의 Rain으로 창에 비가 내린다(src/ui/sceneRedesign.ts)
   { scene: 'wakeMorningRainAutumn', place: 'home', minutes: [[h(7), h(7, 30)]], season: ['autumn'], weather: ['rain'], focus: -536 },
   // 출근길
   // 1인칭 출근길 (2026-11-15, docs/pixel/scene-subway-grip.js): 막 올라탄 만원 전철 안, 손잡이를 잡고 폰을 본다. 출근길 뒤쪽 15분(07:40의 기본 장면 확인과 겹치지 않게).

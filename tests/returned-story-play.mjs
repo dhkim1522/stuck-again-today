@@ -1,8 +1,10 @@
-// node tests/returned-story-play.mjs [break|hold|cafe ...]
+// node tests/returned-story-play.mjs [break|hold|cafe|left ...]
 // 이야기 3 「돌아온 사람」을 out/chapters 빌드에서 실제로 눌러 본다(먼저 `npm run build:chapters`).
 // break: 해원 판 35세, 지금 사람이 있는데 지안을 붙잡고 해원과 헤어진 뒤 다시 만난다(「다」) → 45세 전환 컷 → 45세 모임 결혼식.
 // hold: 해원 판 35세, 모임 사람이라고 했다가 정류장에서 해원을 붙잡는다(「라」) → 45세 전환 컷.
 // cafe: 소개팅 상대 판 45세, 그 카페에서 다시 만난다 → 55세 전환 컷.
+// left: 지금 사람이 없는 판 35세, 우산을 경비실에 맡겨 달라고 한다 → 경비실의 우산.
+// 카드마다 붙은 수채화 그림(ART)이 맞는 파일이고 다 그려졌는지 캡처 전에 본다.
 // life-v3 시장의 35세·45세 저장을 심고 「이어하기」로 연다. 배속은 1, 카드마다 캡처한다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. 「지안에게 안 간다」가 한 줄인지 두 폭 모두에서 재고, 나이 전환 컷의 앞뒤 그림이 다른지 본다.
 // STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고, 성공하거나 오류가 나면 서버와 Chrome을 모두 닫는다.
@@ -13,10 +15,11 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 import { launch, sleep } from './lib/chrome.mjs';
 import { checkLayout } from './lib/ui-layout.mjs';
+import { expectCardArt } from './lib/story-art.mjs';
 
-const ROUTES = ['break', 'hold', 'cafe'];
+const ROUTES = ['break', 'hold', 'cafe', 'left'];
 const requested = process.argv.slice(2).length ? process.argv.slice(2) : ROUTES;
-assert.ok(requested.every(route => ROUTES.includes(route)), '검수 경로는 break, hold, cafe 중에서 골라야 한다.');
+assert.ok(requested.every(route => ROUTES.includes(route)), '검수 경로는 break, hold, cafe, left 중에서 골라야 한다.');
 const configuredPort = process.env.STORY_CDP_PORT;
 const requestedPort = Number(configuredPort ?? 0);
 assert.ok(configuredPort === undefined || (Number.isInteger(requestedPort) && requestedPort >= 1 && requestedPort <= 65535),
@@ -25,6 +28,12 @@ const width = Number(process.env.STORY_WIDTH ?? 390);
 assert.ok(width === 320 || width === 390, 'STORY_WIDTH는 320 또는 390이어야 한다.');
 const height = width === 320 ? 568 : 844;
 const shots = resolve('out/returned-story-ui', String(width));
+// 카드마다 붙은 그림(2.1 E1~E8). 표에 없는 카드는 예전 그림이라 보지 않는다
+const ART = {
+  'returned-contact': 'returnedNightMessage', 'returned-contact-45': 'returnedNightMessage', 'returned-seen': 'returnedTableAlert',
+  'returned-rain-ex': 'returnedRainPark', 'returned-rain-partner': 'returnedBusStop', 'returned-left': 'returnedUmbrellaLeft',
+  'returned-answer': 'returnedEmptySeat', 'returned-again': 'returnedParkAgain', 'returned-rain-ex-45': 'returnedKeyRain',
+};
 const options = '.blind-date-options';
 const controls = '.chapter-interlude-controls';
 const caption = 'document.querySelector(".chapter-interlude-copy p")?.textContent';
@@ -113,6 +122,12 @@ try {
       // 비 오는 정류장 컷 옆의 「집으로 돌아오는 저녁」은 맑은 밤 귀갓길 그림이다
       const homeward = shots35.pictures[shots35.indexOf('일하는 날과 집으로 돌아오는 저녁이 이어졌다.')];
       assert.ok(/nightClear/.test(homeward ?? ''), `귀갓길 컷 그림: ${homeward}`);
+    } else if (route === 'left') {
+      await open(url, 35, jian, '2032-11-01');
+      await choose(route, 'returned-board', '다시 붙은 모임 글', '지나간다', 'returned-board:seen');
+      await choose(route, 'returned-contact', '밤 열 시의 메시지', '답장한다', 'returned-contact:reply');
+      await choose(route, 'returned-second', '지안의 두 번째 메시지', '경비실에 부탁한다', 'returned-second:desk');
+      await choose(route, 'returned-left', '경비실의 우산', '우산을 찾아온다', 'returned-left:take');
     } else {
       await open(url, 45, april, '2042-11-03');
       await choose(route, 'returned-cafe', '그 카페의 창가', '지나간다', 'returned-cafe:seen');
@@ -202,6 +217,7 @@ async function choose(route, step, title, label, id, check) {
     scroll: ['.scene-event-content'],
   });
   await check?.();
+  await expectCardArt(chrome, title, ART[step]);
   await chrome.shot(resolve(shots, `${route}-${step}.png`));
   await tap(label, options);
   await poll(async () => (await progress()).ids.includes(id), id);

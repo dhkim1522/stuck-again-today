@@ -1,5 +1,6 @@
 // 이야기 1 「점심 내기」의 화면 카드. 규칙은 src/engine/lunchBet.ts, 문구는 src/data/stories/lunchBet.ts
-import art from '../assets/events/gukbapTalk.jpg';
+import laterArt from '../assets/events/lifeMessages.jpg';
+import offerArt from '../assets/events/lunchBetPhones.webp';
 import { STORY_HIDDEN_TEXT } from '../data/stories/index.ts';
 import {
   LUNCH_BET_COPY as COPY, LUNCH_BET_RULES as RULES, LUNCH_BET_STORY, LUNCH_CLIP_MIN_PLAYED, lunchClipFact, lunchSummaryFact,
@@ -68,7 +69,7 @@ export function lunchCardDetails(game: Game, at: GameTime): LifeStoryCardDetails
   const bet = lunchBetOn(game.account, at.day);
   if (!game.life || !bet) return;
   const { day } = bet;
-  const common = { priority: -1, art };
+  const common = { priority: -1, art: offerArt };
   if (!bet.choice && between(at, RULES.offerMinute, RULES.pickUntil)) {
     return { ...common, id: LUNCH_OFFER_STOP, from: { day, minute: RULES.offerMinute }, title: COPY.offer.title,
       text: offerText(bet, game), answerBy: { day, minute: RULES.pickUntil },
@@ -86,11 +87,11 @@ export function lunchCardDetails(game: Game, at: GameTime): LifeStoryCardDetails
     const { rank } = lunchStandings(bet.pick, prices);
     const stock = name(bet.pick.me);
     const text = rank === 1 ? COPY.mid.first(stock) : rank === 2 ? COPY.mid.second(stock) : COPY.mid.last(stock);
-    return { ...common, id: LUNCH_MID_STOP, from: two, title: COPY.mid.title, text, actions: [action('lunch-seen', COPY.mid.seen)] };
+    return { ...common, art: laterArt, id: LUNCH_MID_STOP, from: two, title: COPY.mid.title, text, actions: [action('lunch-seen', COPY.mid.seen)] };
   }
   const result = lunchResultCopy(bet, game);
   if (result && between(at, TIME.afterClose, RULES.resultUntil) && !read(game, LUNCH_RESULT_CARD, day)) {
-    return { ...common, id: LUNCH_RESULT_CARD, from: { day, minute: TIME.afterClose }, title: COPY.result.title,
+    return { ...common, art: laterArt, id: LUNCH_RESULT_CARD, from: { day, minute: TIME.afterClose }, title: COPY.result.title,
       text: result.text, actions: [action('lunch-seen', COPY.result.seen)] };
   }
 }

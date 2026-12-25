@@ -1,7 +1,7 @@
 # C1 소개팅 상대와 카페에서 처음 마주 앉다
 
 - 2026-12-25, OpenAI 내장 ImageGen(Codex 내장 이미지 생성)으로 이 프로젝트를 위해 생성했다. 예전 소개팅 그림(`src/assets/events/lifeBlindDateMeet.jpg`)을 화풍과 자리 기준으로 넣었고 외부 이미지와 상표는 쓰지 않았다. 별도 모델 버전은 도구에서 제공하지 않았다.
-- 대상은 `src/assets/events/blindDateFirst.webp`다. 29세 「같이 차 마시기」 카드와 소개팅 주말(주말 장소 `blind-date`)에 쓴다. 35세 「오랜만에 차 한 잔」은 C2가 올 때까지 이 그림을 임시로 쓴다([소개팅 카드](../../../src/data/blindDateCards.ts)). 걷기로 바꾼 약속은 예전처럼 공원 그림이다.
+- 대상은 `src/assets/events/blindDateFirst.webp`다. 29세 「같이 차 마시기」 카드와 소개팅 주말(주말 장소 `blind-date`)에 쓴다. 35세 「오랜만에 차 한 잔」은 C2가 올 때까지 이 그림을 임시로 썼고, 지금은 [C2](c2-blind-date-reunion.md)를 쓴다([소개팅 카드](../../../src/data/blindDateCards.ts)). 걷기로 바꾼 약속은 예전처럼 공원 그림이다.
 - 원본 PNG(1881×836, 후보 7)의 SHA-256은 `f7c4572a5ce2e1c67cadbf101b8f0411fead2ae8c8c79fcdd14f8341b6a38903`다. 후보 원본 파일은 저장소에 넣지 않는다.
 - 요청은 [그림별 설명서](../../game-2.0/revamp/6-art-briefs.md)의 「상대의 모습」과 C1이다.
 - 결과: 어깨에 닿는 검은 단발의 여성이 메뉴판을 반쯤 내리고 웃는다. 진주 귀걸이, 보는 쪽에서 오른쪽 눈 밑의 점, 남색 재킷과 크림색 니트가 있다. 눈 내린 창, 화병, 앞쪽의 꽃무늬 찻잔과 상대 쪽 파란 무늬 찻잔이 예전 그림과 이어진다. 주인공의 손과 글자는 없다.

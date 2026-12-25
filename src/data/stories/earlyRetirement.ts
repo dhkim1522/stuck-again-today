@@ -109,7 +109,7 @@ export const EARLY_RETIREMENT_CARDS = {
   },
   // E2. 놓치면 두고 나온 판과 같은 갈래다. 놓침 문장은 숨긴다.
   'retire-offer-meeting': {
-    ...at(55, '03-11', 15 * 60, 0, late), art: 'messages',
+    ...at(55, '03-11', 15 * 60, 0, late), art: 'retire-offer-meeting',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-notice:*'] },
     title: '인사팀의 면담',
     text: '인사팀 담당자가 신청서를 탁자에 놓는다. “권고는 아닙니다. 수주가 잡히면 상여 얘기가 있고, 안 잡히면 다음 공고는 더 박합니다.”',
@@ -120,7 +120,7 @@ export const EARLY_RETIREMENT_CARDS = {
   },
   // E3. 퇴사·이직이 잡힌 판은 신청 버튼을 숨긴다(신청해도 4월 30일 전에 회사를 떠난다).
   'retire-offer-decide': {
-    ...at(55, '03-19', 21 * 60, 1, 18 * 60), art: 'bills',
+    ...at(55, '03-19', 21 * 60, 1, 18 * 60), art: 'retire-offer-night',
     when: { all: [RETIRE_OFFER.eligible, 'retire-offer-meeting:take'] },
     title: '마감 전날 밤',
     text: '신청서가 책상에 있다. 쓰면 여덟 달 치 {위로금}이 한 번에 들어온다. 남으면 같은 돈을 달마다 받는다. 마감은 내일 여섯 시다.',
@@ -139,7 +139,7 @@ export const EARLY_RETIREMENT_CARDS = {
   },
   // E4. 카드가 열리는 17:30에 퇴사가 발효되고 위로금이 들어온다. 그때 나간 판의 기록을 남긴다. 놓침 문장은 숨긴다.
   'retire-offer-last-day': {
-    ...at(55, RETIRE_OFFER_RULES.exitDate, RETIRE_OFFER_RULES.exitMinute, 0, late), art: 'messages',
+    ...at(55, RETIRE_OFFER_RULES.exitDate, RETIRE_OFFER_RULES.exitMinute, 0, late), art: 'retire-offer-box',
     when: { all: [RETIRE_OFFER_APPLY, EXITED] },
     marks: [{ fact: RETIRE_OFFER_EXIT }],
     title: '상자 하나',

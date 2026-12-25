@@ -72,7 +72,7 @@
 
 1. Codex([이미지 할 일](5-art-todo.md)): 결승 직후 장면의 비교 시안을 만든다. 추천은 1인칭으로 본 관중석이다. 적중은 치켜든 마권, 낙첨은 구겨 쥔 마권으로 나눈다. 관전만 한 경우는 기존 흐름을 유지한다. 사용자 승인 뒤 원화를 만든다.
 2. Codex: 임상 실패용 속보 그림 한 장을 만든다. `drugVial`을 쓰는 다른 사건 가운데 나쁜 단계가 있으면 같은 그림을 쓴다.
-3. `developer`: [경마 화면](../../../src/ui/WeekendRace.tsx)의 결승과 `onFinish` 사이에 장면을 넣는다. 「결과 바로 보기」와 움직임 줄이기에서는 멈춘 그림으로 보여 준다. [복귀 요약](../../../src/ui/BackView.tsx)은 유지한다.
+3. `developer`: [경마 화면](../../../src/ui/WeekendRace.tsx)의 결승과 `onFinish` 사이에 장면을 넣는다. 「결과 바로 보기」와 움직임 줄이기에서는 멈춘 그림으로 보여 준다. [복귀 요약](../../../src/ui/BackView.tsx)은 유지한다. **2026-12-25 넣음.** 돈을 건 경주만 1.8초, 눌러서 넘길 수 있다. [전후 비교](../../screens/game-2.0/race-finish/compare-390.jpg) · [기록](../../art/v2-1/b1-b2-race-outcome.md)
 4. `developer`: [속보 그림 목록](../../../src/data/eventArt.ts)의 `DRUG`에 단계별 그림(`stages`)을 더한다. `eventArtFor`는 단계 그림이 있으면 먼저 쓴다.
 
 **검사.** `tests/weekend-race-play.mjs`. 적중, 낙첨, 관전, 바로 보기, 장면 도중 새로고침을 확인한다. 새로고침해도 돈이 두 번 바뀌지 않아야 한다.

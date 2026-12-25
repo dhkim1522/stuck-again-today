@@ -25,6 +25,8 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^specialBigLoss/, 'specialBigLoss'],
   [/^specialJackpot/, 'specialJackpot'],
   [/^specialMarginCall/, 'specialMarginCall'],
+  [/^specialBankrupt/, 'specialBankrupt'],
+  [/^specialRebuy/, 'specialRebuy'],
   [/^(morningSubway|subwayGrip).*Car$/, 'morningSubwayCar'],
   [/^night.*Car$/, 'nightClearCar'],
   [/^officeStall/, 'officeStall'],
@@ -34,8 +36,16 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^morningSubway/, 'morningSubway'],
   [/^dayAlley/, 'dayAlley'],
   [/^(day|morning|dusk)Office/, 'dayOffice'],
+  // 비 오는 아침은 계절과 상관없이 비 오는 방 원화다(계절 색은 shadeScene이 덧입힌다)
+  [/^wakeMorningRain.*Two$/, 'wakeMorningTwoRain'],
+  [/^wakeMorningRain/, 'wakeMorningRain'],
   [/^wakeMorning.*Two$/, 'wakeMorningTwo'],
   [/^wakeMorning/, 'wakeMorning'],
+  // 집에 있는 낮: 맑으면 해 드는 방, 흐림·비·눈은 흐린 방(비·눈은 이름의 Rain·Snow로 창 안에 날씨를 덧그린다)
+  [/^homeDay(?:Cloudy|Rain|Snow).*Two$/, 'homeDayCloudyTwo'],
+  [/^homeDay(?:Cloudy|Rain|Snow)/, 'homeDayCloudy'],
+  [/^homeDay.*Two$/, 'homeDayTwo'],
+  [/^homeDay/, 'homeDay'],
   [/^homeNight.*Two$/, 'homeNightTwo'],
   [/^homeNight/, 'homeNight'],
   [/^nightRain/, 'nightRain'],
@@ -104,7 +114,7 @@ function drawPicture(g: CanvasRenderingContext2D, image: HTMLImageElement): void
 function shadeScene(g: CanvasRenderingContext2D, scene: string): void {
   const tint = /^morningOffice/.test(scene) ? '#edb06e26'
     : /^duskOffice/.test(scene) ? '#9a4f682e'
-      // 가을이어도 비 오는 아침은 맑은 아침 그림 위에 흐린 빛을 덮는다
+      // 가을이어도 비 오는 아침은 비 오는 아침 방 위에 여름비와 같은 흐린 빛을 덮는다
       : /RainAutumn/.test(scene) ? '#4691bb27'
       : /Autumn/.test(scene) ? '#a85f2222'
         : /Winter|Snow|RainSummer/.test(scene) ? '#4691bb27'
@@ -122,16 +132,29 @@ type Glass = readonly [Point, Point, Point, ...Point[]];
 const pane = (left: number, top: number, right: number, bottom: number): Glass =>
   [[left, top], [right, top], [right, bottom], [left, bottom]];
 
+// 집 책상 앞 창 (원룸·투룸). 밤·낮 원화가 같은 자리다
+const ONE_ROOM_GLASS: readonly Glass[] = [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
+  [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]];
+const TWO_ROOM_GLASS: readonly Glass[] = [
+  [[87, 198], [181, 198], [181, 376], [116, 376], [106, 360], [97, 352], [87, 349]],
+  pane(193, 198, 289, 377),
+];
+
 const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
   wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
   wakeMorningTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
-  homeNight: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
-    [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
-  homeNightTwo: [
-    [[87, 198], [181, 198], [181, 376], [116, 376], [106, 360], [97, 352], [87, 349]],
-    pane(193, 198, 289, 377),
-  ],
+  // 비 오는 아침 방은 맑은 아침 방과 창 자리가 같다
+  wakeMorningRain: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
+  wakeMorningTwoRain: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
+  homeNight: ONE_ROOM_GLASS,
+  // 파산한 밤과 낮의 방은 homeNight와 같은 방, 같은 창이다
+  specialBankrupt: ONE_ROOM_GLASS,
+  homeDay: ONE_ROOM_GLASS,
+  homeDayCloudy: ONE_ROOM_GLASS,
+  homeNightTwo: TWO_ROOM_GLASS,
+  homeDayTwo: TWO_ROOM_GLASS,
+  homeDayCloudyTwo: TWO_ROOM_GLASS,
   subwayGrip: [[[190, 255], [389, 187], [389, 405], [190, 387]]],
   morningSubway: [[[0, 220], [117, 225], [120, 348], [0, 359]]],
   morningSubwayCar: [[[22, 177], [51, 161], [348, 151], [348, 169], [295, 177], [286, 194],
@@ -199,6 +222,12 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
     g.fillRect(x - radius, y, radius * 2 + 1, 1);
     if (phase < 0.34) g.fillRect(x, y - 1, 1, 3);
   }
+}
+
+/** 갈림길 판(투룸의 …Two)에 기본 판과 다른 원화가 있나. 도트 판 없이 원화만 있는 장면(비 오는 아침 등)도 이사한 방을 고른다 */
+export function hasOwnVariantArt(scene: string, tail: string): boolean {
+  const own = pixelDesignAsset(scene + tail);
+  return own !== undefined && own !== pixelDesignAsset(scene);
 }
 
 /** 그림을 받는 동안에는 이전 프레임을 두고, 실패는 그리는 쪽에서 처리한다. */

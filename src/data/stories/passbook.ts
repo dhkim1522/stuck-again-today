@@ -61,7 +61,7 @@ export const PASSBOOK_CARDS = {
   'passbook-home': home(),
   // C
   'passbook-open': {
-    ...at(45, '10-13', 19 * 60 + 10, 1, late), art: 'bills',
+    ...at(45, '10-13', 19 * 60 + 10, 1, late), art: 'passbook-box',
     when: HOME,
     title: '아버지 이름의 통장',
     text: '본가에서 가져온 상자 맨 위에 그 통장이 있다. 그날은 아버지께 묻지 못했다. 내가 돌이던 해에 두 주를 샀고 그 뒤로는 한 줄도 없다.',

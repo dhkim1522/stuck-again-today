@@ -2,7 +2,7 @@
 
 브랜치 `codex/v2.1-art-1` · 바탕 `codex/v2.1` · [그림 할 일](../../docs/game-2.0/revamp/5-art-todo.md) · [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md)
 
-상태: A1 상한가 퇴근길(3안 큰 달, 후보 A1-3), C1 소개팅 상대(후보 C1-7), C6 결혼식의 해원(후보 C6-1)을 게임에 연결했다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다.
+상태: A1 상한가 퇴근길(3안 큰 달, 후보 A1-3), C1 소개팅 상대(후보 C1-7), C6 결혼식의 해원(후보 C6-1), 후속인 C6-2 결혼식장에서 웃는 해원(세로 컷)과 C6-3 책상 위의 청첩장을 게임에 연결했다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다.
 
 ## 누가 무엇을 하나
 
@@ -105,15 +105,106 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
   - 「동기의 결혼식에 가기」(주말 장소 `reunion-wedding`), 67세 오래된 결혼식 사진, 35세를 돌아보는 컷: 글과 맞는다.
   - 「동기의 결혼식 초대」(`reunion-offer`): 청첩장을 받은 단계인데 결혼식장 탁자에 이미 해원이 앉아 있다. 예전 그림도 같은 자리였다(전부터 있던 어긋남).
   - 해원과 동네를 걷는 카드(`reunion-walk`): 걷는 글에 결혼식 그림이 나온다. 전부터 있던 어긋남이다. 둘 다 그림 할 일 후보.
-- 35세를 돌아보는 컷은 세로 화면을 채우려고 가로 그림의 가운데만 남긴다(`object-fit: cover`, 지안의 `running` 컷도 같다). 그래서 해원은 손끝만 오른쪽 가장자리에 걸린다. 해원이 보이게 하려면 그 컷만 세로 그림을 따로 두거나 컷별 초점 위치를 공통 부품에 더해야 한다(이번 범위 밖, 메인 결정).
+- 35세를 돌아보는 컷은 세로 화면을 채우려고 가로 그림의 가운데만 남긴다(`object-fit: cover`, 지안의 `running` 컷도 같다). 그래서 해원은 손끝만 오른쪽 가장자리에 걸린다. 해원이 보이게 하려면 그 컷만 세로 그림을 따로 두거나 컷별 초점 위치를 공통 부품에 더해야 한다(이번 범위 밖, 메인 결정). → 아래 C6 후속에서 세로 그림으로 바꿨다.
+
+### C6 후속 · 해원·지안 카드의 그림 맞추기
+
+- 원화 `art-inbox/C6-2.png` → `src/assets/chapter-interlude/reunionWedding.webp`(다른 나이 전환 컷과 같은 195×422 WebP). 35세를 돌아보는 컷 `reunionWedding`이 이 파일을 쓰고, 설명글은 「결혼식장 원탁 건너편에서 웃는 해원」이다. 기록 [c6-2-reunion-wedding-portrait.md](../../docs/art/v2-1/c6-2-reunion-wedding-portrait.md). 공통 부품(`ChapterInterlude`)은 바꾸지 않았다.
+- 원화 `art-inbox/C6-3.png` → `src/assets/events/lifeReunionInvite.webp`(900×400). 그림 키 `reunion-invite`를 이야기 묶음 그림 목록([데이터 타입](../../src/data/lifeStoryBundle.ts), [화면의 그림 지도](../../src/ui/lifeStoryBundle.ts))에 더하고 「동기의 결혼식 초대」(`reunion-offer`)에 연결했다. 기록 [c6-3-reunion-invite.md](../../docs/art/v2-1/c6-3-reunion-invite.md).
+- 바꾼 카드([이야기 문구](../../src/data/romanceStoryCopy.ts), 그림 키만 바꿨다. 글·추첨·기록은 그대로다)
+  - `reunion-offer` 「동기의 결혼식 초대」: `romance-reunion` → `reunion-invite`(청첩장).
+  - `reunion-walk` 「오랜 친구 해원과 걷기」: `romance-reunion` → `park`(동네 공원). 주말 고르기의 작은 그림도 카드 그림을 따라 공원으로 바뀐다.
+  - `running-walk` 「지안과 천천히 걷기」(「달리기 대신 시간을 맞춰 동네 걷기」): `romance-running` → `park`. 해원과 걷기와 같은 기준으로, 함께 달린 뒤처럼 보이는 운동화·물병 그림 대신 동네 공원을 쓴다.
+- 그대로 둔 카드
+  - 연락 카드(`messages`): 해원 `reunion-contact`, `reunion-distance`, `reunion-relationship`, 그 뒤 다시 온 연락, 45세 `reunion-midlife`, 55세 `reunion-retirement`, 지안 `running-second-offer`, `running-schedule`, `running-relationship`, 그 뒤 다시 온 연락, 35세 `running-reconnect`, 45세 `running-midlife`, 55세 `running-retirement`. 휴대폰 연락이라 글과 맞는다. 55세는 마지막 월급을 받은 날이라 사무실 책상도 맞는다.
+  - `reunion-wedding`(C6), `running-first-run`·`running-second-run`·67세 `running-old-walk`(운동화 그림): 장소가 글과 맞는다.
+- 맞는 그림이 없어 할 일로 남긴 것([그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#c7-29세-동네-게시판의-달리기-모임-안내) C7~C10, [이미지 할 일](../../docs/game-2.0/revamp/5-art-todo.md) 3-1)
+  - C7 `running-offer` 「동네에 달리기 모임이 생겼다」: 게시판 안내문 글인데, 지안을 만나기 전부터 물병 두 개가 놓인 운동화 그림이 나온다.
+  - C8 지안을 돌아보는 컷 `running`: 가로 그림의 가운데만 남아 운동화 한 짝과 끈만 크게 보인다. 달리기라는 뜻은 통하지만 공원과 사람이 없어 세로 그림을 따로 둔다.
+  - C9 67세 `reunion-old-photos` 「해원과 오래된 사진 보기」: 사진을 보는 글에 35세 그날의 결혼식장(C6)이 그대로 나온다.
+  - C10 67세 연락 카드 `running-old-offer`, `reunion-old-offer`: `lifeMessages.jpg`의 사원증과 주식 차트가 은퇴 뒤와 맞지 않는다.
 
 ### C1·C6 확인
 
-- `npm run build:chapters && node tests/chapter-romance-art-check.mjs`. 실제 2.0 빌드에 이야기 사실을 넣은 저장을 이어하기로 열고, 카드 그림이 다 들어왔는지(원본 900×400, `contain`이면 전체, 주말 고르기의 작은 그림은 공통 부품의 `cover`에서 소개팅 얼굴이 남는지)를 재고 390·320에서 캡처한다. 돌아보는 컷은 실제 `Stage`·`ChapterInterlude`에 그 컷과 자막을 넣어 본다. 판을 고르려면 `tea,weekend,reunion,invite,wedding,interlude` 중 일부를 인자로 준다.
-- 묶음 캡처 [390](../../docs/screens/game-2.0/romance-art/wired-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/wired-320.jpg): 왼쪽부터 29세 같이 차 마시기 · 29세 주말 고르기 · 35세 오랜만에 차 한 잔 · 35세 동기의 결혼식 초대 · 35세 주말 고르기(결혼식) · 35세를 돌아보는 컷.
+- `npm run build:chapters && node tests/chapter-romance-art-check.mjs`. 실제 2.0 빌드에 이야기 사실을 넣은 저장을 이어하기로 열고, 카드 그림이 다 들어왔는지(원본 900×400, `contain`이면 전체, 주말 고르기의 작은 그림은 공통 부품의 `cover`에서 소개팅 얼굴이 남는지)를 재고 390·320에서 캡처한다. 돌아보는 컷은 실제 `Stage`·`ChapterInterlude`에 그 컷과 자막을 넣어 본다. 판을 고르려면 `tea,weekend,reunion,invite,wedding,walk,runwalk,interlude,running` 중 일부를 인자로 준다. `walk`·`runwalk`는 주말 고르기에서 맡은 장소 버튼 안의 공원 그림(102×112)을, `interlude`는 세로 컷(195×422), `running`은 지안 컷의 가운데 자르기를 본다.
+- 묶음 캡처 [390](../../docs/screens/game-2.0/romance-art/wired-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/wired-320.jpg): 왼쪽부터 29세 같이 차 마시기 · 29세 주말 고르기 · 35세 오랜만에 차 한 잔 · 35세 동기의 결혼식 초대 · 35세 주말 고르기(결혼식) · 35세 주말 고르기(해원과 걷기) · 29세 주말 고르기(지안과 걷기) · 35세를 돌아보는 컷(C6-2) · 29세 지안을 돌아보는 컷.
+
+### C2~C5 소개팅 상대의 35·45·67세
+
+- 원화 C2-1 → `src/assets/events/blindDateReunion.webp`(900×400). 35세 「오랜만에 차 한 잔」(`reunion`)에 연결하고 C1 임시 사용을 뺐다([소개팅 카드](../../src/data/blindDateCards.ts)). 실제 2.0 빌드에서 1월 15일 18:05에 뜨며 눈 내린 저녁 창과 켜진 등이 맞는다. 기록 [c2-blind-date-reunion.md](../../docs/art/v2-1/c2-blind-date-reunion.md).
+- C3-1 → `src/assets/events/blindDateQuestion.webp`(900×400). 35세 「앞으로도 만날까요」(`relationship`). 카드는 산책한 주말 다음 월요일 08:05 사무실에서 뜨고(`blindDateWindows`의 `relationship` 창이 `end.day`의 `TIME.preOpen`부터), 처음 뜨는 날은 2032년 1~2월이지만 답하지 않으면 판 끝(2033년 1월)까지 남는다. 그래서 [cardCopy](../../src/ui/blindDate.ts)가 보는 날의 계절로 그림을 고른다. 겨울(12~2월)은 C3-1, 3~11월은 예전 휴대폰 그림. 글은 새 판(life-v3)만 「주말 산책 끝에 그 사람이 물었다. 앞으로 어떻게 만나고 싶으냐고. 아직 답을 하지 못했다.」([BLIND_DATE_RELATIONSHIP_RECALL](../../src/data/blindDateCards.ts))이고, 예전 판(life-v1·v2)은 글·선택·기록이 그대로다. 시험 [blindDate.test.ts](../../src/ui/blindDate.test.ts)의 「35세 앞으로도 만날까요」. 브라우저 판 `question`·`question-v3`·`question-april`·`question-april-v3`. 캡처 [390](../../docs/screens/game-2.0/romance-art/question-390.jpg)·[320](../../docs/screens/game-2.0/romance-art/question-320.jpg)(왼쪽부터 예전 판 1월 · 새 판 2월 · 예전 판 4월 · 새 판 4월). [기록](../../docs/art/v2-1/c3-blind-date-question.md)
+- C4-1, C5-1은 연결하지 않았다. 메인이 12월 27일 10시 이후 다시 받기로 정했다. 조건은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#c4-45세-집-이야기) C4·C5의 「다시 받을 조건」 줄.
+  - C4 「오랜만에 꺼낸 이야기」: 45세 4월 1일 18:00~4월 말. 4월 초 해 질 무렵, 창밖 움트는 가지로 다시 받는다. 「집을 알아본 뒤」는 화면을 보여 주는 글이라 C4 대상에서 뺐다.
+  - C5 「다시 펼친 메뉴판」: 67세 11월 16일 18:00. 11월 중순 저녁, 눈 없음, 등이 켜진 같은 자리로 다시 받는다.
+
+### C7~C10 지안·해원 카드 후속
+
+- C7-1 → `src/assets/events/lifeRunningNotice.webp`, 그림 키 `running-notice`, 29세 `running-offer`(7월 저녁). [기록](../../docs/art/v2-1/c7-running-notice.md)
+- C8-1 → `src/assets/chapter-interlude/running.webp`(195×422), 29세를 돌아보는 컷 `running`. 설명글도 바꿨다. [기록](../../docs/art/v2-1/c8-running-portrait.md)
+- C9-1 → `src/assets/events/lifeReunionOldPhotos.webp`, 그림 키 `reunion-old-photos`, 67세 주말 장소 `reunion-old-photos`. [기록](../../docs/art/v2-1/c9-reunion-old-photos.md)
+- C10-1은 연결하지 않았다. 창밖의 여름 수국이 9월 중순·10월 중순 09:00에 뜨는 두 연락 카드와 계절이 어긋난다. 두 카드는 지금처럼 `messages`(사무실 책상 휴대폰) 그림이다. 12월 27일 10시 이후 초가을 낮(창밖 국화나 물들기 시작한 잎)으로 다시 받는다.
+- 그림 키 두 개는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 함께 더했다. 글·추첨·기록은 바꾸지 않았다.
+
+### B1~B3 경마와 의약품 속보
+
+- B3-1 → `src/assets/events/drugSetback.jpg`(716×320). [사건 그림 표](../../src/data/eventArt.ts)의 `drugWith(...)`로 약병 그림을 쓰는 의약품 소식의 내리는 단계에만 붙였다. 오르는 단계와 사건 도감 칸은 그대로 `drugVial`이다. 기적의 물질(`saga-cure`)의 일부 효과·붕괴는 엘리베이터 그림에서, 새싹바이오 안전성 자료 요청(`clinical-safety-review.safety`)은 시세판에서 바꿨다. 속보 창(`EventModal`), 주말 요약(`BackView`), 결산 카드(`cardPhoto`)가 모두 `eventArtFor(template, stage)`로 고른다. 검사 [drugSetbackArt.test.ts](../../src/data/drugSetbackArt.test.ts)가 소식 단계의 주가 방향과 그림을 맞춰 본다. [기록](../../docs/art/v2-1/b3-drug-setback.md)
+- B1-1 → `src/assets/weekend/race-win.webp`, B2-1 → `race-lose.webp`(1219×1290 그대로, WebP 86). [경마 화면](../../src/ui/WeekendRace.tsx)에 결과 단계 `outcome`을 더했다. 돈을 건 경주(`stake > 0`)만 마지막 말이 들어온 뒤(시작 약 5.0초) 1.8초 동안 `.weekend-race-scene` 안의 그림을 `cover`로 보이고 레인·버튼을 치운다. 관전은 지금처럼 곧바로 `onFinish`다. 주말 요약(`BackView`)은 그대로다.
+  - 머리글: 결과 그림이 보이는 1.8초 동안 경주 때의 `.weekend-race-head`를 같은 자리·같은 스타일로 두고 글만 바꾼다. 적중은 「3번 푸른별, 1등!」 / 「+15,500원」, 낙첨은 「3번 푸른별이 1등」 / 「1번 바람결은 2위 · -5,000원」. 금액은 주말 요약의 경주 순손익과 같이 `signedWon(net)`·`tone(net)`(빨강·파랑)이고 조사는 `josa`로 붙인다. 그림 위에서 읽히도록 장면의 어둠(`.weekend-race-scene::after`)을 그대로 두고 `clip-path`로 위쪽 43%만 남긴다(아래쪽 어둠은 마권을 가려 뺐다. 새 색은 없다). 머리글은 결과 단계가 시작될 때 바로 바뀌어, 그림이 늦거나 오지 않아도 결과를 읽을 수 있다.
+  - 결과가 저장되면 그림을 `<img>`로 그 자리에 숨겨 두고 `decode()`한다. 풀리기 전에는 달리던 장면(움직임 줄이기는 경마장 배경)을 그대로 두고, 풀리면 바꾼다. 요약으로 가는 시각은 결과 단계가 시작된 때부터 1.8초로 고정이라 그림이 늦거나 끝내 오지 않아도 넘어간다.
+  - 「결과 바로 보기」(돈을 건 경주)와 움직임 줄이기도 같은 그림을 멈춘 채 1.8초. 화면을 누르거나 Enter·Space로 바로 넘긴다(처음 0.3초는 두 번 누름을 막으려고 받지 않는다). 새 버튼은 없다. 보이는 머리글은 `aria-hidden`이고, 화면 읽기 프로그램에는 숨긴 알림 한 번 「적중했어요. 1등은 3번 푸른별. 경주 순손익 +15,500원.」(낙첨은 「… 1번 바람결은 2위. 경주 순손익 -5,000원.」)으로 같은 내용을 알린다. 창 이름은 적중·낙첨이다.
+  - 소리: 결승음(`raceFinish`, 약 0.5초)은 지금처럼 첫 말이 들어올 때(3.95초) 한 번 난다. 그림은 그보다 약 1.06초 뒤에 떠서 소리와 그림이 같이 나지는 않는다. 새 소리는 만들지 않았다. 결과 단계에 들어가면 발굽음은 멈추고 관중음은 이어진다. 바로 보기로 건너뛰면 지금처럼 결승음이 뒤늦게 나지 않는다.
+  - 정산은 지금처럼 경주 전 저장 한 번이다. 그림 도중 새로고침하면 이어하기에서 주말 요약이 뜨고 현금·장부는 한 번만 바뀐다.
+  - 검사: [weekend-race-play.mjs](../../tests/weekend-race-play.mjs)에 적중·낙첨·관전 제외·바로 보기·누르기·Enter·그림 도중 새로고침·늦은 그림(내려받기를 붙잡았다 풀기)·오지 않는 그림·움직임 줄이기를 더했다. 잰 시간은 결승 뒤 약 5.0초에 그림, 그림에서 요약까지 1.80~1.82초. 결과 확인에 머리글 글·자리·금액 색과 위쪽 어둠, 창 이름을 더했다. 전후 비교(결승 직후 / 변경 전 결과 / 변경 후 결과 / 1.8초 뒤 요약) [390](../../docs/screens/game-2.0/race-finish/compare-390.jpg) · [320](../../docs/screens/game-2.0/race-finish/compare-320.jpg). [기록](../../docs/art/v2-1/b1-b2-race-outcome.md)
+
+### D1·D2 파산과 복귀
+
+- D1-1 → `src/assets/redesign/scenes/specialBankrupt.png`, D2-1 → `specialRebuy.png`(모두 390×844). [특별한 때](../../src/ui/moments.ts)에 `bankrupt`·`rebuy`를 더하고 [장면 목록](../../src/data/scenes.ts)에 규칙 네 줄을 넣었다. 조건은 저장되는 재기 기록(`account.recovery.events`, 같은 나이만)과 `moments`에서만 읽는다. 이야기 2 「바닥에서 사흘」의 상태는 보지 않는다.
+- 파산한 밤: 결산 확인으로 `bankrupt` 기록이 남은 시각부터 그날 자정까지, 쉬는 기간이어도 나온다. 비·눈 밤은 `specialBankruptRain`·`Snow`로 창 안에 날씨를 덧그린다(창 다각형은 `homeNight`와 같다).
+- 다시 산 아침: 매수는 08:00~20:00에만 되므로 첫 재매수 뒤 첫 아침 07:00~07:30, 맑음·흐림에만 나온다. 비·눈이면 다음 아침으로 미룬다. `moments.rebuy`로 그날 아침만 이어지고 다음 날부터 평소다.
+- 두 그림은 원룸이라 새 규칙 칸 `baseOnly`로 투룸 판에서는 평소 장면이 나온다([고르기](../../src/engine/scenes.ts)). 투룸에서 파산하면 장면이 없다.
+- 결산 공유 카드는 도트 장면만 쓰므로 두 그림을 쓰지 않는다. 휴대폰 화면 값과 효과음은 비워 둔다.
+- 검사: [recoveryMoments.test.ts](../../src/ui/recoveryMoments.test.ts), 실제 빌드 [chapter-recovery-scenes-check.mjs](../../tests/chapter-recovery-scenes-check.mjs). 기록 [D1](../../docs/art/v2-1/d1-bankrupt.md) · [D2](../../docs/art/v2-1/d2-rebuy.md).
+
+### D3·D4 비 오는 아침 방
+
+- D3-1 → `src/assets/redesign/scenes/wakeMorningRain.png`, D4-1 → `wakeMorningTwoRain.png`(모두 390×844). 35세 11-15 「월요일 아침에 또 비가 온다」 때 방에 노을빛과 햇살이 든다는 지적의 원인은 두 가지였다. 비 오는 아침 판(`wakeMorningRain…`)도 맑은 `wakeMorning` 원화로 이어졌고, 은행잎 철(10-20~11-10) 밖의 가을비와 겨울비는 비 규칙 자체가 없었다.
+- [원화 고르기](../../src/ui/sceneRedesign.ts)에 `wakeMorningRain…` 계열을 새 원화로 보내는 두 줄과 창 영역 두 개(맑은 아침 방과 같은 값)를 더했다. [장면 목록](../../src/data/scenes.ts)에 계절 없는 비 규칙 `wakeMorningRain` 한 줄을 더해 가을·겨울 비 아침도 비 오는 방이다. 계절 판이 있는 날은 계절 판이 조건 수로 이긴다.
+- 햇살·먼지·노을·고양이 움직임은 제품에 따로 그리는 효과가 없고 원화에 그려져 있다. 원화를 바꾸면 비 장면에서 꺼진다. 빗줄기는 기존 날씨 효과가 창 안에 그린다.
+- 투룸 이름: 그동안 `Two`는 도트 판(`PXScenes`)이 있을 때만 붙었다. 집 장면은 `Two` 이름이 다른 원화로 이어질 때도 붙게 했다(`hasOwnVariantArt`). 전환 컷([ChapterInterlude](../../src/ui/ChapterInterlude.tsx))도 같은 판정을 쓴다.
+- 잠들기 연출의 아침 컷과 주말 경마 뒤 미리 불러오기는 그동안 늘 `wakeMorning`이었다. 깨는 날 07:00 날씨가 비면 `wakeMorningRain`을 쓴다(`wakeScene`, [App](../../src/ui/App.tsx)). 계절 색·눈은 지금처럼 기본 방이다.
+- 눈 오는 아침과 흐린 아침은 지금처럼 맑은 방 원화다(맡은 범위 밖).
+- codex/v2.1(9322616)을 합치며 들어온 가을비 줄(`wakeMorningRainAutumn`, 계절 조건이 있어 계절 없는 비 줄보다 먼저)도 같은 비 오는 방 원화로 이어진다. 은행잎 철과 그 뒤의 가을비 모두 여름비와 같은 흐린 빛을 덧입는다.
+- 검사: [rainMorning.test.ts](../../src/ui/rainMorning.test.ts), 실제 빌드 [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs). 기록 [D3](../../docs/art/v2-1/d3-rain-morning.md) · [D4](../../docs/art/v2-1/d4-rain-morning-two.md). 캡처 [전후 390](../../docs/screens/game-2.0/rain-morning/before-after-390.jpg) · [320](../../docs/screens/game-2.0/rain-morning/wired-320.jpg).
+
+### D5~D8 집에 있는 낮
+
+- D5-1 → `src/assets/redesign/scenes/homeDay.png`, D6-1 → `homeDayTwo.png`, D7-1 → `homeDayCloudy.png`, D8-1 → `homeDayCloudyTwo.png`(모두 390×844). 무직이거나 은퇴하면 평일 낮에도 장소가 집인데, 07:30 이후 집 규칙이 밤 그림뿐이라 오전 10시에도 밤 방이 나왔다.
+- [장면 목록](../../src/data/scenes.ts)에 `homeDay`·`homeDayCloudy`·`homeDayRain`·`homeDaySnow` 규칙을 더했다. 07:30부터 해 질 때까지(겨울 17:30, 그 밖 18:30)이고, 밤 규칙(조건 최대 2개)보다 조건이 많아(시각·계절·날씨) 이긴다. 07:00~07:30 아침 방, 특별 장면(moment), 주말 장소, 이야기 카드 장소, 잠들기 연출은 그대로 먼저다. 출근하는 사람은 평일 19:00부터 집이라 이 규칙에 걸리지 않는다.
+- [원화 고르기](../../src/ui/sceneRedesign.ts): 맑음은 `homeDay`, 흐림·비·눈은 `homeDayCloudy`, 투룸은 `Two`. 창 영역은 밤 판 값을 상수(`ONE_ROOM_GLASS`·`TWO_ROOM_GLASS`)로 묶어 함께 쓴다. 원화 비율이 화면과 약 1px 차이라 크기는 그대로 두었고, 밤 판과 반씩 섞어 창틀·블라인드·모니터가 겹치는 것을 확인했다.
+- 밤에만 켜는 효과 코드는 따로 없다(창 불빛·스탠드는 원화에 그려져 있다). 낮 이름에 계절 말이 없어 계절 색·꽃잎·낙엽은 낮에 그리지 않고, 눈 낮만 기존 눈 색이 덧입혀진다.
+- 표시 전용이다. 장면 이름은 그림과 장소 표시에만 쓰여 시세·저장·서버 재생과 life-v1·v2 판의 카드 추첨·글·기록에는 영향이 없다. 장소 이름은 그대로 「집」이다.
+- 밝은 낮 그림 위에서도 시계·메뉴·알림 알약·계기판은 짙은 바탕이라 390·320 모두 읽힌다. 장면별 덮개는 넣지 않았다.
+- 검사: [homeDay.test.ts](../../src/ui/homeDay.test.ts), [rainMorning.test.ts](../../src/ui/rainMorning.test.ts)(07:30 여름비가 이제 흐린 낮), 실제 빌드 [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs)의 67세 판. 기록 [D5](../../docs/art/v2-1/d5-home-day.md) · [D6](../../docs/art/v2-1/d6-home-day-two.md) · [D7](../../docs/art/v2-1/d7-home-day-cloudy.md) · [D8](../../docs/art/v2-1/d8-home-day-cloudy-two.md), 캡처 [전후 390](../../docs/screens/game-2.0/home-day/before-after-390.jpg) · [320](../../docs/screens/game-2.0/home-day/wired-320.jpg).
+
+### E·G·H·I·K 합쳐진 이야기의 카드 그림
+
+- 붙인 그림 14장(모두 `src/assets/events/<이름>.webp`, 900×400). 그림 키는 [이야기 묶음 타입](../../src/data/lifeStoryBundle.ts)과 [그림 지도](../../src/ui/lifeStoryBundle.ts)에 더했고, 이야기 파일은 `art:` 값만 바꿨다. 글·추첨·선택·기록은 그대로라 life-v1·v2 판도 그림만 바뀐다.
+  - 돌아온 사람([returned.ts](../../src/data/stories/returned.ts)): E1 `returnedNightMessage` → `returned-contact`·`returned-contact-45`, E2 `returnedRainPark` → `returned-rain-ex`, E3 `returnedTableAlert` → `returned-seen`(식탁·카페 판), E4 `returnedBusStop` → `returned-rain-partner`, E5 `returnedUmbrellaLeft` → `returned-left`, E6 `returnedEmptySeat` → `returned-answer`(식당·카페 판), E7 `returnedParkAgain` → `returned-again`, E8 `returnedKeyRain` → `returned-rain-ex-45`.
+  - 희망퇴직([earlyRetirement.ts](../../src/data/stories/earlyRetirement.ts)): G1 `retireOfferMeeting` → `retire-offer-meeting`, G2 `retireOfferNight` → `retire-offer-decide`(창밖 잎이 3월과 어긋나지만 이전 그림에도 같은 나무가 있어 메인이 받아들였다. 맨 가지 그림은 다시 받는다), G3 `retireOfferBox` → `retire-offer-last-day`.
+  - 아버지의 통장([passbook.ts](../../src/data/stories/passbook.ts)): H1 `passbookBox` → `passbook-open`.
+  - 인증방([proofRoom.ts](../../src/data/stories/proofRoom.ts)): I1 `proofRoomFeed` → 사기 방의 `proof-room-look`. 평범한 방 변형은 「한 종목은 파랗다」라 `art: 'messages'`를 적어 예전 그림을 지킨다.
+  - 점심 내기([lunchBet.ts](../../src/ui/lunchBet.ts)): K1 `lunchBetPhones` → 제안·고르기 카드. 두 시 순위와 결과 카드는 메신저 글이라 기존 휴대폰 그림 `lifeMessages.jpg`(`messages`). K2를 저녁 집 그림으로 다시 받을 때까지 둔다.
+- 붙이지 않은 것: E9(11월인데 여름 나무), H2(3월인데 초록 잎), I2(평일 오전 카드인데 밤 책상), K2(결과 카드는 대개 집 저녁인데 사무실 탕비실). H1은 12월 소포 카드에, I1은 다음 날 아침 공지 카드에 쓰지 않았다. 다시 받을 조건은 [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md#이야기-3--돌아온-사람)의 각 항목.
+- 남은 어긋남(메모): E1 카드는 다음 날 20:30까지 남아 낮에 볼 수 있다. E6의 꽃병·레이스 받침이 소개팅 카페와 같아 해원과 간 식당 판에서 카페처럼 보일 수 있다. E7은 그날 날씨가 무작위라 비 오는 판(약 14%)에서 어긋난다. G3의 창밖이 17:30보다 늦은 푸른빛이다. K1 제안 글 한 판의 「줄을 서 있는데」는 식탁 장면과 조금 다르다.
+- 검사: 재생 검사가 캡처 직전 [expectCardArt](../../tests/lib/story-art.mjs)로 카드 그림이 맞는 파일로 다 그려졌는지 본다. [returned-story-play.mjs](../../tests/returned-story-play.mjs)에 우산만 남는 `left` 경로를 더했다. 나머지는 [early-retirement-play.mjs](../../tests/early-retirement-play.mjs), [passbook-story-play.mjs](../../tests/passbook-story-play.mjs), [proof-room-story-play.mjs](../../tests/proof-room-story-play.mjs), [lunch-bet-play.mjs](../../tests/lunch-bet-play.mjs). [returnedStory.test.ts](../../src/engine/returnedStory.test.ts)의 그림 기대값을 새 그림으로 바꿨다. 기록 [stories-e-g-h-i-k.md](../../docs/art/v2-1/stories-e-g-h-i-k.md), 캡처 [돌아온 사람 390](../../docs/screens/game-2.0/story-art/returned-390.jpg) · [나머지 390](../../docs/screens/game-2.0/story-art/others-390.jpg) · [대표 320](../../docs/screens/game-2.0/story-art/cards-320.jpg).
 
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
 - A1(2026-12-25): `npx vitest run src/ui/sceneRedesign.test.ts` 등 관련 검사, `npx tsc --noEmit`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-upper-limit-day-check.mjs` 17장 통과. 독립 검수는 전이다.
 - C1·C6(2026-12-25): `npx tsc --noEmit`, `npx vitest run`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 12장 통과. 카드의 얼굴·머리끝·찻잔이 잘리지 않음을 캡처로 확인했다. 독립 검수는 전이다.
+- C6 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 101파일 1,069개, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 18장 통과. 이야기 문구 파일의 변경은 그림 키 세 줄뿐이라 life-v1·v2 판의 카드 추첨·글·기록은 그대로다. 390·320 캡처를 열어 청첩장 전체, 공원 작은 그림, 해원의 얼굴과 자막 위치를 확인했다. 독립 검수는 전이다.
+- D1·D2(2026-12-25): `npx tsc --noEmit`, `npx vitest run`(전체 103파일 중 그림 목록 시험 1개가 원화 전용 장면에서 실패해 시험을 「도트 판 또는 원화」로 넓힌 뒤 해당 파일 재실행 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-recovery-scenes-check.mjs` 12장 통과. 파산한 밤·같은 밤 새로고침·다음 날 밤·투룸 파산 밤·다시 산 다음 아침·그 아침 새로고침·그다음 아침을 390·320 캡처로 열어 확인했다. 독립 검수는 전이다.
+- D3·D4(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 104파일 중 1,088개 통과·5개 시간 초과(다른 검사와 함께 돌아 부하 평균 40 안팎. 시간 제한은 그대로 두고 그 3파일 `chapterMarket`·`romanceStory`·`chapterLifePlay`만 다시 돌려 52개 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-home-scenes-check.mjs` 12장 통과. 바꾸기 전 빌드에서 같은 판을 `HOME_SCENES_RECORD=1`로 찍어 비 오는 아침 셋이 맑은 방이던 것을 전후로 나란히 놓고 열어 확인했다. 독립 검수는 전이다.
+- D5~D8(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 105파일 중 1,090개 통과·6개 시간 초과(다른 검사와 함께 돌아 부하 평균 20~30. 시간 제한은 그대로 두고 그 5파일 `chapterMarket`·`chapterLifePlay`·`chapterPlay`·`dailyPlay`·`skipToday`만 다시 돌려 66개 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-home-scenes-check.mjs` 30장 통과(67세 평일 10시·14시·17:20·19시, 14시 비·눈, 투룸 14시, 겨울 14시·17:40과 비 오는 아침 판). 바꾸기 전 빌드에서 같은 판을 `HOME_SCENES_RECORD=1`로 찍어 낮이 모두 밤 방이던 것을 전후로 나란히 놓고, 시계·알림 알약·메뉴·계기판 글자를 390·320에서 열어 확인했다. 독립 검수는 전이다.
+- 이야기 E·G·H·I·K(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 118파일 1,399개 통과(시간 초과 없음), `npm run test:assets` 11개, `npm run build:chapters`, 390에서 돌아온 사람 break·hold·cafe·left, 희망퇴직 exit·stay, 통장 sell·decline·drawer, 인증방 다섯 경로, 점심 내기 join·pass·cut 통과. 320은 돌아온 사람 left, 희망퇴직 exit, 통장 sell, 인증방 scam-stay, 점심 내기 join. `node tests/weekend-race-play.mjs`도 다시 통과. 새로 붙인 카드는 390 전부와 320 대표 캡처를 열어 시각·장소·날씨·인물을 확인했다. 독립 검수는 전이다.

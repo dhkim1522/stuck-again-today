@@ -214,7 +214,7 @@ export async function chooseBundleCard(game: Game, step: BundleStep, choice: Bun
   const text = meetingDate ? neighborBookingCopy.booked(meetingDate)
     : id === SHAREHOLDER_BOOKED ? `${action.fact} ${shareholderCopy.reservation.dateLabel} ${shareholderTime(shareholderDates.meeting)}`
     : step === 'shareholder-earnings' ? `${shareholderBasis(game)} ${action.fact}`
-    : retireOfferText(action.fact, game.account);
+    : retireOfferText(action.fact, game.account, false);
   const fact = bundleFact(game, window, id, action.kind ?? 'choice', to.day, text);
   const accepted = await life.commit(fact, draft => {
     sync(draft.account, draft.world, from);

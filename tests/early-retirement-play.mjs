@@ -1,7 +1,7 @@
 // node tests/early-retirement-play.mjs [exit|stay ...]
 // 이야기 7 「55세 희망퇴직」을 out/chapters 빌드에서 실제로 눌러 본다(먼저 `npm run build:chapters`).
-// exit: 가을에 회사가 살아나는 판. 면담에서 신청서를 받고 마감 전날 밤에 신청한다(확인 창) → 4월 30일 상자 하나 →
-//       그날 결산의 위로금 줄 → 5월 월급 없음 → 10월 막내 문자 → 55→67 전환 컷.
+// exit: 가을에 회사가 살아나는 판. 면담에서 신청서를 받고 마감 전날 밤에 신청한다(확인 창) → 일정의 다가오는 위로금 → 4월 30일 상자 하나 →
+//       그날 결산의 위로금 줄과 오늘의 한 줄 → 자산의 이번 달 수입 → 5월 월급 없음 → 10월 막내 문자 → 55→67 전환 컷.
 // stay: 가을에 회사가 기우는 판. 신청서를 서랍에 넣는다 → 2차 공고 → 55→67 전환 컷(남은 판의 숨은 기록).
 // life-v3 시장의 55세 저장(첫 장날)을 심고 「이어하기」로 연다. 배속은 1, 카드마다 캡처한다.
 // STORY_WIDTH=320이면 320×568, 기본은 390×844다. STORY_CDP_PORT로 Chrome 포트를 바꿀 수 있고,
@@ -80,7 +80,7 @@ try {
         const dialog = '.exit-confirm';
         await poll(() => chrome.eval(`!!document.querySelector('${dialog}')`), '희망퇴직 확인 창');
         const text = await chrome.eval(`document.querySelector('${dialog}').innerText`);
-        assert.ok(text.includes('희망퇴직을 신청할까요?') && text.includes('2,000만 원') && !text.includes('{위로금}'), text);
+        assert.ok(text.includes('희망퇴직을 신청할까요?') && text.includes('2,000만\u00a0원') && !text.includes('{위로금}'), text);
         await checkLayout(chrome, '희망퇴직 확인 창', { root: dialog, targets: ['button'], touch: [`${dialog} button`] });
         await chrome.shot(resolve(shots, `${route}-decide-confirm.png`));
         await tap('더 생각하기', dialog);
@@ -92,6 +92,10 @@ try {
       });
       await reopen();
       assert.ok((await progress()).ids.includes('retire-offer-decide:apply'), '이어하기 뒤에도 신청이 남는다');
+      // 일정의 다가오는 일: 4월 30일 위로금이 월급처럼 미리 보인다
+      await jump((await progress()).exitDay - 1, 10 * 60);
+      await reach((await progress()).exitEve);
+      await checkMoneyRow('일정', '.chapter-schedule-item', '희망퇴직 위로금', '20,000,000원', `${route}-schedule-severance`);
       // 마지막 출근 카드는 퇴사가 발효되는 4월 30일 17:30에 열린다
       await jump((await progress()).exitDay, 17 * 60 + 34);
       await poll(async () => (await progress()).windows.some(window => window.step === 'retire-offer-last-day'), '4월 30일 17:30');
@@ -108,8 +112,13 @@ try {
         return null;
       }, '4월 30일 결산');
       assert.ok(settle.includes('위로금 +20,000,000원'), settle);
+      // 오늘의 한 줄도 나온 날의 일을 말한다
+      assert.ok(['출입증을 반납했다. 여덟 달 치가 들어왔다.', '마지막 퇴근이었다. 통장에 여덟 달이 왔다.',
+        '내일부터 출근이 없다. 여덟 달 치는 있다.'].some(line => settle.includes(line)), settle);
       await chrome.shot(resolve(shots, `${route}-settle-0430.png`));
       await dismissIntervening(true);
+      // 자산의 이번 달 수입에 위로금이 한 줄로 들어간다
+      await checkMoneyRow('자산', '.nb-led', '희망퇴직 위로금', '+20,000,000', `${route}-budget-0430`, '이번 달 수입');
       const state = await progress();
       assert.deepEqual(state.flows, [['severance', 20_000_000]]);
       await choose(route, 'retire-offer-after', '막내에게서 온 문자', '화면을 끈다', 'retire-offer-after:seen');
@@ -284,6 +293,43 @@ async function poll(check, reason) {
   throw Error(reason + '\n' + (await chrome.text()).slice(0, 1600));
 }
 
+/** 시계를 옮긴 뒤 화면 시계가 그날(YYYY-MM-DD)에 닿을 때까지 건너뛴 날의 결산·알림을 닫고, 더 뜨는 창이 없을 때까지 기다린다 */
+async function reach(date) {
+  const label = `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
+  await poll(async () => {
+    await dismissIntervening(true);
+    return chrome.eval(`!!document.querySelector('.hud')?.textContent.includes(${JSON.stringify(label)})`);
+  }, `${date} 도착`);
+  let quiet = 0;
+  await poll(async () => {
+    const open = await chrome.eval(`(${popupClose.toString()})(true)`);
+    if (open) { await press(open); await sleep(330); quiet = 0; } else quiet++;
+    return quiet >= 4;
+  }, '건너뛴 날의 창 정리');
+}
+
+/** 메뉴의 한 칸을 열어 돈 한 줄(이름·금액)을 찾고 캡처한 뒤 닫는다. `sub`는 칸 안에서 먼저 누를 탭 */
+async function checkMoneyRow(tab, rowSelector, title, amount, capture, sub) {
+  await tap('메뉴', '.hud', () => dismissIntervening(true));
+  await tap(tab, '.chapter-more-tabs');
+  if (sub) {
+    await chrome.eval(`[...document.querySelectorAll('.chapter-more [role="tab"]')]
+      .find(tab => tab.offsetParent && tab.textContent.includes(${JSON.stringify(sub)}))?.scrollIntoView({ block: 'center' })`);
+    await tap(sub, '.chapter-more');
+  }
+  const row = await poll(() => chrome.eval(`(() => {
+    const row = [...document.querySelectorAll('.chapter-more ${rowSelector}')]
+      .find(item => item.offsetParent && item.textContent.includes(${JSON.stringify(title)}));
+    row?.scrollIntoView({ block: 'center' });
+    return row?.innerText;
+  })()`), `${tab} · ${title}`);
+  assert.ok(row.includes(amount), row);
+  await checkLayout(chrome, `${tab} ${title}`, { root: '.chapter-more' });
+  await chrome.shot(resolve(shots, capture + '.png'));
+  await chrome.eval(`document.querySelector('.chapter-more-header')?.scrollIntoView({ block: 'nearest' })`);
+  await tap('메뉴 닫기', '.chapter-more-header');
+}
+
 async function tap(text, scope, onBlocked) {
   const selector = scope + ' button';
   const label = JSON.stringify(text);
@@ -383,7 +429,7 @@ async function readProgress() {
   const deadline = chapterDeadline(calendar, progress.account.startDay);
   const ids = progress.facts.map(f => f.id);
   const exitDay = calendar.indexOf(`${progress.market.entryDate.slice(0, 4)}-04-30`);
-  return { age: progress.age, phase: progress.phase, ids, deadline, exitDay, clock: progress.play.clock.game,
+  return { age: progress.age, phase: progress.phase, ids, deadline, exitDay, exitEve: calendar.dateOf(exitDay - 1), clock: progress.play.clock.game,
     facts: progress.facts.map(({ id, text, date }) => ({ id, text, date })),
     flows: progress.account.ledger.filter(e => e.kind === 'severance' || e.kind === 'bonus').map(e => [e.kind, e.amount]),
     salary: progress.account.ledger.filter(e => e.kind === 'salary').map(e => [calendar.dateOf(e.day), e.amount]),

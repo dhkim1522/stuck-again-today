@@ -9,9 +9,16 @@ import { choiceWon, won } from './format.ts';
 
 const AMOUNT = '{위로금}';
 
-/** 문장의 {위로금}을 그 판의 위로금(선택지 금액 형식)으로 채운다 */
-export function retireOfferText(text: string, account: Pick<Account, 'employment' | 'retired' | 'ledger'>): string {
-  return text.includes(AMOUNT) ? text.replaceAll(AMOUNT, choiceWon(retireOfferAmount(account))) : text;
+/**
+ * 문장의 {위로금}을 그 판의 위로금(선택지 금액 형식)으로 채운다.
+ * 화면에 보일 문장은 「2,000만 / 원」처럼 금액 중간에서 줄이 바뀌지 않게 공백을 줄바꿈 없는 공백으로 둔다.
+ * 기록으로 남기는 문장(`screen: false`)은 보통 공백을 쓴다.
+ */
+export function retireOfferText(text: string, account: Pick<Account, 'employment' | 'retired' | 'ledger'>,
+  screen = true): string {
+  if (!text.includes(AMOUNT)) return text;
+  const amount = choiceWon(retireOfferAmount(account));
+  return text.replaceAll(AMOUNT, screen ? amount.replaceAll(' ', '\u00a0') : amount);
 }
 
 /** 10월 월급날 특별 상여 알림. 그날 상여가 없으면 없음 */

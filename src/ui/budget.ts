@@ -1,4 +1,4 @@
-// 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드를 모은다. 화면은 Notebook.tsx.
+// 이번 달 살림(수첩의 가계부 칸): 장부에서 그달의 월급·월세·생활비·생활 카드·희망퇴직 위로금과 상여를 모은다. 화면은 Notebook.tsx.
 
 import type { WardrobeShopItemId } from '../data/wardrobeShop.ts';
 import { HOLIDAYS } from '../data/holidays.ts';
@@ -77,6 +77,9 @@ export interface MonthBudget {
     /** 당첨된 장 수 */
     count: number;
   };
+  /** 이번 달 희망퇴직 위로금과 특별 상여 (이야기 7). 들어온 날과 금액, 없으면 0 */
+  severance: { amount: number; date?: string };
+  bonus: { amount: number; date?: string };
   /** 이번 달 신용(빚투) 이자 (음수). 현금이 아니라 빌린 돈에 붙는다 */
   interest: {
     amount: number;
@@ -102,6 +105,8 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
     shopShift: { amount: 0, count: 0 },
     recoveryAdjustment: { amount: 0, count: 0 },
     wardrobePurchases: [],
+    severance: { amount: 0 },
+    bonus: { amount: 0 },
     interest: { amount: 0, days: 0 },
   };
   const savingDates = new Set<number>();
@@ -151,6 +156,8 @@ export function monthBudget(a: Account, calendar: Calendar, t: GameTime): MonthB
       b[e.kind].count++;
     } else if (e.kind === 'wardrobePurchase' && e.wardrobeItem && e.note) {
       b.wardrobePurchases.push({ item: e.wardrobeItem, label: e.note, date: epochDayToDate(ed), amount: e.amount });
+    } else if (e.kind === 'severance' || e.kind === 'bonus') {
+      b[e.kind] = { amount: b[e.kind].amount + e.amount, date: epochDayToDate(ed) };
     } else if (e.kind === 'lottery') {
       b.lottery.amount += e.amount;
       b.lottery.count++;

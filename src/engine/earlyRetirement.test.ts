@@ -10,13 +10,14 @@ import type { Account } from './account/state.ts';
 import { chapterDeadline, LIFE_AGES } from './chapterLife.ts';
 import { openChapterMarket } from './chapterMarket.ts';
 import { compareTime, type GameTime } from './clock.ts';
-import { retireOfferContext, retireOfferForfeits, retireOfferRebound } from './earlyRetirement.ts';
+import { retireOfferContext, retireOfferForecast, retireOfferForfeits, retireOfferRebound } from './earlyRetirement.ts';
 import { applyEmploymentAction, employmentMode, monthlySalary, paydaySalary } from './employment.ts';
 import {
   applyBundleEffect, bundleActive, bundleFactStep, bundleWindows, resolveBundleChoice, storyAutoFacts,
   type BundleChoice,
 } from './lifeStoryBundle.ts';
-import { loadAccount, newAccount, saveAccount, sync } from './player.ts';
+import { loadAccount, newAccount, pickDailyLine, saveAccount, sync } from './player.ts';
+import type { DailyFlag } from '../data/dailyLines.ts';
 
 type Plan = Record<string, BundleChoice | 'miss'>;
 type Shown = { step: string; title: string; text: string; choices: readonly string[]; date: string };
@@ -292,6 +293,81 @@ describe('이야기 7 희망퇴직 갈래', () => {
       const days = run.shown.map(card => card.date);
       expect(new Set(days).size).toBe(days.length);
     }
+  });
+
+  it('점심 내기는 희망퇴직 카드 날에 쉬고, 나간 판에서는 마지막 출근 뒤로 열리지 않는다', () => {
+    for (const seed of [REBOUND, SLUMP]) {
+      const exit = play(seed, EXIT);
+      const stay = play(seed, DRAWER);
+      const exitDay = exit.time('04-30').day;
+      for (const run of [exit, stay]) {
+        const cardDays = new Set(run.shown.map(card => card.date));
+        const bets = (run.account.lunchBets ?? []).map(bet => run.calendar.dateOf(bet.day));
+        expect(bets.length).toBeGreaterThan(0);
+        expect(bets.filter(date => cardDays.has(date))).toEqual([]);
+      }
+      expect((exit.account.lunchBets ?? []).filter(bet => bet.day >= exitDay)).toEqual([]);
+      expect((stay.account.lunchBets ?? []).some(bet => bet.day > exitDay)).toBe(true);
+    }
+  });
+});
+
+describe('돈이 들어온 날의 오늘의 한 줄', () => {
+  const recordOn = (run: ReturnType<typeof play>, date: string) =>
+    run.account.days.find(day => day.date === `${run.year}-${date}`);
+
+  it('위로금 날과 상여 날의 결산은 그 일을 말한다', () => {
+    const exit = play(REBOUND, EXIT, { until: '04-30' });
+    expect(recordOn(exit, '04-30')?.lineRule).toBe('retire-offer-severance');
+    expect(recordOn(exit, '04-30')?.flags).toContain('severance');
+    const stay = play(REBOUND, DRAWER, { until: '10-25' });
+    expect(recordOn(stay, '10-25')?.lineRule).toBe('retire-offer-bonus');
+  });
+
+  it('반대매매·상하한가·손익이 큰 날이 먼저이고 월급날·첫 매수보다는 앞선다', () => {
+    const base = { pnl: 0, lossStreak: 0, winStreak: 0, special: [] as string[], weather: 'clear', traded: false };
+    const pick = (flags: DailyFlag[], extra: Partial<typeof base> = {}) =>
+      pickDailyLine('seed', '2052-04-30', { ...base, ...extra, flags }, []).rule;
+    expect(pick(['severance'])).toBe('retire-offer-severance');
+    expect(pick(['bonus'], { special: ['payday'] })).toBe('retire-offer-bonus');
+    expect(pick(['severance', 'firstBuy'], { traded: true })).toBe('retire-offer-severance');
+    expect(pick(['severance', 'marginCall'])).toBe('margin-call');
+    expect(pick(['severance', 'lowerHeld'])).toBe('lower-held');
+    expect(pick(['severance'], { pnl: -6 })).toBe('pnl-big-down');
+    expect(pick(['bonus'], { pnl: 6, special: ['payday'] })).toBe('pnl-big-up');
+  });
+});
+
+describe('다가오는 위로금과 상여', () => {
+  const exitDay = (run: ReturnType<typeof play>) => run.time('04-30').day;
+  const october = (run: ReturnType<typeof play>) => [...Array(12).keys()]
+    .map(n => run.time(`10-${String(n + 20).padStart(2, '0')}`).day)
+    .find(day => day >= 0 && paydaySalary(run.account, run.calendar, day) > 0)!;
+
+  it('신청한 판은 4월 30일 위로금을, 남은 회복 판은 10월 월급날 상여를 미리 안다', () => {
+    // 멈추는 날이 장날이어야 그날까지 진행한다
+    for (const seed of [REBOUND, SLUMP]) {
+      const c = chapter(seed);
+      for (const date of ['04-29', '05-02', '10-17']) expect(c.time(date).day, `${seed} ${date}`).toBeGreaterThan(0);
+    }
+    const exit = play(REBOUND, EXIT, { until: '04-29' });
+    expect(retireOfferForecast(exit.account, exit.calendar, exitDay(exit), false))
+      .toEqual({ kind: 'severance', amount: monthlySalary(exit.account) * 8, minute: 17 * 60 + 30 });
+    expect(retireOfferForecast(exit.account, exit.calendar, exitDay(exit) - 1, false)).toBeUndefined();
+    const stay = play(REBOUND, DRAWER, { until: '10-17' });
+    const payday = october(stay);
+    expect(retireOfferForecast(stay.account, stay.calendar, exitDay(stay), false)).toBeUndefined();
+    expect(retireOfferForecast(stay.account, stay.calendar, payday, true))
+      .toEqual({ kind: 'bonus', amount: monthlySalary(stay.account) * 4, minute: MONEY.morningMinute });
+  });
+
+  it('기운 해, 신청하고 먼저 떠난 판, 이미 받은 뒤에는 내다보지 않는다', () => {
+    const slump = play(SLUMP, DRAWER, { until: '10-17' });
+    expect(retireOfferForecast(slump.account, slump.calendar, october(slump), true)).toBeUndefined();
+    const left = play(REBOUND, EXIT, { until: '04-29', actions: [{ at: '04-29', run: resign }] });
+    expect(retireOfferForecast(left.account, left.calendar, exitDay(left), false)).toBeUndefined();
+    const paid = play(REBOUND, EXIT, { until: '05-02' });
+    expect(retireOfferForecast(paid.account, paid.calendar, exitDay(paid), false)).toBeUndefined();
   });
 });
 

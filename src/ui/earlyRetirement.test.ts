@@ -7,6 +7,9 @@ import { MONEY } from '../data/money.ts';
 import {
   RETIRE_OFFER_EXIT, RETIRE_OFFER_REBOUND, RETIRE_OFFER_SLUMP, RETIRE_OFFER_STAY_END, RETIRE_OFFER_STORY,
 } from '../data/stories/earlyRetirement.ts';
+import { LUNCH_BET_STORY, lunchClipFact } from '../data/stories/lunchBet.ts';
+import { PASSBOOK_STORY } from '../data/stories/passbook.ts';
+import { RETURNED_JIAN, RETURNED_STORY } from '../data/stories/returned.ts';
 import { TIME } from '../data/time.ts';
 import { blindDateWindows } from '../engine/blindDateWindows.ts';
 import { LIFE_AGES, type LifeFact } from '../engine/chapterLife.ts';
@@ -14,7 +17,7 @@ import { openChapterMarket } from '../engine/chapterMarket.ts';
 import { createChapterProgress, isChapterProgress, type ChapterMarket, type ChapterProgress } from '../engine/chapterProgress.ts';
 import type { GameTime } from '../engine/clock.ts';
 import { retireOfferRebound, retireOfferStayedToEnd } from '../engine/earlyRetirement.ts';
-import { employmentMode } from '../engine/employment.ts';
+import { employmentMode, monthlySalary, paydaySalary } from '../engine/employment.ts';
 import { bundleFactIds, bundleWindows, type BundleChoice, type BundleStep } from '../engine/lifeStoryBundle.ts';
 import type { Account, GameWorld } from '../engine/account/state.ts';
 import type { LifeInput } from '../engine/lifeVerification.ts';
@@ -27,6 +30,9 @@ const { bundleCardDetails, chooseBundleCard } = await import('./lifeStoryBundle.
 const { blindDateCardDetails } = await import('./blindDate.ts');
 const { chapterInterludeShots } = await import('./chapterInterludeStory.ts');
 const { lifeStoryEnding } = await import('./lifeStoryEnding.ts');
+const { dailyAttention } = await import('./DailyAttention.tsx');
+const { monthBudget } = await import('./budget.ts');
+const { won } = await import('./format.ts');
 
 // 서버 재생 모듈은 워커 전용 타입(http.ts)을 끌어와 화면 쪽 tsc에 넣을 수 없다. 쓰는 두 함수만 좁은 모양으로 받는다.
 interface ServerRun { account: Account; stories: string[] }
@@ -115,7 +121,7 @@ function scenario(seed: string, facts: readonly LifeFact[] = []) {
     applyLifeInput(run, { kind: 'speed', at: game.clock.game, speed: 2 }, world, 0);
     return run;
   }
-  return { at, choose, game, ids, reopen, replay, time, window, world };
+  return { at, choose, game, ids, reopen, replay, time, window, world, year };
 }
 
 const story = (ids: readonly string[]) => ids.filter(id => id.startsWith('retire-offer'));
@@ -135,9 +141,15 @@ describe('세션과 서버 재생', () => {
     run.at(decide.from);
     const card = bundleCardDetails(run.game, decide.from).find(item => item.id === 'retire-offer-decide')!;
     const apply = card.actions.find(action => action.choice === 'apply')!;
-    expect(apply.confirm?.text).toContain(`${(MONEY.salary * 8 / 10_000).toLocaleString('en-US')}만 원`);
+    expect(apply.confirm?.text).toContain(`${(MONEY.salary * 8 / 10_000).toLocaleString('en-US')}만\u00a0원`);
+    expect(card.text + apply.confirm?.text).not.toMatch(/만 원/);
     expect(apply.confirm?.text).not.toContain('{위로금}');
     await run.choose('retire-offer-decide', 'apply');
+    // 다가오는 돈: 신청한 판은 4월 30일 위로금이 월급처럼 미리 보인다
+    run.at({ day: run.time('04-30').day - 2, minute: 9 * 60 });
+    const salary = run.game.account.employment ? monthlySalary(run.game.account) : MONEY.salary;
+    expect(dailyAttention(run.game, run.game.clock.game, []).bills.filter(bill => bill.title === '희망퇴직 위로금'))
+      .toEqual([{ date: `${run.year}-04-30`, minute: 17 * 60 + 30, title: '희망퇴직 위로금', amount: `${won(salary * 8)}원` }]);
     const reopened = run.reopen();
     expect(bundleFactIds(reopened.life!.facts)).toContain('retire-offer-decide:apply');
     // 마지막 출근 카드는 퇴사가 발효된 17:30부터 보인다
@@ -145,6 +157,12 @@ describe('세션과 서버 재생', () => {
     await run.choose('retire-offer-last-day', 'seen');
     expect(employmentMode(run.game.account)).toBe('unemployed');
     expect(run.game.account.ledger.filter(entry => entry.kind === 'severance')).toHaveLength(1);
+    // 이번 달 살림의 들어온 돈에 위로금이 한 줄로 들어간다
+    const april = monthBudget(run.game.account, run.world.calendar, run.game.clock.game);
+    expect(april.severance).toEqual({ amount: salary * 8, date: `${run.year}-04-30` });
+    expect(april.bonus).toEqual({ amount: 0 });
+    expect(dailyAttention(run.game, run.game.clock.game, []).bills.filter(bill => bill.title === '희망퇴직 위로금'))
+      .toEqual([{ date: `${run.year}-04-30`, minute: 17 * 60 + 30, title: '희망퇴직 위로금', amount: `${won(salary * 8)}원` }]);
     expect(run.game.life!.facts.find(item => item.id === 'retire-offer-last-day:seen')?.text)
       .toBe('위로금 2,000만 원을 받고 회사를 나왔다.');
     await run.choose('retire-offer-after', 'seen');
@@ -165,8 +183,19 @@ describe('세션과 서버 재생', () => {
     await run.choose('retire-offer-notice', 'seen');
     await run.choose('retire-offer-meeting', 'take');
     await run.choose('retire-offer-decide', 'drawer');
+    run.at({ day: run.time('04-30').day - 2, minute: 9 * 60 });
+    expect(dailyAttention(run.game, run.game.clock.game, []).bills.map(bill => bill.title)).not.toContain('희망퇴직 위로금');
     await run.choose('retire-offer-after', 'seen');
+    // 10월 월급날 닷새 전부터 상여가 다가오는 돈에 보인다
+    const payday = [...Array(10).keys()].map(n => run.time(`10-${String(n + 20).padStart(2, '0')}`).day)
+      .find(day => day >= 0 && paydaySalary(run.game.account, run.world.calendar, day) > 0)!;
+    run.at({ day: payday - 3, minute: 9 * 60 });
+    const bonus = dailyAttention(run.game, run.game.clock.game, []).bills.filter(bill => bill.title === '특별 상여');
+    expect(bonus).toEqual([{ date: run.world.calendar.dateOf(payday), minute: MONEY.morningMinute, title: '특별 상여',
+      amount: `${won(monthlySalary(run.game.account) * 4)}원` }]);
     run.at(run.time('10-25', TIME.afterClose));
+    expect(monthBudget(run.game.account, run.world.calendar, run.game.clock.game).bonus.amount)
+      .toBe(monthlySalary(run.game.account) * 4);
     const ids = story(run.ids());
     expect(ids).toEqual(['retire-offer-rumor:seen', 'retire-offer-notice:seen', 'retire-offer-meeting:take',
       'retire-offer-decide:drawer', RETIRE_OFFER_REBOUND, 'retire-offer-after:seen']);
@@ -255,5 +284,31 @@ describe('나이 전환 컷과 엔딩', () => {
     expect(ending(['retire-offer-meeting:take', 'retire-offer-decide:drawer', RETIRE_OFFER_REBOUND]))
       .toContain('희망퇴직을 마다하고 정년까지 다녔다. 회사는 아직 나를 ‘님’이라 부른다.');
     expect(lifeStoryEnding(at55([...exit, RETIRE_OFFER_SLUMP])) ?? '').not.toContain('여덟 달 치');
+  });
+
+  // 대본 0편 9절: 같은 영역의 컷은 우선순위가 높은 것 하나, 엔딩은 서랍 맨 아래 칸(5) → 그 회사의 소식(7) → 돌아온 사람(3)
+  it('다른 이야기와 함께 있으면 대본 0편의 우선순위로 컷과 엔딩을 고른다', () => {
+    // 컷 두 장은 다른 영역에서 고른다. 점심 내기(work 10)는 희망퇴직(work 39·24)에 밀리고 집 정리(home 24)가 함께 나온다.
+    const lunch = fact(lunchClipFact(55, 'treated'), LUNCH_BET_STORY, 55, '2052-12-31');
+    const lease = fact('lease-retirement:tidy', 'home-lease', 55, '2052-10-22');
+    const lunchText = '점심마다 커피를 걸었다. 그해에는 내가 더 자주 얻어 마셨다.';
+    expect(texts([lunch])).toContain(lunchText);
+    const exitShots = texts(at55([...exit, RETIRE_OFFER_SLUMP], [lunch, lease]));
+    expect(exitShots[0]).toBe('쉰다섯 봄에 여덟 달 치를 받고 회사를 나왔다.');
+    expect(exitShots).not.toContain(lunchText);
+    expect(exitShots).toHaveLength(3);
+    const stayShots = texts(at55(['retire-offer-meeting:missed', RETIRE_OFFER_SLUMP, RETIRE_OFFER_STAY_END], [lunch, lease]));
+    expect(stayShots).toContain('희망퇴직 면담에 가지 않았다. 정년까지 다녔다.');
+    expect(stayShots).not.toContain(lunchText);
+
+    const later = fact('retire-offer-later:seen', RETIRE_OFFER_STORY, 67, '2064-04-08');
+    const passbook = [fact('passbook-drawer:seen', PASSBOOK_STORY, 67, '2064-03-10')];
+    const returned = [fact(`${RETURNED_JIAN}take`, RETURNED_STORY, 35, '2032-03-02'),
+      fact('returned-rain-ex:let', RETURNED_STORY, 35, '2032-06-02')];
+    const retireEnding = '여덟 달 치를 받고 먼저 나온 회사는 그 뒤로도 사람을 줄였다.';
+    expect(lifeStoryEnding(returned)).toBe('비가 오면 그 우산을 쓴다. 살 하나가 휘었지만 아직 잘 펴진다.');
+    expect(lifeStoryEnding([...returned, ...at55([...exit, RETIRE_OFFER_SLUMP]), later])).toBe(retireEnding);
+    expect(lifeStoryEnding([...returned, ...at55([...exit, RETIRE_OFFER_SLUMP]), later, ...passbook]))
+      .toBe('아버지가 왜 그 두 주를 한 번도 팔지 않았는지는 끝내 듣지 못했다.');
   });
 });

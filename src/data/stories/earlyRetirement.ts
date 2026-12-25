@@ -266,6 +266,9 @@ export const EARLY_RETIREMENT_COPY = {
   /** 신청한 판이 4월 30일 전에 회사를 떠나는 선택 앞에 붙는다(6절). */
   forfeit: '지금 퇴사하면 위로금을 받지 못해요.',
   history: (employer: string) => `${employer}에서 희망퇴직했다.`,
+  /** 수첩 가계부와 오늘 챙길 것의 들어올 돈 줄 이름 */
+  severanceLabel: '희망퇴직 위로금',
+  bonusLabel: '특별 상여',
 } as const;
 
 /**

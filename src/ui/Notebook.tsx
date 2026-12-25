@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { DESIGNATED_DRIVER } from '../data/designatedDriver.ts';
 import { MILESTONES } from '../data/milestones.ts';
+import { EARLY_RETIREMENT_COPY } from '../data/stories/earlyRetirement.ts';
 import { epochDayToDate } from '../engine/calendar.ts';
 import { paydaySalary } from '../engine/employment.ts';
 import { TIME } from '../data/time.ts';
@@ -188,7 +189,7 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
   const cardOut = expenseCard.amount < 0;
   const lottery = b.lottery.count > 0 && b.lottery.amount > 0;
   const inSum = (got ? b.salary.amount : 0) + (cardIn ? incomeCard.amount : 0) + (lottery ? b.lottery.amount : 0)
-    + b.race.income + b.designatedDrive.amount + b.shopShift.amount;
+    + b.race.income + b.designatedDrive.amount + b.shopShift.amount + b.severance.amount + b.bonus.amount;
   // 기존 수첩에서는 빌린 돈에 붙는 신용 이자도 지출로 보여 준다.
   const interest = !chapter && b.interest.amount < 0;
   const outSum = (paid ? b.rent.amount : 0) + b.living.amount + (cardOut ? expenseCard.amount : 0) + (interest ? b.interest.amount : 0) + b.race.expense
@@ -266,6 +267,9 @@ export function NotebookSummary({ game, t, chapter = false }: { game: Game; t: G
           left={got ? '매달 25일' : `매달 25일 · ${salaryLeft}`}
           right={got ? undefined : '예정'}
         />}
+        {b.bonus.date && b.bonus.amount > 0 && <Ledger name={EARLY_RETIREMENT_COPY.bonusLabel} amount={b.bonus.amount} left={dateLabel(b.bonus.date)} />}
+        {b.severance.date && b.severance.amount > 0 &&
+          <Ledger name={EARLY_RETIREMENT_COPY.severanceLabel} amount={b.severance.amount} left={dateLabel(b.severance.date)} />}
         {cardIn && <Ledger name="생활 카드" amount={incomeCard.amount} left={`${incomeCard.count}번`} />}
         {lottery && <Ledger name="복권" amount={b.lottery.amount} left={`${b.lottery.count}번 당첨`} />}
         {b.race.income > 0 && <Ledger name="경마 수익" amount={b.race.income} left={`${b.race.wins}번 적중`} />}

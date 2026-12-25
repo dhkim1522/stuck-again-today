@@ -7,6 +7,7 @@
  * - 남은 판의 회복한 해에는 10월 월급날에 월급의 네 배를 특별 상여로 더 받는다.
  */
 import { FIRST_EMPLOYER } from '../data/employment.ts';
+import { MONEY } from '../data/money.ts';
 import {
   RETIRE_OFFER, RETIRE_OFFER_RULES as RULES, RETIRE_OFFER_STAYED, RETIRE_OFFER_STORY,
 } from '../data/stories/earlyRetirement.ts';
@@ -91,14 +92,40 @@ export function retireOfferAmount(account: Pick<Account, 'employment' | 'retired
   return paid ? paid.amount : monthlySalary(account) * RULES.severanceMonths;
 }
 
+/** 신청한 판이 아직 그 직장에 있고 그날이 4월 30일이면 참 */
+function severanceDue(a: Account, calendar: Calendar, day: number): boolean {
+  if (a.lifeEventAge !== AGE || !isNewStoryMarket(calendar)) return false;
+  const { applied, exit } = retireOfferRecord(a);
+  if (!applied || exit || !employedAt55(a)) return false;
+  const year = calendar.dateOf(a.startDay).slice(0, 4);
+  return playerStart(calendar, `${year}-${RULES.exitDate}`).day === day;
+}
+
+/** 남은 판의 회복한 해이고 그날이 10월 월급날이면 참 */
+function bonusDue(a: Account, calendar: Calendar, day: number, payday: boolean): boolean {
+  if (!payday || a.lifeEventAge !== AGE || !isNewStoryMarket(calendar) || !isEmployed(a)) return false;
+  if (calendar.dateOf(day).slice(5, 7) !== RULES.bonusMonth) return false;
+  const context = retireOfferContext(AGE, a, calendar, []);
+  return context.includes(RETIRE_OFFER.stayed) && context.includes(RETIRE_OFFER.rebound);
+}
+
+/**
+ * 앞으로 들어올 위로금이나 특별 상여. 오늘 챙길 것의 다가오는 돈에 쓴다.
+ * 위로금은 신청한 판이 다른 일로 떠나지 않은 채 다니고 있을 때, 상여는 10월 월급날에만 낸다(그 전 10-07에 공지가 온다).
+ */
+export function retireOfferForecast(a: Account, calendar: Calendar, day: number, payday: boolean,
+): { kind: 'severance' | 'bonus'; amount: number; minute: number } | undefined {
+  if (severanceDue(a, calendar, day) && isEmployed(a) && !otherChanges(a).length) {
+    return { kind: 'severance', amount: monthlySalary(a) * RULES.severanceMonths, minute: RULES.exitMinute };
+  }
+  if (bonusDue(a, calendar, day, payday)) return { kind: 'bonus', amount: monthlySalary(a) * RULES.bonusMonths, minute: MONEY.morningMinute };
+  return undefined;
+}
+
 /** 4월 30일 17:30. 신청한 판이 그때 그 직장에 다니면 나가고 위로금을 받는다. */
 export function retireOfferStep(a: Account, world: GameWorld, day: number): void {
   const calendar = world.calendar;
-  if (a.lifeEventAge !== AGE || !isNewStoryMarket(calendar)) return;
-  const { applied, exit } = retireOfferRecord(a);
-  if (!applied || exit || !employedAt55(a)) return;
-  const year = calendar.dateOf(a.startDay).slice(0, 4);
-  if (playerStart(calendar, `${year}-${RULES.exitDate}`).day !== day) return;
+  if (!severanceDue(a, calendar, day)) return;
   const at = { day, minute: RULES.exitMinute };
   syncEmployment(a, world, at);
   const changed = (a.employment?.history ?? []).some(change => change.age === AGE && change.mode !== 'retired');
@@ -110,11 +137,7 @@ export function retireOfferStep(a: Account, world: GameWorld, day: number): void
 
 /** 남은 판의 회복한 해, 10월 월급날 아침에 월급과 함께 넣는 특별 상여 */
 export function retireOfferBonus(a: Account, world: GameWorld, day: number, payday: boolean, minute: number): number {
-  const calendar = world.calendar;
-  if (!payday || a.lifeEventAge !== AGE || !isNewStoryMarket(calendar) || !isEmployed(a)) return 0;
-  if (calendar.dateOf(day).slice(5, 7) !== RULES.bonusMonth) return 0;
-  const context = retireOfferContext(AGE, a, calendar, []);
-  if (!context.includes(RETIRE_OFFER.stayed) || !context.includes(RETIRE_OFFER.rebound)) return 0;
+  if (!bonusDue(a, world.calendar, day, payday)) return 0;
   const amount = monthlySalary(a) * RULES.bonusMonths;
   addFlow(a, { day, minute, kind: 'bonus', amount });
   return amount;

@@ -408,20 +408,43 @@ async function collectApplications(count) {
   for (let index = 0; index < count; index++) await applyToNextCompany();
   const applied = (await readEmployment()).applications.filter(application => !existing.has(application.id));
   assert.equal(applied.length, count);
+  checkOneContactPerDay(applied);
   await closeCareer();
-  await move(applied[0].readyAt.day, 9 * 60);
   return applied;
+}
+
+// 새 판(life-v3)은 같은 날 여러 곳에 지원해도 면접 연락이 다음 거래일부터 하루에 한 곳씩 온다(52749e99).
+function checkOneContactPerDay(applications) {
+  applications.forEach((application, index) => assert.equal(application.readyAt.day, applications[0].readyAt.day + index,
+    `면접 연락은 하루에 한 곳: ${applications.map(item => `${item.id}@${item.readyAt.day}`).join(', ')}`));
+}
+
+async function reachContact(application) {
+  const { game } = (await savedWhere()).play.clock;
+  if (game.day < application.readyAt.day) await move(application.readyAt.day, 9 * 60);
+  assert.equal((await savedWhere()).play.clock.game.day, application.readyAt.day, `${application.employer.name} 면접 연락일`);
 }
 
 async function playCareer(first, companies) {
   const initial = (await readEmployment()).applications;
-  await move(initial[0].readyAt.day, 9 * 60);
+  assert.deepEqual(initial.map(application => application.employer.name), companies);
+  checkOneContactPerDay(initial);
+  const [firstContact, secondContact] = initial;
+  await move(firstContact.readyAt.day, 9 * 60);
   await openCareer();
   await openApplications();
-  await checkApplications(companies, '면접 요청', /답변 기한 \d+월\s+\d+일 · 면접 60분/);
+  await checkApplications([firstContact.employer.name], '면접 요청', /답변 기한 \d+월\s+\d+일 · 면접 60분/);
+  const [, month, date] = chapterMarketCalendar((await savedWhere()).market).dateOf(secondContact.readyAt.day).split('-').map(Number);
+  await checkApplications([secondContact.employer.name], '지원 완료', new RegExp(`연락 ${month}월\\s+${date}일 예정`));
   await shot('applications-interview');
   await closeCareer();
-  const interviewed = [await interview(initial[0], true), await interview(initial[1], false)];
+  const interviewed = [await interview(firstContact, true)];
+  await reachContact(secondContact);
+  await openCareer();
+  await openApplications();
+  await checkApplications([secondContact.employer.name], '면접 요청', /답변 기한 \d+월\s+\d+일 · 면접 60분/);
+  await closeCareer();
+  interviewed.push(await interview(secondContact, false));
   console.log('PASS 두 면접의 일정 재열기, 닫기 보류와 각각 60분 진행');
   const accepted = await nextOffer(interviewed, true);
   console.log('PASS 합격 조건 읽기, 생활 이벤트 수락과 다음 거래일 입사 예약');
@@ -450,7 +473,10 @@ async function playCareer(first, companies) {
   await resignAndInvest();
   const applied = await collectApplications(3);
   const results = [];
-  for (const application of applied) results.push(await interview(application, false));
+  for (const application of applied) {
+    await reachContact(application);
+    results.push(await interview(application, false));
+  }
   await nextOffer(results, false);
   if (await browser.eval(`Boolean(${query(menu + ' [aria-label="메뉴 닫기"]')})`)) await closeMenu();
   const reemployed = await applyPending('employed');

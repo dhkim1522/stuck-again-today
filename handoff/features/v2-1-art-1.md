@@ -2,7 +2,7 @@
 
 브랜치 `codex/v2.1-art-1` · 바탕 `codex/v2.1` · [그림 할 일](../../docs/game-2.0/revamp/5-art-todo.md) · [그림별 설명서](../../docs/game-2.0/revamp/6-art-briefs.md)
 
-상태: 만든 그림은 아직 없다. 1번 묶음을 한 번 보냈으나 그 세션에 이미지 생성 도구가 없어 멈췄다. 도구가 켜진 세션이 준비되면 [1번 묶음](#1번-묶음--상한가-퇴근길)부터 다시 보낸다.
+상태: 이미지 생성 도구가 켜진 세션이 준비됐다. A1의 1안(만세) 후보 두 장은 주인공의 소매가 옷장과 어긋나 쓰지 않는다. 손 없는 3안(큰 달)과 C1 후보를 보냈다.
 
 ## 누가 무엇을 하나
 
@@ -17,6 +17,7 @@
 ## Codex 그림 세션이 지킬 것
 
 - 기준 확인(`policy:start`)과 작업 폴더 준비는 메인이 마쳤다. git, npm, 검사 명령은 실행하지 않는다.
+- [주인공은 그리지 않는다](../../docs/pixel/ART_RULES.md#주인공은-그리지-않는다-2026-12-25-사용자-결정). 3인칭이어도 마찬가지다. 손과 소매 대신 물건, 빈자리, 빛으로 은유한다.
 - 원화는 이미지 생성 도구로 만든다. 코드로 그린 그림이나 임시 그림으로 대신하지 않는다. 도구가 없거나 실패하면 그대로 알리고 멈춘다.
 - 만들기 전에 설명서의 해당 항목, [모든 그림에서 지킬 것](../../docs/game-2.0/revamp/6-art-briefs.md#모든-그림에서-지킬-것)과 [그림 기준](../../docs/pixel/ART_RULES.md)을 읽고 「먼저 열어 볼 그림」을 연다.
 - 한 장에 후보 두 장을 보여 주고 사용자가 고를 때까지 다음 그림으로 넘어가지 않는다.
@@ -28,13 +29,12 @@
 ### 1번 묶음 · 상한가 퇴근길
 
 ```text
-handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따라 A1 상한가 퇴근길을 1안(만세)으로 만들어 줘.
-요청문은 docs/screens/game-2.0/upper-limit-day/image-prompt.md의 1안이야.
-src/assets/redesign/scenes/nightClear.png는 화풍 참조, docs/screens/game-2.0/upper-limit-day/mock/option-1.png는 구도 참조로 넣어.
+handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따라 A1 상한가 퇴근길을 3안(큰 달)으로 만들어 줘.
+요청문은 docs/screens/game-2.0/upper-limit-day/image-prompt.md의 3안이야.
+src/assets/redesign/scenes/nightClear.png를 화풍 참조로 넣어.
 후보 두 장을 보여 주고 내가 고를 때까지 멈춰.
 ```
 
-치킨 봉지를 고르면 「1안(만세)」을 「2안(치킨 봉지)」으로, `option-1.png`를 `option-2.png`로 바꾼다.
 
 ### 2번 묶음 · 소개팅 상대 기준 그림
 

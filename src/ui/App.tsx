@@ -80,7 +80,7 @@ import { newsBetween, newsDuringChoice, recentNews, type NewsEntry } from './new
 import { isPhoneStockDetail, Phone, type DiscoverRoute, type PhoneNav, type PhoneView } from './Phone.tsx';
 import { calendarDateTime, clockDateLabel, dateLabel, gameCalendarDate, won } from './format.ts';
 import { commitLifeDecision, type ChoiceReceipt, type LifeDecision, canChooseWeekend, canGoToWork, devArt, devFlags, devMode, devShotAccount, endFastForward, fastForwardDone, firstDayTrial, goToSleep, goToWork, load, markSeen, markWorldNoticeShown, now, pendingDriveReceipt, pendingSideJobScene, save, saveData, saveText, setFirstDayPhase, skipToAgeDeadline, start, startFastForward, startFirstDay, startScene, TEST_TOOLS, tick, touch, type Game } from './game.ts';
-import { canWrite, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
+import { canWrite, hasOwnVariantArt, paintPixelScene, preparePixelDesign, PXScenes, textWidth } from './pixel.ts';
 import { play, playFor, playOnce, unlock } from './sound.ts';
 import { reducedMotion, useLeave } from './motion.ts';
 import { NoteButton, Notebook } from './Notebook.tsx';
@@ -1503,15 +1503,25 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   useEffect(() => {
     if (moment && rule?.moment && !ffShow) markMoment(game, moment, t.day, { scene: live.current.sceneName, opt: live.current.opt });
   }, [moment, rule, game, t.day, ffShow]);
+  const wakeCut = useRef<{ key: string; scene: string }>(undefined);
   /**
    * 갈림길로 바뀐 판의 그림 (디자이너 약속, 그림이 있을 때만. 없으면 지금 장면 그대로):
    * 투룸으로 이사했으면 집 장면은 이름 뒤에 Two, 차를 샀으면 출퇴근 장면은 이름 뒤에 Car를 붙인 판
    */
   const variantScene = (n: string, at: string) => {
     const tail = at === 'home' ? (variants.home === 'tworoom' ? 'Two' : '') : at === 'commute' || at === 'commuteHome' ? (variants.commute === 'car' ? 'Car' : '') : '';
-    return tail && PXScenes[`${n}${tail}`] ? `${n}${tail}` : n;
+    return tail && (PXScenes[`${n}${tail}`] || (at === 'home' && hasOwnVariantArt(n, tail))) ? `${n}${tail}` : n;
   };
   const homeScene = (n: string) => variantScene(n, 'home');
+  /** 잠들기 연출과 경마 뒤의 아침 방: 깨는 날 비가 오면 비 오는 아침 방 (계절·눈은 지금처럼 기본 아침 방) */
+  const wakeScene = (day: number) => {
+    const key = `${day}:${variants.home ?? ''}`;
+    if (wakeCut.current?.key !== key) {
+      const rain = day >= 0 && conditionsFor(game.account, game.world, { day, minute: TIME.wakeMinute }).weather === 'rain';
+      wakeCut.current = { key, scene: homeScene(rain ? 'wakeMorningRain' : 'wakeMorning') };
+    }
+    return wakeCut.current.scene;
+  };
   const sceneName = variantScene(rule?.scene ?? 'homeNight', cond.place);
   const employer = cond.place === 'office' ? currentEmployer(game.account) : undefined;
   const place = employer && employer.id !== 'first-office' ? employer.name : rule?.label ?? cond.placeName;
@@ -1598,11 +1608,12 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const chapterDate = chapterEdition ? gameCalendarDate(game.world.calendar, t) : undefined;
 
   // 그릴 때마다 읽는 값 (12장/초로 그리므로 React 상태 대신 ref로)
-  const live = useRef({ sceneName, opt: undefined as ReturnType<typeof storyPropOptions>, clock: '', place: '', anim, homeScene, ff: ffShow });
+  const live = useRef({ sceneName, opt: undefined as ReturnType<typeof storyPropOptions>, clock: '', place: '', anim, homeScene, wakeScene, ff: ffShow });
   live.current = {
     sceneName,
     opt: moment && rule?.moment ? storyPropOptions(game, t, moment, sceneName) : undefined,
     homeScene,
+    wakeScene,
     clock: formatMinute(t.minute),
     place: `${clockDateLabel(chapterDate ?? cond.date)} · ${place}`,
     anim,
@@ -1726,7 +1737,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
     } else if (a) {
       const u = a.freeze ?? a.u0 + (ms - a.t0) / 1000;
       const morning = u >= 5.4;
-      name = L.homeScene(morning ? 'wakeMorning' : 'homeNight');
+      name = morning ? L.wakeScene(game.world.calendar.indexOf(a.toDate)) : L.homeScene('homeNight');
       opt = undefined;
       // 위쪽 시계: 잠든 시각에서 다음 날 07:00까지 빨리 감긴다
       const wake = 24 * 60 + TIME.wakeMinute;
@@ -1930,7 +1941,7 @@ export function Play({ game, firstMorning, onLobby, audioRunId: runId }: {
   const openWeekendRace = () => {
     const at = now(game);
     if (decidingStory.current || at.day !== weekendDay || !canRaceWeekend(game, at)) return;
-    void preparePixelDesign(homeScene('wakeMorning'));
+    void preparePixelDesign(wakeScene(at.day + 1));
     setRaceDay(at.day);
   };
   const closeWeekendRace = () => {

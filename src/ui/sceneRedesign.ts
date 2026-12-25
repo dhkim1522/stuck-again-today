@@ -36,6 +36,9 @@ const SCENE_FAMILIES: [RegExp, string][] = [
   [/^morningSubway/, 'morningSubway'],
   [/^dayAlley/, 'dayAlley'],
   [/^(day|morning|dusk)Office/, 'dayOffice'],
+  // 비 오는 아침은 계절과 상관없이 비 오는 방 원화다(계절 색은 shadeScene이 덧입힌다)
+  [/^wakeMorningRain.*Two$/, 'wakeMorningTwoRain'],
+  [/^wakeMorningRain/, 'wakeMorningRain'],
   [/^wakeMorning.*Two$/, 'wakeMorningTwo'],
   [/^wakeMorning/, 'wakeMorning'],
   [/^homeNight.*Two$/, 'homeNightTwo'],
@@ -126,6 +129,9 @@ const WEATHER_WINDOWS: Record<string, readonly Glass[]> = {
   dayOffice: [pane(0, 170, 32, 380), pane(54, 195, 118, 362), pane(132, 238, 208, 340)],
   wakeMorning: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
   wakeMorningTwo: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
+  // 비 오는 아침 방은 맑은 아침 방과 창 자리가 같다
+  wakeMorningRain: [pane(166, 174, 252, 221), pane(269, 174, 340, 190), pane(269, 190, 303, 221)],
+  wakeMorningTwoRain: [pane(19, 200, 68, 314), pane(327, 267, 350, 335), pane(358, 267, 371, 335)],
   homeNight: [[[82, 158], [323, 158], [323, 337], [310, 337], [301, 341], [279, 340],
     [261, 347], [249, 368], [249, 389], [103, 389], [94, 379], [82, 374]]],
   // 파산한 밤은 homeNight와 같은 방, 같은 창이다
@@ -202,6 +208,12 @@ function drawWeather(g: CanvasRenderingContext2D, scene: string, asset: string, 
     g.fillRect(x - radius, y, radius * 2 + 1, 1);
     if (phase < 0.34) g.fillRect(x, y - 1, 1, 3);
   }
+}
+
+/** 갈림길 판(투룸의 …Two)에 기본 판과 다른 원화가 있나. 도트 판 없이 원화만 있는 장면(비 오는 아침 등)도 이사한 방을 고른다 */
+export function hasOwnVariantArt(scene: string, tail: string): boolean {
+  const own = pixelDesignAsset(scene + tail);
+  return own !== undefined && own !== pixelDesignAsset(scene);
 }
 
 /** 그림을 받는 동안에는 이전 프레임을 두고, 실패는 그리는 쪽에서 처리한다. */

@@ -81,6 +81,8 @@ export const SCENES: SceneRule[] = [
   // 집: 아침은 이불 속 1인칭, 저녁부터는 방 안 책상
   { scene: 'homeNight', place: 'home', focus: -456 },
   { scene: 'wakeMorning', place: 'home', minutes: [[h(7), h(7, 30)]], focus: -536 },
+  // 비 오는 아침 (2.1, 원화 wakeMorningRain·wakeMorningTwoRain): 햇살·노을 없이 흐린 빛에 젖은 창. 계절 판(…RainSpring 등)이 없는 가을·겨울 비도 이 줄이 맑은 아침 방을 이긴다
+  { scene: 'wakeMorningRain', place: 'home', minutes: [[h(7), h(7, 30)]], weather: ['rain'], focus: -536 },
   // 집의 겨울 (2026-11-15): 창밖 지붕에 눈과 유리의 성에, 바닥의 전기난로(밤), 초록 겨울 이불(아침), 책상 위 귤. 눈 오는 날은 흐린 하늘에 눈이 내린다.
   // 눈 줄을 겨울 줄보다 위에 둬서 같은 점수면 눈이 이긴다. 투룸은 게임이 이름 뒤에 Two를 붙인다(homeNightSnowTwo 등, 모두 그려 두었다)
   { scene: 'homeNightSnow', place: 'home', weather: ['snow'], focus: -456 },

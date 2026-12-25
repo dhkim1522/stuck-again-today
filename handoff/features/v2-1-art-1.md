@@ -159,6 +159,16 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - 결산 공유 카드는 도트 장면만 쓰므로 두 그림을 쓰지 않는다. 휴대폰 화면 값과 효과음은 비워 둔다.
 - 검사: [recoveryMoments.test.ts](../../src/ui/recoveryMoments.test.ts), 실제 빌드 [chapter-recovery-scenes-check.mjs](../../tests/chapter-recovery-scenes-check.mjs). 기록 [D1](../../docs/art/v2-1/d1-bankrupt.md) · [D2](../../docs/art/v2-1/d2-rebuy.md).
 
+### D3·D4 비 오는 아침 방
+
+- D3-1 → `src/assets/redesign/scenes/wakeMorningRain.png`, D4-1 → `wakeMorningTwoRain.png`(모두 390×844). 35세 11-15 「월요일 아침에 또 비가 온다」 때 방에 노을빛과 햇살이 든다는 지적의 원인은 두 가지였다. 비 오는 아침 판(`wakeMorningRain…`)도 맑은 `wakeMorning` 원화로 이어졌고, 은행잎 철(10-20~11-10) 밖의 가을비와 겨울비는 비 규칙 자체가 없었다.
+- [원화 고르기](../../src/ui/sceneRedesign.ts)에 `wakeMorningRain…` 계열을 새 원화로 보내는 두 줄과 창 영역 두 개(맑은 아침 방과 같은 값)를 더했다. [장면 목록](../../src/data/scenes.ts)에 계절 없는 비 규칙 `wakeMorningRain` 한 줄을 더해 가을·겨울 비 아침도 비 오는 방이다. 계절 판이 있는 날은 계절 판이 조건 수로 이긴다.
+- 햇살·먼지·노을·고양이 움직임은 제품에 따로 그리는 효과가 없고 원화에 그려져 있다. 원화를 바꾸면 비 장면에서 꺼진다. 빗줄기는 기존 날씨 효과가 창 안에 그린다.
+- 투룸 이름: 그동안 `Two`는 도트 판(`PXScenes`)이 있을 때만 붙었다. 집 장면은 `Two` 이름이 다른 원화로 이어질 때도 붙게 했다(`hasOwnVariantArt`). 전환 컷([ChapterInterlude](../../src/ui/ChapterInterlude.tsx))도 같은 판정을 쓴다.
+- 잠들기 연출의 아침 컷과 주말 경마 뒤 미리 불러오기는 그동안 늘 `wakeMorning`이었다. 깨는 날 07:00 날씨가 비면 `wakeMorningRain`을 쓴다(`wakeScene`, [App](../../src/ui/App.tsx)). 계절 색·눈은 지금처럼 기본 방이다.
+- 눈 오는 아침과 흐린 아침은 지금처럼 맑은 방 원화다(맡은 범위 밖).
+- 검사: [rainMorning.test.ts](../../src/ui/rainMorning.test.ts), 실제 빌드 [chapter-home-scenes-check.mjs](../../tests/chapter-home-scenes-check.mjs). 기록 [D3](../../docs/art/v2-1/d3-rain-morning.md) · [D4](../../docs/art/v2-1/d4-rain-morning-two.md). 캡처 [전후 390](../../docs/screens/game-2.0/rain-morning/before-after-390.jpg) · [320](../../docs/screens/game-2.0/rain-morning/wired-320.jpg).
+
 ## 검수 상태
 
 - 그림을 넣기 전 `npm run test:assets` 11개 통과(2026-12-25).
@@ -166,3 +176,4 @@ handoff/features/v2-1-art-1.md의 「Codex 그림 세션이 지킬 것」을 따
 - C1·C6(2026-12-25): `npx tsc --noEmit`, `npx vitest run`, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 12장 통과. 카드의 얼굴·머리끝·찻잔이 잘리지 않음을 캡처로 확인했다. 독립 검수는 전이다.
 - C6 후속(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 101파일 1,069개, `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-romance-art-check.mjs` 18장 통과. 이야기 문구 파일의 변경은 그림 키 세 줄뿐이라 life-v1·v2 판의 카드 추첨·글·기록은 그대로다. 390·320 캡처를 열어 청첩장 전체, 공원 작은 그림, 해원의 얼굴과 자막 위치를 확인했다. 독립 검수는 전이다.
 - D1·D2(2026-12-25): `npx tsc --noEmit`, `npx vitest run`(전체 103파일 중 그림 목록 시험 1개가 원화 전용 장면에서 실패해 시험을 「도트 판 또는 원화」로 넓힌 뒤 해당 파일 재실행 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-recovery-scenes-check.mjs` 12장 통과. 파산한 밤·같은 밤 새로고침·다음 날 밤·투룸 파산 밤·다시 산 다음 아침·그 아침 새로고침·그다음 아침을 390·320 캡처로 열어 확인했다. 독립 검수는 전이다.
+- D3·D4(2026-12-25): `npx tsc --noEmit`, `npx vitest run` 104파일 중 1,088개 통과·5개 시간 초과(다른 검사와 함께 돌아 부하 평균 40 안팎. 시간 제한은 그대로 두고 그 3파일 `chapterMarket`·`romanceStory`·`chapterLifePlay`만 다시 돌려 52개 통과), `npm run test:assets` 11개, `npm run build:chapters`, `node tests/chapter-home-scenes-check.mjs` 12장 통과. 바꾸기 전 빌드에서 같은 판을 `HOME_SCENES_RECORD=1`로 찍어 비 오는 아침 셋이 맑은 방이던 것을 전후로 나란히 놓고 열어 확인했다. 독립 검수는 전이다.

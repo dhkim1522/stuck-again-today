@@ -254,5 +254,29 @@
     "assets": {
       "src/assets/redesign/scenes/specialRebuy.png": "e5e7050244ae5f23e92b3bad501f142b4e187ba87e45691a3cde4f28d3638c3b"
     }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d3-rain-morning.md",
+    "originalSha256": "4ed09ac7e9c65ab98e65bfce11b8d67f7d3d00c60911ff506768d847c4d98616",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/rain-morning/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningRain.png": "783a8490f04c9004b1e46c10d20871478b438f1d8f01bea5bc836d8143029fdd"
+    }
+  },
+  {
+    "kind": "scene",
+    "method": "ImageGen",
+    "source": "docs/art/v2-1/d4-rain-morning-two.md",
+    "originalSha256": "aacf95d94d4d60772cd65bccf93a8e9ca30cdc6f6249672201340e8fb4aad4f0",
+    "rights": "OpenAI 내장 ImageGen으로 제작한 프로젝트 원화. 외부 이미지와 상표를 사용하지 않았다.",
+    "review": "handoff/features/v2-1-art-1.md",
+    "capture": "docs/screens/game-2.0/rain-morning/before-after-390.jpg",
+    "assets": {
+      "src/assets/redesign/scenes/wakeMorningTwoRain.png": "5a5730fd461b27f1dc148de90eed16ca290f0568d5ed925e1a0e10aed48c3997"
+    }
   }
 ]

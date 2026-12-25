@@ -24,7 +24,7 @@ function fixture(chapter: number, facts: readonly string[]) {
   return { world, deadline, get run() { return run; }, set run(next) { run = next; }, window };
 }
 
-it('29세 「지안의 화요일」: 서버는 09-15 19:10 창에서 고른 기록을 받는다', () => {
+it('29세 「두 번 쓴 이름」: 서버는 09-15 19:10 창에서 고른 기록을 받는다', () => {
   const f = fixture(1, [RUNNING_DATING]);
   const card = f.window('bridge-jian-autumn-1')!;
   expect(f.world.calendar.dateOf(card.from.day).slice(5)).toBe('09-15');

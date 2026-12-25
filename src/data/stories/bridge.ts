@@ -237,11 +237,12 @@ const jianMissed = '지안의 저녁 메시지에 답하지 못했다.';
 
 /** 다8의 글. 기본은 지안(식당)이다 */
 const noticeDinner = {
-  ...story, age: 55, start: { bridge: 'notice-dinner' }, minute: minute(19, 30), days: 2, untilMinute: late,
+  // 지금 식탁에 앉은 장면이라 그날 밤에만 연다. 다음 날 열면 「저녁을 먹다가」와 식당 자리가 거짓이 된다
+  ...story, age: 55, start: { bridge: 'notice-dinner' }, minute: minute(19, 30), days: 0, untilMinute: late,
   art: 'dinner-story',
-  title: '공고를 본 다음 날',
+  title: '공고를 본 뒤의 저녁',
   text: '지안과 저녁을 먹다가 희망퇴직 공고 얘기를 꺼냈다. 지안이 젓가락을 내려놓는다. “그래서 너는 어떤데?”',
-  missed: '공고를 본 다음 날의 저녁은 그냥 지나갔다.',
+  missed: '공고를 본 뒤의 저녁은 그냥 지나갔다.',
   choices: {
     read: { label: '조건을 같이 본다', fact: '공고를 같이 읽었다. 지안이 말했다. “숫자는 봤어. 정하는 건 네가 해. 정하면 말해 줘.”' },
     meal: { label: '오늘은 밥만 먹는다', fact: '공고 얘기는 접고 밥을 먹었다. 지안이 말했다. “정하면 말해 줘. 그 전에는 안 물을게.”' },
@@ -284,7 +285,8 @@ export const BRIDGE_CARDS = {
     Record<`bridge-paid-off-${(typeof BRIDGE_PAID_OFF_AGES)[number]}`, ReturnType<typeof paidOff>>,
   // 다6. 35세 12월, 돌려받은 우산
   'bridge-umbrella': {
-    ...story, age: 35, start: { bridge: 'umbrella' }, minute: minute(19, 30), days: 3, untilMinute: late,
+    // 「비가 그쳤다」는 비 날짜(12-10) 그날 밤에만 참이라 다음 날로 넘기지 않는다
+    ...story, age: 35, start: { bridge: 'umbrella' }, minute: minute(19, 30), days: 0, untilMinute: late,
     art: 'returned-umbrella-left',
     title: '창턱의 우산',
     text: '비가 그쳤다. 돌려받은 우산을 창턱에 기대 말린다. 손잡이에는 지안이 달아 둔 이름표가 그대로 있다. 내 이름이다.',
@@ -297,7 +299,7 @@ export const BRIDGE_CARDS = {
   'bridge-jian-autumn-1': {
     ...story, age: 29, start: { bridge: 'jian', date: '09-15' }, minute: minute(19, 10), days: 3, untilMinute: late,
     art: 'messages', missed: jianMissed,
-    title: '지안의 화요일',
+    title: '두 번 쓴 이름',
     text: '지안이다. “오늘 모임 공지 올리다가 네 이름을 두 번 썼어. 한 번은 지웠다. 저녁 뭐 먹었어?”',
     choices: {
       first: { label: '라면이라고 한다', fact: '라면이라고 답했다. 지안이 답했다. “뛰는 사람이 그러면 안 되지. 나도 라면이야.”' },
@@ -324,7 +326,7 @@ export const BRIDGE_CARDS = {
       second: { label: '서운하다고 답한다', fact: '서운하다고 답했다. 지안이 답했다. “나도. 유월에 뛰자.”' },
     },
   },
-  // 다8. 55세, 희망퇴직 공고를 본 다음 날
+  // 다8. 55세, 희망퇴직 공고를 본 다음 거래일의 저녁
   'bridge-notice-dinner': noticeDinner,
   // 다8 뒤. 남은 판의 한 장. 기본 글은 지안이다
   'bridge-notice-stay': {

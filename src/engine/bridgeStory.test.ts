@@ -297,6 +297,16 @@ describe('다6 35세 12-10 비 오는 퇴근길', () => {
     expect(let_.shown.map(card => [card.step, card.date])).toEqual([['bridge-umbrella', `${c.calendar.dateOf(c.day('12-10'))}`]]);
     expect(play(c, c.base, HAEWON).bridge).toEqual([]);
   });
+
+  it('「비가 그쳤다」는 비 날짜 그날 밤에만 참이라 창은 그날 23:00에 닫고, 다음 날 아침에는 놓침으로 남는다', () => {
+    const ids = [...HAEWON, RETURNED_PARTNER_HAEWON, 'returned-board:seen', RETURNED_LET_PARTNER];
+    const day = c.day('12-10');
+    const window = bridges(c, c.base, ids, { day, minute: 19 * 60 + 30 }).find(item => item.step === 'bridge-umbrella')!;
+    expect(window.until).toEqual({ day, minute: 23 * 60 });
+    expect(bridges(c, c.base, ids, { day: day + 1, minute: 9 * 60 }).some(item => item.step === 'bridge-umbrella' &&
+      bundleActive(item, { day: day + 1, minute: 9 * 60 }))).toBe(false);
+    expect(play(c, c.base, ids).bridge).toEqual(['bridge-umbrella:missed']);
+  });
 });
 
 describe('다7 지안과의 평범한 날', () => {
@@ -326,6 +336,16 @@ describe('다8 희망퇴직 공고 다음 날 저녁', () => {
     // 남은 판: 03-21 그 사람에게 남는다고 보낸다
     const stay = run.shown.find(item => item.step === 'bridge-notice-stay');
     expect(stay?.date.slice(5)).toBe('03-21');
+  });
+
+  it('식탁에 앉은 그날 밤의 장면이라 창은 그날 23:00에 닫는다(다음 날 열면 「저녁을 먹다가」가 거짓)', () => {
+    const run = play(c, c.base, [...JIAN, 'retire-offer-notice:seen']);
+    const card = run.shown.find(item => item.step === 'bridge-notice-dinner')!;
+    const day = c.calendar.indexOf(card.date);
+    const window = bridges(c, c.base, [...JIAN, 'retire-offer-notice:seen'], { day, minute: card.minute })
+      .find(item => item.step === 'bridge-notice-dinner')!;
+    expect(window.until).toEqual({ day, minute: 23 * 60 });
+    expect(run.bridge).toContain('bridge-notice-dinner:missed');
   });
 
   it('혼자인 판, 공고를 보지 않은 판에는 없다', () => {

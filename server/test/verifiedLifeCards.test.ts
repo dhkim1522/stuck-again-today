@@ -5,12 +5,13 @@ import { lifeCardById } from '../../src/data/lifeCardCatalog.ts';
 import { HOLIDAYS } from '../../src/data/holidays.ts';
 import { seededLifeMarketsV3 } from '../../src/data/lifeMarkets.ts';
 import { RUNNING_DATING } from '../../src/data/romanceStoryCopy.ts';
-import { carryLifeCardLog, notePartner } from '../../src/engine/account/lifeCardLog.ts';
+import { carryLifeCardLog, noteBridgeTimes, notePartner } from '../../src/engine/account/lifeCardLog.ts';
 import { chapterDeadline, LIFE_AGES } from '../../src/engine/chapterLife.ts';
 import { openChapterMarket } from '../../src/engine/chapterMarket.ts';
 import { prepareChapterSettlement } from '../../src/engine/chapterSettlement.ts';
 import { advance, compareTime, type GameTime } from '../../src/engine/clock.ts';
 import { datingNow } from '../../src/engine/datingNow.ts';
+import { bridgeCardTimes } from '../../src/engine/lifeStoryBundle.ts';
 import { carryEmployment, retireEmployment } from '../../src/engine/employment.ts';
 import { chooseCard, newAccount, pendingCards, sellForChapterTransition, sync, type Account } from '../../src/engine/player.ts';
 import { initializeRecovery } from '../../src/engine/recovery.ts';
@@ -71,6 +72,8 @@ describe('새 판 생활 카드 서버 재생', () => {
           t = cap(advance(t, lifeCardById(card.card)!.choices![pick].minutes ?? 0), deadline);
           sync(a, world, t);
           notePartner(a, world.calendar, datingNow(facts));
+          // 다 카드 때도 같은 자리에서 적는다(chapterPlay.ts persist)
+          noteBridgeTimes(a, world.calendar, bridgeCardTimes(age, a, deadline, run.stories, world.calendar));
         }
       }
       sync(a, world, deadline);

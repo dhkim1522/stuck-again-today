@@ -7,7 +7,7 @@ import { fingerprintRunSeed } from '../tools/market-fingerprint.ts';
 
 vi.stubGlobal('location', { hash: '' });
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
-const { settlementNews } = await import('./settlementNews.ts');
+const { newsAt, newsInTimeOrder, settlementNews } = await import('./settlementNews.ts');
 
 describe('결산 「오늘 있었던 일」의 밤사이 기사', () => {
   const { world, entryDay } = openChapterMarket(seededLifeMarketsV3(fingerprintRunSeed(1))[0]!);
@@ -46,12 +46,13 @@ describe('결산 「오늘 있었던 일」의 밤사이 기사', () => {
     for (const id of at(monday, [])) expect(news(monday).find(x => x.id === id)?.date ?? date(monday)).toBe(date(monday));
   });
 
-  it('검수 때 사례: 01-15 23:40 드라마하우스 임원 매도 기사가 01-16 결산에 나온다', () => {
-    const { world: w } = openChapterMarket(seededLifeMarketsV3('a00087fbf7479cb86dfe747d23673f27')[0]!);
+  // 검수 때 사례(드라마하우스 01-15 23:40)는 드라마 첫 화가 정해진 일정(LIFE_V3_SCHEDULED)이 되며 사라져 같은 날의 다른 판으로 본다
+  it('01-15 21:54 전기차 예약 뒤 매도 기사가 01-16 결산에 나온다', () => {
+    const { world: w } = openChapterMarket(seededLifeMarketsV3(fingerprintRunSeed(0))[0]!);
     const d15 = w.calendar.indexOf('2026-01-15');
-    const sale = (w.day(d15).news as readonly NewsItem[]).find(x => x.stock === 'drama-house' && x.minute === 23 * 60 + 40)!;
+    const sale = (w.day(d15).news as readonly NewsItem[]).find(x => x.template === 'ev-preorder' && x.minute === 21 * 60 + 54)!;
     expect(sale.stage).toBe('v3-fade');
-    const held = new Set(['drama-house']);
+    const held = new Set([sale.stock!]);
     expect(settlementNews(w, settleAt(d15), '2026-01-15', held, true)).not.toContain(sale);
     expect(settlementNews(w, settleAt(d15 + 1), '2026-01-16', held, true).map(x => x.title)).toContain(sale.title);
   });
@@ -66,5 +67,17 @@ describe('결산 「오늘 있었던 일」의 밤사이 기사', () => {
       expect(own.indexOf(false) === -1 || !own.slice(own.indexOf(false)).includes(true)).toBe(true);
     }
     expect(mixed).toBeGreaterThan(0);
+  });
+});
+
+describe('결산 「오늘 있었던 일」의 순서', () => {
+  it('보이는 기사는 나온 순서대로 놓고, 기사가 아닌 줄은 제자리에 둔다', () => {
+    type Row = { id: string; at?: number };
+    const monday: Row = { id: 'deny', at: newsAt({ date: '2026-01-19', minute: 600 }) };
+    const saturday = { id: 'first-episode', at: newsAt({ date: '2026-01-17', minute: 1260 }) };
+    const sunday = { id: 'sunday', at: newsAt({ date: '2026-01-18', minute: 300 }) };
+    const card: Row = { id: 'card' };
+    expect(newsInTimeOrder([monday, card, saturday, sunday]).map(row => row.id)).toEqual(['first-episode', 'card', 'sunday', 'deny']);
+    expect(newsAt({ date: '2026-01-19', minute: 0 })).toBeGreaterThan(newsAt({ date: '2026-01-18', minute: 1439 }));
   });
 });

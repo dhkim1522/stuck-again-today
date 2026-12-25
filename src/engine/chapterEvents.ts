@@ -1,4 +1,5 @@
 import { LIFE_MEETING_TIMING } from '../data/lifeMeetingTiming.ts';
+import { CHAPTER_LIFE_CARD_MINUTES as LIFE } from '../data/money.ts';
 import { weekday, type Calendar } from './calendar.ts';
 import { Rng } from './rng.ts';
 
@@ -126,5 +127,20 @@ export function chapterLifeDay(seed: string, age: number, offset: number, slots:
 }
 
 export function chapterLifeMinute(seed: string, date: string): number {
-  return Rng.of(seed, 'chapter-life-minute', date).int(11 * 60, 17 * 60);
+  return Rng.of(seed, 'chapter-life-minute', date).int(LIFE.from, LIFE.to);
+}
+
+/** 이 시각이 이야기 카드가 열리는 시각(openings)과 `storyGap`분 이상 떨어져 있나 */
+export function lifeMinuteClear(minute: number, openings: readonly number[]): boolean {
+  return openings.every(opening => Math.abs(opening - minute) >= LIFE.storyGap);
+}
+
+/**
+ * 새 판(life-v3)에서 그날 생활 카드를 띄울 수 있는 시각 후보. 정해 둔 시각(`chapterLifeMinute`)과,
+ * 그 뒤에 이야기 카드가 열린 지 `storyGap`분이 되는 시각들이다(범위 끝까지). 앞에서부터 비어 있는 첫 시각에 띄운다.
+ */
+export function chapterLifeMinutes(seed: string, date: string, openings: readonly number[]): number[] {
+  const first = chapterLifeMinute(seed, date);
+  const later = openings.map(opening => opening + LIFE.storyGap).filter(minute => minute > first && minute <= LIFE.to);
+  return [first, ...new Set(later)].sort((a, b) => a - b);
 }

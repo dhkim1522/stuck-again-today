@@ -4,7 +4,7 @@ import { FIRST_EMPLOYER } from '../data/employment.ts';
 import { proofRoomEvent, seededLifeMarketsV2, seededLifeMarketsV3 } from '../data/lifeMarkets.ts';
 import { PROOF_ROOM_RULES } from '../data/lifeV3/proofRoom.ts';
 import { STORY_CLIPS } from '../data/stories/index.ts';
-import { PROOF_ROOM_PLAIN, PROOF_ROOM_SCAM, PROOF_ROOM_STORY } from '../data/stories/proofRoom.ts';
+import { PROOF_ROOM_PLAIN, PROOF_ROOM_SCAM, PROOF_ROOM_STORY, THREE_DAYS_ACTIVE } from '../data/stories/proofRoom.ts';
 import { TIME } from '../data/time.ts';
 import type { Account, LedgerEntry } from './account/state.ts';
 import { blindDateWindows } from './blindDateWindows.ts';
@@ -20,6 +20,7 @@ import { isLunchScheduled } from './lunchBet.ts';
 import { newAccount } from './player.ts';
 import { proofRoomContext, proofRoomOf, proofRoomPausesLunch } from './proofRoomStory.ts';
 import { matchesStory } from './storyConditions.ts';
+import { threeDaysActive } from './threeDays.ts';
 
 /** 정체 둘 × 종목 넷. 판 시드로 정해지는 방(`proofRoomEvent`)을 미리 찾아 둔 시드 */
 const SEEDS = {
@@ -377,7 +378,7 @@ describe('조건이 맞지 않는 판', () => {
     for (const mode of ['unemployed', 'employed'] as const) {
       const state = employment([transition(mode, '2026-04-01', TIME.wakeMinute, calendar)]);
       expect(play('scam:gabot-ind', MISS, { employment: state }).steps, mode).toEqual([]);
-      const account = { lifeEventAge: 29, employment: state, retired: false };
+      const account = { startDay: 0, lifeEventAge: 29, employment: state, retired: false };
       for (const date of ['2026-05-18', '2026-05-20', '2026-05-29']) {
         expect(proofRoomPausesLunch(account, calendar, calendar.indexOf(date)), `${mode} ${date}`).toBe(false);
       }
@@ -430,12 +431,25 @@ describe('점심 내기와 다른 이야기', () => {
     }
   });
 
-  it('사흘(이야기 2)이 진행 중인 판에는 초대가 뜨지 않는다', () => {
+  it('사흘(이야기 2)이 진행 중인 판에는 초대가 뜨지 않고 점심 내기도 인증방 때문에 쉬지 않는다', () => {
     const { calendar, account, deadline } = chapter(SEEDS['scam:gabot-ind']);
-    const at = { day: calendar.indexOf('2026-05-18'), minute: 12 * 60 + 30 };
-    const steps = (ids: string[]) => bundleWindows(29, { ...account, at }, deadline, ids, calendar, undefined, at)
+    const invite = calendar.indexOf('2026-05-18');
+    const at = { day: invite, minute: 12 * 60 + 30 };
+    // 생애 첫 파산의 다음 거래일이 사흘의 첫날이다. 초대 날이 사흘의 첫날·마지막 날·끝난 다음 날인 판
+    const bankrupt = (day: number) => ({ ...account, lifeEventDays: deadline.day - account.startDay + 1,
+      recovery: { phase: 'recovered' as const, remaining: null, adjusted: 0, saved: 0, shifts: 0, firstRebuy: false, events: [
+        { kind: 'grace' as const, age: 29, date: calendar.dateOf(day - 5), minute: 1200, amount: 0 },
+        { kind: 'bankrupt' as const, age: 29, date: calendar.dateOf(day), minute: 1200, amount: 1, before: 2, adjusted: 1, liquidated: 0 },
+      ] } });
+    const steps = (a: Account) => bundleWindows(29, { ...a, at }, deadline, [], calendar, undefined, at)
       .filter(window => window.card.story === PROOF_ROOM_STORY).map(window => window.step);
-    expect(steps([])).toEqual(['proof-room-invite']);
-    expect(steps(['@three-days:active'])).toEqual([]);
+    expect(steps(account)).toEqual(['proof-room-invite']);
+    for (const [first, open] of [[invite, false], [invite - 3, false], [invite - 4, true]] as const) {
+      const a = bankrupt(first - 1);
+      expect(threeDaysActive(a, calendar, invite), `${first}`).toBe(!open);
+      expect(proofRoomContext(29, a, calendar).includes(THREE_DAYS_ACTIVE), `${first}`).toBe(!open);
+      expect(steps(a), `${first}`).toEqual(open ? ['proof-room-invite'] : []);
+      expect(proofRoomPausesLunch(a, calendar, calendar.indexOf('2026-05-27')), `${first}`).toBe(open);
+    }
   });
 });

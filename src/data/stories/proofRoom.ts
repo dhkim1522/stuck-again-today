@@ -23,6 +23,11 @@ export const PROOF_ROOM_DIP_CONTEXT = '@proof-room-dip:bought';
 const DIP_BOUGHT = 'proof-room-dip:bought';
 /** 사흘(이야기 2)이 진행 중인 판. 사흘이 들어오면 그 엔진이 이 문맥 기록을 만든다(0편 5절). */
 export const THREE_DAYS_ACTIVE = '@three-days:active';
+/**
+ * 초대 카드가 뜬(뜨는) 판의 05-18~05-29(점심 내기를 쉬는 때)에 뽑지 않는 생활 카드. 동료가 「나만 알아」 하며 종목을 찍어 주는
+ * 카드라 초대 카드와 소재가 겹친다.
+ */
+export const PROOF_ROOM_QUIET_CARDS: readonly string[] = ['tip'];
 
 const SCAM = PROOF_ROOM_SCAM;
 const PLAIN = PROOF_ROOM_PLAIN;

@@ -9,6 +9,7 @@
  * 이 파일은 묶음 카드(`lifeStoryBundle.ts`), sync, 점심 내기가 함께 읽으므로 그 셋을 import하지 않는다.
  */
 import { FIRST_EMPLOYER } from '../data/employment.ts';
+import { THREE_DAYS_CARDS } from '../data/stories/threeDays.ts';
 import type { Account } from './account/state.ts';
 import type { Calendar } from './calendar.ts';
 import { employmentStoryWorkplace, isEmployed } from './employment.ts';
@@ -94,6 +95,22 @@ export function threeDaysRebuy(a: ThreeDaysAccount, calendar: Calendar, after: n
   if (start === undefined) return;
   const buy = (a.ledger ?? []).find(entry => entry.kind === 'buy' && entry.stock && entry.day >= start + after);
   return buy ? { day: buy.day, stock: buy.stock! } : undefined;
+}
+
+/** 「다시 산 날」 카드의 시작(`{ rebuy, after }`). 나이와 상관없이 같은 시작 몇 가지뿐이다 */
+const REBUY_STARTS = [...new Map(Object.values(THREE_DAYS_CARDS).flatMap(card => 'rebuy' in card.start
+  ? [[`${card.start.rebuy}:${card.start.after}`, card.start] as const] : [])).values()];
+
+/**
+ * 그날 「다시 산 날」 카드(동기에게 보낸 문자, 반장님의 답장)가 열릴 수 있는지. 매수로 정해지는 날이라 달력으로 미리 알 수 없다.
+ * 길(동기·새벽 일)과 상관없이 센다. 점심 내기가 이날 쉰다(0편 5절 「다른 이야기 카드가 열리는 날」).
+ */
+export function threeDaysRebuyCardOn(a: ThreeDaysAccount, calendar: Calendar, day: number): boolean {
+  if (threeDaysStart(a, calendar) === undefined) return false;
+  return REBUY_STARTS.some(start => {
+    const rebuy = threeDaysRebuy(a, calendar, start.after);
+    return rebuy !== undefined && rebuy.day + start.rebuy === day;
+  });
 }
 
 /** 새벽 일을 고른 판에서 그날 아침 일당이 들어오는지 */

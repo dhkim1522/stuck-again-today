@@ -168,20 +168,20 @@ export function bundleCardDays(age: number, startDay: number, deadline: GameTime
 }
 
 /**
- * 그 나이 묶음 카드가 열릴 수 있는 날(주말 약속 제외). 판의 기록과 상관없이 모든 카드와,
+ * 그 나이 묶음 카드가 열릴 수 있는 날과 시각(주말 약속 제외). 판의 기록과 상관없이 모든 카드와,
  * 새 이야기가 날을 옮기는 변형(`moved`, 희망퇴직하고 나간 판의 05-01)까지 센다. 이야기끼리 같은 날 겹치는지 볼 때 쓴다.
  * `account`를 주면 그 계좌의 사흘(이야기 2)이 여는 날과, 사흘 때문에 밀린 날(`STORY_DEFERRALS`)로 센다.
  */
 export function bundleCardOpenings(age: number, startDay: number, deadline: GameTime, calendar: Calendar,
   account?: BundleAccount,
-): { step: BundleStep; story: BundleCard['story']; day: number; moved: boolean }[] {
+): { step: BundleStep; story: BundleCard['story']; day: number; minute: number; moved: boolean }[] {
   return steps.flatMap(step => {
     const card = BUNDLE_CARD_LIST[step];
     if (card.age !== age) return [];
     // 사흘처럼 계좌로 정하는 카드는 달력만으로 날을 알 수 없어 계좌가 없으면 세지 않는다
     if (isDynamicStart(card.start)) {
       const timing = account && dynamicTiming(card, card.start, account, deadline, calendar);
-      return timing ? [{ step, story: card.story, day: timing.from.day, moved: false }] : [];
+      return timing ? [{ step, story: card.story, day: timing.from.day, minute: timing.from.minute, moved: false }] : [];
     }
     const starts = [...card.variants ?? [], ...STORY_CARD_VARIANTS[step] ?? []].filter(variant => variant.start);
     return [undefined, ...starts].flatMap(variant => {
@@ -189,7 +189,7 @@ export function bundleCardOpenings(age: number, startDay: number, deadline: Game
       let timing: Timing | null = bundleTiming(variant ? `${step}:moved` : step, moved!, startDay, deadline, calendar, false);
       if (account && !variant && isStoryStep(step)) timing = deferredTiming(step, card, account, deadline, calendar, timing);
       return !timing || timing.weekendDate || timing.from.day < startDay ? []
-        : [{ step, story: card.story, day: timing.from.day, moved: !!variant }];
+        : [{ step, story: card.story, day: timing.from.day, minute: timing.from.minute, moved: !!variant }];
     });
   });
 }

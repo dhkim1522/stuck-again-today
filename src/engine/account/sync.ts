@@ -7,7 +7,7 @@ import { TIME } from '../../data/time.ts';
 import { compareTime, type GameTime } from '../clock.ts';
 import { specialDaysOf } from '../conditions.ts';
 import { chargeInterest, marginCall } from './credit.ts';
-import { missCards, restoreMovedStory, scheduledCardStep } from './lifeCards.ts';
+import { missCards, restoreMovedStory, scheduledCardSteps } from './lifeCards.ts';
 import { forkStep, livingCosts } from './milestones.ts';
 import { closeDay } from './settlement.ts';
 import { lunchOfferStep, lunchSettleStep } from '../lunchBet.ts';
@@ -26,7 +26,7 @@ export function sync(a: Account, world: GameWorld, to: GameTime): void {
   for (let day = from.day; day <= to.day; day++) {
     const steps: { minute: number; run: () => void }[] = [
       { minute: MONEY.morningMinute, run: () => morning(a, world, day) },
-      scheduledCardStep(a, world, day),
+      ...scheduledCardSteps(a, world, day),
       { minute: TIME.preOpen, run: () => marginCall(a, world, day) },
       { minute: LUNCH_BET_RULES.offerMinute, run: () => lunchOfferStep(a, world, day) },
       { minute: RETIRE_OFFER_RULES.exitMinute, run: () => retireOfferStep(a, world, day) },

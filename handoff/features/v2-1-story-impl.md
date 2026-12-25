@@ -79,8 +79,25 @@
 - 서버는 `LifeInput` buy의 `pay: 'credit'`만 받는다. 재생에서 실제로 빌렸는지(`trade.loan`)와 입력이 다르면 거절한다. life-v1·v2와 29·67세는 신용 입력을 거절한다(`server/src/verifiedLife.ts`, [verifiedLifeCredit.test.ts](../../server/test/verifiedLifeCredit.test.ts)).
 - 보류: 옷 길(대본 5절)과 「혼자 해 본다」·T0b. 옷을 옷장에서 빼고 되사는 저장이 옷 상점과 함께 바뀌어야 해서 뺐다(대본에 보류로 적었다). 그래서 T0의 버튼은 「동기에게 말한다/전화한다 · 새벽 일을 구한다」 또는 「새벽 일을 구한다 · 평소대로 지낸다」 둘 중 하나다.
 - 대본과 다르게 정한 것(대본을 고쳤다): D1은 T0에 늦게 답하면 30분 뒤가 아니라 바로 뜨고, 「22:30 뒤 놓침」은 없다. D4는 「셋째 날부터 처음 산 날」, W4는 「넷째 날부터 처음 산 날의 다음 거래일」이다.
-- 인증방 초대(이야기 4)는 아직 카드가 없어 막는 자리만 문서에 있다. 인증방을 넣을 때 `threeDaysActive`로 막는다(시장 쪽 `proofRoomEvents.ts`와 지문은 건드리지 않는다).
+- 인증방 초대(이야기 4)는 초대 날에 사흘이 진행 중이면 열리지 않는다([아래](#일곱-편을-한-판에-사흘인증방생활-카드-간격)). 시장 쪽 `proofRoomEvents.ts`와 지문은 건드리지 않았다.
 - 「빚은 그대로 남았고」(`@three-days:kept`)는 생애 첫 파산에만 사흘이 열려 거의 나오지 않는다.
+
+### 일곱 편을 한 판에 (사흘·인증방·생활 카드 간격)
+
+- `codex/v2.1` 9322616(이야기 4 인증방)을 병합했다(`4a9da7a`). 충돌은 `stories/index.ts`, 엔진 `lifeStoryBundle.ts`, 엔진 `lunchBet.ts` 셋이었다.
+- 초대 날(05-18)에 사흘이 진행 중인 판에는 인증방 초대가 열리지 않는다(`THREE_DAYS_ACTIVE`, `inviteDuringThreeDays`, [proofRoomStory.ts](../../src/engine/proofRoomStory.ts)). 그 판은 05-18~05-29에 점심 내기를 쉬지 않는다.
+- 점심 내기는 사흘 뒤 「다시 산 날」 카드가 열리는 날에도 쉰다(`threeDaysRebuyCardOn`, [threeDays.ts](../../src/engine/threeDays.ts)). 매수로 정해지는 날이라 계좌로 본다. 동기 길 D4(`rebuy: 0`, 같은 날 19:00)는 12:10 점심 내기가 열린 뒤에 처음 산 판이면 그날 둘 다 열린다. 이미 열린 점심 내기는 닫지 않는다.
+- 일곱 편을 함께 보는 시험은 [storyDays.test.ts](../../src/engine/storyDays.test.ts)다. 이야기 첫 카드는 하루 한 편이고, 점심 내기는 다른 이야기 카드 날·월급날·반대매매 날과 인증방 초대가 뜬 판의 05-18~05-29에 쉰다.
+  - 알려진 겹침 하나(`KNOWN_CLASHES` `45:12-05:passbook,returned`): 45세 「돌아온 사람」 첫 카드(11-03)가 사흘에 걸려 한 주 밀리면 마지막 카드(11-28)가 12-05가 되어, 옮기지 않는 통장 12월 카드와 같은 날 열린다. 결정 전이다.
+- 밀린 날의 비: 사흘 때문에 한 주 밀린 「돌아온 사람」 빗속 카드는 `STORY_RAIN_DATES`가 원래 날짜 그대로라 비 없는 날에 뜰 수 있다. 확인만 하고 바꾸지 않았다(메인 판단 대기).
+- 생활 카드와 이야기 카드의 간격(life-v3만): 무작위 생활 카드는 이야기 카드(연애·직장·점심 내기 포함)가 열리는 시각의 앞뒤 60분에 뜨지 않는다. 규칙 값은 `CHAPTER_LIFE_CARD_MINUTES`([money.ts](../../src/data/money.ts)), 시각은 그날 정해 둔 시각과 「어떤 이야기 카드가 열린 지 60분 뒤」 가운데 비어 있는 첫 시각이다(`chapterLifeMinutes`, `lifeMinuteClear`, [chapterEvents.ts](../../src/engine/chapterEvents.ts)). 자리가 없으면 그날은 쉰다.
+  - 후보 시각마다 sync 단계를 두고 그 시각의 계좌로 비어 있는지 본다(`scheduledCardSteps`, [lifeCards.ts](../../src/engine/account/lifeCards.ts)). 그래서 클라이언트(매 틱)와 서버(입력 시각)가 같은 시각에 띄운다.
+  - 달력만으로 그날 자리가 없는 날은 묶음(블록)의 다른 날에 띄운다(`storyFillsDay`).
+  - 생활 카드는 판의 기록을 받지 않아서, 기록에 따라 갈리는 카드(인증방 초대, 소개팅·직장 첫 창, 55세 인수인계 17:00)는 열리든 안 열리든 피한다(상위 집합). 직장 이야기의 결과·연락 창, 주주 기사, 취업 결과는 세지 않았다.
+  - 그 시각에 뽑을 카드가 없으면 그날 뒤 후보 시각에 다시 뽑는다. life-v1·v2는 예전 단일 시각 그대로다(`lifeCardsLegacy.test.ts`). `scheduledCardStep`은 `balance-audit.ts`가 쓰므로 남겼다.
+- 인증방 초대가 뜬 판의 05-18~05-29에는 「동료가 종목을 찍어 줬다」(`tip`)를 뽑지 않는다(`PROOF_ROOM_QUIET_CARDS`, [proofRoom.ts(데이터)](../../src/data/stories/proofRoom.ts), `lifeCardsV3Draw.ts`). 소재가 가까운 `meetup`(친구들 주식 모임), `wrong-chat`(팀 단체방에 잘못 보냄)은 남겼다(메인 판단 대기).
+- 검사판에서 20:31에 생활 카드가 인증방 카드 뒤에 보인 일은, 13:15에 뜬 카드를 `jump`로 건너뛴 화면이 늦게 보여 준 것이다. 실제 플레이에서는 13:15이고, 이 규칙으로 12:20 초대와 떨어진다.
+- 시험: [lifeCardStoryGap.test.ts](../../src/engine/account/lifeCardStoryGap.test.ts)(시드 여섯 × 다섯 나이 간격, 나눠 부른 sync, 인증방 기간의 `tip`), 서버 재생 [verifiedLifeCardGap.test.ts](../../server/test/verifiedLifeCardGap.test.ts)(29세, 5분마다 sync하고 카드가 뜨자마자 고름, 13:10으로 옮긴 카드 둘).
 
 ## 편을 하나 더하는 방법
 
@@ -106,6 +123,7 @@
 - `91ef20b` 검수 지적 수정: 검사 저장의 67세를 은퇴로 두고(`passbook-story-play.mjs`), 서랍 카드에서 HUD 장소가 「집」인지 단언한다.
 - 이야기 2 「다시 일어서는 사흘」: 동기 길·새벽 일 길, 새벽 일당, 다른 이야기 미루기, 점심 내기 막기, 35~55세 신용 매수와 서버 검증, 35세 신용 알림, 브라우저 검사 [tests/three-days-play.mjs](../../tests/three-days-play.mjs)
 - `codex/v2.1` 3fabb23(이야기 7 희망퇴직) 병합과 사흘 연결. 새벽 카드 장소, W1 「네…」, 67세 아침 바로 앞의 집 정리·쉬는 판 컷을 노을 지는 창가(`windowSeat`)와 「저녁이면 창가에 앉아 불이 켜지는 집들을 보았다.」로(`homeBeforeArrival`, [chapterInterludeStory.ts](../../src/ui/chapterInterludeStory.ts)).
+- 일곱 편 통합(`4a9da7a` 인증방 병합과 그 위 커밋): 사흘 중 초대 막기, 다시 산 날 점심 내기 쉼, 일곱 편 날짜 시험, 생활 카드와 이야기 카드 60분 간격, 인증방 기간 `tip` 빼기(위 「일곱 편을 한 판에」).
 - 시험 보강: 새벽 길 W2 뒤·W4 뒤와 동기 길 D4 뒤 저장 다시 읽기([threeDaysStory.test.ts](../../src/ui/threeDaysStory.test.ts)), 놓친 판·평소대로 판의 뒤 카드 없음(같은 파일), 담보 부족 20:00 예고 → 다음 거래일 08:00 반대매매 알림([pushPlan.test.ts](../../src/ui/pushPlan.test.ts)), 오른 값 매도의 빌린 돈·이자 정산([credit.test.ts](../../src/engine/credit.test.ts)).
 
 ## 확인 방법
@@ -134,17 +152,22 @@
 - 이미지 할 일(Codex): 대본 11절의 새 그림. 비 오는 카드 그림(정류장 벤치)이 「비 오는 공원 입구」 카드에도 쓰인다. 카페 찻자리 변형 셋은 `messages` 대신 `blind-date-meet`(카페 탁자)가 맞을 수 있다(메인 판단 대기).
 - 알려 둔 일: 「아」의 컷(20)은 6월의 정리 컷과 짝으로 나와 두 컷 모두 메시지 그림이다. 짝 컷은 바꾸지 않기로 했다.
 - 식당·카페 카드의 뒤 배경은 방 그대로다(맞는 기존 장면이 없다). 기본 아침 그림은 맑은 아침 한 장이라 비 오는 아침은 창 유리의 빗줄기와 흐린 빛으로만 보인다. 겨울 비 아침 규칙은 없다.
-- 점심 내기의 미구현: 「사흘」과 인증방(05-18~05-29)의 쉬는 날, 인증방 뒤 한 번 줄이는 규칙은 해당 편이 들어올 때 `restDays`(엔진 `lunchBet.ts`)에 더한다. 점심 내기 그림(대본 7절)은 이미지 할 일이다. 지금은 `gukbapTalk.jpg`와 컷 `coworker`.
+- 점심 내기 그림(대본 7절)은 이미지 할 일이다. 지금은 `gukbapTalk.jpg`와 컷 `coworker`.
 - 미구현: 20시 뒤에 뜨는 카드에는 자기 전 경고가 없다. 사흘 때문에 한 주 밀린 「돌아온 사람」의 빗속 카드는 비 날짜(`STORY_RAIN_DATES`)가 그대로라 비가 안 오는 날에 뜰 수 있다. 이야기 2의 옷 길은 보류다.
 - 순서: 엔딩 `afterCareer`는 `careerOutcome` 뒤에 밀리고, 「카」 해원 판의 20 컷은 기존 컷에 밀린다.
-- 남은 편은 인증방(4). 희망퇴직 대본 297행(05-01 moved 카드와 산책)은 사흘과 맞출 때 할 일로 남았다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
+- 일곱 편이 모두 들어왔다. 메인 판단 대기: `KNOWN_CLASHES` 45세 12-05, 밀린 날의 비, `meetup`·`wrong-chat`을 인증방 기간에 둘지. 희망퇴직 대본 297행(05-01 moved 카드와 산책)은 사흘과 맞출 때 할 일로 남았다. 이야기 2의 돌아오는 장면(D4·W4)과 컷·엔딩은 단위 테스트로만 봤다. 이야기 5의 67세 엔딩 문장은 단위 테스트로만 봤다(실제 빌드에서 마지막 화면까지 가는 브라우저 검사가 없다).
 
 ## 검수 상태
 
-자동 검사와 390·320폭 브라우저 경로(돌아온 사람 셋, 점심 내기 셋)는 통과했다. 아버지의 통장 셋(sell·decline·drawer), 한정판 추첨 넷(win·lose·short·watch), 사흘 다섯(call·dawn·credit·retired·repaid)도 390·320폭에서 통과했다. 이야기 1·3·5는 독립 검수에서 조건부 통과(67세 HUD는 `91ef20b`로 고침). 이야기 2·6의 독립 검수는 아직이다.
+자동 검사와 390·320폭 브라우저 경로(돌아온 사람 셋, 점심 내기 셋)는 통과했다. 아버지의 통장 셋(sell·decline·drawer), 한정판 추첨 넷(win·lose·short·watch), 사흘 다섯(call·dawn·credit·retired·repaid)도 390·320폭에서 통과했다. 이야기 1·3·5는 독립 검수에서 조건부 통과(67세 HUD는 `91ef20b`로 고침). 이야기 2·6과 일곱 편 통합(인증방·생활 카드 간격)의 독립 검수는 아직이다.
 
 ### 검수 기록
 
+- 2026-12-25, 기준 `origin/main 5c7b791`, 일곱 편 통합(`4a9da7a` 인증방 병합과 그 위 통합 커밋)
+  - `npx tsc --noEmit` 통과. 전체 `npx vitest run` 119개 파일 1,480개 중 1,479개 통과, 실패 하나는 알려진 흔들림 `chapterLifePlay` 「구매 저장 실패(conflict)」이고 그 파일만 다시 돌려 19개 통과.
+  - `npm run server:test` 14개 파일 130개와 흐름 124개 통과, 지문 「life-v1·life-v2·life-v3 지문이 모두 같다」, `npm run build:chapters` 통과.
+  - 브라우저 390: returned(break·hold·cafe), lunch-bet(join·pass·cut), passbook(sell·decline·drawer), limited-draw(win·lose·short·watch), three-days(call·dawn·credit·retired·repaid), early-retirement(exit·stay), proof-room(scam-stay·scam-report·plain-stay·scam-dip·decline) PASS. 320: returned break, lunch-bet join, passbook sell, limited-draw win, three-days dawn, early-retirement exit, proof-room scam-stay·plain-stay PASS.
+  - 생활 카드 장수(시드 여섯 × 다섯 나이, `runLifeCards`): 변경 전 1,254장, 변경 뒤 1,257장. 나이별 차이는 ±3장 안. 인증방 기간의 `tip`은 변경 전 두 판(05-21, 05-22)에서 나왔고 변경 뒤에는 없다.
 - 2026-12-25, 기준 `origin/main 5c7b791`, 작업 HEAD `2df08d4`(희망퇴직 병합) 위의 변경(새벽 카드 장소, W1 「네…」, 67세 앞 노을 창가, 시험 보강)
   - `npx tsc --noEmit` 통과. 전체 `npx vitest run`은 116개 파일 중 113개, 1,330개 중 1,325개 통과였고 실패 다섯은 모두 시간 초과(`chapterMarket` 67세 휴장 둘, `chapterLifePlay` 둘, `lifeCardsV3` 중고 모니터 하나, 부하 평균 30 안팎). 세 파일을 하나씩 다시 돌려 21·19·22개 모두 통과.
   - `npm run server:test` 13개 파일 129개 통과, 지문 「life-v1·life-v2·life-v3 지문이 모두 같다」, `npm run build:chapters` 통과
